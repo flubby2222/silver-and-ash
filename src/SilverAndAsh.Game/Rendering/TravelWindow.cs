@@ -36,8 +36,6 @@ internal sealed class TravelWindow
     private static readonly Color Grey = new(110, 108, 114, 255);
     private static readonly Color Dark = new(10, 8, 12, 255);
     private static readonly Color Gold = new(232, 196, 96, 255);
-    private static readonly Color KeyColour = new(230, 190, 90, 255);
-    private static readonly Color HintText = new(220, 220, 228, 255);
 
     private TravelLayout? _layout;
     private float _openSeconds;
@@ -177,15 +175,15 @@ internal sealed class TravelWindow
         MenuArt.End();
     }
 
-    /// <summary>"[T] Travel" on the line of the interaction hint, when nothing else is offered there.</summary>
+    /// <summary>
+    /// "[T] Travel" on the line of the interaction hint, when nothing else is offered there - in its colours and with
+    /// its shadow (<see cref="InteractionPromptLook"/>, issue #832).
+    /// </summary>
     public static void DrawHint()
     {
         const string key = "[T] ";
         var line = HudTextLines.Of(HudText.InteractionPrompt, Raylib.GetScreenHeight());
-        var keyWidth = PixelText.Measure(key, line.FontSize);
-        var x = (Raylib.GetScreenWidth() - keyWidth - PixelText.Measure(Hint, line.FontSize)) / 2;
-        PixelText.Draw(key, x, line.Top, line.FontSize, KeyColour);
-        PixelText.Draw(Hint, x + keyWidth, line.Top, line.FontSize, HintText);
+        InteractionPrompt.Draw(InteractionPromptLook.Parts(key, Hint, InteractionPromptLook.Text, Raylib.GetScreenWidth(), line, PixelText.Measure), line);
     }
 
     private TravelPage Page(GameWorld world, IReadOnlyList<TravelChoice> choices, MenuCanvas canvas)

@@ -40,4 +40,46 @@ public static class InteractionPromptLook
         ArgumentNullException.ThrowIfNull(offer);
         return offer.IsPossible ? Text : NotPossible;
     }
+
+    /// <summary>The key in front of what F would do.</summary>
+    public const string InteractKey = "[F] ";
+
+    /// <summary>
+    /// What to draw for <paramref name="offer"/>, in order: the key only if F would do something.
+    /// See <see cref="Parts(string, string, HudColor, int, HudTextLine, Func{string, int, int})"/>.
+    /// </summary>
+    public static IReadOnlyList<PromptPart> Parts(InteractionOffer offer, int screenWidth, HudTextLine line, Func<string, int, int> width)
+    {
+        ArgumentNullException.ThrowIfNull(offer);
+        return Parts(offer.IsPossible ? InteractKey : string.Empty, offer.Text, TextOf(offer), screenWidth, line, width);
+    }
+
+    /// <summary>
+    /// What to draw for a prompt of a <paramref name="key"/> ("[F] ", "[T] " or none) and a <paramref name="text"/>,
+    /// in order, centred in a window <paramref name="screenWidth"/> pixels wide on <paramref name="line"/>: first the
+    /// shadow of each piece, one pixel of the font below and right of that very piece, then the pieces. The text starts
+    /// where the key ends by <paramref name="width"/> (text, font size) - the shadows are placed piece by piece too, or
+    /// the shadow of the text would stand off by the gap a joined line has between the key and the text.
+    /// </summary>
+    public static IReadOnlyList<PromptPart> Parts(string key, string text, HudColor colour, int screenWidth, HudTextLine line, Func<string, int, int> width)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(width);
+        var keyWidth = width(key, line.FontSize);
+        var keyX = (screenWidth - keyWidth - width(text, line.FontSize)) / 2;
+        var textX = keyX + keyWidth;
+        var offset = PixelFont.ScaleFor(line.FontSize);
+        PromptPart[] parts =
+        [
+            new(key, keyX + offset, line.Top + offset, Shadow),
+            new(text, textX + offset, line.Top + offset, Shadow),
+            new(key, keyX, line.Top, Key),
+            new(text, textX, line.Top, colour),
+        ];
+        return [.. parts.Where(part => part.Text.Length > 0)];
+    }
 }
+
+/// <summary>One piece of a prompt to draw: <paramref name="Text"/> with its left edge at <paramref name="X"/> in the line whose top is <paramref name="Y"/>.</summary>
+public readonly record struct PromptPart(string Text, int X, int Y, HudColor Colour);

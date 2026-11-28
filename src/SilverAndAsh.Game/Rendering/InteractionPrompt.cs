@@ -20,19 +20,16 @@ internal static class InteractionPrompt
             return;
         }
 
-        var offer = target.OfferFor(player);
-        var key = offer.IsPossible ? "[F] " : string.Empty;
         var line = HudTextLines.Of(HudText.InteractionPrompt, Raylib.GetScreenHeight());
-        var keyWidth = PixelText.Measure(key, line.FontSize);
-        var total = keyWidth + PixelText.Measure(offer.Text, line.FontSize);
-        var x = (Raylib.GetScreenWidth() - total) / 2;
-
-        // The shadow first, one pixel of the font below and right of the whole line.
-        var shadow = PixelFont.ScaleFor(line.FontSize);
-        PixelText.Draw(key + offer.Text, x + shadow, line.Top + shadow, line.FontSize, ColorOf(InteractionPromptLook.Shadow));
-        PixelText.Draw(key, x, line.Top, line.FontSize, ColorOf(InteractionPromptLook.Key));
-        PixelText.Draw(offer.Text, x + keyWidth, line.Top, line.FontSize, ColorOf(InteractionPromptLook.TextOf(offer)));
+        Draw(InteractionPromptLook.Parts(target.OfferFor(player), Raylib.GetScreenWidth(), line, PixelText.Measure), line);
     }
 
-    private static Color ColorOf(HudColor colour) => new(colour.R, colour.G, colour.B, (byte)255);
+    /// <summary>Draws the pieces of a prompt as <see cref="InteractionPromptLook"/> placed them.</summary>
+    public static void Draw(IReadOnlyList<PromptPart> parts, HudTextLine line)
+    {
+        foreach (var part in parts)
+        {
+            PixelText.Draw(part.Text, part.X, part.Y, line.FontSize, new Color(part.Colour.R, part.Colour.G, part.Colour.B, (byte)255));
+        }
+    }
 }

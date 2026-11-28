@@ -80,6 +80,55 @@ public class InteractionPromptLookTests
         Assert.Contains(new HudColor(150, 20, 30), colours[ItemTier.Vampiric]);
     }
 
+    // Review of PR #834: the shadow was drawn as one joined line "[F] Take ...", the key and the text as two pieces. A
+    // joined line has a gap between the key and the text, two pieces have none - the shadow of the text stood off twice
+    // as far as that of the key. Here every glyph is placed as the game's font places it.
+    [Theory]
+    [InlineData("[F] ", "Take Rifle (Forged)", 854, 480)]
+    [InlineData("[F] ", "Take Leech (Vampiric)", 1280, 720)]
+    [InlineData("[T] ", "Travel", 1920, 1080)]
+    [InlineData("", "Locked - needs a key", 854, 480)]
+    public void The_shadow_of_every_glyph_stands_one_font_pixel_below_and_right_of_it(string key, string text, int width, int height)
+    {
+        var font = PixelFont.Parse(File.ReadAllText(RepositoryFiles.Find("assets/fonts/kapitell.json")));
+        var line = HudTextLines.Of(HudText.InteractionPrompt, height);
+        var scale = PixelFont.ScaleFor(line.FontSize);
+
+        var parts = InteractionPromptLook.Parts(key, text, InteractionPromptLook.Text, width, line, (piece, size) => font.Width(piece, PixelFont.ScaleFor(size)));
+
+        List<(int X, int Y)> Glyphs(Func<PromptPart, bool> which) =>
+            [.. parts.Where(which).SelectMany(part => font.Layout(part.Text).Select(glyph => (part.X + (glyph.X * scale), part.Y)))];
+        var shadows = Glyphs(part => part.Colour == InteractionPromptLook.Shadow);
+        var glyphs = Glyphs(part => part.Colour != InteractionPromptLook.Shadow);
+        Assert.Equal((key + text).Count(character => character != ' '), glyphs.Count);
+        Assert.Equal(glyphs.Select(glyph => (glyph.X + scale, glyph.Y + scale)), shadows);
+
+        // The shadows lie under the pieces: all of them are drawn first.
+        var firstPiece = parts.TakeWhile(part => part.Colour == InteractionPromptLook.Shadow).Count();
+        Assert.All(parts.Skip(firstPiece), part => Assert.NotEqual(InteractionPromptLook.Shadow, part.Colour));
+        Assert.DoesNotContain(parts, part => part.Text.Length == 0);
+    }
+
+    [Theory]
+    [InlineData(true, "Take Rifle (Forged)")]
+    [InlineData(false, "Inventory full")]
+    public void The_pieces_of_an_offer_are_centred_with_the_key_only_if_f_would_do_something(bool possible, string text)
+    {
+        var line = new HudTextLine(300, 22);
+        var offer = new InteractionOffer(text, possible, ItemTier.Forged);
+
+        var parts = InteractionPromptLook.Parts(offer, 854, line, (piece, _) => piece.Length * 10);
+
+        var pieces = parts.Where(part => part.Colour != InteractionPromptLook.Shadow).ToList();
+        var key = possible ? InteractionPromptLook.InteractKey : string.Empty;
+        var left = (854 - ((key.Length + text.Length) * 10)) / 2;
+        PromptPart[] expected = possible
+            ? [new(key, left, 300, InteractionPromptLook.Key), new(text, left + (key.Length * 10), 300, InteractionPromptLook.Text)]
+            : [new(text, left, 300, InteractionPromptLook.NotPossible)];
+        Assert.Equal(expected, pieces);
+        Assert.Equal(pieces.Count * 2, parts.Count);
+    }
+
     // How light a colour looks, 0 to 255 (Rec. 601).
     private static float Brightness(HudColor colour) => 0.299f * colour.R + 0.587f * colour.G + 0.114f * colour.B;
 
