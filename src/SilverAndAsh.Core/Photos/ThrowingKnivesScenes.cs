@@ -41,6 +41,8 @@ internal static class ThrowingKnivesScenes
             studio => Thrown(Before(studio, 'T', RoomTemplate.RoomCeilingHeight), 1, 10)),
         new("knives-stone-3m", "Three throwing knives in the wall, seen from 3 m: the hand empty, the handles hang a little (issue #821). For this picture they do not glance off first (issue #822).",
             studio => Thrown(BeforeWall(studio), ThrowingKnivesPose.Count, Settled)),
+        new("knives-stone-8m", "Three throwing knives in the wall, seen from 8 m: still to be found at that distance (issue #831). As in knives-stone-3m they do not glance off first.",
+            studio => Thrown(BeforeWall(studio, FarWallMetres), ThrowingKnivesPose.Count, Settled)),
         new("knives-reload-down", "The throwing knives in the reload, a fifth of the way: the empty hand goes down out of the picture (issue #821).",
             studio => Reloading(studio, 0.2f)),
         new("knives-reload-up", "The throwing knives in the reload, four fifths of the way: the hand comes back with three knives, the fan opening (issue #821).",
@@ -48,6 +50,9 @@ internal static class ThrowingKnivesScenes
         new("hud-knives", "Like hud-weapons, but the throwing knives in hand: their icon, a small picture of the knife (issue #821).",
             studio => new PhotoSetup(KnivesInHand(PhotoScenes.AllWeapons(studio.StartRun())))),
     ];
+
+    // The wall of knives-stone-8m is this far from the player.
+    private const float FarWallMetres = 8f;
 
     // Ticks of stillness before the throw of the clip, and after its knife has stuck.
     private const int Rest = 12;
@@ -95,6 +100,65 @@ internal static class ThrowingKnivesScenes
                 };
             },
             FrameEvery: 1);
+
+    /// <summary>
+    /// The clip of a straight throw (issue #831): a knife thrown at a dummy 8 m away, with everything the game has - the
+    /// knife comes out of the hand, its trail behind it, and sticks in the dummy.
+    /// </summary>
+    public static MotionScene Straight() =>
+        new("knives-throw-8m", "A throwing knife thrown straight at a dummy 8 m away: out of the hand, its pale trail behind it, until it sticks (issue #831).",
+            studio =>
+            {
+                var world = KnivesInHand(studio.Arena('D', DummyMetres));
+                var flight = (int)MathF.Ceiling(DummyMetres / (world.Balance.KnifeFlight.Speed * SimulationClock.SecondsPerTick));
+                return new PhotoSetup(world)
+                {
+                    Ticks = Rest + flight + Afterwards,
+                    Input = tick => PlayerInput.None with { Shoot = tick == Rest },
+                };
+            });
+
+    // The clip "across": the side wall is this far to the left of the player, the wall ahead this far before them, and
+    // the knife ends in it this far to the right of the player and this far below their eyes.
+    private const float AcrossSideWall = 2f;
+    private const float AcrossWallAhead = 5.5f;
+    private const float AcrossStuckRight = 0.5f;
+    private const float AcrossStuckBelowEyes = 0.5f;
+
+    // The way of that clip is built for one ricochet: the side wall, and the wall ahead keeps the knife.
+    private const int AcrossRicochets = 1;
+
+    /// <summary>
+    /// The clip of a knife whose whole way crosses the picture (issue #831): the player stands 2 m beside the side wall
+    /// and 5.5 m before the wall ahead and throws at the side wall, about 40 degrees to the left. The knife glances off
+    /// it in the middle of the picture, flies across to the right and sticks in the wall ahead - knife and trail are
+    /// seen from the side, the trail bends at the wall. The view does not move. Speed and range are the game's; the
+    /// number of ricochets is the clip's own (<see cref="AcrossRicochets"/>), as in <see cref="Ricochet"/>.
+    /// </summary>
+    public static MotionScene Across() =>
+        new("knives-ricochet-across", "A throwing knife thrown at the side wall 2 m to the left glances off in the middle of the picture, flies across it to the right and sticks in the wall ahead: the whole way with its trail, seen from the side (issue #831).",
+            studio =>
+            {
+                var once = studio.Balance with { KnifeFlight = studio.Balance.KnifeFlight with { Ricochets = AcrossRicochets } };
+                var world = KnivesInHand(studio.Arena('D', DummyMetres, balance: once));
+                var player = world.Player;
+                var ahead = Vector3.Normalize(player.Position - world.Targets.Single().Body.Position) with { Y = 0f };
+                var left = new Vector3(ahead.Z, 0f, -ahead.X);
+
+                var toSideWall = Raycast.AgainstLevel(world.Level, player.EyePosition, left, world.Level.Width * Level.CellSize)!.Value.Distance;
+                player.PlaceAt(player.Position + (left * (toSideWall - AcrossSideWall)) - (ahead * (AcrossWallAhead - WallMetres)));
+
+                // The throw aims at the picture the place in the wall ahead has behind the side wall.
+                var eye = player.EyePosition;
+                var picture = eye + (ahead * AcrossWallAhead) + (left * ((2f * AcrossSideWall) + AcrossStuckRight)) - new Vector3(0f, AcrossStuckBelowEyes, 0f);
+                PhotoStudio.Face(player, picture);
+                var flight = (int)MathF.Ceiling(Vector3.Distance(eye, picture) / (world.Balance.KnifeFlight.Speed * SimulationClock.SecondsPerTick));
+                return new PhotoSetup(world)
+                {
+                    Ticks = Rest + flight + Afterwards,
+                    Input = tick => PlayerInput.None with { Shoot = tick == Rest },
+                };
+            });
 
     // Ticks from one throw to the next: the weapon's cooldown and two ticks of room.
     private static int ThrowEvery(GameWorld world) => SimulationClock.SecondsToTicks(world.Balance.ThrowingKnives.Cooldown) + 2;
@@ -150,16 +214,18 @@ internal static class ThrowingKnivesScenes
         return world;
     }
 
-    // The bare hall, the player turned round to the wall 3 m behind them, looking at it a little below eye height.
+    // The bare hall, the player turned round to the wall behind them - 3 m away, or stepped back from it until it is
+    // `metres` away -, looking at it a little below eye height.
     // The knives of this world stick in the first stone: with the game's ricochets (issue #822) none would end in the
     // wall the picture is taken of.
-    private static GameWorld BeforeWall(PhotoStudio studio)
+    private static GameWorld BeforeWall(PhotoStudio studio, float metres = WallMetres)
     {
         var firstStoneKeeps = studio.Balance with { KnifeFlight = studio.Balance.KnifeFlight with { Ricochets = 0 } };
         var world = KnivesInHand(studio.Arena('D', DummyMetres, balance: firstStoneKeeps));
         var player = world.Player;
         var away = Vector3.Normalize(player.Position - world.Targets.Single().Body.Position) with { Y = 0f };
-        PhotoStudio.Face(player, player.Position + (away * WallMetres) + new Vector3(-0.1f, 1.35f, 0f));
+        player.PlaceAt(player.Position - (away * (metres - WallMetres)));
+        PhotoStudio.Face(player, player.Position + (away * metres) + new Vector3(-0.1f, 1.35f, 0f));
         return world;
     }
 

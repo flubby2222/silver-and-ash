@@ -338,10 +338,11 @@ public class ThrowingKnivesPoseTests
             Assert.True((tip - point).Length() < 1e-3f, $"range left {rangeLeft}: the tip is at {tip}");
         }
 
-        // Half a turn later the handle leads; the knife still turns around the base of its blade, behind the point.
+        // Half a turn later the handle leads; the knife still turns around the base of its blade, behind the point -
+        // one blade as it is drawn out of the hand (issue #831).
         var turned = ThrowingKnivesPose.Flying(point, direction, fullTurn / 2f);
         var basePoint = Vector3.Transform(Vector3.Zero, turned);
-        Assert.True((basePoint - (point - (direction * ThrowingKnivesPose.BladeLength))).Length() < 1e-3f);
+        Assert.True((basePoint - (point - (direction * ThrowingKnivesPose.ThrownBladeLength))).Length() < 1e-3f);
         Assert.True(Vector3.Dot(Vector3.Transform(tipInFile, turned) - basePoint, direction) < -0.1f);
     }
 
@@ -362,8 +363,14 @@ public class ThrowingKnivesPoseTests
     }
 
     [Fact]
-    public void A_knife_thrown_in_the_game_turns_tick_by_tick_and_is_drawn_at_the_size_of_the_world()
+    public void A_knife_thrown_in_the_game_turns_tick_by_tick_and_is_drawn_larger_than_in_the_hand()
     {
+        // Issue #831: out of the hand a knife is drawn larger than it is (ThrownScale), so it can be found in flight
+        // and in the wall; in the hand it keeps the size of the world.
+        Assert.InRange(ThrowingKnivesPose.ThrownScale, 1.4f, 1.6f);
+        Assert.Equal(ThrowingKnivesPose.BladeLength * ThrowingKnivesPose.ThrownScale, ThrowingKnivesPose.ThrownBladeLength, 5);
+        Assert.Equal(ThrowingKnivesPose.StuckDepth * ThrowingKnivesPose.ThrownScale, ThrowingKnivesPose.ThrownStuckDepth, 5);
+
         var world = World("P\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.");
         world.Tick(PlayerInput.None with { Shoot = true });
         var turns = new List<Vector3>();
@@ -374,8 +381,8 @@ public class ThrowingKnivesPoseTests
             var basePoint = Vector3.Transform(Vector3.Zero, pose);
             var tip = Vector3.Transform(new Vector3(0f, 0f, ThrowingKnivesPose.BladeLength * ThrowingKnivesPose.FileScale), pose);
 
-            Assert.Equal(ThrowingKnivesPose.BladeLength, (tip - basePoint).Length(), 3);
-            Assert.True((basePoint - knife.Position).Length() < ThrowingKnivesPose.BladeLength + 1e-3f);
+            Assert.Equal(ThrowingKnivesPose.ThrownBladeLength, (tip - basePoint).Length(), 3);
+            Assert.True((basePoint - knife.Position).Length() < ThrowingKnivesPose.ThrownBladeLength + 1e-3f);
             turns.Add(Vector3.Normalize(tip - basePoint));
             world.Tick(PlayerInput.None);
         }
@@ -391,7 +398,9 @@ public class ThrowingKnivesPoseTests
         var point = new Vector3(2f, 1.2f, 5f);
 
         // Part of the blade, not all of it: at least 2 cm are in the target, and more than a third of the blade shows.
+        // The knife is drawn at its size out of the hand (issue #831), the share of the blade in the target is the same.
         Assert.InRange(ThrowingKnivesPose.StuckDepth, 0.02f, ThrowingKnivesPose.BladeLength * 2f / 3f);
+        Assert.InRange(ThrowingKnivesPose.ThrownStuckDepth, 0.02f, ThrowingKnivesPose.ThrownBladeLength * 2f / 3f);
         foreach (var direction in (Vector3[])[Vector3.UnitZ, Vector3.Normalize(new Vector3(1f, -0.2f, 0.4f)), -Vector3.UnitX])
         {
             var pose = ThrowingKnivesPose.Stuck(point, direction, id);
@@ -400,12 +409,12 @@ public class ThrowingKnivesPoseTests
             var pommel = corners.MinBy(corner => Vector3.Dot(corner - point, direction));
 
             // The tip is in the target, StuckDepth along the flight; the base of the blade and the grip are outside.
-            Assert.True((tip - (point + (direction * ThrowingKnivesPose.StuckDepth))).Length() < 1e-3f, $"tip at {tip}");
-            Assert.True(corners.Max(corner => Vector3.Dot(corner - point, direction)) < ThrowingKnivesPose.StuckDepth + 0.005f);
+            Assert.True((tip - (point + (direction * ThrowingKnivesPose.ThrownStuckDepth))).Length() < 1e-3f, $"tip at {tip}");
+            Assert.True(corners.Max(corner => Vector3.Dot(corner - point, direction)) < ThrowingKnivesPose.ThrownStuckDepth + 0.005f);
             Assert.True(Vector3.Dot(pommel - point, direction) < -0.08f, $"the pommel is {Vector3.Dot(pommel - point, direction)} m along the flight");
 
             // The handle hangs higher than a knife that sticks straight would have it.
-            var straight = point - (direction * (ThrowingKnivesPose.BladeLength - ThrowingKnivesPose.StuckDepth + 0.09f));
+            var straight = point - (direction * (ThrowingKnivesPose.ThrownBladeLength - ThrowingKnivesPose.ThrownStuckDepth + 0.09f));
             Assert.True(pommel.Y > straight.Y + 0.02f, $"pommel {pommel}, straight {straight}");
         }
     }

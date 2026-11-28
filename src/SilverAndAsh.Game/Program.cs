@@ -606,6 +606,7 @@ static void RunGame(
                 gormView.OnEvent(gameEvent);
                 batView.OnEvent(gameEvent);
                 projectileView.OnEvent(gameEvent);
+                thrownKnifeView.OnEvent(gameEvent);
                 impactMarks.OnEvent(gameEvent);
                 wallBreakView.OnEvent(gameEvent, gameWorld.Doors, player.Position, gameWorld.Surfaces, gameWorld.Ticks);
                 columnLooks.OnEvent(gameEvent, gameWorld.Ticks, gameWorld.Gorm?.Position);
@@ -618,6 +619,10 @@ static void RunGame(
 
             // Once per tick, like the events: the edge effects count in ticks (issue #370).
             screenEffects.Tick(player);
+
+            // And the ways of what flies, for the trails (issue #831): after the events, which name their corners.
+            projectileView.Tick(gameWorld.Projectiles);
+            thrownKnifeView.Tick(gameWorld.FlyingKnives);
         }
 
         void UpdateViews(float frameSeconds)
@@ -722,6 +727,8 @@ static void RunGame(
             impactMarks.Draw();
             wallBreakView.Draw(doorView, levelShader, gameWorld.Ticks);
             columnView.DrawDust(levelShader);
+            projectileView.DrawTrails(levelShader, alpha);
+            thrownKnifeView.DrawTrails(levelShader, alpha);
 
             // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
             // hide the figure (issue #433).
