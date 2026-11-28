@@ -10,7 +10,8 @@ namespace SilverAndAsh.Core.Photos;
 /// The shimmer of loot with a tier (issue #825, <see cref="LootShimmer"/>): pieces of all four tiers from 3 m and 8 m,
 /// the weapons, two pieces close together, a piece next to a disc of rime, pieces at a step and at a wall, and thirty
 /// pieces in one hall to measure the frame rate (<c>--bench loot-shimmer-30</c>). The pieces lie in a bare hall from the
-/// start, as finds; the pictures wait until they lie still.
+/// start, as finds; the pictures wait until they lie still. And a piece of each tier with the prompt "[F] Take ..."
+/// over its glow (issue #832).
 /// </summary>
 internal static class LootShimmerScenes
 {
@@ -42,7 +43,24 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(AtWallAndStep(studio)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-30", "Thirty pieces of loot in one hall, 3 m to 8 m away - to measure the frame rate with --bench (issue #825).",
             studio => new PhotoSetup(Thirty(studio)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+        .. ItemOfEachTier.Select(Prompt),
     ];
+
+    /// <summary>
+    /// How far the piece of a prompt scene lies from the player's feet (issue #832). The prompt shows only within
+    /// <see cref="ControlSettings.InteractionReach"/> (2 m) of the eye, so 3 m as in the other scenes shows none.
+    /// </summary>
+    public const float PromptMetres = 1.2f;
+
+    // A piece of one tier alone, looked at within reach: the prompt lies over its glow on the floor (issue #832).
+    private static PhotoScene Prompt(ItemKind kind)
+    {
+        var info = Items.Info(kind);
+        return new(
+            $"loot-prompt-{info.Tier.ToString().ToLowerInvariant()}",
+            $"{info.Name} ({info.Tier}) lying {PromptMetres.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m away, within reach: \"[F] Take ...\" in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)",
+            studio => new PhotoSetup(Hall(studio, PromptMetres, EquipmentDrop.BoxHeight / 2f, [], [new ExhibitItem(kind, default)], (_, _) => null)) { Ticks = Settled });
+    }
 
     /// <summary>The clips: the row of all four tiers for two turns of a piece, from 3 m and from 8 m.</summary>
     public static MotionScene[] Clips() =>
