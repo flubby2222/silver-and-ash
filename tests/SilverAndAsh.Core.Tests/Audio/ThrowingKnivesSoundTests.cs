@@ -28,7 +28,32 @@ public class ThrowingKnivesSoundTests
 
     /// <summary>How often a knife is heard on stone: at every ricochet the game allows, and where it sticks.</summary>
     private static readonly int StoneSounds = Balance.Default.KnifeFlight.Ricochets + 1;
+
+    /// <summary>
+    /// Empty cells between the thrower and the wall of a corridor in which a knife of the game still sticks: it flies up
+    /// and down the corridor once for every ricochet, and all of that way must fit into its range with 2 m to spare.
+    /// Five cells where the range allows it.
+    /// </summary>
+    private static readonly int FreeCells = Enumerable.Range(0, 6).Last(free => free == 0 || WayInCorridor(free) <= Balance.Default.ThrowingKnives.Range - 2f);
+
+    /// <summary>
+    /// Ticks after which a knife thrown in tick 1 has stuck or dropped out, whatever its way: its range at its speed, and
+    /// a second more.
+    /// </summary>
+    private static readonly int FlightTicks =
+        SimulationClock.SecondsToTicks(Balance.Default.ThrowingKnives.Range / Balance.Default.KnifeFlight.Speed) + SimulationClock.TicksPerSecond;
+
     private static readonly PlayerInput Shoot = PlayerInput.None with { Shoot = true };
+
+    /// <summary>
+    /// Metres a knife thrown level flies in <see cref="Corridor"/> with <paramref name="free"/> empty cells before it
+    /// sticks: from the middle of the first cell to the wall ahead, then the corridor's length for every ricochet.
+    /// </summary>
+    private static float WayInCorridor(int free)
+    {
+        var length = (free + 1) * Level.CellSize;
+        return length - (Level.CellSize / 2f) + (length * Balance.Default.KnifeFlight.Ricochets);
+    }
 
     /// <summary>What was heard in one tick (the throw is tick 1), and the knife that stuck in that tick, if one did.</summary>
     private sealed record Heard(int Tick, SoundCue Cue, SoundListener Listener, KnifeStuck? Stuck);
@@ -36,9 +61,9 @@ public class ThrowingKnivesSoundTests
     private static bool IsKnifeSound(SoundCue cue) => cue.Kind is SoundKind.KnifeThrow or SoundKind.KnifeHit or SoundKind.KnifeStoneHit;
 
     /// <summary>A one-cell corridor along +Z from the given rows; the player looks along it, the knives in hand.</summary>
-    private static GameWorld World(string map)
+    private static GameWorld World(string map, Balance? balance = null)
     {
-        var world = new GameWorld(LevelParser.Parse(map), 1, Balance.Default);
+        var world = new GameWorld(LevelParser.Parse(map), 1, balance ?? Balance.Default);
         world.Player.Equip(0, WeaponKind.ThrowingKnives);
         return world;
     }
@@ -133,7 +158,10 @@ public class ThrowingKnivesSoundTests
     public void A_knife_thrown_at_a_wall_is_heard_at_the_throw_at_each_ricochet_and_from_the_wall_it_sticks_in()
     {
         // Thrown level along the corridor: off the wall ahead, off the wall behind the thrower, and the wall ahead keeps it.
-        var world = World(Corridor(5, "#"));
+        // That way is built for two ricochets, so this world's knives glance off twice, whatever the game's do; the two
+        // tests after the next listen with the number of the game.
+        var twice = Balance.Default with { KnifeFlight = Balance.Default.KnifeFlight with { Ricochets = 2 } };
+        var world = World(Corridor(5, "#"), twice);
         var cues = new SoundCues(world.Seed);
         var heard = new List<(int Tick, SoundCue Cue, SoundListener Listener, GameEvent From)>();
 
@@ -147,7 +175,6 @@ public class ThrowingKnivesSoundTests
             }
         }
 
-        Assert.Equal(2, Balance.Default.KnifeFlight.Ricochets);
         Assert.Equal([ThrowFile, StoneFile, StoneFile, StoneFile], heard.Select(entry => entry.Cue.File).ToArray());
         Assert.Empty(world.FlyingKnives);
 
@@ -217,7 +244,7 @@ public class ThrowingKnivesSoundTests
     [InlineData("G\n.", TargetFile, false)]
     public void Someone_aside_hears_the_throw_and_the_knife_from_their_side_and_nobody_out_of_range(string end, string file, bool stone)
     {
-        var world = World(Corridor(5, end));
+        var world = World(Corridor(FreeCells, end));
         var aside = new Vector3((Ears.NearDistance + Ears.Range) / 2f, 0f, 0f);
         var far = new Vector3(Ears.Range + 5f, 0f, 0f);
         var cues = new SoundCues(world.Seed);
@@ -225,7 +252,7 @@ public class ThrowingKnivesSoundTests
         var heard = new List<SoundCue>();
         AimAtTheTarget(world);
 
-        for (var tick = 1; tick <= 2 * SimulationClock.TicksPerSecond; tick++)
+        for (var tick = 1; tick <= FlightTicks; tick++)
         {
             world.Tick(tick == 1 ? Shoot : PlayerInput.None);
 
@@ -270,16 +297,16 @@ public class ThrowingKnivesSoundTests
     [Fact]
     public void Three_knives_in_a_row_are_three_throws_and_three_knives_in_the_wall()
     {
-        // Since issue #822 each knife glances off twice before it sticks, so the next is thrown while the one before
+        // Since issue #822 each knife glances off before it sticks, so the next may be thrown while the one before
         // still flies: the sounds of the knives interleave. Every throw is heard once and every knife on every stone.
-        var world = World(Corridor(5, "#"));
+        var world = World(Corridor(FreeCells, "#"));
         var cues = new SoundCues(world.Seed);
         var heard = new List<string>();
         var knives = Balance.Default.ThrowingKnives.MagazineSize;
         var cooldown = SimulationClock.SecondsToTicks(Balance.Default.ThrowingKnives.Cooldown);
         var throwing = knives * (cooldown + 1);
 
-        for (var tick = 0; tick < throwing + 2 * SimulationClock.TicksPerSecond; tick++)
+        for (var tick = 0; tick < throwing + FlightTicks; tick++)
         {
             world.Tick(tick < throwing && tick % (cooldown + 1) == 0 ? Shoot : PlayerInput.None);
             heard.AddRange(cues.For(world.Events, SoundPack.Pack1, SoundListener.Of(world.Player), world.Balance.Hearing)

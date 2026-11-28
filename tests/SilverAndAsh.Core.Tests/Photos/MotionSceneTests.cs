@@ -69,8 +69,9 @@ public class MotionSceneTests
     [Fact]
     public void The_knife_of_the_ricochet_clip_glances_off_floor_and_side_wall_and_sticks_in_the_wall_ahead()
     {
-        // Issue #822: the clip shows the whole rule with the game's values - two ricochets, then the third stone keeps
-        // the knife - and all of it near enough to be seen.
+        // Issue #822: the clip shows the whole rule - two ricochets, then the third stone keeps the knife - and all of
+        // it near enough to be seen. Its way is built for two ricochets, so the scene sets that number itself; speed and
+        // range are the game's.
         var scene = Scene("knives-ricochet");
         var setup = scene.Build(Studio());
         var world = setup.World;
@@ -81,7 +82,9 @@ public class MotionSceneTests
 
         setup.Film(scene.FrameEvery, _ => flying += world.FlyingKnives.Count, afterTick: () => events.AddRange(world.Events));
 
-        Assert.Equal(2, Balance.Default.KnifeFlight.Ricochets);
+        Assert.Equal(2, world.Balance.KnifeFlight.Ricochets);
+        Assert.Equal(Balance.Default.KnifeFlight with { Ricochets = 2 }, world.Balance.KnifeFlight);
+        Assert.Equal(Balance.Default.ThrowingKnives, world.Balance.ThrowingKnives);
         var ricochets = events.OfType<KnifeRicocheted>().ToList();
         Assert.Equal([1, 2], ricochets.Select(ricochet => ricochet.Count).ToArray());
         Assert.Equal(Vector3.UnitY, ricochets[0].Normal);

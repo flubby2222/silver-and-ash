@@ -383,7 +383,7 @@ public class ThrowingKnivesTests
     public void A_wall_stops_the_knife_and_it_sticks_there()
     {
         var world = World("P\n.\n#\nD", FirstStoneKeeps);
-        var wall =Raycast.AgainstLevel(world.Level, world.Player.EyePosition, world.Player.View.Forward, Knives.Range)!.Value;
+        var wall = Raycast.AgainstLevel(world.Level, world.Player.EyePosition, world.Player.View.Forward, Knives.Range)!.Value;
 
         var (events, stuckInTick) = ThrowAndWatch(world);
 

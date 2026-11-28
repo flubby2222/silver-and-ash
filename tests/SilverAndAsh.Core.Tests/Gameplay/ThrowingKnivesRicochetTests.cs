@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Physics;
@@ -8,10 +9,12 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
 /// Issue #822: a thrown knife glances off stone - a wall, a column, the floor or the ceiling - up to
-/// <see cref="ThrownBalance.Ricochets"/> times (two), mirrored at the surface and without losing speed or damage; the
+/// <see cref="ThrownBalance.Ricochets"/> times, mirrored at the surface and without losing speed or damage; the
 /// next stone keeps it. A target ends the flight at once, however often the knife has glanced off. Every test drives the
 /// world tick by tick with the game's own values; where and when the knife should be is worked out here from the stone
-/// of the level (<see cref="Trace"/>), not taken from the knife.
+/// of the level (<see cref="Trace"/>), not taken from the knife. How often the game's knives glance off is a balancing
+/// value that may change: a test whose way is built for a certain number of ricochets sets that number itself
+/// (<see cref="Glancing"/>), every other test takes it from <see cref="Balance.Default"/>.
 /// </summary>
 public class ThrowingKnivesRicochetTests
 {
@@ -23,6 +26,9 @@ public class ThrowingKnivesRicochetTests
 
     /// <summary>Dummies that never fall over: so every hit can be counted in their health.</summary>
     private static readonly Balance Sturdy = Balance.Default with { Dummy = Balance.Default.Dummy with { MaxHealth = 100_000 } };
+
+    /// <summary>The game's values, but a knife glances off <paramref name="times"/> times: for a way built for that number.</summary>
+    private static Balance Glancing(int times) => Sturdy with { KnifeFlight = Flight with { Ricochets = times } };
 
     /// <summary>A hall of 10 x 10 m, the player in its middle (5 m to every wall), looking along +Z.</summary>
     private const string Hall = ".....\n.....\n..P..\n.....\n.....";
@@ -120,9 +126,20 @@ public class ThrowingKnivesRicochetTests
     // ---- Off a wall ------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void The_game_s_knives_glance_off_twice()
+    public void The_game_s_knives_glance_off_as_often_as_the_file_in_the_repository_says()
     {
-        Assert.Equal(2, Flight.Ricochets);
+        // The number is read here from the text of the file itself, not through the loader under test.
+        var path = RepositoryFiles.Find("assets/balance.json");
+        using var file = JsonDocument.Parse(
+            File.ReadAllText(path),
+            new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        var written = file.RootElement.GetProperty("knifeFlight").GetProperty("ricochets").GetInt32();
+
+        var loaded = BalanceFile.Load(path);
+
+        Assert.Empty(loaded.Warnings);
+        Assert.Equal(written, loaded.Balance.KnifeFlight.Ricochets);
+        Assert.Equal(written, Flight.Ricochets);
     }
 
     [Fact]
@@ -171,7 +188,7 @@ public class ThrowingKnivesRicochetTests
     [Fact]
     public void After_two_ricochets_the_third_stone_keeps_the_knife()
     {
-        var world = World(Hall);
+        var world = World(Hall, Glancing(2));
         AimAt(world, world.Player.EyePosition + new Vector3(2f, 0.5f, 5f));
         var way = Trace(world, 3);
         Assert.True(way.Sum(leg => leg.Length) < Knives.Range, "The three stretches must fit into the knife's range.");
@@ -215,7 +232,7 @@ public class ThrowingKnivesRicochetTests
     public void A_knife_that_comes_straight_back_flies_through_its_thrower()
     {
         // Thrown level at the wall ahead, it comes back along its own line - through the eyes it was thrown from.
-        var world = World(Corridor(2, "#"));
+        var world = World(Corridor(2, "#"), Glancing(2));   // off the wall ahead, off the wall behind, back into the first
         var health = world.Player.Health;
         var eye = world.Player.EyePosition;
         var way = Trace(world, 3);
@@ -239,7 +256,7 @@ public class ThrowingKnivesRicochetTests
     [InlineData(2f)]  // up: the ceiling, the floor, and the ceiling keeps it
     public void A_knife_glances_off_the_floor_and_the_ceiling(float rise)
     {
-        var world = World(Hall);
+        var world = World(Hall, Glancing(2));
         AimAt(world, world.Player.EyePosition + new Vector3(0f, rise, 1f));
         var thrown = world.Player.View.Forward;
         var way = Trace(world, 3);
@@ -274,7 +291,7 @@ public class ThrowingKnivesRicochetTests
     [Fact]
     public void In_a_corner_the_knife_glances_off_two_walls_in_one_tick()
     {
-        var world = World(Hall);
+        var world = World(Hall, Glancing(2));
         var eye = world.Player.EyePosition;
         AimAt(world, new Vector3(HallEdge - 0.05f, eye.Y, HallEdge));   // level, at the wall ahead 5 cm from the corner
         var thrown = world.Player.View.Forward;
@@ -315,8 +332,10 @@ public class ThrowingKnivesRicochetTests
     public void A_target_keeps_the_knife_with_full_damage_after_any_number_of_ricochets(int ricochets)
     {
         // A corridor one cell wide, the dummy 8 m ahead. Aimed at the dummy's picture in the side walls - one corridor
-        // width to the side for every ricochet - the knife zigzags between the walls and meets the dummy's middle.
-        var world = World(Corridor(3, "D\n."));
+        // width to the side for every ricochet - the knife zigzags between the walls and meets the dummy's middle. The
+        // knives of this world may glance off twice, whatever the game's do: the dummy ends the flight after none, after
+        // one (one more would have been allowed) and after both.
+        var world = World(Corridor(3, "D\n."), Glancing(2));
         var dummy = world.Dummies[0];
         var middle = dummy.Body.Position + new Vector3(0f, dummy.Body.Height / 2f, 0f);
         AimAt(world, middle + new Vector3(ricochets * Level.CellSize, 0f, 0f));
@@ -362,7 +381,7 @@ public class ThrowingKnivesRicochetTests
         var intoStretch = toDummy - start;
         Assert.True(intoStretch > 0.02f, "The dummy's front lies on the edge of a stretch - no room for stone before it.");
         var column = new Column(eye.X, eye.Z + start + intoStretch / 2f + Column.Radius);
-        var world = World(open.WithColumns([column]));
+        var world = World(open.WithColumns([column]), Glancing(2));   // off the column, off the wall behind, back into the column
         var way = Trace(world, 3);
         Assert.True(start < way[0].Length && way[0].Length < toDummy, "The column's front must lie on the same stretch as the dummy's, before it.");
 
@@ -568,6 +587,8 @@ public class ThrowingKnivesRicochetTests
             }
         }
 
-        Assert.True(ricochets >= 4, $"Only {ricochets} ricochets - the comparison says little.");
+        // More than half of the ricochets the balance allows the three knives (with the game's two: four of six).
+        var allowed = aims.Length * Flight.Ricochets;
+        Assert.True(ricochets * 2 > allowed, $"Only {ricochets} of {allowed} ricochets - the comparison says little.");
     }
 }

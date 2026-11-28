@@ -57,18 +57,24 @@ internal static class ThrowingKnivesScenes
     private const float StuckFromSideWall = 0.9f;
     private const float StuckHeight = 0.9f;
 
+    // The way of the clip is built for this many ricochets: floor, side wall, and the wall ahead keeps the knife.
+    private const int ClipRicochets = 2;
+
     /// <summary>
-    /// The clip of a knife that glances off twice (issue #822), with the game's values: the player stands in a corner
-    /// of the hall, 3 m from either wall, and throws at the floor before it. The knife glances off the floor and off
-    /// the side wall, and the wall ahead - the third stone - keeps it. All of it happens within 4 m, in view. The throw
-    /// aims at the picture the place in the wall has behind the side wall and under the floor. A picture after every
-    /// tick: the knife flies half a metre in one.
+    /// The clip of a knife that glances off twice (issue #822): the player stands in a corner of the hall, 3 m from
+    /// either wall, and throws at the floor before it. The knife glances off the floor and off the side wall, and the
+    /// wall ahead - the third stone - keeps it. All of it happens within 4 m, in view. The throw aims at the picture the
+    /// place in the wall has behind the side wall and under the floor. A picture after every tick: the knife flies half
+    /// a metre in one. Speed and range are the game's; the number of ricochets is the clip's own
+    /// (<see cref="ClipRicochets"/>), like the none of <see cref="BeforeWall"/>, so the way stays in the picture when
+    /// the balancing changes the game's number.
     /// </summary>
     public static MotionScene Ricochet() =>
         new("knives-ricochet", "A throwing knife thrown at the floor in a corner of the hall glances off the floor and off the side wall and sticks in the wall 3 m ahead (issue #822).",
             studio =>
             {
-                var world = KnivesInHand(studio.Arena('D', DummyMetres));
+                var twice = studio.Balance with { KnifeFlight = studio.Balance.KnifeFlight with { Ricochets = ClipRicochets } };
+                var world = KnivesInHand(studio.Arena('D', DummyMetres, balance: twice));
                 var player = world.Player;
                 var ahead = Vector3.Normalize(player.Position - world.Targets.Single().Body.Position) with { Y = 0f };
                 var aside = new Vector3(-ahead.Z, 0f, ahead.X);
