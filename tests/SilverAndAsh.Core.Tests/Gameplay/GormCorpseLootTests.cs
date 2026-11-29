@@ -201,6 +201,32 @@ public class GormCorpseLootTests
     }
 
     /// <summary>
+    /// The branch of <see cref="BossLootPlacement.FreePlace"/> the levels above never reach: a place on open floor, clear
+    /// of every wall, but under his back. It is not free - the piece turns round him, as far from him as it was, to the
+    /// first place his body does not cover. A place next to him stays as it is.
+    /// </summary>
+    [Theory]
+    [InlineData(EquipmentDrop.BoxRadius)]
+    [InlineData(BodySizes.Pickup.Radius)]
+    public void A_place_on_open_floor_under_gorm_s_body_is_not_free_and_the_piece_turns_out_from_under_him(float halfWidth)
+    {
+        string[] rows = ["...P...", ".......", ".......", "...T...", ".......", ".......", "......."];
+        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), 3, Tough);
+        var (at, facing) = (world.Gorm!.Position, world.Gorm.Facing);
+        var reach = halfWidth * MathF.Sqrt(2f);
+        var under = at - (facing * (BodySizes.Gorm.Height / 2f));
+        var beside = BossLootPlacement.BesideHisFeet(at, facing, 1f);
+        Assert.True(GormCorpse.Covers(at, facing, under, reach), "The place is not under his body - the test would prove nothing.");
+
+        var turned = BossLootPlacement.FreePlace(world.Level, null, under, halfWidth, reach, at, facing);
+
+        Assert.False(GormCorpse.Covers(at, facing, turned, reach), $"The piece stayed under his body at {turned}.");
+        Assert.Equal(Vector3.Distance(at, under), Vector3.Distance(at, turned), 0.001f);
+        Assert.False(world.Level.CellAt(turned).IsSolid);
+        Assert.Equal(beside, BossLootPlacement.FreePlace(world.Level, null, beside, halfWidth, reach, at, facing));
+    }
+
+    /// <summary>
     /// The last resorts: a boss room of a single cell, where the staircase rises too - no place round him is free. The
     /// silver lies where he stood, the piece just behind that, inside his radius: on floor, never in a wall.
     /// </summary>
