@@ -10,8 +10,11 @@ namespace SilverAndAsh.Core.Photos;
 /// </summary>
 internal static class BossLootScenes
 {
-    /// <summary>Ticks before a picture: longer than Gorm's body takes to fall onto its back (1.2 s).</summary>
-    public const int Fallen = 90;
+    /// <summary>
+    /// Ticks before a picture: Gorm's body has fallen onto its back (<see cref="GormCorpse.FallSeconds"/>) and has
+    /// lain there for a moment.
+    /// </summary>
+    public static readonly int Fallen = SimulationClock.SecondsToTicks(GormCorpse.FallSeconds) + 18;
 
     /// <summary>How far the player of <c>gorm-loot-4m</c> stands from where Gorm died, in metres.</summary>
     public const float Near = 4f;

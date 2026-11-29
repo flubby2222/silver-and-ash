@@ -1291,25 +1291,22 @@ public sealed class GameWorld
         }
 
         _gormLootDropped = true;
+        var places = BossLootPlacement.Places(Level, BossCells, _gorm.Position, _gorm.Facing, Balance.Gorm.VialDistance);
         var silver = _lootRandom.Next(Balance.Gorm.SilverMin, Balance.Gorm.SilverMax + 1);
         if (silver > 0)
         {
-            var silverPlace = BossLootPlacement.SilverPlace(Level, BossCells, _gorm.Position, _gorm.Facing);
-            var pile = new Loot(_nextLootId++, LootKind.Silver, silver, silverPlace);
+            var pile = new Loot(_nextLootId++, LootKind.Silver, silver, places.Silver);
             _loot.Add(pile);
-            _events.Add(new SilverDropped(pile.Id, silver, silverPlace));
+            _events.Add(new SilverDropped(pile.Id, silver, places.Silver));
         }
 
-        var vialPlace = BossLootPlacement.FreePlace(
-            Level, BossCells, _gorm.Position + (_gorm.Facing * Balance.Gorm.VialDistance), BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, _gorm.Position, _gorm.Facing);
-        var vial = new Pickup(_nextPickupId++, ConsumableKind.BloodVial, vialPlace);
+        var vial = new Pickup(_nextPickupId++, ConsumableKind.BloodVial, places.Vial);
         _pickups.Add(vial);
-        _events.Add(new PickupDropped(vial.Id, vial.Kind, vialPlace));
+        _events.Add(new PickupDropped(vial.Id, vial.Kind, places.Vial));
 
         // The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
         var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
-        var equipmentPlace = BossLootPlacement.EquipmentPlace(Level, BossCells, _gorm.Position, _gorm.Facing);
-        DropEquipment(LootPool.Draw(tier, mayRise: false), Balance.Gorm.ExtraSilver, equipmentPlace);
+        DropEquipment(LootPool.Draw(tier, mayRise: false), Balance.Gorm.ExtraSilver, places.Equipment);
     }
 
     /// <summary>Gap between Gorm's piece and the staircase's box; see <see cref="BossLootPlacement.StairsClearance"/>.</summary>
