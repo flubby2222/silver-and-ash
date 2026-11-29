@@ -44,7 +44,7 @@ public sealed class Bat : IEnemy
     private readonly int _spitWindUpTicks;
     private readonly int _diveTicks;
     private readonly int _screechTicks;
-    private readonly int _repathTicks;
+    private readonly EnemySteering _steering;
     private readonly int _bobTicks;
 
     /// <summary>Pressed against a wall for this many ticks, it turns round and circles the other way.</summary>
@@ -81,9 +81,6 @@ public sealed class Bat : IEnemy
     private float _circleDirection = 1f;
     private int _blockedTicks;
     private int _bobTick;
-    private List<Vector3> _waypoints = [];
-    private int _repathTicksLeft;
-    private (int X, int Z) _pathGoal;
 
     /// <summary>
     /// Creates a bat whose body starts at <paramref name="position"/> (the bottom of its body, in the air).
@@ -106,7 +103,9 @@ public sealed class Bat : IEnemy
         _spitWindUpTicks = SimulationClock.SecondsToTicks(_bat.SpitWindUpTime);
         _diveTicks = SimulationClock.SecondsToTicks(_bat.DiveInterval);
         _screechTicks = SimulationClock.SecondsToTicks(_bat.ScreechTime);
-        _repathTicks = SimulationClock.SecondsToTicks(_bat.RepathTime);
+        _steering = new EnemySteering(
+            BodySizes.Bat.Radius, BodySizes.Bat.Height, _gravity, SimulationClock.SecondsToTicks(_bat.RepathTime),
+            BodySizes.Bat.StepHeight);
         _bobTicks = SimulationClock.SecondsToTicks(_bat.BobTime);
         _turnRoundMinTicks = SimulationClock.SecondsToTicks(_bat.TurnRoundMin);
         _turnRoundMaxTicks = SimulationClock.SecondsToTicks(_bat.TurnRoundMax);
@@ -254,8 +253,7 @@ public sealed class Bat : IEnemy
         if (State == BatState.Lurking)
         {
             // Online co-op rule 1: choose from THE players, not "the player" - and only living ones.
-            _target = players.FirstOrDefault(player => !player.IsDead && CanSee(level, player))
-                ?? (_alerted ? Nearest(players) : null);
+            _target = EnemySteering.ChooseTarget(players, Position, player => CanSee(level, player), _alerted);
             if (_target is null)
             {
                 return;
@@ -474,9 +472,9 @@ public sealed class Bat : IEnemy
         }
 
         Vector3 velocity;
-        if (Pathfinder.CanWalkStraight(level, Position, target.Position, BodySizes.Bat.Radius, BodySizes.Bat.StepHeight))
+        if (_steering.CanGoStraight(level, Position, target.Position))
         {
-            _waypoints.Clear();
+            _steering.ForgetWay();
             var offset = (Position - target.Position) with { Y = 0f };
             var distance = offset.Length();
             var outward = distance > 0.01f ? offset / distance : Vector3.UnitX;
@@ -524,28 +522,12 @@ public sealed class Bat : IEnemy
     /// <summary>The velocity towards the next point of the way round the walls (searched again now and then).</summary>
     private Vector3 AlongPath(Level level, Player target)
     {
-        var goal = Level.ToGrid(target.Position.X, target.Position.Z);
-        if (--_repathTicksLeft <= 0 || goal != _pathGoal || _waypoints.Count == 0)
-        {
-            var start = Level.ToGrid(Position.X, Position.Z);
-            var path = Pathfinder.FindPath(level, start, goal, BodySizes.Bat.StepHeight);
-            _waypoints = path is null ? [] : Pathfinder.Smooth(level, path, BodySizes.Bat.Radius, BodySizes.Bat.StepHeight).ToList();
-            _repathTicksLeft = _repathTicks;
-            _pathGoal = goal;
-        }
-
-        while (_waypoints.Count > 0 && FlatDistance(Position, _waypoints[0]) < 0.25f)
-        {
-            _waypoints.RemoveAt(0);
-        }
-
-        ColumnDetour.SkipUnreachable(_waypoints, level, BodySizes.Bat.Radius);
-        if (_waypoints.Count == 0)
+        if (_steering.NextWaypoint(level, level, Position, target.Position) is not { } next)
         {
             return Vector3.Zero;
         }
 
-        var toNext = (ColumnDetour.Around(level, Position, _waypoints[0], BodySizes.Bat.Radius) - Position) with { Y = 0f };
+        var toNext = (ColumnDetour.Around(level, Position, next, BodySizes.Bat.Radius) - Position) with { Y = 0f };
         return Vector3.Normalize(toNext) * _bat.FlySpeed;
     }
 
@@ -563,21 +545,18 @@ public sealed class Bat : IEnemy
         return MathF.Min(cell.FloorHeight + middle + swing * wave, highest);
     }
 
-    /// <summary>A player it can see: closer than its sight range and nothing in between (from its body to their eyes).</summary>
+    /// <summary>
+    /// A player it can see: closer than its sight range - through the air, it flies (<see cref="SightMeasure"/>) - and
+    /// nothing in between (from its body to their eyes).
+    /// </summary>
     private bool CanSee(Level level, Player player) =>
-        Vector3.Distance(Centre, player.EyePosition) <= _bat.SightRange
-        && LineOfSight.IsClear(level, Centre, player.EyePosition);
-
-    private Player? Nearest(IReadOnlyList<Player> players) =>
-        players.Where(player => !player.IsDead).OrderBy(player => FlatDistance(Position, player.Position)).FirstOrDefault();
+        EnemySteering.CanSee(level, Position, Centre, player, _bat.SightRange, SightMeasure.ThroughTheAir);
 
     /// <summary>Does its body touch <paramref name="body"/>? (Two upright cylinders.)</summary>
     private bool Touches(CylinderBody body) =>
-        FlatDistance(Position, body.Position) <= BodySizes.Bat.Radius + body.Radius
+        EnemySteering.FlatDistance(Position, body.Position) <= BodySizes.Bat.Radius + body.Radius
         && Position.Y < body.Position.Y + body.Height
         && body.Position.Y < Position.Y + BodySizes.Bat.Height;
-
-    private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
 
     /// <summary>One tick of the body: it sinks further out of the ceiling; dead it falls to the floor and disappears after a while.</summary>
     public void Tick(Level level, ICollection<GameEvent> events)
