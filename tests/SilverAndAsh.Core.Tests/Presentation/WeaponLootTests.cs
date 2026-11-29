@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// The weapons that lie on the floor as their own model (issue #841): which they are, how long the silver blade lies
 /// and that it stays clear of the floor tick by tick - measured on the real corners of the game's file.
 /// </summary>
-public class LootPieceTests
+public class WeaponLootTests
 {
     // Two whole turns, tick by tick, as the game runs them.
     private static readonly int Ticks = SimulationClock.SecondsToTicks(2f * LootShimmer.TurnPeriod);
