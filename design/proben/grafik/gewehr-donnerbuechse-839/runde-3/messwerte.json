@@ -1,0 +1,703 @@
+{
+ "gewehr-r1": {
+  "ruhe": {
+   "stoff": 22,
+   "unterarm": 0,
+   "deckel": 15,
+   "nahebene": 0,
+   "reichweite": 0.5981914128827976,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    478,
+    280
+   ],
+   "kolben_z": 0.05481680330985589
+  },
+  "abstand_faust_schaft_mm": 0.0,
+  "stecktiefe_mm": 142,
+  "haltung": {
+   "name": "Runde 1 (LONG_HOLD)",
+   "grip": [
+    0.1,
+    -0.125,
+    0.2
+   ],
+   "yaw": 0.0,
+   "lift": 4.0,
+   "roll": 12.0
+  },
+  "bild": {
+   "waffe_anteil_prozent": 5.86,
+   "stulpe_anteil_prozent": 0.27,
+   "fadenkreuz_frei_prozent": 94.6,
+   "abstand_bildmitte_px": 52,
+   "bild_x": [
+    470,
+    746
+   ],
+   "bild_y": [
+    260,
+    479
+   ],
+   "raender": [
+    "unten"
+   ],
+   "datei": "ansichten/gewehr-r1-long-hold-runde-1-ich-sicht-854x480.png"
+  }
+ },
+ "gewehr-a": {
+  "ruhe": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 52,
+   "nahebene": 0,
+   "reichweite": 0.5969829636845375,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    494,
+    277
+   ],
+   "kolben_z": 0.04973640022186304
+  },
+  "abstand_faust_schaft_mm": 0.0,
+  "stecktiefe_mm": 77,
+  "haltung": {
+   "name": "Kolbenhals",
+   "grip": [
+    0.105,
+    -0.05,
+    0.125
+   ],
+   "yaw": 0.0,
+   "lift": 4.0,
+   "roll": 12.0,
+   "waffe_ursprung": [
+    0.1206,
+    -0.1186,
+    0.195
+   ],
+   "versatz_waffe_gegen_long_hold_mm": [
+    21,
+    6,
+    -5
+   ],
+   "drehung_gegen_long_hold": {
+    "yaw": 0.0,
+    "lift": 0.0,
+    "roll": 0.0
+   }
+  },
+  "alle_phasen": {
+   "stoff": 0,
+   "unterarm": 0,
+   "nahebene": 0,
+   "reichweite": 0.6053764399312414,
+   "aermelende_im_bild": false
+  },
+  "rueckstoss_voll": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 52,
+   "nahebene": 0,
+   "reichweite": 0.5492260486490811,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    500,
+    251
+   ],
+   "kolben_z": 0.0077182090824479965
+  },
+  "bild": {
+   "waffe_anteil_prozent": 3.16,
+   "stulpe_anteil_prozent": 8.01,
+   "fadenkreuz_frei_prozent": 97.7,
+   "abstand_bildmitte_px": 65,
+   "bild_x": [
+    487,
+    853
+   ],
+   "bild_y": [
+    256,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ],
+   "datei": "ansichten/gewehr-a-kolbenhals-ich-sicht-854x480.png"
+  },
+  "bild_rueckstoss": {
+   "waffe_anteil_prozent": 8.49,
+   "stulpe_anteil_prozent": 1.56,
+   "fadenkreuz_frei_prozent": 98.4,
+   "abstand_bildmitte_px": 66,
+   "bild_x": [
+    492,
+    853
+   ],
+   "bild_y": [
+    229,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ]
+  },
+  "reichweite_haltung": 0.5969829636845375,
+  "film": "filme/gewehr-a-kolbenhals.gif"
+ },
+ "gewehr-b": {
+  "ruhe": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 52,
+   "nahebene": 0,
+   "reichweite": 0.5826020326783229,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    477,
+    273
+   ],
+   "kolben_z": 0.04621854464962391
+  },
+  "abstand_faust_schaft_mm": 0.0,
+  "stecktiefe_mm": 77,
+  "haltung": {
+   "name": "Schulter",
+   "grip": [
+    0.142,
+    -0.058,
+    0.12
+   ],
+   "yaw": -8.0,
+   "lift": 6.0,
+   "roll": 6.0,
+   "waffe_ursprung": [
+    0.1397,
+    -0.1254,
+    0.1928
+   ],
+   "versatz_waffe_gegen_long_hold_mm": [
+    40,
+    0,
+    -7
+   ],
+   "drehung_gegen_long_hold": {
+    "yaw": -8.0,
+    "lift": 2.0,
+    "roll": -6.0
+   }
+  },
+  "alle_phasen": {
+   "stoff": 0,
+   "unterarm": 0,
+   "nahebene": 0,
+   "reichweite": 0.5895616254286498,
+   "aermelende_im_bild": false
+  },
+  "rueckstoss_voll": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 52,
+   "nahebene": 0,
+   "reichweite": 0.5336638769244428,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    481,
+    246
+   ],
+   "kolben_z": 0.004636493751495219
+  },
+  "bild": {
+   "waffe_anteil_prozent": 6.85,
+   "stulpe_anteil_prozent": 2.45,
+   "fadenkreuz_frei_prozent": 95.9,
+   "abstand_bildmitte_px": 52,
+   "bild_x": [
+    474,
+    853
+   ],
+   "bild_y": [
+    253,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ],
+   "datei": "ansichten/gewehr-b-schulter-ich-sicht-854x480.png"
+  },
+  "bild_rueckstoss": {
+   "waffe_anteil_prozent": 10.52,
+   "stulpe_anteil_prozent": 0.0,
+   "fadenkreuz_frei_prozent": 96.2,
+   "abstand_bildmitte_px": 53,
+   "bild_x": [
+    479,
+    853
+   ],
+   "bild_y": [
+    224,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ]
+  },
+  "reichweite_haltung": 0.5826020326783229,
+  "film": "filme/gewehr-b-schulter.gif"
+ },
+ "gewehr-c": {
+  "ruhe": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 52,
+   "nahebene": 0,
+   "reichweite": 0.582234684091555,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    489,
+    308
+   ],
+   "kolben_z": 0.029547238572538104
+  },
+  "abstand_faust_schaft_mm": 0.0,
+  "stecktiefe_mm": 77,
+  "haltung": {
+   "name": "Huefte",
+   "grip": [
+    0.112,
+    -0.092,
+    0.105
+   ],
+   "yaw": -3.0,
+   "lift": 3.0,
+   "roll": 18.0,
+   "waffe_ursprung": [
+    0.1316,
+    -0.1598,
+    0.1748
+   ],
+   "versatz_waffe_gegen_long_hold_mm": [
+    32,
+    -35,
+    -25
+   ],
+   "drehung_gegen_long_hold": {
+    "yaw": -3.0,
+    "lift": -1.0,
+    "roll": 6.0
+   }
+  },
+  "alle_phasen": {
+   "stoff": 0,
+   "unterarm": 0,
+   "nahebene": 0,
+   "reichweite": 0.5923754637553348,
+   "aermelende_im_bild": false
+  },
+  "rueckstoss_voll": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 52,
+   "nahebene": 0,
+   "reichweite": 0.5312622889776809,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    495,
+    283
+   ],
+   "kolben_z": -0.01230815193686069
+  },
+  "bild": {
+   "waffe_anteil_prozent": 4.41,
+   "stulpe_anteil_prozent": 0.03,
+   "fadenkreuz_frei_prozent": 97.5,
+   "abstand_bildmitte_px": 78,
+   "bild_x": [
+    481,
+    853
+   ],
+   "bild_y": [
+    289,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ],
+   "datei": "ansichten/gewehr-c-huefte-ich-sicht-854x480.png"
+  },
+  "bild_rueckstoss": {
+   "waffe_anteil_prozent": 6.06,
+   "stulpe_anteil_prozent": 0.0,
+   "fadenkreuz_frei_prozent": 97.5,
+   "abstand_bildmitte_px": 69,
+   "bild_x": [
+    486,
+    780
+   ],
+   "bild_y": [
+    264,
+    479
+   ],
+   "raender": [
+    "unten"
+   ]
+  },
+  "reichweite_haltung": 0.582234684091555,
+  "film": "filme/gewehr-c-huefte.gif"
+ },
+ "donner-r1": {
+  "ruhe": {
+   "stoff": 15,
+   "unterarm": 0,
+   "deckel": 5,
+   "nahebene": 0,
+   "reichweite": 0.5025174185938239,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    505,
+    301
+   ],
+   "kolben_z": 0.0798714177766155
+  },
+  "abstand_faust_schaft_mm": 0.0,
+  "stecktiefe_mm": 117,
+  "haltung": {
+   "name": "Runde 1 (LONG_HOLD)",
+   "grip": [
+    0.1,
+    -0.125,
+    0.2
+   ],
+   "yaw": 0.0,
+   "lift": 4.0,
+   "roll": 12.0
+  },
+  "bild": {
+   "waffe_anteil_prozent": 6.64,
+   "stulpe_anteil_prozent": 0.41,
+   "fadenkreuz_frei_prozent": 88.2,
+   "abstand_bildmitte_px": 38,
+   "bild_x": [
+    454,
+    745
+   ],
+   "bild_y": [
+    241,
+    479
+   ],
+   "raender": [
+    "unten"
+   ],
+   "datei": "ansichten/donner-r1-long-hold-runde-1-ich-sicht-854x480.png"
+  }
+ },
+ "donner-a": {
+  "ruhe": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 60,
+   "nahebene": 0,
+   "reichweite": 0.5165876364283178,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    493,
+    306
+   ],
+   "kolben_z": 0.08985704046130247
+  },
+  "abstand_faust_schaft_mm": 0.0,
+  "stecktiefe_mm": 82,
+  "haltung": {
+   "name": "Kolbenhals",
+   "grip": [
+    0.1,
+    -0.055,
+    0.17
+   ],
+   "yaw": 0.0,
+   "lift": 4.0,
+   "roll": 12.0,
+   "waffe_ursprung": [
+    0.1156,
+    -0.1257,
+    0.21
+   ],
+   "versatz_waffe_gegen_long_hold_mm": [
+    16,
+    -1,
+    10
+   ],
+   "drehung_gegen_long_hold": {
+    "yaw": 0.0,
+    "lift": 0.0,
+    "roll": 0.0
+   }
+  },
+  "alle_phasen": {
+   "stoff": 0,
+   "unterarm": 0,
+   "nahebene": 0,
+   "reichweite": 0.5281535615609095,
+   "aermelende_im_bild": false
+  },
+  "rueckstoss_voll": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 60,
+   "nahebene": 0,
+   "reichweite": 0.4558716338808571,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    501,
+    248
+   ],
+   "kolben_z": 0.042928237637865824
+  },
+  "bild": {
+   "waffe_anteil_prozent": 2.62,
+   "stulpe_anteil_prozent": 9.34,
+   "fadenkreuz_frei_prozent": 92.2,
+   "abstand_bildmitte_px": 49,
+   "bild_x": [
+    467,
+    853
+   ],
+   "bild_y": [
+    241,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ],
+   "datei": "ansichten/donner-a-kolbenhals-ich-sicht-854x480.png"
+  },
+  "bild_rueckstoss": {
+   "waffe_anteil_prozent": 6.18,
+   "stulpe_anteil_prozent": 9.5,
+   "fadenkreuz_frei_prozent": 93.0,
+   "abstand_bildmitte_px": 51,
+   "bild_x": [
+    473,
+    853
+   ],
+   "bild_y": [
+    175,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ]
+  },
+  "reichweite_haltung": 0.5197697950033509,
+  "film": "filme/donner-a-kolbenhals.gif"
+ },
+ "donner-b": {
+  "ruhe": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 60,
+   "nahebene": 0,
+   "reichweite": 0.5033568449864784,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    540,
+    287
+   ],
+   "kolben_z": 0.07140874029561897
+  },
+  "abstand_faust_schaft_mm": 0.0,
+  "stecktiefe_mm": 82,
+  "haltung": {
+   "name": "Schulter",
+   "grip": [
+    0.16,
+    -0.07,
+    0.15
+   ],
+   "yaw": -9.0,
+   "lift": 6.0,
+   "roll": 6.0,
+   "waffe_ursprung": [
+    0.1611,
+    -0.1405,
+    0.1933
+   ],
+   "versatz_waffe_gegen_long_hold_mm": [
+    61,
+    -16,
+    -7
+   ],
+   "drehung_gegen_long_hold": {
+    "yaw": -9.0,
+    "lift": 2.0,
+    "roll": -6.0
+   }
+  },
+  "alle_phasen": {
+   "stoff": 0,
+   "unterarm": 0,
+   "nahebene": 0,
+   "reichweite": 0.5154529002169607,
+   "aermelende_im_bild": false
+  },
+  "rueckstoss_voll": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 60,
+   "nahebene": 0,
+   "reichweite": 0.440596422898046,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    537,
+    248
+   ],
+   "kolben_z": 0.025537966205134127
+  },
+  "bild": {
+   "waffe_anteil_prozent": 6.54,
+   "stulpe_anteil_prozent": 3.42,
+   "fadenkreuz_frei_prozent": 94.2,
+   "abstand_bildmitte_px": 58,
+   "bild_x": [
+    477,
+    853
+   ],
+   "bild_y": [
+    245,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ],
+   "datei": "ansichten/donner-b-schulter-ich-sicht-854x480.png"
+  },
+  "bild_rueckstoss": {
+   "waffe_anteil_prozent": 12.69,
+   "stulpe_anteil_prozent": 0.0,
+   "fadenkreuz_frei_prozent": 96.4,
+   "abstand_bildmitte_px": 62,
+   "bild_x": [
+    488,
+    853
+   ],
+   "bild_y": [
+    176,
+    479
+   ],
+   "raender": [
+    "unten",
+    "rechts"
+   ]
+  },
+  "reichweite_haltung": 0.5067191622708879,
+  "film": "filme/donner-b-schulter.gif"
+ },
+ "donner-c": {
+  "ruhe": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 60,
+   "nahebene": 0,
+   "reichweite": 0.5479790942208456,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    515,
+    328
+   ],
+   "kolben_z": 0.11256142843503511
+  },
+  "abstand_faust_schaft_mm": 0.0,
+  "stecktiefe_mm": 82,
+  "haltung": {
+   "name": "Huefte",
+   "grip": [
+    0.12,
+    -0.125,
+    0.19
+   ],
+   "yaw": -5.0,
+   "lift": 7.0,
+   "roll": 24.0,
+   "waffe_ursprung": [
+    0.1466,
+    -0.1887,
+    0.2356
+   ],
+   "versatz_waffe_gegen_long_hold_mm": [
+    47,
+    -64,
+    36
+   ],
+   "drehung_gegen_long_hold": {
+    "yaw": -5.0,
+    "lift": 3.0,
+    "roll": 12.0
+   }
+  },
+  "alle_phasen": {
+   "stoff": 0,
+   "unterarm": 0,
+   "nahebene": 0,
+   "reichweite": 0.5610408093322663,
+   "aermelende_im_bild": false
+  },
+  "rueckstoss_voll": {
+   "stoff": 0,
+   "unterarm": 0,
+   "deckel": 60,
+   "nahebene": 0,
+   "reichweite": 0.47607150206608184,
+   "aermelende_im_bild": false,
+   "muendung_px": [
+    502,
+    287
+   ],
+   "kolben_z": 0.06623686429242981
+  },
+  "bild": {
+   "waffe_anteil_prozent": 3.73,
+   "stulpe_anteil_prozent": 1.29,
+   "fadenkreuz_frei_prozent": 93.8,
+   "abstand_bildmitte_px": 64,
+   "bild_x": [
+    462,
+    786
+   ],
+   "bild_y": [
+    277,
+    479
+   ],
+   "raender": [
+    "unten"
+   ],
+   "datei": "ansichten/donner-c-huefte-ich-sicht-854x480.png"
+  },
+  "bild_rueckstoss": {
+   "waffe_anteil_prozent": 6.36,
+   "stulpe_anteil_prozent": 0.0,
+   "fadenkreuz_frei_prozent": 92.4,
+   "abstand_bildmitte_px": 44,
+   "bild_x": [
+    468,
+    797
+   ],
+   "bild_y": [
+    219,
+    479
+   ],
+   "raender": [
+    "unten"
+   ]
+  },
+  "reichweite_haltung": 0.5517080121827848,
+  "film": "filme/donner-c-huefte.gif"
+ }
+}
