@@ -511,6 +511,14 @@ static void RunGame(
         using var levelShader = new LevelShader(Path.Combine(AppContext.BaseDirectory, "assets", "shaders"));
         levelShader.Apply(look);
 
+        // The turning pictures of the weapons in the HUD and the inventory (issue #838); without them the flat signs.
+        using var weaponPictures = WeaponPictureView.Load(
+            Path.Combine(AppContext.BaseDirectory, "assets", "models"), Path.Combine(AppContext.BaseDirectory, "assets", "shaders"), levelShader, log);
+        if (hud is not null)
+        {
+            hud.WeaponPictures = weaponPictures;
+        }
+
         // The models of the designers (assets/models/, docs/modelle.md). Missing or broken: a warning in the log and
         // the placeholder - the game goes on.
         using var ghoulModel = TexturedModel.TryLoad(

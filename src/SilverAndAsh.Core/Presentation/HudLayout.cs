@@ -58,7 +58,17 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 {
     /// <summary>The reload veils, one per weapon being reloaded.</summary>
     public IReadOnlyList<HudRect> ReloadVeils { get; init; } = [];
+
+    /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
+    public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
 }
+
+/// <summary>
+/// A weapon shown as its turning model (issue #838, <see cref="WeaponPicture"/>) on the ground of its field:
+/// <paramref name="Area"/> on the canvas, <paramref name="Place"/> its field counted from the melee hand (its place in
+/// the pulse, <see cref="WeaponPicture.PhaseId"/>).
+/// </summary>
+public readonly record struct HudPlacedModel(WeaponKind Kind, HudRect Area, int Place);
 
 /// <summary>
 /// The canvas the HUD is laid out on, in design pixels: as wide as the picture of the 3D world (issue #350) and
@@ -199,7 +209,11 @@ public sealed class HudLayout
     /// The HUD for <paramref name="readout"/> on <paramref name="canvas"/>, with the pickup toast
     /// <paramref name="toast"/> above the bottom left (none while null).
     /// </summary>
-    public HudPicture Arrange(HudReadout readout, string? toast, HudCanvas canvas)
+    /// <param name="turning">
+    /// The weapons the game can draw as their turning model (issue #838): they get a <see cref="HudPlacedModel"/>
+    /// instead of their flat sign. None while null.
+    /// </param>
+    public HudPicture Arrange(HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null)
     {
         ArgumentNullException.ThrowIfNull(readout);
         var picture = new Builder(this);
@@ -208,7 +222,7 @@ public sealed class HudLayout
         ArrangeStamina(picture, readout, canvas);
         if (!readout.IsDead)
         {
-            ArrangeWeapons(picture, readout, canvas);
+            ArrangeWeapons(picture, readout, canvas, turning);
             var crosshair = _parts["crosshair"];
             picture.Part("crosshair", (canvas.Width / 2) - (crosshair.Width / 2), (canvas.Height / 2) - (crosshair.Height / 2));
         }
@@ -225,7 +239,23 @@ public sealed class HudLayout
             ArrangeToast(picture, toast, canvas);
         }
 
-        return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils };
+        return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils, Models = picture.Models };
+    }
+
+    /// <summary>
+    /// The flat sign of <paramref name="kind"/> in the middle of <paramref name="area"/> (the inventory's tile of a
+    /// weapon without a model, issue #838), or null if it has no sign.
+    /// </summary>
+    public HudPlacedPart? IconIn(WeaponKind kind, HudRect area)
+    {
+        if (IconOf(kind) is not { } name)
+        {
+            return null;
+        }
+
+        var part = _parts[name];
+        return new HudPlacedPart(
+            name, Spread(area.X, area.Width, [part.Width])[0], Spread(area.Y, area.Height, [part.Height])[0], part.Width);
     }
 
     /// <summary>
@@ -324,7 +354,7 @@ public sealed class HudLayout
 
     // Bottom right: the melee hand and the three ranged places, the chosen one lit, each only with its picture; above
     // the row the rounds of the chosen ranged weapon (issue #388), above them the consecrated time.
-    private void ArrangeWeapons(Builder picture, HudReadout readout, HudCanvas canvas)
+    private void ArrangeWeapons(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
     {
         var count = readout.Weapons.Count;
         var bodyWidth = _parts["frame_weapon_0"].Body.Width;
@@ -347,14 +377,7 @@ public sealed class HudLayout
             }
 
             // Only the picture, in the middle of the ground: the rounds stand above the row since issue #388.
-            if (IconOf(kind) is { } plain)
-            {
-                picture.CentredPart(weapon.IsSelected ? plain + "_active" : plain, ground);
-            }
-            else
-            {
-                picture.CentredText(Weapons.Info(kind).Name[..1], ground, PixelFont.NumberScale, HudTextColor.Main);
-            }
+            ArrangeWeaponPicture(picture, kind, weapon.IsSelected, ground, i, turning);
         }
 
         // What stands above the row ends this line: Spacing above the ornament of the weapon frames.
@@ -370,6 +393,25 @@ public sealed class HudLayout
             var text = string.Create(CultureInfo.InvariantCulture, $"Consecrated {seconds}s");
             var size = TextSize(text, 1);
             picture.Text(text, canvas.Width - Spacing - size.Width, above - size.Height, 1, HudTextColor.Main);
+        }
+    }
+
+    // The picture of a weapon on the ground of field `place`: its turning model where the game can draw one (issue
+    // #838), else its flat sign, else its first letter.
+    private static void ArrangeWeaponPicture(
+        Builder picture, WeaponKind kind, bool selected, HudRect ground, int place, IReadOnlySet<WeaponKind>? turning)
+    {
+        if (turning is not null && turning.Contains(kind))
+        {
+            picture.Models.Add(new HudPlacedModel(kind, ground, place));
+        }
+        else if (IconOf(kind) is { } plain)
+        {
+            picture.CentredPart(selected ? plain + "_active" : plain, ground);
+        }
+        else
+        {
+            picture.CentredText(Weapons.Info(kind).Name[..1], ground, PixelFont.NumberScale, HudTextColor.Main);
         }
     }
 
@@ -584,6 +626,8 @@ public sealed class HudLayout
         public List<HudPlacedText> Texts { get; } = [];
 
         public List<HudRect> Veils { get; } = [];
+
+        public List<HudPlacedModel> Models { get; } = [];
 
         // The part with its top left corner at a place of the canvas.
         public HudPlacedPart Part(string name, int x, int y, int? width = null)

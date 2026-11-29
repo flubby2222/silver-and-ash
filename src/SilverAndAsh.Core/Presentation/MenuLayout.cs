@@ -54,6 +54,16 @@ public sealed record MenuPicture(
 public readonly record struct EquipmentBoxTexts(MenuText Key, MenuText Name, MenuText? Kind);
 
 /// <summary>
+/// A box of the equipment page with a weapon in it (issue #838): key, name (with <paramref name="NameRest"/> as a
+/// second line if it is too long for one), kind and the tile its picture is drawn in.
+/// </summary>
+public readonly record struct WeaponBoxTexts(MenuText Key, MenuText Name, MenuText? NameRest, MenuText Kind, MenuRect Tile)
+{
+    /// <summary>All texts of the box.</summary>
+    public IEnumerable<MenuText> Texts => NameRest is { } rest ? [Key, Name, rest, Kind] : [Key, Name, Kind];
+}
+
+/// <summary>
 /// The equipment page: its frame (panel, tabs, headings, help), the boxes of the hands (melee, then the three ranged
 /// places) and of the bag, the line between boxes and items, and where the note on the last ranged weapon goes.
 /// </summary>
@@ -500,6 +510,66 @@ public sealed class MenuLayout
         var nameTop = (int)box.Y + 18 + (nameScale == 2 ? 0 : _capHeight / 2);
         MenuText? kindText = kind is null ? null : new MenuText(kind, x, (int)box.Y + 37, 1, MenuTextColor.Quiet);
         return new EquipmentBoxTexts(keyText, new MenuText(name, x, nameTop, nameScale, MenuTextColor.Main), kindText);
+    }
+
+    /// <summary>
+    /// A box of the equipment page that holds a weapon (issue #838): the texts as in <see cref="Box"/> and, at the
+    /// bottom right, the tile for the weapon's picture (<see cref="WeaponPicture.Width"/> x
+    /// <see cref="WeaponPicture.Height"/>). No text reaches the tile: all of them end <see cref="TileGap"/> pixels
+    /// left of it. A name too wide for that at double size is written smaller, and one still too wide goes onto two
+    /// lines, broken before its status effect ("Silver Blade" / "- Marked").
+    /// </summary>
+    public WeaponBoxTexts WeaponBox(MenuRect box, string key, string name, string kind)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(kind);
+        var x = (int)box.X + 6;
+        var tile = new MenuRect(
+            box.Right - TileMargin - WeaponPicture.Width, box.Bottom - TileMargin - WeaponPicture.Height,
+            WeaponPicture.Width, WeaponPicture.Height);
+
+        // The widest a text may be, its shadow included.
+        var room = (int)tile.X - TileGap - x - 1;
+        var keyText = new MenuText(key, x, (int)box.Y + 6, 1, MenuTextColor.Quiet);
+        var kindText = new MenuText(kind, x, (int)box.Y + 37, 1, MenuTextColor.Quiet);
+        if (_width(name, 2) <= room)
+        {
+            return new WeaponBoxTexts(keyText, new MenuText(name, x, (int)box.Y + 18, 2, MenuTextColor.Main), null, kindText, tile);
+        }
+
+        if (_width(name, 1) <= room || SplitName(name) is not { } lines)
+        {
+            return new WeaponBoxTexts(
+                keyText, new MenuText(name, x, (int)box.Y + 18 + (_capHeight / 2), 1, MenuTextColor.Main), null, kindText, tile);
+        }
+
+        var firstTop = (int)box.Y + 16;
+        return new WeaponBoxTexts(
+            keyText,
+            new MenuText(lines.Head, x, firstTop, 1, MenuTextColor.Main),
+            new MenuText(lines.Tail, x, firstTop + _capHeight + 3, 1, MenuTextColor.Main),
+            kindText,
+            tile);
+    }
+
+    /// <summary>The air between the tile of a weapon's picture and the rim of its box, in pixels.</summary>
+    public const int TileMargin = 3;
+
+    /// <summary>The air every text of a weapon's box keeps to the tile of its picture, in pixels.</summary>
+    public const int TileGap = 2;
+
+    // A name in two lines: broken before its status effect (" - "), else at its last space; null if it has neither.
+    private static (string Head, string Tail)? SplitName(string name)
+    {
+        var dash = name.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (dash > 0)
+        {
+            return (name[..dash], name[(dash + 1)..]);
+        }
+
+        var space = name.LastIndexOf(' ');
+        return space > 0 ? (name[..space], name[(space + 1)..]) : null;
     }
 
     // A narrow panel with a gable and one entry per row at the design's pitch; returns the panel.

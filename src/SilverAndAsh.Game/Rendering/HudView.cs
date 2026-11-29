@@ -1,5 +1,6 @@
 using System.Numerics;
 using Raylib_cs;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
@@ -42,6 +43,43 @@ internal sealed class HudView : IDisposable
 
     /// <summary>Where the HUD puts its parts - the menus read the top left group from it (issue #387).</summary>
     public HudLayout Layout => _layout;
+
+    /// <summary>
+    /// The turning pictures of the weapons (issue #838), for the HUD's fields and the inventory's boxes. Null: every
+    /// weapon keeps its flat sign. Owned by the caller.
+    /// </summary>
+    public WeaponPictureView? WeaponPictures { get; set; }
+
+    /// <summary>The time the weapon pictures turn by: the ticks of <paramref name="world"/>, so fields and boxes stay in step.</summary>
+    public static double PictureSeconds(GameWorld world) => world.Ticks * (double)SimulationClock.SecondsPerTick;
+
+    /// <summary>
+    /// Renders the turning pictures of <paramref name="shown"/> for the tiles drawn next with
+    /// <see cref="DrawWeaponTile"/>. Call outside of 2D mode.
+    /// </summary>
+    public void RenderWeaponTiles(IReadOnlyList<HudPlacedModel> shown, double seconds)
+    {
+        if (shown.Count > 0)
+        {
+            WeaponPictures?.Render(shown, seconds);
+        }
+    }
+
+    /// <summary>
+    /// Draws the picture of <paramref name="kind"/> on <paramref name="tile"/> (in the pixels of the 2D mode that is
+    /// on): its turning model as rendered for <paramref name="place"/>, or its flat sign without a model.
+    /// </summary>
+    public void DrawWeaponTile(WeaponKind kind, int place, HudRect tile)
+    {
+        if (WeaponPictures is { } pictures && pictures.Loaded.Contains(kind))
+        {
+            pictures.Draw(place, new Rectangle(tile.X, tile.Y, tile.Width, tile.Height));
+        }
+        else if (_layout.IconIn(kind, tile) is { } sign)
+        {
+            DrawPart(sign);
+        }
+    }
 
     /// <summary>
     /// Loads the parts after the window is open (the picture becomes a texture on the graphics card). Null - with a
@@ -123,15 +161,20 @@ internal sealed class HudView : IDisposable
         }
 
         var canvas = HudCanvas.For(pictureWidth);
-        var picture = _layout.Arrange(readout, _toast, canvas);
+        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         var camera = new Camera2D(new Vector2(screen.X, screen.Y), Vector2.Zero, 0f, screen.Width / canvas.Width);
+        RenderWeaponTiles(picture.Models, PictureSeconds(world));
 
         Raylib.BeginMode2D(camera);
         foreach (var part in picture.Parts)
         {
-            var piece = _atlas.Piece(part);
-            Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, Color.White);
+            DrawPart(part);
+        }
+
+        foreach (var model in picture.Models)
+        {
+            DrawWeaponTile(model.Kind, model.Place, model.Area);
         }
 
         // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
@@ -183,6 +226,12 @@ internal sealed class HudView : IDisposable
         }
 
         PixelText.Draw(text, left, line.Top, line.FontSize, HintColor);
+    }
+
+    private void DrawPart(HudPlacedPart part)
+    {
+        var piece = _atlas.Piece(part);
+        Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, Color.White);
     }
 
     private static Rectangle ToRectangle(MenuRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);

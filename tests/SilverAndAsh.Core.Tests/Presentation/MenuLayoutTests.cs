@@ -703,6 +703,121 @@ public class MenuLayoutTests
         Assert.Null(texts.Kind);
     }
 
+    // ---------------------------------------------------------------- the box of a weapon with its picture (issue #838)
+
+    /// <summary>Every name a weapon box can show: each weapon plain and with each status effect.</summary>
+    private static IEnumerable<string> EveryWeaponLabel => AllWeapons.SelectMany(kind =>
+        WeaponEffects.Choosable.Select(effect => WeaponEffects.Label(Weapons.Info(kind).Name, effect))
+            .Prepend(Weapons.Info(kind).Name));
+
+    private static IEnumerable<string> EveryKindLine => Enum.GetValues<WeaponHand>().SelectMany(hand =>
+        Enum.GetValues<ItemTier>().Select(tier => $"{hand} - {tier}"));
+
+    [Fact]
+    public void The_tile_of_a_weapon_box_has_the_size_of_the_picture_and_lies_inside_the_box()
+    {
+        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        foreach (var box in page.Hands.Concat(page.Bag))
+        {
+            var tile = Layout.WeaponBox(box, "LMB", "Pistol", "Ranged - Worn").Tile;
+
+            Assert.Equal(WeaponPicture.Width, tile.Width);
+            Assert.Equal(WeaponPicture.Height, tile.Height);
+            Assert.Equal(box.Right - MenuLayout.TileMargin, tile.Right);
+            Assert.Equal(box.Bottom - MenuLayout.TileMargin, tile.Bottom);
+            Assert.True(box.Encloses(tile));
+            Assert.Equal(tile.X, MathF.Floor(tile.X));
+            Assert.Equal(tile.Y, MathF.Floor(tile.Y));
+        }
+    }
+
+    [Fact]
+    public void No_text_of_a_weapon_box_touches_the_tile_or_leaves_the_box()
+    {
+        // Issue #838: in the trial piece "Hunter's Axe" ran into the picture. Every name, plain and with every effect.
+        var box = Layout.Equipment(MenuCanvas.For(854, 480), 0).Bag[^1];
+        foreach (var name in EveryWeaponLabel)
+        {
+            foreach (var kind in EveryKindLine)
+            {
+                var texts = Layout.WeaponBox(box, "LMB", name, kind);
+                var bounds = texts.Texts.Select(Layout.Bounds).ToList();
+
+                Assert.All(bounds, rect => Assert.True(box.Encloses(rect), $"'{name}' / '{kind}' leaves its box"));
+                Assert.All(bounds, rect => Assert.True(rect.Right <= texts.Tile.X - MenuLayout.TileGap,
+                    $"'{name}' / '{kind}' comes closer than {MenuLayout.TileGap} px to the tile: {rect}"));
+                for (var a = 0; a < bounds.Count; a++)
+                {
+                    for (var b = a + 1; b < bounds.Count; b++)
+                    {
+                        Assert.False(bounds[a].Overlaps(bounds[b]), $"'{name}' / '{kind}': two texts overlap");
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void A_short_weapon_name_stays_large_beside_the_tile()
+    {
+        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
+        var plain = Layout.Box(box, "1", "Pistol", "Ranged - Worn");
+
+        var texts = Layout.WeaponBox(box, "1", "Pistol", "Ranged - Worn");
+
+        // Where the box without a picture has them.
+        Assert.Equal(plain.Key, texts.Key);
+        Assert.Equal(plain.Name, texts.Name);
+        Assert.Equal(plain.Kind, texts.Kind);
+        Assert.Null(texts.NameRest);
+        Assert.Equal(2, texts.Name.Scale);
+    }
+
+    [Fact]
+    public void A_weapon_name_too_wide_beside_the_tile_is_written_smaller_on_one_line()
+    {
+        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
+        var room = box.Width - MenuLayout.TileMargin - WeaponPicture.Width - MenuLayout.TileGap - 6 - 1;
+        Assert.True(Font.Width("Silver Blade", 2) > room && Font.Width("Silver Blade", 1) <= room, "the case this test is for");
+
+        var texts = Layout.WeaponBox(box, "LMB", "Silver Blade", "Melee - Worn");
+
+        Assert.Equal("Silver Blade", texts.Name.Text);
+        Assert.Equal(1, texts.Name.Scale);
+        Assert.Null(texts.NameRest);
+    }
+
+    [Fact]
+    public void A_weapon_name_too_wide_even_small_breaks_before_its_effect()
+    {
+        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
+        var name = WeaponEffects.Label("Silver Blade", WeaponEffects.Choosable.First());
+        var room = box.Width - MenuLayout.TileMargin - WeaponPicture.Width - MenuLayout.TileGap - 6 - 1;
+        Assert.True(Font.Width(name, 1) > room, "the case this test is for");
+
+        var texts = Layout.WeaponBox(box, "LMB", name, "Melee - Worn");
+
+        Assert.Equal("Silver Blade", texts.Name.Text);
+        Assert.StartsWith("- ", texts.NameRest!.Value.Text, StringComparison.Ordinal);
+        Assert.Equal(name, texts.Name.Text + " " + texts.NameRest.Value.Text);
+        Assert.Equal(1, texts.Name.Scale);
+        Assert.Equal(1, texts.NameRest.Value.Scale);
+        Assert.Equal(texts.Name.X, texts.NameRest.Value.X);
+        Assert.True(texts.NameRest.Value.Top > Layout.Bounds(texts.Name).Bottom, "a free row between the two lines");
+        Assert.True(Layout.Bounds(texts.NameRest.Value).Bottom < texts.Kind.Top, "a free row above the kind");
+    }
+
+    [Fact]
+    public void A_weapon_name_without_an_effect_breaks_at_its_last_space()
+    {
+        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
+
+        var texts = Layout.WeaponBox(box, "1", "Consecrated Blunderbuss", "Ranged - Royal");
+
+        Assert.Equal("Consecrated", texts.Name.Text);
+        Assert.Equal("Blunderbuss", texts.NameRest!.Value.Text);
+    }
+
     // Air that must stay between two entries (rows of a menu) and between two boxes of the equipment page.
     private const float MinRowGap = 8f;
     private const float MinBoxGap = 4f;

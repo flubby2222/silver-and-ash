@@ -53,6 +53,12 @@ internal sealed class TexturedModel : IDisposable
     public int TriangleCount => _parts.Sum(part => part.Indices.Length / 3);
 
     /// <summary>
+    /// The corners of part <paramref name="index"/> (order of <see cref="Rig"/>) where they stand in the file, pivot
+    /// included - to measure the model as it rests (issue #838, the fit of a weapon's small picture).
+    /// </summary>
+    public IEnumerable<Vector3> RestCorners(int index) => _parts[index].Positions.Select(corner => corner + Rig.Pivots[index]);
+
+    /// <summary>
     /// Loads <paramref name="path"/> for a figure made of <paramref name="parts"/>. Missing or broken - or not matching
     /// the parts - it writes a warning to the log and returns null; the caller keeps its placeholder.
     /// Needs the window (the texture goes to the graphics card).

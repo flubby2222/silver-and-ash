@@ -34,9 +34,13 @@ internal static class MenuArt
     // Where the frame of values starts: under the HUD's top left group once the HUD is loaded (issue #387).
     private static int _sheetTop = MenuLayout.SheetLeft;
 
+    /// <summary>The HUD the menus stand under - the inventory draws its weapon pictures through it (issue #838). Null without a HUD.</summary>
+    public static HudView? Hud { get; private set; }
+
     /// <summary>Puts the frame of values under the top left group of <paramref name="hud"/> (at the top without a HUD).</summary>
     public static void PlaceUnder(HudView? hud)
     {
+        Hud = hud;
         _sheetTop = hud is null ? MenuLayout.SheetLeft : MenuLayout.SheetTopUnder(hud.Layout);
         _layout = null;
     }
