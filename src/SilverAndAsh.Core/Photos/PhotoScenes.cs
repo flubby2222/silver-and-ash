@@ -435,6 +435,7 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Stairs is { CanInteract: true },
             }),
+        .. BossLootScenes.All(),
     ];
 
     // The HUD: weapon places, rounds, texts, items, the boss bar, the skill point and the pickup toast.

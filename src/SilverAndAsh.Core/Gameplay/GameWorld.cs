@@ -1294,26 +1294,23 @@ public sealed class GameWorld
         var silver = _lootRandom.Next(Balance.Gorm.SilverMin, Balance.Gorm.SilverMax + 1);
         if (silver > 0)
         {
-            var pile = new Loot(_nextLootId++, LootKind.Silver, silver, _gorm.Position);
+            var silverPlace = BossLootPlacement.SilverPlace(Level, BossCells, _gorm.Position, _gorm.Facing);
+            var pile = new Loot(_nextLootId++, LootKind.Silver, silver, silverPlace);
             _loot.Add(pile);
-            _events.Add(new SilverDropped(pile.Id, silver, _gorm.Position));
+            _events.Add(new SilverDropped(pile.Id, silver, silverPlace));
         }
 
-        var vialPlace = FreePlace(_gorm.Position + (_gorm.Facing * Balance.Gorm.VialDistance), BodySizes.Pickup.Radius, _gorm.Position);
+        var vialPlace = BossLootPlacement.FreePlace(
+            Level, BossCells, _gorm.Position + (_gorm.Facing * Balance.Gorm.VialDistance), BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, _gorm.Position, _gorm.Facing);
         var vial = new Pickup(_nextPickupId++, ConsumableKind.BloodVial, vialPlace);
         _pickups.Add(vial);
         _events.Add(new PickupDropped(vial.Id, vial.Kind, vialPlace));
 
-        // Behind him and closer than his own radius: his body kept that spot clear of walls, so the piece never lies in
-        // one. The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
+        // The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
         var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
-        var behindHim = OutsideTheStairs(_gorm.Position - (_gorm.Facing * GormEquipmentDistance), _gorm.Position, -_gorm.Facing);
-        var equipmentPlace = FreePlace(behindHim, EquipmentDrop.BoxRadius, _gorm.Position);
+        var equipmentPlace = BossLootPlacement.EquipmentPlace(Level, BossCells, _gorm.Position, _gorm.Facing);
         DropEquipment(LootPool.Draw(tier, mayRise: false), Balance.Gorm.ExtraSilver, equipmentPlace);
     }
-
-    /// <summary>How far behind Gorm his equipment lies (metres); see <see cref="BossLootPlacement.GormEquipmentDistance"/>.</summary>
-    public const float GormEquipmentDistance = BossLootPlacement.GormEquipmentDistance;
 
     /// <summary>Gap between Gorm's piece and the staircase's box; see <see cref="BossLootPlacement.StairsClearance"/>.</summary>
     public const float StairsClearance = BossLootPlacement.StairsClearance;
@@ -1323,12 +1320,6 @@ public sealed class GameWorld
 
     // The boss room's cells for BossLootPlacement, or null in a level without a boss room.
     private IReadOnlySet<(int X, int Z)>? BossCells => _rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.Cells;
-
-    private Vector3 OutsideTheStairs(Vector3 place, Vector3 gormPosition, Vector3 behind) =>
-        BossLootPlacement.OutsideTheStairs(Level, BossCells, place, gormPosition, behind);
-
-    private Vector3 FreePlace(Vector3 place, float halfWidth, Vector3 gormPosition) =>
-        BossLootPlacement.FreePlace(Level, BossCells, place, halfWidth, gormPosition);
 
     /// <summary>
     /// With <paramref name="chance"/>, drops a pile worth between <paramref name="min"/> and <paramref name="max"/>

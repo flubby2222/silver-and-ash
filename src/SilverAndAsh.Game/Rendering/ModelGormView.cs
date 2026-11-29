@@ -21,7 +21,6 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     public const string Phase2Texture = "gorm_body_phase2.png";
 
     private const float FlashSeconds = 0.12f;
-    private const float FallSeconds = 1.2f;
 
     // Turns of the whirled chain while he winds up the swing; it ends where the sweep begins (his left).
     private const float WhirlTurns = 2f;
@@ -84,6 +83,14 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         }
     }
 
+    public void Update(Gorm? gorm, float frameSeconds)
+    {
+        if (_dead || gorm is { IsDead: true })
+        {
+            _fall = MathF.Min(1f, _fall + frameSeconds / GormCorpse.FallSeconds);
+        }
+    }
+
     public void Draw(Gorm gorm, float frameSeconds)
     {
         ArgumentNullException.ThrowIfNull(gorm);
@@ -91,10 +98,6 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         _time += frameSeconds;
         _hookFall = MathF.Min(1f, _hookFall + frameSeconds / HookFallSeconds);
         var dead = _dead || gorm.IsDead;
-        if (dead)
-        {
-            _fall = MathF.Min(1f, _fall + frameSeconds / FallSeconds);
-        }
 
         // As the placeholder: the stride runs with his speed; dead he falls onto his back.
         var speed = new Vector2(gorm.Velocity.X, gorm.Velocity.Z).Length();
@@ -105,10 +108,10 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             motion = motion with { State = GormState.Recovering, Attack = null, SwingAngle = null, Stride = 0f };
         }
 
-        var fall = 1f - (1f - _fall) * (1f - _fall);
+        var fall = GormCorpse.Eased(_fall);
         var figure =
-            Matrix4x4.CreateRotationX(-1.45f * fall) *
-            Matrix4x4.CreateTranslation(0f, 0.45f * fall, 0f) *
+            Matrix4x4.CreateRotationX(-GormCorpse.FallAngle * fall) *
+            Matrix4x4.CreateTranslation(0f, GormCorpse.Lift * fall, 0f) *
             Matrix4x4.CreateRotationY(MathF.Atan2(gorm.Facing.X, gorm.Facing.Z)) *
             Matrix4x4.CreateTranslation(gorm.Position);
 
