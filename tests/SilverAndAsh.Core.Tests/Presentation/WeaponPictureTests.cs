@@ -220,6 +220,17 @@ public class WeaponPictureTests
             $"{kind} stays small: {widest} of {roomWide} wide, {highest} of {roomHigh} high");
     }
 
+    [Fact]
+    public void The_turning_model_leaves_a_rim_of_the_tile_free()
+    {
+        // The test above measures against Fill itself; this one holds Fill to the tile: at least half a pixel of the
+        // picture stays free above and below the piece, and it does not shrink to a speck either.
+        var rimInPixels = (1f - WeaponPicture.Fill) * WeaponPicture.Height / 2f;
+
+        Assert.True(rimInPixels >= 0.5f, $"Only {rimInPixels} pixels of rim: the piece touches the edge of its tile.");
+        Assert.True(WeaponPicture.Fill >= 0.85f, $"The piece fills only {WeaponPicture.Fill} of its tile.");
+    }
+
     [Theory]
     [MemberData(nameof(WithModel))]
     public void A_model_is_centred_on_the_upright_it_turns_round(WeaponKind kind)
