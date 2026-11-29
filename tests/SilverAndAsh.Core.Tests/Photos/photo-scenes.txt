@@ -211,11 +211,11 @@ column-broken-6m | ticks 1 menu None ----- | The breaking column of the showroom
 column-broken-10m | ticks 1 menu None ----- | The breaking column of the showroom: Broken, from 10 m (issue #601).
 showroom-stairs | ticks 1 menu None ----- | The spiral staircase in the showroom's hall from 5 m, looking up to its top: the staircase and its label under the 6 m ceiling, nothing through it (issue #727).
 showroom-boss-door | ticks 1 menu None ----- | The boss door of the showroom's section A from 4.5 m in front of its middle, looking at it 2.5 m up: the portal over two cells with its label (issue #599).
-equipment-rifle | ticks 1 menu None ----- | The rifle (Forged) lying in the showroom, 0.8 m away: "[F] Take Rifle (Forged)" in steel blue (issue #317).
-equipment-worn | ticks 1 menu None ----- | Hunter's Boots (Worn) lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in the colour of its tier (issue #317).
-equipment-forged | ticks 1 menu None ----- | Silver Rosary (Forged) lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in the colour of its tier (issue #317).
-equipment-royal | ticks 1 menu None ----- | Hunter's Eye (Royal) lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in the colour of its tier (issue #317).
-equipment-vampiric | ticks 1 menu None ----- | Leech (Vampiric) lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in the colour of its tier (issue #317).
+equipment-rifle | ticks 1 menu None ----- | The rifle (Forged) lying in the showroom, 0.8 m away: "[F] Take Rifle (Forged)" in bone white (issues #317, #832).
+equipment-worn | ticks 1 menu None ----- | Hunter's Boots (Worn) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-forged | ticks 1 menu None ----- | Silver Rosary (Forged) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-royal | ticks 1 menu None ----- | Hunter's Eye (Royal) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-vampiric | ticks 1 menu None ----- | Leech (Vampiric) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-taken-royal | ticks 45 menu None ---I- | Hunter's Eye (Royal) just taken with F: its card on the left, framed in gold (issue #317).
 equipment-taken-vampiric | ticks 15 menu None ---I- | The Leech (Vampiric) just taken with F: its card and the short blood-red glow from the edges (issue #317).
 course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).
@@ -264,3 +264,7 @@ loot-shimmer-pair-3m | ticks 30 menu None --O-- | Two pieces of loot 0.4 m apart
 loot-shimmer-frost-4m | ticks 3 menu None --O-- | A piece of loot next to a chilled ghoul 4 m away: its glow on the floor lies over the disc of rime without flickering (issue #825).
 loot-shimmer-step-4m | ticks 30 menu None --O-- | Two pieces of loot 4 m away, the right one at a pillar, the left one in front of a step of 0.25 m: the glow is cut off at the wall and does not climb the step (issue #825).
 loot-shimmer-30 | ticks 30 menu None --O-- | Thirty pieces of loot in one hall, 3 m to 8 m away - to measure the frame rate with --bench (issue #825).
+loot-prompt-worn | ticks 30 menu None ----- | Hunter's Boots (Worn) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
+loot-prompt-forged | ticks 30 menu None ----- | Silver Rosary (Forged) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
+loot-prompt-royal | ticks 30 menu None ----- | Blade Parry (Royal) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
+loot-prompt-vampiric | ticks 30 menu None ----- | Leech (Vampiric) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)

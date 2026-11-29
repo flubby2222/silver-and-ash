@@ -157,6 +157,7 @@ public class PhotoSceneTests
             "knives-reload-down", "knives-reload-up", "hud-knives",
             "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-pair-3m",
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
+            "loot-prompt-worn", "loot-prompt-forged", "loot-prompt-royal", "loot-prompt-vampiric",
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
@@ -1359,6 +1360,27 @@ public class PhotoSceneTests
         var target = Assert.IsType<ItemDrop>(world.InteractionTarget(world.Player));
         Assert.Equal(tier, target.Piece.Tier);
         Assert.True(target.OfferFor(world.Player).IsPossible);
+    }
+
+    // Issue #832: the prompt shows only within reach - each scene ends looking at a piece of its tier on the floor,
+    // lying still, which the player could take.
+    [Theory]
+    [InlineData("loot-prompt-worn", ItemTier.Worn)]
+    [InlineData("loot-prompt-forged", ItemTier.Forged)]
+    [InlineData("loot-prompt-royal", ItemTier.Royal)]
+    [InlineData("loot-prompt-vampiric", ItemTier.Vampiric)]
+    public void Each_loot_prompt_scene_ends_looking_at_a_piece_of_its_tier_within_reach(string name, ItemTier tier)
+    {
+        var setup = Built(name);
+
+        setup.Run();
+
+        var world = setup.World;
+        var target = Assert.IsType<ItemDrop>(world.InteractionTarget(world.Player));
+        Assert.Equal(tier, target.Piece.Tier);
+        Assert.Equal(new InteractionOffer($"Take {target.Piece.Name} ({tier})", true, tier), target.OfferFor(world.Player));
+        Assert.Equal(LootShimmerScenes.PromptMetres, Vector2.Distance(Flat(world.Player.Body.Position), Flat(target.Position)), 0.05f);
+        Assert.False(setup.ShowsOnlyTheWorld);
     }
 
     [Theory]
