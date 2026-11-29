@@ -208,10 +208,11 @@ internal sealed class ThrownKnives
             return DistanceTo(target, origin, direction);
         }
 
-        var tick = 1;
-        for (var flown = 0f; flown < most; flown += perTick, tick++)
+        var ticks = perTick > 0f ? (int)MathF.Ceiling(most / perTick) : 0;
+        for (var tick = 1; tick <= ticks; tick++)
         {
             // The target `tick` ticks further on, seen from the knife: the same as the knife that much further back.
+            var flown = (tick - 1) * perTick;
             if (DistanceTo(target, origin + (direction * flown) - (moved * tick), direction) is { } distance && distance <= perTick)
             {
                 return flown + distance;

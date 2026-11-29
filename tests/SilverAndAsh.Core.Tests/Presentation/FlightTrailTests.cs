@@ -1113,4 +1113,23 @@ public class FlightTrailTests
         Assert.Equal(new TrailHead(Vector3.Zero, Vector3.UnitZ, 0.5f), none.Head(3, 0f)!.Value);
         Assert.Equal(end, none.Head(3, 1f)!.Value.Point);
     }
+
+    [Fact]
+    public void For_a_knife_that_does_not_move_only_what_stands_in_its_line_now_is_foreseen()
+    {
+        // A knife that flies no stretch in a tick never gets to where a walker will be: what counts is its line now.
+        var level = LevelParser.Parse(Hall);
+        var origin = new Vector3(5f, 1.6f, 1f);
+        var pace = new Vector3(-Balance.Default.Ghoul.Speed * SimulationClock.SecondsPerTick, 0f, 0f);
+        var most = FlightTrail.Knife.Converge;
+
+        // In the line, 2 m on, and walking out of it: met at the edge of the body, 0.4 m before its middle.
+        ITarget[] inLine = [new Walker(new Vector3(5f, 0f, 3f))];
+        Assert.Equal(1.6f, ThrownKnives.FreeAhead(level, inLine, origin, Vector3.UnitZ, most, perTick: 0f, _ => pace), 3);
+
+        // Beside the line and walking into it: not met. A knife that flies meets that walker a tick later.
+        ITarget[] beside = [new Walker(new Vector3(5.4f, 0f, 3f) - pace)];
+        Assert.Equal(most, ThrownKnives.FreeAhead(level, beside, origin, Vector3.UnitZ, most, perTick: 0f, _ => pace));
+        Assert.True(ThrownKnives.FreeAhead(level, beside, origin, Vector3.UnitZ, most, Step, _ => pace) < most);
+    }
 }
