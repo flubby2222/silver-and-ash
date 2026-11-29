@@ -420,6 +420,11 @@ public class GormCorpseLootTests
         Assert.Equal(gorm.Position, Assert.Single(events.OfType<SilverDropped>()).Position);
         var piece = Assert.Single(events.OfType<EquipmentDropped>()).Position;
         Assert.Equal(gorm.Position - (gorm.Facing * BossLootPlacement.UnderGormDistance), piece);
+
+        // The vial as far before where he stood (review of PR #837: it used to stay in the wall before him).
+        var vial = Assert.Single(events.OfType<PickupDropped>()).Position;
+        Assert.Equal(gorm.Position + (gorm.Facing * BossLootPlacement.UnderGormDistance), vial);
+        Assert.False(world.Level.CellAt(vial + (gorm.Facing * BodySizes.Pickup.Radius)).IsSolid);
         Assert.True(BossLootPlacement.UnderGormDistance < BodySizes.Gorm.Radius, "Only within his body's radius is the floor sure to be free of walls.");
     }
 
