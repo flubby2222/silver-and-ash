@@ -15,6 +15,12 @@ internal interface IGormView
     /// <summary>Reacts to something that happened in the simulation (hit, died).</summary>
     void OnEvent(GameEvent gameEvent);
 
+    /// <summary>
+    /// Lets <paramref name="frameSeconds"/> pass for his fall: dead, he sinks onto his back. With the other views'
+    /// updates, once per frame or per tick - so a photo taken after ticks shows him lying, not standing (issue #833).
+    /// </summary>
+    void Update(Gorm? gorm, float frameSeconds);
+
     /// <summary>Draws Gorm, advancing his animations by <paramref name="frameSeconds"/>. Between BeginFigures and EndFigures.</summary>
     void Draw(Gorm gorm, float frameSeconds);
 
@@ -39,7 +45,6 @@ internal interface IGormView
 internal sealed class PlaceholderGormView : IGormView
 {
     private const float FlashSeconds = 0.12f;
-    private const float FallSeconds = 1.2f;
 
     private static readonly Color Skin = new(96, 116, 88, 255);
     private static readonly Color Rags = new(70, 58, 52, 255);
@@ -86,22 +91,26 @@ internal sealed class PlaceholderGormView : IGormView
         }
     }
 
+    public void Update(Gorm? gorm, float frameSeconds)
+    {
+        if (_dead || gorm is { IsDead: true })
+        {
+            _fall = MathF.Min(1f, _fall + frameSeconds / GormCorpse.FallSeconds);
+        }
+    }
+
     public void Draw(Gorm gorm, float frameSeconds)
     {
         ArgumentNullException.ThrowIfNull(gorm);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _glowPhase += frameSeconds;
-        if (_dead || gorm.IsDead)
-        {
-            _fall = MathF.Min(1f, _fall + frameSeconds / FallSeconds);
-        }
 
         var speed = new Vector2(gorm.Velocity.X, gorm.Velocity.Z).Length();
         _walkPhase += speed * frameSeconds * 1.6f;
         var sway = MathF.Sin(_walkPhase * MathF.PI) * MathF.Min(1f, speed);
 
         var yaw = MathF.Atan2(gorm.Facing.X, gorm.Facing.Z);
-        var fall = 1f - (1f - _fall) * (1f - _fall);
+        var fall = GormCorpse.Eased(_fall);
         var progress = gorm.StateProgress;
         var hammerUp = gorm is { State: GormState.WindingUp, Attack: GormAttack.Hammer } ? progress : 0f;
         var spinning = gorm is { State: GormState.WindingUp, Attack: GormAttack.Swing };
@@ -117,8 +126,8 @@ internal sealed class PlaceholderGormView : IGormView
             Matrix4x4.CreateTranslation(0f, -0.3f * bend, 0f) *
             Matrix4x4.CreateRotationX(bend) *
             Matrix4x4.CreateRotationZ(0.06f * sway) *
-            Matrix4x4.CreateRotationX(-1.45f * fall) *
-            Matrix4x4.CreateTranslation(0f, 0.45f * fall, 0f) *
+            Matrix4x4.CreateRotationX(-GormCorpse.FallAngle * fall) *
+            Matrix4x4.CreateTranslation(0f, GormCorpse.Lift * fall, 0f) *
             Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(gorm.Position);
 
