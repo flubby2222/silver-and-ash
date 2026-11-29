@@ -45,6 +45,7 @@ public sealed class Bat : IEnemy
     private readonly int _diveTicks;
     private readonly int _screechTicks;
     private readonly EnemySteering _steering;
+    private readonly int _experience;
     private readonly int _bobTicks;
 
     /// <summary>Pressed against a wall for this many ticks, it turns round and circles the other way.</summary>
@@ -98,6 +99,7 @@ public sealed class Bat : IEnemy
         _bat = balance.Bat;
         _chill = balance.StatusEffects.GraveChill;
         _gravity = balance.Player.Gravity;
+        _experience = balance.Experience.Bat;
         _corpseTicks = SimulationClock.SecondsToTicks(_bat.CorpseTime);
         _spitTicks = SimulationClock.SecondsToTicks(_bat.SpitInterval);
         _spitWindUpTicks = SimulationClock.SecondsToTicks(_bat.SpitWindUpTime);
@@ -178,6 +180,23 @@ public sealed class Bat : IEnemy
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
     bool IEnemy.IsOut => Emergence.IsPresent;
+
+    // It waits inside the ceiling of its cell: lifted from where it hovers up to there.
+    void IEnemy.HideAt(Level level, Vector3 floor)
+    {
+        PlaceAt(HoverPosition(level, floor));
+        Emergence.Hide(new Vector3(0f, level.CellAt(Position).CeilingHeight - Position.Y, 0f));
+    }
+
+    void IEnemy.Emerge(int ticks) => Emergence.Start(ticks);
+
+    Knockback? IEnemy.Knockback => Knockback;
+
+    float IEnemy.StepHeight => BodySizes.Bat.StepHeight;
+
+    bool IEnemy.WalksOnTheFloor => false;
+
+    int IEnemy.Experience => _experience;
 
     public bool IsHittable => !IsDead && Emergence.IsPresent;
 

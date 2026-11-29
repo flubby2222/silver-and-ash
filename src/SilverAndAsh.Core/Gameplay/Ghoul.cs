@@ -34,6 +34,7 @@ public sealed class Ghoul : IEnemy
     private readonly int _recoverTicks;
     private readonly float _attackCosine;
     private readonly EnemySteering _steering;
+    private readonly int _experience;
 
     private int _corpseTicksLeft;
     private int _stateTicksLeft;
@@ -54,6 +55,7 @@ public sealed class Ghoul : IEnemy
         balance ??= Balance.Default;
         _ghoul = balance.Ghoul;
         _chill = balance.StatusEffects.GraveChill;
+        _experience = balance.Experience.Ghoul;
         _corpseTicks = SimulationClock.SecondsToTicks(_ghoul.CorpseTime);
         _windUpTicks = SimulationClock.SecondsToTicks(_ghoul.WindUpTime);
         _recoverTicks = SimulationClock.SecondsToTicks(_ghoul.RecoverTime);
@@ -125,6 +127,23 @@ public sealed class Ghoul : IEnemy
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
     bool IEnemy.IsOut => Emergence.IsPresent;
+
+    // It waits inside the floor: sunk by its own height.
+    void IEnemy.HideAt(Level level, Vector3 floor)
+    {
+        PlaceAt(floor);
+        Emergence.Hide(new Vector3(0f, -BodySizes.Ghoul.Height, 0f));
+    }
+
+    void IEnemy.Emerge(int ticks) => Emergence.Start(ticks);
+
+    Knockback? IEnemy.Knockback => Knockback;
+
+    float IEnemy.StepHeight => BodySizes.Player.StepHeight;
+
+    bool IEnemy.WalksOnTheFloor => true;
+
+    int IEnemy.Experience => _experience;
 
     public bool IsHittable => !IsDead && Emergence.IsPresent;
 

@@ -169,6 +169,25 @@ public sealed class Gorm : IEnemy
 
     bool IEnemy.IsOut => true;
 
+    // He never hides (the boss room stays as it was, issue #424): he stands there from the start.
+    void IEnemy.HideAt(Level level, Vector3 floor)
+    {
+    }
+
+    void IEnemy.Emerge(int ticks)
+    {
+    }
+
+    // He stands firm: no blow pushes him, no whip pulls him.
+    Knockback? IEnemy.Knockback => null;
+
+    float IEnemy.StepHeight => BodySizes.Player.StepHeight;
+
+    bool IEnemy.WalksOnTheFloor => true;
+
+    // His reward is his loot, not experience.
+    int IEnemy.Experience => 0;
+
     Vector3 IEnemy.ShownPosition => Position;
 
     /// <summary>The status effects he carries (issue #504), e.g. Marked - on him with their full effect.</summary>
