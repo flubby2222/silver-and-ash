@@ -31,6 +31,15 @@ public static class LootShimmer
     /// <summary>How far a model's surface is blended toward the colour of the tier at the brightest step (0..1).</summary>
     public const float FlashHigh = 0.70f;
 
+    /// <summary>
+    /// The same for a weapon's small picture in the HUD and the inventory (issue #838) at the darkest step: weaker than
+    /// for loot, because 32 x 24 pixels blended as far as loot show almost one colour and the texture can no longer be read.
+    /// </summary>
+    public const float PictureFlashLow = 0.10f;
+
+    /// <summary>The blend of a weapon's small picture toward the colour of the tier at the brightest step (0..1).</summary>
+    public const float PictureFlashHigh = 0.45f;
+
     /// <summary>How bright a box in the colour of the tier is at the darkest step (1 = the full colour at the brightest).</summary>
     public const float BoxLow = 0.60f;
 
@@ -155,6 +164,9 @@ public static class LootShimmer
 
     /// <summary>How far a model's surface is blended toward the colour of its tier at flash <paramref name="level"/> (0..1).</summary>
     public static float FlashAmount(float level) => FlashLow + ((FlashHigh - FlashLow) * level);
+
+    /// <summary>How far a weapon's small picture is blended toward the colour of its tier at flash <paramref name="level"/> (0..1).</summary>
+    public static float PictureFlashAmount(float level) => PictureFlashLow + ((PictureFlashHigh - PictureFlashLow) * level);
 
     /// <summary>How bright a box in the colour of its tier is at flash <paramref name="level"/> (0..1): never darker than <see cref="BoxLow"/>.</summary>
     public static float BoxBrightness(float level) => BoxLow + ((1f - BoxLow) * level);

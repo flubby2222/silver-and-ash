@@ -100,6 +100,58 @@ public class HudLayoutTests
     }
 
     [Fact]
+    public void A_weapon_the_game_can_turn_gets_its_model_on_the_ground_of_its_field_instead_of_the_sign()
+    {
+        // Issue #838: the blade and the pistol turn, so their signs are gone; each model takes the whole ground.
+        var flat = Arrange(Calm());
+        var turning = Layout.Arrange(Calm(), null, Design, new HashSet<WeaponKind> { WeaponKind.SilverBlade, WeaponKind.Pistol });
+
+        Assert.Empty(flat.Models);
+        Assert.Equal([WeaponKind.SilverBlade, WeaponKind.Pistol], turning.Models.Select(model => model.Kind));
+        Assert.Equal([0, 1], turning.Models.Select(model => model.Place));
+        Assert.DoesNotContain(turning.Parts, part => part.Name.StartsWith("icon_blade", StringComparison.Ordinal));
+        Assert.DoesNotContain(turning.Parts, part => part.Name.StartsWith("icon_pistol", StringComparison.Ordinal));
+        Assert.Equal(flat.Parts.Count - 2, turning.Parts.Count);
+        for (var i = 0; i < turning.Models.Count; i++)
+        {
+            var frame = turning.Parts.Single(part => part.Name.StartsWith($"frame_weapon_{i}", StringComparison.Ordinal));
+            var ground = Layout.BodyOf(frame).Inset(HudLayout.Rim);
+
+            Assert.Equal(ground, turning.Models[i].Area);
+            Assert.Equal(new HudRect(ground.X, ground.Y, WeaponPicture.Width, WeaponPicture.Height), turning.Models[i].Area);
+        }
+    }
+
+    [Fact]
+    public void A_weapon_without_a_model_keeps_its_sign_between_turning_ones()
+    {
+        // The rifle and the blunderbuss have no model yet (issue #838): flat signs, the chosen one lit.
+        var all = Enum.GetValues<WeaponKind>().ToHashSet();
+        all.ExceptWith([WeaponKind.Rifle, WeaponKind.Blunderbuss]);
+        var picture = Layout.Arrange(Busy(), null, Design, all);
+
+        Assert.Equal([WeaponKind.Club, WeaponKind.Pistol], picture.Models.Select(model => model.Kind));
+        Assert.Equal([0, 3], picture.Models.Select(model => model.Place));
+        Single(picture, HudLayout.IconOf(WeaponKind.Rifle)!);
+        Single(picture, HudLayout.IconOf(WeaponKind.Blunderbuss) + "_active");
+    }
+
+    [Fact]
+    public void The_sign_of_a_weapon_lies_in_the_middle_of_an_area()
+    {
+        var area = new HudRect(100, 50, WeaponPicture.Width, WeaponPicture.Height);
+        foreach (var kind in HudLayout.WeaponsWithIcon)
+        {
+            var placed = Layout.IconIn(kind, area)!.Value;
+            var part = Parts[placed.Name];
+
+            Assert.Equal(HudLayout.IconOf(kind), placed.Name);
+            Assert.Equal(part.Width, placed.Width);
+            AssertCentredIn(area, new HudRect(placed.X, placed.Y, part.Width, part.Height));
+        }
+    }
+
+    [Fact]
     public void Every_weapon_and_item_picture_the_layout_names_is_in_the_table_with_its_lit_version()
     {
         foreach (var kind in HudLayout.WeaponsWithIcon)
