@@ -235,8 +235,12 @@ public class ChestAndBossLootTests
         Assert.InRange(vampiric / (double)Worlds, vampiricChance - Tolerance(vampiricChance), vampiricChance + Tolerance(vampiricChance));
     }
 
+    /// <summary>
+    /// Issue #833: he falls onto his back, so his piece no longer lies behind him (under his body) but before his feet,
+    /// beyond his standing body and to his right - the vial lies in the middle (issue #635), the silver to his left.
+    /// </summary>
     [Fact]
-    public void Gorm_s_equipment_lies_behind_him_on_his_floor_and_never_in_a_wall()
+    public void Gorm_s_equipment_lies_before_his_feet_to_his_right_on_his_floor()
     {
         var world = BossWorld(3);
         var gorm = world.Gorm!;
@@ -245,9 +249,16 @@ public class ChestAndBossLootTests
 
         var drop = Assert.Single(world.EquipmentDrops);
         var flat = new Vector2(drop.Position.X - gorm.Position.X, drop.Position.Z - gorm.Position.Z);
-        Assert.Equal(GameWorld.GormEquipmentDistance, flat.Length(), 0.01f);
-        Assert.True(GameWorld.GormEquipmentDistance < BodySizes.Gorm.Radius, "Only within his body's radius is the floor sure to be free of walls.");
-        Assert.True(Vector2.Dot(flat, new Vector2(gorm.Facing.X, gorm.Facing.Z)) < 0f, "The piece lay in front of him, where the blood vial lies.");
+        var forward = new Vector2(gorm.Facing.X, gorm.Facing.Z);
+        var right = new Vector2(-gorm.Facing.Z, gorm.Facing.X);
+        Assert.Equal(BossLootPlacement.BeforeHisFeet, Vector2.Dot(flat, forward), 0.01f);
+        Assert.Equal(BossLootPlacement.ToHisSide, Vector2.Dot(flat, right), 0.01f);
+        Assert.True(
+            BossLootPlacement.BeforeHisFeet - EquipmentDrop.BoxRadius > BodySizes.Gorm.Radius,
+            "The piece's box reaches into his standing body: he would sink back through it.");
+        var silver = Assert.Single(world.Loot);
+        Assert.Equal(BossLootPlacement.BesideHisFeet(gorm.Position, gorm.Facing, -1f).X, silver.Position.X, 0.01f);
+        Assert.Equal(BossLootPlacement.BesideHisFeet(gorm.Position, gorm.Facing, -1f).Z, silver.Position.Z, 0.01f);
         var (x, z) = Level.ToGrid(drop.Position.X, drop.Position.Z);
         Assert.Contains((x, z), world.Rooms[1].Cells);
     }
@@ -318,11 +329,12 @@ public class ChestAndBossLootTests
     private const float Touching = 0.01f;
 
     /// <summary>
-    /// Issue #713: Gorm dies right where the staircase will rise, and straight behind him - where his piece moves out to
-    /// first - there is no floor for it: a wall, an open cell outside the boss room, or a raised floor. The cells on his
-    /// other three sides are the same, so turning round him would not help either. The piece moves out in a later
-    /// direction, the nearest free one (45° off, the ones 22.5° off still reach the blocked cell): onto the room's own
-    /// floor at his height, with a gap between its box and the staircase's box.
+    /// Issue #713: Gorm dies right where the staircase will rise, and where his piece moves out to first there is no
+    /// floor for it: a wall, an open cell outside the boss room, or a raised floor - on all four sides of him, so turning
+    /// round him would not help either. The piece moves out in a later direction, the nearest free one: onto the room's
+    /// own floor at his height, with a gap between its box and the staircase's box. Since issue #833 the piece lies
+    /// before his feet to his right instead of behind him, so that direction is the staircase's corner before him to
+    /// his right (135° off "behind him", where it was 45° before).
     /// </summary>
     [Theory]
     [InlineData("wall")]
@@ -360,12 +372,14 @@ public class ChestAndBossLootTests
 
         Assert.Equal(gorm.Position.Y, drop.Position.Y, 0.01f);
         var offBehind = MathF.Atan2(MathF.Abs(drop.Position.X - stairs.X), drop.Position.Z - stairs.Z) * 180f / MathF.PI;
-        Assert.Equal(45f, offBehind, 0.5f);
+        Assert.Equal(135f, offBehind, 0.5f);
+        Assert.True(drop.Position.X > stairs.X, "The piece moved out to his left, though it lies to his right.");
     }
 
     /// <summary>
     /// Issue #713: a boss room of a single cell, Gorm's, where the staircase rises. No direction has floor for his piece,
-    /// so it stays where it would have lain: behind him, <see cref="GameWorld.GormEquipmentDistance"/> away.
+    /// so it takes the last resort (issue #833): behind him, <see cref="BossLootPlacement.UnderGormDistance"/> away -
+    /// inside his radius, where his body kept the walls away.
     /// </summary>
     [Fact]
     public void In_a_boss_room_too_small_to_move_out_gorm_s_piece_stays_behind_him()
@@ -374,7 +388,7 @@ public class ChestAndBossLootTests
         var gorm = world.Gorm!;
         Assert.Equal((3, 6), Stairs.CellIn(world.Rooms[1].Cells));
         Assert.Equal(world.Level.CellCenter(3, 6), gorm.Position);
-        var behindHim = gorm.Position - (gorm.Facing * GameWorld.GormEquipmentDistance);
+        var behindHim = gorm.Position - (gorm.Facing * BossLootPlacement.UnderGormDistance);
 
         KillGorm(world);
         Run(world, PlayerInput.None, Second);

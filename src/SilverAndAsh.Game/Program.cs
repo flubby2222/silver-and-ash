@@ -654,6 +654,7 @@ static void RunGame(
             damageFeedback.Update(frameSeconds);
             equipmentCard.Update(frameSeconds);
             hud?.Update(frameSeconds);
+            gormView.Update(gameWorld.Gorm, frameSeconds);
         }
 
         // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.

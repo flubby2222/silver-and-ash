@@ -111,6 +111,8 @@ gorm-shockwave | ticks 120 menu None ----S | Gorm's shock wave half way out (6 m
 gorm-phase2 | ticks 600 menu None ----S | Gorm in phase 2 (half his health gone, red marks), 10 m away in his boss room, at the end of his roar (issue #249).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
 stairs-10m | ticks 600 menu None ----S | Like stairs-4m, from 10 m: what is left of its outline at that distance (issue #300).
+gorm-loot-4m | ticks 90 menu None --O-- | Gorm dead on his back in his boss room, seen from 4 m, from his front and side: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issue #833).
+gorm-loot-8m | ticks 90 menu None --O-- | The same from 8 m, from his other side: the loot is still seen next to the body (issue #833).
 hud-weapons | ticks 1 menu None ----- | The HUD with every weapon place taken: club in hand, pistol, rifle and blunderbuss.
 hud-axe | ticks 1 menu None ----- | Like hud-weapons, but the hunter's axe in hand: its icon, a small picture of the model (issue #776).
 hud-rifle | ticks 30 menu None ---I- | Like hud-weapons, but the rifle chosen (2): a placeholder next to the club (issue #249).
