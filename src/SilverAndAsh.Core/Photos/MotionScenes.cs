@@ -116,6 +116,10 @@ public static class MotionScenes
             BeforeBreakingColumn, FrameEvery: 3),
         ThrowingKnivesScenes.Ricochet(),
         .. LootShimmerScenes.Clips(),
+        ThrowingKnivesScenes.Straight(),
+        ThrowingKnivesScenes.Across(),
+        ThrowingKnivesScenes.StraightNear(),
+        ThrowingKnivesScenes.AcrossNear(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>

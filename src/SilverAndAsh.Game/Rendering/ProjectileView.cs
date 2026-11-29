@@ -1,12 +1,14 @@
 using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// Blood bolts in flight (glowing red balls, drawn between two ticks so they move smoothly) and the short splash
-/// where one hits a wall. Pure presentation.
+/// where one hits a wall. Pure presentation. Behind each bolt runs a short dark-red trail (issue #831), the same
+/// routine as for the throwing knives (<see cref="FlightTrails"/>).
 /// </summary>
 internal sealed class ProjectileView
 {
@@ -17,10 +19,19 @@ internal sealed class ProjectileView
     private static readonly Color Splash = new(130, 8, 16, 255);
 
     private readonly List<(Vector3 Point, float Age)> _splashes = [];
+    private readonly FlightTrails _trails = new(FlightTrail.BloodBolt, FlightTrail.OfBloodBolt);
     private float _time;
+
+    /// <summary>Once per tick, after its events: the bolts in flight now.</summary>
+    public void Tick(IReadOnlyList<Projectile> projectiles) => _trails.Step(projectiles);
+
+    /// <summary>Draws the trails of the bolts. Call between BeginFigures and EndFigures, after everything solid.</summary>
+    public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
 
     public void OnEvent(GameEvent gameEvent)
     {
+        _trails.OnEvent(gameEvent);
+
         // A bolt shattered by Blade Parry (issue #196) splashes where it was struck, like one that hit a wall.
         Vector3? point = gameEvent switch
         {

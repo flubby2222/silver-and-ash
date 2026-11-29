@@ -30,6 +30,12 @@ internal sealed class SoundPlayer : IDisposable
     // The sounds held while the world stands still (Hold); which ones, Core decides.
     private readonly HeldSounds _held = new();
 
+    // The further voices of the files that have several (issue #831; how many, Core decides: SoundVoices): aliases of
+    // the loaded sound - the same samples, each with its own place in them, volume and side -, made when first needed.
+    // With each file the voice (0 is the loaded sound itself) its last sound played on.
+    private readonly Dictionary<string, List<Sound>> _aliases = [];
+    private readonly Dictionary<string, int> _lastVoice = [];
+
     // The loops of things in the world (issue #815: the well's water), by file; which play, how loud and from where,
     // Core decides (SoundLoops, LoopFader). Streams like the music, so they loop without a gap.
     private readonly Dictionary<string, Music> _loops = new(StringComparer.Ordinal);
@@ -204,8 +210,9 @@ internal sealed class SoundPlayer : IDisposable
     /// raylib 6 under Raylib-cs 8.1.0. A cue whose file is not loaded is left out; a cue with <see cref="SoundCue.Stop"/>
     /// stops its file (issue #776).
     /// <para>
-    /// One sound per file: a sound that starts again while it still plays begins anew at the new place. A source that
-    /// moves while its sound plays is heard where it was when the sound began.
+    /// One sound per file: a sound that starts again while it still plays begins anew at the new place - unless its
+    /// kind has several voices (<see cref="SoundVoices"/>, issue #831): then it takes the next voice and the ones
+    /// before it ring out. A source that moves while its sound plays is heard where it was when the sound began.
     /// </para>
     /// </summary>
     public void Play(IEnumerable<SoundCue> cues)
@@ -217,15 +224,20 @@ internal sealed class SoundPlayer : IDisposable
             {
                 // Stop on a paused sound does nothing (raylib, checked with Raylib-cs): a held sound is first taken out
                 // of its pause - and out of the held ones, so the end of the stillness does not resume it.
-                if (_held.Stop(cue.File))
+                var wasHeld = _held.Stop(cue.File);
+                foreach (var voice in Voices(cue.File))
                 {
-                    Raylib.ResumeSound(sound);
-                }
+                    if (wasHeld)
+                    {
+                        Raylib.ResumeSound(voice);
+                    }
 
-                Raylib.StopSound(sound);
+                    Raylib.StopSound(voice);
+                }
             }
             else if (_sounds.TryGetValue(cue.File, out sound))
             {
+                sound = NextVoice(cue.File, sound, SoundVoices.Of(cue.Kind));
                 Raylib.SetSoundVolume(sound, cue.Volume * _effects);
                 Raylib.SetSoundPan(sound, cue.Pan);
                 Raylib.PlaySound(sound);
@@ -243,17 +255,57 @@ internal sealed class SoundPlayer : IDisposable
     public void Hold(IReadOnlyList<string> files, bool held)
     {
         ArgumentNullException.ThrowIfNull(files);
-        var playing = files.Where(file => _sounds.TryGetValue(file, out var sound) && Raylib.IsSoundPlaying(sound));
+        var playing = files.Where(file => Voices(file).Any(voice => Raylib.IsSoundPlaying(voice)));
         var step = _held.Frame(playing, held);
-        foreach (var file in step.Pause)
+        foreach (var voice in step.Pause.SelectMany(Voices))
         {
-            Raylib.PauseSound(_sounds[file]);
+            Raylib.PauseSound(voice);
         }
 
-        foreach (var file in step.Resume)
+        foreach (var voice in step.Resume.SelectMany(Voices))
         {
-            Raylib.ResumeSound(_sounds[file]);
+            Raylib.ResumeSound(voice);
         }
+    }
+
+    // Every voice of `file`: the loaded sound and its aliases. None if the file is not loaded.
+    private IEnumerable<Sound> Voices(string file)
+    {
+        if (!_sounds.TryGetValue(file, out var sound))
+        {
+            return [];
+        }
+
+        return _aliases.TryGetValue(file, out var aliases) ? aliases.Prepend(sound) : [sound];
+    }
+
+    // The voice the next sound of `file` plays on, of `voices` in all: the next in turn (SoundVoices.Next).
+    private Sound NextVoice(string file, Sound sound, int voices)
+    {
+        if (voices <= 1)
+        {
+            return sound;
+        }
+
+        var voice = SoundVoices.Next(_lastVoice.GetValueOrDefault(file, -1), voices);
+        _lastVoice[file] = voice;
+        if (voice == 0)
+        {
+            return sound;
+        }
+
+        if (!_aliases.TryGetValue(file, out var aliases))
+        {
+            aliases = [];
+            _aliases[file] = aliases;
+        }
+
+        while (aliases.Count < voice)
+        {
+            aliases.Add(Raylib.LoadSoundAlias(sound));
+        }
+
+        return aliases[voice - 1];
     }
 
     /// <summary>
@@ -342,6 +394,13 @@ internal sealed class SoundPlayer : IDisposable
             return;
         }
 
+        // The aliases first: they play the samples of the sounds they were made of.
+        foreach (var alias in _aliases.Values.SelectMany(aliases => aliases))
+        {
+            Raylib.UnloadSoundAlias(alias);
+        }
+
+        _aliases.Clear();
         foreach (var sound in _sounds.Values)
         {
             Raylib.UnloadSound(sound);
