@@ -156,7 +156,7 @@ public class PhotoSceneTests
             "showroom-crossbow", "hud-crossbow",
             "knives-rest-3", "knives-rest-2", "knives-rest-1", "knives-throw", "knives-flight", "knives-dummy-3m", "knives-gorm-3m", "knives-stone-3m",
             "knives-reload-down", "knives-reload-up", "hud-knives", "knives-stone-8m",
-            "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-pair-3m",
+            "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-blade-2m", "loot-shimmer-pair-3m",
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
             "loot-prompt-worn", "loot-prompt-forged", "loot-prompt-royal", "loot-prompt-vampiric",
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-inventory",
@@ -1383,6 +1383,24 @@ public class PhotoSceneTests
         Assert.Equal(new InteractionOffer($"Take {target.Piece.Name} ({tier})", true, tier), target.OfferFor(world.Player));
         Assert.Equal(LootShimmerScenes.PromptMetres, Vector2.Distance(Flat(world.Player.Body.Position), Flat(target.Position)), 0.05f);
         Assert.False(setup.ShowsOnlyTheWorld);
+    }
+
+    // Issue #841: the photo that shows the silver blade lying as its own straight model.
+    [Fact]
+    public void The_loot_blade_scene_shows_one_silver_blade_lying_two_metres_ahead()
+    {
+        var setup = Built("loot-shimmer-blade-2m");
+
+        setup.Run();
+
+        var world = setup.World;
+        var blade = Assert.Single(world.EquipmentDrops);
+        Assert.Equal(WeaponKind.SilverBlade, Assert.IsType<WeaponDrop>(blade).Kind);
+        Assert.NotNull(WeaponLoot.ModelOf(WeaponKind.SilverBlade));
+        Assert.Equal(2f, Vector2.Distance(Flat(world.Player.Body.Position), Flat(blade.Position)), 0.05f);
+        var towards = Vector3.Normalize(blade.Position - world.Player.EyePosition);
+        Assert.True(Vector3.Dot(world.Player.View.Forward, towards) > 0.95f, "the camera does not look at the blade");
+        Assert.True(setup.ShowsOnlyTheWorld);
     }
 
     [Theory]

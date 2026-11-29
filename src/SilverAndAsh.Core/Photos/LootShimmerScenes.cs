@@ -35,6 +35,8 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(WeaponRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-knives-2m", "The throwing knives lying as loot, seen from 2 m: three knives, tips together at the bottom, leaning apart (form a2 of the trial piece, issue #825).",
             studio => new PhotoSetup(Hall(studio, 2f, 0.25f, [new ExhibitWeapon(WeaponKind.ThrowingKnives, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+        new("loot-shimmer-blade-2m", "The silver blade lying as loot, seen from 2 m: its own straight model - pommel, grip, cross-guard and blade on one axis - 0.8 m long, tip lifted, floating clear of the floor (issue #841).",
+            studio => new PhotoSetup(Hall(studio, 2f, 0.35f, [new ExhibitWeapon(WeaponKind.SilverBlade, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-pair-3m", "Two pieces of loot 0.4 m apart, 3 m away: their glows on the floor overlap without flickering (issue #825).",
             studio => new PhotoSetup(Hall(studio, 3f, 0.2f, [], Row([ItemKind.BladeParry, ItemKind.SilverRosary], 0.4f), (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-frost-4m", "A piece of loot next to a chilled ghoul 4 m away: its glow on the floor lies over the disc of rime without flickering (issue #825).",

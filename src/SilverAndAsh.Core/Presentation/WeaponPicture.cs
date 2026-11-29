@@ -76,7 +76,7 @@ public static class WeaponPicture
     private static readonly ImmutableDictionary<WeaponKind, WeaponPictureModel> Models =
         new Dictionary<WeaponKind, WeaponPictureModel>
         {
-            [WeaponKind.SilverBlade] = Single("blade.glb", WeaponPose.BladeParts, rollDegrees: 90f),
+            [WeaponKind.SilverBlade] = Single("blade_whole.glb", WeaponPose.BladeWholeParts, rollDegrees: 90f),
             [WeaponKind.Pistol] = Single("pistol.glb", WeaponPose.PistolParts, rollDegrees: 0f) with { Hidden = [WeaponPose.Flash] },
             [WeaponKind.Club] = Single("club.glb", WeaponPose.ClubParts, rollDegrees: 0f),
             [WeaponKind.HuntersAxe] = Single("hunters_axe.glb", WeaponPose.AxeParts, rollDegrees: -90f),

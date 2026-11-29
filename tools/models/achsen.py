@@ -19,7 +19,11 @@ Aufruf (normales Python 3, aus dem Repository-Wurzelverzeichnis):
     python tools/models/achsen.py                       die Waffen der Tabelle, mit Urteil
     python tools/models/achsen.py -v                    dazu jedes Teil mit Laenge, Mitte und Achse
     python tools/models/achsen.py <modell.glb> [...]    nur messen (alle Teile), ohne Urteil
+    python tools/models/achsen.py --models <ordner>     die Waffen der Tabelle aus einem anderen Ordner (fuer die Gegenprobe)
 Rueckgabewert 1, wenn eine Waffe der Tabelle nicht gerade ist oder ein genanntes Teil fehlt.
+
+Die Pruefung laeuft mit den Tests (AchsenScriptTests): einmal ueber die Modelle des Spiels, einmal ueber eine Kopie, in
+der die Klinge von blade_whole.glb um 8 Grad gegen den Griff gedreht ist - die muss am Winkel scheitern.
 """
 
 import math
@@ -220,14 +224,23 @@ def pruefe(name, rows):
 
 def main(argv):
     laut = "-v" in argv
-    paths = [a for a in argv if a != "-v"]
+    argv = [a for a in argv if a != "-v"]
+    models = MODELS
+    if "--models" in argv:
+        at = argv.index("--models")
+        if at + 1 >= len(argv):
+            print("--models braucht einen Ordner.")
+            return 2
+        models = argv[at + 1]
+        argv = argv[:at] + argv[at + 2:]
+    paths = argv
     if paths:
         for path in paths:
             zeige(path, *teile(path))
         return 0
     fehler = 0
     for name in WAFFEN:
-        path = os.path.join(MODELS, name)
+        path = os.path.join(models, name)
         rows, count = teile(path)
         if laut:
             zeige(path, rows, count)
