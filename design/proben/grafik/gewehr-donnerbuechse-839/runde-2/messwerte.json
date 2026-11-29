@@ -1,0 +1,154 @@
+{
+ "donner-a-g1": {
+  "griff_anteil": 0.0933,
+  "griff_unter_stulpenrand_mm": 103.3,
+  "hud_breite_hoehe_0_grad": [
+   19,
+   18
+  ],
+  "hud_pixel": [
+   102,
+   95,
+   64,
+   100
+  ],
+  "hud_pixel_je_meter": 53.8,
+  "ich_pixel_waffe": 28495,
+  "schnittpaare_stulpe": 30,
+  "seite_hoehe_pixel": 93,
+  "seite_pixel": 7458
+ },
+ "donner-a-g2": {
+  "griff_anteil": 0.035,
+  "griff_unter_stulpenrand_mm": 60.0,
+  "hud_breite_hoehe_0_grad": [
+   20,
+   18
+  ],
+  "hud_pixel": [
+   108,
+   97,
+   78,
+   103
+  ],
+  "hud_pixel_je_meter": 57.9,
+  "ich_pixel_waffe": 28034,
+  "schnittpaare_stulpe": 37,
+  "seite_hoehe_pixel": 71,
+  "seite_pixel": 7007
+ },
+ "donner-a-g3": {
+  "griff_anteil": 0.0,
+  "griff_unter_stulpenrand_mm": 60.0,
+  "hud_breite_hoehe_0_grad": [
+   20,
+   18
+  ],
+  "hud_pixel": [
+   103,
+   95,
+   78,
+   101
+  ],
+  "hud_pixel_je_meter": 57.9,
+  "ich_pixel_waffe": 27747,
+  "schnittpaare_stulpe": 20,
+  "seite_hoehe_pixel": 71,
+  "seite_pixel": 6762
+ },
+ "donner-a-r1": {
+  "griff_anteil": 0.2029,
+  "griff_unter_stulpenrand_mm": 157.2,
+  "hud_breite_hoehe_0_grad": [
+   17,
+   19
+  ],
+  "hud_pixel": [
+   99,
+   92,
+   60,
+   96
+  ],
+  "hud_pixel_je_meter": 49.4,
+  "ich_pixel_waffe": 28897,
+  "schnittpaare_stulpe": 60,
+  "seite_hoehe_pixel": 121,
+  "seite_pixel": 8483
+ },
+ "gewehr-b-g1": {
+  "griff_anteil": 0.0977,
+  "griff_unter_stulpenrand_mm": 103.3,
+  "hud_breite_hoehe_0_grad": [
+   23,
+   18
+  ],
+  "hud_pixel": [
+   101,
+   87,
+   64,
+   92
+  ],
+  "hud_pixel_je_meter": 52.6,
+  "ich_pixel_waffe": 24596,
+  "schnittpaare_stulpe": 30,
+  "seite_hoehe_pixel": 84,
+  "seite_pixel": 7623
+ },
+ "gewehr-b-g2": {
+  "griff_anteil": 0.0352,
+  "griff_unter_stulpenrand_mm": 60.0,
+  "hud_breite_hoehe_0_grad": [
+   22,
+   17
+  ],
+  "hud_pixel": [
+   92,
+   80,
+   63,
+   79
+  ],
+  "hud_pixel_je_meter": 51.6,
+  "ich_pixel_waffe": 24124,
+  "schnittpaare_stulpe": 37,
+  "seite_hoehe_pixel": 62,
+  "seite_pixel": 7129
+ },
+ "gewehr-b-g3": {
+  "griff_anteil": 0.0,
+  "griff_unter_stulpenrand_mm": 60.0,
+  "hud_breite_hoehe_0_grad": [
+   22,
+   17
+  ],
+  "hud_pixel": [
+   90,
+   79,
+   63,
+   79
+  ],
+  "hud_pixel_je_meter": 51.6,
+  "ich_pixel_waffe": 23884,
+  "schnittpaare_stulpe": 20,
+  "seite_hoehe_pixel": 62,
+  "seite_pixel": 6878
+ },
+ "gewehr-b-r1": {
+  "griff_anteil": 0.2058,
+  "griff_unter_stulpenrand_mm": 157.2,
+  "hud_breite_hoehe_0_grad": [
+   21,
+   19
+  ],
+  "hud_pixel": [
+   97,
+   88,
+   56,
+   87
+  ],
+  "hud_pixel_je_meter": 48.5,
+  "ich_pixel_waffe": 25014,
+  "schnittpaare_stulpe": 60,
+  "seite_hoehe_pixel": 111,
+  "seite_pixel": 8660
+ }
+}

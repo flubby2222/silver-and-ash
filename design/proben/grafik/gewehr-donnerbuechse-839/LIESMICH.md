@@ -15,6 +15,8 @@ Alle teilen die Textur `gewehr-donner.png` (128 x 128, 18 Farben), sind geschlos
 (Lauf, Schaft und Griff liegen in der Mittelebene; `entwuerfe.py` bricht sonst ab). Knoten `gun` und `cock`
 (Hahn, um seinen Drehpunkt).
 
+Runde 2 (neue Griffe für Gewehr b und Donnerbüchse a) steht in [runde-2/LIESMICH.md](runde-2/LIESMICH.md).
+
 ## Erzeugen
 
     blender --background --python design/proben/grafik/gewehr-donnerbuechse-839/entwuerfe.py
