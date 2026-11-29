@@ -55,6 +55,15 @@ public class MotionSceneTests
         return frames;
     }
 
+    // On how many pictures a knife is in the air that flies along `way`, at the least: it is in the air after every
+    // tick of its flight but the last one, and every `frameEvery`-th tick is a picture. From the game's speed - a faster
+    // knife is on fewer pictures, a slower one on more.
+    private static int PicturesInFlight(int frameEvery, params Vector3[] way)
+    {
+        var ticks = (int)MathF.Ceiling(FlightTrail.LengthOf(way) / (Balance.Default.KnifeFlight.Speed * SimulationClock.SecondsPerTick));
+        return (ticks - 1) / frameEvery;
+    }
+
     [Fact]
     public void Every_clip_the_issue_asks_for_is_there()
     {
@@ -62,7 +71,9 @@ public class MotionSceneTests
             "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol",
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
-            "loot-shimmer-near", "loot-shimmer-far"];
+            "loot-shimmer-near", "loot-shimmer-far",
+            "knives-throw-8m", "knives-ricochet-across", "knives-throw-2m", "knives-ricochet-near", // issue #831
+        ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());
     }
@@ -104,7 +115,116 @@ public class MotionSceneTests
             Assert.InRange(Vector3.Distance(eye, point), 1f, 5f);
             Assert.True(Vector3.Dot(Vector3.Normalize(point - eye), view) > MathF.Cos(MathF.PI / 6f), $"{point} is more than 30 degrees off the view.");
         });
-        Assert.True(flying >= 8, $"The knife is in the air on only {flying} pictures.");
+        var pictures = PicturesInFlight(scene.FrameEvery, eye, ricochets[0].Point, ricochets[1].Point, inWall.Point);
+        Assert.True(flying >= pictures, $"The knife is in the air on only {flying} pictures, not on {pictures}.");
+        Assert.Empty(world.FlyingKnives);
+    }
+
+    [Fact]
+    public void The_knife_of_the_straight_clip_flies_8_m_into_the_dummy_with_the_values_of_the_game()
+    {
+        // Issue #831: the straight throw with its trail, as the game has it - nothing of the flight is the clip's own.
+        var scene = Scene("knives-throw-8m");
+        var setup = scene.Build(Studio());
+        var world = setup.World;
+        var eye = world.Player.EyePosition;
+        var events = new List<GameEvent>();
+        var flying = 0;
+
+        setup.Film(scene.FrameEvery, _ => flying += world.FlyingKnives.Count, afterTick: () => events.AddRange(world.Events));
+
+        Assert.Equal(Balance.Default.KnifeFlight, world.Balance.KnifeFlight);
+        Assert.Equal(Balance.Default.ThrowingKnives, world.Balance.ThrowingKnives);
+        Assert.Empty(events.OfType<KnifeRicocheted>());
+        var stuck = Assert.Single(events.OfType<KnifeStuck>());
+        Assert.Equal(Assert.Single(world.Dummies).Id, stuck.TargetId);
+        Assert.InRange(Vector3.Distance(eye, stuck.Point), 7f, 8.5f);
+        var pictures = PicturesInFlight(scene.FrameEvery, eye, stuck.Point);
+        Assert.True(flying >= pictures, $"The knife is in the air on only {flying} pictures, not on {pictures}.");
+        Assert.Empty(world.FlyingKnives);
+    }
+
+    [Fact]
+    public void The_knife_of_the_clip_across_glances_off_the_side_wall_and_crosses_the_picture_to_the_wall_ahead()
+    {
+        // Issue #831: the whole way with its trail, seen from the side. The way is built for one ricochet, so the scene
+        // sets that number itself; speed and range are the game's.
+        var scene = Scene("knives-ricochet-across");
+        var setup = scene.Build(Studio());
+        var world = setup.World;
+        var eye = world.Player.EyePosition;
+        var events = new List<GameEvent>();
+        var flying = 0;
+
+        setup.Film(scene.FrameEvery, _ => flying += world.FlyingKnives.Count, afterTick: () => events.AddRange(world.Events));
+        var view = world.Player.View.Forward;
+
+        Assert.Equal(Balance.Default.KnifeFlight with { Ricochets = 1 }, world.Balance.KnifeFlight);
+        Assert.Equal(Balance.Default.ThrowingKnives, world.Balance.ThrowingKnives);
+        var glanced = Assert.Single(events.OfType<KnifeRicocheted>());
+        Assert.Equal(0f, glanced.Normal.Y);
+        var stuck = Assert.Single(events.OfType<KnifeStuck>());
+        Assert.Null(stuck.TargetId);
+        Assert.Equal(Balance.Default.Dummy.MaxHealth, Assert.Single(world.Dummies).Health);
+
+        // The second stretch runs across the picture: several metres long and more across the view than along it.
+        var across = stuck.Point - glanced.Point;
+        Assert.True(across.Length() > 3f, $"The stretch after the wall is only {across.Length()} m long.");
+        var along = MathF.Abs(Vector3.Dot(across, glanced.Normal));
+        Assert.True(along > 2f, $"The knife comes only {along} m away from the side wall.");
+
+        // Both stones lie before the camera, within 7 m, and not more than 45 degrees off the view.
+        Assert.All((Vector3[])[glanced.Point, stuck.Point], point =>
+        {
+            Assert.InRange(Vector3.Distance(eye, point), 1f, 7f);
+            Assert.True(Vector3.Dot(Vector3.Normalize(point - eye), view) > MathF.Cos(MathF.PI / 4f), $"{point} is more than 45 degrees off the view.");
+        });
+        var pictures = PicturesInFlight(scene.FrameEvery, eye, glanced.Point, stuck.Point);
+        Assert.True(flying >= pictures, $"The knife is in the air on only {flying} pictures, not on {pictures}.");
+        Assert.Empty(world.FlyingKnives);
+    }
+
+    [Fact]
+    public void The_knives_of_the_near_clips_meet_dummy_and_wall_within_2_m_with_the_values_of_the_game()
+    {
+        // Issue #831, review of PR #835: the near throws, where a step to the side on arrival would show most.
+        var straight = Scene("knives-throw-2m");
+        var setup = straight.Build(Studio());
+        var world = setup.World;
+        var eye = world.Player.EyePosition;
+        var events = new List<GameEvent>();
+        var flying = 0;
+        setup.Film(straight.FrameEvery, _ => flying += world.FlyingKnives.Count, afterTick: () => events.AddRange(world.Events));
+
+        Assert.Equal(Balance.Default.KnifeFlight, world.Balance.KnifeFlight);
+        Assert.Empty(events.OfType<KnifeRicocheted>());
+        var inDummy = Assert.Single(events.OfType<KnifeStuck>());
+        Assert.Equal(Assert.Single(world.Dummies).Id, inDummy.TargetId);
+        Assert.InRange(Vector3.Distance(eye, inDummy.Point), 1f, 2f);
+        var pictures = PicturesInFlight(straight.FrameEvery, eye, inDummy.Point);
+        Assert.True(pictures >= 1 && flying >= pictures, $"The knife is in the air on only {flying} pictures, not on {pictures}.");
+
+        var near = Scene("knives-ricochet-near");
+        setup = near.Build(Studio());
+        world = setup.World;
+        eye = world.Player.EyePosition;
+        var view = world.Player.View.Forward;
+        events.Clear();
+        flying = 0;
+        setup.Film(near.FrameEvery, _ => flying += world.FlyingKnives.Count, afterTick: () => events.AddRange(world.Events));
+
+        Assert.Equal(Balance.Default.KnifeFlight with { Ricochets = 1 }, world.Balance.KnifeFlight);
+        var glanced = Assert.Single(events.OfType<KnifeRicocheted>());
+        Assert.Equal(0f, glanced.Normal.Y);
+        var inWall = Assert.Single(events.OfType<KnifeStuck>());
+        Assert.Null(inWall.TargetId);
+        Assert.InRange(Vector3.Distance(eye, glanced.Point), 1f, 2f);
+
+        // The knife glances off in the middle of the picture, and the stone that keeps it is in the picture too.
+        Assert.True(Vector3.Dot(Vector3.Normalize(glanced.Point - eye), view) > 0.999f);
+        Assert.True(Vector3.Dot(Vector3.Normalize(inWall.Point - eye), view) > MathF.Cos(MathF.PI / 4f), $"{inWall.Point} is more than 45 degrees off the view.");
+        pictures = PicturesInFlight(near.FrameEvery, eye, glanced.Point, inWall.Point);
+        Assert.True(pictures >= 2 && flying >= pictures, $"The knife is in the air on only {flying} pictures, not on {pictures}.");
         Assert.Empty(world.FlyingKnives);
     }
 

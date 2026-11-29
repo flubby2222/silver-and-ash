@@ -175,6 +175,26 @@ internal sealed class ThrownKnives
         return nearest;
     }
 
+    /// <summary>
+    /// How many metres a knife thrown now from <paramref name="origin"/> in <paramref name="direction"/> (length 1) has
+    /// free before the first thing on its line stops it - the stone of <paramref name="level"/> or one of
+    /// <paramref name="targets"/> that can be hit, where they are now -, or <paramref name="most"/> if nothing does
+    /// before that. Changes nothing: for drawing the knife (issue #831), not for the flight itself.
+    /// </summary>
+    internal static float FreeAhead(Level level, IEnumerable<ITarget> targets, Vector3 origin, Vector3 direction, float most)
+    {
+        var free = Raycast.AgainstLevel(level, origin, direction, most)?.Distance ?? most;
+        foreach (var target in targets.Where(candidate => candidate.IsHittable))
+        {
+            if (DistanceTo(target, origin, direction) is { } distance && distance < free)
+            {
+                free = distance;
+            }
+        }
+
+        return free;
+    }
+
     private static bool IsInside(Vector3 point, CylinderBody body)
     {
         var flat = new Vector2(point.X - body.Position.X, point.Z - body.Position.Z);

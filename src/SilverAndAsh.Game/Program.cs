@@ -372,6 +372,8 @@ static void RunGame(
         // Weapons: the designer's models once they are loaded (after the shader, below), boxes until then.
         Func<IWeaponView> newWeaponView = () => new WeaponView();
         IWeaponView weaponView = newWeaponView();
+        Func<ThrownKnifeView> newThrownKnifeView = () => new ThrownKnifeView(null);
+        var thrownKnifeView = newThrownKnifeView();
         var damageFeedback = new DamageFeedback();
         var screenEffects = new ScreenEffects(player.Id);
         using var screenEffectsView = new ScreenEffectsView();
@@ -454,6 +456,7 @@ static void RunGame(
             gormView = newGormView();
             batView = newBatView();
             projectileView = new ProjectileView();
+            thrownKnifeView = newThrownKnifeView();
             pickupView = new PickupView();
             impactMarks = new ImpactMarks();
             wallBreakView = new WallBreakView();
@@ -578,7 +581,8 @@ static void RunGame(
         using var weaponModels = WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
         newWeaponView = () => new WeaponView(weaponModels, levelShader);
         weaponView = newWeaponView();
-        var thrownKnifeView = new ThrownKnifeView(weaponModels.Knife);
+        newThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
+        thrownKnifeView = newThrownKnifeView();
 
         // The level geometry is built here and sent to the graphics card - again only when a run brings a new layout.
         // The stones of walls, floors and ceilings (assets/textures/, issue #233). Only level 0, the catacombs, exists yet.
@@ -595,8 +599,9 @@ static void RunGame(
         // Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.
         var runMusic = new RunMusic();
 
-        // Events must be read after EVERY tick - the next tick clears them.
-        void ReadEvents()
+        // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world
+        // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
+        void ReadEvents(bool worldWentOn = true)
         {
             runMusic.Read(gameWorld);
             foreach (var gameEvent in gameWorld.Events)
@@ -606,6 +611,7 @@ static void RunGame(
                 gormView.OnEvent(gameEvent);
                 batView.OnEvent(gameEvent);
                 projectileView.OnEvent(gameEvent);
+                thrownKnifeView.OnEvent(gameEvent);
                 impactMarks.OnEvent(gameEvent);
                 wallBreakView.OnEvent(gameEvent, gameWorld.Doors, player.Position, gameWorld.Surfaces, gameWorld.Ticks);
                 columnLooks.OnEvent(gameEvent, gameWorld.Ticks, gameWorld.Gorm?.Position);
@@ -618,6 +624,13 @@ static void RunGame(
 
             // Once per tick, like the events: the edge effects count in ticks (issue #370).
             screenEffects.Tick(player);
+
+            // And the ways of what flies, for the trails (issue #831): after the events, which name their corners.
+            if (worldWentOn)
+            {
+                projectileView.Tick(gameWorld.Projectiles);
+                thrownKnifeView.Tick(gameWorld);
+            }
         }
 
         void UpdateViews(float frameSeconds)
@@ -723,6 +736,8 @@ static void RunGame(
             impactMarks.Draw();
             wallBreakView.Draw(doorView, levelShader, gameWorld.Ticks);
             columnView.DrawDust(levelShader);
+            projectileView.DrawTrails(levelShader, alpha);
+            thrownKnifeView.DrawTrails(levelShader, alpha);
 
             // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
             // hide the figure (issue #433).
@@ -1454,6 +1469,7 @@ static void RunGame(
             oldCharges = [];
             for (var i = 0; i < ticks; i++)
             {
+                var ticksBefore = gameWorld.Ticks;
                 gameWorld.Tick(playerInput with
                 {
                     ChooseBoon = chosenBoon, Interact = interactPressed, Paused = frozen,
@@ -1467,7 +1483,7 @@ static void RunGame(
                 interactPressed = false;
                 slotChosen = null;
                 wheelSteps = 0;
-                ReadEvents();
+                ReadEvents(worldWentOn: gameWorld.Ticks != ticksBefore);
                 // Heard by this player (issue #491): from the side it comes from, quieter with distance; far-off wing
                 // beats stay silent (issue #297). On the world's clock: a paused tick moves no sound plan (issue #776).
                 sounds.Play(soundCues.For(gameWorld, soundPacks.Current, SoundListener.Of(player)));

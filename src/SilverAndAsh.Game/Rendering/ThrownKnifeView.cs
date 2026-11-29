@@ -10,6 +10,10 @@ namespace SilverAndAsh.Game.Rendering;
 /// tumbling as they fly, and those that stick in a wall or a target. Pure presentation: which knives there are, where
 /// and how many is the world's state (<see cref="GameWorld.FlyingKnives"/>, <see cref="GameWorld.StuckKnives"/>); how a
 /// knife lies is <see cref="ThrowingKnivesPose"/>. Without the model a small pale box stands in for the blade.
+/// <para>
+/// A knife in flight is drawn on its way (<see cref="FlightTrails"/>, issue #831): out of the hand, over every point it
+/// glanced off in a tick - never across the corner - and with a pale trail behind it.
+/// </para>
 /// </summary>
 internal sealed class ThrownKnifeView(TexturedModel? knife)
 {
@@ -18,16 +22,26 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
 
     private readonly Matrix4x4[] _turn = [Matrix4x4.Identity];
     private readonly Matrix4x4[] _frame = new Matrix4x4[1];
+    private readonly FlightTrails _trails = new(FlightTrail.Knife, FlightTrail.OfKnife);
+
+    /// <summary>Call for every event of a tick.</summary>
+    public void OnEvent(GameEvent gameEvent) => _trails.OnEvent(gameEvent);
+
+    /// <summary>Once per tick in which <paramref name="world"/> went on, after its events: its knives in flight now.</summary>
+    public void Tick(GameWorld world) => _trails.Step(world.FlyingKnives, world.Level, world.Targets);
+
+    /// <summary>Draws the trails of the knives. Call between BeginFigures and EndFigures, after everything solid.</summary>
+    public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
 
     /// <summary>Draws every knife. <paramref name="alpha"/> blends between the last two ticks. Call between BeginFigures and EndFigures.</summary>
     public void Draw(IReadOnlyList<ThrownKnife> flying, IReadOnlyList<StuckKnife> stuck, float alpha)
     {
         foreach (var thrown in flying)
         {
-            // Between two ticks: the point where it is drawn, and the range it had left there (it turns with the way).
-            var point = Vector3.Lerp(thrown.PreviousPosition, thrown.Position, alpha);
-            var rangeLeft = thrown.RangeLeft + Vector3.Distance(point, thrown.Position);
-            DrawKnife(ThrowingKnivesPose.Flying(point, thrown.Direction, rangeLeft));
+            // Between two ticks: the point on its way where it is drawn, and the range it had left there (it turns with
+            // the way). A knife that has not moved yet is where it is.
+            var head = _trails.Head(thrown.Id, alpha) ?? new TrailHead(thrown.Position, thrown.Direction, 0f);
+            DrawKnife(ThrowingKnivesPose.Flying(head.Point, head.Direction, thrown.RangeLeft + head.StillToFly));
         }
 
         foreach (var held in stuck)

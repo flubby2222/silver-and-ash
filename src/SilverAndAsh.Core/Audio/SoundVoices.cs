@@ -1,0 +1,25 @@
+namespace SilverAndAsh.Core.Audio;
+
+/// <summary>
+/// How many times a sound may ring at once (issue #831). Most sounds have one voice: started again while it plays, a
+/// sound begins anew. A sound that follows itself faster than it is long gets several voices - each new one takes the
+/// next voice in turn, so the ones before it ring out. One entry per kind; the player of the sounds only asks.
+/// </summary>
+public static class SoundVoices
+{
+    // A throwing knife glances off stone up to twice and sticks in the third (0.5 s each, a few ticks apart), and the
+    // next knife may follow before the last has rung out.
+    private static readonly Dictionary<SoundKind, int> Several = new()
+    {
+        [SoundKind.KnifeStoneHit] = 4,
+    };
+
+    /// <summary>The voices of <paramref name="kind"/>: 1 unless the table says otherwise.</summary>
+    public static int Of(SoundKind kind) => Several.GetValueOrDefault(kind, 1);
+
+    /// <summary>
+    /// The voice (0 to <paramref name="voices"/> - 1) the next sound plays on, after the one before it played on
+    /// <paramref name="last"/>: the next in turn - the one that has rung longest. Before the first sound <paramref name="last"/> is -1.
+    /// </summary>
+    public static int Next(int last, int voices) => voices <= 1 ? 0 : (Math.Max(last, -1) + 1) % voices;
+}

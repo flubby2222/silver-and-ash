@@ -69,10 +69,17 @@ public static class ThrowingKnivesPose
     /// <summary>The share of a reload at which the hand is down out of the picture and comes back with three knives.</summary>
     public const float RefilledAt = 0.30f;
 
+    /// <summary>
+    /// Out of the hand - in flight and stuck - the knife is drawn this many times its size (issue #831: at its real size
+    /// it was hard to find in the picture). Only the drawing: the knife hits as a line, as before. The knives in the hand
+    /// keep their size.
+    /// </summary>
+    public const float ThrownScale = 1.5f;
+
     /// <summary>A knife in flight turns this far around its cross axis per metre (degrees; 40 per tick at the 0.5 m a tick of balance.json).</summary>
     public const float SpinDegreesPerMetre = 80f;
 
-    /// <summary>This much of the blade is in what the knife sticks in (metres).</summary>
+    /// <summary>This much of the blade is in what the knife sticks in, at its real size (metres; drawn: <see cref="ThrownStuckDepth"/>).</summary>
     public const float StuckDepth = 0.055f;
 
     /// <summary>A stuck knife's handle hangs this far up from the way it flew (degrees) ...</summary>
@@ -83,6 +90,12 @@ public static class ThrowingKnivesPose
 
     /// <summary>From the base of the blade to the tip (metres in the world; the file's 0.2108 by <see cref="FileScale"/>, tested).</summary>
     public const float BladeLength = 0.1171f;
+
+    /// <summary>From the base of the blade to the tip as the knife is drawn out of the hand (<see cref="ThrownScale"/>).</summary>
+    public const float ThrownBladeLength = BladeLength * ThrownScale;
+
+    /// <summary>This much of the blade is in what the knife sticks in, as it is drawn (<see cref="ThrownScale"/>): the same share of the blade as at its real size.</summary>
+    public const float ThrownStuckDepth = StuckDepth * ThrownScale;
 
     /// <summary>Both files have the one part.</summary>
     public static IReadOnlyList<RigPart> Parts { get; } = [new(Knife, null)];
@@ -270,15 +283,15 @@ public static class ThrowingKnivesPose
     /// (<see cref="SpinDegreesPerMetre"/>).
     /// </summary>
     public static Matrix4x4 Flying(Vector3 point, Vector3 direction, float rangeLeft) =>
-        Matrix4x4.CreateScale(1f / FileScale) *
+        Matrix4x4.CreateScale(ThrownScale / FileScale) *
         Flat *
         Matrix4x4.CreateRotationX(Radians(-rangeLeft * SpinDegreesPerMetre)) *
-        Matrix4x4.CreateTranslation(0f, 0f, -BladeLength) *
+        Matrix4x4.CreateTranslation(0f, 0f, -ThrownBladeLength) *
         Along(direction) *
         Matrix4x4.CreateTranslation(point);
 
     /// <summary>
-    /// The whole knife from its file into the world where it sticks: <see cref="StuckDepth"/> of the blade beyond
+    /// The whole knife from its file into the world where it sticks: <see cref="ThrownStuckDepth"/> of the blade beyond
     /// <paramref name="point"/> (where it hit) along <paramref name="direction"/> (the way it flew, length 1), the handle
     /// hanging up and to one side - to which side follows <paramref name="id"/>, so knives side by side differ.
     /// </summary>
@@ -286,11 +299,11 @@ public static class ThrowingKnivesPose
     {
         var side = (id & 1) == 0 ? 1f : -1f;
         return Matrix4x4.CreateTranslation(0f, 0f, -BladeLength * FileScale) *
-            Matrix4x4.CreateScale(1f / FileScale) *
+            Matrix4x4.CreateScale(ThrownScale / FileScale) *
             Flat *
             Matrix4x4.CreateRotationX(Radians(StuckDroopDegrees)) *
             Matrix4x4.CreateRotationY(Radians(StuckYawDegrees * side)) *
-            Matrix4x4.CreateTranslation(0f, 0f, StuckDepth) *
+            Matrix4x4.CreateTranslation(0f, 0f, ThrownStuckDepth) *
             Along(direction) *
             Matrix4x4.CreateTranslation(point);
     }
