@@ -808,7 +808,7 @@ static void RunGame(
             {
                 // The travel hint only where F offers nothing, so the two never share the line.
                 var target = gameWorld.InteractionTarget(player);
-                InteractionPrompt.Draw(target, player, seconds);
+                InteractionPrompt.Draw(target, player);
                 if (target is null && gameWorld.TeleporterUnder(player) is not null)
                 {
                     TravelWindow.DrawHint();
