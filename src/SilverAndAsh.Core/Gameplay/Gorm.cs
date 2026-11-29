@@ -83,13 +83,9 @@ public sealed class Gorm : IEnemy
 
     private readonly GormBalance _gorm;
     private readonly GraveChillBalance _chill;
-    private readonly float _gravity;
-    private readonly int _repathTicks;
+    private readonly EnemySteering _steering;
     private readonly Random _random;
-    private List<Vector3> _waypoints = [];
     private Level? _paths;
-    private int _repathTicksLeft;
-    private (int X, int Z) _pathGoal;
 
     private int _stateTicks;
     private int _stateTicksLeft;
@@ -138,8 +134,9 @@ public sealed class Gorm : IEnemy
         balance ??= Balance.Default;
         _gorm = balance.Gorm;
         _chill = balance.StatusEffects.GraveChill;
-        _gravity = balance.Player.Gravity;
-        _repathTicks = SimulationClock.SecondsToTicks(_gorm.RepathTime);
+        _steering = new EnemySteering(
+            BodySizes.Gorm.Radius, BodySizes.Gorm.Height, balance.Player.Gravity,
+            SimulationClock.SecondsToTicks(_gorm.RepathTime));
         _stoneTicks = Math.Max(1, SimulationClock.SecondsToTicks(_gorm.StoneWarning));
         _lockTicks = SimulationClock.SecondsToTicks(_gorm.HookLockTime);
         _chaseThrowTicks = SimulationClock.SecondsToTicks(_gorm.ChaseThrowTime);
@@ -342,7 +339,7 @@ public sealed class Gorm : IEnemy
         }
 
         // Online co-op rule 1: the nearest of THE living players.
-        var target = players.Where(player => !player.IsDead).MinBy(player => FlatDistance(Position, player.Position));
+        var target = EnemySteering.NearestLiving(players, Position);
         DropStones(players, events);
         switch (State)
         {
@@ -436,7 +433,7 @@ public sealed class Gorm : IEnemy
         var lead = Vector3.Zero;
         for (var round = 0; round < 4; round++)
         {
-            var flight = MathF.Max(0f, FlatDistance(Position, target.Position + lead) - BodySizes.Gorm.Radius) / _gorm.HookSpeed;
+            var flight = MathF.Max(0f, EnemySteering.FlatDistance(Position, target.Position + lead) - BodySizes.Gorm.Radius) / _gorm.HookSpeed;
             lead = velocity * (_gorm.HookLead * (untilThrow + flight));
             var length = lead.Length();
             if (length > _gorm.HookLeadMax)
@@ -449,7 +446,9 @@ public sealed class Gorm : IEnemy
         return IsInSight(level, aim) ? aim : target.Position;
     }
 
-    // A clear line from his hand to a player's middle standing at `feet`.
+    // A clear line from his hand to a player's middle standing at `feet`: whether the hook's flight is free. This is no
+    // noticing like EnemySteering.CanSee (the ghoul's and the bat's) - he always knows where the players are, there is
+    // no sight range - so it starts at the hand that throws, not at his eyes, and ends at the body the hook catches.
     private bool IsInSight(Level level, Vector3 feet) =>
         LineOfSight.IsClear(level, Hand, feet + new Vector3(0f, BodySizes.Player.Height / 2f, 0f));
 
@@ -483,7 +482,7 @@ public sealed class Gorm : IEnemy
 
             _stones.RemoveAt(index);
             events.Add(new StoneLanded(at));
-            foreach (var player in players.Where(player => !player.IsDead && FlatDistance(at, player.Position) <= _gorm.StoneRadius))
+            foreach (var player in players.Where(player => !player.IsDead && EnemySteering.FlatDistance(at, player.Position) <= _gorm.StoneRadius))
             {
                 player.TakeDamage(_gorm.StoneDamage, events);
                 events.Add(new StoneHit(player.Id));
@@ -551,7 +550,7 @@ public sealed class Gorm : IEnemy
             return;
         }
 
-        var distance = FlatDistance(Position, target.Position);
+        var distance = EnemySteering.FlatDistance(Position, target.Position);
         var attack = ChooseAttack(level, target, distance) ?? ChaseThrow(level, target, distance);
         if (attack is { } chosen)
         {
@@ -578,7 +577,7 @@ public sealed class Gorm : IEnemy
         }
 
         var next = NextPoint(level, target);
-        if (next is not { } point || FlatDistance(Position, point) < 0.001f)
+        if (next is not { } point || EnemySteering.FlatDistance(Position, point) < 0.001f)
         {
             Stand(level, obstacles);
             return;
@@ -595,7 +594,7 @@ public sealed class Gorm : IEnemy
     // changes nothing about where he goes.
     private void CountSteps(Vector3 before, ICollection<GameEvent> events)
     {
-        _strideDistance += FlatDistance(before, Position);
+        _strideDistance += EnemySteering.FlatDistance(before, Position);
         while (_strideDistance >= StepLength)
         {
             _strideDistance -= StepLength;
@@ -700,11 +699,11 @@ public sealed class Gorm : IEnemy
         var (origin, radius) = Shockwave!.Value;
         radius = MathF.Min(_gorm.ShockwaveRadius, radius + (_gorm.ShockwaveSpeed * SimulationClock.SecondsPerTick));
         Shockwave = (origin, radius);
-        StrikeColumns(level, column => FlatDistance(origin, column) - Column.Radius <= radius, origin, players, events);
+        StrikeColumns(level, column => Vector2.Distance(new Vector2(origin.X, origin.Z), column.Centre) - Column.Radius <= radius, origin, players, events);
 
         foreach (var player in players.Where(player => !player.IsDead && !_reachedByWave.Contains(player.Id)))
         {
-            if (FlatDistance(origin, player.Position) > radius)
+            if (EnemySteering.FlatDistance(origin, player.Position) > radius)
             {
                 continue;
             }
@@ -848,7 +847,7 @@ public sealed class Gorm : IEnemy
     }
 
     private static bool Touches(Player player, Vector3 point) =>
-        FlatDistance(player.Position, point) <= BodySizes.Player.Radius + HookRadius
+        EnemySteering.FlatDistance(player.Position, point) <= BodySizes.Player.Radius + HookRadius
         && point.Y >= player.Position.Y - HookRadius
         && point.Y <= player.Position.Y + player.CollisionHeight + HookRadius;
 
@@ -869,29 +868,8 @@ public sealed class Gorm : IEnemy
     {
         // With chests as walls. He never stands in a chest's cell himself (his body and the chest's are too wide for
         // that), so the search can always start.
-        level = _paths ?? level;
-        if (Pathfinder.CanWalkStraight(level, Position, target.Position, BodySizes.Gorm.Radius))
-        {
-            _waypoints.Clear();
-            return target.Position;
-        }
-
-        var goal = Level.ToGrid(target.Position.X, target.Position.Z);
-        if (--_repathTicksLeft <= 0 || goal != _pathGoal || _waypoints.Count == 0)
-        {
-            var path = Pathfinder.FindPath(level, Level.ToGrid(Position.X, Position.Z), goal);
-            _waypoints = path is null ? [] : Pathfinder.Smooth(level, path, BodySizes.Gorm.Radius).ToList();
-            _repathTicksLeft = _repathTicks;
-            _pathGoal = goal;
-        }
-
-        while (_waypoints.Count > 0 && FlatDistance(Position, _waypoints[0]) < 0.25f)
-        {
-            _waypoints.RemoveAt(0);
-        }
-
-        ColumnDetour.SkipUnreachable(_waypoints, level, BodySizes.Gorm.Radius);
-        return _waypoints.Count > 0 ? _waypoints[0] : null;
+        var ways = _paths ?? level;
+        return _steering.NextPoint(ways, ways, Position, target.Position);
     }
 
     private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles)
@@ -900,28 +878,8 @@ public sealed class Gorm : IEnemy
         Move(level, Vector3.Zero, obstacles);
     }
 
-    private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles)
-    {
-        const float Dt = SimulationClock.SecondsPerTick;
-        var velocity = flatVelocity with { Y = Velocity.Y };
-        (var position, velocity) = CharacterCollision.Move(
-            level, Position, velocity, BodySizes.Gorm.Radius, Dt, BodySizes.Gorm.Height, bodies: obstacles);
-        (position, velocity, _) = CharacterCollision.MoveVertically(
-            level, position, velocity, BodySizes.Gorm.Radius, BodySizes.Gorm.Height, _gravity, Dt);
-        Position = position;
-        Velocity = velocity;
-    }
+    private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles) =>
+        (Position, Velocity) = _steering.Walk(level, Position, Velocity, flatVelocity, obstacles);
 
-    private void FaceTowards(Vector3 point)
-    {
-        var flat = (point - Position) with { Y = 0f };
-        if (flat.LengthSquared() > 0.0001f)
-        {
-            Facing = Vector3.Normalize(flat);
-        }
-    }
-
-    private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
-
-    private static float FlatDistance(Vector3 a, Column column) => Vector2.Distance(new Vector2(a.X, a.Z), column.Centre);
+    private void FaceTowards(Vector3 point) => Facing = EnemySteering.FacingTowards(Position, point, Facing);
 }
