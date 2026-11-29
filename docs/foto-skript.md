@@ -219,6 +219,8 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `knives-ricochet` | ein Wurfmesser prallt in einer Ecke der Halle vom Boden und von der Seitenwand ab und bleibt in der Wand 3 m voraus stecken, mit Tempo und Reichweite des Spiels und festen zwei Abprallern, jeden Tick ein Bild; für einen langsamen Film `tools\clip.ps1 … -Fps 20 -Half` (Issue #822) |
 | `knives-throw-8m` | ein gerader Wurf auf die Übungspuppe 8 m voraus, mit Tempo und Reichweite des Spiels: das Messer mit seiner hellen Spur, bis es steckt (Issue #831) |
 | `knives-ricochet-across` | ein Wurf schräg an die Seitenwand einer breiten Halle, quer durchs Bild: der ganze Weg des Messers mit Spur, der Knick an der Wand und das Stück danach, mit festem einem Abpraller (Issue #831) |
+| `knives-throw-2m` | derselbe gerade Wurf auf eine Übungspuppe 2 m voraus, jeden Tick ein Bild: Das Messer kommt aus der Hand und ohne Sprung zur Seite in der Puppe an (Issue #831) |
+| `knives-ricochet-near` | ein naher Abpraller: die Seitenwand 1 m links, die Wand voraus 4 m entfernt, das Messer trifft die Seitenwand nach knapp 2 m in der Bildmitte; jeden Tick ein Bild, mit festem einem Abpraller (Issue #831) |
 | `loot-shimmer-near`, `loot-shimmer-far` | Beute aller vier Stufen und die Wurfmesser aus 3 m und aus 8 m über eine volle Drehung (5,2 s), alle drei Ticks ein Bild: Schweben, Aufleuchten in Stufen, pulsierender Bodenschein, aufsteigende Funken (Issue #825) |
 
 **Eine Bewegungs-Szene ergänzen:** ein Eintrag in `MotionScenes.All` ([`MotionScenes.cs`](../src/SilverAndAsh.Core/Photos/MotionScenes.cs)) – dieselben Bausteine wie bei den Fotos, nur mit `Input` je Tick und genug `Ticks` für den ganzen Ablauf, zum Beispiel:

@@ -27,8 +27,8 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     /// <summary>Call for every event of a tick.</summary>
     public void OnEvent(GameEvent gameEvent) => _trails.OnEvent(gameEvent);
 
-    /// <summary>Once per tick, after its events: the knives in flight now.</summary>
-    public void Tick(IReadOnlyList<ThrownKnife> flying) => _trails.Step(flying);
+    /// <summary>Once per tick in which <paramref name="world"/> went on, after its events: its knives in flight now.</summary>
+    public void Tick(GameWorld world) => _trails.Step(world.FlyingKnives, world.Level, world.Targets);
 
     /// <summary>Draws the trails of the knives. Call between BeginFigures and EndFigures, after everything solid.</summary>
     public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
