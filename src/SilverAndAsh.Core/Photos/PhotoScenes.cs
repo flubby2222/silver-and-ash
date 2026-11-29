@@ -587,7 +587,7 @@ public static class PhotoScenes
     // The equipment lying in the showroom with its "[F] Take" prompt, and just taken (issue #317).
     private static PhotoScene[] EquipmentScenes() =>
     [
-        new("equipment-rifle", "The rifle (Forged) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Forged)\" in steel blue (issue #317).",
+        new("equipment-rifle", "The rifle (Forged) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Forged)\" in bone white (issues #317, #832).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
         .. EquipmentTierScenes(),
         new("equipment-taken-royal", "Hunter's Eye (Royal) just taken with F: its card on the left, framed in gold (issue #317).",
@@ -950,7 +950,7 @@ public static class PhotoScenes
             var item = ShowroomPieces.All.OfType<ItemPiece>().First(piece => Items.Info(piece.Item).Tier == tier).Item;
             yield return new(
                 $"equipment-{tier.ToString().ToLowerInvariant()}",
-                $"{Items.Info(item).Name} ({tier}) lying in the showroom, 0.8 m away: its glow and \"[F] Take ...\" in the colour of its tier (issue #317).",
+                $"{Items.Info(item).Name} ({tier}) lying in the showroom, 0.8 m away: its glow in the colour of its tier and \"[F] Take ...\" in bone white (issues #317, #832).",
                 studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is ItemPiece shown && shown.Item == item)));
         }
     }
