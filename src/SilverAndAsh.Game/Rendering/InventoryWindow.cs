@@ -54,6 +54,14 @@ internal static class InventoryWindow
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(player);
+
+        // The turning pictures of all weapons shown (issue #838), rendered before anything of the window is drawn.
+        var tiles = Places()
+            .Where(place => WeaponAt(player, place) is not null)
+            .Select(place => new HudPlacedModel(WeaponAt(player, place)!.Value, default, TileOf(place)))
+            .ToList();
+        MenuArt.Hud?.RenderWeaponTiles(tiles, HudView.PictureSeconds(world));
+
         MenuArt.Shade(Shade);
         MenuTabs.DrawSheet(world, player);
 
@@ -112,11 +120,36 @@ internal static class InventoryWindow
         var kind = $"{(info.Hand == WeaponHand.Melee ? "Melee" : "Ranged")} - {info.Tier}";
 
         // Issue #505: a weapon with a status effect shows it after its name ("Club - Marked").
-        var texts = MenuArt.Layout.Box(box, key, WeaponEffects.Label(info.Name, effects.Of(held)), kind);
+        // Issue #838: the weapon's picture at the bottom right, the texts left of it.
+        var texts = MenuArt.Layout.WeaponBox(box, key, WeaponEffects.Label(info.Name, effects.Of(held)), kind);
+        var nameColor = selected ? MenuTextColor.Selected : MenuTextColor.Main;
         MenuArt.DrawText(texts.Key);
-        MenuArt.DrawText(texts.Name with { Color = selected ? MenuTextColor.Selected : MenuTextColor.Main });
-        MenuArt.DrawText(texts.Kind!.Value, frame);
+        MenuArt.DrawText(texts.Name with { Color = nameColor });
+        if (texts.NameRest is { } rest)
+        {
+            MenuArt.DrawText(rest with { Color = nameColor });
+        }
+
+        MenuArt.DrawText(texts.Kind, frame);
+        var tile = texts.Tile;
+        MenuArt.Hud?.DrawWeaponTile(held, TileOf(place), new HudRect((int)tile.X, (int)tile.Y, (int)tile.Width, (int)tile.Height));
     }
+
+    /// <summary>The weapon in <paramref name="place"/>, or null.</summary>
+    private static WeaponKind? WeaponAt(Player player, InventoryClick place) => place.Place switch
+    {
+        InventoryPlace.Melee => player.Melee,
+        InventoryPlace.Ranged => player.RangedSlots[place.Index]?.Kind,
+        _ => player.Bag[place.Index],
+    };
+
+    /// <summary>The number of the picture of <paramref name="place"/>: the hands as in the HUD, the bag after them.</summary>
+    private static int TileOf(InventoryClick place) => place.Place switch
+    {
+        InventoryPlace.Melee => 0,
+        InventoryPlace.Ranged => 1 + place.Index,
+        _ => 1 + Player.RangedSlotCount + place.Index,
+    };
 
     /// <summary>The place under the mouse cursor, or null.</summary>
     private static InventoryClick? Hovered(MenuCanvas canvas, EquipmentPage page)

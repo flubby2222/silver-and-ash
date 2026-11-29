@@ -120,6 +120,7 @@ public static class MotionScenes
         ThrowingKnivesScenes.Across(),
         ThrowingKnivesScenes.StraightNear(),
         ThrowingKnivesScenes.AcrossNear(),
+        .. WeaponPictureScenes.Clips(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
