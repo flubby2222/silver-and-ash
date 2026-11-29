@@ -132,6 +132,43 @@ internal static class ThrowingKnivesScenes
         };
     }
 
+    // The ghoul of the clip with a moving target starts this far away and is thrown at when it has come this near.
+    private const int GhoulMetres = 10;
+    private const float ThrowAtGhoulMetres = 3.5f;
+
+    /// <summary>
+    /// The clip of a throw at a moving target (issue #842): a ghoul runs at the player, who keeps it in view and throws
+    /// when it is 3.5 m away. The ghoul runs into the knife, so the knife sticks sooner than it would in a ghoul standing
+    /// still - and must arrive in it without a swing to the side in its last tick. A picture after every tick.
+    /// </summary>
+    public static MotionScene AtRunningGhoul() =>
+        new("knives-throw-running-ghoul", "A throwing knife thrown at a ghoul that runs at the player, 3.5 m away: the ghoul runs into the knife, which arrives without a swing to the side (issue #842).",
+            studio =>
+            {
+                var world = KnivesInHand(studio.Arena('G', GhoulMetres));
+                var ghoul = world.Targets.Single();
+                var approach = SimulationClock.SecondsToTicks((GhoulMetres - ThrowAtGhoulMetres) / world.Balance.Ghoul.Speed);
+                var thrown = false;
+                return new PhotoSetup(world)
+                {
+                    Ticks = approach + Rest + Afterwards,
+                    Input = _ =>
+                    {
+                        if (thrown)
+                        {
+                            return PlayerInput.None;
+                        }
+
+                        // The player follows the ghoul with the view until the knife is out of the hand.
+                        var body = ghoul.Body;
+                        PhotoStudio.Face(world.Player, body.Position + new Vector3(0f, body.Height * 0.6f, 0f));
+                        thrown = Vector3.Distance(world.Player.Position, body.Position) <= ThrowAtGhoulMetres;
+                        return PlayerInput.None with { Shoot = thrown };
+                    },
+                };
+            },
+            FrameEvery: 1);
+
     // The clip "across": the side wall is this far to the left of the player, the wall ahead this far before them, and
     // the knife ends in it this far to the right of the player and this far below their eyes.
     private const float AcrossSideWall = 2f;

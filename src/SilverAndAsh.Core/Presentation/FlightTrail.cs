@@ -276,6 +276,9 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
     private readonly List<Way> _ended = [];
     private readonly List<TrailTurn> _turns = [];
 
+    // Where every target stood at the last tick of the knives, by its number: what it moved since is its pace.
+    private readonly Dictionary<int, Vector3> _stood = [];
+
     /// <summary>The look of these trails.</summary>
     public TrailLook Look { get; } = look ?? throw new ArgumentNullException(nameof(look));
 
@@ -293,17 +296,29 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
 
     /// <summary>
     /// One tick for the throwing knives in flight. <paramref name="level"/> and <paramref name="targets"/> are what
-    /// can stop a knife: a new knife is drawn out of the hand straight to the first of them on its line.
+    /// can stop a knife: a knife out of the hand is drawn straight to the first of them it will meet on its line -
+    /// asked anew every tick, and with every target going on as it went in this tick (issue #842), so one that walks
+    /// into the line does not surprise the knife.
     /// </summary>
     public void Step(IReadOnlyList<ThrownKnife> knives, Level level, IEnumerable<ITarget> targets)
     {
         ArgumentNullException.ThrowIfNull(knives);
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(targets);
+        var now = targets.ToList();
         Step(
             knives.Select(knife => (knife.Id, knife.PreviousPosition, knife.Position)),
-            (from, direction) => ThrownKnives.FreeAhead(level, targets, from, direction, Look.Converge));
+            (from, direction, perTick) => ThrownKnives.FreeAhead(level, now, from, direction, Look.Converge, perTick, MovedInThisTick));
+        _stood.Clear();
+        foreach (var target in now)
+        {
+            _stood[target.Id] = target.Body.Position;
+        }
     }
+
+    // How far `target` has moved since the last tick these trails saw; nothing for one they see for the first time.
+    private Vector3 MovedInThisTick(ITarget target) =>
+        _stood.TryGetValue(target.Id, out var stood) ? target.Body.Position - stood : Vector3.Zero;
 
     /// <summary>One tick for the blood bolts in flight.</summary>
     public void Step(IReadOnlyList<Projectile> bolts)
@@ -316,12 +331,14 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
     /// One tick: <paramref name="flying"/> are the things in flight after it, each with its number, where it was before
     /// the tick and where it is now. The points of this tick's events come between the two. A thing that is no longer
     /// among them has ended - at the last point an event named, or where it was.
-    /// <paramref name="freeAhead"/> says how many metres a thing that starts at a point in a direction (length 1) has
-    /// free before something stops it, as far as that is known now; asked once for each new thing out of a hand.
-    /// Without it, or if it was wrong (a target stepped into the way), the thing still arrives where it really hits:
-    /// it comes in from where it was drawn over the stretch of that last tick.
+    /// <paramref name="freeAhead"/> says how many metres a thing that is at a point now and flies in a direction
+    /// (length 1), so many metres each tick, has free from there before something stops it, as far as that is known
+    /// now (null: not known). It is asked every tick for each thing still on its run out of a hand (issue #842): if
+    /// the answer has changed, the run bends towards the new end from where the thing was drawn when this tick began -
+    /// a little every tick instead of all in the last one. Without it, or if it was wrong to the end, the thing still
+    /// arrives where it really hits: it comes in from where it was drawn over the stretch of that last tick.
     /// </summary>
-    public void Step(IEnumerable<(int Id, Vector3 Previous, Vector3 Position)> flying, Func<Vector3, Vector3, float?>? freeAhead = null)
+    public void Step(IEnumerable<(int Id, Vector3 Previous, Vector3 Position)> flying, Func<Vector3, Vector3, float, float?>? freeAhead = null)
     {
         ArgumentNullException.ThrowIfNull(flying);
 
@@ -363,7 +380,7 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         foreach (var id in _flying.Keys.Where(id => !seen.Contains(id)).ToList())
         {
             var way = _flying[id];
-            way.Fly(Turns(id), null, freeAhead);
+            way.Fly(Turns(id), null, null);
             _flying.Remove(id);
             _ended.Add(way);
         }
@@ -407,16 +424,14 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
     {
         private readonly List<Vector3> _points = [start];
 
-        // Where the thing is drawn beside the start of its way (known with the first stretch: only then has the throw
-        // a direction), and how it comes from there onto the way - two straight runs: as planned over the first
-        // `_planned` metres, down to the share `_shareFrom` of the offset at `_from` metres; from there to nothing at
-        // `_to` metres. If the plan holds there is only the second run, from the hand (`_from` 0, the whole offset) to
-        // `_to` = `_planned`.
+        // Where the thing is drawn beside the start of its way and the direction it was thrown in (both known with the
+        // first stretch: only then has the throw a direction), and how it comes from there onto the way: `_run` are
+        // the corners of that run, in rising order - metres along the way and the share of the offset left there,
+        // straight in between, from the whole offset at 0 metres to nothing at the last corner. If what was foreseen
+        // at the throw holds, these two are all; every time it changes, the run gets a corner (RunInto).
+        private readonly List<(float At, float Share)> _run = [];
         private Vector3 _hand;
-        private float _planned;
-        private float _from;
-        private float _shareFrom = 1f;
-        private float _to;
+        private Vector3 _thrown;
         private float _pace;
 
         public IReadOnlyList<Vector3> Points => _points;
@@ -433,25 +448,45 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         public float LeadAt(float alpha) => PreviousLead + ((Lead - PreviousLead) * Math.Clamp(alpha, 0f, 1f));
 
         /// <summary>Where along the way the run out of the hand has a corner or ends - in rising order.</summary>
-        public IReadOnlyList<float> Bends => [_from, _to];
+        public IReadOnlyList<float> Bends => [.. _run.Select(corner => corner.At)];
 
-        // One tick of flight: over `turns` to `position`, or - without one - to the end of the way.
-        public void Fly(IEnumerable<Vector3> turns, Vector3? position, Func<Vector3, Vector3, float?>? freeAhead)
+        // One tick of flight: over `turns` to `position`, or - without one - to the end of the way. Afterwards the run
+        // out of the hand ends where this tick says it must: in a point an event named, or where `freeAhead` now
+        // foresees the first hit.
+        public void Fly(IEnumerable<Vector3> turns, Vector3? position, Func<Vector3, Vector3, float, float?>? freeAhead)
         {
             PreviousLead = Lead;
+            var turned = false;
             foreach (var turn in turns)
             {
-                Add(turn, freeAhead);
-                ArriveAt(Length);
+                Add(turn);
+                turned = true;
+                if (IsOnRun(Length) && Length - PreviousLead > FlightTrail.Shortest)
+                {
+                    RunInto(PreviousLead, Length);
+                }
             }
 
             if (position is { } now)
             {
-                Add(now, freeAhead);
+                Add(now);
             }
 
             Lead = Length;
             _pace = MathF.Max(_pace, Lead - PreviousLead);
+            if (!IsOnRun(Lead))
+            {
+                return;
+            }
+
+            if (turned)
+            {
+                ComeInAtOnce();
+            }
+            else if (position is not null && freeAhead is not null)
+            {
+                Foresee(freeAhead);
+            }
         }
 
         public void RunOut()
@@ -473,43 +508,75 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         /// </summary>
         public Vector3 Drawn(Vector3 ofWay, float lead)
         {
-            if (lead > _to || _to <= 0f)
+            for (var i = 1; i < _run.Count; i++)
             {
-                return ofWay;
+                if (lead <= _run[i].At)
+                {
+                    var perMetre = (_run[i - 1].Share - _run[i].Share) / (_run[i].At - _run[i - 1].At);
+                    return Vector3.Normalize(ofWay - (_hand * perMetre));
+                }
             }
 
-            var perMetre = lead <= _from && _from > 0f ? 1f / _planned : _shareFrom / (_to - _from);
-            return Vector3.Normalize(ofWay - (_hand * perMetre));
+            return ofWay;
         }
 
         private float ShareAt(float lead)
         {
             lead = MathF.Max(lead, 0f);
-            if (lead >= _to)
+            for (var i = 1; i < _run.Count; i++)
             {
-                return 0f;
+                if (lead < _run[i].At)
+                {
+                    var (from, to) = (_run[i - 1], _run[i]);
+                    return to.Share + ((from.Share - to.Share) * (to.At - lead) / (to.At - from.At));
+                }
             }
 
-            return lead < _from ? 1f - (lead / _planned) : _shareFrom * (_to - lead) / (_to - _from);
+            return 0f;
         }
 
-        // The way has a point an event named, `length` metres along it. If the run out of the hand was to end later,
-        // it ends here instead: from where the thing was drawn when this tick began straight into the point. (With
-        // no stretch flown in this tick there is nothing to come in on: then the whole run goes from the hand there.)
-        private void ArriveAt(float length)
+        // Whether a thing `lead` metres along the way is still drawn beside it.
+        private bool IsOnRun(float lead) => _run.Count > 0 && lead < _run[^1].At;
+
+        // From `from` metres on the run goes straight to nothing at `to` metres; up to `from` it stays as it was drawn.
+        private void RunInto(float from, float to)
         {
-            if (length >= _to)
-            {
-                return;
-            }
-
-            var comesIn = length - PreviousLead > FlightTrail.Shortest;
-            _shareFrom = comesIn ? ShareAt(PreviousLead) : 1f;
-            _from = comesIn ? PreviousLead : 0f;
-            _to = length;
+            var share = ShareAt(from);
+            _run.RemoveAll(corner => corner.At >= from);
+            _run.Add((from, share));
+            _run.Add((to, 0f));
         }
 
-        private void Add(Vector3 point, Func<Vector3, Vector3, float?>? freeAhead)
+        // What `freeAhead` foresees now, from where the thing is: if the first hit is not where the run ends, the run
+        // goes there from where the thing was drawn when this tick began - what is drawn of this tick bends, nothing
+        // jumps. Never beyond TrailLook.Converge; if it is not known, the run stays as it is.
+        private void Foresee(Func<Vector3, Vector3, float, float?> freeAhead)
+        {
+            var free = freeAhead(Last, _thrown, Lead - PreviousLead) ?? (_run[^1].At - Lead);
+            var end = MathF.Min(Lead + MathF.Max(free, 0f), look.Converge);
+            if (MathF.Abs(end - _run[^1].At) > FlightTrail.Shortest)
+            {
+                RunInto(PreviousLead, end);
+            }
+        }
+
+        // An event of this tick named a point, the thing is past it or in it, and the run was not brought in there:
+        // the event came with (almost) no stretch after the tick began. A thing that flew on in this tick comes in
+        // over the stretch it flew - it does not jump. One that flew nothing has nothing to come in on: then the
+        // whole run goes from the hand into the point, so at least its trail ends where it sticks.
+        private void ComeInAtOnce()
+        {
+            if (Lead - PreviousLead > FlightTrail.Shortest)
+            {
+                RunInto(PreviousLead, Lead);
+            }
+            else if (Lead > FlightTrail.Shortest)
+            {
+                RunInto(0f, Lead);
+            }
+        }
+
+        private void Add(Vector3 point)
         {
             Last = point;
             var stretch = Vector3.Distance(_points[^1], point);
@@ -520,12 +587,12 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
 
             if (_points.Count == 1)
             {
-                var direction = (point - _points[0]) / stretch;
-                _hand = FlightTrail.FromHand(look, direction);
-                if (_hand != Vector3.Zero)
+                _thrown = (point - _points[0]) / stretch;
+                _hand = FlightTrail.FromHand(look, _thrown);
+                if (_hand != Vector3.Zero && look.Converge > FlightTrail.Shortest)
                 {
-                    var free = freeAhead?.Invoke(_points[0], direction) ?? look.Converge;
-                    _planned = _to = Math.Clamp(free, 0f, look.Converge);
+                    _run.Add((0f, 1f));
+                    _run.Add((look.Converge, 0f));
                 }
             }
 

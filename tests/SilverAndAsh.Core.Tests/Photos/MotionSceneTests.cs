@@ -74,6 +74,7 @@ public class MotionSceneTests
             "loot-shimmer-near", "loot-shimmer-far",
             "knives-throw-8m", "knives-ricochet-across", "knives-throw-2m", "knives-ricochet-near", // issue #831
             "weapon-pictures-hud-turn", "weapon-pictures-inventory-turn", // issue #838
+            "knives-throw-running-ghoul", // issue #842
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());
@@ -183,6 +184,40 @@ public class MotionSceneTests
         var pictures = PicturesInFlight(scene.FrameEvery, eye, glanced.Point, stuck.Point);
         Assert.True(flying >= pictures, $"The knife is in the air on only {flying} pictures, not on {pictures}.");
         Assert.Empty(world.FlyingKnives);
+    }
+
+    [Fact]
+    public void The_knife_of_the_clip_with_the_running_ghoul_sticks_in_a_ghoul_that_ran_into_it()
+    {
+        // Issue #842: the clip shows the case the issue is about - the target moves while the knife flies, so the knife
+        // sticks sooner than in a target standing still. Nothing of the flight or of the ghoul is the clip's own.
+        var scene = Scene("knives-throw-running-ghoul");
+        var setup = scene.Build(Studio());
+        var world = setup.World;
+        var ghoul = Assert.Single(world.Targets);
+        var events = new List<GameEvent>();
+        var flying = 0;
+        Vector3? stoodAtThrow = null;
+        Vector3? stoodAtHit = null;
+
+        setup.Film(scene.FrameEvery, _ => flying += world.FlyingKnives.Count, afterTick: () =>
+        {
+            events.AddRange(world.Events);
+            stoodAtThrow ??= world.FlyingKnives.Count > 0 ? ghoul.Body.Position : null;
+            stoodAtHit ??= world.Events.OfType<KnifeStuck>().Any() ? ghoul.Body.Position : null;
+        });
+
+        Assert.Equal(1, scene.FrameEvery);
+        Assert.Equal(Balance.Default.KnifeFlight, world.Balance.KnifeFlight);
+        Assert.Equal(Balance.Default.Ghoul, world.Balance.Ghoul);
+        var stuck = Assert.Single(events.OfType<KnifeStuck>());
+        Assert.Equal(ghoul.Id, stuck.TargetId);
+        Assert.InRange(Vector3.Distance(world.Player.EyePosition, stuck.Point), 2f, 3.5f);
+        Assert.True(flying >= 3, $"The knife is in the air on only {flying} pictures.");
+
+        // The ghoul came nearer while the knife flew: at least a quarter of a metre.
+        var ran = Vector3.Distance(stoodAtThrow!.Value, stoodAtHit!.Value);
+        Assert.True(ran >= 0.25f, $"The ghoul ran only {ran} m while the knife flew.");
     }
 
     [Fact]
