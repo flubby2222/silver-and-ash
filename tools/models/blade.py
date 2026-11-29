@@ -3,6 +3,9 @@
 Erzeuger fuer das Spiel (Uebergabe aus dem Probestueck klinge, Branch claude/design-probe-ghul-45a8c4).
 Erzeugt nur Modell und Textur nach assets/models/, keine Probebilder; die Bilder entstehen im Probestueck-Skript.
 
+Drei Dateien: blade.glb (Parierstange und Klinge fuer die Hand, die Klinge 25 Grad hochgestellt), blade_hand.glb (Hand
+und Aermel) und blade_whole.glb (die ganze, gerade Waffe fuer HUD, Inventar und Beute, Issue #841).
+
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/blade.py
 
@@ -116,6 +119,50 @@ def build_sword():
     return part
 
 
+BLADE_BASE = (0.0, 0.0, 0.009)                   # Klingenansatz der ganzen Waffe: auf der Achse, ohne Versatz
+
+
+def build_whole():
+    """Die ganze Waffe ohne Hand (Issue #841, abgenommen in #840): Knauf, Griff, Parierstange und Klinge auf einer
+    Achse, der z-Achse der Datei. Dieselben Masse, dieselbe Textur und dieselben 152 Dreiecke wie build_sword, aber
+    die Klinge ohne den Knick von 25 Grad und ohne die 3 mm Versatz, die Parierstange nach oben und unten gleich dick.
+
+    build_sword bleibt fuer die Hand, wie es ist: Dort ist der Knick die abgenommene Haltung, Griff und Knauf stecken
+    unsichtbar in der Manschette. Ueberall, wo die Waffe ohne Aermel zu sehen ist (HUD, Inventar, Beute am Boden),
+    sah man ihn als abgeknickten Griff - dort wird diese Datei gezeichnet.
+
+    Zwei Teile: "sword" (Parierstange und Klinge) und "hilt" (Griff und Knauf), beide mit Drehpunkt im Ursprung."""
+    sword = Part("sword", (0, 0, 0), UV)
+    hilt = Part("hilt", (0, 0, 0), UV)
+    hilt.loft(tube([C(0, 0, -0.042), C(0, 0, -0.021), C(0, 0, 0.0)],
+                   [(0.0095, 0.0095, 0.0095), (0.0105, 0.0105, 0.0105), (0.0095, 0.0095, 0.0095)], 8), "grip")
+    hilt.loft(tube([C(0, 0, -0.054), C(0, 0, -0.050), C(0, 0, -0.042)],
+                   [(0.009, 0.009, 0.009), (0.015, 0.015, 0.015), (0.011, 0.011, 0.011)], 8), "silver")
+    sword.box((-0.028, -0.0055, -0.004), (0.028, 0.0055, 0.008), "silver")
+    for s in (-1, 1):
+        sword.spike((s * 0.026, 0.0, 0.002), (s * 0.036, -0.012, 0.012), 0.005, "silver")
+    pts = [C(*BLADE_BASE) + C(0, 0, 1) * t for t in (0.0, 0.05, 0.11, 0.15)]
+    sword.loft(tube(pts, [(0.0105, 0.0028, 0.0028), (0.0098, 0.0026, 0.0026), (0.0082, 0.0022, 0.0022),
+                          (0.0045, 0.0015, 0.0015)], 4, ref_up=V(0, 1, 0)), "blade")
+    return [sword, hilt]
+
+
+def export_whole():
+    """Schreibt blade_whole.glb in einer eigenen, leeren Szene, nachdem blade.glb und blade_hand.glb geschrieben sind:
+    So aendert die ganze Waffe an den Dateien fuer die Hand kein Byte (zwei Teile namens "sword" in einer Szene bekaemen
+    von Blender verschiedene Namen). Die Textur ist die eben geschriebene blade.png."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    image = bpy.data.images.load(os.path.join(OUT_DIR, "blade.png"))
+    coll = bpy.data.collections.new("KlingeGanz")
+    bpy.context.scene.collection.children.link(coll)
+    mat = export_material("blade", image)
+    parts = [part.build(coll, mat, smooth=False) for part in build_whole()]
+    pose(parts, {}, root=Matrix.Scale(SCALE, 4))
+    bake_scale(parts)
+    export_glb(parts, os.path.join(OUT_DIR, "blade_whole.glb"))
+    report_parts("blade_whole", parts)
+
+
 def build_hand_parts():
     return _arm.build_hand_parts("blade", UV)
 
@@ -145,6 +192,7 @@ def main():
     export_glb([sword], os.path.join(OUT_DIR, "blade.glb"))
     export_glb(hands, os.path.join(OUT_DIR, "blade_hand.glb"))
     report_parts("blade", [sword] + hands)
+    export_whole()
 
 
 main()
