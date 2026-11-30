@@ -523,9 +523,12 @@ static void RunGame(
         // the placeholder - the game goes on.
         using var ghoulModel = TexturedModel.TryLoad(
             Path.Combine(AppContext.BaseDirectory, "assets", "models", "ghoul.glb"), GhoulPose.Parts, log);
+        // The stronger ghoul (issue #851); if its file is missing or broken, it is shown with the ordinary model, bigger.
+        using var strongGhoulModel = TexturedModel.TryLoad(
+            Path.Combine(AppContext.BaseDirectory, "assets", "models", "ghoul_strong.glb"), GhoulPose.Parts, log);
         if (ghoulModel is not null)
         {
-            newGhoulView = () => new ModelGhoulView(ghoulModel, levelShader);
+            newGhoulView = () => new ModelGhoulView(ghoulModel, levelShader, strongGhoulModel);
             ghoulView = newGhoulView();
         }
 
