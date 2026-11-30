@@ -202,7 +202,7 @@ public class ThrowingKnivesPoseTests
         }
 
         // The broad side of the blades faces the eyes: the blade's width (the file's y) lies across the picture.
-        var across = Vector3.TransformNormal(Vector3.UnitY, ThrowingKnivesPose.InHand(1, ThrowingKnivesPose.Rest));
+        var across = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, ThrowingKnivesPose.InHand(1, ThrowingKnivesPose.Rest)));
         Assert.True(MathF.Abs(across.X) > 0.95f, $"the blade's width points to {across}");
     }
 
@@ -234,7 +234,7 @@ public class ThrowingKnivesPoseTests
         // Rule 30 names 108 pairs of triangles at the written file, all behind the lid. The count proves that the check
         // looks at the knives where they really stand - and that the pose is the accepted s12.
         var pairs = new[] { (0, 1), (1, 2), (0, 2) }
-            .Select(pair => KnifeAgainstKnife(pair.Item1, pair.Item2, ThrowingKnivesPose.FanRestDegrees))
+            .Select(pair => KnifeAgainstKnife(pair.Item1, pair.Item2, ThrowingKnivesPose.FanRestDegrees, FullSize))
             .ToList();
 
         Assert.Equal(0, pairs.Sum(pair => pair.InFront));
@@ -246,7 +246,7 @@ public class ThrowingKnivesPoseTests
     {
         // Why the reload closes the fan to 16 and not to the 15 degrees of the motion probe: at 15 the grips of the
         // middle and the left knife touch each other just in front of the lid (rule 30 counts that).
-        var (inFront, _) = KnifeAgainstKnife(1, 2, ThrowingKnivesPose.FanClosedDegrees - 1f);
+        var (inFront, _) = KnifeAgainstKnife(1, 2, ThrowingKnivesPose.FanClosedDegrees - 1f, FullSize);
 
         Assert.True(inFront > 0, "One degree narrower the grips should cut each other in front of the lid.");
     }
@@ -321,6 +321,87 @@ public class ThrowingKnivesPoseTests
         clock.Step(WeaponKind.Pistol, SimulationClock.SecondsPerTick);
         Assert.Equal(ThrowingKnivesPose.ThrowTicks, clock.Tick);
     }
+
+    // ---- the crosshair stays free (issue #849) ---------------------------------------------------------------------
+
+    /// <summary>The crosshair's reach: no part of a knife in the hand comes nearer to the middle of the picture than this (pixels of a 480 pixel high picture).</summary>
+    private const float CrosshairClearPixels = 24f;
+
+    [Fact]
+    public void At_rest_and_in_the_throw_no_part_of_a_knife_in_the_hand_comes_near_the_middle_of_the_picture()
+    {
+        var postures = new List<(string Name, KnifeMotion Motion, int Rounds)> { ("rest", ThrowingKnivesPose.Rest, ThrowingKnivesPose.Count) };
+        postures.AddRange(Enumerable.Range(0, ThrowingKnivesPose.ThrowTicks).Select(tick => ($"throw tick {tick}", ThrowingKnivesPose.Throw(tick), ThrowingKnivesPose.Count)));
+        postures.AddRange(Play(World(), throws: 3, reload: false).Select(frame => ($"game tick {frame.Tick}", frame.Motion, frame.Rounds)));
+
+        foreach (var (name, motion, rounds) in postures)
+        {
+            for (var index = 0; index < ThrowingKnivesPose.Count; index++)
+            {
+                if (!ThrowingKnivesPose.Shows(index, rounds))
+                {
+                    continue;
+                }
+
+                var near = NearestToMiddle(Placed(HandKnife, ThrowingKnivesPose.InHand(index, motion)));
+                Assert.True(near >= CrosshairClearPixels, $"{name}: knife {index} comes to {near:0.0} px of the middle (at least {CrosshairClearPixels} wanted)");
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_knife_in_the_hand_is_drawn_smaller_by_the_same_factor_and_the_whole_knife_keeps_its_size()
+    {
+        Assert.InRange(ThrowingKnivesPose.HandScale, 0.4f, 0.9f);
+        var bladeLength = ThrowingKnivesPose.BladeLength * ThrowingKnivesPose.FileScale;
+        foreach (var fan in (float[])[ThrowingKnivesPose.FanClosedDegrees, ThrowingKnivesPose.FanRestDegrees])
+        {
+            for (var index = 0; index < ThrowingKnivesPose.Count; index++)
+            {
+                var pose = ThrowingKnivesPose.InSleeve(index, fan);
+                var along = Vector3.Transform(new Vector3(0f, 0f, bladeLength), pose) - Vector3.Transform(Vector3.Zero, pose);
+                Assert.Equal(bladeLength * ThrowingKnivesPose.HandScale, along.Length(), 4);
+            }
+        }
+
+        // The whole knife (in flight, stuck) is drawn by its own scale, not by the one of the hand.
+        var flying = ThrowingKnivesPose.Flying(Vector3.Zero, Vector3.UnitZ, 0f);
+        Assert.Equal(ThrowingKnivesPose.ThrownBladeLength, (Vector3.Transform(new Vector3(0f, 0f, bladeLength), flying) - Vector3.Transform(Vector3.Zero, flying)).Length(), 4);
+    }
+
+    // The nearest the triangles come to the middle of the picture, in pixels of a 480 pixel high picture (the
+    // projection keeps triangles triangles): 0 if the middle lies inside one.
+    private static float NearestToMiddle(Vector3[][] triangles)
+    {
+        var pixelsPerSlope = 240f / WeaponPoseTests.HalfHeight;
+        var best = float.MaxValue;
+        foreach (var triangle in triangles)
+        {
+            if (triangle.Any(corner => corner.Z <= 0f))
+            {
+                return 0f;
+            }
+
+            var p = triangle.Select(corner => new Vector2(corner.X / corner.Z, corner.Y / corner.Z) * pixelsPerSlope).ToArray();
+            var inside = Enumerable.Range(0, 3).Select(i => Cross2(p[(i + 1) % 3] - p[i], -p[i])).ToArray();
+            if (inside.All(side => side >= 0f) || inside.All(side => side <= 0f))
+            {
+                return 0f;
+            }
+
+            for (var i = 0; i < 3; i++)
+            {
+                var (from, to) = (p[i], p[(i + 1) % 3]);
+                var along = to - from;
+                var u = along.LengthSquared() < 1e-9f ? 0f : Math.Clamp(Vector2.Dot(-from, along) / along.LengthSquared(), 0f, 1f);
+                best = MathF.Min(best, (from + (along * u)).Length());
+            }
+        }
+
+        return best;
+    }
+
+    private static float Cross2(Vector2 a, Vector2 b) => (a.X * b.Y) - (a.Y * b.X);
 
     // ---- in flight and stuck ---------------------------------------------------------------------------------------
 
@@ -527,26 +608,29 @@ public class ThrowingKnivesPoseTests
         {
             foreach (var other in knives.Select(knife => knife.Index).Where(other => other > index))
             {
-                var (inFront, _) = KnifeAgainstKnife(index, other, motion.FanDegrees);
+                var (inFront, _) = KnifeAgainstKnife(index, other, motion.FanDegrees, ThrowingKnivesPose.HandScale);
                 Assert.True(inFront == 0, $"{when}: knives {index} and {other} run through each other in front of the lid in {inFront} pairs of triangles.");
             }
         }
     }
 
-    private static readonly Dictionary<(int, int, float), (int InFront, int Behind)> KnifePairs = [];
+    // The pose of the accepted probe (issue #204): the knives at their full size. Rule 30 counts its pairs of triangles.
+    private const float FullSize = 1f;
+
+    private static readonly Dictionary<(int, int, float, float), (int InFront, int Behind)> KnifePairs = [];
 
     // Pairs of triangles of two knives in the hand that cut each other: in front of the lid and wholly behind it.
-    private static (int InFront, int Behind) KnifeAgainstKnife(int index, int other, float fan)
+    private static (int InFront, int Behind) KnifeAgainstKnife(int index, int other, float fan, float scale)
     {
         lock (KnifePairs)
         {
-            if (KnifePairs.TryGetValue((index, other, fan), out var known))
+            if (KnifePairs.TryGetValue((index, other, fan, scale), out var known))
             {
                 return known;
             }
 
-            var first = Placed(HandKnife, ThrowingKnivesPose.InSleeve(index, fan));
-            var second = Placed(HandKnife, ThrowingKnivesPose.InSleeve(other, fan));
+            var first = Placed(HandKnife, ThrowingKnivesPose.InSleeve(index, fan, scale));
+            var second = Placed(HandKnife, ThrowingKnivesPose.InSleeve(other, fan, scale));
             var (inFront, behind) = (0, 0);
             foreach (var a in first)
             {
@@ -569,7 +653,7 @@ public class ThrowingKnivesPoseTests
                 }
             }
 
-            return KnifePairs[(index, other, fan)] = (inFront, behind);
+            return KnifePairs[(index, other, fan, scale)] = (inFront, behind);
         }
     }
 
