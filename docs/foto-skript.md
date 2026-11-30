@@ -41,6 +41,8 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 | `ghoul-4m`, `ghoul-10m`, `bat-4m`, `bat-10m` | einen Ghul bzw. eine Fledermaus in einer leeren Halle aus 4 m bzw. 10 m |
 | `ghoul-windup` | einen Ghul beim Ausholen (Hälfte der Ausholzeit) |
 | `ghoul-marked-4m`, `ghoul-marked-late` | einen markierten Ghul aus 4 m: gleich nach dem Markieren (Schimmer und „3.0s“ über dem Kopf) bzw. mit noch 0,4 s Markierung, während er näher kommt (Issue #506) |
+| `ghoul-strong-4m`, `ghoul-strong-10m` | den starken Ghul (rechts) neben einem normalen (links) aus 4 m bzw. 10 m; beide kommen aus derselben Halle, die Chance der Variante ist dafür auf 0 m Mindestentfernung gestellt (Issue #851) |
+| `ghoul-strong-windup`, `ghoul-strong-strike` | den starken Ghul allein aus 4 m beim Ausholen (Hälfte der Ausholzeit) bzw. im Tick, in dem sein Schlag trifft (Issue #851) |
 | `ghoul-burning-4m` | einen Ghul aus 4 m, gleich nachdem eine Cleansing Flame ihn erfasst hat: weißgoldener Schimmer und „2.0s“ über dem Kopf (Issue #507) |
 | `ghoul-chilled-4m` | einen Ghul aus 4 m, gleich nachdem ein Grave Chill ihn erfasst hat: frostblauer Schimmer (Stoff 7) und „2.0s“ über dem Kopf (Issue #508) |
 | `ghoul-stunned-4m`, `ghoul-stunned-10m` | einen Ghul aus 4 m bzw. 10 m, gleich nachdem ein Stun ihn erfasst hat: drei Plus-Funken kreisen über dem Kopf, „0.5s“ darüber (Issues #509, #778) |
@@ -51,6 +53,7 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 | `bat-screech` | eine Fledermaus beim Kreischen, der Ankündigung des Sturzflugs (Hälfte der Kreischzeit) |
 | `bat-dive` | eine Fledermaus im Sturzflug auf den Spieler |
 | `pistol-recoil` | die Pistole gleich nach dem Schuss: hochgerissen, Hahn gefallen, Mündungsfeuer |
+| `pistol-recoil-consecrated` | die Pistole gleich nach einem geweihten Schuss: das Mündungsfeuer in blassen, kalten Farben (Smoke-Test prüft die Palettenfarben, #853) |
 | `blade-charged` | die Silberklinge voll aufgeladen: zurückgezogen und zitternd |
 | `blade-swing-half` | ein schneller Klingenhieb halb ausgeholt: der Unterarm dreht sich zur Schulter (#265) |
 | `blade-swing-full` | ein schneller Klingenhieb auf dem Höhepunkt: der Unterarm dreht sich zur Schulter (#265) |
@@ -207,6 +210,10 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `blade-quick` | ein schneller Klingenhieb (ein Tick gedrückt), der Schwung und zurück in Ruhe |
 | `pistol-shot` | ein Pistolenschuss: Hochreißen, Hahn, Mündungsfeuer, die Pistole kommt zur Ruhe |
 | `pistol-reload` | Nachladen (R) mit einem verbrauchten Schuss, von der Taste bis zum vollen Magazin |
+| `pistol-shot-consecrated` | ein geweihter Pistolenschuss: das Mündungsfeuer in seinen blassen, kalten Farben |
+| `pistol-shot-walk` | ein Pistolenschuss, danach 30 Ticks vorwärts gehen: der Rauch bleibt stehen, wo er entstand |
+| `pistol-shot-turn` | ein Pistolenschuss, danach Seitwärtsschritt und Vierteldrehung nach rechts in 30 Ticks: der Rauch bleibt stehen |
+| `pistol-shot-wall` | der Spieler dreht sich zur Seitenwand, läuft hinein und schießt mit der Nase an der Wand: der Rauch steht vor der Wand |
 | `pistol-shot-in-swing` | ein Pistolenschuss mitten im Klingenhieb: beide Hände gleichzeitig |
 | `pistol-reload-in-swing` | Nachladen (R) und mitten darin ein Klingenhieb |
 | `pistol-reload-cancelled` | Nachladen, nach der Hälfte die Büchse gewählt (2, das Nachladen bricht ab), dann wieder die Pistole (1) |
@@ -241,6 +248,8 @@ new("blade-double", "Two quick blade swings in a row.",
 Optional als vierter Wert eine andere Schrittweite (`FrameEvery`, Standard 2 Ticks). Danach den Namen in den Test `Every_clip_the_issue_asks_for_is_there` aufnehmen ([`MotionSceneTests.cs`](../tests/SilverAndAsh.Core.Tests/Photos/MotionSceneTests.cs)), die Szene filmen und **den Clip ansehen**. Die Tests prüfen für jede Szene, dass zweimal Filmen dieselben Ticks, Zustände und Ereignisse liefert. Bildprüfsummen gibt es nicht, weil Zeichnen ein Fenster mit Grafikkarte braucht, das die CI nicht hat.
 
 ## Modell-Probe
+
+**Vorher/nachher-Vergleich mit `--photo all`:** Eine neue Szene verschiebt in diesem Lauf den Zeit- und Schimmer-Zustand der Szenen, die nach ihr kommen; einzelne Szenen (Treppen, Schaufenster, Bossraum, Teleporter) sehen dann anders aus, obwohl sich an ihnen nichts geändert hat (beim Issue #851: 19 von 554 Dateien). Zum Belegen „Fotos unverändert“ die abweichenden Szenen einzeln fotografieren (`--photo <szene>`) und die Dateien per Prüfsumme vergleichen; einzeln sind sie Bit für Bit gleich.
 
 `model-probe-4m` und `model-probe-10m` zeigen den Ghul als geladenes Modell (`assets/models/ghoul.glb`, siehe [`modelle.md`](modelle.md)), genau wie im Spiel. Fehlt das Modell, zeigen sie – wie das Spiel – den Platzhalter; die Warnung steht dann im Log.
 

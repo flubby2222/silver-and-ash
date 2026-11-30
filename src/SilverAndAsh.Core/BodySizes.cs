@@ -99,6 +99,21 @@ public static class BodySizes
         /// <summary>Shot body, head: this high, from <see cref="HeadTop"/> down (the model's jaw begins at 0.70 m).</summary>
         public const float HeadHeight = 0.26f;
 
+        /// <summary>
+        /// Shot body, hump and bone crest (the stronger ghoul's model only, issue #851; measured at the unscaled model): its
+        /// middle this far in front of the feet, in metres.
+        /// </summary>
+        public const float HumpForward = 0.01f;
+
+        /// <summary>Shot body, hump: radius in metres - holds the crest and the hump over the shoulder blades (0.21 m).</summary>
+        public const float HumpRadius = 0.22f;
+
+        /// <summary>
+        /// Shot body, hump: its top above the feet, in metres. It starts at <see cref="TorsoHeight"/> and ends just under
+        /// <see cref="HeadTop"/>, so the head stays the highest shot body; the tips of three crest spikes (up to 0.98 m) stay out.
+        /// </summary>
+        public const float HumpTop = 0.94f;
+
         /// <summary>A hit counts as on the head this wide (side to side), in metres - the head's width.</summary>
         public const float HeadWidth = 2f * HeadRadius;
 

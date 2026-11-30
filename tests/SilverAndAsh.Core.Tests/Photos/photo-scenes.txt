@@ -57,6 +57,10 @@ door-level-barred-shut | ticks 600 menu None ----S | A closed door of the first 
 ghoul-4m | ticks 1 menu None ----- | A ghoul 4 m away in a bare hall.
 ghoul-10m | ticks 1 menu None ----- | A ghoul 10 m away in a bare hall.
 ghoul-windup | ticks 600 menu None ----S | A ghoul drawing back for a blow, halfway through.
+ghoul-strong-4m | ticks 1 menu None ----- | The stronger ghoul (right) next to an ordinary one (left) 4 m away: bigger, broader shoulders, a hump with a crest of bone (issue #851).
+ghoul-strong-10m | ticks 1 menu None ----- | The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)
+ghoul-strong-windup | ticks 600 menu None ----S | The stronger ghoul drawing back for a blow, halfway through, 4 m away (issue #851).
+ghoul-strong-strike | ticks 900 menu None ----S | The stronger ghoul in the tick its blow lands, 4 m away (issue #851).
 ghoul-marked-4m | ticks 1 menu None ----- | A marked ghoul 4 m away, just marked: the shimmer round it, its time left above its head (issue #506).
 ghoul-marked-late | ticks 600 menu None ----S | A marked ghoul coming closer, 0.4 s of its mark left (issue #506).
 ghoul-burning-4m | ticks 1 menu None ----- | A ghoul 4 m away, just set alight by a Cleansing Flame: the white-gold shimmer round it, its time left above its head (issue #507).
@@ -77,6 +81,7 @@ ghoul-chilled-and-stunned-4m | ticks 1 menu None ----- | A ghoul 4 m away, chill
 ghouls-chilled-burning | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled, the other just set alight: frost next to the burning shimmer (issue #775).
 ghouls-chilled-marked | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled, the other just marked: frost next to the violet shimmer (issue #775).
 pistol-recoil | ticks 2 menu None ---I- | The pistol right after a shot: kicked up, hammer down, muzzle flash (issue #249).
+pistol-recoil-consecrated | ticks 2 menu None ---I- | The pistol right after a consecrated shot: the muzzle flash in its pale cold colours (issue #853).
 bullet-impact-wall | ticks 2 menu None ---I- | A pistol shot into the wall 3 m away, 2 ticks later: the spark of the impact still shows (issue #609).
 blade-charged | ticks 600 menu None ---IS | The silver blade fully charged, drawn back and trembling (issue #249).
 blade-swing-half | ticks 3 menu None ---I- | A quick blade swing halfway away: the forearm turns towards the shoulder (issue #265).

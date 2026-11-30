@@ -293,7 +293,7 @@ public class GhoulVariantTests
     // ---- What the picture gets to know --------------------------------------------------------------------------------
 
     [Fact]
-    public void The_world_tells_the_picture_how_much_bigger_a_variant_is_and_leaves_its_hit_body_alone()
+    public void The_world_tells_the_picture_how_much_bigger_a_variant_is_and_its_hit_body_grows_with_it()
     {
         var ordinary = new GameWorld(LevelParser.Parse("PG"), 1).Ghouls[0];
         var variant = new GameWorld(LevelParser.Parse("PG"), 1, AllVariants).Ghouls[0];
@@ -302,10 +302,14 @@ public class GhoulVariantTests
         Assert.Equal(Standard.SizeFactor, variant.SizeScale);
         Assert.InRange(variant.SizeScale, 1.1f, 2f);
 
-        // Issue #851 changes the hit body; in this issue it stays as it is.
-        Assert.Equal(ordinary.Body.Radius, variant.Body.Radius);
-        Assert.Equal(ordinary.Body.Height, variant.Body.Height);
-        Assert.Equal(ordinary.ShotBodies.Select(body => (body.Radius, body.Height)), variant.ShotBodies.Select(body => (body.Radius, body.Height)));
+        // Issue #851: the hit body grows with the picture (the old version of this test required it to stay as it was).
+        Assert.Equal(ordinary.Body.Radius * Standard.BodyFactor, variant.Body.Radius, 5);
+        Assert.Equal(ordinary.Body.Height * Standard.BodyFactor, variant.Body.Height, 5);
+        Assert.Equal(
+            ordinary.ShotBodies.Select(body => (body.Radius * Standard.BodyFactor, body.Height * Standard.BodyFactor)),
+            variant.ShotBodies.Take(ordinary.ShotBodies.Count).Select(body => (body.Radius, body.Height)));
+        // The hump and the crest of the stronger model are a third shot body, which the ordinary ghoul has no counterpart of.
+        Assert.Equal(ordinary.ShotBodies.Count + 1, variant.ShotBodies.Count);
     }
 
     // ---- The key ------------------------------------------------------------------------------------------------------

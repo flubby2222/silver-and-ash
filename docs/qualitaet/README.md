@@ -18,7 +18,7 @@ python tools/crap-report.py
 
 Das Skript
 
-1. lässt die Tests von `SilverAndAsh.Core.Tests` einmal mit Coverlet laufen (Debug, dauert etwa drei Minuten statt einer halben, weil jede Zeile mitgezählt wird),
+1. lässt die Tests von `SilverAndAsh.Core.Tests` einmal mit Coverlet laufen (Debug, dauert etwa drei Minuten, bei ausgelastetem Rechner rund zwölf, statt einer halben, weil jede Zeile mitgezählt wird),
 2. rechnet aus der Cobertura-Datei je Methode Komplexität, Abdeckung und Score,
 3. lässt ReportGenerator auf dieselbe Datei los und vergleicht dessen Scores mit den eigenen (Zeile „Gegenprobe“ im Kopf),
 4. schreibt `docs/qualitaet/crap-<datum>.md` und vergleicht mit dem neuesten älteren Bericht `crap-*.md` im selben Ordner wie die Ausgabedatei.
@@ -58,6 +58,25 @@ Beide hat der Mensch am 2026-11-18 freigegeben:
 - **coverlet.collector** (NuGet-Paket im Testprojekt) – misst beim Testlauf, welche Zeilen und Zweige durchlaufen werden, und schreibt eine Cobertura-Datei mit Komplexität je Methode.
 - **ReportGenerator** (lokales .NET-Werkzeug, `dotnet-tools.json` im Wurzelordner) – rechnet daraus CRAP-Scores und Risk Hotspots. Maschinenlesbar mit Score für jede Methode ist nur sein Berichtstyp `Xml` (eine Datei je Klasse, Score auf ganze Zahlen gerundet). `JsonSummary` und `XmlSummary` enthalten nur Abdeckung je Klasse; `MarkdownSummary` listet Risk Hotspots, aber nur oberhalb der Schwellen (Komplexität 15, CRAP 30), ganzzahlig und in Version 5.5.12 ohne Zeilenumbrüche zwischen den Tabellenzeilen. Deshalb rechnet das Skript selbst und nutzt ReportGenerator als Gegenprobe.
 
+## Architektur-Durchsicht
+
+Zu jeder QC-Runde (Ende eines Meilensteins) liest eine **frische Sitzung** `SilverAndAsh.Core` und `SilverAndAsh.Game` quer und schreibt `docs/qualitaet/architektur-<datum>.md` (Issue #328). Sie ergänzt den CRAP-Bericht: Der zeigt große und schlecht getestete Methoden, die Durchsicht zeigt, ob zwei Stellen dasselbe verschieden lösen oder ob eine Regel verletzt wird.
+
+- **Gesucht wird nach:** Abweichungen von den ADRs und den Architektur-Regeln in `CLAUDE.md` (Raylib in `Core`, Spielregeln in `Game`, veränderlicher `static`-Zustand, Zufall ohne Seed, „der Spieler“ statt „ein Spieler“, Zustandsänderung am Tick vorbei, Balancing-Zahlen im Code, Klang und Effekte nicht über Ereignisse), Doppelungen und großen Methoden, an die Fälle angehängt werden.
+- **Form:** höchstens zehn Befunde, wichtigste zuerst, jeder mit Datei:Zeile, einem Satz Beleg und Einstufung (Fehler, Risiko für Coop, Aufräumen); dazu der Stand der früheren Befunde und was unauffällig war.
+- **Grenzen:** Die Sitzung ändert keinen Code und legt keine Issues an, sie schlägt nur welche vor. Was nicht am Code nachgeprüft ist, steht nicht im Bericht. Sie ist wie der CRAP-Bericht keine Schranke für einzelne PRs.
+
+## Berichte
+
+| Datum | CRAP-Bericht | Architektur-Durchsicht |
+|---|---|---|
+| 2026-11-18 | [crap-2026-11-18.md](crap-2026-11-18.md) | |
+| 2026-11-19 | [crap-2026-11-19.md](crap-2026-11-19.md) | |
+| 2026-11-24 | [crap-2026-11-24.md](crap-2026-11-24.md) | |
+| 2026-11-30 | [crap-2026-11-30.md](crap-2026-11-30.md) | [architektur-2026-11-30.md](architektur-2026-11-30.md) |
+
+Die Durchsicht vom 2026-11-20 steht als Kommentar im Issue #328.
+
 # Mutation Testing für Core (Stryker.NET)
 
 Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing prüft, ob die Tests eine Stelle auch **bemerken**, wenn sie kaputt ist (Issue #494). Einmal je Meilenstein-Ende, neben dem CRAP-Bericht; wie dieser ist es eine **Landkarte, keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR. Die Gegenprobe von Hand in jedem PR bleibt.
@@ -74,14 +93,16 @@ Aus dem Repository, Windows PowerShell 5.1 (das Skript macht `dotnet tool restor
 
 ```powershell
 # Teillauf: eine Datei oder ein Ordner von Core (Glob-Muster, mehrere mit Komma getrennt)
-powershell -File tools/stryker.ps1 -Mutate "**/Physics/LineOfSight.cs"
-powershell -File tools/stryker.ps1 -Mutate "**/Physics/**" -TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "**/Physics/LineOfSight.cs"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "**/Physics/**" -TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"
 
 # ganz Core (lang, siehe Dauer)
-powershell -File tools/stryker.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1
 ```
 
-`-TestFilter "<Ausdruck>"` lässt nur passende Tests laufen und macht Teillaufe viel kürzer (siehe Dauer). `-Concurrency <n>` begrenzt die parallelen Test-Prozesse (sinnvoll, wenn nebenbei gearbeitet wird). Nicht in der CI ausführen und nicht, während im selben Ordner Gegenproben laufen: Stryker baut das Projekt neu.
+(`-ExecutionPolicy Bypass` gilt nur für diesen Aufruf; ohne es verweigert Windows PowerShell auf vielen Rechnern unsignierte Skripte.) Das Skript **lehnt** Werte für `-Mutate` und `-TestFilter` mit Anführungszeichen, Steuerzeichen, Backslash am Ende oder führendem Minus ab (Abbruch mit Fehler, bevor etwas startet): Sonst ließen sich damit eigene Stryker-Optionen einschleusen, etwa ein Dashboard-Bericht. Ein gesetzter `STRYKER_DASHBOARD_API_KEY` wird für den Lauf aus der Umgebung entfernt.
+
+`-TestFilter "<Ausdruck>"` lässt nur passende Tests laufen und macht Teilläufe viel kürzer (siehe Dauer). `-Concurrency <n>` begrenzt die parallelen Test-Prozesse (sinnvoll, wenn nebenbei gearbeitet wird). Nicht in der CI ausführen und nicht, während im selben Ordner Gegenproben laufen: Stryker baut das Projekt neu.
 
 Ein Aufruf baut Core und die Core-Tests (Debug), lässt die Tests einmal ungemutiert laufen und dann je Mutant nur die Tests, die über die Stelle laufen.
 
@@ -99,9 +120,9 @@ Aus den auffälligsten überlebenden Mutanten macht die Leitung Test-Issues (ges
 
 Jeder Aufruf hat einen **festen Vorlauf**: Stryker lässt die ganze Suite (rund 6000 Tests) einmal ungemutiert laufen und ein zweites Mal, um zu merken, welcher Test welche Stelle berührt. Das dauerte am 2026-11-30 auf einem stark ausgelasteten Rechner je etwa 9 bis 15 Minuten, ohne dass ein einziger Mutant getestet war. Danach läuft je Mutant nur, was über seine Stelle läuft.
 
-Für Teillaufe deshalb `-TestFilter` setzen (Syntax von `dotnet test --filter`), etwa `-TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"`: Der Vorlauf schrumpft auf Sekunden. Der Preis: Mutanten, die nur ein Test außerhalb des Filters bemerken würde, überleben scheinbar; der Score eines gefilterten Teillaufs ist eine untere Schranke.
+Für Teilläufe deshalb `-TestFilter` setzen (Syntax von `dotnet test --filter`), etwa `-TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"`: Der Vorlauf schrumpft auf einige Minuten (gemessen 4 bis 6). Der Preis: Mutanten, die nur ein Test außerhalb des Filters bemerken würde, überleben scheinbar; der Score eines gefilterten Teillaufs ist eine untere Schranke.
 
-Aus den Messungen folgt: Ein ganzer Lauf über Core (16 959 Mutanten angelegt, davon rund 1 000 mit Übersetzungsfehler) wurde **nicht** gestartet. Hochrechnung aus dem Teillauf unten (4 bis 5 Sekunden je Mutant bei ausgelastetem Rechner): in der Größenordnung von **zehn Stunden oder mehr**. Deshalb nach Ordnern getrennt laufen lassen (je Meilenstein-Ende ein bis zwei Ordner, im Wechsel) oder über Nacht.
+Aus den Messungen folgt: Ein ganzer Lauf über Core (16 959 Mutanten angelegt, davon 915 mit Übersetzungsfehler, bleiben rund 16 000 testbare) wurde **nicht** gestartet. Hochrechnung aus dem Teillauf unten (etwa 4 bis 5 Sekunden je Mutant bei ausgelastetem Rechner, zuzüglich Vorlauf): etwa **17 bis 20 Stunden**, als Untergrenze **zehn Stunden oder mehr** (ein ruhiger Rechner und die Beschränkung auf Tests je Datei verkürzen das). Deshalb nach Ordnern getrennt laufen lassen (je Meilenstein-Ende ein bis zwei Ordner, im Wechsel) oder über Nacht.
 
 ## Messung (2026-11-30, Stryker 5.2.0)
 
@@ -113,7 +134,7 @@ Aufruf: `-Mutate "**/Physics/LineOfSight.cs,**/Physics/ColumnDetour.cs" -TestFil
 
 ## Netzwerk
 
-Stryker.NET läuft lokal. Das Skript benutzt nur die Berichtsarten `progress`, `cleartext`, `json` und `html`; **nie** `dashboard`, `RealTimeDashboard` oder `baseline`, und es gibt keinen API-Schlüssel. Von sich aus prüft das Werkzeug auf eine neuere Version; laut [Konfigurationsseite](https://stryker-mutator.io/docs/stryker-net/configuration/) (Abschnitt `skip-version-check`) lässt sich das mit dem Schalter `--skip-version-check` abschalten (nur auf der Kommandozeile, nicht in der Einstellungsdatei), und das Skript übergibt ihn immer. Die Konfigurationsseite nennt keine Telemetrie. Außerhalb von Stryker: `dotnet tool restore` holt das Werkzeug einmalig von nuget.org, und der Build kann wie jeder andere die NuGet-Quelle abfragen.
+Stryker.NET läuft lokal. Das Skript benutzt nur die Berichtsarten `progress`, `cleartext`, `json` und `html`; **nie** `dashboard`, `RealTimeDashboard` oder `baseline`, und es gibt keinen API-Schlüssel. Von sich aus prüft das Werkzeug auf eine neuere Version; laut [Konfigurationsseite](https://stryker-mutator.io/docs/stryker-net/configuration/) (Abschnitt `skip-version-check`) lässt sich das mit dem Schalter `--skip-version-check` abschalten (nur auf der Kommandozeile, nicht in der Einstellungsdatei), und das Skript übergibt ihn immer. Die Konfigurationsseite nennt keine Telemetrie. Der HTML-Bericht enthält eine Adresse `http://localhost:<Port>/` (Server-Sent Events für die Live-Anzeige); das ist der eigene Rechner, kein Fremdserver. Außerhalb von Stryker: `dotnet tool restore` holt das Werkzeug einmalig von nuget.org, und der Build kann wie jeder andere die NuGet-Quelle abfragen.
 
 ## Werkzeug
 

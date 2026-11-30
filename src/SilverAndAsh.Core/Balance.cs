@@ -551,8 +551,18 @@ public sealed record VariantBalance
     /// <summary>Chance that it drops a key when it dies - instead of <see cref="KeysBalance.EnemyChance"/>.</summary>
     public float KeyChance { get; init; } = 0.25f;
 
-    /// <summary>How much bigger it is drawn (1 = as big as the kind). Its hit body stays as it is (issue #851).</summary>
+    /// <summary>How much bigger it is drawn (1 = as big as the kind).</summary>
     public float SizeFactor { get; init; } = 1.3f;
+
+    /// <summary>
+    /// How much bigger its bodies are than the kind's (issue #851): the round one it walks and bumps with, the shot
+    /// bodies (torso and head), the height of its eyes. 1 = as big as the kind; to fit its picture it is the same as
+    /// <see cref="SizeFactor"/>. At most as wide as the widest figure (Gorm), so that every gap still lets it through.
+    /// </summary>
+    public float BodyFactor { get; init; } = 1.3f;
+
+    /// <summary>How much farther its reach is than the kind's (issue #851): <see cref="GhoulBalance.AttackReach"/> and <see cref="GhoulBalance.HitReach"/> times this.</summary>
+    public float ReachFactor { get; init; } = 1.3f;
 }
 
 /// <summary>Teleporters at special places of a level (issue #436).</summary>

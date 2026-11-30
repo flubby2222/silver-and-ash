@@ -149,19 +149,36 @@ internal static class DoorSlam
     // middle, turned out to be walked in after the knock (net 4 fewer); they are counted on their own since issue #688, see
     // RunningCase.NotCarried), so a grid half as fine is a finding. Gorm does not run in: he has no knockback,
     // and his own steps would make the run-up depend on the tick it starts (a gap, issue #647).
-    private static readonly Body[] Bodies =
+    // The stronger ghoul (issue #851) is wider and taller than the ordinary one: its own body, played only where a world
+    // has one (a seed may have none, so no minimum of places), with the ordinary ghoul played by the ordinary ones.
+    // Measured with bodyFactor 1.3 (seeds 1..8): 6 places a side, 1.0 to 1.4 m beside the middle, are walked in after the
+    // knock (the ordinary ghoul 5: the wider body is stopped by the stepped jamb one step earlier).
+    // A property, not a field: the measure comes from the balancing the run is played with (Play.Balance).
+    private static Body[] Bodies =>
     [
         new("player", new(BodySizes.Player.Radius, BodySizes.Player.Height, BodySizes.Player.StepHeight, Flies: false), 12,
             _ => null, new(7, 0, (_, _) => null, RunInPlayer, _ => true, CarriedFor: null)),
         new("ghoul", new(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, BodySizes.Player.StepHeight, Flies: false), 10,
-            world => world.Ghouls.FirstOrDefault(ghoul => !ghoul.IsDead),
-            new(7, 5, (play, report) => PortalSite.WakeInArena(play, play.World.Ghouls.Where(ghoul => !ghoul.IsDead), "ghoul", report), KnockIn, IsKnocked, KnockTicks)),
+            world => world.Ghouls.FirstOrDefault(ghoul => !ghoul.IsDead && !ghoul.IsVariant),
+            new(7, 5, (play, report) => PortalSite.WakeInArena(play, play.World.Ghouls.Where(ghoul => !ghoul.IsDead && !ghoul.IsVariant), "ghoul", report), KnockIn, IsKnocked, KnockTicks)),
+        new("strong ghoul", StrongGhoulShape(), 0,
+            world => world.Ghouls.FirstOrDefault(ghoul => !ghoul.IsDead && ghoul.IsVariant),
+            new(0, 6, (play, report) => play.World.Ghouls.Any(ghoul => !ghoul.IsDead && ghoul.IsVariant)
+                ? PortalSite.WakeInArena(play, play.World.Ghouls.Where(ghoul => !ghoul.IsDead && ghoul.IsVariant), "strong ghoul", report)
+                : null, KnockIn, IsKnocked, KnockTicks)),
         new("bat", new(BodySizes.Bat.Radius, BodySizes.Bat.Height, BodySizes.Bat.StepHeight, Flies: true), 15,
             world => world.Bats.FirstOrDefault(bat => !bat.IsDead),
             new(13, 0, (play, report) => PortalSite.WakeInArena(play, play.World.Bats.Where(bat => !bat.IsDead), "bat", report), KnockIn, IsKnocked, KnockTicks)),
         new("Gorm", new(BodySizes.Gorm.Radius, BodySizes.Gorm.Height, BodySizes.Player.StepHeight, Flies: false), 2,
             world => world.Gorm, Running: null),
     ];
+
+    // The measures of the stronger ghoul: those of the ordinary one times the balancing's body factor (Ghoul.cs).
+    private static BodyShape StrongGhoulShape()
+    {
+        var factor = Play.Balance.Variants.Ghoul.BodyFactor;
+        return new(BodySizes.Ghoul.Radius * factor, BodySizes.Ghoul.Height * factor, BodySizes.Player.StepHeight, Flies: false);
+    }
 
     public static void Run(LevelZero zero, int seed, Report report)
     {
@@ -240,6 +257,13 @@ internal static class DoorSlam
     // every 10 cm across.
     private static void RunsIn(GameWorld start, string ctx, Body body, RunningCase running, Level level, PortalSite site, Report report)
     {
+        // A body with no minimum of places (the stronger ghoul) is played only in a world that has one.
+        if (running.Places == 0 && body.Enemy(start) is null)
+        {
+            report.Count($"{body.Name}: none in the level");
+            return;
+        }
+
         var places = report.Tally($"{ctx} {body.Name} running", $"{body.Name}: no free run-up at this distance from the middle or it does not reach the doorway before the door blocks", running.Places);
         var notCarried = report.Expect($"{ctx} {body.Name} running", $"{body.Name}: not carried into the doorway, it walked in after its knock", running.NotCarried);
         var from = -(BossPortalShape.HalfDepth + body.Shape.Radius + RunUp(body.Shape));
