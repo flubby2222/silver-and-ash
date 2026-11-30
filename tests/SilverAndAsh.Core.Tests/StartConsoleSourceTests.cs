@@ -5,7 +5,8 @@ namespace SilverAndAsh.Core.Tests;
 /// (<see cref="StartFailure"/>) was invisible in the terminal. <c>ParentConsole.Attach</c> (SilverAndAsh.Game) hooks the
 /// process to the console of the program that started it. That needs a real console, which no test can open, so this reads
 /// the source, as <see cref="Presentation.WeaponDepthPassSourceTests"/> does: taking the call out of Program, or moving
-/// it behind the first output, turns a test red. The real effect (same command, silent before, a line after) is in the pull
+/// it to the start of every run, turns a test red. Which streams count as missing is <see cref="StandardHandles"/>, tested
+/// directly. The real effect (same command, silent before, a line after; no log lines on a normal start) is in the pull
 /// request.
 /// </summary>
 public class StartConsoleSourceTests
@@ -15,38 +16,52 @@ public class StartConsoleSourceTests
     private static readonly string Project = Read("src/SilverAndAsh.Game/SilverAndAsh.Game.csproj");
 
     [Fact]
-    public void The_game_attaches_to_the_parent_console_once_before_any_output_or_log()
+    public void The_game_attaches_only_right_before_it_writes_a_line()
     {
-        const string Call = "ParentConsole.Attach();";
-        var attach = Program.IndexOf(Call, StringComparison.Ordinal);
+        var attaches = System.Text.RegularExpressions.Regex.Matches(Program, @"ParentConsole\.Attach\(\);");
 
-        Assert.True(attach >= 0, "Program.cs no longer calls ParentConsole.Attach(): a failed start is silent in the terminal again.");
-        Assert.Equal(attach, Program.LastIndexOf(Call, StringComparison.Ordinal));
-        var firstConsoleUse = System.Text.RegularExpressions.Regex.Match(Program, @"(?<![A-Za-z])Console\.").Index;
-        Assert.True(attach < firstConsoleUse, "ParentConsole.Attach() comes after the first use of Console.");
-        foreach (var first in (string[])["FileLog.Start(", "StartFailure.Describe("])
+        Assert.NotEmpty(attaches);
+        foreach (System.Text.RegularExpressions.Match attach in attaches)
         {
-            Assert.True(attach < Program.IndexOf(first, StringComparison.Ordinal), $"ParentConsole.Attach() comes after the first '{first}'.");
+            var next = Program[(attach.Index + attach.Length)..].TrimStart();
+            Assert.True(
+                next.StartsWith("Console.", StringComparison.Ordinal) || next.StartsWith("foreach (var scene in ", StringComparison.Ordinal),
+                $"ParentConsole.Attach() at {attach.Index} is not directly followed by an output: the game would hang on the terminal without writing there.");
         }
     }
 
     [Fact]
-    public void The_failed_start_still_prints_its_line_to_the_error_output()
+    public void A_normal_start_and_the_photo_clip_and_bench_runs_do_not_attach()
+    {
+        // Attached, the game would get Ctrl+C and the closing of the terminal, and Raylib would write ~490 log lines into it.
+        var firstAttach = Program.IndexOf("ParentConsole.Attach();", StringComparison.Ordinal);
+        var logStart = Program.IndexOf("log = FileLog.Start(", StringComparison.Ordinal);
+        var runGame = Program.IndexOf("static void RunGame(", StringComparison.Ordinal);
+
+        Assert.True(logStart >= 0 && runGame > logStart, "Program.cs changed its shape: this test must follow it.");
+        Assert.True(firstAttach > logStart, "ParentConsole.Attach() runs before the start has failed or written anything.");
+        Assert.DoesNotContain("ParentConsole", Program[runGame..], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_failed_start_attaches_and_then_prints_its_line_to_the_error_output()
     {
         var describe = Program.IndexOf("StartFailure.Describe(", StringComparison.Ordinal);
+        var attach = Program.IndexOf("ParentConsole.Attach();", describe, StringComparison.Ordinal);
         var print = Program.IndexOf("Console.Error.WriteLine(failure);", describe, StringComparison.Ordinal);
 
-        Assert.True(describe >= 0 && print > describe, "A failed start no longer writes its line with Console.Error.WriteLine(failure).");
+        Assert.True(describe >= 0 && attach > describe, "A failed start no longer attaches to the terminal: its line is silent again.");
+        Assert.True(print > attach, "A failed start no longer writes its line with Console.Error.WriteLine(failure) after attaching.");
     }
 
     [Fact]
     public void The_attach_joins_the_parent_without_opening_a_window_and_leaves_redirected_streams_alone()
     {
-        Assert.Contains("AttachConsole(AttachParentProcess)", Console, StringComparison.Ordinal);
-        Assert.Contains("AttachParentProcess = -1", Console, StringComparison.Ordinal);
+        Assert.Contains("AttachConsole(StandardHandles.ParentProcess)", Console, StringComparison.Ordinal);
         Assert.DoesNotContain("AllocConsole", Console, StringComparison.Ordinal);
-        Assert.Contains("Where(which => !HasTarget(GetStdHandle(which)))", Console, StringComparison.Ordinal);
+        Assert.Contains("StandardHandles.Missing(which => GetStdHandle(which).ToInt64())", Console, StringComparison.Ordinal);
         Assert.Contains("SetStdHandle(which, console)", Console, StringComparison.Ordinal);
+        Assert.Contains("StandardHandles.HasTarget(console.ToInt64())", Console, StringComparison.Ordinal);
     }
 
     [Fact]

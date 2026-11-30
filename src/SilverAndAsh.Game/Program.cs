@@ -22,9 +22,6 @@ using SilverAndAsh.Game.Rendering;
 const int WindowWidth = CameraFrame.StartWindowWidth;
 const int WindowHeight = CameraFrame.StartWindowHeight;
 
-// WinExe has no console of its own: show messages (a failed start, --photo lines) in the terminal that started the game.
-ParentConsole.Attach();
-
 var version = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
@@ -40,6 +37,8 @@ try
 }
 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 {
+    // WinExe has no console of its own: attach to the terminal that started the game only where a line is written (issue #886).
+    ParentConsole.Attach();
     Console.Error.WriteLine($"Could not create log file in '{logDirectory}': {exception.Message}");
 }
 
@@ -126,6 +125,7 @@ using (log)
         {
             if (photo == LaunchOptions.ListPhotos)
             {
+                ParentConsole.Attach();
                 foreach (var scene in PhotoScenes.All)
                 {
                     Console.WriteLine($"{scene.Name,-16} {scene.Description}");
@@ -163,6 +163,7 @@ using (log)
         {
             if (clip == LaunchOptions.ListPhotos)
             {
+                ParentConsole.Attach();
                 foreach (var scene in MotionScenes.All)
                 {
                     Console.WriteLine($"{scene.Name,-20} {scene.FramesPerSecond,3:0} fps  {scene.Description}");
@@ -249,6 +250,7 @@ using (log)
     {
         var failure = StartFailure.Describe(exception);
         log?.Error(failure, exception);
+        ParentConsole.Attach();
         Console.Error.WriteLine(failure);
         Environment.ExitCode = 1;
 
@@ -267,6 +269,7 @@ using (log)
         catch (Exception exception)
         {
             log?.Error("Unhandled exception - the game is crashing.", exception);
+            ParentConsole.Attach();
             Console.Error.WriteLine(exception);
             Environment.ExitCode = 1;
         }
