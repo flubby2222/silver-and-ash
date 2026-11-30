@@ -1,0 +1,71 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+
+namespace SilverAndAsh.Core.Tests.Presentation;
+
+/// <summary>
+/// Courses of play for the hands in the first-person view (issues #859, #881): what a player does at each tick of a real
+/// world - standing, walking, a dash with turning, a jump and landing looking up and down, jump, dash and turning at once.
+/// The view turns as in the game, once a frame, outside the tick (<see cref="Player.Look"/>) - here once per tick,
+/// the most the hands have to follow.
+/// </summary>
+internal static class RealCourses
+{
+    /// <summary>How many ticks a course runs.</summary>
+    public const int Ticks = 150;
+
+    private const float QuarterTurnPixels = MathF.PI / 2f / ControlSettings.MouseSensitivity;
+
+    /// <summary>A course: its name and, for a world, the input of each tick (turning the view on the way).</summary>
+    public sealed record Course(string Name, Func<GameWorld, Func<int, PlayerInput>> Input);
+
+    /// <summary>All courses.</summary>
+    public static IEnumerable<Course> All()
+    {
+        yield return new("rest", _ => _ => PlayerInput.None);
+        yield return new("dash and turn", world => tick =>
+        {
+            Turn(world, tick, from: 10, to: 50, pitch: 0f);
+            return PlayerInput.None with { Move = tick is >= 10 and < 50 ? Vector2.UnitX : Vector2.Zero, Dash = tick == 10 };
+        });
+        foreach (var up in (bool[])[true, false])
+        {
+            var looking = up ? "up" : "down";
+            var pitch = up ? -1.2f : 1.2f;
+            yield return new($"jump and landing, looking {looking}", world => tick =>
+            {
+                Turn(world, tick, from: 0, to: 30, pitch);
+                return PlayerInput.None with { Jump = tick == 5 };
+            });
+            foreach (var (direction, label) in new[] { (Vector2.UnitY, "forwards"), (Vector2.UnitX, "sideways") })
+            {
+                yield return new($"jump, dash {label} and turn, looking {looking}", world => tick =>
+                {
+                    Turn(world, tick, from: 0, to: 50, pitch);
+                    return PlayerInput.None with
+                    {
+                        Jump = tick == 5,
+                        Dash = tick == 15,
+                        Move = tick is >= 5 and < 60 ? direction : Vector2.Zero,
+                    };
+                });
+                yield return new($"walk {label} and turn, looking {looking}", world => tick =>
+                {
+                    Turn(world, tick, from: 10, to: 70, pitch);
+                    return PlayerInput.None with { Move = tick < 90 ? direction : Vector2.Zero };
+                });
+            }
+        }
+    }
+
+    // Turns the view a quarter to the side and by pitch (radians) up or down, evenly over the ticks from..to.
+    private static void Turn(GameWorld world, int tick, int from, int to, float pitch)
+    {
+        if (tick >= from && tick < to)
+        {
+            var steps = to - from;
+            world.Player.Look(PlayerInput.None with { Look = new Vector2(QuarterTurnPixels / steps, pitch / steps / ControlSettings.MouseSensitivity) });
+        }
+    }
+}

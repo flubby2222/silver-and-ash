@@ -223,7 +223,7 @@ public class WeaponPoseTests
     }
 
     // Keeps the part of a convex polygon where inside(point) >= 0 (Sutherland-Hodgman); inside must be linear.
-    private static Vector3[] Clip(Vector3[] polygon, Func<Vector3, float> inside)
+    internal static Vector3[] Clip(Vector3[] polygon, Func<Vector3, float> inside)
     {
         var kept = new List<Vector3>();
         for (var i = 0; i < polygon.Length; i++)

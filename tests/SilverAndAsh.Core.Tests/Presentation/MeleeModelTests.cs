@@ -58,7 +58,8 @@ public class MeleeModelTests
         // Issue #776: the axe is scaled so its head stays within reach (ClubBendTests); blade and club stay as drawn.
         // Issue #786: the whip as well, so its long handle ends inside the cuff (MeleeHandleInCuffTests) and its loop
         // stays within reach (WhipPoseTests).
-        Assert.True(WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!.Scale is > 0.9f and < 1f);
+        // Issue #881: 0.95 reached 0.3152 m in the real flow of play (FirstPersonReachTests); 0.875 keeps it below the reach.
+        Assert.True(WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!.Scale is > 0.85f and < 0.9f);
         Assert.True(WeaponPose.MeleeModel(WeaponKind.Whip)!.Scale is > 0.5f and < 1f);
         Assert.Equal(1f, WeaponPose.MeleeModel(WeaponKind.Club)!.Scale);
         Assert.Equal(1f, WeaponPose.MeleeModel(WeaponKind.SilverBlade)!.Scale);

@@ -5,18 +5,13 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The rifle and the blunderbuss in the hand (issue #859): the parts of their files, the resting posture and that
-/// everything drawn stays within <see cref="WeaponPose.Reach"/> of the eyes at rest, also while walking (bob) and turning
-/// (sway), checked on the checked-in files.
+/// The rifle and the blunderbuss in the hand (issue #859): the parts of their files and the resting posture, checked on the
+/// checked-in files. That everything drawn stays within <see cref="WeaponPose.Reach"/> of the eyes while walking, turning,
+/// jumping and shooting is checked in the real flow of play (<see cref="FirstPersonReachTests"/>,
+/// <see cref="LongWeaponRealMotionTests"/>, issue #881).
 /// </summary>
 public class LongWeaponPoseTests
 {
-    // The movements of WeaponView (Game, internal): the bob's size, the most the hands trail when turning, the bob cycles per
-    // metre walked. The test sweeps them as the game would draw them.
-    private const float BobAmount = 0.004f;
-    private const float MaxTurnSway = 0.025f;
-    private const float BobCyclesPerMetre = 0.3f;
-
     public static TheoryData<WeaponKind> Weapons => new(LongWeaponPose.Kinds);
 
     [Theory]
@@ -88,49 +83,6 @@ public class LongWeaponPoseTests
         Assert.Equal(1f, turn.M11, 1e-4f);
         Assert.Equal(1f, turn.M22, 1e-4f);
         Assert.Equal(1f, turn.M33, 1e-4f);
-    }
-
-    [Theory]
-    [MemberData(nameof(Weapons))]
-    public void Everything_drawn_stays_within_reach_of_the_eyes_through_all_the_ticks_of_walking_and_turning(WeaponKind kind)
-    {
-        var file = LongWeaponPose.Hold(kind)!.File;
-        var speed = Balance.Default.Player.MaxSpeed;
-        for (var tick = 0; tick < 240; tick++)
-        {
-            // The bob as the game computes it from the distance walked; the hands trail at the most, in a direction that turns every tick.
-            var phase = tick * speed / SimulationClock.TicksPerSecond * BobCyclesPerMetre * 2f * MathF.PI;
-            var angle = tick * 2.399963f;
-            var soft = Matrix4x4.CreateTranslation(
-                (MathF.Sin(phase) * BobAmount) + (MathF.Cos(angle) * MaxTurnSway),
-                (-MathF.Abs(MathF.Cos(phase)) * BobAmount) + (MathF.Sin(angle) * MaxTurnSway),
-                0f);
-
-            WeaponPoseTests.AssertWithinReach(file, LongWeaponPose.Weapon(kind) * soft, _ => Matrix4x4.Identity);
-            WeaponPoseTests.AssertWithinReach("pistol_hand.glb", LongWeaponPose.Hand(kind) * soft, _ => Matrix4x4.Identity);
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Weapons))]
-    public void The_farthest_point_stays_below_the_reach_with_the_bob_and_the_most_sway_in_every_direction(WeaponKind kind)
-    {
-        var worst = 0f;
-        foreach (var part in WeaponPoseTests.Triangles(LongWeaponPose.Hold(kind)!.File))
-        {
-            for (var ring = 0; ring < 72; ring++)
-            {
-                var angle = ring * MathF.Tau / 72f;
-                var soft = Matrix4x4.CreateTranslation(
-                    (MathF.Cos(angle) * MaxTurnSway) + (BobAmount * MathF.Sign(MathF.Cos(angle))),
-                    (MathF.Sin(angle) * MaxTurnSway) - BobAmount,
-                    0f);
-                var frame = Matrix4x4.CreateTranslation(part.Pivot) * LongWeaponPose.Weapon(kind) * soft * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye);
-                worst = Math.Max(worst, part.Corners.Max(corner => Vector3.Transform(corner, frame).Length()));
-            }
-        }
-
-        Assert.True(worst < WeaponPose.Reach, $"The farthest point lies {worst:0.0000} m from the eyes, not below {WeaponPose.Reach} m.");
     }
 
     private sealed class VectorComparer : IEqualityComparer<Vector3>
