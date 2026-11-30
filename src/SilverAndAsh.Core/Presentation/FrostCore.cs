@@ -52,8 +52,9 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
         };
     }
 
-    // The ghoul's torso reared up for a blow (GhoulPose: the turn of the torso around its pivot, in its own space).
-    private static Matrix4x4 GhoulTurn(Ghoul ghoul)
+    // The ghoul's torso reared up for a blow (GhoulPose: the turn of the torso around its pivot, in its own space);
+    // the flames of Cleansing Flame turn with it as well (FlamePlacement, issue #889).
+    internal static Matrix4x4 GhoulTurn(Ghoul ghoul)
     {
         Span<float> degrees = stackalloc float[GhoulPose.Parts.Count];
         GhoulPose.Angles(new GhoulMotion(ghoul.WindUpProgress, 0f, 0f, 0f), degrees);

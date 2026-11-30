@@ -258,6 +258,21 @@ public sealed class PhotoStudio
         return world;
     }
 
+    /// <summary>
+    /// The bare hall of <see cref="Arena"/> with three figures of <paramref name="figure"/> side by side, as far apart as in
+    /// <see cref="ArenaPair"/> (the middle one and one on each side of it), <paramref name="metres"/> in front of the player, who looks at the
+    /// middle one - to compare three statuses at once (issue #889: frost, sparks and flames at 8 m). The first figure of
+    /// the world (smaller x) stands on the player's right.
+    /// </summary>
+    public GameWorld ArenaTriple(char figure, int metres)
+    {
+        var level = LevelParser.Parse(HallText(metres, x => Math.Abs(x - (HallWidth / 2)) is 0 or 2 ? figure : null));
+        var world = new GameWorld(level, Seed, Balance) { Surfaces = SurfaceVariants.Plain };
+        var middles = world.Targets.Select(target => Middle(target.Body)).ToList();
+        Face(world.Player, (middles[0] + middles[^1]) / 2f);
+        return world;
+    }
+
     /// <summary>The studio's balancing with every ghoul the stronger variant (issue #851), wherever it stands.</summary>
     public Balance WithStrongGhouls(float chance = 1f)
     {

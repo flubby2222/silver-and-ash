@@ -137,7 +137,7 @@ public class PhotoSceneTests
             "course-1-arms", "course-1-arms-row", "course-2-columns", "course-3-cracked-wall", "course-4-portcullis", "course-5-teleporter", "course-6-boss",
             "showroom-stairs", "course-boss-stairs", "showroom-boss-door",
             "ghoul-strong-4m", "ghoul-strong-10m", "ghoul-strong-windup", "ghoul-strong-strike",
-            "ghoul-marked-4m", "ghoul-marked-late", "ghoul-burning-4m", "ghoul-chilled-4m",
+            "ghoul-marked-4m", "ghoul-marked-late", "ghoul-burning-4m", "ghoul-burning-8m", "ghoul-burning-10m", "ghoul-burn-ended", "ghouls-chilled-stunned-burning-8m", "bat-burning-4m", "bat-burning-8m", "gorm-burning", "ghoul-chilled-4m",
             "ghoul-stunned-4m", "ghouls-chilled-stunned",
             "ghoul-chilled-10m",
             "ghoul-chilled-late",
