@@ -35,6 +35,8 @@ public sealed class Ghoul : IEnemy
     private readonly float _attackCosine;
     private readonly EnemySteering _steering;
     private readonly int _experience;
+    private readonly VariantBalance? _variant;
+    private readonly int _attackDamage;
 
     private int _corpseTicksLeft;
     private int _stateTicksLeft;
@@ -44,9 +46,11 @@ public sealed class Ghoul : IEnemy
 
     /// <summary>
     /// Creates a ghoul at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>,
-    /// as strong and fast as <paramref name="balance"/> says (the standard values if none is given).
+    /// as strong and fast as <paramref name="balance"/> says (the standard values if none is given). With
+    /// <paramref name="isVariant"/> it is the stronger variant (issue #336): more health, a harder blow, a bigger chance
+    /// for a key, drawn bigger - everything else as the ordinary ghoul.
     /// </summary>
-    public Ghoul(int id, Vector3 position, Vector3? facing = null, Balance? balance = null)
+    public Ghoul(int id, Vector3 position, Vector3? facing = null, Balance? balance = null, bool isVariant = false)
     {
         Id = id;
         Position = position;
@@ -63,7 +67,11 @@ public sealed class Ghoul : IEnemy
         _steering = new EnemySteering(
             BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_ghoul.RepathTime));
-        Health = _ghoul.MaxHealth;
+        _variant = isVariant ? balance.Variants.Ghoul : null;
+        MaxHealth = _variant is null ? _ghoul.MaxHealth : EnemyVariants.Scaled(_ghoul.MaxHealth, _variant.HealthFactor);
+        _attackDamage = _variant is null ? _ghoul.AttackDamage : EnemyVariants.Scaled(_ghoul.AttackDamage, _variant.DamageFactor);
+        KeyChance = _variant?.KeyChance ?? balance.Keys.EnemyChance;
+        Health = MaxHealth;
     }
 
     public int Id { get; }
@@ -97,6 +105,21 @@ public sealed class Ghoul : IEnemy
     /// the wind-up itself (<see cref="GhoulBalance.WindUpTime"/>), no timing of its own.
     /// </summary>
     public bool IsAnnouncingBlow => !IsDead && State == GhoulState.WindingUp;
+
+    /// <summary>True for the stronger variant (issue #336).</summary>
+    public bool IsVariant => _variant is not null;
+
+    /// <summary>
+    /// How much bigger than the ordinary ghoul it is drawn: 1 for the ordinary one, <see cref="VariantBalance.SizeFactor"/>
+    /// for the variant. Only the picture grows - its hit body stays as it is (issue #851).
+    /// </summary>
+    public float SizeScale => _variant?.SizeFactor ?? 1f;
+
+    /// <summary>The chance that it drops a key when it dies: its variant's, or the one every enemy has.</summary>
+    public float KeyChance { get; }
+
+    /// <summary>The health it starts with (more for the variant).</summary>
+    public int MaxHealth { get; }
 
     /// <summary>Current health; 0 when dead.</summary>
     public int Health { get; private set; }
@@ -282,7 +305,7 @@ public sealed class Ghoul : IEnemy
                     var hit = Strikes(level, target);
                     if (hit)
                     {
-                        target.TakeDamage(_ghoul.AttackDamage, events);
+                        target.TakeDamage(_attackDamage, events);
                     }
 
                     events.Add(new GhoulStruck(Id, hit) { Place = Position });

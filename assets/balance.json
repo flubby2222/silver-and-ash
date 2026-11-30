@@ -295,6 +295,21 @@
     "enemyChance": 0.025                // a killed enemy drops one in 2.5 %
   },
 
+  // Stronger variants (issue #336): at most one per kind, same behaviour. PROVISIONAL starting values, still to be balanced.
+  // Levels are counted from 0. A variant is decided when the level is built, from the world's seed.
+  "variants": {
+    "ghoul": {
+      "firstLevel": 1,                  // no variants on the levels before this one (level 0 = the first)
+      "chance": 0.1,                    // from there on 1 in 10 ghouls is a variant ...
+      "chancePerLevel": 0.02,           // ... 2 percentage points more with every further level ...
+      "maxChance": 0.5,                 // ... but never more than this
+      "healthFactor": 2,                // twice the health
+      "damageFactor": 1.25,             // blow does 25 % more damage (rounded to whole points)
+      "keyChance": 0.25,                // drops a key in 25 % of cases (instead of keys.enemyChance)
+      "sizeFactor": 1.3                 // drawn this much bigger (its hit body stays the same for now, issue #851)
+    }
+  },
+
   // Teleporters at special places of a level (start room, in front of the boss door). Stepping onto one unlocks it for all players.
   "teleporters": {
     "radius": 0.8,                      // metres from its middle within which the feet stand on it (to unlock it and to travel from it)

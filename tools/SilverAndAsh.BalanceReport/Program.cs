@@ -7,6 +7,7 @@ using SilverAndAsh.Core.World;
 // The balance report (issue #151). Usage, from the repository folder:
 //   dotnet run --project tools/SilverAndAsh.BalanceReport                         -> assets/balance.json, 500 levels
 //   dotnet run --project tools/SilverAndAsh.BalanceReport -- --seeds 1000
+//   dotnet run --project tools/SilverAndAsh.BalanceReport -- --level 2                -> as level 2 (counted from 0): stronger variants (issue #336)
 //   dotnet run --project tools/SilverAndAsh.BalanceReport -- my-balance.json
 //   dotnet run --project tools/SilverAndAsh.BalanceReport -- --compare my-balance.json   -> standard file next to another one
 
@@ -14,6 +15,7 @@ var culture = CultureInfo.InvariantCulture;
 string? file = null;
 string? compare = null;
 var seeds = 500;
+var levelNumber = 0;
 for (var i = 0; i < args.Length; i++)
 {
     switch (args[i])
@@ -22,16 +24,20 @@ for (var i = 0; i < args.Length; i++)
             seeds = count;
             i++;
             break;
+        case "--level" when i + 1 < args.Length && int.TryParse(args[i + 1], culture, out var number) && number >= 0:
+            levelNumber = number;
+            i++;
+            break;
         case "--compare" when i + 1 < args.Length:
             compare = args[++i];
             break;
         case "--help" or "-h":
-            Console.WriteLine("Usage: [balance.json] [--seeds N] [--compare other-balance.json]");
+            Console.WriteLine("Usage: [balance.json] [--seeds N] [--level N] [--compare other-balance.json]");
             return 0;
         default:
             if (args[i].StartsWith('-') || file is not null)
             {
-                Console.Error.WriteLine($"Unknown argument '{args[i]}'. Usage: [balance.json] [--seeds N] [--compare other-balance.json]");
+                Console.Error.WriteLine($"Unknown argument '{args[i]}'. Usage: [balance.json] [--seeds N] [--level N] [--compare other-balance.json]");
                 return 1;
             }
 
@@ -60,7 +66,7 @@ if (first is null || (compare is not null && second is null))
 
 Console.WriteLine();
 Console.WriteLine(second is null
-    ? $"Balance report - {Path.GetFileName(file)}, {seeds} levels"
+    ? $"Balance report - {Path.GetFileName(file)}, {seeds} levels, as level {levelNumber}"
     : $"Balance report - {Path.GetFileName(file)} (A) against {Path.GetFileName(compare)} (B), {seeds} levels each");
 
 const int NameWidth = 38;
@@ -103,7 +109,7 @@ IReadOnlyList<FigureSummary>? Report(string path)
         Console.Error.WriteLine($"{Path.GetFileName(path)}: {warning}");
     }
 
-    return BalanceReport.Run(templates, loaded.Balance, seeds);
+    return BalanceReport.Run(templates, loaded.Balance, seeds, levelNumber);
 }
 
 string Number(double value) => value.ToString(Math.Abs(value) >= 100 ? "0" : "0.0#", culture);
