@@ -115,8 +115,8 @@ public class GhoulVariantTests
     [InlineData(20, 0.45)]
     public void The_share_of_variants_grows_with_every_room_further_from_the_start_up_to_the_maximum(int distance, double chance)
     {
-        // 400 ghouls at each distance; the band is 3.5 standard deviations of that many throws, so a wrong chance
-        // (a step too many, a step missing) falls outside it.
+        // 400 ghouls at each distance; the band is 3.5 standard deviations of that many throws. It catches gross errors
+        // (a step missing, no cap); the exact rule is secured by The_chance_follows_the_rule_room_by_room.
         var count = VariantsAtDistance(Stepped, distance);
 
         if (chance == 0.0)
@@ -313,9 +313,9 @@ public class GhoulVariantTests
     private static int KeysFromKilling(Balance balance, int worlds)
     {
         var keys = 0;
-        for (var seed = 0; seed < worlds; seed++)
+        for (var index = 0; index < worlds; index++)
         {
-            var world = new GameWorld(LevelParser.Parse("P#G"), seed, balance);
+            var world = new GameWorld(LevelParser.Parse("P#G"), SeedNumber(index), balance);
             Kill(world.Ghouls[0]);
             world.Tick(PlayerInput.None);
             keys += world.Loot.Count(loot => loot.Kind == LootKind.Key);

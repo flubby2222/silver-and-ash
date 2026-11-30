@@ -83,6 +83,28 @@ public class BalanceReportTests
     }
 
     [Fact]
+    public void A_variants_key_chance_replaces_the_enemy_chance_instead_of_adding_to_it()
+    {
+        // Enemy chance 0.5, half of the ghouls are variants with key chance 1: a variant gives 1 key instead of 0.5,
+        // so the keys are bats * 0.5 + ghouls * (0.5 * 0.5 + 0.5 * 1) = bats * 0.5 + ghouls * 0.75.
+        var balance = Balance.Default with
+        {
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f },
+            Variants = new VariantsBalance
+            {
+                Ghoul = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = 0.5f, MaxChance = 0.5f, ChancePerStep = 0f, KeyChance = 1f },
+            },
+        };
+        var level = Catacombs.Build(4, balance);
+        var ghouls = level.Level.GhoulPositions.Count;
+        var bats = level.Level.BatPositions.Count;
+
+        var figures = BalanceReport.Measure(level, balance);
+
+        Assert.Equal((bats * 0.5) + (ghouls * 0.75), Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
+    }
+
+    [Fact]
     public void With_the_standard_values_the_expected_variants_sit_only_in_far_rooms()
     {
         var level = Catacombs.Build(4, Balance.Default);
