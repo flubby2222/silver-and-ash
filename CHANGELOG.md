@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Wartezeit vor dem Siegbildschirm zählt die Welt (#869):** Die zwei Sekunden zwischen dem Sieg über Gorm und dem Siegbildschirm sind jetzt eine Spielregel im Spielkern, gezählt in Ticks (2 s = 120 Ticks, bei 60 Bildern je Sekunde wie bisher). Sie steht mit der Welt still, wenn das Esc-Menü offen ist: Früher lief sie in Echtzeit weiter, und der Siegbildschirm kam über das offene Menü; jetzt kommt er erst zwei Sekunden Spielzeit nach dem Schließen. Neuer Wert `victoryDelay` (Sekunden) in `assets/balance.json`.
 - **Starker Ghul mit eigenem Modell (#851):** Die stärkere Ghul-Variante (ab einer Entfernung vom Start, #336) bekommt statt des vergrößerten normalen Ghuls ein eigenes Modell: Buckel mit einem Kamm aus Knochen, breitere Schultern, 1,3-fach groß (Fassung C der Probe #333). Der normale Ghul bleibt unverändert. Der Trefferkörper der Variante wächst mit dem Modell (Radius 0,4 m auf 0,52 m, Kopf, Rumpf und Schusszonen mit; Buckel und Kamm sind ein dritter Schusskörper, Schüsse von der Seite treffen sie), ebenso Greifweite (1,6 m auf 2,08 m) und Schlagweite (2,4 m auf 3,12 m); die Werte `bodyFactor` und `reachFactor` stehen in `assets/balance.json`. Neue Foto-Szenen: `ghoul-strong-4m`, `ghoul-strong-10m`, `ghoul-strong-windup`, `ghoul-strong-strike`.
 
 ### Behoben

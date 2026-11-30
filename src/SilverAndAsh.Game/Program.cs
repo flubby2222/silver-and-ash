@@ -21,9 +21,6 @@ using SilverAndAsh.Game.Rendering;
 const int WindowWidth = CameraFrame.StartWindowWidth;
 const int WindowHeight = CameraFrame.StartWindowHeight;
 
-// Seconds between clearing the boss room and the victory screen.
-const float VictoryScreenDelay = 2f;
-
 var version = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
@@ -432,10 +429,9 @@ static void RunGame(
 
         var lastCamera = default(Camera3D);
 
-        // The end of a run: its numbers while "YOU DIED" / "VICTORY" is shown (null while the run is on), and how long
-        // the victory is already there (the screen waits a moment, so the rising grates can be seen).
+        // The end of a run: its numbers while "YOU DIED" / "VICTORY" is shown (null while the run is on). When the
+        // victory screen comes (a moment after the win, so the rising grates can be seen) the world says.
         RunSummary? endSummary = null;
-        var wonSeconds = 0f;
         var endMenu = new MenuView();
 
         // A new world (restart or reloaded values) gets fresh views, so no flash, corpse or impact mark of the
@@ -445,7 +441,6 @@ static void RunGame(
             gameWorld = world;
             levelNameSeconds = gameWorld.LevelName is null ? 0f : LevelNameBanner.Seconds;
             endSummary = null;
-            wonSeconds = 0f;
             LogRun(gameWorld, log);
             player = gameWorld.Player;
 
@@ -1529,8 +1524,7 @@ static void RunGame(
             // the local run log (one line) and the technical log. The world hands its summary out only once, so
             // going back to the title (which clears the end screen) never logs the same run again. A test world (showroom,
             // test course) is no run: Core leaves it out of the run log.
-            wonSeconds = gameWorld.IsWon ? wonSeconds + Raylib.GetFrameTime() : 0f;
-            if (endSummary is null && (gameWorld.ShouldRestart || wonSeconds >= VictoryScreenDelay)
+            if (endSummary is null && (gameWorld.ShouldRestart || gameWorld.ShouldShowVictory)
                 && gameWorld.TakeEndSummary() is { } finished)
             {
                 endSummary = finished;

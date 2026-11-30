@@ -228,6 +228,9 @@ public sealed record Balance
 
     /// <summary>Seconds between the death of all players and the restart of the level.</summary>
     public float RestartDelay { get; init; } = 2f;
+
+    /// <summary>Seconds between the victory over the boss and the end screen (issue #869) - so the rising grates can be seen.</summary>
+    public float VictoryDelay { get; init; } = 2f;
 }
 
 /// <summary>

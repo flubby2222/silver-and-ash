@@ -109,6 +109,20 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void It_reads_the_victory_delay_and_refuses_a_negative_one()
+    {
+        // Issue #869.
+        Assert.Equal(3f, BalanceFile.Parse("""{ "victoryDelay": 3 }""").Balance.VictoryDelay);
+
+        var negative = BalanceFile.Parse("""{ "victoryDelay": -1 }""");
+        Assert.Equal(Balance.Default.VictoryDelay, negative.Balance.VictoryDelay);
+        Assert.Contains(negative.Warnings, w => w.Contains("victoryDelay"));
+
+        var missing = BalanceFile.Parse("{ }");
+        Assert.Equal(Balance.Default.VictoryDelay, missing.Balance.VictoryDelay);
+    }
+
+    [Fact]
     public void A_negative_value_falls_back_to_its_standard_the_others_stay()
     {
         var result = BalanceFile.Parse("""{ "ghoul": { "speed": -1, "maxHealth": 120 } }""");
