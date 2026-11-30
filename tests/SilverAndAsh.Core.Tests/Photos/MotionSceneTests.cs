@@ -68,7 +68,7 @@ public class MotionSceneTests
     public void Every_clip_the_issue_asks_for_is_there()
     {
         string[] wanted = ["blade-charge", "blade-quick", "pistol-shot", "pistol-shot-consecrated", "pistol-shot-walk", "pistol-shot-turn", "pistol-shot-wall", "strike-wall-close", "strike-oblique", "strike-corner", "strike-floor", "strike-ceiling", "pistol-reload", "door-normal-opening", "door-boss-opening",
-            "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol",
+            "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol", "rifle-rest-walk", "blunderbuss-rest-walk",
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
             "loot-shimmer-near", "loot-shimmer-far",
@@ -78,6 +78,24 @@ public class MotionSceneTests
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());
+    }
+
+    [Theory]
+    [InlineData("rifle-rest-walk", WeaponKind.Rifle)]
+    [InlineData("blunderbuss-rest-walk", WeaponKind.Blunderbuss)]
+    public void The_rest_walk_clips_hold_their_weapon_and_walk_and_turn_a_quarter_to_the_right(string name, WeaponKind kind)
+    {
+        // Issue #859: the clip shows the weapon at rest in the hand of a player who walks and turns.
+        var setup = Scene(name).Build(Studio());
+        var player = setup.World.Player;
+        var start = player.Position;
+        var yaw = player.View.YawRadians;
+
+        setup.Film(2, _ => { });
+
+        Assert.Equal(kind, player.Ranged.Kind);
+        Assert.True((player.Position - start).Length() > 1f, "The player walks on.");
+        Assert.Equal(MathF.PI / 2f, MathF.Abs(MathF.IEEERemainder(player.View.YawRadians - yaw, 2f * MathF.PI)), 0.02f);
     }
 
     [Fact]
