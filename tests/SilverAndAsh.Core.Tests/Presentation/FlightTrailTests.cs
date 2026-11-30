@@ -565,17 +565,17 @@ public class FlightTrailTests
     [Fact]
     public void If_something_stops_a_knife_sooner_than_foreseen_it_still_comes_into_the_real_point_within_that_tick()
     {
-        // The run out of the hand is planned when the knife is thrown: into what is on its line then. A target that
-        // steps into the line afterwards stops the knife sooner - with the run not at its end. Then the knife comes in
-        // from where it was drawn over the stretch of that tick: no jump when the tick begins, and in the real point
-        // when it has flown that far. Fed by hand: nothing foreseen at all (the run has its full length), and stone
-        // foreseen 4 m away.
+        // The run out of the hand goes into what is foreseen on the knife's line. Something nobody foresaw to the end
+        // stops the knife sooner - with the run not at its end. Then the knife comes in from where it was drawn over
+        // the stretch of that tick: no jump when the tick begins, and in the real point when it has flown that far.
+        // Fed by hand: nothing foreseen at all (the run has its full length), and stone foreseen 4 m from the throw -
+        // asked every tick, from where the knife is then (issue #842).
         var look = FlightTrail.Knife;
         var hand = FlightTrail.FromHand(look, Vector3.UnitZ);
         foreach (var foreseen in (float?[])[null, 4f])
         {
             var trails = new FlightTrails(look, FlightTrail.OfKnife);
-            Func<Vector3, Vector3, float?>? free = foreseen is { } metres ? (_, _) => metres : null;
+            Func<Vector3, Vector3, float, float?>? free = foreseen is { } metres ? (from, _, _) => metres - from.Z : null;
             var run = foreseen ?? look.Converge;
             trails.Step([(3, Vector3.Zero, new Vector3(0f, 0f, 0.5f))], free);
             trails.Step([(3, new Vector3(0f, 0f, 0.5f), new Vector3(0f, 0f, 1f))], free);
@@ -611,10 +611,11 @@ public class FlightTrailTests
     [Fact]
     public void If_nothing_stops_a_knife_where_it_was_foreseen_it_flies_on_drawn_where_it_is()
     {
-        // The other way round: a target 0.75 m ahead when the knife was thrown is gone when the knife gets there.
+        // The other way round: a target foreseen 0.75 m from the throw is gone when the knife gets there. (Foreseen from
+        // where the knife is, as it is asked since issue #842: 0.75 m from the throw is 0.25 m from the first tick's end.)
         var look = FlightTrail.Knife;
         var trails = new FlightTrails(look, FlightTrail.OfKnife);
-        Func<Vector3, Vector3, float?> free = (_, _) => 0.75f;
+        Func<Vector3, Vector3, float, float?> free = (from, _, _) => 0.75f - from.Z;
         trails.Step([(3, Vector3.Zero, new Vector3(0f, 0f, 0.5f))], free);
         Assert.True(Vector3.Distance(DrawnAt(Vector3.Zero, Vector3.UnitZ, 0.5f, 0.75f), trails.Head(3, 1f)!.Value.Point) < Near);
 
@@ -806,5 +807,329 @@ public class FlightTrailTests
         trails.Step([fired]);
 
         Assert.Null(trails.Head(fired.Id, 1f));
+    }
+
+    // ---- issue #842: the run out of the hand follows what is foreseen, tick by tick ----------------------------------
+
+    /// <summary>A hall of 18 x 18 m: the player in its lower half, a ghoul 8 m ahead of them along -Z.</summary>
+    private const string GhoulAhead = ".........\n.........\n.........\n....G....\n.........\n.........\n.........\n....P....\n.........";
+
+    /// <summary>
+    /// How much of a straight run from the hand into the real point a single tick may take, against an even share: the
+    /// ghoul does not walk quite evenly (it turns, it stops to strike), so what is foreseen is a little off.
+    /// </summary>
+    private const float Uneven = 1.25f;
+
+    /// <summary>Something that walks and can be hit, 0.8 m across and 2 m high - whatever height a knife flies at.</summary>
+    private sealed class Walker(Vector3 start) : ITarget
+    {
+        public Vector3 Position { get; set; } = start;
+
+        public int Id => 7;
+
+        public bool IsHittable => true;
+
+        public CylinderBody Body => new(Position, 0.4f, 2f);
+
+        public HitZone ZoneAt(Vector3 point) => HitZone.Body;
+
+        public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike) => 0;
+    }
+
+    /// <summary>How far the drawn knife moved against the real one in each tick: from one offset to the next.</summary>
+    private static List<float> Swings(IReadOnlyList<Vector3> beside) => [.. beside.Zip(beside.Skip(1), Vector3.Distance)];
+
+    /// <summary>
+    /// A knife thrown level along +Z through the open hall, with the game's own flight (<see cref="ThrownKnives"/>),
+    /// and a walker who crosses its line at a ghoul's pace so that the knife meets them about
+    /// <paramref name="metres"/> on - when it was thrown the line was free. The trails are fed every tick, also before
+    /// the throw, as the view feeds them; <paramref name="foresee"/> false feeds them without anything foreseen: then
+    /// the run has its full length, as it had when it was planned once at the throw into a free line. Returns the offset
+    /// of the drawn knife from the real one at the throw and after every tick, the metres to the hit, and what
+    /// <see cref="ThrownKnives.FreeAhead"/> foresaw for the whole flight after each tick.
+    /// </summary>
+    private static (List<Vector3> Beside, float Real, List<float> Foreseen) ThrowAtSomeoneCrossing(float speed, float metres, bool foresee)
+    {
+        var look = FlightTrail.Knife;
+        var level = LevelParser.Parse(Hall);
+        var thrower = World(Hall, ricochets: 0).Player;
+        var step = speed * SimulationClock.SecondsPerTick;
+        var pace = new Vector3(-Balance.Default.Ghoul.Speed * SimulationClock.SecondsPerTick, 0f, 0f);
+        var origin = new Vector3(5f, 1.6f, 1f);
+        const int Before = 3;
+
+        // In the tick in which the knife gets `metres` far the walker is 0.35 m beside its line: inside it, but still
+        // outside when the knife is thrown at least two ticks earlier.
+        var flightTicks = (int)MathF.Ceiling(metres / step);
+        var walker = new Walker(origin + new Vector3(0.35f, -1.6f, metres + 0.4f) - (pace * (Before + flightTicks)));
+        ITarget[] targets = [walker];
+        var knives = new ThrownKnives();
+        var trails = new FlightTrails(look, FlightTrail.OfKnife);
+        var events = new List<GameEvent>();
+        var beside = new List<Vector3> { FlightTrail.FromHand(look, Vector3.UnitZ) };
+        var foreseen = new List<float>();
+        float? real = null;
+        for (var tick = -Before; tick < 60 && real is null; tick++)
+        {
+            walker.Position += pace;
+            if (tick == 0)
+            {
+                Assert.Equal(look.Converge, ThrownKnives.FreeAhead(level, targets, origin, Vector3.UnitZ, look.Converge, step, _ => Vector3.Zero));
+                knives.Throw(thrower, WeaponKind.ThrowingKnives, origin, Vector3.UnitZ, Flight with { Ricochets = 0, Speed = speed }, 2f * look.Converge);
+            }
+
+            events.Clear();
+            knives.Move(level, targets, (_, _, _) => true, events);
+            events.ForEach(trails.OnEvent);
+            if (foresee)
+            {
+                trails.Step(knives.Flying, level, targets);
+            }
+            else
+            {
+                trails.Step(knives.Flying.Select(knife => (knife.Id, knife.PreviousPosition, knife.Position)));
+            }
+
+            if (events.OfType<KnifeStuck>().SingleOrDefault() is { } stuck)
+            {
+                Assert.Equal(walker.Id, stuck.TargetId);
+                real = Vector3.Distance(origin, stuck.Point);
+            }
+            else if (knives.Flying.Count == 1)
+            {
+                var knife = knives.Flying[0];
+                beside.Add(trails.Head(knife.Id, 1f)!.Value.Point - knife.Position);
+                foreseen.Add(Vector3.Distance(origin, knife.Position)
+                    + ThrownKnives.FreeAhead(level, targets, knife.Position, Vector3.UnitZ, look.Converge, step, _ => pace));
+            }
+        }
+
+        Assert.NotNull(real);
+        beside.Add(Vector3.Zero);
+        return (beside, real.Value, foreseen);
+    }
+
+    [Theory]
+    [MemberData(nameof(Speeds))]
+    public void A_ghoul_that_runs_into_the_line_does_not_make_the_knife_swing_in_its_last_tick(float speed)
+    {
+        // The real flow: a ghoul runs at the player, the player throws past it - to the side and down, at many angles
+        // and moments. Where the ghoul gets into the line it stops the knife sooner than the floor behind it would
+        // have. The run out of the hand follows that tick by tick: in no tick the drawn knife moves much more against
+        // the real one than its even share of a straight run from the hand into the point where it really sticks.
+        // (Planned once at the throw - as before #842 - it took up to 3.5 times that in its last tick.)
+        var look = FlightTrail.Knife;
+        var step = speed * SimulationClock.SecondsPerTick;
+        var caught = 0;
+        var worst = 0f;
+        foreach (var pitch in (float[])[-0.35f, -0.55f])
+        {
+            foreach (var degrees in (float[])[6f, 10f, 15f, 25f])
+            {
+                for (var throwAt = 20; throwAt < 90; throwAt += 2)
+                {
+                    var world = World(GhoulAhead, ricochets: 0, speed);
+                    var trails = new FlightTrails(look, FlightTrail.OfKnife);
+                    var ghoul = Assert.Single(world.Targets);
+                    var angle = degrees * MathF.PI / 180f;
+                    AimAt(world, world.Player.EyePosition + new Vector3(MathF.Sin(angle), pitch, -MathF.Cos(angle)));
+                    var beside = new List<Vector3> { FlightTrail.FromHand(look, world.Player.View.Forward) };
+                    var stood = ghoul.Body.Position;
+                    var eye = world.Player.EyePosition;
+                    KnifeStuck? stuck = null;
+                    for (var tick = 0; tick < throwAt + 40 && stuck is null; tick++)
+                    {
+                        if (tick == throwAt)
+                        {
+                            (stood, eye) = (ghoul.Body.Position, world.Player.EyePosition);
+                        }
+
+                        stuck = Tick(world, trails, shoot: tick == throwAt).OfType<KnifeStuck>().SingleOrDefault();
+                        if (stuck is null && world.FlyingKnives.Count == 1)
+                        {
+                            var knife = world.FlyingKnives[0];
+                            beside.Add(trails.Head(knife.Id, 1f)!.Value.Point - knife.Position);
+                        }
+                    }
+
+                    // Only the throws the ghoul ran into: it stopped the knife, and it moved while the knife flew.
+                    if (stuck?.TargetId != ghoul.Id || Vector3.Distance(stood, ghoul.Body.Position) < Near)
+                    {
+                        continue;
+                    }
+
+                    caught++;
+                    beside.Add(Vector3.Zero);
+                    var even = look.Hand.Length() * step / Vector3.Distance(eye, stuck.Point);
+                    foreach (var swing in Swings(beside))
+                    {
+                        worst = MathF.Max(worst, swing / even);
+                        Assert.True(
+                            swing <= (even * Uneven) + Near,
+                            $"Pitch {pitch}, {degrees} degrees, thrown in tick {throwAt}: the drawn knife swings {swing} m in one tick, {swing / even} times its even share.");
+                    }
+                }
+            }
+        }
+
+        Assert.True(caught >= 20, $"Only {caught} throws were caught by the running ghoul.");
+        Assert.True(worst > 0.5f, "The knife was never drawn out of the hand at all.");
+    }
+
+    [Theory]
+    [MemberData(nameof(Speeds))]
+    public void Someone_who_walks_into_a_free_line_is_foreseen_and_the_knife_comes_in_evenly(float speed)
+    {
+        // The case of issue #842: at the throw the line is free, so the run out of the hand is planned over its full
+        // 6 m - and then someone walks into it 1 m, 2 m or 3 m on.
+        var look = FlightTrail.Knife;
+        var step = speed * SimulationClock.SecondsPerTick;
+        foreach (var metres in (float[])[1f, 2f, 3f])
+        {
+            // Without anything foreseen the knife has most of its offset left when it is stopped, and loses it in
+            // that one tick: the swing the issue is about.
+            var (blind, _, _) = ThrowAtSomeoneCrossing(speed, metres, foresee: false);
+            Assert.True(Swings(blind)[^1] > 0.1f, $"{metres} m: nothing to mend, the last tick takes only {Swings(blind)[^1]} m.");
+
+            // Foreseen every tick, with the walker going on as they went: from the first tick on the run goes into
+            // the point where the knife then really is stopped - every tick takes its even share of it.
+            var (beside, real, foreseen) = ThrowAtSomeoneCrossing(speed, metres, foresee: true);
+            Assert.InRange(real, metres - step, metres + step);
+            Assert.All(foreseen, whole => Assert.Equal(real, whole, 3));
+            var even = look.Hand.Length() * step / real;
+            Assert.All(Swings(beside), swing => Assert.True(swing <= even + Near, $"{metres} m: {swing} m in one tick, even would be {even} m."));
+        }
+    }
+
+    [Fact]
+    public void A_knife_that_glances_off_just_as_a_tick_begins_comes_in_over_that_tick_and_does_not_jump()
+    {
+        // The edge of issue #842: the event lies no more than 0.1 mm behind the start of the tick, so there is no
+        // stretch before it to come in on. The knife flies on in that tick, though - it comes in over that stretch.
+        var look = FlightTrail.Knife;
+        var trails = new FlightTrails(look, FlightTrail.OfKnife);
+        var start = new Vector3(0f, 0f, 1f);
+        trails.Step([(3, Vector3.Zero, new Vector3(0f, 0f, 0.5f))]);
+        trails.Step([(3, new Vector3(0f, 0f, 0.5f), start)]);
+        var before = trails.Head(3, 1f)!.Value.Point;
+        var left = before - start;
+        Assert.True(left.Length() > 0.1f);
+
+        var point = new Vector3(0f, 0f, 1.00005f);
+        var now = point + new Vector3(0.5f, 0f, 0f);
+        trails.OnEvent(new KnifeRicocheted(3, 0, WeaponKind.ThrowingKnives, point, -Vector3.UnitZ, Vector3.UnitX, 1));
+        trails.Step([(3, start, now)]);
+
+        // Where it was drawn when the tick began, on its real place when it ends, and evenly in between.
+        Assert.True(Vector3.Distance(before, trails.Head(3, 0f)!.Value.Point) < Near);
+        Assert.True(Vector3.Distance(now, trails.Head(3, 1f)!.Value.Point) < Near);
+        Assert.All(Alphas, alpha =>
+        {
+            var expected = Vector3.Lerp(point, now, alpha) + (left * (1f - alpha));
+            Assert.True(Vector3.Distance(expected, trails.Head(3, alpha)!.Value.Point) < Near, $"Alpha {alpha}.");
+        });
+
+        // From then on it is drawn where it is.
+        var next = now + new Vector3(0.5f, 0f, 0f);
+        trails.Step([(3, now, next)]);
+        Assert.All(Alphas, alpha => Assert.True(Vector3.Distance(Vector3.Lerp(now, next, alpha), trails.Head(3, alpha)!.Value.Point) < Near));
+    }
+
+    [Fact]
+    public void A_knife_that_sticks_just_as_a_tick_begins_leaves_its_trail_in_one_line_from_the_hand_into_the_point()
+    {
+        // The same edge, but the knife ends there: it has no stretch left to come in on. Then at least its trail runs
+        // straight from the hand into the point where it sticks - it does not end beside the stuck knife.
+        var look = FlightTrail.Knife;
+        var trails = new FlightTrails(look, FlightTrail.OfKnife);
+        var hand = FlightTrail.FromHand(look, Vector3.UnitZ);
+        trails.Step([(3, Vector3.Zero, new Vector3(0f, 0f, 0.5f))]);
+        trails.Step([(3, new Vector3(0f, 0f, 0.5f), new Vector3(0f, 0f, 1f))]);
+
+        var point = new Vector3(0f, 0f, 1.00005f);
+        trails.OnEvent(new KnifeStuck(3, 0, WeaponKind.ThrowingKnives, point, Vector3.UnitZ));
+        trails.Step(Array.Empty<(int, Vector3, Vector3)>());
+        Assert.Null(trails.Head(3, 1f));
+
+        trails.Step(Array.Empty<(int, Vector3, Vector3)>());
+        var pieces = trails.Pieces(1f);
+        Assert.Contains(pieces, piece => piece.Opacity == look.Opacity[0] && Vector3.Distance(piece.To, point) < Near);
+        Assert.All(pieces, piece => Assert.True(DistanceToWay(piece.From, [hand, point]) < Near && DistanceToWay(piece.To, [hand, point]) < Near));
+    }
+
+    [Fact]
+    public void When_what_is_foreseen_changes_the_run_bends_towards_the_new_end_from_where_the_tick_began()
+    {
+        // Something 2 m from the throw is foreseen for two ticks; then it is gone and the line is free far beyond
+        // the 6 m the run is long at most.
+        var look = FlightTrail.Knife;
+        var hand = FlightTrail.FromHand(look, Vector3.UnitZ);
+        var trails = new FlightTrails(look, FlightTrail.OfKnife);
+        Func<Vector3, Vector3, float, float?> free = (from, _, _) => from.Z < 1.2f ? 2f - from.Z : 100f;
+        static Vector3 At(float metres) => new(0f, 0f, metres);
+
+        trails.Step([(3, At(0f), At(0.5f))], free);
+        trails.Step([(3, At(0.5f), At(1f))], free);
+        var before = trails.Head(3, 1f)!.Value.Point;
+        Assert.True(Vector3.Distance(DrawnAt(Vector3.Zero, Vector3.UnitZ, 1f, 2f), before) < Near);
+
+        // The tick in which it changes: no jump at its start, and already on the new run - from half the offset at
+        // 1 m straight to nothing at 6 m.
+        trails.Step([(3, At(1f), At(1.5f))], free);
+        Assert.True(Vector3.Distance(before, trails.Head(3, 0f)!.Value.Point) < Near);
+        for (var metres = 1.5f; metres <= 7f; metres += 0.5f)
+        {
+            var share = 0.5f * MathF.Max(0f, look.Converge - metres) / (look.Converge - 1f);
+            Assert.True(Vector3.Distance(At(metres) + (hand * share), trails.Head(3, 1f)!.Value.Point) < Near, $"At {metres} m.");
+            trails.Step([(3, At(metres), At(metres + 0.5f))], free);
+        }
+
+        // The trail shows the same line: out of the hand towards 2 m, from 1 m on towards 6 m, then the real way.
+        Vector3[] drawn = [hand, before, At(look.Converge), At(7.5f)];
+        Assert.All(trails.Pieces(1f), piece => Assert.True(DistanceToWay(piece.From, drawn) < Near && DistanceToWay(piece.To, drawn) < Near));
+    }
+
+    [Fact]
+    public void What_is_foreseen_may_be_unknown_or_behind_the_knife_and_a_look_may_have_no_run_at_all()
+    {
+        var look = FlightTrail.Knife;
+        var hand = FlightTrail.FromHand(look, Vector3.UnitZ);
+        var end = new Vector3(0f, 0f, 0.5f);
+
+        // Not known: the run stays as long as it is.
+        var unknown = new FlightTrails(look, FlightTrail.OfKnife);
+        unknown.Step([(3, Vector3.Zero, end)], (_, _, _) => null);
+        Assert.True(Vector3.Distance(DrawnAt(Vector3.Zero, Vector3.UnitZ, 0.5f, look.Converge), unknown.Head(3, 1f)!.Value.Point) < Near);
+
+        // Behind the knife: nothing is free, the run ends where the knife is - reached evenly over this tick.
+        var behind = new FlightTrails(look, FlightTrail.OfKnife);
+        behind.Step([(3, Vector3.Zero, end)], (_, _, _) => -1f);
+        Assert.True(Vector3.Distance((end / 2f) + (hand / 2f), behind.Head(3, 0.5f)!.Value.Point) < Near);
+        Assert.True(Vector3.Distance(end, behind.Head(3, 1f)!.Value.Point) < Near);
+
+        // A hand, but no metres to come in over: drawn on the real way from the start, along it.
+        var none = new FlightTrails(look with { Converge = 0f }, FlightTrail.OfKnife);
+        none.Step([(3, Vector3.Zero, end)]);
+        Assert.Equal(new TrailHead(Vector3.Zero, Vector3.UnitZ, 0.5f), none.Head(3, 0f)!.Value);
+        Assert.Equal(end, none.Head(3, 1f)!.Value.Point);
+    }
+
+    [Fact]
+    public void For_a_knife_that_does_not_move_only_what_stands_in_its_line_now_is_foreseen()
+    {
+        // A knife that flies no stretch in a tick never gets to where a walker will be: what counts is its line now.
+        var level = LevelParser.Parse(Hall);
+        var origin = new Vector3(5f, 1.6f, 1f);
+        var pace = new Vector3(-Balance.Default.Ghoul.Speed * SimulationClock.SecondsPerTick, 0f, 0f);
+        var most = FlightTrail.Knife.Converge;
+
+        // In the line, 2 m on, and walking out of it: met at the edge of the body, 0.4 m before its middle.
+        ITarget[] inLine = [new Walker(new Vector3(5f, 0f, 3f))];
+        Assert.Equal(1.6f, ThrownKnives.FreeAhead(level, inLine, origin, Vector3.UnitZ, most, perTick: 0f, _ => pace), 3);
+
+        // Beside the line and walking into it: not met. A knife that flies meets that walker a tick later.
+        ITarget[] beside = [new Walker(new Vector3(5.4f, 0f, 3f) - pace)];
+        Assert.Equal(most, ThrownKnives.FreeAhead(level, beside, origin, Vector3.UnitZ, most, perTick: 0f, _ => pace));
+        Assert.True(ThrownKnives.FreeAhead(level, beside, origin, Vector3.UnitZ, most, Step, _ => pace) < most);
     }
 }

@@ -176,23 +176,50 @@ internal sealed class ThrownKnives
     }
 
     /// <summary>
-    /// How many metres a knife thrown now from <paramref name="origin"/> in <paramref name="direction"/> (length 1) has
-    /// free before the first thing on its line stops it - the stone of <paramref name="level"/> or one of
-    /// <paramref name="targets"/> that can be hit, where they are now -, or <paramref name="most"/> if nothing does
-    /// before that. Changes nothing: for drawing the knife (issue #831), not for the flight itself.
+    /// How many metres a knife that is at <paramref name="origin"/> now and flies in <paramref name="direction"/>
+    /// (length 1), <paramref name="perTick"/> metres each tick, has free before the first thing on its line stops it -
+    /// the stone of <paramref name="level"/> or one of <paramref name="targets"/> that can be hit -, or
+    /// <paramref name="most"/> if nothing does before that. A target is taken to go on as
+    /// <paramref name="movedPerTick"/> says (metres per tick): one that walks into the line is met where it will be,
+    /// not where it is now (issue #842). Changes nothing: for drawing the knife (issue #831), not for the flight itself.
     /// </summary>
-    internal static float FreeAhead(Level level, IEnumerable<ITarget> targets, Vector3 origin, Vector3 direction, float most)
+    internal static float FreeAhead(
+        Level level, IEnumerable<ITarget> targets, Vector3 origin, Vector3 direction, float most, float perTick, Func<ITarget, Vector3> movedPerTick)
     {
         var free = Raycast.AgainstLevel(level, origin, direction, most)?.Distance ?? most;
         foreach (var target in targets.Where(candidate => candidate.IsHittable))
         {
-            if (DistanceTo(target, origin, direction) is { } distance && distance < free)
+            if (DistanceToMoving(target, movedPerTick(target), origin, direction, free, perTick) is { } distance && distance < free)
             {
                 free = distance;
             }
         }
 
         return free;
+    }
+
+    // Where on the next `most` metres of its line a knife meets `target` if that goes on `moved` metres every tick -
+    // tick by tick as Move does it: first the target moves, then the knife flies its stretch as a line. Null if it
+    // does not. A knife that does not move meets only what is on its line now.
+    private static float? DistanceToMoving(ITarget target, Vector3 moved, Vector3 origin, Vector3 direction, float most, float perTick)
+    {
+        if (perTick <= 0f || moved == Vector3.Zero)
+        {
+            return DistanceTo(target, origin, direction);
+        }
+
+        var ticks = perTick > 0f ? (int)MathF.Ceiling(most / perTick) : 0;
+        for (var tick = 1; tick <= ticks; tick++)
+        {
+            // The target `tick` ticks further on, seen from the knife: the same as the knife that much further back.
+            var flown = (tick - 1) * perTick;
+            if (DistanceTo(target, origin + (direction * flown) - (moved * tick), direction) is { } distance && distance <= perTick)
+            {
+                return flown + distance;
+            }
+        }
+
+        return null;
     }
 
     private static bool IsInside(Vector3 point, CylinderBody body)

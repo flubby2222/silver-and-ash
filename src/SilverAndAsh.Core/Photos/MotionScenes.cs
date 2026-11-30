@@ -120,6 +120,7 @@ public static class MotionScenes
         ThrowingKnivesScenes.Across(),
         ThrowingKnivesScenes.StraightNear(),
         ThrowingKnivesScenes.AcrossNear(),
+        ThrowingKnivesScenes.AtRunningGhoul(),
         .. WeaponPictureScenes.Clips(),
     ];
 
