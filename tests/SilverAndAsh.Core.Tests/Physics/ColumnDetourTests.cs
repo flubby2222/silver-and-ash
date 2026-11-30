@@ -141,6 +141,10 @@ public class ColumnDetourTests
 
         Assert.Equal(-0.8f, heading.X, 0.001f);
         Assert.Equal(0.6f, heading.Y, 0.001f);
+
+        // ... and the new target is as far away as the old one (4 m), not 4 m times 4.
+        var around = ColumnDetour.Around(Hall, from, new Vector3(from.X + 2.4f, 0f, from.Z + 3.2f), Body);
+        Assert.Equal(4f, new Vector2(around.X - from.X, around.Z - from.Z).Length(), 0.001f);
     }
 
     [Theory]
