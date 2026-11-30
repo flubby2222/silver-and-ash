@@ -2,7 +2,7 @@
 
 Drittes Probestück des Effektdesigners (Rolle: #352). Eine Pistolenkugel schlägt an der Stirnwand eines Gangs ein: Funken, Steinsplitter, kurzer Staub, in drei Varianten. Die Szene ist bei allen dreien gleich und wird nicht beurteilt; es ändert sich nur der Effekt. Der Einschlag soll zum gewählten Pulverdampf (Mündungsfeuer #361, Variante C) passen, ohne ihn zu kopieren: gleiche Bausteine (flacher Blitz, Staub aus groben grauen Quadraten, wenige Funken), aber an der Wand, kleiner und mit Splittern.
 
-Status: Vorschlag, wartet auf das Urteil des Menschen. Nichts im Spiel, nichts unter `assets/`.
+Status: **angenommen.** Urteil des Menschen am 2026-11-30 (Rückfragefenster, Auswahl wörtlich): **„C Funkenschlag (Empfohlen)“**, ohne Anmerkung, ohne Nacharbeit. Damit drei Treffer in Folge für Effekte (#353, #361, #852). Einbau-Issue: #858. Nichts im Spiel, nichts unter `assets/` (das kommt mit #858).
 
 ## Dateien
 
