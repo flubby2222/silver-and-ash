@@ -27,7 +27,8 @@ public static class LongWeaponPose
         // The rifle is held 30 mm further back than the probe's posture a1 (grip z 0.125; the corrections of 6 mm and of
         // 21 mm were not enough): in a real course of play - jump, dash and turning, looking up or down, and a jerk of the
         // mouse that brings the trailing hands to their cap (issue #881) - the barrel's end reached 0.3028 m with the grip at
-        // 0.104; at 0.095 it stays within WeaponPose.Reach (LongWeaponRealMotionTests, FirstPersonReachTests).
+        // 0.104; at 0.095 it stays more than a millimetre within WeaponPose.Reach at any frame rate (0.2989 m;
+        // LongWeaponRealMotionTests, FirstPersonReachTests).
         // Provisional until the player's verdict in the playtest.
         // The kicks are the approved ones of the probe (round 4): the rifle 12 ticks without settling, the blunderbuss 30 ticks
         // swinging a little past rest. The muzzle is the middle of the foremost points of the gun part in its own space.

@@ -25,8 +25,12 @@ public sealed class HandsMotion
     // (per second - higher = stiffer). Also how far they lean against walking sideways or forward, per m/s.
     private const float TurnSwayPerRadian = 0.05f;
 
-    /// <summary>The most the hands trail behind when looking around (metres), however fast the view turns.</summary>
-    public const float MaxTurnSway = 0.025f;
+    /// <summary>
+    /// The most the hands trail behind when looking around (metres), however fast the view turns and at any frame rate. It
+    /// is what was drawn at most at 60 frames per second before the cap came last (0.025 m less one frame's catching up,
+    /// issue #881): the picture at 60 frames per second keeps its greatest trailing.
+    /// </summary>
+    public const float MaxTurnSway = 0.0226f;
 
     private const float SwayCatchUp = WeaponPose.WindUpCatchUp;
     private const float WalkSwayPerSpeed = 0.0016f;
@@ -188,10 +192,15 @@ public sealed class HandsMotion
         FullyCharged = charge.IsCharging && charge.Fraction >= 1f;
         Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
 
-        // Turning: the hands lag behind the view and then glide back to their place.
+        // Turning: the hands lag behind the view and then glide back to their place. First they catch up a part of the way,
+        // then they fall behind by this frame's turning, and the cap comes last: what is drawn never trails further than
+        // MaxTurnSway, at any frame rate (issue #881, review of PR 883 - with the cap before the catching up, the drawn
+        // trailing reached the cap less the catch-up of one frame, more the shorter the frame: 0.0226 m at 60 frames/s,
+        // 0.0244 m at 240).
         var yaw = player.View.YawRadians;
         var pitch = player.View.PitchRadians;
         TurnSwayCapped = false;
+        _turnSway -= _turnSway * catchUp;
         if (_lastYaw is { } lastYaw && _lastPitch is { } lastPitch)
         {
             var turned = new Vector2(
@@ -207,7 +216,6 @@ public sealed class HandsMotion
 
         _lastYaw = yaw;
         _lastPitch = pitch;
-        _turnSway -= _turnSway * catchUp;
 
         // Walking: the hands lean a little against the direction of movement (sideways and forward/back).
         var velocity = player.Velocity;

@@ -15,7 +15,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// tick, then one step), and after every tick the weapon and its sleeve are posed as the game draws them
 /// (<see cref="DrawnHands"/>). Guns are fired - not at all, again and again (the trigger pulled every other tick: shot after shot, and the reload when empty), and a
 /// single shot at every tick of the course in a run of its own -, melee weapons swung - not at all, a quick swing at every
-/// tick, and a charged swing. The farthest drawn point must stay below <see cref="WeaponPose.Reach"/> of the eyes; the worst
+/// tick, and a charged swing. The farthest drawn point must stay at least a millimetre below <see cref="WeaponPose.Reach"/> of the eyes; the worst
 /// case is printed, also when green.
 /// </summary>
 public class FirstPersonReachTests(ITestOutputHelper output)
@@ -23,6 +23,10 @@ public class FirstPersonReachTests(ITestOutputHelper output)
     // How long a shot or a swing is followed after it: the longest kick (the blunderbuss with its settling, half a second)
     // and the longest swing (the hunter's axe, a share of its cooldown) are over well within it.
     private const int Follow = 90;
+
+    // How far every weapon stays below the reach in the worst case found: real room, not a hair's breadth - a case the
+    // search has not hit may lie a little further out (review of PR 883).
+    private const float Clearance = 0.001f;
 
     private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
@@ -101,6 +105,89 @@ public class FirstPersonReachTests(ITestOutputHelper output)
         Report(kind, worst);
     }
 
+    // The jerk at several moments and pitches, and at every frame rate (review of PR 883): the game draws as many frames as
+    // the screen allows, the view turns in each of them and the hands step by the frame's time. The jerk starts at several
+    // ticks against the jump (tick 5) and the dash (tick 15), with several pitches of the view and in sixteen directions; the
+    // button (a shot or a quick swing) is pressed at every tick of the window before and into the jerk, where its kick or
+    // swing meets the hands at their cap, and not at all. All of it runs at one frame per tick (60 frames per second); the
+    // worst ways through it run again at 4 and at 16 frames per tick (240 and 960 frames per second) - running all of it
+    // that often would take minutes.
+    public static TheoryData<WeaponKind> AllWeapons =>
+        new(WeaponKind.Pistol, WeaponKind.StakeCrossbow, WeaponKind.ThrowingKnives, WeaponKind.Rifle, WeaponKind.Blunderbuss,
+            WeaponKind.SilverBlade, WeaponKind.Club, WeaponKind.HuntersAxe, WeaponKind.Whip);
+
+    private static readonly float[] JerkPitches = [0.2f, 0.4f, 0.7f];
+    private static readonly int[] JerkStarts = [20, 23, 26, 29];
+    private static readonly int[] FasterFrames = [4, 16];
+    private const int PressBefore = 14;
+    private const int PressInto = 3;
+    private const int WorstWaysAgain = 24;
+
+    [Theory]
+    [MemberData(nameof(AllWeapons))]
+    public void Every_drawn_point_stays_within_reach_through_a_jerk_at_any_moment_and_any_frame_rate(WeaponKind kind)
+    {
+        var drawn = new DrawnHands();
+        var press = Weapons.Info(kind).Hand == WeaponHand.Melee ? "quick swing" : "shot";
+        var ways = new List<(RealCourses.Course Course, int? At, Worst Worst)>();
+        foreach (var pitch in JerkPitches)
+        {
+            foreach (var from in JerkStarts)
+            {
+                foreach (var course in RealCourses.Jerks(pitch, from))
+                {
+                    var sway = new Sway();
+                    ways.Add((course, null, Way(kind, course, null, press, drawn, sway, 1)));
+                    for (var at = from - PressBefore; at <= from + PressInto; at++)
+                    {
+                        ways.Add((course, at, Way(kind, course, at, press, drawn, sway, 1)));
+                    }
+
+                    AssertReachedCap(kind, course, sway);
+                }
+            }
+        }
+
+        var worst = ways.Aggregate(Worst.None, (a, way) => a.Max(way.Worst));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{kind} at 1 frame per tick: farthest drawn point {worst.Value:0.0000} m ({worst.Where})"));
+        foreach (var frames in FasterFrames)
+        {
+            var faster = Worst.None;
+            foreach (var (course, at, _) in ways.OrderByDescending(way => way.Worst.Value).Take(WorstWaysAgain))
+            {
+                var sway = new Sway();
+                faster = faster.Max(Way(kind, course, at, press, drawn, sway, frames));
+                AssertReachedCap(kind, course, sway);
+            }
+
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{kind} at {frames} frames per tick: farthest drawn point {faster.Value:0.0000} m ({faster.Where})"));
+            worst = worst.Max(faster);
+        }
+
+        Report(kind, worst);
+    }
+
+    // One way through a jerk course: the button pressed at tick at, or not at all, at frames frames per tick.
+    private static Worst Way(WeaponKind kind, RealCourses.Course course, int? at, string press, DrawnHands drawn, Sway sway, int frames)
+    {
+        if (at is not { } tick)
+        {
+            var none = Drive(kind, course, $"no {press}", _ => false, 0, course.Length, drawn, sway, out var count, frames);
+            Assert.True(count == 0, $"{kind}, {course.Name}: {count} without pressing.");
+            return none with { Where = $"{course.Name}, {none.Where}" };
+        }
+
+        var pressed = Drive(kind, course, $"{press} at {tick}", t => t == tick, tick, Math.Max(course.Length, tick + 40), drawn, sway, out var once, frames);
+        Assert.True(once == 1, $"{kind}, {course.Name}, {press} at {tick}: {once}, expected 1.");
+        return pressed with { Where = $"{course.Name}, {pressed.Where}" };
+    }
+
+    // A course that must reach the cap of the trailing (the jerk) has to - not only in the arithmetic, also in what is drawn.
+    private static void AssertReachedCap(WeaponKind kind, RealCourses.Course course, Sway sway) =>
+        Assert.True(
+            !course.ReachesCap || (sway.CappedTicks > 0 && sway.Most >= HandsMotion.MaxTurnSway - 1e-6f),
+            string.Create(CultureInfo.InvariantCulture, $"{kind}, {course.Name}: the drawn hands never reached the cap of their trailing ({HandsMotion.MaxTurnSway} m), only {sway.Most:0.000000} m, capped in {sway.CappedTicks} frames."));
+
     // Prints the worst case of each way through one course and how far the hands trailed behind the turning view, and gives
     // the worst of them, named with the course. A course that must reach the cap of the trailing (the jerk) has to.
     private Worst Course(WeaponKind kind, RealCourses.Course course, Sway sway, params Worst[] ways)
@@ -109,9 +196,7 @@ public class FirstPersonReachTests(ITestOutputHelper output)
         output.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
             $"{kind} - {course.Name}: {string.Join("; ", each)}; trailing up to {sway.Most:0.0000} m, at the cap of {HandsMotion.MaxTurnSway} m in {sway.CappedTicks} ticks"));
-        Assert.True(
-            !course.ReachesCap || sway.CappedTicks > 0,
-            string.Create(CultureInfo.InvariantCulture, $"{kind}, {course.Name}: the hands never reached the cap of their trailing ({HandsMotion.MaxTurnSway} m), only {sway.Most:0.0000} m."));
+        AssertReachedCap(kind, course, sway);
         var worst = ways.Aggregate(Worst.None, (a, b) => a.Max(b));
         return worst with { Where = $"{course.Name}, {worst.Where}" };
     }
@@ -120,8 +205,8 @@ public class FirstPersonReachTests(ITestOutputHelper output)
     {
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{kind}: farthest drawn point {worst.Value:0.0000} m ({worst.Where}), reach {WeaponPose.Reach} m"));
         Assert.True(
-            worst.Value < WeaponPose.Reach,
-            string.Create(CultureInfo.InvariantCulture, $"{kind}: a drawn point lies {worst.Value:0.0000} m from the eyes ({worst.Where}), not below {WeaponPose.Reach} m."));
+            worst.Value <= WeaponPose.Reach - Clearance,
+            string.Create(CultureInfo.InvariantCulture, $"{kind}: a drawn point lies {worst.Value:0.0000} m from the eyes ({worst.Where}), not {Clearance * 1000f:0} mm below {WeaponPose.Reach} m."));
     }
 
     // A world with the weapon in the hand: a ranged weapon in the slot after the pistol (as in the clips), a melee weapon
@@ -143,13 +228,13 @@ public class FirstPersonReachTests(ITestOutputHelper output)
     }
 
     // Drives one course with the weapon's button pressed at the ticks pressed says (the trigger of a ranged weapon, the
-    // button of a melee weapon), as the game does it: the view turns, the world ticks, the hands get the tick's events and
-    // then one step. Measures every tick from measureFrom on (before it the run is the same as without the button) and
-    // counts the shots or swings.
-    private static Worst Drive(WeaponKind kind, RealCourses.Course course, string name, Func<int, bool> pressed, int measureFrom, int ticks, DrawnHands drawn, Sway sway, out int count)
+    // button of a melee weapon), as the game does it with frames frames per tick (1 = 60 frames per second): in each frame
+    // the view turns by its share of the tick's turning; in the first frame of a tick the world ticks and the hands get the
+    // tick's events; then the hands step by the frame's time. Measures every frame from tick measureFrom on (before it the
+    // run is the same as without the button) and counts the shots or swings.
+    private static Worst Drive(WeaponKind kind, RealCourses.Course course, string name, Func<int, bool> pressed, int measureFrom, int ticks, DrawnHands drawn, Sway sway, out int count, int frames = 1)
     {
         var world = WorldWith(kind);
-        var input = course.Input(world);
         var melee = Weapons.Info(kind).Hand == WeaponHand.Melee;
         var hands = new HandsMotion(world.Player.Id);
         var worst = new DrawnHands.Reach(0f, 0f);
@@ -157,34 +242,48 @@ public class FirstPersonReachTests(ITestOutputHelper output)
         count = 0;
         for (var tick = 0; tick < ticks; tick++)
         {
-            var walk = tick < course.Length ? input(tick) : PlayerInput.None;
-            world.Tick(melee ? walk with { Melee = pressed(tick) } : walk with { Shoot = pressed(tick) });
-            foreach (var gameEvent in world.Events)
+            var playing = tick < course.Length;
+            var look = playing ? course.Look(tick) / frames : Vector2.Zero;
+            for (var frame = 0; frame < frames; frame++)
             {
-                hands.OnEvent(gameEvent);
-                count += gameEvent switch
+                if (look != Vector2.Zero)
                 {
-                    MeleeSwung when melee => 1,
-                    ShotFired when !melee => 1,
-                    _ => 0,
-                };
-            }
+                    world.Player.Look(PlayerInput.None with { Look = look });
+                }
 
-            hands.Step(SimulationClock.SecondsPerTick, world.Player);
-            sway.Saw(hands);
-            if (tick >= measureFrom)
-            {
-                var reach = melee ? drawn.Melee(hands) : drawn.Ranged(hands);
-                if (reach.Farthest > worst.Farthest)
+                if (frame == 0)
                 {
-                    worst = reach;
-                    worstTick = tick;
+                    var walk = playing ? course.Input(tick) : PlayerInput.None;
+                    world.Tick(melee ? walk with { Melee = pressed(tick) } : walk with { Shoot = pressed(tick) });
+                    foreach (var gameEvent in world.Events)
+                    {
+                        hands.OnEvent(gameEvent);
+                        count += gameEvent switch
+                        {
+                            MeleeSwung when melee => 1,
+                            ShotFired when !melee => 1,
+                            _ => 0,
+                        };
+                    }
+                }
+
+                hands.Step(SimulationClock.SecondsPerTick / frames, world.Player);
+                sway.Saw(hands);
+                if (tick >= measureFrom)
+                {
+                    var reach = melee ? drawn.Melee(hands) : drawn.Ranged(hands);
+                    if (reach.Farthest > worst.Farthest)
+                    {
+                        worst = reach;
+                        worstTick = tick;
+                    }
                 }
             }
         }
 
         var part = worst.Weapon >= worst.Sleeve ? "weapon" : "sleeve";
-        return new(worst.Farthest, string.Create(CultureInfo.InvariantCulture, $"{name}, tick {worstTick}, {part}"));
+        var at = frames == 1 ? "" : string.Create(CultureInfo.InvariantCulture, $", {frames} frames per tick");
+        return new(worst.Farthest, string.Create(CultureInfo.InvariantCulture, $"{name}, tick {worstTick}, {part}{at}"));
     }
 
     // How far the hands trailed behind the turning view in the runs of one course, and in how many ticks the trailing hit

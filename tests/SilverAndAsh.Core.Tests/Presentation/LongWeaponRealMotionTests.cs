@@ -42,7 +42,7 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
         foreach (var course in RealCourses.All())
         {
             var world = WorldWith(kind);
-            var worst = Drive(kind, course.Name, world, course.Input(world), course.Length);
+            var worst = Drive(kind, course.Name, world, course.Played(world), course.Length);
             if (worst >= WeaponPose.Reach)
             {
                 tooFar.Add($"{course.Name}: {worst:0.0000} m");
@@ -65,7 +65,7 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
             foreach (var shotTick in (int[])[12, 20, 35])
             {
                 var world = WorldWith(kind);
-                var walk = course.Input(world);
+                var walk = course.Played(world);
                 var shots = 0;
                 var worst = Drive(kind, $"{course.Name}, shot at {shotTick}", world, tick => walk(tick) with { Shoot = tick == shotTick }, course.Length, () => shots++);
                 Assert.True(shots == 1, $"{kind}, {course.Name}, shot at {shotTick}: {shots} shots were fired, expected 1.");

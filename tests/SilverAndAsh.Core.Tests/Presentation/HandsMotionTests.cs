@@ -119,4 +119,28 @@ public class HandsMotionTests
         Assert.True(hands.TurnSwayCapped);
         Assert.InRange(hands.TurnSway, 0.5f * HandsMotion.MaxTurnSway, HandsMotion.MaxTurnSway);
     }
+
+    // The game draws as many frames as the screen allows (no frame limit): the hands step by each frame's time. However
+    // many frames there are, a jerk of the mouse (0.15 radians per tick for six ticks, spread evenly over the frames) makes
+    // the hands trail exactly as far as the cap, no less and no more (review of PR 883: with the cap before the catching up,
+    // 0.0226 m at 60 frames per second, 0.0244 m at 240).
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(16)]
+    public void At_every_frame_rate_a_jerk_makes_the_hands_trail_exactly_as_far_as_the_cap(int framesPerTick)
+    {
+        var (world, hands) = RifleInHand();
+        var jerk = new Vector2(0.15f, -0.15f) / ControlSettings.MouseSensitivity / framesPerTick;
+        var most = 0f;
+        for (var frame = 0; frame < 6 * framesPerTick; frame++)
+        {
+            world.Player.Look(PlayerInput.None with { Look = jerk });
+            hands.Step(Frame / framesPerTick, world.Player);
+            most = MathF.Max(most, hands.TurnSway);
+        }
+
+        Assert.True(hands.TurnSwayCapped, $"{framesPerTick} frame(s) per tick: the jerk should hold the hands at their cap.");
+        Assert.Equal(HandsMotion.MaxTurnSway, most, 1e-6f);
+    }
 }
