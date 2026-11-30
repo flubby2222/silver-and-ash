@@ -18,6 +18,7 @@ internal sealed class LevelShader : IDisposable
     private readonly int _patternLocation;
     private readonly int _patternOnlyLocation;
     private readonly int _muzzleLightLocation;
+    private Vector4 _muzzleLight = Vector4.Zero;
 
     public LevelShader(string shaderDirectory)
     {
@@ -83,9 +84,22 @@ internal sealed class LevelShader : IDisposable
     /// <paramref name="position"/> gets <paramref name="strength"/> (0..1, 0 = no light) of its own colour in warm gold, falling
     /// off in coarse steps. Set it once per frame before the world is drawn, 0 when nothing was fired.
     /// </summary>
-    public void SetMuzzleLight(Vector3 position, float strength) =>
-        Raylib.SetShaderValue(
-            Shader, _muzzleLightLocation, new Vector4(position, Math.Max(0f, strength)), ShaderUniformDataType.Vec4);
+    public void SetMuzzleLight(Vector3 position, float strength)
+    {
+        _muzzleLight = new Vector4(position, Math.Max(0f, strength));
+        Raylib.SetShaderValue(Shader, _muzzleLightLocation, _muzzleLight, ShaderUniformDataType.Vec4);
+    }
+
+    /// <summary>
+    /// Switches the light of the shot off for what is drawn next (the muzzle blast itself must show its palette colour, not
+    /// be lit by its own light); <see cref="ResumeMuzzleLight"/> brings it back. Flush the draw batch before and after.
+    /// </summary>
+    public void SuspendMuzzleLight() =>
+        Raylib.SetShaderValue(Shader, _muzzleLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
+
+    /// <summary>Brings back the light set by <see cref="SetMuzzleLight"/> after <see cref="SuspendMuzzleLight"/>.</summary>
+    public void ResumeMuzzleLight() =>
+        Raylib.SetShaderValue(Shader, _muzzleLightLocation, _muzzleLight, ShaderUniformDataType.Vec4);
 
     /// <summary>
     /// Starts drawing figures (boxes from <see cref="ShadedBox"/>) with lantern light and fog, like the level.

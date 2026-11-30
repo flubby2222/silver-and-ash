@@ -51,6 +51,7 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 | `bat-screech` | eine Fledermaus beim Kreischen, der Ankündigung des Sturzflugs (Hälfte der Kreischzeit) |
 | `bat-dive` | eine Fledermaus im Sturzflug auf den Spieler |
 | `pistol-recoil` | die Pistole gleich nach dem Schuss: hochgerissen, Hahn gefallen, Mündungsfeuer |
+| `pistol-recoil-consecrated` | die Pistole gleich nach einem geweihten Schuss: das Mündungsfeuer in blassen, kalten Farben (Smoke-Test prüft die Palettenfarben, #853) |
 | `blade-charged` | die Silberklinge voll aufgeladen: zurückgezogen und zitternd |
 | `blade-swing-half` | ein schneller Klingenhieb halb ausgeholt: der Unterarm dreht sich zur Schulter (#265) |
 | `blade-swing-full` | ein schneller Klingenhieb auf dem Höhepunkt: der Unterarm dreht sich zur Schulter (#265) |

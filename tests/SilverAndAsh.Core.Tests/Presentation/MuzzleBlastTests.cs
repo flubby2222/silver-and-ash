@@ -155,9 +155,12 @@ public class MuzzleBlastTests
     [Fact]
     public void Fresh_smoke_takes_the_flashs_gold_by_turns_and_then_greys_with_age()
     {
-        // Tick 0..2 and younger than a fifth of its life: gold - square 8 (even) the dark step, square 7 (odd) the light one.
+        // In the flash ticks 0..2, however young or old: gold - square 8 (even) the dark step, square 7 (odd) the light one.
         Assert.Equal(BlastShade.FreshSmokeDark, MuzzleBlast.Puff(8, 0)!.Value.Shade);
         Assert.Equal(BlastShade.FreshSmokeLight, MuzzleBlast.Puff(7, 1)!.Value.Shade);
+        Assert.Equal(BlastShade.FreshSmokeDark, MuzzleBlast.Puff(8, 2)!.Value.Shade);    // the last flash tick is still gold
+        Assert.Equal(BlastShade.FreshSmokeLight, MuzzleBlast.Puff(7, 2)!.Value.Shade);
+        Assert.Equal(BlastShade.SmokeYoung, MuzzleBlast.Puff(8, 3)!.Value.Shade);        // the first tick after it is grey
 
         // From tick 3 on it is grey even when young; the steps follow the age: 0.03 young, 0.44 middle, 0.5 middle, 0.97 last.
         Assert.Equal(BlastShade.SmokeYoung, MuzzleBlast.Puff(0, 5)!.Value.Shade);
@@ -179,6 +182,7 @@ public class MuzzleBlastTests
         Assert.Equal(((byte)168, (byte)181, (byte)199), MuzzleBlast.Colour(BlastShade.FlashOuter, consecrated: true));     // Stoff 7
         Assert.Equal(((byte)198, (byte)205, (byte)210), MuzzleBlast.Colour(BlastShade.FlashInner, consecrated: true));     // Eisen 7
         Assert.Equal(((byte)126, (byte)145, (byte)178), MuzzleBlast.Colour(BlastShade.FreshSmokeDark, consecrated: true)); // Stoff 6
+        Assert.Equal(((byte)163, (byte)175, (byte)187), MuzzleBlast.Colour(BlastShade.FreshSmokeLight, consecrated: true)); // Eisen 6
 
         // The grey smoke is the same for both.
         Assert.Equal(MuzzleBlast.Colour(BlastShade.SmokeOld, false), MuzzleBlast.Colour(BlastShade.SmokeOld, true));

@@ -547,7 +547,9 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             forward.X, forward.Y, forward.Z, 0f,
             0f, 0f, 0f, 1f);
 
+        // The blast is the source of the light, so it must not be lit by it: its colours are the palette's own.
         Rlgl.DrawRenderBatchActive();
+        shader?.SuspendMuzzleLight();
         Rlgl.DisableDepthTest();
         Span<BlastSquare> squares = stackalloc BlastSquare[MuzzleBlast.PuffCount];
         var count = MuzzleBlast.Puffs(_blast.Tick, squares);
@@ -578,6 +580,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         }
 
         Rlgl.DrawRenderBatchActive();
+        shader?.ResumeMuzzleLight();
         Rlgl.EnableDepthTest();
     }
 

@@ -77,6 +77,7 @@ ghoul-chilled-and-stunned-4m | ticks 1 menu None ----- | A ghoul 4 m away, chill
 ghouls-chilled-burning | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled, the other just set alight: frost next to the burning shimmer (issue #775).
 ghouls-chilled-marked | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled, the other just marked: frost next to the violet shimmer (issue #775).
 pistol-recoil | ticks 2 menu None ---I- | The pistol right after a shot: kicked up, hammer down, muzzle flash (issue #249).
+pistol-recoil-consecrated | ticks 2 menu None ---I- | The pistol right after a consecrated shot: the muzzle flash in its pale cold colours (issue #853).
 bullet-impact-wall | ticks 2 menu None ---I- | A pistol shot into the wall 3 m away, 2 ticks later: the spark of the impact still shows (issue #609).
 blade-charged | ticks 600 menu None ---IS | The silver blade fully charged, drawn back and trembling (issue #249).
 blade-swing-half | ticks 3 menu None ---I- | A quick blade swing halfway away: the forearm turns towards the shoulder (issue #265).

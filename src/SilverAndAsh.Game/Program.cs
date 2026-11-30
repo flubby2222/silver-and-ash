@@ -997,7 +997,7 @@ static void RunGame(
                     var screenPixels = ImagePixels.Rgba(screen);
                     Raylib.UnloadImage(screen);
                     Raylib.EndDrawing();
-                    return new SmokeOutcome(scene.Name, SmokeCheck.Judge(picture.Pixels(), screenPixels));
+                    return new SmokeOutcome(scene.Name, SmokeCheck.JudgeScene(scene.Name, picture.Pixels(), screenPixels));
                 }
                 catch (Exception exception)
                 {

@@ -69,10 +69,13 @@ public static class MuzzleBlast
     /// </summary>
     public const float PixelMetres = 0.001358f;
 
-    /// <summary>How far in front of the muzzle the flash cone starts, and the centre of the light: 2 and 30 probe pixels.</summary>
+    /// <summary>How far in front of the muzzle the flash cone starts: 2 probe pixels. (The centre of the light sits at the muzzle itself.)</summary>
     public const float ConeStart = 2f * PixelMetres;
 
-    /// <summary>The world distance, in metres, at which the light of the muzzle has died away.</summary>
+    /// <summary>
+    /// The world distance, in metres, at which the light of the muzzle has died away. My provisional choice (issue #853): the
+    /// probe is a flat picture without a world, so the probe gives no reach; the human judges it in the game.
+    /// </summary>
     public const float LightReach = 2.5f;
 
     /// <summary>The steps the light falls in: the fall-off is rounded to eighths, so it shows as coarse rings, as in the probe.</summary>

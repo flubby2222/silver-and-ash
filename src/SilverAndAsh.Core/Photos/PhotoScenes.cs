@@ -264,6 +264,17 @@ public static class PhotoScenes
                 Ticks = 2,
                 Input = tick => PlayerInput.None with { Shoot = tick == 0 },
             }),
+        new("pistol-recoil-consecrated", "The pistol right after a consecrated shot: the muzzle flash in its pale cold colours (issue #853).",
+            studio =>
+            {
+                var world = studio.Arena('G', 10);
+                world.Player.Consecrate(60f);
+                return new PhotoSetup(world)
+                {
+                    Ticks = 2,
+                    Input = tick => PlayerInput.None with { Shoot = tick == 0 },
+                };
+            }),
         new("bullet-impact-wall", "A pistol shot into the wall 3 m away, 2 ticks later: the spark of the impact still shows (issue #609).",
             studio => new PhotoSetup(TurnedToBackWall(studio.Arena('D', 2)))
             {
