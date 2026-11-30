@@ -55,6 +55,41 @@ public class BalanceReportTests
     }
 
     [Fact]
+    public void Variants_count_as_chance_of_the_level_times_ghouls_and_raise_the_keys_and_health()
+    {
+        var variants = new VariantsBalance
+        {
+            Ghoul = Balance.Default.Variants.Ghoul with { FirstLevel = 0, Chance = 0.5f, MaxChance = 0.5f, HealthFactor = 3f, KeyChance = 1f },
+        };
+        var balance = Balance.Default with
+        {
+            Variants = variants,
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f },
+        };
+        var level = Catacombs.Build(4, balance);
+        var ghouls = level.Level.GhoulPositions.Count;
+        var plain = BalanceReport.Measure(level, balance with { Variants = new VariantsBalance() }, 0);
+
+        var figures = BalanceReport.Measure(level, balance, 0);
+
+        Assert.Equal(ghouls * 0.5, Value(figures, BalanceReport.Enemies, "Ghoul variants (expected)"), 6);
+        Assert.Equal(ghouls * 0.5, Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
+        Assert.Equal(0, Value(plain, BalanceReport.Enemies, "Ghoul variants (expected)"));
+        Assert.Equal(
+            Value(plain, BalanceReport.Enemies, "Enemy health (with Gorm)") + (ghouls * 0.5 * 2 * Balance.Default.Ghoul.MaxHealth),
+            Value(figures, BalanceReport.Enemies, "Enemy health (with Gorm)"), 6);
+    }
+
+    [Fact]
+    public void The_first_level_has_no_expected_variants_with_the_standard_values()
+    {
+        var level = Catacombs.Build(4, Balance.Default);
+
+        Assert.Equal(0, Value(BalanceReport.Measure(level, Balance.Default, 0), BalanceReport.Enemies, "Ghoul variants (expected)"));
+        Assert.True(Value(BalanceReport.Measure(level, Balance.Default, 3), BalanceReport.Enemies, "Ghoul variants (expected)") > 0);
+    }
+
+    [Fact]
     public void Healing_is_the_vials_times_what_one_heals()
     {
         var level = Catacombs.Build(9, Balance.Default);
