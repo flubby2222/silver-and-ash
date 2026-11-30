@@ -709,12 +709,25 @@ public class BalanceFileTests
     [InlineData("healthFactor")]
     [InlineData("damageFactor")]
     [InlineData("sizeFactor")]
+    [InlineData("bodyFactor")]
+    [InlineData("reachFactor")]
     public void A_variant_factor_of_zero_or_less_falls_back_to_its_standard(string name)
     {
         var result = BalanceFile.Parse("{ \"variants\": { \"ghoul\": { \"" + name + "\": 0 } } }");
 
         Assert.Equal(Balance.Default.Variants, result.Balance.Variants);
         Assert.Contains(result.Warnings, w => w.Contains("variants.ghoul." + name));
+    }
+
+    [Fact]
+    public void A_variant_body_wider_than_the_widest_figure_falls_back_to_its_standard()
+    {
+        var tooWide = (BodySizes.Gorm.Radius / BodySizes.Ghoul.Radius) + 0.5f;
+
+        var result = BalanceFile.Parse("{ \"variants\": { \"ghoul\": { \"bodyFactor\": " + tooWide.ToString(System.Globalization.CultureInfo.InvariantCulture) + " } } }");
+
+        Assert.Equal(Balance.Default.Variants.Ghoul.BodyFactor, result.Balance.Variants.Ghoul.BodyFactor);
+        Assert.Contains(result.Warnings, w => w.Contains("variants.ghoul.bodyFactor"));
     }
 
     [Fact]

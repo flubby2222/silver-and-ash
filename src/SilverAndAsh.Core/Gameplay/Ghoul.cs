@@ -37,6 +37,9 @@ public sealed class Ghoul : IEnemy
     private readonly int _experience;
     private readonly VariantBalance? _variant;
     private readonly int _attackDamage;
+    private readonly float _body;          // how much bigger its bodies are than the ordinary ghoul's: 1, or the variant's BodyFactor
+    private readonly float _attackReach;   // metres: GhoulBalance.AttackReach, times the variant's ReachFactor
+    private readonly float _hitReach;      // metres: GhoulBalance.HitReach, times the variant's ReachFactor
 
     private int _corpseTicksLeft;
     private int _stateTicksLeft;
@@ -64,10 +67,13 @@ public sealed class Ghoul : IEnemy
         _windUpTicks = SimulationClock.SecondsToTicks(_ghoul.WindUpTime);
         _recoverTicks = SimulationClock.SecondsToTicks(_ghoul.RecoverTime);
         _attackCosine = MathF.Cos(_ghoul.AttackHalfAngle * MathF.PI / 180f);
-        _steering = new EnemySteering(
-            BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, balance.Player.Gravity,
-            SimulationClock.SecondsToTicks(_ghoul.RepathTime));
         _variant = isVariant ? balance.Variants.Ghoul : null;
+        _body = _variant?.BodyFactor ?? 1f;
+        _attackReach = _ghoul.AttackReach * (_variant?.ReachFactor ?? 1f);
+        _hitReach = _ghoul.HitReach * (_variant?.ReachFactor ?? 1f);
+        _steering = new EnemySteering(
+            BodySizes.Ghoul.Radius * _body, BodySizes.Ghoul.Height * _body, balance.Player.Gravity,
+            SimulationClock.SecondsToTicks(_ghoul.RepathTime));
         MaxHealth = _variant is null ? _ghoul.MaxHealth : EnemyVariants.Scaled(_ghoul.MaxHealth, _variant.HealthFactor);
         _attackDamage = _variant is null ? _ghoul.AttackDamage : EnemyVariants.Scaled(_ghoul.AttackDamage, _variant.DamageFactor);
         KeyChance = _variant?.KeyChance ?? balance.Keys.EnemyChance;
@@ -111,7 +117,8 @@ public sealed class Ghoul : IEnemy
 
     /// <summary>
     /// How much bigger than the ordinary ghoul it is drawn: 1 for the ordinary one, <see cref="VariantBalance.SizeFactor"/>
-    /// for the variant. Only the picture grows - its hit body stays as it is (issue #851).
+    /// for the variant. Its bodies and its reach grow with it (<see cref="VariantBalance.BodyFactor"/>,
+    /// <see cref="VariantBalance.ReachFactor"/>, issue #851).
     /// </summary>
     public float SizeScale => _variant?.SizeFactor ?? 1f;
 
@@ -155,7 +162,7 @@ public sealed class Ghoul : IEnemy
     void IEnemy.HideAt(Level level, Vector3 floor)
     {
         PlaceAt(floor);
-        Emergence.Hide(new Vector3(0f, -BodySizes.Ghoul.Height, 0f));
+        Emergence.Hide(new Vector3(0f, -BodySizes.Ghoul.Height * _body, 0f));
     }
 
     void IEnemy.Emerge(int ticks) => Emergence.Start(ticks);
@@ -170,7 +177,7 @@ public sealed class Ghoul : IEnemy
 
     public bool IsHittable => !IsDead && Emergence.IsPresent;
 
-    public CylinderBody Body => new(Position, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height);
+    public CylinderBody Body => new(Position, BodySizes.Ghoul.Radius * _body, BodySizes.Ghoul.Height * _body);
 
     /// <summary>
     /// What a shot hits (issue #433): the torso, a little in front of its feet, and the head in front of that - the
@@ -178,11 +185,11 @@ public sealed class Ghoul : IEnemy
     /// </summary>
     public IReadOnlyList<CylinderBody> ShotBodies =>
     [
-        new(Position + Facing * BodySizes.Ghoul.TorsoForward, BodySizes.Ghoul.TorsoRadius, BodySizes.Ghoul.TorsoHeight),
+        new(Position + Facing * (BodySizes.Ghoul.TorsoForward * _body), BodySizes.Ghoul.TorsoRadius * _body, BodySizes.Ghoul.TorsoHeight * _body),
         new(
-            Position + Facing * BodySizes.Ghoul.HeadForward + new Vector3(0f, BodySizes.Ghoul.HeadTop - BodySizes.Ghoul.HeadHeight, 0f),
-            BodySizes.Ghoul.HeadRadius,
-            BodySizes.Ghoul.HeadHeight),
+            Position + Facing * (BodySizes.Ghoul.HeadForward * _body) + new Vector3(0f, (BodySizes.Ghoul.HeadTop - BodySizes.Ghoul.HeadHeight) * _body, 0f),
+            BodySizes.Ghoul.HeadRadius * _body,
+            BodySizes.Ghoul.HeadHeight * _body),
     ];
 
     /// <summary>
@@ -191,11 +198,11 @@ public sealed class Ghoul : IEnemy
     /// </summary>
     public HitZone ZoneAt(Vector3 point)
     {
-        var high = point.Y >= Position.Y + BodySizes.Ghoul.HeadTop - BodySizes.Ghoul.HeadHeight;
+        var high = point.Y >= Position.Y + ((BodySizes.Ghoul.HeadTop - BodySizes.Ghoul.HeadHeight) * _body);
         var flatOffset = (point - Position) with { Y = 0f };
         var forward = Vector3.Dot(flatOffset, Facing);
         var side = MathF.Abs(Vector3.Dot(flatOffset, new Vector3(Facing.Z, 0f, -Facing.X)));
-        var onHead = forward >= BodySizes.Ghoul.HeadFrontStart && side <= BodySizes.Ghoul.HeadWidth / 2f;
+        var onHead = forward >= BodySizes.Ghoul.HeadFrontStart * _body && side <= BodySizes.Ghoul.HeadWidth * _body / 2f;
         return high && onHead ? HitZone.Head : HitZone.Body;
     }
 
@@ -349,14 +356,14 @@ public sealed class Ghoul : IEnemy
     /// </summary>
     private bool CanSee(Level level, Player player) =>
         EnemySteering.CanSee(
-            level, Position, Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight, 0f), player, _ghoul.SightRange,
+            level, Position, Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight * _body, 0f), player, _ghoul.SightRange,
             SightMeasure.AlongTheFloor);
 
     /// <summary>Close enough to start a blow.</summary>
-    private bool InReach(Player player) => IsWithin(player, _ghoul.AttackReach);
+    private bool InReach(Player player) => IsWithin(player, _attackReach);
 
     /// <summary>Close enough to be hit by the blow - a bit farther than where it starts.</summary>
-    private bool InHitReach(Player player) => IsWithin(player, _ghoul.HitReach);
+    private bool InHitReach(Player player) => IsWithin(player, _hitReach);
 
     /// <summary>
     /// The blow lands on <paramref name="player"/>: in hit reach, in front - and nothing (wall, column, closed door) in
@@ -367,7 +374,7 @@ public sealed class Ghoul : IEnemy
 
     private bool IsWithin(Player player, float reach) =>
         EnemySteering.FlatDistance(Position, player.Position) <= reach
-        && MathF.Abs(player.Position.Y - Position.Y) < BodySizes.Ghoul.Height;
+        && MathF.Abs(player.Position.Y - Position.Y) < BodySizes.Ghoul.Height * _body;
 
     private bool InFront(Player player)
     {
@@ -392,7 +399,7 @@ public sealed class Ghoul : IEnemy
             return;
         }
 
-        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.Ghoul.Radius));
+        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.Ghoul.Radius * _body));
         Move(level, Facing * (_ghoul.Speed * GraveChill.Pace(Status, _chill)), obstacles);
     }
 
