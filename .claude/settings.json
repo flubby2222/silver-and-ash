@@ -31,6 +31,23 @@
       "PowerShell(gh repo delete*)",
       "PowerShell(gh release delete*)",
 
+      "Bash(pip install*)",
+      "Bash(pip download*)",
+      "Bash(pip3 install*)",
+      "Bash(pip3 download*)",
+      "Bash(python -m pip install*)",
+      "Bash(python -m pip download*)",
+      "Bash(py -m pip install*)",
+      "Bash(py -m pip download*)",
+      "PowerShell(pip install*)",
+      "PowerShell(pip download*)",
+      "PowerShell(pip3 install*)",
+      "PowerShell(pip3 download*)",
+      "PowerShell(python -m pip install*)",
+      "PowerShell(python -m pip download*)",
+      "PowerShell(py -m pip install*)",
+      "PowerShell(py -m pip download*)",
+
       "mcp__ccd_pr__set_auto_merge"
     ],
     "ask": [
