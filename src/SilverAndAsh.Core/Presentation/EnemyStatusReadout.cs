@@ -47,6 +47,11 @@ public sealed record EnemyStatusReadout(int EnemyId, Vector3 Feet, float Height,
     public IReadOnlyList<FrostCore> Cores { get; init; } = [];
 
     /// <summary>
+    /// Where the flames of Cleansing Flame stand on its body (issue #889, <see cref="FlamePlacement"/>); none without that effect.
+    /// </summary>
+    public IReadOnlyList<FlameSpot> FlameSpots { get; init; } = [];
+
+    /// <summary>
     /// The disc of frost laid onto the floors below it (issue #785, <see cref="FrostDisc"/>); null without Grave Chill.
     /// </summary>
     public FrostDisc? Disc { get; init; }
@@ -97,11 +102,13 @@ public sealed record EnemyStatusReadout(int EnemyId, Vector3 Feet, float Height,
             var top = head.Position.Y + head.Height - body.Position.Y;
             var floor = FrostDisc.FloorBelow(world.Level, body);
             var frost = lines.Any(line => line.Form == StatusForm.Frost);
+            var flame = lines.Any(line => line.Form == StatusForm.Flame);
             readouts.Add(new EnemyStatusReadout(enemy.Id, enemy.ShownPosition, top, body.Radius, lines)
             {
                 Floor = floor,
                 HeadOffset = (head.Position - body.Position) with { Y = 0f },
-                TimerLift = StunLook.TimerLiftFor(lines, body.Radius),
+                TimerLift = MathF.Max(StunLook.TimerLiftFor(lines, body.Radius), FlameLook.TimerLiftFor(lines, body.Radius)),
+                FlameSpots = flame ? FlamePlacement.Of(enemy) : [],
                 Cores = FrostCore.Of(enemy),
                 Disc = frost ? FrostDisc.Of(world.Level, enemy.ShownPosition, FrostLook.DiscRadiusFor(body.Radius), floor) : null,
             });

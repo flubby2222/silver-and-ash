@@ -63,7 +63,11 @@ ghoul-strong-windup | ticks 600 menu None ----S | The stronger ghoul drawing bac
 ghoul-strong-strike | ticks 900 menu None ----S | The stronger ghoul in the tick its blow lands, 4 m away (issue #851).
 ghoul-marked-4m | ticks 1 menu None ----- | A marked ghoul 4 m away, just marked: the shimmer round it, its time left above its head (issue #506).
 ghoul-marked-late | ticks 600 menu None ----S | A marked ghoul coming closer, 0.4 s of its mark left (issue #506).
-ghoul-burning-4m | ticks 1 menu None ----- | A ghoul 4 m away, just set alight by a Cleansing Flame: the white-gold shimmer round it, its time left above its head (issue #507).
+ghoul-burning-4m | ticks 1 menu None ----- | A ghoul 4 m away, just set alight by a Cleansing Flame: sixteen small brass flames on its head, shoulders, arms and hands, its body tinted brass, its time left above its head (issues #507, #889).
+ghoul-burning-8m | ticks 1 menu None ----- | A burning ghoul 8 m away: do the flames still tell at this distance? (issue #889)
+ghoul-burning-10m | ticks 1 menu None ----- | A burning ghoul 10 m away: from here on the brass tint carries most of the fire (issue #889).
+ghoul-burn-ended | ticks 600 menu None ----S | The same ghoul the tick its fire has run out: no flames and no tint left (issue #889).
+ghouls-chilled-stunned-burning-8m | ticks 1 menu None ----- | Three ghouls side by side 8 m away, the one on the right just chilled, the middle one just stunned, the one on the left just set alight: frost, sparks and flames told apart at a distance (issue #889).
 ghoul-chilled-4m | ticks 1 menu None ----- | A ghoul 4 m away, just chilled by a Grave Chill: the frost - its body tinted cold, rime flecks on it, a disc of rime on the floor - and its time left above its head (issues #508, #775).
 ghoul-chilled-10m | ticks 1 menu None ----- | A chilled ghoul 10 m away: can the frost still be told at a distance? (issue #775)
 ghoul-chilled-late | ticks 600 menu None ----S | A chilled ghoul coming closer, 0.1 s of its chill left: the frost looks the same to its last tick (issue #775).
@@ -100,12 +104,15 @@ showroom-axe | ticks 1 menu None ----- | The hunter's axe in hand before the Hun
 bat-4m | ticks 1 menu None ----- | A bat 4 m away in a bare hall.
 bat-10m | ticks 1 menu None ----- | A bat 10 m away in a bare hall.
 bat-chilled-4m | ticks 1 menu None ----- | A bat 4 m away, just chilled by a Grave Chill: its body tinted cold, rime flecks on it, the disc of rime on the floor below it (issue #775).
+bat-burning-4m | ticks 1 menu None ----- | A bat 4 m away in the air, just set alight by a Cleansing Flame: brass flames along its wings and body, its body tinted brass (issue #889).
+bat-burning-8m | ticks 1 menu None ----- | A burning bat 8 m away (issue #889).
 bat-stunned-4m | ticks 1 menu None ----- | A bat 4 m away in the air, just stunned: three sparks circling above it, its time left above them (issue #778).
 bat-screech | ticks 1200 menu None ----S | A bat screeching, the warning before its dive, halfway through (issue #249).
 bat-dive | ticks 1200 menu None ----S | A bat diving at the player, within 4 m of its feet (issue #249).
 gorm | ticks 1 menu None ----- | Gorm, the Chained, 6 m away in his boss room.
 gorm-chilled | ticks 1 menu None ----- | Gorm 8 m away, just chilled by a Grave Chill: his body tinted cold, rime flecks on him, the disc of rime at his feet; in a hall as high as his boss room (issue #775).
 gorm-chilled-step | ticks 1 menu None ----- | Chilled Gorm 8 m away on the edge of a step of 0.25 m, his middle out over the lower floor: his disc of rime lies on both floors, cut at the edge; in a hall as high as his boss room (issue #785).
+gorm-burning | ticks 1 menu None ----- | Gorm 8 m away, just set alight by a Cleansing Flame: brass flames on his head, shoulders, arms and legs, his body tinted brass; in a hall as high as his boss room (issue #889).
 gorm-stunned | ticks 1 menu None ----- | Gorm 8 m away, just stunned - he staggers for a moment: three sparks circling above his head; in a hall as high as his boss room (issue #778).
 gorm-stunned-windup | ticks 3000 menu None ----S | Gorm stunned while he whirls his chain above his head, the warning before the swing, which goes on: the sparks above his head next to the chain; in a hall as high as his boss room (issue #778).
 gorm-swing-windup | ticks 3000 menu None ----S | Gorm whirling his chain above his head, the warning before the swing, the chain out to his right; in a hall as high as his boss room (issues #249, #254).
