@@ -24,13 +24,15 @@ public static class LongWeaponPose
 
     private static readonly FrozenDictionary<WeaponKind, LongWeaponHold> Table = new Dictionary<WeaponKind, LongWeaponHold>
     {
-        // The rifle is held 21 mm further back than the probe's posture a1 (grip z 0.125; the first correction of 6 mm was
-        // not enough): in a real course of play - jump, dash and turning, looking up or down - the barrel's end reached
-        // 0.305 m, with the grip at 0.104 it stays below 0.298 m, within WeaponPose.Reach (LongWeaponRealMotionTests).
+        // The rifle is held 30 mm further back than the probe's posture a1 (grip z 0.125; the corrections of 6 mm and of
+        // 21 mm were not enough): in a real course of play - jump, dash and turning, looking up or down, and a jerk of the
+        // mouse that brings the trailing hands to their cap (issue #881) - the barrel's end reached 0.3028 m with the grip at
+        // 0.104; at 0.095 it stays more than a millimetre within WeaponPose.Reach at any frame rate (0.2989 m;
+        // LongWeaponRealMotionTests, FirstPersonReachTests).
         // Provisional until the player's verdict in the playtest.
         // The kicks are the approved ones of the probe (round 4): the rifle 12 ticks without settling, the blunderbuss 30 ticks
         // swinging a little past rest. The muzzle is the middle of the foremost points of the gun part in its own space.
-        [WeaponKind.Rifle] = new("rifle.glb", new(0f, -0.075f, 0.065f), new(0.105f, -0.050f, 0.104f), 12f, 4f,
+        [WeaponKind.Rifle] = new("rifle.glb", new(0f, -0.075f, 0.065f), new(0.105f, -0.050f, 0.095f), 12f, 4f,
             new(0f, 0.0297f, 0.3906f), new(12, 0f, new(0f, 0.006f, -0.045f), 5f)),
         [WeaponKind.Blunderbuss] = new("blunderbuss.glb", new(0f, -0.075f, 0.035f), new(0.100f, -0.055f, 0.170f), 12f, 4f,
             new(0f, 0.0607f, 0.2844f), new(30, 2.2f, new(0f, 0.016f, -0.055f), 12f)),
