@@ -67,7 +67,7 @@ public class MotionSceneTests
     [Fact]
     public void Every_clip_the_issue_asks_for_is_there()
     {
-        string[] wanted = ["blade-charge", "blade-quick", "pistol-shot", "pistol-shot-consecrated", "pistol-reload", "door-normal-opening", "door-boss-opening",
+        string[] wanted = ["blade-charge", "blade-quick", "pistol-shot", "pistol-shot-consecrated", "pistol-shot-walk", "pistol-shot-turn", "pistol-reload", "door-normal-opening", "door-boss-opening",
             "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol",
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822

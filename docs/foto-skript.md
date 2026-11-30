@@ -209,6 +209,8 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `pistol-shot` | ein Pistolenschuss: Hochreißen, Hahn, Mündungsfeuer, die Pistole kommt zur Ruhe |
 | `pistol-reload` | Nachladen (R) mit einem verbrauchten Schuss, von der Taste bis zum vollen Magazin |
 | `pistol-shot-consecrated` | ein geweihter Pistolenschuss: das Mündungsfeuer in seinen blassen, kalten Farben |
+| `pistol-shot-walk` | ein Pistolenschuss, danach 30 Ticks vorwärts gehen: der Rauch bleibt stehen, wo er entstand |
+| `pistol-shot-turn` | ein Pistolenschuss, danach Seitwärtsschritt und Vierteldrehung nach rechts in 30 Ticks: der Rauch bleibt stehen |
 | `pistol-shot-in-swing` | ein Pistolenschuss mitten im Klingenhieb: beide Hände gleichzeitig |
 | `pistol-reload-in-swing` | Nachladen (R) und mitten darin ein Klingenhieb |
 | `pistol-reload-cancelled` | Nachladen, nach der Hälfte die Büchse gewählt (2, das Nachladen bricht ab), dann wieder die Pistole (1) |
