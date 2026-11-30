@@ -70,7 +70,7 @@ public sealed class WeaponEffects
     /// <summary>
     /// Sets weapon <paramref name="kind"/>'s effect to <paramref name="effect"/> without rolling (the test option
     /// <c>--give rifle:stun</c>, issue #884, see <see cref="GiveOptions"/>). It draws nothing from the generators, so no
-    /// other roll moves, and the weapon keeps it like a rolled one.
+    /// other roll moves (a later find of this weapon still uses its two numbers, see <see cref="RollFind"/>), and the weapon keeps it like a rolled one.
     /// </summary>
     /// <exception cref="ArgumentException">If the weapon cannot carry one (<see cref="CanCarry"/>) or the effect is not in <see cref="Choosable"/>.</exception>
     public void Give(WeaponKind kind, StatusKind effect)
@@ -94,14 +94,15 @@ public sealed class WeaponEffects
     /// </summary>
     public StatusKind? RollFind(WeaponKind kind)
     {
+        // Both rolls come first and always, so whether a weapon is a starting one - or was found or given before (issue
+        // #884: --give club:stun) - never changes how many numbers a find uses.
+        var carries = _findRandom.NextDouble() < _values.WeaponShare;
+        var which = Choosable[_findRandom.Next(Choosable.Count)];
         if (_rolled.TryGetValue(kind, out var known))
         {
             return known;
         }
 
-        // Both rolls come first and always, so whether a weapon is a starting one never changes how many numbers a find uses.
-        var carries = _findRandom.NextDouble() < _values.WeaponShare;
-        var which = Choosable[_findRandom.Next(Choosable.Count)];
         var effect = carries && !_startingWeapons.Contains(kind) ? which : (StatusKind?)null;
         _rolled[kind] = effect;
         return effect;

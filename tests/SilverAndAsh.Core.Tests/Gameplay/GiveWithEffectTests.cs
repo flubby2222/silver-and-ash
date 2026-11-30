@@ -36,10 +36,15 @@ public class GiveWithEffectTests
     public static TheoryData<StatusKind> EffectsOnTheEnemy() =>
         new(WeaponEffects.Choosable.Where(effect => !WeaponEffects.ActsOnTheAttacker(effect)));
 
-    private static GameWorld Given(string value, string map = "P\n.", Balance? balance = null)
+    private static GameWorld Given(string value, string map = "P\n.", Balance? balance = null, int seed = 1) =>
+        Given([value], map, balance, seed);
+
+    private static GameWorld Given(string first, string second) => Given([first, second], "P\n.", null, 1);
+
+    private static GameWorld Given(string[] values, string map, Balance? balance, int seed)
     {
-        var options = LaunchOptions.Parse(["--give", value]);
-        return GiveOptions.GiveTo(new GameWorld(LevelParser.Parse(map), 1, balance ?? Balance.Default), options.Give!, options.GiveEffects);
+        var options = LaunchOptions.Parse(values.SelectMany(value => new[] { "--give", value }).ToList());
+        return GiveOptions.GiveTo(new GameWorld(LevelParser.Parse(map), seed, balance ?? Balance.Default), options.Give!, options.GiveEffects);
     }
 
     [Theory]
@@ -95,15 +100,30 @@ public class GiveWithEffectTests
     }
 
     [Fact]
-    public void Giving_an_effect_draws_nothing_from_the_find_rolls()
+    public void A_given_weapon_found_again_shifts_no_later_find_whatever_effect_it_was_given_with()
     {
-        var plain = new GameWorld(LevelParser.Parse("P\n."), 7);
-        var given = GiveOptions.GiveTo(
-            new GameWorld(LevelParser.Parse("P\n."), 7), [Equipment.Of(WeaponKind.Club)], new Dictionary<WeaponKind, StatusKind> { [WeaponKind.Club] = StatusKind.Stun });
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var plain = Given("club", seed: seed);
+            var withEffect = Given("club:stun", seed: seed);
+            var order = Enum.GetValues<WeaponKind>().Where(plain.WeaponEffects.CanCarry).ToList();
 
-        var later = Enum.GetValues<WeaponKind>().Where(kind => kind != WeaponKind.Club && plain.WeaponEffects.CanCarry(kind)).ToList();
+            // The club lies in a chest again (as the game rolls it: club first), then every other weapon is found.
+            _ = plain.WeaponEffects.RollFind(WeaponKind.Club);
+            var kept = withEffect.WeaponEffects.RollFind(WeaponKind.Club);
+            var later = order.Where(kind => kind != WeaponKind.Club).ToList();
 
-        Assert.Equal(later.Select(plain.WeaponEffects.RollFind), later.Select(given.WeaponEffects.RollFind));
+            Assert.Equal(StatusKind.Stun, kept);
+            Assert.Equal(later.Select(plain.WeaponEffects.RollFind), later.Select(withEffect.WeaponEffects.RollFind));
+        }
+    }
+
+    [Fact]
+    public void A_weapon_given_twice_has_the_last_effect_or_none_when_the_last_has_none()
+    {
+        Assert.Equal(StatusKind.Marked, Given("rifle:stun", "rifle:marked").WeaponEffects.Of(WeaponKind.Rifle));
+        Assert.Null(Given("rifle:stun", "rifle").WeaponEffects.Of(WeaponKind.Rifle));
+        Assert.Equal(StatusKind.Stun, Given("rifle", "rifle:stun").WeaponEffects.Of(WeaponKind.Rifle));
     }
 
     [Theory]

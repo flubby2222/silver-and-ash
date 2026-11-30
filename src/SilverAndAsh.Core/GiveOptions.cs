@@ -28,8 +28,16 @@ public static class GiveOptions
         .DistinctBy(pair => pair.Name, StringComparer.OrdinalIgnoreCase)
         .ToFrozenDictionary(pair => pair.Name, pair => pair.Effect, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The effect names in lower case, e.g. <c>marked, cleansingflame, flame, ...</c> - for the messages.</summary>
-    public static string KnownEffects { get; } = string.Join(", ", Effects.Keys.Select(name => name.ToLowerInvariant()));
+    /// <summary>
+    /// The effect names in lower case, in the order of <see cref="WeaponEffects.Choosable"/> (each with its short name
+    /// behind it), e.g. <c>marked, cleansingflame, flame, ...</c> - for the messages.
+    /// </summary>
+    public static string KnownEffects { get; } = string.Join(
+        ", ",
+        WeaponEffects.Choosable
+            .SelectMany(effect => new[] { effect.ToString(), WeaponEffects.NameOf(effect) })
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(name => name.ToLowerInvariant()));
 
     /// <summary>
     /// The weapons that can carry an effect (the ones a run does not start with). Asks a world once, so the answer is the
@@ -67,6 +75,10 @@ public static class GiveOptions
         if (colon >= 0)
         {
             effects[CheckedCarrier(piece, name, text)] = CheckedEffect(text[(colon + 1)..], text);
+        }
+        else if (piece.Weapon is { } plain)
+        {
+            effects.Remove(plain);   // the last one given wins, also when it has no effect
         }
 
         give.Add(piece);
