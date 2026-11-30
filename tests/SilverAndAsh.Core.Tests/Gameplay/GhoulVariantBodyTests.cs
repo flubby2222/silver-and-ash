@@ -233,6 +233,31 @@ public class GhoulVariantBodyTests
         Assert.True(FlatDistance(ghoul.Position, world.Player.Position) <= reach + 0.001f);
     }
 
+    // The walking body (what the walls, columns and doorposts stop) is the one the shot bodies and the picture are built on:
+    // a variant that walked with the ordinary radius would stick 12 cm into every wall it passes.
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_ghoul_never_comes_closer_to_a_wall_than_its_own_radius_on_its_way_round_the_turns(bool variant)
+    {
+        var level = LevelParser.Parse(Snake);
+        var world = new GameWorld(level, 1, variant ? AllVariants : Balance.Default);
+        var ghoul = world.Ghouls[0];
+        ghoul.TakeDamage(1, []);
+        Assert.Equal(variant, ghoul.IsVariant);
+
+        var closest = float.MaxValue;
+        for (var tick = 0; tick < 20 * Second && !world.Events.Any(e => e is GhoulWindUp); tick++)
+        {
+            world.Tick(PlayerInput.None);
+            closest = MathF.Min(closest, ClearanceToWalls(level, ghoul.Position));
+        }
+
+        Assert.True(world.Events.Any(e => e is GhoulWindUp), "The ghoul never arrived.");
+        Assert.True(closest >= ghoul.Body.Radius - 0.001f, $"The ghoul came {closest:0.000} m close to a wall; its radius is {ghoul.Body.Radius:0.000} m.");
+    }
+
     // ---- The ordinary ghoul stays as it is -----------------------------------------------------------------------------------
 
     [Fact]
@@ -281,6 +306,29 @@ public class GhoulVariantBodyTests
         }
 
         throw new InvalidOperationException("The blow never came.");
+    }
+
+    /// <summary>The distance on the ground plane from <paramref name="point"/> to the nearest wall cell (outside the map counts as wall).</summary>
+    private static float ClearanceToWalls(Level level, Vector3 point)
+    {
+        var (cellX, cellZ) = Level.ToGrid(point.X, point.Z);
+        var closest = float.MaxValue;
+        for (var x = cellX - 2; x <= cellX + 2; x++)
+        {
+            for (var z = cellZ - 2; z <= cellZ + 2; z++)
+            {
+                if (!level[x, z].IsSolid)
+                {
+                    continue;
+                }
+
+                var nearX = Math.Clamp(point.X, x * Level.CellSize, (x + 1) * Level.CellSize);
+                var nearZ = Math.Clamp(point.Z, z * Level.CellSize, (z + 1) * Level.CellSize);
+                closest = MathF.Min(closest, new Vector2(point.X - nearX, point.Z - nearZ).Length());
+            }
+        }
+
+        return closest;
     }
 
     private static Vector3 OnGhoul(Ghoul ghoul, float forward, float up, float side) =>
