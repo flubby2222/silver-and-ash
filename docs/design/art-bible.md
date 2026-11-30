@@ -211,7 +211,7 @@ Die Proben liegen in `design/proben/effekte/fackel/` (Runde 1) und `design/probe
 
 ### Mündungsfeuer: Wahl und Ablehnungen (2026-11-18)
 
-Stand der Effekt-Probestücke: **2 von 3 Treffern in Folge** (Fackel, Mündungsfeuer). Ins Spiel kommt ein Effekt erst nach drei angenommenen Stücken ohne Nacharbeit.
+Stand der Effekt-Probestücke: **2 von 3 Treffern in Folge** (Fackel, Mündungsfeuer); mit dem Kugeleinschlag (siehe unten) sind es **3 von 3**. Ins Spiel kommt ein Effekt erst nach drei angenommenen Stücken ohne Nacharbeit.
 
 Regel für den Schuss einer Fernwaffe in der Ich-Sicht (Pistole; für Rifle und Blunderbuss noch nicht geprüft):
 
@@ -225,6 +225,25 @@ Regel für den Schuss einer Fernwaffe in der Ich-Sicht (Pistole; für Rifle und 
 - **Hinweis der Leitung** (kein Urteil des Menschen) für den späteren Einbau: Die Wolke steht 0,6 s. Bei schneller Schussfolge prüfen, dass sie das Ziel nicht verdeckt.
 
 Die Probe liegt in `design/proben/effekte/muendungsfeuer/`.
+
+### Kugeleinschlag an der Wand: Wahl (2026-11-30, Issue #852)
+
+Der Mensch wählte per Rückfragefenster **„C Funkenschlag (Empfohlen)“**, ohne Anmerkung und ohne Nacharbeit. Damit hat der Stil **drei Treffer in Folge** (Fackel #353, Mündungsfeuer #361, Kugeleinschlag #852): Effekte dürfen ins Spiel. Einbau-Issue: [#858](https://github.com/flubby2222/silver-and-ash/issues/858).
+
+Regel für den Einschlag einer Kugel an einer ebenen Wand (schräge Treffer, Ecken und Boden sind nicht geprobt), gemessen bei 4 m Abstand (85,7 Bildpunkte je Meter):
+
+- **Blitz:** breite, flache Raute, die quer liegt, 2 Bilder.
+- **Funken:** 9 Funken, 4 bis 5 cm, als flacher Fächer seitlich an der Wand entlang (Querschläger), bis 0,5 s; kleinste Kante 3,4 bis 4,3 Bildpunkte.
+- **Splitter:** 2, je 5 cm (4,7 Bildpunkte).
+- **Staub:** 4 graue Quadrate, wachsen von 8 auf 16 cm (6,9 auf etwa 14 Bildpunkte), 0,37 s.
+- **Einschussloch:** bleibt (3 dunkle Quadrate); im Spiel eine Dauer-Marke mit eigener Lebenszeit und Obergrenze.
+- **Aufleuchten der Wand:** +75 % in warmem Messing (Palettenfarbe 5), 4 Ticks, Radius 1,5 m, weicher Abfall ohne Stufenringe (Regel 10), mitgekörnt.
+- **Gesamt:** 15 Teilchen (4 Staub, 2 Splitter, 9 Funken), 29 Ticks = 0,48 s, größte Teilchenfläche in einem Bild 492 Bildpunkte, 10 Palettenfarben (Messing/Gold 3, 5, 6, 7; Stein 1, 2, 8, 11, 13, 14).
+- **Nicht gewählt** (der Mensch nannte keinen Grund; die Zahlen sind Messwerte aus der Probe, keine Deutung des Menschen):
+  - Pulverschlag (A): 17 Teilchen, 41 Ticks = 0,68 s, größte Teilchenfläche 2505 Bildpunkte, Staubquadrate wachsen auf etwa 34 Bildpunkte, kein Einschussloch.
+  - Splitterregen (B): 17 Teilchen, 52 Ticks = 0,87 s, größte Teilchenfläche 841 Bildpunkte, 11 Splitter, die weit fliegen und am Boden liegen bleiben.
+
+Die Probe liegt in `design/proben/effekte/kugeleinschlag/`.
 
 ### Frost von Grave Chill (Issue #775, nach Probe #616 Variante A)
 
