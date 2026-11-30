@@ -115,22 +115,22 @@ public class MuzzleSmokeTests
     [Fact]
     public void A_square_is_set_at_the_muzzle_from_the_shots_eyes_and_direction()
     {
-        // Looking towards +z: the screen's right is -x, up is +y. The barrel runs straight up on the screen.
+        // Looking towards +x: the screen's right is +z, up is +y. The barrel runs straight up on the screen.
         var smoke = new MuzzleSmoke();
-        smoke.Fire(Shot(new Vector3(3f, 1f, 2f), Vector3.UnitZ), new Vector3(0.12f, -0.07f, 0.466f), new Vector2(0f, 1f));
+        smoke.Fire(Shot(new Vector3(3f, 1f, 2f), Vector3.UnitX), new Vector3(0.12f, -0.07f, 0.466f), new Vector2(0f, 1f));
         Span<WorldSquare> squares = stackalloc WorldSquare[MuzzleBlast.PuffCount];
         var count = smoke.Clouds[0].Squares(squares);
 
         Assert.True(count > 0);
         var cloud = smoke.Clouds[0];
-        Assert.Equal(new Vector3(3f - 0.12f, 1f - 0.07f, 2f + 0.466f), cloud.Origin);
+        Assert.Equal(new Vector3(3f + 0.466f, 1f - 0.07f, 2f + 0.12f), cloud.Origin);
         Assert.Equal(Vector3.UnitY, cloud.Along);
-        Assert.Equal(new Vector3(1f, 0f, 0f), cloud.Across);
+        Assert.Equal(new Vector3(0f, 0f, -1f), cloud.Across);
 
         // The square that is there from the first tick sits 0.010864 m along the barrel from the muzzle (MuzzleBlastTests).
         Span<BlastSquare> local = stackalloc BlastSquare[MuzzleBlast.PuffCount];
         MuzzleBlast.Puffs(0, local);
-        var expected = cloud.Origin + (Vector3.UnitY * local[0].Along) + (new Vector3(1f, 0f, 0f) * local[0].Side) + (Vector3.UnitY * local[0].Rise);
+        var expected = cloud.Origin + (Vector3.UnitY * local[0].Along) + (new Vector3(0f, 0f, -1f) * local[0].Side) + (Vector3.UnitY * local[0].Rise);
         Assert.Equal(expected.X, squares[0].Centre.X, 5);
         Assert.Equal(expected.Y, squares[0].Centre.Y, 5);
         Assert.Equal(expected.Z, squares[0].Centre.Z, 5);
