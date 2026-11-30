@@ -19,6 +19,8 @@ internal sealed class LevelShader : IDisposable
     private readonly int _patternOnlyLocation;
     private readonly int _muzzleLightLocation;
     private Vector4 _muzzleLight = Vector4.Zero;
+    private readonly int _strikeLightLocation;
+    private Vector4 _strikeLight = Vector4.Zero;
 
     public LevelShader(string shaderDirectory)
     {
@@ -47,6 +49,9 @@ internal sealed class LevelShader : IDisposable
         SetInt("patternOnly", 0);
         Raylib.SetShaderValue(Shader, _muzzleLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
         SetFloat("muzzleReach", MuzzleBlast.LightReach);
+        _strikeLightLocation = Raylib.GetShaderLocation(Shader, "strikeLight");
+        Raylib.SetShaderValue(Shader, _strikeLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
+        SetFloat("strikeReach", BulletStrike.LightReach);
 
         // These values do not change while playing - set them once.
         SetFloat("fogStart", LookSettings.FogStart);
@@ -91,15 +96,33 @@ internal sealed class LevelShader : IDisposable
     }
 
     /// <summary>
-    /// Switches the light of the shot off for what is drawn next (the muzzle blast itself must show its palette colour, not
-    /// be lit by its own light); <see cref="ResumeMuzzleLight"/> brings it back. Flush the draw batch before and after.
+    /// The warm light of a bullet strike in stone (issue #858): like <see cref="SetMuzzleLight"/>, within
+    /// <see cref="BulletStrike.LightReach"/> of <paramref name="position"/>. Set it once per frame before the world is drawn,
+    /// strength 0 when no strike shines.
     /// </summary>
-    public void SuspendMuzzleLight() =>
-        Raylib.SetShaderValue(Shader, _muzzleLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
+    public void SetStrikeLight(Vector3 position, float strength)
+    {
+        _strikeLight = new Vector4(position, Math.Max(0f, strength));
+        Raylib.SetShaderValue(Shader, _strikeLightLocation, _strikeLight, ShaderUniformDataType.Vec4);
+    }
 
-    /// <summary>Brings back the light set by <see cref="SetMuzzleLight"/> after <see cref="SuspendMuzzleLight"/>.</summary>
-    public void ResumeMuzzleLight() =>
+    /// <summary>
+    /// Switches the light of the shot and the light of a strike off for what is drawn next (the muzzle blast and the strike's
+    /// own sparks must show their palette colour, not be lit by their own light); <see cref="ResumeMuzzleLight"/> brings both
+    /// back. Flush the draw batch before and after.
+    /// </summary>
+    public void SuspendMuzzleLight()
+    {
+        Raylib.SetShaderValue(Shader, _muzzleLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
+        Raylib.SetShaderValue(Shader, _strikeLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
+    }
+
+    /// <summary>Brings back the lights set by <see cref="SetMuzzleLight"/> and <see cref="SetStrikeLight"/> after <see cref="SuspendMuzzleLight"/>.</summary>
+    public void ResumeMuzzleLight()
+    {
         Raylib.SetShaderValue(Shader, _muzzleLightLocation, _muzzleLight, ShaderUniformDataType.Vec4);
+        Raylib.SetShaderValue(Shader, _strikeLightLocation, _strikeLight, ShaderUniformDataType.Vec4);
+    }
 
     /// <summary>
     /// Starts drawing figures (boxes from <see cref="ShadedBox"/>) with lantern light and fog, like the level.

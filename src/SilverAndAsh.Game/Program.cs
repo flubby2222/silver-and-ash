@@ -367,6 +367,7 @@ static void RunGame(
         var projectileView = new ProjectileView();
         var pickupView = new PickupView();
         var impactMarks = new ImpactMarks();
+        var strikeView = new BulletStrikeView();   // the spark strike of a bullet in stone (issue #858)
         var wallBreakView = new WallBreakView();
         var columnLooks = new ColumnLooks();
         // Weapons: the designer's models once they are loaded (after the shader, below), boxes until then.
@@ -459,6 +460,7 @@ static void RunGame(
             thrownKnifeView = newThrownKnifeView();
             pickupView = new PickupView();
             impactMarks = new ImpactMarks();
+            strikeView = new BulletStrikeView();
             wallBreakView = new WallBreakView();
             columnLooks = new ColumnLooks();
             weaponView = newWeaponView();
@@ -625,6 +627,7 @@ static void RunGame(
                 projectileView.OnEvent(gameEvent);
                 thrownKnifeView.OnEvent(gameEvent);
                 impactMarks.OnEvent(gameEvent);
+                strikeView.OnEvent(gameEvent);
                 wallBreakView.OnEvent(gameEvent, gameWorld.Doors, player.Position, gameWorld.Surfaces, gameWorld.Ticks);
                 columnLooks.OnEvent(gameEvent, gameWorld.Ticks, gameWorld.Gorm?.Position);
                 weaponView.OnEvent(gameEvent);
@@ -653,6 +656,7 @@ static void RunGame(
             projectileView.Update(frameSeconds);
             pickupView.Update(frameSeconds);
             impactMarks.Update(frameSeconds);
+            strikeView.Update(frameSeconds);
             wallBreakView.Update(frameSeconds);
             weaponView.Update(frameSeconds, player);
             damageFeedback.Update(frameSeconds);
@@ -685,6 +689,10 @@ static void RunGame(
             // The light of a shot lights the world before it is drawn (issue #853).
             var (muzzleAt, muzzleStrength) = weaponView.MuzzleLight(eye, forward);
             levelShader.SetMuzzleLight(muzzleAt, muzzleStrength);
+
+            // And the light of a bullet's strike in stone (issue #858).
+            var (strikeAt, strikeStrength) = strikeView.Light();
+            levelShader.SetStrikeLight(strikeAt, strikeStrength);
 
             // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
             picture.FitToWindow(look.RenderHeight);
@@ -756,7 +764,9 @@ static void RunGame(
             thrownKnifeView.DrawTrails(levelShader, alpha);
 
             // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is
-            // drawn before the weapons, whose pass has a depth of its own.
+            // drawn before the weapons, whose pass has a depth of its own. The strikes come first: their holes write depth, the
+            // smoke does not, so smoke standing in front of a hole covers it.
+            strikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
             weaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
 
             // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
@@ -768,6 +778,7 @@ static void RunGame(
 
             levelShader.EndFigures();
             levelShader.SetMuzzleLight(Vector3.Zero, 0f);
+            levelShader.SetStrikeLight(Vector3.Zero, 0f);
             if (shotBodiesShown)
             {
                 ShotBodyView.Draw(gameWorld.Targets);
