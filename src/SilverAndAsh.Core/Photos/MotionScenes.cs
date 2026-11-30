@@ -19,6 +19,8 @@ public static class MotionScenes
 
     // The smoke clips (issue #853): the player moves for this many ticks after the shot; a quarter turn is this many mouse pixels.
     private const int SmokeMoveTicks = 30;
+    private const int WallTurnTicks = 10;      // the quarter turn to the side wall of the hall (issue #853)
+    private const int WallShotTick = 140;      // the player has walked into the wall by then
     private const float QuarterTurnPixels = MathF.PI / 2f / ControlSettings.MouseSensitivity;
 
     /// <summary>All clips, in the order <c>--clip all</c> takes them.</summary>
@@ -82,6 +84,28 @@ public static class MotionScenes
                         {
                             Shoot = tick == Rest,
                             Move = tick > Rest && tick <= Rest + (SmokeMoveTicks * 2 / 3) ? Vector2.UnitX : Vector2.Zero,
+                        };
+                    },
+                };
+            }),
+        new("pistol-shot-wall", "The player turns to the side wall, walks into it and fires with the nose at the wall: the smoke stands in front of the wall.",
+            studio =>
+            {
+                var world = studio.Arena('D', 10);
+                return new PhotoSetup(world)
+                {
+                    Ticks = WallShotTick + 50,
+                    Input = tick =>
+                    {
+                        if (tick >= 1 && tick <= WallTurnTicks)
+                        {
+                            world.Player.Look(PlayerInput.None with { Look = new Vector2(QuarterTurnPixels / WallTurnTicks, 0f) });
+                        }
+
+                        return PlayerInput.None with
+                        {
+                            Shoot = tick == WallShotTick,
+                            Move = tick > WallTurnTicks && tick < WallShotTick ? Vector2.UnitY : Vector2.Zero,
                         };
                     },
                 };

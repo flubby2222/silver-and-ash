@@ -17,9 +17,10 @@ public sealed class MuzzleSmokeCloud
 {
     private readonly MuzzleBlastClock _clock = new();
 
-    internal MuzzleSmokeCloud(Vector3 origin, Vector3 along, Vector3 across, Vector3 up, bool consecrated)
+    internal MuzzleSmokeCloud(Vector3 origin, Vector3 along, Vector3 across, Vector3 up, bool consecrated, float scale)
     {
         Origin = origin;
+        Scale = scale;
         Along = along;
         Across = across;
         Up = up;
@@ -33,6 +34,9 @@ public sealed class MuzzleSmokeCloud
 
     /// <summary>The muzzle in the world at the shot, in metres.</summary>
     public Vector3 Origin { get; }
+
+    /// <summary>How much of the picture's metres the cloud takes in the world (the weapon is drawn shrunk towards the eye, and the cloud with it, so that it stays in front of a wall the player stands at).</summary>
+    public float Scale { get; }
 
     /// <summary>The barrel's direction as it ran on the screen at the shot, a unit vector in the world.</summary>
     public Vector3 Along { get; }
@@ -71,8 +75,8 @@ public sealed class MuzzleSmokeCloud
         for (var index = 0; index < count; index++)
         {
             var square = local[index];
-            var centre = Origin + (Along * square.Along) + (Across * square.Side) + (Up * square.Rise);
-            squares[index] = new WorldSquare(centre, square.Size, square.Shade);
+            var centre = Origin + (((Along * square.Along) + (Across * square.Side) + (Up * square.Rise)) * Scale);
+            squares[index] = new WorldSquare(centre, square.Size * Scale, square.Shade);
         }
 
         return count;
@@ -98,9 +102,11 @@ public sealed class MuzzleSmoke
     /// <summary>
     /// A shot: puts a cloud at its muzzle. <paramref name="muzzleInView"/> is the muzzle in the view's space (x right, y up,
     /// z forward, in metres, as the picture shows it), <paramref name="alongOnScreen"/> the barrel's direction on the screen
-    /// (x right, y up, a unit vector). Shots of other weapons leave none.
+    /// (x right, y up, a unit vector). <paramref name="scale"/> shrinks the whole cloud towards the eyes (the weapon view's
+    /// <c>ShrinkTowardsEye</c>), so that a cloud made with the player's nose at a wall still stands in front of it. Shots of
+    /// other weapons leave none.
     /// </summary>
-    public void Fire(ShotFired shot, Vector3 muzzleInView, Vector2 alongOnScreen)
+    public void Fire(ShotFired shot, Vector3 muzzleInView, Vector2 alongOnScreen, float scale = 1f)
     {
         ArgumentNullException.ThrowIfNull(shot);
         if (shot.Weapon != WeaponKind.Pistol)
@@ -113,11 +119,11 @@ public sealed class MuzzleSmoke
         right = right.LengthSquared() > 1e-8f ? Vector3.Normalize(right) : Vector3.UnitX;
         var up = Vector3.Cross(right, forward);
 
-        var origin = shot.Origin + (right * muzzleInView.X) + (up * muzzleInView.Y) + (forward * muzzleInView.Z);
+        var origin = shot.Origin + (((right * muzzleInView.X) + (up * muzzleInView.Y) + (forward * muzzleInView.Z)) * scale);
         var along = (right * alongOnScreen.X) + (up * alongOnScreen.Y);
         var across = (right * -alongOnScreen.Y) + (up * alongOnScreen.X);
 
-        _clouds.Add(new MuzzleSmokeCloud(origin, along, across, up, shot.Consecrated));
+        _clouds.Add(new MuzzleSmokeCloud(origin, along, across, up, shot.Consecrated, scale));
         if (_clouds.Count > MaxClouds)
         {
             _clouds.RemoveAt(0);

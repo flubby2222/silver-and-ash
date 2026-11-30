@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 
@@ -45,7 +46,7 @@ public class MuzzleSmokeTests
                 fired = true;
                 shotEye = shot.Origin;
                 shotForward = shot.Direction;
-                smoke.Fire(shot, MuzzleInView, AlongOnScreen);
+                smoke.Fire(shot, MuzzleInView, AlongOnScreen, WeaponPose.ShrinkTowardsEye);
             }
             else
             {
@@ -97,6 +98,105 @@ public class MuzzleSmokeTests
                 Assert.True(Vector3.Distance(centre, moved.ShotEye) < 0.8f, "a square of the smoke is far from the place of the shot");
             }
         }
+    }
+
+    [Fact]
+    public void A_shot_with_the_nose_at_a_wall_leaves_the_smoke_in_front_of_the_wall()
+    {
+        // The real run: the player turns to the side wall, walks into it (the body stops 0.35 m from it) and fires.
+        var setup = MotionScenes.Find("pistol-shot-wall")!.Build(new PhotoStudio(Templates, Balance.Default));
+        var world = setup.World;
+        var smoke = new MuzzleSmoke();
+        ShotFired? fired = null;
+        var depths = new List<float>();
+        setup.Run(afterTick: () =>
+        {
+            var shot = world.Events.OfType<ShotFired>().FirstOrDefault();
+            if (shot is not null && fired is null)
+            {
+                fired = shot;
+                smoke.Fire(shot, MuzzleInView, AlongOnScreen, WeaponPose.ShrinkTowardsEye);
+            }
+            else
+            {
+                smoke.Step(SimulationClock.SecondsPerTick);
+            }
+
+            if (fired is not null && smoke.Clouds.Count > 0)
+            {
+                Span<WorldSquare> squares = stackalloc WorldSquare[MuzzleBlast.PuffCount];
+                var count = smoke.Clouds[0].Squares(squares);
+                var forward = Vector3.Normalize(fired.Direction);
+                for (var index = 0; index < count; index++)
+                {
+                    depths.Add(Vector3.Dot(squares[index].Centre - fired.Origin, forward));
+                }
+            }
+        });
+
+        Assert.NotNull(fired);
+        var wall = Raycast.AgainstLevel(world.Level, fired.Origin, Vector3.Normalize(fired.Direction), 5f);
+        Assert.NotNull(wall);
+        Assert.InRange(wall.Value.Distance, 0.3f, 0.45f);   // really with the nose at the wall
+
+        Assert.All(depths, depth => Assert.True(depth < wall.Value.Distance, $"a square stands {depth} m ahead, the wall {wall.Value.Distance} m"));
+    }
+
+    [Fact]
+    public void A_slanting_barrel_puts_each_square_at_its_own_along_side_and_rise()
+    {
+        // Looking towards +x, the barrel slants up and to the left on the screen (the pistol's own picture). A square with a
+        // side and a rise must stand at origin + along*a + across*s + up*r, with the axes as the picture gives them.
+        var smoke = new MuzzleSmoke();
+        smoke.Fire(Shot(new Vector3(3f, 1f, 2f), Vector3.UnitX), MuzzleInView, AlongOnScreen);
+        var cloud = smoke.Clouds[0];
+        for (var step = 0; step < 20; step++)
+        {
+            smoke.Step(SimulationClock.SecondsPerTick);
+        }
+
+        // Screen right is +z, up is +y: along = right*x + up*y, across = right*-y + up*x.
+        Assert.Equal(new Vector3(0f, AlongOnScreen.Y, AlongOnScreen.X), cloud.Along);
+        Assert.Equal(new Vector3(0f, AlongOnScreen.X, -AlongOnScreen.Y), cloud.Across);
+        Assert.Equal(Vector3.UnitY, cloud.Up);
+
+        Span<WorldSquare> squares = stackalloc WorldSquare[MuzzleBlast.PuffCount];
+        Span<BlastSquare> local = stackalloc BlastSquare[MuzzleBlast.PuffCount];
+        var count = cloud.Squares(squares);
+        MuzzleBlast.Puffs(cloud.Tick, local);
+        Assert.True(count > 0);
+        var seenSide = false;
+        var seenRise = false;
+        for (var index = 0; index < count; index++)
+        {
+            seenSide |= MathF.Abs(local[index].Side) > 0.001f;
+            seenRise |= MathF.Abs(local[index].Rise) > 0.001f;
+            var expected = cloud.Origin
+                + new Vector3(0f, AlongOnScreen.Y, AlongOnScreen.X) * local[index].Along
+                + new Vector3(0f, AlongOnScreen.X, -AlongOnScreen.Y) * local[index].Side
+                + Vector3.UnitY * local[index].Rise;
+            Assert.Equal(expected.X, squares[index].Centre.X, 4);
+            Assert.Equal(expected.Y, squares[index].Centre.Y, 4);
+            Assert.Equal(expected.Z, squares[index].Centre.Z, 4);
+        }
+
+        Assert.True(seenSide && seenRise, "this tick has no square with a side and a rise, the test would prove nothing");
+    }
+
+    [Fact]
+    public void A_cloud_made_with_a_scale_is_shrunk_towards_the_eyes()
+    {
+        var smoke = new MuzzleSmoke();
+        var eyes = new Vector3(3f, 1f, 2f);
+        smoke.Fire(Shot(eyes, Vector3.UnitX), MuzzleInView, AlongOnScreen, 0.5f);
+
+        // Half as far ahead of the eyes as the muzzle of the picture is.
+        Assert.Equal(eyes.X + (0.466f * 0.5f), smoke.Clouds[0].Origin.X, 5);
+        Span<WorldSquare> squares = stackalloc WorldSquare[MuzzleBlast.PuffCount];
+        Span<BlastSquare> local = stackalloc BlastSquare[MuzzleBlast.PuffCount];
+        smoke.Clouds[0].Squares(squares);
+        MuzzleBlast.Puffs(0, local);
+        Assert.Equal(local[0].Size * 0.5f, squares[0].Size, 6);
     }
 
     [Fact]

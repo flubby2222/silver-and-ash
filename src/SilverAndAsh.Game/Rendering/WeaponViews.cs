@@ -101,9 +101,9 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private readonly MuzzleBlastClock _blast = new();   // the pistol's flash, smoke and light (issue #853)
     private Matrix4x4 _camera = Matrix4x4.Identity;      // camera space to world, of the frame being drawn
     private ShotFired? _pendingShot;     // a pistol shot whose smoke is set into the world when its muzzle is drawn
+    private int _pendingFrames;          // the frames (Update calls) since then: a shot not drawn in its own frame is dropped
     private readonly MuzzleSmoke _smoke = new();      // the smoke of the shots, standing in the world (issue #853)
     private Vector3 _muzzleCamera = new(0.12f, -0.07f, 0.466f);   // the pistol's muzzle in camera space (unshrunk metres)
-    private Vector2 _muzzleAlong = new(-0.8821f, 0.4711f);       // the barrel's direction on the screen, as last drawn
     private float _bobPhase;
     private float _bobStrength;
     private Vector2 _turnSway;      // x = right, y = up, in metres
@@ -148,6 +148,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
                 {
                     _blast.Fire(shot.Consecrated);
                     _pendingShot = shot;
+                    _pendingFrames = 0;
                 }
 
                 _knifeThrow.Released(shot.Weapon);
@@ -165,6 +166,14 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _blast.Step(frameSeconds);
         _smoke.Step(frameSeconds);
+
+        // The shot's smoke is made when the pistol is drawn in the frame of the shot (OnEvent, Update, Draw). If that frame
+        // did not draw it (another weapon in hand, no weapon shown), the shot is dropped, not set down late at a stale place.
+        if (_pendingShot is not null && ++_pendingFrames > 1)
+        {
+            _pendingShot = null;
+        }
+
         _consecrated = player.IsConsecrated;
         _melee = player.Melee;
         _ranged = player.Ranged.Kind;
@@ -540,14 +549,13 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         var onScreen = new Vector2((ahead.X / ahead.Z) - (muzzle.X / muzzle.Z), (ahead.Y / ahead.Z) - (muzzle.Y / muzzle.Z));
         var along = onScreen.LengthSquared() > 1e-10f ? Vector2.Normalize(onScreen) : new Vector2(-0.8821f, 0.4711f);
         _muzzleCamera = muzzle;
-        _muzzleAlong = along;
 
         // A shot's smoke is set into the world here, where the muzzle is in the very picture of the shot (the kick has begun),
         // with the place of the eyes and the looking direction of the shot itself. It is first drawn in the next frame, and
         // from then on it stays where it was left, whatever the player does.
         if (_pendingShot is { } shot)
         {
-            _smoke.Fire(shot, muzzle, along);
+            _smoke.Fire(shot, muzzle, along, shrink);
             _pendingShot = null;
         }
 
