@@ -492,7 +492,7 @@ public sealed class GameWorld
         foreach (var teleporter in _teleporters.Where(teleporter => !teleporter.IsUnlocked && StandsOn(player, teleporter)))
         {
             teleporter.Unlock();
-            _events.Add(new TeleporterUnlocked(teleporter.Id, player.Id, teleporter.Position));
+            _events.Add(new TeleporterUnlocked(teleporter.Id, player.Id, teleporter.Position) { Place = teleporter.Position });
         }
     }
 
@@ -565,7 +565,8 @@ public sealed class GameWorld
         }
 
         player.TeleportTo(to.Position);
-        _events.Add(new PlayerTeleported(player.Id, from.Id, to.Id, from.Position, to.Position));
+        _events.Add(new PlayerTeleported(player.Id, from.Id, to.Id, from.Position, to.Position) { Place = from.Position });
+        _events.Add(new PlayerArrived(player.Id, to.Id) { Place = to.Position });
     }
 
     // The chests that block the way: standing or rising, not those still waiting under the floor (decision record 0008).
