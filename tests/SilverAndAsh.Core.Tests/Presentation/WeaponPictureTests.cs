@@ -51,11 +51,22 @@ public class WeaponPictureTests
     }
 
     [Fact]
-    public void The_rifle_and_the_blunderbuss_have_no_model_yet_and_keep_their_sign()
+    public void Every_weapon_has_a_model_for_its_picture()
     {
-        Assert.Null(WeaponPicture.ModelOf(WeaponKind.Rifle));
-        Assert.Null(WeaponPicture.ModelOf(WeaponKind.Blunderbuss));
-        Assert.Equal(Enum.GetValues<WeaponKind>().Length - 2, WeaponPicture.WithModel.Count());
+        Assert.Equal(Enum.GetValues<WeaponKind>().Order(), WeaponPicture.WithModel.Order());
+    }
+
+    [Fact]
+    public void The_rifle_and_the_blunderbuss_show_the_models_of_their_hands()
+    {
+        foreach (var kind in new[] { WeaponKind.Rifle, WeaponKind.Blunderbuss })
+        {
+            var model = WeaponPicture.ModelOf(kind)!;
+
+            Assert.Equal(LongWeaponPose.Hold(kind)!.File, model.File);
+            Assert.Equal(LongWeaponPose.Parts, model.Parts);
+            Assert.Empty(model.Hidden);
+        }
     }
 
     [Theory]
@@ -90,6 +101,8 @@ public class WeaponPictureTests
     [InlineData(WeaponKind.HuntersAxe)]
     [InlineData(WeaponKind.Whip)]
     [InlineData(WeaponKind.StakeCrossbow)]
+    [InlineData(WeaponKind.Rifle)]
+    [InlineData(WeaponKind.Blunderbuss)]
     public void A_weapon_points_to_the_right_with_its_tip_lifted(WeaponKind kind)
     {
         var model = WeaponPicture.ModelOf(kind)!;
