@@ -92,9 +92,11 @@ Stryker.NET verändert den Quelltext von `SilverAndAsh.Core` an vielen Stellen i
 Aus dem Repository, Windows PowerShell 5.1 (das Skript macht `dotnet tool restore` selbst):
 
 ```powershell
-# Teillauf: eine Datei oder ein Ordner von Core (Glob-Muster, mehrere mit Komma getrennt)
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "**/Physics/LineOfSight.cs"
+# Teillauf mit Testfilter: eine Datei oder ein Ordner von Core (Glob-Muster, mehrere mit Komma getrennt)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "**/Physics/**" -TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"
+
+# Teillauf ohne Testfilter: Vorlauf über die ganze Suite, 9 bis 15 Minuten, bevor der erste Mutant läuft
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "**/Physics/LineOfSight.cs"
 
 # ganz Core (lang, siehe Dauer)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1
@@ -138,4 +140,4 @@ Stryker.NET läuft lokal. Das Skript benutzt nur die Berichtsarten `progress`, `
 
 ## Werkzeug
 
-**Stryker.NET** (`dotnet-stryker` 5.2.0, lokales .NET-Werkzeug in `dotnet-tools.json`, kein Paket in den Projekten), vom Menschen am 2026-11-30 freigegeben. Einstellungen: `tools/stryker/stryker-config.json` (nur `SilverAndAsh.Core` mit `SilverAndAsh.Core.Tests`; `Game` bleibt außen vor).
+**Stryker.NET** (`dotnet-stryker` 5.2.0, lokales .NET-Werkzeug in `dotnet-tools.json`, kein Paket in den Projekten), vom Menschen am 2026-11-30 freigegeben. Einstellungen: `tools/stryker/stryker-config.json` (nur `SilverAndAsh.Core` mit `SilverAndAsh.Core.Tests`; `Game` bleibt außen vor). Die Einstellungsdatei enthält bewusst keinen `mutate`-Eintrag: Ob er den Schalter `-Mutate` des Skripts überstimmen würde, ist ungeprüft.
