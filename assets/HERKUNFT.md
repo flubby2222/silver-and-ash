@@ -148,7 +148,7 @@ Der Skillpunkt-Klang (Issue #375) mit Python 3 (nur Standardbibliothek), Dauer e
 python tools/audio/skillpunkt.py
 ```
 
-Die Teleporter-Klänge (Issue #854: Freischalten A, Reise B als Abreise und Ankunft) mit Python 3 (nur Standardbibliothek), 1,2 bis 2,2 s. Das Skript vergleicht jede Datei mit der abgenommenen Vorlage in `design/proben/audio/teleporter-436/` und bricht mit Exit-Code 1 ab, wenn eine nicht byte-gleich ist. Danach die Prüfsummen neu schreiben:
+Die Teleporter-Klänge (Issue #854: Freischalten A, Reise B als Abreise und Ankunft) mit Python 3 (nur Standardbibliothek), 1,2 bis 2,2 s. Das Skript baut die Klänge der Probe neu und bricht mit Exit-Code 1 ab (ohne etwas zu schreiben), wenn einer nicht byte-gleich zur abgenommenen Vorlage in `design/proben/audio/teleporter-436/` ist. Die Spieldateien sind die Vorlage um 5,0 dB leiser (Konstante `PEGEL_DB` im Skript, Maßgabe der Abnahme in #476: „4–6 dB leiser als die Probe“), Abtastwert für Abtastwert, gleiche Länge. Danach die Prüfsummen neu schreiben:
 
 ```
 python tools/audio/teleporterklang.py
