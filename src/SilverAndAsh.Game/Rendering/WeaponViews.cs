@@ -101,7 +101,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private readonly MuzzleBlastClock _blast = new();   // the pistol's flash, smoke and light (issue #853)
     private Matrix4x4 _camera = Matrix4x4.Identity;      // camera space to world, of the frame being drawn
     private ShotFired? _pendingShot;     // a pistol shot whose smoke is set into the world when its muzzle is drawn
-    private int _pendingFrames;          // the frames (Update calls) since then: a shot not drawn in its own frame is dropped
+    private int _pendingDraws;          // the pictures drawn since then: a shot whose muzzle was not drawn in its own picture is dropped
     private readonly MuzzleSmoke _smoke = new();      // the smoke of the shots, standing in the world (issue #853)
     private Vector3 _muzzleCamera = new(0.12f, -0.07f, 0.466f);   // the pistol's muzzle in camera space (unshrunk metres)
     private float _bobPhase;
@@ -148,7 +148,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
                 {
                     _blast.Fire(shot.Consecrated);
                     _pendingShot = shot;
-                    _pendingFrames = 0;
+                    _pendingDraws = 0;
                 }
 
                 _knifeThrow.Released(shot.Weapon);
@@ -166,13 +166,6 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _blast.Step(frameSeconds);
         _smoke.Step(frameSeconds);
-
-        // The shot's smoke is made when the pistol is drawn in the frame of the shot (OnEvent, Update, Draw). If that frame
-        // did not draw it (another weapon in hand, no weapon shown), the shot is dropped, not set down late at a stale place.
-        if (_pendingShot is not null && ++_pendingFrames > 1)
-        {
-            _pendingShot = null;
-        }
 
         _consecrated = player.IsConsecrated;
         _melee = player.Melee;
@@ -233,6 +226,13 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
 
     public void Draw(Vector3 eye, Vector3 forward)
     {
+        // The shot's smoke is made when the pistol is drawn in the picture of the shot. If that picture did not draw it
+        // (another weapon in hand, no weapon shown), the shot is dropped, not set down later at a stale place.
+        if (_pendingShot is not null && _pendingDraws++ >= 1)
+        {
+            _pendingShot = null;
+        }
+
         // Bob: a small figure eight - side to side once, up and down twice per cycle.
         var bob = new Vector3(MathF.Sin(_bobPhase) * BobAmount, -MathF.Abs(MathF.Cos(_bobPhase)) * BobAmount, 0f)
             * _bobStrength;
