@@ -64,6 +64,30 @@ public sealed class WeaponEffects
     /// <summary>The effect weapon <paramref name="kind"/> carries in this run, or null.</summary>
     public StatusKind? Of(WeaponKind kind) => _rolled.GetValueOrDefault(kind);
 
+    /// <summary>True if weapon <paramref name="kind"/> can carry an effect in this run: every weapon but the starting ones.</summary>
+    public bool CanCarry(WeaponKind kind) => !_startingWeapons.Contains(kind);
+
+    /// <summary>
+    /// Sets weapon <paramref name="kind"/>'s effect to <paramref name="effect"/> without rolling (the test option
+    /// <c>--give rifle:stun</c>, issue #884, see <see cref="GiveOptions"/>). It draws nothing from the generators, so no
+    /// other roll moves, and the weapon keeps it like a rolled one.
+    /// </summary>
+    /// <exception cref="ArgumentException">If the weapon cannot carry one (<see cref="CanCarry"/>) or the effect is not in <see cref="Choosable"/>.</exception>
+    public void Give(WeaponKind kind, StatusKind effect)
+    {
+        if (!CanCarry(kind))
+        {
+            throw new ArgumentException($"{Weapons.Info(kind).Name} is a starting weapon and carries no effect.", nameof(kind));
+        }
+
+        if (!Choosable.Contains(effect))
+        {
+            throw new ArgumentException($"{effect} is no effect a weapon can carry.", nameof(effect));
+        }
+
+        _rolled[kind] = effect;
+    }
+
     /// <summary>
     /// Rolls whether the just found weapon <paramref name="kind"/> carries an effect, and which - and keeps it. A weapon
     /// already rolled keeps what it had (it is the same weapon again). A starting weapon never gets one.
