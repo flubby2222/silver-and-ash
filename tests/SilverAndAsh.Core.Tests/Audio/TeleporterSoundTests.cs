@@ -136,6 +136,22 @@ public class TeleporterSoundTests
     }
 
     [Fact]
+    public void The_traveller_owns_both_ends_of_the_journey_and_another_player_does_not()
+    {
+        var tick = 0;
+        var (world, cues) = OnSecondTeleporter(ref tick);
+        HeardWhile(world, cues, PlayerInput.None with { TeleportTo = 0 }, 1, ref tick);
+
+        var departure = Assert.Single(world.Events.OfType<PlayerTeleported>());
+        var arrival = Assert.Single(world.Events.OfType<PlayerArrived>());
+
+        Assert.Null(Hearing.PlaceFor(departure, world.Player.Id));
+        Assert.Null(Hearing.PlaceFor(arrival, world.Player.Id));
+        Assert.Equal(departure.Place, Hearing.PlaceFor(departure, Bystander));
+        Assert.Equal(arrival.Place, Hearing.PlaceFor(arrival, Bystander));
+    }
+
+    [Fact]
     public void A_refused_journey_stays_silent()
     {
         var tick = 0;
