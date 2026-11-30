@@ -156,6 +156,12 @@ public sealed class SoundPack
         [SoundKind.KnifeThrow] = ["wurfmesser-wurf.wav"],
         [SoundKind.KnifeHit] = ["wurfmesser-treffer-gegner.wav"],
         [SoundKind.KnifeStoneHit] = ["wurfmesser-treffer-stein.wav"],
+
+        // Issue #854: the teleporter, from the listening test of issue #476 (tools/audio/teleporterklang.py). Waking "A horn
+        // with glimmer", journey "B crystal pull" - the departure and the arrival, one file each.
+        [SoundKind.TeleporterUnlocked] = ["teleporter-freischalten.wav"],
+        [SoundKind.TeleporterDeparture] = ["teleporter-abreise.wav"],
+        [SoundKind.TeleporterArrival] = ["teleporter-ankunft.wav"],
     }.ToImmutableDictionary());
 
     /// <summary>The pack the game starts with: the new one.</summary>

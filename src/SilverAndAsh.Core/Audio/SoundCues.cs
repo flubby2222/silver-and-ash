@@ -291,6 +291,24 @@ public enum SoundKind
     /// scraping" of the listening test of issue #204 (0.50 s).
     /// </summary>
     KnifeStoneHit,
+
+    /// <summary>
+    /// A teleporter wakes: a player steps on it for the first time (issue #854). "A horn with glimmer" of the listening
+    /// test of issue #476 (2.15 s): a dark horn blast with a quiet glimmer over it that fades out softly.
+    /// </summary>
+    TeleporterUnlocked,
+
+    /// <summary>
+    /// A player leaves a teleporter (issue #854): "B crystal pull" of the listening test of issue #476, the departure (1.30 s) -
+    /// a crystal tone swells while noise draws together, then fades out.
+    /// </summary>
+    TeleporterDeparture,
+
+    /// <summary>
+    /// A player arrives at a teleporter (issue #854): "B crystal pull" of the listening test of issue #476, the arrival
+    /// (1.20 s) - a soft crystal strike with a dull thump beneath it.
+    /// </summary>
+    TeleporterArrival,
 }
 
 /// <summary>
@@ -551,6 +569,12 @@ public static class SoundBoard
 
             // Issue #822: and where it glances off stone.
             [typeof(KnifeRicocheted)] = gameEvent => RicochetKind((KnifeRicocheted)gameEvent),
+
+            // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
+            // the arrival where they land (each event has its own place).
+            [typeof(TeleporterUnlocked)] = _ => SoundKind.TeleporterUnlocked,
+            [typeof(PlayerTeleported)] = _ => SoundKind.TeleporterDeparture,
+            [typeof(PlayerArrived)] = _ => SoundKind.TeleporterArrival,
         }.ToImmutableDictionary();
 
     private static SoundKind? RicochetKind(KnifeRicocheted ricochet) => Lookup(RicochetKinds, ricochet.Weapon);
