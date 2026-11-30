@@ -682,6 +682,10 @@ static void RunGame(
 
             levelShader.SetCameraPosition(eye);
 
+            // The light of a shot lights the world before it is drawn (issue #853).
+            var (muzzleAt, muzzleStrength) = weaponView.MuzzleLight(eye, forward);
+            levelShader.SetMuzzleLight(muzzleAt, muzzleStrength);
+
             // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
             picture.FitToWindow(look.RenderHeight);
             picture.BeginDrawing();
@@ -751,6 +755,10 @@ static void RunGame(
             projectileView.DrawTrails(levelShader, alpha);
             thrownKnifeView.DrawTrails(levelShader, alpha);
 
+            // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is
+            // drawn before the weapons, whose pass has a depth of its own.
+            weaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
+
             // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
             // hide the figure (issue #433).
             if (!shotBodiesShown && !onlyTheWorldShown)
@@ -759,6 +767,7 @@ static void RunGame(
             }
 
             levelShader.EndFigures();
+            levelShader.SetMuzzleLight(Vector3.Zero, 0f);
             if (shotBodiesShown)
             {
                 ShotBodyView.Draw(gameWorld.Targets);
@@ -995,7 +1004,7 @@ static void RunGame(
                     var screenPixels = ImagePixels.Rgba(screen);
                     Raylib.UnloadImage(screen);
                     Raylib.EndDrawing();
-                    return new SmokeOutcome(scene.Name, SmokeCheck.Judge(picture.Pixels(), screenPixels));
+                    return new SmokeOutcome(scene.Name, SmokeCheck.JudgeScene(scene.Name, picture.Pixels(), screenPixels));
                 }
                 catch (Exception exception)
                 {

@@ -59,6 +59,9 @@ public static class EffectColours
         ("stake stub", Iron, StakeStub),
         .. StatusLooks.All.Select(look => ($"status {look.Kind}", look.Ramp, look.Colour)),
 
+        // The flash and smoke of a shot's muzzle blast, normal and consecrated (issue #853).
+        .. MuzzleBlast.Colours.Select(colour => ($"muzzle blast {colour.Name}", colour.Ramp, colour.Colour)),
+
         // The frost of Grave Chill on the body and the floor (issue #775).
         ("frost rime", Cloth, FrostLook.Rime),
         ("frost cold", Cloth, FrostLook.Cold),

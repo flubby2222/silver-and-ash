@@ -53,6 +53,7 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 | `bat-screech` | eine Fledermaus beim Kreischen, der Ankündigung des Sturzflugs (Hälfte der Kreischzeit) |
 | `bat-dive` | eine Fledermaus im Sturzflug auf den Spieler |
 | `pistol-recoil` | die Pistole gleich nach dem Schuss: hochgerissen, Hahn gefallen, Mündungsfeuer |
+| `pistol-recoil-consecrated` | die Pistole gleich nach einem geweihten Schuss: das Mündungsfeuer in blassen, kalten Farben (Smoke-Test prüft die Palettenfarben, #853) |
 | `blade-charged` | die Silberklinge voll aufgeladen: zurückgezogen und zitternd |
 | `blade-swing-half` | ein schneller Klingenhieb halb ausgeholt: der Unterarm dreht sich zur Schulter (#265) |
 | `blade-swing-full` | ein schneller Klingenhieb auf dem Höhepunkt: der Unterarm dreht sich zur Schulter (#265) |
@@ -209,6 +210,10 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `blade-quick` | ein schneller Klingenhieb (ein Tick gedrückt), der Schwung und zurück in Ruhe |
 | `pistol-shot` | ein Pistolenschuss: Hochreißen, Hahn, Mündungsfeuer, die Pistole kommt zur Ruhe |
 | `pistol-reload` | Nachladen (R) mit einem verbrauchten Schuss, von der Taste bis zum vollen Magazin |
+| `pistol-shot-consecrated` | ein geweihter Pistolenschuss: das Mündungsfeuer in seinen blassen, kalten Farben |
+| `pistol-shot-walk` | ein Pistolenschuss, danach 30 Ticks vorwärts gehen: der Rauch bleibt stehen, wo er entstand |
+| `pistol-shot-turn` | ein Pistolenschuss, danach Seitwärtsschritt und Vierteldrehung nach rechts in 30 Ticks: der Rauch bleibt stehen |
+| `pistol-shot-wall` | der Spieler dreht sich zur Seitenwand, läuft hinein und schießt mit der Nase an der Wand: der Rauch steht vor der Wand |
 | `pistol-shot-in-swing` | ein Pistolenschuss mitten im Klingenhieb: beide Hände gleichzeitig |
 | `pistol-reload-in-swing` | Nachladen (R) und mitten darin ein Klingenhieb |
 | `pistol-reload-cancelled` | Nachladen, nach der Hälfte die Büchse gewählt (2, das Nachladen bricht ab), dann wieder die Pistole (1) |

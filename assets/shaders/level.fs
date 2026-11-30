@@ -23,6 +23,8 @@ uniform vec4 pattern;          // a dot pattern of two colours (issue #775, the 
                                // of the pattern lies below a, the surface takes rgb instead of its own colour (a 0: none)
 uniform int patternOnly;       // 1: only the dots of the pattern are drawn, the pixels between them left out (issue #825,
                                // the glow of loot on the floor); 0: between the dots the surface's own colour
+uniform vec4 muzzleLight;      // the light of a shot (issue #853): xyz where, w how strong (0: none; MuzzleBlast.LightStrength)
+uniform float muzzleReach;     // metres: where the light of the shot has died away (MuzzleBlast.LightReach)
 
 // Picture variants (issue #234, decision record 0010). Variant 1 - the game as it is - has both switched off.
 uniform int quantize;          // 1: rasterise the colour to 5 bits per channel with the dot pattern
@@ -43,6 +45,17 @@ float threshold()
 {
     ivec2 cell = ivec2(gl_FragCoord.xy) % 4;
     return (float(bayer[cell.y * 4 + cell.x]) + 0.5) / 16.0;
+}
+
+// The warm light of a shot (issue #853, probe C): what lies near the muzzle gets a share of its own colour in the
+// warm gold of Messing 5 (214, 170, 64 normalised to 1), the share the square of the way left to the reach, rounded to
+// eighths (MuzzleBlast.LightFall). Without a shot (w = 0) nothing is added. It is added after the fog (times the fog's
+// remainder), not into the lantern's sum: that sum made the driver round some pictures without a shot differently.
+vec3 muzzleGlow(vec3 colour)
+{
+    float left = clamp(1.0 - distance(fragPosition, muzzleLight.xyz) / muzzleReach, 0.0, 1.0);
+    float fall = floor(left * left * 8.0 + 0.5) / 8.0;
+    return colour * muzzleLight.w * fall * vec3(1.0, 0.794, 0.299);
 }
 
 void main()
@@ -79,6 +92,11 @@ void main()
         float fog = smoothstep(fogStart, fogEnd, distanceToCamera);
         vec3 lit = surface * colDiffuse.rgb * lantern;
         finalColor = vec4(mix(lit, fogColor, fog), alpha);
+        if (muzzleLight.w > 0.0)
+        {
+            finalColor.rgb += muzzleGlow(surface * colDiffuse.rgb) * (1.0 - fog);
+        }
+
         return;
     }
 
@@ -98,6 +116,10 @@ void main()
 
     vec3 lit = surface * colDiffuse.rgb * lantern;
     vec3 color = mix(lit, fogColor, fog);
+    if (muzzleLight.w > 0.0)
+    {
+        color += muzzleGlow(surface * colDiffuse.rgb) * (1.0 - fog);
+    }
 
     // 15-bit colour (Dithering.Quantize): one of 32 steps per channel; the threshold decides between two steps.
     if (quantize == 1)
