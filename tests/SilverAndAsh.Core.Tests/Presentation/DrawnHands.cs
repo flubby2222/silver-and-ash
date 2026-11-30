@@ -1,0 +1,258 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
+
+namespace SilverAndAsh.Core.Tests.Presentation;
+
+/// <summary>
+/// The weapons and sleeves of the first-person view posed as the game draws them (WeaponView in Game: the same calls of
+/// Core, in the same order), from the checked-in models, in camera space (x right, y up, z forward, the eyes at the origin).
+/// It measures how far the farthest drawn point lies from the eyes (issue #881): the weapon by every corner of its drawn
+/// parts, whether in the picture or not (the stricter rule of the long weapons, issue #859); the sleeve only as far as it is
+/// drawn in the picture - beyond the near plane and within the picture's edges -, since it runs out of the picture on purpose
+/// (the rule of <see cref="WeaponPoseTests.AssertWithinReach"/>). The whip's lash while it strikes is drawn in the world's
+/// depth and is not measured (issue #786).
+/// </summary>
+internal sealed class DrawnHands
+{
+    private readonly Dictionary<string, Model> _models = [];
+
+    /// <summary>The farthest points of one picture, in metres from the eyes.</summary>
+    public readonly record struct Reach(float Weapon, float Sleeve)
+    {
+        /// <summary>The farther of the two.</summary>
+        public float Farthest => MathF.Max(Weapon, Sleeve);
+    }
+
+    /// <summary>The ranged weapon in the right hand and its sleeve, as WeaponView.DrawPistol draws them.</summary>
+    public Reach Ranged(HandsMotion hands)
+    {
+        var models = HandsMotion.ModelMotion(hands.Soft);
+        var kick = hands.Kick;
+        var magazine = hands.Magazine;
+        var progress = hands.ReloadProgress;
+        var weight = hands.ReloadWeight;
+        var sleeve = Load("pistol_hand.glb", WeaponPose.HandParts);
+        switch (hands.Ranged)
+        {
+            case WeaponKind.StakeCrossbow:
+            {
+                var grip = StakeCrossbowPose.Pose(kick, progress, weight) * models;
+                var reloading = magazine.IsReloading;
+                var model = Load(StakeCrossbowPose.ShowsLoaded(magazine.Rounds, reloading, progress) ? StakeCrossbowPose.LoadedFile : StakeCrossbowPose.RelaxedFile, StakeCrossbowPose.Parts);
+                StakeCrossbowPose.Turns(progress, weight, model.Turns);
+                model.Rig.Pose(model.Turns, grip, model.Frames);
+                var weapon = MathF.Max(model.Corners(0), model.Corners(StakeCrossbowPose.CrankIndex));
+                if (StakeCrossbowPose.ShowsStake(magazine.Rounds, reloading, progress))
+                {
+                    weapon = MathF.Max(weapon, model.Corners(StakeCrossbowPose.StakeIndex));
+                }
+
+                return new(weapon, Sleeve(sleeve, grip, StakeCrossbowPose.Forearm(kick, progress, weight, sleeve.Rig.Pivots[1])));
+            }
+
+            case WeaponKind.ThrowingKnives:
+            {
+                var knife = Load(ThrowingKnivesPose.HandFile, ThrowingKnivesPose.Parts);
+                var move = ThrowingKnivesPose.Motion(hands.KnifeThrowTick, progress, weight);
+                var rounds = ThrowingKnivesPose.ShownRounds(magazine.Rounds, magazine.Size, magazine.IsReloading, magazine.ReloadProgress);
+                var weapon = 0f;
+                for (var index = 0; index < ThrowingKnivesPose.Count; index++)
+                {
+                    if (ThrowingKnivesPose.Shows(index, rounds))
+                    {
+                        weapon = MathF.Max(weapon, knife.OnePart(ThrowingKnivesPose.InHand(index, move) * models));
+                    }
+                }
+
+                return new(weapon, Sleeve(sleeve, ThrowingKnivesPose.Sleeve(move) * models, ThrowingKnivesPose.Forearm(move, sleeve.Rig.Pivots[1])));
+            }
+
+            case var kind when LongWeaponPose.Hold(kind) is { } hold:
+            {
+                var longKick = hands.LongKick;
+                var model = Load(hold.File, LongWeaponPose.Parts);
+                model.Rig.Pose(model.Turns, LongWeaponPose.Weapon(kind, longKick) * models, model.Frames);
+                var weapon = MathF.Max(model.Corners(0), model.Corners(1));
+                return new(weapon, Sleeve(sleeve, LongWeaponPose.Hand(kind, longKick) * models, LongWeaponPose.Forearm(kind, sleeve.Rig.Pivots[1], longKick)));
+            }
+
+            case WeaponKind.Pistol:
+            {
+                var grip = WeaponPose.Pistol(kick, progress, weight) * models;
+                var pistol = Load("pistol.glb", WeaponPose.PistolParts);
+                pistol.Turns[2] = Rig.Lift(WeaponPose.ReloadCockDegrees(progress, weight, kick));
+                pistol.Rig.Pose(pistol.Turns, grip, pistol.Frames);
+
+                // Stock, barrel, hammer and fittings; the model's own flash (part 4) is not drawn (issue #853).
+                var weapon = 0f;
+                for (var part = 0; part < 4; part++)
+                {
+                    weapon = MathF.Max(weapon, pistol.Corners(part));
+                }
+
+                return new(weapon, Sleeve(sleeve, grip, WeaponPose.PistolForearm(kick, progress, weight, sleeve.Rig.Pivots[1])));
+            }
+
+            default:
+                throw new ArgumentException($"{hands.Ranged} has no model in the hand.", nameof(hands));
+        }
+    }
+
+    /// <summary>The melee weapon in the left hand and its sleeve, as WeaponView.DrawBlade and DrawWhip draw them.</summary>
+    public Reach Melee(HandsMotion hands)
+    {
+        var soft = hands.Soft;
+        var models = HandsMotion.ModelMotion(soft);
+        var files = WeaponPose.MeleeModel(hands.Melee) ?? throw new ArgumentException($"{hands.Melee} has no model.", nameof(hands));
+        var t = WeaponPose.SwingCurve(hands.Swing);
+        var tremble = hands.Tremble;
+        var pose = WeaponPose.Blade(t, hands.WindUp, tremble);
+        var grip = pose * models;
+        var bend = WeaponPose.MeleeBend(hands.Melee, t, hands.WindUp);
+        float weapon;
+        if (files.StrikeWeapon is { } strikeFile)
+        {
+            // The whip: at rest the handle with the weapons and the loop a little nearer; while it strikes only the handle.
+            var held = bend * pose;
+            if (!WhipPose.ShowsStrike(hands.Swing, t))
+            {
+                var rest = Load(files.Weapon, files.Parts);
+                WhipPose.RestTurns(hands.Whirl, rest.Turns);
+                rest.Rig.Pose(rest.Turns, held * models, rest.Frames);
+                weapon = rest.Corners(0);
+                rest.Rig.Pose(rest.Turns, held * HandsMotion.LoopMotion(soft), rest.Frames);
+                for (var part = 1; part < rest.Rig.Count; part++)
+                {
+                    weapon = MathF.Max(weapon, rest.Corners(part));
+                }
+            }
+            else
+            {
+                var strike = Load(strikeFile, files.Parts);
+                WhipPose.LashTurns(hands.Swing, strike.Turns);
+                strike.Rig.Pose(strike.Turns, held * models, strike.Frames);
+                weapon = strike.Corners(0);
+            }
+        }
+        else
+        {
+            weapon = Load(files.Weapon, files.Parts).OnePart(bend * grip);
+        }
+
+        var sleeve = Load(files.Hand, WeaponPose.HandParts);
+        return new(weapon, Sleeve(sleeve, grip, WeaponPose.BladeForearm(t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+    }
+
+    // A sleeve on the grip: the cuff rigidly, the forearm turned around its pivot towards the shoulder.
+    private static float Sleeve(Model sleeve, Matrix4x4 grip, Matrix4x4 forearmTurn)
+    {
+        sleeve.Turns[0] = Matrix4x4.Identity;
+        sleeve.Turns[1] = forearmTurn;
+        sleeve.Rig.Pose(sleeve.Turns, grip, sleeve.Frames);
+        return MathF.Max(sleeve.Drawn(0), sleeve.Drawn(1));
+    }
+
+    private Model Load(string file, IReadOnlyList<RigPart> parts)
+    {
+        if (!_models.TryGetValue(file, out var model))
+        {
+            model = new Model(file, parts);
+            _models[file] = model;
+        }
+
+        return model;
+    }
+
+    // One model file with the parts of its rig, in the order of the rig: the corners of each part relative to its pivot
+    // (each corner once, for the corner rule) and its triangles (for the picture rule).
+    private sealed class Model
+    {
+        private readonly Vector3[][] _corners;
+        private readonly Vector3[][] _triangles;
+
+        public Model(string file, IReadOnlyList<RigPart> parts)
+        {
+            var read = WeaponPoseTests.Triangles(file).ToDictionary(part => part.Name);
+            var pivots = new Vector3[parts.Count];
+            _corners = new Vector3[parts.Count][];
+            _triangles = new Vector3[parts.Count][];
+            for (var i = 0; i < parts.Count; i++)
+            {
+                var (_, pivot, corners, triangles) = read[parts[i].Name];
+                pivots[i] = pivot;
+                _corners[i] = [.. corners.Distinct()];
+                _triangles[i] = [.. triangles.Select(index => corners[index])];
+            }
+
+            Rig = new Rig(parts, pivots);
+            Turns = [.. Enumerable.Repeat(Matrix4x4.Identity, parts.Count)];
+            Frames = new Matrix4x4[parts.Count];
+        }
+
+        public Rig Rig { get; }
+
+        // The turns the next pose uses (identity unless set) and the frames it gave.
+        public Matrix4x4[] Turns { get; }
+
+        public Matrix4x4[] Frames { get; }
+
+        // The one part of a one-part model on the grip, measured by its corners.
+        public float OnePart(Matrix4x4 grip)
+        {
+            Rig.Pose(Turns, grip, Frames);
+            return Corners(0);
+        }
+
+        // The farthest corner of a posed part.
+        public float Corners(int part)
+        {
+            var frame = Frames[part];
+            var farthest = 0f;
+            foreach (var corner in _corners[part])
+            {
+                farthest = MathF.Max(farthest, Vector3.Transform(corner, frame).LengthSquared());
+            }
+
+            return MathF.Sqrt(farthest);
+        }
+
+        // The farthest point of a posed part as far as it is drawn in the picture: each triangle clipped by the near plane
+        // and the picture's edges (widened by WeaponPoseTests.EdgeMargin), as in WeaponPoseTests.AssertWithinReach.
+        public float Drawn(int part)
+        {
+            var frame = Frames[part];
+            var triangles = _triangles[part];
+            var farthest = 0f;
+            for (var first = 0; first < triangles.Length; first += 3)
+            {
+                Vector3[] drawn =
+                [
+                    Vector3.Transform(triangles[first], frame),
+                    Vector3.Transform(triangles[first + 1], frame),
+                    Vector3.Transform(triangles[first + 2], frame),
+                ];
+                if (!drawn.All(InPicture))
+                {
+                    drawn = WeaponPoseTests.Clip(drawn, point => point.Z - WeaponPose.NearPlane);
+                    drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfHeight) + WeaponPoseTests.EdgeMargin - point.Y);
+                    drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfHeight) + WeaponPoseTests.EdgeMargin + point.Y);
+                    drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfWidth) + WeaponPoseTests.EdgeMargin - point.X);
+                    drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfWidth) + WeaponPoseTests.EdgeMargin + point.X);
+                }
+
+                foreach (var point in drawn)
+                {
+                    farthest = MathF.Max(farthest, point.LengthSquared());
+                }
+            }
+
+            return MathF.Sqrt(farthest);
+        }
+
+        private static bool InPicture(Vector3 point) =>
+            point.Z >= WeaponPose.NearPlane
+            && MathF.Abs(point.Y) <= (point.Z * WeaponPoseTests.HalfHeight) + WeaponPoseTests.EdgeMargin
+            && MathF.Abs(point.X) <= (point.Z * WeaponPoseTests.HalfWidth) + WeaponPoseTests.EdgeMargin;
+    }
+}

@@ -1642,21 +1642,48 @@ public sealed class GameWorld
 
     /// <summary>
     /// After a whole swing or shot of <paramref name="weapon"/>: every enemy in <paramref name="struck"/> that still
-    /// lives may catch the weapon's status effect (issue #505), with <paramref name="attacker"/> as its source. Each one
-    /// rolls once - also when several pellets of one blunderbuss shot hit it. Coming after the hits, the effect never
-    /// raises the damage of the hit that set it off; it counts from the next hit on, in this tick or a later one.
-    /// An effect that acts on the attacker (Leech, issue #510) rolls for a killed enemy too: the killing hit dealt damage
-    /// like any other.
+    /// lives may catch the weapon's status effect (issue #505), with <paramref name="attacker"/> as its source. Every
+    /// hit rolls for itself (issue #887): when n pellets of one blunderbuss shot hit an enemy, n rolls are made, and the
+    /// effect takes hold if one of them succeeds. Coming after the hits, the effect never raises the damage of the hit
+    /// that set it off; it counts from the next hit on, in this tick or a later one. An effect that acts on the attacker
+    /// (Leech, issue #510) rolls for a killed enemy too - the killing hit dealt damage like any other - and heals once
+    /// for every roll that succeeds, by the damage of that hit alone.
     /// </summary>
     private void SetOffWeaponEffect(StruckTargets struck, WeaponKind weapon, Player attacker)
     {
         var onTheAttacker = WeaponEffects.Of(weapon) is { } carried && WeaponEffects.ActsOnTheAttacker(carried);
         foreach (var enemy in struck.Targets.OfType<IEnemy>().Where(enemy => onTheAttacker || !enemy.IsDead))
         {
-            if (WeaponEffects.RollHit(weapon) is { } effect)
+            SetOffForEachHit(struck.HitsOn(enemy), weapon, enemy, attacker);
+        }
+    }
+
+    /// <summary>
+    /// One roll for every hit on <paramref name="enemy"/> (<paramref name="damages"/>, the damage of each): all of them
+    /// are rolled, so the number of draws depends on the hits only. An effect on the enemy is put on once, however many
+    /// rolls succeed; Leech heals for each success.
+    /// </summary>
+    private void SetOffForEachHit(IReadOnlyList<int> damages, WeaponKind weapon, IEnemy enemy, Player attacker)
+    {
+        var put = false;
+        foreach (var damage in damages)
+        {
+            if (WeaponEffects.RollHit(weapon) is not { } effect)
             {
-                SetOff(effect, enemy, attacker, struck.DamageTo(enemy));
+                continue;
             }
+
+            if (!WeaponEffects.ActsOnTheAttacker(effect))
+            {
+                if (put)
+                {
+                    continue;
+                }
+
+                put = true;
+            }
+
+            SetOff(effect, enemy, attacker, damage);
         }
     }
 
@@ -1752,7 +1779,7 @@ public sealed class GameWorld
 
         var forward = Vector3.Normalize(shot.Direction);
 
-        // Every target the shot struck, once - however many pellets hit it (the blunderbuss rule of issue #505).
+        // Every target the shot struck with the damage of each pellet that hit it (issue #887: the effect rolls per pellet).
         var struck = new StruckTargets();
         for (var pellet = 0; pellet < values.Pellets; pellet++)
         {

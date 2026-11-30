@@ -26,6 +26,21 @@ public class LongWeaponRecoilTests
         Assert.True(Kick(WeaponKind.Blunderbuss).Settle > 0f);
     }
 
+    [Fact]
+    public void The_kicks_push_the_hand_back_and_up_and_lift_the_muzzle_by_the_approved_values()
+    {
+        // Pinned (issue #881): the approved kicks of round 4 of issue #839 - the rifle 45 mm back, 6 mm up, 5 degrees; the
+        // blunderbuss 55 mm back, 16 mm up, 12 degrees. The reach tests would also pass with a weaker kick, but that is not the
+        // approved picture.
+        var rifle = Kick(WeaponKind.Rifle);
+        Assert.Equal(new Vector3(0f, 0.006f, -0.045f), rifle.Shift);
+        Assert.Equal(5f, rifle.LiftDegrees);
+
+        var blunderbuss = Kick(WeaponKind.Blunderbuss);
+        Assert.Equal(new Vector3(0f, 0.016f, -0.055f), blunderbuss.Shift);
+        Assert.Equal(12f, blunderbuss.LiftDegrees);
+    }
+
     [Theory]
     [MemberData(nameof(Weapons))]
     public void The_kick_is_full_at_the_shot_and_gone_after_its_ticks(WeaponKind kind)

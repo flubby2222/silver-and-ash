@@ -372,7 +372,7 @@ static void RunGame(
         var wallBreakView = new WallBreakView();
         var columnLooks = new ColumnLooks();
         // Weapons: the designer's models once they are loaded (after the shader, below), boxes until then.
-        Func<IWeaponView> newWeaponView = () => new WeaponView();
+        Func<IWeaponView> newWeaponView = () => new WeaponView(player.Id);
         IWeaponView weaponView = newWeaponView();
         Func<ThrownKnifeView> newThrownKnifeView = () => new ThrownKnifeView(null);
         var thrownKnifeView = newThrownKnifeView();
@@ -592,7 +592,7 @@ static void RunGame(
         // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
         using var weaponModels = WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
         using var lootModels = LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-        newWeaponView = () => new WeaponView(weaponModels, levelShader);
+        newWeaponView = () => new WeaponView(player.Id, weaponModels, levelShader);
         weaponView = newWeaponView();
         newThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
         thrownKnifeView = newThrownKnifeView();
