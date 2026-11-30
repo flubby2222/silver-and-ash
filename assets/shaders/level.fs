@@ -49,7 +49,8 @@ float threshold()
 
 // The warm light of a shot (issue #853, probe C): what lies near the muzzle gets a share of its own colour in the
 // warm gold of Messing 5 (214, 170, 64 normalised to 1), the share the square of the way left to the reach, rounded to
-// eighths (MuzzleBlast.LightFall). Without a shot (w = 0) nothing is added.
+// eighths (MuzzleBlast.LightFall). Without a shot (w = 0) nothing is added. It is added after the fog (times the fog's
+// remainder), not into the lantern's sum: that sum made the driver round some pictures without a shot differently.
 vec3 muzzleGlow(vec3 colour)
 {
     float left = clamp(1.0 - distance(fragPosition, muzzleLight.xyz) / muzzleReach, 0.0, 1.0);
@@ -90,12 +91,12 @@ void main()
         float lantern = max(1.0 - (1.0 - lanternMinimum) * clamp(distanceToCamera / fogEnd, 0.0, 1.0), glow);
         float fog = smoothstep(fogStart, fogEnd, distanceToCamera);
         vec3 lit = surface * colDiffuse.rgb * lantern;
+        finalColor = vec4(mix(lit, fogColor, fog), alpha);
         if (muzzleLight.w > 0.0)
         {
-            lit += muzzleGlow(surface * colDiffuse.rgb);
+            finalColor.rgb += muzzleGlow(surface * colDiffuse.rgb) * (1.0 - fog);
         }
 
-        finalColor = vec4(mix(lit, fogColor, fog), alpha);
         return;
     }
 
@@ -114,12 +115,11 @@ void main()
     float fog = patternFade == 1 ? 0.0 : smoothstep(fogStart, fogEnd, distanceToCamera);
 
     vec3 lit = surface * colDiffuse.rgb * lantern;
+    vec3 color = mix(lit, fogColor, fog);
     if (muzzleLight.w > 0.0)
     {
-        lit += muzzleGlow(surface * colDiffuse.rgb);
+        color += muzzleGlow(surface * colDiffuse.rgb) * (1.0 - fog);
     }
-
-    vec3 color = mix(lit, fogColor, fog);
 
     // 15-bit colour (Dithering.Quantize): one of 32 steps per channel; the threshold decides between two steps.
     if (quantize == 1)
