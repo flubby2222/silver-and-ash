@@ -19,6 +19,7 @@ public class TeleporterSoundTests
     private const int Bystander = 7;
     private const int SampleRate = 44_100;
     private const float Tolerance = 1e-5f;
+    private const double GameLevelDb = -5.0;
 
     // A hall without rooms: teleporter 0 under the player's start, 1 three cells further south, 2 aside in a corner.
     private const string Hall = "#####\n#.P.#\n#...#\n#...#\n#...#\n#...#\n#####";
@@ -95,6 +96,26 @@ public class TeleporterSoundTests
             Assert.Equal(SoundBoard.SoundVolume, entry.Cue.Volume, Tolerance);
             Assert.Equal(0f, entry.Cue.Pan, Tolerance);
         });
+    }
+
+    [Fact]
+    public void A_waking_sounds_at_the_teleporter_not_where_the_player_happens_to_stand()
+    {
+        var world = HallWorld();
+        world.Tick(PlayerInput.None); // teleporter 0 wakes under the player
+
+        // Walk on until teleporter 1 wakes: the player's feet are then at the edge of its radius, not at its middle.
+        TeleporterUnlocked? waking = null;
+        for (var tick = 0; tick < 240 && waking is null; tick++)
+        {
+            world.Tick(Forward);
+            waking = world.Events.OfType<TeleporterUnlocked>().SingleOrDefault();
+        }
+
+        Assert.NotNull(waking);
+        Assert.Equal(world.Teleporters[1].Id, waking.TeleporterId);
+        Assert.Equal(world.Teleporters[1].Position, waking.Place);
+        Assert.True(Vector3.Distance(world.Player.Position, waking.Place!.Value) > 0.05f, "the player stands in the middle of the teleporter - the test would prove nothing");
     }
 
     // Walks to teleporter 1 (0 and 1 awake) and stops on it.
@@ -242,11 +263,19 @@ public class TeleporterSoundTests
     [InlineData(UnlockFile, "freischalten-a-horn-glimmen.wav")]
     [InlineData(DepartureFile, "reise-b-kristall-sog-abreise.wav")]
     [InlineData(ArrivalFile, "reise-b-kristall-sog-ankunft.wav")]
-    public void The_files_are_the_takes_the_human_chose(string file, string chosenTake)
+    public void The_files_are_the_takes_the_human_chose_5_dB_quieter(string file, string chosenTake)
     {
-        var inGame = File.ReadAllBytes(Path.Combine(RepositoryFiles.Find("assets/audio"), file));
-        var take = File.ReadAllBytes(Path.Combine(RepositoryFiles.Find("design/proben/audio/teleporter-436"), chosenTake));
+        // The human accepted the probe (issue #476) with "4-6 dB quieter than the probe" for the game: exactly 5.0 dB here.
+        var inGame = GrateSoundTests.ReadWav(Path.Combine(RepositoryFiles.Find("assets/audio"), file));
+        var take = GrateSoundTests.ReadWav(Path.Combine(RepositoryFiles.Find("design/proben/audio/teleporter-436"), chosenTake));
+        var factor = Math.Pow(10.0, GameLevelDb / 20.0);
 
-        Assert.Equal(take, inGame);
+        Assert.Equal(take.SampleRate, inGame.SampleRate);
+        Assert.Equal(take.Samples.Length, inGame.Samples.Length);
+        for (var i = 0; i < take.Samples.Length; i++)
+        {
+            var wanted = take.Samples[i] * factor;
+            Assert.True(Math.Abs(inGame.Samples[i] - wanted) <= 0.5 + 1e-6, $"sample {i}: {inGame.Samples[i]} instead of {wanted}");
+        }
     }
 }
