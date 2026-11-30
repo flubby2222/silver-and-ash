@@ -276,6 +276,28 @@ public class RunTests
     }
 
     [Fact]
+    public void The_second_run_after_a_restart_waits_the_whole_victory_delay_again()
+    {
+        // The count belongs to the world: a restart builds a new one, so it starts at zero again (and a static
+        // field would carry the first win over, whatever order the tests run in).
+        var first = World(RoomKind.Boss, withGhoul: false);
+        EnterMiddleRoom(first);
+        var delayTicks = SimulationClock.SecondsToTicks(Balance.Default.VictoryDelay);
+        ClimbStairs(first);
+        Run(first, PlayerInput.None, delayTicks);
+        Assert.True(first.ShouldShowVictory, "The first run never got its victory screen - the test would prove nothing.");
+
+        var second = first.Restarted();
+        Assert.False(second.ShouldShowVictory);
+        EnterMiddleRoom(second);
+        ClimbStairs(second);
+        Run(second, PlayerInput.None, delayTicks - 2);
+        Assert.False(second.ShouldShowVictory, "The second run did not wait the whole delay.");
+        Run(second, PlayerInput.None, 1);
+        Assert.True(second.ShouldShowVictory);
+    }
+
+    [Fact]
     public void A_victory_delay_of_zero_still_needs_a_victory()
     {
         var world = World(RoomKind.Boss, withGhoul: false, Balance.Default with { VictoryDelay = 0f });
