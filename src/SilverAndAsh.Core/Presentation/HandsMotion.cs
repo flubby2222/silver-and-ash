@@ -1,0 +1,209 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+
+namespace SilverAndAsh.Core.Presentation;
+
+/// <summary>
+/// How the hands of one player move in the first-person view, as pure arithmetic (issue #881, moved out of the game's
+/// weapon view): the soft movements of both hands - a slow, gentle bob while walking, hands that trail behind when looking
+/// around or walking sideways ("weapon sway"), a dip with the landing nod - and the clocks of the weapons' own movements
+/// (the swing and wind-up of the melee weapon, the kick of the pistol and the crossbow, the kick of the long weapons, the
+/// reload and the knife throw). The game calls <see cref="OnEvent"/> for every event of a tick and <see cref="Step"/> once a
+/// frame with the frame's real time, and draws the weapons with these values; the tests drive it the same way, tick by tick.
+/// The flash, the muzzle blast and the smoke are effects of the picture and stay in the game.
+/// </summary>
+public sealed class HandsMotion
+{
+    // The pistol's and the crossbow's kick: back and up at once, then easing back into place in this time.
+    private const float RecoilSeconds = 0.18f;
+
+    // Bob: how far the hands move while walking, and how many bob cycles per metre walked. Small and slow = gliding.
+    private const float BobAmount = 0.004f;
+    private const float BobCyclesPerMetre = 0.3f;
+
+    // Sway: how far the hands trail behind per radian of turning, the most they trail, and how quickly they catch up
+    // (per second - higher = stiffer). Also how far they lean against walking sideways or forward, per m/s.
+    private const float TurnSwayPerRadian = 0.05f;
+    private const float MaxTurnSway = 0.025f;
+    private const float SwayCatchUp = WeaponPose.WindUpCatchUp;
+    private const float WalkSwayPerSpeed = 0.0016f;
+
+    // Landing: the hands sink this much further than the eyes per metre of landing dip, and tilt down a little.
+    private const float DipFollow = 0.35f;
+    private const float DipTiltDegreesPerMetre = 60f;
+
+    private readonly ReloadMotion _reload = new();
+    private readonly KnifeThrowClock _knifeThrow = new();
+    private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
+    private float _recoil = 1f;     // 0 = shot fired, 1 = settled
+    private float _bobPhase;
+    private float _bobStrength;
+    private Vector2 _turnSway;      // x = right, y = up, in metres
+    private Vector2 _walkSway;
+    private float _dip;             // landing dip of the eyes, followed softly
+    private float? _lastYaw;
+    private float? _lastPitch;
+
+    /// <summary>The swing of the melee weapon: 0 = the swing starts, 1 = finished.</summary>
+    public float Swing { get; private set; } = 1f;
+
+    /// <summary>The wind-up of a charged swing: 0 = at rest, 1 = fully drawn back.</summary>
+    public float WindUp { get; private set; }
+
+    /// <summary>True while a charged swing is fully charged (the weapon trembles).</summary>
+    public bool FullyCharged { get; private set; }
+
+    /// <summary>The real time passed since the start, in seconds (for trembling and shimmering).</summary>
+    public float Time { get; private set; }
+
+    /// <summary>The whip's loop whirling while charging (turns, 0..1).</summary>
+    public float Whirl { get; private set; }
+
+    /// <summary>Consecrated ammunition is loaded (the barrel shimmers).</summary>
+    public bool Consecrated { get; private set; }
+
+    /// <summary>The melee weapon in the left hand.</summary>
+    public WeaponKind Melee { get; private set; }
+
+    /// <summary>The ranged weapon in the right hand.</summary>
+    public WeaponKind Ranged { get; private set; }
+
+    /// <summary>The magazine of the ranged weapon in the hand, as of the last <see cref="Step"/>.</summary>
+    public Magazine Magazine { get; private set; } = new(1, 1f);
+
+    /// <summary>How far the reload motion is (see <see cref="ReloadMotion.Progress"/>).</summary>
+    public float ReloadProgress => _reload.Progress;
+
+    /// <summary>How strongly the reload motion is shown (see <see cref="ReloadMotion.Weight"/>).</summary>
+    public float ReloadWeight => _reload.Weight;
+
+    /// <summary>The ticks since the last knife left the hand (see <see cref="KnifeThrowClock.Tick"/>).</summary>
+    public float KnifeThrowTick => _knifeThrow.Tick;
+
+    /// <summary>The kick of the pistol and the crossbow: 1 at the shot, easing back to 0.</summary>
+    public float Kick => 1f - EaseOut(_recoil);
+
+    /// <summary>The kick of the long weapon in the hand (see <see cref="LongWeaponRecoilClock.Amount"/>).</summary>
+    public float LongKick => _longRecoil.Amount(Ranged);
+
+    /// <summary>The trembling of a fully charged melee weapon (metres to the side), 0 otherwise.</summary>
+    public float Tremble => FullyCharged ? MathF.Sin(Time * 45f) * 0.0012f : 0f;
+
+    /// <summary>
+    /// All soft movements together, applied to both hands in camera space (x = right, y = up, z = forward): the tilt of the
+    /// landing dip, then the bob - a small figure eight, side to side once, up and down twice per cycle - and the trailing.
+    /// </summary>
+    public Matrix4x4 Soft
+    {
+        get
+        {
+            var bob = new Vector3(MathF.Sin(_bobPhase) * BobAmount, -MathF.Abs(MathF.Cos(_bobPhase)) * BobAmount, 0f)
+                * _bobStrength;
+            var sway = new Vector3(_turnSway.X + _walkSway.X, _turnSway.Y + _walkSway.Y - _dip * DipFollow, 0f);
+            return
+                Matrix4x4.CreateRotationX(Deg(_dip * DipTiltDegreesPerMetre)) *
+                Matrix4x4.CreateTranslation(bob + sway);
+        }
+    }
+
+    /// <summary>
+    /// The movements of the models: <paramref name="soft"/> (<see cref="Soft"/>), then shrunk towards the eye
+    /// (<see cref="WeaponPose.ShrinkTowardsEye"/>: out of the walls, the picture unchanged). Still in camera space.
+    /// </summary>
+    public static Matrix4x4 ModelMotion(Matrix4x4 soft) => soft * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye);
+
+    /// <summary>The movements of the whip's loop at rest: as <see cref="ModelMotion"/>, shrunk a little more (<see cref="WhipPose.LoopNearer"/>).</summary>
+    public static Matrix4x4 LoopMotion(Matrix4x4 soft) => soft * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye * WhipPose.LoopNearer);
+
+    /// <summary>Reacts to something that happened in the simulation: a swing, a finished reload, a shot.</summary>
+    public void OnEvent(GameEvent gameEvent)
+    {
+        switch (gameEvent)
+        {
+            case MeleeSwung:
+                Swing = 0f;
+                Whirl = 0f;
+                break;
+            case ReloadFinished:
+                // The reload ran to its end: the click was the last of it, nothing to fade out.
+                _reload.Reset();
+                break;
+            case ShotFired shot:
+                _recoil = 0f;
+                _longRecoil.Fire(shot.Weapon);
+                _knifeThrow.Released(shot.Weapon);
+                break;
+        }
+    }
+
+    /// <summary>Lets the real time of one frame (<paramref name="frameSeconds"/>) pass for the hands of <paramref name="player"/>.</summary>
+    public void Step(float frameSeconds, Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        // The heavy axe's swing takes a share of its cooldown (issue #776); blade and club keep their fixed time.
+        var swingSeconds = WeaponPose.SwingSeconds(player.Melee, player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
+        Swing = MathF.Min(1f, Swing + frameSeconds / swingSeconds);
+        _recoil = MathF.Min(1f, _recoil + frameSeconds / RecoilSeconds);
+        _longRecoil.Step(frameSeconds);
+
+        Consecrated = player.IsConsecrated;
+        Melee = player.Melee;
+        Ranged = player.Ranged.Kind;
+
+        // Reloading: the motion follows the magazine of the weapon in the hand, and only if that weapon has a motion of
+        // its own; a weapon switch starts from rest, a cancel fades out in a tenth of a second.
+        var magazine = player.Ranged.Magazine;
+        Magazine = magazine;
+        _reload.Step(Ranged, magazine is { IsReloading: true }, magazine.ReloadProgress, frameSeconds);
+        _knifeThrow.Step(Ranged, frameSeconds);
+
+        // Bob only while walking on the ground; fades in and out instead of switching on and off.
+        var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.WalkSpeed, 0f, 1f) : 0f;
+        _bobStrength += (walking - _bobStrength) * MathF.Min(1f, frameSeconds * 8f);
+        _bobPhase += player.HorizontalSpeed * frameSeconds * BobCyclesPerMetre * 2f * MathF.PI;
+
+        // Every soft movement uses the same "catch up a part of the way each frame" smoothing, so nothing jumps.
+        var catchUp = 1f - MathF.Exp(-SwayCatchUp * frameSeconds);
+        Time += frameSeconds;
+
+        // Charging the blade: drawn back a little at once, further the longer it is held.
+        var charge = player.MeleeCharge;
+        var windUpTarget = charge.IsCharging ? 0.25f + 0.75f * charge.Fraction : 0f;
+        WindUp = WeaponPose.WindUpStep(WindUp, windUpTarget, frameSeconds);
+        FullyCharged = charge.IsCharging && charge.Fraction >= 1f;
+        Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
+
+        // Turning: the hands lag behind the view and then glide back to their place.
+        var yaw = player.View.YawRadians;
+        var pitch = player.View.PitchRadians;
+        if (_lastYaw is { } lastYaw && _lastPitch is { } lastPitch)
+        {
+            var turned = new Vector2(
+                MathF.IEEERemainder(yaw - lastYaw, 2f * MathF.PI),
+                pitch - lastPitch);
+            _turnSway -= turned * TurnSwayPerRadian;
+            if (_turnSway.Length() > MaxTurnSway)
+            {
+                _turnSway = Vector2.Normalize(_turnSway) * MaxTurnSway;
+            }
+        }
+
+        _lastYaw = yaw;
+        _lastPitch = pitch;
+        _turnSway -= _turnSway * catchUp;
+
+        // Walking: the hands lean a little against the direction of movement (sideways and forward/back).
+        var velocity = player.Velocity;
+        var sideways = Vector3.Dot(velocity, player.View.FlatRight);
+        var forwards = Vector3.Dot(velocity, player.View.FlatForward);
+        var walkTarget = new Vector2(-sideways, -forwards * 0.3f) * WalkSwayPerSpeed;
+        _walkSway += (walkTarget - _walkSway) * catchUp;
+
+        // Landing: follow the eyes' nod a little deeper and a little later.
+        _dip += (player.LandingDip.Depth - _dip) * MathF.Min(1f, catchUp * 2f);
+    }
+
+    private static float Deg(float degrees) => degrees * MathF.PI / 180f;
+
+    private static float EaseOut(float t) => 1f - (1f - t) * (1f - t);
+}
