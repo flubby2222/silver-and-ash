@@ -110,7 +110,8 @@ public sealed class WeaponEffects
 
     /// <summary>
     /// The effect that one hit of weapon <paramref name="kind"/> sets off, or null: a weapon without an effect never
-    /// rolls; one with an effect rolls once with the chance of its tier.
+    /// rolls; one with an effect rolls once with the chance of its tier. Called once for every hit (issue #887: for
+    /// every pellet of a blunderbuss shot that hits).
     /// </summary>
     public StatusKind? RollHit(WeaponKind kind)
     {

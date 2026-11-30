@@ -333,7 +333,7 @@ public class WeaponEffectTests
     }
 
     [Fact]
-    public void A_blunderbuss_shot_sets_the_effect_off_once_per_enemy_however_many_pellets_hit()
+    public void A_blunderbuss_shot_puts_the_effect_on_an_enemy_once_however_many_pellets_hit_and_succeed()
     {
         var world = WorldWithFound(WeaponKind.Blunderbuss, Always(1f), "P\n.\nG");
         var ghoul = world.Ghouls[0];
