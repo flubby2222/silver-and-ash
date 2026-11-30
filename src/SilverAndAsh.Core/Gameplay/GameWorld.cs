@@ -186,7 +186,8 @@ public sealed class GameWorld
                 // open door. The boss room stays as it was: Gorm stands there from the start.
                 if (room.Kind == RoomKind.Combat)
                 {
-                    Hide(enemy);
+                    var (x, z) = Level.ToGrid(position.X, position.Z);
+                    enemy.HideAt(Level, Level.CellCenter(x, z));
                 }
             }
         }
@@ -195,21 +196,6 @@ public sealed class GameWorld
         foreach (var room in _rooms.Where(room => room.Kind == RoomKind.Combat && room.Enemies.Count > 0))
         {
             room.Waves.Add([.. room.Enemies]);
-        }
-    }
-
-    // Puts an enemy of a combat room inside the floor (ghoul) or the ceiling (bat) of its start cell.
-    private void Hide(ITarget enemy)
-    {
-        switch (enemy)
-        {
-            case Ghoul ghoul:
-                ghoul.Emergence.Hide(new Vector3(0f, -BodySizes.Ghoul.Height, 0f));
-                break;
-            case Bat bat:
-                var ceiling = Level.CellAt(bat.Position).CeilingHeight;
-                bat.Emergence.Hide(new Vector3(0f, ceiling - bat.Position.Y, 0f));
-                break;
         }
     }
 
@@ -222,15 +208,7 @@ public sealed class GameWorld
         foreach (var enemy in wave)
         {
             _asleep.Remove(enemy.Id);
-            switch (enemy)
-            {
-                case Ghoul ghoul:
-                    ghoul.Emergence.Start(emergeTicks);
-                    break;
-                case Bat bat:
-                    bat.Emergence.Start(emergeTicks);
-                    break;
-            }
+            enemy.Emerge(emergeTicks);
         }
 
         _events.Add(new WaveEmerged(room.Index, room.WavesReleased - 1, wave.Select(enemy => enemy.Id).ToList()));
@@ -272,7 +250,8 @@ public sealed class GameWorld
                 ? allowed.MinBy(cell => Vector2.Distance(Middle(cell), Middle(start)))
                 : (awayFromDoors.Count > 0 ? awayFromDoors : free).MaxBy(cell => Nearest(players, cell));
             taken.Add(choice);
-            MoveHidden(enemy, choice);
+            // Onto the other cell, still hidden there (a bat in that cell's ceiling).
+            enemy.HideAt(Level, Level.CellCenter(choice.X, choice.Z));
         }
     }
 
@@ -281,25 +260,6 @@ public sealed class GameWorld
     private static Vector2 Middle((int X, int Z) cell) => (new Vector2(cell.X, cell.Z) * Level.CellSize) + Half;
 
     private (int X, int Z) CellOf(ITarget enemy) => Level.ToGrid(enemy.Body.Position.X, enemy.Body.Position.Z);
-
-    // Puts a hidden enemy onto another cell, still hidden there (a bat in that cell's ceiling).
-    private void MoveHidden(ITarget enemy, (int X, int Z) cell)
-    {
-        var floor = Level.CellCenter(cell.X, cell.Z);
-        switch (enemy)
-        {
-            case Ghoul ghoul:
-                ghoul.PlaceAt(floor);
-                break;
-            case Bat bat:
-                bat.PlaceAt(Bat.HoverPosition(Level, floor));
-                break;
-            default:
-                return;
-        }
-
-        Hide(enemy);
-    }
 
     /// <summary>
     /// The weapons and items still to be found in this run (decision records 0006 and 0008) - one pool for the whole
@@ -610,6 +570,18 @@ public sealed class GameWorld
 
     // The chests that block the way: standing or rising, not those still waiting under the floor (decision record 0008).
     private IEnumerable<Chest> StandingChests => _chests.Where(chest => chest.RiseFraction > 0f);
+
+    /// <summary>
+    /// The bodies an enemy on the floor cannot walk through (issue #482: one list for the ghoul and for Gorm): the
+    /// players, every other target that can be hit (living enemies that are out, standing dummies), the standing chests
+    /// and the well - not <paramref name="self"/>.
+    /// </summary>
+    internal IReadOnlyList<CylinderBody> ObstaclesFor(ITarget self) =>
+        Players.Select(player => player.Body)
+            .Concat(Targets.Where(target => target.IsHittable && !ReferenceEquals(target, self)).Select(target => target.Body))
+            .Concat(StandingChests.Select(chest => chest.RoundBody))
+            .Concat(WellBodies)
+            .ToList();
 
     // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well) as walls, so they plan
     // a way round a chest instead of pushing against it. Not the cell a player stands in (on a chest) - the way to
@@ -1694,12 +1666,7 @@ public sealed class GameWorld
     {
         var distance = values.Knockback + (charge * (values.ChargedKnockback - values.Knockback));
         var away = target.Body.Position - attacker.Position;
-        var knockback = target switch
-        {
-            Ghoul { IsDead: false } ghoul => ghoul.Knockback,
-            Bat { IsDead: false } bat => bat.Knockback,
-            _ => null,
-        };
+        var knockback = target is IEnemy { IsDead: false } enemy ? enemy.Knockback : null;
         knockback?.Start(away, distance, values.KnockbackTime);
     }
 
@@ -1715,19 +1682,13 @@ public sealed class GameWorld
             return;
         }
 
-        var (knockback, stepHeight, walker) = target switch
-        {
-            Ghoul { IsDead: false } ghoul => (ghoul.Knockback, BodySizes.Player.StepHeight, true),
-            Bat { IsDead: false } bat => (bat.Knockback, BodySizes.Bat.StepHeight, false),
-            _ => ((Knockback?)null, 0f, false),
-        };
-        if (knockback is null)
+        if (target is not IEnemy { IsDead: false, Knockback: { } knockback } enemy)
         {
             return;
         }
 
         var body = target.Body;
-        var distance = PullPath.Distance(Level, body, stepHeight, walker, attacker.Position, values.PullTo);
+        var distance = PullPath.Distance(Level, body, enemy.StepHeight, enemy.WalksOnTheFloor, attacker.Position, values.PullTo);
         if (distance <= 0f)
         {
             return;
@@ -1907,12 +1868,7 @@ public sealed class GameWorld
             }
         }
 
-        var experience = target switch
-        {
-            Ghoul { IsDead: true } => Balance.Experience.Ghoul,
-            Bat { IsDead: true } => Balance.Experience.Bat,
-            _ => 0,
-        };
+        var experience = target is IEnemy { IsDead: true } beaten ? beaten.Experience : 0;
         if (wasAlive && experience > 0)
         {
             attacker.AddExperience(experience, _events);
@@ -2085,15 +2041,9 @@ public sealed class GameWorld
 
         foreach (var ghoul in _ghouls)
         {
-            // Every ghoul is blocked by the players, the other living ghouls, the standing dummies, the chests and the well.
-            var obstacles = Players.Select(player => player.Body)
-                .Concat(Targets.Where(target => target.IsHittable && !ReferenceEquals(target, ghoul)).Select(target => target.Body))
-                .Concat(StandingChests.Select(chest => chest.RoundBody))
-                .Concat(WellBodies)
-                .ToList();
             if (!_asleep.Contains(ghoul.Id) && ((IEnemy)ghoul).IsOut && !IsShowroom)
             {
-                ghoul.Act(_enemyLevel, Players, obstacles, _events, EnemyPaths());
+                ghoul.Act(_enemyLevel, Players, ObstaclesFor(ghoul), _events, EnemyPaths());
             }
 
             ghoul.Tick(_events);
@@ -2101,12 +2051,7 @@ public sealed class GameWorld
 
         if (_gorm is not null && !_asleep.Contains(_gorm.Id) && !IsShowroom)
         {
-            var obstacles = Players.Select(player => player.Body)
-                .Concat(Targets.Where(target => target.IsHittable && !ReferenceEquals(target, _gorm)).Select(target => target.Body))
-                .Concat(StandingChests.Select(chest => chest.RoundBody))
-                .Concat(WellBodies)
-                .ToList();
-            _gorm.Act(_enemyLevel, Players, obstacles, _events, EnemyPaths(), _columnWear);
+            _gorm.Act(_enemyLevel, Players, ObstaclesFor(_gorm), _events, EnemyPaths(), _columnWear);
             RemoveBrokenColumns();
         }
 

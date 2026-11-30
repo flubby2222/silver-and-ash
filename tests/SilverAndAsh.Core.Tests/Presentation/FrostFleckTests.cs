@@ -234,5 +234,21 @@ public class FrostFleckTests
         public void PlaceAt(Vector3 position)
         {
         }
+
+        public Knockback? Knockback => null;
+
+        public float StepHeight => 0f;
+
+        public bool WalksOnTheFloor => true;
+
+        public int Experience => 0;
+
+        public void HideAt(Level level, Vector3 floor)
+        {
+        }
+
+        public void Emerge(int ticks)
+        {
+        }
     }
 }
