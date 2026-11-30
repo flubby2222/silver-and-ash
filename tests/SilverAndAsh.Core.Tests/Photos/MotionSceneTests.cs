@@ -80,6 +80,24 @@ public class MotionSceneTests
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());
     }
 
+    [Theory]
+    [InlineData("rifle-rest-walk", WeaponKind.Rifle)]
+    [InlineData("blunderbuss-rest-walk", WeaponKind.Blunderbuss)]
+    public void The_rest_walk_clips_hold_their_weapon_and_walk_and_turn_a_quarter_to_the_right(string name, WeaponKind kind)
+    {
+        // Issue #859: the clip shows the weapon at rest in the hand of a player who walks and turns.
+        var setup = Scene(name).Build(Studio());
+        var player = setup.World.Player;
+        var start = player.Position;
+        var yaw = player.View.YawRadians;
+
+        setup.Film(2, _ => { });
+
+        Assert.Equal(kind, player.Ranged.Kind);
+        Assert.True((player.Position - start).Length() > 1f, "The player walks on.");
+        Assert.Equal(MathF.PI / 2f, MathF.Abs(MathF.IEEERemainder(player.View.YawRadians - yaw, 2f * MathF.PI)), 0.02f);
+    }
+
     [Fact]
     public void The_knife_of_the_ricochet_clip_glances_off_floor_and_side_wall_and_sticks_in_the_wall_ahead()
     {

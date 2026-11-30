@@ -24,9 +24,11 @@ public static class LongWeaponPose
 
     private static readonly FrozenDictionary<WeaponKind, LongWeaponHold> Table = new Dictionary<WeaponKind, LongWeaponHold>
     {
-        // Held 6 mm further back than the probe's first try (a1): the barrel's end then stays within WeaponPose.Reach, also
-        // with the bob and the most the hands trail (tested).
-        [WeaponKind.Rifle] = new("rifle.glb", new(0f, -0.075f, 0.065f), new(0.105f, -0.050f, 0.119f), 12f, 4f),
+        // The rifle is held 21 mm further back than the probe's posture a1 (grip z 0.125; the first correction of 6 mm was
+        // not enough): in a real course of play - jump, dash and turning, looking up or down - the barrel's end reached
+        // 0.305 m, with the grip at 0.104 it stays below 0.298 m, within WeaponPose.Reach (LongWeaponRealMotionTests).
+        // Provisional until the player's verdict in the playtest.
+        [WeaponKind.Rifle] = new("rifle.glb", new(0f, -0.075f, 0.065f), new(0.105f, -0.050f, 0.104f), 12f, 4f),
         [WeaponKind.Blunderbuss] = new("blunderbuss.glb", new(0f, -0.075f, 0.035f), new(0.100f, -0.055f, 0.170f), 12f, 4f),
     }.ToFrozenDictionary();
 

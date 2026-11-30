@@ -50,10 +50,32 @@ public class LongWeaponPoseTests
     }
 
     [Fact]
-    public void The_rifle_is_held_six_millimetres_further_back_than_the_first_trial()
+    public void The_rifle_is_held_21_millimetres_further_back_than_posture_a1_of_the_probe()
     {
-        // Issue #859: the probe's first posture came to the reach with the bob; 6 mm back brings it below.
-        Assert.Equal(0.125f - 0.006f, LongWeaponPose.Hold(WeaponKind.Rifle)!.Grip.Z, 1e-6f);
+        // Issue #859: the probe's posture a1 (grip z 0.125) reached 0.3034 m in a real course of play (review of PR 880); 6 mm
+        // back was not enough, 21 mm keeps the worst case below the reach (LongWeaponRealMotionTests). The test follows the
+        // design value, it does not loosen the reach.
+        Assert.Equal(0.125f - 0.021f, LongWeaponPose.Hold(WeaponKind.Rifle)!.Grip.Z, 1e-6f);
+    }
+
+    [Fact]
+    public void The_blunderbuss_is_held_where_round_4_of_the_probe_put_it()
+    {
+        // Pinned: a grip further ahead, or lower, would still pass the reach tests but is not the approved picture.
+        var hold = LongWeaponPose.Hold(WeaponKind.Blunderbuss)!;
+        Assert.Equal(new Vector3(0.100f, -0.055f, 0.170f), hold.Grip, new VectorComparer());
+        Assert.Equal(new Vector3(0f, -0.075f, 0.035f), hold.Seat, new VectorComparer());
+    }
+
+    [Theory]
+    [MemberData(nameof(Weapons))]
+    public void The_top_of_the_weapon_leans_twelve_degrees_to_the_middle(WeaponKind kind)
+    {
+        // The middle is to the left (x < 0) of a weapon held on the right; the lift of the muzzle turns around the x axis and
+        // leaves the sideways lean of the weapon's up axis as it is.
+        var up = Vector3.TransformNormal(Vector3.UnitY, LongWeaponPose.Hand(kind));
+
+        Assert.Equal(-MathF.Sin(12f * MathF.PI / 180f), up.X, 1e-4f);
     }
 
     [Theory]
