@@ -67,7 +67,7 @@ public class MotionSceneTests
     [Fact]
     public void Every_clip_the_issue_asks_for_is_there()
     {
-        string[] wanted = ["blade-charge", "blade-quick", "pistol-shot", "pistol-reload", "door-normal-opening", "door-boss-opening",
+        string[] wanted = ["blade-charge", "blade-quick", "pistol-shot", "pistol-shot-consecrated", "pistol-shot-walk", "pistol-shot-turn", "pistol-shot-wall", "pistol-reload", "door-normal-opening", "door-boss-opening",
             "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol",
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
@@ -379,6 +379,17 @@ public class MotionSceneTests
         setup.Film(1, _ => { });
 
         Assert.Equal(full - 1, magazine.Rounds);
+    }
+
+    [Fact]
+    public void The_consecrated_shot_clip_fires_its_shot_consecrated()
+    {
+        var setup = Scene("pistol-shot-consecrated").Build(Studio());
+        var shots = new List<ShotFired>();
+
+        setup.Film(1, _ => { }, afterTick: () => shots.AddRange(setup.World.Events.OfType<ShotFired>()));
+
+        Assert.True(shots.Single().Consecrated);
     }
 
     [Theory]

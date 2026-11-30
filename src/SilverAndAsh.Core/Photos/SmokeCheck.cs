@@ -92,6 +92,74 @@ public static class SmokeCheck
         return flat.Count == 0 ? null : string.Join("; ", flat);
     }
 
+    /// <summary>
+    /// The scenes that show the flash of the pistol's muzzle blast (issue #853), and whether the shot was consecrated.
+    /// Their 3D picture must x - the blast is not lit by its own light.
+    /// </summary>
+    public static IReadOnlyDictionary<string, bool> FlashScenes { get; } = new Dictionary<string, bool>
+    {
+        ["pistol-recoil"] = false,
+        ["pistol-recoil-consecrated"] = true,
+    };
+
+    /// <summary>How many pixels of each flash colour a flash scene must show at least (the flash of the photo is a few hundred).</summary>
+    public const int FlashPixelsMinimum = 20;
+
+    /// <summary>
+    /// How far a channel may be from the palette colour and still count (the picture is rasterised to 5 bits per channel with
+    /// a dot pattern, so a colour comes out one step either side, up to 8 of 255). The defect this catches was off by 28 to 70.
+    /// </summary>
+    public const int FlashTolerance = 8;
+
+    /// <summary>
+    /// Judges one scene: <see cref="Judge"/>, and for a flash scene (<see cref="FlashScenes"/>) also <see cref="JudgeFlash"/>.
+    /// Null if all is well.
+    /// </summary>
+    public static string? JudgeScene(string scene, ReadOnlySpan<byte> world, ReadOnlySpan<byte> screen)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        var flat = Judge(world, screen);
+        var flash = FlashScenes.TryGetValue(scene, out var consecrated) ? JudgeFlash(world, consecrated) : null;
+        return flat is not null && flash is not null ? $"{flat}; {flash}" : flat ?? flash;
+    }
+
+    /// <summary>
+    /// Null if the 3D picture <paramref name="world"/> (RGBA) holds at least <see cref="FlashPixelsMinimum"/> pixels in the outer
+    /// flash colour and as many in the inner one of the palette (normal or <paramref name="consecrated"/>), each channel within
+    /// <see cref="FlashTolerance"/>; else what is missing, with the count found. A flash that the light of its own shot
+    /// brightened has neither. (The inner colour of a consecrated flash is also met by the silver blade, so there the outer
+    /// colour decides.)
+    /// </summary>
+    public static string? JudgeFlash(ReadOnlySpan<byte> world, bool consecrated)
+    {
+        var problems = new List<string>(2);
+        foreach (var (shade, name) in new[] { (Presentation.BlastShade.FlashOuter, "outer"), (Presentation.BlastShade.FlashInner, "inner") })
+        {
+            var (r, g, b) = Presentation.MuzzleBlast.Colour(shade, consecrated);
+            var found = CountNear(world, r, g, b);
+            if (found < FlashPixelsMinimum)
+            {
+                problems.Add($"{found} pixel(s) in the {name} flash colour ({r}, {g}, {b}), at least {FlashPixelsMinimum} wanted");
+            }
+        }
+
+        return problems.Count == 0 ? null : "the flash is not in its palette colours: " + string.Join("; ", problems);
+    }
+
+    private static int CountNear(ReadOnlySpan<byte> rgba, byte r, byte g, byte b)
+    {
+        var count = 0;
+        for (var i = 0; i + 2 < rgba.Length; i += BytesPerPixel)
+        {
+            if (Math.Abs(rgba[i] - r) <= FlashTolerance && Math.Abs(rgba[i + 1] - g) <= FlashTolerance && Math.Abs(rgba[i + 2] - b) <= FlashTolerance)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     /// <summary>What a scene that threw <paramref name="exception"/> failed with: its type and message.</summary>
     public static string Crashed(Exception exception)
     {
