@@ -13,6 +13,7 @@ using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.Showroom;
 using SilverAndAsh.Core.World;
+using SilverAndAsh.Game;
 using SilverAndAsh.Game.Audio;
 using SilverAndAsh.Game.Input;
 using SilverAndAsh.Game.Rendering;
@@ -20,6 +21,9 @@ using SilverAndAsh.Game.Rendering;
 // Starting size of the window. It can be resized; the 3D picture keeps its shape (black bars if needed).
 const int WindowWidth = CameraFrame.StartWindowWidth;
 const int WindowHeight = CameraFrame.StartWindowHeight;
+
+// WinExe has no console of its own: show messages (a failed start, --photo lines) in the terminal that started the game.
+ParentConsole.Attach();
 
 var version = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
