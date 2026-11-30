@@ -107,6 +107,7 @@ public static class BalanceFile
         ["variants.ghoul.chancePerStep"] = 1,
         ["variants.ghoul.maxChance"] = 1,
         ["variants.ghoul.keyChance"] = 1,
+        ["variants.ghoul.bodyFactor"] = BodySizes.Gorm.Radius / BodySizes.Ghoul.Radius,   // never wider than Gorm, the widest figure the gaps are made for (issue #851)
         ["chests.combatRoomChance"] = 1,
         ["loot.higherTierChance"] = 1,
         ["loot.itemShare"] = 1,

@@ -141,6 +141,22 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Ghouls[0] is { State: GhoulState.WindingUp, WindUpProgress: >= 0.5f },
             }),
+        new("ghoul-strong-4m", "The stronger ghoul (right) next to an ordinary one (left) 4 m away: bigger, broader shoulders, a hump with a crest of bone (issue #851).",
+            studio => new PhotoSetup(studio.ArenaStrongAndOrdinaryGhoul(4))),
+        new("ghoul-strong-10m", "The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)",
+            studio => new PhotoSetup(studio.ArenaStrongAndOrdinaryGhoul(10))),
+        new("ghoul-strong-windup", "The stronger ghoul drawing back for a blow, halfway through, 4 m away (issue #851).",
+            studio => new PhotoSetup(studio.ArenaStrongGhoul(4))
+            {
+                Ticks = 600,
+                StopWhen = world => world.Ghouls[0] is { State: GhoulState.WindingUp, WindUpProgress: >= 0.5f },
+            }),
+        new("ghoul-strong-strike", "The stronger ghoul in the tick its blow lands, 4 m away (issue #851).",
+            studio => new PhotoSetup(studio.ArenaStrongGhoul(4))
+            {
+                Ticks = 900,
+                StopWhen = world => world.Events.Any(gameEvent => gameEvent is GhoulStruck),
+            }),
         new("ghoul-marked-4m", "A marked ghoul 4 m away, just marked: the shimmer round it, its time left above its head (issue #506).",
             studio => new PhotoSetup(Marked(studio.Arena('G', 4)))),
         new("ghoul-marked-late", "A marked ghoul coming closer, 0.4 s of its mark left (issue #506).",

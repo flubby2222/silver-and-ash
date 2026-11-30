@@ -41,6 +41,8 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 | `ghoul-4m`, `ghoul-10m`, `bat-4m`, `bat-10m` | einen Ghul bzw. eine Fledermaus in einer leeren Halle aus 4 m bzw. 10 m |
 | `ghoul-windup` | einen Ghul beim Ausholen (Hälfte der Ausholzeit) |
 | `ghoul-marked-4m`, `ghoul-marked-late` | einen markierten Ghul aus 4 m: gleich nach dem Markieren (Schimmer und „3.0s“ über dem Kopf) bzw. mit noch 0,4 s Markierung, während er näher kommt (Issue #506) |
+| `ghoul-strong-4m`, `ghoul-strong-10m` | den starken Ghul (rechts) neben einem normalen (links) aus 4 m bzw. 10 m; beide kommen aus derselben Halle, die Chance der Variante ist dafür auf 0 m Mindestentfernung gestellt (Issue #851) |
+| `ghoul-strong-windup`, `ghoul-strong-strike` | den starken Ghul allein aus 4 m beim Ausholen (Hälfte der Ausholzeit) bzw. im Tick, in dem sein Schlag trifft (Issue #851) |
 | `ghoul-burning-4m` | einen Ghul aus 4 m, gleich nachdem eine Cleansing Flame ihn erfasst hat: weißgoldener Schimmer und „2.0s“ über dem Kopf (Issue #507) |
 | `ghoul-chilled-4m` | einen Ghul aus 4 m, gleich nachdem ein Grave Chill ihn erfasst hat: frostblauer Schimmer (Stoff 7) und „2.0s“ über dem Kopf (Issue #508) |
 | `ghoul-stunned-4m`, `ghoul-stunned-10m` | einen Ghul aus 4 m bzw. 10 m, gleich nachdem ein Stun ihn erfasst hat: drei Plus-Funken kreisen über dem Kopf, „0.5s“ darüber (Issues #509, #778) |
@@ -246,6 +248,8 @@ new("blade-double", "Two quick blade swings in a row.",
 Optional als vierter Wert eine andere Schrittweite (`FrameEvery`, Standard 2 Ticks). Danach den Namen in den Test `Every_clip_the_issue_asks_for_is_there` aufnehmen ([`MotionSceneTests.cs`](../tests/SilverAndAsh.Core.Tests/Photos/MotionSceneTests.cs)), die Szene filmen und **den Clip ansehen**. Die Tests prüfen für jede Szene, dass zweimal Filmen dieselben Ticks, Zustände und Ereignisse liefert. Bildprüfsummen gibt es nicht, weil Zeichnen ein Fenster mit Grafikkarte braucht, das die CI nicht hat.
 
 ## Modell-Probe
+
+**Vorher/nachher-Vergleich mit `--photo all`:** Eine neue Szene verschiebt in diesem Lauf den Zeit- und Schimmer-Zustand der Szenen, die nach ihr kommen; einzelne Szenen (Treppen, Schaufenster, Bossraum, Teleporter) sehen dann anders aus, obwohl sich an ihnen nichts geändert hat (beim Issue #851: 19 von 554 Dateien). Zum Belegen „Fotos unverändert“ die abweichenden Szenen einzeln fotografieren (`--photo <szene>`) und die Dateien per Prüfsumme vergleichen; einzeln sind sie Bit für Bit gleich.
 
 `model-probe-4m` und `model-probe-10m` zeigen den Ghul als geladenes Modell (`assets/models/ghoul.glb`, siehe [`modelle.md`](modelle.md)), genau wie im Spiel. Fehlt das Modell, zeigen sie – wie das Spiel – den Platzhalter; die Warnung steht dann im Log.
 

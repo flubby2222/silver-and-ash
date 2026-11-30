@@ -161,16 +161,23 @@ internal sealed class GhoulAnimation
 /// and rolls onto its side - the same movements as the placeholder. While it winds up, two small boxes in its eye
 /// sockets glow blood red (issue #447); they turn with the head.
 /// </summary>
-internal sealed class ModelGhoulView(TexturedModel model, LevelShader shader) : IGhoulView
+internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader shader, TexturedModel? strongModel = null) : IGhoulView
 {
     // The eye sockets, as tools/models/ghoul.py builds the head: centre (0, 0.81, 0.34), tilted up 14 degrees and
     // rolled 10 degrees to the side; the sockets are the dents of the ring 0.005 below the centre, 0.032 to each side.
     private static readonly Vector3 HeadCentre = new(0f, 0.81f, 0.34f);
     private static readonly Vector3 EyeSize = new(0.024f, 0.018f, 0.012f);   // across, up, deep - small, inside the dent
-    private static readonly Matrix4x4[] EyeBoxes = EyeBoxesInFigure();
+    private static readonly Matrix4x4[] EyeBoxes = EyeBoxesInFigure(HeadCentre, 1f);
+
+    // The head of the stronger ghoul (tools/models/ghoul_strong.py, issue #851) sits on the raised shoulders and is 0.92 times
+    // the size: its centre is the ordinary head centre moved by the same rule (neck point (0, 0.687, 0.24), offset times 0.92).
+    private const float StrongHeadScale = 0.92f;
+    private static readonly Vector3 StrongHeadCentre = new Vector3(0f, 0.687f, 0.24f) + ((HeadCentre - new Vector3(0f, 0.68f, 0.24f)) * StrongHeadScale);
+    private static readonly Matrix4x4[] StrongEyeBoxes = EyeBoxesInFigure(StrongHeadCentre, StrongHeadScale);
 
     private readonly GhoulAnimations _animations = new();
-    private readonly int _head = IndexOfHead(model);
+    private readonly int _head = IndexOfHead(ordinaryModel);
+    private readonly int _strongHead = strongModel is null ? -1 : IndexOfHead(strongModel);
     private readonly float[] _degrees = new float[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _turns = new Matrix4x4[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[GhoulPose.Parts.Count];
@@ -188,6 +195,11 @@ internal sealed class ModelGhoulView(TexturedModel model, LevelShader shader) : 
         }
 
         var state = _animations.Advance(ghoul);
+        var strong = ghoul.IsVariant && strongModel is not null;
+        var model = strong ? strongModel! : ordinaryModel;
+        var head = strong ? _strongHead : _head;
+        var eyeBoxes = strong ? StrongEyeBoxes : EyeBoxes;
+        var eyeSize = strong ? EyeSize * StrongHeadScale : EyeSize;
 
         // The parts: crawling, winding up and the blow (GhoulPose, tested in Core).
         GhoulPose.Angles(new GhoulMotion(ghoul.WindUpProgress, state.Lunge, state.CrawlPhase, state.Crawl), _degrees);
@@ -229,10 +241,10 @@ internal sealed class ModelGhoulView(TexturedModel model, LevelShader shader) : 
         if (GhoulAnimation.EyeGlow(ghoul) is { } glow)
         {
             // From the figure's own space to "relative to the head pivot", then with the head into the world.
-            var toHead = Matrix4x4.CreateTranslation(-model.Rig.Pivots[_head]) * _frames[_head];
-            foreach (var eye in EyeBoxes)
+            var toHead = Matrix4x4.CreateTranslation(-model.Rig.Pivots[head]) * _frames[head];
+            foreach (var eye in eyeBoxes)
             {
-                ShadedBox.DrawGlowing(eye * toHead, EyeSize, glow);
+                ShadedBox.DrawGlowing(eye * toHead, eyeSize, glow);
             }
         }
     }
@@ -244,7 +256,7 @@ internal sealed class ModelGhoulView(TexturedModel model, LevelShader shader) : 
     }
 
     // The two eye boxes in the figure's own space, turned like the head (same axes as the model script).
-    private static Matrix4x4[] EyeBoxesInFigure()
+    private static Matrix4x4[] EyeBoxesInFigure(Vector3 headCentre, float scale)
     {
         var tilt = Deg(14f);
         var roll = Deg(10f);
@@ -253,12 +265,12 @@ internal sealed class ModelGhoulView(TexturedModel model, LevelShader shader) : 
         forward = Vector3.Normalize(forward - up * Vector3.Dot(forward, up));
         var side = Vector3.Normalize(Vector3.Cross(up, forward));
 
-        var socketRow = HeadCentre + up * -0.005f;
+        var socketRow = headCentre + (up * (-0.005f * scale));
         return [Box(-1f), Box(1f)];
 
         Matrix4x4 Box(float sign)
         {
-            var centre = socketRow + side * (0.032f * sign) + forward * 0.052f;
+            var centre = socketRow + (side * (0.032f * sign * scale)) + (forward * (0.052f * scale));
             return new Matrix4x4(
                 side.X, side.Y, side.Z, 0f,
                 up.X, up.Y, up.Z, 0f,
