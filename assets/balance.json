@@ -296,13 +296,14 @@
   },
 
   // Stronger variants (issue #336): at most one per kind, same behaviour. PROVISIONAL starting values, still to be balanced.
-  // Levels are counted from 0. A variant is decided when the level is built, from the world's seed.
+  // Whether an enemy is one depends on how far its room is from the start room (rooms counted along the doors, the same
+  // distance as the difficulty by distance). It is decided when the world is built, from the world's seed.
   "variants": {
     "ghoul": {
-      "firstLevel": 1,                  // no variants on the levels before this one (level 0 = the first)
-      "chance": 0.1,                    // from there on 1 in 10 ghouls is a variant ...
-      "chancePerLevel": 0.02,           // ... 2 percentage points more with every further level ...
-      "maxChance": 0.5,                 // ... but never more than this
+      "minDistance": 5,                 // in the start room and in rooms nearer than this there are none
+      "chance": 0.1,                    // in a room at this distance 10 % of the ghouls are variants ...
+      "chancePerStep": 0.03,            // ... 3 percentage points more with every room further away ...
+      "maxChance": 0.4,                 // ... but never more than this
       "healthFactor": 2,                // twice the health
       "damageFactor": 1.25,             // blow does 25 % more damage (rounded to whole points)
       "keyChance": 0.25,                // drops a key in 25 % of cases (instead of keys.enemyChance)

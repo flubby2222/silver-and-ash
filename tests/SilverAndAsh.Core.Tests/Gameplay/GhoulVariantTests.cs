@@ -16,41 +16,59 @@ public class GhoulVariantTests
     /// <summary>A player, ghouls and bats in four rows.</summary>
     private const string TwoRows = "PGGGG\nBBBBB\nGGGGG\nBBBBB";
 
-    private const int Worlds = 150;
-    private const int GhoulsPerWorld = 20;
+    private const int Worlds = 400;
+
+    private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
+    private static readonly LevelZero Catacombs = new(Templates);
 
     private static VariantBalance Standard => Balance.Default.Variants.Ghoul;
 
-    /// <summary>Variants from level 2: 20 %, then 10 points more per level, at most 45 %.</summary>
+    /// <summary>Variants from 3 rooms away: 20 %, then 10 points more per room, at most 45 %.</summary>
     private static readonly Balance Stepped = Balance.Default with
     {
-        Variants = new VariantsBalance { Ghoul = Standard with { FirstLevel = 2, Chance = 0.2f, ChancePerLevel = 0.1f, MaxChance = 0.45f } },
+        Variants = new VariantsBalance { Ghoul = Standard with { MinDistance = 3, Chance = 0.2f, ChancePerStep = 0.1f, MaxChance = 0.45f } },
     };
 
-    /// <summary>Every ghoul is a variant, from level 0 on (to test what a variant does).</summary>
+    /// <summary>Every ghoul is a variant, wherever it stands (to test what a variant does).</summary>
     private static readonly Balance AllVariants = Balance.Default with
     {
-        Variants = new VariantsBalance { Ghoul = Standard with { FirstLevel = 0, Chance = 1f, MaxChance = 1f } },
+        Variants = new VariantsBalance { Ghoul = Standard with { MinDistance = 0, Chance = 1f, MaxChance = 1f } },
     };
 
     private static Balance WithoutSilver(Balance balance) =>
         balance with { Silver = balance.Silver with { GhoulChance = 0f, BatChance = 0f } };
 
+    /// <summary>Seeds that are far apart (not 0, 1, 2 ...), so the throws are not tied to each other.</summary>
+    private static int SeedNumber(int index) => new Random(index).Next();
+
     private static (double Low, double High) Band(int tries, double chance)
     {
         var expected = tries * chance;
         var deviation = Math.Sqrt(tries * chance * (1.0 - chance));
-        return (expected - (4.5 * deviation), expected + (4.5 * deviation));
+        return (expected - (3.5 * deviation), expected + (3.5 * deviation));
     }
 
-    private static int VariantsOnLevel(Balance balance, int level)
+    /// <summary>
+    /// A row of 21 cells: the player in cell 0, a ghoul in each of the others. Every cell is a room of its own,
+    /// and the room in cell n lies n rooms away from the start.
+    /// </summary>
+    private static GameWorld Ladder(int seed, Balance balance)
+    {
+        var rooms = Enumerable.Range(0, 21)
+            .Select(cell => new PlacedRoom(cell, cell == 0 ? RoomKind.Start : RoomKind.Combat, "cell", cell, 0, 1, 1, cell, [(cell, 0)], [], []))
+            .ToList();
+        return new GameWorld(LevelParser.Parse(Row), seed, balance, [], rooms);
+    }
+
+    /// <summary>How many of the ghouls in the cell <paramref name="distance"/> rooms from the start are variants, over many seeds.</summary>
+    private static int VariantsAtDistance(Balance balance, int distance)
     {
         var count = 0;
-        for (var seed = 0; seed < Worlds; seed++)
+        for (var index = 0; index < Worlds; index++)
         {
-            var world = new GameWorld(LevelParser.Parse(Row), seed, balance, levelNumber: level);
-            Assert.Equal(GhoulsPerWorld, world.Ghouls.Count);
-            count += world.Ghouls.Count(ghoul => ghoul.IsVariant);
+            var world = Ladder(SeedNumber(index), balance);
+            var ghoul = Assert.Single(world.Ghouls, g => Level.ToGrid(g.Position.X, g.Position.Z) == (distance, 0));
+            count += ghoul.IsVariant ? 1 : 0;
         }
 
         return count;
@@ -61,30 +79,45 @@ public class GhoulVariantTests
     // ---- How often ----------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void On_the_first_level_there_are_no_variants()
+    public void Near_the_start_there_are_no_variants()
     {
-        Assert.Equal(0, VariantsOnLevel(Balance.Default, 0));
+        for (var distance = 1; distance < Standard.MinDistance; distance++)
+        {
+            Assert.Equal(0, VariantsAtDistance(Balance.Default, distance));
+        }
     }
 
     [Fact]
-    public void With_the_standard_values_variants_appear_from_the_second_level_on()
+    public void The_standard_values_keep_the_start_room_and_its_neighbours_free_and_still_reach_far_rooms()
     {
-        var (low, high) = Band(Worlds * GhoulsPerWorld, Standard.Chance);
+        // The start room is at distance 0, its direct neighbours at 1; the deepest rooms of a run lie about 12 rooms away.
+        Assert.InRange(Standard.MinDistance, 2, 8);
+        Assert.Equal(0f, EnemyVariants.ChanceAt(Standard, 0));
+        Assert.Equal(0f, EnemyVariants.ChanceAt(Standard, 1));
+        Assert.True(EnemyVariants.ChanceAt(Standard, 12) > 0f);
+    }
 
-        Assert.InRange(VariantsOnLevel(Balance.Default, Standard.FirstLevel), low, high);
+    [Fact]
+    public void With_the_standard_values_variants_appear_from_the_first_far_room_on()
+    {
+        var (low, high) = Band(Worlds, Standard.Chance);
+
+        Assert.InRange(VariantsAtDistance(Balance.Default, Standard.MinDistance), low, high);
     }
 
     [Theory]
-    [InlineData(0, 0.0)]
     [InlineData(1, 0.0)]
-    [InlineData(2, 0.2)]
-    [InlineData(3, 0.3)]
-    [InlineData(4, 0.4)]
-    public void The_share_of_variants_grows_with_every_level_after_the_first(int level, double chance)
+    [InlineData(2, 0.0)]
+    [InlineData(3, 0.2)]
+    [InlineData(4, 0.3)]
+    [InlineData(5, 0.4)]
+    [InlineData(6, 0.45)]
+    [InlineData(20, 0.45)]
+    public void The_share_of_variants_grows_with_every_room_further_from_the_start_up_to_the_maximum(int distance, double chance)
     {
-        // 3000 ghouls per level; the band is 4.5 standard deviations of that many throws, so a wrong chance
-        // (a step too many, a step missing) falls outside it, but a good run never does (fixed seeds).
-        var count = VariantsOnLevel(Stepped, level);
+        // 400 ghouls at each distance; the band is 3.5 standard deviations of that many throws, so a wrong chance
+        // (a step too many, a step missing) falls outside it.
+        var count = VariantsAtDistance(Stepped, distance);
 
         if (chance == 0.0)
         {
@@ -92,49 +125,104 @@ public class GhoulVariantTests
             return;
         }
 
-        var (low, high) = Band(Worlds * GhoulsPerWorld, chance);
+        var (low, high) = Band(Worlds, chance);
         Assert.InRange(count, low, high);
     }
 
     [Fact]
-    public void The_share_never_grows_beyond_the_maximum()
+    public void The_chance_follows_the_rule_room_by_room()
     {
-        var (low, high) = Band(Worlds * GhoulsPerWorld, 0.45);
+        var ghoul = Stepped.Variants.Ghoul;
 
-        Assert.InRange(VariantsOnLevel(Stepped, 40), low, high);
+        Assert.Equal(0f, EnemyVariants.ChanceAt(ghoul, 0));
+        Assert.Equal(0f, EnemyVariants.ChanceAt(ghoul, 2));
+        Assert.Equal(0.2f, EnemyVariants.ChanceAt(ghoul, 3), 5);
+        Assert.Equal(0.3f, EnemyVariants.ChanceAt(ghoul, 4), 5);
+        Assert.Equal(0.4f, EnemyVariants.ChanceAt(ghoul, 5), 5);
+        Assert.Equal(0.45f, EnemyVariants.ChanceAt(ghoul, 6), 5);
+        Assert.Equal(0.45f, EnemyVariants.ChanceAt(ghoul, 99), 5);
     }
 
     [Fact]
-    public void The_chance_follows_the_rule_level_by_level()
+    public void A_ghoul_outside_every_room_counts_as_standing_at_the_start()
     {
-        Assert.Equal(0f, EnemyVariants.ChanceAt(Stepped.Variants.Ghoul, 0));
-        Assert.Equal(0f, EnemyVariants.ChanceAt(Stepped.Variants.Ghoul, 1));
-        Assert.Equal(0.2f, EnemyVariants.ChanceAt(Stepped.Variants.Ghoul, 2), 5);
-        Assert.Equal(0.3f, EnemyVariants.ChanceAt(Stepped.Variants.Ghoul, 3), 5);
-        Assert.Equal(0.4f, EnemyVariants.ChanceAt(Stepped.Variants.Ghoul, 4), 5);
-        Assert.Equal(0.45f, EnemyVariants.ChanceAt(Stepped.Variants.Ghoul, 5), 5);
-        Assert.Equal(0.45f, EnemyVariants.ChanceAt(Stepped.Variants.Ghoul, 99), 5);
+        // Levels without rooms (the training hall, small test levels) have no far rooms, so no variants.
+        var world = new GameWorld(LevelParser.Parse(Row), 5, Stepped);
+
+        Assert.All(world.Ghouls, ghoul => Assert.False(ghoul.IsVariant));
     }
 
     [Fact]
     public void The_same_seed_gives_the_same_variants_and_another_seed_other_ones()
     {
-        static List<bool> Variants(int seed) =>
-            new GameWorld(LevelParser.Parse(Row), seed, Stepped, levelNumber: 4).Ghouls.Select(ghoul => ghoul.IsVariant).ToList();
+        static List<bool> Variants(int seed) => Ladder(seed, Stepped).Ghouls.Select(ghoul => ghoul.IsVariant).ToList();
 
         Assert.Equal(Variants(7), Variants(7));
         Assert.Contains(Enumerable.Range(8, 10), seed => !Variants(seed).SequenceEqual(Variants(7)));
     }
 
     [Fact]
-    public void A_restarted_world_stays_on_its_level()
+    public void A_restarted_world_has_variants_only_in_far_rooms_as_well()
     {
-        var world = new GameWorld(LevelParser.Parse(Row), 3, AllVariants, levelNumber: 4);
+        var (near, far) = (0, 0);
+        for (var index = 0; index < 40; index++)
+        {
+            var again = Ladder(SeedNumber(index), Stepped).Restarted();
 
-        var again = world.Restarted();
+            foreach (var ghoul in again.Ghouls.Where(ghoul => ghoul.IsVariant))
+            {
+                var (cell, _) = Level.ToGrid(ghoul.Position.X, ghoul.Position.Z);
+                near += cell < Stepped.Variants.Ghoul.MinDistance ? 1 : 0;
+                far += cell >= Stepped.Variants.Ghoul.MinDistance ? 1 : 0;
+            }
+        }
 
-        Assert.Equal(4, again.LevelNumber);
-        Assert.All(again.Ghouls, ghoul => Assert.True(ghoul.IsVariant));
+        Assert.Equal(0, near);
+        Assert.True(far > 100, "A restarted world has no variants - the test would prove nothing.");
+    }
+
+    // ---- The real flow: a world as the game starts it ---------------------------------------------------------------------
+
+    private static int RoomDistanceOf(IReadOnlyList<PlacedRoom> rooms, Ghoul ghoul)
+    {
+        var cell = Level.ToGrid(ghoul.Position.X, ghoul.Position.Z);
+        return rooms.First(room => room.FloorCells.Contains(cell)).DistanceFromStart;
+    }
+
+    [Fact]
+    public void A_run_as_level_zero_starts_it_has_variants_in_far_rooms_and_none_near_the_start()
+    {
+        var (variants, far, near) = (0, 0, 0);
+
+        for (var index = 0; index < 40; index++)
+        {
+            var seed = SeedNumber(index);
+            var rooms = Catacombs.Build(seed, Balance.Default).Rooms;
+            var world = Catacombs.NewRun(seed, Balance.Default);
+
+            foreach (var ghoul in world.Ghouls)
+            {
+                var distance = RoomDistanceOf(rooms, ghoul);
+                if (ghoul.IsVariant)
+                {
+                    variants++;
+                    Assert.True(distance >= Standard.MinDistance, $"A variant stood {distance} rooms from the start (seed {seed}).");
+                }
+
+                if (distance < Standard.MinDistance)
+                {
+                    near++;
+                }
+                else
+                {
+                    far++;
+                }
+            }
+        }
+
+        Assert.True(near > 0, "No ghoul stood near the start - the test would prove nothing.");
+        Assert.True(far > 0, "No ghoul stood in a far room - the test would prove nothing.");
+        Assert.True(variants > 40, $"Only {variants} variants in 40 runs - they hardly ever appear in the real game.");
     }
 
     // ---- How tough, how hard ------------------------------------------------------------------------------------------
@@ -191,7 +279,7 @@ public class GhoulVariantTests
     {
         var world = new GameWorld(LevelParser.Parse("P..G"), 1, Balance.Default with
         {
-            Variants = new VariantsBalance { Ghoul = Standard with { FirstLevel = 5 } },
+            Variants = new VariantsBalance { Ghoul = Standard with { MinDistance = 99 } },
         });
         Assert.True(RunUntil(world, PlayerInput.None, 3 * Second, w => w.Events.Any(e => e is GhoulWindUp)));
         var before = world.Player.Health;
@@ -379,12 +467,12 @@ public class GhoulVariantTests
         // Same seed, same kills. In B a share of the ghouls are variants, but with the key chance of every enemy: what
         // lies on the floor afterwards (kind, amount, place) must be exactly what A has, because the roll for the variants
         // has a generator of its own.
-        var plain = Balance.Default with { Variants = new VariantsBalance { Ghoul = Standard with { FirstLevel = 99 } } };
+        var plain = Balance.Default with { Variants = new VariantsBalance { Ghoul = Standard with { MinDistance = 99 } } };
         var some = Balance.Default with
         {
             Variants = new VariantsBalance
             {
-                Ghoul = Standard with { FirstLevel = 0, Chance = 0.5f, MaxChance = 0.5f, KeyChance = Balance.Default.Keys.EnemyChance },
+                Ghoul = Standard with { MinDistance = 0, Chance = 0.5f, MaxChance = 0.5f, KeyChance = Balance.Default.Keys.EnemyChance },
             },
         };
         var (mixed, others) = (0, 0);

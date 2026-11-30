@@ -79,13 +79,12 @@ public sealed class GameWorld
     /// becomes an arena (see <see cref="RoomState"/>). <paramref name="chests"/> (optional) are the chests of a generated
     /// level; a combat room's chest rises once its room is cleared. <paramref name="well"/> (optional) is its well,
     /// Sirius' Relief. <paramref name="teleporters"/> (optional) are the teleporters of a generated level; they all start
-    /// locked (issue #436). <paramref name="levelNumber"/> is the level of the run, counted from 0 (decision record 0005);
-    /// it decides how many enemies are the stronger variant (issue #336).
+    /// locked (issue #436). Which ghouls are the stronger variant depends on how far their room is from the start room (issue #336).
     /// </summary>
     public GameWorld(
         Level level, int seed = 0, Balance? balance = null, IReadOnlyList<LevelDoor>? doors = null,
         IReadOnlyList<PlacedRoom>? rooms = null, IReadOnlyList<ChestPlan>? chests = null, WellPlan? well = null,
-        IReadOnlyList<TeleporterPlan>? teleporters = null, int levelNumber = 0)
+        IReadOnlyList<TeleporterPlan>? teleporters = null)
     {
         ArgumentNullException.ThrowIfNull(level);
         _doorPlan = doors ?? [];
@@ -107,8 +106,7 @@ public sealed class GameWorld
         _shotRandom = new Random(unchecked((seed * 7919) ^ 0x5407));
         _wellRandom = new Random(unchecked((seed * 2861) ^ 0x51B1_05));
 
-        // Issue #336: which enemies are the stronger variant. Its own generator, so no other roll moves.
-        LevelNumber = levelNumber;
+        // Issue #336: which ghouls are the stronger variant (by the distance of their room from the start). Its own generator, so no other roll moves.
         var variantRandom = new Random(unchecked((seed * 6469) ^ 0x7A21_E3));
         _dummies = level.DummyPositions.Select((position, index) => new TrainingDummy(index, position, Balance)).ToList();
 
@@ -117,7 +115,7 @@ public sealed class GameWorld
         _ghouls = level.GhoulPositions
             .Select((position, index) => new Ghoul(
                 _dummies.Count + index, position, FacingTowards(position, level.PlayerStartPosition), Balance,
-                EnemyVariants.Roll(Balance.Variants.Ghoul, LevelNumber, variantRandom)))
+                EnemyVariants.Roll(Balance.Variants.Ghoul, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms ?? []), variantRandom)))
             .ToList();
 
         // Bat numbers continue after the ghouls'. They start hovering above their cells.
@@ -281,9 +279,6 @@ public sealed class GameWorld
 
     /// <summary>Name of the level, shown briefly at the start (e.g. "THE CATACOMBS"), or null for hand-made levels.</summary>
     public string? LevelName { get; init; }
-
-    /// <summary>The level of this run, counted from 0 (decision record 0005); it decides how many enemies are variants (issue #336).</summary>
-    public int LevelNumber { get; }
 
     /// <summary>
     /// Which texture variant each wall, floor and ceiling shows (issue #244) - only how the level looks, never a rule.
@@ -636,7 +631,7 @@ public sealed class GameWorld
     /// A fresh world for the same level: full health, every enemy back at its start - but with a new seed (taken
     /// from this one), so the bats fly differently than last time. The balancing values stay the same.
     /// </summary>
-    public GameWorld Restarted() => new(_levelWithOpenDoors, new Random(Seed).Next(), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan, LevelNumber)
+    public GameWorld Restarted() => new(_levelWithOpenDoors, new Random(Seed).Next(), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
     {
         Surfaces = Surfaces,
     };

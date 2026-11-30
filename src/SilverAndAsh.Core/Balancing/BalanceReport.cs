@@ -27,7 +27,7 @@ public static class BalanceReport
     public const string Time = "Time (rough estimate)";
 
     /// <summary>Builds the levels of <paramref name="seeds"/> seeds (0, 1, 2 ...) with <paramref name="balance"/> and sums them up.</summary>
-    public static IReadOnlyList<FigureSummary> Run(IReadOnlyList<RoomTemplate> templates, Balance balance, int seeds, int levelNumber = 0)
+    public static IReadOnlyList<FigureSummary> Run(IReadOnlyList<RoomTemplate> templates, Balance balance, int seeds)
     {
         ArgumentNullException.ThrowIfNull(templates);
         ArgumentNullException.ThrowIfNull(balance);
@@ -37,13 +37,13 @@ public static class BalanceReport
         // on all processor cores; AsOrdered keeps the seed order, so the report stays the same.
         var levelZero = new LevelZero(templates);
         var levels = Enumerable.Range(0, seeds).AsParallel().AsOrdered()
-            .Select(seed => Measure(levelZero.Build(seed, balance), balance, levelNumber))
+            .Select(seed => Measure(levelZero.Build(seed, balance), balance))
             .ToList();
         return Summarize(levels);
     }
 
     /// <summary>All figures of one built level (enemies and chests already placed).</summary>
-    public static IReadOnlyList<Figure> Measure(GeneratedLevel level, Balance balance, int levelNumber = 0)
+    public static IReadOnlyList<Figure> Measure(GeneratedLevel level, Balance balance)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(balance);
@@ -63,11 +63,14 @@ public static class BalanceReport
 
         var experience = (ghouls * balance.Experience.Ghoul) + (bats * balance.Experience.Bat);
         var gorms = level.Level.BossPositions.Count;
-        // Issue #336: on a level with variants, that share of the ghouls is stronger (expected values).
-        var variantChance = (double)EnemyVariants.ChanceAt(balance.Variants.Ghoul, levelNumber);
+        // Issue #336: a ghoul is a stronger variant by the distance of its room from the start (expected values).
         var variant = balance.Variants.Ghoul;
-        var ghoulHealth = ((1 - variantChance) * balance.Ghoul.MaxHealth) + (variantChance * EnemyVariants.Scaled(balance.Ghoul.MaxHealth, variant.HealthFactor));
-        var enemyHealth = (ghouls * ghoulHealth) + (bats * balance.Bat.MaxHealth) + (gorms * balance.Gorm.MaxHealth);
+        var ghoulChances = level.Level.GhoulPositions
+            .Select(position => (double)EnemyVariants.ChanceAt(variant, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms)))
+            .ToList();
+        var variantGhouls = ghoulChances.Sum();
+        var ghoulHealth = (ghouls * (double)balance.Ghoul.MaxHealth) + (variantGhouls * (EnemyVariants.Scaled(balance.Ghoul.MaxHealth, variant.HealthFactor) - balance.Ghoul.MaxHealth));
+        var enemyHealth = ghoulHealth + (bats * balance.Bat.MaxHealth) + (gorms * balance.Gorm.MaxHealth);
 
         static double Average(int min, int max) => (min + max) / 2.0;
         var silverFromEnemies = (ghouls * (double)balance.Silver.GhoulChance * Average(balance.Silver.GhoulMin, balance.Silver.GhoulMax))
@@ -75,7 +78,7 @@ public static class BalanceReport
         var silverInChests = chests.Sum(chest => chest.Silver);
 
         var keys = (arenas * (double)balance.Keys.RoomChance) + (bats * (double)balance.Keys.EnemyChance)
-            + (ghouls * (((1 - variantChance) * balance.Keys.EnemyChance) + (variantChance * variant.KeyChance)));
+            + (ghouls * (double)balance.Keys.EnemyChance) + (variantGhouls * (variant.KeyChance - balance.Keys.EnemyChance));
         var lockedDoors = level.Doors.Count(door => door.Kind == DoorKind.Locked);
         var lockedChests = chests.Count(chest => chest.IsLocked);
 
@@ -99,7 +102,7 @@ public static class BalanceReport
             new(Rooms, "Floor cells", floorCells),
 
             new(Enemies, "Ghouls", ghouls),
-            new(Enemies, "Ghoul variants (expected)", ghouls * variantChance),
+            new(Enemies, "Ghoul variants (expected)", variantGhouls),
             new(Enemies, "Bats", bats),
             new(Enemies, "Enemies", enemies),
             new(Enemies, "Budget per combat room", combatRooms.Count == 0 ? 0 : combatRooms.Average(room => EnemyPlacement.BudgetOf(room, rooms, balance.Difficulty))),

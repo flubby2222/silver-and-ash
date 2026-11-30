@@ -522,22 +522,25 @@ public sealed record VariantsBalance
 }
 
 /// <summary>
-/// One stronger variant (issue #336). Levels are counted from 0 (decision record 0005). Provisional starting values,
+/// One stronger variant (issue #336). Whether an enemy is one depends on how far its room is from the start room. Provisional starting values,
 /// to be balanced.
 /// </summary>
 public sealed record VariantBalance
 {
-    /// <summary>The first level (counted from 0) on which the variant appears; on the levels before there is none.</summary>
-    public int FirstLevel { get; init; } = 1;
+    /// <summary>
+    /// The first room distance from the start room (in rooms, as <c>PlacedRoom.DistanceFromStart</c>, which the difficulty by
+    /// distance also uses) at which the variant appears; in rooms nearer to the start there is none.
+    /// </summary>
+    public int MinDistance { get; init; } = 5;
 
-    /// <summary>Chance that an enemy of this kind is the variant, on the first level it appears (0 = never, 1 = always).</summary>
+    /// <summary>Chance that an enemy of this kind in a room at <see cref="MinDistance"/> is the variant (0 = never, 1 = always).</summary>
     public float Chance { get; init; } = 0.1f;
 
-    /// <summary>How much the chance grows with every further level (0 = stays).</summary>
-    public float ChancePerLevel { get; init; } = 0.02f;
+    /// <summary>How much the chance grows with every room further from the start (0 = stays).</summary>
+    public float ChancePerStep { get; init; } = 0.03f;
 
     /// <summary>The chance never grows beyond this.</summary>
-    public float MaxChance { get; init; } = 0.5f;
+    public float MaxChance { get; init; } = 0.4f;
 
     /// <summary>Its health is the kind's health times this.</summary>
     public float HealthFactor { get; init; } = 2f;

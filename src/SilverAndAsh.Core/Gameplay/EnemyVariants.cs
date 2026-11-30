@@ -1,3 +1,5 @@
+using SilverAndAsh.Core.World;
+
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
@@ -9,30 +11,40 @@ namespace SilverAndAsh.Core.Gameplay;
 public static class EnemyVariants
 {
     /// <summary>
-    /// The chance that an enemy of this kind is the variant on level <paramref name="level"/> (counted from 0): 0 before
-    /// <see cref="VariantBalance.FirstLevel"/>, then <see cref="VariantBalance.Chance"/> plus
-    /// <see cref="VariantBalance.ChancePerLevel"/> for every level after the first, at most
-    /// <see cref="VariantBalance.MaxChance"/>.
+    /// The chance that an enemy of this kind is the variant in a room <paramref name="distance"/> rooms from the start
+    /// room (<c>PlacedRoom.DistanceFromStart</c>): 0 nearer than <see cref="VariantBalance.MinDistance"/>, then
+    /// <see cref="VariantBalance.Chance"/> plus <see cref="VariantBalance.ChancePerStep"/> for every room further away,
+    /// at most <see cref="VariantBalance.MaxChance"/>.
     /// </summary>
-    public static float ChanceAt(VariantBalance variant, int level)
+    public static float ChanceAt(VariantBalance variant, int distance)
     {
         ArgumentNullException.ThrowIfNull(variant);
-        if (level < variant.FirstLevel)
+        if (distance < variant.MinDistance)
         {
             return 0f;
         }
 
-        return Math.Min(variant.MaxChance, variant.Chance + (variant.ChancePerLevel * (level - variant.FirstLevel)));
+        return Math.Min(variant.MaxChance, variant.Chance + (variant.ChancePerStep * (distance - variant.MinDistance)));
     }
 
     /// <summary>
     /// Decides for one enemy whether it is the variant: draws exactly one number from <paramref name="random"/> (also
-    /// where the chance is 0, so the draws never depend on the level) and compares it with <see cref="ChanceAt"/>.
+    /// where the chance is 0, so the draws never depend on the distance) and compares it with <see cref="ChanceAt"/>.
     /// </summary>
-    public static bool Roll(VariantBalance variant, int level, Random random)
+    public static bool Roll(VariantBalance variant, int distance, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
-        return random.NextDouble() < ChanceAt(variant, level);
+        return random.NextDouble() < ChanceAt(variant, distance);
+    }
+
+    /// <summary>
+    /// How many rooms the room that holds <paramref name="cell"/> is from the start room; 0 where no room holds it
+    /// (a level without rooms, so tests and the training hall have no variants).
+    /// </summary>
+    public static int DistanceOf((int X, int Z) cell, IReadOnlyList<PlacedRoom> rooms)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        return rooms.FirstOrDefault(room => room.FloorCells.Contains(cell))?.DistanceFromStart ?? 0;
     }
 
     /// <summary>A whole number of points times <paramref name="factor"/>, rounded half up and at least 1.</summary>
