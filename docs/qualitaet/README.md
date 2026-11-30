@@ -18,7 +18,7 @@ python tools/crap-report.py
 
 Das Skript
 
-1. lässt die Tests von `SilverAndAsh.Core.Tests` einmal mit Coverlet laufen (Debug, dauert etwa drei Minuten statt einer halben, weil jede Zeile mitgezählt wird),
+1. lässt die Tests von `SilverAndAsh.Core.Tests` einmal mit Coverlet laufen (Debug, dauert etwa drei Minuten, bei ausgelastetem Rechner rund zwölf, statt einer halben, weil jede Zeile mitgezählt wird),
 2. rechnet aus der Cobertura-Datei je Methode Komplexität, Abdeckung und Score,
 3. lässt ReportGenerator auf dieselbe Datei los und vergleicht dessen Scores mit den eigenen (Zeile „Gegenprobe“ im Kopf),
 4. schreibt `docs/qualitaet/crap-<datum>.md` und vergleicht mit dem neuesten älteren Bericht `crap-*.md` im selben Ordner wie die Ausgabedatei.
@@ -57,3 +57,22 @@ Beide hat der Mensch am 2026-11-18 freigegeben:
 
 - **coverlet.collector** (NuGet-Paket im Testprojekt) – misst beim Testlauf, welche Zeilen und Zweige durchlaufen werden, und schreibt eine Cobertura-Datei mit Komplexität je Methode.
 - **ReportGenerator** (lokales .NET-Werkzeug, `dotnet-tools.json` im Wurzelordner) – rechnet daraus CRAP-Scores und Risk Hotspots. Maschinenlesbar mit Score für jede Methode ist nur sein Berichtstyp `Xml` (eine Datei je Klasse, Score auf ganze Zahlen gerundet). `JsonSummary` und `XmlSummary` enthalten nur Abdeckung je Klasse; `MarkdownSummary` listet Risk Hotspots, aber nur oberhalb der Schwellen (Komplexität 15, CRAP 30), ganzzahlig und in Version 5.5.12 ohne Zeilenumbrüche zwischen den Tabellenzeilen. Deshalb rechnet das Skript selbst und nutzt ReportGenerator als Gegenprobe.
+
+## Architektur-Durchsicht
+
+Zu jeder QC-Runde (Ende eines Meilensteins) liest eine **frische Sitzung** `SilverAndAsh.Core` und `SilverAndAsh.Game` quer und schreibt `docs/qualitaet/architektur-<datum>.md` (Issue #328). Sie ergänzt den CRAP-Bericht: Der zeigt große und schlecht getestete Methoden, die Durchsicht zeigt, ob zwei Stellen dasselbe verschieden lösen oder ob eine Regel verletzt wird.
+
+- **Gesucht wird nach:** Abweichungen von den ADRs und den Architektur-Regeln in `CLAUDE.md` (Raylib in `Core`, Spielregeln in `Game`, veränderlicher `static`-Zustand, Zufall ohne Seed, „der Spieler“ statt „ein Spieler“, Zustandsänderung am Tick vorbei, Balancing-Zahlen im Code, Klang und Effekte nicht über Ereignisse), Doppelungen und großen Methoden, an die Fälle angehängt werden.
+- **Form:** höchstens zehn Befunde, wichtigste zuerst, jeder mit Datei:Zeile, einem Satz Beleg und Einstufung (Fehler, Risiko für Coop, Aufräumen); dazu der Stand der früheren Befunde und was unauffällig war.
+- **Grenzen:** Die Sitzung ändert keinen Code und legt keine Issues an, sie schlägt nur welche vor. Was nicht am Code nachgeprüft ist, steht nicht im Bericht. Sie ist wie der CRAP-Bericht keine Schranke für einzelne PRs.
+
+## Berichte
+
+| Datum | CRAP-Bericht | Architektur-Durchsicht |
+|---|---|---|
+| 2026-11-18 | [crap-2026-11-18.md](crap-2026-11-18.md) | |
+| 2026-11-19 | [crap-2026-11-19.md](crap-2026-11-19.md) | |
+| 2026-11-24 | [crap-2026-11-24.md](crap-2026-11-24.md) | |
+| 2026-11-30 | [crap-2026-11-30.md](crap-2026-11-30.md) | [architektur-2026-11-30.md](architektur-2026-11-30.md) |
+
+Die Durchsicht vom 2026-11-20 steht als Kommentar im Issue #328.
