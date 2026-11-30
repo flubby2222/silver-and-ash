@@ -13,6 +13,9 @@ public class GhoulVariantTests
     /// <summary>One player and twenty ghouls in a row: 21 cells.</summary>
     private const string Row = "PGGGGGGGGGGGGGGGGGGGG";
 
+    /// <summary>A player, ghouls and bats in four rows.</summary>
+    private const string TwoRows = "PGGGG\nBBBBB\nGGGGG\nBBBBB";
+
     private const int Worlds = 150;
     private const int GhoulsPerWorld = 20;
 
@@ -409,5 +412,28 @@ public class GhoulVariantTests
 
         Assert.True(mixed > 50, "No variants appeared - the test would prove nothing.");
         Assert.True(others > 30, "Nothing dropped - the test would prove nothing.");
+    }
+
+    [Fact]
+    public void The_loot_of_fixed_seeds_is_the_loot_the_game_gave_before_variants_existed()
+    {
+        // The numbers were taken from the game before issue #336 (no variant roll existed): the variant roll must not use
+        // up a number of the generators for silver and keys, with or without variants in the level.
+        var (silver, keys, things) = (0, 0, 0);
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var world = new GameWorld(LevelParser.Parse(TwoRows), seed, Balance.Default);
+            foreach (var target in world.Targets.ToList())
+            {
+                Kill(target);
+            }
+
+            world.Tick(PlayerInput.None);
+            silver += world.Loot.Where(loot => loot.Kind == LootKind.Silver).Sum(loot => loot.Amount);
+            keys += world.Loot.Count(loot => loot.Kind == LootKind.Key);
+            things += world.Loot.Count;
+        }
+
+        Assert.Equal((348, 12, 185), (silver, keys, things));
     }
 }
