@@ -1,0 +1,141 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
+
+namespace SilverAndAsh.Core.Tests.Presentation;
+
+/// <summary>
+/// The weapons that lie on the floor as their own model (issue #841): which they are, how long the silver blade lies
+/// and that it stays clear of the floor tick by tick - measured on the real corners of the game's file.
+/// </summary>
+public class WeaponLootTests
+{
+    // Two whole turns, tick by tick, as the game runs them.
+    private static readonly int Ticks = SimulationClock.SecondsToTicks(2f * LootShimmer.TurnPeriod);
+
+    public static TheoryData<WeaponKind> WithModel => [.. WeaponLoot.WithModel];
+
+    // Every corner of the shown parts of the weapon's real file, in the file's own space.
+    private static List<Vector3> CornersOf(WeaponKind kind)
+    {
+        var model = WeaponLoot.ModelOf(kind)!;
+        var file = File.ReadAllBytes(RepositoryFiles.Find("assets/models/" + model.File));
+        var pivots = GlbScene.Read(file).ToDictionary(part => part.Name, part => part.Pivot);
+        var vertices = GlbVertices.Read(file);
+        return [.. model.Parts.Select(part => part.Name).Except(model.Hidden).SelectMany(name => vertices[name].Select(corner => corner + pivots[name]))];
+    }
+
+    // The corners of the lying silver blade in the piece's space, before it turns and bobs.
+    private static List<Vector3> LyingBlade()
+    {
+        var corners = CornersOf(WeaponKind.SilverBlade);
+        var frame = Assert.Single(WeaponLoot.Frames(WeaponKind.SilverBlade, corners));
+        return [.. corners.Select(corner => Vector3.Transform(corner, frame))];
+    }
+
+    [Theory]
+    [MemberData(nameof(WithModel))]
+    public void A_weapon_lying_as_its_model_has_a_model_and_one_frame_per_copy(WeaponKind kind)
+    {
+        var model = WeaponLoot.ModelOf(kind);
+
+        Assert.NotNull(model);
+        Assert.Same(WeaponPicture.ModelOf(kind), model);
+        Assert.NotNull(WeaponLoot.LieOf(kind));
+        Assert.Equal(model.Copies.Count, WeaponLoot.Frames(kind, CornersOf(kind)).Count);
+    }
+
+    [Fact]
+    public void The_silver_blade_and_the_throwing_knives_lie_as_models_every_other_weapon_as_a_bar()
+    {
+        Assert.Equal([WeaponKind.SilverBlade, WeaponKind.ThrowingKnives], WeaponLoot.WithModel.Order());
+        foreach (var kind in Enum.GetValues<WeaponKind>().Except(WeaponLoot.WithModel))
+        {
+            Assert.Null(WeaponLoot.ModelOf(kind));
+            Assert.Null(WeaponLoot.LieOf(kind));
+            Assert.Throws<ArgumentOutOfRangeException>(() => WeaponLoot.Frames(kind, [Vector3.Zero, Vector3.One]));
+        }
+    }
+
+    [Fact]
+    public void The_lying_silver_blade_is_as_long_as_the_bar_it_replaces()
+    {
+        var blade = LyingBlade();
+
+        // From the end of the pommel to the tip: the two corners farthest apart.
+        var longest = blade.Max(a => blade.Max(b => Vector3.Distance(a, b)));
+
+        Assert.Equal(WeaponLoot.MeleeLength, WeaponLoot.LieOf(WeaponKind.SilverBlade)!.Value.Length);
+        Assert.Equal(WeaponLoot.MeleeLength, longest, 0.01f);
+    }
+
+    [Fact]
+    public void The_lying_silver_blade_stays_clear_of_the_floor_at_every_tick()
+    {
+        var blade = LyingBlade();
+        var lowestEver = float.PositiveInfinity;
+        var highestEver = float.NegativeInfinity;
+        foreach (var id in (int[])[0, 1, 7, 12])
+        {
+            for (var tick = 0; tick < Ticks; tick++)
+            {
+                // As PickupView places it: turned round the upright, then lifted by the bobbing above the floor (y = 0).
+                var seconds = tick * (double)SimulationClock.SecondsPerTick;
+                var place = Matrix4x4.CreateRotationY(LootShimmer.TurnOf(seconds, id))
+                    * Matrix4x4.CreateTranslation(0f, LootShimmer.BobOf(seconds, id), 0f);
+                var heights = blade.Select(corner => Vector3.Transform(corner, place).Y).ToList();
+                lowestEver = MathF.Min(lowestEver, heights.Min());
+                highestEver = MathF.Max(highestEver, heights.Max());
+            }
+        }
+
+        // Its lowest corner rests at Lowest and swings by the bobbing round it - never down to the floor or its glow.
+        Assert.Equal(WeaponLoot.Lowest - LootShimmer.Bob, lowestEver, 0.002f);
+        Assert.True(lowestEver > LootShimmer.GlowLiftOf(LootShimmer.GlowLiftSteps - 1), $"the blade dips to {lowestEver} m, into the glow on the floor");
+        Assert.True(highestEver < 0.75f, $"the blade reaches {highestEver} m up - it floats, it does not stand");
+    }
+
+    [Fact]
+    public void The_lying_silver_blade_turns_round_its_middle_with_the_tip_lifted()
+    {
+        var corners = CornersOf(WeaponKind.SilverBlade);
+        var frame = Assert.Single(WeaponLoot.Frames(WeaponKind.SilverBlade, corners));
+        var blade = LyingBlade();
+        var min = blade.Aggregate(Vector3.Min);
+        var max = blade.Aggregate(Vector3.Max);
+
+        // The file's axis (+z, pommel to tip) in the piece: to the side and up by the tilt of the picture.
+        var axis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, frame));
+        var (sin, cos) = MathF.SinCos(WeaponPicture.TiltDegrees * MathF.PI / 180f);
+
+        Assert.Equal(cos, axis.X, 4);
+        Assert.Equal(sin, axis.Y, 4);
+        Assert.Equal(0f, axis.Z, 4);
+        Assert.Equal(WeaponLoot.Lowest, min.Y, 4);
+
+        // The upright it turns round goes through its middle: it reaches as far to one side as to the other.
+        Assert.Equal(-min.X, max.X, 0.03f);
+        Assert.Equal(-min.Z, max.Z, 0.01f);
+    }
+
+    [Fact]
+    public void The_throwing_knives_stand_in_their_piece_as_before()
+    {
+        var frames = WeaponLoot.Frames(WeaponKind.ThrowingKnives, CornersOf(WeaponKind.ThrowingKnives));
+
+        Assert.Null(WeaponLoot.LieOf(WeaponKind.ThrowingKnives)!.Value.Length);
+        Assert.Equal(ThrowingKnivesPose.Count, frames.Count);
+        for (var index = 0; index < frames.Count; index++)
+        {
+            Assert.Equal(LootShimmer.KnifeInPiece(index), frames[index]);
+        }
+    }
+
+    [Fact]
+    public void A_model_with_a_length_needs_corners_that_are_apart()
+    {
+        Assert.Throws<ArgumentException>(() => WeaponLoot.Frames(WeaponKind.SilverBlade, []));
+        Assert.Throws<ArgumentException>(() => WeaponLoot.Frames(WeaponKind.SilverBlade, [Vector3.One, Vector3.One]));
+        Assert.Throws<ArgumentNullException>(() => WeaponLoot.Frames(WeaponKind.SilverBlade, null!));
+    }
+}

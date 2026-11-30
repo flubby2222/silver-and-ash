@@ -1,0 +1,98 @@
+using System.Collections.Immutable;
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+
+namespace SilverAndAsh.Core.Presentation;
+
+/// <summary>
+/// How a weapon's model lies as loot (issue #841).
+/// </summary>
+/// <param name="Length">
+/// The longest side of the lying model in metres. Null: the copies of the model already stand in the piece at their own
+/// size and place (the throwing knives, <see cref="LootShimmer.KnifeInPiece"/>) and are drawn as they are.
+/// </param>
+/// <param name="Lowest">With a <paramref name="Length"/>: its lowest point floats this high above the floor, in metres (without the bobbing).</param>
+public readonly record struct LootLie(float? Length, float Lowest);
+
+/// <summary>
+/// The weapons that lie on the floor as their own model instead of a bar (issues #825, #841): one entry per weapon
+/// says how its model lies. Which file, which parts and how the file is laid and lifted comes from the weapon's small
+/// picture (<see cref="WeaponPicture.ModelOf"/>) - loot is the same piece, only in the world and at a length in metres.
+/// It turns, bobs and lights up like every piece of loot (<see cref="LootShimmer"/>). A weapon without an entry keeps
+/// its bar. Every number of the look stands here; the game only draws what this class works out.
+/// <para>
+/// The piece's space: the origin is the point on the floor below the piece, y is up; the piece turns round the upright
+/// through the origin.
+/// </para>
+/// </summary>
+public static class WeaponLoot
+{
+    /// <summary>A melee weapon lying as loot is this long, in metres - as a model and as the bar it is without one.</summary>
+    public const float MeleeLength = 0.8f;
+
+    /// <summary>
+    /// The lowest point of a lying model floats this high above the floor, in metres (without the bobbing): three
+    /// times <see cref="LootShimmer.Bob"/>, so it never dips into the floor or its glow.
+    /// </summary>
+    public const float Lowest = 0.12f;
+
+    private static readonly ImmutableDictionary<WeaponKind, LootLie> Lies =
+        new Dictionary<WeaponKind, LootLie>
+        {
+            [WeaponKind.SilverBlade] = new(MeleeLength, Lowest),
+            [WeaponKind.ThrowingKnives] = new(Length: null, Lowest: 0f),
+        }.ToImmutableDictionary();
+
+    /// <summary>The weapons that lie as their model.</summary>
+    public static IEnumerable<WeaponKind> WithModel => Lies.Keys;
+
+    /// <summary>How the model of <paramref name="kind"/> lies, or null if it lies as a bar.</summary>
+    public static LootLie? LieOf(WeaponKind kind) => Lies.TryGetValue(kind, out var lie) ? lie : null;
+
+    /// <summary>The model of <paramref name="kind"/> lying as loot (file, parts, copies, lift of the tip), or null if it lies as a bar.</summary>
+    public static WeaponPictureModel? ModelOf(WeaponKind kind) => Lies.ContainsKey(kind) ? WeaponPicture.ModelOf(kind) : null;
+
+    /// <summary>
+    /// Where each copy of the model of <paramref name="kind"/> stands in the piece: one matrix per copy, the file's own
+    /// space to the piece's space (row vectors). With a length: laid like in the picture, centred on the upright, its
+    /// tip lifted, scaled so that the longest side of the laid model is <see cref="LootLie.Length"/> and raised until
+    /// its lowest corner is at <see cref="LootLie.Lowest"/>. Without: the copies as the table of the picture lays them.
+    /// </summary>
+    /// <param name="kind">A weapon of <see cref="WithModel"/>.</param>
+    /// <param name="corners">The corners of the shown parts in the file's own space (pivot included).</param>
+    public static IReadOnlyList<Matrix4x4> Frames(WeaponKind kind, IReadOnlyCollection<Vector3> corners)
+    {
+        ArgumentNullException.ThrowIfNull(corners);
+        if (LieOf(kind) is not { } lie || WeaponPicture.ModelOf(kind) is not { } model)
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "This weapon has no model lying as loot.");
+        }
+
+        if (lie.Length is not { } length)
+        {
+            return model.Copies;
+        }
+
+        if (corners.Count == 0)
+        {
+            throw new ArgumentException("A lying model needs at least one corner.", nameof(corners));
+        }
+
+        var laid = model.Copies.SelectMany(copy => corners.Select(corner => Vector3.Transform(corner, copy))).ToList();
+        var min = laid.Aggregate(Vector3.Min);
+        var max = laid.Aggregate(Vector3.Max);
+        var size = max - min;
+        var longest = MathF.Max(size.X, MathF.Max(size.Y, size.Z));
+        if (longest <= 0f)
+        {
+            throw new ArgumentException("A lying model needs corners that are apart.", nameof(corners));
+        }
+
+        var upright = Matrix4x4.CreateTranslation(-(min + max) / 2f)
+            * Matrix4x4.CreateRotationZ(model.TiltDegrees * MathF.PI / 180f)
+            * Matrix4x4.CreateScale(length / longest);
+        var bottom = laid.Min(corner => Vector3.Transform(corner, upright).Y);
+        var raise = Matrix4x4.CreateTranslation(0f, lie.Lowest - bottom, 0f);
+        return [.. model.Copies.Select(copy => copy * upright * raise)];
+    }
+}

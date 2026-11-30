@@ -88,16 +88,18 @@ internal sealed class PickupView
     /// <summary>
     /// Equipment lying in the level (issues #317, #825): it floats freely, turning slowly, and shimmers in the colour of
     /// its tier so it can be found - the piece lights up in steps, a glow of dots pulses on the floor below it and small
-    /// sparks rise round it. No plate under it. The throwing knives are three knives, tips together at the bottom; any
+    /// sparks rise round it. No plate under it. A weapon in the table of <see cref="WeaponLoot"/> lies as its own model
+    /// (the silver blade, tip lifted; the throwing knives as three knives, tips together at the bottom, issue #841); any
     /// other weapon is a bar - long and thin for a melee weapon, short and thick for a ranged one - and an item a small
     /// box, until they have models of their own. How it pulses is <see cref="LootShimmer"/>, driven by the world's
     /// <paramref name="ticks"/> (a photo of the same tick looks the same); here it is only drawn. Call between
     /// BeginFigures and EndFigures.
     /// </summary>
-    /// <param name="knife">The model of one throwing knife; without it the throwing knives are a bar like the others.</param>
+    /// <param name="models">The models of the weapons that lie as themselves; a weapon missing there is a bar like the others.</param>
     public void DrawEquipment(
-        IReadOnlyList<EquipmentDrop> drops, float alpha, Level level, long ticks, LevelShader shader, TexturedModel? knife)
+        IReadOnlyList<EquipmentDrop> drops, float alpha, Level level, long ticks, LevelShader shader, LootModels models)
     {
+        ArgumentNullException.ThrowIfNull(models);
         if (drops.Count == 0)
         {
             return;
@@ -113,9 +115,9 @@ internal sealed class PickupView
             var bob = new Vector3(0f, LootShimmer.BobOf(seconds, drop.Id), 0f);
             var tier = TierColours.Of(drop.Piece.Tier, (float)seconds);
             shader.SetGlow(flash);
-            if (knife is not null && drop is WeaponDrop { Kind: WeaponKind.ThrowingKnives })
+            if (drop is WeaponDrop weapon && models.TryGet(weapon.Kind, out var model))
             {
-                DrawKnives(knife, turn * Matrix4x4.CreateTranslation(bottom + bob), tier, flash, shader);
+                DrawModel(model, turn * Matrix4x4.CreateTranslation(bottom + bob), tier, flash, shader);
                 continue;
             }
 
@@ -139,12 +141,13 @@ internal sealed class PickupView
     }
 
     private static readonly Color Black = new(0, 0, 0, 255);
-    private static readonly Vector3 MeleeBar = new(0.8f, 0.05f, 0.08f);
+    private static readonly Vector3 MeleeBar = new(WeaponLoot.MeleeLength, 0.05f, 0.08f);
     private static readonly Vector3 RangedBar = new(0.55f, 0.09f, 0.12f);
     private static readonly Vector3 ItemBox = new(0.16f, 0.16f, 0.16f);
 
-    private readonly Matrix4x4[] _knifeTurn = [Matrix4x4.Identity];
-    private readonly Matrix4x4[] _knifeFrame = new Matrix4x4[1];
+    // No part of a lying model is turned against the others; the arrays grow to the model with the most parts.
+    private Matrix4x4[] _modelTurns = [];
+    private Matrix4x4[] _modelFrames = [];
 
     // The floor glow of every lying piece, laid onto the floor once and kept while the piece lies where it lay.
     private readonly Dictionary<int, (Vector3 At, IReadOnlyList<GlowDisc> Discs)> _glows = [];
@@ -157,15 +160,25 @@ internal sealed class PickupView
         _ => ItemBox,
     };
 
-    // The three knives of the throwing knives (form a2 of the trial piece #819), their surface blended toward the
-    // colour of the tier with the flash.
-    private void DrawKnives(TexturedModel knife, Matrix4x4 place, Color tier, float flash, LevelShader shader)
+    // A weapon lying as its own model (issue #841; the throwing knives are three copies of one knife, form a2 of the
+    // trial piece #819), its surface blended toward the colour of the tier with the flash.
+    private void DrawModel(LootModel model, Matrix4x4 place, Color tier, float flash, LevelShader shader)
     {
-        shader.SetFlash(tier, LootShimmer.FlashAmount(flash));
-        for (var index = 0; index < ThrowingKnivesPose.Count; index++)
+        var count = model.Model.Rig.Count;
+        if (_modelFrames.Length < count)
         {
-            knife.Rig.Pose(_knifeTurn, LootShimmer.KnifeInPiece(index) * place, _knifeFrame);
-            knife.DrawPart(0, _knifeFrame[0]);
+            _modelTurns = [.. Enumerable.Repeat(Matrix4x4.Identity, count)];
+            _modelFrames = new Matrix4x4[count];
+        }
+
+        shader.SetFlash(tier, LootShimmer.FlashAmount(flash));
+        foreach (var frame in model.Frames)
+        {
+            model.Model.Rig.Pose(_modelTurns.AsSpan(0, count), frame * place, _modelFrames.AsSpan(0, count));
+            foreach (var part in model.Shown)
+            {
+                model.Model.DrawPart(part, _modelFrames[part]);
+            }
         }
 
         shader.SetFlash(Color.White, 0f);
