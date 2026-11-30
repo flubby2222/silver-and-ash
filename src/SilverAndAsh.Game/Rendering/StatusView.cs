@@ -9,7 +9,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// <summary>
 /// The status display on an enemy (issue #506): per effect its shape on the body (<see cref="StatusForm"/>) - a shimmer
 /// of small glowing motes in the effect's colour circling the body until a trial piece decides, the frost of Grave Chill
-/// (issue #775), the sparks of a stun above the head (issue #778) - and the time left of each effect as a small number above the head. What is shown comes from
+/// (issue #775), the sparks of a stun above the head (issue #778), the flames of Cleansing Flame (issue #889) - and the time left of each effect as a small number above the head. What is shown comes from
 /// <see cref="EnemyStatusReadout"/>; here it is only drawn. The tint of the body itself is drawn by the enemy's view
 /// (<see cref="StatusLooks.TintOf(SilverAndAsh.Core.Gameplay.Ghoul)"/>, <see cref="Tint"/>).
 /// </summary>
@@ -35,6 +35,7 @@ internal static class StatusView
         [StatusForm.Motes] = DrawMotes,
         [StatusForm.Frost] = DrawFrost,
         [StatusForm.Sparks] = DrawSparks,
+        [StatusForm.Flame] = DrawFlame,
     };
 
     /// <summary>
@@ -118,6 +119,22 @@ internal static class StatusView
             ShadedBox.DrawGlowing(turn * Matrix4x4.CreateTranslation(spark.Centre + new Vector3(0f, reach, 0f)), upright, arms);
             ShadedBox.DrawGlowing(turn * Matrix4x4.CreateTranslation(spark.Centre - new Vector3(0f, reach, 0f)), upright, arms);
             ShadedBox.DrawGlowing(turn * Matrix4x4.CreateTranslation(spark.Centre), new Vector3(thick), middle);
+        }
+
+        scene.Shader.SetGlow(0f);
+    }
+
+    // The flames of Cleansing Flame (issue #889, "c2 - 16 kleinere" of the trial piece #616): unlit like the frost - only the
+    // fog covers them. Core gives the flames, sparks and glints as boxes facing the eye, every row of a flame as runs of
+    // texels of one colour; each is one glowing box.
+    private static void DrawFlame(EnemyStatusReadout readout, StatusLine line, int ring, Scene scene)
+    {
+        scene.Shader.SetGlow(1f);
+        foreach (var box in FlameLook.FlamesOf(readout, scene.Ticks, scene.Eye))
+        {
+            var turn = Matrix4x4.CreateRotationY(MathF.Atan2(-box.Across.Z, box.Across.X));
+            ShadedBox.DrawGlowing(
+                turn * Matrix4x4.CreateTranslation(box.Centre), new Vector3(box.Length, box.Texel, box.Texel), Colour(box.Colour));
         }
 
         scene.Shader.SetGlow(0f);

@@ -177,8 +177,9 @@ public class FrostLookTests
     public void Every_other_look_keeps_the_motes_and_no_tint()
     {
         Assert.All(
-            // Stun has its own shape since issue #778 (StunLookTests): no tint, but sparks instead of motes.
-            StatusLooks.All.Where(look => look.Kind is not StatusKind.GraveChill and not StatusKind.Stun),
+            // Stun has its own shape since issue #778 (StunLookTests): no tint, but sparks instead of motes. Cleansing Flame
+            // has its own since issue #889 (FlameLookTests): own flames and a brass tint.
+            StatusLooks.All.Where(look => look.Kind is not StatusKind.GraveChill and not StatusKind.Stun and not StatusKind.CleansingFlame),
             look =>
             {
                 Assert.Equal(StatusForm.Motes, look.Form);
