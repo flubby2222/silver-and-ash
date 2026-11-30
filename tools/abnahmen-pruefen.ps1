@@ -1,14 +1,17 @@
 # Prueft das Abnahme-Protokoll (docs/design/abnahmen.md) und meldet, welche Urteile des Menschen
 # noch nicht ins Spiel gebaut sind. Die Leitung ruft es vor jedem Release auf.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\abnahmen-pruefen.ps1 [-Pfad <datei>]
+#   powershell -ExecutionPolicy Bypass -File tools/abnahmen-pruefen.ps1 [-Pfad <datei>]
 #
 # Ausgabe:
-#   FEHLER  Zeile hat nicht die Spalten der Kopfzeile, oder Quelle / "Eingebaut in" ist leer.
-#           Das Skript endet dann mit Exitcode 1.
+#   FEHLER  Zeile hat nicht die Spalten der Kopfzeile, oder Quelle / "Eingebaut in" ist leer,
+#           oder hinter dem Ende der Tabelle (Leerzeile) folgt noch eine Tabellenzeile, etwa
+#           eine zweite Tabelle. Das Skript endet dann mit Exitcode 1.
 #   OFFEN   Zeile, deren "Eingebaut in" "nicht eingebaut" oder "ungeklaert" enthaelt.
 #           Offene Zeilen sind eine Meldung, kein Fehler (Exitcode 0).
-# Zeilen mit PR-Nummer oder "entfaellt" erscheinen nicht.
+# Zeilen mit PR-Nummer oder "entfaellt" erscheinen nicht. Eine Issue-Nummer allein gilt als gebaut:
+# Ein Stueck, das nicht gebaut ist, muss "nicht eingebaut (...)" oder "ungeklaert (...)" tragen.
+# Ein maskierter senkrechter Strich (Backslash und Pipe) in einer Zelle ist erlaubt und trennt keine Spalte.
 # Laeuft unter Windows PowerShell 5.1 (kein pwsh noetig).
 
 param(
@@ -19,11 +22,12 @@ $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 function Get-Zellen([string]$zeile) {
-    # "| a | b |" -> @('a', 'b'); Pipe-Zeichen innerhalb einer Zelle gibt es im Protokoll nicht.
-    $inner = $zeile.Trim()
+    # "| a | b |" -> @('a', 'b'). Ein maskierter Strich (Backslash + Pipe) bleibt in der Zelle.
+    $marke = [string][char]1
+    $inner = $zeile.Trim().Replace('\|', $marke)
     $inner = $inner.Substring(1, $inner.Length - 1)
     if ($inner.EndsWith('|')) { $inner = $inner.Substring(0, $inner.Length - 1) }
-    return @($inner.Split('|') | ForEach-Object { $_.Trim() })
+    return @($inner.Split('|') | ForEach-Object { $_.Replace($marke, '\|').Trim() })
 }
 
 if (-not (Test-Path -LiteralPath $Pfad)) {
@@ -77,6 +81,15 @@ for ($i = $kopfNr + 1; $i -lt $zeilen.Length; $i++) {
     if ($fehlt) { continue }
     if ($zellen[$iEingebaut] -match $offenMuster) {
         [void]$offen.Add([pscustomobject]@{ Zeile = $nr; Datum = $zellen[0]; Stueck = $zellen[2]; Eingebaut = $zellen[$iEingebaut] })
+    }
+}
+
+# Hinter dem Ende der Tabelle darf keine Tabellenzeile mehr stehen (Leerzeile mitten in der Tabelle, zweite Tabelle).
+for ($j = $i + 1; $j -lt $zeilen.Length; $j++) {
+    $z = $zeilen[$j]
+    if ($z.StartsWith('|') -and -not $z.StartsWith('|---')) {
+        Write-Host ("FEHLER Zeile {0}: Tabellenzeile nach dem Ende der Tabelle (Leerzeile in der Tabelle oder zweite Tabelle?); sie wurde nicht geprueft." -f ($j + 1))
+        $fehler++
     }
 }
 

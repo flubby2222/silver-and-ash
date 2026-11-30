@@ -68,7 +68,7 @@ Zu jeder QC-Runde (Ende eines Meilensteins) liest eine **frische Sitzung** `Silv
 
 ## Abnahme-Protokoll vor dem Release
 
-Vor jedem Release führt die Leitung `powershell -ExecutionPolicy Bypass -File toolsbnahmen-pruefen.ps1` aus; es listet die Urteile des Menschen aus [docs/design/abnahmen.md](../design/abnahmen.md), die noch nicht eingebaut oder ungeklärt sind, und bricht bei Zeilen ohne Quelle oder ohne Eintrag in „Eingebaut in“ ab. Es ist keine Schranke für einzelne PRs.
+Vor jedem Release führt die Leitung `powershell -ExecutionPolicy Bypass -File tools/abnahmen-pruefen.ps1` aus; es listet die Urteile des Menschen aus [docs/design/abnahmen.md](../design/abnahmen.md), die noch nicht eingebaut oder ungeklärt sind, und bricht bei Zeilen ohne Quelle oder ohne Eintrag in „Eingebaut in“ ab. Es ist keine Schranke für einzelne PRs.
 
 ## Berichte
 
