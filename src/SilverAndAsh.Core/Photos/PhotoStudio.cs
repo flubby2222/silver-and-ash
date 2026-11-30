@@ -249,13 +249,42 @@ public sealed class PhotoStudio
     /// left and right of the middle), <paramref name="metres"/> in front of the player, who looks between them - to
     /// compare two of a kind (issue #509: a chilled and a stunned ghoul).
     /// </summary>
-    public GameWorld ArenaPair(char figure, int metres)
+    public GameWorld ArenaPair(char figure, int metres, Balance? balance = null)
     {
         var level = LevelParser.Parse(HallText(metres, x => Math.Abs(x - (HallWidth / 2)) == 2 ? figure : null));
-        var world = new GameWorld(level, Seed, Balance) { Surfaces = SurfaceVariants.Plain };
+        var world = new GameWorld(level, Seed, balance ?? Balance) { Surfaces = SurfaceVariants.Plain };
         var middles = world.Targets.Select(target => Middle(target.Body)).ToList();
         Face(world.Player, (middles[0] + middles[1]) / 2f);
         return world;
+    }
+
+    /// <summary>The studio's balancing with every ghoul the stronger variant (issue #851), wherever it stands.</summary>
+    public Balance WithStrongGhouls(float chance = 1f)
+    {
+        var variant = Balance.Variants.Ghoul with { MinDistance = 0, Chance = chance, ChancePerStep = 0f, MaxChance = chance };
+        return Balance with { Variants = Balance.Variants with { Ghoul = variant } };
+    }
+
+    /// <summary>The bare hall of <see cref="Arena"/> with one ghoul, the stronger variant (issue #851).</summary>
+    public GameWorld ArenaStrongGhoul(int metres) => Arena('G', metres, balance: WithStrongGhouls());
+
+    /// <summary>
+    /// The bare hall of <see cref="ArenaPair"/> with two ghouls: the stronger variant on the player's right (the first
+    /// ghoul of the world, smaller x) and an ordinary one on the left, to compare the two (issue #851). Which of them is
+    /// the variant is rolled with the studio's seed; the chances below are tried until the roll gives this pair.
+    /// </summary>
+    public GameWorld ArenaStrongAndOrdinaryGhoul(int metres)
+    {
+        foreach (var chance in new[] { 0.5f, 0.3f, 0.7f, 0.2f, 0.8f, 0.1f, 0.9f })
+        {
+            var world = ArenaPair('G', metres, WithStrongGhouls(chance));
+            if (world.Ghouls[0].IsVariant && !world.Ghouls[1].IsVariant)
+            {
+                return world;
+            }
+        }
+
+        throw new InvalidOperationException("No chance gives a stronger ghoul on the right and an ordinary one on the left with this seed.");
     }
 
     // Width of the bare hall of Arena and ArenaPair, in cells.
