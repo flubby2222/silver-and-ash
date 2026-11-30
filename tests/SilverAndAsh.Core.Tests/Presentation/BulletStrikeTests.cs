@@ -73,6 +73,8 @@ public class BulletStrikeTests
         foreach (var corner in corners)
         {
             Assert.Equal(BulletStrike.FlashLift, Vector3.Dot(corner - impact.Point, impact.Normal), 1e-4f);
+            // With plain numbers, not the constant: in front of the surface (a few millimetres to centimetres), never behind it.
+            Assert.InRange(Vector3.Dot(corner - impact.Point, impact.Normal), 0.01f, 0.03f);
         }
 
         strike.Step(0f);
