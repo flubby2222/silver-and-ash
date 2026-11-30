@@ -11,8 +11,9 @@ namespace SilverAndAsh.Core;
 /// <param name="Give">
 /// Weapons and items to start every run with, chosen with <c>--give club</c> or <c>--give leech</c> (as often as wanted,
 /// see <see cref="GiveOptions"/>) - for trying them out before they can be found. The game honours it only in its debug
-/// version.
+/// version. A weapon can carry a status effect: <c>--give rifle:stun</c> (issue #884), kept in <paramref name="GiveEffects"/>.
 /// </param>
+/// <param name="GiveEffects">The status effects of the weapons in <paramref name="Give"/> that were given with one, or null.</param>
 /// <param name="Photo">
 /// <c>--photo &lt;scene&gt;</c>: take the picture of this photo scene (or <see cref="AllPhotos"/>, or <see cref="ListPhotos"/>
 /// to name them) and quit - for testers and designers (issue #224). Only in the debug version. Null: play.
@@ -49,7 +50,8 @@ namespace SilverAndAsh.Core;
 public sealed partial record LaunchOptions(
     string LevelName, int? Seed = null, IReadOnlyList<Gameplay.Equipment>? Give = null, string? Photo = null, string? PhotoFolder = null,
     int? Look = null, string? Bench = null, string? Clip = null, bool Showroom = false, WindowSize? Window = null,
-    RoomOptions? Room = null, bool Course = false)
+    RoomOptions? Room = null, bool Course = false,
+    IReadOnlyDictionary<Gameplay.WeaponKind, Gameplay.StatusKind>? GiveEffects = null)
 {
     /// <summary>Smallest window <c>--window</c> accepts, in pixels per side.</summary>
     public const int SmallestWindowSide = 200;
@@ -90,6 +92,7 @@ public sealed partial record LaunchOptions(
         var levelName = DefaultLevelName;
         int? seed = null;
         var give = new List<Gameplay.Equipment>();
+        var giveEffects = new Dictionary<Gameplay.WeaponKind, Gameplay.StatusKind>();
         string? photo = null;
         string? photoFolder = null;
         int? look = null;
@@ -149,7 +152,7 @@ public sealed partial record LaunchOptions(
                         throw new ArgumentException($"'--give' needs a weapon, e.g. '--give club'. Known: {GiveOptions.Known}.");
                     }
 
-                    give.Add(GiveOptions.Find(args[++i]));
+                    GiveOptions.Add(args[++i], give, giveEffects);
                     break;
 
                 case "--photo":
@@ -225,7 +228,7 @@ public sealed partial record LaunchOptions(
 
                 default:
                     throw new ArgumentException(
-                        $"Unknown option '{args[i]}'. Known: --level <name>, --seed <number>, --give <weapon or item>, --photo <scene>, --bench <scene>, --clip <scene>, --out <folder>, --look <1-4>, --showroom, --course, --window <width>x<height>, --room <file>, --no-enemies, --smoke (alone).");
+                        $"Unknown option '{args[i]}'. Known: --level <name>, --seed <number>, --give <weapon or item>[:<effect>], --photo <scene>, --bench <scene>, --clip <scene>, --out <folder>, --look <1-4>, --showroom, --course, --window <width>x<height>, --room <file>, --no-enemies, --smoke (alone).");
             }
         }
 
@@ -255,7 +258,8 @@ public sealed partial record LaunchOptions(
             throw new ArgumentException($"'--photo {ComparePhotos}' takes every picture variant; leave out '--look'.");
         }
 
-        var options = new LaunchOptions(levelName, seed, give, photo, photoFolder, look, bench, clip, showroom, window, room, course);
+        var options = new LaunchOptions(levelName, seed, give, photo, photoFolder, look, bench, clip, showroom, window, room, course,
+            giveEffects.Count > 0 ? giveEffects : null);
         RoomOptions.Check(options);
         CourseOptions.Check(options);
         return options;
