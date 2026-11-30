@@ -45,4 +45,32 @@ public class LineOfSightTests
         Assert.True(LineOfSight.IsInsideGeometry(WithPillar, new Vector3(5f, 1f, 1f)));
         Assert.False(LineOfSight.IsInsideGeometry(WithPillar, new Vector3(1f, 1f, 1f)));
     }
+
+    // ---- Issue #873: tests for the mutants Stryker found alive ----
+
+    [Fact]
+    public void A_missing_level_is_refused()
+    {
+        var spot = new Vector3(1f, 1f, 1f);
+
+        Assert.Throws<ArgumentNullException>(() => LineOfSight.IsClear(null!, spot, spot));
+        Assert.Throws<ArgumentNullException>(() => LineOfSight.IsInsideGeometry(null!, spot));
+    }
+
+    [Fact]
+    public void The_end_point_itself_is_checked()
+    {
+        // 1.01 m long: 21 steps, the one before the last (x = 3.96) is still in the open, only the end (4.01) is in the wall.
+        Assert.False(LineOfSight.IsClear(WithPillar, new Vector3(3f, 1f, 1f), new Vector3(4.01f, 1f, 1f)));
+    }
+
+    [Fact]
+    public void Exactly_at_the_ceiling_height_is_not_inside_the_geometry()
+    {
+        var cell = new Vector3(1f, Cell.DefaultCeilingHeight, 3f);
+
+        Assert.False(LineOfSight.IsInsideGeometry(WithPillar, cell));
+        Assert.True(LineOfSight.IsInsideGeometry(WithPillar, cell with { Y = Cell.DefaultCeilingHeight + 0.01f }));
+        Assert.False(LineOfSight.IsInsideGeometry(WithPillar, cell with { Y = Cell.DefaultFloorHeight }));
+    }
 }

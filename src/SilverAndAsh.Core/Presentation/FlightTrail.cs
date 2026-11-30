@@ -57,9 +57,9 @@ public readonly record struct TrailTurn(int Id, Vector3 Point);
 /// </summary>
 public static class FlightTrail
 {
-    /// <summary>The throwing knife: a pale, narrow band, 2 m long, out of the right hand.</summary>
+    /// <summary>The throwing knife: a pale, narrow band, 4 m long (issue #844: it was 2 m; the one place the length stands), out of the right hand.</summary>
     public static readonly TrailLook Knife = new(
-        Length: 2f, Width: 0.04f, Behind: 0.12f, Clear: 0.8f, Hand: new Vector2(0.16f, 0.14f), Converge: 6f,
+        Length: 4f, Width: 0.04f, Behind: 0.12f, Clear: 0.8f, Hand: new Vector2(0.16f, 0.14f), Converge: 6f,
         Red: 232, Green: 236, Blue: 244, Opacity: [150, 95, 50]);
 
     /// <summary>The blood bolt of a bat: the same band in dark red, shorter, since the bolt is slower.</summary>
