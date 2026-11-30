@@ -45,6 +45,13 @@ public static class ThrowingKnivesPose
     /// </summary>
     public const float FanClosedDegrees = 16f;
 
+    /// <summary>
+    /// The knives in the hand are drawn this share of their size, all by the same factor, around the point where
+    /// their axis goes through the cuff's lid (so the cut grips keep going in where they went), the fan draws in on the lid. Issue #849: at full size the tip of the left knife covered the crosshair. Only the drawing in the
+    /// hand: the knife in flight, as loot and in the HUD keep their size (<see cref="ThrownScale"/>, <see cref="FileScale"/>).
+    /// </summary>
+    public const float HandScale = 0.6f;
+
     /// <summary>The tips point this far up from the line of sight (degrees).</summary>
     public const float PitchDegrees = 44f;
 
@@ -253,13 +260,14 @@ public static class ThrowingKnivesPose
     /// Knife <paramref name="index"/> (0 right, 1 middle, 2 left) from its file into the sleeve's file space, the fan
     /// open by <paramref name="fanDegrees"/>: staggered along its thickness, its broad side turned to the eyes, leant in
     /// the fan around <see cref="FanPivot"/>, pushed out of the cuff by <see cref="Depth"/>, the tip raised, the fan
-    /// leant over and set to the left by <see cref="Offset"/>.
+    /// leant over and set to the left by <see cref="Offset"/>. The knife is drawn <paramref name="scale"/> of its size
+    /// (<see cref="HandScale"/>; 1 is the pose of the accepted probe, which rule 30 of the art bible counts).
     /// </summary>
-    public static Matrix4x4 InSleeve(int index, float fanDegrees)
+    public static Matrix4x4 InSleeve(int index, float fanDegrees, float scale = HandScale)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
-        return Matrix4x4.CreateTranslation(Stagger * index, 0f, 0f) *
+        return SizeInHand(scale) * Matrix4x4.CreateTranslation(Stagger * index, 0f, 0f) *
             Matrix4x4.CreateRotationZ(Radians(-90f)) *
             Matrix4x4.CreateTranslation(0f, 0f, FanPivot) *
             Matrix4x4.CreateRotationY(Radians(fanDegrees * (index - 1))) *
@@ -307,6 +315,11 @@ public static class ThrowingKnivesPose
             Along(direction) *
             Matrix4x4.CreateTranslation(point);
     }
+
+    // The knife in the hand smaller by `scale` around the point where its axis goes through the cuff's lid (Depth behind
+    // the base of the blade): the cut grip keeps going in at the same place, the blade draws in towards the lid.
+    private static Matrix4x4 SizeInHand(float scale) =>
+        Matrix4x4.CreateTranslation(0f, 0f, Depth) * Matrix4x4.CreateScale(scale) * Matrix4x4.CreateTranslation(0f, 0f, -Depth);
 
     // Out of the hand the knife lies flat: its broad side up and down (in the file it stands on edge). So the thrower,
     // who looks along the flight, sees the broad side whenever the knife tumbles or hangs - on edge it would be a line
