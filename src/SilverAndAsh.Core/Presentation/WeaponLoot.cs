@@ -30,6 +30,12 @@ public static class WeaponLoot
     /// <summary>A melee weapon lying as loot is this long, in metres - as a model and as the bar it is without one.</summary>
     public const float MeleeLength = 0.8f;
 
+    /// <summary>The rifle lying as loot is this long, in metres (the bar of a ranged weapon was 0.55 m).</summary>
+    public const float RifleLength = 0.75f;
+
+    /// <summary>The blunderbuss lying as loot is this long, in metres: shorter than the rifle, so the two are told apart by their length too.</summary>
+    public const float BlunderbussLength = 0.55f;
+
     /// <summary>
     /// The lowest point of a lying model floats this high above the floor, in metres (without the bobbing): three
     /// times <see cref="LootShimmer.Bob"/>, so it never dips into the floor or its glow.
@@ -40,6 +46,8 @@ public static class WeaponLoot
         new Dictionary<WeaponKind, LootLie>
         {
             [WeaponKind.SilverBlade] = new(MeleeLength, Lowest),
+            [WeaponKind.Rifle] = new(RifleLength, Lowest),
+            [WeaponKind.Blunderbuss] = new(BlunderbussLength, Lowest),
             [WeaponKind.ThrowingKnives] = new(Length: null, Lowest: 0f),
         }.ToImmutableDictionary();
 
