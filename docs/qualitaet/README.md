@@ -18,7 +18,7 @@ python tools/crap-report.py
 
 Das Skript
 
-1. lässt die Tests von `SilverAndAsh.Core.Tests` einmal mit Coverlet laufen (Debug, dauert etwa drei Minuten statt einer halben, weil jede Zeile mitgezählt wird),
+1. lässt die Tests von `SilverAndAsh.Core.Tests` einmal mit Coverlet laufen (Debug, dauert etwa drei Minuten, bei ausgelastetem Rechner rund zwölf, statt einer halben, weil jede Zeile mitgezählt wird),
 2. rechnet aus der Cobertura-Datei je Methode Komplexität, Abdeckung und Score,
 3. lässt ReportGenerator auf dieselbe Datei los und vergleicht dessen Scores mit den eigenen (Zeile „Gegenprobe“ im Kopf),
 4. schreibt `docs/qualitaet/crap-<datum>.md` und vergleicht mit dem neuesten älteren Bericht `crap-*.md` im selben Ordner wie die Ausgabedatei.
