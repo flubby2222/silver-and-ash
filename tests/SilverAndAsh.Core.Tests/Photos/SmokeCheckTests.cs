@@ -259,6 +259,9 @@ public sealed class SmokeCheckTests
         Assert.Null(SmokeCheck.JudgeFlash(near, consecrated: false));
         Assert.Null(SmokeCheck.JudgeFlash(nearBelow, consecrated: false));
         Assert.NotNull(SmokeCheck.JudgeFlash(beyondRed, consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash([.. Repeated(30, 227 - Tolerance - 1, 202, 111), .. Repeated(30, 238, 228, 160)], consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash([.. Repeated(30, 227, 202 + Tolerance + 1, 111), .. Repeated(30, 238, 228, 160)], consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash([.. Repeated(30, 227, 202, 111 - Tolerance - 1), .. Repeated(30, 238, 228, 160)], consecrated: false));
         Assert.NotNull(SmokeCheck.JudgeFlash(beyondGreen, consecrated: false));
         Assert.NotNull(SmokeCheck.JudgeFlash(beyondBlue, consecrated: false));
     }
