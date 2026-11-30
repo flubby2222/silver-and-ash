@@ -40,7 +40,7 @@ internal interface IWeaponView
 /// <summary>
 /// The weapons in the hands: the silver blade in the left hand, the pistol in the right. Both are the designer's models
 /// with their hands (<see cref="WeaponModels"/>, issue #249); the club, the hunter's axe and the whip are models held
-/// and swung like the blade (issues #403, #776, #786; the whip's lash see <see cref="WhipPose"/>). Rifle and blunderbuss - and a weapon whose model is missing - are placeholder boxes without a hand.
+/// and swung like the blade (issues #403, #776, #786; the whip's lash see <see cref="WhipPose"/>). The rifle and the blunderbuss are models in the pistol's sleeve too (issue #859, posture at rest: <see cref="LongWeaponPose"/>); a weapon whose model is missing is drawn as placeholder boxes without a hand.
 /// Movement by code, all of it soft so the player seems to glide through the world: a slow, gentle bob while walking,
 /// hands that trail behind when looking around or walking sideways ("weapon sway"), a dip with the landing nod,
 /// a swing of the blade, recoil and a muzzle flash for the pistol. Models and boxes move the same way.
@@ -49,8 +49,8 @@ internal interface IWeaponView
 /// everything drawn stays within <see cref="WeaponPose.Reach"/> (30 cm) of the eyes, tested - only the sleeves run on
 /// out of the picture. A sleeve has two parts (issue #265): the cuff hangs rigidly on the weapon, the forearm turns so it
 /// always points at the shoulder (<see cref="WeaponPose.ForearmTurn"/>). The player keeps at least 35 cm away from
-/// every wall (its radius), so the weapons never disappear into a wall. The boxes are drawn as they always
-/// were (the rifle's barrel reaches about 48 cm, as before).
+/// every wall (its radius), so the weapons never disappear into a wall. The boxes of a weapon without a model are drawn as they always
+/// were.
 /// </para>
 /// </summary>
 internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shader = null) : IWeaponView
@@ -117,6 +117,8 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private readonly Matrix4x4[] _oneFrame = new Matrix4x4[1];
     private readonly Matrix4x4[] _sleeveTurns = [Matrix4x4.Identity, Matrix4x4.Identity];
     private readonly Matrix4x4[] _sleeveFrames = new Matrix4x4[WeaponPose.HandParts.Count];
+    private readonly Matrix4x4[] _longTurns = [Matrix4x4.Identity, Matrix4x4.Identity];
+    private readonly Matrix4x4[] _longFrames = new Matrix4x4[LongWeaponPose.Parts.Count];
     private readonly Matrix4x4[] _crossbowTurns = new Matrix4x4[StakeCrossbowPose.Parts.Count];
     private readonly Matrix4x4[] _crossbowFrames = new Matrix4x4[StakeCrossbowPose.Parts.Count];
     private Magazine _magazine = new(1, 1f);   // the drawn ranged weapon's, set in Update
@@ -393,6 +395,12 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             return;
         }
 
+        if (models is { PistolHand: { } longHand } && models.LongWeapons.TryGetValue(_ranged, out var longWeapon))
+        {
+            DrawLongWeaponModel(longWeapon, longHand);
+            return;
+        }
+
         if (_ranged == WeaponKind.Pistol && models is { Pistol: { } pistol, PistolHand: { } pistolHand })
         {
             DrawPistolModel(pistol, pistolHand, WeaponPose.Pistol(kick, _reload.Progress, _reload.Weight) * modelMotion, kick);
@@ -490,6 +498,17 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         }
 
         DrawSleeve(hand, ThrowingKnivesPose.Sleeve(move) * _modelMotion, ThrowingKnivesPose.Forearm(move, hand.Rig.Pivots[1]));
+    }
+
+    // The rifle and the blunderbuss (issue #859): the weapon on its seat in the hand, the pistol's sleeve on the hand. Only the
+    // posture at rest; recoil and reload come with issues #878 and #860. The hammer stays at rest too.
+    private void DrawLongWeaponModel(TexturedModel weapon, TexturedModel hand)
+    {
+        var grip = LongWeaponPose.Hand(_ranged) * _modelMotion;
+        weapon.Rig.Pose(_longTurns, LongWeaponPose.Weapon(_ranged) * _modelMotion, _longFrames);
+        weapon.DrawPart(0, _longFrames[0]);
+        weapon.DrawPart(1, _longFrames[1]);
+        DrawSleeve(hand, grip, LongWeaponPose.Forearm(_ranged, hand.Rig.Pivots[1]));
     }
 
     private void DrawPistolModel(TexturedModel pistol, TexturedModel hand, Matrix4x4 grip, float kick)

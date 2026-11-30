@@ -14,6 +14,7 @@ internal sealed class WeaponModels : IDisposable
 {
     private readonly Dictionary<WeaponKind, (TexturedModel Weapon, TexturedModel Hand)> _melee = [];
     private readonly Dictionary<WeaponKind, TexturedModel> _strikes = [];
+    private readonly Dictionary<WeaponKind, TexturedModel> _long = [];
 
     private WeaponModels(TexturedModel? pistol, TexturedModel? pistolHand)
     {
@@ -38,6 +39,9 @@ internal sealed class WeaponModels : IDisposable
     public TexturedModel? CrossbowRelaxed { get; private set; }
 
     public TexturedModel? PistolHand { get; }
+
+    /// <summary>The models of the rifle and the blunderbuss (issue #859), by weapon; a weapon whose file is missing has none (the boxes then).</summary>
+    public IReadOnlyDictionary<WeaponKind, TexturedModel> LongWeapons => _long;
 
     /// <summary>The throwing knife in the hand, cut off behind the cuff (issue #821); null together with <see cref="Knife"/> if either is missing.</summary>
     public TexturedModel? KnifeHand { get; private set; }
@@ -73,6 +77,7 @@ internal sealed class WeaponModels : IDisposable
 
         models.LoadCrossbow(directory, log);
         models.LoadKnives(directory, log);
+        models.LoadLongWeapons(directory, log);
         foreach (var kind in Enum.GetValues<WeaponKind>())
         {
             if (WeaponPose.MeleeModel(kind) is not { } files)
@@ -121,6 +126,19 @@ internal sealed class WeaponModels : IDisposable
         }
     }
 
+    // The rifle and the blunderbuss (issue #859): each has one file; without the sleeve (the pistol's) none is shown.
+    private void LoadLongWeapons(string directory, FileLog? log)
+    {
+        foreach (var kind in LongWeaponPose.Kinds)
+        {
+            var hold = LongWeaponPose.Hold(kind)!;
+            if (TexturedModel.TryLoad(Path.Combine(directory, hold.File), LongWeaponPose.Parts, log) is { } model)
+            {
+                _long[kind] = model;
+            }
+        }
+    }
+
     // The throwing knives' two files: both or neither, so the knife that leaves the hand is the one that flies.
     private void LoadKnives(string directory, FileLog? log)
     {
@@ -142,6 +160,11 @@ internal sealed class WeaponModels : IDisposable
     {
         KnifeHand?.Dispose();
         Knife?.Dispose();
+        foreach (var model in _long.Values)
+        {
+            model.Dispose();
+        }
+
         CrossbowLoaded?.Dispose();
         CrossbowRelaxed?.Dispose();
         Pistol?.Dispose();
