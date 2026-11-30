@@ -256,8 +256,6 @@ public static class MotionScenes
         return world;
     }
 
-    // One shot fired and the half second after it gone by before the clip begins: the magazine has room for a round,
-    // so R reloads, and the pistol stands still again. The game never sees this shot - it happened before the scene.
     // One shot at stone for the strike clips (issue #858): the view is turned and pitched first (fractions of a quarter turn;
     // positive pitch looks down), the player may walk to the front wall and sidestep into the corner so that the body stops
     // 0.35 m from the stone, and then fires once.
@@ -292,6 +290,8 @@ public static class MotionScenes
         };
     }
 
+    // One shot fired and the half second after it gone by before the clip begins: the magazine has room for a round,
+    // so R reloads, and the pistol stands still again. The game never sees this shot - it happened before the scene.
     private static GameWorld OneRoundFired(GameWorld world)
     {
         world.Tick(PlayerInput.None with { Shoot = true });

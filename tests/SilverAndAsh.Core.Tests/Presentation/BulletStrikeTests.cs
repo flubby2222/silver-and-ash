@@ -350,8 +350,9 @@ public class BulletStrikeTests
     public void The_light_dies_away_in_eighths_at_one_and_a_half_metres()
     {
         Assert.Equal(1f, BulletStrike.LightFall(0f));
-        Assert.Equal(0.25f, BulletStrike.LightFall(BulletStrike.LightReach / 2f));   // (1 - 0.5)^2 = 0.25 = 2/8
-        Assert.Equal(0f, BulletStrike.LightFall(BulletStrike.LightReach));
+        Assert.Equal(0.25f, BulletStrike.LightFall(0.75f));   // half of 1.5 m: (1 - 0.5)^2 = 0.25 = 2/8
+        Assert.Equal(0f, BulletStrike.LightFall(1.5f));
+        Assert.Equal(1.5f, BulletStrike.LightReach);
         Assert.Equal(0f, BulletStrike.LightFall(5f));
         Assert.Equal(1f, BulletStrike.LightFall(-1f));                               // nothing beyond 1
         for (var step = 0; step <= 30; step++)
@@ -436,6 +437,36 @@ public class BulletStrikeTests
         Assert.Equal(0.030f, biggest, 1e-6f);
         Assert.True(biggest < 0.12f / 3f, "the hole's biggest square is far smaller than the old mark");
         Assert.InRange(widest, 0.01f, 2f * BulletStrike.MaxFlashShare * 0.6f);   // the eye is nearer than 0.6 m
+    }
+
+    [Fact]
+    public void A_shot_from_035_metres_has_sparks_dust_and_splinters_no_bigger_than_a_fixed_size_in_every_tick()
+    {
+        // Fixed numbers, not the constant: the cap of the moving squares (3.5 % of the eye distance) is what keeps four dust
+        // squares from standing before the eye as one block of the old mark's size (0.12 m).
+        var biggest = 0f;
+        var ticksWithSquares = 0;
+        Run("strike-wall-close", (world, strikes, _) =>
+        {
+            if (strikes.Strikes.Count != 1)
+            {
+                return;
+            }
+
+            Span<StrikeSquare> squares = stackalloc StrikeSquare[BulletStrike.ParticleCount];
+            var count = strikes.Strikes[0].Squares(world.Player.EyePosition, squares);
+            ticksWithSquares += count > 0 ? 1 : 0;
+            for (var index = 0; index < count; index++)
+            {
+                biggest = Math.Max(biggest, squares[index].Size);
+                var distance = Vector3.Distance(world.Player.EyePosition, squares[index].Centre);
+                Assert.True(squares[index].Size <= (0.036f * distance) + 1e-6f || squares[index].Size <= 0.0501f && distance > 1.4f,
+                    $"a square of {squares[index].Size} m at {distance} m from the eye");
+            }
+        });
+
+        Assert.True(ticksWithSquares >= 25, $"the squares were seen in {ticksWithSquares} ticks");
+        Assert.InRange(biggest, 0.03f, 0.046f);   // measured in the run: 0.0440 m (a spark of 0.05 m held back at 1.26 m from the eye)
     }
 
     [Fact]

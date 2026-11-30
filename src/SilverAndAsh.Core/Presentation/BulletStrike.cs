@@ -466,7 +466,8 @@ public sealed class BulletStrikes
 {
     /// <summary>
     /// The most strikes that stand at once. The pistol fires about three times a second at most, so 24 holes are the last eight
-    /// seconds of shooting at the same wall; each has 13 squares, so at most 312 flat squares for the holes.
+    /// seconds of shooting at the same wall; the blunderbuss has nine pellets and so makes nine strikes with one shot, the cap
+    /// is reached after under three shots. Each strike has 13 squares, so at most 312 flat squares for the holes.
     /// </summary>
     public const int MaxStrikes = 24;
 

@@ -764,9 +764,10 @@ static void RunGame(
             thrownKnifeView.DrawTrails(levelShader, alpha);
 
             // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is
-            // drawn before the weapons, whose pass has a depth of its own.
-            weaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
+            // drawn before the weapons, whose pass has a depth of its own. The strikes come first: their holes write depth, the
+            // smoke does not, so smoke standing in front of a hole covers it.
             strikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
+            weaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
 
             // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
             // hide the figure (issue #433).
