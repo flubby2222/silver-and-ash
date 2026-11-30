@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
 /// Courses of play for the hands in the first-person view (issues #859, #881): what a player does at each tick of a real
-/// world - standing, walking, a dash with turning, a jump and landing looking up and down, jump, dash and turning at once.
+/// world - standing, walking and turning left, a dash with turning right, a jump and landing looking up and down, jump, dash and turning at once.
 /// The view turns as in the game, once a frame, outside the tick (<see cref="Player.Look"/>) - here once per tick,
 /// the most the hands have to follow.
 /// </summary>
@@ -50,22 +50,24 @@ internal static class RealCourses
                         Move = tick is >= 5 and < 60 ? direction : Vector2.Zero,
                     };
                 });
-                yield return new($"walk {label} and turn, looking {looking}", world => tick =>
+                // Turning the other way, to the left: the hands trail to the other side.
+                yield return new($"walk {label} and turn left, looking {looking}", world => tick =>
                 {
-                    Turn(world, tick, from: 10, to: 70, pitch);
+                    Turn(world, tick, from: 10, to: 70, pitch, side: -1f);
                     return PlayerInput.None with { Move = tick < 90 ? direction : Vector2.Zero };
                 });
             }
         }
     }
 
-    // Turns the view a quarter to the side and by pitch (radians) up or down, evenly over the ticks from..to.
-    private static void Turn(GameWorld world, int tick, int from, int to, float pitch)
+    // Turns the view a quarter to the side (right, or left with side -1) and by pitch (radians) up or down, evenly over the
+    // ticks from..to.
+    private static void Turn(GameWorld world, int tick, int from, int to, float pitch, float side = 1f)
     {
         if (tick >= from && tick < to)
         {
             var steps = to - from;
-            world.Player.Look(PlayerInput.None with { Look = new Vector2(QuarterTurnPixels / steps, pitch / steps / ControlSettings.MouseSensitivity) });
+            world.Player.Look(PlayerInput.None with { Look = new Vector2(side * QuarterTurnPixels / steps, pitch / steps / ControlSettings.MouseSensitivity) });
         }
     }
 }
