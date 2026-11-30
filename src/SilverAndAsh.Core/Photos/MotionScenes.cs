@@ -43,6 +43,12 @@ public static class MotionScenes
                 Ticks = Rest + 50,
                 Input = tick => PlayerInput.None with { Shoot = tick == Rest },
             }),
+        new("pistol-shot-consecrated", "One pistol shot while consecrated: the muzzle blast in its pale cold colours.",
+            studio => new PhotoSetup(Consecrated(studio.Arena('D', 10)))
+            {
+                Ticks = Rest + 50,
+                Input = tick => PlayerInput.None with { Shoot = tick == Rest },
+            }),
         new("pistol-reload", "The pistol reloaded (R) with one round gone, from the key to the full magazine.",
             studio =>
             {
@@ -171,6 +177,13 @@ public static class MotionScenes
             {
                 Ticks = SimulationClock.SecondsToTicks(studio.Balance.Doors.OpenTime(kind)) + 30,
             });
+
+    // Consecrated for a minute, so the next shot is a holy one (issue #853).
+    private static GameWorld Consecrated(GameWorld world)
+    {
+        world.Player.Consecrate(60f);
+        return world;
+    }
 
     // One shot fired and the half second after it gone by before the clip begins: the magazine has room for a round,
     // so R reloads, and the pistol stands still again. The game never sees this shot - it happened before the scene.

@@ -679,6 +679,10 @@ static void RunGame(
 
             levelShader.SetCameraPosition(eye);
 
+            // The light of a shot lights the world before it is drawn (issue #853).
+            var (muzzleAt, muzzleStrength) = weaponView.MuzzleLight(eye, forward);
+            levelShader.SetMuzzleLight(muzzleAt, muzzleStrength);
+
             // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
             picture.FitToWindow(look.RenderHeight);
             picture.BeginDrawing();
@@ -756,6 +760,7 @@ static void RunGame(
             }
 
             levelShader.EndFigures();
+            levelShader.SetMuzzleLight(Vector3.Zero, 0f);
             if (shotBodiesShown)
             {
                 ShotBodyView.Draw(gameWorld.Targets);

@@ -63,6 +63,20 @@ public class EffectColoursTests
         Assert.Contains("finalColor=vec4(color,alpha);", compact, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_level_shader_adds_the_light_of_a_shot_in_both_lighting_variants_and_only_with_a_shot()
+    {
+        // The light of the muzzle blast (issue #853): added after the lantern in both branches, guarded by its strength so
+        // that without a shot the picture stays bit for bit what it was; the fall is the twin of MuzzleBlast.LightFall.
+        var compact = string.Concat(File.ReadAllText(RepositoryFiles.Find("assets/shaders/level.fs")).Where(c => !char.IsWhiteSpace(c)));
+
+        Assert.Equal(2, compact.Split("if(muzzleLight.w>0.0){lit+=muzzleGlow(surface*colDiffuse.rgb);}").Length - 1);
+        Assert.Contains("floatfall=floor(left*left*8.0+0.5)/8.0;", compact, StringComparison.Ordinal);
+        Assert.Contains("floatleft=clamp(1.0-distance(fragPosition,muzzleLight.xyz)/muzzleReach,0.0,1.0);", compact, StringComparison.Ordinal);
+        Assert.Contains("returncolour*muzzleLight.w*fall*vec3(1.0,0.794,0.299);", compact, StringComparison.Ordinal);
+        Assert.Equal(8f, MuzzleBlast.LightSteps);
+    }
+
     // The steps of the ramp called name, from the ground or the accent ramps of the main palette.
     private static HashSet<(byte R, byte G, byte B)> Ramp(string name)
     {

@@ -17,6 +17,7 @@ internal sealed class LevelShader : IDisposable
     private readonly int _seeThroughLocation;
     private readonly int _patternLocation;
     private readonly int _patternOnlyLocation;
+    private readonly int _muzzleLightLocation;
 
     public LevelShader(string shaderDirectory)
     {
@@ -38,10 +39,13 @@ internal sealed class LevelShader : IDisposable
         _seeThroughLocation = Raylib.GetShaderLocation(Shader, "seeThrough");
         _patternLocation = Raylib.GetShaderLocation(Shader, "pattern");
         _patternOnlyLocation = Raylib.GetShaderLocation(Shader, "patternOnly");
+        _muzzleLightLocation = Raylib.GetShaderLocation(Shader, "muzzleLight");
         SetFloat("glow", 0f);
         SetInt("seeThrough", 0);
         Raylib.SetShaderValue(Shader, _patternLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
         SetInt("patternOnly", 0);
+        Raylib.SetShaderValue(Shader, _muzzleLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
+        SetFloat("muzzleReach", MuzzleBlast.LightReach);
 
         // These values do not change while playing - set them once.
         SetFloat("fogStart", LookSettings.FogStart);
@@ -73,6 +77,15 @@ internal sealed class LevelShader : IDisposable
     /// <summary>Tells the shader where the camera is. Call once per frame before drawing.</summary>
     public void SetCameraPosition(Vector3 position) =>
         Raylib.SetShaderValue(Shader, _viewPositionLocation, position, ShaderUniformDataType.Vec3);
+
+    /// <summary>
+    /// The warm light of a shot (issue #853): everything drawn from now on within <see cref="MuzzleBlast.LightReach"/> of
+    /// <paramref name="position"/> gets <paramref name="strength"/> (0..1, 0 = no light) of its own colour in warm gold, falling
+    /// off in coarse steps. Set it once per frame before the world is drawn, 0 when nothing was fired.
+    /// </summary>
+    public void SetMuzzleLight(Vector3 position, float strength) =>
+        Raylib.SetShaderValue(
+            Shader, _muzzleLightLocation, new Vector4(position, Math.Max(0f, strength)), ShaderUniformDataType.Vec4);
 
     /// <summary>
     /// Starts drawing figures (boxes from <see cref="ShadedBox"/>) with lantern light and fog, like the level.
