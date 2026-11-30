@@ -246,6 +246,10 @@ public class BalanceFileTests
     [InlineData("""{ "statusEffects": { "weaponHitChance": { "forged": 2 } } }""", "statusEffects.weaponHitChance.forged")]
     [InlineData("""{ "statusEffects": { "weaponHitChance": { "royal": 1.5 } } }""", "statusEffects.weaponHitChance.royal")]
     [InlineData("""{ "statusEffects": { "weaponHitChance": { "vampiric": 3 } } }""", "statusEffects.weaponHitChance.vampiric")]
+    [InlineData("""{ "variants": { "ghoul": { "chance": 1.5 } } }""", "variants.ghoul.chance")]
+    [InlineData("""{ "variants": { "ghoul": { "chancePerStep": 2 } } }""", "variants.ghoul.chancePerStep")]
+    [InlineData("""{ "variants": { "ghoul": { "maxChance": 1.2 } } }""", "variants.ghoul.maxChance")]
+    [InlineData("""{ "variants": { "ghoul": { "keyChance": 3 } } }""", "variants.ghoul.keyChance")]
     public void Values_above_their_limit_fall_back_to_their_standard(string json, string name)
     {
         var result = BalanceFile.Parse(json);
@@ -356,6 +360,15 @@ public class BalanceFileTests
 
         Assert.Equal(Balance.Default.Bat, result.Balance.Bat);
         Assert.Contains(result.Warnings, w => w.Contains($"bat.{min}") && w.Contains($"bat.{max}"));
+    }
+
+    [Fact]
+    public void A_variant_maximum_below_its_chance_falls_back_to_both_standards()
+    {
+        var result = BalanceFile.Parse("""{ "variants": { "ghoul": { "chance": 0.3, "maxChance": 0.2 } } }""");
+
+        Assert.Equal(Balance.Default.Variants, result.Balance.Variants);
+        Assert.Contains(result.Warnings, w => w.Contains("variants.ghoul.chance") && w.Contains("variants.ghoul.maxChance"));
     }
 
     [Fact]
@@ -678,6 +691,42 @@ public class BalanceFileTests
         var result = BalanceFile.Parse("""{ "keys": { "roomChance": 0, "enemyChance": 0 } }""");
 
         Assert.Equal(new KeysBalance { RoomChance = 0f, EnemyChance = 0f }, result.Balance.Keys);
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void Ghoul_variants_may_be_switched_off_and_keep_no_key()
+    {
+        var result = BalanceFile.Parse("""{ "variants": { "ghoul": { "chance": 0, "chancePerStep": 0, "maxChance": 0, "keyChance": 0, "minDistance": 0 } } }""");
+
+        Assert.Equal(0f, result.Balance.Variants.Ghoul.Chance);
+        Assert.Equal(0f, result.Balance.Variants.Ghoul.KeyChance);
+        Assert.Equal(0, result.Balance.Variants.Ghoul.MinDistance);
+        Assert.Empty(result.Warnings);
+    }
+
+    [Theory]
+    [InlineData("healthFactor")]
+    [InlineData("damageFactor")]
+    [InlineData("sizeFactor")]
+    public void A_variant_factor_of_zero_or_less_falls_back_to_its_standard(string name)
+    {
+        var result = BalanceFile.Parse("{ \"variants\": { \"ghoul\": { \"" + name + "\": 0 } } }");
+
+        Assert.Equal(Balance.Default.Variants, result.Balance.Variants);
+        Assert.Contains(result.Warnings, w => w.Contains("variants.ghoul." + name));
+    }
+
+    [Fact]
+    public void The_variant_values_of_a_file_arrive_in_the_balance()
+    {
+        var result = BalanceFile.Parse("""{ "variants": { "ghoul": { "minDistance": 3, "chance": 0.3, "healthFactor": 4, "keyChance": 0.9 } } }""");
+
+        Assert.Equal(3, result.Balance.Variants.Ghoul.MinDistance);
+        Assert.Equal(0.3f, result.Balance.Variants.Ghoul.Chance);
+        Assert.Equal(4f, result.Balance.Variants.Ghoul.HealthFactor);
+        Assert.Equal(0.9f, result.Balance.Variants.Ghoul.KeyChance);
+        Assert.Equal(Balance.Default.Variants.Ghoul.DamageFactor, result.Balance.Variants.Ghoul.DamageFactor);
         Assert.Empty(result.Warnings);
     }
 
