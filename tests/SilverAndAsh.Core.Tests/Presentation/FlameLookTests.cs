@@ -248,11 +248,11 @@ public class FlameLookTests
         var readout = Assert.Single(EnemyStatusReadout.Of(world));
         var eye = world.Player.Position;
 
-        SparkEdge = MathF.Max(FlameLook.SparkSize, 2f * FlameLook.PixelAt(Vector3.Distance(eye, readout.Feet + new Vector3(0f, readout.Height / 2f, 0f))));
+        var sparkEdge = MathF.Max(FlameLook.SparkSize, 2f * FlameLook.PixelAt(Vector3.Distance(eye, readout.Feet + new Vector3(0f, readout.Height / 2f, 0f))));
         var sparks = 0;
         for (long tick = 0; tick < FlameLook.TicksPerSparkRound; tick++)
         {
-            sparks = Math.Max(sparks, FlameLook.FlamesOf(readout, tick, eye).Count(IsSpark));
+            sparks = Math.Max(sparks, FlameLook.FlamesOf(readout, tick, eye).Count(box => IsSpark(box, sparkEdge)));
         }
 
         // As in the probe: three sparks a second, each alive for 0.6 s, a third of a second apart - two are in the air at once.
@@ -261,9 +261,17 @@ public class FlameLookTests
         Assert.Equal(4, FlameLook.GlintCount);
     }
 
-    private static float SparkEdge;
+    private static bool IsSpark(FlameBox box, float sparkEdge) => MathF.Abs(box.Texel - sparkEdge) < 1e-4f && box.Length == box.Texel;
 
-    private static bool IsSpark(FlameBox box) => MathF.Abs(box.Texel - SparkEdge) < 1e-4f && box.Length == box.Texel;
+    [Fact]
+    public void The_tint_of_the_flame_is_the_tip_brass_of_the_probe_at_thirty_percent()
+    {
+        // Derived from the art bible / trial piece c2 (#616 round 4): the darkest step of the flames, (149,100,39), at 0.30.
+        Assert.Equal(new StatusTint((149, 100, 39), 0.30f), FlameLook.Tint);
+        var look = StatusLooks.All.Single(l => l.Kind == StatusKind.CleansingFlame);
+        Assert.Equal(StatusForm.Flame, look.Form);
+        Assert.Equal(FlameLook.Tint, look.Tint);
+    }
 
     [Fact]
     public void The_timers_stand_above_the_flames()

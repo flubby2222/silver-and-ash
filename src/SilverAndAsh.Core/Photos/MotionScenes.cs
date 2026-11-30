@@ -211,7 +211,7 @@ public static class MotionScenes
         ThrowingKnivesScenes.AcrossNear(),
         ThrowingKnivesScenes.AtRunningGhoul(),
         .. WeaponPictureScenes.Clips(),
-        new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (2 s) and two ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
+        new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (2 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
             studio =>
             {
                 var world = studio.Arena('G', 8);
