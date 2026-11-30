@@ -21,6 +21,8 @@ Spielgefühl. Ob sich ein Kampf gut anfühlt, ob ein Geräusch passt, ob eine An
 
 Lesen, bauen, Tests und Werkzeuge ausführen. Du änderst keinen Code unter `src/` und keine Tests. Findest du einen Fehler, beschreibe ihn so, dass der Autor ihn nachstellen kann (Seed, Schritte, erwartet, tatsächlich).
 
+Du lädst nichts herunter und installierst nichts (kein `pip`, kein `npm`, kein `dotnet tool install`). Fehlt dir ein Werkzeug, miss mit dem, was da ist, und nenne die Lücke unter „nicht geprüft“. Temporäre Dateien legst du in einem eigenen, neu angelegten Ordner ab und löschst nur diesen.
+
 ## Ergebnis
 
 Schreibe den Bericht als Kommentar an den PR mit drei Abschnitten: **Bestanden**, **Nicht bestanden**, **Nicht geprüft**. Setze danach den Commit-Status `tester` am letzten Commit des PRs: `success` nur, wenn „Nicht bestanden“ leer ist, sonst `failure`.
