@@ -136,6 +136,22 @@ public class MuzzleBlastTests
         Assert.Equal(fall, MuzzleBlast.LightFall(distance), Tolerance);
     }
 
+    // Square 0 starts in tick 4; its age is (tick - 4) / 36, and the grey steps change at 0.3, 0.6 and 0.85 of it: the last
+    // tick before and the first tick after each change (ages 0.278 | 0.306, 0.583 | 0.611, 0.833 | 0.861).
+    [Theory]
+    [InlineData(13, BlastShade.SmokeYoung)]
+    [InlineData(14, BlastShade.SmokeYoung)]
+    [InlineData(15, BlastShade.SmokeMiddle)]
+    [InlineData(25, BlastShade.SmokeMiddle)]
+    [InlineData(26, BlastShade.SmokeOld)]
+    [InlineData(33, BlastShade.SmokeOld)]
+    [InlineData(34, BlastShade.SmokeOld)]
+    [InlineData(35, BlastShade.SmokeLast)]
+    public void The_grey_steps_change_at_a_third_three_fifths_and_six_sevenths_of_the_life(int tick, BlastShade shade)
+    {
+        Assert.Equal(shade, MuzzleBlast.Puff(0, tick)!.Value.Shade);
+    }
+
     [Fact]
     public void Fresh_smoke_takes_the_flashs_gold_by_turns_and_then_greys_with_age()
     {

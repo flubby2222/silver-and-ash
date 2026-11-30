@@ -221,7 +221,7 @@ public static class MuzzleBlast
     // Fresh smoke in the first ticks takes the flash's gold, one of two steps by turns; later it greys with age.
     private static BlastShade SmokeShade(int index, int tick, float age)
     {
-        if (tick < FlashTicks && age < 0.2f)
+        if (tick < FlashTicks)
         {
             return index % 2 == 1 ? BlastShade.FreshSmokeLight : BlastShade.FreshSmokeDark;
         }
