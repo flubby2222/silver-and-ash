@@ -25,6 +25,8 @@ uniform int patternOnly;       // 1: only the dots of the pattern are drawn, the
                                // the glow of loot on the floor); 0: between the dots the surface's own colour
 uniform vec4 muzzleLight;      // the light of a shot (issue #853): xyz where, w how strong (0: none; MuzzleBlast.LightStrength)
 uniform float muzzleReach;     // metres: where the light of the shot has died away (MuzzleBlast.LightReach)
+uniform vec4 strikeLight;      // the light of a bullet strike in stone (issue #858): xyz where, w how strong (0: none; BulletStrike.LightStrengthAt)
+uniform float strikeReach;     // metres: where the light of the strike has died away (BulletStrike.LightReach)
 
 // Picture variants (issue #234, decision record 0010). Variant 1 - the game as it is - has both switched off.
 uniform int quantize;          // 1: rasterise the colour to 5 bits per channel with the dot pattern
@@ -56,6 +58,15 @@ vec3 muzzleGlow(vec3 colour)
     float left = clamp(1.0 - distance(fragPosition, muzzleLight.xyz) / muzzleReach, 0.0, 1.0);
     float fall = floor(left * left * 8.0 + 0.5) / 8.0;
     return colour * muzzleLight.w * fall * vec3(1.0, 0.794, 0.299);
+}
+
+// The light of a bullet strike (issue #858, probe C): the same warm gold and the same steps as the shot's, with the strike's
+// own place and reach (BulletStrike.LightFall). Added after the fog like the shot's.
+vec3 strikeGlow(vec3 colour)
+{
+    float left = clamp(1.0 - distance(fragPosition, strikeLight.xyz) / strikeReach, 0.0, 1.0);
+    float fall = floor(left * left * 8.0 + 0.5) / 8.0;
+    return colour * strikeLight.w * fall * vec3(1.0, 0.794, 0.299);
 }
 
 void main()
@@ -97,6 +108,11 @@ void main()
             finalColor.rgb += muzzleGlow(surface * colDiffuse.rgb) * (1.0 - fog);
         }
 
+        if (strikeLight.w > 0.0)
+        {
+            finalColor.rgb += strikeGlow(surface * colDiffuse.rgb) * (1.0 - fog);
+        }
+
         return;
     }
 
@@ -119,6 +135,11 @@ void main()
     if (muzzleLight.w > 0.0)
     {
         color += muzzleGlow(surface * colDiffuse.rgb) * (1.0 - fog);
+    }
+
+    if (strikeLight.w > 0.0)
+    {
+        color += strikeGlow(surface * colDiffuse.rgb) * (1.0 - fog);
     }
 
     // 15-bit colour (Dithering.Quantize): one of 32 steps per channel; the threshold decides between two steps.

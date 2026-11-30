@@ -62,6 +62,9 @@ public static class EffectColours
         // The flash and smoke of a shot's muzzle blast, normal and consecrated (issue #853).
         .. MuzzleBlast.Colours.Select(colour => ($"muzzle blast {colour.Name}", colour.Ramp, colour.Colour)),
 
+        // The sparks, dust, splinters, flash and hole of a bullet strike in stone (issue #858).
+        .. BulletStrike.Colours.Select(colour => (colour.Name, colour.Ramp, colour.Colour)),
+
         // The frost of Grave Chill on the body and the floor (issue #775).
         ("frost rime", Cloth, FrostLook.Rime),
         ("frost cold", Cloth, FrostLook.Cold),
