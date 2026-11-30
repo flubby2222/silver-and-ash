@@ -183,14 +183,25 @@ public sealed class Ghoul : IEnemy
     /// What a shot hits (issue #433): the torso, a little in front of its feet, and the head in front of that - the
     /// shape of the model, not the round body it walks with (<see cref="BodySizes.Ghoul"/>).
     /// </summary>
-    public IReadOnlyList<CylinderBody> ShotBodies =>
-    [
-        new(Position + Facing * (BodySizes.Ghoul.TorsoForward * _body), BodySizes.Ghoul.TorsoRadius * _body, BodySizes.Ghoul.TorsoHeight * _body),
-        new(
-            Position + Facing * (BodySizes.Ghoul.HeadForward * _body) + new Vector3(0f, (BodySizes.Ghoul.HeadTop - BodySizes.Ghoul.HeadHeight) * _body, 0f),
-            BodySizes.Ghoul.HeadRadius * _body,
-            BodySizes.Ghoul.HeadHeight * _body),
-    ];
+    public IReadOnlyList<CylinderBody> ShotBodies => IsVariant ? [TorsoBody, HeadBody, HumpBody] : [TorsoBody, HeadBody];
+
+    private CylinderBody TorsoBody =>
+        new(Position + Facing * (BodySizes.Ghoul.TorsoForward * _body), BodySizes.Ghoul.TorsoRadius * _body, BodySizes.Ghoul.TorsoHeight * _body);
+
+    private CylinderBody HeadBody => new(
+        Position + Facing * (BodySizes.Ghoul.HeadForward * _body) + new Vector3(0f, (BodySizes.Ghoul.HeadTop - BodySizes.Ghoul.HeadHeight) * _body, 0f),
+        BodySizes.Ghoul.HeadRadius * _body,
+        BodySizes.Ghoul.HeadHeight * _body);
+
+    /// <summary>
+    /// The hump and the bone crest of the stronger ghoul's model (issue #851): they stand above its torso, so a shot from
+    /// the side at that height would pass through what is drawn. The head stays the highest shot body (the status marks
+    /// above enemies read the head from it).
+    /// </summary>
+    private CylinderBody HumpBody => new(
+        Position + Facing * (BodySizes.Ghoul.HumpForward * _body) + new Vector3(0f, BodySizes.Ghoul.TorsoHeight * _body, 0f),
+        BodySizes.Ghoul.HumpRadius * _body,
+        (BodySizes.Ghoul.HumpTop - BodySizes.Ghoul.TorsoHeight) * _body);
 
     /// <summary>
     /// The head: where it is drawn - pushed forward, high up, narrow (<see cref="BodySizes.Ghoul"/>). The rest, also

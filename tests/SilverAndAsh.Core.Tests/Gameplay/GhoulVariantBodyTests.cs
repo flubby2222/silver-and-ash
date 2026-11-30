@@ -117,6 +117,35 @@ public class GhoulVariantBodyTests
     }
 
     [Fact]
+    public void A_shot_at_the_variants_hump_hits_it_though_the_ordinary_ghoul_has_nothing_there()
+    {
+        var ordinary = new GameWorld(LevelParser.Parse(LongCorridor), 1, Balance.Default);
+        var variant = new GameWorld(LevelParser.Parse(LongCorridor), 1, AllVariants);
+        var middle = (BodySizes.Ghoul.TorsoHeight + BodySizes.Ghoul.HumpTop) / 2f;
+
+        // Between the top of the torso and the top of the hump, beside the crest (outside the head's width), as far above the ordinary torso as the hump stands.
+        ShootAt(ordinary, OnGhoul(ordinary.Ghouls[0], BodySizes.Ghoul.HumpForward, middle, 0.18f));
+        ShootAt(variant, OnGhoul(variant.Ghouls[0], BodySizes.Ghoul.HumpForward * Standard.BodyFactor, middle * Standard.BodyFactor, 0.18f * Standard.BodyFactor));
+
+        Assert.DoesNotContain(ordinary.Events, e => e is GhoulHit);
+        Assert.Contains(variant.Events, e => e is GhoulHit { Critical: false });
+    }
+
+    [Fact]
+    public void A_shot_above_the_variants_hump_misses_and_the_head_stays_its_highest_shot_body()
+    {
+        var variant = new GameWorld(LevelParser.Parse(LongCorridor), 1, AllVariants);
+        var ghoul = variant.Ghouls[0];
+
+        ShootAt(variant, OnGhoul(ghoul, BodySizes.Ghoul.HumpForward * Standard.BodyFactor, (BodySizes.Ghoul.HumpTop * Standard.BodyFactor) + 0.03f, 0f));
+
+        Assert.DoesNotContain(variant.Events, e => e is GhoulHit);
+        Assert.Equal(3, ghoul.ShotBodies.Count);
+        var highest = ghoul.ShotBodies.MaxBy(body => body.Position.Y + body.Height)!;
+        Assert.Equal(ghoul.ShotBodies[1], highest);
+    }
+
+    [Fact]
     public void The_head_zone_of_the_variant_sits_higher_and_further_forward_than_the_ordinary_ones()
     {
         var ordinary = new Ghoul(1, Vector3.Zero, Vector3.UnitX);

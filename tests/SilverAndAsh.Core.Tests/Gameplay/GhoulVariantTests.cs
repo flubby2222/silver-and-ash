@@ -307,7 +307,9 @@ public class GhoulVariantTests
         Assert.Equal(ordinary.Body.Height * Standard.BodyFactor, variant.Body.Height, 5);
         Assert.Equal(
             ordinary.ShotBodies.Select(body => (body.Radius * Standard.BodyFactor, body.Height * Standard.BodyFactor)),
-            variant.ShotBodies.Select(body => (body.Radius, body.Height)));
+            variant.ShotBodies.Take(ordinary.ShotBodies.Count).Select(body => (body.Radius, body.Height)));
+        // The hump and the crest of the stronger model are a third shot body, which the ordinary ghoul has no counterpart of.
+        Assert.Equal(ordinary.ShotBodies.Count + 1, variant.ShotBodies.Count);
     }
 
     // ---- The key ------------------------------------------------------------------------------------------------------
