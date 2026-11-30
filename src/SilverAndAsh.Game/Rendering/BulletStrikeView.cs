@@ -24,7 +24,7 @@ internal sealed class BulletStrikeView
     public (Vector3 Position, float Strength) Light() => _strikes.Light();
 
     /// <summary>Draws all strikes. Call between BeginMode3D and EndMode3D, with the level shader active.</summary>
-    public void Draw(LevelShader levelShader, Vector3 forward)
+    public void Draw(LevelShader levelShader, Vector3 eye, Vector3 forward)
     {
         ArgumentNullException.ThrowIfNull(levelShader);
         if (_strikes.Strikes.Count == 0)
@@ -60,7 +60,7 @@ internal sealed class BulletStrikeView
 
             for (var layer = 0; layer < 2; layer++)
             {
-                if (strike.FlashLayer(layer, corners) is { } shade)
+                if (strike.FlashLayer(layer, eye, corners) is { } shade)
                 {
                     DrawFlatPolygon(corners, ColourOf(shade));
                 }
@@ -77,7 +77,7 @@ internal sealed class BulletStrikeView
             0f, 0f, 0f, 1f);
         foreach (var strike in _strikes.Strikes)
         {
-            var count = strike.Squares(squares);
+            var count = strike.Squares(eye, squares);
             for (var index = 0; index < count; index++)
             {
                 var square = squares[index];

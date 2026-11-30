@@ -261,7 +261,7 @@ public sealed class BulletStrike
     /// Fills <paramref name="corners"/> (at least four) with the flat flash of <paramref name="layer"/> (0: wide, 1: core) in this
     /// tick, a rhombus lying on the surface, and returns its shade; null when this tick shows no such layer.
     /// </summary>
-    public StrikeShade? FlashLayer(int layer, Span<Vector3> corners)
+    public StrikeShade? FlashLayer(int layer, Vector3 eye, Span<Vector3> corners)
     {
         if (Tick < 0 || Tick >= Flash.Length || layer < 0 || layer >= Flash[Tick].Length)
         {
@@ -269,6 +269,9 @@ public sealed class BulletStrike
         }
 
         var (width, height, shade) = Flash[Tick][layer];
+        var reduction = FlashReduction(Vector3.Distance(eye, Point), width);
+        width *= reduction;
+        height *= reduction;
         var centre = Point + (Normal * FlashLift);
         corners[0] = centre - (Across * width);
         corners[1] = centre + (Up * height);
@@ -277,6 +280,25 @@ public sealed class BulletStrike
         return shade;
     }
 
+    /// <summary>
+    /// How much of its size the flash keeps when the eye is <paramref name="distance"/> metres from it (0 to 1): from close by
+    /// it is no wider than <see cref="MaxFlashShare"/> of that distance, so that a shot with the nose at the wall shows no
+    /// light-yellow area as big as the picture (at 0.35 m the plain flash was 670 pixels wide).
+    /// </summary>
+    public static float FlashReduction(float distance, float halfWidth) => halfWidth <= 0f ? 1f : MathF.Min(1f, distance * MaxFlashShare / halfWidth);
+
+    /// <summary>The widest half width of the flash as a share of the eye's distance (0.11: 38 pixels at 480 lines, as the probe's flash seen from 4 m has at most 19).</summary>
+    public const float MaxFlashShare = 0.11f;
+
+    /// <summary>
+    /// The side of a moving square seen from <paramref name="distance"/> metres: no bigger than <see cref="MaxSquareShare"/> of
+    /// that distance (12 pixels at 480 lines), so that the dust and the sparks of a shot from 0.35 m do not become blocks.
+    /// </summary>
+    public static float SquareSide(float size, float distance) => MathF.Min(size, distance * MaxSquareShare);
+
+    /// <summary>The biggest side of a moving square as a share of the eye's distance (0.035: about 12 pixels at 480 lines and a field of view of 70 degrees).</summary>
+    public const float MaxSquareShare = 0.035f;
+
     /// <summary>How far above the surface the flash lies, in metres (it must not sink into the stone).</summary>
     public const float FlashLift = 0.016f;
 
@@ -284,7 +306,7 @@ public sealed class BulletStrike
     /// Fills <paramref name="squares"/> (at least <see cref="ParticleCount"/> long) with the moving squares of this tick in the
     /// order they are painted, the later over the earlier: dust, splinters, sparks. Returns how many there are.
     /// </summary>
-    public int Squares(Span<StrikeSquare> squares)
+    public int Squares(Vector3 eye, Span<StrikeSquare> squares)
     {
         if (!IsActive)
         {
@@ -298,7 +320,7 @@ public sealed class BulletStrike
             {
                 if (particle.Kind == kind && particle.SquareAt(this, Tick) is { } square)
                 {
-                    squares[count++] = square;
+                    squares[count++] = square with { Size = SquareSide(square.Size, Vector3.Distance(eye, square.Centre)) };
                 }
             }
         }

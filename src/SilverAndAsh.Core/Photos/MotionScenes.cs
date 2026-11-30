@@ -110,6 +110,16 @@ public static class MotionScenes
                     },
                 };
             }),
+        new("strike-wall-close", "A shot from 0.35 m straight at the wall: the spark strike and the hole (issue #858).",
+            studio => StrikeShot(studio, quarterTurns: 1f, pitch: 0f, walkFirst: true, strafe: false), FrameEvery: 1),
+        new("strike-oblique", "A shot at the side wall at an angle of 45 degrees from the middle of the hall: the strike lies on the wall, not in the air (issue #858).",
+            studio => StrikeShot(studio, quarterTurns: 0.5f, pitch: 0f, walkFirst: false, strafe: false), FrameEvery: 1),
+        new("strike-corner", "A shot into the corner of the front wall and the side wall, 0.06 m from the corner (issue #858).",
+            studio => StrikeShot(studio, quarterTurns: 0.45f, pitch: 0f, walkFirst: true, strafe: true, walkTicks: 110), FrameEvery: 1),
+        new("strike-floor", "A shot down at the floor at 45 degrees (issue #858).",
+            studio => StrikeShot(studio, quarterTurns: 0f, pitch: 0.5f, walkFirst: false, strafe: false), FrameEvery: 1),
+        new("strike-ceiling", "A shot up at the ceiling at 45 degrees (issue #858).",
+            studio => StrikeShot(studio, quarterTurns: 0f, pitch: -0.5f, walkFirst: false, strafe: false), FrameEvery: 1),
         new("pistol-reload", "The pistol reloaded (R) with one round gone, from the key to the full magazine.",
             studio =>
             {
@@ -248,6 +258,40 @@ public static class MotionScenes
 
     // One shot fired and the half second after it gone by before the clip begins: the magazine has room for a round,
     // so R reloads, and the pistol stands still again. The game never sees this shot - it happened before the scene.
+    // One shot at stone for the strike clips (issue #858): the view is turned and pitched first (fractions of a quarter turn;
+    // positive pitch looks down), the player may walk to the front wall and sidestep into the corner so that the body stops
+    // 0.35 m from the stone, and then fires once.
+    private static PhotoSetup StrikeShot(PhotoStudio studio, float quarterTurns, float pitch, bool walkFirst, bool strafe, int walkTicks = 130)
+    {
+        var world = studio.Arena('D', 10);
+        const int turnTicks = 10;
+        var walkEnd = walkFirst ? turnTicks + walkTicks : turnTicks;
+        var strafeEnd = strafe ? walkEnd + walkTicks : walkEnd;
+        var shotTick = strafeEnd + 20;
+        var turnFirst = quarterTurns >= 0.99f;   // straight at the side wall: turn before walking, as in the smoke clip
+        return new PhotoSetup(world)
+        {
+            Ticks = shotTick + 50,
+            Input = tick =>
+            {
+                // A quarter turn comes before the walk when the wall is the side wall; the corner clip walks first, then turns.
+                var turnAt = turnFirst || !walkFirst ? 1 : strafeEnd + 1;
+                if (tick >= turnAt && tick < turnAt + turnTicks)
+                {
+                    world.Player.Look(PlayerInput.None with { Look = new Vector2(QuarterTurnPixels * quarterTurns / turnTicks, QuarterTurnPixels * pitch / turnTicks) });
+                }
+
+                var walking = tick > (turnFirst ? turnTicks : 0) && tick <= walkEnd && walkFirst;
+                var sidestep = strafe && tick > walkEnd && tick <= strafeEnd;
+                return PlayerInput.None with
+                {
+                    Shoot = tick == shotTick,
+                    Move = walking ? Vector2.UnitY : (sidestep ? Vector2.UnitX : Vector2.Zero),
+                };
+            },
+        };
+    }
+
     private static GameWorld OneRoundFired(GameWorld world)
     {
         world.Tick(PlayerInput.None with { Shoot = true });
