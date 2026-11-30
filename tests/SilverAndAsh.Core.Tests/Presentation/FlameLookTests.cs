@@ -72,10 +72,30 @@ public class FlameLookTests
     }
 
     [Fact]
-    public void The_fire_of_the_balance_file_lasts_two_seconds_as_the_issue_asks()
+    public void The_clip_ghoul_burn_2s_covers_the_whole_fire_of_the_balance_file_and_ends_with_it()
     {
-        // The picture sequence over the whole effect (issue #889) is 120 ticks; this keeps the claim in the PR honest.
-        Assert.Equal(120, CleansingFlame.DurationTicks(Values));
+        // The picture sequence over the whole effect (issue #889): the length of the clip follows the duration of the
+        // balance file (no fixed number); the flames stand on every tick of the fire and are gone in the clip's last tick.
+        var studio = new SilverAndAsh.Core.Photos.PhotoStudio(
+            RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")), Balance.Default);
+        var setup = SilverAndAsh.Core.Photos.MotionScenes.Find("ghoul-burn-2s")!.Build(studio);
+        var fire = CleansingFlame.DurationTicks(Values);
+        Assert.True(setup.Ticks > fire, "The clip must run past the end of the fire.");
+
+        var world = setup.World;
+        var withFlames = 0;
+        for (var tick = 0; tick < setup.Ticks; tick++)
+        {
+            if (EnemyStatusReadout.Of(world).Any(readout => readout.FlameSpots.Count > 0))
+            {
+                withFlames++;
+            }
+
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.Equal(fire, withFlames);
+        Assert.Empty(EnemyStatusReadout.Of(world));
     }
 
     [Fact]
