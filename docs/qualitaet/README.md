@@ -66,6 +66,10 @@ Zu jeder QC-Runde (Ende eines Meilensteins) liest eine **frische Sitzung** `Silv
 - **Form:** höchstens zehn Befunde, wichtigste zuerst, jeder mit Datei:Zeile, einem Satz Beleg und Einstufung (Fehler, Risiko für Coop, Aufräumen); dazu der Stand der früheren Befunde und was unauffällig war.
 - **Grenzen:** Die Sitzung ändert keinen Code und legt keine Issues an, sie schlägt nur welche vor. Was nicht am Code nachgeprüft ist, steht nicht im Bericht. Sie ist wie der CRAP-Bericht keine Schranke für einzelne PRs.
 
+## Abnahme-Protokoll vor dem Release
+
+Vor jedem Release führt die Leitung `powershell -ExecutionPolicy Bypass -File toolsbnahmen-pruefen.ps1` aus; es listet die Urteile des Menschen aus [docs/design/abnahmen.md](../design/abnahmen.md), die noch nicht eingebaut oder ungeklärt sind, und bricht bei Zeilen ohne Quelle oder ohne Eintrag in „Eingebaut in“ ab. Es ist keine Schranke für einzelne PRs.
+
 ## Berichte
 
 | Datum | CRAP-Bericht | Architektur-Durchsicht |
