@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Numerics;
 
 namespace SilverAndAsh.Core.Presentation;
@@ -122,6 +123,16 @@ public static class MuzzleBlast
         ("consecrated fresh smoke dark", EffectColours.Cloth, (126, 145, 178)),
         ("consecrated fresh smoke light", EffectColours.Iron, (163, 175, 187)),
     ];
+
+    /// <summary>
+    /// The weapons whose shot makes a muzzle blast with smoke and light (issues #853, #878): the pistol and the two long
+    /// weapons. The same blast, as the player decided (a scaled pistol flash for the long weapons was turned down).
+    /// </summary>
+    private static readonly FrozenSet<Gameplay.WeaponKind> BlastWeapons =
+        new[] { Gameplay.WeaponKind.Pistol, Gameplay.WeaponKind.Rifle, Gameplay.WeaponKind.Blunderbuss }.ToFrozenSet();
+
+    /// <summary>Whether a shot of <paramref name="weapon"/> makes the muzzle blast.</summary>
+    public static bool Has(Gameplay.WeaponKind weapon) => BlastWeapons.Contains(weapon);
 
     /// <summary>
     /// The palette colour of <paramref name="shade"/>. The consecrated shot keeps its own, pale cold colour in flash and

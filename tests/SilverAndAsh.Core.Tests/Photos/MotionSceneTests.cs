@@ -69,6 +69,7 @@ public class MotionSceneTests
     {
         string[] wanted = ["blade-charge", "blade-quick", "pistol-shot", "pistol-shot-consecrated", "pistol-shot-walk", "pistol-shot-turn", "pistol-shot-wall", "strike-wall-close", "strike-oblique", "strike-corner", "strike-floor", "strike-ceiling", "pistol-reload", "door-normal-opening", "door-boss-opening",
             "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol", "rifle-rest-walk", "blunderbuss-rest-walk",
+            "rifle-shot", "blunderbuss-shot", "rifle-shot-consecrated", "blunderbuss-shot-consecrated", // issue #878
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
             "loot-shimmer-near", "loot-shimmer-far",
@@ -96,6 +97,25 @@ public class MotionSceneTests
         Assert.Equal(kind, player.Ranged.Kind);
         Assert.True((player.Position - start).Length() > 1f, "The player walks on.");
         Assert.Equal(MathF.PI / 2f, MathF.Abs(MathF.IEEERemainder(player.View.YawRadians - yaw, 2f * MathF.PI)), 0.02f);
+    }
+
+    [Theory]
+    [InlineData("rifle-shot", WeaponKind.Rifle, false)]
+    [InlineData("blunderbuss-shot", WeaponKind.Blunderbuss, false)]
+    [InlineData("rifle-shot-consecrated", WeaponKind.Rifle, true)]
+    [InlineData("blunderbuss-shot-consecrated", WeaponKind.Blunderbuss, true)]
+    public void The_shot_clips_fire_one_shot_of_their_weapon_holy_or_not(string name, WeaponKind kind, bool consecrated)
+    {
+        // Issue #878: the clip shows one shot of the weapon in hand; the consecrated ones fire a holy shot.
+        var setup = Scene(name).Build(Studio());
+        var shots = new List<ShotFired>();
+
+        setup.Film(2, _ => { }, afterTick: () => shots.AddRange(setup.World.Events.OfType<ShotFired>()));
+
+        Assert.Equal(kind, setup.World.Player.Ranged.Kind);
+        var shot = Assert.Single(shots);
+        Assert.Equal(kind, shot.Weapon);
+        Assert.Equal(consecrated, shot.Consecrated);
     }
 
     [Fact]

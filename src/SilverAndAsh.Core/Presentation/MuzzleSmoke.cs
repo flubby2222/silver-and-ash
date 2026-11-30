@@ -104,12 +104,12 @@ public sealed class MuzzleSmoke
     /// z forward, in metres, as the picture shows it), <paramref name="alongOnScreen"/> the barrel's direction on the screen
     /// (x right, y up, a unit vector). <paramref name="scale"/> shrinks the whole cloud towards the eyes (the weapon view's
     /// <c>ShrinkTowardsEye</c>), so that a cloud made with the player's nose at a wall still stands in front of it. Shots of
-    /// other weapons leave none.
+    /// weapons without a blast (<see cref="MuzzleBlast.Has"/>) leave none.
     /// </summary>
     public void Fire(ShotFired shot, Vector3 muzzleInView, Vector2 alongOnScreen, float scale = 1f)
     {
         ArgumentNullException.ThrowIfNull(shot);
-        if (shot.Weapon != WeaponKind.Pistol)
+        if (!MuzzleBlast.Has(shot.Weapon))
         {
             return;
         }

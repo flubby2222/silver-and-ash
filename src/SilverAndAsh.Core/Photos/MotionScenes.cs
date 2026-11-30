@@ -69,6 +69,14 @@ public static class MotionScenes
             studio => LongWeaponRestWalk(studio, WeaponKind.Rifle, 1)),
         new("blunderbuss-rest-walk", "The blunderbuss chosen and held at rest while walking forward and turning a quarter to the right: the bob and the sway on the long weapon (issue #859).",
             studio => LongWeaponRestWalk(studio, WeaponKind.Blunderbuss, 2)),
+        new("rifle-shot", "One rifle shot: the kick of 12 ticks, the muzzle blast and smoke, and the rifle at rest again (issue #878).",
+            studio => LongWeaponShot(studio, WeaponKind.Rifle, 1, false)),
+        new("blunderbuss-shot", "One blunderbuss shot: the kick of 30 ticks swinging a little past rest, the muzzle blast and smoke (issue #878).",
+            studio => LongWeaponShot(studio, WeaponKind.Blunderbuss, 2, false)),
+        new("rifle-shot-consecrated", "One rifle shot while consecrated: the pale shimmer of the rifle and the blast in its cold colours (issue #878).",
+            studio => LongWeaponShot(studio, WeaponKind.Rifle, 1, true)),
+        new("blunderbuss-shot-consecrated", "One blunderbuss shot while consecrated: the pale shimmer of the blunderbuss and the blast in its cold colours (issue #878).",
+            studio => LongWeaponShot(studio, WeaponKind.Blunderbuss, 2, true)),
         new("pistol-shot-turn", "A pistol shot, then a sidestep and a quarter turn to the right over thirty ticks: the smoke stays where it was left.",
             studio =>
             {
@@ -258,6 +266,25 @@ public static class MotionScenes
     {
         world.Player.Consecrate(60f);
         return world;
+    }
+
+    // A long weapon chosen, ready for a moment and fired once (issue #878); consecrated for a minute if asked, so the shot is
+    // a holy one and the weapon shimmers.
+    private static PhotoSetup LongWeaponShot(PhotoStudio studio, WeaponKind kind, int slot, bool consecrated)
+    {
+        var world = studio.Arena('D', 10);
+        world.Player.Equip(slot, kind);
+        world.Tick(PlayerInput.None with { SelectSlot = slot });
+        if (consecrated)
+        {
+            Consecrated(world);
+        }
+
+        return new PhotoSetup(world)
+        {
+            Ticks = Rest + 60,
+            Input = tick => PlayerInput.None with { Shoot = tick == Rest },
+        };
     }
 
     // A long weapon chosen and left at rest while the player walks forward and turns a quarter to the right over sixty ticks

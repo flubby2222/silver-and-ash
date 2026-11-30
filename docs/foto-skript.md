@@ -220,6 +220,10 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `rifle-reload-to-pistol` | Büchse gewählt (2) und geschossen, Nachladen (R), nach der Hälfte die Pistole (1): sie darf die Nachladehaltung nicht zeigen |
 | `rifle-rest-walk` | Gewehr gewählt und in Ruhe gehalten, 60 Ticks vorwärts gehen und dabei eine Vierteldrehung nach rechts: Wippen und Nachziehen der langen Waffe (#859) |
 | `blunderbuss-rest-walk` | dasselbe mit der Donnerbüchse (#859) |
+| `rifle-shot` | ein Schuss mit dem Gewehr: Rückstoß (12 Ticks), Mündungsblitz, Rauch und Licht, dann wieder in Ruhe (#878) |
+| `blunderbuss-shot` | ein Schuss mit der Donnerbüchse: Rückstoß (30 Ticks, schwingt kurz über die Ruhelage), Mündungsblitz, Rauch und Licht (#878) |
+| `rifle-shot-consecrated` | dasselbe mit geweihter Munition: die Waffe schimmert bleich, der Blitz in den kalten Farben (#878) |
+| `blunderbuss-shot-consecrated` | dasselbe mit der Donnerbüchse (#878) |
 | `door-normal-opening` | eine hölzerne Doppeltür aus 6 m von vorn, geöffnet (F): der ganze Schwung, bis sie offen steht |
 | `door-boss-opening` | dasselbe mit dem Bosstor |
 | `stairs-rising` | die Wendeltreppe im Bossraum nach Gorms Tod aus 6 m: der ganze Aufstieg aus dem Boden, bis sie steht und ihre Lampe leuchtet |
