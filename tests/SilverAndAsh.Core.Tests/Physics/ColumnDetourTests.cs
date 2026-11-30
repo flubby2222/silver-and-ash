@@ -116,10 +116,55 @@ public class ColumnDetourTests
         var from = new Vector3(0f, 0f, 0f);
         var to = new Vector3(1e-5f, 0f, 0f);
 
+        // Preconditions, so that this test turns red instead of testing nothing if the epsilon ever changes.
+        Assert.Equal(1e-5f, Epsilon());
+        Assert.Equal(Epsilon(), new Vector2(to.X - from.X, to.Z - from.Z).Length());
+
         var around = ColumnDetour.Around(level, from, to, Body);
 
         Assert.True(around.Z < 0f, "heads across the radius (clockwise side) instead of returning the target");
     }
+
+    [Fact]
+    public void A_column_exactly_one_epsilon_away_does_not_give_the_direction()
+    {
+        // The middle is exactly Epsilon away, which is too close to give a direction: the way itself is the direction.
+        var level = ColumnCollisionTests.Open(9, 9).WithColumns([new Column(Epsilon(), 0f)]);
+        Assert.Equal(Epsilon(), new Vector2(Epsilon(), 0f).Length());
+
+        var around = ColumnDetour.Around(level, new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 1f), Body);
+
+        // The way (1, 1) is rotated a quarter turn, as long as the way (1.41 m): the point (-1, 1). The mutant would take
+        // the direction to the middle (1, 0) instead and end at (0, 1.41).
+        Assert.Equal(-1f, around.X, 0.01f);
+        Assert.Equal(1f, around.Z, 0.01f);
+    }
+
+    [Fact]
+    public void A_column_beside_the_start_does_not_hide_the_column_ahead()
+    {
+        // Column A stands exactly abreast of the start (not ahead); column B is 3 m ahead, on the line. The way goes
+        // round B and does not run through its widened circle (a column abreast must never count as the nearest ahead).
+        var level = ColumnCollisionTests.Open(9, 9).WithColumns([new Column(9f, 9f), new Column(12f, 9.5f)]);
+        var from = new Vector3(9f, 0f, 9.5f);
+        var to = new Vector3(17f, 0f, 9.5f);
+
+        var around = ColumnDetour.Around(level, from, to, Body);
+
+        var start = new Vector2(from.X, from.Z);
+        var heading = Vector2.Normalize(new Vector2(around.X, around.Z) - start);
+        var ahead = new Vector2(12f, 9.5f);
+        var toAhead = ahead - start;
+        var miss = MathF.Abs((heading.X * toAhead.Y) - (heading.Y * toAhead.X));
+
+        Assert.NotEqual(to, around);
+        Assert.True(miss >= Reach - 0.001f, $"passes {miss} m from the column ahead, needs {Reach}");
+        Assert.Equal(8f, (new Vector2(around.X, around.Z) - start).Length(), 0.001f);
+    }
+
+    // Epsilon is private to ColumnDetour: read it here so the tests above notice a change.
+    private static float Epsilon() =>
+        (float)typeof(ColumnDetour).GetField("Epsilon", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetRawConstantValue()!;
 
     [Fact]
     public void Inside_the_circle_off_the_line_it_heads_across_the_radius_from_the_column_middle()
@@ -188,6 +233,8 @@ public class ColumnDetourTests
     [Fact]
     public void Of_two_columns_equally_far_ahead_it_goes_round_the_first_in_the_list()
     {
+        // A tie rule only (the first in the list wins, so the result is deterministic), not a wanted route: this
+        // detour even leads towards the second column.
         var level = ColumnCollisionTests.Open(9, 9).WithColumns([new Column(Middle.X, Middle.Z + 0.3f), new Column(Middle.X, Middle.Z - 0.3f)]);
         var around = ColumnDetour.Around(level, new Vector3(Middle.X - 4f, 0f, Middle.Z), new Vector3(Middle.X + 4f, 0f, Middle.Z), Body);
 
