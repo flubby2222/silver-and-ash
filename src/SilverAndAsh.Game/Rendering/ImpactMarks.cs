@@ -6,7 +6,8 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// Bullet impacts on walls, floor and ceiling: a short bright spark, then a dark mark that disappears after a while. The
+/// Marks of the stake and the throwing knife on walls, floor and ceiling (a bullet's strike is BulletStrikeView's, issue #858):
+/// a short bright spark, then a dark mark that disappears after a while. The
 /// stake crossbow's shot (issue #793) leaves a mark of its own: a bigger crack and the stake's end sticking out of the stone,
 /// which stays longer.
 /// Pure presentation - Core only reports where the shot hit (<see cref="BulletImpact"/>).
@@ -33,7 +34,8 @@ internal sealed class ImpactMarks
 
     public void OnEvent(GameEvent gameEvent)
     {
-        if (gameEvent is BulletImpact impact)
+        // A bullet's strike is drawn by BulletStrikeView (issue #858); only the stake and the knife keep their mark here.
+        if (gameEvent is BulletImpact impact && !BulletStrikes.Makes(impact.Weapon))
         {
             if (_marks.Count == MaxMarks)
             {

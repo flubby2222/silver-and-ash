@@ -7,6 +7,9 @@
   // Seconds between dying and the level starting again.
   "restartDelay": 2,
 
+  // Seconds between the victory over the boss and the end screen.
+  "victoryDelay": 2,
+
   "player": {
     "maxHealth": 100,
     "maxSpeed": 6,                      // m/s walking
