@@ -17,6 +17,8 @@ namespace SilverAndAsh.Core.Gameplay;
 public sealed class GameWorld
 {
     private readonly int _restartTicks;
+    private readonly int _victoryTicks;
+    private int _ticksSinceVictory;
     private readonly List<GameEvent> _events = [];
     private readonly Random _random;
     private readonly Random _lootRandom;
@@ -97,6 +99,7 @@ public sealed class GameWorld
         LevelAsBuilt = WithUnbrokenWalls();
         Seed = seed;
         _restartTicks = SimulationClock.SecondsToTicks(Balance.RestartDelay);
+        _victoryTicks = SimulationClock.SecondsToTicks(Balance.VictoryDelay);
         DamageRules = DamageRules.Standard(Balance);
 
         // Online co-op rule 3: all chance comes from the seed. Loot (silver) has a generator of its own, so the
@@ -624,6 +627,12 @@ public sealed class GameWorld
 
     /// <summary>True when every player is dead and the restart delay has passed: time to start the level again.</summary>
     public bool ShouldRestart => _ticksAllPlayersDead >= _restartTicks;
+
+    /// <summary>
+    /// True once the victory is won and the victory delay has passed: time for the end screen (issue #869). Counted in
+    /// ticks of the world, so every machine of a co-op game sees it at the same moment. Never true without a victory.
+    /// </summary>
+    public bool ShouldShowVictory => IsWon && _ticksSinceVictory >= _victoryTicks;
 
     /// <summary>The start value of this world's random numbers.</summary>
     public int Seed { get; }
@@ -2109,5 +2118,15 @@ public sealed class GameWorld
         }
 
         _ticksAllPlayersDead = Players.All(player => player.IsDead) ? _ticksAllPlayersDead + 1 : 0;
+        CountTicksSinceVictory();
+    }
+
+    /// <summary>Counts the ticks since the victory (the tick of the victory itself is the first); stands still before it.</summary>
+    private void CountTicksSinceVictory()
+    {
+        if (IsWon)
+        {
+            _ticksSinceVictory++;
+        }
     }
 }

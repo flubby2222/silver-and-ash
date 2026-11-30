@@ -21,7 +21,7 @@ public class RunTests
     private static List<(int X, int Z)> Rows(int from, int to) =>
         Enumerable.Range(from, to - from + 1).SelectMany(z => new[] { (1, z), (2, z), (3, z) }).ToList();
 
-    private static GameWorld World(RoomKind middle, bool withGhoul = true)
+    private static GameWorld World(RoomKind middle, bool withGhoul = true, Balance? balance = null)
     {
         PlacedRoom[] rooms =
         [
@@ -30,7 +30,7 @@ public class RunTests
             new(2, RoomKind.Corridor, "corridor", 0, 7, 5, 2, 2, Rows(7, 8), [], []),
         ];
         LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South)];
-        return new GameWorld(LevelParser.Parse(withGhoul ? Map : Map.Replace('G', '.')), 1, Balance.Default, doors, rooms);
+        return new GameWorld(LevelParser.Parse(withGhoul ? Map : Map.Replace('G', '.')), 1, balance ?? Balance.Default, doors, rooms);
     }
 
     private static List<GameEvent> EnterMiddleRoom(GameWorld world)
@@ -224,6 +224,55 @@ public class RunTests
 
         Assert.False(world.IsLost);
         Assert.DoesNotContain(events, e => e is RunLost);
+    }
+
+    [Fact]
+    public void The_victory_screen_comes_when_the_victory_delay_in_ticks_has_passed()
+    {
+        // Issue #869. The tick of the victory itself is the first one counted.
+        var world = World(RoomKind.Boss, withGhoul: false);
+        EnterMiddleRoom(world);
+        var delayTicks = SimulationClock.SecondsToTicks(Balance.Default.VictoryDelay);
+        Assert.True(delayTicks > 2, "The delay is too short for this test to say anything.");
+
+        ClimbStairs(world);
+        Assert.True(world.IsWon);
+        for (var tick = 1; tick < delayTicks - 1; tick++)
+        {
+            Assert.False(world.ShouldShowVictory, $"The victory screen came after only {tick} ticks.");
+            Run(world, PlayerInput.None, 1);
+        }
+
+        Assert.False(world.ShouldShowVictory, "The victory screen came one tick too early.");
+        Run(world, PlayerInput.None, 1);
+        Assert.True(world.ShouldShowVictory);
+        Run(world, PlayerInput.None, 5);
+        Assert.True(world.ShouldShowVictory, "The victory screen went away again.");
+    }
+
+    [Fact]
+    public void The_victory_delay_comes_from_the_balance()
+    {
+        var world = World(RoomKind.Boss, withGhoul: false, Balance.Default with { VictoryDelay = 0.5f });
+        EnterMiddleRoom(world);
+
+        ClimbStairs(world);
+        Run(world, PlayerInput.None, SimulationClock.SecondsToTicks(0.5f) - 2);
+        Assert.False(world.ShouldShowVictory);
+        Run(world, PlayerInput.None, 1);
+        Assert.True(world.ShouldShowVictory);
+    }
+
+    [Fact]
+    public void Without_a_victory_the_victory_screen_never_comes()
+    {
+        var world = World(RoomKind.Boss, withGhoul: false);
+        EnterMiddleRoom(world);
+
+        Run(world, PlayerInput.None, SimulationClock.SecondsToTicks(Balance.Default.VictoryDelay) * 3);
+
+        Assert.False(world.IsWon);
+        Assert.False(world.ShouldShowVictory);
     }
 
     [Fact]

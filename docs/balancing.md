@@ -17,6 +17,7 @@ Zum **Ausprobieren** die Kopie neben dem Spiel ändern. Ein Wert, der **bleiben*
 ```jsonc
 {
   "restartDelay": 2,          // Sekunden bis zum Neustart nach dem Tod
+  "victoryDelay": 2,          // Sekunden vom Sieg über den Boss bis zum Siegbildschirm
   "player": { "maxHealth": 100, "maxSpeed": 6, ... },
   "blade":  { "damage": 40, "cooldown": 0.4, ... },
   "pistol": { ... },
