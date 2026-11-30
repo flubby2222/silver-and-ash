@@ -109,7 +109,11 @@ public class WeaponLootTests
     public void A_lying_long_weapon_has_its_length_and_stays_clear_of_the_floor_at_every_tick(WeaponKind kind, float length)
     {
         var piece = Lying(kind);
-        var longest = piece.Max(a => piece.Max(b => Vector3.Distance(a, b)));
+        // The length is the longest side of the box round the laid piece before its tip is lifted (a bulky gun's
+        // corners are not on its axis, so the distance of the farthest two is longer).
+        var upright = piece.Select(corner => Vector3.Transform(corner, Matrix4x4.CreateRotationZ(-WeaponPicture.TiltDegrees * MathF.PI / 180f))).ToList();
+        var size = upright.Aggregate(Vector3.Max) - upright.Aggregate(Vector3.Min);
+        var longest = MathF.Max(size.X, MathF.Max(size.Y, size.Z));
         var lowestEver = float.PositiveInfinity;
         foreach (var id in (int[])[0, 1, 7, 12])
         {
