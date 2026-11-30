@@ -45,12 +45,13 @@ public class LongWeaponPoseTests
     }
 
     [Fact]
-    public void The_rifle_is_held_21_millimetres_further_back_than_posture_a1_of_the_probe()
+    public void The_rifle_is_held_30_millimetres_further_back_than_posture_a1_of_the_probe()
     {
         // Issue #859: the probe's posture a1 (grip z 0.125) reached 0.3034 m in a real course of play (review of PR 880); 6 mm
-        // back was not enough, 21 mm keeps the worst case below the reach (LongWeaponRealMotionTests). The test follows the
-        // design value, it does not loosen the reach.
-        Assert.Equal(0.125f - 0.021f, LongWeaponPose.Hold(WeaponKind.Rifle)!.Grip.Z, 1e-6f);
+        // back was not enough, 21 mm kept the courses then below the reach. Issue #881: with a jerk of the mouse that brings
+        // the trailing hands to their cap (review of PR 883) 21 mm reached 0.3028 m; 30 mm keeps the worst case below the reach
+        // (LongWeaponRealMotionTests, FirstPersonReachTests). The test follows the design value, it does not loosen the reach.
+        Assert.Equal(0.125f - 0.030f, LongWeaponPose.Hold(WeaponKind.Rifle)!.Grip.Z, 1e-6f);
     }
 
     [Fact]

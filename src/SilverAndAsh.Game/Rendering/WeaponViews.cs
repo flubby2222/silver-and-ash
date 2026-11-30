@@ -53,7 +53,7 @@ internal interface IWeaponView
 /// were.
 /// </para>
 /// </summary>
-internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shader = null) : IWeaponView
+internal sealed class WeaponView(int playerId, WeaponModels? models = null, LevelShader? shader = null) : IWeaponView
 {
     private const float FlashSeconds = 0.06f;
 
@@ -69,7 +69,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private static readonly Vector3 BladeHand = new(-0.11f, -0.095f, 0.19f);
     private static readonly Vector3 PistolHand = new(0.095f, -0.08f, 0.18f);
 
-    private readonly HandsMotion _hands = new();   // the soft movements and the weapons' clocks (Core, issue #881)
+    private readonly HandsMotion _hands = new(playerId);   // the soft movements and the weapons' clocks (Core, issue #881)
     private float _flash;           // 1 = bright, fading to 0
     private bool _holyFlash;        // the last shot was consecrated: white-blue flash
     private readonly MuzzleBlastClock _blast = new();   // the pistol's flash, smoke and light (issue #853)
@@ -98,7 +98,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     public void OnEvent(GameEvent gameEvent)
     {
         _hands.OnEvent(gameEvent);
-        if (gameEvent is ShotFired shot)
+        if (gameEvent is ShotFired shot && shot.PlayerId == _hands.PlayerId)
         {
             _flash = 1f;
             _holyFlash = shot.Consecrated;

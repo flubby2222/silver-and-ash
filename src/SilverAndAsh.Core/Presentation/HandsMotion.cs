@@ -24,7 +24,10 @@ public sealed class HandsMotion
     // Sway: how far the hands trail behind per radian of turning, the most they trail, and how quickly they catch up
     // (per second - higher = stiffer). Also how far they lean against walking sideways or forward, per m/s.
     private const float TurnSwayPerRadian = 0.05f;
-    private const float MaxTurnSway = 0.025f;
+
+    /// <summary>The most the hands trail behind when looking around (metres), however fast the view turns.</summary>
+    public const float MaxTurnSway = 0.025f;
+
     private const float SwayCatchUp = WeaponPose.WindUpCatchUp;
     private const float WalkSwayPerSpeed = 0.0016f;
 
@@ -43,6 +46,12 @@ public sealed class HandsMotion
     private float _dip;             // landing dip of the eyes, followed softly
     private float? _lastYaw;
     private float? _lastPitch;
+
+    /// <summary>The hands of player <paramref name="playerId"/>; the events of other players are ignored (ADR 0003).</summary>
+    public HandsMotion(int playerId) => PlayerId = playerId;
+
+    /// <summary>The player whose hands these are.</summary>
+    public int PlayerId { get; }
 
     /// <summary>The swing of the melee weapon: 0 = the swing starts, 1 = finished.</summary>
     public float Swing { get; private set; } = 1f;
@@ -86,6 +95,12 @@ public sealed class HandsMotion
     /// <summary>The kick of the long weapon in the hand (see <see cref="LongWeaponRecoilClock.Amount"/>).</summary>
     public float LongKick => _longRecoil.Amount(Ranged);
 
+    /// <summary>How far the hands trail behind the turning view (metres), as of the last <see cref="Step"/>.</summary>
+    public float TurnSway => _turnSway.Length();
+
+    /// <summary>True if the view turned so fast in the last <see cref="Step"/> that the trailing reached <see cref="MaxTurnSway"/>.</summary>
+    public bool TurnSwayCapped { get; private set; }
+
     /// <summary>The trembling of a fully charged melee weapon (metres to the side), 0 otherwise.</summary>
     public float Tremble => FullyCharged ? MathF.Sin(Time * 45f) * 0.0012f : 0f;
 
@@ -115,20 +130,20 @@ public sealed class HandsMotion
     /// <summary>The movements of the whip's loop at rest: as <see cref="ModelMotion"/>, shrunk a little more (<see cref="WhipPose.LoopNearer"/>).</summary>
     public static Matrix4x4 LoopMotion(Matrix4x4 soft) => soft * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye * WhipPose.LoopNearer);
 
-    /// <summary>Reacts to something that happened in the simulation: a swing, a finished reload, a shot.</summary>
+    /// <summary>Reacts to something this player did in the simulation: a swing, a finished reload, a shot.</summary>
     public void OnEvent(GameEvent gameEvent)
     {
         switch (gameEvent)
         {
-            case MeleeSwung:
+            case MeleeSwung swung when swung.PlayerId == PlayerId:
                 Swing = 0f;
                 Whirl = 0f;
                 break;
-            case ReloadFinished:
+            case ReloadFinished finished when finished.PlayerId == PlayerId:
                 // The reload ran to its end: the click was the last of it, nothing to fade out.
                 _reload.Reset();
                 break;
-            case ShotFired shot:
+            case ShotFired shot when shot.PlayerId == PlayerId:
                 _recoil = 0f;
                 _longRecoil.Fire(shot.Weapon);
                 _knifeThrow.Released(shot.Weapon);
@@ -176,6 +191,7 @@ public sealed class HandsMotion
         // Turning: the hands lag behind the view and then glide back to their place.
         var yaw = player.View.YawRadians;
         var pitch = player.View.PitchRadians;
+        TurnSwayCapped = false;
         if (_lastYaw is { } lastYaw && _lastPitch is { } lastPitch)
         {
             var turned = new Vector2(
@@ -185,6 +201,7 @@ public sealed class HandsMotion
             if (_turnSway.Length() > MaxTurnSway)
             {
                 _turnSway = Vector2.Normalize(_turnSway) * MaxTurnSway;
+                TurnSwayCapped = true;
             }
         }
 

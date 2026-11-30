@@ -42,7 +42,7 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
         foreach (var course in RealCourses.All())
         {
             var world = WorldWith(kind);
-            var worst = Drive(kind, course.Name, world, course.Input(world), RealCourses.Ticks);
+            var worst = Drive(kind, course.Name, world, course.Input(world), course.Length);
             if (worst >= WeaponPose.Reach)
             {
                 tooFar.Add($"{course.Name}: {worst:0.0000} m");
@@ -67,7 +67,7 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
                 var world = WorldWith(kind);
                 var walk = course.Input(world);
                 var shots = 0;
-                var worst = Drive(kind, $"{course.Name}, shot at {shotTick}", world, tick => walk(tick) with { Shoot = tick == shotTick }, RealCourses.Ticks, () => shots++);
+                var worst = Drive(kind, $"{course.Name}, shot at {shotTick}", world, tick => walk(tick) with { Shoot = tick == shotTick }, course.Length, () => shots++);
                 Assert.True(shots == 1, $"{kind}, {course.Name}, shot at {shotTick}: {shots} shots were fired, expected 1.");
                 if (worst >= WeaponPose.Reach)
                 {
@@ -91,7 +91,7 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
 
     private float Drive(WeaponKind kind, string name, GameWorld world, Func<int, PlayerInput> input, int ticks, Action? onShot = null)
     {
-        var hands = new HandsMotion();
+        var hands = new HandsMotion(world.Player.Id);
         var worst = 0f;
         var worstTick = 0;
         for (var tick = 0; tick < ticks; tick++)

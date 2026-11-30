@@ -120,15 +120,16 @@ public static class WeaponPose
     /// The model files of a melee weapon held like the blade - its pose, swing and sleeve (issue #403): one entry per
     /// weapon. The club and the hunter's axe are held in the club's sleeve and bent at the grip (<see cref="ClubBend"/>,
     /// issue #776: the probes of issue #201 hold the axe like that). The whip as well, with a second file for the strike
-    /// (<see cref="WhipPose"/>, issue #786). The axe's scale 0.875 (issue #881, provisional; before 0.95) keeps its head
-    /// within <see cref="Reach"/> also when a quick swing meets a jump, a dash and the view turning down.
+    /// (<see cref="WhipPose"/>, issue #786). The axe's scale 0.84 (issue #881, provisional; before 0.95) keeps its head
+    /// within <see cref="Reach"/> also when a quick swing meets a jump, a dash and a jerk of the mouse that brings the
+    /// trailing hands to their cap.
     /// </summary>
     private static readonly ImmutableDictionary<WeaponKind, MeleeModelFiles> MeleeModels =
         new Dictionary<WeaponKind, MeleeModelFiles>
         {
             [WeaponKind.SilverBlade] = new("blade.glb", "blade_hand.glb", BladeParts),
             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true },
-            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.875f, SwingShareOfCooldown = 0.7f },
+            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.84f, SwingShareOfCooldown = 0.7f },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
                 BendsAtGrip = true, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",

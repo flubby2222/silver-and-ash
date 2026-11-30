@@ -47,22 +47,23 @@ public class FirstPersonReachTests(ITestOutputHelper output)
         var worst = Worst.None;
         foreach (var course in RealCourses.All())
         {
-            var none = Drive(kind, course, "no shot", _ => false, 0, RealCourses.Ticks, drawn, out var shots);
+            var sway = new Sway();
+            var none = Drive(kind, course, "no shot", _ => false, 0, course.Length, drawn, sway, out var shots);
             Assert.True(shots == 0, $"{kind}, {course.Name}: {shots} shots without pulling the trigger.");
 
             // On past the course until the slowest reload (the crossbow's) has brought the next shot.
-            var again = Drive(kind, course, "firing again and again", tick => tick % 2 == 0, 0, RealCourses.Ticks + Follow + Follow, drawn, out shots);
+            var again = Drive(kind, course, "firing again and again", tick => tick % 2 == 0, 0, course.Length + Follow + Follow, drawn, sway, out shots);
             Assert.True(shots > 1, $"{kind}, {course.Name}: only {shots} shot(s) pulling the trigger again and again.");
 
             var single = Worst.None;
-            for (var shotTick = 0; shotTick < RealCourses.Ticks; shotTick++)
+            for (var shotTick = 0; shotTick < course.Length; shotTick++)
             {
                 var at = shotTick;
-                single = single.Max(Drive(kind, course, $"shot at {at}", tick => tick == at, at, at + Follow, drawn, out shots));
+                single = single.Max(Drive(kind, course, $"shot at {at}", tick => tick == at, at, at + Follow, drawn, sway, out shots));
                 Assert.True(shots == 1, $"{kind}, {course.Name}, shot at {at}: {shots} shots, expected 1.");
             }
 
-            worst = worst.Max(Course(kind, course, none, again, single));
+            worst = worst.Max(Course(kind, course, sway, none, again, single));
         }
 
         Report(kind, worst);
@@ -77,33 +78,40 @@ public class FirstPersonReachTests(ITestOutputHelper output)
         var charge = WorldWith(kind).Player.MeleeCharge.FullTicks;
         foreach (var course in RealCourses.All())
         {
-            var none = Drive(kind, course, "no swing", _ => false, 0, RealCourses.Ticks, drawn, out var swings);
+            var sway = new Sway();
+            var none = Drive(kind, course, "no swing", _ => false, 0, course.Length, drawn, sway, out var swings);
             Assert.True(swings == 0, $"{kind}, {course.Name}: {swings} swings without pressing.");
 
             // Held from tick 5 until a little after it is fully charged, then let go.
             var release = 5 + charge + 20;
-            var charged = Drive(kind, course, "charged", tick => tick >= 5 && tick < release, 0, release + Follow, drawn, out swings);
+            var charged = Drive(kind, course, "charged", tick => tick >= 5 && tick < release, 0, release + Follow, drawn, sway, out swings);
             Assert.True(swings == 1, $"{kind}, {course.Name}, charged: {swings} swings, expected 1.");
 
             var quick = Worst.None;
-            for (var swingTick = 0; swingTick < RealCourses.Ticks; swingTick++)
+            for (var swingTick = 0; swingTick < course.Length; swingTick++)
             {
                 var at = swingTick;
-                quick = quick.Max(Drive(kind, course, $"quick swing at {at}", tick => tick == at, at, at + Follow, drawn, out swings));
+                quick = quick.Max(Drive(kind, course, $"quick swing at {at}", tick => tick == at, at, at + Follow, drawn, sway, out swings));
                 Assert.True(swings == 1, $"{kind}, {course.Name}, quick swing at {at}: {swings} swings, expected 1.");
             }
 
-            worst = worst.Max(Course(kind, course, none, charged, quick));
+            worst = worst.Max(Course(kind, course, sway, none, charged, quick));
         }
 
         Report(kind, worst);
     }
 
-    // Prints the worst case of each way through one course and gives the worst of them, named with the course.
-    private Worst Course(WeaponKind kind, RealCourses.Course course, params Worst[] ways)
+    // Prints the worst case of each way through one course and how far the hands trailed behind the turning view, and gives
+    // the worst of them, named with the course. A course that must reach the cap of the trailing (the jerk) has to.
+    private Worst Course(WeaponKind kind, RealCourses.Course course, Sway sway, params Worst[] ways)
     {
         var each = ways.Select(way => string.Create(CultureInfo.InvariantCulture, $"{way.Value:0.0000} m ({way.Where})"));
-        output.WriteLine($"{kind} - {course.Name}: {string.Join("; ", each)}");
+        output.WriteLine(string.Create(
+            CultureInfo.InvariantCulture,
+            $"{kind} - {course.Name}: {string.Join("; ", each)}; trailing up to {sway.Most:0.0000} m, at the cap of {HandsMotion.MaxTurnSway} m in {sway.CappedTicks} ticks"));
+        Assert.True(
+            !course.ReachesCap || sway.CappedTicks > 0,
+            string.Create(CultureInfo.InvariantCulture, $"{kind}, {course.Name}: the hands never reached the cap of their trailing ({HandsMotion.MaxTurnSway} m), only {sway.Most:0.0000} m."));
         var worst = ways.Aggregate(Worst.None, (a, b) => a.Max(b));
         return worst with { Where = $"{course.Name}, {worst.Where}" };
     }
@@ -138,18 +146,18 @@ public class FirstPersonReachTests(ITestOutputHelper output)
     // button of a melee weapon), as the game does it: the view turns, the world ticks, the hands get the tick's events and
     // then one step. Measures every tick from measureFrom on (before it the run is the same as without the button) and
     // counts the shots or swings.
-    private static Worst Drive(WeaponKind kind, RealCourses.Course course, string name, Func<int, bool> pressed, int measureFrom, int ticks, DrawnHands drawn, out int count)
+    private static Worst Drive(WeaponKind kind, RealCourses.Course course, string name, Func<int, bool> pressed, int measureFrom, int ticks, DrawnHands drawn, Sway sway, out int count)
     {
         var world = WorldWith(kind);
         var input = course.Input(world);
         var melee = Weapons.Info(kind).Hand == WeaponHand.Melee;
-        var hands = new HandsMotion();
+        var hands = new HandsMotion(world.Player.Id);
         var worst = new DrawnHands.Reach(0f, 0f);
         var worstTick = -1;
         count = 0;
         for (var tick = 0; tick < ticks; tick++)
         {
-            var walk = tick < RealCourses.Ticks ? input(tick) : PlayerInput.None;
+            var walk = tick < course.Length ? input(tick) : PlayerInput.None;
             world.Tick(melee ? walk with { Melee = pressed(tick) } : walk with { Shoot = pressed(tick) });
             foreach (var gameEvent in world.Events)
             {
@@ -163,6 +171,7 @@ public class FirstPersonReachTests(ITestOutputHelper output)
             }
 
             hands.Step(SimulationClock.SecondsPerTick, world.Player);
+            sway.Saw(hands);
             if (tick >= measureFrom)
             {
                 var reach = melee ? drawn.Melee(hands) : drawn.Ranged(hands);
@@ -176,5 +185,20 @@ public class FirstPersonReachTests(ITestOutputHelper output)
 
         var part = worst.Weapon >= worst.Sleeve ? "weapon" : "sleeve";
         return new(worst.Farthest, string.Create(CultureInfo.InvariantCulture, $"{name}, tick {worstTick}, {part}"));
+    }
+
+    // How far the hands trailed behind the turning view in the runs of one course, and in how many ticks the trailing hit
+    // its cap (HandsMotion.TurnSwayCapped).
+    private sealed class Sway
+    {
+        public float Most { get; private set; }
+
+        public int CappedTicks { get; private set; }
+
+        public void Saw(HandsMotion hands)
+        {
+            Most = MathF.Max(Most, hands.TurnSway);
+            CappedTicks += hands.TurnSwayCapped ? 1 : 0;
+        }
     }
 }
