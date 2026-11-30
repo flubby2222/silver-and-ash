@@ -18,7 +18,7 @@ Was die Zahlen nicht können: Je Release gibt es nur wenige Urteile, das ergibt 
 
 ## Spalten
 
-- **Runde:** die wievielte Vorlage desselben Stücks beim Menschen.
+- **Runde:** die wievielte Vorlage desselben Stücks beim Menschen. Gezählt wird je Stück und Issue: Bekommt ein angenommenes Stück ein neues Issue für den nächsten Schritt (Skizze → Ausarbeitung → Einbau), beginnt dort wieder Runde 1.
 - **Urteil:** *angenommen*, *Nacharbeit* (Richtung stimmt, Stück kommt zurück) oder *abgelehnt*.
 - **Grund:** ein Stichwort (Form, Farbe, Oberfläche, Größe, Bewegung, Klangfarbe, Lautheit, passt nicht in die Welt …).
 - **Regel stand schon:** „ja“, wenn der Grund vor der Vorlage schon als Regel im Stil-Dokument stand.
@@ -60,5 +60,12 @@ Was die Zahlen nicht können: Je Release gibt es nur wenige Urteile, das ergibt 
 | 2026-11-30 | Bewegung | Donnerbüchse, Rückstoß (#839) | 4 | angenommen („B, 30 Ticks (Empfohlen)“) | – | – | B, Treffer (Quelle: Bericht des Designers an die Leitung vom 2026-11-30; im Blatt war versehentlich A gold markiert, der Mensch wusste das) |
 | 2026-11-30 | Bewegung | Mündungsfeuer von Gewehr und Donnerbüchse (#839) | 4 | abgelehnt („Nein, Pulverdampf abwarten (Empfohlen)“: der skalierte weiße Blitz der Pistole wird nicht übernommen; Deutung der Leitung: beide bekommen Fassung C Pulverdampf, sobald sie eingebaut ist, #853) | skalierter Pistolen-Blitz statt eigenem Mündungsfeuer | nein | keine (Empfehlung der Leitung; der Designer fragte nur Ja/Nein; zählt nicht) |
 | 2026-11-30 | Bewegung | Nachlade-Skizzen Gewehr und Donnerbüchse (#839) | 1 | angenommen („Ja, beide ausarbeiten (Empfohlen)“; Folge-Issues #859 Einbau, #860 Nachladen ausarbeiten) | – | – | keine (Empfehlung der Leitung; der Designer fragte nur Ja/Nein; zählt nicht) |
+| 2026-11-30 | Grafik | Wurfmesser in der Hand kleiner, eingebaut (#849, PR #857) | 1 | angenommen („Passt (Empfohlen)“; Größe 0,6; gezeigt: Vergleichsbilder Ruhe, Wurf, Nachladen) | – | – | keine (Empfehlung der Leitung; zählt nicht) |
+| 2026-11-30 | Regel | Starker Ghul: wo er erscheint (#336, PR #862) | 1 | angenommen („Weit vom Start (Empfohlen)“: schon auf der ersten Ebene, aber nur in Räumen weit weg vom Startraum; löst „auf der ersten Ebene keine“ aus #332 ab) | – | – | keine (Empfehlung der Leitung; kein Stück eines Designers; zählt nicht) |
+| 2026-11-30 | Bewegung | Gewehr, Nachladen ausgearbeitet (#860) | 1 | Nacharbeit („Zu wenig Bewegung (Empfohlen)“) | Bewegung (Deutung der Leitung aus den Einzelbildern: die Waffe bewegt sich rund 1,5 s lang nur 10–13 mm) | nein | keine (Empfehlung der Leitung; der Designer gab keine ab; zählt nicht) |
+| 2026-11-30 | Bewegung | Donnerbüchse, Nachladen ausgearbeitet (#860) | 1 | angenommen („Passt so (Empfohlen)“) | – | – | keine (Empfehlung der Leitung; zählt nicht) |
+| 2026-11-30 | Bewegung | Gewehr, Nachladen ausgearbeitet (#860) | 2 | angenommen („Passt so (Empfohlen)“; laut Designer Stöße 32–36 mm statt 11–13 mm, Senken +8° statt +3°) | – | – | keine (Empfehlung der Leitung; der Designer gab keine ab; zählt nicht) |
+| 2026-11-30 | Effekt | Mündungsfeuer der Pistole im Spiel, Rauch (#853, PR #864) | 1 | Nacharbeit („Rauch aus Mündungsfeuer soll in der welt an ort und stelle bleiben. Nicht mit dem charakter moven.“) | Rauch wandert mit dem Spieler mit (die Probe zeigte nur eine stehende Kamera) | nein | – (keine Wahl; Vorgabe des Menschen) |
+| 2026-11-30 | Effekt | Mündungsfeuer der Pistole im Spiel, Rauch (#853, PR #864) | 2 | angenommen („Passt so (Empfohlen)“; gezeigt: Filme „Schuss, dann drehen“ und „Schuss, dann laufen“ des Testers, Stand 2434d4d8; die spätere Nacharbeit für den Schuss dicht an der Wand hat der Mensch noch nicht gesehen) | – | – | keine (Empfehlung der Leitung; zählt nicht) |
 
 Die Urteile vor dem 2026-11-26 stehen in den Tabellen „Gelernte Regeln“ der beiden Stil-Dokumente und sind hier noch nicht nachgetragen. Bis das geschehen ist, gelten die Kennzahlen erst ab dem Release nach 0.12.
