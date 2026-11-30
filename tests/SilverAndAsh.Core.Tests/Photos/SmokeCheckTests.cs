@@ -246,6 +246,24 @@ public sealed class SmokeCheckTests
     }
 
     [Fact]
+    public void A_flash_colour_counts_up_to_a_tolerance_in_every_channel_and_not_beyond()
+    {
+        // The picture is rasterised to 5 bits per channel, so a palette colour shows one step either side of itself.
+        const int Tolerance = SmokeCheck.FlashTolerance;
+        byte[] near = [.. Repeated(30, 227 + Tolerance, 202 - Tolerance, 111 + Tolerance), .. Repeated(30, 238, 228, 160)];
+        byte[] nearBelow = [.. Repeated(30, 227 - Tolerance, 202 + Tolerance, 111 - Tolerance), .. Repeated(30, 238, 228, 160)];
+        byte[] beyondRed = [.. Repeated(30, 227 + Tolerance + 1, 202, 111), .. Repeated(30, 238, 228, 160)];
+        byte[] beyondGreen = [.. Repeated(30, 227, 202 - Tolerance - 1, 111), .. Repeated(30, 238, 228, 160)];
+        byte[] beyondBlue = [.. Repeated(30, 227, 202, 111 + Tolerance + 1), .. Repeated(30, 238, 228, 160)];
+
+        Assert.Null(SmokeCheck.JudgeFlash(near, consecrated: false));
+        Assert.Null(SmokeCheck.JudgeFlash(nearBelow, consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash(beyondRed, consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash(beyondGreen, consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash(beyondBlue, consecrated: false));
+    }
+
+    [Fact]
     public void Only_the_flash_scenes_are_judged_for_their_flash()
     {
         var plain = Pixels([10, 20, 30, 255], [90, 80, 70, 255]);
