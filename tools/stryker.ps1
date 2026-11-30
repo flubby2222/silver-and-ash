@@ -27,7 +27,8 @@ if ($LASTEXITCODE -ne 0) { throw 'dotnet tool restore ist fehlgeschlagen.' }
 $config = Join-Path $repo 'tools/stryker/stryker-config.json'
 $out = Join-Path $repo 'StrykerOutput'
 $strykerArgs = @('stryker', '-f', $config, '--skip-version-check', '-O', $out)
-foreach ($m in $Mutate) {
+# Mit "powershell -File" kommt eine Liste als ein Text mit Kommas an; deshalb hier teilen.
+foreach ($m in ($Mutate | ForEach-Object { $_ -split ',' } | Where-Object { $_ })) {
     $strykerArgs += @('-m', ($m -replace '\\', '/'))
 }
 if ($Concurrency -gt 0) { $strykerArgs += @('-c', "$Concurrency") }

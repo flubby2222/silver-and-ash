@@ -57,3 +57,52 @@ Beide hat der Mensch am 2026-11-18 freigegeben:
 
 - **coverlet.collector** (NuGet-Paket im Testprojekt) – misst beim Testlauf, welche Zeilen und Zweige durchlaufen werden, und schreibt eine Cobertura-Datei mit Komplexität je Methode.
 - **ReportGenerator** (lokales .NET-Werkzeug, `dotnet-tools.json` im Wurzelordner) – rechnet daraus CRAP-Scores und Risk Hotspots. Maschinenlesbar mit Score für jede Methode ist nur sein Berichtstyp `Xml` (eine Datei je Klasse, Score auf ganze Zahlen gerundet). `JsonSummary` und `XmlSummary` enthalten nur Abdeckung je Klasse; `MarkdownSummary` listet Risk Hotspots, aber nur oberhalb der Schwellen (Komplexität 15, CRAP 30), ganzzahlig und in Version 5.5.12 ohne Zeilenumbrüche zwischen den Tabellenzeilen. Deshalb rechnet das Skript selbst und nutzt ReportGenerator als Gegenprobe.
+
+# Mutation Testing für Core (Stryker.NET)
+
+Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing prüft, ob die Tests eine Stelle auch **bemerken**, wenn sie kaputt ist (Issue #494). Einmal je Meilenstein-Ende, neben dem CRAP-Bericht; wie dieser ist es eine **Landkarte, keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR. Die Gegenprobe von Hand in jedem PR bleibt.
+
+## Was es ist
+
+Stryker.NET verändert den Quelltext von `SilverAndAsh.Core` an vielen Stellen in kleinen Schritten (*Mutanten*: `<` zu `<=`, `+` zu `-`, `&&` zu `||`, eine Anweisung weglassen, ein Rückgabewert negiert) und lässt für jeden Mutanten die Tests laufen. Wird ein Test rot, gilt der Mutant als **getötet** (gut). Bleiben alle Tests grün, hat er **überlebt**: Diese Änderung merkt kein Test. Weitere Zustände: *NoCoverage* (kein Test läuft über die Stelle), *Timeout* (die Änderung erzeugt eine Endlosschleife; zählt als getötet), *CompileError* (zählt nicht).
+
+**Mutation Score** = getötete ÷ (getötete + überlebte + ohne Abdeckung) in Prozent. Die Schwellen in `tools/stryker/stryker-config.json` (80 gut, 60 knapp) färben nur den Bericht; sie brechen nie einen Lauf ab (`break: 0`).
+
+## Aufruf
+
+Aus dem Repository, Windows PowerShell 5.1 (das Skript macht `dotnet tool restore` selbst):
+
+```powershell
+# Teillauf: eine Datei oder ein Ordner von Core (Glob-Muster, mehrere mit Komma getrennt)
+powershell -File tools/stryker.ps1 -Mutate "**/Physics/LineOfSight.cs"
+powershell -File tools/stryker.ps1 -Mutate "**/Physics/**"
+
+# ganz Core (lang, siehe Dauer)
+powershell -File tools/stryker.ps1
+```
+
+`-Concurrency <n>` begrenzt die parallelen Test-Prozesse (sinnvoll, wenn nebenbei gearbeitet wird). Nicht in der CI ausführen und nicht, während im selben Ordner Gegenproben laufen: Stryker baut das Projekt neu.
+
+Ein Aufruf baut Core und die Core-Tests (Debug), lässt die Tests einmal ungemutiert laufen und dann je Mutant nur die Tests, die über die Stelle laufen.
+
+## Bericht lesen
+
+Der Bericht liegt in `StrykerOutput/<Zeitstempel>/reports/` (per `.gitignore` aus dem Repository ausgenommen): `mutation-report.html` (im Browser öffnen; Dateibaum mit Score je Datei, ein Klick auf eine Datei zeigt den Quelltext mit Markierungen) und `mutation-report.json` (maschinenlesbar). Die Konsole zeigt dieselben Zahlen als Tabelle.
+
+- **Survived** zuerst lesen: Jeder überlebende Mutant nennt Datei, Zeile, den Originalausdruck und die Änderung. Frage: Würde ein Spieler den Unterschied bemerken? Dann fehlt ein Test oder er prüft zu schwach. Ändert sich nichts Beobachtbares (*gleichwertiger* Mutant, etwa `<` zu `<=` bei einem Wert, der nie genau die Grenze trifft), ist es kein Fehler.
+- **NoCoverage** deckt sich mit der Abdeckung aus dem CRAP-Bericht: nie durchlaufen.
+- Ein niedriger Score in einer Datei mit hoher Abdeckung ist der eigentliche Fund: durchlaufen, aber nicht geprüft.
+
+Aus den auffälligsten überlebenden Mutanten macht die Leitung Test-Issues (gesammelt je Meilenstein wie die Hinweise aus Review und Test); gleichwertige Mutanten werden nicht verfolgt.
+
+## Dauer
+
+Siehe den Abschnitt „Messung“ unten. Die Laufzeit wächst etwa mit (Zahl der Mutanten) × (Dauer der Tests, die über die Stelle laufen). Für einen ganzen Lauf zuerst einen Ordner messen und hochrechnen; im Zweifel nach Ordnern getrennt laufen lassen.
+
+## Netzwerk
+
+Stryker.NET läuft lokal. Das Skript benutzt nur die Berichtsarten `progress`, `cleartext`, `json` und `html`; **nie** `dashboard`, `RealTimeDashboard` oder `baseline`, und es gibt keinen API-Schlüssel. Von sich aus prüft das Werkzeug auf eine neuere Version; laut [Konfigurationsseite](https://stryker-mutator.io/docs/stryker-net/configuration/) (Abschnitt `skip-version-check`) lässt sich das mit dem Schalter `--skip-version-check` abschalten (nur auf der Kommandozeile, nicht in der Einstellungsdatei), und das Skript übergibt ihn immer. Die Konfigurationsseite nennt keine Telemetrie. Außerhalb von Stryker: `dotnet tool restore` holt das Werkzeug einmalig von nuget.org, und der Build kann wie jeder andere die NuGet-Quelle abfragen.
+
+## Werkzeug
+
+**Stryker.NET** (`dotnet-stryker` 5.2.0, lokales .NET-Werkzeug in `dotnet-tools.json`, kein Paket in den Projekten), vom Menschen am 2026-11-30 freigegeben. Einstellungen: `tools/stryker/stryker-config.json` (nur `SilverAndAsh.Core` mit `SilverAndAsh.Core.Tests`; `Game` bleibt außen vor).
