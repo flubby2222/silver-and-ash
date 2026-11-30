@@ -23,6 +23,18 @@ internal interface IWeaponView
     /// position and looking direction. Call between BeginMode3D and EndMode3D.
     /// </summary>
     void Draw(Vector3 eye, Vector3 forward);
+
+    /// <summary>
+    /// Where the light of a shot shines from and how strongly (0 when nothing was fired), for the shader to light the world
+    /// before it is drawn (issue #853); <paramref name="eye"/> and <paramref name="forward"/> as for <see cref="Draw"/>.
+    /// </summary>
+    (Vector3 Position, float Strength) MuzzleLight(Vector3 eye, Vector3 forward);
+
+    /// <summary>
+    /// Draws the smoke of shots, which stands in the world where it was left (issue #853), with the depth of the world. After
+    /// the world, before <see cref="Draw"/>; <paramref name="eye"/> and <paramref name="forward"/> as for <see cref="Draw"/>.
+    /// </summary>
+    void DrawSmoke(LevelShader levelShader, Vector3 eye, Vector3 forward);
 }
 
 /// <summary>
@@ -86,6 +98,12 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private WeaponKind _ranged;     // which ranged weapon is in the right hand
     private readonly ReloadMotion _reload = new();
     private readonly KnifeThrowClock _knifeThrow = new();
+    private readonly MuzzleBlastClock _blast = new();   // the pistol's flash, smoke and light (issue #853)
+    private Matrix4x4 _camera = Matrix4x4.Identity;      // camera space to world, of the frame being drawn
+    private ShotFired? _pendingShot;     // a pistol shot whose smoke is set into the world when its muzzle is drawn
+    private int _pendingDraws;          // the pictures drawn since then: a shot whose muzzle was not drawn in its own picture is dropped
+    private readonly MuzzleSmoke _smoke = new();      // the smoke of the shots, standing in the world (issue #853)
+    private Vector3 _muzzleCamera = new(0.12f, -0.07f, 0.466f);   // the pistol's muzzle in camera space (unshrunk metres)
     private float _bobPhase;
     private float _bobStrength;
     private Vector2 _turnSway;      // x = right, y = up, in metres
@@ -126,6 +144,13 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
                 _recoil = 0f;
                 _flash = 1f;
                 _holyFlash = shot.Consecrated;
+                if (shot.Weapon == WeaponKind.Pistol)
+                {
+                    _blast.Fire(shot.Consecrated);
+                    _pendingShot = shot;
+                    _pendingDraws = 0;
+                }
+
                 _knifeThrow.Released(shot.Weapon);
                 break;
         }
@@ -139,6 +164,9 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         _swing = MathF.Min(1f, _swing + frameSeconds / _swingSeconds);
         _recoil = MathF.Min(1f, _recoil + frameSeconds / RecoilSeconds);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
+        _blast.Step(frameSeconds);
+        _smoke.Step(frameSeconds);
+
         _consecrated = player.IsConsecrated;
         _melee = player.Melee;
         _ranged = player.Ranged.Kind;
@@ -198,6 +226,13 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
 
     public void Draw(Vector3 eye, Vector3 forward)
     {
+        // The shot's smoke is made when the pistol is drawn in the picture of the shot. If that picture did not draw it
+        // (another weapon in hand, no weapon shown), the shot is dropped, not set down later at a stale place.
+        if (_pendingShot is not null && _pendingDraws++ >= 1)
+        {
+            _pendingShot = null;
+        }
+
         // Bob: a small figure eight - side to side once, up and down twice per cycle.
         var bob = new Vector3(MathF.Sin(_bobPhase) * BobAmount, -MathF.Abs(MathF.Cos(_bobPhase)) * BobAmount, 0f)
             * _bobStrength;
@@ -208,6 +243,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             Matrix4x4.CreateRotationX(Deg(_dip * DipTiltDegreesPerMetre)) *
             Matrix4x4.CreateTranslation(bob + sway);
         var camera = CameraToWorld(eye, forward);
+        _camera = camera;
         var motion = soft * camera;
 
         // The models: the same movements, then shrunk towards the eye (out of the walls, the picture unchanged).
@@ -483,20 +519,156 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         pistol.DrawPart(3, _pistolFrames[3]);
         DrawSleeve(hand, grip, WeaponPose.PistolForearm(kick, _reload.Progress, _reload.Weight, hand.Rig.Pivots[1]));
 
-        // The muzzle flash: full brightness whatever the light, pale blue-white after a consecrated shot.
-        if (_flash > 0f)
+        // The muzzle blast (issue #853): the flash cone and the cloud of smoke, drawn flat over everything, pale cold after a
+        // consecrated shot. The model's own flash part (4) is no longer drawn.
+        DrawMuzzleBlast(_pistolFrames[1]);
+    }
+
+    // Where the pistol's barrel ends in its own model space (the flash part of the model starts there).
+    private static readonly Vector3 PistolMuzzle = new(0f, 0.0126f, 0.2855f);
+
+    // The muzzle blast drawn as flat, hard squares and one polygon in the plane of the picture through the muzzle, painted
+    // in order without depth (as the probe paints them). The numbers come from MuzzleBlast, in unshrunk metres; this puts
+    // them on the screen: along the barrel as it runs on the screen, which is found from the muzzle and a point 10 cm on.
+    private void DrawMuzzleBlast(Matrix4x4 barrel)
+    {
+        var right = new Vector3(_camera.M11, _camera.M12, _camera.M13);
+        var up = new Vector3(_camera.M21, _camera.M22, _camera.M23);
+        var forward = new Vector3(_camera.M31, _camera.M32, _camera.M33);
+        var eye = new Vector3(_camera.M41, _camera.M42, _camera.M43);
+        var shrink = WeaponPose.ShrinkTowardsEye;
+
+        Vector3 ToCamera(Vector3 world)
         {
-            if (_holyFlash)
+            var relative = (world - eye) / shrink;
+            return new Vector3(Vector3.Dot(relative, right), Vector3.Dot(relative, up), Vector3.Dot(relative, forward));
+        }
+
+        var muzzle = ToCamera(Vector3.Transform(PistolMuzzle, barrel));
+        var ahead = ToCamera(Vector3.Transform(PistolMuzzle + new Vector3(0f, 0f, 0.1f), barrel));
+        var onScreen = new Vector2((ahead.X / ahead.Z) - (muzzle.X / muzzle.Z), (ahead.Y / ahead.Z) - (muzzle.Y / muzzle.Z));
+        var along = onScreen.LengthSquared() > 1e-10f ? Vector2.Normalize(onScreen) : new Vector2(-0.8821f, 0.4711f);
+        _muzzleCamera = muzzle;
+
+        // A shot's smoke is set into the world here, where the muzzle is in the very picture of the shot (the kick has begun),
+        // with the place of the eyes and the looking direction of the shot itself. It is first drawn in the next frame, and
+        // from then on it stays where it was left, whatever the player does.
+        if (_pendingShot is { } shot)
+        {
+            _smoke.Fire(shot, muzzle, along, shrink);
+            _pendingShot = null;
+        }
+
+        if (!_blast.IsActive)
+        {
+            return;
+        }
+
+        var across = new Vector2(-along.Y, along.X);   // the barrel's direction turned a quarter to the left
+
+        Vector3 Place(float alongMetres, float sideMetres, float riseMetres) => eye + (
+            (right * (muzzle.X + (along.X * alongMetres) + (across.X * sideMetres))) +
+            (up * (muzzle.Y + (along.Y * alongMetres) + (across.Y * sideMetres) + riseMetres)) +
+            (forward * muzzle.Z)) * shrink;
+
+        // The blast is the source of the light, so it must not be lit by it: its colours are the palette's own.
+        Rlgl.DrawRenderBatchActive();
+        shader?.SuspendMuzzleLight();
+        Rlgl.DisableDepthTest();
+        Span<Vector2> corners = stackalloc Vector2[5];
+        Span<Vector3> points = stackalloc Vector3[5];
+        for (var layer = 0; layer < MuzzleBlast.FlashLayers; layer++)
+        {
+            if (!MuzzleBlast.FlashPolygon(_blast.Tick, layer, corners))
             {
-                shader?.SetFlash(HolyFlash, 0.8f);
+                break;
             }
 
-            pistol.DrawPart(4, _pistolFrames[4], tint: 4f);
-            if (_holyFlash)
+            for (var corner = 0; corner < 5; corner++)
             {
-                shader?.SetFlash(HolyFlash, 0f);
+                points[corner] = Place(corners[corner].X, corners[corner].Y, 0f);
+            }
+
+            DrawFlatPolygon(points, BlastColour(layer == 0 ? BlastShade.FlashOuter : BlastShade.FlashInner));
+        }
+
+        Rlgl.DrawRenderBatchActive();
+        shader?.ResumeMuzzleLight();
+        Rlgl.EnableDepthTest();
+    }
+
+    private Color BlastColour(BlastShade shade) => BlastColour(shade, _blast.Consecrated);
+
+    private static Color BlastColour(BlastShade shade, bool consecrated)
+    {
+        var (r, g, b) = MuzzleBlast.Colour(shade, consecrated);
+        return new Color(r, g, b, (byte)255);
+    }
+
+    // The smoke of the shots stands in the world: each square is a flat square turned to the eye, at the place the shot left
+    // it, with the depth test against the walls but without writing depth (the squares are painted in order over one another,
+    // as in the probe; the older cloud, being further away or not, first). It is not lit by the shot's own light and shines
+    // with its own colour (glow 1), so it shows its palette colour; the fog still covers it far away.
+    public void DrawSmoke(LevelShader levelShader, Vector3 eye, Vector3 forward)
+    {
+        ArgumentNullException.ThrowIfNull(levelShader);
+
+        if (_smoke.Clouds.Count == 0)
+        {
+            return;
+        }
+
+        var camera = CameraToWorld(eye, forward);
+        var facing = camera;
+        facing.Translation = Vector3.Zero;
+        Span<WorldSquare> squares = stackalloc WorldSquare[MuzzleBlast.PuffCount];
+
+        Rlgl.DrawRenderBatchActive();
+        levelShader.SuspendMuzzleLight();
+        levelShader.SetGlow(1f);
+        Rlgl.DisableDepthMask();
+        foreach (var cloud in _smoke.Clouds)
+        {
+            var count = cloud.Squares(squares);
+            for (var index = 0; index < count; index++)
+            {
+                var square = squares[index];
+                var place = facing;
+                place.Translation = square.Centre;
+                ShadedBox.DrawGlowing(place, new Vector3(square.Size, square.Size, 0.0001f), BlastColour(square.Shade, cloud.Consecrated));
             }
         }
+
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.EnableDepthMask();
+        levelShader.SetGlow(0f);
+        levelShader.ResumeMuzzleLight();
+    }
+
+    // A flat convex polygon in one colour, every pixel exactly that colour (no shading): a fan of triangles, each drawn from
+    // both sides so the winding does not matter.
+    private static void DrawFlatPolygon(ReadOnlySpan<Vector3> points, Color colour)
+    {
+        Rlgl.Begin(DrawMode.Triangles);
+        Rlgl.Color4ub(colour.R, colour.G, colour.B, colour.A);
+        for (var corner = 1; corner < points.Length - 1; corner++)
+        {
+            Rlgl.Vertex3f(points[0].X, points[0].Y, points[0].Z);
+            Rlgl.Vertex3f(points[corner].X, points[corner].Y, points[corner].Z);
+            Rlgl.Vertex3f(points[corner + 1].X, points[corner + 1].Y, points[corner + 1].Z);
+            Rlgl.Vertex3f(points[0].X, points[0].Y, points[0].Z);
+            Rlgl.Vertex3f(points[corner + 1].X, points[corner + 1].Y, points[corner + 1].Z);
+            Rlgl.Vertex3f(points[corner].X, points[corner].Y, points[corner].Z);
+        }
+
+        Rlgl.End();
+    }
+
+    public (Vector3 Position, float Strength) MuzzleLight(Vector3 eye, Vector3 forward)
+    {
+        var strength = _ranged == WeaponKind.Pistol ? _blast.LightStrength : 0f;
+        var position = eye + Vector3.TransformNormal(_muzzleCamera * WeaponPose.ShrinkTowardsEye, CameraToWorld(Vector3.Zero, forward));
+        return (position, strength);
     }
 
     // A sleeve on the grip: the cuff rigidly, the forearm turned around its pivot towards the shoulder.

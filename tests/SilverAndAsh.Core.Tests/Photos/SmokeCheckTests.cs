@@ -198,5 +198,116 @@ public sealed class SmokeCheckTests
         Assert.NotEqual(SmokeCheck.FailedExitCode, SmokeCheck.NoWindowExitCode);
     }
 
+    // Issue #853: the flash must show in exactly its palette colours in the rendered picture.
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_flash_in_its_palette_colours_passes(bool consecrated)
+    {
+        var picture = Flash(consecrated, SmokeCheck.FlashPixelsMinimum, SmokeCheck.FlashPixelsMinimum);
+
+        Assert.Null(SmokeCheck.JudgeFlash(picture, consecrated));
+    }
+
+    [Fact]
+    public void A_flash_brightened_by_its_own_light_fails_in_both_colours_with_the_count()
+    {
+        // The defect of PR #864: the normal flash measured (255, 255, 123) and (255, 255, 181) instead of Messing 6 and 7.
+        byte[] picture = [.. Repeated(100, 255, 255, 123), .. Repeated(100, 255, 255, 181)];
+
+        var failure = SmokeCheck.JudgeFlash(picture, consecrated: false);
+
+        Assert.NotNull(failure);
+        Assert.Contains("0 pixel(s) in the outer flash colour (227, 202, 111)", failure);
+        Assert.Contains("0 pixel(s) in the inner flash colour (238, 228, 160)", failure);
+    }
+
+    [Fact]
+    public void One_missing_flash_colour_fails_alone()
+    {
+        var picture = Flash(consecrated: false, SmokeCheck.FlashPixelsMinimum, SmokeCheck.FlashPixelsMinimum - 1);
+
+        var failure = SmokeCheck.JudgeFlash(picture, consecrated: false);
+
+        Assert.NotNull(failure);
+        Assert.DoesNotContain("outer", failure);
+        Assert.Contains($"{SmokeCheck.FlashPixelsMinimum - 1} pixel(s) in the inner flash colour (238, 228, 160)", failure);
+    }
+
+    [Fact]
+    public void The_pale_flash_of_a_consecrated_shot_is_not_taken_for_a_normal_one_and_the_other_way_round()
+    {
+        var consecratedPicture = Flash(consecrated: true, 50, 50);
+        var normalPicture = Flash(consecrated: false, 50, 50);
+
+        Assert.NotNull(SmokeCheck.JudgeFlash(consecratedPicture, consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash(normalPicture, consecrated: true));
+    }
+
+    [Fact]
+    public void A_flash_colour_counts_up_to_a_tolerance_in_every_channel_and_not_beyond()
+    {
+        // The picture is rasterised to 5 bits per channel, so a palette colour shows one step either side of itself.
+        const int Tolerance = SmokeCheck.FlashTolerance;
+        byte[] near = [.. Repeated(30, 227 + Tolerance, 202 - Tolerance, 111 + Tolerance), .. Repeated(30, 238, 228, 160)];
+        byte[] nearBelow = [.. Repeated(30, 227 - Tolerance, 202 + Tolerance, 111 - Tolerance), .. Repeated(30, 238, 228, 160)];
+        byte[] beyondRed = [.. Repeated(30, 227 + Tolerance + 1, 202, 111), .. Repeated(30, 238, 228, 160)];
+        byte[] beyondGreen = [.. Repeated(30, 227, 202 - Tolerance - 1, 111), .. Repeated(30, 238, 228, 160)];
+        byte[] beyondBlue = [.. Repeated(30, 227, 202, 111 + Tolerance + 1), .. Repeated(30, 238, 228, 160)];
+
+        Assert.Null(SmokeCheck.JudgeFlash(near, consecrated: false));
+        Assert.Null(SmokeCheck.JudgeFlash(nearBelow, consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash(beyondRed, consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash([.. Repeated(30, 227 - Tolerance - 1, 202, 111), .. Repeated(30, 238, 228, 160)], consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash([.. Repeated(30, 227, 202 + Tolerance + 1, 111), .. Repeated(30, 238, 228, 160)], consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash([.. Repeated(30, 227, 202, 111 - Tolerance - 1), .. Repeated(30, 238, 228, 160)], consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash(beyondGreen, consecrated: false));
+        Assert.NotNull(SmokeCheck.JudgeFlash(beyondBlue, consecrated: false));
+    }
+
+    [Fact]
+    public void Only_the_flash_scenes_are_judged_for_their_flash()
+    {
+        var plain = Pixels([10, 20, 30, 255], [90, 80, 70, 255]);
+
+        Assert.Null(SmokeCheck.JudgeScene("start-room", plain, plain));
+        Assert.Contains("palette colours", SmokeCheck.JudgeScene("pistol-recoil", plain, plain));
+        Assert.Contains("palette colours", SmokeCheck.JudgeScene("pistol-recoil-consecrated", plain, plain));
+    }
+
+    [Fact]
+    public void A_flat_picture_and_a_wrong_flash_are_both_named()
+    {
+        var flat = Pixels([40, 40, 40, 255], [40, 40, 40, 255]);
+
+        var failure = SmokeCheck.JudgeScene("pistol-recoil", flat, flat);
+
+        Assert.Contains("single colour", failure);
+        Assert.Contains("palette colours", failure);
+    }
+
+    [Fact]
+    public void The_flash_scenes_are_photo_scenes_of_the_game_with_the_matching_consecration()
+    {
+        foreach (var (name, _) in SmokeCheck.FlashScenes)
+        {
+            Assert.Contains(PhotoScenes.All, scene => scene.Name == name);
+        }
+
+        Assert.False(SmokeCheck.FlashScenes["pistol-recoil"]);
+        Assert.True(SmokeCheck.FlashScenes["pistol-recoil-consecrated"]);
+    }
+
+    // A picture of `outer` pixels in the outer flash colour, `inner` in the inner one, and some other colours around.
+    private static byte[] Flash(bool consecrated, int outer, int inner)
+    {
+        var (or, og, ob) = SilverAndAsh.Core.Presentation.MuzzleBlast.Colour(SilverAndAsh.Core.Presentation.BlastShade.FlashOuter, consecrated);
+        var (ir, ig, ib) = SilverAndAsh.Core.Presentation.MuzzleBlast.Colour(SilverAndAsh.Core.Presentation.BlastShade.FlashInner, consecrated);
+        return [.. Repeated(outer, or, og, ob), .. Repeated(inner, ir, ig, ib), 5, 6, 7, 255];
+    }
+
+    private static byte[] Repeated(int count, byte r, byte g, byte b) => [.. Enumerable.Range(0, count).SelectMany(_ => new byte[] { r, g, b, 255 })];
+
     private static byte[] Pixels(params byte[][] pixels) => [.. pixels.SelectMany(pixel => pixel)];
 }
