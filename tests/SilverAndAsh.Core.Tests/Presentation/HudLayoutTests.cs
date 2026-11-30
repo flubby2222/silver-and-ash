@@ -125,7 +125,7 @@ public class HudLayoutTests
     [Fact]
     public void A_weapon_without_a_model_keeps_its_sign_between_turning_ones()
     {
-        // The rifle and the blunderbuss have no model yet (issue #838): flat signs, the chosen one lit.
+        // A weapon whose model file did not load (here the rifle and the blunderbuss; issue #838, #892) keeps its flat sign, the chosen one lit.
         var all = Enum.GetValues<WeaponKind>().ToHashSet();
         all.ExceptWith([WeaponKind.Rifle, WeaponKind.Blunderbuss]);
         var picture = Layout.Arrange(Busy(), null, Design, all);

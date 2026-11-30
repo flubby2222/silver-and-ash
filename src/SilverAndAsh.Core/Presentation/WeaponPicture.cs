@@ -82,6 +82,8 @@ public static class WeaponPicture
             [WeaponKind.HuntersAxe] = Single("hunters_axe.glb", WeaponPose.AxeParts, rollDegrees: -90f),
             [WeaponKind.Whip] = Single("whip_rest.glb", WhipPose.Parts, rollDegrees: 0f),
             [WeaponKind.StakeCrossbow] = Single(StakeCrossbowPose.LoadedFile, StakeCrossbowPose.Parts, rollDegrees: 0f),
+            [WeaponKind.Rifle] = Long(WeaponKind.Rifle),
+            [WeaponKind.Blunderbuss] = Long(WeaponKind.Blunderbuss),
             [WeaponKind.ThrowingKnives] = new(
                 ThrowingKnivesPose.KnifeFile,
                 ThrowingKnivesPose.Parts,
@@ -178,6 +180,10 @@ public static class WeaponPicture
     }
 
     private static Matrix4x4 Tilt(WeaponPictureModel model) => Matrix4x4.CreateRotationZ(model.TiltDegrees * MathF.PI / 180f);
+
+    // The rifle and the blunderbuss: the model of the hand (issue #859, the pieces of the trial #839), muzzle to the right.
+    private static WeaponPictureModel Long(WeaponKind kind) =>
+        Single(LongWeaponPose.Hold(kind)!.File, LongWeaponPose.Parts, rollDegrees: 0f);
 
     private static WeaponPictureModel Single(string file, IReadOnlyList<RigPart> parts, float rollDegrees) =>
         new(file, parts, [TipRight * Matrix4x4.CreateRotationX(rollDegrees * MathF.PI / 180f)], TiltDegrees);
