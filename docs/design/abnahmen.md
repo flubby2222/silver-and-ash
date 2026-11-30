@@ -23,6 +23,7 @@ Was die Zahlen nicht können: Je Release gibt es nur wenige Urteile, das ergibt 
 - **Grund:** ein Stichwort (Form, Farbe, Oberfläche, Größe, Bewegung, Klangfarbe, Lautheit, passt nicht in die Welt …).
 - **Regel stand schon:** „ja“, wenn der Grund vor der Vorlage schon als Regel im Stil-Dokument stand.
 - **Empfehlung:** was der Designer empfohlen hat, und ob der Mensch dem gefolgt ist (*Treffer*, *daneben*, oder „–“, wenn es keine Wahl gab).
+- **Eingebaute Stücke:** Urteile zu eingebauten Stücken (Filme des Testers, Code-Issues) stehen im Protokoll, zählen aber nur dann in die Kennzahlen der Designer, wenn ein Designer eine Empfehlung abgegeben hat; Empfehlungen der Leitung zählen nie.
 
 ## Protokoll
 
@@ -41,5 +42,17 @@ Was die Zahlen nicht können: Je Release gibt es nur wenige Urteile, das ergibt 
 | 2026-11-28 | Bewegung | Wurfmesser, Wurf und Nachladen (#204) | 2 | angenommen (Wurf B „Durchzug“, 40 Ticks; Nachladen 120 Ticks „Passt so“) | – | – | A, daneben |
 | 2026-11-28 | Grafik | Wurfmesser als Beute (#819) | 3 | Nacharbeit (Schimmer als Film: A Aufleuchten, B Bodenschein und C Funken zusammen; A flüssiger, B bei Gold schwächer, C kleiner und mehr; gilt für alle Beute) | Stärke und Feinheit der Effekte | nein | B allein, daneben (B ist dabei, aber nicht allein) |
 | 2026-11-28 | Grafik | Wurfmesser als Beute (#819) | 4 | angenommen (A mit 8 Stufen, B mit Faktor je Stufe, Gold 0,40 „Passt so“, C1 mit 9 Funken; Einbau in #825) | – | – | A mit 8 Stufen + B + C1, Treffer |
+| 2026-11-28 | Bewegung | Wurfmesser, Abprall-Film (#822) | 1 | Nacharbeit („Erst mit Spur urteilen“; Film kommt nach #831 neu) | Spur fehlt im Film | nein | – (keine Empfehlung festgehalten) |
+| 2026-11-28 | Grafik | Wurfmesser als Beute, Schimmer im Spiel (#825) | 1 | angenommen („Ja, ist gut“; Beute „Passt so“; dazu: „Der test sollte sich Farblich abheben. Irgendwas neutrales.“ – gemeint ist der Aufnahme-Text, Deutung der Leitung; daraus wird #832) | – | – | – (keine Empfehlung festgehalten) |
+| 2026-11-28 | Grafik | Wurfmesser-Zeichen im HUD (#828) | 1 | abgelehnt (Entwurf a zunächst gewählt, dann neue Richtung: überall das drehende 3D-Modell mit Schimmer; a wird nicht eingebaut) | flaches Zeichen statt 3D-Modell | nein | a, Treffer (Wahl danach zurückgenommen; zählt in der Retro nicht als Treffer) |
+| 2026-11-29 | Grafik | Waffen-Bild im HUD als drehendes Modell (#836) | 1 | angenommen (Bauart A „Kreisel“; Größe der Felder „passt“; Gewehr und Donnerbüchse „Ja, jetzt bauen“) | – | – | B „Drehteller“, daneben |
+| 2026-11-29 | Grafik | Schimmerstärke der Waffenbilder im HUD (#838) | 1 | angenommen („Schwach“; starke Fassung verworfen) | – | – | – (Empfehlung der Leitung, zählt nicht) |
+| 2026-11-29 | Grafik | Gewehr (#839) | 1 | Nacharbeit (b „Dornbüchse“ gewählt: „Griff überarbeiten. nicht schaft.“) | Größe und Form des Griffs | nein | a „Jägerbüchse“, daneben |
+| 2026-11-29 | Grafik | Donnerbüchse (#839) | 1 | Nacharbeit (a „Glockenmaul“ gewählt: „griff ebenfalls überarbeiten“; „Sind bei beiden waffen zu groß“, auf Rückfrage: nur die Griffe) | Größe und Form des Griffs | nein | a, Treffer |
+| 2026-11-29 | Grafik | Gewehr (#839) | 2 | angenommen (g2 „Schaftgriff“; Gesamtgröße bleibt) | – | – | g1 „Kurzgriff“, daneben |
+| 2026-11-29 | Grafik | Donnerbüchse (#839) | 2 | angenommen (g3 „Kolbenhals“; Gesamtgröße bleibt) | – | – | g1 „Kurzgriff“, daneben |
+| 2026-11-29 | Bewegung | Haltung der Hand für Gewehr und Donnerbüchse (#839) | 3 | angenommen (a „Kolbenhals“; Deutung der Leitung, vom Menschen nicht genannt: die große Stulpe im Bild ist gewollt) | – | – | b „Schulter“, daneben |
+| 2026-11-29 | Grafik | Gewehr und Donnerbüchse als Beute mit Schimmer (#839) | 3 | angenommen („Passt“) | – | – | – (keine Empfehlung festgehalten) |
+| 2026-11-29 | Grafik | Silberklinge, gerades Modell (#840) | 1 | angenommen (gerade Klinge „Ja, passt“; in der Hand „Hand bleibt wie heute“) | – | – | Hand bleibt wie heute, Treffer |
 
 Die Urteile vor dem 2026-11-26 stehen in den Tabellen „Gelernte Regeln“ der beiden Stil-Dokumente und sind hier noch nicht nachgetragen. Bis das geschehen ist, gelten die Kennzahlen erst ab dem Release nach 0.12.
