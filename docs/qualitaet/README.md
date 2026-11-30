@@ -75,19 +75,19 @@ Aus dem Repository, Windows PowerShell 5.1 (das Skript macht `dotnet tool restor
 ```powershell
 # Teillauf: eine Datei oder ein Ordner von Core (Glob-Muster, mehrere mit Komma getrennt)
 powershell -File tools/stryker.ps1 -Mutate "**/Physics/LineOfSight.cs"
-powershell -File tools/stryker.ps1 -Mutate "**/Physics/**"
+powershell -File tools/stryker.ps1 -Mutate "**/Physics/**" -TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"
 
 # ganz Core (lang, siehe Dauer)
 powershell -File tools/stryker.ps1
 ```
 
-`-Concurrency <n>` begrenzt die parallelen Test-Prozesse (sinnvoll, wenn nebenbei gearbeitet wird). Nicht in der CI ausführen und nicht, während im selben Ordner Gegenproben laufen: Stryker baut das Projekt neu.
+`-TestFilter "<Ausdruck>"` lässt nur passende Tests laufen und macht Teillaufe viel kürzer (siehe Dauer). `-Concurrency <n>` begrenzt die parallelen Test-Prozesse (sinnvoll, wenn nebenbei gearbeitet wird). Nicht in der CI ausführen und nicht, während im selben Ordner Gegenproben laufen: Stryker baut das Projekt neu.
 
 Ein Aufruf baut Core und die Core-Tests (Debug), lässt die Tests einmal ungemutiert laufen und dann je Mutant nur die Tests, die über die Stelle laufen.
 
 ## Bericht lesen
 
-Der Bericht liegt in `StrykerOutput/<Zeitstempel>/reports/` (per `.gitignore` aus dem Repository ausgenommen): `mutation-report.html` (im Browser öffnen; Dateibaum mit Score je Datei, ein Klick auf eine Datei zeigt den Quelltext mit Markierungen) und `mutation-report.json` (maschinenlesbar). Die Konsole zeigt dieselben Zahlen als Tabelle.
+Der Bericht liegt in `StrykerOutput/reports/` (jeder Lauf überschreibt den vorigen; per `.gitignore` aus dem Repository ausgenommen): `mutation-report.html` (im Browser öffnen; Dateibaum mit Score je Datei, ein Klick auf eine Datei zeigt den Quelltext mit Markierungen) und `mutation-report.json` (maschinenlesbar). Die Konsole zeigt dieselben Zahlen als Tabelle.
 
 - **Survived** zuerst lesen: Jeder überlebende Mutant nennt Datei, Zeile, den Originalausdruck und die Änderung. Frage: Würde ein Spieler den Unterschied bemerken? Dann fehlt ein Test oder er prüft zu schwach. Ändert sich nichts Beobachtbares (*gleichwertiger* Mutant, etwa `<` zu `<=` bei einem Wert, der nie genau die Grenze trifft), ist es kein Fehler.
 - **NoCoverage** deckt sich mit der Abdeckung aus dem CRAP-Bericht: nie durchlaufen.
@@ -97,7 +97,19 @@ Aus den auffälligsten überlebenden Mutanten macht die Leitung Test-Issues (ges
 
 ## Dauer
 
-Siehe den Abschnitt „Messung“ unten. Die Laufzeit wächst etwa mit (Zahl der Mutanten) × (Dauer der Tests, die über die Stelle laufen). Für einen ganzen Lauf zuerst einen Ordner messen und hochrechnen; im Zweifel nach Ordnern getrennt laufen lassen.
+Jeder Aufruf hat einen **festen Vorlauf**: Stryker lässt die ganze Suite (rund 6000 Tests) einmal ungemutiert laufen und ein zweites Mal, um zu merken, welcher Test welche Stelle berührt. Das dauerte am 2026-11-30 auf einem stark ausgelasteten Rechner je etwa 9 bis 15 Minuten, ohne dass ein einziger Mutant getestet war. Danach läuft je Mutant nur, was über seine Stelle läuft.
+
+Für Teillaufe deshalb `-TestFilter` setzen (Syntax von `dotnet test --filter`), etwa `-TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"`: Der Vorlauf schrumpft auf Sekunden. Der Preis: Mutanten, die nur ein Test außerhalb des Filters bemerken würde, überleben scheinbar; der Score eines gefilterten Teillaufs ist eine untere Schranke.
+
+Aus den Messungen folgt: Ein ganzer Lauf über Core (16 959 Mutanten angelegt, davon rund 1 000 mit Übersetzungsfehler) wurde **nicht** gestartet. Hochrechnung aus dem Teillauf unten (4 bis 5 Sekunden je Mutant bei ausgelastetem Rechner): in der Größenordnung von **zehn Stunden oder mehr**. Deshalb nach Ordnern getrennt laufen lassen (je Meilenstein-Ende ein bis zwei Ordner, im Wechsel) oder über Nacht.
+
+## Messung (2026-11-30, Stryker 5.2.0)
+
+Aufruf: `-Mutate "**/Physics/LineOfSight.cs,**/Physics/ColumnDetour.cs" -TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"`, Rechner zu 99 % ausgelastet (andere Sitzungen).
+
+- Dauer insgesamt 12,7 Minuten; davon etwa 6,5 Minuten für die 90 getesteten Mutanten (die übrigen 16 869 waren ausgenommen: 15 942 durch den Dateifilter, 915 mit Übersetzungsfehler, 11 „Block schon abgedeckt“, 1 ohne Abdeckung).
+- 57 getötet, 5 Zeitüberschreitung (zählt als getötet), 28 überlebt, 1 ohne Abdeckung: **Mutation Score 68,1 %** (`LineOfSight.cs` 81 %, `ColumnDetour.cs` 64 %).
+- Überlebende Mutanten zeigen vor allem Randfälle (`<` zu `<=` an Grenzwerten), die Drehmatrix in `ColumnDetour.cs` Zeile 103 und 108 (Vorzeichen und Mal/Geteilt-Tausch, ohne dass ein Test den Umweg wirklich nachrechnet) und das Weglassen von `ArgumentNullException.ThrowIfNull` (kein Test ruft mit `null`).
 
 ## Netzwerk
 

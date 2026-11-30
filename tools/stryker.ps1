@@ -8,6 +8,11 @@
 .PARAMETER Mutate
   Teillauf: ein oder mehrere Glob-Muster fuer Core-Dateien, z. B. "**/Physics/**"
   oder "**/Door.cs". Ohne Angabe: ganz Core.
+.PARAMETER TestFilter
+  Nur diese Tests laufen lassen (Syntax von "dotnet test --filter", z. B.
+  "FullyQualifiedName~Core.Tests.Physics"). Verkuerzt den Teillauf stark, weil Stryker
+  sonst zweimal die ganze Suite (6000 Tests) als Vorlauf braucht; Mutanten, die nur ein
+  ausgeschlossener Test bemerken wuerde, ueberleben dann scheinbar.
 .PARAMETER Concurrency
   Zahl paralleler Test-Prozesse (Standard: Stryker waehlt selbst).
 .EXAMPLE
@@ -15,7 +20,8 @@
 #>
 param(
     [string[]]$Mutate = @(),
-    [int]$Concurrency = 0
+    [int]$Concurrency = 0,
+    [string]$TestFilter = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -31,6 +37,7 @@ $strykerArgs = @('stryker', '-f', $config, '--skip-version-check', '-O', $out)
 foreach ($m in ($Mutate | ForEach-Object { $_ -split ',' } | Where-Object { $_ })) {
     $strykerArgs += @('-m', ($m -replace '\\', '/'))
 }
+if ($TestFilter) { $strykerArgs += @('--test-case-filter', $TestFilter) }
 if ($Concurrency -gt 0) { $strykerArgs += @('-c', "$Concurrency") }
 
 # Stryker laeuft im Testprojekt und findet Core ueber dessen Projektreferenz.
@@ -40,5 +47,5 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 $code = $LASTEXITCODE
 $sw.Stop()
 Write-Host ('Dauer: {0:N1} Minuten' -f $sw.Elapsed.TotalMinutes)
-Write-Host 'Bericht: StrykerOutput/<Zeitstempel>/reports/mutation-report.html (und .json)'
+Write-Host 'Bericht: StrykerOutput/reports/mutation-report.html (und .json)'
 exit $code
