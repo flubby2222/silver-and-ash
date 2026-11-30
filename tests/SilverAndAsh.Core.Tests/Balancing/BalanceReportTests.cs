@@ -41,6 +41,8 @@ public class BalanceReportTests
             Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 1f },
             Silver = new SilverBalance { GhoulChance = 1f, GhoulMin = 2, GhoulMax = 2, BatChance = 0.5f, BatMin = 4, BatMax = 6 },
             Drops = new DropsBalance { GhoulChance = 1f, BatChance = 0f, ConsecratedAmmoShare = 0.25f },
+            // Variants (far from the start) have a key chance of their own; this test is about the plain chances.
+            Variants = new VariantsBalance { Ghoul = Balance.Default.Variants.Ghoul with { Chance = 0f, MaxChance = 0f } },
         };
         var level = Catacombs.Build(4, always);
         var ghouls = level.Level.GhoulPositions.Count;
@@ -52,6 +54,69 @@ public class BalanceReportTests
         Assert.Equal(arenas + ghouls + bats, Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
         Assert.Equal((ghouls * 2) + (bats * 0.5 * 5), Value(figures, BalanceReport.Silver, "From enemies (expected)"), 6);
         Assert.Equal(ghouls * 0.75, Value(figures, BalanceReport.Healing, "Blood vials from enemies (expected)"), 6);
+    }
+
+    [Fact]
+    public void Variants_count_as_chance_of_the_room_times_ghouls_and_raise_the_keys_and_health()
+    {
+        var variants = new VariantsBalance
+        {
+            Ghoul = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = 0.5f, MaxChance = 0.5f, ChancePerStep = 0f, HealthFactor = 3f, KeyChance = 1f },
+        };
+        var balance = Balance.Default with
+        {
+            Variants = variants,
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f },
+        };
+        var level = Catacombs.Build(4, balance);
+        var ghouls = level.Level.GhoulPositions.Count;
+        var plain = BalanceReport.Measure(level, balance with { Variants = new VariantsBalance { Ghoul = variants.Ghoul with { Chance = 0f, MaxChance = 0f } } });
+
+        var figures = BalanceReport.Measure(level, balance);
+
+        Assert.Equal(ghouls * 0.5, Value(figures, BalanceReport.Enemies, "Ghoul variants (expected)"), 6);
+        Assert.Equal(ghouls * 0.5, Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
+        Assert.Equal(0, Value(plain, BalanceReport.Enemies, "Ghoul variants (expected)"));
+        Assert.Equal(
+            Value(plain, BalanceReport.Enemies, "Enemy health (with Gorm)") + (ghouls * 0.5 * 2 * Balance.Default.Ghoul.MaxHealth),
+            Value(figures, BalanceReport.Enemies, "Enemy health (with Gorm)"), 6);
+    }
+
+    [Fact]
+    public void A_variants_key_chance_replaces_the_enemy_chance_instead_of_adding_to_it()
+    {
+        // Enemy chance 0.5, half of the ghouls are variants with key chance 1: a variant gives 1 key instead of 0.5,
+        // so the keys are bats * 0.5 + ghouls * (0.5 * 0.5 + 0.5 * 1) = bats * 0.5 + ghouls * 0.75.
+        var balance = Balance.Default with
+        {
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f },
+            Variants = new VariantsBalance
+            {
+                Ghoul = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = 0.5f, MaxChance = 0.5f, ChancePerStep = 0f, KeyChance = 1f },
+            },
+        };
+        var level = Catacombs.Build(4, balance);
+        var ghouls = level.Level.GhoulPositions.Count;
+        var bats = level.Level.BatPositions.Count;
+
+        var figures = BalanceReport.Measure(level, balance);
+
+        Assert.Equal((bats * 0.5) + (ghouls * 0.75), Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
+    }
+
+    [Fact]
+    public void With_the_standard_values_the_expected_variants_sit_only_in_far_rooms()
+    {
+        var level = Catacombs.Build(4, Balance.Default);
+        var minDistance = Balance.Default.Variants.Ghoul.MinDistance;
+        var farGhouls = level.Level.GhoulPositions.Count(position =>
+            level.Rooms.First(room => room.FloorCells.Contains(Level.ToGrid(position.X, position.Z))).DistanceFromStart >= minDistance);
+
+        var expected = Value(BalanceReport.Measure(level, Balance.Default), BalanceReport.Enemies, "Ghoul variants (expected)");
+
+        Assert.True(farGhouls > 0, "No ghoul in a far room - the test would prove nothing.");
+        Assert.True(expected > 0);
+        Assert.True(expected <= farGhouls * Balance.Default.Variants.Ghoul.MaxChance + 1e-9);
     }
 
     [Fact]

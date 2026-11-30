@@ -295,6 +295,22 @@
     "enemyChance": 0.025                // a killed enemy drops one in 2.5 %
   },
 
+  // Stronger variants (issue #336): at most one per kind, same behaviour. PROVISIONAL starting values, still to be balanced.
+  // Whether an enemy is one depends on how far its room is from the start room (rooms counted along the doors, the same
+  // distance as the difficulty by distance). It is decided when the world is built, from the world's seed.
+  "variants": {
+    "ghoul": {
+      "minDistance": 5,                 // in the start room and in rooms nearer than this there are none
+      "chance": 0.1,                    // in a room at this distance 10 % of the ghouls are variants ...
+      "chancePerStep": 0.03,            // ... 3 percentage points more with every room further away ...
+      "maxChance": 0.4,                 // ... but never more than this
+      "healthFactor": 2,                // twice the health
+      "damageFactor": 1.25,             // blow does 25 % more damage (rounded to whole points)
+      "keyChance": 0.25,                // drops a key in 25 % of cases (instead of keys.enemyChance)
+      "sizeFactor": 1.3                 // drawn this much bigger (its hit body stays the same for now, issue #851)
+    }
+  },
+
   // Teleporters at special places of a level (start room, in front of the boss door). Stepping onto one unlocks it for all players.
   "teleporters": {
     "radius": 0.8,                      // metres from its middle within which the feet stand on it (to unlock it and to travel from it)
