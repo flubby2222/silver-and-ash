@@ -166,7 +166,7 @@ def paint_bone(U, V_):
 
 def pale_atlas():
     """Gleicher Malvorgang wie ghoul.py (gleiche Maler), dann je Feld auf die Palette: Haut -> Haut/Knochen um zwei
-    Stufen heller, Lumpen -> Stoff (Helligkeit gleich), Knochenzacken direkt aus der Reihe."""
+    Stufen heller, Lumpen -> Stoff (Helligkeit gleich), Knochenzacken auf die Haut/Knochen-Reihe gelegt (ohne Aufhellung)."""
     painters = dict(ns["PAINTERS"])
     painters["bone"] = paint_bone
     paint = 4
@@ -182,7 +182,7 @@ def pale_atlas():
         if name == "rags":
             out[y0:y1, x0:x1] = to_ramp(sub, STOFF)
         elif name == "bone":
-            out[y0:y1, x0:x1] = sub
+            out[y0:y1, x0:x1] = to_ramp(sub, HAUT)  # Mittelwert der 4x-Malung auf die Reihe legen, sonst Mischfarben
         else:
             out[y0:y1, x0:x1] = to_ramp(sub, HAUT, boost=1.30, add=8)
     return out

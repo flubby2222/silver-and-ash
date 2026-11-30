@@ -5,7 +5,7 @@ Alles unter `assets/` ist per Skript erzeugt, nichts heruntergeladen (`CLAUDE.md
 | Datei | Skript | Datum |
 |---|---|---|
 | `models/ghoul.glb`, `models/ghoul.png` | `tools/models/ghoul.py` (mit `tools/models/psx.py`) | 2026-11-16 |
-| `models/ghoul_strong.glb`, `models/ghoul_strong.png` | `tools/models/ghoul_strong.py` (mit `tools/models/psx.py`; Fassung C der Probe #333: Buckel mit Knochenkamm, breitere Schultern, `--faktor 1.3`; Issue #851) | 2026-11-30 |
+| `models/ghoul_strong.glb`, `models/ghoul_strong.png` | `tools/models/ghoul_strong.py` (mit `tools/models/psx.py`; Fassung C der Probe #333: Buckel mit Knochenkamm, breitere Schultern; Aufruf ohne `--faktor`, das Spiel skaliert mit `variants.ghoul.sizeFactor`; Issue #851) | 2026-11-30 |
 | `models/chest_beggar.glb`, `models/chest_guard.glb`, `models/chest_king.glb`, `models/chest_vampire.glb`, `models/chest_beggar.png`, `models/chest_guard.png`, `models/chest_king.png`, `models/chest_vampire.png` | `tools/models/chest.py` (mit `tools/models/psx.py`) | 2026-11-17 |
 | `models/pistol.glb`, `models/pistol_hand.glb`, `models/pistol.png` | `tools/models/pistol.py` (mit `tools/models/arm.py` und `tools/models/psx.py`; seit Issue #416 Lauf und Mündungsring rundum geschlossen, `pistol_hand.glb` und `pistol.png` unverändert; Prüfung `tools/models/check_closed.py`) | 2026-11-25 |
 | `models/blade.glb`, `models/blade_hand.glb`, `models/blade.png` | `tools/models/blade.py` (mit `tools/models/arm.py` und `tools/models/psx.py`; seit Issue #637 Griff und Knauf kürzer, ganz in der Manschette; `blade_hand.glb` und `blade.png` unverändert) | 2026-11-24 |
