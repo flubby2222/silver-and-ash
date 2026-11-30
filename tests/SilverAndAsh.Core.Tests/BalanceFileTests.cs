@@ -731,6 +731,20 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void A_variant_body_exactly_as_wide_as_the_widest_figure_is_taken_and_a_hair_more_is_not()
+    {
+        var limit = BodySizes.Gorm.Radius / BodySizes.Ghoul.Radius;
+
+        var atLimit = BalanceFile.Parse("{ \"variants\": { \"ghoul\": { \"bodyFactor\": " + limit.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " } } }");
+        var above = BalanceFile.Parse("{ \"variants\": { \"ghoul\": { \"bodyFactor\": " + (limit * 1.01f).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " } } }");
+
+        Assert.Equal(limit, atLimit.Balance.Variants.Ghoul.BodyFactor);
+        Assert.DoesNotContain(atLimit.Warnings, w => w.Contains("variants.ghoul.bodyFactor"));
+        Assert.Equal(Balance.Default.Variants.Ghoul.BodyFactor, above.Balance.Variants.Ghoul.BodyFactor);
+        Assert.Contains(above.Warnings, w => w.Contains("variants.ghoul.bodyFactor"));
+    }
+
+    [Fact]
     public void The_variant_values_of_a_file_arrive_in_the_balance()
     {
         var result = BalanceFile.Parse("""{ "variants": { "ghoul": { "minDistance": 3, "chance": 0.3, "healthFactor": 4, "keyChance": 0.9 } } }""");
