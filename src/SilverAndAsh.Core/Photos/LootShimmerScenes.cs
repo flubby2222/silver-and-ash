@@ -31,12 +31,18 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(TierRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-8m", "The same loot of all four tiers 8 m away: can each piece and its tier still be told? (issue #825)",
             studio => new PhotoSetup(TierRow(studio, 8f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
-        new("loot-shimmer-weapons-3m", "Weapons lying as loot 3 m away - club, rifle, hunting axe, crossbow as bars until they have models, and the throwing knives as three knives, tips together (issue #825).",
+        new("loot-shimmer-weapons-3m", "Weapons lying as loot 3 m away - club, rifle (its own model, issue #892), hunting axe, crossbow as bars until they have models, and the throwing knives as three knives, tips together (issue #825).",
             studio => new PhotoSetup(WeaponRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-knives-2m", "The throwing knives lying as loot, seen from 2 m: three knives, tips together at the bottom, leaning apart (form a2 of the trial piece, issue #825).",
             studio => new PhotoSetup(Hall(studio, 2f, 0.25f, [new ExhibitWeapon(WeaponKind.ThrowingKnives, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-blade-2m", "The silver blade lying as loot, seen from 2 m: its own straight model - pommel, grip, cross-guard and blade on one axis - 0.8 m long, tip lifted, floating clear of the floor (issue #841).",
             studio => new PhotoSetup(Hall(studio, 2f, 0.35f, [new ExhibitWeapon(WeaponKind.SilverBlade, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+        new("loot-shimmer-rifle-2m", "The rifle lying as loot, seen from 2 m: its own model (the shaft grip of the trial piece), 0.75 m long, muzzle lifted, floating clear of the floor and lighting up in the colour of its tier (issue #892).",
+            studio => new PhotoSetup(Hall(studio, 2f, 0.35f, [new ExhibitWeapon(WeaponKind.Rifle, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+        new("loot-shimmer-blunderbuss-2m", "The blunderbuss lying as loot, seen from 2 m: its own model (the bell mouth and stock neck of the trial piece), 0.55 m long, muzzle lifted, floating clear of the floor and lighting up in the colour of its tier (issue #892).",
+            studio => new PhotoSetup(Hall(studio, 2f, 0.35f, [new ExhibitWeapon(WeaponKind.Blunderbuss, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+        new("loot-shimmer-long-3m", "The rifle and the blunderbuss lying side by side 3 m away, with the throwing knives: can the two long weapons be told apart from each other and from the bars and knives? (issue #892)",
+            studio => new PhotoSetup(Hall(studio, 3f, 0.3f, LongRow(), [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-pair-3m", "Two pieces of loot 0.4 m apart, 3 m away: their glows on the floor overlap without flickering (issue #825).",
             studio => new PhotoSetup(Hall(studio, 3f, 0.2f, [], Row([ItemKind.BladeParry, ItemKind.SilverRosary], 0.4f), (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-frost-4m", "A piece of loot next to a chilled ghoul 4 m away: its glow on the floor lies over the disc of rime without flickering (issue #825).",
@@ -83,6 +89,13 @@ internal static class LootShimmerScenes
     private static GameWorld TierRow(PhotoStudio studio, float metres, float lookHeight = 0.3f) =>
         Hall(studio, metres, lookHeight, [new ExhibitWeapon(WeaponKind.ThrowingKnives, new Vector3(1.8f, 0f, 0f))],
             Row(ItemOfEachTier, 0.9f, -0.45f), (_, _) => null);
+
+    private static List<ExhibitWeapon> LongRow() =>
+    [
+        new(WeaponKind.Rifle, new Vector3(-0.9f, 0f, 0f)),
+        new(WeaponKind.Blunderbuss, new Vector3(0f, 0f, 0f)),
+        new(WeaponKind.ThrowingKnives, new Vector3(0.9f, 0f, 0f)),
+    ];
 
     private static GameWorld WeaponRow(PhotoStudio studio, float metres)
     {

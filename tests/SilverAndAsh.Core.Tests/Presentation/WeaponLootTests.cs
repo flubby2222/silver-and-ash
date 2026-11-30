@@ -46,9 +46,9 @@ public class WeaponLootTests
     }
 
     [Fact]
-    public void The_silver_blade_and_the_throwing_knives_lie_as_models_every_other_weapon_as_a_bar()
+    public void The_silver_blade_the_rifle_the_blunderbuss_and_the_throwing_knives_lie_as_models_every_other_weapon_as_a_bar()
     {
-        Assert.Equal([WeaponKind.SilverBlade, WeaponKind.ThrowingKnives], WeaponLoot.WithModel.Order());
+        Assert.Equal([WeaponKind.SilverBlade, WeaponKind.Rifle, WeaponKind.Blunderbuss, WeaponKind.ThrowingKnives], WeaponLoot.WithModel.Order());
         foreach (var kind in Enum.GetValues<WeaponKind>().Except(WeaponLoot.WithModel))
         {
             Assert.Null(WeaponLoot.ModelOf(kind));
@@ -93,6 +93,65 @@ public class WeaponLootTests
         Assert.Equal(WeaponLoot.Lowest - LootShimmer.Bob, lowestEver, 0.002f);
         Assert.True(lowestEver > LootShimmer.GlowLiftOf(LootShimmer.GlowLiftSteps - 1), $"the blade dips to {lowestEver} m, into the glow on the floor");
         Assert.True(highestEver < 0.75f, $"the blade reaches {highestEver} m up - it floats, it does not stand");
+    }
+
+    // The corners of a lying weapon in the piece's space, before it turns and bobs.
+    private static List<Vector3> Lying(WeaponKind kind)
+    {
+        var corners = CornersOf(kind);
+        var frame = Assert.Single(WeaponLoot.Frames(kind, corners));
+        return [.. corners.Select(corner => Vector3.Transform(corner, frame))];
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.Rifle, WeaponLoot.RifleLength)]
+    [InlineData(WeaponKind.Blunderbuss, WeaponLoot.BlunderbussLength)]
+    public void A_lying_long_weapon_has_its_length_and_stays_clear_of_the_floor_at_every_tick(WeaponKind kind, float length)
+    {
+        var piece = Lying(kind);
+        // The length is the longest side of the box round the laid piece before its tip is lifted (a bulky gun's
+        // corners are not on its axis, so the distance of the farthest two is longer).
+        var upright = piece.Select(corner => Vector3.Transform(corner, Matrix4x4.CreateRotationZ(-WeaponPicture.TiltDegrees * MathF.PI / 180f))).ToList();
+        var size = upright.Aggregate(Vector3.Max) - upright.Aggregate(Vector3.Min);
+        var longest = MathF.Max(size.X, MathF.Max(size.Y, size.Z));
+        var lowestEver = float.PositiveInfinity;
+        foreach (var id in (int[])[0, 1, 7, 12])
+        {
+            for (var tick = 0; tick < Ticks; tick++)
+            {
+                var seconds = tick * (double)SimulationClock.SecondsPerTick;
+                var place = Matrix4x4.CreateRotationY(LootShimmer.TurnOf(seconds, id))
+                    * Matrix4x4.CreateTranslation(0f, LootShimmer.BobOf(seconds, id), 0f);
+                lowestEver = MathF.Min(lowestEver, piece.Min(corner => Vector3.Transform(corner, place).Y));
+            }
+        }
+
+        Assert.Equal(length, WeaponLoot.LieOf(kind)!.Value.Length);
+        Assert.Equal(length, longest, 0.01f);
+        Assert.Equal(WeaponLoot.Lowest - LootShimmer.Bob, lowestEver, 0.002f);
+        Assert.True(lowestEver > LootShimmer.GlowLiftOf(LootShimmer.GlowLiftSteps - 1), $"{kind} dips to {lowestEver} m, into the glow on the floor");
+    }
+
+    [Fact]
+    public void The_rifle_lies_longer_than_the_blunderbuss_and_both_turn_round_their_middle_with_the_muzzle_lifted()
+    {
+        Assert.True(WeaponLoot.RifleLength > WeaponLoot.BlunderbussLength);
+        foreach (var kind in new[] { WeaponKind.Rifle, WeaponKind.Blunderbuss })
+        {
+            var corners = CornersOf(kind);
+            var frame = Assert.Single(WeaponLoot.Frames(kind, corners));
+            var axis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, frame));
+            var (sin, cos) = MathF.SinCos(WeaponPicture.TiltDegrees * MathF.PI / 180f);
+            var piece = Lying(kind);
+            var min = piece.Aggregate(Vector3.Min);
+            var max = piece.Aggregate(Vector3.Max);
+
+            Assert.Equal(cos, axis.X, 4);
+            Assert.Equal(sin, axis.Y, 4);
+            Assert.Equal(0f, axis.Z, 4);
+            Assert.Equal(-min.X, max.X, 0.03f);
+            Assert.Equal(-min.Z, max.Z, 0.03f);
+        }
     }
 
     [Fact]
