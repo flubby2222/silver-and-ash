@@ -306,10 +306,12 @@ public class MuzzleSmokeTests
         Assert.Empty(smoke.Clouds);
     }
 
+    // Issue #878: the rifle and the blunderbuss make the blast and smoke now (the rows were "no smoke" until then, as the issue
+    // of the blast #853 left them for this one); they are tested in LongWeaponRecoilTests.
     [Theory]
-    [InlineData(WeaponKind.Rifle)]
-    [InlineData(WeaponKind.Blunderbuss)]
     [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.StakeCrossbow)]
+    [InlineData(WeaponKind.ThrowingKnives)]
     public void Shots_of_other_weapons_leave_no_smoke(WeaponKind weapon)
     {
         var smoke = new MuzzleSmoke();

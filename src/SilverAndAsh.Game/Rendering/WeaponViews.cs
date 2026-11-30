@@ -98,6 +98,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private WeaponKind _ranged;     // which ranged weapon is in the right hand
     private readonly ReloadMotion _reload = new();
     private readonly KnifeThrowClock _knifeThrow = new();
+    private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
     private readonly MuzzleBlastClock _blast = new();   // the pistol's flash, smoke and light (issue #853)
     private Matrix4x4 _camera = Matrix4x4.Identity;      // camera space to world, of the frame being drawn
     private ShotFired? _pendingShot;     // a pistol shot whose smoke is set into the world when its muzzle is drawn
@@ -146,7 +147,8 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
                 _recoil = 0f;
                 _flash = 1f;
                 _holyFlash = shot.Consecrated;
-                if (shot.Weapon == WeaponKind.Pistol)
+                _longRecoil.Fire(shot.Weapon);
+                if (MuzzleBlast.Has(shot.Weapon))
                 {
                     _blast.Fire(shot.Consecrated);
                     _pendingShot = shot;
@@ -167,6 +169,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         _recoil = MathF.Min(1f, _recoil + frameSeconds / RecoilSeconds);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _blast.Step(frameSeconds);
+        _longRecoil.Step(frameSeconds);
         _smoke.Step(frameSeconds);
 
         _consecrated = player.IsConsecrated;
@@ -500,15 +503,29 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         DrawSleeve(hand, ThrowingKnivesPose.Sleeve(move) * _modelMotion, ThrowingKnivesPose.Forearm(move, hand.Rig.Pivots[1]));
     }
 
-    // The rifle and the blunderbuss (issue #859): the weapon on its seat in the hand, the pistol's sleeve on the hand. Only the
-    // posture at rest; recoil and reload come with issues #878 and #860. The hammer stays at rest too.
+    // The rifle and the blunderbuss (issues #859, #878): the weapon on its seat in the hand, the pistol's sleeve on the hand.
+    // A shot kicks the hand back and lifts the muzzle (the approved recoil of the probe), blows the muzzle blast and smoke as
+    // the pistol does, and with consecrated ammunition the weapon shimmers pale and holy. Reload comes with issue #860.
     private void DrawLongWeaponModel(TexturedModel weapon, TexturedModel hand)
     {
-        var grip = LongWeaponPose.Hand(_ranged) * _modelMotion;
-        weapon.Rig.Pose(_longTurns, LongWeaponPose.Weapon(_ranged) * _modelMotion, _longFrames);
+        var kick = _longRecoil.Amount(_ranged);
+        var grip = LongWeaponPose.Hand(_ranged, kick) * _modelMotion;
+        weapon.Rig.Pose(_longTurns, LongWeaponPose.Weapon(_ranged, kick) * _modelMotion, _longFrames);
+        // The model has no barrel of its own (one part for stock and barrel), so the whole gun shimmers.
+        if (_consecrated)
+        {
+            shader?.SetFlash(HolyGlow, 0.45f + 0.35f * MathF.Sin(_time * 6f));
+        }
+
         weapon.DrawPart(0, _longFrames[0]);
+        if (_consecrated)
+        {
+            shader?.SetFlash(HolyGlow, 0f);
+        }
+
         weapon.DrawPart(1, _longFrames[1]);
-        DrawSleeve(hand, grip, LongWeaponPose.Forearm(_ranged, hand.Rig.Pivots[1]));
+        DrawSleeve(hand, grip, LongWeaponPose.Forearm(_ranged, hand.Rig.Pivots[1], kick));
+        DrawMuzzleBlast(_longFrames[0], LongWeaponPose.Hold(_ranged)!.Muzzle);
     }
 
     private void DrawPistolModel(TexturedModel pistol, TexturedModel hand, Matrix4x4 grip, float kick)
@@ -540,7 +557,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
 
         // The muzzle blast (issue #853): the flash cone and the cloud of smoke, drawn flat over everything, pale cold after a
         // consecrated shot. The model's own flash part (4) is no longer drawn.
-        DrawMuzzleBlast(_pistolFrames[1]);
+        DrawMuzzleBlast(_pistolFrames[1], PistolMuzzle);
     }
 
     // Where the pistol's barrel ends in its own model space (the flash part of the model starts there).
@@ -549,7 +566,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     // The muzzle blast drawn as flat, hard squares and one polygon in the plane of the picture through the muzzle, painted
     // in order without depth (as the probe paints them). The numbers come from MuzzleBlast, in unshrunk metres; this puts
     // them on the screen: along the barrel as it runs on the screen, which is found from the muzzle and a point 10 cm on.
-    private void DrawMuzzleBlast(Matrix4x4 barrel)
+    private void DrawMuzzleBlast(Matrix4x4 barrel, Vector3 muzzleInModel)
     {
         var right = new Vector3(_camera.M11, _camera.M12, _camera.M13);
         var up = new Vector3(_camera.M21, _camera.M22, _camera.M23);
@@ -563,8 +580,8 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             return new Vector3(Vector3.Dot(relative, right), Vector3.Dot(relative, up), Vector3.Dot(relative, forward));
         }
 
-        var muzzle = ToCamera(Vector3.Transform(PistolMuzzle, barrel));
-        var ahead = ToCamera(Vector3.Transform(PistolMuzzle + new Vector3(0f, 0f, 0.1f), barrel));
+        var muzzle = ToCamera(Vector3.Transform(muzzleInModel, barrel));
+        var ahead = ToCamera(Vector3.Transform(muzzleInModel + new Vector3(0f, 0f, 0.1f), barrel));
         var onScreen = new Vector2((ahead.X / ahead.Z) - (muzzle.X / muzzle.Z), (ahead.Y / ahead.Z) - (muzzle.Y / muzzle.Z));
         var along = onScreen.LengthSquared() > 1e-10f ? Vector2.Normalize(onScreen) : new Vector2(-0.8821f, 0.4711f);
         _muzzleCamera = muzzle;
@@ -685,7 +702,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
 
     public (Vector3 Position, float Strength) MuzzleLight(Vector3 eye, Vector3 forward)
     {
-        var strength = _ranged == WeaponKind.Pistol ? _blast.LightStrength : 0f;
+        var strength = MuzzleBlast.Has(_ranged) ? _blast.LightStrength : 0f;
         var position = eye + Vector3.TransformNormal(_muzzleCamera * WeaponPose.ShrinkTowardsEye, CameraToWorld(Vector3.Zero, forward));
         return (position, strength);
     }
