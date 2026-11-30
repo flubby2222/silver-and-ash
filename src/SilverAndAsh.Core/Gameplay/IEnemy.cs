@@ -36,4 +36,29 @@ internal interface IEnemy : ITarget
 
     /// <summary>Puts it somewhere else at once, without walking there.</summary>
     void PlaceAt(Vector3 position);
+
+    /// <summary>
+    /// Puts it over the point <paramref name="floor"/> (the middle of a cell, at its floor) and hides it there, the
+    /// way of its kind (issues #424 and #445): a ghoul inside the floor, a bat - at its hovering height - inside the
+    /// ceiling of that cell in <paramref name="level"/>. An enemy that never hides (Gorm) stays where and as it is.
+    /// </summary>
+    void HideAt(World.Level level, Vector3 floor);
+
+    /// <summary>Lets it come out of its hiding place over <paramref name="ticks"/> ticks (a wave comes out, issue #424). Nothing for an enemy that never hides.</summary>
+    void Emerge(int ticks);
+
+    /// <summary>
+    /// Its push from a heavy blow or a pull (club, whip) - null if nothing moves it (Gorm stands firm). The world
+    /// starts it; the enemy slides while it lasts.
+    /// </summary>
+    Knockback? Knockback { get; }
+
+    /// <summary>The step it gets over when it is pulled (<see cref="PullPath"/>): a walker a player's step, a flier any.</summary>
+    float StepHeight { get; }
+
+    /// <summary>True if it moves on the floor: pulled, it stops at the edge of a pit. A flier keeps its height.</summary>
+    bool WalksOnTheFloor { get; }
+
+    /// <summary>The experience its death gives the one who beat it (from balance.json); 0 if it gives none (Gorm).</summary>
+    int Experience { get; }
 }

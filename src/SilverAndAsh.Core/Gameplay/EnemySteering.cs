@@ -1,0 +1,180 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>How an enemy measures the distance to a player it might see (<see cref="EnemySteering.CanSee"/>).</summary>
+internal enum SightMeasure
+{
+    /// <summary>
+    /// For an enemy on the floor (the ghoul): the distance on the ground plane, feet to feet. Its sight range is a
+    /// distance to walk, like its reach and its way - a player on a ledge above it is as near as one beside it.
+    /// </summary>
+    AlongTheFloor,
+
+    /// <summary>
+    /// For an enemy in the air (the bat): the straight distance from its body to the player's eyes. Its height is part
+    /// of the way to the player - measured on the ground plane, a bat under a high ceiling would notice a player from
+    /// as far away as one hovering at eye level, and it could not even dive that far.
+    /// </summary>
+    ThroughTheAir,
+}
+
+/// <summary>
+/// What every enemy does alike when it goes after a player (issue #482): choosing its target, seeing it, finding the
+/// way to it, turning and walking. An enemy has one of these (composition, no base class) and keeps what is its own -
+/// its states, its attacks, its timing. A new kind of enemy uses it instead of copying these pieces once more.
+/// <para>
+/// It holds the way it follows (the waypoints and the count to the next search) and the measures of the body it steers;
+/// the body's place, speed and direction stay with the enemy and come in with every call.
+/// </para>
+/// </summary>
+internal sealed class EnemySteering
+{
+    /// <summary>A waypoint this near (metres, on the ground plane) counts as reached: on to the next one.</summary>
+    public const float WaypointReached = 0.25f;
+
+    private readonly float _radius;
+    private readonly float _height;
+    private readonly float _gravity;
+    private readonly float _stepHeight;
+    private readonly int _repathTicks;
+
+    private List<Vector3> _waypoints = [];
+    private int _repathTicksLeft;
+    private (int X, int Z) _pathGoal;
+
+    /// <summary>
+    /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
+    /// <paramref name="gravity"/>, searches its way anew every <paramref name="repathTicks"/> and gets over steps of
+    /// <paramref name="stepHeight"/> on its way (a flier: over every floor).
+    /// </summary>
+    public EnemySteering(float radius, float height, float gravity, int repathTicks, float stepHeight = BodySizes.Player.StepHeight)
+    {
+        _radius = radius;
+        _height = height;
+        _gravity = gravity;
+        _repathTicks = repathTicks;
+        _stepHeight = stepHeight;
+    }
+
+    /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or knows no way).</summary>
+    public IReadOnlyList<Vector3> Waypoints => _waypoints;
+
+    /// <summary>The distance between two points on the ground plane - heights do not count.</summary>
+    public static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+
+    /// <summary>
+    /// The player an enemy at <paramref name="from"/> goes after (online co-op rule 1: one of THE players, and only a
+    /// living one): the nearest one it sees (<paramref name="sees"/>) - or, if it sees none but is
+    /// <paramref name="alerted"/> (it was hit), the nearest one at all. Null if there is none. Of two equally near
+    /// players the earlier in the list is taken.
+    /// </summary>
+    public static Player? ChooseTarget(IReadOnlyList<Player> players, Vector3 from, Func<Player, bool> sees, bool alerted = false)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(sees);
+        var living = players.Where(player => !player.IsDead).ToList();
+        return Nearest(living.Where(sees), from) ?? (alerted ? Nearest(living, from) : null);
+    }
+
+    /// <summary>The nearest living player to <paramref name="from"/>, seen or not - for an enemy that always knows where they are (Gorm).</summary>
+    public static Player? NearestLiving(IReadOnlyList<Player> players, Vector3 from) =>
+        ChooseTarget(players, from, sees: _ => true);
+
+    private static Player? Nearest(IEnumerable<Player> players, Vector3 from) =>
+        players.MinBy(player => FlatDistance(from, player.Position));
+
+    /// <summary>
+    /// True if an enemy sees <paramref name="player"/>: within <paramref name="range"/> - measured as
+    /// <paramref name="measure"/> says, from its <paramref name="feet"/> along the floor or from its
+    /// <paramref name="eye"/> through the air - and nothing between its <paramref name="eye"/> and the player's eyes.
+    /// One check for every enemy; the two measures are the one difference between them, and
+    /// <see cref="SightMeasure"/> says why (issue #482).
+    /// </summary>
+    public static bool CanSee(Level level, Vector3 feet, Vector3 eye, Player player, float range, SightMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(player);
+        var distance = measure == SightMeasure.AlongTheFloor
+            ? FlatDistance(feet, player.Position)
+            : Vector3.Distance(eye, player.EyePosition);
+        return distance <= range && LineOfSight.IsClear(level, eye, player.EyePosition);
+    }
+
+    /// <summary>
+    /// The flat direction (length 1) from <paramref name="from"/> towards <paramref name="point"/> - or
+    /// <paramref name="current"/> if the point lies right above or below: then there is no direction to turn to.
+    /// </summary>
+    public static Vector3 FacingTowards(Vector3 from, Vector3 point, Vector3 current)
+    {
+        var flat = (point - from) with { Y = 0f };
+        return flat.LengthSquared() > 0.0001f ? Vector3.Normalize(flat) : current;
+    }
+
+    /// <summary>True if the body can go from <paramref name="position"/> straight to <paramref name="target"/> in <paramref name="ways"/>.</summary>
+    public bool CanGoStraight(Level ways, Vector3 position, Vector3 target) =>
+        Pathfinder.CanWalkStraight(ways, position, target, _radius, _stepHeight);
+
+    /// <summary>
+    /// The point to head for on the way from <paramref name="position"/> to <paramref name="target"/>: the target
+    /// itself if nothing is in the way, otherwise the next waypoint (<see cref="NextWaypoint"/>). Null if there is no
+    /// way. <paramref name="ways"/> is the level the way is searched in (chest cells may be wall there),
+    /// <paramref name="level"/> the one whose columns it must get past.
+    /// </summary>
+    public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
+    {
+        if (CanGoStraight(ways, position, target))
+        {
+            ForgetWay();
+            return target;
+        }
+
+        return NextWaypoint(ways, level, position, target);
+    }
+
+    /// <summary>
+    /// The next point of the smoothed way of the grid search from <paramref name="position"/> to
+    /// <paramref name="target"/> - searched again every few ticks, when the target changed its cell or the way ran out.
+    /// Waypoints it has reached (<see cref="WaypointReached"/>) and ones under a column are passed over. Null if there
+    /// is no way.
+    /// </summary>
+    public Vector3? NextWaypoint(Level ways, Level level, Vector3 position, Vector3 target)
+    {
+        var goal = Level.ToGrid(target.X, target.Z);
+        if (--_repathTicksLeft <= 0 || goal != _pathGoal || _waypoints.Count == 0)
+        {
+            var path = Pathfinder.FindPath(ways, Level.ToGrid(position.X, position.Z), goal, _stepHeight);
+            _waypoints = path is null ? [] : Pathfinder.Smooth(ways, path, _radius, _stepHeight).ToList();
+            _repathTicksLeft = _repathTicks;
+            _pathGoal = goal;
+        }
+
+        while (_waypoints.Count > 0 && FlatDistance(position, _waypoints[0]) < WaypointReached)
+        {
+            _waypoints.RemoveAt(0);
+        }
+
+        ColumnDetour.SkipUnreachable(_waypoints, level, _radius);
+        return _waypoints.Count > 0 ? _waypoints[0] : null;
+    }
+
+    /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
+    public void ForgetWay() => _waypoints.Clear();
+
+    /// <summary>
+    /// One tick of walking on the floor with <paramref name="flatVelocity"/> (zero: standing), with the same collision
+    /// rules as a player: walls, steps, the bodies in <paramref name="obstacles"/>, gravity. <paramref name="velocity"/>
+    /// is the one it had; only its fall is kept. Returns where it is afterwards and how fast.
+    /// </summary>
+    public (Vector3 Position, Vector3 Velocity) Walk(
+        Level level, Vector3 position, Vector3 velocity, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles)
+    {
+        const float Dt = SimulationClock.SecondsPerTick;
+        velocity = flatVelocity with { Y = velocity.Y };
+        (position, velocity) = CharacterCollision.Move(level, position, velocity, _radius, Dt, _height, bodies: obstacles);
+        (position, velocity, _) = CharacterCollision.MoveVertically(level, position, velocity, _radius, _height, _gravity, Dt);
+        return (position, velocity);
+    }
+}

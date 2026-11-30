@@ -29,21 +29,18 @@ public sealed class Ghoul : IEnemy
 {
     private readonly GhoulBalance _ghoul;
     private readonly GraveChillBalance _chill;
-    private readonly float _gravity;
     private readonly int _corpseTicks;
     private readonly int _windUpTicks;
     private readonly int _recoverTicks;
-    private readonly int _repathTicks;
     private readonly float _attackCosine;
+    private readonly EnemySteering _steering;
+    private readonly int _experience;
 
     private int _corpseTicksLeft;
     private int _stateTicksLeft;
     private bool _alerted;
     private Player? _target;
-    private List<Vector3> _waypoints = [];
     private Level? _paths;
-    private int _repathTicksLeft;
-    private (int X, int Z) _pathGoal;
 
     /// <summary>
     /// Creates a ghoul at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>,
@@ -58,12 +55,14 @@ public sealed class Ghoul : IEnemy
         balance ??= Balance.Default;
         _ghoul = balance.Ghoul;
         _chill = balance.StatusEffects.GraveChill;
-        _gravity = balance.Player.Gravity;
+        _experience = balance.Experience.Ghoul;
         _corpseTicks = SimulationClock.SecondsToTicks(_ghoul.CorpseTime);
         _windUpTicks = SimulationClock.SecondsToTicks(_ghoul.WindUpTime);
         _recoverTicks = SimulationClock.SecondsToTicks(_ghoul.RecoverTime);
-        _repathTicks = SimulationClock.SecondsToTicks(_ghoul.RepathTime);
         _attackCosine = MathF.Cos(_ghoul.AttackHalfAngle * MathF.PI / 180f);
+        _steering = new EnemySteering(
+            BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, balance.Player.Gravity,
+            SimulationClock.SecondsToTicks(_ghoul.RepathTime));
         Health = _ghoul.MaxHealth;
     }
 
@@ -128,6 +127,23 @@ public sealed class Ghoul : IEnemy
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
     bool IEnemy.IsOut => Emergence.IsPresent;
+
+    // It waits inside the floor: sunk by its own height.
+    void IEnemy.HideAt(Level level, Vector3 floor)
+    {
+        PlaceAt(floor);
+        Emergence.Hide(new Vector3(0f, -BodySizes.Ghoul.Height, 0f));
+    }
+
+    void IEnemy.Emerge(int ticks) => Emergence.Start(ticks);
+
+    Knockback? IEnemy.Knockback => Knockback;
+
+    float IEnemy.StepHeight => BodySizes.Player.StepHeight;
+
+    bool IEnemy.WalksOnTheFloor => true;
+
+    int IEnemy.Experience => _experience;
 
     public bool IsHittable => !IsDead && Emergence.IsPresent;
 
@@ -228,8 +244,7 @@ public sealed class Ghoul : IEnemy
         if (State == GhoulState.Lurking)
         {
             // Online co-op rule 1: choose from THE players, not "the player" - and only living ones.
-            _target = players.FirstOrDefault(player => !player.IsDead && CanSee(level, player))
-                ?? (_alerted ? Nearest(players) : null);
+            _target = EnemySteering.ChooseTarget(players, Position, player => CanSee(level, player), _alerted);
             if (_target is null)
             {
                 Stand(level, obstacles);
@@ -305,16 +320,14 @@ public sealed class Ghoul : IEnemy
         Stand(level, obstacles);
     }
 
-    /// <summary>A player it can see: closer than its sight range and nothing in between (from eye to eye).</summary>
-    private bool CanSee(Level level, Player player)
-    {
-        var eye = Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight, 0f);
-        return FlatDistance(Position, player.Position) <= _ghoul.SightRange
-            && LineOfSight.IsClear(level, eye, player.EyePosition);
-    }
-
-    private Player? Nearest(IReadOnlyList<Player> players) =>
-        players.Where(player => !player.IsDead).OrderBy(player => FlatDistance(Position, player.Position)).FirstOrDefault();
+    /// <summary>
+    /// A player it can see: closer than its sight range - along the floor, it crawls (<see cref="SightMeasure"/>) - and
+    /// nothing in between (from eye to eye).
+    /// </summary>
+    private bool CanSee(Level level, Player player) =>
+        EnemySteering.CanSee(
+            level, Position, Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight, 0f), player, _ghoul.SightRange,
+            SightMeasure.AlongTheFloor);
 
     /// <summary>Close enough to start a blow.</summary>
     private bool InReach(Player player) => IsWithin(player, _ghoul.AttackReach);
@@ -330,7 +343,7 @@ public sealed class Ghoul : IEnemy
         InHitReach(player) && InFront(player) && CanSee(level, player);
 
     private bool IsWithin(Player player, float reach) =>
-        FlatDistance(Position, player.Position) <= reach
+        EnemySteering.FlatDistance(Position, player.Position) <= reach
         && MathF.Abs(player.Position.Y - Position.Y) < BodySizes.Ghoul.Height;
 
     private bool InFront(Player player)
@@ -349,38 +362,8 @@ public sealed class Ghoul : IEnemy
     /// </summary>
     private void Crawl(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
     {
-        var ways = WaysIn(level);
-        Vector3? next = null;
-        if (Pathfinder.CanWalkStraight(ways, Position, target.Position, BodySizes.Ghoul.Radius))
-        {
-            next = target.Position;
-            _waypoints.Clear();
-        }
-        else
-        {
-            var goal = Level.ToGrid(target.Position.X, target.Position.Z);
-            if (--_repathTicksLeft <= 0 || goal != _pathGoal || _waypoints.Count == 0)
-            {
-                var start = Level.ToGrid(Position.X, Position.Z);
-                var path = Pathfinder.FindPath(ways, start, goal);
-                _waypoints = path is null ? [] : Pathfinder.Smooth(ways, path, BodySizes.Ghoul.Radius).ToList();
-                _repathTicksLeft = _repathTicks;
-                _pathGoal = goal;
-            }
-
-            while (_waypoints.Count > 0 && FlatDistance(Position, _waypoints[0]) < 0.25f)
-            {
-                _waypoints.RemoveAt(0);
-            }
-
-            ColumnDetour.SkipUnreachable(_waypoints, level, BodySizes.Ghoul.Radius);
-            if (_waypoints.Count > 0)
-            {
-                next = _waypoints[0];
-            }
-        }
-
-        if (next is not { } point || FlatDistance(Position, point) < 0.001f)
+        var next = _steering.NextPoint(WaysIn(level), level, Position, target.Position);
+        if (next is not { } point || EnemySteering.FlatDistance(Position, point) < 0.001f)
         {
             Stand(level, obstacles);
             return;
@@ -393,28 +376,10 @@ public sealed class Ghoul : IEnemy
     private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles) => Move(level, Vector3.Zero, obstacles);
 
     /// <summary>Moves with the same collision rules as the player: walls, steps, other bodies, gravity.</summary>
-    private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles)
-    {
-        const float Dt = SimulationClock.SecondsPerTick;
-        var velocity = flatVelocity with { Y = Velocity.Y };
-        (var position, velocity) = CharacterCollision.Move(
-            level, Position, velocity, BodySizes.Ghoul.Radius, Dt, BodySizes.Ghoul.Height, bodies: obstacles);
-        (position, velocity, _) = CharacterCollision.MoveVertically(
-            level, position, velocity, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, _gravity, Dt);
-        Position = position;
-        Velocity = velocity;
-    }
+    private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles) =>
+        (Position, Velocity) = _steering.Walk(level, Position, Velocity, flatVelocity, obstacles);
 
-    private void FaceTowards(Vector3 point)
-    {
-        var flat = (point - Position) with { Y = 0f };
-        if (flat.LengthSquared() > 0.0001f)
-        {
-            Facing = Vector3.Normalize(flat);
-        }
-    }
-
-    private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+    private void FaceTowards(Vector3 point) => Facing = EnemySteering.FacingTowards(Position, point, Facing);
 
     /// <summary>Advances the timers by one tick: it rises further out of the floor; a dead body disappears after a while.</summary>
     public void Tick(ICollection<GameEvent> events)
