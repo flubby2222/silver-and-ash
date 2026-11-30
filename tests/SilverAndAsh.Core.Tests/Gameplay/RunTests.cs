@@ -276,6 +276,19 @@ public class RunTests
     }
 
     [Fact]
+    public void A_victory_delay_of_zero_still_needs_a_victory()
+    {
+        var world = World(RoomKind.Boss, withGhoul: false, Balance.Default with { VictoryDelay = 0f });
+        EnterMiddleRoom(world);
+        Run(world, PlayerInput.None, 5);
+        Assert.False(world.ShouldShowVictory);
+
+        ClimbStairs(world);
+
+        Assert.True(world.ShouldShowVictory);
+    }
+
+    [Fact]
     public void Dying_after_the_victory_does_not_lose_the_run()
     {
         var world = World(RoomKind.Boss, withGhoul: false);
