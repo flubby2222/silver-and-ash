@@ -24,6 +24,7 @@ Grundlage war der Vortrag „Rethinking Claude Code Best Practices“ (Lydia Hal
 | **Code** | Arbeits-Sitzung | Spiellogik und Darstellung laut Issue |
 | **Grafikdesigner** | Arbeits-Sitzung | Modelle, später HUD und Räume |
 | **Audiodesigner** | Arbeits-Sitzung | Geräusche und Ambiente |
+| **Effektdesigner** (Nachtrag 2026-11-30, Issue [#352](https://github.com/flubby2222/silver-and-ash/issues/352)) | Arbeits-Sitzung | alles Bewegte im Bild, das kein Modell ist (Flammen, Funken, Rauch, Mündungsfeuer, Treffer-Effekte, flackerndes Licht); Probestücke außerhalb des Spiels, Darstellungs-Code nur in `SilverAndAsh.Game` |
 | **Tester** | frische Sitzung pro PR | prüft gegen die Abnahmekriterien des Issues |
 | **Reviewer** | frische Sitzung pro PR | unabhängige Code-Review |
 
@@ -56,6 +57,8 @@ Die Sitzung, die den Code geschrieben hat, gibt nie selbst frei. Review und Test
 3. Integriert wird, sobald **drei Stücke in Folge ohne Nacharbeit** durchgehen. Davor gibt es einmal eine **Stil-Abnahme** durch den Menschen (Bilder und erste Hörprobe).
 
 Erste Aufgaben: Ghul, Pistole, Silberklinge und Kiste (Grafik); Pistolenschuss, Klingentreffer, Ghul-Laut, Schritte und Katakomben-Ambiente (Audio).
+
+Nachtrag 2026-11-30, gilt für alle Designer: **Ein Probe-Issue wird erst geschlossen, wenn für das Gewählte ein Einbau-Issue existiert.**
 
 ### Woher Modelle und Töne kommen
 
