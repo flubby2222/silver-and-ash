@@ -65,6 +65,10 @@ public static class MotionScenes
                     Move = tick > Rest && tick <= Rest + SmokeMoveTicks ? Vector2.UnitY : Vector2.Zero,
                 },
             }),
+        new("rifle-rest-walk", "The rifle chosen and held at rest while walking forward and turning a quarter to the right: the bob and the sway on the long weapon (issue #859).",
+            studio => LongWeaponRestWalk(studio, WeaponKind.Rifle, 1)),
+        new("blunderbuss-rest-walk", "The blunderbuss chosen and held at rest while walking forward and turning a quarter to the right: the bob and the sway on the long weapon (issue #859).",
+            studio => LongWeaponRestWalk(studio, WeaponKind.Blunderbuss, 2)),
         new("pistol-shot-turn", "A pistol shot, then a sidestep and a quarter turn to the right over thirty ticks: the smoke stays where it was left.",
             studio =>
             {
@@ -254,6 +258,30 @@ public static class MotionScenes
     {
         world.Player.Consecrate(60f);
         return world;
+    }
+
+    // A long weapon chosen and left at rest while the player walks forward and turns a quarter to the right over sixty ticks
+    // (issue #859): the view turns as in the game, once a frame, outside the tick (Player.Look).
+    private static PhotoSetup LongWeaponRestWalk(PhotoStudio studio, WeaponKind kind, int slot)
+    {
+        var world = studio.Arena('D', 10);
+        world.Player.Equip(slot, kind);
+        world.Tick(PlayerInput.None with { SelectSlot = slot });
+        const int walkTicks = 60;
+        return new PhotoSetup(world)
+        {
+            Ticks = Rest + walkTicks + 20,
+            Input = tick =>
+            {
+                var walking = tick > Rest && tick <= Rest + walkTicks;
+                if (walking)
+                {
+                    world.Player.Look(PlayerInput.None with { Look = new Vector2(QuarterTurnPixels / walkTicks, 0f) });
+                }
+
+                return PlayerInput.None with { Move = walking ? Vector2.UnitY : Vector2.Zero };
+            },
+        };
     }
 
     // One shot at stone for the strike clips (issue #858): the view is turned and pitched first (fractions of a quarter turn;

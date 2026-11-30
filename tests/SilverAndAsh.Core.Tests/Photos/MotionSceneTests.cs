@@ -68,7 +68,7 @@ public class MotionSceneTests
     public void Every_clip_the_issue_asks_for_is_there()
     {
         string[] wanted = ["blade-charge", "blade-quick", "pistol-shot", "pistol-shot-consecrated", "pistol-shot-walk", "pistol-shot-turn", "pistol-shot-wall", "strike-wall-close", "strike-oblique", "strike-corner", "strike-floor", "strike-ceiling", "pistol-reload", "door-normal-opening", "door-boss-opening",
-            "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol",
+            "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol", "rifle-rest-walk", "blunderbuss-rest-walk",
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
             "loot-shimmer-near", "loot-shimmer-far",
