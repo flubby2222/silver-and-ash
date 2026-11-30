@@ -53,25 +53,9 @@ internal interface IWeaponView
 /// were.
 /// </para>
 /// </summary>
-internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shader = null) : IWeaponView
+internal sealed class WeaponView(int playerId, WeaponModels? models = null, LevelShader? shader = null) : IWeaponView
 {
-    private const float RecoilSeconds = 0.18f;
     private const float FlashSeconds = 0.06f;
-
-    // Bob: how far the hands move while walking, and how many bob cycles per metre walked. Small and slow = gliding.
-    private const float BobAmount = 0.004f;
-    private const float BobCyclesPerMetre = 0.3f;
-
-    // Sway: how far the hands trail behind per radian of turning, the most they trail, and how quickly they catch up
-    // (per second - higher = stiffer). Also how far they lean against walking sideways or forward, per m/s.
-    private const float TurnSwayPerRadian = 0.05f;
-    private const float MaxTurnSway = 0.025f;
-    private const float SwayCatchUp = WeaponPose.WindUpCatchUp;
-    private const float WalkSwayPerSpeed = 0.0016f;
-
-    // Landing: the hands sink this much further than the eyes per metre of landing dip, and tilt down a little.
-    private const float DipFollow = 0.35f;
-    private const float DipTiltDegreesPerMetre = 60f;
 
     private static readonly Color Silver = new(206, 210, 222, 255);
     private static readonly Color DarkSilver = new(132, 136, 150, 255);
@@ -85,33 +69,15 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private static readonly Vector3 BladeHand = new(-0.11f, -0.095f, 0.19f);
     private static readonly Vector3 PistolHand = new(0.095f, -0.08f, 0.18f);
 
-    private float _swing = 1f;      // 0 = swing starts, 1 = finished
-    private float _swingSeconds = WeaponPose.FixedSwingSeconds; // the melee weapon's (the axe's from its cooldown)
-    private float _windUp;          // 0 = blade at rest, 1 = fully drawn back for a charged swing
-    private bool _fullyCharged;
-    private float _time;
-    private float _recoil = 1f;     // 0 = shot fired, 1 = settled
+    private readonly HandsMotion _hands = new(playerId);   // the soft movements and the weapons' clocks (Core, issue #881)
     private float _flash;           // 1 = bright, fading to 0
     private bool _holyFlash;        // the last shot was consecrated: white-blue flash
-    private bool _consecrated;      // consecrated ammunition loaded: the barrel shimmers
-    private WeaponKind _melee;      // which melee weapon is in the left hand
-    private WeaponKind _ranged;     // which ranged weapon is in the right hand
-    private readonly ReloadMotion _reload = new();
-    private readonly KnifeThrowClock _knifeThrow = new();
-    private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
     private readonly MuzzleBlastClock _blast = new();   // the pistol's flash, smoke and light (issue #853)
     private Matrix4x4 _camera = Matrix4x4.Identity;      // camera space to world, of the frame being drawn
     private ShotFired? _pendingShot;     // a pistol shot whose smoke is set into the world when its muzzle is drawn
     private int _pendingDraws;          // the pictures drawn since then: a shot whose muzzle was not drawn in its own picture is dropped
     private readonly MuzzleSmoke _smoke = new();      // the smoke of the shots, standing in the world (issue #853)
     private Vector3 _muzzleCamera = new(0.12f, -0.07f, 0.466f);   // the pistol's muzzle in camera space (unshrunk metres)
-    private float _bobPhase;
-    private float _bobStrength;
-    private Vector2 _turnSway;      // x = right, y = up, in metres
-    private Vector2 _walkSway;
-    private float _dip;             // landing dip of the eyes, followed softly
-    private float? _lastYaw;
-    private float? _lastPitch;
     private readonly Matrix4x4[] _pistolTurns = new Matrix4x4[WeaponPose.PistolParts.Count];
     private readonly Matrix4x4[] _pistolFrames = new Matrix4x4[WeaponPose.PistolParts.Count];
     private readonly Matrix4x4[] _oneTurn = [Matrix4x4.Identity];
@@ -122,111 +88,35 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private readonly Matrix4x4[] _longFrames = new Matrix4x4[LongWeaponPose.Parts.Count];
     private readonly Matrix4x4[] _crossbowTurns = new Matrix4x4[StakeCrossbowPose.Parts.Count];
     private readonly Matrix4x4[] _crossbowFrames = new Matrix4x4[StakeCrossbowPose.Parts.Count];
-    private Magazine _magazine = new(1, 1f);   // the drawn ranged weapon's, set in Update
     private Matrix4x4 _modelMotion = Matrix4x4.Identity;
     private readonly Matrix4x4[] _whipTurns = new Matrix4x4[WhipPose.Parts.Count];
     private readonly Matrix4x4[] _whipFrames = new Matrix4x4[WhipPose.Parts.Count];
     private readonly Matrix4x4[] _lashFrames = new Matrix4x4[WhipPose.Parts.Count];
     private TexturedModel? _lash;   // the whip whose lash is still to be drawn in the world's depth
-    private float _whirl;           // the whip's loop whirling while charging (turns, 0..1)
     private Matrix4x4 _loopMotion;  // the movements for the whip's loop at rest: shrunk a little more (WhipPose.LoopNearer)
 
     public void OnEvent(GameEvent gameEvent)
     {
-        switch (gameEvent)
+        _hands.OnEvent(gameEvent);
+        if (gameEvent is ShotFired shot && shot.PlayerId == _hands.PlayerId)
         {
-            case MeleeSwung:
-                _swing = 0f;
-                _whirl = 0f;
-                break;
-            case ReloadFinished:
-                // The reload ran to its end: the click was the last of it, nothing to fade out.
-                _reload.Reset();
-                break;
-            case ShotFired shot:
-                _recoil = 0f;
-                _flash = 1f;
-                _holyFlash = shot.Consecrated;
-                _longRecoil.Fire(shot.Weapon);
-                if (MuzzleBlast.Has(shot.Weapon))
-                {
-                    _blast.Fire(shot.Consecrated);
-                    _pendingShot = shot;
-                    _pendingDraws = 0;
-                }
-
-                _knifeThrow.Released(shot.Weapon);
-                break;
+            _flash = 1f;
+            _holyFlash = shot.Consecrated;
+            if (MuzzleBlast.Has(shot.Weapon))
+            {
+                _blast.Fire(shot.Consecrated);
+                _pendingShot = shot;
+                _pendingDraws = 0;
+            }
         }
     }
 
     public void Update(float frameSeconds, Player player)
     {
-        ArgumentNullException.ThrowIfNull(player);
-        // The heavy axe's swing takes a share of its cooldown (issue #776); blade and club keep their fixed time.
-        _swingSeconds = WeaponPose.SwingSeconds(player.Melee, player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
-        _swing = MathF.Min(1f, _swing + frameSeconds / _swingSeconds);
-        _recoil = MathF.Min(1f, _recoil + frameSeconds / RecoilSeconds);
+        _hands.Step(frameSeconds, player);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _blast.Step(frameSeconds);
-        _longRecoil.Step(frameSeconds);
         _smoke.Step(frameSeconds);
-
-        _consecrated = player.IsConsecrated;
-        _melee = player.Melee;
-        _ranged = player.Ranged.Kind;
-
-        // Reloading: the motion follows the magazine of the weapon in the hand, and only if that weapon has a motion of
-        // its own; a weapon switch starts from rest, a cancel fades out in a tenth of a second.
-        var magazine = player.Ranged.Magazine;
-        _magazine = magazine;
-        _reload.Step(_ranged, magazine is { IsReloading: true }, magazine.ReloadProgress, frameSeconds);
-        _knifeThrow.Step(_ranged, frameSeconds);
-
-        // Bob only while walking on the ground; fades in and out instead of switching on and off.
-        var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.WalkSpeed, 0f, 1f) : 0f;
-        _bobStrength += (walking - _bobStrength) * MathF.Min(1f, frameSeconds * 8f);
-        _bobPhase += player.HorizontalSpeed * frameSeconds * BobCyclesPerMetre * 2f * MathF.PI;
-
-        // Every soft movement uses the same "catch up a part of the way each frame" smoothing, so nothing jumps.
-        var catchUp = 1f - MathF.Exp(-SwayCatchUp * frameSeconds);
-        _time += frameSeconds;
-
-        // Charging the blade: drawn back a little at once, further the longer it is held.
-        var charge = player.MeleeCharge;
-        var windUpTarget = charge.IsCharging ? 0.25f + 0.75f * charge.Fraction : 0f;
-        _windUp = WeaponPose.WindUpStep(_windUp, windUpTarget, frameSeconds);
-        _fullyCharged = charge.IsCharging && charge.Fraction >= 1f;
-        _whirl = WhipPose.WhirlStep(_whirl, _windUp, charge.IsCharging, frameSeconds);
-
-        // Turning: the hands lag behind the view and then glide back to their place.
-        var yaw = player.View.YawRadians;
-        var pitch = player.View.PitchRadians;
-        if (_lastYaw is { } lastYaw && _lastPitch is { } lastPitch)
-        {
-            var turned = new Vector2(
-                MathF.IEEERemainder(yaw - lastYaw, 2f * MathF.PI),
-                pitch - lastPitch);
-            _turnSway -= turned * TurnSwayPerRadian;
-            if (_turnSway.Length() > MaxTurnSway)
-            {
-                _turnSway = Vector2.Normalize(_turnSway) * MaxTurnSway;
-            }
-        }
-
-        _lastYaw = yaw;
-        _lastPitch = pitch;
-        _turnSway -= _turnSway * catchUp;
-
-        // Walking: the hands lean a little against the direction of movement (sideways and forward/back).
-        var velocity = player.Velocity;
-        var sideways = Vector3.Dot(velocity, player.View.FlatRight);
-        var forwards = Vector3.Dot(velocity, player.View.FlatForward);
-        var walkTarget = new Vector2(-sideways, -forwards * 0.3f) * WalkSwayPerSpeed;
-        _walkSway += (walkTarget - _walkSway) * catchUp;
-
-        // Landing: follow the eyes' nod a little deeper and a little later.
-        _dip += (player.LandingDip.Depth - _dip) * MathF.Min(1f, catchUp * 2f);
     }
 
     public void Draw(Vector3 eye, Vector3 forward)
@@ -238,22 +128,15 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             _pendingShot = null;
         }
 
-        // Bob: a small figure eight - side to side once, up and down twice per cycle.
-        var bob = new Vector3(MathF.Sin(_bobPhase) * BobAmount, -MathF.Abs(MathF.Cos(_bobPhase)) * BobAmount, 0f)
-            * _bobStrength;
-        var sway = new Vector3(_turnSway.X + _walkSway.X, _turnSway.Y + _walkSway.Y - _dip * DipFollow, 0f);
-
-        // All soft movements together, applied to both hands in camera space.
-        var soft =
-            Matrix4x4.CreateRotationX(Deg(_dip * DipTiltDegreesPerMetre)) *
-            Matrix4x4.CreateTranslation(bob + sway);
+        // All soft movements together (bob, trailing, landing dip), applied to both hands in camera space.
+        var soft = _hands.Soft;
         var camera = CameraToWorld(eye, forward);
         _camera = camera;
         var motion = soft * camera;
 
         // The models: the same movements, then shrunk towards the eye (out of the walls, the picture unchanged).
-        var modelMotion = soft * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye) * camera;
-        _loopMotion = soft * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye * WhipPose.LoopNearer) * camera;
+        var modelMotion = HandsMotion.ModelMotion(soft) * camera;
+        _loopMotion = HandsMotion.LoopMotion(soft) * camera;
 
         _modelMotion = modelMotion;
 
@@ -268,20 +151,20 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private void DrawBlade(Matrix4x4 motion, Matrix4x4 modelMotion)
     {
         // Swing: quickly out across the view from left to right (about a quarter of the time), then calmly back.
-        var t = WeaponPose.SwingCurve(_swing);
+        var t = WeaponPose.SwingCurve(_hands.Swing);
         var sweep = t * WeaponPose.SwingYawDegrees;        // degrees around the camera's up axis, the tip turning to the right
         var tilt = 20f + t * WeaponPose.SwingRollDegrees;   // blade leans over while swinging
 
         // Wind-up while charging: the tip turns back to the left, the hand pulls back. Fully charged, it trembles.
-        var tremble = _fullyCharged ? MathF.Sin(_time * 45f) * 0.0012f : 0f;
+        var tremble = _hands.Tremble;
 
-        if (models is not null && models.TryGetMelee(_melee, out var blade, out var bladeHand))
+        if (models is not null && models.TryGetMelee(_hands.Melee, out var blade, out var bladeHand))
         {
             // The sleeve hangs on the grip; the club, the axe and the whip bend in the cuff (issues #417, #776, #786).
-            var pose = WeaponPose.Blade(t, _windUp, tremble);
+            var pose = WeaponPose.Blade(t, _hands.WindUp, tremble);
             var grip = pose * modelMotion;
-            var bend = WeaponPose.MeleeBend(_melee, t, _windUp);
-            if (models.TryGetStrike(_melee, out var strike))
+            var bend = WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
+            if (models.TryGetStrike(_hands.Melee, out var strike))
             {
                 DrawWhip(blade, strike, bend * pose, motion, modelMotion, t);
             }
@@ -290,19 +173,19 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
                 DrawOnePart(blade, bend * grip);
             }
 
-            DrawSleeve(bladeHand, grip, WeaponPose.BladeForearm(t, _windUp, tremble, bladeHand.Rig.Pivots[1]));
+            DrawSleeve(bladeHand, grip, WeaponPose.BladeForearm(t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
             return;
         }
 
-        var windUp = new Vector3(-0.03f * _windUp + tremble, 0.015f * _windUp, -0.04f * _windUp);
+        var windUp = new Vector3(-0.03f * _hands.WindUp + tremble, 0.015f * _hands.WindUp, -0.04f * _hands.WindUp);
 
         var hand =
             Matrix4x4.CreateRotationZ(Deg(-tilt)) *
-            Matrix4x4.CreateRotationY(Deg(sweep - 35f * _windUp)) *
+            Matrix4x4.CreateRotationY(Deg(sweep - 35f * _hands.WindUp)) *
             Matrix4x4.CreateTranslation(BladeHand + windUp + new Vector3(t * 0.06f, t * 0.04f, 0f)) *
             motion;
 
-        if (_melee == WeaponKind.Club)
+        if (_hands.Melee == WeaponKind.Club)
         {
             // The club: a wooden handle thickening into a heavy head with iron bands.
             ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, 0f, -0.01f) * hand, new Vector3(0.022f, 0.022f, 0.1f), Wood);
@@ -327,9 +210,9 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     // picture) and drawn after the weapons' depth, in the world's (DrawLash).
     private void DrawWhip(TexturedModel rest, TexturedModel strike, Matrix4x4 pose, Matrix4x4 motion, Matrix4x4 modelMotion, float t)
     {
-        if (!WhipPose.ShowsStrike(_swing, t))
+        if (!WhipPose.ShowsStrike(_hands.Swing, t))
         {
-            WhipPose.RestTurns(_whirl, _whipTurns);
+            WhipPose.RestTurns(_hands.Whirl, _whipTurns);
             rest.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
             rest.DrawPart(0, _whipFrames[0]);
             rest.Rig.Pose(_whipTurns, pose * _loopMotion, _lashFrames);
@@ -341,7 +224,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             return;
         }
 
-        WhipPose.LashTurns(_swing, _whipTurns);
+        WhipPose.LashTurns(_hands.Swing, _whipTurns);
         strike.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
         strike.DrawPart(0, _whipFrames[0]);
         strike.Rig.Pose(_whipTurns, pose * motion, _lashFrames);
@@ -385,28 +268,28 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     private void DrawPistol(Matrix4x4 motion, Matrix4x4 modelMotion)
     {
         // Recoil: kicked back and up at once, then easing back into place.
-        var kick = 1f - EaseOut(_recoil);
-        if (_ranged == WeaponKind.StakeCrossbow && models is { CrossbowLoaded: { } loaded, CrossbowRelaxed: { } relaxed, PistolHand: { } crossbowHand })
+        var kick = _hands.Kick;
+        if (_hands.Ranged == WeaponKind.StakeCrossbow && models is { CrossbowLoaded: { } loaded, CrossbowRelaxed: { } relaxed, PistolHand: { } crossbowHand })
         {
             DrawCrossbowModel(loaded, relaxed, crossbowHand, kick);
             return;
         }
 
-        if (_ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } knife, PistolHand: { } knifeHand })
+        if (_hands.Ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } knife, PistolHand: { } knifeHand })
         {
             DrawKnivesModel(knife, knifeHand);
             return;
         }
 
-        if (models is { PistolHand: { } longHand } && models.LongWeapons.TryGetValue(_ranged, out var longWeapon))
+        if (models is { PistolHand: { } longHand } && models.LongWeapons.TryGetValue(_hands.Ranged, out var longWeapon))
         {
             DrawLongWeaponModel(longWeapon, longHand);
             return;
         }
 
-        if (_ranged == WeaponKind.Pistol && models is { Pistol: { } pistol, PistolHand: { } pistolHand })
+        if (_hands.Ranged == WeaponKind.Pistol && models is { Pistol: { } pistol, PistolHand: { } pistolHand })
         {
-            DrawPistolModel(pistol, pistolHand, WeaponPose.Pistol(kick, _reload.Progress, _reload.Weight) * modelMotion, kick);
+            DrawPistolModel(pistol, pistolHand, WeaponPose.Pistol(kick, _hands.ReloadProgress, _hands.ReloadWeight) * modelMotion, kick);
             return;
         }
 
@@ -415,22 +298,22 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             Matrix4x4.CreateTranslation(PistolHand + new Vector3(0f, 0.012f * kick, -0.035f * kick)) *
             motion;
 
-        if (_ranged == WeaponKind.StakeCrossbow)
+        if (_hands.Ranged == WeaponKind.StakeCrossbow)
         {
             DrawCrossbowBoxes(hand);
             return;
         }
 
-        if (_ranged == WeaponKind.ThrowingKnives)
+        if (_hands.Ranged == WeaponKind.ThrowingKnives)
         {
             DrawKnifeBoxes(hand);
             return;
         }
 
         // Consecrated ammunition loaded: the barrel shimmers pale and holy.
-        var barrel = _consecrated ? Blend(DarkSilver, HolyGlow, 0.45f + 0.35f * MathF.Sin(_time * 6f)) : DarkSilver;
+        var barrel = _hands.Consecrated ? Blend(DarkSilver, HolyGlow, 0.45f + 0.35f * MathF.Sin(_hands.Time * 6f)) : DarkSilver;
         var muzzle = 0.14f;
-        if (_ranged == WeaponKind.Rifle)
+        if (_hands.Ranged == WeaponKind.Rifle)
         {
             // The rifle: a wooden stock back towards the shoulder, a long barrel far forward.
             ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, -0.02f, -0.07f) * hand, new Vector3(0.03f, 0.045f, 0.14f), Wood);
@@ -438,7 +321,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, 0.006f, 0.2f) * hand, new Vector3(0.014f, 0.014f, 0.2f), barrel);
             muzzle = 0.31f;
         }
-        else if (_ranged == WeaponKind.Blunderbuss)
+        else if (_hands.Ranged == WeaponKind.Blunderbuss)
         {
             // The blunderbuss: a short stock, a thick barrel and a wide bell-shaped mouth.
             ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, -0.02f, -0.05f) * hand, new Vector3(0.032f, 0.05f, 0.1f), Wood);
@@ -468,12 +351,12 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     // relaxed one; the stake is drawn only while one lies in the groove. The crank turns in the reload.
     private void DrawCrossbowModel(TexturedModel loaded, TexturedModel relaxed, TexturedModel hand, float kick)
     {
-        var magazine = _magazine;
+        var magazine = _hands.Magazine;
         var reloading = magazine.IsReloading;
-        var progress = _reload.Progress;
-        var grip = StakeCrossbowPose.Pose(kick, progress, _reload.Weight) * _modelMotion;
+        var progress = _hands.ReloadProgress;
+        var grip = StakeCrossbowPose.Pose(kick, progress, _hands.ReloadWeight) * _modelMotion;
         var model = StakeCrossbowPose.ShowsLoaded(magazine.Rounds, reloading, progress) ? loaded : relaxed;
-        StakeCrossbowPose.Turns(progress, _reload.Weight, _crossbowTurns);
+        StakeCrossbowPose.Turns(progress, _hands.ReloadWeight, _crossbowTurns);
         model.Rig.Pose(_crossbowTurns, grip, _crossbowFrames);
         model.DrawPart(0, _crossbowFrames[0]);
         model.DrawPart(StakeCrossbowPose.CrankIndex, _crossbowFrames[StakeCrossbowPose.CrankIndex]);
@@ -482,15 +365,15 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             model.DrawPart(StakeCrossbowPose.StakeIndex, _crossbowFrames[StakeCrossbowPose.StakeIndex]);
         }
 
-        DrawSleeve(hand, grip, StakeCrossbowPose.Forearm(kick, progress, _reload.Weight, hand.Rig.Pivots[1]));
+        DrawSleeve(hand, grip, StakeCrossbowPose.Forearm(kick, progress, _hands.ReloadWeight, hand.Rig.Pivots[1]));
     }
 
     // The throwing knives (issue #821): as many as the magazine holds stand as a fan out of the cuff; cuff and knives
     // move as one through throw and reload (ThrowingKnivesPose), the thrown knife flies in the world (ThrownKnifeView).
     private void DrawKnivesModel(TexturedModel knife, TexturedModel hand)
     {
-        var magazine = _magazine;
-        var move = ThrowingKnivesPose.Motion(_knifeThrow.Tick, _reload.Progress, _reload.Weight);
+        var magazine = _hands.Magazine;
+        var move = ThrowingKnivesPose.Motion(_hands.KnifeThrowTick, _hands.ReloadProgress, _hands.ReloadWeight);
         var rounds = ThrowingKnivesPose.ShownRounds(magazine.Rounds, magazine.Size, magazine.IsReloading, magazine.ReloadProgress);
         for (var index = 0; index < ThrowingKnivesPose.Count; index++)
         {
@@ -508,24 +391,24 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
     // the pistol does, and with consecrated ammunition the weapon shimmers pale and holy. Reload comes with issue #860.
     private void DrawLongWeaponModel(TexturedModel weapon, TexturedModel hand)
     {
-        var kick = _longRecoil.Amount(_ranged);
-        var grip = LongWeaponPose.Hand(_ranged, kick) * _modelMotion;
-        weapon.Rig.Pose(_longTurns, LongWeaponPose.Weapon(_ranged, kick) * _modelMotion, _longFrames);
+        var kick = _hands.LongKick;
+        var grip = LongWeaponPose.Hand(_hands.Ranged, kick) * _modelMotion;
+        weapon.Rig.Pose(_longTurns, LongWeaponPose.Weapon(_hands.Ranged, kick) * _modelMotion, _longFrames);
         // The model has no barrel of its own (one part for stock and barrel), so the whole gun shimmers.
-        if (_consecrated)
+        if (_hands.Consecrated)
         {
-            shader?.SetFlash(HolyGlow, 0.45f + 0.35f * MathF.Sin(_time * 6f));
+            shader?.SetFlash(HolyGlow, 0.45f + 0.35f * MathF.Sin(_hands.Time * 6f));
         }
 
         weapon.DrawPart(0, _longFrames[0]);
-        if (_consecrated)
+        if (_hands.Consecrated)
         {
             shader?.SetFlash(HolyGlow, 0f);
         }
 
         weapon.DrawPart(1, _longFrames[1]);
-        DrawSleeve(hand, grip, LongWeaponPose.Forearm(_ranged, hand.Rig.Pivots[1], kick));
-        DrawMuzzleBlast(_longFrames[0], LongWeaponPose.Hold(_ranged)!.Muzzle);
+        DrawSleeve(hand, grip, LongWeaponPose.Forearm(_hands.Ranged, hand.Rig.Pivots[1], kick));
+        DrawMuzzleBlast(_longFrames[0], LongWeaponPose.Hold(_hands.Ranged)!.Muzzle);
     }
 
     private void DrawPistolModel(TexturedModel pistol, TexturedModel hand, Matrix4x4 grip, float kick)
@@ -535,25 +418,25 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
             _pistolTurns[p] = Matrix4x4.Identity;
         }
 
-        _pistolTurns[2] = Rig.Lift(WeaponPose.ReloadCockDegrees(_reload.Progress, _reload.Weight, kick));
+        _pistolTurns[2] = Rig.Lift(WeaponPose.ReloadCockDegrees(_hands.ReloadProgress, _hands.ReloadWeight, kick));
         pistol.Rig.Pose(_pistolTurns, grip, _pistolFrames);
 
         pistol.DrawPart(0, _pistolFrames[0]);
         // Consecrated ammunition loaded: the barrel shimmers pale and holy, as with the placeholder.
-        if (_consecrated)
+        if (_hands.Consecrated)
         {
-            shader?.SetFlash(HolyGlow, 0.45f + 0.35f * MathF.Sin(_time * 6f));
+            shader?.SetFlash(HolyGlow, 0.45f + 0.35f * MathF.Sin(_hands.Time * 6f));
         }
 
         pistol.DrawPart(1, _pistolFrames[1]);
-        if (_consecrated)
+        if (_hands.Consecrated)
         {
             shader?.SetFlash(HolyGlow, 0f);
         }
 
         pistol.DrawPart(2, _pistolFrames[2]);
         pistol.DrawPart(3, _pistolFrames[3]);
-        DrawSleeve(hand, grip, WeaponPose.PistolForearm(kick, _reload.Progress, _reload.Weight, hand.Rig.Pivots[1]));
+        DrawSleeve(hand, grip, WeaponPose.PistolForearm(kick, _hands.ReloadProgress, _hands.ReloadWeight, hand.Rig.Pivots[1]));
 
         // The muzzle blast (issue #853): the flash cone and the cloud of smoke, drawn flat over everything, pale cold after a
         // consecrated shot. The model's own flash part (4) is no longer drawn.
@@ -702,7 +585,7 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
 
     public (Vector3 Position, float Strength) MuzzleLight(Vector3 eye, Vector3 forward)
     {
-        var strength = MuzzleBlast.Has(_ranged) ? _blast.LightStrength : 0f;
+        var strength = MuzzleBlast.Has(_hands.Ranged) ? _blast.LightStrength : 0f;
         var position = eye + Vector3.TransformNormal(_muzzleCamera * WeaponPose.ShrinkTowardsEye, CameraToWorld(Vector3.Zero, forward));
         return (position, strength);
     }
@@ -746,8 +629,6 @@ internal sealed class WeaponView(WeaponModels? models = null, LevelShader? shade
         (byte)(from.G + (to.G - from.G) * amount),
         (byte)(from.B + (to.B - from.B) * amount),
         (byte)255);
-
-    private static float EaseOut(float t) => 1f - (1f - t) * (1f - t);
 
     private static float EaseInOut(float t) => t * t * (3f - 2f * t);
 }
