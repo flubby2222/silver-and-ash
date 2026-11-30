@@ -258,6 +258,34 @@ public class GhoulVariantBodyTests
         Assert.True(closest >= ghoul.Body.Radius - 0.001f, $"The ghoul came {closest:0.000} m close to a wall; its radius is {ghoul.Body.Radius:0.000} m.");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_gap_the_ordinary_ghoul_fits_under_stops_the_taller_variant(bool variant)
+    {
+        // One cell with a ceiling 1.15 m above the floor between the ghoul and the player: no real level has one, but it shows
+        // that the body's height counts. 1.0 m (ordinary) fits under it, 1.3 m (variant) does not.
+        var level = LevelParser.Parse("P.G").WithCells([(1, 0, new Cell(false, 0f, 1.15f))]);
+        var world = new GameWorld(level, 1, variant ? AllVariants : Balance.Default);
+        var ghoul = world.Ghouls[0];
+        ghoul.TakeDamage(1, []);
+        const float gapEnd = 2f * Level.CellSize;   // the gap is the middle cell, x from 2 m to 4 m; the ghoul starts east of it
+
+        for (var tick = 0; tick < 6 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        if (variant)
+        {
+            Assert.True(ghoul.Position.X >= gapEnd + ghoul.Body.Radius - 0.001f, $"The variant is at x = {ghoul.Position.X:0.00} m: it went into the gap.");
+        }
+        else
+        {
+            Assert.True(ghoul.Position.X < gapEnd, $"The ordinary ghoul stayed at x = {ghoul.Position.X:0.00} m: it did not go into the gap.");
+        }
+    }
+
     // ---- The ordinary ghoul stays as it is -----------------------------------------------------------------------------------
 
     [Fact]
