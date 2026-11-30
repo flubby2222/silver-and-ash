@@ -205,6 +205,7 @@ internal sealed class ModelGhoulView(TexturedModel model, LevelShader shader) : 
             Matrix4x4.CreateTranslation(0f, 0f, 0.25f * state.Lunge) *
             Matrix4x4.CreateRotationZ(Deg(75f * collapse)) *
             Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -0.06f * flinch) *
+            Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
             Matrix4x4.CreateTranslation(ghoul.ShownPosition);
 
@@ -326,6 +327,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
             Matrix4x4.CreateTranslation(0f, 0f, 0.25f * lunge) *
             Matrix4x4.CreateRotationZ(Deg(75f * collapse)) *
             Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -0.06f * flinch) *
+            Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(ghoul.ShownPosition);
 

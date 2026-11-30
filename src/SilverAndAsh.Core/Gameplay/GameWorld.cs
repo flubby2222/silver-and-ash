@@ -79,7 +79,7 @@ public sealed class GameWorld
     /// becomes an arena (see <see cref="RoomState"/>). <paramref name="chests"/> (optional) are the chests of a generated
     /// level; a combat room's chest rises once its room is cleared. <paramref name="well"/> (optional) is its well,
     /// Sirius' Relief. <paramref name="teleporters"/> (optional) are the teleporters of a generated level; they all start
-    /// locked (issue #436).
+    /// locked (issue #436). Which ghouls are the stronger variant depends on how far their room is from the start room (issue #336).
     /// </summary>
     public GameWorld(
         Level level, int seed = 0, Balance? balance = null, IReadOnlyList<LevelDoor>? doors = null,
@@ -105,13 +105,17 @@ public sealed class GameWorld
         _lootRandom = new Random(unchecked((seed * 397) ^ 0x5117E2));
         _shotRandom = new Random(unchecked((seed * 7919) ^ 0x5407));
         _wellRandom = new Random(unchecked((seed * 2861) ^ 0x51B1_05));
+
+        // Issue #336: which ghouls are the stronger variant (by the distance of their room from the start). Its own generator, so no other roll moves.
+        var variantRandom = new Random(unchecked((seed * 6469) ^ 0x7A21_E3));
         _dummies = level.DummyPositions.Select((position, index) => new TrainingDummy(index, position, Balance)).ToList();
 
         // Ghoul numbers continue after the dummies': every target has its own number.
         // They start looking towards the player's start (their head is at the front).
         _ghouls = level.GhoulPositions
             .Select((position, index) => new Ghoul(
-                _dummies.Count + index, position, FacingTowards(position, level.PlayerStartPosition), Balance))
+                _dummies.Count + index, position, FacingTowards(position, level.PlayerStartPosition), Balance,
+                EnemyVariants.Roll(Balance.Variants.Ghoul, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms ?? []), variantRandom)))
             .ToList();
 
         // Bat numbers continue after the ghouls'. They start hovering above their cells.
@@ -492,7 +496,7 @@ public sealed class GameWorld
         foreach (var teleporter in _teleporters.Where(teleporter => !teleporter.IsUnlocked && StandsOn(player, teleporter)))
         {
             teleporter.Unlock();
-            _events.Add(new TeleporterUnlocked(teleporter.Id, player.Id, teleporter.Position));
+            _events.Add(new TeleporterUnlocked(teleporter.Id, player.Id, teleporter.Position) { Place = teleporter.Position });
         }
     }
 
@@ -565,7 +569,8 @@ public sealed class GameWorld
         }
 
         player.TeleportTo(to.Position);
-        _events.Add(new PlayerTeleported(player.Id, from.Id, to.Id, from.Position, to.Position));
+        _events.Add(new PlayerTeleported(player.Id, from.Id, to.Id, from.Position, to.Position) { Place = from.Position });
+        _events.Add(new PlayerArrived(player.Id, to.Id) { Place = to.Position });
     }
 
     // The chests that block the way: standing or rising, not those still waiting under the floor (decision record 0008).
@@ -1240,7 +1245,7 @@ public sealed class GameWorld
         {
             MaybeDrop(Balance.Drops.GhoulChance, ghoul.Position);
             DropSilver(Balance.Silver.GhoulChance, Balance.Silver.GhoulMin, Balance.Silver.GhoulMax, ghoul.Position);
-            MaybeDropKey(Balance.Keys.EnemyChance, ghoul.Position);
+            MaybeDropKey(ghoul.KeyChance, ghoul.Position);
         }
 
         foreach (var bat in _bats.Where(bat => bat.IsDead && _dropsRolled.Add(bat.Id)))

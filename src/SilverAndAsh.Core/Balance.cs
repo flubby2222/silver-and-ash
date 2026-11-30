@@ -178,6 +178,9 @@ public sealed record Balance
     /// <summary>How often keys drop.</summary>
     public KeysBalance Keys { get; init; } = new();
 
+    /// <summary>Stronger variants of the enemy kinds (issue #336): how often, how tough, how hard, what they drop.</summary>
+    public VariantsBalance Variants { get; init; } = new();
+
     /// <summary>Chests: where they stand, which tier, how often locked, what is inside.</summary>
     public ChestsBalance Chests { get; init; } = new();
 
@@ -506,6 +509,50 @@ public sealed record KeysBalance
 
     /// <summary>Chance that a killed enemy drops a key.</summary>
     public float EnemyChance { get; init; } = 0.025f;
+}
+
+/// <summary>
+/// The stronger variants of the enemy kinds (issue #336): at most one per kind, the same behaviour, but tougher and
+/// harder-hitting. A new kind gets one more property here (and one in <c>EnemyVariants</c>) - nothing else.
+/// </summary>
+public sealed record VariantsBalance
+{
+    /// <summary>The ghoul's variant.</summary>
+    public VariantBalance Ghoul { get; init; } = new();
+}
+
+/// <summary>
+/// One stronger variant (issue #336). Whether an enemy is one depends on how far its room is from the start room. Provisional starting values,
+/// to be balanced.
+/// </summary>
+public sealed record VariantBalance
+{
+    /// <summary>
+    /// The first room distance from the start room (in rooms, as <c>PlacedRoom.DistanceFromStart</c>, which the difficulty by
+    /// distance also uses) at which the variant appears; in rooms nearer to the start there is none.
+    /// </summary>
+    public int MinDistance { get; init; } = 5;
+
+    /// <summary>Chance that an enemy of this kind in a room at <see cref="MinDistance"/> is the variant (0 = never, 1 = always).</summary>
+    public float Chance { get; init; } = 0.1f;
+
+    /// <summary>How much the chance grows with every room further from the start (0 = stays).</summary>
+    public float ChancePerStep { get; init; } = 0.03f;
+
+    /// <summary>The chance never grows beyond this.</summary>
+    public float MaxChance { get; init; } = 0.4f;
+
+    /// <summary>Its health is the kind's health times this.</summary>
+    public float HealthFactor { get; init; } = 2f;
+
+    /// <summary>Its blow does the kind's damage times this (rounded to whole points).</summary>
+    public float DamageFactor { get; init; } = 1.25f;
+
+    /// <summary>Chance that it drops a key when it dies - instead of <see cref="KeysBalance.EnemyChance"/>.</summary>
+    public float KeyChance { get; init; } = 0.25f;
+
+    /// <summary>How much bigger it is drawn (1 = as big as the kind). Its hit body stays as it is (issue #851).</summary>
+    public float SizeFactor { get; init; } = 1.3f;
 }
 
 /// <summary>Teleporters at special places of a level (issue #436).</summary>

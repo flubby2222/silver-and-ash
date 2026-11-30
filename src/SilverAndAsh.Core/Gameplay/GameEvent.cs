@@ -427,15 +427,27 @@ public sealed record StairsRose : GameEvent;
 /// <summary>Player <paramref name="PlayerId"/> climbed the stairs: the run is won.</summary>
 public sealed record StairsClimbed(int PlayerId) : GameEvent;
 
-/// <summary>Player <paramref name="PlayerId"/> stepped onto teleporter <paramref name="TeleporterId"/> for the first time: it is unlocked for all.</summary>
+/// <summary>
+/// Player <paramref name="PlayerId"/> stepped onto teleporter <paramref name="TeleporterId"/> for the first time: it is unlocked for all.
+/// <see cref="GameEvent.Place"/> is the teleporter, heard from there (issue #854).
+/// </summary>
 public sealed record TeleporterUnlocked(int TeleporterId, int PlayerId, System.Numerics.Vector3 Position) : GameEvent;
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> travelled from teleporter <paramref name="FromId"/> (at <paramref name="From"/>) to
-/// teleporter <paramref name="ToId"/> (at <paramref name="To"/>).
+/// teleporter <paramref name="ToId"/> (at <paramref name="To"/>). <see cref="GameEvent.Place"/> is the place left
+/// (<paramref name="From"/>); the traveller hears the departure in the middle, everyone else from there (issue #854).
+/// The arrival follows in the same tick as <see cref="PlayerArrived"/>.
 /// </summary>
 public sealed record PlayerTeleported(
-    int PlayerId, int FromId, int ToId, System.Numerics.Vector3 From, System.Numerics.Vector3 To) : GameEvent;
+    int PlayerId, int FromId, int ToId, System.Numerics.Vector3 From, System.Numerics.Vector3 To) : GameEvent, IPlayerSound;
+
+/// <summary>
+/// Player <paramref name="PlayerId"/> arrived at teleporter <paramref name="TeleporterId"/> (issue #854): the second half
+/// of a journey, in the same tick as its <see cref="PlayerTeleported"/>. <see cref="GameEvent.Place"/> is the teleporter
+/// arrived at; the traveller hears it in the middle, everyone else from there.
+/// </summary>
+public sealed record PlayerArrived(int PlayerId, int TeleporterId) : GameEvent, IPlayerSound;
 
 /// <summary>Every player is dead before the run was won.</summary>
 public sealed record RunLost : GameEvent;
