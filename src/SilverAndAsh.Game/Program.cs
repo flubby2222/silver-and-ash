@@ -80,8 +80,8 @@ using (log)
         {
             var plainNew = newWorld;
             var plainNext = nextWorld;
-            newWorld = (worldSeed, balance) => GiveOptions.GiveTo(plainNew(worldSeed, balance), give);
-            nextWorld = world => GiveOptions.GiveTo(plainNext(world), give);
+            newWorld = (worldSeed, balance) => GiveOptions.GiveTo(plainNew(worldSeed, balance), give, options.GiveEffects);
+            nextWorld = world => GiveOptions.GiveTo(plainNext(world), give, options.GiveEffects);
             log?.Info($"Every run starts with: {string.Join(", ", give)}.");
         }
 
