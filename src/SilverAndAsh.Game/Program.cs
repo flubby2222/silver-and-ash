@@ -587,6 +587,7 @@ static void RunGame(
 
         // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
         using var weaponModels = WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
+        using var lootModels = LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
         newWeaponView = () => new WeaponView(weaponModels, levelShader);
         weaponView = newWeaponView();
         newThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
@@ -739,7 +740,7 @@ static void RunGame(
             thrownKnifeView.Draw(gameWorld.FlyingKnives, gameWorld.StuckKnives, alpha);
             pickupView.Draw(gameWorld.Pickups, alpha);
             pickupView.DrawLoot(gameWorld.Loot, alpha);
-            pickupView.DrawEquipment(gameWorld.EquipmentDrops, alpha, gameWorld.Level, gameWorld.Ticks, levelShader, weaponModels.Knife);
+            pickupView.DrawEquipment(gameWorld.EquipmentDrops, alpha, gameWorld.Level, gameWorld.Ticks, levelShader, lootModels);
 
             impactMarks.Draw();
             wallBreakView.Draw(doorView, levelShader, gameWorld.Ticks);

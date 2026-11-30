@@ -263,6 +263,7 @@ loot-shimmer-3m | ticks 30 menu None --O-- | Loot of all four tiers 3 m away, an
 loot-shimmer-8m | ticks 30 menu None --O-- | The same loot of all four tiers 8 m away: can each piece and its tier still be told? (issue #825)
 loot-shimmer-weapons-3m | ticks 30 menu None --O-- | Weapons lying as loot 3 m away - club, rifle, hunting axe, crossbow as bars until they have models, and the throwing knives as three knives, tips together (issue #825).
 loot-shimmer-knives-2m | ticks 30 menu None --O-- | The throwing knives lying as loot, seen from 2 m: three knives, tips together at the bottom, leaning apart (form a2 of the trial piece, issue #825).
+loot-shimmer-blade-2m | ticks 30 menu None --O-- | The silver blade lying as loot, seen from 2 m: its own straight model - pommel, grip, cross-guard and blade on one axis - 0.8 m long, tip lifted, floating clear of the floor (issue #841).
 loot-shimmer-pair-3m | ticks 30 menu None --O-- | Two pieces of loot 0.4 m apart, 3 m away: their glows on the floor overlap without flickering (issue #825).
 loot-shimmer-frost-4m | ticks 3 menu None --O-- | A piece of loot next to a chilled ghoul 4 m away: its glow on the floor lies over the disc of rime without flickering (issue #825).
 loot-shimmer-step-4m | ticks 30 menu None --O-- | Two pieces of loot 4 m away, the right one at a pillar, the left one in front of a step of 0.25 m: the glow is cut off at the wall and does not climb the step (issue #825).

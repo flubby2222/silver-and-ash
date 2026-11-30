@@ -23,6 +23,9 @@ public static class WeaponPose
     public const string Fittings = "fittings";
     public const string Flash = "flash";
     public const string Sword = "sword";
+
+    /// <summary>Grip and pommel of the whole silver blade (assets/models/blade_whole.glb, issue #841); in the hand they sit hidden in the cuff.</summary>
+    public const string Hilt = "hilt";
     public const string Club = "club";
     public const string Axe = "axe";
 
@@ -99,6 +102,13 @@ public static class WeaponPose
 
     /// <summary>The silver blade is one part.</summary>
     public static IReadOnlyList<RigPart> BladeParts { get; } = [new(Sword, null)];
+
+    /// <summary>
+    /// The whole silver blade without a hand (assets/models/blade_whole.glb, issue #841): cross-guard and blade, grip and
+    /// pommel, all on one axis - for every view without a sleeve (HUD, inventory, loot). The file for the hand
+    /// (<see cref="BladeParts"/>) keeps its blade set up by 25 degrees, the accepted pose there.
+    /// </summary>
+    public static IReadOnlyList<RigPart> BladeWholeParts { get; } = [new(Sword, null), new(Hilt, null)];
 
     /// <summary>The club is one part as well (assets/models/club.glb, issue #403).</summary>
     public static IReadOnlyList<RigPart> ClubParts { get; } = [new(Club, null)];

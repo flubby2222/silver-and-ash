@@ -264,4 +264,26 @@ public class WeaponPictureTests
 
         Assert.Throws<ArgumentException>(() => WeaponPicture.Fit(model, []));
     }
+
+    // Issue #841: the picture shows the straight file; the hand keeps the file with the kink of the approved grip.
+    [Fact]
+    public void The_silver_blades_picture_reads_the_straight_file_the_hand_keeps_its_own()
+    {
+        var picture = WeaponPicture.ModelOf(WeaponKind.SilverBlade);
+
+        Assert.NotNull(picture);
+        Assert.Equal("blade_whole.glb", picture.File);
+        Assert.Equal([WeaponPose.Sword, WeaponPose.Hilt], picture.Parts.Select(part => part.Name));
+        Assert.Empty(picture.Hidden);
+        Assert.Single(picture.Copies);
+
+        var file = GlbScene.Read(File.ReadAllBytes(RepositoryFiles.Find("assets/models/" + picture.File)));
+        Assert.Equal(["hilt", "sword"], file.Select(part => part.Name).Order());
+        Assert.All(file, part => Assert.Equal(Vector3.Zero, part.Pivot));
+
+        var hand = WeaponPose.MeleeModel(WeaponKind.SilverBlade);
+        Assert.NotNull(hand);
+        Assert.Equal("blade.glb", hand.Weapon);
+        Assert.Equal("blade_hand.glb", hand.Hand);
+    }
 }
