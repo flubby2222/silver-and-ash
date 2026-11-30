@@ -165,6 +165,43 @@ public class FlightTrailTests
     }
 
     [Fact]
+    public void The_blood_bolt_trail_keeps_its_look_when_the_knife_trail_changes()
+    {
+        // Issue #844: only the knife's trail got longer. The blood bolt's is as it was in #831 - the numbers stand
+        // here on purpose, as a record of what the knife's length must not drag along.
+        var look = FlightTrail.BloodBolt;
+        Assert.Equal(0.9f, look.Length);
+        Assert.Equal(0.05f, look.Width);
+        Assert.Equal(0.1f, look.Behind);
+        Assert.Equal(0f, look.Clear);
+        Assert.Equal(Vector2.Zero, look.Hand);
+        Assert.Equal(0f, look.Converge);
+        Assert.Equal((190, 24, 30), (look.Red, look.Green, look.Blue));
+        Assert.Equal<byte>([150, 95, 50], look.Opacity);
+
+        // And drawn, it is as long as it says - no matter how long the knife's is.
+        Vector3[] way = [Vector3.Zero, new(0f, 0f, 20f)];
+        Assert.Equal(look.Length, FlightTrail.Pieces(way, 10f, look).Sum(piece => Vector3.Distance(piece.From, piece.To)), 4);
+        Assert.True(FlightTrail.Knife.Length > look.Length);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(2.5f)]
+    [InlineData(7f)]
+    public void The_length_of_a_trail_comes_from_its_look_alone(float length)
+    {
+        // Issue #844: the knife's length stands in one place, the look; nothing else caps or sets it. So the look as it
+        // is and any other length are drawn as long as they say, far from the start and the end of a long way.
+        Vector3[] way = [Vector3.Zero, new(0f, 0f, 30f)];
+        foreach (var look in (TrailLook[])[FlightTrail.Knife, FlightTrail.Knife with { Length = length }])
+        {
+            var drawn = FlightTrail.Pieces(way, 15f, look).Sum(piece => Vector3.Distance(piece.From, piece.To));
+            Assert.Equal(look.Length, drawn, 4);
+        }
+    }
+
+    [Fact]
     public void The_box_of_a_piece_lies_along_it_with_its_middle_in_the_middle()
     {
         foreach (var to in (Vector3[])[new(1f, 2f, 3f), new(0f, 5f, 0f), new(0f, -5f, 0f), new(-2f, 0f, 0f)])
@@ -391,7 +428,10 @@ public class FlightTrailTests
         Assert.NotEmpty(trail);
         Assert.All(trail, piece => Assert.True(
             DistanceToStretch(piece.From, eye + hand, stuck.Point) < Near && DistanceToStretch(piece.To, eye + hand, stuck.Point) < Near));
-        Assert.Equal(look.Length, longest, 2);
+        // The trail is as long as the look says, or - when the flight before the stick is too short for that: nothing
+        // of it on the first stretch, and its end stays behind the knife - as long as that flight lets it be.
+        var farthest = drawn.Max(at => at.Metres);
+        Assert.Equal(MathF.Min(look.Length, farthest - look.Behind - look.Clear), longest, 2);
         Assert.Empty(world.FlyingKnives);
         Assert.Null(trails.Head(stuck.KnifeId, 1f));
         Assert.Equal(1, trails.Count);
