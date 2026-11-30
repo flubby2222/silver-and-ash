@@ -112,7 +112,7 @@ public static class GiveOptions
 
     private static FrozenSet<WeaponKind> CarriersOfAWorld()
     {
-        var effects = new GameWorld(World.LevelParser.Parse("P\n.")).WeaponEffects;
+        var effects = new GameWorld(World.LevelParser.Parse("P")).WeaponEffects;
         return Enum.GetValues<WeaponKind>().Where(effects.CanCarry).ToFrozenSet();
     }
 
