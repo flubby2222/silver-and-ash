@@ -1,0 +1,11 @@
+{
+  "stryker-config": {
+    "test-projects": [ "SilverAndAsh.Core.Tests.csproj" ],
+    "project": "SilverAndAsh.Core.csproj",
+    "configuration": "Debug",
+    "reporters": [ "progress", "cleartext", "json", "html" ],
+    "mutation-level": "Standard",
+    "mutate": [ "**/*.cs", "!**/obj/**", "!**/*.g.cs" ],
+    "thresholds": { "high": 80, "low": 60, "break": 0 }
+  }
+}
