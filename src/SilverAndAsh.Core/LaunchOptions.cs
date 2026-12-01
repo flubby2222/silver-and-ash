@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -89,181 +90,230 @@ public sealed partial record LaunchOptions(
         ArgumentNullException.ThrowIfNull(args);
         (args, var room) = RoomOptions.Extract(args);
         (args, var course) = CourseOptions.Extract(args);
-        var levelName = DefaultLevelName;
-        int? seed = null;
-        var give = new List<Gameplay.Equipment>();
-        var giveEffects = new Dictionary<Gameplay.WeaponKind, Gameplay.StatusKind>();
-        string? photo = null;
-        string? photoFolder = null;
-        int? look = null;
-        string? bench = null;
-        string? clip = null;
-        var showroom = false;
-        WindowSize? window = null;
-        var levelOrSeed = false;
+        var state = new ParseState();
 
         for (var i = 0; i < args.Count; i++)
         {
-            switch (args[i])
+            if (!OptionsByName.TryGetValue(args[i], out var option))
             {
-                case "--level":
-                    if (i + 1 >= args.Count)
-                    {
-                        throw new ArgumentException("'--level' needs a level name, e.g. '--level heights'.");
-                    }
+                throw new ArgumentException($"Unknown option '{args[i]}'. Known: {KnownOptions}.");
+            }
 
-                    levelName = args[++i];
-                    levelOrSeed = true;
+            var value = option.ArgumentCount > 0 && i + 1 < args.Count ? args[i + 1] : null;
+            option.Handler!(state, value);
+            i += option.ArgumentCount;
+        }
 
-                    // Only simple names: no folders, no "..", so nothing outside assets/levels can be loaded.
-                    if (!SafeLevelName().IsMatch(levelName))
-                    {
-                        throw new ArgumentException(
-                            $"Invalid level name '{levelName}'. Allowed: lowercase letters, digits and '-'.");
-                    }
-
-                    // Windows treats some names as devices (e.g. "con" is the console), even with ".txt" behind them.
-                    if (WindowsDeviceNames.Contains(levelName))
-                    {
-                        throw new ArgumentException($"'{levelName}' is a reserved name on Windows and cannot be a level.");
-                    }
-
-                    break;
-
-                case "--seed":
-                    if (i + 1 >= args.Count)
-                    {
-                        throw new ArgumentException("'--seed' needs a number, e.g. '--seed 123'.");
-                    }
-
-                    var text = args[++i];
-                    if (!int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number))
-                    {
-                        throw new ArgumentException($"Invalid seed '{text}'. A seed is a whole number, e.g. '--seed 123'.");
-                    }
-
-                    seed = number;
-                    levelOrSeed = true;
-                    break;
-
-                case "--give":
-                    if (i + 1 >= args.Count)
-                    {
-                        throw new ArgumentException($"'--give' needs a weapon, e.g. '--give club'. Known: {GiveOptions.Known}.");
-                    }
-
-                    GiveOptions.Add(args[++i], give, giveEffects);
-                    break;
-
-                case "--photo":
-                    var scenes = string.Join(", ", Photos.PhotoScenes.All.Select(scene => scene.Name));
-                    if (i + 1 >= args.Count)
-                    {
-                        throw new ArgumentException(
-                            $"'--photo' needs a scene, '{AllPhotos}', '{ComparePhotos}' or '{ListPhotos}'. Scenes: {scenes}.");
-                    }
-
-                    photo = args[++i];
-                    if (photo is not (AllPhotos or ListPhotos or ComparePhotos or RoomOptions.EntrancePhoto) && Photos.PhotoScenes.Find(photo) is null)
-                    {
-                        throw new ArgumentException($"Unknown photo scene '{photo}'. Scenes: {scenes}.");
-                    }
-
-                    break;
-
-                case "--bench":
-                    var benchScenes = string.Join(", ", Photos.PhotoScenes.All.Select(scene => scene.Name));
-                    if (i + 1 >= args.Count || Photos.PhotoScenes.Find(args[i + 1]) is null)
-                    {
-                        throw new ArgumentException($"'--bench' needs one photo scene, e.g. '--bench room-combat'. Scenes: {benchScenes}.");
-                    }
-
-                    bench = args[++i];
-                    break;
-
-                case "--clip":
-                    var clips = string.Join(", ", Photos.MotionScenes.All.Select(scene => scene.Name));
-                    if (i + 1 >= args.Count)
-                    {
-                        throw new ArgumentException($"'--clip' needs a motion scene, '{AllPhotos}' or '{ListPhotos}'. Scenes: {clips}.");
-                    }
-
-                    clip = args[++i];
-                    if (clip is not (AllPhotos or ListPhotos) && Photos.MotionScenes.Find(clip) is null)
-                    {
-                        throw new ArgumentException($"Unknown motion scene '{clip}'. Scenes: {clips}.");
-                    }
-
-                    break;
-
-                case "--out":
-                    if (i + 1 >= args.Count || string.IsNullOrWhiteSpace(args[i + 1]))
-                    {
-                        throw new ArgumentException("'--out' needs a folder for the pictures, e.g. '--out photos'.");
-                    }
-
-                    photoFolder = args[++i];
-                    break;
-
-                case "--look":
-                    if (i + 1 >= args.Count
-                        || !int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var variant)
-                        || variant is < 1 or > LookVariantCount)
-                    {
-                        throw new ArgumentException($"'--look' needs a picture variant from 1 to {LookVariantCount}, e.g. '--look 3'.");
-                    }
-
-                    look = variant;
-                    i++;
-                    break;
-
-                case "--showroom":
-                    showroom = true;
-                    break;
-
-                case "--window":
-                    window = ParseWindowSize(i + 1 < args.Count ? args[i + 1] : null);
-                    i++;
-                    break;
-
-                default:
-                    throw new ArgumentException(
-                        $"Unknown option '{args[i]}'. Known: --level <name>, --seed <number>, --give <weapon or item>[:<effect>], --photo <scene>, --bench <scene>, --clip <scene>, --out <folder>, --look <1-4>, --showroom, --course, --window <width>x<height>, --room <file>, --no-enemies, --smoke (alone).");
+        foreach (var conflict in Conflicts)
+        {
+            if (conflict.Applies(state))
+            {
+                throw new ArgumentException(conflict.Message);
             }
         }
 
-        if (photoFolder is not null && photo is null && clip is null)
-        {
-            throw new ArgumentException("'--out' only goes with '--photo' or '--clip'.");
-        }
-
-        if (clip is not null && (photo is not null || bench is not null))
-        {
-            throw new ArgumentException("'--clip' cannot be combined with '--photo' or '--bench' - one after the other.");
-        }
-
-        if (bench is not null && photo is not null)
-        {
-            throw new ArgumentException("'--bench' and '--photo' cannot be combined - measure and take pictures one after the other.");
-        }
-
-        if (showroom && (levelOrSeed || give.Count > 0 || photo is not null || bench is not null || clip is not null))
-        {
-            throw new ArgumentException(
-                "'--showroom' has its own room and every weapon; only '--look' goes with it. Its pictures: '--photo showroom-a-corridor' and the like.");
-        }
-
-        if (look is not null && photo == ComparePhotos)
-        {
-            throw new ArgumentException($"'--photo {ComparePhotos}' takes every picture variant; leave out '--look'.");
-        }
-
-        var options = new LaunchOptions(levelName, seed, give, photo, photoFolder, look, bench, clip, showroom, window, room, course,
-            giveEffects.Count > 0 ? giveEffects : null);
+        var options = new LaunchOptions(state.LevelName, state.Seed, state.Give, state.Photo, state.PhotoFolder, state.Look, state.Bench,
+            state.Clip, state.Showroom, state.Window, room, course, state.GiveEffects.Count > 0 ? state.GiveEffects : null);
         RoomOptions.Check(options);
         CourseOptions.Check(options);
         return options;
     }
+
+    /// <summary>What <see cref="Parse"/> has read so far; one per call, so nothing is shared between calls.</summary>
+    private sealed class ParseState
+    {
+        public string LevelName { get; set; } = DefaultLevelName;
+
+        public int? Seed { get; set; }
+
+        public List<Gameplay.Equipment> Give { get; } = [];
+
+        public Dictionary<Gameplay.WeaponKind, Gameplay.StatusKind> GiveEffects { get; } = [];
+
+        public string? Photo { get; set; }
+
+        public string? PhotoFolder { get; set; }
+
+        public int? Look { get; set; }
+
+        public string? Bench { get; set; }
+
+        public string? Clip { get; set; }
+
+        public bool Showroom { get; set; }
+
+        public WindowSize? Window { get; set; }
+
+        public bool LevelOrSeed { get; set; }
+    }
+
+    /// <summary>
+    /// One start option: its text in the "Known:" list, how many arguments it takes and what it does. The handler gets the
+    /// argument, or null if the command line ends before it, and throws the option's own error for a missing or bad one.
+    /// No handler: the option is only named in the list, because it is read elsewhere (<see cref="RoomOptions"/>,
+    /// <see cref="CourseOptions"/>, the smoke test) - if it still gets here, it is unknown.
+    /// </summary>
+    private sealed record Option(string Name, string Usage, int ArgumentCount, Action<ParseState, string?>? Handler);
+
+    /// <summary>A combination of options that does not go together: when it applies, the message says why.</summary>
+    private sealed record Conflict(Func<ParseState, bool> Applies, string Message);
+
+    /// <summary>Every start option, in the order of the "Known:" list. New options get a row and a handler method here.</summary>
+    private static readonly Option[] AllOptions =
+    [
+        new("--level", "--level <name>", 1, ReadLevel),
+        new("--seed", "--seed <number>", 1, ReadSeed),
+        new("--give", "--give <weapon or item>[:<effect>]", 1, ReadGive),
+        new("--photo", "--photo <scene>", 1, ReadPhoto),
+        new("--bench", "--bench <scene>", 1, ReadBench),
+        new("--clip", "--clip <scene>", 1, ReadClip),
+        new("--out", "--out <folder>", 1, ReadOut),
+        new("--look", "--look <1-4>", 1, ReadLook),
+        new("--showroom", "--showroom", 0, ReadShowroom),
+        new("--course", "--course", 0, null),
+        new("--window", "--window <width>x<height>", 1, ReadWindow),
+        new("--room", "--room <file>", 1, null),
+        new("--no-enemies", "--no-enemies", 0, null),
+        new("--smoke", "--smoke (alone)", 0, null),
+    ];
+
+    private static readonly FrozenDictionary<string, Option> OptionsByName =
+        AllOptions.Where(option => option.Handler is not null).ToFrozenDictionary(option => option.Name);
+
+    private static readonly string KnownOptions = string.Join(", ", AllOptions.Select(option => option.Usage));
+
+    /// <summary>The combinations that do not go together, checked in this order once every option is read.</summary>
+    private static readonly Conflict[] Conflicts =
+    [
+        new(state => state.PhotoFolder is not null && state.Photo is null && state.Clip is null,
+            "'--out' only goes with '--photo' or '--clip'."),
+        new(state => state.Clip is not null && (state.Photo is not null || state.Bench is not null),
+            "'--clip' cannot be combined with '--photo' or '--bench' - one after the other."),
+        new(state => state.Bench is not null && state.Photo is not null,
+            "'--bench' and '--photo' cannot be combined - measure and take pictures one after the other."),
+        new(state => state.Showroom && (state.LevelOrSeed || state.Give.Count > 0 || state.Photo is not null || state.Bench is not null || state.Clip is not null),
+            "'--showroom' has its own room and every weapon; only '--look' goes with it. Its pictures: '--photo showroom-a-corridor' and the like."),
+        new(state => state.Look is not null && state.Photo == ComparePhotos,
+            $"'--photo {ComparePhotos}' takes every picture variant; leave out '--look'."),
+    ];
+
+    private static string PhotoSceneNames() => string.Join(", ", Photos.PhotoScenes.All.Select(scene => scene.Name));
+
+    private static string MotionSceneNames() => string.Join(", ", Photos.MotionScenes.All.Select(scene => scene.Name));
+
+    private static void ReadLevel(ParseState state, string? name)
+    {
+        if (name is null)
+        {
+            throw new ArgumentException("'--level' needs a level name, e.g. '--level heights'.");
+        }
+
+        state.LevelName = name;
+        state.LevelOrSeed = true;
+
+        // Only simple names: no folders, no "..", so nothing outside assets/levels can be loaded.
+        if (!SafeLevelName().IsMatch(name))
+        {
+            throw new ArgumentException($"Invalid level name '{name}'. Allowed: lowercase letters, digits and '-'.");
+        }
+
+        // Windows treats some names as devices (e.g. "con" is the console), even with ".txt" behind them.
+        if (WindowsDeviceNames.Contains(name))
+        {
+            throw new ArgumentException($"'{name}' is a reserved name on Windows and cannot be a level.");
+        }
+    }
+
+    private static void ReadSeed(ParseState state, string? text)
+    {
+        if (text is null)
+        {
+            throw new ArgumentException("'--seed' needs a number, e.g. '--seed 123'.");
+        }
+
+        if (!int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number))
+        {
+            throw new ArgumentException($"Invalid seed '{text}'. A seed is a whole number, e.g. '--seed 123'.");
+        }
+
+        state.Seed = number;
+        state.LevelOrSeed = true;
+    }
+
+    private static void ReadGive(ParseState state, string? name)
+    {
+        if (name is null)
+        {
+            throw new ArgumentException($"'--give' needs a weapon, e.g. '--give club'. Known: {GiveOptions.Known}.");
+        }
+
+        GiveOptions.Add(name, state.Give, state.GiveEffects);
+    }
+
+    private static void ReadPhoto(ParseState state, string? scene)
+    {
+        if (scene is null)
+        {
+            throw new ArgumentException(
+                $"'--photo' needs a scene, '{AllPhotos}', '{ComparePhotos}' or '{ListPhotos}'. Scenes: {PhotoSceneNames()}.");
+        }
+
+        state.Photo = scene;
+        if (scene is not (AllPhotos or ListPhotos or ComparePhotos or RoomOptions.EntrancePhoto) && Photos.PhotoScenes.Find(scene) is null)
+        {
+            throw new ArgumentException($"Unknown photo scene '{scene}'. Scenes: {PhotoSceneNames()}.");
+        }
+    }
+
+    private static void ReadBench(ParseState state, string? scene)
+    {
+        if (scene is null || Photos.PhotoScenes.Find(scene) is null)
+        {
+            throw new ArgumentException($"'--bench' needs one photo scene, e.g. '--bench room-combat'. Scenes: {PhotoSceneNames()}.");
+        }
+
+        state.Bench = scene;
+    }
+
+    private static void ReadClip(ParseState state, string? scene)
+    {
+        if (scene is null)
+        {
+            throw new ArgumentException($"'--clip' needs a motion scene, '{AllPhotos}' or '{ListPhotos}'. Scenes: {MotionSceneNames()}.");
+        }
+
+        state.Clip = scene;
+        if (scene is not (AllPhotos or ListPhotos) && Photos.MotionScenes.Find(scene) is null)
+        {
+            throw new ArgumentException($"Unknown motion scene '{scene}'. Scenes: {MotionSceneNames()}.");
+        }
+    }
+
+    private static void ReadOut(ParseState state, string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            throw new ArgumentException("'--out' needs a folder for the pictures, e.g. '--out photos'.");
+        }
+
+        state.PhotoFolder = folder;
+    }
+
+    private static void ReadLook(ParseState state, string? text)
+    {
+        if (text is null
+            || !int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var variant)
+            || variant is < 1 or > LookVariantCount)
+        {
+            throw new ArgumentException($"'--look' needs a picture variant from 1 to {LookVariantCount}, e.g. '--look 3'.");
+        }
+
+        state.Look = variant;
+    }
+
+    private static void ReadShowroom(ParseState state, string? unused) => state.Showroom = true;
+
+    private static void ReadWindow(ParseState state, string? text) => state.Window = ParseWindowSize(text);
 
     private static WindowSize ParseWindowSize(string? text)
     {
