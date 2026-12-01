@@ -59,3 +59,17 @@ Die Werte der letzten Zeile sind unsicher (Schwebungen und Vibrato verfaelschen 
 ## Einzelproben (`einzelproben-r18/`)
 
 Takte 3 bis 11 der Schleife, Motiv allein mit dem Hall des Stuecks, alle vier mit demselben Gewinn (+9,11 dB), Spitze der lautesten -3 dBFS: `motiv-allein-r18-alt.ogg` (r17-a), `-a`, `-b`, `-c`; Spektrogramme in `einzelproben-r18/spektrogramme/`. Pruefsummen: `wav-r18.sha256`, `einzelproben-r18/wav-r18-einzel.sha256`.
+
+## Runde 19: fuenf neue ruhige Stuecke (`runde19/`)
+
+Alle: Lautheit -23,10 LUFS (Ziel `runde15/hub-r15-c-2x.ogg`), OGG; Spitze = ffmpeg ebur128 an der OGG-Datei, in Klammern die WAV-Spitze aus dem Bau. Abstand Chor-Motiv zur Chorflaeche -6,3 dB (Fensterpegel vor der Kette), Kick -1,4, Bass -0,7, Glocke -3,1. Spektrogramme `runde19/ruhig-r19-N-2x.png` (ffmpeg showspectrumpic 1200x400, log). Mischpegel je Stueck und Abweichung gegen r18-b siehe `ablauf-r19.md`.
+
+| N | Tonart | Tempo | Laenge 2x | Spitze OGG (WAV) | Mittel WAV | Tick-Abstand zur Chorflaeche | Tick-Aenderung durch Bus | Naht (Sprung / 99,9-%-Nachbar) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A-aeolisch | 104 | 221,5 s | -6,3 (-6,49) dBFS | -24,01 dBFS | -14,2 dB | +1,10 dB | 0,00102 / 0,00580; 0,00040 / 0,00635: ok |
+| 2 | D-dorisch | 116 | 198,6 s | -6,9 (-6,85) dBFS | -23,78 dBFS | -12,9 dB | +1,12 dB | 0,00004 / 0,00634; 0,00047 / 0,00793: ok |
+| 3 | C-phrygisch | 92 | 208,7 s | -7,1 (-7,15) dBFS | -24,34 dBFS | -14,3 dB | +1,13 dB | 0,00100 / 0,00858; 0,00015 / 0,01090: ok |
+| 4 | G-Moll harm. | 108 | 213,3 s | -8,6 (-8,36) dBFS | -24,05 dBFS | -16,2 dB | -0,52 dB | 0,00071 / 0,00582; 0,00065 / 0,00632: ok |
+| 5 | Fis-Moll Pedal | 100 | 230,4 s | -5,6 (-5,75) dBFS | -23,81 dBFS | -13,3 dB | +1,36 dB | 0,00018 / 0,00598; 0,00124 / 0,00637: ok |
+
+Der Tick-Abstand ist die Spalte "Snare" der Ausgabe, weil der Tick den Platz der Snare belegt. Motivspur (RMS / Spitze, dBFS, trocken): 1 -37,8 / -21,5; 2 -35,4 / -14,7; 3 -30,7 / -12,6; 4 -35,2 / -19,9; 5 -37,0 / -20,1. Lautheits-Nachregelung: 1 -0,01, 2 +0,22, 3 -0,34, 4 -0,05, 5 +0,19 dB.
