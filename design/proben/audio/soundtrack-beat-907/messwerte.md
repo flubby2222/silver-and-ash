@@ -1,31 +1,31 @@
-# Messwerte Hub-Stück, Runde 8 (#907)
+# Messwerte Hub-Stück, Runde 9 (#907)
 
-Erzeugt mit `bauen_r8.py` (Stufen a und b, je zwei Durchläufe = 192 s), Pegel nachgemessen mit ffmpeg (EBU R128) und einer Zählung der Samples (`ffmpeg` nach s16le, RMS je Abschnitt). Die Pegelabstände je Instrument stehen in `ablauf-r8.md`.
+Erzeugt mit `bauen_r9.py` (Stufen a und b, je zwei Durchläufe = 192 s), nachgemessen mit ffmpeg (EBU R128 und loudnorm) und einer Zählung der Samples. Pegelabstände je Instrument und Naht stehen in `ablauf-r9.md`.
 
 | Datei | Länge | Mittel (dBFS) | Spitze (dBFS) | Lautheit (LUFS) | Spektrogramm |
 |---|---|---|---|---|---|
-| hub-r8-a-2x.ogg | 192,0 s | -24,0 | -6,4 | -23,4 (LRA 3,5 LU) | spektrogramme/hub-r8-a-2x.png |
-| hub-r8-b-2x.ogg | 192,0 s | -24,0 | -6,1 | -23,1 (LRA 3,5 LU) | spektrogramme/hub-r8-b-2x.png |
-| runde7/hub-r7-b.ogg (Vergleich, ein Durchlauf) | 96,0 s | -24,0 | | -23,8 | runde7/spektrogramme/hub-r7-b.png |
+| hub-r9-a-2x.ogg | 192,0 s | -23,93 | -5,94 | -23,14 (ebur128 -23,1, LRA 3,4 LU) | spektrogramme/hub-r9-a-2x.png |
+| hub-r9-b-2x.ogg | 192,0 s | -23,89 | -6,11 | -23,14 (ebur128 -23,1, LRA 3,3 LU) | spektrogramme/hub-r9-b-2x.png |
+| runde8/hub-r8-b-2x.ogg (Vergleich) | 192,0 s | -23,99 | -5,93 | -23,14 (ebur128 -23,1) | runde8/spektrogramme/hub-r8-b-2x.png |
 
-Pegel je Teil (RMS / Spitze, dBFS, Mischung eines Durchlaufs):
+Pegel je Teil (RMS / Spitze, dBFS, ein Durchlauf):
 
 | Teil | Takte | Stufe a | Stufe b |
 |---|---|---|---|
-| A Raum | 1-8 | -24,0 / -6,4 | -24,0 / -6,1 |
-| B Einsatz | 9-16 | -23,2 / -6,9 | -23,4 / -6,4 |
-| C Chor und Beat | 17-24 | -24,8 / -8,0 | -25,2 / -7,7 |
-| D Beat und Bass | 25-32 | -24,2 / -8,1 | -24,5 / -8,0 |
-| E Solo | 33-40 | -24,4 / -8,5 | -23,7 / -7,7 |
-| F Voll | 41-48 | -23,5 / -6,6 | -23,4 / -6,5 |
+| A Raum | 1-8 | -24,0 / -6,1 | -24,0 / -6,2 |
+| B Einsatz | 9-16 | -23,3 / -6,2 | -23,2 / -6,1 |
+| C Chor und Beat | 17-24 | -25,2 / -7,7 | -25,3 / -7,8 |
+| D Beat und Bass | 25-32 | -24,3 / -7,8 | -24,2 / -7,7 |
+| E Solo | 33-40 | -23,7 / -7,5 | -23,7 / -7,4 |
+| F Voll | 41-48 | -23,4 / -6,3 | -23,4 / -6,2 |
 
-Stems im Endpegel (RMS / Spitze, dBFS, ein Durchlauf; Ordner `stems/`):
+Stems im Endpegel (RMS / Spitze, dBFS; Ordner `stems/`):
 
 | Stem | Stufe a | Stufe b |
 |---|---|---|
-| bett (Fläche und Glocke) | -28,2 / -14,1 | -27,6 / -13,4 |
-| schlag | -30,8 / -12,7 | -29,6 / -11,5 |
-| bass | -28,7 / -16,0 | -31,5 / -18,8 |
-| motiv | -33,7 / -16,8 | -32,5 / -15,6 |
+| bett | -27,4 / -13,2 | -27,3 / -13,1 |
+| schlag | -29,4 / -11,3 | -29,2 / -11,2 |
+| bass | -31,3 / -18,6 | -31,2 / -18,4 |
+| motiv | -33,3 / -16,4 | -34,2 / -17,3 |
 
-Naht (Takt 48 zu Takt 1, bei 96 s der 2x-Datei): Sprungprüfung für Mischung und alle Stems "ok" (größter Sprung 0,0011 gegen 99,9-%-Nachbarn 0,003 im Bett-Stem, Mischung 0,0008 gegen 0,015). Pegel 1 s vor / nach der Naht: a -26,8 / -27,7 dBFS, b -25,9 / -26,3 dBFS. Prüfsummen der WAV-Quellen: `wav-r8.sha256` (die WAVs liegen nicht im Repository).
+Prüfsummen der WAV-Quellen: `wav-r9.sha256` (die WAVs liegen nicht im Repository).
