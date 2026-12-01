@@ -295,7 +295,7 @@
   // Keys open locked doors (each fits every lock and is used up). Lost with the run.
   "keys": {
     "roomChance": 0.1,                  // a cleared combat room leaves a key in its middle in 10 % of cases
-    "enemyChance": 0.025                // a killed enemy drops one in 2.5 %
+    "enemyChance": 0.01                 // a killed enemy drops one in 1 %
   },
 
   // Stronger variants (issue #336): at most one per kind, same behaviour. PROVISIONAL starting values, still to be balanced.
