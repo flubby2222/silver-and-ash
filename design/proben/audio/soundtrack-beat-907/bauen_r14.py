@@ -237,6 +237,8 @@ def mischen(sp, tmp, protokoll):
 
     def trimmen(nm, x, vorher=None):
         """Fensterpegel auf den der unbearbeiteten Spur zuruecksetzen; gibt (Spur, Aenderung vor dem Trimmen dB, Trimm dB) zurueck."""
+        if spitze(x) == 0.0:   # leere Spur (Runde 15: Snare weggelassen)
+            return x, 0.0, 0.0
         d = fensterpegel(x) - orig[nm]
         return skal(x, 10 ** (-d / 20.0)), d, -d
 
