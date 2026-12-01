@@ -63,7 +63,12 @@ def _einheit(a):
     """Fensterpegel (dB, Stereo-Leistung) einer Spur bei 0 dB Spitze nach Pan und Hall wie in `R.schichten`."""
     nm, x, pn, haas, send = a
     B7.setup()  # die Pool-Prozesse starten frisch (spawn): R.N, R.BAR und die Hall-Werte muessen hier gesetzt werden
-    dry = R.stereo(x, 0.0, pn, haas=haas)
+    if send == R.DRUM_SEND:
+        # Schlagwerk: `R.schichten` gibt allen Trommeln einen gemeinsamen Faktor; `R.stereo` wuerde jede Spur einzeln auf Spitze 1 ziehen
+        # (in Runde 8 und 9 war das ein Messfehler: Snare, Toms und Hi-Hat standen dadurch zu hoch, korrigiert in Runde 10)
+        dry = R.pan(x, pn)
+    else:
+        dry = R.stereo(x, 0.0, pn, haas=haas)
     if send:
         wet = R.hall(dry, send)
         dry = [[p + B7.K.WET * w for p, w in zip(d, ww)] for d, ww in zip(dry, wet)]
