@@ -45,6 +45,7 @@ PAR = {
 TRIM_DB = {"a": 0.0, "b": 0.0, "c": -6.0, "d": 0.0}
 PEGEL = B13.PEGEL
 REF = HERE / "runde14" / "hub-r14-9b-mix-2x.ogg"
+NAME = "hub-r15-%s-2x"
 
 
 def klang_a(tau, dur, level):
@@ -229,7 +230,7 @@ def stueck(st, rs0, motiv_b, pk_a, kit0, ev, tmp, out, ziel, sha, pool):
     sch = B14.schichten14(None, neu, bus, tmp)
     del neu, bus
     res, stems, g, sc, kern = B7.bauen_par7(pool, sch)
-    name = "hub-r15-%s-2x" % st
+    name = NAME % st
     l0 = B9.lufs([c + c for c in res], str(tmp), "m-" + st)
     f = 10 ** ((ziel - l0) / 20.0)
     print("Fassung %s: Lautheit vor Nachregelung %.2f LUFS, Ziel %.2f, Nachregelung %+.2f dB" % (st, l0, ziel, ziel - l0), flush=True)
