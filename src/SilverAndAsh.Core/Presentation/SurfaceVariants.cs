@@ -137,9 +137,6 @@ public sealed class SurfaceVariants
     /// <summary>True for the kinds of room that may have the rich ceilings D and F: boss and treasure rooms (the room of the well too, by its room number).</summary>
     public static bool AllowsSpecialCeilings(RoomKind kind) => kind is RoomKind.Boss or RoomKind.Treasure;
 
-    /// <summary>True for the ceiling variants that only special rooms may show (D and F).</summary>
-    public static bool IsSpecialCeiling(TextureVariant variant) => variant is TextureVariant.D or TextureVariant.F;
-
     // Per kind of surface: its variants in the order of the roll, and how many of them (from the front) are open to every
     // room; the rest are restricted (cobbles C on floors, ceilings D and F). One table, no branch per case.
     private static readonly TextureVariant[] WallOrder = [TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.D];

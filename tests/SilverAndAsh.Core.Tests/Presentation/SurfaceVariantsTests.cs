@@ -68,14 +68,14 @@ public class SurfaceVariantsTests
         var variants = SurfaceVariants.VariantsOf(kind);
 
         Assert.All(variants, variant =>
-            Assert.True(counts.GetValueOrDefault(variant) > total / (variants.Count * 2), $"{kind} {variant}: {counts.GetValueOrDefault(variant)} of {total}."));
+            Assert.True(counts.GetValueOrDefault(variant) * variants.Count * 5 > total * 3, $"{kind} {variant}: {counts.GetValueOrDefault(variant)} of {total}."));
         Assert.Equal(variants.Order(), counts.Keys.Order());
     }
 
     private static bool MayShowEveryVariant(RoomKind room, SurfaceKind kind) => kind switch
     {
         SurfaceKind.Floor => SurfaceVariants.AllowsCobbles(room),
-        SurfaceKind.Ceiling => SurfaceVariants.AllowsSpecialCeilings(room),
+        SurfaceKind.Ceiling => room is RoomKind.Boss or RoomKind.Treasure,
         _ => room != RoomKind.Corridor,
     };
 
@@ -242,28 +242,83 @@ public class SurfaceVariantsTests
         }
     }
 
+    // Written out here on purpose (issue #891), never read from SurfaceVariants: ceilings D and F hang only in boss and
+    // treasure rooms (and in the room of the well, see below). Every other kind is named with "never", so a new kind
+    // of room has to be decided here too.
+    private static readonly IReadOnlyDictionary<RoomKind, bool> SpecialCeilingsAllowed = new Dictionary<RoomKind, bool>
+    {
+        [RoomKind.Boss] = true,
+        [RoomKind.Treasure] = true,
+        [RoomKind.Start] = false,
+        [RoomKind.Combat] = false,
+        [RoomKind.Corridor] = false,
+        [RoomKind.Antechamber] = false,
+        [RoomKind.Secret] = false,
+    };
+
+    // The two rich ceilings, written out (not taken from the code under test).
+    private static readonly TextureVariant[] SpecialCeilings = [TextureVariant.D, TextureVariant.F];
+
+    private static bool IsSpecialCeiling(TextureVariant variant) => SpecialCeilings.Contains(variant);
+
+    [Fact]
+    public void The_table_of_special_ceilings_in_the_test_names_every_kind_of_room()
+    {
+        Assert.Equal(Enum.GetValues<RoomKind>().Order(), SpecialCeilingsAllowed.Keys.Order());
+    }
+
     [Fact]
     public void Ceilings_d_and_f_hang_only_in_boss_treasure_and_well_rooms()
     {
-        var kindsWithSpecial = new HashSet<RoomKind>();
+        var withSpecial = new Dictionary<RoomKind, int>();
+        var roomsOfKind = new Dictionary<RoomKind, int>();
+        var treasureWithoutWellWithSpecial = 0;
         var wellRoomsWithSpecial = 0;
+        var wellRoomsOfOtherKindWithSpecial = 0;
         foreach (var level in ManyLevelsWithWell.Value)
         {
             var looks = SurfaceVariants.For(level);
-            foreach (var room in level.Rooms.Where(room => SurfaceVariants.IsSpecialCeiling(looks.Rooms[room.Index].Ceiling)))
+            foreach (var room in level.Rooms)
             {
                 var isWell = level.Well?.Room == room.Index;
-                Assert.True(SurfaceVariants.AllowsSpecialCeilings(room.Kind) || isWell,
+                var special = IsSpecialCeiling(looks.Rooms[room.Index].Ceiling);
+                if (!isWell)
+                {
+                    roomsOfKind[room.Kind] = roomsOfKind.GetValueOrDefault(room.Kind) + 1;
+                    withSpecial[room.Kind] = withSpecial.GetValueOrDefault(room.Kind) + (special ? 1 : 0);
+                }
+
+                Assert.True(!special || SpecialCeilingsAllowed[room.Kind] || isWell,
                     $"Seed {level.Seed}: a {room.Kind} room (number {room.Index}) has ceiling {looks.Rooms[room.Index].Ceiling}.");
-                kindsWithSpecial.Add(room.Kind);
-                wellRoomsWithSpecial += isWell ? 1 : 0;
+                if (special && isWell)
+                {
+                    wellRoomsWithSpecial++;
+                    wellRoomsOfOtherKindWithSpecial += SpecialCeilingsAllowed[room.Kind] ? 0 : 1;
+                }
+
+                treasureWithoutWellWithSpecial += special && !isWell && room.Kind == RoomKind.Treasure ? 1 : 0;
             }
         }
 
-        // The counter-test: the rule is what holds them back - the special rooms really do get D and F, over many seeds.
-        Assert.Contains(RoomKind.Boss, kindsWithSpecial);
-        Assert.Contains(RoomKind.Treasure, kindsWithSpecial);
+        // The counter-test: the rule is what holds them back. The rooms of the table that say "never" exist in the
+        // levels (and show no D or F), the rooms that say "yes" really do get them - treasure rooms without the well
+        // too (the well often stands in one), and the well rooms that are neither boss nor treasure rooms.
+        foreach (var (kind, allowed) in SpecialCeilingsAllowed)
+        {
+            Assert.True(roomsOfKind.GetValueOrDefault(kind) > 0, $"No {kind} room without the well in {ManySeeds} levels - the test would prove nothing.");
+            if (allowed)
+            {
+                Assert.True(withSpecial.GetValueOrDefault(kind) > 0, $"No {kind} room without the well ever got ceiling D or F.");
+            }
+            else
+            {
+                Assert.Equal(0, withSpecial.GetValueOrDefault(kind));
+            }
+        }
+
+        Assert.True(treasureWithoutWellWithSpecial > 0, "No treasure room without the well ever got ceiling D or F.");
         Assert.True(wellRoomsWithSpecial > 0, "No room of the well ever got ceiling D or F.");
+        Assert.True(wellRoomsOfOtherKindWithSpecial > 0, "No room of the well that is neither boss nor treasure room ever got ceiling D or F.");
     }
 
     [Fact]
@@ -275,10 +330,10 @@ public class SurfaceVariantsTests
             var looks = SurfaceVariants.For(level);
             foreach (var corridor in level.Rooms.Where(room => room.Kind == RoomKind.Corridor))
             {
-                Assert.False(SurfaceVariants.IsSpecialCeiling(looks.Rooms[corridor.Index].Ceiling), $"Seed {level.Seed}: corridor {corridor.Index}.");
+                Assert.False(IsSpecialCeiling(looks.Rooms[corridor.Index].Ceiling), $"Seed {level.Seed}: corridor {corridor.Index}.");
                 var first = level.Doors.First(door => door.RoomA == corridor.Index || door.RoomB == corridor.Index);
                 var origin = first.RoomA == corridor.Index ? first.RoomB : first.RoomA;
-                corridorsOfSpecialRooms += SurfaceVariants.IsSpecialCeiling(looks.Rooms[origin].Ceiling) ? 1 : 0;
+                corridorsOfSpecialRooms += IsSpecialCeiling(looks.Rooms[origin].Ceiling) ? 1 : 0;
             }
         }
 
@@ -310,7 +365,7 @@ public class SurfaceVariantsTests
         Assert.Contains(combat, look => look.Floor == TextureVariant.D);
         Assert.Contains(combat, look => look.Floor == TextureVariant.E);
         Assert.Contains(combat, look => look.Ceiling == TextureVariant.E);
-        Assert.DoesNotContain(combat, look => SurfaceVariants.IsSpecialCeiling(look.Ceiling));
+        Assert.DoesNotContain(combat, look => IsSpecialCeiling(look.Ceiling));
     }
 
     private static string Describe(GeneratedLevel generated) =>
