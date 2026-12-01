@@ -511,7 +511,7 @@ public sealed record KeysBalance
     public float RoomChance { get; init; } = 0.1f;
 
     /// <summary>Chance that a killed enemy drops a key.</summary>
-    public float EnemyChance { get; init; } = 0.025f;
+    public float EnemyChance { get; init; } = 0.01f;
 }
 
 /// <summary>

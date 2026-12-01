@@ -103,11 +103,11 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
-### Runde 5 – 01.12.2026 (vor dem Release, Issue #205, keine Wertänderung eingebaut)
+### Runde 5 – 01.12.2026 (vor dem Release, Issue #205, eine Wertänderung, vorläufig)
 
 **Anlass:** Balancing-Runde vor dem Release, Stand `main` 3dc0b270. Neu seit Runde 4: Keule, Jägeraxt, Peitsche, Gewehr, Donnerbüchse, Pflockarmbrust, Wurfmesser, acht Items, starke Ghule und die Statuseffekte.
 
-**Werte:** In dieser Runde ist **nichts in `assets/balance.json` geändert**. Eine Wette ist begründet und gemessen, kann aber nicht eingebaut werden, ohne `src/` anzufassen (siehe Wetten). Spieldauer laut Report **vorher und nachher 10,93 min** (Länge bleibt, wie vorgegeben).
+**Werte:** Genau **ein Wert geändert**: `keys.enemyChance` 0,025 → 0,01 (in `assets/balance.json` und als Standard in `Balance.cs`), **vorläufig (Entscheidung der Leitung, Spieltest steht aus)**. Spieldauer laut Report **vorher und nachher 10,93 min** (Länge bleibt, wie vorgegeben).
 
 #### Designziele (Konzept 2)
 
@@ -125,7 +125,7 @@ Jedes Ziel sagt, wofür es da ist und woran man es misst. **„vorläufig“** =
 | Pflockarmbrust | Seltene Waffe: ein Schuss, hoher Schaden, Durchschlag durch eine Reihe. Beleg: tötet einen Ghul mit einem Treffer. | Bot 2,0 (Mittel 2,10, Streuung 1,21), der Bot reiht keine Gegner auf; Berechnung 33 Schaden/s mal Reihe | vorläufig |
 | Wurfmesser | Drei Messer, die abprallen und stecken bleiben: Streuschaden aus der Ferne. Beleg: `knives`-Modus ohne Befund. | 6 Läufe: 6336 geworfen, 11 964 Abpraller, 1936 Nachladungen; Berechnung etwa 68 Schaden/s | vorläufig |
 | Ghul | Der Normalgegner: stirbt in 2 bis 3 Treffern der Nahwaffen, bedroht aber im Rudel. Beleg: Report „Ghule“ und „Gegner-Leben“. | 73,3 je Ebene, 100 Leben | vorläufig |
-| Starker Ghul | Seltener, zäher Gegner (doppeltes Leben, 1,25-facher Schaden) für Abwechslung, **nur weit vom Start**; trägt öfter einen Schlüssel (25 %). Beleg: Report „Ghoul variants“. | 9,0 je Ebene; Schlüsselzahl siehe Wette 1 | Ort: Urteil des Menschen („Weit vom Start“); Rest vorläufig |
+| Starker Ghul | Seltener, zäher Gegner (doppeltes Leben, 1,25-facher Schaden) für Abwechslung, **nur weit vom Start**; trägt öfter einen Schlüssel (25 %). Beleg: Report „Ghoul variants“. | 9,0 je Ebene; Schlüsselzahl siehe Wette 1 (Gegner-Schlüsselchance jetzt 1 %) | Ort: Urteil des Menschen („Weit vom Start“); Rest vorläufig |
 | Fledermaus | Schnell und schwach (40 Leben): zwingt zum Zielen, kein Dauerbrenner. Beleg: Report „Bats“. | 23,5 je Ebene | vorläufig |
 | Gorm | Ziel des Laufs: Kopf als Schwachstelle (x1,5), langer Kampf (3600 Leben). Beleg: kein Bot spielt ihn aus. | **nicht gemessen** (offen) | vorläufig |
 | Wanderstiefel | Kleine Dauerhilfe: 10 % schneller. Beleg: Report „Zeit: Gehen“ (liest Items nicht). | **nicht gemessen** | vorläufig |
@@ -167,9 +167,9 @@ Der Standardfehler liegt bei etwa 0,27 Räumen: **Die Unterschiede zwischen den 
 
 | Nr. | Wert | Vorher → nachher | Erwartung | Ergebnis (Report) | Gegenprobe |
 |---|---|---|---|---|---|
-| 1 | `keys.enemyChance` | 0,025 → 0,01 | „Schlüssel je Schloss“ geht von 1,90 auf etwa 1,5, „Schlüssel (erwartet)“ von 5,85 auf etwa 4,5; alle anderen Zeilen und die Zeit bleiben | Gemessen mit `--compare` gegen eine Kopie der Datei **(nicht eingebaut)**: 0,01 gibt 4,53 Schlüssel und 1,47 je Schloss; 0,015 gibt 4,97 und 1,61; 0,005 gibt 4,09 und 1,33. Schlösser (3,62) und alle übrigen Zeilen blieben gleich. | Die Zeile geht mit dem Wert hin und zurück: bei 0,025 wieder 5,85 und 1,90. Belegt für die Kopie; **nicht** im Repository. |
+| 1 | `keys.enemyChance` | 0,025 → 0,01 | „Schlüssel je Schloss“ geht von 1,90 auf etwa 1,5, „Schlüssel (erwartet)“ von 5,85 auf etwa 4,5; alle anderen Zeilen und die Zeit bleiben | **Eingebaut, vorläufig (Entscheidung der Leitung, Spieltest steht aus).** Report im Repository, 500 Ebenen: Schlüssel 5,85 → **4,53** (min 2,59, max 7,74), Schlüssel je Schloss 1,90 → **1,47** (0,44 bis 6,66). Schlösser 3,62, Kampfräume, Gegner (96,78), Silber (323), Ausrüstung (4,76), Heilung (285) und Zeit (**10,93 min**, Gehen 8,8, Kämpfen 2,13) unverändert. Zum Vergleich mit Kopie der Datei: 0,015 gibt 4,97 und 1,61; 0,005 gibt 4,09 und 1,33. | Nur die Datei auf 0,01 geändert: `The_shipped_file_holds_exactly_the_standard_values` wird rot (Erwartet `EnemyChance = 0,025`, tatsächlich 0,01). Mit `Balance.cs` zusammen grün. Mit 0,025 liefert der Report wieder 5,85 und 1,90. |
 
-**Warum die Wette Nr. 1 nicht eingebaut ist:** ADR 0005 sagt „im Schnitt etwa so viele Schlüssel wie Schlösser“; die Runden 1 bis 3 nahmen 1,14 bis 1,32 hin. Seit den starken Ghulen (#336, 25 % Schlüsselchance) liegt der Wert bei 1,90, es gibt also fast doppelt so viele Schlüssel wie Schlösser. Der Wert `keys.enemyChance` steht aber **auch als Standardwert in `src/SilverAndAsh.Core/Balance.cs`** (`EnemyChance { get; init; } = 0.025f`), und der Test `The_shipped_file_holds_exactly_the_standard_values` verlangt, dass Datei und Standardwert gleich sind. Eine Änderung nur an der Datei macht ihn rot; sie braucht also eine Zeile in `src/`. Das ist laut Auftrag nicht Teil dieser Runde: **Die Leitung entscheidet**, ob Wette 1 mit einer Änderung in `Balance.cs` (gleiche Zahl) nachgeholt wird. Der starke Ghul behält seine 25 % (Issue #336).
+**Warum die Wette Nr. 1:** ADR 0005 sagt „im Schnitt etwa so viele Schlüssel wie Schlösser“; die Runden 1 bis 3 nahmen 1,14 bis 1,32 hin. Seit den starken Ghulen (#336, 25 % Schlüsselchance) lag der Wert bei 1,90, fast doppelt so viele Schlüssel wie Schlösser. Der Wert steht an zwei Stellen (Datei und Standardwert in `Balance.cs`); die Leitung hat dafür genau diese eine Zeile in `src/` freigegeben. Mit 1,47 liegt das Verhältnis der Mittelwerte (4,53 zu 3,62) bei etwa 1,25. Der starke Ghul behält seine 25 % (Issue #336), `roomChance` bleibt 0,1.
 
 Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen oder nichts belegt ist: Waffen (Bot-Unterschiede sind Rauschen), Donnerbüchse (Absicht, kein Ausreißer), Rosenkranz (Wert des Menschen, ADR 0005).
 
@@ -180,7 +180,7 @@ Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen 
 - **Peitsche:** Der Bot zieht nicht, der Wert ist eine Untergrenze.
 - **Gorm, Items (außer Rechnung), geweihte Munition:** nicht per Bot oder Report messbar; kein Bot-Modus kämpft einen ganzen Lauf bis zum Sieg (0 Siege in 20 Seeds je Waffe).
 - **Keule, Gewehr, Donnerbüchse:** `fight` kennt sie nicht; nur Berechnung und Tester-Zahlen.
-- **Wette 1** wartet auf die Entscheidung der Leitung.
+- **Wette 1** ist vorläufig; ob 1,47 Schlüssel je Schloss sich im Spiel richtig anfühlt, urteilt der Mensch im Spieltest.
 
 ### Zwischenschritt – 28.11.2026 (#822, Wurfmesser prallen ab, vorläufig)
 

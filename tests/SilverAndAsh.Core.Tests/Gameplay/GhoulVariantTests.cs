@@ -510,11 +510,13 @@ public class GhoulVariantTests
     public void The_loot_of_fixed_seeds_is_the_loot_the_game_gave_before_variants_existed()
     {
         // The numbers were taken from the game before issue #336 (no variant roll existed): the variant roll must not use
-        // up a number of the generators for silver and keys, with or without variants in the level.
+        // up a number of the generators for silver and keys, with or without variants in the level. The key chances are
+        // pinned to the values of that time (issue #205 lowered the standard enemy chance): the numbers below depend on them.
+        var balance = Balance.Default with { Keys = new KeysBalance { RoomChance = 0.1f, EnemyChance = 0.025f } };
         var (silver, keys, things) = (0, 0, 0);
         for (var seed = 1; seed <= 20; seed++)
         {
-            var world = new GameWorld(LevelParser.Parse(TwoRows), seed, Balance.Default);
+            var world = new GameWorld(LevelParser.Parse(TwoRows), seed, balance);
             foreach (var target in world.Targets.ToList())
             {
                 Kill(target);
