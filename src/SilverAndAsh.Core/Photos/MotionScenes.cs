@@ -77,6 +77,10 @@ public static class MotionScenes
             studio => LongWeaponShot(studio, WeaponKind.Rifle, 1, true)),
         new("blunderbuss-shot-consecrated", "One blunderbuss shot while consecrated: the pale shimmer of the blunderbuss and the blast in its cold colours (issue #878).",
             studio => LongWeaponShot(studio, WeaponKind.Blunderbuss, 2, true)),
+        new("rifle-reload", "The rifle fired once and reloaded (R), from the key to the full magazine: the muzzle lowered, the chamber opened, four rounds pushed in, the chamber shut and cocked (issue #926).",
+            studio => LongWeaponReloadClip(studio, WeaponKind.Rifle, 1)),
+        new("blunderbuss-reload", "The blunderbuss fired once and reloaded (R): the muzzle lifted, the ramrod driven home with two pushes, the hammer cocked (issue #926).",
+            studio => LongWeaponReloadClip(studio, WeaponKind.Blunderbuss, 2)),
         new("pistol-shot-turn", "A pistol shot, then a sidestep and a quarter turn to the right over thirty ticks: the smoke stays where it was left.",
             studio =>
             {
@@ -312,6 +316,21 @@ public static class MotionScenes
         {
             Ticks = Rest + 60,
             Input = tick => PlayerInput.None with { Shoot = tick == Rest },
+        };
+    }
+
+    // A long weapon chosen, fired once and reloaded (issue #926): the whole reload and a half second after it.
+    private static PhotoSetup LongWeaponReloadClip(PhotoStudio studio, WeaponKind kind, int slot)
+    {
+        var world = studio.Arena('D', 10);
+        world.Player.Equip(slot, kind);
+        world.Tick(PlayerInput.None with { SelectSlot = slot });
+        OneRoundFired(world);
+        var reload = SimulationClock.SecondsToTicks(world.Player.Ranged.Kind == WeaponKind.Rifle ? studio.Balance.Rifle.ReloadTime : studio.Balance.Blunderbuss.ReloadTime);
+        return new PhotoSetup(world)
+        {
+            Ticks = Rest + reload + 30,
+            Input = tick => PlayerInput.None with { Reload = tick == Rest },
         };
     }
 

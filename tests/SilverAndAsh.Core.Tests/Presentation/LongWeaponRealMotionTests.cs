@@ -79,6 +79,35 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
         Assert.True(tooFar.Count == 0, $"{kind}: not below {WeaponPose.Reach} m from the eyes in: {string.Join("; ", tooFar)}");
     }
 
+    // Issue #926: the reload in every course of play - a shot first (so there is something to reload), then the reload at
+    // several moments of the course, the hand moved by the table of LongWeaponReload on top of the soft movements. The whole
+    // reload must have run (ReloadFinished), and the farthest point of the weapon and the sleeve stays below the reach.
+    [Theory]
+    [MemberData(nameof(Weapons))]
+    public void The_farthest_point_stays_below_the_reach_while_reloading_in_every_course_of_play(WeaponKind kind)
+    {
+        var tooFar = new List<string>();
+        foreach (var course in RealCourses.All())
+        {
+            foreach (var reloadTick in (int[])[10, 30])
+            {
+                var world = WorldWith(kind);
+                var walk = course.Played(world);
+                var finished = 0;
+                var length = reloadTick + LongWeaponReload.Ticks(kind) + 20;
+                var worst = Drive(kind, $"{course.Name}, reload at {reloadTick}", world,
+                    tick => walk(tick) with { Shoot = tick == 2, Reload = tick == reloadTick }, length, onFinished: () => finished++);
+                Assert.True(finished == 1, $"{kind}, {course.Name}, reload at {reloadTick}: {finished} reloads finished, expected 1.");
+                if (worst >= WeaponPose.Reach)
+                {
+                    tooFar.Add($"{course.Name}, reload at {reloadTick}: {worst:0.0000} m");
+                }
+            }
+        }
+
+        Assert.True(tooFar.Count == 0, $"{kind}: not below {WeaponPose.Reach} m from the eyes in: {string.Join("; ", tooFar)}");
+    }
+
     [Theory]
     [MemberData(nameof(Weapons))]
     public void The_farthest_point_stays_below_the_reach_in_the_clips(WeaponKind kind)
@@ -89,7 +118,7 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
         Assert.True(worst < WeaponPose.Reach, $"{kind}, {name}: the farthest point lies {worst:0.0000} m from the eyes, not below {WeaponPose.Reach} m.");
     }
 
-    private float Drive(WeaponKind kind, string name, GameWorld world, Func<int, PlayerInput> input, int ticks, Action? onShot = null)
+    private float Drive(WeaponKind kind, string name, GameWorld world, Func<int, PlayerInput> input, int ticks, Action? onShot = null, Action? onFinished = null)
     {
         var hands = new HandsMotion(world.Player.Id);
         var worst = 0f;
@@ -104,12 +133,17 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
                 {
                     onShot?.Invoke();
                 }
+
+                if (gameEvent is ReloadFinished)
+                {
+                    onFinished?.Invoke();
+                }
             }
 
             // As the game does it: the events of the tick, then one step of the hands (the frame of the shot advances
             // the kick already, as the game's frame after the tick does).
             hands.Step(SimulationClock.SecondsPerTick, world.Player);
-            var reach = Reach(kind, hands.Soft, hands.LongKick);
+            var reach = Reach(kind, hands.Soft, hands.LongKick, LongWeaponReload.At(kind, hands.ReloadProgress, hands.ReloadWeight));
             if (reach > worst)
             {
                 worst = reach;
@@ -123,17 +157,20 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
 
     // The farthest corner of the weapon, shrunk towards the eyes as drawn. The sleeve reaches back behind the eyes, so it is
     // checked as drawn in the picture (clipped to it), as in the other tests of the hands.
-    private static float Reach(WeaponKind kind, Matrix4x4 soft, float kick = 0f)
+    private static float Reach(WeaponKind kind, Matrix4x4 soft, float kick, LongReloadPose reload)
     {
         var shrink = Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye);
         var worst = 0f;
-        foreach (var part in WeaponPoseTests.Triangles(LongWeaponPose.Hold(kind)!.File))
+        var turns = new Matrix4x4[LongWeaponPose.Parts.Count];
+        LongWeaponPose.Turns(reload, turns);
+        for (var index = 0; index < 2; index++)
         {
-            var frame = Matrix4x4.CreateTranslation(part.Pivot) * LongWeaponPose.Weapon(kind, kick) * soft * shrink;
+            var part = WeaponPoseTests.Triangles(LongWeaponPose.Hold(kind)!.File).ToArray()[index];
+            var frame = turns[part.Name == LongWeaponPose.Cock ? LongWeaponPose.CockIndex : 0] * Matrix4x4.CreateTranslation(part.Pivot) * LongWeaponPose.Weapon(kind, kick, reload) * soft * shrink;
             worst = Math.Max(worst, part.Corners.Max(corner => Vector3.Transform(corner, frame).Length()));
         }
 
-        WeaponPoseTests.AssertWithinReach("pistol_hand.glb", LongWeaponPose.Hand(kind, kick) * soft, _ => Matrix4x4.Identity);
+        WeaponPoseTests.AssertWithinReach("pistol_hand.glb", LongWeaponPose.Hand(kind, kick, reload) * soft, _ => Matrix4x4.Identity);
         return worst;
     }
 }

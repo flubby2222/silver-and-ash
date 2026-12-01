@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Nachladen von Gewehr und Donnerbüchse in der Hand (#926, Einbau der Probe #860):** Beide Waffen bewegen sich jetzt beim Nachladen in der abgenommenen Fassung der Probe. Das Gewehr (Runde 2, 2,5 s) senkt die Mündung um 8°, öffnet die Kammer mit einem Ruck nach hinten, drückt vier Patronen mit je 32 bis 36 mm Stoß hinein, schließt die Kammer mit einem Ruck nach vorn und spannt den Hahn; die Donnerbüchse (Runde 1, 1,8 s) hebt die Mündung um 8°, treibt den Ladestock mit zwei Stößen ein und spannt den Hahn. Die Bewegung folgt dem Fortschritt der Ladezeit (`reloadTime` unverändert); ein Waffenwechsel mitten im Nachladen lässt keine verdrehte Haltung zurück. Berechnung als reine Tabelle in `LongWeaponReload` (Core), Zeichnen in `WeaponViews`. Clips: `--clip rifle-reload`, `--clip blunderbuss-reload`. Kein Balancing-Wert geändert.
+
 ## [0.13.0] – 2026-12-01 – Waffenkammer
 
 ### Hinzugefügt

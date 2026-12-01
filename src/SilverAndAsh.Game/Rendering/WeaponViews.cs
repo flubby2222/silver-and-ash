@@ -388,12 +388,15 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
     // The rifle and the blunderbuss (issues #859, #878): the weapon on its seat in the hand, the pistol's sleeve on the hand.
     // A shot kicks the hand back and lifts the muzzle (the approved recoil of the probe), blows the muzzle blast and smoke as
-    // the pistol does, and with consecrated ammunition the weapon shimmers pale and holy. Reload comes with issue #860.
+    // the pistol does, and with consecrated ammunition the weapon shimmers pale and holy.
+    // The reload (issue #926) moves the hand along the table of LongWeaponReload and turns the hammer.
     private void DrawLongWeaponModel(TexturedModel weapon, TexturedModel hand)
     {
         var kick = _hands.LongKick;
-        var grip = LongWeaponPose.Hand(_hands.Ranged, kick) * _modelMotion;
-        weapon.Rig.Pose(_longTurns, LongWeaponPose.Weapon(_hands.Ranged, kick) * _modelMotion, _longFrames);
+        var reload = LongWeaponReload.At(_hands.Ranged, _hands.ReloadProgress, _hands.ReloadWeight);
+        var grip = LongWeaponPose.Hand(_hands.Ranged, kick, reload) * _modelMotion;
+        LongWeaponPose.Turns(reload, _longTurns);
+        weapon.Rig.Pose(_longTurns, LongWeaponPose.Weapon(_hands.Ranged, kick, reload) * _modelMotion, _longFrames);
         // The model has no barrel of its own (one part for stock and barrel), so the whole gun shimmers.
         if (_hands.Consecrated)
         {
@@ -407,7 +410,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         }
 
         weapon.DrawPart(1, _longFrames[1]);
-        DrawSleeve(hand, grip, LongWeaponPose.Forearm(_hands.Ranged, hand.Rig.Pivots[1], kick));
+        DrawSleeve(hand, grip, LongWeaponPose.Forearm(_hands.Ranged, hand.Rig.Pivots[1], kick, reload));
         DrawMuzzleBlast(_longFrames[0], LongWeaponPose.Hold(_hands.Ranged)!.Muzzle);
     }
 

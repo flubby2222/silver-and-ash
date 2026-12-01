@@ -9,7 +9,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// as pure arithmetic. Both are held like the pistol, in the pistol's sleeve (the fist is the cuff); the weapon sits on the
 /// hand at a fixed offset (<see cref="LongWeaponHold.Seat"/>) and the hand is placed in camera space by a grip point, a lean
 /// to the right (roll) and a lift of the muzzle. A weapon of this kind is a table entry in <see cref="Holds"/>; the recoil of
-/// the shot is a table entry too (<see cref="LongWeaponKick"/>, issue #878); the reload is not part of this (issue #860).
+/// the shot is a table entry too (<see cref="LongWeaponKick"/>, issue #878); the reload is a table of its own (<see cref="LongWeaponReload"/>, issue #926) that moves the hand and turns the hammer.
 /// </summary>
 public static class LongWeaponPose
 {
@@ -49,25 +49,45 @@ public static class LongWeaponPose
     /// <paramref name="kick"/> (0 at rest, 1 at the shot, see <see cref="LongWeaponKick.Amount"/>): the hand pushed back by the
     /// kick's shift and the muzzle lifted by its extra lift.
     /// </summary>
-    public static Matrix4x4 Hand(WeaponKind kind, float kick = 0f)
+    public static Matrix4x4 Hand(WeaponKind kind, float kick = 0f) => Hand(kind, kick, default);
+
+    /// <summary>The hand as <see cref="Hand(WeaponKind, float)"/>, moved further by the reload (<see cref="LongWeaponReload.At(WeaponKind, float, float)"/>): shift, lean and lift add to the grip.</summary>
+    public static Matrix4x4 Hand(WeaponKind kind, float kick, LongReloadPose reload)
     {
         var hold = Table[kind];
         return WeaponPose.FileToCamera *
-            Matrix4x4.CreateRotationZ(Radians(hold.RollDegrees)) *
-            Matrix4x4.CreateRotationX(Radians(-(hold.LiftDegrees + (hold.Kick.LiftDegrees * kick)))) *
-            Matrix4x4.CreateTranslation(hold.Grip + (hold.Kick.Shift * kick));
+            Matrix4x4.CreateRotationZ(Radians(hold.RollDegrees + reload.RollDegrees)) *
+            Matrix4x4.CreateRotationX(Radians(-(hold.LiftDegrees + (hold.Kick.LiftDegrees * kick) + reload.LiftDegrees))) *
+            Matrix4x4.CreateTranslation(hold.Grip + (hold.Kick.Shift * kick) + reload.Shift);
     }
 
     /// <summary>The weapon's frame from the file into camera space: its seat on the hand, then the hand (with the kick at <paramref name="kick"/>).</summary>
-    public static Matrix4x4 Weapon(WeaponKind kind, float kick = 0f) => Matrix4x4.CreateTranslation(Table[kind].Seat) * Hand(kind, kick);
+    public static Matrix4x4 Weapon(WeaponKind kind, float kick = 0f) => Weapon(kind, kick, default);
+
+    /// <summary>The weapon's frame with the hand moved by the reload.</summary>
+    public static Matrix4x4 Weapon(WeaponKind kind, float kick, LongReloadPose reload) =>
+        Matrix4x4.CreateTranslation(Table[kind].Seat) * Hand(kind, kick, reload);
 
     /// <summary>
     /// The turn of the sleeve's forearm around its pivot: none at rest (the probe approved the picture with the forearm as it
     /// stands in the file). In a kick the hand moves and the forearm turns towards the shoulder as with the pistol - the turn
     /// is measured against the hand at rest.
     /// </summary>
-    public static Matrix4x4 Forearm(WeaponKind kind, Vector3 pivot, float kick = 0f) =>
-        WeaponPose.ForearmTurn(Hand(kind, kick), Hand(kind), pivot, WeaponPose.PistolShoulder);
+    public static Matrix4x4 Forearm(WeaponKind kind, Vector3 pivot, float kick = 0f) => Forearm(kind, pivot, kick, default);
+
+    /// <summary>The forearm's turn with the hand moved by the reload.</summary>
+    public static Matrix4x4 Forearm(WeaponKind kind, Vector3 pivot, float kick, LongReloadPose reload) =>
+        WeaponPose.ForearmTurn(Hand(kind, kick, reload), Hand(kind), pivot, WeaponPose.PistolShoulder);
+
+    /// <summary>The index of the hammer in <see cref="Parts"/>.</summary>
+    public const int CockIndex = 1;
+
+    /// <summary>The turns of the parts for <see cref="Rig.Pose"/>: none for the gun, the hammer's turn of the reload for the cock.</summary>
+    public static void Turns(LongReloadPose reload, Span<Matrix4x4> turns)
+    {
+        turns.Fill(Matrix4x4.Identity);
+        turns[CockIndex] = LongWeaponReload.HammerTurn(reload.HammerDegrees);
+    }
 
     private static float Radians(float degrees) => degrees * MathF.PI / 180f;
 }
