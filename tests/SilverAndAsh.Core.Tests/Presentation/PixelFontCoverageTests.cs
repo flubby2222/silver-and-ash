@@ -20,6 +20,9 @@ public class PixelFontCoverageTests
         // The pattern for --window 854x480.
         ("LaunchOptions.cs", @"^([0-9]{1,5})x([0-9]{1,5})\z"),
 
+        // The name of the console output buffer that ParentConsole opens (issue #886).
+        ("ParentConsole.cs", "CONOUT$"),
+
         // Line breaks in files the game reads and writes.
         ("SettingsFile.cs", "\n"),
         ("LevelParser.cs", "\n"),

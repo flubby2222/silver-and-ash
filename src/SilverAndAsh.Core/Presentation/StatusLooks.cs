@@ -22,6 +22,12 @@ public enum StatusForm
     /// head, no tint of the body. See <see cref="StunLook"/>.
     /// </summary>
     Sparks,
+
+    /// <summary>
+    /// Flames (Cleansing Flame, "c2 - 16 kleinere" of the effects trial piece #616, issue #889): many small own flames on
+    /// the upper edges of the body and a tint of glowing brass over the body. See <see cref="FlameLook"/>.
+    /// </summary>
+    Flame,
 }
 
 /// <summary>
@@ -56,8 +62,9 @@ public static class StatusLooks
         new(StatusKind.Marked, EffectColours.Ashlar, (209, 193, 200), ShowsTimer: true),
 
         // Cleansing Flame: Messing/Gold 7 (238, 228, 160), white gold - the brightest warm step, well away from the gold of
-        // the Royal tier (Messing/Gold 5) and from red (provisional, issue #507).
-        new(StatusKind.CleansingFlame, EffectColours.Brass, (238, 228, 160), ShowsTimer: true),
+        // the Royal tier (Messing/Gold 5) and from red (issue #507). On the body as "c2 - 16 kleinere" of the effects trial
+        // piece draws it (issue #889): many small flames on the upper edges and a glowing tint, see FlameLook.
+        new(StatusKind.CleansingFlame, EffectColours.Brass, FlameLook.Core, ShowsTimer: true, Form: StatusForm.Flame, Tint: FlameLook.Tint),
 
         // Grave Chill: Stoff 7 (168, 181, 199), the light frost of variant A of the effects trial piece (issue #616) - the
         // coldest light step of the palette, a blue-grey well apart from the warm flame and the violet mark (issue #508).

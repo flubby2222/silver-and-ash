@@ -76,6 +76,7 @@ public class MotionSceneTests
             "knives-throw-8m", "knives-ricochet-across", "knives-throw-2m", "knives-ricochet-near", // issue #831
             "weapon-pictures-hud-turn", "weapon-pictures-inventory-turn", // issue #838
             "knives-throw-running-ghoul", // issue #842
+            "ghoul-burn-2s", "gorm-burn-2s", // issue #889
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

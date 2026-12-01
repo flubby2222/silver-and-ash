@@ -211,6 +211,20 @@ public static class MotionScenes
         ThrowingKnivesScenes.AcrossNear(),
         ThrowingKnivesScenes.AtRunningGhoul(),
         .. WeaponPictureScenes.Clips(),
+        new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (2 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
+            studio =>
+            {
+                var world = studio.Arena('G', 8);
+                world.ApplyStatus(world.Ghouls[0], StatusKind.CleansingFlame, world.Player);
+                return new PhotoSetup(world) { Ticks = SimulationClock.SecondsToTicks(studio.Balance.StatusEffects.CleansingFlame.Seconds) + 3 };
+            }),
+        new("gorm-burn-2s", "Gorm 8 m away set alight by a Cleansing Flame, the whole fire and a little after (issue #889).",
+            studio =>
+            {
+                var world = studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight);
+                world.ApplyStatus(world.Gorm!, StatusKind.CleansingFlame, world.Player);
+                return new PhotoSetup(world) { Ticks = SimulationClock.SecondsToTicks(studio.Balance.StatusEffects.CleansingFlame.Seconds) + 3 };
+            }),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>

@@ -166,8 +166,20 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Ghouls[0].Status.Get(StatusKind.Marked) is not { TicksLeft: > 24 },
             }),
-        new("ghoul-burning-4m", "A ghoul 4 m away, just set alight by a Cleansing Flame: the white-gold shimmer round it, its time left above its head (issue #507).",
+        new("ghoul-burning-4m", "A ghoul 4 m away, just set alight by a Cleansing Flame: sixteen small brass flames on its head, shoulders, arms and hands, its body tinted brass, its time left above its head (issues #507, #889).",
             studio => new PhotoSetup(Burning(studio.Arena('G', 4)))),
+        new("ghoul-burning-8m", "A burning ghoul 8 m away: do the flames still tell at this distance? (issue #889)",
+            studio => new PhotoSetup(Burning(studio.Arena('G', 8)))),
+        new("ghoul-burning-10m", "A burning ghoul 10 m away: from here on the brass tint carries most of the fire (issue #889).",
+            studio => new PhotoSetup(Burning(studio.Arena('G', 10)))),
+        new("ghoul-burn-ended", "The same ghoul the tick its fire has run out: no flames and no tint left (issue #889).",
+            studio => new PhotoSetup(Burning(studio.Arena('G', 10)))
+            {
+                Ticks = 600,
+                StopWhen = world => !world.Ghouls[0].Status.Has(StatusKind.CleansingFlame),
+            }),
+        new("ghouls-chilled-stunned-burning-8m", "Three ghouls side by side 8 m away, the one on the right just chilled, the middle one just stunned, the one on the left just set alight: frost, sparks and flames told apart at a distance (issue #889).",
+            studio => new PhotoSetup(Burning(Stunned(Chilled(studio.ArenaTriple('G', 8)), 1), 2))),
         new("ghoul-chilled-4m", "A ghoul 4 m away, just chilled by a Grave Chill: the frost - its body tinted cold, rime flecks on it, a disc of rime on the floor - and its time left above its head (issues #508, #775).",
             studio => new PhotoSetup(Chilled(studio.Arena('G', 4)))),
         new("ghoul-chilled-10m", "A chilled ghoul 10 m away: can the frost still be told at a distance? (issue #775)",
@@ -234,6 +246,20 @@ public static class PhotoScenes
     private static GameWorld Burning(GameWorld world, int index = 0)
     {
         world.ApplyStatus(world.Ghouls[index], StatusKind.CleansingFlame, world.Player);
+        return world;
+    }
+
+    // The first bat of the world set alight by a player's Cleansing Flame (issue #889).
+    private static GameWorld BurningBat(GameWorld world)
+    {
+        world.ApplyStatus(world.Bats[0], StatusKind.CleansingFlame, world.Player);
+        return world;
+    }
+
+    // Gorm set alight by a player's Cleansing Flame (issue #889).
+    private static GameWorld BurningGorm(GameWorld world)
+    {
+        world.ApplyStatus(world.Gorm ?? throw new InvalidOperationException("The world has no Gorm."), StatusKind.CleansingFlame, world.Player);
         return world;
     }
 
@@ -374,6 +400,10 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.Arena('B', 10))),
         new("bat-chilled-4m", "A bat 4 m away, just chilled by a Grave Chill: its body tinted cold, rime flecks on it, the disc of rime on the floor below it (issue #775).",
             studio => new PhotoSetup(ChilledBat(studio.Arena('B', 4)))),
+        new("bat-burning-4m", "A bat 4 m away in the air, just set alight by a Cleansing Flame: brass flames along its wings and body, its body tinted brass (issue #889).",
+            studio => new PhotoSetup(BurningBat(studio.Arena('B', 4)))),
+        new("bat-burning-8m", "A burning bat 8 m away (issue #889).",
+            studio => new PhotoSetup(BurningBat(studio.Arena('B', 8)))),
         new("bat-stunned-4m", "A bat 4 m away in the air, just stunned: three sparks circling above it, its time left above them (issue #778).",
             studio => new PhotoSetup(StunnedBat(studio.Arena('B', 4)))),
         new("bat-screech", "A bat screeching, the warning before its dive, halfway through (issue #249).",
@@ -402,6 +432,8 @@ public static class PhotoScenes
             studio => new PhotoSetup(ChilledGorm(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight)))),
         new("gorm-chilled-step", "Chilled Gorm 8 m away on the edge of a step of 0.25 m, his middle out over the lower floor: his disc of rime lies on both floors, cut at the edge; in a hall as high as his boss room (issue #785).",
             studio => new PhotoSetup(ChilledGorm(studio.ArenaAtStep('T', 8, 0.5f, RoomTemplate.RoomCeilingHeight)))),
+        new("gorm-burning", "Gorm 8 m away, just set alight by a Cleansing Flame: brass flames on his head, shoulders, arms and legs, his body tinted brass; in a hall as high as his boss room (issue #889).",
+            studio => new PhotoSetup(BurningGorm(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight)))),
         new("gorm-stunned", "Gorm 8 m away, just stunned - he staggers for a moment: three sparks circling above his head; in a hall as high as his boss room (issue #778).",
             studio => new PhotoSetup(StunnedGorm(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight)))),
         new("gorm-stunned-windup", "Gorm stunned while he whirls his chain above his head, the warning before the swing, which goes on: the sparks above his head next to the chain; in a hall as high as his boss room (issue #778).",

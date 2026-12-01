@@ -1,0 +1,134 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+
+namespace SilverAndAsh.Core.Presentation;
+
+/// <summary>The three sizes of own flame of Cleansing Flame (issue #889, trial piece #616 round 4, c2): 6x11, 5x8, 4x6 texels.</summary>
+public enum FlameSize
+{
+    /// <summary>6 x 11 texels.</summary>
+    Large,
+
+    /// <summary>5 x 8 texels.</summary>
+    Medium,
+
+    /// <summary>4 x 6 texels.</summary>
+    Small,
+}
+
+/// <summary>
+/// Where one flame of Cleansing Flame stands on an enemy (issue #889): <paramref name="Foot"/> is the middle of its lower
+/// edge in the world, <paramref name="Across"/> a further shift sideways along the line across the view (metres, 0 for
+/// enemies that keep their side in the world), its <paramref name="Size"/>, the <paramref name="Phase"/> of its five
+/// frames (so no two flames beat together) and whether it is drawn <paramref name="Mirror"/>ed.
+/// </summary>
+public readonly record struct FlameSpot(Vector3 Foot, float Across, FlameSize Size, int Phase, bool Mirror);
+
+/// <summary>
+/// The places of the flames of Cleansing Flame on each kind of enemy (issue #889): the trial piece sets 16 small flames on
+/// the upper edges of the figure's silhouette (head, shoulders, arms, hands, feet), spread apart, none above the eyes
+/// (c2, <c>effekte_r4.py</c>: it takes the edge pixels of a picture). The game has no picture to take them from, so one
+/// table per kind of enemy lists such upper-edge points in the enemy's own space, read off the model seen from the front
+/// (ghoul.glb, bat.glb, gorm.glb). Sizes and phases are drawn once, as in the trial piece: the highest flame, on the head, is
+/// the largest.
+/// </summary>
+internal static class FlamePlacement
+{
+    // A place on the figure in its own space: to its side, forward along its facing, up from its feet (metres), and whether
+    // it sits on the torso (turning with it when a ghoul rears up for a blow) rather than on what stays on the floor.
+    private readonly record struct Perch(float Side, float Forward, float Up, FlameSize Size, bool Torso = false);
+
+    // The ghoul as seen from the front, crawling on all fours: its head and shoulders, the arms down to the hands on the floor,
+    // the thighs; the back from behind. Head first: the highest flame is the largest.
+    private static readonly Perch[] GhoulPerches =
+    [
+        new(0f, 0.33f, 0.95f, FlameSize.Large, true),
+        new(-0.15f, 0.20f, 0.74f, FlameSize.Medium, true),
+        new(0.15f, 0.20f, 0.74f, FlameSize.Medium, true),
+        new(-0.21f, 0.12f, 0.68f, FlameSize.Small, true),
+        new(0.21f, 0.12f, 0.68f, FlameSize.Small, true),
+        new(0f, -0.10f, 0.78f, FlameSize.Small, true),
+        new(-0.27f, 0.25f, 0.52f, FlameSize.Medium),
+        new(0.27f, 0.25f, 0.52f, FlameSize.Medium),
+        new(-0.31f, 0.40f, 0.36f, FlameSize.Small),
+        new(0.31f, 0.40f, 0.36f, FlameSize.Small),
+        new(-0.29f, 0.50f, 0.19f, FlameSize.Small),
+        new(0.29f, 0.50f, 0.19f, FlameSize.Small),
+        new(-0.27f, 0.60f, 0.03f, FlameSize.Large),
+        new(0.25f, 0.60f, 0.03f, FlameSize.Large),
+        new(-0.14f, 0.05f, 0.58f, FlameSize.Medium),
+        new(0.14f, 0.05f, 0.58f, FlameSize.Medium),
+    ];
+
+    // The bat with its wings spread, seen from the front (it always turns to the eye): side across the view. Fewer
+    // flames than on a ghoul - the whole bat is smaller than a ghoul's head and arm.
+    private static readonly Perch[] BatPerches =
+    [
+        new(0f, 0f, 0.38f, FlameSize.Large),
+        new(-0.14f, 0f, 0.31f, FlameSize.Medium),
+        new(0.14f, 0f, 0.31f, FlameSize.Medium),
+        new(-0.30f, 0f, 0.38f, FlameSize.Small),
+        new(0.30f, 0f, 0.38f, FlameSize.Small),
+        new(-0.48f, 0f, 0.42f, FlameSize.Small),
+        new(0.48f, 0f, 0.42f, FlameSize.Small),
+        new(0f, 0f, 0.04f, FlameSize.Small),
+    ];
+
+    // Gorm seen from the front (read off the model at 8 m): head and horns, the neck, the shoulders, the arms down to the
+    // fists, the knees. His belly is in front of the line of the arms, so the flames on the torso stand further forward.
+    private static readonly Perch[] GormPerches =
+    [
+        new(0f, 0.25f, 3.02f, FlameSize.Large),
+        new(-0.30f, 0.25f, 2.75f, FlameSize.Medium),
+        new(0.30f, 0.25f, 2.75f, FlameSize.Medium),
+        new(-0.50f, 0.45f, 2.45f, FlameSize.Small),
+        new(0.50f, 0.45f, 2.45f, FlameSize.Small),
+        new(-0.85f, 0.45f, 2.30f, FlameSize.Medium),
+        new(0.85f, 0.45f, 2.30f, FlameSize.Medium),
+        new(-1.00f, 0.50f, 1.95f, FlameSize.Small),
+        new(1.00f, 0.50f, 1.95f, FlameSize.Small),
+        new(-1.05f, 0.50f, 1.55f, FlameSize.Small),
+        new(1.05f, 0.50f, 1.55f, FlameSize.Small),
+        new(-0.66f, 0.50f, 1.28f, FlameSize.Large),
+        new(1.00f, 0.50f, 1.30f, FlameSize.Large),
+        new(-0.45f, 0.30f, 0.60f, FlameSize.Medium),
+        new(0.45f, 0.30f, 0.60f, FlameSize.Medium),
+        new(0f, 0.55f, 2.47f, FlameSize.Small),
+    ];
+
+    // The phases of the five frames, drawn once with a fixed seed (the trial piece draws them at random too).
+    private static readonly int[] Phases = [0, 2, 4, 1, 3, 3, 0, 2, 4, 1, 2, 0, 3, 1, 4, 2];
+
+    /// <summary>The spots of the flames of <paramref name="enemy"/> where it is now - one table per kind of enemy.</summary>
+    internal static IReadOnlyList<FlameSpot> Of(IEnemy enemy)
+    {
+        ArgumentNullException.ThrowIfNull(enemy);
+        var feet = enemy.ShownPosition;
+        return enemy switch
+        {
+            Ghoul ghoul => Place(GhoulPerches, feet, ghoul.Facing, FrostCore.GhoulTurn(ghoul), false),
+            Bat => Place(BatPerches, feet, Vector3.UnitZ, Matrix4x4.Identity, true),
+            Gorm gorm => Place(GormPerches, feet, gorm.Facing, Matrix4x4.Identity, false),
+            _ => Place(GhoulPerches, feet, Vector3.UnitZ, Matrix4x4.Identity, false),
+        };
+    }
+
+    private static FlameSpot[] Place(Perch[] perches, Vector3 feet, Vector3 facing, Matrix4x4 torsoTurn, bool acrossView)
+    {
+        var forward = (facing with { Y = 0f }).LengthSquared() > 1e-6f ? Vector3.Normalize(facing with { Y = 0f }) : Vector3.UnitZ;
+        var right = Vector3.Cross(Vector3.UnitY, forward);
+        var spots = new FlameSpot[perches.Length];
+        for (var i = 0; i < perches.Length; i++)
+        {
+            var perch = perches[i];
+            var own = new Vector3(0f, perch.Up, perch.Forward);
+            var turned = perch.Torso ? Vector3.Transform(own, torsoTurn) : own;
+            var foot = feet + (forward * turned.Z) + new Vector3(0f, turned.Y, 0f);
+            spots[i] = acrossView
+                ? new FlameSpot(foot, perch.Side, perch.Size, Phases[i], i % 2 == 1)
+                : new FlameSpot(foot + (right * perch.Side), 0f, perch.Size, Phases[i], i % 2 == 1);
+        }
+
+        return spots;
+    }
+}
