@@ -48,7 +48,7 @@ public static class CrackedWallLook
     /// <summary>The file of <paramref name="variant"/>: cracked_wall_a.glb, cracked_wall_b.glb, cracked_wall_c.glb.</summary>
     public static string FileName(TextureVariant variant) => variant switch
     {
-        TextureVariant.A or TextureVariant.B or TextureVariant.C => $"cracked_wall_{variant.ToString().ToLowerInvariant()}.glb",
+        TextureVariant.A or TextureVariant.B or TextureVariant.C or TextureVariant.D => $"cracked_wall_{variant.ToString().ToLowerInvariant()}.glb",
         _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, null),
     };
 

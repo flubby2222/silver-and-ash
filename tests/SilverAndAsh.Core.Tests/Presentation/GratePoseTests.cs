@@ -6,6 +6,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 public class GratePoseTests
 {
+    // The wall textures the models are built on: one per wall variant (A to D since issue #891).
+    private static readonly int WallVariants = SurfaceVariants.VariantsOf(SurfaceKind.Wall).Count;
+
     private const float Tolerance = 0.001f;
 
     // The shapes were judged at these lengths (issue #540, fall "b - two jerks"): the tables and shape tests below are
@@ -312,7 +315,7 @@ public class GratePoseTests
         var built = Lines(RepositoryFiles.Find("tools/models/portcullis_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(3, built.Count);
+        Assert.Equal(WallVariants, built.Count);
         foreach (var line in built)
         {
             Assert.True(

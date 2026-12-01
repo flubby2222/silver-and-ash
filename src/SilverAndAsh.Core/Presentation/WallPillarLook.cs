@@ -81,7 +81,7 @@ public static class WallPillarLook
     /// <summary>The file of the pillar of <paramref name="size"/> for <paramref name="variant"/>, e.g. wall_pillar_room_b.glb.</summary>
     public static string FileName(WallPillarSize size, TextureVariant variant)
     {
-        if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C))
+        if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C or TextureVariant.D))
         {
             throw new ArgumentOutOfRangeException(nameof(variant), variant, null);
         }

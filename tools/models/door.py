@@ -80,7 +80,7 @@ UV = rects_from_pixels(RECTS, TEX)
 FRAME_SIZE = (128, 64)
 FRAME_RECTS = {"stone": (0, 0, 64, 64), "werk": (64, 0, 128, 64)}
 FRAME_UV = rects_from_pixels(FRAME_RECTS, FRAME_SIZE)
-WALL_FILES = {"a": "catacomb_wall.png", "b": "catacomb_wall_b.png", "c": "catacomb_wall_c.png"}
+WALL_FILES = {"a": "catacomb_wall.png", "b": "catacomb_wall_b.png", "c": "catacomb_wall_c.png", "d": "catacomb_wall_d.png"}
 
 PAL = {
     "normal": {"wood": (96, 80, 66), "iron": (112, 116, 130)},

@@ -45,7 +45,7 @@ public sealed record LevelTextureSet(string Wall, string Floor, string Ceiling, 
 
     /// <summary>
     /// The file of variant <paramref name="variant"/> for surfaces of kind <paramref name="kind"/> (issue #244): A is
-    /// <see cref="FileFor(SurfaceKind)"/> itself, B and C carry "_b" or "_c" before the ending (catacomb_wall_b.png).
+    /// <see cref="FileFor(SurfaceKind)"/> itself, B to F carry "_b" to "_f" before the ending (catacomb_wall_b.png).
     /// </summary>
     public string FileFor(SurfaceKind kind, TextureVariant variant)
     {
@@ -53,7 +53,7 @@ public sealed record LevelTextureSet(string Wall, string Floor, string Ceiling, 
         return variant switch
         {
             TextureVariant.A => file,
-            TextureVariant.B or TextureVariant.C =>
+            TextureVariant.B or TextureVariant.C or TextureVariant.D or TextureVariant.E or TextureVariant.F =>
                 Path.GetFileNameWithoutExtension(file) + "_" + variant.ToString().ToLowerInvariant() + Path.GetExtension(file),
             _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "Unknown variant."),
         };

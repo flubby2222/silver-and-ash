@@ -249,7 +249,7 @@ public static class WallNicheLook
     // Throws for a size without a niche or a variant other than A, B and C.
     private static void CheckSizeAndVariant(WallNicheSize size, TextureVariant variant)
     {
-        if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C))
+        if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C or TextureVariant.D))
         {
             throw new ArgumentOutOfRangeException(nameof(variant), variant, null);
         }
