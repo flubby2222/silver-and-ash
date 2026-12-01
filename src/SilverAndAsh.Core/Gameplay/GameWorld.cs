@@ -2023,7 +2023,11 @@ public sealed class GameWorld
         }
     }
 
-    /// <summary>Advances the whole world by one simulation tick.</summary>
+    /// <summary>
+    /// Advances the whole world by one simulation tick: one phase after the other, always in this order (issue #486).
+    /// The order is part of the rules - a phase reads what the ones before it wrote in the same tick (the blows of the
+    /// player's tick, the bolts the bats spat, the dead the hits left). <c>WorldTickTraceTests</c> pins it down.
+    /// </summary>
     public void Tick(PlayerInput input)
     {
         _events.Clear();
@@ -2036,50 +2040,92 @@ public sealed class GameWorld
         }
 
         Ticks++;
+        ChooseBoon(input);
+        MovePlayer(Player, input);
+        UseTheWorld(Player, input);
+        StrikeAndShoot(Player);
+        TickDummies();
+        TickGhouls();
+        TickGorm();
+        TickBats();
+        MoveMissiles();
+        DropLoot();
+        MoveFinds();
+        TickFixtures();
+        TickStatusEffects();
+        PutBackBrokenHearts();
+        ClearRooms();
+        CountTheRun();
+    }
 
-        // A level up waits for its bonus - but the world goes on (decision record 0008): the choice comes in as input
-        // whenever the player makes it (online co-op rule 2 - everything that changes the game is tick input).
-        // Several level ups wait in line and are chosen one after the other.
+    /// <summary>
+    /// A level up waits for its bonus - but the world goes on (decision record 0008): the choice comes in as input
+    /// whenever a player makes it (online co-op rule 2 - everything that changes the game is tick input). Several level
+    /// ups wait in line and are chosen one after the other.
+    /// </summary>
+    private void ChooseBoon(PlayerInput input)
+    {
         if (input.ChooseBoon is { } boon && Players.FirstOrDefault(player => player.PendingBoons > 0) is { } choosing)
         {
             choosing.Choose(boon, _events);
         }
+    }
 
-        var sealedIn = SealedRoomOf(Player);
-        Player.Tick(input);
-        _events.AddRange(Player.Events);
-        KeepInSealedRoom(Player, sealedIn);
+    /// <summary>
+    /// The tick of <paramref name="player"/> itself: moving, its weapons and menus. A sealed room keeps them in; a weapon
+    /// dropped from the inventory lies where they stood.
+    /// </summary>
+    private void MovePlayer(Player player, PlayerInput input)
+    {
+        var sealedIn = SealedRoomOf(player);
+        player.Tick(input);
+        _events.AddRange(player.Events);
+        KeepInSealedRoom(player, sealedIn);
 
-        // A weapon dropped from the inventory lies where the player stood.
-        foreach (var dropped in Player.Events.OfType<WeaponDropped>())
+        foreach (var dropped in player.Events.OfType<WeaponDropped>())
         {
             _equipmentDrops.Add(new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged));
         }
+    }
 
+    /// <summary>What <paramref name="player"/> does to the world around them: interact, travel, enter rooms, unlock teleporters.</summary>
+    private void UseTheWorld(Player player, PlayerInput input)
+    {
         if (input.Interact)
         {
-            Interact(Player);
+            Interact(player);
         }
 
-        Teleport(Player, input.TeleportTo);
-        EnterRooms(Player);
-        UnlockTeleporters(Player);
+        Teleport(player, input.TeleportTo);
+        EnterRooms(player);
+        UnlockTeleporters(player);
+    }
 
-        foreach (var swing in Player.Events.OfType<MeleeSwung>())
+    /// <summary>Every blow and every shot <paramref name="player"/> made in this tick hits what it hits.</summary>
+    private void StrikeAndShoot(Player player)
+    {
+        foreach (var swing in player.Events.OfType<MeleeSwung>())
         {
-            StrikeWithMelee(swing, Player);
+            StrikeWithMelee(swing, player);
         }
 
-        foreach (var shot in Player.Events.OfType<ShotFired>())
+        foreach (var shot in player.Events.OfType<ShotFired>())
         {
-            FireShot(shot, Player);
+            FireShot(shot, player);
         }
+    }
 
+    private void TickDummies()
+    {
         foreach (var dummy in _dummies)
         {
             dummy.Tick(_events);
         }
+    }
 
+    /// <summary>Every ghoul that is awake and out acts (not in the showroom); all of them tick.</summary>
+    private void TickGhouls()
+    {
         foreach (var ghoul in _ghouls)
         {
             if (!_asleep.Contains(ghoul.Id) && ((IEnemy)ghoul).IsOut && !IsShowroom)
@@ -2089,13 +2135,21 @@ public sealed class GameWorld
 
             ghoul.Tick(_events);
         }
+    }
 
+    /// <summary>Gorm acts once awake (not in the showroom); a column his blows broke falls.</summary>
+    private void TickGorm()
+    {
         if (_gorm is not null && !_asleep.Contains(_gorm.Id) && !IsShowroom)
         {
             _gorm.Act(_enemyLevel, Players, ObstaclesFor(_gorm), _events, EnemyPaths(), _columnWear);
             RemoveBrokenColumns();
         }
+    }
 
+    /// <summary>Every bat that is awake and out acts (not in the showroom); all of them tick. Every spit of this tick becomes a blood bolt.</summary>
+    private void TickBats()
+    {
         var batEventsFrom = _events.Count;
         foreach (var bat in _bats)
         {
@@ -2107,23 +2161,40 @@ public sealed class GameWorld
             bat.Tick(_enemyLevel, _events);
         }
 
-        // Every spit of this tick becomes a blood bolt.
         foreach (var spit in _events.Skip(batEventsFrom).OfType<BatSpat>().ToList())
         {
             Fire(spit.Origin, spit.Direction);
         }
+    }
 
+    /// <summary>Bolts and bullets fly, thrown knives fly or stick.</summary>
+    private void MoveMissiles()
+    {
         MoveProjectiles();
         MoveKnives();
+    }
+
+    /// <summary>The dead of this tick drop what they carry; Gorm drops his loot.</summary>
+    private void DropLoot()
+    {
         DropFromTheDead();
         DropGormsLoot();
+    }
+
+    /// <summary>What lies or falls: pickups, loot and dropped equipment.</summary>
+    private void MoveFinds()
+    {
         MovePickups();
         MoveLoot();
         foreach (var drop in _equipmentDrops)
         {
             drop.Fall(Level, Balance.Player.Gravity);
         }
+    }
 
+    /// <summary>What belongs to the level and moves on its own: chests, doors and the stairs.</summary>
+    private void TickFixtures()
+    {
         foreach (var chest in _chests)
         {
             chest.Tick();
@@ -2131,11 +2202,14 @@ public sealed class GameWorld
 
         TickDoors();
         _stairs?.Tick();
-        TickStatusEffects();
-        PutBackBrokenHearts();
-        ClearRooms();
+    }
 
-        // The clock of the run stops with victory or defeat; this tick still counts.
+    /// <summary>
+    /// The end of the tick: a lost run is reported, the statistics count this tick's events, the run's clock goes on
+    /// (it stops with victory or defeat; that tick still counts), and the waits for a restart and the end screen count.
+    /// </summary>
+    private void CountTheRun()
+    {
         var wasOver = IsWon || _lossReported;
         ReportLoss();
         Statistics.Count(_events);
