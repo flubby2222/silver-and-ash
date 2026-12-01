@@ -155,11 +155,8 @@ public class ThrowingKnivesObstaclesTests
         }
 
         Assert.True(broke, "The column never broke - the test would prove nothing.");
-        foreach (var target in world.Targets.ToList())
-        {
-            target.TakeDamage(1_000_000, []);
-        }
-
+        // Gorm is still alive and the room is not cleared: the column is gone from the level the moment it broke.
+        Assert.True(world.Gorm!.Health > 0);
         Run(world, PlayerInput.None, CooldownTicks);
         AimAt(world, through);
         var (broken, _) = ThrowAndWatch(world);
