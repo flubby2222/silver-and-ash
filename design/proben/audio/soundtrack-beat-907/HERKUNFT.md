@@ -2,13 +2,21 @@
 
 Alles am 2026-12-01 per Synthese-Skript erzeugt (Python-Standardbibliothek und `ffmpeg`), nichts heruntergeladen, keine Aufnahmen. Probestücke außerhalb des Spiels; nichts unter `assets/` oder `src/` geändert.
 
-## Runde 3 (aktuell)
+## Runde 4 (aktuell)
 
 | Datei | Skript | Datum |
 |---|---|---|
-| `kampf-r3-a.ogg` (Loop, 32 s, 120 BPM) | `bauen_r3.py --aus .` | 2026-12-01 |
-| `stems/kampf-r3-a-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r3.py --aus .` | 2026-12-01 |
-| `messwerte.md` (Zahlen, keine fremden Klänge) | `messlib.py`, `messen_vorlagen.py`, `messen_hoehen.py`, `messen_vorher_nachher.py`, `messen.py` | 2026-12-01 |
+| `kampf-r4-a.ogg` (Loop, 32 s, 120 BPM; Motiv eine Oktave tiefer, gestrichene Stimme) | `bauen_r4.py --aus .` | 2026-12-01 |
+| `kampf-r4-b.ogg` (wie a, neue Feldtrommel-Snare) | `bauen_r4.py --aus .` | 2026-12-01 |
+| `stems/kampf-r4-b-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r4.py --aus .` | 2026-12-01 |
+| `messwerte.md`, `tabelle.md`, `wav.sha256`, `spektrogramme/` (nur Zahlen zu den 50 Messvorlagen, keine fremden Klaenge oder Bilder) | `messen_vorlagen2.py`, `messen_maskierung.py`, `messen_trommelpegel.py`, `messen.py` | 2026-12-01 |
+
+## Runde 3 (in `runde3/`, Urteil: Richtung stimmt, Nacharbeit; Motiv-Klang zu hoch und zu weit vorn, Snare zu generisch)
+
+| Datei | Skript | Datum |
+|---|---|---|
+| `runde3/kampf-r3-a.ogg` (Loop, 32 s, 120 BPM) und `runde3/stems/` | `bauen_r3.py --aus .` | 2026-12-01 |
+| `runde3/messwerte.md` | `messlib.py`, `messen_vorlagen.py`, `messen_hoehen.py`, `messen_vorher_nachher.py`, `messen.py` | 2026-12-01 |
 
 Die Messvorlagen (fremde Sample-Pakete) wurden nur gelesen; nichts daraus liegt im Repository, nur gemessene Zahlen.
 
@@ -44,6 +52,7 @@ Nachbauen (Musik je Stück einige Minuten; Zwischenspeicher über die Umgebungsv
 
 ```
 python design/proben/audio/soundtrack-beat-907/bauen_r3.py --aus <ordner>
+python design/proben/audio/soundtrack-beat-907/bauen_r4.py --aus <ordner>
 python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-a100
 python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-a116
 python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-c2
