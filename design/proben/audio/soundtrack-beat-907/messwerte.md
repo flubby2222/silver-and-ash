@@ -1,49 +1,31 @@
-# Messwerte Runde 7 (#907): Hub-Stück bei 120 BPM, weicher, je Teil höchstens zwei Instrumente weniger
+# Messwerte Hub-Stück, Runde 8 (#907)
 
-Gemessen, nicht gehört. Runde 6 liegt unverändert in `runde6/`. Messungen mit `tabelle.md` (`messen.py`), dem Log von `bauen_r7.py` und `messen_uebergang_r7.py`. Die Teile mit Zeitmarken und die fehlenden Instrumente je Teil stehen in `ablauf-r7.md`.
+Erzeugt mit `bauen_r8.py` (Stufen a und b, je zwei Durchläufe = 192 s), Pegel nachgemessen mit ffmpeg (EBU R128) und einer Zählung der Samples (`ffmpeg` nach s16le, RMS je Abschnitt). Die Pegelabstände je Instrument stehen in `ablauf-r8.md`.
 
-## Dateien
-
-| Datei | Länge | Spitze | Mittel | Lautheit | Naht (einfach / doppelt gegen 99,9-%-Nachbar) |
+| Datei | Länge | Mittel (dBFS) | Spitze (dBFS) | Lautheit (LUFS) | Spektrogramm |
 |---|---|---|---|---|---|
-| `hub-r7-a.ogg` (Tonwechsel hart: 0,06 s / 0,18 s) | 96,00 s (48 Takte zu 2,0 s) | -6,8 dBFS | -24,0 dBFS | -23,8 LUFS | 0,00071 / 0,00011 gegen 0,01371 / 0,01378: ok |
-| `hub-r7-b.ogg` (Tonwechsel mittel: 0,11 s / 0,34 s) | 96,00 s | -6,7 dBFS | -24,0 dBFS | -23,8 LUFS | 0,00080 / 0,00023 gegen 0,01370 / 0,01379: ok |
+| hub-r8-a-2x.ogg | 192,0 s | -24,0 | -6,4 | -23,4 (LRA 3,5 LU) | spektrogramme/hub-r8-a-2x.png |
+| hub-r8-b-2x.ogg | 192,0 s | -24,0 | -6,1 | -23,1 (LRA 3,5 LU) | spektrogramme/hub-r8-b-2x.png |
+| runde7/hub-r7-b.ogg (Vergleich, ein Durchlauf) | 96,0 s | -24,0 | | -23,8 | runde7/spektrogramme/hub-r7-b.png |
 
-Bänder (beide): unter 300 Hz -1 dB, 300 bis 3000 Hz -16 dB (a) / -15 dB (b), über 3 kHz -34 dB. Das Ende liegt bei -21 dBFS, weil der Loop nicht ausblendet.
+Pegel je Teil (RMS / Spitze, dBFS, Mischung eines Durchlaufs):
 
-## Pegel je Teil (RMS / Spitze, dBFS, Mischung)
-
-| Teil | Takte | a | b |
+| Teil | Takte | Stufe a | Stufe b |
 |---|---|---|---|
-| A | 1-8 | -24,1 / -7,0 | -24,1 / -7,0 |
-| B | 9-16 | -23,0 / -7,3 | -23,0 / -7,3 |
-| C | 17-24 | -24,2 / -8,1 | -24,2 / -8,2 |
-| D | 25-32 | -23,8 / -8,1 | -23,8 / -8,1 |
-| E | 33-40 | -25,7 / -9,2 | -25,7 / -9,3 |
-| F | 41-48 | -23,7 / -6,8 | -23,7 / -6,9 |
+| A Raum | 1-8 | -24,0 / -6,4 | -24,0 / -6,1 |
+| B Einsatz | 9-16 | -23,2 / -6,9 | -23,4 / -6,4 |
+| C Chor und Beat | 17-24 | -24,8 / -8,0 | -25,2 / -7,7 |
+| D Beat und Bass | 25-32 | -24,2 / -8,1 | -24,5 / -8,0 |
+| E Solo | 33-40 | -24,4 / -8,5 | -23,7 / -7,7 |
+| F Voll | 41-48 | -23,5 / -6,6 | -23,4 / -6,5 |
 
-Spanne der Teile 2,7 dB (RMS). Stems (RMS je Teil): Bett -28,3 bis -30,2, in C -35,8; Schlagwerk -31,3 bis -32,9 (Spitze -14, vom Kick); Bass -25,3 bis -27,0, in E -37,4; Motiv in a -35 bis -38, in D stumm.
+Stems im Endpegel (RMS / Spitze, dBFS, ein Durchlauf; Ordner `stems/`):
 
-## Der einzige Unterschied: Tonwechsel im Chor-Motiv
+| Stem | Stufe a | Stufe b |
+|---|---|---|
+| bett (Fläche und Glocke) | -28,2 / -14,1 | -27,6 / -13,4 |
+| schlag | -30,8 / -12,7 | -29,6 / -11,5 |
+| bass | -28,7 / -16,0 | -31,5 / -18,8 |
+| motiv | -33,7 / -16,8 | -32,5 / -15,6 |
 
-Gemessen als Gewinnkurve einer einzelnen Note (Hüllkurve geteilt durch dieselbe Note mit 1 ms Einsatz), nach Vokalformung, 120 BPM.
-
-| | r5-a (Vergleich) | Fassung b | Fassung a |
-|---|---|---|---|
-| Einsatz nominell / Ausklang nominell | 0,16 s / 0,50 s | 0,11 s / 0,34 s | 0,06 s / 0,18 s |
-| Anstieg 10 bis 90 % (gemessen) | 95 ms | 66 ms | 36 ms |
-| Abfall 90 bis 10 % (gemessen) | 295 ms | 201 ms | 106 ms |
-| Überlappung alter/neuer Ton (nominell) | 500 ms | 340 ms | 180 ms |
-| größter Sprung in ±60 ms um Einsätze (trocken, normiert) | 0,0371 | 0,0345 | 0,0245 |
-
-Ehrlicher Hinweis: Der Sprungwert im Motiv-Stem der Dateien (nach Hall) ist in a und b gleich (0,00522 um die Einsätze, 0,00555 sonst, 99,9-%-Nachbar 0,00418); er trennt die Fassungen nicht. Belegt ist der Unterschied durch die Hüllkurvenzeiten oben, nicht durch ein Knackser-Maß. Ein Hinweis auf Knackser ist in keiner Fassung zu sehen.
-
-## Gleichheit und Wiederholbarkeit (gerechnet)
-
-- Nur die Motivspur unterscheidet sich: Beide Fassungen laufen durch dieselbe Kette; b wird durch die Rohspitze von a geteilt (Spitzenverhältnis roh b/a 0,9579), also kein Pegelunterschied durch Normieren. Probe: max |(a - b) - (Motiv-Stem a - Motiv-Stem b)| = 1,1e-16. Größte Differenz der Motiv-Stems 0,0404.
-- Motiv-Kette gegen die Runde-3-Kette: 1,1e-16 Abweichung.
-- Zwei Läufe liefern dasselbe SHA-256 für a und alle Stems (`wav-r7.sha256`).
-
-## Nicht gemessen
-
-Ob der weichere Wechsel angenehmer klingt, ob 120 BPM und die ausgedünnten Teile tragen und ob die Übergänge zwischen den Teilen weich genug sind, kann nur eine Hörprobe zeigen.
+Naht (Takt 48 zu Takt 1, bei 96 s der 2x-Datei): Sprungprüfung für Mischung und alle Stems "ok" (größter Sprung 0,0011 gegen 99,9-%-Nachbarn 0,003 im Bett-Stem, Mischung 0,0008 gegen 0,015). Pegel 1 s vor / nach der Naht: a -26,8 / -27,7 dBFS, b -25,9 / -26,3 dBFS. Prüfsummen der WAV-Quellen: `wav-r8.sha256` (die WAVs liegen nicht im Repository).
