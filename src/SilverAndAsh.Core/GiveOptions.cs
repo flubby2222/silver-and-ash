@@ -95,9 +95,12 @@ public static class GiveOptions
             : throw new ArgumentException($"'{name}' cannot carry an effect in '--give {text}'. Weapons that can: {KnownCarriers}.");
 
     /// <summary>
-    /// Gives <paramref name="world"/>'s player the pieces in <paramref name="give"/>, in their order, and returns the
-    /// world: a melee weapon goes into the hand (the one before into the bag), a ranged one into the first free place or
-    /// into the bag when all are taken, an item among the items.
+    /// Gives every player of <paramref name="world"/> the pieces in <paramref name="give"/>, in their order, and returns
+    /// the world. It goes through the world (<see cref="GameWorld.Give"/>, issue #483), so each piece arrives as if taken
+    /// from the floor with F: an item among the items, a ranged weapon into the first free place or into the bag when all
+    /// are taken. A melee weapon then goes from the bag into the hand as a left click in the inventory takes it there
+    /// (<see cref="GameWorld.Wield"/>) - the one before goes into the bag. A weapon without room stays away, as on the
+    /// floor.
     /// </summary>
     public static GameWorld GiveTo(GameWorld world, IReadOnlyList<Equipment> give, IReadOnlyDictionary<WeaponKind, StatusKind>? effects = null)
     {
@@ -105,46 +108,31 @@ public static class GiveOptions
         ArgumentNullException.ThrowIfNull(give);
         foreach (var piece in give)
         {
-            if (piece.Item is { } item)
+            foreach (var player in world.Players)
             {
-                world.Player.Take(item);
+                GivePiece(world, player, piece);
             }
-            else
+
+            if (piece.Weapon is { } weapon && effects is not null && effects.TryGetValue(weapon, out var effect))
             {
-                GiveWeapon(world.Player, piece.Weapon!.Value);
-                if (effects is not null && effects.TryGetValue(piece.Weapon!.Value, out var effect))
-                {
-                    world.WeaponEffects.Give(piece.Weapon!.Value, effect);
-                }
+                world.WeaponEffects.Give(weapon, effect);
             }
         }
 
         return world;
     }
 
+    private static void GivePiece(GameWorld world, Player player, Equipment piece)
+    {
+        if (world.Give(player, piece) && piece.Weapon is { } weapon && Weapons.Info(weapon).Hand == WeaponHand.Melee)
+        {
+            world.Wield(player, weapon);
+        }
+    }
+
     private static FrozenSet<WeaponKind> CarriersOfAWorld()
     {
         var effects = new GameWorld(World.LevelParser.Parse("P")).WeaponEffects;
         return Enum.GetValues<WeaponKind>().Where(effects.CanCarry).ToFrozenSet();
-    }
-
-    private static void GiveWeapon(Player player, WeaponKind kind)
-    {
-        if (Weapons.Info(kind).Hand == WeaponHand.Melee)
-        {
-            player.Stow(player.Melee);
-            player.EquipMelee(kind);
-            return;
-        }
-
-        var free = player.RangedSlots.ToList().FindIndex(weapon => weapon is null);
-        if (free >= 0)
-        {
-            player.Equip(free, kind);
-        }
-        else
-        {
-            player.Stow(kind);
-        }
     }
 }

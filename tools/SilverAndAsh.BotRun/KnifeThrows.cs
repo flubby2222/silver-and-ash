@@ -36,7 +36,7 @@ internal static class KnifeThrows
     {
         var world = zero.NewRun(seed, Play.Balance);
         var play = new Play(world, report, room is { } index ? $"seed {seed} knives room {index}" : $"seed {seed} knives start");
-        world.Player.Equip(0, WeaponKind.ThrowingKnives);
+        TakeKnivesInHand(world, play);
         if (room is { } at)
         {
             play.PlaceAt(Middle(world, world.Rooms[at]));
@@ -56,6 +56,19 @@ internal static class KnifeThrows
 
         watch.Finish();
         report.Count("places thrown from");
+    }
+
+    // The knives as a player gets them (issue #483): taken like from the floor into a free ranged place, then chosen with
+    // its number key in one tick.
+    private static void TakeKnivesInHand(GameWorld world, Play play)
+    {
+        if (!world.Give(world.Player, Equipment.Of(WeaponKind.ThrowingKnives)))
+        {
+            throw new InvalidOperationException($"{play.Context}: no room for the throwing knives");
+        }
+
+        var slot = world.Player.RangedSlots.ToList().FindIndex(weapon => weapon?.Kind == WeaponKind.ThrowingKnives);
+        play.Tick(PlayerInput.None with { SelectSlot = slot });
     }
 
     // The room's open cell nearest to the middle of its cells.

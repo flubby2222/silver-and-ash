@@ -1430,7 +1430,7 @@ static void RunGame(
 
             // 1. Input: looking around happens every frame, so it feels immediate.
             var playerInput = input.Read(keysWithFreeMouse: (boonOpen || playerMenuOpen || travelWindow.IsOpen) && !frozen);
-            player.Look(playerInput, settings.MouseSensitivity);
+            gameWorld.Look(player, playerInput, settings.MouseSensitivity);
             interactPressed |= playerInput.Interact;
             slotChosen = playerInput.SelectSlot ?? slotChosen;
             wheelSteps += playerInput.CycleSlot;
