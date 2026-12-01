@@ -393,6 +393,52 @@
     ]
    ],
    "zweck": "besondere Portale: Bogenläufe, Kämpfer und Sockel des Bosstors; nie als Wandfläche"
+  },
+  {
+   "name": "Violett",
+   "farben": [
+    [
+     22,
+     12,
+     34
+    ],
+    [
+     38,
+     20,
+     58
+    ],
+    [
+     58,
+     30,
+     88
+    ],
+    [
+     82,
+     44,
+     120
+    ],
+    [
+     112,
+     62,
+     156
+    ],
+    [
+     150,
+     92,
+     190
+    ],
+    [
+     190,
+     140,
+     220
+    ],
+    [
+     226,
+     200,
+     240
+    ]
+   ],
+   "zweck": "Effekte: der Blutegel (Leech) am Gegner; nie als Fläche, nie an Gegnern als Warnfarbe"
   }
  ],
  "katakomben": [

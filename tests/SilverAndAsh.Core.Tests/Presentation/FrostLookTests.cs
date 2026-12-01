@@ -66,7 +66,7 @@ public class FrostLookTests
     }
 
     [Fact]
-    public void A_marked_ghoul_has_no_tint_and_keeps_its_motes()
+    public void A_marked_ghoul_has_no_tint_and_shows_its_outline()
     {
         var world = new GameWorld(LevelParser.Parse(Corridor));
         var ghoul = world.Ghouls[0];
@@ -74,7 +74,7 @@ public class FrostLookTests
         world.Tick(PlayerInput.None);
 
         Assert.Null(StatusLooks.TintOf(ghoul));
-        Assert.Equal(StatusForm.Motes, Assert.Single(Assert.Single(EnemyStatusReadout.Of(world)).Lines).Form);
+        Assert.Equal(StatusForm.Outline, Assert.Single(Assert.Single(EnemyStatusReadout.Of(world)).Lines).Form);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class FrostLookTests
         Assert.Equal(FrostLook.Tint, StatusLooks.TintOf(ghoul));
         var forms = Assert.Single(EnemyStatusReadout.Of(world)).Lines.Select(line => line.Form).ToList();
         Assert.Contains(StatusForm.Frost, forms);
-        Assert.Contains(StatusForm.Motes, forms);
+        Assert.Contains(StatusForm.Outline, forms);
     }
 
     [Fact]
@@ -174,17 +174,25 @@ public class FrostLookTests
     }
 
     [Fact]
-    public void Every_other_look_keeps_the_motes_and_no_tint()
+    public void Every_effect_has_the_shape_of_its_own_and_only_the_ones_with_a_body_tint_have_a_tint()
     {
-        Assert.All(
-            // Stun has its own shape since issue #778 (StunLookTests): no tint, but sparks instead of motes. Cleansing Flame
-            // has its own since issue #889 (FlameLookTests): own flames and a brass tint.
-            StatusLooks.All.Where(look => look.Kind is not StatusKind.GraveChill and not StatusKind.Stun and not StatusKind.CleansingFlame),
-            look =>
-            {
-                Assert.Equal(StatusForm.Motes, look.Form);
-                Assert.Null(look.Tint);
-            });
+        // Every effect has its own shape (Stun since #778, Cleansing Flame since #889, Marked and Leech since #890:
+        // OutlineLookTests); no look is left on the old motes. Only frost, flame and Leech tint the body.
+        var expected = new Dictionary<StatusKind, (StatusForm Form, bool Tint)>
+        {
+            [StatusKind.Marked] = (StatusForm.Outline, false),
+            [StatusKind.GraveChill] = (StatusForm.Frost, true),
+            [StatusKind.Stun] = (StatusForm.Sparks, false),
+            [StatusKind.CleansingFlame] = (StatusForm.Flame, true),
+            [StatusKind.Leech] = (StatusForm.Leech, true),
+        };
+
+        Assert.Equal(expected.Count, StatusLooks.All.Count);
+        Assert.All(StatusLooks.All, look =>
+        {
+            Assert.Equal(expected[look.Kind].Form, look.Form);
+            Assert.Equal(expected[look.Kind].Tint, look.Tint is not null);
+        });
     }
 
     // Issue #785: this test checked the old rule - a fleck one body radius in front of the middle, level - which is what

@@ -687,6 +687,7 @@ static void RunGame(
             lastCamera = camera;
 
             levelShader.SetCameraPosition(eye);
+            levelShader.SetClock(gameWorld.Ticks);
 
             // The light of a shot lights the world before it is drawn (issue #853).
             var (muzzleAt, muzzleStrength) = weaponView.MuzzleLight(eye, forward);

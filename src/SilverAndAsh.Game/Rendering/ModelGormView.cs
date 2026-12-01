@@ -53,6 +53,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     private readonly GormJoint[] _joints = new GormJoint[GormPose.Parts.Count];
     private readonly Matrix4x4[] _turns = new Matrix4x4[GormPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[GormPose.Parts.Count];
+    private readonly Matrix4x4[] _shifted = new Matrix4x4[GormPose.Parts.Count];
     private readonly List<Matrix4x4> _links = [];
 
     private float _flash;
@@ -121,6 +122,17 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
 
         // A hit flash tints everything and wins over the glow of the club and the hook. Without one the tint of a status
         // (the frost of Grave Chill, issue #775) lies on him - but the glows of club and hook still show through it.
+        // The ring of Marked and Leech first, round the body that is then drawn over it (issue #890); the chain and the hook
+        // are not part of the silhouette's ring.
+        StatusOutlineView.Draw(
+            shader, StatusLooks.OutlineOf(gorm), gorm.Position + new Vector3(0f, gorm.Body.Height / 2f, 0f), _frames, _shifted, shifted =>
+        {
+            for (var part = 0; part < GormPose.BodyPartCount; part++)
+            {
+                model.DrawPart(part, shifted[part]);
+            }
+        });
+
         var flashing = _flash > 0f;
         _body = flashing
             ? (_flashIsCritical ? CriticalFlashColor : FlashColor, _flash)
