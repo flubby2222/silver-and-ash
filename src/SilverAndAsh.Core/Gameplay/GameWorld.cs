@@ -14,7 +14,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// (decision record 0003). There is one player for now; the name "Player" may become a list then.
 /// </para>
 /// </summary>
-public sealed class GameWorld
+public sealed partial class GameWorld
 {
     private readonly int _restartTicks;
     private readonly int _victoryTicks;
@@ -55,10 +55,10 @@ public sealed class GameWorld
     private readonly List<Door> _doors;
     private readonly IReadOnlyList<PlacedRoom> _roomPlan;
     private readonly List<RoomState> _rooms;
-    private readonly Dictionary<(int X, int Z), RoomState> _roomOfCell = [];
-    private readonly HashSet<int> _asleep = [];
+    private readonly Dictionary<(int X, int Z), RoomState> _roomOfCell;
+    private readonly HashSet<int> _asleep;
     private readonly IReadOnlyList<ChestPlan> _chestPlan;
-    private readonly List<(int X, int Z)> _safeCells = [];
+    private readonly List<(int X, int Z)> _safeCells;
     private Level? _enemyPaths;
     private List<(int X, int Z)> _enemyPathWalls = [];
     private Level _enemyLevel;
@@ -90,7 +90,7 @@ public sealed class GameWorld
     {
         ArgumentNullException.ThrowIfNull(level);
         _doorPlan = doors ?? [];
-        _levelWithOpenDoors = WithBossPortals(level, _doorPlan);
+        _levelWithOpenDoors = WorldBuilder.WithBossPortals(level, _doorPlan);
         _levelWithStandingColumns = _levelWithOpenDoors;
         Balance = balance ?? Balance.Default;
         _columnWear = new ColumnWear(Balance.Columns.HitsToBreak);
@@ -109,30 +109,13 @@ public sealed class GameWorld
         _shotRandom = new Random(unchecked((seed * 7919) ^ 0x5407));
         _wellRandom = new Random(unchecked((seed * 2861) ^ 0x51B1_05));
 
-        // Issue #336: which ghouls are the stronger variant (by the distance of their room from the start). Its own generator, so no other roll moves.
-        var variantRandom = new Random(unchecked((seed * 6469) ^ 0x7A21_E3));
-        _dummies = level.DummyPositions.Select((position, index) => new TrainingDummy(index, position, Balance)).ToList();
-
-        // Ghoul numbers continue after the dummies': every target has its own number.
-        // They start looking towards the player's start (their head is at the front).
-        _ghouls = level.GhoulPositions
-            .Select((position, index) => new Ghoul(
-                _dummies.Count + index, position, FacingTowards(position, level.PlayerStartPosition), Balance,
-                EnemyVariants.Roll(Balance.Variants.Ghoul, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms ?? []), variantRandom)))
-            .ToList();
-
-        // Bat numbers continue after the ghouls'. They start hovering above their cells.
-        _bats = level.BatPositions
-            .Select((position, index) => new Bat(
-                _dummies.Count + _ghouls.Count + index, Bat.HoverPosition(level, position), _random, Balance))
-            .ToList();
-
-        // Gorm (at most one, 'T') comes after the bats; he starts looking towards the player's start.
-        _gorm = level.BossPositions
-            .Select(position => new Gorm(
-                _dummies.Count + _ghouls.Count + _bats.Count, position, FacingTowards(position, level.PlayerStartPosition), Balance, _random,
-                rooms?.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet()))
-            .FirstOrDefault();
+        // The figures at their start cells (bats and Gorm draw from _random here - before the player does).
+        _roomPlan = rooms ?? [];
+        var cast = WorldBuilder.Figures(level, seed, Balance, _roomPlan, _random);
+        _dummies = cast.Dummies;
+        _ghouls = cast.Ghouls;
+        _bats = cast.Bats;
+        _gorm = cast.Gorm;
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
@@ -155,55 +138,11 @@ public sealed class GameWorld
         _teleporterPlan = teleporters ?? [];
         _teleporters = _teleporterPlan.Select((plan, index) => new Teleporter(index, plan, level)).ToList();
 
-        _roomPlan = rooms ?? [];
-
-        // Treasure and secret rooms are safe: their floor and doorways are wall for enemies (see EnemyLevel).
-        var safeRooms = _roomPlan.Where(room => room.Kind.IsHoard()).Select(room => room.Index).ToHashSet();
-        _safeCells.AddRange(_roomPlan.Where(room => safeRooms.Contains(room.Index)).SelectMany(room => room.FloorCells));
-        _safeCells.AddRange(_doorPlan.Where(door => safeRooms.Contains(door.RoomA) || safeRooms.Contains(door.RoomB)).SelectMany(door => door.Cells));
+        _safeCells = WorldBuilder.SafeCells(_roomPlan, _doorPlan);
         _enemyLevel = WithSafeRoomsWalled();
-        _rooms = _roomPlan.Select(room => new RoomState(room, _doorPlan
-                .Select((door, index) => (door, index))
-                .Where(pair => pair.door.RoomA == room.Index || pair.door.RoomB == room.Index)
-                .Select(pair => pair.index)))
-            .ToList();
-        foreach (var room in _rooms)
-        {
-            foreach (var cell in room.Cells)
-            {
-                _roomOfCell[cell] = room;
-            }
-        }
-
-        // Every enemy belongs to the room it starts in; in an arena it sleeps until the room is entered.
-        foreach (var enemy in Enemies)
-        {
-            var position = enemy.Body.Position;
-            if (_roomOfCell.TryGetValue(Level.ToGrid(position.X, position.Z), out var room))
-            {
-                room.Enemies.Add(enemy);
-                if (room.IsArena)
-                {
-                    _asleep.Add(enemy.Id);
-                }
-
-                // Issue #424: in a combat room it is not even there yet - it waits inside the floor (a ghoul) or the
-                // ceiling (a bat) on its start cell, which the level generator keeps clear of the doors
-                // (DoorClearance), and comes out when the room seals. Nobody can lure it out through an
-                // open door. The boss room stays as it was: Gorm stands there from the start.
-                if (room.Kind == RoomKind.Combat)
-                {
-                    var (x, z) = Level.ToGrid(position.X, position.Z);
-                    enemy.HideAt(Level, Level.CellCenter(x, z));
-                }
-            }
-        }
-
-        // Today one wave per combat room: all its enemies. More waves would come out one after the other.
-        foreach (var room in _rooms.Where(room => room.Kind == RoomKind.Combat && room.Enemies.Count > 0))
-        {
-            room.Waves.Add([.. room.Enemies]);
-        }
+        _rooms = WorldBuilder.Rooms(_roomPlan, _doorPlan);
+        _roomOfCell = WorldBuilder.RoomOfCell(_rooms);
+        _asleep = WorldBuilder.Settle(Enemies, _roomOfCell, _rooms, Level);
     }
 
     // A wave comes out: its enemies wake up and rise out of the floor or sink out of the ceiling. Nothing to hear yet
@@ -745,13 +684,9 @@ public sealed class GameWorld
     // a free ranged place, otherwise into the bag (issue #434); an item needs no place.
     private void Take(EquipmentDrop drop, Player taker)
     {
-        switch (drop)
+        if (!Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged))
         {
-            case WeaponDrop weapon when !taker.PickUp(weapon.Kind, weapon.Ranged):
-                return;
-            case ItemDrop item:
-                taker.Take(item.Kind);
-                break;
+            return;
         }
 
         _equipmentDrops.Remove(drop);
@@ -1036,23 +971,6 @@ public sealed class GameWorld
         {
             UpdateLevel();
         }
-    }
-
-    // Issue #598: the stone portal of every boss door it fits (BossPortalShape.StandsIn - the rule the picture reads to
-    // decide whether the portal is drawn, so stone that blocks is always stone that is seen). Its middle is the middle of the
-    // door's cells, as for the drawing. A boss door of one cell (the showroom, a hand-made level) gets the placeholder
-    // and no stone. A level that has these portals already (a restart passes the level on) stays the same level.
-    private static Level WithBossPortals(Level level, IReadOnlyList<LevelDoor> doors)
-    {
-        var portals = doors
-            .Where(door => BossPortalShape.StandsIn(door.Kind, door.Cells.Count))
-            .Select(door =>
-            {
-                var middle = door.Cells.Aggregate(Vector3.Zero, (sum, cell) => sum + level.CellCenter(cell.X, cell.Z)) / door.Cells.Count;
-                return new BossPortal(middle.X, middle.Z, middle.Y, door.Side is RoomSide.North or RoomSide.South);
-            })
-            .ToList();
-        return portals.SequenceEqual(level.Portals) ? level : level.WithPortals(portals);
     }
 
     // A door that has just begun to block (the boss door at the hard stop of its slam, issue #566) pushes everybody in
@@ -1858,7 +1776,7 @@ public sealed class GameWorld
     }
 
     /// <summary>The flat direction from <paramref name="from"/> to <paramref name="to"/> (length 1), or +Z if they are on top of each other.</summary>
-    private static Vector3 FacingTowards(Vector3 from, Vector3 to)
+    internal static Vector3 FacingTowards(Vector3 from, Vector3 to)
     {
         var flat = (to - from) with { Y = 0f };
         return flat.LengthSquared() > 0.0001f ? Vector3.Normalize(flat) : Vector3.UnitZ;
@@ -2023,7 +1941,11 @@ public sealed class GameWorld
         }
     }
 
-    /// <summary>Advances the whole world by one simulation tick.</summary>
+    /// <summary>
+    /// Advances the whole world by one simulation tick: one phase after the other, always in this order (issue #486).
+    /// The order is part of the rules - a phase reads what the ones before it wrote in the same tick (the blows of the
+    /// player's tick, the bolts the bats spat, the dead the hits left). <c>WorldTickTraceTests</c> pins it down.
+    /// </summary>
     public void Tick(PlayerInput input)
     {
         _events.Clear();
@@ -2036,50 +1958,92 @@ public sealed class GameWorld
         }
 
         Ticks++;
+        ChooseBoon(input);
+        MovePlayer(Player, input);
+        UseTheWorld(Player, input);
+        StrikeAndShoot(Player);
+        TickDummies();
+        TickGhouls();
+        TickGorm();
+        TickBats();
+        MoveMissiles();
+        DropLoot();
+        MoveFinds();
+        TickFixtures();
+        TickStatusEffects();
+        PutBackBrokenHearts();
+        ClearRooms();
+        CountTheRun();
+    }
 
-        // A level up waits for its bonus - but the world goes on (decision record 0008): the choice comes in as input
-        // whenever the player makes it (online co-op rule 2 - everything that changes the game is tick input).
-        // Several level ups wait in line and are chosen one after the other.
+    /// <summary>
+    /// A level up waits for its bonus - but the world goes on (decision record 0008): the choice comes in as input
+    /// whenever a player makes it (online co-op rule 2 - everything that changes the game is tick input). Several level
+    /// ups wait in line and are chosen one after the other.
+    /// </summary>
+    private void ChooseBoon(PlayerInput input)
+    {
         if (input.ChooseBoon is { } boon && Players.FirstOrDefault(player => player.PendingBoons > 0) is { } choosing)
         {
             choosing.Choose(boon, _events);
         }
+    }
 
-        var sealedIn = SealedRoomOf(Player);
-        Player.Tick(input);
-        _events.AddRange(Player.Events);
-        KeepInSealedRoom(Player, sealedIn);
+    /// <summary>
+    /// The tick of <paramref name="player"/> itself: moving, its weapons and menus. A sealed room keeps them in; a weapon
+    /// dropped from the inventory lies where they stood.
+    /// </summary>
+    private void MovePlayer(Player player, PlayerInput input)
+    {
+        var sealedIn = SealedRoomOf(player);
+        player.Tick(input);
+        _events.AddRange(player.Events);
+        KeepInSealedRoom(player, sealedIn);
 
-        // A weapon dropped from the inventory lies where the player stood.
-        foreach (var dropped in Player.Events.OfType<WeaponDropped>())
+        foreach (var dropped in player.Events.OfType<WeaponDropped>())
         {
             _equipmentDrops.Add(new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged));
         }
+    }
 
+    /// <summary>What <paramref name="player"/> does to the world around them: interact, travel, enter rooms, unlock teleporters.</summary>
+    private void UseTheWorld(Player player, PlayerInput input)
+    {
         if (input.Interact)
         {
-            Interact(Player);
+            Interact(player);
         }
 
-        Teleport(Player, input.TeleportTo);
-        EnterRooms(Player);
-        UnlockTeleporters(Player);
+        Teleport(player, input.TeleportTo);
+        EnterRooms(player);
+        UnlockTeleporters(player);
+    }
 
-        foreach (var swing in Player.Events.OfType<MeleeSwung>())
+    /// <summary>Every blow and every shot <paramref name="player"/> made in this tick hits what it hits.</summary>
+    private void StrikeAndShoot(Player player)
+    {
+        foreach (var swing in player.Events.OfType<MeleeSwung>())
         {
-            StrikeWithMelee(swing, Player);
+            StrikeWithMelee(swing, player);
         }
 
-        foreach (var shot in Player.Events.OfType<ShotFired>())
+        foreach (var shot in player.Events.OfType<ShotFired>())
         {
-            FireShot(shot, Player);
+            FireShot(shot, player);
         }
+    }
 
+    private void TickDummies()
+    {
         foreach (var dummy in _dummies)
         {
             dummy.Tick(_events);
         }
+    }
 
+    /// <summary>Every ghoul that is awake and out acts (not in the showroom); all of them tick.</summary>
+    private void TickGhouls()
+    {
         foreach (var ghoul in _ghouls)
         {
             if (!_asleep.Contains(ghoul.Id) && ((IEnemy)ghoul).IsOut && !IsShowroom)
@@ -2089,13 +2053,21 @@ public sealed class GameWorld
 
             ghoul.Tick(_events);
         }
+    }
 
+    /// <summary>Gorm acts once awake (not in the showroom); a column his blows broke falls.</summary>
+    private void TickGorm()
+    {
         if (_gorm is not null && !_asleep.Contains(_gorm.Id) && !IsShowroom)
         {
             _gorm.Act(_enemyLevel, Players, ObstaclesFor(_gorm), _events, EnemyPaths(), _columnWear);
             RemoveBrokenColumns();
         }
+    }
 
+    /// <summary>Every bat that is awake and out acts (not in the showroom); all of them tick. Every spit of this tick becomes a blood bolt.</summary>
+    private void TickBats()
+    {
         var batEventsFrom = _events.Count;
         foreach (var bat in _bats)
         {
@@ -2107,23 +2079,40 @@ public sealed class GameWorld
             bat.Tick(_enemyLevel, _events);
         }
 
-        // Every spit of this tick becomes a blood bolt.
         foreach (var spit in _events.Skip(batEventsFrom).OfType<BatSpat>().ToList())
         {
             Fire(spit.Origin, spit.Direction);
         }
+    }
 
+    /// <summary>Bolts and bullets fly, thrown knives fly or stick.</summary>
+    private void MoveMissiles()
+    {
         MoveProjectiles();
         MoveKnives();
+    }
+
+    /// <summary>The dead of this tick drop what they carry; Gorm drops his loot.</summary>
+    private void DropLoot()
+    {
         DropFromTheDead();
         DropGormsLoot();
+    }
+
+    /// <summary>What lies or falls: pickups, loot and dropped equipment.</summary>
+    private void MoveFinds()
+    {
         MovePickups();
         MoveLoot();
         foreach (var drop in _equipmentDrops)
         {
             drop.Fall(Level, Balance.Player.Gravity);
         }
+    }
 
+    /// <summary>What belongs to the level and moves on its own: chests, doors and the stairs.</summary>
+    private void TickFixtures()
+    {
         foreach (var chest in _chests)
         {
             chest.Tick();
@@ -2131,11 +2120,14 @@ public sealed class GameWorld
 
         TickDoors();
         _stairs?.Tick();
-        TickStatusEffects();
-        PutBackBrokenHearts();
-        ClearRooms();
+    }
 
-        // The clock of the run stops with victory or defeat; this tick still counts.
+    /// <summary>
+    /// The end of the tick: a lost run is reported, the statistics count this tick's events, the run's clock goes on
+    /// (it stops with victory or defeat; that tick still counts), and the waits for a restart and the end screen count.
+    /// </summary>
+    private void CountTheRun()
+    {
         var wasOver = IsWon || _lossReported;
         ReportLoss();
         Statistics.Count(_events);
