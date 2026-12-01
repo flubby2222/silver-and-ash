@@ -36,6 +36,8 @@ internal static class StatusView
         [StatusForm.Frost] = DrawFrost,
         [StatusForm.Sparks] = DrawSparks,
         [StatusForm.Flame] = DrawFlame,
+        [StatusForm.Outline] = DrawNothingBesideTheFigure,
+        [StatusForm.Leech] = DrawLeech,
     };
 
     /// <summary>
@@ -134,7 +136,28 @@ internal static class StatusView
         {
             var turn = Matrix4x4.CreateRotationY(MathF.Atan2(-box.Across.Z, box.Across.X));
             ShadedBox.DrawGlowing(
-                turn * Matrix4x4.CreateTranslation(box.Centre), new Vector3(box.Length, box.Texel, box.Texel), Colour(box.Colour));
+                turn * Matrix4x4.CreateTranslation(box.Centre), new Vector3(box.Length, box.HeightOrTexel, box.Texel), Colour(box.Colour));
+        }
+
+        scene.Shader.SetGlow(0f);
+    }
+
+    // Marked (issue #890) is only the ring round the figure: the figure's own view draws it (StatusOutlineView), beside the
+    // figure there is nothing to draw.
+    private static void DrawNothingBesideTheFigure(EnemyStatusReadout readout, StatusLine line, int ring, Scene scene)
+    {
+    }
+
+    // The streaks, thread, beads and drops of Leech (issue #890, version b1 of the trial piece #616): unlit like the flames,
+    // boxes facing the eye that Core gives (LeechLook), each one glowing box. The tint and the dotted ring are the figure's.
+    private static void DrawLeech(EnemyStatusReadout readout, StatusLine line, int ring, Scene scene)
+    {
+        scene.Shader.SetGlow(1f);
+        foreach (var box in LeechLook.PartsOf(readout, scene.Ticks, scene.Eye))
+        {
+            var turn = Matrix4x4.CreateRotationY(MathF.Atan2(-box.Across.Z, box.Across.X));
+            ShadedBox.DrawGlowing(
+                turn * Matrix4x4.CreateTranslation(box.Centre), new Vector3(box.Length, box.HeightOrTexel, box.Texel), Colour(box.Colour));
         }
 
         scene.Shader.SetGlow(0f);
@@ -167,7 +190,7 @@ internal static class StatusView
 
     private static void Vertex(Vector3 at) => Rlgl.Vertex3f(at.X, at.Y + DiscLift, at.Z);
 
-    private static Color Colour((byte R, byte G, byte B) colour) => new(colour.R, colour.G, colour.B, (byte)255);
+    internal static Color Colour((byte R, byte G, byte B) colour) => new(colour.R, colour.G, colour.B, (byte)255);
 
     /// <summary>
     /// The time left of every effect that shows one, one small number per line above the head, the first effect on

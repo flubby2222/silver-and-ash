@@ -312,6 +312,21 @@ public sealed class PhotoStudio
         return world;
     }
 
+    /// <summary>
+    /// The bare hall of <see cref="Arena"/> with five figures of <paramref name="figure"/> side by side, one cell (2 m) apart,
+    /// <paramref name="metres"/> in front of the player, who looks at the middle one - to compare five statuses at once
+    /// (issue #890: frost, sparks, flames, mark and leech at 8 m). The first figure of the world (smaller x) stands on the
+    /// player's right.
+    /// </summary>
+    public GameWorld ArenaFive(char figure, int metres)
+    {
+        var level = LevelParser.Parse(HallText(metres, x => Math.Abs(x - (HallWidth / 2)) <= 2 ? figure : null));
+        var world = new GameWorld(level, Seed, Balance) { Surfaces = SurfaceVariants.Plain };
+        var middles = world.Targets.Select(target => Middle(target.Body)).ToList();
+        Face(world.Player, (middles[0] + middles[^1]) / 2f);
+        return world;
+    }
+
     /// <summary>The studio's balancing with every ghoul the stronger variant (issue #851), wherever it stands.</summary>
     public Balance WithStrongGhouls(float chance = 1f)
     {

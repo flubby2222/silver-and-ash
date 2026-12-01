@@ -181,6 +181,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private readonly float[] _degrees = new float[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _turns = new Matrix4x4[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[GhoulPose.Parts.Count];
+    private readonly Matrix4x4[] _shifted = new Matrix4x4[GhoulPose.Parts.Count];
 
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
@@ -227,6 +228,9 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var (colour, amount) = state.Flash > 0f
             ? (state.FlashColor, state.Flash)
             : StatusView.Tint(StatusLooks.TintOf(ghoul));
+        // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
+        StatusOutlineView.Draw(
+            shader, StatusLooks.OutlineOf(ghoul), ghoul.ShownPosition + new Vector3(0f, ghoul.Body.Height / 2f, 0f), _frames, _shifted, shifted => model.Draw(shifted));
         if (amount > 0f)
         {
             shader.SetFlash(colour, amount);

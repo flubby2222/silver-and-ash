@@ -61,7 +61,7 @@ ghoul-strong-4m | ticks 1 menu None ----- | The stronger ghoul (right) next to a
 ghoul-strong-10m | ticks 1 menu None ----- | The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)
 ghoul-strong-windup | ticks 600 menu None ----S | The stronger ghoul drawing back for a blow, halfway through, 4 m away (issue #851).
 ghoul-strong-strike | ticks 900 menu None ----S | The stronger ghoul in the tick its blow lands, 4 m away (issue #851).
-ghoul-marked-4m | ticks 1 menu None ----- | A marked ghoul 4 m away, just marked: the shimmer round it, its time left above its head (issue #506).
+ghoul-marked-4m | ticks 1 menu None ----- | A marked ghoul 4 m away, just marked: the ring of bone-white stripes round it, its time left above its head (issues #506, #890).
 ghoul-marked-late | ticks 600 menu None ----S | A marked ghoul coming closer, 0.4 s of its mark left (issue #506).
 ghoul-burning-4m | ticks 1 menu None ----- | A ghoul 4 m away, just set alight by a Cleansing Flame: sixteen small brass flames on its head, shoulders, arms and hands, its body tinted brass, its time left above its head (issues #507, #889).
 ghoul-burning-8m | ticks 1 menu None ----- | A burning ghoul 8 m away: do the flames still tell at this distance? (issue #889)
@@ -80,10 +80,20 @@ ghouls-chilled-stunned | ticks 1 menu None ----- | Two ghouls side by side 6 m a
 ghouls-chilled-stunned-4m | ticks 1 menu None ----- | Two ghouls side by side 4 m away, the left one just stunned, the right one just chilled: sparks above the head next to frost on the body (issue #778).
 ghouls-chilled-stunned-10m | ticks 1 menu None ----- | The same two ghouls 10 m away: frost and sparks still told apart by shape? (issue #778)
 ghouls-burning-stunned-4m | ticks 1 menu None ----- | Two ghouls side by side 4 m away, the left one just stunned, the right one just set alight: the sparks next to the burning shimmer (issue #778).
-ghouls-marked-stunned-4m | ticks 1 menu None ----- | Two ghouls side by side 4 m away, the left one just stunned, the right one just marked: the sparks next to the violet shimmer (issue #778).
+ghouls-marked-stunned-4m | ticks 1 menu None ----- | Two ghouls side by side 4 m away, the left one just stunned, the right one just marked: the sparks next to the ring of the mark (issues #778, #890).
 ghoul-chilled-and-stunned-4m | ticks 1 menu None ----- | A ghoul 4 m away, chilled and stunned at once: frost on the body and sparks above the head, both timers (issue #778).
 ghouls-chilled-burning | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled, the other just set alight: frost next to the burning shimmer (issue #775).
-ghouls-chilled-marked | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled, the other just marked: frost next to the violet shimmer (issue #775).
+ghouls-chilled-marked | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled, the other just marked: frost next to the ring of the mark (issues #775, #890).
+ghoul-marked-8m | ticks 1 menu None ----- | A marked ghoul 8 m away: the ring of bone-white stripes with its dark contour (issue #890).
+ghoul-leech-4m | ticks 1 menu None ----- | A ghoul 4 m away with a Leech on it: a violet tint, a dotted ring, streaks down the body, a broken thread with beads and drops (issue #890).
+ghoul-leech-8m | ticks 1 menu None ----- | A ghoul with a Leech 8 m away (issue #890).
+ghoul-mark-ended | ticks 900 menu None ----S | The same marked ghoul the tick its mark has run out: no ring left (issue #890).
+bat-marked-4m | ticks 1 menu None ----- | A marked bat 4 m away in the air: the ring round the wings and body (issue #890).
+bat-leech-4m | ticks 1 menu None ----- | A bat with a Leech on it 4 m away (issue #890).
+gorm-marked | ticks 1 menu None ----- | A marked Gorm 8 m away in a hall as high as his boss room: the ring round the whole figure (issue #890).
+gorm-leech | ticks 1 menu None ----- | Gorm with a Leech on him 8 m away in a hall as high as his boss room (issue #890).
+ghouls-five-effects-8m | ticks 1 menu None ----- | Five ghouls side by side 8 m away, from the player's right to left: chilled, stunned, set alight, marked, with a Leech - frost, sparks, flames, ring and violet told apart at a distance, and no red among them (issue #890).
+ghouls-five-effects-4m | ticks 1 menu None ----- | The same five ghouls 4 m away (issue #890).
 pistol-recoil | ticks 2 menu None ---I- | The pistol right after a shot: kicked up, hammer down, muzzle flash (issue #249).
 pistol-recoil-consecrated | ticks 2 menu None ---I- | The pistol right after a consecrated shot: the muzzle flash in its pale cold colours (issue #853).
 bullet-impact-wall | ticks 2 menu None ---I- | A pistol shot into the wall 3 m away, 2 ticks later: the spark of the impact still shows (issue #609).

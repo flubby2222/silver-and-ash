@@ -225,6 +225,20 @@ public static class MotionScenes
                 world.ApplyStatus(world.Gorm!, StatusKind.CleansingFlame, world.Player);
                 return new PhotoSetup(world) { Ticks = SimulationClock.SecondsToTicks(studio.Balance.StatusEffects.CleansingFlame.Seconds) + 3 };
             }),
+        new("ghoul-marked-3s", "A ghoul 8 m away marked, the whole mark and three ticks after: the stripes of the ring wander round the figure, and with the last tick the ring is gone (issue #890).",
+            studio =>
+            {
+                var world = studio.Arena('G', 8);
+                world.ApplyStatus(world.Ghouls[0], StatusKind.Marked, world.Player);
+                return new PhotoSetup(world) { Ticks = world.Ghouls[0].Status.Get(StatusKind.Marked)!.Value.TicksLeft + 3 };
+            }),
+        new("ghoul-leech-1s", "A ghoul 4 m away with a Leech on it for the whole of its time (1.5 s) and three ticks after: the beads run down the thread, the drops fall, and with the last tick the tint and the ring are gone (issue #890).",
+            studio =>
+            {
+                var world = studio.Arena('G', 4);
+                world.Ghouls[0].Status.Apply(StatusKind.Leech, PhotoScenes.LeechPhotoTicks, world.Player.Id);
+                return new PhotoSetup(world) { Ticks = PhotoScenes.LeechPhotoTicks + 3 };
+            }),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>

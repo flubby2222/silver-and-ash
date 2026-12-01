@@ -20,6 +20,12 @@ public static class EffectColours
     /// </summary>
     public const string Ashlar = "Werkstein";
 
+    /// <summary>The ramp of bone: the white of the mark of Marked (issue #890, steps 6 and 7).</summary>
+    public const string Bone = "Haut/Knochen";
+
+    /// <summary>The ramp of violet (issue #890; a provisional row of the main palette): Leech on an enemy.</summary>
+    public const string Violet = "Violett";
+
     /// <summary>The cold blue-grey of cloth; its lightest step is the frost of Grave Chill (issue #508).</summary>
     public const string Cloth = "Stoff";
 

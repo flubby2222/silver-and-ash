@@ -307,6 +307,11 @@ public static class FlameLook
 
 /// <summary>
 /// One box of the flame display (issue #889): its middle, the level direction its long side points along (at right angles
-/// to the eye), that length, its height and depth (<paramref name="Texel"/>) and its colour.
+/// to the eye), that length, its height and depth (<paramref name="Texel"/>; the height alone as <paramref name="Height"/> if given) and its colour.
 /// </summary>
-public readonly record struct FlameBox(Vector3 Centre, Vector3 Across, float Length, float Texel, (byte R, byte G, byte B) Colour);
+public readonly record struct FlameBox(
+    Vector3 Centre, Vector3 Across, float Length, float Texel, (byte R, byte G, byte B) Colour, float? Height = null)
+{
+    /// <summary>The height of the box (issue #890: a streak of Leech is taller than it is deep); <see cref="Texel"/> unless given.</summary>
+    public float HeightOrTexel => Height ?? Texel;
+}
