@@ -2,7 +2,18 @@
 
 Alles am 2026-12-01 per Synthese-Skript erzeugt (Python-Standardbibliothek und `ffmpeg`), nichts heruntergeladen, keine Aufnahmen. Probestücke außerhalb des Spiels; nichts unter `assets/` oder `src/` geändert.
 
-## Runde 2 (aktuell)
+## Runde 3 (aktuell)
+
+| Datei | Skript | Datum |
+|---|---|---|
+| `kampf-r3-a.ogg` (Loop, 32 s, 120 BPM) | `bauen_r3.py --aus .` | 2026-12-01 |
+| `stems/kampf-r3-a-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r3.py --aus .` | 2026-12-01 |
+| `messwerte.md` (Zahlen, keine fremden Klänge) | `messlib.py`, `messen_vorlagen.py`, `messen_hoehen.py`, `messen_vorher_nachher.py`, `messen.py` | 2026-12-01 |
+
+Die Messvorlagen (fremde Sample-Pakete) wurden nur gelesen; nichts daraus liegt im Repository, nur gemessene Zahlen.
+
+## Runde 2 (abgelehnt, in `runde2/`)
+
 
 | Datei | Skript | Datum |
 |---|---|---|
@@ -32,6 +43,7 @@ Alles am 2026-12-01 per Synthese-Skript erzeugt (Python-Standardbibliothek und `
 Nachbauen (Musik je Stück einige Minuten; Zwischenspeicher über die Umgebungsvariable `SILVERASH_MUSIK_CACHE` auf einen eigenen Ordner):
 
 ```
+python design/proben/audio/soundtrack-beat-907/bauen_r3.py --aus <ordner>
 python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-a100
 python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-a116
 python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-c2

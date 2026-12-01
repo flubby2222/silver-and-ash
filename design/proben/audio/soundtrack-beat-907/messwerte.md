@@ -1,83 +1,109 @@
-# Messwerte und Aufbau – Hörprobe Soundtrack mit Beat (Issue #907), Runde 2
+# Messwerte Runde 3 – `kampf-r3-a` (Issue #907)
 
-Stand 2026-12-01. Alles per Synthese-Skript (Python-Standardbibliothek, `ffmpeg`), nichts heruntergeladen. Ich kann nicht hören: Dieses Blatt beschreibt, was gebaut und gemessen wurde. Wie es klingt, entscheidet der Mensch. Gemessene Werte stehen in `tabelle.md` (alle Dateien) und in den `aufbau-*.md` (Form, Schichtpegel, Naht der WAV). Runde 1 liegt unverändert in `runde1/` (Fassung b ist abgelehnt und entfernt, der Übergangs-Demo-Entwurf entfällt).
+Ein Stück, eine Schleife, 120 BPM, 16 Takte = 32,0 s, e-Moll, Schluss auf der Dominante H. Nichts davon ist gehört; alles hier sind Messungen und Aufbau.
 
-## Abweichung von der Audio Bible
+**Tempo:** 120 BPM, weil es zwischen dem zu langsamen Marsch der Runde 1 (84) und dem zu hektischen Bruchschlag (140) liegt und ein Takt genau 2,0 s dauert (die Schleife schließt damit auf ganzen Sekunden).
 
-Die Bible sagt "Keine komponierte Musik in 1.0". Diese Probe weicht davon ab, weil der Mensch den Beat und nun auch Melodien ausdrücklich wünscht. Sie bleibt ein Probestück außerhalb des Spiels; die Bible ändert erst die Leitung nach dem Urteil. Zusätzlich weicht Runde 2 bewusst von "nichts Helles" ab: Hohe Töne (Harfe, Glas, hohe Stimme) sind verlangt; die Anteile über 3 kHz liegen laut Messung bei rund -18 bis -20 dB gegen das Gesamtsignal in den Stücken. Die PS1-Kette (22,05 kHz, ADPCM) und Moll (e-Moll, Katakomben-Akkorde) bleiben.
+## Datei, Pegel, Naht
 
-## Was sich gegenüber Runde 1 ändert
-
-- Fassung b ist verworfen und gelöscht (HERKUNFT.md: abgelehnt).
-- Kampf a neu gesetzt in zwei Tempi (100 und 116 BPM statt 84), nicht nur beschleunigt: eigene Taktzahl, eigene Melodie.
-- Kampf c2 hat einen neuen Anfang und ein Zusammenspiel von Schlagwerk und Melodie; Beat 2 dB leiser gegen c (Schlagwerk-Faktor -7 dB statt -5 dB).
-- Neue Töne: mehrstimmig, echte Melodie mit Frage- und Antwort-Takt, Akkordwechsel (Em, C, Am, Hm), Gegenstimme, hohe Lagen, vier Instrumente (Stimme, Harfe, Orgel, Glas).
-- Ruhig und Kampf sind getrennte Stücke; es gibt kein durchlaufendes Bett und keinen Übergang.
-- Solo-Stellen in jedem Stück (Tabelle unten).
-- Jingles: zwei neue Reihen mit gesetzten Tönen, ohne Gleiten.
-
-Was am alten Anfang von c vermutlich befremdete (Annahme aus dem Aufbau, kein Höreindruck): Er begann nur mit einer einzelnen Bassdrum, dann spärliche Teile, der Chor stieg an der Schleifennaht aus der Stille an, und die Trommel lag über einem schon liegenden Bett, ohne sich auf die Töne zu beziehen. Neu: Takt 1 beginnt sofort mit Melodie-Ruf, Bassdrum, Bass und einem schon tragenden Chor; im letzten Takt steht ein Tom-Wirbel, der in Takt 1 führt.
-
-Zusammenspiel in c2 (so gebaut): Bassdrum-Schläge und Melodie-Einsätze liegen auf denselben Schritten (Schritte 0, 3, 6 im Ruf-Takt); die Gegenstimme (Harfe) füllt die Lücken der Melodie; in den Solo-Stellen sinkt das Schlagwerk auf Puls oder dünn und lässt Raum; vor jedem Wechsel steht ein Wirbel mit Toms in Stimmung h2, a2, g2, e2; der Bass folgt der Bassdrum auf dem Akkord-Grundton.
-
-## Aufbau der Stücke (Schleifen, Stereo, 4/4, 22,05 kHz, PS1-Kette)
-
-| Stück | Datei | BPM | Takte | Länge | Schlagwerk-Faktor |
-|---|---|---|---|---|---|
-| Kampf a100 "schwerer-marsch" | `kampf-a100-schwerer-marsch-100bpm.ogg` | 100 | 24 | 57,6 s | -5 dB |
-| Kampf a116 "schwerer-marsch" | `kampf-a116-schwerer-marsch-116bpm.ogg` | 116 | 24 | 49,7 s | -5 dB |
-| Kampf c2 "gebrochener-schlag-2" | `kampf-c2-gebrochener-schlag-2-140bpm.ogg` | 140 | 32 | 54,9 s | -7 dB |
-| Ruhig c "ruhiges-stueck" | `ruhig-c-ruhiges-stueck-70bpm.ogg` | 70 | 16 | 54,9 s | nur Herzpuls |
-
-## Solo-Stellen je Stück (Zeitpositionen aus dem Bauplan, ab Schleifenanfang)
-
-Außerhalb der Solo-Stellen führt die Stimme (Chor-Melodie); in den Solo-Stellen führt ein Instrument, der Rest begleitet leise (Bett auf den angegebenen Faktor, Schlagwerk dünn oder nur Puls).
-
-| Stück | Solo | Zeit | Takte | Instrument | Begleitung |
-|---|---|---|---|---|---|
-| a100 | 1 | 9,6-19,2 s | 5-8 | Orgel | Puls, Bett 0,45 |
-| a100 | 2 | 28,8-38,4 s | 13-16 | Harfe | dünn, Bett 0,50 |
-| a100 | 3 | 38,4-48,0 s | 17-20 | Stimme (allein vorn) | dünn, Bett 0,60 |
-| a116 | 1 | 8,3-16,6 s | 5-8 | Orgel | Puls, Bett 0,45 |
-| a116 | 2 | 24,8-33,1 s | 13-16 | Harfe | dünn, Bett 0,50 |
-| a116 | 3 | 33,1-41,4 s | 17-20 | Stimme (allein vorn) | dünn, Bett 0,60 |
-| c2 | 1 | 10,3-17,1 s | 7-10 | Harfe | dünn, Bett 0,50 |
-| c2 | 2 | 27,4-34,3 s | 17-20 | Glas | Puls, Bett 0,50 |
-| c2 | 3 | 41,1-48,0 s | 25-28 | Orgel | Puls, Bett 0,45 |
-| ruhig | 1 | 13,7-27,4 s | 5-8 | Orgel | Herzpuls, Bett 0,70 |
-| ruhig | 2 | 27,4-41,1 s | 9-12 | Harfe | Herzpuls, Bett 0,70 |
-| ruhig | 3 | 41,1-48,0 s | 13-14 | Glas | Herzpuls, Bett 0,70 |
-
-Die übrigen Strecken sind Tutti (volles Schlagwerk) oder "tutti_hoch" (Tutti mit zusätzlichen Glas-Akzenten in der Höhe). In den Soli liegt die Orgel eine Oktave unter der Chor-Melodie, Harfe und Glas eine Oktave darüber.
-
-## Pegelprüfung vor dem Bau (gemessen)
-
-Die erste Fassung hatte die Melodie rund 12 dB (RMS) unter dem Chor-Bett (Bett -7,8 dBFS, Stimme -19,7 dBFS). Die Melodie-Schichten wurden deshalb um 9 dB angehoben (Stimme +6, Harfe +3, Glas +2, Orgel +3 dB). RMS der Schichten vor der PS1-Kette in der gebauten Fassung (dBFS):
-
-| Stück | Bett | Stimme | Harfe | Glas | Orgel | Bass | Schlagwerk |
+| Datei | Länge | Spitze | Mittel (RMS) | Lautheit | < 300 Hz | 300–3000 Hz | > 3000 Hz |
 |---|---|---|---|---|---|---|---|
-| a100 | -8,5 | -10,0 | -14,8 | -16,7 | -18,7 | -17,9 | -18,6 |
-| a116 | -8,3 | -9,3 | -12,5 | -16,1 | -18,2 | -17,2 | -18,7 |
-| c2 | -7,8 | -10,7 | -14,2 | -18,7 | -20,2 | -17,4 | -21,4 |
-| ruhig | -7,9 | -10,4 | -14,3 | -19,2 | -13,7 | -15,1 | – |
+| `kampf-r3-a.ogg` | 32,00 s | -6,3 dBFS | -24,0 dBFS | -23,4 LUFS | -1 dB | -10 dB | -24 dB |
 
-Beat-Pegel: In a ist das Schlagwerk gegen das Bett um 10 dB (RMS) leiser, in c2 um 13,6 dB (a100 -18,6 gegen -8,5; c2 -21,4 gegen -7,8). Das liegt auch an den dünnen und Puls-Stellen. Gegen Runde-1-c ist der Faktor 2 dB niedriger.
+Spektrogramm: `spektrogramme/kampf-r3-a.png`, Stems: `stems/spektrogramme/`.
 
-## Naht und Gesamtpegel (gemessen, siehe `tabelle.md` und `aufbau-*.md`)
+**Naht:** Sprung 0,00031 gegen 0,03641 (99,9-%-Nachbarn); Datei zweimal hintereinander gespielt: 0,00095 gegen 0,03958, beide ok. Pegel an der Naht -0,8 dB gegen den Mittelwert. (Die interne Prüfung der WAV vor dem OGG-Schnitt: 0,00007 / 0,00065, ok.)
+Ausnahme: der Stem `kampf-r3-a-bett.ogg` liegt knapp über der Grenze (0,00244 gegen 0,00238, doubled 0,00140 gegen 0,00226); das ist ein einzelner Chor-Stem, im Gesamtstück ist die Naht ok.
 
-- Mittel aller Stücke -24,0 dBFS (ruhig -26,0), Spitze höchstens -6,4 dBFS (a100), -8,2 (a116), -7,1 (c2), -10,4 (ruhig).
-- Naht auf der WAV (Sprung zwischen letztem und erstem Abtastwert gegen den 99,9-Prozent-Nachbarsprung): alle vier unter der Grenze, siehe `aufbau-*.md`. Die Naht der OGG (Vorbis-Frames) ist in `tabelle.md` ebenfalls unter der Grenze.
-- Ende der Stücke ist Schleife und fällt nicht leise ab (Spalte "Ende" in der Tabelle).
+## Pegel je Schicht (Stems, im Endpegel des Stückes)
 
-## Jingles (mono, 22,05 kHz, gesetzte Töne, ohne Gleiten)
+| Schicht | RMS | Spitze |
+|---|---|---|
+| Chorbett (Chor, Glocke, Hall) | -29,4 dBFS | -15,9 dBFS |
+| Schlagwerk (Bassdrum, Pauken, Snare, Hi-Hat) | -31,6 dBFS | -14,5 dBFS |
+| Bass (ohne Hall) | -27,3 dBFS | -15,7 dBFS |
+| Motiv (Hochstimme, nach der PS1-Kette) | -33,9 dBFS | -15,6 dBFS |
 
-Länge 1,0 / 1,3 / 1,7 / 2,0 s, Mittel -27,0 / -25,5 / -24,0 / -22,5 dBFS, Spitze höchstens -2 dBFS, Ausklang 0,35 s. Töne aus e-Moll. Stimmenzahl und höchster Ton steigen mit der Stufe.
+Schlagwerk gegenüber Runde 1 c: Mischpegel -2,8 dB (Runde 1 c: -5 dB), dafür deutlich kürzere Klänge (Bassdrum fällt auf -40 dB nach 338 ms statt 1174 ms), also im Mittel leiser; Rohmischung der Schicht RMS -22,9 dBFS, Spitze -6,0 dBFS. Ob das die gewünschte „etwas leiser“-Stufe trifft, ist nicht gemessen gegen Runde 1 c im fertigen Stück, sondern nur geschätzt (Hörurteil nötig).
 
-| Reihe | Worn | Forged | Royal | Vampiric |
+## 1. Warum klangen die Höhen der Runde 2 schräg
+
+Hochton nach Hochton gemessen (`messen_hoehen.py`, ein Einzelton, Hann-Spektrum 16384 Punkte, Abweichung der Teiltöne von ganzzahligen Vielfachen des Grundtons in Cent).
+
+| Ton | Grundton Hz | Teiltöne: Hz (Vielfaches k, Abweichung Cent, Pegel dB) |
+|---|---|---|
+| Runde 2 Glas E6 | 1318,5 | 1319 (k=1, 0, 0); 1560 (k=1, **+291**, -7); 1986 (k=2, **-491**, -8); 2637 (k=2, 0, -7); 3315 (k=3, **-306**, -13); 3510 (k=3, **-207**, -13); 3970 (k=3, +6, -16); 5493 (k=4, +70, -23) |
+| Runde 2 Harfe G6 (FM 1:2) | 1568,0 | 1568 (0, 0); 4704 (k=3, 0, -12); 7840 (k=5, 0, -30) |
+| Runde 2 Harfe E6 (FM 1:2) | 1318,5 | 1318 (0, 0); 3956 (k=3, 0, -14); 6593 (k=5, 0, -31) |
+| Runde 2 Stimme H5 (±6 Cent, Vibrato) | 987,8 | 991 (+6); 1968 (k=2, -7, -13); 1981 (k=2, +5, -14); 2948 (k=3, -9); 2965 (+1); 2979 (+9, -16); 3932 (k=4, -9); 3943 (-4); 3955 (+2); 3970 (+8, -22) |
+| Runde 3 Hochstimme E5 | 659,3 | 659 (0, 0); 1318 (k=2, 0, -8); 1978 (k=3, 0, -14); 2637 (k=4, 0, -22); 3296 (k=5, 0, -33); 3956 (k=6, 0, -35) … bis k=9, alle 0 Cent |
+| Runde 3 Hochstimme B5 | 987,8 | 988 (0, 0); 1976 (k=2, 0, -8); 2963 (k=3, 0, -14); 3951 (k=4, 0, -22); 4939 (k=5, 0, -33) … bis k=9, alle 0 Cent |
+
+| Ton | Energie außerhalb der harmonischen Linien (>50 Cent daneben) | > 11,025 kHz | > 16 kHz | stärkste unharmonische Spitzen |
 |---|---|---|---|---|
-| c "glas-und-harfe" | ein Glas-Ton E4 | Glas E4 und H4, Harfe H5 | Glas E4 H4 E5 aufwärts, Orgel E3+H3, Harfe G5 und H5 | Orgel E2 E3 H3, Glas E4 G4 H4 E5, Stimme H5, Glas E6, Harfe G6 und E6 (11 Töne, höchster G6) |
-| d "stimmen-und-orgel" | eine Stimme H4 | Stimmen E4+H4, Harfe E5 | Stimmen E4 H4 G5, Harfe H5 und E6 | Orgel E2+E3, Stimmen E4 G4 H4 D5, Stimme H5, Glas E6, Harfe D6 und E6 |
+| Runde 2 Glas E6 | **-4,0 dB** (40 % der Energie) | -120 | -120 | 1560 Hz -7 dB, 1986 Hz -8 dB |
+| dasselbe nach PS1-Kette | -4,0 dB | -52,4 dB | -57,1 dB | gleich |
+| Runde 2 Harfe G6 | -77,6 dB | -69,7 | -92,2 | – |
+| dasselbe nach PS1-Kette | -35,4 dB | -49,3 | -53,0 | – |
+| Runde 2 Harfe E6 | -79,4 | -69,7 | -112,8 | – |
+| dasselbe nach PS1-Kette | -36,5 | -52,9 | -58,3 | – |
+| Runde 2 Stimme H5 | -65,8 | -120 | -120 | – |
+| dasselbe nach PS1-Kette | **-31,7** | -45,9 | -51,4 | – |
+| Runde 3 Hochstimme E5 | -66,2 | -120 | -120 | – |
+| dasselbe nach PS1-Kette | -42,1 | -60,1 | -68,0 | – |
+| Runde 3 Hochstimme B5 | -74,4 | -120 | -120 | – |
+| dasselbe nach PS1-Kette | -36,0 | -52,5 | -62,7 | – |
 
-## Empfehlung (Vorhersage nach den bisherigen Urteilen, kein Hörurteil)
+Befund:
 
-Kampf: c2, weil der Mensch c als nächstliegend nannte und in c2 genau seine Punkte (Anfang, Zusammenspiel) neu gebaut sind; a116 als Alternative, wenn a nur zu langsam war. Jingles: Reihe c, weil sie den Stufenunterschied über Länge, Stimmenzahl und Höhe am deutlichsten staffelt (Worn 1 Ton, Vampiric 11 Töne bis G6).
+- **Glas** (Glocken-Baustein `K.bell`): Teiltöne um -491, +291, -306 und -207 Cent neben den Vielfachen, ein Gutteil der Energie liegt auf unharmonischen Linien. Das ist ein Glocken-Spektrum, kein Ton mit klarer Tonhöhe: in der hohen Lage klingt es daneben.
+- **Stimme** (Runde 2): Je Teilton ein Paar mit ±6 Cent Verstimmung plus Vibrato; bei 3.–5. Teilton schweben die Paare mit etwa 20–34 Hz, das ist der Rauheits-Bereich.
+- **Harfe** (FM 1:2): selbst harmonisch (0 Cent), aber nach der Kette gilt dasselbe wie unten.
+- **PS1-Kette (22,05 kHz, 4-Bit-ADPCM, Gauss)**: legt auf jeden Ton ein unharmonisches Rauschen. Außerhalb der Linien steigt die Energie je Ton um 31–43 dB (z. B. Stimme H5: -65,8 auf -31,7 dB), über 11 kHz um 20–45 dB. Bei der neuen Hochstimme ist es mit -36 bis -42 dB niedriger, aber vorhanden.
+- **Zwei hohe Töne gleichzeitig**: Große Sekunde (MIDI 83/85: 121 Hz Abstand bei 161 Hz kritischer Bandbreite) liegt im Rauheitsbereich, ebenso 88/90 und 76/78. Die kleine Terz 83/86 (187 Hz) und 88/91 (249 Hz) liegt darüber; bei E5/G5 (125 Hz gegen 129 Hz Band) ist sie knapp darunter. Das Motiv ist deshalb einstimmig geführt; nie zwei Hochtöne gleichzeitig.
+
+**Entscheidung:** Die Hochstimme (Motiv) wird **nach** der PS1-Kette zugemischt (`MOTIV_NACH_KETTE = True`), die Kette selbst bleibt unverändert für Chor, Glocke, Bass und Schlagwerk. Gemessen: Rauschen außerhalb der Linien -66,2 dB (E5) beziehungsweise -74,4 dB (B5) statt -42,1 und -36,0 dB nach der Kette. Die Stimme ist rein additiv aus ganzzahligen Teiltönen 1 bis 9 (Pegel 0, -8, -14, -22, -33 … dB, gemessen bei 0 Cent Abweichung), ohne Vibrato, Verstimmung oder Gleiten, in gleichstufiger Stimmung.
+
+## 2. Messvorlagen (nur Zahlen, nur gelesen)
+
+Zehn Dateien aus zwei Sample-Paketen, mit eigenem Python-Skript (`python -I messen_vorlagen.py`) nur lesend gemessen; nichts kopiert, nichts abgespielt, nichts im Repository. Die Hüllkurve nutzt 10-ms-RMS-Fenster (2 ms Raster), Anstieg von -20 dB bis zur Spitze, Abfall von der Spitze bis -20 / -40 dB; Teiltöne aus dem Spektrum 40 ms nach der Spitze (Körper); Schwerpunkt/Anteil > 3 kHz für Anschlag (2048 Punkte ab 2 ms vor der Spitze) und Körper. Gewählt wurden Rahmentrommeln und Conga (für Pauken), Bass, Glocke, Tasten, Pads (für Chor/Bett und Hochstimme); die beiden 808-Stücke (Bassdrum, Snare) nur als Zahlenvergleich für Anschlag und Abfall, im Klang nicht übernommen (kein Trap- oder Hip-Hop-Klang).
+
+| Datei | Dauer s | Spitze dBFS | Anstieg ms | Abfall -20 dB ms | Abfall -40 dB ms | Grundton Hz | Teiltöne (Hz, Verhältnis, dB) | Schwerpunkt Hz Anschlag / Körper | Anteil > 3 kHz Anschlag / Körper |
+|---|---|---|---|---|---|---|---|---|---|
+| Frame Drum Large 1 | 4,50 | -1,2 | 2 | 94 | 2814 | 52,1 | 52 (x1,00, 0 dB); 95 (x1,82, -6); 143 (x2,75, -4); 190 (x3,66, -12); 295 (x5,67, -23); 343 (x6,59, -25) | 95 / 92 | 0 % / 0 % |
+| Frame Drum Medium 1 | 2,93 | -1,4 | 2 | 170 | 920 | 92,8 | 93 (x1,00); 164 (x1,77, -21); 281 (x3,03, -27); 385 (x4,15, -30); 398 (x4,29, -23); 572 (x6,17, -30) | 139 / 99 | 0 % / 0 % |
+| Conga 1 | 0,80 | -3,1 | 2 | 222 | 460 | 59,6 | 60 (x1,00, -6); 144 (x2,42, 0); 221 (x3,70, -11); 233 (x3,91, -15); 306 (x5,13, -18); 322 (x5,40, -19) | 171 / 140 | 0 % / 0 % |
+| 808 Mob Kick 1 F# | 0,29 | -1,0 | 6 | 118 | 162 | 36,2 | 36 (x1,00); 67 (x1,86, -28); 122 (x3,36, -23); 147 (x4,05, -33); 174 (x4,80, -38) | 91 / 38 | 0 % / 0 % |
+| 808 Mob Snare 1 D# | 0,43 | -1,5 | 0 | 46 | 52 | 48,8 | 49 (x1,00); 61 (x1,25, -2); 79 (x1,62, -5); 89 (x1,83, -5); 110 (x2,26, -5); 131 (x2,69, -6) | 2504 / 2445 | 32 % / 31 % |
+| Apex BASS Deep C | 1,06 | -4,5 | 110 | 440 | 714 | 65,5 | 33 (x0,50, -13); 65 (x1,00, -9); 98 (x1,50, 0); 131 (x1,99, -16); 226 (x3,46, -25); 261 (x3,98, -26) | 100 / 94 | 0 % / 0 % |
+| Apex BELL Glock C | 6,36 | -3,2 | 10 | 526 | 3144 | 527,1 | 499 (x0,95, -20); 527 (x1,00, 0); 542 (x1,03, -23); 555 (x1,05, -18); 1447 (x2,75, -12); 2830 (x5,37, -8) | 2031 / 1059 | 1 % / 0 % |
+| Apex KEYS Lullaby C | 3,14 | -5,1 | 28 | 596 | 1860 | 523,4 | 459 (x0,88, -28); 481 (x0,92, -20); 493 (x0,94, -18); 523 (x1,00, 0); 561 (x1,07, -31); 1565 (x2,99, -15) | 541 / 575 | 0 % / 0 % |
+| Apex PAD Dark Dreams C | 5,47 | -9,1 | 716 | 2530 | 3754 | 257,6 | 258 (x1,00); 518 (x2,01, -4); 774 (x3,01, -11); 786 (x3,05, -8); 995 (x3,86, -12); 1286 (x4,99, -13) | 598 / 600 | 0 % / 0 % |
+| Apex PAD Haunted C | 9,46 | -10,3 | 6628 | 2444 | 2758 | 259,8 | 260 (x1,00); 275 (x1,06, -19); 519 (x2,00, -2); 543 (x2,09, -14); 779 (x3,00, 0); 794 (x3,05, -4) | 679 / 570 | 0 % / 0 % |
+
+Was daraus für die eigenen Klänge folgt:
+
+- Die Rahmentrommel hat Teiltöne 1 : 1,82 : 2,75 : 3,66 : 5,67 (Pegel 0, -6, -4, -12, -23 dB) und einen Anstieg von 2 ms, das Pad-Material dagegen harmonische Vielfache (x2,00, x3,00). Pauken (`tom3`) bekamen deshalb diese Fell-Teiltöne und zwei Abfallstufen (Anschlag, Körper); die Vielfachen der Pads gelten für die Hochstimme (rein harmonisch, 1 bis 9).
+- Alle Trommeln haben praktisch nichts über 3 kHz im Körper (0 %), die Höhen kommen nur im Anschlag (Snare: 32 %). Daher: Klick tief gefiltert (Bassdrum: Rauschen unter 900 Hz, Pauke unter 1,2 kHz), Höhen der Snare in eigener Schicht mit eigenem, kürzerem Abfall.
+- Abfall der Bassdrum: Vorlage -20 dB nach 118 ms, -40 dB nach 162 ms; Runde-1-c-Bassdrum 624 / 1174 ms (zu lang, matschig im Bass), jetzt 146 / 338 ms.
+
+### Vorher / Nachher der eigenen Klänge (Runde 1 c gegen Runde 3, gleiche Messung, `messen_vorher_nachher.py`)
+
+| Klang | Runde | Dauer s | Spitze dBFS | Anstieg ms | Abfall -20 dB ms | Abfall -40 dB ms | Grundton Hz | Schwerpunkt Hz Anschlag / Körper | Anteil > 3 kHz Anschlag / Körper |
+|---|---|---|---|---|---|---|---|---|---|
+| Bassdrum | 1 c | 1,44 | 0,3 | 26 | 624 | 1174 | 52,3 | 89 / 52 | 0 % / 0 % |
+| Bassdrum | 3 | 0,90 | 1,1 | 10 | 146 | 338 | 41,9 | 59 / 42 | 0 % / 0 % |
+| Snare | 1 c | 0,50 | -0,2 | 2 | 310 | – | 210,0 | 467 / 663 | 4 % / 7 % |
+| Snare | 3 | 0,40 | -0,1 | 2 | 104 | 198 | 190,0 | 1757 / 3752 | 21 % / 52 % |
+| Geisterschlag | 1 c | 0,25 | -0,7 | 2 | 128 | 238 | 210,0 | 420 / 434 | 3 % / 4 % |
+| Geisterschlag | 3 | 0,20 | -0,2 | 0 | 58 | 108 | 190,1 | 1262 / 3298 | 15 % / 46 % |
+| Hi-Hat | 1 c | 0,10 | -5,3 | 0 | 44 | 84 | 9303 | 8378 / 8349 | 99 % / 99 % |
+| Hi-Hat | 3 | 0,10 | -5,3 | 0 | 44 | 84 | 9303 | gleicher Klang | – |
+| Pauke H1 (neu) | 3 | 0,80 | -2,0 | 0 | 100 | 296 | 61,8 | 100 / 74 | 0 % / 0 % |
+| Pauke E2 (neu) | 3 | 0,80 | -3,2 | 0 | 104 | 312 | 82,4 | 133 / 99 | 0 % / 0 % |
+
+Die Pauken haben die Fell-Teiltöne 62 / 112 / 170 / 226 Hz (x1,00 / 1,82 / 2,75 / 3,66; 0 / -10 / -11 / -25 dB). Die Snare trägt nach der Messung viel Höhe (52 % über 3 kHz im Körper, die 808-Snare der Vorlage 31 %): sie ist heller geworden als Runde 1 c, eine Stelle, die der Mensch beurteilen muss.
+
+## Abweichungen von der Audio Bible
+
+Keine bewussten; der Chor und die Kette sind unverändert aus Runde 1 c. Die Hochstimme läuft nach der Kette (siehe oben), das ist die einzige Abweichung im Signalweg.
