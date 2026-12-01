@@ -1,0 +1,183 @@
+using System.Globalization;
+using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// Pins down what <see cref="GameWorld.Tick"/> does, tick by tick (issue #486: splitting it into named phases must not
+/// change anything). A bot with a fixed seed plays in a hall with dummies, ghouls, bats and Gorm; after every tick the
+/// trace gets the state of the player, of every target and of everything lying or flying, together with the kinds of
+/// the events of that tick in their order. The test compares a checksum of the trace with the one written down below.
+/// <para>
+/// The other world tests check single rules; this one catches what they cannot see - two phases in a new order, a phase
+/// left out, a value read one phase too early. If a change to the world's behaviour (or to <see cref="Balance.Default"/>)
+/// is meant, the checksum changes with it: the pull request says so and puts in the new one (the test prints it). A pure
+/// refactoring never touches it.
+/// </para>
+/// <para>
+/// Numbers are written with four decimals and events only by their kind: the last bit of sine and cosine may differ
+/// between Windows and Linux (the CI) - a real change shows up far above that. The bot only looks up and down, so its
+/// walking directions stay exact.
+/// </para>
+/// </summary>
+public class WorldTickTraceTests
+{
+    // Checksum of the trace as GameWorld.Tick wrote it before the split into phases (issue #486, main at bf060b80).
+    private const string HallChecksum = "437F1DB7A2368CEA721DC41B3AF75D5B5D4BB1F20D86494C7240F739D269FDF0";
+
+    private const int Seed = 495;
+
+    [Fact]
+    public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()
+    {
+        var trace = BothRuns(Seed);
+
+        Assert.True(HallChecksum == Checksum(trace), $"The world trace changed - new checksum {Checksum(trace)}.");
+    }
+
+    [Fact]
+    public void The_same_seed_gives_the_same_trace_and_another_seed_another_one()
+    {
+        // The checksum above only means something if the run itself is repeatable - and if the bot really does
+        // different things for different seeds.
+        Assert.Equal(HallTrace(7, 600, cannotDie: true), HallTrace(7, 600, cannotDie: true));
+        Assert.NotEqual(HallTrace(7, 600, cannotDie: true), HallTrace(8, 600, cannotDie: true));
+    }
+
+    [Fact]
+    public void The_bot_reaches_the_phases_of_the_tick()
+    {
+        // A trace is only worth pinning down if the run reaches the phases in question: a chosen boon, the player's own
+        // events, blows and shots, every kind of enemy acting, the bats' bolts, deaths, dropped silver taken up and the
+        // lost run.
+        var trace = BothRuns(Seed);
+
+        foreach (var expected in new[]
+                 {
+                     nameof(BoonChosen), nameof(PlayerStepped), nameof(MeleeSwung), nameof(ShotFired),
+                     nameof(GhoulStruck), nameof(GormWindUp), nameof(BatSpat), nameof(ProjectileHitPlayer),
+                     nameof(GhoulDied), nameof(BatDied), nameof(SilverDropped), nameof(SilverTaken), nameof(RunLost),
+                 })
+        {
+            Assert.Contains(expected, trace, StringComparison.Ordinal);
+        }
+    }
+
+    // A long run in which the player cannot die (so the fights go on), then a short one that ends in their death.
+    private static string BothRuns(int seed) => HallTrace(seed, 3000, cannotDie: true) + HallTrace(seed, 600, cannotDie: false);
+
+    /// <summary>
+    /// A hall without rooms (every enemy awake from the start): the player in the middle, dummies, ghouls and bats
+    /// around, Gorm at the far end. The bot holds a random input for a random number of ticks.
+    /// </summary>
+    private static string HallTrace(int seed, int ticks, bool cannotDie)
+    {
+        string[] rows =
+        [
+            "####################",
+            "#..................#",
+            "#....G....T....G...#",
+            "#..................#",
+            "#...B....B....B....#",
+            "#..................#",
+            "#..D....G...G...D..#",
+            "#..................#",
+            "#........P.........#",
+            "#..................#",
+            "#...G..........B...#",
+            "#..................#",
+            "####################",
+        ];
+        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), seed, Balance.Default) { PlayersCannotDie = cannotDie };
+
+        // Two level ups wait from the start, so the bot has boons to choose (the kills alone come too late for that).
+        for (var levelUp = 0; levelUp < 2; levelUp++)
+        {
+            world.Player.AddExperience(world.Player.ExperienceToNextLevel - world.Player.Experience, new List<GameEvent>());
+        }
+
+        var random = new Random(seed);
+        var trace = new StringBuilder();
+        var input = PlayerInput.None;
+        var holdTicks = 0;
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            if (holdTicks-- <= 0)
+            {
+                input = RandomInput(random);
+                holdTicks = random.Next(2) == 0 ? random.Next(1, 6) : random.Next(1, 40);
+
+                // Now and then look up or down - only up and down, so the walking directions stay exact.
+                if (random.Next(5) == 0)
+                {
+                    world.Player.Look(PlayerInput.None with { Look = new Vector2(0f, random.Next(-200, 200)) });
+                }
+            }
+
+            // Buttons that only count for one tick: interaction, number keys and the choice of a boon.
+            var thisTick = holdTicks == 0 ? input : input with { Interact = false, SelectSlot = null, ChooseBoon = null };
+            world.Tick(thisTick);
+            Write(trace, tick, world);
+        }
+
+        return trace.ToString();
+    }
+
+    private static readonly Boon[] Boons = Enum.GetValues<Boon>();
+
+    private static PlayerInput RandomInput(Random random)
+    {
+        Vector2[] moves =
+        [
+            Vector2.Zero, new(0f, 1f), new(0f, -1f), new(1f, 0f), new(-1f, 0f), new(1f, 1f), new(-1f, 1f), new(0.5f, 1f),
+        ];
+        return PlayerInput.None with
+        {
+            Move = moves[random.Next(moves.Length)],
+            Jump = random.Next(4) == 0,
+            Dash = random.Next(8) == 0,
+            Melee = random.Next(3) == 0,
+            Shoot = random.Next(3) == 0,
+            Reload = random.Next(12) == 0,
+            Interact = random.Next(10) == 0,
+            ChooseBoon = random.Next(4) == 0 ? Boons[random.Next(Boons.Length)] : null,
+            SelectSlot = random.Next(15) == 0 ? random.Next(3) : null,
+        };
+    }
+
+    private static void Write(StringBuilder trace, int tick, GameWorld world)
+    {
+        var player = world.Player;
+        trace.Append(CultureInfo.InvariantCulture, $"{tick} pos={V(player.Position)} health={player.Health}")
+            .Append(CultureInfo.InvariantCulture, $" projectiles={world.Projectiles.Count} loot={world.Loot.Count}")
+            .Append(CultureInfo.InvariantCulture, $" pickups={world.Pickups.Count} drops={world.EquipmentDrops.Count}")
+            .Append(CultureInfo.InvariantCulture, $" won={world.IsWon} restart={world.ShouldRestart}");
+        foreach (var target in world.Targets)
+        {
+            trace.Append(CultureInfo.InvariantCulture, $" #{target.Id}={V(target.Body.Position)}/{target.IsHittable}");
+        }
+
+        foreach (var projectile in world.Projectiles)
+        {
+            trace.Append(' ').Append(V(projectile.Position));
+        }
+
+        foreach (var gameEvent in world.Events)
+        {
+            trace.Append(' ').Append(gameEvent.GetType().Name);
+        }
+
+        trace.Append('\n');
+    }
+
+    private static string F(float value) => value.ToString("F4", CultureInfo.InvariantCulture);
+
+    private static string V(Vector3 value) => $"({F(value.X)};{F(value.Y)};{F(value.Z)})";
+
+    private static string Checksum(string trace) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(trace)));
+}
