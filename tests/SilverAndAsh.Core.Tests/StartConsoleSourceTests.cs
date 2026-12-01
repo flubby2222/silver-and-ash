@@ -64,6 +64,59 @@ public class StartConsoleSourceTests
         Assert.Contains("StandardHandles.HasTarget(console.ToInt64())", Console, StringComparison.Ordinal);
     }
 
+    // Issue #899: the five outputs of Program.cs before RunGame. Each must be preceded directly by Attach(): the first
+    // test above only checks what follows an Attach, so taking an Attach away (the line then goes into the void) stayed green.
+    [Theory]
+    [InlineData("Console.Error.WriteLine($\"Could not create log file")]
+    [InlineData("foreach (var scene in PhotoScenes.All)")]
+    [InlineData("foreach (var scene in MotionScenes.All)")]
+    [InlineData("Console.Error.WriteLine(failure);")]
+    [InlineData("Console.Error.WriteLine(exception);")]
+    public void Every_output_of_the_start_is_directly_preceded_by_the_attach(string output)
+    {
+        var index = Program.IndexOf(output, StringComparison.Ordinal);
+
+        Assert.True(index >= 0, $"Program.cs changed its shape: '{output}' is gone, this test must follow it.");
+        Assert.EndsWith("ParentConsole.Attach();", Program[..index].TrimEnd(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_start_has_exactly_as_many_attaches_as_outputs_and_no_other_console_call_before_RunGame()
+    {
+        var runGame = Program.IndexOf("static void RunGame(", StringComparison.Ordinal);
+        var start = Program[..runGame];
+        var writes = System.Text.RegularExpressions.Regex.Matches(start, @"(?<![A-Za-z])Console\.(Error\.|Out\.)?\w+\(");
+        var attaches = System.Text.RegularExpressions.Regex.Matches(start, @"ParentConsole\.Attach\(\);");
+
+        // One Attach for each of the five writes (the two listings write inside a loop right after theirs).
+        Assert.Equal(5, attaches.Count);
+        Assert.Equal(5, writes.Count);
+    }
+
+    [Fact]
+    public void Nothing_touches_the_console_between_the_start_decision_and_RunGame()
+    {
+        // The old fault of #886: an Attach (and a Flush) on the way to RunGame hangs every normal start on the terminal.
+        var decision = Program.IndexOf("if (newWorld is not null && nextWorld is not null)", StringComparison.Ordinal);
+        var call = Program.IndexOf("RunGame(newWorld", StringComparison.Ordinal);
+
+        Assert.True(decision >= 0 && call > decision, "Program.cs changed its shape: this test must follow it.");
+        var between = Program[decision..call];
+        Assert.DoesNotContain("ParentConsole", between, StringComparison.Ordinal);
+        Assert.DoesNotContain("Console.", between, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_attach_points_only_the_missing_streams_at_the_console_and_gives_up_without_any()
+    {
+        // A redirected stream keeps its target: only the streams Missing() named get the console's handle.
+        Assert.Matches(@"foreach \(var which in missing\)\s*\{\s*SetStdHandle\(which, console\);\s*\}", Console);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(Console, @"SetStdHandle\(").Count); // the call and the import
+        Assert.DoesNotContain("StandardHandles.Output", Console, StringComparison.Ordinal);
+        Assert.DoesNotContain("StandardHandles.Error", Console, StringComparison.Ordinal);
+        Assert.Contains("missing.Count == 0 || !AttachConsole(", Console, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_game_stays_a_window_application_so_a_normal_start_opens_no_console_window()
     {
