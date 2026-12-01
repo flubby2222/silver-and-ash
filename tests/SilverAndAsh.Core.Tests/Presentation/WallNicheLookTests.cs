@@ -6,6 +6,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 public class WallNicheLookTests
 {
+    // The wall textures the models are built on: one per wall variant (A to D since issue #891).
+    private static readonly int WallVariants = SurfaceVariants.VariantsOf(SurfaceKind.Wall).Count;
+
     private const float Tolerance = 0.0001f;
 
     // A room of three by three cells under the corridor ceiling: every middle cell of a side has plain wall behind it
@@ -239,7 +242,7 @@ public class WallNicheLookTests
         var built = Lines(RepositoryFiles.Find("tools/models/wall_niche_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(3, built.Count);
+        Assert.Equal(WallVariants, built.Count);
         foreach (var line in built)
         {
             Assert.True(
@@ -340,7 +343,7 @@ public class WallNicheLookTests
         var built = Lines(RepositoryFiles.Find("tools/models/wall_niche_deep_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(3, built.Count);
+        Assert.Equal(WallVariants, built.Count);
         foreach (var line in built)
         {
             Assert.True(

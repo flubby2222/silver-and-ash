@@ -221,6 +221,45 @@ public sealed class PhotoStudio
         return world;
     }
 
+    /// <summary>
+    /// A bare hall of 7 by 9 cells whose surfaces all show <paramref name="look"/> (issue #891): the player stands near one
+    /// end and looks at the far wall (<paramref name="where"/> = Wall), at the floor in front of them or at the ceiling over
+    /// the middle of the hall - to see one texture the way the game draws it.
+    /// </summary>
+    public GameWorld TextureHall(RoomLook look, SurfaceKind where)
+    {
+        const int Width = 7;
+        const int Depth = 9;
+        var text = new StringBuilder();
+        for (var z = 0; z < Depth; z++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                text.Append(x == 0 || z == 0 || x == Width - 1 || z == Depth - 1 ? '#' : x == Width / 2 && z == 1 ? 'P' : '.');
+            }
+
+            text.Append((char)10);
+        }
+
+        var level = LevelParser.Parse(text.ToString());
+        var world = new GameWorld(level, Seed, Balance)
+        {
+            Surfaces = SurfaceVariants.Of(
+                [look],
+                (from x in Enumerable.Range(0, level.Width) from z in Enumerable.Range(0, level.Depth) select (x, z)).ToDictionary(cell => cell, _ => 0)),
+        };
+        var eye = world.Player.EyePosition;
+        var target = where switch
+        {
+            SurfaceKind.Wall => new Vector3(eye.X, eye.Y, (Depth - 1) * Level.CellSize),
+            SurfaceKind.Floor => new Vector3(eye.X, 0f, eye.Z + 3.5f),
+            SurfaceKind.Ceiling => new Vector3(eye.X, Cell.DefaultCeilingHeight, eye.Z + 3f),
+            _ => throw new ArgumentOutOfRangeException(nameof(where), where, null),
+        };
+        Face(world.Player, target);
+        return world;
+    }
+
     private GameWorld ArenaOf(string text, float ceiling, TextureVariant floor, Balance balance)
     {
         var level = LevelParser.Parse(text);

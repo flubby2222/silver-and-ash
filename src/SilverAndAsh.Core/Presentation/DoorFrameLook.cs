@@ -58,7 +58,7 @@ public static class DoorFrameLook
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "A cracked wall has no door frame.");
         }
 
-        if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C))
+        if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C or TextureVariant.D))
         {
             throw new ArgumentOutOfRangeException(nameof(variant), variant, null);
         }

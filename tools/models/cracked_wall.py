@@ -47,8 +47,8 @@ OUT_DIR = os.path.join(ROOT, "assets", "models")
 TEXTURES = os.path.join(ROOT, "assets", "textures")
 SOURCES = os.path.join(TOOLS, "cracked_wall_sources.sha256")
 TEX = 128
-WALL_FILES = {"a": "catacomb_wall.png", "b": "catacomb_wall_b.png", "c": "catacomb_wall_c.png"}
-SEEDS = {"a": 111, "b": 123, "c": 137}          # wie im Probestueck: Grundzahl der Variante + 100 fuer "deutlich"
+WALL_FILES = {"a": "catacomb_wall.png", "b": "catacomb_wall_b.png", "c": "catacomb_wall_c.png", "d": "catacomb_wall_d.png"}
+SEEDS = {"a": 111, "b": 123, "c": 137, "d": 149}         # wie im Probestueck: Grundzahl der Variante + 100 fuer "deutlich"
 
 # Pixel-Rechtecke (y von unten). "stone": ein Stueck Wand oben links, das nie gemalt wird (fuer Brocken).
 RECTS = {"panel": (0, 0, 128, 128), "stone": (4, 100, 28, 124)}

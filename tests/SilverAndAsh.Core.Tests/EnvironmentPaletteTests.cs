@@ -17,27 +17,27 @@ public class EnvironmentPaletteTests
     // Every_model_texture_belongs_to_exactly_one_group fail, so it has to be placed on purpose.
     private static readonly string[] StoneModels =
     [
-        "cracked_wall_a", "cracked_wall_b", "cracked_wall_c", "door_cracked",
-        "door_frame_normal_a", "door_frame_normal_b", "door_frame_normal_c",
-        "door_frame_locked_a", "door_frame_locked_b", "door_frame_locked_c",
-        "wall_pillar_corridor_a", "wall_pillar_corridor_b", "wall_pillar_corridor_c",
-        "wall_pillar_room_a", "wall_pillar_room_b", "wall_pillar_room_c",
-        "ceiling_arch_a", "ceiling_arch_b", "ceiling_arch_c",
-        "wall_niche_corridor_a", "wall_niche_corridor_b", "wall_niche_corridor_c",
-        "wall_niche_room_a", "wall_niche_room_b", "wall_niche_room_c",
-        "portcullis_guide_a", "portcullis_guide_b", "portcullis_guide_c",
-        "wall_niche_deep_a", "wall_niche_deep_b", "wall_niche_deep_c",
-        "wall_niche_shelf_a", "wall_niche_shelf_b", "wall_niche_shelf_c",
+        "cracked_wall_a", "cracked_wall_b", "cracked_wall_c", "cracked_wall_d", "door_cracked",
+        "door_frame_normal_a", "door_frame_normal_b", "door_frame_normal_c", "door_frame_normal_d",
+        "door_frame_locked_a", "door_frame_locked_b", "door_frame_locked_c", "door_frame_locked_d",
+        "wall_pillar_corridor_a", "wall_pillar_corridor_b", "wall_pillar_corridor_c", "wall_pillar_corridor_d",
+        "wall_pillar_room_a", "wall_pillar_room_b", "wall_pillar_room_c", "wall_pillar_room_d",
+        "ceiling_arch_a", "ceiling_arch_b", "ceiling_arch_c", "ceiling_arch_d",
+        "wall_niche_corridor_a", "wall_niche_corridor_b", "wall_niche_corridor_c", "wall_niche_corridor_d",
+        "wall_niche_room_a", "wall_niche_room_b", "wall_niche_room_c", "wall_niche_room_d",
+        "portcullis_guide_a", "portcullis_guide_b", "portcullis_guide_c", "portcullis_guide_d",
+        "wall_niche_deep_a", "wall_niche_deep_b", "wall_niche_deep_c", "wall_niche_deep_d",
+        "wall_niche_shelf_a", "wall_niche_shelf_b", "wall_niche_shelf_c", "wall_niche_shelf_d",
         "column_intact", "column_hit1", "column_hit2", "column_falling", "column_broken",
     ];
 
-    private static readonly string[] StoneAndWerksteinModels = ["door_frame_boss_a", "door_frame_boss_b", "door_frame_boss_c"];
+    private static readonly string[] StoneAndWerksteinModels = ["door_frame_boss_a", "door_frame_boss_b", "door_frame_boss_c", "door_frame_boss_d"];
 
     /// <summary>The door leaves (with their head panels): only the colours of the rows "Tür" below.</summary>
     private static readonly string[] DoorLeafModels = ["door_normal", "door_locked", "door_boss"];
 
     /// <summary>The spiral stairs: Stein for wall and steps, Werkstein for the edges, Messing/Gold for the lamp, Eisen for the railing.</summary>
-    private static readonly string[] StairsModels = ["stairs_spiral_a", "stairs_spiral_b", "stairs_spiral_c"];
+    private static readonly string[] StairsModels = ["stairs_spiral_a", "stairs_spiral_b", "stairs_spiral_c", "stairs_spiral_d"];
 
     /// <summary>The portcullis (issue #540): only the neutral iron row "Gitter Eisen" below.</summary>
     private static readonly string[] GrateModels = ["portcullis"];

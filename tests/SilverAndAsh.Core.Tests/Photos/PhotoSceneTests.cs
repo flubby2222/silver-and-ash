@@ -162,6 +162,7 @@ public class PhotoSceneTests
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
             "loot-prompt-worn", "loot-prompt-forged", "loot-prompt-royal", "loot-prompt-vampiric",
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-hud-long", "weapon-pictures-inventory",
+            "texture-wall-d", "texture-floor-d", "texture-floor-e", "texture-ceiling-d", "texture-ceiling-e", "texture-ceiling-f",
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());

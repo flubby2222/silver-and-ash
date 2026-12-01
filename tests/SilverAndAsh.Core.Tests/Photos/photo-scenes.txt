@@ -301,3 +301,9 @@ weapon-pictures-hud | ticks 40 menu None ----- | The HUD's weapon fields as turn
 weapon-pictures-hud-melee | ticks 40 menu None ----- | Like weapon-pictures-hud, but models next to flat signs: the hunter's axe, the pistol, the rifle and the blunderbuss all turn as models (issues #838, #892).
 weapon-pictures-hud-long | ticks 40 menu None ----- | The HUD's weapon fields with the three guns side by side: pistol, rifle and blunderbuss as turning models at HUD size - can the three be told apart? (issue #892).
 weapon-pictures-inventory | ticks 40 menu None ---I- | The equipment page (G): a tile with the turning model in every box that holds a weapon - all nine models; no name reaches its tile (issues #838, #892).
+texture-wall-d | ticks 1 menu None --O-- | Wall D (ashlar blocks) on the far wall of a bare hall. (issue #891)
+texture-floor-d | ticks 1 menu None --O-- | Floor D (square slabs) in front of the player. (issue #891)
+texture-floor-e | ticks 1 menu None --O-- | Floor E (polygonal slabs) in front of the player. (issue #891)
+texture-ceiling-d | ticks 1 menu None --O-- | Ceiling D (groin vault ribs) over the hall. (issue #891)
+texture-ceiling-e | ticks 1 menu None --O-- | Ceiling E (long courses) over the hall. (issue #891)
+texture-ceiling-f | ticks 1 menu None --O-- | Ceiling F (coffers) over the hall. (issue #891)

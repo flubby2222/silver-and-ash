@@ -40,7 +40,7 @@ public static class CeilingArchLook
     /// <summary>The file of the arch for a wall of <paramref name="variant"/>, e.g. ceiling_arch_b.glb.</summary>
     public static string FileName(TextureVariant variant)
     {
-        if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C))
+        if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C or TextureVariant.D))
         {
             throw new ArgumentOutOfRangeException(nameof(variant), variant, null);
         }

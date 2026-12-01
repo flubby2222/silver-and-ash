@@ -7,6 +7,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 public class DoorFrameLookTests
 {
+    // The wall textures the models are built on: one per wall variant (A to D since issue #891).
+    private static readonly int WallVariants = SurfaceVariants.VariantsOf(SurfaceKind.Wall).Count;
+
     private const float Tolerance = 0.0001f;
 
     private static readonly DoorKind[] FramedKinds = [DoorKind.Normal, DoorKind.Locked, DoorKind.Boss];
@@ -434,7 +437,7 @@ public class DoorFrameLookTests
         var built = Lines(RepositoryFiles.Find("tools/models/door_frame_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(3, built.Count);
+        Assert.Equal(WallVariants, built.Count);
         foreach (var line in built)
         {
             Assert.True(
@@ -451,7 +454,7 @@ public class DoorFrameLookTests
         var built = Lines(RepositoryFiles.Find("tools/models/boss_portal_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(3, built.Count);
+        Assert.Equal(WallVariants, built.Count);
         foreach (var line in built)
         {
             Assert.True(

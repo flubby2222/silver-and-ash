@@ -9,6 +9,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 public class StairsLookTests
 {
+    // The wall textures the models are built on: one per wall variant (A to D since issue #891).
+    private static readonly int WallVariants = SurfaceVariants.VariantsOf(SurfaceKind.Wall).Count;
+
     private const float Tolerance = 0.0001f;
 
     private static readonly IReadOnlyList<RoomTemplate> Rooms = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
@@ -138,8 +141,8 @@ public class StairsLookTests
             seen.Add(variant);
         }
 
-        // The seeds really cover all three variants.
-        Assert.Equal(3, seen.Count);
+        // The seeds really cover every wall variant.
+        Assert.Equal(WallVariants, seen.Count);
     }
 
     [Fact]
@@ -239,7 +242,7 @@ public class StairsLookTests
         var built = Lines(RepositoryFiles.Find("tools/models/stairs_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(6, built.Count);
+        Assert.Equal(WallVariants * 2, built.Count); // each wall and each floor texture
         foreach (var line in built)
         {
             Assert.True(

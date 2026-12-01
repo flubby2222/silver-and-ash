@@ -211,7 +211,7 @@ public class CrackedWallLookTests
         var painted = Lines(RepositoryFiles.Find("tools/models/cracked_wall_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(3, painted.Count);
+        Assert.Equal(SurfaceVariants.VariantsOf(SurfaceKind.Wall).Count, painted.Count);
         foreach (var line in painted)
         {
             Assert.True(

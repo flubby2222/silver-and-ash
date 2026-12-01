@@ -46,7 +46,7 @@ internal sealed class LevelTextures : IDisposable
         {
             foreach (var kind in Enum.GetValues<SurfaceKind>())
             {
-                foreach (var variant in Enum.GetValues<TextureVariant>())
+                foreach (var variant in SurfaceVariants.VariantsOf(kind))
                 {
                     var texture = TryLoad(Path.Combine(directory, set.FileFor(kind, variant)), list, variant, log);
                     if (texture is { } loaded)
