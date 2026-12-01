@@ -1,5 +1,6 @@
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -36,7 +37,7 @@ internal sealed class WallVariantModels<TKey> : IDisposable
         var models = new Dictionary<(TKey Key, TextureVariant Variant), TexturedModel>();
         foreach (var key in keys)
         {
-            foreach (var variant in Enum.GetValues<TextureVariant>())
+            foreach (var variant in SurfaceVariants.VariantsOf(SurfaceKind.Wall))
             {
                 var file = fileName(key, variant);
                 if (byFile.TryGetValue(file, out var loaded))

@@ -46,6 +46,7 @@ public static class PhotoScenes
         .. ThrowingKnivesScenes.All(),
         .. LootShimmerScenes.All(),
         .. WeaponPictureScenes.All(),
+        .. TextureScenes.All(),
     ];
 
     /// <summary>

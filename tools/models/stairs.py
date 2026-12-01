@@ -68,8 +68,8 @@ HEIGHT = 6.0                                                                    
 PLATE = 0.15                                                                        # Dicke der Stufenplatten (Anstieg 0,25: 0,1 m Luft zwischen zwei Platten)
 IRON_MIX = ((1, 0.80), (2, 0.93), (0, 1.0))                                         # Reihe Eisen: Stufe 1 (dunkel) zu 80 %, Stufe 2 zu 13 %, Stufe 0 zu 7 % der Pixel
 STEPS = 20                                                                          # 0,5 + 0,25 * 19 = 5,25: die letzte Stufe liegt 0,25 unter dem Kapitell, wie vorher
-WALL = {"a": "catacomb_wall.png", "b": "catacomb_wall_b.png", "c": "catacomb_wall_c.png"}
-FLOOR = {"a": "catacomb_floor.png", "b": "catacomb_floor_b.png", "c": "catacomb_floor_c.png"}
+WALL = {"a": "catacomb_wall.png", "b": "catacomb_wall_b.png", "c": "catacomb_wall_c.png", "d": "catacomb_wall_d.png"}
+FLOOR = {"a": "catacomb_floor.png", "b": "catacomb_floor_b.png", "c": "catacomb_floor_c.png", "d": "catacomb_floor_d.png"}
 
 
 def palette_rows():
@@ -339,7 +339,7 @@ def write_sources():
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     werkstein, messing, eisen = palette_rows()
-    for variant in "abc":
+    for variant in "abcd":
         build(variant, werkstein, messing, eisen)
     write_sources()
 

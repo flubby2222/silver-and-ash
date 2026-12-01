@@ -97,7 +97,7 @@ internal sealed class DoorView : IDisposable
         }
 
         var crackedWalls = new Dictionary<TextureVariant, TexturedModel>();
-        foreach (var variant in Enum.GetValues<TextureVariant>())
+        foreach (var variant in SurfaceVariants.VariantsOf(SurfaceKind.Wall))
         {
             var path = Path.Combine(directory, CrackedWallLook.FileName(variant));
             if (TexturedModel.TryLoad(path, CrackedWallLook.Parts, log) is { } model)

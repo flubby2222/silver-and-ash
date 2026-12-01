@@ -2,7 +2,10 @@ using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Presentation;
 
-/// <summary>One of the three textures a kind of surface has (issue #244). A is the first one; B and C were added later.</summary>
+/// <summary>
+/// One of the textures a kind of surface has (issue #244). A is the first one; B and C were added later, D to F with
+/// issue #891. Not every kind has all six: see <see cref="SurfaceVariants.VariantsOf"/>.
+/// </summary>
 public enum TextureVariant
 {
     /// <summary>The first texture (e.g. catacomb_wall.png). Also what every surface falls back to.</summary>
@@ -13,6 +16,15 @@ public enum TextureVariant
 
     /// <summary>The third texture (e.g. catacomb_wall_c.png). On the floor these are cobbles - see <see cref="SurfaceVariants"/>.</summary>
     C,
+
+    /// <summary>The fourth texture (catacomb_wall_d.png: ashlar; catacomb_floor_d.png: square slabs; catacomb_ceiling_d.png: groin vault ribs).</summary>
+    D,
+
+    /// <summary>The fifth texture (catacomb_floor_e.png: polygonal slabs; catacomb_ceiling_e.png: long vault courses).</summary>
+    E,
+
+    /// <summary>The sixth texture (catacomb_ceiling_f.png: coffers). Ceilings only.</summary>
+    F,
 }
 
 /// <summary>The textures chosen for one room: one variant each for its walls, floor and ceiling.</summary>
@@ -38,6 +50,9 @@ public readonly record struct RoomLook(TextureVariant Wall, TextureVariant Floor
 /// seed of the level and its room number. The same seed always gives the same picture.</item>
 /// <item>Within one surface of a room nothing is mixed: all its walls show the same variant, and so on.</item>
 /// <item>A corridor takes the choice of the room it begins at (the room it was joined to first).</item>
+/// <item>Ceilings D and F (groin vault, coffers) are the rich ones and hang only in boss rooms, treasure rooms and the
+/// room of the well (<see cref="AllowsSpecialCeilings"/>) - never in other rooms and never in corridors. Where the roll
+/// says D or F and they are not allowed, a second roll from the same number picks one of the four others.</item>
 /// <item>Floor C (cobbles) is the busiest picture: it only lies in start, treasure and secret rooms - never in combat
 /// and boss rooms, where the floor is the background of the enemies, and never in corridors. Where the roll says C
 /// but C is not allowed, a second roll from the same number picks A or B.</item>
@@ -76,11 +91,12 @@ public sealed class SurfaceVariants
             if (room.Kind == RoomKind.Corridor)
             {
                 var origin = Origin(generated, index);
-                looks[index] = Roll(generated.Seed, origin, allowCobbles: false);
+                looks[index] = Roll(generated.Seed, origin, allowCobbles: false, allowSpecialCeilings: false);
             }
             else
             {
-                looks[index] = Roll(generated.Seed, index, AllowsCobbles(room.Kind));
+                var special = AllowsSpecialCeilings(room.Kind) || generated.Well?.Room == index;
+                looks[index] = Roll(generated.Seed, index, AllowsCobbles(room.Kind), special);
             }
         }
 
@@ -118,6 +134,32 @@ public sealed class SurfaceVariants
     /// <summary>True for the kinds of room whose floor may be cobbles (floor variant C).</summary>
     public static bool AllowsCobbles(RoomKind kind) => kind is RoomKind.Start or RoomKind.Treasure or RoomKind.Secret;
 
+    /// <summary>True for the kinds of room that may have the rich ceilings D and F: boss and treasure rooms (the room of the well too, by its room number).</summary>
+    public static bool AllowsSpecialCeilings(RoomKind kind) => kind is RoomKind.Boss or RoomKind.Treasure;
+
+    /// <summary>True for the ceiling variants that only special rooms may show (D and F).</summary>
+    public static bool IsSpecialCeiling(TextureVariant variant) => variant is TextureVariant.D or TextureVariant.F;
+
+    // Per kind of surface: its variants in the order of the roll, and how many of them (from the front) are open to every
+    // room; the rest are restricted (cobbles C on floors, ceilings D and F). One table, no branch per case.
+    private static readonly TextureVariant[] WallOrder = [TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.D];
+    private static readonly TextureVariant[] FloorOrder = [TextureVariant.A, TextureVariant.B, TextureVariant.D, TextureVariant.E, TextureVariant.C];
+    private static readonly TextureVariant[] CeilingOrder = [TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.E, TextureVariant.D, TextureVariant.F];
+
+    private static readonly TextureVariant[] FloorAll = [.. FloorOrder.Order()];
+    private static readonly TextureVariant[] CeilingAll = [.. CeilingOrder.Order()];
+
+    private const int OpenVariants = 4;
+
+    /// <summary>The variants that exist for surfaces of kind <paramref name="kind"/>: walls A to D, floors A to E, ceilings A to F.</summary>
+    public static IReadOnlyList<TextureVariant> VariantsOf(SurfaceKind kind) => kind switch
+    {
+        SurfaceKind.Wall => WallOrder,
+        SurfaceKind.Floor => FloorAll,
+        SurfaceKind.Ceiling => CeilingAll,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kind of surface."),
+    };
+
     /// <summary>The variant of the surface of kind <paramref name="kind"/> seen from walkable cell (x, z).</summary>
     public TextureVariant At(int x, int z, SurfaceKind kind) =>
         _roomOfCell.TryGetValue((x, z), out var room) && room < _rooms.Count ? _rooms[room].For(kind) : TextureVariant.A;
@@ -139,17 +181,17 @@ public sealed class SurfaceVariants
         return corridor;
     }
 
-    private static RoomLook Roll(int seed, int room, bool allowCobbles) => new(
-        Pick(Mix(seed, room, SurfaceKind.Wall), allowC: true),
-        Pick(Mix(seed, room, SurfaceKind.Floor), allowCobbles),
-        Pick(Mix(seed, room, SurfaceKind.Ceiling), allowC: true));
+    private static RoomLook Roll(int seed, int room, bool allowCobbles, bool allowSpecialCeilings) => new(
+        Pick(Mix(seed, room, SurfaceKind.Wall), WallOrder, WallOrder.Length),
+        Pick(Mix(seed, room, SurfaceKind.Floor), FloorOrder, allowCobbles ? FloorOrder.Length : OpenVariants),
+        Pick(Mix(seed, room, SurfaceKind.Ceiling), CeilingOrder, allowSpecialCeilings ? CeilingOrder.Length : OpenVariants));
 
-    // One of three; if that is C but C is not allowed, the rest of the number decides between A and B. So a room and a
-    // corridor that begins there agree on every variant except cobbles.
-    private static TextureVariant Pick(ulong number, bool allowC)
+    // One of all; if that is one of the restricted ones that this room may not have, the rest of the number decides among
+    // the open ones. So a room and a corridor that begins there agree on every variant except the restricted ones.
+    private static TextureVariant Pick(ulong number, TextureVariant[] order, int allowed)
     {
-        var variant = (TextureVariant)(number % 3);
-        return variant != TextureVariant.C || allowC ? variant : (TextureVariant)(number / 3 % 2);
+        var index = (int)(number % (ulong)order.Length);
+        return index < allowed ? order[index] : order[(int)(number / (ulong)order.Length % OpenVariants)];
     }
 
     // SplitMix64's finaliser over seed, room and surface: well-spread numbers from neighbouring inputs, with no state.

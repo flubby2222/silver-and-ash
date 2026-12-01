@@ -6,6 +6,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 public class CeilingArchLookTests
 {
+    // The wall textures the models are built on: one per wall variant (A to D since issue #891).
+    private static readonly int WallVariants = SurfaceVariants.VariantsOf(SurfaceKind.Wall).Count;
+
     private const float Tolerance = 0.0001f;
 
     // A corridor one cell wide along z (west and east walls) and one along x (north and south walls), both under the
@@ -193,7 +196,7 @@ public class CeilingArchLookTests
         var built = Lines(RepositoryFiles.Find("tools/models/ceiling_arch_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(3, built.Count);
+        Assert.Equal(WallVariants, built.Count);
         foreach (var line in built)
         {
             Assert.True(

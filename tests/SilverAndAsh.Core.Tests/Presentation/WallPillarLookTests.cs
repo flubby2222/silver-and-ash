@@ -8,7 +8,7 @@ public class WallPillarLookTests
 {
     private const float Tolerance = 0.0001f;
 
-    private static readonly TextureVariant[] WallVariants = [TextureVariant.A, TextureVariant.B, TextureVariant.C];
+    private static readonly IReadOnlyList<TextureVariant> WallVariants = SurfaceVariants.VariantsOf(SurfaceKind.Wall);
 
     public static TheoryData<WallPillarSize, TextureVariant> EveryPillar()
     {
@@ -158,7 +158,7 @@ public class WallPillarLookTests
         var built = Lines(RepositoryFiles.Find("tools/models/wall_pillar_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
-        Assert.Equal(3, built.Count);
+        Assert.Equal(WallVariants.Count, built.Count);
         foreach (var line in built)
         {
             Assert.True(
