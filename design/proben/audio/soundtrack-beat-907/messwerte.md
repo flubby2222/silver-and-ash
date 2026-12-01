@@ -1,83 +1,62 @@
-# Messwerte Runde 5 (Hörprobe Soundtrack mit Beat, #907)
+# Messwerte Runde 6 (#907): Hub-Stück aus r5-a, zwei Tempi, härterer Tonwechsel im Motiv
 
-Zwei Dateien, 120 BPM, 16 Takte = 32,0 s, Bett, Bass, Schlagwerk-Aufbau, Form und Tonfolge wie r4-b (Runde 4 liegt unter `runde4/`). Nichts davon ist gehört; alles hier sind Messungen und Aufbau.
+Gemessen, nicht gehört. Runde 5 liegt unverändert in `runde5/`. Messungen mit `tabelle.md` (`messen.py`), den Pegeln aus `bauen_r6.py` (Log) und `messen_uebergang_r6.py`.
 
-- `kampf-r5-a.ogg`: das gestrichene Instrument entfällt, **der Chor singt das Motiv** (gleiche Tonfolge E G F# E H / E G F# D E, gleiche Lage wie r4, also E4 bis H3). Die Snare ist zurückgenommen (Spitze, Anschlag, Abfall). Stems: `stems/kampf-r5-a-{bett,schlagwerk,bass,motiv}.ogg`.
-- `kampf-r5-b.ogg`: wie r5-a, aber die Snare unverändert aus r4-b.
+## Dateien
 
-Erzeuger: `bauen_r5.py --aus . [--motiv-db -11]` (Chorbett wird in `SILVERASH_MUSIK_CACHE` zwischengespeichert). Prüfsummen der Roh-WAV: `wav.sha256`. Für die Maskierung entstanden Bett- und Motiv-Stem kurz als WAV in einem Temp-Ordner (nicht im Repository).
-
-## Dateien und Naht
-
-| Datei | Länge | Spitze | Mittel | Lautheit | Naht (Sprung gegen 99,9-%-Nachbar, links; rechts; ogg dekodiert) |
+| Datei | Länge | Spitze | Mittel | Lautheit | Naht Mischung (einfach / doppelt gegen 99,9-%-Nachbar) |
 |---|---|---|---|---|---|
-| `kampf-r5-a.ogg` | 32,00 s | -7,6 dBFS | -24,0 dBFS | -23,9 LUFS | 0,00012 ≤ 0,01355; 0,00433 ≤ 0,01370 ok |
-| `kampf-r5-b.ogg` | 32,00 s | -7,8 dBFS | -24,0 dBFS | -23,7 LUFS | 0,00027 ≤ 0,03180; 0,00320 ≤ 0,03189 ok |
+| `hub-r6-108.ogg` (108 BPM) | 106,67 s (48 Takte zu 2,222 s) | -5,8 dBFS | -24,0 dBFS | -23,8 LUFS | 0,00082 / 0,00005 gegen 0,0154 / 0,0155: ok |
+| `hub-r6-112.ogg` (112 BPM) | 102,86 s (48 Takte zu 2,143 s) | -5,2 dBFS | -24,0 dBFS | -23,7 LUFS | 0,00041 / 0,00018 gegen 0,0161 / 0,0162: ok |
+| `motiv-uebergang-r6.ogg` (Vergleich, 108 BPM, kein Loop) | 16,03 s | -12,3 dBFS | -27,3 dBFS | -25,4 LUFS | Ein- und Ausblenden 0,4 s / 2,5 s, Ende -84 dBFS |
 
-Naht je Datei vor der Kodierung (Roh-WAV, einfach und doppelt gelegt, links / rechts): r5-a 0,00069 ≤ 0,01411 und 0,00115 ≤ 0,01424 ok; r5-b 0,00070 ≤ 0,03306 und 0,00111 ≤ 0,03319 ok.
-Naht der Stems von r5-a (Roh-WAV, einfach und doppelt): Bett 0,00013 ≤ 0,00252 und 0,00072 ≤ 0,00241 ok; Schlagwerk 0,00000 ≤ 0,01406 ok; Bass 0,00007 ≤ 0,00280 ok; Motiv 0,00062 ≤ 0,00318 und 0,00047 ≤ 0,00413 ok. Alle ok.
+Das Stück ist nicht in Tempo, Tonhöhe und Klang gestreckt: nur die Ereigniszeiten (Takt, Schritt) folgen dem Tempo, die Töne sind dieselben Erzeuger wie in r5-a (Chorbett, Chorstimme, Kick, Toms, Snare, Hats, Bass).
 
-## Pegel je Schicht (Stems im Endpegel, Effektivwert / Spitze) gegen Runde 4
+Naht je Stem (108 BPM, einfach / doppelt, Sprung gegen 99,9-%-Nachbar): Bett 0,00073 / 0,00028 gegen 0,0028 / 0,0026; Schlagwerk 0,00004 / 0,00006 gegen 0,0154 / 0,0155; Bass 0,00006 / 0,00006 gegen 0,0034 / 0,0034; Motiv 0,00016 / 0,00017 gegen 0,0041 / 0,0050; alle ok.
 
-| Schicht | r4-b | r5-a | r5-b |
-|---|---|---|---|
-| Chorbett | -29,3 / -15,7 | -28,9 / -15,4 | -29,1 / -15,6 |
-| Schlagwerk | -31,2 / -14,2 | -32,0 / -14,0 | -31,1 / -14,1 |
-| Bass | -27,2 / -15,5 | -26,8 / -15,2 | -27,0 / -15,4 |
-| Motiv | -36,2 / -22,4 | -38,4 / -20,8 | -38,6 / -21,0 |
+## Pegel je Teil (RMS / Spitze in dBFS, Datei im Endpegel)
 
-(Endfaktor g ist wegen des anderen Motivs und der leiseren Snare leicht verschieden, deshalb bewegen sich auch Bett und Bass um 0,2 bis 0,5 dB.)
+| Teil | Takte | 108 Mischung | 112 Mischung | 108 Bett | 108 Schlagwerk | 108 Bass | 108 Motiv |
+|---|---|---|---|---|---|---|---|
+| A Raum | 1-8 | -26,8 / -14,1 | -26,7 / -14,1 | -27,6 / -14,1 | -47,0 / -17,5 | -72,0 | -35,4 / -19,6 |
+| B Einsatz | 9-16 | -22,3 / -6,7 | -22,3 / -6,5 | -27,6 / -14,7 | -30,4 / -12,2 | -24,8 / -13,2 | -37,4 / -20,5 |
+| C Chor und Beat | 17-24 | -23,2 / -6,9 | -23,3 / -5,2 | -33,7 / -14,5 | -30,3 / -12,4 | -24,6 / -13,2 | -35,4 / -19,8 |
+| D Bass und Beat | 25-32 | -23,7 / -7,6 | -23,7 / -7,4 | -40,5 / -23,8 | -30,4 / -12,4 | -24,6 / -13,2 | -121,1 (still) |
+| E Solo | 33-40 | -30,4 / -14,6 | -30,3 / -16,7 | -32,7 / -20,4 | -47,0 / -17,6 | -72,0 | -34,5 / -21,1 |
+| F Voll | 41-48 | -22,3 / -5,8 | -22,2 / -6,1 | -28,0 / -14,5 | -30,4 / -12,1 | -24,8 / -13,2 | -34,7 / -19,0 |
 
-## Das Motiv als Chorstimme
+Die leisen Teile A und E liegen 4 bis 8 dB unter den vollen Teilen (A -26,8, E -30,4 gegen B/F -22,3 dBFS RMS). Der Mittelwert der Datei (-24,0 dBFS) ist auf die ganze Länge gesetzt, nicht je Teil. Teil D: das Bett ist aus (Gain 0), der Rest im Bett-Stem (-40,5 dBFS) ist Hallschwanz und Restwert aus dem Ausblenden; im Teil D schweigt das Motiv (-121 dBFS).
 
-Aufbau: derselbe Erzeuger wie das Bett (`musik_klang.choir_raw`: drei Impulszug-Stimmen, -7 / 0 / +7 Cent, Vibrato 4,4 bis 5 Hz, Tiefe 0,4 %) und dieselbe Vokalformung (`choir_post`, u über o zurück zu u über die Schleife, gleiche Formantpegel), aber Einsatz 0,16 s statt 1,6 s und Ausklang 0,5 s statt 1,8 s, damit Töne einzeln erkennbar sind. Kein Tiefanteil (`LOW` = 0), gleicher Hall wie das Bett (Send 0,5). Die Teiltöne sind ganzzahlige Vielfache (Regel 17 (1)); das ±7-Cent-Verstimmen erzeugt ein langsames Schweben wie im Bett (bei Teilton 1 von E4 etwa 1,3 Hz, bei höheren Teiltönen schneller, aber diese liegen unter -23 dB).
+Schlagwerk: die Spitze des Schlagwerk-Stems liegt bei -12,1 dBFS (Teile B bis F). Bassdrum bleibt unverändert die Spitze der Schlagwerkschicht (Pegel, Form und Anschlag wie in r5-a, nicht angefasst); Snare 0,596 wie r5-a. Motiv wie r5-a bei -11 dB gegen die Rohspur.
 
-| Klang | Dauer s | Spitze | Anstieg ms | Grundton Hz | Teiltöne 1-10 (dB gegen den stärksten) | Tonanteil | Schwerpunkt Hz / Anteil > 3 kHz | Bewegung 1 s (Cent / dB Spitze-Spitze) |
-|---|---|---|---|---|---|---|---|---|
-| r5 Chorstimme E4 (geformt, 1,4 s) | 1,90 | -23,2 | 200 | 329,6 (fest vorgegeben) | 0 -23 -26 -48 -58 -68 -74 -62 -86 -73 | 98 % | 336 / 0 % | 45 / 13,4 |
-| r4 gestrichen E4 (0,75 s) | 0,89 | -6,9 | 102 | 329,6 | 0 -6 -12 -16 -19 -23 -25 -28 -31 -33 | 100 % | 456 / 0 % | 12 / 11,7 |
-| Bett Chor E3 (3 s, geformt) | 4,80 | -14,4 | 462 | 164,8 (fest vorgegeben) | 0 -30 -38 -65 -50 -58 -73 -73 -93 -80 | 89 % | 165 / 0 % | 85 / 16,6 |
+## Tonwechsel im Chor-Motiv (Nachtrag des Menschen: „etwas härtere Übergänge“)
 
-Gegenüber dem gestrichenen Instrument ist die Chorstimme dunkler (Teilton 2 bei -23 statt -6 dB, Schwerpunkt 336 statt 456 Hz, nichts über 3 kHz), hat den Klang des Bettes (derselbe Erzeuger) und einen langsameren Einsatz (200 ms gegen 102 ms). Hinweis zur Messung: Die automatische Grundtonsuche liefert bei den formantgeformten Chorstimmen falsche Werte (Oktav- und Quintfehler durch das Vibrato und die geformten Teiltöne); darum ist der Grundton hier fest vorgegeben (329,63 Hz für E4). Die Bewegung von 45 Cent ist ein Messwert des 4096er-Fensters bei drei verstimmten, vibrierenden Stimmen und kein eingestelltes Vibrato (das ist ±7 Cent).
+Das Motiv hat kein Gleiten: jeder Ton ist eine eigene Stimme (gleicher Erzeuger, gleiche Samen), der nächste Ton setzt auf dem Schritt ein, während der vorige noch ausklingt (Überblendung). Geändert nur die Hüllkurve des Motivtons (Kosinus-Einsatz und -Ausklang); das Bett ist unverändert.
 
-### Abstand zum Bett
+Messung an einer einzelnen Note E4 (1,4 s) nach der Vokalformung, als Verstärkungsverlauf (Hülle der Note geteilt durch die Hülle derselben Note mit 1 ms Einsatz und 3 s Halten, Glättung 8 ms; das Schweben der drei Quellen kürzt sich heraus):
 
-Effektivwert des Motiv-Stems gegen den Bett-Stem: -9,5 dB (r4-b: -6,9 dB). In der Spitze 5,4 dB tiefer (r4-b: 6,7 dB). Mischpegel des Motivs -11,0 dB (Roh-Spitze, nach Peak-Normalisierung; bei -6,0 dB lagen die Teiltöne im Mittel um 5 dB höher, dort war das Motiv im Effektivwert 4,5 dB unter dem Bett). Hallsend 0,5 wie das Bett.
-
-Maskierung (Energie des Motivs in der kritischen Band um den Teilton gegen die Energie des Bett-Stems in derselben Band, 0,15 s nach dem Einsatz, 13 Motivtöne, `messen_maskierung.py`; positiv = das Motiv überragt das Bett):
-
-| | Teilton 1 | Teilton 2 | Teilton 3 |
-|---|---|---|---|
-| Mittel r5-a | +17,3 dB | +34,9 dB | +29,8 dB |
-| kleinster / größter Wert | +9,7 / +25,0 | +30,4 / +43,5 | +20,9 / +37,5 |
-| Mittel r4-b (zum Vergleich) | +19,6 dB | +46,9 dB | +45,3 dB |
-
-Das Motiv bleibt in allen Bändern und bei allen Tönen über dem Bett (kleinster Wert +9,7 dB gegen +5,1 dB in Runde 4), liegt im Mittel aber 2,3 dB (Teilton 1) bis 15 dB (Teilton 3) näher am Bett als r4-b, weil der Chor weniger obere Teiltöne hat. Lücke im Bett: keine (nicht nötig nach diesen Zahlen). Ob eine Chorstimme vor dem Chorbett hörbar bleibt oder verschwimmt, ist nicht messbar entschieden.
-
-## Snare vorher / nachher (trocken, einzeln, Messung am Klang)
-
-| Merkmal | r3 | r4 (= r4-b, r5-b) | r5-a |
-|---|---|---|---|
-| Spitze des Klangs | -0,1 dBFS | -0,2 dBFS | **-4,8 dBFS** (-4,6 dB) |
-| Spitze in den ersten 3 ms (Stockanschlag) | | -1,3 dBFS | **-9,5 dBFS** (-8,2 dB) |
-| Effektivwert der ersten 30 ms | | -4,9 dBFS | **-10,6 dBFS** (-5,7 dB) |
-| Anstieg bis zur Spitze | 2 ms | 4 ms | 4 ms (Fell setzt in 4 ms ein statt in 1,2 ms; Stock-Rauschstoß halb so laut) |
-| Abfall -20 dB / -40 dB | 104 / 198 ms | 102 / 192 ms | **74 / 144 ms** |
-| Teppich (> 2 kHz) Abfall -20 / -40 dB | 120 / 228 ms | 94 / 174 ms | 60 / 116 ms |
-| Körper-Grundton | 193 Hz | 238 Hz | 238 Hz |
-| Körper zu Rauschen (60-500 Hz gegen > 1 kHz, 80 ms) | 2,8 dB | 6,4 dB | 8,9 dB |
-| Anteil > 3 kHz / Schwerpunkt | 27 % / 2070 Hz | 13 % / 1090 Hz | 8 % / 773 Hz |
-| Geisterschlag, Spitze | | -0,2 dBFS | -5,0 dBFS |
-
-Was geändert wurde (Beschluss nach dem Hinweis, dass „dominant“ eher die Spitze und den Anschlag meint): Pegel -4,5 dB (`SNARE_GAIN` 0,596), Stockanschlag von 0,55 auf 0,28, Einschwingen des Fells 4 ms statt 1,2 ms, Abfall kürzer (Fell tau 0,030 s statt 0,040 s, Teppich 0,022 s statt 0,035 s, Geisterschlag 0,022 / 0,020 s statt 0,030 / 0,030 s). Der Mischpegel der anderen Trommeln ist nicht verändert.
-
-### Schlagwerk im Mix gegen Runde 1 c
-
-| | Effektivwert | Spitze |
+| | r5-a | Runde 6 |
 |---|---|---|
-| Runde 1 c | -28,9 dBFS | -17,6 dBFS |
-| r4-b | -31,2 dBFS | -14,2 dBFS |
-| r5-a | -32,0 dBFS | -14,0 dBFS |
-| r5-b | -31,1 dBFS | -14,1 dBFS |
+| Einsatz in der Hüllkurve (nominell, Kosinus) | 0,16 s | 0,06 s |
+| Anstiegszeit 10 bis 90 % (gemessen) | 95 ms | 36 ms |
+| Ausklang in der Hüllkurve (nominell) | 0,50 s | 0,18 s |
+| Abfallzeit 90 bis 10 % (gemessen) | 295 ms | 106 ms |
+| Überblendzeit am Tonwechsel (Abfall des alten Tons, 90 bis 10 %) | 295 ms | 106 ms |
+| Überlappung des alten Tons mit dem neuen (ganzer Ausklang) | 500 ms | 180 ms |
 
-Die Spitze der Schlagwerk-Schicht setzt die **große Trommel** (Kick), nicht die Snare; deshalb ändert die leisere Snare die Spitze der Schicht nicht (die Schicht wird auf eine feste Spitze skaliert, die Kick bestimmt sie). Die Snare allein lag in r4-b etwa bei -17,5 dBFS im Stem und liegt in r5-a rechnerisch (Klangspitze -4,6 dB) bei etwa -22 dBFS, also 4 bis 5 dB unter der Spitze von Runde 1 c. Die Forderung „Spitze der ganzen Schicht nicht über -17,6 dBFS“ ist mit diesem Aufbau nicht erfüllt (+3,6 dB, der Kick wegen); sie zu erfüllen hieße, die ganze Schicht um 3,6 dB zu senken (Effektivwert dann etwa -35,6 dBFS gegen -28,9 in Runde 1 c) oder den Kick-Anschlag zu mildern.
+Der neue Ton setzt auf dem Schritt ein (Halten bis zum Schritt, danach Ausklang); der Hall (Send 0,5 wie bei r5-a) bleibt gleich und verschmiert die Wechsel weiter, in beiden Fassungen gleich.
+
+Knackser-Prüfung an der trockenen Frage (Spur auf Spitze 1 normiert, nach Vokalformung), größter Sprung zwischen zwei Samples:
+
+| | in ±60 ms um die Einsätze | sonst in der Spur | 99,9-%-Nachbar der Spur |
+|---|---|---|---|
+| r5-a | 0,0569 | 0,0704 | 0,0438 |
+| Runde 6 | 0,0471 | 0,0412 | 0,0294 |
+
+An den Tonwechseln liegt kein Sprung über dem, was die Spur sonst hat (r5-a: unter dem Maximum außerhalb; Runde 6: 1,14-faches des Maximums außerhalb der Einsatzfenster, 0,047 der Spitze). Im Motiv-Stem der Datei (nach Hall und Skalierung, Vollaussteuerung 1,0): größter Sprung um die Einsätze 0,0057, sonst 0,0060, 99,9-%-Nachbar 0,0045. Das ist kein Hinweis auf einen Knackser.
+
+`motiv-uebergang-r6.ogg`: Takte 1-2 die Frage (E G Fis E H) mit Einsatz und Ausklang wie r5-a, Takte 4-5 dieselbe Frage mit dem neuen Übergang; darunter dasselbe Bett (Ausschnitt aus Teil B), kein Schlagwerk. Beide Fassungen sind mit demselben Faktor skaliert (kein Pegelunterschied durch das Normieren), die Vokalformung steht an der Stelle des Stücks (Takte 9-14).
+
+## Zeitabhängige Hüllkurven, die nicht mit dem Tempo mitgehen (Sekunden, nicht Schritte)
+
+Chorbett Einsatz 1,6 s / Ausklang 1,8 s; Motivstimme 0,06 s / 0,18 s (Runde 6; r5-a 0,16 / 0,5 s); Glocke 7 s; Abfall von Kick, Toms, Snare, Hats; Vibrato (Hz); Hallschwanz 4 s; Zeitversatz der Hats und Toms (Jitter 1,5 ms). Bei 112 gegen 108 BPM sind Tonlängen des Motivs (in Schritten) um 3,6 % kürzer, die Hüllen in Sekunden gleich: die Töne klingen nach 112 BPM dichter aufeinander, die Bettflächen und Glocke ragen relativ weiter in den nächsten Takt.

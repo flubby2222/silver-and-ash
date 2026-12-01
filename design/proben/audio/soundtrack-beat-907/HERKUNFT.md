@@ -2,14 +2,26 @@
 
 Alles am 2026-12-01 per Synthese-Skript erzeugt (Python-Standardbibliothek und `ffmpeg`), nichts heruntergeladen, keine Aufnahmen. Probestücke außerhalb des Spiels; nichts unter `assets/` oder `src/` geändert.
 
-## Runde 5 (aktuell)
+## Runde 6 (aktuell): Hub-Stück aus r5-a, ausgebaut, zwei Tempi, härterer Tonwechsel im Motiv
 
 | Datei | Skript | Datum |
 |---|---|---|
-| `kampf-r5-a.ogg` (Loop, 32 s, 120 BPM; der Chor singt das Motiv, Snare zurückgenommen) | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
-| `kampf-r5-b.ogg` (wie a, Snare unverändert aus r4-b) | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
-| `stems/kampf-r5-a-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
-| `messwerte.md`, `tabelle.md`, `wav.sha256`, `spektrogramme/` | `messen_vorlagen2.py`, `messen_maskierung.py`, `messen.py` | 2026-12-01 |
+| `hub-r6-108.ogg`, `hub-r6-112.ogg` (Loop, 48 Takte, 106,7 s bzw. 102,9 s) | `bauen_r6.py --bpm 108 --aus . --stems --vergleich`, `bauen_r6.py --bpm 112 --aus .` | 2026-12-01 |
+| `stems/hub-r6-108-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r6.py --bpm 108 --aus . --stems` | 2026-12-01 |
+| `motiv-uebergang-r6.ogg` (Vergleich Tonwechsel r5-a gegen Runde 6, 16 s) | `bauen_r6.py --bpm 108 --aus . --vergleich` | 2026-12-01 |
+| `ablauf-r6.md` | `bauen_r6.py --bpm 108 --aus . --ablauf` | 2026-12-01 |
+| `messwerte.md`, `tabelle.md`, `wav-108.sha256`, `wav-112.sha256`, `spektrogramme/` | `messen_uebergang_r6.py`, `messen.py` | 2026-12-01 |
+
+Urteil des Menschen zu Runde 5: Chor als Motiv passt, Snare in r5-a jetzt gut; Auftrag: r5-a leicht verlangsamt (Tonhöhe gleich) als Hub-Musik ausbauen, Nachtrag: härtere Übergänge zwischen den Chor-Tönen des Motivs.
+
+## Runde 5 (in `runde5/`, Urteil: Chor als Motiv passt, Snare r5-a jetzt gut)
+
+| Datei | Skript | Datum |
+|---|---|---|
+| `runde5/kampf-r5-a.ogg` (Loop, 32 s, 120 BPM; der Chor singt das Motiv, Snare zurückgenommen) | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
+| `runde5/kampf-r5-b.ogg` (wie a, Snare unverändert aus r4-b) | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
+| `runde5/stems/kampf-r5-a-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
+| `runde5/messwerte.md`, `tabelle.md`, `wav.sha256`, `spektrogramme/` | `messen_vorlagen2.py`, `messen_maskierung.py`, `messen.py` | 2026-12-01 |
 
 Die Messvorlagen (fremde Sample-Pakete) wurden nur gelesen; im Repository stehen nur Zahlen. `bauen_r4.py` hat für Runde 5 zwei neue Parameter mit unveränderten Standardwerten (`stick_amp`, `anschlag` der Snare).
 
