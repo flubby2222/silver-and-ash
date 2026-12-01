@@ -1,41 +1,61 @@
-# Messwerte Runde 17 (Issue #907)
+# Messwerte Runde 18 (Issue #907)
 
-Alle Stücke sind Doppelläufe (Ausgabe 2 x 96 s). c0 = Nachbau von r15-c im selben Cache (Gegenprobe, nicht abgegeben).
+Runde 17 und frueher: siehe `runde17/messwerte.md` und die Ordner `runde1/` bis `runde16/`. Messung mit `bauen_r18.py` (eigene FFT, reines Python).
 
-| Stück | Tick vs r15-c | LUFS | Spitze dBFS | Mittel dBFS | Korrelation | Mono-Summe |
+## Stuecke
+
+| Stueck | Laenge | Lautheit | Mittel dBFS | Spitze dBFS | Naht | Spektrogramm |
 |---|---|---|---|---|---|---|
-| hub-r17-a-2x.ogg | +6 dB | -23,09 | -6,46 | -24,03 | 0,841 | -0,44 dB |
-| hub-r17-b-2x.ogg | +8 dB | -23,09 | -6,66 | -24,05 | 0,844 | -0,44 dB |
-| c0 (Nachbau) | 0 | -23,09 | -6,35 | -23,99 | 0,838 | -0,46 dB |
-| runde15/hub-r15-c-2x.ogg | 0 | -23,10 | -6,35 | -24,01 | 0,838 | -0,47 dB |
+| hub-r18-a-2x.ogg (Formanten) | 192 s | -23,10 LUFS | -24,05 | -6,84 | ok | spektrogramme/hub-r18-a-2x.png |
+| hub-r18-b-2x.ogg (Ensemble) | 192 s | -23,10 LUFS | -24,02 | -6,51 | ok | spektrogramme/hub-r18-b-2x.png |
+| hub-r18-c-2x.ogg (Alles + Hauch) | 192 s | -23,10 LUFS | -24,05 | -6,96 | ok | spektrogramme/hub-r18-c-2x.png |
 
-Bänder (RMS dBFS; unter 60 / 60-150 / 150-500 / 500-2000 / 2-6k / über 6k): a -30,4 / -27,7 / -28,9 / -39,1 / -60,0 / -68,0; b -30,5 / -27,8 / -28,8 / -39,1 / -60,1 / -68,1; r15-c -30,3 / -27,6 / -29,1 / -39,2 / -60,0 / -67,8.
+Benutzte Mischpegel (R.MIX, einmal gesetzt, je Stueck gleich): bell -6,0, choir -1,0, bass -11,0, drums -1,8 (Korrektur 0,00 dB), motiv -10,0. Tick wie r17-a: wirkliche Aenderung am Tick durch den Bus +1,21 dB, Abstand Tick zur Chorflaeche -11,5 dB.
 
-## Abstand zur Chorfläche (Fensterpegel vor der Kette)
+## Abstand Chor-Motiv zur Chorflaeche (Fensterpegel Takt 14 bis 16 vor der Kette)
 
-| Instrument | r9-b | r15-c (c0) | r17-a | r17-b |
+| | alt (r17-a) | a | b | c |
 |---|---|---|---|---|
-| Snare / Tick | -11,5 | -17,5 | -11,5 | -9,5 |
-| Toms | -11,7 | -11,7 | -11,7 | -11,7 |
-| Kick | -1,4 | -1,4 | -1,4 | -1,4 |
-| Hi-Hat | -28,9 | -28,9 | -28,9 | -28,9 |
-| Bass / Glocke / Motiv | -0,7 / -3,1 / -5,6 | gleich | gleich | gleich |
+| Chor-Motiv dBFS | -28,8 | -28,3 | -29,5 | -29,1 |
+| Abstand zur Chorflaeche (-23,1) | -5,6 | -5,2 | -6,3 | -6,0 |
 
-## Kette (je Stück)
+Kick, Snare, Toms, Hi-Hat, Bass, Glocke: je Zeile gleich (-1,4 / -11,5 / -11,7 / -28,9 / -0,7 / -3,1 dB). Die Spuren sind auf den Fensterpegel der alten Spur gestellt; die Abweichung (a +0,5, b -0,7, c -0,3 dB) kommt von der Fensterberechnung der Kette.
 
-| | c0 | a | b |
+## Kette Motiv und Bett-Duck
+
+| | a | b | c |
 |---|---|---|---|
-| Snare-Spur an den Tick-Fenstern dBFS | -30,26 | -24,26 | -22,26 |
-| Bus-Kompressor am Tick dB | 0,01 | 0,22 | 0,53 |
-| Bus-Trimm dB | +1,52 | +1,43 | +1,42 |
-| Änderung am Tick durch den Bus dB | +1,50 | +1,21 | +0,89 |
-| Wirkliche Änderung gegenüber c0 dB | 0 | +5,71 | +7,39 |
-| Bett-Duck höchstens / 95 % / Mittel dB, Zeitanteil | 3,8 / 0,3 / 1,2, 4 % | 3,8 / 1,0 / 1,5, 7 % | 3,6 / 1,0 / 1,6, 7 % |
-| Bass-Duck höchstens dB | 3,1 | 3,1 | 3,1 |
-| Schlagwerk-Bus höchstens / 95 % / Mittel dB | 3,5 / 2,5 / 1,8 | 3,5 / 2,5 / 1,8 | 3,5 / 2,5 / 1,6 |
-| Lautheit vor Nachregelung LUFS, Nachregelung dB | -23,10, 0,00 | -23,06, -0,04 | -23,04, -0,06 |
-| Naht | ok | ok | ok |
+| Motiv-Kompressor hoechstens / im Mittel dB | 1,9 / 1,0 | 3,4 / 1,1 | 2,5 / 0,9 |
+| Motiv Fensterpegel / Trimm dB | -0,35 / +0,35 | -0,92 / +0,92 | -0,28 / +0,28 |
+| Bett-Duck hoechstens / 95-%-Wert / im Mittel dB | 3,8 / 1,0 / 1,5 | 3,8 / 1,0 / 1,5 | 3,8 / 1,0 / 1,5 |
 
-Benutzte Mischpegel (R.MIX, einmal gesetzt, je Stück gleich): bell -6,0, choir -1,0, bass -11,0, drums -1,8 (Korrektur 0,00 dB), motiv -10,0.
+Die Werte der alten Spur (r17-a) liegen mir nicht vor (Lauf nicht aufgehoben).
 
-Spektrogramme: `spektrogramme/hub-r17-a-2x.png`, `spektrogramme/hub-r17-b-2x.png`.
+## Motivspur trocken, laengste Note (MIDI 64, 329,6 Hz, 2,75 s, Fenster 0,6 s nach Einsatz, 1,4 s)
+
+| | alt | a | b | c |
+|---|---|---|---|---|
+| Oberton-Pegel 1 bis 12 (dB, auf den staerksten) | 0 -14 -21 -42 -49 -58 -71 -55 -72 -62 -84 -72 | 0 -1 -3 -2 -11 -18 -24 -37 -20 -25 -27 -30 | 0 -15 -20 -39 -49 -58 -74 -56 -72 -64 -85 -73 | 0 0 -3 -1 -12 -16 -23 -32 -20 -23 -26 -28 |
+| Bandanteile 0-0,5 / 0,5-1 / 1-2 / 2-4 / >4 kHz (dB zur Summe) | -0,2 / -13,3 / -39,9 / -54,4 / -75,4 | -4,7 / -3,7 / -6,5 / -21,9 / -31,9 | -0,2 / -13,8 / -33,1 / -55,2 / -75,5 | -5,2 / -3,8 / -5,7 / -20,8 / -29,0 |
+| Schwerpunkt Hz | 348 | 778 | 346 | 819 |
+| Scheitelfaktor dB | 16,6 | 17,0 | 17,1 | 17,3 |
+| Anstieg / Abfall der ganzen Spur (4-ms-Fenster, erste Note, letzte Note) ms | 68 / 428 | 192 / 436 | 68 / 76 | 124 / 432 |
+
+Die Werte der letzten Zeile sind unsicher (Schwebungen und Vibrato verfaelschen die Schwellen; b: 76 ms beim Abfall ist ein Messartefakt). Zweite Messung an Einzelnoten (1,0 s, 10-ms-Fenster, Bezug Median im Haltebereich, ohne Nachfilter), Anstieg / Abfall in ms: a MIDI 64 40 / 235, MIDI 76 110 / 375; b 55 / 195 und 85 / 285; c 135 / 500 und 90 / 530. Richtwert Regel 22 (1): 66 / 201 ms.
+
+## Stimmenaufbau (durch Konstruktion)
+
+| | alt | a | b | c |
+|---|---|---|---|---|
+| Stimmen | 3 | 3 | 8 | 6 |
+| Stimmung (Cent) | -7 / 0 / +7 | -7 / 0 / +7 | normal, Streuung 9, +-16 begrenzt | normal, Streuung 8, +-16 begrenzt |
+| Vibrato | Sinus 4,4 bis 5,0 Hz, +-6,9 Cent | wie alt | Rate 4,6 bis 6,0 Hz driftend, Tiefe 5 bis 11 Cent driftend, Zittern, Beginn nach 0,15 s | wie b |
+| Einsatzstreuung | 0 | 0 | bis 25 ms | bis 20 ms |
+| Quelle | Impulszug (Kosinus-Fenster) | Glottis-Ableitung | wie alt | Glottis-Ableitung |
+| Formanten | fest 310->450, 870->800, 2250->2830 Hz | "ah" 800 (>=1,05 x Grundton) / 1150 / 2900 Hz, Q 7/9/14 | wie alt | wie a, je Stimme +-5 % |
+| Hauch | keiner | keiner | keiner | -17 dB zum Ton, Einsatz-Hauch -10 dB, 35 ms |
+| Hüllkurve (Rise/Fall) | 110 / 340 ms Cosinus | gleich | gleich | gleich |
+
+## Einzelproben (`einzelproben-r18/`)
+
+Takte 3 bis 11 der Schleife, Motiv allein mit dem Hall des Stuecks, alle vier mit demselben Gewinn (+9,11 dB), Spitze der lautesten -3 dBFS: `motiv-allein-r18-alt.ogg` (r17-a), `-a`, `-b`, `-c`; Spektrogramme in `einzelproben-r18/spektrogramme/`. Pruefsummen: `wav-r18.sha256`, `einzelproben-r18/wav-r18-einzel.sha256`.
