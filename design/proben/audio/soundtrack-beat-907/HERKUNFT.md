@@ -2,14 +2,25 @@
 
 Alles am 2026-12-01 per Synthese-Skript erzeugt (Python-Standardbibliothek und `ffmpeg`), nichts heruntergeladen, keine Aufnahmen. Probestücke außerhalb des Spiels; nichts unter `assets/` oder `src/` geändert.
 
-## Runde 4 (aktuell)
+## Runde 5 (aktuell)
 
 | Datei | Skript | Datum |
 |---|---|---|
-| `kampf-r4-a.ogg` (Loop, 32 s, 120 BPM; Motiv eine Oktave tiefer, gestrichene Stimme) | `bauen_r4.py --aus .` | 2026-12-01 |
-| `kampf-r4-b.ogg` (wie a, neue Feldtrommel-Snare) | `bauen_r4.py --aus .` | 2026-12-01 |
-| `stems/kampf-r4-b-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r4.py --aus .` | 2026-12-01 |
-| `messwerte.md`, `tabelle.md`, `wav.sha256`, `spektrogramme/` (nur Zahlen zu den 50 Messvorlagen, keine fremden Klaenge oder Bilder) | `messen_vorlagen2.py`, `messen_maskierung.py`, `messen_trommelpegel.py`, `messen.py` | 2026-12-01 |
+| `kampf-r5-a.ogg` (Loop, 32 s, 120 BPM; der Chor singt das Motiv, Snare zurückgenommen) | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
+| `kampf-r5-b.ogg` (wie a, Snare unverändert aus r4-b) | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
+| `stems/kampf-r5-a-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r5.py --aus . --motiv-db -11` | 2026-12-01 |
+| `messwerte.md`, `tabelle.md`, `wav.sha256`, `spektrogramme/` | `messen_vorlagen2.py`, `messen_maskierung.py`, `messen.py` | 2026-12-01 |
+
+Die Messvorlagen (fremde Sample-Pakete) wurden nur gelesen; im Repository stehen nur Zahlen. `bauen_r4.py` hat für Runde 5 zwei neue Parameter mit unveränderten Standardwerten (`stick_amp`, `anschlag` der Snare).
+
+## Runde 4 (in `runde4/`, Urteil: Richtung stimmt; Motiv-Klang passt noch nicht; Snare r4-b besser als r4-a, noch dominant)
+
+| Datei | Skript | Datum |
+|---|---|---|
+| `runde4/kampf-r4-a.ogg` (Loop, 32 s, 120 BPM; Motiv eine Oktave tiefer, gestrichene Stimme) | `bauen_r4.py --aus .` | 2026-12-01 |
+| `runde4/kampf-r4-b.ogg` (wie a, neue Feldtrommel-Snare) | `bauen_r4.py --aus .` | 2026-12-01 |
+| `runde4/stems/kampf-r4-b-bett.ogg`, `-schlagwerk.ogg`, `-bass.ogg`, `-motiv.ogg` | `bauen_r4.py --aus .` | 2026-12-01 |
+| `runde4/messwerte.md`, `tabelle.md`, `wav.sha256`, `spektrogramme/` (nur Zahlen zu den 50 Messvorlagen, keine fremden Klänge oder Bilder) | `messen_vorlagen2.py`, `messen_maskierung.py`, `messen_trommelpegel.py`, `messen.py` | 2026-12-01 |
 
 ## Runde 3 (in `runde3/`, Urteil: Richtung stimmt, Nacharbeit; Motiv-Klang zu hoch und zu weit vorn, Snare zu generisch)
 

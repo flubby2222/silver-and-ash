@@ -68,7 +68,7 @@ def K_hz(m):
     return 440.0 * 2 ** ((m - 69) / 12.0)
 
 
-def snare4(fb=235.0, tau_body=0.04, tau_carpet=0.035, mix_carpet=1.5, seed=31, dur=0.5, level=1.0):
+def snare4(fb=235.0, tau_body=0.04, tau_carpet=0.035, mix_carpet=1.5, seed=31, dur=0.5, level=1.0, stick_amp=0.55, anschlag=0.0012):
     """Feldtrommel: Fell mit vier Moden (1 : 1,59 : 2,14 : 2,65, hoehere schneller abklingend, Tonhoehe faellt zu Beginn um 12 %), Stockanschlag
     (weicher Rauschstoss, Tiefpass 2,2 kHz), lockerer Teppich (Rauschband 1,4 bis 6,5 kHz, setzt 6 ms spaeter und weich ein, klingt mit
     tau_carpet ab, durch zufaellige Stoesse (Rasseln) leicht ungleichmaessig)."""
@@ -89,12 +89,12 @@ def snare4(fb=235.0, tau_body=0.04, tau_carpet=0.035, mix_carpet=1.5, seed=31, d
         for j, (ratio, amp, dec) in enumerate(modes):
             phs[j] += fb * ratio * drop / SR
             s += amp * math.sin(tw * phs[j]) * math.exp(-t / (tau_body * dec))
-        s *= min(1.0, t / 0.0012)
+        s *= min(1.0, t / anschlag)
         c = carpet[i] * mix_carpet * math.exp(-t / tau_carpet) * (1.0 + 0.6 * rattle[i] / peak_r)
         c *= 0.5 - 0.5 * math.cos(math.pi * min(1.0, max(0.0, (t - 0.004) / 0.006)))
         s += c
         if i < len(stick):
-            s += 0.55 * stick[i] * math.exp(-t / 0.003)
+            s += stick_amp * stick[i] * math.exp(-t / 0.003)
         out[i] = math.tanh(1.3 * s * level)
     return R._fade(out)
 

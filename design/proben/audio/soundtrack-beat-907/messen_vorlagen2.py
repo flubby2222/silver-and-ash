@@ -37,6 +37,7 @@ def _peak_near(sp, sr, n, f, cents=60.0):
     a, b, c = math.log(max(sp[k - 1], 1e-12)), math.log(max(sp[k], 1e-12)), math.log(max(sp[k + 1], 1e-12))
     den = a - 2 * b + c
     off = 0.5 * (a - c) / den if den != 0 else 0.0
+    off = max(-0.5, min(0.5, off))          # bei flachem Spektrum nie ausserhalb des Messfensters
     return (k + off) * sr / n, L.db(sp[k])
 
 
@@ -101,7 +102,7 @@ def bewegung(x, sr, f0, start, dauer=1.0):
     while pos + nw <= len(x) and pos < start + int(dauer * sr):
         sp = L.spektrum(x, pos, nw)
         p = _peak_near(sp, sr, nw, f0, 60.0)
-        if p:
+        if p and p[0] > 0.0:
             fr.append(L.cent(p[0], f0))
             pg.append(p[1])
         pos += 2048
@@ -118,13 +119,14 @@ def bewegung(x, sr, f0, start, dauer=1.0):
     return pp(fr), pp(pg)
 
 
-def messen_ton_signal(x, sr, name):
+def messen_ton_signal(x, sr, name, f0_fest=None):
+    """f0_fest: bekannter Grundton in Hz (eigene Klaenge); sonst Oberwellen-Suche (bei Chorklaengen mit Vibrato unzuverlaessig)."""
     peak = max(abs(v) for v in x)
     rise, tpeak, d20, d40 = L.huell_kennzahlen(x, sr)
     ip = max(range(len(x)), key=lambda i: abs(x[i]))
     start = max(0, min(ip + int(0.05 * sr), len(x) - N)) if len(x) > N else 0
     sp = L.spektrum(x, start, N)
-    f0 = grundton(sp, sr, N)
+    f0 = f0_fest or grundton(sp, sr, N)
     if f0 is None:
         return dict(name=name, dur=len(x) / sr, peak=L.db(peak), rise=rise, d20=d20, d40=d40, f0=None)
     t = teiltoene(sp, sr, N, f0)
