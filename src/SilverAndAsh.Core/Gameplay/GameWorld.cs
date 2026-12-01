@@ -14,7 +14,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// (decision record 0003). There is one player for now; the name "Player" may become a list then.
 /// </para>
 /// </summary>
-public sealed class GameWorld
+public sealed partial class GameWorld
 {
     private readonly int _restartTicks;
     private readonly int _victoryTicks;
@@ -684,13 +684,9 @@ public sealed class GameWorld
     // a free ranged place, otherwise into the bag (issue #434); an item needs no place.
     private void Take(EquipmentDrop drop, Player taker)
     {
-        switch (drop)
+        if (!Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged))
         {
-            case WeaponDrop weapon when !taker.PickUp(weapon.Kind, weapon.Ranged):
-                return;
-            case ItemDrop item:
-                taker.Take(item.Kind);
-                break;
+            return;
         }
 
         _equipmentDrops.Remove(drop);
