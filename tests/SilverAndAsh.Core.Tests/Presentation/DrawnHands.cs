@@ -72,9 +72,11 @@ internal sealed class DrawnHands
             {
                 var longKick = hands.LongKick;
                 var model = Load(hold.File, LongWeaponPose.Parts);
-                model.Rig.Pose(model.Turns, LongWeaponPose.Weapon(kind, longKick) * models, model.Frames);
+                var reload = LongWeaponReload.At(kind, progress, weight);
+                LongWeaponPose.Turns(reload, model.Turns);
+                model.Rig.Pose(model.Turns, LongWeaponPose.Weapon(kind, longKick, reload) * models, model.Frames);
                 var weapon = MathF.Max(model.Corners(0), model.Corners(1));
-                return new(weapon, Sleeve(sleeve, LongWeaponPose.Hand(kind, longKick) * models, LongWeaponPose.Forearm(kind, sleeve.Rig.Pivots[1], longKick)));
+                return new(weapon, Sleeve(sleeve, LongWeaponPose.Hand(kind, longKick, reload) * models, LongWeaponPose.Forearm(kind, sleeve.Rig.Pivots[1], longKick, reload)));
             }
 
             case WeaponKind.Pistol:
