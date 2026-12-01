@@ -1,73 +1,83 @@
-# Messwerte und Aufbau – Hörprobe Soundtrack mit Beat (Issue #907)
+# Messwerte und Aufbau – Hörprobe Soundtrack mit Beat (Issue #907), Runde 2
 
-Stand 2026-12-01. Alles per Synthese-Skript (Python-Standardbibliothek, `ffmpeg`), nichts heruntergeladen. Ich kann nicht hören: Dieses Blatt beschreibt, was gebaut und gemessen wurde. Wie es klingt, entscheidet der Mensch.
+Stand 2026-12-01. Alles per Synthese-Skript (Python-Standardbibliothek, `ffmpeg`), nichts heruntergeladen. Ich kann nicht hören: Dieses Blatt beschreibt, was gebaut und gemessen wurde. Wie es klingt, entscheidet der Mensch. Gemessene Werte stehen in `tabelle.md` (alle Dateien) und in den `aufbau-*.md` (Form, Schichtpegel, Naht der WAV). Runde 1 liegt unverändert in `runde1/` (Fassung b ist abgelehnt und entfernt, der Übergangs-Demo-Entwurf entfällt).
 
 ## Abweichung von der Audio Bible
 
-Die Bible sagt noch "Keine komponierte Musik in 1.0". Diese Probe weicht davon ab, weil der Mensch den Beat ausdrücklich gewünscht hat. Sie bleibt ein Probestück außerhalb des Spiels; die Bible ändert erst die Leitung nach dem Urteil. Alle übrigen Regeln gelten weiter: nichts Helles, Schrilles oder Süßes, Bedrohung durch Tiefe statt Menge, Jingles mono, Ende leise (Regel 7, hier für die Jingles geprüft), PS1-Kette (22,05 kHz, ADPCM) bei den Schleifen.
+Die Bible sagt "Keine komponierte Musik in 1.0". Diese Probe weicht davon ab, weil der Mensch den Beat und nun auch Melodien ausdrücklich wünscht. Sie bleibt ein Probestück außerhalb des Spiels; die Bible ändert erst die Leitung nach dem Urteil. Zusätzlich weicht Runde 2 bewusst von "nichts Helles" ab: Hohe Töne (Harfe, Glas, hohe Stimme) sind verlangt; die Anteile über 3 kHz liegen laut Messung bei rund -18 bis -20 dB gegen das Gesamtsignal in den Stücken. Die PS1-Kette (22,05 kHz, ADPCM) und Moll (e-Moll, Katakomben-Akkorde) bleiben.
 
-## Aufbau Kampfmusik (Schleifen, Stereo, 4/4)
+## Was sich gegenüber Runde 1 ändert
 
-Gemeinsame Basis (Stimmung von `musik-katakomben`): Chor auf "u", Glocke, Akkordfolge mit Grundtönen 40/40/40/42 (Halbtonschritt am Ende der Folge). Darüber je Fassung eine eigene Schlagwerk-Schicht. Ruhig und Kampf nutzen dieselbe Basis mit gleichem Verstärkungsfaktor, nur die Beat-Schicht kommt im Kampf dazu; so lässt sich der Beat später über das Ruhig-Bett einblenden.
+- Fassung b ist verworfen und gelöscht (HERKUNFT.md: abgelehnt).
+- Kampf a neu gesetzt in zwei Tempi (100 und 116 BPM statt 84), nicht nur beschleunigt: eigene Taktzahl, eigene Melodie.
+- Kampf c2 hat einen neuen Anfang und ein Zusammenspiel von Schlagwerk und Melodie; Beat 2 dB leiser gegen c (Schlagwerk-Faktor -7 dB statt -5 dB).
+- Neue Töne: mehrstimmig, echte Melodie mit Frage- und Antwort-Takt, Akkordwechsel (Em, C, Am, Hm), Gegenstimme, hohe Lagen, vier Instrumente (Stimme, Harfe, Orgel, Glas).
+- Ruhig und Kampf sind getrennte Stücke; es gibt kein durchlaufendes Bett und keinen Übergang.
+- Solo-Stellen in jedem Stück (Tabelle unten).
+- Jingles: zwei neue Reihen mit gesetzten Tönen, ohne Gleiten.
 
-| Fassung | BPM | Takte | Schichten | Idee |
-|---|---|---|---|---|
-| a "schwerer-takt" | 84 | 16 | Chor, Glocke, Sub-Ton, Bassdrum, Fellschlag auf 2 und 4, wenig Hats | langsam, Halbzeit-Gefühl, der Beat trägt nur, die Stimmung bleibt vorn |
-| b "eisen-marsch" | 110 | 24 | Chor, Glocke, Basspuls (Klang aus #548), Bassdrum, Fellschlag, Eisenschlag, Hats | gerader Marsch, Basspuls als rhythmischer Boden |
-| c "gebrochener-schlag" | 140 | 28 | Chor, Glocke, Basspuls, gebrochene Bassdrum, Fellschlag, Eisenschlag, Hats | schneller, verschobene Akzente |
+Was am alten Anfang von c vermutlich befremdete (Annahme aus dem Aufbau, kein Höreindruck): Er begann nur mit einer einzelnen Bassdrum, dann spärliche Teile, der Chor stieg an der Schleifennaht aus der Stille an, und die Trommel lag über einem schon liegenden Bett, ohne sich auf die Töne zu beziehen. Neu: Takt 1 beginnt sofort mit Melodie-Ruf, Bassdrum, Bass und einem schon tragenden Chor; im letzten Takt steht ein Tom-Wirbel, der in Takt 1 führt.
 
-Pegel der Bestandteile nach Mischfaktor (RMS in dBFS, aus den Rohspuren): 
+Zusammenspiel in c2 (so gebaut): Bassdrum-Schläge und Melodie-Einsätze liegen auf denselben Schritten (Schritte 0, 3, 6 im Ruf-Takt); die Gegenstimme (Harfe) füllt die Lücken der Melodie; in den Solo-Stellen sinkt das Schlagwerk auf Puls oder dünn und lässt Raum; vor jedem Wechsel steht ein Wirbel mit Toms in Stimmung h2, a2, g2, e2; der Bass folgt der Bassdrum auf dem Akkord-Grundton.
 
-| Fassung | Chor | Glocke | Bass | Schlagwerk | Hats |
+## Aufbau der Stücke (Schleifen, Stereo, 4/4, 22,05 kHz, PS1-Kette)
+
+| Stück | Datei | BPM | Takte | Länge | Schlagwerk-Faktor |
 |---|---|---|---|---|---|
-| a | -7,6 | -26,2 | -12,4 | -17,4 | -53,3 |
-| b | -8,5 | -27,8 | -16,7 | -18,0 | -59,3 |
-| c | -8,6 | -27,5 | -13,9 | -15,7 | -52,8 |
+| Kampf a100 "schwerer-marsch" | `kampf-a100-schwerer-marsch-100bpm.ogg` | 100 | 24 | 57,6 s | -5 dB |
+| Kampf a116 "schwerer-marsch" | `kampf-a116-schwerer-marsch-116bpm.ogg` | 116 | 24 | 49,7 s | -5 dB |
+| Kampf c2 "gebrochener-schlag-2" | `kampf-c2-gebrochener-schlag-2-140bpm.ogg` | 140 | 32 | 54,9 s | -7 dB |
+| Ruhig c "ruhiges-stueck" | `ruhig-c-ruhiges-stueck-70bpm.ogg` | 70 | 16 | 54,9 s | nur Herzpuls |
 
-Das Schlagwerk liegt im Mittel deutlich unter dem Chor (Schläge sind kurz, die Spitzen liegen höher als das Mittel). Der Kampf liegt in a nur 1,3 dB über dem Ruhig-Mittel. Offener Punkt: Falls der Beat in der Hörprobe zu leise ist, sind die Schlagwerk-Faktoren in `VERSIONS[...]["mix"]["drums"]` der erste Hebel.
+## Solo-Stellen je Stück (Zeitpositionen aus dem Bauplan, ab Schleifenanfang)
 
-## Aufbau Ruhig und Übergang
+Außerhalb der Solo-Stellen führt die Stimme (Chor-Melodie); in den Solo-Stellen führt ein Instrument, der Rest begleitet leise (Bett auf den angegebenen Faktor, Schlagwerk dünn oder nur Puls).
 
-- `ruhig-a-...`: Chor, Glocke, Sub-Ton von Fassung a, ohne Beat. Gleiche Länge und gleiche Akkorde wie `kampf-a`.
-- `uebergang-a-...`: Überblendung in einer Datei, Ruhig, dann Beat ein, dann wieder aus, damit Ein- und Ausstieg hörbar sind. Das ist eine Demo-Datei, keine Schleife für den Einbau.
+| Stück | Solo | Zeit | Takte | Instrument | Begleitung |
+|---|---|---|---|---|---|
+| a100 | 1 | 9,6-19,2 s | 5-8 | Orgel | Puls, Bett 0,45 |
+| a100 | 2 | 28,8-38,4 s | 13-16 | Harfe | dünn, Bett 0,50 |
+| a100 | 3 | 38,4-48,0 s | 17-20 | Stimme (allein vorn) | dünn, Bett 0,60 |
+| a116 | 1 | 8,3-16,6 s | 5-8 | Orgel | Puls, Bett 0,45 |
+| a116 | 2 | 24,8-33,1 s | 13-16 | Harfe | dünn, Bett 0,50 |
+| a116 | 3 | 33,1-41,4 s | 17-20 | Stimme (allein vorn) | dünn, Bett 0,60 |
+| c2 | 1 | 10,3-17,1 s | 7-10 | Harfe | dünn, Bett 0,50 |
+| c2 | 2 | 27,4-34,3 s | 17-20 | Glas | Puls, Bett 0,50 |
+| c2 | 3 | 41,1-48,0 s | 25-28 | Orgel | Puls, Bett 0,45 |
+| ruhig | 1 | 13,7-27,4 s | 5-8 | Orgel | Herzpuls, Bett 0,70 |
+| ruhig | 2 | 27,4-41,1 s | 9-12 | Harfe | Herzpuls, Bett 0,70 |
+| ruhig | 3 | 41,1-48,0 s | 13-14 | Glas | Herzpuls, Bett 0,70 |
 
-## Aufbau Jingles (mono, 22,05 kHz, durch PS1-Kette)
+Die übrigen Strecken sind Tutti (volles Schlagwerk) oder "tutti_hoch" (Tutti mit zusätzlichen Glas-Akzenten in der Höhe). In den Soli liegt die Orgel eine Oktave unter der Chor-Melodie, Harfe und Glas eine Oktave darüber.
 
-Länge steigt mit der Stufe (1,0 / 1,3 / 1,7 / 2,0 s), Mittel steigt (-27,0 / -25,5 / -24,0 / -22,5 dBFS). Spitze höchstens -2 dBFS vor der Kette.
+## Pegelprüfung vor dem Bau (gemessen)
 
-- Reihe a "glocke-und-chor": Worn eine dumpfe Glocke (E3) mit leisem Holz-Klopfen; Forged zwei Glocken (E3, B3); Royal drei Glocken aufwärts (E3, G3, B3) mit Chor "u" darunter; Vampiric ein anschwellender Chor (tiefe Töne ab E2) bis 0,75 s, dann tiefer Glockenschlag und ein Sub-Ton.
-- Reihe b "eisen-und-kehle": Worn ein tiefer Bassdrum-Schlag; Forged zwei Eisenschläge (330 und 440 Hz) im Abstand von 0,19 s; Royal vier gezupfte FM-Töne aufwärts (E3, G3, B3, E4); Vampiric ein Herzschlag-Paar (zweiter Schlag leiser) mit weiteren Schichten, Details im Skript (`b_vampiric`).
-- `jingle-?-reihe-...wav`: alle vier Stufen hintereinander (9,6 s) zum Vergleichen.
+Die erste Fassung hatte die Melodie rund 12 dB (RMS) unter dem Chor-Bett (Bett -7,8 dBFS, Stimme -19,7 dBFS). Die Melodie-Schichten wurden deshalb um 9 dB angehoben (Stimme +6, Harfe +3, Glas +2, Orgel +3 dB). RMS der Schichten vor der PS1-Kette in der gebauten Fassung (dBFS):
 
-## Messwerte
+| Stück | Bett | Stimme | Harfe | Glas | Orgel | Bass | Schlagwerk |
+|---|---|---|---|---|---|---|---|
+| a100 | -8,5 | -10,0 | -14,8 | -16,7 | -18,7 | -17,9 | -18,6 |
+| a116 | -8,3 | -9,3 | -12,5 | -16,1 | -18,2 | -17,2 | -18,7 |
+| c2 | -7,8 | -10,7 | -14,2 | -18,7 | -20,2 | -17,4 | -21,4 |
+| ruhig | -7,9 | -10,4 | -14,3 | -19,2 | -13,7 | -15,1 | – |
 
-Spitze/Mittel über die ganze Datei, Lautheit in LUFS, Bänder in dB gegen das Gesamtmittel, "Ende" ist die Spitze der letzten 50 ms. Bei Schleifen: Naht = Sprung vom letzten zum ersten Sample gegen das 99,9-Prozent-Nachbarsample (je Kanal); "Pegel an der Naht" = 200 ms um die Naht gegen das Dateimittel.
+Beat-Pegel: In a ist das Schlagwerk gegen das Bett um 10 dB (RMS) leiser, in c2 um 13,6 dB (a100 -18,6 gegen -8,5; c2 -21,4 gegen -7,8). Das liegt auch an den dünnen und Puls-Stellen. Gegen Runde-1-c ist der Faktor 2 dB niedriger.
 
-Hinweis zur Spalte "stärkste Wiederholung": Die Autokorrelation der tiefen Hüllkurve liefert bei synkopierten Mustern ein Vielfaches oder eine Hälfte des gebauten Tempos (a: 176 statt 84, c: 78 statt 140); nur b stimmt (109 gegen 110). Sie ist deshalb keine Tempo-Gegenprobe, die gebauten BPM stehen oben.
+## Naht und Gesamtpegel (gemessen, siehe `tabelle.md` und `aufbau-*.md`)
 
-Hinweis zur Naht von `uebergang-a`: Im dekodierten OGG liegt der Sprung links bei 0,00497 gegen 0,00449. Die Datei endet und beginnt mit denselben Sampleinhalten wie `ruhig-a`, deren Naht ok ist; die Überschreitung um 0,0005 (rund -46 dBFS) ist vermutlich Vorbis-Randkodierung. Nicht an der WAV nachgemessen.
+- Mittel aller Stücke -24,0 dBFS (ruhig -26,0), Spitze höchstens -6,4 dBFS (a100), -8,2 (a116), -7,1 (c2), -10,4 (ruhig).
+- Naht auf der WAV (Sprung zwischen letztem und erstem Abtastwert gegen den 99,9-Prozent-Nachbarsprung): alle vier unter der Grenze, siehe `aufbau-*.md`. Die Naht der OGG (Vorbis-Frames) ist in `tabelle.md` ebenfalls unter der Grenze.
+- Ende der Stücke ist Schleife und fällt nicht leise ab (Spalte "Ende" in der Tabelle).
 
-Die vollständige Tabelle (mit Pegelverhältnissen der Bänder und Pegel an der Naht) steht in `tabelle.md`, Spektrogramme je Datei unter `spektrogramme/`.
+## Jingles (mono, 22,05 kHz, gesetzte Töne, ohne Gleiten)
 
-| Datei | Länge | Spitze | Mittel | Lautheit | Ende | Naht |
-|---|---|---|---|---|---|---|
-| kampf-a (84 BPM) | 45,71 s | -10,4 | -24,0 | -24,9 LUFS | -19 | ok |
-| kampf-b (110 BPM) | 52,36 s | -8,3 | -24,0 | -23,1 LUFS | -18 | ok |
-| kampf-c (140 BPM) | 48,00 s | -10,9 | -24,0 | -24,0 LUFS | -20 | ok |
-| ruhig-a | 45,71 s | -12,4 | -25,3 | -26,0 LUFS | -19 | ok |
-| uebergang-a | 45,71 s | -10,4 | -24,5 | -25,3 LUFS | -20 | knapp nicht ok (OGG, siehe oben) |
-| jingle-a 1 worn | 1,00 s | -18,3 | -27,0 | -28,3 LUFS | -63 | – |
-| jingle-a 2 forged | 1,30 s | -14,6 | -25,5 | -26,4 LUFS | -52 | – |
-| jingle-a 3 royal | 1,70 s | -11,1 | -24,0 | -24,8 LUFS | -53 | – |
-| jingle-a 4 vampiric | 2,00 s | -11,0 | -22,5 | -23,2 LUFS | -54 | – |
-| jingle-b 1 worn | 1,00 s | -13,7 | -27,0 | -29,7 LUFS | -84 | – |
-| jingle-b 2 forged | 1,30 s | -12,2 | -25,5 | -25,0 LUFS | -84 | – |
-| jingle-b 3 royal | 1,70 s | -11,1 | -24,0 | -24,9 LUFS | -72 | – |
-| jingle-b 4 vampiric | 2,00 s | -9,2 | -22,5 | -26,1 LUFS | -53 | – |
+Länge 1,0 / 1,3 / 1,7 / 2,0 s, Mittel -27,0 / -25,5 / -24,0 / -22,5 dBFS, Spitze höchstens -2 dBFS, Ausklang 0,35 s. Töne aus e-Moll. Stimmenzahl und höchster Ton steigen mit der Stufe.
 
-Alle Spitzen liegen unter -1,5 dBFS, die Mittel der Kampfstücke bei -24,0 dBFS (Maß aus #427). Bei den Jingles liegen die Enden bei -52 bis -84 dBFS; Regel 7 (höchstens -50 dBFS) ist erfüllt. Anmerkung: LUFS steigt nicht durchgehend mit der Stufe (b 4 vampiric -26,1 LUFS bei Mittel -22,5 dBFS), weil dort viel Energie unter 100 Hz liegt, die die K-Gewichtung abwertet.
+| Reihe | Worn | Forged | Royal | Vampiric |
+|---|---|---|---|---|
+| c "glas-und-harfe" | ein Glas-Ton E4 | Glas E4 und H4, Harfe H5 | Glas E4 H4 E5 aufwärts, Orgel E3+H3, Harfe G5 und H5 | Orgel E2 E3 H3, Glas E4 G4 H4 E5, Stimme H5, Glas E6, Harfe G6 und E6 (11 Töne, höchster G6) |
+| d "stimmen-und-orgel" | eine Stimme H4 | Stimmen E4+H4, Harfe E5 | Stimmen E4 H4 G5, Harfe H5 und E6 | Orgel E2+E3, Stimmen E4 G4 H4 D5, Stimme H5, Glas E6, Harfe D6 und E6 |
 
-## Empfehlungen (Vorhersage, kein Hörurteil)
+## Empfehlung (Vorhersage nach den bisherigen Urteilen, kein Hörurteil)
 
-- Kampfmusik: **Fassung a (84 BPM)**. Begründung aus den bisherigen Urteilen: Der Mensch mag die dunkle, langsame Musik; a lässt den Chor führen und nimmt dem Beat die Schärfe. Basspuls vor Trommel und Amboss (#548) und "Schlag mit Chor" (Skillpunkt) sprechen für Tiefe statt Dichte. b und c sind als Richtungen für "moderner" gedacht und weiter von der Bible-Stimmung weg.
-- Jingles: **Reihe a (Glocke und Chor)**. Sie bleibt in der Chor-Familie, die schon abgenommen wurde; Reihe b nutzt einen neuen Eisen-/Kehle-Klang ohne bisheriges Urteil.
+Kampf: c2, weil der Mensch c als nächstliegend nannte und in c2 genau seine Punkte (Anfang, Zusammenspiel) neu gebaut sind; a116 als Alternative, wenn a nur zu langsam war. Jingles: Reihe c, weil sie den Stufenunterschied über Länge, Stimmenzahl und Höhe am deutlichsten staffelt (Worn 1 Ton, Vampiric 11 Töne bis G6).

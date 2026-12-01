@@ -84,25 +84,23 @@ def messen(path, schleife, td):
         win = [v for c in chs for v in (c[-k:] + c[:k])]
         row["seam"] = "; ".join(seam) + (" ok" if ok else " NICHT ok")
         row["seamlvl"] = f"{rms(win) - (10 * math.log10(sum(v * v for c in chs for v in c) / (len(chs) * n))):+.1f} dB"
-        lag, c = tempo(path, td)
-        row["tempo"] = f"{lag:.2f} s = {60 / lag:.0f} BPM (r {c:.2f})"
     return row
 
 
 def main():
     ordner = Path(sys.argv[1])
     spec = "--spektrogramme" in sys.argv
-    files = sorted(list(ordner.glob("*.ogg")) + list(ordner.glob("jingle-*.wav")))
-    lines = ["| Datei | Länge | Spitze | Mittel | Lautheit | < 300 Hz | 300–3 000 Hz | > 3 000 Hz | Ende (letzte 50 ms) | Naht (Sprung ≤ 99,9 %) | Pegel an der Naht | stärkste Wiederholung 0,3–1,0 s |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    files = sorted(list(ordner.glob("*.ogg")) + list(ordner.glob("jingle*.wav")))
+    lines = ["| Datei | Länge | Spitze | Mittel | Lautheit | < 300 Hz | 300–3 000 Hz | > 3 000 Hz | Ende (letzte 50 ms) | Naht (Sprung ≤ 99,9 %) | Pegel an der Naht |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     if spec:
         (ordner / "spektrogramme").mkdir(exist_ok=True)
     for p in files:
-        schleife = p.suffix == ".ogg" and p.name.startswith(("kampf", "ruhig", "uebergang"))
+        schleife = p.suffix == ".ogg" and p.name.startswith(("kampf", "ruhig"))
         with tempfile.TemporaryDirectory() as td:
             r = messen(p, schleife, td)
         lines.append(f"| `{p.name}` | {r['len']:.2f} s | {r['peak']:.1f} dBFS | {r['mean']:.1f} dBFS | {r['lufs']:.1f} LUFS | {r['lo']:+.0f} dB | {r['mid']:+.0f} dB | "
-                     f"{r['hi']:+.0f} dB | {r['end']:.0f} dBFS | {r['seam']} | {r['seamlvl']} | {r['tempo']} |")
+                     f"{r['hi']:+.0f} dB | {r['end']:.0f} dBFS | {r['seam']} | {r['seamlvl']} |")
         if spec:
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(p), "-lavfi", "showspectrumpic=s=1000x360:legend=0:color=intensity,format=rgb24",
                             str(ordner / "spektrogramme" / (p.stem + ".png"))], check=True)

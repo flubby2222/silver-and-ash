@@ -2,26 +2,40 @@
 
 Alles am 2026-12-01 per Synthese-Skript erzeugt (Python-Standardbibliothek und `ffmpeg`), nichts heruntergeladen, keine Aufnahmen. Probestücke außerhalb des Spiels; nichts unter `assets/` oder `src/` geändert.
 
+## Runde 2 (aktuell)
+
 | Datei | Skript | Datum |
 |---|---|---|
-| `kampf-a-schwerer-takt-84bpm.ogg` | `bauen_musik.py --nur a` | 2026-12-01 |
-| `kampf-b-eisen-marsch-110bpm.ogg` | `bauen_musik.py --nur b` | 2026-12-01 |
+| `kampf-a100-schwerer-marsch-100bpm.ogg` | `bauen_musik2.py --nur kampf-a100` | 2026-12-01 |
+| `kampf-a116-schwerer-marsch-116bpm.ogg` | `bauen_musik2.py --nur kampf-a116` | 2026-12-01 |
+| `kampf-c2-gebrochener-schlag-2-140bpm.ogg` | `bauen_musik2.py --nur kampf-c2` | 2026-12-01 |
+| `ruhig-c-ruhiges-stueck-70bpm.ogg` | `bauen_musik2.py --nur ruhig-c` | 2026-12-01 |
+| `jingle2-c-1-worn-…` bis `jingle2-c-4-vampiric-glas-und-harfe.wav`, `jingle2-c-reihe-glas-und-harfe.wav` | `bauen_jingles2.py` | 2026-12-01 |
+| `jingle2-d-1-worn-…` bis `jingle2-d-4-vampiric-stimmen-und-orgel.wav`, `jingle2-d-reihe-stimmen-und-orgel.wav` | `bauen_jingles2.py` | 2026-12-01 |
+
+## Runde 1 (in `runde1/`, Urteil des Menschen: a zu langsam, c näher dran, Jingles nichts davon)
+
+| Datei | Skript | Datum |
+|---|---|---|
+| `kampf-a-schwerer-takt-84bpm.ogg`, `ruhig-a-schwerer-takt-84bpm.ogg` | `bauen_musik.py --nur a --ruhig a` | 2026-12-01 |
 | `kampf-c-gebrochener-schlag-140bpm.ogg` | `bauen_musik.py --nur c` | 2026-12-01 |
-| `ruhig-a-schwerer-takt-84bpm.ogg` | `bauen_musik.py --nur a --ruhig a` | 2026-12-01 |
-| `uebergang-a-schwerer-takt-ruhig-beat-ruhig.ogg` | `bauen_musik.py --nur a --ruhig a` | 2026-12-01 |
-| `jingle-a-1-worn-…` bis `jingle-a-4-vampiric-glocke-und-chor.wav`, `jingle-a-reihe-glocke-und-chor.wav` | `bauen_jingles.py` | 2026-12-01 |
-| `jingle-b-1-worn-…` bis `jingle-b-4-vampiric-eisen-und-kehle.wav`, `jingle-b-reihe-eisen-und-kehle.wav` | `bauen_jingles.py` | 2026-12-01 |
+| `jingle-a-…-glocke-und-chor.wav` (5 Dateien) | `bauen_jingles.py` | 2026-12-01 |
+| `kampf-b-eisen-marsch-110bpm.ogg`, `jingle-b-…-eisen-und-kehle.wav` | `bauen_musik.py --nur b`, `bauen_jingles.py` | abgelehnt, Dateien entfernt |
+| `uebergang-a-…ogg` | `bauen_musik.py` | verworfen (der Mensch will eigene Stücke), Datei entfernt |
 
-Gebaut auf den vorhandenen Bausteinen aus `tools/audio/`: `synth.py`, `musik_klang.py` (Chor, Glocke, Herzschlag-Trommel), `musik_erzeugen.py` (Schleifen-Umbruch, Chor-Formung, Hall-Faltung), `musik_boss_haendler.py` (Basspuls-Klang in Fassung b), `ambiente_hp3.py` (PS1-Kette für Schleifen), `ps1_klang.py`. Neu ist nur das Schlagwerk (Bassdrum, Fellschlag/Snare, Hats, Eisenschlag, Sub-Töne) in `bauen_musik.py` und die Jingle-Klänge in `bauen_jingles.py`.
+## Bausteine
 
-`messen.py` schreibt `tabelle.md` (Länge, Spitze, Mittel, Lautheit, Bänder, Ende, Naht, Tempo-Gegenprobe) und mit `--spektrogramme` die Bilder unter `spektrogramme/`. `wav.sha256` hält die SHA-256 der (nicht eingecheckten) WAV-Fassungen der Musik fest, aus denen die OGG-Dateien kommen.
+`tools/audio/`: `synth.py`, `musik_klang.py` (Chor, Glocke, Orgel), `musik_erzeugen.py` (Schleifen-Umbruch, Chor-Formung, Hall-Faltung), `ambiente_hp3.py` (PS1-Kette für Schleifen), `ps1_klang.py`. Neu in dieser Probe: Schlagwerk und Bassklang (`bauen_musik.py`), Stimme, Harfe und der Stückbau mit Soli (`bauen_musik2.py`), Jingle-Partituren (`bauen_jingles.py`, `bauen_jingles2.py`).
 
-Nachbauen (Musik dauert je Fassung einige Minuten, in drei Prozessen parallel):
+`messen.py` schreibt `tabelle.md` (Länge, Spitze, Mittel, Lautheit, Bänder, Ende, Naht) und mit `--spektrogramme` die Bilder unter `spektrogramme/`. `aufbau-*.md` hält Form, Schichtpegel und SHA-256 der (nicht eingecheckten) WAV-Fassung je Stück fest; `wav.sha256` sammelt die Hashes.
+
+Nachbauen (Musik je Stück einige Minuten; Zwischenspeicher über die Umgebungsvariable `SILVERASH_MUSIK_CACHE` auf einen eigenen Ordner):
 
 ```
-python design/proben/audio/soundtrack-beat-907/bauen_musik.py --aus <ordner> --nur a --ruhig a
-python design/proben/audio/soundtrack-beat-907/bauen_musik.py --aus <ordner> --nur b --ruhig a
-python design/proben/audio/soundtrack-beat-907/bauen_musik.py --aus <ordner> --nur c --ruhig a
-python design/proben/audio/soundtrack-beat-907/bauen_jingles.py --aus <ordner>
+python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-a100
+python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-a116
+python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur kampf-c2
+python design/proben/audio/soundtrack-beat-907/bauen_musik2.py --aus <ordner> --nur ruhig-c
+python design/proben/audio/soundtrack-beat-907/bauen_jingles2.py --aus <ordner>
 python design/proben/audio/soundtrack-beat-907/messen.py <ordner> --spektrogramme
 ```
