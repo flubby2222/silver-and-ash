@@ -125,6 +125,10 @@ def werkstein(c):
 # jede Wandkachel auf diese Stufen ab: die hellste Farbe der Kachel auf Stufe 3.
 WERKSTEIN = [werkstein(c) for c in STEIN[11:15]]
 
+# Violett, 8 Stufen (Issue #890): die Reihe des Blutegels (Leech, Fassung b1 der Effekt-Probe #616), vorläufig entschieden von
+# der Leitung; der Mensch urteilt im Spieltest. Aus der Probe (design/proben/grafik/statuseffekte-616/r2/violett-vorschlag.json).
+VIOLETT = [(22, 12, 34), (38, 20, 58), (58, 30, 88), (82, 44, 120), (112, 62, 156), (150, 92, 190), (190, 140, 220), (226, 200, 240)]
+
 # Wofür eine Akzent-Reihe da ist (kommt in die Datei, damit niemand sie als Flächenfarbe nimmt)
 ZWECK = {
     "Holz": "Türen, Kisten der Stufe Worn; später Balken und Möbel",
@@ -132,6 +136,7 @@ ZWECK = {
     "Messing/Gold": "Beute der Stufe Royal, Schlüssel, Zierrat; später Kerzenleuchter",
     "Blutrot": "Blut, Treffer, Gefahr, Beute der Stufe Vampiric; nie als bloße Zierde",
     "Werkstein": "besondere Portale: Bogenläufe, Kämpfer und Sockel des Bosstors; nie als Wandfläche",
+    "Violett": "Effekte: der Blutegel (Leech) am Gegner; nie als Fläche, nie an Gegnern als Warnfarbe",
 }
 VERWENDUNG = {
     "Stein": "Wände, Böden, Decken (Fläche)",
@@ -175,6 +180,7 @@ def build_rows():
                     colours[step] = c
             target.append((name, colours))
     akzent.append(("Werkstein", list(WERKSTEIN)))
+    akzent.append(("Violett", list(VIOLETT)))
     return grund, akzent
 
 

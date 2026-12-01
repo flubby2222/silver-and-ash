@@ -17,6 +17,8 @@ internal sealed class LevelShader : IDisposable
     private readonly int _seeThroughLocation;
     private readonly int _patternLocation;
     private readonly int _patternOnlyLocation;
+    private readonly int _patternAltLocation;
+    private readonly int _patternPhaseLocation;
     private readonly int _muzzleLightLocation;
     private Vector4 _muzzleLight = Vector4.Zero;
     private readonly int _strikeLightLocation;
@@ -42,11 +44,15 @@ internal sealed class LevelShader : IDisposable
         _seeThroughLocation = Raylib.GetShaderLocation(Shader, "seeThrough");
         _patternLocation = Raylib.GetShaderLocation(Shader, "pattern");
         _patternOnlyLocation = Raylib.GetShaderLocation(Shader, "patternOnly");
+        _patternAltLocation = Raylib.GetShaderLocation(Shader, "patternAlt");
+        _patternPhaseLocation = Raylib.GetShaderLocation(Shader, "patternPhase");
         _muzzleLightLocation = Raylib.GetShaderLocation(Shader, "muzzleLight");
         SetFloat("glow", 0f);
         SetInt("seeThrough", 0);
         Raylib.SetShaderValue(Shader, _patternLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
         SetInt("patternOnly", 0);
+        Raylib.SetShaderValue(Shader, _patternAltLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
+        SetInt("patternPhase", 0);
         Raylib.SetShaderValue(Shader, _muzzleLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
         SetFloat("muzzleReach", MuzzleBlast.LightReach);
         _strikeLightLocation = Raylib.GetShaderLocation(Shader, "strikeLight");
@@ -80,9 +86,21 @@ internal sealed class LevelShader : IDisposable
 
     public Shader Shader { get; }
 
+    /// <summary>Where the camera is, as last told to <see cref="SetCameraPosition"/> (the outlines of effects need the distance).</summary>
+    public Vector3 CameraPosition { get; private set; }
+
+    /// <summary>The world's tick of the frame being drawn, as last told to <see cref="SetClock"/> (the stripes of an outline wander with it).</summary>
+    public long ClockTicks { get; private set; }
+
+    /// <summary>Tells the shader the world's tick of this frame, so a photo of the same tick looks the same. Call once per frame before drawing.</summary>
+    public void SetClock(long ticks) => ClockTicks = ticks;
+
     /// <summary>Tells the shader where the camera is. Call once per frame before drawing.</summary>
-    public void SetCameraPosition(Vector3 position) =>
+    public void SetCameraPosition(Vector3 position)
+    {
+        CameraPosition = position;
         Raylib.SetShaderValue(Shader, _viewPositionLocation, position, ShaderUniformDataType.Vec3);
+    }
 
     /// <summary>
     /// The warm light of a shot (issue #853): everything drawn from now on within <see cref="MuzzleBlast.LightReach"/> of
@@ -171,6 +189,28 @@ internal sealed class LevelShader : IDisposable
         Rlgl.DrawRenderBatchActive();
         var value = new Vector4(color.R / 255f, color.G / 255f, color.B / 255f, Math.Clamp(share, 0f, 1f));
         Raylib.SetShaderValue(Shader, _patternLocation, value, ShaderUniformDataType.Vec4);
+    }
+
+    /// <summary>
+    /// Lets the dots of the pattern (<see cref="SetPattern"/>) alternate between the pattern's colour and
+    /// <paramref name="alt"/> (issue #890, the outline of Marked and Leech): after <paramref name="pattern"/> stripes or a
+    /// checker pinned to the pixels of the picture (<see cref="OutlineLook.IsAlt"/>), the stripes wandered on by
+    /// <paramref name="phase"/>. <see cref="ClearOutlinePattern"/> switches it off again.
+    /// </summary>
+    public void SetOutlinePattern(Color alt, OutlinePattern pattern, int phase)
+    {
+        // As with the flash: triangles collected before must not get the new value.
+        Rlgl.DrawRenderBatchActive();
+        var mode = pattern == OutlinePattern.Stripes ? 1f : 2f;
+        Raylib.SetShaderValue(Shader, _patternAltLocation, new Vector4(alt.R / 255f, alt.G / 255f, alt.B / 255f, mode), ShaderUniformDataType.Vec4);
+        Raylib.SetShaderValue(Shader, _patternPhaseLocation, phase, ShaderUniformDataType.Int);
+    }
+
+    /// <summary>Switches the second colour of the pattern off (<see cref="SetOutlinePattern"/>).</summary>
+    public void ClearOutlinePattern()
+    {
+        Rlgl.DrawRenderBatchActive();
+        Raylib.SetShaderValue(Shader, _patternAltLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
     }
 
     /// <summary>

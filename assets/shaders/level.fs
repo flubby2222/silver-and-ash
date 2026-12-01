@@ -21,6 +21,9 @@ uniform float glow;            // a part that shines by itself (issue #480): the
 uniform int seeThrough;        // 1: keep the alpha of the colour - see-through effects such as dust (issue #609); 0: solid
 uniform vec4 pattern;          // a dot pattern of two colours (issue #775, the frost on the floor): where the threshold
                                // of the pattern lies below a, the surface takes rgb instead of its own colour (a 0: none)
+uniform vec4 patternAlt;       // the outline of an effect (issue #890): with a > 0 the dots of the pattern alternate between pattern.rgb
+                               // and rgb here - a 1: diagonal stripes three pixels wide, a 2: a checker (OutlineLook.IsAlt; 0: none)
+uniform int patternPhase;      // how far the stripes have wandered (OutlineLook.PhaseAt)
 uniform int patternOnly;       // 1: only the dots of the pattern are drawn, the pixels between them left out (issue #825,
                                // the glow of loot on the floor); 0: between the dots the surface's own colour
 uniform vec4 muzzleLight;      // the light of a shot (issue #853): xyz where, w how strong (0: none; MuzzleBlast.LightStrength)
@@ -47,6 +50,19 @@ float threshold()
 {
     ivec2 cell = ivec2(gl_FragCoord.xy) % 4;
     return (float(bayer[cell.y * 4 + cell.x]) + 0.5) / 16.0;
+}
+
+// Whether this pixel takes the second colour of an outline (issue #890, OutlineLook.IsAlt): stripes where
+// (x - y + 4800 + phase) / 3 is a multiple of 3, a checker on every second pixel. y counts from the bottom here.
+bool outlineAlt()
+{
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    if (patternAlt.a > 1.5)
+    {
+        return ((pixel.x + pixel.y) % 2) == 1;
+    }
+
+    return (((pixel.x - pixel.y + 4800 + patternPhase) / 3) % 3) == 0;
 }
 
 // The warm light of a shot (issue #853, probe C): what lies near the muzzle gets a share of its own colour in the
@@ -83,7 +99,7 @@ void main()
     {
         if (threshold() < pattern.a)
         {
-            surface = pattern.rgb;
+            surface = (patternAlt.a > 0.0 && outlineAlt()) ? patternAlt.rgb : pattern.rgb;
         }
         else if (patternOnly == 1)
         {

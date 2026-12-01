@@ -157,7 +157,7 @@ public static class PhotoScenes
                 Ticks = 900,
                 StopWhen = world => world.Events.Any(gameEvent => gameEvent is GhoulStruck),
             }),
-        new("ghoul-marked-4m", "A marked ghoul 4 m away, just marked: the shimmer round it, its time left above its head (issue #506).",
+        new("ghoul-marked-4m", "A marked ghoul 4 m away, just marked: the ring of bone-white stripes round it, its time left above its head (issues #506, #890).",
             studio => new PhotoSetup(Marked(studio.Arena('G', 4)))),
         new("ghoul-marked-late", "A marked ghoul coming closer, 0.4 s of its mark left (issue #506).",
             studio => new PhotoSetup(Marked(studio.Arena('G', 4)))
@@ -216,15 +216,60 @@ public static class PhotoScenes
             studio => new PhotoSetup(Stunned(Chilled(studio.ArenaPair('G', 10)), 1))),
         new("ghouls-burning-stunned-4m", "Two ghouls side by side 4 m away, the left one just stunned, the right one just set alight: the sparks next to the burning shimmer (issue #778).",
             studio => new PhotoSetup(Stunned(Burning(studio.ArenaPair('G', 4)), 1))),
-        new("ghouls-marked-stunned-4m", "Two ghouls side by side 4 m away, the left one just stunned, the right one just marked: the sparks next to the violet shimmer (issue #778).",
+        new("ghouls-marked-stunned-4m", "Two ghouls side by side 4 m away, the left one just stunned, the right one just marked: the sparks next to the ring of the mark (issues #778, #890).",
             studio => new PhotoSetup(Stunned(Marked(studio.ArenaPair('G', 4)), 1))),
         new("ghoul-chilled-and-stunned-4m", "A ghoul 4 m away, chilled and stunned at once: frost on the body and sparks above the head, both timers (issue #778).",
             studio => new PhotoSetup(Stunned(Chilled(studio.Arena('G', 4)), 0))),
         new("ghouls-chilled-burning", "Two ghouls side by side 6 m away, one just chilled, the other just set alight: frost next to the burning shimmer (issue #775).",
             studio => new PhotoSetup(Burning(Chilled(studio.ArenaPair('G', 6)), 1))),
-        new("ghouls-chilled-marked", "Two ghouls side by side 6 m away, one just chilled, the other just marked: frost next to the violet shimmer (issue #775).",
+        new("ghouls-chilled-marked", "Two ghouls side by side 6 m away, one just chilled, the other just marked: frost next to the ring of the mark (issues #775, #890).",
             studio => new PhotoSetup(Marked(Chilled(studio.ArenaPair('G', 6)), 1))),
+        new("ghoul-marked-8m", "A marked ghoul 8 m away: the ring of bone-white stripes with its dark contour (issue #890).",
+            studio => new PhotoSetup(Marked(studio.Arena('G', 8)))),
+        new("ghoul-leech-4m", "A ghoul 4 m away with a Leech on it: a violet tint, a dotted ring, streaks down the body, a broken thread with beads and drops (issue #890).",
+            studio => new PhotoSetup(Leeched(studio.Arena('G', 4)))),
+        new("ghoul-leech-8m", "A ghoul with a Leech 8 m away (issue #890).",
+            studio => new PhotoSetup(Leeched(studio.Arena('G', 8)))),
+        new("ghoul-mark-ended", "The same marked ghoul the tick its mark has run out: no ring left (issue #890).",
+            studio => new PhotoSetup(Marked(studio.Arena('G', 8)))
+            {
+                Ticks = 900,
+                StopWhen = world => !world.Ghouls[0].Status.Has(StatusKind.Marked),
+            }),
+        new("bat-marked-4m", "A marked bat 4 m away in the air: the ring round the wings and body (issue #890).",
+            studio => new PhotoSetup(MarkedOf(studio.Arena('B', 4), world => world.Bats[0]))),
+        new("bat-leech-4m", "A bat with a Leech on it 4 m away (issue #890).",
+            studio => new PhotoSetup(LeechedOf(studio.Arena('B', 4), world => world.Bats[0]))),
+        new("gorm-marked", "A marked Gorm 8 m away in a hall as high as his boss room: the ring round the whole figure (issue #890).",
+            studio => new PhotoSetup(MarkedOf(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight), world => world.Gorm!))),
+        new("gorm-leech", "Gorm with a Leech on him 8 m away in a hall as high as his boss room (issue #890).",
+            studio => new PhotoSetup(LeechedOf(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight), world => world.Gorm!))),
+        new("ghouls-five-effects-8m", "Five ghouls side by side 8 m away, from the player's right to left: chilled, stunned, set alight, marked, with a Leech - frost, sparks, flames, ring and violet told apart at a distance, and no red among them (issue #890).",
+            studio => new PhotoSetup(Leeched(Marked(Burning(Stunned(Chilled(studio.ArenaFive('G', 8)), 1), 2), 3), 4))),
+        new("ghouls-five-effects-4m", "The same five ghouls 4 m away (issue #890).",
+            studio => new PhotoSetup(Leeched(Marked(Burning(Stunned(Chilled(studio.ArenaFive('G', 4)), 1), 2), 3), 4))),
     ];
+
+    // Ghoul number index of the world with a Leech on it (issue #890). The world refuses a Leech on an enemy - it heals the
+    // shooter - so the picture puts it on by hand, for as long as the clip of it runs.
+    private static GameWorld Leeched(GameWorld world, int index = 0) => LeechedOf(world, w => w.Ghouls[index]);
+
+    // The enemy `pick` finds in the world, with a Leech on it (issue #890).
+    private static GameWorld LeechedOf(GameWorld world, Func<GameWorld, IEnemy> pick)
+    {
+        pick(world).Status.Apply(StatusKind.Leech, LeechPhotoTicks, world.Player.Id);
+        return world;
+    }
+
+    // The enemy `pick` finds in the world, marked by a player (issue #890).
+    private static GameWorld MarkedOf(GameWorld world, Func<GameWorld, IEnemy> pick)
+    {
+        world.ApplyStatus(pick(world), StatusKind.Marked, world.Player);
+        return world;
+    }
+
+    /// <summary>How long the pictures keep a Leech on an enemy: 1.5 s, one round and a half of the loop of its beads and drops (issue #890).</summary>
+    public const int LeechPhotoTicks = 90;
 
     // Ghoul number index of the world stunned by a player, as a weapon would (issue #509).
     private static GameWorld Stunned(GameWorld world, int index)

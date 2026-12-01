@@ -144,6 +144,7 @@ public class PhotoSceneTests
             "ghoul-chill-ended",
             "ghouls-chilled-burning",
             "ghouls-chilled-marked",
+            "ghoul-marked-8m", "ghoul-leech-4m", "ghoul-leech-8m", "ghoul-mark-ended", "bat-marked-4m", "bat-leech-4m", "gorm-marked", "gorm-leech", "ghouls-five-effects-8m", "ghouls-five-effects-4m", // issue #890
             "bat-chilled-4m",
             "gorm-chilled",
             "gorm-loot-4m", "gorm-loot-8m",

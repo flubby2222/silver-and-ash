@@ -70,7 +70,7 @@ public class EnemyStatusReadoutTests
         var readout = Assert.Single(EnemyStatusReadout.Of(world));
         Assert.Equal(ghoul.Id, readout.EnemyId);
         var look = StatusLooks.Of(StatusKind.Marked, StatusLooks.All);
-        Assert.Equal([new StatusLine(StatusKind.Marked, look.Colour, EnemyStatusReadout.TimerText(MarkTicks))], readout.Lines);
+        Assert.Equal([new StatusLine(StatusKind.Marked, look.Colour, EnemyStatusReadout.TimerText(MarkTicks), StatusForm.Outline)], readout.Lines);
 
         // 24 ticks left: "0.4s", the example of the issue.
         Assert.True(MarkTicks > 24, "The mark of the balance file must last longer than 0.4 s for this test.");

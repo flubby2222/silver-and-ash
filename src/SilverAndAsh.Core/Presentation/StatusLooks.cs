@@ -28,6 +28,18 @@ public enum StatusForm
     /// the upper edges of the body and a tint of glowing brass over the body. See <see cref="FlameLook"/>.
     /// </summary>
     Flame,
+
+    /// <summary>
+    /// Only an outline round the figure (Marked, version B of round 2 of the effects trial piece #616, issue #890): nothing is
+    /// drawn beside the figure, the figure's own view draws the ring (<see cref="StatusOutline"/>, <see cref="MarkedLook"/>).
+    /// </summary>
+    Outline,
+
+    /// <summary>
+    /// Leech (version b1 of round 3 of the effects trial piece #616, issue #890): a violet tint and a dotted outline of the body
+    /// and, beside it, streaks, a thread, beads and drops. See <see cref="LeechLook"/>.
+    /// </summary>
+    Leech,
 }
 
 /// <summary>
@@ -40,16 +52,17 @@ public readonly record struct StatusTint((byte R, byte G, byte B) Colour, float 
 /// How one kind of status effect shows on an enemy (issue #506): the colour of its shimmer and of its time left, the
 /// ramp of the main palette that colour is a step of, and whether it shows its time left at all (Leech acts at once and
 /// shows none). Since issue #775 also the shape it takes on the body (<paramref name="Form"/>, motes unless a trial
-/// piece decided another) and the tint of the whole body, if any (<paramref name="Tint"/>).
+/// piece decided another), the tint of the whole body, if any (<paramref name="Tint"/>), and since issue #890 the outline
+/// round the figure, if any (<paramref name="Outline"/>).
 /// </summary>
 public readonly record struct StatusLook(
     StatusKind Kind, string Ramp, (byte R, byte G, byte B) Colour, bool ShowsTimer,
-    StatusForm Form = StatusForm.Motes, StatusTint? Tint = null);
+    StatusForm Form = StatusForm.Motes, StatusTint? Tint = null, StatusOutline? Outline = null);
 
 /// <summary>
 /// The looks of every status effect, one entry per kind (issue #506). A new kind is one more entry here - with its
-/// colour and whether it shows a timer (Leech with <c>ShowsTimer: false</c>). Placeholders until the trial
-/// piece of the effects decides: every colour a step of the main palette, each effect a hue of its own (violet mark,
+/// colour and whether it shows a timer (Leech with <c>ShowsTimer: false</c>). Since issue #890 every effect shows as its trial
+/// piece decided: every colour a step of the main palette, each effect a hue of its own (bone-white mark, violet leech,
 /// warm flame, cold frost), never red (red on an enemy belongs to the eyes announcing a blow). A test checks the colours
 /// against the palette file.
 /// </summary>
@@ -58,8 +71,9 @@ public static class StatusLooks
     /// <summary>Every look, in the order of the kinds.</summary>
     public static IReadOnlyList<StatusLook> All { get; } =
     [
-        // Marked: Werkstein 3 (209, 193, 200), the lightest step of the main palette with a violet hue (provisional).
-        new(StatusKind.Marked, EffectColours.Ashlar, (209, 193, 200), ShowsTimer: true),
+        // Marked: Haut/Knochen 7 (216, 210, 192), bone white - the stripes of the ring of version B of round 2 of the effects
+        // trial piece (issue #890). A ring round the whole figure, no body of its own, see MarkedLook.
+        new(StatusKind.Marked, EffectColours.Bone, MarkedLook.Bright, ShowsTimer: true, Form: StatusForm.Outline, Outline: MarkedLook.Outline),
 
         // Cleansing Flame: Messing/Gold 7 (238, 228, 160), white gold - the brightest warm step, well away from the gold of
         // the Royal tier (Messing/Gold 5) and from red (issue #507). On the body as "c2 - 16 kleinere" of the effects trial
@@ -76,11 +90,10 @@ public static class StatusLooks
         // (issue #778, see StunLook), no tint of the body.
         new(StatusKind.Stun, EffectColours.Iron, StunLook.Arms, ShowsTimer: true, Form: StatusForm.Sparks),
 
-        // Leech (issue #510): acts on the player at once and never sits on an enemy, so today nothing draws this look.
-        // Violet belongs to Leech (effects trial piece, issue #616, version b1), but the ramp "Violett" is not in the main
-        // palette yet; until it is, Werkstein 2 (195, 182, 188) - a step of the palette's most violet ramp, one step below
-        // the mark - stands in (provisional). No timer: Leech has no duration.
-        new(StatusKind.Leech, EffectColours.Ashlar, (195, 182, 188), ShowsTimer: false),
+        // Leech (issue #510): violet, version b1 of round 3 of the effects trial piece (issue #890): Violett 6 (190, 140, 220), a
+        // violet tint and a dotted ring, see LeechLook. No timer: Leech has no duration. It acts on the player at once and
+        // never sits on an enemy in the game (GameWorld.ApplyStatus), so only the photo scenes and tests show this look.
+        new(StatusKind.Leech, EffectColours.Violet, LeechLook.Bright, ShowsTimer: false, Form: StatusForm.Leech, Tint: LeechLook.Tint, Outline: LeechLook.Outline),
     ];
 
     /// <summary>The look of <paramref name="kind"/> in <paramref name="looks"/>; a kind without one is an error of the table.</summary>
@@ -110,6 +123,40 @@ public static class StatusLooks
 
     /// <inheritdoc cref="TintOf(Ghoul)"/>
     public static StatusTint? TintOf(Gorm gorm) => TintOf(gorm, All);
+
+    /// <summary>
+    /// The outline round the figure of <paramref name="enemy"/> (issue #890): that of its first effect, in the order of the
+    /// kinds, whose look has one - null without such an effect, and once it is dead or still hidden. It ends on the tick its
+    /// effect ends.
+    /// </summary>
+    public static StatusOutline? OutlineOf(Ghoul ghoul) => OutlineOf(ghoul, All);
+
+    /// <inheritdoc cref="OutlineOf(Ghoul)"/>
+    public static StatusOutline? OutlineOf(Bat bat) => OutlineOf(bat, All);
+
+    /// <inheritdoc cref="OutlineOf(Ghoul)"/>
+    public static StatusOutline? OutlineOf(Gorm gorm) => OutlineOf(gorm, All);
+
+    /// <summary>The same with another table of looks (for tests).</summary>
+    internal static StatusOutline? OutlineOf(IEnemy enemy, IReadOnlyList<StatusLook> looks)
+    {
+        ArgumentNullException.ThrowIfNull(enemy);
+        ArgumentNullException.ThrowIfNull(looks);
+        if (enemy.IsDead || enemy.IsHidden)
+        {
+            return null;
+        }
+
+        foreach (var (kind, _) in enemy.Status.InOrder())
+        {
+            if (Of(kind, looks).Outline is { } outline)
+            {
+                return outline;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The same with another table of looks (for tests).</summary>
     internal static StatusTint? TintOf(IEnemy enemy, IReadOnlyList<StatusLook> looks)

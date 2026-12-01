@@ -41,6 +41,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
     private readonly Dictionary<int, State> _states = [];
     private readonly Matrix4x4[] _turns = new Matrix4x4[BatPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[BatPose.Parts.Count];
+    private readonly Matrix4x4[] _shifted = new Matrix4x4[BatPose.Parts.Count];
     private float _time;
 
     public void OnEvent(GameEvent gameEvent)
@@ -112,6 +113,9 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         var (tint, amount) = state.Flash > 0f ? (FlashColor, state.Flash)
             : glow > 0f ? (GlowColor, 0.25f + 0.65f * glow)
             : StatusView.Tint(StatusLooks.TintOf(bat));
+        // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
+        StatusOutlineView.Draw(
+            shader, StatusLooks.OutlineOf(bat), bat.ShownPosition + new Vector3(0f, bat.Body.Height / 2f, 0f), _frames, _shifted, shifted => model.Draw(shifted));
         if (amount > 0f)
         {
             shader.SetFlash(tint, amount);
