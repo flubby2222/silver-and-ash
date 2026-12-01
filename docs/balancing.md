@@ -103,6 +103,87 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Runde 5 – 01.12.2026 (vor dem Release, Issue #205, eine Wertänderung, vorläufig)
+
+**Anlass:** Balancing-Runde vor dem Release, Stand `main` 3dc0b270. Neu seit Runde 4: Keule, Jägeraxt, Peitsche, Gewehr, Donnerbüchse, Pflockarmbrust, Wurfmesser, acht Items, starke Ghule und die Statuseffekte.
+
+**Werte:** Genau **ein Wert geändert**: `keys.enemyChance` 0,025 → 0,01 (in `assets/balance.json` und als Standard in `Balance.cs`), **vorläufig (Entscheidung der Leitung, Spieltest steht aus)**. Spieldauer laut Report **vorher und nachher 10,93 min** (Länge bleibt, wie vorgegeben).
+
+#### Designziele (Konzept 2)
+
+Jedes Ziel sagt, wofür es da ist und woran man es misst. **„vorläufig“** = Vorschlag der Code-Sitzung, noch kein Urteil des Menschen. Das Wort „Beleg“ nennt, was den Wert heute zeigt; **Berechnung** heißt: von Hand aus `balance.json` gerechnet, nicht gemessen.
+
+| Ding | Ziel | Beleg heute | Stand |
+|---|---|---|---|
+| Silberklinge | Startwaffe im Nahkampf: verlässlich, mittlere Reichweite, nie die beste Wahl, nie nutzlos. Beleg: `fight`-Bot räumt im Median 3 Kampfräume. | Bot 3,0 (Mittel 2,90, Streuung 1,29); Berechnung etwa 100 Schaden/s, 3 Treffer je Ghul | vorläufig |
+| Keule | Langsamer, schwerer Schlag mit Rückstoß: hält Gegner auf Abstand. Beleg: 2 Treffer je Ghul. | Berechnung 91 Schaden/s; kein Bot-Modus | vorläufig |
+| Jägeraxt | Breiter Bogen (150°) gegen Gruppen, dafür langsam. Beleg: Bot räumt so viel wie die Klinge. | Bot 3,0 (Mittel 3,11, Streuung 0,88); Berechnung 100 Schaden/s | vorläufig |
+| Peitsche | Reichweite (6) und Heranziehen statt Wucht. Beleg: Bot knapp unter der Klinge (er zieht nicht), Effekt etwa alle 3,5 s. | Bot 2,5 (Mittel 2,56); Berechnung 64 Schaden/s, 0,29 Effekte/s | vorläufig |
+| Pistole | Startwaffe auf Distanz: Kopfschuss lohnt (x3), Nachladen kostet. Beleg: Bot räumt weniger als die Nahkämpfer. | Bot 2,0 (Mittel 2,30, Streuung 1,13); Berechnung 50 Schaden/s | vorläufig |
+| Gewehr | Genauer, langsamer Schuss mit Durchschlag; Kopfschuss tötet einen Ghul. Betäubung löst aus und ist erkennbar. | Berechnung 57 Schaden/s, 0,11 Effekte/s; Tester: 16 m unverändert 0,161 | Stun erkennbar: Urteil des Menschen zum Bild (#884, 2026-11-30), kein Urteil über Stärke oder Häufigkeit; Stärke vorläufig |
+| Donnerbüchse | Starke Waffe auf kurze Distanz; **der Effekt gilt je Kugel**, das ist gewollt („ein Bonus für eine Donnerbüchse mit Effekt“, Mensch, 2026-11-30). Beleg: Tester-Zahlen unten. | Effekt je Schuss 0,43 bei 4 m, 0,30 bei 6 m, im Nahbereich bis 0,77 (neun Kugeln, 1−0,85⁹); Berechnung etwa 0,24 Effekte/s bei 4 m | Kugelregel: Urteil des Menschen; Stärke vorläufig |
+| Pflockarmbrust | Seltene Waffe: ein Schuss, hoher Schaden, Durchschlag durch eine Reihe. Beleg: tötet einen Ghul mit einem Treffer. | Bot 2,0 (Mittel 2,10, Streuung 1,21), der Bot reiht keine Gegner auf; Berechnung 33 Schaden/s mal Reihe | vorläufig |
+| Wurfmesser | Drei Messer, die abprallen und stecken bleiben: Streuschaden aus der Ferne. Beleg: `knives`-Modus ohne Befund. | 6 Läufe: 6336 geworfen, 11 964 Abpraller, 1936 Nachladungen; Berechnung etwa 68 Schaden/s | vorläufig |
+| Ghul | Der Normalgegner: stirbt in 2 bis 3 Treffern der Nahwaffen, bedroht aber im Rudel. Beleg: Report „Ghule“ und „Gegner-Leben“. | 73,3 je Ebene, 100 Leben | vorläufig |
+| Starker Ghul | Seltener, zäher Gegner (doppeltes Leben, 1,25-facher Schaden) für Abwechslung, **nur weit vom Start**; trägt öfter einen Schlüssel (25 %). Beleg: Report „Ghoul variants“. | 9,0 je Ebene; Schlüsselzahl siehe Wette 1 (Gegner-Schlüsselchance jetzt 1 %) | Ort: Urteil des Menschen („Weit vom Start“); Rest vorläufig |
+| Fledermaus | Schnell und schwach (40 Leben): zwingt zum Zielen, kein Dauerbrenner. Beleg: Report „Bats“. | 23,5 je Ebene | vorläufig |
+| Gorm | Ziel des Laufs: Kopf als Schwachstelle (x1,5), langer Kampf (3600 Leben). Beleg: kein Bot spielt ihn aus. | **nicht gemessen** (offen) | vorläufig |
+| Wanderstiefel | Kleine Dauerhilfe: 10 % schneller. Beleg: Report „Zeit: Gehen“ (liest Items nicht). | **nicht gemessen** | vorläufig |
+| Eisenflasche | Blutfläschchen heilen 50 % mehr: lohnt, wenn man Fläschchen findet. Beleg: Report „Health healed“ mal 1,5 (Berechnung). | Berechnung etwa +142 Heilung (285 × 0,5), also rund 427 statt 285 | vorläufig |
+| Silberrosenkranz | Jede Tötung heilt 3: belohnt Rudelkämpfe. Beleg: Berechnung etwa 290 Heilung je Ebene bei 97 Gegnern. | Wert aus ADR 0005 (Wert des Menschen) | Wert: Entscheidung des Menschen; Ziel vorläufig |
+| Schnellzieh-Holster | Fernwaffen laden 30 % schneller: Waffenwahl für Schützen. Beleg: Nachladezeit mal 0,7 (Berechnung). | **nicht gemessen** | vorläufig |
+| Klingenparade | Nahkampf zerschlägt Blutbolzen: ein Gegenmittel gegen Fernangriffe. Beleg: Test, kein Report. | **nicht gemessen** | vorläufig |
+| Jägerauge | Kopfschüsse 50 % stärker: belohnt Zielen. Beleg: Berechnung (Pistole x3 wird x4,5). | **nicht gemessen** | vorläufig |
+| Blutegel (Item) | Heilt 5 % des ausgeteilten Schadens: soll Heilung bringen, ohne die Fläschchen zu ersetzen. Beleg: Berechnung 5 % von etwa 12 768 = etwa 640 Leben je Ebene, wenn von Anfang an getragen. | **Offen:** das ist mehr als doppelt so viel wie die Fläschchen (285) | vorläufig |
+| Aschenherz | Einmal Tod abwenden (30 Leben): ein Sicherheitsnetz. Beleg: Test, kein Report. | **nicht gemessen** | vorläufig |
+| Blutfläschchen | Hauptquelle der Heilung: 30 Leben, im Schnitt etwa das Dreifache des Maximums je Ebene. Beleg: Report „Healed / max health“. | 2,85 | vorläufig |
+| Geweihte Munition | Seltene Hilfe für die Fernwaffen. Beleg: Test, kein Report. | **nicht gemessen** | vorläufig |
+
+23 Designziele; **Urteile des Menschen** liegen nur zu diesen Dingen vor: Kugelregel der Donnerbüchse (nur die Regel, nicht ihre Stärke), Stun am Gewehr erkennbar (Bild-Urteil, #884), Ort des starken Ghuls, Wert des Rosenkranzes (ADR 0005); **alle übrigen Ziele und alle Zahlenwerte sind vorläufig.** Zu den Zahlen selbst hat der Mensch bisher kein Urteil gegeben.
+
+#### Messungen
+
+**Gemessen und gerechnet:** Der Balance-Report ist ein Erwartungswert-Modell über erzeugte Ebenen, kein gespielter Lauf (die Zeit schätzt er etwa mit dem Schaden der Klinge je Sekunde). Bot-Läufe und `runs.log` sind gespielt; „Berechnung“ in den Tabellen ist von Hand aus `balance.json` gerechnet.
+
+**Report vorher (500 Ebenen, `main`):** 13,0 Kampfräume, 96,78 Gegner (davon 9,01 starke Ghule), Gegner-Leben mit Gorm 12 768, Erfahrung 2668, Stufe 9,33, Silber 323, Schlüssel 5,85, Schlösser 3,62, **Schlüssel je Schloss 1,90 (0,66 bis 8,03)**, Kisten 7,18, Ausrüstung 4,76, Heilung 285 (2,85-mal Maximum), Zeit Gehen 8,8 min, Kämpfen 2,13 min, **gesamt 10,93 min**.
+
+**Bot `fight`, Seeds 1 bis 20, ein Schlag mit dem Bot (Untergrenze, der Bot wählt keine Waffe, zieht mit der Peitsche nicht, reiht keine Gegner auf):** kein Lauf gewonnen, 0 Befunde, Exit 0. Mehrere Zeilen je Waffe ließen sich nicht auswerten; die Zahlen unten sind aus den ausgewerteten.
+
+| Waffe | Median geräumte Kampfräume | Mittel | Streuung | Median Dauer |
+|---|---|---|---|---|
+| Silberklinge | 3,0 | 2,90 | 1,29 | 59,9 s |
+| Pistole | 2,0 | 2,30 | 1,13 | 50,2 s |
+| Jägeraxt | 3,0 | 3,11 | 0,88 | 59,6 s |
+| Peitsche | 2,5 | 2,56 | 1,04 | 55,0 s |
+| Pflockarmbrust | 2,0 | 2,10 | 1,21 | 60,5 s |
+
+Läufe je Waffe: Klinge 20, Pistole 20, Armbrust 20, Axt 19, Peitsche 18 (je Waffe wurden einzelne Zeilen nicht ausgewertet). Standardfehler des Mittels: Klinge 0,29, Pistole 0,25, Axt 0,20, Peitsche 0,25, Armbrust 0,27. **Klinge, Axt und Peitsche liegen innerhalb des Rauschens beieinander** (Klinge gegen Axt etwa 0,6 Standardfehler der Differenz). **Pistole und Armbrust räumen weniger** als Axt und Klinge: Axt gegen Pistole etwa 2,5 Standardfehler der Differenz, Klinge gegen Pistole 1,6, Klinge gegen Armbrust 2,0. Das stützt das Ziel „Pistole räumt weniger als die Nahkämpfer“, ist aber bei 18 bis 20 Läufen und einem Bot, der nur Untergrenzen liefert, kein Beleg für eine Wertänderung; eine Änderung nach diesen Zahlen wäre nicht begründet. Keule, Gewehr, Donnerbüchse und Wurfmesser spielt `fight` nicht.
+
+**Bot `knives`, Seeds 1 bis 6:** 0 Befunde; 6336 geworfen, 11 964 Abpraller, 370 im Ziel steckend, 5673 im Stein, 1936 Nachladungen.
+
+**Donnerbüchse gegen Peitsche und Axt (Effekt je Sekunde, Berechnung; Tester-Messung aus #205):** Donnerbüchse 4 m 189/1187 = 0,159 vor und 510/1187 = 0,430 nach #887 (Schüsse mit Effekt), 6 m 171/1077 = 0,159 vor und 320/1077 = 0,297 nach; Gewehr 16 m unverändert 0,161. Je Sekunde ergibt das für die Donnerbüchse etwa 0,24 (4 m) und 0,17 (6 m), für die Peitsche 0,29 und die Axt 0,25. **Die Donnerbüchse ist damit kein Ausreißer nach oben**; die Trefferchance bleibt, wie sie ist (Vorgabe der Leitung für diese Runde, vorläufig; sie ist ein Wert je Stufe, `weaponHitChance.forged`, keine Eigenschaft der Donnerbüchse). Sie fällt nur in der Nähe auf (bis 0,77 je Schuss).
+
+**`runs.log`** (`%LOCALAPPDATA%\SilverAndAsh\runs.log`, 76 Zeilen, letzter Eintrag 30.11. 20:44), neu ausgezählt: **26 Siege und 50 Niederlagen insgesamt, davon 2 Siege seit Runde 4** (26.11. und 30.11.). Dauer der 8 Siege seit dem 19.11. (Minuten:Sekunden Spielzeit, keine Uhrzeiten): 7:39, 8:40, 9:47, 10:39, 10:52, 10:58, 11:08 und 13:18, **Median 10:45** und damit nahe an der Schätzung von 10,93 min. Der Sieg vom 30.11. dauerte 13:18 (81 Ghule, 21 Fledermäuse, Schaden genommen 243, Silber 564), der vom 26.11. 10:39 (Schaden genommen 205). Die fünf Niederlagen vom 30.11. dauerten 3:03 bis 7:38. Achtung: Die Läufe vor Runde 4 stammen aus älteren Ständen des Spiels. Ob sich ein Durchlauf richtig anfühlt, sagt `runs.log` nicht; das urteilt der Mensch im Spieltest.
+
+#### Wetten (Konzept 3)
+
+| Nr. | Wert | Vorher → nachher | Erwartung | Ergebnis (Report) | Gegenprobe |
+|---|---|---|---|---|---|
+| 1 | `keys.enemyChance` | 0,025 → 0,01 | „Schlüssel je Schloss“ geht von 1,90 auf etwa 1,5, „Schlüssel (erwartet)“ von 5,85 auf etwa 4,5; alle anderen Zeilen und die Zeit bleiben | **Eingebaut, vorläufig (Entscheidung der Leitung, Spieltest steht aus).** Report im Repository, 500 Ebenen: Schlüssel 5,85 → **4,53** (min 2,59, max 7,74), Schlüssel je Schloss 1,90 → **1,47** (0,44 bis 6,66). Schlösser 3,62, Kampfräume, Gegner (96,78), Silber (323), Ausrüstung (4,76), Heilung (285) und Zeit (**10,93 min**, Gehen 8,8, Kämpfen 2,13) unverändert. Zum Vergleich mit Kopie der Datei: 0,015 gibt 4,97 und 1,61; 0,005 gibt 4,09 und 1,33. | Nur die Datei auf 0,01 geändert: `The_shipped_file_holds_exactly_the_standard_values` wird rot (Erwartet `EnemyChance = 0,025`, tatsächlich 0,01). Mit `Balance.cs` zusammen grün. Mit 0,025 liefert der Report wieder 5,85 und 1,90. |
+
+**Warum die Wette Nr. 1:** ADR 0005 sagt „im Schnitt etwa so viele Schlüssel wie Schlösser“; die Runden 1 bis 3 nahmen 1,14 bis 1,32 hin. Seit den starken Ghulen (#336, 25 % Schlüsselchance) lag der Wert bei 1,90, fast doppelt so viele Schlüssel wie Schlösser. Der Wert steht an zwei Stellen (Datei und Standardwert in `Balance.cs`); die Leitung hat dafür genau diese eine Zeile in `src/` freigegeben. Mit 1,47 liegt das Verhältnis der Mittelwerte (4,53 zu 3,62) bei etwa 1,25. Der starke Ghul behält seine 25 % (Issue #336), `roomChance` bleibt 0,1.
+
+Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen oder nichts belegt ist: Waffen (Bot-Unterschiede sind Rauschen), Donnerbüchse (Absicht, kein Ausreißer), Rosenkranz (Wert des Menschen, ADR 0005).
+
+**Offen und vorläufig:**
+- **„Ein Durchlauf fühlt sich richtig an“** (Abnahmekriterium von #205) bleibt offen: Es braucht den Spieltest des Menschen.
+- **Blutegel (Item):** Rechnerisch etwa 640 Leben je Ebene gegen 285 aus Fläschchen. Der Report liest Items nicht; ob das im Spiel zu stark wirkt, entscheidet der Spieltest.
+- **Pflockarmbrust:** Der Bot reiht keine Gegner auf, ihre Stärke ist per Bot nicht messbar.
+- **Peitsche:** Der Bot zieht nicht, der Wert ist eine Untergrenze.
+- **Gorm, Items (außer Rechnung), geweihte Munition:** nicht per Bot oder Report messbar; kein Bot-Modus kämpft einen ganzen Lauf bis zum Sieg (0 Siege in 20 Seeds je Waffe).
+- **Keule, Gewehr, Donnerbüchse:** `fight` kennt sie nicht; nur Berechnung und Tester-Zahlen.
+- **Wette 1** ist vorläufig; ob 1,47 Schlüssel je Schloss sich im Spiel richtig anfühlt, urteilt der Mensch im Spieltest.
+
 ### Zwischenschritt – 28.11.2026 (#822, Wurfmesser prallen ab, vorläufig)
 
 **Anlass:** Issue #822. Ein Wurfmesser prallt von Stein ab, solange es keinen Gegner getroffen hat.
