@@ -305,6 +305,102 @@ public class OutlineLookTests
     }
 
     [Fact]
+    public void Leech_shows_beads_and_drops_down_to_the_feet_and_the_body_of_each_lies_in_front_of_its_border_on_every_tick()
+    {
+        var (world, enemy) = Enemy("ghoul");
+        PutOn(world, enemy, StatusKind.Leech);
+        var readout = Assert.Single(EnemyStatusReadout.Of(world));
+        var eye = world.Player.Position;
+        var lowest = float.MaxValue;
+
+        // Every tick of one round, as the game draws it: the beads and drops come with their dark border, the border of each
+        // bead lies behind its body (the trial piece's order), and the thread reaches down to the feet.
+        for (var tick = 0; tick < LeechLook.TicksPerRound; tick++)
+        {
+            var parts = LeechLook.PartsOf(readout, tick, eye);
+            var borders = parts.Where(box => box.Colour == LeechLook.Dark).ToList();
+            var beads = parts.Where(box => box.Colour == LeechLook.Bright).ToList();
+            Assert.Equal(LeechLook.BeadCount + LeechLook.DropCount, borders.Count);
+            Assert.Equal(LeechLook.BeadCount, beads.Count);
+            foreach (var bead in beads)
+            {
+                var border = borders.MinBy(box => Vector3.Distance(box.Centre, bead.Centre));
+                Assert.True(
+                    Vector3.Distance(eye, bead.Centre) - (bead.Texel / 2f) < Vector3.Distance(eye, border.Centre) - (border.Texel / 2f),
+                    $"The border of a bead covers its body on tick {tick}.");
+            }
+
+            lowest = Math.Min(lowest, parts.Min(box => box.Centre.Y));
+        }
+
+        Assert.True(lowest <= readout.Feet.Y, $"The thread ends {lowest - readout.Feet.Y} m above the feet.");
+        Assert.True(lowest >= readout.Feet.Y - (0.25f * readout.Height), "The thread reaches far below the feet.");
+    }
+
+    [Fact]
+    public void A_marked_ghoul_that_dies_loses_its_ring_the_tick_it_dies_while_the_mark_is_still_on_it()
+    {
+        var (world, enemy) = Enemy("ghoul");
+        PutOn(world, enemy, StatusKind.Marked);
+        for (var tick = 0; tick < 5; tick++)
+        {
+            Assert.Equal(MarkedLook.Outline, OutlineOf(enemy));
+            world.Tick(PlayerInput.None);
+        }
+
+        var ghoul = world.Ghouls[0];
+        ghoul.TakeDamage(ghoul.MaxHealth, new List<GameEvent>());
+        Assert.True(ghoul.IsDead);
+        Assert.True(ghoul.Status.Has(StatusKind.Marked), "The test needs the mark to outlive the ghoul for a moment.");
+        Assert.Null(OutlineOf(enemy));
+    }
+
+    [Theory]
+    [InlineData("ghoul")]
+    [InlineData("bat")]
+    public void A_marked_enemy_that_hides_loses_its_ring_while_the_mark_is_still_on_it(string kind)
+    {
+        var (world, enemy) = Enemy(kind);
+        PutOn(world, enemy, StatusKind.Marked);
+        for (var tick = 0; tick < 5; tick++)
+        {
+            Assert.Equal(MarkedLook.Outline, OutlineOf(enemy));
+            world.Tick(PlayerInput.None);
+        }
+
+        enemy.HideAt(world.Level, enemy.Body.Position);
+        Assert.True(enemy.IsHidden);
+        Assert.True(enemy.Status.Has(StatusKind.Marked), "The test needs the mark to outlive the hiding for a moment.");
+        Assert.Null(OutlineOf(enemy));
+    }
+
+    [Fact]
+    public void Marked_has_a_dark_contour_and_Leech_has_none()
+    {
+        Assert.Equal(MarkedLook.Contour, MarkedLook.Outline.Contour);
+        Assert.NotNull(MarkedLook.Outline.Contour);
+        Assert.Null(LeechLook.Outline.Contour);
+        Assert.Equal(MarkedLook.Outline, StatusLooks.Of(StatusKind.Marked, StatusLooks.All).Outline);
+        Assert.Null(StatusLooks.Of(StatusKind.Leech, StatusLooks.All).Outline!.Value.Contour);
+    }
+
+    [Fact]
+    public void The_stripes_run_on_without_a_jump_where_the_tick_count_wraps()
+    {
+        const int wrap = 5400;
+        // The phase steps once every ten ticks; 540 steps (the tick count wraps after 5400 ticks) are a whole number of the
+        // nine-pixel period of the stripes, so the wrap from step 539 to step 0 looks like any other single step.
+        Assert.Equal(0, OutlineLook.PhaseAt(OutlinePattern.Stripes, wrap));
+        Assert.Equal(539, OutlineLook.PhaseAt(OutlinePattern.Stripes, wrap - 1));
+        for (var tick = 0; tick < 3 * wrap; tick++)
+        {
+            var now = OutlineLook.PhaseAt(OutlinePattern.Stripes, tick);
+            var next = OutlineLook.PhaseAt(OutlinePattern.Stripes, tick + 1);
+            Assert.True((((next - now) % 9) + 9) % 9 is 0 or 1, $"The stripes jump on tick {tick}.");
+        }
+    }
+
+    [Fact]
     public void Nothing_of_Marked_is_drawn_beside_the_figure()
     {
         var look = StatusLooks.Of(StatusKind.Marked, StatusLooks.All);

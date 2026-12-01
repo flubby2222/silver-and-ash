@@ -73,7 +73,8 @@ public static class OutlineLook
     /// The picture's pixel (<paramref name="x"/> from the left, <paramref name="yFromBottom"/> from the bottom) takes the
     /// outline's second colour: for the stripes where the diagonal <c>(x - y + phase) / 3</c> is a multiple of three, for the
     /// checker on every second pixel. The same sum stands in <c>assets/shaders/level.fs</c> (a test compares them); the
-    /// trial piece counts rows from the top, so its stripes lean the other way - the same stripes, mirrored.
+    /// trial piece counts rows from the top (<c>x + y</c>); with y from the bottom that is <c>x - y</c> plus a constant, so the
+    /// stripes lean and wander the same way as in the trial piece.
     /// </summary>
     public static bool IsAlt(OutlinePattern pattern, int x, int yFromBottom, int phase) => pattern switch
     {
@@ -83,10 +84,10 @@ public static class OutlineLook
 
     /// <summary>
     /// How far the stripes have wandered at <paramref name="ticks"/>: six pixels a second as in the trial piece
-    /// (<c>int(t * 6)</c>), so one every tenth of a second; the checker does not move.
+    /// (<c>int(t * 6)</c>), so one every tenth of a second; the checker does not move. The tick count wraps every 90 s (5400 ticks = 540 steps, a whole number of the nine-pixel period), so the stripes do not jump.
     /// </summary>
     public static int PhaseAt(OutlinePattern pattern, long ticks) =>
-        pattern == OutlinePattern.Stripes ? (int)((ticks % 6000) * 6 / SimulationClock.TicksPerSecond) : 0;
+        pattern == OutlinePattern.Stripes ? (int)((ticks % 5400) * 6 / SimulationClock.TicksPerSecond) : 0;
 
     /// <summary>Across the view (level) and up in the view, as unit vectors, for the eye looking at <paramref name="middle"/>.</summary>
     internal static (Vector3 Across, Vector3 Up) ViewPlane(Vector3 eye, Vector3 middle)

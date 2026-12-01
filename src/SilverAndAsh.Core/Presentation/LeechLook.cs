@@ -60,11 +60,14 @@ public static class LeechLook
     /// <summary>The thread's pattern repeats after this many segments.</summary>
     public const int ThreadPeriod = 6;
 
-    /// <summary>How many pixels of the picture the thread reaches downward: 0.42 of the way to the bottom edge of the trial piece's picture (250 px).</summary>
-    public const float ReachPixels = 105f;
+    /// <summary>Where the thread starts, as a share of the figure's height above its feet (measured against the trial piece at 4 m).</summary>
+    public const float ChestShare = 0.56f;
 
-    /// <summary>Of those 250 pixels the drops fall the same share (0.42) at most.</summary>
-    public const float DropPathPixels = 250f;
+    /// <summary>
+    /// How far down the thread (and the drops) reach, as a share of the figure's height: the trial piece's thread ends level
+    /// with the tips of the feet, which in the game lie a little below the feet's position.
+    /// </summary>
+    public const float ReachShare = 0.64f;
 
     /// <summary>Ticks of one round of beads and drops: one second, as the trial piece's loop.</summary>
     public const int TicksPerRound = 60;
@@ -84,6 +87,7 @@ public static class LeechLook
         var middle = readout.Feet + new Vector3(0f, readout.Height / 2f, 0f);
         var (across, _) = OutlineLook.ViewPlane(eye, middle);
         var toEye = Vector3.Normalize(eye - middle);
+        var flat = Vector3.Normalize(new Vector3(toEye.X, 0f, toEye.Z));
         var distance = Vector3.Distance(eye, middle);
         var pixel = FlameLook.PixelAt(distance);
         var perMetre = OutlineLook.PixelsPerMetre(distance);
@@ -91,16 +95,17 @@ public static class LeechLook
         var parts = new List<FlameBox>(PartCount);
 
         // Everything in the plane across the view: x to the right, y up, in pixels, from the chest.
-        var chest = readout.Feet + new Vector3(0f, readout.Height * 0.62f, 0f) + (toEye * readout.Radius);
+        var chest = readout.Feet + new Vector3(0f, readout.Height * ChestShare, 0f) + (flat * readout.Radius);
         Vector3 At(float x, float y, int layer) =>
-            chest + (across * (x * pixel)) + new Vector3(0f, y * pixel, 0f) + (toEye * (layer * 0.5f * pixel));
+            chest + (across * (x * pixel)) + new Vector3(0f, y * pixel, 0f) + (toEye * (layer * pixel));
 
         AddStreaks(parts, readout, eye, across, pixel, perMetre);
-        var p2 = new Vector2(0f, -ReachPixels);
-        var p1 = new Vector2(12f, (p2.Y / 2f) + (0.18f * ReachPixels));
+        var reach = ReachShare * readout.Height * perMetre;
+        var p2 = new Vector2(0f, -reach);
+        var p1 = new Vector2(0f, (p2.Y / 2f) + (0.18f * reach));
         AddThread(parts, At, p1, p2, pixel, perMetre, across);
         AddBeads(parts, At, p1, p2, pixel, perMetre, across, turn);
-        AddDrops(parts, At, pixel, perMetre, across, turn);
+        AddDrops(parts, At, pixel, perMetre, across, turn, reach);
         return parts;
     }
 
@@ -131,7 +136,7 @@ public static class LeechLook
             }
 
             var point = Bezier(Vector2.Zero, p1, p2, i / (float)ThreadSegments);
-            parts.Add(new FlameBox(at(point.X, point.Y, 0), across, width * pixel, width * pixel, Mid));
+            parts.Add(new FlameBox(at(point.X, point.Y, 0), across, width * pixel, pixel, Mid, width * pixel));
         }
     }
 
@@ -151,14 +156,14 @@ public static class LeechLook
 
     // Three drops falling beside the thread, each a dark border, a mid body and a glint.
     private static void AddDrops(
-        List<FlameBox> parts, Func<float, float, int, Vector3> at, float pixel, float perMetre, Vector3 across, float turn)
+        List<FlameBox> parts, Func<float, float, int, Vector3> at, float pixel, float perMetre, Vector3 across, float turn, float reach)
     {
         var size = Math.Max(3, (int)MathF.Round(0.055f * perMetre));
         for (var k = 0; k < DropCount; k++)
         {
-            var u = ((turn + ((float)k / DropCount)) % 1f) * 0.42f;
+            var u = (turn + ((float)k / DropCount)) % 1f;
             var x = MathF.Sin(k * 2.1f) * 0.06f * perMetre;
-            var y = -((DropPathPixels * u) + (0.08f * perMetre));
+            var y = -((reach * u) + (0.08f * perMetre));
             AddBlob(parts, at, new Vector2(x, y), size, pixel, across, Mid);
         }
     }
@@ -169,9 +174,9 @@ public static class LeechLook
         (byte R, byte G, byte B) body)
     {
         var glint = Math.Max(1, size / 3);
-        parts.Add(new FlameBox(at(point.X, point.Y, 1), across, (size + 2) * pixel, (size + 2) * pixel, Dark));
-        parts.Add(new FlameBox(at(point.X, point.Y, 2), across, size * pixel, size * pixel, body));
-        parts.Add(new FlameBox(at(point.X, point.Y, 3), across, glint * pixel, glint * pixel, Glint));
+        parts.Add(new FlameBox(at(point.X, point.Y, 1), across, (size + 2) * pixel, pixel, Dark, (size + 2) * pixel));
+        parts.Add(new FlameBox(at(point.X, point.Y, 2), across, size * pixel, pixel, body, size * pixel));
+        parts.Add(new FlameBox(at(point.X, point.Y, 3), across, glint * pixel, pixel, Glint, glint * pixel));
     }
 
     private static Vector2 Bezier(Vector2 p0, Vector2 p1, Vector2 p2, float u)
