@@ -63,14 +63,14 @@ public sealed partial class Player
     /// Returns false (and keeps nothing) if all places are taken - loot (#194) then leaves the weapon lying
     /// ("Inventory full"). Tests use this, too.
     /// </summary>
-    public bool Stow(WeaponKind kind) => Stow(kind, null);
+    internal bool Stow(WeaponKind kind) => Stow(kind, null);
 
     /// <summary>
     /// Puts <paramref name="kind"/> into the first free place of the <see cref="Bag"/> as it was taken from the floor:
     /// a ranged one as <paramref name="ranged"/>, with the magazine it was dropped with - or ready and full if it comes
     /// without one (from a chest). Returns false (and keeps nothing) if all places are taken.
     /// </summary>
-    public bool Stow(WeaponKind kind, RangedWeapon? ranged)
+    internal bool Stow(WeaponKind kind, RangedWeapon? ranged)
     {
         if (ranged is not null && ranged.Kind != kind)
         {
@@ -105,7 +105,7 @@ public sealed partial class Player
     /// (<see cref="Stow(WeaponKind, RangedWeapon?)"/>). <paramref name="ranged"/> is the weapon with the magazine it was
     /// dropped with, or null (ready and full). Returns false (and keeps nothing) if there is no room.
     /// </summary>
-    public bool PickUp(WeaponKind kind, RangedWeapon? ranged)
+    internal bool PickUp(WeaponKind kind, RangedWeapon? ranged)
     {
         var free = Array.IndexOf(_rangedSlots, null);
         if (free < 0 || Weapons.Info(kind).Hand != WeaponHand.Ranged)
@@ -124,6 +124,22 @@ public sealed partial class Player
 
     /// <summary>Adds <paramref name="kind"/> to the <see cref="Items"/> - an item needs no place and is always taken.</summary>
     internal void Take(ItemKind kind) => _items.Add(kind);
+
+    /// <summary>
+    /// Takes weapon <paramref name="kind"/> from the <see cref="Bag"/> into use, as a left click on it in the open
+    /// inventory does (<see cref="GameWorld.Wield"/>). Returns false if the bag holds no such weapon.
+    /// </summary>
+    internal bool WieldFromBag(WeaponKind kind)
+    {
+        var index = Array.FindIndex(_bag, entry => entry?.Kind == kind);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        Click(new InventoryClick(InventoryPlace.Bag, index));
+        return true;
+    }
 
     /// <summary>
     /// Turns the pages of the menu (Tab, G, Esc - issue #348) and carries out a click while the equipment page is open.
