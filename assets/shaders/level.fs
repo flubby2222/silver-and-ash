@@ -53,7 +53,7 @@ float threshold()
 }
 
 // Whether this pixel takes the second colour of an outline (issue #890, OutlineLook.IsAlt): stripes where
-// (x - y + 4800 + phase) / 3 is a multiple of 3, a checker on every second pixel. y counts from the bottom here.
+// (x - y + 4797 + phase) / 3 is a multiple of 3, a checker on every second pixel. y counts from the bottom here.
 bool outlineAlt()
 {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
@@ -62,7 +62,7 @@ bool outlineAlt()
         return ((pixel.x + pixel.y) % 2) == 1;
     }
 
-    return (((pixel.x - pixel.y + 4800 + patternPhase) / 3) % 3) == 0;
+    return (((pixel.x - pixel.y + 4797 + patternPhase) / 3) % 3) == 0;
 }
 
 // The warm light of a shot (issue #853, probe C): what lies near the muzzle gets a share of its own colour in the

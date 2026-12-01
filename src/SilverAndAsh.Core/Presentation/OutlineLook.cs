@@ -32,7 +32,7 @@ public readonly record struct StatusOutline(
 public static class OutlineLook
 {
     /// <summary>The ring's pixels counted from the bottom of the picture, so the pattern stays still when the camera moves; see <see cref="IsAlt"/>.</summary>
-    private const int Bias = 4800;   // a multiple of 2 and 3, keeps the sums positive and the pattern's phase fixed
+    private const int Bias = 4797;   // a multiple of 9 (the stripes repeat every nine pixels), keeps the sums positive and the pattern's phase fixed
 
     /// <summary>Pixels per metre at <paramref name="distance"/> metres from the eye - the trial pieces' <c>S</c>.</summary>
     public static float PixelsPerMetre(float distance) => 1f / FlameLook.PixelAt(distance);

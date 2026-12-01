@@ -226,7 +226,7 @@ public class OutlineLookTests
     public void The_shader_counts_the_pattern_the_same_way_as_the_rule_in_core()
     {
         var shader = File.ReadAllText(RepositoryFiles.Find("assets/shaders/level.fs"));
-        Assert.Contains("(((pixel.x - pixel.y + 4800 + patternPhase) / 3) % 3) == 0", shader);
+        Assert.Contains("(((pixel.x - pixel.y + 4797 + patternPhase) / 3) % 3) == 0", shader);
         Assert.Contains("((pixel.x + pixel.y) % 2) == 1", shader);
     }
 
@@ -290,7 +290,8 @@ public class OutlineLookTests
         PutOn(world, enemy, StatusKind.Leech);
         var readout = Assert.Single(EnemyStatusReadout.Of(world));
         var eye = world.Player.Position;
-        var pixel = FlameLook.PixelAt(Vector3.Distance(eye, readout.Feet));
+        // The look measures at the middle of the figure, not at its feet.
+        var pixel = FlameLook.PixelAt(Vector3.Distance(eye, readout.Feet + new Vector3(0f, readout.Height / 2f, 0f)));
 
         Assert.Equal(LeechLook.PartsOf(readout, 5, eye), LeechLook.PartsOf(readout, 5 + LeechLook.TicksPerRound, eye));
         foreach (var box in LeechLook.PartsOf(readout, 5, eye))
