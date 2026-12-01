@@ -1,62 +1,49 @@
-# Messwerte Runde 6 (#907): Hub-Stück aus r5-a, zwei Tempi, härterer Tonwechsel im Motiv
+# Messwerte Runde 7 (#907): Hub-Stück bei 120 BPM, weicher, je Teil höchstens zwei Instrumente weniger
 
-Gemessen, nicht gehört. Runde 5 liegt unverändert in `runde5/`. Messungen mit `tabelle.md` (`messen.py`), den Pegeln aus `bauen_r6.py` (Log) und `messen_uebergang_r6.py`.
+Gemessen, nicht gehört. Runde 6 liegt unverändert in `runde6/`. Messungen mit `tabelle.md` (`messen.py`), dem Log von `bauen_r7.py` und `messen_uebergang_r7.py`. Die Teile mit Zeitmarken und die fehlenden Instrumente je Teil stehen in `ablauf-r7.md`.
 
 ## Dateien
 
-| Datei | Länge | Spitze | Mittel | Lautheit | Naht Mischung (einfach / doppelt gegen 99,9-%-Nachbar) |
+| Datei | Länge | Spitze | Mittel | Lautheit | Naht (einfach / doppelt gegen 99,9-%-Nachbar) |
 |---|---|---|---|---|---|
-| `hub-r6-108.ogg` (108 BPM) | 106,67 s (48 Takte zu 2,222 s) | -5,8 dBFS | -24,0 dBFS | -23,8 LUFS | 0,00082 / 0,00005 gegen 0,0154 / 0,0155: ok |
-| `hub-r6-112.ogg` (112 BPM) | 102,86 s (48 Takte zu 2,143 s) | -5,2 dBFS | -24,0 dBFS | -23,7 LUFS | 0,00041 / 0,00018 gegen 0,0161 / 0,0162: ok |
-| `motiv-uebergang-r6.ogg` (Vergleich, 108 BPM, kein Loop) | 16,03 s | -12,3 dBFS | -27,3 dBFS | -25,4 LUFS | Ein- und Ausblenden 0,4 s / 2,5 s, Ende -84 dBFS |
+| `hub-r7-a.ogg` (Tonwechsel hart: 0,06 s / 0,18 s) | 96,00 s (48 Takte zu 2,0 s) | -6,8 dBFS | -24,0 dBFS | -23,8 LUFS | 0,00071 / 0,00011 gegen 0,01371 / 0,01378: ok |
+| `hub-r7-b.ogg` (Tonwechsel mittel: 0,11 s / 0,34 s) | 96,00 s | -6,7 dBFS | -24,0 dBFS | -23,8 LUFS | 0,00080 / 0,00023 gegen 0,01370 / 0,01379: ok |
 
-Das Stück ist nicht in Tempo, Tonhöhe und Klang gestreckt: nur die Ereigniszeiten (Takt, Schritt) folgen dem Tempo, die Töne sind dieselben Erzeuger wie in r5-a (Chorbett, Chorstimme, Kick, Toms, Snare, Hats, Bass).
+Bänder (beide): unter 300 Hz -1 dB, 300 bis 3000 Hz -16 dB (a) / -15 dB (b), über 3 kHz -34 dB. Das Ende liegt bei -21 dBFS, weil der Loop nicht ausblendet.
 
-Naht je Stem (108 BPM, einfach / doppelt, Sprung gegen 99,9-%-Nachbar): Bett 0,00073 / 0,00028 gegen 0,0028 / 0,0026; Schlagwerk 0,00004 / 0,00006 gegen 0,0154 / 0,0155; Bass 0,00006 / 0,00006 gegen 0,0034 / 0,0034; Motiv 0,00016 / 0,00017 gegen 0,0041 / 0,0050; alle ok.
+## Pegel je Teil (RMS / Spitze, dBFS, Mischung)
 
-## Pegel je Teil (RMS / Spitze in dBFS, Datei im Endpegel)
-
-| Teil | Takte | 108 Mischung | 112 Mischung | 108 Bett | 108 Schlagwerk | 108 Bass | 108 Motiv |
-|---|---|---|---|---|---|---|---|
-| A Raum | 1-8 | -26,8 / -14,1 | -26,7 / -14,1 | -27,6 / -14,1 | -47,0 / -17,5 | -72,0 | -35,4 / -19,6 |
-| B Einsatz | 9-16 | -22,3 / -6,7 | -22,3 / -6,5 | -27,6 / -14,7 | -30,4 / -12,2 | -24,8 / -13,2 | -37,4 / -20,5 |
-| C Chor und Beat | 17-24 | -23,2 / -6,9 | -23,3 / -5,2 | -33,7 / -14,5 | -30,3 / -12,4 | -24,6 / -13,2 | -35,4 / -19,8 |
-| D Bass und Beat | 25-32 | -23,7 / -7,6 | -23,7 / -7,4 | -40,5 / -23,8 | -30,4 / -12,4 | -24,6 / -13,2 | -121,1 (still) |
-| E Solo | 33-40 | -30,4 / -14,6 | -30,3 / -16,7 | -32,7 / -20,4 | -47,0 / -17,6 | -72,0 | -34,5 / -21,1 |
-| F Voll | 41-48 | -22,3 / -5,8 | -22,2 / -6,1 | -28,0 / -14,5 | -30,4 / -12,1 | -24,8 / -13,2 | -34,7 / -19,0 |
-
-Die leisen Teile A und E liegen 4 bis 8 dB unter den vollen Teilen (A -26,8, E -30,4 gegen B/F -22,3 dBFS RMS). Der Mittelwert der Datei (-24,0 dBFS) ist auf die ganze Länge gesetzt, nicht je Teil. Teil D: das Bett ist aus (Gain 0), der Rest im Bett-Stem (-40,5 dBFS) ist Hallschwanz und Restwert aus dem Ausblenden; im Teil D schweigt das Motiv (-121 dBFS).
-
-Schlagwerk: die Spitze des Schlagwerk-Stems liegt bei -12,1 dBFS (Teile B bis F). Bassdrum bleibt unverändert die Spitze der Schlagwerkschicht (Pegel, Form und Anschlag wie in r5-a, nicht angefasst); Snare 0,596 wie r5-a. Motiv wie r5-a bei -11 dB gegen die Rohspur.
-
-## Tonwechsel im Chor-Motiv (Nachtrag des Menschen: „etwas härtere Übergänge“)
-
-Das Motiv hat kein Gleiten: jeder Ton ist eine eigene Stimme (gleicher Erzeuger, gleiche Samen), der nächste Ton setzt auf dem Schritt ein, während der vorige noch ausklingt (Überblendung). Geändert nur die Hüllkurve des Motivtons (Kosinus-Einsatz und -Ausklang); das Bett ist unverändert.
-
-Messung an einer einzelnen Note E4 (1,4 s) nach der Vokalformung, als Verstärkungsverlauf (Hülle der Note geteilt durch die Hülle derselben Note mit 1 ms Einsatz und 3 s Halten, Glättung 8 ms; das Schweben der drei Quellen kürzt sich heraus):
-
-| | r5-a | Runde 6 |
-|---|---|---|
-| Einsatz in der Hüllkurve (nominell, Kosinus) | 0,16 s | 0,06 s |
-| Anstiegszeit 10 bis 90 % (gemessen) | 95 ms | 36 ms |
-| Ausklang in der Hüllkurve (nominell) | 0,50 s | 0,18 s |
-| Abfallzeit 90 bis 10 % (gemessen) | 295 ms | 106 ms |
-| Überblendzeit am Tonwechsel (Abfall des alten Tons, 90 bis 10 %) | 295 ms | 106 ms |
-| Überlappung des alten Tons mit dem neuen (ganzer Ausklang) | 500 ms | 180 ms |
-
-Der neue Ton setzt auf dem Schritt ein (Halten bis zum Schritt, danach Ausklang); der Hall (Send 0,5 wie bei r5-a) bleibt gleich und verschmiert die Wechsel weiter, in beiden Fassungen gleich.
-
-Knackser-Prüfung an der trockenen Frage (Spur auf Spitze 1 normiert, nach Vokalformung), größter Sprung zwischen zwei Samples:
-
-| | in ±60 ms um die Einsätze | sonst in der Spur | 99,9-%-Nachbar der Spur |
+| Teil | Takte | a | b |
 |---|---|---|---|
-| r5-a | 0,0569 | 0,0704 | 0,0438 |
-| Runde 6 | 0,0471 | 0,0412 | 0,0294 |
+| A | 1-8 | -24,1 / -7,0 | -24,1 / -7,0 |
+| B | 9-16 | -23,0 / -7,3 | -23,0 / -7,3 |
+| C | 17-24 | -24,2 / -8,1 | -24,2 / -8,2 |
+| D | 25-32 | -23,8 / -8,1 | -23,8 / -8,1 |
+| E | 33-40 | -25,7 / -9,2 | -25,7 / -9,3 |
+| F | 41-48 | -23,7 / -6,8 | -23,7 / -6,9 |
 
-An den Tonwechseln liegt kein Sprung über dem, was die Spur sonst hat (r5-a: unter dem Maximum außerhalb; Runde 6: 1,14-faches des Maximums außerhalb der Einsatzfenster, 0,047 der Spitze). Im Motiv-Stem der Datei (nach Hall und Skalierung, Vollaussteuerung 1,0): größter Sprung um die Einsätze 0,0057, sonst 0,0060, 99,9-%-Nachbar 0,0045. Das ist kein Hinweis auf einen Knackser.
+Spanne der Teile 2,7 dB (RMS). Stems (RMS je Teil): Bett -28,3 bis -30,2, in C -35,8; Schlagwerk -31,3 bis -32,9 (Spitze -14, vom Kick); Bass -25,3 bis -27,0, in E -37,4; Motiv in a -35 bis -38, in D stumm.
 
-`motiv-uebergang-r6.ogg`: Takte 1-2 die Frage (E G Fis E H) mit Einsatz und Ausklang wie r5-a, Takte 4-5 dieselbe Frage mit dem neuen Übergang; darunter dasselbe Bett (Ausschnitt aus Teil B), kein Schlagwerk. Beide Fassungen sind mit demselben Faktor skaliert (kein Pegelunterschied durch das Normieren), die Vokalformung steht an der Stelle des Stücks (Takte 9-14).
+## Der einzige Unterschied: Tonwechsel im Chor-Motiv
 
-## Zeitabhängige Hüllkurven, die nicht mit dem Tempo mitgehen (Sekunden, nicht Schritte)
+Gemessen als Gewinnkurve einer einzelnen Note (Hüllkurve geteilt durch dieselbe Note mit 1 ms Einsatz), nach Vokalformung, 120 BPM.
 
-Chorbett Einsatz 1,6 s / Ausklang 1,8 s; Motivstimme 0,06 s / 0,18 s (Runde 6; r5-a 0,16 / 0,5 s); Glocke 7 s; Abfall von Kick, Toms, Snare, Hats; Vibrato (Hz); Hallschwanz 4 s; Zeitversatz der Hats und Toms (Jitter 1,5 ms). Bei 112 gegen 108 BPM sind Tonlängen des Motivs (in Schritten) um 3,6 % kürzer, die Hüllen in Sekunden gleich: die Töne klingen nach 112 BPM dichter aufeinander, die Bettflächen und Glocke ragen relativ weiter in den nächsten Takt.
+| | r5-a (Vergleich) | Fassung b | Fassung a |
+|---|---|---|---|
+| Einsatz nominell / Ausklang nominell | 0,16 s / 0,50 s | 0,11 s / 0,34 s | 0,06 s / 0,18 s |
+| Anstieg 10 bis 90 % (gemessen) | 95 ms | 66 ms | 36 ms |
+| Abfall 90 bis 10 % (gemessen) | 295 ms | 201 ms | 106 ms |
+| Überlappung alter/neuer Ton (nominell) | 500 ms | 340 ms | 180 ms |
+| größter Sprung in ±60 ms um Einsätze (trocken, normiert) | 0,0371 | 0,0345 | 0,0245 |
+
+Ehrlicher Hinweis: Der Sprungwert im Motiv-Stem der Dateien (nach Hall) ist in a und b gleich (0,00522 um die Einsätze, 0,00555 sonst, 99,9-%-Nachbar 0,00418); er trennt die Fassungen nicht. Belegt ist der Unterschied durch die Hüllkurvenzeiten oben, nicht durch ein Knackser-Maß. Ein Hinweis auf Knackser ist in keiner Fassung zu sehen.
+
+## Gleichheit und Wiederholbarkeit (gerechnet)
+
+- Nur die Motivspur unterscheidet sich: Beide Fassungen laufen durch dieselbe Kette; b wird durch die Rohspitze von a geteilt (Spitzenverhältnis roh b/a 0,9579), also kein Pegelunterschied durch Normieren. Probe: max |(a - b) - (Motiv-Stem a - Motiv-Stem b)| = 1,1e-16. Größte Differenz der Motiv-Stems 0,0404.
+- Motiv-Kette gegen die Runde-3-Kette: 1,1e-16 Abweichung.
+- Zwei Läufe liefern dasselbe SHA-256 für a und alle Stems (`wav-r7.sha256`).
+
+## Nicht gemessen
+
+Ob der weichere Wechsel angenehmer klingt, ob 120 BPM und die ausgedünnten Teile tragen und ob die Übergänge zwischen den Teilen weich genug sind, kann nur eine Hörprobe zeigen.
