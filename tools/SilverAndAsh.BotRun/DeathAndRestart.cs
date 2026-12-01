@@ -26,7 +26,7 @@ internal static class DeathAndRestart
 
     private static GameWorld? DieAndRestart(Play play, Report report)
     {
-        play.World.Player.TakeDamage(10_000_000, []);
+        _ = play.World.Hurt(play.World.Player, 10_000_000);
         if (report.Check(!play.TicksUntil(2000, PlayerInput.None, () => play.World.ShouldRestart), $"{play.Context}: the level never restarts"))
         {
             return null;

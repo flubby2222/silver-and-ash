@@ -160,7 +160,7 @@ public sealed partial class Player
     /// </summary>
     /// <param name="input">The mouse movement of this frame.</param>
     /// <param name="sensitivity">The player's own factor from the settings (1 = standard, 2 = twice as fast).</param>
-    public void Look(PlayerInput input, float sensitivity = 1f)
+    internal void Look(PlayerInput input, float sensitivity = 1f)
     {
         // The dead do not look around. A waiting bonus no longer holds the view (decision record 0008).
         if (!IsDead)
@@ -205,7 +205,7 @@ public sealed partial class Player
     /// Loads consecrated ammunition for <paramref name="seconds"/> - starting now. Any time left is replaced, not added:
     /// a second pickup restarts the time, it does not make the pistol any faster.
     /// </summary>
-    public void Consecrate(float seconds)
+    internal void Consecrate(float seconds)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(seconds);
         if (!IsDead)
@@ -260,7 +260,7 @@ public sealed partial class Player
     /// Every level up draws an offer of boons. Reports <see cref="ExperienceGained"/> and every <see cref="LevelUp"/>,
     /// and every <see cref="SkillPointGained"/> right after the level up that brings it. The dead gain nothing.
     /// </summary>
-    public void AddExperience(int amount, ICollection<GameEvent> events)
+    internal void AddExperience(int amount, ICollection<GameEvent> events)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
         ArgumentNullException.ThrowIfNull(events);
@@ -331,7 +331,7 @@ public sealed partial class Player
     /// dead - a dead player takes no boon, so "Health" never brings them back (the bonus choice stays open while hit,
     /// issue #346).
     /// </summary>
-    public bool Choose(Boon boon, ICollection<GameEvent> events)
+    internal bool Choose(Boon boon, ICollection<GameEvent> events)
     {
         ArgumentNullException.ThrowIfNull(events);
         if (IsDead || !CurrentOffer.Contains(boon))
@@ -403,7 +403,7 @@ public sealed partial class Player
     /// Gives back up to <paramref name="amount"/> health, never above <see cref="MaxHealth"/>, and reports it into
     /// <paramref name="events"/>. The dead are not healed. Returns how much was really healed.
     /// </summary>
-    public int Heal(int amount, ICollection<GameEvent> events)
+    internal int Heal(int amount, ICollection<GameEvent> events)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
         ArgumentNullException.ThrowIfNull(events);
@@ -429,7 +429,7 @@ public sealed partial class Player
     /// <see cref="MaxHealth"/>; at full health they are gone, only the fraction stays. The dead neither heal nor save
     /// anything. Returns how much was really healed.
     /// </summary>
-    public int HealByLeech(int damage, LeechBalance values, ICollection<GameEvent> events)
+    internal int HealByLeech(int damage, LeechBalance values, ICollection<GameEvent> events)
     {
         ArgumentNullException.ThrowIfNull(events);
         var health = Leech.HealthFrom(damage, values);
@@ -459,7 +459,7 @@ public sealed partial class Player
     /// Takes <paramref name="damage"/> (never below 0) and reports it into <paramref name="events"/>. A hit that would kill
     /// breaks an Ashen Heart instead, if the player carries one (issue #196).
     /// </summary>
-    public void TakeDamage(int damage, ICollection<GameEvent> events)
+    internal void TakeDamage(int damage, ICollection<GameEvent> events)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(damage);
         ArgumentNullException.ThrowIfNull(events);
@@ -491,7 +491,7 @@ public sealed partial class Player
     /// Takes melee weapon <paramref name="kind"/> into the left hand (ready, not charging) - there is only one. The
     /// inventory (#193) and loot use this; so do tests.
     /// </summary>
-    public void EquipMelee(WeaponKind kind)
+    internal void EquipMelee(WeaponKind kind)
     {
         if (Weapons.Info(kind).Hand != WeaponHand.Melee)
         {
@@ -524,7 +524,7 @@ public sealed partial class Player
     /// Puts <paramref name="kind"/> into ranged place <paramref name="slot"/> (ready and full), replacing what was there.
     /// The inventory (#193) and loot use this; so do tests.
     /// </summary>
-    public void Equip(int slot, WeaponKind kind)
+    internal void Equip(int slot, WeaponKind kind)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(slot);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slot, RangedSlotCount);
@@ -620,7 +620,7 @@ public sealed partial class Player
     ///   <item>The attack last, so blade and shot start at the eyes' position of this tick.</item>
     /// </list>
     /// </remarks>
-    public void Tick(PlayerInput input)
+    internal void Tick(PlayerInput input)
     {
         PreviousPosition = Position;
         input = LimitInput(input, out var pulled);

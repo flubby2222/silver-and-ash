@@ -1,0 +1,143 @@
+using System.Numerics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>
+/// The parts of a fresh <see cref="GameWorld"/> that come from its plans alone: the stone portals of the boss doors, the
+/// figures at their start cells, the safe cells, the rooms and which enemy sleeps where (issue #486). Only functions -
+/// nothing here keeps state; the world holds what they return.
+/// <para>
+/// The order of the steps belongs to the world's random numbers: <see cref="Figures"/> draws from the generator it is
+/// given in a fixed order (bats, then Gorm), so the same seed always builds the same world.
+/// </para>
+/// </summary>
+internal static class WorldBuilder
+{
+    /// <summary>The figures of a fresh world, numbered one after the other: dummies, ghouls, bats, Gorm.</summary>
+    internal sealed record Cast(List<TrainingDummy> Dummies, List<Ghoul> Ghouls, List<Bat> Bats, Gorm? Gorm);
+
+    // Issue #598: the stone portal of every boss door it fits (BossPortalShape.StandsIn - the rule the picture reads to
+    // decide whether the portal is drawn, so stone that blocks is always stone that is seen). Its middle is the middle of the
+    // door's cells, as for the drawing. A boss door of one cell (the showroom, a hand-made level) gets the placeholder
+    // and no stone. A level that has these portals already (a restart passes the level on) stays the same level.
+    internal static Level WithBossPortals(Level level, IReadOnlyList<LevelDoor> doors)
+    {
+        var portals = doors
+            .Where(door => BossPortalShape.StandsIn(door.Kind, door.Cells.Count))
+            .Select(door =>
+            {
+                var middle = door.Cells.Aggregate(Vector3.Zero, (sum, cell) => sum + level.CellCenter(cell.X, cell.Z)) / door.Cells.Count;
+                return new BossPortal(middle.X, middle.Z, middle.Y, door.Side is RoomSide.North or RoomSide.South);
+            })
+            .ToList();
+        return portals.SequenceEqual(level.Portals) ? level : level.WithPortals(portals);
+    }
+
+    /// <summary>
+    /// The dummies, ghouls, bats and Gorm of <paramref name="level"/> at their start cells. Bats and Gorm draw from
+    /// <paramref name="random"/> (the world's generator); which ghouls are the stronger variant rolls with a generator of
+    /// its own from <paramref name="seed"/> (issue #336), so no other roll moves.
+    /// </summary>
+    internal static Cast Figures(Level level, int seed, Balance balance, IReadOnlyList<PlacedRoom> rooms, Random random)
+    {
+        var variantRandom = new Random(unchecked((seed * 6469) ^ 0x7A21_E3));
+        var dummies = level.DummyPositions.Select((position, index) => new TrainingDummy(index, position, balance)).ToList();
+
+        // Ghoul numbers continue after the dummies': every target has its own number.
+        // They start looking towards the player's start (their head is at the front).
+        var ghouls = level.GhoulPositions
+            .Select((position, index) => new Ghoul(
+                dummies.Count + index, position, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance,
+                EnemyVariants.Roll(balance.Variants.Ghoul, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms), variantRandom)))
+            .ToList();
+
+        // Bat numbers continue after the ghouls'. They start hovering above their cells.
+        var bats = level.BatPositions
+            .Select((position, index) => new Bat(
+                dummies.Count + ghouls.Count + index, Bat.HoverPosition(level, position), random, balance))
+            .ToList();
+
+        // Gorm (at most one, 'T') comes after the bats; he starts looking towards the player's start.
+        var gorm = level.BossPositions
+            .Select(position => new Gorm(
+                dummies.Count + ghouls.Count + bats.Count, position, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance, random,
+                rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet()))
+            .FirstOrDefault();
+
+        return new Cast(dummies, ghouls, bats, gorm);
+    }
+
+    /// <summary>Treasure and secret rooms are safe: their floor and doorways are wall for enemies (see <see cref="GameWorld.EnemyLevel"/>).</summary>
+    internal static List<(int X, int Z)> SafeCells(IReadOnlyList<PlacedRoom> rooms, IReadOnlyList<LevelDoor> doors)
+    {
+        var safeRooms = rooms.Where(room => room.Kind.IsHoard()).Select(room => room.Index).ToHashSet();
+        List<(int X, int Z)> cells = [];
+        cells.AddRange(rooms.Where(room => safeRooms.Contains(room.Index)).SelectMany(room => room.FloorCells));
+        cells.AddRange(doors.Where(door => safeRooms.Contains(door.RoomA) || safeRooms.Contains(door.RoomB)).SelectMany(door => door.Cells));
+        return cells;
+    }
+
+    /// <summary>One <see cref="RoomState"/> per planned room, each with the numbers of its doors.</summary>
+    internal static List<RoomState> Rooms(IReadOnlyList<PlacedRoom> rooms, IReadOnlyList<LevelDoor> doors) =>
+        rooms.Select(room => new RoomState(room, doors
+                .Select((door, index) => (door, index))
+                .Where(pair => pair.door.RoomA == room.Index || pair.door.RoomB == room.Index)
+                .Select(pair => pair.index)))
+            .ToList();
+
+    /// <summary>Which room each floor cell belongs to.</summary>
+    internal static Dictionary<(int X, int Z), RoomState> RoomOfCell(IEnumerable<RoomState> rooms)
+    {
+        var roomOfCell = new Dictionary<(int X, int Z), RoomState>();
+        foreach (var room in rooms)
+        {
+            foreach (var cell in room.Cells)
+            {
+                roomOfCell[cell] = room;
+            }
+        }
+
+        return roomOfCell;
+    }
+
+    /// <summary>
+    /// Every enemy belongs to the room it starts in; in an arena it sleeps until the room is entered. Returns the
+    /// numbers of the sleeping enemies. <paramref name="level"/> is the level the enemies hide in (doors closed).
+    /// </summary>
+    internal static HashSet<int> Settle(
+        IEnumerable<IEnemy> enemies, IReadOnlyDictionary<(int X, int Z), RoomState> roomOfCell, IEnumerable<RoomState> rooms, Level level)
+    {
+        var asleep = new HashSet<int>();
+        foreach (var enemy in enemies)
+        {
+            var position = enemy.Body.Position;
+            if (roomOfCell.TryGetValue(Level.ToGrid(position.X, position.Z), out var room))
+            {
+                room.Enemies.Add(enemy);
+                if (room.IsArena)
+                {
+                    asleep.Add(enemy.Id);
+                }
+
+                // Issue #424: in a combat room it is not even there yet - it waits inside the floor (a ghoul) or the
+                // ceiling (a bat) on its start cell, which the level generator keeps clear of the doors
+                // (DoorClearance), and comes out when the room seals. Nobody can lure it out through an
+                // open door. The boss room stays as it was: Gorm stands there from the start.
+                if (room.Kind == RoomKind.Combat)
+                {
+                    var (x, z) = Level.ToGrid(position.X, position.Z);
+                    enemy.HideAt(level, level.CellCenter(x, z));
+                }
+            }
+        }
+
+        // Today one wave per combat room: all its enemies. More waves would come out one after the other.
+        foreach (var room in rooms.Where(room => room.Kind == RoomKind.Combat && room.Enemies.Count > 0))
+        {
+            room.Waves.Add([.. room.Enemies]);
+        }
+
+        return asleep;
+    }
+}
