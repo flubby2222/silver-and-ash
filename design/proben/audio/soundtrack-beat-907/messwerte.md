@@ -73,3 +73,25 @@ Alle: Lautheit -23,10 LUFS (Ziel `runde15/hub-r15-c-2x.ogg`), OGG; Spitze = ffmp
 | 5 | Fis-Moll Pedal | 100 | 230,4 s | -5,6 (-5,75) dBFS | -23,81 dBFS | -13,3 dB | +1,36 dB | 0,00018 / 0,00598; 0,00124 / 0,00637: ok |
 
 Der Tick-Abstand ist die Spalte "Snare" der Ausgabe, weil der Tick den Platz der Snare belegt. Motivspur (RMS / Spitze, dBFS, trocken): 1 -37,8 / -21,5; 2 -35,4 / -14,7; 3 -30,7 / -12,6; 4 -35,2 / -19,9; 5 -37,0 / -20,1. Lautheits-Nachregelung: 1 -0,01, 2 +0,22, 3 -0,34, 4 -0,05, 5 +0,19 dB.
+
+## Runde 20: Stuecke 3, 4, 5 harmonisch bereinigt und vereinfacht (`runde20/`)
+
+Alle: Lautheit -23,10 LUFS (Ziel `runde15/hub-r15-c-2x.ogg`), OGG; Spitze = ffmpeg ebur128 an der OGG-Datei, in Klammern die WAV-Spitze aus dem Bau. Abstand Chor-Motiv zur Chorflaeche -6,3 dB, Kick -1,4, Bass -0,7, Glocke -3,1 (Fensterpegel vor der Kette). Spektrogramme `runde20/ruhig-r20-N-2x.png` (ffmpeg showspectrumpic 1200x400, log). Tempo, Laenge und Zyklus unveraendert gegen Runde 19. Reibungen, Stimmen je Takt, Mischpegel und Tick-Tonhoehe: `ablauf-r20.md`.
+
+| N | Tonart | Tempo | Laenge 2x | Spitze OGG (WAV) | Mittel WAV | LRA | Tick-Abstand zur Chorflaeche (r19) | Tick-Aenderung durch Bus (r19) | Naht (Sprung / 99,9-%-Nachbar) |
+|---|---|---|---|---|---|---|---|---|---|
+| 3 | C-Moll (Cm - Ab), vorher C-phrygisch | 92 | 208,7 s | -6,4 (-6,41) dBFS | -24,08 dBFS | 4,9 LU | -14,3 dB (-14,3) | +1,25 dB (+1,13) | 0,00100 / 0,00685; 0,00027 / 0,00775: ok |
+| 4 | G-Moll (Gm - Es) | 108 | 213,3 s | -6,4 (-6,37) dBFS | -23,85 dBFS | 2,7 LU | -14,5 dB (-16,2) | -0,50 dB (-0,52), Eingangstrimm +1,7 dB | 0,00139 / 0,00546; 0,00089 / 0,00557: ok |
+| 5 | Fis-Moll Pedal (Fis-Moll - D/Fis) | 100 | 230,4 s | -4,3 (-4,24) dBFS | -23,63 dBFS | 3,8 LU | -13,3 dB (-13,3) | +1,41 dB (+1,36) | 0,00093 / 0,00626; 0,00032 / 0,00701: ok |
+
+Motivspur (RMS / Spitze, dBFS, trocken): 3 -34,6 / -18,8 (r19 -30,7 / -12,6); 4 -39,2 / -21,9 (r19 -35,2 / -19,9); 5 -36,9 / -19,7 (r19 -37,0 / -20,1). Lautheits-Nachregelung: 3 -0,08, 4 +0,15, 5 +0,37 dB. Tick-Frequenz im Kit: 3 und 4 Spitze bei 235 Hz, 5 bei 220 Hz (gewollt, A3).
+
+Schlagwerk-Bus: Kompressor nimmt dem Tick 3 0,33 dB (Trimm danach +1,59), 4 1,43 dB (+0,93), 5 0,05 dB (+1,46).
+
+Harmonie und Stimmen (Auszug, Details im Anhang von `ablauf-r20.md`):
+
+| N | Reibungspaare r19 -> r20 | Taktstellen r19 -> r20 | Motivtoene auf schwerer Zeit ausserhalb des Akkords r19 -> r20 | Motivtoene r19 -> r20 | 16tel mit mehr als 2 Zusatzstimmen r19 -> r20 (r18-b: 169) | Zusatzstimmen je 16tel Mittel r19 -> r20 (r18-b: 1,95) |
+|---|---|---|---|---|---|---|
+| 3 | 41 -> 1 | 200 -> 8 | 9 -> 0 | 45 -> 27 | 238 -> 161 | 2,23 -> 1,88 |
+| 4 | 75 -> 3 | 271 -> 18 | 7 -> 0 | 48 -> 27 | 351 -> 153 | 2,36 -> 1,91 |
+| 5 | 38 -> 1 | 195 -> 7 | 13 -> 0 | 45 -> 27 | 266 -> 152 | 2,17 -> 1,65 |

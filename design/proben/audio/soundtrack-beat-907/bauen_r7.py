@@ -81,8 +81,8 @@ W = {k: kurve(v) for k, v in KURVEN.items()}
 
 def setup():
     if os.environ.get("SILVERASH_STUECK"):    # Runde 19: Stueckkonfiguration (auch in den Pool-Prozessen)
-        import stuecke_r19
-        stuecke_r19.anwenden(int(os.environ["SILVERASH_STUECK"]))
+        import importlib      # Runde 20: Modul waehlbar (Standard stuecke_r19, r20 setzt SILVERASH_MODUL=stuecke_r20)
+        importlib.import_module(os.environ.get("SILVERASH_MODUL", "stuecke_r19")).anwenden(int(os.environ["SILVERASH_STUECK"]))
     B6.setup(BPM)
     B6.PIECES = PIECES
     B6.BED_GAIN = KURVEN["flaeche"]
