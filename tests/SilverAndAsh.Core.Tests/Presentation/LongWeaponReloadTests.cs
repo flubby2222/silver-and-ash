@@ -88,6 +88,11 @@ public class LongWeaponReloadTests
     public void At_the_end_the_weapon_is_at_rest_within_the_probes_remainder(WeaponKind kind)
     {
         var end = LongWeaponReload.At(kind, 1f);
+        if (kind == WeaponKind.Rifle)
+        {
+            Assert.Equal(default, end);
+        }
+
         Assert.True(end.Shift.Length() < 0.0006f, $"{kind}: shift {end.Shift}");
         Assert.True(MathF.Abs(end.LiftDegrees) < 0.11f && MathF.Abs(end.RollDegrees) < 0.11f && MathF.Abs(end.HammerDegrees) < 0.001f, $"{kind}: {end}");
         Assert.Equal(end, LongWeaponReload.At(kind, 2f));
@@ -101,6 +106,88 @@ public class LongWeaponReloadTests
         Assert.Equal(default, LongWeaponReload.At(kind, 0.5f, 0f));
         Assert.Equal(LongWeaponReload.At(kind, 0.5f), LongWeaponReload.At(kind, 0.5f, 1f));
         Assert.NotEqual(default, LongWeaponReload.At(kind, 0.5f, 1f));
+    }
+
+    // The whole matrix of the hand, with its turns (issue #926, finding of the review): the probe builds the hand as
+    // MIRROR @ rotz(roll + d) @ rotx(-(lift + d)) @ trans(grip + offset) (nachladen.py, pose_row), with the offsets, lifts
+    // and rolls it measured. Here that is built from the probe's measured columns with the probe's own matrices written out
+    // (rows as numpy has them), and the game's hand must be the same matrix - so a roll or a lift that is missing or turns
+    // the wrong way fails, which the translation alone does not show (the turns do not move the grip point).
+    [Theory]
+    [MemberData(nameof(Probes))]
+    public void The_hand_is_the_probes_whole_matrix_at_many_points_of_the_reload(WeaponKind kind, string name)
+    {
+        var hold = LongWeaponPose.Hold(kind)!;
+        var ticks = LongWeaponReload.Ticks(kind);
+        var checkedTicks = 0;
+        foreach (var (tick, _, shift, lift, roll) in Measured(name).Where(row => row.Tick % 4 == 0 || row.Tick == ticks))
+        {
+            var probe = ProbeMirror * ProbeRotZ(hold.RollDegrees + roll) * ProbeRotX(-(hold.LiftDegrees + lift)) * ProbeTrans(hold.Grip + shift);
+            var game = LongWeaponPose.Hand(kind, 0f, LongWeaponReload.At(kind, tick / (float)ticks));
+            AssertSameMatrix(probe, game, $"{kind} tick {tick}");
+            checkedTicks++;
+        }
+
+        Assert.True(checkedTicks > 20);
+    }
+
+    // The hammer turns about its pivot in file space as the probe turns it (hammer_row = trans(-pivot) @ rotx(deg) @
+    // trans(pivot)): the part of the rig, posed with the turns of LongWeaponPose.Turns, must put every point of the
+    // hammer where the probe's matrix puts it (the part's own points are measured from its pivot).
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void The_hammer_turns_about_its_pivot_as_the_probe_turns_it(WeaponKind kind)
+    {
+        var pivot = WeaponPoseTests.Triangles(LongWeaponPose.Hold(kind)!.File).Single(part => part.Name == LongWeaponPose.Cock).Pivot;
+        foreach (var degrees in (float[])[30f, 12.5f, 0f])
+        {
+            var turns = new Matrix4x4[LongWeaponPose.Parts.Count];
+            LongWeaponPose.Turns(new LongReloadPose(Vector3.Zero, 0f, 0f, degrees), turns);
+            Assert.Equal(Matrix4x4.Identity, turns[0]);
+            var probe = ProbeTrans(-pivot) * ProbeRotX(degrees) * ProbeTrans(pivot);
+            var game = turns[LongWeaponPose.CockIndex] * Matrix4x4.CreateTranslation(pivot);
+            foreach (var local in new[] { new Vector3(0f, 0.02f, 0.03f), new Vector3(0.01f, -0.015f, -0.02f), Vector3.Zero })
+            {
+                var expected = Vector3.Transform(local + pivot, probe);
+                var actual = Vector3.Transform(local, game);
+                Assert.True((expected - actual).Length() < 0.00001f, $"{kind}, {degrees} degrees, {local}: {actual} instead of {expected}");
+            }
+        }
+
+        // At 30 degrees a point above the pivot (towards +y) really moves, towards the front or the back as the probe says.
+        var up = new Vector3(0f, 0.02f, 0f);
+        var turned = new Matrix4x4[LongWeaponPose.Parts.Count];
+        LongWeaponPose.Turns(new LongReloadPose(Vector3.Zero, 0f, 0f, 30f), turned);
+        Assert.NotEqual(Vector3.Transform(up, Matrix4x4.CreateTranslation(pivot)).Z, Vector3.Transform(up, turned[LongWeaponPose.CockIndex] * Matrix4x4.CreateTranslation(pivot)).Z);
+    }
+
+    // The probe's matrices as numpy writes them (row vectors), spelled out so they do not share the game's code.
+    private static Matrix4x4 ProbeRotX(float degrees)
+    {
+        var c = MathF.Cos(degrees * MathF.PI / 180f);
+        var s = MathF.Sin(degrees * MathF.PI / 180f);
+        return new(1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1);
+    }
+
+    private static Matrix4x4 ProbeRotZ(float degrees)
+    {
+        var c = MathF.Cos(degrees * MathF.PI / 180f);
+        var s = MathF.Sin(degrees * MathF.PI / 180f);
+        return new(c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    }
+
+    private static Matrix4x4 ProbeTrans(Vector3 v) => new(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, v.X, v.Y, v.Z, 1);
+
+    private static Matrix4x4 ProbeMirror => new(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+
+    private static void AssertSameMatrix(Matrix4x4 expected, Matrix4x4 actual, string where)
+    {
+        float[] e = [expected.M11, expected.M12, expected.M13, expected.M21, expected.M22, expected.M23, expected.M31, expected.M32, expected.M33, expected.M41, expected.M42, expected.M43];
+        float[] a = [actual.M11, actual.M12, actual.M13, actual.M21, actual.M22, actual.M23, actual.M31, actual.M32, actual.M33, actual.M41, actual.M42, actual.M43];
+        for (var i = 0; i < e.Length; i++)
+        {
+            Assert.True(MathF.Abs(e[i] - a[i]) < 0.0001f, $"{where}: element {i} is {a[i]}, the probe's is {e[i]}.");
+        }
     }
 
     // The game's own course, tick by tick: a shot, the reload pressed, then every tick as the game steps the hands. The
