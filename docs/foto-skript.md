@@ -226,6 +226,8 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `rifle-reload-to-pistol` | Büchse gewählt (2) und geschossen, Nachladen (R), nach der Hälfte die Pistole (1): sie darf die Nachladehaltung nicht zeigen |
 | `rifle-rest-walk` | Gewehr gewählt und in Ruhe gehalten, 60 Ticks vorwärts gehen und dabei eine Vierteldrehung nach rechts: Wippen und Nachziehen der langen Waffe (#859) |
 | `blunderbuss-rest-walk` | dasselbe mit der Donnerbüchse (#859) |
+| `rifle-reload` | Gewehr geschossen und nachgeladen (R), vom Schlüssel bis zum vollen Magazin: Mündung senken, Kammer auf, vier Patronen, Kammer zu, spannen (#926) |
+| `blunderbuss-reload` | dasselbe mit der Donnerbüchse: Mündung heben, Ladestock mit zwei Stößen, Hahn spannen (#926) |
 | `rifle-shot` | ein Schuss mit dem Gewehr: Rückstoß (12 Ticks), Mündungsblitz, Rauch und Licht, dann wieder in Ruhe (#878) |
 | `blunderbuss-shot` | ein Schuss mit der Donnerbüchse: Rückstoß (30 Ticks, schwingt kurz über die Ruhelage), Mündungsblitz, Rauch und Licht (#878) |
 | `rifle-shot-consecrated` | dasselbe mit geweihter Munition: die Waffe schimmert bleich, der Blitz in den kalten Farben (#878) |
