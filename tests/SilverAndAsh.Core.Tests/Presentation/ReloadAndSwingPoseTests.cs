@@ -336,13 +336,14 @@ public class ReloadAndSwingPoseTests
         var motion = new ReloadMotion();
         const float Frame = 1f / 60f;
 
-        // The rifle reloads for a while: no motion of its own, so nothing shows.
+        // The rifle reloads for a while; since issue #926 it has a motion of its own, which shows (before, nothing showed).
         for (var i = 0; i < 60; i++)
         {
             motion.Step(WeaponKind.Rifle, true, i / 150f, Frame);
-            Assert.Equal(0f, motion.Weight);
-            Assert.Equal(0f, motion.Progress);
         }
+
+        Assert.Equal(1f, motion.Weight);
+        Assert.Equal(59 / 150f, motion.Progress);
 
         // Switched to the pistol (which does not reload): rest, from the first frame on.
         for (var i = 0; i < 10; i++)
