@@ -732,3 +732,44 @@ Basis -22,9 | Kick -21,2 / -21,4 / -23,2 | Hi-Hat -31,6 / -32,2 / -31,2 | Tom -2
 | 40-56 s | 1 minus 3 | +1,0 / +2,4 / +0,4 / -7,5 / -11,9 / -4,7 / +0,4 |
 | 40-56 s | 2 minus 3 | +0,7 / +1,0 / +2,2 / -2,2 / -4,8 / -3,6 / -1,1 |
 Fassung 3 ist von 0,5 bis 2 kHz bis 12 dB lauter (Arp), Fassung 1 hat im Bass (120-250 Hz) +2 dB (Tom), Fassung 2 liegt in 0,5-2 kHz dazwischen (Amboss). Zwischen 20 und 120 Hz sind alle drei gleich (Kick, Basis). Weitere Fenster in `messen_r37.py`-Ausgabe (8-16, 24-32 s).
+
+## Runde 38 (Gezupfter Synth aus r37-3 mit mehr Hall und dunkler, zwei Stärken; `runde38/boss-r38-a|b.ogg`, `runde38/klang-arp-a|b.ogg`)
+
+Urteil zu r37: „Der Gezupfte synth passt ganz gut. Braucht aber noch überarbeitung ... mehr hall, etwas dunkler“; weitere Klänge erst nach dem Synth. Grundlage `boss-r37-3` ohne Gong: Kick, Hi-Hat, Arp, Basis; Tom, Rascheln, Gong, Riser, Amboss entfallen. Ordner `runde38/`: `klang_r38.py` (Arp-Klang mit Tiefpass-Faktor), `bauen_r38.py` (Mischung über `bauen_r37.py`/`bauen_r31.py`, eigener Hall `klang_r34.hall`), `messen_r38.py` (Spektralschwerpunkt), `pruefen_r38.py` (Nachweise, Spektrogramme `*.png`), Ereignisse `ereignisse38-a|b.json`, WAV-Hashes `wav-boss-r38-*.sha256`. Nichts aus `C:\FL Studio\Sample Packs` benutzt.
+
+### Ausgangswerte r37-Arp und neue Werte (Arp-Stem, 68 s, Mono-Mittel der Kanäle)
+| | r37-3 | a „etwas“ | b „deutlich“ |
+|---|---|---|---|
+| Hall-Anteil (Leistung Hall / Gesamt, beide Kanäle) | 0,7 % (nur Anteil am gemeinsamen Hall, Send 0,25, 1,3 s) | 33 % | 52 % |
+| Nachhallzeit (Impulsantwort, T60) | 1,3 s (gemeinsamer Hall, nur Soll) | 1,83 s | 2,84 s |
+| Hall-Dämpfung (Eckfrequenz im Hallkreis / Tiefpass Hall-Ausgang) | 4000 Hz | 3000 / 5000 Hz | 2000 / 3500 Hz |
+| Tiefpass des Klangs, Eckfrequenz Anfang → Ende (Tau 30 ms) | 4000 → 700 Hz | 2200 → 385 Hz (Faktor 0,55) | 2000 → 350 Hz (Faktor 0,50) |
+| Spektralschwerpunkt (Stem) | 895 Hz | 726 Hz (-19 %) | 678 Hz (-24 %) |
+| Leistungsanteil über 1 kHz | 27,9 % | 19,3 % (0,69 des Werts von r37) | 15,3 % (0,55) |
+| Stem-LUFS vor Normierung (68 s) | -26,3 (trocken) / -26,2 (mit Send-Hall) | -26,3 (Stem-Verstärkung -1,4 dB) | -26,3 (-2,7 dB) |
+Hinweis zur Helligkeit: Die Töne liegen bei 260 bis 620 Hz; der Schwerpunkt kann deshalb nicht auf die Hälfte fallen, ohne die Grundtöne zu verlieren. Als Maß für „ein Drittel dunkler“ / „halb so hell“ gilt daher der Leistungsanteil über 1 kHz (a 0,69, b 0,55 von r37); der Schwerpunkt sinkt um 19 % / 24 %. Kick-Stem -23,2, Hi-Hat-Stem -31,2 LUFS in allen drei Fassungen (wie r37-3).
+
+### Dateien
+| Datei | Länge | Lautheit | Spitze (True Peak) |
+|---|---|---|---|
+| boss-r38-a.ogg | 68,0 s | -23,0 LUFS | -5,3 dBFS |
+| boss-r38-b.ogg | 68,0 s | -23,0 LUFS | -6,3 dBFS |
+| klang-arp-a.ogg (stereo, Takte 1-2 aus r37, 8 s statt 4,6 s wegen Hallfahne) | 8,0 s | -20,0 LUFS | -6,4 dBFS |
+| klang-arp-b.ogg (wie a) | 8,0 s | -20,0 LUFS | -7,9 dBFS |
+Vergleichsstück r37-3 ohne Gong (nur im Temp-Ordner gebaut, gleiche Pipeline, Arp unverändert): 68,0 s, -23,0 LUFS, Spitze -4,8 dBFS.
+
+### Gleiches Muster (Ereignislisten, `pruefen_r38.py`)
+Kick 151, Hi-Hat 481, Arp 372 Anschläge in a, b und r37-3 (Zeit, Schlüssel, Anschlag): alle drei Listen Eintrag für Eintrag gleich `ereignisse37-3.json`; Gong, Tom, Rascheln, Riser, Amboss: keine. Tempo 120 BPM, Aufbau (Arp ab Takt 2, Oktave höher in Takten 16-23) unverändert.
+
+### Bänder (RMS dBFS, Differenz; 20-120 | 120-250 | 250-500 | 0,5-1k | 1-2k | 2-4k | 4-8k)
+| Fenster | Vergleich | Werte |
+|---|---|---|
+| 8-16 s | a minus r37-3 | 0,0 / +0,1 / +0,3 / 0,0 / -0,9 / -1,6 / -0,4 |
+| 16-24 s | a minus r37-3 | 0,0 / 0,0 / +0,3 / -0,5 / -1,1 / -1,8 / -0,3 |
+| 24-32 s | a minus r37-3 | 0,0 / 0,0 / +0,4 / 0,0 / -1,1 / -2,1 / -0,5 |
+| 40-56 s | a minus r37-3 | 0,0 / +0,1 / +0,2 / -0,4 / -1,1 / -2,1 / -0,6 |
+| 8-16 s | b minus a | 0,0 / 0,0 / -0,1 / -0,2 / -0,7 / -0,8 / 0,0 |
+| 16-24 s | b minus a | 0,0 / 0,0 / +0,1 / -0,2 / -0,7 / -0,8 / -0,1 |
+| 24-32 s | b minus a | 0,0 / 0,0 / 0,0 / -0,2 / -0,6 / -0,9 / -0,1 |
+| 40-56 s | b minus a | 0,0 / 0,0 / 0,0 / -0,1 / -0,6 / -0,8 / 0,0 |
+Unter 500 Hz bleibt alles gleich (Kick, Basis); die Mischung ändert sich nur im Bereich 1-4 kHz um 1 bis 2 dB (a gegen r37) und 0,6 bis 0,9 dB (b gegen a). Der Unterschied liegt vor allem in Hall-Anteil und Ausklang, nicht im Bandpegel.
