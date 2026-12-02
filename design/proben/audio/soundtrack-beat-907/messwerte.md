@@ -132,3 +132,40 @@ Harmonie und Stimmen (Reibungspaare / Taktstellen / Motivtoene / 16tel mit mehr 
 | 4-a / b / c | 3 | 19 | 27 | 182 / 172 / 167 | 1,95 / 1,94 / 1,93 |
 | r20-5 (Vergleich) | 1 | 7 | 27 | 152 | 1,65 |
 | 5-a / b | 1 | 7 | 14 (Umfang 66..73, groesster Sprung 7 Halbtoene; r20: 27 Toene, 66..74) | 158 | 1,55 |
+
+## Runde 22 (r19-4 ohne Glocken)
+
+Erzeuger `bauen_r22.py` mit `stuecke_r22.py` (r19-4 unveraendert: G-Moll, 108 BPM, Chor-Motiv, Bass-Solo, Tick 235 Hz). Die Pegel wurden mit der echten Glocke kalibriert (Abstaende zur Chorflaeche: Kick -1,4, Bass -0,7, Glocke -3,1, Chor-Motiv -6,3 dB), danach wurde nur die Glockenspur auf Stille gesetzt. Alle anderen Stimmen haben also die Mischpegel von r19-4.
+
+| Datei | Laenge | Lautheit | Spitze | Mittel | LRA | Naht (Sprung / 99,9-%-Nachbar) |
+|---|---|---|---|---|---|---|
+| runde22/ruhig-r22-4-2x.ogg | 213,3 s (2 x 106,7 s) | -23,0 LUFS | -8,7 dBFS | -24,0 dB | 2,6 LU | 0,00136 / 0,00593; 0,00115 / 0,00679: ok |
+
+Verschiebt sich der Rest durch die fehlende Glocke? Die Lautheits-Nachregelung auf -23,10 LUFS betraegt +0,04 dB (r19-4: -0,05 dB). Die Glocke trug also nur etwa 0,1 dB zur Gesamtlautheit bei; die uebrigen Stimmen verschieben sich um diesen Betrag. Ich habe nichts nachgeregelt. Spektrogramm: `runde22/ruhig-r22-4-2x-spektrum.png`.
+
+## Runde 23 (drei Ambience-Flaechen ohne Beat)
+
+60 BPM, 24 Takte = 96,0 s je Schleife, geliefert doppelt (192 s). Ziel-Lautheit -26 LUFS (Vorgabe, nicht gegen den Bett-Anteil von r18-b gemessen). Spektrogramme `runde23/ambience-r23-N-2x-spektrum.png`.
+
+| Stueck | Lautheit (ffmpeg) | Nachregelung | Mittel | Spitze (Sample / True Peak) | LRA | Naht (Sprung / 99,9-%-Nachbar) |
+|---|---|---|---|---|---|---|
+| 1 Tiefe | -25,9 LUFS | -3,39 dB | -27,4 dBFS | -15,3 / -15,3 dBFS | 0,9 LU | 0,00053 / 0,00267; 0,00080 / 0,00224: ok |
+| 2 Wiegen | -25,9 LUFS | -3,45 dB | -27,5 dBFS | -15,3 / -15,3 dBFS | 1,0 LU | 0,00018 / 0,00275; 0,00074 / 0,00276: ok |
+| 3 Weite | -25,9 LUFS | -4,06 dB | -28,1 dBFS | -14,1 / -14,2 dBFS | 5,2 LU | 0,00106 / 0,00646; 0,00174 / 0,00557: ok |
+
+Band-RMS der Mono-Mischung (dBFS, Filter 2. Ordnung) und grober Spektralschwerpunkt (Bandmitten gewichtet):
+
+| Band (Hz) | 1 | 2 | 3 |
+|---|---|---|---|
+| 20-60 | -37,6 | -38,0 | -48,1 |
+| 60-120 | -32,0 | -32,1 | -37,6 |
+| 120-250 | -31,4 | -32,2 | -33,1 |
+| 250-500 | -39,2 | -38,7 | -34,1 |
+| 500-1000 | -50,2 | -48,0 | -39,0 |
+| 1000-2000 | -62,1 | -59,4 | -47,4 |
+| 2000-4000 | -74,2 | -71,4 | -57,9 |
+| 4000-8000 | -85,5 | -83,3 | -70,0 |
+| 8000-20000 | -91,0 | -91,0 | -83,3 |
+| Schwerpunkt grob | 142 Hz | 146 Hz | 295 Hz |
+
+Befund: Stueck 3 ist klar anders (Schwerpunkt doppelt so hoch, Schwankung 5,2 LU durch drei Akkorde). Stueck 1 und 2 sind sich im Spektrum aehnlich (Unterschied unter 1 dB bis 500 Hz, 2 bis 3 dB ab 500 Hz); sie unterscheiden sich in Tonart, Pedal und Wechselzeitpunkt. Harmonie und Raster stehen in `ablauf-r23.md`. Stueck 1 entstand vor dem Umbau von `bauen_r23.py` zur Funktion `flaeche()` (gleicher Ablauf, nur verschoben); 2 und 3 mit der umgebauten Datei.
