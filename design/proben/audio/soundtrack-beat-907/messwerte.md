@@ -236,3 +236,33 @@ Band-RMS der Mono-Mischung (dBFS), r23 -> r25:
 | Schwerpunkt grob | 142 -> 134 Hz | 146 -> 149 Hz | 295 -> 302 Hz |
 
 Befund: Alle Baender liegen bei r23 (Abweichung unter 1 dB, ausser 4-8 kHz in Stueck 1 mit -1,8 dB bei -87 dBFS), Schwerpunkt und Baender ueber 1 kHz bleiben bei r23. Die LRA steigt in Stueck 1 und 2 leicht (0,9 -> 1,6, 1,0 -> 1,5 LU), weil fuenf Akkorde ineinander ueberblenden; Stueck 3 bleibt bei 4,9 LU.
+
+## Runde 26 (fünf Lieder auf den r25-Flächen)
+
+Gemessen mit `messen26.py` (ffmpeg `ebur128`, `volumedetect`, Bandpass je Band; Schwerpunkt grob aus den Bandmitten). Alle Dateien `runde26/song-r26-N-2x.ogg`, 192,0 s (zwei Läufe der 96-s-Schleife). Ziel -23,1 LUFS (Referenz `hub-r15-c-2x.ogg`).
+
+| Lied | Tonart / BPM | LUFS | LRA | True Peak | Mittel dBFS | Schwerpunkt |
+|---|---|---|---|---|---|---|
+| 1 Wiegen 90 | e-Moll / 90 | -23,0 | 5,2 | -5,8 | -24,0 | 125 Hz |
+| 2 Leerlauf 60 | c-Moll / 60 | -23,0 | 5,2 | -3,3 | -23,9 | 115 Hz |
+| 3 Markt 120 | D-Dur / 120 | -23,0 | 3,4 | -7,8 | -24,6 | 210 Hz |
+| 4 Hub 120 | c-Moll / 120 | -23,0 | 4,3 | -7,0 | -23,8 | 111 Hz |
+| 5 Pedal 60 | e-Moll / 60 | -23,0 | 5,4 | -4,6 | -24,1 | 125 Hz |
+
+Band-RMS in dBFS:
+
+| Band (Hz) | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 20-60 | -31,4 | -30,7 | -33,9 | -30,1 | -31,5 |
+| 60-120 | -27,9 | -27,5 | -30,7 | -27,3 | -28,0 |
+| 120-250 | -29,2 | -29,4 | -29,8 | -29,6 | -29,2 |
+| 250-500 | -36,3 | -37,3 | -32,0 | -37,4 | -36,3 |
+| 500-1000 | -46,0 | -47,6 | -37,4 | -47,7 | -46,0 |
+| 1-2 kHz | -57,3 | -59,1 | -46,2 | -59,3 | -57,3 |
+| 2-4 kHz | -69,0 | -70,9 | -57,0 | -70,9 | -69,1 |
+| 4-8 kHz | -76,3 | -80,8 | -68,8 | -78,3 | -78,5 |
+| 8-20 kHz | -80,8 | -87,3 | -79,5 | -83,3 | -84,3 |
+
+Kalibrierung (Lauf 1, Abstand zur Chorfläche im Fenster, dB): Kick -1,4 und Bass -0,7 in allen fünf (Ziel r18-b). Tick/Snare: -14,4 / -14,2 / -12,6 / -13,9 / -15,6. Hi-Hat: -37,8 / -47,1 / -38,2 / -41,4 / -42,5. Tick-Prüfung im Kit: 247 / 233 / 220 / 233 / 247 Hz wie gewollt.
+
+Befunde: Lautheit in allen fünf bei -23,0. Der 4-8-kHz-Pegel liegt bei Lied 3 (-68,8) auf r22-4 (-69,7) beziehungsweise 0,9 dB darüber, die übrigen vier darunter. Der Schwerpunkt liegt bei vier Liedern in 111 bis 125 Hz (Bestand 121 bis 167 Hz, Menü/Katakomben/Boss/r18-b bis r22-4), also eher tiefer; Lied 3 liegt mit 210 Hz darüber, wie erwartet. LRA: 1, 2 und 5 mit 5,2 bis 5,4 über dem Bestandsmaximum 4,6 (r21-3), weil der Beat lang aus- und einblendet und die Fläche zwischen Beat und Stille steht; ob das hörbar stört, entscheidet der Mensch. Naht und Knacken wurden nicht eigens gemessen, die Pipeline (B15.stueck) schreibt die Schleife mit dem Nahtabgleich der Runden 15 bis 25.
