@@ -945,3 +945,36 @@ Gesucht in `C:\FL Studio\Sample Packs`: `Cymatics - Riser 4 - 128 BPM D.wav`, `C
 
 ### Grenzen
 Die Lesart des Urteils ist vorlaeufig (Phase 1 mit oder ohne Kick offen, deshalb a und b). Die Messungen belegen Aufbau und Pegel, nicht den Klang; ob der Riser traegt, entscheidet die Hoerprobe.
+
+## Runde 43
+
+Urteil zu Runde 42: Fassung a (voller Beat), Chor-Riser "so 2 dB lauter", Drop "passt so", Gesamt "Richtung stimmt, Nacharbeit". Gebaut mit `bauen_r43.py` (Monkeypatch von `bauen_r42.CHOR_ZIEL_LUFS` -24,9 auf -22,9; sonst derselbe Codepfad), nachgewiesen mit `pruefen_r43.py` (Ausgabe in `pruefen_r43.log`, Ergebnis: alles bestanden).
+
+| Datei | Inhalt | Laenge | LUFS | Spitze |
+|---|---|---|---|---|
+| runde43/boss-r43.ogg | boss-r42-a, Chor-Riser samt Hallfahne genau 2,0 dB lauter | 68,0 s | -23,0 | -7,3 dBFS (r42-a: -7,0) |
+
+Spektrogramm: `runde43/boss-r43.png`. Keine neuen Klaenge, keine Cymatics-Messung.
+
+### Chor-Pegel
+Chor-Stem roh (vor der Gesamtnormierung) im Fenster 28-32 s: -22,900 LUFS (r42-a -24,900), Differenz +2,000 dB. Je Sample neu/r42 (alle Samples ueber 1e-4) 2,0000 bis 2,0000 dB; Riser 16-32 s und Hallfahne 32-41 s je +2,000 dB RMS. Chor-Form unveraendert (Anstieg 49,0 dB, Hoehepunkt 30,0 s, danach nur fallend, ab 41 s stumm).
+
+### Unveraendert gegenueber r42-a (vor der Normierung)
+Kick-, Hi-Hat-, Arp-, Pumpe-Stem und Mischung ohne Chor: Abweichung exakt 0. Drop erstes Pumpe-Sample bei 32,0000 s, Luecke 30-32 s, Phase 2 gleich r40-a. Alle Pruefungen aus `pruefen_r42.py` fuer Fassung a bestanden.
+Hinweis: Weil die Gesamtnormierung auf -23 LUFS den lauteren Chor mitrechnet (Verstaerkung -3,8 statt -3,7 dB), liegen die uebrigen Stems in der fertigen Datei um 0,1 dB tiefer; im Verhaeltnis Chor zu Rest betraegt der Abstand weiterhin +2,0 dB zu r42-a.
+
+### Stem-LUFS je Abschnitt (nach Normierung; 0-16 s | Riser 16-32 s | 32-41 s | 41-64,5 s | Fenster 28-32 s)
+| Stem | r43 | r42-a |
+|---|---|---|
+| Kick | -27,0 / -27,0 / -26,9 / -27,0 / -27,4 | -26,9 / -26,9 / -26,8 / -26,9 / -27,3 |
+| Hi-Hat | -36,6 / -34,7 / -34,7 / -34,6 / -35,2 | -36,5 / -34,6 / -34,6 / -34,5 / -35,1 |
+| Arp | -45,6 / -43,7 / -44,2 / -43,7 / -44,1 | -45,5 / -43,6 / -44,1 / -43,6 / -44,0 |
+| Pumpe | stumm / stumm / -28,1 / -28,1 / stumm | stumm / stumm / -28,0 / -28,0 / stumm |
+| Chor | stumm / -29,6 / -34,9 / stumm / -26,7 | stumm / -31,5 / -36,6 / stumm / -28,6 |
+| Gesamt | -24,5 / -23,2 / -22,6 / -22,2 / -23,1 | -24,4 / -23,4 / -22,5 / -22,1 / -23,7 |
+
+### Gegenproben (alle schlagen an)
+Chor-Stem von r42-a als "neu" (Pegel unveraendert): Pruefung 1 (Differenz +0,000 dB) und 2 schlagen an; nur Riser +2 dB mit unveraenderter Hallfahne: Pruefung 2 schlaegt an (Hallfahne +0,000 dB); Pumpe 0,5 dB lauter: Pruefung der anderen Stems schlaegt an (Abweichung 1,2e-2).
+
+### Grenzen
+Die Messungen belegen den Pegel, nicht den Klang. Ob 2 dB das Gewuenschte treffen und der Track ins Spiel kann, entscheidet die Hoerprobe.
