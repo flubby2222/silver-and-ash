@@ -363,3 +363,47 @@ Ausgangspunkt exakt r28-120. Gitarre, Kick, Snare und Fläche-Kalibrierung unver
 
 Fläche liegt bei -6,7 (a) und -6,4 (b) LU unter Beat+Bass, Ziel war rund -7; keine Nachstellung (Fläche -5,7 dB gegenüber Kalibrierung wie r28). Der Bass-Stem ist 1,0 (a) bzw. 1,5 (b) LU leiser als in r28, weil die gehaltenen Töne seltener einsetzen (19 statt 122 je Minute); der Bass wurde nicht angehoben, damit die Kalibrierung gleich bleibt. Bänder (RMS dBFS, a): 20-60 -30,8; 60-120 -28,8; 120-250 -30,3; 250-500 -33,2; 500-1k -37,3; 1-2k -42,0; 2-4k -45,3; 4-8k -48,0; 8k+ -54,0. b: -30,3; -28,5; -30,4; -33,5; -37,8; -42,5; -45,4; -47,8; -53,8.
 Spektrogramme: `runde29/kampf-r29-a-spektrum.png`, `kampf-r29-b-spektrum.png`. Naht: Sprung unter Umfeld-max in beiden.
+
+## Runde 30 – Kampf-Stück 120 BPM, Bass deutlich anders, Hi-Hat und Schlagwerk dichter (`runde30/kampf-r30-a-2x.ogg`, `kampf-r30-b-2x.ogg`)
+
+Gitarre, Kick, Snare, Fläche und Kalibrierung wie r28 (Abstände im Endmix Kick +4,3, Snare -2,0, Toms -12,9, Gitarre +2,7). Skripte: `klang_r30.py` (nur die zwei Bass-Stimmen), `stuecke_r30.py` (Bass-Ereignisse, dichtere Stellen), `bauen_r30.py` (`--bpm 120 --bass a|b --hat-gain 1,45 --bass-db 5`), `messen_baender30.py`, `vergleich28.py`, `messen26.py`. Drei Bauläufe nötig (Klang jeweils weiter auseinandergezogen); die Tabellen gelten für den dritten.
+
+**Bass a:** rauer, heller Synth-Bass, durchgehend klingend (ein Ton je Takt, 21 Töne): drei Sägezähne (±11 Cent), Oktav-Säge (Gewicht 0,55), Sinus (0,35), Resonanz-Tiefpass (Q 2,8), dessen Grenzfrequenz zwischen 1300 und 6500 Hz kreist (Periode 2 s), harte tanh-Sättigung (Drive 8). Kein Abfall, kein Tonhöhen-Sprung.
+**Bass b:** 808, 57 Töne (drei je Takt, synkopiert), Gleiten 70 ms, Abfall exp(-t/0,8 s), Sättigung Drive 3,6, danach zwei Tiefpässe bei 480 Hz (oberhalb 500 Hz fast nichts).
+
+| Messwert (gemessen) | r28-120 | r30 a | r30 b |
+|---|---|---|---|
+| Dauer | 128,0 s | 128,0 s | 128,0 s |
+| Lautheit (LUFS) | -23,0 | -23,1 | -23,0 |
+| LRA (LU) | 9,1 | 11,3 | 10,8 |
+| True Peak (dBTP) | -7,8 | -9,4 | -9,4 |
+| Mittel (dBFS) | -24,3 | -25,0 | -24,3 |
+| Schwerpunkt (Hz, grob) | 246 | 357 | 207 |
+| Fläche / Bass / Schlag / Gitarre (LUFS, Stem) | -29,9 / -26,4 / -25,1 / -27,0 | -33,8 / -24,2 / -29,3 / -31,0 | -32,2 / -23,9 / -27,9 / -29,4 |
+| Bass-Stem gegenüber r28 | 0 | +2,2 LU | +2,5 LU |
+| Beat+Bass (LUFS) | -22,9 | -23,1 | -22,6 |
+| Fläche minus (Beat+Bass) | -7,0 LU | -10,7 LU | -9,6 LU |
+| Fläche minus (Beat+Bass+Gitarre) | -7,7 LU | -10,7 LU | -9,7 LU |
+| Naht (Sprung / Umfeld-eff / Umfeld-max) | 0,00092 / 0,00074 / 0,00194 | 0,00065 / 0,00052 / 0,00136 | 0,00073 / 0,00058 / 0,00151 |
+
+Die Fläche steht wegen der lauteren Bass-Stimme und der Normierung auf -23 LUFS 2,6 bis 3,7 LU tiefer unter dem Beat als in r28 (Abstand größer als 7 LU, gewollt). Naht: Sprung unter Umfeld-max in beiden.
+
+**Vorher/nachher (Endmix-Abstand zur Fläche, gemessen im Kalibrierfenster Takt 22-25):** Bass r28 +5,0 dB, r30 +10,0 dB (a und b gleich, weil auf dieselbe Fensterlautheit geregelt). Hi-Hat r28 -31,7 dB, r29 rechnerisch -19,7 dB, r30 -10,0 dB (Gewicht 0,22 -> 1,45). Kick +4,3 dB, Snare -2,0 dB unverändert.
+
+**Bänder nur über die Bass-Takte** (Takte 7-16 und 21-29, beide Durchläufe, RMS dBFS, `messen_baender30.py`):
+
+| Datei | 20-60 | 60-120 | 120-250 | 250-500 | 500-1k | 1-2k | gesamt |
+|---|---|---|---|---|---|---|---|
+| r28-120 | -32,9 | -30,1 | -32,2 | -35,5 | -40,8 | -46,1 | -22,8 |
+| r29 a | -32,1 | -30,0 | -32,2 | -35,9 | -41,3 | -46,1 | -22,6 |
+| r29 b | -31,7 | -29,6 | -32,5 | -36,5 | -42,1 | -46,9 | -22,5 |
+| r30 a | -34,8 | -31,5 | -32,1 | -34,1 | -38,6 | -41,6 | -23,1 |
+| r30 b | -33,1 | -29,8 | -30,8 | -37,4 | -43,6 | -48,7 | -22,5 |
+
+Unterschied r30 a gegen r30 b (Mischung): 120-250 +1,3 (b höher), 250-500 +3,3, 500-1k +5,0, 1-2k +7,1 (a höher): drei Bänder über 120 Hz über 3 dB, **erfüllt**. (r29 a gegen b: höchstens 1,0 dB je Band.)
+Differenzsignal a minus b über die Bass-Takte: -22,0 dBFS, das sind 1,1 dB unter a und 0,5 dB unter b (r29 a gegen b: 1,1 dB). Die Differenz sagt wenig, weil Schlagwerk, Gitarre und Fläche in beiden gleich sind und sich nur der Bass ändert; wegen der Normierung bleibt die Lautheit gleich.
+Gegen r28: r30 a weicht nur im Band 1-2 kHz um mehr als 3 dB ab (+4,5; 500-1k +2,2); r30 b in keinem Band oberhalb 120 Hz um mehr als 3 dB (500-1k -2,8, 1-2k -2,6). **Gegen r28 nicht erfüllt**: in der Mischung decken Gitarre, Hi-Hat und Schlagwerk die Bänder oberhalb 500 Hz zu. Nach drei Läufen nicht weiter probiert.
+Nur der Bass-Stem (gleiche Takte, RMS dBFS): a 20-60 -38,6; 60-120 -34,4; 120-250 -35,1; 250-500 -36,5; 500-1k -40,5; 1-2k -43,1; gesamt -25,9. b -35,0; -31,5; -32,9; -44,5; -55,7; -75,2; gesamt -24,8. Im Stem unterscheiden sich a und b ab 250 Hz um 8 bis 32 dB (a: Obertöne bis 2 kHz, b: nichts über 500 Hz).
+
+**Dichte Stellen (Taktnummern 1-basiert):** 8, 12, 13, 14, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29 (15 von 32; 192 zusätzliche Schläge: Hi-Hat in Sechzehnteln in 8, 12-16 und 21-28, Snare-Wirbel in 8, 12, 16, 23, 27, 29, Kick-Doppelschläge in 13-15 und 22-27, Kick-Läufe in 22 und 26). Ruhig bleiben 1-7, 9-11, 17-20, 30-32. Bass spielt in 7-16 und 21-29.
+Spektrogramme: `runde30/kampf-r30-a-spektrum.png`, `kampf-r30-b-spektrum.png`. Ausschnitte (je 20 s ab 38 s, Takte 20-29) `kampf-r30-a|b-ausschnitt.ogg`, `kampf-r28-120-ausschnitt.ogg`.
