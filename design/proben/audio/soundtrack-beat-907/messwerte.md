@@ -773,3 +773,50 @@ Kick 151, Hi-Hat 481, Arp 372 Anschläge in a, b und r37-3 (Zeit, Schlüssel, An
 | 24-32 s | b minus a | 0,0 / 0,0 / 0,0 / -0,2 / -0,6 / -0,9 / -0,1 |
 | 40-56 s | b minus a | 0,0 / 0,0 / 0,0 / -0,1 / -0,6 / -0,8 / 0,0 |
 Unter 500 Hz bleibt alles gleich (Kick, Basis); die Mischung ändert sich nur im Bereich 1-4 kHz um 1 bis 2 dB (a gegen r37) und 0,6 bis 0,9 dB (b gegen a). Der Unterschied liegt vor allem in Hall-Anteil und Ausklang, nicht im Bandpegel.
+
+## Runde 39
+
+Basis `boss-r38-a` (120 BPM, Kick, Hi-Hat, Arp a), Arp-Stem 10 dB leiser, dazu je Fassung ein schwerer Dauerklang. Skripte: `runde39/klang_r39.py` (Klaenge), `runde39/bauen_r39.py` (Mischung), `runde39/pruefen_r39.py` (Nachweis). Alles per Synthese; die Cymatics-Dateien wurden nur gelesen und vermessen (nichts kopiert, kein Bild, nur die Zahlen unten).
+
+### Vorlagen (nur gemessen)
+| Klang | Vorlage (Datei) | Gemessen |
+|---|---|---|
+| reese | Empire FX 4 - Drone Reese.wav | Grundtoene 37/72 Hz, 97 % unter 100 Hz, Schwerpunkt 72 Hz, Obertoene 110/145 Hz bei -22/-26 dB, Pegel +-2 dB, ca. 5,5 Maxima/s |
+| falt | BASS Doom - C.wav | Grundton 33 Hz, 85 % unter 100 Hz, 12 % 100-300 Hz, Anstieg 1,3 s, Abfall 6,3 s |
+| pumpe | Astro FX 1 - Sicko Growl.wav | Spitzen 55/161/272 Hz, 44 % in 100-300 Hz, Anstieg 114 ms, -20 dB nach 272 ms |
+
+### Dateien
+| Datei | Laenge | LUFS | Spitze |
+|---|---|---|---|
+| boss-r39-0 (nur Arp -10 dB) | 68,0 s | -23,0 | -6,7 dBFS |
+| boss-r39-1 (reese) | 68,0 s | -23,0 | -7,4 dBFS |
+| boss-r39-2 (falt) | 68,0 s | -23,0 | -7,6 dBFS |
+| boss-r39-3 (pumpe) | 68,0 s | -23,0 | -8,0 dBFS |
+| klang-reese (mono, Takte 10-13) | 8,0 s | -20,2 | -7,2 dBFS |
+| klang-falt (stereo) | 8,0 s | -20,1 | -13,1 dBFS |
+| klang-pumpe (mono, mit Kick-Stem) | 8,0 s | -20,1 | -6,2 dBFS |
+
+### Stems (LUFS vor Normierung)
+Kick -23,2, Hi-Hat -31,2, Arp -36,3 (genau -10,0 dB gegenueber r38-a, Verstaerkung -11,4 dB statt -1,4 dB, Klang unveraendert), schwerer Klang -24,2 (1 LU unter dem Kick), Basis -22,9.
+
+### Beweis gleicher Muster
+`ereignisse39-0..3.json`: Kick 151, Hi-Hat 481, Arp 372 Ereignisse, in allen vier Fassungen gleich `ereignisse38-a.json` und `ereignisse37-3.json`.
+
+### Baender: Fassung minus boss-r39-0 (dB, RMS; 20-120 | 120-250 | 250-500 | 500-1k | 1-2k | 2-4k | 4-8k)
+| Fenster | r39-1 | r39-2 | r39-3 |
+|---|---|---|---|
+| 8-16 s | +0,3 / +0,1 / +1,8 / +3,0 / +1,9 / -0,9 / -1,2 | -0,5 / 0,0 / +1,6 / +2,6 / +2,3 / -0,7 / -1,2 | +0,2 / 0,0 / +1,8 / +5,4 / +6,1 / +0,4 / -1,1 |
+| 16-24 s | +0,5 / +0,2 / +1,6 / +3,0 / +1,9 / -0,9 / -1,2 | -0,8 / -0,1 / +1,8 / +2,4 / +1,6 / -0,9 / -1,2 | -0,3 / -0,3 / +1,2 / +4,6 / +5,2 / +0,1 / -1,1 |
+| 24-32 s | +0,7 / +0,3 / +2,3 / +3,3 / +1,9 / -0,9 / -1,1 | -0,8 / -0,6 / +1,8 / +3,1 / +1,7 / -0,8 / -1,1 | +0,1 / -0,3 / +1,5 / +4,8 / +5,2 / +0,2 / -1,1 |
+| 40-56 s | +0,3 / +0,1 / +2,0 / +3,3 / +1,6 / -0,9 / -1,2 | -0,6 / -0,3 / +2,0 / +2,4 / +0,9 / -1,0 / -1,2 | +0,4 / +0,1 / +1,4 / +4,5 / +4,4 / 0,0 / -1,1 |
+
+Absolut r39-0 (8-16 s): -25,8 / -30,5 / -37,8 / -45,3 / -51,9 / -50,8 / -45,9 dBFS. Wichtig: Da die Gesamtlautheit auf -23 LUFS normiert ist, bleibt das Tiefenband fast gleich; die Fassungen fuellen vor allem 250 Hz bis 2 kHz (Obertoene), das Band 20-120 Hz ist kaum lauter. Das Mass "schwer" ist hier also Dichte und Obertonreichtum, nicht mehr Pegel im Bass (kann sich nicht erhoeht haben, ohne den Kick zu uebertoenen).
+
+### Schwankung der Stems (50-ms-RMS, Takte 10-13)
+reese Spanne 5,1 dB, Std 1,1, 2,1 Einbrueche/s; falt 4,0 dB, 1,0, 0,6/s; pumpe 9,8 dB, 1,9, 2,4/s (Takt des Kicks).
+
+### Aufbau
+- reese: drei gegeneinander verstimmte Saegezaehne (+-13 Cent) am Akkord-Grundton, zwei eine Oktave hoeher, Sub-Sinus, Tiefpass schwingt in 4 s, zweifache Verzerrung.
+- falt: Grundton/Oktave/Quinte als Saegezaehne, Sinus-Wellenformer mit langsam schwingender Faltstaerke, Tiefpass 750 Hz, Sub, Stereo durch +-7 Cent.
+- pumpe: Saegezahn-Tiefton, Tiefpass und Pegel brechen bei jedem Kick ein (Sidechain, Tau 0,14 s), verzerrt.
+- Gegenueber r38: kein Einzelschlag mehr (Trommel-Urteil), Dauerklaenge am Akkord, Stemspegel vorab an den Kick gelegt.
