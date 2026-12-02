@@ -609,3 +609,39 @@ Stem-Pegel = Direkt plus Hall; Pegelwerte wurden per LUFS-Messung des fertigen S
 - **Lead (a und b gleich):** 32-36 s (Takte 17-18) nur mit der Basis, ohne Kick, Hi-Hat und Bass, zwei Lead-Töne je Takt. In den übrigen Stellen (40-64 s) liegt er über Kick, Hi-Hat und Bass.
 - **Orgel a:** 36-40 s mit Basis und Bass (ohne Kick/Hi-Hat), dort kurze weich angesetzte Akkorde; 24-32 s mit Kick, Hi-Hat und Bass. Pause 32-36 s und 48-52 s.
 - **Orgel b:** 36-40 s mit Basis und Bass: ein einziger gehaltener Akkord ohne Stoß; 24-32 s: zwei gehaltene Akkorde mit Kick, Hi-Hat und Bass; Schlussakkord 64-67,5 s mit ausklingendem Hall.
+
+## Runde 35 (r34-b ohne Lead-Stem und ohne Bass-Stem)
+
+Ordner: `runde35/`. Datei `kampf-r35.ogg`, Skript `bauen_r35.py` (dünn, über `bauen_r34.py`/`bauen_r31.py`; entfernt die Bass-Ereignisse, spielt keinen Lead, Orgel-Stem wie r34-b), Ereignisse `ereignisse35.json` (Lead und Bass leer), Hash `wav-kampf-r35.sha256`. Orgel b unverändert (gleicher Klang, gleiche Akkorde, Hall 3,5 s / Anteil 55 %), Orgel 5,5 LU unter dem Kick; 120 BPM, 68,0 s, Aufbau unverändert. Nichts ergänzt, keine Vorlagen aus `C:\FL Studio\Sample Packs`.
+
+### Messwerte
+| Datei | Länge | Lautheit | Spitze |
+|---|---|---|---|
+| kampf-r35.ogg | 68,0 s | -23,0 LUFS | -7,1 dBFS |
+| (zum Vergleich) kampf-r34-b.ogg | 68,0 s | -23,1 LUFS | -8,4 dBFS |
+
+Stem-Pegel (LUFS, vor der Normierung; Normierung r35 -2,6 dB, r34-b -4,0 dB, also alle Stems in r35 um 1,4 dB lauter):
+| Stem | r34-b (neu gebaut) | r35 | Differenz |
+|---|---|---|---|
+| Basis | -22,9 | -22,9 | 0,0 |
+| Kick | -22,3 | -22,3 | 0,0 |
+| Hi-Hat | -33,3 | -33,3 | 0,0 |
+| Orgel (Direkt + Hall) | -27,8 | -27,8 | 0,0 |
+| Lead | -27,3 | entfällt | |
+| Bass | -24,3 | entfällt | |
+Nach der Normierung in r35: Basis -25,5, Kick -24,9, Hi-Hat -35,9, Orgel -30,4 LUFS (Orgel 5,5 LU unter dem Kick wie in r34-b). Nachweis, dass sonst nichts geändert ist: Die Ereignislisten von Orgel (9), Kick (89) und Hi-Hat (105) sind gleich denen aus `runde34/ereignisse34b.json` (Lead 25 und Bass 23 Ereignisse dort, hier 0); der neu gebaute r34-b stimmt im WAV-Hash mit dem abgelegten überein (`bdd3097e3300200f...`).
+
+### Bandvergleich r35 minus r34-b (`messen_r32.py --diff`, RMS dBFS; r35 ist durch die Normierung 1,4 dB lauter)
+| Fenster | 20-120 | 120-250 | 250-500 | 0,5-1k | 1-2k | 2-4k | 4-8k |
+|---|---|---|---|---|---|---|---|
+| ganze Fassung | -0,9 | +0,7 | -0,4 | -3,3 | -6,1 | -4,2 | +0,9 |
+| 32-36 s (nur Basis) | +1,4 | +1,2 | -0,7 | -7,3 | -14,7 | -20,3 | -23,1 |
+| 36-40 s (Basis + Orgel) | -3,4 | +0,3 | 0,0 | -1,1 | -2,0 | -3,4 | -4,7 |
+| 40-56 s | -1,3 | +0,5 | -0,9 | -3,9 | -6,9 | -5,0 | +0,8 |
+Der Bass fehlt unter 120 Hz (bis -3,5 dB, trotz 1,4 dB Mehrpegel), der Lead über 500 Hz (1-2 kHz bis 15 dB weniger, 2-8 kHz 20 dB und mehr, wo der Lead allein trug).
+
+### Wo jetzt nur noch Basis oder Basis + Orgel steht (aus den Ereignislisten)
+- **Nur Basis:** 0-4 s (Intro), 32-36 s (Takte 17-18; früher Lead über Basis und Bass) und ab 66 s Ausklang. Über 500 Hz liegt dort kaum noch etwas (500-1k -45,8, 1-2k -55,6, 2-4k -66,2, 4-8k -78,5 dBFS).
+- **Basis + Orgel (ohne Kick, Hi-Hat):** 36-40 s (Takte 19-20; früher mit Bass), Schlussakkord 64-68 s.
+- **Basis + Hi-Hat (ohne Kick, Orgel):** 4-8 s und 48-52 s (Takte 25-26, früher Lead-Pause mit Bass).
+- Basis + Kick + Hi-Hat ohne Orgel (wie r34-b): 8-24 s und 48-52 s ohne Kick; Orgel nur in 24-32, 36-48, 52-64 s und im Schlussakkord. Korrektur: 48-52 s ist Basis + Hi-Hat, 8-24 s Basis + Kick + Hi-Hat.
