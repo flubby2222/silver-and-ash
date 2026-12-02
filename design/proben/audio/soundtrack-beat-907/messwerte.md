@@ -899,3 +899,49 @@ Gegenproben, alle schlagen an (beide Fassungen): Chor ab Beginn (zweite Kopie 25
 
 ### Grenzen
 Jede Stimme ist ein Saegezahn mit Zufallsvibrato; es gibt keinen Text, keine Konsonanten, keine Atemgeraeusche an Phrasengrenzen. Wie beim E-Gitarren-Versuch kann das kuenstlich wirken, das lässt sich nur im Hoeren klaeren. Streuung der Stimmen und viel Hall mildern es nur.
+
+## Runde 42
+
+Urteil zu Runde 41: Chor a (Maennerchor), "Richtung stimmt, Nacharbeit"; Idee: der Chor ist ein Riser kurz vor der zweiten Boss-Phase, danach steigt die Pumpe mit dem Beat-Drop erst ein; Chor im vollen Teil leiser (Lesart der Leitung, vorlaeufig). Gebaut mit `klang_r42.py` (Riser), `bauen_r42.py` (Mischung), nachgewiesen mit `pruefen_r42.py`.
+
+| Datei | Inhalt | Laenge | LUFS | Spitze |
+|---|---|---|---|---|
+| boss-r42-a.ogg | Phase 1 mit vollem Beat (Kick, Hi-Hat, Synth, Basis), ohne Pumpe; Chor-Riser 16-32 s; Drop 32,0 s mit Pumpe | 68,0 s | -23,0 | -7,0 dBFS |
+| boss-r42-b.ogg | Phase 1 ohne Kick (Basis, Synth, Hi-Hat); Kick und Pumpe erst am Drop | 68,0 s | -23,0 | -6,6 dBFS |
+| klang-chor-riser.ogg | nur der Riser (16-32 s) + Hallfahne, 20 s | 20,0 s | -23,0 | -8,5 dBFS |
+
+Spektrogramme: `boss-r42-a.png`, `boss-r42-b.png`, `klang-chor-riser.png`.
+
+### Aufbau
+Drop bei 32,0 s = Takt 17 (Taktlaenge 2,0 s), Phase 1 = 32 s, Phase 2 = 36 s. Phase 2 ist r40-a (Arp -14 dB, Pumpe). Pumpe: vor dem Drop exakt 0. Chor: Maennerchor aus Runde 41 (Formantsynthese), Beginn bei 16 s aus der Stille, Hoehepunkt unmittelbar vor dem Drop, am Drop trocken abgeschnitten, danach nur die Hallfahne (aus bei 41 s). Heller werden durch einen Tiefpass, der sich von 450 auf 4200 Hz oeffnet, Vokal o nach a; keine Tonhoehenbewegung, kein Rauschen. Lautstaerke Huellkurve s^1,8 (vor dem Hall nach Pegelglaettung gespleisst, damit der Hall das Anschwellen nicht verwischt). Luecke: Kick und Hi-Hat im letzten Takt (30-32 s) entfernt. Chor-Spitze 3 dB unter Runde 41.
+
+### Stem-LUFS je Abschnitt (nach Normierung auf -23 LUFS)
+| Variante / Stem | 0-16 s | Riser 16-32 s | 32-41 s | 41-64,5 s |
+|---|---|---|---|---|
+| a Kick | -26,9 | -26,9 | -26,8 | -26,9 |
+| a Hi-Hat | -36,5 | -34,6 | -34,6 | -34,5 |
+| a Arp | -45,5 | -43,6 | -44,1 | -43,6 |
+| a Pumpe | stumm | stumm | -28,0 | -28,0 |
+| a Chor | stumm | -31,5 | -36,6 | stumm |
+| a Gesamt | -24,4 | -23,4 | -22,5 | -22,1 |
+| b Kick | stumm | stumm | -26,2 | -26,3 |
+| b Hi-Hat | -35,9 | -34,0 | -34,0 | -33,9 |
+| b Arp | -44,9 | -43,0 | -43,5 | -43,0 |
+| b Pumpe | stumm | stumm | -27,4 | -27,4 |
+| b Chor | stumm | -30,9 | -36,2 | stumm |
+| b Gesamt | -25,8 | -24,5 | -21,9 | -21,5 |
+
+Gesamt-LUFS beider Dateien -23,0. Takt-RMS der Mischung: a 28-30 s -23,8 dB, Luecke 30-32 s -26,0 dB, 32-34 s -23,7 dB; b 28-30 s -25,9 dB, Luecke -25,3 dB, 32-34 s -23,1 dB (Sprung von etwa 2,8 dB am Drop).
+
+### Chor-Pegel
+Roh (vor der Gesamtnormierung) im Fenster 28-32 s: -24,90 LUFS; Runde 41 hatte -21,90 LUFS roh im letzten Drittel, also 3,00 dB leiser. Takt-RMS des Chors je Sekunde 16-32 s von -74,7 dB auf -25,8 dB (Anstieg 49 dB, kleinste Aenderung je Sekunde +0,31 dB); Hoehepunkt bei 30,0 s (0,5-s-Block), Hallfahne ab dem Drop fallend (-29,5 dB auf unter -100 dB nach 8 s).
+
+### Nachweis (`pruefen_r42.py`, Ergebnis: alles bestanden)
+Drop auf der Taktgrenze (erstes Pumpe-Sample bei 32,0000 s); Pumpe vor dem Drop Spitze 0, danach -24,90 dB (r40-a -24,89 dB); Chor vor 16 s Spitze 0, monoton, Hoehepunkt im Fenster, nach dem Drop nur fallend; Kick in b vor dem Drop stumm, erster Schlag bei 32,000 s; Luecke 30-32 s: Kick stumm, Hi-Hat ab 30,5 s unter -80 dBFS. Phase 2 gleich r40-a: Kick-, Hi-Hat-, Arp-Stem und Pumpe sample-gleich (Abweichung 0), Mischung ohne Chor ab 36 s sample-gleich; neu gerendertes r40-a gegen boss-r40-a.ogg -66,3 dB (Ogg-Kodierung nicht bitgleich).
+Gegenproben, jeweils fuer a und b, alle schlagen an: Pumpe laeuft schon in Phase 1 (Spitze 0,21); Chor laeuft nach dem Drop weiter (Anstieg +1,63 dB); Kick in b in Phase 1 (Kick von a); Chor 6 s zu frueh (Spitze vor 16 s 0,036); Pegeleinbruch 24-26 s (-11,9 dB je Sekunde); Hoehepunkt vor dem Drop (22,5 s); Chor 4 dB zu laut (-20,9 LUFS); Drop um 0,13 s verschoben; Arp 3 dB lauter (Abweichung 0,052).
+
+### Vorlagen (nur gemessen, nichts kopiert)
+Gesucht in `C:\FL Studio\Sample Packs`: `Cymatics - Riser 4 - 128 BPM D.wav`, `Cymatics - Tension Riser 14 - 140 BPM G.wav`, `Cymatics - Choral Tonal Ambience - D.wav`. Ein Chor-Riser mit steigendem Pegel war nicht darunter; die zwei Riser sind im Pegel flach. Nichts davon ist im Repository, es wurde nachgebaut.
+
+### Grenzen
+Die Lesart des Urteils ist vorlaeufig (Phase 1 mit oder ohne Kick offen, deshalb a und b). Die Messungen belegen Aufbau und Pegel, nicht den Klang; ob der Riser traegt, entscheidet die Hoerprobe.
