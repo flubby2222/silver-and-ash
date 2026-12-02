@@ -207,3 +207,32 @@ Einzelspuren (vor der Kette, gemeinsamer Faktor je Stueck; Pegel = Effektivwert 
 | Schimmer (Sinuspaare, Akkordton 2 und 3 plus 4 bzw. 3 Oktaven) | 1 / 2 / 3 | -26 / -21 / -22 dB | 1961 / 2556 / 2937 Hz | 1-4 kHz |
 
 Befund: Bewegung ist messbar (LRA in 1 und 2 von etwa 1 auf 5,7 bis 5,8 LU; das ist deutlich, ob es fuers Ohr zu viel ist, entscheidet der Mensch). Der Schimmer hebt 1 bis 4 kHz in Stueck 1 und 2 um 15 bis 26 dB gegenueber r23, weil der Chor dort fast nichts hat; die Baender 1 bis 4 kHz bleiben dennoch 9 bis 16 dB unter dem lautesten Band des Betts (Stueck 3: 9 bis 10 dB unter 250-500 Hz). Platz fuer Kick, Bass und Mittelstimme: Tiefen unter 120 Hz unveraendert (Stueck 3 sogar leerer, kein Bordun), 250-1000 Hz bei Stueck 2 um 1 bis 4 dB voller (Saege), sonst gleich. Stueck 1 und 2 unterscheiden sich jetzt im Schwerpunkt (164 / 281 Hz) und in der Schichtmischung (1: tiefer Bordun, 2: Saege vorn).
+
+Urteil des Menschen zu r24: alle drei abgelehnt ("Lass die zusaetzlichen Instrumente weg. Sind alle viel zu hoch in der Note."). Die r24-Dateien bleiben als Beleg im Ordner `runde24/`.
+
+## Runde 25 (r23 mit mehr Akkordstufen)
+
+Nur die Chorflaeche von r23 (gleiche Klangquelle, Formantgewichte, Vokalzyklen, Kette, 60 BPM, 24 Takte = 96,0 s, geliefert doppelt), nur der Akkordplan ist neu (fuenf Stufen je Schleife). Erzeuger `bauen_r25.py` (Kopie von `bauen_r23.py` mit anderem Dateinamen), Konfiguration `stuecke_r25.py`; Spektrogramme `runde25/spektrogramm-r25-N.png`.
+
+| Stueck | Lautheit | Nachregelung r23 -> r25 | Mittel | Spitze (Sample / True Peak) | LRA r23 -> r25 | Naht (Sprung / 99,9-%-Nachbar) |
+|---|---|---|---|---|---|---|
+| 1 Tiefe | -25,9 LUFS | -3,39 -> -3,28 dB | -27,3 dBFS | -15,3 / -15,2 dBFS | 0,9 -> 1,6 LU | 0,00120 / 0,00268; 0,00163 / 0,00230: ok |
+| 2 Wiegen | -26,0 LUFS | -3,45 -> -3,49 dB | -27,5 dBFS | -15,8 / -15,7 dBFS | 1,0 -> 1,5 LU | 0,00054 / 0,00266; 0,00082 / 0,00268: ok |
+| 3 Weite | -25,9 LUFS | -4,06 -> -4,07 dB | -28,1 dBFS | -13,2 / -13,2 dBFS | 5,2 -> 4,9 LU | 0,00124 / 0,00650; 0,00338 / 0,00594: ok |
+
+Band-RMS der Mono-Mischung (dBFS), r23 -> r25:
+
+| Band (Hz) | 1 | 2 | 3 |
+|---|---|---|---|
+| 20-60 | -37,6 -> -36,8 | -38,0 -> -38,5 | -48,1 -> -48,7 |
+| 60-120 | -32,0 -> -31,4 | -32,1 -> -32,3 | -37,6 -> -38,0 |
+| 120-250 | -31,4 -> -31,8 | -32,2 -> -31,7 | -33,1 -> -33,0 |
+| 250-500 | -39,2 -> -39,6 | -38,7 -> -38,6 | -34,1 -> -33,7 |
+| 500-1000 | -50,2 -> -50,7 | -48,0 -> -48,4 | -39,0 -> -38,6 |
+| 1000-2000 | -62,1 -> -62,6 | -59,4 -> -59,9 | -47,4 -> -47,4 |
+| 2000-4000 | -74,2 -> -74,6 | -71,4 -> -71,9 | -57,9 -> -58,2 |
+| 4000-8000 | -85,5 -> -87,3 | -83,3 -> -84,3 | -70,0 -> -70,4 |
+| 8000-20000 | -91,0 -> -91,0 | -91,0 -> -91,0 | -83,3 -> -83,3 |
+| Schwerpunkt grob | 142 -> 134 Hz | 146 -> 149 Hz | 295 -> 302 Hz |
+
+Befund: Alle Baender liegen bei r23 (Abweichung unter 1 dB, ausser 4-8 kHz in Stueck 1 mit -1,8 dB bei -87 dBFS), Schwerpunkt und Baender ueber 1 kHz bleiben bei r23. Die LRA steigt in Stueck 1 und 2 leicht (0,9 -> 1,6, 1,0 -> 1,5 LU), weil fuenf Akkorde ineinander ueberblenden; Stueck 3 bleibt bei 4,9 LU.
