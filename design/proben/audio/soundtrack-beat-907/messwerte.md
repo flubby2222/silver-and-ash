@@ -847,3 +847,55 @@ Vor der Normierung (roh): Kick -23,2, Hi-Hat -31,2, Basis -22,9, Pumpe -24,2; Ar
 - Neu gerendertes r39-3 hat denselben WAV-SHA256 wie `runde39/wav-boss-r39-3.sha256` (Neubau bit-gleich). Muster, Klang, Pumpe, Kick, Hi-Hat, Basis, Laenge sind damit unveraendert.
 - Gegenprobe (`pruefen_r40.py`): die Pruefung schlaegt an, wenn der Synth-Pegel nicht geaendert ist (ref gegen Soll -4 dB: Abweichung 4,0 dB) und wenn a gegen das falsche Mass -8 dB geprueft wird (Abweichung 4,0 dB); gleiches fuer den Abstand nach der Normierung (8,0 dB).
 - Spektrogramme: `boss-r40-a.png`, `boss-r40-b.png`.
+
+## Runde 41
+
+Urteil zu Runde 40: Arp a (4 dB leiser), "Richtung stimmt, Nacharbeit", Wunsch: ein Chor, der spaet und sehr langsam einsteigt, den tiefen Synth (gelesen als Pumpe) ueberholt und mit ihm ausklingt. Basis ist `boss-r40-a` unveraendert (120 BPM, Kick, Hi-Hat, Arp bei -14 dB, Pumpe). Skripte: `runde41/klang_r41.py` (Chor), `runde41/bauen_r41.py` (Mischung), `runde41/pruefen_r41.py` (Nachweis).
+
+| Datei | Inhalt | Laenge | LUFS | Spitze |
+|---|---|---|---|---|
+| boss-r41-a.ogg | r40-a + tiefer Maennerchor (o -> u) | 68,0 s | -23,1 | -8,5 dBFS |
+| boss-r41-b.ogg | r40-a + gemischter Chor (Maenner o <-> a, Frauen a <-> o, Oktaven) | 68,0 s | -23,0 | -8,4 dBFS |
+| klang-chor-a.ogg | nur Chor a, 11 s aus dem vollen Teil (Em, Am, D) + 4 s Hallfahne | 15,0 s | -23,0 | -12,5 dBFS |
+| klang-chor-b.ogg | nur Chor b, wie a | 15,0 s | -22,9 | -10,5 dBFS |
+
+Spektrogramme: `boss-r41-a.png`, `boss-r41-b.png`, `klang-chor-a.png`, `klang-chor-b.png`.
+
+### Aufbau des Chors
+- Je Stimme ein Saegezahn mit eigenem Vibrato (4,7 bis 5,9 Hz), Tonhoehen-Drift und Pegel-Drift; Akkordwechsel je Stimme 0 bis 0,35 s versetzt mit Gleiten. Toene aus den Akkorden von `basis31.PLAN` (Em, C, D, Am), 3 Stimmen je Rolle.
+- Die Summe laeuft einmal durch vier parallele Formant-Bandpaesse (Vokal wechselt ueber 16 s langsam), dazu Brustanteil (Tiefpass 300 Hz) und 5 % Hauchrauschen. a: nur Maenner (grund, Oktave, Terz, Quinte); b: Maenner plus Frauengruppe (Gewicht 0,8) eine Oktave hoeher.
+- Hall: 5,5 s, Anteil 0,55 (gemessene rt60 5,29 s). Pegel nach dem Hall geglaettet (Leveler, 50-ms-Bloecke, 1,5 s), danach die Anschwell-Huellkurve (smootherstep, 34 s bis 52 s).
+- Ablauf: Einsatz bei 34 s (Takt 17, Haelfte), voll ab 52 s, gemeinsames Ausklingen mit der Pumpe ab 58 s (Kosinus bis 68 s). Takt-RMS des ersten Taktes -69,7 dB (a) / -70,7 dB (b), also kein hoerbarer Einsatzpunkt im Sinn einer Schwelle; Anschwellen 18 s, Ausklingen 10 s.
+
+### Stem-LUFS je Abschnitt (nach Normierung auf -23 LUFS)
+| Stem | 0-34 s | 34-45,3 s | 45,3-58 s | 58-64,5 s | 64,5-68 s |
+|---|---|---|---|---|---|
+| Kick | -28,0 | -28,0 | -28,0 | -28,0 | kein Signal |
+| Hi-Hat | -36,3 | -35,6 | -35,7 | -35,7 | kein Signal |
+| Arp | -45,4 | -45,3 | -44,7 | -44,5 | -60,7 |
+| Pumpe | -29,2 | -29,4 | -29,0 | -31,0 | -43,0 |
+| Chor a | stumm | -33,4 | -26,0 | -28,3 | -41,9 |
+| Chor b | stumm | -33,0 | -26,1 | -28,0 | -42,2 |
+| Gesamt a | -23,9 | -23,2 | -21,1 | -22,6 | -29,8 |
+| Gesamt b | -23,9 | -23,3 | -21,1 | -22,3 | -29,8 |
+
+Letztes Drittel (45,3 bis 68 s): Chor -21,90 LUFS, Pumpe -24,90 LUFS, Differenz +3,00 LU in beiden Fassungen (Richtwert 2 bis 4). Chorverstaerkung gegen den Rohchor -4,8 dB (a) / -3,4 dB (b).
+
+### Ende des Stuecks (Messung, kein Hoerurteil)
+Kick und Hi-Hat haben ab 64,5 s kein messbares Signal, ihre Ausblendung aendert am Ende nichts. In den letzten 3,5 s tragen nur Arp (-60,7 LUFS), Pumpe (-43,0) und Chor (-41,9 / -42,2); der Chor ist dort also 1,1 bis 1,2 LU lauter als die Pumpe, die Gesamtlautheit liegt bei -29,8 LUFS. Chor und Pumpe fallen auf derselben Kurve; Pegelabfall des Chors je 0,5 s ab 58 s: 0, -0,1, -0,3, -0,7, -1,1, -1,7, -2,3, -3,2, -4,2, -5,3, -6,8, -8,3, -10,3, -12,5, -16,0, -21,2, -27,8, -38,4, -52,7 dB; der Unterschied zur Pumpe betraegt hoechstens 0,94 dB (a) / 0,52 dB (b). Beide sinken in derselben halben Sekunde unter -40 dB gegen den eigenen Hoechstpegel (a: 66,5 s beide; b: Chor 66,0 s, Pumpe 66,5 s).
+
+### Nachweis (`pruefen_r41.py`, beide Fassungen bestanden)
+1. Chor stumm bis 30,6 s (45 %): Spitze exakt 0; erstes Sample ueber -100 dBFS bei 34,34 s (a) / 34,35 s (b).
+2. Anschwellen monoton (Takt-RMS 34 bis 52 s faellt nie um mehr als 0,3 dB; kleinste Aenderung 0,00 dB a / 0,01 dB b), im vollen Teil (52 bis 58 s) Schwankung 0,52 dB (a) / 0,75 dB (b), erlaubt 1,0 dB.
+3. Chor ueber Pumpe im letzten Drittel: +3,00 LU.
+4. Gemeinsames Ende: Pegelabfall (ausgeblendet gegen ungeblendet) gleich auf 1 dB, Ende in derselben halben Sekunde (a) bzw. mit 0,5 s Unterschied (b, Grenze 0,51 s).
+5. Uebrige Stems gegen boss-r40-a: Stem-LUFS roh und Abstand zum Kick Differenz 0,000 dB (Kick, Hi-Hat, Arp, Basis, Pumpe); Pumpe vor 58 s sample-gleich (Abweichung 0).
+Zusatz: boss-r40-a neu gerendert ergab dieselben dekodierten PCM-Daten wie das Original (Basis bit-gleich, Temp-Ordner von Runde 40 war weg).
+
+Gegenproben, alle schlagen an (beide Fassungen): Chor ab Beginn (zweite Kopie 25 s frueher, Spitze 0,28 / 0,32 vor 30,6 s); Chor 10 dB leiser (Differenz -7,00 LU); Chor ohne gemeinsames Ausklingen (Abweichung 53,7 dB, Ende 67,5 s); Pegeleinbruch 42 bis 48 s (groesster Abfall -8,4 dB a / -9,0 dB b im Takt ab 44 s); Pegeleinbruch 54 bis 57 s im vollen Teil (Schwankung 4,1 dB a / 3,7 dB b); Arp um 3 dB geaendert (Differenz 3,00 dB). Im ersten Lauf schlug die Monotonie-Gegenprobe aus dem falschen Grund an (natuerliche Schwankung im vollen Teil statt des Einbruchs); die Pruefung unterscheidet jetzt Anschwellen und vollen Teil und nennt den Ort.
+
+### Vorlage (nur gemessen)
+`Cymatics - Choral Tonal Ambience - D.wav` (30,8 s): Anstieg 7,7 s, 70 % der Leistung bei 300 bis 1000 Hz, 15 % ueber 3 kHz, Schwerpunkt 1240 Hz, Spitzen bei 302 / 591 / 878 Hz. Es wurde nichts kopiert, keine Datei und kein Bild der Vorlage liegen im Repository. Der Nachbau ist absichtlich dunkler (tiefer Schwerpunkt, schwache F3/F4) und im Hall laenger.
+
+### Grenzen
+Jede Stimme ist ein Saegezahn mit Zufallsvibrato; es gibt keinen Text, keine Konsonanten, keine Atemgeraeusche an Phrasengrenzen. Wie beim E-Gitarren-Versuch kann das kuenstlich wirken, das lässt sich nur im Hoeren klaeren. Streuung der Stimmen und viel Hall mildern es nur.
