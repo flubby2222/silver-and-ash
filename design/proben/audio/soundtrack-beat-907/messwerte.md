@@ -169,3 +169,41 @@ Band-RMS der Mono-Mischung (dBFS, Filter 2. Ordnung) und grober Spektralschwerpu
 | Schwerpunkt grob | 142 Hz | 146 Hz | 295 Hz |
 
 Befund: Stueck 3 ist klar anders (Schwerpunkt doppelt so hoch, Schwankung 5,2 LU durch drei Akkorde). Stueck 1 und 2 sind sich im Spektrum aehnlich (Unterschied unter 1 dB bis 500 Hz, 2 bis 3 dB ab 500 Hz); sie unterscheiden sich in Tonart, Pedal und Wechselzeitpunkt. Harmonie und Raster stehen in `ablauf-r23.md`. Stueck 1 entstand vor dem Umbau von `bauen_r23.py` zur Funktion `flaeche()` (gleicher Ablauf, nur verschoben); 2 und 3 mit der umgebauten Datei.
+
+## Runde 24 (Ambience-Flaechen mit mehr Bewegung und mehr Klangfarben)
+
+Gleiche Eckdaten wie r23: 60 BPM, 24 Takte = 96,0 s je Schleife, geliefert doppelt (192 s), Ziel -26 LUFS. Erzeuger `bauen_r24.py` (Konfiguration `stuecke_r24.py`), Spektrogramme `runde24/spektrogramm-r24-N.png`. Messung mit ffmpeg an den OGG-Dateien.
+
+| Stueck | Lautheit | Nachregelung r23 -> r24 | Mittel | Spitze (Sample / True Peak) | LRA r23 -> r24 | Naht (Sprung / 99,9-%-Nachbar) |
+|---|---|---|---|---|---|---|
+| 1 Tiefe | -26,0 LUFS | -3,39 -> -3,12 dB | -27,1 dBFS | -13,0 / -12,8 dBFS | 0,9 -> 5,7 LU | 0,00034 / 0,00943; 0,00022 / 0,00810: ok |
+| 2 Wiegen | -26,0 LUFS | -3,45 -> -4,02 dB | -28,0 dBFS | -11,5 / -11,6 dBFS | 1,0 -> 5,8 LU | 0,00130 / 0,01249; 0,00249 / 0,01724: ok |
+| 3 Weite | -25,9 LUFS | -4,06 -> -4,90 dB | -28,9 dBFS | -13,1 / -13,1 dBFS | 5,2 -> 4,2 LU | 0,00014 / 0,02476; 0,00059 / 0,02580: ok |
+
+Stueck 3: erster Lauf mit Saege -17 dB und Schimmer -13 dB zum Chor hatte LRA 9,0 LU, Schwerpunkt 1448 Hz und Nachregelung -6,39 dB (der Schimmer trug 1 bis 8 kHz); verworfen, endgueltig Saege -19 dB, Schimmer -22 dB.
+
+Band-RMS der Mono-Mischung (dBFS, Filter 2. Ordnung), r23 -> r24:
+
+| Band (Hz) | 1 | 2 | 3 |
+|---|---|---|---|
+| 20-60 | -37,6 -> -34,2 | -38,0 -> -39,8 | -48,1 -> -53,0 |
+| 60-120 | -32,0 -> -31,1 | -32,1 -> -33,6 | -37,6 -> -42,3 |
+| 120-250 | -31,4 -> -33,1 | -32,2 -> -32,8 | -33,1 -> -36,1 |
+| 250-500 | -39,2 -> -40,1 | -38,7 -> -37,8 | -34,1 -> -34,6 |
+| 500-1000 | -50,2 -> -47,5 | -48,0 -> -43,7 | -39,0 -> -39,1 |
+| 1000-2000 | -62,1 -> -46,8 | -59,4 -> -45,5 | -47,4 -> -43,3 |
+| 2000-4000 | -74,2 -> -48,1 | -71,4 -> -45,3 | -57,9 -> -43,0 |
+| 4000-8000 | -85,5 -> -57,6 | -83,3 -> -53,0 | -70,0 -> -48,6 |
+| 8000-20000 | -91,0 -> -70,9 | -91,0 -> -66,0 | -83,3 -> -60,9 |
+| Schwerpunkt grob | 142 -> 164 Hz | 146 -> 281 Hz | 295 -> 622 Hz |
+
+Einzelspuren (vor der Kette, gemeinsamer Faktor je Stueck; Pegel = Effektivwert zum Chor, Schwerpunkt grob, Hauptband):
+
+| Schicht | Stueck | Pegel zum Chor | Schwerpunkt | Hauptband |
+|---|---|---|---|---|
+| Bordun (Sinusgruppe auf Grundton, 2x, 3x) | 1 | -9 dB | 81 Hz | 20-250 Hz |
+| Bordun | 2 | -14 dB | 106 Hz | 20-250 Hz |
+| Saegezahn-Pad (ohne Formanten, Tiefpass 300-800 / 450-1100 / 600-1700 Hz wandernd) | 1 / 2 / 3 | -15 / -10 / -19 dB | 179 / 267 / 518 Hz | 60-1000 Hz |
+| Schimmer (Sinuspaare, Akkordton 2 und 3 plus 4 bzw. 3 Oktaven) | 1 / 2 / 3 | -26 / -21 / -22 dB | 1961 / 2556 / 2937 Hz | 1-4 kHz |
+
+Befund: Bewegung ist messbar (LRA in 1 und 2 von etwa 1 auf 5,7 bis 5,8 LU; das ist deutlich, ob es fuers Ohr zu viel ist, entscheidet der Mensch). Der Schimmer hebt 1 bis 4 kHz in Stueck 1 und 2 um 15 bis 26 dB gegenueber r23, weil der Chor dort fast nichts hat; die Baender 1 bis 4 kHz bleiben dennoch 9 bis 16 dB unter dem lautesten Band des Betts (Stueck 3: 9 bis 10 dB unter 250-500 Hz). Platz fuer Kick, Bass und Mittelstimme: Tiefen unter 120 Hz unveraendert (Stueck 3 sogar leerer, kein Bordun), 250-1000 Hz bei Stueck 2 um 1 bis 4 dB voller (Saege), sonst gleich. Stueck 1 und 2 unterscheiden sich jetzt im Schwerpunkt (164 / 281 Hz) und in der Schichtmischung (1: tiefer Bordun, 2: Saege vorn).
