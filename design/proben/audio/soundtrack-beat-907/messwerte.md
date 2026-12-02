@@ -688,3 +688,47 @@ Der Unterschied a/b liegt in 32-40 s deutlich (Hi-Hat und Kick-Klick: 4-8 kHz 22
 - Kick- und Hi-Hat-Ereignisse außerhalb der Fenster sind in a und b identisch zu r35 (Listen verglichen, `messen_r36.py`); Orgel-Ereignisse in 40-48 s und ab 52 s sind identisch zu r35 (Klang aber leiser/ferner, siehe oben). Kein Übergangstakt nötig, keine Ausnahme.
 - Band-Probe 8-24 s (keine Orgel, Schlagwerk unverändert), Differenz zu r35 in allen Bändern gleich: b 0,0 dB, a +0,2 dB (nur die geänderte Normierung).
 - Kick-Ducking der Basis wirkt in b in den Fenstern mit; es endet innerhalb 0,5 s nach dem letzten neuen Kick (39 s bzw. 51 s), die Kicks bei 40 s und 52 s lagen schon in r35.
+
+## Runde 37 (actionlastiger Boss-Kampf-Track, drei Fassungen, ohne Orgel; `runde37/boss-r37-1|2|3.ogg`)
+
+Auftrag nach dem Urteil zu Runde 36 („A ist gut, aber nimm die Orgel mal raus ... aus dem was übrig bleibt einen Actionlastigen Bosskampftrack ... freie Samplewahl, 3 Tracks“). Ordner `runde37/`: `klang_r37.py` (sechs neue Klänge), `bauen_r37.py` (Muster, Mischung, über `bauen_r31.py`), `messen_r37.py` (Anschläge, leere Fenster, Bänder), Ereignisse `ereignisse37-1|2|3.json`, WAV-Hashes `wav-boss-r37-*.sha256`, Spektrogramme `*.png` (nur von eigenen Ausgaben). Basis (musik-boss, 120 BPM), Kick und Hi-Hat wie r36-a; Orgel, Snare, Gitarre, Lead, Bass-Stoß sind in keiner Fassung. Aus `C:\FL Studio\Sample Packs` wurde nichts kopiert, nur Zahlen gemessen (Pipe in den Speicher, `runde31/messen_vorlage31.py`).
+
+### Vorlagen (nur gemessen) und eigene Nachbauten
+| Klang | Vorlage (Dateiname) | Messung der Vorlage | Eigener Nachbau |
+|---|---|---|---|
+| tom | Cymatics - Terror Tom 002.wav | 112/74 Hz, -20 dB nach 106 ms, -40 dB nach 242 ms | Sinus fällt vom 2,2fachen auf Akkordgrundton (82/65/73/110 Hz, plus Quinte), zweistufiger Abfall 45/110 ms |
+| schlag | Cymatics - Reaper Impact.wav | 97 % bei 300-1000 Hz, Schwerpunkt 728 Hz, -20 dB nach 722 ms, 3,8 s | Gong: Teiltöne D5 E5 G5 B5 + Sub 46 Hz + Rauschband 300-1000 Hz, Tau 0,22-0,55 s |
+| riser | Cymatics - Dubstep Riser 2 - 150 BPM F.wav | Anstieg über die ganze Länge, 50 % 300-1k, 28 % 1-3k, 19 % 3-8k | Rauschband 250 auf 5000 Hz exponentiell, Sägezahn steigt mit, Pegel quadratisch, 4 s |
+| kette | Cymatics - Cocoon Shaker.wav | 74 % 3-8 kHz, Anstieg 126 ms, -20 dB nach 108 ms | Rauschen 3-9 kHz, Anstieg 15 ms, Tau 42 ms |
+| amboss | Cymatics - Cowbell Chrome.wav | Grundton 492 Hz, -20 dB nach 182 ms, -40 dB nach 784 ms | vier unharmonische Teiltöne 1/1,5/2,76/5,4, Grundton = Akkordgrundton +24 Halbtöne |
+| arp | keine Vorlage | | Säge+Puls, Tiefpass 4 kHz auf 700 Hz in 30 ms, Abfall 110 ms |
+
+### Dateien
+| Datei | Länge | Lautheit | Spitze (True Peak, Probe) | vorkommend |
+|---|---|---|---|---|
+| boss-r37-1.ogg | 68,0 s | -23,0 LUFS | -7,4 dBFS | tom, kette, schlag |
+| boss-r37-2.ogg | 68,0 s | -23,0 LUFS | -8,0 dBFS | amboss, riser, schlag |
+| boss-r37-3.ogg | 68,0 s | -23,0 LUFS | -4,0 dBFS | arp, schlag |
+Einzelproben (-20 LUFS mono, 4-4,6 s): `klang-tom|schlag|riser|kette|amboss|arp.ogg`, Spitzen -5,9 / -8,0 / -7,2 / -5,5 / -8,3 / -3,7 dBFS.
+
+### Anschläge (gesamt | je Takt, Mittel der Takte mit der Stimme; Takte 2-31)
+| | Kick | Hi-Hat | Tom | Rascheln | Amboss | Arp | Riser | Gong |
+|---|---|---|---|---|---|---|---|---|
+| 1 Kriegstrommel | 200 / 6,6 | 217 / 7,2 | 170 / 5,6 | 160 / 8,0 | | | | 5 |
+| 2 Sog | 187 / 6,2 | 201 / 6,7 | | | 105 / 4,3 | | 5 | 5 |
+| 3 Treiber | 151 / 5,0 | 481 / 16,0 | | | | 372 / 12,3 | | 4 |
+(r36-a: Kick 89, Hi-Hat 105 gesamt.) Kein 4-s-Fenster zwischen 4 und 64 s ohne Ereignis oder ohne Schlagwerk (`messen_r37.py`).
+
+### Stem-Pegel (LUFS vor der Normierung, 68 s)
+Basis -22,9 | Kick -21,2 / -21,4 / -23,2 | Hi-Hat -31,6 / -32,2 / -31,2 | Tom -21,6 | Rascheln -30,3 | Amboss -26,1 | Riser -26,3 | Arp -26,3 | Gong -27,3 (Fassung 1 / 2 / 3).
+
+### Bänder (RMS dBFS, Differenz erste minus zweite Fassung; 20-120 | 120-250 | 250-500 | 0,5-1k | 1-2k | 2-4k | 4-8k)
+| Fenster | Vergleich | Werte |
+|---|---|---|
+| 16-24 s | 1 minus 2 | 0,0 / +2,0 / -0,2 / -3,3 / -5,4 / -3,8 / -2,5 |
+| 16-24 s | 1 minus 3 | +0,1 / +2,0 / 0,0 / -6,7 / -10,5 / -8,9 / -4,1 |
+| 16-24 s | 2 minus 3 | +0,1 / 0,0 / +0,2 / -3,4 / -5,1 / -5,1 / -1,6 |
+| 24-32 s | 1 minus 3 | +0,2 / +2,0 / +1,2 / -6,6 / -12,1 / -5,1 / -0,4 |
+| 40-56 s | 1 minus 3 | +1,0 / +2,4 / +0,4 / -7,5 / -11,9 / -4,7 / +0,4 |
+| 40-56 s | 2 minus 3 | +0,7 / +1,0 / +2,2 / -2,2 / -4,8 / -3,6 / -1,1 |
+Fassung 3 ist von 0,5 bis 2 kHz bis 12 dB lauter (Arp), Fassung 1 hat im Bass (120-250 Hz) +2 dB (Tom), Fassung 2 liegt in 0,5-2 kHz dazwischen (Amboss). Zwischen 20 und 120 Hz sind alle drei gleich (Kick, Basis). Weitere Fenster in `messen_r37.py`-Ausgabe (8-16, 24-32 s).
