@@ -466,3 +466,52 @@ Bänder über die Takte 21-28 (0-basiert 20-27, überall alle sechs Stimmen akti
 | Fassung 2 | -30,6 | -32,0 | -32,7 | -35,8 | -40,3 | -43,2 | -23,1 |
 | Fassung 3 | -31,3 | -32,2 | -33,7 | -36,4 | -39,0 | -41,4 | -23,4 |
 Bandunterschiede höchstens 1,8 dB (gleiche Lautheit, gleiche Klänge, gleiche Basis; der Unterschied liegt im Rhythmus, nicht in der Klangfarbe). Differenzsignal (a minus b, relativ zu a): 1 gegen 2 0,2 dB, 1 gegen 3 0,5 dB, 2 gegen 3 1,0 dB, das heißt, die Dateien löschen sich nicht aus, die Anschläge liegen an anderen Stellen. Die Schwelle "unter 3 dB in allen Bändern UND gleiche Schlagzahl" ist nicht erfüllt, weil die Schlagzahlen deutlich verschieden sind (Hi-Hat 4 / 8 / 16 je Takt, Lead 2 / 1,5 / 7,5).
+
+## Runde 32 (Fassung 1 ohne Snare, Gitarre durch Zerr-Synth ersetzt: a und b)
+
+Ordner: `runde32/`. Erzeuger: `klang_r32.py` (zwei Zerr-Synths), `bauen_r32.py` (benutzt `bauen_r31.py` und `basis31.py` unverändert, überschreibt nur: keine Snare-Ereignisse, Gitarren-Schlüssel gp/go erzeugen den Zerr-Synth, Pegelziele), `messen_r32.py` (Lautheit und Bandpegel je Zeitfenster, `--diff`). Basis, Kick, Hi-Hat, Bass, Lead, 120 BPM, Aufbau und Länge (68 s) wie `kampf-r31-1.ogg`. Vorlagen aus `C:\FL Studio\Sample Packs` wurden nicht herangezogen; Hüllkurve und Bandverteilung sind aus dem Auftrag abgeleitet.
+
+**Was sich an Fassung 1 geändert hat.** Snare ersatzlos gestrichen (0 Ereignisse statt 2,6 je Takt; auch kein Füll-Wirbel in den Takten 16, 30, 32 und kein Snare-Schlag im Schlussakkord). Kick-, Hi-Hat- und Bass-Muster sind nicht angefasst: an den Snare-Stellen (Zählzeit 2 und 4) bleibt eine Lücke zwischen Kick und Hi-Hat. Die Gitarren-Stellen sind dieselben (126 Anschläge in 17 Takten, wie Runde 31); a spielt den Ton eine Oktave höher als die Gitarre (Obertonreihe sonst im Bass-Bereich), b auf der Höhe der Gitarre.
+
+### Klänge
+- **a "Sägezahn-Stoß"**: drei verstimmte Sägezähne (±11 Cent) plus Rechteck, hart verzerrt (unsymmetrisch), Mittenband bei 2,5 kHz dreifach angehoben, Einsatz 3 ms, Abfall Tau 0,09 s, Achtel 0,20 s, Eins-Anschlag 0,65 s.
+- **b "Hohlraum"**: FM (Träger im Grundton, Modulator 2,76-fach, unharmonisch), Modulationsgrad fällt 4,5 → 1,2, Sub-Oktave, resonanter Tiefpass (Q 3,5) öffnet von 220 auf 1420 Hz und fällt zurück ("wau"), Einsatz 35 ms, Tau 0,5 s, Achtel 0,45 s (überlappen), Eins-Anschlag 1,5 s.
+
+### Einzelproben (Klang allein, 9,8 s, vier Takte der Gitarren-Figur aus Fassung 1: E3, C3, D3, A2)
+| Datei | Lautheit | Spitze |
+|---|---|---|
+| klang-zerrsynth-a.ogg | -21,0 LUFS | -1,8 dBFS |
+| klang-zerrsynth-b.ogg | -21,0 LUFS | -6,9 dBFS |
+(Ziel war -20 LUFS; a erreicht wegen der kurzen, spitzen Stöße bei Spitzengrenze -0,5 dBFS nur -21, b wurde gleich gesetzt.)
+
+Bänder, RMS dBFS (`messen_r32.py --diff`):
+| | 20-120 | 120-250 | 250-500 | 500-1k | 1-2k | 2-4k | 4-8k |
+|---|---|---|---|---|---|---|---|
+| a | -39,2 | -29,3 | -25,7 | -28,4 | -30,5 | -31,9 | -37,1 |
+| b | -30,7 | -29,9 | -25,9 | -25,3 | -30,2 | -38,8 | -49,8 |
+| a minus b | -8,5 | +0,6 | +0,2 | -3,1 | -0,3 | **+6,9** | **+12,7** |
+Drei Bänder über 6 dB (20-120 b höher, 2-4k und 4-8k a höher): **erfüllt** (Bedingung: zwei). Hüllkurve verschieden: a Einsatz 3 ms, Tau 0,09 s (Stoß); b Einsatz 35 ms, Tau 0,5 s (gehalten, Filterbewegung).
+
+### Kampf-Fassungen (120 BPM, 68,0 s, Stereo, gleiche Länge wie r31-1)
+| Datei | Lautheit | True Peak (aus Roh-Messung) |
+|---|---|---|
+| kampf-r32-a.ogg | -23,1 LUFS | -5,1 dBFS |
+| kampf-r32-b.ogg | -23,1 LUFS | -7,2 dBFS |
+
+Stems (LUFS über 68 s, nach Normierung): 
+| | Basis | Kick | Hi-Hat | Bass | Zerr-Synth | Lead |
+|---|---|---|---|---|---|---|
+| a | -27,8 | -27,2 | -38,2 | -29,2 | -26,7 | -30,6 |
+| b | -27,8 | -27,2 | -38,2 | -29,2 | -26,9 | -30,6 |
+Der neue Klang liegt 0,5 LU über dem Kick-Stem (Vorgabe: höchstens etwa 2 LU darunter). Zum Vergleich r31-1: Gitarre -29,2 (2,2 LU unter Kick -27,0), Snare -29,2. Im ersten Bauversuch lag der Klang auf Kick-Pegel +2 bis +5 LU (a -25,5, b -23,5); auf die jetzige Höhe zurückgenommen.
+
+Bänder a gegen b in den Fassungen:
+| Fenster | 20-120 | 120-250 | 250-500 | 500-1k | 1-2k | 2-4k | 4-8k |
+|---|---|---|---|---|---|---|---|
+| ganze Fassung, a minus b | -0,2 | +0,1 | 0,0 | -2,0 | -0,4 | +3,6 | +3,1 |
+| 40-56 s (Takte 21-28, alle Stimmen) | 0,0 | +0,2 | -0,4 | -2,6 | -0,5 | +3,2 | +3,0 |
+| 36-40 s (nur Basis, Bass, Klang) | -0,1 | +0,3 | +0,4 | -3,4 | -1,3 | +5,5 | +11,3 |
+In der vollen Mischung bleiben a und b unter 6 dB (Kick, Hi-Hat, Lead und Basis liegen in denselben Bändern); die 6-dB-Bedingung gilt für die Einzelproben. Beim freien Stück 36-40 s ist 4-8 kHz um 11,3 dB verschieden.
+
+**Sekunden-Stellen, an denen der neue Klang allein über der Basis steht** (zusammen nur mit Bass, ohne Kick, Hi-Hat, Lead): **36 bis 40 s** (Takte 19 und 20). Mit Kick und Hi-Hat, aber ohne Lead: 24 bis 32 s (Takte 13-16). Ab 40 s bis 66 s spielt er zusammen mit allem außer Snare; 66 bis 68 s Schlussakkord. Ereignisse: `ereignisse32.json` (für a und b gleich).
+Spektrogramme: `klang-zerrsynth-a|b.png`, `kampf-r32-a|b.png` (eigene Dateien, Frequenzachse logarithmisch).
