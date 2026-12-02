@@ -515,3 +515,50 @@ In der vollen Mischung bleiben a und b unter 6 dB (Kick, Hi-Hat, Lead und Basis 
 
 **Sekunden-Stellen, an denen der neue Klang allein über der Basis steht** (zusammen nur mit Bass, ohne Kick, Hi-Hat, Lead): **36 bis 40 s** (Takte 19 und 20). Mit Kick und Hi-Hat, aber ohne Lead: 24 bis 32 s (Takte 13-16). Ab 40 s bis 66 s spielt er zusammen mit allem außer Snare; 66 bis 68 s Schlussakkord. Ereignisse: `ereignisse32.json` (für a und b gleich).
 Spektrogramme: `klang-zerrsynth-a|b.png`, `kampf-r32-a|b.png` (eigene Dateien, Frequenzachse logarithmisch).
+
+## Runde 33 (Fassung 1 ohne Snare und ohne Gitarren-Rolle: a Lead ausgebaut, b Orgel)
+
+Ordner: `runde33/`. Erzeuger: `klang_r33.py` (Orgel), `bauen_r33.py` (benutzt `bauen_r31.py` und `basis31.py` unverändert; überschreibt: keine Snare, keine Gitarre, a neue Lead-Figuren, b Orgel-Figuren, Pegelziele), `messen_r33.py` (Anschläge je Takt, Solo-Stellen), `messen_r32.py` (Lautheit/Bänder, `--diff`). Basis, Kick, Hi-Hat, Bass, 120 BPM, Aufbau-Tabelle und Länge (68,0 s, wie `kampf-r31-1.ogg`) unverändert; Lead-Klang unverändert aus Runde 31. Vorlagen aus `C:\FL Studio\Sample Packs` wurden nicht herangezogen (Orgel aus der eigenen Funktion `organ` in `tools/audio/musik_klang.py` abgeleitet: Registergewichte, Tremulant; neu gebaut: Gewichte, Akkord-Stimmung, Stoß-Hüllkurve, leichte Sättigung).
+
+### Orgel (`klang_r33.py`)
+Additive Teiltöne nach Art von Pfeifenregistern (16', 8', 4', 2 2/3', 2', 1 3/5' plus 6. und 8. Teilton leise), je Ton zwei Stimmen ±3 Cent, Tremulant 5 Hz / 3,5 %, Anblas-Hauch 25 ms, leichte Sättigung (tanh 1,25), Tiefpass 3,4 kHz. Gehalten (`oh`): Einsatz 0,22 s, langsames Anschwellen, Ausklang 0,35 s, Sechsklang mit Terz. Gestoßen (`os`): Einsatz 10 ms, Ausklang 70 ms, offener Akkord ohne Terz. Tiefster Ton = Grundton der Basis (MIDI 36-45), der Bass liegt eine Oktave tiefer.
+Figuren in b (Schritte = Sechzehntel): H gehalten ein Takt; HS gehalten 12 Schritte plus zwei Stöße (Schritt 12, 14); S1 Stöße auf 0, 3, 6, 10, 12; S2 Stöße auf 0, 4, 6, 8, 12, 14. Takte wie die Gitarre in Fassung 1 (12-15, 18-23, 26-31, Schlussakkord 3,5 s), keine Orgel in 16-17 und 24-25.
+
+### Lead-Figuren (a, `bauen_r33.py: LEAD_FIG`)
+Nur Akkordtöne der Basis (Grundton, Terz, Quinte, Oktave, Lage wie Runde 31). ruf (5 Töne, Pausen bei 10, 14), antwort (4 Töne, Pausen am Anfang und bei 8), antrieb (6 Töne in 3+3+2), lauf (aufsteigend, dann gehalten), lang (gehalten, Pause, Schluss). Lead spielt in a in den Takten 12-23 und 26-31 (Fassung 1: nur 16-17, 20-23, 26-31); Pause in 24-25.
+
+### Einzelproben (9,6 s, mono)
+| Datei | Lautheit | Spitze | Inhalt |
+|---|---|---|---|
+| klang-orgel.ogg | -20,0 LUFS | -4,5 dBFS | gehaltener Akkord (Em, 3,5 s), dann gestoßene Figuren über C und D (S1, S2), Schluss gehalten |
+| klang-lead-figur.ogg | -20,0 LUFS | -7,1 dBFS | Lead allein, Takte 20-23 aus Fassung a (ruf, antwort, antrieb, lang) |
+Bänder (RMS dBFS): Orgel 20-120 -25,3 | 120-250 -23,5 | 250-500 -24,5 | 500-1k -28,0 | 1-2k -34,1 | 2-4k -43,3 | 4-8k -54,9 (Schwerpunkt tief, fast nichts über 2 kHz). Lead-Figur -39,0 | -29,9 | -25,5 | -25,7 | -27,7 | -31,7 | -39,8. Spektrogramme: `klang-orgel.png`, `klang-lead-figur.png`.
+
+### Kampf-Fassungen (120 BPM, 68,0 s, Stereo)
+| Datei | Lautheit | Spitze (Mischung) |
+|---|---|---|
+| kampf-r33-a.ogg | -23,0 LUFS | -7,8 dBFS |
+| kampf-r33-b.ogg | -23,1 LUFS | -8,4 dBFS |
+Spektrogramme `kampf-r33-a|b.png`, Hashes `wav-kampf-r33-a|b.sha256`, Ereignisse `ereignisse33a|b.json`.
+
+Stems (LUFS über 68 s, nach Normierung; Pegelziele nach einem ersten Lauf nachgestellt: Orgel erst +0,4 LU über Kick, Lead a erst 2,6 LU unter Kick):
+| | Basis | Kick | Hi-Hat | Bass | Lead | Orgel |
+|---|---|---|---|---|---|---|
+| a | -27,2 | -26,6 | -37,6 | -28,6 | -27,7 | - |
+| b | -27,6 | -27,0 | -38,0 | -29,0 | -30,4 | -27,6 |
+Lead in a liegt 1,1 LU unter dem Kick-Stem (Runde 31: 3,4 LU darunter, bei weniger Anschlägen); Orgel in b 0,6 LU unter dem Kick-Stem (Vorgabe: höchstens 2 LU darunter). Lead in b ist unverändert zu Runde 31 (-30,4).
+
+Anschläge je Takt (Mittel über die Takte, in denen der Solist spielt, ohne Schlussakkord): Lead a 4,4 (80 Anschläge in 18 Takten, Fassung 1 hatte 2,0 Lead + 7,8 Gitarre), Orgel b 3,7 (59 in 16 Takten, Gitarre in Runde 31: 7,8). Lead in b: 2,0 je Takt in 13 Takten wie Runde 31.
+
+### Bandvergleich a gegen b (`messen_r32.py --diff`, RMS dBFS, a minus b)
+| Fenster | 20-120 | 120-250 | 250-500 | 500-1k | 1-2k | 2-4k | 4-8k |
+|---|---|---|---|---|---|---|---|
+| ganze Fassung | +0,2 | -0,6 | -0,6 | +0,6 | +2,1 | +3,5 | +1,6 |
+| 24-32 s (Takte 13-16) | +0,2 | -0,3 | +0,1 | +2,6 | +5,6 | +7,8 | +3,0 |
+| 36-40 s (Basis, Bass, a: Lead, b: Orgel) | 0,0 | -1,3 | -0,1 | +1,7 | +4,6 | +9,4 | +12,7 |
+| 40-56 s (alle Stimmen) | -0,1 | -1,7 | -1,7 | -0,8 | +0,7 | +2,1 | +1,2 |
+Der größte Unterschied liegt dort, wo Lead (a) oder Orgel (b) allein über Basis und Bass stehen: 2-8 kHz um 9 bis 13 dB (Lead hell, Orgel fast ohne Höhen), unter 250 Hz fast gleich. In der vollen Mischung (40-56 s) bleibt der Unterschied unter 3 dB, weil Kick, Hi-Hat und Basis die Bänder füllen.
+
+### Stellen, an denen Lead (a) bzw. Orgel (b) allein über der Basis stehen (aus `messen_r33.py`)
+- **a, Lead:** 32-36 s (Takte 17-18) nur mit der Basis, 36-40 s mit Basis und Bass (kein Kick, keine Hi-Hat); 24-32 s (Takte 13-16) mit Kick, Hi-Hat und Bass. Pause des Leads 48-52 s (Takte 25-26: nur Basis, Bass, Hi-Hat).
+- **b, Orgel:** 36-40 s mit Basis und Bass (Takte 19-20), nie nur mit der Basis. 32-36 s spielt in b der Lead (wie Runde 31) allein über der Basis, 48-52 s Pause der Orgel (Gitarren-Stellen von Fassung 1). Ganze Takte nur gehaltener Akkord (ohne Stöße): 24-28 s, 36-38 s, 62-64 s; Schlussakkord 64-67,5 s.
