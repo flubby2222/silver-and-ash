@@ -319,3 +319,47 @@ Bänder (RMS dBFS, 120 BPM): 20-60 -31,3; 60-120 -29,0; 120-250 -30,3; 250-500 -
 Orientierung r27-3-c (gewählt): Fläche minus (Beat+Bass) -7,2 LU, Schwerpunkt 136 Hz. Die Fläche liegt damit im gewählten Abstand, der Schwerpunkt liegt wegen der Gitarre höher als bei allen angenommenen Stücken (111 bis 125 Hz); das ist ein Messwert, kein Urteil.
 Der Sprung an der Naht liegt in allen drei unter dem größten Nachbarunterschied (Umfeld-max). Kalibrierung (Abstand zur Fläche im Fenster Takt 22-25, vor dem Absenken): Zielwerte Kick -1,4, Bass -0,7, Gitarre -3,0 (erster Lauf: Kick +5,0, Bass -4,4, Gitarre -4,9), Hi-Hat ca. -31 dB (unverändert wie r26).
 Spektrogramme: `runde28/kampf-r28-120-spektrum.png`, `-140-`, `-160-`.
+
+## Runde 29 – Kampf-Stück 120 BPM, Bass neu, Schlagzeug dichter (`runde29/kampf-r29-a-2x.ogg`, `kampf-r29-b-2x.ogg`)
+
+Ausgangspunkt exakt r28-120. Gitarre, Kick, Snare und Fläche-Kalibrierung unverändert (Kalibrierung Lauf 1: Kick -1,4, Snare -8,3, Toms -18,4, Bass -0,7, Gitarre -3,0, identisch zu r28). Skripte: `klang_r29.py` (nur die zwei Bass-Stimmen), `stuecke_r29.py` (Bass-Ereignisse, dichtere Stellen), `bauen_r29.py`, `messen_bass29.py`; Vergleich mit `vergleich28.py`, `messen26.py`. Die beiden Fassungen unterscheiden sich nur im Bass.
+
+**Was am r28-Bass trommelähnlich gewesen sein kann (gemessen, `messen_bass29.py`):** Jede Note war ein kurzer Stoß (Anstieg 2 ms, 100 ms Abfall, Sägezahn+Sinus mit tanh-Sättigung, Note 0,35 s lang; die lange Variante 1,29 s bis -20 dB). 131 Bass-Ereignisse in 64 s (122 je Minute), 100 % davon fielen auf einen Kick-Schlag (innerhalb 5 ms). Der Bass lief also als zweite Trommel exakt mit dem Kick.
+
+| Bass | Ereignisse je Minute | auf Kick-Schlag | Anstieg | Spitze bei | über -20 dB |
+|---|---|---|---|---|---|
+| r28 (kurz) | 122 | 100 % | 2 ms | 2 ms | 342 ms |
+| r29 a (gehaltene Töne) | 19 | 95 % (Taktanfang trifft den Kick; dort liegt der Ton, aber ohne Stoß) | 16 ms | 860 ms (Schwebung der zwei Sägezahn-Stapel) | 2010 ms |
+| r29 b (808) | 19 | 95 % | 6 ms | 6 ms | 2012 ms (Abfall exp, Zeitkonstante 1,1 s, erreicht -20 dB nicht innerhalb 2,04 s) |
+
+- **a:** zwei Sägezahn-Stapel (±4 Cent) plus Sinus der Grundfrequenz, Tiefpass 900 Hz, Anstieg 30 ms, Ausklang 100 ms, weiche Sättigung; ein Ton je Takt (Taktlänge + 0,04 s), jeder vierte Takt zwei Halbtakt-Töne (Grundton, Akzent). Keine Tonhöhen- oder Pegelhüllkurve.
+- **b:** Sinus mit asymmetrischer Sättigung (Drive 2,2), kurzer Tonhöhen-Schwung um Faktor 1,25 über 18 ms (nur diskret), Pegel exp(-t/1,1 s), Hochpass 28 Hz; gleiche Töne und Einsätze wie a.
+- Bass spielt nur in den Takten 7-16 und 21-29 (1-basiert), wie in r28.
+
+**Hi-Hat vorher/nachher:** Gewicht 0,22 → 0,88 (+12,0 dB, `B11.GAINS["hat"]`). Vorher (r28) im Endmix -31,7 dB zur Fläche, nachher rechnerisch -19,7 dB (Berechnung, nicht neu gemessen; die Kalibriertabelle im Bauprotokoll zeigt wegen eines festen Gewichts 0,22 in `B8.trocken_roh` weiter den alten Wert). Kick und Snare im Endmix unverändert +4,3 / -2,6 dB.
+
+**Dichtere Schlagwerk-Stellen (Taktnummern 1-basiert, nicht durchgehend):**
+- Takt 8: Hi-Hat in Sechzehnteln (Schritte 9-15, 4 zusätzliche Schläge) und Snare-Wirbel Schritte 12-15 (anschwellend).
+- Takt 12: Hi-Hat in Sechzehnteln (8 zusätzliche Schläge).
+- Takt 13: zwei zusätzliche Kick-Schläge (Schritte 7 und 15).
+- Takt 22: Hi-Hat in Sechzehnteln (8 zusätzliche Schläge).
+- Takt 26: Hi-Hat in Sechzehnteln (8 Schläge) und Kick-Lauf Schritte 12, 13, 15.
+- Takt 29: Snare-Wirbel Schritte 13-15.
+
+| Messwert | r28-120 | r29 a | r29 b |
+|---|---|---|---|
+| Dauer | 128,0 s | 128,0 s | 128,0 s |
+| Lautheit (LUFS) | -23,0 | -23,0 | -23,0 |
+| LRA | 9,1 | 8,6 | 8,4 |
+| True Peak (dBTP) | -7,8 | -8,7 | -8,9 |
+| Mittel (dBFS) | -24,3 | -24,2 | -24,1 |
+| Schwerpunkt (Hz, grob) | 246 | 237 | 225 |
+| Fläche / Bass / Schlag / Gitarre (LUFS, Stem) | -29,9 / -26,4 / -25,1 / -27,0 | -30,5 / -27,4 / -25,8 / -27,6 | -30,5 / -27,9 / -26,1 / -27,7 |
+| Beat+Bass (LUFS) | -22,9 | -23,8 | -24,1 |
+| Fläche minus (Beat+Bass) | -7,0 LU | -6,7 LU | -6,4 LU |
+| Fläche minus (Beat+Bass+Gitarre) | -7,7 LU | -7,7 LU | -7,4 LU |
+| Gitarre minus (Beat+Bass) | -4,1 LU | -3,8 LU | -3,6 LU |
+| Naht (Sprung / Umfeld-eff / Umfeld-max) | 0,00092 / 0,00074 / 0,00194 | 0,00094 / 0,00074 / 0,00190 | 0,00093 / 0,00076 / 0,00199 |
+
+Fläche liegt bei -6,7 (a) und -6,4 (b) LU unter Beat+Bass, Ziel war rund -7; keine Nachstellung (Fläche -5,7 dB gegenüber Kalibrierung wie r28). Der Bass-Stem ist 1,0 (a) bzw. 1,5 (b) LU leiser als in r28, weil die gehaltenen Töne seltener einsetzen (19 statt 122 je Minute); der Bass wurde nicht angehoben, damit die Kalibrierung gleich bleibt. Bänder (RMS dBFS, a): 20-60 -30,8; 60-120 -28,8; 120-250 -30,3; 250-500 -33,2; 500-1k -37,3; 1-2k -42,0; 2-4k -45,3; 4-8k -48,0; 8k+ -54,0. b: -30,3; -28,5; -30,4; -33,5; -37,8; -42,5; -45,4; -47,8; -53,8.
+Spektrogramme: `runde29/kampf-r29-a-spektrum.png`, `kampf-r29-b-spektrum.png`. Naht: Sprung unter Umfeld-max in beiden.
