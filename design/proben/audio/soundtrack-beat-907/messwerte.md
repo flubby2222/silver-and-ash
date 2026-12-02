@@ -562,3 +562,50 @@ Der größte Unterschied liegt dort, wo Lead (a) oder Orgel (b) allein über Bas
 ### Stellen, an denen Lead (a) bzw. Orgel (b) allein über der Basis stehen (aus `messen_r33.py`)
 - **a, Lead:** 32-36 s (Takte 17-18) nur mit der Basis, 36-40 s mit Basis und Bass (kein Kick, keine Hi-Hat); 24-32 s (Takte 13-16) mit Kick, Hi-Hat und Bass. Pause des Leads 48-52 s (Takte 25-26: nur Basis, Bass, Hi-Hat).
 - **b, Orgel:** 36-40 s mit Basis und Bass (Takte 19-20), nie nur mit der Basis. 32-36 s spielt in b der Lead (wie Runde 31) allein über der Basis, 48-52 s Pause der Orgel (Gitarren-Stellen von Fassung 1). Ganze Takte nur gehaltener Akkord (ohne Stöße): 24-28 s, 36-38 s, 62-64 s; Schlussakkord 64-67,5 s.
+
+## Runde 34 (Fassung 1 ohne Snare/Gitarre, Orgel und Lead mit Hall und weicherem Einsatz: a leicht, b stark)
+
+Ordner: `runde34/`. Erzeuger: `klang_r34.py` (Orgel ohne Sättigung, weicher Lead-Einsatz, Hall), `bauen_r34.py` (benutzt `bauen_r31.py`/`basis31.py` unverändert; Snare, Gitarre und r33-Lead-Figuren entfallen), `messen_r34.py` (Impulsantwort des Halls, Anschläge, Sekunden-Stellen), `messen_r32.py` (Lautheit/Bänder, `--diff`). Basis, Kick, Hi-Hat, Bass (gleiche Funktionen und Parameter, trocken), 120 BPM, Aufbau und 68 s unverändert. Der Lead spielt nur seine Stellen aus Runde 31 (Takte 16-17, 20-23, 26-31, Schlussakkord; 24 Anschläge in 12 Takten vor dem Schluss), Klang aus Runde 31 mit weicherem Anstieg. Der kleine Hall-Send, den der Lead aus Runde 31 hatte, entfällt; der neue Hall ersetzt ihn. Vorlagen aus `C:\FL Studio\Sample Packs` wurden nicht herangezogen.
+
+### Hall (`klang_r34.hall`, Schroeder-Hall, nichts aus Fremdmaterial)
+Vorverzögerung 22 ms; Hochpass 200 Hz (zweimal 12 dB/Okt.) auf dem Hall-Weg; je Kanal 8 Kammfilter (53-99 ms, zwei verschiedene Sätze links/rechts) mit Einpol-Tiefpass in der Rückkopplung (a 3,5 kHz, b 3,0 kHz: Höhen klingen schneller ab), 4 Allpässe, Tiefpass 5,5 kHz am Ausgang; gerechnet mit halber Abtastrate.
+Nachhallzeit gemessen an der Impulsantwort (Rückwärtsintegration, T30 auf 60 dB): a 1,85 s / 1,87 s (links/rechts, Soll 1,8), b 3,43 s / 3,50 s (Soll 3,5). Anteil der Hall-Energie je Band an der gesamten Impulsantwort: a 20-120 Hz -18,5 dB, 120-200 Hz -14,3 dB, 200-500 Hz -8,3 dB, 0,5-2 kHz -2,8 dB; b -17,7 / -13,4 / -7,5 / -2,8 dB. Unter 200 Hz ist der Hall also um 13 bis 18 dB abgesenkt, aber nicht null (Filter sind nicht ideal).
+Hall-Anteil = Leistung des Hallsignals durch (Direkt plus Hall), über den ganzen Stem gemessen, beide Kanäle: Orgel a 0,30, b 0,55; Lead a 0,25, b 0,40 (gemessen = Soll).
+
+### Orgel (`orgel34`) und Lead (`lead_weich`)
+Gleiche Register wie Runde 33 (5. und 6. Teilton etwas stärker für mehr Luft bei 1-3 kHz), zwei Stimmen ±3 Cent, Tremulant 4,5 Hz / 3 %; ohne tanh, ohne Anblas-Hauch. Kurze Akkorde mit Terz, ohne die hohe Oktave.
+- a: gehaltene Akkorde mit Einsatz 0,35 s / Ausklang 0,40 s; die Stöße sind kurze Akkorde (0,25-0,375 s) mit Einsatz 0,09 s (Runde 33: 0,01 s) und Ausklang 0,25 s (Runde 33: 0,07 s); Tiefpass 3,8 kHz (Runde 33: 3,4 kHz plus Sättigung). Dieselben Takte und Figuren wie Runde 33 b: 59 Anschläge in 16 Takten (8 gehalten, 51 kurz, mittlere Länge 0,49 s). Lead-Einsatz zusätzlich 55 ms Kosinus-Anstieg.
+- b: nur gehaltene Akkorde über je zwei Takte (4 s) in den Takten 12-13, 14-15, 18-19, 20-21, 22-23, 26-27, 28-29, 30-31, dazu der Schlussakkord (3,5 s); keine Stöße (8 Anschläge); Einsatz 0,6 s, Ausklang 0,5 s, Tiefpass 2,8 kHz. Lead-Einsatz 110 ms.
+
+### Einzelproben (stereo, -20 LUFS, Spektrogramme `*.png`)
+| Datei | Länge | Spitze | Hall-Anteil | Ausklang nach letztem Ende bis -30 dB | bis -40 dB | trocken -30 dB |
+|---|---|---|---|---|---|---|
+| klang-orgel-a.ogg | 12,0 s | -7,0 dBFS | 0,30 | 0,87 s | 1,35 s | 0,22 s |
+| klang-orgel-b.ogg | 12,0 s | -8,1 dBFS | 0,55 | 1,95 s | 2,55 s | 0,45 s |
+| klang-lead-a.ogg | 10,0 s | -9,6 dBFS | 0,25 | 0,62 s | 0,92 s | 0,05 s |
+| klang-lead-b.ogg | 10,0 s | -9,7 dBFS | 0,40 | 1,30 s | 1,90 s | 0,05 s |
+Inhalt: orgel-a gehaltener Akkord (Em, 3,5 s), dann zwei Takte weich angesetzte kurze Akkorde (über C und D), Ausklang bis 12 s; orgel-b zwei gehaltene Akkorde (Em 4 s, C 3 s), Ausklang bis 12 s; lead-a/b die Lead-Figuren aus Takt 20-22 (Runde 31), Ausklang bis 10 s. Bänder (RMS dBFS, 20-120 | 120-250 | 250-500 | 0,5-1k | 1-2k | 2-4k | 4-8k): Orgel a -31,1 | -29,1 | -30,6 | -33,8 | -39,8 | -49,3 | -61,2; Orgel b -33,6 | -31,1 | -31,1 | -33,7 | -39,0 | -48,2 | -60,1; Lead a -45,0 | -35,4 | -30,5 | -30,8 | -32,8 | -37,4 | -46,3; Lead b -45,0 | -35,5 | -30,6 | -30,9 | -33,0 | -37,8 | -46,9.
+
+### Kampf-Fassungen (120 BPM, 68,0 s, Stereo)
+| Datei | Lautheit | Spitze |
+|---|---|---|
+| kampf-r34-a.ogg | -23,0 LUFS | -8,1 dBFS |
+| kampf-r34-b.ogg | -23,1 LUFS | -8,4 dBFS |
+Hashes `wav-kampf-r34-a|b.sha256`, Ereignisse `ereignisse34a|b.json`.
+Stems (LUFS über 68 s, nach der Normierung):
+| | Basis | Kick | Hi-Hat | Bass | Lead | Orgel | Orgel zu Kick | Lead zu Kick |
+|---|---|---|---|---|---|---|---|---|
+| a | -27,2 | -26,6 | -37,6 | -28,6 | -30,0 | -29,6 | -3,0 LU | -3,4 LU (Runde 31: -3,4) |
+| b | -26,9 | -26,3 | -37,3 | -28,3 | -31,3 | -31,8 | -5,5 LU | -5,0 LU (1,6 LU leiser als Runde 31) |
+Stem-Pegel = Direkt plus Hall; Pegelwerte wurden per LUFS-Messung des fertigen Stems gegen den Kick-Stem eingestellt.
+
+### Unterschied a gegen b
+- Stem: Orgel a 3,0 LU, b 5,5 LU unter dem Kick (2,5 LU); Lead a 3,4 LU, b 5,0 LU (1,6 LU).
+- Hall: Orgel 1,85 s / 30 % gegen 3,5 s / 55 %; Lead 1,85 s / 25 % gegen 3,5 s / 40 %. Ausklang der Orgel-Probe bis -30 dB: 0,87 s gegen 1,95 s; Lead 0,62 s gegen 1,30 s.
+- Einsätze: Orgel a 59 Anschläge (mittlere Länge 0,49 s, Einsatz 90 ms bei den kurzen), b 8 Anschläge (Länge 4 s, Einsatz 0,6 s). Das ist der deutlichste Unterschied.
+- Bänder in der Mischung (a minus b, RMS dBFS): 36-40 s (Basis, Bass, Orgel, ohne Kick und Hi-Hat) 20-120 Hz -0,2 | 120-250 +0,3 | 250-500 +1,1 | 0,5-1k +2,0 | 1-2k +2,1 | 2-4k +1,5 | 4-8k +1,2; 32-36 s (Basis, Lead) -0,4 | -0,3 | +0,4 | +1,4 | +1,5 | +1,7 | +2,0; ganze Fassung -0,2 | +0,4 | +0,9 | +1,4 | +1,4 | +1,3 | 0,0. Die Bänder unterscheiden sich also nur um 1 bis 2 dB (der Pegelunterschied der Stems ist klein im Verhältnis zur Mischung); der Unterschied liegt im zeitlichen Verlauf (Einsätze, Ausklang), nicht im Spektrum. Orgel-Stem allein, 36-40 s: a -29,5 LUFS, b -32,0 LUFS; Lead-Stem allein, 32-36 s: a -29,5, b -30,7.
+
+### Stellen, an denen Orgel und Lead frei über der Basis stehen (aus `messen_r34.py`)
+- **Lead (a und b gleich):** 32-36 s (Takte 17-18) nur mit der Basis, ohne Kick, Hi-Hat und Bass, zwei Lead-Töne je Takt. In den übrigen Stellen (40-64 s) liegt er über Kick, Hi-Hat und Bass.
+- **Orgel a:** 36-40 s mit Basis und Bass (ohne Kick/Hi-Hat), dort kurze weich angesetzte Akkorde; 24-32 s mit Kick, Hi-Hat und Bass. Pause 32-36 s und 48-52 s.
+- **Orgel b:** 36-40 s mit Basis und Bass: ein einziger gehaltener Akkord ohne Stoß; 24-32 s: zwei gehaltene Akkorde mit Kick, Hi-Hat und Bass; Schlussakkord 64-67,5 s mit ausklingendem Hall.
