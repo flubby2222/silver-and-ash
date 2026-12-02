@@ -645,3 +645,46 @@ Der Bass fehlt unter 120 Hz (bis -3,5 dB, trotz 1,4 dB Mehrpegel), der Lead übe
 - **Basis + Orgel (ohne Kick, Hi-Hat):** 36-40 s (Takte 19-20; früher mit Bass), Schlussakkord 64-68 s.
 - **Basis + Hi-Hat (ohne Kick, Orgel):** 4-8 s und 48-52 s (Takte 25-26, früher Lead-Pause mit Bass).
 - Basis + Kick + Hi-Hat ohne Orgel (wie r34-b): 8-24 s und 48-52 s ohne Kick; Orgel nur in 24-32, 36-48, 52-64 s und im Schlussakkord. Korrektur: 48-52 s ist Basis + Hi-Hat, 8-24 s Basis + Kick + Hi-Hat.
+
+## Runde 36 (Füllung 32-40 s und 48-52 s; Orgel leiser, ferner, später)
+
+Ordner `runde36/`: `kampf-r36-a.ogg`, `kampf-r36-b.ogg`, Skripte `bauen_r36.py` (dünn, über `bauen_r34.py`/`bauen_r31.py`) und `messen_r36.py` (Anschläge, Gleichheit), Ereignisse `ereignisse36a|b.json`, Hashes `wav-kampf-r36-a|b.sha256`. Nichts aus `C:\FL Studio\Sample Packs`.
+
+### Änderungen gegenüber r35 (beide Fassungen)
+- Orgel-Pegel: Stem (Direkt + Hall) 9,0 LU unter dem Kick (r35: 5,5; Stem-LUFS vor Normierung Kick -22,3, Orgel a -31,3, b -31,5; in a sind die Füllakkorde um 2 LU angehoben, deshalb liegt die Gesamtorgel dort rechnerisch 9,0 LU, die nicht angehobenen Akkorde etwa 0,2 LU tiefer als in b).
+- Hall: Anteil 75 % (r35: 55 %), Nachhallzeit 4,0 s (r35 3,5 s), Hall-Dämpfung 1,8 kHz (vorher 3,0 kHz), Direktklang-Tiefpass 1,8 kHz (vorher 2,8 kHz), Einsatz der gehaltenen Akkorde 1,2 s (vorher 0,6 s).
+- Erster Einsatz der Orgel: r35 bei 24,0 s, jetzt 32,0 s (nicht 40 s, weil sie ab 32 s die Stelle füllen soll; Verschiebung 8 s = 4 Takte). Entfallen sind die Akkorde bei 24 s und 28 s. Neue Lücke: 24-32 s hat jetzt keine Orgel mehr, dort laufen Basis, Kick und Hi-Hat (wie 8-24 s); sie ist nicht leer. Die Orgel ist von 0 bis 32 s stumm (vorher 0 bis 24 s).
+
+### Fassungen
+- **a (Orgel füllt):** 32-40 s: gehaltene Akkorde 32 s (Grundton 40, vier Sekunden), 34 s (Oktave höher, Grundton 52, zwei Sekunden), 36 s (Grundton 40), 38 s (hoch, 52); 48-52 s: 48 s (40), 50 s (hoch, 52). Füllakkorde +2 LU gegenüber dem normalen Orgelpegel. Kick und Hi-Hat wie r35.
+- **b (Schlagwerk läuft durch):** gleiche Orgel-Ereignisse, nicht angehoben. 32-40 s: Kick jede Sekunde (halbe Dichte gegenüber 0,5 s davor), Hi-Hat auf den Zählzeiten wie in 24-32 s; 48-52 s: Kick jede Sekunde, Hi-Hat wie r35.
+
+| Datei | Länge | Lautheit | Spitze | Normierung |
+|---|---|---|---|---|
+| kampf-r36-a.ogg | 68,0 s | -23,0 LUFS | -6,8 dBFS | -2,40 dB |
+| kampf-r36-b.ogg | 68,0 s | -23,0 LUFS | -7,3 dBFS | -2,60 dB |
+| (r35) | 68,0 s | -23,0 LUFS | -7,1 dBFS | -2,6 dB |
+
+### Anschläge je Fenster (32-40 s | 48-52 s), `messen_r36.py`
+| | Orgel | Kick | Hi-Hat | Orgel erster Einsatz |
+|---|---|---|---|---|
+| r35 | 1 / 0 | 0 / 0 | 0 / 8 | 24,0 s |
+| a | 4 / 2 | 0 / 0 | 0 / 8 | 32,0 s |
+| b | 4 / 2 | 8 / 4 | 16 / 8 | 32,0 s |
+(Zeilenformat Orgel 32-40, 48-52 | Kick 32-40, 48-52 | Hi-Hat 32-40, 48-52; die r35-Zeile: Orgel 1 und 0, Kick 0 und 0, Hi-Hat 0 und 8.) Gesamtzahlen: Kick 89 (a), 101 (b); Hi-Hat 105 (a), 121 (b); Orgel 12 beide (r35: 9).
+
+### Bandvergleich je Fenster (`messen_r32.py --diff`, RMS dBFS, erste minus zweite Datei; Bänder 20-120 | 120-250 | 250-500 | 0,5-1k | 1-2k | 2-4k | 4-8k)
+| Fenster | Vergleich | Werte |
+|---|---|---|
+| 32-40 s | a minus r35 | +0,1 | +0,2 | +0,3 | +0,5 | +1,0 | +1,5 | +1,8 (LUFS a -24,6, r35 -25,0) |
+| 32-40 s | b minus r35 | +2,5 | +1,3 | +0,4 | 0,0 | +0,2 | +7,4 | +24,0 (LUFS b -23,3) |
+| 32-40 s | a minus b | -2,4 | -1,1 | -0,1 | +0,5 | +0,8 | -5,9 | -22,2 |
+| 48-52 s | a minus r35 | +0,1 | +0,4 | +1,3 | +3,8 | +6,6 | +1,2 | +0,2 (LUFS a -24,7, r35 -25,4) |
+| 48-52 s | b minus r35 | +2,5 | +1,7 | +1,5 | +3,3 | +5,7 | +0,9 | +0,1 (LUFS b -23,7) |
+| 48-52 s | a minus b | -2,4 | -1,3 | -0,2 | +0,5 | +0,9 | +0,3 | +0,1 |
+Der Unterschied a/b liegt in 32-40 s deutlich (Hi-Hat und Kick-Klick: 4-8 kHz 22 dB, 20-120 Hz 2,4 dB); in 48-52 s trägt er nur der Kick (Bass 2,4 dB, 120-500 Hz 1,3 dB), die Hi-Hat lief dort schon in r35. Beide sind gegenüber r35 hörbar verschieden: a in den Mitten (Orgel, 1-2 kHz bis +6,6 dB in 48-52 s), b im Bass und in den Höhen.
+
+### Nachweis, dass außerhalb der Fenster nichts Schlagwerk- oder Basis-Seitiges geändert ist
+- Kick- und Hi-Hat-Ereignisse außerhalb der Fenster sind in a und b identisch zu r35 (Listen verglichen, `messen_r36.py`); Orgel-Ereignisse in 40-48 s und ab 52 s sind identisch zu r35 (Klang aber leiser/ferner, siehe oben). Kein Übergangstakt nötig, keine Ausnahme.
+- Band-Probe 8-24 s (keine Orgel, Schlagwerk unverändert), Differenz zu r35 in allen Bändern gleich: b 0,0 dB, a +0,2 dB (nur die geänderte Normierung).
+- Kick-Ducking der Basis wirkt in b in den Fenstern mit; es endet innerhalb 0,5 s nach dem letzten neuen Kick (39 s bzw. 51 s), die Kicks bei 40 s und 52 s lagen schon in r35.
