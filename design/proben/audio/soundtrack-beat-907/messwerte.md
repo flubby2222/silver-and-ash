@@ -820,3 +820,30 @@ reese Spanne 5,1 dB, Std 1,1, 2,1 Einbrueche/s; falt 4,0 dB, 1,0, 0,6/s; pumpe 9
 - falt: Grundton/Oktave/Quinte als Saegezaehne, Sinus-Wellenformer mit langsam schwingender Faltstaerke, Tiefpass 750 Hz, Sub, Stereo durch +-7 Cent.
 - pumpe: Saegezahn-Tiefton, Tiefpass und Pegel brechen bei jedem Kick ein (Sidechain, Tau 0,14 s), verzerrt.
 - Gegenueber r38: kein Einzelschlag mehr (Trommel-Urteil), Dauerklaenge am Akkord, Stemspegel vorab an den Kick gelegt.
+
+## Runde 40
+
+Basis `boss-r39-3` (120 BPM, Kick, Hi-Hat, Arp a, schwerer Klang Pumpe), nur der Pegel des gezupften Synths (Arp) aendert sich. Skripte: `runde40/bauen_r40.py` (ruft `bauen_r39.py` mit geaendertem `ARP_DB` auf), `runde40/pruefen_r40.py` (Nachweis, mit Gegenprobe). Keine neuen Klaenge. Cymatics-Dateien nicht benutzt.
+
+| Datei | Arp gegen r39-3 | Laenge | LUFS | Spitze |
+|---|---|---|---|---|
+| boss-r39-3 (Vergleich) | 0 dB | 68,0 s | -23,0 | -8,0 dBFS |
+| boss-r40-a | -4 dB | 68,0 s | -23,0 | -8,0 dBFS |
+| boss-r40-b | -8 dB | 68,0 s | -23,1 | -8,0 dBFS |
+
+### Stem-LUFS (nach Normierung auf -23 LUFS; Gesamtverstaerkung in allen drei Fassungen -4,2 dB)
+| Stem | r39-3 | r40-a | r40-b |
+|---|---|---|---|
+| Kick | -27,4 | -27,4 | -27,4 |
+| Hi-Hat | -35,4 | -35,4 | -35,4 |
+| Basis | -27,1 | -27,1 | -27,1 |
+| Pumpe | -28,4 | -28,4 | -28,4 |
+| Arp (Synth) | -40,5 | -44,5 | -48,5 |
+| Abstand Arp zu Kick | -13,1 LU | -17,1 LU | -21,1 LU |
+
+Vor der Normierung (roh): Kick -23,2, Hi-Hat -31,2, Basis -22,9, Pumpe -24,2; Arp -36,3 / -40,3 / -44,3. Differenz r40 minus r39-3: Arp genau -4,00 bzw. -8,00 dB, alle anderen Stems 0,000 dB. Die Arp-Leistung ist so klein, dass sich die Gesamtverstaerkung auf 0,01 dB nicht aendert.
+
+### Nachweis
+- Neu gerendertes r39-3 hat denselben WAV-SHA256 wie `runde39/wav-boss-r39-3.sha256` (Neubau bit-gleich). Muster, Klang, Pumpe, Kick, Hi-Hat, Basis, Laenge sind damit unveraendert.
+- Gegenprobe (`pruefen_r40.py`): die Pruefung schlaegt an, wenn der Synth-Pegel nicht geaendert ist (ref gegen Soll -4 dB: Abweichung 4,0 dB) und wenn a gegen das falsche Mass -8 dB geprueft wird (Abweichung 4,0 dB); gleiches fuer den Abstand nach der Normierung (8,0 dB).
+- Spektrogramme: `boss-r40-a.png`, `boss-r40-b.png`.
