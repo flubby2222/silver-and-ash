@@ -266,3 +266,31 @@ Band-RMS in dBFS:
 Kalibrierung (Lauf 1, Abstand zur Chorfläche im Fenster, dB): Kick -1,4 und Bass -0,7 in allen fünf (Ziel r18-b). Tick/Snare: -14,4 / -14,2 / -12,6 / -13,9 / -15,6. Hi-Hat: -37,8 / -47,1 / -38,2 / -41,4 / -42,5. Tick-Prüfung im Kit: 247 / 233 / 220 / 233 / 247 Hz wie gewollt.
 
 Befunde: Lautheit in allen fünf bei -23,0. Der 4-8-kHz-Pegel liegt bei Lied 3 (-68,8) auf r22-4 (-69,7) beziehungsweise 0,9 dB darüber, die übrigen vier darunter. Der Schwerpunkt liegt bei vier Liedern in 111 bis 125 Hz (Bestand 121 bis 167 Hz, Menü/Katakomben/Boss/r18-b bis r22-4), also eher tiefer; Lied 3 liegt mit 210 Hz darüber, wie erwartet. LRA: 1, 2 und 5 mit 5,2 bis 5,4 über dem Bestandsmaximum 4,6 (r21-3), weil der Beat lang aus- und einblendet und die Fläche zwischen Beat und Stille steht; ob das hörbar stört, entscheidet der Mensch. Naht und Knacken wurden nicht eigens gemessen, die Pipeline (B15.stueck) schreibt die Schleife mit dem Nahtabgleich der Runden 15 bis 25.
+
+## Runde 27 (Lied 3 Markt, Fläche leiser)
+
+Nur der Pegel der Chorfläche (r25-Fläche) gegenüber Beat und Bass sinkt (`bauen_r26.py --flaeche-db 3|6|9`); Noten, Tempo, Aufbau, Solo, Kalibrierung von Kick, Bass und Tick bleiben, die Lautheit wird danach auf -23,1 LUFS gesetzt. Dateien `runde27/song-r27-3-a|b|c-2x.ogg` (a -3 dB, b -6 dB, c -9 dB gegenüber r26). Messung: `vergleich27.py` (Stems im Endpegel, integrierte Lautheit LUFS; Beat+Bass = Bass- und Schlagwerk-Stem zusammengemischt).
+
+| Datei | Fläche LUFS | Bass LUFS | Schlagwerk LUFS | Beat+Bass LUFS | Fläche minus (Beat+Bass) | Gesamt LUFS | LRA | True Peak | Schwerpunkt |
+|---|---|---|---|---|---|---|---|---|---|
+| r26-1 Wiegen (angenommen) | -26,4 | -25,2 | -27,7 | -23,7 | -2,7 | -23,0 | 5,2 | -5,8 | 125 Hz |
+| r26-4 Hub (angenommen) | -26,5 | -26,7 | -26,8 | -24,8 | -1,7 | -23,0 | 4,3 | -7,0 | 111 Hz |
+| r26-3 Markt (Nacharbeit) | -24,8 | -28,8 | -29,7 | -26,6 | +1,8 | -23,0 | 3,4 | -7,8 | 210 Hz |
+| r27-3-a (-3 dB) | -26,1 | -27,1 | -28,0 | -24,9 | -1,2 | -23,0 | 3,6 | -6,8 | 178 Hz |
+| r27-3-b (-6 dB) | -27,9 | -25,9 | -26,8 | -23,7 | -4,2 | -23,0 | 4,7 | -6,3 | 152 Hz |
+| r27-3-c (-9 dB) | -30,3 | -25,2 | -26,2 | -23,1 | -7,2 | -23,0 | 6,6 | -6,0 | 136 Hz |
+
+Befund: Lied 3 wich tatsächlich ab. Die Fläche lag 1,8 LU über Beat+Bass, bei den angenommenen Liedern 1 und 4 liegt sie 2,7 und 1,7 LU darunter (Abstand 3,5 bis 4,5 LU). Stufe a (-1,2) kommt dem Verhältnis der angenommenen Lieder am nächsten, b (-4,2) liegt etwas darunter, c (-7,2) ist deutlich weiter. Die Fläche selbst sinkt in absoluten LUFS nur um 1,3 bis 5,5 LU, weil die Lautheitsanpassung alles wieder auf -23 hebt. Der Schwerpunkt rückt bei b und c in den Bereich 120 bis 170 Hz des Bestands; die LRA steigt (c: 6,6, über dem Bestandsmaximum 4,6).
+
+Naht (Doppelschleife, Stelle t = 96 s): größter Sprung zwischen zwei Nachbarproben im Bereich ±5 ms, verglichen mit dem Effektivwert und Maximum der Nachbarproben-Differenzen im Umfeld (±200 ms ohne die Naht):
+
+| Datei | Sprung | Umfeld eff. | Umfeld max. |
+|---|---|---|---|
+| r26-1 | 0,00183 | 0,00090 | 0,00249 |
+| r26-4 | 0,00262 | 0,00128 | 0,00282 |
+| r26-3 | 0,00367 | 0,00168 | 0,00442 |
+| r27-3-a | 0,00324 | 0,00146 | 0,00388 |
+| r27-3-b | 0,00264 | 0,00119 | 0,00321 |
+| r27-3-c | 0,00203 | 0,00090 | 0,00241 |
+
+An der Naht liegt der Sprung in allen Dateien unter dem Maximum des Umfelds (etwa 2 Effektivwerte, wie bei den angenommenen Liedern). Die eigene Naht-Prüfung der Pipeline meldet für a, b und c "ok".

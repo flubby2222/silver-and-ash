@@ -141,6 +141,8 @@ def main():
     ap.add_argument("--tmp", required=True)
     ap.add_argument("--cache", default=os.environ.get("SILVERASH_MUSIK_CACHE"))
     ap.add_argument("--pegel", action="store_true")
+    ap.add_argument("--flaeche-db", type=float, default=0.0, help="Chorflaeche nach der Kalibrierung um so viele dB leiser (Runde 27, positiv = leiser); 0 = Runde 26")
+    ap.add_argument("--name", default=None, help="Dateiname ohne Endung (Standard song-r26-N-2x)")
     a = ap.parse_args()
     nr = a.stueck
     B7.setup()
@@ -150,7 +152,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     tmp.mkdir(parents=True, exist_ok=True)
     Path(cache).mkdir(parents=True, exist_ok=True)
-    B15.NAME = "song-r26-%d-2x%%.0s" % nr
+    B15.NAME = (a.name or "song-r26-%d-2x" % nr) + "%.0s"
     senken_anpassen(P)
     t0 = time.time()
     print("Lied %d (%s, %s, %d BPM, %d Takte = %.1f s, Flaeche %d), Tick %.1f Hz" % (nr, P["name"], P["tonart"], P["bpm"], P["bars"], P["bars"] * R.BAR, P["flaeche"], B15.F0), flush=True)
@@ -165,6 +167,8 @@ def main():
         B15.STIMMEN = tuple(n for n in B15.STIMMEN if any(e[1] == n for e in ev))      # ohne Geisterschlag: kein Ersatz, keine Abgleichs-Division durch Null
         tick_pruefen(kit0, ev)
         tab = kalibrieren(pool, rs0, motiv_b, pk_a, kit0, ev)
+        B8.MIX0["choir"] -= a.flaeche_db      # R.MIX ist eine Verstaerkung in dB (kleiner = leiser); Kick, Bass und Tick behalten ihre Kalibrierung, die Lautheit gleicht B15.stueck danach aus
+        print("Chorflaeche %+.1f dB gegenueber der Kalibrierung (MIX choir %.2f)" % (-a.flaeche_db, B8.MIX0["choir"]), flush=True)
         rs0 = dict(rs0, bell=[0.0] * R.N, motiv=[0.0] * R.N)
         motiv_b = [0.0] * R.N
         print("Glocke und Motiv auf Stille gesetzt (nach der Kalibrierung)", flush=True)
@@ -179,7 +183,7 @@ def main():
         B17._ev.extend(ev)
         B15.stueck("a", rs0, motiv_b, pk_a, kit0, ev, tmp, out, ziel, sha, pool)
         print("=== Lied %d fertig (%.0f s)" % (nr, time.time() - t0), flush=True)
-    with open(out / ("wav-r26-%d.sha256" % nr), "w", encoding="utf-8", newline="\n") as h:
+    with open(out / ("wav-%s.sha256" % ((a.name or "r26-%d" % nr).replace("song-", "").replace("-2x", ""))), "w", encoding="utf-8", newline="\n") as h:
         h.write("\n".join(sha) + "\n")
     print("FERTIG", flush=True)
 
