@@ -407,3 +407,62 @@ Nur der Bass-Stem (gleiche Takte, RMS dBFS): a 20-60 -38,6; 60-120 -34,4; 120-25
 
 **Dichte Stellen (Taktnummern 1-basiert):** 8, 12, 13, 14, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29 (15 von 32; 192 zusätzliche Schläge: Hi-Hat in Sechzehnteln in 8, 12-16 und 21-28, Snare-Wirbel in 8, 12, 16, 23, 27, 29, Kick-Doppelschläge in 13-15 und 22-27, Kick-Läufe in 22 und 26). Ruhig bleiben 1-7, 9-11, 17-20, 30-32. Bass spielt in 7-16 und 21-29.
 Spektrogramme: `runde30/kampf-r30-a-spektrum.png`, `kampf-r30-b-spektrum.png`. Ausschnitte (je 20 s ab 38 s, Takte 20-29) `kampf-r30-a|b-ausschnitt.ogg`, `kampf-r28-120-ausschnitt.ogg`.
+
+## Runde 31 (Neustart: Basis "Basspuls" plus genau sechs Klänge, drei Fassungen)
+
+Ordner: `runde31/`. Erzeuger: `basis31.py` (Basis, 120 BPM), `klang_r31.py` (sechs Klänge), `bauen_r31.py` (Muster, Aufbau, Mischung, Hall, LUFS), `klaenge_pruefen31.py` und `messen_vorlage31.py` (Messen). Basis: `assets/audio/musik-boss.ogg` aus `tools/audio/musik_boss_haendler.py`, unverändert in Noten, Klangerzeugern, Hall und Kette; **nur das Tempo ist von 96 auf 120 BPM gerechnet** (Schleife 32 s statt 40 s), damit alles auf dem Raster der Fassungen liegt.
+
+### Vorlagen (nur gemessen, nicht kopiert, kein Bild; Aufruf `messen_vorlage31.py`)
+| Vorlage (Cymatics) | Messung | eigener Nachbau |
+|---|---|---|
+| 808 Mob Kick 5 - B.wav | Sinus 50 Hz, 98 % unter 100 Hz, -20 dB nach 154 ms | Kick: 52 Hz, 100 % unter 100 Hz, -20 dB nach 180 ms |
+| 808 Mob Snare 4 - G.wav | 62 % bei 1-3 kHz, -20 dB nach 66 ms | Snare: 31 % 1-3 kHz, 46 % 3-8 kHz, 17 % 100-300 Hz, -20 dB nach 102 ms (breiter, mehr Körper) |
+| 808 Mob Closed Hihat 3.wav | 66 % bei 3-8 kHz, 34 % über 8 kHz, -20 dB nach 30 ms | Hi-Hat: 69 % / 31 %, -20 dB nach 28 ms |
+| Apex One Shots Vol 3: BASS Doom - C.wav | Grundton 33 Hz, Obertöne 99/164/231 Hz | Bass: Rechteck + Sinus, Tiefpass atmet 450-1500 Hz; Spitzen 41/124/206/289 Hz, 83 % unter 100 Hz |
+| Apex One Shots Vol 3: LEAD Hornet - C.wav | Obertöne 524/1048/1579/2097 Hz, 56 % bei 300-1000 Hz, 42 % bei 1-3 kHz | Lead: 65 % 300-1000 Hz, 25 % 1-3 kHz (dunkler, weniger Zischen) |
+Die Gitarre ist unverändert die aus Runde 28 ("Passt so"): gedämpft Schwerpunkt 217 Hz, offen 321 Hz.
+
+### Einzelproben (je Klang allein, ohne Basis, mono, vier Takte plus Ausklang, 9,8 s)
+| Datei | Lautheit | Spitze |
+|---|---|---|
+| klang-kick.ogg | -19,9 LUFS | -4,5 dBFS |
+| klang-snare.ogg | -20,2 | -2,9 |
+| klang-hihat.ogg | -26,6 (Spitzengrenze -1,0 hält ihn leiser) | -1,0 |
+| klang-bass.ogg | -20,0 | -5,0 |
+| klang-gitarre.ogg | -20,0 | -6,7 |
+| klang-lead.ogg | -20,0 | -8,4 |
+| klang-basis.ogg (15 s, 120 BPM) | -23,0 | -11,0 |
+Jede Probe spielt vier Takte mit je einer Figur aus den drei Fassungen (Kick, Snare, Hi-Hat: Fassung 1, 1, 2, 3; Bass: Em, C, D, Em; Gitarre und Lead mit wechselnden Akkordtönen).
+
+### Kampf-Fassungen (alle 120 BPM, 68 s, Stereo)
+| Datei | Lautheit | True Peak | LRA |
+|---|---|---|---|
+| kampf-r31-1.ogg | -23,0 LUFS | -6,7 dBFS | 6,6 LU |
+| kampf-r31-2.ogg | -23,0 | -6,2 | 4,7 |
+| kampf-r31-3.ogg | -23,0 | -8,5 | 4,7 |
+
+Pegel je Klang in der fertigen Mischung (Stem, LUFS über 68 s; die Basis liegt dabei nach dem Kick-Ducking nicht mehr mit drin, ihr Stem ist die ungeduckte Basis):
+| | Basis | Kick | Snare | Hi-Hat | Bass | Gitarre | Lead |
+|---|---|---|---|---|---|---|---|
+| Fassung 1 | -27,6 | -27,0 | -29,2 | -38,0 | -29,0 | -29,2 | -30,4 |
+| Fassung 2 | -28,6 | -29,8 | -29,3 | -41,5 | -27,4 | -27,3 | -32,3 |
+| Fassung 3 | -29,0 | -29,3 | -32,2 | -37,0 | -29,1 | -30,0 | -28,9 |
+(Ein Klang pausiert zeitweise, dann sinkt sein Mittel. Hi-Hat liegt nach K-Gewichtung immer weit unten; seine Spitze liegt bei -8,5 dBFS auf der Skala der Basis.)
+
+### Unterschied der Fassungen, in Zahlen
+Anschläge je Takt, Mittel über die Takte, in denen die Stimme spielt (aus `ereignisse1-3.json`):
+| | Kick | Snare | Hi-Hat | Bass | Gitarre | Lead |
+|---|---|---|---|---|---|---|
+| Fassung 1 | 4,0 | 2,6 | 4,0 | 1,0 | 7,8 | 2,0 |
+| Fassung 2 | 2,0 | 1,5 | 8,0 | 2,0 | 3,0 | 1,5 |
+| Fassung 3 | 5,0 | 3,4 | 16,0 | 3,0 | 5,0 | 7,5 |
+
+Takte mit Ereignis (von 34): Bass 23 / 25 / 17, Gitarre 17 / 27 / 25, Lead 13 / 15 / 27 (Fassung 1 / 2 / 3).
+
+Bänder über die Takte 21-28 (0-basiert 20-27, überall alle sechs Stimmen aktiv), RMS in dBFS, `messen_baender30.py --takte 20-27 --durchlaeufe 1`:
+| | 20-60 | 60-120 | 120-250 | 250-500 | 500-1000 | 1-2 kHz | gesamt |
+|---|---|---|---|---|---|---|---|
+| Fassung 1 | -29,8 | -32,0 | -33,2 | -37,3 | -40,7 | -43,2 | -23,2 |
+| Fassung 2 | -30,6 | -32,0 | -32,7 | -35,8 | -40,3 | -43,2 | -23,1 |
+| Fassung 3 | -31,3 | -32,2 | -33,7 | -36,4 | -39,0 | -41,4 | -23,4 |
+Bandunterschiede höchstens 1,8 dB (gleiche Lautheit, gleiche Klänge, gleiche Basis; der Unterschied liegt im Rhythmus, nicht in der Klangfarbe). Differenzsignal (a minus b, relativ zu a): 1 gegen 2 0,2 dB, 1 gegen 3 0,5 dB, 2 gegen 3 1,0 dB, das heißt, die Dateien löschen sich nicht aus, die Anschläge liegen an anderen Stellen. Die Schwelle "unter 3 dB in allen Bändern UND gleiche Schlagzahl" ist nicht erfüllt, weil die Schlagzahlen deutlich verschieden sind (Hi-Hat 4 / 8 / 16 je Takt, Lead 2 / 1,5 / 7,5).
