@@ -294,3 +294,28 @@ Naht (Doppelschleife, Stelle t = 96 s): größter Sprung zwischen zwei Nachbarpr
 | r27-3-c | 0,00203 | 0,00090 | 0,00241 |
 
 An der Naht liegt der Sprung in allen Dateien unter dem Maximum des Umfelds (etwa 2 Effektivwerte, wie bei den angenommenen Liedern). Die eigene Naht-Prüfung der Pipeline meldet für a, b und c "ok".
+
+## Runde 28 – Kampf-Stück in drei Tempi (`runde28/kampf-r28-120|140|160-2x.ogg`)
+
+Gleiches Stück (32 Takte, gleiche Noten und Muster), nur das Tempo ändert sich. Skripte: `klang_r28.py`, `stuecke_r28.py`, `bauen_r28.py`, `vergleich28.py`, `messen26.py`. Fläche -5,7 dB gegenüber der Kalibrierung (Testbau mit -9 dB lag bei Fläche minus Beat+Bass+Gitarre = -10,8 LU, daher nachgestellt).
+
+| Messwert | 120 BPM | 140 BPM | 160 BPM |
+|---|---|---|---|
+| Dauer (zwei Durchläufe) | 128,0 s | 109,7 s | 96,0 s |
+| Lautheit (LUFS) | -23,0 | -23,0 | -23,0 |
+| LRA (LU) | 9,1 | 9,3 | 8,9 |
+| True Peak (dBTP) | -7,8 | -8,7 | -8,5 |
+| Mittel (dBFS) | -24,3 | -24,2 | -24,1 |
+| Schwerpunkt (Hz, grob) | 246 | 236 | 228 |
+| Fläche (LUFS, Stem) | -29,9 | -30,4 | -30,2 |
+| Bass / Schlag / Gitarre (LUFS, Stem) | -26,4 / -25,1 / -27,0 | -26,0 / -25,3 / -26,9 | -25,9 / -25,7 / -26,8 |
+| Beat+Bass (LUFS) | -22,9 | -23,0 | -22,9 |
+| Beat+Bass+Gitarre (LUFS) | -22,2 | -22,3 | -22,2 |
+| Fläche minus (Beat+Bass) | -7,0 LU | -7,4 LU | -7,3 LU |
+| Fläche minus (Beat+Bass+Gitarre) | -7,7 LU | -8,1 LU | -8,0 LU |
+| Naht (Sprung / Umfeld-eff / Umfeld-max) | 0,00092 / 0,00074 / 0,00194 | 0,00091 / 0,00056 / 0,00152 | 0,00147 / 0,00076 / 0,00193 |
+
+Bänder (RMS dBFS, 120 BPM): 20-60 -31,3; 60-120 -29,0; 120-250 -30,3; 250-500 -32,8; 500-1k -36,8; 1-2k -41,7; 2-4k -45,3; 4-8k -48,4; 8k+ -54,7. 140 und 160 weichen um höchstens 0,8 dB je Band ab.
+Orientierung r27-3-c (gewählt): Fläche minus (Beat+Bass) -7,2 LU, Schwerpunkt 136 Hz. Die Fläche liegt damit im gewählten Abstand, der Schwerpunkt liegt wegen der Gitarre höher als bei allen angenommenen Stücken (111 bis 125 Hz); das ist ein Messwert, kein Urteil.
+Der Sprung an der Naht liegt in allen drei unter dem größten Nachbarunterschied (Umfeld-max). Kalibrierung (Abstand zur Fläche im Fenster Takt 22-25, vor dem Absenken): Zielwerte Kick -1,4, Bass -0,7, Gitarre -3,0 (erster Lauf: Kick +5,0, Bass -4,4, Gitarre -4,9), Hi-Hat ca. -31 dB (unverändert wie r26).
+Spektrogramme: `runde28/kampf-r28-120-spektrum.png`, `-140-`, `-160-`.
