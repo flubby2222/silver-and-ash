@@ -1,5 +1,5 @@
 import subprocess, re, sys
-sys.path.insert(0,'/d/SilverAsh-Audio-Tmp-R27'); import stems27 as S
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import stems27 as S
 def comb(a,b):
     s=subprocess.run(["ffmpeg","-hide_banner","-nostats","-i",a,"-i",b,"-filter_complex","amix=inputs=2:normalize=0,ebur128=framelog=quiet","-f","null","-"],capture_output=True,text=True).stderr
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS",s)[-1])
