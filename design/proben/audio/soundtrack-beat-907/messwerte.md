@@ -95,3 +95,40 @@ Harmonie und Stimmen (Auszug, Details im Anhang von `ablauf-r20.md`):
 | 3 | 41 -> 1 | 200 -> 8 | 9 -> 0 | 45 -> 27 | 238 -> 161 | 2,23 -> 1,88 |
 | 4 | 75 -> 3 | 271 -> 18 | 7 -> 0 | 48 -> 27 | 351 -> 153 | 2,36 -> 1,91 |
 | 5 | 38 -> 1 | 195 -> 7 | 13 -> 0 | 45 -> 27 | 266 -> 152 | 2,17 -> 1,65 |
+
+## Runde 21: Stueck 3 ohne Motiv, Stueck 4 mit neuer Motivstimme, Stueck 5 einfacher und leiser (`runde21/`)
+
+Alle: Lautheit -23,1 LUFS (Ziel `runde15/hub-r15-c-2x.ogg`), OGG; Spitze, Mittel und LRA an der OGG-Datei (ffmpeg ebur128 / volumedetect). Abstand Chor-Motiv zur Chorflaeche im Fenster -6,3 dB wie r20 (Stueck 3: ohne Motiv, Kalibrierung mit dem r19-Motiv). Spektrogramme `runde21/ruhig-r21-N[-v]-2x.png`. Details und Tabellen: `ablauf-r21.md`.
+
+| Fassung | Basis | Laenge 2x | Lautheit | Spitze OGG | Mittel OGG | LRA | Tick-Aenderung durch Bus | Naht (Sprung / 99,9-%-Nachbar) |
+|---|---|---|---|---|---|---|---|---|
+| 3 | r19-3, Motiv entfernt | 208,7 s | -23,0 LUFS | -5,8 dBFS | -24,0 dBFS | 4,6 LU | +1,13 dB | 0,00118 / 0,00627; 0,00017 / 0,00666: ok |
+| 4-a Sinus-Flaeche | r20-4 | 213,3 s | -23,0 | -6,4 | -23,9 | 2,4 | -0,50 dB | 0,00137 / 0,00575; 0,00088 / 0,00616: ok |
+| 4-b Saegezahn gedaempft | r20-4 | 213,3 s | -23,1 | -6,4 | -23,9 | 2,4 | -0,50 dB | 0,00137 / 0,00641; 0,00088 / 0,00730: ok |
+| 4-c Hauch | r20-4 | 213,3 s | -23,1 | -6,6 | -23,9 | 2,4 | -0,50 dB | 0,00137 / 0,00821; 0,00088 / 0,00998: ok |
+| 5-a Motiv -2 dB | r20-5 | 230,4 s | -23,0 | -4,0 | -23,5 | 3,7 | +1,41 dB | 0,00084 / 0,00613; 0,00027 / 0,00643: ok |
+| 5-b Motiv -4 dB | r20-5 | 230,4 s | -23,0 | -3,8 | -23,5 | 3,7 | +1,41 dB | 0,00085 / 0,00613; 0,00027 / 0,00636: ok |
+
+Mischregler (R.MIX, dB, positiv = leiser): 3 Motiv -1,65 (Spur auf Null), 4 Motiv a -13,06 / b -12,23 / c -10,04, 5 Motiv a -14,06 / b -16,06. Lautheits-Nachregelung: 3 -0,05, 4 +0,11 / +0,11 / +0,10, 5 +0,44 / +0,46 dB.
+
+Motivstimmen in Stueck 4 gegen den r20-Chor (Fenster Takte 20-23, `messen_r21.py --messen`):
+
+| Stimme | Anstieg 10-90 % | Abfall | Spektralschwerpunkt | Rohpegel zur Chorflaeche |
+|---|---|---|---|---|
+| r20 Chor | 68 ms | 452 ms | 727 Hz | -29,4 dB |
+| a | 332 ms | 944 ms | 482 Hz | -15,2 dB |
+| b | 164 ms | 848 ms | 540 Hz | -15,5 dB |
+| c | 236 ms | 608 ms | 640 Hz | -15,2 dB |
+
+Einzelproben `einzelproben-r21/motiv-allein-r21-a|b|c.ogg` (20 s, Motiv allein mit Hall, Mischpegel wie im Stueck): Mittel -18,1 / -18,8 / -19,0 dB, Spitze -4,2 / -5,8 / -3,0 dBFS.
+
+Harmonie und Stimmen (Reibungspaare / Taktstellen / Motivtoene / 16tel mit mehr als 2 Zusatzstimmen / Zusatzstimmen je 16tel Mittel):
+
+| Fassung | Reibungspaare | Taktstellen | Motivtoene | 16tel > 2 Zusatzstimmen | Zusatzstimmen Mittel |
+|---|---|---|---|---|---|
+| r19-3 (Vergleich) | 41 | 200 | 45 | 238 | 2,23 |
+| 3 | 16 | 135 | 0 | 0 | 1,48 |
+| r20-4 (Vergleich) | 3 | 18 | 27 | 153 | 1,91 |
+| 4-a / b / c | 3 | 19 | 27 | 182 / 172 / 167 | 1,95 / 1,94 / 1,93 |
+| r20-5 (Vergleich) | 1 | 7 | 27 | 152 | 1,65 |
+| 5-a / b | 1 | 7 | 14 (Umfang 66..73, groesster Sprung 7 Halbtoene; r20: 27 Toene, 66..74) | 158 | 1,55 |
