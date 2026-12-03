@@ -978,3 +978,47 @@ Chor-Stem von r42-a als "neu" (Pegel unveraendert): Pruefung 1 (Differenz +0,000
 
 ### Grenzen
 Die Messungen belegen den Pegel, nicht den Klang. Ob 2 dB das Gewuenschte treffen und der Track ins Spiel kann, entscheidet die Hoerprobe.
+
+## Runde 44
+
+Urteil zu Runde 43: Boss-Kampf-Track `boss-r43.ogg` angenommen (bleibt unveraendert). Naechstes Stueck: normaler Kampf, mit `assets/audio/musik-katakomben.ogg` (60 BPM, 64 s, unveraendert im Klang) als Basis statt des Boss-Ambientes. Gebaut mit `bauen_r44.py` (nutzt die Bausteine von Runde 31, 38 und 39), nachgewiesen mit `pruefen_r44.py` (Ausgabe in `pruefen_r44.log`, Ergebnis: alles bestanden). Kein Chor-Riser, keine Pumpe, kein Drop; nur Kick, Hi-Hat und gezupfter Synth (Staerke a) in 120 BPM (doppelte Basis-Geschwindigkeit, Taktgrenzen auf den Schlaegen der Basis), 32 Takte zu 2,0 s.
+
+| Datei | Inhalt | Laenge | LUFS | Spitze | mittlere Lautstaerke |
+|---|---|---|---|---|---|
+| runde44/kampf-r44-a.ogg | Beat laeuft durch (Kick-Muster wie Phase 1 von boss-r42-a, 160 Kicks) | 64,0 s | -23,0 | -8,5 dBFS | -24,1 dB |
+| runde44/kampf-r44-b.ogg | ruhiger: Kick nur auf Schlag 1 und 3 (64 Kicks), sonst gleich | 64,0 s | -23,0 | -7,2 dBFS | -24,4 dB |
+
+Spektrogramme: `runde44/kampf-r44-a.png`, `runde44/kampf-r44-b.png`. Keine neuen Klaenge, keine Cymatics-Messung. Die Datei ist ein ganzzahliges Vielfaches der Basis (genau 1x) und schleift; die Naht (Sprung letztes zu erstes Sample, Huellkurve) liegt unter dem Wert im Inneren der Datei (siehe `pruefen_r44.log`).
+
+### Aufbau
+Basis mit Kick-Duck wie im angenommenen Boss-Track (2,5 dB, tau 0,11 s); die Basis ist damit im Klang unveraendert bis auf diese Mischabsenkung unter dem Kick (Abweichung Stem gegen Datei relativ 1e-7, staerkster Duck -2,50 dB). Kick, Hi-Hat (mit kurzem Hall) und Synth wie in boss-r43; Synth-Gewinn absolut gleich (-15,4 dB, derselbe Wert wie boss-r42-a). Synth-Toene an die Akkorde der Basis angepasst: Em (0-16 s), C/E (16-32 s), Am/E (32-48 s), Hm/F# (48-64 s); je 8-Takt-Block Grundton und Terz, 384 Toene, alle Tonklassen im Akkord der Basis an der Stelle. Synth im ersten Halbblock jeder 8 Takte nur auf geraden Achteln (aufgelockert), in der zweiten Haelfte dicht.
+
+### Tempo-Raster gegen die Basis
+Alle 160 (a) und 64 (b) Kick-Einsaetze im Kick-Stem liegen auf dem 0,125-s-Raster (groesste Abweichung 0,08 ms). Die Herzschlaege der Basis (aus der Datei gemessen) liegen bei 21,998 s, 45,998 s, 57,983 s, also 2,3 / 2,3 / 17,2 ms neben der Taktgrenze (Grenze der Pruefung 25 ms; die 17 ms stammen aus der Basis selbst, die Pruefung misst nur den Anstieg der Huellkurve).
+
+### Stem-LUFS (roh vor der Normierung | nach Normierung)
+| Stem | a roh | a fertig | b roh | b fertig |
+|---|---|---|---|---|
+| Kick | -23,2 | -26,4 | -23,3 | -25,4 |
+| Hi-Hat | -32,8 | -36,0 | -32,8 | -34,9 |
+| Synth | -40,2 | -43,4 | -40,2 | -42,3 |
+| Basis (mit Duck) | -23,0 | -26,2 | -22,7 | -24,8 |
+
+Gesamtverstaerkung a -3,22 dB, b -2,12 dB: b hat weniger Kicks und braucht weniger Absenkung, daher liegen in b alle Stems 1,1 dB hoeher als in a. Das ist ein Teil des Hoerunterschieds zwischen a und b, nicht nur das Weglassen der Kicks.
+
+### Pegelverhaeltnis Synth zu Kick (a) gegenueber dem Boss-Track (gleicher Codepfad, Fenster mit Stem-LUFS roh)
+| Fenster | Boss (r42-a, Phase 1) | r44-a | Abweichung |
+|---|---|---|---|
+| aufgelockert (je 8 s) | -18,6 LU | -17,8 LU | +0,8 LU |
+| dicht (je 8 s) | -16,6 LU | -16,2 LU | +0,4 LU |
+
+Innerhalb der Toleranz von 1,0 LU; der Synth ist in der Basis leicht naeher am Kick als im Boss-Track.
+
+### a gegen b
+Hi-Hat, Hi-Hat-Hall und Synth sample-gleich (Abweichung 0), Rest der Mischung ohne Kick und Basis 4e-8, Basis ohne Duck 3e-8, Ereignislisten von Hi-Hat und Synth gleich, Kick-Spitze je Anschlag gleich (0,2982). Unterschiede: Kick (160 gegen 64) und die daraus folgende Gesamtverstaerkung.
+
+### Gegenproben (alle schlagen an)
+Synth +3 dB (Abweichung +3,8 / +3,4 LU, Pruefung 5); Kick 10 ms verschoben (10,1 ms vom Raster, Pruefung 3); Basis um 0,25 s verschoben (Herzschlag 252 bis 267 ms neben der Taktgrenze, Pruefung 3); ein Synth-Ton im Am-Block einen Halbton hoeher (5 Abweichungen, Pruefung 4); Hi-Hat in b 5 % lauter (Abweichung 1,3e-2, Pruefung 6); letzte Sekunde stumm (Huellkurve an der Naht 101 dB gegen 14,8 dB innen) und Gleichspannungssprung 0,2 am Ende (Pruefung 2).
+
+### Grenzen
+Die Messungen belegen Raster, Harmonie, Pegel und Naht, nicht den Klang. Ob der Kampf "leichter als der Boss" wirkt und ob a oder b traegt, entscheidet die Hoerprobe.
