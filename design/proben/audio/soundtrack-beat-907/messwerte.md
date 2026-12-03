@@ -1265,3 +1265,43 @@ FEHLER (nicht gelockert, Gesamtergebnis FEHLER):
 - Pruefung 5, a und b: die Gegenstimme ist nachgerechnet -31,96 (a) / -32,16 (b) LUFS statt -31,5 (Toleranz 0,10). Absicht: Die Gegenstimme behaelt den Gewinn der vollen r47-Fassung, jeder Ton bleibt gleich laut, nur ist sie seltener und damit in der Gesamtlautheit leiser. Die Regel erwartet gleiche Gesamtlautheit.
 - Pruefung 8, nur b: Steigerung / Muster = 1,22 statt >= 1,3 (r47-Regel). Absicht: b ist in der Steigerung flacher.
 Die Messungen belegen Aufbau, Raster, Pegel und Klickfreiheit, nicht den Klang.
+
+
+## Runde 49: drei Schlagzeug-Saetze auf der unveraenderten Basis (#907)
+
+Neustart nach dem Urteil zu Runde 48 (\"sehr chaotisch\", \"nimm die Basis und probiere 3 verschiedene drum sets\"). Je Stueck: `assets/audio/musik-katakomben.ogg` (unveraendert, SHA-256 gleich Git-HEAD) plus genau ein Satz mit festem, einfachem Muster; sonst nichts. Alles neu per Synthese (`klang_r49.py`), Aufbau `bauen_r49.py`, Pruefung `pruefen_r49.py` (11 Regeln im Kopf der Datei vor dem Bauen festgelegt, nicht gelockert), Logs `pruefen49.log` (Lauf 2) und `pruefen49-lauf1.log` (Lauf 1). Vorlagen aus dem Sample-Ordner wurden nur gemessen (`vorlagen49.log`), nichts davon liegt im Repository.
+
+| Satz | Klaenge (je Satz hoechstens vier) | Muster (Takt 2,0 s = 16 Schritte zu 0,125 s) |
+|---|---|---|
+| a Trocken | kick (Sinus 210 auf 150 Hz, kurz), clap (drei Rauschstoesse um 1,3 kHz), hat (Hochpass 6,5 kHz) | Kick 0/8, Clap 4/12, Hat 2/6/10/14; alle 8 Takte Zusatz-Kick bei 14 |
+| b Schwer | kick (Sub-Sinus 33 Hz, Tau 280 ms), snare (Koerper 128 Hz + Rauschband 2,2 kHz), hat (Band 5,5 kHz, weich) | Kick 0 und 11, Snare 8, Hat 0/4/8/12; alle 8 Takte Zusatz-Kick bei 14 |
+| c Treibend | kick (Sinus 138 auf 108 Hz), shaker (Band 7,5 kHz), rim (520 und 1480 Hz), offener hat | Kick 0/4/8/12, Rim 4/12, Shaker auf allen 16 Schritten, alle 4 Takte offener Hat bei 14 |
+
+Pegel: Stem-Lautheit = Basis + (-5 dB), danach gemeinsam auf -23,0 LUFS. Ausgabe: Basis -23,95 / -24,10 / -24,13 LUFS (a/b/c), Stem -28,95 / -29,10 / -29,13 LUFS. Vor der Kette Vorverstaerkung auf Spitze 0,499 (Ursache des Knisterns in Runde 47).
+
+| Messung | Basis | a | b | c |
+|---|---|---|---|---|
+| Lautheit Stueck (LUFS) | -23,0 | -23,0 | -23,0 | -23,0 |
+| Spitze Stueck (dBFS) | | -9,56 | -8,75 | -10,85 |
+| Schwerpunkt Stueck (Hz) | 127,8 | 270,9 | 180,8 | 130,7 |
+| Schwerpunkt Stem (Hz) | | 444,8 | 224,4 | 134,5 |
+| Anteil ueber 3 kHz (%) | 0,0 | 1,17 | 1,64 | 0,17 |
+| Kick auf Boss-Schritten (Grenze 0,5) | | 0,471 | 0,471 | 0,25 |
+| groesste Kreuzkorrelation Einzelklang gegen Boss (Grenze 0,30) | | 0,18 | 0,163 | 0,263 |
+| Stem gegen Boss-Kick / -Hat (Grenze 0,10) | | -0,010 / 0,000 | 0,014 / 0,001 | 0,046 / 0,005 |
+| Klicks strikt (L/R, Grenze 0/0) | 2/2 bei 8,0001 s (Basis selbst) | 38 / 37 | 0 / 0 | 0 / 0 |
+| Klicks ausserhalb der Anschlagfenster | | 0 / 0 | 0 / 0 | 0 / 0 |
+| Knistern je s, Stueck (Grenze 0,197 / 0,181) | 0,047 / 0,031 | 2,89 / 2,73 | 0,094 / 0,016 | 6,63 / 5,89 |
+| Knistern ausserhalb der Anschlagfenster | | 0,0 / 0,0 | 0,0 / 0,0 | 0,0 / 0,0 |
+
+Hinweis zum Pegel gegen die Basis: Der Stem liegt immer 5,0 dB unter der Basis (Lautheit). Der Schwerpunkt des Stuecks liegt bei allen drei ueber der Basis (c nur knapp, +2,9 Hz); die Huellkurven-Messung des Stems gegen die trockene Referenz zeigt Versatz 0,0 / -1,81 / -0,18 ms bei Korrelation 0,996 / 0,976 / 0,992 (nur Information, keine Regel).
+
+### Pruefung: weiterhin FEHLER (Gesamtergebnis ROT, nicht gelockert)
+Zwei Laeufe (Lauf 1 -> Aenderungen an Klaengen und Vorverstaerkung, keine Regel angefasst -> Lauf 2). Behoben zwischen den Laeufen: b Boss-Muster (Kick-Anteil auf Boss-Schritten 1,0 -> 0,471 durch Kick bei 11 statt 10), c Helligkeit (Schwerpunkt 121,8 -> 130,7 Hz durch mehr Pegel von Shaker, Rim und offenem Hat), b/c Spitze 0,5001 -> 0,499.
+Bestanden fuer alle: Laenge, Lautheit, Spitze, Raster, Basis unveraendert, Mischung ohne Zutat, Spitze am Kettenangang, Boss, Helligkeit, hoechstens vier Klaenge und zwei Taktmuster, Klicks und Knistern ausserhalb der Anschlagfenster (0). 16 Gegenproben schlagen an.
+Rot:
+- Regel 4b (Einsaetze im Stem gegen Plan), alle drei: der Einsatzfinder sieht im Hallteppich nur 12 / 8 / 20 von 256 / 164 / 512 geplanten Einsaetzen und meldet 168 / 84 / 107 fremde. Das ist eine Schwaeche der Regel, nicht ein hoerbarer Fehler; die nachtraeglich angefuegte Info-Zeile (Huellenversatz auf dem Raster 0 bis -1,8 ms, Korrelation >= 0,976) zeigt die Lage. Die Gegenprobe \"Stem 30 ms verschoben\" schlaegt an, ist aber wegen der roten Regel nicht aussagekraeftig.
+- Regel 7/8 strikt, a: 38/37 Klicks und Knistern 2,9 gegen Grenze 0,2. Alle Stellen liegen in den Anschlagfenstern (-2 bis +40 ms um einen geplanten Einsatz), ausserhalb 0. Die Basis selbst hat strikt 2/2 Klicks bei 8,0001 s, strikt 0/0 ist mit der unveraenderten Basis nicht erreichbar.
+- Regel 8 strikt, c: Knistern 6,6 / 5,9 je s, ebenfalls nur in den Anschlagfenstern (Shaker auf jedem Sechzehntel, die Fenster decken die Zeit fast ganz); Klicks strikt 0/0. b: Stueck bestanden (0,094 / 0,016), Einzelprobe 0,25 gegen 0,197 (L).
+- Regel 3, a Einzelprobe: Pegelsprung an der Naht 41,2 dB gegen 40,7 dB (Perzentil 99); der Taktanfang der 8-s-Schleife hat den Kick.
+Die Messungen belegen Aufbau, Raster, Pegel und Fehlerfreiheit ausserhalb der Anschlaege, nicht den Klang.

@@ -1,0 +1,25 @@
+{
+ "variante": "a",
+ "name": "Trocken",
+ "laenge_s": 64.0,
+ "basis_lufs_roh": -22.459,
+ "stem_lufs_roh": -20.259,
+ "stem_ziel_lufs": -27.459,
+ "rel_db": -5.0,
+ "stem_gewinn_db": -7.2,
+ "roh_lufs": -19.4,
+ "spitze_roh_dbfs": -6.0,
+ "verstaerkung_db": -1.4911,
+ "stem_lufs_ausgabe": -28.95,
+ "basis_lufs_ausgabe": -23.95,
+ "vorverstaerkung": {
+  "pk_roh": 0.9061,
+  "vor": 0.5507
+ },
+ "drums_allein": {
+  "roh_lufs": -20.4,
+  "spitze_roh_dbfs": -5.9,
+  "verstaerkung_db": -2.6
+ },
+ "ereignisse": 260
+}
