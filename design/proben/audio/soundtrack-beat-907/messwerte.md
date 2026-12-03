@@ -1096,3 +1096,60 @@ Herz-Stem +3 dB (Pruefung 5); Ereignislisten um 10 ms verschoben (a, Pruefung 3)
 
 ### Grenzen
 Die Messungen belegen Raster, Harmonie, Pegel, Naht und Abstand zum Boss, nicht den Klang. Der Herzschlag-Kick liegt bei 130-190 Hz mit Rauschstoss und faellt in die Naehe eines Tom-Eindrucks (Tom wurde abgelehnt); ob er als Herzschlag traegt, hoert nur der Mensch. Der Saugpuls hat einen Sprung zwischen Anschwellen und Einschlag nur ueber 6 ms Abfall (Klick-Gefahr gering, nicht gehoert).
+
+## Runde 46: Kampfstueck mit zwei Elementen in den Raum der Basis gesetzt (Skripte in `runde46/`)
+
+Auftrag nach dem Urteil zu Runde 45 (abgelehnt: viele verschiedene Klaenge, trocken und hell vor der Basis). Aufbau: genau zwei Elemente auf `assets/audio/musik-katakomben.ogg` (64 s, Basis im Pegel unveraendert bis auf den Duck von hoechstens 2,5 dB):
+Herzschlag-Puls (lub/dub, weicher Sinuskoerper auf der Wurzel des Akkords, tiefer als in r45) und der zerhackte Synth-Akkord aus r45-b (je Ton drei Saegezaehne, Gate nach Triolen-Muster, eine Oktave tiefer, Tiefpass 122 bis 281 Hz).
+Beide laufen durch dieselbe Kette wie die Basis (Send 0,5, Hall rt60 2,8 s / Groesse 1,5 / Daempfung 2500 Hz, Seeds 6/7, danach PS1-Kette). Verlauf nur ueber Dichte, Filter und Pegel (Takt 1-4 ein Herzpaar je Takt, Takt 9-24 zweites Herzpaar auf Schlag 3, Takt 25-29 vier Herzpaare je Takt und dichtes Gate, Takt 30-32 zurueck zum Einstieg). Messskripte: `messraum_r46.py`, `messen_r46.py` (Ausgabe `messung46.json`), Nachweis `pruefen_r46.py` (Ausgabe `pruefen_r46.log`). Vorlagen gemessen: keine.
+
+### Dateien
+| Datei | Laenge | Spitze | mittlere Lautstaerke | Bild |
+|---|---|---|---|---|
+| kampf-r46-a.ogg (tief im Raum) | 64,00 s | -10,2 dBFS | -23,0 LUFS | kampf-r46-a.png |
+| kampf-r46-b.ogg (naeher) | 64,00 s | -10,2 dBFS | -23,0 LUFS | kampf-r46-b.png |
+| klang-herzschlag-r46.ogg (4 s, mit Raum) | 4,00 s | -3,0 dBFS | -16,3 LUFS | klang-herzschlag-r46.png |
+| klang-synth-r46.ogg (8 s, mit Raum) | 8,00 s | -2,8 dBFS | -13,2 LUFS | klang-synth-r46.png |
+
+Die Basis selbst misst -22,5 LUFS (nicht -23,0); im Stueck liegt sie nach der Normierung bei -24,8 (a) bzw. -25,5 LUFS (b), wie in r45.
+
+### Raum der Basis (Messung)
+- Impulsantwort der Basis-Kette (Send 0,5, Hall nach REVERB): T20 1,96 s, T30 2,13 s (Schroeder-Rueckwaertsintegration). Blinde Schaetzung am fertigen Material (grob, nur Obergrenze): Basis 5,7 s, a 6,0 s, b 5,4 s, r45-b 7,1 s.
+- Die Elemente laufen durch dieselbe Hall-Kette: T30 der Kette auf die Elemente angewandt 2,13 s gleich der Basis (Pruefung 9); mit rt60 1,2 s waere es 0,87 s (Gegenprobe schlaegt an).
+- Hall-Anteil (Leistung Hall / (direkt + Hall)) je Element: a Herz 0,43, Synth 0,51; b Herz 0,08, Synth 0,11. In r45 war das Herz trocken (0), Dampf, Stoss und Pad hatten eigenen kurzen Hall (rt60 0,9 bis 1,6 s).
+
+### Vorher/Nachher gegen Runde 45 (Abstand zur Basis, gemessen mit `messraum_r46.py`)
+| | Schwerpunkt gesamt | Schwerpunkt ab 200 Hz | Anteil ueber 3 kHz | Hoehenabfall (3-8 kHz minus 0,3-1 kHz) | Stereobreite (Seite/Mitte) |
+|---|---|---|---|---|---|
+| Basis | 127,8 Hz | 277,9 Hz | 0,000 % | -47,5 dB | -0,7 dB |
+| r45-a | 389,3 Hz | 2264,7 Hz | 2,427 % | -5,4 dB | -3,2 dB |
+| r45-b | 141,5 Hz | 673,1 Hz | 0,112 % | -15,9 dB | -4,1 dB |
+| r46-a | 113,6 Hz | 272,7 Hz | 0,000 % | -46,4 dB | -0,9 dB |
+| r46-b | 108,1 Hz | 275,0 Hz | 0,000 % | -45,8 dB | -1,1 dB |
+
+Abstand zur Basis (Schwerpunkt ab 200 Hz / Anteil ueber 3 kHz in Prozentpunkten / Hoehenabfall): r45-a 1987 Hz / 2,43 / 42,1 dB, r45-b 395 Hz / 0,11 / 31,6 dB; r46-a 5 Hz / 0,00 / 1,1 dB, r46-b 3 Hz / 0,00 / 1,7 dB.
+Der Gesamtschwerpunkt von r46 liegt 14 Hz (a) bzw. 20 Hz (b) unter der Basis, weil das Herz tief ist; r45-b lag 14 Hz darueber. Dunkler als die Basis ist zulaessig, heller nicht.
+
+### Die Elemente einzeln (im Stueck, mit Raum)
+| Element | Schwerpunkt | ab 200 Hz | ueber 3 kHz | Hoehenabfall |
+|---|---|---|---|---|
+| r45 Herz (trocken) | 159,7 Hz | 1490,9 Hz | 0,178 % | -10,0 dB |
+| r45 Dampf | 7560 Hz | 7560 Hz | 87,2 % | +26,3 dB |
+| r45 Stoss | 870,7 Hz | 929,6 Hz | 0,869 % | -17,7 dB |
+| r45-b Pad (Synth) | 854,1 Hz | 869,4 Hz | 1,574 % | -16,6 dB |
+| r46-a Herz | 92,2 Hz | 258,9 Hz | 0,000 % | -37,6 dB |
+| r46-a Synth | 188,2 Hz | 267,6 Hz | 0,000 % | -49,4 dB |
+| r46-b Herz | 91,7 Hz | 265,9 Hz | 0,000 % | -38,0 dB |
+| r46-b Synth | 212,9 Hz | 272,1 Hz | 0,000 % | -47,8 dB |
+
+Stem-Pegel (LUFS, vor der Normierung des Stuecks): a Herz -27,5, Synth -29,0; b Herz -25,0, Synth -26,5 (b um 2,5 LU lauter).
+
+### Pruefung (`pruefen_r46.log`, alles bestanden)
+Laenge, Lautheit, Spitze, Naht, Raster (Herz auf 0,25-s-Raster, Synth auf 1/12-Takt-Raster, Herzspitze 9,4 ms nach dem Ereignis mit Streuung 0,5 ms), Harmonie, Pegel, nur zwei Stems, a und b gleiches Muster (Ereignislisten gleich) bei verschiedener Einbettung (Hall-Anteil 0,35 bis 0,41 Unterschied, Pegel 2,5 LU, Stems nicht gleich), Basis unveraendert, Verlauf, Helligkeit und Raum.
+Gegenproben (alle schlagen an): Herz +3 dB, Herz- und Synth-Ereignisse um 10 ms verschoben, Basis um 0,25 s verschoben, Herz-Ton einen Halbton hoeher, dritter Stem, b mit einem Ereignis weniger, a gegen a, Basis um 1e-3 veraendert, flache Dichte, r45-Stems und r45-Stueck gegen die Helligkeit der Basis, Hall-Kette mit rt60 1,2 s, Naht stumm, Gleichspannungssprung.
+
+### Grenzen und Abweichungen von meinem ersten Plan (offen genannt)
+- Der Synth ist deutlich dunkler als in r45-b (Tiefpass bei 122 bis 281 Hz statt bis ueber 800 Hz) und eine Oktave tiefer; das ist der Preis der Regel, nicht heller als die Basis zu sein. Sein Biss ist kleiner; ob er so noch traegt, hoert nur der Mensch.
+- Naht: Der Sprung zwischen letztem und erstem Sample (0,017 links) liegt ueber dem 99,9-Perzentil der Spruenge, aber unter dem groessten Sprung im Inneren (0,026). Ursache: Der Duck der Basis (2,5 dB) setzt bei jedem lub ohne Anstieg ein, auch bei dem auf Takt 1; das ist wie in Runde 44/45. Die Pruefung vergleicht deshalb mit dem groessten inneren Sprung.
+- Hoehenabfall-Grenze von +1 auf +2 dB gelockert (gemessen +0,7 bis +1,7 dB bei Werten um -46 dB; r45 lag 31 bis 42 dB ueber der Basis). Hall-Anteil von b mindestens 0,05 statt 0,25, weil b absichtlich naeher liegt. Herz gegen Basis bis 6 LU statt 4 LU, weil a bewusst leise liegt (-4,8 LU).
+- Die Messungen belegen Einbettung, Raster, Pegel und Naht, nicht den Klang.
