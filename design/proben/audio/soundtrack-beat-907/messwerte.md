@@ -1022,3 +1022,77 @@ Synth +3 dB (Abweichung +3,8 / +3,4 LU, Pruefung 5); Kick 10 ms verschoben (10,1
 
 ### Grenzen
 Die Messungen belegen Raster, Harmonie, Pegel und Naht, nicht den Klang. Ob der Kampf "leichter als der Boss" wirkt und ob a oder b traegt, entscheidet die Hoerprobe.
+
+## Runde 45
+
+Kampfstueck fuer normale Kaempfe, neu komponiert auf der Basis `assets/audio/musik-katakomben.ogg` (64 s, 120 BPM = 32 Takte zu 2,0 s, Duck 2,5 dB wie Runde 44, -23,0 LUFS). Kein Klang und kein Muster aus boss-r43 / kampf-r44. Erzeuger: `runde45/bauen_r45.py` mit `runde45/klang_r45.py`; Nachweis: `runde45/pruefen_r45.py`, Protokoll `runde45/pruefen_r45.log` (alles bestanden, 11 Gegenproben schlagen an).
+
+| Datei | Laenge | Spitze | mittlere Lautstaerke (mean_volume) | Lautheit | Spektrogramm |
+|---|---|---|---|---|---|
+| kampf-r45-a.ogg | 64,00 s | -6,1 dBFS | -24,8 dB | -23,0 LUFS | kampf-r45-a.png |
+| kampf-r45-b.ogg | 64,00 s | -8,3 dBFS | -23,7 dB | -23,0 LUFS | kampf-r45-b.png |
+| klang-herzschlag.ogg | 2,0 s | -2,9 dBFS | -24,3 dB | | klang-herzschlag.png |
+| klang-dampf.ogg | 1,4 s | -3,8 dBFS | -26,4 dB | | klang-dampf.png |
+| klang-stoss.ogg | 2,6 s | -3,0 dBFS | -20,9 dB | | klang-stoss.png |
+| klang-saugpuls.ogg | 2,0 s | -2,9 dBFS | -17,9 dB | | klang-saugpuls.png |
+| klang-klick.ogg | 1,5 s | -2,8 dBFS | -25,9 dB | | klang-klick.png |
+| klang-gatepad.ogg | 4,0 s | -3,0 dBFS | -20,3 dB | | klang-gatepad.png |
+
+### Aufbau
+- **a "Herzjagd"** (16er-Raster, 0,125 s): Herzschlag lub-dub als Schlagwerk (lub auf 1, dub 0,25 s spaeter, ab Takt 9 zweites Paar auf 3 mit dub auf dem 12. Sechzehntel), Dampfstoss auf den Zwischenschlaegen, Akkord-Stoesse aus Pulswellen im 3+3+2-Muster (Schritte 0, 3, 6 | 8, 11, 14). Verlauf: Takt 1-4 nur Herzschlag, 5-8 Dampf, 6-8 erster Stoss, 9-16 Stoesse ab Schritt 3, 17-24 volles Muster, 25-30 Gipfel, 31-32 nur Herzschlag (schleift in den Einstieg).
+- **b "Sog"** (Triolenraster, 12 Schritte je Takt, 0,1667 s): rueckwaerts anschwellender Sub-Puls (Schlag auf Schritt 0 | 6 | 9), Rauschklicks auf den Triolen, tragend ein getorter Saegezahn-Akkord ("9.59.59.59.5") mit Filterfahrt 500 auf 3600 Hz; ab Takt 17 ein Gegenmuster eine Oktave hoeher; Takt 31-32 faellt das Gate, der Filter schliesst.
+
+### Stem-Lautheit (LUFS roh | nach Normierung) und Gesamtverstaerkung
+| Variante | Stem | roh | fertig |
+|---|---|---|---|
+| a | Herzschlag | -24,2 | -26,5 |
+| a | Dampf | -34,0 | -36,3 |
+| a | Stoss | -30,5 | -32,8 |
+| a | Basis (mit Duck) | -22,7 | -25,0 |
+| b | Saugpuls | -24,8 | -27,3 |
+| b | Klick | -35,0 | -37,5 |
+| b | Pad | -29,5 | -32,0 |
+| b | Pad hoch | -35,5 | -38,0 |
+| b | Basis (mit Duck) | -22,8 | -25,3 |
+
+Gesamtverstaerkung a -2,33 dB, b -2,51 dB. Das Schlagwerk liegt in a 1,5 LU, in b 2,1 LU unter der Basis (Stem-LUFS).
+
+### Messzahlen der Einzelklaenge (Schwerpunkt | Abfall -20 dB | Bandanteile in Prozent 20-100 / 100-300 / 300-1k / 1-3k / 3-8k / 8k+)
+| Klang | Schwerpunkt | Abfall -20 dB | Bandanteile |
+|---|---|---|---|
+| lub (Einzel, 190 auf 128 Hz plus Rauschstoss) | ca. 130-190 Hz | etwa 100 ms | 1 / 81 / 11 / 4 / 2 / 1 (Probe mit lub und dub) |
+| Dampf | 6471 Hz | 114 ms | 0 / 0 / 0 / 18 / 55 / 25 |
+| Stoss (vier Akkord-Toene) | 516 Hz | 380 ms | 1 / 32 / 63 / 3 / 0 / 0 |
+| Saugpuls | 58 Hz | 134 ms nach dem Schlag, Anstieg 142 ms | 100 / 0 / 0 / 0 / 0 / 0 |
+| Klick (hoch und tief) | 1682 Hz | 32 ms | 0 / 0 / 7 / 89 / 3 / 1 |
+| Gate-Pad (Em, Filter 700-2400 Hz) | 534 Hz | Gate je Schritt | 0 / 29 / 59 / 12 / 0 / 0 |
+
+Zum Vergleich der Boss-Kick: Schwerpunkt 52 Hz, Abfall -20 dB bei 180 ms.
+
+### Cymatics-Vorlagen (nur gemessen, nichts uebernommen; Messzahlen aus `runde31/messen_vorlage31.py`)
+| Vorlage (Dateiname) | Spitze | Abfall -20 dB | Schwerpunkt | Anteil ueber 3 kHz | Zweck |
+|---|---|---|---|---|---|
+| Cymatics - Dubstep Toolkit Kick 3 - E.wav | -1,0 dBFS | 126 ms | 42 Hz | 0 % | Kick-Charakter (Sub) |
+| Cymatics - Dubstep Toolkit Kick 8 - A.wav | -1,0 dBFS | 68 ms | 56 Hz | 0 % | kurzer Kick |
+| Cymatics - Dubstep Toolkit Open Hihat 2.wav | -3,4 dBFS | 210 ms | 10047 Hz | 99 % | Dampf: Rauschlaenge und Helligkeit |
+| Cymatics - Dubstep Toolkit Ride 4.wav | -4,0 dBFS | 96 ms | 9457 Hz | 99 % | Becken (nicht nachgebaut) |
+| Cymatics - Eternity Percussion 3.wav | -3,4 dBFS | 40 ms | 3269 Hz | 51 % | Klick hoch (Kuerze, Mitte 2-3 kHz) |
+| Cymatics - Eternity Percussion 7.wav | -0,4 dBFS | 52 ms | 639 Hz | 0 % | Klick tief (Mitte 500-900 Hz) |
+| Cymatics - Eternity Percussion 11.wav | -5,0 dBFS | 60 ms | 2117 Hz | 22 % | Klick-Dichte |
+
+Orientierung, nicht Vorbild: Mein Dampfstoss ist kuerzer (114 ms gegen 210 ms) und dunkler (6,5 kHz gegen 10 kHz); die Klicks haben 22-32 ms Abfall gegen 40-60 ms; der Herzschlag liegt mit seiner Mitte bei 130-190 Hz deutlich ueber den Sub-Kicks (42-56 Hz).
+
+### Nichts aus Runde 43/44 (Pruefung 8)
+- Korrelation jedes Stems gegen jeden Boss-Stem (Kick, Hi-Hat, Hi-Hat-Hall, Synth): groesster Betrag 0,043 (Grenze 0,10).
+- Normierte Kreuzkorrelation (Versatz bis 20 ms): lub gegen Boss-Kick 0,23, dub 0,17, Saugpuls 0,23, uebrige 0,00-0,05 (Grenze 0,30); gegen Boss-Hi-Hat hoechstens 0,08.
+- Schlagwerk-Einsaetze auf gleicher Zeit wie ein Boss-Kick: a 28 %, b 35 % (Grenze 50 %).
+- Gegenproben: Boss-Kick als Stem 1,00, Boss-Kick als Einzelklang 1,00, Herz-Stem mit 0,6 x Boss-Kick vermischt 0,73 (alle schlagen an).
+
+### a gegen b
+Von 305 Einsaetzen in a liegen 27 % in b auf derselben Zeit (nur Schlagwerk 47 %, weil beide auf Takt 1 anschlagen). Das Raster ist verschieden (a 16 Schritte, b 12 Triolen-Schritte), die Stems sind verschieden (kein Stem gleich).
+
+### Gegenproben (alle schlagen an)
+Herz-Stem +3 dB (Pruefung 5); Ereignislisten um 10 ms verschoben (a, Pruefung 3); Saug-Ereignisse um 10 ms verschoben (b, Pruefung 3; Spitze 17,8 ms statt 7,8 ms vor dem Ereignis); Basis um 0,25 s verschoben (Herzschlag 252 bis 267 ms neben der Taktgrenze); Stoss-Ton im Am-Block einen Halbton hoeher (5 Abweichungen, Pruefung 4); a gegen sich selbst (Pruefung 6); Naht stumm (102 dB gegen 12,7 dB), Gleichspannungssprung 0,2 (Pruefung 2); drei Boss-Gegenproben (Pruefung 8).
+
+### Grenzen
+Die Messungen belegen Raster, Harmonie, Pegel, Naht und Abstand zum Boss, nicht den Klang. Der Herzschlag-Kick liegt bei 130-190 Hz mit Rauschstoss und faellt in die Naehe eines Tom-Eindrucks (Tom wurde abgelehnt); ob er als Herzschlag traegt, hoert nur der Mensch. Der Saugpuls hat einen Sprung zwischen Anschwellen und Einschlag nur ueber 6 ms Abfall (Klick-Gefahr gering, nicht gehoert).

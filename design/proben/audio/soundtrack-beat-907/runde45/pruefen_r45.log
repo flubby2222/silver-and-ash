@@ -1,0 +1,30 @@
+Basis: musik-katakomben.ogg, 64.000 s, -22.50 LUFS
+1 [a] Datei: 64.000 s, -23.00 LUFS, Spitze -6.10 dBFS -> OK
+2 [a] Naht: OK; Sprung L/R 0.02056 <= 0.06098 / 0.01290 <= 0.06579, Huellkurve an der Naht 10.53 dB (Innen p99 12.32 dB)
+3 [a] Raster: OK; {"einsaetze": 114, "soll": 114, "max_abw_raster_ms": 0.4, "herz": [21.998, 45.998, 57.983], "herz_abw_ms": [2.3, 2.3, 17.2], "chord_ok": true, "laenge_ok": true}
+4 [a] Harmonie: OK; 357 Toene, Abweichungen []
+5 [a] Pegel: OK; Stem-LUFS nachgerechnet (roh, Soll) {'herz': (-24.159, -24.2), 'dampf': (-33.959, -34.0), 'stoss': (-30.559, -30.5)}; Basis nach Normierung -24.99 LUFS; Schlagwerk minus Basis -1.50 LU
+7 [a] Basis unveraendert: OK; relativ 9.6e-08, staerkster Duck -2.50 dB
+8 [a] Nichts aus Boss/r44: OK; Korrelation Stem/Boss-Stem {'herz/kick': 0.0046, 'herz/hat': 0.0038, 'herz/hat_hall': 0.0001, 'herz/arp': -0.0082, 'dampf/kick': 0.0, 'dampf/hat': -0.0013, 'dampf/hat_hall': -0.0066, 'dampf/arp': 0.0016, 'stoss/kick': 0.0075, 'stoss/hat': -0.0006, 'stoss/hat_hall': -0.0002, 'stoss/arp': -0.0425}; Anteil Schlagwerk auf Boss-Kick-Zeit 28.1 %
+8 [einzel] Kreuzkorrelation (Boss-Kick, Boss-Hat): {'herz-lub': (0.227, 0.013), 'herz-dub': (0.168, 0.022), 'dampf': (0.001, 0.075), 'stoss-Em': (0.051, 0.012), 'saugpuls': (0.233, 0.0), 'klick-hoch': (0.005, 0.074), 'klick-tief': (0.006, 0.03)}
+1 [b] Datei: 64.000 s, -23.00 LUFS, Spitze -8.30 dBFS -> OK
+2 [b] Naht: OK; Sprung L/R 0.00164 <= 0.04104 / 0.00276 <= 0.03653, Huellkurve an der Naht 5.71 dB (Innen p99 7.07 dB)
+3 [b] Raster: OK; {"schlag_zahl": 92, "spitze_nach_ereignis_ms": -7.8, "streuung_ms": 0.0, "herz": [21.998, 45.998, 57.983], "herz_abw_ms": [2.3, 2.3, 17.2], "chord_ok": true, "laenge_ok": true}
+4 [b] Harmonie: OK; 32 Toene, Abweichungen []
+5 [b] Pegel: OK; Stem-LUFS nachgerechnet (roh, Soll) {'saug': (-24.859, -24.8), 'klick': (-35.059, -35.0), 'pad': (-29.459, -29.5), 'pad_hoch': (-35.559, -35.5)}; Basis nach Normierung -25.27 LUFS; Schlagwerk minus Basis -2.10 LU
+7 [b] Basis unveraendert: OK; relativ 9.6e-08, staerkster Duck -2.50 dB
+8 [b] Nichts aus Boss/r44: OK; Korrelation Stem/Boss-Stem {'saug/kick': -0.0427, 'saug/hat': 0.0003, 'saug/hat_hall': 0.0, 'saug/arp': 0.0011, 'klick/kick': 0.0001, 'klick/hat': 0.0003, 'klick/hat_hall': 0.0026, 'klick/arp': 0.002, 'pad/kick': 0.0004, 'pad/hat': -0.0001, 'pad/hat_hall': -0.0002, 'pad/arp': 0.0097, 'pad_hoch/kick': -0.0001, 'pad_hoch/hat': 0.0005, 'pad_hoch/hat_hall': -0.0004, 'pad_hoch/arp': -0.0022}; Anteil Schlagwerk auf Boss-Kick-Zeit 34.8 %
+6 a gegen b: OK; Einsaetze von a, die in b auf gleicher Zeit liegen: 27.2 % (nur Schlagwerk: 47.4 %); Einsaetze a 305, b 250
+Gegenproben (jede Pruefung muss anschlagen):
+  Herz-Stem +3 dB (Pruefung 5; nachgerechnet (-21.159, -24.2)) -> schlaegt an
+  Ereignislisten um 10 ms verschoben (Pruefung 3; Ereignisse nicht mehr auf dem Raster) -> schlaegt an
+  b: Saug-Ereignisse 10 ms verschoben (Pruefung 3; Abstand Spitze zum Ereignis -17.8 ms) -> schlaegt an
+  Basis um 0,25 s verschoben (Pruefung 3; Herzschlag-Abweichung [261.7, 251.7, 266.7] ms) -> schlaegt an
+  Stoss-Ton im Am-Block einen Halbton hoeher (Pruefung 4; 5 Abweichungen) -> schlaegt an
+  a gegen sich selbst (Pruefung 6; 100 % gleich) -> schlaegt an
+  Boss-Kick als Stem gegen Boss-Stems (Pruefung 8i; Korrelation 1.0) -> schlaegt an
+  Herz-Stem mit 0,6 x Boss-Kick vermischt (Pruefung 8i; Korrelation 0.7275) -> schlaegt an
+  Boss-Kick als Einzelklang (Pruefung 8ii; Kreuzkorrelation {'boss-kick': (1.0, 0.002)}) -> schlaegt an
+  letzte Sekunde stumm (Pruefung 2; Naht 102.9 dB, Innen p99 12.4 dB) -> schlaegt an
+  Gleichspannungssprung 0,2 am Ende (Pruefung 2; Sprung 0.2206) -> schlaegt an
+GESAMT: alles bestanden
