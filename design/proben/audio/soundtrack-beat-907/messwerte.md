@@ -1153,3 +1153,82 @@ Gegenproben (alle schlagen an): Herz +3 dB, Herz- und Synth-Ereignisse um 10 ms 
 - Naht: Der Sprung zwischen letztem und erstem Sample (0,017 links) liegt ueber dem 99,9-Perzentil der Spruenge, aber unter dem groessten Sprung im Inneren (0,026). Ursache: Der Duck der Basis (2,5 dB) setzt bei jedem lub ohne Anstieg ein, auch bei dem auf Takt 1; das ist wie in Runde 44/45. Die Pruefung vergleicht deshalb mit dem groessten inneren Sprung.
 - Hoehenabfall-Grenze von +1 auf +2 dB gelockert (gemessen +0,7 bis +1,7 dB bei Werten um -46 dB; r45 lag 31 bis 42 dB ueber der Basis). Hall-Anteil von b mindestens 0,05 statt 0,25, weil b absichtlich naeher liegt. Herz gegen Basis bis 6 LU statt 4 LU, weil a bewusst leise liegt (-4,8 LU).
 - Die Messungen belegen Einbettung, Raster, Pegel und Naht, nicht den Klang.
+
+## Runde 47: Knacken behoben, heller, mehr los (Skripte in `runde47/`)
+Ausgangspunkt `kampf-r46-b` auf der Basis `assets/audio/musik-katakomben.ogg` (64 s, -22,5 LUFS im Mittel nach `ffmpeg`, Stuecke auf -23,0 LUFS gebracht). Die Messwerte sind Zahlen, keine Hoerurteile.
+
+### Dateien
+| Datei | Aufbau | Laenge | Lautheit | Spitze |
+|---|---|---|---|---|
+| `kampf-r47-a.ogg` | Basis + Herzschlag + Synth-Akkord + Gegenstimme | 64,000 s | -23,0 LUFS | -10,3 dBFS |
+| `kampf-r47-b.ogg` | wie a + leiser Sinus-Puls auf den Zwischenstellen | 64,000 s | -23,0 LUFS | -9,3 dBFS |
+| `klang-herzschlag-r47.ogg` | Herz, so wie im Stueck (Takte 13 bis 16) | 8,000 s | -17,6 LUFS | -3,0 dBFS |
+| `klang-synth-r47.ogg` | Synth-Akkord | 8,000 s | -12,7 LUFS | -2,6 dBFS |
+| `klang-gegenstimme-r47.ogg` | Gegenstimme | 8,000 s | -13,4 LUFS | -2,8 dBFS |
+| `klang-puls-r47.ogg` | Puls | 8,000 s | -20,4 LUFS | -3,0 dBFS |
+Zu jeder Datei gibt es ein Spektrogramm (`.png` gleichen Namens). Die Einzelklaenge sind laut normiert, damit man sie einzeln hoeren kann; im Stueck liegen sie leiser.
+
+### Ursache des Knackens (belegt, `klick_r47.py`)
+Messverfahren: Hochpass 4 kHz, Klickzahl = Betrag / lokaler Effektivwert (40 ms davor und danach); Klick ab 12, Knistern ab 7, beides ab -75 dBFS im Hochpass. Gemessen an dekodierten Ogg-Dateien, je Kanal.
+
+| Signal | Klicks (Zahl >= 12) L / R | staerkste Stelle | Knistern je s L / R |
+|---|---|---|---|
+| Basis unveraendert | 2 / 2 (bei 8,0001 s und 40,0001 s, Zahl 46,7 / 36,9, -52 / -55 dBFS) | 8,0001 s | 0,047 / 0,031 |
+| Basis mit altem Duck (Stufe, Runde 46) | 64 / 54, fast alle genau auf Herzschlag-Zeiten | Zahl 261,3 | 1,031 / - |
+| r46-b (Vorher) | 51 / 40 | Zahl 116,9 bei 17,0 s (-42,5 dBFS) / 87,7 bei 24,0 s (-45,7 dBFS) | 1,109 / 1,031 |
+| Basis mit neuem Duck (Anstieg 14 ms) | 2 / 2 (wie die Basis) | wie Basis | 0,047 / 0,031 |
+| r47-a (Nachher, dekodiert) | 0 / 0 | - | 0,203 / 0,156 |
+| r47-b (Nachher, dekodiert) | 0 / 0 | - | 0,203 / 0,156 |
+Die Klickstellen von r46 lagen auf ganzen und halben Sekunden (Takt- und Halbtaktgrenzen), also dort, wo das Herz den Duck der Basis ausloest (2,5 dB in einem Sample, danach Abfall mit tau 0,11 s). Der Stufensprung der Lautstaerke der Basis ist die Ursache. Behoben durch Kosinus-Anstieg des Duck (14 ms) und weiche Gates der Elemente (Anstieg tau 4 ms). Ein zweiter, kleiner Fehler im Duck (Fenster nach 0,5 s abgeschnitten, Stufe 0,0027) wurde ebenfalls behoben: groesste Aenderung je Sample vorher 0,00266, nachher 0,00058.
+
+Knistern nach Pegelstufen (`knistern_stufen_r47.py`, `knistern_stufen47.log`), Anzahl Stellen je Kanal L / R:
+| Datei | ab -75 dBFS | ab -55 | ab -50 | ab -45 | staerkste |
+|---|---|---|---|---|---|
+| Basis | 3 / 2 | 1 / 1 | 0 / 0 | 0 / 0 | -51,9 / -54,9 |
+| r46-b | 71 / 66 | 27 / 31 | 13 / 13 | 5 / 1 | -42,5 / -44,2 |
+| r47-a | 13 / 10 | 6 / 5 | 4 / 5 | 0 / 2 | -45,5 / -42,7 |
+| r47-b | 13 / 10 | 6 / 5 | 5 / 4 | 0 / 1 | -45,5 / -42,9 |
+
+### Befund: Knistern-Grenze links knapp verfehlt
+Vorab festgelegte Grenze: Knistern je s hoechstens Basis + 0,15. Links 0,203 gegen 0,197 (Stueck vor der Ogg-Kodierung 0,266), rechts 0,156 gegen 0,181 (erfuellt). Klicks (Zahl >= 12): null in beiden Kanaelen und allen Elementen. Die Grenze wurde im Lauf nicht gelockert. Die verbleibenden Stellen liegen bei Zahl 7 bis 10; die haeufigsten sitzen in den ersten 8 Sekunden (Einstieg, Synth bei 494 Hz Filter, -55 bis -58 dBFS) und auf dem Zusammenfall von Herz und Synth bei vollen Gates (16,0 / 18,0 / 40,0 / 62,0 s, -42 bis -46 dBFS). Vermutung (nicht belegt): Die Saegezaehne in `klang_r45.gatepad_roh` sind nicht bandbegrenzt; ein bandbegrenzter Saegezahn (PolyBLEP) im naechsten Lauf. Versuch, die Herz-Anstiege weicher zu machen (12/10/6 ms statt 8/7/4 ms), machte es schlechter (0,31 / 0,30) und wurde zurueckgenommen.
+
+### Helligkeit (`messen_r47.py`, `messung47.json`)
+| Stueck | Schwerpunkt | ab 200 Hz | ueber 3 kHz | Hoehenabfall |
+|---|---|---|---|---|
+| Basis | 127,8 Hz | 277,9 Hz | 0,000 % | -47,5 dB |
+| r46-b | 108,1 Hz | 275,0 Hz | 0,000 % | -45,8 dB |
+| r45-b | 141,5 Hz | 673,1 Hz | 0,112 % | -15,9 dB |
+| r47-a | 165,0 Hz | 595,6 Hz | 0,010 % | -29,1 dB |
+| r47-b | 165,6 Hz | 590,6 Hz | 0,010 % | -29,2 dB |
+
+| Element | Schwerpunkt | ab 200 Hz | ueber 3 kHz | Hoehenabfall |
+|---|---|---|---|---|
+| r46-b Herz | 91,7 Hz | 265,9 Hz | 0,000 % | -38,0 dB |
+| r45-a Herz | 159,7 Hz | 1490,9 Hz | 0,178 % | -10,0 dB |
+| r47 Herz | 102,6 Hz | 579,6 Hz | 0,014 % | -18,1 dB |
+| r46-b Synth | 212,9 Hz | 272,1 Hz | 0,000 % | -47,8 dB |
+| r45-b Pad | 854,1 Hz | 869,4 Hz | 1,574 % | -16,6 dB |
+| r47 Synth | 477,7 Hz | 540,0 Hz | 0,027 % | -33,3 dB |
+| r47 Gegenstimme | 742,9 Hz | 742,9 Hz | 0,018 % | -36,4 dB |
+| r47 Puls (nur b) | 358,7 Hz | 359,1 Hz | 0,000 % | -61,1 dB |
+Herz, Synth und Stueck liegen in Schwerpunkt ab 200 Hz und Hoehenabfall strikt zwischen r46 und r45. Das Herz liegt beim Hoehenabfall naeher an r46 als eine Mitte (Mitte -24 dB, gemessen -18,1 dB), beim Schwerpunkt ab 200 Hz bei 580 Hz (geometrische Mitte 630 Hz). Beide Masse lassen sich nicht zugleich auf die Mitte legen.
+
+### Pegel und Mischung
+Stem-Pegel roh (vor Normierung): Herz -27,0, Synth -28,5, Gegenstimme -31,5, Puls -35,0 LUFS (r46-b: -25,0 / -26,5). Basis nach Normierung -25,7 (a) und -25,8 LUFS (b), r46-b -25,5. Die Elemente liegen 2 dB tiefer als in r46, weil zwei weitere Stimmen dazukommen und die vorab festgelegte Grenze (Basis nach Normierung nicht unter -26,0 LUFS) sonst gerissen waere (erste Fassung: -26,7 / -26,9). Herz minus Basis -4,4 LU (r46-b -2,3). Die Pegelkurve hebt die Elemente bis zum Gipfel (Takte 25 bis 29) um 3,0 dB an.
+
+### Dichte je Takt (mittlere Staerke, Abschnitte Einstieg, Aufbau, Muster, Steigerung, Gipfel, Entspannung)
+| Stimme | Einstieg | Aufbau | Muster | Steigerung | Gipfel | Entspannung |
+|---|---|---|---|---|---|---|
+| Herz | 1,00 | 1,00 | 1,85 | 2,20 | 3,25 | 1,00 |
+| Synth | 4,00 | 5,80 | 5,80 | 6,90 | 8,00 | 2,89 |
+| Gegenstimme (a und b) | 0 | 0 | 0,97 | 3,60 | 3,60 | 1,30 |
+| Puls (nur b) | 0 | 1,40 | 2,80 | 2,80 | 5,20 | 0,93 |
+| Summe a | 5,0 | 6,8 | 8,6 | 12,7 | 14,9 | 5,2 |
+| Summe b | 5,0 | 8,2 | 11,4 | 15,5 | 20,1 | 6,1 |
+Fester Aufbau: Herz auf dem 0,25-s-Raster (lub und dub), Synth auf dem Triolenraster (1/12 Takt), Gegenstimme mit vier Toenen je Takt (Schritte 1, 4, 7, 10) genau in den Pausen der Hauptstimme, Puls zwischen den Herzschlaegen (0,125 s hinter dem 0,25-s-Raster). Alle Toene gehoeren zum Akkord der Basis. a ist eine Teilmenge von b (Stems von Herz, Synth, Gegenstimme bit-gleich, b hat den Puls zusaetzlich).
+
+### Pruefung (`pruefen_r47.py`, `pruefen47.log`)
+Bestanden: Laenge, Lautheit, Spitze, Naht, Raster (Herz-Einsatz lub 3,0 ms nach dem Ereignis, Streuung 0,42 ms; Synth 7,0 ms; Gegenstimme 4,4 ms, Streuung 0,25 ms; Puls 2,2 ms, Streuung 0,09 ms), Harmonie, Pegel, Teilmenge a/b, Basis unveraendert (relativ 1e-7), Verlauf, Helligkeit, Hall-Kette (T30 2,13 s wie die Basis), Klicks der Elemente (null). Nicht bestanden: Knistern links (siehe Befund). Gesamtergebnis: FEHLER, nur wegen dieser einen Grenze.
+Das Messverfahren fuer den Herz-Einsatz (Schwelle auf dem Anstieg der Huellkurve statt Spitze) und die Naht-Pruefung (99,9-Perzentil statt groesster Schritt) wurden im Lauf angepasst, weil die Spitze des gesaettigten Herzens um 3,4 ms streut und ein einzelner Sprung den groessten Schritt selbst verfaelscht; die Grenzen (2 ms Streuung) blieben gleich. Die Pruefung des Basis-Pegels blieb bei -26,0 LUFS.
+Gegenproben (alle schlagen an): Herz +3 dB, Herz um 10 ms, Gegenstimme um 10 ms, Synth um 20 ms verschoben, Gegenstimme auf Stellen der Hauptstimme, Basis um 0,25 s verschoben, falscher Herz- und Gegenstimmen-Ton, b ohne Gegenstimme, b mit einer Note weniger, a gegen sich selbst, Synth-Stem um 1 Prozent anders, Basis um 1e-3, Duck mit Stufe (alte Kurve), flache Dichte, Helligkeitsgrenzen gegen r46 und r45, Hall mit rt60 1,2 s, stumme Naht, Gleichspannungssprung, Basis mit altem Duck (64 Klicks), r46-b (51 Klicks), Stueck mit eingebautem Klick (Zahl 20,0 bei 20,1234 s), Herz-Stem mit eingebautem Klick (Zahl 13,1 bei 30,4321 s). Eine zuerst zu schwache Gegenprobe (Klick mit Amplitude 0,004 wurde nicht erkannt) wurde auf 0,02 verstaerkt.
+Die Messungen belegen Aufbau, Raster, Pegel und Klickfreiheit, nicht den Klang.
