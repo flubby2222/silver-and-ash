@@ -1,0 +1,17 @@
+basis      kanal 0: Knistern 0.047 je s (3 Stellen), erste 8 s: 1, Fenster {'16': 0, '18': 0, '40': 1, '62': 0}
+basis      kanal 1: Knistern 0.031 je s (2 Stellen), erste 8 s: 0, Fenster {'16': 0, '18': 0, '40': 1, '62': 0}
+basis_duck kanal 0: Knistern 0.047 je s (3 Stellen), erste 8 s: 1, Fenster {'16': 0, '18': 0, '40': 1, '62': 0}
+basis_duck kanal 1: Knistern 0.031 je s (2 Stellen), erste 8 s: 0, Fenster {'16': 0, '18': 0, '40': 1, '62': 0}
+herz       kanal 0: Knistern 0.719 je s (46 Stellen), erste 8 s: 2, Fenster {'16': 1, '18': 1, '40': 1, '62': 1}
+herz       kanal 1: Knistern 0.719 je s (46 Stellen), erste 8 s: 3, Fenster {'16': 0, '18': 1, '40': 1, '62': 1}
+synth      kanal 0: Knistern 0.219 je s (14 Stellen), erste 8 s: 11, Fenster {'16': 0, '18': 0, '40': 0, '62': 0}
+synth      kanal 1: Knistern 0.141 je s (9 Stellen), erste 8 s: 8, Fenster {'16': 0, '18': 0, '40': 1, '62': 0}
+gegen      kanal 0: Knistern 0.000 je s (0 Stellen), erste 8 s: 0, Fenster {'16': 0, '18': 0, '40': 0, '62': 0}
+gegen      kanal 1: Knistern 0.000 je s (0 Stellen), erste 8 s: 0, Fenster {'16': 0, '18': 0, '40': 0, '62': 0}
+mix_roh    kanal 0: Knistern 0.266 je s (17 Stellen), erste 8 s: 9, Fenster {'16': 1, '18': 1, '40': 1, '62': 1}
+mix_roh    kanal 1: Knistern 0.156 je s (10 Stellen), erste 8 s: 7, Fenster {'16': 0, '18': 0, '40': 0, '62': 1}
+stueck     kanal 0: Knistern 0.266 je s (17 Stellen), erste 8 s: 9, Fenster {'16': 1, '18': 1, '40': 1, '62': 1}
+stueck     kanal 1: Knistern 0.156 je s (10 Stellen), erste 8 s: 7, Fenster {'16': 0, '18': 0, '40': 0, '62': 1}
+ogg        kanal 0: Knistern 0.203 je s (13 Stellen), erste 8 s: 7, Fenster {'16': 0, '18': 1, '40': 0, '62': 1}
+ogg        kanal 1: Knistern 0.156 je s (10 Stellen), erste 8 s: 5, Fenster {'16': 1, '18': 0, '40': 0, '62': 1}
+FERTIG

@@ -1,0 +1,330 @@
+{
+ "impuls_basis_kette": {
+  "t20_s": 1.96,
+  "t30_s": 2.13
+ },
+ "basis": {
+  "schwerpunkt_hz": 127.8,
+  "schwerpunkt_ab200_hz": 277.9,
+  "ueber3k_pct": 0.0,
+  "f95_hz": 194.0,
+  "hoehen_db": -47.5,
+  "breite_db": -0.7,
+  "korr_lr": 0.077,
+  "abfall_db_s": 10.5,
+  "rt60_blind_s": 5.74,
+  "strecken": 8
+ },
+ "kampf-r45-a": {
+  "schwerpunkt_hz": 389.3,
+  "schwerpunkt_ab200_hz": 2264.7,
+  "ueber3k_pct": 2.427,
+  "f95_hz": 1055.0,
+  "hoehen_db": -5.4,
+  "breite_db": -3.2,
+  "korr_lr": 0.355,
+  "abfall_db_s": 10.5,
+  "rt60_blind_s": 5.7,
+  "strecken": 5
+ },
+ "kampf-r45-b": {
+  "schwerpunkt_hz": 141.5,
+  "schwerpunkt_ab200_hz": 673.1,
+  "ueber3k_pct": 0.112,
+  "f95_hz": 334.0,
+  "hoehen_db": -15.9,
+  "breite_db": -4.1,
+  "korr_lr": 0.443,
+  "abfall_db_s": 8.5,
+  "rt60_blind_s": 7.06,
+  "strecken": 4
+ },
+ "kampf-r46-a": {
+  "schwerpunkt_hz": 113.6,
+  "schwerpunkt_ab200_hz": 272.7,
+  "ueber3k_pct": 0.0,
+  "f95_hz": 183.0,
+  "hoehen_db": -46.4,
+  "breite_db": -0.9,
+  "korr_lr": 0.105,
+  "abfall_db_s": 10.0,
+  "rt60_blind_s": 6.01,
+  "strecken": 7
+ },
+ "kampf-r46-b": {
+  "schwerpunkt_hz": 108.1,
+  "schwerpunkt_ab200_hz": 275.0,
+  "ueber3k_pct": 0.0,
+  "f95_hz": 183.0,
+  "hoehen_db": -45.8,
+  "breite_db": -1.1,
+  "korr_lr": 0.127,
+  "abfall_db_s": 11.0,
+  "rt60_blind_s": 5.43,
+  "strecken": 6
+ },
+ "r45-a-herz": {
+  "schwerpunkt_hz": 159.7,
+  "schwerpunkt_ab200_hz": 1490.9,
+  "ueber3k_pct": 0.178,
+  "f95_hz": 161.0,
+  "hoehen_db": -10.0,
+  "breite_db": -336.0,
+  "korr_lr": 1.0
+ },
+ "r45-a-dampf": {
+  "schwerpunkt_hz": 7560.2,
+  "schwerpunkt_ab200_hz": 7560.2,
+  "ueber3k_pct": 87.233,
+  "f95_hz": 18368.0,
+  "hoehen_db": 26.3,
+  "breite_db": -10.6,
+  "korr_lr": 0.842
+ },
+ "r45-a-stoss": {
+  "schwerpunkt_hz": 870.7,
+  "schwerpunkt_ab200_hz": 929.6,
+  "ueber3k_pct": 0.869,
+  "f95_hz": 2229.0,
+  "hoehen_db": -17.7,
+  "breite_db": -11.5,
+  "korr_lr": 0.867
+ },
+ "r46-a-herz": {
+  "schwerpunkt_hz": 92.2,
+  "schwerpunkt_ab200_hz": 258.9,
+  "ueber3k_pct": 0.0,
+  "f95_hz": 108.0,
+  "hoehen_db": -37.6,
+  "breite_db": -6.0,
+  "korr_lr": 0.599
+ },
+ "r46-a-synth": {
+  "schwerpunkt_hz": 188.2,
+  "schwerpunkt_ab200_hz": 267.6,
+  "ueber3k_pct": 0.0,
+  "f95_hz": 301.0,
+  "hoehen_db": -49.4,
+  "breite_db": 4.3,
+  "korr_lr": -0.455
+ },
+ "r45-b-saug": {
+  "schwerpunkt_hz": 60.0,
+  "schwerpunkt_ab200_hz": 1419.4,
+  "ueber3k_pct": 0.015,
+  "f95_hz": 65.0,
+  "hoehen_db": -8.0,
+  "breite_db": -339.7,
+  "korr_lr": 1.0
+ },
+ "r45-b-klick": {
+  "schwerpunkt_hz": 2629.9,
+  "schwerpunkt_ab200_hz": 2630.2,
+  "ueber3k_pct": 22.926,
+  "f95_hz": 6751.0,
+  "hoehen_db": 8.2,
+  "breite_db": -11.5,
+  "korr_lr": 0.874
+ },
+ "r45-b-pad": {
+  "schwerpunkt_hz": 854.1,
+  "schwerpunkt_ab200_hz": 869.4,
+  "ueber3k_pct": 1.574,
+  "f95_hz": 2207.0,
+  "hoehen_db": -16.6,
+  "breite_db": 4.4,
+  "korr_lr": -0.469
+ },
+ "r45-b-pad_hoch": {
+  "schwerpunkt_hz": 1677.7,
+  "schwerpunkt_ab200_hz": 1677.7,
+  "ueber3k_pct": 14.146,
+  "f95_hz": 4457.0,
+  "hoehen_db": -4.9,
+  "breite_db": 4.4,
+  "korr_lr": -0.468
+ },
+ "r46-b-herz": {
+  "schwerpunkt_hz": 91.7,
+  "schwerpunkt_ab200_hz": 265.9,
+  "ueber3k_pct": 0.0,
+  "f95_hz": 108.0,
+  "hoehen_db": -38.0,
+  "breite_db": -14.6,
+  "korr_lr": 0.933
+ },
+ "r46-b-synth": {
+  "schwerpunkt_hz": 212.9,
+  "schwerpunkt_ab200_hz": 272.1,
+  "ueber3k_pct": 0.0,
+  "f95_hz": 334.0,
+  "hoehen_db": -47.8,
+  "breite_db": 6.9,
+  "korr_lr": -0.66
+ },
+ "kampf-r47-a": {
+  "schwerpunkt_hz": 165.0,
+  "schwerpunkt_ab200_hz": 595.6,
+  "ueber3k_pct": 0.01,
+  "f95_hz": 581.0,
+  "hoehen_db": -29.1,
+  "breite_db": -1.7,
+  "korr_lr": 0.19,
+  "abfall_db_s": null,
+  "rt60_blind_s": null,
+  "strecken": 0
+ },
+ "r47-a-herz": {
+  "schwerpunkt_hz": 102.6,
+  "schwerpunkt_ab200_hz": 579.6,
+  "ueber3k_pct": 0.014,
+  "f95_hz": 118.0,
+  "hoehen_db": -18.1,
+  "breite_db": -14.8,
+  "korr_lr": 0.936
+ },
+ "r47-a-synth": {
+  "schwerpunkt_hz": 477.7,
+  "schwerpunkt_ab200_hz": 540.0,
+  "ueber3k_pct": 0.027,
+  "f95_hz": 1238.0,
+  "hoehen_db": -33.3,
+  "breite_db": 3.6,
+  "korr_lr": -0.388
+ },
+ "r47-a-gegen": {
+  "schwerpunkt_hz": 742.9,
+  "schwerpunkt_ab200_hz": 742.9,
+  "ueber3k_pct": 0.018,
+  "f95_hz": 1324.0,
+  "hoehen_db": -36.4,
+  "breite_db": 0.1,
+  "korr_lr": -0.013
+ },
+ "kampf-r47-b": {
+  "schwerpunkt_hz": 165.6,
+  "schwerpunkt_ab200_hz": 590.6,
+  "ueber3k_pct": 0.01,
+  "f95_hz": 581.0,
+  "hoehen_db": -29.2,
+  "breite_db": -1.9,
+  "korr_lr": 0.213,
+  "abfall_db_s": 13.2,
+  "rt60_blind_s": 4.53,
+  "strecken": 1
+ },
+ "r47-b-herz": {
+  "schwerpunkt_hz": 102.6,
+  "schwerpunkt_ab200_hz": 579.6,
+  "ueber3k_pct": 0.014,
+  "f95_hz": 118.0,
+  "hoehen_db": -18.1,
+  "breite_db": -14.8,
+  "korr_lr": 0.936
+ },
+ "r47-b-synth": {
+  "schwerpunkt_hz": 477.7,
+  "schwerpunkt_ab200_hz": 540.0,
+  "ueber3k_pct": 0.027,
+  "f95_hz": 1238.0,
+  "hoehen_db": -33.3,
+  "breite_db": 3.6,
+  "korr_lr": -0.388
+ },
+ "r47-b-gegen": {
+  "schwerpunkt_hz": 742.9,
+  "schwerpunkt_ab200_hz": 742.9,
+  "ueber3k_pct": 0.018,
+  "f95_hz": 1324.0,
+  "hoehen_db": -36.4,
+  "breite_db": 0.1,
+  "korr_lr": -0.013
+ },
+ "r47-b-puls": {
+  "schwerpunkt_hz": 358.7,
+  "schwerpunkt_ab200_hz": 359.1,
+  "ueber3k_pct": 0.0,
+  "f95_hz": 398.0,
+  "hoehen_db": -61.1,
+  "breite_db": -13.4,
+  "korr_lr": 0.912
+ },
+ "kampf-r48-a": {
+  "schwerpunkt_hz": 156.8,
+  "schwerpunkt_ab200_hz": 577.1,
+  "ueber3k_pct": 0.01,
+  "f95_hz": 506.0,
+  "hoehen_db": -28.5,
+  "breite_db": -1.7,
+  "korr_lr": 0.194,
+  "abfall_db_s": null,
+  "rt60_blind_s": null,
+  "strecken": 0
+ },
+ "r48-a-herz": {
+  "schwerpunkt_hz": 102.6,
+  "schwerpunkt_ab200_hz": 579.7,
+  "ueber3k_pct": 0.014,
+  "f95_hz": 118.0,
+  "hoehen_db": -18.1,
+  "breite_db": -14.8,
+  "korr_lr": 0.936
+ },
+ "r48-a-synth": {
+  "schwerpunkt_hz": 477.7,
+  "schwerpunkt_ab200_hz": 539.7,
+  "ueber3k_pct": 0.025,
+  "f95_hz": 1238.0,
+  "hoehen_db": -33.7,
+  "breite_db": 3.5,
+  "korr_lr": -0.387
+ },
+ "r48-a-gegen": {
+  "schwerpunkt_hz": 745.4,
+  "schwerpunkt_ab200_hz": 745.4,
+  "ueber3k_pct": 0.02,
+  "f95_hz": 1335.0,
+  "hoehen_db": -35.8,
+  "breite_db": -0.1,
+  "korr_lr": 0.007
+ },
+ "kampf-r48-b": {
+  "schwerpunkt_hz": 156.0,
+  "schwerpunkt_ab200_hz": 570.5,
+  "ueber3k_pct": 0.01,
+  "f95_hz": 495.0,
+  "hoehen_db": -28.5,
+  "breite_db": -1.7,
+  "korr_lr": 0.197,
+  "abfall_db_s": null,
+  "rt60_blind_s": null,
+  "strecken": 0
+ },
+ "r48-b-herz": {
+  "schwerpunkt_hz": 102.6,
+  "schwerpunkt_ab200_hz": 579.7,
+  "ueber3k_pct": 0.014,
+  "f95_hz": 118.0,
+  "hoehen_db": -18.1,
+  "breite_db": -14.8,
+  "korr_lr": 0.936
+ },
+ "r48-b-synth": {
+  "schwerpunkt_hz": 479.0,
+  "schwerpunkt_ab200_hz": 538.8,
+  "ueber3k_pct": 0.025,
+  "f95_hz": 1238.0,
+  "hoehen_db": -33.7,
+  "breite_db": 3.5,
+  "korr_lr": -0.385
+ },
+ "r48-b-gegen": {
+  "schwerpunkt_hz": 739.4,
+  "schwerpunkt_ab200_hz": 739.4,
+  "ueber3k_pct": 0.02,
+  "f95_hz": 1464.0,
+  "hoehen_db": -35.9,
+  "breite_db": -0.1,
+  "korr_lr": 0.013
+ }
+}

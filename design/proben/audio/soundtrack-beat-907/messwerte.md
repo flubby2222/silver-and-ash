@@ -1232,3 +1232,36 @@ Bestanden: Laenge, Lautheit, Spitze, Naht, Raster (Herz-Einsatz lub 3,0 ms nach 
 Das Messverfahren fuer den Herz-Einsatz (Schwelle auf dem Anstieg der Huellkurve statt Spitze) und die Naht-Pruefung (99,9-Perzentil statt groesster Schritt) wurden im Lauf angepasst, weil die Spitze des gesaettigten Herzens um 3,4 ms streut und ein einzelner Sprung den groessten Schritt selbst verfaelscht; die Grenzen (2 ms Streuung) blieben gleich. Die Pruefung des Basis-Pegels blieb bei -26,0 LUFS.
 Gegenproben (alle schlagen an): Herz +3 dB, Herz um 10 ms, Gegenstimme um 10 ms, Synth um 20 ms verschoben, Gegenstimme auf Stellen der Hauptstimme, Basis um 0,25 s verschoben, falscher Herz- und Gegenstimmen-Ton, b ohne Gegenstimme, b mit einer Note weniger, a gegen sich selbst, Synth-Stem um 1 Prozent anders, Basis um 1e-3, Duck mit Stufe (alte Kurve), flache Dichte, Helligkeitsgrenzen gegen r46 und r45, Hall mit rt60 1,2 s, stumme Naht, Gleichspannungssprung, Basis mit altem Duck (64 Klicks), r46-b (51 Klicks), Stueck mit eingebautem Klick (Zahl 20,0 bei 20,1234 s), Herz-Stem mit eingebautem Klick (Zahl 13,1 bei 30,4321 s). Eine zuerst zu schwache Gegenprobe (Klick mit Amplitude 0,004 wurde nicht erkannt) wurde auf 0,02 verstaerkt.
 Die Messungen belegen Aufbau, Raster, Pegel und Klickfreiheit, nicht den Klang.
+
+## Runde 48: Knistern an der Quelle behoben, Gegenstimme lichter (Skripte in `runde48/`)
+Dateien: `runde48/kampf-r48-a.ogg`, `runde48/kampf-r48-b.ogg` (je 64,000 s, -23,00 LUFS, Spitze a -10,00 / b -9,80 dBFS, Stereo, nahtlos), Spektrogramme `kampf-r48-a.png`, `kampf-r48-b.png`. Keine Einzelklaenge: Herz, Synth und Gegenstimme sind im Timbre unveraendert (Schwerpunkt ab 200 Hz Herz 579,7 Hz, Synth 539,7 Hz, Gegenstimme 745,4 Hz; r47: 579,6 / 540,0 / 742,9 Hz). Basis `musik-katakomben.ogg` unveraendert (Pruefung 7: relative Abweichung 9,6e-08).
+
+### Ursache des Knisterns (Messung, nicht Hoerprobe)
+Jedes Element wird einzeln gerendert, in den Hall gesetzt und durch die PS1-Kette geschickt (Ganzzahl 16 Bit, WAV, Wandlung auf 22,05 kHz, ADPCM, Wiedergabe). Der Synth-Stem erreichte vor der Kette die Spitze 1,54 bis 1,69 (Vollaussteuerung 1,0); das Wandeln in 16 Bit schnitt die Spitzen hart ab. Gemessen mit `runde48/diag_quelle_r48.py` an einem Ausschnitt des Synth-Elements: bis zur Stufe Ganzzahl 16 Bit 0 Knistern-Stellen, ab der Wandlung 10 (L) und 8 (R) Stellen in 9 s, nach ADPCM 9 / 8; `test_synth_r48.py` zeigt es im 10-s-Test (ohne Vorverstaerkung 10 / 7 Stellen, mit Vorverstaerkung auf Spitze 0,5 genau 0 / 0). Verworfene Annahmen (gemessen, ohne Wirkung): Aliasing der Abtastratenwandlung (soxr statt swr aenderte nichts), Gauss-Interpolation der Wiedergabe, Saegezahn-Aliasing (bandbegrenzte Tabellen).
+Behebung an der Quelle (`bauen_r48.py`): jedes Element wird vor der Kette auf Spitze 0,5 gebracht; der Stem-Gewinn aus der Lautheit gleicht aus. Kein Tiefpass ueber der Summe. Spitze am Kette-Eingang (Pruefung 11): Herz 0,500, Synth 0,500, Synth b 0,4999, Gegenstimme 0,499; im r47 Synth 1,54.
+
+### Vorher/Nachher (Knistern je Sekunde, Klickzahl >= 7, 4-kHz-Hochpass, dekodierte Ogg; Grenze L 0,197, R 0,181)
+| Signal | r47-a (vorher) L / R | r48-a L / R | r48-b L / R |
+|---|---|---|---|
+| Basis (Datei) | 0,047 / 0,031 | 0,047 / 0,031 | 0,047 / 0,031 |
+| Synth-Stem | 0,219 / 0,141 | 0,031 / 0,000 | 0,031 / 0,000 |
+| Herz-Stem (Metrikartefakt, duenner Stem) | 0,719 / 0,719 | 0,609 / 0,656 | 0,609 / 0,656 |
+| Summe vor Ogg | 0,266 / 0,156 | 0,094 / 0,094 | 0,109 / 0,094 |
+| Ogg dekodiert | 0,203 / 0,156 | 0,141 / 0,156 | 0,094 / 0,141 |
+Klickstellen (Klickzahl >= 12) in der dekodierten Ogg: 0 / 0 in a und b. Knistern in der dekodierten Ogg unter der unveraenderten Grenze in beiden Varianten und beiden Kanaelen. Hinweis: Der Herz-Stem allein zeigt hohe Werte, weil sein lokaler Hoehenboden zwischen den Schlaegen leer ist; in der Summe mit der Basis (Boden vorhanden) liegt er niedrig.
+
+### Dichte je Takt (Summe der mittleren Staerke, Abschnitte Einstieg, Aufbau, Muster, Steigerung, Gipfel, Entspannung)
+| Fassung | Einstieg | Aufbau | Muster | Steigerung | Gipfel | Entspannung |
+|---|---|---|---|---|---|---|
+| r46-b (zu wenig los) | 5,00 | 6,80 | 7,65 | 7,65 | 11,25 | 3,89 |
+| r47-a (bisschen zu viel) | 5,00 | 6,80 | 8,62 | 12,70 | 14,85 | 5,19 |
+| r48-a | 5,00 | 6,80 | 8,14 | 11,48 | 14,05 | 4,56 |
+| r48-b | 5,00 | 6,80 | 8,14 | 9,95 | 14,05 | 4,56 |
+Gegenstimme je Takt (a): ab Takt 14 statt 8, 2 Toene (Takt 14-19), 3 Toene (20-28), 1 Ton (29-30), danach keine; b wie a, aber nur 2 Toene bis Takt 23 und gleichmaessiges Gate des Synth in Takt 20-23 (Steigerung dort flacher). Ereignisse Gegenstimme: a 41, b 37 (r47 hatte 4 Toene je Takt in Takt 8-30).
+
+### Pruefung (`pruefen_r48.py`, `pruefen48.log`): zwei Pruefungen FEHLER
+Bestanden fuer a und b: Laenge, Lautheit, Spitze, Naht, Raster, Harmonie, Basis unveraendert, Helligkeit (strikt zwischen r46 und r45), Klicks (Elemente, Stueck, dekodierte Ogg), Kette ohne Begrenzen, Dichte-Vergleich r46-b <= r48 <= r47-a. Alle Gegenproben schlagen an (auch r47-a dekodiert reisst die Knistern-Regel in Kanal L: 0,203 > 0,197).
+FEHLER (nicht gelockert, Gesamtergebnis FEHLER):
+- Pruefung 5, a und b: die Gegenstimme ist nachgerechnet -31,96 (a) / -32,16 (b) LUFS statt -31,5 (Toleranz 0,10). Absicht: Die Gegenstimme behaelt den Gewinn der vollen r47-Fassung, jeder Ton bleibt gleich laut, nur ist sie seltener und damit in der Gesamtlautheit leiser. Die Regel erwartet gleiche Gesamtlautheit.
+- Pruefung 8, nur b: Steigerung / Muster = 1,22 statt >= 1,3 (r47-Regel). Absicht: b ist in der Steigerung flacher.
+Die Messungen belegen Aufbau, Raster, Pegel und Klickfreiheit, nicht den Klang.
