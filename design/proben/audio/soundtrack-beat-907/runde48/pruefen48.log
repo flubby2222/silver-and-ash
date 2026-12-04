@@ -1,0 +1,54 @@
+Basis: musik-katakomben.ogg, 64.000 s, -22.50 LUFS; Hall-Kette der Basis (Impulsantwort): T30 2.13 s
+Klick-Messung: 32 Kanaele ...
+1 [a] Datei: 64.000 s, -23.00 LUFS, Spitze -10.00 dBFS -> OK
+2 [a] Naht: OK; Sprung L/R 0.00202 <= 0.01298 / 0.00192 <= 0.01300, Huellkurve 8.04 dB (Innen p99 9.78 dB)
+3 [a] Raster: OK; {"herz_lub": [3.0, 0.42], "herz_dub": [4.8, 1.35], "synth_einsatz": [33, 7.0, 0.97], "gegen_einsatz": [41, 4.4, 0.19], "gegen_in_pausen_der_hauptstimme": true, "herz_basis": [21.998, 45.998, 57.983], "herz_abw_ms": [2.3, 2.3, 17.2], "chord_ok": true, "laenge_ok": true, "ereignisse": [134, 226, 41, 0]}
+4 [a] Harmonie: OK; 61 Toene, Abweichungen []
+5 [a] Pegel: FEHLER; Stem-LUFS nachgerechnet (roh, Soll) {'herz': (-26.959, -27.0), 'synth': (-28.459, -28.5), 'gegen': (-31.959, -31.5)}; Basis nach Normierung -25.61 LUFS; Herz minus Basis -4.30 LU
+7 [a] Basis unveraendert, Duck mit Anstieg: OK; relativ 9.6e-08, staerkster Duck -2.16 dB, groesste Aenderung je Sample 0.00058
+8 [a] Verlauf: OK; Staerke je Takt und Abschnitt {'herz': [1.0, 1.0, 1.85, 2.2, 3.25, 1.0], 'synth': [4.0, 5.8, 5.8, 6.9, 8.0, 2.89], 'gegen': [0.0, 0.0, 0.49, 2.38, 2.8, 0.67], 'puls': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'summe': [5.0, 6.8, 8.14, 11.48, 14.05, 4.56]}; Pegelkurve 0.0052 dB je 10 ms
+9 [a] Helligkeit: OK; zwischen r46 und r45 {'herz': True, 'synth': True, 'stueck': True}; Hall-Anteil {'herz': 0.077, 'synth': 0.106, 'gegen': 0.093}; T30 Element-Kette 2.13 s (Basis 2.13 s)
+10 [a] Klicks Elemente: OK; [{'klicks': 0, 'max_zahl': 9.01, 'knistern_je_s': 0.609, 'erste': []}, {'klicks': 0, 'max_zahl': 9.07, 'knistern_je_s': 0.656, 'erste': []}, {'klicks': 0, 'max_zahl': 7.49, 'knistern_je_s': 0.031, 'erste': []}, {'klicks': 0, 'max_zahl': 6.45, 'knistern_je_s': 0.0, 'erste': []}, {'klicks': 0, 'max_zahl': 4.68, 'knistern_je_s': 0.0, 'erste': []}, {'klicks': 0, 'max_zahl': 5.41, 'knistern_je_s': 0.0, 'erste': []}]
+10 [a] Klicks Stueck vor Ogg: OK; [{'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 46.7, 'knistern_je_s': 0.094, 'knistern_basis': 0.047, 'erste_fremde': [], 'ok': True}, {'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 36.9, 'knistern_je_s': 0.094, 'knistern_basis': 0.031, 'erste_fremde': [], 'ok': True}]
+10 [a] Klicks dekodierte Ogg: OK; [{'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 46.7, 'knistern_je_s': 0.141, 'knistern_basis': 0.047, 'erste_fremde': [], 'ok': True}, {'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 36.9, 'knistern_je_s': 0.156, 'knistern_basis': 0.031, 'erste_fremde': [], 'ok': True}]
+11 [a] Kette ohne Begrenzen (Spitze am Eingang je Stem <= 0,5): OK; {'herz': 0.5, 'synth': 0.5, 'synth_b': 0.4999, 'gegen_voll': 0.4999, 'gegen_a': 0.4994, 'gegen_b': 0.4993}
+1 [b] Datei: 64.000 s, -23.00 LUFS, Spitze -9.80 dBFS -> OK
+2 [b] Naht: OK; Sprung L/R 0.00187 <= 0.01287 / 0.00234 <= 0.01284, Huellkurve 8.04 dB (Innen p99 9.92 dB)
+3 [b] Raster: OK; {"herz_lub": [3.0, 0.42], "herz_dub": [4.8, 1.35], "synth_einsatz": [17, 7.1, 0.94], "gegen_einsatz": [37, 4.4, 0.2], "gegen_in_pausen_der_hauptstimme": true, "herz_basis": [21.998, 45.998, 57.983], "herz_abw_ms": [2.3, 2.3, 17.2], "chord_ok": true, "laenge_ok": true, "ereignisse": [134, 226, 37, 0]}
+4 [b] Harmonie: OK; 57 Toene, Abweichungen []
+5 [b] Pegel: FEHLER; Stem-LUFS nachgerechnet (roh, Soll) {'herz': (-26.959, -27.0), 'synth': (-28.459, -28.5), 'gegen': (-32.159, -31.5)}; Basis nach Normierung -25.58 LUFS; Herz minus Basis -4.30 LU
+7 [b] Basis unveraendert, Duck mit Anstieg: OK; relativ 9.6e-08, staerkster Duck -2.16 dB, groesste Aenderung je Sample 0.00058
+8 [b] Verlauf: FEHLER; Staerke je Takt und Abschnitt {'herz': [1.0, 1.0, 1.85, 2.2, 3.25, 1.0], 'synth': [4.0, 5.8, 5.8, 5.8, 8.0, 2.89], 'gegen': [0.0, 0.0, 0.49, 1.95, 2.8, 0.67], 'puls': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'summe': [5.0, 6.8, 8.14, 9.95, 14.05, 4.56]}; Pegelkurve 0.0052 dB je 10 ms
+9 [b] Helligkeit: OK; zwischen r46 und r45 {'herz': True, 'synth': True, 'stueck': True}; Hall-Anteil {'herz': 0.077, 'synth': 0.107, 'gegen': 0.094}; T30 Element-Kette 2.13 s (Basis 2.13 s)
+10 [b] Klicks Elemente: OK; [{'klicks': 0, 'max_zahl': 9.01, 'knistern_je_s': 0.609, 'erste': []}, {'klicks': 0, 'max_zahl': 9.07, 'knistern_je_s': 0.656, 'erste': []}, {'klicks': 0, 'max_zahl': 7.38, 'knistern_je_s': 0.031, 'erste': []}, {'klicks': 0, 'max_zahl': 6.25, 'knistern_je_s': 0.0, 'erste': []}, {'klicks': 0, 'max_zahl': 4.67, 'knistern_je_s': 0.0, 'erste': []}, {'klicks': 0, 'max_zahl': 5.1, 'knistern_je_s': 0.0, 'erste': []}]
+10 [b] Klicks Stueck vor Ogg: OK; [{'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 46.7, 'knistern_je_s': 0.109, 'knistern_basis': 0.047, 'erste_fremde': [], 'ok': True}, {'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 36.9, 'knistern_je_s': 0.094, 'knistern_basis': 0.031, 'erste_fremde': [], 'ok': True}]
+10 [b] Klicks dekodierte Ogg: OK; [{'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 46.7, 'knistern_je_s': 0.094, 'knistern_basis': 0.047, 'erste_fremde': [], 'ok': True}, {'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 36.9, 'knistern_je_s': 0.141, 'knistern_basis': 0.031, 'erste_fremde': [], 'ok': True}]
+11 [b] Kette ohne Begrenzen (Spitze am Eingang je Stem <= 0,5): OK; {'herz': 0.5, 'synth': 0.5, 'synth_b': 0.4999, 'gegen_voll': 0.4999, 'gegen_a': 0.4994, 'gegen_b': 0.4993}
+6' Dichte (Summe der mittleren Staerke je Takt, Abschnitte Einstieg/Aufbau/Muster/Steigerung/Gipfel/Entspannung): OK; {"r46_b": [5.0, 6.8, 7.65, 7.65, 11.25, 3.89], "r47_a": [5.0, 6.8, 8.62, 12.7, 14.85, 5.19], "r48_a": [5.0, 6.8, 8.14, 11.48, 14.05, 4.56], "r48_b": [5.0, 6.8, 8.14, 9.95, 14.05, 4.56]}
+   je Element a: {"herz": [1.0, 1.0, 1.85, 2.2, 3.25, 1.0], "synth": [4.0, 5.8, 5.8, 6.9, 8.0, 2.89], "gegen": [0.0, 0.0, 0.49, 2.38, 2.8, 0.67], "puls": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "summe": [5.0, 6.8, 8.14, 11.48, 14.05, 4.56]}
+   je Element b: {"herz": [1.0, 1.0, 1.85, 2.2, 3.25, 1.0], "synth": [4.0, 5.8, 5.8, 5.8, 8.0, 2.89], "gegen": [0.0, 0.0, 0.49, 1.95, 2.8, 0.67], "puls": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "summe": [5.0, 6.8, 8.14, 9.95, 14.05, 4.56]}
+Gegenproben (jede Pruefung muss anschlagen):
+  Herz-Stem +3 dB (5; nachgerechnet (-23.959, -27.0)) -> schlaegt an
+  Herz-Ereignisse um 10 ms verschoben (3; Spitze lub (-7.0, 0.42), dub (-5.6, 1.31) ms) -> schlaegt an
+  Gegenstimme auf die Stellen der Hauptstimme gelegt (3; in Pausen: False) -> schlaegt an
+  Basis um 0,25 s verschoben (3; Abweichung [261.7, 251.7, 266.7] ms) -> schlaegt an
+  Herz-Ton im C/E-Block einen Halbton hoeher (4; 1 Abweichungen) -> schlaegt an
+  Gegenstimme einen Halbton hoeher (4; 5 Abweichungen) -> schlaegt an
+  Basis um 1e-3 veraendert (7; relativ 1.0e+01) -> schlaegt an
+  Duck mit Stufe (alte Kurve aus Runde 46) (7; groesste Aenderung je Sample 0.2501) -> schlaegt an
+  flache Dichte (8; {'herz': [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], 'synth': [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], 'gegen': [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], 'puls': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'summe': [3.0, 3.0, 3.0, 3.0, 3.0, 3.0]}) -> schlaegt an
+  a gleich r47-a (6'; Steigerung 12.7, Gipfel 14.85) -> schlaegt an
+  r46-b-herz gegen 'strikt zwischen r46 und r45' (9) -> schlaegt an
+  r45-a-herz gegen 'strikt zwischen r46 und r45' (9) -> schlaegt an
+  r46-b-synth gegen 'strikt zwischen r46 und r45' (9) -> schlaegt an
+  r45-b-pad gegen 'strikt zwischen r46 und r45' (9) -> schlaegt an
+  Hall-Kette mit rt60 1,2 s statt 2,8 s (9; T30 0.87 s gegen 2.13 s) -> schlaegt an
+  letzte Sekunde stumm (2; Naht 99.8 dB, Innen p99 10.0 dB) -> schlaegt an
+  Gleichspannungssprung 0,2 am Ende (2; Sprung 0.1980) -> schlaegt an
+  Basis mit altem Duck (Stufe) (10; Kanal 0: {'klicks': 64, 'fremde_klicks': 62, 'max_zahl': 261.3, 'max_zahl_basis': 46.7, 'knistern_je_s': 1.031, 'knistern_basis': 0.047, 'erste_fremde': [(0.0, 105.9, -45.9), (2.0, 17.9, -59.9), (4.0, 28.8, -56.1), (6.0, 108.9, -47.7)]}) -> schlaegt an
+  Stueck der Runde 46 (b, dekodiert) (10; Kanal 0: {'klicks': 51, 'fremde_klicks': 49, 'max_zahl': 116.9, 'max_zahl_basis': 46.7, 'knistern_je_s': 1.109, 'knistern_basis': 0.047, 'erste_fremde': [(0.0, 94.3, -45.5), (4.0, 15.9, -60.3), (6.0, 42.1, -53.7), (12.0, 17.1, -61.7)]}) -> schlaegt an
+  VORHER: Stueck der Runde 47 (a, dekodiert) (10; Kanal 0: {'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 46.7, 'knistern_je_s': 0.203, 'knistern_basis': 0.047}; Kanal 1: {'klicks': 0, 'fremde_klicks': 0, 'max_zahl': 0.0, 'max_zahl_basis': 36.9, 'knistern_je_s': 0.156, 'knistern_basis': 0.031}) -> schlaegt an
+  Stueck mit eingebautem Klick (0,7 ms, Amplitude 0,02 bei 20,1234 s) (10; fremde Klicks 1 / 1) -> schlaegt an
+  Herz-Stem mit eingebautem Klick (10; {'klicks': 1, 'max_zahl': 12.93, 'knistern_je_s': 0.625, 'erste': [(30.4321, 12.9, -59.7)]}) -> schlaegt an
+  r47-Synth ohne Vorverstaerkung (Spitze roh 1,54 am Eingang der Kette) (11; {'herz': 0.5, 'synth': 1.5368, 'synth_b': 0.4999, 'gegen_voll': 0.4999, 'gegen_a': 0.4994, 'gegen_b': 0.4993}) -> schlaegt an
+GESAMT: FEHLER
