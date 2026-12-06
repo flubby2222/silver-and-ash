@@ -1,4 +1,4 @@
-﻿"""Szene, Nebel, Himmel, Bilder und glb-Export fuer das Key-Art-Schloss (Issue #939).
+"""Szene, Nebel, Himmel, Bilder und glb-Export fuer das Key-Art-Schloss (Issue #939).
 
 Aufruf (Blender 5.3):
   blender --background --python schloss_render.py -- <a|b> <modus> [aufloesung_breite]
@@ -32,9 +32,10 @@ VAR = args[0] if args else "a"
 MODUS = args[1] if len(args) > 1 else "test"
 BREITE = int(args[2]) if len(args) > 2 else 960
 R4 = VAR == "e"                                             # Runde 4: wie d, aber hoehere Tuerme, lesbare Bruecken, Luft
-R3 = VAR in ("d", "e")                                      # Runde 3/4: gestaffelt, Himmelskugel, Huegel, Wald nach Dichte
-R2 = VAR in ("c", "d", "e")                                 # Runde 2/3/4: glatter Himmel, anderer Mond
-BASIS = os.path.join(HIER, "runde-4" if R4 else "runde-3" if R3 else "runde-2") if R2 else HIER
+R5 = VAR == "f"                                             # Runde 5: Mix aus d und e, Masse nimmt nach oben ab
+R3 = VAR in ("d", "e", "f")                                    # Runde 3/4: gestaffelt, Himmelskugel, Huegel, Wald nach Dichte
+R2 = VAR in ("c", "d", "e", "f")                               # Runde 2/3/4: glatter Himmel, anderer Mond
+BASIS = os.path.join(HIER, "runde-5" if R5 else "runde-4" if R4 else "runde-3" if R3 else "runde-2") if R2 else HIER
 MODELLE = os.path.join(BASIS, "modelle")
 BILDER = os.path.join(BASIS, "bilder")
 TEXTUREN = os.path.join(BASIS, "texturen")
@@ -42,9 +43,11 @@ if R2:
     import schloss_runde2 as sr2                            # noqa: E402
     import schloss_runde3 as sr3                            # noqa: E402
     sb.TEX_M["fels"] = 64.0                                 # grobere Felstextur gegen Moire
-    if R4:
+    if R5:
+        import schloss_runde5 as sr5                        # noqa: E402
+    if R4 or R5:
         import schloss_runde4 as sr4                        # noqa: E402
-        sb.FELS_WARP = True                                 # Felstextur verzerrt, damit sich die Kacheln nicht wiederholen
+        sb.FELS_WARP = "rauschen" if R5 else True                               # Felstextur verzerrt, damit sich die Kacheln nicht wiederholen
     MOND = (-12.0, 1000.0, 170.0)
     MOND_R = 270.0
 
@@ -348,11 +351,11 @@ def wald3(b, kamera_y, g, seed=4):
     for x in np.arange(-880, 880, step):
         for y in np.arange(kamera_y - 230, 760, step):
             px, py = x + rr.uniform(-6.5, 6.5), y + rr.uniform(-6.5, 6.5)
-            if float(g.z(px, py)) > TAL + 1.2 or math.hypot(px - 4, py - kamera_y) < 200:
+            if float(g.z(px, py)) > TAL + 1.2 or math.hypot(px - 4, py - kamera_y) < (135 if R5 else 200):
                 continue
             dc = math.hypot(px - 5, py - 60)
             clump = float(sb._noise(np.array(px), np.array(py), 51, ((0.012, 1.0), (0.03, 0.6))))
-            dens = (1.05 if R4 else 0.75) + 0.9 * clump + 0.8 * math.exp(-max(dc - 120, 0) / 140.0)
+            dens = (1.3 if R5 else 1.05 if R4 else 0.75) + 0.9 * clump + 0.8 * math.exp(-max(dc - 120, 0) / 140.0)
             if rr.random() > dens:
                 continue
             z = float(welt_hoehe(np.array(px), np.array(py), kamera_y))
@@ -613,7 +616,7 @@ def bauen():
     lr = random.Random(5)
     g = sr3.GelaendeD() if R3 else sr2.GelaendeC() if R2 else se.gelaende(VAR)
     b = sb.Bau()
-    (sr4.entwurf_e if R4 else sr3.entwurf_d if R3 else sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
+    (sr5.entwurf_f if R5 else sr4.entwurf_e if R4 else sr3.entwurf_d if R3 else sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
     schloss_dreiecke = b.tris()
     fb = sb.Bau()
     if R3:
@@ -651,7 +654,7 @@ def main_silhouette(obs, kam_y, ziel, lens, hoehe):
     render(cam, pf, BREITE, hoehe, samples=16)
     sv = nachbild(laden(pf))
     speichern(sv, pf)
-    speichern(verkleinern(ausschnitt(sv, 462 / 174, 0.5, 0.45, 1.0), 462, 174),
+    speichern(verkleinern(ausschnitt(sv, 462 / 174, 0.5, 0.34 if R5 else 0.45, 1.0), 462, 174),
               os.path.join(BILDER, f"{VAR}_silhouette_kapsel_462x174.png"))
 
 
@@ -689,7 +692,7 @@ def main():
     licht(obs)
     sc = bpy.context.scene
 
-    ziel = (-2.0, 50.0, 92.0) if R4 else (-2.0, 50.0, 78.0) if R3 else (-2.0, 20.0, 70.0) if R2 else (-2.0, 20.0, 34.0)
+    ziel = (-2.0, 50.0, 92.0) if (R4 or R5) else (-2.0, 50.0, 78.0) if R3 else (-2.0, 20.0, 70.0) if R2 else (-2.0, 20.0, 34.0)
     LENS = 34.0 if R2 else 52.0
     tx = 14.0 if VAR == "a" else -14.0
     held = kamera("held", (4.0, kam_y, 52.0), ziel, LENS, 1, 1)
@@ -729,7 +732,7 @@ def main():
         bild_von("ferne", (4.0, kam_y, 52.0), ziel, 26.0)
 
     # Kapsel 462 x 174 aus dem hochaufgeloesten Held
-    cap = verkleinern(ausschnitt(a, 462 / 174, 0.5, 0.45 if R2 else 0.40, 1.0), 462, 174)
+    cap = verkleinern(ausschnitt(a, 462 / 174, 0.5, 0.34 if R5 else 0.45 if R2 else 0.40, 1.0), 462, 174)
     speichern(cap, os.path.join(BILDER, f"{VAR}_kapsel_462x174.png"))
 
     if R2:

@@ -460,10 +460,28 @@ def felsen(b, g, x0=-160, x1=160, y0=-170, y1=120, step=4.5, seed=11):
                 _fels_face(b, [Vector(p[k]) for k in t])
 
 
+def _wert(x, y, seed):
+    """Glattes Wertrauschen (0..1) auf einem ganzzahligen Gitter, deterministisch."""
+    def h(i, j):
+        v = math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453
+        return v - math.floor(v)
+    i, j = math.floor(x), math.floor(y)
+    fx, fy = x - i, y - j
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b_ = h(i, j) * (1 - fx) + h(i + 1, j) * fx, h(i, j + 1) * (1 - fx) + h(i + 1, j + 1) * fx
+    return a * (1 - fy) + b_ * fy
+
+
 def _fels_face(b, pts):
     n = (pts[1] - pts[0]).cross(pts[2] - pts[0])
     if n.z < 0:
         pts = [pts[0], pts[2], pts[1]]
+    if FELS_WARP == "rauschen":
+        s = TEX_M["fels"]
+        uv = [(p.x / s + 0.75 * (_wert(p.x / 38.0, p.y / 38.0, 1) - 0.5),
+               p.y / s + 0.75 * (_wert(p.x / 38.0, p.y / 38.0, 2) - 0.5)) for p in pts]
+        b.face("fels", pts, uv=uv)
+        return
     if FELS_WARP:
         s = TEX_M["fels"]
         uv = [(p.x / s + 0.35 * math.sin(p.y / 29.0) + 0.2 * math.sin((p.x + p.y) / 17.0),
