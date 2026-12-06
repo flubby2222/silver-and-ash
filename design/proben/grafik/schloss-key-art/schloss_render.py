@@ -1,4 +1,4 @@
-"""Szene, Nebel, Himmel, Bilder und glb-Export fuer das Key-Art-Schloss (Issue #939).
+﻿"""Szene, Nebel, Himmel, Bilder und glb-Export fuer das Key-Art-Schloss (Issue #939).
 
 Aufruf (Blender 5.3):
   blender --background --python schloss_render.py -- <a|b> <modus> [aufloesung_breite]
@@ -31,13 +31,15 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 VAR = args[0] if args else "a"
 MODUS = args[1] if len(args) > 1 else "test"
 BREITE = int(args[2]) if len(args) > 2 else 960
-R2 = VAR == "c"                                             # Runde 2: Ordner runde-2/, glatter Himmel, anderer Mond
-BASIS = os.path.join(HIER, "runde-2") if R2 else HIER
+R3 = VAR == "d"                                             # Runde 3: gestaffelt, Himmelskugel, Huegel, Wald nach Dichte
+R2 = VAR in ("c", "d")                                      # Runde 2/3: glatter Himmel, anderer Mond
+BASIS = os.path.join(HIER, "runde-3" if R3 else "runde-2") if R2 else HIER
 MODELLE = os.path.join(BASIS, "modelle")
 BILDER = os.path.join(BASIS, "bilder")
 TEXTUREN = os.path.join(BASIS, "texturen")
 if R2:
     import schloss_runde2 as sr2                            # noqa: E402
+    import schloss_runde3 as sr3                            # noqa: E402
     sb.TEX_M["fels"] = 64.0                                 # grobere Felstextur gegen Moire
     MOND = (-12.0, 1000.0, 170.0)
     MOND_R = 270.0
@@ -135,6 +137,130 @@ def himmel_glatt(w, h, mond_px):
     return np.clip(sky * (1 - alpha) + disc * alpha, 0, 255).astype(np.uint8)
 
 
+KAM0 = Vector((4.0, -540.0, 52.0))                          # Bezugspunkt der Himmelskugel (Standpunkt des Jaegers)
+
+
+def _richtungen(w, h):
+    u = (np.arange(w, dtype=np.float32) + 0.5) / w
+    v = 1.0 - (np.arange(h, dtype=np.float32) + 0.5) / h
+    lon = (u * 2 * np.pi)[None, :] + np.zeros((h, 1), np.float32)
+    lat = ((v - 0.5) * np.pi)[:, None] + np.zeros((1, w), np.float32)
+    return (np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)), lon, lat
+
+
+def himmel_kugel_bild(w, h, md, mrad):
+    """Himmel als Kugelbild (Laenge/Breite), ohne Punktraster: Verlauf nach Hoehe, Halo um den Mond, weiche Wolkenbaender."""
+    rr = np.random.default_rng(5)
+    (dx, dy, dz), lon, lat = _richtungen(w, h)
+    ang = np.arccos(np.clip(dx * md.x + dy * md.y + dz * md.z, -1, 1))
+    el = np.degrees(lat)
+    t = np.clip(el / 38.0, 0, 1)
+    ramp = (1 - t) ** 1.6
+    xx = lon / (2 * np.pi) * 4096 / 2.6
+    yy = (1 - (lat / np.pi + 0.5)) * 2048 * 2.6
+    cloud = np.zeros((h, w), np.float32)
+    for f, a in ((0.006, 1.0), (0.0155, 0.55), (0.035, 0.3)):
+        px, py = rr.random(2) * 9
+        cloud += a * np.sin(xx * f * 0.7 + py + 2.2 * np.sin(yy * f * 3.1 + px)) * np.sin(yy * f * 5.0 + px)
+    cloud = cloud * 0.4
+    halo = np.exp(-np.clip(ang - mrad, 0, None) / (mrad * 0.9))
+    sv = np.clip(ramp * 3.0 + halo * 1.1 + cloud * 0.5, 0, 7)
+    pal = np.array([(10, 6, 14)] + sb.PAL_VIOLETT[:2] + sb.PAL_BLUT[1:6], np.float32)
+    idx = np.arange(len(pal))
+    return np.stack([np.interp(sv, idx, pal[:, c]) for c in range(3)], axis=-1).clip(0, 255).astype(np.uint8)
+
+
+def mond_bild(w, h):
+    """Mondtextur als Kugelbild: Krater und Maria, die zur Kamera (Richtung -y) zeigen."""
+    rr = np.random.default_rng(7)
+    (dx, dy, dz), lon, lat = _richtungen(w, h)
+    cr = np.zeros((h, w), np.float32)
+
+    def richtung(a, b):
+        lo, la = 3 * np.pi / 2 + a, b
+        return np.array([math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la)], np.float32)
+    for _ in range(14):
+        c = richtung(*rr.uniform(-0.95, 0.95, 2))
+        rad = rr.uniform(0.04, 0.12)
+        a = np.arccos(np.clip(dx * c[0] + dy * c[1] + dz * c[2], -1, 1))
+        cr += np.where(a < rad, -0.9 * (1 - a / rad), 0)
+    for _ in range(5):
+        c = richtung(*rr.uniform(-0.7, 0.7, 2))
+        rad = rr.uniform(0.18, 0.34)
+        a = np.arccos(np.clip(dx * c[0] + dy * c[1] + dz * c[2], -1, 1))
+        cr += -1.0 * np.clip(1 - a / rad, 0, 1) * 1.6
+    mi = np.clip(5.5 + cr, 0, 6)
+    pb = np.array(sb.PAL_BLUT, np.float32)
+    return np.stack([np.interp(mi, np.arange(len(pb)), pb[:, c]) for c in range(3)], axis=-1).clip(0, 255).astype(np.uint8)
+
+
+def _kugel(name, r, mitte, img, nlon=96, nlat=48, mond=False):
+    import bmesh
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+
+    def pt(i, j):
+        lo, la = 2 * math.pi * i / nlon, math.pi * (j / nlat - 0.5)
+        return Vector((math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la))) * r + Vector(mitte)
+    for j in range(nlat):
+        for i in range(nlon):
+            vs = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)]
+            uvs = [(i / nlon, j / nlat), ((i + 1) / nlon, j / nlat), ((i + 1) / nlon, (j + 1) / nlat), (i / nlon, (j + 1) / nlat)]
+            bv = [bm.verts.new(v) for v in vs]
+            f = bm.faces.new(bv)
+            for lp, uv in zip(f.loops, uvs):
+                lp[uvl].uv = uv
+    bm.to_mesh(me)
+    bm.free()
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    e = nt.nodes.new("ShaderNodeEmission")
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image, t.interpolation, t.extension = img, "Linear", "REPEAT"
+    e.inputs["Strength"].default_value = 1.0
+    if mond:
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.5
+        mul = nt.nodes.new("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        mul.inputs[1].default_value = 0.7
+        mx = nt.nodes.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        mx.inputs["B"].default_value = (0.02, 0.003, 0.006, 1.0)
+        nt.links.new(lw.outputs["Facing"], mul.inputs[0])
+        nt.links.new(mul.outputs[0], mx.inputs["Factor"])
+        nt.links.new(t.outputs["Color"], mx.inputs["A"])
+        nt.links.new(mx.outputs["Result"], e.inputs["Color"])
+    else:
+        nt.links.new(t.outputs["Color"], e.inputs["Color"])
+    nt.links.new(e.outputs[0], out.inputs["Surface"])
+    me.materials.append(m)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.visible_shadow = False
+    return ob
+
+
+def himmel_kugel():
+    md = (Vector(MOND) - KAM0)
+    dist = md.length
+    md.normalize()
+    mrad = math.atan(MOND_R / dist)
+    arr = himmel_kugel_bild(4096, 2048, md, mrad)[::-1]
+    img = sb.bild("himmel", arr, os.path.join(TEXTUREN, "schloss_himmel.png"))
+    img.pack()
+    _kugel("himmel", 2600.0, KAM0, img)
+    arr = mond_bild(2048, 1024)[::-1]
+    img = sb.bild("mond", arr, os.path.join(TEXTUREN, "schloss_mond.png"))
+    img.pack()
+    _kugel("mond", MOND_R, MOND, img, mond=True)
+
+
 def himmel_plane(zentrum_y=1100.0, breite=3800.0, hoehe=1900.0):
     w, h = (4096, 2048) if R2 else (2048, 1024)
     # Mond in Bildpunkten: Weltposition auf der Ebene -> Pixel
@@ -185,6 +311,11 @@ def welt_hoehe(X, Y, kamera_y):
     fade = np.clip(np.minimum.reduce([X + 150, 150 - X, Y + 150, 110 - Y]) / 20.0, -1, 1)
     inner = np.where(fade > 0, 0, 0)
     drop = 0.0 if R2 else -9.0 * np.clip(np.minimum.reduce([X + 150, 150 - X, Y + 150, 110 - Y]) / 20.0, 0, 1)
+    if R3:
+        rc = np.hypot(X - 5, Y - 60)
+        wave = 15.0 * sb._noise(X, Y, 21, ((0.006, 1.0), (0.015, 0.55), (0.04, 0.2))) * np.clip((rc - 190) / 140, 0, 1)
+        wave2 = 6.0 * sb._noise(X, Y, 33, ((0.02, 1.0), (0.05, 0.4))) * np.clip((rc - 150) / 120, 0, 1)
+        return TAL + hills + bump + rise + drop + inner + wave + wave2
     return TAL + hills + bump + rise + drop + inner
 
 
@@ -206,7 +337,35 @@ def gelaende_flaeche(b, kamera_y, step=12.0):
                 b.face("boden", pts, uv=[(q.x / 30, q.y / 30) for q in pts])
 
 
+def wald3(b, kamera_y, g, seed=4):
+    """Runde 3: unregelmaessig verteilt (Lichtungen und Dickichte), zum Schloss hin dichter, Baumgroessen verschieden."""
+    rr = random.Random(seed)
+    step = 13.0
+    for x in np.arange(-880, 880, step):
+        for y in np.arange(kamera_y - 230, 760, step):
+            px, py = x + rr.uniform(-6.5, 6.5), y + rr.uniform(-6.5, 6.5)
+            if float(g.z(px, py)) > TAL + 1.2 or math.hypot(px - 4, py - kamera_y) < 200:
+                continue
+            dc = math.hypot(px - 5, py - 60)
+            clump = float(sb._noise(np.array(px), np.array(py), 51, ((0.012, 1.0), (0.03, 0.6))))
+            dens = 0.75 + 0.9 * clump + 0.8 * math.exp(-max(dc - 120, 0) / 140.0)
+            if rr.random() > dens:
+                continue
+            z = float(welt_hoehe(np.array(px), np.array(py), kamera_y))
+            if z < TAL + 1.5 and rr.random() < 0.3:
+                continue
+            gr = math.exp(rr.gauss(0.0, 0.38))
+            h = 21.0 * gr * (1.15 if z > TAL + 40 else 1.0)
+            h = max(7.0, min(h, 48.0))
+            if math.hypot(px - 4, py - kamera_y) < 470:
+                baum(b, px, py, z - 1.0, h * 1.35, rr, mat="baum_nah")
+            else:
+                baum(b, px, py, z - 1.0, h, rr)
+
+
 def wald(b, kamera_y, seed=4, g=None):
+    if R3:
+        return wald3(b, kamera_y, g, seed)
     rr = random.Random(seed)
     step = 17.0
     for x in np.arange(-880, 880, step):
@@ -448,12 +607,14 @@ def bauen():
     os.makedirs(BILDER, exist_ok=True)
     os.makedirs(TEXTUREN, exist_ok=True)
     lr = random.Random(5)
-    g = sr2.GelaendeC() if R2 else se.gelaende(VAR)
+    g = sr3.GelaendeD() if R3 else sr2.GelaendeC() if R2 else se.gelaende(VAR)
     b = sb.Bau()
-    (sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
+    (sr3.entwurf_d if R3 else sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
     schloss_dreiecke = b.tris()
     fb = sb.Bau()
-    if R2:
+    if R3:
+        sb.felsen(fb, g, -320, 330, -260, 330, step=7.0)
+    elif R2:
         sb.felsen(fb, g, -300, 300, -260, 200, step=6.0)
     else:
         sb.felsen(fb, g)
@@ -509,7 +670,10 @@ def main():
 
     kam_y = -540.0
     umwelt_obs = umwelt(kam_y, mats, g)
-    himmel_plane()
+    if R3:
+        himmel_kugel()
+    else:
+        himmel_plane()
     for k, m in mats.items():
         if k not in ("licht", "licht2", "himmel"):
             if R2 and k not in ("boden", "baum", "baum_nah", "vorn"):
@@ -521,7 +685,7 @@ def main():
     licht(obs)
     sc = bpy.context.scene
 
-    ziel = (-2.0, 20.0, 70.0) if R2 else (-2.0, 20.0, 34.0)
+    ziel = (-2.0, 50.0, 78.0) if R3 else (-2.0, 20.0, 70.0) if R2 else (-2.0, 20.0, 34.0)
     LENS = 34.0 if R2 else 52.0
     tx = 14.0 if VAR == "a" else -14.0
     held = kamera("held", (4.0, kam_y, 52.0), ziel, LENS, 1, 1)
@@ -540,7 +704,13 @@ def main():
         speichern(nachbild(laden(pf)), pf)
         return pf
 
-    if R2:
+    if R3:
+        bild_von("vorn", (tx, -420.0, 30.0), (0.0, 40.0, 80.0), 36.0)
+        bild_von("seite", (620.0, -60.0, 60.0), (0.0, 50.0, 85.0), 36.0)
+        bild_von("hinten", (-20.0, 640.0, 60.0), (0.0, 50.0, 85.0), 36.0)
+        bild_von("oben", (190.0, -330.0, 330.0), (0.0, 55.0, 70.0), 38.0)
+        bild_von("spielaufloesung", (4.0, kam_y, 52.0), ziel, LENS, w=854)
+    elif R2:
         bild_von("vorn", (tx, -420.0, 30.0), (0.0, 20.0, 80.0), 36.0)
         bild_von("seite", (560.0, -40.0, 40.0), (0.0, 10.0, 80.0), 36.0)
         bild_von("hinten", (-20.0, 520.0, 50.0), (0.0, 10.0, 80.0), 36.0)
@@ -604,3 +774,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
