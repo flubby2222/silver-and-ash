@@ -31,7 +31,11 @@ import figur_bausteine as FB
 # Haarsträhne: Mittellinie P (n x 3) wellen, Spitze nach außen drehen, als Band ins Netz schreiben
 aussen, quer = FB.richtungen(phi_grad)
 P = FB.welle_mit_locke(P, aussen, quer, amp=1.0, phase=0.3, eindrehen=+1)
-FB.band_entlang(netz, P, aussen, breite=0.012, verdrehung=1)
+FB.band_entlang(netz, P, aussen, breite=0.012, verdrehung=1)          # Rautenquerschnitt, runde Spitze
+
+# Flaches Haarband (Runde 15): Linsenquerschnitt mit Woelbung, Ende in 1-3 Zacken, zur Seite `hoch` gekippt (Dachziegel).
+# Liefert je Flaeche die Lage entlang des Bandes (0 = Wurzel, 1 = Spitze), z. B. fuer einen dunkleren Ansatz als 2. Material.
+lage = FB.band_flach(netz, P, aussen, breite=0.018, neigung=0.24, hoch=quer, zacken=3)
 
 # Gürtel um eine beliebige Körperform: radius(th, y) liefert den Körperradius
 ringe = FB.guertel_ringe(28, y_mitte=1.07, halbe_hoehe=0.023, senke=0.016, radius=koerper_r, abstand=0.025)

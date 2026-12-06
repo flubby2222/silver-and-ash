@@ -136,6 +136,65 @@ def band_entlang(netz, P, aussen, breite, verdrehung=0.0, dicke=0.0050, spitze_m
     netz.grid(rows, wrap=True, cap1=True)
 
 
+def _abtasten(P, s):
+    """Mittellinie P (n x 3, gleichmaessig ueber 0..1) an den Stellen s linear abtasten."""
+    n = len(P)
+    x = np.clip(np.asarray(s, float), 0.0, 1.0) * (n - 1)
+    i = np.minimum(np.floor(x).astype(int), n - 2)
+    f = (x - i)[..., None]
+    return P[i] * (1 - f) + P[i + 1] * f
+
+
+def band_flach(netz, P, aussen, breite, dicke=0.0022, woelbung=0.0035, neigung=0.0, hoch=None, zacken=2, kerbe=0.10,
+               spitze=0.60, wurzel=0.55):
+    """Straehne als flaches, quer gewoelbtes Band (Linsenquerschnitt: 5 Ecken oben, 3 unten), fuer Haar aus breiten
+    Baendern, die sich wie Dachziegel ueberlappen. Anders als band_entlang keine runde Spitze: das Ende laeuft in
+    `zacken` Spitzen aus (1 = schraeg abgeschnitten, 2 oder 3 Zacken), die Kerben sind `kerbe` der Laenge tief.
+      breite    halbe Breite in voller Breite (Meter); an der Wurzel `wurzel`-fach, an der Spitze `spitze`-fach
+      dicke     halbe Dicke in der Mitte; die Kanten laufen duenn aus
+      woelbung  wie weit die Kanten zum Kopf hin zurueckliegen (Wölbung quer)
+      neigung   Kippung quer in rad: die Kante in Richtung `hoch` (waagerechter Vektor) liegt hoeher – so legt sich
+                ein Band ueber das naechste wie ein Dachziegel
+    Schreibt in netz und gibt je neuer Flaeche die Lage entlang des Bandes zurueck (0 = Wurzel, 1 = Spitze), etwa fuer
+    ein dunkleres Material am Ansatz. Die Wurzel bleibt offen (sie steckt in der Haarkappe), die Spitze ist geschlossen."""
+    A = [(-1.0, 1), (-0.5, 1), (0.0, 1), (0.5, 1), (1.0, 1), (0.5, -1), (0.0, -1), (-0.5, -1)]
+    if zacken == 1:
+        L = {a: 1 - kerbe * (1 - a) / 2 for a in (-1.0, -0.5, 0.0, 0.5, 1.0)}
+    elif zacken == 3:
+        L = {-1.0: 0.97, -0.5: 1 - kerbe, 0.0: 1.0, 0.5: 1 - kerbe, 1.0: 0.97}
+    else:
+        L = {-1.0: 1 - 0.8 * kerbe, -0.5: 1.0, 0.0: 1 - kerbe, 0.5: 1.0, 1.0: 1 - 0.8 * kerbe}
+    n = len(P)
+    s = np.linspace(0.0, 1.0, n)
+    T = np.gradient(P, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None]
+    seite = 1.0
+    rows = []
+    for i in range(n):
+        row = []
+        for a, oben in A:
+            sj = s[i] * (1 - (1 - L[a]) * s[i] ** 3)
+            c = _abtasten(P, sj)
+            t = _abtasten(T, sj)
+            t = t / np.linalg.norm(t)
+            N = aussen - t * (aussen @ t)
+            N /= np.linalg.norm(N)
+            B = np.cross(t, N)
+            if hoch is not None and i == 0:
+                seite = 1.0 if B @ hoch >= 0 else -1.0
+            w = breite * (wurzel + (1 - wurzel) * sst(0.0, 0.25, sj)) * (1 - (1 - spitze) * sst(0.55, 1.0, sj))
+            v = (dicke if oben > 0 else -0.5 * dicke) * (1 - a * a) - woelbung * a * a + math.tan(neigung) * w * a * seite
+            row.append(tuple(c + B * (a * w) + N * v))
+        rows.append(row)
+    f0 = len(netz.f)
+    netz.grid(rows, wrap=True, cap1=True)
+    lage = []
+    for k in range(len(netz.f) - f0):
+        r = min(k // len(A), n - 2)
+        lage.append(float((s[r] + s[r + 1]) / 2) if k < (n - 1) * len(A) else 1.0)
+    return lage
+
+
 def winkel_diff(a, b):
     """Kleinster Unterschied zweier Winkel in Grad (-180..180)."""
     return ((a - b + 180.0) % 360.0) - 180.0
