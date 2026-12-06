@@ -574,7 +574,7 @@ static void RunGame(
         // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.
         using var crossbowSkeletonView = CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
 
-        // The crypt warden (issue #530) - likewise only the showroom's figure for now.
+        // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
         using var cryptWardenView = CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
 
         // The wall pillars (issue #536) - for now only in the showroom; without their models the walls stay bare.
@@ -720,6 +720,7 @@ static void RunGame(
             teleporterView.Draw(gameWorld.Teleporters, viewCone, levelShader);
             crossbowSkeletonView.Draw(gameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
             cryptWardenView.Draw(gameWorld.Showroom?.CryptWardens ?? [], viewCone);
+            cryptWardenView.DrawEnemies(gameWorld.CryptWardens, viewCone);
             wallPillarView.Draw(gameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
             ceilingArchView.Draw(gameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
             wallNicheView.Draw(gameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);

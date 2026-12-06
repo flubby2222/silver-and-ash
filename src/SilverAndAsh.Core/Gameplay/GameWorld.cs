@@ -32,6 +32,7 @@ public sealed partial class GameWorld
     private readonly List<TrainingDummy> _dummies;
     private readonly List<Ghoul> _ghouls;
     private readonly List<Bat> _bats;
+    private readonly List<CryptWarden> _wardens;
     private readonly Gorm? _gorm;
     private bool _gormLootDropped;
     private Stairs? _stairs;
@@ -115,6 +116,7 @@ public sealed partial class GameWorld
         _dummies = cast.Dummies;
         _ghouls = cast.Ghouls;
         _bats = cast.Bats;
+        _wardens = cast.Wardens;
         _gorm = cast.Gorm;
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
@@ -1175,6 +1177,12 @@ public sealed partial class GameWorld
             MaybeDropKey(ghoul.KeyChance, ghoul.Position);
         }
 
+        // A crypt warden leaves a consumable at most - no silver and no key (issue #335).
+        foreach (var warden in _wardens.Where(warden => warden.IsDead && _dropsRolled.Add(warden.Id)))
+        {
+            MaybeDrop(Balance.Drops.CryptWardenChance, warden.Position);
+        }
+
         foreach (var bat in _bats.Where(bat => bat.IsDead && _dropsRolled.Add(bat.Id)))
         {
             MaybeDrop(Balance.Drops.BatChance, bat.Position);
@@ -1488,12 +1496,15 @@ public sealed partial class GameWorld
     /// <summary>The bats, dead ones included (until the end of the level).</summary>
     public IReadOnlyList<Bat> Bats => _bats;
 
+    /// <summary>The crypt wardens of the level (issue #335): only in the rooms just before Gorm.</summary>
+    public IReadOnlyList<CryptWarden> CryptWardens => _wardens;
+
     /// <summary>Everything the weapons can hit: dummies and ghouls.</summary>
     public IEnumerable<ITarget> Targets => _dummies.Cast<ITarget>().Concat(Enemies);
 
     // Every enemy of every kind, once (issue #572): a new kind of enemy goes here, and with it into the rooms and out of
     // doorways that shut.
-    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_gorm is null ? [] : [_gorm]);
+    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_wardens).Concat(_gorm is null ? [] : [_gorm]);
 
     /// <summary>
     /// The rules that turn a hit into damage (headshots, later items, ...). Part of the world, not static:
@@ -1788,6 +1799,10 @@ public sealed partial class GameWorld
     /// finishes it off, not everyone who hit it). Returns whether the hit counted (false in the showroom, or for a
     /// target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
     /// </summary>
+    // The share of a hit's damage a guarded target lets through from where the attacker stands (a flame's pulse comes from everywhere).
+    private static float GuardAgainst(ITarget target, Weapon weapon, Player attacker) =>
+        target is IGuarded guarded && weapon != Weapon.CleansingFlame ? guarded.DamageFactorFrom(attacker.Position) : 1f;
+
     private bool Damage(ITarget target, Hit hit, Player attacker, out int dealt)
     {
         dealt = 0;
@@ -1803,6 +1818,7 @@ public sealed partial class GameWorld
             DamageBoons = attacker.BoonCount(Boon.Damage),
             TargetStatus = (target as IEnemy)?.Status,
             AttackerItems = attacker.Items,
+            TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
         });
         var wasAlive = target.IsHittable;
         var eventsBefore = _events.Count;
@@ -1966,6 +1982,7 @@ public sealed partial class GameWorld
         TickGhouls();
         TickGorm();
         TickBats();
+        TickCryptWardens();
         MoveMissiles();
         DropLoot();
         MoveFinds();
@@ -2052,6 +2069,20 @@ public sealed partial class GameWorld
             }
 
             ghoul.Tick(_events);
+        }
+    }
+
+    /// <summary>Every crypt warden that is awake and out acts (not in the showroom); all of them tick.</summary>
+    private void TickCryptWardens()
+    {
+        foreach (var warden in _wardens)
+        {
+            if (!_asleep.Contains(warden.Id) && ((IEnemy)warden).IsOut && !IsShowroom)
+            {
+                warden.Act(_enemyLevel, Players, ObstaclesFor(warden), _events, EnemyPaths());
+            }
+
+            warden.Tick(_events);
         }
     }
 

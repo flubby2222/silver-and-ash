@@ -295,6 +295,26 @@ public sealed record GhoulWindUp(int GhoulId) : GameEvent;
 /// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed.</summary>
 public sealed record GhoulStruck(int GhoulId, bool Hit) : GameEvent;
 
+/// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/> is never set - it has no weak spot.</summary>
+public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = false) : GameEvent
+{
+    /// <summary>How it was dealt (issue #771): a burn pulse is no reason to flash, flinch or cry out.</summary>
+    public DamageKind Kind { get; init; }
+}
+
+/// <summary>Crypt warden <paramref name="WardenId"/> reached 0 health.</summary>
+public sealed record CryptWardenDied(int WardenId) : GameEvent;
+
+/// <summary>
+/// Crypt warden <paramref name="WardenId"/> starts to draw back for its wide blow (issue #335). The blow follows exactly
+/// <see cref="CryptWardenBalance.WindUpTime"/> later (<see cref="CryptWardenStruck"/>) unless a stun breaks it off. For
+/// the animation and the sound of its own, which come as issues of their own.
+/// </summary>
+public sealed record CryptWardenWindUp(int WardenId) : GameEvent;
+
+/// <summary>Crypt warden <paramref name="WardenId"/> sweeps its pole (issue #335); <paramref name="Hit"/> tells whether the blow landed.</summary>
+public sealed record CryptWardenStruck(int WardenId, bool Hit) : GameEvent;
+
 /// <summary>The cracked wall <paramref name="DoorId"/> was broken open by player <paramref name="PlayerId"/>'s charged blade strike.</summary>
 public sealed record WallBroken(int DoorId, int PlayerId) : GameEvent;
 
