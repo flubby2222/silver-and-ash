@@ -451,7 +451,7 @@ def felsen(b, g, x0=-160, x1=160, y0=-170, y1=120, step=4.5, seed=11):
         for i in range(nx - 1):
             p = [(X[j, i], Y[j, i], Z[j, i]), (X[j, i + 1], Y[j, i + 1], Z[j, i + 1]),
                  (X[j + 1, i + 1], Y[j + 1, i + 1], Z[j + 1, i + 1]), (X[j + 1, i], Y[j + 1, i], Z[j + 1, i])]
-            if all(q[2] <= g.tal + 0.01 for q in p):
+            if all(q[2] <= getattr(g, "skip", g.tal) + 0.01 for q in p):
                 continue
             tri = (0, 1, 2), (0, 2, 3)
             if (i + j) % 2:

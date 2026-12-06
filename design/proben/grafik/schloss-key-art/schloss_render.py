@@ -32,10 +32,11 @@ VAR = args[0] if args else "a"
 MODUS = args[1] if len(args) > 1 else "test"
 BREITE = int(args[2]) if len(args) > 2 else 960
 R4 = VAR == "e"                                             # Runde 4: wie d, aber hoehere Tuerme, lesbare Bruecken, Luft
-R5 = VAR == "f"                                             # Runde 5: Mix aus d und e, Masse nimmt nach oben ab
-R3 = VAR in ("d", "e", "f")                                    # Runde 3/4: gestaffelt, Himmelskugel, Huegel, Wald nach Dichte
-R2 = VAR in ("c", "d", "e", "f")                               # Runde 2/3/4: glatter Himmel, anderer Mond
-BASIS = os.path.join(HIER, "runde-5" if R5 else "runde-4" if R4 else "runde-3" if R3 else "runde-2") if R2 else HIER
+R6 = VAR == "g"                                             # Runde 6: wie f, aber kraeftige gotische Tuerme
+R5 = VAR in ("f", "g")                                       # Runde 5: Mix aus d und e, Masse nimmt nach oben ab
+R3 = VAR in ("d", "e", "f", "g")                               # Runde 3/4: gestaffelt, Himmelskugel, Huegel, Wald nach Dichte
+R2 = VAR in ("c", "d", "e", "f", "g")                          # Runde 2/3/4: glatter Himmel, anderer Mond
+BASIS = os.path.join(HIER, "runde-6" if R6 else "runde-5" if R5 else "runde-4" if R4 else "runde-3" if R3 else "runde-2") if R2 else HIER
 MODELLE = os.path.join(BASIS, "modelle")
 BILDER = os.path.join(BASIS, "bilder")
 TEXTUREN = os.path.join(BASIS, "texturen")
@@ -45,6 +46,8 @@ if R2:
     sb.TEX_M["fels"] = 64.0                                 # grobere Felstextur gegen Moire
     if R5:
         import schloss_runde5 as sr5                        # noqa: E402
+    if R6:
+        import schloss_runde6 as sr6                        # noqa: E402
     if R4 or R5:
         import schloss_runde4 as sr4                        # noqa: E402
         sb.FELS_WARP = "rauschen" if R5 else True                               # Felstextur verzerrt, damit sich die Kacheln nicht wiederholen
@@ -614,9 +617,9 @@ def bauen():
     os.makedirs(BILDER, exist_ok=True)
     os.makedirs(TEXTUREN, exist_ok=True)
     lr = random.Random(5)
-    g = sr3.GelaendeD() if R3 else sr2.GelaendeC() if R2 else se.gelaende(VAR)
+    g = sr6.GelaendeG() if R6 else sr3.GelaendeD() if R3 else sr2.GelaendeC() if R2 else se.gelaende(VAR)
     b = sb.Bau()
-    (sr5.entwurf_f if R5 else sr4.entwurf_e if R4 else sr3.entwurf_d if R3 else sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
+    (sr6.entwurf_g if R6 else sr5.entwurf_f if R5 else sr4.entwurf_e if R4 else sr3.entwurf_d if R3 else sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
     schloss_dreiecke = b.tris()
     fb = sb.Bau()
     if R3:
