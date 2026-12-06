@@ -193,19 +193,129 @@ public class CryptWardenTests
         Assert.Empty(world.Loot);
     }
 
+    // The stun of the real flow: what the world gives an enemy (not a number of its own).
+    private static readonly int StunTicks = Stun.DurationTicks(Balance.Default.StatusEffects.Stun);
+
+    private static readonly int RecoverTicks = SimulationClock.SecondsToTicks(Values.RecoverTime);
+
     [Fact]
-    public void A_stun_breaks_off_the_wind_up()
+    public void A_stun_breaks_off_the_wind_up_and_the_blow_starts_over_afterwards()
     {
         var world = Hall();
         RunUntil(world, PlayerInput.None, 5, w => w.Events.Any(e => e is CryptWardenWindUp));
         var warden = world.CryptWardens[0];
         Assert.True(warden.IsAnnouncingBlow);
 
-        warden.Status.Apply(StatusKind.Stun, 180, 0);
-        var events = Run(world, PlayerInput.None, WindUpTicks + 2);
+        world.ApplyStatus(warden, StatusKind.Stun, world.Player);
+        world.Tick(PlayerInput.None);
+        Assert.False(warden.IsAnnouncingBlow, "The wind-up is broken off at once.");
 
-        Assert.DoesNotContain(events, e => e is CryptWardenStruck);
-        Assert.Equal(world.Player.MaxHealth, world.Player.Health);
+        // Through the whole stun: no blow while it lasts.
+        var during = Run(world, PlayerInput.None, StunTicks + 5, until: () => !warden.Status.Has(StatusKind.Stun));
+        Assert.DoesNotContain(during, e => e is CryptWardenStruck);
+        Assert.False(warden.Status.Has(StatusKind.Stun));
+
+        // After it: a new wind-up of the full length, then the blow - not the rest of the old one.
+        var windUpAt = 0;
+        var struckAt = 0;
+        for (var tick = 1; tick <= WindUpTicks + 10 && struckAt == 0; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            windUpAt = windUpAt == 0 && world.Events.Any(e => e is CryptWardenWindUp) ? tick : windUpAt;
+            struckAt = world.Events.Any(e => e is CryptWardenStruck) ? tick : 0;
+        }
+
+        Assert.True(windUpAt > 0, "A fresh wind-up comes after the stun.");
+        Assert.True(struckAt > 0);
+        Assert.Equal(WindUpTicks, struckAt - windUpAt);
+    }
+
+    [Fact]
+    public void After_its_blow_it_rests_for_the_recovery_time_and_then_draws_back_again()
+    {
+        var sturdy = Balance.Default with { Player = Balance.Default.Player with { MaxHealth = 100_000 } };
+        var world = Hall(balance: sturdy);
+        var windUps = new List<int>();
+        var blows = new List<int>();
+        for (var tick = 1; tick <= 3 * (WindUpTicks + RecoverTicks) && blows.Count < 2; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            if (world.Events.Any(e => e is CryptWardenWindUp))
+            {
+                windUps.Add(tick);
+            }
+
+            if (world.Events.Any(e => e is CryptWardenStruck))
+            {
+                blows.Add(tick);
+            }
+        }
+
+        Assert.Equal(2, blows.Count);
+        Assert.Equal(2, windUps.Count);
+        Assert.Equal(WindUpTicks, blows[1] - windUps[1]);
+        Assert.Equal(RecoverTicks + 1, windUps[1] - blows[0]);
+    }
+
+    // Where an attacker stands, measured from the warden's facing: the world turns the position into the guard (issue #335).
+    private static int HealthLostToBladeFrom(float degreesFromFront)
+    {
+        var world = Hall();
+        var warden = world.CryptWardens[0];
+        world.ApplyStatus(warden, StatusKind.Stun, world.Player);   // it stays put and faces where it faced
+        var distance = FlatDistance(warden.Position, world.Player.Position);
+        var direction = Vector3.Transform(warden.Facing, Quaternion.CreateFromAxisAngle(Vector3.UnitY, Rad(degreesFromFront)));
+        world.Player.TeleportTo(warden.Position + (direction * distance));
+        FacePlayerTowards(world.Player, -direction);
+
+        world.Tick(Melee);
+        world.Tick(PlayerInput.None);
+        return Values.MaxHealth - warden.Health;
+    }
+
+    private static void FacePlayerTowards(Player player, Vector3 direction)
+    {
+        // One pixel turns the view by a fixed angle: measure it, then turn by exactly what is missing.
+        var before = player.View.YawRadians;
+        player.Look(PlayerInput.None with { Look = new Vector2(1f, 0f) });
+        var perPixel = player.View.YawRadians - before;
+        var wanted = MathF.Atan2(direction.X, direction.Z);
+        var missing = MathF.IEEERemainder(wanted - player.View.YawRadians, MathF.Tau);
+        player.Look(PlayerInput.None with { Look = new Vector2(missing / perPixel, 0f) });
+        Assert.True(Vector3.Dot(player.View.FlatForward, direction) > 0.999f, "The player looks at the warden.");
+    }
+
+    [Theory]
+    [InlineData(90f)]
+    [InlineData(-90f)]
+    [InlineData(180f)]
+    public void A_blade_hit_from_the_side_or_the_back_does_full_damage_in_the_world(float degreesFromFront)
+    {
+        Assert.Equal(Balance.Default.Blade.Damage, HealthLostToBladeFrom(degreesFromFront));
+    }
+
+    [Fact]
+    public void A_blade_hit_from_the_front_in_the_same_setup_does_the_guarded_damage()
+    {
+        Assert.Equal(ExpectedFrontDamage(Balance.Default.Blade.Damage), HealthLostToBladeFrom(0f));
+    }
+
+    [Fact]
+    public void The_cleansing_flame_burns_the_warden_from_the_front_in_full()
+    {
+        // A flame's pulse comes from everywhere: no front to guard against it (the player stands in front of it here).
+        var tough = Balance.Default with { CryptWarden = Values with { MaxHealth = 100_000 } };
+        var world = Hall(balance: tough);
+        var warden = world.CryptWardens[0];
+        var flame = Balance.Default.StatusEffects.CleansingFlame;
+        var flameTicks = CleansingFlame.DurationTicks(flame);
+        var expected = Enumerable.Range(1, flameTicks).Sum(tick => CleansingFlame.DamageOnTick(tick, flame));
+        Assert.True(expected > flameTicks / CleansingFlame.PulseTicks(flame), "More than a point a pulse - else the guard would not show.");
+        world.ApplyStatus(warden, StatusKind.CleansingFlame, world.Player);
+
+        RunTicks(world, PlayerInput.None, 2 * flameTicks);
+
+        Assert.Equal(expected, 100_000 - warden.Health);
     }
 
     private static float Rad(float degrees) => degrees * MathF.PI / 180f;

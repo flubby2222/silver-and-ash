@@ -1793,16 +1793,16 @@ public sealed partial class GameWorld
         return flat.LengthSquared() > 0.0001f ? Vector3.Normalize(flat) : Vector3.UnitZ;
     }
 
+    // The share of a hit's damage a guarded target lets through from where the attacker stands (a flame's pulse comes from everywhere).
+    private static float GuardAgainst(ITarget target, Weapon weapon, Player attacker) =>
+        target is IGuarded guarded && weapon != Weapon.CleansingFlame ? guarded.DamageFactorFrom(attacker.Position) : 1f;
+
     /// <summary>
     /// Turns a hit of <paramref name="attacker"/> into damage with the world's rules and applies it. If it kills an
     /// enemy, the attacker gets that enemy's experience - only the killing hit counts (online co-op: the one who
     /// finishes it off, not everyone who hit it). Returns whether the hit counted (false in the showroom, or for a
     /// target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
     /// </summary>
-    // The share of a hit's damage a guarded target lets through from where the attacker stands (a flame's pulse comes from everywhere).
-    private static float GuardAgainst(ITarget target, Weapon weapon, Player attacker) =>
-        target is IGuarded guarded && weapon != Weapon.CleansingFlame ? guarded.DamageFactorFrom(attacker.Position) : 1f;
-
     private bool Damage(ITarget target, Hit hit, Player attacker, out int dealt)
     {
         dealt = 0;
