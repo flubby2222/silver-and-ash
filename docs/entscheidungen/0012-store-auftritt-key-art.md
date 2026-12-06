@@ -25,7 +25,7 @@ Der Mensch hat am 2026-12-06 **Weg 1** gewählt.
 - Szene, Licht, Nachbearbeitung, Logo und Zuschnitt entstehen per Skript (Blender-Python), wie alle Assets.
 - **Ausnahme von 0010, nur für die Key-Art:** Die Grenzen für Dreiecke, Texturgröße, Farbzahl und das 15-Bit-Punktmuster gelten hier nicht zwingend. Ein Bild in Store-Größe darf genauer sein als das Spiel in 854 × 480. Die Welt muss aber erkennbar dieselbe bleiben: dieselben Figuren, Gegner, Räume und dieselbe Palette.
 - **Bildsprache (entschieden am 2026-12-06, #934):** Die Key-Art ist **genau**, nicht spielnah: glatt gerendert, ohne 15-Bit-Punktmuster, mit vollem Licht und Tiefe. Die spielnahe Fassung machte den Blutmond fleckig.
-- **Motiv (Vorgabe des Menschen, #934):** der Jäger von hinten, nur mit der Pistole, Ärmel wie im Spiel; er blickt auf ein großes Vampirschloss vor dem Blutmond; dazwischen Wälder und Hügel; genug ruhiger Platz für den Spielnamen. Gewählt ist die Komposition **„Titan“** (Skizze B): Jäger groß links im Vordergrund, das Schloss steht vor dem Mond, der Name unten rechts.
+- **Motiv (Vorgabe des Menschen, #934):** der Jäger von hinten, nur mit der Pistole, Ärmel wie im Spiel; er blickt auf ein großes Vampirschloss vor dem Blutmond; dazwischen Wälder und Hügel; genug ruhiger Platz für den Spielnamen. Gewählt ist die Komposition **„Titan“** (Skizze B): Jäger groß links im Vordergrund, das Schloss steht vor dem Mond, der Name unten rechts. **Der Jäger steht auf einem Hügel**, damit perspektivisch mehr vom Schloss ins Bild passt (Nachtrag des Menschen am selben Tag).
 - Auf Capsules stehen nur Bild und Logo. Das verlangt Steam ohnehin.
 
 ### Rolle „Steam-Seite“
