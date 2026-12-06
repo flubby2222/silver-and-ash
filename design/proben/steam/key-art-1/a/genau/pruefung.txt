@@ -1,0 +1,6 @@
+header       920x430  Ausschnitt x=0 y=30 b=1920 h=897  Logo 386x92 bei (469,57)  Ueberdeckung Jaeger 0.0 % Schloss 0.0 % Mond 0.0 %  sichtbar: Jaeger 90 % Schloss 100 % Mond 100 %
+kapsel_klein 462x174  Ausschnitt x=330 y=40 b=1487 h=560  Logo 217x52 bei (238,18)  Ueberdeckung Jaeger 0.0 % Schloss 0.0 % Mond 0.0 %  sichtbar: Jaeger 4 % Schloss 97 % Mond 100 %
+main         1232x706  Ausschnitt x=122 y=0 b=1675 h=960  Logo 468x111 bei (653,100)  Ueberdeckung Jaeger 0.0 % Schloss 0.0 % Mond 0.0 %  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+vertikal     748x896  Ausschnitt x=600 y=0 b=801 h=959  Logo 374x89 bei (322,45)  Ueberdeckung Jaeger 0.0 % Schloss 0.0 % Mond 0.0 %  sichtbar: Jaeger 99 % Schloss 41 % Mond 100 %
+bibliothek   600x900  Ausschnitt x=640 y=0 b=640 h=960  Logo 360x85 bei (222,48)  Ueberdeckung Jaeger 0.0 % Schloss 0.0 % Mond 0.0 %  sichtbar: Jaeger 58 % Schloss 24 % Mond 99 %
+hintergrund  1438x810  Ausschnitt x=108 y=0 b=1704 h=960  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %

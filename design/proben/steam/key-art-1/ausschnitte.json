@@ -1,0 +1,37 @@
+{
+  "formate": {
+    "header": [920, 430],
+    "kapsel_klein": [462, 174],
+    "main": [1232, 706],
+    "vertikal": [748, 896],
+    "bibliothek": [600, 900],
+    "hintergrund": [1438, 810]
+  },
+  "hinweis": "ausschnitt = [x, y, breite] in Master-Pixeln (1920 x 960); logo = [mitte_x, mitte_y, breite] als Anteil des Ausschnitts",
+  "skizzen": {
+    "a": {
+      "header":       {"ausschnitt": [0, 30, 1920],   "logo": [0.72, 0.24, 0.42]},
+      "kapsel_klein": {"ausschnitt": [330, 40, 1487], "logo": [0.75, 0.25, 0.47]},
+      "main":         {"ausschnitt": [122, 0, 1675],  "logo": [0.72, 0.22, 0.38]},
+      "vertikal":     {"ausschnitt": [600, 0, 801],   "logo": [0.68, 0.10, 0.50]},
+      "bibliothek":   {"ausschnitt": [640, 0, 640],   "logo": [0.67, 0.10, 0.60]},
+      "hintergrund":  {"ausschnitt": [108, 0, 1704]}
+    },
+    "b": {
+      "header":       {"ausschnitt": [0, 63, 1920],   "logo": [0.75, 0.88, 0.42]},
+      "kapsel_klein": {"ausschnitt": [0, 237, 1920],  "logo": [0.76, 0.88, 0.38]},
+      "main":         {"ausschnitt": [0, 0, 1675],    "logo": [0.80, 0.90, 0.34]},
+      "vertikal":     {"ausschnitt": [640, 0, 801],   "logo": [0.50, 0.92, 0.80]},
+      "bibliothek":   {"ausschnitt": [700, 0, 640],   "logo": [0.50, 0.92, 0.84]},
+      "hintergrund":  {"ausschnitt": [0, 0, 1704]}
+    },
+    "c": {
+      "header":       {"ausschnitt": [0, 30, 1920],   "logo": [0.83, 0.22, 0.32]},
+      "kapsel_klein": {"ausschnitt": [240, 40, 1680], "logo": [0.83, 0.28, 0.30]},
+      "main":         {"ausschnitt": [245, 0, 1675],  "logo": [0.84, 0.22, 0.30]},
+      "vertikal":     {"ausschnitt": [480, 0, 801],   "logo": [0.50, 0.06, 0.62]},
+      "bibliothek":   {"ausschnitt": [560, 0, 640],   "logo": [0.50, 0.06, 0.70]},
+      "hintergrund":  {"ausschnitt": [108, 0, 1704]}
+    }
+  }
+}
