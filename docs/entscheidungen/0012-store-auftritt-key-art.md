@@ -1,6 +1,6 @@
 # 0012 – Store-Auftritt: Key-Art aus Blender und eine eigene Rolle für die Steam-Seite
 
-- **Status:** angenommen
+- **Status:** angenommen; Bildsprache am 2026-12-06 nachgetragen
 - **Datum:** 2026-12-06
 - **Ergänzt:** [0009](0009-leitung-designer-auto-merge.md) um eine weitere Designer-Rolle; [0010](0010-stil-ps1-nah-texturen.md) um eine Ausnahme für die Key-Art.
 - **Bleibt:** Alles wird per Skript erzeugt, nichts heruntergeladen (0009). Eigene Welt, eigene Figuren (0001).
@@ -24,7 +24,8 @@ Der Mensch hat am 2026-12-06 **Weg 1** gewählt.
 - Es gibt **ein großes Motiv** (mindestens 3840 Pixel breit). Ein Skript schneidet daraus alle Steam-Formate und setzt das Logo.
 - Szene, Licht, Nachbearbeitung, Logo und Zuschnitt entstehen per Skript (Blender-Python), wie alle Assets.
 - **Ausnahme von 0010, nur für die Key-Art:** Die Grenzen für Dreiecke, Texturgröße, Farbzahl und das 15-Bit-Punktmuster gelten hier nicht zwingend. Ein Bild in Store-Größe darf genauer sein als das Spiel in 854 × 480. Die Welt muss aber erkennbar dieselbe bleiben: dieselben Figuren, Gegner, Räume und dieselbe Palette.
-- **Wie nah am PS1-Bild die Key-Art bleibt, ist noch offen.** Das erste Probestück zeigt dazu Varianten; der Mensch entscheidet, und das Ergebnis wird hier nachgetragen.
+- **Bildsprache (entschieden am 2026-12-06, #934):** Die Key-Art ist **genau**, nicht spielnah: glatt gerendert, ohne 15-Bit-Punktmuster, mit vollem Licht und Tiefe. Die spielnahe Fassung machte den Blutmond fleckig.
+- **Motiv (Vorgabe des Menschen, #934):** der Jäger von hinten, nur mit der Pistole, Ärmel wie im Spiel; er blickt auf ein großes Vampirschloss vor dem Blutmond; dazwischen Wälder und Hügel; genug ruhiger Platz für den Spielnamen. Gewählt ist die Komposition **„Titan“** (Skizze B): Jäger groß links im Vordergrund, das Schloss steht vor dem Mond, der Name unten rechts. **Der Jäger steht auf einem Hügel**, damit perspektivisch mehr vom Schloss ins Bild passt (Nachtrag des Menschen am selben Tag).
 - Auf Capsules stehen nur Bild und Logo. Das verlangt Steam ohnehin.
 
 ### Rolle „Steam-Seite“
