@@ -21,9 +21,6 @@ import schloss_bau as sb                                    # noqa: E402
 import schloss_entwuerfe as se                              # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HIER, "..", "..", "..", ".."))
-MODELLE = os.path.join(HIER, "modelle")
-BILDER = os.path.join(HIER, "bilder")
-TEXTUREN = os.path.join(HIER, "texturen")
 
 NEBEL = (54, 21, 38)
 TAL = -92.0
@@ -34,6 +31,16 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 VAR = args[0] if args else "a"
 MODUS = args[1] if len(args) > 1 else "test"
 BREITE = int(args[2]) if len(args) > 2 else 960
+R2 = VAR == "c"                                             # Runde 2: Ordner runde-2/, glatter Himmel, anderer Mond
+BASIS = os.path.join(HIER, "runde-2") if R2 else HIER
+MODELLE = os.path.join(BASIS, "modelle")
+BILDER = os.path.join(BASIS, "bilder")
+TEXTUREN = os.path.join(BASIS, "texturen")
+if R2:
+    import schloss_runde2 as sr2                            # noqa: E402
+    sb.TEX_M["fels"] = 64.0                                 # grobere Felstextur gegen Moire
+    MOND = (-12.0, 1000.0, 170.0)
+    MOND_R = 270.0
 
 
 # --- Himmel ----------------------------------------------------------------------------------------------------------
@@ -88,8 +95,48 @@ def himmel_bild(w=2048, h=1024, mond_px=None):
     return sky
 
 
+def himmel_glatt(w, h, mond_px):
+    """Runde 2: Himmel ohne Punktraster und ohne Palettenstufen (ADR 0012: genau, nicht spielnah)."""
+    rr = np.random.default_rng(5)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    v = 1.0 - yy / h
+    t = np.clip((v - 0.30) / 0.70, 0, 1)
+    ramp = (1 - t) ** 1.4
+    cloud = np.zeros((h, w), np.float32)
+    for f, a in ((0.006, 1.0), (0.0155, 0.55), (0.035, 0.3)):
+        px, py = rr.random(2) * 9
+        cloud += a * np.sin(xx * f * 0.7 + py + 2.2 * np.sin(yy * f * 3.1 + px)) * np.sin(yy * f * 5.0 + px)
+    cloud = cloud * 0.4
+    mx, my, mr = mond_px
+    dist = np.hypot(xx - mx, yy - my)
+    halo = np.exp(-np.clip(dist - mr, 0, None) / (mr * 0.9))
+    s = np.clip(ramp * 3.0 + halo * 1.1 + cloud * 0.5, 0, 7)
+    pal = np.array([(10, 6, 14)] + sb.PAL_VIOLETT[:2] + sb.PAL_BLUT[1:6], np.float32)
+    idx = np.arange(len(pal))
+    sky = np.stack([np.interp(s, idx, pal[:, c]) for c in range(3)], axis=-1)
+    nx = (xx - mx) / mr
+    ny = (yy - my) / mr
+    cr = np.zeros((h, w), np.float32)
+    for _ in range(12):
+        cx_, cy_ = rr.uniform(-0.85, 0.85, 2)
+        rad = rr.uniform(0.05, 0.13)
+        dd = np.hypot(nx - cx_, ny - cy_)
+        cr += np.where(dd < rad, -0.9 * (1 - dd / rad), 0)
+    for _ in range(5):
+        cx_, cy_ = rr.uniform(-0.6, 0.6, 2)
+        rad = rr.uniform(0.18, 0.34)
+        dd = np.hypot(nx - cx_, ny - cy_)
+        cr += np.where(dd < rad, -1.0, 0) * np.clip(1 - dd / rad, 0, 1) * 1.6
+    limb = np.clip(nx ** 2 + ny ** 2, 0, 1) ** 2 * -1.6
+    mi = np.clip(5.3 + cr + limb, 0, 7)
+    pb = np.array(sb.PAL_BLUT, np.float32)
+    disc = np.stack([np.interp(mi, np.arange(len(pb)), pb[:, c]) for c in range(3)], axis=-1)
+    alpha = np.clip((mr - dist) / 1.6 + 0.5, 0, 1)[..., None]
+    return np.clip(sky * (1 - alpha) + disc * alpha, 0, 255).astype(np.uint8)
+
+
 def himmel_plane(zentrum_y=1100.0, breite=3800.0, hoehe=1900.0):
-    w, h = 2048, 1024
+    w, h = (4096, 2048) if R2 else (2048, 1024)
     # Mond in Bildpunkten: Weltposition auf der Ebene -> Pixel
     cx_w, cz_w = MOND[0], MOND[2]
     z0 = cz_w - hoehe * 0.30                                  # Horizont (Ebenenunterkante liegt bei 30 % Hoehe)
@@ -99,7 +146,7 @@ def himmel_plane(zentrum_y=1100.0, breite=3800.0, hoehe=1900.0):
     mx = (cx_w + breite / 2) / breite * w
     my = (1 - (cz_w - zmin) / hoehe) * h
     mr = MOND_R / breite * w
-    arr = himmel_bild(w, h, (mx, my, mr))[::-1]
+    arr = (himmel_glatt if R2 else himmel_bild)(w, h, (mx, my, mr))[::-1]
     img = sb.bild("himmel", arr, os.path.join(TEXTUREN, "schloss_himmel.png"))
     img.pack()
     m = bpy.data.materials.new("himmel")
@@ -110,7 +157,7 @@ def himmel_plane(zentrum_y=1100.0, breite=3800.0, hoehe=1900.0):
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     e = nt.nodes.new("ShaderNodeEmission")
     t = nt.nodes.new("ShaderNodeTexImage")
-    t.image, t.interpolation, t.extension = img, "Closest", "EXTEND"
+    t.image, t.interpolation, t.extension = img, ("Linear" if R2 else "Closest"), "EXTEND"
     e.inputs["Strength"].default_value = 1.0
     nt.links.new(t.outputs["Color"], e.inputs["Color"])
     nt.links.new(e.outputs[0], out.inputs["Surface"])
@@ -137,7 +184,7 @@ def welt_hoehe(X, Y, kamera_y):
     rise = np.clip((Y - 240) / 500, 0, 1) * 38
     fade = np.clip(np.minimum.reduce([X + 150, 150 - X, Y + 150, 110 - Y]) / 20.0, -1, 1)
     inner = np.where(fade > 0, 0, 0)
-    drop = -9.0 * np.clip(np.minimum.reduce([X + 150, 150 - X, Y + 150, 110 - Y]) / 20.0, 0, 1)
+    drop = 0.0 if R2 else -9.0 * np.clip(np.minimum.reduce([X + 150, 150 - X, Y + 150, 110 - Y]) / 20.0, 0, 1)
     return TAL + hills + bump + rise + drop + inner
 
 
@@ -159,13 +206,16 @@ def gelaende_flaeche(b, kamera_y, step=12.0):
                 b.face("boden", pts, uv=[(q.x / 30, q.y / 30) for q in pts])
 
 
-def wald(b, kamera_y, seed=4):
+def wald(b, kamera_y, seed=4, g=None):
     rr = random.Random(seed)
     step = 17.0
     for x in np.arange(-880, 880, step):
         for y in np.arange(kamera_y - 230, 760, step):
             px, py = x + rr.uniform(-8, 8), y + rr.uniform(-8, 8)
-            if min(px + 175, 175 - px, py + 175, 135 - py) > -12:          # nicht auf dem Schlossfelsen
+            if R2:
+                if float(g.z(px, py)) > TAL + 1.2:                          # nicht auf dem Felsen (Fuss bleibt frei)
+                    continue
+            elif min(px + 175, 175 - px, py + 175, 135 - py) > -12:          # nicht auf dem Schlossfelsen
                 continue
             if math.hypot(px - 5, py - kamera_y) < 130:                    # Kuppe des Jaegers frei
                 continue
@@ -175,7 +225,10 @@ def wald(b, kamera_y, seed=4):
             if rr.random() < 0.2:
                 continue
             h = rr.uniform(15, 27) * (1.2 if z > TAL + 40 else 1.0)
-            baum(b, px, py, z - 1.0, h, rr)
+            if R2 and math.hypot(px - 4, py - kamera_y) < 470:               # vordere Staffel: dunkler, hoeher
+                baum(b, px, py, z - 1.0, h * 1.5, rr, mat="baum_nah")
+            else:
+                baum(b, px, py, z - 1.0, h, rr)
 
 
 def baum(b, x, y, z, h, rr, mat="baum"):
@@ -227,7 +280,7 @@ def nebel_einbauen(m, dichte=0.00040, hoehen=True):
         h1.inputs["From Min"].default_value = -45.0
         h1.inputs["From Max"].default_value = -95.0
         h1.inputs["To Min"].default_value = 0.0
-        h1.inputs["To Max"].default_value = 0.3
+        h1.inputs["To Max"].default_value = 0.12 if R2 else 0.3
         h1.clamp = True
         nt.links.new(sep.outputs["Z"], h1.inputs["Value"])
         mx = nt.nodes.new("ShaderNodeMath")
@@ -258,6 +311,10 @@ def szene_leeren():
 
 def licht(schloss_objekte):
     sc = bpy.context.scene
+    extra = ()
+    if R2:                                                 # Randlicht von rechts und von unten (Unterbau, Haengekegel)
+        extra = (("rand_rechts", (1.0, 0.42, 0.28), 2.2, Vector((-1.0, 0.15, -0.12))),
+                 ("rand_unten", (0.85, 0.38, 0.55), 1.8, Vector((0.25, 0.6, 0.55))))
     w = bpy.data.worlds.new("w")
     sc.world = w
     w.use_nodes = True
@@ -267,15 +324,15 @@ def licht(schloss_objekte):
     d = Vector((0, 0, 0)) - Vector(MOND)
     # Mondlicht von hinten (rot), schwacher kuehler Fuellstrahl von vorn-links (violett)
     for name, farbe, st, richtung in (("mond", (1.0, 0.28, 0.20), 4.2, Vector((0.02, -1.0, -0.06))),
-                                      ("fuell", (0.50, 0.40, 0.92), 2.3, Vector((0.55, 0.75, -0.42)))):
+                                      ("fuell", (0.50, 0.40, 0.92), 2.3, Vector((0.55, 0.75, -0.42)))) + extra:
         ld = bpy.data.lights.new(name, "SUN")
         ld.color, ld.energy = farbe, st
         ld.angle = math.radians(2.0)
         ob = bpy.data.objects.new(name, ld)
         ob.rotation_euler = richtung.to_track_quat("-Z", "Y").to_euler()
         sc.collection.objects.link(ob)
-        if name == "fuell":
-            col = bpy.data.collections.new("nur_schloss")
+        if name != "mond":
+            col = bpy.data.collections.new("nur_schloss_" + name)
             for o in schloss_objekte:
                 col.objects.link(o)
             ob.light_linking.receiver_collection = col
@@ -391,12 +448,15 @@ def bauen():
     os.makedirs(BILDER, exist_ok=True)
     os.makedirs(TEXTUREN, exist_ok=True)
     lr = random.Random(5)
-    g = se.gelaende(VAR)
+    g = sr2.GelaendeC() if R2 else se.gelaende(VAR)
     b = sb.Bau()
-    (se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
+    (sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
     schloss_dreiecke = b.tris()
     fb = sb.Bau()
-    sb.felsen(fb, g)
+    if R2:
+        sb.felsen(fb, g, -300, 300, -260, 200, step=6.0)
+    else:
+        sb.felsen(fb, g)
     fels_dreiecke = fb.tris()
     for m, fl in fb.f.items():
         b.f.setdefault(m, []).extend(fl)
@@ -405,14 +465,29 @@ def bauen():
     return b, g, obs, mats, schloss_dreiecke, fels_dreiecke
 
 
-def umwelt(kamera_y, mats):
+def umwelt(kamera_y, mats, g=None):
     ub = sb.Bau()
     gelaende_flaeche(ub, kamera_y)
-    wald(ub, kamera_y)
+    wald(ub, kamera_y, g=g)
+    mats["baum_nah"] = sb.material("baum_nah", farbe=(2, 1, 5))
     mats["vorn"] = sb.material("vorn", farbe=(2, 2, 5))
-    mats["boden"] = sb.material("boden", farbe=(10, 8, 14))
+    mats["boden"] = sb.material("boden", farbe=(6, 5, 10) if R2 else (10, 8, 14))
     mats["baum"] = sb.material("baum", farbe=(6, 5, 12))
     return sb.objekte(ub, mats, name="umwelt")
+
+
+def main_silhouette(obs, kam_y, ziel, lens, hoehe):
+    schwarz = sb.material("schwarz", licht=(0, 0, 0), staerke=1.0)
+    for o in obs:
+        o.data.materials.clear()
+        o.data.materials.append(schwarz)
+    cam = kamera("silhouette", (4.0, kam_y, 52.0), ziel, lens, 1, 1)
+    pf = os.path.join(BILDER, f"{VAR}_silhouette.png")
+    render(cam, pf, BREITE, hoehe, samples=16)
+    sv = nachbild(laden(pf))
+    speichern(sv, pf)
+    speichern(verkleinern(ausschnitt(sv, 462 / 174, 0.5, 0.45, 1.0), 462, 174),
+              os.path.join(BILDER, f"{VAR}_silhouette_kapsel_462x174.png"))
 
 
 def main():
@@ -433,19 +508,23 @@ def main():
         return
 
     kam_y = -540.0
-    umwelt_obs = umwelt(kam_y, mats)
+    umwelt_obs = umwelt(kam_y, mats, g)
     himmel_plane()
     for k, m in mats.items():
         if k not in ("licht", "licht2", "himmel"):
-            nebel_einbauen(m)
+            if R2 and k not in ("boden", "baum", "baum_nah", "vorn"):
+                nebel_einbauen(m, dichte=0.00030)
+            else:
+                nebel_einbauen(m, dichte=(0.00016 if k in ('baum', 'baum_nah') else 0.00034)) if R2 else nebel_einbauen(m)
         elif k in ("licht", "licht2"):
             nebel_einbauen(m, dichte=0.0006, hoehen=False)
     licht(obs)
     sc = bpy.context.scene
 
-    ziel = (-2.0, 20.0, 34.0)
+    ziel = (-2.0, 20.0, 70.0) if R2 else (-2.0, 20.0, 34.0)
+    LENS = 34.0 if R2 else 52.0
     tx = 14.0 if VAR == "a" else -14.0
-    held = kamera("held", (4.0, kam_y, 52.0), ziel, 52.0, 1, 1)
+    held = kamera("held", (4.0, kam_y, 52.0), ziel, LENS, 1, 1)
     hoehe = int(BREITE * 9 / 16)
     pfad_held = os.path.join(BILDER, f"{VAR}_held.png")
     render(held, pfad_held, BREITE, hoehe)
@@ -461,16 +540,27 @@ def main():
         speichern(nachbild(laden(pf)), pf)
         return pf
 
-    bild_von("vorn", (tx, -330.0, 16.0), (0.0, 20.0, 42.0), 38.0)
-    bild_von("seite", (420.0, -40.0, 24.0), (0.0, 10.0, 40.0), 38.0)
-    bild_von("hinten", (-20.0, 400.0, 30.0), (0.0, 10.0, 36.0), 40.0)
-    bild_von("oben", (90.0, -300.0, 210.0), (0.0, 20.0, 30.0), 38.0)
-    bild_von("spielaufloesung", (4.0, kam_y, 52.0), ziel, 52.0, w=854)
-    bild_von("ferne", (4.0, kam_y, 52.0), ziel, 26.0)
+    if R2:
+        bild_von("vorn", (tx, -420.0, 30.0), (0.0, 20.0, 80.0), 36.0)
+        bild_von("seite", (560.0, -40.0, 40.0), (0.0, 10.0, 80.0), 36.0)
+        bild_von("hinten", (-20.0, 520.0, 50.0), (0.0, 10.0, 80.0), 36.0)
+        bild_von("oben", (120.0, -380.0, 300.0), (0.0, 20.0, 60.0), 38.0)
+        bild_von("spielaufloesung", (4.0, kam_y, 52.0), ziel, LENS, w=854)
+    else:
+        bild_von("vorn", (tx, -330.0, 16.0), (0.0, 20.0, 42.0), 38.0)
+        bild_von("seite", (420.0, -40.0, 24.0), (0.0, 10.0, 40.0), 38.0)
+        bild_von("hinten", (-20.0, 400.0, 30.0), (0.0, 10.0, 36.0), 40.0)
+        bild_von("oben", (90.0, -300.0, 210.0), (0.0, 20.0, 30.0), 38.0)
+        bild_von("spielaufloesung", (4.0, kam_y, 52.0), ziel, 52.0, w=854)
+        bild_von("ferne", (4.0, kam_y, 52.0), ziel, 26.0)
 
     # Kapsel 462 x 174 aus dem hochaufgeloesten Held
-    cap = verkleinern(ausschnitt(a, 462 / 174, 0.5, 0.40, 1.0), 462, 174)
+    cap = verkleinern(ausschnitt(a, 462 / 174, 0.5, 0.45 if R2 else 0.40, 1.0), 462, 174)
     speichern(cap, os.path.join(BILDER, f"{VAR}_kapsel_462x174.png"))
+
+    if R2:
+        main_silhouette(obs, kam_y, ziel, LENS, hoehe)
+        return
 
     # Vergleich im selben Massstab: Spielmodelle am Tor
     gast = []
