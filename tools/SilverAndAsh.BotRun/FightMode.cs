@@ -251,7 +251,7 @@ internal sealed class FightMode
         private static (int X, int Z, int Enemies, int Cleared, int Doors) Snapshot(GameWorld now)
         {
             var (x, z) = Play.Cell(now.Player.Position);
-            var health = now.Ghouls.Sum(each => each.Health) + now.Bats.Sum(each => each.Health) + (now.Gorm?.Health ?? 0);
+            var health = now.Ghouls.Sum(each => each.Health) + now.Bats.Sum(each => each.Health) + now.CryptWardens.Sum(each => each.Health) + (now.Gorm?.Health ?? 0);
             return (x, z, health, now.Rooms.Count(room => room.IsCleared), now.Doors.Count(door => door.IsOpen));
         }
     }

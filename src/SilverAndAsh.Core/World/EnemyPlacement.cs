@@ -17,6 +17,7 @@ public static class EnemyPlacement
     {
         Ghoul,
         Bat,
+        Warden,
     }
 
     /// <summary>A copy of <paramref name="generated"/> whose level has its ghouls and bats placed.</summary>
@@ -28,6 +29,7 @@ public static class EnemyPlacement
         var random = new Random(generated.Seed);
         var ghouls = new List<(int X, int Z)>();
         var bats = new List<(int X, int Z)>();
+        var wardens = new List<(int X, int Z)>();
         var bosses = new List<(int X, int Z)>();
         foreach (var room in generated.Rooms.Where(room => room.Kind is RoomKind.Combat or RoomKind.Boss))
         {
@@ -48,6 +50,14 @@ public static class EnemyPlacement
                 .Where(cell => !bosses.Contains(cell))
                 .ToList();
             var placed = new List<((int X, int Z) Cell, Kind Kind)>();
+
+            // The crypt warden (issue #335) first, so it gets its place: one per room just before the boss room, if the budget pays for it.
+            if (WardenMayAppearIn(room, generated.Rooms, difficulty) && budget >= difficulty.CryptWardenCost && free.Count > 0)
+            {
+                placed.Add((free[0], Kind.Warden));
+                free.RemoveAt(0);
+                budget -= difficulty.CryptWardenCost;
+            }
 
             while (true)
             {
@@ -78,9 +88,26 @@ public static class EnemyPlacement
 
             ghouls.AddRange(placed.Where(enemy => enemy.Kind == Kind.Ghoul).Select(enemy => enemy.Cell));
             bats.AddRange(placed.Where(enemy => enemy.Kind == Kind.Bat).Select(enemy => enemy.Cell));
+            wardens.AddRange(placed.Where(enemy => enemy.Kind == Kind.Warden).Select(enemy => enemy.Cell));
         }
 
-        return generated with { Level = generated.Level.WithEnemies(ghouls, bats, bosses) };
+        return generated with { Level = generated.Level.WithEnemies(ghouls, bats, bosses, wardens) };
+    }
+
+    /// <summary>
+    /// True if a crypt warden may stand in <paramref name="room"/> (issue #335): a combat room at most
+    /// <see cref="DifficultyBalance.CryptWardenRoomsBeforeBoss"/> rooms of distance from the start short of the boss room
+    /// (or as far as it) - the rooms just before Gorm. Never without a boss room.
+    /// </summary>
+    public static bool WardenMayAppearIn(PlacedRoom room, IReadOnlyList<PlacedRoom> rooms, DifficultyBalance difficulty)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(difficulty);
+
+        var boss = rooms.FirstOrDefault(other => other.Kind == RoomKind.Boss);
+        return room.Kind == RoomKind.Combat && boss is not null && difficulty.CryptWardenRoomsBeforeBoss > 0
+            && boss.DistanceFromStart - room.DistanceFromStart <= difficulty.CryptWardenRoomsBeforeBoss;
     }
 
     /// <summary>

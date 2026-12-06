@@ -684,6 +684,14 @@ public static class PhotoScenes
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Announce, 4f))),
         new("crypt-warden-announce-2m", "The showroom's crypt warden announcing its blow, 2 m in front of it - the red eye up close (issue #530).",
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Announce, 2f))),
+        new("crypt-warden-enemy-4m", "A crypt warden of the level (not the showroom's) 4 m away in a bare hall, at rest: it has just noticed nobody yet (issue #335).",
+            studio => new PhotoSetup(studio.ArenaCryptWarden(4)) { Ticks = 1 }),
+        new("crypt-warden-enemy-windup", "A crypt warden of the level drawing back for its wide blow, halfway through the wind-up (issue #335).",
+            studio => new PhotoSetup(studio.ArenaCryptWarden(4))
+            {
+                Ticks = 900,
+                StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.WindingUp, WindUpProgress: >= 0.5f },
+            }),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
