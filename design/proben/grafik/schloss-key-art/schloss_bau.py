@@ -29,6 +29,7 @@ PAL_BLUT = [(27, 9, 15), (64, 17, 28), (105, 20, 34), (150, 20, 30), (175, 25, 3
 
 # Textur je Material: Meter je Wiederholung
 TEX_M = {"stein": 8.0, "dach": 6.0, "fels": 14.0, "rahmen": 4.0}
+FELS_WARP = False                      # Runde 4: Felstextur verzerren (keine sichtbare Kachelung)
 
 
 # --- Mesh-Sammler ----------------------------------------------------------------------------------------------------
@@ -463,6 +464,12 @@ def _fels_face(b, pts):
     n = (pts[1] - pts[0]).cross(pts[2] - pts[0])
     if n.z < 0:
         pts = [pts[0], pts[2], pts[1]]
+    if FELS_WARP:
+        s = TEX_M["fels"]
+        uv = [(p.x / s + 0.35 * math.sin(p.y / 29.0) + 0.2 * math.sin((p.x + p.y) / 17.0),
+               p.y / s + 0.35 * math.sin(p.x / 41.0) + 0.2 * math.cos((p.x - p.y) / 23.0)) for p in pts]
+        b.face("fels", pts, uv=uv)
+        return
     b.face("fels", pts)
 
 

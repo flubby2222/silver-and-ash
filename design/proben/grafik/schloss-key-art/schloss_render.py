@@ -31,9 +31,10 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 VAR = args[0] if args else "a"
 MODUS = args[1] if len(args) > 1 else "test"
 BREITE = int(args[2]) if len(args) > 2 else 960
-R3 = VAR == "d"                                             # Runde 3: gestaffelt, Himmelskugel, Huegel, Wald nach Dichte
-R2 = VAR in ("c", "d")                                      # Runde 2/3: glatter Himmel, anderer Mond
-BASIS = os.path.join(HIER, "runde-3" if R3 else "runde-2") if R2 else HIER
+R4 = VAR == "e"                                             # Runde 4: wie d, aber hoehere Tuerme, lesbare Bruecken, Luft
+R3 = VAR in ("d", "e")                                      # Runde 3/4: gestaffelt, Himmelskugel, Huegel, Wald nach Dichte
+R2 = VAR in ("c", "d", "e")                                 # Runde 2/3/4: glatter Himmel, anderer Mond
+BASIS = os.path.join(HIER, "runde-4" if R4 else "runde-3" if R3 else "runde-2") if R2 else HIER
 MODELLE = os.path.join(BASIS, "modelle")
 BILDER = os.path.join(BASIS, "bilder")
 TEXTUREN = os.path.join(BASIS, "texturen")
@@ -41,6 +42,9 @@ if R2:
     import schloss_runde2 as sr2                            # noqa: E402
     import schloss_runde3 as sr3                            # noqa: E402
     sb.TEX_M["fels"] = 64.0                                 # grobere Felstextur gegen Moire
+    if R4:
+        import schloss_runde4 as sr4                        # noqa: E402
+        sb.FELS_WARP = True                                 # Felstextur verzerrt, damit sich die Kacheln nicht wiederholen
     MOND = (-12.0, 1000.0, 170.0)
     MOND_R = 270.0
 
@@ -348,7 +352,7 @@ def wald3(b, kamera_y, g, seed=4):
                 continue
             dc = math.hypot(px - 5, py - 60)
             clump = float(sb._noise(np.array(px), np.array(py), 51, ((0.012, 1.0), (0.03, 0.6))))
-            dens = 0.75 + 0.9 * clump + 0.8 * math.exp(-max(dc - 120, 0) / 140.0)
+            dens = (1.05 if R4 else 0.75) + 0.9 * clump + 0.8 * math.exp(-max(dc - 120, 0) / 140.0)
             if rr.random() > dens:
                 continue
             z = float(welt_hoehe(np.array(px), np.array(py), kamera_y))
@@ -609,7 +613,7 @@ def bauen():
     lr = random.Random(5)
     g = sr3.GelaendeD() if R3 else sr2.GelaendeC() if R2 else se.gelaende(VAR)
     b = sb.Bau()
-    (sr3.entwurf_d if R3 else sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
+    (sr4.entwurf_e if R4 else sr3.entwurf_d if R3 else sr2.entwurf_c if R2 else se.entwurf_a if VAR == "a" else se.entwurf_b)(b, g, lr)
     schloss_dreiecke = b.tris()
     fb = sb.Bau()
     if R3:
@@ -685,7 +689,7 @@ def main():
     licht(obs)
     sc = bpy.context.scene
 
-    ziel = (-2.0, 50.0, 78.0) if R3 else (-2.0, 20.0, 70.0) if R2 else (-2.0, 20.0, 34.0)
+    ziel = (-2.0, 50.0, 92.0) if R4 else (-2.0, 50.0, 78.0) if R3 else (-2.0, 20.0, 70.0) if R2 else (-2.0, 20.0, 34.0)
     LENS = 34.0 if R2 else 52.0
     tx = 14.0 if VAR == "a" else -14.0
     held = kamera("held", (4.0, kam_y, 52.0), ziel, LENS, 1, 1)
