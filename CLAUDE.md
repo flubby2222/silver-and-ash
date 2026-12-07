@@ -46,6 +46,7 @@ Mehrere dieser Regeln erzwingen Hooks in [.claude/hooks/](.claude/hooks/). Block
 - Stil-Dokumente: `docs/design/art-bible.md` und `docs/design/audio-bible.md`. Designer lesen sie vor jeder Aufgabe; jede Ablehnung wird dort zur Regel.
 - **Alles per Skript erzeugt, nichts heruntergeladen** (Modelle mit Blender-Python, Audio per Synthese). Jede Asset-Datei steht mit Skript und Datum in `assets/HERKUNFT.md`.
 - Probestücke entstehen außerhalb des Spiels. Ins Spiel kommt erst, was den Stil dreimal in Folge ohne Nacharbeit trifft.
+- **Probestücke kommen schlank auf `main`:** die Skripte aller Runden, das angenommene Ergebnis und die Bilder, auf die sich Urteile beziehen. Zwischen-Modelle und Einzelansichten älterer Runden bleiben auf dem Arbeits-Branch, der dafür nicht gelöscht wird; abgelehnte Varianten bleiben als Option in den Bausteinen unter `tools/`, damit spätere Stücke sie wiederverwenden können (Entscheidung vom 2026-12-07: Der Jäger hatte nach 23 Runden 140 MB Probestücke, und das öffentliche Repository vergisst nichts).
 - **Designer werden gemessen:** Jedes Urteil des Menschen trägt die Leitung in `docs/design/abnahmen.md` ein; die drei Kennzahlen daraus stehen in jeder Retro. Das Vorhandene ist für Designer Orientierung, kein Maßstab.
 - **Ton beurteilt der Mensch:** Die Leitung kann nicht hören. Pro neuer Geräusch-Kategorie eine Hörprobe vor der ersten Integration.
 
