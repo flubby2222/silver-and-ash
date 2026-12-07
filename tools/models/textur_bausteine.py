@@ -371,10 +371,14 @@ def kanten(ob, material_wechsel=True, paar=None, offen=True):
     return np.array(out, float).reshape(-1, 2, 3)
 
 
-def backen(objs, aufloesung):
+def backen(objs, aufloesung, werte=None):
     """Rastert alle Dreiecke in den Atlas. Liefert dict mit Feldern je Texel (Zeile 0 = unten, wie Blender-Bilder):
-    obj (-1 leer), flaeche, P (Ort, Welt), N (Normale), dazu px[obj] = Meter je Texel."""
+    obj (-1 leer), flaeche, P (Ort, Welt), N (Normale), dazu px[obj] = Meter je Texel.
+    werte: optional {Objektname: Array (Ecken x k)} – je Ecke gebackene Werte (etwa aus ao_ecken), werden baryzentrisch
+    auf die Texel verteilt und kommen als Feld "werte" (res x res x k) zurueck."""
     res = aufloesung
+    k = len(next(iter(werte.values()))[0]) if werte else 0
+    WV = np.zeros((res, res, k))
     obj = np.full((res, res), -1, np.int32)
     fl = np.zeros((res, res), np.int32)
     P = np.zeros((res, res, 3))
@@ -431,8 +435,10 @@ def backen(objs, aufloesung):
             P[ys, xs] = W @ p3
             n = W @ ln[L]
             N[ys, xs] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+            if k and ob.name in werte:
+                WV[ys, xs] = W @ werte[ob.name][V]
         px[oi] = math.sqrt(a3 / max(auv, 1e-9))
-    return {"obj": obj, "flaeche": fl, "P": P, "N": N, "px": px, "res": res}
+    return {"obj": obj, "flaeche": fl, "P": P, "N": N, "px": px, "res": res, "werte": WV}
 
 
 def ausbluten(rgb, belegt, schritte=4):
@@ -513,3 +519,105 @@ def uv_layout_zeichnen(objs, atlas_rgb, skala=8, linie=(235, 225, 120)):
                 q = np.clip(np.round(a + (b - a) * t).astype(int), 0, R - 1)
                 img[q[:, 1], q[:, 0]] = linie
     return img
+
+
+# =================================================================================================================================
+# Schattierung: Verdunkelung (Ambient Occlusion) und Schlagschatten je Ecke backen, fuer gemalte Schatten im PS1/PS2-Stil
+# =================================================================================================================================
+def bvh_aus(objs):
+    """Ein BVH-Baum (Strahltest) ueber alle Objekte in Weltkoordinaten; liefert (baum, Liste Objektname je Dreieck)."""
+    from mathutils.bvhtree import BVHTree
+    verts, tris, wem = [], [], []
+    for ob in objs:
+        me = ob.data
+        me.calc_loop_triangles()
+        o = len(verts)
+        M = ob.matrix_world
+        verts.extend(tuple(M @ v.co) for v in me.vertices)
+        for t in me.loop_triangles:
+            tris.append(tuple(o + i for i in t.vertices))
+            wem.append(ob.name)
+    return BVHTree.FromPolygons(verts, tris), wem
+
+
+def _halbkugel(n, seed=0):
+    """n kosinusgewichtete Richtungen um +z (Fibonacci-Spirale, ohne Zufall: gleiche Werte bei jedem Lauf)."""
+    i = np.arange(n) + 0.5
+    r = np.sqrt(i / n)
+    a = i * math.pi * (3 - math.sqrt(5)) + seed
+    return np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - r * r)], 1)
+
+
+def ecken_normalen(ob):
+    M = ob.matrix_world.to_3x3()
+    n = np.array([tuple(M @ v.normal) for v in ob.data.vertices])
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+
+
+def ao_ecken(objs, strahlen=48, weite=0.15, versatz=0.002, baum=None, nur=None):
+    """Verdunkelung je Ecke: Anteil der Strahlen aus der Halbkugel ueber der Ecke, die innerhalb `weite` (m) irgendein Teil
+    treffen, gewichtet nach Naehe (nahe Treffer zaehlen voll). Liefert {Objektname: Array (Ecken,)} mit 0 = frei, 1 = zu.
+    Je Ecke statt je Texel: wenige tausend Ecken statt hunderttausend Texel, und der Verlauf wird glatt, so dass er sich
+    beim Runden auf Palettenstufen zu sauberen Baendern ordnet. nur: Objektnamen, fuer die gerechnet wird (Rest 0)."""
+    from mathutils import Vector
+    if baum is None:
+        baum, _ = bvh_aus(objs)
+    H = _halbkugel(strahlen)
+    aus = {}
+    for ob in objs:
+        if nur is not None and ob.name not in nur:
+            aus[ob.name] = np.zeros(len(ob.data.vertices))
+            continue
+        M = ob.matrix_world
+        co = np.array([tuple(M @ v.co) for v in ob.data.vertices])
+        nv = ecken_normalen(ob)
+        occ = np.zeros(len(co))
+        for i, (p, n) in enumerate(zip(co, nv)):
+            t = np.cross(n, (1.0, 0.0, 0.0) if abs(n[0]) < 0.9 else (0.0, 1.0, 0.0))
+            t /= np.linalg.norm(t)
+            b = np.cross(n, t)
+            D = H[:, :1] * t + H[:, 1:2] * b + H[:, 2:] * n
+            o = Vector(p + n * versatz)
+            s = 0.0
+            for d in D:
+                hit = baum.ray_cast(o, Vector(d), weite)
+                if hit[0] is not None:
+                    s += 1.0 - 0.5 * hit[3] / weite
+            occ[i] = s / len(D)
+        aus[ob.name] = occ
+    return aus
+
+
+def schlagschatten_ecken(objs, werfer, richtung, weite=0.4, versatz=0.002, kegel=8, streuung=0.12, nur=None):
+    """Schlagschatten je Ecke: Anteil der Strahlen (ein kleiner Kegel um `richtung`, Weltachsen), die ein Objekt aus `werfer`
+    treffen, etwa die Hutkrempe ueber dem Gesicht. Liefert {Objektname: Array (Ecken,)} mit 0 = Licht, 1 = Schatten."""
+    from mathutils import Vector
+    baum, wem = bvh_aus(werfer)
+    r = np.asarray(richtung, float)
+    r /= np.linalg.norm(r)
+    t = np.cross(r, (1.0, 0.0, 0.0) if abs(r[0]) < 0.9 else (0.0, 1.0, 0.0))
+    t /= np.linalg.norm(t)
+    b = np.cross(r, t)
+    D = [r] + [r + streuung * (math.cos(a) * t + math.sin(a) * b) for a in np.linspace(0, 2 * math.pi, kegel, endpoint=False)]
+    aus = {}
+    for ob in objs:
+        if nur is not None and ob.name not in nur:
+            aus[ob.name] = np.zeros(len(ob.data.vertices))
+            continue
+        M = ob.matrix_world
+        co = np.array([tuple(M @ v.co) for v in ob.data.vertices])
+        nv = ecken_normalen(ob)
+        sch = np.zeros(len(co))
+        for i, (p, n) in enumerate(zip(co, nv)):
+            o = Vector(p + n * versatz)
+            sch[i] = sum(baum.ray_cast(o, Vector(d / np.linalg.norm(d)), weite)[0] is not None for d in D) / len(D)
+        aus[ob.name] = sch
+    return aus
+
+
+def schattieren(v, verdunkelung, licht, tief=1.6, hell=0.9, schwelle=0.12, spanne=0.45):
+    """Gemalte Schattierung in Palettenstufen: v (Stufe, Kommazahl) wird um bis zu `tief` Stufen dunkler, wo die gebackene
+    Verdunkelung ueber `schwelle` liegt (offene Flaechen bleiben unberuehrt, damit sich echtes Licht und Textur nicht doppelt
+    abdunkeln), und um bis zu `hell` Stufen heller an Lichtkanten (licht 0..1, etwa TB.verlauf(N_y, 0.5, 0.85))."""
+    d = np.clip((np.asarray(verdunkelung) - schwelle) / spanne, 0, 1)
+    return v - tief * d + hell * np.asarray(licht) * (1 - d)

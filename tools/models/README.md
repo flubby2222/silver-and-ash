@@ -17,7 +17,7 @@ Achsen: Die Modelle stehen in Spielachsen bzw. glTF-Achsen. x zeigt nach rechts,
 | `figur_pruefen.ps1` | Führt alle Prüfungen einer Figur auf einmal aus, mit einer Liste von Teile-Paaren, und gibt eine Tabelle aus. Exit 0 bedeutet, dass alle Paare frei sind | siehe *Ablauf*, Schritt 4 |
 | `dreiecke_zaehlen.py` | Zählt die Dreiecke je Teil und je Gruppe nach dem Namensanfang | `blender --background --python tools/models/dreiecke_zaehlen.py -- figur.glb hair hand` |
 | `../rundum-blatt.py` | Rendert ein Rundum-Blatt aus 8 Richtungen. Es kann auch eigene Ansichten zeigen, eine Körperstelle aus der Nähe (`--ziel`, `--ausschnitt`, `--tiefe`) und alt neben neu (`--vergleich alt.glb`) | siehe Docstring im Skript |
-| `textur_bausteine.py` | Python-Modul für Texturatlanten (Runde 16): UVs aller Teile in einen Atlas packen, Kopf als Kugelabwicklung, Oberflächenpunkte je Texel backen, Pinsel (Rauschen, Streifen, Verläufe, Abstand zu Nähten), Farben auf Palettenreihen runden, Ausbluten, Speichern, UV-Layout als Bild | `import textur_bausteine as TB` (siehe unten) |
+| `textur_bausteine.py` | Python-Modul für Texturatlanten (Runde 16): UVs aller Teile in einen Atlas packen, Kopf als Kugelabwicklung, Oberflächenpunkte je Texel backen, Pinsel (Rauschen, Streifen, Verläufe, Abstand zu Nähten), gebackene Schattierung (Runde 17: Ambient Occlusion, Schlagschatten, Lichtkanten in Palettenstufen), Farben auf Palettenreihen runden, Ausbluten, Speichern, UV-Layout als Bild | `import textur_bausteine as TB` (siehe unten) |
 | `textur_pruefen.py` | Prüft ein Textur-PNG ohne Blender: Größe, Farbzahl, jede Farbe in `assets/palette/hauptpalette.json` oder in einer gemeldeten Extra-Liste. Exit 1 bei Verstoß | `python tools/models/textur_pruefen.py atlas.png --groesse 128 --max-farben 32 --extra "58,36,40;98,64,60"` |
 | `psx.py`, `check_closed.py`, `achsen.py` | Ältere Werkzeuge für Waffen und Requisiten: PS1-Look, geschlossene Netze, gerade Achsen | Docstring im jeweiligen Skript |
 
@@ -77,6 +77,14 @@ d = TB.abstand_zu_kanten(P, TB.kanten(ob))                       # Abstand zur N
 t = TB.verlauf(lage, 0.0, 0.25)                                  # weicher Verlauf, z. B. Haaransatz dunkel -> hell
 stufe = TB.stufe_waehlen(v, erlaubt_stufen)                     # gemalter Wert -> erlaubte Stufe, ohne Dithering
 rgb = TB.reihe_quantisieren(farben_n_x_3, erlaubte_farben)       # letzte Sicherung: jede Farbe auf eine erlaubte runden
+
+# 3b) Schattierung (Runde 17): je Ecke backen, ueber backen(werte=) auf die Texel verteilen, in Palettenstufen anwenden.
+ao = TB.ao_ecken(objs, strahlen=40, weite=0.14)                  # {name: 0..1}, Verdunkelung in Ecken und Spalten
+kr = TB.schlagschatten_ecken(objs, hut_objs, richtung=(0, -0.35, 1), weite=0.35, nur={"head"})   # z. B. Krempe aufs Gesicht
+daten = TB.backen(objs, 128, werte={o.name: np.stack([ao[o.name], kr[o.name]], 1) for o in objs})  # daten["werte"]: res x res x 2
+licht = TB.verlauf(N[:, 1], 0.45, 0.85)                          # Lichtkanten an nach oben gewandten Flaechen
+v = TB.schattieren(v, verdunkelung, licht, tief=2.0, hell=1.1)  # in Stufen der Reihe; schwelle=0.12 laesst offene Flaechen
+#    unberuehrt, damit sich gemalter Schatten und echtes Licht nicht doppelt verdunkeln. Beispiel: runde-17/jaeger17.py.
 
 # 4) Ausbluten (leere Texel am Inselrand mit dem Nachbarn füllen, damit Kanten keine Fremdfarbe ziehen), speichern, ans Material haengen, UV-Layout zeichnen
 rgb = TB.ausbluten(rgb, belegt, schritte=4)
