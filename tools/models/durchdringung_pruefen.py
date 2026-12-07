@@ -8,7 +8,15 @@ Aufruf:
 muster_a / muster_b sind Teile von Objektnamen (mehrere mit Komma), z. B. "hair" und "collar,body,coat".
 Ausgabe je Paar: DURCHDRINGUNG <a> <b> <anzahl> (Schwerpunkt der Schnitte in Blender-Achsen), am Ende ERGEBNIS frei|durchdringt.
 Erstellt fuer den Jaeger der Key-Art (Issue #938, Haar und Zopf duerfen nicht durch Kragen oder Mantel stossen).
+
+Gehaltene Gegenstaende (Hand am Pistolengriff):
+    ... -- <modell.glb> hand_r stock,barrel --kontakt <modell.kontakt.json> [--einzeln]
+Die Kontakt-Datei kennzeichnet die Innenflaeche: {"hand_r": [[x, y, z, radius], ...]} in Blender-Weltachsen. Ein Schnitt,
+dessen Dreieck des gehaltenen Teils (A) mit seinem Schwerpunkt in einer dieser Kugeln liegt, ist Beruehrung und wird als
+KONTAKT <a> <b> <anzahl> (erlaubt) gemeldet; jeder andere Schnitt zaehlt als Durchdringung (der Griff sticht dann durch
+Handruecken oder Finger). Ohne Kontakt-Datei zaehlt jeder Schnitt. --einzeln listet jeden Schnitt mit Lage (zum Suchen).
 """
+import json
 import sys
 
 import bpy
@@ -31,6 +39,12 @@ def tree(o, dg):
 
 def main():
     a = sys.argv[sys.argv.index("--") + 1:]
+    einzeln = "--einzeln" in a
+    kontakt = {}
+    if "--kontakt" in a:
+        with open(a[a.index("--kontakt") + 1], encoding="utf-8") as f:
+            kontakt = {k: v for k, v in json.load(f).items() if isinstance(v, list)}
+    a = [x for i, x in enumerate(a) if not x.startswith("--") and not (i > 0 and a[i - 1] == "--kontakt")]
     path, pa, pb = a[0], a[1].split(","), a[2].split(",")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=path)
@@ -48,10 +62,21 @@ def main():
             tb, _, _ = tree(ob, dg)
             hits = ta.overlap(tb)
             if hits:
+                kugeln = [k for name, ks in kontakt.items() if name in oa.name for k in ks]
                 cs = [sum((va[i] for i in fa[h[0]]), va[0] * 0) / len(fa[h[0]]) for h in hits]
-                c = sum(cs, cs[0] * 0) / len(cs)
-                print("DURCHDRINGUNG %s %s %d (%.3f, %.3f, %.3f)" % (oa.name, ob.name, len(hits), c.x, c.y, c.z))
-                total += len(hits)
+                erlaubt = [any((c.x - k[0]) ** 2 + (c.y - k[1]) ** 2 + (c.z - k[2]) ** 2 <= k[3] ** 2 for k in kugeln)
+                           for c in cs]
+                ck = [c for c, e in zip(cs, erlaubt) if e]
+                cs = [c for c, e in zip(cs, erlaubt) if not e]
+                if ck:
+                    print("KONTAKT %s %s %d (erlaubt)" % (oa.name, ob.name, len(ck)))
+                if cs:
+                    c = sum(cs, cs[0] * 0) / len(cs)
+                    print("DURCHDRINGUNG %s %s %d (%.3f, %.3f, %.3f)" % (oa.name, ob.name, len(cs), c.x, c.y, c.z))
+                    if einzeln:
+                        for q in cs:
+                            print("  SCHNITT %.4f %.4f %.4f" % (q.x, q.y, q.z))
+                    total += len(cs)
     print("ERGEBNIS", "frei" if total == 0 else "durchdringt (%d Dreieckspaare)" % total)
 
 

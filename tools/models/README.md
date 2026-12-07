@@ -14,7 +14,8 @@ Achsen: Die Modelle stehen in Spielachsen bzw. glTF-Achsen. x zeigt nach rechts,
 | `sdf_netz.py` | Distanzfeld → geschlossenes Netz (Surface Nets). Für organische Grundformen wie Körper, Kopf und Stiefel, ohne Blender lauffähig | `verts, quads = mesh_sdf(fn, lo, hi, h)` |
 | `durchdringung_pruefen.py` | Findet Dreiecke zweier Teile, die einander schneiden | `blender --background --python tools/models/durchdringung_pruefen.py -- figur.glb hair collar,coat` |
 | `abstand_pruefen.py` | Prüft den kleinsten Abstand zweier Teile im Raum und in der Silhouette aus 16 Blickrichtungen | `blender --background --python tools/models/abstand_pruefen.py -- figur.glb pistol hat_brim --rand 0.01` |
-| `figur_pruefen.ps1` | Führt alle Prüfungen einer Figur auf einmal aus, mit einer Liste von Teile-Paaren, und gibt eine Tabelle aus. Exit 0 bedeutet, dass alle Paare frei sind | siehe *Ablauf*, Schritt 4 |
+| `figur_pruefen.ps1` | Führt alle Prüfungen einer Figur auf einmal aus, mit einer Liste von Teile-Paaren, und gibt eine Tabelle aus. Exit 0 bedeutet, dass alle Paare frei sind. `-Gehalten "hand_r:stock,barrel"` prüft eine Hand gegen ihren Gegenstand; erlaubt sind nur Schnitte in den Kontaktflächen aus `<modell>.kontakt.json` | siehe *Ablauf*, Schritt 4 |
+| `gehalten_nah.py` | Rendert Hand und gehaltenen Gegenstand allein aus vier Richtungen des Griffs (vorn, außen, hinten, innen), optional alt über neu | `blender --background --python tools/models/gehalten_nah.py -- figur.glb hand.png --rahmen figur.kontakt.json --vergleich alt.glb` |
 | `dreiecke_zaehlen.py` | Zählt die Dreiecke je Teil und je Gruppe nach dem Namensanfang | `blender --background --python tools/models/dreiecke_zaehlen.py -- figur.glb hair hand` |
 | `../rundum-blatt.py` | Rendert ein Rundum-Blatt aus 8 Richtungen. Es kann auch eigene Ansichten zeigen, eine Körperstelle aus der Nähe (`--ziel`, `--ausschnitt`, `--tiefe`) und alt neben neu (`--vergleich alt.glb`) | siehe Docstring im Skript |
 | `textur_bausteine.py` | Python-Modul für Texturatlanten (Runde 16): UVs aller Teile in einen Atlas packen, Kopf als Kugelabwicklung, Oberflächenpunkte je Texel backen, Pinsel (Rauschen, Streifen, Verläufe, Abstand zu Nähten), gebackene Schattierung (Runde 17: Ambient Occlusion, Schlagschatten, Lichtkanten in Palettenstufen), Farben auf Palettenreihen runden, Ausbluten, Speichern, UV-Layout als Bild | `import textur_bausteine as TB` (siehe unten) |
@@ -107,7 +108,7 @@ Was die Auflösung trägt: Bei 128 × 128 hat eine Figur von 1,8 m etwa 3–4 cm
      -Abstand "pistol,barrel:hat_brim"
    ```
    `-ExecutionPolicy Bypass` ist nötig, weil Windows fremde `.ps1` sonst sperrt. Die Hooks des Projekts rufen ihre Skripte genauso auf.
-   Bewusste Berührungen gehören nicht in die Liste, etwa eine Hand, die einen Griff umfasst.
+   Eine Hand am Griff kommt nicht in `-Durchdringung`, sondern in `-Gehalten "hand_r:stock,barrel,fittings,cock"`. Der Erzeuger schreibt dazu `<modell>.kontakt.json`: Kugeln `[x, y, z, r]` (Blender-Weltachsen) um die Ecken der Innenfläche, die den Griff berühren dürfen, und den Griff-Rahmen für `gehalten_nah.py`. Jeder Schnitt außerhalb dieser Kugeln ist eine Durchdringung, auch ohne Datei. Baue die Hand so, dass jede Röhre mit Radius plus Luft außerhalb eines Griffquaders liegt, mit einem eigenen Punkt je Griffkante; eine Sehne zwischen zwei Fingerpunkten schneidet sonst die Kante (Jäger Runde 19).
 5. **Zählen.** Prüfe mit `dreiecke_zaehlen.py` die Grenzen aus der Art Bible bzw. dem Auftrag.
 6. **Ansehen.** Erzeuge ein Rundum-Blatt, Nahansichten der geänderten Stellen aus vier Winkeln und, sobald es eine Vorfassung gibt, alt neben neu:
    ```
