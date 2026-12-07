@@ -15,6 +15,7 @@ import bildhilfe as bh  # noqa: E402
 
 for arg in sys.argv[sys.argv.index("--") + 1:]:
     pfad, _, zusatz = arg.partition("@")
+    pfad = os.path.abspath(pfad)
     m = bh.load_png(pfad)[..., :3] > 127
     H, W = m.shape[:2]
     if zusatz:
