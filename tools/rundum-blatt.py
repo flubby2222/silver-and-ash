@@ -14,10 +14,12 @@ Aufruf:
   --ziel         Nahansicht: Mittelpunkt in glTF-Achsen (y oben, z vorn) statt der Modellmitte, z. B. die Hand
   --ausschnitt   Nahansicht: Bildhoehe in Metern (orthografisch); ohne Angabe die ganze Figur
   --vergleich    zweites Modell (z. B. die alte Fassung): wird mit denselben Ansichten als obere Zeile(n) gerendert,
-                 das Hauptmodell darunter. Gleiche Kamera, gleiches Licht, gleicher Massstab.
+                 das Hauptmodell darunter. Gleiche Kamera, gleiches Licht, gleicher Massstab. Mehrere Modelle mit Komma
+                 getrennt (Varianten): je Modell eine Zeile in dieser Reihenfolge, das Hauptmodell zuletzt.
   --spalten      Ansichten je Zeile (Standard 4)
   --tiefe        Nahansicht: nur zeigen, was hoechstens so viele Meter vor oder hinter dem Ziel liegt (Kamera-Clipping),
                  damit z. B. der Rumpf die Hand in der Seitenansicht nicht verdeckt
+  --ohne         Teile ausblenden, deren Name mit einem der Praefixe beginnt (z. B. --ohne skirt,coat,belt)
 Das Modell steht in glTF-Achsen (y oben, z vorn); die Vorderansicht ist das erste Bild links oben.
 
 Beispiele:
@@ -49,6 +51,7 @@ ap.add_argument("--ausschnitt", type=float, default=0.0)
 ap.add_argument("--vergleich", default="")
 ap.add_argument("--spalten", type=int, default=4)
 ap.add_argument("--tiefe", type=float, default=0.0)
+ap.add_argument("--ohne", default="")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out = os.path.abspath(args.out)
 args.glb = os.path.abspath(args.glb)
@@ -65,9 +68,16 @@ def load(path):
 
 
 groups = []
-if args.vergleich:
-    groups.append(load(os.path.abspath(args.vergleich)))
+for vg in (t for t in args.vergleich.split(",") if t):
+    groups.append(load(os.path.abspath(vg)))
 groups.append(load(args.glb))
+if args.ohne:
+    weg = tuple(t for t in args.ohne.split(",") if t)
+    for g in groups:
+        for o in list(g):
+            if o.type == "MESH" and o.name.startswith(weg):
+                g.remove(o)
+                bpy.data.objects.remove(o, do_unlink=True)
 objs = [o for g in groups for o in g if o.type == "MESH"]
 mn = Vector((1e9,) * 3)
 mx = Vector((-1e9,) * 3)
