@@ -1,0 +1,125 @@
+"""Prueft eine Textur (PNG) gegen die Regeln der Art Bible: Groesse, Farbzahl und ob jede Farbe in der Hauptpalette liegt.
+
+Reines Python (zlib), kein Blender, kein NumPy. Liest 8-Bit-PNGs mit RGB oder RGBA, ohne Interlacing.
+
+Aufruf (aus dem Repository-Wurzelverzeichnis):
+    python tools/models/textur_pruefen.py <bild.png> [--max-farben 32] [--groesse 128]
+           [--extra "58,36,40;98,64,60"] [--palette assets/palette/hauptpalette.json] [--alle]
+
+  --max-farben   hoechstens so viele verschiedene Farben (Art Bible: 32 je Figur); 0 = nicht pruefen
+  --groesse      Breite und Hoehe muessen genau so gross sein; 0 = nicht pruefen
+  --extra        zusaetzlich erlaubte Farben, die nicht in der Palette stehen (z. B. eine gemeldete Hautreihe);
+                 sie werden im Bericht eigens gezaehlt, damit die Abweichung sichtbar bleibt
+  --alle         jede Farbe mit Reihe und Stufe und Anteil auflisten
+
+Ausgabe: je Farbe die Palettenreihe und Stufe, dazu "OK" oder "FEHLER". Rueckgabewert 1, wenn eine Regel verletzt ist.
+"""
+import argparse
+import json
+import os
+import struct
+import sys
+import zlib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def png_lesen(pfad):
+    """Liefert (breite, hoehe, liste von (r, g, b)) je Pixel, Zeile fuer Zeile von oben."""
+    daten = open(pfad, "rb").read()
+    if daten[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("keine PNG-Datei: %s" % pfad)
+    pos, idat, kopf = 8, b"", None
+    while pos < len(daten):
+        laenge, typ = struct.unpack(">I4s", daten[pos:pos + 8])
+        inhalt = daten[pos + 8:pos + 8 + laenge]
+        if typ == b"IHDR":
+            kopf = struct.unpack(">IIBBBBB", inhalt)
+        elif typ == b"IDAT":
+            idat += inhalt
+        elif typ == b"IEND":
+            break
+        pos += 12 + laenge
+    w, h, tiefe, farbtyp, _, _, interlace = kopf
+    if tiefe != 8 or farbtyp not in (2, 6) or interlace:
+        raise ValueError("nur 8-Bit-RGB/RGBA ohne Interlacing (Tiefe %d, Farbtyp %d)" % (tiefe, farbtyp))
+    bpp = 3 if farbtyp == 2 else 4
+    roh = zlib.decompress(idat)
+    zeile = w * bpp
+    vorher = bytearray(zeile)
+    pixel = []
+    i = 0
+    for _ in range(h):
+        f = roh[i]
+        z = bytearray(roh[i + 1:i + 1 + zeile])
+        i += 1 + zeile
+        for x in range(zeile):
+            a = z[x - bpp] if x >= bpp else 0
+            b = vorher[x]
+            c = vorher[x - bpp] if x >= bpp else 0
+            if f == 1:
+                z[x] = (z[x] + a) & 255
+            elif f == 2:
+                z[x] = (z[x] + b) & 255
+            elif f == 3:
+                z[x] = (z[x] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                z[x] = (z[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        pixel.extend(tuple(z[x:x + 3]) for x in range(0, zeile, bpp))
+        vorher = z
+    return w, h, pixel
+
+
+def palette_farben(pfad):
+    d = json.load(open(pfad, encoding="utf-8"))
+    farben = {}
+    for art in ("grund", "akzent"):
+        for reihe in d.get(art, []):
+            for stufe, f in enumerate(reihe["farben"]):
+                farben.setdefault(tuple(f), "%s %d" % (reihe["name"], stufe))
+    return farben
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("bild")
+    ap.add_argument("--max-farben", type=int, default=32)
+    ap.add_argument("--groesse", type=int, default=0)
+    ap.add_argument("--extra", default="")
+    ap.add_argument("--palette", default=os.path.join(ROOT, "assets", "palette", "hauptpalette.json"))
+    ap.add_argument("--alle", action="store_true")
+    a = ap.parse_args(argv)
+    w, h, pixel = png_lesen(a.bild)
+    pal = palette_farben(a.palette)
+    extra = {}
+    for i, t in enumerate(x for x in a.extra.split(";") if x.strip()):
+        extra[tuple(int(v) for v in t.split(","))] = "extra %d" % i
+    zahl = {}
+    for p in pixel:
+        zahl[p] = zahl.get(p, 0) + 1
+    fehler = []
+    if a.groesse and (w, h) != (a.groesse, a.groesse):
+        fehler.append("Groesse %d x %d statt %d x %d" % (w, h, a.groesse, a.groesse))
+    if a.max_farben and len(zahl) > a.max_farben:
+        fehler.append("%d Farben, erlaubt %d" % (len(zahl), a.max_farben))
+    fremd = [f for f in zahl if f not in pal and f not in extra]
+    if fremd:
+        fehler.append("%d Farben ausserhalb der Palette: %s" % (len(fremd), ", ".join(str(f) for f in fremd[:8])))
+    n_extra = sum(zahl[f] for f in zahl if f in extra and f not in pal)
+    print("%s: %d x %d, %d Farben, davon %d in der Palette, %d Extra (%.1f %% der Texel), %d fremd"
+          % (os.path.basename(a.bild), w, h, len(zahl), sum(1 for f in zahl if f in pal),
+             sum(1 for f in zahl if f in extra and f not in pal), 100.0 * n_extra / len(pixel), len(fremd)))
+    if a.alle:
+        for f, n in sorted(zahl.items(), key=lambda kv: -kv[1]):
+            print("  %-16s %-20s %5.1f %%" % (f, pal.get(f) or extra.get(f) or "FREMD", 100.0 * n / len(pixel)))
+    for t in fehler:
+        print("FEHLER:", t)
+    if not fehler:
+        print("OK")
+    return 1 if fehler else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

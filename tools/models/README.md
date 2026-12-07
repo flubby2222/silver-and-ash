@@ -17,6 +17,8 @@ Achsen: Die Modelle stehen in Spielachsen bzw. glTF-Achsen. x zeigt nach rechts,
 | `figur_pruefen.ps1` | Führt alle Prüfungen einer Figur auf einmal aus, mit einer Liste von Teile-Paaren, und gibt eine Tabelle aus. Exit 0 bedeutet, dass alle Paare frei sind | siehe *Ablauf*, Schritt 4 |
 | `dreiecke_zaehlen.py` | Zählt die Dreiecke je Teil und je Gruppe nach dem Namensanfang | `blender --background --python tools/models/dreiecke_zaehlen.py -- figur.glb hair hand` |
 | `../rundum-blatt.py` | Rendert ein Rundum-Blatt aus 8 Richtungen. Es kann auch eigene Ansichten zeigen, eine Körperstelle aus der Nähe (`--ziel`, `--ausschnitt`, `--tiefe`) und alt neben neu (`--vergleich alt.glb`) | siehe Docstring im Skript |
+| `textur_bausteine.py` | Python-Modul für Texturatlanten (Runde 16): UVs aller Teile in einen Atlas packen, Kopf als Kugelabwicklung, Oberflächenpunkte je Texel backen, Pinsel (Rauschen, Streifen, Verläufe, Abstand zu Nähten), Farben auf Palettenreihen runden, Ausbluten, Speichern, UV-Layout als Bild | `import textur_bausteine as TB` (siehe unten) |
+| `textur_pruefen.py` | Prüft ein Textur-PNG ohne Blender: Größe, Farbzahl, jede Farbe in `assets/palette/hauptpalette.json` oder in einer gemeldeten Extra-Liste. Exit 1 bei Verstoß | `python tools/models/textur_pruefen.py atlas.png --groesse 128 --max-farben 32 --extra "58,36,40;98,64,60"` |
 | `psx.py`, `check_closed.py`, `achsen.py` | Ältere Werkzeuge für Waffen und Requisiten: PS1-Look, geschlossene Netze, gerade Achsen | Docstring im jeweiligen Skript |
 
 ## figur_bausteine.py einbinden
@@ -48,6 +50,41 @@ P = FB.radial_heraus(P, 0.022 * FB.faltenkanten(th, (1.05, 1.75, 2.45)))
 ```
 
 `netz` ist `FB.Netz()` oder ein gleich gebautes Objekt mit `add`, `grid`, `v` und `f`, etwa `M` aus den Jäger-Skripten. In Blender-Objekte und GLB wandelt das Erzeuger-Skript selbst um.
+
+## textur_bausteine.py einbinden
+
+Gleicher Suchpfad wie oben, Aufruf innerhalb von Blender. Ein vollständiges Beispiel ist `design/proben/grafik/jaeger-key-art/runde-16/jaeger16.py` (Funktionen `uvs`, `malen`, `export16`).
+
+```python
+import textur_bausteine as TB
+
+# 1) UVs: jedes Teil per Material getrennt abwickeln (Materialgrenzen werden Inselkanten), zu kleine oder schmale Inseln
+#    auf einen Punkt der naechsten grossen Flaeche einklappen, dann alles gemeinsam packen (nur 90-Grad-Drehungen, damit
+#    die Pixel nicht schraeg stehen). gewichte vergroessert Teile, die mehr Texel brauchen; eigene ersetzt die Abwicklung.
+anteil = TB.uv_atlas(objs, gewichte={"head": 2.6, "hand_l": 1.35}, rand=0.008,
+                     eigene={"head": lambda ob: TB.kugel_uv(ob, mitte, blick, vorn=0.65, band=(y_kinn, y_stirn, 0.35))})
+#    kugel_uv: Kugelabwicklung um mitte; vorn > 0 dehnt die Blickrichtung (mehr Texel fuers Gesicht),
+#    band staucht alles ausserhalb des Gesichtsbandes um den Faktor.  anteil[name] = Flaechenanteil am Atlas.
+
+# 2) Backen: je Texel der 3D-Punkt, die Normale und das Teil (Dreiecke unter einem Texel schreiben ihren Schwerpunkt)
+daten = TB.backen(objs, 128)          # Felder obj (-1 = leer), flaeche, P, N je Texel; px[obj] = Meter je Texel
+P, belegt = daten["P"][maske], daten["obj"] >= 0
+
+# 3) Malen mit den Pinseln, alles in Metern auf der Oberflaeche, nicht in Pixeln:
+n = TB.rauschen3(P, frequenz=1 / 0.02, seed=3, oktaven=2)        # Stoffkoernung, Staub, Holzmaserung (gestreckt)
+s = TB.streifen(TB.ring_winkel(P, mitte, achse) * r, periode=0.01, breite=0.002)   # Strähnen, Falten, Lochreihe
+d = TB.abstand_zu_kanten(P, TB.kanten(ob))                       # Abstand zur Naht: Steppnaht bei d ~ 3 mm
+t = TB.verlauf(lage, 0.0, 0.25)                                  # weicher Verlauf, z. B. Haaransatz dunkel -> hell
+stufe = TB.stufe_waehlen(v, erlaubt_stufen)                     # gemalter Wert -> erlaubte Stufe, ohne Dithering
+rgb = TB.reihe_quantisieren(farben_n_x_3, erlaubte_farben)       # letzte Sicherung: jede Farbe auf eine erlaubte runden
+
+# 4) Ausbluten (leere Texel am Inselrand mit dem Nachbarn füllen, damit Kanten keine Fremdfarbe ziehen), speichern, ans Material haengen, UV-Layout zeichnen
+rgb = TB.ausbluten(rgb, belegt, schritte=4)
+bild = TB.bild_speichern(rgb, "atlas.png"); TB.material_setzen(objs, TB.atlas_material("figur", bild))
+layout = TB.uv_layout_zeichnen(objs, rgb, skala=8); TB.bild_speichern(layout, "uv_layout.png", "uv_layout")
+```
+
+Was die Auflösung trägt: Bei 128 × 128 hat eine Figur von 1,8 m etwa 3–4 cm je Texel am Körper. Nähte, Knöpfe und Körnung gehen darin unter und erscheinen nur in der hoch aufgelösten Fassung; die Spielfassung bekommt Flächen und höchstens 1 Texel breite Kanten. Prüfe beide Atlanten danach mit `textur_pruefen.py`.
 
 ## Ablauf für eine neue Figur
 
