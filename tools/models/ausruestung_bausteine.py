@@ -12,6 +12,8 @@ Ablauf (Beispiel: design/proben/grafik/jaeger-key-art/runde-18/jaeger18.py):
     AB.riemen(netz, P, N, breite=0.035, dicke=0.005)            # flaches Band mit Kanten, geschlossen
     teile = AB.dolch_mit_scheide(basis, achse, quer)            # dict Name -> Netz: scheide, beschlag, griff, parier
     ob = AB.objekt_aus_netz("sheath", netz, farbe)              # Blender-Objekt (Material mit Grundfarbe fuer die Zuordnung)
+    P, N, n = AB.ausreisser_glaetten(P, N)                      # einzelne Fehltreffer zurueck in die Linie
+    P, schub, wer, r = AB.band_frei_dreiecke(baeume, P, N, breite, dicke)   # Nachkontrolle mit den Riemendreiecken
 """
 import math
 
@@ -98,6 +100,56 @@ def band_frei(baum, P, N, breite, mind, geschlossen=False):
         Q2 = abstand_halten(baum, Q, N, mind)
         schub = np.maximum(schub, np.einsum("ij,ij->i", Q2 - Q, N))
     return P + N * schub[:, None]
+
+
+def ausreisser_glaetten(P, N, grenze=0.010, runden=4, geschlossen=True):
+    """Einzelne Bandpunkte, die beim Auflegen seitlich etwas Fremdes trafen (Jabot, eine Kante) und um Zentimeter aus der
+    Linie springen (Jaeger Runde 20: ein Punkt 8 cm zur Brustmitte): Punkte weiter als `grenze` von der Mitte ihrer
+    Nachbarn kommen auf diese Mitte, ihre Normale auf das Mittel der Nachbarn. Liefert (P, N, Zahl geglaetteter Punkte).
+    Bei offenem Band (geschlossen=False) bleiben die Endpunkte stehen."""
+    P, N = np.array(P, float), _n(np.array(N, float))
+    zahl = 0
+    for _ in range(runden):
+        M = 0.5 * (np.roll(P, 1, 0) + np.roll(P, -1, 0))
+        weg = np.linalg.norm(P - M, axis=1) > grenze
+        if not geschlossen:
+            weg[0] = weg[-1] = False
+        if not weg.any():
+            break
+        zahl += int(weg.sum())
+        P[weg] = M[weg]
+        N[weg] = _n(np.roll(N, 1, 0) + np.roll(N, -1, 0))[weg]
+    return P, N, zahl
+
+
+def band_frei_dreiecke(baeume, P, N, breite, dicke, geschlossen=True, schritt=0.0015, runden=20):
+    """Nachkontrolle eines Riemens mit den Dreiecken selbst (braucht Blender): Zwischen zwei Punkten kann die Bandkante
+    eine Woelbung schneiden (Brust unter einer Pelerinenkante), obwohl jede Ecke Luft hat. Der Riemen wird je Runde mit
+    `riemen` gebaut; Punkte, deren Bandstueck einen der `baeume` (Liste (Name, BVHTree in Blender-Achsen)) schneidet,
+    wandern samt Nachbarn um `schritt` entlang N. Liefert (P, Schub je Punkt, {Punkt: Name des letzten Treffers},
+    Zahl der Runden). Entstanden am Bandelier des Jaegers (Runde 20, Issue #938)."""
+    from mathutils.bvhtree import BVHTree
+    P, N = np.array(P, float), _n(np.array(N, float))
+    schub = np.zeros(len(P))
+    wer = {}
+    r = 0
+    for r in range(runden):
+        n = FB.Netz()
+        riemen(n, P, N, breite=breite, dicke=dicke, geschlossen=geschlossen)
+        bt = BVHTree.FromPolygons([tuple(q) for q in FB.spiel_zu_blender(np.array(n.v))], n.f)
+        treffer = set()
+        for name, b in baeume:
+            for fi, _ in bt.overlap(b):
+                for vi in n.f[fi]:
+                    treffer.add(vi // 4)
+                    wer[vi // 4] = name
+        if not treffer:
+            break
+        k = np.array(sorted(treffer))
+        k = np.unique(np.concatenate([k, (k + 1) % len(P), (k - 1) % len(P)]))
+        P[k] += N[k] * schritt
+        schub[k] += schritt
+    return P, schub, wer, r
 
 
 def flaeche_frei(baum, P, N, mind):

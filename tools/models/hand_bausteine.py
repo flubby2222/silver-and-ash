@@ -25,7 +25,13 @@ Gegenstand bis auf `luft` erreicht; dieses Glied und die Gelenke davor bleiben s
 (Greifen wie eine echte Hand). `abstand(P)` ist ein vorzeichenbehafteter Abstand in Weltachsen (innen negativ), z. B. aus
 `abstand_aus_objekten` (Blender) oder einem eigenen Distanzfeld.
 
-Beispiel (Jaeger, design/proben/grafik/jaeger-key-art/runde-20/jaeger20.py):
+Am Griff (Runde 21, Standard): erst den Daumen als ruhige Linie legen (`daumen_ruhig`: geplante Bahn durch Zielpunkte,
+Grundgelenk hoechstens 55, Endgelenk 18 Grad gebeugt, ohne Verdrehung, Nagel zur Seite), dann die Finger anlegen,
+einen gestreckten Zeigefinger mit `finger_flach` neben den Abzugsbuegel legen und zuletzt `schwimmhaut_frei` pruefen
+(die Schwimmhaut zwischen Daumen und Zeigefinger ist ein Keil, dessen Sehne sonst den Griff schneidet). Fuer die
+gebackene Schattierung liefern `knoechel_punkte` und `knoechel_licht` helle Kanten an den Knoecheln (Regel 33).
+
+Beispiel (Jaeger, design/proben/grafik/jaeger-key-art/runde-20/jaeger20.py; Runde 21: runde-21/jaeger21.py, haende21):
     H = HB.haltung("pistole")
     welt = HB.rahmen(handgelenk, distal, palmar, spiegeln=True)       # lokale Hand -> Welt
     H = HB.anlegen(H, abstand, welt, finger=("mittel", "ring", "klein", "daumen"), luft=0.0025)
@@ -114,6 +120,14 @@ def finger_kette(name, h):
 
 def daumen_kette(h):
     """Gelenkpunkte [CMC, MCP, IP, Kuppe] und je Glied (t, n)."""
+    if "daumen_bahn" in h:                               # geplante Bahn (daumen_ruhig): Punkte und Polsterseite fest
+        P, pol = h["daumen_bahn"]
+        pts = [np.asarray(q, float) for q in P]
+        glieder = []
+        for a, b in zip(pts[:-1], pts[1:]):
+            t = _n(b - a)
+            glieder.append((t, _n(pol - t * (pol @ t))))
+        return pts, glieder
     ab, geg, dr, m, i = h["daumen"]
     t, n = DAUMEN_RICHTUNG.copy(), _n(DAUMEN_PALMAR - DAUMEN_RICHTUNG * (DAUMEN_PALMAR @ DAUMEN_RICHTUNG))
     for k, w in ((np.array((0.0, -1.0, 0.0)), ab), (np.array((0.0, 0.0, 1.0)), geg)):   # Sattelgelenk: zwei Achsen
@@ -286,11 +300,37 @@ def stulpe(fassung, laenge=0.034, weite=(0.030, 0.034), dicke=(0.021, 0.026)):
     return ringe
 
 
+def schwimmhaut_punkte(h, dp):
+    """Die drei Eckpunkte der Schwimmhaut (Mittelebene). h["schwimmhaut_versatz"] (lokaler Vektor, Vorgabe 0) schiebt
+    sie, etwa zum Handruecken (-z), wenn der Daumen auf der anderen Seite eines Griffs liegt und der Keil sonst quer durch
+    dessen Ruecken liefe (Runde 21: Griffruecken sitzt in der Schwimmhaut, nicht in ihr)."""
+    zp = finger_kette("zeige", h)[0][0] + np.array((-0.004, -0.010, 0.0))
+    d = np.asarray(h.get("schwimmhaut_versatz", (0.0, 0.0, 0.0)), float)
+    return [dp[1] * 0.8 + dp[0] * 0.2 + d, dp[0] * 0.45 + dp[1] * 0.55 + d, zp + d]
+
+
+def schwimmhaut_frei(h, nach_welt, abstand, luft=0.0015, richtung=(0.0, 0.0, -1.0), schritt=0.001, bis=0.020):
+    """Schiebt die Schwimmhaut in `richtung` (lokal, Vorgabe Handruecken), bis ihre Flaeche (abgetastet, mit halber
+    Dicke) `luft` Abstand zum Gegenstand hat. Liefert (Haltung, Schub in m)."""
+    h = dict(h)
+    dp = daumen_kette(h)[0]
+    r = _n(np.asarray(richtung, float))
+    tast = [(a, b) for a in np.linspace(0, 1, 9) for b in np.linspace(0, 1, 9) if a + b <= 1.0]
+    for k in range(int(bis / schritt) + 1):
+        h["schwimmhaut_versatz"] = tuple(r * k * schritt)
+        A = schwimmhaut_punkte(h, dp)
+        nrm = _n(np.cross(A[1] - A[0], A[2] - A[0]))
+        P = np.array([A[0] + a * (A[1] - A[0]) + b * (A[2] - A[0]) + nrm * d
+                      for a, b in tast for d in (-0.0065, 0.0, 0.0065)])
+        if float(np.min(abstand(nach_welt(P)))) >= luft:
+            return h, k * schritt
+    return h, bis
+
+
 def schwimmhaut(m, h, dp):
     """Keil zwischen Daumen und Zeigefinger: vom Daumen-Grundgelenk und der Mitte des Mittelhandknochens zum
     Zeigefinger-Grundgelenk; so waechst der Daumen aus dem Ballen statt frei neben der Hand zu stehen."""
-    zp = finger_kette("zeige", h)[0][0] + np.array((-0.004, -0.010, 0.0))
-    A = [dp[1] * 0.8 + dp[0] * 0.2, dp[0] * 0.45 + dp[1] * 0.55, zp]
+    A = schwimmhaut_punkte(h, dp)
     nrm = _n(np.cross(A[1] - A[0], A[2] - A[0]))
     o = len(m.v)
     for d in (0.0065, -0.0065):
@@ -376,13 +416,16 @@ def _strafe(name, hh, nach_welt, abstand, luft, erstes, gewicht=4.0):
 
 
 def daumen_zielen(h, ziele, nach_welt=None, abstand=None, luft=0.002, gewichte=None, strafe=4.0, grob=True,
-                  mit_ballen=False):
+                  mit_ballen=False, grenzen=None, polster=None, ruhe=0.0):
     """Daumenwinkel (Abspreizen, Gegenueber, Drehung, MCP, IP) so suchen, dass die letzten Gelenke nahe an `ziele`
     liegen (2 Punkte: IP und Kuppe, 3 Punkte: MCP, IP und Kuppe; lokale Achsen); mit `abstand` zaehlt jedes Eindringen
     in den Gegenstand als Strafe (`strafe` je Meter Eindringen; hoeher = lieber am Ziel vorbei als hinein; Ziele sind
     Gelenk-Mitten, also um den Fingerradius plus Luft vor die Oberflaeche legen). grob=False: ohne Raster, nur von der
     Haltung h aus nachbessern (z. B. zweiter Lauf mit hoher Strafe, damit die Haltung nicht in eine andere springt).
     mit_ballen=True: auch der Mittelhandknochen des Daumens (Ballen) zaehlt zur Strafe.
+    grenzen: eigene Winkelgrenzen [(min, max)] * 5 (Vorgabe: ganzer Bewegungsumfang).
+    polster=(richtung, gewicht): die Polsterseite des Endglieds (lokale Achsen) soll in `richtung` zeigen, der Nagel also
+    davon weg; ruhe: Gewicht je Grad fuer ungleiches Beugen von Grund- und Endgelenk (IP etwa 0.8 * MCP), gegen Knicke.
     Liefert (Haltung, Restkosten)."""
     h = copy.deepcopy(h)
     ziele = np.asarray(ziele, float)
@@ -394,12 +437,71 @@ def daumen_zielen(h, ziele, nach_welt=None, abstand=None, luft=0.002, gewichte=N
         hh["daumen"] = tuple(w)
         pts, _ = daumen_kette(hh)
         k = sum(g * np.linalg.norm(pts[erstes + i] - ziele[i]) for i, g in enumerate(gewichte))
+        if polster is not None:
+            n_end = daumen_kette(hh)[1][-1][1]
+            k += polster[1] * (1.0 - float(n_end @ _n(np.asarray(polster[0], float))))
+        if ruhe:
+            k += ruhe * abs(w[4] - 0.8 * w[3])
         return k + _strafe("daumen", hh, nach_welt, abstand, luft, 0 if mit_ballen else 1, strafe)
-    grenzen = [(-30, 90), (-60, 80), (-30, 90), (-10, MAX["daumen"][0]), (-10, MAX["daumen"][1])]
+    grenzen = grenzen or [(-30, 90), (-60, 80), (-30, 90), (-10, MAX["daumen"][0]), (-10, MAX["daumen"][1])]
     w, best = _suchen(kosten, h["daumen"], grenzen,
                       (range(-20, 91, 15), range(-45, 81, 15), range(-20, 91, 20)) if grob else ())
     h["daumen"] = tuple(w)
     return h, best
+
+
+DAUMEN_RUHIG = {"knick": (55.0, 18.0), "schritt": 0.0005, "runden": 40}
+"""Ruhige Daumenlinie (Urteil des Auftraggebers zu Runde 20: Daumen "crooked"): Mittelhandknochen, Grund- und Endglied
+liegen als eine natuerlich gebogene Linie am Gegenstand: das Grundgelenk (MCP) beugt hoechstens knick[0] Grad (der
+Mittelhandknochen steckt im Ballen, der Knick dort ist kaum zu sehen), das Endgelenk (IP) nur knick[1] Grad, ohne Verdrehung
+(die Polsterseite ist fuer alle Glieder dieselbe Richtung zum Gegenstand, der Nagel zeigt zur Seite). Standard fuer jeden
+Daumen, der an einem Griff liegt."""
+
+
+def daumen_bahn(h, ziele, polster, knick=None, cmc=None):
+    """Daumen als geplante Bahn: vom Sattelgelenk (fest in der Hand) zu den Zielen MCP, IP, Kuppe (lokale Achsen), jedes
+    Glied in seiner Laenge (DAUMEN_L); Beugung je Gelenk auf `knick` = (MCP, IP) Grad begrenzt (das naechste Glied wird zur geraden
+    Fortsetzung hin gedreht). cmc: Sattelgelenk versetzt (lokaler Versatz zu DAUMEN_CMC, etwa etwas zur Handflaeche, wenn
+    der Daumen weit um einen Griff greifen muss). Liefert eine Haltung mit "daumen_bahn" (fuer daumen_kette und netz)."""
+    knick = [math.radians(k) for k in (DAUMEN_RUHIG["knick"] if knick is None else knick)]
+    pol = _n(np.asarray(polster, float))
+    pts = [DAUMEN_CMC + (0.0 if cmc is None else np.asarray(cmc, float))]
+    t_alt = None
+    for j, (z, L) in enumerate(zip(np.asarray(ziele, float), DAUMEN_L)):
+        t = _n(z - pts[-1])
+        if t_alt is not None:
+            w = math.acos(float(np.clip(t @ t_alt, -1, 1)))
+            if w > knick[j - 1]:                         # zu stark gebeugt: zwischen Fortsetzung und Ziel einpendeln
+                k = _n(np.cross(t_alt, t))
+                t = _dreh(t_alt, k, knick[j - 1])
+        pts.append(pts[-1] + t * L)
+        t_alt = t
+    h = copy.deepcopy(h)
+    h["daumen_bahn"] = (np.array(pts), pol)
+    return h
+
+
+def daumen_ruhig(h, ziele, nach_welt, abstand, polster, luft=0.0025, protokoll=None, knick=None, cmc=None):
+    """Daumen als ruhige Linie an einen Gegenstand legen: Bahn planen (daumen_bahn), dann jedes Ziel, dessen Glied den
+    Gegenstand naeher als `luft` beruehrt, schrittweise vom Gegenstand weg (gegen `polster`) schieben, bis alles frei ist.
+    Ziele liegen unterhalb vorstehender Teile (Schwanzschraube, Beschlag) und um Radius plus Luft vor der Oberflaeche;
+    erst den Daumen, dann die Finger anlegen. Liefert (Haltung, Gesamtschub in Metern je Ziel)."""
+    pol = _n(np.asarray(polster, float))
+    Z = np.array(ziele, float)
+    schub = np.zeros(len(Z))
+    for _ in range(DAUMEN_RUHIG["runden"]):
+        hh = daumen_bahn(h, Z, pol, knick, cmc)
+        G = _glied_punkte("daumen", hh, "key")
+        d = [float(np.min(abstand(nach_welt(g)))) for g in G]
+        zu = [i for i, x in enumerate(d) if x < luft]
+        if not zu:
+            break
+        for i in zu:                                     # Glied i endet am Ziel i: dieses und die folgenden schieben
+            Z[i:] -= pol * DAUMEN_RUHIG["schritt"]
+            schub[i:] += DAUMEN_RUHIG["schritt"]
+    if protokoll is not None:
+        protokoll.append(("daumen_ruhig Schub", [round(x, 4) for x in schub], "Abstand", [round(x, 4) for x in d]))
+    return hh, schub
 
 
 def finger_zielen(h, name, ziele, nach_welt=None, abstand=None, luft=0.002, gewichte=None, beuge_max=(90, 40, 30),
@@ -421,6 +523,38 @@ def finger_zielen(h, name, ziele, nach_welt=None, abstand=None, luft=0.002, gewi
     w, best = _suchen(kosten, h[name], grenzen, (range(spreizen[0], spreizen[1] + 1, 10), range(-15, beuge_max[0] + 1, 15)))
     h[name] = tuple(w)
     return h, best
+
+
+def finger_flach(h, name, ziele, nach_welt, abstand, luft=0.0025, spreizen=(-30, 70), gerade=(10, 8)):
+    """Gestreckter Finger flach an einem Gegenstand entlang (etwa der Zeigefinger seitlich am Abzugsbuegel, nicht am
+    Abzug): nur das Grundgelenk beugt frei, Mittel- und Endgelenk hoechstens `gerade` Grad; Eindringen stark bestraft.
+    `ziele` wie bei finger_zielen (PIP, DIP, Kuppe; Gelenkmitten um Radius plus Luft neben der Oberflaeche)."""
+    return finger_zielen(h, name, ziele, nach_welt, abstand, luft=luft, beuge_max=(90, gerade[0], gerade[1]),
+                         spreizen=spreizen, strafe=40.0)
+
+
+def knoechel_punkte(h):
+    """Knoechel fuer Lichtkanten (Regel 33): Grund- und Mittelgelenk jedes Fingers, um den Gelenkradius zum Handruecken
+    (-z) versetzt, in lokalen Handachsen. Mit HB.knoechel_licht im Atlas zu einer Lichtkante gemalt."""
+    K = []
+    for f in FINGERNAMEN:
+        pts, _ = finger_kette(f, h)
+        r = FINGER[f][2]
+        K += [pts[0] - np.array((0.0, 0.0, r[0])), pts[1] - np.array((0.0, 0.0, r[1]))]
+    return np.array(K)
+
+
+def knoechel_licht(G, N, K, ruecken, innen=0.004, aussen=0.009, zuwendung=0.35):
+    """Lichtkante je Texel (0..1): nahe an einem Knoechel (Punkte K, gleiche Achsen wie G) und dem Handruecken zugewandt
+    (Normale N gegen die Richtung `ruecken`). Weicher Rand ueber innen..aussen (m), damit die Stufe als Fleck von mehreren
+    Texeln steht statt als Koernung."""
+    G, N = np.asarray(G, float), np.asarray(N, float)
+    d = np.min(np.linalg.norm(G[:, None, :] - np.asarray(K, float)[None], axis=2), axis=1)
+    zu = N @ _n(np.asarray(ruecken, float))
+    def verlauf(x, a, b):                                 # wie textur_bausteine.verlauf
+        t = np.clip((x - a) / (b - a), 0.0, 1.0)
+        return t * t * (3 - 2 * t)
+    return verlauf(d, aussen, innen) * verlauf(zu, zuwendung, zuwendung + 0.3)
 
 
 def _glied_punkte(name, h, fassung):

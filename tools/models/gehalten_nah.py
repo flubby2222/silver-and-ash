@@ -5,10 +5,13 @@ Nur Hand und Gegenstand werden gerendert, Aermel, Manschette und Rumpf sind ausg
 Aufruf:
     blender --background --python tools/models/gehalten_nah.py -- <modell.glb> <ausgabe.png> --rahmen <kontakt.json>
         [--teile hand_r,stock,barrel,fittings,cock] [--vergleich alt.glb] [--ausschnitt 0.17] [--groesse 420]
+        [--richtungen vorn,aussen,hinten,innen,oben] [--versatz s,u,v]
 
 --rahmen   JSON mit {"rahmen": {"mitte": [...], "s": [...], "u": [...], "v": [...]}} in Blender-Weltachsen (s laengs des
            Griffs nach unten, u nach aussen, v nach vorn), wie es der Erzeuger in <modell>.kontakt.json schreibt.
 --vergleich zweites Modell (alte Fassung): obere Zeile, das Hauptmodell darunter; gleicher Rahmen, gleiche Kamera.
+--richtungen Spalten in dieser Reihenfolge; "oben" schaut von oben den Griff hinunter (Lauf zeigt im Bild nach oben).
+--versatz  Bildmitte in Griffachsen (Meter) gegen die Rahmenmitte verschoben, etwa fuer eine Daumen-Nahansicht.
 Erstellt fuer den Jaeger der Key-Art (Issue #938); taugt fuer jede Figur mit Waffe in der Hand.
 """
 import argparse
@@ -29,10 +32,14 @@ ap.add_argument("--teile", default="hand_r,stock,barrel,fittings,cock,trigger,pi
 ap.add_argument("--vergleich", default="")
 ap.add_argument("--ausschnitt", type=float, default=0.17)
 ap.add_argument("--groesse", type=int, default=420)
+ap.add_argument("--richtungen", default="vorn,aussen,hinten,innen")
+ap.add_argument("--versatz", default="0,0,0")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 with open(a.rahmen, encoding="utf-8") as f:
     R = json.load(f)["rahmen"]
 M, S, U, V = (Vector(R[k]) for k in ("mitte", "s", "u", "v"))
+_vs, _vu, _vv = (float(x) for x in a.versatz.split(","))
+M = M + S * _vs + U * _vu + V * _vv
 teile = a.teile.split(",")
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -70,7 +77,8 @@ ld.energy = 3.5
 key = bpy.data.objects.new("key", ld)
 sc.collection.objects.link(key)
 
-RICHTUNGEN = [("vorn", V), ("aussen", U), ("hinten", -V), ("innen", -U)]
+ALLE = {"vorn": V, "aussen": U, "hinten": -V, "innen": -U, "oben": -S}
+RICHTUNGEN = [(n, ALLE[n]) for n in a.richtungen.split(",")]
 tmp = tempfile.mkdtemp()
 zeilen = []
 for gi, grp in enumerate(gruppen):
@@ -80,7 +88,8 @@ for gi, grp in enumerate(gruppen):
     kacheln = []
     for name, d in RICHTUNGEN:
         z = d.normalized()                       # Kamera schaut entgegen z
-        y = (-S - z * (-S).dot(z)).normalized()  # Griff zeigt im Bild nach unten
+        oben = V if name == "oben" else -S       # Griff zeigt im Bild nach unten; von oben: Lauf nach oben
+        y = (oben - z * oben.dot(z)).normalized()
         x = y.cross(z)
         rot = Matrix((x, y, z)).transposed().to_4x4()
         cam.matrix_world = Matrix.Translation(M + z * 1.0) @ rot
@@ -97,4 +106,4 @@ im.pixels = blatt.ravel()
 im.filepath_raw = os.path.abspath(a.out)
 im.file_format = "PNG"
 im.save()
-print("BLATT", im.filepath_raw, "Spalten: vorn, aussen, hinten, innen; Zeilen:", "alt, neu" if a.vergleich else "neu")
+print("BLATT", im.filepath_raw, "Spalten:", a.richtungen, "; Zeilen:", "alt, neu" if a.vergleich else "neu")
