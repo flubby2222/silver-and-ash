@@ -684,6 +684,8 @@ public static class PhotoScenes
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Announce, 4f))),
         new("crypt-warden-announce-2m", "The showroom's crypt warden announcing its blow, 2 m in front of it - the red eye up close (issue #530).",
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Announce, 2f))),
+        new("showroom-hunter", "The showroom's hunter 5.5 m in front of him with the ghoul on his left and Gorm on his right, moved next to him for the picture: size, texel size and colours side by side (issue #948).",
+            studio => new PhotoSetup(BesideTheHunter(studio, 5.5f))),
         new("crypt-warden-enemy-4m", "A crypt warden of the level (not the showroom's) 4 m away in a bare hall, at rest: it has just noticed nobody yet (issue #335).",
             studio => new PhotoSetup(studio.ArenaCryptWarden(4)) { Ticks = 1 }),
         new("crypt-warden-enemy-windup", "A crypt warden of the level drawing back for its wide blow, halfway through the wind-up (issue #335).",
@@ -1113,6 +1115,22 @@ public static class PhotoScenes
         var warden = world.Showroom!.CryptWardens.First(exhibit => exhibit.Stance == stance);
         world.Player.PlaceAt(warden.Position + (warden.Facing * distance));
         PhotoStudio.Face(world.Player, warden.Position + new Vector3(0f, CryptWardenLook.Height * 0.6f, 0f));
+        return world;
+    }
+
+    // The showroom with a player `distance` m in front of its hunter (he looks south, along +Z), looking at his chest. The
+    // showroom's ghoul and Gorm stand in other places, so for the picture they are set on his two sides (the world is the
+    // photo's own copy; nothing of the layout changes) - the hunter next to a small and a large enemy (issue #948).
+    private static GameWorld BesideTheHunter(PhotoStudio studio, float distance)
+    {
+        var world = BeforeEquipment(studio, piece => piece is HunterPiece);
+        var hunter = world.Showroom!.Hunters[0];
+        var side = new Vector3(hunter.Facing.Z, 0f, -hunter.Facing.X);
+        var ghoul = world.Ghouls[0];
+        ((IEnemy)ghoul).PlaceAt(hunter.Position + (side * 1.6f));
+        ((IEnemy)world.Gorm!).PlaceAt(hunter.Position - (side * 3.0f));
+        world.Player.PlaceAt(hunter.Position + (hunter.Facing * distance));
+        PhotoStudio.Face(world.Player, hunter.Position + new Vector3(0f, HunterLook.Height * 0.55f, 0f));
         return world;
     }
 
