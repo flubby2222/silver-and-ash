@@ -8,6 +8,7 @@ Ablauf (Beispiel: design/proben/grafik/jaeger-key-art/runde-18/jaeger18.py):
     baum, _ = TB.bvh_aus(koerper_objekte)                       # Strahltest gegen die fertige Figur (Blender-Welt)
     P, N = AB.auf_flaeche(baum, aussen, ziel)                   # Punkte von aussen auf die Oberflaeche legen
     P, N = AB.ueberbruecken(P, N, ...)                          # Mulden nicht nachzeichnen (Riemen liegt straff)
+    P, N, luecke = AB.band_anlegen(baeume, P, N, breite)         # oder: Band auf ganzer Laenge auflegen (Shrinkwrap)
     AB.riemen(netz, P, N, breite=0.035, dicke=0.005)            # flaches Band mit Kanten, geschlossen
     teile = AB.dolch_mit_scheide(basis, achse, quer)            # dict Name -> Netz: scheide, beschlag, griff, parier
     ob = AB.objekt_aus_netz("sheath", netz, farbe)              # Blender-Objekt (Material mit Grundfarbe fuer die Zuordnung)
@@ -119,6 +120,75 @@ def flaeche_frei(baum, P, N, mind):
         for j in range(nc):
             sm[i, j] = s[max(0, 2 * i - 1):2 * i + 2, max(0, 2 * j - 1):2 * j + 2].max()
     return P + N * sm[..., None]
+
+
+def band_anlegen(baum, P, N, breite, luft=0.003, geschlossen=False, runden=3, rampe=2, hoch=0.08, quer=5):
+    """Legt ein Band (Riemen) wie ein Shrinkwrap mit festem Versatz auf die Oberflaeche darunter: je Punkt und je
+    Querposition (quer Proben ueber die Breite) ein Strahl von aussen (P + N * hoch) entlang -N; die Unterseite kommt auf
+    den hoechsten Treffer + luft. So liegt das Band auf ganzer Laenge auf und keine Kante steckt in einer Woelbung.
+    Danach wird N zur gemittelten Flaechennormale gekippt (das Band legt sich quer an) und die Hoehe nur nach oben
+    geglaettet (rampe Durchgaenge): an einer Stufe (Pelerinenkante) entsteht eine kurze Rampe statt eines Knicks.
+    baum: BVH oder Liste davon (Blender-Welt); nur Teile, auf denen das Band liegen darf (nicht Haar, nicht ein Arm,
+    der davor haengt). Braucht Blender. Liefert (P, N, luecke): luecke je Punkt = Abstand der Unterseite zur Flaeche in
+    der Bandmitte (m), nan ohne Treffer.
+    Warum Strahlen statt find_nearest: an duennen, offenen Flaechen (Pelerine, Revers) dreht die naechste Normale um,
+    abstand_halten meldet dann "innen" und schiebt Zentimeter weit (Runde 19, Issue #938)."""
+    from mathutils import Vector
+    baeume = baum if isinstance(baum, (list, tuple)) else [baum]
+    P, N = np.array(P, float), _n(np.array(N, float))
+    ks = np.linspace(-0.5, 0.5, quer)
+
+    def tangente(P):
+        return _n(np.roll(P, -1, 0) - np.roll(P, 1, 0) if geschlossen else np.gradient(P, axis=0))
+
+    def glatt(A):
+        B = A.copy()
+        if geschlossen:
+            B = 0.25 * np.roll(A, 1, 0) + 0.5 * A + 0.25 * np.roll(A, -1, 0)
+        else:
+            B[1:-1] = 0.25 * A[:-2] + 0.5 * A[1:-1] + 0.25 * A[2:]
+        return B
+
+    def proben(P, N, S):
+        H = np.full((len(P), len(ks)), np.nan)
+        NN = np.zeros((len(P), 3))
+        for i in range(len(P)):
+            for j, k in enumerate(ks):
+                o = P[i] + S[i] * (k * breite) + N[i] * hoch
+                ob, db = Vector(FB.spiel_zu_blender(o)), Vector(FB.spiel_zu_blender(-N[i]))
+                best = None
+                for b in baeume:
+                    hit, nor, _, dist = b.ray_cast(ob, db, 2.0 * hoch + 0.05)
+                    if hit is not None and (best is None or dist < best[1]):
+                        best = (nor, dist)
+                if best is None:
+                    continue
+                H[i, j] = hoch - best[1]
+                n = FB.blender_zu_spiel(np.array(tuple(best[0])))
+                NN[i] += n if n @ N[i] > 0 else -n
+        return H, NN
+
+    for r in range(runden + 1):
+        T = tangente(P)
+        N = _n(N - T * np.einsum("ij,ij->i", N, T)[:, None])
+        S = _n(np.cross(N, T))
+        H, NN = proben(P, N, S)
+        t = np.nanmax(np.where(np.isnan(H), -np.inf, H), axis=1)
+        t = np.where(np.isfinite(t), t + luft, 0.0)
+        for _ in range(rampe):
+            t = np.maximum(t, glatt(t))
+        P = P + N * t[:, None]
+        if r == runden:
+            break
+        ok = np.linalg.norm(NN, axis=1) > 0
+        Nn = N.copy()
+        Nn[ok] = _n(0.5 * N[ok] + 0.5 * _n(NN[ok]))
+        N = _n(glatt(glatt(Nn)))
+    T = tangente(P)
+    S = _n(np.cross(N, T))
+    H, _ = proben(P, N, S)
+    mitte = H[:, len(ks) // 2]
+    return P, N, np.where(np.isnan(mitte), np.nan, -mitte)
 
 
 def ueberbruecken(P, N, mitte, achse=None, fenster=2):
