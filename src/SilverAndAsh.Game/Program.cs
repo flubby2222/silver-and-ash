@@ -577,6 +577,9 @@ static void RunGame(
         // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
         using var cryptWardenView = CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
 
+        // The hunter as a whole figure (issue #948) - for now only the showroom's exhibit; without its model boxes.
+        using var hunterView = HunterViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
+
         // The wall pillars (issue #536) - for now only in the showroom; without their models the walls stay bare.
         using var wallPillarView = WallPillarView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
 
@@ -721,6 +724,7 @@ static void RunGame(
             crossbowSkeletonView.Draw(gameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
             cryptWardenView.Draw(gameWorld.Showroom?.CryptWardens ?? [], viewCone);
             cryptWardenView.DrawEnemies(gameWorld.CryptWardens, viewCone);
+            hunterView.Draw(gameWorld.Showroom?.Hunters ?? [], viewCone);
             wallPillarView.Draw(gameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
             ceilingArchView.Draw(gameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
             wallNicheView.Draw(gameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);

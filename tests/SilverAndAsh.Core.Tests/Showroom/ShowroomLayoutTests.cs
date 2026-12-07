@@ -172,6 +172,32 @@ public class ShowroomLayoutTests
     }
 
     [Fact]
+    public void The_hunter_stands_once_on_the_floor_of_his_piece_with_a_label_looking_south()
+    {
+        // Issue #948: the whole figure of the hunter as an exhibit to check the look - a figure only, looking at the
+        // south walkway, so one sees his front from there and his back from the north side.
+        var place = Assert.Single(Layout.Placed, place => place.Piece is HunterPiece);
+        var exhibit = Assert.Single(Layout.Exhibits.Hunters);
+
+        Assert.Equal(Layout.Level.CellCenter(place.X, place.Z), exhibit.Position);
+        Assert.Equal(Vector3.UnitZ, exhibit.Facing);
+        var label = Assert.Single(Layout.Labels, label => label.Text == "Hunter");
+        Assert.True(label.Position.Y > HunterLook.Height);
+        Assert.Equal(Layout.Level.CellCenter(place.X, place.Z).X, label.Position.X);
+        Assert.Empty(new ShowroomExhibits(null, [], [], [], []).Hunters);
+    }
+
+    [Fact]
+    public void Without_the_hunters_piece_the_showroom_shows_no_hunter()
+    {
+        // Counter-check of the test above: the exhibit comes only from the piece in the list.
+        var without = ShowroomLayout.Build(ShowroomPieces.All.Where(piece => piece is not HunterPiece).ToList());
+
+        Assert.Empty(without.Exhibits.Hunters);
+        Assert.DoesNotContain(without.Labels, label => label.Text == "Hunter");
+    }
+
+    [Fact]
     public void Equipment_of_all_four_tiers_lies_in_the_showroom_and_can_be_taken()
     {
         // Issue #317: an item of each tier besides the weapons (Worn and Forged only so far), all taken with F.

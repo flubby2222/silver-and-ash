@@ -153,7 +153,7 @@ public class PhotoSceneTests
             "axe-rest", "axe-swing-04", "axe-swing-end", "axe-charged-release", "showroom-axe", "hud-axe", "course-1-axe",
             "ghoul-chilled-windup", "ghoul-chilled-step", "gorm-chilled-step",
             "whip-rest", "whip-swing-out", "whip-swing-hit", "whip-swing-back", "whip-charging", "whip-charged-release",
-            "showroom-whip", "hud-whip", "course-1-whip",
+            "showroom-whip", "showroom-hunter", "hud-whip", "course-1-whip",
             "course-1-crossbow", "crossbow-loaded", "crossbow-shot", "crossbow-relaxed", "crossbow-reload-pull", "crossbow-reload-catch", "crossbow-reload-end",
             "showroom-crossbow", "hud-crossbow",
             "knives-rest-3", "knives-rest-2", "knives-rest-1", "knives-throw", "knives-flight", "knives-dummy-3m", "knives-gorm-3m", "knives-stone-3m",
@@ -801,6 +801,23 @@ public class PhotoSceneTests
         var flat = (world.Player.Position - warden.Position) with { Y = 0f };
         Assert.Equal(distance, flat.Length(), 0.01f);
         Assert.Equal(1f, Vector3.Dot(Vector3.Normalize(flat), warden.Facing), 0.001f);
+        var looking = Vector3.Normalize(world.Player.View.Forward with { Y = 0f });
+        Assert.True(Vector3.Dot(looking, -Vector3.Normalize(flat)) > 0.99f);
+    }
+
+    [Fact]
+    public void The_hunter_scene_shows_him_between_the_ghoul_and_Gorm_who_are_set_next_to_him()
+    {
+        // Issue #948: the player faces the hunter's front; the ghoul and Gorm stand on his two sides, near enough to compare.
+        var setup = Built("showroom-hunter");
+        setup.Run();
+        var world = setup.World;
+        var hunter = Assert.Single(world.Showroom!.Hunters);
+
+        var flat = (world.Player.Position - hunter.Position) with { Y = 0f };
+        Assert.Equal(1f, Vector3.Dot(Vector3.Normalize(flat), hunter.Facing), 0.001f);
+        Assert.True(Vector3.Distance(world.Ghouls[0].Position, hunter.Position) < 3f);
+        Assert.True(Vector3.Distance(world.Gorm!.Position, hunter.Position) < 4f);
         var looking = Vector3.Normalize(world.Player.View.Forward with { Y = 0f });
         Assert.True(Vector3.Dot(looking, -Vector3.Normalize(flat)) > 0.99f);
     }
