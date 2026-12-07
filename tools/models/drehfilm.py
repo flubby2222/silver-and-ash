@@ -2,12 +2,15 @@
 
 Aufruf:
   blender --background --python tools/models/drehfilm.py -- <modell.glb> <ausgabe ohne Endung>
-      [--licht studio|blutmond|fackel] [--sekunden 6] [--fps 30] [--format mp4|gif]
+      [--licht studio|blutmond|himmelrot|fackel] [--sekunden 6] [--fps 30] [--format mp4|gif]
       [--breite 720] [--hoehe 1080] [--farben 48] [--standbild 1,46] [--ziel x,y,z --ausschnitt 0.5]
 
   --licht     studio:   neutrales Licht wie auf den Rundum-Blaettern (rundum-blatt.py), hellgrauer Hintergrund
               blutmond: Key-Art-Licht; starkes blutrotes Gegenlicht vom Mond hinten oben (Lichtkante an Hut, Schultern,
                         Mantel), schwaches kuehles Fuelllicht von vorn, dunkler Nachthimmel, leichter Nebel
+              himmelrot: Gegenlicht-Probe (Runde 26): heller roter Abendhimmel hinter der Figur (Verlauf von Blutrot 6 am
+                        Horizont nach Blutrot 2 oben), Mondlicht hinten, nur ein Hauch kuehles Fuelllicht von vorn; zeigt, ob
+                        die Silhouette vor hellem Himmel lesbar bleibt. Dazu --standbild und --winkel
               fackel:   Spiel-Licht; warmes Punktlicht tief an der Seite (Fackel/Laterne), flackert leicht in der
                         Staerke (fester Seed, jeder Lauf gleich), sonst dunkel, Nebel in der Nebelfarbe der Art Bible
   --format    mp4: H.264 ueber Blenders eingebautes FFmpeg (kein externes Programm)
@@ -44,7 +47,7 @@ from mathutils import Vector
 ap = argparse.ArgumentParser()
 ap.add_argument("glb")
 ap.add_argument("aus")
-ap.add_argument("--licht", default="studio", choices=("studio", "blutmond", "fackel"))
+ap.add_argument("--licht", default="studio", choices=("studio", "blutmond", "fackel", "himmelrot"))
 ap.add_argument("--sekunden", type=float, default=6.0)
 ap.add_argument("--fps", type=int, default=0)
 ap.add_argument("--format", default="mp4", choices=("mp4", "gif"))
@@ -54,6 +57,7 @@ ap.add_argument("--farben", type=int, default=48)
 ap.add_argument("--seed", type=int, default=938)
 ap.add_argument("--ziel", default="", help="Nahaufnahme: Bildmitte x,y,z in glTF-Achsen (y oben), z. B. -0.01,1.68,0.0")
 ap.add_argument("--ausschnitt", type=float, default=0.0, help="Nahaufnahme: sichtbare Bildhoehe in Metern")
+ap.add_argument("--winkel", default="", help="Standbilder nach Drehwinkel in Grad (0 = vorn, 180 = hinten) statt nach Bildnummer, z. B. 180,135,90,0")
 ap.add_argument("--standbild", default="", help="nur Einzelbilder als PNG rendern (Bildnummern mit Komma), zum Pruefen")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 GIF = args.format == "gif"
@@ -201,6 +205,27 @@ if args.licht == "studio":
     licht("fill", "AREA", 400, (3.5, -3.0, 0.5), groesse=5)
     licht("rim", "AREA", 600, (0.5, 4.0, 2.5), groesse=3)
     licht("top", "AREA", 250, (0, 0, 5), groesse=4)
+elif args.licht == "himmelrot":
+    # Himmel als Verlauf ueber die Blickrichtung (Kamera blickt waagerecht): unten helles Blutrot, oben dunkler
+    tc = wn.nodes.new("ShaderNodeTexCoord")
+    sp = wn.nodes.new("ShaderNodeSeparateXYZ")
+    mr = wn.nodes.new("ShaderNodeMapRange")
+    cr = wn.nodes.new("ShaderNodeValToRGB")
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = -0.15, 0.45
+    cr.color_ramp.elements[0].color = (*lin((225, 58, 48)), 1)        # Blutrot 6 am Horizont
+    cr.color_ramp.elements[1].color = (*lin((120, 24, 36)), 1)        # dunkleres Blutrot oben
+    wn.links.new(tc.outputs["Generated"], sp.inputs[0])
+    wn.links.new(sp.outputs["Z"], mr.inputs["Value"])
+    wn.links.new(mr.outputs[0], cr.inputs[0])
+    wn.links.new(cr.outputs[0], bg.inputs[0])
+    bg.inputs[1].default_value = 1.4
+    bodenplatte(lin((38, 20, 28)))
+    mond = lin((225, 58, 48))
+    licht("mond", "SPOT", 3200, (0.5, 3.0, 3.2), mond, groesse=0.3,
+          ziel_=mitte + Vector((0, 0, 0.45))).data.spot_size = math.radians(28)
+    licht("mond_kante", "SPOT", 1800, (-1.6, 2.2, 2.6), mond, groesse=0.3,
+          ziel_=mitte + Vector((0, 0, 0.3))).data.spot_size = math.radians(30)
+    licht("fuell", "AREA", 90, (0.8, -4.0, 1.2), lin((126, 144, 165)), groesse=5)
 elif args.licht == "blutmond":
     himmel = lin((18, 17, 34))                      # Stoff 0: Nachthimmel
     bg.inputs[0].default_value = (*himmel, 1)
@@ -245,11 +270,13 @@ else:  # fackel
         fackel.data.keyframe_insert("energy", frame=1 + i)
 
 # --- Rendern --------------------------------------------------------------------------------------------------------
-if args.standbild:
+if args.standbild or args.winkel:
     sc.render.image_settings.file_format = "PNG"
-    for nr in (int(t) for t in args.standbild.split(",")):
+    liste = [(int(t), "bild%03d" % int(t)) for t in args.standbild.split(",") if t]
+    liste += [(1 + int(round(N * (float(w) % 360) / 360)) % N, "w%03d" % int(float(w))) for w in args.winkel.split(",") if w]
+    for nr, tag in liste:
         sc.frame_set(nr)
-        sc.render.filepath = "%s_bild%03d.png" % (aus, nr)
+        sc.render.filepath = "%s_%s.png" % (aus, tag)
         bpy.ops.render.render(write_still=True)
         print("DREHFILM", sc.render.filepath)
     sys.exit(0)
