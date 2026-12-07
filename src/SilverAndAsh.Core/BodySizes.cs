@@ -11,7 +11,7 @@ public static class BodySizes
     /// through (issue #539, <see cref="World.ColumnPlacement"/>). A new figure belongs in this list.
     /// </summary>
     public static float WidestFigureDiameter => 2f * MathF.Max(
-        MathF.Max(MathF.Max(Player.Radius, Dummy.Radius), MathF.Max(Gorm.Radius, Ghoul.Radius)), Bat.Radius);
+        MathF.Max(MathF.Max(Player.Radius, Dummy.Radius), MathF.Max(Gorm.Radius, Ghoul.Radius)), MathF.Max(Bat.Radius, CryptWarden.Radius));
 
     /// <summary>The player character.</summary>
     public static class Player
@@ -136,6 +136,19 @@ public static class BodySizes
 
         /// <summary>Height in metres.</summary>
         public const float Height = 0.3f;
+    }
+
+    /// <summary>The crypt warden (issue #335): as high as its model at rest (<see cref="Presentation.CryptWardenLook"/>).</summary>
+    public static class CryptWarden
+    {
+        /// <summary>Radius of its body in metres.</summary>
+        public const float Radius = 0.5f;
+
+        /// <summary>Height of its body in metres - the head at rest, not the tip of the pole.</summary>
+        public const float Height = 2.2f;
+
+        /// <summary>Height of its eyes above its feet (for seeing players), in metres.</summary>
+        public const float EyeHeight = 2f;
     }
 
     /// <summary>The vampire bat.</summary>

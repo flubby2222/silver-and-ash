@@ -202,6 +202,13 @@ public sealed class PhotoStudio
         ArenaOf(HallText(metres, x => x == HallWidth / 2 ? figure : null), ceiling, floor, balance ?? Balance);
 
     /// <summary>
+    /// The bare hall of <see cref="Arena"/> with a crypt warden <paramref name="metres"/> in front of the player (issue #335);
+    /// the warden has no symbol in a map, so it is set into the level by its cell.
+    /// </summary>
+    public GameWorld ArenaCryptWarden(int metres, float ceiling = Cell.DefaultCeilingHeight) =>
+        ArenaOf(HallText(metres, _ => null), ceiling, TextureVariant.A, Balance, [(HallWidth / 2, 2 + (metres / (int)Level.CellSize))]);
+
+    /// <summary>
     /// The bare hall of <see cref="Arena"/>, with a step (issue #785): every column beyond the figure's (larger x) is a
     /// platform of 0.25 m. The figure stands on the step's edge, its middle <paramref name="overhang"/> metres out over the
     /// lower floor - where it still stands on the step - and the player looks at it.
@@ -260,9 +267,14 @@ public sealed class PhotoStudio
         return world;
     }
 
-    private GameWorld ArenaOf(string text, float ceiling, TextureVariant floor, Balance balance)
+    private GameWorld ArenaOf(string text, float ceiling, TextureVariant floor, Balance balance, IEnumerable<(int X, int Z)>? wardenCells = null)
     {
         var level = LevelParser.Parse(text);
+        if (wardenCells is not null)
+        {
+            level = level.WithEnemies([], [], null, wardenCells);
+        }
+
         if (ceiling != Cell.DefaultCeilingHeight)
         {
             level = level.WithCells(

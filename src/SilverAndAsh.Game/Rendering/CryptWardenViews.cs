@@ -50,6 +50,28 @@ internal static class CryptWardenViews
     }
 }
 
+/// <summary>The crypt wardens of the level (issue #335) as the figure draws them.</summary>
+internal static class CryptWardenEnemyViews
+{
+    /// <summary>
+    /// Draws every living crypt warden of <paramref name="wardens"/> that is out of its hiding place and that
+    /// <paramref name="view"/> may see: in the raised pose (<see cref="CryptWardenStance.Announce"/>) while it draws back
+    /// for the blow, otherwise at rest. A simple pose in place of an animation, which comes as an issue of its own.
+    /// Call between BeginFigures and EndFigures.
+    /// </summary>
+    public static void DrawEnemies(this ICryptWardenView figure, IReadOnlyList<CryptWarden> wardens, ViewCone view)
+    {
+        foreach (var warden in wardens.Where(warden => !warden.IsDead && !warden.Emergence.IsHidden))
+        {
+            var shown = warden.ShownPosition;
+            if (view.MaySee(shown + new Vector3(0f, CryptWardenLook.Height / 2f, 0f), CryptWardenLook.BoundingRadius))
+            {
+                figure.Draw(warden.IsAnnouncingBlow ? CryptWardenStance.Announce : CryptWardenStance.Rest, shown, warden.Facing);
+            }
+        }
+    }
+}
+
 /// <summary>The models: one per pose, nothing moves in the files. The red eye is in the announce model's picture.</summary>
 internal sealed class ModelCryptWardenView(TexturedModel rest, TexturedModel announce) : ICryptWardenView
 {
