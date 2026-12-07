@@ -199,13 +199,21 @@ def scharfe_kanten(ob, grad=38.0, nur_vorn=True, kopf_lokal=None):
 # ---------------------------------------------------------------------------------------------------------------------------
 # Bemalung
 # ---------------------------------------------------------------------------------------------------------------------------
-def bemalen(L, px, gross, R, stil="hager", basis=3.0):
+def bemalen(L, px, gross, R, stil="hager", basis=3.0, augen=None, ruhig=None):
     """Reihe und Stufe je Texel des Kopfes. L: (n, 3) im Kopfsystem, px: Texelgroesse (m), gross: Key-Art-Atlas (fein),
     R: {"Haut", "Stein", "Haarbraun", "Knochen"} -> Reihenindex. Stufen als Kommazahl, gerundet wird beim Malen.
 
     Haut (eigene Reihe, 6 Stufen) traegt das Gesicht; Bartschatten in Stein 11/12 (kuehles Grauviolett der Palette, eine
-    Flaeche ohne Koernung); Brauen Haarbraun; Augen ohne reines Weiss: dunkle Stein-Stufe mit kleinem Glanzpunkt."""
+    Flaeche ohne Koernung); Brauen Haarbraun; Augen ohne reines Weiss: dunkle Stein-Stufe mit kleinem Glanzpunkt.
+
+    augen (Runde 25): "dunkel" (Runde 24: Augapfel Stein 5, wirkte "creepy"), "etwas" (Augapfel Knochen 5) oder "mehr"
+    (Knochen 6, etwas groesser). Hell ist nur der Augapfel links und rechts der Iris; der obere Rand und die Winkel liegen
+    eine Stufe tiefer (Schatten des Oberlids), die Iris bleibt dunkel und klein.
+    ruhig (Runde 25): Schatten um Nase und Mund als zusammenhaengende Flaechen statt sich ueberlagernder Rechtecke
+    (Nasenfluegel, Unterlippenlicht und halbe Randstufe des Bartes fallen weg, die Bartgrenze ist eine Kurve)."""
     st = STILE[stil] if isinstance(stil, str) else stil
+    augen = augen or st.get("augen", "dunkel")
+    ruhig = st.get("ruhig", False) if ruhig is None else ruhig
     x, y, z = np.abs(L[:, 0]), L[:, 1], L[:, 2]
     n = len(L)
 
@@ -230,8 +238,12 @@ def bemalen(L, px, gross, R, stil="hager", basis=3.0):
     rx, ry = st["hoehle_r"]
     hoehle = _blob(x, y, 0.031, 0.004, rx * 0.95, ry * 1.05)
     v = v - st["hoehle_malen"] * 2.0 * np.clip(hoehle - 0.15, 0, 1) * vorn
-    v = v - 0.9 * ((x < b(0.0115, 1.0)) & (y > -0.036) & (y < -0.028) & vorn)        # Schatten unter der Nase
-    v = v - 0.5 * ((x > 0.009) & (x < 0.016) & (y > -0.030) & (y < -0.020) & vorn)   # Nasenfluegel
+    if ruhig:                                       # ein Schatten unter Nase und Fluegeln, als Bogen statt zwei Rechtecke
+        unter = ((x / b(0.0140, 1.5)) ** 2 + ((y + 0.0310 - 0.004 * (x / 0.014) ** 2) / b(0.0045, 1.0)) ** 2 < 1)
+        v = v - 0.9 * (unter & vorn)
+    else:
+        v = v - 0.9 * ((x < b(0.0115, 1.0)) & (y > -0.036) & (y < -0.028) & vorn)    # Schatten unter der Nase
+        v = v - 0.5 * ((x > 0.009) & (x < 0.016) & (y > -0.030) & (y < -0.020) & vorn)   # Nasenfluegel
     a, bb = np.array((0.014, -0.027)), np.array((0.024, -0.052))
     ab = bb - a
     s = np.clip(((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / (ab @ ab), 0, 1)
@@ -250,7 +262,8 @@ def bemalen(L, px, gross, R, stil="hager", basis=3.0):
     ym = -0.047 - 0.0020 * (x / 0.019) ** 2                                         # Winkel leicht nach unten (ernst)
     mund = (x < 0.019) & vorn
     v = v - 0.6 * ((y > ym) & (y < ym + b(0.0045, 1.0)) & (x < 0.017) & vorn)
-    v = v + 0.2 * ((y < ym - b(0.0012, 0.5)) & (y > ym - b(0.0045, 1.0)) & (x < 0.012) & vorn)
+    if not ruhig:
+        v = v + 0.2 * ((y < ym - b(0.0012, 0.5)) & (y > ym - b(0.0045, 1.0)) & (x < 0.012) & vorn)
     v = v - 0.5 * ((y < ym - b(0.0055, 1.0)) & (y > ym - b(0.0085, 1.0)) & (x < 0.010) & vorn)
     spalte = (np.abs(y - ym) < b(0.0010, 0.5)) & mund
     v = np.where(spalte, 1.0, v)
@@ -260,11 +273,16 @@ def bemalen(L, px, gross, R, stil="hager", basis=3.0):
         bart = (y < -0.033) & (y > -0.093) & (z > -0.035)
         # Lippen bleiben im Bart: eine helle Unterlippe zwischen dunklem Spalt und Bart las sich im Gegenlicht als
         # gebleckte Zaehne. Der Mund ist der dunkle Spalt, die Lippe kommt aus der Form.
-        bart &= (y < -0.040) | (x < 0.020)                                              # Wange frei, nur Oberlippe
-        bart &= (y < -0.048) | (x < 0.040)                                              # Grenze folgt dem Kiefer
-        rand = (y > -0.044) | (x > 0.050)                                                # Rand eine halbe Stufe weicher
         tief = 2.0 if st["bart"] >= 0.6 else 2.4                                        # Haut 2: dunkler, ohne Farbsprung
-        v = np.where(bart, np.minimum(v, np.where(rand, tief + 0.5, tief)), v)
+        if ruhig:                                   # eine Flaeche, Oberkante als Kurve: Oberlippe, dann am Kiefer entlang
+            t = np.clip((x - 0.016) / 0.016, 0, 1)
+            bart &= y < -0.0355 - 0.0145 * t * t * (3 - 2 * t)
+            v = np.where(bart, np.minimum(v, tief), v)
+        else:
+            bart &= (y < -0.040) | (x < 0.020)                                          # Wange frei, nur Oberlippe
+            bart &= (y < -0.048) | (x < 0.040)                                          # Grenze folgt dem Kiefer
+            rand = (y > -0.044) | (x > 0.050)                                            # Rand eine halbe Stufe weicher
+            v = np.where(bart, np.minimum(v, np.where(rand, tief + 0.5, tief)), v)
 
     # Brauen: Haarbraun, breit, innen tiefer und naeher an der Nase (ernst), auf der Unterkante des Brauenbogens
     t = np.clip((x - 0.010) / 0.040, 0, 1)
@@ -277,6 +295,8 @@ def bemalen(L, px, gross, R, stil="hager", basis=3.0):
     # Augen: klein, tief; ohne reines Weiss
     ex, ey = 0.032, 0.0015
     dx, dy = x - ex, y - ey
+    if augen != "dunkel":
+        return _augen_hell(reihe, v, dx, dy, vorn, px, gross, R, augen)
     if gross:
         ew, eh = 0.0092, 0.0034
         auge = ((dx / ew) ** 2 + (dy / eh) ** 2 < 1) & vorn
@@ -295,4 +315,47 @@ def bemalen(L, px, gross, R, stil="hager", basis=3.0):
         auge = (np.abs(dx) < 0.010) & (np.abs(dy) < b(0.0030, 1.0) / 2 + 0.0005) & vorn
         reihe = np.where(auge, R["Stein"], reihe)
         v = np.where(auge, 1.0, v)
+    return reihe, v
+
+
+AUGEN_HELL = {"etwas": dict(stufe=6, ew=0.0094, eh=0.0037), "mehr": dict(stufe=7, ew=0.0097, eh=0.0039)}
+
+
+def _augen_hell(reihe, v, dx, dy, vorn, px, gross, R, augen):
+    """Augen mit gebrochenem Weiss (Runde 25): Knochen 6 ("etwas") oder Knochen 7 ("mehr", hellste warme Stufe unter
+    Reinweiss). Weiss steht links und rechts der Iris; nur der obere Rand unter dem Lid liegt eine Stufe tiefer (Schatten des
+    Oberlids), das Auge bleibt dadurch tief. Erster Versuch mit Knochen 5/6 und dunklen Winkeln las sich als Grau
+    ("das weiss ist recht dunkel")."""
+    a = AUGEN_HELL[augen]
+    stufe, ew, eh = a["stufe"], a["ew"], a["eh"]
+
+    def b(m, f=1.0):
+        return max(m, f * px)
+
+    if not gross:                               # 128: ein Texel hoch; Mitte dunkel (Iris), aussen Knochen 6
+        auge = (np.abs(dx) < 0.0105) & (np.abs(dy) < b(0.0030, 1.0) / 2 + 0.0005) & vorn
+        reihe = np.where(auge, R["Stein"], reihe)
+        v = np.where(auge, 1.0, v)
+        weiss = auge & (np.abs(dx + 0.0008) > (0.0040 if augen == "mehr" else 0.0055))
+        reihe = np.where(weiss, R["Knochen"], reihe)
+        return reihe, np.where(weiss, 6.0, v)
+    oben = eh * np.sqrt(np.clip(1 - (dx / ew) ** 2, 0, 1))
+    auge = ((dx / ew) ** 2 + (dy / eh) ** 2 < 1) & vorn
+    reihe = np.where(auge, R["Knochen"], reihe)
+    v = np.where(auge, float(stufe), v)
+    schatten = auge & (dy > oben - b(0.0014, 1.0))
+    v = np.where(schatten, stufe - 1.0, v)
+    ic = np.hypot(dx + 0.0006, dy - 0.0007)
+    iris = (ic < 0.0029) & auge                  # oben vom Lid angeschnitten: wach, aber nicht starr
+    reihe = np.where(iris, R["Stein"], reihe)
+    v = np.where(iris, 2.0, v)
+    pup = (ic < b(0.0013, 1.0)) & auge
+    v = np.where(pup, 0.0, v)
+    lid = (np.abs(dx) < ew * 1.08) & (dy > eh * np.sqrt(np.clip(1 - (dx / (ew * 1.08)) ** 2, 0, 1)) - b(0.0006, 0.5))
+    lid &= (dy < eh * np.sqrt(np.clip(1 - (dx / (ew * 1.08)) ** 2, 0, 1)) + b(0.0011, 1.0)) & vorn
+    reihe = np.where(lid, R["Stein"], reihe)
+    v = np.where(lid, 0.0, v)
+    glanz = (np.abs(dx - 0.0004) < b(0.0005, 1.0)) & (np.abs(dy - 0.0015) < b(0.0005, 1.0)) & iris
+    reihe = np.where(glanz, R["Knochen"], reihe)
+    v = np.where(glanz, 6.0, v)
     return reihe, v
