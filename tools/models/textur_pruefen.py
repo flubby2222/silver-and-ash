@@ -12,6 +12,9 @@ Aufruf (aus dem Repository-Wurzelverzeichnis):
                  sie werden im Bericht eigens gezaehlt, damit die Abweichung sichtbar bleibt
   --alle         jede Farbe mit Reihe und Stufe und Anteil auflisten
 
+Zusatzreihen (ZUSATZREIHEN unten) sind vom Menschen angenommene Reihen, die noch nicht in hauptpalette.json stehen
+(Art Bible, Abschnitt Palette). Sie gelten als erlaubt und werden im Bericht eigens gezaehlt.
+
 Ausgabe: je Farbe die Palettenreihe und Stufe, dazu "OK" oder "FEHLER". Rueckgabewert 1, wenn eine Regel verletzt ist.
 """
 import argparse
@@ -72,6 +75,12 @@ def png_lesen(pfad):
     return w, h, pixel
 
 
+# Vom Menschen angenommen, noch nicht in hauptpalette.json (Art Bible, Palette; 2026-12-07)
+ZUSATZREIHEN = {
+    "Haarbraun": [(34, 27, 26), (50, 40, 36), (68, 54, 46), (90, 72, 58), (114, 92, 72)],
+}
+
+
 def palette_farben(pfad):
     d = json.load(open(pfad, encoding="utf-8"))
     farben = {}
@@ -80,6 +89,12 @@ def palette_farben(pfad):
             for stufe, f in enumerate(reihe["farben"]):
                 farben.setdefault(tuple(f), "%s %d" % (reihe["name"], stufe))
     return farben
+
+
+def zusatz_farben(pal):
+    """Farben der Zusatzreihen, die nicht schon in der Palette stehen -> 'Reihe Stufe'."""
+    return {tuple(f): "%s %d (Zusatzreihe)" % (n, i) for n, r in ZUSATZREIHEN.items() for i, f in enumerate(r)
+            if tuple(f) not in pal}
 
 
 def main(argv=None):
@@ -93,6 +108,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     w, h, pixel = png_lesen(a.bild)
     pal = palette_farben(a.palette)
+    zusatz = zusatz_farben(pal)
     extra = {}
     for i, t in enumerate(x for x in a.extra.split(";") if x.strip()):
         extra[tuple(int(v) for v in t.split(","))] = "extra %d" % i
@@ -104,16 +120,18 @@ def main(argv=None):
         fehler.append("Groesse %d x %d statt %d x %d" % (w, h, a.groesse, a.groesse))
     if a.max_farben and len(zahl) > a.max_farben:
         fehler.append("%d Farben, erlaubt %d" % (len(zahl), a.max_farben))
-    fremd = [f for f in zahl if f not in pal and f not in extra]
+    fremd = [f for f in zahl if f not in pal and f not in zusatz and f not in extra]
     if fremd:
         fehler.append("%d Farben ausserhalb der Palette: %s" % (len(fremd), ", ".join(str(f) for f in fremd[:8])))
     n_extra = sum(zahl[f] for f in zahl if f in extra and f not in pal)
-    print("%s: %d x %d, %d Farben, davon %d in der Palette, %d Extra (%.1f %% der Texel), %d fremd"
-          % (os.path.basename(a.bild), w, h, len(zahl), sum(1 for f in zahl if f in pal),
-             sum(1 for f in zahl if f in extra and f not in pal), 100.0 * n_extra / len(pixel), len(fremd)))
+    n_zusatz = sum(1 for f in zahl if f in zusatz)
+    print("%s: %d x %d, %d Farben, davon %d in der Palette, %d aus Zusatzreihen, %d Extra (%.1f %% der Texel), %d fremd"
+          % (os.path.basename(a.bild), w, h, len(zahl), sum(1 for f in zahl if f in pal), n_zusatz,
+             sum(1 for f in zahl if f in extra and f not in pal and f not in zusatz), 100.0 * n_extra / len(pixel),
+             len(fremd)))
     if a.alle:
         for f, n in sorted(zahl.items(), key=lambda kv: -kv[1]):
-            print("  %-16s %-20s %5.1f %%" % (f, pal.get(f) or extra.get(f) or "FREMD", 100.0 * n / len(pixel)))
+            print("  %-16s %-20s %5.1f %%" % (f, pal.get(f) or zusatz.get(f) or extra.get(f) or "FREMD", 100.0 * n / len(pixel)))
     for t in fehler:
         print("FEHLER:", t)
     if not fehler:
