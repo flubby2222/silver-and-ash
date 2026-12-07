@@ -3,7 +3,7 @@
 Aufruf:
   blender --background --python tools/models/drehfilm.py -- <modell.glb> <ausgabe ohne Endung>
       [--licht studio|blutmond|fackel] [--sekunden 6] [--fps 30] [--format mp4|gif]
-      [--breite 720] [--hoehe 1080] [--farben 48] [--standbild 1,46]
+      [--breite 720] [--hoehe 1080] [--farben 48] [--standbild 1,46] [--ziel x,y,z --ausschnitt 0.5]
 
   --licht     studio:   neutrales Licht wie auf den Rundum-Blaettern (rundum-blatt.py), hellgrauer Hintergrund
               blutmond: Key-Art-Licht; starkes blutrotes Gegenlicht vom Mond hinten oben (Lichtkante an Hut, Schultern,
@@ -16,6 +16,8 @@ Aufruf:
                    LZW-Kodierung, Endlosschleife. GIF zaehlt in Hundertstelsekunden: --fps wird auf 100/n gerundet
                    (Standard fuer GIF 20 statt 30), Breite Standard 360.
   --standbild nur diese Bilder als PNG (<ausgabe>_bildNNN.png), um Licht und Ausschnitt schnell zu pruefen
+  --ziel      Nahaufnahme statt ganzer Figur: Bildmitte in glTF-Achsen (wie --ziel der Rundum-Blaetter), mit
+              --ausschnitt als sichtbarer Bildhoehe in Metern (Kopf: --ziel -0.01,1.68,0.0 --ausschnitt 0.45)
   --sekunden  Dauer einer vollen Drehung; das letzte Bild ist nicht gleich dem ersten, der Film laeuft nahtlos im Kreis.
 
 Die Kamera steht auf Brusthoehe (1.3 m) vor der Figur und zeigt die ganze Figur im Hochformat. Das Modell wird wie auf
@@ -50,6 +52,8 @@ ap.add_argument("--breite", type=int, default=0)
 ap.add_argument("--hoehe", type=int, default=0)
 ap.add_argument("--farben", type=int, default=48)
 ap.add_argument("--seed", type=int, default=938)
+ap.add_argument("--ziel", default="", help="Nahaufnahme: Bildmitte x,y,z in glTF-Achsen (y oben), z. B. -0.01,1.68,0.0")
+ap.add_argument("--ausschnitt", type=float, default=0.0, help="Nahaufnahme: sichtbare Bildhoehe in Metern")
 ap.add_argument("--standbild", default="", help="nur Einzelbilder als PNG rendern (Bildnummern mit Komma), zum Pruefen")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 GIF = args.format == "gif"
@@ -115,6 +119,15 @@ cam.location = Vector((mitte.x, mitte.y - abst, auge))
 neig = math.atan2((mx.z + 0.10 + boden - 0.08) / 2 - auge, abst)
 cam.rotation_euler = (math.radians(90) + neig, 0, 0)
 cd.lens = 12 / math.tan(max(math.atan2(mx.z + 0.10 - auge, abst) - neig, math.atan2(auge - boden + 0.08, abst) + neig))
+
+if args.ziel:                                       # Nahaufnahme: Kamera auf Hoehe des Ziels, Ausschnitt fest
+    gx, gy, gz = (float(t) for t in args.ziel.split(","))
+    ziel = Vector((-gx, -gz, gy))                   # glTF -> Blender, gespiegelt wie die Drehscheibe
+    hoehe_bild = args.ausschnitt or 0.5
+    abst = max(1.2, 2.2 * hoehe_bild) + radius
+    cam.location = Vector((ziel.x, ziel.y - abst, ziel.z - 0.05 * abst))     # leicht von unten (unter die Krempe)
+    cam.rotation_euler = (ziel - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cd.lens = 12 / ((hoehe_bild / 2) / (cam.location - ziel).length)
 
 # --- Render-Einstellungen -------------------------------------------------------------------------------------------
 engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
