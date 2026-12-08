@@ -129,6 +129,14 @@ public class EnemyMinimumDistanceTests
         return input with { Dash = dash };
     }
 
+    // One tick of the player: the look part goes in first (the game applies it once per frame, not in the tick), then the tick.
+    private static void Step(Style style, GameWorld world, IReadOnlyList<IEnemy> enemies, int tick)
+    {
+        var input = InputFor(style, world, enemies, tick);
+        world.Player.Look(input);
+        world.Tick(input);
+    }
+
     // Turns the player (in place) toward the nearest enemy of the room that is not out yet - the chase.
     private static PlayerInput ChaseInput(GameWorld world, IReadOnlyList<IEnemy> enemies)
     {
@@ -208,7 +216,7 @@ public class EnemyMinimumDistanceTests
                             before[enemy.Id] = enemy.Body.Position;
                         }
 
-                        world.Tick(InputFor(style, world, enemies, tick));
+                        Step(style, world, enemies, tick);
                     }
 
                     // An enemy that never comes out would hide a violation - and softlock the room.
@@ -299,14 +307,14 @@ public class EnemyMinimumDistanceTests
         Assert.True(moved > 0, "No enemy ever gave way to the walking player.");
     }
 
-    // A hand-built combat room (as in FightStuckTests.WorldOf): 14 m long, the player at one end, a ghoul at the other.
-    // Once the player is in the middle, no cell is as far as playerDistance plus reach from him - a ghoul that gives way
-    // finds only cells 3 m away.
-    private const string LongRoom = "################\n#P............G#\n#..............#\n#..............#\n################";
+    // A hand-built combat room (as in FightStuckTests.WorldOf): 12 m long (a cell is 2 m), the player at one end, a ghoul 6 m from him. The
+    // player is nearer than playerDistance before the ghoul is out (0.8 s, he covers 4.8 m), and no cell of the room is as
+    // far as playerDistance plus reach from him - so the ghoul gives way to a cell 3 m away at best.
+    private const string ShortRoom = "########\n#P..G..#\n#......#\n#......#\n########";
 
     private static GameWorld HandBuiltRoom()
     {
-        var rows = LongRoom.Split('\n');
+        var rows = ShortRoom.Split('\n');
         var left = rows[0].Length;
         var level = LevelParser.Parse(string.Join('\n', rows.Select((row, z) => row + (z is >= 1 and <= 3 ? "#...#" : "#####"))));
         var open = Enumerable.Range(0, level.Width).SelectMany(x => Enumerable.Range(0, level.Depth).Select(z => (x, z)))
@@ -330,12 +338,17 @@ public class EnemyMinimumDistanceTests
         var enemies = world.Enemies.ToList();
         Assert.NotEmpty(enemies);
 
+        var start = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+        var movedWhileComingOut = false;
         var outAt = -1;
         for (var tick = 0; tick <= 4 * EmergeTicks && outAt < 0; tick++)
         {
-            world.Tick(InputFor(Style.Chase, world, enemies, tick));
+            Step(Style.Chase, world, enemies, tick);
+            movedWhileComingOut |= enemies.Any(enemy => !enemy.IsOut && enemy.Body.Position != start[enemy.Id]);
             outAt = enemies.All(enemy => enemy.IsOut) ? tick : -1;
         }
+
+        Assert.True(movedWhileComingOut, "The ghoul never gave way - the room does not test the rule.");
 
         Assert.True(outAt >= 0 && outAt <= OutByTick,$"The ghoul is out in tick {outAt} (-1: never); the limit is {OutByTick}.");
     }
