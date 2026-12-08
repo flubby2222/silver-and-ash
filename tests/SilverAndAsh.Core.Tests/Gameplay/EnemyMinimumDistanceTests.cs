@@ -69,6 +69,9 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         _ => 1f,
     };
 
+    // Where an enemy stands, seen from above.
+    private static Vector2 Flat(IEnemy enemy) => new(enemy.Body.Position.X, enemy.Body.Position.Z);
+
     private static IEnumerable<IEnemy> InRoom(GameWorld world, RoomState room) =>
         world.Enemies.Where(enemy => room.Cells.Contains(Cell(enemy.Body.Position)));
 
@@ -429,15 +432,21 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                     var room = world.Rooms[plan.Index];
                     var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
                     var shown = enemies.ToDictionary(enemy => enemy.Id, Fraction);
+                    var stands = enemies.ToDictionary(enemy => enemy.Id, Flat);
                     for (var tick = 0; tick <= EmergeTicks + 1; tick++)
                     {
                         world.Tick(PlayerInput.None);
 
-                        // It stays where it is: it never sinks back and starts coming out anew (review of PR 1061, round 3).
+                        // It stays where it is: it never sinks back and starts coming out anew, and it is not moved to
+                        // another cell - not when it would give way, not in the tick it comes out (review of PR 1061,
+                        // round 3). Half a cell leaves room for the first step of an enemy that is out.
                         foreach (var enemy in enemies)
                         {
                             Assert.True(Fraction(enemy) >= shown[enemy.Id], $"Seed {seed}, room {plan.Index}: enemy {enemy.Id} sank back in tick {tick}.");
+                            var moved = Vector2.Distance(Flat(enemy), stands[enemy.Id]);
+                            Assert.True(moved < Level.CellSize / 2f, $"Seed {seed}, room {plan.Index}: enemy {enemy.Id} moved {moved:F2} m in tick {tick}.");
                             shown[enemy.Id] = Fraction(enemy);
+                            stands[enemy.Id] = Flat(enemy);
                         }
                     }
 
