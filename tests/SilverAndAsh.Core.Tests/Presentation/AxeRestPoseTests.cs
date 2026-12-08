@@ -139,7 +139,7 @@ public class AxeRestPoseTests
     public void At_rest_only_the_tip_of_the_axe_spike_reaches_over_the_top_edge_of_the_picture()
     {
         // Round 5 of issue #986 ("the axe has to go further forward"): pushed forward the axe stands smaller; its head is no
-        // longer cut off at the top edge, only the spike on top still is (97 pixels at 0.20 m; 0.30 m would free it, but
+        // longer cut off at the top edge, only the spike on top still is (118 pixels at 0.20 m with the grip turn of round 7; 97 before it; 0.30 m would free it, but
         // then the axe comes 3 mm past the reach of FirstPersonReachTests).
         var over = OverTheTopEdge(WeaponPose.MeleeBend(WeaponKind.HuntersAxe, 0f, 0f) * WeaponPose.Blade(0f, 0f, 0f));
 
