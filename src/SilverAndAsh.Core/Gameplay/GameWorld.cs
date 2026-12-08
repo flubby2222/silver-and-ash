@@ -178,9 +178,9 @@ public sealed partial class GameWorld
     // So every tick, an enemy that is coming out and has a player nearer than difficulty.playerDistance gives way
     // again: it sinks back where it is and comes out anew on the nearest free cell that keeps the distance to every
     // player (and clear of the doors), preferably one the player cannot reach before it is out (playerDistance plus top
-    // speed times emerge time). It gives way only once: a player who runs after it must not keep it down (it is not
-    // hittable while it comes out, and the next wave waits for it) - so after that it comes out, even if the player is
-    // nearer than playerDistance then. Where the room has no such cell it stays, too. No chance involved, and it asks
+    // speed times emerge time, plus one dash distance - a dash or dodge gets a player further than walking). It gives
+    // way only once: a player who runs after it must not keep it down (it is not hittable while it comes out, and the
+    // next wave waits for it) - so after that it comes out, even if the player is nearer than playerDistance then. Where the room has no such cell it stays, too. No chance involved, and it asks
     // every player (online co-op).
     private void KeepEmergingAwayFromPlayers()
     {
@@ -193,7 +193,7 @@ public sealed partial class GameWorld
                 continue;
             }
 
-            var reach = Balance.Player.MaxSpeed * Balance.Difficulty.EmergeTime;
+            var reach = (Balance.Player.MaxSpeed * Balance.Difficulty.EmergeTime) + Balance.Player.DashDistance;
             foreach (var enemy in MoveAwayFromPlayers(room, coming, requireDistance: true, reach))
             {
                 _gaveWay.Add(enemy.Id);

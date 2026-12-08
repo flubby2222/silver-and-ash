@@ -99,6 +99,36 @@ public class EnemyMinimumDistanceTests
     /// <summary>What a run into every combat room measured.</summary>
     private sealed record Run(List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, int Entered, int Checked, int SeedsHit);
 
+    /// <summary>How the player moves after the room sealed.</summary>
+    private enum Style
+    {
+        Walk,
+        Chase,
+        WalkAndDashOnce,
+        ChaseAndDash,
+    }
+
+    // The four 100-seed runs are measured once and shared by the tests (each takes about 40 s).
+    private static readonly Dictionary<Style, Lazy<Run>> Runs = Enum.GetValues<Style>()
+        .ToDictionary(style => style, style => new Lazy<Run>(() => WalkIntoEveryRoom(Balance, style, Seeds)));
+
+    private static Run Measured(Style style) => Runs[style].Value;
+
+    // The input of one tick: walking straight ahead or at the nearest enemy that is not out yet, and the dash button
+    // pressed once (in the second tick) or every second tick (a fresh press each time; on the ground it is a dodge).
+    private static PlayerInput InputFor(Style style, GameWorld world, IReadOnlyList<IEnemy> enemies, int tick)
+    {
+        var chase = style is Style.Chase or Style.ChaseAndDash;
+        var input = chase ? ChaseInput(world, enemies) : PlayerInput.None with { Move = new Vector2(0f, 1f) };
+        var dash = style switch
+        {
+            Style.WalkAndDashOnce => tick == 1,
+            Style.ChaseAndDash => tick % 2 == 1,
+            _ => false,
+        };
+        return input with { Dash = dash };
+    }
+
     // Turns the player (in place) toward the nearest enemy of the room that is not out yet - the chase.
     private static PlayerInput ChaseInput(GameWorld world, IReadOnlyList<IEnemy> enemies)
     {
@@ -119,7 +149,7 @@ public class EnemyMinimumDistanceTests
     // the nearest enemy that is not out yet, turning every tick). Measures for every enemy of the room: how near the
     // nearest player is in each tick the enemy is placed (its position changes while it is not out - the last one counts
     // for issue #987), how near in the first tick it is out, and by which tick it is out.
-    private static Run WalkIntoEveryRoom(Balance balance, bool chase, int seeds)
+    private static Run WalkIntoEveryRoom(Balance balance, Style style, int seeds)
     {
         var placedTooNear = new List<string>();
         var outTooNear = new List<string>();
@@ -178,7 +208,7 @@ public class EnemyMinimumDistanceTests
                             before[enemy.Id] = enemy.Body.Position;
                         }
 
-                        world.Tick(chase ? ChaseInput(world, enemies) : PlayerInput.None with { Move = new Vector2(0f, 1f) });
+                        world.Tick(InputFor(style, world, enemies, tick));
                     }
 
                     // An enemy that never comes out would hide a violation - and softlock the room.
@@ -196,7 +226,7 @@ public class EnemyMinimumDistanceTests
     {
         // The criterion of issue #987 holds for the moment an enemy is (last) placed - in the tick the room seals and
         // whenever it gives way. The walking player may still be nearer when it is out (see the measurement below).
-        var run = WalkIntoEveryRoom(Balance, chase: false, Seeds);
+        var run = Measured(Style.Walk);
 
         Assert.True(run.Entered > 500, $"Only {run.Entered} rooms entered.");
         Assert.True(run.Checked > 1000, $"Only {run.Checked} enemies measured.");
@@ -209,7 +239,7 @@ public class EnemyMinimumDistanceTests
     {
         // Review of PR 1061: a player running at an enemy that comes out made it sink and start anew without end (it is
         // not hittable meanwhile, and the next wave waits). Now it gives way once; then it comes out, whatever the player does.
-        var run = WalkIntoEveryRoom(Balance, chase: true, Seeds);
+        var run = Measured(Style.Chase);
 
         Assert.True(run.Entered > 500, $"Only {run.Entered} rooms entered.");
         Assert.True(run.Checked > 1000, $"Only {run.Checked} enemies measured.");
@@ -221,12 +251,15 @@ public class EnemyMinimumDistanceTests
     public void No_enemy_is_out_nearer_than_the_player_distance_in_the_measured_walking_and_chasing_runs()
     {
         // Giving way once means a chasing player could be nearer than the player distance when the enemy is out. Measured
-        // (100 seeds, Balance.Default, top speed, no speed items): never - the enemy picks a cell the player cannot reach in time.
-        var walking = WalkIntoEveryRoom(Balance, chase: false, Seeds);
-        var chasing = WalkIntoEveryRoom(Balance, chase: true, Seeds);
-
-        Assert.True(walking.OutTooNear.Count == 0, $"Walking: {walking.OutTooNear.Count} of {walking.Checked} out too near, in {walking.SeedsHit} seeds.");
-        Assert.True(chasing.OutTooNear.Count == 0, $"Chasing: {chasing.OutTooNear.Count} of {chasing.Checked} out too near, in {chasing.SeedsHit} seeds.");
+        // (100 seeds, Balance.Default): never for walking, chasing, one dash and a chase with a dash (or dodge) every
+        // second tick - the enemy picks a cell the player cannot reach in time, a dash distance included. Open limits,
+        // not measured here: speed items, the air speed and the perfect jump bonus (they raise the top speed).
+        foreach (var style in Enum.GetValues<Style>())
+        {
+            var run = Measured(style);
+            Assert.True(run.OutTooNear.Count == 0, $"{style}: {run.OutTooNear.Count} of {run.Checked} out too near, in {run.SeedsHit} seeds: {string.Join(" | ", run.OutTooNear.Take(3))}");
+            Assert.True(run.Late.Count == 0, $"{style}: {run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(3))}");
+        }
     }
 
     [Fact]
@@ -262,6 +295,47 @@ public class EnemyMinimumDistanceTests
         }
 
         Assert.True(moved > 0, "No enemy ever gave way to the walking player.");
+    }
+
+    // A hand-built combat room (as in FightStuckTests.WorldOf): 14 m long, the player at one end, a ghoul at the other.
+    // Once the player is in the middle, no cell is as far as playerDistance plus reach from him - a ghoul that gives way
+    // finds only cells 3 m away.
+    private const string LongRoom = "################\n#P............G#\n#..............#\n#..............#\n################";
+
+    private static GameWorld HandBuiltRoom()
+    {
+        var rows = LongRoom.Split('\n');
+        var left = rows[0].Length;
+        var level = LevelParser.Parse(string.Join('\n', rows.Select((row, z) => row + (z is >= 1 and <= 3 ? "#...#" : "#####"))));
+        var open = Enumerable.Range(0, level.Width).SelectMany(x => Enumerable.Range(0, level.Depth).Select(z => (x, z)))
+            .Where(cell => !level[cell.x, cell.z].IsSolid)
+            .ToList();
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "s", 0, 0, 0, 0, 0, [], [], []),
+            new(1, RoomKind.Combat, "t", 0, 0, left, level.Depth, 1, open.Where(cell => cell.x < left).ToList(), [], []),
+            new(2, RoomKind.Boss, "boss", left, 0, 5, level.Depth, 2, open.Where(cell => cell.x >= left).ToList(), [], []),
+        ];
+        return new GameWorld(level, 1, Balance, [], rooms);
+    }
+
+    [Fact]
+    public void In_a_room_without_a_safe_cell_a_chased_enemy_gives_way_once_and_is_out_by_the_fixed_tick()
+    {
+        // Without the once-only rule the ghoul would sink back every tick: after one step the player is nearer than the
+        // player distance again, and there is always a cell 3 m away. It would never come out.
+        var world = HandBuiltRoom();
+        var enemies = world.Enemies.ToList();
+        Assert.NotEmpty(enemies);
+
+        var outAt = -1;
+        for (var tick = 0; tick <= 4 * EmergeTicks && outAt < 0; tick++)
+        {
+            world.Tick(InputFor(Style.Chase, world, enemies, tick));
+            outAt = enemies.All(enemy => enemy.IsOut) ? tick : -1;
+        }
+
+        Assert.True(outAt >= 0 && outAt <= OutByTick,$"The ghoul is out in tick {outAt} (-1: never); the limit is {OutByTick}.");
     }
 
     [Fact]
