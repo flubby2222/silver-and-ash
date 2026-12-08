@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Behoben
+- **Treppengeländer: kein fehlendes Stück mehr (#988):** Der Handlauf der Wendeltreppe im Bossraum begann erst an der ersten Stütze und hörte neben dem Antrittspfosten in der Luft auf; jetzt läuft er bis in den Pfosten. Am oberen Ende steht dazu ein Endpfosten im Stil des Antrittspfostens, auf dem der Handlauf endet. Stufen, Maße und Kollision sind unverändert; nur die vier Modelle `stairs_spiral_a` bis `d` ändern sich.
 - **Lebensbalken: Teilstriche stehen für feste HP (#972):** Ein Teilstrich steht jetzt für 25 HP (`LifeBar.HealthPerTick`, eine Darstellungs-Konstante des HUD, kein Balancing-Wert; **vorläufig**, das Urteil des Menschen folgt im Spieltest). Bei 100 HP also Striche bei 25, 50 und 75; bei mehr höchsten HP kommen Striche dazu (105 HP: vier, 235 HP: neun), ihr Wert bleibt gleich. Jeder vierte Strich ist lang, also 100 HP. Ein Strich steht dort, wo die Füllung genau diese HP erreicht (die Füllung zwischen den Kappen steht für alle höchsten HP); früher saß er alle 5 Spalten (eine Gesundheits-Stärkung) und hatte keinen Bezug zu den HP. Länge des Balkens und Kappen sind unverändert. Neue Fotoszene `--photo hud-calm-life-235` (wie `hud-calm` mit 235 höchsten HP). `HudReadout.LifePerTick` entfällt.
 
 ### Hinzugefügt
