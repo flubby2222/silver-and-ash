@@ -42,12 +42,15 @@ public class PlayerTickTraceTests
     // Both parcours traces changed on purpose in #800: a reload that breaks off (weapon switch) now raises ReloadCancelled
     // (the crossbow's reload sound stops from it). Without that event the traces give the checksums from before, byte for byte;
     // the Gorm duel stays as it was.
+    // Both parcours traces changed on purpose in #994: S alone + Shift in the air dashes against the looking direction
+    // (also up or down) instead of flat; the bots look up and down, so their backward dashes now leave the flat plane.
+    // The Gorm duel stays as it was.
     // Two parcours seeds: together their bots reach almost every line of the tick (one alone misses a few).
     private const string GormDuelChecksum = "38BF6D01237EB5720F726CD80A15053465F711CD14FE424A144FCC2D43A07A6C";
 
     [Theory]
-    [InlineData(1, "EF56D8CECA06C7697B75C048AE153FFAFDD49BC325D0C05773E7281BF1F0C982")]
-    [InlineData(4, "A5E8C607E279927D41557D37111077930BF3706630879E2939B1E5AF28DA3105")]
+    [InlineData(1, "CE06C05A19DE70D79914FF7A78BD6FAB90D4FD13D38A85732D76D73D976FF017")]
+    [InlineData(4, "85DFDAB20028711868E48A3A7E1E66AAE93035186288EA9B247A03C92B21C0CC")]
     public void A_bot_run_through_a_parcours_gives_the_same_trace_as_before(int seed, string checksum)
     {
         var trace = ParcoursTrace(seed, ticks: 6000);
