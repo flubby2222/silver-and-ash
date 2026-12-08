@@ -350,7 +350,7 @@ public class EnemyMinimumDistanceTests
 
         Assert.True(movedWhileComingOut, "The ghoul never gave way - the room does not test the rule.");
 
-        Assert.True(outAt >= 0 && outAt <= OutByTick,$"The ghoul is out in tick {outAt} (-1: never); the limit is {OutByTick}.");
+        Assert.True(outAt >= 0 && outAt <= OutByTick, $"The ghoul is out in tick {outAt} (-1: never); the limit is {OutByTick}.");
     }
 
     [Fact]
