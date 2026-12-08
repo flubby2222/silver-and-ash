@@ -129,7 +129,7 @@ public static class WeaponPose
         {
             [WeaponKind.SilverBlade] = new("blade.glb", "blade_hand.glb", BladeParts),
             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true },
-            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees },
+            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
                 BendsAtGrip = true, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",
@@ -396,30 +396,46 @@ public static class WeaponPose
     };
 
     /// <summary>
-    /// The hunter's axe at rest is turned this far around its own handle (degrees, issue #986): its head swings away from
-    /// the middle of the picture, to the left. Turned only about the handle's axis, it stays a weapon held in a fist, its
-    /// haft upright in the cuff. Before, the head hung right across the crosshair. The turn is a design choice (the human
-    /// asked for "30 degrees" without an axis): the roll around the handle was the one of four tried (roll either way,
-    /// yaw, pitch) that frees the crosshair and keeps the axe where a hand holds it.
+    /// The hunter's axe at rest is turned this far around the axis of its cuff (file space, degrees, issue #986): its head
+    /// swings to the right of the haft, away from the left edge of the picture. Together with
+    /// <see cref="AxeRestLowerDegrees"/> and <see cref="AxeRestOutwardDegrees"/> it frees the crosshair, which the head hung
+    /// across before. The human asked for "55 degrees" (rounds 1 and 2: the direction as in variant A of round 2, "A ists");
+    /// the axis and the two extra turns are the designer's choice. Not turned about the haft itself: the haft is already
+    /// bent at the grip (<see cref="ClubBend"/>), the turn happens after the bend, around the cuff's axis.
     /// </summary>
-    public const float AxeRestTurnDegrees = 30f;
+    public const float AxeRestTurnDegrees = 55f;
+
+    /// <summary>
+    /// The axe at rest is bent this much less at the grip than the club (degrees, head down; issue #986, round 3: with the
+    /// turn alone the haft leaned towards the crosshair): its head no longer reaches up into the middle of the picture.
+    /// </summary>
+    public const float AxeRestLowerDegrees = 25f;
+
+    /// <summary>... and turned this much further outward (degrees, round 3), away from the crosshair.</summary>
+    public const float AxeRestOutwardDegrees = 10f;
 
     /// <summary>
     /// The extra turn of a weapon whose entry has a <see cref="MeleeModelFiles.RestTurnDegrees"/> (file space, around the
-    /// grip): full at rest, fading out like the bend (<see cref="ClubBendDegrees"/>) to nothing at the height of a swing -
-    /// so a swing starts from the turned pose and ends in it again, without a jump.
+    /// cuff's axis at <see cref="ClubBendPivot"/>): first less pitch and more outward turn
+    /// (<see cref="MeleeModelFiles.RestLowerDegrees"/>, <see cref="MeleeModelFiles.RestOutwardDegrees"/>), then the roll.
+    /// Full at rest, fading out like the bend (<see cref="ClubBendDegrees"/>) to nothing at the height of a swing - so a
+    /// swing starts from the turned pose and ends in it again, without a jump.
     /// </summary>
     public static Matrix4x4 RestTurn(MeleeModelFiles files, float swing)
     {
-        if (files.RestTurnDegrees == 0f)
+        if (files.RestTurnDegrees == 0f && files.RestLowerDegrees == 0f && files.RestOutwardDegrees == 0f)
         {
             return Matrix4x4.Identity;
         }
 
+        var left = 1f - MathF.Min(swing, 1f);
         return Matrix4x4.CreateTranslation(-ClubBendPivot) *
-            Matrix4x4.CreateRotationZ(Radians(-files.RestTurnDegrees * (1f - MathF.Min(swing, 1f)))) *
+            Matrix4x4.CreateRotationX(Radians(files.RestLowerDegrees * left)) *
+            Matrix4x4.CreateRotationY(Radians(files.RestOutwardDegrees * left)) *
+            Matrix4x4.CreateRotationZ(Radians(files.RestTurnDegrees * left)) *
             Matrix4x4.CreateTranslation(ClubBendPivot);
     }
+
     /// <summary>
     /// The turn of the blade's forearm around its pivot (file space, for <see cref="Rig.Pose"/>) in the pose
     /// <see cref="Blade"/> gives for the same values. <paramref name="pivot"/>: the forearm's pivot from the file.
@@ -494,8 +510,14 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
     /// </summary>
     public float Scale { get; init; } = 1f;
 
-    /// <summary>The weapon at rest is turned this far around its handle (<see cref="WeaponPose.RestTurn"/>, degrees, head to the left); 0: not turned.</summary>
+    /// <summary>The weapon at rest is turned this far around the axis of its cuff (<see cref="WeaponPose.RestTurn"/>, degrees, head to the right); 0: not turned.</summary>
     public float RestTurnDegrees { get; init; }
+
+    /// <summary>... after bending it this much less at the grip (degrees, head down).</summary>
+    public float RestLowerDegrees { get; init; }
+
+    /// <summary>... and turning it this much further outward (degrees).</summary>
+    public float RestOutwardDegrees { get; init; }
 
     /// <summary>
     /// Which share of the weapon's cooldown its swing takes on screen (<see cref="WeaponPose.SwingSeconds"/>); null: the

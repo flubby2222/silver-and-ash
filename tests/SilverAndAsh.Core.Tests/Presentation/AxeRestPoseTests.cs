@@ -5,8 +5,9 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The hunter's axe at rest is turned around its handle (issue #986), so its head no longer hangs across the crosshair in
-/// the middle of the picture; a swing starts from that pose and ends in it again. Measured on the checked-in model
+/// The hunter's axe at rest is turned 55 degrees to the right around the axis of its cuff and bent less upwards (issue
+/// #986, rounds 1 to 3), so its head no longer hangs across the crosshair in the middle of the picture; a swing starts
+/// from that pose and ends in it again. Measured on the checked-in model
 /// (hunters_axe.glb), posed as WeaponView draws it (<see cref="WeaponPose.MeleeBend"/>, <see cref="WeaponPose.Blade"/>,
 /// shrunk towards the eye).
 /// </summary>
@@ -39,18 +40,72 @@ public class AxeRestPoseTests
     }
 
     [Fact]
-    public void The_axe_is_turned_30_degrees_around_its_handle_at_rest()
+    public void Fully_wound_up_for_a_charged_swing_the_axe_does_not_cover_the_crosshair_either()
+    {
+        // The pose a charged swing is let go from (the photo scene axe-charged-release shows its first moments): the
+        // turn does not fade with the wind-up, only with the swing.
+        var gap = NearestToCrosshair(WeaponPose.MeleeBend(WeaponKind.HuntersAxe, 0f, 1f) * WeaponPose.Blade(0f, 1f, 0f));
+
+        Assert.True(gap > Clearance, $"The wound-up axe comes within {gap / WeaponPoseTests.HalfHeight * 240f:0.0} pixels of the crosshair; it must stay {CrosshairClearancePixels} away.");
+    }
+
+    [Fact]
+    public void Turned_to_the_right_alone_the_axe_leans_towards_the_crosshair_and_covers_it()
+    {
+        // Round 2 of issue #986: only the 55-degree roll, without the lower bend and the outward turn, still hung the
+        // head across the crosshair ("the axe is tilted towards the crosshair"). The two extra turns are what free it.
+        var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
+        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f };
+        var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(rollOnly, 0f) * WeaponPose.Blade(0f, 0f, 0f);
+
+        Assert.True(NearestToCrosshair(pose) < Clearance);
+    }
+
+    [Fact]
+    public void At_rest_the_axe_is_turned_55_degrees_to_the_right_around_the_cuff_axis_with_the_sign_checked()
     {
         var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
-        Assert.Equal(30f, files.RestTurnDegrees);
-        var head = new Vector3(0.05f, 0f, 0.2f);
+        Assert.Equal(55f, files.RestTurnDegrees);
+        Assert.Equal(25f, files.RestLowerDegrees);
+        Assert.Equal(10f, files.RestOutwardDegrees);
 
-        var turned = Vector3.Transform(head, WeaponPose.RestTurn(files, 0f));
+        // File space: first the lower bend (around x), then the outward turn (around y), then the roll, counter-clockwise
+        // seen from +z (a point on +x goes towards +y); all around the axis through the pivot.
         var pivot = WeaponPose.ClubBendPivot;
-        var angle = MathF.Atan2(turned.Y - pivot.Y, turned.X - pivot.X) - MathF.Atan2(head.Y - pivot.Y, head.X - pivot.X);
+        var expected = Matrix4x4.CreateTranslation(-pivot) *
+            Matrix4x4.CreateRotationX(25f * MathF.PI / 180f) *
+            Matrix4x4.CreateRotationY(10f * MathF.PI / 180f) *
+            Matrix4x4.CreateRotationZ(55f * MathF.PI / 180f) *
+            Matrix4x4.CreateTranslation(pivot);
+        AssertSame(expected, WeaponPose.RestTurn(files, 0f));
 
-        Assert.Equal(30f, MathF.Abs(angle) * 180f / MathF.PI, 0.01f);
-        Assert.Equal(head.Z, turned.Z, Tolerance);
+        // The roll alone: a point on the cuff's axis stays, a point beside it turns by +55 (signed, not just its size).
+        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f };
+        var onAxis = pivot + new Vector3(0f, 0f, 0.1f);
+        Assert.Equal(0f, Vector3.Distance(onAxis, Vector3.Transform(onAxis, WeaponPose.RestTurn(rollOnly, 0f))), Tolerance);
+        var beside = pivot + new Vector3(0.05f, 0f, 0.2f);
+        var turned = Vector3.Transform(beside, WeaponPose.RestTurn(rollOnly, 0f));
+        var angle = MathF.Atan2(turned.Y - pivot.Y, turned.X - pivot.X) - MathF.Atan2(beside.Y - pivot.Y, beside.X - pivot.X);
+        Assert.Equal(55f, angle * 180f / MathF.PI, 0.01f);
+        Assert.Equal(beside.Z, turned.Z, Tolerance);
+    }
+
+    [Fact]
+    public void The_axe_blade_swings_to_the_right_in_the_picture_not_to_the_left()
+    {
+        // Seen from the player (camera space, +x right): the axe's middle (the mean of its corners) lies further right with
+        // the turn than with the same turn the other way round (round 1 of issue #986 was refused as "turned the wrong way").
+        var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
+        var otherWay = files with { RestTurnDegrees = -files.RestTurnDegrees };
+        var corners = WeaponPoseTests.Triangles("hunters_axe.glb")
+            .SelectMany(part => part.Corners.Select(corner => corner + part.Pivot))
+            .ToArray();
+
+        float MiddleX(MeleeModelFiles pose) => corners
+            .Select(corner => Vector3.Transform(corner, Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(pose, 0f) * WeaponPose.Blade(0f, 0f, 0f)).X)
+            .Average();
+
+        Assert.True(MiddleX(files) > MiddleX(otherWay) + 0.02f, $"The axe should lean to the right: {MiddleX(otherWay):0.000} (other way) -> {MiddleX(files):0.000}.");
     }
 
     [Fact]

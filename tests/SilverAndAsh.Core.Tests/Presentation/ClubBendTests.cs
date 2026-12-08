@@ -69,7 +69,7 @@ public class ClubBendTests
         Assert.Equal(WeaponPose.ClubBend(0.3f, 0.5f), WeaponPose.MeleeBend(WeaponKind.Club, 0.3f, 0.5f));
 
         // The axe is scaled around its grip first (its entry's Scale), then bent like the club, then turned around its
-        // handle at rest (RestTurn, issue #986: the pose changed on purpose, so the expected value gained the turn).
+        // cuff's axis at rest (RestTurn, issue #986: the pose changed on purpose, so the expected value gained the turn).
         var axe = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
         Assert.Equal(
             Matrix4x4.CreateScale(axe.Scale) * WeaponPose.ClubBend(0.3f, 0.5f) * WeaponPose.RestTurn(axe, 0.3f),
