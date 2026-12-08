@@ -145,6 +145,7 @@ hud-melee | ticks 20 menu None ---I- | Like hud-weapons, the club held charging:
 hud-reload | ticks 1200 menu None ---IS | The pistol fired empty in the start room: "Reload [R]" under the crosshair (issue #259).
 hud-texts | ticks 1200 menu None ---IS | Every HUD text at once (issues #340, #369): "Reload [R]" and "[F] Take Rifle (Forged)" under the crosshair, the skill point at the top left and the consecrated time above the weapons.
 hud-calm | ticks 1 menu None ----- | The HUD in a calm moment (issue #369): three items, every weapon place taken, a quarter of the life gone, silver and a key.
+hud-calm-life-235 | ticks 1 menu None ----- | Like hud-calm, but with the highest health at 235 (issue #972): the life bar is longer, its ticks still stand at every 25 points.
 hud-items | ticks 1 menu None ----- | The HUD with the club in hand and the six items drawn last (issue #381): boots, rosary, holster, parry, leech, ashen heart.
 hud-boss | ticks 120 menu None ----S | The HUD in the boss fight (issue #369): Gorm's name and bar at the top, a quarter of his health gone.
 hud-skillpoint | ticks 1 menu None ----- | The HUD while a boon waits (issue #369): the skill point with its key [X] at the top left.

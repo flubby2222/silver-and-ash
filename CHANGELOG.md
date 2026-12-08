@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Lebensbalken: Teilstriche stehen für feste HP (#972):** Ein Teilstrich steht jetzt für 25 HP (`LifeBar.HealthPerTick`, eine Darstellungs-Konstante des HUD, kein Balancing-Wert; **vorläufig**, das Urteil des Menschen folgt im Spieltest). Bei 100 HP also Striche bei 25, 50 und 75; bei mehr höchsten HP kommen Striche dazu (105 HP: vier, 235 HP: neun), ihr Wert bleibt gleich. Jeder vierte Strich ist lang, also 100 HP. Ein Strich steht dort, wo die Füllung genau diese HP erreicht (die Füllung zwischen den Kappen steht für alle höchsten HP); früher saß er alle 5 Spalten (eine Gesundheits-Stärkung) und hatte keinen Bezug zu den HP. Länge des Balkens und Kappen sind unverändert. Neue Fotoszene `--photo hud-calm-life-235` (wie `hud-calm` mit 235 höchsten HP). `HudReadout.LifePerTick` entfällt.
+
 ### Hinzugefügt
 - **Luft-Dash nach hinten folgt dem Blick (#994):** S allein + Shift in der Luft dasht jetzt genau entgegen der Blickrichtung, also bei Blick nach oben nach hinten und unten, bei Blick nach unten nach hinten und oben; Strecke, Dauer und Ausdauerkosten wie beim Dash nach vorn (W allein), einmal je Sprung, Boden und Decke beenden ihn wie dort. Seitwärts und Kombinationen dashen weiter flach, der Ausweichschritt am Boden bleibt flach. Entscheidung des Menschen am Issue (ändert die Regel „A/S/D + Shift dashen flach“ aus ADR 0007).
 - **Jäger als ganze Figur im Showroom (#948, Modell aus #938):** `--showroom` zeigt den Jäger jetzt in voller Größe als Ausstellungsstück mit Schild „Hunter“ (stehend, ohne Bewegung und ohne Spielregeln), damit sich Größe, Texturpixel und Farben mit den Gegnern vergleichen lassen. Das Modell hat rund 14 400 Dreiecke und bleibt für diese Stilprüfung unverändert.

@@ -40,6 +40,10 @@ public sealed class PhotoStudio
     /// <summary>A run of level 0 as it begins: start room, level name, standard weapons.</summary>
     public GameWorld StartRun() => _levelZero.NewRun(Seed, Balance);
 
+    /// <summary>A run of level 0 as <see cref="StartRun()"/>, but with the highest health of the player <paramref name="maxHealth"/> (issue #972).</summary>
+    public GameWorld StartRun(int maxHealth) =>
+        _levelZero.NewRun(Seed, Balance with { Player = Balance.Player with { MaxHealth = maxHealth } });
+
     /// <summary>
     /// Level 0 with the player in a room of <paramref name="kind"/>: on the floor cell farthest from its middle that
     /// still sees the middle (past pillars and corners), looking there a little downwards, so the floor and what stands
