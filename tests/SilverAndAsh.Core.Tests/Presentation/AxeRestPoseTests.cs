@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
 /// The hunter's axe at rest is turned 55 degrees to the right around the axis of its cuff, bent less upwards and finally
-/// raised 90 degrees about the grip, as held upright in the fist, and pushed 0.20 m forward (issue #986, rounds 1 to 5), so its head no longer hangs
+/// raised 90 degrees about the grip, as held upright in the fist, and pushed 0.20 m forward and 0.10 m outward (issue #986, rounds 1 to 6), so its head no longer hangs
 /// across the crosshair in the middle of the picture; a swing starts from that pose and ends in it again. Measured on the checked-in model
 /// (hunters_axe.glb), posed as WeaponView draws it (<see cref="WeaponPose.MeleeBend"/>, <see cref="WeaponPose.Blade"/>,
 /// shrunk towards the eye).
@@ -55,7 +55,7 @@ public class AxeRestPoseTests
         // Round 2 of issue #986: only the 55-degree roll, without the lower bend and the outward turn, still hung the
         // head across the crosshair ("the axe is tilted towards the crosshair"). The two extra turns are what free it.
         var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
-        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f, RestForwardMetres = 0f };
+        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f, RestForwardMetres = 0f, RestSideMetres = 0f };
         var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(rollOnly, 0f) * WeaponPose.Blade(0f, 0f, 0f);
 
         Assert.True(NearestToCrosshair(pose) < Clearance);
@@ -70,6 +70,7 @@ public class AxeRestPoseTests
         Assert.Equal(10f, files.RestOutwardDegrees);
         Assert.Equal(90f, files.RestRaiseDegrees);
         Assert.Equal(0.20f, files.RestForwardMetres);
+        Assert.Equal(0.10f, files.RestSideMetres);
 
         // File space: first the lower bend (around x), then the outward turn (around y), then the roll, counter-clockwise
         // seen from +z (a point on +x goes towards +y); all around the axis through the pivot.
@@ -80,11 +81,11 @@ public class AxeRestPoseTests
             Matrix4x4.CreateRotationZ(55f * MathF.PI / 180f) *
             Matrix4x4.CreateTranslation(pivot) *
             Matrix4x4.CreateRotationX(-90f * MathF.PI / 180f) *
-            Matrix4x4.CreateTranslation(0f, 0f, 0.20f);
+            Matrix4x4.CreateTranslation(0.10f, -0.10f * MathF.Tan(20f * MathF.PI / 180f), 0.20f);
         AssertSame(expected, WeaponPose.RestTurn(files, 0f));
 
         // The roll alone: a point on the cuff's axis stays, a point beside it turns by +55 (signed, not just its size).
-        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f, RestForwardMetres = 0f };
+        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f, RestForwardMetres = 0f, RestSideMetres = 0f };
         var onAxis = pivot + new Vector3(0f, 0f, 0.1f);
         Assert.Equal(0f, Vector3.Distance(onAxis, Vector3.Transform(onAxis, WeaponPose.RestTurn(rollOnly, 0f))), Tolerance);
         var beside = pivot + new Vector3(0.05f, 0f, 0.2f);
@@ -126,7 +127,7 @@ public class AxeRestPoseTests
             .Select(corner => Vector3.Transform(corner, Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(pose, 0f) * WeaponPose.Blade(0f, 0f, 0f)).Y)
             .Average();
 
-        var flat = MiddleY(files with { RestRaiseDegrees = 0f, RestForwardMetres = 0f });
+        var flat = MiddleY(files with { RestRaiseDegrees = 0f, RestForwardMetres = 0f, RestSideMetres = 0f });
         var other = MiddleY(files with { RestRaiseDegrees = -files.RestRaiseDegrees });
         Assert.True(MiddleY(files) > flat + 0.02f && MiddleY(files) > other + 0.02f, $"The raised axe should stand higher: {other:0.000} (other way), {flat:0.000} (flat) -> {MiddleY(files):0.000}.");
     }
@@ -146,7 +147,7 @@ public class AxeRestPoseTests
     public void Without_the_push_forward_the_axe_head_is_cut_off_at_the_top_edge()
     {
         var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
-        var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(files with { RestForwardMetres = 0f }, 0f) * WeaponPose.Blade(0f, 0f, 0f);
+        var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(files with { RestForwardMetres = 0f, RestSideMetres = 0f }, 0f) * WeaponPose.Blade(0f, 0f, 0f);
 
         Assert.True(OverTheTopEdge(pose) > 1000f);
     }
@@ -165,10 +166,50 @@ public class AxeRestPoseTests
             .Select(corner => Vector3.Transform(corner, Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(pose, 0f) * WeaponPose.Blade(0f, 0f, 0f)).Z)
             .Average();
 
-        var none = MiddleZ(files with { RestForwardMetres = 0f });
+        var none = MiddleZ(files with { RestForwardMetres = 0f, RestSideMetres = 0f });
         var other = MiddleZ(files with { RestForwardMetres = -files.RestForwardMetres });
         Assert.Equal(none + files.RestForwardMetres, MiddleZ(files), 0.001f);
         Assert.True(MiddleZ(files) > none && none > other);
+    }
+
+    [Fact]
+    public void At_rest_the_axe_stays_clear_of_the_middle_column_of_the_picture()
+    {
+        // Round 6 of issue #986 ("the axe reaches too far into the middle of the picture"): the nearest drawn point of the
+        // axe is at least 50 pixels (of the 480-line picture) left of the middle line (measured: 65.6).
+        var near = NearestToMiddleColumn(WeaponPose.MeleeBend(WeaponKind.HuntersAxe, 0f, 0f) * WeaponPose.Blade(0f, 0f, 0f));
+
+        Assert.True(near >= 50f, $"The axe at rest comes within {near:0.0} pixels of the middle line; it must stay 50 away.");
+    }
+
+    [Fact]
+    public void Without_the_push_outward_the_axe_hangs_across_the_middle_column()
+    {
+        var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
+        var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(files with { RestSideMetres = 0f }, 0f) * WeaponPose.Blade(0f, 0f, 0f);
+
+        Assert.True(NearestToMiddleColumn(pose) < 5f);
+    }
+
+    [Fact]
+    public void The_push_outward_goes_to_the_left_in_the_picture_not_to_the_right()
+    {
+        // Sign check (camera space, +x right): the axe's middle lies further left with the push than without, and without
+        // it further left than with the push the other way round; it also stays at the same height (the push follows the roll).
+        var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
+        var corners = WeaponPoseTests.Triangles("hunters_axe.glb")
+            .SelectMany(part => part.Corners.Select(corner => corner + part.Pivot))
+            .ToArray();
+
+        Vector3 Middle(MeleeModelFiles pose) => corners
+            .Select(corner => Vector3.Transform(corner, Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(pose, 0f) * WeaponPose.Blade(0f, 0f, 0f)))
+            .Aggregate(Vector3.Zero, (sum, point) => sum + point) / corners.Length;
+
+        var none = Middle(files with { RestSideMetres = 0f });
+        var other = Middle(files with { RestSideMetres = -files.RestSideMetres });
+        var pushed = Middle(files);
+        Assert.True(pushed.X < none.X - 0.05f && none.X < other.X - 0.05f, $"The axe should move left: {other.X:0.000} (other way), {none.X:0.000} (none) -> {pushed.X:0.000}.");
+        Assert.Equal(none.Y, pushed.Y, 0.005f);
     }
 
     [Fact]
@@ -278,6 +319,35 @@ public class AxeRestPoseTests
         }
 
         return MathF.Max(0f, (top / WeaponPoseTests.HalfHeight - 1f) * 240f);
+    }
+
+    /// <summary>
+    /// The smallest horizontal distance in pixels of the 480-line picture between the middle line and any drawn triangle of
+    /// the axe (0 when one crosses it), triangles that lie wholly below the picture left out.
+    /// </summary>
+    private static float NearestToMiddleColumn(Matrix4x4 pose)
+    {
+        var best = float.MaxValue;
+        var shrink = Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye);
+        foreach (var (_, pivot, corners, triangles) in WeaponPoseTests.Triangles("hunters_axe.glb"))
+        {
+            var frame = Matrix4x4.CreateTranslation(pivot) * pose * shrink;
+            var placed = corners.Select(corner => Vector3.Transform(corner, frame)).ToArray();
+            for (var first = 0; first < triangles.Length; first += 3)
+            {
+                var drawn = WeaponPoseTests.Clip([placed[triangles[first]], placed[triangles[first + 1]], placed[triangles[first + 2]]], point => point.Z - WeaponPose.NearPlane);
+                if (drawn.Length < 3 || drawn.Max(point => point.Y / point.Z) < -WeaponPoseTests.HalfHeight)
+                {
+                    continue;
+                }
+
+                var left = drawn.Min(point => point.X / point.Z);
+                var right = drawn.Max(point => point.X / point.Z);
+                best = MathF.Min(best, left <= 0f && right >= 0f ? 0f : MathF.Min(MathF.Abs(left), MathF.Abs(right)));
+            }
+        }
+
+        return best / WeaponPoseTests.HalfHeight * 240f;
     }
 
     // Distance from the origin to a convex polygon (fan of triangles); 0 inside.

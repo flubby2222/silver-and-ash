@@ -129,7 +129,7 @@ public static class WeaponPose
         {
             [WeaponKind.SilverBlade] = new("blade.glb", "blade_hand.glb", BladeParts),
             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true },
-            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres },
+            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
                 BendsAtGrip = true, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",
@@ -426,6 +426,12 @@ public static class WeaponPose
     /// </summary>
     public const float AxeRestForwardMetres = 0.20f;
 
+    /// <summary>
+    /// ... and pushed this far outward, to the left in the picture (metres; issue #986, round 6: "the axe reaches too far
+    /// into the middle of the picture"): the head and the hook leave the middle and the enemy there free.
+    /// </summary>
+    public const float AxeRestSideMetres = 0.10f;
+
     /// <summary>The point the raise turns about: the grip, the origin of the axe's file (a pivot at the cuff throws the haft at the lens).</summary>
     public static Vector3 AxeRaisePivot { get; } = new(0f, 0f, 0f);
 
@@ -433,13 +439,14 @@ public static class WeaponPose
     /// The extra turn of a weapon whose entry has a <see cref="MeleeModelFiles.RestTurnDegrees"/> (file space, around the
     /// cuff's axis at <see cref="ClubBendPivot"/>): first less pitch and more outward turn
     /// (<see cref="MeleeModelFiles.RestLowerDegrees"/>, <see cref="MeleeModelFiles.RestOutwardDegrees"/>), then the roll, then the
-    /// raise about the grip (<see cref="MeleeModelFiles.RestRaiseDegrees"/>).
+    /// raise about the grip (<see cref="MeleeModelFiles.RestRaiseDegrees"/>), last the push forward and outward
+    /// (<see cref="MeleeModelFiles.RestForwardMetres"/>, <see cref="MeleeModelFiles.RestSideMetres"/>; outward keeps its height in the picture).
     /// Full at rest, fading out like the bend (<see cref="ClubBendDegrees"/>) to nothing at the height of a swing - so a
     /// swing starts from the turned pose and ends in it again, without a jump.
     /// </summary>
     public static Matrix4x4 RestTurn(MeleeModelFiles files, float swing)
     {
-        if (files.RestTurnDegrees == 0f && files.RestLowerDegrees == 0f && files.RestOutwardDegrees == 0f && files.RestRaiseDegrees == 0f && files.RestForwardMetres == 0f)
+        if (files.RestTurnDegrees == 0f && files.RestLowerDegrees == 0f && files.RestOutwardDegrees == 0f && files.RestRaiseDegrees == 0f && files.RestForwardMetres == 0f && files.RestSideMetres == 0f)
         {
             return Matrix4x4.Identity;
         }
@@ -453,7 +460,7 @@ public static class WeaponPose
             Matrix4x4.CreateTranslation(-AxeRaisePivot) *
             Matrix4x4.CreateRotationX(Radians(-files.RestRaiseDegrees * left)) *
             Matrix4x4.CreateTranslation(AxeRaisePivot) *
-            Matrix4x4.CreateTranslation(0f, 0f, files.RestForwardMetres * left);
+            Matrix4x4.CreateTranslation(files.RestSideMetres * left, -files.RestSideMetres * left * MathF.Tan(Radians(BladeRestRollDegrees)), files.RestForwardMetres * left);
     }
 
     /// <summary>
@@ -544,6 +551,9 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
 
     /// <summary>... and pushed this far forward along the file's z axis (the line of sight at rest; metres).</summary>
     public float RestForwardMetres { get; init; }
+
+    /// <summary>... and pushed this far along the file's x axis, which is to the left in the picture (metres).</summary>
+    public float RestSideMetres { get; init; }
 
     /// <summary>
     /// Which share of the weapon's cooldown its swing takes on screen (<see cref="WeaponPose.SwingSeconds"/>); null: the
