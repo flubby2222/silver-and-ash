@@ -494,12 +494,12 @@ public sealed class HudLayout
     }
 
     // The life bar (issue #435): as long as the highest health (LifeBar.Shape), in a frame cut to its length and closed by
-    // its end cap, filled from the left, with a tick mark per health boon. Returns the frame's body.
+    // its end cap, filled from the left, with a tick mark per 25 points of health (LifeBar.HealthPerTick). Returns the frame's body.
     private HudRect ArrangeLife(Builder picture, HudReadout readout, int bodyX, int bodyY)
     {
         var bar = _parts["life_bar_empty"];
         var cap = _parts["life_cap_empty"];
-        var shape = LifeBar.Shape(readout.MaxLife, readout.Life, readout.LifePerTick, cap.Width, bar.Width + cap.Width);
+        var shape = LifeBar.Shape(readout.MaxLife, readout.Life, LifeBar.HealthPerTick, cap.Width, bar.Width + cap.Width);
 
         var (frame, body) = picture.CutFrame("frame_life", bodyX, bodyY, shape.Length + (2 * Rim));
         picture.Part("life_frame_end", frame.X + frame.Width, frame.Y);
