@@ -81,6 +81,7 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 | `weapon-pictures-hud`, `weapon-pictures-hud-melee`, `weapon-pictures-hud-long`, `weapon-pictures-inventory` | die Waffen-Bilder als drehende Modelle (Issue #838), nach 40 Ticks, jedes Feld in seinem eigenen Winkel: das HUD mit Silberklinge, Pistole, Pflockarmbrust und Wurfmessern; das HUD mit Jägeraxt, Pistole, Gewehr und Donnerbüchse als Modell; das HUD mit Silberklinge, Pistole, Gewehr und Donnerbüchse (Issue #892); die Ausrüstungsseite (G) mit einer Kachel je Waffe |
 | `hud-reload` | die Pistole im Startraum leergeschossen: „Reload [R]“ unter dem Fadenkreuz (Issue #259) |
 | `hud-texts` | alle Schriftzüge zugleich, jeder in seiner Zeile: „Reload [R]“ und „[F] Take Rifle (Forged)“ unter dem Fadenkreuz, „[X] Choose boon“ und die Weihezeit unten links (Issue #340) |
+| `hud-calm-life-235` | wie `hud-calm`, aber mit 235 höchsten HP statt 100: der Lebensbalken ist länger, die Teilstriche stehen weiter bei jeweils 25 HP (Issue #972) |
 | `hud-skillpoints` | das HUD mit dem ersten Skillpunkt: Platzhalter-Text „1 skill point“ rechts neben dem Erfahrungsbalken, alle Boons gewählt (Issue #502) |
 | `inventory` | die Menüseite „Equipment“ (G) mit voller Tasche, oben die beiden Reiter (Issue #348) |
 | `map` | die Menüseite „Map“ (Tab) früh im Durchlauf: links Werte und fünf gewählte Boons, rechts die Karte (Issues #347, #348) |

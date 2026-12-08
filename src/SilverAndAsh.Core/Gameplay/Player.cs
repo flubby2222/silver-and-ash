@@ -1136,7 +1136,7 @@ public sealed partial class Player
     /// Starts a dash if allowed: only in the air (on the ground the bar refills - dashing there could be
     /// repeated again and again, found while playing), once per stay in the air, not already dashing, and the
     /// stamina pays one segment (empty bar = no dash). Direction: with only forward held (W), where the player
-    /// looks - also up or down (decision record 0007); otherwise flat where the player walks, or forward if not walking.
+    /// looks - also up or down (decision record 0007), with only S the opposite (issue #994); otherwise flat where the player walks, or forward if not walking.
     /// </summary>
     private void TryStartDash(PlayerInput input)
     {
@@ -1146,16 +1146,29 @@ public sealed partial class Player
             return;
         }
 
-        var wish = WishDirection(input);
-        var onlyForward = input.Move.Y > 0f && input.Move.X == 0f;
-        _dashDirection = onlyForward ? Vector3.Normalize(View.Forward)
-            : wish.LengthSquared() > 0f ? Vector3.Normalize(wish) : View.FlatForward;
+        _dashDirection = AirDashDirection(input);
         _dashTicksLeft = _dashTicks;
         _perfectJumpQueued = false;
         _ticksSinceJumpPressedInAir = Never;
         _events.Add(new PlayerDashed(Id) { Place = Position });
 
         _airDashUsed = true;
+    }
+
+    /// <summary>
+    /// The direction of an air dash. Only W: where the player looks, also up or down (decision record 0007). Only S:
+    /// exactly the opposite, also down or up (issue #994). Everything else: flat where the player walks, or forward
+    /// if not walking.
+    /// </summary>
+    private Vector3 AirDashDirection(PlayerInput input)
+    {
+        if (input.Move.X == 0f && input.Move.Y != 0f)
+        {
+            return Vector3.Normalize(View.Forward) * MathF.Sign(input.Move.Y);
+        }
+
+        var wish = WishDirection(input);
+        return wish.LengthSquared() > 0f ? Vector3.Normalize(wish) : View.FlatForward;
     }
 
     /// <summary>

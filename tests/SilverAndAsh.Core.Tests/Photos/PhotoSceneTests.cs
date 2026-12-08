@@ -95,7 +95,7 @@ public class PhotoSceneTests
             "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "map", "map-skillpoint",
             "model-probe-4m", "model-probe-10m", "chests-4m", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
             "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "hud-reload", "hud-texts",
-            "hud-calm", "hud-items", "hud-boss", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
+            "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
             "hud-reload-start", "hud-reload-mid", "hud-hit", "hud-lowlife", "hud-skillpoint-glow", "hud-blunderbuss", "hud-melee",
             "rifle-at-wall", "blunderbuss-at-wall",
             "gorm-hammer-windup", "gorm-shockwave",
@@ -685,6 +685,13 @@ public class PhotoSceneTests
 
         Assert.All(setup.World.Player.RangedSlots, Assert.NotNull);
         Assert.Equal(WeaponKind.Club, setup.World.Player.Melee);
+    }
+
+    [Fact]
+    public void The_life_235_scene_has_a_highest_health_of_235()
+    {
+        Assert.Equal(235, Built("hud-calm-life-235").World.Player.MaxHealth);
+        Assert.Equal(Balance.Default.Player.MaxHealth, Built("hud-calm").World.Player.MaxHealth);
     }
 
     [Fact]

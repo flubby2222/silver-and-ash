@@ -285,6 +285,22 @@ def guertel_ringe(spalten, y_mitte, halbe_hoehe, senke, radius, abstand, wulst=0
     return rows
 
 
+def guertel_anliegend(spalten, y_mitte, halbe_hoehe, senke, radius, luft_mantel, luft_front, offen_halb, weich=0.2):
+    """Flach anliegender Guertel (Runde 26): wie guertel_ringe, aber ohne Wulst, und der Abstand zur Koerperoberflaeche
+    haengt vom Azimut ab: hinter dem Mantelrand `luft_mantel` (Oberkante des Mantels), in der vorderen Mantelöffnung
+    (|th| < offen_halb) nur `luft_front` (Weste/Koerper), dazwischen weich (Breite `weich` rad). So liegt der Guertel
+    ueberall auf dem, was darunter ist, ohne Spalt und ohne Aufwerfen."""
+    th = np.linspace(-np.pi, np.pi, spalten, endpoint=False)
+    t = np.clip((np.abs(th) - offen_halb) / max(weich, 1e-6), 0.0, 1.0)
+    luft = luft_front + (luft_mantel - luft_front) * (t * t * (3 - 2 * t))
+    rows = []
+    for dy in (-halbe_hoehe, 0.0, halbe_hoehe):
+        y = y_mitte + dy - senke_vorn(th, senke)
+        rr = radius(th, y) + luft
+        rows.append(np.stack([rr * np.sin(th), y, rr * np.cos(th)], axis=1))
+    return rows
+
+
 def schnalle_rahmen(netz, ringe, guertel_dicke, halb_breite=0.022, halb_hoehe=0.020, dicke=0.0025, leiste=0.0055,
                     dorn=0.0135):
     """Flache Schnalle vorn auf den Ringen aus guertel_ringe: vier Leisten als Rahmen (+ Dorn), folgt der Neigung des

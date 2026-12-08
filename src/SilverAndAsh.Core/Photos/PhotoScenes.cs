@@ -590,6 +590,8 @@ public static class PhotoScenes
             }),
         new("hud-calm", "The HUD in a calm moment (issue #369): three items, every weapon place taken, a quarter of the life gone, silver and a key.",
             studio => new PhotoSetup(Equipped(AllWeapons(studio.StartRun())))),
+        new("hud-calm-life-235", "Like hud-calm, but with the highest health at 235 (issue #972): the life bar is longer, its ticks still stand at every 25 points.",
+            studio => new PhotoSetup(Equipped(AllWeapons(studio.StartRun(235))))),
         new("hud-items", "The HUD with the club in hand and the six items drawn last (issue #381): boots, rosary, holster, parry, leech, ashen heart.",
             studio => new PhotoSetup(NewItems(AllWeapons(studio.StartRun())))),
         new("hud-boss", "The HUD in the boss fight (issue #369): Gorm's name and bar at the top, a quarter of his health gone.",
