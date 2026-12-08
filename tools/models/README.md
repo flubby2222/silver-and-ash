@@ -12,6 +12,7 @@ Achsen: Die Modelle stehen in Spielachsen bzw. glTF-Achsen. x zeigt nach rechts,
 |---|---|---|
 | `figur_bausteine.py` | Python-Modul mit Bausteinen für Figuren: Haarsträhne als Band mit S-Welle und Locke, Scheitel-Streifen per Strahl, Gürtel mit Senke vorn und Schnalle, Kleidung unter dem Gürtel einschnüren, Faltenkanten, Finger um einen Griff, gerades Handgelenk | `import figur_bausteine as FB` (siehe unten) |
 | `schloss/` | Bausteine und Entwürfe a bis g des Key-Art-Schlosses (g angenommen, die übrigen als Option); siehe `schloss/README.md` | `blender --background --python design/proben/grafik/schloss-key-art/schloss_render.py -- g export` |
+| `../png_schlank.py` | Verkleinert PNGs verlustfrei (Alpha weglassen, wenn überall deckend; Palette bei höchstens 256 Farben; zlib 9), nur zlib und struct; vergleicht vorher und nachher Pixel für Pixel und bricht bei Abweichung ab | `python tools/png_schlank.py <datei-oder-ordner> [...]` |
 | `sdf_netz.py` | Distanzfeld → geschlossenes Netz (Surface Nets). Für organische Grundformen wie Körper, Kopf und Stiefel, ohne Blender lauffähig | `verts, quads = mesh_sdf(fn, lo, hi, h)` |
 | `durchdringung_pruefen.py` | Findet Dreiecke zweier Teile, die einander schneiden | `blender --background --python tools/models/durchdringung_pruefen.py -- figur.glb hair collar,coat` |
 | `abstand_pruefen.py` | Prüft den kleinsten Abstand zweier Teile im Raum und in der Silhouette aus 16 Blickrichtungen | `blender --background --python tools/models/abstand_pruefen.py -- figur.glb pistol hat_brim --rand 0.01` |
