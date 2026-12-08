@@ -79,7 +79,6 @@ public class HudLayoutTests
         Boss = new HudBoss(Gorm.Name, 0.5f),
         ConsecratedSecondsLeft = 12.5f,
         MaxLife = Balance.Default.Boons.HealthCap, // the longest life bar the game can reach (issue #435)
-        LifePerTick = Balance.Default.Boons.Health,
         SkillPoints = 99, // issue #502: the widest placeholder text
     };
 
@@ -677,7 +676,7 @@ public class HudLayoutTests
     [MemberData(nameof(MaxLives))]
     public void The_life_bar_is_one_pixel_per_point_of_the_highest_health_and_its_frame_ends_with_it(int maxLife)
     {
-        var picture = Arrange(Calm() with { MaxLife = maxLife, LifePerTick = Balance.Default.Boons.Health });
+        var picture = Arrange(Calm() with { MaxLife = maxLife });
 
         var bar = Layout.Bounds(Single(picture, "life_bar_empty"));
         var cap = Layout.Bounds(Single(picture, "life_cap_empty"));
@@ -716,9 +715,9 @@ public class HudLayoutTests
     public void The_life_bar_fills_from_the_left_and_nothing_but_its_ticks_lies_on_it(float life)
     {
         var maxLife = Balance.Default.Player.MaxHealth;
-        var shape = LifeBar.Shape(maxLife, life, Balance.Default.Boons.Health, Parts["life_cap_empty"].Width, Longest);
+        var shape = LifeBar.Shape(maxLife, life, LifeBar.HealthPerTick, Parts["life_cap_empty"].Width, Longest);
         Assert.True(life == 0f || shape.Filled > 0, "A sliver of life must still show - the case would prove nothing.");
-        var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife, LifePerTick = Balance.Default.Boons.Health });
+        var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife });
 
         var empty = Single(picture, "life_bar_empty");
         Assert.Equal(shape.Filled, picture.Parts.SingleOrDefault(part => part.Name == "life_bar_full").Width);
@@ -756,24 +755,23 @@ public class HudLayoutTests
     [InlineData(1f)]
     [InlineData(0.5f)]
     [InlineData(0f)]
-    public void The_life_bar_has_a_tick_per_health_boon_every_fifth_long_dark_over_the_fill(float life)
+    public void The_life_bar_has_a_tick_per_25_points_every_fourth_long_dark_over_the_fill(float life)
     {
         var maxLife = Balance.Default.Boons.HealthCap;
-        var step = Balance.Default.Boons.Health;
-        var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife, LifePerTick = step });
+        var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife });
         var bar = Single(picture, "life_bar_empty");
         var cap = Parts["life_cap_empty"].Width;
         var filled = picture.Parts.SingleOrDefault(part => part.Name == "life_bar_full").Width;
 
         var ticks = picture.Parts.Where(part => part.Name.StartsWith("life_tick", StringComparison.Ordinal)).OrderBy(part => part.X).ToList();
-        Assert.Equal((maxLife - (2 * cap) - 1) / step, ticks.Count);
+        Assert.Equal((maxLife - 1) / LifeBar.HealthPerTick, ticks.Count);
         for (var i = 0; i < ticks.Count; i++)
         {
             var tick = ticks[i];
             var number = i + 1;
             var isLong = number % LifeBar.LongTickEvery == 0;
             var isDark = tick.X - bar.X < filled;
-            Assert.Equal(bar.X + cap + (number * step), tick.X);
+            Assert.Equal(bar.X + LifeBar.TickColumn(number * LifeBar.HealthPerTick, maxLife, cap, maxLife - (2 * cap)), tick.X);
             Assert.Equal((isLong ? "life_tick_long_" : "life_tick_") + (isDark ? "full" : "empty"), tick.Name);
 
             // On the bar where the table puts it (long ones reach higher), never past its edge.

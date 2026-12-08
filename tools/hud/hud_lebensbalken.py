@@ -14,7 +14,7 @@ feinen Atlas, nur gestreckt und geschnitten, ohne neue Farbe:
                                   Laenge des Balkens und setzt den Abschluss life_frame_end dahinter.
   life_bar_empty/_full,           Lebensleiste aus life_empty/life_full, lang gestreckt, ebenso geschnitten; life_cap_empty/_full ist
   life_cap_empty/_full            ihr rechtes Ende.
-  life_tick(_long)_full/_empty    Teilstrich je Upgrade, jeder fuenfte lang; dunkel ueber dem vollen, grau ueber dem leeren Teil.
+  life_tick(_long)_full/_empty    Teilstrich je Upgrade, jeder fuenfte lang (Stand vor #972, siehe #1058); dunkel ueber dem vollen, grau ueber dem leeren Teil.
   frame_stamina                   frame_vitals ohne die Zeile des Lebens (30 Zeilen kuerzer), fuer die Ausdauer allein.
 Der einfache Atlas bekommt dieselben Teile mit jedem zweiten Pixel (genau halbe Lage und Groesse).
 """
@@ -33,7 +33,7 @@ NIETEN = importlib.util.module_from_spec(_nspec)
 _nspec.loader.exec_module(NIETEN)
 STEP = int(re.search(r'"health"\s*:\s*(\d+)', open(os.path.join(REPO, "assets", "balance.json"), encoding="utf-8").read()).group(1))  # Lebenspunkte je Upgrade
 PXHP = 2                     # Pixel je Lebenspunkt im doppelten Raster
-LONG_EVERY = 5               # jeder fuenfte Strich ist lang (wie LifeBar.LongTickEvery)
+LONG_EVERY = 5               # jeder fuenfte Strich ist lang; Stand vor #972 - das Spiel setzt Striche je 25 HP, jeder vierte lang (LifeBar), die Nieten folgen mit #1058
 
 MAX_BAR = 640               # laengste Lebensleiste im doppelten Raster (320 px bei 854 x 480, also bis 320 Lebenspunkte)
 FRAME_CAP, BAR_CAP = 14, 16  # rechte Abschluesse im doppelten Raster (wie in der Probe)
