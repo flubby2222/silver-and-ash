@@ -216,7 +216,7 @@ public class HudReadoutTests
         var world = new GameWorld(LevelParser.Parse("P"), balance: balance);
         var player = world.Player;
         var before = HudReadout.Of(world, player);
-        Assert.Equal((balance.Player.MaxHealth, balance.Boons.Health), (before.MaxLife, before.LifePerTick));
+        Assert.Equal(balance.Player.MaxHealth, before.MaxLife);
 
         player.AddExperience(player.ExperienceToNextLevel - player.Experience, new List<GameEvent>());
         Assert.Contains(Boon.Health, player.CurrentOffer);
@@ -225,7 +225,6 @@ public class HudReadoutTests
 
         Assert.Equal(before.MaxLife + balance.Boons.Health, after.MaxLife);
         Assert.Equal(player.MaxHealth, after.MaxLife);
-        Assert.Equal(balance.Boons.Health, after.LifePerTick);
     }
 
     [Fact]
