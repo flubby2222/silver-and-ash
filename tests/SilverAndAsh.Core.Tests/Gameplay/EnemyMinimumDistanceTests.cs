@@ -2,6 +2,7 @@ using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
+using Xunit.Abstractions;
 
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
@@ -11,7 +12,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// of every combat room, tick by tick, and the distance of every enemy is measured in the tick it is out (before, the
 /// distance held only in the tick the room sealed: whoever kept running in was in front of it when it came out).
 /// </summary>
-public class EnemyMinimumDistanceTests
+public class EnemyMinimumDistanceTests(ITestOutputHelper output)
 {
     private const int Seeds = 100;
 
@@ -59,6 +60,15 @@ public class EnemyMinimumDistanceTests
         return new GameWorld(moved, seed, balance, generated.Doors, generated.Rooms, generated.Chests);
     }
 
+    // How far an enemy has come out (Gorm never hides: always 1).
+    private static float Fraction(IEnemy enemy) => enemy switch
+    {
+        Ghoul ghoul => ghoul.Emergence.Fraction,
+        Bat bat => bat.Emergence.Fraction,
+        CryptWarden warden => warden.Emergence.Fraction,
+        _ => 1f,
+    };
+
     private static IEnumerable<IEnemy> InRoom(GameWorld world, RoomState room) =>
         world.Enemies.Where(enemy => room.Cells.Contains(Cell(enemy.Body.Position)));
 
@@ -96,8 +106,13 @@ public class EnemyMinimumDistanceTests
     // a little for the tick it is placed in.
     private static readonly int OutByTick = (2 * EmergeTicks) + 2;
 
-    /// <summary>What a run into every combat room measured.</summary>
-    private sealed record Run(List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, int Entered, int Checked, int SeedsHit);
+    /// <summary>
+    /// What a run into every combat room measured. GaveWay: enemies that sank back early (the prediction); Short: of
+    /// those, placed nearer than the predicted reach (the room had no cell that far); Hopped: enemies the last look moved
+    /// in the tick they came out.
+    /// </summary>
+    private sealed record Run(
+        List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, int Entered, int Checked, int SeedsHit, int GaveWay, int Short, int Hopped);
 
     /// <summary>How the player moves after the room sealed.</summary>
     public enum Style
@@ -106,27 +121,39 @@ public class EnemyMinimumDistanceTests
         Chase,
         WalkAndDashOnce,
         ChaseAndDash,
+
+        // Review of PR 1061, third round: jump, dash in the air, dodge after landing - every second tick a fresh press.
+        WalkJumpAndDash,
+        ChaseJumpAndDash,
+
+        // The same with Hunter's Boots (ItemEffects.SpeedFactor), an item found in chests.
+        ChaseJumpAndDashInBoots,
     }
 
-    // The four 100-seed runs are measured once and shared by the tests (each takes about 40 s).
+    // The 100-seed runs are measured once and shared by the tests (each takes about 40 s).
     private static readonly Dictionary<Style, Lazy<Run>> Runs = Enum.GetValues<Style>()
         .ToDictionary(style => style, style => new Lazy<Run>(() => WalkIntoEveryRoom(Balance, style, Seeds)));
 
     private static Run Measured(Style style) => Runs[style].Value;
 
+    private static bool Chases(Style style) => style is Style.Chase or Style.ChaseAndDash or Style.ChaseJumpAndDash or Style.ChaseJumpAndDashInBoots;
+
+    private static bool Jumps(Style style) => style is Style.WalkJumpAndDash or Style.ChaseJumpAndDash or Style.ChaseJumpAndDashInBoots;
+
     // The input of one tick: walking straight ahead or at the nearest enemy that is not out yet, and the dash button
-    // pressed once (in the second tick) or every second tick (a fresh press each time; on the ground it is a dodge).
+    // pressed once (in the second tick) or every second tick (a fresh press each time; on the ground it is a dodge, in
+    // the air a dash). Jumping styles press jump on the ground in the other ticks (right after a landing: a timed jump).
     private static PlayerInput InputFor(Style style, GameWorld world, IReadOnlyList<IEnemy> enemies, int tick)
     {
-        var chase = style is Style.Chase or Style.ChaseAndDash;
-        var input = chase ? ChaseInput(world, enemies) : PlayerInput.None with { Move = new Vector2(0f, 1f) };
+        var input = Chases(style) ? ChaseInput(world, enemies) : PlayerInput.None with { Move = new Vector2(0f, 1f) };
         var dash = style switch
         {
             Style.WalkAndDashOnce => tick == 1,
-            Style.ChaseAndDash => tick % 2 == 1,
-            _ => false,
+            Style.Walk or Style.Chase => false,
+            _ => tick % 2 == 1,
         };
-        return input with { Dash = dash };
+        var jump = Jumps(style) && world.Player.IsGrounded && tick % 2 == 0;
+        return input with { Dash = dash, Jump = jump };
     }
 
     // One tick of the player: the look part goes in first (the game applies it once per frame, not in the tick), then the tick.
@@ -164,7 +191,13 @@ public class EnemyMinimumDistanceTests
         var late = new List<string>();
         var entered = 0;
         var checkedEnemies = 0;
+        var gaveWay = 0;
+        var placedShort = 0;
+        var hopped = 0;
         var least = balance.Difficulty.PlayerDistance;
+
+        // The reach the prediction of GameWorld.GiveWayOnce aims for - only to count how often a room had no cell that far.
+        var predicted = least + (balance.Player.MaxSpeed * balance.Difficulty.EmergeTime) + balance.Player.DashDistance;
         var hit = new HashSet<int>();
         for (var seed = 0; seed < seeds; seed++)
         {
@@ -177,6 +210,11 @@ public class EnemyMinimumDistanceTests
                     if (world is null)
                     {
                         continue;
+                    }
+
+                    if (style == Style.ChaseJumpAndDashInBoots)
+                    {
+                        world.Player.Take(ItemKind.HuntersBoots);
                     }
 
                     entered++;
@@ -193,6 +231,7 @@ public class EnemyMinimumDistanceTests
                             {
                                 seen.Add(enemy.Id);
                                 checkedEnemies++;
+                                hopped += tick > 0 && enemy.Body.Position != before[enemy.Id] ? 1 : 0;
                                 if (near < least)
                                 {
                                     hit.Add(seed);
@@ -207,6 +246,8 @@ public class EnemyMinimumDistanceTests
                             else if (tick == 0 || enemy.Body.Position != before[enemy.Id])
                             {
                                 // Placed (in the tick the room seals, or again after giving way).
+                                gaveWay += tick > 0 ? 1 : 0;
+                                placedShort += tick > 0 && near < predicted ? 1 : 0;
                                 if (near < least)
                                 {
                                     placedTooNear.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} placed {near:F2} m from a player in tick {tick}.");
@@ -226,7 +267,7 @@ public class EnemyMinimumDistanceTests
             }
         }
 
-        return new Run(placedTooNear, outTooNear, late, entered, checkedEnemies, hit.Count);
+        return new Run(placedTooNear, outTooNear, late, entered, checkedEnemies, hit.Count, gaveWay, placedShort, hopped);
     }
 
     [Fact]
@@ -260,15 +301,22 @@ public class EnemyMinimumDistanceTests
     [InlineData(Style.Chase)]
     [InlineData(Style.WalkAndDashOnce)]
     [InlineData(Style.ChaseAndDash)]
-    public void No_enemy_is_out_nearer_than_the_player_distance_in_the_measured_runs(Style style)
+    [InlineData(Style.WalkJumpAndDash)]
+    [InlineData(Style.ChaseJumpAndDash)]
+    [InlineData(Style.ChaseJumpAndDashInBoots)]
+    public void No_enemy_is_out_nearer_than_the_player_distance_however_the_player_moves(Style style)
     {
-        // Giving way once means a chasing player could be nearer than the player distance when the enemy is out. Measured
-        // (100 seeds, Balance.Default): never - walking, chasing, one dash, or a chase with a dash (on the ground a dodge)
-        // every second tick. The enemy picks a cell the player cannot reach in time, a dash distance included. Open limits,
-        // not measured here: speed items, the air speed and the perfect jump bonus (they raise the top speed).
+        // Issue #987, criterion 1, in the tick each enemy is out. The prediction of GiveWayOnce only guesses how far a player
+        // gets (it missed the dash in round 2 and jump + air dash + dodge in round 3 of the review); the last look in the
+        // tick the enemy comes out (ComeOutClear) holds whatever the player does - walking, chasing, dodging, jumping with
+        // air dashes and timed jumps, in Hunter's Boots - and it is still out by the fixed tick.
         var run = Measured(style);
+        output.WriteLine(
+            $"{style}: {run.Entered} rooms, {run.Checked} enemies; out too near {run.OutTooNear.Count} ({run.SeedsHit} seeds), late {run.Late.Count}, " +
+            $"gave way {run.GaveWay} (nearer than the predicted reach: {run.Short}), moved in the tick they came out {run.Hopped}");
 
         Assert.True(run.OutTooNear.Count == 0, $"{style}: {run.OutTooNear.Count} of {run.Checked} out too near, in {run.SeedsHit} seeds: {string.Join(" | ", run.OutTooNear.Take(3))}");
+        Assert.True(run.PlacedTooNear.Count == 0, $"{style}: {run.PlacedTooNear.Count} placements: {string.Join(" | ", run.PlacedTooNear.Take(3))}");
         Assert.True(run.Late.Count == 0, $"{style}: {run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(3))}");
     }
 
@@ -351,6 +399,10 @@ public class EnemyMinimumDistanceTests
         Assert.True(movedWhileComingOut, "The ghoul never gave way - the room does not test the rule.");
 
         Assert.True(outAt >= 0 && outAt <= OutByTick, $"The ghoul is out in tick {outAt} (-1: never); the limit is {OutByTick}.");
+
+        // And the player who ran after it is not in front of it then: the last look moved it in the tick it came out.
+        var near = enemies.Min(enemy => FlatMetres(enemy.Body.Position, world.Player.Position));
+        Assert.True(near >= Balance.Difficulty.PlayerDistance, $"The ghoul is out {near:F2} m from the chasing player.");
     }
 
     [Fact]
@@ -376,9 +428,17 @@ public class EnemyMinimumDistanceTests
                     rooms++;
                     var room = world.Rooms[plan.Index];
                     var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
+                    var shown = enemies.ToDictionary(enemy => enemy.Id, Fraction);
                     for (var tick = 0; tick <= EmergeTicks + 1; tick++)
                     {
                         world.Tick(PlayerInput.None);
+
+                        // It stays where it is: it never sinks back and starts coming out anew (review of PR 1061, round 3).
+                        foreach (var enemy in enemies)
+                        {
+                            Assert.True(Fraction(enemy) >= shown[enemy.Id], $"Seed {seed}, room {plan.Index}: enemy {enemy.Id} sank back in tick {tick}.");
+                            shown[enemy.Id] = Fraction(enemy);
+                        }
                     }
 
                     Assert.All(enemies, enemy => Assert.True(enemy.IsOut, $"Seed {seed}, room {plan.Index}: enemy {enemy.Id} never comes out."));

@@ -169,6 +169,8 @@ public sealed class Gorm : IEnemy
 
     bool IEnemy.IsOut => true;
 
+    bool IEnemy.ComesOutThisTick => false;
+
     // He never hides (the boss room stays as it was, issue #424): he stands there from the start.
     void IEnemy.HideAt(Level level, Vector3 floor)
     {

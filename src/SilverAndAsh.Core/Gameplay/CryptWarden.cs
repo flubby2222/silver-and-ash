@@ -138,6 +138,8 @@ public sealed class CryptWarden : IEnemy, IGuarded
 
     bool IEnemy.IsOut => Emergence.IsPresent;
 
+    bool IEnemy.ComesOutThisTick => Emergence.EndsWithNextTick;
+
     // It waits inside the floor: sunk by its own height.
     void IEnemy.HideAt(Level level, Vector3 floor)
     {
