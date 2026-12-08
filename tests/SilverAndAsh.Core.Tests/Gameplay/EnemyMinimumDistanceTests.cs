@@ -100,7 +100,7 @@ public class EnemyMinimumDistanceTests
     private sealed record Run(List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, int Entered, int Checked, int SeedsHit);
 
     /// <summary>How the player moves after the room sealed.</summary>
-    private enum Style
+    public enum Style
     {
         Walk,
         Chase,
@@ -247,19 +247,21 @@ public class EnemyMinimumDistanceTests
         Assert.True(run.Late.Count == 0, $"{run.Late.Count} of {run.Checked} enemies not out by tick {OutByTick}: {string.Join(" | ", run.Late.Take(5))}");
     }
 
-    [Fact]
-    public void No_enemy_is_out_nearer_than_the_player_distance_in_the_measured_walking_and_chasing_runs()
+    [Theory]
+    [InlineData(Style.Walk)]
+    [InlineData(Style.Chase)]
+    [InlineData(Style.WalkAndDashOnce)]
+    [InlineData(Style.ChaseAndDash)]
+    public void No_enemy_is_out_nearer_than_the_player_distance_in_the_measured_runs(Style style)
     {
         // Giving way once means a chasing player could be nearer than the player distance when the enemy is out. Measured
-        // (100 seeds, Balance.Default): never for walking, chasing, one dash and a chase with a dash (or dodge) every
-        // second tick - the enemy picks a cell the player cannot reach in time, a dash distance included. Open limits,
+        // (100 seeds, Balance.Default): never - walking, chasing, one dash, or a chase with a dash (on the ground a dodge)
+        // every second tick. The enemy picks a cell the player cannot reach in time, a dash distance included. Open limits,
         // not measured here: speed items, the air speed and the perfect jump bonus (they raise the top speed).
-        foreach (var style in Enum.GetValues<Style>())
-        {
-            var run = Measured(style);
-            Assert.True(run.OutTooNear.Count == 0, $"{style}: {run.OutTooNear.Count} of {run.Checked} out too near, in {run.SeedsHit} seeds: {string.Join(" | ", run.OutTooNear.Take(3))}");
-            Assert.True(run.Late.Count == 0, $"{style}: {run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(3))}");
-        }
+        var run = Measured(style);
+
+        Assert.True(run.OutTooNear.Count == 0, $"{style}: {run.OutTooNear.Count} of {run.Checked} out too near, in {run.SeedsHit} seeds: {string.Join(" | ", run.OutTooNear.Take(3))}");
+        Assert.True(run.Late.Count == 0, $"{style}: {run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(3))}");
     }
 
     [Fact]
