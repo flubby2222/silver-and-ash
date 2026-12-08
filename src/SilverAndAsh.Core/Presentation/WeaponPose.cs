@@ -436,7 +436,7 @@ public static class WeaponPose
     /// The raised axe is also turned this much about the line of sight through the grip (degrees; issue #986, round 7:
     /// "the grip is not in line with where the hand would be"). Negative: the head to the left in the picture, the haft leaning like the perpendicular to the forearm.
     /// </summary>
-    public const float AxeRestGripRollDegrees = -24f;
+    public const float AxeRestGripRollDegrees = -12f;
 
     /// <summary>... and tipped this much about the grip, the head away from the player (degrees; negative: towards him).</summary>
     public const float AxeRestGripPitchDegrees = 0f;

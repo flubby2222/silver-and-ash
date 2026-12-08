@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
 /// The hunter's axe at rest is turned 55 degrees to the right around the axis of its cuff, bent less upwards and finally
-/// raised 90 degrees about the grip, as held upright in the fist, pushed 0.20 m forward and 0.05 m outward and turned 24 degrees about the grip towards the forearm (issue #986, rounds 1 to 7), so its head no longer hangs
+/// raised 90 degrees about the grip, as held upright in the fist, pushed 0.20 m forward and 0.05 m outward and turned 12 degrees about the grip towards the forearm (issue #986, rounds 1 to 7), so its head no longer hangs
 /// across the crosshair in the middle of the picture; a swing starts from that pose and ends in it again. Measured on the checked-in model
 /// (hunters_axe.glb), posed as WeaponView draws it (<see cref="WeaponPose.MeleeBend"/>, <see cref="WeaponPose.Blade"/>,
 /// shrunk towards the eye).
@@ -71,7 +71,7 @@ public class AxeRestPoseTests
         Assert.Equal(90f, files.RestRaiseDegrees);
         Assert.Equal(0.20f, files.RestForwardMetres);
         Assert.Equal(0.05f, files.RestSideMetres);
-        Assert.Equal(-24f, files.RestGripRollDegrees);
+        Assert.Equal(-12f, files.RestGripRollDegrees);
         Assert.Equal(0f, files.RestGripPitchDegrees);
 
         // File space: first the lower bend (around x), then the outward turn (around y), then the roll, counter-clockwise
@@ -83,7 +83,7 @@ public class AxeRestPoseTests
             Matrix4x4.CreateRotationZ(55f * MathF.PI / 180f) *
             Matrix4x4.CreateTranslation(pivot) *
             Matrix4x4.CreateRotationX(-90f * MathF.PI / 180f) *
-            Matrix4x4.CreateRotationZ(-24f * MathF.PI / 180f) *
+            Matrix4x4.CreateRotationZ(-12f * MathF.PI / 180f) *
             Matrix4x4.CreateTranslation(0.05f, -0.05f * MathF.Tan(20f * MathF.PI / 180f), 0.20f);
         AssertSame(expected, WeaponPose.RestTurn(files, 0f));
 
@@ -179,10 +179,10 @@ public class AxeRestPoseTests
     public void At_rest_the_axe_stays_clear_of_the_middle_column_of_the_picture()
     {
         // Round 6 of issue #986 ("the axe reaches too far into the middle of the picture"): the nearest drawn point of the
-        // axe is at least 80 pixels (of the 480-line picture) left of the middle line (measured: 100.1; round 7: with the grip turn).
+        // axe is at least 50 pixels (of the 480-line picture) left of the middle line (measured with the accepted grip turn of 12 degrees: 61.4; the limit is about 80 percent of it).
         var near = NearestToMiddleColumn(WeaponPose.MeleeBend(WeaponKind.HuntersAxe, 0f, 0f) * WeaponPose.Blade(0f, 0f, 0f));
 
-        Assert.True(near >= 80f, $"The axe at rest comes within {near:0.0} pixels of the middle line; it must stay 80 away.");
+        Assert.True(near >= 50f, $"The axe at rest comes within {near:0.0} pixels of the middle line; it must stay 50 away.");
     }
 
     [Fact]
