@@ -92,15 +92,43 @@ public class EnemyMinimumDistanceTests
     // Time enough for an enemy to give way a few times and still come out.
     private static readonly int Window = 10 * EmergeTicks;
 
-    // Walks in at every combat room by its first way in and keeps on walking straight ahead. Returns, for every enemy of
-    // the room, how near the nearest player is in the first tick it is out - and counts the rooms entered.
-    private static (List<string> TooNear, int Entered, int Checked) WalkIntoEveryRoom(Balance balance)
+    // Time by which every enemy must be out: it may give way once (one more emerge time), so two emerge times, plus
+    // a little for the tick it is placed in.
+    private static readonly int OutByTick = (2 * EmergeTicks) + 2;
+
+    /// <summary>What a run into every combat room measured.</summary>
+    private sealed record Run(List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, int Entered, int Checked, int SeedsHit);
+
+    // Turns the player (in place) toward the nearest enemy of the room that is not out yet - the chase.
+    private static PlayerInput ChaseInput(GameWorld world, IReadOnlyList<IEnemy> enemies)
     {
-        var tooNear = new List<string>();
+        var player = world.Player;
+        var target = enemies.Where(enemy => !enemy.IsOut && !enemy.IsDead).MinBy(enemy => FlatMetres(enemy.Body.Position, player.Position));
+        if (target is null)
+        {
+            return PlayerInput.None with { Move = new Vector2(0f, 1f) };
+        }
+
+        var wanted = MathF.Atan2(target.Body.Position.X - player.Position.X, target.Body.Position.Z - player.Position.Z);
+        var turn = wanted - player.View.YawRadians;
+        turn -= MathF.Tau * MathF.Round(turn / MathF.Tau);
+        return PlayerInput.None with { Move = new Vector2(0f, 1f), Look = new Vector2(-turn / ControlSettings.MouseSensitivity, 0f) };
+    }
+
+    // Walks in at every combat room by its first way in and then keeps on walking straight ahead (or, with chase, runs at
+    // the nearest enemy that is not out yet, turning every tick). Measures for every enemy of the room: how near the
+    // nearest player is in each tick the enemy is placed (its position changes while it is not out - the last one counts
+    // for issue #987), how near in the first tick it is out, and by which tick it is out.
+    private static Run WalkIntoEveryRoom(Balance balance, bool chase, int seeds)
+    {
+        var placedTooNear = new List<string>();
+        var outTooNear = new List<string>();
+        var late = new List<string>();
         var entered = 0;
         var checkedEnemies = 0;
         var least = balance.Difficulty.PlayerDistance;
-        for (var seed = 0; seed < Seeds; seed++)
+        var hit = new HashSet<int>();
+        for (var seed = 0; seed < seeds; seed++)
         {
             var generated = LevelZero.Build(seed, balance);
             foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
@@ -116,40 +144,89 @@ public class EnemyMinimumDistanceTests
                     entered++;
                     var room = world.Rooms[plan.Index];
                     var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
+                    var before = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
                     var seen = new HashSet<int>();
                     for (var tick = 0; tick <= Window && seen.Count < enemies.Count; tick++)
                     {
-                        foreach (var enemy in enemies.Where(enemy => enemy.IsOut && seen.Add(enemy.Id)))
+                        foreach (var enemy in enemies.Where(enemy => !seen.Contains(enemy.Id)))
                         {
-                            checkedEnemies++;
                             var near = world.Players.Min(player => FlatMetres(enemy.Body.Position, player.Position));
-                            if (near < least)
+                            if (enemy.IsOut)
                             {
-                                tooNear.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} is out {near:F2} m from a player.");
+                                seen.Add(enemy.Id);
+                                checkedEnemies++;
+                                if (near < least)
+                                {
+                                    hit.Add(seed);
+                                    outTooNear.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} is out {near:F2} m from a player.");
+                                }
+
+                                if (tick > OutByTick)
+                                {
+                                    late.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} is out only in tick {tick}.");
+                                }
                             }
+                            else if (tick == 0 || enemy.Body.Position != before[enemy.Id])
+                            {
+                                // Placed (in the tick the room seals, or again after giving way).
+                                if (near < least)
+                                {
+                                    placedTooNear.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} placed {near:F2} m from a player in tick {tick}.");
+                                }
+                            }
+
+                            before[enemy.Id] = enemy.Body.Position;
                         }
 
-                        world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
+                        world.Tick(chase ? ChaseInput(world, enemies) : PlayerInput.None with { Move = new Vector2(0f, 1f) });
                     }
 
                     // An enemy that never comes out would hide a violation - and softlock the room.
-                    tooNear.AddRange(enemies.Where(enemy => !seen.Contains(enemy.Id))
+                    late.AddRange(enemies.Where(enemy => !seen.Contains(enemy.Id))
                         .Select(enemy => $"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} never comes out."));
                 }
             }
         }
 
-        return (tooNear, entered, checkedEnemies);
+        return new Run(placedTooNear, outTooNear, late, entered, checkedEnemies, hit.Count);
     }
 
     [Fact]
-    public void No_enemy_comes_out_nearer_than_the_player_distance_to_a_player_who_keeps_walking_in()
+    public void No_enemy_is_placed_nearer_than_the_player_distance_to_a_player_who_keeps_walking_in()
     {
-        var (tooNear, entered, checkedEnemies) = WalkIntoEveryRoom(Balance);
+        // The criterion of issue #987 holds for the moment an enemy is (last) placed - in the tick the room seals and
+        // whenever it gives way. The walking player may still be nearer when it is out (see the measurement below).
+        var run = WalkIntoEveryRoom(Balance, chase: false, Seeds);
 
-        Assert.True(entered > 500, $"Only {entered} rooms entered.");
-        Assert.True(checkedEnemies > 1000, $"Only {checkedEnemies} enemies measured.");
-        Assert.True(tooNear.Count == 0, $"{tooNear.Count} of {checkedEnemies} enemies, in {tooNear.Select(line => line.Split(',')[0]).Distinct().Count()} of {Seeds} seeds: {string.Join(" | ", tooNear.Take(5))}");
+        Assert.True(run.Entered > 500, $"Only {run.Entered} rooms entered.");
+        Assert.True(run.Checked > 1000, $"Only {run.Checked} enemies measured.");
+        Assert.True(run.PlacedTooNear.Count == 0, $"{run.PlacedTooNear.Count} placements: {string.Join(" | ", run.PlacedTooNear.Take(5))}");
+        Assert.True(run.Late.Count == 0, $"{run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(5))}");
+    }
+
+    [Fact]
+    public void An_enemy_gives_way_once_and_is_out_by_a_fixed_tick_even_if_the_player_chases_it()
+    {
+        // Review of PR 1061: a player running at an enemy that comes out made it sink and start anew without end (it is
+        // not hittable meanwhile, and the next wave waits). Now it gives way once; then it comes out, whatever the player does.
+        var run = WalkIntoEveryRoom(Balance, chase: true, Seeds);
+
+        Assert.True(run.Entered > 500, $"Only {run.Entered} rooms entered.");
+        Assert.True(run.Checked > 1000, $"Only {run.Checked} enemies measured.");
+        Assert.True(run.PlacedTooNear.Count == 0, $"{run.PlacedTooNear.Count} placements: {string.Join(" | ", run.PlacedTooNear.Take(5))}");
+        Assert.True(run.Late.Count == 0, $"{run.Late.Count} of {run.Checked} enemies not out by tick {OutByTick}: {string.Join(" | ", run.Late.Take(5))}");
+    }
+
+    [Fact]
+    public void No_enemy_is_out_nearer_than_the_player_distance_in_the_measured_walking_and_chasing_runs()
+    {
+        // Giving way once means a chasing player could be nearer than the player distance when the enemy is out. Measured
+        // (100 seeds, Balance.Default, top speed, no speed items): never - the enemy picks a cell the player cannot reach in time.
+        var walking = WalkIntoEveryRoom(Balance, chase: false, Seeds);
+        var chasing = WalkIntoEveryRoom(Balance, chase: true, Seeds);
+
+        Assert.True(walking.OutTooNear.Count == 0, $"Walking: {walking.OutTooNear.Count} of {walking.Checked} out too near, in {walking.SeedsHit} seeds.");
+        Assert.True(chasing.OutTooNear.Count == 0, $"Chasing: {chasing.OutTooNear.Count} of {chasing.Checked} out too near, in {chasing.SeedsHit} seeds.");
     }
 
     [Fact]
