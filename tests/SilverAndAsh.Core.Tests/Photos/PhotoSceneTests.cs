@@ -688,6 +688,13 @@ public class PhotoSceneTests
     }
 
     [Fact]
+    public void The_life_235_scene_has_a_highest_health_of_235()
+    {
+        Assert.Equal(235, Built("hud-calm-life-235").World.Player.MaxHealth);
+        Assert.Equal(Balance.Default.Player.MaxHealth, Built("hud-calm").World.Player.MaxHealth);
+    }
+
+    [Fact]
     public void The_hud_items_and_calm_scenes_show_the_club_and_every_item_between_them()
     {
         var setup = Built("hud-items");

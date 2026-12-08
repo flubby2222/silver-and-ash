@@ -209,7 +209,7 @@ public class HudReadoutTests
     }
 
     [Fact]
-    public void A_health_boon_chosen_in_the_tick_lengthens_the_life_bar_by_one_tick()
+    public void A_health_boon_chosen_in_the_tick_lengthens_the_life_bar_by_the_added_health()
     {
         // Issue #435: the bar is as long as the highest health and has a tick mark per health boon.
         var balance = Balance.Default with { Boons = Balance.Default.Boons with { Offered = Enum.GetValues<Boon>().Length } };

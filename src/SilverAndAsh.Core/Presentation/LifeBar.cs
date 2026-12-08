@@ -2,7 +2,7 @@ namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
 /// A tick mark on the life bar (issue #435): <paramref name="X"/> columns right of the bar's left end, long on every
-/// fifth one, dark while it lies over the filled part (<paramref name="IsOverFill"/>), grey over the empty part.
+/// fourth one (<see cref="LifeBar.LongTickEvery"/>), dark while it lies over the filled part (<paramref name="IsOverFill"/>), grey over the empty part.
 /// </summary>
 public readonly record struct LifeBarTick(int X, bool IsLong, bool IsOverFill);
 

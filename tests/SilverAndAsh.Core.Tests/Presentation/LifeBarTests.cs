@@ -138,6 +138,31 @@ public class LifeBarTests
     }
 
     [Fact]
+    public void The_long_ticks_stand_at_every_hundred_points()
+    {
+        // Fixed columns, not compared with the constant: 100 and 200 points of 235 (inside 219 columns) are columns 101 and 194.
+        var shape = LifeBar.Shape(235, 1f, Tick, Cap, Longest);
+
+        Assert.Equal(new[] { 101, 194 }, shape.Ticks.Where(tick => tick.IsLong).Select(tick => tick.X));
+    }
+
+    [Fact]
+    public void For_every_reachable_maximum_the_fill_edge_at_k_times_25_points_lies_on_tick_k()
+    {
+        for (var maxLife = Balance.Default.Player.MaxHealth; maxLife <= Balance.Default.Boons.HealthCap; maxLife += 5)
+        {
+            var ticks = LifeBar.Shape(maxLife, 1f, Tick, Cap, Longest).Ticks;
+            Assert.Equal((maxLife - 1) / Tick, ticks.Count);
+            for (var k = 1; k <= ticks.Count; k++)
+            {
+                // The real fill with exactly k * 25 points left: its edge is the tick's column.
+                var filled = LifeBar.Shape(maxLife, k * Tick / (float)maxLife, Tick, Cap, Longest).Filled;
+                Assert.True(filled == ticks[k - 1].X, $"max {maxLife}, tick {k}: fill edge {filled}, tick {ticks[k - 1].X}");
+            }
+        }
+    }
+
+    [Fact]
     public void A_tick_that_rounds_onto_the_right_cap_is_left_out()
     {
         // 1000 points over the longest bar (inside 304 columns): 999 points round to column 304, which is the cap.
