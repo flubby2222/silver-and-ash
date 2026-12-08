@@ -129,7 +129,7 @@ public static class WeaponPose
         {
             [WeaponKind.SilverBlade] = new("blade.glb", "blade_hand.glb", BladeParts),
             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true },
-            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres },
+            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres, RestGripRollDegrees = AxeRestGripRollDegrees, RestGripPitchDegrees = AxeRestGripPitchDegrees },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
                 BendsAtGrip = true, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",
@@ -430,7 +430,16 @@ public static class WeaponPose
     /// ... and pushed this far outward, to the left in the picture (metres; issue #986, round 6: "the axe reaches too far
     /// into the middle of the picture"): the head and the hook leave the middle and the enemy there free.
     /// </summary>
-    public const float AxeRestSideMetres = 0.10f;
+    public const float AxeRestSideMetres = 0.05f;
+
+    /// <summary>
+    /// The raised axe is also turned this much about the line of sight through the grip (degrees; issue #986, round 7:
+    /// "the grip is not in line with where the hand would be"). Negative: the head to the left in the picture, the haft leaning like the perpendicular to the forearm.
+    /// </summary>
+    public const float AxeRestGripRollDegrees = -24f;
+
+    /// <summary>... and tipped this much about the grip, the head away from the player (degrees; negative: towards him).</summary>
+    public const float AxeRestGripPitchDegrees = 0f;
 
     /// <summary>The point the raise turns about: the grip, the origin of the axe's file (a pivot at the cuff throws the haft at the lens).</summary>
     public static Vector3 AxeRaisePivot { get; } = new(0f, 0f, 0f);
@@ -439,14 +448,15 @@ public static class WeaponPose
     /// The extra turn of a weapon whose entry has a <see cref="MeleeModelFiles.RestTurnDegrees"/> (file space, around the
     /// cuff's axis at <see cref="ClubBendPivot"/>): first less pitch and more outward turn
     /// (<see cref="MeleeModelFiles.RestLowerDegrees"/>, <see cref="MeleeModelFiles.RestOutwardDegrees"/>), then the roll, then the
-    /// raise about the grip (<see cref="MeleeModelFiles.RestRaiseDegrees"/>), last the push forward and outward
+    /// raise about the grip (<see cref="MeleeModelFiles.RestRaiseDegrees"/>), the grip turn about the line of sight through the grip
+    /// (<see cref="MeleeModelFiles.RestGripRollDegrees"/>, <see cref="MeleeModelFiles.RestGripPitchDegrees"/>), last the push forward and outward
     /// (<see cref="MeleeModelFiles.RestForwardMetres"/>, <see cref="MeleeModelFiles.RestSideMetres"/>; outward keeps its height in the picture).
     /// Full at rest, fading out like the bend (<see cref="ClubBendDegrees"/>) to nothing at the height of a swing - so a
     /// swing starts from the turned pose and ends in it again, without a jump.
     /// </summary>
     public static Matrix4x4 RestTurn(MeleeModelFiles files, float swing)
     {
-        if (files.RestTurnDegrees == 0f && files.RestLowerDegrees == 0f && files.RestOutwardDegrees == 0f && files.RestRaiseDegrees == 0f && files.RestForwardMetres == 0f && files.RestSideMetres == 0f)
+        if (files.RestTurnDegrees == 0f && files.RestLowerDegrees == 0f && files.RestOutwardDegrees == 0f && files.RestRaiseDegrees == 0f && files.RestForwardMetres == 0f && files.RestSideMetres == 0f && files.RestGripRollDegrees == 0f && files.RestGripPitchDegrees == 0f)
         {
             return Matrix4x4.Identity;
         }
@@ -459,6 +469,10 @@ public static class WeaponPose
             Matrix4x4.CreateTranslation(ClubBendPivot) *
             Matrix4x4.CreateTranslation(-AxeRaisePivot) *
             Matrix4x4.CreateRotationX(Radians(-files.RestRaiseDegrees * left)) *
+            Matrix4x4.CreateTranslation(AxeRaisePivot) *
+            Matrix4x4.CreateTranslation(-AxeRaisePivot) *
+            Matrix4x4.CreateRotationZ(Radians(files.RestGripRollDegrees * left)) *
+            Matrix4x4.CreateRotationX(Radians(files.RestGripPitchDegrees * left)) *
             Matrix4x4.CreateTranslation(AxeRaisePivot) *
             Matrix4x4.CreateTranslation(files.RestSideMetres * left, -files.RestSideMetres * left * MathF.Tan(Radians(BladeRestRollDegrees)), files.RestForwardMetres * left);
     }
@@ -554,6 +568,12 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
 
     /// <summary>... and pushed this far along the file's x axis, which is to the left in the picture (metres).</summary>
     public float RestSideMetres { get; init; }
+
+    /// <summary>... and turned about the line of sight through the grip (degrees; positive: the head to the right in the picture).</summary>
+    public float RestGripRollDegrees { get; init; }
+
+    /// <summary>... and tipped about the grip, the head away from the player (degrees).</summary>
+    public float RestGripPitchDegrees { get; init; }
 
     /// <summary>
     /// Which share of the weapon's cooldown its swing takes on screen (<see cref="WeaponPose.SwingSeconds"/>); null: the

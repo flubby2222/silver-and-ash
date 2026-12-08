@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
 /// The hunter's axe at rest is turned 55 degrees to the right around the axis of its cuff, bent less upwards and finally
-/// raised 90 degrees about the grip, as held upright in the fist, and pushed 0.20 m forward and 0.10 m outward (issue #986, rounds 1 to 6), so its head no longer hangs
+/// raised 90 degrees about the grip, as held upright in the fist, pushed 0.20 m forward and 0.05 m outward and turned 24 degrees about the grip towards the forearm (issue #986, rounds 1 to 7), so its head no longer hangs
 /// across the crosshair in the middle of the picture; a swing starts from that pose and ends in it again. Measured on the checked-in model
 /// (hunters_axe.glb), posed as WeaponView draws it (<see cref="WeaponPose.MeleeBend"/>, <see cref="WeaponPose.Blade"/>,
 /// shrunk towards the eye).
@@ -55,7 +55,7 @@ public class AxeRestPoseTests
         // Round 2 of issue #986: only the 55-degree roll, without the lower bend and the outward turn, still hung the
         // head across the crosshair ("the axe is tilted towards the crosshair"). The two extra turns are what free it.
         var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
-        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f, RestForwardMetres = 0f, RestSideMetres = 0f };
+        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f, RestForwardMetres = 0f, RestSideMetres = 0f, RestGripRollDegrees = 0f };
         var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(rollOnly, 0f) * WeaponPose.Blade(0f, 0f, 0f);
 
         Assert.True(NearestToCrosshair(pose) < Clearance);
@@ -70,7 +70,9 @@ public class AxeRestPoseTests
         Assert.Equal(10f, files.RestOutwardDegrees);
         Assert.Equal(90f, files.RestRaiseDegrees);
         Assert.Equal(0.20f, files.RestForwardMetres);
-        Assert.Equal(0.10f, files.RestSideMetres);
+        Assert.Equal(0.05f, files.RestSideMetres);
+        Assert.Equal(-24f, files.RestGripRollDegrees);
+        Assert.Equal(0f, files.RestGripPitchDegrees);
 
         // File space: first the lower bend (around x), then the outward turn (around y), then the roll, counter-clockwise
         // seen from +z (a point on +x goes towards +y); all around the axis through the pivot.
@@ -81,11 +83,12 @@ public class AxeRestPoseTests
             Matrix4x4.CreateRotationZ(55f * MathF.PI / 180f) *
             Matrix4x4.CreateTranslation(pivot) *
             Matrix4x4.CreateRotationX(-90f * MathF.PI / 180f) *
-            Matrix4x4.CreateTranslation(0.10f, -0.10f * MathF.Tan(20f * MathF.PI / 180f), 0.20f);
+            Matrix4x4.CreateRotationZ(-24f * MathF.PI / 180f) *
+            Matrix4x4.CreateTranslation(0.05f, -0.05f * MathF.Tan(20f * MathF.PI / 180f), 0.20f);
         AssertSame(expected, WeaponPose.RestTurn(files, 0f));
 
         // The roll alone: a point on the cuff's axis stays, a point beside it turns by +55 (signed, not just its size).
-        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f, RestForwardMetres = 0f, RestSideMetres = 0f };
+        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f, RestForwardMetres = 0f, RestSideMetres = 0f, RestGripRollDegrees = 0f };
         var onAxis = pivot + new Vector3(0f, 0f, 0.1f);
         Assert.Equal(0f, Vector3.Distance(onAxis, Vector3.Transform(onAxis, WeaponPose.RestTurn(rollOnly, 0f))), Tolerance);
         var beside = pivot + new Vector3(0.05f, 0f, 0.2f);
@@ -176,17 +179,17 @@ public class AxeRestPoseTests
     public void At_rest_the_axe_stays_clear_of_the_middle_column_of_the_picture()
     {
         // Round 6 of issue #986 ("the axe reaches too far into the middle of the picture"): the nearest drawn point of the
-        // axe is at least 50 pixels (of the 480-line picture) left of the middle line (measured: 65.6).
+        // axe is at least 80 pixels (of the 480-line picture) left of the middle line (measured: 100.1; round 7: with the grip turn).
         var near = NearestToMiddleColumn(WeaponPose.MeleeBend(WeaponKind.HuntersAxe, 0f, 0f) * WeaponPose.Blade(0f, 0f, 0f));
 
-        Assert.True(near >= 50f, $"The axe at rest comes within {near:0.0} pixels of the middle line; it must stay 50 away.");
+        Assert.True(near >= 80f, $"The axe at rest comes within {near:0.0} pixels of the middle line; it must stay 80 away.");
     }
 
     [Fact]
     public void Without_the_push_outward_the_axe_hangs_across_the_middle_column()
     {
         var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
-        var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(files with { RestSideMetres = 0f }, 0f) * WeaponPose.Blade(0f, 0f, 0f);
+        var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(files with { RestSideMetres = 0f, RestGripRollDegrees = 0f }, 0f) * WeaponPose.Blade(0f, 0f, 0f);
 
         Assert.True(NearestToMiddleColumn(pose) < 5f);
     }
@@ -208,8 +211,41 @@ public class AxeRestPoseTests
         var none = Middle(files with { RestSideMetres = 0f });
         var other = Middle(files with { RestSideMetres = -files.RestSideMetres });
         var pushed = Middle(files);
-        Assert.True(pushed.X < none.X - 0.05f && none.X < other.X - 0.05f, $"The axe should move left: {other.X:0.000} (other way), {none.X:0.000} (none) -> {pushed.X:0.000}.");
+        Assert.True(pushed.X < none.X - 0.03f && none.X < other.X - 0.03f, $"The axe should move left: {other.X:0.000} (other way), {none.X:0.000} (none) -> {pushed.X:0.000}.");
         Assert.Equal(none.Y, pushed.Y, 0.005f);
+    }
+
+    [Fact]
+    public void The_grip_turn_leans_the_haft_to_the_left_in_the_picture_about_the_grip_not_about_the_model_origin()
+    {
+        // Round 7 of issue #986 ("the grip is not in line with where the hand would be"): the head (the highest point of the
+        // axe, camera space, +x right) lies further left with the grip turn than without, and without it further left than with
+        // the turn the other way round.
+        var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
+        Assert.True(files.RestGripRollDegrees < 0f);
+        var corners = WeaponPoseTests.Triangles("hunters_axe.glb")
+            .SelectMany(part => part.Corners.Select(corner => corner + part.Pivot))
+            .ToArray();
+
+        float TopX(MeleeModelFiles pose)
+        {
+            var placed = corners.Select(corner => Vector3.Transform(corner, Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(pose, 0f) * WeaponPose.Blade(0f, 0f, 0f))).ToArray();
+            return placed.MaxBy(point => point.Y).X;
+        }
+
+        var none = TopX(files with { RestGripRollDegrees = 0f });
+        var other = TopX(files with { RestGripRollDegrees = -files.RestGripRollDegrees });
+        Assert.True(TopX(files) < none - 0.02f && none < other - 0.02f, $"The haft should lean left: {other:0.000} (other way), {none:0.000} (none) -> {TopX(files):0.000}.");
+
+        // The grip point (the fixed point of the turns before it) stays put; a point beside it moves.
+        var before = files with { RestGripRollDegrees = 0f, RestGripPitchDegrees = 0f, RestSideMetres = 0f, RestForwardMetres = 0f };
+        Matrix4x4.Invert(WeaponPose.RestTurn(before, 0f), out var undo);
+        var grip = Vector3.Transform(WeaponPose.AxeRaisePivot, undo);
+        var plain = WeaponPose.RestTurn(files with { RestGripRollDegrees = 0f }, 0f);
+        var turned = WeaponPose.RestTurn(files, 0f);
+        Assert.Equal(0f, Vector3.Distance(Vector3.Transform(grip, plain), Vector3.Transform(grip, turned)), 0.0005f);
+        var beside = grip + new Vector3(0f, 0.2f, 0f);
+        Assert.True(Vector3.Distance(Vector3.Transform(beside, plain), Vector3.Transform(beside, turned)) > 0.02f);
     }
 
     [Fact]
