@@ -409,6 +409,45 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void The_last_look_is_taken_in_the_very_tick_the_enemy_comes_out()
+    {
+        // The guarantee must look in the tick the enemy comes out, not one before: a player who comes within the player
+        // distance only in that last tick must not find it in front of him. In the hand-built room the player chases the
+        // ghoul until it gave way once, stands, and starts chasing again in tick `wait` - one run for every wait, so in some
+        // run he crosses the player distance in exactly the last tick. Every run is driven tick by tick as the game does.
+        var least = Balance.Difficulty.PlayerDistance;
+        var lastTickCases = 0;
+        for (var wait = 0; wait <= 2 * EmergeTicks; wait++)
+        {
+            var world = HandBuiltRoom();
+            var enemies = world.Enemies.ToList();
+            var start = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+            var gaveWay = false;
+            var ghoulBefore = Vector3.Zero;
+            var playerBefore = Vector3.Zero;
+            for (var tick = 0; tick <= 4 * EmergeTicks && !enemies.All(enemy => enemy.IsOut); tick++)
+            {
+                var input = !gaveWay || tick >= wait ? ChaseInput(world, enemies) : PlayerInput.None;
+                ghoulBefore = enemies[0].Body.Position;
+                playerBefore = world.Player.Position;
+                world.Player.Look(input);
+                world.Tick(input);
+                gaveWay |= enemies.Any(enemy => !enemy.IsOut && enemy.Body.Position != start[enemy.Id]);
+            }
+
+            Assert.True(enemies.All(enemy => enemy.IsOut), $"Wait {wait}: the ghoul never comes out.");
+            var near = FlatMetres(enemies[0].Body.Position, world.Player.Position);
+            Assert.True(near >= least, $"Wait {wait}: the ghoul is out {near:F2} m from the chasing player.");
+
+            // The case this test is for: before the last tick the player was far enough from where the ghoul was, after it
+            // he would have stood nearer than the player distance in front of it.
+            lastTickCases += FlatMetres(ghoulBefore, playerBefore) >= least && FlatMetres(ghoulBefore, world.Player.Position) < least ? 1 : 0;
+        }
+
+        Assert.True(lastTickCases > 0, "No run had the player cross the player distance in the last tick - the test checks nothing.");
+    }
+
+    [Fact]
     public void Where_no_cell_keeps_the_distance_the_enemies_still_come_out_and_the_room_clears()
     {
         // The error branch: a player distance no room can keep. An enemy that cannot give way stays where it is - it must
