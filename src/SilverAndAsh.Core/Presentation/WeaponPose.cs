@@ -129,7 +129,7 @@ public static class WeaponPose
         {
             [WeaponKind.SilverBlade] = new("blade.glb", "blade_hand.glb", BladeParts),
             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true },
-            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees },
+            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
                 BendsAtGrip = true, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",
@@ -415,15 +415,25 @@ public static class WeaponPose
     public const float AxeRestOutwardDegrees = 10f;
 
     /// <summary>
+    /// ... and finally raised this much about the grip (degrees, head up; issue #986, round 4: "angle it 90 degrees upwards,
+    /// as if held in the fist"): the haft stands up in the picture, the head on top.
+    /// </summary>
+    public const float AxeRestRaiseDegrees = 90f;
+
+    /// <summary>The point the raise turns about: the grip, the origin of the axe's file (a pivot at the cuff throws the haft at the lens).</summary>
+    public static Vector3 AxeRaisePivot { get; } = new(0f, 0f, 0f);
+
+    /// <summary>
     /// The extra turn of a weapon whose entry has a <see cref="MeleeModelFiles.RestTurnDegrees"/> (file space, around the
     /// cuff's axis at <see cref="ClubBendPivot"/>): first less pitch and more outward turn
-    /// (<see cref="MeleeModelFiles.RestLowerDegrees"/>, <see cref="MeleeModelFiles.RestOutwardDegrees"/>), then the roll.
+    /// (<see cref="MeleeModelFiles.RestLowerDegrees"/>, <see cref="MeleeModelFiles.RestOutwardDegrees"/>), then the roll, then the
+    /// raise about the grip (<see cref="MeleeModelFiles.RestRaiseDegrees"/>).
     /// Full at rest, fading out like the bend (<see cref="ClubBendDegrees"/>) to nothing at the height of a swing - so a
     /// swing starts from the turned pose and ends in it again, without a jump.
     /// </summary>
     public static Matrix4x4 RestTurn(MeleeModelFiles files, float swing)
     {
-        if (files.RestTurnDegrees == 0f && files.RestLowerDegrees == 0f && files.RestOutwardDegrees == 0f)
+        if (files.RestTurnDegrees == 0f && files.RestLowerDegrees == 0f && files.RestOutwardDegrees == 0f && files.RestRaiseDegrees == 0f)
         {
             return Matrix4x4.Identity;
         }
@@ -433,7 +443,10 @@ public static class WeaponPose
             Matrix4x4.CreateRotationX(Radians(files.RestLowerDegrees * left)) *
             Matrix4x4.CreateRotationY(Radians(files.RestOutwardDegrees * left)) *
             Matrix4x4.CreateRotationZ(Radians(files.RestTurnDegrees * left)) *
-            Matrix4x4.CreateTranslation(ClubBendPivot);
+            Matrix4x4.CreateTranslation(ClubBendPivot) *
+            Matrix4x4.CreateTranslation(-AxeRaisePivot) *
+            Matrix4x4.CreateRotationX(Radians(-files.RestRaiseDegrees * left)) *
+            Matrix4x4.CreateTranslation(AxeRaisePivot);
     }
 
     /// <summary>
@@ -518,6 +531,9 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
 
     /// <summary>... and turning it this much further outward (degrees).</summary>
     public float RestOutwardDegrees { get; init; }
+
+    /// <summary>... and finally raised this much (degrees, head up).</summary>
+    public float RestRaiseDegrees { get; init; }
 
     /// <summary>
     /// Which share of the weapon's cooldown its swing takes on screen (<see cref="WeaponPose.SwingSeconds"/>); null: the

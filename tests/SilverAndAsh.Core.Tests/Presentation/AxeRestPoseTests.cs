@@ -5,9 +5,9 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The hunter's axe at rest is turned 55 degrees to the right around the axis of its cuff and bent less upwards (issue
-/// #986, rounds 1 to 3), so its head no longer hangs across the crosshair in the middle of the picture; a swing starts
-/// from that pose and ends in it again. Measured on the checked-in model
+/// The hunter's axe at rest is turned 55 degrees to the right around the axis of its cuff, bent less upwards and finally
+/// raised 90 degrees about the grip, as held upright in the fist (issue #986, rounds 1 to 4), so its head no longer hangs
+/// across the crosshair in the middle of the picture; a swing starts from that pose and ends in it again. Measured on the checked-in model
 /// (hunters_axe.glb), posed as WeaponView draws it (<see cref="WeaponPose.MeleeBend"/>, <see cref="WeaponPose.Blade"/>,
 /// shrunk towards the eye).
 /// </summary>
@@ -55,7 +55,7 @@ public class AxeRestPoseTests
         // Round 2 of issue #986: only the 55-degree roll, without the lower bend and the outward turn, still hung the
         // head across the crosshair ("the axe is tilted towards the crosshair"). The two extra turns are what free it.
         var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
-        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f };
+        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f };
         var pose = Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(rollOnly, 0f) * WeaponPose.Blade(0f, 0f, 0f);
 
         Assert.True(NearestToCrosshair(pose) < Clearance);
@@ -68,6 +68,7 @@ public class AxeRestPoseTests
         Assert.Equal(55f, files.RestTurnDegrees);
         Assert.Equal(25f, files.RestLowerDegrees);
         Assert.Equal(10f, files.RestOutwardDegrees);
+        Assert.Equal(90f, files.RestRaiseDegrees);
 
         // File space: first the lower bend (around x), then the outward turn (around y), then the roll, counter-clockwise
         // seen from +z (a point on +x goes towards +y); all around the axis through the pivot.
@@ -76,11 +77,12 @@ public class AxeRestPoseTests
             Matrix4x4.CreateRotationX(25f * MathF.PI / 180f) *
             Matrix4x4.CreateRotationY(10f * MathF.PI / 180f) *
             Matrix4x4.CreateRotationZ(55f * MathF.PI / 180f) *
-            Matrix4x4.CreateTranslation(pivot);
+            Matrix4x4.CreateTranslation(pivot) *
+            Matrix4x4.CreateRotationX(-90f * MathF.PI / 180f);
         AssertSame(expected, WeaponPose.RestTurn(files, 0f));
 
         // The roll alone: a point on the cuff's axis stays, a point beside it turns by +55 (signed, not just its size).
-        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f };
+        var rollOnly = files with { RestLowerDegrees = 0f, RestOutwardDegrees = 0f, RestRaiseDegrees = 0f };
         var onAxis = pivot + new Vector3(0f, 0f, 0.1f);
         Assert.Equal(0f, Vector3.Distance(onAxis, Vector3.Transform(onAxis, WeaponPose.RestTurn(rollOnly, 0f))), Tolerance);
         var beside = pivot + new Vector3(0.05f, 0f, 0.2f);
@@ -106,6 +108,25 @@ public class AxeRestPoseTests
             .Average();
 
         Assert.True(MiddleX(files) > MiddleX(otherWay) + 0.02f, $"The axe should lean to the right: {MiddleX(otherWay):0.000} (other way) -> {MiddleX(files):0.000}.");
+    }
+
+    [Fact]
+    public void Raised_the_axe_stands_up_in_the_picture_head_up_not_head_down()
+    {
+        // Round 4 of issue #986 ("angle it 90 degrees upwards, as if held in the fist"): the axe's middle (the mean of its
+        // corners, camera space, +y up) lies higher with the raise than without it, and than with the raise the other way.
+        var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
+        var corners = WeaponPoseTests.Triangles("hunters_axe.glb")
+            .SelectMany(part => part.Corners.Select(corner => corner + part.Pivot))
+            .ToArray();
+
+        float MiddleY(MeleeModelFiles pose) => corners
+            .Select(corner => Vector3.Transform(corner, Matrix4x4.CreateScale(files.Scale) * WeaponPose.ClubBend(0f, 0f) * WeaponPose.RestTurn(pose, 0f) * WeaponPose.Blade(0f, 0f, 0f)).Y)
+            .Average();
+
+        var flat = MiddleY(files with { RestRaiseDegrees = 0f });
+        var other = MiddleY(files with { RestRaiseDegrees = -files.RestRaiseDegrees });
+        Assert.True(MiddleY(files) > flat + 0.02f && MiddleY(files) > other + 0.02f, $"The raised axe should stand higher: {other:0.000} (other way), {flat:0.000} (flat) -> {MiddleY(files):0.000}.");
     }
 
     [Fact]
