@@ -72,6 +72,11 @@ def faust_bauen(variante, M):
     else:                                             # Handgelenk zielt vom Manschettenmund auf den Griffpunkt
         distal = o / np.linalg.norm(o)
         dz = d - distal * (d @ distal)
+    if os.environ.get("AXT_NEIGUNG"):                 # Handgelenk seitlich abgewinkelt: Stiel steht um diesen Winkel zur Handquerachse
+        quer = HB._n(distal - d * (d @ distal))
+        w = math.radians(float(os.environ["AXT_NEIGUNG"]))
+        distal = quer * math.cos(w) + d * math.sin(w)
+        dz = d - distal * (d @ distal)
     print("MESS stiel_neigung_zu_distal_grad", round(math.degrees(math.asin(float(d @ distal))), 1), "d", np.round(d, 3), "distal", np.round(distal, 3))
     xl = HB._n(dz)
     zl = np.cross(xl, distal)
