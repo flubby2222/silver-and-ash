@@ -227,8 +227,44 @@ public class LootRulesTests
             rooms.UnionWith(keys.Keys);
         }
 
-        // Chance picks the rooms: not always the same one.
+        // More locks than combat rooms: every combat room gets one, whatever the order (the order is checked below).
         Assert.Equal(combat, rooms.Count);
+    }
+
+    [Fact]
+    public void With_fewer_locks_than_combat_rooms_chance_picks_the_rooms_of_the_sure_keys()
+    {
+        IReadOnlyList<ChestPlan> chests = [Chest(3, ChestTier.King, locked: true)];
+        var combat = Rooms.Where(room => room.Kind == RoomKind.Combat).Select(room => room.Index).ToList();
+        Assert.True(LootPlan.TreasureLocks(chests, Rooms, []) < combat.Count, "Not fewer locks than combat rooms - the test would prove nothing.");
+
+        var picked = new HashSet<int>();
+        for (var seed = 0; seed < 20; seed++)
+        {
+            picked.UnionWith(LootPlan.GuaranteedKeys(seed, chests, Rooms, []).Keys);
+        }
+
+        // Over the seeds every combat room comes up, not always the one with the lowest number.
+        Assert.Equal(combat.Order(), picked.Order());
+    }
+
+    [Fact]
+    public void Too_many_rolled_pieces_leave_out_a_chest_of_the_lowest_tier_by_chance()
+    {
+        // Two Beggar's Chests and enough higher ones: exactly one Beggar's Chest has to go.
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Beggar), Chest(2, ChestTier.Beggar), Chest(1, ChestTier.King), Chest(2, ChestTier.King)];
+        var most = Loot.PiecesPerLevelMax - 1;
+        Assert.True(chests.Count - most == 1, "Not exactly one chest too many - the test would prove nothing.");
+
+        var leftOut = new HashSet<int>();
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var with = LootPlan.ChestsWithEquipment(seed, chests, Rooms, withBoss: true, Chances(1f));
+            leftOut.Add(Assert.Single(Enumerable.Range(0, chests.Count), index => !with.Contains(index)));
+        }
+
+        // Within the tier the order is chance: over the seeds both Beggar's Chests are left out at times.
+        Assert.Equal([0, 1], leftOut.Order());
     }
 
     [Fact]
