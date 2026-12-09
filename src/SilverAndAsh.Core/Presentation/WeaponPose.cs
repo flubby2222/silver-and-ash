@@ -316,14 +316,22 @@ public static class WeaponPose
     /// <summary>
     /// The pose of a melee weapon's grip: <see cref="Blade"/>, for a weapon whose entry says so
     /// (<see cref="MeleeModelFiles.GripLiftDegrees"/>, <see cref="MeleeModelFiles.GripYawDegrees"/>) held a little higher
-    /// and turned a little away from the middle of the picture, in every phase (issue #1069). The blade and the axe are
-    /// not turned: for them this is <see cref="Blade"/>.
+    /// and turned a little away from the middle of the picture at rest (issue #1069). The turn belongs to the rest pose:
+    /// it fades out as the swing comes on (<see cref="GripHold"/>), so at the hit the weapon is where it always was and
+    /// strikes what the crosshair is on. The blade and the axe are not turned: for them this is <see cref="Blade"/>.
     /// </summary>
     public static Matrix4x4 MeleeGrip(WeaponKind kind, float swing, float windUp, float tremble) => MeleeModel(kind) switch
     {
         null => Blade(swing, windUp, tremble),
-        var files => Blade(swing, windUp, tremble, files.GripLiftDegrees, files.GripYawDegrees),
+        var files => Blade(swing, windUp, tremble, files.GripLiftDegrees * GripHold(swing), files.GripYawDegrees * GripHold(swing)),
     };
+
+    /// <summary>
+    /// How much of the rest turn of the grip (<see cref="MeleeGripLiftDegrees"/>) is still held at this swing value:
+    /// all of it at rest and on the way back past rest, none from the height of the swing (the hit) on. Linear in between,
+    /// so the turn goes with the swing without a jump.
+    /// </summary>
+    public static float GripHold(float swing) => 1f - Math.Clamp(swing, 0f, 1f);
 
     /// <summary>The turn of a melee weapon's forearm (file space) in the pose <see cref="MeleeGrip"/> gives for the same values.</summary>
     public static Matrix4x4 MeleeForearm(WeaponKind kind, float swing, float windUp, float tremble, Vector3 pivot) =>
@@ -582,7 +590,7 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
     /// <summary>The weapon at rest is turned this far around the axis of its cuff (<see cref="WeaponPose.RestTurn"/>, degrees, head to the right); 0: not turned.</summary>
     public float RestTurnDegrees { get; init; }
 
-    /// <summary>The whole pose (arm and weapon) is held this much higher in every phase (<see cref="WeaponPose.MeleeGrip"/>, degrees, tip up); 0: as the blade.</summary>
+    /// <summary>The whole pose (arm and weapon) is held this much higher at rest, fading out with the swing (<see cref="WeaponPose.MeleeGrip"/>, degrees, tip up); 0: as the blade.</summary>
     public float GripLiftDegrees { get; init; }
 
     /// <summary>... and turned this much about the camera's up axis (degrees).</summary>

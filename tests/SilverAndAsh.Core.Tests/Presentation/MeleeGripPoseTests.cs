@@ -26,6 +26,50 @@ public class MeleeGripPoseTests
     }
 
     [Theory]
+    [InlineData(WeaponKind.Club)]
+    [InlineData(WeaponKind.Whip)]
+    public void From_the_hit_on_the_club_and_the_whip_are_held_as_the_blade_is_so_they_strike_what_the_crosshair_is_on(WeaponKind kind)
+    {
+        // The turn belongs to the rest pose: at the height of the swing and in its overshoot it is gone (issue #1069,
+        // review: the whip's tip lay 9.7 degrees beside the view's axis at the hit when the turn held there).
+        foreach (var swing in (float[])[1f, 1.02f, 1.05f])
+        {
+            foreach (var windUp in Phases)
+            {
+                Assert.Equal(WeaponPose.Blade(swing, windUp, 0.001f), WeaponPose.MeleeGrip(kind, swing, windUp, 0.001f));
+            }
+        }
+
+        Assert.Equal(0f, WeaponPose.GripHold(1f));
+        Assert.Equal(0f, WeaponPose.GripHold(1.05f));
+    }
+
+    [Fact]
+    public void At_rest_and_in_the_dip_past_rest_the_whole_turn_is_held_and_it_fades_out_evenly_with_the_swing()
+    {
+        Assert.Equal(1f, WeaponPose.GripHold(0f));
+        Assert.Equal(1f, WeaponPose.GripHold(-0.04f));
+        var holds = Enumerable.Range(0, 101).Select(step => WeaponPose.GripHold(step / 100f)).ToList();
+        Assert.Equal(holds.OrderDescending(), holds);
+        Assert.Equal(0.5f, WeaponPose.GripHold(0.5f), 1e-5f);
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.Club)]
+    [InlineData(WeaponKind.Whip)]
+    public void The_turn_fades_out_without_a_jump_a_point_of_the_weapon_moves_no_more_than_a_little_extra_per_percent_of_the_swing(WeaponKind kind)
+    {
+        var head = new Vector3(0f, 0f, 0.3f);
+        for (var step = 0; step < 100; step++)
+        {
+            var (a, b) = (step / 100f, (step + 1) / 100f);
+            var drawn = Vector3.Distance(Vector3.Transform(head, WeaponPose.MeleeGrip(kind, a, 0f, 0f)), Vector3.Transform(head, WeaponPose.MeleeGrip(kind, b, 0f, 0f)));
+            var plain = Vector3.Distance(Vector3.Transform(head, WeaponPose.Blade(a, 0f, 0f)), Vector3.Transform(head, WeaponPose.Blade(b, 0f, 0f)));
+            Assert.True(drawn <= plain + 0.002f, $"{kind}, swing {a:0.00}: a point moves {drawn:0.0000} m, {plain:0.0000} m without the turn.");
+        }
+    }
+
+    [Theory]
     [InlineData(WeaponKind.SilverBlade)]
     [InlineData(WeaponKind.HuntersAxe)]
     public void The_blade_and_the_axe_keep_the_grip_of_the_blade_in_every_phase(WeaponKind kind)
