@@ -11,14 +11,59 @@ public class LifeBarTests
 
     private static int Step => Balance.Default.Boons.Health;
 
-    [Fact]
-    public void The_bar_is_as_long_as_the_highest_health()
-    {
-        var start = LifeBar.Shape(Balance.Default.Player.MaxHealth, 1f, Step, Cap, Longest);
-        var grown = LifeBar.Shape(Balance.Default.Player.MaxHealth + Step, 1f, Step, Cap, Longest);
+    /// <summary>A longest length far above the curve, so a test of the curve itself never meets the clamp.</summary>
+    private const int Unclamped = 10_000;
 
-        Assert.Equal(Balance.Default.Player.MaxHealth, start.Length);
-        Assert.Equal(start.Length + Step, grown.Length);
+    private static int LengthAt(int maxLife) => LifeBar.Length(maxLife, Cap, LifeBar.LongestLength);
+
+    [Fact]
+    public void The_bar_has_the_reference_length_at_the_reference_health_and_grows_with_every_upgrade()
+    {
+        Assert.Equal(LifeBar.ReferenceLength, LengthAt(LifeBar.ReferenceLife));
+        Assert.Equal(LifeBar.ReferenceLength, LifeBar.Shape(LifeBar.ReferenceLife, 1f, Step, Cap, Longest).Length);
+
+        var max = Balance.Default.Player.MaxHealth;
+        for (; max + Step <= Balance.Default.Boons.HealthCap; max += Step)
+        {
+            Assert.True(LengthAt(max + Step) > LengthAt(max), $"The bar must grow from {max} to {max + Step}.");
+        }
+    }
+
+    [Fact]
+    public void Every_upgrade_lengthens_the_bar_less_than_the_one_before_issue_973()
+    {
+        var steps = new List<int>();
+        for (var max = Balance.Default.Player.MaxHealth; max + Step <= Balance.Default.Boons.HealthCap; max += Step)
+        {
+            steps.Add(LifeBar.Length(max + Step, Cap, Unclamped) - LifeBar.Length(max, Cap, Unclamped));
+        }
+
+        // The rounding to whole columns blurs single steps by a column (6, 5, 6, 5 ...), so blocks of three upgrades are compared.
+        var blocks = new List<int>();
+        for (var i = 0; i + 3 <= steps.Count; i += 3)
+        {
+            blocks.Add(steps.Skip(i).Take(3).Sum());
+        }
+
+        for (var i = 1; i < blocks.Count; i++)
+        {
+            Assert.True(blocks[i] <= blocks[i - 1], $"Block {i + 1} grew by {blocks[i]}, block {i} by {blocks[i - 1]}.");
+        }
+
+        Assert.True(blocks[0] > blocks[^1], "The first upgrades must lengthen the bar more than the last ones.");
+        Assert.True(steps[0] > steps[^1], "The first upgrade must lengthen the bar more than the last one.");
+    }
+
+    [Fact]
+    public void The_bar_never_exceeds_the_longest_length_not_even_at_the_highest_reachable_maximum_issue_973()
+    {
+        Assert.True(LengthAt(Balance.Default.Boons.HealthCap) <= LifeBar.LongestLength);
+        Assert.True(LengthAt(Balance.Default.Boons.HealthCap) > LengthAt(Balance.Default.Boons.HealthCap - Step), "The last upgrade must still show.");
+        Assert.Equal(LifeBar.LongestLength, LengthAt(100_000));
+        for (var max = 1; max <= 2000; max++)
+        {
+            Assert.InRange(LengthAt(max), (2 * Cap) + 1, LifeBar.LongestLength);
+        }
     }
 
     [Theory]
@@ -73,7 +118,7 @@ public class LifeBarTests
 
     private const int Tick = LifeBar.HealthPerTick;
 
-    private static int Inner(int maxLife) => maxLife - (2 * Cap);
+    private static int Inner(int maxLife) => LengthAt(maxLife) - (2 * Cap);
 
     private static List<int> TickHealths(int maxLife)
     {
@@ -101,7 +146,7 @@ public class LifeBarTests
 
     [Theory]
     [InlineData(100, new[] { 8 + 21, 8 + 42, 8 + 63 })]  // inside 84 columns for 100 points: 21 columns per 25 points
-    [InlineData(235, new[] { 31, 55, 78, 101, 124, 148, 171, 194, 218 })]  // 8 + round(25 * k * 219 / 235)
+    [InlineData(235, new[] { 28, 48, 68, 88, 107, 127, 147, 167, 187 })]  // bar 203 long (issue #973), inside 187 columns: 8 + round(25 * k * 187 / 235)
     public void The_ticks_stand_where_the_fill_reaches_that_health(int maxLife, int[] columns)
     {
         Assert.Equal(columns, LifeBar.Shape(maxLife, 1f, Tick, Cap, Longest).Ticks.Select(tick => tick.X));
@@ -140,10 +185,10 @@ public class LifeBarTests
     [Fact]
     public void The_long_ticks_stand_at_every_hundred_points()
     {
-        // Fixed columns, not compared with the constant: 100 and 200 points of 235 (inside 219 columns) are columns 101 and 194.
+        // Fixed columns, not compared with the constant: 100 and 200 points of 235 (bar 203 long, inside 187 columns) are columns 88 and 167.
         var shape = LifeBar.Shape(235, 1f, Tick, Cap, Longest);
 
-        Assert.Equal(new[] { 101, 194 }, shape.Ticks.Where(tick => tick.IsLong).Select(tick => tick.X));
+        Assert.Equal(new[] { 88, 167 }, shape.Ticks.Where(tick => tick.IsLong).Select(tick => tick.X));
     }
 
     [Fact]
@@ -184,5 +229,40 @@ public class LifeBarTests
     public void Caps_without_width_or_a_bar_without_room_between_its_caps_are_refused(int capWidth, int longest)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => LifeBar.Shape(100, 1f, Step, capWidth, longest));
+    }
+    [Fact]
+    public void A_rivet_stands_under_the_tick_half_way_between_two_long_ones_issue_1058()
+    {
+        // 235 points: long ticks at 100 and 200 (columns 88 and 167); the rivets at 50 and 150 stand on the ticks of those points.
+        var shape = LifeBar.Shape(235, 1f, Tick, Cap, Longest);
+
+        Assert.Equal(new[] { 48, 127 }, shape.Rivets);
+        foreach (var column in shape.Rivets)
+        {
+            Assert.Contains(shape.Ticks, tick => tick.X == column && !tick.IsLong);
+        }
+    }
+
+    [Theory]
+    [InlineData(50, 0)]      // 50 points: the rivet's point is the end of the bar, so none stands there
+    [InlineData(60, 1)]
+    [InlineData(100, 1)]
+    [InlineData(150, 1)]
+    [InlineData(151, 2)]
+    [InlineData(250, 2)]
+    public void The_rivets_follow_the_highest_health_at_50_150_points_and_so_on_issue_1058(int maxLife, int count)
+    {
+        Assert.Equal(count, LifeBar.Shape(maxLife, 1f, Tick, Cap, Longest).Rivets.Count);
+    }
+
+    [Fact]
+    public void Every_rivet_for_every_reachable_maximum_stands_inside_the_bar_between_the_caps_issue_1058()
+    {
+        for (var max = Balance.Default.Player.MaxHealth; max <= Balance.Default.Boons.HealthCap; max += Step)
+        {
+            var shape = LifeBar.Shape(max, 1f, Tick, Cap, LifeBar.LongestLength);
+            Assert.All(shape.Rivets, column => Assert.InRange(column, Cap + 1, shape.Length - Cap - 1));
+            Assert.Equal(shape.Rivets.Count, shape.Rivets.Distinct().Count());
+        }
     }
 }
