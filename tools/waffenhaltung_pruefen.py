@@ -18,7 +18,7 @@ Einzelnes Foto:
 Alle neun Waffen aus einem Ordner mit den Fotos der rest-*-Szenen:
     python tools/waffenhaltung_pruefen.py --ordner D
 
-Ausgabe je Regel: Messwert, Grenze, bestanden, VERLETZT oder "nicht belegt - Urteil offen" oder "gilt nicht (Urteil 2026-12-09)" (Regel 4 bei der Klasse mittig). Jede Waffe hat eine
+Ausgabe je Regel: Messwert, Grenze, bestanden, VERLETZT oder "nicht belegt - Urteil offen" oder "gilt nicht (Festlegung der Leitung nach Urteil 2026-12-09)" (Regel 4 bei der Klasse mittig). Jede Waffe hat eine
 Halteklasse (Tabelle ALLE, bei Einzelfotos --klasse); eine Regel gilt nur für die Klassen in BELEGT, also dort,
 wo ein Urteil des Menschen vorliegt. Für andere Klassen steht der Messwert da, zählt aber nicht als Verletzung.
 Exit-Code 1 bei jeder Verletzung, 2 bei falscher Bedienung (auch fehlende, defekte oder nicht 854 x 480 große Bilder). Klassen und Geltung sind vorläufig bis zum Urteil
@@ -46,8 +46,9 @@ KLASSEN = ("aufrecht", "schraeg", "seitlich", "mittig")
 # "nicht belegt - Urteil offen": Der Messwert wird ausgegeben, zählt aber nicht als Verletzung.
 BELEGT = {1: ("aufrecht",), 2: ("aufrecht",), 3: ("aufrecht",), 4: ("aufrecht",), 5: ("aufrecht",)}
 
-# Regel -> Klassen, für die der Mensch entschieden hat, dass die Regel nicht gilt (Urteil 2026-12-09: die quer
-# angelegte Armbrust über der Bildmitte "Passt so"). Der Messwert steht da, zählt nie als Verletzung.
+# Regel -> Klassen, für die die Regel nicht gilt. Das ist eine Festlegung der Leitung, abgeleitet aus dem Urteil des
+# Menschen vom 2026-12-09 (die quer über der Bildmitte angelegte Armbrust: "Passt so"); der Mensch hat nur diese
+# Waffe beurteilt, nicht die Klasse. Der Messwert steht da, zählt nie als Verletzung.
 GILT_NICHT = {4: ("mittig",)}
 
 # Name, Szene, Referenzszene, Halteklasse. Linke Hand = Nahkampfwaffe, rechte Hand = Fernkampfwaffe.
@@ -150,7 +151,7 @@ def pruefe(name, welt, foto, referenz, g):
 def urteil(nr, klasse, ok):
     """'bestanden', 'VERLETZT' oder 'nicht belegt - Urteil offen' (Regel ohne Urteil des Menschen für die Klasse)."""
     if klasse in GILT_NICHT.get(nr, ()):
-        return "gilt nicht (Urteil 2026-12-09)"
+        return "gilt nicht (Festlegung der Leitung nach Urteil 2026-12-09)"
     if klasse not in BELEGT[nr]:
         return "nicht belegt - Urteil offen"
     return "bestanden" if ok else "VERLETZT"
