@@ -14,7 +14,12 @@ feinen Atlas, nur gestreckt und geschnitten, ohne neue Farbe:
                                   Laenge des Balkens und setzt den Abschluss life_frame_end dahinter.
   life_bar_empty/_full,           Lebensleiste aus life_empty/life_full, lang gestreckt, ebenso geschnitten; life_cap_empty/_full ist
   life_cap_empty/_full            ihr rechtes Ende.
-  life_tick(_long)_full/_empty    Teilstrich je Upgrade, jeder fuenfte lang (Stand vor #972, siehe #1058); dunkel ueber dem vollen, grau ueber dem leeren Teil.
+  life_tick(_long)_full/_empty    Teilstrich (je 25 Lebenspunkte, jeder vierte lang, #972); dunkel ueber dem vollen, grau ueber dem leeren Teil.
+  life_rivet                      eine Niete (Halbkugel, Radius 3) fuer den unteren Rand der Fassung. Sie ist NICHT in frame_life eingebrannt: Die
+                                  Laenge des Balkens waechst mit dem Logarithmus der hoechsten Lebenspunkte (#973), also wandern die Striche
+                                  mit; das Spiel setzt die Nieten selbst, je eine mittig zwischen zwei langen Strichen (bei 50, 150 ... Lebenspunkten),
+                                  also genau unter den Strich in der Mitte (#1058, LifeBar.Shape und HudLayout.ArrangeLife). Die Ecknieten
+                                  der Fassung bleiben eingebrannt.
   frame_stamina                   frame_vitals ohne die Zeile des Lebens (30 Zeilen kuerzer), fuer die Ausdauer allein.
 Der einfache Atlas bekommt dieselben Teile mit jedem zweiten Pixel (genau halbe Lage und Groesse).
 """
@@ -27,13 +32,11 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 SRC = os.path.join(REPO, "assets", "hud")
 OUT = os.path.join(sys.argv[sys.argv.index("--") + 1], "hud") if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1 else SRC
 MARK = "tools/hud/hud_lebensbalken.py"
-# Nieten als Relief (Issue #412): am Lebensbalken je eine auf dem unteren Rand zwischen den langen Strichen (siehe rivet_centres)
+# Nieten als Relief (Issue #412): die Niete fuer den unteren Rand des Lebensbalkens (life_rivet, siehe Kopf und #1058)
 _nspec = importlib.util.spec_from_file_location("hud_nieten", os.path.join(HERE, "hud_nieten.py"))
 NIETEN = importlib.util.module_from_spec(_nspec)
 _nspec.loader.exec_module(NIETEN)
-STEP = int(re.search(r'"health"\s*:\s*(\d+)', open(os.path.join(REPO, "assets", "balance.json"), encoding="utf-8").read()).group(1))  # Lebenspunkte je Upgrade
-PXHP = 2                     # Pixel je Lebenspunkt im doppelten Raster
-LONG_EVERY = 5               # jeder fuenfte Strich ist lang; Stand vor #972 - das Spiel setzt Striche je 25 HP, jeder vierte lang (LifeBar), die Nieten folgen mit #1058
+RIVET_R = 3                  # Radius der Niete am unteren Rand (wie die Ecknieten der Fassung)
 
 MAX_BAR = 640               # laengste Lebensleiste im doppelten Raster (320 px bei 854 x 480, also bis 320 Lebenspunkte)
 FRAME_CAP, BAR_CAP = 14, 16  # rechte Abschluesse im doppelten Raster (wie in der Probe)
@@ -145,6 +148,7 @@ def make_parts(atlas, table):
     for state, col in (("full", DARK), ("empty", DIM)):
         out.append(("life_tick_" + state, tick(8, col), bx + BAR_CAP + 10, by + 16, None))
         out.append(("life_tick_long_" + state, tick(18, col), bx + BAR_CAP + 50, by + 6, None))
+    out.append(rivet_part(body, LIFE_Y))
     fv = table["frame_vitals"]
     b = fv["body"]
     # Zeilen 20 bis 50 von frame_vitals sind die Zeile des Lebens (30 Zeilen); ohne sie bleibt die Ausdauer allein (siehe Kopf)
@@ -155,31 +159,19 @@ def make_parts(atlas, table):
     return out
 
 
-def rivet_centres(frame_width, pitch):
-    """Mitten der Nieten auf dem unteren Rand von frame_life im doppelten Raster (auch Quelle der Wahrheit fuer die Pruefung).
+def rivet_part(frame_body, frame_ly):
+    """Die Niete fuer den unteren Rand der Fassung als eigenes Teil (8 x 8 im doppelten Raster, Mitte bei (4, 4)).
 
-    Das Spiel schneidet die Fassung von rechts (HudLayout.CutFrame): Ihre sichtbare Breite ist 6 + 2 * Lebensmaximum. Das
-    Lebensmaximum waechst in Schritten von pitch / 2, also liegt der Schnitt immer bei 6 plus einem Vielfachen von pitch (10).
-    Eine Niete (Radius 3) wird angeschnitten, wenn der Schnitt 2 px vor bis 3 px hinter ihrer Mitte liegt. Die Mitten bei
-    5 * pitch * k (50, 100, 150 ...; mittig zwischen den langen Strichen bei 26 + 50 k) haben zum Schnitt immer 6 px Abstand
-    (Niete ganz sichtbar) oder -4 px (Niete ganz weg): nie ein Stummel. Die Pruefung rechnet das fuer jede Laenge nach.
+    Lage im Entwurf: Mitte auf der Mitte des unteren Randes der Fassung (Randstaerke 4,4 px), wie die eingebrannten Nieten vor #1058.
+    Im einfachen Atlas (jedes zweite Pixel) bleiben 3 x 3 Pixel Halbkugel in einem Feld 4 x 4, Mitte bei (2, 2); das Spiel setzt
+    das Teil so, dass diese Mitte unter den Strich faellt (HudLayout.ArrangeLife).
     """
-    step = pitch * LONG_EVERY
-    return list(range(step, frame_width - 10, step))
-
-
-def add_rivets(parts):
-    """Nieten auf dem unteren Rand der Fassung des Lebensbalkens, zwischen den langen Strichen (Teile werden veraendert).
-
-    Die Lage haengt vom Schnitt ab, nicht von den Strichen; Begruendung und Rechnung in rivet_centres. Geprueft wird sie fuer jede
-    Laenge von tools/hud/hud_nieten_pruefen.py.
-    """
-    for name, im, lx, ly, bd in parts:
-        if name != "frame_life":
-            continue
-        y = bd[1] + bd[3] - 1 - round(2.2 * 2) // 2   # Mitte des unteren Randes (Randstaerke 4,4 px)
-        for x in rivet_centres(im.shape[1], STEP * PXHP):
-            NIETEN.stamp_dome_u8(im, x, y, 3)
+    im = np.zeros((8, 8, 4), np.uint8)
+    NIETEN.stamp_dome_u8(im, 4, 4, RIVET_R)
+    centre_y = frame_body[1] + frame_body[3] - 1 - round(2.2 * 2) // 2
+    centre_y -= centre_y % 2      # gerade Mitte, damit sie im einfachen Atlas (jedes zweite Pixel) auf einem Pixel liegt
+    print('Niete: Mitte im Bild der Fassung y =', centre_y, '(Rand unten bis', frame_body[1] + frame_body[3] - 1, ')')
+    return ("life_rivet", im, LIFE_X, frame_ly + centre_y - 4, None)
 
 
 # ---------------------------------------------------------------- Anhaengen
@@ -228,7 +220,6 @@ def append(name, parts):
 def main():
     x2 = json.load(open(os.path.join(SRC, "hud_parts_x2.json"), encoding="utf-8"))
     fine = make_parts(read_png(os.path.join(SRC, "hud_parts_x2.png")), {p["name"]: p for p in x2["parts"]})
-    add_rivets(fine)
     plain = [(n, im[::2, ::2].copy(), lx // 2, ly // 2, None if bd is None else [v // 2 for v in bd]) for n, im, lx, ly, bd in fine]
     append("hud_parts_x2", fine)
     append("hud_parts", plain)

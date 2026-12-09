@@ -601,6 +601,12 @@ public static class PhotoScenes
                 Ticks = 120,
                 StopWhen = world => world.IsBossFightOn,
             }),
+        new("hud-boss-life-235", "The HUD in the boss fight with the highest health at 235 (issue #973), the most a run can reach: the longest life bar next to Gorm's bar.",
+            studio => new PhotoSetup(Equipped(QuarterOfGorm(studio.BeforeGorm(10f, 235))))
+            {
+                Ticks = 120,
+                StopWhen = world => world.IsBossFightOn,
+            }),
         new("hud-skillpoint", "The HUD while a boon waits (issue #369): the skill point with its key [X] at the top left.",
             studio => new PhotoSetup(LevelUp(Equipped(studio.StartRun())))),
         new("hud-skillpoints", "The HUD with the first skill point (issue #502): the placeholder text beside the experience bar, every boon chosen.",
