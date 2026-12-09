@@ -1,0 +1,78 @@
+20:21:18 | INFO: Data are loaded, start creating Blender stuff
+20:21:18 | INFO: Blender create Mesh node arm_l
+20:21:18 | INFO: Blender create Mesh node arm_r
+20:21:18 | INFO: Blender create Mesh node bandolier
+20:21:18 | INFO: Blender create Mesh node barrel
+20:21:18 | INFO: Blender create Mesh node belt.001
+20:21:18 | INFO: Blender create Mesh node body
+20:21:18 | INFO: Blender create Mesh node boot_l
+20:21:18 | INFO: Blender create Mesh node boot_r
+20:21:18 | INFO: Blender create Mesh node buckle
+20:21:18 | INFO: Blender create Mesh node charge_caps
+20:21:18 | INFO: Blender create Mesh node charge_straps
+20:21:18 | INFO: Blender create Mesh node charges
+20:21:18 | INFO: Blender create Mesh node coat_l.001
+20:21:18 | INFO: Blender create Mesh node coat_r.001
+20:21:18 | INFO: Blender create Mesh node cock
+20:21:18 | INFO: Blender create Mesh node collar
+20:21:18 | INFO: Blender create Mesh node cuff_1
+20:21:18 | INFO: Blender create Mesh node cuff_-1
+20:21:18 | INFO: Blender create Mesh node dagger_grip
+20:21:18 | INFO: Blender create Mesh node dagger_guard
+20:21:18 | INFO: Blender create Mesh node dagger_straps
+20:21:18 | INFO: Blender create Mesh node fittings
+20:21:18 | INFO: Blender create Mesh node hair_back.001
+20:21:18 | INFO: Blender create Mesh node hair_locks
+20:21:18 | INFO: Blender create Mesh node hair_mass
+20:21:18 | INFO: Blender create Mesh node hand_l.001
+20:21:18 | INFO: Blender create Mesh node hand_r.001
+20:21:18 | INFO: Blender create Mesh node hat_band.001
+20:21:18 | INFO: Blender create Mesh node hat_brim.001
+20:21:18 | INFO: Blender create Mesh node hat_crown
+20:21:18 | INFO: Blender create Mesh node head
+20:21:18 | INFO: Blender create Mesh node jabot_0
+20:21:18 | INFO: Blender create Mesh node jabot_1
+20:21:18 | INFO: Blender create Mesh node jabot_2
+20:21:18 | INFO: Blender create Mesh node leg_hose
+20:21:18 | INFO: Blender create Mesh node pelerine
+20:21:18 | INFO: Blender create Mesh node ruffle_1_0
+20:21:18 | INFO: Blender create Mesh node ruffle_1_1
+20:21:18 | INFO: Blender create Mesh node ruffle_-1_0
+20:21:18 | INFO: Blender create Mesh node ruffle_-1_1
+20:21:18 | INFO: Blender create Mesh node sheath
+20:21:18 | INFO: Blender create Mesh node sheath_fittings
+20:21:18 | INFO: Blender create Mesh node stock
+20:21:18 | INFO: glTF import finished in 0.12s
+RUHE-DREIECKE DES MODELLS (nicht gezaehlt) {'arm_l': 64, 'koerper': 64}
+ruhe_rechts_dc35ba 0 / 180
+ruhe_rechts_dc35ba 60 / 180
+ruhe_rechts_dc35ba 120 / 180
+DURCHSTICH ruhe ticks=180 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.045 (88.2s)
+ERGEBNIS frei
+DURCHDRINGUNG ruhe ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 150, 'coat_r': 122}
+DURCHDRINGUNG ruhe bilder=180 treffer=0 (125.1s) GRUEN
+wind_leicht_rechts_dc35ba 0 / 240
+wind_leicht_rechts_dc35ba 60 / 240
+wind_leicht_rechts_dc35ba 120 / 240
+wind_leicht_rechts_dc35ba 180 / 240
+DURCHSTICH wind_leicht ticks=240 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.130 (117.2s)
+ERGEBNIS frei
+DURCHDRINGUNG wind_leicht ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 150, 'coat_r': 122}
+DURCHDRINGUNG wind_leicht bilder=240 treffer=0 (181.4s) GRUEN
+wind_mittel_rechts_dc35ba 0 / 240
+wind_mittel_rechts_dc35ba 60 / 240
+wind_mittel_rechts_dc35ba 120 / 240
+wind_mittel_rechts_dc35ba 180 / 240
+DURCHSTICH wind_mittel ticks=240 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.186 (136.4s)
+ERGEBNIS frei
+DURCHDRINGUNG wind_mittel ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 150, 'coat_r': 122}
+DURCHDRINGUNG wind_mittel bilder=240 treffer=0 (283.3s) GRUEN
+wind_stark_rechts_dc35ba 0 / 240
+wind_stark_rechts_dc35ba 60 / 240
+wind_stark_rechts_dc35ba 120 / 240
+wind_stark_rechts_dc35ba 180 / 240
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+DURCHSTICH wind_stark ticks=240 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.253 (113.2s)
+ERGEBNIS frei
+DURCHDRINGUNG wind_stark ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 150, 'coat_r': 122}
+DURCHDRINGUNG wind_stark bilder=240 treffer=0 (164.1s) GRUEN

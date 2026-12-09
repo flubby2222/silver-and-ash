@@ -1,0 +1,122 @@
+17:16:15 | INFO: Data are loaded, start creating Blender stuff
+17:16:15 | INFO: Blender create Mesh node arm_l
+17:16:15 | INFO: Blender create Mesh node arm_r
+17:16:15 | INFO: Blender create Mesh node bandolier
+17:16:15 | INFO: Blender create Mesh node barrel
+17:16:15 | INFO: Blender create Mesh node belt.001
+17:16:15 | INFO: Blender create Mesh node body
+17:16:15 | INFO: Blender create Mesh node boot_l
+17:16:15 | INFO: Blender create Mesh node boot_r
+17:16:15 | INFO: Blender create Mesh node buckle
+17:16:15 | INFO: Blender create Mesh node charge_caps
+17:16:15 | INFO: Blender create Mesh node charge_straps
+17:16:15 | INFO: Blender create Mesh node charges
+17:16:15 | INFO: Blender create Mesh node coat_l.001
+17:16:15 | INFO: Blender create Mesh node coat_r.001
+17:16:15 | INFO: Blender create Mesh node cock
+17:16:15 | INFO: Blender create Mesh node collar
+17:16:15 | INFO: Blender create Mesh node cuff_1
+17:16:15 | INFO: Blender create Mesh node cuff_-1
+17:16:15 | INFO: Blender create Mesh node dagger_grip
+17:16:15 | INFO: Blender create Mesh node dagger_guard
+17:16:15 | INFO: Blender create Mesh node dagger_straps
+17:16:15 | INFO: Blender create Mesh node fittings
+17:16:15 | INFO: Blender create Mesh node hair_back.001
+17:16:15 | INFO: Blender create Mesh node hair_locks
+17:16:15 | INFO: Blender create Mesh node hair_mass
+17:16:15 | INFO: Blender create Mesh node hand_l.001
+17:16:15 | INFO: Blender create Mesh node hand_r.001
+17:16:15 | INFO: Blender create Mesh node hat_band.001
+17:16:15 | INFO: Blender create Mesh node hat_brim.001
+17:16:15 | INFO: Blender create Mesh node hat_crown
+17:16:15 | INFO: Blender create Mesh node head
+17:16:15 | INFO: Blender create Mesh node jabot_0
+17:16:15 | INFO: Blender create Mesh node jabot_1
+17:16:15 | INFO: Blender create Mesh node jabot_2
+17:16:16 | INFO: Blender create Mesh node leg_hose
+17:16:16 | INFO: Blender create Mesh node pelerine
+17:16:16 | INFO: Blender create Mesh node ruffle_1_0
+17:16:16 | INFO: Blender create Mesh node ruffle_1_1
+17:16:16 | INFO: Blender create Mesh node ruffle_-1_0
+17:16:16 | INFO: Blender create Mesh node ruffle_-1_1
+17:16:16 | INFO: Blender create Mesh node sheath
+17:16:16 | INFO: Blender create Mesh node sheath_fittings
+17:16:16 | INFO: Blender create Mesh node stock
+17:16:16 | INFO: glTF import finished in 0.09s
+RUHE-DREIECKE DES MODELLS (nicht gezaehlt) {'arm_l': 64, 'koerper': 64}
+ruhe_rechts_877bf9 0 / 180
+ruhe_rechts_877bf9 60 / 180
+ruhe_rechts_877bf9 120 / 180
+DURCHSTICH ruhe ticks=180 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.054 (54.2s)
+ERGEBNIS frei
+DURCHDRINGUNG ruhe ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG ruhe bilder=180 treffer=0 (93.2s) GRUEN
+wind_leicht_rechts_877bf9 0 / 240
+wind_leicht_rechts_877bf9 60 / 240
+wind_leicht_rechts_877bf9 120 / 240
+wind_leicht_rechts_877bf9 180 / 240
+DURCHSTICH wind_leicht ticks=240 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.130 (104.2s)
+ERGEBNIS frei
+DURCHDRINGUNG wind_leicht ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG wind_leicht bilder=240 treffer=0 (130.0s) GRUEN
+wind_mittel_rechts_877bf9 0 / 240
+wind_mittel_rechts_877bf9 60 / 240
+wind_mittel_rechts_877bf9 120 / 240
+wind_mittel_rechts_877bf9 180 / 240
+DURCHSTICH wind_mittel ticks=240 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.186 (123.5s)
+ERGEBNIS frei
+DURCHDRINGUNG wind_mittel ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG wind_mittel bilder=240 treffer=0 (125.8s) GRUEN
+wind_stark_rechts_877bf9 0 / 240
+wind_stark_rechts_877bf9 60 / 240
+wind_stark_rechts_877bf9 120 / 240
+wind_stark_rechts_877bf9 180 / 240
+DURCHSTICH wind_stark ticks=240 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.253 (104.2s)
+ERGEBNIS frei
+DURCHDRINGUNG wind_stark ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG wind_stark bilder=240 treffer=0 (113.5s) GRUEN
+boeig_rechts_877bf9 0 / 360
+boeig_rechts_877bf9 60 / 360
+boeig_rechts_877bf9 120 / 360
+boeig_rechts_877bf9 180 / 360
+boeig_rechts_877bf9 240 / 360
+boeig_rechts_877bf9 300 / 360
+DURCHSTICH boeig ticks=360 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.210 (154.3s)
+ERGEBNIS frei
+DURCHDRINGUNG boeig ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG boeig bilder=360 treffer=0 (316.3s) GRUEN
+lauf_rechts_877bf9 0 / 264
+lauf_rechts_877bf9 60 / 264
+lauf_rechts_877bf9 120 / 264
+lauf_rechts_877bf9 180 / 264
+lauf_rechts_877bf9 240 / 264
+DURCHSTICH lauf ticks=264 mit_durchstich=17 paare_max=72 paare_summe=746 je_gruppe={'bein_l': 737, 'bein_r': 0, 'koerper': 0, 'arm_l': 9} versatz_max=0.352 (124.2s)
+ERGEBNIS durchdringt
+DURCHDRINGUNG lauf ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG lauf teil=coat_l gegen=leg_hose art=INNEN bilder_mit_treffer=16 dreiecke_summe=66 erstes_bild=42 ort=[-0.159, 0.722, 0.23] tiefe_mm=45.4
+DURCHDRINGUNG lauf teil=coat_l gegen=leg_hose art=UEBERLAPP bilder_mit_treffer=16 dreiecke_summe=36 erstes_bild=42 ort=[-0.104, 0.722, 0.22] tiefe_mm=0.0
+DURCHDRINGUNG lauf teil=coat_l gegen=leg_hose art=ABSTAND bilder_mit_treffer=11 dreiecke_summe=28 erstes_bild=34 ort=[-0.196, 0.81, 0.036] tiefe_mm=0.0
+DURCHDRINGUNG lauf teil=coat_r gegen=leg_hose art=INNEN bilder_mit_treffer=3 dreiecke_summe=11 erstes_bild=49 ort=[0.035, 0.596, -0.026] tiefe_mm=59.6
+DURCHDRINGUNG lauf teil=coat_l gegen=boot_l art=UEBERLAPP bilder_mit_treffer=3 dreiecke_summe=5 erstes_bild=46 ort=[-0.146, 0.744, 0.284] tiefe_mm=0.0
+DURCHDRINGUNG lauf teil=coat_l gegen=cuff_-1 art=UEBERLAPP bilder_mit_treffer=1 dreiecke_summe=2 erstes_bild=87 ort=[-0.194, 0.878, -0.004] tiefe_mm=0.0
+DURCHDRINGUNG lauf teil=coat_l gegen=ruffle_-1_1 art=UEBERLAPP bilder_mit_treffer=1 dreiecke_summe=2 erstes_bild=87 ort=[-0.197, 0.846, 0.035] tiefe_mm=0.0
+DURCHDRINGUNG lauf teil=coat_l gegen=boot_l art=INNEN bilder_mit_treffer=1 dreiecke_summe=1 erstes_bild=47 ort=[-0.136, 0.737, 0.29] tiefe_mm=1.6
+DURCHDRINGUNG lauf bilder=264 mit_treffer=28 (170.4s) ROT
+drehung_rechts_877bf9 0 / 264
+drehung_rechts_877bf9 60 / 264
+drehung_rechts_877bf9 120 / 264
+drehung_rechts_877bf9 180 / 264
+drehung_rechts_877bf9 240 / 264
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+DURCHSTICH drehung ticks=264 mit_durchstich=8 paare_max=74 paare_summe=437 je_gruppe={'bein_l': 286, 'bein_r': 0, 'koerper': 0, 'arm_l': 151} versatz_max=0.460 (117.3s)
+ERGEBNIS durchdringt
+DURCHDRINGUNG drehung ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG drehung teil=coat_l gegen=leg_hose art=UEBERLAPP bilder_mit_treffer=8 dreiecke_summe=37 erstes_bild=35 ort=[-0.189, 0.789, 0.032] tiefe_mm=0.0
+DURCHDRINGUNG drehung teil=coat_l gegen=leg_hose art=INNEN bilder_mit_treffer=8 dreiecke_summe=37 erstes_bild=35 ort=[-0.17, 0.8, 0.032] tiefe_mm=26.1
+DURCHDRINGUNG drehung teil=coat_l gegen=ruffle_-1_1 art=UEBERLAPP bilder_mit_treffer=8 dreiecke_summe=23 erstes_bild=35 ort=[-0.196, 0.863, 0.021] tiefe_mm=0.0
+DURCHDRINGUNG drehung teil=coat_l gegen=ruffle_-1_0 art=UEBERLAPP bilder_mit_treffer=3 dreiecke_summe=6 erstes_bild=35 ort=[-0.196, 0.863, 0.021] tiefe_mm=0.0
+DURCHDRINGUNG drehung teil=coat_l gegen=ruffle_-1_1 art=INNEN bilder_mit_treffer=1 dreiecke_summe=2 erstes_bild=35 ort=[-0.211, 0.857, 0.005] tiefe_mm=1.3
+DURCHDRINGUNG drehung teil=coat_l gegen=ruffle_-1_1 art=ABSTAND bilder_mit_treffer=1 dreiecke_summe=2 erstes_bild=36 ort=[-0.206, 0.881, 0.016] tiefe_mm=0.0
+DURCHDRINGUNG drehung teil=coat_l gegen=leg_hose art=ABSTAND bilder_mit_treffer=1 dreiecke_summe=1 erstes_bild=35 ort=[-0.171, 0.807, 0.079] tiefe_mm=0.0
+DURCHDRINGUNG drehung teil=coat_l gegen=hand_l art=UEBERLAPP bilder_mit_treffer=1 dreiecke_summe=1 erstes_bild=42 ort=[-0.192, 0.817, 0.037] tiefe_mm=0.0
+DURCHDRINGUNG drehung bilder=264 mit_treffer=8 (178.3s) ROT
