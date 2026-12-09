@@ -20,6 +20,9 @@ public class LootReportTests
         },
     };
 
+    private static int SilverIn(GeneratedLevel level, RoomKind kind) =>
+        level.Chests!.Where(chest => level.Rooms[chest.Room].Kind == kind).Sum(chest => chest.Silver);
+
     private static LootRun Hand(int seed, int weapons, int silver) =>
         new(seed, LootReport.Sources.ToDictionary(source => source, source => source == LootReport.Enemies ? new LootTotals(weapons, 0, silver, 0, 0, 0) : LootTotals.None), [], 0, 0);
 
@@ -83,6 +86,11 @@ public class LootReportTests
             Assert.Equal(level.Chests!.Sum(chest => chest.Silver), chestSilver);
             Assert.Equal(level.Chests!.Count(chest => chest.HasBloodVial), new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Vials));
             Assert.Equal(1, run.Total.Weapons + run.Total.Items);
+
+            // Each chest counts for the kind of room it stands in.
+            Assert.Equal(SilverIn(level, RoomKind.Combat), run.BySource[LootReport.CombatChests].Silver);
+            Assert.Equal(SilverIn(level, RoomKind.Treasure), run.BySource[LootReport.TreasureChests].Silver);
+            Assert.Equal(SilverIn(level, RoomKind.Secret), run.BySource[LootReport.SecretChests].Silver);
         }
     }
 
