@@ -153,13 +153,7 @@ public static class LootReport
     // The player stands, at rest, on the floor cell nearest to the middle of the room.
     private static void Enter(GameWorld world, RoomState room)
     {
-        var middleX = room.Cells.Average(cell => cell.X);
-        var middleZ = room.Cells.Average(cell => cell.Z);
-        var (x, z) = room.Cells
-            .OrderBy(cell => ((cell.X - middleX) * (cell.X - middleX)) + ((cell.Z - middleZ) * (cell.Z - middleZ)))
-            .ThenBy(cell => cell.Z)
-            .ThenBy(cell => cell.X)
-            .First();
+        var (x, z) = PlacementMath.MiddleCell(room.Cells);
         world.Player.PlaceAt(world.Level.CellCenter(x, z));
     }
 
