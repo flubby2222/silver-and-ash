@@ -41,6 +41,28 @@ public class SleeveNearPlaneTests
     }
 
     [Fact]
+    public void No_part_of_the_axes_sleeve_comes_nearer_than_the_near_plane_within_the_picture()
+    {
+        // Issue #1097: the axe's sleeve turns with the axe's bend and rest turn (WeaponPose.MeleeSleeve), so it stands
+        // elsewhere than the club's on the same file.
+        var pivot = ForearmPivot("club_hand.glb");
+        foreach (var swing in Fractions(100).Select(WeaponPose.SwingCurve).Concat(Fractions(20)))
+        {
+            foreach (var windUp in Fractions(4))
+            {
+                foreach (var tremble in Trembles)
+                {
+                    AssertBeyondTheNearPlane(
+                        "club_hand.glb",
+                        WeaponPose.MeleeSleeve(WeaponKind.HuntersAxe, swing, windUp, tremble),
+                        WeaponPose.MeleeForearm(WeaponKind.HuntersAxe, swing, windUp, tremble, pivot),
+                        $"axe, swing {swing}, wind-up {windUp}, tremble {tremble}");
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void No_part_of_the_pistol_sleeve_comes_nearer_than_the_near_plane_within_the_picture()
     {
         // The reload in steps of 1 %: the hammer click near its end pushes the hand back towards the eyes.
