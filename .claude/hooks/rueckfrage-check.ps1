@@ -1,8 +1,10 @@
 # Stop hook: the lead must open an AskUserQuestion window whenever it asks the human to do something.
 # Trigger: the last assistant text of the turn has a powershell code block or a signal word,
 # and the same turn has no AskUserQuestion call. Then the stop is blocked (exit code 2).
-# A turn is everything since the last real user message (not a tool result, not a system note).
-# Own errors never block: warning on stderr, exit 0.
+# A turn is everything since the last line that started work for the main session: a message of the
+# human, a task notification or a report of another session (Stop fires after each of these turns).
+# Tool results, side-chain lines, meta notes without origin and continuation summaries start no turn.
+# Own errors never block: warning on stderr and exit 1 (non-blocking error, shown to the human).
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads scripts without BOM as ANSI.
 
 # Signal words (compared case-insensitively). Umlauts are built from code points to stay ASCII.
@@ -19,7 +21,7 @@ $questionTool = 'AskUserQuestion'
 
 # The transcript is read from the end in growing chunks; logs can be hundreds of MB.
 $firstChunkBytes = 2MB
-$maxChunkBytes = 64MB
+$maxChunkBytes = 64MB   # reading steps: 2, 8, 32, 64 MB
 
 function Get-TailLines([string]$path, [long]$bytes) {
     $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
@@ -43,19 +45,15 @@ function Get-TailLines([string]$path, [long]$bytes) {
     finally { $stream.Dispose() }
 }
 
-# True for a line that opens a turn: a real message of the human.
-function Test-HumanMessage([string]$line) {
+# True for a line that opens a turn (see the header).
+function Test-TurnStart([string]$line) {
     if ($line -notmatch '"type":"user"') { return $false }
     if ($line -match '"type":"tool_result"') { return $false }
-    if ($line -match '"isMeta":true') { return $false }
-    if ($line -match '"isSidechain":true') { return $false }
     $entry = $line | ConvertFrom-Json
-    if ($entry.isMeta -or $entry.isSidechain) { return $false }
-    if ($entry.origin -and $entry.origin.kind -ne 'human') { return $false }
-    $content = $entry.message.content
-    if ($content -is [string]) { return $true }
-    foreach ($part in @($content)) { if ($part.type -eq 'text') { return $true } }
-    return $false
+    if ($entry.isSidechain) { return $false }
+    if ($entry.isCompactSummary) { return $false }
+    if ($entry.isMeta -and -not $entry.origin) { return $false }
+    return $true
 }
 
 function Get-AssistantText([string]$line) {
@@ -65,6 +63,29 @@ function Get-AssistantText([string]$line) {
         if ($part.type -eq 'text') { $parts += [string]$part.text }
     }
     return ($parts -join "`n")
+}
+
+# Returns the trigger found in a text, or $null.
+function Get-Trigger([string]$text) {
+    if ($text -match $codeBlockPattern) { return 'powershell code block' }
+    foreach ($word in $signalWords) {
+        if ($text.IndexOf($word, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return "signal word '$word'" }
+    }
+    return $null
+}
+
+# The lines of the current turn, read from the end of the transcript in growing chunks.
+function Get-TurnLines([string]$path) {
+    $chunk = $firstChunkBytes
+    while ($true) {
+        $tail = Get-TailLines $path $chunk
+        $lines = $tail.Lines
+        for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+            if (Test-TurnStart $lines[$i]) { return @($lines[$i..($lines.Count - 1)]) }
+        }
+        if ($tail.Complete -or $chunk -ge $maxChunkBytes) { return @($lines) }
+        $chunk = [Math]::Min($chunk * 4, $maxChunkBytes)
+    }
 }
 
 try {
@@ -77,45 +98,32 @@ try {
     if ($data.agent_id) { exit 0 }
 
     $path = [string]$data.transcript_path
-    if (-not $path -or -not (Test-Path -LiteralPath $path)) { throw "transcript not found: '$path'" }
-
-    $chunk = $firstChunkBytes
+    $lastText = [string]$data.last_assistant_message
     $turn = $null
-    while ($true) {
-        $tail = Get-TailLines $path $chunk
-        $lines = $tail.Lines
-        $startIndex = -1
-        for ($i = $lines.Count - 1; $i -ge 0; $i--) {
-            if (Test-HumanMessage $lines[$i]) { $startIndex = $i; break }
+    if (-not $lastText) {
+        # No last message in the input: take the last text block of the turn from the transcript.
+        if (-not $path -or -not (Test-Path -LiteralPath $path)) { throw "transcript not found: '$path'" }
+        $turn = Get-TurnLines $path
+        for ($i = $turn.Count - 1; $i -ge 0 -and -not $lastText; $i--) {
+            $line = $turn[$i]
+            if ($line -notmatch '"type":"assistant"' -or $line -match '"isSidechain":true') { continue }
+            if ($line -match '"type":"text"') { $lastText = Get-AssistantText $line }
         }
-        if ($startIndex -ge 0) { $turn = @($lines[$startIndex..($lines.Count - 1)]); break }
-        if ($tail.Complete -or $chunk -ge $maxChunkBytes) { $turn = @($lines); break }
-        $chunk = $chunk * 4
     }
+    if (-not $lastText) { exit 0 }
 
-    # Last assistant line that carries a text block.
-    $lastText = $null
-    $hasQuestion = $false
-    for ($i = $turn.Count - 1; $i -ge 0; $i--) {
-        $line = $turn[$i]
-        if ($line -notmatch '"type":"assistant"' -or $line -match '"isSidechain":true') { continue }
-        if ($line.Contains("`"name`":`"$questionTool`"")) { $hasQuestion = $true }
-        if ($null -eq $lastText -and $line -match '"type":"text"') {
-            $text = Get-AssistantText $line
-            if ($text) { $lastText = $text }
-        }
-    }
-    if ($null -eq $lastText) { exit 0 }
-
-    $trigger = $null
-    if ($lastText -match $codeBlockPattern) { $trigger = 'powershell code block' }
-    else {
-        foreach ($word in $signalWords) {
-            if ($lastText.IndexOf($word, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $trigger = "signal word '$word'"; break }
-        }
-    }
+    $trigger = Get-Trigger $lastText
     if (-not $trigger) { exit 0 }
-    if ($hasQuestion) { exit 0 }
+
+    # Only now the question is looked for: a call in the turn lets the stop pass.
+    if ($null -eq $turn) {
+        if (-not $path -or -not (Test-Path -LiteralPath $path)) { throw "transcript not found: '$path'" }
+        $turn = Get-TurnLines $path
+    }
+    foreach ($line in $turn) {
+        if ($line -notmatch '"type":"assistant"' -or $line -match '"isSidechain":true') { continue }
+        if ($line.Contains("`"name`":`"$questionTool`"")) { exit 0 }
+    }
 
     $ue = [string][char]0xFC
     $oe = [string][char]0xF6
@@ -123,6 +131,7 @@ try {
     exit 2
 }
 catch {
+    # Exit 1 is a non-blocking error: the stop goes through, but Claude Code shows stderr (exit 0 would hide it).
     [Console]::Error.WriteLine("rueckfrage-check: warning, not checked: $($_.Exception.Message) at $($_.ScriptStackTrace -replace "`r?`n", " | ")")
-    exit 0
+    exit 1
 }
