@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
@@ -22,6 +23,7 @@ public class SleeveNearPlaneTests
     {
         // The swing as WeaponView passes it on: SwingCurve in steps of 1 %, with its overshoot past 1 and its dip below 0.
         var pivot = ForearmPivot(file);
+        var kind = file.StartsWith("club", StringComparison.Ordinal) ? WeaponKind.Club : WeaponKind.SilverBlade;
         foreach (var swing in Fractions(100).Select(WeaponPose.SwingCurve).Concat(Fractions(20)))
         {
             foreach (var windUp in Fractions(4))
@@ -30,8 +32,8 @@ public class SleeveNearPlaneTests
                 {
                     AssertBeyondTheNearPlane(
                         file,
-                        WeaponPose.Blade(swing, windUp, tremble),
-                        WeaponPose.BladeForearm(swing, windUp, tremble, pivot),
+                        WeaponPose.MeleeGrip(kind, swing, windUp, tremble),
+                        WeaponPose.MeleeForearm(kind, swing, windUp, tremble, pivot),
                         $"swing {swing}, wind-up {windUp}, tremble {tremble}");
                 }
             }
