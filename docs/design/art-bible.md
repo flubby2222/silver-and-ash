@@ -155,6 +155,44 @@ Regel aus der Pflockarmbrust (Issue #793, Abnahme der Probe „A Eisenwinde“ a
 - **Zwei Haltungen statt einer Verformung:** gespannt und entspannt sind zwei Dateien mit denselben Knoten; das Spiel tauscht sie, statt ein Netz zu biegen. Bewegliche Teile (Kurbel, Pflock) sind eigene Knoten.
 - Maßstab, Griff und Haltung sind vorläufig, bis der Mensch im Spieltest urteilt.
 
+## Waffen in der Ich-Sicht: Richtlinien für die Platzierung
+
+Regeln aus den sieben Runden der Hunting Axe (Issue #986, Urteile in [`abnahmen.md`](abnahmen.md)); die Grenzen liegen so, dass jede vom Menschen abgelehnte Stufe an der Regel scheitert, die er genannt hat, und die angenommene Stufe G1 besteht. Der Check ist `python tools/waffenhaltung_pruefen.py` (Issue #1067): Er misst am Foto, in der Mitte des Bildes liegt das Fadenkreuz (427, 240) im Bild von 854 × 480. Die Szenen `rest-*` liefern die Fotos ([`foto-skript.md`](../foto-skript.md)), die Waffe wird als Unterschied zum Foto `rest-world` (ohne Hände) und zu einem Foto mit anderer Waffe in derselben Hand herausgelöst.
+
+| Nr. | Regel | Messgröße | Grenze | Herkunft (Stufe, Urteil sinngemäß) |
+|---|---|---|---|---|
+| 1 | Die Waffe ist nicht zum Fadenkreuz geneigt. | Abstand des nächsten Waffenpixels zur Bildmitte | mindestens 12 px | Runde 2, Stufe A (0,7 px): Axt zeigt zum Fadenkreuz. G1: 84,8 px. Dieselbe Grenze wie `AxeRestPoseTests` |
+| 2 | Die Waffe wird wie in der Faust gehalten, der Stiel steht aufrecht. | Oberkante der Waffe im Bild (y von oben) | höchstens y = 80 | Runde 3, Stufe C3 (y = 114): „90 Grad nach oben anwinkeln“. Ab D1 reicht der Kopf bis y = 0 |
+| 3 | Die Waffe sitzt weit genug vorn: Sie ist nicht von der oberen Bildkante abgeschnitten. | Breite der Waffe in der obersten Pixelzeile | höchstens 120 px | Runde 4, D2 (412 px) und D1 (193 px): „muss weiter nach vorne“; E1 (351 px) nicht gewählt. E2: 28 px, G1: 35 px. Dieselbe Grenze wie in `AxeRestPoseTests` (Überstand oben unter 120 px) |
+| 4 | Die Bildmitte bleibt frei. | Abstand des nächsten Waffenpixels zur Mittelspalte (x = 427) | mindestens 50 px | Runde 5, E2 (0,5 px): „ragt zu weit in die Mitte“. G1: 61,5 px. Dieselbe Grenze wie in `AxeRestPoseTests` |
+| 5 | Der Stiel läuft in Linie mit der Hand. | Neigung der Achse vom untersten zum obersten Waffenende gegen die Senkrechte, positiv = Spitze nach rechts | −15 bis 0 Grad | Runde 6, F1 (+7,0): „nicht in line mit wo die Hand wäre“; Runde 7, G1 (−6,5) angenommen, G2 (−19,4) nicht gewählt |
+| 6 | Die Waffe ragt nicht in Wände. | Reichweite des Modells vor dem Auge in Metern | höchstens 0,299 m | nur als Core-Test (`FirstPersonReachTests`, G1: 0,2987 m), im Bild nicht messbar |
+
+Was die Regeln nicht leisten:
+
+- **Regel 5 ist die dünnste:** Eine angenommene Stufe (G1) und zwei abgelehnte beiderseits legen nur das Band −15 bis 0 Grad fest, und die Hand ist noch kein Modell mit Gelenk (Issue #1064). Sobald es eine echte Handposition gibt, gehört die Regel auf „Abstand der Stielachse zur Hand“ umgestellt.
+- **Regel 2 und 5 gelten für Waffen, die aufrecht in der Faust stehen** (Axt; mit Einschränkung Keule und Klinge). Pistole, Gewehr, Donnerbüchse, Armbrust und Messer liegen waagerecht; der Check meldet sie trotzdem, der Mensch entscheidet, ob die Regel für sie gilt.
+- **Wirkung auf das Urteil:** Dass F1 die Regel 4 reißt (15,5 px), obwohl der Mensch den Abstand dort „besser“ nannte, ist kein Widerspruch: Besser als E2, aber nicht angenommen, angenommen wurde erst G1 mit 61,5 px.
+- **Abweichung von den Core-Tests:** Die Tests messen die Projektion der Dreiecke ohne Hand und Ärmel (Abstand 84,7 px, Mittelspalte 61,4 px, Überstand 118 px nur an der Spitze), der Check misst die gerenderten Pixel, also auch den Griff. Die Messwerte für G1 (84,8 und 61,5 px) liegen deshalb um etwa 0,1 px daneben (Pixelmitte statt Ecke); die Oberkante zählt hier als Breite in der obersten Zeile (35 px) statt als Überstand der Spitze (118 px), die Grenzen sind gleich.
+- **Stufe R1** (30 Grad, Kopf links) ist als Gegenprobe nur ungefähr nachgestellt (Drehung −30 Grad), die Konstanten der ersten Runde sind nicht mehr bekannt; der Mensch hat dort die Richtung bemängelt, was keine der Regeln misst.
+
+Gegenprobe der Axt-Stufen (Messwerte der Regeln 1 bis 5; fett = Regel verletzt):
+
+| Stufe | 1 Fadenkreuz | 2 Oberkante y | 3 Oberkante Breite | 4 Mittelspalte | 5 Achse | Urteil des Menschen |
+|---|---|---|---|---|---|---|
+| A | **0,7** | **123** | 0 | **0,5** | −9,0 | geneigt zum Fadenkreuz (Regel 1) |
+| C3 | 47,8 | **114** | 0 | **33,5** | −11,4 | 90 Grad nach oben (Regel 2) |
+| D1 | 25,5 | 0 | **193** | **0,5** | **+19,1** | keine von beiden |
+| D2 | 42,1 | 0 | **412** | **0,5** | **+12,8** | weiter nach vorn (Regel 3) |
+| E1 | 28,5 | 0 | **351** | **0,5** | −10,7 | nicht gewählt |
+| E2 | 21,5 | 0 | 28 | **0,5** | **+11,5** | ragt in die Mitte (Regel 4) |
+| F1 | 55,8 | 0 | 30 | **15,5** | **+7,0** | Griff nicht in Linie (Regel 5) |
+| F2 | 97,3 | 0 | 36 | 66,5 | **+7,5** | nicht gewählt |
+| G2 | 111,7 | 0 | 38 | 100,5 | **−19,4** | nicht gewählt |
+| G1 | 84,8 | 0 | 35 | 61,5 | −6,5 | angenommen |
+
+Beim Abgleich hängen mehrere Stufen an mehr als einer Regel (A an 1, 2 und 4 zugleich); jede genannte Regel greift an der Stufe, die der Mensch dazu geäußert hat. Neue Waffen messen sich mit dem Check, bevor ein Probestück zum Menschen geht; ein Wert außerhalb der Grenze ist ein Grund zur Rückfrage, kein Beweis eines Fehlers.
+
 ## Was ein Probestück zeigen muss
 
 Alle Bilder entstehen in Blender, mit dem Skript des Probestücks, ohne Fenster:

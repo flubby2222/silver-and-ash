@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Prüft die Platzierung einer Waffe in der Ich-Sicht an Spielfotos (Regeln: docs/design/art-bible.md,
+Abschnitt "Waffen in der Ich-Sicht: Richtlinien für die Platzierung", Issue #1067).
+
+Nur Standardbibliothek (PNG lesen über tools/png_schlank.py). Gemessen wird am Bild, nicht an der
+Projektion wie in den Core-Tests (AxeRestPoseTests, FirstPersonReachTests); Abweichungen stehen im
+Art-Bible-Abschnitt.
+
+Fotos entstehen mit den Szenen rest-* (Core/Photos/WeaponRestScenes.cs):
+    dotnet run --project src/SilverAndAsh.Game -- --photo rest-axe --out <neuer leerer Ordner>
+
+Die Waffe wird aus dem Bild herausgeschnitten: Pixel, die sich weder vom Foto der Szene rest-world
+(nur Welt, keine Hände) noch vom Referenzfoto (andere Waffe in derselben Hand, Ärmel und andere Hand
+sind darin gleich) unterscheiden, gehören nicht zur Waffe.
+
+Einzelnes Foto:
+    python tools/waffenhaltung_pruefen.py --welt A/rest-world.png --foto B/rest-axe.png --referenz C/rest-club.png
+Alle neun Waffen aus einem Ordner mit den Fotos der rest-*-Szenen:
+    python tools/waffenhaltung_pruefen.py --ordner D
+
+Ausgabe je Regel: Messwert, Grenze, bestanden oder verletzt. Exit-Code 1 bei jeder Verletzung,
+2 bei falscher Bedienung.
+"""
+import argparse
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import png_schlank  # noqa: E402
+
+TOLERANZ = 6  # größter Kanalunterschied, bis zu dem zwei Pixel als gleich gelten
+
+# Szene -> (Name, Hand, Referenzszene). Linke Hand = Nahkampfwaffe, rechte Hand = Fernkampfwaffe.
+# Referenz = Foto, in dem dieselbe Hand eine andere Waffe hält.
+ALLE = [
+    ("SilverBlade", "rest-blade-pistol", "rest-club"),
+    ("Club", "rest-club", "rest-blade-pistol"),
+    ("HuntersAxe", "rest-axe", "rest-club"),
+    ("Whip", "rest-whip", "rest-club"),
+    ("Pistol", "rest-blade-pistol", "rest-rifle"),
+    ("Rifle", "rest-rifle", "rest-blade-pistol"),
+    ("Blunderbuss", "rest-blunderbuss", "rest-blade-pistol"),
+    ("StakeCrossbow", "rest-crossbow", "rest-blade-pistol"),
+    ("ThrowingKnives", "rest-knives", "rest-blade-pistol"),
+]
+
+
+def lade(pfad):
+    """Liest ein PNG als (Breite, Höhe, flache Liste von (r, g, b))."""
+    with open(pfad, "rb") as f:
+        b, h, ft, roh, pal = png_schlank.lesen(f.read())
+    px = png_schlank.als_rgba(b, h, ft, roh, pal)
+    return b, h, [(p[0], p[1], p[2]) for p in px]
+
+
+def gleich(a, b):
+    return abs(a[0] - b[0]) <= TOLERANZ and abs(a[1] - b[1]) <= TOLERANZ and abs(a[2] - b[2]) <= TOLERANZ
+
+
+def waffenpixel(welt, foto, referenz):
+    """Indizes der Pixel, die weder der Welt noch dem Referenzfoto gleichen."""
+    return [i for i, p in enumerate(foto) if not gleich(p, welt[i]) and not gleich(p, referenz[i])]
+
+
+def messen(breite, hoehe, pixel):
+    """Rohmesswerte der Waffenpixel. Das Fadenkreuz liegt in der Bildmitte."""
+    if not pixel:
+        return None
+    mx, my = breite / 2, hoehe / 2
+    xs = [i % breite for i in pixel]
+    ys = [i // breite for i in pixel]
+    abstand = min(math.hypot(x + 0.5 - mx, y + 0.5 - my) for x, y in zip(xs, ys))
+    spalte = min(abs(x + 0.5 - mx) for x in xs)
+    oben = min(ys)
+    unten = max(ys)
+    oberkante = sum(1 for y in ys if y == 0)  # Breite, mit der die Waffe am oberen Bildrand abgeschnitten ist
+    unterste = [(x, y) for x, y in zip(xs, ys) if y >= unten - 9]
+    oberste = [(x, y) for x, y in zip(xs, ys) if y <= oben + 9]
+    bx = sum(p[0] for p in unterste) / len(unterste)
+    by = sum(p[1] for p in unterste) / len(unterste)
+    tx = sum(p[0] for p in oberste) / len(oberste)
+    ty = sum(p[1] for p in oberste) / len(oberste)
+    # Achse vom unteren zum oberen Ende, Winkel zur Senkrechten; positiv = Spitze neigt sich nach rechts.
+    achse = math.degrees(math.atan2(tx - bx, by - ty))
+    return {"abstand": abstand, "spalte": spalte, "oben": oben, "oberkante": oberkante, "achse": achse,
+            "flaeche": 100.0 * len(pixel) / (breite * hoehe)}
+
+
+def regeln(m, g):
+    """Liste (Nummer, Name, Messwert-Text, Grenze-Text, bestanden)."""
+    return [
+        (1, "nicht zum Fadenkreuz geneigt", f"{m['abstand']:.1f} px Abstand zur Mitte",
+         f">= {g.min_fadenkreuz:g} px", m["abstand"] >= g.min_fadenkreuz),
+        (2, "wie in der Faust gehalten (Stiel aufrecht)", f"Oberkante bei y={m['oben']}",
+         f"y <= {g.max_oben:g}", m["oben"] <= g.max_oben),
+        (3, "weit genug vorn (Oberkante nicht abgeschnitten)", f"{m['oberkante']} px am oberen Bildrand",
+         f"<= {g.max_oberkante:g} px", m["oberkante"] <= g.max_oberkante),
+        (4, "Bildmitte frei", f"{m['spalte']:.1f} px Abstand zur Mittelspalte",
+         f">= {g.min_mitte:g} px", m["spalte"] >= g.min_mitte),
+        (5, "Stiel in Linie zur Hand", f"Achse {m['achse']:+.1f} Grad",
+         f"{g.achse_von:g} bis {g.achse_bis:g} Grad", g.achse_von <= m["achse"] <= g.achse_bis),
+    ]
+
+
+def pruefe(name, welt, foto, referenz, g):
+    b, h, w = lade(welt)
+    b2, h2, f = lade(foto)
+    b3, h3, r = lade(referenz)
+    if (b, h) != (b2, h2) or (b, h) != (b3, h3):
+        print(f"{name}: Bilder haben verschiedene Größen", file=sys.stderr)
+        return None
+    m = messen(b, h, waffenpixel(w, f, r))
+    if m is None:
+        print(f"{name}: keine Waffenpixel gefunden (gleiches Foto wie Welt oder Referenz?)", file=sys.stderr)
+        return None
+    return m
+
+
+def drucke(name, m, g):
+    verletzt = 0
+    print(f"{name} (Waffenfläche {m['flaeche']:.1f} % des Bildes)")
+    for nr, text, wert, grenze, ok in regeln(m, g):
+        if not ok:
+            verletzt += 1
+        print(f"  Regel {nr}  {text:50} {wert:38} Grenze {grenze:18} {'bestanden' if ok else 'VERLETZT'}")
+    print("  Regel 6  Waffe ragt nicht in Wände: nicht am Bild messbar (Core-Test FirstPersonReachTests)")
+    return verletzt
+
+
+def main(argv=None):
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    p =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--ordner", help="Ordner mit den Fotos aller rest-*-Szenen (flach, *.png)")
+    p.add_argument("--welt", help="Foto der Szene rest-world")
+    p.add_argument("--foto", help="Foto der Waffe")
+    p.add_argument("--referenz", help="Foto mit anderer Waffe in derselben Hand")
+    p.add_argument("--name", default="Waffe")
+    p.add_argument("--min-fadenkreuz", type=float, default=12.0, help="Regel 1: kleinster Abstand zur Mitte in px")
+    p.add_argument("--max-oben", type=float, default=80.0, help="Regel 2: größte y der Waffen-Oberkante in px")
+    p.add_argument("--max-oberkante", type=float, default=120.0, help="Regel 3: größte Breite am oberen Rand in px")
+    p.add_argument("--min-mitte", type=float, default=50.0, help="Regel 4: kleinster Abstand zur Mittelspalte in px")
+    p.add_argument("--achse-von", type=float, default=-15.0, help="Regel 5: kleinste Achsneigung in Grad")
+    p.add_argument("--achse-bis", type=float, default=0.0, help="Regel 5: größte Achsneigung in Grad")
+    g = p.parse_args(argv)
+
+    aufgaben = []
+    if g.ordner:
+        welt = os.path.join(g.ordner, "rest-world.png")
+        for name, szene, ref in ALLE:
+            aufgaben.append((name, welt, os.path.join(g.ordner, szene + ".png"), os.path.join(g.ordner, ref + ".png")))
+    elif g.welt and g.foto and g.referenz:
+        aufgaben.append((g.name, g.welt, g.foto, g.referenz))
+    else:
+        p.print_usage(sys.stderr)
+        print("Entweder --ordner oder alle drei von --welt, --foto, --referenz angeben.", file=sys.stderr)
+        return 2
+
+    verletzt = 0
+    for name, welt, foto, ref in aufgaben:
+        for pfad in (welt, foto, ref):
+            if not os.path.isfile(pfad):
+                print(f"Datei fehlt: {pfad}", file=sys.stderr)
+                return 2
+        m = pruefe(name, welt, foto, ref, g)
+        if m is None:
+            return 2
+        verletzt += drucke(name, m, g)
+    print(f"{verletzt} Verletzung(en)")
+    return 1 if verletzt else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -163,6 +163,7 @@ public class PhotoSceneTests
             "loot-prompt-worn", "loot-prompt-forged", "loot-prompt-royal", "loot-prompt-vampiric",
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-hud-long", "weapon-pictures-inventory",
             "texture-wall-d", "texture-floor-d", "texture-floor-e", "texture-ceiling-d", "texture-ceiling-e", "texture-ceiling-f",
+            "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());

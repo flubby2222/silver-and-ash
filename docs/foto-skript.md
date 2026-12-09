@@ -227,6 +227,7 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `rifle-reload-to-pistol` | Büchse gewählt (2) und geschossen, Nachladen (R), nach der Hälfte die Pistole (1): sie darf die Nachladehaltung nicht zeigen |
 | `rifle-rest-walk` | Gewehr gewählt und in Ruhe gehalten, 60 Ticks vorwärts gehen und dabei eine Vierteldrehung nach rechts: Wippen und Nachziehen der langen Waffe (#859) |
 | `blunderbuss-rest-walk` | dasselbe mit der Donnerbüchse (#859) |
+| `rest-world`, `rest-blade-pistol`, `rest-club`, `rest-axe`, `rest-whip`, `rest-rifle`, `rest-blunderbuss`, `rest-crossbow`, `rest-knives` | Messbilder für die Waffenhaltung (Issue #1067): dieselbe leere Halle nach 30 Ticks, `rest-world` ohne Hände und Waffen, die übrigen mit je einer Waffe in Ruhe (Nahkampf links, Fernkampf rechts; `rest-blade-pistol` mit den Standardwaffen). `python tools/waffenhaltung_pruefen.py --ordner <Ordner mit den neun Fotos>` misst daran die Regeln aus der Art-Bible |
 | `rifle-reload` | Gewehr geschossen und nachgeladen (R), vom Schlüssel bis zum vollen Magazin: Mündung senken, Kammer auf, vier Patronen, Kammer zu, spannen (#926) |
 | `blunderbuss-reload` | dasselbe mit der Donnerbüchse: Mündung heben, Ladestock mit zwei Stößen, Hahn spannen (#926) |
 | `rifle-shot` | ein Schuss mit dem Gewehr: Rückstoß (12 Ticks), Mündungsblitz, Rauch und Licht, dann wieder in Ruhe (#878) |
