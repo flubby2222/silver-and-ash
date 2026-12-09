@@ -143,7 +143,7 @@ internal sealed class DrawnHands
         }
 
         var sleeve = Load(files.Hand, WeaponPose.HandParts);
-        return new(weapon, Sleeve(sleeve, grip, WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+        return new(weapon, Sleeve(sleeve, WeaponPose.MeleeSleeve(hands.Melee, t, hands.WindUp, tremble) * models, WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
     }
 
     // A sleeve on the grip: the cuff rigidly, the forearm turned around its pivot towards the shoulder.
