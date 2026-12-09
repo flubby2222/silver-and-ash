@@ -27,8 +27,10 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// </summary>
 public class WorldTickTraceTests
 {
-    // Checksum of the trace as GameWorld.Tick wrote it before the split into phases (issue #486, main at bf060b80).
-    private const string HallChecksum = "437F1DB7A2368CEA721DC41B3AF75D5B5D4BB1F20D86494C7240F739D269FDF0";
+    // Checksum of the trace as GameWorld.Tick wrote it before the split into phases (issue #486, main at bf060b80) - new
+    // since issue #484: the world draws from a stream of its own (SeedStream.World), no longer from the seed itself, so
+    // bats, Gorm and the drops roll other numbers for the same seed.
+    private const string HallChecksum = "022B6B74AAE6A477B8BEE912D17E4DD506BB57099C4C9C90529DA118CAEB5EE5";
 
     private const int Seed = 495;
 

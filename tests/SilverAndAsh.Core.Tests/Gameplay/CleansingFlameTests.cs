@@ -173,7 +173,7 @@ public class CleansingFlameTests
         // Online co-op: the kill counts for the player who set the flame off, not for any player. The other one is not
         // in this world (it has one player for now) - so its flame finds no player to count for, and this one gets nothing.
         var world = new GameWorld(LevelParser.Parse(Corridor), balance: StillGhoul(WholeFlame));
-        var other = new Player(LevelParser.Parse("P")) { Id = world.Player.Id + 1 };
+        var other = new Player(LevelParser.Parse("P"), new Random(0)) { Id = world.Player.Id + 1 };
         var ghoul = world.Ghouls[0];
         world.ApplyStatus(ghoul, StatusKind.CleansingFlame, other);
         Assert.Equal(other.Id, ghoul.Status.Get(StatusKind.CleansingFlame)?.SourcePlayerId);

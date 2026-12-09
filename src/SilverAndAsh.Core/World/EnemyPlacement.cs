@@ -24,9 +24,19 @@ public static class EnemyPlacement
     public static GeneratedLevel Populate(GeneratedLevel generated, DifficultyBalance difficulty)
     {
         ArgumentNullException.ThrowIfNull(generated);
-        ArgumentNullException.ThrowIfNull(difficulty);
+        return Populate(generated, difficulty, SeedStreams.Start(SeedStream.Enemies, generated.Seed));
+    }
 
-        var random = new Random(generated.Seed);
+    /// <summary>
+    /// <see cref="Populate(GeneratedLevel, DifficultyBalance)"/> drawing from <paramref name="random"/> - so a test can
+    /// show which stream the enemies come from (issue #484).
+    /// </summary>
+    internal static GeneratedLevel Populate(GeneratedLevel generated, DifficultyBalance difficulty, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(generated);
+        ArgumentNullException.ThrowIfNull(difficulty);
+        ArgumentNullException.ThrowIfNull(random);
+
         var ghouls = new List<(int X, int Z)>();
         var bats = new List<(int X, int Z)>();
         var wardens = new List<(int X, int Z)>();

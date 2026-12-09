@@ -20,16 +20,17 @@ public sealed partial class Player
     /// (chests) they cannot walk through but can jump onto; both asked anew every tick.
     /// <paramref name="balance"/> sets health, speeds, stamina and weapons (the standard values if none is given).
     /// <paramref name="random"/> is the world's random generator - it draws the boons a level up offers (online co-op
-    /// rule 3). Without one (a player alone in a test) it uses one started from 0. <paramref name="cannotDie"/> is the
+    /// rule 3). It must be given (issue #484): a player never makes up chance of their own. <paramref name="cannotDie"/> is the
     /// world's rule for <see cref="CannotDie"/>, asked at every hit (none: the player can die).
     /// </summary>
     public Player(
-        Level level, Func<IEnumerable<CylinderBody>>? bodies = null, Balance? balance = null, Random? random = null,
+        Level level, Random random, Func<IEnumerable<CylinderBody>>? bodies = null, Balance? balance = null,
         Func<IEnumerable<BoxBody>>? boxes = null, Func<bool>? cannotDie = null)
     {
         ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(random);
         balance ??= Balance.Default;
-        _random = random ?? new Random(0);
+        _random = random;
         _level = level;
         _bodies = bodies ?? (() => []);
         _boxes = boxes ?? (() => []);

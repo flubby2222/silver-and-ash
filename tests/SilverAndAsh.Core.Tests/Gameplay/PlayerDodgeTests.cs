@@ -76,7 +76,7 @@ public class PlayerDodgeTests
     {
         // Wish from playtesting: full control during the dodge. It starts forward, and one tick of
         // "right" turns it fully to the right - even a full turn around works.
-        var player = new Player(OpenField());
+        var player = new Player(OpenField(), new Random(0));
         var right = PlayerInput.None with { Move = new Vector2(1f, 0f) };
         var back = PlayerInput.None with { Move = new Vector2(0f, -1f) };
 
@@ -93,7 +93,7 @@ public class PlayerDodgeTests
     [Fact]
     public void Letting_go_of_the_keys_during_a_dodge_keeps_its_last_direction()
     {
-        var player = new Player(OpenField());
+        var player = new Player(OpenField(), new Random(0));
         var right = PlayerInput.None with { Move = new Vector2(1f, 0f) };
 
         player.Tick(Shift);
@@ -194,7 +194,7 @@ public class PlayerDodgeTests
     {
         // Found by the code review: dodge off a ledge, then a dash in the air = about 8 m of evading in 0.55 s.
         // Same rule as for the dash: the stay in the air that starts during the dodge already had its move.
-        var player = new Player(LevelParser.Parse("P\n_\n_\n_\n_\n."));
+        var player = new Player(LevelParser.Parse("P\n_\n_\n_\n_\n."), new Random(0));
         var startHeight = player.Position.Y;
         player.Tick(Shift);
         RunTicks(player, PlayerInput.None, DodgeTicks - 1);
@@ -346,7 +346,7 @@ public class PlayerDodgeTests
     public void A_dodge_that_ends_in_the_air_does_not_keep_the_jump_for_later()
     {
         // Dodge off a ledge with jump pressed at its end: no jump in the air, and none fires later on landing.
-        var player = new Player(LevelParser.Parse("P\n_\n_\n_\n_\n."));
+        var player = new Player(LevelParser.Parse("P\n_\n_\n_\n_\n."), new Random(0));
         player.Tick(Shift);
         RunTicks(player, PlayerInput.None, DodgeTicks - 4);
         Assert.False(player.IsGrounded);
@@ -381,7 +381,7 @@ public class PlayerDodgeTests
 
     /// <summary>A player standing at the start of a long corridor.</summary>
     private static Player StandingPlayer() =>
-        new(LevelParser.Parse(string.Join('\n', Enumerable.Repeat(".", 40).Prepend("P"))));
+        new(LevelParser.Parse(string.Join('\n', Enumerable.Repeat(".", 40).Prepend("P"))), new Random(0));
 
     /// <summary>A wide open room, so the dodge can turn sideways.</summary>
     private static Level OpenField()

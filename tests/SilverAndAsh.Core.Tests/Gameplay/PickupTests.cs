@@ -11,10 +11,10 @@ public class PickupTests
     private static readonly int Second = SimulationClock.TicksPerSecond;
     private static readonly PlayerInput Forward = PlayerInput.None with { Move = new Vector2(0f, 1f) };
 
-    /// <summary>Every kill drops something (to test what happens with a drop).</summary>
+    /// <summary>Every kill drops a blood vial (to test what happens with a drop) - never consecrated ammo, whatever the seed.</summary>
     private static readonly Balance AlwaysDrop = Balance.Default with
     {
-        Drops = Balance.Default.Drops with { GhoulChance = 1f, BatChance = 1f },
+        Drops = Balance.Default.Drops with { GhoulChance = 1f, BatChance = 1f, ConsecratedAmmoShare = 0f },
     };
 
     /// <summary>A corridor along +Z: the player in row 0, a ghoul 4 m ahead, room to walk on.</summary>

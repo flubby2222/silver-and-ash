@@ -30,7 +30,7 @@ public static class LootPlan
         ArgumentNullException.ThrowIfNull(rooms);
         ArgumentNullException.ThrowIfNull(balance);
 
-        var random = new Random(unchecked((seed * 4513) ^ 0x1007_A5));
+        var random = SeedStreams.Start(SeedStream.ChestEquipment, seed);
         var rolled = chests.Select(chest => random.NextDouble() < balance.Chests.Of(chest.Tier).EquipmentChance).ToList();
         var order = chests.Select(_ => random.NextDouble()).ToList();
 
@@ -87,7 +87,7 @@ public static class LootPlan
             return keys;
         }
 
-        new Random(unchecked((seed * 3089) ^ 0x6E75_0A11)).Shuffle(combat);
+        SeedStreams.Start(SeedStream.Keys, seed).Shuffle(combat);
         for (var i = 0; i < locks; i++)
         {
             var room = combat[i % combat.Length];

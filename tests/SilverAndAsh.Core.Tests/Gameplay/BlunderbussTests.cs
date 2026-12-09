@@ -40,7 +40,7 @@ public class BlunderbussTests
         Assert.Equal(new WeaponInfo("Blunderbuss", WeaponHand.Ranged, ItemTier.Forged), Weapons.Info(WeaponKind.Blunderbuss));
         Assert.Same(Balance.Default.Blunderbuss, Balance.Default.Ranged(WeaponKind.Blunderbuss));
 
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         player.Equip(1, WeaponKind.Blunderbuss);
         Assert.Equal(Blunderbuss.MagazineSize, player.RangedSlots[1]!.Magazine.Size);
     }

@@ -38,7 +38,7 @@ public class PlayerLookDashTests
     /// <summary>A player who jumped, waited a few ticks and now looks <paramref name="degreesUp"/> up (negative: down).</summary>
     private static Player InTheAirLooking(float degreesUp, Level? level = null, int waitTicks = 5)
     {
-        var player = new Player(level ?? HighHall());
+        var player = new Player(level ?? HighHall(), new Random(0));
         player.Tick(PlayerInput.None with { Jump = true });
         RunTicks(player, PlayerInput.None, waitTicks);
         Assert.False(player.IsGrounded);

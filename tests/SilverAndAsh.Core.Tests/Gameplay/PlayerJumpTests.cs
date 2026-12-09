@@ -23,7 +23,7 @@ public class PlayerJumpTests
     [Fact]
     public void Standing_player_stays_on_the_floor()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
 
         RunTicks(player, PlayerInput.None, 120);
 
@@ -35,7 +35,7 @@ public class PlayerJumpTests
     [Fact]
     public void A_jump_is_about_one_metre_high()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
 
         var (maxHeight, _) = JumpAndMeasure(player);
 
@@ -45,7 +45,7 @@ public class PlayerJumpTests
     [Fact]
     public void A_jump_lasts_about_the_jump_duration()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
 
         var (_, airTicks) = JumpAndMeasure(player);
 
@@ -56,7 +56,7 @@ public class PlayerJumpTests
     [Fact]
     public void The_player_lands_on_the_floor_again()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
 
         JumpAndMeasure(player);
 
@@ -68,7 +68,7 @@ public class PlayerJumpTests
     [Fact]
     public void There_is_no_double_jump()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
         player.Tick(Jump);
         RunTicks(player, PlayerInput.None, 5);
         var velocityBefore = player.Velocity.Y;
@@ -83,7 +83,7 @@ public class PlayerJumpTests
     [Fact]
     public void Holding_the_jump_button_jumps_only_once()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
 
         // Hold the button for 3 seconds: one jump, then standing.
         var jumps = 0;
@@ -109,7 +109,7 @@ public class PlayerJumpTests
         // Low ceiling: 2.2 m, player is 1.8 m tall -> the feet can rise only 0.4 m.
         var cells = new Cell[1, 1];
         cells[0, 0] = new Cell(false, 0f, 2.2f);
-        var player = new Player(new Level(cells, 0, 0));
+        var player = new Player(new Level(cells, 0, 0), new Random(0));
 
         var (maxHeight, _) = JumpAndMeasure(player);
 
@@ -123,7 +123,7 @@ public class PlayerJumpTests
         // A raised floor at 0.5 m (prepared for stairs and platforms after 1.0).
         var cells = new Cell[1, 1];
         cells[0, 0] = new Cell(false, 0.5f, 3.5f);
-        var player = new Player(new Level(cells, 0, 0));
+        var player = new Player(new Level(cells, 0, 0), new Random(0));
 
         RunTicks(player, PlayerInput.None, 30);
 
@@ -134,10 +134,10 @@ public class PlayerJumpTests
     [Fact]
     public void Steering_in_the_air_is_weaker_than_on_the_ground()
     {
-        var onGround = new Player(Room);
+        var onGround = new Player(Room, new Random(0));
         RunTicks(onGround, Forward, 3);
 
-        var inAir = new Player(Room);
+        var inAir = new Player(Room, new Random(0));
         inAir.Tick(Jump);
         RunTicks(inAir, Forward, 3);
 
@@ -151,7 +151,7 @@ public class PlayerJumpTests
     public void Running_jumps_get_a_small_speed_boost()
     {
         // A 40 m long corridor along +Z, so no wall gets in the way while running and jumping.
-        var player = new Player(LevelParser.Parse(string.Join('\n', Enumerable.Repeat(".", 19).Prepend("P"))));
+        var player = new Player(LevelParser.Parse(string.Join('\n', Enumerable.Repeat(".", 19).Prepend("P"))), new Random(0));
         RunTicks(player, Forward, 30);   // full running speed on the ground
         var groundSpeed = new Vector2(player.Velocity.X, player.Velocity.Z).Length();
 
@@ -174,7 +174,7 @@ public class PlayerJumpTests
     [Fact]
     public void A_jump_in_a_normal_room_is_not_stopped_by_the_ceiling()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
 
         var (maxHeight, _) = JumpAndMeasure(player);
 

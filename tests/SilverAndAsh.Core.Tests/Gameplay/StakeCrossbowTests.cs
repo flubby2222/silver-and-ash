@@ -95,7 +95,7 @@ public class StakeCrossbowTests
     [Fact]
     public void A_crossbow_in_a_place_has_its_magazine_and_cooldown()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         player.Equip(1, WeaponKind.StakeCrossbow);
 

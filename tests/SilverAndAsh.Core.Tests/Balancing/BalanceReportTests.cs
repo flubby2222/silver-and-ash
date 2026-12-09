@@ -196,7 +196,7 @@ public class BalanceReportTests
         // One rule for game and report (issue #503): any amount of experience leads a fresh player to the same level.
         for (var experience = 0; experience <= 20000; experience += 37)
         {
-            var player = new Player(LevelParser.Parse("P"));
+            var player = new Player(LevelParser.Parse("P"), new Random(0));
             player.AddExperience(experience, []);
 
             Assert.Equal(player.Level, BalanceReport.LevelReached(experience, Balance.Default.Experience));
