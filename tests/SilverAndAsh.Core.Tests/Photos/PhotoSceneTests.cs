@@ -164,6 +164,7 @@ public class PhotoSceneTests
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-hud-long", "weapon-pictures-inventory",
             "texture-wall-d", "texture-floor-d", "texture-floor-e", "texture-ceiling-d", "texture-ceiling-e", "texture-ceiling-f",
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
+            "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
@@ -750,6 +751,31 @@ public class PhotoSceneTests
         Assert.Equal(
             ["ghoul-shotbody-front", "ghoul-shotbody-side"],
             setups.Where(pair => pair.Value.ShowsShotBodies).Select(pair => pair.Key).Order());
+    }
+
+    // Issue #1077: the reference of the posture check is the sleeve of the weapon's own hand and pose, without the weapon.
+    [Theory]
+    [InlineData("rest-sleeve-blade", WeaponKind.SilverBlade)]
+    [InlineData("rest-sleeve-club", WeaponKind.Club)]
+    [InlineData("rest-sleeve-axe", WeaponKind.HuntersAxe)]
+    [InlineData("rest-sleeve-whip", WeaponKind.Whip)]
+    public void The_sleeve_scenes_hold_the_melee_weapon_but_do_not_draw_it(string name, WeaponKind melee)
+    {
+        var setup = Built(name);
+
+        Assert.True(setup.HidesMeleeWeapon);
+        Assert.Equal(melee, setup.World.Player.Melee);
+        Assert.Equal(WeaponKind.Pistol, setup.World.Player.Ranged.Kind);
+    }
+
+    [Fact]
+    public void Only_the_sleeve_scenes_hide_the_melee_weapon()
+    {
+        var studio = Studio();
+
+        Assert.Equal(
+            ["rest-sleeve-axe", "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-whip"],
+            PhotoScenes.All.Where(scene => scene.Build(studio).HidesMeleeWeapon).Select(scene => scene.Name).Order());
     }
 
     [Theory]
