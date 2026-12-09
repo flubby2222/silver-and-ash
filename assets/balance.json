@@ -360,7 +360,9 @@
   // A draw gives at least the tier asked for (a chest's own tier); used up tiers go to the next higher one.
   "loot": {
     "higherTierChance": 0.1,            // a draw rises one tier in 10 % of cases (0 = never, 1 = always)
-    "itemShare": 0.7                    // 70 % of the draws are items, 30 % weapons (if that kind is used up in the tier: the other)
+    "itemShare": 0.7,                   // 70 % of the draws are items, 30 % weapons (if that kind is used up in the tier: the other)
+    "piecesPerLevelMin": 2,             // a level holds at least 2 pieces of equipment, chests and Gorm together (issue #974)
+    "piecesPerLevelMax": 4              // ... and at most 4; which chests hold one is planned when the run starts
   },
 
   "doors": {

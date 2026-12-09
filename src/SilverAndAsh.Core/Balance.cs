@@ -601,6 +601,15 @@ public sealed record LootBalance
 
     /// <summary>Chance that a draw is an item rather than a weapon: 0 = always a weapon, 1 = always an item.</summary>
     public float ItemShare { get; init; } = 0.7f;
+
+    /// <summary>
+    /// Fewest pieces of equipment a level holds, chests and Gorm together (issue #974). Which chests hold equipment is
+    /// planned when the run starts; chests that roll none are filled up to this - as far as there are chests.
+    /// </summary>
+    public int PiecesPerLevelMin { get; init; } = 2;
+
+    /// <summary>Most pieces of equipment a level holds, chests and Gorm together (issue #974); more rolled are left out.</summary>
+    public int PiecesPerLevelMax { get; init; } = 4;
 }
 
 /// <summary>Chests (decision record 0006). Each tier has its own values - see <see cref="ChestTierBalance"/>.</summary>

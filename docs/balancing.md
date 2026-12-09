@@ -105,6 +105,51 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Beute-Regeln – 09.12.2026 (Issue #974, vom Menschen bestätigt; Einzelheiten vorläufig)
+
+**Anlass:** Der Mensch hat am 09.12.2026 die Vorschläge aus der Beute-Messung darunter beurteilt (Stand siehe dort). Umgesetzt sind die Regeln 1, 2 (geändert), 3 und 5 (eingeschränkt); Regel 4 (Munition) nicht.
+
+**Wie gebaut:** Beim Bau der Welt plant [`LootPlan`](../src/SilverAndAsh.Core/Gameplay/LootPlan.cs) einmal je Ebene, mit eigenen Zufallsgeneratoren aus dem Seed (kein anderer Zufallsstrom verschiebt sich; Silber und Schlüsselwürfe sind gleich geblieben):
+- **Regel 2, Korridor:** Jede Kiste würfelt die Ausrüstungschance ihrer Stufe wie bisher, aber schon beim Bau. Liegt die Zahl außerhalb von `loot.piecesPerLevelMin` .. `loot.piecesPerLevelMax` (2 bis 4, neu in `balance.json`), wird sie hineingeschoben. Innerhalb des Korridors bleibt jede Kiste, wie sie gewürfelt hat.
+- **Regel 1 über Regel 3:** Gorm gibt eine Waffe, wenn bis zu ihm keine gefallen ist, sonst einen Gegenstand (`LootPool.Draw(..., item: ...)`, die Würfe bleiben gleich viele). Seine Stufe würfelt er wie bisher. Damit hat jede Ebene mit Gorm mindestens eine Waffe.
+- **Regel 5:** Je Schloss in einem Schatzraum (verschlossene Tür in den Raum und verschlossene Kisten darin) lässt ein zufällig gewählter Kampfraum beim Räumen sicher einen Schlüssel fallen, zusätzlich zum gewürfelten Raumschlüssel, wenn der schon fällt, aber nur bis zur gesicherten Zahl. Geheimraum und Gegner-Drops bleiben Zufall (Wortlaut des Menschen: „ja, für die in den Chest räumen ja, nicht für die im secret Raum und gedropte. Der händler kommt ja noch...“).
+
+**Vorläufig, Vorschlag der Code-Sitzung** (wo die Regeln sich treffen oder offen sind):
+- **Gorms Stück zählt im Korridor mit.** Die Kisten tragen deshalb höchstens 3 und mindestens 1 Stück, wenn Gorm in der Ebene ist.
+- **Zu viele Stücke:** Ausgelassen werden zuerst die Kisten der niedrigsten Stufe, innerhalb einer Stufe in zufälliger Reihenfolge. Sie geben dann nur Silber.
+- **Zu wenige Stücke:** Aufgefüllt werden zuerst Kisten außerhalb von Geheimräumen, dort die höchste Stufe zuerst.
+- **„Chest-Räume“ heißt Schatzräume** (`RoomKind.Treasure`). Ihre verschlossene Tür zählt als Schloss, weil man ohne sie nicht an die Kisten kommt.
+- **Gesicherte Schlüssel:** einer je Kampfraum in zufälliger Reihenfolge; mehrere in einem Raum nur, wenn es weniger Kampfräume als Schlösser gibt.
+- **Regel 3 und die Vorräte:** Ist die gewollte Art in Gorms Stufe aufgebraucht, nimmt er die andere Art derselben Stufe (Regel des `LootPool`, unverändert). Royal hat nur zwei Gegenstände. In 19 der 128 Läufe, die vor Gorm schon eine Waffe hatten, gibt er deshalb trotzdem eine Waffe. Die Stufe bleibt, wie der Mensch es wollte.
+
+**Vorher/Nachher** (Seeds 1..200, `dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..200`, alle 1420 Kisten geöffnet):
+
+| Maß | Vorher | Nachher |
+|---|---|---|
+| Läufe ohne Waffe | 38 von 200 (19 %) | 0 |
+| Waffen je Lauf (Min–Max, Mittel) | 0–4, 1,49 | 1–3, 1,27 |
+| Gegenstände je Lauf | 0–7, 3,2 | 1–3, 2,52 |
+| Ausrüstung je Lauf (Min–Max, Mittel) | 1–9, 4,68 | 2–4, 3,79 |
+| Läufe außerhalb von 2 bis 4 Stücken | 109 von 200 | 0 |
+| Schlüssel je Lauf (Min–Max, Mittel, Läufe mit 0) | 0–11, 4,38, 4 % | 1–13, 6,52, 0 % |
+| Läufe mit weniger Schlüsseln als Schlössern in Schatzräumen | 34 von 200 | 0 |
+| Gorms Stufe (Royal / Vampiric) | 152 / 48 | 157 / 43 |
+
+| Stücke je Lauf | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Vorher | 2 | 13 | 28 | 50 | 46 | 42 | 12 | 5 | 2 |
+| Nachher | 0 | 6 | 31 | 163 | 0 | 0 | 0 | 0 | 0 |
+
+Schlösser in Schatzräumen je Lauf: Min 1, Median 2, Max 5. Der Wert „vorher“ für die Schlüssel kommt aus einem Lauf mit abgeschalteter Sicherung; seine Schlüsseltabelle gleicht der alten Messung Zahl für Zahl. Silber, Blutfläschchen und Munition sind unverändert. Gorms Stufe hat sich verschoben, weil die Kisten nicht mehr beim Öffnen aus dem Strom des `LootPool` würfeln; die Verteilung (Vampiric-Chance) ist dieselbe.
+
+**Grenzen der Messung:**
+- Gemessen wird wie vorher: Jede Kiste wird geöffnet, und das Werkzeug gibt jeder verschlossenen Kiste einen Schlüssel. Dass die Schlüssel *reichen*, zeigt deshalb nur die Zählung „weniger Schlüssel als Schlösser“, nicht ein echtes Aufschließen.
+- Die Sicherung zählt Schlüssel insgesamt. Ein Spieler, der Schlüssel zuerst für Kisten in Kampfräumen ausgibt, kann im Schatzraum trotzdem zu wenige haben. Ein Schlüssel passt in jedes Schloss.
+- Gesicherte Schlüssel fallen nur, wenn die Kampfräume geräumt werden.
+- Ist der `LootPool` leer, gibt eine Kiste Silber statt Ausrüstung. Das zählt nicht als Stück. Die Messung weist es nicht eigens aus; der Korridor hielt in allen 200 Läufen.
+- Eine Ebene mit weniger Kisten als dem Mindestwert kann ihn nicht erreichen. Eine Ebene ohne Gorm hat keine Waffen-Garantie. Beides kommt in Ebene 0 nicht vor.
+- Der Händler fehlt noch. Mit ihm muss der Korridor neu gemessen werden.
+
 ### Beute-Messung über 200 Seeds – 09.12.2026 (Issue #974, nur Messung, nichts geändert)
 
 **Anlass:** Der Mensch sagt: „Lootdrops sind zu Random“. Dieser Abschnitt misst, was über viele Seeds wirklich fällt. Es ändert sich weder Spielverhalten noch `assets/balance.json`.
@@ -173,9 +218,14 @@ Kistenstufen je Lauf laut Balance-Report: Beggar 2,6 (0–7), Guard 2,44 (0–6)
 
 Die vollständigen Tabellen je Quelle liefert das Tool (`--format md`), die Rohdaten je Seed `--format csv`.
 
-#### Vorschlag der Leitung, vom Menschen nicht bestätigt
+#### Vorschlag der Leitung – Stand 09.12.2026
 
-Nichts davon ist umgesetzt. Jede Regel nennt den Messwert, auf dem sie ruht.
+Jede Regel nennt den Messwert, auf dem sie ruht. Am 09.12.2026 hat der Mensch geurteilt; umgesetzt im Abschnitt *Beute-Regeln* darüber:
+- Regel 1: **bestätigt**.
+- Regel 2: **geändert**, Korridor 2 bis 4 statt 3 bis 6.
+- Regel 3: **bestätigt**.
+- Regel 4: **nicht gebaut**.
+- Regel 5: **eingeschränkt** auf die Schatzräume; nicht für den Geheimraum und nicht für Gegner-Drops.
 
 1. **Mindestens eine Waffe je Ebene.** 19 % der Läufe (38 von 200) finden gar keine Waffe, die Seeds 1, 2 und 12 gleich zu Beginn; Waffen schwanken am stärksten (Variationskoeffizient 0,69, Spanne 0–4).
 2. **Ein Korridor für Ausrüstung je Ebene** (etwa 3 bis 6 Stücke, durch ein Mindest-/Höchstmaß im `LootPool`). Heute reicht es von 1 (Seeds 55, 105) bis 9 (Seeds 4, 68); 34 von 200 Läufen liegen außerhalb von 3 bis 6.
