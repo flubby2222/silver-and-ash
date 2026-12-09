@@ -1,0 +1,506 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.World;
+using Xunit.Abstractions;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// Issue #987: no enemy comes out nearer than <see cref="DifficultyBalance.PlayerDistance"/> to ANY player. The earlier
+/// tests (issue #445) put the player by hand on an enemy's start cell; here the player really walks in through a door
+/// of every combat room, tick by tick, and the distance of every enemy is measured in the tick it is out (before, the
+/// distance held only in the tick the room sealed: whoever kept running in was in front of it when it came out).
+/// </summary>
+public class EnemyMinimumDistanceTests(ITestOutputHelper output)
+{
+    private const int Seeds = 100;
+
+    private static readonly LevelZero LevelZero = new(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+
+    private static readonly Balance Balance = Balance.Default;
+
+    private static (int X, int Z) Cell(Vector3 position) => Level.ToGrid(position.X, position.Z);
+
+    private static float FlatMetres(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z));
+
+    /// <summary>One way into a room: the cell in front of the door outside, and the direction in (a unit step).</summary>
+    private static IEnumerable<((int X, int Z) Outside, (int X, int Z) Step, LevelDoor Door)> Entrances(GeneratedLevel generated, PlacedRoom room)
+    {
+        var floor = room.FloorCells.ToHashSet();
+        foreach (var door in generated.Doors.Where(door => (door.RoomA == room.Index || door.RoomB == room.Index) && door.Kind == DoorKind.Normal))
+        {
+            foreach (var step in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                var inside = (door.X + step.Item1, door.Z + step.Item2);
+                var outside = (door.X - step.Item1, door.Z - step.Item2);
+                if (floor.Contains(inside) && !floor.Contains(outside) && !generated.Level[outside.Item1, outside.Item2].IsSolid)
+                {
+                    yield return (outside, step, door);
+                }
+            }
+        }
+    }
+
+    private static GameWorld WorldAt(GeneratedLevel generated, int seed, (int X, int Z) start, Balance balance)
+    {
+        var level = generated.Level;
+        var cells = new Cell[level.Width, level.Depth];
+        for (var x = 0; x < level.Width; x++)
+        {
+            for (var z = 0; z < level.Depth; z++)
+            {
+                cells[x, z] = level[x, z];
+            }
+        }
+
+        var moved = new Level(
+            cells, start.X, start.Z, level.DummyPositions.Select(Cell), level.GhoulPositions.Select(Cell),
+            level.BatPositions.Select(Cell), level.BossPositions.Select(Cell), level.WardenPositions.Select(Cell));
+        return new GameWorld(moved, seed, balance, generated.Doors, generated.Rooms, generated.Chests);
+    }
+
+    // How far an enemy has come out (Gorm never hides: always 1).
+    private static float Fraction(IEnemy enemy) => enemy switch
+    {
+        Ghoul ghoul => ghoul.Emergence.Fraction,
+        Bat bat => bat.Emergence.Fraction,
+        CryptWarden warden => warden.Emergence.Fraction,
+        _ => 1f,
+    };
+
+    // Where an enemy stands, seen from above.
+    private static Vector2 Flat(IEnemy enemy) => new(enemy.Body.Position.X, enemy.Body.Position.Z);
+
+    private static IEnumerable<IEnemy> InRoom(GameWorld world, RoomState room) =>
+        world.Enemies.Where(enemy => room.Cells.Contains(Cell(enemy.Body.Position)));
+
+    /// <summary>Walks a player in through the entrance; returns the world in the tick the room sealed, or null.</summary>
+    private static GameWorld? WalkIn(GeneratedLevel generated, int seed, PlacedRoom plan, ((int X, int Z) Outside, (int X, int Z) Step, LevelDoor Door) way, Balance balance)
+    {
+        GameWorld world;
+        try
+        {
+            world = WorldAt(generated, seed, way.Outside, balance);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+
+        var yaw = MathF.Atan2(way.Step.X, way.Step.Z);
+        world.Player.Look(PlayerInput.None with { Look = new Vector2(-yaw / ControlSettings.MouseSensitivity, 0f) });
+        var room = world.Rooms[plan.Index];
+        world.Tick(PlayerInput.None with { Interact = true });
+        for (var tick = 0; tick < 600 && !room.IsSealed; tick++)
+        {
+            world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
+        }
+
+        return room.IsSealed ? world : null;
+    }
+
+    private static readonly int EmergeTicks = SimulationClock.SecondsToTicks(Balance.Difficulty.EmergeTime);
+
+    // Time enough for an enemy to give way a few times and still come out.
+    private static readonly int Window = 10 * EmergeTicks;
+
+    // Time by which every enemy must be out: it may give way once (one more emerge time), so two emerge times, plus
+    // a little for the tick it is placed in.
+    private static readonly int OutByTick = (2 * EmergeTicks) + 2;
+
+    /// <summary>
+    /// What a run into every combat room measured. GaveWay: enemies that sank back early (the prediction); Short: of
+    /// those, placed nearer than the predicted reach (the room had no cell that far); Hopped: enemies the last look moved
+    /// in the tick they came out.
+    /// </summary>
+    private sealed record Run(
+        List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, int Entered, int Checked, int SeedsHit, int GaveWay, int Short, int Hopped);
+
+    /// <summary>How the player moves after the room sealed.</summary>
+    public enum Style
+    {
+        Walk,
+        Chase,
+        WalkAndDashOnce,
+        ChaseAndDash,
+
+        // Review of PR 1061, third round: jump, dash in the air, dodge after landing - every second tick a fresh press.
+        WalkJumpAndDash,
+        ChaseJumpAndDash,
+
+        // The same with Hunter's Boots (ItemEffects.SpeedFactor), an item found in chests.
+        ChaseJumpAndDashInBoots,
+    }
+
+    // The 100-seed runs are measured once and shared by the tests (each takes about 40 s).
+    private static readonly Dictionary<Style, Lazy<Run>> Runs = Enum.GetValues<Style>()
+        .ToDictionary(style => style, style => new Lazy<Run>(() => WalkIntoEveryRoom(Balance, style, Seeds)));
+
+    private static Run Measured(Style style) => Runs[style].Value;
+
+    private static bool Chases(Style style) => style is Style.Chase or Style.ChaseAndDash or Style.ChaseJumpAndDash or Style.ChaseJumpAndDashInBoots;
+
+    private static bool Jumps(Style style) => style is Style.WalkJumpAndDash or Style.ChaseJumpAndDash or Style.ChaseJumpAndDashInBoots;
+
+    // The input of one tick: walking straight ahead or at the nearest enemy that is not out yet, and the dash button
+    // pressed once (in the second tick) or every second tick (a fresh press each time; on the ground it is a dodge, in
+    // the air a dash). Jumping styles press jump on the ground in the other ticks (right after a landing: a timed jump).
+    private static PlayerInput InputFor(Style style, GameWorld world, IReadOnlyList<IEnemy> enemies, int tick)
+    {
+        var input = Chases(style) ? ChaseInput(world, enemies) : PlayerInput.None with { Move = new Vector2(0f, 1f) };
+        var dash = style switch
+        {
+            Style.WalkAndDashOnce => tick == 1,
+            Style.Walk or Style.Chase => false,
+            _ => tick % 2 == 1,
+        };
+        var jump = Jumps(style) && world.Player.IsGrounded && tick % 2 == 0;
+        return input with { Dash = dash, Jump = jump };
+    }
+
+    // One tick of the player: the look part goes in first (the game applies it once per frame, not in the tick), then the tick.
+    private static void Step(Style style, GameWorld world, IReadOnlyList<IEnemy> enemies, int tick)
+    {
+        var input = InputFor(style, world, enemies, tick);
+        world.Player.Look(input);
+        world.Tick(input);
+    }
+
+    // Turns the player (in place) toward the nearest enemy of the room that is not out yet - the chase.
+    private static PlayerInput ChaseInput(GameWorld world, IReadOnlyList<IEnemy> enemies)
+    {
+        var player = world.Player;
+        var target = enemies.Where(enemy => !enemy.IsOut && !enemy.IsDead).MinBy(enemy => FlatMetres(enemy.Body.Position, player.Position));
+        if (target is null)
+        {
+            return PlayerInput.None with { Move = new Vector2(0f, 1f) };
+        }
+
+        var wanted = MathF.Atan2(target.Body.Position.X - player.Position.X, target.Body.Position.Z - player.Position.Z);
+        var turn = wanted - player.View.YawRadians;
+        turn -= MathF.Tau * MathF.Round(turn / MathF.Tau);
+        return PlayerInput.None with { Move = new Vector2(0f, 1f), Look = new Vector2(-turn / ControlSettings.MouseSensitivity, 0f) };
+    }
+
+    // Walks in at every combat room by its first way in and then keeps on walking straight ahead (or, with chase, runs at
+    // the nearest enemy that is not out yet, turning every tick). Measures for every enemy of the room: how near the
+    // nearest player is in each tick the enemy is placed (its position changes while it is not out - the last one counts
+    // for issue #987), how near in the first tick it is out, and by which tick it is out.
+    private static Run WalkIntoEveryRoom(Balance balance, Style style, int seeds)
+    {
+        var placedTooNear = new List<string>();
+        var outTooNear = new List<string>();
+        var late = new List<string>();
+        var entered = 0;
+        var checkedEnemies = 0;
+        var gaveWay = 0;
+        var placedShort = 0;
+        var hopped = 0;
+        var least = balance.Difficulty.PlayerDistance;
+
+        // The reach the prediction of GameWorld.GiveWayOnce aims for - only to count how often a room had no cell that far.
+        var predicted = least + (balance.Player.MaxSpeed * balance.Difficulty.EmergeTime) + balance.Player.DashDistance;
+        var hit = new HashSet<int>();
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var generated = LevelZero.Build(seed, balance);
+            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            {
+                foreach (var way in Entrances(generated, plan).Take(1))
+                {
+                    var world = WalkIn(generated, seed, plan, way, balance);
+                    if (world is null)
+                    {
+                        continue;
+                    }
+
+                    if (style == Style.ChaseJumpAndDashInBoots)
+                    {
+                        world.Player.Take(ItemKind.HuntersBoots);
+                    }
+
+                    entered++;
+                    var room = world.Rooms[plan.Index];
+                    var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
+                    var before = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+                    var seen = new HashSet<int>();
+                    for (var tick = 0; tick <= Window && seen.Count < enemies.Count; tick++)
+                    {
+                        foreach (var enemy in enemies.Where(enemy => !seen.Contains(enemy.Id)))
+                        {
+                            var near = world.Players.Min(player => FlatMetres(enemy.Body.Position, player.Position));
+                            if (enemy.IsOut)
+                            {
+                                seen.Add(enemy.Id);
+                                checkedEnemies++;
+                                hopped += tick > 0 && enemy.Body.Position != before[enemy.Id] ? 1 : 0;
+                                if (near < least)
+                                {
+                                    hit.Add(seed);
+                                    outTooNear.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} is out {near:F2} m from a player.");
+                                }
+
+                                if (tick > OutByTick)
+                                {
+                                    late.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} is out only in tick {tick}.");
+                                }
+                            }
+                            else if (tick == 0 || enemy.Body.Position != before[enemy.Id])
+                            {
+                                // Placed (in the tick the room seals, or again after giving way).
+                                gaveWay += tick > 0 ? 1 : 0;
+                                placedShort += tick > 0 && near < predicted ? 1 : 0;
+                                if (near < least)
+                                {
+                                    placedTooNear.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} placed {near:F2} m from a player in tick {tick}.");
+                                }
+                            }
+
+                            before[enemy.Id] = enemy.Body.Position;
+                        }
+
+                        Step(style, world, enemies, tick);
+                    }
+
+                    // An enemy that never comes out would hide a violation - and softlock the room.
+                    late.AddRange(enemies.Where(enemy => !seen.Contains(enemy.Id))
+                        .Select(enemy => $"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} never comes out."));
+                }
+            }
+        }
+
+        return new Run(placedTooNear, outTooNear, late, entered, checkedEnemies, hit.Count, gaveWay, placedShort, hopped);
+    }
+
+    [Fact]
+    public void No_enemy_is_placed_nearer_than_the_player_distance_to_a_player_who_keeps_walking_in()
+    {
+        // The criterion of issue #987 holds for the moment an enemy is (last) placed - in the tick the room seals and
+        // whenever it gives way. The walking player may still be nearer when it is out (see the measurement below).
+        var run = Measured(Style.Walk);
+
+        Assert.True(run.Entered > 500, $"Only {run.Entered} rooms entered.");
+        Assert.True(run.Checked > 1000, $"Only {run.Checked} enemies measured.");
+        Assert.True(run.PlacedTooNear.Count == 0, $"{run.PlacedTooNear.Count} placements: {string.Join(" | ", run.PlacedTooNear.Take(5))}");
+        Assert.True(run.Late.Count == 0, $"{run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(5))}");
+    }
+
+    [Fact]
+    public void An_enemy_gives_way_once_and_is_out_by_a_fixed_tick_even_if_the_player_chases_it()
+    {
+        // Review of PR 1061: a player running at an enemy that comes out made it sink and start anew without end (it is
+        // not hittable meanwhile, and the next wave waits). Now it gives way once; then it comes out, whatever the player does.
+        var run = Measured(Style.Chase);
+
+        Assert.True(run.Entered > 500, $"Only {run.Entered} rooms entered.");
+        Assert.True(run.Checked > 1000, $"Only {run.Checked} enemies measured.");
+        Assert.True(run.PlacedTooNear.Count == 0, $"{run.PlacedTooNear.Count} placements: {string.Join(" | ", run.PlacedTooNear.Take(5))}");
+        Assert.True(run.Late.Count == 0, $"{run.Late.Count} of {run.Checked} enemies not out by tick {OutByTick}: {string.Join(" | ", run.Late.Take(5))}");
+    }
+
+    [Theory]
+    [InlineData(Style.Walk)]
+    [InlineData(Style.Chase)]
+    [InlineData(Style.WalkAndDashOnce)]
+    [InlineData(Style.ChaseAndDash)]
+    [InlineData(Style.WalkJumpAndDash)]
+    [InlineData(Style.ChaseJumpAndDash)]
+    [InlineData(Style.ChaseJumpAndDashInBoots)]
+    public void No_enemy_is_out_nearer_than_the_player_distance_however_the_player_moves(Style style)
+    {
+        // Issue #987, criterion 1, in the tick each enemy is out. The prediction of GiveWayOnce only guesses how far a player
+        // gets (it missed the dash in round 2 and jump + air dash + dodge in round 3 of the review); the last look in the
+        // tick the enemy comes out (ComeOutClear) holds whatever the player does - walking, chasing, dodging, jumping with
+        // air dashes and timed jumps, in Hunter's Boots - and it is still out by the fixed tick.
+        var run = Measured(style);
+        output.WriteLine(
+            $"{style}: {run.Entered} rooms, {run.Checked} enemies; out too near {run.OutTooNear.Count} ({run.SeedsHit} seeds), late {run.Late.Count}, " +
+            $"gave way {run.GaveWay} (nearer than the predicted reach: {run.Short}), moved in the tick they came out {run.Hopped}");
+
+        Assert.True(run.OutTooNear.Count == 0, $"{style}: {run.OutTooNear.Count} of {run.Checked} out too near, in {run.SeedsHit} seeds: {string.Join(" | ", run.OutTooNear.Take(3))}");
+        Assert.True(run.PlacedTooNear.Count == 0, $"{style}: {run.PlacedTooNear.Count} placements: {string.Join(" | ", run.PlacedTooNear.Take(3))}");
+        Assert.True(run.Late.Count == 0, $"{style}: {run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(3))}");
+    }
+
+    [Fact]
+    public void An_enemy_in_the_way_of_a_walking_player_gives_way_while_it_comes_out()
+    {
+        // The case really happens: while they come out, enemies of 20 seeds sink back and come out on another cell (counted
+        // as: an enemy stands elsewhere when it is out than in the tick the room seals).
+        var moved = 0;
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var generated = LevelZero.Build(seed, Balance);
+            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            {
+                foreach (var way in Entrances(generated, plan).Take(1))
+                {
+                    var world = WalkIn(generated, seed, plan, way, Balance);
+                    if (world is null)
+                    {
+                        continue;
+                    }
+
+                    var enemies = InRoom(world, world.Rooms[plan.Index]).Where(enemy => !enemy.IsDead).ToList();
+                    var starts = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+                    var seen = new HashSet<int>();
+                    for (var tick = 0; tick <= Window && seen.Count < enemies.Count; tick++)
+                    {
+                        // Where each one is in the first tick it is out (after that a ghoul walks).
+                        moved += enemies.Count(enemy => enemy.IsOut && seen.Add(enemy.Id) && enemy.Body.Position != starts[enemy.Id]);
+                        world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
+                    }
+                }
+            }
+        }
+
+        Assert.True(moved > 0, "No enemy ever gave way to the walking player.");
+    }
+
+    // A hand-built combat room (as in FightStuckTests.WorldOf): 12 m long (a cell is 2 m), the player at one end, a ghoul 6 m from him. The
+    // player is nearer than playerDistance before the ghoul is out (0.8 s, he covers 4.8 m), and no cell of the room is as
+    // far as playerDistance plus reach from him - so the ghoul gives way to a cell 3 m away at best.
+    private const string ShortRoom = "########\n#P..G..#\n#......#\n#......#\n########";
+
+    private static GameWorld HandBuiltRoom()
+    {
+        var rows = ShortRoom.Split('\n');
+        var left = rows[0].Length;
+        var level = LevelParser.Parse(string.Join('\n', rows.Select((row, z) => row + (z is >= 1 and <= 3 ? "#...#" : "#####"))));
+        var open = Enumerable.Range(0, level.Width).SelectMany(x => Enumerable.Range(0, level.Depth).Select(z => (x, z)))
+            .Where(cell => !level[cell.x, cell.z].IsSolid)
+            .ToList();
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "s", 0, 0, 0, 0, 0, [], [], []),
+            new(1, RoomKind.Combat, "t", 0, 0, left, level.Depth, 1, open.Where(cell => cell.x < left).ToList(), [], []),
+            new(2, RoomKind.Boss, "boss", left, 0, 5, level.Depth, 2, open.Where(cell => cell.x >= left).ToList(), [], []),
+        ];
+        return new GameWorld(level, 1, Balance, [], rooms);
+    }
+
+    [Fact]
+    public void In_a_room_without_a_safe_cell_a_chased_enemy_gives_way_once_and_is_out_by_the_fixed_tick()
+    {
+        // Without the once-only rule the ghoul would sink back every tick: after one step the player is nearer than the
+        // player distance again, and there is always a cell 3 m away. It would never come out.
+        var world = HandBuiltRoom();
+        var enemies = world.Enemies.ToList();
+        Assert.NotEmpty(enemies);
+
+        var start = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+        var movedWhileComingOut = false;
+        var outAt = -1;
+        for (var tick = 0; tick <= 4 * EmergeTicks && outAt < 0; tick++)
+        {
+            Step(Style.Chase, world, enemies, tick);
+            movedWhileComingOut |= enemies.Any(enemy => !enemy.IsOut && enemy.Body.Position != start[enemy.Id]);
+            outAt = enemies.All(enemy => enemy.IsOut) ? tick : -1;
+        }
+
+        Assert.True(movedWhileComingOut, "The ghoul never gave way - the room does not test the rule.");
+
+        Assert.True(outAt >= 0 && outAt <= OutByTick, $"The ghoul is out in tick {outAt} (-1: never); the limit is {OutByTick}.");
+
+        // And the player who ran after it is not in front of it then: the last look moved it in the tick it came out.
+        var near = enemies.Min(enemy => FlatMetres(enemy.Body.Position, world.Player.Position));
+        Assert.True(near >= Balance.Difficulty.PlayerDistance, $"The ghoul is out {near:F2} m from the chasing player.");
+    }
+
+    [Fact]
+    public void The_last_look_is_taken_in_the_very_tick_the_enemy_comes_out()
+    {
+        // The guarantee must look in the tick the enemy comes out, not one before: a player who comes within the player
+        // distance only in that last tick must not find it in front of him. In the hand-built room the player chases the
+        // ghoul until it gave way once, stands, and starts chasing again in tick `wait` - one run for every wait, so in some
+        // run he crosses the player distance in exactly the last tick. Every run is driven tick by tick as the game does.
+        var least = Balance.Difficulty.PlayerDistance;
+        var lastTickCases = 0;
+        for (var wait = 0; wait <= 2 * EmergeTicks; wait++)
+        {
+            var world = HandBuiltRoom();
+            var enemies = world.Enemies.ToList();
+            var start = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+            var gaveWay = false;
+            var ghoulBefore = Vector3.Zero;
+            var playerBefore = Vector3.Zero;
+            for (var tick = 0; tick <= 4 * EmergeTicks && !enemies.All(enemy => enemy.IsOut); tick++)
+            {
+                var input = !gaveWay || tick >= wait ? ChaseInput(world, enemies) : PlayerInput.None;
+                ghoulBefore = enemies[0].Body.Position;
+                playerBefore = world.Player.Position;
+                world.Player.Look(input);
+                world.Tick(input);
+                gaveWay |= enemies.Any(enemy => !enemy.IsOut && enemy.Body.Position != start[enemy.Id]);
+            }
+
+            Assert.True(enemies.All(enemy => enemy.IsOut), $"Wait {wait}: the ghoul never comes out.");
+            var near = FlatMetres(enemies[0].Body.Position, world.Player.Position);
+            Assert.True(near >= least, $"Wait {wait}: the ghoul is out {near:F2} m from the chasing player.");
+
+            // The case this test is for: before the last tick the player was far enough from where the ghoul was, after it
+            // he would have stood nearer than the player distance in front of it.
+            lastTickCases += FlatMetres(ghoulBefore, playerBefore) >= least && FlatMetres(ghoulBefore, world.Player.Position) < least ? 1 : 0;
+        }
+
+        Assert.True(lastTickCases > 0, "No run had the player cross the player distance in the last tick - the test checks nothing.");
+    }
+
+    [Fact]
+    public void Where_no_cell_keeps_the_distance_the_enemies_still_come_out_and_the_room_clears()
+    {
+        // The error branch: a player distance no room can keep. An enemy that cannot give way stays where it is - it must
+        // not sink back again and again (then it would never come out and the sealed room never clear).
+        var balance = Balance with { Difficulty = Balance.Difficulty with { PlayerDistance = 1000f } };
+        var rooms = 0;
+        for (var seed = 0; seed < 15; seed++)
+        {
+            var generated = LevelZero.Build(seed, balance);
+            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            {
+                foreach (var way in Entrances(generated, plan).Take(1))
+                {
+                    var world = WalkIn(generated, seed, plan, way, balance);
+                    if (world is null)
+                    {
+                        continue;
+                    }
+
+                    rooms++;
+                    var room = world.Rooms[plan.Index];
+                    var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
+                    var shown = enemies.ToDictionary(enemy => enemy.Id, Fraction);
+                    var stands = enemies.ToDictionary(enemy => enemy.Id, Flat);
+                    for (var tick = 0; tick <= EmergeTicks + 1; tick++)
+                    {
+                        world.Tick(PlayerInput.None);
+
+                        // It stays where it is: it never sinks back and starts coming out anew, and it is not moved to
+                        // another cell - not when it would give way, not in the tick it comes out (review of PR 1061,
+                        // round 3). Half a cell leaves room for the first step of an enemy that is out.
+                        foreach (var enemy in enemies)
+                        {
+                            Assert.True(Fraction(enemy) >= shown[enemy.Id], $"Seed {seed}, room {plan.Index}: enemy {enemy.Id} sank back in tick {tick}.");
+                            var moved = Vector2.Distance(Flat(enemy), stands[enemy.Id]);
+                            Assert.True(moved < Level.CellSize / 2f, $"Seed {seed}, room {plan.Index}: enemy {enemy.Id} moved {moved:F2} m in tick {tick}.");
+                            shown[enemy.Id] = Fraction(enemy);
+                            stands[enemy.Id] = Flat(enemy);
+                        }
+                    }
+
+                    Assert.All(enemies, enemy => Assert.True(enemy.IsOut, $"Seed {seed}, room {plan.Index}: enemy {enemy.Id} never comes out."));
+                    foreach (var enemy in enemies)
+                    {
+                        ((ITarget)enemy).TakeDamage(10_000, []);
+                    }
+
+                    world.Tick(PlayerInput.None);
+                    Assert.True(room.IsCleared, $"Seed {seed}, room {plan.Index}: never cleared.");
+                }
+            }
+        }
+
+        Assert.True(rooms > 50, $"Only {rooms} rooms entered.");
+    }
+}

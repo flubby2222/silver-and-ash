@@ -181,6 +181,8 @@ public sealed class Bat : IEnemy
 
     bool IEnemy.IsOut => Emergence.IsPresent;
 
+    bool IEnemy.ComesOutThisTick => Emergence.EndsWithNextTick;
+
     // It waits inside the ceiling of its cell: lifted from where it hovers up to there.
     void IEnemy.HideAt(Level level, Vector3 floor)
     {

@@ -1,6 +1,7 @@
 using SilverAndAsh.BotRun;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Bot;
@@ -62,6 +63,14 @@ public class FightStuckTests
     public void ARangedBot_WalksRoundAWallToAGhoulItCannotSee_AndShootsIt()
     {
         var (world, play, bot) = Start(WallBetween);
+
+        // Since #987 a ghoul that is still coming out gives way to a player who gets near, onto a cell far from him - in
+        // the open, in sight. So the ghoul first comes out where it lurks (0.8 s), then the bot sets off.
+        for (var tick = 0; tick < 60; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
         var full = GhoulHealth(world);
         var start = world.Player.Position;
 
