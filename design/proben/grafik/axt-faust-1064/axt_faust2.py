@@ -31,6 +31,7 @@ import textur_bausteine as TB       # noqa: E402
 S = 1.8                              # Dateimassstab: Meter -> Aermel-Datei
 SPIEGEL = os.environ.get("AXT_SPIEGEL", "1") == "1"   # Daumenseite: gespiegelte Hand (Pfeil der Stielneigung, siehe Bericht)
 K_HAND = float(os.environ.get("AXT_K", "0.80"))   # Handgroesse gegenueber der natuerlichen Handschuhhand (Runde 1 = 1.0)
+STULPE = float(os.environ.get("AXT_STULPE", "0.022"))   # Laenge des Handschuhschafts (natuerliche Hand, Meter)
 FASSUNG = "key"                      # "spiel" (um 280 Dreiecke) oder "key" (um 450)
 RAMP_RECT = (64, 80, 128, 104)       # freies Feld im Atlas der Axt (x0, y0, x1, y1; y von unten)
 GLOVE = np.array((74, 66, 66), float)   # Handschuh der Aermel-Familie (arm.py GLOVE2)
@@ -64,24 +65,25 @@ def faust_bauen(variante, M):
     o, d = stiel_linie(M)
     r = 0.0094
     abst = lambda P: np.linalg.norm(np.cross(np.atleast_2d(P) - o, d), axis=1) - r
-    gerade = variante == "B"
-    verschub = float(os.environ.get("AXT_VERSCHUB", {"A": "-0.020", "B": "-0.020", "C": "-0.040"}[variante]))
-    if gerade:                                        # Handgelenk in der Manschettenachse (+z), Haft quer davor
-        distal = np.array((0.0, 0.0, 1.0))
-        dz = d - distal * (d @ distal)
-    else:                                             # Handgelenk zielt vom Manschettenmund auf den Griffpunkt
-        distal = o / np.linalg.norm(o)
-        dz = d - distal * (d @ distal)
-    if os.environ.get("AXT_NEIGUNG"):                 # Handgelenk seitlich abgewinkelt: Stiel steht um diesen Winkel zur Handquerachse
-        quer = HB._n(distal - d * (d @ distal))
-        w = math.radians(float(os.environ["AXT_NEIGUNG"]))
-        distal = quer * math.cos(w) + d * math.sin(w)
-        dz = d - distal * (d @ distal)
+    gerade = False
+    verschub = float(os.environ.get("AXT_VERSCHUB", "0.035"))
+    # Seit #1097 steht der Stiel in der Manschettenachse. Die Hand greift quer: Knoechel vom Betrachter weg, Handflaeche zur Bildmitte.
+    Hinv = np.linalg.inv(AH.huelle_nach_kamera(0.0))
+    vor, rechts = HB._n(AH.richtung(Hinv, (0, 0, 1))), HB._n(AH.richtung(Hinv, (1, 0, 0)))
+    a = math.radians(float(os.environ.get("AXT_BLICK", "0")))
+    ziel = vor * math.cos(a) + rechts * math.sin(a)
+    quer = HB._n(ziel - d * (d @ ziel))
+    w = math.radians(float(os.environ.get("AXT_NEIGUNG", "30")))   # Handgelenk tiefer als die Knoechel: es zielt in den Manschettenmund
+    distal = quer * math.cos(w) + d * math.sin(w)
+    dz = d - distal * (d @ distal)
     print("MESS stiel_neigung_zu_distal_grad", round(math.degrees(math.asin(float(d @ distal))), 1), "d", np.round(d, 3), "distal", np.round(distal, 3))
     xl = HB._n(dz)
     zl = np.cross(xl, distal)
-    if o @ zl < 0:
+    if zl @ (rechts * math.cos(a) - vor * math.sin(a)) < 0:
         zl = -zl
+    global SPIEGEL                                    # Daumenseite (lokal +x) zur Klinge: "Daumen oben" (Urteil vom 2026-12-09)
+    SPIEGEL = bool(HB.rahmen(np.zeros(3), distal, zl, spiegeln=False).R[:, 0] @ d < 0)
+    print("MESS spiegeln", SPIEGEL)
     welt = skaliert(HB.rahmen(np.zeros(3), distal, zl, spiegeln=SPIEGEL), K_HAND)
     def bauen(pg, roll):
         c, sn = math.cos(roll), math.sin(roll)
@@ -93,8 +95,17 @@ def faust_bauen(variante, M):
         welt = skaliert(HB.rahmen(W, distal, zr, spiegeln=SPIEGEL), K_HAND)
         prot = []
         finger = ("zeige", "mittel", "ring", "klein")
-        H = HB.anlegen(HB.haltung("faust"), abst, welt, finger=finger + (("daumen",) if os.environ.get("AXT_DAUMEN", "1") == "1" else ()), luft=0.0015, fassung=FASSUNG, protokoll=prot)
-        n = HB.netz(H, FASSUNG, stulpe_laenge=0.034)
+        H = HB.anlegen(HB.haltung("faust"), abst, welt, finger=finger, luft=0.0015, fassung=FASSUNG, protokoll=prot)
+        # Daumen um den Stiel: Endgelenk und Kuppe liegen aussen auf den Mittelgliedern von Zeige- und Mittelfinger (Urteil 2026-12-09)
+        ol, dl = welt.zurueck(o), HB._n(welt.zurueck(o + d) - welt.zurueck(o))
+        def aussen(name):
+            pts, _ = HB.finger_kette(name, H)
+            m = 0.5 * (pts[1] + pts[2])
+            q = (m - ol) - dl * ((m - ol) @ dl)
+            return m + HB._n(q) * float(os.environ.get("AXT_DAUMEN_AUF", "0.017"))
+        H, rest = HB.daumen_zielen(H, [aussen("zeige"), aussen("mittel")], nach_welt=welt, abstand=abst, mit_ballen=True, ruhe=0.02)
+        prot.append(("daumen", tuple(round(float(x), 1) for x in H["daumen"]), "rest", round(float(rest), 4)))
+        n = HB.netz(H, FASSUNG, stulpe_laenge=STULPE)
         Vh = welt(np.array(n.v))
         return n, Vh, welt, W, H, prot
     if os.environ.get("AXT_PG"):
@@ -120,7 +131,7 @@ def faust_bauen(variante, M):
     Vh = Vh + np.where(zu[:, None], q / np.maximum(rr, 1e-9)[:, None] * (0.0094 + frei - rr)[:, None], 0.0)
     if SPIEGEL:                                       # Spiegeln dreht den Umlaufsinn der Flaechen
         n.f = [tuple(reversed(f)) for f in n.f]
-    y0 = welt(np.array((0.0, -0.034, 0.0)))        # Ende des Handschuhschafts (Handgelenkraum -> Aermel-Raum)
+    y0 = welt(np.array((0.0, -STULPE, 0.0)))        # Ende des Handschuhschafts (Handgelenkraum -> Aermel-Raum)
     return n, Vh, welt, W, o, d, abst, y0, H
 
 
@@ -132,14 +143,19 @@ def main():
     n, Vh, welt, W, o, d, abst, y0, H = faust_bauen(variante, M)
     print("MESS handgelenk_m", np.round(W, 4), "abstand_manschette_m", round(float(np.linalg.norm(W)), 4))
     # Bruecke: Ringe vom Manschettenmund (innen) zum Ende des Schafts
-    start = np.array((0.0, 0.0, 0.002))          # Bruecke beginnt am Manschettenmund, nicht darin (Regel 30)
-    ende = y0
-    t = (ende - start) / np.linalg.norm(ende - start)
-    ringe = []
+    # Der Schaft taucht in den Manschettenmund: die Bruecke ist so schmal wie das Handgelenk und endet in der Manschette.
     z_ = np.array((0.0, 0.0, 1.0))
-    p1 = start + z_ * 0.030                           # erst gerade aus dem Manschettenmund heraus (Regel 30), dann zur Hand knicken
-    pm = (p1 + ende) / 2
-    pfad = ((start, z_, 0.035, 0.034), (p1, z_, 0.036, 0.033), (pm, (z_ + t) / np.linalg.norm(z_ + t), 0.037, 0.032), (ende, t, 0.037, 0.030))
+    ende = y0
+    seit = ende - z_ * (ende @ z_)
+    tief = float(os.environ.get("AXT_TIEF", "0.030"))
+    start = seit / max(np.linalg.norm(seit), 1e-9) * min(np.linalg.norm(seit), float(os.environ.get("AXT_MUND", "0.013"))) - z_ * tief
+    t = (ende - start) / np.linalg.norm(ende - start)
+    tw = welt.R[:, 1] / np.linalg.norm(welt.R[:, 1])
+    hw, ht = 0.034 * K_HAND, 0.026 * K_HAND
+    p1 = start + z_ * float(os.environ.get("AXT_GERADE", "0.028"))   # erst gerade aus dem Mund, am Kragen vorbei (Regel 30), dann zur Hand
+    t1 = (ende - p1) / np.linalg.norm(ende - p1)
+    pfad = ((start, z_, hw * 1.05, ht * 1.05), (p1, (z_ + t1) / np.linalg.norm(z_ + t1), hw * 1.03, ht * 1.03), (ende, (t1 + tw) / np.linalg.norm(t1 + tw), hw, ht))
+    ringe = []
     for c, tk, hw, ht in pfad:
         uk = np.cross(tk, welt.R[:, 2])
         uk /= np.linalg.norm(uk)

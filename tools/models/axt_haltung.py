@@ -108,8 +108,8 @@ def axt_nach_kamera(swing, wind=0.0):
 
 
 def huelle_nach_kamera(swing, wind=0.0):
-    """Aermel-Datei (Manschette, starr) -> Kamera."""
-    return griff(swing, wind)
+    """Aermel-Datei -> Kamera: seit #1097 folgt die Manschette Biegung und Ruhedrehung der Axt (WeaponPose.MeleeSleeve)."""
+    return biegung(swing, wind) @ ruhedrehung(swing) @ griff(swing, wind)
 
 
 def axt_im_huellenraum(swing, wind=0.0):
