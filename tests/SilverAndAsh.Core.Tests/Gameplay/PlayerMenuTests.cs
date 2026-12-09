@@ -10,7 +10,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// </summary>
 public class PlayerMenuTests
 {
-    private static Player NewPlayer() => new(LevelParser.Parse("P"));
+    private static Player NewPlayer() => new(LevelParser.Parse("P"), new Random(0));
 
     private static PlayerInput Press(MenuKey key) => PlayerInput.None with { PressMenu = key };
 

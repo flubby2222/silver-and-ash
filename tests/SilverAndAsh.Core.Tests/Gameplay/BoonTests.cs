@@ -29,7 +29,7 @@ public class BoonTests
     [Fact]
     public void A_level_up_offers_as_many_different_boons_from_the_pool_as_the_balance_says()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         player.AddExperience(FirstLevel, []);
 
@@ -85,7 +85,7 @@ public class BoonTests
     {
         // An offer of its own that leaves exactly one boon out (issue #586) - with the whole pool on offer,
         // nothing would be missing.
-        var player = new Player(LevelParser.Parse("P"), balance: Balance.Default with
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Balance.Default with
         {
             Boons = Balance.Default.Boons with { Offered = Pool.Length - 1 },
         });
@@ -305,7 +305,7 @@ public class BoonTests
     [Fact]
     public void The_view_turns_while_a_boon_waits()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         player.AddExperience(Balance.Default.Experience.LevelCosts[0].Cost, []);
         var yaw = player.View.YawRadians;
 
@@ -317,7 +317,7 @@ public class BoonTests
     [Fact]
     public void A_player_without_a_level_up_cannot_choose()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var events = new List<GameEvent>();
 
         var chosen = player.Choose(Boon.Health, events);
@@ -342,7 +342,7 @@ public class BoonTests
     public void A_dead_player_cannot_choose_health_to_live_again()
     {
         // The bonus choice stays open when hit (issue #346) - also by the deadly hit. Choosing then changes nothing.
-        var player = new Player(LevelParser.Parse("P"), balance: OfferAll);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: OfferAll);
         player.AddExperience(FirstLevel, []);
         player.TakeDamage(player.MaxHealth, []);
         var events = new List<GameEvent>();
@@ -492,7 +492,7 @@ public class BoonTests
             Player = OfferAll.Player with { MaxHealth = 100 },
             Boons = OfferAll.Boons with { Health = 30, HealthCap = 1000, Damage = 0.5f, Experience = 1f },
         };
-        var player = new Player(LevelParser.Parse("P"), balance: balance);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: balance);
         player.AddExperience(balance.Experience.LevelCosts[0].Cost, []);
         player.Choose(Boon.Health, []);
 
@@ -513,7 +513,7 @@ public class BoonTests
     /// </summary>
     private static Player PlayerWith(Boon boon, int times, int damageFirst = 0, Balance? balance = null)
     {
-        var player = new Player(LevelParser.Parse("P"), balance: balance ?? OfferAll);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: balance ?? OfferAll);
         if (damageFirst > 0)
         {
             player.TakeDamage(damageFirst, []);

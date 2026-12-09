@@ -75,8 +75,8 @@ public class GormCoverTests
         public Duel(Balance balance, int seed, params Column[] columns)
         {
             Level = Hall(columns);
-            Player = new Player(Level, balance: balance);
-            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, 6f), -Vector3.UnitZ, balance, new Random(seed));
+            Player = new Player(Level, new Random(0), balance: balance);
+            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, 6f), new Random(seed), -Vector3.UnitZ, balance);
             Wear = new ColumnWear(balance.Columns.HitsToBreak);
         }
 

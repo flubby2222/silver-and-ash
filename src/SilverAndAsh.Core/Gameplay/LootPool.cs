@@ -30,7 +30,7 @@ public sealed class LootPool
     {
         ArgumentNullException.ThrowIfNull(values);
         _values = values;
-        _random = new Random(unchecked((seed * 6007) ^ 0x7EA5_0194));
+        _random = SeedStreams.Start(SeedStream.Equipment, seed);
         _left = [.. Equipment.All];
         foreach (var taken in alreadyInRun ?? [])
         {

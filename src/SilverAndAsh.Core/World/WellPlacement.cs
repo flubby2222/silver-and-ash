@@ -16,7 +16,7 @@ public static class WellPlacement
         ArgumentNullException.ThrowIfNull(generated);
         ArgumentNullException.ThrowIfNull(well);
 
-        var random = new Random(unchecked((generated.Seed * 53) + 0x3E11));
+        var random = SeedStreams.Start(SeedStream.WellPlace, generated.Seed);
         if (random.NextDouble() >= well.LevelChance)
         {
             return generated with { Well = null };

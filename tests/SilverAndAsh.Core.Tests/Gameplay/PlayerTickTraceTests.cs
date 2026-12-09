@@ -129,7 +129,7 @@ public class PlayerTickTraceTests
         var start = level.PlayerStartPosition;
         CylinderBody[] bodies = [new(start + new Vector3(4f, 0f, -4f), 0.4f, 1.8f)];
         BoxBody[] boxes = [new(start + new Vector3(-4.5f, 0f, 5f), start + new Vector3(-3.5f, 0.6f, 6f))];
-        var player = new Player(level, () => bodies, Balance.Default, new Random(seed), () => boxes);
+        var player = new Player(level, new Random(seed), () => bodies, Balance.Default, () => boxes);
         player.Equip(1, WeaponKind.Rifle);
         player.Equip(2, WeaponKind.Blunderbuss);
 
@@ -192,7 +192,7 @@ public class PlayerTickTraceTests
             Enumerable.Range(0, 15).Select(x => (x, z) == (7, 3) ? 'P' : '.').ToArray()));
         var level = LevelParser.Parse(string.Join('\n', rows));
         var player = new Player(level, balance: Balance.Default, random: new Random(seed));
-        var gorm = new Gorm(9, player.Position + new Vector3(0f, 0f, 9f), -Vector3.UnitZ, Balance.Default, new Random(seed));
+        var gorm = new Gorm(9, player.Position + new Vector3(0f, 0f, 9f), new Random(seed), -Vector3.UnitZ, Balance.Default);
 
         var random = new Random(seed);
         var trace = new StringBuilder();

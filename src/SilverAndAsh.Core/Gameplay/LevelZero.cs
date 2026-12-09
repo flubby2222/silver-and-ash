@@ -50,6 +50,6 @@ public sealed class LevelZero
     public GameWorld NextRun(GameWorld finished)
     {
         ArgumentNullException.ThrowIfNull(finished);
-        return NewRun(new Random(finished.Seed).Next(), finished.Balance);
+        return NewRun(SeedStreams.Next(finished.Seed), finished.Balance);
     }
 }

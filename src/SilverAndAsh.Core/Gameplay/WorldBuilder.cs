@@ -41,7 +41,7 @@ internal static class WorldBuilder
     /// </summary>
     internal static Cast Figures(Level level, int seed, Balance balance, IReadOnlyList<PlacedRoom> rooms, Random random)
     {
-        var variantRandom = new Random(unchecked((seed * 6469) ^ 0x7A21_E3));
+        var variantRandom = SeedStreams.Start(SeedStream.Variants, seed);
         var dummies = level.DummyPositions.Select((position, index) => new TrainingDummy(index, position, balance)).ToList();
 
         // Ghoul numbers continue after the dummies': every target has its own number.
@@ -67,7 +67,7 @@ internal static class WorldBuilder
         // Gorm (at most one, 'T') comes after the wardens; he starts looking towards the player's start.
         var gorm = level.BossPositions
             .Select(position => new Gorm(
-                dummies.Count + ghouls.Count + bats.Count + wardens.Count, position, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance, random,
+                dummies.Count + ghouls.Count + bats.Count + wardens.Count, position, random, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance,
                 rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet()))
             .FirstOrDefault();
 
