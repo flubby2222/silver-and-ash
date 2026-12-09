@@ -43,7 +43,7 @@ public static class DoorClearance
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(doors);
         return doors
-            .Where(door => door.RoomA == room.Index || door.RoomB == room.Index)
+            .Where(door => door.Joins(room.Index))
             .SelectMany(door => door.Cells.Select(cell => Of(cell, room.FloorCells)))
             .ToList();
     }

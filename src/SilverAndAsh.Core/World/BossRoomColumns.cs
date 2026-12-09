@@ -72,7 +72,7 @@ public static class BossRoomColumns
     public static IReadOnlyList<(int X, int Z)> KeptClear(PlacedRoom room)
     {
         ArgumentNullException.ThrowIfNull(room);
-        var gorm = room.BossSlots is { Count: > 0 } slots ? slots[0] : EnemyPlacement.Middle(room);
+        var gorm = room.BossSlots is { Count: > 0 } slots ? slots[0] : PlacementMath.MiddleCell(room.FloorCells);
         return [gorm, Stairs.CellIn(room.FloorCells)];
     }
 
