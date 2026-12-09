@@ -67,6 +67,12 @@ public sealed partial class GameWorld
     private List<(int X, int Z)> _enemyPathWalls = [];
     private Level _enemyLevel;
     private readonly List<Chest> _chests;
+
+    // Issue #974: the loot plan of the run - which chests hold equipment, which combat rooms leave a key for sure -
+    // and whether a weapon has dropped yet (Gorm gives one if not).
+    private readonly IReadOnlySet<int> _chestsWithEquipment;
+    private readonly IReadOnlyDictionary<int, int> _guaranteedKeys;
+    private bool _weaponDropped;
     private readonly IReadOnlyList<TeleporterPlan> _teleporterPlan;
     private readonly List<Teleporter> _teleporters;
     private bool _lossReported;
@@ -139,6 +145,10 @@ public sealed partial class GameWorld
 
         _chestPlan = chests ?? [];
         _chests = _chestPlan.Select((plan, index) => new Chest(index, plan, level)).ToList();
+
+        // Issue #974: planned once for the run, each with a generator of its own, so no other roll moves.
+        _chestsWithEquipment = LootPlan.ChestsWithEquipment(seed, _chestPlan, _roomPlan, _gorm is not null, Balance);
+        _guaranteedKeys = LootPlan.GuaranteedKeys(seed, _chestPlan, _roomPlan, _doorPlan);
 
         _teleporterPlan = teleporters ?? [];
         _teleporters = _teleporterPlan.Select((plan, index) => new Teleporter(index, plan, level)).ToList();
@@ -806,9 +816,10 @@ public sealed partial class GameWorld
             _events.Add(new PickupDropped(vial.Id, vial.Kind, place));
         }
 
-        // Equipment from the loot pool (decision record 0008), at least of the chest's tier. Both the chance and the
-        // draw come from the pool's own generator, so silver, keys and fights roll as before.
-        if (LootPool.Roll(Balance.Chests.Of(chest.Tier).EquipmentChance))
+        // Equipment from the loot pool (decision record 0008), at least of the chest's tier - if the loot plan of the
+        // run gave this chest some (issue #974). The draw comes from the pool's own generator, so silver, keys and
+        // fights roll as before.
+        if (_chestsWithEquipment.Contains(chest.Id))
         {
             var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(-MathF.PI / 5f));
             DropEquipment(LootPool.Draw(chest.Tier.LootTier()), chest.Plan.Silver, chest.Position + (side * Out) + lid);
@@ -836,6 +847,7 @@ public sealed partial class GameWorld
         if (piece.Weapon is { } found)
         {
             WeaponEffects.RollFind(found);
+            _weaponDropped = true;
         }
 
         EquipmentDrop drop = piece.Weapon is { } weapon
@@ -1300,8 +1312,9 @@ public sealed partial class GameWorld
         _events.Add(new PickupDropped(vial.Id, vial.Kind, places.Vial));
 
         // The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
+        // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item.
         var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
-        DropEquipment(LootPool.Draw(tier, mayRise: false), Balance.Gorm.ExtraSilver, places.Equipment);
+        DropEquipment(LootPool.Draw(tier, mayRise: false, item: _weaponDropped), Balance.Gorm.ExtraSilver, places.Equipment);
     }
 
     /// <summary>Gap between Gorm's piece and the staircase's box; see <see cref="BossLootPlacement.StairsClearance"/>.</summary>
@@ -1335,20 +1348,29 @@ public sealed partial class GameWorld
         _events.Add(new SilverDropped(pile.Id, amount, position));
     }
 
-    /// <summary>With <paramref name="chance"/>, drops one key at <paramref name="position"/>.</summary>
-    private void MaybeDropKey(float chance, Vector3 position)
+    /// <summary>With <paramref name="chance"/>, drops one key at <paramref name="position"/>; true if it did.</summary>
+    private bool MaybeDropKey(float chance, Vector3 position)
     {
         if (_lootRandom.NextDouble() >= chance)
         {
-            return;
+            return false;
         }
 
+        DropKey(position);
+        return true;
+    }
+
+    private void DropKey(Vector3 position)
+    {
         var key = new Loot(_nextLootId++, LootKind.Key, 1, position);
         _loot.Add(key);
         _events.Add(new KeyDropped(key.Id, position));
     }
 
-    /// <summary>A cleared room may leave a key, on the floor cell nearest to its middle.</summary>
+    /// <summary>
+    /// A cleared room may leave a key, on the floor cell nearest to its middle - and leaves at least as many as the loot
+    /// plan holds for it (issue #974). The chance is rolled either way, so the plan shifts no later roll.
+    /// </summary>
     private void MaybeDropKeyIn(RoomState room)
     {
         var middleX = (float)room.Cells.Average(cell => cell.X);
@@ -1359,7 +1381,11 @@ public sealed partial class GameWorld
             .ThenBy(cell => cell.X)
             .First();
         var floor = new Vector3((x + 0.5f) * Level.CellSize, Level[x, z].FloorHeight, (z + 0.5f) * Level.CellSize);
-        MaybeDropKey(Balance.Keys.RoomChance, floor);
+        var dropped = MaybeDropKey(Balance.Keys.RoomChance, floor) ? 1 : 0;
+        for (var i = dropped; i < _guaranteedKeys.GetValueOrDefault(room.Index); i++)
+        {
+            DropKey(floor);
+        }
     }
 
     /// <summary>Loot falls to the floor; a living player who touches it takes it (always - nothing of value is wasted).</summary>
