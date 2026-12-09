@@ -91,6 +91,8 @@ Das zeigt `assets/balance.json` (A) neben der Kopie (B) und den Unterschied B - 
 
 Die Berechnung steht in [`BalanceReport.cs`](../src/SilverAndAsh.Core/Balancing/BalanceReport.cs), das Tool in [`tools/SilverAndAsh.BalanceReport`](../tools/SilverAndAsh.BalanceReport/Program.cs). Das Tool gehört nicht zum Release.
 
+Für die Beute über viele Seeds (Waffen, Gegenstände, Silber je Quelle) gibt es [`tools/SilverAndAsh.LootReport`](../tools/SilverAndAsh.LootReport/Program.cs); Aufruf und Grenzen stehen in der Beute-Messung unten.
+
 ## Balancing-Runden
 
 Vor jedem Release gibt es eine Balancing-Runde (Regel in `CLAUDE.md`):
@@ -102,6 +104,86 @@ Vor jedem Release gibt es eine Balancing-Runde (Regel in `CLAUDE.md`):
 Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreiben keine Zeile in `runs.log`. Ältere Vorschau-Läufe lassen sich dort nicht sicher erkennen, weil eine Zeile weder Raum noch Startart nennt; einen Hinweis gibt höchstens die Raumzahl (`rooms 0/0`, `0/1` oder `1/1` statt der Kampfräume einer ganzen Ebene 0, wie sie aber auch ein Lauf mit `--level` zeigt).
 
 Ergebnis hier eintragen, neueste Runde oben.
+
+### Beute-Messung über 200 Seeds – 09.12.2026 (Issue #974, nur Messung, nichts geändert)
+
+**Anlass:** Der Mensch sagt: „Lootdrops sind zu Random“. Dieser Abschnitt misst, was über viele Seeds wirklich fällt. Es ändert sich weder Spielverhalten noch `assets/balance.json`.
+
+**Aufruf:** `dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..200` (Optionen: `[balance.json] [--seeds N | A..B] [--format md|csv] [--out Datei]`; CSV hat eine Zeile je Seed und Quelle). Der Lauf dauert etwa 5 s. Die Rechnung steht in [`LootReport.cs`](../src/SilverAndAsh.Core/Balancing/LootReport.cs), das Tool in [`tools/SilverAndAsh.LootReport`](../tools/SilverAndAsh.LootReport/Program.cs); getestet in `LootReportTests`. Das Tool gehört nicht zum Release.
+
+**Methode:** Es baut je Seed die echte Ebene 0 (`LevelZero.NewRun`, `Balance.Default`) und spielt den echten Ablauf der Welt: Gegner sterben über `TakeDamage` (die Drops würfelt `GameWorld.DropFromTheDead`), das Betreten der Räume räumt Arenen, lässt Raumschlüssel fallen und hebt Kisten, geöffnet werden die Kisten mit einem echten `Interact`-Tick, Gorm fällt zuletzt. Keine nachgebaute Formel; der Zufall kommt allein aus dem Seed im Spielzustand.
+
+**Was die Messung nicht abdeckt (ehrlich):**
+- **Die Beute hängt davon ab, wie gespielt wird.** Gemessen wird *eine feste Reihenfolge*: erst alle Gegner, dann die Räume nach Nummer mit ihren Kisten, Gorm zuletzt, und **jede Kiste wird geöffnet** (jede hat einen Schlüssel). Silber der Gegner und die Ausrüstung aus dem `LootPool` (jedes Stück nur einmal) kommen aus gemeinsamen Zufallsströmen; andere Reihenfolge oder ausgelassene Kisten verschieben, *was* fällt, nicht die Größenordnung. Der Spieler lässt in der Wirklichkeit Kisten aus, also liegt die echte Beute eher darunter.
+- Kein Spielgeschick, kein Schaden, kein Tod; Ghul-Varianten und Schlüsselwürfe sind dabei.
+- Der Zugang zum Geheimraum (bröckelnde Wand, #985) wird nicht abgelaufen; der Spieler steht direkt im Raum.
+- Der Händler ist nicht abgebildet. Nur Ebene 0 existiert; „je Ebene“ heißt hier „je Seed“.
+- Kisteninhalt (Stufe, Schloss, Silber, Trank) steht schon beim Bau der Ebene fest; nur die Ausrüstung wird beim Öffnen gezogen.
+
+#### Ergebnis (Seeds 1..200, alle 1420 Kisten geöffnet; Kisten je Lauf Min 4, Median 7, Max 11)
+
+Summe je Lauf:
+
+| Wert | Min | Median | Max | Mittel | Streuung (Variationskoeffizient) | Läufe mit 0 |
+|---|---:|---:|---:|---:|---:|---:|
+| Waffen | 0 | 1 | 4 | 1,49 | 0,69 | 19 % |
+| Gegenstände | 0 | 3 | 7 | 3,2 | 0,38 | 1 % |
+| Silber | 309 | 443,5 | 673 | 444,71 | 0,14 | 0 % |
+| Blutfläschchen | 4 | 11 | 20 | 10,73 | 0,27 | 0 % |
+| Munition | 0 | 3 | 8 | 3,2 | – | 4 % |
+| Schlüssel | 0 | 4 | 11 | 4,38 | 0,53 | 4 % |
+
+Ausrüstung je Lauf (Waffen plus Gegenstände): Mittel 4,68, Standardabweichung 1,51.
+
+| Stücke | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Läufe | 2 | 13 | 28 | 50 | 46 | 42 | 12 | 5 | 2 |
+
+Nach Quelle (Min / Median / Max; Waffen im Mittel und Anteil Läufe ohne):
+
+| Quelle | Silber | Waffen (Mittel, Läufe ohne) | Gegenstände (Mittel) |
+|---|---|---|---|
+| Gegner | 52 / 95 / 139 | 0 | 0 |
+| Kampfraum-Kisten | 0 / 59 / 194 | 0,36 (67 %) | 0,87 |
+| Schatzraum-Kisten | 27 / 106 / 234 | 0,55 (54 %) | 1,19 |
+| Geheimraum-Kisten | 20 / 44,5 / 120 | 0,22 (79 %) | 0,50 |
+| Gorm | 100 / 126 / 150 | 0,36 (64 %) | 0,64 |
+
+Gegner geben außerdem Blutfläschchen (Median 7), Munition (3) und Schlüssel (3); geräumte Räume geben Schlüssel (Median 1, 23 % der Läufe keinen). Ohne Waffe aus Kisten (Gorm nicht gezählt) bleiben 58 von 200 Läufen.
+
+Stufe der gefundenen Stücke nach Herkunft (alle Läufe zusammen):
+
+| Herkunft | Worn | Forged | Royal | Vampiric |
+|---|---:|---:|---:|---:|
+| Beggar's Chest | 142 | 14 | 0 | 0 |
+| Guard's Chest | 0 | 212 | 31 | 0 |
+| King's Chest | 0 | 0 | 249 | 27 |
+| Vampire's Chest | 0 | 0 | 0 | 61 |
+| Gorm | 0 | 0 | 152 | 48 |
+
+Kistenstufen je Lauf laut Balance-Report: Beggar 2,6 (0–7), Guard 2,44 (0–6), King 1,77 (0–4), Vampire 0,31 (0–2); verschlossene Kisten im Mittel 2,62 (0–6), erwartete Schlüssel 4,46, Schlüssel je Schloss 0,44–5,42.
+
+**Ausreißer (Seed, Wert):**
+
+| Maß | Wenigste | Meiste |
+|---|---|---|
+| Stücke Ausrüstung | 55 (1), 105 (1), 2 (2) | 4 (9), 68 (9), 5 (8) |
+| Silber | 151 (309), 15 (311), 110 (311) | 4 (673), 78 (601), 191 (599) |
+| Waffen | 1 (0), 2 (0), 12 (0) | 4 (4), 68 (4), 78 (4) |
+
+Die vollständigen Tabellen je Quelle liefert das Tool (`--format md`), die Rohdaten je Seed `--format csv`.
+
+#### Vorschlag der Leitung, vom Menschen nicht bestätigt
+
+Nichts davon ist umgesetzt. Jede Regel nennt den Messwert, auf dem sie ruht.
+
+1. **Mindestens eine Waffe je Ebene.** 19 % der Läufe (38 von 200) finden gar keine Waffe, die Seeds 1, 2 und 12 gleich zu Beginn; Waffen schwanken am stärksten (Variationskoeffizient 0,69, Spanne 0–4).
+2. **Ein Korridor für Ausrüstung je Ebene** (etwa 3 bis 6 Stücke, durch ein Mindest-/Höchstmaß im `LootPool`). Heute reicht es von 1 (Seeds 55, 105) bis 9 (Seeds 4, 68); 34 von 200 Läufen liegen außerhalb von 3 bis 6.
+3. **Gorms Stück als festes Muster statt Münzwurf.** Seine Beute ist zu 64 % ein Gegenstand und nur zu 36 % eine Waffe; die Stufe ist schon fest (Royal 152, Vampiric 48). Vorschlag: Gorm gibt eine Waffe, wenn der Lauf bis dahin keine fand, sonst einen Gegenstand.
+4. **Silber mit Boden je Kistenart.** Kampfraum-Kisten geben 0 bis 194 Silber (Median 59), Geheimraum-Kisten 20 bis 120; die Summe je Lauf streut nur mäßig (309–673, Variationskoeffizient 0,14). Ein Boden je Kiste (etwa 20) nimmt die leeren Fälle, ohne die Summe zu verändern.
+5. **Schlüssel für verschlossene Kisten sichern.** 4 % der Läufe haben 0 Schlüssel und die Schlüssel je Schloss reichen von 0,44 bis 5,42 (Variationskoeffizient 0,53, höchste Streuung nach den Waffen). Vorschlag: mindestens so viele Schlüssel erreichbar, wie es Schlösser gibt.
+
+Nicht vorgeschlagen, aber gemessen: Beggar-Kisten heben ihre Stufe in 14 von 156 Fällen (9 %) um eine Stufe an.
 
 ### Runde 5 – 01.12.2026 (vor dem Release, Issue #205, eine Wertänderung, vorläufig)
 
