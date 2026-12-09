@@ -67,7 +67,7 @@ Alle Nahkampfwaffen laufen durch [`GameWorld.StrikeWithMelee`](../../src/SilverA
 | Krypta-Wächter, breiter Schlag | 40 (`cryptWarden.swingDamage`) | nichts (`CryptWarden.cs`) |
 | Gorm, Hammer mit Schockwelle | 40 (`gorm.hammerDamage`) | nichts; trifft er niemanden, steckt seine Keule 2 s (Zustand Gorms, siehe oben) |
 | Gorm, Kettenschwung | 30 (`gorm.swingDamage`) | nichts |
-| Gorm, Kettenwurf (Haken) | 20 (`gorm.throwDamage`) | **Gezogen werden**: bis zu 3 m von Gorm aus innerhalb von 0,4 s, ohne Steuerung (`gorm.pullDistance`, `gorm.pullTime`) |
+| Gorm, Kettenwurf (Haken) | 20 (`gorm.throwDamage`) | **Gezogen werden**: bis auf 3 m an Gorm heran, innerhalb von 0,4 s, ohne Steuerung (`gorm.pullDistance`, `gorm.pullTime`) |
 | Gorm, Steine in Phase 2 | 25 (`gorm.stoneDamage`) | nichts |
 
 Außer dem Haken schiebt, bremst oder betäubt kein Gegnerangriff einen Spieler.
@@ -98,16 +98,16 @@ Am 2026-12-09 gegeben, als Kommentar am Issue #1033 festgehalten; hier wörtlich
 
 1. **Taumeln.** Frage: „Wann soll ein Gegner taumeln, also kurz aus dem Tritt kommen, ohne dass sein Angriff abbricht? Heute gibt es das nur bei Gorm.“ Antwort: „Nur starke treffer. haben wir bereits einen stunn Effekt? Was ist der unterschied zwischen taumeln und betäuben?“ (Zur Wahl stand: „Nur starke Treffer: Aufgeladener Nahkampf, Keule, nahe Schrotladung. Leichte Klingenschläge bleiben weich, schwere bekommen Gewicht.“) **Deutung der Leitung, nicht nachgefragt:** Die Antwort wählt die Option „Nur starke Treffer“; ob der Mensch nach der Erklärung im Abschnitt „Betäuben und Taumeln im Vergleich“ dabei bleibt, ist offen.
 2. **Niederwurf.** Frage: „Soll es einen Niederwurf geben, bei dem ein Gegner etwa eine Sekunde liegt und wieder aufsteht?“ Antwort: „Nein“ (Option: „Betäuben, Taumeln und Zurückschleudern genügen.“). **Vom Menschen abgelehnt am 2026-12-09.**
-3. **Spieler.** Frage: „Soll auch ein Spieler bei Treffern reagieren?“ Antwort: „Vorerst nicht (Recommended)“ (Option: „Der Spieler behält immer die Steuerung; der Kampf lebt vom Ausweichen.“). Gemeint ist: Ein Spieler bekommt vorerst keine Trefferzustände; das bestehende Gezogenwerden durch Gorms Haken bleibt.
+3. **Spieler.** Frage: „Soll auch ein Spieler bei Treffern reagieren?“ Antwort: „Vorerst nicht (Recommended)“ (Option: „Der Spieler behält immer die Steuerung; der Kampf lebt vom Ausweichen.“). **Entschieden ist nur:** Ein Spieler bekommt vorerst keine neuen Trefferzustände. **Deutung der Leitung, nicht nachgefragt:** Dass Gorms Haken bleibt. Begründung der Leitung: Die Frage nannte den Haken als Bestand („Heute verliert er nur Leben; nur Gorms Haken zieht ihn heran“). Der Widerspruch zum Optionstext ist offen, denn der Haken nimmt einem Spieler die Steuerung (`Player.LimitInput`). Siehe offene Frage 2 in Abschnitt 5.
 4. **Schonzeit.** Frage: „Soll ein Gegner nach Betäuben oder Taumeln kurz geschützt sein (Schonzeit)?“ Antwort: „Ja, alle Gegner kurz (Recommended)“ (Option: „Etwa eine halbe Sekunde für alle; Gorm behält seine 5 Sekunden.“).
 
-**Nicht entschieden und deshalb weiter Vorschlag der Leitung:** die genauen Dauern, was über die genannten Beispiele (aufgeladener Nahkampf, Keule, nahe Schrotladung) hinaus als „starker Treffer“ zählt, die Gewichtsklassen der Gegner, die Reihenfolge der Stufen.
+**Nicht entschieden und deshalb weiter Vorschlag der Leitung:** die genauen Dauern, was überhaupt als „starker Treffer“ zählt (die Beispiele aufgeladener Nahkampf, Keule, nahe Schrotladung stammen aus der Frage der Leitung, nicht vom Menschen), die Gewichtsklassen der Gegner, die Reihenfolge der Stufen.
 
 ---
 
 # Teil B – Entwurf (Vorschlag der Leitung, in den Punkten der Entscheidungen angepasst)
 
-Die vier Entscheidungen oben sind eingearbeitet. **Alles andere in Teil B ist Vorschlag der Leitung, vom Menschen nicht bestätigt**, und die Zahlen sind Größenordnungen zum Diskutieren, keine Werte für `balance.json`.
+Die vier Antworten oben sind eingearbeitet; was darin Deutung der Leitung ist, steht jeweils als solche da. **Alles andere in Teil B ist Vorschlag der Leitung, vom Menschen nicht bestätigt**, und die Zahlen sind Größenordnungen zum Diskutieren, keine Werte für `balance.json`.
 
 ## 4. Entwurf als Zustandsmaschine
 
@@ -120,16 +120,16 @@ Alle Trefferzustände sind, wie `Stun`, Einträge in [`StatusKind`](../../src/Si
 | Zustand | Wirkung | Dauer (Größenordnung, Vorschlag) | Löst aus | Unterbrochen durch | Erneuter Treffer |
 | --- | --- | --- | --- | --- | --- |
 | **Frei** | Normalzustand | – | – | – | – |
-| **Taumeln** (neu; Auslöser „nur starke Treffer“ entschieden) | Gegner bleibt kurz stehen und beginnt keinen neuen Angriff; ein **laufendes Ausholen geht weiter** (anders als Betäuben) | 0,2 bis 0,3 s (Vorbild: heutiges Taumeln Gorms, 0,2 s) | starke Treffer: aufgeladener Nahkampf, Keule, nahe Schrotladung (Beispiele des Menschen); weitere Fälle offen | Stun und Zurückschleudern ersetzen es (höhere Stufe); sonst nur Ablauf | solange es läuft kein Neustart (sonst hält ein Schlagwechsel jeden fest); danach Schonzeit |
+| **Taumeln** (neu; Auslöser „nur starke Treffer“ ist Deutung der Leitung, nicht nachgefragt) | Gegner bleibt kurz stehen und beginnt keinen neuen Angriff; ein **laufendes Ausholen geht weiter** (anders als Betäuben) | 0,2 bis 0,3 s (Vorbild: heutiges Taumeln Gorms, 0,2 s) | starke Treffer: aufgeladener Nahkampf, Keule, nahe Schrotladung (Beispiele aus der Frage der Leitung, vom Menschen nicht ausgewählt); weitere Fälle offen | Stun und Zurückschleudern ersetzen es (höhere Stufe); sonst nur Ablauf | solange es läuft kein Neustart (sonst hält ein Schlagwechsel jeden fest); danach Schonzeit |
 | **Stun** (besteht) | Gegner steht und greift nicht an, Ausholen bricht ab | 0,5 s (`statusEffects.stun.seconds`) | wie heute der Waffeneffekt; ob zusätzlich gezielte Auslöser: offen | Zurückschleudern ersetzt es | Wie heute: Neustart auf volle Dauer, **danach aber Schonzeit** |
 | **Zurückschleudern** (besteht) | Gegner gleitet 3 bis 6 m zurück und tut währenddessen nichts | 0,25 s (`club.knockbackTime`) | Keule wie heute; Wuchtwaffen später als Tabelleneintrag | Wand begrenzt die Strecke, nicht die Zeit | Neustart wie heute, danach Schonzeit |
-| **Schonzeit** (neu; „alle Gegner kurz“ entschieden) | Kein weiterer Zustand gleicher oder niedrigerer Stufe nimmt Platz | etwa 0,5 s (Option des Menschen: „etwa eine halbe Sekunde für alle“); Gorm behält 5 s (entschieden) | entsteht beim *Ende* von Taumeln, Stun oder Zurückschleudern | Ablauf | – |
+| **Schonzeit** (neu; entschieden ist „Ja, alle Gegner kurz“) | Kein weiterer Zustand gleicher oder niedrigerer Stufe nimmt Platz | etwa 0,5 s und Gorm 5 s (so im Optionstext der Leitung; die Zahl selbst hat der Mensch nicht genannt) | entsteht beim *Ende* von Taumeln, Stun oder Zurückschleudern | Ablauf | – |
 
 **Reihenfolge der Stufen (Vorschlag):** Taumeln < Stun < Zurückschleudern. Ein höherer Zustand ersetzt einen niedrigeren sofort; ein niedrigerer wird bei einem laufenden höheren ignoriert. Das ersetzt die heutige Mischung (der Schub steht im Code vor dem Stun, die Stun-Uhr läuft aber weiter).
 
 **Schwere Gegner (Vorschlag, nicht entschieden):** Ein Gegner bekommt eine Gewichtsklasse als Tabelleneintrag (nicht als Zweig im Code, nach CLAUDE.md „Neue Fälle nicht anhängen“): *leicht* (Fledermaus) und *mittel* (Ghul) nehmen alle Stufen, *schwer* (Krypta-Wächter) heute Stun, aber keinen Schub, *Boss* (Gorm) nur Taumeln mit langer Schonzeit wie heute (0,2 s und 5 s als Eintrag der Tabelle).
 
-**Spieler (entschieden):** Vorerst keine Trefferzustände für einen Spieler; nur das bestehende Gezogenwerden bleibt.
+**Spieler:** Entschieden ist nur, dass ein Spieler vorerst keine neuen Trefferzustände bekommt. Dass das bestehende Gezogenwerden durch Gorms Haken bleibt, ist Deutung der Leitung, nicht nachgefragt (offene Frage 2).
 
 ### Architektur (nach den Regeln aus CLAUDE.md)
 
@@ -162,13 +162,17 @@ Lesehilfe: Aus jedem Zustand führt der Tod hinaus (alle Zustände enden dann oh
 
 ## 5. Offene Fragen an den Menschen
 
-Die vier Fragen der ersten Fassung sind beantwortet (Abschnitt „Entscheidungen des Menschen“). Offen ist nur, ob der Mensch bei „Nur starke Treffer“ bleibt, nachdem die Leitung den Unterschied zwischen Betäuben und Taumeln erklärt hat (Abschnitt „Betäuben und Taumeln im Vergleich“ und Antwort im Chat). Weitere Fragen gibt es nicht.
+Die vier Fragen der ersten Fassung sind beantwortet (Abschnitt „Entscheidungen des Menschen“). Zwei Punkte bleiben offen:
+
+**1. Bleibt es bei „Nur starke Treffer“?** Der Mensch schrieb „Nur starke treffer.“ und stellte zwei Rückfragen; die Leitung deutete das als Wahl der Option. Ob er nach der Erklärung (Abschnitt „Betäuben und Taumeln im Vergleich“ und Antwort im Chat) dabei bleibt, ist nicht nachgefragt.
+
+**2. Bleibt Gorms Haken für den Spieler?** Der Mensch wählte „Vorerst nicht (Recommended)“ mit dem Optionstext „Der Spieler behält immer die Steuerung; der Kampf lebt vom Ausweichen.“ Gorms Haken nimmt dem Spieler aber die Steuerung (`Player.LimitInput`). Die Leitung nimmt an, dass er als Bestand bleibt (die Frage nannte ihn so); der Widerspruch zum Optionstext ist nicht geklärt.
 
 ## 6. Vorschlag für Folge-Issues
 
 Nichts davon ist angelegt; die Zuschnitte erst nach der Bestätigung des Menschen. Der *Niederwurf* steht nicht mehr darin (vom Menschen abgelehnt am 2026-12-09).
 
-1. **Gemeinsame Regel für Trefferzustände (Stufen, Ersetzen, Schonzeit).** Ein Typ, der Stun, Zurückschleudern und das Taumeln Gorms unter eine Tabelle bringt, mit Schonzeit je Art (0,5 s für alle, 5 s für Gorm). Betrifft [`Stun.cs`](../../src/SilverAndAsh.Core/Gameplay/Stun.cs), [`StatusEffects.cs`](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [`Knockback.cs`](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs), `GameWorld.cs`, `balance.json`; Tests tickweise gegen die heutigen Werte (der Zustand Gorms muss gleich bleiben).
+1. **Gemeinsame Regel für Trefferzustände (Stufen, Ersetzen, Schonzeit).** Ein Typ, der Stun, Zurückschleudern und das Taumeln Gorms unter eine Tabelle bringt, mit Schonzeit je Art (etwa 0,5 s für alle, 5 s für Gorm). Betrifft [`Stun.cs`](../../src/SilverAndAsh.Core/Gameplay/Stun.cs), [`StatusEffects.cs`](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [`Knockback.cs`](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs), `GameWorld.cs`, `balance.json`; Tests tickweise gegen die heutigen Werte (der Zustand Gorms muss gleich bleiben).
 2. **Taumeln als neuer Zustand.** Auslöser aus Waffenwerten statt Zufall (nur starke Treffer). Betrifft `StatusEffects.cs`, `GameWorld.StrikeWithMelee`, `Ghoul.cs`, `Bat.cs`, `CryptWarden.cs`, `balance.json`.
 3. **Zurückschleudern bricht ein Ausholen ab (Ghul; Wächter-Variante prüfen).** Heute wartet das Ausholen. Betrifft `Ghoul.cs`, `Bat.cs`, `Knockback.cs`; Balancing-Runde nötig.
 4. **Gewichtsklasse je Gegner als Tabelle.** Welche Zustände ein Gegner annimmt (ersetzt `Knockback => null` und die Sonderfälle bei Gorm). Betrifft `IEnemy.cs`, `GameWorld.StatusTicksOn`, `balance.json`.
