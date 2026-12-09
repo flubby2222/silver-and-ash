@@ -191,4 +191,87 @@ public class CrackedWallFightTests
         Assert.False(wall.IsCrumbling);
         Assert.False(world.Level[2, 6].IsSolid);
     }
+
+    // The player starts in the start room, the arena (one ghoul, asleep) is one row, its south wall is the cracked wall,
+    // the secret room lies behind it. The blade reaches 6 m here, so the player strikes the wall before the room is entered.
+    private const string EarlyMap = "#.P.#\n##.##\n#.G.#\n##.##\n#...#\n#...#";
+
+    private static readonly Balance LongBlade = Harmless with { Blade = Harmless.Blade with { Range = 6f } };
+
+    private static GameWorld EarlyWorld()
+    {
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "start", 0, 0, 5, 1, 0, Rows(0, 0), [], []),
+            new(1, RoomKind.Combat, "arena", 0, 2, 5, 1, 1, Rows(2, 2), [(2, 2)], []),
+            new(2, RoomKind.Secret, "nook", 0, 4, 5, 2, 2, Rows(4, 5), [], []),
+        ];
+        LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 3, 1, 2, RoomSide.South, DoorKind.Cracked)];
+        return new GameWorld(LevelParser.Parse(EarlyMap), 1, LongBlade, doors, rooms);
+    }
+
+    // Opens door A and walks in until the room is entered (it seals if enemies are alive).
+    private static void WalkIn(GameWorld world)
+    {
+        Run(world, PressF, 1);
+        Run(world, Forward, 5 * Second, () => world.Rooms[1].IsEntered);
+    }
+
+    [Fact]
+    public void A_wall_struck_before_the_room_is_entered_crumbles_stays_through_the_seal_and_falls_when_cleared()
+    {
+        var world = EarlyWorld();
+        var wall = world.Doors[Wall];
+
+        var events = Strike(world);
+
+        Assert.False(world.Rooms[1].IsEntered);
+        Assert.Single(events, e => e is WallCrumbled);
+        Assert.DoesNotContain(events, e => e is WallBroken);
+        Assert.True(wall.IsCrumbling);
+        Assert.True(world.Level[2, 3].IsSolid);
+
+        WalkIn(world);
+        Run(world, Forward, 2 * Second);
+
+        Assert.True(world.Rooms[1].IsSealed);
+        Assert.True(wall.IsCrumbling);
+        Assert.False(wall.IsOpen);
+        Assert.True(wall.Blocks);
+        Assert.True(world.Player.Position.Z < 6f, $"The player got to z = {world.Player.Position.Z}.");
+
+        KillEverything(world);
+        var after = Run(world, PlayerInput.None, 2);
+        after.AddRange(Run(world, Forward, 2 * Second));
+
+        Assert.Single(after, e => e is WallBroken);
+        Assert.True(wall.IsOpen);
+        Assert.True(world.Player.Position.Z > 8f, $"The player only got to z = {world.Player.Position.Z}.");
+    }
+
+    [Fact]
+    public void A_wall_that_crumbled_before_the_room_is_entered_falls_when_entering_clears_the_room()
+    {
+        var world = EarlyWorld();
+        var wall = world.Doors[Wall];
+        Strike(world);
+        Assert.True(wall.IsCrumbling);
+        KillEverything(world);
+        Run(world, PlayerInput.None, 5);
+        Assert.True(wall.IsCrumbling);
+
+        Run(world, PressF, 1);
+        var events = new List<GameEvent>();
+        for (var i = 0; i < 5 * Second && !world.Rooms[1].IsEntered; i++)
+        {
+            world.Tick(Forward);
+            events.AddRange(world.Events);
+        }
+
+        Assert.True(world.Rooms[1].IsCleared);
+        Assert.Single(events, e => e is RoomCleared);
+        Assert.Single(events, e => e is WallBroken);
+        Assert.True(wall.IsOpen);
+        Assert.False(world.Level[2, 3].IsSolid);
+    }
 }
