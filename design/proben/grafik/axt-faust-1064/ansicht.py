@@ -5,9 +5,10 @@ Ruhedrehung, Biegung und Schlagform je nach `swing` (0 = Ruhe, 0,5 = Mitte, 1 = 
 Schulter (ForearmTurn) fehlt hier; sie betrifft nur den Unterarmschlauch hinter der Manschette.
 
   blender --background --python design/proben/grafik/axt-faust-1064/ansicht.py -- <axt.glb> <ausgabeordner> <name>
-        [--swing 0.0] [--ich] [--rund] [--messen]
+        [--swing 0.0] [--ich] [--rund] [--ortho 0.62] [--messen]
   --ich     Ich-Sicht: Kamera wie im Spiel (70 Grad senkrecht, 854 x 480), Datei <name>_ich_<swing>.png
   --rund    Rundum-Blatt der Hand-Gegend: vorn, Seite, hinten, oben, schraeg oben, schraeg unten (Datei <name>_rund.png)
+  --ortho   Bildhoehe des Rundum-Blatts in Metern (Standard 0,62; Nahaufnahme der Faust 0,22)
   --messen  Abstand Faust-Stiel und Bruecke-Manschette (MESS-Zeilen)
 Alle Bilder sind gespiegelt wie das Spiel (linkshaendig), Beleuchtung flach (nur die gebackene Schattierung der Textur).
 """
@@ -108,6 +109,7 @@ def main():
     a = sys.argv[sys.argv.index("--") + 1:]
     glb, out, name = a[0], a[1], a[2]
     swing = float(a[a.index("--swing") + 1]) if "--swing" in a else 0.0
+    ortho = float(a[a.index("--ortho") + 1]) if "--ortho" in a else 0.62
     os.makedirs(out, exist_ok=True)
     if "--ich" in a:
         szene(glb, swing, kamera=True)
@@ -128,7 +130,7 @@ def main():
         for k, v in ansichten.items():
             v = np.array(v, float) / np.linalg.norm(v)
             pos = (C @ Vector((*(g + v * 1.2), 1))).to_3d()
-            kamera_setzen(pos, ziel, ortho=0.62)
+            kamera_setzen(pos, ziel, ortho=ortho)
             bilder.append(rendern(os.path.join(out, "%s_%s.png" % (name, k))))
         h, w = bilder[0].shape[:2]
         blatt = np.concatenate([np.concatenate(bilder[:3], axis=1), np.concatenate(bilder[3:], axis=1)], axis=0)
