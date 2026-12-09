@@ -73,17 +73,17 @@ def faust_bauen(variante, M):
     verschub = float(os.environ.get("AXT_VERSCHUB", "-0.005"))
     Mh = AH.huelle_nach_kamera(0.0)
     z_ = np.array((0.0, 0.0, 1.0))
-    ar = math.radians(float(os.environ.get("AXT_ARMROLL", "0")))
+    ar = math.radians(float(os.environ.get("AXT_ARMROLL", "180")))
     zl = np.array((math.cos(ar), math.sin(ar), 0.0))  # Handflaeche, um die Unterarmachse gerollt
     global SPIEGEL
     SPIEGEL = os.environ["AXT_SPIEGEL"] == "1" if "AXT_SPIEGEL" in os.environ else bool(np.linalg.det(Mh[:3, :3]) > 0)
     print("MESS spiegeln", SPIEGEL)
     W = np.array((0.0, 0.0, STULPE + float(os.environ.get("AXT_HOCH", "0.012"))))   # Handgelenk in der Aermelachse
     welt = skaliert(HB.rahmen(W, z_, zl, spiegeln=SPIEGEL), K_HAND)
-    pgt = tuple(map(float, os.environ.get("AXT_PG", "0,0.07,0.05").split(",")))
+    pgt = tuple(map(float, os.environ.get("AXT_PG", "0,0.065,0.05").split(",")))
     nei = math.radians(float(os.environ.get("AXT_NEIGUNG", "15")))
     xw, yw = HB._n(welt.R[:, 0]), HB._n(welt.R[:, 1])
-    d2 = xw * math.cos(nei) + yw * math.sin(nei)      # Stiel quer durch die Handflaeche, Klinge auf der Daumenseite
+    d2 = xw * math.cos(nei) * (1 if math.cos(ar) >= 0 else -1) + yw * math.sin(nei)      # Stiel (bei Rollung 180: Daumen kommt von der Klingenseite)  quer durch die Handflaeche, Klinge auf der Daumenseite
     o2 = welt(np.array(pgt))
     kd = math.radians(float(os.environ.get("AXT_KLINGE_DREH", "0")) + float(os.environ.get("AXT_AXT_DREH", "180")))
     b2 = HB._n(z_ - d2 * (z_ @ d2))                   # Schneide in Schlagrichtung (vom Unterarm weg)
@@ -109,10 +109,37 @@ def faust_bauen(variante, M):
         return m + HB._n(q) * float(os.environ.get("AXT_DAUMEN_AUF", "0.017"))
     Mc = np.linalg.inv(R4) @ AH.huelle_nach_kamera(0.0)
     cam = welt.zurueck(((-Mc[3, :3]) @ np.linalg.inv(Mc[:3, :3])) / S)      # Auge der Ich-Sicht in lokalen Handachsen
-    if os.environ.get("AXT_DAUMEN", "bogen") == "bogen":
+    if os.environ.get("AXT_DAUMEN", "kuppe") == "kuppe":
+        # Runde 7: nur die Kuppe zielt, auf die Stieloberflaeche; Raster ueber Ort (s entlang des Stiels, theta um ihn) und Startposen
+        rd = float(os.environ.get("AXT_DAUMEN_R", "29")) / 1000
+        if os.environ.get("AXT_DAUMEN_BEZUG", "kamera") == "kamera":
+            ep = _perp(cam - ol, dl)
+        else:
+            ep = _perp(np.array((0.0, 0.0, 1.0)), dl)
+        ef = HB._n(np.cross(dl, ep))
+        bestH, rest, bestk = None, 1e9, None
+        for s_mm in range(int(os.environ.get("AXT_S0", "-20")), int(os.environ.get("AXT_S1", "50")) + 1, 10):
+            for tdeg in range(-180, 180, 30):
+                t = math.radians(tdeg)
+                ziel = ol + dl * s_mm / 1000 + (ep * math.cos(t) + ef * math.sin(t)) * rd
+                for ab, geg, dr in ((10, 10, 20), (50, 40, 60), (-10, -20, 0), (70, 60, 80)):
+                    Hs = dict(H)
+                    Hs["daumen"] = (ab, geg, dr, 30, 25)
+                    Hs, k = HB.daumen_zielen(Hs, [ziel], nach_welt=welt, abstand=abst, mit_ballen=True, ruhe=0.02, grob=False, luft=0.0005, strafe=8.0)
+                    tip = HB.daumen_kette(Hs)[0][-1]
+                    sc = float(abst(welt(tip))) * 1000
+                    # Daumen darf nicht nur an der Spitze, sondern muss mit IP und Kuppe nahe am Stiel liegen
+                    ip = float(abst(welt(HB.daumen_kette(Hs)[0][-2]))) * 1000
+                    sc = sc + 0.5 * ip
+                    if sc < rest:
+                        bestH, rest, bestk = Hs, sc, (s_mm, tdeg, round(float(k), 4))
+        print("MESS kuppe_beste", bestk, "score", round(rest, 2))
+        H = bestH
+        rest = rest / 1000
+    elif os.environ.get("AXT_DAUMEN", "kuppe") == "bogen":
         # Runde 6: der Daumen legt sich als Bogen um den Stiel (Gegenseite der Finger): Grundgelenk auf der Handgelenkseite,
         # Mitte oben, Kuppe zur Fingerseite; Winkel theta um die Stielachse (0 = oben/Handflaechenseite, 90 = Richtung Finger).
-        if os.environ.get("AXT_DAUMEN_BEZUG", "hand") == "kamera":     # theta 0 = Seite des Stiels, die zum Auge zeigt
+        if os.environ.get("AXT_DAUMEN_BEZUG", "kamera") == "kamera":     # theta 0 = Seite des Stiels, die zum Auge zeigt
             ep = _perp(cam - ol, dl)
             ef = HB._n(np.cross(dl, ep))
         else:
