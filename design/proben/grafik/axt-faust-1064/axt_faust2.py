@@ -76,7 +76,7 @@ def faust_bauen(variante, M):
     ar = math.radians(float(os.environ.get("AXT_ARMROLL", "180")))
     zl = np.array((math.cos(ar), math.sin(ar), 0.0))  # Handflaeche, um die Unterarmachse gerollt
     global SPIEGEL
-    SPIEGEL = os.environ["AXT_SPIEGEL"] == "1" if "AXT_SPIEGEL" in os.environ else bool(np.linalg.det(Mh[:3, :3]) > 0)
+    SPIEGEL = os.environ.get("AXT_SPIEGEL", "1") == "1"      # Runde 8: echte linke Hand (gespiegeltes Netz), nicht aus der Determinante
     print("MESS spiegeln", SPIEGEL)
     W = np.array((0.0, 0.0, STULPE + float(os.environ.get("AXT_HOCH", "0.012"))))   # Handgelenk in der Aermelachse
     welt = skaliert(HB.rahmen(W, z_, zl, spiegeln=SPIEGEL), K_HAND)
@@ -218,7 +218,19 @@ def main():
     D = np.eye(4)
     D[0, 0], D[0, 1], D[1, 0], D[1, 1] = math.cos(g), math.sin(g), -math.sin(g), math.cos(g)
     versatz = np.linalg.inv(M0) @ np.linalg.inv(D) @ M0 @ R4
-    json.dump({"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist()}, open(os.path.join(out, "haltung.json"), "w"))
+    # Runde 8: Hand und Aermel werden an der Ebene gespiegelt, die die Stielachse und die Blickrichtung (swing 0) enthaelt
+    # (links/rechts in der Ich-Sicht); die Axt bleibt, wie sie ist. Spiegelmatrix in Axt-Datei-Achsen, in haltung.json.
+    Ma0 = D @ AH.axt_nach_kamera(0.0)
+    vb = (np.array((0.0, 0.0, 1.0, 0.0)) @ np.linalg.inv(Ma0))[:3]
+    nrm = np.cross((0.0, 0.0, 1.0), vb)
+    nrm /= np.linalg.norm(nrm)
+    Rf = np.eye(3) - 2 * np.outer(nrm, nrm)
+    spiegel4 = np.eye(4)
+    spiegel4[:3, :3] = Rf
+    if os.environ.get("AXT_MIRROR", "0") != "1":
+        spiegel4 = np.eye(4)
+    print("MESS spiegelebene_normale_axtachsen", np.round(nrm, 3).tolist(), "det", round(float(np.linalg.det(spiegel4[:3, :3])), 2))
+    json.dump({"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist(), "spiegel": spiegel4.tolist()}, open(os.path.join(out, "haltung.json"), "w"))
     print("MESS handgelenk_m", np.round(W, 4), "abstand_manschette_m", round(float(np.linalg.norm(W)), 4))
     # Bruecke: Ringe vom Manschettenmund (innen) zum Ende des Schafts
     # Der Schaft taucht in den Manschettenmund: die Bruecke ist so schmal wie das Handgelenk und endet in der Manschette.
@@ -306,6 +318,20 @@ def main():
                 vi = me.loops[li].vertex_index
                 u = (x0 + (k[vi] + 0.5) * (x1 - x0) / len(STUFEN)) / 128.0
                 layer.data[li].uv = (u, v_c)
+    if np.linalg.det(spiegel4[:3, :3]) < 0:              # Hand und Bruecke spiegeln, Flaechenwindung umkehren
+        import bmesh
+        for ob in (ob_h, ob_b):
+            me = ob.data
+            for vtx in me.vertices:
+                f = np.array((vtx.co[0], vtx.co[2], -vtx.co[1]))
+                f = f @ Rf
+                vtx.co = (f[0], -f[2], f[1])
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+            bm.to_mesh(me)
+            bm.free()
+            me.update()
     # Bild: Axt-Atlas mit Rampen im freien Feld
     quelle = bpy.data.images.load(os.path.join(ROOT, "assets", "models", "hunters_axe.png"))
     w, h = quelle.size
