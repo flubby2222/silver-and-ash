@@ -16,7 +16,7 @@ public class PlacementMathTests
     [Fact]
     public void The_middle_cell_is_the_floor_cell_nearest_to_the_mean()
     {
-        // An L of five cells: the mean (0.8, 0.8) is no floor cell; (1, 1) is missing, (0, 1) and (1, 0) are nearer than (0, 0).
+        // An L of five cells: the mean (0.6, 0.6) is no floor cell; (1, 1) is missing, (0, 1) and (1, 0) are nearer than (0, 0).
         (int X, int Z)[] cells = [(0, 0), (1, 0), (2, 0), (0, 1), (0, 2)];
 
         Assert.Equal((1, 0), PlacementMath.MiddleCell(cells));
