@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.Gameplay;
 public sealed class Stairs : IInteractable
 {
     /// <summary>Radius of the staircase (its steps around the pole), in metres.</summary>
-    public const float Radius = 1.2f;
+    public const float Radius = StairsBody.Radius;
 
     /// <summary>
     /// Height of the staircase, in metres: the ceiling of the boss room it stands in (issue #723), so it leads up to the
@@ -57,6 +57,9 @@ public sealed class Stairs : IInteractable
             .ThenBy(cell => cell.X)
             .First();
     }
+
+    /// <summary>Its solid body in the level (issue #1001): nobody walks, sees or shoots through the staircase.</summary>
+    public StairsBody Body => new(Position.X, Position.Z);
 
     public InteractionOffer OfferFor(Player player) => new("Climb the stairs", true);
 

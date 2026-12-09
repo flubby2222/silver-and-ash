@@ -29,14 +29,14 @@ public static class LineOfSight
     }
 
     /// <summary>
-    /// True if <paramref name="point"/> is inside a wall, a column or the stone of a boss portal (issue #598), below the
-    /// floor or above the ceiling.
+    /// True if <paramref name="point"/> is inside a wall, a column, the stone of a boss portal (issue #598) or a spiral
+    /// staircase (issue #1001), below the floor or above the ceiling.
     /// </summary>
     public static bool IsInsideGeometry(Level level, Vector3 point)
     {
         ArgumentNullException.ThrowIfNull(level);
         var cell = level.CellAt(point);
         return cell.IsSolid || point.Y < cell.FloorHeight || point.Y > cell.CeilingHeight || level.ColumnAt(point) is not null
-            || level.PortalAt(point) is not null;
+            || level.PortalAt(point) is not null || level.StairsAt(point) is not null;
     }
 }

@@ -82,6 +82,7 @@ public static class CharacterCollision
             (position, velocity) = ResolveSolidOverlaps(bodies, position, velocity, radius, height, stepHeight, SinglePass);
             (position, velocity) = ResolveSolidOverlaps(boxes, position, velocity, radius, height, stepHeight, SinglePass);
             (position, velocity) = ResolveSolidOverlaps(level.Columns, position, velocity, radius, height, stepHeight, SinglePass);
+            (position, velocity) = ResolveSolidOverlaps(level.Stairs, position, velocity, radius, height, stepHeight, SinglePass);
 
             // The jambs are stepped: in an inner corner the circle touches two blocks, so more than one pass.
             (position, velocity) = ResolveSolidOverlaps(level.Portals, position, velocity, radius, height, stepHeight, ResolveIterations);
@@ -174,7 +175,7 @@ public static class CharacterCollision
         return (floor, ceiling);
     }
 
-    /// <summary>True if a circle at <paramref name="position"/> overlaps any blocking cell or column.</summary>
+    /// <summary>True if a circle at <paramref name="position"/> overlaps any blocking cell, column or staircase.</summary>
     public static bool Overlaps(
         Level level, Vector3 position, float radius,
         float height = BodySizes.Player.Height, float stepHeight = BodySizes.Player.StepHeight)
@@ -186,6 +187,11 @@ public static class CharacterCollision
             {
                 return true;
             }
+        }
+
+        if (OverlapsStairs(level, position, radius))
+        {
+            return true;
         }
 
         foreach (var (min, max) in PortalStoneInTheWay(level, position, height, stepHeight))
@@ -200,6 +206,20 @@ public static class CharacterCollision
         {
             if (BlocksMovement(level[x, z], position.Y, height, stepHeight)
                 && PenetrationDepth(position, radius, x, z, out _) > Epsilon)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A staircase (issue #1001) stops a body at every height, as a column does.
+    private static bool OverlapsStairs(Level level, Vector3 position, float radius)
+    {
+        foreach (var stairs in level.Stairs)
+        {
+            if (StairsBody.Radius + radius - Vector2.Distance(new Vector2(position.X, position.Z), stairs.Centre) > Epsilon)
             {
                 return true;
             }
