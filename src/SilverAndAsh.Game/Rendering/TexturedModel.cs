@@ -49,6 +49,12 @@ internal sealed class TexturedModel : IDisposable
     /// <summary>The parts with their pivots from the file, in the order of the rig given to <see cref="TryLoad"/>.</summary>
     public Rig Rig { get; }
 
+    /// <summary>
+    /// True: <see cref="DrawPart"/> (and so <see cref="Draw"/>) draws nothing. For the photo scenes that show a sleeve
+    /// without its weapon (issue #1077, <see cref="WeaponModels.HideMeleeWeapons"/>); a game never sets it.
+    /// </summary>
+    public bool Hidden { get; set; }
+
     /// <summary>Number of triangles of all parts.</summary>
     public int TriangleCount => _parts.Sum(part => part.Indices.Length / 3);
 
@@ -176,6 +182,11 @@ internal sealed class TexturedModel : IDisposable
     /// <paramref name="unlit"/>: every side at full brightness, no shading by direction (a glowing crystal, issue #480).
     public void DrawPart(int index, Matrix4x4 frame, float tint = 1f, int? alternate = null, Vector2 uvOffset = default, bool unlit = false)
     {
+        if (Hidden)
+        {
+            return;
+        }
+
         var part = _parts[index];
 
         // Each corner once (corners are shared by several triangles): position and brightness in the world.

@@ -320,3 +320,7 @@ rest-rifle | ticks 30 menu None ---I- | The rifle at rest in the hall of rest-wo
 rest-blunderbuss | ticks 30 menu None ---I- | The blunderbuss at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
 rest-crossbow | ticks 30 menu None ---I- | The stake crossbow at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
 rest-knives | ticks 30 menu None ---I- | The throwing knives at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
+rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
