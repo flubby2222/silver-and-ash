@@ -1800,11 +1800,21 @@ public sealed partial class GameWorld
 
         foreach (var wall in _doors.Where(IsUnbrokenWall).Where(wall => !wall.IsCrumbling))
         {
-            if (Raycast.AgainstBox(swing.Origin, swing.Direction, wall.BoxMin, wall.BoxMax) is { } distance && distance <= values.Range)
+            if (Raycast.AgainstBox(swing.Origin, swing.Direction, wall.BoxMin, wall.BoxMax) is { } distance
+                && distance <= values.Range && SeesWallFace(swing, distance))
             {
                 StrikeWall(wall, attacker);
             }
         }
+    }
+
+    // Issue #1072: the blow reaches the wall only on a free line - not through a closed door, not through the stone
+    // beside the wall. The line ends just in front of the face that was hit (the wall's own cells are solid in Level).
+    private bool SeesWallFace(MeleeSwung swing, float distanceToWall)
+    {
+        const float margin = 0.03f; // m in front of the face; less than LineOfSight.StepLength
+        var reach = Math.Max(0f, distanceToWall - margin);
+        return LineOfSight.IsClear(Level, swing.Origin, swing.Origin + swing.Direction * reach);
     }
 
     // Issue #985: a wall of a room that is still fighting crumbles but stays (it falls when the room is cleared, see

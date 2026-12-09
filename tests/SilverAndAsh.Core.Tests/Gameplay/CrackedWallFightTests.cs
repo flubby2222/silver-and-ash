@@ -210,10 +210,19 @@ public class CrackedWallFightTests
         return new GameWorld(LevelParser.Parse(EarlyMap), 1, LongBlade, doors, rooms);
     }
 
-    // Opens door A and walks in until the room is entered (it seals if enemies are alive).
-    private static void WalkIn(GameWorld world)
+    // Opens door A and steps into its doorway - not further: the room is not entered yet. Issue #1072: a blow reaches the
+    // wall only on a free line, so the player strikes from here (the closed door would be in the way).
+    private static void OpenDoorAndStandInDoorway(GameWorld world)
     {
         Run(world, PressF, 1);
+        Run(world, PlayerInput.None, 2 * Second);
+        Run(world, Forward, 5 * Second, () => world.Player.Position.Z > 2.5f);
+        Run(world, PlayerInput.None, 5);
+    }
+
+    // Walks on from the doorway until the room is entered (it seals if enemies are alive).
+    private static void WalkIn(GameWorld world)
+    {
         Run(world, Forward, 5 * Second, () => world.Rooms[1].IsEntered);
     }
 
@@ -222,6 +231,7 @@ public class CrackedWallFightTests
     {
         var world = EarlyWorld();
         var wall = world.Doors[Wall];
+        OpenDoorAndStandInDoorway(world);
 
         var events = Strike(world);
 
@@ -254,13 +264,13 @@ public class CrackedWallFightTests
     {
         var world = EarlyWorld();
         var wall = world.Doors[Wall];
+        OpenDoorAndStandInDoorway(world);
         Strike(world);
         Assert.True(wall.IsCrumbling);
         KillEverything(world);
         Run(world, PlayerInput.None, 5);
         Assert.True(wall.IsCrumbling);
 
-        Run(world, PressF, 1);
         var events = new List<GameEvent>();
         for (var i = 0; i < 5 * Second && !world.Rooms[1].IsEntered; i++)
         {
