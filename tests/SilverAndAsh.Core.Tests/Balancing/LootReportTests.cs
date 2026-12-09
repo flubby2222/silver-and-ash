@@ -9,8 +9,10 @@ public class LootReportTests
 {
     private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
+    // No chest holds equipment: no chances, and (issue #974) no fewest pieces per level that would fill chests up.
     private static readonly Balance NoEquipment = Balance.Default with
     {
+        Loot = Balance.Default.Loot with { PiecesPerLevelMin = 0 },
         Chests = Balance.Default.Chests with
         {
             Beggar = Balance.Default.Chests.Beggar with { EquipmentChance = 0f },
@@ -88,17 +90,22 @@ public class LootReportTests
             var enemies = world.Enemies.Where(enemy => !ReferenceEquals(enemy, world.Gorm)).ToList();
             var certain = enemies.Count(enemy => enemy is not Ghoul ghoul || ghoul.KeyChance >= 1f);
             Assert.InRange(run.BySource[LootReport.Enemies].Keys, certain, enemies.Count);
-            Assert.Equal(0, run.BySource[LootReport.ClearedRooms].Keys);
+            // Rooms without a chance of their own still leave the sure keys of issue #974.
+            Assert.Equal(run.TreasureLocks, run.BySource[LootReport.ClearedRooms].Keys);
         }
 
         foreach (var run in LootReport.Run(Templates, roomKeys, 1, 6))
         {
-            // A cleared arena leaves exactly one key; no room leaves two.
+            // A cleared arena leaves one key (the sure keys of issue #974 are among them); no room leaves two while
+            // there are at least as many combat rooms as locks in treasure rooms.
             var rooms = new LevelZero(Templates).NewRun(run.Seed, roomKeys).Rooms.Count(room => room.Kind == RoomKind.Combat);
+            Assert.True(run.TreasureLocks <= rooms, "More treasure locks than combat rooms - the upper bound would not hold.");
             Assert.InRange(run.BySource[LootReport.ClearedRooms].Keys, 1, rooms);
         }
 
-        Assert.All(LootReport.Run(Templates, never, 1, 6), run => Assert.Equal(0, run.BySource[LootReport.ClearedRooms].Keys));
+        // Without any chance, the cleared rooms leave just the sure keys: one per lock in the treasure rooms (issue #974).
+        Assert.All(LootReport.Run(Templates, never, 1, 6), run => Assert.Equal(run.TreasureLocks, run.BySource[LootReport.ClearedRooms].Keys));
+        Assert.Contains(LootReport.Run(Templates, never, 1, 6), run => run.TreasureLocks > 0);
     }
 
     [Fact]

@@ -41,6 +41,13 @@ public class ChestAndBossLootTests
         },
     };
 
+    /// <summary>
+    /// Issue #974: <paramref name="balance"/> without the corridor of pieces per level - a lone chest then holds
+    /// equipment by its own chance only, never filled up to the fewest pieces.
+    /// </summary>
+    private static Balance WithoutCorridor(Balance balance) =>
+        balance with { Loot = balance.Loot with { PiecesPerLevelMin = 0, PiecesPerLevelMax = int.MaxValue } };
+
     // A corridor along +Z: the player in row 0, the chest in row 3.
     private const string ChestMap = "#P#\n#.#\n#.#\n#.#\n#.#";
 
@@ -152,7 +159,7 @@ public class ChestAndBossLootTests
         var withEquipment = 0;
         for (var seed = 0; seed < Worlds; seed++)
         {
-            var world = ChestWorld(seed, tier);
+            var world = ChestWorld(seed, tier, WithoutCorridor(NoOtherLoot));
             var dropped = OpenChest(world).OfType<EquipmentDropped>().ToList();
             Assert.True(dropped.Count <= 1, "A chest gave more than one piece.");
             withEquipment += dropped.Count;
@@ -206,7 +213,7 @@ public class ChestAndBossLootTests
     public void A_chest_without_equipment_gives_no_extra_silver()
     {
         var balance = NoOtherLoot with { Chests = NoOtherLoot.Chests with { Guard = NoOtherLoot.Chests.Guard with { EquipmentChance = 0f } } };
-        var world = ChestWorld(1, ChestTier.Guard, balance, silver: 27);
+        var world = ChestWorld(1, ChestTier.Guard, WithoutCorridor(balance), silver: 27);
         EmptyThePool(world);
 
         OpenChest(world);
@@ -707,7 +714,8 @@ public class ChestAndBossLootTests
     /// <summary>
     /// Gorm's tier roll and his draw come from the loot pool's own generator - exactly what a fresh pool of the same
     /// seed rolls and draws. And whichever tier he rolls, or whether the pool is empty: the ghouls that die after him
-    /// leave the same silver, keys (the world's loot generator) and drops (its combat generator).
+    /// leave the same silver, keys (the world's loot generator) and drops (its combat generator). Since issue #974 the
+    /// kind is not rolled: nothing has dropped before him here, so he gives a weapon.
     /// </summary>
     [Fact]
     public void Gorm_s_tier_roll_comes_from_the_loot_pool_and_never_shifts_what_silver_keys_and_drops_roll()
@@ -718,7 +726,7 @@ public class ChestAndBossLootTests
         {
             var twin = BossWorld(seed);
             var expectedTier = twin.LootPool.Roll(vampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
-            var expected = twin.LootPool.Draw(expectedTier, mayRise: false);
+            var expected = twin.LootPool.Draw(expectedTier, mayRise: false, item: false);
 
             var world = BossWorld(seed);
             KillGorm(world);
