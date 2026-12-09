@@ -802,21 +802,11 @@ public sealed partial class GameWorld
         var towards = FacingTowards(chest.Position, opener.Position);
         var lid = new Vector3(0f, Chest.Height, 0f);
         const float Out = 0.8f;
-        if (chest.Plan.Silver > 0)
-        {
-            var place = chest.Position + (towards * Out) + lid;
-            var pile = new Loot(_nextLootId++, LootKind.Silver, chest.Plan.Silver, place);
-            _loot.Add(pile);
-            _events.Add(new SilverDropped(pile.Id, pile.Amount, place));
-        }
-
+        Drop(LootKind.Silver, chest.Plan.Silver, chest.Position + (towards * Out) + lid);
         if (chest.Plan.HasBloodVial)
         {
             var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(MathF.PI / 5f));
-            var place = chest.Position + (side * Out) + lid;
-            var vial = new Pickup(_nextPickupId++, ConsumableKind.BloodVial, place);
-            _pickups.Add(vial);
-            _events.Add(new PickupDropped(vial.Id, vial.Kind, place));
+            Drop(ConsumableKind.BloodVial, chest.Position + (side * Out) + lid);
         }
 
         // Equipment from the loot pool (decision record 0008), at least of the chest's tier - if the loot plan of the
@@ -837,13 +827,7 @@ public sealed partial class GameWorld
     {
         if (piece is null)
         {
-            if (extraSilver > 0)
-            {
-                var pile = new Loot(_nextLootId++, LootKind.Silver, extraSilver, place);
-                _loot.Add(pile);
-                _events.Add(new SilverDropped(pile.Id, extraSilver, place));
-            }
-
+            Drop(LootKind.Silver, extraSilver, place);
             return;
         }
 
@@ -1277,7 +1261,7 @@ public sealed partial class GameWorld
         foreach (var ghoul in _ghouls.Where(ghoul => ghoul.IsDead && _dropsRolled.Add(ghoul.Id)))
         {
             MaybeDrop(Balance.Drops.GhoulChance, ghoul.Position);
-            DropSilver(Balance.Silver.GhoulChance, Balance.Silver.GhoulMin, Balance.Silver.GhoulMax, ghoul.Position);
+            MaybeDropSilver(Balance.Silver.GhoulChance, Balance.Silver.GhoulMin, Balance.Silver.GhoulMax, ghoul.Position);
             MaybeDropKey(ghoul.KeyChance, ghoul.Position);
         }
 
@@ -1290,7 +1274,7 @@ public sealed partial class GameWorld
         foreach (var bat in _bats.Where(bat => bat.IsDead && _dropsRolled.Add(bat.Id)))
         {
             MaybeDrop(Balance.Drops.BatChance, bat.Position);
-            DropSilver(Balance.Silver.BatChance, Balance.Silver.BatMin, Balance.Silver.BatMax, bat.Position);
+            MaybeDropSilver(Balance.Silver.BatChance, Balance.Silver.BatMin, Balance.Silver.BatMax, bat.Position);
             MaybeDropKey(Balance.Keys.EnemyChance, bat.Position);
         }
     }
@@ -1308,17 +1292,8 @@ public sealed partial class GameWorld
 
         _gormLootDropped = true;
         var places = BossLootPlacement.Places(Level, BossCells, _gorm.Position, _gorm.Facing, Balance.Gorm.VialDistance);
-        var silver = _lootRandom.Next(Balance.Gorm.SilverMin, Balance.Gorm.SilverMax + 1);
-        if (silver > 0)
-        {
-            var pile = new Loot(_nextLootId++, LootKind.Silver, silver, places.Silver);
-            _loot.Add(pile);
-            _events.Add(new SilverDropped(pile.Id, silver, places.Silver));
-        }
-
-        var vial = new Pickup(_nextPickupId++, ConsumableKind.BloodVial, places.Vial);
-        _pickups.Add(vial);
-        _events.Add(new PickupDropped(vial.Id, vial.Kind, places.Vial));
+        Drop(LootKind.Silver, _lootRandom.Next(Balance.Gorm.SilverMin, Balance.Gorm.SilverMax + 1), places.Silver);
+        Drop(ConsumableKind.BloodVial, places.Vial);
 
         // The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
         // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item.
@@ -1339,22 +1314,14 @@ public sealed partial class GameWorld
     /// With <paramref name="chance"/>, drops a pile worth between <paramref name="min"/> and <paramref name="max"/>
     /// (both included) - nothing for 0.
     /// </summary>
-    private void DropSilver(float chance, int min, int max, Vector3 position)
+    private void MaybeDropSilver(float chance, int min, int max, Vector3 position)
     {
         if (_lootRandom.NextDouble() >= chance)
         {
             return;
         }
 
-        var amount = _lootRandom.Next(min, max + 1);
-        if (amount <= 0)
-        {
-            return;
-        }
-
-        var pile = new Loot(_nextLootId++, LootKind.Silver, amount, position);
-        _loot.Add(pile);
-        _events.Add(new SilverDropped(pile.Id, amount, position));
+        Drop(LootKind.Silver, _lootRandom.Next(min, max + 1), position);
     }
 
     /// <summary>With <paramref name="chance"/>, drops one key at <paramref name="position"/>; true if it did.</summary>
@@ -1365,15 +1332,44 @@ public sealed partial class GameWorld
             return false;
         }
 
-        DropKey(position);
+        Drop(LootKind.Key, 1, position);
         return true;
     }
 
-    private void DropKey(Vector3 position)
+    /// <summary>
+    /// The one way silver and keys come into the world (issue #484): the loot is made, laid at <paramref name="place"/>
+    /// and announced with its event - nothing for an <paramref name="amount"/> of 0 or less. Loot laid with the level
+    /// (<see cref="Lay"/>) is no drop and has no event.
+    /// </summary>
+    private void Drop(LootKind kind, int amount, Vector3 place)
     {
-        var key = new Loot(_nextLootId++, LootKind.Key, 1, position);
-        _loot.Add(key);
-        _events.Add(new KeyDropped(key.Id, position));
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        var loot = new Loot(_nextLootId++, kind, amount, place);
+        _loot.Add(loot);
+        _events.Add(Dropped(loot));
+    }
+
+    /// <summary>The event that announces dropped <paramref name="loot"/>: a new kind of loot is one more line here.</summary>
+    private static GameEvent Dropped(Loot loot) => loot.Kind switch
+    {
+        LootKind.Silver => new SilverDropped(loot.Id, loot.Amount, loot.Position),
+        LootKind.Key => new KeyDropped(loot.Id, loot.Position),
+        _ => throw new ArgumentOutOfRangeException(nameof(loot), loot.Kind, "No event for this kind of loot."),
+    };
+
+    /// <summary>
+    /// The one way a consumable comes into the world (issue #484): the pickup is made, laid at <paramref name="place"/>
+    /// and announced with <see cref="PickupDropped"/>.
+    /// </summary>
+    private void Drop(ConsumableKind kind, Vector3 place)
+    {
+        var pickup = new Pickup(_nextPickupId++, kind, place);
+        _pickups.Add(pickup);
+        _events.Add(new PickupDropped(pickup.Id, kind, place));
     }
 
     /// <summary>
@@ -1387,7 +1383,7 @@ public sealed partial class GameWorld
         var dropped = MaybeDropKey(Balance.Keys.RoomChance, floor) ? 1 : 0;
         for (var i = dropped; i < _guaranteedKeys.GetValueOrDefault(room.Index); i++)
         {
-            DropKey(floor);
+            Drop(LootKind.Key, 1, floor);
         }
     }
 
@@ -1429,9 +1425,7 @@ public sealed partial class GameWorld
 
         // Which consumable: a second roll, only for a drop (so a kill without a drop costs one number, as before).
         var kind = _random.NextDouble() < Balance.Drops.ConsecratedAmmoShare ? ConsumableKind.ConsecratedAmmo : ConsumableKind.BloodVial;
-        var pickup = new Pickup(_nextPickupId++, kind, position);
-        _pickups.Add(pickup);
-        _events.Add(new PickupDropped(pickup.Id, pickup.Kind, position));
+        Drop(kind, position);
     }
 
     /// <summary>
