@@ -11,6 +11,9 @@ public class LifeBarTests
 
     private static int Step => Balance.Default.Boons.Health;
 
+    /// <summary>A longest length far above the curve, so a test of the curve itself never meets the clamp.</summary>
+    private const int Unclamped = 10_000;
+
     private static int LengthAt(int maxLife) => LifeBar.Length(maxLife, Cap, LifeBar.LongestLength);
 
     [Fact]
@@ -32,7 +35,7 @@ public class LifeBarTests
         var steps = new List<int>();
         for (var max = Balance.Default.Player.MaxHealth; max + Step <= Balance.Default.Boons.HealthCap; max += Step)
         {
-            steps.Add(LengthAt(max + Step) - LengthAt(max));
+            steps.Add(LifeBar.Length(max + Step, Cap, Unclamped) - LifeBar.Length(max, Cap, Unclamped));
         }
 
         // The rounding to whole columns blurs single steps by a column (6, 5, 6, 5 ...), so blocks of three upgrades are compared.
