@@ -311,3 +311,12 @@ texture-floor-e | ticks 1 menu None --O-- | Floor E (polygonal slabs) in front o
 texture-ceiling-d | ticks 1 menu None --O-- | Ceiling D (groin vault ribs) over the hall. (issue #891)
 texture-ceiling-e | ticks 1 menu None --O-- | Ceiling E (long courses) over the hall. (issue #891)
 texture-ceiling-f | ticks 1 menu None --O-- | Ceiling F (coffers) over the hall. (issue #891)
+rest-world | ticks 30 menu None --O-- | The bare hall of the rest pictures without hands and weapons: what the pictures rest-* are measured against (issue #1067).
+rest-blade-pistol | ticks 30 menu None ---I- | The silver blade and the pistol at rest, the two weapons of a run's start, in the hall of rest-world (issue #1067).
+rest-club | ticks 30 menu None ---I- | The club at rest in the hall of rest-world, the pistol in the other hand (issue #1067).
+rest-axe | ticks 30 menu None ---I- | The hunter's axe at rest in the hall of rest-world, the pistol in the other hand (issue #1067).
+rest-whip | ticks 30 menu None ---I- | The whip at rest in the hall of rest-world, the pistol in the other hand (issue #1067).
+rest-rifle | ticks 30 menu None ---I- | The rifle at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
+rest-blunderbuss | ticks 30 menu None ---I- | The blunderbuss at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
+rest-crossbow | ticks 30 menu None ---I- | The stake crossbow at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
+rest-knives | ticks 30 menu None ---I- | The throwing knives at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
