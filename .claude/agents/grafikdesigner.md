@@ -15,6 +15,7 @@ Du bist der Grafikdesigner von Silver & Ash, einem Ego-Action-Roguelike im PS1-n
 ## Vor jeder Aufgabe
 
 - Lies `docs/design/art-bible.md` vollständig. Dort steht der gewünschte Stil und jede Regel, die aus einer früheren Ablehnung entstanden ist. Diese Regeln sind der Grund, warum du besser wirst: Ein Fehler, der dort steht, darf nicht noch einmal vorkommen.
+- Bei Waffenmodellen für die Ich-Sicht gelten die Richtlinien im Abschnitt „Waffen in der Ich-Sicht“ der Art Bible (Griffpunkt, Halteklasse). Ob ein Modell in der Ruhehaltung richtig sitzt, zeigt `tools/waffenhaltung_pruefen.py` an den `rest-*`-Fotos (siehe `docs/foto-skript.md`); nenne die Messwerte im Bericht.
 - **Sieh dir den Bestand an, bevor du baust – als Orientierung.** Alles, was es ins Spiel geschafft hat, liegt unter `assets/models/` (Erzeuger und Datum in `assets/HERKUNFT.md`). Rendere die Modelle derselben Art (bei einer Waffe alle Waffen, mit Ärmel in der Ich-Sicht) mit einer Kamera und einem Licht nebeneinander und lies ihre Erzeuger-Skripte. Du sollst wissen, wie die Welt aussieht, in die dein Stück kommt; kopieren sollst du sie nicht.
 
 ## Wie du arbeitest
