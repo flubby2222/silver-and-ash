@@ -80,7 +80,7 @@ Endbildschirm und `runs.log` zeigen zusätzlich **„Gorm slain“** und die **D
 ### Luft-Dash in Blickrichtung
 
 - **W + Shift in der Luft** dasht dorthin, wohin man schaut, auch schräg nach oben.
-- **A/S/D + Shift** dashen wie bisher flach in Laufrichtung.
+- **A/S/D + Shift** dashen wie bisher flach in Laufrichtung. *(Für S allein überholt: Nachtrag 2026-12-08, #994/#1060, unten.)*
 - Strecke (4 m) und Ausdauer wie bisher, **einmal pro Sprung**. Stößt man an die Decke, endet der Dash dort.
 
 ### Reihenfolge in v0.10
@@ -106,3 +106,17 @@ Endbildschirm und `runs.log` zeigen zusätzlich **„Gorm slain“** und die **D
 Nach dem Anspielen von Phase 2 war der Rundumschwung „praktisch unberechenbar“: Er traf überall gleichzeitig im Moment, in dem die Ankündigung endete. Jetzt streicht die Kette nach der Ankündigung in **0,6 s** (`swingTime`) in einem **Halbkreis** (`swingArc` = 180°) von Gorms Linker über vorne nach rechts. Getroffen wird, wer im Moment des Vorbeistreichens in Reichweite und auf Brusthöhe steht.
 - **Antworten:** Dodge, wenn die Kette ankommt, oder hinter Gorm laufen.
 - **Reichweite:** Die Werte aus der Tabelle oben wurden in #174 verdoppelt (8 m).
+
+## Nachtrag (2026-12-08, #994, #1060): S + Shift in der Luft folgt dem Blick
+
+Der Abschnitt „Luft-Dash in Blickrichtung“ oben nannte nur W + Shift als Dash in Blickrichtung. Bei #994 („Dash nach hinten“) entschied der Mensch am 2026-12-08, wörtlich: „Soll dem Blick folgen“. Gewählt war die Option: „Rückwärts soll entgegen der Blickrichtung gehen, also auch schräg nach oben oder unten. Das ändert den Luft-Dash aus ADR 0007.“ PR #1059 hat das umgesetzt (gemergt am 2026-12-08).
+
+Damit gilt jetzt:
+
+- **W + Shift in der Luft** dasht in Blickrichtung, auch schräg nach oben oder unten. Das galt schon vorher im Code; der alte ADR-Text nannte „nach unten“ nur nicht.
+- **S + Shift in der Luft** dasht genau **entgegen der Blickrichtung**, auch schräg nach oben oder unten (neu). Im Code gilt das nur, wenn S allein gehalten wird (Methode `AirDashDirection` in `src/SilverAndAsh.Core/Gameplay/Player.cs`).
+- **A/D + Shift** und **jede Tastenkombination** (etwa W+A, S+D) dashen weiter flach in Laufrichtung; ohne Bewegungstaste geht es flach nach vorn.
+- Der **Ausweichschritt am Boden** (Shift am Boden) bleibt flach (Methode `TryStartDodge` in `Player.cs`).
+- Für den **Luft-Dash** sind Strecke, Dauer, Ausdauer (ein Segment) und „einmal pro Sprung“ in allen Richtungen gleich; eine Abklingzeit gibt es nicht. Er endet früher, wo etwas ihn stoppt: an der Decke (wie oben) und bei einem Dash nach unten am Boden (Methode `MoveThroughLevel` in `Player.cs`, Test `A_dash_downwards_ends_on_the_floor`). Der Ausweichschritt am Boden ist ein eigener Zug mit eigenen Werten (2 Ausdauer-Segmente, 0,4 s laut `balance.json`).
+
+**Deutung der Leitung (nicht nachgefragt):** Nur S allein + Shift in der Luft folgt dem Blick; A/D, Kombinationen und der Ausweichschritt am Boden bleiben flach. Der Wortlaut des Menschen sagt nur „rückwärts“; die Beschränkung auf „S allein“ ist die Auslegung der Leitung und die Stelle, die der Code umsetzt.
