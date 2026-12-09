@@ -16,7 +16,7 @@ von keiner anderen Waffe ab, ändert sich also nur, wenn sich Ärmel oder Lage d
 Bei den Fernwaffen ist das Referenzfoto noch das einer anderen Waffe (siehe Tabelle ALLE).
 
 Einzelnes Foto:
-    python tools/waffenhaltung_pruefen.py --welt A/rest-world.png --foto B/rest-axe.png --referenz C/rest-club.png
+    python tools/waffenhaltung_pruefen.py --welt A/rest-world.png --foto B/rest-axe.png --referenz C/rest-sleeve-axe.png
 Alle neun Waffen aus einem Ordner mit den Fotos der rest-*-Szenen:
     python tools/waffenhaltung_pruefen.py --ordner D
 
