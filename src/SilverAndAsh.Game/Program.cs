@@ -391,6 +391,9 @@ static void RunGame(
         // A close look of a photo scene (issue #601): no hands, no level name, no showroom labels over the world.
         var onlyTheWorldShown = false;
 
+        // A photo scene that shows the sleeves without the melee weapons (issue #1077); set where the weapon models are loaded.
+        Action<bool> hideMeleeWeapons = _ => { };
+
         // Title screen first (unless the start skips it); during a run Esc opens the menu (the world stands still - alone).
         var onTitle = startOnTitle;
         var menuOpen = false;
@@ -478,6 +481,7 @@ static void RunGame(
             StartFresh(setup.World);
             shotBodiesShown = setup.ShowsShotBodies;
             onlyTheWorldShown = setup.ShowsOnlyTheWorld;
+            hideMeleeWeapons(setup.HidesMeleeWeapon);
             showroomLabelsShown = !onlyTheWorldShown;
             if (onlyTheWorldShown)
             {
@@ -600,6 +604,7 @@ static void RunGame(
         using var lootModels = LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
         newWeaponView = () => new WeaponView(player.Id, weaponModels, levelShader);
         weaponView = newWeaponView();
+        hideMeleeWeapons = weaponModels.HideMeleeWeapons;
         newThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
         thrownKnifeView = newThrownKnifeView();
 

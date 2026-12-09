@@ -10,8 +10,10 @@ Fotos entstehen mit den Szenen rest-* (Core/Photos/WeaponRestScenes.cs):
     dotnet run --project src/SilverAndAsh.Game -- --photo rest-axe --out <neuer leerer Ordner>
 
 Die Waffe wird aus dem Bild herausgeschnitten: Pixel, die sich weder vom Foto der Szene rest-world
-(nur Welt, keine Hände) noch vom Referenzfoto (andere Waffe in derselben Hand, Ärmel und andere Hand
-sind darin gleich) unterscheiden, gehören nicht zur Waffe.
+(nur Welt, keine Hände) noch vom Referenzfoto unterscheiden, gehören nicht zur Waffe. Das Referenzfoto zeigt
+dieselbe Hand in derselben Lage ohne die Waffe (Szenen rest-sleeve-*, Nahkampfwaffen; Issue #1077): Es hängt
+von keiner anderen Waffe ab, ändert sich also nur, wenn sich Ärmel oder Lage dieser einen Waffe ändern.
+Bei den Fernwaffen ist das Referenzfoto noch das einer anderen Waffe (siehe Tabelle ALLE).
 
 Einzelnes Foto:
     python tools/waffenhaltung_pruefen.py --welt A/rest-world.png --foto B/rest-axe.png --referenz C/rest-club.png
@@ -52,12 +54,14 @@ BELEGT = {1: ("aufrecht",), 2: ("aufrecht",), 3: ("aufrecht",), 4: ("aufrecht",)
 GILT_NICHT = {4: ("mittig",)}
 
 # Name, Szene, Referenzszene, Halteklasse. Linke Hand = Nahkampfwaffe, rechte Hand = Fernkampfwaffe.
-# Referenz = Foto, in dem dieselbe Hand eine andere Waffe hält.
+# Referenz = Foto derselben Hand in derselben Lage ohne die Waffe (Nahkampf: rest-sleeve-*, Issue #1077). Bei den
+# Fernwaffen ist es noch das Foto einer anderen Waffe in derselben Hand; eine Fernwaffe misst sich dadurch an
+# einem Foto, das sich mit jener Waffe ändern kann.
 ALLE = [
-    ("SilverBlade", "rest-blade-pistol", "rest-club", "schraeg"),
-    ("Club", "rest-club", "rest-blade-pistol", "schraeg"),
-    ("HuntersAxe", "rest-axe", "rest-club", "aufrecht"),
-    ("Whip", "rest-whip", "rest-club", "schraeg"),
+    ("SilverBlade", "rest-blade-pistol", "rest-sleeve-blade", "schraeg"),
+    ("Club", "rest-club", "rest-sleeve-club", "schraeg"),
+    ("HuntersAxe", "rest-axe", "rest-sleeve-axe", "aufrecht"),
+    ("Whip", "rest-whip", "rest-sleeve-whip", "schraeg"),
     ("Pistol", "rest-blade-pistol", "rest-rifle", "seitlich"),
     ("Rifle", "rest-rifle", "rest-blade-pistol", "seitlich"),
     ("Blunderbuss", "rest-blunderbuss", "rest-blade-pistol", "seitlich"),
@@ -177,7 +181,7 @@ def main(argv=None):
     p.add_argument("--ordner", help="Ordner mit den Fotos aller rest-*-Szenen (flach, *.png)")
     p.add_argument("--welt", help="Foto der Szene rest-world")
     p.add_argument("--foto", help="Foto der Waffe")
-    p.add_argument("--referenz", help="Foto mit anderer Waffe in derselben Hand")
+    p.add_argument("--referenz", help="Foto derselben Hand in derselben Lage ohne die Waffe (Szene rest-sleeve-*)")
     p.add_argument("--name", default="Waffe")
     p.add_argument("--klasse", choices=KLASSEN, default="aufrecht",
                    help="Halteklasse der Waffe beim Einzelfoto (Standard aufrecht); mit --ordner steht sie in der Tabelle ALLE")
