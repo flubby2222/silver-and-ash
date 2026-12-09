@@ -144,7 +144,7 @@ public class LootReportTests
     public void Csv_has_a_line_for_every_seed_and_source()
     {
         var csv = LootReport.ToCsv([Hand(5, 1, 10), Hand(6, 0, 20)]);
-        var lines = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var lines = csv.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
 
         Assert.Equal(1 + (2 * (LootReport.Sources.Count + 1)), lines.Length);
         Assert.Equal("seed,source,weapons,items,silver,blood_vials,ammunition,keys", lines[0]);

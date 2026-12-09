@@ -289,14 +289,14 @@ public static class LootReport
         ArgumentNullException.ThrowIfNull(runs);
         var culture = CultureInfo.InvariantCulture;
         var text = new StringBuilder();
-        text.Append("seed,source,").AppendJoin(',', Metrics.Select(metric => metric.Name.Replace(' ', '_').ToLowerInvariant())).Append('\n');
+        text.Append("seed,source,").AppendJoin(',', Metrics.Select(metric => metric.Name.Replace(' ', '_').ToLowerInvariant())).AppendLine();
         foreach (var run in runs)
         {
             foreach (var source in Sources.Append(All))
             {
                 var totals = source == All ? run.Total : run.BySource[source];
                 text.Append(run.Seed.ToString(culture)).Append(',').Append(source).Append(',')
-                    .AppendJoin(',', Metrics.Select(metric => metric.Of(totals).ToString(culture))).Append('\n');
+                    .AppendJoin(',', Metrics.Select(metric => metric.Of(totals).ToString(culture))).AppendLine();
             }
         }
 
@@ -312,13 +312,14 @@ public static class LootReport
         var summary = Summarize(runs);
         foreach (var source in Sources.Append(All))
         {
-            text.Append("**").Append(source).Append("**\n\n| Wert | Min | Median | Max | Mittel | Läufe mit 0 |\n|---|---:|---:|---:|---:|---:|\n");
+            text.Append("**").Append(source).AppendLine("**").AppendLine();
+            text.AppendLine("| Value | Min | Median | Max | Mean | Runs with 0 |").AppendLine("|---|---:|---:|---:|---:|---:|");
             foreach (var row in summary.Where(row => row.Source == source))
             {
-                text.Append(string.Create(culture, $"| {row.Metric} | {row.Min} | {row.Median:0.#} | {row.Max} | {row.Mean:0.0#} | {row.ZeroShare:P0} |\n"));
+                text.AppendLine(string.Create(culture, $"| {row.Metric} | {row.Min} | {row.Median:0.#} | {row.Max} | {row.Mean:0.0#} | {row.ZeroShare:P0} |"));
             }
 
-            text.Append('\n');
+            text.AppendLine();
         }
 
         AppendExtras(text, runs);
@@ -331,32 +332,35 @@ public static class LootReport
         var culture = CultureInfo.InvariantCulture;
         int Pieces(LootRun run) => run.Total.Weapons + run.Total.Items;
 
-        text.Append("**Ausrüstung je Lauf (Waffen und Gegenstände zusammen)**\n\n| Stücke | Läufe |\n|---:|---:|\n");
+        text.AppendLine("**Equipment per run (weapons and items together)**").AppendLine();
+        text.AppendLine("| Pieces | Runs |").AppendLine("|---:|---:|");
         foreach (var group in runs.GroupBy(Pieces).OrderBy(group => group.Key))
         {
-            text.Append(string.Create(culture, $"| {group.Key} | {group.Count()} |\n"));
+            text.AppendLine(string.Create(culture, $"| {group.Key} | {group.Count()} |"));
         }
 
         var tiers = Enum.GetValues<ItemTier>();
-        text.Append("\n**Stufe der gefundenen Stücke nach Herkunft** (alle Läufe zusammen)\n\n| Herkunft | ")
-            .AppendJoin(" | ", tiers).Append(" |\n|---|").Append(string.Concat(tiers.Select(_ => "---:|"))).Append('\n');
+        text.AppendLine().AppendLine("**Tier of the pieces found, by origin** (all runs together)").AppendLine();
+        text.Append("| Origin | ").AppendJoin(" | ", tiers).AppendLine(" |");
+        text.Append("|---|").Append(string.Concat(tiers.Select(_ => "---:|"))).AppendLine();
         var pieces = runs.SelectMany(run => run.Pieces).ToList();
         foreach (var origin in Enum.GetValues<ChestTier>().Select(tier => (Name: tier.ChestName(), Chest: (ChestTier?)tier)).Append((Gorm, null)))
         {
             var from = pieces.Where(piece => piece.Chest == origin.Chest && (origin.Chest is not null || piece.Source == Gorm)).ToList();
             text.Append("| ").Append(origin.Name).Append(" | ")
-                .AppendJoin(" | ", tiers.Select(tier => from.Count(piece => piece.Piece.Tier == tier).ToString(culture))).Append(" |\n");
+                .AppendJoin(" | ", tiers.Select(tier => from.Count(piece => piece.Piece.Tier == tier).ToString(culture))).AppendLine(" |");
         }
 
         var chests = runs.Select(run => run.Chests).Order().ToList();
-        text.Append(string.Create(culture, $"\nKisten je Lauf: Min {chests[0]}, Median {chests[chests.Count / 2]}, Max {chests[^1]}; geöffnet {runs.Sum(run => run.ChestsOpened)} von {runs.Sum(run => run.Chests)}.\n\n"));
+        text.AppendLine().AppendLine(string.Create(culture, $"Chests per run: min {chests[0]}, median {chests[chests.Count / 2]}, max {chests[^1]}; opened {runs.Sum(run => run.ChestsOpened)} of {runs.Sum(run => run.Chests)}.")).AppendLine();
 
-        text.Append("**Ausreißer** (Seeds)\n\n| Maß | Wenigste | Meiste |\n|---|---|---|\n");
-        foreach (var (name, of) in new (string, Func<LootRun, int>)[] { ("Stücke Ausrüstung", Pieces), ("Silber", run => run.Total.Silver), ("Waffen", run => run.Total.Weapons) })
+        text.AppendLine("**Outliers** (seed and value)").AppendLine();
+        text.AppendLine("| Measure | Lowest | Highest |").AppendLine("|---|---|---|");
+        foreach (var (name, of) in new (string, Func<LootRun, int>)[] { ("Pieces of equipment", Pieces), ("Silver", run => run.Total.Silver), ("Weapons", run => run.Total.Weapons) })
         {
             string Seeds(IEnumerable<LootRun> ordered) => string.Join(", ", ordered.Take(3).Select(run => string.Create(culture, $"{run.Seed} ({of(run)})")));
             text.Append("| ").Append(name).Append(" | ").Append(Seeds(runs.OrderBy(of).ThenBy(run => run.Seed)))
-                .Append(" | ").Append(Seeds(runs.OrderByDescending(of).ThenBy(run => run.Seed))).Append(" |\n");
+                .Append(" | ").Append(Seeds(runs.OrderByDescending(of).ThenBy(run => run.Seed))).AppendLine(" |");
         }
     }
 }
