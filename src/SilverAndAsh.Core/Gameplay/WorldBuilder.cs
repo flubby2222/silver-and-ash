@@ -88,7 +88,7 @@ internal static class WorldBuilder
     internal static List<RoomState> Rooms(IReadOnlyList<PlacedRoom> rooms, IReadOnlyList<LevelDoor> doors) =>
         rooms.Select(room => new RoomState(room, doors
                 .Select((door, index) => (door, index))
-                .Where(pair => pair.door.RoomA == room.Index || pair.door.RoomB == room.Index)
+                .Where(pair => pair.door.Joins(room.Index))
                 .Select(pair => pair.index)))
             .ToList();
 

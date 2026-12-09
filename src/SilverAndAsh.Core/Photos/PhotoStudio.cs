@@ -54,14 +54,8 @@ public sealed class PhotoStudio
     {
         var (generated, room) = FirstRoom(kind);
         var level = generated.Level;
-        var averageX = (float)room.FloorCells.Average(cell => cell.X);
-        var averageZ = (float)room.FloorCells.Average(cell => cell.Z);
-        var middle = room.FloorCells
-            .OrderBy(cell => ((cell.X - averageX) * (cell.X - averageX)) + ((cell.Z - averageZ) * (cell.Z - averageZ)))
-            .ThenBy(cell => cell.Z)
-            .ThenBy(cell => cell.X)
-            .Select(cell => level.CellCenter(cell.X, cell.Z) + new Vector3(0f, LookHeight, 0f))
-            .First();
+        var (middleX, middleZ) = PlacementMath.MiddleCell(room.FloorCells);
+        var middle = level.CellCenter(middleX, middleZ) + new Vector3(0f, LookHeight, 0f);
 
         var world = World(generated, BestPlace(level, room, middle, cell => -Vector3.Distance(level.CellCenter(cell.X, cell.Z), middle)));
         Face(world.Player, middle);
@@ -76,7 +70,7 @@ public sealed class PhotoStudio
     {
         var (generated, room) = FirstRoom(RoomKind.Antechamber);
         var level = generated.Level;
-        var entrance = generated.Doors.Single(door => door.Kind != DoorKind.Boss && (door.RoomA == room.Index || door.RoomB == room.Index));
+        var entrance = generated.Doors.Single(door => door.Kind != DoorKind.Boss && door.Joins(room.Index));
         var middle = new Vector3(
             ((float)room.FloorCells.Average(cell => cell.X) + 0.5f) * Level.CellSize,
             level[room.FloorCells[0].X, room.FloorCells[0].Z].FloorHeight + LookHeight,
@@ -561,14 +555,14 @@ public sealed class PhotoStudio
     {
         var generated = _levelZero.Build(seed, Balance);
         var antechamber = generated.Rooms.Single(room => room.Kind == RoomKind.Antechamber);
-        var entrance = generated.Doors.Single(door => door.Kind != DoorKind.Boss && (door.RoomA == antechamber.Index || door.RoomB == antechamber.Index));
-        var before = generated.Rooms[entrance.RoomA == antechamber.Index ? entrance.RoomB : entrance.RoomA];
+        var entrance = generated.Doors.Single(door => door.Kind != DoorKind.Boss && door.Joins(antechamber.Index));
+        var before = generated.Rooms[entrance.Beyond(antechamber.Index)];
         if (before.Kind != RoomKind.Combat)
         {
             return null;
         }
 
-        var doors = generated.Doors.Where(door => door.RoomA == before.Index || door.RoomB == before.Index).ToList();
+        var doors = generated.Doors.Where(door => door.Joins(before.Index)).ToList();
         var (x, z) = before.FloorCells
             .Where(cell => doors.All(door => Math.Max(Math.Abs(cell.X - door.X), Math.Abs(cell.Z - door.Z)) >= 2))
             .OrderBy(cell => ((cell.X - entrance.X) * (cell.X - entrance.X)) + ((cell.Z - entrance.Z) * (cell.Z - entrance.Z)))

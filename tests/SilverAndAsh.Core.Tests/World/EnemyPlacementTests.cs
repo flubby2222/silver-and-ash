@@ -238,7 +238,7 @@ public class EnemyPlacementTests
         var generated = EnemyPlacement.Populate(withoutPlace, Difficulty);
 
         var gorm = Assert.Single(generated.Level.BossPositions);
-        Assert.Equal(EnemyPlacement.Middle(boss), Level.ToGrid(gorm.X, gorm.Z));
+        Assert.Equal(PlacementMath.MiddleCell(boss.FloorCells), Level.ToGrid(gorm.X, gorm.Z));
     }
 
     [Fact]

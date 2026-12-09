@@ -33,7 +33,7 @@ public static class EnemyPlacement
         var bosses = new List<(int X, int Z)>();
         foreach (var room in generated.Rooms.Where(room => room.Kind is RoomKind.Combat or RoomKind.Boss))
         {
-            var far = FarShare(room, generated.Rooms);
+            var far = PlacementMath.FarShare(room, generated.Rooms);
             var budget = BudgetOf(room, generated.Rooms, difficulty);
             var ghoulWeight = Lerp(difficulty.GhoulWeightNear, difficulty.GhoulWeightFar, far);
             var batWeight = Lerp(difficulty.BatWeightNear, difficulty.BatWeightFar, far);
@@ -41,11 +41,11 @@ public static class EnemyPlacement
             // The boss stands on his place ('T') - or, without one, on the floor cell nearest to the room's middle.
             if (room.Kind == RoomKind.Boss)
             {
-                bosses.Add(room.BossSlots is { Count: > 0 } slots ? slots[0] : Middle(room));
+                bosses.Add(room.BossSlots is { Count: > 0 } slots ? slots[0] : PlacementMath.MiddleCell(room.FloorCells));
             }
 
             var doors = DoorClearance.OfRoom(room, generated.Doors);
-            var free = Shuffled(room.FloorCells, random)
+            var free = PlacementMath.Shuffled(room.FloorCells, random)
                 .Where(cell => DoorClearance.Keeps(cell, doors, difficulty))
                 .Where(cell => !bosses.Contains(cell))
                 .ToList();
@@ -123,23 +123,9 @@ public static class EnemyPlacement
         return room.Kind switch
         {
             RoomKind.Boss => difficulty.BudgetBoss,
-            RoomKind.Combat => (int)MathF.Round(Lerp(difficulty.BudgetNear, difficulty.BudgetFar, FarShare(room, rooms)), MidpointRounding.AwayFromZero),
+            RoomKind.Combat => (int)MathF.Round(Lerp(difficulty.BudgetNear, difficulty.BudgetFar, PlacementMath.FarShare(room, rooms)), MidpointRounding.AwayFromZero),
             _ => 0,
         };
-    }
-
-    // 0 = as near as the nearest combat room, 1 = as far as the farthest (and the boss room).
-    private static float FarShare(PlacedRoom room, IReadOnlyList<PlacedRoom> rooms)
-    {
-        if (room.Kind == RoomKind.Boss)
-        {
-            return 1f;
-        }
-
-        var combat = rooms.Where(other => other.Kind == RoomKind.Combat).Select(other => other.DistanceFromStart).ToList();
-        var nearest = combat.Min();
-        var farthest = combat.Max();
-        return farthest == nearest ? 0f : (room.DistanceFromStart - nearest) / (float)(farthest - nearest);
     }
 
     // The next enemy the budget can still buy, drawn by the weights - or null if it buys nothing more.
@@ -155,34 +141,8 @@ public static class EnemyPlacement
         return random.NextDouble() * (ghoul + bat) < ghoul ? Kind.Ghoul : Kind.Bat;
     }
 
-    /// <summary>The floor cell of <paramref name="room"/> nearest to its middle.</summary>
-    public static (int X, int Z) Middle(PlacedRoom room)
-    {
-        ArgumentNullException.ThrowIfNull(room);
-        var x = room.FloorCells.Average(cell => cell.X);
-        var z = room.FloorCells.Average(cell => cell.Z);
-        return room.FloorCells
-            .OrderBy(cell => ((cell.X - x) * (cell.X - x)) + ((cell.Z - z) * (cell.Z - z)))
-            .ThenBy(cell => cell.Z)
-            .ThenBy(cell => cell.X)
-            .First();
-    }
-
     private static float Lerp(float near, float far, float share) => near + ((far - near) * share);
 
     private static float Metres((int X, int Z) a, (int X, int Z) b) =>
         Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z)) * Level.CellSize;
-
-    // The cells in random order (Fisher-Yates).
-    private static List<(int X, int Z)> Shuffled(IReadOnlyList<(int X, int Z)> cells, Random random)
-    {
-        var shuffled = cells.ToList();
-        for (var i = shuffled.Count - 1; i > 0; i--)
-        {
-            var j = random.Next(i + 1);
-            (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
-        }
-
-        return shuffled;
-    }
 }

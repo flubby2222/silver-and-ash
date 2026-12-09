@@ -940,8 +940,7 @@ public sealed partial class GameWorld
     // becomes an arena: grates fall at all its doors and the enemies wake up.
     private void EnterRooms(Player player)
     {
-        var cell = Level.ToGrid(player.Position.X, player.Position.Z);
-        if (!_roomOfCell.TryGetValue(cell, out var room))
+        if (RoomAt(player.Position) is not { } room)
         {
             return;
         }
@@ -1090,8 +1089,10 @@ public sealed partial class GameWorld
     }
 
     // The sealed room a player stands in (by the cell under their feet), or null.
-    private RoomState? SealedRoomOf(Player player) =>
-        _roomOfCell.TryGetValue(Level.ToGrid(player.Position.X, player.Position.Z), out var room) && room.IsSealed ? room : null;
+    private RoomState? SealedRoomOf(Player player) => RoomAt(player.Position) is { IsSealed: true } room ? room : null;
+
+    // The room whose floor holds the cell under a position (height does not count), or null in no room (issue #484).
+    private RoomState? RoomAt(Vector3 position) => _roomOfCell.GetValueOrDefault(Level.ToGrid(position.X, position.Z));
 
     // Issue #567, decision of the human: whoever is in the boss room when it seals is in - no way back until the fight
     // is won, also not in the ticks before the hard stop of the slam, while the leaves still swing and the door does
@@ -1242,8 +1243,7 @@ public sealed partial class GameWorld
     /// </summary>
     public IEnumerable<Pickup> KnownBloodVials => _pickups.Where(pickup =>
         pickup.Kind == ConsumableKind.BloodVial
-        && _roomOfCell.TryGetValue(Level.ToGrid(pickup.Position.X, pickup.Position.Z), out var room)
-        && room.IsDiscovered);
+        && RoomAt(pickup.Position) is { IsDiscovered: true });
 
     /// <summary>
     /// Unopened chests in rooms already discovered that are there to see - one that still waits under the floor for
@@ -1252,8 +1252,7 @@ public sealed partial class GameWorld
     public IEnumerable<Chest> KnownChests => _chests.Where(chest =>
         !chest.IsOpen
         && chest.RiseFraction > 0f
-        && _roomOfCell.TryGetValue(Level.ToGrid(chest.Position.X, chest.Position.Z), out var room)
-        && room.IsDiscovered);
+        && RoomAt(chest.Position) is { IsDiscovered: true });
 
     /// <summary>Silver and keys lying in the level (taken ones are removed after each tick).</summary>
     public IReadOnlyList<Loot> Loot => _loot;
@@ -1383,14 +1382,8 @@ public sealed partial class GameWorld
     /// </summary>
     private void MaybeDropKeyIn(RoomState room)
     {
-        var middleX = (float)room.Cells.Average(cell => cell.X);
-        var middleZ = (float)room.Cells.Average(cell => cell.Z);
-        var (x, z) = room.Cells
-            .OrderBy(cell => ((cell.X - middleX) * (cell.X - middleX)) + ((cell.Z - middleZ) * (cell.Z - middleZ)))
-            .ThenBy(cell => cell.Z)
-            .ThenBy(cell => cell.X)
-            .First();
-        var floor = new Vector3((x + 0.5f) * Level.CellSize, Level[x, z].FloorHeight, (z + 0.5f) * Level.CellSize);
+        var (x, z) = PlacementMath.MiddleCell(room.Cells);
+        var floor = Level.CellCenter(x, z);
         var dropped = MaybeDropKey(Balance.Keys.RoomChance, floor) ? 1 : 0;
         for (var i = dropped; i < _guaranteedKeys.GetValueOrDefault(room.Index); i++)
         {
