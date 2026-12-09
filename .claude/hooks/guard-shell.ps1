@@ -61,6 +61,33 @@ if ($bare -match '(?i)\bgh\s+api\b[^|;&\r\n]*rulesets[^|;&\r\n]*(-X|--method)[\s
     Block 'Blocked: the branch protection of main is changed by the human only.'
 }
 
+# --- 1b. Wait loops need a time limit ------------------------------------------
+# A loop that sleeps until some text appears in a file runs forever when that text never comes
+# (German test output says 'Fehler!', not 'Failed'; a Blender run may end without 'Blender quit').
+# Such loops ran for hours and days unnoticed. So every sleeping until/while loop needs an upper
+# bound: a 'timeout <seconds>' wrapper, $SECONDS, a counter compared with -lt/-le/-gt/-ge,
+# or in PowerShell a deadline via Get-Date or a Stopwatch. for-loops over a fixed range are fine.
+
+# Checked on the command with quotes kept (only heredocs, here-strings and -m messages removed),
+# because loops are often wrapped: bash -c "until ...; do sleep 10; done".
+$loop = [regex]::Replace($command, '(?s)<<-?\s*[''"]?(\w+)[''"]?.*?\r?\n\s*\1\b', '')
+$loop = [regex]::Replace($loop, '(?s)@''.*?''@|@".*?"@', '')
+$loop = [regex]::Replace($loop, '(?i)\s(-m|--message|--body|--title)[\s=]+("[^"]*"|''[^'']*'')', ' ')
+$sleeps = $loop -match '(?i)\bsleep\b|\bStart-Sleep\b'
+$openLoop = $loop -match '(?i)(^|[;&|\s{("''])(until|while)\b' -or $loop -match '(?i)\bdo\s*\{[^}]*\}\s*(until|while)\b'
+if ($sleeps -and $openLoop) {
+    $bounded = $loop -match '(?i)\btimeout\s+(-\S+\s+)*\d' -or
+               $loop -match '\$SECONDS\b' -or
+               $loop -match '(?i)\s-(lt|le|gt|ge)\s' -or
+               $loop -match '(?i)\bGet-Date\b|\bStopwatch\b|\$deadline\b'
+    if (-not $bounded) {
+        Block ('Blocked: this wait loop has no time limit. If the text or file it waits for never comes, it runs for hours. ' +
+               'Give it an upper bound, e.g.  timeout 3600 bash -c ''until grep -q ...; do sleep 10; done''  or count rounds: ' +
+               'n=0; until ... || [ $n -ge 360 ]; do sleep 10; n=$((n+1)); done.  ' +
+               'Better still: wait for the exit code of the process, not for a word in its output (dotnet test prints German words like "Fehler!").')
+    }
+}
+
 # --- 2. Before a pull request is created --------------------------------------
 
 if ($bare -match '(?i)\bgh\s+pr\s+create\b') {
