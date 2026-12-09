@@ -115,6 +115,10 @@ def faust_bauen(variante, M):
     Ma0 = Dd @ AH.axt_nach_kamera(0.0)
     cam_axt = (-Ma0[3, :3]) @ np.linalg.inv(Ma0[:3, :3])
     cam = welt.zurueck((np.append(cam_axt, 1.0) @ M)[:3] / S)
+    # Runde 10: Der Daumen greift auf der Aussenseite des Griffs (+z, Handflaechenseite, dort liegen auch die Fingerkuppen) um den Stiel,
+    # nicht auf der Kameraseite. AXT_DAUMEN_SEITE=kamera stellt Runde 9 wieder her.
+    if os.environ.get("AXT_DAUMEN_SEITE", "plus_z") == "plus_z":
+        cam = np.asarray(ol, float) + np.array((0.0, 0.0, 1.0))
     if os.environ.get("AXT_DAUMEN", "stiel") == "stiel":
         # Runde 9: Daumen als geplante Bahn rund um den Stiel (tools/models/daumen_stiel.py)
         sys.path.insert(0, os.path.join(ROOT, "tools", "models"))
