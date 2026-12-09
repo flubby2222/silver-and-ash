@@ -185,7 +185,7 @@ public class PerfectJumpTests
     public void Stepping_down_a_small_step_is_no_landing_for_the_perfect_window()
     {
         // Found by the code review: a tiny drop counted as a landing and opened the perfect window.
-        var player = new Player(LevelParser.Parse("P\n1\n.\n.\n.\n.\n."));
+        var player = new Player(LevelParser.Parse("P\n1\n.\n.\n.\n.\n."), new Random(0));
         RunTicks(player, Forward, 30);                      // walk onto the step ...
         RunUntilLanded(player, Forward);                    // ... and drop off it (0.25 m)
 

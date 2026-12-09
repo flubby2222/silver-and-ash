@@ -112,12 +112,12 @@ public sealed partial class GameWorld
         _victoryTicks = SimulationClock.SecondsToTicks(Balance.VictoryDelay);
         DamageRules = DamageRules.Standard(Balance);
 
-        // Online co-op rule 3: all chance comes from the seed. Loot (silver) has a generator of its own, so the
-        // amounts never shift what the fights roll - and the fights never shift the loot.
-        _random = new Random(seed);
-        _lootRandom = new Random(unchecked((seed * 397) ^ 0x5117E2));
-        _shotRandom = new Random(unchecked((seed * 7919) ^ 0x5407));
-        _wellRandom = new Random(unchecked((seed * 2861) ^ 0x51B1_05));
+        // Online co-op rule 3: all chance comes from the seed, each part with a stream of its own (SeedStreams, issue
+        // #484). Loot (silver) never shifts what the fights roll - and the fights never shift the loot.
+        _random = SeedStreams.Start(SeedStream.World, seed);
+        _lootRandom = SeedStreams.Start(SeedStream.Silver, seed);
+        _shotRandom = SeedStreams.Start(SeedStream.Shots, seed);
+        _wellRandom = SeedStreams.Start(SeedStream.WellGifts, seed);
 
         // The figures at their start cells (bats and Gorm draw from _random here - before the player does).
         _roomPlan = rooms ?? [];
@@ -132,7 +132,7 @@ public sealed partial class GameWorld
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
         Well = well is null ? null : new WellOfSirius(well, level, Balance.Well);
         Player = new Player(
-            Level, () => Targets.Where(target => target.IsHittable).Select(target => target.Body).Concat(WellBodies), Balance, _random,
+            Level, _random, () => Targets.Where(target => target.IsHittable).Select(target => target.Body).Concat(WellBodies), Balance,
             () => StandingChests.Select(chest => chest.Body), () => PlayersCannotDie);
 
         // The equipment still to be found, shared by all players. What they start with is not in it (no doubles).
@@ -676,7 +676,7 @@ public sealed partial class GameWorld
     /// A fresh world for the same level: full health, every enemy back at its start - but with a new seed (taken
     /// from this one), so the bats fly differently than last time. The balancing values stay the same.
     /// </summary>
-    public GameWorld Restarted() => new(_levelWithOpenDoors, new Random(Seed).Next(), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
+    public GameWorld Restarted() => new(_levelWithOpenDoors, SeedStreams.Next(Seed), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
     {
         Surfaces = Surfaces,
     };

@@ -57,7 +57,7 @@ public static class LevelGenerator
 
         // The antechamber is built in: its eight ways to lie, always in the same order.
         catalog[RoomKind.Antechamber] = Variant.AllOf(Antechamber.Template).ToList();
-        var random = new Random(seed);
+        var random = SeedStreams.Start(SeedStream.Level, seed);
 
         for (var attempt = 0; attempt < MaxTries; attempt++)
         {

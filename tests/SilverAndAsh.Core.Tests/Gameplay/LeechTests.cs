@@ -389,7 +389,7 @@ public class LeechTests
     public void A_dead_player_neither_heals_nor_saves_anything()
     {
         // A dead player cannot fire in the world, so the rule is asked directly.
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         player.TakeDamage(player.MaxHealth, []);
         Assert.True(player.IsDead);
         var events = new List<GameEvent>();
@@ -407,8 +407,8 @@ public class LeechTests
     public void Each_player_saves_his_own_fractions()
     {
         // Online co-op: one player's hits never heal another. Today the world has one player, so two players stand alone.
-        var hitter = new Player(LevelParser.Parse("P")) { Id = 1 };
-        var other = new Player(LevelParser.Parse("P")) { Id = 2 };
+        var hitter = new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 };
+        var other = new Player(LevelParser.Parse("P"), new Random(0)) { Id = 2 };
         hitter.TakeDamage(hitter.MaxHealth / 2, []);
         other.TakeDamage(other.MaxHealth / 2, []);
         var otherHealth = other.Health;
@@ -434,7 +434,7 @@ public class LeechTests
     [Fact]
     public void Heal_by_leech_without_events_is_an_error()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         Assert.Throws<ArgumentNullException>(() => player.HealByLeech(1, Values, null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => player.HealByLeech(-1, Values, []));
     }

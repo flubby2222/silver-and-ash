@@ -165,7 +165,34 @@ internal static class CourseScenes
         // Low, so the sign over the grate stands clear above the level's name, which is still shown.
         PhotoStudio.Face(world.Player, world.Level.CellCenter(FirstX(room) - 1, CourseRoom.Way) + new Vector3(0f, 0.3f, 0f));
         var settle = Math.Max(studio.Balance.Grates.FallTicks, SimulationClock.SecondsToTicks(studio.Balance.Difficulty.EmergeTime)) + 2;
-        return new PhotoSetup(world) { Ticks = Math.Max(settle, BannerTicks) };
+        var start = world.Ticks;
+        var earliest = Math.Max(settle, BannerTicks);
+
+        // Where the bat circles is chance from the world's stream (issue #484): the picture waits until it flies in front.
+        return new PhotoSetup(world)
+        {
+            Ticks = earliest + (10 * SimulationClock.TicksPerSecond),
+            StopWhen = world => world.Ticks - start >= earliest && world.Bats.Count > 0 && InFront(world, world.Bats[0].Position),
+        };
+    }
+
+    // How much of the half-picture a point may use, so it lies well inside and not on the edge.
+    private const float InFrontMargin = 0.8f;
+
+    // True when the point lies well inside the picture a player's camera takes and no wall stands in the way.
+    private static bool InFront(GameWorld world, Vector3 point)
+    {
+        var eye = world.Player.EyePosition;
+        var forward = world.Player.View.Forward;
+        var right = world.Player.View.FlatRight;
+        var up = Vector3.Cross(right, forward);
+        var d = point - eye;
+        var depth = Vector3.Dot(d, forward);
+        var tan = MathF.Tan(CameraFrame.FieldOfViewDegrees * MathF.PI / 360f) * InFrontMargin;
+        return depth > 0.1f
+            && MathF.Abs(Vector3.Dot(d, up)) <= tan * depth
+            && MathF.Abs(Vector3.Dot(d, right)) <= tan * CameraFrame.PhotoAspect * depth
+            && Showroom.ShowroomLabelSight.Sees(world.Level, eye, point);
     }
 
     // A new course world with the doors into stations 2 .. index + 1 opened with F from in front of each, then left to

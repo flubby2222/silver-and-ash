@@ -37,8 +37,8 @@ public class GormSwingTests
         public Fight(Balance balance, params (int X, int Z)[] cells)
         {
             Level = Hall(GormX, GormZ);
-            Players = cells.Select(cell => new Player(Hall(cell.X, cell.Z), balance: balance)).ToList();
-            Gorm = new Gorm(9, Level.CellCenter(GormX, GormZ), -Vector3.UnitZ, balance, new Random(1));
+            Players = cells.Select(cell => new Player(Hall(cell.X, cell.Z), new Random(0), balance: balance)).ToList();
+            Gorm = new Gorm(9, Level.CellCenter(GormX, GormZ), new Random(1), -Vector3.UnitZ, balance);
         }
 
         public Level Level { get; }

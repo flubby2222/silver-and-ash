@@ -9,7 +9,7 @@ public class WeaponSlotTests
 {
     private static readonly int CooldownTicks = SimulationClock.SecondsToTicks(Balance.Default.Pistol.Cooldown);
 
-    private static Player NewPlayer() => new(LevelParser.Parse("P"));
+    private static Player NewPlayer() => new(LevelParser.Parse("P"), new Random(0));
 
     private static List<GameEvent> Tick(Player player, PlayerInput input, int ticks = 1)
     {

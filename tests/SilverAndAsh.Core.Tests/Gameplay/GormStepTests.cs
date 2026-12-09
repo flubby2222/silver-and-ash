@@ -153,9 +153,9 @@ public class GormStepTests
         // Gorm alone in a corridor (cells of 2 m), driven directly: a player far off to walk to, one right in front of
         // him to stop for. He walks part of a step length, stops - and then needs a whole step length for his next step.
         var level = LevelParser.Parse("P" + new string('.', 39));
-        var far = new List<Player> { new(LevelParser.Parse("P" + new string('.', 39)), balance: NoAttacks) };
-        var gorm = new Gorm(9, level.CellCenter(30, 0), -Vector3.UnitX, NoAttacks, new Random(1));
-        var near = new List<Player> { new(LevelParser.Parse(new string('.', 28) + "P" + new string('.', 11)), balance: NoAttacks) };
+        var far = new List<Player> { new(LevelParser.Parse("P" + new string('.', 39)), new Random(0), balance: NoAttacks) };
+        var gorm = new Gorm(9, level.CellCenter(30, 0), new Random(1), -Vector3.UnitX, NoAttacks);
+        var near = new List<Player> { new(LevelParser.Parse(new string('.', 28) + "P" + new string('.', 11)), new Random(0), balance: NoAttacks) };
 
         (float Walked, int Steps) Act(List<Player> players, int ticks)
         {

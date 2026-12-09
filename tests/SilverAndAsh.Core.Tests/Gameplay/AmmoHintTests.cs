@@ -11,7 +11,7 @@ public class AmmoHintTests
     private static readonly int ReloadTicks = SimulationClock.SecondsToTicks(Pistol.ReloadTime);
     private static readonly int CooldownTicks = SimulationClock.SecondsToTicks(Pistol.Cooldown);
 
-    private static Player NewPlayer() => new(LevelParser.Parse("P"));
+    private static Player NewPlayer() => new(LevelParser.Parse("P"), new Random(0));
 
     private static void Tick(Player player, PlayerInput input, int ticks = 1)
     {

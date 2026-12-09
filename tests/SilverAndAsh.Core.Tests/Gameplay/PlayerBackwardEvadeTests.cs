@@ -34,7 +34,7 @@ public class PlayerBackwardEvadeTests
     [Fact]
     public void The_air_dash_backwards_costs_a_segment_and_is_used_up_like_forwards()
     {
-        var player = InTheAir(new Player(OpenField()));
+        var player = InTheAir(new Player(OpenField(), new Random(0)));
         var before = player.Stamina.Fraction;
 
         player.Tick(Backward with { Dash = true });
@@ -67,7 +67,7 @@ public class PlayerBackwardEvadeTests
     [Fact]
     public void The_dodge_backwards_costs_the_same_stamina_as_forwards()
     {
-        var player = new Player(OpenField());
+        var player = new Player(OpenField(), new Random(0));
         player.Tick(Backward with { Dash = true });
 
         Assert.True(player.IsDodging);
@@ -77,7 +77,7 @@ public class PlayerBackwardEvadeTests
     /// <summary>Jumps, then presses the dash with <paramref name="move"/> held and runs the whole dash.</summary>
     private static (Player Player, Vector3 Moved) AirDash(PlayerInput move, int ticks)
     {
-        var player = InTheAir(new Player(OpenField()));
+        var player = InTheAir(new Player(OpenField(), new Random(0)));
         var start = player.Position;
         player.Tick(move with { Dash = true });
         RunTicks(player, move, ticks - 1);
@@ -86,7 +86,7 @@ public class PlayerBackwardEvadeTests
 
     private static (Player Player, Vector3 Moved) GroundDodge(PlayerInput move, int ticks)
     {
-        var player = new Player(OpenField());
+        var player = new Player(OpenField(), new Random(0));
         var start = player.Position;
         player.Tick(move with { Dash = true });
         RunTicks(player, move, ticks - 1);

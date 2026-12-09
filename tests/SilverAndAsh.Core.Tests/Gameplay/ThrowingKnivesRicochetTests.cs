@@ -498,7 +498,7 @@ public class ThrowingKnivesRicochetTests
         // No player can throw from inside a wall; should a knife ever start there, it has no surface to be mirrored at.
         // This drives the knives of a world directly - the same Move the world calls once a tick.
         var level = LevelParser.Parse(Corridor(1, "#"));
-        var thrower = new Player(level);
+        var thrower = new Player(level, new Random(0));
         var inStone = level.CellCenter(0, 2) + new Vector3(0f, BodySizes.Player.EyeHeight, 0f);
         Assert.True(LineOfSight.IsInsideGeometry(level, inStone));
         var knives = new ThrownKnives();

@@ -229,7 +229,7 @@ public class HearingTests
     [Fact]
     public void The_listener_is_the_player_passed_in_with_their_eyes_and_view()
     {
-        var player = new Player(LevelParser.Parse("...\n.P.\n..."));
+        var player = new Player(LevelParser.Parse("...\n.P.\n..."), new Random(0));
         player.Look(new PlayerInput(Vector2.Zero, new Vector2(0.7f / ControlSettings.MouseSensitivity, 0f), false));
 
         var listener = SoundListener.Of(player);

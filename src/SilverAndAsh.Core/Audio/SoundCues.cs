@@ -782,9 +782,6 @@ public static class SoundBoard
 /// </summary>
 public sealed class SoundCues
 {
-    // Mixed into the seed so this generator does not run in step with any of the world's (which start from the seed).
-    private const int SeedSalt = 0x50554E44;
-
     private readonly Random _random;
 
     // The last pick of each set of files, keyed by the files themselves: kinds sharing them share it, too.
@@ -801,8 +798,11 @@ public sealed class SoundCues
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
 
-    /// <summary>Starts the choice of variants from <paramref name="seed"/> (the world's seed).</summary>
-    public SoundCues(int seed) => _random = new Random(seed ^ SeedSalt);
+    /// <summary>
+    /// Starts the choice of variants from <paramref name="seed"/> (the world's seed), with a stream of its own
+    /// (<see cref="SeedStream.Sound"/>) that never runs in step with the world's.
+    /// </summary>
+    public SoundCues(int seed) => _random = SeedStreams.Start(SeedStream.Sound, seed);
 
     /// <summary>
     /// The sounds of <paramref name="pack"/> to play for <paramref name="events"/> (the events of one tick), in the order

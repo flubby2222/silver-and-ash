@@ -19,10 +19,10 @@ public class ItemEffectTests
     private static readonly PlayerInput Shoot = PlayerInput.None with { Shoot = true };
     private static readonly PlayerInput Reload = PlayerInput.None with { Reload = true };
 
-    /// <summary>Every kill drops a blood vial (to have one to walk over).</summary>
+    /// <summary>Every kill drops a blood vial (to have one to walk over) - never consecrated ammo, whatever the seed.</summary>
     private static readonly Balance AlwaysDrop = Balance.Default with
     {
-        Drops = Balance.Default.Drops with { GhoulChance = 1f, BatChance = 1f },
+        Drops = Balance.Default.Drops with { GhoulChance = 1f, BatChance = 1f, ConsecratedAmmoShare = 0f },
     };
 
     /// <summary>Ghouls with 1 health: one pistol shot kills.</summary>
@@ -255,7 +255,7 @@ public class ItemEffectTests
         killer.Id = 2;
         killer.Take(ItemKind.SilverRosary);
         killer.TakeDamage(20, []);
-        var other = new Player(LevelParser.Parse("P")) { Id = 1 };
+        var other = new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 };
         other.Take(ItemKind.SilverRosary);
         other.TakeDamage(20, []);
 
@@ -270,7 +270,7 @@ public class ItemEffectTests
     [Fact]
     public void With_the_rosary_a_dead_player_heals_nothing()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         player.Take(ItemKind.SilverRosary);
         player.TakeDamage(player.Health, []);
         var events = new List<GameEvent>();
@@ -285,7 +285,7 @@ public class ItemEffectTests
     [Fact]
     public void Without_the_holster_the_pistol_reloads_in_its_standard_time()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         Assert.Equal(SimulationClock.SecondsToTicks(Balance.Default.Pistol.ReloadTime), TicksToReload(player));
     }
@@ -293,7 +293,7 @@ public class ItemEffectTests
     [Fact]
     public void With_the_holster_the_pistol_reloads_faster()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         player.Take(ItemKind.QuickdrawHolster);
 
         var standard = SimulationClock.SecondsToTicks(Balance.Default.Pistol.ReloadTime);
@@ -308,8 +308,8 @@ public class ItemEffectTests
     [InlineData(WeaponKind.Blunderbuss)]
     public void With_the_holster_every_ranged_weapon_reloads_faster(WeaponKind kind)
     {
-        var plain = new Player(LevelParser.Parse("P"));
-        var holstered = new Player(LevelParser.Parse("P"));
+        var plain = new Player(LevelParser.Parse("P"), new Random(0));
+        var holstered = new Player(LevelParser.Parse("P"), new Random(0));
         holstered.Take(ItemKind.QuickdrawHolster);
         plain.Equip(0, kind);
         holstered.Equip(0, kind);
@@ -323,7 +323,7 @@ public class ItemEffectTests
     [Fact]
     public void The_reload_bar_fills_over_the_shorter_reload()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         player.Take(ItemKind.QuickdrawHolster);
         Tick(player, Shoot);
         Tick(player, Reload);
@@ -338,7 +338,7 @@ public class ItemEffectTests
     public void A_holster_taken_during_a_reload_counts_from_the_next_one()
     {
         // Provisional (issue #195): a reload under way keeps its length.
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var standard = SimulationClock.SecondsToTicks(Balance.Default.Pistol.ReloadTime);
         Tick(player, Shoot);
         Tick(player, Reload);
@@ -417,7 +417,7 @@ public class ItemEffectTests
     // ---- Helpers ---------------------------------------------------------------------------------------------------
 
     private static Player PlayerInCorridor() =>
-        new(LevelParser.Parse(string.Join('\n', Enumerable.Repeat(".", 40).Prepend("P"))));
+        new(LevelParser.Parse(string.Join('\n', Enumerable.Repeat(".", 40).Prepend("P"))), new Random(0));
 
     private static string Percent(float share) =>
         string.Create(CultureInfo.InvariantCulture, $"{Math.Round(share * 100):0}%");

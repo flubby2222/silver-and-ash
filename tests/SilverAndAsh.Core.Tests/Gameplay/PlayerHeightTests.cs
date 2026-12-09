@@ -18,7 +18,7 @@ public class PlayerHeightTests
     [Fact]
     public void A_staircase_can_be_walked_up_without_jumping()
     {
-        var player = new Player(LevelParser.Parse("P\n1\n2\n3"));
+        var player = new Player(LevelParser.Parse("P\n1\n2\n3"), new Random(0));
 
         RunTicks(player, Forward, 2 * SimulationClock.TicksPerSecond);
 
@@ -29,7 +29,7 @@ public class PlayerHeightTests
     [Fact]
     public void A_high_platform_blocks_walking()
     {
-        var player = new Player(LevelParser.Parse("P\n.\n3"));
+        var player = new Player(LevelParser.Parse("P\n.\n3"), new Random(0));
 
         RunTicks(player, Forward, 2 * SimulationClock.TicksPerSecond);
 
@@ -40,7 +40,7 @@ public class PlayerHeightTests
     [Fact]
     public void A_high_platform_can_be_reached_with_a_jump()
     {
-        var player = new Player(LevelParser.Parse("P\n.\n3"));
+        var player = new Player(LevelParser.Parse("P\n.\n3"), new Random(0));
         RunTicks(player, Forward, 2 * SimulationClock.TicksPerSecond);   // stand in front of the edge
 
         RunTicks(player, ForwardAndJump, 1);                               // fresh jump press ...
@@ -53,7 +53,7 @@ public class PlayerHeightTests
     [Fact]
     public void Walking_over_a_pit_drops_the_player_in()
     {
-        var player = new Player(LevelParser.Parse("P\n_\n_\n."));
+        var player = new Player(LevelParser.Parse("P\n_\n_\n."), new Random(0));
 
         RunTicks(player, Forward, SimulationClock.TicksPerSecond);
 
@@ -63,7 +63,7 @@ public class PlayerHeightTests
     [Fact]
     public void The_pit_edge_blocks_walking_out()
     {
-        var player = new Player(LevelParser.Parse("P\n_\n_\n."));
+        var player = new Player(LevelParser.Parse("P\n_\n_\n."), new Random(0));
 
         RunTicks(player, Forward, 3 * SimulationClock.TicksPerSecond);
 
@@ -74,7 +74,7 @@ public class PlayerHeightTests
     [Fact]
     public void A_jump_gets_the_player_out_of_the_pit()
     {
-        var player = new Player(LevelParser.Parse("P\n_\n_\n."));
+        var player = new Player(LevelParser.Parse("P\n_\n_\n."), new Random(0));
         RunTicks(player, Forward, 3 * SimulationClock.TicksPerSecond);   // standing in the pit at the far edge
 
         RunTicks(player, ForwardAndJump, 1);

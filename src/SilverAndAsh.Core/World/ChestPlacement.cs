@@ -17,7 +17,7 @@ public static class ChestPlacement
         ArgumentNullException.ThrowIfNull(chests);
 
         // Own random numbers (from the seed): chests never shift the enemies' places, and enemies never the chests.
-        var random = new Random(unchecked((generated.Seed * 31) + 0xC4E57));
+        var random = SeedStreams.Start(SeedStream.Chests, generated.Seed);
         var combat = generated.Rooms.Where(room => room.Kind == RoomKind.Combat).ToList();
 
         var plans = new List<ChestPlan>();

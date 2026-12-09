@@ -28,8 +28,8 @@ public class GormAttackTests
         {
             Level = level ?? Hall();
             Balance = balance ?? Tough;
-            Player = new Player(Level, balance: Balance);
-            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), -Vector3.UnitZ, Balance, new Random(1));
+            Player = new Player(Level, new Random(0), balance: Balance);
+            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), new Random(1), -Vector3.UnitZ, Balance);
         }
 
         public Level Level { get; }
@@ -90,8 +90,8 @@ public class GormAttackTests
         var first = Enumerable.Range(0, 20).Select(seed =>
         {
             var level = Hall();
-            var player = new Player(level, balance: Tough);
-            var gorm = new Gorm(9, player.Position + new Vector3(0f, 0f, 3f), -Vector3.UnitZ, Tough, new Random(seed));
+            var player = new Player(level, new Random(0), balance: Tough);
+            var gorm = new Gorm(9, player.Position + new Vector3(0f, 0f, 3f), new Random(seed), -Vector3.UnitZ, Tough);
             gorm.Act(level, [player], [player.Body], []);
             return gorm.Attack;
         }).ToHashSet();

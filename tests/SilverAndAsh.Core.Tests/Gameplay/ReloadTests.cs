@@ -109,7 +109,7 @@ public class ReloadTests
     [Fact]
     public void The_pistol_starts_with_a_full_magazine_from_the_balancing()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         Assert.Equal(Pistol.MagazineSize, player.Ranged.Magazine.Size);
         Assert.Equal(Pistol.MagazineSize, player.Ranged.Magazine.Rounds);
@@ -118,7 +118,7 @@ public class ReloadTests
     [Fact]
     public void Every_shot_takes_a_round_and_an_empty_pistol_does_not_fire()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var events = new List<GameEvent>();
 
         for (var shot = 0; shot < Pistol.MagazineSize; shot++)
@@ -136,7 +136,7 @@ public class ReloadTests
     [Fact]
     public void A_shot_with_an_empty_magazine_starts_the_reload()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         for (var shot = 0; shot < Pistol.MagazineSize; shot++)
         {
             Fire(player);
@@ -151,7 +151,7 @@ public class ReloadTests
     [Fact]
     public void R_reloads_in_the_set_time_and_fills_the_magazine()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         Fire(player);
         Fire(player);
 
@@ -170,7 +170,7 @@ public class ReloadTests
     [Fact]
     public void While_reloading_the_pistol_does_not_fire()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         Fire(player);
         Tick(player, Reload);
         Tick(player, PlayerInput.None);
@@ -184,7 +184,7 @@ public class ReloadTests
     [Fact]
     public void Holding_R_reloads_once_not_again_and_again()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         Fire(player);
 
         var events = Tick(player, Reload, ReloadTicks + 5);
@@ -195,7 +195,7 @@ public class ReloadTests
     [Fact]
     public void Pressing_R_again_while_reloading_does_not_start_over()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         Fire(player);
         var events = Tick(player, Reload);
         events.AddRange(Tick(player, PlayerInput.None, ReloadTicks / 2));
@@ -211,7 +211,7 @@ public class ReloadTests
     [Fact]
     public void Still_holding_R_after_the_reload_does_not_reload_after_the_next_shot()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         Fire(player);
         Tick(player, Reload, ReloadTicks + 1);
 
@@ -225,7 +225,7 @@ public class ReloadTests
     [Fact]
     public void R_with_a_full_magazine_does_nothing()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         var events = Tick(player, Reload);
 
@@ -236,7 +236,7 @@ public class ReloadTests
     [Fact]
     public void The_cooldown_between_shots_still_counts()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var events = Tick(player, Shoot);
         events.AddRange(Tick(player, PlayerInput.None));
 

@@ -30,7 +30,7 @@ internal static class JumpTestKit
     public static Player RunningPlayer()
     {
         var corridor = string.Join('\n', Enumerable.Repeat(".", 120).Prepend("P"));
-        var player = new Player(LevelParser.Parse(corridor));
+        var player = new Player(LevelParser.Parse(corridor), new Random(0));
         RunTicks(player, Forward, 30);
         return player;
     }

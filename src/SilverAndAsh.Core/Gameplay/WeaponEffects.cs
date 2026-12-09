@@ -57,8 +57,8 @@ public sealed class WeaponEffects
         ArgumentNullException.ThrowIfNull(startingWeapons);
         _values = values;
         _startingWeapons = startingWeapons.ToFrozenSet();
-        _findRandom = new Random(unchecked((seed * 4513) ^ 0x3FFEC7));
-        _hitRandom = new Random(unchecked((seed * 8191) ^ 0x2B1E57));
+        _findRandom = SeedStreams.Start(SeedStream.WeaponFinds, seed);
+        _hitRandom = SeedStreams.Start(SeedStream.WeaponHits, seed);
     }
 
     /// <summary>The effect weapon <paramref name="kind"/> carries in this run, or null.</summary>

@@ -44,7 +44,7 @@ public class ClubTests
     [Fact]
     public void Taking_the_club_changes_the_hand_and_its_cooldown()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         player.EquipMelee(WeaponKind.Club);
 
@@ -56,7 +56,7 @@ public class ClubTests
     [Fact]
     public void A_ranged_weapon_cannot_go_into_the_melee_hand()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         Assert.Throws<ArgumentException>(() => player.EquipMelee(WeaponKind.Pistol));
         Assert.Equal(WeaponKind.SilverBlade, player.Melee);

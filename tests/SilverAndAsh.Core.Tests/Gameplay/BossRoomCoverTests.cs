@@ -65,10 +65,10 @@ public class BossRoomCoverTests
         public Duel(Setup setup, Balance balance)
         {
             Level = setup.LevelFrom(setup.Beyond);
-            Player = new Player(Level, balance: balance);
+            Player = new Player(Level, new Random(0), balance: balance);
             var at = Level.CellCenter(setup.GormSide.X, setup.GormSide.Z);
             var facing = Vector3.Normalize((Player.Position - at) with { Y = 0f });
-            Gorm = new Gorm(9, at, facing, balance, new Random(1));
+            Gorm = new Gorm(9, at, new Random(1), facing, balance);
             Wear = new ColumnWear(balance.Columns.HitsToBreak);
         }
 

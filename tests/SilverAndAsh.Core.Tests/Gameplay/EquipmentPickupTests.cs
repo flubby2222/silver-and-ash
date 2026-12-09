@@ -193,10 +193,10 @@ public class EquipmentPickupTests
     public void Each_player_has_own_places_for_a_weapon_from_the_floor()
     {
         // Online co-op: whether there is room, and where the weapon lands, depends only on the player who takes it.
-        var full = new Player(LevelParser.Parse("P"));
+        var full = new Player(LevelParser.Parse("P"), new Random(0));
         FillBag(full);
         FillRangedPlaces(full);
-        var free = new Player(LevelParser.Parse("P"));
+        var free = new Player(LevelParser.Parse("P"), new Random(0));
         var drop = new WeaponDrop(1, WeaponKind.Rifle, Feet);
         var fullBefore = full.RangedSlots.ToList();
 
