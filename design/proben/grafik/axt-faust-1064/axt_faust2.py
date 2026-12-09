@@ -79,7 +79,7 @@ def faust_bauen(variante, M):
     xw, yw = HB._n(welt.R[:, 0]), HB._n(welt.R[:, 1])
     d2 = xw * math.cos(nei) + yw * math.sin(nei)      # Stiel quer durch die Handflaeche, Klinge auf der Daumenseite
     o2 = welt(np.array(pgt))
-    kd = math.radians(float(os.environ.get("AXT_KLINGE_DREH", "0")))
+    kd = math.radians(float(os.environ.get("AXT_KLINGE_DREH", "0")) + float(os.environ.get("AXT_AXT_DREH", "0")))
     b2 = HB._n(z_ - d2 * (z_ @ d2))                   # Schneide in Schlagrichtung (vom Unterarm weg)
     b2 = b2 * math.cos(kd) + np.cross(d2, b2) * math.sin(kd)
     o0, d0 = stiel_linie(M)
@@ -126,10 +126,15 @@ def main():
     os.makedirs(out, exist_ok=True)
     M = AH.axt_im_huellenraum(0.0)
     Minv = np.linalg.inv(M)
+    M0 = M
     n, Vh, welt, W, o, d, abst, y0, H, M, R4 = faust_bauen(variante, M)
     Minv = np.linalg.inv(M)
-    import json
-    json.dump({"aermel_versatz": R4.tolist()}, open(os.path.join(out, "haltung.json"), "w"))
+    # AXT_AXT_DREH dreht die Axt um die Stielachse (Datei-z), der Aermel bleibt, wo er ohne diese Drehung stuende.
+    g = math.radians(float(os.environ.get("AXT_AXT_DREH", "0")))
+    D = np.eye(4)
+    D[0, 0], D[0, 1], D[1, 0], D[1, 1] = math.cos(g), math.sin(g), -math.sin(g), math.cos(g)
+    versatz = np.linalg.inv(M0) @ np.linalg.inv(D) @ M0 @ R4
+    json.dump({"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist()}, open(os.path.join(out, "haltung.json"), "w"))
     print("MESS handgelenk_m", np.round(W, 4), "abstand_manschette_m", round(float(np.linalg.norm(W)), 4))
     # Bruecke: Ringe vom Manschettenmund (innen) zum Ende des Schafts
     # Der Schaft taucht in den Manschettenmund: die Bruecke ist so schmal wie das Handgelenk und endet in der Manschette.

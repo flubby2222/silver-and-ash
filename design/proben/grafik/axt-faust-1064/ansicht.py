@@ -49,11 +49,12 @@ def szene(axt_glb, swing, wind=0.0, kamera=False):
     hj = os.path.join(os.path.dirname(axt_glb), "haltung.json")   # Runde 4: Axt liegt in der Hand, der Aermel rueckt um diesen Versatz
     if os.path.exists(hj):
         import json
-        R4 = np.array(json.load(open(hj))["aermel_versatz"])
+        hd = json.load(open(hj))
+        R4, D = np.array(hd["aermel_versatz"]), np.array(hd.get("axt_dreh", np.eye(4).tolist()))
         if kamera:
-            Mh = np.linalg.inv(R4) @ Mh
+            Mh, Ma = np.linalg.inv(R4) @ Mh, D @ Ma
         else:
-            Ma = Ma @ R4
+            Ma = D @ Ma @ R4
     for o in huelle:
         o.parent = None
     for o in huelle:
