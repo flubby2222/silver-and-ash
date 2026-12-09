@@ -113,10 +113,10 @@ Der Abschnitt „Luft-Dash in Blickrichtung“ oben nannte nur W + Shift als Das
 
 Damit gilt jetzt:
 
-- **W + Shift in der Luft** dasht in Blickrichtung, auch schräg nach oben oder unten (unverändert).
-- **S + Shift in der Luft** dasht genau **entgegen der Blickrichtung**, auch schräg nach oben oder unten (neu). Im Code gilt das nur, wenn S allein gehalten wird (`AirDashDirection` in `src/SilverAndAsh.Core/Gameplay/Player.cs`, Zeilen 1163-1167).
-- **A/D + Shift** und **jede Tastenkombination** (etwa W+A, S+D) dashen weiter flach in Laufrichtung; ohne Bewegungstaste geht es flach nach vorn (Zeilen 1170-1171).
-- Der **Ausweichschritt am Boden** (Shift am Boden) bleibt flach (`TryStartDodge`, `Player.cs` Zeile 1178 ff.).
-- Strecke, Dauer, Ausdauer und „einmal pro Sprung“ sind für alle Richtungen gleich. Eine Abklingzeit gibt es nicht.
+- **W + Shift in der Luft** dasht in Blickrichtung, auch schräg nach oben oder unten. Das galt schon vorher im Code; der alte ADR-Text nannte „nach unten“ nur nicht.
+- **S + Shift in der Luft** dasht genau **entgegen der Blickrichtung**, auch schräg nach oben oder unten (neu). Im Code gilt das nur, wenn S allein gehalten wird (Methode `AirDashDirection` in `src/SilverAndAsh.Core/Gameplay/Player.cs`).
+- **A/D + Shift** und **jede Tastenkombination** (etwa W+A, S+D) dashen weiter flach in Laufrichtung; ohne Bewegungstaste geht es flach nach vorn.
+- Der **Ausweichschritt am Boden** (Shift am Boden) bleibt flach (Methode `TryStartDodge` in `Player.cs`).
+- Für den **Luft-Dash** sind Strecke, Dauer, Ausdauer (ein Segment) und „einmal pro Sprung“ in allen Richtungen gleich; eine Abklingzeit gibt es nicht. Er endet früher, wo etwas ihn stoppt: an der Decke (wie oben) und bei einem Dash nach unten am Boden (Methode `MoveThroughLevel` in `Player.cs`, Test `A_dash_downwards_ends_on_the_floor`). Der Ausweichschritt am Boden ist ein eigener Zug mit eigenen Werten (2 Ausdauer-Segmente, 0,4 s laut `balance.json`).
 
 **Deutung der Leitung (nicht nachgefragt):** Nur S allein + Shift in der Luft folgt dem Blick; A/D, Kombinationen und der Ausweichschritt am Boden bleiben flach. Der Wortlaut des Menschen sagt nur „rückwärts“; die Beschränkung auf „S allein“ ist die Auslegung der Leitung und die Stelle, die der Code umsetzt.

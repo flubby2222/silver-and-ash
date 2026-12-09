@@ -79,7 +79,7 @@ Leitlinie dabei: **Online-Coop bleibt möglich** ([0003](https://github.com/flub
 Verfehlt der Hammerschlag, steckt die Keule kurz fest: Der Troll nimmt dann doppelten Schaden.
 
 ### Bewegung
-- **Luft-Dash in Blickrichtung**: W + Shift in der Luft dasht dorthin, wohin man schaut – auch nach oben. *(Nachtrag 2026-12-08, #994/#1060: Auch S + Shift in der Luft folgt dem Blick, entgegengesetzt – auch nach unten oder oben; Deutung der Leitung: nur S allein, A/D, Kombinationen und der Ausweichschritt am Boden bleiben flach. Einzelheiten im Nachtrag von [ADR 0007](0007-boss-gorm-luft-dash.md).)*
+- **Luft-Dash in Blickrichtung**: W + Shift in der Luft dasht dorthin, wohin man schaut – auch nach oben. *(Nachtrag 2026-12-08, #994/#1060: Auch S + Shift in der Luft folgt dem Blick, entgegengesetzt – auch nach unten oder oben; Deutung der Leitung: Das gilt nur für S allein; A/D, Kombinationen und der Ausweichschritt am Boden bleiben flach. Einzelheiten im Nachtrag von [ADR 0007](0007-boss-gorm-luft-dash.md).)*
 
 ### Alle Zahlen sind Startwerte
 Chancen, Preise, Magazine, Zeiten und der Troll stehen in `balance.json` und werden nach dem Anspielen angepasst („subject to change“).
