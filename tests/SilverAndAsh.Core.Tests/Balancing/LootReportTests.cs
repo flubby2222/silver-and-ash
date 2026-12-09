@@ -59,6 +59,49 @@ public class LootReportTests
     }
 
     [Fact]
+    public void Weapons_and_items_are_counted_apart_by_what_the_pieces_are()
+    {
+        var runs = LootReport.Run(Templates, Balance.Default, 1, 25);
+
+        foreach (var run in runs)
+        {
+            Assert.Equal(run.Pieces.Count(piece => piece.Piece.IsWeapon), run.Total.Weapons);
+            Assert.Equal(run.Pieces.Count(piece => !piece.Piece.IsWeapon), run.Total.Items);
+        }
+
+        // Both kinds really turned up, so the two lines above cannot hold by both being 0.
+        Assert.Contains(runs, run => run.Total.Weapons > 0);
+        Assert.Contains(runs, run => run.Total.Items > 0);
+    }
+
+    [Fact]
+    public void Keys_are_counted_once_each_and_come_from_enemies_and_cleared_rooms()
+    {
+        var enemyKeys = Balance.Default with { Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 1f } };
+        var roomKeys = Balance.Default with { Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 0f } };
+        var never = Balance.Default with { Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f } };
+
+        foreach (var run in LootReport.Run(Templates, enemyKeys, 1, 6))
+        {
+            // Every enemy but Gorm drops one - except a variant ghoul, whose own chance may be below 1.
+            var world = new LevelZero(Templates).NewRun(run.Seed, enemyKeys);
+            var enemies = world.Enemies.Where(enemy => !ReferenceEquals(enemy, world.Gorm)).ToList();
+            var certain = enemies.Count(enemy => enemy is not Ghoul ghoul || ghoul.KeyChance >= 1f);
+            Assert.InRange(run.BySource[LootReport.Enemies].Keys, certain, enemies.Count);
+            Assert.Equal(0, run.BySource[LootReport.ClearedRooms].Keys);
+        }
+
+        foreach (var run in LootReport.Run(Templates, roomKeys, 1, 6))
+        {
+            // A cleared arena leaves exactly one key; no room leaves two.
+            var rooms = new LevelZero(Templates).NewRun(run.Seed, roomKeys).Rooms.Count(room => room.Kind == RoomKind.Combat);
+            Assert.InRange(run.BySource[LootReport.ClearedRooms].Keys, 1, rooms);
+        }
+
+        Assert.All(LootReport.Run(Templates, never, 1, 6), run => Assert.Equal(0, run.BySource[LootReport.ClearedRooms].Keys));
+    }
+
+    [Fact]
     public void Pieces_are_at_least_of_the_tier_of_their_chest_or_Royal_from_Gorm()
     {
         foreach (var piece in LootReport.Run(Templates, Balance.Default, 1, 40).SelectMany(run => run.Pieces))
@@ -133,6 +176,11 @@ public class LootReportTests
         Assert.Equal(70.0 / 3, silver.Mean, 6);
         Assert.Equal(1.0, weapons.Median);
         Assert.Equal(1.0 / 3, weapons.ZeroShare, 6);
+
+        // Silver 10, 20, 40: mean 70/3, variance (13.33^2 + 3.33^2 + 16.67^2) / 3 = 155.56.
+        Assert.Equal(Math.Sqrt(155.5555555556), silver.StdDev, 6);
+        Assert.Equal(silver.StdDev / silver.Mean, silver.Variation, 9);
+        Assert.Equal(0.0, LootReport.Summarize([Hand(1, 0, 0)]).First().Variation);
 
         var even = LootReport.Summarize([Hand(1, 0, 10), Hand(2, 0, 20), Hand(3, 0, 30), Hand(4, 0, 100)])
             .Single(row => row.Source == LootReport.Enemies && row.Metric == "Silver");

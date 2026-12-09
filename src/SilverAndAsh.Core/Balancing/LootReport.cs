@@ -43,7 +43,11 @@ public sealed record LootRun(int Seed, IReadOnlyDictionary<string, LootTotals> B
 }
 
 /// <summary>One figure over many runs: smallest, median, largest value, the mean, and the share of runs with 0 (issue #974).</summary>
-public sealed record LootSummary(string Source, string Metric, int Min, double Median, int Max, double Mean, double ZeroShare);
+public sealed record LootSummary(string Source, string Metric, int Min, double Median, int Max, double Mean, double ZeroShare, double StdDev)
+{
+    /// <summary>Standard deviation divided by the mean (0 if the mean is 0): how much the figure spreads, comparable between figures.</summary>
+    public double Variation => Mean == 0 ? 0 : StdDev / Mean;
+}
 
 /// <summary>
 /// The loot report (issue #974): what a run really gives in loot, over many seeds. Nothing is worked out with a formula:
@@ -275,8 +279,9 @@ public static class LootReport
             {
                 var values = runs.Select(run => of(source == All ? run.Total : run.BySource[source])).Order().ToList();
                 var middle = values.Count / 2;
+                var mean = values.Average();
                 var median = values.Count % 2 == 1 ? values[middle] : (values[middle - 1] + values[middle]) / 2.0;
-                rows.Add(new LootSummary(source, name, values[0], median, values[^1], values.Average(), values.Count(value => value == 0) / (double)values.Count));
+                rows.Add(new LootSummary(source, name, values[0], median, values[^1], mean, values.Count(value => value == 0) / (double)values.Count, Math.Sqrt(values.Average(value => Math.Pow(value - mean, 2)))));
             }
         }
 
@@ -313,10 +318,10 @@ public static class LootReport
         foreach (var source in Sources.Append(All))
         {
             text.Append("**").Append(source).AppendLine("**").AppendLine();
-            text.AppendLine("| Value | Min | Median | Max | Mean | Runs with 0 |").AppendLine("|---|---:|---:|---:|---:|---:|");
+            text.AppendLine("| Value (sum per run) | Min | Median | Max | Mean | Std dev | Variation | Runs with 0 |").AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|");
             foreach (var row in summary.Where(row => row.Source == source))
             {
-                text.AppendLine(string.Create(culture, $"| {row.Metric} | {row.Min} | {row.Median:0.#} | {row.Max} | {row.Mean:0.0#} | {row.ZeroShare:P0} |"));
+                text.AppendLine(string.Create(culture, $"| {row.Metric} | {row.Min} | {row.Median:0.#} | {row.Max} | {row.Mean:0.0#} | {row.StdDev:0.0#} | {row.Variation:0.00} | {row.ZeroShare:P0} |"));
             }
 
             text.AppendLine();

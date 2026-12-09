@@ -122,16 +122,16 @@ Ergebnis hier eintragen, neueste Runde oben.
 
 #### Ergebnis (Seeds 1..200, alle 1420 Kisten geöffnet; Kisten je Lauf Min 4, Median 7, Max 11)
 
-Summe je Lauf:
+Summe je Lauf (alle Quellen zusammen; Standardabweichung und Variationskoeffizient gibt das Werkzeug selbst aus):
 
-| Wert | Min | Median | Max | Mittel | Streuung (Variationskoeffizient) | Läufe mit 0 |
-|---|---:|---:|---:|---:|---:|---:|
-| Waffen | 0 | 1 | 4 | 1,49 | 0,69 | 19 % |
-| Gegenstände | 0 | 3 | 7 | 3,2 | 0,38 | 1 % |
-| Silber | 309 | 443,5 | 673 | 444,71 | 0,14 | 0 % |
-| Blutfläschchen | 4 | 11 | 20 | 10,73 | 0,27 | 0 % |
-| Munition | 0 | 3 | 8 | 3,2 | – | 4 % |
-| Schlüssel | 0 | 4 | 11 | 4,38 | 0,53 | 4 % |
+| Wert (Summe je Lauf) | Min | Median | Max | Mittel | Standardabw. | Variationskoeffizient | Läufe mit 0 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Waffen | 0 | 1 | 4 | 1,49 | 1,02 | 0,69 | 19 % |
+| Gegenstände | 0 | 3 | 7 | 3,2 | 1,23 | 0,38 | 1 % |
+| Silber | 309 | 443,5 | 673 | 444,71 | 63,08 | 0,14 | 0 % |
+| Blutfläschchen | 4 | 11 | 20 | 10,73 | 2,95 | 0,27 | 0 % |
+| Munition | 0 | 3 | 8 | 3,2 | 1,74 | 0,54 | 4 % |
+| Schlüssel | 0 | 4 | 11 | 4,38 | 2,30 | 0,53 | 4 % |
 
 Ausrüstung je Lauf (Waffen plus Gegenstände): Mittel 4,68, Standardabweichung 1,51.
 
@@ -139,7 +139,7 @@ Ausrüstung je Lauf (Waffen plus Gegenstände): Mittel 4,68, Standardabweichung 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Läufe | 2 | 13 | 28 | 50 | 46 | 42 | 12 | 5 | 2 |
 
-Nach Quelle (Min / Median / Max; Waffen im Mittel und Anteil Läufe ohne):
+Nach Quelle (jeweils **Summe je Lauf und Quelle**, nicht je Kiste: Min / Median / Max; Waffen im Mittel und Anteil Läufe ohne). Eine 0 heißt, dass der Lauf aus dieser Quelle nichts hatte, etwa keine Kampfraum-Kiste (Seed 64); einzelne Kisten sind nie leer, ihr Silber liegt je Stufe zwischen `silverMin` und `silverMax` (10 bis 120):
 
 | Quelle | Silber | Waffen (Mittel, Läufe ohne) | Gegenstände (Mittel) |
 |---|---|---|---|
@@ -180,8 +180,10 @@ Nichts davon ist umgesetzt. Jede Regel nennt den Messwert, auf dem sie ruht.
 1. **Mindestens eine Waffe je Ebene.** 19 % der Läufe (38 von 200) finden gar keine Waffe, die Seeds 1, 2 und 12 gleich zu Beginn; Waffen schwanken am stärksten (Variationskoeffizient 0,69, Spanne 0–4).
 2. **Ein Korridor für Ausrüstung je Ebene** (etwa 3 bis 6 Stücke, durch ein Mindest-/Höchstmaß im `LootPool`). Heute reicht es von 1 (Seeds 55, 105) bis 9 (Seeds 4, 68); 34 von 200 Läufen liegen außerhalb von 3 bis 6.
 3. **Gorms Stück als festes Muster statt Münzwurf.** Seine Beute ist zu 64 % ein Gegenstand und nur zu 36 % eine Waffe; die Stufe ist schon fest (Royal 152, Vampiric 48). Vorschlag: Gorm gibt eine Waffe, wenn der Lauf bis dahin keine fand, sonst einen Gegenstand.
-4. **Silber mit Boden je Kistenart.** Kampfraum-Kisten geben 0 bis 194 Silber (Median 59), Geheimraum-Kisten 20 bis 120; die Summe je Lauf streut nur mäßig (309–673, Variationskoeffizient 0,14). Ein Boden je Kiste (etwa 20) nimmt die leeren Fälle, ohne die Summe zu verändern.
-5. **Schlüssel für verschlossene Kisten sichern.** 4 % der Läufe haben 0 Schlüssel und die Schlüssel je Schloss reichen von 0,44 bis 5,42 (Variationskoeffizient 0,53, höchste Streuung nach den Waffen). Vorschlag: mindestens so viele Schlüssel erreichbar, wie es Schlösser gibt.
+4. **Munition je Lauf sichern.** Munition fällt nur aus Gegnern (Mittel 3,2, Spanne 0–8); 4 % der Läufe (8 von 200) bekommen keine, und die Streuung ist mit 0,54 die zweithöchste nach den Waffen (0,69). Vorschlag: ein Zähler über die besiegten Gegner, der nach einer festen Zahl ohne Treffer eine Munition garantiert, statt jede einzeln zu würfeln.
+5. **Schlüssel für verschlossene Kisten sichern.** 4 % der Läufe haben 0 Schlüssel, die Schlüssel je Schloss reichen von 0,44 bis 5,42, und die Summe streut mit 0,53 fast so stark wie die Munition. Vorschlag: mindestens so viele Schlüssel erreichbar, wie es Schlösser gibt.
+
+Gestrichen gegenüber der ersten Fassung: ein Silber-Boden je Kiste. Das Silber einer Kiste ist nie leer (mindestens `silverMin` 10), und das Silber je Lauf streut mit 0,14 am wenigsten; die Messung stützt dort keine Regel.
 
 Nicht vorgeschlagen, aber gemessen: Beggar-Kisten heben ihre Stufe in 14 von 156 Fällen (9 %) um eine Stufe an.
 

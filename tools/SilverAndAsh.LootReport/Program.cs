@@ -20,12 +20,25 @@ for (var i = 0; i < args.Length; i++)
 {
     switch (args[i])
     {
-        case "--seeds" when i + 1 < args.Length && ParseSeeds(args[i + 1]) is { } range:
+        case "--seeds":
+            var seeds = i + 1 < args.Length ? args[++i] : "";
+            if (ParseSeeds(seeds) is not { } range)
+            {
+                Console.Error.WriteLine($"Invalid value '{seeds}' for --seeds: use a count N (seeds 1..N) or A..B with A <= B. {Usage}");
+                return 1;
+            }
+
             (first, last) = range;
-            i++;
             break;
-        case "--format" when i + 1 < args.Length && args[i + 1] is "md" or "csv":
-            csv = args[++i] == "csv";
+        case "--format":
+            var format = i + 1 < args.Length ? args[++i] : "";
+            if (format is not ("md" or "csv"))
+            {
+                Console.Error.WriteLine($"Invalid value '{format}' for --format: use md or csv. {Usage}");
+                return 1;
+            }
+
+            csv = format == "csv";
             break;
         case "--out" when i + 1 < args.Length:
             output = args[++i];
@@ -75,7 +88,15 @@ if (output is null)
 }
 else
 {
-    File.WriteAllText(output, text);
+    try
+    {
+        File.WriteAllText(output, text);
+    }
+    catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+    {
+        Console.Error.WriteLine($"Could not write '{output}': {error.Message}");
+        return 1;
+    }
 }
 
 Console.Error.WriteLine(string.Create(culture, $"{runs.Count} seeds ({first}..{last}), {clock.Elapsed.TotalSeconds:0.0} s"));
