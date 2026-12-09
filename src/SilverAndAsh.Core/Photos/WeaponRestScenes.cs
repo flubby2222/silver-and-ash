@@ -36,7 +36,19 @@ internal static class WeaponRestScenes
             studio => Rest(studio.Arena('D', DummyMetres), null, WeaponKind.StakeCrossbow)),
         new("rest-knives", "The throwing knives at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).",
             studio => Rest(studio.Arena('D', DummyMetres), null, WeaponKind.ThrowingKnives)),
+
+        // The sleeves without their melee weapon (issue #1077): the reference of the check for each melee weapon, so its
+        // measurement depends on no other weapon's picture. The same hall, hand and pose as the weapon's own picture.
+        SleeveOnly("rest-sleeve-blade", "silver blade", null),
+        SleeveOnly("rest-sleeve-club", "club", WeaponKind.Club),
+        SleeveOnly("rest-sleeve-axe", "hunter's axe", WeaponKind.HuntersAxe),
+        SleeveOnly("rest-sleeve-whip", "whip", WeaponKind.Whip),
     ];
+
+    // The sleeve of a melee weapon with the weapon not drawn, the pistol in the other hand (null: the silver blade of a run's start).
+    private static PhotoScene SleeveOnly(string name, string weapon, WeaponKind? melee) =>
+        new(name, $"The sleeve of the {weapon} at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).",
+            studio => Rest(studio.Arena('D', DummyMetres), melee, null) with { HidesMeleeWeapon = true });
 
     // The melee weapon in the left hand and the ranged weapon in the right, chosen and left alone. Null: the one of a run's start.
     private static PhotoSetup Rest(GameWorld world, WeaponKind? melee, WeaponKind? ranged)

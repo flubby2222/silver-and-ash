@@ -162,6 +162,7 @@ public sealed class Level
             WallCutouts = WallCutouts,
             Columns = Columns,
             Portals = Portals,
+            Stairs = Stairs,
         };
     }
 
@@ -196,6 +197,7 @@ public sealed class Level
             WallCutouts = list,
             Columns = Columns,
             Portals = Portals,
+            Stairs = Stairs,
         };
     }
 
@@ -229,6 +231,7 @@ public sealed class Level
             WallCutouts = WallCutouts,
             Columns = list,
             Portals = Portals,
+            Stairs = Stairs,
         };
     }
 
@@ -273,6 +276,7 @@ public sealed class Level
             WallCutouts = WallCutouts,
             Columns = Columns,
             Portals = list,
+            Stairs = Stairs,
         };
     }
 
@@ -286,6 +290,52 @@ public sealed class Level
             if (Portals[i].Contains(point))
             {
                 return Portals[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The bodies of spiral staircases standing in the level (issue #1001: the one of the boss room, once it rises). Like
+    /// <see cref="Columns"/> they are solid - walking, sight and shots stop at them - but they are not part of the level's
+    /// picture: the staircase draws itself. The cells they stand on stay open.
+    /// </summary>
+    public IReadOnlyList<StairsBody> Stairs { get; private init; } = [];
+
+    /// <summary>A copy of this level with <paramref name="stairs"/> as its staircases (cells, start, figures, holes, columns and portals stay).</summary>
+    /// <exception cref="ArgumentException">If a staircase's middle is not a finite point on an open cell of the level.</exception>
+    public Level WithStairs(IEnumerable<StairsBody> stairs)
+    {
+        ArgumentNullException.ThrowIfNull(stairs);
+        var list = stairs.ToList();
+        foreach (var body in list)
+        {
+            var (x, z) = ToGrid(body.X, body.Z);
+            if (!float.IsFinite(body.X) || !float.IsFinite(body.Z) || !IsInside(x, z) || this[x, z].IsSolid)
+            {
+                throw new ArgumentException($"The staircase at {body.X}/{body.Z} m does not stand on an open cell.", nameof(stairs));
+            }
+        }
+
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        {
+            WallCutouts = WallCutouts,
+            Columns = Columns,
+            Portals = Portals,
+            Stairs = list,
+        };
+    }
+
+    /// <summary>The staircase whose circle holds <paramref name="point"/> (any height), or null.</summary>
+    public StairsBody? StairsAt(Vector3 point)
+    {
+        // A plain loop over the list, as in PortalAt: every step of a ray asks here.
+        for (var i = 0; i < Stairs.Count; i++)
+        {
+            if (Stairs[i].Contains(point))
+            {
+                return Stairs[i];
             }
         }
 
@@ -333,7 +383,7 @@ public sealed class Level
     public Level WithEnemies(
         IEnumerable<(int X, int Z)> ghoulCells, IEnumerable<(int X, int Z)> batCells, IEnumerable<(int X, int Z)>? bossCells = null,
         IEnumerable<(int X, int Z)>? wardenCells = null) =>
-        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells) { WallCutouts = WallCutouts, Columns = Columns, Portals = Portals };
+        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells) { WallCutouts = WallCutouts, Columns = Columns, Portals = Portals, Stairs = Stairs };
 
     /// <summary>True if (x, z) is a grid position inside the level.</summary>
     public bool IsInside(int x, int z) => x >= 0 && x < Width && z >= 0 && z < Depth;

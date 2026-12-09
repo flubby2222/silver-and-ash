@@ -41,6 +41,12 @@ public sealed record PhotoSetup(GameWorld World)
     public bool ShowsOnlyTheWorld { get; init; }
 
     /// <summary>
+    /// True for a picture of the sleeve without the melee weapon (issue #1077): the game draws the hands as usual but not
+    /// the melee weapon's model, so what a measurement subtracts depends on no other weapon's picture.
+    /// </summary>
+    public bool HidesMeleeWeapon { get; init; }
+
+    /// <summary>
     /// Runs the ticks of this scene on <see cref="World"/>; <paramref name="afterTick"/> is called after each one (the
     /// game reads the events there). Returns how many ticks ran.
     /// </summary>

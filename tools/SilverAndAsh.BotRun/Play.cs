@@ -123,12 +123,21 @@ internal sealed class Play(GameWorld world, Report report, string context)
 
     public void Face(Vector3 point) => PhotoStudio.Face(world.Player, new Vector3(point.X, world.Player.Position.Y + 1.6f, point.Z));
 
-    /// <summary>Walks straight towards <paramref name="target"/>, turning every tick; true once within a quarter metre.</summary>
-    public bool WalkTo(Vector3 target, int max = 900)
+    /// <summary>
+    /// How far from the stairs' middle the bot stops to climb them (issue #1001: they are solid now): a quarter metre
+    /// beyond where its body meets their side - well within <see cref="ControlSettings.InteractionReach"/> of their box.
+    /// </summary>
+    public const float StairsReach = Stairs.Radius + BodySizes.Player.Radius + 0.25f;
+
+    /// <summary>
+    /// Walks straight towards <paramref name="target"/>, turning every tick; true once within <paramref name="within"/>
+    /// metres (a quarter metre, unless the target is solid as the stairs are).
+    /// </summary>
+    public bool WalkTo(Vector3 target, int max = 900, float within = 0.25f)
     {
         for (var i = 0; i < max; i++)
         {
-            if (Distance(world.Player.Position, target) < 0.25f)
+            if (Distance(world.Player.Position, target) < within)
             {
                 return true;
             }

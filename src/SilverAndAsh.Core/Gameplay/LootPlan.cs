@@ -1,0 +1,102 @@
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>
+/// The loot rules of a level that hold for the whole run, not for one chest (issue #974, decided by the human on
+/// 2026-12-09): planned once when the world is made, so a run can neither miss them nor go over them.
+/// <list type="bullet">
+/// <item>Which chests hold equipment. Every chest still rolls the chance of its tier, then the number is pushed into
+/// the corridor <see cref="LootBalance.PiecesPerLevelMin"/> .. <see cref="LootBalance.PiecesPerLevelMax"/> - Gorm's
+/// piece counts in it.</item>
+/// <item>Which cleared combat rooms leave a key for sure: as many as there are locks in the treasure rooms (their
+/// locked doors and their locked chests). Secret rooms and keys from enemies stay chance.</item>
+/// </list>
+/// Each plan rolls with a generator of its own, started from the world's seed (online co-op rule 3), so it shifts no
+/// other roll of the world.
+/// </summary>
+public static class LootPlan
+{
+    /// <summary>
+    /// The chests (by their number in <paramref name="chests"/>) that hold equipment. Every chest rolls the equipment
+    /// chance of its tier; then, with <paramref name="withBoss"/> one piece less on each side (Gorm always leaves one):
+    /// above the most, the chests of the lowest tiers are left out first; below the fewest, chests outside secret
+    /// rooms are filled first, the highest tiers first. Within a tier the order is chance, too.
+    /// </summary>
+    public static IReadOnlySet<int> ChestsWithEquipment(
+        int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, bool withBoss, Balance balance)
+    {
+        ArgumentNullException.ThrowIfNull(chests);
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(balance);
+
+        var random = new Random(unchecked((seed * 4513) ^ 0x1007_A5));
+        var rolled = chests.Select(chest => random.NextDouble() < balance.Chests.Of(chest.Tier).EquipmentChance).ToList();
+        var order = chests.Select(_ => random.NextDouble()).ToList();
+
+        var fromBoss = withBoss ? 1 : 0;
+        var fewest = Math.Max(0, balance.Loot.PiecesPerLevelMin - fromBoss);
+        var most = Math.Max(0, balance.Loot.PiecesPerLevelMax - fromBoss);
+
+        var with = Enumerable.Range(0, chests.Count).Where(index => rolled[index]).ToHashSet();
+        var leftOut = with
+            .OrderBy(index => chests[index].Tier)
+            .ThenBy(index => order[index])
+            .Take(Math.Max(0, with.Count - most))
+            .ToList();
+        with.ExceptWith(leftOut);
+
+        var filled = Enumerable.Range(0, chests.Count)
+            .Where(index => !with.Contains(index))
+            .OrderBy(index => IsIn(rooms, chests[index].Room, RoomKind.Secret))
+            .ThenByDescending(index => chests[index].Tier)
+            .ThenBy(index => order[index])
+            .Take(Math.Max(0, fewest - with.Count))
+            .ToList();
+        with.UnionWith(filled);
+        return with;
+    }
+
+    /// <summary>
+    /// The locks in treasure rooms: locked doors into one and locked chests in one. A key fits every lock, so this is
+    /// how many keys a player needs for all of them.
+    /// </summary>
+    public static int TreasureLocks(IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, IReadOnlyList<LevelDoor> doors)
+    {
+        ArgumentNullException.ThrowIfNull(chests);
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(doors);
+        var lockedDoors = doors.Count(door => door.Kind == DoorKind.Locked
+            && (IsIn(rooms, door.RoomA, RoomKind.Treasure) || IsIn(rooms, door.RoomB, RoomKind.Treasure)));
+        return lockedDoors + chests.Count(chest => chest.IsLocked && IsIn(rooms, chest.Room, RoomKind.Treasure));
+    }
+
+    /// <summary>
+    /// How many keys each combat room (by its number) leaves for sure once it is cleared: together
+    /// <see cref="TreasureLocks"/>, one per room in an order of chance - two or more only if there are fewer combat rooms
+    /// than locks. Combat rooms never lie behind a lock, so these keys can always be reached. None without combat rooms.
+    /// </summary>
+    public static IReadOnlyDictionary<int, int> GuaranteedKeys(
+        int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, IReadOnlyList<LevelDoor> doors)
+    {
+        var locks = TreasureLocks(chests, rooms, doors);
+        var combat = rooms.Where(room => room.Kind == RoomKind.Combat).Select(room => room.Index).ToArray();
+        var keys = new Dictionary<int, int>();
+        if (locks == 0 || combat.Length == 0)
+        {
+            return keys;
+        }
+
+        new Random(unchecked((seed * 3089) ^ 0x6E75_0A11)).Shuffle(combat);
+        for (var i = 0; i < locks; i++)
+        {
+            var room = combat[i % combat.Length];
+            keys[room] = keys.GetValueOrDefault(room) + 1;
+        }
+
+        return keys;
+    }
+
+    private static bool IsIn(IReadOnlyList<PlacedRoom> rooms, int room, RoomKind kind) =>
+        room >= 0 && room < rooms.Count && rooms[room].Kind == kind;
+}
