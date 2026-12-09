@@ -1267,10 +1267,19 @@ public static class PhotoScenes
         };
 
     // The cracked wall 2 m before the player inside its secret room (no enemy gets in there to disturb the picture),
-    // struck with a fully charged blade - held until charged, then let go - and `ticks` more ticks after it broke.
+    // struck with a fully charged blade - held until charged, then let go - and `ticks` more ticks after it broke (the
+    // room beyond it is cleared, see below).
     private static PhotoSetup Broken(PhotoStudio studio, int ticks)
     {
         var world = studio.BeforeCrackedWall(1, fromSecretRoom: true);
+
+        // Issue #985: a wall of a room that still fights only crumbles. This picture is of one that falls at once, so the
+        // room beyond it has no one left alive.
+        foreach (var target in world.Targets.ToList())
+        {
+            target.TakeDamage(10_000, []);
+        }
+
         var released = false;
         var afterBreak = 0;
         return new PhotoSetup(world)

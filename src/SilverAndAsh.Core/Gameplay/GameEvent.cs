@@ -318,6 +318,13 @@ public sealed record CryptWardenStruck(int WardenId, bool Hit) : GameEvent;
 /// <summary>The cracked wall <paramref name="DoorId"/> was broken open by player <paramref name="PlayerId"/>'s charged blade strike.</summary>
 public sealed record WallBroken(int DoorId, int PlayerId) : GameEvent;
 
+/// <summary>
+/// The cracked wall <paramref name="DoorId"/> took a charged strike of player <paramref name="PlayerId"/> while its room
+/// was still fighting (issue #985): it crumbles but stays standing, and falls (<see cref="WallBroken"/>) when the room is
+/// cleared. One event per wall; further blows say nothing. It has no sound yet - the crumbling comes with the audio track (#1052).
+/// </summary>
+public sealed record WallCrumbled(int DoorId, int PlayerId) : GameEvent;
+
 /// <summary>Door <paramref name="DoorId"/> was opened.</summary>
 public sealed record DoorOpened(int DoorId) : GameEvent;
 
