@@ -122,8 +122,8 @@ public static class Raycast
 
     /// <summary>
     /// Which surface was crossed between a free point and a blocked point right next to it: a wall or the side of a
-    /// platform if the ray went into another cell, otherwise the floor or the ceiling of the same cell. A column's side
-    /// points away from its middle.
+    /// platform if the ray went into another cell, otherwise the floor or the ceiling of the same cell. The side of a column
+    /// or of a spiral staircase points away from its middle.
     /// </summary>
     private static Vector3 SurfaceNormal(Level level, Vector3 free, Vector3 blocked, Vector3 direction)
     {
@@ -135,6 +135,11 @@ public static class Raycast
         if (PortalSideNormal(level, free, blocked) is { } stone)
         {
             return stone;
+        }
+
+        if (StairsSideNormal(level, free, blocked) is { } steps)
+        {
+            return steps;
         }
 
         var (freeX, freeZ) = Level.ToGrid(free.X, free.Z);
@@ -154,9 +159,18 @@ public static class Raycast
 
     // The outward direction of a column's side, if the ray went into a column and nothing else: only the column holds
     // the blocked point, and it lies between the cell's floor and ceiling.
-    private static Vector3? ColumnSideNormal(Level level, Vector3 free, Vector3 blocked)
+    private static Vector3? ColumnSideNormal(Level level, Vector3 free, Vector3 blocked) =>
+        RoundSideNormal(level, free, blocked, level.ColumnAt(blocked)?.Centre);
+
+    // The outward direction of a spiral staircase's side (issue #1001), as for a column.
+    private static Vector3? StairsSideNormal(Level level, Vector3 free, Vector3 blocked) =>
+        RoundSideNormal(level, free, blocked, level.StairsAt(blocked)?.Centre);
+
+    // The outward direction of a round solid with its middle at centre (null: the ray did not go into one), if it alone
+    // holds the blocked point, between the cell's floor and ceiling.
+    private static Vector3? RoundSideNormal(Level level, Vector3 free, Vector3 blocked, Vector2? centre)
     {
-        if (level.ColumnAt(blocked) is not { } column)
+        if (centre is not { } middle)
         {
             return null;
         }
@@ -167,7 +181,7 @@ public static class Raycast
             return null;
         }
 
-        var outward = new Vector2(free.X, free.Z) - column.Centre;
+        var outward = new Vector2(free.X, free.Z) - middle;
         return outward.LengthSquared() > 1e-12f ? Vector3.Normalize(new Vector3(outward.X, 0f, outward.Y)) : null;
     }
 

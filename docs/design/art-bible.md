@@ -192,9 +192,9 @@ Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb
 | Waffe | Klasse | 1 Fadenkreuz (px) | 2 Oberkante y | 3 Breite oben (px) | 4 Mittelspalte (px) | 5 Achse (Grad) |
 |---|---|---|---|---|---|---|
 | Hunting Axe | aufrecht | 84,8 bestanden | 0 bestanden | 35 bestanden | 61,5 bestanden | −6,5 bestanden |
-| Silver Blade | schraeg | 48,4 n.b. | 222 n.b. | 0 n.b. | 47,5 n.b. | +9,8 n.b. |
-| Club | schraeg | 69,5 n.b. | 128 n.b. | 0 n.b. | 47,5 n.b. | +18,3 n.b. |
-| Whip | schraeg | 48,6 n.b. | 123 n.b. | 0 n.b. | 41,5 n.b. | +8,1 n.b. |
+| Silver Blade | schraeg | 48,4 n.b. | 222 n.b. | 0 n.b. | 47,5 n.b. | +40,5 n.b. |
+| Club | schraeg | 98,3 n.b. | 68 n.b. | 0 n.b. | 63,5 n.b. | +20,0 n.b. |
+| Whip | schraeg | 76,5 n.b. | 57 n.b. | 0 n.b. | 59,5 n.b. | +14,1 n.b. |
 | Pistol | seitlich | 72,7 n.b. | 278 n.b. | 0 n.b. | 56,5 n.b. | −30,9 n.b. |
 | Rifle | seitlich | 68,8 n.b. | 257 n.b. | 0 n.b. | 63,5 n.b. | −47,9 n.b. |
 | Blunderbuss | seitlich | 48,7 n.b. | 241 n.b. | 0 n.b. | 40,5 n.b. | −40,2 n.b. |
@@ -205,8 +205,8 @@ Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb
 
 Für diese Fälle misst der Check, hat aber keine Grenze, die ein Urteil des Menschen trägt (Messwerte der Ruhehaltung im aktuellen Stand):
 
-- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Club (47,5), Whip (41,5), Blunderbuss (40,5), Throwing Knives (11,5) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte; Urteil 2026-12-09 zur Armbrust: „Passt so“; Regel 4 gilt für die Klasse nach Festlegung der Leitung nicht); ob die Mitte bei den übrigen Klassen frei bleiben muss, ist offen, nur die Wurfmesser nannte der Mensch „zu weit in der mitte“.
-- **Regel 2 und 5 für schraeg, seitlich, mittig:** Ob es für diese Klassen eine eigene Regel zur Neigung gibt (Achse Silver Blade +9,8 Grad, Club +18,3, Whip +8,1, Pistol −30,9, Rifle −47,9, Blunderbuss −40,2, Stake Crossbow +33,2, Throwing Knives −5,1), ist offen.
+- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Club (63,5), Whip (59,5), Blunderbuss (40,5), Throwing Knives (11,5) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte; Urteil 2026-12-09 zur Armbrust: „Passt so“; Regel 4 gilt für die Klasse nach Festlegung der Leitung nicht); ob die Mitte bei den übrigen Klassen frei bleiben muss, ist offen, nur die Wurfmesser nannte der Mensch „zu weit in der mitte“.
+- **Regel 2 und 5 für schraeg, seitlich, mittig:** Ob es für diese Klassen eine eigene Regel zur Neigung gibt (Achse Silver Blade +40,5 Grad, Club +20,0, Whip +14,1, Pistol −30,9, Rifle −47,9, Blunderbuss −40,2, Stake Crossbow +33,2, Throwing Knives −5,1), ist offen.
 - Die Klassen selbst sind eine Einteilung des Codes nach den Fotos, kein Urteil des Menschen.
 
 Gegenprobe der Axt-Stufen (Messwerte der Regeln 1 bis 5 mit Grenze 15 px für Regel 4; fett = Regel verletzt). Herkunft der Messung: **neu** = in dieser Runde mit dem Check am Foto der Stufe gemessen (C3, D2 und E2 auch vom Tester, F1 und G1 auch vom Reviewer und vom Tester, jeweils mit denselben Werten); **erste Messung** = nur beim Bau des Checks gemessen, seither nicht wiederholt (F2 und G2 hat der Reviewer nachgemessen); **nachgestellt** = die Konstanten der Stufe sind nicht mehr bekannt, das Foto ist ein Nachbau:

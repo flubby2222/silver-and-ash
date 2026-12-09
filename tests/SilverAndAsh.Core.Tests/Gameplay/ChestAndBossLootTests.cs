@@ -554,6 +554,17 @@ public class ChestAndBossLootTests
         var (northWest, southEast) = (world.Level.CellCenter(1, 2), world.Level.CellCenter(5, 11));
         near.X = Math.Clamp(near.X, northWest.X - 0.5f, southEast.X + 0.5f);
         near.Z = Math.Clamp(near.Z, northWest.Z - 0.5f, southEast.Z + 0.5f);
+
+        // Not into the staircase either (issue #1001: it is solid): a spot between it and Gorm is visited from its edge.
+        var stairs = world.Stairs!.Position;
+        var fromStairs = (near - stairs) with { Y = 0f };
+        var edge = Stairs.Radius + BodySizes.Player.Radius + 0.05f;
+        if (fromStairs.Length() < edge)
+        {
+            var away = fromStairs.LengthSquared() > 1e-6f ? Vector3.Normalize(fromStairs) : Vector3.Normalize((spot - stairs) with { Y = 0f });
+            near = stairs with { Y = near.Y } + (away * edge);
+        }
+
         var side = near.X < gorm.X ? 1 : 5;
         if (MathF.Abs(world.Level.CellCenter(side, 2).X - column.X) < 1.5f)
         {

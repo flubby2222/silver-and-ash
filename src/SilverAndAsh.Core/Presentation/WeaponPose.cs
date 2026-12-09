@@ -47,6 +47,16 @@ public static class WeaponPose
     /// <summary>The blade at rest leans this far over, its top towards the middle of the picture (degrees).</summary>
     public const float BladeRestRollDegrees = 20f;
 
+    /// <summary>
+    /// The club and the whip are held this much higher than the blade, the tip up (degrees around the camera's x axis, the
+    /// whole pose together with its sleeve) and turned <see cref="MeleeGripYawDegrees"/> about the up axis: they point less
+    /// at the middle of the picture (issue #1069, the human's pick "S1" of the second round).
+    /// </summary>
+    public const float MeleeGripLiftDegrees = 14f;
+
+    /// <summary>The turn about the camera's up axis that goes with <see cref="MeleeGripLiftDegrees"/> (degrees).</summary>
+    public const float MeleeGripYawDegrees = -4f;
+
     /// <summary>At the height of a swing it leans this much further (degrees).</summary>
     public const float SwingRollDegrees = 8f;
 
@@ -128,11 +138,11 @@ public static class WeaponPose
         new Dictionary<WeaponKind, MeleeModelFiles>
         {
             [WeaponKind.SilverBlade] = new("blade.glb", "blade_hand.glb", BladeParts),
-            [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true },
+            [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees },
             [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres, RestGripRollDegrees = AxeRestGripRollDegrees, RestGripPitchDegrees = AxeRestGripPitchDegrees },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
-                BendsAtGrip = true, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",
+                BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",
             },
         }.ToImmutableDictionary();
 
@@ -301,11 +311,37 @@ public static class WeaponPose
     /// swing; <paramref name="windUp"/>: 0 at rest, 1 fully drawn back; <paramref name="tremble"/>: a small sideways
     /// shake when fully charged (metres).
     /// </summary>
-    public static Matrix4x4 Blade(float swing, float windUp, float tremble) =>
+    public static Matrix4x4 Blade(float swing, float windUp, float tremble) => Blade(swing, windUp, tremble, 0f, 0f);
+
+    /// <summary>
+    /// The pose of a melee weapon's grip: <see cref="Blade"/>, for a weapon whose entry says so
+    /// (<see cref="MeleeModelFiles.GripLiftDegrees"/>, <see cref="MeleeModelFiles.GripYawDegrees"/>) held a little higher
+    /// and turned a little away from the middle of the picture at rest (issue #1069). The turn belongs to the rest pose:
+    /// it fades out as the swing comes on (<see cref="GripHold"/>), so at the hit the weapon is where it always was and
+    /// strikes what the crosshair is on. The blade and the axe are not turned: for them this is <see cref="Blade"/>.
+    /// </summary>
+    public static Matrix4x4 MeleeGrip(WeaponKind kind, float swing, float windUp, float tremble) => MeleeModel(kind) switch
+    {
+        null => Blade(swing, windUp, tremble),
+        var files => Blade(swing, windUp, tremble, files.GripLiftDegrees * GripHold(swing), files.GripYawDegrees * GripHold(swing)),
+    };
+
+    /// <summary>
+    /// How much of the rest turn of the grip (<see cref="MeleeGripLiftDegrees"/>) is still held at this swing value:
+    /// all of it at rest and on the way back past rest, none from the height of the swing (the hit) on. Linear in between,
+    /// so the turn goes with the swing without a jump.
+    /// </summary>
+    public static float GripHold(float swing) => 1f - Math.Clamp(swing, 0f, 1f);
+
+    /// <summary>The turn of a melee weapon's forearm (file space) in the pose <see cref="MeleeGrip"/> gives for the same values.</summary>
+    public static Matrix4x4 MeleeForearm(WeaponKind kind, float swing, float windUp, float tremble, Vector3 pivot) =>
+        ForearmTurn(MeleeGrip(kind, swing, windUp, tremble), MeleeGrip(kind, 0f, 0f, 0f), pivot, BladeShoulder);
+
+    private static Matrix4x4 Blade(float swing, float windUp, float tremble, float liftDegrees, float yawDegrees) =>
         FileToCamera *
         Matrix4x4.CreateRotationZ(Radians(-(BladeRestRollDegrees + (SwingRollDegrees * swing)))) *
-        Matrix4x4.CreateRotationX(Radians((-WindUpLiftDegrees * windUp) + (SwingDipDegrees * swing))) *
-        Matrix4x4.CreateRotationY(Radians((SwingYawDegrees * swing) - (WindUpYawDegrees * windUp))) *
+        Matrix4x4.CreateRotationX(Radians((-WindUpLiftDegrees * windUp) + (SwingDipDegrees * swing) - liftDegrees)) *
+        Matrix4x4.CreateRotationY(Radians((SwingYawDegrees * swing) - (WindUpYawDegrees * windUp) + yawDegrees)) *
         Matrix4x4.CreateTranslation(BladeGrip + (WindUpShift * windUp) + new Vector3(tremble, 0f, 0f) + (SwingShift * swing));
 
     /// <summary>
@@ -553,6 +589,12 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
 
     /// <summary>The weapon at rest is turned this far around the axis of its cuff (<see cref="WeaponPose.RestTurn"/>, degrees, head to the right); 0: not turned.</summary>
     public float RestTurnDegrees { get; init; }
+
+    /// <summary>The whole pose (arm and weapon) is held this much higher at rest, fading out with the swing (<see cref="WeaponPose.MeleeGrip"/>, degrees, tip up); 0: as the blade.</summary>
+    public float GripLiftDegrees { get; init; }
+
+    /// <summary>... and turned this much about the camera's up axis (degrees).</summary>
+    public float GripYawDegrees { get; init; }
 
     /// <summary>... after bending it this much less at the grip (degrees, head down).</summary>
     public float RestLowerDegrees { get; init; }

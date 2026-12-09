@@ -161,7 +161,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         if (models is not null && models.TryGetMelee(_hands.Melee, out var blade, out var bladeHand))
         {
             // The sleeve hangs on the grip; the club, the axe and the whip bend in the cuff (issues #417, #776, #786).
-            var pose = WeaponPose.Blade(t, _hands.WindUp, tremble);
+            var pose = WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
             var grip = pose * modelMotion;
             var bend = WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
             if (models.TryGetStrike(_hands.Melee, out var strike))
@@ -173,7 +173,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
                 DrawOnePart(blade, bend * grip);
             }
 
-            DrawSleeve(bladeHand, grip, WeaponPose.BladeForearm(t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
+            DrawSleeve(bladeHand, grip, WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
             return;
         }
 

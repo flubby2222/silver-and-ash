@@ -50,7 +50,7 @@ public class ClubBendTests
     public void At_rest_the_bent_club_raises_its_head_and_turns_it_outward_to_the_left()
     {
         var head = new Vector3(0f, 0f, 0.24f);
-        var rest = WeaponPose.Blade(0f, 0f, 0f);
+        var rest = WeaponPose.MeleeGrip(WeaponKind.Club, 0f, 0f, 0f);
         var pivot = WeaponPose.ClubBendPivot;
         var pitchOnly = Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateRotationX(-35f * MathF.PI / 180f) * Matrix4x4.CreateTranslation(pivot);
         var straight = Vector3.Transform(head, rest);
@@ -94,7 +94,7 @@ public class ClubBendTests
         var file = WeaponPose.MeleeModel(kind)!.Weapon;
         foreach (var (swing, windUp, tremble, name) in Poses())
         {
-            var pose = WeaponPose.MeleeBend(kind, swing, windUp) * WeaponPose.Blade(swing, windUp, tremble);
+            var pose = WeaponPose.MeleeBend(kind, swing, windUp) * WeaponPose.MeleeGrip(kind, swing, windUp, tremble);
             WeaponPoseTests.AssertWithinReach(file, pose, _ => Matrix4x4.Identity);
         }
     }
@@ -104,10 +104,10 @@ public class ClubBendTests
     {
         foreach (var (swing, windUp, tremble, name) in Poses())
         {
-            var turn = WeaponPose.BladeForearm(swing, windUp, tremble, ForearmPivot);
+            var turn = WeaponPose.MeleeForearm(WeaponKind.Club, swing, windUp, tremble, ForearmPivot);
             WeaponPoseTests.AssertWithinReach(
                 "club_hand.glb",
-                WeaponPose.Blade(swing, windUp, tremble),
+                WeaponPose.MeleeGrip(WeaponKind.Club, swing, windUp, tremble),
                 part => part == WeaponPose.Forearm ? turn : Matrix4x4.Identity);
         }
     }
@@ -124,7 +124,7 @@ public class ClubBendTests
         var shrink = Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye);
         foreach (var (swing, windUp, tremble, name) in Poses())
         {
-            var frame = WeaponPose.MeleeBend(kind, swing, windUp) * WeaponPose.Blade(swing, windUp, tremble) * shrink;
+            var frame = WeaponPose.MeleeBend(kind, swing, windUp) * WeaponPose.MeleeGrip(kind, swing, windUp, tremble) * shrink;
             foreach (var triangle in weapon)
             {
                 var placed = triangle.Select(corner => Vector3.Transform(corner, frame)).ToArray();
@@ -232,11 +232,11 @@ public class ClubBendTests
     // outline or into its mouth).
     private static HashSet<int> SeenBehindTheMouth(float swing, float windUp, Matrix4x4 bend)
     {
-        var pose = WeaponPose.Blade(swing, windUp, 0f);
+        var pose = WeaponPose.MeleeGrip(WeaponKind.Club, swing, windUp, 0f);
         Assert.True(Matrix4x4.Invert(pose, out var cameraToFile));
         var eye = Vector3.Transform(Vector3.Zero, cameraToFile);
         var toPicture = pose * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye);
-        var cover = Sleeve(WeaponPose.BladeForearm(swing, windUp, 0f, ForearmPivot))
+        var cover = Sleeve(WeaponPose.MeleeForearm(WeaponKind.Club, swing, windUp, 0f, ForearmPivot))
             .Concat(ClubTriangles.Select(triangle => triangle.Select(corner => Vector3.Transform(corner, bend)).ToArray()))
             .ToList();
         var seen = new HashSet<int>();

@@ -341,6 +341,7 @@ public sealed partial class GameWorld
                 // It stands from the start: one tick of rising is all it needs.
                 _stairs = new Stairs(stairs, 0f);
                 _stairs.Tick();
+                UpdateLevel();
             }
 
             Lay(new GroundFinds(value.Loot, value.Consumables, value.Weapons, value.Items));
@@ -623,7 +624,8 @@ public sealed partial class GameWorld
             .Concat(WellBodies)
             .ToList();
 
-    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well) as walls, so they plan
+    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, and the risen
+    // staircase - issue #1001) as walls, so they plan
     // a way round a chest instead of pushing against it. Not the cell a player stands in (on a chest) - the way to
     // them must stay findable. Built anew only when those cells change. It is only a map for planning: it has no
     // enemy starts (a chest may stand where an enemy started), and the player's start and the dummies' cells stay open.
@@ -636,6 +638,7 @@ public sealed partial class GameWorld
         var walls = StandingChests
             .Select(chest => Level.ToGrid(chest.Position.X, chest.Position.Z))
             .Concat(Well is null ? [] : [(Well.Plan.X, Well.Plan.Z)])
+            .Concat(_stairs is null ? [] : [Level.ToGrid(_stairs.Position.X, _stairs.Position.Z)])
             .Where(cell => !open.Contains(cell))
             .ToList();
         if (_enemyPaths is null || !walls.SequenceEqual(_enemyPathWalls))
@@ -903,9 +906,15 @@ public sealed partial class GameWorld
 
     private static bool IsUnbrokenWall(Door door) => door.Kind == DoorKind.Cracked && !door.IsOpen;
 
-    private Level WithClosedDoors() => _doors.Count == 0
+    private Level WithClosedDoors() => WithStairsBody(_doors.Count == 0
         ? _levelWithStandingColumns
-        : _levelWithStandingColumns.WithCells(_doors.Where(door => door.Blocks).SelectMany(WallCells));
+        : _levelWithStandingColumns.WithCells(_doors.Where(door => door.Blocks).SelectMany(WallCells)));
+
+    /// <summary>
+    /// Issue #1001: once the spiral staircase rises, its body is part of the level everybody plays in - nobody walks,
+    /// sees or shoots through it. Not of <see cref="LevelAsBuilt"/>: the staircase draws itself.
+    /// </summary>
+    private Level WithStairsBody(Level level) => _stairs is null ? level : level.WithStairs([_stairs.Body]);
 
     /// <summary>
     /// Issue #590: once a column has broken under Gorm's blows, it leaves the level everybody plays in - it no longer
@@ -1185,6 +1194,7 @@ public sealed partial class GameWorld
 
         var (cellX, cellZ) = Stairs.CellIn(room.Cells);
         _stairs = new Stairs(Level.CellCenter(cellX, cellZ), Balance.Gorm.StairsRiseTime);
+        UpdateLevel();
         _events.Add(new StairsRose());
     }
 
