@@ -943,6 +943,7 @@ public sealed partial class GameWorld
         {
             room.Clear();
             _events.Add(new RoomCleared(room.Index));
+            CollapseWallsOf(room);
             MaybeDropKeyIn(room);
             RaiseChestsIn(room);
             RaiseStairsIfBoss(room);
@@ -997,6 +998,7 @@ public sealed partial class GameWorld
             room.Clear();
             UpdateLevel();
             _events.Add(new RoomCleared(room.Index));
+            CollapseWallsOf(room);
             MaybeDropKeyIn(room);
             RaiseChestsIn(room);
             EndBossFightIn(room);
@@ -1760,15 +1762,47 @@ public sealed partial class GameWorld
             return;
         }
 
-        foreach (var wall in _doors.Where(IsUnbrokenWall))
+        foreach (var wall in _doors.Where(IsUnbrokenWall).Where(wall => !wall.IsCrumbling))
         {
             if (Raycast.AgainstBox(swing.Origin, swing.Direction, wall.BoxMin, wall.BoxMax) is { } distance && distance <= values.Range)
             {
-                wall.Break();
-                UpdateLevel();
-                LevelAsBuilt = WithUnbrokenWalls();
-                _events.Add(new WallBroken(wall.Id, attacker.Id));
+                StrikeWall(wall, attacker);
             }
+        }
+    }
+
+    // Issue #985: a wall of a room that is still fighting crumbles but stays (it falls when the room is cleared, see
+    // CollapseWallsOf); any other wall falls at once, as before.
+    private void StrikeWall(Door wall, Player attacker)
+    {
+        if (IsHeldByFight(wall))
+        {
+            wall.Crumble(attacker.Id);
+            _events.Add(new WallCrumbled(wall.Id, attacker.Id));
+            return;
+        }
+
+        BreakWall(wall, attacker.Id);
+    }
+
+    private void BreakWall(Door wall, int playerId)
+    {
+        wall.Break();
+        UpdateLevel();
+        LevelAsBuilt = WithUnbrokenWalls();
+        _events.Add(new WallBroken(wall.Id, playerId));
+    }
+
+    // True while a room of the wall still has living enemies and is not cleared: its fight is not over.
+    private bool IsHeldByFight(Door wall) => _rooms.Any(room =>
+        !room.IsCleared && room.IsArena && room.DoorIds.Contains(wall.Id) && room.Enemies.Any(enemy => !enemy.IsDead));
+
+    // Issue #985: the room is cleared - every wall of it that crumbled falls now, in the name of the player who struck it.
+    private void CollapseWallsOf(RoomState room)
+    {
+        foreach (var wall in room.DoorIds.Select(id => _doors[id]).Where(wall => wall.IsCrumbling && !IsHeldByFight(wall)))
+        {
+            BreakWall(wall, wall.CrumbledBy!.Value);
         }
     }
 
