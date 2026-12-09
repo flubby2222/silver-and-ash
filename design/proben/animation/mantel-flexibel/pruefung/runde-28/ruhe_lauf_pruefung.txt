@@ -1,0 +1,11 @@
+RUHE-DREIECKE DES MODELLS (nicht gezaehlt) {'arm_l': 64, 'koerper': 64}
+DURCHSTICH ruhe ticks=180 mit_durchstich=0 paare_max=0 paare_summe=0 je_gruppe={'bein_l': 0, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.045 (3.1s)
+ERGEBNIS frei
+DURCHDRINGUNG ruhe ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 150, 'coat_r': 122}
+DURCHDRINGUNG ruhe bilder=180 treffer=0 (135.0s) GRUEN
+DURCHSTICH lauf ticks=264 mit_durchstich=1 paare_max=6 paare_summe=6 je_gruppe={'bein_l': 6, 'bein_r': 0, 'koerper': 0, 'arm_l': 0} versatz_max=0.361 (4.1s)
+ERGEBNIS durchdringt
+DURCHDRINGUNG lauf ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 150, 'coat_r': 122}
+DURCHDRINGUNG lauf teil=coat_l gegen=leg_hose art=ABSTAND bilder_mit_treffer=2 dreiecke_summe=4 erstes_bild=36 ort=[-0.19, 0.84, 0.053] tiefe_mm=0.0
+DURCHDRINGUNG lauf teil=coat_l gegen=boot_l art=UEBERLAPP bilder_mit_treffer=1 dreiecke_summe=1 erstes_bild=57 ort=[-0.195, 0.573, -0.133] tiefe_mm=0.0
+DURCHDRINGUNG lauf bilder=264 mit_treffer=3 (168.3s) ROT

@@ -1,0 +1,9 @@
+GEGENPROBE lib=C:/Users/flubb/AppData/Local/Temp/claude/s/128752602500/scratchpad/r4/mantel_lib.py check=D:\Game\.claude\worktrees\agent-a2f973a93522d2f0a\tools\models\durchdringung_check.py
+DURCHDRINGUNG wind_stark ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 150, 'coat_r': 122}
+DURCHDRINGUNG wind_stark teil=coat_l gegen=leg_hose art=ABSTAND bilder_mit_treffer=3 dreiecke_summe=7 erstes_bild=30 ort=[-0.189, 0.866, 0.019] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=leg_hose art=UEBERLAPP bilder_mit_treffer=2 dreiecke_summe=4 erstes_bild=30 ort=[-0.203, 0.815, 0.025] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=hand_l art=UEBERLAPP bilder_mit_treffer=2 dreiecke_summe=2 erstes_bild=30 ort=[-0.209, 0.799, 0.007] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=hand_l art=ABSTAND bilder_mit_treffer=2 dreiecke_summe=2 erstes_bild=30 ort=[-0.236, 0.771, -0.018] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=ruffle_-1_1 art=UEBERLAPP bilder_mit_treffer=2 dreiecke_summe=2 erstes_bild=30 ort=[-0.197, 0.831, 0.042] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=cuff_-1 art=ABSTAND bilder_mit_treffer=1 dreiecke_summe=1 erstes_bild=67 ort=[-0.195, 0.943, -0.02] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark bilder=240 mit_treffer=4 (186.6s) ROT
