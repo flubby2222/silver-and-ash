@@ -1,0 +1,152 @@
+using SilverAndAsh.Core.Balancing;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Tests.Balancing;
+
+/// <summary>The loot report (issue #974): it plays the real loot rules of the world, so these tests check it against the real level and the real rules.</summary>
+public class LootReportTests
+{
+    private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
+
+    private static readonly Balance NoEquipment = Balance.Default with
+    {
+        Chests = Balance.Default.Chests with
+        {
+            Beggar = Balance.Default.Chests.Beggar with { EquipmentChance = 0f },
+            Guard = Balance.Default.Chests.Guard with { EquipmentChance = 0f },
+            King = Balance.Default.Chests.King with { EquipmentChance = 0f },
+            Vampire = Balance.Default.Chests.Vampire with { EquipmentChance = 0f },
+        },
+    };
+
+    private static LootRun Hand(int seed, int weapons, int silver) =>
+        new(seed, LootReport.Sources.ToDictionary(source => source, source => source == LootReport.Enemies ? new LootTotals(weapons, 0, silver, 0, 0, 0) : LootTotals.None), [], 0, 0);
+
+    [Fact]
+    public void Two_runs_with_the_same_seeds_give_the_same_report()
+    {
+        var first = LootReport.Run(Templates, Balance.Default, 1, 12);
+        var second = LootReport.Run(Templates, Balance.Default, 1, 12);
+
+        Assert.Equal(LootReport.ToCsv(first), LootReport.ToCsv(second));
+        Assert.Equal(LootReport.ToMarkdown(first), LootReport.ToMarkdown(second));
+        Assert.Equal(first.SelectMany(run => run.Pieces), second.SelectMany(run => run.Pieces));
+    }
+
+    [Fact]
+    public void Another_seed_gives_another_loot()
+    {
+        var runs = LootReport.Run(Templates, Balance.Default, 1, 12);
+
+        Assert.True(runs.Select(run => run.Total).Distinct().Count() > 6, "Twelve seeds gave nearly the same loot - the seed is not what rolls.");
+    }
+
+    [Fact]
+    public void Every_chest_of_the_level_is_opened_and_each_piece_found_only_once()
+    {
+        foreach (var run in LootReport.Run(Templates, Balance.Default, 1, 25))
+        {
+            var level = new LevelZero(Templates).Build(run.Seed, Balance.Default);
+            Assert.Equal(level.Chests!.Count, run.Chests);
+            Assert.Equal(run.Chests, run.ChestsOpened);
+            Assert.Equal(run.Pieces.Count, run.Pieces.Select(piece => piece.Piece).Distinct().Count());
+            Assert.Equal(run.Total.Weapons + run.Total.Items, run.Pieces.Count);
+        }
+    }
+
+    [Fact]
+    public void Pieces_are_at_least_of_the_tier_of_their_chest_or_Royal_from_Gorm()
+    {
+        foreach (var piece in LootReport.Run(Templates, Balance.Default, 1, 40).SelectMany(run => run.Pieces))
+        {
+            if (piece.Chest is { } tier)
+            {
+                Assert.True(piece.Piece.Tier >= tier.LootTier(), $"{piece.Piece} from a {tier} chest is below its tier.");
+            }
+            else
+            {
+                Assert.Equal(LootReport.Gorm, piece.Source);
+                Assert.True(piece.Piece.Tier >= ItemTier.Royal, $"{piece.Piece} from Gorm is below Royal.");
+            }
+        }
+    }
+
+    [Fact]
+    public void Without_equipment_chances_the_chests_give_exactly_the_silver_the_level_put_in_them()
+    {
+        foreach (var run in LootReport.Run(Templates, NoEquipment, 1, 15))
+        {
+            var level = new LevelZero(Templates).Build(run.Seed, NoEquipment);
+            var chestSilver = new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Silver);
+
+            Assert.Equal(level.Chests!.Sum(chest => chest.Silver), chestSilver);
+            Assert.Equal(level.Chests!.Count(chest => chest.HasBloodVial), new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Vials));
+            Assert.Equal(1, run.Total.Weapons + run.Total.Items);
+        }
+    }
+
+    [Fact]
+    public void Silver_from_enemies_follows_the_balance_with_the_real_drop_rules()
+    {
+        var sure = Balance.Default with
+        {
+            Silver = new SilverBalance { GhoulChance = 1f, GhoulMin = 3, GhoulMax = 3, BatChance = 0f, BatMin = 1, BatMax = 1 },
+        };
+
+        foreach (var run in LootReport.Run(Templates, sure, 1, 10))
+        {
+            var level = new LevelZero(Templates).Build(run.Seed, sure);
+            Assert.Equal(3 * level.Level.GhoulPositions.Count, run.BySource[LootReport.Enemies].Silver);
+        }
+
+        Assert.All(LootReport.Run(Templates, Balance.Default with { Silver = new SilverBalance { GhoulChance = 0f, BatChance = 0f } }, 1, 10),
+            run => Assert.Equal(0, run.BySource[LootReport.Enemies].Silver));
+    }
+
+    [Fact]
+    public void Gorm_gives_his_piece_and_his_silver_and_the_enemies_none_of_it()
+    {
+        var run = LootReport.Run(Templates, Balance.Default, 7, 7).Single();
+
+        Assert.Equal(1, run.BySource[LootReport.Gorm].Weapons + run.BySource[LootReport.Gorm].Items);
+        Assert.InRange(run.BySource[LootReport.Gorm].Silver, Balance.Default.Gorm.SilverMin, Balance.Default.Gorm.SilverMax + Balance.Default.Gorm.ExtraSilver);
+        Assert.Equal(0, run.BySource[LootReport.Enemies].Weapons + run.BySource[LootReport.Enemies].Items);
+    }
+
+    [Fact]
+    public void Summary_gives_minimum_median_maximum_mean_and_the_share_of_runs_with_nothing()
+    {
+        var odd = LootReport.Summarize([Hand(1, 0, 10), Hand(2, 2, 40), Hand(3, 1, 20)]);
+        var silver = odd.Single(row => row.Source == LootReport.Enemies && row.Metric == "Silver");
+        var weapons = odd.Single(row => row.Source == LootReport.All && row.Metric == "Weapons");
+
+        Assert.Equal((10, 20.0, 40), (silver.Min, silver.Median, silver.Max));
+        Assert.Equal(70.0 / 3, silver.Mean, 6);
+        Assert.Equal(1.0, weapons.Median);
+        Assert.Equal(1.0 / 3, weapons.ZeroShare, 6);
+
+        var even = LootReport.Summarize([Hand(1, 0, 10), Hand(2, 0, 20), Hand(3, 0, 30), Hand(4, 0, 100)])
+            .Single(row => row.Source == LootReport.Enemies && row.Metric == "Silver");
+        Assert.Equal(25.0, even.Median);
+        Assert.Empty(LootReport.Summarize([]));
+    }
+
+    [Fact]
+    public void Csv_has_a_line_for_every_seed_and_source()
+    {
+        var csv = LootReport.ToCsv([Hand(5, 1, 10), Hand(6, 0, 20)]);
+        var lines = csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal(1 + (2 * (LootReport.Sources.Count + 1)), lines.Length);
+        Assert.Equal("seed,source,weapons,items,silver,blood_vials,ammunition,keys", lines[0]);
+        Assert.Contains("5,Enemies,1,0,10,0,0,0", lines);
+        Assert.Contains("6,All together,0,0,20,0,0,0", lines);
+    }
+
+    [Fact]
+    public void Seeds_must_run_forwards()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => LootReport.Run(Templates, Balance.Default, 5, 4));
+    }
+}
