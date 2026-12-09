@@ -107,9 +107,28 @@ def faust_bauen(variante, M):
         m = 0.5 * (pts[1] + pts[2])
         q = (m - ol) - dl * ((m - ol) @ dl)
         return m + HB._n(q) * float(os.environ.get("AXT_DAUMEN_AUF", "0.017"))
-    Mc = np.linalg.inv(R4) @ AH.huelle_nach_kamera(0.0)
-    cam = welt.zurueck(((-Mc[3, :3]) @ np.linalg.inv(Mc[:3, :3])) / S)      # Auge der Ich-Sicht in lokalen Handachsen
-    if os.environ.get("AXT_DAUMEN", "kuppe") == "kuppe":
+    # Auge der Ich-Sicht in lokalen Handachsen (Runde 9: ueber die Axt-Lage D @ axt_nach_kamera, wie ansicht.py sie platziert;
+    # vorher fehlte die Drehung der Axt um den Stiel, das Auge lag um 180 Grad um den Stiel falsch)
+    gd = math.radians(float(os.environ.get("AXT_AXT_DREH", "180")))
+    Dd = np.eye(4)
+    Dd[0, 0], Dd[0, 1], Dd[1, 0], Dd[1, 1] = math.cos(gd), math.sin(gd), -math.sin(gd), math.cos(gd)
+    Ma0 = Dd @ AH.axt_nach_kamera(0.0)
+    cam_axt = (-Ma0[3, :3]) @ np.linalg.inv(Ma0[:3, :3])
+    cam = welt.zurueck((np.append(cam_axt, 1.0) @ M)[:3] / S)
+    if os.environ.get("AXT_DAUMEN", "stiel") == "stiel":
+        # Runde 9: Daumen als geplante Bahn rund um den Stiel (tools/models/daumen_stiel.py)
+        sys.path.insert(0, os.path.join(ROOT, "tools", "models"))
+        import daumen_stiel as DS
+        pr = []
+        H, rep = DS.daumen_um_stiel(H, ol, dl, r / K_HAND, cam=cam, laenge_max=float(os.environ.get("AXT_DAUMEN_LMAX", "1.15")),
+                                    kamera_gewicht=float(os.environ.get("AXT_DAUMEN_KAM", "0.01")),
+                                    cmc_max=float(os.environ.get("AXT_DAUMEN_CMC", "10")) / 1000,
+                                    versuche=int(os.environ.get("AXT_DAUMEN_VERSUCHE", "160")),
+                                    seed=int(os.environ.get("AXT_DAUMEN_SEED", "7")),
+                                    umfang_ziel=float(os.environ.get("AXT_DAUMEN_UMFANG", "120")), protokoll=pr)
+        print("MESS daumen_stiel", rep)
+        rest = 0.0
+    elif os.environ.get("AXT_DAUMEN", "stiel") == "kuppe":
         # Runde 7: nur die Kuppe zielt, auf die Stieloberflaeche; Raster ueber Ort (s entlang des Stiels, theta um ihn) und Startposen
         rd = float(os.environ.get("AXT_DAUMEN_R", "29")) / 1000
         if os.environ.get("AXT_DAUMEN_BEZUG", "kamera") == "kamera":
@@ -136,7 +155,7 @@ def faust_bauen(variante, M):
         print("MESS kuppe_beste", bestk, "score", round(rest, 2))
         H = bestH
         rest = rest / 1000
-    elif os.environ.get("AXT_DAUMEN", "kuppe") == "bogen":
+    elif os.environ.get("AXT_DAUMEN", "stiel") == "bogen":
         # Runde 6: der Daumen legt sich als Bogen um den Stiel (Gegenseite der Finger): Grundgelenk auf der Handgelenkseite,
         # Mitte oben, Kuppe zur Fingerseite; Winkel theta um die Stielachse (0 = oben/Handflaechenseite, 90 = Richtung Finger).
         if os.environ.get("AXT_DAUMEN_BEZUG", "kamera") == "kamera":     # theta 0 = Seite des Stiels, die zum Auge zeigt
@@ -177,6 +196,10 @@ def faust_bauen(variante, M):
         print("MESS abst_mm daumen", [round(float(abst(welt(q))) * 1000, 1) for q in HB.daumen_kette(H)[0]])
         print("MESS lokal kamera_mm", f(cam), "richtung_zum_stiel", np.round(HB._n(ol - cam), 2).tolist())
         print("MESS lokal daumen", [f(q) for q in HB.daumen_kette(H)[0]], "ziele", [f(q) for q in (aussen("zeige"), aussen("mittel"))])
+    if os.environ.get("AXT_LOKAL_JSON"):                 # Diagnose: Geometrie in lokalen Handachsen (mm), fuer tmp-r9/plot.py
+        json.dump({"o": (ol * 1000).tolist(), "d": dl.tolist(), "r": r / K_HAND * 1000, "cam": (cam * 1000).tolist(),
+                   "finger": {nm: [(q * 1000).tolist() for q in HB.finger_kette(nm, H)[0]] for nm in ("zeige", "mittel", "ring", "klein")},
+                   "daumen": [(q * 1000).tolist() for q in HB.daumen_kette(H)[0]]}, open(os.environ["AXT_LOKAL_JSON"], "w"))
     prot.append(("daumen", tuple(round(float(x), 1) for x in H["daumen"]), "rest", round(float(rest), 4)))
     teile = []
     orig = HB._schlauch
@@ -218,19 +241,7 @@ def main():
     D = np.eye(4)
     D[0, 0], D[0, 1], D[1, 0], D[1, 1] = math.cos(g), math.sin(g), -math.sin(g), math.cos(g)
     versatz = np.linalg.inv(M0) @ np.linalg.inv(D) @ M0 @ R4
-    # Runde 8: Hand und Aermel werden an der Ebene gespiegelt, die die Stielachse und die Blickrichtung (swing 0) enthaelt
-    # (links/rechts in der Ich-Sicht); die Axt bleibt, wie sie ist. Spiegelmatrix in Axt-Datei-Achsen, in haltung.json.
-    Ma0 = D @ AH.axt_nach_kamera(0.0)
-    vb = (np.array((0.0, 0.0, 1.0, 0.0)) @ np.linalg.inv(Ma0))[:3]
-    nrm = np.cross((0.0, 0.0, 1.0), vb)
-    nrm /= np.linalg.norm(nrm)
-    Rf = np.eye(3) - 2 * np.outer(nrm, nrm)
-    spiegel4 = np.eye(4)
-    spiegel4[:3, :3] = Rf
-    if os.environ.get("AXT_MIRROR", "0") != "1":
-        spiegel4 = np.eye(4)
-    print("MESS spiegelebene_normale_axtachsen", np.round(nrm, 3).tolist(), "det", round(float(np.linalg.det(spiegel4[:3, :3])), 2))
-    json.dump({"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist(), "spiegel": spiegel4.tolist()}, open(os.path.join(out, "haltung.json"), "w"))
+    json.dump({"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist()}, open(os.path.join(out, "haltung.json"), "w"))
     print("MESS handgelenk_m", np.round(W, 4), "abstand_manschette_m", round(float(np.linalg.norm(W)), 4))
     # Bruecke: Ringe vom Manschettenmund (innen) zum Ende des Schafts
     # Der Schaft taucht in den Manschettenmund: die Bruecke ist so schmal wie das Handgelenk und endet in der Manschette.
@@ -318,20 +329,6 @@ def main():
                 vi = me.loops[li].vertex_index
                 u = (x0 + (k[vi] + 0.5) * (x1 - x0) / len(STUFEN)) / 128.0
                 layer.data[li].uv = (u, v_c)
-    if np.linalg.det(spiegel4[:3, :3]) < 0:              # Hand und Bruecke spiegeln, Flaechenwindung umkehren
-        import bmesh
-        for ob in (ob_h, ob_b):
-            me = ob.data
-            for vtx in me.vertices:
-                f = np.array((vtx.co[0], vtx.co[2], -vtx.co[1]))
-                f = f @ Rf
-                vtx.co = (f[0], -f[2], f[1])
-            bm = bmesh.new()
-            bm.from_mesh(me)
-            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
-            bm.to_mesh(me)
-            bm.free()
-            me.update()
     # Bild: Axt-Atlas mit Rampen im freien Feld
     quelle = bpy.data.images.load(os.path.join(ROOT, "assets", "models", "hunters_axe.png"))
     w, h = quelle.size

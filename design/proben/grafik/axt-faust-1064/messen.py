@@ -57,13 +57,6 @@ def main():
         import json
         hd = json.load(open(hj))
         M = np.array(hd.get("axt_dreh", np.eye(4).tolist())) @ M @ np.array(hd["aermel_versatz"])
-    if os.path.exists(hj) and "spiegel" in hd:       # Aermel wie in ansicht.py an der Axt-Ebene spiegeln
-        Sm = np.linalg.inv(M) @ np.array(hd["spiegel"]) @ M
-        def sp(p):
-            f = np.array((p[0], p[2], -p[1], 1.0)) @ Sm
-            return (f[0], -f[2], f[1])
-        Va = [sp(p) for p in Va]
-        bv_arm = BVHTree.FromPolygons(Va, Fa)
     for name, glb, versatz in (("Axt mit Faust", pfad, (0, 0, 0)),
                                ("Gegenprobe Axt original", os.path.join(ROOT, "assets", "models", "hunters_axe.glb"), (0, 0, 0)),
                                ("Gegenprobe Faust 40 mm ins Handgelenk geschoben", pfad, (0, 0, -0.04 * 1.8))):

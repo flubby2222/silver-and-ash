@@ -55,8 +55,6 @@ def szene(axt_glb, swing, wind=0.0, kamera=False):
             Mh, Ma = np.linalg.inv(R4) @ Mh, D @ Ma
         else:
             Ma = D @ Ma @ R4
-        if "spiegel" in hd:                      # Runde 8: Aermel an der Ebene Stiel/Blickrichtung gespiegelt (Determinante -1),
-            Mh = Mh @ np.linalg.inv(Ma) @ np.array(hd["spiegel"]) @ Ma   # Blender dreht die Windung bei negativer Determinante selbst
     for o in huelle:
         o.parent = None
     for o in huelle:
