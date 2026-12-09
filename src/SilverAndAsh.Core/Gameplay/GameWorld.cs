@@ -58,6 +58,9 @@ public sealed partial class GameWorld
     private readonly List<RoomState> _rooms;
     private readonly Dictionary<(int X, int Z), RoomState> _roomOfCell;
     private readonly HashSet<int> _asleep;
+
+    // Enemies that already gave way once while coming out (issue #987): a second time they come out where they are.
+    private readonly HashSet<int> _gaveWay = [];
     private readonly IReadOnlyList<ChestPlan> _chestPlan;
     private readonly List<(int X, int Z)> _safeCells;
     private Level? _enemyPaths;
@@ -168,18 +171,87 @@ public sealed partial class GameWorld
     // to every player and keeps clear of every door (DoorClearance, issue #490: straight in difficulty.doorDistance,
     // beside the door difficulty.sideDoorDistance) - or, if there is none, on the free cell farthest from all players
     // (clear of the doors if possible). No chance involved: the same places give the same cells.
-    private void KeepAwayFromPlayers(RoomState room, IReadOnlyList<IEnemy> wave)
+    private void KeepAwayFromPlayers(RoomState room, IReadOnlyList<IEnemy> wave) => MoveAwayFromPlayers(room, wave, requireDistance: false, reach: 0f);
+
+    // Issue #987: the check above holds only for the tick the room seals - a player who then runs toward an enemy that is
+    // still coming out (0.8 s) stood right in front of it when it came out. Two steps, every tick, for every player
+    // (online co-op), without chance:
+    // - GiveWayOnce: a prediction, for the look - the enemy sinks back early and comes out far away.
+    // - ComeOutClear: the guarantee - it looks where the players really are in the tick it comes out, so no way of
+    //   moving (walking, jumping, dash, dodge, items, whatever comes later) can be left out of a formula.
+    private void KeepEmergingAwayFromPlayers()
     {
+        foreach (var room in _rooms.Where(room => room.IsSealed && !room.IsCleared))
+        {
+            GiveWayOnce(room);
+            ComeOutClear(room);
+        }
+    }
+
+    // An enemy that is coming out and has a player nearer than difficulty.playerDistance sinks back where it is and comes
+    // out anew on the nearest free cell that keeps the distance to every player (and clear of the doors), preferably one
+    // a walking player does not reach before it is out (playerDistance plus top speed times emerge time plus one dash
+    // distance). That is only a guess at how fast players are - a faster one is caught by ComeOutClear. It gives way only
+    // once: a player who runs after it must not keep it down (it is not hittable while it comes out, and the next wave
+    // waits for it). Where the room has no such cell it stays.
+    private void GiveWayOnce(RoomState room)
+    {
+        var coming = room.Enemies.Where(enemy => !enemy.IsDead && !enemy.IsHidden && !enemy.IsOut && !_gaveWay.Contains(enemy.Id)).ToList();
+        if (coming.Count == 0)
+        {
+            return;
+        }
+
+        var emergeTicks = SimulationClock.SecondsToTicks(Balance.Difficulty.EmergeTime);
+        var reach = (Balance.Player.MaxSpeed * Balance.Difficulty.EmergeTime) + Balance.Player.DashDistance;
+        foreach (var enemy in MoveAwayFromPlayers(room, coming, requireDistance: true, reach))
+        {
+            _gaveWay.Add(enemy.Id);
+            enemy.Emerge(emergeTicks);
+        }
+    }
+
+    // The last look, in the tick an enemy comes out (after the players moved): is a player nearer than
+    // difficulty.playerDistance, it comes out in this same tick on the nearest free cell that keeps the distance to every
+    // player and clear of the doors - no waiting, so it is still out by the fixed tick, and no guess at how far players
+    // get. Where the room has no such cell it comes out where it is (the room must clear).
+    private void ComeOutClear(RoomState room)
+    {
+        var last = room.Enemies.Where(enemy => !enemy.IsDead && enemy.ComesOutThisTick).ToList();
+        if (last.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var enemy in MoveAwayFromPlayers(room, last, requireDistance: true, reach: 0f))
+        {
+            enemy.Emerge(1);
+        }
+    }
+
+    // Moves the enemies of `wave` that are nearer than difficulty.playerDistance to a player; returns those it moved.
+    // With requireDistance an enemy only moves if a cell keeps the distance (and the doors): the farthest-cell fallback
+    // is for the tick the room seals only. A cell farther than `reach` from every player is preferred.
+    private List<IEnemy> MoveAwayFromPlayers(RoomState room, IReadOnlyList<IEnemy> wave, bool requireDistance, float reach)
+    {
+        var moved = new List<IEnemy>();
         var difficulty = Balance.Difficulty;
         var players = Players.Select(player => new Vector2(player.Position.X, player.Position.Z)).ToList();
         var doors = room.DoorIds.SelectMany(id => _doors[id].Cells).Select(cell => DoorClearance.Of(cell, room.Cells)).ToList();
 
-        // Metres from the middle of a cell to the nearest player.
-        static float Nearest(List<Vector2> places, (int X, int Z) cell) =>
-            places.Count == 0 ? float.MaxValue : places.Min(place => Vector2.Distance(Middle(cell), place));
+        // Metres from a place to the nearest player, and from the middle of a cell.
+        static float NearestTo(List<Vector2> places, Vector2 point) =>
+            places.Count == 0 ? float.MaxValue : places.Min(place => Vector2.Distance(point, place));
+        static float Nearest(List<Vector2> places, (int X, int Z) cell) => NearestTo(places, Middle(cell));
 
-        // Enemies that stay - all others of the room, and those of the wave that are far enough - keep their cells.
-        var movers = wave.Where(enemy => Nearest(players, CellOf(enemy)) < difficulty.PlayerDistance).ToList();
+        // Enemies that stay - all others of the room, and those of the wave that are far enough - keep their cells. Where
+        // it really stands counts (one pushed out of a doorway is not in the middle of its cell).
+        var movers = wave.Where(enemy => NearestTo(players, new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z)) < difficulty.PlayerDistance).ToList();
+        if (movers.Count == 0)
+        {
+            return moved;
+        }
+
         var taken = room.Enemies.Where(enemy => !enemy.IsDead && !movers.Contains(enemy)).Select(CellOf).ToHashSet();
         var cells = room.Cells.OrderBy(cell => cell.Z).ThenBy(cell => cell.X).ToList();
 
@@ -194,13 +266,22 @@ public sealed partial class GameWorld
 
             var awayFromDoors = free.Where(cell => DoorClearance.Keeps(cell, doors, difficulty)).ToList();
             var allowed = awayFromDoors.Where(cell => Nearest(players, cell) >= difficulty.PlayerDistance).ToList();
+            if (requireDistance && allowed.Count == 0)
+            {
+                continue;
+            }
+
+            var unreachable = allowed.Where(cell => Nearest(players, cell) >= difficulty.PlayerDistance + reach).ToList();
             var choice = allowed.Count > 0
-                ? allowed.MinBy(cell => Vector2.Distance(Middle(cell), Middle(start)))
+                ? (unreachable.Count > 0 ? unreachable : allowed).MinBy(cell => Vector2.Distance(Middle(cell), Middle(start)))
                 : (awayFromDoors.Count > 0 ? awayFromDoors : free).MaxBy(cell => Nearest(players, cell));
             taken.Add(choice);
             // Onto the other cell, still hidden there (a bat in that cell's ceiling).
             enemy.HideAt(Level, Level.CellCenter(choice.X, choice.Z));
+            moved.Add(enemy);
         }
+
+        return moved;
     }
 
     private static readonly Vector2 Half = new(Level.CellSize / 2f, Level.CellSize / 2f);
@@ -1978,6 +2059,7 @@ public sealed partial class GameWorld
         MovePlayer(Player, input);
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
+        KeepEmergingAwayFromPlayers();
         TickDummies();
         TickGhouls();
         TickGorm();
