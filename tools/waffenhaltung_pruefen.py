@@ -18,10 +18,10 @@ Einzelnes Foto:
 Alle neun Waffen aus einem Ordner mit den Fotos der rest-*-Szenen:
     python tools/waffenhaltung_pruefen.py --ordner D
 
-Ausgabe je Regel: Messwert, Grenze, bestanden, VERLETZT oder "nicht belegt - Urteil offen". Jede Waffe hat eine
+Ausgabe je Regel: Messwert, Grenze, bestanden, VERLETZT oder "nicht belegt - Urteil offen" oder "gilt nicht (Urteil 2026-12-09)" (Regel 4 bei der Klasse mittig). Jede Waffe hat eine
 Halteklasse (Tabelle ALLE, bei Einzelfotos --klasse); eine Regel gilt nur für die Klassen in BELEGT, also dort,
 wo ein Urteil des Menschen vorliegt. Für andere Klassen steht der Messwert da, zählt aber nicht als Verletzung.
-Exit-Code 1 bei jeder Verletzung, 2 bei falscher Bedienung. Klassen und Geltung sind vorläufig bis zum Urteil
+Exit-Code 1 bei jeder Verletzung, 2 bei falscher Bedienung (auch fehlende, defekte oder nicht 854 x 480 große Bilder). Klassen und Geltung sind vorläufig bis zum Urteil
 des Menschen im Spieltest.
 """
 import argparse
@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import png_schlank  # noqa: E402
 
 TOLERANZ = 6  # größter Kanalunterschied, bis zu dem zwei Pixel als gleich gelten
+BILD_BREITE, BILD_HOEHE = 854, 480  # Größe der Fotos (--photo ohne -screen); darauf beziehen sich die Pixel-Grenzen
 
 # Halteklassen (vorläufig bis zum Urteil des Menschen im Spieltest), benannt nach den Fotos der Ruhehaltung:
 #   aufrecht: Nahkampfwaffe links, Stiel steht aufrecht in der Faust (Jägeraxt); nur hier liegen Urteile des Menschen vor
@@ -44,6 +45,10 @@ KLASSEN = ("aufrecht", "schraeg", "seitlich", "mittig")
 # Regel -> Klassen, für die ein Urteil des Menschen vorliegt. Für alle anderen Klassen steht die Regel auf
 # "nicht belegt - Urteil offen": Der Messwert wird ausgegeben, zählt aber nicht als Verletzung.
 BELEGT = {1: ("aufrecht",), 2: ("aufrecht",), 3: ("aufrecht",), 4: ("aufrecht",), 5: ("aufrecht",)}
+
+# Regel -> Klassen, für die der Mensch entschieden hat, dass die Regel nicht gilt (Urteil 2026-12-09: die quer
+# angelegte Armbrust über der Bildmitte "Passt so"). Der Messwert steht da, zählt nie als Verletzung.
+GILT_NICHT = {4: ("mittig",)}
 
 # Name, Szene, Referenzszene, Halteklasse. Linke Hand = Nahkampfwaffe, rechte Hand = Fernkampfwaffe.
 # Referenz = Foto, in dem dieselbe Hand eine andere Waffe hält.
@@ -60,11 +65,21 @@ ALLE = [
 ]
 
 
+class BildFehler(Exception):
+    """Ein Foto ist unbrauchbar (kein PNG, defekt oder falsche Größe); das ist ein Bedienfehler, Exit 2."""
+
+
 def lade(pfad):
-    """Liest ein PNG als (Breite, Höhe, flache Liste von (r, g, b))."""
-    with open(pfad, "rb") as f:
-        b, h, ft, roh, pal = png_schlank.lesen(f.read())
-    px = png_schlank.als_rgba(b, h, ft, roh, pal)
+    """Liest ein PNG als (Breite, Höhe, flache Liste von (r, g, b)). Die Pixel-Grenzen der Regeln gelten für 854 x 480."""
+    try:
+        with open(pfad, "rb") as f:
+            b, h, ft, roh, pal = png_schlank.lesen(f.read())
+        px = png_schlank.als_rgba(b, h, ft, roh, pal)
+    except Exception as e:  # kein PNG, abgeschnitten oder nicht lesbar: nie ein Traceback
+        raise BildFehler(f"{pfad}: kein lesbares PNG ({type(e).__name__})") from e
+    if (b, h) != (BILD_BREITE, BILD_HOEHE):
+        raise BildFehler(f"{pfad}: Bild ist {b} x {h}, erwartet {BILD_BREITE} x {BILD_HOEHE} "
+                         "(Foto ohne -screen und ohne HUD, siehe docs/foto-skript.md)")
     return b, h, [(p[0], p[1], p[2]) for p in px]
 
 
@@ -118,11 +133,12 @@ def regeln(m, g):
 
 
 def pruefe(name, welt, foto, referenz, g):
-    b, h, w = lade(welt)
-    b2, h2, f = lade(foto)
-    b3, h3, r = lade(referenz)
-    if (b, h) != (b2, h2) or (b, h) != (b3, h3):
-        print(f"{name}: Bilder haben verschiedene Größen", file=sys.stderr)
+    try:
+        b, h, w = lade(welt)
+        _, _, f = lade(foto)
+        _, _, r = lade(referenz)
+    except BildFehler as e:
+        print(f"{name}: {e}", file=sys.stderr)
         return None
     m = messen(b, h, waffenpixel(w, f, r))
     if m is None:
@@ -133,6 +149,8 @@ def pruefe(name, welt, foto, referenz, g):
 
 def urteil(nr, klasse, ok):
     """'bestanden', 'VERLETZT' oder 'nicht belegt - Urteil offen' (Regel ohne Urteil des Menschen für die Klasse)."""
+    if klasse in GILT_NICHT.get(nr, ()):
+        return "gilt nicht (Urteil 2026-12-09)"
     if klasse not in BELEGT[nr]:
         return "nicht belegt - Urteil offen"
     return "bestanden" if ok else "VERLETZT"
@@ -151,8 +169,9 @@ def drucke(name, klasse, m, g):
 
 
 def main(argv=None):
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+    for strom in (sys.stdout, sys.stderr):
+        if hasattr(strom, "reconfigure"):
+            strom.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ordner", help="Ordner mit den Fotos aller rest-*-Szenen (flach, *.png)")
     p.add_argument("--welt", help="Foto der Szene rest-world")
@@ -164,7 +183,8 @@ def main(argv=None):
     p.add_argument("--min-fadenkreuz", type=float, default=12.0, help="Regel 1: kleinster Abstand zur Mitte in px")
     p.add_argument("--max-oben", type=float, default=80.0, help="Regel 2: größte y der Waffen-Oberkante in px")
     p.add_argument("--max-oberkante", type=float, default=120.0, help="Regel 3: größte Breite am oberen Rand in px")
-    p.add_argument("--min-mitte", type=float, default=50.0, help="Regel 4: kleinster Abstand zur Mittelspalte in px")
+    p.add_argument("--min-mitte", type=float, default=15.0, help="Regel 4: kleinster Abstand zur Mittelspalte in px "
+                   "(vorläufig, Festlegung der Leitung: Urteile tragen nur 0,5 px = E2 abgelehnt bis 15,5 px = F1 gelobt)")
     p.add_argument("--achse-von", type=float, default=-15.0, help="Regel 5: kleinste Achsneigung in Grad")
     p.add_argument("--achse-bis", type=float, default=0.0, help="Regel 5: größte Achsneigung in Grad")
     g = p.parse_args(argv)

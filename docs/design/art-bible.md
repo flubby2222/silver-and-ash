@@ -162,17 +162,17 @@ Regel aus der Pflockarmbrust (Issue #793, Abnahme der Probe „A Eisenwinde“ a
 | Nr. | Regel | Messgröße | Grenze | Herkunft (Stufe, Urteil sinngemäß) |
 |---|---|---|---|---|
 | 1 | Die Waffe ist nicht zum Fadenkreuz geneigt. | Abstand des nächsten Waffenpixels zur Bildmitte | mindestens 12 px | Runde 2, Stufe A (0,7 px): Axt zeigt zum Fadenkreuz. G1: 84,8 px. Dieselbe Grenze wie `AxeRestPoseTests` |
-| 2 | Die Waffe wird wie in der Faust gehalten, der Stiel steht aufrecht. | Oberkante der Waffe im Bild (y von oben) | höchstens y = 80 | Runde 3, Stufe C3 (y = 114): „90 Grad nach oben anwinkeln“. Ab D1 reicht der Kopf bis y = 0 |
-| 3 | Die Waffe sitzt weit genug vorn: Sie ist nicht von der oberen Bildkante abgeschnitten. | Breite der Waffe in der obersten Pixelzeile | höchstens 120 px | Runde 4, D2 (412 px) und D1 (193 px): „muss weiter nach vorne“; E1 (351 px) nicht gewählt. E2: 28 px, G1: 35 px. Dieselbe Grenze wie in `AxeRestPoseTests` (Überstand oben unter 120 px) |
-| 4 | Die Bildmitte bleibt frei. | Abstand des nächsten Waffenpixels zur Mittelspalte (x = 427) | mindestens 50 px | Runde 5, E2 (0,5 px): „ragt zu weit in die Mitte“. G1: 61,5 px. Dieselbe Grenze wie in `AxeRestPoseTests` |
-| 5 | Der Stiel läuft in Linie mit der Hand. | Neigung der Achse vom untersten zum obersten Waffenende gegen die Senkrechte, positiv = Spitze nach rechts | −15 bis 0 Grad | Runde 6, F1 (+7,0): „nicht in line mit wo die Hand wäre“; Runde 7, G1 (−6,5) angenommen, G2 (−19,4) nicht gewählt |
+| 2 | Die Waffe wird wie in der Faust gehalten, der Stiel steht aufrecht. | Oberkante der Waffe im Bild (y von oben) | höchstens y = 80 | Runde 3, Stufe C3 (y = 114): „Jetzt noch 90 Grad nachoben anwinkeln (als hielte man sie in der Faust)“. Ab D1 reicht der Kopf bis y = 0 |
+| 3 | Die Waffe sitzt weit genug vorn: Sie ist nicht von der oberen Bildkante abgeschnitten. | Breite der Waffe in der obersten Pixelzeile | höchstens 120 px | Runde 4, D2 (412 px) und D1 (193 px): „die axst muss aber weiter nach vorne“; E1 (351 px) nicht gewählt. E2: 28 px, G1: 35 px. Dieselbe Grenze wie in `AxeRestPoseTests` (Überstand oben unter 120 px) |
+| 4 | Die Bildmitte bleibt frei. | Abstand des nächsten Waffenpixels zur Mittelspalte (x = 427) | mindestens 15 px (vorläufig) | Runde 5, E2 (0,5 px): „die axt ragt mir in der einstellung aber u weit in die mitte des bildes“. Runde 6, F1 (15,5 px): „Der abstand bei F1 ist besser“. Die Urteile tragen nur eine Grenze zwischen 0,5 px (E2 abgelehnt) und 15,5 px (F1 gelobt); die 15 px sind eine vorläufige Festlegung der Leitung, kein Urteil des Menschen. G1 wurde bei 61,5 px angenommen |
+| 5 | Der Stiel läuft in Linie mit der Hand. | Neigung der Achse vom untersten zum obersten Waffenende gegen die Senkrechte, positiv = Spitze nach rechts | −15 bis 0 Grad | Runde 6, F1 (+7,0): „der Griff ist allerdings nicht in line mit wo die hand wäre“; Runde 7, G1 (−6,5) angenommen, G2 (−19,4) nicht gewählt |
 | 6 | Die Waffe ragt nicht in Wände. | Reichweite des Modells vor dem Auge in Metern | höchstens 0,299 m | nur als Core-Test (`FirstPersonReachTests`, G1: 0,2987 m), im Bild nicht messbar |
 
 Was die Regeln nicht leisten:
 
 - **Regel 5 ist die dünnste:** Eine angenommene Stufe (G1) und zwei abgelehnte beiderseits legen nur das Band −15 bis 0 Grad fest, und die Hand ist noch kein Modell mit Gelenk (Issue #1064). Sobald es eine echte Handposition gibt, gehört die Regel auf „Abstand der Stielachse zur Hand“ umgestellt.
-- **Geltung:** Alle Regeln 1 bis 5 gelten nur für die Klasse „aufrecht“. Regel 2 und 5 beschreiben ausdrücklich den aufrechten Stiel. Bei Regel 1, 3 und 4 ist belegt: Axt E2 abgelehnt (0,5 px), G1 angenommen (61,5 px); die Grenzen 12 px, 120 px und 50 px stammen aus der Axt (und den Core-Tests dazu) und sind für andere Klassen nicht belegt. Eine mittig angelegte Fernwaffe liegt zum Beispiel naturgemäß unter dem Fadenkreuz. Regel 6 ist technisch und gilt für alle Waffen.
-- **Wirkung auf das Urteil:** Dass F1 die Regel 4 reißt (15,5 px), obwohl der Mensch den Abstand dort „besser“ nannte, ist kein Widerspruch: Besser als E2, aber nicht angenommen, angenommen wurde erst G1 mit 61,5 px.
+- **Geltung:** Alle Regeln 1 bis 5 gelten nur für die Klasse „aufrecht“. Regel 2 und 5 beschreiben ausdrücklich den aufrechten Stiel. Bei Regel 1, 3 und 4 ist belegt: Axt E2 abgelehnt (0,5 px), G1 angenommen (61,5 px); die Grenzen 12 px, 120 px und 15 px (vorläufig) stammen aus der Axt (und den Core-Tests dazu) und sind für andere Klassen nicht belegt. Eine mittig angelegte Fernwaffe liegt naturgemäß unter dem Fadenkreuz: Für die Klasse „mittig“ gilt Regel 4 nicht, denn der Mensch hat die quer über die Bildmitte reichende Armbrust am 2026-12-09 mit „Passt so“ angenommen; der Check schreibt dort „gilt nicht (Urteil 2026-12-09)“. Die Wurfmesser (Klasse seitlich) nannte er am selben Tag „zu weit in der mitte“, die Korrektur kommt erst mit der Überarbeitung der Waffenmodelle (#998); der Check lässt sie bei „nicht belegt“, kein Durchfall. Die Armausrichtung insgesamt (die Arme zeigen in der Ruhehaltung zu stark auf die Bildmitte) ist Sache von Issue #1069; an Armen und Waffen ändert dieser Abschnitt nichts. Regel 6 ist technisch und gilt für alle Waffen.
+- **Regel 4 ist eine Festlegung der Leitung:** Der Mensch nannte den Abstand bei F1 (15,5 px) „besser“ als bei E2 (0,5 px), nahm F1 aber wegen des Griffs nicht an. Seine Urteile tragen daher nur eine Grenze zwischen 0,5 und 15,5 px; die Leitung hat 15 px gesetzt, damit F1 an Regel 4 besteht und nur an Regel 5 scheitert. Angenommen wurde G1 mit 61,5 px. Ob 15 px dem Menschen reichen, entscheidet der Spieltest.
 - **Abweichung von den Core-Tests:** Die Tests messen die Projektion der Dreiecke ohne Hand und Ärmel (Abstand 84,7 px, Mittelspalte 61,4 px, Überstand 118 px nur an der Spitze), der Check misst die gerenderten Pixel, also auch den Griff. Die Messwerte für G1 (84,8 und 61,5 px) liegen deshalb um etwa 0,1 px daneben (Pixelmitte statt Ecke); die Oberkante zählt hier als Breite in der obersten Zeile (35 px) statt als Überstand der Spitze (118 px), die Grenzen sind gleich.
 - **Stufe R1** (30 Grad, Kopf links) ist als Gegenprobe nur ungefähr nachgestellt (Drehung −30 Grad), die Konstanten der ersten Runde sind nicht mehr bekannt; der Mensch hat dort die Richtung bemängelt, was keine der Regeln misst.
 
@@ -185,9 +185,9 @@ Benannt nach dem, was die Fotos der Ruhehaltung (`rest-*`) zeigen; die Tabelle `
 | aufrecht | Nahkampfwaffe links, Stiel steht aufrecht in der Faust, Kopf oben | Hunting Axe | ja, sieben Runden |
 | schraeg | Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt | Silver Blade, Club, Whip | keine |
 | seitlich | Fernwaffe rechts, waagerecht an der rechten Seite geführt | Pistol, Rifle, Blunderbuss, Throwing Knives | keine |
-| mittig | Fernwaffe rechts, quer angelegt, reicht über die Bildmitte | Stake Crossbow | keine |
+| mittig | Fernwaffe rechts, quer angelegt, reicht über die Bildmitte | Stake Crossbow | ja, Lage zur Bildmitte (2026-12-09): „Passt so“; Regel 4 gilt hier nicht |
 
-Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb der Grenze, bei den Klassen ohne Beleg nur zur Information; „n.b.“ = nicht belegt, Urteil offen; „bestanden“ = Regel gilt und ist erfüllt). Verletzt ist bei keiner der neun Waffen eine geltende Regel:
+Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb der Grenze, bei den Klassen ohne Beleg nur zur Information; „n.b.“ = nicht belegt, Urteil offen; „gilt nicht“ = der Mensch hat für die Klasse entschieden, dass die Regel nicht gilt; „bestanden“ = Regel gilt und ist erfüllt). Verletzt ist bei keiner der neun Waffen eine geltende Regel:
 
 | Waffe | Klasse | 1 Fadenkreuz (px) | 2 Oberkante y | 3 Breite oben (px) | 4 Mittelspalte (px) | 5 Achse (Grad) |
 |---|---|---|---|---|---|---|
@@ -199,32 +199,32 @@ Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb
 | Rifle | seitlich | 68,8 n.b. | 257 n.b. | 0 n.b. | 63,5 n.b. | −47,9 n.b. |
 | Blunderbuss | seitlich | 48,7 n.b. | 241 n.b. | 0 n.b. | 40,5 n.b. | −40,2 n.b. |
 | Throwing Knives | seitlich | 33,8 n.b. | 238 n.b. | 0 n.b. | 11,5 n.b. | −5,1 n.b. |
-| Stake Crossbow | mittig | 100,3 n.b. | 281 n.b. | 0 n.b. | 0,5 n.b. | +33,2 n.b. |
+| Stake Crossbow | mittig | 100,3 n.b. | 281 n.b. | 0 n.b. | 0,5 gilt nicht | +33,2 n.b. |
 
 ### Offene Urteile für den Spieltest
 
 Für diese Fälle misst der Check, hat aber keine Grenze, die ein Urteil des Menschen trägt (Messwerte der Ruhehaltung im aktuellen Stand):
 
-- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Club (47,5), Whip (41,5), Blunderbuss (40,5), Throwing Knives (11,5) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte); ob die Mitte hier frei bleiben muss, hat der Mensch nie beurteilt.
+- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Club (47,5), Whip (41,5), Blunderbuss (40,5), Throwing Knives (11,5) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte; Urteil 2026-12-09: Regel 4 gilt für die Armbrust nicht); ob die Mitte bei den übrigen Klassen frei bleiben muss, ist offen, nur die Wurfmesser nannte der Mensch „zu weit in der mitte“.
 - **Regel 2 und 5 für schraeg, seitlich, mittig:** Ob es für diese Klassen eine eigene Regel zur Neigung gibt (Achse Silver Blade +35,9 Grad, Club +23,1, Whip +8,1, Pistol −30,9, Rifle −47,9, Blunderbuss −40,2, Stake Crossbow +33,2, Throwing Knives −5,1), ist offen.
 - Die Klassen selbst sind eine Einteilung des Codes nach den Fotos, kein Urteil des Menschen.
 
-Gegenprobe der Axt-Stufen (Messwerte der Regeln 1 bis 5; fett = Regel verletzt):
+Gegenprobe der Axt-Stufen (Messwerte der Regeln 1 bis 5 mit Grenze 15 px für Regel 4; fett = Regel verletzt). Herkunft der Messung: **neu** = in dieser Runde mit dem Check am Foto der Stufe gemessen (C3, D2, E2, F1, G1 auch unabhängig vom Reviewer und vom Tester mit denselben Werten); **erste Messung** = nur beim Bau des Checks gemessen, seither nicht wiederholt (F2 und G2 hat der Reviewer nachgemessen); **nachgestellt** = die Konstanten der Stufe sind nicht mehr bekannt, das Foto ist ein Nachbau:
 
-| Stufe | 1 Fadenkreuz | 2 Oberkante y | 3 Oberkante Breite | 4 Mittelspalte | 5 Achse | Urteil des Menschen |
-|---|---|---|---|---|---|---|
-| A | **0,7** | **123** | 0 | **0,5** | −9,0 | geneigt zum Fadenkreuz (Regel 1) |
-| C3 | 47,8 | **114** | 0 | **33,5** | −11,4 | 90 Grad nach oben (Regel 2) |
-| D1 | 25,5 | 0 | **193** | **0,5** | **+19,1** | keine von beiden |
-| D2 | 42,1 | 0 | **412** | **0,5** | **+12,8** | weiter nach vorn (Regel 3) |
-| E1 | 28,5 | 0 | **351** | **0,5** | −10,7 | nicht gewählt |
-| E2 | 21,5 | 0 | 28 | **0,5** | **+11,5** | ragt in die Mitte (Regel 4) |
-| F1 | 55,8 | 0 | 30 | **15,5** | **+7,0** | Griff nicht in Linie (Regel 5) |
-| F2 | 97,3 | 0 | 36 | 66,5 | **+7,5** | nicht gewählt |
-| G2 | 111,7 | 0 | 38 | 100,5 | **−19,4** | nicht gewählt |
-| G1 | 84,8 | 0 | 35 | 61,5 | −6,5 | angenommen |
+| Stufe | 1 Fadenkreuz | 2 Oberkante y | 3 Oberkante Breite | 4 Mittelspalte | 5 Achse | Herkunft der Messung | Urteil des Menschen |
+|---|---|---|---|---|---|---|---|
+| A | **0,7** | **123** | 0 | **0,5** | −9,0 | nachgestellt (der Designer meldete damals 0,0 px, der Check misst am Nachbau 0,7 px) | geneigt zum Fadenkreuz (Regel 1) |
+| C3 | 47,8 | **114** | 0 | 33,5 | −11,4 | neu | 90 Grad aufrichten (Regel 2) |
+| D1 | 25,5 | 0 | **193** | **0,5** | **+19,1** | erste Messung | keine von beiden |
+| D2 | 42,1 | 0 | **412** | **0,5** | **+12,8** | neu | weiter nach vorn (Regel 3) |
+| E1 | 28,5 | 0 | **351** | **0,5** | −10,7 | erste Messung | nicht gewählt |
+| E2 | 21,5 | 0 | 28 | **0,5** | **+11,5** | neu | ragt in die Mitte (Regel 4) |
+| F1 | 55,8 | 0 | 30 | 15,5 | **+7,0** | neu | Griff nicht in Linie (Regel 5) |
+| F2 | 97,3 | 0 | 36 | 66,5 | **+7,5** | erste Messung, vom Reviewer bestätigt | nicht gewählt |
+| G2 | 111,7 | 0 | 38 | 100,5 | **−19,4** | erste Messung, vom Reviewer bestätigt | nicht gewählt |
+| G1 | 84,8 | 0 | 35 | 61,5 | −6,5 | neu | angenommen |
 
-Beim Abgleich hängen mehrere Stufen an mehr als einer Regel (A an 1, 2 und 4 zugleich); jede genannte Regel greift an der Stufe, die der Mensch dazu geäußert hat. Neue Waffen messen sich mit dem Check, bevor ein Probestück zum Menschen geht; ein Wert außerhalb der Grenze ist ein Grund zur Rückfrage, kein Beweis eines Fehlers.
+Beim Abgleich hängen mehrere Stufen an mehr als einer Regel (A an 1, 2 und 4 zugleich; D2 an 3, 4 und 5); jede genannte Regel greift an der Stufe, die der Mensch dazu geäußert hat. Ausnahme ist F1: Mit der vorläufigen Grenze von 15 px besteht F1 Regel 4 und scheitert nur an Regel 5, wie es dem Urteil entspricht. Neue Waffen messen sich mit dem Check, bevor ein Probestück zum Menschen geht; ein Wert außerhalb der Grenze ist ein Grund zur Rückfrage, kein Beweis eines Fehlers.
 
 ## Was ein Probestück zeigen muss
 
