@@ -1,0 +1,50 @@
+15:40:02 | INFO: Data are loaded, start creating Blender stuff
+15:40:02 | INFO: Blender create Mesh node arm_l
+15:40:02 | INFO: Blender create Mesh node arm_r
+15:40:02 | INFO: Blender create Mesh node bandolier
+15:40:02 | INFO: Blender create Mesh node barrel
+15:40:02 | INFO: Blender create Mesh node belt.001
+15:40:02 | INFO: Blender create Mesh node body
+15:40:02 | INFO: Blender create Mesh node boot_l
+15:40:02 | INFO: Blender create Mesh node boot_r
+15:40:02 | INFO: Blender create Mesh node buckle
+15:40:02 | INFO: Blender create Mesh node charge_caps
+15:40:02 | INFO: Blender create Mesh node charge_straps
+15:40:02 | INFO: Blender create Mesh node charges
+15:40:02 | INFO: Blender create Mesh node coat_l.001
+15:40:02 | INFO: Blender create Mesh node coat_r.001
+15:40:02 | INFO: Blender create Mesh node cock
+15:40:02 | INFO: Blender create Mesh node collar
+15:40:02 | INFO: Blender create Mesh node cuff_1
+15:40:02 | INFO: Blender create Mesh node cuff_-1
+15:40:02 | INFO: Blender create Mesh node dagger_grip
+15:40:02 | INFO: Blender create Mesh node dagger_guard
+15:40:02 | INFO: Blender create Mesh node dagger_straps
+15:40:02 | INFO: Blender create Mesh node fittings
+15:40:02 | INFO: Blender create Mesh node hair_back.001
+15:40:02 | INFO: Blender create Mesh node hair_locks
+15:40:02 | INFO: Blender create Mesh node hair_mass
+15:40:02 | INFO: Blender create Mesh node hand_l.001
+15:40:02 | INFO: Blender create Mesh node hand_r.001
+15:40:02 | INFO: Blender create Mesh node hat_band.001
+15:40:02 | INFO: Blender create Mesh node hat_brim.001
+15:40:02 | INFO: Blender create Mesh node hat_crown
+15:40:02 | INFO: Blender create Mesh node head
+15:40:02 | INFO: Blender create Mesh node jabot_0
+15:40:02 | INFO: Blender create Mesh node jabot_1
+15:40:02 | INFO: Blender create Mesh node jabot_2
+15:40:02 | INFO: Blender create Mesh node leg_hose
+15:40:02 | INFO: Blender create Mesh node pelerine
+15:40:02 | INFO: Blender create Mesh node ruffle_1_0
+15:40:02 | INFO: Blender create Mesh node ruffle_1_1
+15:40:02 | INFO: Blender create Mesh node ruffle_-1_0
+15:40:02 | INFO: Blender create Mesh node ruffle_-1_1
+15:40:02 | INFO: Blender create Mesh node sheath
+15:40:02 | INFO: Blender create Mesh node sheath_fittings
+15:40:02 | INFO: Blender create Mesh node stock
+15:40:02 | INFO: glTF import finished in 0.10s
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+SYMMETRIE (rechts) Modell in Ruhelage  bahn_cm=0.0 bahn_grad=0.0 ecke_mittel_cm=0.0 ecke_max_cm=0.0
+SYMMETRIE (rechts) nach der Ruhe-Simulation  ecke_mittel_cm=0.05 ecke_max_cm=0.81
+GRENZEN bahn<=1.0cm bahn<=2.0grad ecke<=1.5cm
+ERGEBNIS symmetrisch
