@@ -52,6 +52,10 @@ def main():
     Va, Fa = dreiecke(arm)
     bv_arm = BVHTree.FromPolygons(Va, Fa)
     M = AH.axt_im_huellenraum(sw)
+    hj = os.path.join(os.path.dirname(pfad), "haltung.json")
+    if os.path.exists(hj):
+        import json
+        M = M @ np.array(json.load(open(hj))["aermel_versatz"])
     for name, glb, versatz in (("Axt mit Faust", pfad, (0, 0, 0)),
                                ("Gegenprobe Axt original", os.path.join(ROOT, "assets", "models", "hunters_axe.glb"), (0, 0, 0)),
                                ("Gegenprobe Faust 40 mm ins Handgelenk geschoben", pfad, (0, 0, -0.04 * 1.8))):

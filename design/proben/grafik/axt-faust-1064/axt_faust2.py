@@ -62,64 +62,50 @@ def skaliert(welt, k):
 
 def faust_bauen(variante, M):
     """Netze (Hand, Bruecke) in Metern im Aermel-Raum und Messwerte."""
-    o, d = stiel_linie(M)
+    # Runde 4 (Urteil 2026-12-09): erst der Handschuh gerade an den Aermel, dann die Axt in die Hand, dann Finger schliessen.
     r = 0.0094
-    abst = lambda P: np.linalg.norm(np.cross(np.atleast_2d(P) - o, d), axis=1) - r
-    gerade = False
-    verschub = float(os.environ.get("AXT_VERSCHUB", "0.035"))
-    # Seit #1097 steht der Stiel in der Manschettenachse. Die Hand greift quer: Knoechel vom Betrachter weg, Handflaeche zur Bildmitte.
-    Hinv = np.linalg.inv(AH.huelle_nach_kamera(0.0))
-    vor, rechts = HB._n(AH.richtung(Hinv, (0, 0, 1))), HB._n(AH.richtung(Hinv, (1, 0, 0)))
-    a = math.radians(float(os.environ.get("AXT_BLICK", "0")))
-    ziel = vor * math.cos(a) + rechts * math.sin(a)
-    quer = HB._n(ziel - d * (d @ ziel))
-    w = math.radians(float(os.environ.get("AXT_NEIGUNG", "30")))   # Handgelenk tiefer als die Knoechel: es zielt in den Manschettenmund
-    distal = quer * math.cos(w) + d * math.sin(w)
-    dz = d - distal * (d @ distal)
-    print("MESS stiel_neigung_zu_distal_grad", round(math.degrees(math.asin(float(d @ distal))), 1), "d", np.round(d, 3), "distal", np.round(distal, 3))
-    xl = HB._n(dz)
-    zl = np.cross(xl, distal)
-    if zl @ (rechts * math.cos(a) - vor * math.sin(a)) < 0:
-        zl = -zl
-    global SPIEGEL                                    # Daumenseite (lokal +x) zur Klinge: "Daumen oben" (Urteil vom 2026-12-09)
-    SPIEGEL = bool(HB.rahmen(np.zeros(3), distal, zl, spiegeln=False).R[:, 0] @ d < 0)
+    verschub = float(os.environ.get("AXT_VERSCHUB", "0.060"))
+    Mh = AH.huelle_nach_kamera(0.0)
+    z_ = np.array((0.0, 0.0, 1.0))
+    ar = math.radians(float(os.environ.get("AXT_ARMROLL", "0")))
+    zl = np.array((math.cos(ar), math.sin(ar), 0.0))  # Handflaeche, um die Unterarmachse gerollt
+    global SPIEGEL
+    SPIEGEL = os.environ["AXT_SPIEGEL"] == "1" if "AXT_SPIEGEL" in os.environ else bool(np.linalg.det(Mh[:3, :3]) > 0)
     print("MESS spiegeln", SPIEGEL)
-    welt = skaliert(HB.rahmen(np.zeros(3), distal, zl, spiegeln=SPIEGEL), K_HAND)
-    def bauen(pg, roll):
-        c, sn = math.cos(roll), math.sin(roll)
-        zr = zl * c + xl * sn                         # Hand um die Handachse gerollt
-        w0 = skaliert(HB.rahmen(np.zeros(3), distal, zr, spiegeln=SPIEGEL), K_HAND)
-        W = (o + d * verschub) - w0(pg) + w0(np.zeros(3))
-        if gerade:
-            W = np.array((0.0, 0.0, W[2]))
-        welt = skaliert(HB.rahmen(W, distal, zr, spiegeln=SPIEGEL), K_HAND)
-        prot = []
-        finger = ("zeige", "mittel", "ring", "klein")
-        H = HB.anlegen(HB.haltung("faust"), abst, welt, finger=finger, luft=0.0015, fassung=FASSUNG, protokoll=prot)
-        # Daumen um den Stiel: Endgelenk und Kuppe liegen aussen auf den Mittelgliedern von Zeige- und Mittelfinger (Urteil 2026-12-09)
-        ol, dl = welt.zurueck(o), HB._n(welt.zurueck(o + d) - welt.zurueck(o))
-        def aussen(name):
-            pts, _ = HB.finger_kette(name, H)
-            m = 0.5 * (pts[1] + pts[2])
-            q = (m - ol) - dl * ((m - ol) @ dl)
-            return m + HB._n(q) * float(os.environ.get("AXT_DAUMEN_AUF", "0.017"))
-        H, rest = HB.daumen_zielen(H, [aussen("zeige"), aussen("mittel")], nach_welt=welt, abstand=abst, mit_ballen=True, ruhe=0.02)
-        prot.append(("daumen", tuple(round(float(x), 1) for x in H["daumen"]), "rest", round(float(rest), 4)))
-        n = HB.netz(H, FASSUNG, stulpe_laenge=STULPE)
-        Vh = welt(np.array(n.v))
-        return n, Vh, welt, W, H, prot
-    if os.environ.get("AXT_PG"):
-        kand = [(tuple(map(float, os.environ["AXT_PG"].split(","))), math.radians(float(os.environ.get("AXT_ROLL", "0"))))]
-    else:
-        kand = [((0.0, y, z), math.radians(r)) for y in (0.060, 0.070, 0.080) for z in (0.026, 0.033, 0.040) for r in (-20, 0, 20)]
-    besten = None
-    for (pgt, roll) in kand:
-        n, Vh, welt, W, H, prot = bauen(np.array(pgt), roll)
-        m = float(np.sum(np.minimum(abst(Vh), 0.0))) * 1000
-        print("SUCHE pg", pgt, "roll", round(math.degrees(roll)), "min_mm", round(m, 2), flush=True)
-        if besten is None or m > besten[0]:
-            besten = (m, pgt, roll, n, Vh, welt, W, H, prot)
-    m, pgt, roll, n, Vh, welt, W, H, prot = besten
+    W = np.array((0.0, 0.0, STULPE + float(os.environ.get("AXT_HOCH", "0.012"))))   # Handgelenk in der Aermelachse
+    welt = skaliert(HB.rahmen(W, z_, zl, spiegeln=SPIEGEL), K_HAND)
+    pgt = tuple(map(float, os.environ.get("AXT_PG", "0,0.06,0.04").split(",")))
+    nei = math.radians(float(os.environ.get("AXT_NEIGUNG", "15")))
+    xw, yw = HB._n(welt.R[:, 0]), HB._n(welt.R[:, 1])
+    d2 = xw * math.cos(nei) + yw * math.sin(nei)      # Stiel quer durch die Handflaeche, Klinge auf der Daumenseite
+    o2 = welt(np.array(pgt))
+    kd = math.radians(float(os.environ.get("AXT_KLINGE_DREH", "0")))
+    b2 = HB._n(z_ - d2 * (z_ @ d2))                   # Schneide in Schlagrichtung (vom Unterarm weg)
+    b2 = b2 * math.cos(kd) + np.cross(d2, b2) * math.sin(kd)
+    o0, d0 = stiel_linie(M)
+    b0 = AH.richtung(M, (float(os.environ.get("AXT_KLINGE", "1")), 0, 0))
+    b0 = HB._n(b0 - d0 * (b0 @ d0))
+    A, B = np.array((d0, b0, np.cross(d0, b0))), np.array((d2, b2, np.cross(d2, b2)))
+    Rm = A.T @ B
+    R4 = np.eye(4)
+    R4[:3, :3], R4[3, :3] = Rm, (o2 - (o0 + d0 * verschub) @ Rm) * S
+    M = M @ R4                                        # Axt-Datei -> Aermel-Datei, Axt liegt in der Hand
+    o, d = stiel_linie(M)
+    print("MESS stiel_in_aermelraum o", np.round(o, 4), "d", np.round(d, 3), "soll", np.round(d2, 3))
+    abst = lambda P: np.linalg.norm(np.cross(np.atleast_2d(P) - o, d), axis=1) - r
+    prot = []
+    H = HB.anlegen(HB.haltung("faust"), abst, welt, finger=("zeige", "mittel", "ring", "klein"), luft=0.0015, fassung=FASSUNG, protokoll=prot)
+    ol, dl = welt.zurueck(o), HB._n(welt.zurueck(o + d) - welt.zurueck(o))
+    def aussen(name):
+        pts, _ = HB.finger_kette(name, H)
+        m = 0.5 * (pts[1] + pts[2])
+        q = (m - ol) - dl * ((m - ol) @ dl)
+        return m + HB._n(q) * float(os.environ.get("AXT_DAUMEN_AUF", "0.017"))
+    H, rest = HB.daumen_zielen(H, [aussen("zeige"), aussen("mittel")], nach_welt=welt, abstand=abst, mit_ballen=True, ruhe=0.02)
+    prot.append(("daumen", tuple(round(float(x), 1) for x in H["daumen"]), "rest", round(float(rest), 4)))
+    n = HB.netz(H, FASSUNG, stulpe_laenge=STULPE)
+    Vh = welt(np.array(n.v))
+    roll = 0.0
     print("MESS gewaehlt pg", pgt, "roll_grad", round(math.degrees(roll)), "haltung", prot)
     # Finger, die am Anschlag noch im Stiel stecken, werden auf die Stieloberflaeche gedrueckt (flach am Griff, wie im Griff)
     frei = float(os.environ.get("AXT_FREI", "0.0004"))
@@ -132,7 +118,7 @@ def faust_bauen(variante, M):
     if SPIEGEL:                                       # Spiegeln dreht den Umlaufsinn der Flaechen
         n.f = [tuple(reversed(f)) for f in n.f]
     y0 = welt(np.array((0.0, -STULPE, 0.0)))        # Ende des Handschuhschafts (Handgelenkraum -> Aermel-Raum)
-    return n, Vh, welt, W, o, d, abst, y0, H
+    return n, Vh, welt, W, o, d, abst, y0, H, M, R4
 
 
 def main():
@@ -140,21 +126,18 @@ def main():
     os.makedirs(out, exist_ok=True)
     M = AH.axt_im_huellenraum(0.0)
     Minv = np.linalg.inv(M)
-    n, Vh, welt, W, o, d, abst, y0, H = faust_bauen(variante, M)
+    n, Vh, welt, W, o, d, abst, y0, H, M, R4 = faust_bauen(variante, M)
+    Minv = np.linalg.inv(M)
+    import json
+    json.dump({"aermel_versatz": R4.tolist()}, open(os.path.join(out, "haltung.json"), "w"))
     print("MESS handgelenk_m", np.round(W, 4), "abstand_manschette_m", round(float(np.linalg.norm(W)), 4))
     # Bruecke: Ringe vom Manschettenmund (innen) zum Ende des Schafts
     # Der Schaft taucht in den Manschettenmund: die Bruecke ist so schmal wie das Handgelenk und endet in der Manschette.
     z_ = np.array((0.0, 0.0, 1.0))
     ende = y0
-    seit = ende - z_ * (ende @ z_)
-    tief = float(os.environ.get("AXT_TIEF", "0.030"))
-    start = seit / max(np.linalg.norm(seit), 1e-9) * min(np.linalg.norm(seit), float(os.environ.get("AXT_MUND", "0.013"))) - z_ * tief
-    t = (ende - start) / np.linalg.norm(ende - start)
-    tw = welt.R[:, 1] / np.linalg.norm(welt.R[:, 1])
+    start = np.array((0.0, 0.0, -float(os.environ.get("AXT_TIEF", "-0.001"))))   # Schaft laeuft gerade in den Aermelmund
     hw, ht = 0.034 * K_HAND, 0.026 * K_HAND
-    p1 = start + z_ * float(os.environ.get("AXT_GERADE", "0.028"))   # erst gerade aus dem Mund, am Kragen vorbei (Regel 30), dann zur Hand
-    t1 = (ende - p1) / np.linalg.norm(ende - p1)
-    pfad = ((start, z_, hw * 1.05, ht * 1.05), (p1, (z_ + t1) / np.linalg.norm(z_ + t1), hw * 1.03, ht * 1.03), (ende, (t1 + tw) / np.linalg.norm(t1 + tw), hw, ht))
+    pfad = ((start, z_, hw * 1.05, ht * 1.05), ((start + ende) / 2, z_, hw * 1.03, ht * 1.03), (ende, z_, hw, ht))
     ringe = []
     for c, tk, hw, ht in pfad:
         uk = np.cross(tk, welt.R[:, 2])
@@ -182,10 +165,6 @@ def main():
     for i in np.argsort(dh)[:4]:
         print("MESS  tiefster_punkt_lokal_nat_mm", np.round(np.array(n.v)[i] * 1000, 1), "abstand_mm", round(float(dh[i]) * 1000, 2))
     print("MESS faust_stiel_abstand_min_mm", round(float(dh.min()) * 1000, 2), "(<0 = Eckpunkt im Stiel)")
-    for sw in (0.0, 0.5, 1.0):                        # wohin wandert der Bruecken-Anfang im Huellenraum
-        Ms = AH.axt_im_huellenraum(sw)
-        p = (np.r_[np.asarray(start) * S, 1.0] @ np.linalg.inv(M) @ Ms)[:3] / S
-        print("MESS bruecke_anfang_huelle_m swing", sw, np.round(p, 4), "versatz_zum_Mund_mm", round(float(np.linalg.norm(p - start)) * 1000, 1))
     hand_v = zur_axt(Vh)
     br_v = zur_axt(np.array(br.v))
     # Blender: Axt importieren

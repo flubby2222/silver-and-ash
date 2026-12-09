@@ -46,6 +46,14 @@ def szene(axt_glb, swing, wind=0.0, kamera=False):
         Mh, Ma = AH.huelle_nach_kamera(swing, wind), AH.axt_nach_kamera(swing, wind)
     else:                                        # Aermel-Raum: Manschette im Ursprung
         Mh, Ma = np.eye(4), AH.axt_im_huellenraum(swing, wind)
+    hj = os.path.join(os.path.dirname(axt_glb), "haltung.json")   # Runde 4: Axt liegt in der Hand, der Aermel rueckt um diesen Versatz
+    if os.path.exists(hj):
+        import json
+        R4 = np.array(json.load(open(hj))["aermel_versatz"])
+        if kamera:
+            Mh = np.linalg.inv(R4) @ Mh
+        else:
+            Ma = Ma @ R4
     for o in huelle:
         o.parent = None
     for o in huelle:
