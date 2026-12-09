@@ -271,6 +271,8 @@ Optional als vierter Wert eine andere Schrittweite (`FrameEvery`, Standard 2 Tic
 
 **Vorher/nachher-Vergleich mit `--photo all`:** Eine neue Szene verschiebt in diesem Lauf den Zeit- und Schimmer-Zustand der Szenen, die nach ihr kommen; einzelne Szenen (Treppen, Schaufenster, Bossraum, Teleporter) sehen dann anders aus, obwohl sich an ihnen nichts geändert hat (beim Issue #851: 19 von 554 Dateien). Zum Belegen „Fotos unverändert“ die abweichenden Szenen einzeln fotografieren (`--photo <szene>`) und die Dateien per Prüfsumme vergleichen; einzeln sind sie Bit für Bit gleich.
 
+**Nur ein Teil des Bildes soll sich ändern:** `python tools/foto_maskenvergleich.py --vorher <a>/rest-axe.png --nachher <b>/rest-axe.png --grund <a>/rest-world.png --maske <a>/rest-sleeve-axe.png --maske <b>/rest-sleeve-axe.png [--bild vergleich.png]` erlaubt Änderungen nur dort, wo ein Maskenbild vom Grundbild abweicht (hier: Ärmel und Pistole ohne Waffe, vorher und nachher), und meldet jedes andere geänderte Pixel (Exit-Code 1; Issue #1097).
+
 `model-probe-4m` und `model-probe-10m` zeigen den Ghul als geladenes Modell (`assets/models/ghoul.glb`, siehe [`modelle.md`](modelle.md)), genau wie im Spiel. Fehlt das Modell, zeigen sie – wie das Spiel – den Platzhalter; die Warnung steht dann im Log.
 
 ## Bildzeit messen (`--bench`)

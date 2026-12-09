@@ -139,7 +139,7 @@ public static class WeaponPose
         {
             [WeaponKind.SilverBlade] = new("blade.glb", "blade_hand.glb", BladeParts),
             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees },
-            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres, RestGripRollDegrees = AxeRestGripRollDegrees, RestGripPitchDegrees = AxeRestGripPitchDegrees },
+            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, SleeveFollowsBend = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres, RestGripRollDegrees = AxeRestGripRollDegrees, RestGripPitchDegrees = AxeRestGripPitchDegrees },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
                 BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",
@@ -333,9 +333,27 @@ public static class WeaponPose
     /// </summary>
     public static float GripHold(float swing) => 1f - Math.Clamp(swing, 0f, 1f);
 
-    /// <summary>The turn of a melee weapon's forearm (file space) in the pose <see cref="MeleeGrip"/> gives for the same values.</summary>
+    /// <summary>
+    /// The pose of a melee weapon's sleeve, file -> camera space, without bob, sway and shrinking: the grip
+    /// (<see cref="MeleeGrip"/>); for a weapon whose entry says so (<see cref="MeleeModelFiles.SleeveFollowsBend"/>, the
+    /// hunter's axe, issue #1097) turned with the weapon's bend and rest turn (<see cref="MeleeBend"/> without its scale),
+    /// so the cuff's mouth stays at the end of the haft at rest and through the whole swing. The scale is left out: it
+    /// shrinks the weapon around its grip, which is where the cuff's mouth sits.
+    /// </summary>
+    public static Matrix4x4 MeleeSleeve(WeaponKind kind, float swing, float windUp, float tremble) => MeleeModel(kind) switch
+    {
+        { SleeveFollowsBend: true } files =>
+            (files.BendsAtGrip ? ClubBend(swing, windUp) : Matrix4x4.Identity) * RestTurn(files, swing) * MeleeGrip(kind, swing, windUp, tremble),
+        _ => MeleeGrip(kind, swing, windUp, tremble),
+    };
+
+    /// <summary>
+    /// The turn of a melee weapon's forearm (file space) in the pose <see cref="MeleeSleeve"/> gives for the same values,
+    /// measured from the resting grip (<see cref="MeleeGrip"/> at rest), in which the forearm points at the shoulder as it
+    /// stands in the file.
+    /// </summary>
     public static Matrix4x4 MeleeForearm(WeaponKind kind, float swing, float windUp, float tremble, Vector3 pivot) =>
-        ForearmTurn(MeleeGrip(kind, swing, windUp, tremble), MeleeGrip(kind, 0f, 0f, 0f), pivot, BladeShoulder);
+        ForearmTurn(MeleeSleeve(kind, swing, windUp, tremble), MeleeGrip(kind, 0f, 0f, 0f), pivot, BladeShoulder);
 
     private static Matrix4x4 Blade(float swing, float windUp, float tremble, float liftDegrees, float yawDegrees) =>
         FileToCamera *
@@ -580,6 +598,13 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
 {
     /// <summary>True if the weapon is bent at the grip against its sleeve (<see cref="WeaponPose.ClubBend"/>), like the club.</summary>
     public bool BendsAtGrip { get; init; }
+
+    /// <summary>
+    /// True if the sleeve turns with the weapon's bend and rest turn (<see cref="WeaponPose.MeleeSleeve"/>, issue #1097: the
+    /// hunter's axe, held upright as in the fist); false: the sleeve stays on the grip and the cuff hides the bend, like
+    /// the club's.
+    /// </summary>
+    public bool SleeveFollowsBend { get; init; }
 
     /// <summary>
     /// How much the weapon is scaled around its grip as drawn (1: as in the file). The hunter's axe is longer than the
