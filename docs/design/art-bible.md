@@ -157,7 +157,7 @@ Regel aus der Pflockarmbrust (Issue #793, Abnahme der Probe „A Eisenwinde“ a
 
 ## Waffen in der Ich-Sicht: Richtlinien für die Platzierung
 
-Regeln aus den sieben Runden der Hunting Axe (Issue #986, Urteile in [`abnahmen.md`](abnahmen.md)); die Grenzen liegen so, dass jede vom Menschen abgelehnte Stufe an der Regel scheitert, die er genannt hat, und die angenommene Stufe G1 besteht. Der Check ist `python tools/waffenhaltung_pruefen.py` (Issue #1067): Er misst am Foto, in der Mitte des Bildes liegt das Fadenkreuz (427, 240) im Bild von 854 × 480. Die Szenen `rest-*` liefern die Fotos ([`foto-skript.md`](../foto-skript.md)), die Waffe wird als Unterschied zum Foto `rest-world` (ohne Hände) und zu einem Foto mit anderer Waffe in derselben Hand herausgelöst.
+**Vorläufig bis zum Urteil des Menschen im Spieltest.** Regeln aus den sieben Runden der Hunting Axe (Issue #986, Urteile in [`abnahmen.md`](abnahmen.md)); sie gelten **nur für Waffen, die aufrecht in der Faust gehalten werden**, denn alle Urteile des Menschen stammen von einer solchen Nahkampfwaffe. Für die anderen Halteklassen (siehe unten) sind sie nicht belegt: Der Check gibt dort den Messwert aus und schreibt „nicht belegt – Urteil offen“, das ist kein Durchfall. Die Grenzen liegen so, dass jede vom Menschen abgelehnte Stufe an der Regel scheitert, die er genannt hat, und die angenommene Stufe G1 besteht. Der Check ist `python tools/waffenhaltung_pruefen.py` (Issue #1067): Er misst am Foto, in der Mitte des Bildes liegt das Fadenkreuz (427, 240) im Bild von 854 × 480. Die Szenen `rest-*` liefern die Fotos ([`foto-skript.md`](../foto-skript.md)), die Waffe wird als Unterschied zum Foto `rest-world` (ohne Hände) und zu einem Foto mit anderer Waffe in derselben Hand herausgelöst.
 
 | Nr. | Regel | Messgröße | Grenze | Herkunft (Stufe, Urteil sinngemäß) |
 |---|---|---|---|---|
@@ -171,10 +171,43 @@ Regeln aus den sieben Runden der Hunting Axe (Issue #986, Urteile in [`abnahmen.
 Was die Regeln nicht leisten:
 
 - **Regel 5 ist die dünnste:** Eine angenommene Stufe (G1) und zwei abgelehnte beiderseits legen nur das Band −15 bis 0 Grad fest, und die Hand ist noch kein Modell mit Gelenk (Issue #1064). Sobald es eine echte Handposition gibt, gehört die Regel auf „Abstand der Stielachse zur Hand“ umgestellt.
-- **Regel 2 und 5 gelten für Waffen, die aufrecht in der Faust stehen** (Axt; mit Einschränkung Keule und Klinge). Pistole, Gewehr, Donnerbüchse, Armbrust und Messer liegen waagerecht; der Check meldet sie trotzdem, der Mensch entscheidet, ob die Regel für sie gilt.
+- **Geltung:** Alle Regeln 1 bis 5 gelten nur für die Klasse „aufrecht“. Regel 2 und 5 beschreiben ausdrücklich den aufrechten Stiel. Bei Regel 1, 3 und 4 ist belegt: Axt E2 abgelehnt (0,5 px), G1 angenommen (61,5 px); die Grenzen 12 px, 120 px und 50 px stammen aus der Axt (und den Core-Tests dazu) und sind für andere Klassen nicht belegt. Eine mittig angelegte Fernwaffe liegt zum Beispiel naturgemäß unter dem Fadenkreuz. Regel 6 ist technisch und gilt für alle Waffen.
 - **Wirkung auf das Urteil:** Dass F1 die Regel 4 reißt (15,5 px), obwohl der Mensch den Abstand dort „besser“ nannte, ist kein Widerspruch: Besser als E2, aber nicht angenommen, angenommen wurde erst G1 mit 61,5 px.
 - **Abweichung von den Core-Tests:** Die Tests messen die Projektion der Dreiecke ohne Hand und Ärmel (Abstand 84,7 px, Mittelspalte 61,4 px, Überstand 118 px nur an der Spitze), der Check misst die gerenderten Pixel, also auch den Griff. Die Messwerte für G1 (84,8 und 61,5 px) liegen deshalb um etwa 0,1 px daneben (Pixelmitte statt Ecke); die Oberkante zählt hier als Breite in der obersten Zeile (35 px) statt als Überstand der Spitze (118 px), die Grenzen sind gleich.
 - **Stufe R1** (30 Grad, Kopf links) ist als Gegenprobe nur ungefähr nachgestellt (Drehung −30 Grad), die Konstanten der ersten Runde sind nicht mehr bekannt; der Mensch hat dort die Richtung bemängelt, was keine der Regeln misst.
+
+### Halteklassen
+
+Benannt nach dem, was die Fotos der Ruhehaltung (`rest-*`) zeigen; die Tabelle `ALLE` in `tools/waffenhaltung_pruefen.py` ordnet jede Waffe zu.
+
+| Klasse | Was das Foto zeigt | Waffen | Urteile des Menschen |
+|---|---|---|---|
+| aufrecht | Nahkampfwaffe links, Stiel steht aufrecht in der Faust, Kopf oben | Hunting Axe | ja, sieben Runden |
+| schraeg | Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt | Silver Blade, Club, Whip | keine |
+| seitlich | Fernwaffe rechts, waagerecht an der rechten Seite geführt | Pistol, Rifle, Blunderbuss, Throwing Knives | keine |
+| mittig | Fernwaffe rechts, quer angelegt, reicht über die Bildmitte | Stake Crossbow | keine |
+
+Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb der Grenze, bei den Klassen ohne Beleg nur zur Information; „n.b.“ = nicht belegt, Urteil offen; „bestanden“ = Regel gilt und ist erfüllt). Verletzt ist bei keiner der neun Waffen eine geltende Regel:
+
+| Waffe | Klasse | 1 Fadenkreuz (px) | 2 Oberkante y | 3 Breite oben (px) | 4 Mittelspalte (px) | 5 Achse (Grad) |
+|---|---|---|---|---|---|---|
+| Hunting Axe | aufrecht | 84,8 bestanden | 0 bestanden | 35 bestanden | 61,5 bestanden | −6,5 bestanden |
+| Silver Blade | schraeg | 48,4 n.b. | 222 n.b. | 0 n.b. | 47,5 n.b. | +35,9 n.b. |
+| Club | schraeg | 69,5 n.b. | 128 n.b. | 0 n.b. | 47,5 n.b. | +23,1 n.b. |
+| Whip | schraeg | 48,6 n.b. | 123 n.b. | 0 n.b. | 41,5 n.b. | +8,1 n.b. |
+| Pistol | seitlich | 72,7 n.b. | 278 n.b. | 0 n.b. | 56,5 n.b. | −30,9 n.b. |
+| Rifle | seitlich | 68,8 n.b. | 257 n.b. | 0 n.b. | 63,5 n.b. | −47,9 n.b. |
+| Blunderbuss | seitlich | 48,7 n.b. | 241 n.b. | 0 n.b. | 40,5 n.b. | −40,2 n.b. |
+| Throwing Knives | seitlich | 33,8 n.b. | 238 n.b. | 0 n.b. | 11,5 n.b. | −5,1 n.b. |
+| Stake Crossbow | mittig | 100,3 n.b. | 281 n.b. | 0 n.b. | 0,5 n.b. | +33,2 n.b. |
+
+### Offene Urteile für den Spieltest
+
+Für diese Fälle misst der Check, hat aber keine Grenze, die ein Urteil des Menschen trägt (Messwerte der Ruhehaltung im aktuellen Stand):
+
+- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Club (47,5), Whip (41,5), Blunderbuss (40,5), Throwing Knives (11,5) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte); ob die Mitte hier frei bleiben muss, hat der Mensch nie beurteilt.
+- **Regel 2 und 5 für schraeg, seitlich, mittig:** Ob es für diese Klassen eine eigene Regel zur Neigung gibt (Achse Silver Blade +35,9 Grad, Club +23,1, Whip +8,1, Pistol −30,9, Rifle −47,9, Blunderbuss −40,2, Stake Crossbow +33,2, Throwing Knives −5,1), ist offen.
+- Die Klassen selbst sind eine Einteilung des Codes nach den Fotos, kein Urteil des Menschen.
 
 Gegenprobe der Axt-Stufen (Messwerte der Regeln 1 bis 5; fett = Regel verletzt):
 

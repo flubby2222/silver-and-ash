@@ -18,8 +18,11 @@ Einzelnes Foto:
 Alle neun Waffen aus einem Ordner mit den Fotos der rest-*-Szenen:
     python tools/waffenhaltung_pruefen.py --ordner D
 
-Ausgabe je Regel: Messwert, Grenze, bestanden oder verletzt. Exit-Code 1 bei jeder Verletzung,
-2 bei falscher Bedienung.
+Ausgabe je Regel: Messwert, Grenze, bestanden, VERLETZT oder "nicht belegt - Urteil offen". Jede Waffe hat eine
+Halteklasse (Tabelle ALLE, bei Einzelfotos --klasse); eine Regel gilt nur für die Klassen in BELEGT, also dort,
+wo ein Urteil des Menschen vorliegt. Für andere Klassen steht der Messwert da, zählt aber nicht als Verletzung.
+Exit-Code 1 bei jeder Verletzung, 2 bei falscher Bedienung. Klassen und Geltung sind vorläufig bis zum Urteil
+des Menschen im Spieltest.
 """
 import argparse
 import math
@@ -31,18 +34,29 @@ import png_schlank  # noqa: E402
 
 TOLERANZ = 6  # größter Kanalunterschied, bis zu dem zwei Pixel als gleich gelten
 
-# Szene -> (Name, Hand, Referenzszene). Linke Hand = Nahkampfwaffe, rechte Hand = Fernkampfwaffe.
+# Halteklassen (vorläufig bis zum Urteil des Menschen im Spieltest), benannt nach den Fotos der Ruhehaltung:
+#   aufrecht: Nahkampfwaffe links, Stiel steht aufrecht in der Faust (Jägeraxt); nur hier liegen Urteile des Menschen vor
+#   schraeg:  Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt (Silberklinge, Keule, Peitsche)
+#   seitlich: Fernwaffe rechts, waagerecht an der rechten Seite geführt (Pistole, Gewehr, Donnerbüchse, Wurfmesser)
+#   mittig:   Fernwaffe rechts, quer vor dem Körper angelegt und über die Bildmitte reichend (Pflockarmbrust)
+KLASSEN = ("aufrecht", "schraeg", "seitlich", "mittig")
+
+# Regel -> Klassen, für die ein Urteil des Menschen vorliegt. Für alle anderen Klassen steht die Regel auf
+# "nicht belegt - Urteil offen": Der Messwert wird ausgegeben, zählt aber nicht als Verletzung.
+BELEGT = {1: ("aufrecht",), 2: ("aufrecht",), 3: ("aufrecht",), 4: ("aufrecht",), 5: ("aufrecht",)}
+
+# Name, Szene, Referenzszene, Halteklasse. Linke Hand = Nahkampfwaffe, rechte Hand = Fernkampfwaffe.
 # Referenz = Foto, in dem dieselbe Hand eine andere Waffe hält.
 ALLE = [
-    ("SilverBlade", "rest-blade-pistol", "rest-club"),
-    ("Club", "rest-club", "rest-blade-pistol"),
-    ("HuntersAxe", "rest-axe", "rest-club"),
-    ("Whip", "rest-whip", "rest-club"),
-    ("Pistol", "rest-blade-pistol", "rest-rifle"),
-    ("Rifle", "rest-rifle", "rest-blade-pistol"),
-    ("Blunderbuss", "rest-blunderbuss", "rest-blade-pistol"),
-    ("StakeCrossbow", "rest-crossbow", "rest-blade-pistol"),
-    ("ThrowingKnives", "rest-knives", "rest-blade-pistol"),
+    ("SilverBlade", "rest-blade-pistol", "rest-club", "schraeg"),
+    ("Club", "rest-club", "rest-blade-pistol", "schraeg"),
+    ("HuntersAxe", "rest-axe", "rest-club", "aufrecht"),
+    ("Whip", "rest-whip", "rest-club", "schraeg"),
+    ("Pistol", "rest-blade-pistol", "rest-rifle", "seitlich"),
+    ("Rifle", "rest-rifle", "rest-blade-pistol", "seitlich"),
+    ("Blunderbuss", "rest-blunderbuss", "rest-blade-pistol", "seitlich"),
+    ("StakeCrossbow", "rest-crossbow", "rest-blade-pistol", "mittig"),
+    ("ThrowingKnives", "rest-knives", "rest-blade-pistol", "seitlich"),
 ]
 
 
@@ -117,13 +131,21 @@ def pruefe(name, welt, foto, referenz, g):
     return m
 
 
-def drucke(name, m, g):
+def urteil(nr, klasse, ok):
+    """'bestanden', 'VERLETZT' oder 'nicht belegt - Urteil offen' (Regel ohne Urteil des Menschen für die Klasse)."""
+    if klasse not in BELEGT[nr]:
+        return "nicht belegt - Urteil offen"
+    return "bestanden" if ok else "VERLETZT"
+
+
+def drucke(name, klasse, m, g):
     verletzt = 0
-    print(f"{name} (Waffenfläche {m['flaeche']:.1f} % des Bildes)")
+    print(f"{name} (Klasse {klasse}, Waffenfläche {m['flaeche']:.1f} % des Bildes)")
     for nr, text, wert, grenze, ok in regeln(m, g):
-        if not ok:
+        ergebnis = urteil(nr, klasse, ok)
+        if ergebnis == "VERLETZT":
             verletzt += 1
-        print(f"  Regel {nr}  {text:50} {wert:38} Grenze {grenze:18} {'bestanden' if ok else 'VERLETZT'}")
+        print(f"  Regel {nr}  {text:50} {wert:38} Grenze {grenze:18} {ergebnis}")
     print("  Regel 6  Waffe ragt nicht in Wände: nicht am Bild messbar (Core-Test FirstPersonReachTests)")
     return verletzt
 
@@ -131,12 +153,14 @@ def drucke(name, m, g):
 def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    p =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ordner", help="Ordner mit den Fotos aller rest-*-Szenen (flach, *.png)")
     p.add_argument("--welt", help="Foto der Szene rest-world")
     p.add_argument("--foto", help="Foto der Waffe")
     p.add_argument("--referenz", help="Foto mit anderer Waffe in derselben Hand")
     p.add_argument("--name", default="Waffe")
+    p.add_argument("--klasse", choices=KLASSEN, default="aufrecht",
+                   help="Halteklasse der Waffe beim Einzelfoto (Standard aufrecht); mit --ordner steht sie in der Tabelle ALLE")
     p.add_argument("--min-fadenkreuz", type=float, default=12.0, help="Regel 1: kleinster Abstand zur Mitte in px")
     p.add_argument("--max-oben", type=float, default=80.0, help="Regel 2: größte y der Waffen-Oberkante in px")
     p.add_argument("--max-oberkante", type=float, default=120.0, help="Regel 3: größte Breite am oberen Rand in px")
@@ -148,17 +172,18 @@ def main(argv=None):
     aufgaben = []
     if g.ordner:
         welt = os.path.join(g.ordner, "rest-world.png")
-        for name, szene, ref in ALLE:
-            aufgaben.append((name, welt, os.path.join(g.ordner, szene + ".png"), os.path.join(g.ordner, ref + ".png")))
+        for name, szene, ref, klasse in ALLE:
+            aufgaben.append((name, klasse, welt, os.path.join(g.ordner, szene + ".png"),
+                             os.path.join(g.ordner, ref + ".png")))
     elif g.welt and g.foto and g.referenz:
-        aufgaben.append((g.name, g.welt, g.foto, g.referenz))
+        aufgaben.append((g.name, g.klasse, g.welt, g.foto, g.referenz))
     else:
         p.print_usage(sys.stderr)
         print("Entweder --ordner oder alle drei von --welt, --foto, --referenz angeben.", file=sys.stderr)
         return 2
 
     verletzt = 0
-    for name, welt, foto, ref in aufgaben:
+    for name, klasse, welt, foto, ref in aufgaben:
         for pfad in (welt, foto, ref):
             if not os.path.isfile(pfad):
                 print(f"Datei fehlt: {pfad}", file=sys.stderr)
@@ -166,7 +191,7 @@ def main(argv=None):
         m = pruefe(name, welt, foto, ref, g)
         if m is None:
             return 2
-        verletzt += drucke(name, m, g)
+        verletzt += drucke(name, klasse, m, g)
     print(f"{verletzt} Verletzung(en)")
     return 1 if verletzt else 0
 
