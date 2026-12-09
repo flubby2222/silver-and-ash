@@ -125,7 +125,7 @@ def faust_bauen(variante, M):
                                     cmc_max=float(os.environ.get("AXT_DAUMEN_CMC", "10")) / 1000,
                                     versuche=int(os.environ.get("AXT_DAUMEN_VERSUCHE", "160")),
                                     seed=int(os.environ.get("AXT_DAUMEN_SEED", "7")),
-                                    umfang_ziel=float(os.environ.get("AXT_DAUMEN_UMFANG", "120")), protokoll=pr)
+                                    umfang_ziel=float(os.environ.get("AXT_DAUMEN_UMFANG", "130")), protokoll=pr)
         print("MESS daumen_stiel", rep)
         rest = 0.0
     elif os.environ.get("AXT_DAUMEN", "stiel") == "kuppe":
