@@ -30,7 +30,7 @@ import textur_bausteine as TB       # noqa: E402
 
 S = 1.8                              # Dateimassstab: Meter -> Aermel-Datei
 SPIEGEL = os.environ.get("AXT_SPIEGEL", "1") == "1"   # Daumenseite: gespiegelte Hand (Pfeil der Stielneigung, siehe Bericht)
-K_HAND = float(os.environ.get("AXT_K", "0.80"))   # Handgroesse gegenueber der natuerlichen Handschuhhand (Runde 1 = 1.0)
+K_HAND = float(os.environ.get("AXT_K", "0.60"))   # Handgroesse gegenueber der natuerlichen Handschuhhand (Runde 1 = 1.0)
 STULPE = float(os.environ.get("AXT_STULPE", "0.022"))   # Laenge des Handschuhschafts (natuerliche Hand, Meter)
 FASSUNG = "key"                      # "spiel" (um 280 Dreiecke) oder "key" (um 450)
 RAMP_RECT = (64, 80, 128, 104)       # freies Feld im Atlas der Axt (x0, y0, x1, y1; y von unten)
@@ -51,6 +51,12 @@ def stiel_linie(M):
     return o, d / np.linalg.norm(d)
 
 
+def _perp(v, d):
+    """Anteil von v senkrecht zur Richtung d, normiert."""
+    v = np.asarray(v, float)
+    return HB._n(v - d * (v @ d))
+
+
 def skaliert(welt, k):
     """Rahmen einer um k verkleinerten Hand: lokale (natuerliche) Punkte werden mit k multipliziert, dann in die Welt gebracht."""
     def w(P):
@@ -64,7 +70,7 @@ def faust_bauen(variante, M):
     """Netze (Hand, Bruecke) in Metern im Aermel-Raum und Messwerte."""
     # Runde 4 (Urteil 2026-12-09): erst der Handschuh gerade an den Aermel, dann die Axt in die Hand, dann Finger schliessen.
     r = 0.0094
-    verschub = float(os.environ.get("AXT_VERSCHUB", "0.060"))
+    verschub = float(os.environ.get("AXT_VERSCHUB", "-0.005"))
     Mh = AH.huelle_nach_kamera(0.0)
     z_ = np.array((0.0, 0.0, 1.0))
     ar = math.radians(float(os.environ.get("AXT_ARMROLL", "0")))
@@ -74,12 +80,12 @@ def faust_bauen(variante, M):
     print("MESS spiegeln", SPIEGEL)
     W = np.array((0.0, 0.0, STULPE + float(os.environ.get("AXT_HOCH", "0.012"))))   # Handgelenk in der Aermelachse
     welt = skaliert(HB.rahmen(W, z_, zl, spiegeln=SPIEGEL), K_HAND)
-    pgt = tuple(map(float, os.environ.get("AXT_PG", "0,0.06,0.04").split(",")))
+    pgt = tuple(map(float, os.environ.get("AXT_PG", "0,0.07,0.05").split(",")))
     nei = math.radians(float(os.environ.get("AXT_NEIGUNG", "15")))
     xw, yw = HB._n(welt.R[:, 0]), HB._n(welt.R[:, 1])
     d2 = xw * math.cos(nei) + yw * math.sin(nei)      # Stiel quer durch die Handflaeche, Klinge auf der Daumenseite
     o2 = welt(np.array(pgt))
-    kd = math.radians(float(os.environ.get("AXT_KLINGE_DREH", "0")) + float(os.environ.get("AXT_AXT_DREH", "0")))
+    kd = math.radians(float(os.environ.get("AXT_KLINGE_DREH", "0")) + float(os.environ.get("AXT_AXT_DREH", "180")))
     b2 = HB._n(z_ - d2 * (z_ @ d2))                   # Schneide in Schlagrichtung (vom Unterarm weg)
     b2 = b2 * math.cos(kd) + np.cross(d2, b2) * math.sin(kd)
     o0, d0 = stiel_linie(M)
@@ -101,9 +107,60 @@ def faust_bauen(variante, M):
         m = 0.5 * (pts[1] + pts[2])
         q = (m - ol) - dl * ((m - ol) @ dl)
         return m + HB._n(q) * float(os.environ.get("AXT_DAUMEN_AUF", "0.017"))
-    H, rest = HB.daumen_zielen(H, [aussen("zeige"), aussen("mittel")], nach_welt=welt, abstand=abst, mit_ballen=True, ruhe=0.02)
+    Mc = np.linalg.inv(R4) @ AH.huelle_nach_kamera(0.0)
+    cam = welt.zurueck(((-Mc[3, :3]) @ np.linalg.inv(Mc[:3, :3])) / S)      # Auge der Ich-Sicht in lokalen Handachsen
+    if os.environ.get("AXT_DAUMEN", "bogen") == "bogen":
+        # Runde 6: der Daumen legt sich als Bogen um den Stiel (Gegenseite der Finger): Grundgelenk auf der Handgelenkseite,
+        # Mitte oben, Kuppe zur Fingerseite; Winkel theta um die Stielachse (0 = oben/Handflaechenseite, 90 = Richtung Finger).
+        if os.environ.get("AXT_DAUMEN_BEZUG", "hand") == "kamera":     # theta 0 = Seite des Stiels, die zum Auge zeigt
+            ep = _perp(cam - ol, dl)
+            ef = HB._n(np.cross(dl, ep))
+        else:
+            ep = _perp(np.array((0.0, 0.0, 1.0)), dl)
+            ef = _perp(np.array((0.0, 1.0, 0.0)), dl)
+        th = [math.radians(float(t)) for t in os.environ.get("AXT_DAUMEN_THETA", "-120,-60,0").split(",")]
+        ss = [float(t) / 1000 for t in os.environ.get("AXT_DAUMEN_S", "-36,-34,-32").split(",")]
+        rd = float(os.environ.get("AXT_DAUMEN_R", "29")) / 1000
+        ziele = [ol + dl * q + (ep * math.cos(t) + ef * math.sin(t)) * rd for q, t in zip(ss, th)]
+        print("MESS daumen_ziele_mm", [np.round(q * 1000, 1).tolist() for q in ziele], "ep", np.round(ep, 2).tolist(), "ef", np.round(ef, 2).tolist())
+        if os.environ.get("AXT_DAUMEN_N", "2") == "2":       # nur IP und Kuppe zielen, das Grundgelenk sucht sich seinen Platz
+            ziele = ziele[1:]
+        bestH, rest = None, 1e9
+        for ab in (-10, 25, 55, 85):                  # Mehrfachstart: die Koordinatensuche bleibt sonst in einer Mulde haengen
+            for geg in (-30, 10, 50, 80):
+                for dr in (-20, 30, 80):
+                    Hs = dict(H)
+                    Hs["daumen"] = (ab, geg, dr, 30, 25)
+                    Hs, k = HB.daumen_zielen(Hs, ziele, nach_welt=welt, abstand=abst, mit_ballen=True, ruhe=0.02, grob=False,
+                                             luft=float(os.environ.get("AXT_DAUMEN_LUFT", "0.002")),
+                                             strafe=float(os.environ.get("AXT_DAUMEN_STRAFE", "4")))
+                    if k < rest:
+                        bestH, rest = Hs, k
+        H = bestH
+    else:
+        H, rest = HB.daumen_zielen(H, [aussen("zeige"), aussen("mittel")], nach_welt=welt, abstand=abst, mit_ballen=True, ruhe=0.02)
+    if os.environ.get("AXT_DEBUG") == "1":
+        r_l = r / K_HAND
+        f = lambda v: np.round(np.asarray(v) * 1000, 1).tolist()
+        print("MESS lokal stiel o_mm", f(ol), "d", np.round(dl, 3).tolist(), "radius_mm", round(r_l * 1000, 1))
+        for nm in ("zeige", "mittel", "ring", "klein"):
+            print("MESS lokal", nm, [f(q) for q in HB.finger_kette(nm, H)[0]])
+        for nm in ("zeige", "mittel", "ring", "klein"):
+            print("MESS abst_mm", nm, [round(float(abst(welt(q))) * 1000, 1) for q in HB.finger_kette(nm, H)[0]])
+        print("MESS abst_mm daumen", [round(float(abst(welt(q))) * 1000, 1) for q in HB.daumen_kette(H)[0]])
+        print("MESS lokal kamera_mm", f(cam), "richtung_zum_stiel", np.round(HB._n(ol - cam), 2).tolist())
+        print("MESS lokal daumen", [f(q) for q in HB.daumen_kette(H)[0]], "ziele", [f(q) for q in (aussen("zeige"), aussen("mittel"))])
     prot.append(("daumen", tuple(round(float(x), 1) for x in H["daumen"]), "rest", round(float(rest), 4)))
+    teile = []
+    orig = HB._schlauch
+    def spur(m, *a, **k):
+        v0 = len(m.v)
+        orig(m, *a, **k)
+        teile.append((v0, len(m.v)))
+    HB._schlauch = spur
     n = HB.netz(H, FASSUNG, stulpe_laenge=STULPE)
+    HB._schlauch = orig
+    n.daumen_bereich = teile[5]                       # Mittelhand, vier Finger, Daumen
     Vh = welt(np.array(n.v))
     roll = 0.0
     print("MESS gewaehlt pg", pgt, "roll_grad", round(math.degrees(roll)), "haltung", prot)
@@ -130,7 +187,7 @@ def main():
     n, Vh, welt, W, o, d, abst, y0, H, M, R4 = faust_bauen(variante, M)
     Minv = np.linalg.inv(M)
     # AXT_AXT_DREH dreht die Axt um die Stielachse (Datei-z), der Aermel bleibt, wo er ohne diese Drehung stuende.
-    g = math.radians(float(os.environ.get("AXT_AXT_DREH", "0")))
+    g = math.radians(float(os.environ.get("AXT_AXT_DREH", "180")))
     D = np.eye(4)
     D[0, 0], D[0, 1], D[1, 0], D[1, 1] = math.cos(g), math.sin(g), -math.sin(g), math.cos(g)
     versatz = np.linalg.inv(M0) @ np.linalg.inv(D) @ M0 @ R4
@@ -212,6 +269,8 @@ def main():
         if zeile == 1:                                   # Bruecke: weicher, sonst steht sie als schwarzer Klotz im Ausschnitt
             s = 0.60 + 0.34 * lam - 0.55 * ao[ob.name]
         k = np.clip(np.round(s * 8 - 0.5), 0, len(STUFEN) - 1)
+        if zeile == 0 and os.environ.get("AXT_DEBUG_DAUMEN") == "1":   # nur zur Pruefung: Daumen hell
+            k[n.daumen_bereich[0]:n.daumen_bereich[1]] = len(STUFEN) - 1
         x0, y0_, x1, y1 = RAMP_RECT
         layer = me.uv_layers.new(name=uv_name) if uv_name not in me.uv_layers else me.uv_layers[uv_name]
         v_c = (y0_ + 3 + 5 * zeile + 0.5) / 128.0

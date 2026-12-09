@@ -126,6 +126,17 @@ def main():
         k = kamera_setzen((0, 0, 0), (0, -1, 0), fov=70)
         k.rotation_euler = (math.radians(90), 0, math.radians(180))      # Blick nach -Y (= Spiel +z), oben = +Z
         rendern(os.path.join(out, "%s_ich_%s.png" % (name, ("%.2f" % swing).replace(".", ""))))
+        if "--gross" in a:                       # Ausschnitt der Ich-Sicht in dreifacher Aufloesung: x0,y0,breite,hoehe (Pixel 854 x 480)
+            x0, y0, bw, bh = [int(float(t) * 3) for t in a[a.index("--gross") + 1].split(",")]
+            einrichten(854 * 3, 480 * 3)
+            pfad = os.path.join(out, "%s_nah_%s.png" % (name, ("%.2f" % swing).replace(".", "")))
+            gr = rendern(pfad)                   # Zeile 0 = unten
+            ausschnitt = gr[3 * 480 - y0 - bh: 3 * 480 - y0, x0: x0 + bw]
+            img = bpy.data.images.new("nah", bw, bh)
+            img.pixels = ausschnitt.ravel()
+            img.filepath_raw = pfad
+            img.file_format = "PNG"
+            img.save()
     if "--rund" in a:
         huelle, axt = szene(glb, swing)
         einrichten(520, 520)
