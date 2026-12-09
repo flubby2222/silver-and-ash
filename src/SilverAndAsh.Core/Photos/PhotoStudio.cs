@@ -160,7 +160,13 @@ public sealed class PhotoStudio
     /// Level 0 with the player in the boss room, on the floor cell nearest to <paramref name="metres"/> from Gorm that
     /// sees him, looking at him.
     /// </summary>
-    public GameWorld BeforeGorm(float metres)
+    public GameWorld BeforeGorm(float metres) => BeforeGorm(metres, Balance);
+
+    /// <summary>As <see cref="BeforeGorm(float)"/>, but with the highest health of the player <paramref name="maxHealth"/> (issue #973).</summary>
+    public GameWorld BeforeGorm(float metres, int maxHealth) =>
+        BeforeGorm(metres, Balance with { Player = Balance.Player with { MaxHealth = maxHealth } });
+
+    private GameWorld BeforeGorm(float metres, Balance balance)
     {
         var (generated, room) = FirstRoom(RoomKind.Boss);
         var level = generated.Level;
@@ -168,7 +174,7 @@ public sealed class PhotoStudio
         var head = gorm + new Vector3(0f, LookHeight, 0f);
         var cell = BestPlace(level, room, head, cell => MathF.Abs(Vector3.Distance(level.CellCenter(cell.X, cell.Z), gorm) - metres));
 
-        var world = World(generated, cell);
+        var world = World(generated, cell, balance);
         Face(world.Player, Middle(world.Gorm!.Body));
         return world;
     }
@@ -789,9 +795,9 @@ public sealed class PhotoStudio
     // A run of level 0 on this level (without the level name banner), the player moved onto cell `cell` before the
     // first tick. Moved, not started there: treasure and secret rooms are wall for enemies, so no level may start a
     // player inside them.
-    private GameWorld World(GeneratedLevel generated, (int X, int Z) cell)
+    private GameWorld World(GeneratedLevel generated, (int X, int Z) cell, Balance? balance = null)
     {
-        var world = new GameWorld(generated.Level, generated.Seed, Balance, generated.Doors, generated.Rooms, generated.Chests)
+        var world = new GameWorld(generated.Level, generated.Seed, balance ?? Balance, generated.Doors, generated.Rooms, generated.Chests)
         {
             Surfaces = SurfaceVariants.For(generated),
         };

@@ -779,7 +779,7 @@
   },
   {
    "name": "life_tick_full",
-   "x": 668,
+   "x": 677,
    "y": 520,
    "w": 2,
    "h": 8,
@@ -799,7 +799,7 @@
   },
   {
    "name": "life_tick_empty",
-   "x": 665,
+   "x": 674,
    "y": 520,
    "w": 2,
    "h": 8,
@@ -815,6 +815,16 @@
    "h": 18,
    "layoutX": 148,
    "layoutY": 22,
+   "source": "tools/hud/hud_lebensbalken.py"
+  },
+  {
+   "name": "life_rivet",
+   "x": 665,
+   "y": 520,
+   "w": 8,
+   "h": 8,
+   "layoutX": 72,
+   "layoutY": 40,
    "source": "tools/hud/hud_lebensbalken.py"
   },
   {
