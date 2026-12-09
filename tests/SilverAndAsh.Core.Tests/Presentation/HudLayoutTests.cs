@@ -79,7 +79,6 @@ public class HudLayoutTests
         Boss = new HudBoss(Gorm.Name, 0.5f),
         ConsecratedSecondsLeft = 12.5f,
         MaxLife = Balance.Default.Boons.HealthCap, // the longest life bar the game can reach (issue #435)
-        LifePerTick = Balance.Default.Boons.Health,
         SkillPoints = 99, // issue #502: the widest placeholder text
     };
 
@@ -675,14 +674,15 @@ public class HudLayoutTests
 
     [Theory]
     [MemberData(nameof(MaxLives))]
-    public void The_life_bar_is_one_pixel_per_point_of_the_highest_health_and_its_frame_ends_with_it(int maxLife)
+    public void The_life_bar_is_as_long_as_the_formula_says_and_its_frame_ends_with_it(int maxLife)
     {
-        var picture = Arrange(Calm() with { MaxLife = maxLife, LifePerTick = Balance.Default.Boons.Health });
+        var length = LifeBar.Length(maxLife, Parts["life_cap_empty"].Width, LifeBar.LongestLength);
+        var picture = Arrange(Calm() with { MaxLife = maxLife });
 
         var bar = Layout.Bounds(Single(picture, "life_bar_empty"));
         var cap = Layout.Bounds(Single(picture, "life_cap_empty"));
         Assert.Equal(bar.Right, cap.X);
-        Assert.Equal(maxLife, cap.Right - bar.X);
+        Assert.Equal(length, cap.Right - bar.X);
 
         // The frame is cut to the bar and closed by its end cap right behind the cut; the bar fills its ground.
         var frame = Single(picture, "frame_life");
@@ -690,11 +690,11 @@ public class HudLayoutTests
         Assert.Equal((frame.X + frame.Width, frame.Y), (end.X, end.Y));
         var ground = Layout.BodyOf(frame).Inset(HudLayout.Rim);
         Assert.Equal((ground.X, ground.Right), (bar.X, cap.Right));
-        Assert.Equal(Parts["frame_life"].Width + Parts["life_frame_end"].Width - (Longest - maxLife), Layout.Bounds(end).Right - frame.X);
+        Assert.Equal(Parts["frame_life"].Width + Parts["life_frame_end"].Width - (Longest - length), Layout.Bounds(end).Right - frame.X);
     }
 
     [Fact]
-    public void A_higher_maximum_moves_the_end_of_the_bar_and_its_frame_by_as_many_pixels()
+    public void A_higher_maximum_moves_the_end_of_the_bar_and_its_frame_by_the_growth_of_the_length()
     {
         // The counter-check to the length: same life share, two maxima - only the right end moves.
         var start = Balance.Default.Player.MaxHealth;
@@ -704,8 +704,11 @@ public class HudLayoutTests
 
         Assert.Equal(Single(before, "life_bar_empty").X, Single(after, "life_bar_empty").X);
         Assert.Equal(Single(before, "frame_life").X, Single(after, "frame_life").X);
-        Assert.Equal(grown - start, Single(after, "life_cap_empty").X - Single(before, "life_cap_empty").X);
-        Assert.Equal(grown - start, Single(after, "life_frame_end").X - Single(before, "life_frame_end").X);
+        var cap = Parts["life_cap_empty"].Width;
+        var growth = LifeBar.Length(grown, cap, LifeBar.LongestLength) - LifeBar.Length(start, cap, LifeBar.LongestLength);
+        Assert.True(growth > 0, "The bar must grow - the case would prove nothing.");
+        Assert.Equal(growth, Single(after, "life_cap_empty").X - Single(before, "life_cap_empty").X);
+        Assert.Equal(growth, Single(after, "life_frame_end").X - Single(before, "life_frame_end").X);
     }
 
     [Theory]
@@ -716,9 +719,9 @@ public class HudLayoutTests
     public void The_life_bar_fills_from_the_left_and_nothing_but_its_ticks_lies_on_it(float life)
     {
         var maxLife = Balance.Default.Player.MaxHealth;
-        var shape = LifeBar.Shape(maxLife, life, Balance.Default.Boons.Health, Parts["life_cap_empty"].Width, Longest);
+        var shape = LifeBar.Shape(maxLife, life, LifeBar.HealthPerTick, Parts["life_cap_empty"].Width, Longest);
         Assert.True(life == 0f || shape.Filled > 0, "A sliver of life must still show - the case would prove nothing.");
-        var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife, LifePerTick = Balance.Default.Boons.Health });
+        var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife });
 
         var empty = Single(picture, "life_bar_empty");
         Assert.Equal(shape.Filled, picture.Parts.SingleOrDefault(part => part.Name == "life_bar_full").Width);
@@ -756,24 +759,23 @@ public class HudLayoutTests
     [InlineData(1f)]
     [InlineData(0.5f)]
     [InlineData(0f)]
-    public void The_life_bar_has_a_tick_per_health_boon_every_fifth_long_dark_over_the_fill(float life)
+    public void The_life_bar_has_a_tick_per_25_points_every_fourth_long_dark_over_the_fill(float life)
     {
         var maxLife = Balance.Default.Boons.HealthCap;
-        var step = Balance.Default.Boons.Health;
-        var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife, LifePerTick = step });
+        var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife });
         var bar = Single(picture, "life_bar_empty");
         var cap = Parts["life_cap_empty"].Width;
         var filled = picture.Parts.SingleOrDefault(part => part.Name == "life_bar_full").Width;
 
         var ticks = picture.Parts.Where(part => part.Name.StartsWith("life_tick", StringComparison.Ordinal)).OrderBy(part => part.X).ToList();
-        Assert.Equal((maxLife - (2 * cap) - 1) / step, ticks.Count);
+        Assert.Equal((maxLife - 1) / LifeBar.HealthPerTick, ticks.Count);
         for (var i = 0; i < ticks.Count; i++)
         {
             var tick = ticks[i];
             var number = i + 1;
             var isLong = number % LifeBar.LongTickEvery == 0;
             var isDark = tick.X - bar.X < filled;
-            Assert.Equal(bar.X + cap + (number * step), tick.X);
+            Assert.Equal(bar.X + LifeBar.TickColumn(number * LifeBar.HealthPerTick, maxLife, cap, LifeBar.Length(maxLife, cap, LifeBar.LongestLength) - (2 * cap)), tick.X);
             Assert.Equal((isLong ? "life_tick_long_" : "life_tick_") + (isDark ? "full" : "empty"), tick.Name);
 
             // On the bar where the table puts it (long ones reach higher), never past its edge.
@@ -787,32 +789,84 @@ public class HudLayoutTests
         Assert.Equal(life == 0f, ticks.All(tick => tick.Name.EndsWith("_empty", StringComparison.Ordinal)));
     }
 
-    [Fact]
-    public void A_long_life_bar_pushes_the_boss_right_on_a_narrow_canvas_but_not_on_a_wide_one()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1_000_000)]
+    public void The_boss_stays_in_the_middle_of_the_narrowest_canvas_next_to_the_longest_life_bar_issue_973(int extra)
     {
-        // Issue #435: at the cap the life frame reaches past where the centred boss would start on 16:10.
+        // At the highest health a run can reach (and far beyond it, where the length is held at its longest) the life frame ends
+        // a spacing left of where the centred boss starts on 16:10, so the boss is not pushed right (issue #435 pushed it by 28 pixels).
         static HudRect Body(HudPicture picture, string name) => Layout.BodyOf(Single(picture, name));
-        var fight = Calm() with { Boss = new HudBoss(Gorm.Name, 0.5f), MaxLife = Balance.Default.Boons.HealthCap };
+        var fight = Calm() with { Boss = new HudBoss(Gorm.Name, 0.5f), MaxLife = Balance.Default.Boons.HealthCap + extra };
         var bossWidth = Parts["frame_boss"].Body.Width;
 
         var narrow = Arrange(fight, canvas: HudCanvas.For(HudCanvas.MinimumWidth));
-        Assert.True(Body(narrow, "frame_life").Right + HudLayout.Spacing > (HudCanvas.MinimumWidth - bossWidth) / 2,
-            "The life bar ends before the centred boss - the case would prove nothing.");
-        Assert.Equal(Body(narrow, "frame_life").Right + HudLayout.Spacing, Body(narrow, "frame_boss").X);
+        Assert.Equal((HudCanvas.MinimumWidth - bossWidth) / 2, Body(narrow, "frame_boss").X);
+        Assert.True(Body(narrow, "frame_life").Right + HudLayout.Spacing <= Body(narrow, "frame_boss").X,
+            $"The life frame ends at {Body(narrow, "frame_life").Right}, the boss starts at {Body(narrow, "frame_boss").X}.");
 
         var wide = Arrange(fight, canvas: Design);
         Assert.Equal((Design.Width - bossWidth) / 2, Body(wide, "frame_boss").X);
-        Assert.True(Body(wide, "frame_boss").X > Body(wide, "frame_life").Right + HudLayout.Spacing);
     }
 
     [Fact]
-    public void The_life_bar_never_grows_past_its_longest_part()
+    public void A_life_frame_longer_than_the_room_still_pushes_the_boss_right_instead_of_overlapping()
     {
-        var picture = Arrange(Calm() with { MaxLife = Longest + 50 });
+        // The push of issue #435 stays as the safety net: a canvas narrower than the supported ones makes the life frame reach the boss.
+        static HudRect Body(HudPicture picture, string name) => Layout.BodyOf(Single(picture, name));
+        var fight = Calm() with { Boss = new HudBoss(Gorm.Name, 0.5f), MaxLife = Balance.Default.Boons.HealthCap };
 
-        Assert.Equal(Parts["life_bar_empty"].Width, Single(picture, "life_bar_empty").Width);
-        Assert.Equal(Parts["frame_life"].Width, Single(picture, "frame_life").Width);
+        var tight = Arrange(fight, canvas: new HudCanvas(HudCanvas.MinimumWidth - 100, 480));
+
+        Assert.Equal(Body(tight, "frame_life").Right + HudLayout.Spacing, Body(tight, "frame_boss").X);
+    }
+
+    [Fact]
+    public void The_life_bar_never_grows_past_its_longest_length_issue_973()
+    {
+        var picture = Arrange(Calm() with { MaxLife = 1_000_000 });
+        var bar = Layout.Bounds(Single(picture, "life_bar_empty"));
+        var cap = Layout.Bounds(Single(picture, "life_cap_empty"));
+
+        Assert.Equal(LifeBar.LongestLength, cap.Right - bar.X);
         Assert.True(Balance.Default.Boons.HealthCap <= Longest, "The cap lets the life bar outgrow its parts.");
+        Assert.True(LifeBar.LongestLength <= Longest, "The longest length is more than the parts can draw.");
+    }
+
+    [Theory]
+    [MemberData(nameof(MaxLives))]
+    public void The_rivets_stand_on_the_lower_rim_under_the_tick_half_way_between_two_long_ones_issue_1058(int maxLife)
+    {
+        var picture = Arrange(Calm() with { MaxLife = maxLife });
+        var bar = Single(picture, "life_bar_empty");
+        var frame = Layout.Bounds(Single(picture, "frame_life"));
+        var ticks = picture.Parts.Where(part => part.Name.StartsWith("life_tick", StringComparison.Ordinal)).ToList();
+        var rivets = picture.Parts.Where(part => part.Name == "life_rivet").OrderBy(part => part.X).ToList();
+
+        var expected = new List<int>();
+        for (var health = LifeBar.FirstRivetHealth; health < maxLife; health += LifeBar.HealthPerTick * LifeBar.LongTickEvery)
+        {
+            expected.Add(health);
+        }
+
+        Assert.NotEmpty(rivets);
+        Assert.Equal(expected.Count, rivets.Count);
+        foreach (var rivet in rivets)
+        {
+            var rect = Layout.Bounds(rivet);
+            // Under a short tick: the rivet's middle column is the tick's column.
+            Assert.Contains(ticks, tick => tick.Name.Contains("long", StringComparison.Ordinal) == false && tick.X == rect.X + (rect.Width / 2));
+            // Its middle on the rim just below the bar (the relief reaches over the bar's lower edge by a pixel, as the baked ones did), inside the frame.
+            Assert.True(rect.Y + (rect.Height / 2) >= Layout.Bounds(bar).Bottom, $"The rivet at {rect} stands above the rim under the bar.");
+            Assert.True(rect.Bottom <= frame.Bottom && rect.X >= frame.X && rect.Right <= frame.Right, $"The rivet at {rect} leaves the frame {frame}.");
+        }
+
+        // Half way between two long ticks: one long tick lies left of it (or none at the first rivet), the next one right of it.
+        var longs = ticks.Where(tick => tick.Name.Contains("long", StringComparison.Ordinal)).Select(tick => tick.X).ToList();
+        foreach (var rivet in rivets.Skip(1))
+        {
+            Assert.Contains(longs, x => x < rivet.X + (Layout.Bounds(rivet).Width / 2));
+        }
     }
 
     /// <summary>The longest life bar the parts can draw: the stretched bar and its end cap.</summary>

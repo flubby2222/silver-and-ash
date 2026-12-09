@@ -181,6 +181,23 @@
     "repathTime": 0.5                   // s between path searches
   },
 
+  // The crypt warden (#335): slow, nearly proof against blows from the front, one wide blow with a fixed wind-up. Only in the rooms just before Gorm.
+  "cryptWarden": {
+    "maxHealth": 300,
+    "corpseTime": 2.5,                  // s the body lies there
+    "sightRange": 14,                   // m
+    "speed": 1.6,                       // m/s walking - it only advances
+    "attackReach": 3,                   // m: starts its blow this close
+    "hitReach": 3.4,                    // m: the blow still hits this far
+    "swingHalfAngle": 100,              // degrees to the side the wide blow still hits
+    "windUpTime": 1,                    // s of warning before the blow - always the same length
+    "swingDamage": 40,
+    "recoverTime": 1.4,                 // s of rest after the blow
+    "frontHalfAngle": 60,               // degrees to the side of its looking direction that still count as "in front"
+    "frontDamageFactor": 0.1,           // what a hit from the front still does (at least 1 point); side and back do all
+    "repathTime": 0.5                   // s between path searches
+  },
+
   // Gorm, the Chained - the troll, boss of level 0 (decision record 0007).
   "gorm": {
     "maxHealth": 3600,
@@ -258,6 +275,7 @@
   "experience": {
     "ghoul": 30,                        // experience for killing a ghoul (the killing hit counts)
     "bat": 20,                          // for a bat
+    "cryptWarden": 60,                  // for a crypt warden
     // What each level costs: an entry holds from its level until the next entry. Must start at 0, rise, cost above 0.
     "levelCosts": [
       { "fromLevel": 0, "cost": 270 },  // levels 0 -> 1 up to 9 -> 10: 270 each
@@ -279,6 +297,7 @@
   "drops": {
     "ghoulChance": 0.12,                // a killed ghoul drops something in 12 % of cases (0 = never, 1 = always)
     "batChance": 0.08,                  // a killed bat in 8 %
+    "cryptWardenChance": 0.5,           // a killed crypt warden in 50 % - only a consumable, never silver or a key
     "consecratedAmmoShare": 0.3         // of all drops, 30 % are consecrated ammunition, the rest blood vials
   },
 
@@ -341,7 +360,9 @@
   // A draw gives at least the tier asked for (a chest's own tier); used up tiers go to the next higher one.
   "loot": {
     "higherTierChance": 0.1,            // a draw rises one tier in 10 % of cases (0 = never, 1 = always)
-    "itemShare": 0.7                    // 70 % of the draws are items, 30 % weapons (if that kind is used up in the tier: the other)
+    "itemShare": 0.7,                   // 70 % of the draws are items, 30 % weapons (if that kind is used up in the tier: the other)
+    "piecesPerLevelMin": 2,             // a level holds at least 2 pieces of equipment, chests and Gorm together (issue #974)
+    "piecesPerLevelMax": 4              // ... and at most 4; which chests hold one is planned when the run starts
   },
 
   "doors": {
@@ -415,6 +436,8 @@
     "budgetBoss": 0,                    // the boss room besides Gorm (0 = Gorm fights alone)
     "ghoulCost": 2,
     "batCost": 3,
+    "cryptWardenCost": 8,               // crypt wardens come only in the combat rooms just before the boss room ...
+    "cryptWardenRoomsBeforeBoss": 2,    // ... at most this many steps of distance short of it (0 = none); at most one per room
     "ghoulWeightNear": 0.85,            // near the start mostly ghouls ...
     "ghoulWeightFar": 0.6,
     "batWeightNear": 0.15,              // ... far away more bats

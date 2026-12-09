@@ -15,6 +15,7 @@ public class PlayerLookDashTests
     private static readonly int DashTicks = SimulationClock.SecondsToTicks(Balance.Default.Player.DashDuration);
     private static readonly float DashDistance = Balance.Default.Player.DashDistance;
 
+    private static readonly PlayerInput Backward = PlayerInput.None with { Move = new Vector2(0f, -1f) };
     private static readonly PlayerInput Right = PlayerInput.None with { Move = new Vector2(1f, 0f) };
     private static readonly PlayerInput ForwardRight = PlayerInput.None with { Move = Vector2.Normalize(new Vector2(1f, 1f)) };
 
@@ -35,11 +36,11 @@ public class PlayerLookDashTests
     }
 
     /// <summary>A player who jumped, waited a few ticks and now looks <paramref name="degreesUp"/> up (negative: down).</summary>
-    private static Player InTheAirLooking(float degreesUp, Level? level = null)
+    private static Player InTheAirLooking(float degreesUp, Level? level = null, int waitTicks = 5)
     {
-        var player = new Player(level ?? HighHall());
+        var player = new Player(level ?? HighHall(), new Random(0));
         player.Tick(PlayerInput.None with { Jump = true });
-        RunTicks(player, PlayerInput.None, 5);
+        RunTicks(player, PlayerInput.None, waitTicks);
         Assert.False(player.IsGrounded);
 
         // Moving the mouse up (negative Y) looks up.
@@ -70,6 +71,44 @@ public class PlayerLookDashTests
         Assert.False(player.IsDashing);
         Assert.Equal(DashDistance, moved.Length(), Tolerance);
         Assert.Equal(1f, Vector3.Dot(Vector3.Normalize(moved), looking), Tolerance);
+    }
+
+    [Theory]
+    [InlineData(10f)]
+    [InlineData(15f)]
+    [InlineData(-30f)]
+    [InlineData(-60f)]
+    public void S_and_shift_in_the_air_dash_exactly_against_the_looking_direction(float degreesUp)
+    {
+        // Issue #994: the mirror image of W + Shift - looking up the dash goes back and down, looking down back and up.
+        // Wait for the top of the jump, so there is room to dash down (the floor ends a dash downwards).
+        var player = InTheAirLooking(degreesUp, waitTicks: 18);
+        var against = -player.View.Forward;
+
+        var moved = Dash(player, Backward);
+
+        Assert.False(player.IsDashing);
+        Assert.Equal(DashDistance, moved.Length(), Tolerance);
+        Assert.Equal(1f, Vector3.Dot(Vector3.Normalize(moved), against), Tolerance);
+        Assert.Equal(degreesUp > 0f, moved.Y < 0f);
+    }
+
+    [Fact]
+    public void The_dash_backwards_costs_a_segment_and_is_used_up_like_forwards_when_looking_up()
+    {
+        var forwardPlayer = InTheAirLooking(20f);
+        var backwardPlayer = InTheAirLooking(-20f);
+        var forwardBefore = forwardPlayer.Stamina.Fraction;
+        var backwardBefore = backwardPlayer.Stamina.Fraction;
+
+        var forwardMoved = Dash(forwardPlayer, Forward);
+        var backwardMoved = Dash(backwardPlayer, Backward);
+
+        Assert.Equal(forwardBefore - forwardPlayer.Stamina.Fraction, backwardBefore - backwardPlayer.Stamina.Fraction, Tolerance);
+        Assert.Equal(forwardMoved.Length(), backwardMoved.Length(), Tolerance);
+        backwardPlayer.Tick(Backward with { Dash = false });
+        backwardPlayer.Tick(Backward with { Dash = true });
+        Assert.False(backwardPlayer.IsDashing);
     }
 
     [Theory]

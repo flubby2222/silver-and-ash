@@ -58,6 +58,23 @@ internal sealed class WeaponModels : IDisposable
     }
 
     /// <summary>
+    /// Hides (or shows again) every melee weapon's own model, its strike file included, but not its sleeve: a photo scene
+    /// that wants the sleeve alone (issue #1077, <see cref="Core.Photos.PhotoSetup.HidesMeleeWeapon"/>).
+    /// </summary>
+    public void HideMeleeWeapons(bool hidden)
+    {
+        foreach (var (weapon, _) in _melee.Values)
+        {
+            weapon.Hidden = hidden;
+        }
+
+        foreach (var strike in _strikes.Values)
+        {
+            strike.Hidden = hidden;
+        }
+    }
+
+    /// <summary>
     /// The second file of melee weapon <paramref name="kind"/>, drawn while it strikes (the whip's straight lash, issue
     /// #786), or false if it has none.
     /// </summary>

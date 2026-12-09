@@ -284,17 +284,27 @@ def rail_iron(part, first=3, last=17):
         a = 45.0 * i + 30.0                                                         # ueber dem hinteren Drittel der Stufe
         t = tread_top(i)
         x, z = 0.93 * math.cos(math.radians(a)), 0.93 * math.sin(math.radians(a))
-        box(part, x, z, a, 0.0225, 0.0225, t - 0.05, t + 0.86)
+        if i != last:                                                               # am letzten Stab steht stattdessen der Endpfosten
+            box(part, x, z, a, 0.0225, 0.0225, t - 0.05, t + 0.86)
         nodes.append((a, 0.93, t + 0.86))
-    # Handlauf: Vierkant 0,05 breit, 0,045 hoch, auf den Staeben; Schnitt gegen den Uhrzeigersinn von aussen gesehen
+    # Handlauf: Vierkant 0,05 breit, 0,045 hoch, auf den Staeben; Schnitt gegen den Uhrzeigersinn von aussen gesehen.
+    # Er laeuft von der Mitte des Anfangspfostens (halbe Stufe vor dem ersten Stab, Issue #988) bis zur Mitte des Endpfostens
+    # (an der Stelle des letzten Stabs, unter 5,75 m: ein Test verlangt, dass nichts ueber der Lampe liegt); die Enden stecken im jeweiligen Pfosten, es bleibt kein Spalt und nichts sticht durch.
     section = [(-0.03, -0.0225), (0.03, -0.0225), (0.03, 0.0225), (-0.03, 0.0225)]
-    ribbon(part, [(a, r, y + 0.0225) for a, r, y in nodes], section, "iron")
-    a, r, y = nodes[0]                                                              # Anfangspfosten, dicker, mit Spitze
-    x, z = 0.93 * math.cos(math.radians(a - 22.5)), 0.93 * math.sin(math.radians(a - 22.5))
-    base = tread_top(first) - 0.12
-    ca, sa = math.cos(math.radians(a - 22.5)), math.sin(math.radians(a - 22.5))
+    a_first = nodes[0][0] - 22.5
+    rise = 0.25 * 22.5 / 45.0                                                       # Anstieg des Handlaufs auf eine halbe Stufe
+    path = [(a_first, 0.93, nodes[0][2] - rise)] + nodes
+    ribbon(part, [(a, r, y + 0.0225) for a, r, y in path], section, "iron")
+    post(part, a_first, tread_top(first) - 0.12, 1.05)                              # Anfangspfosten, dicker, mit Spitze
+    post(part, nodes[-1][0], tread_top(last) - 0.12, 1.05, tip=0.06)                # Endpfosten an der letzten Stuetze, Spitze flacher: bleibt unter 5,75 m
+
+
+def post(part, a, base, height, tip=0.11):
+    """Vierkantpfosten 0,09 mit verjuengter Spitze bei r = 0,93 m und Winkel a; steht mit dem Fuss `base - 0,03` in der Stufe."""
+    ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+    x, z = 0.93 * ca, 0.93 * sa
     rings = []
-    for y, k in ((base - 0.03, 1.0), (base + 1.05, 1.0), (base + 1.10, 0.6), (base + 1.16, 0.25)):   # Vierkant, oben zur Spitze verjuengt
+    for y, k in ((base - 0.03, 1.0), (base + height, 1.0), (base + height + tip / 2, 0.6), (base + height + tip, 0.25)):
         s = 0.045 * k
         rings.append([(x + dx * ca - dz * sa, y, z + dx * sa + dz * ca) for dx, dz in ((-s, -s), (s, -s), (s, s), (-s, s))])
     tube(part, rings, "iron", fit_bottom=True)

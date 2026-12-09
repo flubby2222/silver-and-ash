@@ -109,7 +109,7 @@ internal sealed class DrawnHands
         var files = WeaponPose.MeleeModel(hands.Melee) ?? throw new ArgumentException($"{hands.Melee} has no model.", nameof(hands));
         var t = WeaponPose.SwingCurve(hands.Swing);
         var tremble = hands.Tremble;
-        var pose = WeaponPose.Blade(t, hands.WindUp, tremble);
+        var pose = WeaponPose.MeleeGrip(hands.Melee, t, hands.WindUp, tremble);
         var grip = pose * models;
         var bend = WeaponPose.MeleeBend(hands.Melee, t, hands.WindUp);
         float weapon;
@@ -143,7 +143,7 @@ internal sealed class DrawnHands
         }
 
         var sleeve = Load(files.Hand, WeaponPose.HandParts);
-        return new(weapon, Sleeve(sleeve, grip, WeaponPose.BladeForearm(t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+        return new(weapon, Sleeve(sleeve, WeaponPose.MeleeSleeve(hands.Melee, t, hands.WindUp, tremble) * models, WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
     }
 
     // A sleeve on the grip: the cuff rigidly, the forearm turned around its pivot towards the shoulder.

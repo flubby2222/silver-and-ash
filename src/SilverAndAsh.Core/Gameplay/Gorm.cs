@@ -122,11 +122,14 @@ public sealed class Gorm : IEnemy
     /// <summary>
     /// Creates Gorm at <paramref name="position"/> (centre of his feet), looking along <paramref name="facing"/>.
     /// Stones fall only on the cells of <paramref name="arena"/> (his boss room) - without one, on any open cell.
+    /// <paramref name="random"/> is the world's random generator (online co-op rule 3): where his stones fall and which
+    /// of his attacks he picks. It must be given (issue #484): Gorm never makes up chance of his own.
     /// </summary>
     public Gorm(
-        int id, Vector3 position, Vector3? facing = null, Balance? balance = null, Random? random = null,
+        int id, Vector3 position, Random random, Vector3? facing = null, Balance? balance = null,
         IReadOnlySet<(int X, int Z)>? arena = null)
     {
+        ArgumentNullException.ThrowIfNull(random);
         Id = id;
         Position = position;
         Facing = facing ?? Vector3.UnitZ;
@@ -141,7 +144,7 @@ public sealed class Gorm : IEnemy
         _lockTicks = SimulationClock.SecondsToTicks(_gorm.HookLockTime);
         _chaseThrowTicks = SimulationClock.SecondsToTicks(_gorm.ChaseThrowTime);
         _chaseWarnTicks = Math.Min(_chaseThrowTicks, SimulationClock.SecondsToTicks(_gorm.ChaseWarnTime));
-        _random = random ?? new Random(id);
+        _random = random;
         _arena = arena;
         Health = _gorm.MaxHealth;
     }
@@ -168,6 +171,8 @@ public sealed class Gorm : IEnemy
     bool IEnemy.IsHidden => false;
 
     bool IEnemy.IsOut => true;
+
+    bool IEnemy.ComesOutThisTick => false;
 
     // He never hides (the boss room stays as it was, issue #424): he stands there from the start.
     void IEnemy.HideAt(Level level, Vector3 floor)

@@ -125,6 +125,11 @@
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.ps1\"",
             "timeout": 600,
             "statusMessage": "Release-Build und Tests"
+          },
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/rueckfrage-check.ps1\"",
+            "timeout": 30
           }
         ]
       }

@@ -168,7 +168,7 @@ public class ThrowingKnivesObstaclesTests
     // ---- How many stay stuck --------------------------------------------------------------------------------------
 
     private static (ThrownKnives Knives, Level Level, Player Thrower) Wall() =>
-        (new ThrownKnives(), LevelParser.Parse("P\n.\n#"), new Player(LevelParser.Parse("P\n.\n#")));
+        (new ThrownKnives(), LevelParser.Parse("P\n.\n#"), new Player(LevelParser.Parse("P\n.\n#"), new Random(0)));
 
     /// <summary>Throws <paramref name="count"/> knives one after the other at the wall of the corridor; each flies until it sticks.</summary>
     private static List<int> StickInTheWall(ThrownKnives knives, Level level, Player thrower, int count)

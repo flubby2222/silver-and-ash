@@ -72,6 +72,12 @@ public sealed record LevelDoor(int X, int Z, int RoomA, int RoomB, RoomSide Side
     /// <summary>All cells of the door: (<see cref="X"/>, <see cref="Z"/>) first, then <see cref="MoreCells"/>.</summary>
     public IReadOnlyList<(int X, int Z)> Cells => [(X, Z), .. MoreCells];
 
+    /// <summary>True if this door is one of the doors of room <paramref name="room"/> (on either side, issue #484).</summary>
+    public bool Joins(int room) => RoomA == room || RoomB == room;
+
+    /// <summary>The room on the other side of this door, seen from room <paramref name="room"/> - or -1 if the door is not one of its doors.</summary>
+    public int Beyond(int room) => RoomA == room ? RoomB : RoomB == room ? RoomA : -1;
+
     /// <summary>
     /// Equal if every property is equal - <see cref="MoreCells"/> by its cells, not by the list they sit in (issue #583),
     /// so two generations with the same seed give equal doors. A new property belongs in here and in

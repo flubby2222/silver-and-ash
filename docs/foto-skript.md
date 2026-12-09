@@ -81,6 +81,8 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 | `weapon-pictures-hud`, `weapon-pictures-hud-melee`, `weapon-pictures-hud-long`, `weapon-pictures-inventory` | die Waffen-Bilder als drehende Modelle (Issue #838), nach 40 Ticks, jedes Feld in seinem eigenen Winkel: das HUD mit Silberklinge, Pistole, Pflockarmbrust und Wurfmessern; das HUD mit Jägeraxt, Pistole, Gewehr und Donnerbüchse als Modell; das HUD mit Silberklinge, Pistole, Gewehr und Donnerbüchse (Issue #892); die Ausrüstungsseite (G) mit einer Kachel je Waffe |
 | `hud-reload` | die Pistole im Startraum leergeschossen: „Reload [R]“ unter dem Fadenkreuz (Issue #259) |
 | `hud-texts` | alle Schriftzüge zugleich, jeder in seiner Zeile: „Reload [R]“ und „[F] Take Rifle (Forged)“ unter dem Fadenkreuz, „[X] Choose boon“ und die Weihezeit unten links (Issue #340) |
+| `hud-calm-life-235` | wie `hud-calm`, aber mit 235 höchsten HP statt 100: der Lebensbalken ist länger, die Teilstriche stehen weiter bei jeweils 25 HP (Issue #972) |
+| `hud-boss-life-235` | das HUD im Bosskampf mit 235 höchsten HP, dem Höchstwert eines Durchlaufs: der längste Lebensbalken neben Gorms Balken (Issue #973) |
 | `hud-skillpoints` | das HUD mit dem ersten Skillpunkt: Platzhalter-Text „1 skill point“ rechts neben dem Erfahrungsbalken, alle Boons gewählt (Issue #502) |
 | `inventory` | die Menüseite „Equipment“ (G) mit voller Tasche, oben die beiden Reiter (Issue #348) |
 | `map` | die Menüseite „Map“ (Tab) früh im Durchlauf: links Werte und fünf gewählte Boons, rechts die Karte (Issues #347, #348) |
@@ -226,6 +228,8 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `rifle-reload-to-pistol` | Büchse gewählt (2) und geschossen, Nachladen (R), nach der Hälfte die Pistole (1): sie darf die Nachladehaltung nicht zeigen |
 | `rifle-rest-walk` | Gewehr gewählt und in Ruhe gehalten, 60 Ticks vorwärts gehen und dabei eine Vierteldrehung nach rechts: Wippen und Nachziehen der langen Waffe (#859) |
 | `blunderbuss-rest-walk` | dasselbe mit der Donnerbüchse (#859) |
+| `rest-world`, `rest-blade-pistol`, `rest-club`, `rest-axe`, `rest-whip`, `rest-rifle`, `rest-blunderbuss`, `rest-crossbow`, `rest-knives` | Messbilder für die Waffenhaltung (Issue #1067): dieselbe leere Halle nach 30 Ticks, `rest-world` ohne Hände und Waffen, die übrigen mit je einer Waffe in Ruhe (Nahkampf links, Fernkampf rechts; `rest-blade-pistol` mit den Standardwaffen). `python tools/waffenhaltung_pruefen.py --ordner <Ordner mit den 13 Fotos>` misst daran die Regeln aus der Art-Bible. Gemessen werden nur die Bilder ohne `-screen` (854 × 480, ohne HUD); der Check weist andere Größen mit Exit-Code 2 ab. Die 13 Fotos (neun Messbilder, vier Referenzbilder) liegen flach in einem Ordner (`<szene>.png`), nicht je Szene in einem Unterordner |
+| `rest-sleeve-blade`, `rest-sleeve-club`, `rest-sleeve-axe`, `rest-sleeve-whip` | Referenzbilder zu den Messbildern (Issue #1077): dieselbe Halle, Hand und Lage wie `rest-blade-pistol`, `rest-club`, `rest-axe`, `rest-whip`, aber ohne die Nahkampfwaffe (nur Ärmel und Pistole; `PhotoSetup.HidesMeleeWeapon`). Der Check schneidet damit jede Nahkampfwaffe aus dem Bild, ohne das Foto einer anderen Waffe zu brauchen. Gehören mit in den Ordner (zusammen 13 Fotos) |
 | `rifle-reload` | Gewehr geschossen und nachgeladen (R), vom Schlüssel bis zum vollen Magazin: Mündung senken, Kammer auf, vier Patronen, Kammer zu, spannen (#926) |
 | `blunderbuss-reload` | dasselbe mit der Donnerbüchse: Mündung heben, Ladestock mit zwei Stößen, Hahn spannen (#926) |
 | `rifle-shot` | ein Schuss mit dem Gewehr: Rückstoß (12 Ticks), Mündungsblitz, Rauch und Licht, dann wieder in Ruhe (#878) |
@@ -266,6 +270,8 @@ Optional als vierter Wert eine andere Schrittweite (`FrameEvery`, Standard 2 Tic
 ## Modell-Probe
 
 **Vorher/nachher-Vergleich mit `--photo all`:** Eine neue Szene verschiebt in diesem Lauf den Zeit- und Schimmer-Zustand der Szenen, die nach ihr kommen; einzelne Szenen (Treppen, Schaufenster, Bossraum, Teleporter) sehen dann anders aus, obwohl sich an ihnen nichts geändert hat (beim Issue #851: 19 von 554 Dateien). Zum Belegen „Fotos unverändert“ die abweichenden Szenen einzeln fotografieren (`--photo <szene>`) und die Dateien per Prüfsumme vergleichen; einzeln sind sie Bit für Bit gleich.
+
+**Nur ein Teil des Bildes soll sich ändern:** `python tools/foto_maskenvergleich.py --vorher <a>/rest-axe.png --nachher <b>/rest-axe.png --grund <a>/rest-world.png --maske <a>/rest-sleeve-axe.png --maske <b>/rest-sleeve-axe.png [--bild vergleich.png]` erlaubt Änderungen nur dort, wo ein Maskenbild vom Grundbild abweicht (hier: Ärmel und Pistole ohne Waffe, vorher und nachher), und meldet jedes andere geänderte Pixel (Exit-Code 1; Issue #1097).
 
 `model-probe-4m` und `model-probe-10m` zeigen den Ghul als geladenes Modell (`assets/models/ghoul.glb`, siehe [`modelle.md`](modelle.md)), genau wie im Spiel. Fehlt das Modell, zeigen sie – wie das Spiel – den Platzhalter; die Warnung steht dann im Log.
 

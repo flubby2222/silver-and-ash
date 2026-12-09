@@ -1,0 +1,33 @@
+STAND Runde 2 (d45d1d9e): Grenzen und Handzone wie damals
+DURCHDRINGUNG ruhe ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG ruhe teil=coat_l gegen=leg_hose art=UEBERLAPP bilder_mit_treffer=90 dreiecke_summe=6300 erstes_bild=0 ort=[-0.147, 0.756, 0.09] tiefe_mm=0.0
+DURCHDRINGUNG ruhe teil=coat_l gegen=leg_hose art=INNEN bilder_mit_treffer=90 dreiecke_summe=5490 erstes_bild=0 ort=[-0.146, 0.773, 0.083] tiefe_mm=15.2
+DURCHDRINGUNG ruhe teil=coat_l gegen=leg_hose art=ABSTAND bilder_mit_treffer=90 dreiecke_summe=3330 erstes_bild=0 ort=[-0.158, 0.801, 0.074] tiefe_mm=0.0
+DURCHDRINGUNG ruhe teil=coat_l gegen=boot_l art=UEBERLAPP bilder_mit_treffer=90 dreiecke_summe=2340 erstes_bild=0 ort=[-0.135, 0.602, 0.135] tiefe_mm=0.0
+DURCHDRINGUNG ruhe teil=coat_l gegen=boot_l art=INNEN bilder_mit_treffer=90 dreiecke_summe=2070 erstes_bild=0 ort=[-0.121, 0.584, 0.137] tiefe_mm=16.0
+DURCHDRINGUNG ruhe teil=coat_l gegen=boot_l art=ABSTAND bilder_mit_treffer=90 dreiecke_summe=990 erstes_bild=0 ort=[-0.135, 0.571, 0.146] tiefe_mm=0.0
+DURCHDRINGUNG ruhe bilder=180 mit_treffer=90 (44.2s) ROT
+DURCHDRINGUNG wind_leicht ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG wind_leicht teil=coat_l gegen=leg_hose art=UEBERLAPP bilder_mit_treffer=120 dreiecke_summe=8400 erstes_bild=0 ort=[-0.147, 0.756, 0.09] tiefe_mm=0.0
+DURCHDRINGUNG wind_leicht teil=coat_l gegen=leg_hose art=INNEN bilder_mit_treffer=120 dreiecke_summe=7320 erstes_bild=0 ort=[-0.146, 0.773, 0.083] tiefe_mm=15.2
+DURCHDRINGUNG wind_leicht teil=coat_l gegen=leg_hose art=ABSTAND bilder_mit_treffer=120 dreiecke_summe=4440 erstes_bild=0 ort=[-0.158, 0.801, 0.074] tiefe_mm=0.0
+DURCHDRINGUNG wind_leicht teil=coat_l gegen=boot_l art=UEBERLAPP bilder_mit_treffer=120 dreiecke_summe=3120 erstes_bild=0 ort=[-0.135, 0.602, 0.135] tiefe_mm=0.0
+DURCHDRINGUNG wind_leicht teil=coat_l gegen=boot_l art=INNEN bilder_mit_treffer=120 dreiecke_summe=2760 erstes_bild=0 ort=[-0.121, 0.584, 0.137] tiefe_mm=16.0
+DURCHDRINGUNG wind_leicht teil=coat_l gegen=boot_l art=ABSTAND bilder_mit_treffer=120 dreiecke_summe=1320 erstes_bild=0 ort=[-0.135, 0.571, 0.146] tiefe_mm=0.0
+DURCHDRINGUNG wind_leicht bilder=240 mit_treffer=120 (58.8s) ROT
+DURCHDRINGUNG wind_mittel ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG wind_mittel teil=coat_l gegen=leg_hose art=UEBERLAPP bilder_mit_treffer=120 dreiecke_summe=8400 erstes_bild=0 ort=[-0.147, 0.756, 0.09] tiefe_mm=0.0
+DURCHDRINGUNG wind_mittel teil=coat_l gegen=leg_hose art=INNEN bilder_mit_treffer=120 dreiecke_summe=7320 erstes_bild=0 ort=[-0.146, 0.773, 0.083] tiefe_mm=15.2
+DURCHDRINGUNG wind_mittel teil=coat_l gegen=leg_hose art=ABSTAND bilder_mit_treffer=120 dreiecke_summe=4440 erstes_bild=0 ort=[-0.158, 0.801, 0.074] tiefe_mm=0.0
+DURCHDRINGUNG wind_mittel teil=coat_l gegen=boot_l art=UEBERLAPP bilder_mit_treffer=120 dreiecke_summe=3120 erstes_bild=0 ort=[-0.135, 0.602, 0.135] tiefe_mm=0.0
+DURCHDRINGUNG wind_mittel teil=coat_l gegen=boot_l art=INNEN bilder_mit_treffer=120 dreiecke_summe=2760 erstes_bild=0 ort=[-0.121, 0.584, 0.137] tiefe_mm=16.0
+DURCHDRINGUNG wind_mittel teil=coat_l gegen=boot_l art=ABSTAND bilder_mit_treffer=120 dreiecke_summe=1320 erstes_bild=0 ort=[-0.135, 0.571, 0.146] tiefe_mm=0.0
+DURCHDRINGUNG wind_mittel bilder=240 mit_treffer=120 (57.4s) ROT
+DURCHDRINGUNG wind_stark ruhe-ausnahme (Modellbestand, nicht gezaehlt): {'coat_l': 391, 'coat_r': 363}
+DURCHDRINGUNG wind_stark teil=coat_l gegen=leg_hose art=UEBERLAPP bilder_mit_treffer=120 dreiecke_summe=8400 erstes_bild=0 ort=[-0.147, 0.756, 0.09] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=leg_hose art=INNEN bilder_mit_treffer=120 dreiecke_summe=7320 erstes_bild=0 ort=[-0.146, 0.773, 0.083] tiefe_mm=15.2
+DURCHDRINGUNG wind_stark teil=coat_l gegen=leg_hose art=ABSTAND bilder_mit_treffer=120 dreiecke_summe=4440 erstes_bild=0 ort=[-0.158, 0.801, 0.074] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=boot_l art=UEBERLAPP bilder_mit_treffer=120 dreiecke_summe=3120 erstes_bild=0 ort=[-0.135, 0.602, 0.135] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=boot_l art=INNEN bilder_mit_treffer=120 dreiecke_summe=2760 erstes_bild=0 ort=[-0.121, 0.584, 0.137] tiefe_mm=16.0
+DURCHDRINGUNG wind_stark teil=coat_l gegen=boot_l art=ABSTAND bilder_mit_treffer=120 dreiecke_summe=1320 erstes_bild=0 ort=[-0.135, 0.571, 0.146] tiefe_mm=0.0
+DURCHDRINGUNG wind_stark bilder=240 mit_treffer=120 (58.4s) ROT

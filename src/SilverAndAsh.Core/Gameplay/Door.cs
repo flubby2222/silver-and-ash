@@ -199,6 +199,18 @@ public sealed class Door : IInteractable
     internal void Break() => IsOpen = true;
 
     /// <summary>
+    /// True while a cracked wall is damaged enough to crumble but still stands (issue #985): its arena is still fighting,
+    /// so it is wall in every way - blocking, drawn whole - until the room is cleared and it falls (<see cref="Break"/>).
+    /// </summary>
+    public bool IsCrumbling => CrumbledBy is not null && !IsOpen;
+
+    /// <summary>The player whose blow made the wall crumble (issue #985); null until then. It falls in their name.</summary>
+    internal int? CrumbledBy { get; private set; }
+
+    /// <summary>A cracked wall takes the blow of player <paramref name="playerId"/> but stays standing (see <see cref="IsCrumbling"/>).</summary>
+    internal void Crumble(int playerId) => CrumbledBy = playerId;
+
+    /// <summary>
     /// One tick of swinging open (nothing while closed or once fully open) and of the grate's motion (nothing once it
     /// is down or up). True if <see cref="Blocks"/> changed with it - a rising grate crossed <see cref="GratesBalance.BlockHeight"/>.
     /// </summary>
@@ -232,7 +244,7 @@ public sealed class Door : IInteractable
 
         if (!HasGrate)
         {
-            _barred = Kind != DoorKind.Cracked || IsOpen;
+            _barred = Kind != DoorKind.Cracked;
             return false;
         }
 

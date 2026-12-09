@@ -22,7 +22,7 @@ public class SkillPointTests
     [Fact]
     public void A_new_player_has_no_skill_points()
     {
-        Assert.Equal(0, new Player(LevelParser.Parse("P")).SkillPoints);
+        Assert.Equal(0, new Player(LevelParser.Parse("P"), new Random(0)).SkillPoints);
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class SkillPointTests
     [Fact]
     public void The_levels_before_the_step_bring_no_point()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var events = new List<GameEvent>();
 
         while (player.Level < Step - 1)
@@ -75,7 +75,7 @@ public class SkillPointTests
     public void A_kill_worth_several_steps_reports_every_point_right_after_its_level_up()
     {
         // One ghoul worth exactly the experience of two steps of levels, counted on a probe with the standard curve.
-        var probe = new Player(LevelParser.Parse("P"));
+        var probe = new Player(LevelParser.Parse("P"), new Random(0));
         var needed = 0;
         while (probe.Level < 2 * Step)
         {
@@ -108,7 +108,7 @@ public class SkillPointTests
     [Fact]
     public void The_step_comes_from_the_balance()
     {
-        var player = new Player(LevelParser.Parse("P"), balance: Balance.Default with
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Balance.Default with
         {
             Skills = new SkillsBalance { LevelsPerPoint = Step + 1 },
         });
@@ -126,7 +126,7 @@ public class SkillPointTests
     public void A_step_of_zero_set_in_code_brings_no_points_and_no_crash()
     {
         // The balancing file refuses 0, but code could still set it.
-        var player = new Player(LevelParser.Parse("P"), balance: Balance.Default with
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Balance.Default with
         {
             Skills = new SkillsBalance { LevelsPerPoint = 0 },
         });
@@ -140,7 +140,7 @@ public class SkillPointTests
     [Fact]
     public void The_dead_gain_no_skill_points()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var needed = ExperienceForLevel(Step);
         player.TakeDamage(player.MaxHealth, []);
         var events = new List<GameEvent>();
@@ -169,8 +169,8 @@ public class SkillPointTests
     {
         // Online co-op kept open (decision record 0003): the points belong to one player, the event names him.
         var level = LevelParser.Parse("P");
-        var first = new Player(level);
-        var second = new Player(level);
+        var first = new Player(level, new Random(0));
+        var second = new Player(level, new Random(0));
         var events = new List<GameEvent>();
 
         first.AddExperience(ExperienceForLevel(Step), events);
@@ -182,7 +182,7 @@ public class SkillPointTests
     /// <summary>The experience a fresh player with the standard curve needs to reach <paramref name="level"/>.</summary>
     private static int ExperienceForLevel(int level)
     {
-        var probe = new Player(LevelParser.Parse("P"));
+        var probe = new Player(LevelParser.Parse("P"), new Random(0));
         var needed = 0;
         while (probe.Level < level)
         {

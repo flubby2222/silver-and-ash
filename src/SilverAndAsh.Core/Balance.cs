@@ -154,6 +154,9 @@ public sealed record Balance
     /// <summary>The ghoul: a crawling enemy.</summary>
     public GhoulBalance Ghoul { get; init; } = new();
 
+    /// <summary>The crypt warden: a slow, heavy enemy with a wide blow (issue #335).</summary>
+    public CryptWardenBalance CryptWarden { get; init; } = new();
+
     /// <summary>Gorm, the Chained: the troll, boss of level 0 (decision record 0007).</summary>
     public GormBalance Gorm { get; init; } = new();
 
@@ -401,6 +404,9 @@ public sealed record ExperienceBalance
     /// <summary>Experience for killing a bat.</summary>
     public int Bat { get; init; } = 20;
 
+    /// <summary>Experience for killing a crypt warden.</summary>
+    public int CryptWarden { get; init; } = 60;
+
     /// <summary>
     /// What each level costs (issue #503, curve B of the skills draft): every level the same, from a threshold on more.
     /// Each entry holds from its <see cref="LevelCost.FromLevel"/> until the next one - 270 from level 0 to 10, 540 from
@@ -429,10 +435,10 @@ public sealed record ExperienceBalance
 
     /// <summary>Equal when all values and every threshold are equal (a list on its own would compare as the same list).</summary>
     public bool Equals(ExperienceBalance? other) =>
-        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && LevelCosts.SequenceEqual(other.LevelCosts);
+        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden && LevelCosts.SequenceEqual(other.LevelCosts);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, LevelCosts.Count);
+    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, LevelCosts.Count);
 }
 
 /// <summary>One threshold of the level costs: from <paramref name="FromLevel"/> on, every level costs <paramref name="Cost"/> experience.</summary>
@@ -474,6 +480,9 @@ public sealed record DropsBalance
 
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
+
+    /// <summary>Chance that a killed crypt warden drops something (only ever a consumable - no silver, no key): 0 = never, 1 = always.</summary>
+    public float CryptWardenChance { get; init; } = 0.5f;
 
     /// <summary>Of all drops, this share is consecrated ammunition (0.3 = 30 %); the rest are blood vials.</summary>
     public float ConsecratedAmmoShare { get; init; } = 0.3f;
@@ -592,6 +601,15 @@ public sealed record LootBalance
 
     /// <summary>Chance that a draw is an item rather than a weapon: 0 = always a weapon, 1 = always an item.</summary>
     public float ItemShare { get; init; } = 0.7f;
+
+    /// <summary>
+    /// Fewest pieces of equipment a level holds, chests and Gorm together (issue #974). Which chests hold equipment is
+    /// planned when the run starts; chests that roll none are filled up to this - as far as there are chests.
+    /// </summary>
+    public int PiecesPerLevelMin { get; init; } = 2;
+
+    /// <summary>Most pieces of equipment a level holds, chests and Gorm together (issue #974); more rolled are left out.</summary>
+    public int PiecesPerLevelMax { get; init; } = 4;
 }
 
 /// <summary>Chests (decision record 0006). Each tier has its own values - see <see cref="ChestTierBalance"/>.</summary>
@@ -743,6 +761,15 @@ public sealed record DifficultyBalance
 
     /// <summary>What a bat costs.</summary>
     public int BatCost { get; init; } = 3;
+
+    /// <summary>What a crypt warden costs.</summary>
+    public int CryptWardenCost { get; init; } = 8;
+
+    /// <summary>
+    /// Crypt wardens appear only in the combat rooms at most this many steps of distance short of the boss room (0 = in
+    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one.
+    /// </summary>
+    public int CryptWardenRoomsBeforeBoss { get; init; } = 2;
 
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
@@ -1330,6 +1357,49 @@ public sealed record GhoulBalance
 
     /// <summary>Seconds of rest after a blow.</summary>
     public float RecoverTime { get; init; } = 0.6f;
+
+    /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
+    public float RepathTime { get; init; } = 0.5f;
+}
+
+/// <summary>Balancing values of the crypt warden (issue #335): slow, nearly proof against blows from the front, one wide blow.</summary>
+public sealed record CryptWardenBalance
+{
+    /// <summary>Health.</summary>
+    public int MaxHealth { get; init; } = 300;
+
+    /// <summary>Seconds the dead body lies on the ground before it disappears.</summary>
+    public float CorpseTime { get; init; } = 2.5f;
+
+    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
+    public float SightRange { get; init; } = 14f;
+
+    /// <summary>Walking speed in m/s - slower than the ghoul's crawl: it advances, nothing more.</summary>
+    public float Speed { get; init; } = 1.6f;
+
+    /// <summary>It starts its blow when a player is this close (centre to centre, flat), in metres.</summary>
+    public float AttackReach { get; init; } = 3f;
+
+    /// <summary>The blow hits a player up to this far away (centre to centre, flat), in metres - a wide sweep with the pole.</summary>
+    public float HitReach { get; init; } = 3.4f;
+
+    /// <summary>The blow hits a player at most this many degrees to the side of where it faced when it started drawing back: a wide arc.</summary>
+    public float SwingHalfAngle { get; init; } = 100f;
+
+    /// <summary>Seconds of drawing back before the blow - always this long, the time to get out of reach or to go round it.</summary>
+    public float WindUpTime { get; init; } = 1f;
+
+    /// <summary>Damage of the blow.</summary>
+    public int SwingDamage { get; init; } = 40;
+
+    /// <summary>Seconds of rest after the blow - the moment to strike back.</summary>
+    public float RecoverTime { get; init; } = 1.4f;
+
+    /// <summary>"In front" is at most this many degrees to the side of the direction it looks in.</summary>
+    public float FrontHalfAngle { get; init; } = 60f;
+
+    /// <summary>What a hit from the front still does (0.1 = a tenth of the damage, at least 1 point); from the side and from behind it does all.</summary>
+    public float FrontDamageFactor { get; init; } = 0.1f;
 
     /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
     public float RepathTime { get; init; } = 0.5f;

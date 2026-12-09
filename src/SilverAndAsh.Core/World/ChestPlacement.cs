@@ -17,10 +17,8 @@ public static class ChestPlacement
         ArgumentNullException.ThrowIfNull(chests);
 
         // Own random numbers (from the seed): chests never shift the enemies' places, and enemies never the chests.
-        var random = new Random(unchecked((generated.Seed * 31) + 0xC4E57));
+        var random = SeedStreams.Start(SeedStream.Chests, generated.Seed);
         var combat = generated.Rooms.Where(room => room.Kind == RoomKind.Combat).ToList();
-        var nearest = combat.Count > 0 ? combat.Min(room => room.DistanceFromStart) : 0;
-        var farthest = combat.Count > 0 ? combat.Max(room => room.DistanceFromStart) : 0;
 
         var plans = new List<ChestPlan>();
         foreach (var room in combat)
@@ -34,7 +32,7 @@ public static class ChestPlacement
             }
 
             var (x, z) = places[random.Next(places.Count)];
-            var far = farthest == nearest ? 0f : (room.DistanceFromStart - nearest) / (float)(farthest - nearest);
+            var far = PlacementMath.FarShare(room, generated.Rooms);
             var tier = PickTier(chests, values => values.CombatShareNear + ((values.CombatShareFar - values.CombatShareNear) * far), random);
             plans.Add(Roll(chests, tier, x, z, room, risesWhenCleared: true, random));
         }
@@ -43,8 +41,8 @@ public static class ChestPlacement
         // rooms' chests, so these stay as they were.
         foreach (var room in generated.Rooms.Where(room => room.Kind == RoomKind.Treasure))
         {
-            var locked = generated.Doors.Any(door => (door.RoomA == room.Index || door.RoomB == room.Index) && door.Kind == DoorKind.Locked);
-            var places = Shuffled(room.ChestSlots ?? [], random);
+            var locked = generated.Doors.Any(door => door.Joins(room.Index) && door.Kind == DoorKind.Locked);
+            var places = PlacementMath.Shuffled(room.ChestSlots ?? [], random);
             var count = Math.Min(random.Next(chests.TreasureChestsMin, chests.TreasureChestsMax + 1), places.Count);
             foreach (var (x, z) in places.Take(count))
             {
@@ -90,19 +88,6 @@ public static class ChestPlacement
         // In half cells, so the middle of a room with an even depth lies between two rows: 2 * (middle - centre of the cell).
         var towardsMiddle = (2 * room.Z) + room.Depth - ((2 * z) + 1);
         return towardsMiddle >= 0 ? ChestFront.PlusZ : ChestFront.MinusZ;
-    }
-
-    /// <summary>The places in random order (Fisher-Yates).</summary>
-    private static List<(int X, int Z)> Shuffled(IReadOnlyList<(int X, int Z)> places, Random random)
-    {
-        var shuffled = places.ToList();
-        for (var i = shuffled.Count - 1; i > 0; i--)
-        {
-            var j = random.Next(i + 1);
-            (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
-        }
-
-        return shuffled;
     }
 
     /// <summary>

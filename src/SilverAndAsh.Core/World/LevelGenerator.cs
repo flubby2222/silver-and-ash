@@ -57,7 +57,7 @@ public static class LevelGenerator
 
         // The antechamber is built in: its eight ways to lie, always in the same order.
         catalog[RoomKind.Antechamber] = Variant.AllOf(Antechamber.Template).ToList();
-        var random = new Random(seed);
+        var random = SeedStreams.Start(SeedStream.Level, seed);
 
         for (var attempt = 0; attempt < MaxTries; attempt++)
         {
@@ -746,8 +746,8 @@ public static class LevelGenerator
         }
 
         private List<int> Neighbours(int room) => _doors
-            .Where(door => door.RoomA == room || door.RoomB == room)
-            .Select(door => door.RoomA == room ? door.RoomB : door.RoomA)
+            .Where(door => door.Joins(room))
+            .Select(door => door.Beyond(room))
             .ToList();
 
         // Shortest number of doors from the start room to every room (breadth-first search).
@@ -758,9 +758,9 @@ public static class LevelGenerator
             var open = new Queue<int>([0]);
             while (open.TryDequeue(out var room))
             {
-                foreach (var door in _doors.Where(door => door.RoomA == room || door.RoomB == room))
+                foreach (var door in _doors.Where(door => door.Joins(room)))
                 {
-                    var other = door.RoomA == room ? door.RoomB : door.RoomA;
+                    var other = door.Beyond(room);
                     if (distances[other] == int.MaxValue)
                     {
                         distances[other] = distances[room] + 1;

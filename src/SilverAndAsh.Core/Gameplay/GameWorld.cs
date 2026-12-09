@@ -32,6 +32,7 @@ public sealed partial class GameWorld
     private readonly List<TrainingDummy> _dummies;
     private readonly List<Ghoul> _ghouls;
     private readonly List<Bat> _bats;
+    private readonly List<CryptWarden> _wardens;
     private readonly Gorm? _gorm;
     private bool _gormLootDropped;
     private Stairs? _stairs;
@@ -57,12 +58,21 @@ public sealed partial class GameWorld
     private readonly List<RoomState> _rooms;
     private readonly Dictionary<(int X, int Z), RoomState> _roomOfCell;
     private readonly HashSet<int> _asleep;
+
+    // Enemies that already gave way once while coming out (issue #987): a second time they come out where they are.
+    private readonly HashSet<int> _gaveWay = [];
     private readonly IReadOnlyList<ChestPlan> _chestPlan;
     private readonly List<(int X, int Z)> _safeCells;
     private Level? _enemyPaths;
     private List<(int X, int Z)> _enemyPathWalls = [];
     private Level _enemyLevel;
     private readonly List<Chest> _chests;
+
+    // Issue #974: the loot plan of the run - which chests hold equipment, which combat rooms leave a key for sure -
+    // and whether a weapon has dropped yet (Gorm gives one if not).
+    private readonly IReadOnlySet<int> _chestsWithEquipment;
+    private readonly IReadOnlyDictionary<int, int> _guaranteedKeys;
+    private bool _weaponDropped;
     private readonly IReadOnlyList<TeleporterPlan> _teleporterPlan;
     private readonly List<Teleporter> _teleporters;
     private bool _lossReported;
@@ -102,12 +112,12 @@ public sealed partial class GameWorld
         _victoryTicks = SimulationClock.SecondsToTicks(Balance.VictoryDelay);
         DamageRules = DamageRules.Standard(Balance);
 
-        // Online co-op rule 3: all chance comes from the seed. Loot (silver) has a generator of its own, so the
-        // amounts never shift what the fights roll - and the fights never shift the loot.
-        _random = new Random(seed);
-        _lootRandom = new Random(unchecked((seed * 397) ^ 0x5117E2));
-        _shotRandom = new Random(unchecked((seed * 7919) ^ 0x5407));
-        _wellRandom = new Random(unchecked((seed * 2861) ^ 0x51B1_05));
+        // Online co-op rule 3: all chance comes from the seed, each part with a stream of its own (SeedStreams, issue
+        // #484). Loot (silver) never shifts what the fights roll - and the fights never shift the loot.
+        _random = SeedStreams.Start(SeedStream.World, seed);
+        _lootRandom = SeedStreams.Start(SeedStream.Silver, seed);
+        _shotRandom = SeedStreams.Start(SeedStream.Shots, seed);
+        _wellRandom = SeedStreams.Start(SeedStream.WellGifts, seed);
 
         // The figures at their start cells (bats and Gorm draw from _random here - before the player does).
         _roomPlan = rooms ?? [];
@@ -115,13 +125,14 @@ public sealed partial class GameWorld
         _dummies = cast.Dummies;
         _ghouls = cast.Ghouls;
         _bats = cast.Bats;
+        _wardens = cast.Wardens;
         _gorm = cast.Gorm;
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
         Well = well is null ? null : new WellOfSirius(well, level, Balance.Well);
         Player = new Player(
-            Level, () => Targets.Where(target => target.IsHittable).Select(target => target.Body).Concat(WellBodies), Balance, _random,
+            Level, _random, () => Targets.Where(target => target.IsHittable).Select(target => target.Body).Concat(WellBodies), Balance,
             () => StandingChests.Select(chest => chest.Body), () => PlayersCannotDie);
 
         // The equipment still to be found, shared by all players. What they start with is not in it (no doubles).
@@ -134,6 +145,10 @@ public sealed partial class GameWorld
 
         _chestPlan = chests ?? [];
         _chests = _chestPlan.Select((plan, index) => new Chest(index, plan, level)).ToList();
+
+        // Issue #974: planned once for the run, each with a generator of its own, so no other roll moves.
+        _chestsWithEquipment = LootPlan.ChestsWithEquipment(seed, _chestPlan, _roomPlan, _gorm is not null, Balance);
+        _guaranteedKeys = LootPlan.GuaranteedKeys(seed, _chestPlan, _roomPlan, _doorPlan);
 
         _teleporterPlan = teleporters ?? [];
         _teleporters = _teleporterPlan.Select((plan, index) => new Teleporter(index, plan, level)).ToList();
@@ -166,18 +181,87 @@ public sealed partial class GameWorld
     // to every player and keeps clear of every door (DoorClearance, issue #490: straight in difficulty.doorDistance,
     // beside the door difficulty.sideDoorDistance) - or, if there is none, on the free cell farthest from all players
     // (clear of the doors if possible). No chance involved: the same places give the same cells.
-    private void KeepAwayFromPlayers(RoomState room, IReadOnlyList<IEnemy> wave)
+    private void KeepAwayFromPlayers(RoomState room, IReadOnlyList<IEnemy> wave) => MoveAwayFromPlayers(room, wave, requireDistance: false, reach: 0f);
+
+    // Issue #987: the check above holds only for the tick the room seals - a player who then runs toward an enemy that is
+    // still coming out (0.8 s) stood right in front of it when it came out. Two steps, every tick, for every player
+    // (online co-op), without chance:
+    // - GiveWayOnce: a prediction, for the look - the enemy sinks back early and comes out far away.
+    // - ComeOutClear: the guarantee - it looks where the players really are in the tick it comes out, so no way of
+    //   moving (walking, jumping, dash, dodge, items, whatever comes later) can be left out of a formula.
+    private void KeepEmergingAwayFromPlayers()
     {
+        foreach (var room in _rooms.Where(room => room.IsSealed && !room.IsCleared))
+        {
+            GiveWayOnce(room);
+            ComeOutClear(room);
+        }
+    }
+
+    // An enemy that is coming out and has a player nearer than difficulty.playerDistance sinks back where it is and comes
+    // out anew on the nearest free cell that keeps the distance to every player (and clear of the doors), preferably one
+    // a walking player does not reach before it is out (playerDistance plus top speed times emerge time plus one dash
+    // distance). That is only a guess at how fast players are - a faster one is caught by ComeOutClear. It gives way only
+    // once: a player who runs after it must not keep it down (it is not hittable while it comes out, and the next wave
+    // waits for it). Where the room has no such cell it stays.
+    private void GiveWayOnce(RoomState room)
+    {
+        var coming = room.Enemies.Where(enemy => !enemy.IsDead && !enemy.IsHidden && !enemy.IsOut && !_gaveWay.Contains(enemy.Id)).ToList();
+        if (coming.Count == 0)
+        {
+            return;
+        }
+
+        var emergeTicks = SimulationClock.SecondsToTicks(Balance.Difficulty.EmergeTime);
+        var reach = (Balance.Player.MaxSpeed * Balance.Difficulty.EmergeTime) + Balance.Player.DashDistance;
+        foreach (var enemy in MoveAwayFromPlayers(room, coming, requireDistance: true, reach))
+        {
+            _gaveWay.Add(enemy.Id);
+            enemy.Emerge(emergeTicks);
+        }
+    }
+
+    // The last look, in the tick an enemy comes out (after the players moved): is a player nearer than
+    // difficulty.playerDistance, it comes out in this same tick on the nearest free cell that keeps the distance to every
+    // player and clear of the doors - no waiting, so it is still out by the fixed tick, and no guess at how far players
+    // get. Where the room has no such cell it comes out where it is (the room must clear).
+    private void ComeOutClear(RoomState room)
+    {
+        var last = room.Enemies.Where(enemy => !enemy.IsDead && enemy.ComesOutThisTick).ToList();
+        if (last.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var enemy in MoveAwayFromPlayers(room, last, requireDistance: true, reach: 0f))
+        {
+            enemy.Emerge(1);
+        }
+    }
+
+    // Moves the enemies of `wave` that are nearer than difficulty.playerDistance to a player; returns those it moved.
+    // With requireDistance an enemy only moves if a cell keeps the distance (and the doors): the farthest-cell fallback
+    // is for the tick the room seals only. A cell farther than `reach` from every player is preferred.
+    private List<IEnemy> MoveAwayFromPlayers(RoomState room, IReadOnlyList<IEnemy> wave, bool requireDistance, float reach)
+    {
+        var moved = new List<IEnemy>();
         var difficulty = Balance.Difficulty;
         var players = Players.Select(player => new Vector2(player.Position.X, player.Position.Z)).ToList();
         var doors = room.DoorIds.SelectMany(id => _doors[id].Cells).Select(cell => DoorClearance.Of(cell, room.Cells)).ToList();
 
-        // Metres from the middle of a cell to the nearest player.
-        static float Nearest(List<Vector2> places, (int X, int Z) cell) =>
-            places.Count == 0 ? float.MaxValue : places.Min(place => Vector2.Distance(Middle(cell), place));
+        // Metres from a place to the nearest player, and from the middle of a cell.
+        static float NearestTo(List<Vector2> places, Vector2 point) =>
+            places.Count == 0 ? float.MaxValue : places.Min(place => Vector2.Distance(point, place));
+        static float Nearest(List<Vector2> places, (int X, int Z) cell) => NearestTo(places, Middle(cell));
 
-        // Enemies that stay - all others of the room, and those of the wave that are far enough - keep their cells.
-        var movers = wave.Where(enemy => Nearest(players, CellOf(enemy)) < difficulty.PlayerDistance).ToList();
+        // Enemies that stay - all others of the room, and those of the wave that are far enough - keep their cells. Where
+        // it really stands counts (one pushed out of a doorway is not in the middle of its cell).
+        var movers = wave.Where(enemy => NearestTo(players, new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z)) < difficulty.PlayerDistance).ToList();
+        if (movers.Count == 0)
+        {
+            return moved;
+        }
+
         var taken = room.Enemies.Where(enemy => !enemy.IsDead && !movers.Contains(enemy)).Select(CellOf).ToHashSet();
         var cells = room.Cells.OrderBy(cell => cell.Z).ThenBy(cell => cell.X).ToList();
 
@@ -192,13 +276,22 @@ public sealed partial class GameWorld
 
             var awayFromDoors = free.Where(cell => DoorClearance.Keeps(cell, doors, difficulty)).ToList();
             var allowed = awayFromDoors.Where(cell => Nearest(players, cell) >= difficulty.PlayerDistance).ToList();
+            if (requireDistance && allowed.Count == 0)
+            {
+                continue;
+            }
+
+            var unreachable = allowed.Where(cell => Nearest(players, cell) >= difficulty.PlayerDistance + reach).ToList();
             var choice = allowed.Count > 0
-                ? allowed.MinBy(cell => Vector2.Distance(Middle(cell), Middle(start)))
+                ? (unreachable.Count > 0 ? unreachable : allowed).MinBy(cell => Vector2.Distance(Middle(cell), Middle(start)))
                 : (awayFromDoors.Count > 0 ? awayFromDoors : free).MaxBy(cell => Nearest(players, cell));
             taken.Add(choice);
             // Onto the other cell, still hidden there (a bat in that cell's ceiling).
             enemy.HideAt(Level, Level.CellCenter(choice.X, choice.Z));
+            moved.Add(enemy);
         }
+
+        return moved;
     }
 
     private static readonly Vector2 Half = new(Level.CellSize / 2f, Level.CellSize / 2f);
@@ -248,6 +341,7 @@ public sealed partial class GameWorld
                 // It stands from the start: one tick of rising is all it needs.
                 _stairs = new Stairs(stairs, 0f);
                 _stairs.Tick();
+                UpdateLevel();
             }
 
             Lay(new GroundFinds(value.Loot, value.Consumables, value.Weapons, value.Items));
@@ -530,7 +624,8 @@ public sealed partial class GameWorld
             .Concat(WellBodies)
             .ToList();
 
-    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well) as walls, so they plan
+    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, and the risen
+    // staircase - issue #1001) as walls, so they plan
     // a way round a chest instead of pushing against it. Not the cell a player stands in (on a chest) - the way to
     // them must stay findable. Built anew only when those cells change. It is only a map for planning: it has no
     // enemy starts (a chest may stand where an enemy started), and the player's start and the dummies' cells stay open.
@@ -543,6 +638,7 @@ public sealed partial class GameWorld
         var walls = StandingChests
             .Select(chest => Level.ToGrid(chest.Position.X, chest.Position.Z))
             .Concat(Well is null ? [] : [(Well.Plan.X, Well.Plan.Z)])
+            .Concat(_stairs is null ? [] : [Level.ToGrid(_stairs.Position.X, _stairs.Position.Z)])
             .Where(cell => !open.Contains(cell))
             .ToList();
         if (_enemyPaths is null || !walls.SequenceEqual(_enemyPathWalls))
@@ -580,7 +676,7 @@ public sealed partial class GameWorld
     /// A fresh world for the same level: full health, every enemy back at its start - but with a new seed (taken
     /// from this one), so the bats fly differently than last time. The balancing values stay the same.
     /// </summary>
-    public GameWorld Restarted() => new(_levelWithOpenDoors, new Random(Seed).Next(), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
+    public GameWorld Restarted() => new(_levelWithOpenDoors, SeedStreams.Next(Seed), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
     {
         Surfaces = Surfaces,
     };
@@ -706,26 +802,17 @@ public sealed partial class GameWorld
         var towards = FacingTowards(chest.Position, opener.Position);
         var lid = new Vector3(0f, Chest.Height, 0f);
         const float Out = 0.8f;
-        if (chest.Plan.Silver > 0)
-        {
-            var place = chest.Position + (towards * Out) + lid;
-            var pile = new Loot(_nextLootId++, LootKind.Silver, chest.Plan.Silver, place);
-            _loot.Add(pile);
-            _events.Add(new SilverDropped(pile.Id, pile.Amount, place));
-        }
-
+        Drop(LootKind.Silver, chest.Plan.Silver, chest.Position + (towards * Out) + lid);
         if (chest.Plan.HasBloodVial)
         {
             var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(MathF.PI / 5f));
-            var place = chest.Position + (side * Out) + lid;
-            var vial = new Pickup(_nextPickupId++, ConsumableKind.BloodVial, place);
-            _pickups.Add(vial);
-            _events.Add(new PickupDropped(vial.Id, vial.Kind, place));
+            Drop(ConsumableKind.BloodVial, chest.Position + (side * Out) + lid);
         }
 
-        // Equipment from the loot pool (decision record 0008), at least of the chest's tier. Both the chance and the
-        // draw come from the pool's own generator, so silver, keys and fights roll as before.
-        if (LootPool.Roll(Balance.Chests.Of(chest.Tier).EquipmentChance))
+        // Equipment from the loot pool (decision record 0008), at least of the chest's tier - if the loot plan of the
+        // run gave this chest some (issue #974). The draw comes from the pool's own generator, so silver, keys and
+        // fights roll as before.
+        if (_chestsWithEquipment.Contains(chest.Id))
         {
             var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(-MathF.PI / 5f));
             DropEquipment(LootPool.Draw(chest.Tier.LootTier()), chest.Plan.Silver, chest.Position + (side * Out) + lid);
@@ -740,19 +827,14 @@ public sealed partial class GameWorld
     {
         if (piece is null)
         {
-            if (extraSilver > 0)
-            {
-                var pile = new Loot(_nextLootId++, LootKind.Silver, extraSilver, place);
-                _loot.Add(pile);
-                _events.Add(new SilverDropped(pile.Id, extraSilver, place));
-            }
-
+            Drop(LootKind.Silver, extraSilver, place);
             return;
         }
 
         if (piece.Weapon is { } found)
         {
             WeaponEffects.RollFind(found);
+            _weaponDropped = true;
         }
 
         EquipmentDrop drop = piece.Weapon is { } weapon
@@ -808,9 +890,15 @@ public sealed partial class GameWorld
 
     private static bool IsUnbrokenWall(Door door) => door.Kind == DoorKind.Cracked && !door.IsOpen;
 
-    private Level WithClosedDoors() => _doors.Count == 0
+    private Level WithClosedDoors() => WithStairsBody(_doors.Count == 0
         ? _levelWithStandingColumns
-        : _levelWithStandingColumns.WithCells(_doors.Where(door => door.Blocks).SelectMany(WallCells));
+        : _levelWithStandingColumns.WithCells(_doors.Where(door => door.Blocks).SelectMany(WallCells)));
+
+    /// <summary>
+    /// Issue #1001: once the spiral staircase rises, its body is part of the level everybody plays in - nobody walks,
+    /// sees or shoots through it. Not of <see cref="LevelAsBuilt"/>: the staircase draws itself.
+    /// </summary>
+    private Level WithStairsBody(Level level) => _stairs is null ? level : level.WithStairs([_stairs.Body]);
 
     /// <summary>
     /// Issue #590: once a column has broken under Gorm's blows, it leaves the level everybody plays in - it no longer
@@ -836,8 +924,7 @@ public sealed partial class GameWorld
     // becomes an arena: grates fall at all its doors and the enemies wake up.
     private void EnterRooms(Player player)
     {
-        var cell = Level.ToGrid(player.Position.X, player.Position.Z);
-        if (!_roomOfCell.TryGetValue(cell, out var room))
+        if (RoomAt(player.Position) is not { } room)
         {
             return;
         }
@@ -860,6 +947,7 @@ public sealed partial class GameWorld
         {
             room.Clear();
             _events.Add(new RoomCleared(room.Index));
+            CollapseWallsOf(room);
             MaybeDropKeyIn(room);
             RaiseChestsIn(room);
             RaiseStairsIfBoss(room);
@@ -914,6 +1002,7 @@ public sealed partial class GameWorld
             room.Clear();
             UpdateLevel();
             _events.Add(new RoomCleared(room.Index));
+            CollapseWallsOf(room);
             MaybeDropKeyIn(room);
             RaiseChestsIn(room);
             EndBossFightIn(room);
@@ -984,8 +1073,10 @@ public sealed partial class GameWorld
     }
 
     // The sealed room a player stands in (by the cell under their feet), or null.
-    private RoomState? SealedRoomOf(Player player) =>
-        _roomOfCell.TryGetValue(Level.ToGrid(player.Position.X, player.Position.Z), out var room) && room.IsSealed ? room : null;
+    private RoomState? SealedRoomOf(Player player) => RoomAt(player.Position) is { IsSealed: true } room ? room : null;
+
+    // The room whose floor holds the cell under a position (height does not count), or null in no room (issue #484).
+    private RoomState? RoomAt(Vector3 position) => _roomOfCell.GetValueOrDefault(Level.ToGrid(position.X, position.Z));
 
     // Issue #567, decision of the human: whoever is in the boss room when it seals is in - no way back until the fight
     // is won, also not in the ticks before the hard stop of the slam, while the leaves still swing and the door does
@@ -1088,6 +1179,7 @@ public sealed partial class GameWorld
 
         var (cellX, cellZ) = Stairs.CellIn(room.Cells);
         _stairs = new Stairs(Level.CellCenter(cellX, cellZ), Balance.Gorm.StairsRiseTime);
+        UpdateLevel();
         _events.Add(new StairsRose());
     }
 
@@ -1135,8 +1227,7 @@ public sealed partial class GameWorld
     /// </summary>
     public IEnumerable<Pickup> KnownBloodVials => _pickups.Where(pickup =>
         pickup.Kind == ConsumableKind.BloodVial
-        && _roomOfCell.TryGetValue(Level.ToGrid(pickup.Position.X, pickup.Position.Z), out var room)
-        && room.IsDiscovered);
+        && RoomAt(pickup.Position) is { IsDiscovered: true });
 
     /// <summary>
     /// Unopened chests in rooms already discovered that are there to see - one that still waits under the floor for
@@ -1145,8 +1236,7 @@ public sealed partial class GameWorld
     public IEnumerable<Chest> KnownChests => _chests.Where(chest =>
         !chest.IsOpen
         && chest.RiseFraction > 0f
-        && _roomOfCell.TryGetValue(Level.ToGrid(chest.Position.X, chest.Position.Z), out var room)
-        && room.IsDiscovered);
+        && RoomAt(chest.Position) is { IsDiscovered: true });
 
     /// <summary>Silver and keys lying in the level (taken ones are removed after each tick).</summary>
     public IReadOnlyList<Loot> Loot => _loot;
@@ -1171,14 +1261,20 @@ public sealed partial class GameWorld
         foreach (var ghoul in _ghouls.Where(ghoul => ghoul.IsDead && _dropsRolled.Add(ghoul.Id)))
         {
             MaybeDrop(Balance.Drops.GhoulChance, ghoul.Position);
-            DropSilver(Balance.Silver.GhoulChance, Balance.Silver.GhoulMin, Balance.Silver.GhoulMax, ghoul.Position);
+            MaybeDropSilver(Balance.Silver.GhoulChance, Balance.Silver.GhoulMin, Balance.Silver.GhoulMax, ghoul.Position);
             MaybeDropKey(ghoul.KeyChance, ghoul.Position);
+        }
+
+        // A crypt warden leaves a consumable at most - no silver and no key (issue #335).
+        foreach (var warden in _wardens.Where(warden => warden.IsDead && _dropsRolled.Add(warden.Id)))
+        {
+            MaybeDrop(Balance.Drops.CryptWardenChance, warden.Position);
         }
 
         foreach (var bat in _bats.Where(bat => bat.IsDead && _dropsRolled.Add(bat.Id)))
         {
             MaybeDrop(Balance.Drops.BatChance, bat.Position);
-            DropSilver(Balance.Silver.BatChance, Balance.Silver.BatMin, Balance.Silver.BatMax, bat.Position);
+            MaybeDropSilver(Balance.Silver.BatChance, Balance.Silver.BatMin, Balance.Silver.BatMax, bat.Position);
             MaybeDropKey(Balance.Keys.EnemyChance, bat.Position);
         }
     }
@@ -1196,21 +1292,13 @@ public sealed partial class GameWorld
 
         _gormLootDropped = true;
         var places = BossLootPlacement.Places(Level, BossCells, _gorm.Position, _gorm.Facing, Balance.Gorm.VialDistance);
-        var silver = _lootRandom.Next(Balance.Gorm.SilverMin, Balance.Gorm.SilverMax + 1);
-        if (silver > 0)
-        {
-            var pile = new Loot(_nextLootId++, LootKind.Silver, silver, places.Silver);
-            _loot.Add(pile);
-            _events.Add(new SilverDropped(pile.Id, silver, places.Silver));
-        }
-
-        var vial = new Pickup(_nextPickupId++, ConsumableKind.BloodVial, places.Vial);
-        _pickups.Add(vial);
-        _events.Add(new PickupDropped(vial.Id, vial.Kind, places.Vial));
+        Drop(LootKind.Silver, _lootRandom.Next(Balance.Gorm.SilverMin, Balance.Gorm.SilverMax + 1), places.Silver);
+        Drop(ConsumableKind.BloodVial, places.Vial);
 
         // The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
+        // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item.
         var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
-        DropEquipment(LootPool.Draw(tier, mayRise: false), Balance.Gorm.ExtraSilver, places.Equipment);
+        DropEquipment(LootPool.Draw(tier, mayRise: false, item: _weaponDropped), Balance.Gorm.ExtraSilver, places.Equipment);
     }
 
     /// <summary>Gap between Gorm's piece and the staircase's box; see <see cref="BossLootPlacement.StairsClearance"/>.</summary>
@@ -1226,49 +1314,77 @@ public sealed partial class GameWorld
     /// With <paramref name="chance"/>, drops a pile worth between <paramref name="min"/> and <paramref name="max"/>
     /// (both included) - nothing for 0.
     /// </summary>
-    private void DropSilver(float chance, int min, int max, Vector3 position)
+    private void MaybeDropSilver(float chance, int min, int max, Vector3 position)
     {
         if (_lootRandom.NextDouble() >= chance)
         {
             return;
         }
 
-        var amount = _lootRandom.Next(min, max + 1);
+        Drop(LootKind.Silver, _lootRandom.Next(min, max + 1), position);
+    }
+
+    /// <summary>With <paramref name="chance"/>, drops one key at <paramref name="position"/>; true if it did.</summary>
+    private bool MaybeDropKey(float chance, Vector3 position)
+    {
+        if (_lootRandom.NextDouble() >= chance)
+        {
+            return false;
+        }
+
+        Drop(LootKind.Key, 1, position);
+        return true;
+    }
+
+    /// <summary>
+    /// The one way silver and keys come into the world (issue #484): the loot is made, laid at <paramref name="place"/>
+    /// and announced with its event - nothing for an <paramref name="amount"/> of 0 or less. Loot laid with the level
+    /// (<see cref="Lay"/>) is no drop and has no event.
+    /// </summary>
+    private void Drop(LootKind kind, int amount, Vector3 place)
+    {
         if (amount <= 0)
         {
             return;
         }
 
-        var pile = new Loot(_nextLootId++, LootKind.Silver, amount, position);
-        _loot.Add(pile);
-        _events.Add(new SilverDropped(pile.Id, amount, position));
+        var loot = new Loot(_nextLootId++, kind, amount, place);
+        _loot.Add(loot);
+        _events.Add(Dropped(loot));
     }
 
-    /// <summary>With <paramref name="chance"/>, drops one key at <paramref name="position"/>.</summary>
-    private void MaybeDropKey(float chance, Vector3 position)
+    /// <summary>The event that announces dropped <paramref name="loot"/>: a new kind of loot is one more line here.</summary>
+    private static GameEvent Dropped(Loot loot) => loot.Kind switch
     {
-        if (_lootRandom.NextDouble() >= chance)
-        {
-            return;
-        }
+        LootKind.Silver => new SilverDropped(loot.Id, loot.Amount, loot.Position),
+        LootKind.Key => new KeyDropped(loot.Id, loot.Position),
+        _ => throw new ArgumentOutOfRangeException(nameof(loot), loot.Kind, "No event for this kind of loot."),
+    };
 
-        var key = new Loot(_nextLootId++, LootKind.Key, 1, position);
-        _loot.Add(key);
-        _events.Add(new KeyDropped(key.Id, position));
+    /// <summary>
+    /// The one way a consumable comes into the world (issue #484): the pickup is made, laid at <paramref name="place"/>
+    /// and announced with <see cref="PickupDropped"/>.
+    /// </summary>
+    private void Drop(ConsumableKind kind, Vector3 place)
+    {
+        var pickup = new Pickup(_nextPickupId++, kind, place);
+        _pickups.Add(pickup);
+        _events.Add(new PickupDropped(pickup.Id, kind, place));
     }
 
-    /// <summary>A cleared room may leave a key, on the floor cell nearest to its middle.</summary>
+    /// <summary>
+    /// A cleared room may leave a key, on the floor cell nearest to its middle - and leaves at least as many as the loot
+    /// plan holds for it (issue #974). The chance is rolled either way, so the plan shifts no later roll.
+    /// </summary>
     private void MaybeDropKeyIn(RoomState room)
     {
-        var middleX = (float)room.Cells.Average(cell => cell.X);
-        var middleZ = (float)room.Cells.Average(cell => cell.Z);
-        var (x, z) = room.Cells
-            .OrderBy(cell => ((cell.X - middleX) * (cell.X - middleX)) + ((cell.Z - middleZ) * (cell.Z - middleZ)))
-            .ThenBy(cell => cell.Z)
-            .ThenBy(cell => cell.X)
-            .First();
-        var floor = new Vector3((x + 0.5f) * Level.CellSize, Level[x, z].FloorHeight, (z + 0.5f) * Level.CellSize);
-        MaybeDropKey(Balance.Keys.RoomChance, floor);
+        var (x, z) = PlacementMath.MiddleCell(room.Cells);
+        var floor = Level.CellCenter(x, z);
+        var dropped = MaybeDropKey(Balance.Keys.RoomChance, floor) ? 1 : 0;
+        for (var i = dropped; i < _guaranteedKeys.GetValueOrDefault(room.Index); i++)
+        {
+            Drop(LootKind.Key, 1, floor);
+        }
     }
 
     /// <summary>Loot falls to the floor; a living player who touches it takes it (always - nothing of value is wasted).</summary>
@@ -1309,9 +1425,7 @@ public sealed partial class GameWorld
 
         // Which consumable: a second roll, only for a drop (so a kill without a drop costs one number, as before).
         var kind = _random.NextDouble() < Balance.Drops.ConsecratedAmmoShare ? ConsumableKind.ConsecratedAmmo : ConsumableKind.BloodVial;
-        var pickup = new Pickup(_nextPickupId++, kind, position);
-        _pickups.Add(pickup);
-        _events.Add(new PickupDropped(pickup.Id, pickup.Kind, position));
+        Drop(kind, position);
     }
 
     /// <summary>
@@ -1488,12 +1602,15 @@ public sealed partial class GameWorld
     /// <summary>The bats, dead ones included (until the end of the level).</summary>
     public IReadOnlyList<Bat> Bats => _bats;
 
+    /// <summary>The crypt wardens of the level (issue #335): only in the rooms just before Gorm.</summary>
+    public IReadOnlyList<CryptWarden> CryptWardens => _wardens;
+
     /// <summary>Everything the weapons can hit: dummies and ghouls.</summary>
     public IEnumerable<ITarget> Targets => _dummies.Cast<ITarget>().Concat(Enemies);
 
     // Every enemy of every kind, once (issue #572): a new kind of enemy goes here, and with it into the rooms and out of
     // doorways that shut.
-    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_gorm is null ? [] : [_gorm]);
+    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_wardens).Concat(_gorm is null ? [] : [_gorm]);
 
     /// <summary>
     /// The rules that turn a hit into damage (headshots, later items, ...). Part of the world, not static:
@@ -1668,15 +1785,57 @@ public sealed partial class GameWorld
             return;
         }
 
-        foreach (var wall in _doors.Where(IsUnbrokenWall))
+        foreach (var wall in _doors.Where(IsUnbrokenWall).Where(wall => !wall.IsCrumbling))
         {
-            if (Raycast.AgainstBox(swing.Origin, swing.Direction, wall.BoxMin, wall.BoxMax) is { } distance && distance <= values.Range)
+            if (Raycast.AgainstBox(swing.Origin, swing.Direction, wall.BoxMin, wall.BoxMax) is { } distance
+                && distance <= values.Range && SeesWallFace(swing, distance))
             {
-                wall.Break();
-                UpdateLevel();
-                LevelAsBuilt = WithUnbrokenWalls();
-                _events.Add(new WallBroken(wall.Id, attacker.Id));
+                StrikeWall(wall, attacker);
             }
+        }
+    }
+
+    // Issue #1072: the blow reaches the wall only on a free line - not through a closed door, not through the stone
+    // beside the wall. The line ends just in front of the face that was hit (the wall's own cells are solid in Level).
+    private bool SeesWallFace(MeleeSwung swing, float distanceToWall)
+    {
+        const float margin = 0.03f; // m in front of the face; less than LineOfSight.StepLength
+        var reach = Math.Max(0f, distanceToWall - margin);
+        return LineOfSight.IsClear(Level, swing.Origin, swing.Origin + swing.Direction * reach);
+    }
+
+    // Issue #985: a wall of a room that is still fighting crumbles but stays (it falls when the room is cleared, see
+    // CollapseWallsOf); any other wall falls at once, as before.
+    private void StrikeWall(Door wall, Player attacker)
+    {
+        if (IsHeldByFight(wall))
+        {
+            wall.Crumble(attacker.Id);
+            _events.Add(new WallCrumbled(wall.Id, attacker.Id));
+            return;
+        }
+
+        BreakWall(wall, attacker.Id);
+    }
+
+    private void BreakWall(Door wall, int playerId)
+    {
+        wall.Break();
+        UpdateLevel();
+        LevelAsBuilt = WithUnbrokenWalls();
+        _events.Add(new WallBroken(wall.Id, playerId));
+    }
+
+    // True while a room of the wall still has living enemies and is not cleared: its fight is not over.
+    private bool IsHeldByFight(Door wall) => _rooms.Any(room =>
+        !room.IsCleared && room.IsArena && room.DoorIds.Contains(wall.Id) && room.Enemies.Any(enemy => !enemy.IsDead));
+
+    // Issue #985: the room is cleared - every wall of it that crumbled falls now, in the name of the player who struck it.
+    private void CollapseWallsOf(RoomState room)
+    {
+        foreach (var wall in room.DoorIds.Select(id => _doors[id]).Where(wall => wall.IsCrumbling && !IsHeldByFight(wall)))
+        {
+            BreakWall(wall, wall.CrumbledBy!.Value);
         }
     }
 
@@ -1782,6 +1941,10 @@ public sealed partial class GameWorld
         return flat.LengthSquared() > 0.0001f ? Vector3.Normalize(flat) : Vector3.UnitZ;
     }
 
+    // The share of a hit's damage a guarded target lets through from where the attacker stands (a flame's pulse comes from everywhere).
+    private static float GuardAgainst(ITarget target, Weapon weapon, Player attacker) =>
+        target is IGuarded guarded && weapon != Weapon.CleansingFlame ? guarded.DamageFactorFrom(attacker.Position) : 1f;
+
     /// <summary>
     /// Turns a hit of <paramref name="attacker"/> into damage with the world's rules and applies it. If it kills an
     /// enemy, the attacker gets that enemy's experience - only the killing hit counts (online co-op: the one who
@@ -1803,6 +1966,7 @@ public sealed partial class GameWorld
             DamageBoons = attacker.BoonCount(Boon.Damage),
             TargetStatus = (target as IEnemy)?.Status,
             AttackerItems = attacker.Items,
+            TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
         });
         var wasAlive = target.IsHittable;
         var eventsBefore = _events.Count;
@@ -1962,10 +2126,12 @@ public sealed partial class GameWorld
         MovePlayer(Player, input);
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
+        KeepEmergingAwayFromPlayers();
         TickDummies();
         TickGhouls();
         TickGorm();
         TickBats();
+        TickCryptWardens();
         MoveMissiles();
         DropLoot();
         MoveFinds();
@@ -2052,6 +2218,20 @@ public sealed partial class GameWorld
             }
 
             ghoul.Tick(_events);
+        }
+    }
+
+    /// <summary>Every crypt warden that is awake and out acts (not in the showroom); all of them tick.</summary>
+    private void TickCryptWardens()
+    {
+        foreach (var warden in _wardens)
+        {
+            if (!_asleep.Contains(warden.Id) && ((IEnemy)warden).IsOut && !IsShowroom)
+            {
+                warden.Act(_enemyLevel, Players, ObstaclesFor(warden), _events, EnemyPaths());
+            }
+
+            warden.Tick(_events);
         }
     }
 

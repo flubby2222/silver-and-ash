@@ -391,6 +391,9 @@ static void RunGame(
         // A close look of a photo scene (issue #601): no hands, no level name, no showroom labels over the world.
         var onlyTheWorldShown = false;
 
+        // A photo scene that shows the sleeves without the melee weapons (issue #1077); set where the weapon models are loaded.
+        Action<bool> hideMeleeWeapons = _ => { };
+
         // Title screen first (unless the start skips it); during a run Esc opens the menu (the world stands still - alone).
         var onTitle = startOnTitle;
         var menuOpen = false;
@@ -478,6 +481,7 @@ static void RunGame(
             StartFresh(setup.World);
             shotBodiesShown = setup.ShowsShotBodies;
             onlyTheWorldShown = setup.ShowsOnlyTheWorld;
+            hideMeleeWeapons(setup.HidesMeleeWeapon);
             showroomLabelsShown = !onlyTheWorldShown;
             if (onlyTheWorldShown)
             {
@@ -574,8 +578,11 @@ static void RunGame(
         // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.
         using var crossbowSkeletonView = CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
 
-        // The crypt warden (issue #530) - likewise only the showroom's figure for now.
+        // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
         using var cryptWardenView = CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
+
+        // The hunter as a whole figure (issue #948) - for now only the showroom's exhibit; without its model boxes.
+        using var hunterView = HunterViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
 
         // The wall pillars (issue #536) - for now only in the showroom; without their models the walls stay bare.
         using var wallPillarView = WallPillarView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
@@ -597,6 +604,7 @@ static void RunGame(
         using var lootModels = LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
         newWeaponView = () => new WeaponView(player.Id, weaponModels, levelShader);
         weaponView = newWeaponView();
+        hideMeleeWeapons = weaponModels.HideMeleeWeapons;
         newThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
         thrownKnifeView = newThrownKnifeView();
 
@@ -720,6 +728,8 @@ static void RunGame(
             teleporterView.Draw(gameWorld.Teleporters, viewCone, levelShader);
             crossbowSkeletonView.Draw(gameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
             cryptWardenView.Draw(gameWorld.Showroom?.CryptWardens ?? [], viewCone);
+            cryptWardenView.DrawEnemies(gameWorld.CryptWardens, viewCone);
+            hunterView.Draw(gameWorld.Showroom?.Hunters ?? [], viewCone);
             wallPillarView.Draw(gameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
             ceilingArchView.Draw(gameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
             wallNicheView.Draw(gameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);

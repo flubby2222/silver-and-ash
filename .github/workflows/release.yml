@@ -1,20 +1,14 @@
 # Release: builds a playable Windows .zip.
 # - On a version tag (e.g. v0.1.0): builds the .zip and publishes it as a GitHub Release.
-# - On a pull request that touches the game or this file: builds the .zip as a dry run only
-#   (downloadable from the run), so packaging problems show up before anything is released.
+# - By hand (workflow_dispatch): builds the .zip as a dry run only (downloadable from the run),
+#   so packaging problems can be checked without a release. No GitHub Release is created.
+# There is deliberately no run per pull request (decision of 2026-12-08, issue #1054: CI cost).
 name: Release
 
 on:
   push:
     tags: ['v*']
-  pull_request:
-    branches: [main]
-    paths:
-      - '.github/workflows/release.yml'
-      - 'src/**'
-      - 'assets/**'
-      - 'Directory.Build.props'
-      - 'global.json'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -61,7 +55,7 @@ jobs:
               exit 1
             }
           } else {
-            $version = "0.0.0-pr.${{ github.event.pull_request.number }}"
+            $version = "0.0.0-manual.${{ github.run_number }}"
           }
           "Version: $version"
           "version=$version" >> $env:GITHUB_OUTPUT
@@ -95,11 +89,12 @@ jobs:
           name: SilverAndAsh-${{ steps.version.outputs.version }}-win-x64
           path: SilverAndAsh-*.zip
           if-no-files-found: error
+          retention-days: 3
 
   release:
     name: GitHub-Release erstellen
     needs: build
-    # Only for version tags - never for pull requests.
+    # Only for version tags - never for manual (workflow_dispatch) runs.
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10

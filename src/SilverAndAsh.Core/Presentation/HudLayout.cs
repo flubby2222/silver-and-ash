@@ -493,13 +493,13 @@ public sealed class HudLayout
         return Bounds(placed);
     }
 
-    // The life bar (issue #435): as long as the highest health (LifeBar.Shape), in a frame cut to its length and closed by
-    // its end cap, filled from the left, with a tick mark per health boon. Returns the frame's body.
+    // The life bar (issue #435): as long as the highest health says (LifeBar.Length, growing less with every upgrade and never past LifeBar.LongestLength, issue #973), in a frame cut to its length and closed by
+    // its end cap, filled from the left, with a tick mark per 25 points of health (LifeBar.HealthPerTick). Returns the frame's body.
     private HudRect ArrangeLife(Builder picture, HudReadout readout, int bodyX, int bodyY)
     {
         var bar = _parts["life_bar_empty"];
         var cap = _parts["life_cap_empty"];
-        var shape = LifeBar.Shape(readout.MaxLife, readout.Life, readout.LifePerTick, cap.Width, bar.Width + cap.Width);
+        var shape = LifeBar.Shape(readout.MaxLife, readout.Life, LifeBar.HealthPerTick, cap.Width, Math.Min(bar.Width + cap.Width, LifeBar.LongestLength));
 
         var (frame, body) = picture.CutFrame("frame_life", bodyX, bodyY, shape.Length + (2 * Rim));
         picture.Part("life_frame_end", frame.X + frame.Width, frame.Y);
@@ -523,6 +523,14 @@ public sealed class HudLayout
         {
             var name = (tick.IsLong ? "life_tick_long_" : "life_tick_") + (tick.IsOverFill ? "full" : "empty");
             picture.Part(name, x + tick.X, y + (_parts[name].LayoutY - bar.LayoutY));
+        }
+
+        // The rivets (issue #1058) stand on the frame's lower rim under the tick mark half way between two long ones; their
+        // centre is the second of the four columns of the part, the same column as the tick mark.
+        var rivet = _parts["life_rivet"];
+        foreach (var column in shape.Rivets)
+        {
+            picture.Part("life_rivet", x + column - (rivet.Width / 2), frame.Y + (rivet.LayoutY - _parts["frame_life"].LayoutY));
         }
 
         return body;
