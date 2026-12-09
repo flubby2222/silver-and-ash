@@ -8,7 +8,8 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.BotRun;
 
 /// <summary>
-/// Mode "prints" (issue #484): one fingerprint line per seed for the level (<see cref="SeedProbe.Fingerprint"/>) and one
+/// Mode "prints" (issue #484): one fingerprint line per seed for the rooms the generator laid out (before anything is
+/// placed in them), one for the whole level (<see cref="SeedProbe.Fingerprint"/>) and one
 /// for its loot (the loot report plays the run with <see cref="LootReport.Measure"/>; then everything that dropped and
 /// is still lying, with ids and positions, plus what the player picked up). Run it on main and on a branch and diff the
 /// two outputs: a refactor that must not change the game gives the same lines for every seed.
@@ -17,6 +18,10 @@ internal static class Prints
 {
     public static void Run(LevelZero zero, int seed, Report report)
     {
+        // Issue #484, part 3: the rooms alone (the generator's layout, before enemies, chests and the rest are placed), so a
+        // change to a later placement shows as a changed "level" line with an unchanged "rooms" line.
+        var rooms = LevelGenerator.Generate(SeedProbe.GeneratorTries.Templates(zero), seed, Play.Balance.Layout);
+        report.Count(string.Create(CultureInfo.InvariantCulture, $"rooms {seed:D6} {Hash(SeedProbe.Fingerprint(rooms))}"));
         report.Count(string.Create(CultureInfo.InvariantCulture, $"level {seed:D6} {Hash(SeedProbe.Fingerprint(zero.Build(seed, Play.Balance)))}"));
         report.Count(string.Create(CultureInfo.InvariantCulture, $"loot  {seed:D6} {Hash(LootFingerprint(zero.NewRun(seed, Play.Balance)))}"));
     }
