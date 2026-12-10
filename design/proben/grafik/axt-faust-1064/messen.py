@@ -57,6 +57,8 @@ def main():
         import json
         hd = json.load(open(hj))
         M = np.array(hd.get("axt_dreh", np.eye(4).tolist())) @ M @ np.array(hd["aermel_versatz"])
+        if hd.get("halte") == "huelle_starr":          # Runde 12: Einheit starr im Aermel, unabhaengig vom Schwung
+            M = np.array(hd["axt_im_aermel"])
     for name, glb, versatz in (("Axt mit Faust", pfad, (0, 0, 0)),
                                ("Gegenprobe Axt original", os.path.join(ROOT, "assets", "models", "hunters_axe.glb"), (0, 0, 0)),
                                ("Gegenprobe Faust 40 mm ins Handgelenk geschoben", pfad, (0, 0, -0.04 * 1.8))):

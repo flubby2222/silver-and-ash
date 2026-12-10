@@ -250,7 +250,8 @@ def main():
     # AXT_KNICK=0 (Standard) = Runde 10. AXT_KIPP_SEITE = +1: der Stiel neigt sich zur Seite des Unterarms, -1: davon weg.
     T = np.eye(4)
     knick = math.radians(float(os.environ.get("AXT_KNICK", "0")))
-    if knick > 0.0:
+    alt = os.environ.get("AXT_HALTUNG", "") == "alt"     # Runde 12: Aermel wie vor dem Issue (Stand 0c9440f1), Einheit starr in der Manschette
+    if knick > 0.0 or alt:
         c_ = np.array((0.0, 0.0, 1.0))
         o_, d_ = stiel_linie(M)
         gam = math.acos(float(np.clip(c_ @ d_, -1, 1)))      # Winkel Handachse - Stiel (Hand starr)
@@ -258,6 +259,13 @@ def main():
         sg = float(os.environ.get("AXT_KIPP_SEITE", "1"))
         h_ = math.cos(knick) * c_ - sg * math.sin(knick) * e_
         s_ = math.cos(gam - knick) * c_ + sg * math.sin(gam - knick) * e_
+        if alt:      # Handachse = Manschettenachse, Einheit um sie gedreht, bis der Stiel moeglichst senkrecht im Bild steht
+            Ga = AH.griff(0.0, 0.0)
+            up_s = np.array((0.0, 1.0, 0.0)) @ np.linalg.inv(Ga[:3, :3])
+            u_ = HB._n(up_s - c_ * (up_s @ c_))
+            h_, s_ = c_, math.cos(gam) * c_ + math.sin(gam) * u_
+            print("MESS alt manschettenachse_kamera", np.round(HB._n(AH.richtung(Ga, tuple(c_))), 3), "stiel_kamera",
+                  np.round(HB._n(AH.richtung(Ga, tuple(s_))), 3))
         Rt = np.linalg.solve(np.array((c_, d_, np.cross(c_, d_))), np.array((h_, s_, np.cross(h_, s_))))   # A @ Rt = B (gleiche Gram-Matrix: eine Drehung)
         pv = np.array((0.0, 0.0, 0.012 + 0.008)) * S
         T[:3, :3], T[3, :3] = Rt, pv - pv @ Rt
@@ -265,8 +273,11 @@ def main():
               round(math.degrees(math.acos(float(np.clip(s_ @ c_, -1, 1)))), 1), "handachse", np.round(h_, 3), "stiel", np.round(s_, 3))
         versatz = versatz @ T
     Mneu = M @ T                                          # Axt in Aermel-Datei, Aermel starr
-    json.dump({"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist(), "halte": "aermel" if knick > 0.0 else "axt"},
-              open(os.path.join(out, "haltung.json"), "w"))
+    hd = {"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist(), "halte": "aermel" if knick > 0.0 else "axt"}
+    if alt:
+        hd["halte"] = "huelle_starr"         # Aermel = MeleeGrip(swing) (ohne Biegung, ohne Ruhedrehung); Axt = axt_im_aermel @ Aermel
+        hd["axt_im_aermel"] = Mneu.tolist()
+    json.dump(hd, open(os.path.join(out, "haltung.json"), "w"))
     print("MESS handgelenk_m", np.round(W, 4), "abstand_manschette_m", round(float(np.linalg.norm(W)), 4))
     # Bruecke: Ringe vom Manschettenmund (innen) zum Ende des Schafts
     # Der Schaft taucht in den Manschettenmund: die Bruecke ist so schmal wie das Handgelenk und endet in der Manschette.
