@@ -53,6 +53,9 @@ SEEDS = {"a": 111, "b": 123, "c": 137, "d": 149}         # wie im Probestueck: G
 # Pixel-Rechtecke (y von unten). "stone": ein Stueck Wand oben links, das nie gemalt wird (fuer Brocken).
 RECTS = {"panel": (0, 0, 128, 128), "stone": (4, 100, 28, 124)}
 UV = rects_from_pixels(RECTS, TEX)
+# Die Platte fuellt das ganze Bild und ist an der Wand ausgerichtet: ohne Rand (0..1), sonst staucht der halbe Texel Rand sie
+# und die Fugen an ihren Raendern springen (Issue #278). Der Rand gegen Ueberbluten gilt nur fuer die Brocken ("stone").
+UV["panel"] = (0.0, 0.0, 1.0, 1.0)
 
 # Zusaetzliche Farben fuer Riss, Abplatzung und Staub; vor dem Speichern liegen sie wie das ganze Bild auf der Reihe Stein
 # der Hauptpalette (Issue #280). Die Wand-Textur selbst besteht schon nur aus Stein-Stufen und bleibt unberuehrt.
