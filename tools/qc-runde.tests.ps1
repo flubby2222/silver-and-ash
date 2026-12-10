@@ -1,0 +1,100 @@
+# Tests for qc-runde.lib.ps1 with fake steps; no network, no git, no dotnet, no python.
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/qc-runde.tests.ps1
+#
+# Exit code 0 = all passed, 1 = at least one failed. Keep this file ASCII-only.
+
+. (Join-Path $PSScriptRoot 'qc-runde.lib.ps1')
+
+$script:failed = 0
+function Check([string]$name, [bool]$condition) {
+    if ($condition) { "ok    $name" } else { "FAIL  $name"; $script:failed++ }
+}
+$ae = [string][char]0xE4
+$ue = [string][char]0xFC
+$dash = [string][char]0x2013
+
+# --- Good case: all steps pass, protocol is complete.
+$gut = @(
+    (Invoke-QcSchritt -Id 'crap' -Name 'CRAP-Bericht' -Aktion { 'fake crap output' } -Auswerten {
+        @{ Zusammenfassung = 'Zeilen 98,6 %'; Vergleich = 'Methoden 1 ~> 2'; Datei = 'crap-2026-12-14.md'
+           Kennzahlen = @{ Zeilen = '98,6 %'; Zweige = '94,8 %'; Methoden = '2387'; Ueber30 = '14' } } }),
+    (Invoke-QcSchritt -Id 'modelle' -Name 'Modelle' -Aktion { '99 Modelle, 75 mit Abweichung -> x' } -Auswerten {
+        @{ Zusammenfassung = '75 Abweichungen'; Kennzahlen = @{ Abweichung = '75' } } }),
+    (Invoke-QcSchritt -Id 'ueb' -Name 'Ueberschneidung' -OkCodes @(0, 1) -Aktion { 'x'; $global:LASTEXITCODE = 1 } -Auswerten {
+        @{ Zusammenfassung = 'Befund Ueberschneidung' } })
+)
+Check 'good case: all steps ok' (@($gut | Where-Object { $_.Status -ne 'ok' }).Count -eq 0)
+Check 'good case: exit code 1 inside OkCodes is ok' ($gut[2].Status -eq 'ok' -and $gut[2].ExitCode -eq 1)
+Check 'good case: output captured' ($gut[0].Ausgabe -eq 'fake crap output')
+$p = New-QcProtokoll '2026-12-14' $gut 'qc-2026-11-30.md' 'cmd'
+Check 'good case: header with date' ($p.StartsWith("# QC-Runde (leicht) $dash 2026-12-14"))
+Check 'good case: no step failed' ($p.Contains('Alle 3 Schritte sind gelaufen') -and -not $p.Contains('GESCHEITERT'))
+Check 'good case: section Verbesserung der letzten Runde at the top' ($p.IndexOf('## Was aus der Verbesserung der letzten Runde wurde') -lt $p.IndexOf('## Ergebnis') -and $p.Contains('[qc-2026-11-30.md]'))
+Check 'good case: section Verbesserung bis zur naechsten Runde at the bottom' ($p.TrimEnd().Contains("## Verbesserung bis zur n${ae}chsten Runde") -and $p.IndexOf('## Verbesserung bis zur n') -gt $p.IndexOf('## Modelle'))
+Check 'good case: both placeholders' ($p.Split(@('PLATZHALTER'), [StringSplitOptions]::None).Count -eq 3)
+Check 'good case: comparison and report link' ($p.Contains('Methoden 1 ~> 2') -and $p.Contains('[crap-2026-12-14.md](crap-2026-12-14.md)'))
+Check 'good case: tool text is not token-expanded' (-not $p.Contains("Methoden 1 $([char]0x2192) 2"))
+Check 'good case: verlauf row' ($p.Contains("| 2026-12-14 | leicht | 98,6 % | 94,8 % | 2387 | 14 | $dash | 75 | (Leitung tr${ae}gt ein) |"))
+Check 'good case: no Stryker step in the protocol' (-not $p.Contains('Stryker.NET') -and -not ($gut | Where-Object { $_.Id -eq 'stryker' }))
+
+# --- Error branch: one step fails by exception, one by exit code, one by a broken evaluation; the rest still runs.
+$schlecht = @(
+    (Invoke-QcSchritt -Id 'a' -Name 'Wirft' -Aktion { throw 'boom' }),
+    (Invoke-QcSchritt -Id 'crap' -Name 'CRAP-Bericht' -Aktion { 'out'; $global:LASTEXITCODE = 3 } -Auswerten { @{ Zusammenfassung = 'never' } }),
+    (Invoke-QcSchritt -Id 'c' -Name 'Auswertung kaputt' -Aktion { 'out' } -Auswerten { throw 'cannot read' }),
+    (Invoke-QcSchritt -Id 'modelle' -Name 'Laeuft weiter' -Aktion { 'ok out' } -Auswerten { @{ Zusammenfassung = 'fine'; Kennzahlen = @{ Abweichung = '5' } } })
+)
+Check 'error: exception is a failure with message' ($schlecht[0].Status -eq 'gescheitert' -and $schlecht[0].Fehler -eq 'boom')
+Check 'error: exit code outside OkCodes is a failure' ($schlecht[1].Status -eq 'gescheitert' -and $schlecht[1].Fehler -eq 'Exitcode 3' -and $schlecht[1].Zusammenfassung -eq '')
+Check 'error: failing evaluation is a failure' ($schlecht[2].Status -eq 'gescheitert' -and $schlecht[2].Fehler -like 'Auswertung:*cannot read*')
+Check 'error: later step still runs' ($schlecht[3].Status -eq 'ok' -and $schlecht[3].Zusammenfassung -eq 'fine')
+$q = New-QcProtokoll '2026-12-14' $schlecht $null 'cmd'
+Check 'error: protocol names the failed steps' ($q.Contains('**3 von 4 Schritten gescheitert:** Wirft, CRAP-Bericht, Auswertung kaputt'))
+Check 'error: protocol marks each failed step' (([regex]::Matches($q, '\*\*GESCHEITERT:\*\*')).Count -eq 3)
+Check 'error: table shows status' ($q.Contains('| Wirft | gescheitert |') -and $q.Contains('| Laeuft weiter | ok |'))
+Check 'error: verlauf row uses a dash for the failed CRAP step' ($q.Contains("| 2026-12-14 | leicht | $dash | $dash | $dash | $dash | $dash | 5 |"))
+Check 'error: no earlier round is said so' ($q.Contains("Keine fr${ue}here Runde"))
+
+# --- Helpers.
+$header = "- **Abdeckung Core:** Zeilen 98,6 % (17370 von 17624), Zweige 94,8 % (6621 von 6986)`n- **Methoden:** 2387, davon 14 mit CRAP ueber 30`n"
+$k = Get-CrapKennzahlen $header
+Check 'crap header: numbers' ($k.Zeilen -eq '98,6 %' -and $k.Zweige -eq '94,8 %' -and $k.Methoden -eq '2387' -and $k.Ueber30 -eq '14')
+Check 'crap header: unreadable gives null' ($null -eq (Get-CrapKennzahlen 'nothing'))
+$v = Get-CrapVergleich "text`n## Vergleich zum vorigen Bericht`n`n- a`n- b`n`n<!-- crap-data`n{}`n-->"
+Check 'crap comparison: section without data block' ($v -eq "- a`n- b")
+Check 'crap comparison: none gives empty' ((Get-CrapVergleich 'no section') -eq '')
+
+$auml = [string][char]0xE4
+$ss = [string][char]0xDF
+Check 'packages: German all-clear' ((Get-PaketBefund "F${ue}r das angegebene Projekt `"A`" liegen gem${auml}${ss} den aktuellen Quellen keine anf${auml}lligen Pakete vor.") -eq 'keine')
+Check 'packages: English all-clear' ((Get-PaketBefund "The given project ``A`` has no vulnerable packages given the current sources.") -eq 'keine')
+Check 'packages: English finding' ((Get-PaketBefund "Project ``A`` has the following vulnerable packages`n   [net10.0]:`n   Top-level Package  Resolved  Severity`n   > Foo  1.0.0  High") -eq 'befund')
+Check 'packages: German finding by package row' ((Get-PaketBefund "Projekt A`n   > Foo  1.0.0  High") -eq 'befund')
+Check 'packages: unknown text is not recognised' ($null -eq (Get-PaketBefund 'something else'))
+
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("qc-test-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tmp | Out-Null
+try {
+    Check 'earlier protocol: none in empty folder' ($null -eq (Get-VorigesProtokoll $tmp '2026-12-14'))
+    foreach ($n in 'qc-2026-11-30.md', 'qc-2026-12-14.md', 'qc-2026-12-28.md', 'crap-2026-12-20.md') { Set-Content -LiteralPath (Join-Path $tmp $n) -Value 'x' }
+    Check 'earlier protocol: newest strictly older one' ((Get-VorigesProtokoll $tmp '2026-12-28') -eq 'qc-2026-12-14.md')
+    Check 'earlier protocol: ignores other files and the same date' ((Get-VorigesProtokoll $tmp '2026-12-14') -eq 'qc-2026-11-30.md')
+}
+finally { Remove-Item -LiteralPath $tmp -Recurse -Force }
+
+# --- The scripts themselves: ASCII only, parse without errors, and no Stryker call.
+foreach ($f in 'qc-runde.ps1', 'qc-runde.lib.ps1', 'qc-runde.tests.ps1') {
+    $path = Join-Path $PSScriptRoot $f
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    Check "$f is ASCII-only" (@($bytes | Where-Object { $_ -gt 127 }).Count -eq 0)
+    $errs = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errs)
+    Check "$f parses" ($errs.Count -eq 0)
+}
+$main = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'qc-runde.ps1'))
+Check 'qc-runde.ps1 does not call stryker' ($main -notmatch 'stryker\.ps1|dotnet-stryker|dotnet stryker')
+
+if ($script:failed -gt 0) { "$script:failed failed"; exit 1 }
+'all passed'
+exit 0
