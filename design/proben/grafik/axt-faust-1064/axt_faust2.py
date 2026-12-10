@@ -245,7 +245,28 @@ def main():
     D = np.eye(4)
     D[0, 0], D[0, 1], D[1, 0], D[1, 1] = math.cos(g), math.sin(g), -math.sin(g), math.cos(g)
     versatz = np.linalg.inv(M0) @ np.linalg.inv(D) @ M0 @ R4
-    json.dump({"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist()}, open(os.path.join(out, "haltung.json"), "w"))
+    # Runde 11: Der Aermel liegt wie auf main (Manschettenachse = Stielachse in Ruhe); die Faust-Axt-Einheit bleibt starr, kippt aber als
+    # Ganzes um einen Drehpunkt im Schaft, sodass der Handschuhschaft hoechstens AXT_KNICK Grad von der Manschettenachse abweicht.
+    # AXT_KNICK=0 (Standard) = Runde 10. AXT_KIPP_SEITE = +1: der Stiel neigt sich zur Seite des Unterarms, -1: davon weg.
+    T = np.eye(4)
+    knick = math.radians(float(os.environ.get("AXT_KNICK", "0")))
+    if knick > 0.0:
+        c_ = np.array((0.0, 0.0, 1.0))
+        o_, d_ = stiel_linie(M)
+        gam = math.acos(float(np.clip(c_ @ d_, -1, 1)))      # Winkel Handachse - Stiel (Hand starr)
+        e_ = HB._n(np.array((0.03, 0.911, 0.0)))               # Unterarm-Richtung quer zur Manschettenachse (Aermel-Datei)
+        sg = float(os.environ.get("AXT_KIPP_SEITE", "1"))
+        h_ = math.cos(knick) * c_ - sg * math.sin(knick) * e_
+        s_ = math.cos(gam - knick) * c_ + sg * math.sin(gam - knick) * e_
+        Rt = np.linalg.solve(np.array((c_, d_, np.cross(c_, d_))), np.array((h_, s_, np.cross(h_, s_))))   # A @ Rt = B (gleiche Gram-Matrix: eine Drehung)
+        pv = np.array((0.0, 0.0, 0.012 + 0.008)) * S
+        T[:3, :3], T[3, :3] = Rt, pv - pv @ Rt
+        print("MESS knick_grad", round(math.degrees(knick), 1), "stiel_zur_manschettenachse_grad",
+              round(math.degrees(math.acos(float(np.clip(s_ @ c_, -1, 1)))), 1), "handachse", np.round(h_, 3), "stiel", np.round(s_, 3))
+        versatz = versatz @ T
+    Mneu = M @ T                                          # Axt in Aermel-Datei, Aermel starr
+    json.dump({"aermel_versatz": versatz.tolist(), "axt_dreh": D.tolist(), "halte": "aermel" if knick > 0.0 else "axt"},
+              open(os.path.join(out, "haltung.json"), "w"))
     print("MESS handgelenk_m", np.round(W, 4), "abstand_manschette_m", round(float(np.linalg.norm(W)), 4))
     # Bruecke: Ringe vom Manschettenmund (innen) zum Ende des Schafts
     # Der Schaft taucht in den Manschettenmund: die Bruecke ist so schmal wie das Handgelenk und endet in der Manschette.
@@ -282,7 +303,7 @@ def main():
         print("MESS  tiefster_punkt_lokal_nat_mm", np.round(np.array(n.v)[i] * 1000, 1), "abstand_mm", round(float(dh[i]) * 1000, 2))
     print("MESS faust_stiel_abstand_min_mm", round(float(dh.min()) * 1000, 2), "(<0 = Eckpunkt im Stiel)")
     hand_v = zur_axt(Vh)
-    br_v = zur_axt(np.array(br.v))
+    br_v = (np.c_[np.array(br.v) * S, np.ones(len(br.v))] @ np.linalg.inv(Mneu))[:, :3]     # Bruecke haengt am Aermel
     # Blender: Axt importieren
     bpy.ops.wm.read_factory_settings(use_empty=True)
     before = set(bpy.data.objects)

@@ -51,7 +51,9 @@ def szene(axt_glb, swing, wind=0.0, kamera=False):
         import json
         hd = json.load(open(hj))
         R4, D = np.array(hd["aermel_versatz"]), np.array(hd.get("axt_dreh", np.eye(4).tolist()))
-        if kamera:
+        if kamera and hd.get("halte") == "aermel":      # Runde 11: Aermel wie auf main, die Axt kippt in der Hand
+            Ma = D @ AH.axt_im_huellenraum(swing, wind) @ R4 @ Mh
+        elif kamera:
             Mh, Ma = np.linalg.inv(R4) @ Mh, D @ Ma
         else:
             Ma = D @ Ma @ R4
