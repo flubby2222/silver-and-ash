@@ -42,7 +42,7 @@ Mehrere dieser Regeln erzwingen Hooks in [.claude/hooks/](.claude/hooks/). Block
 - eine Hörprobe ansteht,
 - ein Leitplanken-PR auf den Merge wartet.
 
-Bitten an den Menschen (ein Befehl, den er selbst ausführen muss, eine Entscheidung, eine Lesebestätigung) kommen immer als Rückfragefenster (`AskUserQuestion`), die Befehle zusätzlich als Codeblöcke im Chat. Der Stop-Hook `.claude/hooks/rueckfrage-check.ps1` blockiert eine Abschlussnachricht mit `powershell`-Codeblock oder Signalwort, wenn im selben Zug (ab der letzten Nachricht, Task-Meldung oder Subagenten-Meldung) kein Fenster aufging; Prüfskript: `tools/rueckfrage-check.tests.ps1`.
+Bitten an den Menschen (ein Befehl, den er selbst ausführen muss, eine Entscheidung, eine Lesebestätigung) kommen immer als Rückfragefenster (`AskUserQuestion`). **Befehle stehen als Codeblöcke in der Nachricht nach dem Fenster, nie nur davor:** Solange das Fenster offen ist, zeigt die App den Text davor nicht an, und aus dem Fenster lässt sich nichts kopieren. Das Fenster sagt deshalb in einem Satz, was zu tun ist und dass die Befehle nach dem Schließen im Chat stehen; es verweist nie auf Befehle aus früheren Nachrichten (Entscheidung vom 2026-12-10: Der Mensch fand die angekündigten Befehle mehrfach nicht). Der Stop-Hook `.claude/hooks/rueckfrage-check.ps1` blockiert eine Abschlussnachricht mit `powershell`-Codeblock oder Signalwort, wenn im selben Zug (ab der letzten Nachricht, Task-Meldung oder Subagenten-Meldung) kein Fenster aufging; Prüfskript: `tools/rueckfrage-check.tests.ps1`.
 
 ## Design
 
