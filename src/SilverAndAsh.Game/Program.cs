@@ -475,6 +475,28 @@ static void RunGame(
             hud?.Reset();
         }
 
+        // One line per run that ended or was left, in the local run log and the technical log. A test world (showroom,
+        // test course, room preview) is no run: Core leaves it out of the run log.
+        void WriteRun(RunSummary run)
+        {
+            var line = run.ToLogLine(DateTimeOffset.Now);
+            log?.Info($"Run ended: {line}");
+            if (!RunLog.AppendRun(runLogPath, gameWorld, line))
+            {
+                log?.Warning($"Could not write the run log '{runLogPath}'.");
+            }
+        }
+
+        // A run that is left (title, F5, quitting) is logged too (issue #963). Not part of StartFresh, which the photo
+        // and clip scenes use as well.
+        void LeaveRun()
+        {
+            if (gameWorld.TakeLeaveSummary() is { } left)
+            {
+                WriteRun(left);
+            }
+        }
+
         // A photo or clip scene starts like a run, with what its screen shows besides the world.
         void StartScene(PhotoSetup setup)
         {
@@ -1392,6 +1414,7 @@ static void RunGame(
                         OpenMenuPage(MenuPage.Settings);
                         break;
                     case EscMenu.Title:
+                        LeaveRun();
                         onTitle = true;
                         menuOpen = false;
                         titleMenu.Open();
@@ -1538,21 +1561,14 @@ static void RunGame(
             // charge (issue #776).
             sounds.Hold(soundCues.PlayingChargeFiles, frozen);
 
-            // Dead long enough, or won a moment ago: the end screen with the numbers of the run. They also go into
-            // the local run log (one line) and the technical log. The world hands its summary out only once, so
-            // going back to the title (which clears the end screen) never logs the same run again. A test world (showroom,
-            // test course) is no run: Core leaves it out of the run log.
+            // Dead long enough, or won a moment ago: the end screen with the numbers of the run, which also go into the
+            // logs. The world hands its summary out only once, so going back to the title (which clears the end screen)
+            // never logs the same run again.
             if (endSummary is null && (gameWorld.ShouldRestart || gameWorld.ShouldShowVictory)
                 && gameWorld.TakeEndSummary() is { } finished)
             {
                 endSummary = finished;
-                var line = endSummary.ToLogLine(DateTimeOffset.Now);
-                log?.Info($"Run ended: {line}");
-                if (!RunLog.AppendRun(runLogPath, gameWorld, line))
-                {
-                    log?.Warning($"Could not write the run log '{runLogPath}'.");
-                }
-
+                WriteRun(finished);
                 endMenu.Open();
             }
 
@@ -1561,6 +1577,7 @@ static void RunGame(
             if (Raylib.IsKeyPressed(KeyboardKey.F5))
             {
                 // The same seed: the same layout again (unless the layout values changed), now with the new values.
+                LeaveRun();
                 StartFresh(newWorld(gameWorld.Seed, LoadBalance(balancePath, log)));
                 log?.Info("Balancing reloaded.");
                 reloadedNoticeSeconds = 2f;
@@ -1581,6 +1598,9 @@ static void RunGame(
             SoundPackNotice.Draw(soundPacks);
             Raylib.EndDrawing();
         }
+
+        // Closed in the middle of a run (window or "Quit").
+        LeaveRun();
 
         // Closed in the middle of a drag: the dragged value is still written.
         settingsDrag.End();

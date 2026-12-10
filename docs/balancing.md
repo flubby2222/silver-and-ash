@@ -93,6 +93,23 @@ Die Berechnung steht in [`BalanceReport.cs`](../src/SilverAndAsh.Core/Balancing/
 
 Für die Beute über viele Seeds (Waffen, Gegenstände, Silber je Quelle) gibt es [`tools/SilverAndAsh.LootReport`](../tools/SilverAndAsh.LootReport/Program.cs); Aufruf und Grenzen stehen in der Beute-Messung unten.
 
+## Spielzeit ablesen (#963)
+
+Die Median-Spielzeit aus [ADR 0013](entscheidungen/0013-steam-fahrplan-demo-und-vollspiel.md) kommt aus der lokalen `%LOCALAPPDATA%\SilverAndAsh\runs.log`. Das Spiel sendet nichts. Ablesen:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/spielzeit.ps1
+powershell -ExecutionPolicy Bypass -File tools/spielzeit.ps1 -Seit 2026-12-10
+```
+
+Die Ausgabe nennt je **gewonnen**, **verloren**, **beendet** (beides zusammen) und **abgebrochen** die Zahl der Läufe, Median, Minimum und Maximum (Minuten:Sekunden), darunter die Räume, in denen verlorene und abgebrochene Läufe endeten. `-Pfad` liest eine andere Datei, etwa eine, die ein Playtester geschickt hat.
+
+- **Gezählt wird Spielzeit,** also ohne Titel, Esc-Menü und Endbildschirm.
+- **Gewonnen** heißt: Gorm besiegt und die Treppe hinaufgestiegen; dort endet auch die Demo (Entscheidung in #967).
+- **Abgebrochen** heißt: zurück zum Titel, Spiel geschlossen oder mit F5 neu gestartet, bevor der Lauf zu Ende war. Solche Läufe stehen erst seit #963 in der Datei. Stürzt das Spiel ab oder wird der Prozess beendet, entsteht keine Zeile.
+- **Alte Läufe mischen alte Stände:** mit `-Seit` auf den Stand einschränken, den man messen will. Auch Läufe der Testversion mit `--give` oder `--level` stehen in der Datei.
+- Je Zeile stehen seit #963 am Ende `ticks` (60 je Sekunde) und `room` (Raum-Vorlage, in der der Lauf endete; `-` ohne Räume).
+
 ## Balancing-Runden
 
 Vor jedem Release gibt es eine Balancing-Runde (Regel in `CLAUDE.md`):
