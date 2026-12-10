@@ -634,7 +634,17 @@ Nachher (30°, 10 m):
 
 Seitlich und näher als 10 m: 0 %. Kein Kampfraum braucht die Notlösung (Gegner auf der am wenigsten schlechten Zelle), das Budget wird in allen Räumen voll ausgegeben, die Zahl der Gegner bleibt gleich.
 
-**Offen:** Bot-Durchläufe des Testers und Spieltest.
+**Bot-Durchläufe des Testers (nachgetragen mit #499):** Test zu PR #493 am Kopf `fd1c50f` (gemergt als `33ca555e`, 20.11.2026), `Balance.Default`, 30°/4 m/10 m, eigene unabhängige Regelrechnung:
+
+| Messung | main | PR #493 |
+|---|---|---|
+| 100 Seeds, 9823 Gegner in Kampf- und Bossräumen: Verstöße gegen den Türabstand | 2068 | **0** |
+| Räume ohne gültige Zelle (Notlösung `LeastBad`) | – | keiner betroffen |
+| Gegnerzahl je Raum (1405 Raumzeilen) | – | Ausgabe gleich wie main |
+| Determinismus (je Seed zweimal erzeugt) | – | 0 Abweichungen in 100 Seeds |
+| Bot-Lauf, 40 Seeds × 12000 Ticks mit Zufallseingaben | – | kein Absturz |
+
+**Offen:** Spieltest.
 
 ### Zwischenschritt – 20.11.2026 (#437, vorläufig)
 
