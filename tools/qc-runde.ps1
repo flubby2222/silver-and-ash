@@ -15,6 +15,7 @@
 # -Repo     GitHub repository for the overlap checker
 # -Zeitgrenze       seconds per step before only that step's own process tree is ended and the step counts as failed (default 300)
 # -ZeitgrenzeCrap   the same for the CRAP step, which runs the Core tests with coverage (default 1800)
+#                   (0 = no limit for a step, for both switches)
 # All steps run in the repository root of this script, wherever it is started from. The CRAP step runs last.
 # Exit code 0 = all steps ran, 1 = at least one step failed (findings of a tool are not failures), 2 = bad parameters.
 # The row for docs/qualitaet/verlauf.md is printed at the end and stands in the protocol; it is not written there.
@@ -63,7 +64,7 @@ $schritte = @(
             else { throw 'Ausgabe von dotnet list package nicht erkannt (weder Liste noch Meldung "keine anf~alligen Pakete").' }
         } }
     @{ Id = 'abnahmen'; Name = 'Abnahmen-Pr~ufer'
-        Datei = $ps; Kodierung = 'oem'; Argumente = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\abnahmen-pruefen.ps1'))
+        Datei = $ps; Kodierung = 'konsole'; Argumente = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\abnahmen-pruefen.ps1'))
         Auswerten = {
             param($text)
             $offen = @($text -split "`r?`n" | Where-Object { $_ -match '^OFFEN' }).Count
@@ -79,7 +80,7 @@ $schritte = @(
                Datei = (Split-Path -Leaf $modelleDatei); Kennzahlen = @{ Abweichung = $m.Groups[2].Value } }
         } }
     @{ Id = 'ueberschneidung'; Name = '~Uberschneidungs-Pr~ufer offener PRs'; OkCodes = @(0, 1)
-        Datei = $ps; Kodierung = 'oem'; Argumente = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\pr-ueberschneidung.ps1'), '-Repo', $Repo)
+        Datei = $ps; Kodierung = 'konsole'; Argumente = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\pr-ueberschneidung.ps1'), '-Repo', $Repo)
         Auswerten = {
             param($text, $code)
             if ($code -eq 1) { @{ Zusammenfassung = '**BEFUND:** Dateien in mehr als einem offenen PR, Liste unten.' } }
@@ -101,7 +102,7 @@ foreach ($s in $schritte) {
     $name = Expand-Umlaute $s.Name
     "== $name"
     $ok = @(0); if ($s.OkCodes) { $ok = $s.OkCodes }
-    $zeit = $Zeitgrenze; if ($s.Zeit) { $zeit = $s.Zeit }
+    $zeit = $Zeitgrenze; if ($s.ContainsKey('Zeit')) { $zeit = $s.Zeit }
     $kod = 'utf8'; if ($s.Kodierung) { $kod = $s.Kodierung }
     $r = Invoke-QcSchritt -Id $s.Id -Name $s.Name -Datei $s.Datei -Argumente $s.Argumente -Arbeitsordner $root -Zeitgrenze $zeit -Kodierung $kod -OkCodes $ok -Auswerten $s.Auswerten
     "   $($r.Status) in $($r.Dauer) s" + $(if ($r.Status -ne 'ok') { ": $(Expand-Umlaute $r.Fehler)" } else { '' })

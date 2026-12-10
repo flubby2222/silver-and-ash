@@ -112,10 +112,29 @@ try {
 }
 finally { Remove-Item -LiteralPath $ordner -Recurse -Force }
 
+# A child powershell with the console set to UTF-8 (as qc-runde.ps1 does) must arrive with its umlaut intact.
+$altKodierung = [Console]::OutputEncoding
+try {
+    try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+    $umlaut = Invoke-QcSchritt -Id 'uml' -Name 'Umlaut' -Datei $psExe -Zeitgrenze 60 -Kodierung 'konsole' -Argumente @('-NoProfile', '-Command', '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Write-Output ("H" + [char]0xE4 + "rt")')
+    Check 'encoding: umlaut of a powershell child survives with the console set to UTF-8' ($umlaut.Ausgabe -eq ("H" + [char]0xE4 + "rt"))
+}
+finally { try { [Console]::OutputEncoding = $altKodierung } catch { } }
+
+# A grandchild that outlives the step and keeps the output file open must not make reading fail.
+$enkel = Invoke-QcSchritt -Id 'enkel' -Name 'Enkel' -Datei 'cmd.exe' -Zeitgrenze 60 -Argumente @('/c', 'start /b ping -n 12 127.0.0.1 > nul & echo fertig')
+Check 'output file: readable while a grandchild still holds it open' ($enkel.Status -eq 'ok' -and $enkel.Ausgabe -like '*fertig*')
+$ohneArg = Invoke-QcSchritt -Id 'oa' -Name 'OhneArgumente' -Datei 'hostname.exe' -Zeitgrenze 60
+Check 'own process: a step without arguments runs' ($ohneArg.Status -eq 'ok' -and $ohneArg.Ausgabe.Length -gt 0)
+
 $mainText = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'qc-runde.ps1'))
 Check 'main script: every step runs in the repository root' ($mainText -match '-Arbeitsordner \$root')
 Check 'main script: CRAP is the last step' ($mainText.LastIndexOf("Id = 'crap'") -gt $mainText.LastIndexOf("Id = 'ueberschneidung'") -and $mainText.LastIndexOf("Id = 'crap'") -gt $mainText.LastIndexOf("Id = 'pakete'"))
 Check 'main script: CRAP has its own time limit' ($mainText -match 'Zeit = \$ZeitgrenzeCrap')
+Check 'main script: a limit of 0 is honoured per step' ($mainText -match "ContainsKey\('Zeit'\)")
+$ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'qc-runde.ps1'), [ref]$null, [ref]$null)
+$datumParam = $ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Datum' }
+Check 'main script: -Datum defaults to today' ($datumParam.DefaultValue.Extent.Text -match "Get-Date -Format 'yyyy-MM-dd'")
 
 # --- Packages: every project needs its own verdict.
 $keine = "Fuer das angegebene Projekt A liegen gem${ae}${ss} den aktuellen Quellen keine anf${ae}lligen Pakete vor."

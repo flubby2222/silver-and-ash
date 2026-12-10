@@ -8,9 +8,17 @@ function Expand-Umlaute([string]$text) {
     return $text
 }
 
+# Reads a file that a (grand)child process may still hold open for writing.
+function Read-QcDatei([string]$Pfad, [System.Text.Encoding]$Kodierung) {
+    $fs = New-Object System.IO.FileStream($Pfad, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    try { $sr = New-Object System.IO.StreamReader($fs, $Kodierung); try { return $sr.ReadToEnd() } finally { $sr.Dispose() } }
+    finally { $fs.Dispose() }
+}
+
 # Runs a native program as its own process with a time limit (seconds, 0 = none). Output goes to temp files and is
 # read back (stdout, then stderr). On timeout only this process and its children are ended (taskkill /T /F on its PID).
-# $Kodierung: 'utf8' (python -X utf8, dotnet with UTF-8) or 'oem' (powershell.exe children write in the OEM code page).
+# $Kodierung: 'utf8' (python -X utf8 always writes UTF-8) or 'konsole' (powershell.exe children write in the encoding of the
+# shared console, which qc-runde.ps1 sets to UTF-8; decoded with [Console]::OutputEncoding at run time, never a fixed code page).
 # Returns @{ Text; Code; Zeitgrenze }.
 function Invoke-QcProzess([string]$Datei, [string[]]$Argumente, [string]$Arbeitsordner, [int]$Zeitgrenze, [string]$Kodierung = 'utf8') {
     $teile = @(foreach ($a in $Argumente) { if ($a -match '[\s"]' -or $a -eq '') { '"' + ($a -replace '"', '\"') + '"' } else { $a } })
@@ -19,7 +27,8 @@ function Invoke-QcProzess([string]$Datei, [string[]]$Argumente, [string]$Arbeits
     $p = $null
     $zeit = $false
     try {
-        $sp = @{ FilePath = $Datei; ArgumentList = ($teile -join ' '); RedirectStandardOutput = $out; RedirectStandardError = $err; PassThru = $true; NoNewWindow = $true }
+        $sp = @{ FilePath = $Datei; RedirectStandardOutput = $out; RedirectStandardError = $err; PassThru = $true; NoNewWindow = $true }
+        if ($teile.Count -gt 0) { $sp['ArgumentList'] = ($teile -join ' ') }
         if ($Arbeitsordner -ne '') { $sp['WorkingDirectory'] = $Arbeitsordner }
         $p = Start-Process @sp
         $null = $p.Handle
@@ -31,8 +40,8 @@ function Invoke-QcProzess([string]$Datei, [string[]]$Argumente, [string]$Arbeits
         }
         else { $p.WaitForExit() }
         $enc = [System.Text.Encoding]::UTF8
-        if ($Kodierung -eq 'oem') { $enc = [System.Text.Encoding]::GetEncoding([System.Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage) }
-        $text = ([System.IO.File]::ReadAllText($out, $enc) + "`n" + [System.IO.File]::ReadAllText($err, $enc)).Trim()
+        if ($Kodierung -eq 'konsole') { $enc = [Console]::OutputEncoding }
+        $text = ((Read-QcDatei $out $enc) + "`n" + (Read-QcDatei $err $enc)).Trim()
         $code = 0; if ($zeit) { $code = -1 } else { $code = [int]$p.ExitCode }
         return @{ Text = $text; Code = $code; Zeitgrenze = $zeit }
     }
