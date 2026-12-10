@@ -608,7 +608,7 @@ public sealed record LootBalance
     /// </summary>
     public int PiecesPerLevelMin { get; init; } = 2;
 
-    /// <summary>Most pieces of equipment a level holds, chests and Gorm together (issue #974); more rolled are left out.</summary>
+    /// <summary>Most pieces of equipment the Beggar's Chests and Gorm hold together (issue #974); more rolled are left out. Every higher chest gives one on top (issue #975).</summary>
     public int PiecesPerLevelMax { get; init; } = 4;
 }
 

@@ -167,6 +167,26 @@ Schlösser in Schatzräumen je Lauf: Min 1, Median 2, Max 5. Der Wert „vorher�
 - Eine Ebene mit weniger Kisten als dem Mindestwert kann ihn nicht erreichen. Eine Ebene ohne Gorm hat keine Waffen-Garantie. Beides kommt in Ebene 0 nicht vor.
 - Der Händler fehlt noch. Mit ihm muss der Korridor neu gemessen werden.
 
+### Jede Kiste gibt Ausrüstung – 10.12.2026 (Issue #975)
+
+**Anlass:** Wunsch des Menschen: „Alle Kisten sollten (solange pool vorhanden) items/Waffen dropen, bis auf die Beggars Chest“.
+
+**Bestand vorher:** Vier Kistenarten (Beggar, Guard, King, Vampire). Jede gab Silber, ein Blutfläschchen nach Chance und Ausrüstung nach der Chance ihrer Stufe (0,3 / 0,5 / 0,8 / 1,0), danach schob der Korridor von `LootPlan` die Zahl der Kisten mit Ausrüstung nach `loot.piecesPerLevelMin` .. `Max`. Leer blieb eine Kiste also (a) durch einen verlorenen Wurf, (b) weil der Höchstwert sie strich (die niedrigste Stufe zuerst, auch Guard- und King-Kisten), (c) weil der Beute-Topf für ihre Stufe leer war (dann gibt sie ihr Silber ein zweites Mal; das bleibt so).
+
+**Regel jetzt:** [`LootPlan.ChestsGivingEquipment`](../src/SilverAndAsh.Core/Gameplay/LootPlan.cs) nimmt den bisherigen Plan und ergänzt alle Kisten außer der Beggar's Chest. Die Beggar's Chest bleibt wie sie war (Chance, Höchst-, Mindestzahl). Es gibt keinen neuen Balancing-Wert und keinen neuen Zufall. `loot.piecesPerLevelMax` begrenzt damit nur noch die Beggar-Kisten und Gorm; `piecesPerLevelMin` gilt weiter für die ganze Ebene.
+
+**Vorher/Nachher** (Seeds 1..200, `dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..200`):
+
+| Maß | Vorher | Nachher |
+|---|---|---|
+| Waffen je Lauf (Min–Max, Mittel) | 1–3, 1,27 | 1–5, 2,05 |
+| Gegenstände je Lauf | 1–3, 2,52 | 1–6, 3,77 |
+| Ausrüstung je Lauf (Min–Max, Mittel) | 2–4, 3,79 | 3–10, 5,82 |
+| Läufe mit 5 oder mehr Stücken | 0 von 200 | 176 von 200 |
+| Silber, Blutfläschchen, Munition, Schlüssel | gleich | gleich |
+
+**Offen für die Balancing-Runde:** Die Beute je Lauf steigt deutlich (Ø +2 Stücke), und der Korridor 2 bis 4 gilt nicht mehr für die ganze Ebene. Die Werte sind unverändert gelassen; ob der Korridor, die Chancen je Stufe oder die Kistenzahl angepasst werden, entscheidet die Runde.
+
 ### Beute-Messung über 200 Seeds – 09.12.2026 (Issue #974, nur Messung, nichts geändert)
 
 **Anlass:** Der Mensch sagt: „Lootdrops sind zu Random“. Dieser Abschnitt misst, was über viele Seeds wirklich fällt. Es ändert sich weder Spielverhalten noch `assets/balance.json`.
