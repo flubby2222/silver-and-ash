@@ -29,6 +29,9 @@ public class ChestAndBossLootTests
         Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f },
     };
 
+    /// <summary>Issue #1042: <see cref="NoOtherLoot"/> without the loot guarantee - for tests of Gorm's own kind rule, which the guarantee would take over in a level with no chests.</summary>
+    private static readonly Balance NoGuarantee = NoOtherLoot with { Loot = NoOtherLoot.Loot with { GuaranteedWeapons = 0, GuaranteedItems = 0 } };
+
     /// <summary>The chest of <paramref name="tier"/> with its equipment chance set to 1 - it always holds a piece (or extra silver).</summary>
     private static Balance AlwaysEquipment(ChestTier tier) => NoOtherLoot with
     {
@@ -799,11 +802,11 @@ public class ChestAndBossLootTests
         var tiers = new HashSet<ItemTier>();
         for (var seed = 0; seed < 20; seed++)
         {
-            var twin = BossWorld(seed);
+            var twin = BossWorld(seed, NoGuarantee);
             var expectedTier = twin.LootPool.Roll(vampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
             var expected = twin.LootPool.Draw(expectedTier, mayRise: false, item: false);
 
-            var world = BossWorld(seed);
+            var world = BossWorld(seed, NoGuarantee);
             KillGorm(world);
 
             Assert.Equal(expected, Assert.Single(world.EquipmentDrops).Piece);

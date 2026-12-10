@@ -78,6 +78,40 @@ public static class LootPlan
     }
 
     /// <summary>
+    /// Issue #1042: the loot guarantee of a level, planned once. Of the chests in <paramref name="giving"/> that lie
+    /// outside secret rooms, as many as <see cref="LootBalance.GuaranteedWeapons"/> must give a weapon and as many as
+    /// <see cref="LootBalance.GuaranteedItems"/> an item (which chest gets which is chance, from a stream of its own);
+    /// the other chests draw as before. The guarantee moves what lies in the chests and adds no piece, so the corridor
+    /// of <see cref="ChestsGivingEquipment"/> holds. If there are fewer such chests than kinds to guarantee, Gorm gives the
+    /// kind still missing (<see cref="LootGuarantee.GormItem"/>); a level without chests outside secret rooms and without
+    /// Gorm cannot keep it, and the loot pool decides at the draw if that kind is left at all.
+    /// </summary>
+    public static LootGuarantee Guarantee(
+        int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, IReadOnlySet<int> giving, Balance balance)
+    {
+        ArgumentNullException.ThrowIfNull(chests);
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(giving);
+        ArgumentNullException.ThrowIfNull(balance);
+
+        var random = SeedStreams.Start(SeedStream.ChestKinds, seed);
+        var weapons = Math.Max(0, balance.Loot.GuaranteedWeapons);
+        var items = Math.Max(0, balance.Loot.GuaranteedItems);
+
+        // Both orders are rolled up front, so the numbers used never depend on how many chests there are.
+        var kinds = Enumerable.Repeat(false, weapons).Concat(Enumerable.Repeat(true, items))
+            .Select(isItem => (isItem, order: random.NextDouble())).OrderBy(kind => kind.order).Select(kind => kind.isItem).ToList();
+        var reachable = chests.Select((chest, index) => (chest, index))
+            .Where(pair => giving.Contains(pair.index) && !IsIn(rooms, pair.chest.Room, RoomKind.Secret))
+            .Select(pair => (pair.index, order: random.NextDouble())).OrderBy(pair => pair.order).Select(pair => pair.index).ToList();
+
+        var forced = reachable.Zip(kinds, (index, isItem) => (index, isItem)).ToDictionary(pair => pair.index, pair => pair.isItem);
+        var missing = kinds.Skip(forced.Count).ToList();
+        bool? gormItem = missing.Count == 0 ? null : missing[0];
+        return new LootGuarantee(forced, gormItem);
+    }
+
+    /// <summary>
     /// The locks in treasure rooms: locked doors into one and locked chests in one. A key fits every lock, so this is
     /// how many keys a player needs for all of them.
     /// </summary>
@@ -120,3 +154,8 @@ public static class LootPlan
     private static bool IsIn(IReadOnlyList<PlacedRoom> rooms, int room, RoomKind kind) =>
         room >= 0 && room < rooms.Count && rooms[room].Kind == kind;
 }
+
+/// <summary>The loot guarantee of a level (<see cref="LootPlan.Guarantee"/>, issue #1042).</summary>
+/// <param name="ChestKinds">Chests (by their number) that must give a given kind: true = an item, false = a weapon.</param>
+/// <param name="GormItem">The kind Gorm must give so that the guarantee holds (true = an item, false = a weapon); null = Gorm draws by his usual rule.</param>
+public sealed record LootGuarantee(IReadOnlyDictionary<int, bool> ChestKinds, bool? GormItem);

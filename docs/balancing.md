@@ -167,6 +167,31 @@ Schlösser in Schatzräumen je Lauf: Min 1, Median 2, Max 5. Der Wert „vorher�
 - Eine Ebene mit weniger Kisten als dem Mindestwert kann ihn nicht erreichen. Eine Ebene ohne Gorm hat keine Waffen-Garantie. Beides kommt in Ebene 0 nicht vor.
 - Der Händler fehlt noch. Mit ihm muss der Korridor neu gemessen werden.
 
+### Mindest-Beute je Ebene – 10.12.2026 (Issue #1042, vorläufig)
+
+**Anlass:** Wunsch des Menschen: „Brauchen Mindest drop raten pro floor (mind. 1 Waffe und 1. Item)“.
+
+**Wie gebaut:** Beim Bau der Welt legt [`LootPlan.Guarantee`](../src/SilverAndAsh.Core/Gameplay/LootPlan.cs) mit einem eigenen Zufallsstrom (`SeedStream.ChestKinds`) fest, welche Kisten außerhalb von Geheimräumen, die ohnehin Ausrüstung geben, eine Waffe (`loot.guaranteedWeapons`, 1) und welche einen Gegenstand (`loot.guaranteedItems`, 1) geben müssen. Die Kiste zieht dann mit `LootPool.Draw(..., item: Art, exact: true)`: Die Art wird durch alle Stufen ab der Kistenstufe gesucht, bevor die andere Art genommen wird. Es kommt kein Stück dazu; der Korridor 2 bis 4 und das Silber bleiben. Gibt es weniger solche Kisten als Arten, zieht Gorm die fehlende Art (statt „Waffe, wenn noch keine gefallen ist“). Ist der Topf für die Art leer, gilt die Garantie für diese Art nicht (die Kiste gibt die andere Art oder Silber).
+
+**Vorher/Nachher** (Seeds 1..200, Beute-Bericht, alle Kisten geöffnet, Gorm besiegt; „erreichbar“ = Kisten außerhalb von Geheimräumen und Gorm):
+
+| Maß | Vorher | Nachher |
+|---|---|---|
+| Ebenen ohne erreichbare Waffe | 23 von 200 | 0 |
+| Ebenen ohne erreichbaren Gegenstand | 0 von 200 | 0 |
+| Ebenen ohne Waffe, nur Kisten (ohne Gorm) | 102 | 18 |
+| Ebenen ohne Gegenstand, nur Kisten (ohne Gorm) | 23 | 10 |
+| Stücke je Lauf | 3 (28×), 4 (172×) | 3 (28×), 4 (172×) |
+| Waffen je Lauf (Min–Max, Mittel) | 1–3, 1,25 | 1–2, 1,36 |
+| Gegenstände je Lauf (Min–Max, Mittel) | 1–3, 2,61 | 1–3, 2,51 |
+| Silber je Lauf (Mittel) | 373,8 | 373,8 |
+| Blutfläschchen je Lauf (Mittel) | 9,74 | 9,74 |
+
+**Vorläufig, Vorschlag der Code-Sitzung:**
+- Gorm zählt als erreichbar, die Garantie hängt also nicht allein an den Kisten: In den 18 beziehungsweise 10 Ebenen, in denen weniger als zwei Kisten außerhalb der Geheimräume Ausrüstung geben, trägt Gorm die fehlende Art. Wer Gorm nicht besiegt, hat dort die Garantie nicht.
+- Das Silber ist nicht angeglichen; das entscheidet die Balancing-Runde.
+- Eine Ebene ohne Kiste außerhalb der Geheimräume und ohne Gorm kann die Garantie nicht halten; das kommt in Ebene 0 nicht vor.
+
 ### Weniger und seltenere gute Kisten – 10.12.2026 (Issue #975, vorläufig)
 
 **Anlass:** Zwei Urteile des Menschen. Erstens: „Alle Kisten sollten (solange pool vorhanden) items/Waffen dropen, bis auf die Beggars Chest“. Zweitens, nachdem die erste Fassung die Beute je Lauf auf Ø 5,8 Stücke gehoben hatte: „Weniger Kisten spawns und Gute kisten spawnen seltener“, „so angepasst, dass das target erreicht wird“. Das Ziel ist der Korridor aus #974: 2 bis 4 Stücke je Ebene, Kisten und Gorm zusammen. **Alle neuen Werte sind vorläufig** (bis zur Balancing-Runde vor dem Release).

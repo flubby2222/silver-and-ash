@@ -55,9 +55,11 @@ public sealed class LootPool
     /// nothing from that tier up is left (the caller gives extra silver then). Without <paramref name="mayRise"/> the
     /// draw never tries the higher tier (the boss, whose tier is already rolled, decision record 0008). With
     /// <paramref name="item"/> the kind is not rolled but given (true = an item, false = a weapon; Gorm, issue #974) -
-    /// if that kind is used up in a tier, the other kind of that tier is taken as always.
+    /// if that kind is used up in a tier, the other kind of that tier is taken as always. With <paramref name="exact"/>
+    /// the given kind is searched through all tiers from the least tier up before the other kind is taken - the loot
+    /// guarantee of a level (issue #1042); only if that kind is used up from the least tier up does the other come.
     /// </summary>
-    public Equipment? Draw(ItemTier leastTier, bool mayRise = true, bool? item = null)
+    public Equipment? Draw(ItemTier leastTier, bool mayRise = true, bool? item = null, bool exact = false)
     {
         // Both rolls come first and always, so how full the pool is never changes how many numbers a draw uses - nor
         // whether the kind is given.
@@ -66,14 +68,19 @@ public sealed class LootPool
         var wantItem = item ?? rolledItem;
 
         // The higher tier is a bonus: only that one tier is tried, then the search starts again at the least tier.
-        if (higher && TakeFrom(leastTier + 1, wantItem) is { } bonus)
+        if (higher && TakeFrom(leastTier + 1, wantItem, exact) is { } bonus)
         {
             return bonus;
         }
 
+        if (exact && TakeExact(leastTier, wantItem) is { } given)
+        {
+            return given;
+        }
+
         for (var tier = leastTier; tier <= ItemTier.Vampiric; tier++)
         {
-            if (TakeFrom(tier, wantItem) is { } drawn)
+            if (TakeFrom(tier, wantItem, exact: false) is { } drawn)
             {
                 return drawn;
             }
@@ -83,10 +90,10 @@ public sealed class LootPool
     }
 
     /// <summary>Takes a piece of the wanted kind from <paramref name="tier"/>, else of the other kind, else null.</summary>
-    private Equipment? TakeFrom(ItemTier tier, bool wantItem)
+    private Equipment? TakeFrom(ItemTier tier, bool wantItem, bool exact)
     {
         var wanted = InTier(tier, wantItem);
-        var choice = wanted.Count > 0 ? wanted : InTier(tier, !wantItem);
+        var choice = wanted.Count > 0 || exact ? wanted : InTier(tier, !wantItem);
         if (choice.Count == 0)
         {
             return null;
@@ -95,6 +102,20 @@ public sealed class LootPool
         var drawn = choice[_random.Next(choice.Count)];
         _left.Remove(drawn);
         return drawn;
+    }
+
+    /// <summary>Takes a piece of exactly the wanted kind from the lowest tier from <paramref name="leastTier"/> up that has one, else null.</summary>
+    private Equipment? TakeExact(ItemTier leastTier, bool wantItem)
+    {
+        for (var tier = leastTier; tier <= ItemTier.Vampiric; tier++)
+        {
+            if (TakeFrom(tier, wantItem, exact: true) is { } drawn)
+            {
+                return drawn;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

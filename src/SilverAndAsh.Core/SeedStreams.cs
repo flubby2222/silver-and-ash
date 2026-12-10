@@ -58,6 +58,9 @@ public enum SeedStream
 
     /// <summary>The seed of the run after this one (<c>LevelZero.NextRun</c>, <c>GameWorld.Restarted</c>).</summary>
     NextRun,
+
+    /// <summary>Which chests must give a weapon and which an item (<c>LootPlan.Guarantee</c>).</summary>
+    ChestKinds,
 }
 
 /// <summary>
@@ -89,6 +92,7 @@ public static class SeedStreams
         SeedStream.WeaponHits => (seed * 8191) ^ 0x2B1E57,
         SeedStream.Sound => seed ^ 0x50554E44,
         SeedStream.NextRun => (seed * 7307) ^ 0x2E87_0B1,
+        SeedStream.ChestKinds => (seed * 2377) ^ 0x4B1D_5C3,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

@@ -453,7 +453,7 @@ public class WeaponEffectTests
             Drops = Balance.Default.Drops with { GhoulChance = 0f, BatChance = 0f },
             Silver = Balance.Default.Silver with { GhoulChance = 0f, BatChance = 0f },
             Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f },
-            Loot = Balance.Default.Loot with { ItemShare = 0f, HigherTierChance = 0f },
+            Loot = Balance.Default.Loot with { ItemShare = 0f, HigherTierChance = 0f, GuaranteedWeapons = 0, GuaranteedItems = 0 },   // issue #1042: the guarantee would make this lone chest an item by chance
             Chests = Balance.Default.Chests with { Beggar = Balance.Default.Chests.Beggar with { EquipmentChance = 1f } },
             StatusEffects = Effects with { WeaponShare = 1f },
         };
