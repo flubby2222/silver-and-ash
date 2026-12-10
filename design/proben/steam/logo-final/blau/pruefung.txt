@@ -1,0 +1,14 @@
+Pruefung Logo final Runde 2 (#937), Schild B_L1B: Flaeche tiefes Nachtblau, Akzente tiefes Rot, Goldkanten, Buchstaben Gold
+Steam-Vorgaben geprueft am 2026-12-08 (Formate unveraendert zu Runde 1, siehe ../pruefung.txt).
+
+Formate: header 920x430, kapsel_klein 462x174, main 1232x706, vertikal 748x896, bibliothek 600x900,
+hintergrund 1438x810, hero 3840x1240 (ohne Logo), logo-bibliothek transparentes PNG 1280 px breit, liste, uebersicht.
+Logo-Lage unveraendert: nichts ragt heraus, Jaeger 0 % verdeckt, Mond 0 %, Schloss-Prozentwerte durch grobe Maske
+(Sockel/Boden) hoch, im Bild kein Turm und kein Fenster verdeckt. Schloss-Maske nicht eingegrenzt.
+
+Kontrast zur Szene: Das Blau hebt sich in allen Formaten klar von der roten Szene ab (Komplementaer zu Rot/Orange);
+das Rot der Fassung B_L1V ging im roten Himmel und Boden eher unter. In kapsel_klein (462x174) ist die Schildkante
+sofort sichtbar, das Gold der Buchstaben steht hell auf dunklem Blau und ist besser lesbar als auf Rot.
+Die rote Innenlinie bleibt in der kleinen Kapsel als dunkler Strich erkennbar, Nieten verschwinden.
+Material: Blau (0.001,0.004,0.038) mit Lack, nicht schwarz; Rot (0.24,0.004,0.014).
+Offen: Bei hellerer Welt wirkte das Blau zu hell/mittelblau (zwei Durchlaeufe dunkler gestellt).

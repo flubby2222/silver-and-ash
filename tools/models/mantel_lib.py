@@ -458,12 +458,55 @@ def szenario(name):
     return dict(tab[name], name=name)
 
 
+def szenario_eigen(name, T, nach, s, boe=False, reihe=None, takt=None, richtungen=None, flatter=None):
+    """Eigenes Wind-Szenario (Steam-Animation, Issue #937): Wind weht in Richtung nach (Vektor in Spielachsen x rechts, y oben,
+    z vorn; nur der waagerechte Teil zaehlt), Staerke s (m/s), Dauer T (s, eine nahtlose Schleife).
+    reihe: Zeitreihe von Staerke-Faktoren, gleichmaessig ueber T verteilt und periodisch (linear zwischen den Werten), ersetzt die
+    eingebaute Schwankung; so laesst sich eine Boeenfolge aus einer anderen Quelle (etwa dem Funkenflug) uebernehmen.
+    takt: Grundperiode (s) der eingebauten Schwankung und des Flatterns je Bahn (luft_je_bahn); T muss ein ganzzahliges Vielfaches
+    sein. Ohne takt gilt T (wie die festen Szenarien). Der Name bekommt eine Pruefsumme der Windwerte, damit der Cache sie trennt.
+    richtungen (Runde 9t): Zeitreihe von Richtungen (je Wert ein Vektor in Spielachsen, wohin der Wind weht, auch mit senkrechtem Teil),
+    gleichmaessig ueber T und periodisch; ersetzt dann die feste Richtung nach.
+    flatter (Runde 9t): dict(a, hz, n, saum, boe, welle, seed) fuer schnelles Flattern am Saum, siehe flatter_beschleunigung."""
+    import hashlib
+    import json
+    d = np.asarray(nach, float)
+    aus = math.degrees(math.atan2(-d[0], -d[2]))                # Wind kommt aus der Gegenrichtung
+    w = dict(aus=round(aus, 4), s=float(s), boe=bool(boe))
+    if reihe is not None:
+        w["reihe"] = [round(float(v), 5) for v in reihe]
+    if richtungen is not None:
+        w["richtungen"] = [[round(float(c), 5) for c in v] for v in richtungen]
+    if flatter:
+        w["flatter"] = {k: (round(float(v), 5) if not isinstance(v, (list, tuple)) else [float(x) for x in v]) for k, v in flatter.items()}
+    if takt:
+        k = T / float(takt)
+        if abs(k - round(k)) > 1e-6:
+            raise ValueError("T muss ein ganzzahliges Vielfaches von takt sein")
+        w["takt"] = float(takt)
+    h = hashlib.md5(json.dumps(dict(w, T=T), sort_keys=True).encode()).hexdigest()[:6]
+    return dict(T=float(T), schleife=True, wind=w, name="%s_%s" % (name, h))
+
+
+def _takt(sz):
+    return (sz["wind"] or {}).get("takt", sz["T"])
+
+
+def _reihe(w, t, T):
+    """Faktor der Zeitreihe zur Zeit t (periodisch ueber T, linear)."""
+    r = w["reihe"]
+    x = (t / T) % 1.0 * len(r)
+    i = int(math.floor(x)) % len(r)
+    f = x - math.floor(x)
+    return r[i] * (1 - f) + r[(i + 1) % len(r)] * f
+
+
 def wind_zeit(sz, t):
     """Windgeschwindigkeit (3,) in der Welt zur Zeit t (s) und eine Bahn-Schwankung ist Sache von luft_je_bahn."""
     w = sz["wind"]
     if not w:
         return np.zeros(3)
-    T = sz["T"]
+    T = _takt(sz)
     ph = 2 * math.pi * t / T
     if w["boe"]:
         aus = math.radians(w["aus"] + 45.0 * math.sin(ph + 0.6))
@@ -474,7 +517,52 @@ def wind_zeit(sz, t):
     else:
         aus = math.radians(w["aus"])
         s = w["s"] * (1.0 + 0.18 * math.sin(ph + 1.0) + 0.08 * math.sin(3 * ph + 0.4))
+    if "reihe" in w:
+        s = w["s"] * _reihe(w, t, sz["T"])
+    if "richtungen" in w:
+        return s * _richtung(w["richtungen"], t, sz["T"])
     return -s * np.array([math.sin(aus), 0.0, math.cos(aus)])
+
+
+def _richtung(r, t, T):
+    """Richtung (Einheitsvektor) der Reihe r zur Zeit t, periodisch, linear zwischen den Werten und neu normiert."""
+    x = (t / T) % 1.0 * len(r)
+    i = int(math.floor(x)) % len(r)
+    f = x - math.floor(x)
+    v = np.asarray(r[i]) * (1 - f) + np.asarray(r[(i + 1) % len(r)]) * f
+    return v / max(1e-9, np.linalg.norm(v))
+
+
+def flatter_vorbereiten(fl, T, seed_bahnen=NB):
+    """Frequenzen und Phasen des Flatterns (fester Seed). Frequenzen werden auf ganze Vielfache von 1/T gerundet: die Schleife bleibt nahtlos."""
+    rng = np.random.default_rng(int(fl.get("seed", 3)))
+    lo, hi = fl.get("hz", (2.2, 4.2))
+    n = int(fl.get("n", 3))
+    fr = np.round(rng.uniform(lo, hi, (seed_bahnen, n)) * T) / T           # je Bahn n Frequenzen
+    ph = rng.uniform(0, 2 * math.pi, (seed_bahnen, n, 2))                  # je Frequenz Phase quer und senkrecht
+    gw = rng.uniform(0.6, 1.0, (seed_bahnen, n))
+    gw /= np.sqrt((gw ** 2).sum(axis=1, keepdims=True))
+    return dict(fr=fr, ph=ph, gw=gw)
+
+
+def flatter_beschleunigung(fl, vor, t, w, s0, ebene, bahn):
+    """Schnelles Flattern (Runde 9t): Beschleunigung (NP, 3) quer zum Wind (waagerecht) und etwas senkrecht. Staerke a (m/s^2) bei
+    Grundwind, waechst mit (|Wind|/Grundwind)^boe (in Boeen mehr), nach unten mit (Ebene/NG)^saum (Saum flattert am meisten); jede Bahn hat
+    eigene Frequenzen (hz), die Phase laeuft je Ebene um welle (Bruchteil einer Periode) weiter: eine Welle laeuft den Mantel hinunter."""
+    sw = float(np.linalg.norm(w))
+    if sw < 1e-6 or fl.get("a", 0) <= 0:
+        return np.zeros((len(ebene), 3))
+    d = w / sw
+    q = np.array([-d[2], 0.0, d[0]])
+    qn = np.linalg.norm(q)
+    q = q / qn if qn > 1e-6 else np.array([1.0, 0.0, 0.0])
+    amp = fl["a"] * (sw / max(1e-6, s0)) ** fl.get("boe", 1.0)
+    e = ebene / float(NG)
+    arg = 2 * math.pi * (vor["fr"][bahn] * t - fl.get("welle", 0.2) * e[:, None])        # (NP, n)
+    quer = (vor["gw"][bahn] * np.sin(arg + vor["ph"][bahn, :, 0])).sum(axis=1)
+    senk = (vor["gw"][bahn] * np.sin(arg + vor["ph"][bahn, :, 1])).sum(axis=1)
+    gew = amp * e ** fl.get("saum", 1.5)
+    return gew[:, None] * (quer[:, None] * q[None, :] + fl.get("senkrecht", 0.4) * senk[:, None] * np.array([0.0, 1.0, 0.0])[None, :])
 
 
 def luft_je_bahn(t, T):
@@ -577,12 +665,14 @@ def simuliere(rig, sz, grenzen=True, vorlauf=4.0):
     X = zur_welt(rig.rest, kb["x"][0], kb["z"][0], kb["yaw"][0])
     Xalt = X.copy()
     Zalt = X.copy()
+    fl = (sz["wind"] or {}).get("flatter")
+    fl_vor = flatter_vorbereiten(fl, sz["T"]) if fl else None
     for i in range(N):
         x0, z0, yw = kb["x"][i], kb["z"][i], kb["yaw"][i]
         ziel = zur_welt(rig.rest, x0, z0, yw)
         t = (i - warm) * DT
         w = wind_zeit(sz, t) if sz["wind"] else np.zeros(3)
-        mod = luft_je_bahn(t, sz["T"]) if sz["wind"] else np.ones(NB)
+        mod = luft_je_bahn(t, _takt(sz)) if sz["wind"] else np.ones(NB)
         vel = (X - Xalt) / DT
         rel = w[None, :] - vel
         rn = np.linalg.norm(rel, axis=1, keepdims=True)
@@ -591,6 +681,8 @@ def simuliere(rig, sz, grenzen=True, vorlauf=4.0):
                         -np.sin(yw) * rig.normalen[:, 0] + np.cos(yw) * rig.normalen[:, 2]], axis=1)[rig.bahn]
         f = 0.35 + 0.65 * np.abs((richt * nrm).sum(axis=1))
         a = -(rig.omega ** 2)[:, None] * (X - ziel) + p["c_luft"] * (f * mod[rig.bahn])[:, None] * rel
+        if fl:
+            a = a + flatter_beschleunigung(fl, fl_vor, t, w, sz["wind"]["s"], rig.ebene, rig.bahn)
         relv = (X - Xalt) - (ziel - Zalt)
         Xn = X + (X - Xalt) - dam[:, None] * relv + a * DT * DT
         Xn[rig.ebene == 0] = ziel[rig.ebene == 0]
