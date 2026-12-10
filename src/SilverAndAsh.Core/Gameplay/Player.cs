@@ -49,6 +49,7 @@ public sealed partial class Player
         Stamina = new Stamina(_player);
         MeleeCooldown = new Cooldown(balance.Blade.Cooldown);
         MeleeCharge = new MeleeCharge(balance.Blade);
+        _meleeBuffer = new InputBuffer(_player.AttackBufferWindow);
 
         // Every run starts with the silver blade and the pistol (decision record 0008).
         _balance = balance;
@@ -509,6 +510,9 @@ public sealed partial class Player
         Melee = kind;
         MeleeCooldown = new Cooldown(values.Cooldown);
         MeleeCharge = new MeleeCharge(values);
+
+        // The new weapon is ready at once: a press meant for the old one must not swing it (issue #1024).
+        _meleeBuffer.Clear();
     }
 
     /// <summary>The ranged weapons carried: <see cref="RangedSlotCount"/> places, empty ones null.</summary>
@@ -1016,8 +1020,8 @@ public sealed partial class Player
     }
 
     /// <summary>
-    /// Blade and pistol: each needs a fresh press and a finished cooldown. They work in every movement
-    /// (jumping, dash, dodge) and cost no stamina. Done after moving, so the events start at the eyes'
+    /// Blade and pistol: each needs a fresh press and a finished cooldown (the blade also takes a press remembered from
+    /// shortly before, issue #1024). They work in every movement (jumping, dash, dodge) and cost no stamina. Done after moving, so the events start at the eyes'
     /// position of this tick.
     /// </summary>
     private void Attack(PlayerInput input)
@@ -1030,6 +1034,8 @@ public sealed partial class Player
                 MeleeCharge.Release();
             }
 
+            // Nor may a press remembered before dying wait for anything (issue #1024).
+            _meleeBuffer.Clear();
             return;
         }
 
@@ -1048,10 +1054,13 @@ public sealed partial class Player
         UseRanged(reloadPressed, shootPressed);
     }
 
-    /// <summary>Blade: pressing starts charging (only when the cooldown is over), holding charges, letting go swings.</summary>
+    /// <summary>
+    /// Blade: pressing starts charging (only when the cooldown is over), holding charges, letting go swings. A press
+    /// shortly before the cooldown is over is remembered and starts the charge in the first tick it may (issue #1024).
+    /// </summary>
     private void UseBlade(bool pressed, bool held)
     {
-        if (pressed && MeleeCooldown.IsReady)
+        if (StartsMelee(pressed))
         {
             MeleeCharge.Start();
             _events.Add(new MeleeChargeStarted(Id, Melee, MeleeCharge.FullTicks) { Place = EyePosition });
@@ -1067,6 +1076,39 @@ public sealed partial class Player
             _events.Add(new MeleeSwung(Id, EyePosition, View.Forward, charge, Melee) { Place = EyePosition });
         }
     }
+
+    /// <summary>
+    /// Whether the melee weapon starts charging in this tick: on a fresh press or a remembered one, once the cooldown is
+    /// over and no charge is running - a remembered press that started the charge after the button was let go must not
+    /// be started again by the next press, which only holds it (exactly one swing). A press while the cooldown still
+    /// runs is remembered for <see cref="PlayerBalance.AttackBufferWindow"/>; starting forgets it.
+    /// </summary>
+    private bool StartsMelee(bool pressed)
+    {
+        _meleeBuffer.Tick();
+        if (!MeleeCooldown.IsReady)
+        {
+            if (pressed)
+            {
+                _meleeBuffer.Press();
+            }
+
+            return false;
+        }
+
+        if (MeleeCharge.IsCharging || !(pressed || _meleeBuffer.IsPending))
+        {
+            return false;
+        }
+
+        _meleeBuffer.Clear();
+        return true;
+    }
+
+    /// <summary>True while a melee press waits for the cooldown to end (issue #1024) - it will start the next charge.</summary>
+    public bool HasBufferedMelee => _meleeBuffer.IsPending;
+
+    private readonly InputBuffer _meleeBuffer;
 
     /// <summary>One more tick of holding the charge; tells when it stalls (the stamina ran out before it was full).</summary>
     private void ChargeOn()

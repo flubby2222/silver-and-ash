@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Nahkampf: Angriff vormerken (#1024):** Wer die Nahkampftaste kurz vor dem Ende der Erholung nach einem Schlag drückt, verliert den Druck nicht mehr: Er wird vorgemerkt und startet das Aufladen im ersten Tick, in dem die Waffe wieder bereit ist, auch mitten im Dash oder Ausweichen. Das Fenster steht in `balance.json` (`player.attackBufferWindow`, **vorläufig** 0,2 s; 0 schaltet es ab); wer früher drückt, dessen Druck verfällt wie bisher. Mehrfaches Drücken im Fenster gibt genau einen Schlag; Tod oder ein Wechsel der Nahkampfwaffe verwerfen den vorgemerkten Druck. Jeder Spieler hat seinen eigenen. Fernwaffen sind unverändert. Bestehende Balancing-Werte ändern sich nicht.
 - **Spielzeit messen (#963):** `runs.log` hält jetzt auch abgebrochene Durchläufe fest (`aborted`: zurück zum Titel, Spiel geschlossen oder mit F5 neu gestartet) und am Ende jeder Zeile die Spielzeit in Ticks und den Raum, in dem der Lauf endete (`| ticks 45264 | room boss/great-hall.txt`). Wer in den zwei Sekunden zwischen Tod oder Sieg und Endbildschirm schließt, verliert den Lauf nicht mehr. `tools/spielzeit.ps1` gibt Median, Minimum und Maximum der Spielzeit aus, getrennt nach gewonnen und verloren ([docs/balancing.md](docs/balancing.md#spielzeit-ablesen-963)). Alles bleibt lokal; Spielregeln und Balancing-Werte ändern sich nicht.
 
 ### Behoben
