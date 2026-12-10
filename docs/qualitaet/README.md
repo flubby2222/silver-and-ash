@@ -1,6 +1,6 @@
 # Qualitätsbericht: CRAP-Score für Core
 
-Je Meilenstein ein kurzer Bericht, der zeigt, wo `SilverAndAsh.Core` riskant zu ändern ist. Er ist eine **Landkarte** für Aufräum-Issues und ein **Verlauf** über die Meilensteine – **keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR (#320).
+Je QC-Runde ein kurzer Bericht, der zeigt, wo `SilverAndAsh.Core` riskant zu ändern ist. Er ist eine **Landkarte** für Aufräum-Issues und ein **Verlauf** über die Runden – **keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR (#320).
 
 ## Die Formel
 
@@ -70,6 +70,14 @@ Zu jeder QC-Runde (Ende eines Meilensteins) liest eine **frische Sitzung** `Silv
 
 Vor jedem Release führt die Leitung `powershell -ExecutionPolicy Bypass -File tools/abnahmen-pruefen.ps1` aus; es listet die Urteile des Menschen aus [docs/design/abnahmen.md](../design/abnahmen.md), die noch nicht eingebaut oder ungeklärt sind, und bricht bei Zeilen ohne Quelle oder ohne Eintrag in „Eingebaut in“ ab. Es ist keine Schranke für einzelne PRs.
 
+## QC-Runden nach Kalender
+
+Seit [ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md) läuft die QC nach Kalender: eine **leichte Runde** alle zwei Wochen montags (nur Skripte: CRAP-Bericht, `dotnet list package --vulnerable`, `tools/abnahmen-pruefen.ps1`, Bestandsprüfer für Modelle, Überschneidungs-Prüfer für offene PRs) und ab 2027-01-11 als jede zweite Runde eine **große Runde**, dazu am Ende eines Meilensteins (zusätzlich Architektur-Durchsicht, Stryker-Teillauf, Gelerntes-Notizen verdichten). Raster: 2026-12-14 leicht, 2026-12-28 leicht, 2027-01-11 groß, 2027-01-25 leicht, 2027-02-08 groß.
+
+- **Jede Runde endet in einer Verbesserung**, die bis zur nächsten Runde umgesetzt ist. Das Protokoll der nächsten Runde beginnt damit, was daraus wurde. Was sonst auffällt und kein Fehler ist, kommt ins Sammel-Issue des Meilensteins.
+- **Kennzahlen je Runde** stehen in [verlauf.md](verlauf.md). Sie zeigen, ob die Qualität über die Runden steigt; sie sind Zeiger, keine Ziele.
+- **Pakete mit bekannter Sicherheitslücke** bricht schon der Build ab (NuGet-Audit des SDK 10 meldet sie als Warnung, Warnungen sind Fehler). `dotnet list package --vulnerable` in der leichten Runde fängt Lücken, die bekannt werden, während kein PR offen ist.
+
 ## Berichte
 
 | Datum | CRAP-Bericht | Architektur-Durchsicht |
@@ -78,6 +86,7 @@ Vor jedem Release führt die Leitung `powershell -ExecutionPolicy Bypass -File t
 | 2026-11-19 | [crap-2026-11-19.md](crap-2026-11-19.md) | |
 | 2026-11-24 | [crap-2026-11-24.md](crap-2026-11-24.md) | |
 | 2026-11-30 | [crap-2026-11-30.md](crap-2026-11-30.md) | [architektur-2026-11-30.md](architektur-2026-11-30.md) |
+| 2026-12-01 | [crap-2026-12-01.md](crap-2026-12-01.md) | – |
 
 Die Durchsicht vom 2026-11-20 steht als Kommentar im Issue #328.
 
@@ -85,7 +94,7 @@ Modellbestand gegen die Prüflisten der Art Bible (Issue #1118): `python tools/m
 
 # Mutation Testing für Core (Stryker.NET)
 
-Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing prüft, ob die Tests eine Stelle auch **bemerken**, wenn sie kaputt ist (Issue #494). Einmal je Meilenstein-Ende, neben dem CRAP-Bericht; wie dieser ist es eine **Landkarte, keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR. Die Gegenprobe von Hand in jedem PR bleibt.
+Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing prüft, ob die Tests eine Stelle auch **bemerken**, wenn sie kaputt ist (Issue #494). In jeder großen QC-Runde, neben dem CRAP-Bericht; wie dieser ist es eine **Landkarte, keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR. Einzige Ausnahme sind PRs der Risikoklasse *hoch* ([ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md)): Dort fährt der Tester vor dem Merge einen Teillauf über die geänderten Dateien. Die Gegenprobe von Hand in jedem PR bleibt.
 
 ## Was es ist
 
