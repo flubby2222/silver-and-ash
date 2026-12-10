@@ -1,6 +1,7 @@
-# Stop hook: the lead must open an AskUserQuestion window whenever it asks the human to do something.
+# Stop hook: whenever the lead asks the human to do something, the turn must give him a way to answer:
+# reply buttons under the closing message (wrap_up with a question) or an AskUserQuestion window.
 # Trigger: the last assistant text of the turn has a powershell code block or a signal word,
-# and the same turn has no AskUserQuestion call. Then the stop is blocked (exit code 2).
+# and the same turn has neither of the two calls. Then the stop is blocked (exit code 2).
 # A turn is everything since the last line that started work for the main session: a message of the
 # human, a task notification or a report of another session (Stop fires after each of these turns).
 # Tool results, side-chain lines, meta notes without origin and continuation summaries start no turn.
@@ -18,6 +19,8 @@ $signalWords = @(
 )
 $codeBlockPattern = '(?i)```\s*powershell\b'
 $questionTool = 'AskUserQuestion'
+$buttonTool = 'mcp__ccd_turn__wrap_up'   # counts only with a question ("ask"), which brings the reply buttons
+$buttonAskPattern = '"ask":"[^"]'
 
 # The transcript is read from the end in growing chunks; logs can be hundreds of MB.
 $firstChunkBytes = 2MB
@@ -115,7 +118,7 @@ try {
     $trigger = Get-Trigger $lastText
     if (-not $trigger) { exit 0 }
 
-    # Only now the question is looked for: a call in the turn lets the stop pass.
+    # Only now the answer path is looked for: reply buttons or a window in the turn let the stop pass.
     if ($null -eq $turn) {
         if (-not $path -or -not (Test-Path -LiteralPath $path)) { throw "transcript not found: '$path'" }
         $turn = Get-TurnLines $path
@@ -123,11 +126,12 @@ try {
     foreach ($line in $turn) {
         if ($line -notmatch '"type":"assistant"' -or $line -match '"isSidechain":true') { continue }
         if ($line.Contains("`"name`":`"$questionTool`"")) { exit 0 }
+        if ($line.Contains("`"name`":`"$buttonTool`"") -and $line -match $buttonAskPattern) { exit 0 }
     }
 
     $ue = [string][char]0xFC
     $oe = [string][char]0xF6
-    [Console]::Error.WriteLine("R${ue}ckfragefenster fehlt: Die letzte Nachricht enth${ae}lt ein $trigger, aber in diesem Zug gab es keinen Aufruf von $questionTool. Braucht der Mensch etwas zu tun (Befehl, Entscheidung, Lesebest${ae}tigung), ${oe}ffne ein R${ue}ckfragefenster mit $questionTool; Befehle stehen zus${ae}tzlich als Codebl${oe}cke im Chat.")
+    [Console]::Error.WriteLine("Best${ae}tigung fehlt: Die letzte Nachricht enth${ae}lt ein $trigger, aber in diesem Zug gab es weder Antwort-Kn${oe}pfe ($buttonTool mit Frage) noch ein R${ue}ckfragefenster ($questionTool). Braucht der Mensch etwas zu tun (Befehl, Lesebest${ae}tigung), steht alles in der Abschlussnachricht, und darunter stehen h${oe}chstens zwei Antwort-Kn${oe}pfe. Ein R${ue}ckfragefenster ist nur f${ue}r Entscheidungen zwischen mehreren Wegen da.")
     exit 2
 }
 catch {
