@@ -1,0 +1,2 @@
+header       920x430  Ansicht kopf  Ausschnitt x=653 y=0 b=2650 h=1238Faktor 1.40 (verlangt 2.40)    Logo 502x70 bei (28,344)  Ueberdeckung Jaeger 0.0 % Schloss 7.5 % Mond 0.0 %  [LOGO UEBER MOTIV]  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+main         1232x706  Ansicht breit Ausschnitt x=38 y=0 b=3763 h=2157Faktor 2.38 (verlangt 2.40)    Logo 842x114 bei (37,561)  Ueberdeckung Jaeger 0.2 % Schloss 1.7 % Mond 0.0 %  [LOGO UEBER MOTIV]  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
