@@ -193,6 +193,12 @@ public sealed partial class Player
     /// </summary>
     public int Id { get; internal set; }
 
+    /// <summary>
+    /// The room whose floor this player stood on last (null in a level without rooms) - a doorway belongs to none, so
+    /// the one before it stays. The run log says with it where a run ended (issue #963).
+    /// </summary>
+    internal RoomState? LastRoom { get; set; }
+
     /// <summary>Health of the player.</summary>
     public int Health { get; private set; }
 

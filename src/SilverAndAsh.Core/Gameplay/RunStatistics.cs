@@ -8,6 +8,9 @@ public enum RunOutcome
     Running,
     Won,
     Lost,
+
+    /// <summary>Left before it was won or lost: back to the title, restarted, or the game closed (issue #963).</summary>
+    Aborted,
 }
 
 /// <summary>
@@ -117,7 +120,9 @@ public sealed record RunSummary(
     int ArenaRooms,
     int Silver,
     bool GormSlain = false,
-    float GormFightSeconds = 0f)
+    float GormFightSeconds = 0f,
+    int Ticks = 0,
+    string? Room = null)
 {
     /// <summary>The run time as minutes:seconds, e.g. "12:34".</summary>
     public string Time
@@ -129,11 +134,15 @@ public sealed record RunSummary(
         }
     }
 
-    /// <summary>One line for the run log, e.g. "2026-11-15 18:40:12 | won | seed 123 | 12:34 | ghouls 31 | ... | silver 42".</summary>
+    /// <summary>
+    /// One line for the run log, e.g. "2026-11-15 18:40:12 | won | seed 123 | 12:34 | ghouls 31 | ... | ticks 45264 |
+    /// room boss/great-hall.txt". New fields go to the end, so older lines stay readable (tools/spielzeit.ps1).
+    /// <see cref="Room"/> is where the run ended; "-" in a level without rooms.
+    /// </summary>
     public string ToLogLine(DateTimeOffset when) => string.Create(
         CultureInfo.InvariantCulture,
         $"{when:yyyy-MM-dd HH:mm:ss} | {Outcome.ToString().ToLowerInvariant()} | seed {Seed} | {Time} | ghouls {GhoulsKilled} | "
-        + $"bats {BatsKilled} | dealt {DamageDealt} | taken {DamageTaken} | level {Level} | rooms {RoomsCleared}/{ArenaRooms} | silver {Silver} | gorm {(GormSlain ? "slain" : "alive")} {MinutesAndSeconds(GormFightSeconds)}");
+        + $"bats {BatsKilled} | dealt {DamageDealt} | taken {DamageTaken} | level {Level} | rooms {RoomsCleared}/{ArenaRooms} | silver {Silver} | gorm {(GormSlain ? "slain" : "alive")} {MinutesAndSeconds(GormFightSeconds)} | ticks {Ticks} | room {Room ?? "-"}");
 
     /// <summary>The fight against Gorm as minutes:seconds, e.g. "1:23" (0:00 if it never began).</summary>
     public string GormFightTime => MinutesAndSeconds(GormFightSeconds);
