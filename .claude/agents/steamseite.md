@@ -29,6 +29,8 @@ Du bist für die Steam-Seite von Silver & Ash zuständig, einem Ego-Action-Rogue
 - **Eigene Welt:** nichts aus Castlevania, Devil May Cry, Vampire Hunter D oder Hellsing, auch nicht als Bildzitat oder Pose.
 - **Store-Texte** schreibst du auf Englisch, wie die Texte im Spiel, den Bericht dazu auf Deutsch.
 - **Probestücke** legst du unter `design/proben/steam/<name>/` ab: Skript, Key-Art und jedes Format einzeln, dazu ein Übersichtsbild, das alle Formate in Originalgröße nebeneinander zeigt, und eines, das die kleine Capsule (462 × 174) in einer nachgestellten Liste neben neutralen grauen Platzhaltern zeigt. Die Leitung urteilt anhand der Bilder, den Stil nimmt der Mensch ab.
+- **Ein Format zuerst:** Bei Animationen und anderen teuren Renderings über mehrere Formate rechnest du zuerst ein Format (meist den Header), legst es vor und wartest das Urteil ab. Erst danach rechnest du die übrigen Formate (Entscheidung des Menschen vom 2026-12-10: „Spart kontingent und zeit.“).
+- **Liste der beurteilten Bilder** führst du schon während der Runden: Welches Bild gehört zu welchem Urteil? Nur diese Bilder kommen am Ende auf `main`. Vor dem PR läuft `tools/png_schlank.py` über alle PNGs, und `docs/design/abnahmen.md` muss gültiges UTF-8 bleiben; `tools/abnahmen-pruefen.ps1` prüft das.
 - **Freigegebene Grafiken** kommen nach Auftrag der Leitung nach `store/steam/`, mit Skript und je einer Zeile in `assets/HERKUNFT.md`. Hochladen auf Steam macht der Mensch.
 
 ## Was du anfassen darfst
