@@ -39,6 +39,62 @@ public class LootGuaranteeTests
         });
     }
 
+    // The seeds the reviews of PR #1136 named as violating the guarantee (issue #1042): 209, 528 (no item), 529, 648 (no weapon).
+    private static readonly int[] NamedSeeds = [209, 528, 529, 648];
+
+    [Fact]
+    public void Every_level_of_the_seeds_1_to_1000_and_the_named_ones_gives_a_weapon_and_an_item_without_a_secret_room()
+    {
+        var runs = LootReport.Run(Templates, Balance.Default, 1, 1000)
+            .Concat(NamedSeeds.SelectMany(seed => LootReport.Run(Templates, Balance.Default, seed, seed)))
+            .ToList();
+
+        Assert.Equal(1000 + NamedSeeds.Length, runs.Count);
+        Assert.All(runs, run =>
+        {
+            var open = run.Pieces.Where(piece => piece.Source != LootReport.SecretChests).ToList();
+            Assert.True(open.Any(piece => piece.Piece.IsWeapon), $"Seed {run.Seed}: no weapon outside the secret rooms.");
+            Assert.True(open.Any(piece => !piece.Piece.IsWeapon), $"Seed {run.Seed}: no item outside the secret rooms.");
+            Assert.InRange(run.Pieces.Count, Loot.PiecesPerLevelMin, Loot.PiecesPerLevelMax);
+        });
+    }
+
+    [Fact]
+    public void Where_no_chest_outside_the_secret_rooms_gives_equipment_Gorm_gives_both_kinds_in_a_real_run()
+    {
+        foreach (var seed in NamedSeeds)
+        {
+            var run = LootReport.Run(Templates, Balance.Default, seed, seed).Single();
+
+            var fromGorm = run.Pieces.Where(piece => piece.Source == LootReport.Gorm).ToList();
+            Assert.Equal(2, fromGorm.Count);
+            Assert.Contains(fromGorm, piece => piece.Piece.IsWeapon);
+            Assert.Contains(fromGorm, piece => !piece.Piece.IsWeapon);
+        }
+    }
+
+    [Fact]
+    public void Without_a_chest_outside_secret_rooms_giving_equipment_Gorm_must_give_both_kinds_one_each()
+    {
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Beggar), Chest(3, ChestTier.King)];
+        var giving = new HashSet<int> { 1 };
+
+        var sawWeaponFirst = false;
+        var sawItemFirst = false;
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var guarantee = LootPlan.Guarantee(seed, chests, Rooms, giving, Balance.Default);
+
+            Assert.Empty(guarantee.ChestKinds);
+            Assert.NotNull(guarantee.GormItem);
+            Assert.Equal(!guarantee.GormItem, guarantee.GormSecondItem);
+            sawWeaponFirst |= guarantee.GormItem == false;
+            sawItemFirst |= guarantee.GormItem == true;
+        }
+
+        Assert.True(sawWeaponFirst && sawItemFirst);
+    }
+
     [Fact]
     public void The_guarantee_keeps_the_corridor_of_pieces_per_level()
     {

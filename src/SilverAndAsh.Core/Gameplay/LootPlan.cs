@@ -83,8 +83,10 @@ public static class LootPlan
     /// <see cref="LootBalance.GuaranteedItems"/> an item (which chest gets which is chance, from a stream of its own);
     /// the other chests draw as before. The guarantee moves what lies in the chests and adds no piece, so the corridor
     /// of <see cref="ChestsGivingEquipment"/> holds. If there are fewer such chests than kinds to guarantee, Gorm gives the
-    /// kind still missing (<see cref="LootGuarantee.GormItem"/>); a level without chests outside secret rooms and without
-    /// Gorm cannot keep it, and the loot pool decides at the draw if that kind is left at all.
+    /// kind still missing (<see cref="LootGuarantee.GormItem"/>); if both kinds are missing (no chest outside secret rooms
+    /// gives equipment) he gives both, a second piece (<see cref="LootGuarantee.GormSecondItem"/>) - the level then has
+    /// one piece more from him than the corridor counts for, which stays within it as the chests give none outside
+    /// the secret rooms. A level without chests (a hand-made map) keeps Gorm's single piece. A level without Gorm cannot keep it, and the loot pool decides at the draw if a kind is left at all.
     /// </summary>
     public static LootGuarantee Guarantee(
         int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, IReadOnlySet<int> giving, Balance balance)
@@ -108,7 +110,9 @@ public static class LootPlan
         var forced = reachable.Zip(kinds, (index, isItem) => (index, isItem)).ToDictionary(pair => pair.index, pair => pair.isItem);
         var missing = kinds.Skip(forced.Count).ToList();
         bool? gormItem = missing.Count == 0 ? null : missing[0];
-        return new LootGuarantee(forced, gormItem);
+        // A level without any chest is a hand-made map (a generated one always has a treasure chest): Gorm keeps his one piece there.
+        bool? gormSecondItem = missing.Count < 2 || chests.Count == 0 ? null : missing[1];
+        return new LootGuarantee(forced, gormItem, gormSecondItem);
     }
 
     /// <summary>
@@ -158,4 +162,5 @@ public static class LootPlan
 /// <summary>The loot guarantee of a level (<see cref="LootPlan.Guarantee"/>, issue #1042).</summary>
 /// <param name="ChestKinds">Chests (by their number) that must give a given kind: true = an item, false = a weapon.</param>
 /// <param name="GormItem">The kind Gorm must give so that the guarantee holds (true = an item, false = a weapon); null = Gorm draws by his usual rule.</param>
-public sealed record LootGuarantee(IReadOnlyDictionary<int, bool> ChestKinds, bool? GormItem);
+/// <param name="GormSecondItem">Only if both kinds are missing in the chests: the kind of Gorm's second piece (always the other kind than <paramref name="GormItem"/>); otherwise null.</param>
+public sealed record LootGuarantee(IReadOnlyDictionary<int, bool> ChestKinds, bool? GormItem, bool? GormSecondItem = null);

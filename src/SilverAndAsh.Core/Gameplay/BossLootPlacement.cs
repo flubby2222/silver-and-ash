@@ -56,7 +56,7 @@ public static class BossLootPlacement
     public const int FartherRings = 6;
 
     /// <summary>Where the three pieces of Gorm's loot lie (<see cref="Places"/>).</summary>
-    public readonly record struct GormLootPlaces(Vector3 Equipment, Vector3 Vial, Vector3 Silver);
+    public readonly record struct GormLootPlaces(Vector3 Equipment, Vector3 Vial, Vector3 Silver, Vector3 SecondEquipment);
 
     /// <summary>A piece of loot that has its place already: the next ones keep clear of it.</summary>
     public readonly record struct LyingPiece(Vector3 Position, float HalfWidth);
@@ -88,6 +88,8 @@ public static class BossLootPlacement
             (BesideHisFeet(gormPosition, gormFacing, 1f), EquipmentDrop.BoxRadius, EquipmentReach, gormPosition - (gormFacing * UnderGormDistance)),
             (gormPosition + (gormFacing * vialDistance), BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, gormPosition + (gormFacing * UnderGormDistance)),
             (BesideHisFeet(gormPosition, gormFacing, -1f), BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, gormPosition),
+            // Issue #1042: the second piece of equipment, only used if Gorm must give both kinds; it never moves the others.
+            (gormPosition + (gormFacing * (BeforeHisFeet + (2f * EquipmentReach) + PieceClearance)), EquipmentDrop.BoxRadius, EquipmentReach, gormPosition - (gormFacing * UnderGormDistance * 0.5f)),
         ];
         var lying = new List<LyingPiece>();
         foreach (var (wanted, halfWidth, reach, lastResort) in pieces)
@@ -96,7 +98,7 @@ public static class BossLootPlacement
             lying.Add(new LyingPiece(place, halfWidth));
         }
 
-        return new GormLootPlaces(lying[0].Position, lying[1].Position, lying[2].Position);
+        return new GormLootPlaces(lying[0].Position, lying[1].Position, lying[2].Position, lying[3].Position);
     }
 
     /// <summary>

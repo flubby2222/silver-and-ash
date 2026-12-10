@@ -1322,6 +1322,11 @@ public sealed partial class GameWorld
         // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item.
         var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
         DropEquipment(LootPool.Draw(tier, mayRise: false, item: _lootGuarantee.GormItem ?? _weaponDropped, exact: _lootGuarantee.GormItem is not null), Balance.Gorm.ExtraSilver, places.Equipment);
+        if (_lootGuarantee.GormSecondItem is { } second)
+        {
+            // Both kinds missing outside the secret rooms (issue #1042): a second piece, of the other kind.
+            DropEquipment(LootPool.Draw(tier, mayRise: false, item: second, exact: true), Balance.Gorm.ExtraSilver, places.SecondEquipment);
+        }
     }
 
     /// <summary>Gap between Gorm's piece and the staircase's box; see <see cref="BossLootPlacement.StairsClearance"/>.</summary>
