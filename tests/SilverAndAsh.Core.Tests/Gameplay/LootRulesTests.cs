@@ -62,14 +62,8 @@ public class LootRulesTests
     [Fact]
     public void Every_run_finds_pieces_within_the_corridor()
     {
-        // Issue #975: every Guard's, King's and Vampire's Chest gives a piece on top of the plan, so the most pieces holds
-        // for the Beggar's Chests (and Gorm) only; the fewest holds for the whole level.
         Assert.All(Runs.Value, run =>
-        {
-            Assert.True(run.Total.Weapons + run.Total.Items >= Loot.PiecesPerLevelMin);
-            var beggarsAndGorm = run.Pieces.Count(piece => piece.Chest is null or ChestTier.Beggar);
-            Assert.True(beggarsAndGorm <= Loot.PiecesPerLevelMax, $"Seed {run.Seed}: {beggarsAndGorm} pieces from Gorm and Beggar's Chests.");
-        });
+            Assert.InRange(run.Total.Weapons + run.Total.Items, Loot.PiecesPerLevelMin, Loot.PiecesPerLevelMax));
 
         // All chests were opened, so the corridor is what the plan holds - not what the measurement missed.
         Assert.All(Runs.Value, run => Assert.Equal(run.Chests, run.ChestsOpened));
@@ -101,6 +95,26 @@ public class LootRulesTests
         // Both ways really came up, and the usual way more often than the way out.
         Assert.InRange(withWeaponBefore, 1, Runs.Value.Count - 1);
         Assert.True(usedUp < withWeaponBefore - usedUp, $"{usedUp} of {withWeaponBefore} runs with a weapon before Gorm had his tier's items used up.");
+    }
+
+    [Fact]
+    public void Good_chests_are_capped_so_that_the_corridor_holds_over_seeds_1_to_200()
+    {
+        // Issue #975: fewer and fewer good chests instead of empty ones - at most GoodChestsMax stand in a level, and
+        // every level (chests and Gorm together) holds 2 to 4 pieces, as long as the pool reaches.
+        var levelZero = new LevelZero(Templates);
+        var chestCounts = new List<int>();
+        for (var seed = 1; seed <= 200; seed++)
+        {
+            var world = levelZero.NewRun(seed, Balance.Default);
+            var good = world.Chests.Count(chest => chest.Tier != ChestTier.Beggar);
+            Assert.True(good <= Balance.Default.Chests.GoodChestsMax, $"Seed {seed}: {good} good chests.");
+            chestCounts.Add(world.Chests.Count);
+            var pieces = LootReport.Measure(world);
+            Assert.InRange(pieces.Total.Weapons + pieces.Total.Items, Loot.PiecesPerLevelMin, Loot.PiecesPerLevelMax);
+        }
+
+        Assert.True(chestCounts.Max() > chestCounts.Min(), "Every level has the same number of chests - the test would prove little.");
     }
 
     [Fact]

@@ -59,16 +59,22 @@ public static class LootPlan
 
     /// <summary>
     /// Issue #975: every chest but a Beggar's Chest holds equipment, as far as the loot pool reaches (an empty pool gives
-    /// extra silver instead, see <c>GameWorld.DropEquipment</c>). That is <see cref="ChestsWithEquipment"/> - which keeps
-    /// deciding the Beggar's Chests and the fewest pieces of a level - plus all chests of the higher tiers, so the most
-    /// pieces of the corridor no longer leaves a Guard's, King's or Vampire's Chest empty. Rolls nothing of its own.
+    /// extra silver instead, see <c>GameWorld.DropEquipment</c>). The Beggar's Chests keep what <see cref="ChestsWithEquipment"/>
+    /// planned for them, but the corridor stays the master: they are left out, the last chest first, as far as the chests
+    /// above the Beggar's would push the level over the most pieces. The placement of the chests
+    /// (<see cref="ChestsBalance.GoodChestsMax"/>) makes sure those alone never do. Rolls nothing of its own.
     /// </summary>
     public static IReadOnlySet<int> ChestsGivingEquipment(
         int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, bool withBoss, Balance balance)
     {
-        var with = ChestsWithEquipment(seed, chests, rooms, withBoss, balance).ToHashSet();
-        with.UnionWith(Enumerable.Range(0, chests.Count).Where(index => chests[index].Tier != ChestTier.Beggar));
-        return with;
+        var planned = ChestsWithEquipment(seed, chests, rooms, withBoss, balance);
+        var good = Enumerable.Range(0, chests.Count).Where(index => chests[index].Tier != ChestTier.Beggar).ToHashSet();
+        var most = Math.Max(0, balance.Loot.PiecesPerLevelMax - (withBoss ? 1 : 0));
+
+        var beggars = planned.Where(index => !good.Contains(index)).Order().ToList();
+        var room = Math.Max(0, most - good.Count);
+        good.UnionWith(beggars.Take(room));
+        return good;
     }
 
     /// <summary>

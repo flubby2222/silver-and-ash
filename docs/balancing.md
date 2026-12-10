@@ -167,25 +167,38 @@ Schlösser in Schatzräumen je Lauf: Min 1, Median 2, Max 5. Der Wert „vorher�
 - Eine Ebene mit weniger Kisten als dem Mindestwert kann ihn nicht erreichen. Eine Ebene ohne Gorm hat keine Waffen-Garantie. Beides kommt in Ebene 0 nicht vor.
 - Der Händler fehlt noch. Mit ihm muss der Korridor neu gemessen werden.
 
-### Jede Kiste gibt Ausrüstung – 10.12.2026 (Issue #975)
+### Weniger und seltenere gute Kisten – 10.12.2026 (Issue #975, vorläufig)
 
-**Anlass:** Wunsch des Menschen: „Alle Kisten sollten (solange pool vorhanden) items/Waffen dropen, bis auf die Beggars Chest“.
+**Anlass:** Zwei Urteile des Menschen. Erstens: „Alle Kisten sollten (solange pool vorhanden) items/Waffen dropen, bis auf die Beggars Chest“. Zweitens, nachdem die erste Fassung die Beute je Lauf auf Ø 5,8 Stücke gehoben hatte: „Weniger Kisten spawns und Gute kisten spawnen seltener“, „so angepasst, dass das target erreicht wird“. Das Ziel ist der Korridor aus #974: 2 bis 4 Stücke je Ebene, Kisten und Gorm zusammen. **Alle neuen Werte sind vorläufig** (bis zur Balancing-Runde vor dem Release).
 
-**Bestand vorher:** Vier Kistenarten (Beggar, Guard, King, Vampire). Jede gab Silber, ein Blutfläschchen nach Chance und Ausrüstung nach der Chance ihrer Stufe (0,3 / 0,5 / 0,8 / 1,0), danach schob der Korridor von `LootPlan` die Zahl der Kisten mit Ausrüstung nach `loot.piecesPerLevelMin` .. `Max`. Leer blieb eine Kiste also (a) durch einen verlorenen Wurf, (b) weil der Höchstwert sie strich (die niedrigste Stufe zuerst, auch Guard- und King-Kisten), (c) weil der Beute-Topf für ihre Stufe leer war (dann gibt sie ihr Silber ein zweites Mal; das bleibt so).
+**Bestand vorher (wo Zahl und Stufe der Kisten festgelegt werden):** [`ChestPlacement.Place`](../src/SilverAndAsh.Core/World/ChestPlacement.cs) beim Bau der Ebene. Kampfräume bekommen eine Kiste mit Chance `chests.combatRoomChance` (0,25), Schatzräume `treasureChestsMin..Max` (1 bis 2), jeder Geheimraum eine. Die Stufe würfelt `PickTier` aus den Anteilen je Stufe (`combatShareNear/Far`, `treasureShare`, `lockedTreasureShare`, `secretShare`). Schloss, Silber und Fläschchen würfelt `Roll`. Die Ausrüstung entscheidet erst beim Weltbau `LootPlan` (Korridor 2 bis 4). Gemessen über Seeds 1..200: **Kisten je Lauf Min 4, Median 7, Max 11 (Ø 7,1)**, davon gute Kisten (Guard, King, Vampire) Ø 4,53.
 
-**Regel jetzt:** [`LootPlan.ChestsGivingEquipment`](../src/SilverAndAsh.Core/Gameplay/LootPlan.cs) nimmt den bisherigen Plan und ergänzt alle Kisten außer der Beggar's Chest. Die Beggar's Chest bleibt wie sie war (Chance, Höchst-, Mindestzahl). Es gibt keinen neuen Balancing-Wert und keinen neuen Zufall. `loot.piecesPerLevelMax` begrenzt damit nur noch die Beggar-Kisten und Gorm; `piecesPerLevelMin` gilt weiter für die ganze Ebene.
+**Die Regel bleibt, der Weg ist ein anderer:** Jede Kiste außer der Beggar's Chest gibt ein Stück, solange der Topf reicht ([`LootPlan.ChestsGivingEquipment`](../src/SilverAndAsh.Core/Gameplay/LootPlan.cs)). Damit der Korridor trotzdem hält, gibt es weniger Kisten und weniger gute:
+- `combatRoomChance` 0,25 → **0,15**; `treasureChestsMax` 2 → **1** (ein Schatzraum hat eine Kiste).
+- Anteile verschoben: Beggar's Chest häufiger (Kampfraum 0,70/0,55 → **0,80/0,65**; Schatzraum 0,20 → **0,40**), Guard's seltener (0,27/0,37 → **0,18/0,28**; Schatzraum 0,45 → **0,35**), King's seltener (0,03/0,08 → **0,02/0,07**; Schatzraum 0,30 → **0,20**). Vampire's und Geheimraum-Anteile unverändert.
+- Neuer Wert **`goodChestsMax` = 3**: höchstens so viele Kisten über der Beggar's Chest je Ebene. Was darüber läge, wird beim Platzieren zur Beggar's Chest an derselben Stelle (niedrigste Stufe zuerst, innerhalb der Stufe die zuletzt platzierte); die Kiste eines Geheimraums wird nie umgewandelt. Der Raum bleibt ein Kistenraum, keine Kiste ist leer, und der Korridor hält: 3 gute Kisten + Gorm = 4 Stücke höchstens, mit Beggar's Chests aus dem Plan nie mehr als der Höchstwert (`ChestsGivingEquipment` begrenzt sie).
+- `equipmentChance` je Stufe (0,3 / 0,5 / 0,8 / 1): Für Guard, King und Vampire **wirkungslos** (die Stufen geben immer, nur der leere Topf macht eine Kiste leer); sie bleiben in `balance.json` stehen, damit die Datei zur Beggar's Chest passt (dort gilt 0,3 weiter) und kein Format bricht. Entfernen wäre eine eigene Aufräum-Änderung.
 
-**Vorher/Nachher** (Seeds 1..200, `dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..200`):
+**Vorher/Nachher** (Seeds 1..200, `dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..200`, main gegen diesen Zweig):
 
-| Maß | Vorher | Nachher |
-|---|---|---|
-| Waffen je Lauf (Min–Max, Mittel) | 1–3, 1,27 | 1–5, 2,05 |
-| Gegenstände je Lauf | 1–3, 2,52 | 1–6, 3,77 |
-| Ausrüstung je Lauf (Min–Max, Mittel) | 2–4, 3,79 | 3–10, 5,82 |
-| Läufe mit 5 oder mehr Stücken | 0 von 200 | 176 von 200 |
-| Silber, Blutfläschchen, Munition, Schlüssel | gleich | gleich |
+| Maß (je Lauf) | Vorher (main) | Nachher | Änderung |
+|---|---|---|---|
+| Kisten (Min / Median / Max, Mittel) | 4 / 7 / 11, 7,1 | 3 / 5 / 8, 4,9 | −30 % |
+| Gute Kisten (Mittel) | 4,53 | 2,68 | −41 % |
+| – Guard / King / Vampire | 2,45 / 1,77 / 0,31 | 1,12 / 1,33 / 0,23 | |
+| Beggar's Chests | 2,58 | 2,26 | |
+| Ausrüstung (Stücke) | 2–4, 3,79 | 3–4, 3,86 | Korridor 2–4 hält in 200 von 200 Läufen |
+| Läufe mit 4 Stücken | 163 | 172 | |
+| Waffen / Gegenstände (Mittel) | 1,27 / 2,52 | 1,25 / 2,61 | |
+| **Silber** (Mittel, Min–Max) | 443,6 (312–717) | **373,8 (285–512)** | **−16 %** |
+| **Blutfläschchen** (Mittel) | 10,30 | **9,74** | **−5 %** |
+| Schlüssel (Mittel) | 6,34 | 5,88 | −7 % |
+| Munition | 3,28 | 3,28 | gleich |
+| Schlösser in Schatzräumen (Median, Max) | 2, 5 | 2, 3 | |
 
-**Offen für die Balancing-Runde:** Die Beute je Lauf steigt deutlich (Ø +2 Stücke), und der Korridor 2 bis 4 gilt nicht mehr für die ganze Ebene. Die Werte sind unverändert gelassen; ob der Korridor, die Chancen je Stufe oder die Kistenzahl angepasst werden, entscheidet die Runde.
+**Was weniger Kisten für Silber und Fläschchen heißt:** Das Silber sinkt um rund 70 je Lauf (−16 %); der Gegner-Anteil (Ø 95) und Gorms (Ø 124) bleiben, ausgefallen ist Kisten-Silber, vor allem aus Kampf- und Schatzräumen (Kampfraum Ø 66 → 36, Schatzraum Ø 109 → 70). Die Fläschchen sinken kaum (−5 %), weil der größere Teil von den Gegnern kommt (Ø 7,2 von 10,3); die gute Kiste mit der höchsten Fläschchen-Chance (Vampire 1,0, King 0,5) wird seltener, die Beggar's Chest (0,1) häufiger. Wer die Silber-Wirtschaft halten will, muss `silverMin/Max` der Kisten oder die Gegner-Drops anheben; das ist eine Entscheidung für die Balancing-Runde, hier nicht angefasst.
+
+**Grenzen (ehrlich):** Gemessen wird die feste Reihenfolge des Werkzeugs, jede Kiste wird geöffnet. Ein Spieler, der Kampfraum-Kisten nicht aufdeckt, findet weniger. Nur Ebene 0 existiert; mit weiteren Ebenen und dem Händler muss der Korridor neu gemessen werden. Ist der Topf leer, gibt die Kiste Silber ein zweites Mal (unverändert).
 
 ### Beute-Messung über 200 Seeds – 09.12.2026 (Issue #974, nur Messung, nichts geändert)
 
