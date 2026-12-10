@@ -1,0 +1,7 @@
+# Zwischenstaende (gross, per alles.sh wiederherstellbar)
+delta/
+mantel/*.npy
+mantel/*.npz
+mantel/cache/
+mantel/treffer/
+*.log

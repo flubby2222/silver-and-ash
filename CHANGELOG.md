@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Steam-Grafiken (#937):** Unter `store/steam/` liegen die vom Menschen angenommenen Grafiken für die Steam-Seite: alle Capsules (Header, klein, Main, vertikal, Bibliothek), Seitenhintergrund, Library Hero und Library Logo als Standbilder, dazu Header und Main als 12 Sekunden lange Schleife (MP4 und WebM), in der der Mantel des Jägers im böigen Wind weht und die Funken gleichmäßig fliegen. Das Spiel selbst ändert sich nicht; hochgeladen wird von Hand. Die Skripte dazu stehen in `tools/steam/` (Beschreibung in der README dort), die Probestücke aller Runden schlank unter `design/proben/steam/`.
 - **Spielzeit messen (#963):** `runs.log` hält jetzt auch abgebrochene Durchläufe fest (`aborted`: zurück zum Titel, Spiel geschlossen oder mit F5 neu gestartet) und am Ende jeder Zeile die Spielzeit in Ticks und den Raum, in dem der Lauf endete (`| ticks 45264 | room boss/great-hall.txt`). Wer in den zwei Sekunden zwischen Tod oder Sieg und Endbildschirm schließt, verliert den Lauf nicht mehr. `tools/spielzeit.ps1` gibt Median, Minimum und Maximum der Spielzeit aus, getrennt nach gewonnen und verloren ([docs/balancing.md](docs/balancing.md#spielzeit-ablesen-963)). Alles bleibt lokal; Spielregeln und Balancing-Werte ändern sich nicht.
 
 ### Behoben

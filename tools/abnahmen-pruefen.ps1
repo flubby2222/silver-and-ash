@@ -6,7 +6,8 @@
 # Ausgabe:
 #   FEHLER  Zeile hat nicht die Spalten der Kopfzeile, oder Quelle / "Eingebaut in" ist leer,
 #           oder hinter dem Ende der Tabelle (Leerzeile) folgt noch eine Tabellenzeile, etwa
-#           eine zweite Tabelle. Das Skript endet dann mit Exitcode 1.
+#           eine zweite Tabelle, oder die Datei ist kein gueltiges UTF-8. Das Skript endet dann
+#           mit Exitcode 1.
 #   OFFEN   Zeile, deren "Eingebaut in" "nicht eingebaut" oder "ungeklaert" enthaelt.
 #           Offene Zeilen sind eine Meldung, kein Fehler (Exitcode 0).
 # Zeilen mit PR-Nummer oder "entfaellt" erscheinen nicht. Eine Issue-Nummer allein gilt als gebaut:
@@ -35,6 +36,23 @@ if (-not (Test-Path -LiteralPath $Pfad)) {
     exit 1
 }
 
+# Die Datei muss gueltiges UTF-8 sein. Der normale Leser ersetzt ungueltige Bytes stillschweigend
+# durch Ersatzzeichen; der strenge Decoder wirft dagegen eine Ausnahme (Lehre aus PR 1128: Zeilen in cp1252).
+$strikt = New-Object System.Text.UTF8Encoding($false, $true)
+$bytes = [System.IO.File]::ReadAllBytes($Pfad)
+try {
+    [void]$strikt.GetString($bytes)
+} catch {
+    $nr = 1
+    $stelle = 0
+    foreach ($z in ([System.Text.Encoding]::GetEncoding(28591).GetString($bytes) -split "`n")) {
+        try { [void]$strikt.GetString([System.Text.Encoding]::GetEncoding(28591).GetBytes($z)) }
+        catch { Write-Host "FEHLER Zeile $nr ist kein gueltiges UTF-8 (etwa cp1252 gespeichert). Als UTF-8 ohne BOM neu speichern."; $stelle++ }
+        $nr++
+    }
+    if ($stelle -eq 0) { Write-Host 'FEHLER Die Datei ist kein gueltiges UTF-8.' }
+    exit 1
+}
 $zeilen = [System.IO.File]::ReadAllLines($Pfad, [System.Text.Encoding]::UTF8)
 $kopf = $null
 $kopfNr = 0

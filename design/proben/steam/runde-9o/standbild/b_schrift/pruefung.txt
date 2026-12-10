@@ -1,0 +1,1 @@
+main         1232x706  Ansicht breit Ausschnitt x=38 y=0 b=3763 h=2157  Logo 357x52 bei (152,609)  Ueberdeckung Jaeger 0.0 % Schloss 0.0 % Mond 0.0 %  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %

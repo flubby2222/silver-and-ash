@@ -1,0 +1,6 @@
+KONTRAST runde-9p/kapseln/1.35/kapsel_klein.png Leuchtdichte Schrift 0.475, Ring roh 0.033, Ring mit Halo 0.030 Kontrast roh 6.3:1, mit Halo 6.6:1
+KONTRAST runde-9p/kapseln/1.35/header.png Leuchtdichte Schrift 0.500, Ring roh 0.011, Ring mit Halo 0.009 Kontrast roh 9.0:1, mit Halo 9.4:1
+KONTRAST runde-9p/kapseln/1.35/main.png Leuchtdichte Schrift 0.502, Ring roh 0.006, Ring mit Halo 0.005 Kontrast roh 9.9:1, mit Halo 10.1:1
+KONTRAST runde-9p/kapseln/1.7/kapsel_klein.png Leuchtdichte Schrift 0.475, Ring roh 0.036, Ring mit Halo 0.032 Kontrast roh 6.1:1, mit Halo 6.4:1
+KONTRAST runde-9p/kapseln/1.7/header.png Leuchtdichte Schrift 0.514, Ring roh 0.014, Ring mit Halo 0.009 Kontrast roh 8.8:1, mit Halo 9.5:1
+KONTRAST runde-9p/kapseln/1.7/main.png Leuchtdichte Schrift 0.505, Ring roh 0.006, Ring mit Halo 0.005 Kontrast roh 9.9:1, mit Halo 10.2:1
