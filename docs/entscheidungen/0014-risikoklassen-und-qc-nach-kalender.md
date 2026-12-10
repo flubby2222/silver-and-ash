@@ -29,27 +29,30 @@ Die Leitung nennt in jedem Issue eine Risikoklasse. Im Zweifel gilt die höhere.
 |---|---|---|
 | **niedrig** | nur Doku außerhalb der Leitplanken, Berichte unter `docs/qualitaet/`, Tippfehler; kein Code, kein Asset, keine Regel | eine frische Sitzung auf Sonnet prüft gegen das Issue und setzt `review` und `tester` |
 | **mittel** | alles andere | wie bisher: Reviewer auf Opus, Tester auf Sonnet |
-| **hoch** | Umbauten in `Core` über mehrere Klassen, Physik, Speicherstand, Reihenfolge im Tick | wie mittel, dazu vor dem Merge ein Stryker-Teillauf über die geänderten Dateien von `Core`; überlebende Mutanten in neuem Code sind ein Befund |
+| **hoch** | Umbauten in `Core` über mehrere Klassen, Physik, Speicherstand, Reihenfolge im Tick | wie mittel, dazu fährt der Tester vor dem Merge einen Stryker-Teillauf (`tools/stryker.ps1`) über die geänderten Dateien von `Core`; überlebende Mutanten in den geänderten Zeilen sind ein Befund, den der Autor mit einem Test schließt oder im PR begründet |
 
 - **Kein PR wird ohne Prüfung gemergt.** CI, `review` und `tester` bleiben für jede Klasse Pflicht. Wer den PR geschrieben hat, setzt sie nie selbst.
 - **Stil- und Regeldokumente sind nicht niedrig.** `docs/design/art-bible.md`, `docs/design/audio-bible.md` und `docs/design/abnahmen.md` geben Urteile des Menschen wieder; ein falscher Wortlaut dort wirkt auf jede spätere Arbeit. Sie sind mittel.
 - **Leitplanken-PRs** bleiben beim Menschen, unabhängig von der Klasse.
-- Findet die Prüfung eines niedrigen PRs etwas, das über Doku hinausgeht, stuft sie den PR hoch und sagt es im Bericht.
+- Findet die Prüfung eines niedrigen PRs etwas, das über Doku hinausgeht (Code, Asset, Regel, Stil-Dokument), stuft sie den PR hoch: Sie setzt dann **keinen** Status auf Erfolg, sagt es im Bericht, und der PR bekommt die Prüfung der höheren Klasse durch Reviewer und Tester.
+- **Damit hebt dieses ADR für die Klasse hoch eine ältere Regel auf:** Mutation Testing war bisher nie Schranke für einzelne PRs (#494). Für mittel und niedrig bleibt das so; Stryker läuft weiter nur lokal.
+- **PRs ohne Issue:** Die Leitung nennt die Klasse auf der Board-Karte oder in einem PR-Kommentar. Fehlt die Angabe, gilt mittel.
 
 ### QC nach Kalender
 
 | Runde | Wann | Was | Wer |
 |---|---|---|---|
 | **leicht** | alle zwei Wochen montags, erstmals 2026-12-14 | CRAP-Bericht, `dotnet list package --vulnerable`, `tools/abnahmen-pruefen.ps1`, Bestandsprüfer für Modelle, Überschneidungs-Prüfer für offene PRs | nur Skripte, keine Prüf-Sitzung |
-| **groß** | alle vier Wochen statt der leichten, erstmals 2027-01-04, und am Ende eines Meilensteins | alles aus der leichten Runde, dazu Architektur-Durchsicht durch eine frische Sitzung, Stryker-Teillauf, Gelerntes-Notizen verdichten | Leitung und eine frische Sitzung |
+| **groß** | ab 2027-01-11 ist jede zweite Runde die große (2027-01-11, 2027-02-08, …), dazu am Ende eines Meilensteins | alles aus der leichten Runde, dazu Architektur-Durchsicht durch eine frische Sitzung, Stryker-Teillauf, Gelerntes-Notizen verdichten | Leitung und eine frische Sitzung |
 
-Fällt ein Termin in eine Zeit, in der niemand arbeitet, läuft die Runde am nächsten Arbeitstag.
+Die Termine liegen auf einem Raster: 2026-12-14 (leicht), 2026-12-28 (leicht), 2027-01-11 (groß), 2027-01-25 (leicht), 2027-02-08 (groß) und so weiter. Fällt ein Termin in eine Zeit, in der niemand arbeitet, läuft die Runde am nächsten Arbeitstag; das Raster verschiebt sich dadurch nicht.
 
 ### Jede Runde endet in einer Verbesserung
 
 - **Jede** QC-Runde, auch die leichte, benennt mindestens eine Verbesserung, die bis zur nächsten Runde **umgesetzt** ist – nicht nur als Issue abgelegt. Das Protokoll der nächsten Runde beginnt damit, was daraus wurde.
+- Was einer Runde sonst auffällt und kein Fehler und nicht im Spiel sichtbar ist, kommt als Eintrag ins Sammel-Issue des Meilensteins, nicht als eigenes Issue.
 - Eine Runde ohne umgesetzte Verbesserung aus der Vorrunde ist ein Befund; die Leitung nennt ihn dem Menschen.
-- **Die Qualität wird über die Runden gemessen.** `docs/qualitaet/verlauf.md` bekommt je Runde eine Zeile mit festen Kennzahlen. Steigt über zwei Runden in Folge keine Kennzahl und fällt eine, legt die Leitung dem Menschen in der Vorstellung dar, warum, und was sich ändert.
+- **Die Qualität wird über die Runden gemessen.** `docs/qualitaet/verlauf.md` bekommt je Runde eine Zeile mit festen Kennzahlen. Steigt über zwei Runden in Folge keine Kennzahl und fällt eine, legt die Leitung dem Menschen im Chat nach der Runde dar, warum, und was sich ändert.
 - Die Kennzahlen sind Zeiger, keine Ziele: Kein Test wird geschrieben und keine Methode zerlegt, nur damit eine Zahl steigt. Was eine Runde verbessert, wählt die Leitung nach dem Nutzen für das Spiel.
 
 ## Konsequenzen

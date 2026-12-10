@@ -6,11 +6,11 @@ Die Zeilen bis 2026-12-01 stammen aus den Köpfen der CRAP-Berichte und aus der 
 
 | Runde | Art | Zeilen Core | Zweige Core | Methoden | CRAP über 30 | Mutation Score (Teillauf) | Modelle außerhalb eines Richtwerts | Umgesetzte Verbesserung aus der Vorrunde |
 |---|---|--:|--:|--:|--:|---|--:|---|
-| 2026-11-18 | CRAP | 97,8 % | 92,9 % | 871 | 17 | – | – | – |
-| 2026-11-19 | CRAP | 97,8 % | 92,8 % | 1135 | 16 | – | – | – |
-| 2026-11-24 | CRAP | 98,2 % | 94,1 % | 1630 | 13 | – | – | – |
+| 2026-11-18 | nur CRAP-Bericht | 97,8 % | 92,9 % | 871 | 17 | – | – | – |
+| 2026-11-19 | nur CRAP-Bericht | 97,8 % | 92,8 % | 1135 | 16 | – | – | – |
+| 2026-11-24 | nur CRAP-Bericht | 98,2 % | 94,1 % | 1630 | 13 | – | – | – |
 | 2026-11-30 | groß | 98,5 % | 94,5 % | 2257 | 14 | 68,1 % (`LineOfSight.cs`, `ColumnDetour.cs`) | – | – |
-| 2026-12-01 | CRAP | 98,6 % | 94,8 % | 2387 | 14 | – | – | – |
+| 2026-12-01 | nur CRAP-Bericht | 98,6 % | 94,8 % | 2387 | 14 | – | – | – |
 
 ## Wie die Zeile entsteht
 
