@@ -154,7 +154,8 @@ public class ChestAndBossLootTests
     [InlineData(ChestTier.Vampire)]
     public void A_chest_holds_equipment_with_the_chance_of_its_tier(ChestTier tier)
     {
-        var chance = (double)Balance.Default.Chests.Of(tier).EquipmentChance;
+        // Issue #975: only a Beggar's Chest still rolls its chance; every higher chest always holds a piece (the pool is full here).
+        var chance = tier == ChestTier.Beggar ? (double)Balance.Default.Chests.Of(tier).EquipmentChance : 1.0;
 
         var withEquipment = 0;
         for (var seed = 0; seed < Worlds; seed++)
@@ -212,14 +213,77 @@ public class ChestAndBossLootTests
     [Fact]
     public void A_chest_without_equipment_gives_no_extra_silver()
     {
-        var balance = NoOtherLoot with { Chests = NoOtherLoot.Chests with { Guard = NoOtherLoot.Chests.Guard with { EquipmentChance = 0f } } };
-        var world = ChestWorld(1, ChestTier.Guard, WithoutCorridor(balance), silver: 27);
+        var balance = NoOtherLoot with { Chests = NoOtherLoot.Chests with { Beggar = NoOtherLoot.Chests.Beggar with { EquipmentChance = 0f } } };
+        // Issue #975: a Guard's Chest can no longer be one without equipment (while the pool reaches); the Beggar's Chest is.
+        var world = ChestWorld(1, ChestTier.Beggar, WithoutCorridor(balance), silver: 27);
         EmptyThePool(world);
 
         OpenChest(world);
 
         Assert.Empty(world.EquipmentDrops);
         Assert.Equal([27], world.Loot.Select(loot => loot.Amount));
+    }
+
+    /// <summary>Issue #975: the chest of <paramref name="tier"/> rolls no equipment, and the corridor asks for none.</summary>
+    private static Balance NoEquipmentRolled(ChestTier tier)
+    {
+        var chests = NoOtherLoot.Chests;
+        chests = tier switch
+        {
+            ChestTier.Beggar => chests with { Beggar = chests.Beggar with { EquipmentChance = 0f } },
+            ChestTier.Guard => chests with { Guard = chests.Guard with { EquipmentChance = 0f } },
+            ChestTier.King => chests with { King = chests.King with { EquipmentChance = 0f } },
+            _ => chests with { Vampire = chests.Vampire with { EquipmentChance = 0f } },
+        };
+        return WithoutCorridor(NoOtherLoot with { Chests = chests });
+    }
+
+    [Theory]
+    [InlineData(ChestTier.Guard)]
+    [InlineData(ChestTier.King)]
+    [InlineData(ChestTier.Vampire)]
+    public void A_chest_above_the_Beggars_always_holds_a_piece_while_the_pool_reaches(ChestTier tier)
+    {
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = ChestWorld(seed, tier, NoEquipmentRolled(tier), silver: 27);
+
+            var events = OpenChest(world);
+
+            var drop = Assert.Single(events.OfType<EquipmentDropped>());
+            Assert.True(drop.Piece.Tier >= tier.LootTier());
+            Assert.Equal([27], world.Loot.Where(loot => loot.Kind == LootKind.Silver).Select(loot => loot.Amount));
+        }
+    }
+
+    [Theory]
+    [InlineData(ChestTier.Guard)]
+    [InlineData(ChestTier.King)]
+    [InlineData(ChestTier.Vampire)]
+    public void A_chest_above_the_Beggars_with_an_empty_pool_gives_its_silver_once_more(ChestTier tier)
+    {
+        var world = ChestWorld(1, tier, NoEquipmentRolled(tier), silver: 27);
+        EmptyThePool(world);
+
+        var events = OpenChest(world);
+
+        Assert.Empty(world.EquipmentDrops);
+        Assert.DoesNotContain(events, e => e is EquipmentDropped);
+        Assert.Equal([27, 27], world.Loot.Where(loot => loot.Kind == LootKind.Silver).Select(loot => loot.Amount));
+    }
+
+    [Fact]
+    public void A_Beggars_Chest_that_rolled_no_equipment_gives_none_even_with_a_full_pool()
+    {
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = ChestWorld(seed, ChestTier.Beggar, NoEquipmentRolled(ChestTier.Beggar), silver: 27);
+
+            var events = OpenChest(world);
+
+            Assert.DoesNotContain(events, e => e is EquipmentDropped);
+            Assert.Equal([27], world.Loot.Select(loot => loot.Amount));
+        }
     }
 
     [Fact]

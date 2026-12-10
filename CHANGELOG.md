@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Jede Kiste außer der Beggar's Chest gibt Ausrüstung (#975):** Guard's, King's und Vampire's Chest legen jetzt immer einen Gegenstand oder eine Waffe aus dem Beute-Topf ab, solange er für ihre Stufe noch etwas hat (ist er leer, gibt die Kiste wie bisher ihr Silber ein zweites Mal). Bisher blieben diese Kisten oft leer, weil die Ausrüstungs-Chance je Stufe würfelte und der Höchstwert je Ebene (`loot.piecesPerLevelMax`) die Kisten der niedrigsten Stufen strich. Die Beggar's Chest bleibt, wie sie war (Chance, Höchst- und Mindestzahl je Ebene). Folge: Eine Ebene gibt jetzt mehr Stücke (Seeds 1..200: Ø 5,8 statt 3,8, 3 bis 10 statt 2 bis 4); darüber entscheidet die Balancing-Runde. Neu `LootPlan.ChestsGivingEquipment`, keine neuen Balancing-Werte.
 - **Spielzeit messen (#963):** `runs.log` hält jetzt auch abgebrochene Durchläufe fest (`aborted`: zurück zum Titel, Spiel geschlossen oder mit F5 neu gestartet) und am Ende jeder Zeile die Spielzeit in Ticks und den Raum, in dem der Lauf endete (`| ticks 45264 | room boss/great-hall.txt`). Wer in den zwei Sekunden zwischen Tod oder Sieg und Endbildschirm schließt, verliert den Lauf nicht mehr. `tools/spielzeit.ps1` gibt Median, Minimum und Maximum der Spielzeit aus, getrennt nach gewonnen und verloren ([docs/balancing.md](docs/balancing.md#spielzeit-ablesen-963)). Alles bleibt lokal; Spielregeln und Balancing-Werte ändern sich nicht.
 
 ### Behoben
