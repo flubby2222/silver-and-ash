@@ -90,6 +90,8 @@ Seit [ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md) l�
 
 Die Durchsicht vom 2026-11-20 steht als Kommentar im Issue #328.
 
+Modellbestand gegen die Prüflisten der Art Bible (Issue #1118): `python tools/models/bestand.py --out docs/qualitaet/modelle-<datum>.md` misst alle Modelle in `assets/models/` (Dreiecke, Textur, Farben, fremde Farben, geschlossen, HERKUNFT-Eintrag) und markiert Abweichungen von den Richtwerten, ohne abzubrechen. Stand: [modelle-2026-12-10.md](modelle-2026-12-10.md).
+
 # Mutation Testing für Core (Stryker.NET)
 
 Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing prüft, ob die Tests eine Stelle auch **bemerken**, wenn sie kaputt ist (Issue #494). In jeder großen QC-Runde, neben dem CRAP-Bericht; wie dieser ist es eine **Landkarte, keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR. Einzige Ausnahme sind PRs der Risikoklasse *hoch* ([ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md)): Dort fährt der Tester vor dem Merge einen Teillauf über die geänderten Dateien. Die Gegenprobe von Hand in jedem PR bleibt.

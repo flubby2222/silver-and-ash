@@ -37,6 +37,7 @@ Achsen: Die Modelle stehen in Spielachsen bzw. glTF-Achsen. x zeigt nach rechts,
 | `haltung_bausteine.py` | Haltungen des Waffenarms (Runde 26): `HALTUNGEN` mit `erhoben` (unverändert) und `gesenkt` (Pistole am Oberschenkel); `anwenden(J11, spannung, name)` setzt Handgelenk, Zielrichtung, Ellbogen-Pol und Ärmelspannung. Beispiel: `runde-26/jaeger26.py` | `import haltung_bausteine as HB` |
 | `glb_vergleichen.py` | Vergleicht zwei GLB geometrisch (Binärteil Byte für Byte, JSON ohne Bildnamen); belegt, dass eine neue Option die Vorgabe nicht ändert. Ohne Blender | `python tools/models/glb_vergleichen.py a.glb b.glb` |
 | `textur_pruefen.py` | Prüft ein Textur-PNG ohne Blender: Größe, Farbzahl, jede Farbe in `assets/palette/hauptpalette.json` oder in einer gemeldeten Extra-Liste. Exit 1 bei Verstoß. Zusatzreihen (vom Menschen angenommen, noch nicht in der JSON, z. B. Haarbraun) zählen als Palette | `python tools/models/textur_pruefen.py atlas.png --groesse 128 --max-farben 32 --extra "58,36,40;98,64,60"` |
+| `bestand.py` | Prüft alle Modelle unter `assets/models/` gegen die messbaren Punkte der Prüflisten (Dreiecke, Textur, Farben, fremde Farben, geschlossen, HERKUNFT) und gibt eine Markdown-Tabelle aus; Richtwerte, Exit 0; ohne Blender | `python tools/models/bestand.py --out docs/qualitaet/modelle-<datum>.md` |
 | `psx.py`, `check_closed.py`, `achsen.py` | Ältere Werkzeuge für Waffen und Requisiten: PS1-Look, geschlossene Netze, gerade Achsen | Docstring im jeweiligen Skript |
 
 ## figur_bausteine.py einbinden
