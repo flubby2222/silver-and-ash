@@ -58,6 +58,26 @@ public static class LootPlan
     }
 
     /// <summary>
+    /// Issue #975: every chest but a Beggar's Chest holds equipment, as far as the loot pool reaches (an empty pool gives
+    /// extra silver instead, see <c>GameWorld.DropEquipment</c>). The Beggar's Chests keep what <see cref="ChestsWithEquipment"/>
+    /// planned for them, but the corridor stays the master: they are left out, the last chest first, as far as the chests
+    /// above the Beggar's would push the level over the most pieces. The placement of the chests
+    /// (<see cref="ChestsBalance.GoodChestsMax"/>) makes sure those alone never do. Rolls nothing of its own.
+    /// </summary>
+    public static IReadOnlySet<int> ChestsGivingEquipment(
+        int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, bool withBoss, Balance balance)
+    {
+        var planned = ChestsWithEquipment(seed, chests, rooms, withBoss, balance);
+        var good = Enumerable.Range(0, chests.Count).Where(index => chests[index].Tier != ChestTier.Beggar).ToHashSet();
+        var most = Math.Max(0, balance.Loot.PiecesPerLevelMax - (withBoss ? 1 : 0));
+
+        var beggars = planned.Where(index => !good.Contains(index)).Order().ToList();
+        var room = Math.Max(0, most - good.Count);
+        good.UnionWith(beggars.Take(room));
+        return good;
+    }
+
+    /// <summary>
     /// The locks in treasure rooms: locked doors into one and locked chests in one. A key fits every lock, so this is
     /// how many keys a player needs for all of them.
     /// </summary>

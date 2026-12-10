@@ -616,32 +616,39 @@ public sealed record LootBalance
 public sealed record ChestsBalance
 {
     /// <summary>Chance that a combat room gets a chest (on one of its chest places): 0 = never, 1 = always.</summary>
-    public float CombatRoomChance { get; init; } = 0.25f;
+    public float CombatRoomChance { get; init; } = 0.15f;
 
     /// <summary>Fewest chests in a treasure room (never more than it has chest places).</summary>
     public int TreasureChestsMin { get; init; } = 1;
 
     /// <summary>Most chests in a treasure room.</summary>
-    public int TreasureChestsMax { get; init; } = 2;
+    public int TreasureChestsMax { get; init; } = 1;
+
+    /// <summary>
+    /// Most chests above the Beggar's in a level (issue #975). Each of them holds a piece of equipment, so this keeps the
+    /// level inside <see cref="LootBalance.PiecesPerLevelMax"/> (one less with Gorm in it): the surplus chests of the lowest
+    /// tiers become Beggar's Chests when the chests are placed. Provisional.
+    /// </summary>
+    public int GoodChestsMax { get; init; } = 3;
 
     /// <summary>Beggar's Chest (wood).</summary>
     public ChestTierBalance Beggar { get; init; } = new()
     {
-        CombatShareNear = 0.7f, CombatShareFar = 0.55f, TreasureShare = 0.2f, LockedTreasureShare = 0.15f, SecretShare = 0f,
+        CombatShareNear = 0.8f, CombatShareFar = 0.65f, TreasureShare = 0.4f, LockedTreasureShare = 0.15f, SecretShare = 0f,
         LockedChance = 0.1f, SilverMin = 10, SilverMax = 20, BloodVialChance = 0.1f, EquipmentChance = 0.3f,
     };
 
     /// <summary>Guard's Chest (metal).</summary>
     public ChestTierBalance Guard { get; init; } = new()
     {
-        CombatShareNear = 0.27f, CombatShareFar = 0.37f, TreasureShare = 0.45f, LockedTreasureShare = 0.3f, SecretShare = 0.35f,
+        CombatShareNear = 0.18f, CombatShareFar = 0.28f, TreasureShare = 0.35f, LockedTreasureShare = 0.3f, SecretShare = 0.35f,
         LockedChance = 0.35f, SilverMin = 20, SilverMax = 35, BloodVialChance = 0.25f, EquipmentChance = 0.5f,
     };
 
     /// <summary>King's Chest (gold).</summary>
     public ChestTierBalance King { get; init; } = new()
     {
-        CombatShareNear = 0.03f, CombatShareFar = 0.08f, TreasureShare = 0.3f, LockedTreasureShare = 0.45f, SecretShare = 0.5f,
+        CombatShareNear = 0.02f, CombatShareFar = 0.07f, TreasureShare = 0.2f, LockedTreasureShare = 0.45f, SecretShare = 0.5f,
         LockedChance = 0.7f, SilverMin = 40, SilverMax = 60, BloodVialChance = 0.5f, EquipmentChance = 0.8f,
     };
 
