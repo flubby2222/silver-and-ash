@@ -27,6 +27,7 @@ try {
     function ToolResultLine { '{"type":"user","isSidechain":false,"message":{"role":"user","content":[{"tool_use_id":"t1","type":"tool_result","content":"ok"}]}}' }
     function TextLine([string]$text) { '{"type":"assistant","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":' + (Esc $text) + '}]}}' }
     function ToolLine([string]$name, [bool]$side = $false) { '{"type":"assistant","isSidechain":' + $side.ToString().ToLower() + ',"message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"' + $name + '","input":{}}]}}' }
+    function WrapUpLine([string]$ask) { $in = if ($ask) { '{"recap":"invented","ask":' + (Esc $ask) + ',"actions":[{"label":"Ausgefuehrt"},{"label":"Fehler"}]}' } else { '{"recap":"invented"}' }; '{"type":"assistant","isSidechain":false,"message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"mcp__ccd_turn__wrap_up","input":' + $in + '}]}}' }
     $fence = '```'
     $codeMessage = "Fertig. Bitte diese Befehle ausfuehren:`n${fence}powershell`nRemove-Item -Recurse .\alt`n${fence}"
     $wordMessage = 'Der Branch ist fertig, bitte selbst pruefen und das Ergebnis melden.'
@@ -86,7 +87,13 @@ try {
         @{ Name = '17 last_assistant_message from the input with trigger blocks'; Code = 2; Last = $codeMessage; Has = 'powershell code block';
            Lines = @((UserLine 'Mach das Issue'), (TextLine $plainMessage)) },
         @{ Name = '18 signal word "dein Ja" blocks'; Code = 2; Has = 'dein Ja';
-           Lines = @((UserLine 'Mach das Issue'), (TextLine 'Ich brauche dein Ja fuer den Merge.')) }
+           Lines = @((UserLine 'Mach das Issue'), (TextLine 'Ich brauche dein Ja fuer den Merge.')) },
+        @{ Name = '19 code block with reply buttons (wrap_up with a question) passes'; Code = 0;
+           Lines = @((UserLine 'Mach das Issue'), (WrapUpLine 'Hat der Befehl geklappt?'), (ToolResultLine), (TextLine $codeMessage)) },
+        @{ Name = '20 wrap_up without a question brings no buttons: blocks'; Code = 2;
+           Lines = @((UserLine 'Mach das Issue'), (WrapUpLine ''), (ToolResultLine), (TextLine $codeMessage)) },
+        @{ Name = '21 reply buttons of an earlier turn do not count'; Code = 2;
+           Lines = @((UserLine 'Frage 1'), (WrapUpLine 'Hat es geklappt?'), (ToolResultLine), (TextLine 'Antwort ist da.'), (UserLine 'Frage 2'), (TextLine $codeMessage)) }
     )
 
     function Run-Case($c) {
@@ -115,6 +122,8 @@ try {
         @{ Name = 'continuation summary is no turn start'; Old = "    if (`$entry.isCompactSummary) { return `$false }`n"; New = '' },
         @{ Name = 'meta note without origin is no turn start'; Old = "    if (`$entry.isMeta -and -not `$entry.origin) { return `$false }`n"; New = '' },
         @{ Name = 'AskUserQuestion lookup'; Old = "`$questionTool = 'AskUserQuestion'"; New = "`$questionTool = 'NeverUsedToolName'" },
+        @{ Name = 'reply button lookup'; Old = "`$buttonTool = 'mcp__ccd_turn__wrap_up'"; New = "`$buttonTool = 'NeverUsedToolName'" },
+        @{ Name = 'reply buttons need a question'; Old = ' -and $line -match $buttonAskPattern'; New = '' },
         @{ Name = 'side-chain lines skipped in the lookup'; Old = "    foreach (`$line in `$turn) {`n        if (`$line -notmatch '`"type`":`"assistant`"' -or `$line -match '`"isSidechain`":true') { continue }"; New = "    foreach (`$line in `$turn) {`n        if (`$line -notmatch '`"type`":`"assistant`"') { continue }" },
         @{ Name = 'code block trigger'; Old = '$codeBlockPattern = ''(?i)```\s*powershell\b'''; New = '$codeBlockPattern = ''NeverMatchesThis''' },
         @{ Name = 'signal words compared without case'; Old = '[StringComparison]::OrdinalIgnoreCase'; New = '[StringComparison]::Ordinal' },
