@@ -1,6 +1,6 @@
 # 0013 – Steam-Fahrplan: Demo zum Next Fest im Juni 2027, 1.0 ist das Vollspiel danach
 
-- **Status:** vorgeschlagen (der Merge durch den Menschen ist die Annahme)
+- **Status:** angenommen (am 2026-12-08 mit dem Merge von PR 956 durch den Menschen)
 - **Datum:** 2026-12-08
 - **Löst ab:**
   - in [0011](0011-umfang-von-1-0.md): „Es gibt keinen festen Termin mehr“ – für die Demo gibt es jetzt feste Termine; 1.0 selbst bleibt ohne Datum, kommt aber nach dem Fest;

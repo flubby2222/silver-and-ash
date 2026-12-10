@@ -23,4 +23,4 @@ Entscheidungen werden nicht gelöscht. Ändert sich etwas, kommt eine neue Notiz
 | [0010](0010-stil-ps1-nah-texturen.md) | Stil: PS1-nah, mit Texturen und weicher Schattierung | angenommen, teilweise abgelöst durch 0011 |
 | [0011](0011-umfang-von-1-0.md) | Umfang von 1.0: größer, ohne festen Termin | angenommen, teilweise abgelöst durch 0013 |
 | [0012](0012-store-auftritt-key-art.md) | Store-Auftritt: Key-Art aus Blender und eine eigene Rolle für die Steam-Seite | angenommen |
-| [0013](0013-steam-fahrplan-demo-und-vollspiel.md) | Steam-Fahrplan: Demo zum Next Fest im Juni 2027, 1.0 ist das Vollspiel danach | vorgeschlagen |
+| [0013](0013-steam-fahrplan-demo-und-vollspiel.md) | Steam-Fahrplan: Demo zum Next Fest im Juni 2027, 1.0 ist das Vollspiel danach | angenommen |
