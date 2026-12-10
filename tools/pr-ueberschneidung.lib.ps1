@@ -3,13 +3,43 @@
 # Keep this file ASCII-only.
 #
 # A "pull request" here is an object with Number (int), Title (string) and Files (string[],
-# paths as GitHub reports them). Paths are compared exactly and case-sensitively.
+# paths as GitHub reports them). Paths are compared exactly and case-sensitively (git
+# treats A.cs and a.cs as two files), in Get-FileOverlaps and in Get-PlannedHits alike.
+
+# gh pr list stops at this many pull requests (the --limit the script passes).
+$PrListLimit = 100
+
+function ConvertFrom-PrListJson {
+    # JSON text of "gh pr list --json number,title,headRefName" -> objects with Number,
+    # Title, Branch. Windows PowerShell 5.1 prints a JSON array as ONE object, so the
+    # double parentheses are needed; @(... | ConvertFrom-Json) would wrap the whole list.
+    # Invalid JSON throws.
+    param([string]$Json)
+    if ([string]::IsNullOrWhiteSpace($Json)) { return @() }
+    $parsed = @(($Json | ConvertFrom-Json))
+    $result = foreach ($item in $parsed) {
+        [pscustomobject]@{ Number = [int]$item.number; Title = [string]$item.title; Branch = [string]$item.headRefName }
+    }
+    return @($result)
+}
+
+function ConvertFrom-ChangedFilesJson {
+    # JSON text of "gh pr view --json changedFiles" -> the number GitHub reports.
+    param([string]$Json)
+    return [int](($Json | ConvertFrom-Json).changedFiles)
+}
+
+function Test-FileListComplete {
+    # True if the list holds at least as many distinct paths as GitHub reports for the PR.
+    param([string[]]$Files, [int]$Reported)
+    return (@($Files | Sort-Object -Unique -CaseSensitive).Count -ge $Reported)
+}
 
 function Get-FileOverlaps {
     # Returns one object per file that occurs in more than one pull request:
     # Path and Numbers (sorted pull request numbers). Sorted by path.
     param([object[]]$PullRequests)
-    $byFile = @{}
+    $byFile = New-Object System.Collections.Hashtable ([System.StringComparer]::Ordinal)
     foreach ($pr in @($PullRequests)) {
         foreach ($file in @($pr.Files | Sort-Object -Unique -CaseSensitive)) {
             if (-not $byFile.ContainsKey($file)) { $byFile[$file] = New-Object System.Collections.ArrayList }

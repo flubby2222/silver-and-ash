@@ -49,6 +49,34 @@ Check 'pattern: no match' ((Get-PlannedHits $tree @('assets/*')).Count -eq 0)
 Check 'pattern: dot is literal' (@(Get-PlannedHits $tree @('docs/a.md')).Count -eq 1 -and @(Get-PlannedHits $tree @('docs/aXmd')).Count -eq 0)
 Check 'pattern: backslash path works' (@(Get-PlannedHits $tree @('src\Game\Hud.cs')).Count -eq 1)
 
+# Case: A.cs and a.cs are two files for git.
+$cases = @(Get-FileOverlaps @((Pr 1 @('A.cs')), (Pr 2 @('a.cs'))))
+Check 'A.cs and a.cs are not an overlap' ($cases.Count -eq 0)
+$cases2 = @(Get-FileOverlaps @((Pr 1 @('A.cs', 'a.cs')), (Pr 2 @('a.cs'))))
+Check 'a.cs in two PRs overlaps, A.cs does not' ($cases2.Count -eq 1 -and $cases2[0].Path -eq 'a.cs')
+
+# Anchor: 'a.md' must not match 'docs/a.md' or 'docs/xa.md'.
+Check 'pattern is anchored at the start' (@(Get-PlannedHits $tree @('a.md')).Count -eq 0)
+Check 'pattern is anchored at the end' (@(Get-PlannedHits $tree @('docs/a.m')).Count -eq 0)
+
+# Reading the gh JSON (Windows PowerShell 5.1 prints an array as one object).
+$two = '[{"number":1125,"title":"A","headRefName":"feat/a"},{"number":910,"title":"B","headRefName":"feat/b"}]'
+$read2 = @(ConvertFrom-PrListJson $two)
+Check 'JSON with two PRs: two entries' ($read2.Count -eq 2)
+Check 'JSON with two PRs: numbers and branches' ((Joined ($read2 | ForEach-Object { $_.Number })) -eq '1125,910' -and $read2[1].Branch -eq 'feat/b' -and $read2[0].Title -eq 'A')
+$read1 = @(ConvertFrom-PrListJson '[{"number":5,"title":"C","headRefName":"fix/c"}]')
+Check 'JSON with one PR: one entry' ($read1.Count -eq 1 -and $read1[0].Number -eq 5)
+Check 'JSON with no PR: no entry' (@(ConvertFrom-PrListJson '[]').Count -eq 0 -and @(ConvertFrom-PrListJson '').Count -eq 0)
+$threw = $false
+try { ConvertFrom-PrListJson 'not json {' | Out-Null } catch { $threw = $true }
+Check 'invalid JSON throws (script ends with exit 2)' $threw
+Check 'changedFiles is read' ((ConvertFrom-ChangedFilesJson '{"changedFiles":810}') -eq 810)
+
+# Truncated file list.
+Check 'fewer files than reported: incomplete' (-not (Test-FileListComplete @('a', 'b') 3))
+Check 'as many files as reported: complete' (Test-FileListComplete @('a', 'b', 'b') 2)
+Check 'no files, none reported: complete' (Test-FileListComplete @() 0)
+
 if ($script:failed -gt 0) { "$($script:failed) check(s) failed."; exit 1 }
 'All checks passed.'
 exit 0
