@@ -7,7 +7,7 @@ Checklist points covered (docs/design/art-bible.md, "Pruefliste vor dem Einbau")
 Guide values are guide values, not limits (verdict 2026-12-10): deviations are marked, the exit code stays 0.
 
 Triangles are counted straight from the .glb (index count / 3 per primitive), no Blender needed. The count was checked
-against tools/models/dreiecke_zaehlen.py (Blender) on three models, see docs/qualitaet/modelle-2026-12-10.md.
+against tools/models/dreiecke_zaehlen.py (Blender, GESAMT) on four models; the comparison is in the text of PR #1125.
 Textures are read from the PNG embedded in the .glb. Closed-mesh check and PNG reader are imported from the neighbour scripts.
 
 Usage (from the repository root, plain Python 3):
@@ -39,6 +39,8 @@ import textur_pruefen  # noqa: E402
 CATEGORIES = [
     (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*)$", "Gegner"),
     (r"^(gorm|crypt_warden_.*)$", "Boss"),
+    (r"^hunter$", "ausgenommen (Jaeger)"),
+    (r"^shock_wave$", "keine Pruefliste (Effekt)"),
     (r"^(blade_whole|throwing_knife)$", "Drop"),
     (r"^chest_.*$", "Drop (Kiste)"),
     (r"^(blade|blade_hand|club|club_hand|hunters_axe|pistol|pistol_hand|rifle|blunderbuss|throwing_knife_hand|"
@@ -71,6 +73,18 @@ EXCEPTIONS = [
     (r"^column_falling$", 600, None, "Ausnahme zerbrechende Saeule"),
     (r"^stairs_spiral_.*$", 1300, (256, 512), "Ausnahme Wendeltreppe"),
     (r"^door_frame_(normal|locked)_.*$", 700, None, "Ausnahme Tuerrahmen (vorlaeufig)"),
+]
+# A5 (foreign colours) exceptions named in the art bible, row A5: pattern -> note. Foreign colours of these models
+# are noted, not marked. Palette rule 4: player figure, weapons, sleeves, enemies, chests; palette rule 7: door leaves;
+# rule 27: portcullis, chests.
+PALETTE_EXCEPTIONS = [
+    (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*|gorm|crypt_warden_.*)$", "Ausnahme Palettenregel 4 (Gegner)"),
+    (r"^(blade|blade_hand|blade_whole|club|club_hand|hunters_axe|pistol|pistol_hand|rifle|blunderbuss|"
+     r"throwing_knife|throwing_knife_hand|whip_.*|stake_crossbow_.*)$", "Ausnahme Palettenregel 4 (Waffen)"),
+    (r"^chest_.*$", "Ausnahme Palettenregel 4 und Regel 27 (Kisten)"),
+    (r"^door_(normal|locked|boss|cracked)$", "Ausnahme Palettenregel 7 (Tuerfluegel)"),
+    (r"^portcullis$", "Ausnahme Regel 27 (Fallgitter)"),
+    (r"^hunter$", "Ausnahme Palettenregel 4 (Spielfigur)"),
 ]
 # Models that are expected to have more than one texture (checklist G4 notes them as findings, not as rule).
 SHORT = {"Gegner": "Gegner", "Boss": "Boss"}
@@ -154,6 +168,13 @@ def herkunft_has(patterns, filename):
     return any(fnmatch.fnmatchcase("models/" + filename, p) for p in patterns)
 
 
+def palette_exception(name):
+    for pattern, note in PALETTE_EXCEPTIONS:
+        if re.match(pattern, name):
+            return note
+    return ""
+
+
 def exception_for(name):
     for pattern, high, size, note in EXCEPTIONS:
         if re.match(pattern, name):
@@ -196,16 +217,27 @@ def check_model(path, palette, zusatz, herkunft):
                 dev.append("%d Farben unter %d" % (n, cmin))
         if cat in SHORT and len(textures) > 1:
             dev.append("%d Texturen statt einer" % len(textures))
-    else:
+    elif cat == "unbekannt":
         dev.append("Kategorie unbekannt")
+    pal_note = palette_exception(name)
     if any(t[3] for t in textures):
-        dev.append("fremde Farben")
+        if pal_note:
+            note = (note + "; " if note else "") + pal_note
+        else:
+            dev.append("fremde Farben")
     if open_edges:
         dev.append("%d offene Kanten" % open_edges)
     if not herkunft_has(herkunft, os.path.basename(path)):
         dev.append("kein HERKUNFT-Eintrag")
     return {"name": name, "cat": cat, "tris": tris, "textures": textures, "open": open_edges, "multi": multi_edges,
             "herkunft": herkunft_has(herkunft, os.path.basename(path)), "dev": dev, "note": note}
+
+
+def unreadable_row(path, error):
+    """Row for a file that cannot be read: reported, the run goes on."""
+    name = os.path.splitext(os.path.basename(path))[0]
+    return {"name": name, "cat": category(name), "tris": 0, "textures": [], "open": 0, "multi": 0, "herkunft": False,
+            "dev": ["unlesbar: %s" % error], "note": "", "unreadable": True}
 
 
 def fmt_row(r):
@@ -226,13 +258,14 @@ def fmt_row(r):
 
 def build_report(rows, date, models_dir):
     n_dev = sum(1 for r in rows if r["dev"])
+    props = [r for r in rows if r["cat"] == "Prop"]
     unknown = [r["name"] for r in rows if r["cat"] == "unbekannt"]
     out = ["# Modellbestand gegen die Pruefliste (%s)" % date, "",
            "Erzeugt mit `python tools/models/bestand.py` (Issue #1118) ueber `%s`: %d Modelle, davon %d mit mindestens einer "
            "Abweichung (fett)." % (models_dir.replace("\\", "/"), len(rows), n_dev),
            "Die Dreiecks- und Texturgrenzen sind **Richtwerte, keine Schranke** (Urteil vom 2026-12-10); die Liste zeigt den "
            "Stand, sie bricht nichts ab. Fremde Farben (A5) gelten laut Art Bible nur fuer neue und ueberarbeitete Modelle; "
-           "aeltere Stuecke stehen unter den Palettenausnahmen.", "",
+           "die Ausnahmen der Art Bible (Palettenregel 4 und 7, Regel 27) stehen als Vermerk, nicht als Abweichung.", "",
            "Spalten: Dreiecke (G1, G2, W1, D1, P1), Textur (G4, W2, D2, P2: Groesse, Zahl der Texturen, Farben je Textur), "
            "fremd = Farben ausserhalb der Hauptpalette (A5, mit der Zusatzreihe Haarbraun), geschlossen (A1, "
            "`check_closed.py`), HERKUNFT (A11: die Datei steht als `models/<datei>` in `assets/HERKUNFT.md`).", "",
@@ -246,10 +279,34 @@ def build_report(rows, date, models_dir):
     out += ["", "Unbekannte Kategorie: %s." % (", ".join(unknown) if unknown else "keine"), "",
             "## Was gemessen wird und was nicht", "",
             "Gemessen: A1, A5, A11, G1, G2, G4 (Groesse, Farben, Zahl der Texturen), W1 bis W3, D1, D2, P1, P2. "
-            "Dokumentierte Ausnahmen (zerbrechende Saeule, Wendeltreppe, Tuerrahmen) gelten als Obergrenze und stehen in der "
-            "letzten Spalte. Atlanten aus mehreren Kacheln (Regel \"Zusammengesetzte Textur\") und die Kisten als Requisit "
-            "(D2) erscheinen als Abweichung vom Richtwert, auch wenn die Art Bible sie erlaubt; das Skript kennt nur "
-            "die Ausnahmen oben. Nicht gemessen sind alle Punkte mit \"von Hand\" in den Listen und die Gesamtmasse."]
+            "Dokumentierte Ausnahmen (zerbrechende Saeule, Wendeltreppe, Tuerrahmen fuer die Dreiecke; Palettenregel 4 und 7 "
+            "und Regel 27 fuer fremde Farben) stehen als Vermerk in der letzten Spalte, nicht als Abweichung. Nicht gemessen "
+            "sind alle Punkte mit \"von Hand\" in den Listen und die Gesamtmasse.", "",
+            "## Wie die Abweichungen der Props zustande kommen", "",
+            "Von %d Props weichen %d ab. %d davon liegen unter der Untergrenze von 16 Farben (Requisiten und Wandstuecke "
+            "16 bis 32 Farben, \"Regeln fuer Modelle\"), %d wegen der Texturgroesse (Richtwert 64 x 64), %d wegen "
+            "Dreiecken ueber 400 ohne Ausnahme. Von den %d Props mit Groessenabweichung liegen %d auch unter 16 Farben (die uebrigen sind die Tuerfluegel). "
+            "Der Befund ist also nicht die Groesse, sondern dass fast der ganze Prop-Bestand weniger als 16 Farben hat. "
+            "Die Atlas-Groesse ist nur ein Richtwert: Die Regel \"Zusammengesetzte Textur\" erlaubt die Summe der Farben, "
+            "nennt aber keine Groesse, das Skript kann sie deshalb nicht erkennen." % (
+                len(props), sum(1 for r in props if r["dev"]),
+                sum(1 for r in props if any("Farben unter" in d for d in r["dev"])),
+                sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])),
+                sum(1 for r in props if any(d.startswith("Dreiecke") for d in r["dev"])),
+                sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])),
+                sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])
+                    and any("Farben unter" in d for d in r["dev"]))), "",
+            "## Zaehlung der Abweichungen nach Grund", "",
+            "Ein Modell kann mehrere Gruende haben.", "",
+            "| Grund | Modelle |", "|---|---:|"]
+    for label, keys in (("Dreiecke ausserhalb des Richtwerts", ("Dreiecke",)), ("Textur-Groesse", ("Textur ",)),
+                        ("Farbzahl ausserhalb 16/32", ("Farben ueber", "Farben unter")),
+                        ("fremde Farben ohne Ausnahme", ("fremde Farben",)), ("mehrere Texturen", ("Texturen statt",)),
+                        ("offene Kanten", ("offene Kanten",)), ("kein HERKUNFT-Eintrag", ("kein HERKUNFT",)),
+                        ("Kategorie unbekannt", ("Kategorie unbekannt",)), ("unlesbar", ("unlesbar",))):
+        out.append("| %s | %d |" % (label, sum(1 for r in rows if any(
+            d.startswith(k) or k in d for d in r["dev"] for k in keys))))
+    out.append("| Vermerk Palettenausnahme (keine Abweichung) | %d |" % sum(1 for r in rows if "Palettenregel" in r["note"] or "Regel 27" in r["note"]))
     return "\n".join(out) + "\n"
 
 
@@ -264,8 +321,16 @@ def main(argv=None):
     palette = textur_pruefen.palette_farben(a.palette)
     zusatz = textur_pruefen.zusatz_farben(palette)
     herkunft = herkunft_patterns(open(a.herkunft, encoding="utf-8").read())
+    if not os.path.isdir(a.models):
+        print("Ordner nicht gefunden: %s (Parameter --models)" % a.models, file=sys.stderr)
+        return 0
     paths = sorted(os.path.join(a.models, f) for f in os.listdir(a.models) if f.endswith(".glb"))
-    rows = [check_model(p, palette, zusatz, herkunft) for p in paths]
+    rows = []
+    for p in paths:
+        try:
+            rows.append(check_model(p, palette, zusatz, herkunft))
+        except Exception as e:  # unreadable .glb: one line in the table instead of a traceback
+            rows.append(unreadable_row(p, "%s: %s" % (type(e).__name__, e)))
     report = build_report(rows, a.date, os.path.relpath(a.models, ROOT) if a.models.startswith(ROOT) else a.models)
     if a.out:
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
