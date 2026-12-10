@@ -1,0 +1,18 @@
+Pruefung Schriftrunde S3 (#937), Fraktur neu nach Referenzstudie (siehe merkmale.md)
+Alle Bilder selbst angesehen: probe-fraktur3, vergleich, schild-b_f3 (+dunkel), header, liste.
+Nicht einzeln angesehen: schild-b_f3-rot, kapsel_klein, uebersicht.
+
+Merkmal                                   Ergebnis
+1 schmale, dichte Kleinbuchstaben         TREFFER. Deutlich enger als S2, Schaft:Binnenraum etwa 1:1, im Wortbild als Fraktur-Textur lesbar.
+2 Boegen nur einseitig gebrochen          TREFFER bei a b d g h m n o p q (links Facetten, rechts runde Schulter).
+3 gegabelte Oberlaengen b h k l           TREFFER, Gabel mit V-Kerbe; im Titel (h, l) sichtbar.
+4 Rautenfuesse und -koepfe                TREFFER an Schaeften; an Bogenenden teils nur angedeutet.
+5 sehr feine Haarlinien                   TEILWEISE. Fein genug (ah 0.021), aber x y z und Verbinder werden bei kleiner Groesse sehr duenn.
+6 typisches Fraktur e, r, s               TEILWEISE. e und r (r mit Fahne) gut; rundes s im Wort ok; langes s nicht gebaut.
+7 Versalien mit Elefantenruessel, schwellende Striche
+                                          TEILWEISE/VERFEHLT. Schwellung nur an S, A, &. Ruessel nur als grobe Haarlinie, nicht sicher lesbar. B bis Z ausser S, A, & sind noch grob (nahe an Antiqua-Versalien).
+8 & im Fraktur-Duktus                     TEILWEISE. Wirkt passend, ist aber teils abgeleitet (Referenzen zeigten kein &).
+
+Schild B_F3: ohne Schraffur; Schwung des A beruehrt den Rahmen nicht (sauber). Titel im Header und in der kleinen Kapsel lesbar,
+"Ash" in 231x72 eng. Schriftzug-Wirkung klar naeher an Fraktur als S2.
+Kerning-Tabelle fuer Fraktur-Paare nicht erweitert.
