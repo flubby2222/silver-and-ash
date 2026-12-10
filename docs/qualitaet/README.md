@@ -70,6 +70,14 @@ Zu jeder QC-Runde (Ende eines Meilensteins) liest eine **frische Sitzung** `Silv
 
 Vor jedem Release führt die Leitung `powershell -ExecutionPolicy Bypass -File tools/abnahmen-pruefen.ps1` aus; es listet die Urteile des Menschen aus [docs/design/abnahmen.md](../design/abnahmen.md), die noch nicht eingebaut oder ungeklärt sind, und bricht bei Zeilen ohne Quelle oder ohne Eintrag in „Eingebaut in“ ab. Es ist keine Schranke für einzelne PRs.
 
+## QC-Runden nach Kalender
+
+Seit [ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md) läuft die QC nach Kalender: eine **leichte Runde** alle zwei Wochen montags (nur Skripte: CRAP-Bericht, `dotnet list package --vulnerable`, `tools/abnahmen-pruefen.ps1`, Bestandsprüfer für Modelle, Überschneidungs-Prüfer für offene PRs) und eine **große Runde** alle vier Wochen und am Ende eines Meilensteins (dazu Architektur-Durchsicht, Stryker-Teillauf, Gelerntes-Notizen verdichten).
+
+- **Jede Runde endet in einer Verbesserung**, die bis zur nächsten Runde umgesetzt ist. Das Protokoll der nächsten Runde beginnt damit, was daraus wurde.
+- **Kennzahlen je Runde** stehen in [verlauf.md](verlauf.md). Sie zeigen, ob die Qualität über die Runden steigt; sie sind Zeiger, keine Ziele.
+- **Pakete mit bekannter Sicherheitslücke** bricht schon der Build ab (NuGet-Audit des SDK 10 meldet sie als Warnung, Warnungen sind Fehler). `dotnet list package --vulnerable` in der leichten Runde fängt Lücken, die bekannt werden, während kein PR offen ist.
+
 ## Berichte
 
 | Datum | CRAP-Bericht | Architektur-Durchsicht |
