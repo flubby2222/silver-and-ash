@@ -1,0 +1,23 @@
+Pruefung Logo final Runde 3 (#937), Schild B_L1B2 (Material edel_blau2)
+Steam-Vorgaben geprueft am 2026-12-08 (Formate unveraendert, siehe ../pruefung.txt).
+
+Aenderungen gegenueber B_L1B:
+- Blauflaeche minimal heller: Basisfarbe (0.001,0.004,0.038) -> (0.002,0.008,0.066). Der erste Durchlauf aus
+  Runde 2 lag bei (0.008,0.028,0.16) und war mittelblau; der neue Wert bleibt tief und satt.
+- Gold glaenzender: Rauheit 0.14 -> 0.06, Klarlack 0.35 (Rauheit 0.03), Specular IOR Level 0.9, Farbe etwas satter
+  (1.0,0.70,0.22). Dazu ein Hoehenverlauf in der Schild-Welt (oben hell, unten dunkler), damit Fasen und Flaechen
+  sichtbare Glanzlichter und Verlaeufe bekommen statt einer gleichmaessigen Spiegelung.
+- Rot, Form, Schrift unveraendert. B_L1B, B_L1V, B_L1R und das alte Gold bleiben als Optionen.
+- Der Weltverlauf hellt auch die blaue Flaeche etwas auf; im Vergleich alt/neu (vergleich.png) bleibt sie dunkel und satt.
+
+Vergleich: vergleich.png (oben B_L1B alt, unten B_L1B2 neu, Schild allein auf dunklem Grund).
+
+Kapsel klein (462x174, kapsel_klein.png): Gold flimmert nicht und brennt nicht aus; die Buchstaben bleiben als
+warmes Gold lesbar, die Glanzlichter zeigen sich nur an den Kanten (Nieten, Goldrand). Das Blau hebt sich weiter klar von der
+roten Szene ab. Auf 120x45 verschwinden Nieten und rote Innenlinie wie bisher.
+
+Formate und Lage unveraendert: kein [LOGO RAGT AUS DEM BILD], Jaeger 0 % verdeckt, Mond 0 %; Schloss-Werte durch grobe
+Maske (Sockel) hoch, nicht eingegrenzt. hero ohne Logo, logo-bibliothek transparent 1280 px.
+
+Ehrlich offen: Der Glanz ist ein Abbild der Weltspiegelung, kein echtes Sonnenlicht; auf kleinen Groessen wirkt das Gold
+vor allem satter, der Glanz als solcher ist nur im grossen Logo (logo-bibliothek, vertikal) deutlich.
