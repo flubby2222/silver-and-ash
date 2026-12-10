@@ -456,6 +456,23 @@ public sealed partial class GameWorld
         return Summary();
     }
 
+    /// <summary>
+    /// The summary of a run that is being left (back to the title, restarted, game closed) and has not been handed out
+    /// yet: <see cref="RunOutcome.Aborted"/>, or won / lost if it ended just before and the end screen had not come
+    /// (issue #963). Null for a world that never ran a tick, and once any summary was taken.
+    /// </summary>
+    public RunSummary? TakeLeaveSummary()
+    {
+        if (_endSummaryTaken || Statistics.Ticks == 0)
+        {
+            return null;
+        }
+
+        _endSummaryTaken = true;
+        var summary = Summary();
+        return summary.Outcome == RunOutcome.Running ? summary with { Outcome = RunOutcome.Aborted } : summary;
+    }
+
     /// <summary>The run so far in one record - for the end screen and the run log.</summary>
     public RunSummary Summary() => new(
         Seed,
@@ -470,7 +487,9 @@ public sealed partial class GameWorld
         _rooms.Count(room => room.IsArena),
         Statistics.SilverCollected,
         Statistics.GormSlain,
-        Statistics.BossFightSeconds);
+        Statistics.BossFightSeconds,
+        Statistics.Ticks,
+        Player.LastRoom?.TemplateName);
 
     /// <summary>The rooms of a generated level and what happened in them (empty for hand-made levels).</summary>
     public IReadOnlyList<RoomState> Rooms => _rooms;
@@ -931,6 +950,7 @@ public sealed partial class GameWorld
 
         // On the map from the first step onto its floor; entered (and maybe sealed) only with the whole body inside.
         room.Discover();
+        player.LastRoom = room;
         if (room.IsEntered || TouchesDoorOf(room, player))
         {
             return;
