@@ -321,6 +321,11 @@ def main():
     bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "assets", "models", "hunters_axe.glb"))
     axt = (set(bpy.data.objects) - before).pop()
     uv_name = axt.data.uv_layers[0].name
+    rot = float(os.environ.get("AXT_STIEL_DREH", "0"))     # Runde 13: nur das Axtmodell um die Stielachse (Datei-z = Blender -Y) drehen; Hand, Bruecke, Lage bleiben
+    if rot:
+        from mathutils import Matrix
+        axt.data.transform(Matrix.Rotation(math.radians(rot), 4, "Y"))
+        print("MESS stiel_dreh_grad", rot)
     n_hand = type("N", (), {})()
     n_hand.v, n_hand.f = [tuple(p) for p in hand_v], n.f
     n_br = type("N", (), {})()

@@ -54,6 +54,7 @@ Die Axt brauchte elf Runden, weil diese Fragen erst durch Ablehnungen beantworte
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `AXT_HALTUNG` | leer | `alt`: Ärmel wie Stand 0c9440f1, Einheit starr in der Manschette, Handachse = Manschettenachse, Einheit um sie gedreht bis der Stiel senkrecht im Bild steht. Schreibt `halte = huelle_starr`. |
+| `AXT_STIEL_DREH` | 0 | Drehung nur des Axtmodells um die Stielachse (Grad, Blender -Y = Datei-z); Hand, Brücke, Ärmel und Lage des Stiels bleiben. 0 = Runde 12; +30 (Runde 13): Schneide wandert im Ich-Bild nach rechts, das Blatt erscheint breiter, der Haken nach links; -30 dreht das Blatt nach links. Der Stiel ist rund, Wicklung und Ringe sehen gleich aus; bei großen Winkeln Kopf und Haken gegen die Finger prüfen. |
 | `AXT_KNICK` | 0 | Knick (Grad) zwischen Handachse und Manschettenachse; nur Runde 11. 0 = kein Knick. |
 | `AXT_KIPP_SEITE` | 1 | Vorzeichen der Kipprichtung bei `AXT_KNICK`. |
 | `AXT_SPIEGEL` | 1 | 1 = echte linke Hand (gespiegeltes Netz). |
