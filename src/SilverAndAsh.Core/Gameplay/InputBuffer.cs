@@ -17,12 +17,11 @@ public sealed class InputBuffer
 
     private int _age = Nothing;
 
-    /// <summary>Remembers a press for <paramref name="seconds"/> (0: only in the tick of the press - no buffering).</summary>
-    public InputBuffer(float seconds)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(seconds);
-        WindowTicks = SimulationClock.SecondsToTicks(seconds);
-    }
+    /// <summary>
+    /// Remembers a press for <paramref name="seconds"/> (0: only in the tick of the press - no buffering). A negative
+    /// or endless window is refused by <see cref="SimulationClock.SecondsToTicks"/>.
+    /// </summary>
+    public InputBuffer(float seconds) => WindowTicks = SimulationClock.SecondsToTicks(seconds);
 
     /// <summary>How many ticks after the press it still counts.</summary>
     public int WindowTicks { get; }
