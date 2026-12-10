@@ -53,7 +53,7 @@ Die Formeln aus dem Shader, mit Entfernung `d` in Metern zur Kamera:
 
 ## Regeln für Modelle
 
-Welche Regeln je Modellart vor dem Einbau zu prüfen sind, steht gesammelt in „Prüflisten vor dem Einbau“ (Vorschlag, wartet auf die Bestätigung des Menschen); die Grenzen stehen weiter in der Tabelle unten.
+Welche Regeln je Modellart vor dem Einbau zu prüfen sind, steht gesammelt in „Prüflisten vor dem Einbau“ (angenommen am 2026-12-10); die Grenzen stehen weiter in der Tabelle unten.
 
 | Was | Regel |
 |---|---|
@@ -74,6 +74,10 @@ Welche Regeln je Modellart vor dem Einbau zu prüfen sind, steht gesammelt in �
 | Waffen ohne sichtbare Hand (2026-11-19) | **Waffen ohne sichtbare Hand knicken am Griff ab, der Ärmel verdeckt den Ansatz.** Der Drehpunkt liegt im Griff innerhalb der Manschette; der Ärmel bleibt, wie er ist. Ein Knick so stark, dass das Griffende vorn aus der Manschette sticht, ist zu viel (Keule: 35 Grad sauber, 50 Grad sticht durch; Prüfung in `ClubBendTests`) |
 | Herkunft | Geometrie, UVs, Textur und Bilder entstehen aus **einem** Skript je Stück; nichts heruntergeladen |
 | Werkzeuge | Blender-Python mit den mitgelieferten Modulen (auch NumPy); kein `pip install`, keine weiteren Programme |
+
+**Dreiecks- und Texturgrenzen sind Richtwerte (Urteil vom 2026-12-10).** Die Zahlen oben und in den Prüflisten gelten seitdem als Richtwert, nicht als harte Grenze. Der Anspruch ist mit dem Schritt vom Lernprojekt zum kommerziellen Spiel gestiegen; es werden eher mehr Dreiecke und genauere Texturen. Bis zur Neubewertung orientieren sich Designer aktiv an den zuletzt angenommenen Modellen ihrer Kategorie laut `abnahmen.md`; der Jäger (`hunter`) scheidet als Vorlage aus. Neu bewertet wird der Richtwert, nachdem einige Modelle je Kategorie überarbeitet sind. Wörtlich der Mensch (Issue #997, Tippfehler nicht berichtigt):
+
+> Ok, anzahl der dreiecke wird in zukunft wahrscheinlich eher mehr als weniger. Der Grund: Set der aufstellung der Regel hat sich das Projekt von "Lernprojekt" zu "Kommerziellem Spiel" entwickelt. Dieser entwicklung folgt auch ein anspruch in Qualität und die hat ihren preis > Genauere Texturen > Mehr dreiecke. Wir sollten den Richtwert, nachdem Wir einige modelle in den Jeweiligen kathegorien überarbeitet haben neu evaluieren. Bis dahin sollten die Designer sich aktiv an den zuletzt entworfenen Modellen orientieren um ein feeling fürs scope zu bekommen. Der Hunter scheidet dabei als vorlage aus, da er anderen ansprüchen genügen sollte.
 
 ## Farben
 
@@ -228,9 +232,9 @@ Gegenprobe der Axt-Stufen (Messwerte der Regeln 1 bis 5 mit Grenze 15 px für Re
 
 Beim Abgleich hängen mehrere Stufen an mehr als einer Regel (A an 1, 2 und 4 zugleich; D2 an 3, 4 und 5); jede genannte Regel greift an der Stufe, die der Mensch dazu geäußert hat. Ausnahme ist F1: Mit der vorläufigen Grenze von 15 px besteht F1 Regel 4 und scheitert nur an Regel 5, wie es dem Urteil entspricht. Neue Waffen messen sich mit dem Check, bevor ein Probestück zum Menschen geht; ein Wert außerhalb der Grenze ist ein Grund zur Rückfrage, kein Beweis eines Fehlers.
 
-## Prüflisten vor dem Einbau (Vorschlag, Issue #997)
+## Prüflisten vor dem Einbau (angenommen am 2026-12-10, Issue #997)
 
-**Vorschlag – wartet auf die Bestätigung des Menschen.** Bis dahin gelten die Regeln dieses Dokuments unverändert; die Listen ersetzen keine Regel, sie sammeln sie je Modellart an einer Stelle. **Eine Grenze steht nur einmal:** Wo sie schon in „Regeln für Modelle“, „Farben“, „Form“ oder in einer gelernten Regel steht, nennt die Liste die Quelle und wiederholt den Wert nicht; wer eine Grenze ändert, ändert sie dort. Ein Modell kommt erst ins Spiel, wenn **jede Zeile seiner Liste** mit Ja beantwortet ist oder die Abweichung mit Grund im PR steht (wie bei den Ausnahmen in „Regeln für Modelle“).
+**Angenommen am 2026-12-10** (Urteil des Menschen, wörtlich unter „Regeln für Modelle“). Die Listen ersetzen keine Regel, sie sammeln sie je Modellart an einer Stelle. **Eine Grenze steht nur einmal:** Wo sie schon in „Regeln für Modelle“, „Farben“, „Form“ oder in einer gelernten Regel steht, nennt die Liste die Quelle und wiederholt den Wert nicht; wer eine Grenze ändert, ändert sie dort. Dreiecks- und Texturgrenzen darin sind **Richtwerte** (Absatz unter „Regeln für Modelle“); die als „Wert offen“ und „Vorschlag, keine Regel“ gekennzeichneten Stellen bleiben Vorschläge. Ein Modell kommt erst ins Spiel, wenn **jede Zeile seiner Liste** mit Ja beantwortet ist oder die Abweichung mit Grund im PR steht (wie bei den Ausnahmen in „Regeln für Modelle“).
 
 Spalte *Messung*: ein Skript aus `tools/` (mit Namen), **von Hand** (Bild ansehen, Datei lesen) oder **Werkzeug fehlt** (kein Skript gefunden; Vorschlag am Ende dieses Abschnitts). *Wert offen* heißt: Weder Art-Bible noch ein Urteil des Menschen nennt eine Grenze; der Vorschlag steht dann getrennt darunter und ist **keine Regel**. Alle Zahlen zum Bestand sind am 2026-12-10 an den Dateien in `assets/models/` nachgemessen (Dreiecke aus den Indexlisten der `.glb`, Farben mit `textur_pruefen.py`); Gesamtmaße von Dateien mit mehreren Knoten sind so nicht messbar (die Netze liegen um ihren Drehpunkt), deshalb stehen für sie keine Maße da.
 
@@ -249,7 +253,7 @@ Spalte *Messung*: ein Skript aus `tools/` (mit Namen), **von Hand** (Bild ansehe
 | A9 | Kein Beschlag auf einer Fuge, die nicht mehr aufgeht; kein Bauteil ragt ohne Zweck in eine Öffnung | ja | „Form“ (Urteil 2026-11-21), Regel 26 | von Hand |
 | A10 | Das Skript erzeugt Geometrie, UVs, Textur und Bilder allein (Vorschlag, keine Regel: ein zweiter Lauf gibt dasselbe Ergebnis) | **Wert offen** (Vorschlag unten) | „Regeln für Modelle“ (Herkunft: ein Skript je Stück, nichts heruntergeladen); keine Regel verlangt einen gleichen zweiten Lauf | `python tools/models/glb_vergleichen.py lauf1.glb lauf2.glb` vergleicht den Binärteil (Ecken, Indizes, UVs) Byte für Byte und das JSON ohne Bildnamen, nicht die ganze Datei (Exit 0 = gleich) |
 | A11 | Eintrag in `assets/HERKUNFT.md` (Datei, Skript, Datum) für `.glb` und `.png` | ja | „Vom Modell ins Spiel“ | von Hand; nur die Look-Tests mancher Bausteine (etwa `DoorFrameLookTests`) prüfen den Eintrag, für Gegner, Waffen und Drops **Werkzeug fehlt** |
-| A12 | Vor dem ersten Entwurf den Bestand angesehen; das Probeblatt zeigt das Stück im selben Maßstab neben mindestens zwei Bestandsmodellen derselben Art | ja | Regel 29 | von Hand; `tools/rundum-blatt.py --vergleich` rendert alt neben neu |
+| A12 | Vor dem ersten Entwurf den Bestand angesehen; das Probeblatt zeigt das Stück im selben Maßstab neben mindestens zwei Bestandsmodellen derselben Art; verglichen wird mit den zuletzt angenommenen Modellen der Kategorie laut `abnahmen.md`, der Jäger scheidet als Vorlage aus (Richtwert-Absatz unter „Regeln für Modelle“) | ja | Regel 29 | von Hand; `tools/rundum-blatt.py --vergleich` rendert alt neben neu |
 | A13 | Probeblatt nach „Was ein Probestück zeigen muss“ (vier Ansichten, Spielbedingungen aus 2, 4 und 10 m, Textur als Bild, Notizen) | ja | dieses Dokument | von Hand; `tools/rundum-blatt.py` liefert die Ansichten |
 | A14 | Bewegung und Effekt dem Menschen als Film zeigen, nicht nur als Standbild | ja | Regel 31 | von Hand; `tools/models/drehfilm.py` |
 
@@ -261,10 +265,10 @@ Maßstab laut Art-Bible: der Ghul aus Probestück 3; seither angenommen sind sta
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| G1 | Dreiecke, normaler Gegner | 800 bis 1 200 | „Regeln für Modelle“ | `blender --background --python tools/models/dreiecke_zaehlen.py -- <glb>` | Ghul 1 024, starker Ghul 1 096, **Fledermaus 680**, **Armbrust-Skelett 1 650** (beide außerhalb, siehe PR-Text) |
-| G2 | Dreiecke, großer Gegner und Boss | 2 000 bis 4 000 | „Regeln für Modelle“ | wie G1 | Gorm 2 400, Gruftwächter 2 992 |
+| G1 | Dreiecke, normaler Gegner | Richtwert: 800 bis 1 200 | „Regeln für Modelle“ | `blender --background --python tools/models/dreiecke_zaehlen.py -- <glb>` | Ghul 1 024, starker Ghul 1 096, **Fledermaus 680**, **Armbrust-Skelett 1 650** (beide außerhalb, siehe PR-Text) |
+| G2 | Dreiecke, großer Gegner und Boss | Richtwert: 2 000 bis 4 000 | „Regeln für Modelle“ | wie G1 | Gorm 2 400, Gruftwächter 2 992 |
 | G3 | Etwa ein Viertel der Dreiecke in Kopf und Hände | „etwa ein Viertel“ | „Regeln für Modelle“ | `dreiecke_zaehlen.py` mit Gruppen nach Namensanfang (`… -- figur.glb head hand`) | nicht nachgemessen |
-| G4 | Textur: eine je Figur, 128 × 128, höchstens 32 Farben | ja | „Regeln für Modelle“ | `textur_pruefen.py <png> --groesse 128 --max-farben 32` | alle Gegner 128 × 128; **Gorm hat drei Texturen** (`gorm_body`, `gorm_body_phase2`, `gorm_limbs`); **Armbrust-Skelett und Gruftwächter haben je zwei** (`*_rest`, `*_announce`) |
+| G4 | Textur: eine je Figur, 128 × 128, höchstens 32 Farben | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py <png> --groesse 128 --max-farben 32` | alle Gegner 128 × 128; **Gorm hat drei Texturen** (`gorm_body`, `gorm_body_phase2`, `gorm_limbs`); **Armbrust-Skelett und Gruftwächter haben je zwei** (`*_rest`, `*_announce`) |
 | G5 | Kopf mindestens ein Achtel der Texturfläche | 1/8 | „Regeln für Modelle“ | von Hand am UV-Bild (`textur_bausteine.py` gibt das UV-Layout als Bild aus); Werkzeug zum Messen fehlt | nicht nachgemessen |
 | G6 | Kopf bei menschlichen Figuren höchstens ein Sechstel bis ein Siebtel der Körperhöhe | 1/6 bis 1/7 | „Form“ | von Hand (Werkzeug fehlt) | nicht nachgemessen |
 | G7 | Mindestens zwei Asymmetrien bei Untoten | 2 | „Form“ | von Hand am Rundum-Blatt | – |
@@ -286,8 +290,8 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| W1 | Dreiecke je Datei | höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 152 |
-| W2 | Textur 128 × 128, höchstens 32 Farben | ja | „Regeln für Modelle“ | `textur_pruefen.py` | alle gemessenen 128 × 128 |
+| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 152 |
+| W2 | Textur 128 × 128, höchstens 32 Farben | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py` | alle gemessenen 128 × 128 |
 | W3 | Nur Palettenfarben | 0 fremde | Regel 33 (gilt für neue und überarbeitete Modelle; Palettenregel 4 lässt ältere unverändert) | `textur_pruefen.py` | erfüllt: Axt, Wurfmesser, Peitsche, Armbrust; **nicht erfüllt:** Klinge (31 Farben außerhalb, nachgemessen mit `textur_pruefen.py`), Keule und Pistole (je 32 außerhalb); Gewehr und Donnerbüchse nicht geprüft |
 | W4 | Stiel und Kopf (Griff und Klinge, Schaft und Lauf) liegen ohne Hand auf einer Achse | Soll 0°, Toleranz `TOLERANZ` im Skript | Regel 21, Issue #841 | `python tools/models/achsen.py` (Tabelle `WAFFEN`; neue Waffe dort eintragen) | – |
 | W5 | Ohne sichtbare Hand: Knick am Griff, Drehpunkt im Griff innerhalb der Manschette; kein Griffende sticht vorn aus der Manschette | Keule: 35° sauber, 50° sticht | Regel 23, „Regeln für Modelle“ | `ClubBendTests` (Core); von Hand am Bild | – |
@@ -308,8 +312,8 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| D1 | Dreiecke | Waffe bis 1 500, Kiste 100 bis 400 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Messer 196, Klinge 152, Kisten 120 bis 188 |
-| D2 | Textur 128 × 128 (Waffe) bzw. 64 × 64 (Requisit) | ja | „Regeln für Modelle“ | `textur_pruefen.py` | Messer, Klinge 128 × 128; **Kisten 128 × 128** statt 64 × 64 (siehe PR-Text) |
+| D1 | Dreiecke | Richtwert: Waffe bis 1 500, Kiste 100 bis 400 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Messer 196, Klinge 152, Kisten 120 bis 188 |
+| D2 | Textur 128 × 128 (Waffe) bzw. 64 × 64 (Requisit) | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py` | Messer, Klinge 128 × 128; **Kisten 128 × 128** statt 64 × 64 (siehe PR-Text) |
 | D3 | Die ganze Waffe liegt auf einer Achse, auch wenn die Handdatei geknickt ist | Soll 0° | Regel 21, Issue #841 | `python tools/models/achsen.py` | – |
 | D4 | Schwebt frei, keine Platte, kein Sockel | ja | Regel 31 (Urteil „ohne die unterlage, frei schwebend“) | von Hand | – |
 | D5 | Die Stufe zeigt das Spiel (Aufleuchten, Bodenschein, Funken in der Stufenfarbe), nicht das Modell: weder Knoten noch Band noch Farbe am Stück | ja | Regel 31 | von Hand | – |
@@ -327,8 +331,8 @@ Kisten, Türen, Säulen, Nischen, Treppen, Altar, Brunnen, Teleporter, Fallgitte
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| P1 | Dreiecke | 100 bis 400, außer den Ausnahmen in „Regeln für Modelle“ | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | in der Grenze: Wandpfeiler 196 und 238, Nischen 264 bis 392, Fallgitter 174, Brunnen 264 und 372, Teleporter 272; **über 400 ohne dokumentierte Ausnahme:** Deckenbogen 516, Türflügel `door_normal` 768 und `door_locked` 416, Bosstor-Tür `door_boss` 744, Bosstor-Rahmen 1 984 |
-| P2 | Textur 64 × 64 mit 16 bis 32 Farben; zusammengesetzte Atlanten dürfen die Summe ihrer Teile haben, jede Teilfläche hält 32 ein | ja | „Regeln für Modelle“ (Textur, Zusammengesetzte Textur) | `textur_pruefen.py` | 64 × 64: Fallgitter, Teleporter, Brunnen; 128 × 64: Wandpfeiler, Rahmen; 128 × 128: Kisten, Türen, Deckenbogen, `cracked_wall_*`; kleiner als 64 × 64 in einer Richtung nur die Nischen `wall_niche_bottles` 96 × 72, `wall_niche_candles` und `wall_niche_skulls` 96 × 48 (sie sind breiter als 64); größer: Nischen 256 × 232 (und 256 × 240), Säule 280 × 384, Treppe 256 × 512 (Ausnahme) |
+| P1 | Dreiecke | Richtwert: 100 bis 400, außer den Ausnahmen in „Regeln für Modelle“ | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | in der Grenze: Wandpfeiler 196 und 238, Nischen 264 bis 392, Fallgitter 174, Brunnen 264 und 372, Teleporter 272; **über 400 ohne dokumentierte Ausnahme:** Deckenbogen 516, Türflügel `door_normal` 768 und `door_locked` 416, Bosstor-Tür `door_boss` 744, Bosstor-Rahmen 1 984 |
+| P2 | Textur 64 × 64 mit 16 bis 32 Farben; zusammengesetzte Atlanten dürfen die Summe ihrer Teile haben, jede Teilfläche hält 32 ein | Richtwert: ja | „Regeln für Modelle“ (Textur, Zusammengesetzte Textur) | `textur_pruefen.py` | 64 × 64: Fallgitter, Teleporter, Brunnen; 128 × 64: Wandpfeiler, Rahmen; 128 × 128: Kisten, Türen, Deckenbogen, `cracked_wall_*`; kleiner als 64 in einer Richtung nur die Nischen `wall_niche_candles` und `wall_niche_skulls` mit 96 × 48 (in der Höhe; sie sind breiter als 64), `wall_niche_bottles` 96 × 72 ist in keiner Richtung kleiner; größer: Nischen 256 × 232 (und 256 × 240), Säule 280 × 384, Treppe 256 × 512 (Ausnahme) |
 | P3 | Stein nur aus der Reihe Stein der Ebene; Akzente (Holz, Eisen, Messing, Blutrot) nur auf kleinen Flächen mit Zweck; Werkstein nur an besonderen Portalen | ja | „Farben“, Regeln 1 bis 3 und 6 | von Hand; `textur_pruefen.py` zeigt die Farben | – |
 | P4 | Türflügel behalten ihre Farben; das Eisen des Treppengeländers nimmt die dunklen Stufen der Reihe Eisen | ja | Regeln 7 und 27 | von Hand | – |
 | P5 | Maße und Profile der Bausteine nach der Formenlehre Gotik; Wandbänder schlicht, Spitzbögen nur an Rahmen, Deckenbogen und Nische | ja | [Formenlehre Gotik](formenlehre-gotik.md), „Form“ (Urteil 2026-11-21) | je Baustein ein Look-Test (`WallPillarLookTests`, `DoorFrameLookTests` und andere); für neue Bausteine von Hand | – |
