@@ -8,11 +8,46 @@ function Expand-Umlaute([string]$text) {
     return $text
 }
 
-# Runs one step. $Aktion is a script block; its output (and a native exit code) is captured.
+# Runs a native program as its own process with a time limit (seconds, 0 = none). Output goes to temp files and is
+# read back (stdout, then stderr). On timeout only this process and its children are ended (taskkill /T /F on its PID).
+# $Kodierung: 'utf8' (python -X utf8, dotnet with UTF-8) or 'oem' (powershell.exe children write in the OEM code page).
+# Returns @{ Text; Code; Zeitgrenze }.
+function Invoke-QcProzess([string]$Datei, [string[]]$Argumente, [string]$Arbeitsordner, [int]$Zeitgrenze, [string]$Kodierung = 'utf8') {
+    $teile = @(foreach ($a in $Argumente) { if ($a -match '[\s"]' -or $a -eq '') { '"' + ($a -replace '"', '\"') + '"' } else { $a } })
+    $out = [System.IO.Path]::GetTempFileName()
+    $err = [System.IO.Path]::GetTempFileName()
+    $p = $null
+    $zeit = $false
+    try {
+        $sp = @{ FilePath = $Datei; ArgumentList = ($teile -join ' '); RedirectStandardOutput = $out; RedirectStandardError = $err; PassThru = $true; NoNewWindow = $true }
+        if ($Arbeitsordner -ne '') { $sp['WorkingDirectory'] = $Arbeitsordner }
+        $p = Start-Process @sp
+        $null = $p.Handle
+        $ms = -1; if ($Zeitgrenze -gt 0) { $ms = $Zeitgrenze * 1000 }
+        if (-not $p.WaitForExit($ms)) {
+            $zeit = $true
+            & taskkill.exe /F /T /PID $p.Id 2>&1 | Out-Null
+            $null = $p.WaitForExit(10000)
+        }
+        else { $p.WaitForExit() }
+        $enc = [System.Text.Encoding]::UTF8
+        if ($Kodierung -eq 'oem') { $enc = [System.Text.Encoding]::GetEncoding([System.Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage) }
+        $text = ([System.IO.File]::ReadAllText($out, $enc) + "`n" + [System.IO.File]::ReadAllText($err, $enc)).Trim()
+        $code = 0; if ($zeit) { $code = -1 } else { $code = [int]$p.ExitCode }
+        return @{ Text = $text; Code = $code; Zeitgrenze = $zeit }
+    }
+    finally {
+        Remove-Item -LiteralPath $out, $err -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Runs one step. Either $Aktion (script block, in-process, no time limit) or $Datei + $Argumente (own process,
+# with $Zeitgrenze seconds and $Arbeitsordner). Output and the exit code are captured.
 # Status 'ok' = the tool ran and its exit code is in $OkCodes; 'gescheitert' = anything else
-# (exception, other exit code, or $Auswerten throwing). Never throws.
+# (exception, other exit code, time limit exceeded, or $Auswerten throwing). Never throws.
 # $Auswerten (optional): { param($ausgabe, $code) @{ Zusammenfassung = '..'; Kennzahlen = @{ key = 'value' }; Vergleich = '..'; Datei = 'name.md' } }
-function Invoke-QcSchritt([string]$Id, [string]$Name, [scriptblock]$Aktion, [int[]]$OkCodes = @(0), [scriptblock]$Auswerten = $null) {
+function Invoke-QcSchritt([string]$Id, [string]$Name, [scriptblock]$Aktion = $null, [int[]]$OkCodes = @(0), [scriptblock]$Auswerten = $null,
+        [string]$Datei = '', [string[]]$Argumente = @(), [string]$Arbeitsordner = '', [int]$Zeitgrenze = 0, [string]$Kodierung = 'utf8') {
     $start = Get-Date
     $text = ''
     $code = 0
@@ -21,9 +56,18 @@ function Invoke-QcSchritt([string]$Id, [string]$Name, [scriptblock]$Aktion, [int
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $text = (@(& $Aktion 2>&1 | ForEach-Object { "$_" }) -join "`n")
-        $code = [int]$global:LASTEXITCODE
-        if ($OkCodes -notcontains $code) { $fehler = "Exitcode $code" }
+        if ($Datei -ne '') {
+            $pr = Invoke-QcProzess $Datei $Argumente $Arbeitsordner $Zeitgrenze $Kodierung
+            $text = $pr.Text
+            $code = $pr.Code
+            if ($pr.Zeitgrenze) { $fehler = "Zeitgrenze von $Zeitgrenze s ~uberschritten, Prozessbaum des Schritts beendet" }
+            elseif ($OkCodes -notcontains $code) { $fehler = "Exitcode $code" }
+        }
+        else {
+            $text = (@(& $Aktion 2>&1 | ForEach-Object { "$_" }) -join "`n")
+            $code = [int]$global:LASTEXITCODE
+            if ($OkCodes -notcontains $code) { $fehler = "Exitcode $code" }
+        }
     }
     catch {
         $fehler = $_.Exception.Message
@@ -77,9 +121,11 @@ function Get-CrapVergleich([string]$report) {
 # Reads the output of 'dotnet list package --vulnerable': 'befund' (package rows "   > Name ..." or the English/German
 # header of the list), 'keine' (the English/German "no vulnerable packages" message), $null (not recognised).
 # The SDK writes in the language of the system, so both are covered; anything else is a failed step, never a silent ok.
-function Get-PaketBefund([string]$text) {
+function Get-PaketBefund([string]$text, [int]$Projekte = 0) {
     if ($text -match '(?m)^\s+>\s+\S' -or $text -match 'has the following vulnerable packages|folgenden anf.lligen Pakete') { return 'befund' }
-    if ($text -match 'no vulnerable packages|keine anf.lligen Pakete') { return 'keine' }
+    $keine = @($text -split "`r?`n" | Where-Object { $_ -match 'no vulnerable packages|keine anf.lligen Pakete' }).Count
+    # With $Projekte > 0 every project needs its own verdict: one all-clear line must not cover a project that printed an error.
+    if ($keine -gt 0 -and ($Projekte -le 0 -or $keine -eq $Projekte)) { return 'keine' }
     return $null
 }
 

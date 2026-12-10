@@ -83,6 +83,47 @@ try {
 }
 finally { Remove-Item -LiteralPath $tmp -Recurse -Force }
 
+# --- Own process steps: time limit, working folder, output.
+$psExe = (Get-Command powershell.exe).Source
+$t0 = Get-Date
+$haengt = Invoke-QcSchritt -Id 'haengt' -Name 'Haengt' -Datei $psExe -Zeitgrenze 4 -Argumente @('-NoProfile', '-Command', 'ping.exe -n 67 127.0.0.1')
+$dauer = ((Get-Date) - $t0).TotalSeconds
+$restPing = @(Get-CimInstance Win32_Process -Filter "Name='PING.EXE'" | Where-Object { $_.CommandLine -match '-n 67 ' }).Count
+Check 'time limit: hanging step is a failure naming the limit' ($haengt.Status -eq 'gescheitert' -and $haengt.Fehler -like 'Zeitgrenze von 4 s*')
+Check 'time limit: returns long before the step would end' ($dauer -lt 40)
+Check 'time limit: grandchild process of the step is ended too' ($restPing -eq 0)
+$danach = Invoke-QcSchritt -Id 'danach' -Name 'Danach' -Datei $psExe -Zeitgrenze 60 -Argumente @('-NoProfile', '-Command', 'Write-Output weiter') -Auswerten { param($t) @{ Zusammenfassung = $t } }
+Check 'time limit: next step still runs after a timeout' ($danach.Status -eq 'ok' -and $danach.Zusammenfassung -eq 'weiter')
+$q2 = New-QcProtokoll '2026-12-14' @($haengt, $danach) $null 'x'
+Check 'time limit: protocol marks the timeout' ($q2.Contains('**GESCHEITERT:** Zeitgrenze von 4 s'))
+
+$ordner = Join-Path ([System.IO.Path]::GetTempPath()) ("qc-cwd-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $ordner | Out-Null
+try {
+    Push-Location ([System.Environment]::GetFolderPath('System'))
+    try {
+        $cwd = Invoke-QcSchritt -Id 'cwd' -Name 'Ordner' -Datei $psExe -Arbeitsordner $ordner -Zeitgrenze 60 -Argumente @('-NoProfile', '-Command', '(Get-Location).Path')
+        $ohne = Invoke-QcSchritt -Id 'cwd2' -Name 'Ohne' -Datei $psExe -Zeitgrenze 60 -Argumente @('-NoProfile', '-Command', '(Get-Location).Path')
+    }
+    finally { Pop-Location }
+    Check 'working folder: step runs in the given folder, not the current one' ($cwd.Ausgabe -eq $ordner -and $ohne.Ausgabe -ne $ordner)
+    $lang = Invoke-QcSchritt -Id 'arg' -Name 'Argumente' -Datei $psExe -Zeitgrenze 60 -Argumente @('-NoProfile', '-Command', 'Write-Output "a b"; exit 3') -OkCodes @(3)
+    Check 'own process: exit code, quoted argument and output' ($lang.Status -eq 'ok' -and $lang.ExitCode -eq 3 -and $lang.Ausgabe -eq 'a b')
+}
+finally { Remove-Item -LiteralPath $ordner -Recurse -Force }
+
+$mainText = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'qc-runde.ps1'))
+Check 'main script: every step runs in the repository root' ($mainText -match '-Arbeitsordner \$root')
+Check 'main script: CRAP is the last step' ($mainText.LastIndexOf("Id = 'crap'") -gt $mainText.LastIndexOf("Id = 'ueberschneidung'") -and $mainText.LastIndexOf("Id = 'crap'") -gt $mainText.LastIndexOf("Id = 'pakete'"))
+Check 'main script: CRAP has its own time limit' ($mainText -match 'Zeit = \$ZeitgrenzeCrap')
+
+# --- Packages: every project needs its own verdict.
+$keine = "Fuer das angegebene Projekt A liegen gem${ae}${ss} den aktuellen Quellen keine anf${ae}lligen Pakete vor."
+$zweiGut = "$keine`n$keine"
+Check 'packages: one verdict per project is clear' ((Get-PaketBefund $zweiGut 2) -eq 'keine')
+Check 'packages: one project without a verdict is not clear' ($null -eq (Get-PaketBefund "$keine`nWarnung: Quelle nicht erreichbar" 2))
+Check 'packages: count 0 keeps the old behaviour' ((Get-PaketBefund $keine) -eq 'keine')
+
 # --- The scripts themselves: ASCII only, parse without errors, and no Stryker call.
 foreach ($f in 'qc-runde.ps1', 'qc-runde.lib.ps1', 'qc-runde.tests.ps1') {
     $path = Join-Path $PSScriptRoot $f
