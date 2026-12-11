@@ -1,0 +1,25 @@
+{
+ "variante": "b",
+ "name": "Schwer",
+ "laenge_s": 64.0,
+ "basis_lufs_roh": -22.459,
+ "stem_lufs_roh": -21.459,
+ "stem_ziel_lufs": -27.459,
+ "rel_db": -5.0,
+ "stem_gewinn_db": -6.0,
+ "roh_lufs": -20.4,
+ "spitze_roh_dbfs": -6.0,
+ "verstaerkung_db": -1.6376,
+ "stem_lufs_ausgabe": -29.096,
+ "basis_lufs_ausgabe": -24.096,
+ "vorverstaerkung": {
+  "pk_roh": 1.0677,
+  "vor": 0.4674
+ },
+ "drums_allein": {
+  "roh_lufs": -21.5,
+  "spitze_roh_dbfs": -6.4,
+  "verstaerkung_db": -1.5
+ },
+ "ereignisse": 228
+}

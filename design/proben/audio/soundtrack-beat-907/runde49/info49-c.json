@@ -1,0 +1,25 @@
+{
+ "variante": "c",
+ "name": "Treibend",
+ "laenge_s": 64.0,
+ "basis_lufs_roh": -22.459,
+ "stem_lufs_roh": -18.659,
+ "stem_ziel_lufs": -27.459,
+ "rel_db": -5.0,
+ "stem_gewinn_db": -8.8,
+ "roh_lufs": -18.1,
+ "spitze_roh_dbfs": -6.0,
+ "verstaerkung_db": -1.6694,
+ "stem_lufs_ausgabe": -29.128,
+ "basis_lufs_ausgabe": -24.128,
+ "vorverstaerkung": {
+  "pk_roh": 1.6673,
+  "vor": 0.2993
+ },
+ "drums_allein": {
+  "roh_lufs": -18.7,
+  "spitze_roh_dbfs": -6.2,
+  "verstaerkung_db": -4.3
+ },
+ "ereignisse": 704
+}
