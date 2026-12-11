@@ -968,7 +968,7 @@ public sealed partial class GameWorld
         WakeUp(room);
         if (room.Enemies.All(enemy => enemy.IsDead))
         {
-            room.Clear();
+            room.Clear(Ticks);
             _events.Add(new RoomCleared(room.Index));
             CollapseWallsOf(room);
             MaybeDropKeyIn(room);
@@ -1022,7 +1022,7 @@ public sealed partial class GameWorld
             }
 
             LiftGrates(room);
-            room.Clear();
+            room.Clear(Ticks);
             UpdateLevel();
             _events.Add(new RoomCleared(room.Index));
             CollapseWallsOf(room);
@@ -1420,7 +1420,11 @@ public sealed partial class GameWorld
     {
         foreach (var loot in _loot)
         {
-            loot.Fall(Level, Balance.Player.Gravity);
+            if (!FlySilver(loot))
+            {
+                loot.Fall(Level, Balance.Player.Gravity);
+            }
+
             var taker = Players.FirstOrDefault(player => !player.IsDead && BodiesTouch(player.Body, loot.Body));
             if (taker is null)
             {
@@ -1442,6 +1446,28 @@ public sealed partial class GameWorld
         }
 
         _loot.RemoveAll(loot => loot.IsTaken);
+    }
+
+    /// <summary>
+    /// Issue #1041: silver in a cleared room flies to the nearest living player (<see cref="SilverMagnet"/>) once the
+    /// delay is over, and keeps flying even when it leaves the room. Returns false when this piece does not fly.
+    /// </summary>
+    private bool FlySilver(Loot loot)
+    {
+        var starts = loot.Kind == LootKind.Silver && RoomAt(loot.Position) is { IsCleared: true } room
+            && Ticks - room.ClearedAtTick >= SimulationClock.SecondsToTicks(Balance.Silver.CollectDelay);
+        if (!loot.IsFlying && !starts)
+        {
+            return false;
+        }
+
+        if (SilverMagnet.Nearest(loot.Position, Players) is not { } target)
+        {
+            return false;
+        }
+
+        loot.FlyTowards(target.Position, Balance.Silver.FlySpeed * SimulationClock.SecondsPerTick);
+        return true;
     }
 
     private void MaybeDrop(float chance, Vector3 position)

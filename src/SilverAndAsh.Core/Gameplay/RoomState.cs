@@ -71,9 +71,13 @@ public sealed class RoomState
 
     internal void Seal() => IsSealed = true;
 
-    internal void Clear()
+    /// <summary>The tick in which it was cleared (meaningful only while <see cref="IsCleared"/>).</summary>
+    internal long ClearedAtTick { get; private set; }
+
+    internal void Clear(long tick)
     {
         IsSealed = false;
         IsCleared = true;
+        ClearedAtTick = tick;
     }
 }
