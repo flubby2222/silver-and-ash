@@ -138,30 +138,66 @@ public class KnockbackWeightTests
 
     // ---- The next swing of a row -----------------------------------------------------------------------------------
 
-    [Theory]
-    [InlineData(WeaponKind.SilverBlade)]
-    [InlineData(WeaponKind.Club)]
-    [InlineData(WeaponKind.HuntersAxe)]
-    [InlineData(WeaponKind.Whip)]
-    public void After_a_plain_swing_the_ghoul_stands_in_reach_of_the_next_one(WeaponKind weapon)
+    /// <summary>
+    /// Plays a row as the testers did: a plain swing at an enemy one cell away, then the next swing in the first tick the
+    /// weapon is ready again. Returns the flat distance (centre to centre) at that second swing, whether it hit, and the
+    /// reach of the weapon.
+    /// </summary>
+    private static (float Distance, bool Hit) SecondSwing(char enemy, WeaponKind weapon)
     {
-        var world = WithWeapon("P\nG\n.\n.\n.\n.\n.\n.", Tough(), weapon);
-        var ghoul = world.Ghouls[0];
+        var world = WithWeapon("P\n" + (enemy == 'V' ? 'G' : enemy) + "\n.\n.\n.\n.\n.\n.", Tough(enemy == 'V'), weapon);
+        var health = () => enemy == 'B' ? world.Bats[0].Health : world.Ghouls[0].Health;
+        var maxHealth = health();
+        var position = () => enemy == 'B' ? world.Bats[0].Position : world.Ghouls[0].Position;
         var player = world.Player;
 
         Run(world, Melee, 1);
         Run(world, PlayerInput.None, 1);
-        var afterFirst = ghoul.Health;
-        Assert.True(afterFirst < ghoul.MaxHealth, $"The first swing of the {weapon} missed - the test would prove nothing.");
+        var afterFirst = health();
+        Assert.True(afterFirst < maxHealth, $"The first swing of the {weapon} missed the {enemy} - the test would prove nothing.");
 
-        // The next swing comes in the first tick the weapon is ready again - as a player who keeps striking.
         RunTicks(world, PlayerInput.None, 2 * Second, () => player.MeleeCooldown.IsReady);
         Assert.True(player.MeleeCooldown.IsReady);
-        var distance = FlatDistance(ghoul.Position, player.Position);
+        var distance = FlatDistance(position(), player.Position);
         Run(world, Melee, 1);
         Run(world, PlayerInput.None, 1);
+        return (distance, health() < afterFirst);
+    }
 
-        Assert.True(ghoul.Health < afterFirst, $"The second swing of the {weapon} missed the ghoul, {distance} m away (centre to centre).");
+    public static TheoryData<WeaponKind, char> HeavyEnemiesAndWeapons()
+    {
+        var data = new TheoryData<WeaponKind, char>();
+        foreach (var weapon in new[] { WeaponKind.SilverBlade, WeaponKind.Club, WeaponKind.HuntersAxe, WeaponKind.Whip })
+        {
+            // Every enemy with a factor that is not above 1: the ghoul and its variant.
+            data.Add(weapon, 'G');
+            data.Add(weapon, 'V');
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(HeavyEnemiesAndWeapons))]
+    public void After_a_plain_swing_a_heavy_enemy_stands_in_reach_of_the_next_one(WeaponKind weapon, char enemy)
+    {
+        var (distance, hit) = SecondSwing(enemy, weapon);
+
+        Assert.True(hit, $"The second swing of the {weapon} missed the {enemy}, {distance} m away (centre to centre).");
+    }
+
+    [Fact]
+    public void A_light_enemy_flies_far_on_purpose_and_is_out_of_reach_of_the_next_swing()
+    {
+        // The rule, not an oversight: the bat is small and light (factor above 1), so a plain club swing throws it past the
+        // reach of the next one. The criterion "in reach of the next swing" holds for ghouls and variants only.
+        var ghoul = SecondSwing('G', WeaponKind.Club);
+        var bat = SecondSwing('B', WeaponKind.Club);
+
+        Assert.True(Balance.Default.Bat.KnockbackFactor > 1f);
+        Assert.True(bat.Distance > ghoul.Distance + 1f, $"The bat ({bat.Distance} m) did not fly further than the ghoul ({ghoul.Distance} m).");
+        Assert.True(bat.Distance > Club.Range + BodySizes.Bat.Radius, $"The bat stands {bat.Distance} m away, within the club's {Club.Range} m.");
+        Assert.False(bat.Hit);
     }
 
     // ---- Walls and the edge of the level ---------------------------------------------------------------------------

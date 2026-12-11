@@ -586,7 +586,7 @@ public sealed record VariantBalance
     /// How much of the kind's push it takes (issue #1023): the kind's knockback factor times this. Below 1 for the
     /// bigger variant - the same blow puts it off its stride rather than throwing it. 0 = it stands firm.
     /// </summary>
-    public float KnockbackFactor { get; init; } = 0.5f;
+    public float KnockbackFactor { get; init; } = 0.25f;
 }
 
 /// <summary>Teleporters at special places of a level (issue #436).</summary>

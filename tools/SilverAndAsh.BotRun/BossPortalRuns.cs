@@ -397,7 +397,7 @@ internal static class DoorSlam
     private static void KnockIn(Play play, PortalSite site, ITarget? enemy, Vector3 at)
     {
         var club = play.World.Balance.Club;
-        KnockbackOf(enemy).Start(Inwards(site), club.ChargedKnockback, club.KnockbackTime);
+        KnockbackOf(enemy).Blow(Inwards(site), club.ChargedKnockback, club.KnockbackTime);
     }
 
     // Whether the knock still carries a knocked body (issue #676).
@@ -569,7 +569,7 @@ internal static class PortalBat
                 {
                     var angle = MathF.Tau * i / 8;
                     Play.PlaceEnemyAt(bat, at);
-                    bat.Knockback.Start(new Vector3(MathF.Cos(angle), 0f, MathF.Sin(angle)), club.ChargedKnockback, club.KnockbackTime);
+                    bat.Knockback.Blow(new Vector3(MathF.Cos(angle), 0f, MathF.Sin(angle)), club.ChargedKnockback, club.KnockbackTime);
                     play.TicksUntil(60, PlayerInput.None, () => !bat.Knockback.IsActive);
                     play.Tick(PlayerInput.None);
                     report.Count("knocks");

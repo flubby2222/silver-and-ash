@@ -129,12 +129,12 @@ Formel: **Weite = Rückstoß des Angriffs × Faktor des Gegners.** Der Rücksto�
 | Wert | vorher | jetzt | Begründung |
 |---|---|---|---|
 | `ghoul.knockbackFactor` | – (1) | 1 | Der Ghul ist das Maß; für ihn bleibt die Formel wie bisher. |
-| `bat.knockbackFactor` | – (1) | 1,5 | Klein und leicht: fliegt vom selben Schlag anderthalbmal so weit (4,5 m / 9 m). |
-| `variants.ghoul.knockbackFactor` | – (1) | 0,5 | Mal dem Faktor des Ghuls; die größere Variante kommt nur aus dem Tritt (0,75 m / 3 m). |
+| `bat.knockbackFactor` | – (1) | 1,5 | Klein und leicht: fliegt vom selben Schlag anderthalbmal so weit (2,25 m / 9 m). Sie fliegt bewusst über die Reichweite des nächsten Schlags hinaus; das Kriterium „in Reichweite des zweiten Schlags“ gilt für sie nicht (ein Test hält das fest). |
+| `variants.ghoul.knockbackFactor` | – (1); im ersten Stand dieses PR 0,5 | 0,25 | Mal dem Faktor des Ghuls; die größere Variante kommt nur aus dem Tritt (0,375 m / 1,5 m). Mit 0,5 stand sie nach dem einfachen Keulenschlag 2,75 m entfernt (Mitte zu Mitte, Körperradius 0,52 m, Keule 2 m ab Oberfläche): außer Reichweite. Sie rückt nicht nach, weil sie in ihrer um 1,3 verlängerten Angriffsreichweite bereits steht und dort ausholt. Mit 0,25 ist es 2,375 m, der zweite Schlag trifft. |
 | `club.knockback` | 3 | 1,5 | Abnahmekriterium „nach dem ersten Schlag steht der Gegner in Reichweite des zweiten“: Mit 3 m stand der Ghul beim nächsten bereiten Tick 3,33 m entfernt (Mitte zu Mitte), außerhalb der 2 m der Keule. Mit 1,5 m trifft der zweite Schlag. |
 | `club.chargedKnockback` | 6 | 6 | Der aufgeladene Schlag ist der Schluss einer Folge und darf weit werfen. |
 
-Gorm und der Gruftwächter haben keinen Rückstoß (wie bisher); einen Faktor für sie gibt es erst, wenn sie sich schieben lassen sollen. Der Kampf-Bot (`fight`) kennt die Keule nicht, seine Läufe ändern sich nicht. Alle Zahlen vorläufig bis zum Spieltest.
+Gorm und der Gruftwächter haben keinen Rückstoß (wie bisher); einen Faktor für sie gibt es erst, wenn sie sich schieben lassen sollen. Der Kampf-Bot (`fight`) kennt die Keule nicht, seine Läufe ändern sich nicht. **Regel (vorläufig, Leitung):** Schwere Gegner (Faktor unter 1: Ghul-Variante) bringt ein einfacher Schlag nur aus dem Tritt: Nach dem einfachen Schlag steht ein Ghul oder eine Ghul-Variante beim nächsten möglichen Schlag jeder Nahkampfwaffe in Reichweite (Test `After_a_plain_swing_a_heavy_enemy_stands_in_reach_of_the_next_one`, tickweise mit `Balance.Default`). Leichte Gegner (Fledermaus, Faktor über 1) fliegen bewusst weit und stehen dann außerhalb der Reichweite (Test `A_light_enemy_flies_far_on_purpose_…`). Der Bot-Lauf `BossPortalRuns` stößt jetzt mit `Knockback.Blow`, also mit demselben Faktor wie das Spiel. Alle Zahlen vorläufig bis zum Spieltest.
 
 ### Zwischenschritt – 10.12.2026 (#1024, Angriff vormerken, vorläufig)
 
