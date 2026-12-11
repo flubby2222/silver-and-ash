@@ -47,6 +47,16 @@ public sealed class Cooldown
         return true;
     }
 
+    /// <summary>
+    /// Lets the wait end after <paramref name="ticks"/> more ticks at the latest (issue #1025: a dodge or dash breaks off
+    /// the recovery of a swing). A wait that ends sooner anyway stays as it is; 0 makes the weapon ready at once.
+    /// </summary>
+    public void EndWithin(int ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        _ticksLeft = Math.Min(_ticksLeft, ticks);
+    }
+
     /// <summary>Advances by one simulation tick.</summary>
     public void Tick()
     {
