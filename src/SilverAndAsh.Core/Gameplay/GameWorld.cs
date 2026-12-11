@@ -147,7 +147,7 @@ public sealed partial class GameWorld
         _chests = _chestPlan.Select((plan, index) => new Chest(index, plan, level)).ToList();
 
         // Issue #974: planned once for the run, each with a generator of its own, so no other roll moves.
-        _chestsWithEquipment = LootPlan.ChestsWithEquipment(seed, _chestPlan, _roomPlan, _gorm is not null, Balance);
+        _chestsWithEquipment = LootPlan.ChestsGivingEquipment(seed, _chestPlan, _roomPlan, _gorm is not null, Balance);
         _guaranteedKeys = LootPlan.GuaranteedKeys(seed, _chestPlan, _roomPlan, _doorPlan);
 
         _teleporterPlan = teleporters ?? [];

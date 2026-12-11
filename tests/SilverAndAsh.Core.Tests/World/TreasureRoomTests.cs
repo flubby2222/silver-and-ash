@@ -10,10 +10,14 @@ public class TreasureRoomTests
 
     private static readonly LayoutBalance Layout = Balance.Default.Layout;
 
+    // The mechanism of placing chests, looked at without the standard's limits of issue #975 (at most 3 chests above the
+    // Beggar's, one chest to a treasure room): those are tested in ChestPlacementTests and the loot tests.
+    private static readonly ChestsBalance Standard = Balance.Default.Chests with { GoodChestsMax = int.MaxValue, TreasureChestsMax = 2 };
+
     // As in the game: level, then enemies, then chests.
     private static readonly Lazy<GeneratedLevel[]> ManyLevels = new(() => Enumerable.Range(0, ManySeeds)
         .Select(seed => ChestPlacement.Place(
-            EnemyPlacement.Populate(LevelGenerator.Generate(Rooms, seed, Layout), Balance.Default.Difficulty), Balance.Default.Chests))
+            EnemyPlacement.Populate(LevelGenerator.Generate(Rooms, seed, Layout), Balance.Default.Difficulty), Standard))
         .ToArray());
 
     private static List<PlacedRoom> Treasures(GeneratedLevel level) => level.Rooms.Where(room => room.Kind == RoomKind.Treasure).ToList();
@@ -170,7 +174,7 @@ public class TreasureRoomTests
     public void Each_kind_of_treasure_room_uses_its_own_shares()
     {
         // Ordinary treasure rooms: only King's; locked ones: only Vampire's.
-        var standard = Balance.Default.Chests;
+        var standard = Standard;
         static ChestTierBalance Shares(ChestTierBalance values, float ordinary, float locked) =>
             values with { TreasureShare = ordinary, LockedTreasureShare = locked };
         var chests = standard with
@@ -193,7 +197,7 @@ public class TreasureRoomTests
     [Fact]
     public void Chests_behind_the_lock_are_better_by_standard()
     {
-        // Ordinary: King's or Vampire's in 35 %; locked: in 55 %.
+        // Ordinary: King's or Vampire's in 25 % (#975: was 35); locked: in 55 %.
         var ordinary = new List<ChestPlan>();
         var locked = new List<ChestPlan>();
         foreach (var level in ManyLevels.Value)
@@ -205,7 +209,7 @@ public class TreasureRoomTests
         }
 
         static float HighShare(List<ChestPlan> chests) => chests.Count(chest => chest.Tier >= ChestTier.King) / (float)chests.Count;
-        Assert.InRange(HighShare(ordinary), 0.25f, 0.45f);
+        Assert.InRange(HighShare(ordinary), 0.15f, 0.35f);
         Assert.InRange(HighShare(locked), 0.45f, 0.65f);
     }
 

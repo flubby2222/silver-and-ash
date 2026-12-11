@@ -65,7 +65,34 @@ public static class ChestPlacement
             plans.Add(Roll(chests, tier, x, z, room, risesWhenCleared: false, random));
         }
 
-        return generated with { Chests = plans };
+        return generated with { Chests = CapGoodChests(generated, chests, plans, random) };
+    }
+
+    /// <summary>
+    /// Issue #975: at most <see cref="ChestsBalance.GoodChestsMax"/> chests above the Beggar's stand in a level, because each
+    /// of them gives equipment and a level holds only so many pieces. The surplus ones, the lowest tiers first and within a
+    /// tier the last placed, become Beggar's Chests on the same spot (a chest room never loses its chest). Their lock and
+    /// contents are rolled anew after all others, so nothing else of the level shifts. The chest of a secret room is never
+    /// turned (a secret room never holds a Beggar's Chest); it counts towards the most.
+    /// </summary>
+    private static List<ChestPlan> CapGoodChests(GeneratedLevel generated, ChestsBalance chests, List<ChestPlan> plans, Random random)
+    {
+        static bool IsGood(ChestPlan plan) => plan.Tier != ChestTier.Beggar;
+        var surplusCount = plans.Count(IsGood) - chests.GoodChestsMax;
+        var surplus = plans.Select((plan, index) => (plan, index))
+            .Where(entry => IsGood(entry.plan) && generated.Rooms[entry.plan.Room].Kind != RoomKind.Secret)
+            .OrderBy(entry => entry.plan.Tier)
+            .ThenByDescending(entry => entry.index)
+            .Take(Math.Max(0, surplusCount))
+            .OrderBy(entry => entry.index);
+
+        var capped = plans.ToList();
+        foreach (var (plan, index) in surplus)
+        {
+            capped[index] = Roll(chests, ChestTier.Beggar, plan.X, plan.Z, generated.Rooms[plan.Room], plan.RisesWhenCleared, random);
+        }
+
+        return capped;
     }
 
     /// <summary>Lock and contents of a chest of <paramref name="tier"/> at (<paramref name="x"/>, <paramref name="z"/>).</summary>

@@ -98,6 +98,90 @@ public class LootRulesTests
     }
 
     [Fact]
+    public void Good_chests_are_capped_so_that_the_corridor_holds_over_seeds_1_to_200()
+    {
+        // Issue #975: fewer and fewer good chests instead of empty ones - at most GoodChestsMax stand in a level, and
+        // every level (chests and Gorm together) holds 2 to 4 pieces, as long as the pool reaches.
+        var levelZero = new LevelZero(Templates);
+        var chestCounts = new List<int>();
+        for (var seed = 1; seed <= 200; seed++)
+        {
+            var world = levelZero.NewRun(seed, Balance.Default);
+            var good = world.Chests.Count(chest => chest.Tier != ChestTier.Beggar);
+            Assert.True(good <= Balance.Default.Chests.GoodChestsMax, $"Seed {seed}: {good} good chests.");
+            chestCounts.Add(world.Chests.Count);
+            var pieces = LootReport.Measure(world);
+            Assert.InRange(pieces.Total.Weapons + pieces.Total.Items, Loot.PiecesPerLevelMin, Loot.PiecesPerLevelMax);
+        }
+
+        Assert.True(chestCounts.Max() > chestCounts.Min(), "Every level has the same number of chests - the test would prove little.");
+    }
+
+    [Fact]
+    public void Every_chest_but_a_Beggars_Chest_gives_a_piece_as_long_as_the_pool_reaches()
+    {
+        var levelZero = new LevelZero(Templates);
+        var nonBeggarChests = 0;
+        var beggarChestsWithout = 0;
+        for (var seed = 1; seed <= 200; seed++)
+        {
+            var world = levelZero.NewRun(seed, Balance.Default);
+            var run = LootReport.Measure(world);
+            Assert.Equal(run.Chests, run.ChestsOpened);
+
+            foreach (var tier in new[] { ChestTier.Guard, ChestTier.King, ChestTier.Vampire })
+            {
+                var chests = world.Chests.Count(chest => chest.Tier == tier);
+                var given = run.Pieces.Count(piece => piece.Chest == tier);
+                nonBeggarChests += chests;
+                if (given < chests)
+                {
+                    // The one way out: nothing of this tier or above is left in the pool - it gave silver instead.
+                    Assert.DoesNotContain(world.LootPool.Left, piece => piece.Tier >= tier.LootTier());
+                }
+            }
+
+            beggarChestsWithout += world.Chests.Count(chest => chest.Tier == ChestTier.Beggar)
+                - run.Pieces.Count(piece => piece.Chest == ChestTier.Beggar);
+        }
+
+        Assert.True(nonBeggarChests > 200, "Hardly any chests above the Beggar's - the test would prove nothing.");
+        Assert.True(beggarChestsWithout > 0, "Every Beggar's Chest gave a piece - the Beggar's Chest must stay as it was.");
+    }
+
+    [Fact]
+    public void A_lone_chest_above_the_Beggars_holds_a_piece_even_if_the_plan_rolled_none_and_the_most_is_reached()
+    {
+        var none = NoChanceNoCorridor();
+        foreach (var tier in new[] { ChestTier.Guard, ChestTier.King, ChestTier.Vampire })
+        {
+            IReadOnlyList<ChestPlan> chests = [Chest(1, tier)];
+            Assert.Empty(LootPlan.ChestsWithEquipment(1, chests, Rooms, withBoss: false, none));
+            Assert.Equal([0], LootPlan.ChestsGivingEquipment(1, chests, Rooms, withBoss: false, none));
+        }
+    }
+
+    [Fact]
+    public void Above_the_most_every_chest_above_the_Beggars_still_holds_a_piece_and_a_Beggars_Chest_stays_as_it_was()
+    {
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var rolled = LootPlan.ChestsWithEquipment(seed, ManyChests, Rooms, withBoss: true, Chances(1f));
+            var given = LootPlan.ChestsGivingEquipment(seed, ManyChests, Rooms, withBoss: true, Chances(1f));
+
+            var above = Enumerable.Range(0, ManyChests.Count).Where(index => ManyChests[index].Tier != ChestTier.Beggar).ToList();
+            Assert.All(above, index => Assert.Contains(index, given));
+            // A Beggar's Chest holds a piece exactly if the plan of before gave it one.
+            var beggars = Enumerable.Range(0, ManyChests.Count).Where(index => ManyChests[index].Tier == ChestTier.Beggar);
+            Assert.All(beggars, index => Assert.Equal(rolled.Contains(index), given.Contains(index)));
+        }
+    }
+
+    /// <summary>No chest rolls equipment, and the corridor asks for none: the plan of before gives nothing.</summary>
+    private static Balance NoChanceNoCorridor() =>
+        Chances(0f) with { Loot = Loot with { PiecesPerLevelMin = 0, PiecesPerLevelMax = 0 } };
+
+    [Fact]
     public void Every_run_drops_keys_for_all_locks_in_the_treasure_rooms()
     {
         Assert.All(Runs.Value, run => Assert.True(run.Total.Keys >= run.TreasureLocks, $"Seed {run.Seed}: {run.Total.Keys} keys for {run.TreasureLocks} locks."));

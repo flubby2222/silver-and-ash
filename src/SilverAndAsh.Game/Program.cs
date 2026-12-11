@@ -58,6 +58,7 @@ using (log)
     int? seed = null;
     int? look = null;
     WindowSize? window = null;
+    var speed = 1f;
     PhotoRequest? photos = null;
     var startOnTitle = true;
     try
@@ -111,6 +112,13 @@ using (log)
 
         // Test option: --window 2520x1080 opens the window in another shape, e.g. for photos in 21:9 (issue #350).
         window = options.Window;
+
+        // Test option: --speed 1.25 runs the game that many times faster (issue #1032): more ticks per real second, same tick.
+        speed = options.Speed ?? 1f;
+        if (options.Speed is not null)
+        {
+            log?.Info($"Game speed x{speed.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        }
 
         // Test option: --look 3 draws the world in one of the picture variants of issue #234 (decision record 0010).
         look = options.Look;
@@ -244,6 +252,11 @@ using (log)
         {
             throw new ArgumentException("'--window' works only in the debug version (dotnet run).");
         }
+
+        if (options.Speed is not null)
+        {
+            throw new ArgumentException("'--speed' works only in the debug version (dotnet run).");
+        }
 #endif
     }
     catch (Exception exception) when (exception is ArgumentException or LevelFormatException or IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -263,7 +276,7 @@ using (log)
         try
         {
             // Shown in the corner without the commit id ("0.1.0+abc123..." -> "0.1.0").
-            RunGame(newWorld, nextWorld, seed, displayVersion: version.Split('+')[0], log, photos, LookVariants.Get(look), window, startOnTitle);
+            RunGame(newWorld, nextWorld, seed, displayVersion: version.Split('+')[0], log, photos, LookVariants.Get(look), window, startOnTitle, speed);
             log?.Info("Game ended normally.");
         }
         catch (Exception exception)
@@ -281,7 +294,7 @@ using (log)
 // startOnTitle: false starts the run at once, without the title screen (--room, issue #534).
 static void RunGame(
     Func<int, Balance, GameWorld> newWorld, Func<GameWorld, GameWorld> nextWorld, int? seed, string displayVersion, FileLog? log,
-    PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle)
+    PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed)
 {
     // No MSAA (edge smoothing): the hard pixel edges of the low resolution are wanted. The bench (--bench) draws as
     // fast as it can: no VSync, and no frame rate limit is set anywhere.
@@ -534,7 +547,7 @@ static void RunGame(
         var wheelSteps = 0;
         var seconds = 0f;
 
-        var accumulator = new TickAccumulator();
+        var accumulator = new TickAccumulator(speed);
         using var picture = new LowResolutionTarget(look.RenderHeight);
 
         // Lantern light and fog: a small program for the graphics card (assets/shaders/), for everything in the 3D world.
@@ -1270,7 +1283,9 @@ static void RunGame(
         // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
         while (!Raylib.WindowShouldClose() && !quit)
         {
-            seconds += Raylib.GetFrameTime();
+            // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
+            var gameFrameSeconds = Raylib.GetFrameTime() * speed;
+            seconds += gameFrameSeconds;
             EndSettingsDragOffPage();
 
             // Alt + Enter: window or borderless full screen (issue #350). The settings follow, so the menu shows it and the
@@ -1586,15 +1601,15 @@ static void RunGame(
             reloadedNoticeSeconds = MathF.Max(0f, reloadedNoticeSeconds - Raylib.GetFrameTime());
 #endif
 
-            UpdateViews(Raylib.GetFrameTime());
+            UpdateViews(gameFrameSeconds);
 
             // 3. Rendering: draw the current state, blended between the last two ticks (no stutter
             //    on monitors faster than 60 Hz). No game rules in here.
-            DrawWorld(accumulator.Alpha, Raylib.GetFrameTime());
+            DrawWorld(accumulator.Alpha, gameFrameSeconds);
 
             // 3b. ... which is scaled up onto the screen, the HUD on top.
             Raylib.BeginDrawing();
-            DrawScreen(Raylib.GetFrameTime(), frozen, debugInfo: true);
+            DrawScreen(gameFrameSeconds, frozen, debugInfo: true);
             SoundPackNotice.Draw(soundPacks);
             Raylib.EndDrawing();
         }

@@ -48,12 +48,24 @@ namespace SilverAndAsh.Core;
 /// <c>--course</c>: walk through the test course instead of playing - one station for every open judgement of a release,
 /// with the real rules (issue #718, docs/pruefstrecke.md). Only in the debug version (see <see cref="CourseOptions"/>).
 /// </param>
+/// <param name="Speed">
+/// <c>--speed &lt;factor&gt;</c>: run the game this many times faster than real time, from <see cref="SlowestSpeed"/> to
+/// <see cref="FastestSpeed"/> (issue #1032) - a try for the playtest. Only the game window changes how many ticks it runs per
+/// real second (see <see cref="TickAccumulator"/>); a tick stays as long as it is. Only in the debug version. Null: normal speed.
+/// </param>
 public sealed partial record LaunchOptions(
     string LevelName, int? Seed = null, IReadOnlyList<Gameplay.Equipment>? Give = null, string? Photo = null, string? PhotoFolder = null,
     int? Look = null, string? Bench = null, string? Clip = null, bool Showroom = false, WindowSize? Window = null,
     RoomOptions? Room = null, bool Course = false,
-    IReadOnlyDictionary<Gameplay.WeaponKind, Gameplay.StatusKind>? GiveEffects = null)
+    IReadOnlyDictionary<Gameplay.WeaponKind, Gameplay.StatusKind>? GiveEffects = null,
+    float? Speed = null)
 {
+    /// <summary>Slowest game speed <c>--speed</c> accepts.</summary>
+    public const float SlowestSpeed = 0.5f;
+
+    /// <summary>Fastest game speed <c>--speed</c> accepts.</summary>
+    public const float FastestSpeed = 2.0f;
+
     /// <summary>Smallest window <c>--window</c> accepts, in pixels per side.</summary>
     public const int SmallestWindowSide = 200;
 
@@ -113,7 +125,7 @@ public sealed partial record LaunchOptions(
         }
 
         var options = new LaunchOptions(state.LevelName, state.Seed, state.Give, state.Photo, state.PhotoFolder, state.Look, state.Bench,
-            state.Clip, state.Showroom, state.Window, room, course, state.GiveEffects.Count > 0 ? state.GiveEffects : null);
+            state.Clip, state.Showroom, state.Window, room, course, state.GiveEffects.Count > 0 ? state.GiveEffects : null, state.Speed);
         RoomOptions.Check(options);
         CourseOptions.Check(options);
         return options;
@@ -144,6 +156,8 @@ public sealed partial record LaunchOptions(
 
         public WindowSize? Window { get; set; }
 
+        public float? Speed { get; set; }
+
         public bool LevelOrSeed { get; set; }
     }
 
@@ -172,6 +186,7 @@ public sealed partial record LaunchOptions(
         new("--showroom", "--showroom", 0, ReadShowroom),
         new("--course", "--course", 0, null),
         new("--window", "--window <width>x<height>", 1, ReadWindow),
+        new("--speed", "--speed <0.5-2>", 1, ReadSpeed),
         new("--room", "--room <file>", 1, null),
         new("--no-enemies", "--no-enemies", 0, null),
         new("--smoke", "--smoke (alone)", 0, null),
@@ -314,6 +329,20 @@ public sealed partial record LaunchOptions(
     private static void ReadShowroom(ParseState state, string? unused) => state.Showroom = true;
 
     private static void ReadWindow(ParseState state, string? text) => state.Window = ParseWindowSize(text);
+
+    private static void ReadSpeed(ParseState state, string? text)
+    {
+        // Written as "not inside" so that NaN, which compares false with everything, is rejected too.
+        if (text is null
+            || !float.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var factor)
+            || !(factor >= SlowestSpeed && factor <= FastestSpeed))
+        {
+            throw new ArgumentException(
+                $"'--speed' needs a factor from {SlowestSpeed.ToString(CultureInfo.InvariantCulture)} to {FastestSpeed.ToString(CultureInfo.InvariantCulture)}, e.g. '--speed 1.25'.");
+        }
+
+        state.Speed = factor;
+    }
 
     private static WindowSize ParseWindowSize(string? text)
     {

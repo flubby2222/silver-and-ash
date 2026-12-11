@@ -135,7 +135,9 @@ public class LootReportTests
 
             Assert.Equal(level.Chests!.Sum(chest => chest.Silver), chestSilver);
             Assert.Equal(level.Chests!.Count(chest => chest.HasBloodVial), new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Vials));
-            Assert.Equal(1, run.Total.Weapons + run.Total.Items);
+            // Gorm's piece, and (issue #975, the rule changed this line from 1) one for every chest above the Beggar's: they
+            // hold a piece whatever the chances say; a Beggar's Chest with no chance holds none.
+            Assert.Equal(1 + level.Chests!.Count(chest => chest.Tier != ChestTier.Beggar), run.Total.Weapons + run.Total.Items);
 
             // Each chest counts for the kind of room it stands in.
             Assert.Equal(SilverIn(level, RoomKind.Combat), run.BySource[LootReport.CombatChests].Silver);
