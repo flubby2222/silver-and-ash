@@ -86,7 +86,7 @@ public static class LootPlan
     /// kind still missing (<see cref="LootGuarantee.GormItem"/>); if both kinds are missing (no chest outside secret rooms
     /// gives equipment) he gives both, a second piece (<see cref="LootGuarantee.GormSecondItem"/>) - the level then has
     /// one piece more from him than the corridor counts for, which stays within it as the chests give none outside
-    /// the secret rooms. A level without chests (a hand-made map) keeps Gorm's single piece. A level without Gorm cannot keep it, and the loot pool decides at the draw if a kind is left at all.
+    /// the secret rooms. A level without chests (a generated one always has some; this is for hand-made test maps with Gorm and no chests) keeps Gorm's single piece. A level without Gorm cannot keep it, and the loot pool decides at the draw if a kind is left at all.
     /// </summary>
     public static LootGuarantee Guarantee(
         int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, IReadOnlySet<int> giving, Balance balance)
@@ -110,7 +110,7 @@ public static class LootPlan
         var forced = reachable.Zip(kinds, (index, isItem) => (index, isItem)).ToDictionary(pair => pair.index, pair => pair.isItem);
         var missing = kinds.Skip(forced.Count).ToList();
         bool? gormItem = missing.Count == 0 ? null : missing[0];
-        // A level without any chest is a hand-made map (a generated one always has a treasure chest): Gorm keeps his one piece there.
+        // A level without any chest: a generated one always has a treasure chest, so this exception is for hand-made test maps (and the debug start --room) with Gorm and no chests; Gorm keeps his one piece there.
         bool? gormSecondItem = missing.Count < 2 || chests.Count == 0 ? null : missing[1];
         return new LootGuarantee(forced, gormItem, gormSecondItem);
     }
