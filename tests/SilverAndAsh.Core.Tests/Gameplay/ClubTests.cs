@@ -180,7 +180,8 @@ public class ClubTests
         Run(world, PlayerInput.None, KnockTicks - 1);
 
         Assert.False(bat.Knockback.IsActive);
-        Assert.Equal(Club.Knockback, FlatDistance(bat.Position, before), 0.1f);
+        // Issue #1023: the bat takes the club's push times its own knockback factor.
+        Assert.Equal(Club.Knockback * Balance.Default.Bat.KnockbackFactor, FlatDistance(bat.Position, before), 0.1f);
     }
 
     [Fact]

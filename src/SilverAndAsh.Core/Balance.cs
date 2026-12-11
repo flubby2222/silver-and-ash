@@ -23,7 +23,7 @@ public sealed record Balance
     {
         Cooldown = 0.55f,
         Damage = 50,
-        Knockback = 3f,
+        Knockback = 1.5f,   // issue #1023: a plain swing leaves a ghoul in reach of the next one (before: 3 m)
         ChargedKnockback = 6f,
     };
 
@@ -581,6 +581,12 @@ public sealed record VariantBalance
 
     /// <summary>How much farther its reach is than the kind's (issue #851): <see cref="GhoulBalance.AttackReach"/> and <see cref="GhoulBalance.HitReach"/> times this.</summary>
     public float ReachFactor { get; init; } = 1.3f;
+
+    /// <summary>
+    /// How much of the kind's push it takes (issue #1023): the kind's knockback factor times this. Below 1 for the
+    /// bigger variant - the same blow puts it off its stride rather than throwing it. 0 = it stands firm.
+    /// </summary>
+    public float KnockbackFactor { get; init; } = 0.5f;
 }
 
 /// <summary>Teleporters at special places of a level (issue #436).</summary>
@@ -1137,6 +1143,13 @@ public sealed record MeleeBalance
     public float KnockbackTime { get; init; } = 0.25f;
 
     /// <summary>
+    /// The push of one attack of this weapon (issue #1023), before the enemy's own factor: the plain swing
+    /// (<paramref name="charge"/> 0) pushes <see cref="Knockback"/>, the fully charged one (1) <see cref="ChargedKnockback"/>,
+    /// linear in between.
+    /// </summary>
+    public float KnockbackAt(float charge) => Knockback + (charge * (ChargedKnockback - Knockback));
+
+    /// <summary>
     /// A hit pulls ghouls and bats in towards the one who swung (not Gorm) until they stand this far from them,
     /// measured flat in metres (issue #202, the whip). 0 = the weapon pulls no one. An enemy already nearer stays put.
     /// </summary>
@@ -1388,6 +1401,12 @@ public sealed record GhoulBalance
 
     /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
     public float RepathTime { get; init; } = 0.5f;
+
+    /// <summary>
+    /// How much of a blow's push it takes (issue #1023): the attack's knockback times this. 1 = as far as the attack
+    /// says (the ghoul is the middle measure), 0 = it stands firm.
+    /// </summary>
+    public float KnockbackFactor { get; init; } = 1f;
 }
 
 /// <summary>Balancing values of the crypt warden (issue #335): slow, nearly proof against blows from the front, one wide blow.</summary>
@@ -1498,6 +1517,12 @@ public sealed record BatBalance
 
     /// <summary>The way to its target is searched again at most this often, in seconds.</summary>
     public float RepathTime { get; init; } = 0.5f;
+
+    /// <summary>
+    /// How much of a blow's push it takes (issue #1023): the attack's knockback times this. Above 1: the small, light
+    /// bat flies further than a ghoul from the same blow. 0 = it stands firm.
+    /// </summary>
+    public float KnockbackFactor { get; init; } = 1.5f;
 }
 
 /// <summary>

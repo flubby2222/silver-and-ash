@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Reflection;
 using System.Text.Json;
 using SilverAndAsh.Core.Gameplay;
@@ -157,6 +158,47 @@ public class BalanceFileTests
         var negative = BalanceFile.Parse("""{ "player": { "attackBufferWindow": -0.1 } }""");
         Assert.Equal(Balance.Default.Player.AttackBufferWindow, negative.Balance.Player.AttackBufferWindow);
         Assert.Contains(negative.Warnings, w => w.Contains("player.attackBufferWindow"));
+    }
+
+    [Fact]
+    public void A_knockback_factor_of_zero_lets_an_enemy_stand_firm_and_reaches_the_enemy()
+    {
+        // Issue #1023: "0 = stands firm" is promised in balance.json, so a 0 from the file is accepted - for every kind.
+        var firm = BalanceFile.Parse("""
+            { "ghoul": { "knockbackFactor": 0 }, "bat": { "knockbackFactor": 0 }, "variants": { "ghoul": { "knockbackFactor": 0 } } }
+            """);
+
+        Assert.Empty(firm.Warnings);
+        Assert.Equal(0f, firm.Balance.Ghoul.KnockbackFactor);
+        Assert.Equal(0f, firm.Balance.Bat.KnockbackFactor);
+        Assert.Equal(0f, firm.Balance.Variants.Ghoul.KnockbackFactor);
+        Assert.Equal(0f, new Ghoul(1, Vector3.Zero, balance: firm.Balance).Knockback.Factor);
+        Assert.Equal(0f, new Bat(1, Vector3.Zero, new Random(0), firm.Balance).Knockback.Factor);
+    }
+
+    [Theory]
+    [InlineData("""{ "ghoul": { "knockbackFactor": -1 } }""", "ghoul.knockbackFactor")]
+    [InlineData("""{ "bat": { "knockbackFactor": -0.5 } }""", "bat.knockbackFactor")]
+    [InlineData("""{ "variants": { "ghoul": { "knockbackFactor": -0.1 } } }""", "variants.ghoul.knockbackFactor")]
+    public void A_negative_knockback_factor_falls_back_to_the_standard_with_a_warning(string json, string name)
+    {
+        var loaded = BalanceFile.Parse(json);
+
+        Assert.Contains(loaded.Warnings, w => w.Contains(name));
+        Assert.Equal(Balance.Default.Ghoul.KnockbackFactor, loaded.Balance.Ghoul.KnockbackFactor);
+        Assert.Equal(Balance.Default.Bat.KnockbackFactor, loaded.Balance.Bat.KnockbackFactor);
+        Assert.Equal(Balance.Default.Variants.Ghoul.KnockbackFactor, loaded.Balance.Variants.Ghoul.KnockbackFactor);
+    }
+
+    [Fact]
+    public void The_knockback_factors_of_the_file_are_the_standard_ones()
+    {
+        var file = BalanceFile.Load(RepositoryFiles.Find("assets/balance.json"));
+
+        Assert.Equal(Balance.Default.Ghoul.KnockbackFactor, file.Balance.Ghoul.KnockbackFactor);
+        Assert.Equal(Balance.Default.Bat.KnockbackFactor, file.Balance.Bat.KnockbackFactor);
+        Assert.Equal(Balance.Default.Variants.Ghoul.KnockbackFactor, file.Balance.Variants.Ghoul.KnockbackFactor);
+        Assert.Equal(Balance.Default.Club.Knockback, file.Balance.Club.Knockback);
     }
 
     [Fact]

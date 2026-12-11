@@ -122,6 +122,20 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 11.12.2026 (#1023, Wucht je Gegner, vorläufig)
+
+Formel: **Weite = Rückstoß des Angriffs × Faktor des Gegners.** Der Rückstoß des Angriffs ist wie bisher `knockback` (einfacher Schlag) bis `chargedKnockback` (voll aufgeladen), linear dazwischen (`MeleeBalance.KnockbackAt`). Ein Faktor statt einer abgezogenen Masse, weil er für jede Waffe gleich wirkt, 1 genau das alte Verhalten ist und 0 „steht fest“ heißt, ohne dass eine Weite negativ werden kann. Die Dauer des Stoßes (`knockbackTime`) bleibt; ein leichter Gegner fliegt also schneller. Ein Zug der Peitsche (`pullTo`) geht weiter an dieselbe Stelle und kennt den Faktor nicht.
+
+| Wert | vorher | jetzt | Begründung |
+|---|---|---|---|
+| `ghoul.knockbackFactor` | – (1) | 1 | Der Ghul ist das Maß; für ihn bleibt die Formel wie bisher. |
+| `bat.knockbackFactor` | – (1) | 1,5 | Klein und leicht: fliegt vom selben Schlag anderthalbmal so weit (4,5 m / 9 m). |
+| `variants.ghoul.knockbackFactor` | – (1) | 0,5 | Mal dem Faktor des Ghuls; die größere Variante kommt nur aus dem Tritt (0,75 m / 3 m). |
+| `club.knockback` | 3 | 1,5 | Abnahmekriterium „nach dem ersten Schlag steht der Gegner in Reichweite des zweiten“: Mit 3 m stand der Ghul beim nächsten bereiten Tick 3,33 m entfernt (Mitte zu Mitte), außerhalb der 2 m der Keule. Mit 1,5 m trifft der zweite Schlag. |
+| `club.chargedKnockback` | 6 | 6 | Der aufgeladene Schlag ist der Schluss einer Folge und darf weit werfen. |
+
+Gorm und der Gruftwächter haben keinen Rückstoß (wie bisher); einen Faktor für sie gibt es erst, wenn sie sich schieben lassen sollen. Der Kampf-Bot (`fight`) kennt die Keule nicht, seine Läufe ändern sich nicht. Alle Zahlen vorläufig bis zum Spieltest.
+
 ### Zwischenschritt – 10.12.2026 (#1024, Angriff vormerken, vorläufig)
 
 **Anlass:** Issue #1024. Ein Nahkampf-Druck während der Abklingzeit ging bisher verloren; jetzt merkt sich der Spieler ihn für ein Fenster und beginnt das Laden im ersten bereiten Tick. Bestehende Werte sind unverändert.
