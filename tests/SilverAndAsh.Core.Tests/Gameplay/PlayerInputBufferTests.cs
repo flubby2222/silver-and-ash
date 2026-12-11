@@ -199,8 +199,11 @@ public class PlayerInputBufferTests
     [Fact]
     public void A_press_during_a_dash_starts_the_charge_in_the_first_ready_tick()
     {
-        // Jump right after the swing, dash one tick before the press: the press falls into the dash.
+        // Jump right after the swing, dash one tick before the press: the press falls into the dash. Since issue #1025
+        // the dash breaks off the blade's recovery - the first ready tick is the one after the dash, no longer Ready.
         var dashTick = Ready - Window - 1;
+        var firstReady = dashTick + SimulationClock.SecondsToTicks(Balance.Default.Player.DashDuration);
+        Assert.InRange(firstReady, dashTick + 2, Ready - 1);   // the dash really is shorter than the recovery left
         var player = NewPlayer();
         var dashingAtPress = false;
         var seen = Play(
@@ -213,8 +216,8 @@ public class PlayerInputBufferTests
 
         Assert.True(dashingAtPress);
         Assert.Single(seen, e => e.Event is PlayerDashed);
-        Assert.Equal([Ready], Starts(seen));
-        Assert.Equal([Ready + 1], Swings(seen));
+        Assert.Equal([firstReady], Starts(seen));
+        Assert.Equal([firstReady + 1], Swings(seen));
     }
 
     [Fact]

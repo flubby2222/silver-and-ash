@@ -48,12 +48,15 @@ public class PlayerTickTraceTests
     // Both parcours traces changed on purpose in #1024: a melee press made while the blade cools down is remembered for
     // player.attackBufferWindow and starts the charge in the first ready tick. With a window of 0 the traces give the
     // checksums from before, byte for byte; the Gorm duel stays as it was.
+    // All three changed on purpose in #1025: a dodge or dash breaks off the recovery of a swing and a reload
+    // (ActionPriority). With the four entries for dodge and dash against MeleeRecovery and Reload set to false the traces
+    // give the checksums from before, byte for byte.
     // Two parcours seeds: together their bots reach almost every line of the tick (one alone misses a few).
-    private const string GormDuelChecksum = "38BF6D01237EB5720F726CD80A15053465F711CD14FE424A144FCC2D43A07A6C";
+    private const string GormDuelChecksum = "CB10AB140E69229310C9B4CAFFB352402FA98D96631F3EAE9257536A3947B65A";
 
     [Theory]
-    [InlineData(1, "FCF2B75B38BB0D65927983F3D703F20FAE10893C96274F18EC0318BF268FFE1E")]
-    [InlineData(4, "CB9DE9BFE48D0D6316C3B8B9C41A68B939C75BAE9B202C73382D695AED25304F")]
+    [InlineData(1, "4C207568F2D681C474BC2D6B5F639CB21D83FC103CD0CAF7C6148ABE9134C727")]
+    [InlineData(4, "0A89496384FE288CBFD7D5787E5F675729AA3FE75D957E92087F272C1C0C9309")]
     public void A_bot_run_through_a_parcours_gives_the_same_trace_as_before(int seed, string checksum)
     {
         var trace = ParcoursTrace(seed, ticks: 6000);

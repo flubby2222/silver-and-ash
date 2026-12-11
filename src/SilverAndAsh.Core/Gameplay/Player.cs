@@ -1176,7 +1176,7 @@ public sealed partial class Player
             return;
         }
 
-        CancelReload(Ranged);
+        BreakOffFor(StartingAction.WeaponSwitch, 0);
         SelectedSlot = target;
         _events.Add(new WeaponSwitched(Id, target, Ranged.Kind));
     }
@@ -1200,8 +1200,32 @@ public sealed partial class Player
         _perfectJumpQueued = false;
         _ticksSinceJumpPressedInAir = Never;
         _events.Add(new PlayerDashed(Id) { Place = Position });
+        BreakOffFor(StartingAction.Dash, _dashTicks);
 
         _airDashUsed = true;
+    }
+
+    /// <summary>
+    /// What <paramref name="starting"/> breaks off of what is running now, by the one table <see cref="ActionPriority"/>
+    /// (issue #1025). A broken-off wait ends after <paramref name="ticks"/> more ticks at the latest - the length of the
+    /// new action, so the weapon is ready the tick after it; a broken-off reload stops and starts from nothing next time.
+    /// </summary>
+    private void BreakOffFor(StartingAction starting, int ticks)
+    {
+        if (ActionPriority.BreaksOff(starting, RunningAction.MeleeRecovery))
+        {
+            MeleeCooldown.EndWithin(ticks);
+        }
+
+        if (ActionPriority.BreaksOff(starting, RunningAction.ShotRecovery))
+        {
+            Ranged.Cooldown.EndWithin(ticks);
+        }
+
+        if (ActionPriority.BreaksOff(starting, RunningAction.Reload))
+        {
+            CancelReload(Ranged);
+        }
     }
 
     /// <summary>
@@ -1236,6 +1260,7 @@ public sealed partial class Player
         _dodgeTicksLeft = _dodgeTicks;
         _perfectJumpQueued = false;
         _events.Add(new PlayerDodged(Id) { Place = Position });
+        BreakOffFor(StartingAction.Dodge, _dodgeTicks);
 
         // If the dodge runs off a ledge, that stay in the air already had its move - no dash on top
         // (code review finding: dodge + dash = about 8 m of evading).
