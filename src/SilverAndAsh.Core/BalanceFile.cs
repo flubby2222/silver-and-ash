@@ -63,6 +63,7 @@ public static class BalanceFile
         "statusEffects.weaponHitChance.royal", "statusEffects.weaponHitChance.vampiric",
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
         "items.huntersEyeHeadshot", "items.leech.share",
+        "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
     };
 
     /// <summary>

@@ -1794,10 +1794,10 @@ public sealed partial class GameWorld
 
     private static void KnockBack(ITarget target, Player attacker, MeleeBalance values, float charge)
     {
-        var distance = values.Knockback + (charge * (values.ChargedKnockback - values.Knockback));
+        // How far: the attack's push times the enemy's own factor (issue #1023) - never "the player's".
         var away = target.Body.Position - attacker.Position;
         var knockback = target is IEnemy { IsDead: false } enemy ? enemy.Knockback : null;
-        knockback?.Start(away, distance, values.KnockbackTime);
+        knockback?.Blow(away, values.KnockbackAt(charge), values.KnockbackTime);
     }
 
     /// <summary>

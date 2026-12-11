@@ -122,6 +122,20 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 11.12.2026 (#1023, Wucht je Gegner, vorläufig)
+
+Formel: **Weite = Rückstoß des Angriffs × Faktor des Gegners.** Der Rückstoß des Angriffs ist wie bisher `knockback` (einfacher Schlag) bis `chargedKnockback` (voll aufgeladen), linear dazwischen (`MeleeBalance.KnockbackAt`). Ein Faktor statt einer abgezogenen Masse, weil er für jede Waffe gleich wirkt, 1 genau das alte Verhalten ist und 0 „steht fest“ heißt, ohne dass eine Weite negativ werden kann. Die Dauer des Stoßes (`knockbackTime`) bleibt; ein leichter Gegner fliegt also schneller. Ein Zug der Peitsche (`pullTo`) geht weiter an dieselbe Stelle und kennt den Faktor nicht.
+
+| Wert | vorher | jetzt | Begründung |
+|---|---|---|---|
+| `ghoul.knockbackFactor` | – (1) | 1 | Der Ghul ist das Maß; für ihn bleibt die Formel wie bisher. |
+| `bat.knockbackFactor` | – (1) | 1,5 | Klein und leicht: fliegt vom selben Schlag anderthalbmal so weit (2,25 m / 9 m). Sie fliegt bewusst über die Reichweite des nächsten Schlags hinaus; das Kriterium „in Reichweite des zweiten Schlags“ gilt für sie nicht (ein Test hält das fest). |
+| `variants.ghoul.knockbackFactor` | – (1); im ersten Stand dieses PR 0,5 | 0,25 | Mal dem Faktor des Ghuls; die größere Variante kommt nur aus dem Tritt (0,375 m / 1,5 m). Mit 0,5 stand sie nach dem einfachen Keulenschlag 2,75 m entfernt (Mitte zu Mitte, Körperradius 0,52 m, Keule 2 m ab Oberfläche): außer Reichweite. Sie rückt nicht nach, weil sie in ihrer um 1,3 verlängerten Angriffsreichweite bereits steht und dort ausholt. Mit 0,25 ist es 2,375 m, der zweite Schlag trifft. |
+| `club.knockback` | 3 | 1,5 | Abnahmekriterium „nach dem ersten Schlag steht der Gegner in Reichweite des zweiten“: Mit 3 m stand der Ghul beim nächsten bereiten Tick 3,33 m entfernt (Mitte zu Mitte), außerhalb der 2 m der Keule. Mit 1,5 m trifft der zweite Schlag. |
+| `club.chargedKnockback` | 6 | 6 | Der aufgeladene Schlag ist der Schluss einer Folge und darf weit werfen. |
+
+Gorm und der Gruftwächter haben keinen Rückstoß (wie bisher); einen Faktor für sie gibt es erst, wenn sie sich schieben lassen sollen. Der Kampf-Bot (`fight`) kennt die Keule nicht, seine Läufe ändern sich nicht. **Regel (vorläufig, Leitung):** Schwere Gegner (Faktor unter 1: Ghul-Variante) bringt ein einfacher Schlag nur aus dem Tritt: Nach dem einfachen Schlag steht ein Ghul oder eine Ghul-Variante beim nächsten möglichen Schlag jeder Nahkampfwaffe in Reichweite (Test `After_a_plain_swing_a_heavy_enemy_stands_in_reach_of_the_next_one`, tickweise mit `Balance.Default`). Leichte Gegner (Fledermaus, Faktor über 1) fliegen bewusst weit und stehen dann außerhalb der Reichweite (Test `A_light_enemy_flies_far_on_purpose_…`). Der Bot-Lauf `BossPortalRuns` stößt jetzt mit `Knockback.Blow`, also mit demselben Faktor wie das Spiel. Alle Zahlen vorläufig bis zum Spieltest.
+
 ### Zwischenschritt – 10.12.2026 (#1024, Angriff vormerken, vorläufig)
 
 **Anlass:** Issue #1024. Ein Nahkampf-Druck während der Abklingzeit ging bisher verloren; jetzt merkt sich der Spieler ihn für ein Fenster und beginnt das Laden im ersten bereiten Tick. Bestehende Werte sind unverändert.
