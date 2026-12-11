@@ -1067,6 +1067,12 @@ public sealed record PlayerBalance
     /// <summary>Dodge: stamina cost in segments.</summary>
     public int DodgeStaminaSegments { get; init; } = 2;
 
+    /// <summary>
+    /// Input buffering (issue #1024): a melee press this many seconds before the weapon is ready again is remembered
+    /// and starts the next swing in the first tick it may - pressed earlier, it is lost. 0 = no buffering.
+    /// </summary>
+    public float AttackBufferWindow { get; init; } = 0.2f;
+
     /// <summary>Ducking and standing up take this long, in seconds (smooth, no jerk).</summary>
     public float CrouchTransitionTime { get; init; } = 0.1f;
 }

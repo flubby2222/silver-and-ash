@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests;
@@ -142,6 +143,20 @@ public class BalanceFileTests
         Assert.Equal(0f, result.Balance.Player.PerfectJumpSpeedBonus);
         Assert.Equal(0f, result.Balance.Blade.ConeStartBehind);
         Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void The_attack_buffer_may_be_switched_off_with_zero_but_never_be_negative()
+    {
+        // Issue #1024: "0 = off" is promised in balance.json, so a 0 from the file is accepted and gives a window of no ticks.
+        var off = BalanceFile.Parse("""{ "player": { "attackBufferWindow": 0 } }""");
+        Assert.Equal(0f, off.Balance.Player.AttackBufferWindow);
+        Assert.Empty(off.Warnings);
+        Assert.Equal(0, new InputBuffer(off.Balance.Player.AttackBufferWindow).WindowTicks);
+
+        var negative = BalanceFile.Parse("""{ "player": { "attackBufferWindow": -0.1 } }""");
+        Assert.Equal(Balance.Default.Player.AttackBufferWindow, negative.Balance.Player.AttackBufferWindow);
+        Assert.Contains(negative.Warnings, w => w.Contains("player.attackBufferWindow"));
     }
 
     [Fact]

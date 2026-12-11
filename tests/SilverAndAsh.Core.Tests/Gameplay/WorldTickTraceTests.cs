@@ -30,7 +30,10 @@ public class WorldTickTraceTests
     // Checksum of the trace as GameWorld.Tick wrote it before the split into phases (issue #486, main at bf060b80) - new
     // since issue #484: the world draws from a stream of its own (SeedStream.World), no longer from the seed itself, so
     // bats, Gorm and the drops roll other numbers for the same seed.
-    private const string HallChecksum = "022B6B74AAE6A477B8BEE912D17E4DD506BB57099C4C9C90529DA118CAEB5EE5";
+    // Changed on purpose in #1024: a melee press made while the blade cools down is remembered for
+    // player.attackBufferWindow and starts the charge in the first ready tick. With a window of 0 the trace gives the
+    // checksum from before, byte for byte.
+    private const string HallChecksum = "1253A856CFC27CAA0FAEFFC269DD931CB537F8B4D631DE354EBBEB833B931ED4";
 
     private const int Seed = 495;
 
