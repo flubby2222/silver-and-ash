@@ -390,6 +390,7 @@ static void RunGame(
         // Weapons: the designer's models once they are loaded (after the shader, below), boxes until then.
         Func<IWeaponView> newWeaponView = () => new WeaponView(player.Id);
         IWeaponView weaponView = newWeaponView();
+        var hitStop = new HitStop(player.Id, HitStopSettings.Default);
         Func<ThrownKnifeView> newThrownKnifeView = () => new ThrownKnifeView(null);
         var thrownKnifeView = newThrownKnifeView();
         var damageFeedback = new DamageFeedback();
@@ -482,6 +483,7 @@ static void RunGame(
             wallBreakView = new WallBreakView();
             columnLooks = new ColumnLooks();
             weaponView = newWeaponView();
+            hitStop = new HitStop(player.Id, HitStopSettings.Default);
             damageFeedback = new DamageFeedback();
             screenEffects = new ScreenEffects(player.Id);
             equipmentCard = new EquipmentCard();
@@ -676,6 +678,7 @@ static void RunGame(
                 wallBreakView.OnEvent(gameEvent, gameWorld.Doors, player.Position, gameWorld.Surfaces, gameWorld.Ticks);
                 columnLooks.OnEvent(gameEvent, gameWorld.Ticks, gameWorld.Gorm?.Position);
                 weaponView.OnEvent(gameEvent);
+                hitStop.OnEvent(gameEvent);
                 damageFeedback.OnEvent(gameEvent);
                 screenEffects.OnEvent(gameEvent);
                 equipmentCard.OnEvent(gameEvent, player.Id);
@@ -696,14 +699,15 @@ static void RunGame(
         void UpdateViews(float frameSeconds)
         {
             dummyView.Update(frameSeconds);
-            ghoulView.Update(frameSeconds);
+            hitStop.Step(frameSeconds);
+            ghoulView.Update(hitStop);
             batView.Update(frameSeconds);
             projectileView.Update(frameSeconds);
             pickupView.Update(frameSeconds);
             impactMarks.Update(frameSeconds);
             strikeView.Update(frameSeconds);
             wallBreakView.Update(frameSeconds);
-            weaponView.Update(frameSeconds, player);
+            weaponView.Update(frameSeconds, player, hitStop.WeaponSeconds);
             damageFeedback.Update(frameSeconds);
             equipmentCard.Update(frameSeconds);
             hud?.Update(frameSeconds);
@@ -780,7 +784,7 @@ static void RunGame(
             // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
             foreach (var ghoul in gameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
             {
-                ghoulView.Draw(ghoul);
+                ghoulView.Draw(ghoul, hitStop.Shown(ghoul.Id, ghoul.ShownPosition));
             }
 
             if (gameWorld.Gorm is { } gorm)
