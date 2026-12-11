@@ -162,16 +162,15 @@ public class SilverCollectTests
     [Fact]
     public void Silver_that_falls_far_from_the_player_in_a_cleared_room_flies_to_them()
     {
-        // A chest drops its silver right in front of the opener, who takes it at once; so the same drop is made far away.
+        // A real chest drops its silver in front of the opener, who takes it in the same tick (it never flies); no real
+        // way makes silver fall out of reach in a cleared room, so the drop is made far away with GameWorld.Drop (internal).
         var noEnemySilver = TwoSilverPerGhoul with { Silver = TwoSilverPerGhoul.Silver with { GhoulChance = 0f } };
         var world = World(OneGhoul, noEnemySilver);
         Enter(world);
         Kill(world.Ghouls[0]);
         Run(world, PlayerInput.None, 1);
         Assert.True(world.Rooms[1].IsCleared);
-        var drop = typeof(GameWorld).GetMethod(
-            "Drop", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, [typeof(LootKind), typeof(int), typeof(Vector3)])!;
-        drop.Invoke(world, [LootKind.Silver, 7, world.Level.CellCenter(3, 5)]);
+        world.Drop(LootKind.Silver, 7, world.Level.CellCenter(3, 5));
 
         var pile = world.SilverPiles.Single();
         Assert.True(Vector3.Distance(pile.Position, world.Player.Position) > 2f);
@@ -180,6 +179,53 @@ public class SilverCollectTests
         RunUntilNoSilverLies(world);
 
         Assert.Equal(7, world.Player.Silver);
+    }
+
+    [Fact]
+    public void Silver_that_has_started_to_fly_follows_the_player_out_of_the_cleared_room()
+    {
+        // Once the silver has started in the cleared room it must keep flying through the door cell, which belongs to
+        // no cleared room, instead of dropping there.
+        var world = World(OneGhoul, TwoSilverPerGhoul);
+        Enter(world);
+        Kill(world.Ghouls[0]);
+        Run(world, PlayerInput.None, 1);
+        var pile = world.SilverPiles.Single();
+
+        // The player leaves the room at once (placed in the corridor) before the silver starts.
+        var corridor = world.Level.CellCenter(2, 8);
+        world.Player.TeleportTo(corridor);
+        var doorZ = world.Level.CellCenter(2, 6).Z;
+        var leftTheRoom = false;
+        var events = Run(world, PlayerInput.None, 8 * Second, () =>
+        {
+            leftTheRoom |= pile.IsFlying && pile.Position.Z >= doorZ - 0.25f;
+            return world.SilverPiles.Count == 0;
+        });
+
+        Assert.True(leftTheRoom, "The silver has to fly out of the cleared room for this test to mean anything.");
+        Assert.Empty(world.SilverPiles);
+        Assert.Equal(2, world.Player.Silver);
+        Assert.Single(events.OfType<SilverTaken>());
+    }
+
+    [Fact]
+    public void Only_silver_flies_a_key_in_the_cleared_room_stays_where_it_lies()
+    {
+        var keysToo = TwoSilverPerGhoul with { Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 1f } };
+        var world = World(OneGhoul, keysToo);
+        Enter(world);
+        Kill(world.Ghouls[0]);
+        Run(world, PlayerInput.None, 1);
+        var key = Assert.Single(world.Loot, loot => loot.Kind == LootKind.Key);
+        var place = key.Position;
+
+        Run(world, PlayerInput.None, 3 * Second);
+
+        Assert.False(key.IsFlying);
+        Assert.Equal(place, key.Position);
+        Assert.Equal(0, world.Player.Keys);
+        Assert.Equal(2, world.Player.Silver);
     }
 
     [Fact]

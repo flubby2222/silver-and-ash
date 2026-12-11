@@ -1369,7 +1369,7 @@ public sealed partial class GameWorld
     /// and announced with its event - nothing for an <paramref name="amount"/> of 0 or less. Loot laid with the level
     /// (<see cref="Lay"/>) is no drop and has no event.
     /// </summary>
-    private void Drop(LootKind kind, int amount, Vector3 place)
+    internal void Drop(LootKind kind, int amount, Vector3 place)
     {
         if (amount <= 0)
         {
