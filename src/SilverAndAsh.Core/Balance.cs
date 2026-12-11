@@ -511,6 +511,12 @@ public sealed record SilverBalance
 
     /// <summary>Most silver a killed bat drops.</summary>
     public int BatMax { get; init; } = 3;
+
+    /// <summary>How fast silver flies to a player once its room is cleared, in metres per second (issue #1041).</summary>
+    public float FlySpeed { get; init; } = 12f;
+
+    /// <summary>Seconds between the room being cleared and the silver starting to fly (0 = at once; issue #1041).</summary>
+    public float CollectDelay { get; init; } = 0.5f;
 }
 
 /// <summary>Keys open locked doors; each fits every lock and is used up. Chances: 0 = never, 1 = always.</summary>

@@ -160,6 +160,30 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void Silver_may_be_collected_at_once_with_a_delay_of_zero_but_the_delay_is_never_negative()
+    {
+        // Issue #1041: "collectDelay 0 = at once" is promised in balance.json, so a 0 from the file is accepted.
+        var now = BalanceFile.Parse("""{ "silver": { "collectDelay": 0 } }""");
+        Assert.Equal(0f, now.Balance.Silver.CollectDelay);
+        Assert.Empty(now.Warnings);
+
+        var negative = BalanceFile.Parse("""{ "silver": { "collectDelay": -0.5 } }""");
+        Assert.Equal(Balance.Default.Silver.CollectDelay, negative.Balance.Silver.CollectDelay);
+        Assert.Contains(negative.Warnings, w => w.Contains("silver.collectDelay"));
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    public void Silver_never_flies_at_a_speed_of_zero_or_less(string speed)
+    {
+        var result = BalanceFile.Parse("{ \"silver\": { \"flySpeed\": " + speed + " } }");
+
+        Assert.Equal(Balance.Default.Silver.FlySpeed, result.Balance.Silver.FlySpeed);
+        Assert.Contains(result.Warnings, w => w.Contains("silver.flySpeed"));
+    }
+
+    [Fact]
     public void The_well_may_never_be_lucky_and_its_water_may_be_silent()
     {
         var result = BalanceFile.Parse("""{ "well": { "luckChance": 0, "waterVolume": 0, "waterRange": 5 } }""");

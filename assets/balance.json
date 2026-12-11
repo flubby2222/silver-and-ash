@@ -309,7 +309,9 @@
     "ghoulMin": 1,                      // a killed ghoul drops 1 to 3 silver ...
     "ghoulMax": 3,
     "batMin": 1,                        // ... a killed bat as well (0 and 0 = none)
-    "batMax": 3
+    "batMax": 3,
+    "flySpeed": 12,                     // silver in a cleared room flies to the nearest living player at 12 m/s (issue #1041)
+    "collectDelay": 0.5                 // ... starting half a second after the room is cleared (0 = at once)
   },
 
   // Keys open locked doors (each fits every lock and is used up). Lost with the run.
