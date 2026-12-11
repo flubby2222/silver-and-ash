@@ -364,7 +364,9 @@
     "higherTierChance": 0.1,            // a draw rises one tier in 10 % of cases (0 = never, 1 = always)
     "itemShare": 0.7,                   // 70 % of the draws are items, 30 % weapons (if that kind is used up in the tier: the other)
     "piecesPerLevelMin": 2,             // a level holds at least 2 pieces of equipment, chests and Gorm together (issue #974)
-    "piecesPerLevelMax": 4              // ... and at most 4; which chests hold one is planned when the run starts
+    "piecesPerLevelMax": 4,             // ... and at most 4; which chests hold one is planned when the run starts
+    "guaranteedWeapons": 1,             // a level gives at least 1 weapon from chests outside secret rooms (or Gorm); moves what lies in the chests, adds none (#1042; provisional; 0 = off)
+    "guaranteedItems": 1                // ... and at least 1 item (#1042; provisional; 0 = off)
   },
 
   "doors": {

@@ -73,6 +73,7 @@ public sealed partial class GameWorld
     private readonly IReadOnlySet<int> _chestsWithEquipment;
     private readonly IReadOnlyDictionary<int, int> _guaranteedKeys;
     private bool _weaponDropped;
+    private readonly LootGuarantee _lootGuarantee;
     private readonly IReadOnlyList<TeleporterPlan> _teleporterPlan;
     private readonly List<Teleporter> _teleporters;
     private bool _lossReported;
@@ -148,6 +149,7 @@ public sealed partial class GameWorld
 
         // Issue #974: planned once for the run, each with a generator of its own, so no other roll moves.
         _chestsWithEquipment = LootPlan.ChestsGivingEquipment(seed, _chestPlan, _roomPlan, _gorm is not null, Balance);
+        _lootGuarantee = LootPlan.Guarantee(seed, _chestPlan, _roomPlan, _chestsWithEquipment, Balance);
         _guaranteedKeys = LootPlan.GuaranteedKeys(seed, _chestPlan, _roomPlan, _doorPlan);
 
         _teleporterPlan = teleporters ?? [];
@@ -834,7 +836,8 @@ public sealed partial class GameWorld
         if (_chestsWithEquipment.Contains(chest.Id))
         {
             var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(-MathF.PI / 5f));
-            DropEquipment(LootPool.Draw(chest.Tier.LootTier()), chest.Plan.Silver, chest.Position + (side * Out) + lid);
+            var kind = _lootGuarantee.ChestKinds.TryGetValue(chest.Id, out var isItem) ? isItem : (bool?)null;
+            DropEquipment(LootPool.Draw(chest.Tier.LootTier(), item: kind, exact: kind is not null), chest.Plan.Silver, chest.Position + (side * Out) + lid);
         }
     }
 
@@ -1318,7 +1321,12 @@ public sealed partial class GameWorld
         // The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
         // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item.
         var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
-        DropEquipment(LootPool.Draw(tier, mayRise: false, item: _weaponDropped), Balance.Gorm.ExtraSilver, places.Equipment);
+        DropEquipment(LootPool.Draw(tier, mayRise: false, item: _lootGuarantee.GormItem ?? _weaponDropped, exact: _lootGuarantee.GormItem is not null), Balance.Gorm.ExtraSilver, places.Equipment);
+        if (_lootGuarantee.GormSecondItem is { } second)
+        {
+            // Both kinds missing outside the secret rooms (issue #1042): a second piece, of the other kind.
+            DropEquipment(LootPool.Draw(tier, mayRise: false, item: second, exact: true), Balance.Gorm.ExtraSilver, places.SecondEquipment);
+        }
     }
 
     /// <summary>Gap between Gorm's piece and the staircase's box; see <see cref="BossLootPlacement.StairsClearance"/>.</summary>

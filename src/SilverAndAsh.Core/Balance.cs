@@ -610,6 +610,15 @@ public sealed record LootBalance
 
     /// <summary>Most pieces of equipment a level holds, chests and Gorm together (issue #974); more rolled are left out.</summary>
     public int PiecesPerLevelMax { get; init; } = 4;
+
+    /// <summary>
+    /// How many weapons a level gives for sure, from chests outside secret rooms (or Gorm) - issue #1042, provisional.
+    /// It moves what lies in the chests, it adds no piece: the corridor stays. 0 = no guarantee.
+    /// </summary>
+    public int GuaranteedWeapons { get; init; } = 1;
+
+    /// <summary>How many items a level gives for sure, from chests outside secret rooms (or Gorm) - issue #1042, provisional. 0 = no guarantee.</summary>
+    public int GuaranteedItems { get; init; } = 1;
 }
 
 /// <summary>Chests (decision record 0006). Each tier has its own values - see <see cref="ChestTierBalance"/>.</summary>
