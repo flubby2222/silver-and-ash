@@ -114,6 +114,19 @@ public class HitStopTests
     }
 
     [Fact]
+    public void A_target_hit_twice_is_held_at_most_for_its_own_duration()
+    {
+        var hold = new HitStop(0, Settings);
+        hold.OnEvent(Hit(Weapon.Blade));
+        hold.Step(0.05f);
+
+        hold.OnEvent(Hit(Weapon.Blade));
+        hold.Step(Settings.LightSeconds + 0.01f);
+
+        Assert.Equal(0.01f, hold.SecondsFor(7), Tolerance);
+    }
+
+    [Fact]
     public void A_duration_of_0_has_no_effect()
     {
         var hold = new HitStop(0, new HitStopSettings(0f, 0f));
