@@ -678,7 +678,7 @@ static void RunGame(
                 wallBreakView.OnEvent(gameEvent, gameWorld.Doors, player.Position, gameWorld.Surfaces, gameWorld.Ticks);
                 columnLooks.OnEvent(gameEvent, gameWorld.Ticks, gameWorld.Gorm?.Position);
                 weaponView.OnEvent(gameEvent);
-                hitStop.OnEvent(gameEvent);
+                hitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(player.Melee, player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
                 damageFeedback.OnEvent(gameEvent);
                 screenEffects.OnEvent(gameEvent);
                 equipmentCard.OnEvent(gameEvent, player.Id);

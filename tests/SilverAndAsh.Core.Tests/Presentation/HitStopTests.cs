@@ -257,4 +257,177 @@ public class HitStopTests
         Assert.Equal(plain.Ghouls.Select(g => (g.Position, g.Health)), held.Ghouls.Select(g => (g.Position, g.Health)));
         Assert.Equal(plain.Player.Position, held.Player.Position);
     }
+
+    // ---- The hold begins at the impact of the swing (issue #1019, rework after the tester's finding) ----
+
+    private const float RunUp = 0.07f;
+
+    private static HitStop HitWithRunUp(HitStopSettings? settings = null)
+    {
+        var hold = new HitStop(0, settings ?? Settings);
+        hold.OnEvent(Hit(), RunUp);
+        return hold;
+    }
+
+    [Fact]
+    public void From_the_hit_to_the_impact_the_weapons_clock_runs_as_without_a_hold()
+    {
+        var hold = HitWithRunUp();
+        var run = 0f;
+        var frames = 0;
+        while (run + Frame < RunUp - Tolerance)
+        {
+            hold.Step(Frame);
+            run += Frame;
+            frames++;
+            Assert.Equal(Frame, hold.WeaponSeconds, Tolerance);
+            Assert.Equal(Frame, hold.SecondsFor(7), Tolerance);
+            Assert.False(hold.IsHolding);
+        }
+
+        Assert.True(frames >= 3, "the run-up is several frames long");
+    }
+
+    [Fact]
+    public void The_hold_begins_at_the_impact_and_lasts_the_set_duration()
+    {
+        var hold = HitWithRunUp();
+        var clock = 0f;       // what the weapon's clock was given
+        var real = 0f;
+        var firstHeld = -1f;
+        for (var i = 0; i < 100 && (firstHeld < 0f || hold.IsHolding); i++)
+        {
+            hold.Step(Frame);
+            real += Frame;
+            clock += hold.WeaponSeconds;
+            if (firstHeld < 0f && hold.WeaponSeconds < Frame - Tolerance)
+            {
+                firstHeld = real;
+            }
+        }
+
+        // The clock stood still for exactly the duration: real time = clock + hold; and it stood still from the impact on.
+        Assert.Equal(real - Settings.LightSeconds, clock, Tolerance);
+        Assert.InRange(firstHeld, RunUp - Tolerance, RunUp + Frame + Tolerance);
+    }
+
+    [Fact]
+    public void The_target_holds_in_the_same_frame_as_the_weapon_and_stands_where_it_was_drawn()
+    {
+        var hold = HitWithRunUp();
+        var from = new Vector3(0f, 0f, 5f);
+        hold.Shown(7, from);
+        var pushed = new Vector3(0f, 0f, 5.5f);
+        var frames = 0;
+        for (; frames < 100; frames++)
+        {
+            hold.Step(Frame);
+            var shown = hold.Shown(7, pushed);
+            Assert.Equal(hold.WeaponSeconds < Frame - Tolerance, hold.SecondsFor(7) < Frame - Tolerance);
+            if (hold.WeaponSeconds < Frame - Tolerance)
+            {
+                break;
+            }
+
+            Assert.Equal(pushed, shown);   // in the run-up it is shown where it really is
+        }
+
+        Assert.InRange(frames, 3, 10);
+        hold.Step(Frame);
+        Assert.Equal(0f, hold.WeaponSeconds, Tolerance);
+        Assert.Equal(0f, hold.SecondsFor(7), Tolerance);
+        Assert.True(hold.IsHolding);
+        Assert.Equal(pushed, hold.Shown(7, pushed + new Vector3(0f, 0f, 1f)));   // from the held picture on it stays where it was drawn, however far it really is
+    }
+
+    [Fact]
+    public void A_duration_of_0_has_no_effect_with_a_run_up_either()
+    {
+        var hold = HitWithRunUp(new HitStopSettings(0f, 0f, 0.08f));
+        for (var i = 0; i < 12; i++)
+        {
+            hold.Step(Frame);
+            Assert.Equal(Frame, hold.WeaponSeconds, Tolerance);
+            Assert.Equal(Frame, hold.SecondsFor(7), Tolerance);
+            Assert.False(hold.IsHolding);
+            Assert.Equal(new Vector3(1f, 2f, 3f), hold.Shown(7, new Vector3(1f, 2f, 3f)));
+        }
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.Club)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void With_the_real_swing_the_hold_begins_when_the_weapon_has_reached_its_impact(WeaponKind weapon)
+    {
+        var world = World(weapon);
+        var hands = new HandsMotion(world.Player.Id);
+        var hold = new HitStop(world.Player.Id, Settings);
+        var cooldownSeconds = world.Player.MeleeCooldown.DurationTicks * Frame;
+        var swingPerFrame = Frame / WeaponPose.SwingSeconds(weapon, cooldownSeconds);
+        var swingAtHold = -1f;
+        var hit = false;
+        for (var tick = 0; tick < 60 && swingAtHold < 0f; tick++)
+        {
+            foreach (var gameEvent in Run(world, tick == 0 ? Melee : PlayerInput.None, 1))
+            {
+                hands.OnEvent(gameEvent);
+                hold.OnEvent(gameEvent, HitStop.SecondsToImpact(weapon, cooldownSeconds));
+                hit |= gameEvent is TargetHitBy;
+            }
+
+            hold.Step(Frame);
+            hands.Step(hold.WeaponSeconds, world.Player);
+            if (hit && hold.IsHolding)
+            {
+                swingAtHold = hands.Swing;
+            }
+        }
+
+        Assert.True(hit, "the swing must hit the ghoul");
+        // At the first held picture the swing has come to the end of its strike - not still at rest (0), not past it.
+        Assert.InRange(swingAtHold, WeaponPose.StrikeEnd - (swingPerFrame * 1.5f), WeaponPose.StrikeEnd + (swingPerFrame * 1.5f));
+    }
+
+    [Fact]
+    public void A_second_hit_on_the_same_target_while_it_eases_back_does_not_make_it_jump_back()
+    {
+        var hold = new HitStop(0, Settings);
+        var from = new Vector3(0f, 0f, 5f);
+        var pushed = new Vector3(0f, 0f, 6f);
+        hold.Shown(7, from);
+        hold.OnEvent(Hit());
+        do
+        {
+            hold.Step(Frame);
+            hold.Shown(7, pushed);
+        }
+        while (hold.IsHolding);
+
+        hold.Step(Frame);
+        hold.Step(Frame);
+        var shownBefore = hold.Shown(7, pushed).Z;
+        Assert.InRange(shownBefore, from.Z + Tolerance, pushed.Z - Tolerance);   // in the middle of the easing back
+
+        hold.OnEvent(Hit());
+        hold.Step(Frame);
+        var shownAfter = hold.Shown(7, pushed).Z;
+
+        Assert.True(shownAfter >= shownBefore - Tolerance, $"was {shownBefore}, jumped back to {shownAfter}");
+    }
+
+    [Fact]
+    public void The_last_place_of_a_figure_that_is_gone_is_forgotten()
+    {
+        var hold = new HitStop(0, Settings);
+        hold.Shown(7, new Vector3(0f, 0f, 5f));
+        hold.Step(Frame);
+        hold.Step(Frame);
+        hold.Step(Frame);   // frames without the figure being drawn: it is gone
+
+        // Another figure gets the same id and is hit before it was ever drawn: it holds where it stands, not at the old place.
+        hold.OnEvent(Hit());
+        hold.Step(Frame);
+        Assert.Equal(new Vector3(9f, 0f, 9f), hold.Shown(7, new Vector3(9f, 0f, 9f)));
+    }
 }
