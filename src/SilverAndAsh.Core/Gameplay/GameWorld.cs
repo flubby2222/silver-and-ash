@@ -2032,7 +2032,7 @@ public sealed partial class GameWorld
         if (counted)
         {
             dealt = taken;
-            _events.Insert(eventsBefore + 1, new TargetHitBy(target.Id, attacker.Id, hit.Weapon) { Hard = target is TrainingDummy });
+            _events.Insert(eventsBefore + 1, new TargetHitBy(target.Id, attacker.Id, hit.Weapon) { Hard = target is TrainingDummy, Charge = hit.Charge });
         }
 
         // A sleeping enemy that is hit wakes up - together with its whole room (the room is not sealed by that). Since

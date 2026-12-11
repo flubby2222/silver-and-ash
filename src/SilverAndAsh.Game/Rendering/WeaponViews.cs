@@ -15,8 +15,8 @@ internal interface IWeaponView
     /// <summary>Reacts to something that happened in the simulation (swing, shot).</summary>
     void OnEvent(GameEvent gameEvent);
 
-    /// <summary>Advances the animations by the real time of the last frame.</summary>
-    void Update(float frameSeconds, Player player);
+    /// <summary>Advances the animations by the real time of the last frame; <paramref name="handsSeconds"/> is the part of it that counts for the hands (issue #1019).</summary>
+    void Update(float frameSeconds, Player player, float handsSeconds);
 
     /// <summary>
     /// Draws the weapons in front of the camera. <paramref name="eye"/> and <paramref name="forward"/> are the camera's
@@ -111,9 +111,10 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         }
     }
 
-    public void Update(float frameSeconds, Player player)
+    public void Update(float frameSeconds, Player player, float handsSeconds)
     {
-        _hands.Step(frameSeconds, player);
+        // The hands' clock holds on a melee hit (issue #1019); flash, blast and smoke are effects and go on.
+        _hands.Step(handsSeconds, player);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _blast.Step(frameSeconds);
         _smoke.Step(frameSeconds);
