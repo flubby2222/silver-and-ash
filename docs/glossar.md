@@ -23,6 +23,7 @@ Die eigenen Wörter des Projekts, je einmal festgelegt. Wer in Issues, Pull Requ
 | **Auto-Merge** | GitHub merged von selbst, sobald alle drei Freigaben da sind ([ADR 0009](entscheidungen/0009-leitung-designer-auto-merge.md)). |
 | **Leitplanke** | Datei, die die Arbeitsweise selbst festlegt: `CLAUDE.md`, `.claude/**`, `.github/**`, `docs/entscheidungen/**`. |
 | **Leitplanken-PR** | Pull Request, der eine Leitplanke ändert. Merged nur der Mensch. |
+| **Test-Wächter** | Hook `.claude/hooks/test-waechter.ps1`: Ändert oder entfernt eine Sitzung eine bestehende Prüfung in `tests/**/*.cs`, lässt er eine unabhängige Sitzung (`claude -p`, Sonnet, nur lesend) beurteilen, ob der Test einer bewusst geänderten Regel folgt. Neue Tests und zusätzliche Prüfungen gehen ohne Prüfer durch; bei Ablehnung oder Ausfall des Prüfers wird blockiert. Das Gegenstück für die Shell ist `tools/test-aenderungen.ps1`. |
 | **Gegenprobe** | Der Beleg im PR, dass eine Änderung wirklich greift: Der neue Test wird rot, wenn man die geprüfte Stelle kaputt macht. |
 | **Tests verbiegen** | Tests löschen, abschwächen oder überspringen, damit sie grün werden. Verboten. |
 | **Notbremse** | Nach etwa drei gescheiterten Versuchen am selben Fehler aufhören und die Leitung fragen. |
