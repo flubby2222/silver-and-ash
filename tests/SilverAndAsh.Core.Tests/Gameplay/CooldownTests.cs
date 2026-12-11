@@ -100,4 +100,62 @@ public class CooldownTests
         Assert.True(cooldown.IsReady);
         Assert.Equal(0f, cooldown.RemainingFraction);
     }
+
+    [Fact]
+    public void Ending_within_fewer_ticks_shortens_the_wait_to_them()
+    {
+        var cooldown = new Cooldown(1f);
+        cooldown.TryUse();
+
+        cooldown.EndWithin(3);
+
+        cooldown.Tick();
+        cooldown.Tick();
+        Assert.False(cooldown.IsReady);
+        cooldown.Tick();
+        Assert.True(cooldown.IsReady);
+    }
+
+    [Fact]
+    public void Ending_within_more_ticks_than_are_left_changes_nothing()
+    {
+        var cooldown = new Cooldown(0.1f);
+        cooldown.TryUse();
+        var left = cooldown.RemainingSeconds;
+
+        cooldown.EndWithin(cooldown.DurationTicks + 10);
+
+        Assert.Equal(left, cooldown.RemainingSeconds);
+    }
+
+    [Fact]
+    public void Ending_within_zero_ticks_makes_it_ready_at_once()
+    {
+        var cooldown = new Cooldown(1f);
+        cooldown.TryUse();
+
+        cooldown.EndWithin(0);
+
+        Assert.True(cooldown.IsReady);
+    }
+
+    [Fact]
+    public void A_ready_cooldown_stays_ready_when_ended_within_some_ticks()
+    {
+        var cooldown = new Cooldown(1f);
+
+        cooldown.EndWithin(5);
+
+        Assert.True(cooldown.IsReady);
+    }
+
+    [Fact]
+    public void Ending_within_a_negative_number_of_ticks_is_refused()
+    {
+        var cooldown = new Cooldown(1f);
+        cooldown.TryUse();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => cooldown.EndWithin(-1));
+        Assert.False(cooldown.IsReady);
+    }
 }

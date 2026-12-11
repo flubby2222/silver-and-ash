@@ -33,7 +33,10 @@ public class WorldTickTraceTests
     // Changed on purpose in #1024: a melee press made while the blade cools down is remembered for
     // player.attackBufferWindow and starts the charge in the first ready tick. With a window of 0 the trace gives the
     // checksum from before, byte for byte.
-    private const string HallChecksum = "1253A856CFC27CAA0FAEFFC269DD931CB537F8B4D631DE354EBBEB833B931ED4";
+    // Changed on purpose in #1025: a dodge or dash breaks off the recovery of a swing and a reload (ActionPriority). With
+    // the four entries for dodge and dash against MeleeRecovery and Reload set to false the trace gives the checksum from
+    // before, byte for byte.
+    private const string HallChecksum = "60E35C883AF541E640D8EB26EF6B6F5A3CBB7ADC0BA99D3FDDFC65147C7E0EC8";
 
     private const int Seed = 495;
 
