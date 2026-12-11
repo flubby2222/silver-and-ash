@@ -16,6 +16,8 @@
   "FullyQualifiedName~Core.Tests.Physics"). Verkuerzt den Teillauf stark, weil Stryker
   sonst zweimal die ganze Suite (6000 Tests) als Vorlauf braucht; Mutanten, die nur ein
   ausgeschlossener Test bemerken wuerde, ueberleben dann scheinbar.
+.PARAMETER Trocken
+  Gibt nur die Stryker-Argumente aus und startet nichts (zum Pruefen von -Mutate, -Zeilen, -Geaendert).
 .PARAMETER Concurrency
   Zahl paralleler Test-Prozesse (Standard: Stryker waehlt selbst).
 .EXAMPLE
@@ -23,6 +25,9 @@
 #>
 param(
     [string[]]$Mutate = @(),
+    [string[]]$Zeilen = @(),
+    [switch]$Geaendert,
+    [switch]$Trocken,
     [int]$Concurrency = 0,
     [string]$TestFilter = ''
 )
@@ -34,6 +39,8 @@ function Assert-SafeValue([string]$Name, [string]$Value) {
     }
 }
 
+. (Join-Path $PSScriptRoot 'stryker.lib.ps1')
+
 # Mit "powershell -File" kommt eine Liste als ein Text mit Kommas an; deshalb hier teilen.
 $patterns = @($Mutate | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 foreach ($p in $patterns) { Assert-SafeValue '-Mutate' $p }
@@ -41,6 +48,38 @@ if ($TestFilter) { Assert-SafeValue '-TestFilter' $TestFilter }
 if ($Concurrency -lt 0) { throw '-Concurrency darf nicht negativ sein.' }
 
 $repo = Split-Path -Parent $PSScriptRoot
+$coreDir = Join-Path $repo 'src/SilverAndAsh.Core'
+
+# Bloesser Dateiname -> Glob; ein Muster ohne Treffer bricht ab, statt leer zu laufen.
+$patterns = @($patterns | ForEach-Object { Resolve-StrykerMuster $_ })
+foreach ($p in $patterns) { Assert-StrykerMusterTrifft $p $coreDir }
+
+# -Zeilen "Datei.cs:10-20,30" -> Muster mit Zeichen-Spannen.
+$zeilenArgs = @($Zeilen | ForEach-Object { $_ -split ';' } | Where-Object { $_ })
+foreach ($z in $zeilenArgs) {
+    Assert-SafeValue '-Zeilen' $z
+    if ($z -notmatch '^([^:]+):(.+)$') { throw "-Zeilen '$z' hat die Form Datei.cs:10-20,30 nicht." }
+    $zDatei = $Matches[1]; $zBereiche = $Matches[2]
+    $ranges = ConvertFrom-ZeilenBereiche $zBereiche
+    $file = Find-StrykerEineDatei (Resolve-StrykerMuster $zDatei) $coreDir
+    $patterns += New-StrykerZeilenMuster $zDatei ([IO.File]::ReadAllText($file)) $ranges
+}
+
+# -Geaendert: die Zeilen, die dieser Branch gegenueber origin/main geaendert hat.
+if ($Geaendert) {
+    $diff = & git -C $repo diff -U0 --no-color 'origin/main...HEAD' -- 'src/SilverAndAsh.Core/*.cs'
+    if ($LASTEXITCODE -ne 0) { throw "git diff gegen origin/main ist fehlgeschlagen (Exit-Code $LASTEXITCODE); fehlt origin/main (git fetch origin)?" }
+    $changed = Get-GeaenderteBereiche @($diff)
+    if ($changed.Count -eq 0) { throw '-Geaendert: Gegenueber origin/main hat sich keine Core-Datei geaendert.' }
+    foreach ($rel in $changed.Keys) {
+        $full = Join-Path $repo $rel
+        if (-not (Test-Path -LiteralPath $full)) { continue }
+        $spans = ConvertTo-StrykerSpannen ([IO.File]::ReadAllText($full)) $changed[$rel]
+        if ($spans.Count -eq 0) { continue }
+        $patterns += ('**/' + $rel.Substring('src/SilverAndAsh.Core/'.Length) + (($spans | ForEach-Object { '{' + $_[0] + '..' + $_[1] + '}' }) -join ''))
+    }
+}
+
 $config = Join-Path $repo 'tools/stryker/stryker-config.json'
 $out = Join-Path $repo 'StrykerOutput'
 $strykerArgs = @('stryker', '-f', $config, '--skip-version-check', '-O', $out)
@@ -49,6 +88,8 @@ foreach ($m in $patterns) {
 }
 if ($TestFilter) { $strykerArgs += @('--test-case-filter', $TestFilter) }
 if ($Concurrency -gt 0) { $strykerArgs += @('-c', "$Concurrency") }
+
+if ($Trocken) { Write-Host ('dotnet ' + ($strykerArgs -join ' ')); exit 0 }
 
 # Nie ein Dashboard-Schluessel aus der Umgebung (gilt nur fuer diesen Prozess).
 Remove-Item Env:STRYKER_DASHBOARD_API_KEY -ErrorAction SilentlyContinue
@@ -66,6 +107,10 @@ try {
     $sw.Stop()
     Write-Host ('Dauer: {0:N1} Minuten' -f $sw.Elapsed.TotalMinutes)
     Write-Host 'Bericht: StrykerOutput/reports/mutation-report.html (und .json)'
+    # Zahlen je Datei dieses Laufs. Die Zeile "mutants got status CompileError" im Protokoll
+    # zaehlt ganz Core, nicht die Datei (Issue #1140).
+    $json = Join-Path $out 'reports/mutation-report.json'
+    if (Test-Path -LiteralPath $json) { Format-StrykerBericht $json | ForEach-Object { Write-Host $_ } }
 }
 finally {
     Pop-Location

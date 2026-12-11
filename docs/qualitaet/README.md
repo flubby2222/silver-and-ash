@@ -118,6 +118,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "*
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1
 ```
 
+```powershell
+# Bloßer Dateiname: wird zu "**/Player.cs"; trifft ein Muster keine Datei, bricht das Skript vor dem Start ab
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "Player.cs" -TestFilter "FullyQualifiedName~PlayerTickTraceTests"
+
+# Nur Zeilenbereiche einer Datei (Datei:von-bis, mehrere Bereiche mit Komma, mehrere Dateien mit Semikolon)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Zeilen "Player.cs:700-760,900" -TestFilter "FullyQualifiedName~PlayerCombatTests"
+
+# Nur die Zeilen, die der Branch gegenüber origin/main geändert hat (git diff -U0, nur .cs unter src/SilverAndAsh.Core)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Geaendert -TestFilter "FullyQualifiedName~Core.Tests.Gameplay"
+```
+
+`-Zeilen` und `-Geaendert` rechnen Zeilen in die **Zeichen-Spannen** um, die Stryker im Muster erwartet (`**/Player.cs{a..b}{c..d}`, Zählung ab 0, Zeilenumbruch CRLF zählt zwei); Spannen, die sich berühren, werden zusammengefasst. Ein Dateiname in `-Zeilen` muss eindeutig sein (bei zwei Dateien gleichen Namens den Ordner davor, etwa `Gameplay/Player.cs`). Am Ende druckt das Skript je Datei getötete, überlebte und nicht abgedeckte Mutanten samt Score aus dem json-Bericht. Mit `-Trocken` druckt das Skript nur die Stryker-Argumente und startet nichts. Gemessen am 2026-12-11: `-Zeilen "ActionPriority.cs:55-65"` ergab 6 getestete Mutanten, alle in den Zeilen 58 bis 65 (Zeichen-Spannen bestätigt), Dauer 9,6 Minuten (davon der Vorlauf der Tests). Prüfskript für die Logik (ohne Stryker): `tools/stryker.tests.ps1`.
+
+**Zur Zeile „mutants got status CompileError“ im Protokoll:** Sie zählt über ganz Core (am 2026-12-11 etwa 1074 von 20 057), nicht über die Datei des Laufs. Das sieht bei einem Teillauf wie „alles Kompilierfehler“ aus (Issue #1140), ist es aber nicht: Für `Player.cs` waren es 8 von 522 Mutanten (siehe Messung unten). Die Zahlen je Datei stehen am Ende der Skriptausgabe und in der Tabelle der Konsole.
+
 (`-ExecutionPolicy Bypass` gilt nur für diesen Aufruf; ohne es verweigert Windows PowerShell auf vielen Rechnern unsignierte Skripte.) Das Skript **lehnt** Werte für `-Mutate` und `-TestFilter` mit Anführungszeichen, Steuerzeichen, Backslash am Ende oder führendem Minus ab (Abbruch mit Fehler, bevor etwas startet): Sonst ließen sich damit eigene Stryker-Optionen einschleusen, etwa ein Dashboard-Bericht. Ein gesetzter `STRYKER_DASHBOARD_API_KEY` wird für den Lauf aus der Umgebung entfernt.
 
 `-TestFilter "<Ausdruck>"` lässt nur passende Tests laufen und macht Teilläufe viel kürzer (siehe Dauer). `-Concurrency <n>` begrenzt die parallelen Test-Prozesse (sinnvoll, wenn nebenbei gearbeitet wird). Nicht in der CI ausführen und nicht, während im selben Ordner Gegenproben laufen: Stryker baut das Projekt neu.
@@ -149,6 +164,10 @@ Aufruf: `-Mutate "**/Physics/LineOfSight.cs,**/Physics/ColumnDetour.cs" -TestFil
 - Dauer insgesamt 12,7 Minuten; davon etwa 6,5 Minuten für die 90 getesteten Mutanten (die übrigen 16 869 waren ausgenommen: 15 942 durch den Dateifilter, 915 mit Übersetzungsfehler, 11 „Block schon abgedeckt“, 1 ohne Abdeckung).
 - 57 getötet, 5 Zeitüberschreitung (zählt als getötet), 28 überlebt, 1 ohne Abdeckung: **Mutation Score 68,1 %** (`LineOfSight.cs` 81 %, `ColumnDetour.cs` 64 %).
 - Überlebende Mutanten zeigen vor allem Randfälle (`<` zu `<=` an Grenzwerten), die Drehmatrix in `ColumnDetour.cs` Zeile 103 und 108 (Vorzeichen und Mal/Geteilt-Tausch, ohne dass ein Test den Umweg wirklich nachrechnet) und das Weglassen von `ArgumentNullException.ThrowIfNull` (kein Test ruft mit `null`).
+
+## Messung `Player.cs` (2026-12-11, Stryker 5.2.0)
+
+Aufruf: `-Mutate "**/Player.cs" -TestFilter "FullyQualifiedName~PlayerTickTraceTests" -Concurrency 2`, Rechner durch andere Läufe ausgelastet. Dauer 56,2 Minuten; `Player.cs` hat 522 Mutanten: 327 getötet, 14 Zeitüberschreitung, 120 überlebt, 43 ohne Abdeckung, 8 Übersetzungsfehler, 110 „Block schon abgedeckt“. **Mutation Score 67,6 %** (untere Schranke, da nur 6 Tests liefen). Die Datei lässt sich also auswerten; der Eindruck „alles Kompilierfehler“ (PR #1138) kam von der Protokollzeile mit den rund 1070 Kompilierfehlern über ganz Core.
 
 ## Netzwerk
 
