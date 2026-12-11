@@ -43,7 +43,7 @@ public static class BalanceFile
     private static readonly HashSet<string> ZeroAllowed = new(StringComparer.OrdinalIgnoreCase)
     {
         "player.airControl", "player.perfectJumpSpeedBonus", "player.exhaustedJumpSpeedPenalty",
-        "player.landingDipPerSpeed", "player.landingDipMax", "player.landingTiltPerMetre", "player.dodgeStaminaSegments",
+        "player.landingDipPerSpeed", "player.landingDipMax", "player.landingTiltPerMetre", "player.dodgeStaminaSegments", "player.attackBufferWindow",
         "blade.damage", "blade.chargeStaminaSegments", "blade.coneStartBehind", "blade.knockback", "blade.chargedKnockback",
         "club.damage", "club.chargeStaminaSegments", "club.coneStartBehind", "club.knockback", "club.chargedKnockback",
         "huntersAxe.damage", "huntersAxe.chargeStaminaSegments", "huntersAxe.coneStartBehind", "huntersAxe.knockback", "huntersAxe.chargedKnockback",

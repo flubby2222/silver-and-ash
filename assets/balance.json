@@ -33,6 +33,7 @@
     "dodgeDuration": 0.4,               // s
     "dodgeSpeed": 10,                   // m/s
     "dodgeStaminaSegments": 2,
+    "attackBufferWindow": 0.2,          // s: a melee press this long before the weapon is ready still swings (0 = off)
     "crouchTransitionTime": 0.1         // s to duck or stand up
   },
 

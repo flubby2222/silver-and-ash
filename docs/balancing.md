@@ -122,6 +122,27 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 10.12.2026 (#1024, Angriff vormerken, vorläufig)
+
+**Anlass:** Issue #1024. Ein Nahkampf-Druck während der Abklingzeit ging bisher verloren; jetzt merkt sich der Spieler ihn für ein Fenster und beginnt das Laden im ersten bereiten Tick. Bestehende Werte sind unverändert.
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `player.attackBufferWindow` | – (kein Puffer) | 0,2 s (12 Ticks, vorläufig) | Übliche Größe für Eingabe-Puffer; kürzer als jede Nahkampf-Abklingzeit, damit Hämmern nichts bringt (Kampf-Pfeiler 4). 0 schaltet den Puffer ab; negative Werte warnen. |
+
+**Bot-Vergleich** (Seeds 1..6, `dotnet run -c Release --project tools/SilverAndAsh.BotRun -- all --seeds 1..6` und `-- fight --seeds 1..6 --weapon all`, vorher gegen `main` 4e10a2ad):
+- `all`: Ausgabe Byte für Byte gleich.
+- `fight`, Fernwaffen (Pistole, Pflockarmbrust): gleich – der Puffer gilt nur für den Nahkampf.
+- `fight`, Nahkampf: Der Kampf-Bot drückt jeden zweiten Tick neu. Vorher fiel sein Druck oft in die Abklingzeit, und der Schlag kam bis zu einen Tick zu spät; jetzt kommt er im ersten bereiten Tick. Die Abweichung ist erwartet; durch die verschobenen Treffer laufen die Kämpfe danach anders.
+
+| Waffe (Summe 6 Seeds) | Ticks überlebt vorher → nachher | Kampfräume vorher → nachher | Schaden vorher → nachher |
+|---|---|---|---|
+| Silberklinge | 18778 → 19548 | 13 → 15 | 10872 → 12481 |
+| Jägeraxt | 22614 → 21063 | 18 → 16 | 17968 → 18173 |
+| Peitsche | 15361 → 17942 | 12 → 15 | 9605 → 11163 |
+
+Die Einzelläufe streuen stark in beide Richtungen (Axt Seed 3: 2265 → 1610 Ticks, Peitsche Seed 2: 407 → 2542); sechs Seeds reichen für kein Urteil über die Stärke, nur für die Aussage, dass nichts bricht.
+
 ### Beute-Regeln – 09.12.2026 (Issue #974, vom Menschen bestätigt; Einzelheiten vorläufig)
 
 **Anlass:** Der Mensch hat am 09.12.2026 die Vorschläge aus der Beute-Messung darunter beurteilt (Stand siehe dort). Umgesetzt sind die Regeln 1, 2 (geändert), 3 und 5 (eingeschränkt); Regel 4 (Munition) nicht.
