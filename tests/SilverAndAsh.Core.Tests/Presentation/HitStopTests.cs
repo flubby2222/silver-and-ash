@@ -317,27 +317,31 @@ public class HitStopTests
         var hold = HitWithRunUp();
         var from = new Vector3(0f, 0f, 5f);
         hold.Shown(7, from);
-        var pushed = new Vector3(0f, 0f, 5.5f);
+        // As in the game the target is knocked back in the run-up: it is in another place every frame, so a hold that
+        // began a frame too early would show a place that is not the one drawn in the frame before the impact.
+        static Vector3 Really(int frame) => new(0f, 0f, 5f + (0.1f * (frame + 1)));
         var frames = 0;
         for (; frames < 100; frames++)
         {
             hold.Step(Frame);
-            var shown = hold.Shown(7, pushed);
+            var shown = hold.Shown(7, Really(frames));
             Assert.Equal(hold.WeaponSeconds < Frame - Tolerance, hold.SecondsFor(7) < Frame - Tolerance);
             if (hold.WeaponSeconds < Frame - Tolerance)
             {
+                Assert.Equal(Really(frames - 1), shown);   // the first held picture shows the place drawn one frame before
                 break;
             }
 
-            Assert.Equal(pushed, shown);   // in the run-up it is shown where it really is
+            Assert.Equal(Really(frames), shown);   // in the run-up it is shown where it really is
         }
 
         Assert.InRange(frames, 3, 10);
+        var drawn = Really(frames - 1);
         hold.Step(Frame);
         Assert.Equal(0f, hold.WeaponSeconds, Tolerance);
         Assert.Equal(0f, hold.SecondsFor(7), Tolerance);
         Assert.True(hold.IsHolding);
-        Assert.Equal(pushed, hold.Shown(7, pushed + new Vector3(0f, 0f, 1f)));   // from the held picture on it stays where it was drawn, however far it really is
+        Assert.Equal(drawn, hold.Shown(7, Really(frames + 1)));   // from the held picture on it stays where it was drawn, however far it really is
     }
 
     [Fact]
@@ -358,8 +362,10 @@ public class HitStopTests
     [InlineData(WeaponKind.SilverBlade)]
     [InlineData(WeaponKind.Club)]
     [InlineData(WeaponKind.HuntersAxe)]
+    [InlineData(WeaponKind.Whip)]
     public void With_the_real_swing_the_hold_begins_when_the_weapon_has_reached_its_impact(WeaponKind weapon)
     {
+        var impact = HitStop.ImpactShare(weapon);
         var world = World(weapon);
         var hands = new HandsMotion(world.Player.Id);
         var hold = new HitStop(world.Player.Id, Settings);
@@ -386,7 +392,36 @@ public class HitStopTests
 
         Assert.True(hit, "the swing must hit the ghoul");
         // At the first held picture the swing has come to the end of its strike - not still at rest (0), not past it.
-        Assert.InRange(swingAtHold, WeaponPose.StrikeEnd - (swingPerFrame * 1.5f), WeaponPose.StrikeEnd + (swingPerFrame * 1.5f));
+        Assert.InRange(swingAtHold, impact - (swingPerFrame * 1.5f), impact + (swingPerFrame * 1.5f));
+        if (weapon == WeaponKind.Whip)
+        {
+            // The whip meets its target with the lash, and that lies straight only from HoldEnd: the first held picture
+            // must show it straight (every joint of the lash within a frame of being straight), not still rolling out.
+            Assert.InRange(swingAtHold, WeaponPose.HoldEnd - (swingPerFrame * 1.5f), WeaponPose.HoldEnd + (swingPerFrame * 1.5f));
+            Assert.True(swingAtHold > WeaponPose.StrikeEnd + 0.1f, "the whip does not hold at the end of the swing curve");
+        }
+    }
+
+    [Fact]
+    public void The_whip_meets_its_target_when_the_lash_lies_straight_the_others_at_the_end_of_the_strike()
+    {
+        const float cooldown = 0.7f;
+        Assert.Equal(WeaponPose.HoldEnd * WeaponPose.SwingSeconds(WeaponKind.Whip, cooldown), HitStop.SecondsToImpact(WeaponKind.Whip, cooldown), Tolerance);
+        foreach (var weapon in new[] { WeaponKind.SilverBlade, WeaponKind.Club, WeaponKind.HuntersAxe })
+        {
+            Assert.Equal(WeaponPose.StrikeEnd * WeaponPose.SwingSeconds(weapon, cooldown), HitStop.SecondsToImpact(weapon, cooldown), Tolerance);
+        }
+
+        // At the whip's impact the lash is straight (no joint turned), a little before it is still rolled up.
+        var turns = new Matrix4x4[WhipPose.Parts.Count];
+        var before = new Matrix4x4[turns.Length];
+        WhipPose.LashTurns(WeaponPose.HoldEnd, turns);
+        WhipPose.LashTurns(WeaponPose.StrikeEnd, before);
+        Assert.NotEqual(turns, before);
+        for (var link = 2; link < turns.Length; link++)
+        {
+            Assert.Equal(turns[2], turns[link]);   // all joints turned alike = straight lash
+        }
     }
 
     [Fact]

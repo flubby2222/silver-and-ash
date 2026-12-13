@@ -56,12 +56,18 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
     public bool IsHolding => (_weaponHold > 0f && _weaponLead <= 0f) || _held.Values.Any(held => held.Hold > 0f && held.Lead <= 0f);
 
     /// <summary>
-    /// How long after the start of a swing of <paramref name="melee"/> the weapon reaches its target: the end of the
-    /// strike (<see cref="WeaponPose.StrikeEnd"/> of the swing, where the blade meets something), taken from the
-    /// swing's own time (<see cref="WeaponPose.SwingSeconds"/>).
+    /// How long after the start of a swing of <paramref name="melee"/> the weapon reaches its target: the weapon's
+    /// <see cref="ImpactShare"/> of the swing's own time (<see cref="WeaponPose.SwingSeconds"/>).
     /// </summary>
     public static float SecondsToImpact(WeaponKind melee, float cooldownSeconds) =>
-        WeaponPose.StrikeEnd * WeaponPose.SwingSeconds(melee, cooldownSeconds);
+        ImpactShare(melee) * WeaponPose.SwingSeconds(melee, cooldownSeconds);
+
+    /// <summary>
+    /// Which share of the swing is gone when the weapon meets its target: the end of the strike
+    /// (<see cref="WeaponPose.StrikeEnd"/>) for blade, club and axe, whose picture follows the swing curve; the whip's
+    /// own <see cref="MeleeModelFiles.ImpactShare"/> (its lash lies straight only at <see cref="WeaponPose.HoldEnd"/>).
+    /// </summary>
+    public static float ImpactShare(WeaponKind melee) => WeaponPose.MeleeModel(melee)?.ImpactShare ?? WeaponPose.StrikeEnd;
 
     /// <summary>
     /// Reads one event of the tick; a melee hit by this player starts or extends a hold (never beyond its own duration).
