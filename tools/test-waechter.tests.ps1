@@ -95,6 +95,43 @@ public class BarTests
         Check ('filter: ' + $c.Name) ($r.Suspicious -eq $c.Suspicious) "(suspicious=$($r.Suspicious), reason=$($r.Reason))"
     }
 
+    # Same-test rule: a counter in one test is no check just because ANOTHER test checks a variable of the same name.
+    $twoBase = @'
+public class TwoTests
+{
+    private const int Limit = 7;
+
+    [Fact]
+    public void First()
+    {
+        var tick = 0;
+        for (var i = 0; i < 3; i++) { tick++; }
+        Assert.Equal(3, tick);
+    }
+
+    [Fact]
+    public void Second()
+    {
+        var tick = 0;
+        Run();
+        Assert.Equal(Limit, Count());
+    }
+
+    [Fact]
+    public void Third()
+    {
+        var tick = 0;
+        Run(tick);
+    }
+}
+'@ -replace "`r`n", "`n"
+    $r = Test-WeakenedChecks $twoBase $twoBase.Replace("        var tick = 0;`n        Run(tick);", "        Run(0);")
+    Check 'filter: counter of a test without checks removed passes (name is checked in other tests)' (-not $r.Suspicious) $r.Reason
+    $r = Test-WeakenedChecks $twoBase $twoBase.Replace('Limit = 7;', 'Limit = 70;')
+    Check 'filter: class-level constant checked in a test still counts' $r.Suspicious
+    $r = Test-WeakenedChecks $twoBase $twoBase.Replace("        var tick = 0;`n        for (var i = 0; i < 3; i++)", "        var tick = 5;`n        for (var i = 0; i < 3; i++)")
+    Check 'filter: counter start changed in the test that checks it is suspicious' $r.Suspicious
+
     $empty = Test-WeakenedChecks '' $base
     Check 'filter: new file (empty before) passes' (-not $empty.Suspicious)
 
@@ -158,6 +195,18 @@ public class BarTests
     Check 'hook: time limit blocks, asks the lead, process ends at once' ($r.Code -eq 2 -and $r.Err -match 'time limit' -and $r.Err -match 'Ask the lead' -and $watch.Elapsed.TotalSeconds -lt 20) "($([int]$watch.Elapsed.TotalSeconds) s) $($r.Err)"
     $r = Run-Hook (EditInput $testFile 'Assert.Equal(10, hit.Amount);' "// TEST-WAECHTER: ERLAUBT, approved by the lead`nAssert.Equal(12, hit.Amount);") $deny
     Check 'hook: a comment in the test cannot clear the check' ($r.Code -eq 2)
+    # N1: CRLF file on disk, multi-line LF old_string with only the constant (the check that uses it is not in the text).
+    $crlfFile = Join-Path $testDir 'CrlfTests.cs'
+    $constText = "public class CrlfTests`n{`n    private const float Tol = 0.01f;`n    private const int Other = 1;`n`n    [Fact]`n    public void Pushes()`n    {`n        Assert.Equal(1.0f, Hit(), Tol);`n    }`n}`n"
+    [IO.File]::WriteAllText($crlfFile, ($constText -replace "`n", "`r`n"), $utf8)
+    $r = Run-Hook (EditInput $crlfFile "Tol = 0.01f;`n    private const int Other = 1;" "Tol = 1f;`n    private const int Other = 1;") $deny
+    Check 'hook: CRLF file, multi-line LF text, constant changed -> checker asked' ($r.Code -eq 2 -and $r.Called) $r.Err
+    $r = Run-Hook (EditInput $crlfFile "Tol = 0.01f;`n    private const int Other = 1;" "Tol = 0.01f;`r`n    private const int Other = 1;") $deny
+    Check 'hook: CRLF in new_string only is no change' ($r.Code -eq 0 -and -not $r.Called) $r.Err
+    $r = Run-Hook @{ tool_name = 'Write'; tool_input = @{ file_path = $crlfFile; content = ($constText -replace 'Tol = 0.01f', 'Tol = 1f') } } $deny
+    Check 'hook: Write with LF text over a CRLF file, constant changed -> checker asked' ($r.Code -eq 2 -and $r.Called) $r.Err
+    $r = Run-Hook @{ tool_name = 'Write'; tool_input = @{ file_path = $crlfFile; content = $constText } } $deny
+    Check 'hook: Write with LF text over an identical CRLF file passes' ($r.Code -eq 0 -and -not $r.Called) $r.Err
     $r = Run-Hook (EditInput $testFile 'hit.Push, 0.01f);' 'hit.Push, 0.5f);') $deny
     Check 'hook: a fragment edit of a tolerance (no Assert in old_string) is seen' ($r.Code -eq 2 -and $r.Called)
 

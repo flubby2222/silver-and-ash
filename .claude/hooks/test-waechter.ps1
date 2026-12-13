@@ -27,15 +27,17 @@ try {
     if ($normalized -notmatch '(?i)/tests/.+\.cs$') { exit 0 }
 
     # Whole-file before/after: a fragment (old_string) alone can hide the check it belongs to.
+    # All texts are brought to LF first: the file on disk may be CRLF (core.autocrlf), the tool texts are LF,
+    # and a multi-line old_string would not be found with Contains otherwise.
     $fileBefore = ''
-    if (Test-Path -LiteralPath $path) { $fileBefore = [IO.File]::ReadAllText($path) }
+    if (Test-Path -LiteralPath $path) { $fileBefore = ([IO.File]::ReadAllText($path)) -replace "`r`n", "`n" }
     if ($data.tool_name -eq 'Write') {
         $before = $fileBefore
-        $after = [string]$data.tool_input.content
+        $after = ([string]$data.tool_input.content) -replace "`r`n", "`n"
     }
     else {
-        $old = [string]$data.tool_input.old_string
-        $new = [string]$data.tool_input.new_string
+        $old = ([string]$data.tool_input.old_string) -replace "`r`n", "`n"
+        $new = ([string]$data.tool_input.new_string) -replace "`r`n", "`n"
         $before = $fileBefore
         if ($old -and $fileBefore.Contains($old)) {
             if ($data.tool_input.replace_all -eq $true) { $after = $fileBefore.Replace($old, $new) }

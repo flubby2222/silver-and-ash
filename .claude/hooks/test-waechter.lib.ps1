@@ -9,7 +9,7 @@ $script:CheckMarker = 'Assert\.|\.Should\w*\(|^Should\w*\(|Throws|Within\('
 $script:DataAttribute = '\[(?:InlineData|MemberData|ClassData)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\]'
 
 # Returns the check statements of a C# text as a list (whitespace removed, comments removed).
-function Get-CheckStatements([string]$text) {
+function Get-PlainChecks([string]$text) {
     if (-not $text) { return @() }
     $t = $text -replace '(?s)/\*.*?\*/', ''
     $t = $t -replace '//[^\r\n]*', ''
@@ -23,23 +23,37 @@ function Get-CheckStatements([string]$text) {
         $piece = $raw.TrimStart('{', '}')
         if ($piece -and $piece -match $script:CheckMarker) { $found.Add($piece) }
     }
-    # Declarations with a literal value (const float Tol = 0.01f; var expected = 5;) whose name appears in a
-    # check count as checks too: moving the expected value or tolerance into a constant must not hide it.
-    $names = New-Object System.Collections.Generic.List[string]
-    $decls = New-Object System.Collections.Generic.List[string]
+    # Callers wrap the call in @(...): PowerShell unrolls the array, an empty one becomes nothing.
+    return $found.ToArray()
+}
+
+# Check statements of a text plus declarations with a literal value (const float Tol = 0.01f; var expected = 5;)
+# that a check uses: moving the expected value or tolerance into a constant must not hide it.
+# const/readonly declarations count when any check of the file uses the name (class-level constants);
+# other declarations (var tick = 0;) only when a check of the SAME test uses it, so counters of other tests do not alarm.
+function Get-CheckStatements([string]$text) {
+    if (-not $text) { return @() }
+    $found = New-Object System.Collections.Generic.List[string]
+    foreach ($c in (Get-PlainChecks $text)) { $found.Add($c) }
     $plain = $text -replace '(?s)/\*.*?\*/', ''
     $plain = $plain -replace '//[^\r\n]*', ''
+    $starts = @([regex]::Matches($plain, '\[(?:Fact|Theory)\b') | ForEach-Object { $_.Index })
+    $segChecks = @{}
     foreach ($m in [regex]::Matches($plain, $script:LiteralDeclaration)) {
-        $names.Add($m.Groups[1].Value)
-        $decls.Add(($m.Value -replace '\s+', ''))
+        $seg = -1
+        for ($k = 0; $k -lt $starts.Count; $k++) { if ($starts[$k] -le $m.Index) { $seg = $k } }
+        $fileWide = ($seg -lt 0) -or ($m.Value -match '^(?:const|readonly)\b') -or ($plain.Substring([Math]::Max(0, $m.Index - 20), [Math]::Min(20, $m.Index)) -match '(?:const|readonly)\s*$')
+        $pool = $found
+        if (-not $fileWide) {
+            if (-not $segChecks.ContainsKey($seg)) {
+                $end = if ($seg + 1 -lt $starts.Count) { $starts[$seg + 1] } else { $plain.Length }
+                $segChecks[$seg] = @(Get-PlainChecks $plain.Substring($starts[$seg], $end - $starts[$seg]))
+            }
+            $pool = $segChecks[$seg]
+        }
+        $word = '(?<![A-Za-z0-9_])' + [regex]::Escape($m.Groups[1].Value) + '(?![A-Za-z0-9_])'
+        foreach ($c in $pool) { if ($c -match $word -and $c -match $script:CheckMarker) { $found.Add(($m.Value -replace '\s+', '')); break } }
     }
-    for ($i = 0; $i -lt $names.Count; $i++) {
-        $word = '(?<![A-Za-z0-9_])' + [regex]::Escape($names[$i]) + '(?![A-Za-z0-9_])'
-        $used = $false
-        foreach ($c in $found) { if ($c -match $word -and $c -match $script:CheckMarker) { $used = $true; break } }
-        if ($used) { $found.Add($decls[$i]) }
-    }
-    # Callers wrap the call in @(...): PowerShell unrolls the array, an empty one becomes nothing.
     return $found.ToArray()
 }
 
