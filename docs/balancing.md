@@ -122,6 +122,16 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 13.12.2026 (#1146, Wartezeit der Fernkampfwaffe nur in der Hand, vorläufig)
+
+**Anlass:** Issue #1146. Bisher lief die Wartezeit jeder getragenen Fernkampfwaffe weiter, auch in der Tasche: Schießen, wechseln, zurückwechseln gab sofort wieder einen Schuss. Jetzt läuft sie nur in der Hand. Wegstecken vor dem Puffer: nach dem Ziehen läuft die volle Wartezeit neu. Wegstecken im Puffer: nach dem Ziehen ist die Waffe schussbereit. Gilt für Zahlentaste, Mausrad, Tausch aus dem Beutel und Fallenlassen der Waffe in der Hand; mit nur einer Waffe ändert sich nichts. Die Animation je Waffe folgt in eigenen Schritten.
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `player.rangedPutAwayBuffer` | – (jede Waffe wartet auch in der Tasche ab) | 0,2 (die letzten 20 % der Wartezeit, vorläufig) | Vorschlag der Leitung, vom Menschen als Richtung bestätigt („Ein Puffer zum Ende der Animation hin ist sinnvoll um Frustration vorzubeugen“); die Größe prüft der Spieltest. Bei der Pistole (33 Ticks) sind das die letzten 6 Ticks, beim Gewehr entsprechend mehr. 0 schaltet den Puffer ab (jedes Wegstecken in der Wartezeit startet sie neu); negative Werte warnen. |
+
+**Bot:** `all --seeds 1..6`: 0 Befunde. Die Bots wechseln die Fernwaffe nicht (kein `SelectSlot`/`CycleSlot` unter `tools/SilverAndAsh.BotRun`), ihre Läufe hängen von der neuen Regel nicht ab; der Kampf-Bot spielt mit der Pistole oder Armbrust allein, also dem unveränderten Fall mit einer Waffe. Einen Speicherstand gibt es noch nicht, die Wartezeit wird nirgends abgelegt.
+
 ### Zwischenschritt – 11.12.2026 (#1023, Wucht je Gegner, vorläufig)
 
 Formel: **Weite = Rückstoß des Angriffs × Faktor des Gegners.** Der Rückstoß des Angriffs ist wie bisher `knockback` (einfacher Schlag) bis `chargedKnockback` (voll aufgeladen), linear dazwischen (`MeleeBalance.KnockbackAt`). Ein Faktor statt einer abgezogenen Masse, weil er für jede Waffe gleich wirkt, 1 genau das alte Verhalten ist und 0 „steht fest“ heißt, ohne dass eine Weite negativ werden kann. Die Dauer des Stoßes (`knockbackTime`) bleibt; ein leichter Gegner fliegt also schneller. Ein Zug der Peitsche (`pullTo`) geht weiter an dieselbe Stelle und kennt den Faktor nicht.

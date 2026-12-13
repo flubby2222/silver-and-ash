@@ -161,6 +161,19 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void The_ranged_put_away_buffer_may_be_switched_off_with_zero_but_never_be_negative()
+    {
+        // Issue #1146: "0 = off" is promised in balance.json.
+        var off = BalanceFile.Parse("""{ "player": { "rangedPutAwayBuffer": 0 } }""");
+        Assert.Equal(0f, off.Balance.Player.RangedPutAwayBuffer);
+        Assert.Empty(off.Warnings);
+
+        var negative = BalanceFile.Parse("""{ "player": { "rangedPutAwayBuffer": -0.1 } }""");
+        Assert.Equal(Balance.Default.Player.RangedPutAwayBuffer, negative.Balance.Player.RangedPutAwayBuffer);
+        Assert.Contains(negative.Warnings, w => w.Contains("player.rangedPutAwayBuffer"));
+    }
+
+    [Fact]
     public void A_knockback_factor_of_zero_lets_an_enemy_stand_firm_and_reaches_the_enemy()
     {
         // Issue #1023: "0 = stands firm" is promised in balance.json, so a 0 from the file is accepted - for every kind.
