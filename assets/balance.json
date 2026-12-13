@@ -34,6 +34,7 @@
     "dodgeSpeed": 10,                   // m/s
     "dodgeStaminaSegments": 2,
     "attackBufferWindow": 0.2,          // s: a melee press this long before the weapon is ready still swings (0 = off)
+    "rangedPutAwayBuffer": 0.2,         // share: a ranged weapon put away in the last fifth of its wait is ready when drawn; earlier, the wait starts again (0 = off)
     "crouchTransitionTime": 0.1         // s to duck or stand up
   },
 
