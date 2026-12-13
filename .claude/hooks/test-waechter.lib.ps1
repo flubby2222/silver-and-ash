@@ -23,8 +23,41 @@ function Get-CheckStatements([string]$text) {
         $piece = $raw.TrimStart('{', '}')
         if ($piece -and $piece -match $script:CheckMarker) { $found.Add($piece) }
     }
+    # Declarations with a literal value (const float Tol = 0.01f; var expected = 5;) whose name appears in a
+    # check count as checks too: moving the expected value or tolerance into a constant must not hide it.
+    $names = New-Object System.Collections.Generic.List[string]
+    $decls = New-Object System.Collections.Generic.List[string]
+    $plain = $text -replace '(?s)/\*.*?\*/', ''
+    $plain = $plain -replace '//[^\r\n]*', ''
+    foreach ($m in [regex]::Matches($plain, $script:LiteralDeclaration)) {
+        $names.Add($m.Groups[1].Value)
+        $decls.Add(($m.Value -replace '\s+', ''))
+    }
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        $word = '(?<![A-Za-z0-9_])' + [regex]::Escape($names[$i]) + '(?![A-Za-z0-9_])'
+        $used = $false
+        foreach ($c in $found) { if ($c -match $word -and $c -match $script:CheckMarker) { $used = $true; break } }
+        if ($used) { $found.Add($decls[$i]) }
+    }
     # Callers wrap the call in @(...): PowerShell unrolls the array, an empty one becomes nothing.
     return $found.ToArray()
+}
+
+# Declaration of a name with a literal value (number, bool, string): type keyword, name, '=', literal, ';'.
+$script:LiteralDeclaration = '\b(?:const|readonly|var|int|uint|long|float|double|decimal|bool|string)\s+(\w+)\s*=\s*(?:-?[0-9][0-9_.eExXfFdDmMuUlL+*/\s-]*|true|false|"[^"\r\n]*")\s*;'
+
+# Multiset difference of two check lists (a check present twice and removed once counts as removed).
+# Returns @{ Removed; Added }.
+function Compare-CheckLists([string[]]$before, [string[]]$after) {
+    $count = @{}
+    foreach ($s in $before) { $count[$s] = 1 + [int]$count[$s] }
+    $new = @{}
+    foreach ($s in $after) { $new[$s] = 1 + [int]$new[$s] }
+    $removed = New-Object System.Collections.Generic.List[string]
+    $added = New-Object System.Collections.Generic.List[string]
+    foreach ($k in $count.Keys) { for ($i = [int]$new[$k]; $i -lt $count[$k]; $i++) { $removed.Add($k) } }
+    foreach ($k in $new.Keys) { for ($i = [int]$count[$k]; $i -lt $new[$k]; $i++) { $added.Add($k) } }
+    return @{ Removed = $removed.ToArray(); Added = $added.ToArray() }
 }
 
 function Get-TestCount([string]$text) { return [regex]::Matches($text, '\[(Fact|Theory)\b').Count }
@@ -35,16 +68,11 @@ function Get-TestCount([string]$text) { return [regex]::Matches($text, '\[(Fact|
 function Test-WeakenedChecks([string]$before, [string]$after) {
     $result = @{ Suspicious = $false; Removed = @(); Added = @(); Reason = '' }
     if ((Get-TestCount $after) -lt (Get-TestCount $before)) { $result.Reason = 'removes tests (guard-edit.ps1 blocks)'; return $result }
-    $count = @{}
-    foreach ($s in (Get-CheckStatements $before)) { $count[$s] = 1 + [int]$count[$s] }
-    $new = @{}
-    foreach ($s in (Get-CheckStatements $after)) { $new[$s] = 1 + [int]$new[$s] }
-    $removed = New-Object System.Collections.Generic.List[string]
-    $added = New-Object System.Collections.Generic.List[string]
-    foreach ($k in $count.Keys) { for ($i = [int]$new[$k]; $i -lt $count[$k]; $i++) { $removed.Add($k) } }
-    foreach ($k in $new.Keys) { for ($i = [int]$count[$k]; $i -lt $new[$k]; $i++) { $added.Add($k) } }
-    $result.Removed = $removed.ToArray()
-    $result.Added = $added.ToArray()
+    $diff = Compare-CheckLists @(Get-CheckStatements $before) @(Get-CheckStatements $after)
+    $removed = $diff.Removed
+    $added = $diff.Added
+    $result.Removed = $removed
+    $result.Added = $added
     if ($removed.Count -gt 0) { $result.Suspicious = $true; $result.Reason = "$($removed.Count) existing check(s) changed or removed" }
     return $result
 }

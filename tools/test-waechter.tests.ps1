@@ -38,6 +38,8 @@ public class FooTests
     }
 }
 '@
+    # The checkout may have CRLF (core.autocrlf=true); the cases search for LF texts.
+    $base = $base -replace "`r`n", "`n"
     function Mut([string]$old, [string]$new) { return $base.Replace($old, $new) }
 
     # --- part 1: pre-filter ---
@@ -60,6 +62,39 @@ public class FooTests
         $r = Test-WeakenedChecks $base $c.After
         Check ('filter: ' + $c.Name) ($r.Suspicious -eq $c.Suspicious) "(suspicious=$($r.Suspicious), reason=$($r.Reason))"
     }
+    # Line endings: the cases search for LF texts, so the base text must not carry CR (CRLF checkout).
+    Check 'filter: test text has LF only (CRLF checkout does not break the cases)' ($base -notmatch "`r")
+    Check 'filter: Mut changes the text (a removal really removes)' ($base -ne (Mut "Assert.Equal(10, hit.Amount);" ""))
+
+    # Values moved into constants or variables (review finding B3).
+    $constBase = @'
+public class BarTests
+{
+    private const float Tol = 0.01f;
+    private static readonly int Unused = 3;
+
+    [Fact]
+    public void Pushes()
+    {
+        var expected = 5;
+        var hit = Fight();
+        Assert.Equal(expected, hit.Amount);
+        Assert.Equal(1.0f, hit.Push, Tol);
+    }
+}
+'@ -replace "`r`n", "`n"
+    $constCases = @(
+        @{ Name = 'tolerance constant enlarged is suspicious'; After = $constBase.Replace('Tol = 0.01f;', 'Tol = 1f;'); Suspicious = $true },
+        @{ Name = 'expected variable changed is suspicious'; After = $constBase.Replace('expected = 5;', 'expected = 6;'); Suspicious = $true },
+        @{ Name = 'constant not used in a check passes'; After = $constBase.Replace('Unused = 3;', 'Unused = 4;'); Suspicious = $false },
+        @{ Name = 'non-literal variable is not a check'; After = $constBase.Replace('Fight()', 'Fight(2)'); Suspicious = $false },
+        @{ Name = 'new constant used in a new check passes'; After = $constBase.Replace('Assert.Equal(1.0f, hit.Push, Tol);', "Assert.Equal(1.0f, hit.Push, Tol);`n        const int Extra = 2;`n        Assert.Equal(Extra, hit.Amount - 3);"); Suspicious = $false }
+    )
+    foreach ($c in $constCases) {
+        $r = Test-WeakenedChecks $constBase $c.After
+        Check ('filter: ' + $c.Name) ($r.Suspicious -eq $c.Suspicious) "(suspicious=$($r.Suspicious), reason=$($r.Reason))"
+    }
+
     $empty = Test-WeakenedChecks '' $base
     Check 'filter: new file (empty before) passes' (-not $empty.Suspicious)
 
@@ -125,6 +160,79 @@ public class FooTests
     Check 'hook: a comment in the test cannot clear the check' ($r.Code -eq 2)
     $r = Run-Hook (EditInput $testFile 'hit.Push, 0.01f);' 'hit.Push, 0.5f);') $deny
     Check 'hook: a fragment edit of a tolerance (no Assert in old_string) is seen' ($r.Code -eq 2 -and $r.Called)
+
+    # --- part 3: tools/test-aenderungen.ps1 in a throw-away repository (review finding B1) ---
+    $tool = Join-Path $repo 'tools/test-aenderungen.ps1'
+    $demo = Join-Path $work 'demo'
+    New-Item -ItemType Directory -Path (Join-Path $demo '.claude/hooks') | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $demo 'tests/sub') | Out-Null
+    Copy-Item (Join-Path $repo '.claude/hooks/test-waechter.lib.ps1') (Join-Path $demo '.claude/hooks/')
+    function G { & git -C $demo -c user.name=t -c user.email=t@example.com -c core.autocrlf=false @args 2>&1 | Out-Null }
+    function T([string]$name, [string]$text) { [IO.File]::WriteAllText((Join-Path $demo $name), ($text -replace "`r`n", "`n"), $utf8) }
+    function Tool([string]$base) { return ((& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $tool -Base $base -Head HEAD -Repo $demo) -join "`n") }
+    $bTests = @'
+public class BTests
+{
+    private static void Helper(int x) { Assert.True(x > 0); }
+
+    [Fact]
+    public void Calc_works() { Assert.Equal(5, Calc()); }
+}
+'@
+    $dups = @'
+public class DupTests
+{
+    [Fact]
+    public void Twice() { Assert.True(x); Assert.True(x); }
+}
+'@
+    $gone = @'
+public class GoneTests
+{
+    [Fact]
+    public void Old() { Assert.Equal(1, One()); }
+}
+'@
+    $quiet = @'
+public class QuietTests
+{
+    [Fact]
+    public void Quiet() { Assert.Equal(2, Two()); }
+}
+'@
+    & git -C $demo init -q 2>&1 | Out-Null
+    T 'tests/BTests.cs' $bTests; T 'tests/DupTests.cs' $dups; T 'tests/GoneTests.cs' $gone; T 'tests/QuietTests.cs' $quiet
+    G add -A; G commit -q -m base
+    $baseSha = ((& git -C $demo rev-parse HEAD) -join '').Trim()
+
+    $out = Tool $baseSha
+    Check 'tool: no change prints the single "none" line' ($out -match 'Keine geaenderte oder entfernte Pruefung')
+
+    # (1) rename plus changed expected value
+    G mv tests/BTests.cs tests/sub/BTests.cs
+    T 'tests/sub/BTests.cs' ($bTests.Replace('Assert.Equal(5, Calc())', 'Assert.Equal(6, Calc())'))
+    G add -A; G commit -q -m rename
+    $out = Tool $baseSha
+    Check 'tool: renamed file with changed value is listed' ($out -match 'Calc_works' -and $out -match 'Assert\.Equal\(5,Calc\(\)\)' -and $out -match 'Assert\.Equal\(6,Calc\(\)\)' -and $out -notmatch 'Keine geaenderte') $out
+
+    # (2) deleted test file
+    G rm -q tests/GoneTests.cs
+    G commit -q -m delete
+    $out = Tool $baseSha
+    Check 'tool: deleted test file is listed' ($out -match 'GoneTests' -and $out -match 'Assert\.Equal\(1,One\(\)\)') $out
+
+    # (3) one of two equal checks removed
+    T 'tests/DupTests.cs' ($dups.Replace('Assert.True(x); Assert.True(x);', 'Assert.True(x);'))
+    G add -A; G commit -q -m dup
+    $out = Tool $baseSha
+    Check 'tool: one of two equal checks removed is listed' ($out -match 'DupTests' -and $out -match 'Twice') $out
+
+    # (4) check removed in a helper before the first test
+    T 'tests/sub/BTests.cs' ((Get-Content (Join-Path $demo 'tests/sub/BTests.cs') -Raw) -replace ' Assert\.True\(x > 0\);', '')
+    G add -A; G commit -q -m helper
+    $out = Tool $baseSha
+    Check 'tool: check removed in a helper before the first test is listed' ($out -match 'Assert\.True\(x>0\)') $out
+    Check 'tool: untouched file QuietTests is not listed' ($out -notmatch 'QuietTests')
 }
 finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
