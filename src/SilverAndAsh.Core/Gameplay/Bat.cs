@@ -98,6 +98,7 @@ public sealed class Bat : IEnemy
 
         balance ??= Balance.Default;
         _bat = balance.Bat;
+        Knockback = new Knockback(_bat.KnockbackFactor);
         _chill = balance.StatusEffects.GraveChill;
         _gravity = balance.Player.Gravity;
         _experience = balance.Experience.Bat;
@@ -144,7 +145,7 @@ public sealed class Bat : IEnemy
     public Vector3 Position { get; private set; }
 
     /// <summary>A push from a heavy blow (the club) - while it lasts the bat is flung away and does nothing else.</summary>
-    public Knockback Knockback { get; } = new();
+    public Knockback Knockback { get; }
 
     /// <summary>The status effects it carries (issue #504), e.g. Marked.</summary>
     public StatusEffects Status { get; } = new();

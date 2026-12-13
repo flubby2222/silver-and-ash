@@ -69,6 +69,7 @@ public sealed class Ghoul : IEnemy
         _attackCosine = MathF.Cos(_ghoul.AttackHalfAngle * MathF.PI / 180f);
         _variant = isVariant ? balance.Variants.Ghoul : null;
         _body = _variant?.BodyFactor ?? 1f;
+        Knockback = new Knockback(_ghoul.KnockbackFactor * (_variant?.KnockbackFactor ?? 1f));
         _attackReach = _ghoul.AttackReach * (_variant?.ReachFactor ?? 1f);
         _hitReach = _ghoul.HitReach * (_variant?.ReachFactor ?? 1f);
         _steering = new EnemySteering(
@@ -89,7 +90,7 @@ public sealed class Ghoul : IEnemy
     public Vector3 Velocity { get; private set; }
 
     /// <summary>A push from a heavy blow (the club) - while it lasts the ghoul slides away and does nothing else.</summary>
-    public Knockback Knockback { get; } = new();
+    public Knockback Knockback { get; }
 
     /// <summary>The status effects it carries (issue #504), e.g. Marked.</summary>
     public StatusEffects Status { get; } = new();

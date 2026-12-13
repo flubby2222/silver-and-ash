@@ -61,7 +61,7 @@
     "range": 2,
     "angle": 90,
     "coneStartBehind": 0.6,
-    "knockback": 3,                     // m an enemy flies back ...
+    "knockback": 1.5,                   // m a ghoul flies back from a plain swing - short enough for the next swing to reach it (provisional, #1023) ...
     "chargedKnockback": 6,              // ... and when fully charged
     "knockbackTime": 0.25,              // s the push takes
     "pullTo": 0
@@ -179,7 +179,8 @@
     "attackHalfAngle": 60,              // degrees to the side it still hits
     "attackDamage": 30,
     "recoverTime": 0.6,                 // s of rest after a blow
-    "repathTime": 0.5                   // s between path searches
+    "repathTime": 0.5,                  // s between path searches
+    "knockbackFactor": 1                // the push of a blow (club) times this: 1 = as the weapon says, 0 = stands firm (provisional, #1023)
   },
 
   // The crypt warden (#335): slow, nearly proof against blows from the front, one wide blow with a fixed wind-up. Only in the rooms just before Gorm.
@@ -270,7 +271,8 @@
     "screechTime": 0.5,                 // s of screeching before a dive
     "diveSpeed": 10,                    // m/s
     "biteDamage": 20,
-    "repathTime": 0.5                   // s between path searches
+    "repathTime": 0.5,                  // s between path searches
+    "knockbackFactor": 1.5              // small and light: flies half as far again as a ghoul from the same blow (provisional, #1023)
   },
 
   "experience": {
@@ -334,7 +336,8 @@
       "keyChance": 0.25,                // drops a key in 25 % of cases (instead of keys.enemyChance)
       "sizeFactor": 1.3,                // drawn this much bigger ...
       "bodyFactor": 1.3,                // ... and its walking body, shot bodies (torso, head) and eye height are this much bigger (issue #851)
-      "reachFactor": 1.3                // its reach (ghoul.attackReach, ghoul.hitReach) is this much longer (issue #851)
+      "reachFactor": 1.3,               // its reach (ghoul.attackReach, ghoul.hitReach) is this much longer (issue #851)
+      "knockbackFactor": 0.25           // takes a quarter of a ghoul's push: a plain blow puts it off its stride but leaves it in reach of the next swing (provisional, #1023)
     }
   },
 
