@@ -138,6 +138,9 @@ public sealed record TargetHitBy(int TargetId, int PlayerId, Weapon Weapon) : Ga
 {
     /// <summary>True if the target is no creature but something hard - the wooden training dummy (issue #776: the axe sounds different on it).</summary>
     public bool Hard { get; init; }
+
+    /// <summary>How far the melee swing was charged, 0 to 1 (issue #1019: a fully charged hit holds the picture longer); 0 for a shot.</summary>
+    public float Charge { get; init; }
 }
 
 /// <summary>Ghoul <paramref name="GhoulId"/> took <paramref name="Damage"/>; <paramref name="Critical"/> for a headshot.</summary>
