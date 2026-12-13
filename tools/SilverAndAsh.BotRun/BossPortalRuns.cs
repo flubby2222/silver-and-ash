@@ -393,11 +393,17 @@ internal static class DoorSlam
     // The player walks straight along the passage into the boss room.
     private static void RunInPlayer(Play play, PortalSite site, ITarget? enemy, Vector3 at) => play.Face(at + (Inwards(site) * 10f));
 
-    // A charged club blow along the passage, into the boss room (the farthest knock, as in mode "bat").
+    // A knock along the passage, into the boss room, that carries the body as far as a charged club blow (the farthest
+    // knock): the blow is divided by the enemy's knockback factor, so the factor cancels out (issue #1023). The game's
+    // own charged blow carries the stronger ghoul only 1.5 m (factor 0.25), too short for the run-up, and the run would
+    // then never be a run with a swing: this check is about what the door does to a body in the doorway at the slam,
+    // not about how far a club throws it, so the body gets the momentum it had before the factor. How far the game
+    // really throws each enemy is mode "bat" (Knockback.Blow) and the tests of KnockbackWeightTests.
     private static void KnockIn(Play play, PortalSite site, ITarget? enemy, Vector3 at)
     {
         var club = play.World.Balance.Club;
-        KnockbackOf(enemy).Start(Inwards(site), club.ChargedKnockback, club.KnockbackTime);
+        var knockback = KnockbackOf(enemy);
+        knockback.Blow(Inwards(site), knockback.Factor > 0f ? club.ChargedKnockback / knockback.Factor : club.ChargedKnockback, club.KnockbackTime);
     }
 
     // Whether the knock still carries a knocked body (issue #676).
@@ -569,7 +575,7 @@ internal static class PortalBat
                 {
                     var angle = MathF.Tau * i / 8;
                     Play.PlaceEnemyAt(bat, at);
-                    bat.Knockback.Start(new Vector3(MathF.Cos(angle), 0f, MathF.Sin(angle)), club.ChargedKnockback, club.KnockbackTime);
+                    bat.Knockback.Blow(new Vector3(MathF.Cos(angle), 0f, MathF.Sin(angle)), club.ChargedKnockback, club.KnockbackTime);
                     play.TicksUntil(60, PlayerInput.None, () => !bat.Knockback.IsActive);
                     play.Tick(PlayerInput.None);
                     report.Count("knocks");

@@ -11,6 +11,26 @@ public sealed class Knockback
     private Vector3 _velocity;
     private int _ticksLeft;
 
+    /// <summary>
+    /// A body that takes a blow's push times <paramref name="factor"/> (issue #1023: a small enemy flies further, a big
+    /// one is only put off its stride): 1 = the push of the attack as it is, 0 = it stands firm.
+    /// </summary>
+    public Knockback(float factor = 1f)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(factor);
+        Factor = factor;
+    }
+
+    /// <summary>How much of a blow's push this body takes (see the constructor).</summary>
+    public float Factor { get; }
+
+    /// <summary>
+    /// A blow pushes the body: <paramref name="push"/> metres of the attack (<see cref="MeleeBalance.KnockbackAt"/>)
+    /// times <see cref="Factor"/>, along the flat <paramref name="direction"/>, over <paramref name="seconds"/>. A pull
+    /// (the whip) goes to a set place and so uses <see cref="Start"/> as it is.
+    /// </summary>
+    public void Blow(Vector3 direction, float push, float seconds) => Start(direction, push * Factor, seconds);
+
     /// <summary>True while the push lasts.</summary>
     public bool IsActive => _ticksLeft > 0;
 

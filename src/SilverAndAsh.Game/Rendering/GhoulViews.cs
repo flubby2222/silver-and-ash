@@ -15,11 +15,11 @@ internal interface IGhoulView
     /// <summary>Reacts to something that happened in the simulation (hit, died).</summary>
     void OnEvent(GameEvent gameEvent);
 
-    /// <summary>Advances the animations by the real time of the last frame.</summary>
-    void Update(float frameSeconds);
+    /// <summary>Advances the animations by the real time of the last frame (<see cref="HitStop.SecondsFor"/>); the ghouls <paramref name="hold"/> holds (issue #1019) get none of it.</summary>
+    void Update(HitStop hold);
 
-    /// <summary>Draws one ghoul (nothing once its body is gone). Call between BeginMode3D and EndMode3D.</summary>
-    void Draw(Ghoul ghoul);
+    /// <summary>Draws one ghoul at <paramref name="shownPosition"/> (nothing once its body is gone). Call between BeginMode3D and EndMode3D.</summary>
+    void Draw(Ghoul ghoul, Vector3 shownPosition);
 }
 
 /// <summary>
@@ -42,7 +42,6 @@ internal sealed class GhoulAnimations
     public static readonly Color CriticalFlashColor = new(230, 40, 50, 255);
 
     private readonly Dictionary<int, GhoulAnimation> _states = [];
-    private float _frameSeconds;
 
     public void OnEvent(GameEvent gameEvent)
     {
@@ -63,18 +62,20 @@ internal sealed class GhoulAnimations
         }
     }
 
-    public void Update(float frameSeconds)
+    public void Update(HitStop hold)
     {
-        _frameSeconds = frameSeconds;
-        foreach (var state in _states.Values)
+        foreach (var (id, state) in _states)
         {
-            state.Lunge = MathF.Max(0f, state.Lunge - frameSeconds / LungeSeconds);
+            // A ghoul held by a hit (issue #1019) goes on with no time: its pose stands still.
+            var seconds = hold.SecondsFor(id);
+            state.Seconds = seconds;
+            state.Lunge = MathF.Max(0f, state.Lunge - seconds / LungeSeconds);
             var flashSeconds = state.FlashIsCritical ? CriticalFlashSeconds : FlashSeconds;
-            state.Flash = MathF.Max(0f, state.Flash - frameSeconds / flashSeconds);
-            state.Flinch = MathF.Max(0f, state.Flinch - frameSeconds / FlinchSeconds);
+            state.Flash = MathF.Max(0f, state.Flash - seconds / flashSeconds);
+            state.Flinch = MathF.Max(0f, state.Flinch - seconds / FlinchSeconds);
             if (state.IsDead)
             {
-                state.Collapse = MathF.Min(1f, state.Collapse + frameSeconds / CollapseSeconds);
+                state.Collapse = MathF.Min(1f, state.Collapse + seconds / CollapseSeconds);
             }
         }
     }
@@ -87,7 +88,7 @@ internal sealed class GhoulAnimations
     {
         var state = StateOf(ghoul.Id);
         var speed = new Vector2(ghoul.Velocity.X, ghoul.Velocity.Z).Length();
-        state.CrawlPhase += speed * _frameSeconds * CrawlCyclesPerMetre * 2f * MathF.PI;
+        state.CrawlPhase += speed * state.Seconds * CrawlCyclesPerMetre * 2f * MathF.PI;
         state.Crawl = MathF.Min(1f, speed / ghoul.Speed);
         return state;
     }
@@ -107,6 +108,9 @@ internal sealed class GhoulAnimations
 /// <summary>The animation state of one ghoul (see <see cref="GhoulAnimations"/>).</summary>
 internal sealed class GhoulAnimation
 {
+    /// <summary>The seconds of the last frame that count for this ghoul (0 while a hit holds it, issue #1019).</summary>
+    public float Seconds { get; set; }
+
     /// <summary>1 right after a hit, falling to 0.</summary>
     public float Flash { get; set; }
 
@@ -185,9 +189,9 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
 
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
-    public void Update(float frameSeconds) => _animations.Update(frameSeconds);
+    public void Update(HitStop hold) => _animations.Update(hold);
 
-    public void Draw(Ghoul ghoul)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         if (ghoul.IsGone)
@@ -220,7 +224,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -0.06f * flinch) *
             Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
-            Matrix4x4.CreateTranslation(ghoul.ShownPosition);
+            Matrix4x4.CreateTranslation(shownPosition);
 
         model.Rig.Pose(_turns, figure, _frames);
 
@@ -230,7 +234,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             : StatusView.Tint(StatusLooks.TintOf(ghoul));
         // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
         StatusOutlineView.Draw(
-            shader, StatusLooks.OutlineOf(ghoul), ghoul.ShownPosition + new Vector3(0f, ghoul.Body.Height / 2f, 0f), _frames, _shifted, shifted => model.Draw(shifted));
+            shader, StatusLooks.OutlineOf(ghoul), shownPosition + new Vector3(0f, ghoul.Body.Height / 2f, 0f), _frames, _shifted, shifted => model.Draw(shifted));
         if (amount > 0f)
         {
             shader.SetFlash(colour, amount);
@@ -315,9 +319,9 @@ internal sealed class PlaceholderGhoulView : IGhoulView
 
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
-    public void Update(float frameSeconds) => _animations.Update(frameSeconds);
+    public void Update(HitStop hold) => _animations.Update(hold);
 
-    public void Draw(Ghoul ghoul)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         if (ghoul.IsGone)
@@ -345,7 +349,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
             Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -0.06f * flinch) *
             Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(ghoul.ShownPosition);
+            Matrix4x4.CreateTranslation(shownPosition);
 
         Color Shown(Color color) => state.Flash > 0f ? Blend(color, state.FlashColor, state.Flash) : color;
 
