@@ -142,7 +142,7 @@ public static class WeaponPose
             [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, SleeveFollowsBend = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres, RestGripRollDegrees = AxeRestGripRollDegrees, RestGripPitchDegrees = AxeRestGripPitchDegrees },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
-                BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, StrikeWeapon = "whip_strike.glb",
+                BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, ImpactShare = HoldEnd, StrikeWeapon = "whip_strike.glb",
             },
         }.ToImmutableDictionary();
 
@@ -647,6 +647,13 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
     /// fixed <see cref="WeaponPose.FixedSwingSeconds"/>. The axe's 0.7 makes the heavy weapon swing slower (issue #776).
     /// </summary>
     public float? SwingShareOfCooldown { get; init; }
+
+    /// <summary>
+    /// Which share of the swing is gone when the weapon meets its target (the hit-stop of issue #1019 begins then); null:
+    /// <see cref="WeaponPose.StrikeEnd"/>, where the swing curve reaches the target. The whip's lash only lies straight
+    /// at <see cref="WeaponPose.HoldEnd"/> (<see cref="WhipPose.LashTurns"/>).
+    /// </summary>
+    public float? ImpactShare { get; init; }
 
     /// <summary>
     /// A second file of the weapon with the same <see cref="Parts"/>, drawn while it strikes (<see cref="WhipPose"/>: the
