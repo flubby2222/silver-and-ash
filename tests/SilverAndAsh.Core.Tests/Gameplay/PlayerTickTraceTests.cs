@@ -51,12 +51,16 @@ public class PlayerTickTraceTests
     // All three changed on purpose in #1025: a dodge or dash breaks off the recovery of a swing and a reload
     // (ActionPriority). With the four entries for dodge and dash against MeleeRecovery and Reload set to false the traces
     // give the checksums from before, byte for byte.
+    // Both parcours traces changed on purpose in #1146: the wait after a shot only runs in the hand, and a weapon put away
+    // before the last fifth of its wait starts the wait again when drawn (the bots switch weapons). Only with both undone
+    // (every carried weapon ticks as before AND PutAway has no effect) the traces give the checksums from before, byte for
+    // byte; either half alone changes them. The Gorm duel stays as it was.
     // Two parcours seeds: together their bots reach almost every line of the tick (one alone misses a few).
     private const string GormDuelChecksum = "CB10AB140E69229310C9B4CAFFB352402FA98D96631F3EAE9257536A3947B65A";
 
     [Theory]
-    [InlineData(1, "4C207568F2D681C474BC2D6B5F639CB21D83FC103CD0CAF7C6148ABE9134C727")]
-    [InlineData(4, "0A89496384FE288CBFD7D5787E5F675729AA3FE75D957E92087F272C1C0C9309")]
+    [InlineData(1, "CE52CCABFDDF21C83A80C2653D096FE8E29E483CD59CB9AE70A66DE780B0AC00")]
+    [InlineData(4, "D0327D2AD308054E9753A8949BBAB768C9F21755CEDFA98D3B9A643DFDE35176")]
     public void A_bot_run_through_a_parcours_gives_the_same_trace_as_before(int seed, string checksum)
     {
         var trace = ParcoursTrace(seed, ticks: 6000);
