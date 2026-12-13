@@ -139,8 +139,10 @@ public class KnockbackWeightTests
     // ---- The next swing of a row -----------------------------------------------------------------------------------
 
     /// <summary>
-    /// Plays a row as the testers did: a plain swing at an enemy one cell away, then the next swing in the first tick the
-    /// weapon is ready again. Returns the flat distance (centre to centre) at that second swing, whether it hit, and the
+    /// Plays a row as the testers did: a plain swing (one tick held) at an enemy one cell away that is still approaching
+    /// (not yet winding up), then the next swing in the first tick the weapon is ready again. The rule of the row holds only
+    /// for such an approaching enemy (decision of 2026-12-13, issue #1023): an enemy that already winds up stays standing
+    /// after the push and a swing held for longer lets it start the wind-up, both beyond the club's reach. Returns the flat distance (centre to centre) at that second swing, whether it hit, and the
     /// reach of the weapon.
     /// </summary>
     private static (float Distance, bool Hit) SecondSwing(char enemy, WeaponKind weapon)
@@ -179,22 +181,24 @@ public class KnockbackWeightTests
 
     [Theory]
     [MemberData(nameof(HeavyEnemiesAndWeapons))]
-    public void After_a_plain_swing_a_heavy_enemy_stands_in_reach_of_the_next_one(WeaponKind weapon, char enemy)
+    public void After_a_plain_swing_an_approaching_heavy_enemy_stands_in_reach_of_the_next_one(WeaponKind weapon, char enemy)
     {
+        // Only for an approaching enemy and a swing followed at once (first ready tick): see SecondSwing.
         var (distance, hit) = SecondSwing(enemy, weapon);
 
-        Assert.True(hit, $"The second swing of the {weapon} missed the {enemy}, {distance} m away (centre to centre).");
+        Assert.True(hit, $"The second swing of the {weapon} missed the approaching {enemy}, {distance} m away (centre to centre).");
     }
 
     [Fact]
     public void A_light_enemy_flies_far_on_purpose_and_is_out_of_reach_of_the_next_swing()
     {
         // The rule, not an oversight: the bat is small and light (factor above 1), so a plain club swing throws it past the
-        // reach of the next one. The criterion "in reach of the next swing" holds for ghouls and variants only.
+        // reach of the next one. The criterion "in reach of the next swing" holds for approaching ghouls and variants only.
         var ghoul = SecondSwing('G', WeaponKind.Club);
         var bat = SecondSwing('B', WeaponKind.Club);
 
-        Assert.True(Balance.Default.Bat.KnockbackFactor > 1f);
+        // The cause, measured on the real flight and not on the constant: the same plain swing throws the bat further.
+        Assert.True(PushedBy('B', 1).Pushed > PushedBy('G', 1).Pushed + 0.5f, "A plain swing does not throw the bat further than the ghoul.");
         Assert.True(bat.Distance > ghoul.Distance + 1f, $"The bat ({bat.Distance} m) did not fly further than the ghoul ({ghoul.Distance} m).");
         Assert.True(bat.Distance > Club.Range + BodySizes.Bat.Radius, $"The bat stands {bat.Distance} m away, within the club's {Club.Range} m.");
         Assert.False(bat.Hit);

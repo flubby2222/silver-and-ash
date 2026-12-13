@@ -350,7 +350,7 @@ public class BossPortalStoneTests
         var bat = Assert.Single(world.Bats);
         bat.PlaceAt(from);
         var club = Balance.Default.Club;
-        bat.Knockback.Start(direction, club.ChargedKnockback, club.KnockbackTime);
+        bat.Knockback.Blow(direction, club.ChargedKnockback, club.KnockbackTime);
         for (var tick = 0; tick < 60 && bat.Knockback.IsActive; tick++)
         {
             world.Tick(PlayerInput.None);
