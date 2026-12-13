@@ -1094,6 +1094,13 @@ public sealed record PlayerBalance
     /// </summary>
     public float AttackBufferWindow { get; init; } = 0.2f;
 
+    /// <summary>
+    /// Ranged weapons (issue #1146): the wait after a shot only runs while the weapon is in the hand. Put away with
+    /// no more than this share of the wait left (0.2 = the last fifth), the weapon is ready when drawn again; put away
+    /// earlier, the wait starts again from the full length. 0 = no buffer.
+    /// </summary>
+    public float RangedPutAwayBuffer { get; init; } = 0.2f;
+
     /// <summary>Ducking and standing up take this long, in seconds (smooth, no jerk).</summary>
     public float CrouchTransitionTime { get; init; } = 0.1f;
 }

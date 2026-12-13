@@ -525,6 +525,12 @@ public sealed partial class Player
     public RangedWeapon Ranged => _rangedSlots[SelectedSlot]!;
 
     /// <summary>
+    /// How far the wait of the ranged weapon in the hand has to go (issue #1146, for the shot animation): 1 = just
+    /// shot or just drawn with the wait starting again, 0 = ready.
+    /// </summary>
+    public float RangedWaitRemaining => Ranged.Cooldown.RemainingFraction;
+
+    /// <summary>
     /// The hint under the crosshair (issue #259): <see cref="AmmoHint.Reload"/> while the ranged weapon in the hand is
     /// empty and not being reloaded. The melee weapon needs no ammunition and never brings a hint.
     /// </summary>
@@ -688,9 +694,10 @@ public sealed partial class Player
             // Ran out by itself (death sets it to 0 in TakeDamage, without this event) - issue #291.
             _events.Add(new ConsecrationEnded(Id));
         }
+        // The wait after a shot only runs in the hand (issue #1146); the reload of a weapon put away is already broken off.
+        Ranged.Cooldown.Tick();
         foreach (var weapon in _rangedSlots.OfType<RangedWeapon>())
         {
-            weapon.Cooldown.Tick();
             if (weapon.Magazine.Tick())
             {
                 _events.Add(new ReloadFinished(Id, weapon.Kind) { Place = Position });
@@ -1140,6 +1147,12 @@ public sealed partial class Player
         }
     }
 
+    /// <summary>
+    /// A ranged weapon leaves the hand (issue #1146): its wait stops, and is settled for the next draw by
+    /// <see cref="Cooldown.PutAway"/> with the buffer from <see cref="PlayerBalance.RangedPutAwayBuffer"/>.
+    /// </summary>
+    private void PutAway(RangedWeapon weapon) => weapon.Cooldown.PutAway(_player.RangedPutAwayBuffer);
+
     /// <summary>Breaks off the reload of <paramref name="weapon"/> that is put away or dropped, and tells it (issue #800).</summary>
     private void CancelReload(RangedWeapon weapon)
     {
@@ -1177,6 +1190,7 @@ public sealed partial class Player
         }
 
         BreakOffFor(StartingAction.WeaponSwitch, 0);
+        PutAway(Ranged);
         SelectedSlot = target;
         _events.Add(new WeaponSwitched(Id, target, Ranged.Kind));
     }
