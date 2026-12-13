@@ -75,7 +75,9 @@ function ConvertFrom-ZeilenBereiche([string]$Text) {
 
 # Line ranges to Stryker text spans. Stryker counts characters (Roslyn text spans), not
 # lines: line range a-b becomes {start..end} with start = first character of line a and
-# end = last character of line b (without its line break). Ranges are merged when they touch.
+# end = EXCLUSIVE end: the index just behind the last character of line b, i.e. the index of
+# its line break (the break itself is not part of the span). A mutant only counts when it lies
+# completely inside a span. Ranges are merged when they touch.
 function ConvertTo-StrykerSpannen([string]$Inhalt, [object[]]$Bereiche) {
     $starts = New-Object System.Collections.Generic.List[int]
     $starts.Add(0)
@@ -111,7 +113,8 @@ function Get-GeaenderteBereiche([string[]]$DiffZeilen) {
     $result = [ordered]@{}
     $file = $null
     foreach ($l in $DiffZeilen) {
-        if ($l -match '^\+\+\+ b/(.+)$') { $file = $Matches[1]; continue }
+        # git appends a TAB to the name when it contains a space.
+        if ($l -match '^\+\+\+ b/(.+)$') { $file = $Matches[1].TrimEnd("`t"); continue }
         if ($l -match '^\+\+\+ ') { $file = $null; continue }
         if ($file -and $l -match '^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@') {
             $start = [int]$Matches[1]

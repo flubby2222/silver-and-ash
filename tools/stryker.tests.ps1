@@ -64,11 +64,20 @@ Check 'span: two separate lines give two spans' ($s.Count -eq 2 -and $s[1][0] -e
 $s = ConvertTo-StrykerSpannen $text @(@(1, 2), @(3, 3))
 Check 'span: touching ranges are merged' ($s.Count -eq 1 -and $s[0][0] -eq 0 -and $s[0][1] -eq 13)
 $s = ConvertTo-StrykerSpannen $text @(, @(4, 99))
-Check 'span: end beyond file is cut at the last line' ($s[0][0] -eq 15 -and $s[0][1] -le $text.Length)
+Check 'span: end beyond file is cut exactly before the last line break' ($s[0][0] -eq 15 -and $s[0][1] -eq 19)
 $s = ConvertTo-StrykerSpannen $text @(, @(50, 60))
 Check 'span: range behind the file gives no span' ($s.Count -eq 0)
 $s = ConvertTo-StrykerSpannen "x`ny" @(, @(1, 2))
 Check 'span: LF only, no trailing break' ($s[0][0] -eq 0 -and $s[0][1] -eq 3)
+$mixed = "a`nb`r`nc"   # LF only after line 1, CRLF after line 2: a 0, LF 1, b 2, CR 3, LF 4, c 5
+$s = ConvertTo-StrykerSpannen $mixed @(, @(1, 1))
+Check 'span: LF line ends before the LF' ($s[0][0] -eq 0 -and $s[0][1] -eq 1)
+$s = ConvertTo-StrykerSpannen $mixed @(, @(2, 2))
+Check 'span: CRLF line ends before the CR (CR is stripped)' ($s[0][0] -eq 2 -and $s[0][1] -eq 3)
+$s = ConvertTo-StrykerSpannen $text @(@(1, 4), @(2, 3))
+Check 'span: a range inside another keeps the outer end' ($s.Count -eq 1 -and $s[0][0] -eq 0 -and $s[0][1] -eq 19)
+$s = ConvertTo-StrykerSpannen $text @(@(4, 4), @(1, 1))
+Check 'span: unsorted ranges are sorted' ($s.Count -eq 2 -and $s[0][0] -eq 0 -and $s[1][0] -eq 15)
 Check 'pattern: file plus spans' ((New-StrykerZeilenMuster 'Player.cs' $text @(@(1, 1), @(4, 4))) -eq '**/Player.cs{0..3}{15..19}')
 Check 'pattern: range behind the file throws' (Throws { New-StrykerZeilenMuster 'Player.cs' $text @(, @(50, 60)) })
 
@@ -95,6 +104,8 @@ $p = $c['src/SilverAndAsh.Core/Gameplay/Player.cs']
 Check 'diff: counted range and single line' ($p.Count -eq 2 -and $p[0][0] -eq 10 -and $p[0][1] -eq 12 -and $p[1][0] -eq 41 -and $p[1][1] -eq 41)
 Check 'diff: pure deletion is skipped' (-not $c.Contains('src/SilverAndAsh.Core/Gone.cs') -and $p.Count -eq 2)
 Check 'diff: new file is whole' ($c['src/SilverAndAsh.Core/New.cs'][0][0] -eq 1 -and $c['src/SilverAndAsh.Core/New.cs'][0][1] -eq 7)
+$tabName = Get-GeaenderteBereiche @("+++ b/src/SilverAndAsh.Core/Mit Leer.cs`t", '@@ -1 +1 @@')
+Check 'diff: the TAB git appends to names with spaces is cut off' ($tabName.Contains('src/SilverAndAsh.Core/Mit Leer.cs'))
 Check 'diff: empty diff gives nothing' ((Get-GeaenderteBereiche @()).Count -eq 0)
 
 # --- The script itself with -Trocken (prints the Stryker arguments, starts nothing).
@@ -128,6 +139,88 @@ try {
     Check 'report: counts and score of the row' ($lines[1] -match '^Gameplay/Player\.cs \| 2 \| 1 \| 1 \| 1 \| 1 \| 60[,.]0 %$')
 }
 finally { Remove-Item -LiteralPath $fake -Force }
+
+# --- The script against a throwaway repository: -Geaendert with uncommitted changes, and the
+# --- table after a failed run. A fake "dotnet" stands in for Stryker.
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('stryker-repo-' + [guid]::NewGuid().ToString('N'))
+$utf8 = New-Object Text.UTF8Encoding($false)
+function Write-Lf([string]$path, [string]$content) { [IO.File]::WriteAllText($path, $content, $utf8) }
+function Invoke-Git([string[]]$gitArgs) { & git -C $tmp -c user.name=t -c user.email=t@example.invalid -c core.autocrlf=false @gitArgs 2>&1 | Out-Null }
+function Invoke-TmpScript([string[]]$extra) {
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'tools/stryker.ps1') @extra 2>&1 | Out-String
+    return @{ Code = $LASTEXITCODE; Text = $o }
+}
+$oldPath = $env:PATH
+try {
+    foreach ($d in 'tools', 'src/SilverAndAsh.Core/Gameplay', 'tests/SilverAndAsh.Core.Tests', 'fake') {
+        New-Item -ItemType Directory -Path (Join-Path $tmp $d) -Force | Out-Null
+    }
+    Copy-Item (Join-Path $PSScriptRoot 'stryker.ps1') (Join-Path $tmp 'tools/stryker.ps1')
+    Copy-Item (Join-Path $PSScriptRoot 'stryker.lib.ps1') (Join-Path $tmp 'tools/stryker.lib.ps1')
+    Write-Lf (Join-Path $tmp 'tests/SilverAndAsh.Core.Tests/keep.txt') 'x'
+    Write-Lf (Join-Path $tmp '.gitignore') "fake/`nStrykerOutput/`n"
+    $thing = Join-Path $tmp 'src/SilverAndAsh.Core/Gameplay/Thing.cs'
+    $lines = 1..10 | ForEach-Object { "line$_;" }
+    Write-Lf $thing (($lines -join "`n") + "`n")
+    Invoke-Git @('init')
+    Invoke-Git @('add', '-A')
+    Invoke-Git @('commit', '-m', 'base')
+    Invoke-Git @('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    $lines[9] = 'line10 changed;'
+    Write-Lf $thing (($lines -join "`n") + "`n")
+    Invoke-Git @('commit', '-am', 'change last line')
+
+    $t = Invoke-TmpScript @('-Geaendert', '-Trocken')
+    Check 'tmp repo: -Geaendert on a clean tree builds a span pattern' ($t.Code -eq 0 -and $t.Text -match '-m \*\*/Gameplay/Thing\.cs\{\d+\.\.\d+\}')
+
+    Write-Lf $thing ("extra;`n" + (($lines -join "`n") + "`n"))
+    $t = Invoke-TmpScript @('-Geaendert', '-Trocken')
+    Check 'tmp repo: uncommitted lines inserted in Core abort -Geaendert' ($t.Code -ne 0 -and $t.Text -match 'ungespeicherte' -and $t.Text -notmatch 'dotnet stryker')
+
+    Write-Lf $thing "line1;`n"
+    $t = Invoke-TmpScript @('-Geaendert', '-Trocken')
+    Check 'tmp repo: uncommitted truncated file aborts, never a run without -m' ($t.Code -ne 0 -and $t.Text -notmatch 'dotnet stryker')
+    $t = Invoke-TmpScript @('-Geaendert')
+    Check 'tmp repo: same without -Trocken starts nothing' ($t.Code -ne 0 -and $t.Text -notmatch 'Dauer:')
+    Write-Lf $thing (($lines -join "`n") + "`n")
+
+    # Fake dotnet: "tool restore" works; the Stryker call behaves as FAKE_MODE says.
+    $fake = Join-Path $tmp 'fake'
+    [IO.File]::WriteAllText((Join-Path $fake 'dotnet.cmd'), "@echo off`r`nif /i `"%1`"==`"tool`" exit /b 0`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0fake-stryker.ps1`"`r`nexit /b %errorlevel%`r`n")
+    Write-Lf (Join-Path $fake 'fake-stryker.ps1') @'
+if ($env:FAKE_MODE -eq 'fail') { Write-Host 'fake stryker: no tests match'; exit 1 }
+if ($env:FAKE_MODE -eq 'ok') {
+    $m = [pscustomobject]@{ status = 'Killed' }
+    $rep = [pscustomobject]@{ files = [pscustomobject]@{ 'D:\x\src\SilverAndAsh.Core\Fresh.cs' = [pscustomobject]@{ mutants = @($m) } } }
+    $rep | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $env:FAKE_OUT 'reports/mutation-report.json') -Encoding UTF8
+}
+exit 0
+'@
+    $out = Join-Path $tmp 'StrykerOutput'
+    New-Item -ItemType Directory -Path (Join-Path $out 'reports') -Force | Out-Null
+    $env:FAKE_OUT = $out
+    $env:PATH = "$fake;$oldPath"
+    $stale = Join-Path $out 'reports/mutation-report.json'
+    $staleJson = '{"files":{"D:\\x\\src\\SilverAndAsh.Core\\Stale.cs":{"mutants":[{"status":"Killed"}]}}}'
+
+    Write-Lf $stale $staleJson; $env:FAKE_MODE = 'fail'
+    $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
+    Check 'tmp repo: failed run prints no table from the previous run' ($t.Text -notmatch 'Stale\.cs')
+    Check 'tmp repo: failed run ends with an error and a non-zero exit' ($t.Code -ne 0 -and $t.Text -match 'FEHLER')
+
+    Write-Lf $stale $staleJson; $env:FAKE_MODE = 'nobericht'
+    $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
+    Check 'tmp repo: exit 0 without a new report prints no old table and fails' ($t.Code -ne 0 -and $t.Text -notmatch 'Stale\.cs' -and $t.Text -match 'FEHLER')
+
+    Write-Lf $stale $staleJson; $env:FAKE_MODE = 'ok'
+    $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
+    Check 'tmp repo: good run prints the table of this run only' ($t.Code -eq 0 -and $t.Text -match 'Fresh\.cs' -and $t.Text -notmatch 'Stale\.cs')
+}
+finally {
+    $env:PATH = $oldPath
+    Remove-Item Env:FAKE_MODE, Env:FAKE_OUT -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
 
 if ($script:failed -gt 0) { "$($script:failed) Pruefung(en) fehlgeschlagen."; exit 1 }
 'Alle Pruefungen bestanden.'

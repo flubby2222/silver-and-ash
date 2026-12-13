@@ -65,9 +65,15 @@ foreach ($z in $zeilenArgs) {
     $patterns += New-StrykerZeilenMuster $zDatei ([IO.File]::ReadAllText($file)) $ranges
 }
 
-# -Geaendert: die Zeilen, die dieser Branch gegenueber origin/main geaendert hat.
+# -Geaendert: die Zeilen, die dieser Branch gegenueber origin/main geaendert hat. Die Zeilennummern
+# kommen aus dem committeten Stand und werden ueber die Datei auf der Platte in Zeichen umgerechnet;
+# das stimmt nur, wenn beide gleich sind. Deshalb bricht das Skript bei ungespeicherten Aenderungen
+# in Core ab (statt Spannen still auf anderen Code zu legen).
 if ($Geaendert) {
-    $diff = & git -C $repo diff -U0 --no-color 'origin/main...HEAD' -- 'src/SilverAndAsh.Core/*.cs'
+    $dirty = @(& git -C $repo status --porcelain --untracked-files=no -- 'src/SilverAndAsh.Core')
+    if ($LASTEXITCODE -ne 0) { throw "git status ist fehlgeschlagen (Exit-Code $LASTEXITCODE)." }
+    if ($dirty.Count -gt 0) { throw ('-Geaendert: In Core gibt es ungespeicherte Aenderungen (zuerst committen oder zuruecksetzen):' + [Environment]::NewLine + ($dirty -join [Environment]::NewLine)) }
+    $diff = & git -C $repo -c core.quotePath=false diff -U0 --no-color --no-ext-diff 'origin/main...HEAD' -- 'src/SilverAndAsh.Core/*.cs'
     if ($LASTEXITCODE -ne 0) { throw "git diff gegen origin/main ist fehlgeschlagen (Exit-Code $LASTEXITCODE); fehlt origin/main (git fetch origin)?" }
     $changed = Get-GeaenderteBereiche @($diff)
     if ($changed.Count -eq 0) { throw '-Geaendert: Gegenueber origin/main hat sich keine Core-Datei geaendert.' }
@@ -78,6 +84,11 @@ if ($Geaendert) {
         if ($spans.Count -eq 0) { continue }
         $patterns += ('**/' + $rel.Substring('src/SilverAndAsh.Core/'.Length) + (($spans | ForEach-Object { '{' + $_[0] + '..' + $_[1] + '}' }) -join ''))
     }
+}
+
+# Wer Zeilen oder Aenderungen verlangt, bekommt nie einen Lauf ohne -m (das waere ganz Core, Stunden).
+if (($Zeilen.Count -gt 0 -or $Geaendert) -and $patterns.Count -eq 0) {
+    throw 'Aus -Zeilen/-Geaendert ist kein Muster entstanden; ein Lauf ohne -m wuerde ganz Core mutieren. Abbruch.'
 }
 
 $config = Join-Path $repo 'tools/stryker/stryker-config.json'
@@ -101,16 +112,27 @@ try {
 
     # Stryker laeuft im Testprojekt und findet Core ueber dessen Projektreferenz.
     Set-Location (Join-Path $repo 'tests/SilverAndAsh.Core.Tests')
+    # Den Bericht des vorigen Laufs wegraeumen: Was danach da liegt, stammt von diesem Lauf.
+    $json = Join-Path $out 'reports/mutation-report.json'
+    if (Test-Path -LiteralPath $json) { Remove-Item -LiteralPath $json -Force }
     $sw = [Diagnostics.Stopwatch]::StartNew()
     & dotnet @strykerArgs
     $code = $LASTEXITCODE
     $sw.Stop()
     Write-Host ('Dauer: {0:N1} Minuten' -f $sw.Elapsed.TotalMinutes)
-    Write-Host 'Bericht: StrykerOutput/reports/mutation-report.html (und .json)'
-    # Zahlen je Datei dieses Laufs. Die Zeile "mutants got status CompileError" im Protokoll
-    # zaehlt ganz Core, nicht die Datei (Issue #1140).
-    $json = Join-Path $out 'reports/mutation-report.json'
-    if (Test-Path -LiteralPath $json) { Format-StrykerBericht $json | ForEach-Object { Write-Host $_ } }
+    if ($code -ne 0) {
+        Write-Host "FEHLER: Stryker ist mit Exit-Code $code beendet; es gibt keine Tabelle (Meldung siehe oben)."
+    }
+    elseif (-not (Test-Path -LiteralPath $json)) {
+        Write-Host 'FEHLER: Stryker hat keinen Bericht geschrieben; es gibt keine Tabelle.'
+        $code = 1
+    }
+    else {
+        Write-Host 'Bericht: StrykerOutput/reports/mutation-report.html (und .json)'
+        # Zahlen je Datei dieses Laufs. Die Zeile "mutants got status CompileError" im Protokoll
+        # zaehlt ganz Core, nicht die Datei (Issue #1140).
+        Format-StrykerBericht $json | ForEach-Object { Write-Host $_ }
+    }
 }
 finally {
     Pop-Location
