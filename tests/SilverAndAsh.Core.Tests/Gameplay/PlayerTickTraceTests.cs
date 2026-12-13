@@ -52,8 +52,9 @@ public class PlayerTickTraceTests
     // (ActionPriority). With the four entries for dodge and dash against MeleeRecovery and Reload set to false the traces
     // give the checksums from before, byte for byte.
     // Both parcours traces changed on purpose in #1146: the wait after a shot only runs in the hand, and a weapon put away
-    // before the last fifth of its wait starts the wait again when drawn (the bots switch weapons). With the old tick of
-    // every carried weapon the traces give the checksums from before, byte for byte; the Gorm duel stays as it was.
+    // before the last fifth of its wait starts the wait again when drawn (the bots switch weapons). Only with both undone
+    // (every carried weapon ticks as before AND PutAway has no effect) the traces give the checksums from before, byte for
+    // byte; either half alone changes them. The Gorm duel stays as it was.
     // Two parcours seeds: together their bots reach almost every line of the tick (one alone misses a few).
     private const string GormDuelChecksum = "CB10AB140E69229310C9B4CAFFB352402FA98D96631F3EAE9257536A3947B65A";
 

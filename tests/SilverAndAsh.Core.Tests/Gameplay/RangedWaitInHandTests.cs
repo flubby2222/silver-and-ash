@@ -222,6 +222,24 @@ public class RangedWaitInHandTests
         Assert.Equal(1f, one.RangedSlots[0]!.Cooldown.RemainingFraction);
     }
 
+    [Fact]
+    public void The_wait_reported_is_the_one_of_the_weapon_in_the_hand_not_of_a_place()
+    {
+        var player = NewPlayer();   // pistol in place 0, rifle in place 1
+        Select(player, 1);
+        Assert.Equal(0f, player.RangedWaitRemaining);
+
+        Shoot(player);   // the rifle, in place 1
+
+        Assert.Equal(WeaponKind.Rifle, player.Ranged.Kind);
+        Assert.True(player.RangedWaitRemaining > 0f);
+        Assert.True(player.RangedSlots[0]!.Cooldown.IsReady);
+        Tick(player, PlayerInput.None, 10);
+        Assert.Equal(player.RangedSlots[1]!.Cooldown.RemainingFraction, player.RangedWaitRemaining);
+        Select(player, 0);
+        Assert.Equal(0f, player.RangedWaitRemaining);   // the pistol was never shot
+    }
+
     private static Player FullHandsAfterAShot()
     {
         var player = NewPlayer();

@@ -128,7 +128,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
-| `player.rangedPutAwayBuffer` | – (jede Waffe wartet auch in der Tasche ab) | 0,2 (die letzten 20 % der Wartezeit, vorläufig) | Vorschlag der Leitung, vom Menschen als Richtung bestätigt („Ein Puffer zum Ende der Animation hin ist sinnvoll um Frustration vorzubeugen“); die Größe prüft der Spieltest. Bei der Pistole (33 Ticks) sind das die letzten 6 Ticks, beim Gewehr entsprechend mehr. 0 schaltet den Puffer ab (jedes Wegstecken in der Wartezeit startet sie neu); negative Werte warnen. |
+| `player.rangedPutAwayBuffer` | – (jede Waffe wartet auch in der Tasche ab) | 0,2 (die letzten 20 % der Wartezeit, vorläufig) | Vorschlag der Leitung, vom Menschen als Richtung bestätigt (Issue #1146: „Ein Puffer zum ende der Animation hin ist glaub ich sinnoll um frustration vorzubeugen.“); die Größe prüft der Spieltest. Bei der Pistole (0,7 s = 42 Ticks) sind das die letzten 8 Ticks, beim Gewehr (1,4 s = 84 Ticks) die letzten 16. 0 schaltet den Puffer ab (jedes Wegstecken in der Wartezeit startet sie neu); negative Werte warnen. |
 
 **Bot:** `all --seeds 1..6`: 0 Befunde. Die Bots wechseln die Fernwaffe nicht (kein `SelectSlot`/`CycleSlot` unter `tools/SilverAndAsh.BotRun`), ihre Läufe hängen von der neuen Regel nicht ab; der Kampf-Bot spielt mit der Pistole oder Armbrust allein, also dem unveränderten Fall mit einer Waffe. Einen Speicherstand gibt es noch nicht, die Wartezeit wird nirgends abgelegt.
 
