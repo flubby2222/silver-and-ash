@@ -45,6 +45,19 @@ try {
     Check 'restore: branch side has the same commit' ("$restored".Trim() -eq $sideSha)
     Check 'restore: tag is there' ($tag -eq 'v0')
 
+    # Restore as the README says: the bundle stays as remote "sicherung", GitHub (here: a bare clone that only
+    # knows main) becomes origin. A fetch with --prune must not remove the branch that only the backup has.
+    $hub = Join-Path $work 'hub.git'
+    $ErrorActionPreference = 'Continue'
+    & git clone -q --bare --single-branch -b main $repo $hub 2>&1 | Out-Null
+    & git -C $klon remote rename origin sicherung 2>&1 | Out-Null
+    & git -C $klon remote add origin $hub 2>&1 | Out-Null
+    & git -C $klon fetch -q --prune origin 2>&1 | Out-Null
+    $kept = (& git -C $klon rev-parse sicherung/side 2>$null)
+    $main = (& git -C $klon rev-parse origin/main 2>$null)
+    $ErrorActionPreference = 'Stop'
+    Check 'restore: branch only in the backup survives fetch --prune' ("$kept".Trim() -eq $sideSha -and "$main".Trim().Length -eq 40)
+
     $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault, '-Datum', '2026-01-02')
     $dirs = @(Get-ChildItem -LiteralPath $ziel -Directory)
     Check 'second run same day: new folder, first untouched' ($r.Code -eq 0 -and $dirs.Count -eq 2 -and $r.Text -match '2 Staende')
@@ -59,6 +72,18 @@ try {
     Check 'source is no repository: exit 2' ($r.Code -eq 2 -and $r.Text -match 'Kein Git-Repository')
     $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', (Join-Path $work 'nope'))
     Check 'missing vault: exit 2, nothing written' ($r.Code -eq 2 -and @(Get-ChildItem -LiteralPath $ziel -Directory).Count -eq $before)
+    # Failures while writing: exit 1 and the line the QC round shows.
+    $leer = Join-Path $work 'leer'
+    New-Item -ItemType Directory -Path $leer | Out-Null
+    $ErrorActionPreference = 'Continue'
+    & git -C $leer init -q 2>&1 | Out-Null
+    $ErrorActionPreference = 'Stop'
+    $r = Run-Backup @('-Ziel', $ziel, '-Repo', $leer, '-Vault', $vault, '-Datum', '2026-01-04')
+    Check 'repository without commits: exit 1, GESCHEITERT' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: git bundle')
+    $lock = [IO.File]::Open((Join-Path $vault 'note.md'), 'Open', 'Read', 'None')
+    try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault, '-Datum', '2026-01-05') } finally { $lock.Close() }
+    Check 'locked vault file: exit 1, GESCHEITERT' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: robocopy')
+
     $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault, '-Datum', 'heute')
     Check 'bad date: exit 2' ($r.Code -eq 2)
 } finally {

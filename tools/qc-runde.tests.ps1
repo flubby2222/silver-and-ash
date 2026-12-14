@@ -130,7 +130,7 @@ Check 'own process: a step without arguments runs' ($ohneArg.Status -eq 'ok' -an
 $mainText = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'qc-runde.ps1'))
 Check 'main script: every step runs in the repository root' ($mainText -match '-Arbeitsordner \$root')
 Check 'main script: CRAP is the last step' ($mainText.LastIndexOf("Id = 'crap'") -gt $mainText.LastIndexOf("Id = 'ueberschneidung'") -and $mainText.LastIndexOf("Id = 'crap'") -gt $mainText.LastIndexOf("Id = 'pakete'"))
-Check 'main script: the backup is a step and runs before CRAP' ($mainText.IndexOf("Id = 'sicherung'") -gt 0 -and $mainText.IndexOf("Id = 'sicherung'") -lt $mainText.LastIndexOf("Id = 'crap'") -and $mainText -match 'datensicherung\.ps1')
+Check 'main script: the backup is the first step' ($mainText.IndexOf("Id = 'sicherung'") -gt 0 -and $mainText.IndexOf("Id = 'sicherung'") -eq $mainText.IndexOf("Id = '") -and $mainText -match 'datensicherung\.ps1')
 Check 'main script: CRAP has its own time limit' ($mainText -match 'Zeit = \$ZeitgrenzeCrap')
 Check 'main script: a limit of 0 is honoured per step' ($mainText -match "ContainsKey\('Zeit'\)")
 $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'qc-runde.ps1'), [ref]$null, [ref]$null)

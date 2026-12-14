@@ -38,7 +38,8 @@ if (-not $OhneVault -and -not (Test-Path -LiteralPath $Vault)) { "Vault-Ordner f
 try {
     $ordner = Join-Path $Ziel $Datum
     if (Test-Path -LiteralPath $ordner) { $ordner = Join-Path $Ziel ($Datum + '-' + (Get-Date -Format 'HHmmss')) }
-    New-Item -ItemType Directory -Path $ordner -Force | Out-Null
+    # No -Force: if even the fallback folder exists, the run fails instead of writing into an older backup.
+    New-Item -ItemType Directory -Path $ordner | Out-Null
 
     $bundle = Join-Path $ordner 'silver-and-ash.bundle'
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
