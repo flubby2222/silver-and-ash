@@ -1,0 +1,235 @@
+using Raylib_cs;
+using SilverAndAsh.Core;
+using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Course;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Logging;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.Showroom;
+using SilverAndAsh.Game.Rendering;
+using static SilverAndAsh.Game.HostSupport;
+
+namespace SilverAndAsh.Game;
+
+/// <summary>
+/// The state of the running game that the parts of <c>RunGame</c> share: the world in play, its views, the end screen,
+/// the display switches of photo scenes. Here only presentation state lives - the rules stay in Core (issue #1160, step 2).
+/// Window resources (shader, models, textures) are not part of it; they stay with whoever loads them.
+/// </summary>
+internal sealed class RunSession
+{
+    private readonly FileLog? _log;
+    private readonly HudView? _hud;
+    private readonly string _runLogPath;
+
+    // The labels the world in hand shows - or null for a run, which has none. Which ones is decided in Core by the
+    // world itself (WorldSigns.Of, issue #722), so the photos of the course show them as --course does. Built once
+    // per world, not every frame.
+    private GameWorld? _signedWorld;
+    private IReadOnlyList<ShowroomLabel>? _signs;
+
+    /// <summary>
+    /// The first world stands in until "Start" on the title screen begins a run; the views are made for it as the
+    /// game made them before they lived here, in the same order.
+    /// </summary>
+    public RunSession(GameWorld firstWorld, FileLog? log, HudView? hud, string runLogPath)
+    {
+        _log = log;
+        _hud = hud;
+        _runLogPath = runLogPath;
+        GameWorld = firstWorld;
+        Player = firstWorld.Player;
+
+        // Which sound the events of a tick ask for (issue #267). Its random choice of variants starts from the world's seed.
+        SoundCues = new SoundCues(GameWorld.Seed);
+
+        DummyView = new PlaceholderDummyView();
+
+        // Ghouls: the designer's model once it is loaded (after the shader), the placeholder until then - and for
+        // good if the model is missing or broken. Gorm and the bats likewise.
+        NewGhoulView = () => new PlaceholderGhoulView();
+        GhoulView = NewGhoulView();
+        NewGormView = () => new PlaceholderGormView();
+        GormView = NewGormView();
+        NewBatView = () => new PlaceholderBatView();
+        BatView = NewBatView();
+        ProjectileView = new ProjectileView();
+        PickupView = new PickupView();
+        ImpactMarks = new ImpactMarks();
+        StrikeView = new BulletStrikeView();   // the spark strike of a bullet in stone (issue #858)
+        WallBreakView = new WallBreakView();
+        ColumnLooks = new ColumnLooks();
+
+        // Weapons: the designer's models once they are loaded (after the shader), boxes until then.
+        NewWeaponView = () => new WeaponView(Player.Id);
+        WeaponView = NewWeaponView();
+        HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        NewThrownKnifeView = () => new ThrownKnifeView(null);
+        ThrownKnifeView = NewThrownKnifeView();
+        DamageFeedback = new DamageFeedback();
+        ScreenEffects = new ScreenEffects(Player.Id);
+        EquipmentCard = new EquipmentCard();
+    }
+
+    /// <summary>The whole simulation: level, player, enemies.</summary>
+    public GameWorld GameWorld { get; private set; }
+
+    /// <summary>The player of the world in play.</summary>
+    public Player Player { get; private set; }
+
+    public SoundCues SoundCues { get; private set; }
+
+    // Stop cues for the charge sounds of a replaced world (StartFresh), played with the next frame (issue #776).
+    public IReadOnlyList<SoundCue> OldCharges { get; set; } = [];
+
+    public IDummyView DummyView { get; private set; }
+
+    public Func<IGhoulView> NewGhoulView { get; set; }
+
+    public IGhoulView GhoulView { get; set; }
+
+    public Func<IGormView> NewGormView { get; set; }
+
+    public IGormView GormView { get; set; }
+
+    public Func<IBatView> NewBatView { get; set; }
+
+    public IBatView BatView { get; set; }
+
+    public ProjectileView ProjectileView { get; private set; }
+
+    public PickupView PickupView { get; private set; }
+
+    public ImpactMarks ImpactMarks { get; private set; }
+
+    public BulletStrikeView StrikeView { get; private set; }
+
+    public WallBreakView WallBreakView { get; private set; }
+
+    public ColumnLooks ColumnLooks { get; private set; }
+
+    public Func<IWeaponView> NewWeaponView { get; set; }
+
+    public IWeaponView WeaponView { get; set; }
+
+    public HitStop HitStop { get; private set; }
+
+    public Func<ThrownKnifeView> NewThrownKnifeView { get; set; }
+
+    public ThrownKnifeView ThrownKnifeView { get; set; }
+
+    public DamageFeedback DamageFeedback { get; private set; }
+
+    public ScreenEffects ScreenEffects { get; private set; }
+
+    public EquipmentCard EquipmentCard { get; private set; }
+
+    /// <summary>Test display of a photo scene (issue #433): what a shot can hit, as wires over the figures.</summary>
+    public bool ShotBodiesShown { get; set; }
+
+    /// <summary>A close look of a photo scene (issue #601): no hands, no level name, no showroom labels over the world.</summary>
+    public bool OnlyTheWorldShown { get; set; }
+
+    /// <summary>A photo scene that shows the sleeves without the melee weapons (issue #1077); set where the weapon models are loaded.</summary>
+    public Action<bool> HideMeleeWeapons { get; set; } = _ => { };
+
+    /// <summary>The level name ("THE CATACOMBS") shows for a few seconds whenever a run starts.</summary>
+    public float LevelNameSeconds { get; set; }
+
+    /// <summary>
+    /// The showroom (--showroom, issue #283) labels its pieces, the test course (--course, issue #718) has a sign at
+    /// each station; L hides and shows them. The camera of the last 3D picture places them on the screen.
+    /// </summary>
+    public bool ShowroomLabelsShown { get; set; } = true;
+
+    public Camera3D LastCamera { get; set; }
+
+    /// <summary>
+    /// The end of a run: its numbers while "YOU DIED" / "VICTORY" is shown (null while the run is on). When the
+    /// victory screen comes (a moment after the win, so the rising grates can be seen) the world says.
+    /// </summary>
+    public RunSummary? EndSummary { get; set; }
+
+    /// <summary>Time of the pictures, moving with the game speed (--speed).</summary>
+    public float Seconds { get; set; }
+
+    public IReadOnlyList<ShowroomLabel>? LabelsOf(GameWorld world)
+    {
+        if (!ReferenceEquals(world, _signedWorld))
+        {
+            _signs = WorldSigns.Of(world);
+            _signedWorld = world;
+        }
+
+        return _signs;
+    }
+
+    // A new world (restart or reloaded values) gets fresh views, so no flash, corpse or impact mark of the
+    // old run is left over.
+    public void StartFresh(GameWorld world)
+    {
+        GameWorld = world;
+        LevelNameSeconds = GameWorld.LevelName is null ? 0f : LevelNameBanner.Seconds;
+        EndSummary = null;
+        LogRun(GameWorld, _log);
+        Player = GameWorld.Player;
+
+        // A charge sound of the old run must not ring on into the new one (issue #776): stopped with the next frame.
+        OldCharges = [.. OldCharges, .. SoundCues.StopCharges()];
+        SoundCues = new SoundCues(GameWorld.Seed);
+        DummyView = new PlaceholderDummyView();
+        GhoulView = NewGhoulView();
+        GormView = NewGormView();
+        BatView = NewBatView();
+        ProjectileView = new ProjectileView();
+        ThrownKnifeView = NewThrownKnifeView();
+        PickupView = new PickupView();
+        ImpactMarks = new ImpactMarks();
+        StrikeView = new BulletStrikeView();
+        WallBreakView = new WallBreakView();
+        ColumnLooks = new ColumnLooks();
+        WeaponView = NewWeaponView();
+        HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        DamageFeedback = new DamageFeedback();
+        ScreenEffects = new ScreenEffects(Player.Id);
+        EquipmentCard = new EquipmentCard();
+        _hud?.Reset();
+    }
+
+    // One line per run that ended or was left, in the local run log and the technical log. A test world (showroom,
+    // test course, room preview) is no run: Core leaves it out of the run log.
+    public void WriteRun(RunSummary run)
+    {
+        var line = run.ToLogLine(DateTimeOffset.Now);
+        _log?.Info($"Run ended: {line}");
+        if (!RunLog.AppendRun(_runLogPath, GameWorld, line))
+        {
+            _log?.Warning($"Could not write the run log '{_runLogPath}'.");
+        }
+    }
+
+    // A run that is left (title, F5, quitting) is logged too (issue #963). Not part of StartFresh, which the photo
+    // and clip scenes use as well.
+    public void LeaveRun()
+    {
+        if (GameWorld.TakeLeaveSummary() is { } left)
+        {
+            WriteRun(left);
+        }
+    }
+
+    // A photo or clip scene starts like a run, with what its screen shows besides the world.
+    public void StartScene(PhotoSetup setup)
+    {
+        StartFresh(setup.World);
+        ShotBodiesShown = setup.ShowsShotBodies;
+        OnlyTheWorldShown = setup.ShowsOnlyTheWorld;
+        HideMeleeWeapons(setup.HidesMeleeWeapon);
+        ShowroomLabelsShown = !OnlyTheWorldShown;
+        if (OnlyTheWorldShown)
+        {
+            LevelNameSeconds = 0f;
+        }
+    }
+}
