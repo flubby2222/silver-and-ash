@@ -90,67 +90,142 @@ try {
     Check 'bad date: exit 2' ($r.Code -eq 2)
 
     # --- GitHub, tool versions, personal Claude setup, local repository settings (issue #1167) ---
-    # A stand-in for gh (answers with small invented JSON, mode in FAKE_GH_MODE) and an invented Claude folder.
+    # A stand-in for gh (answers with small invented JSON in two pages, mode in FAKE_GH_MODE) and invented Claude folders.
     $fake = Join-Path $work 'fake'
     New-Item -ItemType Directory -Path $fake | Out-Null
     Set-Content -LiteralPath (Join-Path $fake 'fake-gh.ps1') -Value @'
 $mode = $env:FAKE_GH_MODE
 $j = $args -join ' '
 if ($mode -eq 'netz') { [Console]::Error.WriteLine('error connecting to api.github.com'); exit 1 }
-if ($j -match 'branches/main/protection') { [Console]::Error.WriteLine('gh: Branch not protected (HTTP 404)'); exit 1 }
+if ($j -match 'branches/main/protection') {
+    if ($mode -eq 'schutz403') { [Console]::Error.WriteLine('gh: Forbidden (HTTP 403)') } else { [Console]::Error.WriteLine('gh: Branch not protected (HTTP 404)') }
+    exit 1
+}
 if ($j -match 'rulesets/7') { '{"id":7,"rules":[]}'; exit 0 }
 if ($j -match 'rulesets') { '[{"id":7,"name":"x"}]'; exit 0 }
-if ($j -match 'items\(') { '[{"data":{"user":{"projectV2":{"items":{"totalCount":3,"nodes":[{"id":"a"},{"id":"b"},{"id":"c"}]}}}}}]'; exit 0 }
-if ($j -match 'reviews\(') { '[{"data":{"repository":{"pullRequests":{"nodes":[{"number":2}]}}}}]'; exit 0 }
+if ($j -match 'items\(') {
+    $t = 3; if ($mode -eq 'board') { $t = 4 }
+    $ft = 1; if ($mode -eq 'felder-abgeschnitten') { $ft = 30 }
+    $c = '{"id":"c","fieldValues":{"totalCount":' + $ft + ',"nodes":[{}]}}'
+    '[{"data":{"user":{"projectV2":{"items":{"totalCount":' + $t + ',"nodes":[' + $c + ',' + $c + ']}}}}},{"data":{"user":{"projectV2":{"items":{"totalCount":' + $t + ',"nodes":[' + $c + ']}}}}}]'
+    exit 0
+}
+if ($j -match 'reviews\(') {
+    $rt = 1; if ($mode -eq 'reviews-abgeschnitten') { $rt = 150 }
+    $p2 = '{"number":2,"reviews":{"totalCount":' + $rt + ',"nodes":[{}]}}'
+    $p4 = '{"number":4,"reviews":{"totalCount":1,"nodes":[{}]}}'
+    $seiten = '{"data":{"repository":{"pullRequests":{"nodes":[' + $p2 + ']}}}}'
+    if ($mode -ne 'reviews') { $seiten += ',{"data":{"repository":{"pullRequests":{"nodes":[' + $p4 + ']}}}}' }
+    '[' + $seiten + ']'
+    exit 0
+}
 if ($j -match 'fields\(') { '{"data":{"user":{"projectV2":{"title":"b"}}}}'; exit 0 }
-if ($j -match 'issues\{totalCount\}') { $n = 1; if ($mode -eq 'zaehlung') { $n = 5 }; '{"data":{"repository":{"issues":{"totalCount":' + $n + '},"pullRequests":{"totalCount":1}}}}'; exit 0 }
-if ($j -match 'issues/comments') { '[[{"id":1}]]'; exit 0 }
-if ($j -match '/issues\?') { '[[{"number":1},{"number":2,"pull_request":{}}]]'; exit 0 }
-if ($j -match '/pulls\?') { '[[{"number":2}]]'; exit 0 }
+if ($j -match 'issues\{totalCount\}') { $n = 2; if ($mode -eq 'zaehlung') { $n = 5 }; '{"data":{"repository":{"issues":{"totalCount":' + $n + '},"pullRequests":{"totalCount":2}}}}'; exit 0 }
+if ($j -match 'issues/comments') { '[[{"id":1}],[{"id":2}]]'; exit 0 }
+if ($j -match '/issues\?') {
+    if ($mode -eq 'issueliste') { '[[{"number":1},{"number":2,"pull_request":{}}],[{"number":3}]]' } else { '[[{"number":1},{"number":2,"pull_request":{}}],[{"number":3},{"number":4,"pull_request":{}}]]' }
+    exit 0
+}
+if ($j -match '/pulls\?') { if ($mode -eq 'pulls') { '[[{"number":2}]]' } else { '[[{"number":2}],[{"number":4}]]' }; exit 0 }
 '[[]]'
 '@
     Set-Content -LiteralPath (Join-Path $fake 'gh.cmd') -Value ('@echo off' + "`r`n" + 'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0fake-gh.ps1" %*')
     $gh = Join-Path $fake 'gh.cmd'
     $cl = Join-Path $work 'claude'
-    foreach ($d in 'skills\mine\sub', 'agents', 'projects', 'cache', 'plugins') { New-Item -ItemType Directory -Path (Join-Path $cl $d) | Out-Null }
+    foreach ($d in 'skills\mine\sub', 'skills\mine\.ssh', 'agents', 'projects', 'cache', 'plugins') { New-Item -ItemType Directory -Path (Join-Path $cl $d) | Out-Null }
     $nl = @{
         'skills\mine\SKILL.md' = 'skill'; 'skills\mine\sub\x.md' = 'x'; 'agents\a.md' = 'agent'; 'settings.json' = '{}'; 'CLAUDE.md' = 'rules'
-        'skills\mine\my-token.txt' = 'no'; 'skills\mine\.env' = 'no'; '.credentials.json' = 'no'; 'projects\conv.jsonl' = 'no'
-        'cache\c.bin' = 'no'; 'plugins\p.txt' = 'no' }
+        'skills\mine\my-token.txt' = 'no'; 'skills\mine\.env' = 'no'; 'skills\mine\.Credentials.JSON' = 'no'; 'skills\mine\API_KEY.txt' = 'no'
+        'skills\mine\.netrc' = 'no'; 'skills\mine\auth.json' = 'no'; 'skills\mine\k.pem' = 'no'; 'skills\mine\.ssh\id_ed25519' = 'no'
+        '.credentials.json' = 'no'; 'projects\conv.jsonl' = 'no'; 'cache\c.bin' = 'no'; 'plugins\p.txt' = 'no' }
     foreach ($k in $nl.Keys) { Set-Content -LiteralPath (Join-Path $cl $k) -Value $nl[$k] }
     New-Item -ItemType Directory -Path (Join-Path $repo '.claude') | Out-Null
     Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value '{}'
     $voll = @('-Repo', $repo, '-OhneVault', '-ClaudeOrdner', $cl, '-Gh', $gh)
+    function Alle-Text([string]$ordner) { (@(Get-ChildItem -LiteralPath $ordner -Recurse -File -Force | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n") }
 
     $env:FAKE_GH_MODE = 'ok'
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-01'))
     $d1 = Join-Path $ziel '2026-02-01'
-    Check 'full run: exit 0, ok line names GitHub counts' ($r.Code -eq 0 -and $r.Text -match 'Sicherung ok: .*GitHub 1 Issues, 1 PRs, 3 Board-Karten')
-    Check 'full run: personal setup counted, skipped ones named, local setting saved' ($r.Text -match 'Claude-Einrichtung 5 Dateien \(2 ausgelassen\), lokale Repository-Einstellung')
-    Check 'GitHub files, counts and rules exist' ((Test-Path (Join-Path $d1 'GitHub\issues-und-prs.json')) -and (Test-Path (Join-Path $d1 'GitHub\board-karten.json')) -and (Test-Path (Join-Path $d1 'GitHub\ruleset-7.json')) -and ((Get-Content -LiteralPath (Join-Path $d1 'GitHub\zaehlung.txt') -Raw) -match 'Issues:\s+gesichert 1, GitHub 1'))
+    Check 'full run: exit 0, ok line names GitHub counts' ($r.Code -eq 0 -and $r.Text -match 'Sicherung ok: .*GitHub 2 Issues, 2 PRs, 3 Board-Karten')
+    Check 'full run: personal setup counted, skipped ones named, local setting saved' ($r.Text -match 'Claude-Einrichtung 5 Dateien \(8 ausgelassen\), lokale Repository-Einstellung')
+    Check 'GitHub files, counts and rules exist' ((Test-Path (Join-Path $d1 'GitHub\issues-und-prs.json')) -and (Test-Path (Join-Path $d1 'GitHub\board-karten.json')) -and (Test-Path (Join-Path $d1 'GitHub\ruleset-7.json')) -and ((Get-Content -LiteralPath (Join-Path $d1 'GitHub\zaehlung.txt') -Raw) -match 'Issues:\s+gesichert 2, GitHub 2'))
     Check 'unprotected branch is noted, not an error' ((Get-Content -LiteralPath (Join-Path $d1 'GitHub\schutz-main.json') -Raw) -match 'nicht_lesbar')
-    Check 'tool versions file lists git and a missing tool as not found or version' ((Get-Content -LiteralPath (Join-Path $d1 'Werkzeug-Versionen.txt') -Raw) -match '== Git \(git\)\s+git version')
+    Check 'tool versions file lists git' ((Get-Content -LiteralPath (Join-Path $d1 'Werkzeug-Versionen.txt') -Raw) -match '== Git \(git\)\s+git version')
     $cp = Join-Path $d1 'Claude-persoenlich'
     Check 'personal setup: wanted files are there' ((Test-Path (Join-Path $cp 'skills\mine\sub\x.md')) -and (Test-Path (Join-Path $cp 'agents\a.md')) -and (Test-Path (Join-Path $cp 'settings.json')) -and (Test-Path (Join-Path $cp 'CLAUDE.md')))
-    Check 'personal setup: credentials, tokens, .env, conversations, caches, plugins are not' (-not (Test-Path (Join-Path $cp '.credentials.json')) -and -not (Test-Path (Join-Path $cp 'projects')) -and -not (Test-Path (Join-Path $cp 'cache')) -and -not (Test-Path (Join-Path $cp 'plugins')) -and @(Get-ChildItem -LiteralPath $d1 -Recurse -Force | Where-Object { $_.Name -match 'credential|token|secret|\.env' }).Count -eq 0)
+    Check 'personal setup: credentials, tokens, keys, .env, .ssh, conversations, caches, plugins are not (also in other case)' (-not (Test-Path (Join-Path $cp '.credentials.json')) -and -not (Test-Path (Join-Path $cp 'projects')) -and -not (Test-Path (Join-Path $cp 'cache')) -and -not (Test-Path (Join-Path $cp 'plugins')) -and @(Get-ChildItem -LiteralPath $d1 -Recurse -Force | Where-Object { $_.Name -match 'credential|token|secret|\.env|key|auth|netrc|\.ssh|id_|\.pem' -and $_.Name -ne 'keybindings.json' -and $_.FullName -notmatch 'GitHub|silver-and-ash.bundle' }).Count -eq 0)
     Check 'local repository setting is saved' (Test-Path (Join-Path $d1 'Repository-lokal\settings.local.json'))
+
+    # Keys: env values become <entfernt>, key-like text removes a file, links are not followed, bad JSON is left out.
+    $aussen = Join-Path $work 'aussen'
+    New-Item -ItemType Directory -Path $aussen | Out-Null
+    Set-Content -LiteralPath (Join-Path $aussen 'outer.txt') -Value 'outside'
+    $cl2 = Join-Path $work 'claude2'
+    foreach ($d in 'skills\s1', 'projects') { New-Item -ItemType Directory -Path (Join-Path $cl2 $d) | Out-Null }
+    Set-Content -LiteralPath (Join-Path $cl2 'settings.json') -Value '{"model":"m","env":{"ANTHROPIC_API_KEY":"sk-ant-FAKEFAKE1","GITHUB_TOKEN":"abc"},"mcpServers":{"x":{"env":{"T":"zzzSECRETzzz"}}}}'
+    Set-Content -LiteralPath (Join-Path $cl2 'skills\s1\note.md') -Value 'my token ghp_FAKEFAKEFAKE1234'
+    Set-Content -LiteralPath (Join-Path $cl2 'skills\s1\ok.md') -Value 'fine'
+    Set-Content -LiteralPath (Join-Path $cl2 'projects\conv.jsonl') -Value 'conversation'
+    New-Item -ItemType Junction -Path (Join-Path $cl2 'skills\raus') -Target $aussen | Out-Null
+    New-Item -ItemType Junction -Path (Join-Path $cl2 'skills\kreis') -Target $cl2 | Out-Null
+    Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value '{"env":{"X":"hidden-value-1"},"permissions":{"allow":["Bash(ls)"]}}'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl2, '-Ziel', $ziel, '-Datum', '2026-03-01')
+    $d4 = Join-Path $ziel '2026-03-01'
+    $alles = Alle-Text (Join-Path $d4 'Claude-persoenlich')
+    $set = Get-Content -LiteralPath (Join-Path $d4 'Claude-persoenlich\settings.json') -Raw
+    Check 'env values are replaced, names and other settings stay' ($set -notmatch 'FAKEFAKE1|abc|zzzSECRETzzz' -and $set -match 'ANTHROPIC_API_KEY' -and $set -match '<entfernt>' -and $set -match '"model"' -and $r.Text -match 'env-Werte entfernt in settings.json')
+    Check 'file with a key-like pattern is removed, named by file name only, line says MIT AUSLASSUNGEN' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\s1\note.md')) -and (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\s1\ok.md')) -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): note.md' -and $r.Text -notmatch 'ghp_FAKE' -and $alles -notmatch 'ghp_')
+    Check 'links out and in a circle are not followed but named' (-not (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\raus')) -and -not (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\kreis')) -and $alles -notmatch 'outside' -and $alles -notmatch 'conversation' -and $r.Text -match 'Links nicht gefolgt: skills.kreis skills.raus')
+    $lok = Get-Content -LiteralPath (Join-Path $d4 'Repository-lokal\settings.local.json') -Raw
+    Check 'local settings: env values replaced too' ($lok -notmatch 'hidden-value-1' -and $lok -match '<entfernt>' -and $r.Text -match 'lokale Repository-Einstellung \(env-Werte entfernt\)')
+    Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value '{"permissions":{"allow":["Bash(curl -H github_pat_FAKE12345)"]}}'
+    Set-Content -LiteralPath (Join-Path $cl2 'settings.json') -Value '{not json'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl2, '-Ziel', $ziel, '-Datum', '2026-03-02')
+    $d5 = Join-Path $ziel '2026-03-02'
+    Check 'unreadable settings.json and local settings with a key pattern are left out and named' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $d5 'Claude-persoenlich\settings.json')) -and -not (Test-Path (Join-Path $d5 'Repository-lokal\settings.local.json')) -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*settings.json' -and $r.Text -match 'lokale Repository-Einstellung MIT AUSLASSUNGEN')
+    foreach ($l in 'raus', 'kreis') { & cmd.exe /c rmdir (Join-Path $cl2 "skills\$l") | Out-Null }
+    Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value '{}'
+
+    # Depth limit: an error of the part, not a silent cut.
+    $cl3 = Join-Path $work 'claude3'
+    $tief = Join-Path $cl3 'skills\a\b\c\d\e\f\g\h\i\j\k\l\m\n'
+    New-Item -ItemType Directory -Path $tief | Out-Null
+    Set-Content -LiteralPath (Join-Path $tief 'deep.md') -Value 'deep'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl3, '-Ziel', $ziel, '-Datum', '2026-03-03')
+    Check 'depth limit reached: exit 1, part named' ($r.Code -eq 1 -and $r.Text -match 'Tiefengrenze' -and $r.Text -match 'Sicherung GESCHEITERT: Teil Claude-persoenlich')
 
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-02', '-OhneGitHub', '-OhnePersoenlich'))
     Check 'switches: no GitHub folder, no personal setup' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $ziel '2026-02-02\GitHub')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Claude-persoenlich')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Repository-lokal')))
 
-    $r = Run-Backup -Voll (@('-Repo', $repo, '-OhneVault', '-ClaudeOrdner', $cl, '-Ziel', $ziel, '-Datum', '2026-02-03', '-Gh', 'Q:\gibt-es-nicht-9431\gh.exe'))
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-ClaudeOrdner', $cl, '-Ziel', $ziel, '-Datum', '2026-02-03', '-Gh', 'Q:\gibt-es-nicht-9431\gh.exe')
     $d3 = Join-Path $ziel '2026-02-03'
     Check 'no gh: exit 1, part GitHub named, the other parts are written' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: Teil GitHub' -and (Test-Path (Join-Path $d3 'Claude-persoenlich\settings.json')) -and (Test-Path (Join-Path $d3 'Werkzeug-Versionen.txt')))
     $env:FAKE_GH_MODE = 'netz'
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-04'))
     Check 'no network: exit 1, part GitHub named with the reason' ($r.Code -eq 1 -and $r.Text -match 'Teil GitHub GESCHEITERT: gh api .*connecting' -and $r.Text -match 'Sicherung GESCHEITERT: Teil GitHub')
-    $env:FAKE_GH_MODE = 'zaehlung'
+    $env:FAKE_GH_MODE = 'schutz403'
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-05'))
-    Check 'GitHub counts a different number of issues: exit 1' ($r.Code -eq 1 -and $r.Text -match 'Zaehlung stimmt nicht' -and (Test-Path (Join-Path $ziel '2026-02-05\GitHub\zaehlung.txt')))
+    Check 'branch protection answers 403 (not 404): exit 1, not swallowed' ($r.Code -eq 1 -and $r.Text -match 'Teil GitHub GESCHEITERT: gh api .*403')
+    # Every count has its own case: only that number is wrong, all others agree.
+    $n = 10
+    foreach ($m in 'zaehlung', 'pulls', 'issueliste', 'reviews', 'board') {
+        $env:FAKE_GH_MODE = $m
+        $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', "2026-04-$n", '-OhnePersoenlich'))
+        Check "count differs ($m): exit 1, Zaehlung stimmt nicht, counts file is written" ($r.Code -eq 1 -and $r.Text -match 'Zaehlung stimmt nicht' -and (Test-Path (Join-Path $ziel "2026-04-$n\GitHub\zaehlung.txt")))
+        $n++
+    }
+    foreach ($m in 'reviews-abgeschnitten', 'felder-abgeschnitten') {
+        $env:FAKE_GH_MODE = $m
+        $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', "2026-04-$n", '-OhnePersoenlich'))
+        Check "query cut off ($m): exit 1, Abfrage abgeschnitten" ($r.Code -eq 1 -and $r.Text -match 'Abfrage abgeschnitten')
+        $n++
+    }
     $env:FAKE_GH_MODE = 'ok'
-    $vor = @(Get-ChildItem -LiteralPath $ziel -Directory).Count
-    $r = Run-Backup -Voll @('-Ziel', $ziel, '-Repo', $repo, '-OhneVault', '-ClaudeOrdner', (Join-Path $work 'nope'), '-Gh', $gh, '-Datum', '2026-02-06')
-    Check 'Claude folder missing: exit 2, nothing written' ($r.Code -eq 2 -and $r.Text -match 'Claude-Ordner fehlt' -and @(Get-ChildItem -LiteralPath $ziel -Directory).Count -eq $vor)
+
+    # A missing Claude folder fails only its part: the repository is still backed up.
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-ClaudeOrdner', (Join-Path $work 'nope'), '-Gh', $gh, '-Ziel', $ziel, '-Datum', '2026-02-06')
+    Check 'Claude folder missing: exit 1, only that part named, bundle and GitHub written' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: Teil Claude-persoenlich' -and $r.Text -notmatch 'Teil GitHub' -and (Test-Path (Join-Path $ziel '2026-02-06\silver-and-ash.bundle')) -and (Test-Path (Join-Path $ziel '2026-02-06\GitHub\zaehlung.txt')))
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-07', '-GitHubRepo', 'ohne-schraegstrich'))
     Check 'bad GitHub repository name: exit 2' ($r.Code -eq 2)
 } finally {
