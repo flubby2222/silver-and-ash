@@ -15,7 +15,8 @@ public partial class RestartViewsTests
     // Program.cs and the painters that took the drawing out of it (issue #1160, step 3): no swap of the world in any of them.
     private static readonly string Program = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Program.cs"))
         + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/WorldPainter.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/ScreenPainter.cs"));
+        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/ScreenPainter.cs"))
+        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/PhotoRunner.cs"));
 
     [Fact]
     public void StartFresh_makes_every_view_of_the_world_anew_as_the_first_world_got_it()
