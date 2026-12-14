@@ -102,6 +102,21 @@ function Invoke-QcSchritt([string]$Id, [string]$Name, [scriptblock]$Aktion = $nu
     }
 }
 
+# Arguments of the backup step. -NurZahlen is always there: the protocol is committed, so no names or paths from the user's
+# Claude folder may reach it (issue #1172). $Extra: more arguments (trial runs, tests).
+function Get-SicherungArgumente([string]$Root, [string]$Datum, [string]$Ziel = '', [string[]]$Extra = @()) {
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'tools\datensicherung.ps1'), '-Datum', $Datum, '-NurZahlen')
+    if ($Ziel -ne '') { $a += @('-Ziel', $Ziel) }
+    return ,@($a + $Extra)
+}
+
+# The summary of the backup step: the text after "Sicherung ok: "; throws if the line is missing.
+function Get-SicherungErgebnis([string]$text) {
+    $m = [regex]::Match($text, '(?m)^Sicherung ok: (.+)$')
+    if (-not $m.Success) { throw 'Zeile "Sicherung ok: ..." fehlt.' }
+    return @{ Zusammenfassung = $m.Groups[1].Value.Trim() }
+}
+
 function Get-Auszug([string]$text, [int]$max = 25) {
     $lines = @($text -split "`r?`n" | Where-Object { $_.Trim() -ne '' })
     if ($lines.Count -le $max) { return ($lines -join "`n") }

@@ -6,12 +6,14 @@ $ErrorActionPreference = 'Stop'
 $script = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'datensicherung.ps1'
 $work = Join-Path ([IO.Path]::GetTempPath()) ('datensicherung-test-' + [guid]::NewGuid().ToString('N'))
 $repo = Join-Path $work 'repo'; $vault = Join-Path $work 'vault'; $ziel = Join-Path $work 'ziel'
-New-Item -ItemType Directory -Path $repo, (Join-Path $vault 'Retros'), $ziel | Out-Null
+$skillsLeer = Join-Path $work 'skills-leer'   # every run gets an explicit skills folder: the real %USERPROFILE%\.agents\skills is never read
+New-Item -ItemType Directory -Path $repo, (Join-Path $vault 'Retros'), $ziel, $skillsLeer | Out-Null
 $failed = 0
 function Check([string]$name, [bool]$ok) { if ($ok) { "ok   $name" } else { "FAIL $name"; $script:failed++ } }
 # The older cases run without the GitHub and personal parts (they have their own cases below); -Voll runs everything.
 function Run-Backup([string[]]$extra, [switch]$Voll) {
     if (-not $Voll) { $extra += @('-OhneGitHub', '-OhnePersoenlich') }
+    if ($extra -notcontains '-SkillsOrdner') { $extra += @('-SkillsOrdner', $skillsLeer) }
     $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $script @extra
     return @{ Code = $LASTEXITCODE; Text = ($out -join "`n") }
 }
@@ -148,7 +150,7 @@ if ($j -match '/pulls\?') { if ($mode -eq 'pulls') { '[[{"number":2}]]' } else {
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-01'))
     $d1 = Join-Path $ziel '2026-02-01'
     Check 'full run: exit 0, ok line names GitHub counts' ($r.Code -eq 0 -and $r.Text -match 'Sicherung ok: .*GitHub 2 Issues, 2 PRs, 3 Board-Karten')
-    Check 'full run: personal setup counted, skipped ones named, local setting saved' ($r.Text -match 'Claude-Einrichtung 5 Dateien \(8 ausgelassen\), vom Namensfilter ausgelassen: [^,]*, lokale Repository-Einstellung')
+    Check 'full run: personal setup counted (numbers in the ok line), skipped ones named on their own line, local setting saved' ($r.Text -match 'Claude-Einrichtung 5 Dateien \(8 ausgelassen: 8 Namensfilter, 0 Links, 0 Schluessel-Muster oder nicht lesbar\), Skills 0 gesichert, 0 Dateien .*, lokale Repository-Einstellung' -and $r.Text -match 'Claude-persoenlich im Einzelnen .*vom Namensfilter ausgelassen: ')
     Check 'GitHub files, counts and rules exist' ((Test-Path (Join-Path $d1 'GitHub\issues-und-prs.json')) -and (Test-Path (Join-Path $d1 'GitHub\board-karten.json')) -and (Test-Path (Join-Path $d1 'GitHub\ruleset-7.json')) -and ((Get-Content -LiteralPath (Join-Path $d1 'GitHub\zaehlung.txt') -Raw) -match 'Issues:\s+gesichert 2, GitHub 2'))
     Check 'unprotected branch is noted, not an error' ((Get-Content -LiteralPath (Join-Path $d1 'GitHub\schutz-main.json') -Raw) -match 'nicht_lesbar')
     Check 'tool versions file lists git' ((Get-Content -LiteralPath (Join-Path $d1 'Werkzeug-Versionen.txt') -Raw) -match '== Git \(git\)\s+git version')
@@ -209,13 +211,119 @@ if ($j -match '/pulls\?') { if ($mode -eq 'pulls') { '[[{"number":2}]]' } else {
     [IO.File]::WriteAllBytes((Join-Path $cl4 'skills\s1\wide.md'), [Text.Encoding]::Unicode.GetBytes('x ghp_FAKEFAKEFAKE5555'))
     Set-Content -LiteralPath (Join-Path $cl4 'skills\s1\fine.md') -Value 'fine'
     Set-Content -LiteralPath (Join-Path $cl4 'skills\keybindings-help\a.md') -Value 'a'
-    Set-Content -LiteralPath (Join-Path $cl4 'settings.json') -Value '{"env":{"API_TOKEN":"zzzDOUBLEzzz"},"env":{}}'
+    Set-Content -LiteralPath (Join-Path $cl4 'settings.json') -Value '{"model":"m","env":{"API_TOKEN":"zzzDOUBLEzzz"},"env":{}}'
     $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl4, '-Ziel', $ziel, '-Datum', '2026-03-05')
     $d7 = Join-Path $ziel '2026-03-05'
     $alles7 = Alle-Text (Join-Path $d7 'Claude-persoenlich')
     Check 'UTF-16 file without BOM and a key prefix is left out and named' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $d7 'Claude-persoenlich\skills\s1\wide.md')) -and (Test-Path (Join-Path $d7 'Claude-persoenlich\skills\s1\fine.md')) -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*wide.md')
     Check 'name filter names what it dropped (paths only)' ($r.Text -match 'vom Namensfilter ausgelassen: skills.keybindings-help' -and -not (Test-Path (Join-Path $d7 'Claude-persoenlich\skills\keybindings-help')))
-    Check 'doubled env block: file left out, value nowhere' (-not (Test-Path (Join-Path $d7 'Claude-persoenlich\settings.json')) -and $alles7 -notmatch 'zzzDOUBLEzzz' -and $r.Text -notmatch 'zzzDOUBLEzzz' -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*settings.json')
+    $set7 = Get-Content -LiteralPath (Join-Path $d7 'Claude-persoenlich\settings.json') -Raw -ErrorAction SilentlyContinue
+    Check 'doubled env block: the cleaned object is written, value nowhere, other settings stay' ($r.Code -eq 0 -and $set7 -match '"model"' -and $alles7 -notmatch 'zzzDOUBLEzzz' -and $r.Text -notmatch 'zzzDOUBLEzzz')
+    # The two cases of the review of PR 1168: the detection saw only the first value (not a string / already replaced), the second block was empty.
+    $cl5 = Join-Path $work 'claude5'
+    New-Item -ItemType Directory -Path $cl5 | Out-Null
+    $doppelt = @{ 'a' = '{"env":{"N":1,"API_TOKEN":"zzzLEAK2zzz"},"env":{}}'; 'b' = '{"env":{"A":"<entfernt>","API_TOKEN":"zzzLEAK3zzz"},"env":{}}' }
+    $nn = 6
+    foreach ($fall in 'a', 'b') {
+        Set-Content -LiteralPath (Join-Path $cl5 'settings.json') -Value $doppelt[$fall]
+        Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value $doppelt[$fall]
+        $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl5, '-Ziel', $ziel, '-Datum', "2026-03-0$nn")
+        $dd = Join-Path $ziel "2026-03-0$nn"
+        $voll5 = Alle-Text $dd
+        $s5 = Get-Content -LiteralPath (Join-Path $dd 'Claude-persoenlich\settings.json') -Raw -ErrorAction SilentlyContinue
+        $l5 = Get-Content -LiteralPath (Join-Path $dd 'Repository-lokal\settings.local.json') -Raw -ErrorAction SilentlyContinue
+        Check "doubled env block, case $fall (review of PR 1168): value in no file of the backup, files written as cleaned object" ($r.Code -eq 0 -and $voll5 -notmatch 'zzzLEAK' -and $r.Text -notmatch 'zzzLEAK' -and $s5 -match '^\{"env":\{\}\}\s*$' -and $l5 -match '^\{"env":\{\}\}\s*$')
+        $nn++
+    }
+    Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value '{}'
+
+
+    # --- Skills folder (the folder the skill links point to), issue #1172 ---
+    $sk = Join-Path $work 'skillsq'
+    foreach ($d in 'meinskill', 'zweiter', 'keybindings-help') { New-Item -ItemType Directory -Path (Join-Path $sk $d) | Out-Null }
+    Set-Content -LiteralPath (Join-Path $sk 'meinskill\SKILL.md') -Value 'skill'
+    Set-Content -LiteralPath (Join-Path $sk 'meinskill\config.json') -Value '{"name":"x","env":{"MY_VAR":"zzzSKENVzzz"}}'
+    Set-Content -LiteralPath (Join-Path $sk 'meinskill\notes.md') -Value 'invented ghp_FAKEFAKEFAKE7777'
+    Set-Content -LiteralPath (Join-Path $sk 'meinskill\api-token.txt') -Value 'no'
+    Set-Content -LiteralPath (Join-Path $sk 'zweiter\y.md') -Value 'y'
+    Set-Content -LiteralPath (Join-Path $sk 'keybindings-help\a.md') -Value 'a'
+    New-Item -ItemType Junction -Path (Join-Path $sk 'raus') -Target $aussen | Out-Null
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl, '-SkillsOrdner', $sk, '-Ziel', $ziel, '-Datum', '2026-05-01')
+    $d8 = Join-Path $ziel '2026-05-01\Skills-agents'
+    $cfg = Get-Content -LiteralPath (Join-Path $d8 'meinskill\config.json') -Raw -ErrorAction SilentlyContinue
+    $alles8 = Alle-Text $d8
+    Check 'skills folder: own part, number of skills in the line, wanted files are there' ($r.Code -eq 0 -and $r.Text -match 'Skills 2 gesichert, 3 Dateien \(4 ausgelassen: 2 Namensfilter, 1 Links, 1 Schluessel-Muster oder nicht lesbar\)' -and (Test-Path (Join-Path $d8 'meinskill\SKILL.md')) -and (Test-Path (Join-Path $d8 'zweiter\y.md')))
+    Check 'skills folder: name filter, key pattern, env block and links work as for the Claude folder' (-not (Test-Path (Join-Path $d8 'meinskill\api-token.txt')) -and -not (Test-Path (Join-Path $d8 'keybindings-help')) -and -not (Test-Path (Join-Path $d8 'meinskill\notes.md')) -and $alles8 -notmatch 'ghp_|zzzSKENVzzz|outside' -and $cfg -match '<entfernt>' -and $cfg -match '"name"' -and -not (Test-Path (Join-Path $d8 'raus')) -and $r.Text -match 'Skills-agents im Einzelnen .*Links nicht gefolgt: skills.raus' -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): notes.md')
+    & cmd.exe /c rmdir (Join-Path $sk 'raus') | Out-Null
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl, '-SkillsOrdner', (Join-Path $work 'gibt-es-nicht'), '-Ziel', $ziel, '-Datum', '2026-05-02')
+    Check 'skills folder missing: noted, not a failure' ($r.Code -eq 0 -and $r.Text -match 'ohne Skills-Ordner' -and -not (Test-Path (Join-Path $ziel '2026-05-02\Skills-agents')))
+
+    # --- Numbers only in the line (and with -NurZahlen everywhere): no names or paths from the Claude folder reach the QC protocol ---
+    $priv = Join-Path $work 'privat-koeder'
+    $clp = Join-Path $priv 'claude'; $skp = Join-Path $priv 'skills'
+    foreach ($d in 'skills\koederskill', 'agents') { New-Item -ItemType Directory -Path (Join-Path $clp $d) | Out-Null }
+    foreach ($d in 'skill-eins', 'skill-key') { New-Item -ItemType Directory -Path (Join-Path $skp $d) | Out-Null }
+    Set-Content -LiteralPath (Join-Path $clp 'skills\koederskill\koeder-token.md') -Value 'no'
+    Set-Content -LiteralPath (Join-Path $clp 'skills\koederskill\leak-koeder.md') -Value 'invented ghp_FAKEFAKEFAKE1212'
+    Set-Content -LiteralPath (Join-Path $clp 'skills\koederskill\ok.md') -Value 'fine'
+    Set-Content -LiteralPath (Join-Path $clp 'agents\koeder-secret.md') -Value 'no'
+    Set-Content -LiteralPath (Join-Path $skp 'skill-eins\ok.md') -Value 'fine'
+    Set-Content -LiteralPath (Join-Path $skp 'skill-eins\koeder-password.md') -Value 'no'
+    Set-Content -LiteralPath (Join-Path $skp 'skill-key\x.md') -Value 'x'
+    New-Item -ItemType Junction -Path (Join-Path $skp 'koeder-link') -Target $aussen | Out-Null
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $clp, '-SkillsOrdner', $skp, '-Ziel', $ziel, '-Datum', '2026-05-03')
+    $okZeile = @($r.Text -split "`n" | Where-Object { $_ -match '^Sicherung ok: ' })[0]
+    Check 'ok line has numbers only: no file name, no path of the Claude or skills folder' ($r.Code -eq 0 -and $okZeile -match 'Claude-Einrichtung 1 Dateien \(3 ausgelassen: 2 Namensfilter, 0 Links, 1 Schluessel-Muster oder nicht lesbar\)' -and $okZeile -match 'Skills 1 gesichert, 1 Dateien \(3 ausgelassen: 2 Namensfilter, 1 Links, 0 Schluessel-Muster' -and $okZeile -notmatch 'koeder|privat' -and $okZeile -notmatch 'skill-key|leak')
+    Check 'the names stay in the output of the window' ($r.Text -match 'koeder-token.md' -and $r.Text -match 'koeder-link' -and $r.Text -match 'leak-koeder.md')
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $clp, '-SkillsOrdner', $skp, '-Ziel', $ziel, '-Datum', '2026-05-04', '-NurZahlen')
+    Check '-NurZahlen: the whole output has no name and no path from the folders of the user, the numbers are still there' ($r.Code -eq 0 -and $r.Text -notmatch 'koeder|privat|skill-key|leak' -and $r.Text -match 'Claude-Einrichtung 1 Dateien \(3 ausgelassen: 2 Namensfilter' -and $r.Text -match 'Skills 1 gesichert')
+    # Failures name no path either: depth limit (the folder name stays out) and an exception text that carries the path of a locked source file.
+    New-Item -ItemType Directory -Path (Join-Path $clp 'skills\koederskill\a\b\c\d\e\f\g\h\i\j\k\l\m\n') -Force | Out-Null
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $clp, '-SkillsOrdner', $skp, '-Ziel', $ziel, '-Datum', '2026-05-05', '-NurZahlen')
+    Check '-NurZahlen: failure by depth limit names no folder' ($r.Code -eq 1 -and $r.Text -match 'Teil Claude-persoenlich GESCHEITERT: Tiefengrenze erreicht \(Teilkopie entfernt' -and $r.Text -notmatch 'koeder|privat')
+    Remove-Item -LiteralPath (Join-Path $clp 'skills\koederskill\a') -Recurse -Force
+    $lock = [IO.File]::Open((Join-Path $clp 'skills\koederskill\ok.md'), 'Open', 'Read', 'None')
+    try { $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $clp, '-SkillsOrdner', $skp, '-Ziel', $ziel, '-Datum', '2026-05-06', '-NurZahlen') } finally { $lock.Close() }
+    Check '-NurZahlen: an exception text with the path of a locked file shows <Pfad> instead' ($r.Code -eq 1 -and $r.Text -match 'Teil Claude-persoenlich GESCHEITERT: .*<Pfad>' -and $r.Text -notmatch 'koeder|privat')
+    & cmd.exe /c rmdir (Join-Path $skp 'koeder-link') | Out-Null
+
+    # --- Searches in the raw bytes, the limit of 20 names, a partial copy that cannot be removed (issue #1172) ---
+    $cl6 = Join-Path $work 'claude6'
+    foreach ($d in 'skills\s1', 'agents') { New-Item -ItemType Directory -Path (Join-Path $cl6 $d) | Out-Null }
+    $b16 = [Text.Encoding]::Unicode.GetBytes('x ghp_FAKEFAKEFAKE3131')
+    [IO.File]::WriteAllBytes((Join-Path $cl6 'skills\s1\odd.md'), ([byte[]]@(0x41) + $b16))                                     # UTF-16LE after one byte: odd offset
+    [IO.File]::WriteAllBytes((Join-Path $cl6 'skills\s1\nulbyte.md'), ([byte[]]@(0, 0) + [Text.Encoding]::ASCII.GetBytes('x ghp_FAKEFAKEFAKE4141')))   # ASCII text after a NUL
+    Set-Content -LiteralPath (Join-Path $cl6 'skills\s1\fine.md') -Value 'fine'
+    foreach ($i in 1..21) { Set-Content -LiteralPath (Join-Path $cl6 ('agents\token{0:00}.md' -f $i)) -Value 'no' }
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl6, '-Ziel', $ziel, '-Datum', '2026-05-07')
+    $d9 = Join-Path $ziel '2026-05-07\Claude-persoenlich'
+    Check 'UTF-16 after one byte (odd offset) is found in the raw bytes, left out and named' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $d9 'skills\s1\odd.md')) -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*odd.md')
+    Check 'ASCII text after a NUL is found in the raw bytes, left out and named' (-not (Test-Path (Join-Path $d9 'skills\s1\nulbyte.md')) -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*nulbyte.md' -and (Test-Path (Join-Path $d9 'skills\s1\fine.md')))
+    Check 'name filter: 21 names, the first 20 are listed, then "und 1 weitere"' ($r.Text -match 'token20\.md' -and $r.Text -notmatch 'token21\.md' -and $r.Text -match '\(und 1 weitere\)' -and $r.Text -match '21 Namensfilter')
+    # The partial copy cannot be removed: a stand-in process holds a copied file open (it may be read, not deleted) until the run is over.
+    $sperre = Join-Path $work 'sperre.ps1'
+    Set-Content -LiteralPath $sperre -Value @'
+param($datei, $stop, $marker)
+$ende = (Get-Date).AddSeconds(150)
+$fs = $null
+while ((Get-Date) -lt $ende -and -not $fs) { try { $fs = [IO.File]::Open($datei, 'Open', 'Read', 'Read') } catch { Start-Sleep -Milliseconds 5 } }
+if ($fs) { Set-Content -LiteralPath $marker -Value 'gesperrt' }
+while ((Get-Date) -lt $ende -and -not (Test-Path -LiteralPath $stop)) { Start-Sleep -Milliseconds 100 }
+if ($fs) { $fs.Close() }
+'@
+    $cl7 = Join-Path $work 'claude7'
+    New-Item -ItemType Directory -Path (Join-Path $cl7 'skills\0-first'), (Join-Path $cl7 'skills\1-viele'), (Join-Path $cl7 'skills\z-tief\a\b\c\d\e\f\g\h\i\j\k\l\m\n') | Out-Null
+    Set-Content -LiteralPath (Join-Path $cl7 'skills\0-first\notes.md') -Value 'invented ghp_FAKEFAKEFAKE8888'
+    foreach ($i in 1..400) { Set-Content -LiteralPath (Join-Path $cl7 ('skills\1-viele\f{0:000}.md' -f $i)) -Value 'x' }
+    $stopDatei = Join-Path $work 'stop.txt'; $markeDatei = Join-Path $work 'marke.txt'
+    $zielDatei = Join-Path $ziel '2026-05-08\Claude-persoenlich\skills\0-first\notes.md'
+    $locker = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $sperre, $zielDatei, $stopDatei, $markeDatei) -PassThru -WindowStyle Hidden
+    try { $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl7, '-Ziel', $ziel, '-Datum', '2026-05-08') }
+    finally {
+        Set-Content -LiteralPath $stopDatei -Value 'stop'
+        if (-not $locker.WaitForExit(20000)) { try { $locker.Kill() } catch { } }
+    }
+    Check 'partial copy cannot be removed: the message says so and names the folder' ((Test-Path -LiteralPath $markeDatei) -and $r.Code -eq 1 -and $r.Text -match 'Tiefengrenze' -and $r.Text -match 'Teilkopie konnte NICHT entfernt werden: .*Claude-persoenlich' -and $r.Text -notmatch 'Teilkopie entfernt')
 
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-02', '-OhneGitHub', '-OhnePersoenlich'))
     Check 'switches: no GitHub folder, no personal setup' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $ziel '2026-02-02\GitHub')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Claude-persoenlich')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Repository-lokal')))

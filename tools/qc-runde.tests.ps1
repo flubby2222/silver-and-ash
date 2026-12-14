@@ -144,6 +144,42 @@ Check 'packages: one verdict per project is clear' ((Get-PaketBefund $zweiGut 2)
 Check 'packages: one project without a verdict is not clear' ($null -eq (Get-PaketBefund "$keine`nWarnung: Quelle nicht erreichbar" 2))
 Check 'packages: count 0 keeps the old behaviour' ((Get-PaketBefund $keine) -eq 'keine')
 
+# --- Backup step end to end (issue #1172): the protocol is committed, so no name or path of the Claude folder may reach it.
+$sw = Join-Path ([IO.Path]::GetTempPath()) ('qc-sicherung-' + [guid]::NewGuid().ToString('N'))
+$swKlon = Join-Path $sw 'repo'; $swCl = Join-Path $sw 'koeder-privat\claude'; $swSk = Join-Path $sw 'koeder-privat\skills'; $swZiel = Join-Path $sw 'ziel'
+try {
+    foreach ($d in (Join-Path $swCl 'agents'), (Join-Path $swSk 'koederskill'), $swKlon, $swZiel) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    Set-Content -LiteralPath (Join-Path $swCl 'agents\koeder-token.md') -Value 'no'
+    Set-Content -LiteralPath (Join-Path $swCl 'agents\fine.md') -Value 'fine'
+    Set-Content -LiteralPath (Join-Path $swSk 'koederskill\koeder-secret.md') -Value 'no'
+    Set-Content -LiteralPath (Join-Path $swSk 'koederskill\ok.md') -Value 'fine'
+    Set-Content -LiteralPath (Join-Path $swKlon 'a.txt') -Value 'x'
+    & git -C $swKlon init -q 2>$null
+    & git -C $swKlon add a.txt 2>$null
+    & git -C $swKlon -c user.name=t -c user.email=t@t.invalid commit -q -m x 2>$null
+    $ps = (Get-Command powershell.exe).Source
+    $extra = @('-Repo', $swKlon, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $swCl, '-SkillsOrdner', $swSk)
+    $args1 = Get-SicherungArgumente $PSScriptRoot\.. '2026-12-14' $swZiel $extra
+    $s1 = Invoke-QcSchritt -Id 'sicherung' -Name 'Datensicherung' -Datei $ps -Argumente $args1 -Zeitgrenze 300 -Kodierung 'konsole' -Auswerten { param($t) Get-SicherungErgebnis $t }
+    $p1 = New-QcProtokoll '2026-12-14' @($s1) '' 'cmd'
+    Check 'backup step: runs with the decoy folders and reports numbers' ($s1.Status -eq 'ok' -and $s1.Zusammenfassung -match 'Claude-Einrichtung 1 Dateien \(1 ausgelassen: 1 Namensfilter' -and $s1.Zusammenfassung -match 'Skills 1 gesichert')
+    Check 'backup step: the protocol text holds no name and no path from the decoy folders' ($p1 -notmatch 'koeder|koeder-privat' -and $p1 -match 'Skills 1 gesichert')
+    # A failure goes into the protocol as well: a locked source file puts its path into the exception text.
+    $lock = [IO.File]::Open((Join-Path $swCl 'agents\fine.md'), 'Open', 'Read', 'None')
+    try { $s2 = Invoke-QcSchritt -Id 'sicherung' -Name 'Datensicherung' -Datei $ps -Argumente (Get-SicherungArgumente $PSScriptRoot\.. '2026-12-15' $swZiel $extra) -Zeitgrenze 300 -Kodierung 'konsole' -Auswerten { param($t) Get-SicherungErgebnis $t } }
+    finally { $lock.Close() }
+    $p2 = New-QcProtokoll '2026-12-15' @($s2) '' 'cmd'
+    Check 'backup step: a failed backup names no path from the decoy folders in the protocol either' ($s2.Status -ne 'ok' -and $p2 -match 'GESCHEITERT' -and $p2 -notmatch 'koeder|privat')
+    # Counter-proof of the test itself: without -NurZahlen the same run does name them.
+    $argsOhne = @($args1 | Where-Object { $_ -ne '-NurZahlen' })
+    $s3 = Invoke-QcSchritt -Id 'sicherung' -Name 'Datensicherung' -Datei $ps -Argumente $argsOhne -Zeitgrenze 300 -Kodierung 'konsole' -Auswerten { param($t) Get-SicherungErgebnis $t }
+    $p3 = New-QcProtokoll '2026-12-14' @($s3) '' 'cmd'
+    Check 'backup step: counter-proof, without -NurZahlen the protocol would hold the names' ($p3 -match 'koeder')
+}
+finally { try { Remove-Item -LiteralPath $sw -Recurse -Force -ErrorAction SilentlyContinue } catch { } }
+Check 'backup step: the arguments always carry -NurZahlen' ((Get-SicherungArgumente 'r' '2026-12-14') -contains '-NurZahlen' -and (Get-SicherungArgumente 'r' '2026-12-14' 'z') -contains 'z')
+Check 'backup step: the main script uses the helper functions' ($mainText -match 'Get-SicherungArgumente' -and $mainText -match 'Get-SicherungErgebnis')
+
 # --- The scripts themselves: ASCII only, parse without errors, and no Stryker call.
 foreach ($f in 'qc-runde.ps1', 'qc-runde.lib.ps1', 'qc-runde.tests.ps1') {
     $path = Join-Path $PSScriptRoot $f
