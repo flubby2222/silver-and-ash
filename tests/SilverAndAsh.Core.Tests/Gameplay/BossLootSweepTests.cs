@@ -36,7 +36,17 @@ public class BossLootSweepTests
     [InlineData(3, false)]
     [InlineData(209, true)]
     [InlineData(528, true)]
-    public void Wherever_gorm_dies_in_a_generated_boss_room_every_piece_of_his_loot_lies_free(int seed, bool givesTwoPieces)
+    public void Wherever_gorm_dies_in_a_generated_boss_room_every_piece_of_his_loot_lies_free(int seed, bool givesTwoPieces) =>
+        Assert.True(Sweeps.Get((seed, givesTwoPieces)));
+
+    // The five sweeps are independent (a level of their own each, nothing shared but the read-only templates) and take
+    // 20 to 26 s each in Debug (issue #1161): the first case that asks starts them all and they run side by side. Each
+    // sweep holds the checks of the case; a failed check is thrown in the case that asks for its sweep.
+    private static readonly SharedRuns<(int Seed, bool GivesTwoPieces), bool> Sweeps = new(
+        [(1, false), (2, false), (3, false), (209, true), (528, true)],
+        sweep => Sweep(sweep.Seed, sweep.GivesTwoPieces));
+
+    private static bool Sweep(int seed, bool givesTwoPieces)
     {
         if (givesTwoPieces)
         {
@@ -90,6 +100,7 @@ public class BossLootSweepTests
         Assert.True(cases > 50_000, $"Only {cases} cases - the sweep would prove nothing.");
         Assert.True(nextToTheStairs > 50, $"Only {nextToTheStairs} places next to the stairs - the sweep would prove nothing.");
         Assert.True(wrong.Count == 0, $"Seed {seed}, stairs at ({stairs.X}|{stairs.Z}):\n{string.Join('\n', wrong)}");
+        return true;
     }
 
     // What is wrong with the four places, in words; empty if nothing is.

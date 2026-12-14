@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.ExceptionServices;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
@@ -43,9 +44,79 @@ public class FirstPersonReachTests(ITestOutputHelper output)
         public Worst Max(Worst other) => other.Value > Value ? other : this;
     }
 
+    // The 18 cases share nothing (each drives its own worlds; Templates is only read) and each takes 12 to 25 s in Debug
+    // (issue #1161): they all start with the first case that asks and run side by side (SharedRuns). A run collects what the
+    // case prints; the case prints it when its run is done, and a failure of the run is thrown again there.
+    private enum Case
+    {
+        Ranged,
+        Melee,
+        Jerk,
+    }
+
+    private sealed class Log
+    {
+        public List<string> Lines { get; } = [];
+
+        public void WriteLine(string line) => Lines.Add(line);
+    }
+
+    private sealed record Finished(IReadOnlyList<string> Lines, ExceptionDispatchInfo? Failure);
+
+    private static readonly SharedRuns<(Case, WeaponKind), Finished> Runs = new(
+        Cases(Case.Ranged, RangedWeapons).Concat(Cases(Case.Melee, MeleeWeapons)).Concat(Cases(Case.Jerk, AllWeapons)),
+        Run);
+
+    private static IEnumerable<(Case, WeaponKind)> Cases(Case which, TheoryData<WeaponKind> weapons)
+    {
+        foreach (var row in weapons)
+        {
+            yield return (which, row);
+        }
+    }
+
+    private static Finished Run((Case Case, WeaponKind Kind) key)
+    {
+        var log = new Log();
+        try
+        {
+            switch (key.Case)
+            {
+                case Case.Ranged:
+                    RangedWeaponStaysWithinReach(key.Kind, log);
+                    break;
+                case Case.Melee:
+                    MeleeWeaponStaysWithinReach(key.Kind, log);
+                    break;
+                default:
+                    WeaponStaysWithinReachThroughAJerk(key.Kind, log);
+                    break;
+            }
+
+            return new(log.Lines, null);
+        }
+        catch (Exception exception)
+        {
+            return new(log.Lines, ExceptionDispatchInfo.Capture(exception));
+        }
+    }
+
+    private void Replay(Finished finished)
+    {
+        foreach (var line in finished.Lines)
+        {
+            output.WriteLine(line);
+        }
+
+        finished.Failure?.Throw();
+    }
+
     [Theory]
     [MemberData(nameof(RangedWeapons))]
-    public void Every_drawn_point_of_a_ranged_weapon_stays_within_reach_in_every_course_of_play(WeaponKind kind)
+    public void Every_drawn_point_of_a_ranged_weapon_stays_within_reach_in_every_course_of_play(WeaponKind kind) =>
+        Replay(Runs.Get((Case.Ranged, kind)));
+
+    private static void RangedWeaponStaysWithinReach(WeaponKind kind, Log output)
     {
         var drawn = new DrawnHands();
         var worst = Worst.None;
@@ -67,15 +138,18 @@ public class FirstPersonReachTests(ITestOutputHelper output)
                 Assert.True(shots == 1, $"{kind}, {course.Name}, shot at {at}: {shots} shots, expected 1.");
             }
 
-            worst = worst.Max(Course(kind, course, sway, none, again, single));
+            worst = worst.Max(Course(output, kind, course, sway, none, again, single));
         }
 
-        Report(kind, worst);
+        Report(output, kind, worst);
     }
 
     [Theory]
     [MemberData(nameof(MeleeWeapons))]
-    public void Every_drawn_point_of_a_melee_weapon_stays_within_reach_in_every_course_of_play(WeaponKind kind)
+    public void Every_drawn_point_of_a_melee_weapon_stays_within_reach_in_every_course_of_play(WeaponKind kind) =>
+        Replay(Runs.Get((Case.Melee, kind)));
+
+    private static void MeleeWeaponStaysWithinReach(WeaponKind kind, Log output)
     {
         var drawn = new DrawnHands();
         var worst = Worst.None;
@@ -99,10 +173,10 @@ public class FirstPersonReachTests(ITestOutputHelper output)
                 Assert.True(swings == 1, $"{kind}, {course.Name}, quick swing at {at}: {swings} swings, expected 1.");
             }
 
-            worst = worst.Max(Course(kind, course, sway, none, charged, quick));
+            worst = worst.Max(Course(output, kind, course, sway, none, charged, quick));
         }
 
-        Report(kind, worst);
+        Report(output, kind, worst);
     }
 
     // The jerk at several moments and pitches, and at every frame rate (review of PR 883): the game draws as many frames as
@@ -125,7 +199,10 @@ public class FirstPersonReachTests(ITestOutputHelper output)
 
     [Theory]
     [MemberData(nameof(AllWeapons))]
-    public void Every_drawn_point_stays_within_reach_through_a_jerk_at_any_moment_and_any_frame_rate(WeaponKind kind)
+    public void Every_drawn_point_stays_within_reach_through_a_jerk_at_any_moment_and_any_frame_rate(WeaponKind kind) =>
+        Replay(Runs.Get((Case.Jerk, kind)));
+
+    private static void WeaponStaysWithinReachThroughAJerk(WeaponKind kind, Log output)
     {
         var drawn = new DrawnHands();
         var press = Weapons.Info(kind).Hand == WeaponHand.Melee ? "quick swing" : "shot";
@@ -164,7 +241,7 @@ public class FirstPersonReachTests(ITestOutputHelper output)
             worst = worst.Max(faster);
         }
 
-        Report(kind, worst);
+        Report(output, kind, worst);
     }
 
     // One way through a jerk course: the button pressed at tick at, or not at all, at frames frames per tick.
@@ -190,7 +267,7 @@ public class FirstPersonReachTests(ITestOutputHelper output)
 
     // Prints the worst case of each way through one course and how far the hands trailed behind the turning view, and gives
     // the worst of them, named with the course. A course that must reach the cap of the trailing (the jerk) has to.
-    private Worst Course(WeaponKind kind, RealCourses.Course course, Sway sway, params Worst[] ways)
+    private static Worst Course(Log output, WeaponKind kind, RealCourses.Course course, Sway sway, params Worst[] ways)
     {
         var each = ways.Select(way => string.Create(CultureInfo.InvariantCulture, $"{way.Value:0.0000} m ({way.Where})"));
         output.WriteLine(string.Create(
@@ -201,7 +278,7 @@ public class FirstPersonReachTests(ITestOutputHelper output)
         return worst with { Where = $"{course.Name}, {worst.Where}" };
     }
 
-    private void Report(WeaponKind kind, Worst worst)
+    private static void Report(Log output, WeaponKind kind, Worst worst)
     {
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{kind}: farthest drawn point {worst.Value:0.0000} m ({worst.Where}), reach {WeaponPose.Reach} m"));
         Assert.True(
