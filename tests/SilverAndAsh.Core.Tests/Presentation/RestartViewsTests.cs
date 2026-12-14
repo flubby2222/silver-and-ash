@@ -40,6 +40,11 @@ public partial class RestartViewsTests
 
         Assert.Equal(1, inStartFresh);
         Assert.Equal(inStartFresh, swaps);
+
+        // A second session would swap the world past StartFresh, the factories hanging on the old one: Program.cs makes
+        // exactly one ("var session = new RunSession(...)") and assigns no other.
+        Assert.Single(Regex.Matches(Program, @"new RunSession\("));
+        Assert.Empty(SessionSwap().Matches(Program));
     }
 
     // The views made for the first world: every local between the player and the input whose value is a new object or
@@ -73,11 +78,15 @@ public partial class RestartViewsTests
         throw new InvalidOperationException("StartFresh is not closed.");
     }
 
-    [GeneratedRegex(@"^[ \t]*(?<name>[A-Z]\w*)[ \t]*=[ \t]*(?<made>new \w+\([^;]*\)|\w+\(\));", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*(?<name>[A-Z_]\w*)[ \t]*=[ \t]*(?<made>new \w+\([^;]*\)|\w+\(\));", RegexOptions.Multiline)]
     private static partial Regex ViewDeclaration();
 
     // An assignment to the world, from anywhere ("session.GameWorld = ..." as well) - except the constructor's one line that
     // takes the first world ("GameWorld = firstWorld;"), which is the world the views are made for, not a swap.
     [GeneratedRegex(@"^[ \t]*(?:\w+\.)?GameWorld[ \t]*=(?!=)(?![ \t]*firstWorld;)", RegexOptions.Multiline)]
     private static partial Regex WorldSwap();
+
+    // A new assignment to the session variable (not its declaration "var session = ...").
+    [GeneratedRegex(@"^[ \t]*session[ \t]*=(?!=)", RegexOptions.Multiline)]
+    private static partial Regex SessionSwap();
 }

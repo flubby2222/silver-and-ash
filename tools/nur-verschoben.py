@@ -4,6 +4,7 @@
 Aufruf:
     python tools/nur-verschoben.py <alt-rev> <alte-datei> <neue-datei> [<neue-datei> ...]
 
+<alte-datei> ist der Pfad relativ zur Repo-Wurzel, mit "/" (src/SilverAndAsh.Game/Program.cs).
 Liest <alte-datei> in der Fassung von <alt-rev> (z. B. origin/main) aus Git und die neuen Dateien aus dem
 Arbeitsbaum. Verglichen werden die Zeilen als Mehrfachmenge, ohne Reihenfolge, Einrückung und führende
 Zugriffswörter (public, internal, private, static, sealed). Nicht gezählt werden Leerzeilen, reine
