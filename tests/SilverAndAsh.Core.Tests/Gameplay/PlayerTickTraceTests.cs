@@ -42,12 +42,25 @@ public class PlayerTickTraceTests
     // Both parcours traces changed on purpose in #800: a reload that breaks off (weapon switch) now raises ReloadCancelled
     // (the crossbow's reload sound stops from it). Without that event the traces give the checksums from before, byte for byte;
     // the Gorm duel stays as it was.
+    // Both parcours traces changed on purpose in #994: S alone + Shift in the air dashes against the looking direction
+    // (also up or down) instead of flat; the bots look up and down, so their backward dashes now leave the flat plane.
+    // The Gorm duel stays as it was.
+    // Both parcours traces changed on purpose in #1024: a melee press made while the blade cools down is remembered for
+    // player.attackBufferWindow and starts the charge in the first ready tick. With a window of 0 the traces give the
+    // checksums from before, byte for byte; the Gorm duel stays as it was.
+    // All three changed on purpose in #1025: a dodge or dash breaks off the recovery of a swing and a reload
+    // (ActionPriority). With the four entries for dodge and dash against MeleeRecovery and Reload set to false the traces
+    // give the checksums from before, byte for byte.
+    // Both parcours traces changed on purpose in #1146: the wait after a shot only runs in the hand, and a weapon put away
+    // before the last fifth of its wait starts the wait again when drawn (the bots switch weapons). Only with both undone
+    // (every carried weapon ticks as before AND PutAway has no effect) the traces give the checksums from before, byte for
+    // byte; either half alone changes them. The Gorm duel stays as it was.
     // Two parcours seeds: together their bots reach almost every line of the tick (one alone misses a few).
-    private const string GormDuelChecksum = "38BF6D01237EB5720F726CD80A15053465F711CD14FE424A144FCC2D43A07A6C";
+    private const string GormDuelChecksum = "CB10AB140E69229310C9B4CAFFB352402FA98D96631F3EAE9257536A3947B65A";
 
     [Theory]
-    [InlineData(1, "EF56D8CECA06C7697B75C048AE153FFAFDD49BC325D0C05773E7281BF1F0C982")]
-    [InlineData(4, "A5E8C607E279927D41557D37111077930BF3706630879E2939B1E5AF28DA3105")]
+    [InlineData(1, "CE52CCABFDDF21C83A80C2653D096FE8E29E483CD59CB9AE70A66DE780B0AC00")]
+    [InlineData(4, "D0327D2AD308054E9753A8949BBAB768C9F21755CEDFA98D3B9A643DFDE35176")]
     public void A_bot_run_through_a_parcours_gives_the_same_trace_as_before(int seed, string checksum)
     {
         var trace = ParcoursTrace(seed, ticks: 6000);
@@ -126,7 +139,7 @@ public class PlayerTickTraceTests
         var start = level.PlayerStartPosition;
         CylinderBody[] bodies = [new(start + new Vector3(4f, 0f, -4f), 0.4f, 1.8f)];
         BoxBody[] boxes = [new(start + new Vector3(-4.5f, 0f, 5f), start + new Vector3(-3.5f, 0.6f, 6f))];
-        var player = new Player(level, () => bodies, Balance.Default, new Random(seed), () => boxes);
+        var player = new Player(level, new Random(seed), () => bodies, Balance.Default, () => boxes);
         player.Equip(1, WeaponKind.Rifle);
         player.Equip(2, WeaponKind.Blunderbuss);
 
@@ -189,7 +202,7 @@ public class PlayerTickTraceTests
             Enumerable.Range(0, 15).Select(x => (x, z) == (7, 3) ? 'P' : '.').ToArray()));
         var level = LevelParser.Parse(string.Join('\n', rows));
         var player = new Player(level, balance: Balance.Default, random: new Random(seed));
-        var gorm = new Gorm(9, player.Position + new Vector3(0f, 0f, 9f), -Vector3.UnitZ, Balance.Default, new Random(seed));
+        var gorm = new Gorm(9, player.Position + new Vector3(0f, 0f, 9f), new Random(seed), -Vector3.UnitZ, Balance.Default);
 
         var random = new Random(seed);
         var trace = new StringBuilder();

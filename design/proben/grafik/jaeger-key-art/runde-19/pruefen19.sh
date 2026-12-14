@@ -1,0 +1,32 @@
+#!/bin/bash
+# Runde 19: baut die Kombination Bandelier + Pelerine mit und ohne Hut (je Atlas 128 und 1024), dann die Pruefungen:
+# figur_pruefen.ps1 (Durchdringung der neuen Teile, Pelerine gegen Arm/Hals/Kragen/Haar/Bandelier, Hand am Griff mit
+# Kontaktflaechen) und textur_pruefen.py (Groesse, Farbzahl, Palette; Haut als gemeldetes Extra).
+# Aufruf: bash pruefen19.sh [nurpruefen]
+cd "$(dirname "$0")" || exit 1
+BL="D:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
+HERE="$(pwd -W)"; ROOT="$HERE/../../../../.."
+if [ "$1" != "nurpruefen" ]; then
+  for h in an aus; do
+    JAEGER_HUT=$h "$BL" --background --python jaeger19.py 2>&1 | grep -E "^(PELERINE|BANDELIER|HAND|DREIECKE Runde|KONTAKT)|Error|Traceback"
+  done
+fi
+GEMEINSAM="hair:collar,body,coat,jabot;body:coat,belt;belt:coat,buckle;hand_r:sleeve,cuff;leg:coat"
+DOLCH="sheath,sheath_fittings,dagger_grip,dagger_guard,dagger_straps:body,coat,belt,arm,hand,hair,leg,bandolier"
+GURT="bandolier,charges,charge_caps,charge_straps:body,arm,collar,hair,jabot,hand,pelerine,coat,belt,buckle"
+GURT2="charges,charge_caps,charge_straps:bandolier"
+PEL="pelerine:body,arm,collar,hair,jabot,hand,head,bandolier,coat"
+GEH="hand_r:stock,barrel,fittings,cock"
+pr() { powershell -NoProfile -ExecutionPolicy Bypass -File "$ROOT/tools/models/figur_pruefen.ps1" -Modell "$HERE/$1" -Durchdringung "$2" -Abstand "$3" -Gehalten "$GEH"; }
+echo "===== mit Hut (Spielfassung 128)"
+pr "jaeger19_mit_hut.glb" "$GEMEINSAM;$DOLCH;$GURT;$GURT2;$PEL;hair:hat;hat:hair,head" "pistol,barrel,stock:hat_brim"
+echo "===== mit Hut (Key-Art 1024)"
+pr "jaeger19_mit_hut_keyart.glb" "$GEMEINSAM;$DOLCH;$GURT;$GURT2;$PEL;hair:hat;hat:hair,head" ""
+echo "===== ohne Hut"
+pr "jaeger19_ohne_hut.glb" "$GEMEINSAM;$DOLCH;$GURT;$GURT2;$PEL;hair_part:head" ""
+HAUT="58,36,40;98,64,60;138,100,88;176,138,120;200,166,146;222,194,174"
+echo "===== Texturen"
+for s in mit_hut ohne_hut; do
+  python "$ROOT/tools/models/textur_pruefen.py" "texturatlas_$s.png" --groesse 128 --max-farben 32 --extra "$HAUT"
+  python "$ROOT/tools/models/textur_pruefen.py" "texturatlas_${s}_keyart_1024.png" --groesse 1024 --max-farben 0 --extra "$HAUT"
+done

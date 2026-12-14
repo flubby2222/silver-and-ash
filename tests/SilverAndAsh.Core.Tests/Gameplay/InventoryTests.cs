@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// <summary>The inventory (G): six places, equipping, swapping, dropping, closing (decision record 0008, issue #193).</summary>
 public class InventoryTests
 {
-    private static Player NewPlayer() => new(LevelParser.Parse("P"));
+    private static Player NewPlayer() => new(LevelParser.Parse("P"), new Random(0));
 
     private static PlayerInput Toggle => PlayerInput.None with { PressMenu = MenuKey.Equipment };
 

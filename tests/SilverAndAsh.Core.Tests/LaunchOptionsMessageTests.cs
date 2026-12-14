@@ -68,7 +68,7 @@ public class LaunchOptionsMessageTests
     public void Unknown_option_message_lists_every_option_in_its_order()
     {
         Assert.Equal(
-            "Unknown option '--nope'. Known: --level <name>, --seed <number>, --give <weapon or item>[:<effect>], --photo <scene>, --bench <scene>, --clip <scene>, --out <folder>, --look <1-4>, --showroom, --course, --window <width>x<height>, --room <file>, --no-enemies, --smoke (alone).",
+            "Unknown option '--nope'. Known: --level <name>, --seed <number>, --give <weapon or item>[:<effect>], --photo <scene>, --bench <scene>, --clip <scene>, --out <folder>, --look <1-4>, --showroom, --course, --window <width>x<height>, --speed <0.5-2>, --room <file>, --no-enemies, --smoke (alone).",
             MessageOf("--nope"));
         Assert.StartsWith("Unknown option '--smoke'.", MessageOf("--smoke"));
         Assert.StartsWith("Unknown option 'heights'.", MessageOf("heights"));

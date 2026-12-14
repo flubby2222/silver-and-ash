@@ -27,8 +27,16 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// </summary>
 public class WorldTickTraceTests
 {
-    // Checksum of the trace as GameWorld.Tick wrote it before the split into phases (issue #486, main at bf060b80).
-    private const string HallChecksum = "437F1DB7A2368CEA721DC41B3AF75D5B5D4BB1F20D86494C7240F739D269FDF0";
+    // Checksum of the trace as GameWorld.Tick wrote it before the split into phases (issue #486, main at bf060b80) - new
+    // since issue #484: the world draws from a stream of its own (SeedStream.World), no longer from the seed itself, so
+    // bats, Gorm and the drops roll other numbers for the same seed.
+    // Changed on purpose in #1024: a melee press made while the blade cools down is remembered for
+    // player.attackBufferWindow and starts the charge in the first ready tick. With a window of 0 the trace gives the
+    // checksum from before, byte for byte.
+    // Changed on purpose in #1025: a dodge or dash breaks off the recovery of a swing and a reload (ActionPriority). With
+    // the four entries for dodge and dash against MeleeRecovery and Reload set to false the trace gives the checksum from
+    // before, byte for byte.
+    private const string HallChecksum = "60E35C883AF541E640D8EB26EF6B6F5A3CBB7ADC0BA99D3FDDFC65147C7E0EC8";
 
     private const int Seed = 495;
 

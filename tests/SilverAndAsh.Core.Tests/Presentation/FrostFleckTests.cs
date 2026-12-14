@@ -223,6 +223,8 @@ public class FrostFleckTests
 
         public bool IsOut => true;
 
+        public bool ComesOutThisTick => false;
+
         public StatusEffects Status { get; } = new();
 
         public Vector3 ShownPosition => body.Position;

@@ -52,6 +52,22 @@ public sealed class Loot
     /// <summary>Its body, for touching players (as big as a consumable).</summary>
     public CylinderBody Body => new(Position, BodySizes.Pickup.Radius, BodySizes.Pickup.Height);
 
+    /// <summary>True once it flies to a player (silver of a cleared room, issue #1041); it does not fall then.</summary>
+    public bool IsFlying { get; private set; }
+
+    /// <summary>
+    /// One tick of flying straight towards <paramref name="target"/> through the air (no collision, so no stair or edge
+    /// stops it) by at most <paramref name="distance"/> metres.
+    /// </summary>
+    public void FlyTowards(Vector3 target, float distance)
+    {
+        IsFlying = true;
+        _velocity = Vector3.Zero;
+        PreviousPosition = Position;
+        var way = target - Position;
+        Position = way.Length() <= distance ? target : Position + (Vector3.Normalize(way) * distance);
+    }
+
     /// <summary>One tick of falling (with <paramref name="gravity"/>) until it lies on the floor.</summary>
     public void Fall(World.Level level, float gravity)
     {

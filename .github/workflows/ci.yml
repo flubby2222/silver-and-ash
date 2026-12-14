@@ -85,3 +85,4 @@ jobs:
           name: testergebnisse
           path: TestResults
           if-no-files-found: ignore
+          retention-days: 3

@@ -36,8 +36,8 @@ public class GormPhase2Tests
         {
             Level = level ?? Hall();
             Balance = balance ?? Tough;
-            Player = new Player(Level, balance: Balance);
-            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), -Vector3.UnitZ, Balance, new Random(seed), arena);
+            Player = new Player(Level, new Random(0), balance: Balance);
+            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), new Random(seed), -Vector3.UnitZ, Balance, arena);
         }
 
         public Level Level { get; }
@@ -94,7 +94,7 @@ public class GormPhase2Tests
     [Fact]
     public void Phase_2_begins_exactly_once_when_he_falls_to_half_his_health()
     {
-        var gorm = new Gorm(9, Vector3.Zero);
+        var gorm = new Gorm(9, Vector3.Zero, new Random(9));
         var events = new List<GameEvent>();
 
         gorm.TakeDamage(DownToHalf(Values) - 1, events);
@@ -114,7 +114,7 @@ public class GormPhase2Tests
     [Fact]
     public void A_deadly_blow_past_half_is_no_roar()
     {
-        var gorm = new Gorm(9, Vector3.Zero);
+        var gorm = new Gorm(9, Vector3.Zero, new Random(9));
         var events = new List<GameEvent>();
 
         gorm.TakeDamage(Values.MaxHealth, events);

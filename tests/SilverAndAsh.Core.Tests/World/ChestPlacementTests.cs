@@ -11,7 +11,9 @@ public class ChestPlacementTests
         .Select(seed => EnemyPlacement.Populate(LevelGenerator.Generate(Templates, seed, Balance.Default.Layout), Balance.Default.Difficulty))
         .ToArray());
 
-    private static readonly ChestsBalance Standard = Balance.Default.Chests;
+    // The standard without its limit on chests above the Beggar's (issue #975): the tests here look at how a chest is
+    // placed and rolled; the limit has its own tests (Good_chests_are_capped_...).
+    private static readonly ChestsBalance Standard = Balance.Default.Chests with { GoodChestsMax = int.MaxValue };
 
     /// <summary>Every combat room gets a chest - to look at many chests.</summary>
     private static readonly ChestsBalance InEveryRoom = Standard with { CombatRoomChance = 1f };
@@ -68,12 +70,41 @@ public class ChestPlacementTests
     }
 
     [Fact]
-    public void About_every_fourth_combat_room_gets_a_chest_by_standard()
+    public void As_many_combat_rooms_get_a_chest_as_the_standard_chance_says()
     {
         var combatRooms = Levels.Value.Sum(level => level.Rooms.Count(room => room.Kind == RoomKind.Combat));
         var chests = AllChests(Standard).Count;
 
-        Assert.InRange(chests / (float)combatRooms, 0.2f, 0.3f);
+        Assert.InRange(chests / (float)combatRooms, Standard.CombatRoomChance - 0.05f, Standard.CombatRoomChance + 0.05f);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Good_chests_are_capped_by_turning_the_surplus_into_Beggars_chests_on_the_same_spot(int most)
+    {
+        var capped = Standard with { GoodChestsMax = most, CombatRoomChance = 1f };
+        var uncapped = capped with { GoodChestsMax = int.MaxValue };
+        var turned = 0;
+        foreach (var level in Levels.Value)
+        {
+            var with = ChestPlacement.Place(level, capped).Chests!;
+            var without = ChestPlacement.Place(level, uncapped).Chests!;
+            var secretGood = with.Count(chest => level.Rooms[chest.Room].Kind == RoomKind.Secret);
+
+            // No chest is lost or moved; the chest of a secret room is never turned.
+            Assert.Equal(without.Select(chest => (chest.X, chest.Z, chest.Room)), with.Select(chest => (chest.X, chest.Z, chest.Room)));
+            Assert.True(with.Count(chest => chest.Tier != ChestTier.Beggar) <= Math.Max(most, secretGood));
+            turned += with.Zip(without).Count(pair => pair.First.Tier != pair.Second.Tier);
+            Assert.All(with.Zip(without).Where(pair => pair.First.Tier != pair.Second.Tier), pair =>
+            {
+                Assert.Equal(ChestTier.Beggar, pair.First.Tier);
+                Assert.NotEqual(RoomKind.Secret, level.Rooms[pair.First.Room].Kind);
+            });
+        }
+
+        Assert.True(turned > 0, "Nothing was turned - the cap proved nothing.");
     }
 
     [Fact]
@@ -88,10 +119,10 @@ public class ChestPlacementTests
         var tiers = AllChests(InEveryRoom).GroupBy(pair => pair.Chest.Tier).ToDictionary(group => group.Key, group => group.Count());
         var total = tiers.Values.Sum();
 
-        // Standard shares: Beggar's 70 % near to 55 % far, Guard's 27 % to 37 %, King's 3 % to 8 %, Vampire's 0 %.
-        Assert.InRange(tiers.GetValueOrDefault(ChestTier.Beggar) / (float)total, 0.55f, 0.7f);
-        Assert.InRange(tiers.GetValueOrDefault(ChestTier.Guard) / (float)total, 0.25f, 0.4f);
-        Assert.InRange(tiers.GetValueOrDefault(ChestTier.King) / (float)total, 0.02f, 0.1f);
+        // Standard shares (#975, provisional): Beggar's 80 % near to 65 % far, Guard's 18 % to 28 %, King's 2 % to 7 %, Vampire's 0 %.
+        Assert.InRange(tiers.GetValueOrDefault(ChestTier.Beggar) / (float)total, 0.6f, 0.8f);
+        Assert.InRange(tiers.GetValueOrDefault(ChestTier.Guard) / (float)total, 0.15f, 0.35f);
+        Assert.InRange(tiers.GetValueOrDefault(ChestTier.King) / (float)total, 0.01f, 0.1f);
         Assert.False(tiers.ContainsKey(ChestTier.Vampire));
     }
 

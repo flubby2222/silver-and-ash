@@ -78,11 +78,28 @@ public class DoorClearanceTests
     public void A_cone_of_exactly_45_degrees_takes_in_the_diagonal_cells()
     {
         // (2, 1) lies exactly 45 degrees beside the way in; the rounding of the angle must not push it out of the cone.
+        // What this checks: the cone edge is not lost to rounding - without the leeway, a bound of "<" instead of "<="
+        // turns it red (probed: "< cone + 0" red, "< cone + 0.001f" still green, "<= cone - 0.001f" red). With the
+        // leeway in place the "<=" itself is not pinned. Acos gives exactly 45 in float for every diagonal cell tried
+        // (all eight ways in, offsets up to 60 cells), so "<= cone + 0" would pass too: the leeway is only a safety
+        // margin. The next test pins its size from above.
         var cone45 = Difficulty with { DoorConeAngle = 45f, DoorDistance = 4f, SideDoorDistance = 10f };
 
         Assert.Equal(4f, DoorClearance.Needed((2, 1), Door, cone45));
         Assert.Equal(4f, DoorClearance.Needed((4, 1), Door, cone45));
         Assert.Equal(10f, DoorClearance.Needed((1, 1), Door, cone45));
+    }
+
+    [Fact]
+    public void The_leeway_of_the_cone_is_a_rounding_margin_not_a_wider_cone()
+    {
+        // A cone a hair under 45 degrees (44.99) leaves the diagonal cells out: the leeway must stay far below that.
+        // It only bounds the leeway to under 0.01 degrees (probed: + 0.011f red, + 0.009f green), it does not fix its size.
+        var almost45 = Difficulty with { DoorConeAngle = 44.99f, DoorDistance = 4f, SideDoorDistance = 10f };
+
+        Assert.Equal(10f, DoorClearance.Needed((2, 1), Door, almost45));
+        Assert.Equal(10f, DoorClearance.Needed((4, 1), Door, almost45));
+        Assert.Equal(4f, DoorClearance.Needed((3, 1), Door, almost45));
     }
 
     [Fact]

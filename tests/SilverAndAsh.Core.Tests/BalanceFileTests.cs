@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Numerics;
 using System.Reflection;
 using System.Text.Json;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests;
@@ -142,6 +144,98 @@ public class BalanceFileTests
         Assert.Equal(0f, result.Balance.Player.PerfectJumpSpeedBonus);
         Assert.Equal(0f, result.Balance.Blade.ConeStartBehind);
         Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void The_attack_buffer_may_be_switched_off_with_zero_but_never_be_negative()
+    {
+        // Issue #1024: "0 = off" is promised in balance.json, so a 0 from the file is accepted and gives a window of no ticks.
+        var off = BalanceFile.Parse("""{ "player": { "attackBufferWindow": 0 } }""");
+        Assert.Equal(0f, off.Balance.Player.AttackBufferWindow);
+        Assert.Empty(off.Warnings);
+        Assert.Equal(0, new InputBuffer(off.Balance.Player.AttackBufferWindow).WindowTicks);
+
+        var negative = BalanceFile.Parse("""{ "player": { "attackBufferWindow": -0.1 } }""");
+        Assert.Equal(Balance.Default.Player.AttackBufferWindow, negative.Balance.Player.AttackBufferWindow);
+        Assert.Contains(negative.Warnings, w => w.Contains("player.attackBufferWindow"));
+    }
+
+    [Fact]
+    public void The_ranged_put_away_buffer_may_be_switched_off_with_zero_but_never_be_negative()
+    {
+        // Issue #1146: "0 = off" is promised in balance.json.
+        var off = BalanceFile.Parse("""{ "player": { "rangedPutAwayBuffer": 0 } }""");
+        Assert.Equal(0f, off.Balance.Player.RangedPutAwayBuffer);
+        Assert.Empty(off.Warnings);
+
+        var negative = BalanceFile.Parse("""{ "player": { "rangedPutAwayBuffer": -0.1 } }""");
+        Assert.Equal(Balance.Default.Player.RangedPutAwayBuffer, negative.Balance.Player.RangedPutAwayBuffer);
+        Assert.Contains(negative.Warnings, w => w.Contains("player.rangedPutAwayBuffer"));
+    }
+
+    [Fact]
+    public void A_knockback_factor_of_zero_lets_an_enemy_stand_firm_and_reaches_the_enemy()
+    {
+        // Issue #1023: "0 = stands firm" is promised in balance.json, so a 0 from the file is accepted - for every kind.
+        var firm = BalanceFile.Parse("""
+            { "ghoul": { "knockbackFactor": 0 }, "bat": { "knockbackFactor": 0 }, "variants": { "ghoul": { "knockbackFactor": 0 } } }
+            """);
+
+        Assert.Empty(firm.Warnings);
+        Assert.Equal(0f, firm.Balance.Ghoul.KnockbackFactor);
+        Assert.Equal(0f, firm.Balance.Bat.KnockbackFactor);
+        Assert.Equal(0f, firm.Balance.Variants.Ghoul.KnockbackFactor);
+        Assert.Equal(0f, new Ghoul(1, Vector3.Zero, balance: firm.Balance).Knockback.Factor);
+        Assert.Equal(0f, new Bat(1, Vector3.Zero, new Random(0), firm.Balance).Knockback.Factor);
+    }
+
+    [Theory]
+    [InlineData("""{ "ghoul": { "knockbackFactor": -1 } }""", "ghoul.knockbackFactor")]
+    [InlineData("""{ "bat": { "knockbackFactor": -0.5 } }""", "bat.knockbackFactor")]
+    [InlineData("""{ "variants": { "ghoul": { "knockbackFactor": -0.1 } } }""", "variants.ghoul.knockbackFactor")]
+    public void A_negative_knockback_factor_falls_back_to_the_standard_with_a_warning(string json, string name)
+    {
+        var loaded = BalanceFile.Parse(json);
+
+        Assert.Contains(loaded.Warnings, w => w.Contains(name));
+        Assert.Equal(Balance.Default.Ghoul.KnockbackFactor, loaded.Balance.Ghoul.KnockbackFactor);
+        Assert.Equal(Balance.Default.Bat.KnockbackFactor, loaded.Balance.Bat.KnockbackFactor);
+        Assert.Equal(Balance.Default.Variants.Ghoul.KnockbackFactor, loaded.Balance.Variants.Ghoul.KnockbackFactor);
+    }
+
+    [Fact]
+    public void The_knockback_factors_of_the_file_are_the_standard_ones()
+    {
+        var file = BalanceFile.Load(RepositoryFiles.Find("assets/balance.json"));
+
+        Assert.Equal(Balance.Default.Ghoul.KnockbackFactor, file.Balance.Ghoul.KnockbackFactor);
+        Assert.Equal(Balance.Default.Bat.KnockbackFactor, file.Balance.Bat.KnockbackFactor);
+        Assert.Equal(Balance.Default.Variants.Ghoul.KnockbackFactor, file.Balance.Variants.Ghoul.KnockbackFactor);
+        Assert.Equal(Balance.Default.Club.Knockback, file.Balance.Club.Knockback);
+    }
+
+    [Fact]
+    public void Silver_may_be_collected_at_once_with_a_delay_of_zero_but_the_delay_is_never_negative()
+    {
+        // Issue #1041: "collectDelay 0 = at once" is promised in balance.json, so a 0 from the file is accepted.
+        var now = BalanceFile.Parse("""{ "silver": { "collectDelay": 0 } }""");
+        Assert.Equal(0f, now.Balance.Silver.CollectDelay);
+        Assert.Empty(now.Warnings);
+
+        var negative = BalanceFile.Parse("""{ "silver": { "collectDelay": -0.5 } }""");
+        Assert.Equal(Balance.Default.Silver.CollectDelay, negative.Balance.Silver.CollectDelay);
+        Assert.Contains(negative.Warnings, w => w.Contains("silver.collectDelay"));
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    public void Silver_never_flies_at_a_speed_of_zero_or_less(string speed)
+    {
+        var result = BalanceFile.Parse("{ \"silver\": { \"flySpeed\": " + speed + " } }");
+
+        Assert.Equal(Balance.Default.Silver.FlySpeed, result.Balance.Silver.FlySpeed);
+        Assert.Contains(result.Warnings, w => w.Contains("silver.flySpeed"));
     }
 
     [Fact]

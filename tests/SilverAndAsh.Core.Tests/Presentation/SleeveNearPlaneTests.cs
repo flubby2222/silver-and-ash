@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
@@ -22,6 +23,7 @@ public class SleeveNearPlaneTests
     {
         // The swing as WeaponView passes it on: SwingCurve in steps of 1 %, with its overshoot past 1 and its dip below 0.
         var pivot = ForearmPivot(file);
+        var kind = file.StartsWith("club", StringComparison.Ordinal) ? WeaponKind.Club : WeaponKind.SilverBlade;
         foreach (var swing in Fractions(100).Select(WeaponPose.SwingCurve).Concat(Fractions(20)))
         {
             foreach (var windUp in Fractions(4))
@@ -30,9 +32,31 @@ public class SleeveNearPlaneTests
                 {
                     AssertBeyondTheNearPlane(
                         file,
-                        WeaponPose.Blade(swing, windUp, tremble),
-                        WeaponPose.BladeForearm(swing, windUp, tremble, pivot),
+                        WeaponPose.MeleeGrip(kind, swing, windUp, tremble),
+                        WeaponPose.MeleeForearm(kind, swing, windUp, tremble, pivot),
                         $"swing {swing}, wind-up {windUp}, tremble {tremble}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void No_part_of_the_axes_sleeve_comes_nearer_than_the_near_plane_within_the_picture()
+    {
+        // Issue #1097: the axe's sleeve turns with the axe's bend and rest turn (WeaponPose.MeleeSleeve), so it stands
+        // elsewhere than the club's on the same file.
+        var pivot = ForearmPivot("club_hand.glb");
+        foreach (var swing in Fractions(100).Select(WeaponPose.SwingCurve).Concat(Fractions(20)))
+        {
+            foreach (var windUp in Fractions(4))
+            {
+                foreach (var tremble in Trembles)
+                {
+                    AssertBeyondTheNearPlane(
+                        "club_hand.glb",
+                        WeaponPose.MeleeSleeve(WeaponKind.HuntersAxe, swing, windUp, tremble),
+                        WeaponPose.MeleeForearm(WeaponKind.HuntersAxe, swing, windUp, tremble, pivot),
+                        $"axe, swing {swing}, wind-up {windUp}, tremble {tremble}");
                 }
             }
         }

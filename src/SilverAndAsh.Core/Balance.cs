@@ -23,7 +23,7 @@ public sealed record Balance
     {
         Cooldown = 0.55f,
         Damage = 50,
-        Knockback = 3f,
+        Knockback = 1.5f,   // issue #1023: a plain swing leaves a ghoul in reach of the next one (before: 3 m)
         ChargedKnockback = 6f,
     };
 
@@ -153,6 +153,9 @@ public sealed record Balance
 
     /// <summary>The ghoul: a crawling enemy.</summary>
     public GhoulBalance Ghoul { get; init; } = new();
+
+    /// <summary>The crypt warden: a slow, heavy enemy with a wide blow (issue #335).</summary>
+    public CryptWardenBalance CryptWarden { get; init; } = new();
 
     /// <summary>Gorm, the Chained: the troll, boss of level 0 (decision record 0007).</summary>
     public GormBalance Gorm { get; init; } = new();
@@ -401,6 +404,9 @@ public sealed record ExperienceBalance
     /// <summary>Experience for killing a bat.</summary>
     public int Bat { get; init; } = 20;
 
+    /// <summary>Experience for killing a crypt warden.</summary>
+    public int CryptWarden { get; init; } = 60;
+
     /// <summary>
     /// What each level costs (issue #503, curve B of the skills draft): every level the same, from a threshold on more.
     /// Each entry holds from its <see cref="LevelCost.FromLevel"/> until the next one - 270 from level 0 to 10, 540 from
@@ -429,10 +435,10 @@ public sealed record ExperienceBalance
 
     /// <summary>Equal when all values and every threshold are equal (a list on its own would compare as the same list).</summary>
     public bool Equals(ExperienceBalance? other) =>
-        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && LevelCosts.SequenceEqual(other.LevelCosts);
+        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden && LevelCosts.SequenceEqual(other.LevelCosts);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, LevelCosts.Count);
+    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, LevelCosts.Count);
 }
 
 /// <summary>One threshold of the level costs: from <paramref name="FromLevel"/> on, every level costs <paramref name="Cost"/> experience.</summary>
@@ -475,6 +481,9 @@ public sealed record DropsBalance
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
 
+    /// <summary>Chance that a killed crypt warden drops something (only ever a consumable - no silver, no key): 0 = never, 1 = always.</summary>
+    public float CryptWardenChance { get; init; } = 0.5f;
+
     /// <summary>Of all drops, this share is consecrated ammunition (0.3 = 30 %); the rest are blood vials.</summary>
     public float ConsecratedAmmoShare { get; init; } = 0.3f;
 }
@@ -502,6 +511,12 @@ public sealed record SilverBalance
 
     /// <summary>Most silver a killed bat drops.</summary>
     public int BatMax { get; init; } = 3;
+
+    /// <summary>How fast silver flies to a player once its room is cleared, in metres per second (issue #1041).</summary>
+    public float FlySpeed { get; init; } = 12f;
+
+    /// <summary>Seconds between the room being cleared and the silver starting to fly (0 = at once; issue #1041).</summary>
+    public float CollectDelay { get; init; } = 0.5f;
 }
 
 /// <summary>Keys open locked doors; each fits every lock and is used up. Chances: 0 = never, 1 = always.</summary>
@@ -566,6 +581,12 @@ public sealed record VariantBalance
 
     /// <summary>How much farther its reach is than the kind's (issue #851): <see cref="GhoulBalance.AttackReach"/> and <see cref="GhoulBalance.HitReach"/> times this.</summary>
     public float ReachFactor { get; init; } = 1.3f;
+
+    /// <summary>
+    /// How much of the kind's push it takes (issue #1023): the kind's knockback factor times this. Below 1 for the
+    /// bigger variant - the same blow puts it off its stride rather than throwing it. 0 = it stands firm.
+    /// </summary>
+    public float KnockbackFactor { get; init; } = 0.25f;
 }
 
 /// <summary>Teleporters at special places of a level (issue #436).</summary>
@@ -592,38 +613,63 @@ public sealed record LootBalance
 
     /// <summary>Chance that a draw is an item rather than a weapon: 0 = always a weapon, 1 = always an item.</summary>
     public float ItemShare { get; init; } = 0.7f;
+
+    /// <summary>
+    /// Fewest pieces of equipment a level holds, chests and Gorm together (issue #974). Which chests hold equipment is
+    /// planned when the run starts; chests that roll none are filled up to this - as far as there are chests.
+    /// </summary>
+    public int PiecesPerLevelMin { get; init; } = 2;
+
+    /// <summary>Most pieces of equipment a level holds, chests and Gorm together (issue #974); more rolled are left out.</summary>
+    public int PiecesPerLevelMax { get; init; } = 4;
+
+    /// <summary>
+    /// How many weapons a level gives for sure, from chests outside secret rooms (or Gorm) - issue #1042, provisional.
+    /// It moves what lies in the chests, it adds no piece: the corridor stays. 0 = no guarantee.
+    /// </summary>
+    public int GuaranteedWeapons { get; init; } = 1;
+
+    /// <summary>How many items a level gives for sure, from chests outside secret rooms (or Gorm) - issue #1042, provisional. 0 = no guarantee.</summary>
+    public int GuaranteedItems { get; init; } = 1;
 }
 
 /// <summary>Chests (decision record 0006). Each tier has its own values - see <see cref="ChestTierBalance"/>.</summary>
 public sealed record ChestsBalance
 {
     /// <summary>Chance that a combat room gets a chest (on one of its chest places): 0 = never, 1 = always.</summary>
-    public float CombatRoomChance { get; init; } = 0.25f;
+    public float CombatRoomChance { get; init; } = 0.15f;
 
     /// <summary>Fewest chests in a treasure room (never more than it has chest places).</summary>
     public int TreasureChestsMin { get; init; } = 1;
 
     /// <summary>Most chests in a treasure room.</summary>
-    public int TreasureChestsMax { get; init; } = 2;
+    public int TreasureChestsMax { get; init; } = 1;
+
+    /// <summary>
+    /// Most chests above the Beggar's in a level (issue #975). Each of them holds a piece of equipment, so this keeps the
+    /// level inside <see cref="LootBalance.PiecesPerLevelMax"/> (one less with Gorm in it): the surplus chests of the lowest
+    /// tiers become Beggar's Chests when the chests are placed. Provisional.
+    /// </summary>
+    public int GoodChestsMax { get; init; } = 3;
 
     /// <summary>Beggar's Chest (wood).</summary>
     public ChestTierBalance Beggar { get; init; } = new()
     {
-        CombatShareNear = 0.7f, CombatShareFar = 0.55f, TreasureShare = 0.2f, LockedTreasureShare = 0.15f, SecretShare = 0f,
+        CombatShareNear = 0.8f, CombatShareFar = 0.65f, TreasureShare = 0.4f, LockedTreasureShare = 0.15f, SecretShare = 0f,
         LockedChance = 0.1f, SilverMin = 10, SilverMax = 20, BloodVialChance = 0.1f, EquipmentChance = 0.3f,
     };
 
     /// <summary>Guard's Chest (metal).</summary>
     public ChestTierBalance Guard { get; init; } = new()
     {
-        CombatShareNear = 0.27f, CombatShareFar = 0.37f, TreasureShare = 0.45f, LockedTreasureShare = 0.3f, SecretShare = 0.35f,
+        CombatShareNear = 0.18f, CombatShareFar = 0.28f, TreasureShare = 0.35f, LockedTreasureShare = 0.3f, SecretShare = 0.35f,
         LockedChance = 0.35f, SilverMin = 20, SilverMax = 35, BloodVialChance = 0.25f, EquipmentChance = 0.5f,
     };
 
     /// <summary>King's Chest (gold).</summary>
     public ChestTierBalance King { get; init; } = new()
     {
-        CombatShareNear = 0.03f, CombatShareFar = 0.08f, TreasureShare = 0.3f, LockedTreasureShare = 0.45f, SecretShare = 0.5f,
+        CombatShareNear = 0.02f, CombatShareFar = 0.07f, TreasureShare = 0.2f, LockedTreasureShare = 0.45f, SecretShare = 0.5f,
         LockedChance = 0.7f, SilverMin = 40, SilverMax = 60, BloodVialChance = 0.5f, EquipmentChance = 0.8f,
     };
 
@@ -743,6 +789,15 @@ public sealed record DifficultyBalance
 
     /// <summary>What a bat costs.</summary>
     public int BatCost { get; init; } = 3;
+
+    /// <summary>What a crypt warden costs.</summary>
+    public int CryptWardenCost { get; init; } = 8;
+
+    /// <summary>
+    /// Crypt wardens appear only in the combat rooms at most this many steps of distance short of the boss room (0 = in
+    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one.
+    /// </summary>
+    public int CryptWardenRoomsBeforeBoss { get; init; } = 2;
 
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
@@ -1033,6 +1088,19 @@ public sealed record PlayerBalance
     /// <summary>Dodge: stamina cost in segments.</summary>
     public int DodgeStaminaSegments { get; init; } = 2;
 
+    /// <summary>
+    /// Input buffering (issue #1024): a melee press this many seconds before the weapon is ready again is remembered
+    /// and starts the next swing in the first tick it may - pressed earlier, it is lost. 0 = no buffering.
+    /// </summary>
+    public float AttackBufferWindow { get; init; } = 0.2f;
+
+    /// <summary>
+    /// Ranged weapons (issue #1146): the wait after a shot only runs while the weapon is in the hand. Put away with
+    /// no more than this share of the wait left (0.2 = the last fifth), the weapon is ready when drawn again; put away
+    /// earlier, the wait starts again from the full length. 0 = no buffer.
+    /// </summary>
+    public float RangedPutAwayBuffer { get; init; } = 0.2f;
+
     /// <summary>Ducking and standing up take this long, in seconds (smooth, no jerk).</summary>
     public float CrouchTransitionTime { get; init; } = 0.1f;
 }
@@ -1080,6 +1148,13 @@ public sealed record MeleeBalance
 
     /// <summary>The push (or the pull, <see cref="PullTo"/>) takes this long (seconds); meanwhile the enemy does nothing else.</summary>
     public float KnockbackTime { get; init; } = 0.25f;
+
+    /// <summary>
+    /// The push of one attack of this weapon (issue #1023), before the enemy's own factor: the plain swing
+    /// (<paramref name="charge"/> 0) pushes <see cref="Knockback"/>, the fully charged one (1) <see cref="ChargedKnockback"/>,
+    /// linear in between.
+    /// </summary>
+    public float KnockbackAt(float charge) => Knockback + (charge * (ChargedKnockback - Knockback));
 
     /// <summary>
     /// A hit pulls ghouls and bats in towards the one who swung (not Gorm) until they stand this far from them,
@@ -1333,6 +1408,55 @@ public sealed record GhoulBalance
 
     /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
     public float RepathTime { get; init; } = 0.5f;
+
+    /// <summary>
+    /// How much of a blow's push it takes (issue #1023): the attack's knockback times this. 1 = as far as the attack
+    /// says (the ghoul is the middle measure), 0 = it stands firm.
+    /// </summary>
+    public float KnockbackFactor { get; init; } = 1f;
+}
+
+/// <summary>Balancing values of the crypt warden (issue #335): slow, nearly proof against blows from the front, one wide blow.</summary>
+public sealed record CryptWardenBalance
+{
+    /// <summary>Health.</summary>
+    public int MaxHealth { get; init; } = 300;
+
+    /// <summary>Seconds the dead body lies on the ground before it disappears.</summary>
+    public float CorpseTime { get; init; } = 2.5f;
+
+    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
+    public float SightRange { get; init; } = 14f;
+
+    /// <summary>Walking speed in m/s - slower than the ghoul's crawl: it advances, nothing more.</summary>
+    public float Speed { get; init; } = 1.6f;
+
+    /// <summary>It starts its blow when a player is this close (centre to centre, flat), in metres.</summary>
+    public float AttackReach { get; init; } = 3f;
+
+    /// <summary>The blow hits a player up to this far away (centre to centre, flat), in metres - a wide sweep with the pole.</summary>
+    public float HitReach { get; init; } = 3.4f;
+
+    /// <summary>The blow hits a player at most this many degrees to the side of where it faced when it started drawing back: a wide arc.</summary>
+    public float SwingHalfAngle { get; init; } = 100f;
+
+    /// <summary>Seconds of drawing back before the blow - always this long, the time to get out of reach or to go round it.</summary>
+    public float WindUpTime { get; init; } = 1f;
+
+    /// <summary>Damage of the blow.</summary>
+    public int SwingDamage { get; init; } = 40;
+
+    /// <summary>Seconds of rest after the blow - the moment to strike back.</summary>
+    public float RecoverTime { get; init; } = 1.4f;
+
+    /// <summary>"In front" is at most this many degrees to the side of the direction it looks in.</summary>
+    public float FrontHalfAngle { get; init; } = 60f;
+
+    /// <summary>What a hit from the front still does (0.1 = a tenth of the damage, at least 1 point); from the side and from behind it does all.</summary>
+    public float FrontDamageFactor { get; init; } = 0.1f;
+
+    /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
+    public float RepathTime { get; init; } = 0.5f;
 }
 
 /// <summary>Balancing values of the vampire bat.</summary>
@@ -1400,6 +1524,12 @@ public sealed record BatBalance
 
     /// <summary>The way to its target is searched again at most this often, in seconds.</summary>
     public float RepathTime { get; init; } = 0.5f;
+
+    /// <summary>
+    /// How much of a blow's push it takes (issue #1023): the attack's knockback times this. Above 1: the small, light
+    /// bat flies further than a ghoul from the same blow. 0 = it stands firm.
+    /// </summary>
+    public float KnockbackFactor { get; init; } = 1.5f;
 }
 
 /// <summary>

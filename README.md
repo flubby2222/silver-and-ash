@@ -48,7 +48,7 @@ Silver & Ash ist ein **Lernprojekt**: Ziel ist es, den Ablauf professioneller So
 
 **Einstellungen** erreichst du vom Titelbild und aus dem Esc-Menü: Mausempfindlichkeit, Gesamtlautstärke, Lautstärke der Effekte (alle kurzen Geräusche), Lautstärke der Atmosphäre (die Musik) und Fenster oder Vollbild. **Links/Rechts** ändert einen Wert in Schritten. Mit der Maus greifst du einen Regler: Ein Klick setzt ihn an die Klickstelle, und solange du die linke Taste hältst, folgt er der Maus nach links und rechts. Ein Klick auf die Zeile „Display“ schaltet zwischen Fenster und Vollbild um. Jede Änderung wirkt sofort. Das Spiel speichert sie lokal in `%LOCALAPPDATA%\SilverAndAsh\settings.json` – kein Spielstand, nichts wird verschickt – und startet beim nächsten Mal genauso. Fehlt die Datei oder ist sie kaputt, gelten die Standardwerte (volle Lautstärke, Fenster). **Beenden** fragt vorher nach; vorausgewählt ist „Cancel“.
 
-**Run-Statistik:** Jeder beendete Durchlauf (Tod oder Sieg) landet als eine Zeile in `%LOCALAPPDATA%\SilverAndAsh\runs.log`, z. B. `2026-11-15 18:40:12 | won | seed 123 | 12:34 | ghouls 31 | bats 9 | dealt 4210 | taken 380 | level 6 | rooms 9/9`. Auch das bleibt auf dem eigenen Rechner.
+**Run-Statistik:** Jeder Durchlauf (Tod, Sieg oder Abbruch) landet als eine Zeile in `%LOCALAPPDATA%\SilverAndAsh\runs.log`, z. B. `2026-11-15 18:40:12 | won | seed 123 | 12:34 | ghouls 31 | bats 9 | dealt 4210 | taken 380 | level 6 | rooms 9/9 | silver 142 | gorm slain 1:23 | ticks 45264 | room boss/great-hall.txt`. Auch das bleibt auf dem eigenen Rechner. Die Spielzeit wertet `tools/spielzeit.ps1` aus ([docs/balancing.md](docs/balancing.md#spielzeit-ablesen-963)).
 
 ## Rechte
 

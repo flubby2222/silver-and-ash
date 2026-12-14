@@ -21,25 +21,27 @@ Eine Endung wie `-beta` (z. B. `v0.3.0-beta`) markiert das Release auf GitHub al
 1. **Alles für den Meilenstein ist gemergt**, die CI auf `main` ist grün.
    - Dazu gehört eine **Balancing-Runde**: Balance-Report laufen lassen, einen ganzen Durchlauf spielen, `runs.log` ansehen und Werte anpassen (siehe [balancing.md](balancing.md#balancing-runden)). Ihr Ergebnis steht im Protokoll dort.
    - Für den **Spieltest** stehen die offenen Urteile des Releases als Stationen in der **Prüfstrecke** (`dotnet run --project src/SilverAndAsh.Game -- --course`, nur in der Debug-Version). Kommt ein neues Urteil dazu, wird es ein Eintrag in ihrer Liste (siehe [pruefstrecke.md](pruefstrecke.md)).
+   - Vor dem Spieltest legt die Leitung die **Spieltest-Liste** vor ([spieltest-liste.md](spieltest-liste.md)): eine Zeile je sichtbarer Änderung seit dem letzten Spieltest. Nach dem Spieltest fragt sie jede offene Zeile ab; aus einem Problem wird sofort ein Issue.
 2. **CHANGELOG abschließen** – per Pull Request (`main` ist geschützt). Weil jeder PR seine Änderung schon unter *Unveröffentlicht* eingetragen hat, ist das nur noch Umbenennen: *Unveröffentlicht* wird zu `## [0.1.0] – 2026-11-22 – Name des Meilensteins`, darüber kommt ein neuer, leerer *Unveröffentlicht*-Abschnitt, unten die Vergleichs-Links.
 3. **Lokal auf den neuesten Stand:**
    ```
    git switch main
    git pull
    ```
-4. **Prüfen, worauf das Tag kommt:** `git tag` setzt das Tag auf den Commit, auf dem du gerade stehst. Der oberste Commit muss der Merge des Changelog-PRs sein:
+4. **Optional: Probe von Hand.** Wer sichergehen will, dass sich das Paket bauen lässt, startet vorher den Workflow **Release** von Hand auf `main` (siehe unten, *Wie funktioniert das?*). Ein Release entsteht dabei nicht.
+5. **Prüfen, worauf das Tag kommt:** `git tag` setzt das Tag auf den Commit, auf dem du gerade stehst. Der oberste Commit muss der Merge des Changelog-PRs sein:
    ```
    git log --oneline -1
    ```
    (v0.3.1 wurde ohne diesen Blick auf einem veralteten `main` getaggt und enthielt den Fix nicht – siehe CHANGELOG.)
-5. **Tag setzen und hochladen:**
+6. **Tag setzen und hochladen:**
    ```
    git tag -a v0.1.0 -m "Silver & Ash 0.1.0 – Walking Skeleton"
    git push origin v0.1.0
    ```
-6. **Zuschauen:** Unter *Actions* läuft der Workflow **Release** (ca. 3–5 Minuten). Danach liegt das Release unter *Releases* – mit der `.zip` und automatisch erzeugten Notizen aus den gemergten Pull Requests.
-7. **Ausprobieren:** `.zip` herunterladen, entpacken, `SilverAndAsh.Game.exe` starten. Unten rechts muss die Versionsnummer stehen.
-8. **Abschließen:** Release-Issue schließen und den **Meilenstein schließen** (*Issues → Milestones → Close*). Claude schreibt die Retro.
+7. **Zuschauen:** Unter *Actions* läuft der Workflow **Release** (ca. 3–5 Minuten). Danach liegt das Release unter *Releases* – mit der `.zip` und automatisch erzeugten Notizen aus den gemergten Pull Requests.
+8. **Ausprobieren:** `.zip` herunterladen, entpacken, `SilverAndAsh.Game.exe` starten. Unten rechts muss die Versionsnummer stehen.
+9. **Abschließen:** Release-Issue schließen und den **Meilenstein schließen** (*Issues → Milestones → Close*). Claude schreibt die Retro.
 
 ## Wenn etwas schiefgeht
 
@@ -48,4 +50,8 @@ Eine Endung wie `-beta` (z. B. `v0.3.0-beta`) markiert das Release auf GitHub al
 
 ## Wie funktioniert das?
 
-Siehe [`.github/workflows/release.yml`](../.github/workflows/release.yml). Bei jedem Pull Request, der das Spiel ändert, läuft derselbe Workflow als **Probelauf**: Er baut die `.zip`, veröffentlicht aber nichts. Die `.zip` lässt sich trotzdem herunterladen (im Workflow-Lauf unter *Artifacts*).
+Siehe [`.github/workflows/release.yml`](../.github/workflows/release.yml). Der Workflow startet nur bei einem Tag `v*` und von Hand. Bei Pull Requests läuft er nicht (Entscheidung vom 2026-12-08, Issue #1054: spart CI-Kosten); ein Verpackungsfehler fällt deshalb erst beim Tag oder bei einem Lauf von Hand auf.
+
+**Probe von Hand:** *Actions → Release → „Run workflow“*, als Ref `main`. Der Lauf baut die `.zip`, veröffentlicht aber nichts; die `.zip` liegt im Workflow-Lauf unter *Artifacts* und bleibt dort 3 Tage.
+
+**Achtung:** Wählt man als Ref einen Tag, veröffentlicht der Lauf wie ein Tag-Push und ersetzt die `.zip` eines bestehenden Release.

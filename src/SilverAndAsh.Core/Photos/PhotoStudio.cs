@@ -40,6 +40,10 @@ public sealed class PhotoStudio
     /// <summary>A run of level 0 as it begins: start room, level name, standard weapons.</summary>
     public GameWorld StartRun() => _levelZero.NewRun(Seed, Balance);
 
+    /// <summary>A run of level 0 as <see cref="StartRun()"/>, but with the highest health of the player <paramref name="maxHealth"/> (issue #972).</summary>
+    public GameWorld StartRun(int maxHealth) =>
+        _levelZero.NewRun(Seed, Balance with { Player = Balance.Player with { MaxHealth = maxHealth } });
+
     /// <summary>
     /// Level 0 with the player in a room of <paramref name="kind"/>: on the floor cell farthest from its middle that
     /// still sees the middle (past pillars and corners), looking there a little downwards, so the floor and what stands
@@ -50,14 +54,8 @@ public sealed class PhotoStudio
     {
         var (generated, room) = FirstRoom(kind);
         var level = generated.Level;
-        var averageX = (float)room.FloorCells.Average(cell => cell.X);
-        var averageZ = (float)room.FloorCells.Average(cell => cell.Z);
-        var middle = room.FloorCells
-            .OrderBy(cell => ((cell.X - averageX) * (cell.X - averageX)) + ((cell.Z - averageZ) * (cell.Z - averageZ)))
-            .ThenBy(cell => cell.Z)
-            .ThenBy(cell => cell.X)
-            .Select(cell => level.CellCenter(cell.X, cell.Z) + new Vector3(0f, LookHeight, 0f))
-            .First();
+        var (middleX, middleZ) = PlacementMath.MiddleCell(room.FloorCells);
+        var middle = level.CellCenter(middleX, middleZ) + new Vector3(0f, LookHeight, 0f);
 
         var world = World(generated, BestPlace(level, room, middle, cell => -Vector3.Distance(level.CellCenter(cell.X, cell.Z), middle)));
         Face(world.Player, middle);
@@ -72,7 +70,7 @@ public sealed class PhotoStudio
     {
         var (generated, room) = FirstRoom(RoomKind.Antechamber);
         var level = generated.Level;
-        var entrance = generated.Doors.Single(door => door.Kind != DoorKind.Boss && (door.RoomA == room.Index || door.RoomB == room.Index));
+        var entrance = generated.Doors.Single(door => door.Kind != DoorKind.Boss && door.Joins(room.Index));
         var middle = new Vector3(
             ((float)room.FloorCells.Average(cell => cell.X) + 0.5f) * Level.CellSize,
             level[room.FloorCells[0].X, room.FloorCells[0].Z].FloorHeight + LookHeight,
@@ -156,7 +154,13 @@ public sealed class PhotoStudio
     /// Level 0 with the player in the boss room, on the floor cell nearest to <paramref name="metres"/> from Gorm that
     /// sees him, looking at him.
     /// </summary>
-    public GameWorld BeforeGorm(float metres)
+    public GameWorld BeforeGorm(float metres) => BeforeGorm(metres, Balance);
+
+    /// <summary>As <see cref="BeforeGorm(float)"/>, but with the highest health of the player <paramref name="maxHealth"/> (issue #973).</summary>
+    public GameWorld BeforeGorm(float metres, int maxHealth) =>
+        BeforeGorm(metres, Balance with { Player = Balance.Player with { MaxHealth = maxHealth } });
+
+    private GameWorld BeforeGorm(float metres, Balance balance)
     {
         var (generated, room) = FirstRoom(RoomKind.Boss);
         var level = generated.Level;
@@ -164,7 +168,7 @@ public sealed class PhotoStudio
         var head = gorm + new Vector3(0f, LookHeight, 0f);
         var cell = BestPlace(level, room, head, cell => MathF.Abs(Vector3.Distance(level.CellCenter(cell.X, cell.Z), gorm) - metres));
 
-        var world = World(generated, cell);
+        var world = World(generated, cell, balance);
         Face(world.Player, Middle(world.Gorm!.Body));
         return world;
     }
@@ -200,6 +204,13 @@ public sealed class PhotoStudio
     /// </summary>
     public GameWorld Arena(char figure, int metres, float ceiling = Cell.DefaultCeilingHeight, TextureVariant floor = TextureVariant.A, Balance? balance = null) =>
         ArenaOf(HallText(metres, x => x == HallWidth / 2 ? figure : null), ceiling, floor, balance ?? Balance);
+
+    /// <summary>
+    /// The bare hall of <see cref="Arena"/> with a crypt warden <paramref name="metres"/> in front of the player (issue #335);
+    /// the warden has no symbol in a map, so it is set into the level by its cell.
+    /// </summary>
+    public GameWorld ArenaCryptWarden(int metres, float ceiling = Cell.DefaultCeilingHeight) =>
+        ArenaOf(HallText(metres, _ => null), ceiling, TextureVariant.A, Balance, [(HallWidth / 2, 2 + (metres / (int)Level.CellSize))]);
 
     /// <summary>
     /// The bare hall of <see cref="Arena"/>, with a step (issue #785): every column beyond the figure's (larger x) is a
@@ -260,9 +271,14 @@ public sealed class PhotoStudio
         return world;
     }
 
-    private GameWorld ArenaOf(string text, float ceiling, TextureVariant floor, Balance balance)
+    private GameWorld ArenaOf(string text, float ceiling, TextureVariant floor, Balance balance, IEnumerable<(int X, int Z)>? wardenCells = null)
     {
         var level = LevelParser.Parse(text);
+        if (wardenCells is not null)
+        {
+            level = level.WithEnemies([], [], null, wardenCells);
+        }
+
         if (ceiling != Cell.DefaultCeilingHeight)
         {
             level = level.WithCells(
@@ -539,14 +555,14 @@ public sealed class PhotoStudio
     {
         var generated = _levelZero.Build(seed, Balance);
         var antechamber = generated.Rooms.Single(room => room.Kind == RoomKind.Antechamber);
-        var entrance = generated.Doors.Single(door => door.Kind != DoorKind.Boss && (door.RoomA == antechamber.Index || door.RoomB == antechamber.Index));
-        var before = generated.Rooms[entrance.RoomA == antechamber.Index ? entrance.RoomB : entrance.RoomA];
+        var entrance = generated.Doors.Single(door => door.Kind != DoorKind.Boss && door.Joins(antechamber.Index));
+        var before = generated.Rooms[entrance.Beyond(antechamber.Index)];
         if (before.Kind != RoomKind.Combat)
         {
             return null;
         }
 
-        var doors = generated.Doors.Where(door => door.RoomA == before.Index || door.RoomB == before.Index).ToList();
+        var doors = generated.Doors.Where(door => door.Joins(before.Index)).ToList();
         var (x, z) = before.FloorCells
             .Where(cell => doors.All(door => Math.Max(Math.Abs(cell.X - door.X), Math.Abs(cell.Z - door.Z)) >= 2))
             .OrderBy(cell => ((cell.X - entrance.X) * (cell.X - entrance.X)) + ((cell.Z - entrance.Z) * (cell.Z - entrance.Z)))
@@ -773,9 +789,9 @@ public sealed class PhotoStudio
     // A run of level 0 on this level (without the level name banner), the player moved onto cell `cell` before the
     // first tick. Moved, not started there: treasure and secret rooms are wall for enemies, so no level may start a
     // player inside them.
-    private GameWorld World(GeneratedLevel generated, (int X, int Z) cell)
+    private GameWorld World(GeneratedLevel generated, (int X, int Z) cell, Balance? balance = null)
     {
-        var world = new GameWorld(generated.Level, generated.Seed, Balance, generated.Doors, generated.Rooms, generated.Chests)
+        var world = new GameWorld(generated.Level, generated.Seed, balance ?? Balance, generated.Doors, generated.Rooms, generated.Chests)
         {
             Surfaces = SurfaceVariants.For(generated),
         };

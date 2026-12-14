@@ -85,6 +85,8 @@ public sealed partial class ShowroomLayout
 
         public List<ExhibitCryptWarden> Wardens { get; } = [];
 
+        public List<ExhibitHunter> Hunters { get; } = [];
+
         public List<(int Section, ShowroomPart Part, ExhibitWallPillar Pillar)> Pillars { get; set; } = [];
 
         public List<ExhibitCeilingArch> Arches { get; set; } = [];
@@ -250,6 +252,7 @@ public sealed partial class ShowroomLayout
                 {
                     CrossbowSkeletons = Skeletons,
                     CryptWardens = Wardens,
+                    Hunters = Hunters,
                     WallPillars = [.. Pillars.Select(pillar => pillar.Pillar)],
                     CeilingArches = Arches,
                     WallNiches = Niches,

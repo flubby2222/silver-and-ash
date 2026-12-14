@@ -14,6 +14,27 @@ public class DamageRulesTests
         Assert.Equal(new DamageResult(Base, false), result);
     }
 
+    [Theory]
+    [InlineData(3, 0.1f)]
+    [InlineData(1, 0.1f)]
+    [InlineData(4, 0.05f)]
+    public void A_guard_turns_the_damage_down_but_a_hit_that_does_damage_still_does_one_point(int baseDamage, float guard)
+    {
+        // The unrounded share is below half a point (0.3, 0.1, 0.2): rounding alone would give 0.
+        Assert.True(baseDamage * guard < 0.5f);
+
+        var result = DamageRules.Standard().Calculate(new Hit(Weapon.Blade, HitZone.Body, baseDamage, TargetGuard: guard));
+
+        Assert.Equal(new DamageResult(1, false), result);
+    }
+
+    [Fact]
+    public void A_guard_never_makes_nothing_into_a_point_and_a_closed_guard_lets_nothing_through()
+    {
+        Assert.Equal(0, DamageRules.Standard().Calculate(new Hit(Weapon.Blade, HitZone.Body, 0, TargetGuard: 0.1f)).Amount);
+        Assert.Equal(0, DamageRules.Standard().Calculate(new Hit(Weapon.Blade, HitZone.Body, 40, TargetGuard: 0f)).Amount);
+    }
+
     [Fact]
     public void A_pistol_headshot_does_triple_damage_and_is_critical()
     {

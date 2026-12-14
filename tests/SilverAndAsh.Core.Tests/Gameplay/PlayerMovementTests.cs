@@ -16,7 +16,7 @@ public class PlayerMovementTests
     // A large open hall (60 x 60 m), so walls never get in the way of these movement tests.
     private static readonly Level OpenHall = CreateOpenHall(size: 31);
 
-    private static Player NewPlayer() => new(OpenHall);
+    private static Player NewPlayer() => new(OpenHall, new Random(0));
 
     private static Level CreateOpenHall(int size)
     {
@@ -150,7 +150,7 @@ public class PlayerMovementTests
             .P.
             ...
             ###
-            """));
+            """), new Random(0));
 
         RunTicks(player, Forward, 120);
 

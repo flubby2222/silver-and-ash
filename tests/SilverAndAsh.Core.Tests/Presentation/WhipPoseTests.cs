@@ -134,7 +134,7 @@ public class WhipPoseTests
         foreach (var (progress, windUp, name) in Poses())
         {
             var swing = WeaponPose.SwingCurve(progress);
-            var pose = WeaponPose.MeleeBend(WeaponKind.Whip, swing, windUp) * WeaponPose.Blade(swing, windUp, 0f);
+            var pose = WeaponPose.MeleeBend(WeaponKind.Whip, swing, windUp) * WeaponPose.MeleeGrip(WeaponKind.Whip, swing, windUp, 0f);
             if (WhipPose.ShowsStrike(progress, swing))
             {
                 WeaponPoseTests.AssertWithinReach("whip_strike.glb", pose, _ => Matrix4x4.Identity, part => part == WhipPose.Handle);
@@ -164,7 +164,7 @@ public class WhipPoseTests
             foreach (var (progress, windUp, name) in Poses())
             {
                 var swing = WeaponPose.SwingCurve(progress);
-                var frame = WeaponPose.MeleeBend(WeaponKind.Whip, swing, windUp) * WeaponPose.Blade(swing, windUp, 0f) * shrink;
+                var frame = WeaponPose.MeleeBend(WeaponKind.Whip, swing, windUp) * WeaponPose.MeleeGrip(WeaponKind.Whip, swing, windUp, 0f) * shrink;
                 foreach (var (part, pivot, corners, triangles) in parts)
                 {
                     var nearer = part == WhipPose.Handle ? frame : frame * Matrix4x4.CreateScale(WhipPose.LoopNearer);
@@ -267,7 +267,7 @@ public class WhipPoseTests
         var frames = new Matrix4x4[rig.Count];
         WhipPose.LashTurns(progress, turns);
         var swing = WeaponPose.SwingCurve(progress);
-        rig.Pose(turns, WeaponPose.MeleeBend(WeaponKind.Whip, swing, 0f) * WeaponPose.Blade(swing, 0f, 0f), frames);
+        rig.Pose(turns, WeaponPose.MeleeBend(WeaponKind.Whip, swing, 0f) * WeaponPose.MeleeGrip(WeaponKind.Whip, swing, 0f, 0f), frames);
         var tip = WeaponPoseTests.Triangles("whip_strike.glb").Single(part => part.Name == WhipPose.Segment(WhipPose.SegmentCount));
         return tip.Corners.Select(corner => Vector3.Transform(corner, frames[^1])).MaxBy(corner => corner.Length());
     }

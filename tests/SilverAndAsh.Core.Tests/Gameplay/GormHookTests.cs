@@ -36,9 +36,9 @@ public class GormHookTests
         {
             Level = level ?? Hall();
             Balance = balance ?? Tough;
-            Player = new Player(Level, balance: Balance);
+            Player = new Player(Level, new Random(0), balance: Balance);
             var facing = distance >= 0f ? -Vector3.UnitZ : Vector3.UnitZ;
-            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), facing, Balance, new Random(1));
+            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), new Random(1), facing, Balance);
         }
 
         public Level Level { get; }
@@ -404,9 +404,9 @@ public class GormHookTests
     {
         // Behind a full wall across the hall, so the count runs without a throw. Both players stand at the start.
         var level = Hall(wall: (_, z) => z == 8);
-        var first = new Player(level, balance: Tough);
-        var second = new Player(level, balance: Tough);
-        var gorm = new Gorm(9, first.Position + new Vector3(0f, 0f, 23f), -Vector3.UnitZ, Tough, new Random(1));
+        var first = new Player(level, new Random(0), balance: Tough);
+        var second = new Player(level, new Random(0), balance: Tough);
+        var gorm = new Gorm(9, first.Position + new Vector3(0f, 0f, 23f), new Random(1), -Vector3.UnitZ, Tough);
         var events = new List<GameEvent>();
         void Tick()
         {

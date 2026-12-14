@@ -43,3 +43,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-nachziehen.tests.ps
 ```
 
 Die Tests bauen ein Wegwerf-Repository im Temp-Ordner und prüfen beide Richtungen: verschobene Nachbarzeilen und gelöste Listen-Konflikte → gleicher Fingerabdruck; geänderter eigener Eintrag, Eintrag unter anderer Überschrift, doppelte fremde Zeile, Konflikt im Code → nicht übertragen. Ein eigener Abschnitt prüft, dass eine echte Code-Änderung nie übertragen wird, egal von wo und wie das Skript gestartet wird (Unterordner, Pfade mit `..`, fremde `GIT_*`-Variablen, Repo-Einstellungen, ungesicherte Änderungen, Binärdateien, Groß/Klein, Zeilenenden). Am Ende vergleicht der Test die Zahl der gelaufenen Prüfungen mit der erwarteten, damit ein abgebrochener Block nicht als grün durchgeht.
+
+## Überschneidungen offener PRs prüfen
+
+`tools/pr-ueberschneidung.ps1` liest nur (`gh pr list`, `gh pr view --json files`) und nennt jede Datei, die in mehr als einem offenen PR vorkommt, mit den PR-Nummern; Exit 1 bei Überschneidung, sonst 0 (Exit 2: PRs nicht lesbar). Es gehört zu den Listen-Dateien oben: Die dort genannten fünf Dateien melden sich fast immer, weil jeder PR eine Zeile anhängt; das ist erwartet und kein Grund, einen PR zurückzuhalten.
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-ueberschneidung.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-ueberschneidung.ps1 -Dateien 'src/SilverAndAsh.Core/*.cs','docs/modelle.md'
+```
+
+Mit `-Dateien` (Pfade oder Muster mit `*`, Groß/Klein zählt) zeigt es zusätzlich, welche offenen PRs diese geplanten Pfade anfassen. Die Leitung prüft so ein neues Issue vor der Vergabe. `-Repo` wählt ein anderes Repository (Vorgabe `flubby2222/silver-and-ash`). Prüfskript mit festen Eingaben, ohne Netz: `tools/pr-ueberschneidung.tests.ps1`.

@@ -95,4 +95,73 @@ public class TickAccumulatorTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => accumulator.Advance(elapsedSeconds));
     }
+
+    // Frame lengths in 1/128 s (1, 2, 3, 2 = 1/16 s together): uneven like real frames, yet exact as floating point numbers,
+    // so that "no drift" can be asked for to the very tick.
+    private static readonly int[] FrameEighths = [1, 2, 3, 2];
+
+    private static int TicksOverTenSeconds(float speed)
+    {
+        var accumulator = new TickAccumulator(speed);
+        var ticks = 0;
+        for (var frame = 0; frame < 160 * FrameEighths.Length; frame++)
+        {
+            ticks += accumulator.Advance(FrameEighths[frame % FrameEighths.Length] / 128f);
+        }
+
+        return ticks;
+    }
+
+    [Fact]
+    public void Speed_one_gives_exactly_600_ticks_in_ten_seconds_of_uneven_frames()
+    {
+        Assert.Equal(10 * SimulationClock.TicksPerSecond, TicksOverTenSeconds(1f));
+    }
+
+    [Fact]
+    public void Speed_one_and_a_quarter_gives_exactly_750_ticks_in_ten_seconds_of_uneven_frames()
+    {
+        Assert.Equal(750, TicksOverTenSeconds(1.25f));
+    }
+
+    [Fact]
+    public void Half_speed_gives_300_ticks_and_double_speed_1200_in_ten_seconds()
+    {
+        Assert.Equal(300, TicksOverTenSeconds(0.5f));
+        Assert.Equal(1200, TicksOverTenSeconds(2f));
+    }
+
+    [Fact]
+    public void A_long_run_at_a_sped_up_pace_does_not_drift()
+    {
+        // 781 real seconds in frames of 1/128 s are 781 * 75 = 58 575 ticks at speed 1.25, to the tick.
+        var accumulator = new TickAccumulator(1.25f);
+        var ticks = 0;
+        for (var frame = 0; frame < 781 * 128; frame++)
+        {
+            ticks += accumulator.Advance(1f / 128f);
+        }
+
+        Assert.Equal(58_575, ticks);
+    }
+
+    [Fact]
+    public void Speed_does_not_change_how_long_a_tick_is_only_how_many_come_per_second()
+    {
+        var accumulator = new TickAccumulator(1.25f);
+
+        // One real tick-length at speed 1.25 is 1.25 ticks: one tick now, a quarter in the leftover.
+        Assert.Equal(1, accumulator.Advance(OneTick));
+        Assert.Equal(0.25f, accumulator.Alpha, 0.001f);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void An_impossible_speed_is_rejected(float speed)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TickAccumulator(speed));
+    }
 }

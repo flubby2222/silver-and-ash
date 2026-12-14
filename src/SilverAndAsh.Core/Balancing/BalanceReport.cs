@@ -131,7 +131,7 @@ public static class BalanceReport
 
         // Every chest holds equipment with its tier's chance; Gorm always leaves one. When the loot pool has nothing of the
         // tier asked for or above, extra silver comes instead - the report leaves that rarer case out and counts the piece.
-        var equipmentFromChests = chests.Sum(chest => (double)balance.Chests.Of(chest.Tier).EquipmentChance);
+        var equipmentFromChests = chests.Sum(chest => chest.Tier == ChestTier.Beggar ? (double)balance.Chests.Of(chest.Tier).EquipmentChance : 1.0);
         figures.AddRange(
         [
             new(Equipment, "From chests (expected)", equipmentFromChests),

@@ -28,7 +28,7 @@ public static class TeleporterPlacement
         var start = generated.Rooms.FirstOrDefault(room => room.Kind == RoomKind.Start);
         if (start is not null)
         {
-            var (x, z) = Choose(generated, start, EnemyPlacement.Middle(start));
+            var (x, z) = Choose(generated, start, PlacementMath.MiddleCell(start.FloorCells));
             plans.Add(new TeleporterPlan(x, z, start.Index, TeleporterSite.Start));
         }
 
@@ -86,7 +86,7 @@ public static class TeleporterPlacement
     private static (int X, int Z) Choose(GeneratedLevel generated, PlacedRoom room, (int X, int Z) near, bool farthest = false)
     {
         var keepAway = generated.Doors
-            .Where(door => door.RoomA == room.Index || door.RoomB == room.Index)
+            .Where(door => door.Joins(room.Index))
             .SelectMany(door => door.Cells)
             .Append((generated.Level.PlayerStartX, generated.Level.PlayerStartZ))
             .ToList();

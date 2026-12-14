@@ -1,0 +1,34 @@
+Pruefung Logo final Runde 5 (#937), Schild B_L1B4 (Material edel_blau3, schlicht=True, gerade=True)
+Steam-Vorgaben geprueft am 2026-12-08 (Formate unveraendert, siehe ../pruefung.txt).
+
+Urteil zu B_L1B3: "Das lable sitzt Schief. Es sollte grade sein."
+Ursache: Die Kamera der Schild-Szene stand 9 Grad seitlich (Azimut -9) und 7 Grad erhoeht. Dadurch lief jede Waagerechte
+schief durchs Bild und der Mittelknick lag optisch ausserhalb der Mitte. Die Kontur im Modell war schon spiegelsymmetrisch,
+ein Jitter oder eine Drehung gibt es im Schild nicht.
+
+Aenderung: Entwurf B_L1B4 mit Schalter gerade=True: Kamera genau von vorn (Azimut 0), Hoehenwinkel 7 Grad bleibt (kippt keine
+Waagerechte, nur die Ansicht der Oberkante). Rest wie B_L1B3 (Zierteile weg, glaenzende Schrift, Blau, Goldrand, rote Innenlinie).
+Zuschnitt dreht und neigt nichts; das Logo wird nur gleichmaessig skaliert. B_L1B3 und aeltere Optionen bleiben.
+
+Gemessen mit tools/steam/schild_messen.py (freigestellte PNGs, Pixel):
+                               B_L1B3 (alt)          B_L1B4 (neu)         logo-bibliothek.png (neu, 1280 px)
+ Neigung Oberkante             -19.26 px / 1000 px   0.00 px / 1000 px    0.00 px / 1000 px
+ Neigung Unterkante            -19.20 px / 1000 px   0.00 px / 1000 px    0.00 px / 1000 px
+ Hoehe linke vs. rechte Spitze  32 px (oben)         0 px (oben, unten)   0 px (oben, unten)
+                                31 px (unten)
+ Symmetriefehler Silhouette    Mittel 23.28, Max 583  Mittel 0.02, Max 1   Mittel 0.01, Max 1
+ Symmetriefehler rote Linie    Mittel 22.30, Max 650  Mittel 0.61, Max 70  Mittel 0.43, Max 43
+ Mitte der Silhouette          862.5 (Bild 863.0)     873.5 (Bild 873.5)   639.5 (Bild 639.5)
+(Schild alt 1727x330, neu 1748x330. Alt: Gefaelle ueber die ganze Breite rund 1 Grad.)
+Der Maximalwert der roten Linie (70 bzw. 43 px) kommt von einzelnen Spalten an den Spitzen, wo Licht von links die Linie anders
+faerbt und die Farbschwelle der Messung sie nicht mehr als rot zaehlt; die Geometrie ist spiegelsymmetrisch gebaut. Mittel unter 1 px.
+Schriftgrundlinie: Buchstabenunterkanten (S, I, L, E, R, A, H) liegen im vergleich.png auf gleicher Hoehe; nicht gesondert in Pixeln gemessen.
+
+Formate und Lage: header 920x430, kapsel_klein 462x174, main 1232x706, vertikal 748x896, bibliothek 600x900, hintergrund 1438x810,
+hero 3840x1240 (ohne Logo), logo-bibliothek transparent 1280 px, dazu uebersicht.png und liste.png. Logo-Lage wie B_L1B3 (Hoehe
+um 1 px kleiner, weil das Schild ohne Seitenwinkel minimal flacher ist). Kein [LOGO RAGT AUS DEM BILD]; Jaeger 0 % verdeckt, Mond 0 %.
+Schloss-Werte (93 / 68.6 / 100 %) wegen grober Maske (Sockel) hoch, nicht eingegrenzt.
+
+Kapsel klein (kapsel_klein.png): Schild liest sich waagerecht, Schrift und Goldrand sauber, kein Flimmern, Blau klar vom Rot abgesetzt.
+Ehrlich offen: Die Kontur hat weiter den Mittelknick (Spitze oben und unten in der Mitte) als Form; er sitzt jetzt genau mittig.
+Das & hat weiter seine eigene, tiefer sitzende Form (Schriftdesign), keine Neigung.

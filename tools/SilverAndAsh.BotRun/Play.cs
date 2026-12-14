@@ -74,7 +74,7 @@ internal sealed class Play(GameWorld world, Report report, string context)
     {
         foreach (var target in world.Targets.ToList())
         {
-            if (target is Ghoul { IsDead: false } or Bat { IsDead: false } && target != spare
+            if (target is Ghoul { IsDead: false } or Bat { IsDead: false } or CryptWarden { IsDead: false } && target != spare
                 && (room is null || room.Cells.Contains(Cell(target.Body.Position))))
             {
                 target.TakeDamage(1_000_000, []);
@@ -123,12 +123,21 @@ internal sealed class Play(GameWorld world, Report report, string context)
 
     public void Face(Vector3 point) => PhotoStudio.Face(world.Player, new Vector3(point.X, world.Player.Position.Y + 1.6f, point.Z));
 
-    /// <summary>Walks straight towards <paramref name="target"/>, turning every tick; true once within a quarter metre.</summary>
-    public bool WalkTo(Vector3 target, int max = 900)
+    /// <summary>
+    /// How far from the stairs' middle the bot stops to climb them (issue #1001: they are solid now): a quarter metre
+    /// beyond where its body meets their side - well within <see cref="ControlSettings.InteractionReach"/> of their box.
+    /// </summary>
+    public const float StairsReach = Stairs.Radius + BodySizes.Player.Radius + 0.25f;
+
+    /// <summary>
+    /// Walks straight towards <paramref name="target"/>, turning every tick; true once within <paramref name="within"/>
+    /// metres (a quarter metre, unless the target is solid as the stairs are).
+    /// </summary>
+    public bool WalkTo(Vector3 target, int max = 900, float within = 0.25f)
     {
         for (var i = 0; i < max; i++)
         {
-            if (Distance(world.Player.Position, target) < 0.25f)
+            if (Distance(world.Player.Position, target) < within)
             {
                 return true;
             }
@@ -251,6 +260,11 @@ internal sealed class Play(GameWorld world, Report report, string context)
                 Once($"bat hangs in blocking door {door.Id}");
             }
 
+            if (world.CryptWardens.Any(warden => !warden.IsDead && Overlaps(door, warden.Position, 0.3f)))
+            {
+                Once($"crypt warden stands in blocking door {door.Id}");
+            }
+
             if (world.Gorm is { IsDead: false } gorm && Overlaps(door, gorm.Position, 0.3f))
             {
                 Once($"Gorm stands in blocking door {door.Id}");
@@ -283,6 +297,7 @@ internal sealed class Play(GameWorld world, Report report, string context)
 
         bodies.AddRange(world.Ghouls.Where(ghoul => !ghoul.IsDead).Select(ghoul => ("ghoul", ghoul.Body)));
         bodies.AddRange(world.Bats.Where(bat => !bat.IsGone).Select(bat => (bat.IsDead ? "dead bat" : "bat", bat.Body)));
+        bodies.AddRange(world.CryptWardens.Where(warden => !warden.IsDead).Select(warden => ("crypt warden", warden.Body)));
         if (world.Gorm is { IsDead: false } gorm)
         {
             bodies.Add(("Gorm", gorm.Body));

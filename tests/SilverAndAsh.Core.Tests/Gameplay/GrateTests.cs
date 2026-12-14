@@ -349,8 +349,15 @@ public class GrateTests
             new(2, 3, 0, 1, RoomSide.South) { HasGrate = true },
             new(2, 8, 1, 2, RoomSide.South) { HasGrate = true },
         ];
-        var map = $"#.{enemy}.#\n#...#\n#.P.#\n##.##\n#...#\n#...#\n#.G.#\n#...#\n##.##\n#...#\n#...#";
-        return new GameWorld(LevelParser.Parse(map), 1, balance ?? Balance.Default, doors, rooms);
+        // The crypt warden has no symbol in the map: it is set into the level by its cell (the ghoul of the arena stays).
+        var map = $"#.{(enemy == 'W' ? '.' : enemy)}.#\n#...#\n#.P.#\n##.##\n#...#\n#...#\n#.G.#\n#...#\n##.##\n#...#\n#...#";
+        var level = LevelParser.Parse(map);
+        if (enemy == 'W')
+        {
+            level = level.WithEnemies([(2, 6)], [], null, [(2, 0)]);
+        }
+
+        return new GameWorld(level, 1, balance ?? Balance.Default, doors, rooms);
     }
 
     // The player waits in the doorway (not in the arena yet) until the follower is in it, too, then steps in. Returns
@@ -419,6 +426,7 @@ public class GrateTests
         ['G'] = typeof(Ghoul),
         ['B'] = typeof(Bat),
         ['T'] = typeof(Gorm),
+        ['W'] = typeof(CryptWarden),
     };
 
     private static int HealthOf(ITarget enemy) => enemy switch
@@ -426,6 +434,7 @@ public class GrateTests
         Ghoul ghoul => ghoul.Health,
         Bat bat => bat.Health,
         Gorm gorm => gorm.Health,
+        CryptWarden warden => warden.Health,
         _ => throw new ArgumentException($"no health for {enemy.GetType().Name}", nameof(enemy)),
     };
 
@@ -446,13 +455,16 @@ public class GrateTests
     [InlineData('G')]
     [InlineData('B')]
     [InlineData('T')]
+    [InlineData('W')]
     public void Every_kind_of_enemy_in_the_doorway_is_pushed_into_the_arena_unhurt_as_the_room_seals(char symbol)
     {
         // Gorm lives in the boss room and attacks from metres away, so with the shipped values he never walks into a
         // doorway. Here his attacks are off and he walks up to the player - only to bring him there; the push itself
         // has no value of its own.
         var gormWalksUp = Balance.Default with { Gorm = Balance.Default.Gorm with { NearRange = 0f, FarRange = 0f, StopDistance = 0f } };
-        var world = WithAFollower(symbol, symbol == 'T' ? gormWalksUp : null);
+        // The crypt warden stops three metres from a player to draw back: only so that it walks right up into the doorway.
+        var wardenWalksUp = Balance.Default with { CryptWarden = Balance.Default.CryptWarden with { AttackReach = 0.3f, HitReach = 0.3f } };
+        var world = WithAFollower(symbol, symbol switch { 'T' => gormWalksUp, 'W' => wardenWalksUp, _ => null });
         var follower = world.Targets.Single(target => target.GetType() == EnemyKinds[symbol] && target.Body.Position.Z < Level.CellSize * 3);
         var radius = follower.Body.Radius;
         var door = world.Doors[DoorA];

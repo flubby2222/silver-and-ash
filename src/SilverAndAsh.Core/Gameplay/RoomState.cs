@@ -12,6 +12,7 @@ public sealed class RoomState
     {
         Index = room.Index;
         Kind = room.Kind;
+        TemplateName = room.TemplateName;
         Cells = room.FloorCells.ToHashSet();
         DoorIds = doorIds.ToList();
     }
@@ -20,6 +21,9 @@ public sealed class RoomState
     public int Index { get; }
 
     public RoomKind Kind { get; }
+
+    /// <summary>The template it was made from, e.g. "combat/pillars.txt".</summary>
+    public string TemplateName { get; }
 
     /// <summary>The room's walkable cells (not its doors).</summary>
     public IReadOnlySet<(int X, int Z)> Cells { get; }
@@ -67,9 +71,13 @@ public sealed class RoomState
 
     internal void Seal() => IsSealed = true;
 
-    internal void Clear()
+    /// <summary>The tick in which it was cleared (meaningful only while <see cref="IsCleared"/>).</summary>
+    internal long ClearedAtTick { get; private set; }
+
+    internal void Clear(long tick)
     {
         IsSealed = false;
         IsCleared = true;
+        ClearedAtTick = tick;
     }
 }

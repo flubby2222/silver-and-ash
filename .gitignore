@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Stryker.NET mutation testing reports (tools/stryker.ps1)
 StrykerOutput/
+
+# Fremde Bilder als Stimmung fuer den Menschen, nie ins oeffentliche Repository (CLAUDE.md: Setting)
+references/

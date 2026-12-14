@@ -15,7 +15,7 @@ public class PlayerDeathTests
     [Fact]
     public void At_zero_health_the_player_dies_once()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var events = new List<GameEvent>();
 
         player.TakeDamage(60, events);
@@ -30,7 +30,7 @@ public class PlayerDeathTests
     [Fact]
     public void A_player_who_cannot_die_keeps_one_health_and_still_feels_each_hit()
     {
-        var player = new Player(LevelParser.Parse("P")) { CannotDie = true };
+        var player = new Player(LevelParser.Parse("P"), new Random(0)) { CannotDie = true };
         var events = new List<GameEvent>();
         var health = player.Health;
 

@@ -17,21 +17,33 @@ public static class EnemyPlacement
     {
         Ghoul,
         Bat,
+        Warden,
     }
 
     /// <summary>A copy of <paramref name="generated"/> whose level has its ghouls and bats placed.</summary>
     public static GeneratedLevel Populate(GeneratedLevel generated, DifficultyBalance difficulty)
     {
         ArgumentNullException.ThrowIfNull(generated);
-        ArgumentNullException.ThrowIfNull(difficulty);
+        return Populate(generated, difficulty, SeedStreams.Start(SeedStream.Enemies, generated.Seed));
+    }
 
-        var random = new Random(generated.Seed);
+    /// <summary>
+    /// <see cref="Populate(GeneratedLevel, DifficultyBalance)"/> drawing from <paramref name="random"/> - so a test can
+    /// show which stream the enemies come from (issue #484).
+    /// </summary>
+    internal static GeneratedLevel Populate(GeneratedLevel generated, DifficultyBalance difficulty, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(generated);
+        ArgumentNullException.ThrowIfNull(difficulty);
+        ArgumentNullException.ThrowIfNull(random);
+
         var ghouls = new List<(int X, int Z)>();
         var bats = new List<(int X, int Z)>();
+        var wardens = new List<(int X, int Z)>();
         var bosses = new List<(int X, int Z)>();
         foreach (var room in generated.Rooms.Where(room => room.Kind is RoomKind.Combat or RoomKind.Boss))
         {
-            var far = FarShare(room, generated.Rooms);
+            var far = PlacementMath.FarShare(room, generated.Rooms);
             var budget = BudgetOf(room, generated.Rooms, difficulty);
             var ghoulWeight = Lerp(difficulty.GhoulWeightNear, difficulty.GhoulWeightFar, far);
             var batWeight = Lerp(difficulty.BatWeightNear, difficulty.BatWeightFar, far);
@@ -39,15 +51,23 @@ public static class EnemyPlacement
             // The boss stands on his place ('T') - or, without one, on the floor cell nearest to the room's middle.
             if (room.Kind == RoomKind.Boss)
             {
-                bosses.Add(room.BossSlots is { Count: > 0 } slots ? slots[0] : Middle(room));
+                bosses.Add(room.BossSlots is { Count: > 0 } slots ? slots[0] : PlacementMath.MiddleCell(room.FloorCells));
             }
 
             var doors = DoorClearance.OfRoom(room, generated.Doors);
-            var free = Shuffled(room.FloorCells, random)
+            var free = PlacementMath.Shuffled(room.FloorCells, random)
                 .Where(cell => DoorClearance.Keeps(cell, doors, difficulty))
                 .Where(cell => !bosses.Contains(cell))
                 .ToList();
             var placed = new List<((int X, int Z) Cell, Kind Kind)>();
+
+            // The crypt warden (issue #335) first, so it gets its place: one per room just before the boss room, if the budget pays for it.
+            if (WardenMayAppearIn(room, generated.Rooms, difficulty) && budget >= difficulty.CryptWardenCost && free.Count > 0)
+            {
+                placed.Add((free[0], Kind.Warden));
+                free.RemoveAt(0);
+                budget -= difficulty.CryptWardenCost;
+            }
 
             while (true)
             {
@@ -78,9 +98,26 @@ public static class EnemyPlacement
 
             ghouls.AddRange(placed.Where(enemy => enemy.Kind == Kind.Ghoul).Select(enemy => enemy.Cell));
             bats.AddRange(placed.Where(enemy => enemy.Kind == Kind.Bat).Select(enemy => enemy.Cell));
+            wardens.AddRange(placed.Where(enemy => enemy.Kind == Kind.Warden).Select(enemy => enemy.Cell));
         }
 
-        return generated with { Level = generated.Level.WithEnemies(ghouls, bats, bosses) };
+        return generated with { Level = generated.Level.WithEnemies(ghouls, bats, bosses, wardens) };
+    }
+
+    /// <summary>
+    /// True if a crypt warden may stand in <paramref name="room"/> (issue #335): a combat room at most
+    /// <see cref="DifficultyBalance.CryptWardenRoomsBeforeBoss"/> rooms of distance from the start short of the boss room
+    /// (or as far as it) - the rooms just before Gorm. Never without a boss room.
+    /// </summary>
+    public static bool WardenMayAppearIn(PlacedRoom room, IReadOnlyList<PlacedRoom> rooms, DifficultyBalance difficulty)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(difficulty);
+
+        var boss = rooms.FirstOrDefault(other => other.Kind == RoomKind.Boss);
+        return room.Kind == RoomKind.Combat && boss is not null && difficulty.CryptWardenRoomsBeforeBoss > 0
+            && boss.DistanceFromStart - room.DistanceFromStart <= difficulty.CryptWardenRoomsBeforeBoss;
     }
 
     /// <summary>
@@ -96,23 +133,9 @@ public static class EnemyPlacement
         return room.Kind switch
         {
             RoomKind.Boss => difficulty.BudgetBoss,
-            RoomKind.Combat => (int)MathF.Round(Lerp(difficulty.BudgetNear, difficulty.BudgetFar, FarShare(room, rooms)), MidpointRounding.AwayFromZero),
+            RoomKind.Combat => (int)MathF.Round(Lerp(difficulty.BudgetNear, difficulty.BudgetFar, PlacementMath.FarShare(room, rooms)), MidpointRounding.AwayFromZero),
             _ => 0,
         };
-    }
-
-    // 0 = as near as the nearest combat room, 1 = as far as the farthest (and the boss room).
-    private static float FarShare(PlacedRoom room, IReadOnlyList<PlacedRoom> rooms)
-    {
-        if (room.Kind == RoomKind.Boss)
-        {
-            return 1f;
-        }
-
-        var combat = rooms.Where(other => other.Kind == RoomKind.Combat).Select(other => other.DistanceFromStart).ToList();
-        var nearest = combat.Min();
-        var farthest = combat.Max();
-        return farthest == nearest ? 0f : (room.DistanceFromStart - nearest) / (float)(farthest - nearest);
     }
 
     // The next enemy the budget can still buy, drawn by the weights - or null if it buys nothing more.
@@ -128,34 +151,8 @@ public static class EnemyPlacement
         return random.NextDouble() * (ghoul + bat) < ghoul ? Kind.Ghoul : Kind.Bat;
     }
 
-    /// <summary>The floor cell of <paramref name="room"/> nearest to its middle.</summary>
-    public static (int X, int Z) Middle(PlacedRoom room)
-    {
-        ArgumentNullException.ThrowIfNull(room);
-        var x = room.FloorCells.Average(cell => cell.X);
-        var z = room.FloorCells.Average(cell => cell.Z);
-        return room.FloorCells
-            .OrderBy(cell => ((cell.X - x) * (cell.X - x)) + ((cell.Z - z) * (cell.Z - z)))
-            .ThenBy(cell => cell.Z)
-            .ThenBy(cell => cell.X)
-            .First();
-    }
-
     private static float Lerp(float near, float far, float share) => near + ((far - near) * share);
 
     private static float Metres((int X, int Z) a, (int X, int Z) b) =>
         Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z)) * Level.CellSize;
-
-    // The cells in random order (Fisher-Yates).
-    private static List<(int X, int Z)> Shuffled(IReadOnlyList<(int X, int Z)> cells, Random random)
-    {
-        var shuffled = cells.ToList();
-        for (var i = shuffled.Count - 1; i > 0; i--)
-        {
-            var j = random.Next(i + 1);
-            (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
-        }
-
-        return shuffled;
-    }
 }

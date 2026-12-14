@@ -33,6 +33,8 @@
     "dodgeDuration": 0.4,               // s
     "dodgeSpeed": 10,                   // m/s
     "dodgeStaminaSegments": 2,
+    "attackBufferWindow": 0.2,          // s: a melee press this long before the weapon is ready still swings (0 = off)
+    "rangedPutAwayBuffer": 0.2,         // share: a ranged weapon put away in the last fifth of its wait is ready when drawn; earlier, the wait starts again (0 = off)
     "crouchTransitionTime": 0.1         // s to duck or stand up
   },
 
@@ -60,7 +62,7 @@
     "range": 2,
     "angle": 90,
     "coneStartBehind": 0.6,
-    "knockback": 3,                     // m an enemy flies back ...
+    "knockback": 1.5,                   // m a ghoul flies back from a plain swing - short enough for the next swing to reach it (provisional, #1023) ...
     "chargedKnockback": 6,              // ... and when fully charged
     "knockbackTime": 0.25,              // s the push takes
     "pullTo": 0
@@ -178,6 +180,24 @@
     "attackHalfAngle": 60,              // degrees to the side it still hits
     "attackDamage": 30,
     "recoverTime": 0.6,                 // s of rest after a blow
+    "repathTime": 0.5,                  // s between path searches
+    "knockbackFactor": 1                // the push of a blow (club) times this: 1 = as the weapon says, 0 = stands firm (provisional, #1023)
+  },
+
+  // The crypt warden (#335): slow, nearly proof against blows from the front, one wide blow with a fixed wind-up. Only in the rooms just before Gorm.
+  "cryptWarden": {
+    "maxHealth": 300,
+    "corpseTime": 2.5,                  // s the body lies there
+    "sightRange": 14,                   // m
+    "speed": 1.6,                       // m/s walking - it only advances
+    "attackReach": 3,                   // m: starts its blow this close
+    "hitReach": 3.4,                    // m: the blow still hits this far
+    "swingHalfAngle": 100,              // degrees to the side the wide blow still hits
+    "windUpTime": 1,                    // s of warning before the blow - always the same length
+    "swingDamage": 40,
+    "recoverTime": 1.4,                 // s of rest after the blow
+    "frontHalfAngle": 60,               // degrees to the side of its looking direction that still count as "in front"
+    "frontDamageFactor": 0.1,           // what a hit from the front still does (at least 1 point); side and back do all
     "repathTime": 0.5                   // s between path searches
   },
 
@@ -252,12 +272,14 @@
     "screechTime": 0.5,                 // s of screeching before a dive
     "diveSpeed": 10,                    // m/s
     "biteDamage": 20,
-    "repathTime": 0.5                   // s between path searches
+    "repathTime": 0.5,                  // s between path searches
+    "knockbackFactor": 1.5              // small and light: flies half as far again as a ghoul from the same blow (provisional, #1023)
   },
 
   "experience": {
     "ghoul": 30,                        // experience for killing a ghoul (the killing hit counts)
     "bat": 20,                          // for a bat
+    "cryptWarden": 60,                  // for a crypt warden
     // What each level costs: an entry holds from its level until the next entry. Must start at 0, rise, cost above 0.
     "levelCosts": [
       { "fromLevel": 0, "cost": 270 },  // levels 0 -> 1 up to 9 -> 10: 270 each
@@ -279,6 +301,7 @@
   "drops": {
     "ghoulChance": 0.12,                // a killed ghoul drops something in 12 % of cases (0 = never, 1 = always)
     "batChance": 0.08,                  // a killed bat in 8 %
+    "cryptWardenChance": 0.5,           // a killed crypt warden in 50 % - only a consumable, never silver or a key
     "consecratedAmmoShare": 0.3         // of all drops, 30 % are consecrated ammunition, the rest blood vials
   },
 
@@ -289,7 +312,9 @@
     "ghoulMin": 1,                      // a killed ghoul drops 1 to 3 silver ...
     "ghoulMax": 3,
     "batMin": 1,                        // ... a killed bat as well (0 and 0 = none)
-    "batMax": 3
+    "batMax": 3,
+    "flySpeed": 12,                     // silver in a cleared room flies to the nearest living player at 12 m/s (issue #1041)
+    "collectDelay": 0.5                 // ... starting half a second after the room is cleared (0 = at once)
   },
 
   // Keys open locked doors (each fits every lock and is used up). Lost with the run.
@@ -312,7 +337,8 @@
       "keyChance": 0.25,                // drops a key in 25 % of cases (instead of keys.enemyChance)
       "sizeFactor": 1.3,                // drawn this much bigger ...
       "bodyFactor": 1.3,                // ... and its walking body, shot bodies (torso, head) and eye height are this much bigger (issue #851)
-      "reachFactor": 1.3                // its reach (ghoul.attackReach, ghoul.hitReach) is this much longer (issue #851)
+      "reachFactor": 1.3,               // its reach (ghoul.attackReach, ghoul.hitReach) is this much longer (issue #851)
+      "knockbackFactor": 0.25           // takes a quarter of a ghoul's push: a plain blow puts it off its stride but leaves it in reach of the next swing (provisional, #1023)
     }
   },
 
@@ -328,12 +354,13 @@
   // inside (min to max), the chance of a blood vial and the chance of a piece of equipment from the loot pool (at least of the
   // chest's tier; if the pool has nothing of that tier or above: the chest's silver once more).
   "chests": {
-    "combatRoomChance": 0.25,
-    "treasureChestsMin": 1,             // a treasure room holds 1 to 2 chests
-    "treasureChestsMax": 2,
-    "beggar":  { "combatShareNear": 0.7,  "combatShareFar": 0.55, "treasureShare": 0.2, "lockedTreasureShare": 0.15, "secretShare": 0, "lockedChance": 0.1,  "silverMin": 10, "silverMax": 20,  "bloodVialChance": 0.1, "equipmentChance": 0.3 },
-    "guard":   { "combatShareNear": 0.27, "combatShareFar": 0.37, "treasureShare": 0.45, "lockedTreasureShare": 0.3, "secretShare": 0.35, "lockedChance": 0.35, "silverMin": 20, "silverMax": 35,  "bloodVialChance": 0.25, "equipmentChance": 0.5 },
-    "king":    { "combatShareNear": 0.03, "combatShareFar": 0.08, "treasureShare": 0.3, "lockedTreasureShare": 0.45, "secretShare": 0.5, "lockedChance": 0.7,  "silverMin": 40, "silverMax": 60,  "bloodVialChance": 0.5, "equipmentChance": 0.8 },
+    "combatRoomChance": 0.15,           // provisional (#975): fewer chests
+    "treasureChestsMin": 1,             // a treasure room holds 1 chest (#975: was 1 to 2; provisional)
+    "treasureChestsMax": 1,
+    "goodChestsMax": 3,                 // most Guard's, King's and Vampire's Chests in a level; each gives equipment, so this keeps the corridor of loot.piecesPerLevel (#975; provisional)
+    "beggar":  { "combatShareNear": 0.8,  "combatShareFar": 0.65, "treasureShare": 0.4, "lockedTreasureShare": 0.15, "secretShare": 0, "lockedChance": 0.1,  "silverMin": 10, "silverMax": 20,  "bloodVialChance": 0.1, "equipmentChance": 0.3 },
+    "guard":   { "combatShareNear": 0.18, "combatShareFar": 0.28, "treasureShare": 0.35, "lockedTreasureShare": 0.3, "secretShare": 0.35, "lockedChance": 0.35, "silverMin": 20, "silverMax": 35,  "bloodVialChance": 0.25, "equipmentChance": 0.5 },
+    "king":    { "combatShareNear": 0.02, "combatShareFar": 0.07, "treasureShare": 0.2, "lockedTreasureShare": 0.45, "secretShare": 0.5, "lockedChance": 0.7,  "silverMin": 40, "silverMax": 60,  "bloodVialChance": 0.5, "equipmentChance": 0.8 },
     "vampire": { "combatShareNear": 0,    "combatShareFar": 0,    "treasureShare": 0.05, "lockedTreasureShare": 0.1, "secretShare": 0.15, "lockedChance": 1,    "silverMin": 80, "silverMax": 120, "bloodVialChance": 1, "equipmentChance": 1 }
   },
 
@@ -341,7 +368,11 @@
   // A draw gives at least the tier asked for (a chest's own tier); used up tiers go to the next higher one.
   "loot": {
     "higherTierChance": 0.1,            // a draw rises one tier in 10 % of cases (0 = never, 1 = always)
-    "itemShare": 0.7                    // 70 % of the draws are items, 30 % weapons (if that kind is used up in the tier: the other)
+    "itemShare": 0.7,                   // 70 % of the draws are items, 30 % weapons (if that kind is used up in the tier: the other)
+    "piecesPerLevelMin": 2,             // a level holds at least 2 pieces of equipment, chests and Gorm together (issue #974)
+    "piecesPerLevelMax": 4,             // ... and at most 4; which chests hold one is planned when the run starts
+    "guaranteedWeapons": 1,             // a level gives at least 1 weapon from chests outside secret rooms (or Gorm); moves what lies in the chests, adds none (#1042; provisional; 0 = off)
+    "guaranteedItems": 1                // ... and at least 1 item (#1042; provisional; 0 = off)
   },
 
   "doors": {
@@ -415,6 +446,8 @@
     "budgetBoss": 0,                    // the boss room besides Gorm (0 = Gorm fights alone)
     "ghoulCost": 2,
     "batCost": 3,
+    "cryptWardenCost": 8,               // crypt wardens come only in the combat rooms just before the boss room ...
+    "cryptWardenRoomsBeforeBoss": 2,    // ... at most this many steps of distance short of it (0 = none); at most one per room
     "ghoulWeightNear": 0.85,            // near the start mostly ghouls ...
     "ghoulWeightFar": 0.6,
     "batWeightNear": 0.15,              // ... far away more bats

@@ -186,6 +186,7 @@ public sealed partial class ShowroomLayout
             AddSkeleton(draft.Skeletons, new ExhibitCrossbowSkeleton(skeleton.Stance, draft.At(place), Vector3.UnitZ))),
         Placer<CryptWardenPiece>(static (draft, warden, place) =>
             AddWarden(draft.Wardens, new ExhibitCryptWarden(warden.Stance, draft.At(place), Vector3.UnitZ))),
+        Placer<HunterPiece>(static (draft, _, place) => AddHunter(draft.Hunters, new ExhibitHunter(draft.At(place), Vector3.UnitZ))),
         Placer<WeaponPiece>(static (draft, weapon, place) => Add(draft.Weapons, new ExhibitWeapon(weapon.Weapon, draft.At(place)))),
         Placer<ItemPiece>(static (draft, item, place) => Add(draft.Items, new ExhibitItem(item.Item, draft.At(place)))),
         Placer<LootPiece>(static (draft, pile, place) => Add(draft.Loot, new ExhibitLoot(pile.Loot, pile.Amount, draft.At(place)))),
@@ -748,6 +749,12 @@ public sealed partial class ShowroomLayout
     {
         wardens.Add(warden);
         return CryptWardenLook.Height + 0.5f;
+    }
+
+    private static float AddHunter(List<ExhibitHunter> hunters, ExhibitHunter hunter)
+    {
+        hunters.Add(hunter);
+        return HunterLook.Height + 0.4f;
     }
 
     private static float Add<T>(List<T> list, T item)

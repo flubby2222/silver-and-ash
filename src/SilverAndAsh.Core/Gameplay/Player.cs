@@ -20,16 +20,17 @@ public sealed partial class Player
     /// (chests) they cannot walk through but can jump onto; both asked anew every tick.
     /// <paramref name="balance"/> sets health, speeds, stamina and weapons (the standard values if none is given).
     /// <paramref name="random"/> is the world's random generator - it draws the boons a level up offers (online co-op
-    /// rule 3). Without one (a player alone in a test) it uses one started from 0. <paramref name="cannotDie"/> is the
+    /// rule 3). It must be given (issue #484): a player never makes up chance of their own. <paramref name="cannotDie"/> is the
     /// world's rule for <see cref="CannotDie"/>, asked at every hit (none: the player can die).
     /// </summary>
     public Player(
-        Level level, Func<IEnumerable<CylinderBody>>? bodies = null, Balance? balance = null, Random? random = null,
+        Level level, Random random, Func<IEnumerable<CylinderBody>>? bodies = null, Balance? balance = null,
         Func<IEnumerable<BoxBody>>? boxes = null, Func<bool>? cannotDie = null)
     {
         ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(random);
         balance ??= Balance.Default;
-        _random = random ?? new Random(0);
+        _random = random;
         _level = level;
         _bodies = bodies ?? (() => []);
         _boxes = boxes ?? (() => []);
@@ -48,6 +49,7 @@ public sealed partial class Player
         Stamina = new Stamina(_player);
         MeleeCooldown = new Cooldown(balance.Blade.Cooldown);
         MeleeCharge = new MeleeCharge(balance.Blade);
+        _meleeBuffer = new InputBuffer(_player.AttackBufferWindow);
 
         // Every run starts with the silver blade and the pistol (decision record 0008).
         _balance = balance;
@@ -191,6 +193,12 @@ public sealed partial class Player
     /// another one, to see that a player's number - not a fixed 0 - reaches what it causes (issue #505).
     /// </summary>
     public int Id { get; internal set; }
+
+    /// <summary>
+    /// The room whose floor this player stood on last (null in a level without rooms) - a doorway belongs to none, so
+    /// the one before it stays. The run log says with it where a run ended (issue #963).
+    /// </summary>
+    internal RoomState? LastRoom { get; set; }
 
     /// <summary>Health of the player.</summary>
     public int Health { get; private set; }
@@ -502,6 +510,9 @@ public sealed partial class Player
         Melee = kind;
         MeleeCooldown = new Cooldown(values.Cooldown);
         MeleeCharge = new MeleeCharge(values);
+
+        // The new weapon is ready at once: a press meant for the old one must not swing it (issue #1024).
+        _meleeBuffer.Clear();
     }
 
     /// <summary>The ranged weapons carried: <see cref="RangedSlotCount"/> places, empty ones null.</summary>
@@ -512,6 +523,12 @@ public sealed partial class Player
 
     /// <summary>The ranged weapon in the hand - never null: there is always at least one.</summary>
     public RangedWeapon Ranged => _rangedSlots[SelectedSlot]!;
+
+    /// <summary>
+    /// How far the wait of the ranged weapon in the hand has to go (issue #1146, for the shot animation): 1 = just
+    /// shot or just drawn with the wait starting again, 0 = ready.
+    /// </summary>
+    public float RangedWaitRemaining => Ranged.Cooldown.RemainingFraction;
 
     /// <summary>
     /// The hint under the crosshair (issue #259): <see cref="AmmoHint.Reload"/> while the ranged weapon in the hand is
@@ -677,9 +694,10 @@ public sealed partial class Player
             // Ran out by itself (death sets it to 0 in TakeDamage, without this event) - issue #291.
             _events.Add(new ConsecrationEnded(Id));
         }
+        // The wait after a shot only runs in the hand (issue #1146); the reload of a weapon put away is already broken off.
+        Ranged.Cooldown.Tick();
         foreach (var weapon in _rangedSlots.OfType<RangedWeapon>())
         {
-            weapon.Cooldown.Tick();
             if (weapon.Magazine.Tick())
             {
                 _events.Add(new ReloadFinished(Id, weapon.Kind) { Place = Position });
@@ -1009,8 +1027,8 @@ public sealed partial class Player
     }
 
     /// <summary>
-    /// Blade and pistol: each needs a fresh press and a finished cooldown. They work in every movement
-    /// (jumping, dash, dodge) and cost no stamina. Done after moving, so the events start at the eyes'
+    /// Blade and pistol: each needs a fresh press and a finished cooldown (the blade also takes a press remembered from
+    /// shortly before, issue #1024). They work in every movement (jumping, dash, dodge) and cost no stamina. Done after moving, so the events start at the eyes'
     /// position of this tick.
     /// </summary>
     private void Attack(PlayerInput input)
@@ -1023,6 +1041,8 @@ public sealed partial class Player
                 MeleeCharge.Release();
             }
 
+            // Nor may a press remembered before dying wait for anything (issue #1024).
+            _meleeBuffer.Clear();
             return;
         }
 
@@ -1041,10 +1061,13 @@ public sealed partial class Player
         UseRanged(reloadPressed, shootPressed);
     }
 
-    /// <summary>Blade: pressing starts charging (only when the cooldown is over), holding charges, letting go swings.</summary>
+    /// <summary>
+    /// Blade: pressing starts charging (only when the cooldown is over), holding charges, letting go swings. A press
+    /// shortly before the cooldown is over is remembered and starts the charge in the first tick it may (issue #1024).
+    /// </summary>
     private void UseBlade(bool pressed, bool held)
     {
-        if (pressed && MeleeCooldown.IsReady)
+        if (StartsMelee(pressed))
         {
             MeleeCharge.Start();
             _events.Add(new MeleeChargeStarted(Id, Melee, MeleeCharge.FullTicks) { Place = EyePosition });
@@ -1060,6 +1083,39 @@ public sealed partial class Player
             _events.Add(new MeleeSwung(Id, EyePosition, View.Forward, charge, Melee) { Place = EyePosition });
         }
     }
+
+    /// <summary>
+    /// Whether the melee weapon starts charging in this tick: on a fresh press or a remembered one, once the cooldown is
+    /// over and no charge is running - a remembered press that started the charge after the button was let go must not
+    /// be started again by the next press, which only holds it (exactly one swing). A press while the cooldown still
+    /// runs is remembered for <see cref="PlayerBalance.AttackBufferWindow"/>; starting forgets it.
+    /// </summary>
+    private bool StartsMelee(bool pressed)
+    {
+        _meleeBuffer.Tick();
+        if (!MeleeCooldown.IsReady)
+        {
+            if (pressed)
+            {
+                _meleeBuffer.Press();
+            }
+
+            return false;
+        }
+
+        if (MeleeCharge.IsCharging || !(pressed || _meleeBuffer.IsPending))
+        {
+            return false;
+        }
+
+        _meleeBuffer.Clear();
+        return true;
+    }
+
+    /// <summary>True while a melee press waits for the cooldown to end (issue #1024) - it will start the next charge.</summary>
+    public bool HasBufferedMelee => _meleeBuffer.IsPending;
+
+    private readonly InputBuffer _meleeBuffer;
 
     /// <summary>One more tick of holding the charge; tells when it stalls (the stamina ran out before it was full).</summary>
     private void ChargeOn()
@@ -1090,6 +1146,12 @@ public sealed partial class Player
             _events.Add(new ShotFired(Id, EyePosition, View.Forward, IsConsecrated, ranged.Kind) { Place = EyePosition });
         }
     }
+
+    /// <summary>
+    /// A ranged weapon leaves the hand (issue #1146): its wait stops, and is settled for the next draw by
+    /// <see cref="Cooldown.PutAway"/> with the buffer from <see cref="PlayerBalance.RangedPutAwayBuffer"/>.
+    /// </summary>
+    private void PutAway(RangedWeapon weapon) => weapon.Cooldown.PutAway(_player.RangedPutAwayBuffer);
 
     /// <summary>Breaks off the reload of <paramref name="weapon"/> that is put away or dropped, and tells it (issue #800).</summary>
     private void CancelReload(RangedWeapon weapon)
@@ -1127,7 +1189,8 @@ public sealed partial class Player
             return;
         }
 
-        CancelReload(Ranged);
+        BreakOffFor(StartingAction.WeaponSwitch, 0);
+        PutAway(Ranged);
         SelectedSlot = target;
         _events.Add(new WeaponSwitched(Id, target, Ranged.Kind));
     }
@@ -1136,7 +1199,7 @@ public sealed partial class Player
     /// Starts a dash if allowed: only in the air (on the ground the bar refills - dashing there could be
     /// repeated again and again, found while playing), once per stay in the air, not already dashing, and the
     /// stamina pays one segment (empty bar = no dash). Direction: with only forward held (W), where the player
-    /// looks - also up or down (decision record 0007); otherwise flat where the player walks, or forward if not walking.
+    /// looks - also up or down (decision record 0007), with only S the opposite (issue #994); otherwise flat where the player walks, or forward if not walking.
     /// </summary>
     private void TryStartDash(PlayerInput input)
     {
@@ -1146,16 +1209,53 @@ public sealed partial class Player
             return;
         }
 
-        var wish = WishDirection(input);
-        var onlyForward = input.Move.Y > 0f && input.Move.X == 0f;
-        _dashDirection = onlyForward ? Vector3.Normalize(View.Forward)
-            : wish.LengthSquared() > 0f ? Vector3.Normalize(wish) : View.FlatForward;
+        _dashDirection = AirDashDirection(input);
         _dashTicksLeft = _dashTicks;
         _perfectJumpQueued = false;
         _ticksSinceJumpPressedInAir = Never;
         _events.Add(new PlayerDashed(Id) { Place = Position });
+        BreakOffFor(StartingAction.Dash, _dashTicks);
 
         _airDashUsed = true;
+    }
+
+    /// <summary>
+    /// What <paramref name="starting"/> breaks off of what is running now, by the one table <see cref="ActionPriority"/>
+    /// (issue #1025). A broken-off wait ends after <paramref name="ticks"/> more ticks at the latest - the length of the
+    /// new action, so the weapon is ready the tick after it; a broken-off reload stops and starts from nothing next time.
+    /// </summary>
+    private void BreakOffFor(StartingAction starting, int ticks)
+    {
+        if (ActionPriority.BreaksOff(starting, RunningAction.MeleeRecovery))
+        {
+            MeleeCooldown.EndWithin(ticks);
+        }
+
+        if (ActionPriority.BreaksOff(starting, RunningAction.ShotRecovery))
+        {
+            Ranged.Cooldown.EndWithin(ticks);
+        }
+
+        if (ActionPriority.BreaksOff(starting, RunningAction.Reload))
+        {
+            CancelReload(Ranged);
+        }
+    }
+
+    /// <summary>
+    /// The direction of an air dash. Only W: where the player looks, also up or down (decision record 0007). Only S:
+    /// exactly the opposite, also down or up (issue #994). Everything else: flat where the player walks, or forward
+    /// if not walking.
+    /// </summary>
+    private Vector3 AirDashDirection(PlayerInput input)
+    {
+        if (input.Move.X == 0f && input.Move.Y != 0f)
+        {
+            return Vector3.Normalize(View.Forward) * MathF.Sign(input.Move.Y);
+        }
+
+        var wish = WishDirection(input);
+        return wish.LengthSquared() > 0f ? Vector3.Normalize(wish) : View.FlatForward;
     }
 
     /// <summary>
@@ -1174,6 +1274,7 @@ public sealed partial class Player
         _dodgeTicksLeft = _dodgeTicks;
         _perfectJumpQueued = false;
         _events.Add(new PlayerDodged(Id) { Place = Position });
+        BreakOffFor(StartingAction.Dodge, _dodgeTicks);
 
         // If the dodge runs off a ledge, that stay in the air already had its move - no dash on top
         // (code review finding: dodge + dash = about 8 m of evading).

@@ -32,8 +32,6 @@ internal sealed class FightBot
 
     private const float DoorReach = 1.8f;
 
-    private const float StairsReach = 1.2f;
-
     private const float WaypointReach = 0.4f;
 
     // How long it stands that no cell of the room behind a door could be reached.
@@ -279,7 +277,7 @@ internal sealed class FightBot
     {
         if (_world.Stairs is { CanInteract: true } stairs)
         {
-            if (Play.Distance(player.Position, stairs.Position) > StairsReach)
+            if (Play.Distance(player.Position, stairs.Position) > Play.StairsReach)
             {
                 return WalkTo(stairs.Position);
             }

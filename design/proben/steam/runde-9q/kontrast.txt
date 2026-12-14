@@ -1,0 +1,3 @@
+KONTRAST runde-9q/kapseln/gross/kapsel_klein.png Schrift 2396 Bildpunkte Leuchtdichte Schrift 0.470, Ring roh 0.014, Ring mit Halo 0.012 Kontrast roh 8.2:1, mit Halo 8.4:1
+KONTRAST runde-9q/kapseln/gross/header.png Schrift 6612 Bildpunkte Leuchtdichte Schrift 0.491, Ring roh 0.008, Ring mit Halo 0.006 Kontrast roh 9.4:1, mit Halo 9.6:1
+KONTRAST runde-9q/kapseln/gross/main.png Schrift 17779 Bildpunkte Leuchtdichte Schrift 0.515, Ring roh 0.006, Ring mit Halo 0.004 Kontrast roh 10.0:1, mit Halo 10.4:1

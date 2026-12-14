@@ -1,0 +1,19 @@
+Pruefung Logo final (#937), Schild B_L1V (S1 Lombarde, Gold / tiefes Rot / Nachtblau), Key-Art 9f
+Steam-Vorgaben geprueft am 2026-12-08 (Steamworks-Dokumentation Grafikvorgaben).
+
+Formate: header 920x430, kapsel_klein 462x174, main 1232x706, vertikal 748x896, bibliothek 600x900,
+hintergrund 1438x810, hero 3840x1240 (ohne Logo, ohne Text), logo-bibliothek transparentes PNG 1280 px breit,
+liste = Nachstellung neben grauen Platzhaltern.
+
+Logo-Lage: kein [LOGO RAGT AUS DEM BILD]. Jaeger zu 0,0 % verdeckt in allen Formaten, Mond 0 %.
+Schloss: Maske enthaelt Sockel und Boden, daher 93 % (header), 69 % (kapsel_klein), 100 % (main) gemeldet;
+im Bild sitzt das Logo auf dunklem Gras unter dem Schloss, es verdeckt keinen Turm und kein Fenster.
+vertikal und bibliothek: 0 % Ueberdeckung.
+
+Lesbarkeit: kapsel_klein (462x174) Titel klar lesbar, Gold auf Rot trennt gut. Auf 120x45 verschwimmen
+Rahmenlinie und Nieten, die Buchstaben bleiben lesbar (vereinfachte Fassung unter 700 px Logobreite).
+Material: Buchstaben poliertes Gold, Flaeche tiefes Rot (Lack), Rahmen Nachtblau mit Goldkanten; kein Rost,
+keine Patina. Rost-Fassung bleibt als B_L1R in schild.py.
+
+Ehrlich offen: Schloss-Prozentwerte sind durch die grobe Maske hoch (Sockel); Nieten und Innenlinie sind
+unter etwa 250 px Logobreite nicht mehr zu erkennen; Goldglanz haengt von der hellen Welt im Schild-Render ab.

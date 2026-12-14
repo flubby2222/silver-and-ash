@@ -138,6 +138,9 @@ public sealed record TargetHitBy(int TargetId, int PlayerId, Weapon Weapon) : Ga
 {
     /// <summary>True if the target is no creature but something hard - the wooden training dummy (issue #776: the axe sounds different on it).</summary>
     public bool Hard { get; init; }
+
+    /// <summary>How far the melee swing was charged, 0 to 1 (issue #1019: a fully charged hit holds the picture longer); 0 for a shot.</summary>
+    public float Charge { get; init; }
 }
 
 /// <summary>Ghoul <paramref name="GhoulId"/> took <paramref name="Damage"/>; <paramref name="Critical"/> for a headshot.</summary>
@@ -295,8 +298,35 @@ public sealed record GhoulWindUp(int GhoulId) : GameEvent;
 /// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed.</summary>
 public sealed record GhoulStruck(int GhoulId, bool Hit) : GameEvent;
 
+/// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/> is never set - it has no weak spot.</summary>
+public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = false) : GameEvent
+{
+    /// <summary>How it was dealt (issue #771): a burn pulse is no reason to flash, flinch or cry out.</summary>
+    public DamageKind Kind { get; init; }
+}
+
+/// <summary>Crypt warden <paramref name="WardenId"/> reached 0 health.</summary>
+public sealed record CryptWardenDied(int WardenId) : GameEvent;
+
+/// <summary>
+/// Crypt warden <paramref name="WardenId"/> starts to draw back for its wide blow (issue #335). The blow follows exactly
+/// <see cref="CryptWardenBalance.WindUpTime"/> later (<see cref="CryptWardenStruck"/>) unless a stun breaks it off. For
+/// the animation and the sound of its own, which come as issues of their own.
+/// </summary>
+public sealed record CryptWardenWindUp(int WardenId) : GameEvent;
+
+/// <summary>Crypt warden <paramref name="WardenId"/> sweeps its pole (issue #335); <paramref name="Hit"/> tells whether the blow landed.</summary>
+public sealed record CryptWardenStruck(int WardenId, bool Hit) : GameEvent;
+
 /// <summary>The cracked wall <paramref name="DoorId"/> was broken open by player <paramref name="PlayerId"/>'s charged blade strike.</summary>
 public sealed record WallBroken(int DoorId, int PlayerId) : GameEvent;
+
+/// <summary>
+/// The cracked wall <paramref name="DoorId"/> took a charged strike of player <paramref name="PlayerId"/> while its room
+/// was still fighting (issue #985): it crumbles but stays standing, and falls (<see cref="WallBroken"/>) when the room is
+/// cleared. One event per wall; further blows say nothing. It has no sound yet - the crumbling comes with the audio track (#1052).
+/// </summary>
+public sealed record WallCrumbled(int DoorId, int PlayerId) : GameEvent;
 
 /// <summary>Door <paramref name="DoorId"/> was opened.</summary>
 public sealed record DoorOpened(int DoorId) : GameEvent;

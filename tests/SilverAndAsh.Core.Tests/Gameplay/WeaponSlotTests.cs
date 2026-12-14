@@ -9,7 +9,7 @@ public class WeaponSlotTests
 {
     private static readonly int CooldownTicks = SimulationClock.SecondsToTicks(Balance.Default.Pistol.Cooldown);
 
-    private static Player NewPlayer() => new(LevelParser.Parse("P"));
+    private static Player NewPlayer() => new(LevelParser.Parse("P"), new Random(0));
 
     private static List<GameEvent> Tick(Player player, PlayerInput input, int ticks = 1)
     {
@@ -169,8 +169,11 @@ public class WeaponSlotTests
         Assert.Equal(Balance.Default.Pistol.MagazineSize - 1, player.RangedSlots[1]!.Magazine.Rounds);
     }
 
+    // Changed for issue #1146 (was: "Every_carried_weapon_cools_down_also_in_the_bag", which asserted the old rule that a
+    // weapon in the pocket is ready again after its wait - exactly what #1146 removes). The old shot is kept; what is
+    // asserted now is the new rule: the wait does not run in the pocket, and starts in full when the weapon is drawn.
     [Fact]
-    public void Every_carried_weapon_cools_down_also_in_the_bag()
+    public void A_weapon_in_the_bag_does_not_cool_down_and_starts_its_wait_again_when_drawn()
     {
         var player = NewPlayer();
         player.Equip(1, WeaponKind.Pistol);
@@ -179,6 +182,10 @@ public class WeaponSlotTests
 
         Tick(player, PlayerInput.None, CooldownTicks);
 
-        Assert.True(player.RangedSlots[0]!.Cooldown.IsReady);
+        Assert.False(player.RangedSlots[0]!.Cooldown.IsReady);
+        Select(player, 0);
+        Assert.False(player.Ranged.Cooldown.IsReady);
+        Tick(player, PlayerInput.None, CooldownTicks);
+        Assert.True(player.Ranged.Cooldown.IsReady);
     }
 }

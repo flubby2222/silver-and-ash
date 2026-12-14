@@ -95,7 +95,7 @@ public class PhotoSceneTests
             "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "map", "map-skillpoint",
             "model-probe-4m", "model-probe-10m", "chests-4m", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
             "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "hud-reload", "hud-texts",
-            "hud-calm", "hud-items", "hud-boss", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
+            "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-boss-life-235", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
             "hud-reload-start", "hud-reload-mid", "hud-hit", "hud-lowlife", "hud-skillpoint-glow", "hud-blunderbuss", "hud-melee",
             "rifle-at-wall", "blunderbuss-at-wall",
             "gorm-hammer-windup", "gorm-shockwave",
@@ -113,7 +113,7 @@ public class PhotoSceneTests
             "menu-title", "menu-pause", "menu-settings", "menu-quit",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
-            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m",
+            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup",
             "wall-pillar-a-corridor", "wall-pillar-a-room", "wall-pillar-b-corridor", "wall-pillar-b-room",
             "wall-pillar-c-corridor", "wall-pillar-c-room",
             "ceiling-arch-a", "ceiling-arch-b", "ceiling-arch-c", "ceiling-arch-sequence",
@@ -153,7 +153,7 @@ public class PhotoSceneTests
             "axe-rest", "axe-swing-04", "axe-swing-end", "axe-charged-release", "showroom-axe", "hud-axe", "course-1-axe",
             "ghoul-chilled-windup", "ghoul-chilled-step", "gorm-chilled-step",
             "whip-rest", "whip-swing-out", "whip-swing-hit", "whip-swing-back", "whip-charging", "whip-charged-release",
-            "showroom-whip", "hud-whip", "course-1-whip",
+            "showroom-whip", "showroom-hunter", "hud-whip", "course-1-whip",
             "course-1-crossbow", "crossbow-loaded", "crossbow-shot", "crossbow-relaxed", "crossbow-reload-pull", "crossbow-reload-catch", "crossbow-reload-end",
             "showroom-crossbow", "hud-crossbow",
             "knives-rest-3", "knives-rest-2", "knives-rest-1", "knives-throw", "knives-flight", "knives-dummy-3m", "knives-gorm-3m", "knives-stone-3m",
@@ -163,6 +163,8 @@ public class PhotoSceneTests
             "loot-prompt-worn", "loot-prompt-forged", "loot-prompt-royal", "loot-prompt-vampiric",
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-hud-long", "weapon-pictures-inventory",
             "texture-wall-d", "texture-floor-d", "texture-floor-e", "texture-ceiling-d", "texture-ceiling-e", "texture-ceiling-f",
+            "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
+            "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
@@ -688,6 +690,13 @@ public class PhotoSceneTests
     }
 
     [Fact]
+    public void The_life_235_scene_has_a_highest_health_of_235()
+    {
+        Assert.Equal(235, Built("hud-calm-life-235").World.Player.MaxHealth);
+        Assert.Equal(Balance.Default.Player.MaxHealth, Built("hud-calm").World.Player.MaxHealth);
+    }
+
+    [Fact]
     public void The_hud_items_and_calm_scenes_show_the_club_and_every_item_between_them()
     {
         var setup = Built("hud-items");
@@ -742,6 +751,31 @@ public class PhotoSceneTests
         Assert.Equal(
             ["ghoul-shotbody-front", "ghoul-shotbody-side"],
             setups.Where(pair => pair.Value.ShowsShotBodies).Select(pair => pair.Key).Order());
+    }
+
+    // Issue #1077: the reference of the posture check is the sleeve of the weapon's own hand and pose, without the weapon.
+    [Theory]
+    [InlineData("rest-sleeve-blade", WeaponKind.SilverBlade)]
+    [InlineData("rest-sleeve-club", WeaponKind.Club)]
+    [InlineData("rest-sleeve-axe", WeaponKind.HuntersAxe)]
+    [InlineData("rest-sleeve-whip", WeaponKind.Whip)]
+    public void The_sleeve_scenes_hold_the_melee_weapon_but_do_not_draw_it(string name, WeaponKind melee)
+    {
+        var setup = Built(name);
+
+        Assert.True(setup.HidesMeleeWeapon);
+        Assert.Equal(melee, setup.World.Player.Melee);
+        Assert.Equal(WeaponKind.Pistol, setup.World.Player.Ranged.Kind);
+    }
+
+    [Fact]
+    public void Only_the_sleeve_scenes_hide_the_melee_weapon()
+    {
+        var studio = Studio();
+
+        Assert.Equal(
+            ["rest-sleeve-axe", "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-whip"],
+            PhotoScenes.All.Where(scene => scene.Build(studio).HidesMeleeWeapon).Select(scene => scene.Name).Order());
     }
 
     [Theory]
@@ -801,6 +835,23 @@ public class PhotoSceneTests
         var flat = (world.Player.Position - warden.Position) with { Y = 0f };
         Assert.Equal(distance, flat.Length(), 0.01f);
         Assert.Equal(1f, Vector3.Dot(Vector3.Normalize(flat), warden.Facing), 0.001f);
+        var looking = Vector3.Normalize(world.Player.View.Forward with { Y = 0f });
+        Assert.True(Vector3.Dot(looking, -Vector3.Normalize(flat)) > 0.99f);
+    }
+
+    [Fact]
+    public void The_hunter_scene_shows_him_between_the_ghoul_and_Gorm_who_are_set_next_to_him()
+    {
+        // Issue #948: the player faces the hunter's front; the ghoul and Gorm stand on his two sides, near enough to compare.
+        var setup = Built("showroom-hunter");
+        setup.Run();
+        var world = setup.World;
+        var hunter = Assert.Single(world.Showroom!.Hunters);
+
+        var flat = (world.Player.Position - hunter.Position) with { Y = 0f };
+        Assert.Equal(1f, Vector3.Dot(Vector3.Normalize(flat), hunter.Facing), 0.001f);
+        Assert.True(Vector3.Distance(world.Ghouls[0].Position, hunter.Position) < 3f);
+        Assert.True(Vector3.Distance(world.Gorm!.Position, hunter.Position) < 4f);
         var looking = Vector3.Normalize(world.Player.View.Forward with { Y = 0f });
         Assert.True(Vector3.Dot(looking, -Vector3.Normalize(flat)) > 0.99f);
     }

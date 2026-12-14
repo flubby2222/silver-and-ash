@@ -1,0 +1,19 @@
+Pruefung Schriftrunde S4 (Lombarde, Stil lombarde4), strenge Selbstkontrolle gegen die Merkmalsliste (merkmale.md)
+
+Getroffen
+- Runde, bauchige Formen mit starker Schwellung (C, D, G, O, Q, S, U, R, B, P): glatte Boegen, kein Polygon.
+- Duenne Enden, dicke Baeuche: Federwinkel 32 Grad, Schwellprofil je Strich.
+- Unziale Formen: A (gerundet), E (rund, unzial), H (zwei Staemme mit gebogenem Balken), M (rund).
+- Eigenes & (ein Zug mit Schleife, Plattenserife, Dorn); Kerning-Tabelle KERN4 fuer den Titel.
+- Lesbarkeit: jeder Buchstabe von SILVER & ASH ist in der kleinen Kapsel (462x174, Logo 231x55) und in der Liste lesbar.
+- Schild B_L4: keine Streifen, keine Schraffur, vereinte Form mit Fase; normal, dunkel, rot.
+- Logo ragt nirgends aus dem Bild (Cut-Log ohne [LOGO RAGT AUS DEM BILD], Logo-y fuer kapsel_klein auf 0.75).
+
+Verfehlt oder unsicher
+- Schliessende Haarlinien an C und E sind abgeleitet und beim E etwas wackelig.
+- Dornen an den Baeuchen sind klein; sie stuetzen sich auf niedrig aufgeloeste Referenzen und sind nur geschaetzt.
+- Unverifiziert: Haarlinien an D/U, Serifen, Details des M. Abgeleitet (nicht gesehen): &, G, J, K, Q, X, Y, Z.
+- H weicht bewusst von der reinen Unzialform (h) ab, damit es im Titel nicht als Kleinbuchstabe liest.
+- M wirkt allein wie ein "m". Duenne Striche (Z-Diagonale, Arme von V/X/Y) koennen bei sehr kleiner Groesse verschwinden.
+- Der Schildtraeger (Band mit dunkler Innenlinie) ist unveraendert aus S3.
+Steam-Vorgaben zuletzt geprueft am 2026-12-06 (in S3/S4 nicht neu geprueft).

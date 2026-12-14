@@ -210,8 +210,8 @@ public sealed class RunStatisticsTests : IDisposable
         Assert.Null(second);
     }
 
-    [Fact]
-    public void A_won_run_hands_out_its_summary_exactly_once()
+    // Start room "start" in row 0, a door in row 1, an empty boss room "boss" behind it: entering it clears it.
+    private static GameWorld StartAndBossRoom()
     {
         // Start room in row 0, a door in row 1, an empty boss room behind it: entering it wins the run.
         static List<(int X, int Z)> Rows(int from, int to) =>
@@ -224,12 +224,23 @@ public sealed class RunStatisticsTests : IDisposable
         var world = new GameWorld(
             LevelParser.Parse("#.P.#\n##.##\n#...#\n#...#\n#...#\n#...#"), 1, Balance.Default,
             [new LevelDoor(2, 1, 0, 1, RoomSide.South, DoorKind.Boss)], rooms);
+        return world;
+    }
 
+    private static void WalkIntoTheBossRoom(GameWorld world)
+    {
         world.Tick(PlayerInput.None with { Interact = true });
         for (var i = 0; i < 3 * SimulationClock.TicksPerSecond && !world.Rooms[1].IsCleared; i++)
         {
             world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
         }
+    }
+
+    [Fact]
+    public void A_won_run_hands_out_its_summary_exactly_once()
+    {
+        var world = StartAndBossRoom();
+        WalkIntoTheBossRoom(world);
 
         // The cleared boss room raises the stairs; climbing them wins.
         for (var i = 0; i < SimulationClock.SecondsToTicks(Balance.Default.Gorm.StairsRiseTime) + 1; i++)
@@ -242,6 +253,94 @@ public sealed class RunStatisticsTests : IDisposable
         Assert.True(world.IsWon, "The run was not won - the test would prove nothing.");
         Assert.Equal(RunOutcome.Won, world.TakeEndSummary()?.Outcome);
         Assert.Null(world.TakeEndSummary());
+    }
+
+    // ---- How long and where (issue #963) -------------------------------------------------------------------------
+
+    private static void Run(GameWorld world, int ticks, PlayerInput? input = null)
+    {
+        for (var i = 0; i < ticks; i++)
+        {
+            world.Tick(input ?? PlayerInput.None);
+        }
+    }
+
+    [Fact]
+    public void A_death_names_the_room_it_happened_in_and_the_ticks_played()
+    {
+        var world = StartAndBossRoom();
+        Run(world, 1);
+        Assert.Equal("start", world.Summary().Room);
+
+        WalkIntoTheBossRoom(world);
+        world.Player.TakeDamage(world.Player.MaxHealth, []);
+        Run(world, 1);
+        var ticksAtDeath = world.Ticks;
+
+        // The end screen comes a moment later; those ticks are no play time.
+        Run(world, 3 * SimulationClock.TicksPerSecond);
+        var summary = world.TakeEndSummary()!;
+
+        Assert.Equal(RunOutcome.Lost, summary.Outcome);
+        Assert.Equal("boss", summary.Room);
+        Assert.Equal(ticksAtDeath, summary.Ticks);
+        Assert.EndsWith($"| ticks {ticksAtDeath} | room boss", summary.ToLogLine(DateTimeOffset.Now));
+    }
+
+    [Fact]
+    public void A_run_that_is_left_is_logged_as_aborted_once_without_the_pause()
+    {
+        var world = StartAndBossRoom();
+        Run(world, 90);
+        Run(world, 600, PlayerInput.None with { Paused = true });
+
+        var left = world.TakeLeaveSummary()!;
+
+        Assert.Equal(RunOutcome.Aborted, left.Outcome);
+        Assert.Equal(90, left.Ticks);
+        Assert.Equal("start", left.Room);
+        Assert.Contains("| aborted |", left.ToLogLine(DateTimeOffset.Now));
+        Assert.Null(world.TakeLeaveSummary());
+        Assert.Null(world.TakeEndSummary());
+    }
+
+    [Fact]
+    public void A_world_that_never_ran_is_no_aborted_run()
+    {
+        // The stand-in behind the title screen.
+        var world = StartAndBossRoom();
+
+        Assert.Null(world.TakeLeaveSummary());
+    }
+
+    [Fact]
+    public void Leaving_before_the_end_screen_keeps_the_real_outcome()
+    {
+        var world = StartAndBossRoom();
+        world.Player.TakeDamage(world.Player.MaxHealth, []);
+        Run(world, 1);
+
+        Assert.Equal(RunOutcome.Lost, world.TakeLeaveSummary()?.Outcome);
+    }
+
+    [Fact]
+    public void A_finished_run_is_not_logged_again_when_it_is_left()
+    {
+        var world = StartAndBossRoom();
+        world.Player.TakeDamage(world.Player.MaxHealth, []);
+        Run(world, 1);
+        world.TakeEndSummary();
+
+        Assert.Null(world.TakeLeaveSummary());
+    }
+
+    [Fact]
+    public void A_level_without_rooms_has_none_in_its_log_line()
+    {
+        var world = new GameWorld(LevelParser.Parse(Hall));
+        Run(world, 1);
+
+        Assert.EndsWith("| ticks 1 | room -", world.TakeLeaveSummary()!.ToLogLine(DateTimeOffset.Now));
     }
 
     [Fact]
@@ -263,7 +362,8 @@ public sealed class RunStatisticsTests : IDisposable
 
     private static readonly RunSummary Example = new(
         Seed: 123, Outcome: RunOutcome.Won, Seconds: 754.4f, GhoulsKilled: 31, BatsKilled: 9, DamageDealt: 4210,
-        DamageTaken: 380, Level: 6, RoomsCleared: 9, ArenaRooms: 9, Silver: 142, GormSlain: true, GormFightSeconds: 83.6f);
+        DamageTaken: 380, Level: 6, RoomsCleared: 9, ArenaRooms: 9, Silver: 142, GormSlain: true, GormFightSeconds: 83.6f,
+        Ticks: 45264, Room: "boss/great-hall.txt");
 
     [Fact]
     public void A_summary_becomes_one_readable_line()
@@ -271,7 +371,7 @@ public sealed class RunStatisticsTests : IDisposable
         var line = Example.ToLogLine(new DateTimeOffset(2026, 11, 15, 18, 40, 12, TimeSpan.FromHours(1)));
 
         Assert.Equal(
-            "2026-11-15 18:40:12 | won | seed 123 | 12:34 | ghouls 31 | bats 9 | dealt 4210 | taken 380 | level 6 | rooms 9/9 | silver 142 | gorm slain 1:23",
+            "2026-11-15 18:40:12 | won | seed 123 | 12:34 | ghouls 31 | bats 9 | dealt 4210 | taken 380 | level 6 | rooms 9/9 | silver 142 | gorm slain 1:23 | ticks 45264 | room boss/great-hall.txt",
             line);
         Assert.DoesNotContain('\n', line);
     }

@@ -1,0 +1,364 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>What a crypt warden is doing right now.</summary>
+public enum CryptWardenState
+{
+    /// <summary>Standing still until it notices a player (or is hit).</summary>
+    Lurking,
+
+    /// <summary>Walking after its target - slowly, and nothing else.</summary>
+    Advancing,
+
+    /// <summary>Drawing back its pole for the wide blow - always the same number of ticks.</summary>
+    WindingUp,
+
+    /// <summary>Resting after the blow - the moment to strike back.</summary>
+    Recovering,
+}
+
+/// <summary>
+/// A target that takes less damage from some directions (the crypt warden's shield of armour and pole): the world asks
+/// it, for every hit, how much of the damage gets through from where the attacker stands (see <see cref="GuardBonus"/>).
+/// </summary>
+internal interface IGuarded
+{
+    /// <summary>The share of a hit's damage that gets through when <paramref name="attacker"/> hits it: 1 = all of it.</summary>
+    float DamageFactorFrom(Vector3 attacker);
+}
+
+/// <summary>
+/// The crypt warden (issue #335): a heavy figure that advances slowly, takes hardly any damage from the front (an angle
+/// around its looking direction, <see cref="CryptWardenBalance.FrontHalfAngle"/>) and normal damage from the side and
+/// from behind, and has one wide blow: it draws back for a fixed time (<see cref="CryptWardenBalance.WindUpTime"/>),
+/// then sweeps its pole over a wide arc. The start of the wind-up and the blow are one event each
+/// (<see cref="CryptWardenWindUp"/>, <see cref="CryptWardenStruck"/>). It is made to be gone round - or struck after its
+/// blow. It leaves only consumables behind (the world rolls them).
+/// </summary>
+public sealed class CryptWarden : IEnemy, IGuarded
+{
+    private readonly CryptWardenBalance _values;
+    private readonly GraveChillBalance _chill;
+    private readonly int _corpseTicks;
+    private readonly int _windUpTicks;
+    private readonly int _recoverTicks;
+    private readonly float _frontCosine;
+    private readonly float _swingCosine;
+    private readonly EnemySteering _steering;
+    private readonly int _experience;
+
+    private int _corpseTicksLeft;
+    private int _stateTicksLeft;
+    private bool _alerted;
+    private Player? _target;
+    private Level? _paths;
+
+    /// <summary>Creates a crypt warden at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>.</summary>
+    public CryptWarden(int id, Vector3 position, Vector3? facing = null, Balance? balance = null)
+    {
+        Id = id;
+        Position = position;
+        Facing = facing ?? Vector3.UnitZ;
+
+        balance ??= Balance.Default;
+        _values = balance.CryptWarden;
+        _chill = balance.StatusEffects.GraveChill;
+        _experience = balance.Experience.CryptWarden;
+        _corpseTicks = SimulationClock.SecondsToTicks(_values.CorpseTime);
+        _windUpTicks = SimulationClock.SecondsToTicks(_values.WindUpTime);
+        _recoverTicks = SimulationClock.SecondsToTicks(_values.RecoverTime);
+        _frontCosine = MathF.Cos(_values.FrontHalfAngle * MathF.PI / 180f);
+        _swingCosine = MathF.Cos(_values.SwingHalfAngle * MathF.PI / 180f);
+        _steering = new EnemySteering(
+            BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, balance.Player.Gravity,
+            SimulationClock.SecondsToTicks(_values.RepathTime));
+        MaxHealth = _values.MaxHealth;
+        Health = MaxHealth;
+    }
+
+    public int Id { get; }
+
+    /// <summary>Centre of its feet in world coordinates.</summary>
+    public Vector3 Position { get; private set; }
+
+    /// <summary>Its movement in metres per second.</summary>
+    public Vector3 Velocity { get; private set; }
+
+    /// <summary>The flat direction it looks in (length 1) - where its front is.</summary>
+    public Vector3 Facing { get; private set; }
+
+    /// <summary>The status effects it carries (issue #504).</summary>
+    public StatusEffects Status { get; } = new();
+
+    /// <summary>What it is doing right now.</summary>
+    public CryptWardenState State { get; private set; } = CryptWardenState.Lurking;
+
+    /// <summary>How far the wind-up has come: 0 at its start, 1 at the blow. 0 in every other state. For drawing.</summary>
+    public float WindUpProgress => State == CryptWardenState.WindingUp ? 1f - ((float)_stateTicksLeft / _windUpTicks) : 0f;
+
+    /// <summary>True while it draws back for the blow and is alive: the pose with the raised pole and the red eye (<see cref="Presentation.CryptWardenStance.Announce"/>).</summary>
+    public bool IsAnnouncingBlow => !IsDead && State == CryptWardenState.WindingUp;
+
+    /// <summary>The health it starts with.</summary>
+    public int MaxHealth { get; }
+
+    /// <summary>Current health; 0 when dead.</summary>
+    public int Health { get; private set; }
+
+    /// <summary>True once its health reached 0.</summary>
+    public bool IsDead => Health == 0;
+
+    /// <summary>True when the dead body has disappeared - it is no longer drawn.</summary>
+    public bool IsGone => IsDead && _corpseTicksLeft == 0;
+
+    /// <summary>Coming out of the floor (issue #424): in a combat room it waits hidden until the room seals.</summary>
+    public Emergence Emergence { get; } = new();
+
+    /// <summary>Where it is drawn: its position, sunk into the floor while it is hidden or rising.</summary>
+    public Vector3 ShownPosition => Position + Emergence.Offset;
+
+    /// <summary>It stands firm: a heavy blow or a pull does not move it.</summary>
+    public Knockback? Knockback => null;
+
+    public bool IsHittable => !IsDead && Emergence.IsPresent;
+
+    public CylinderBody Body => new(Position, BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height);
+
+    /// <summary>One zone only: its helmet and armour leave no weak spot for a headshot.</summary>
+    public HitZone ZoneAt(Vector3 point) => HitZone.Body;
+
+    internal void PlaceAt(Vector3 position) => Position = position;
+
+    void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
+
+    bool IEnemy.IsHidden => Emergence.IsHidden;
+
+    bool IEnemy.IsOut => Emergence.IsPresent;
+
+    bool IEnemy.ComesOutThisTick => Emergence.EndsWithNextTick;
+
+    // It waits inside the floor: sunk by its own height.
+    void IEnemy.HideAt(Level level, Vector3 floor)
+    {
+        PlaceAt(floor);
+        Emergence.Hide(new Vector3(0f, -BodySizes.CryptWarden.Height, 0f));
+    }
+
+    void IEnemy.Emerge(int ticks) => Emergence.Start(ticks);
+
+    float IEnemy.StepHeight => BodySizes.Player.StepHeight;
+
+    bool IEnemy.WalksOnTheFloor => true;
+
+    int IEnemy.Experience => _experience;
+
+    /// <summary>
+    /// The share of a hit's damage that gets through when it comes from <paramref name="attacker"/>: only
+    /// <see cref="CryptWardenBalance.FrontDamageFactor"/> if the attacker is in front of it (within
+    /// <see cref="CryptWardenBalance.FrontHalfAngle"/> of where it looks), otherwise all of it.
+    /// </summary>
+    public float DamageFactorFrom(Vector3 attacker) => IsInFront(attacker, _frontCosine) ? _values.FrontDamageFactor : 1f;
+
+    public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(damage);
+        ArgumentNullException.ThrowIfNull(events);
+        if (IsDead)
+        {
+            return 0;
+        }
+
+        Health = Math.Max(0, Health - damage);
+        events.Add(new CryptWardenHit(Id, damage, critical) { Kind = kind, Place = Position });
+
+        // Being hit wakes it up, even if it never saw the attacker.
+        _alerted = true;
+        if (IsDead)
+        {
+            _corpseTicksLeft = _corpseTicks;
+            events.Add(new CryptWardenDied(Id) { Place = Position });
+        }
+
+        return damage;
+    }
+
+    /// <summary>
+    /// One tick of behaviour: notice players, advance, draw back, strike. <paramref name="obstacles"/> are the bodies it
+    /// cannot walk through; <paramref name="paths"/> is the level it finds its way in, if that differs (chests are wall there).
+    /// </summary>
+    public void Act(
+        Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events,
+        Level? paths = null)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(obstacles);
+        ArgumentNullException.ThrowIfNull(events);
+        _paths = paths;
+        if (IsDead)
+        {
+            Velocity = Vector3.Zero;
+            return;
+        }
+
+        if (Stun.Holds(Status))
+        {
+            BeStunned(level, obstacles);
+            return;
+        }
+
+        if (_target is { IsDead: true })
+        {
+            State = CryptWardenState.Lurking;
+            _target = null;
+            _alerted = false;
+        }
+
+        if (State == CryptWardenState.Lurking && !Notice(level, players, obstacles))
+        {
+            return;
+        }
+
+        switch (State)
+        {
+            case CryptWardenState.Advancing:
+                Advance(level, obstacles, events);
+                break;
+            case CryptWardenState.WindingUp:
+                WindUp(level, obstacles, events);
+                break;
+            case CryptWardenState.Recovering:
+                Recover(level, obstacles, events);
+                break;
+        }
+    }
+
+    // Looks for a player to go after (online co-op: one of THE players, a living one). False if there is none yet.
+    private bool Notice(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles)
+    {
+        _target = EnemySteering.ChooseTarget(players, Position, player => CanSee(level, player), _alerted);
+        if (_target is null)
+        {
+            Stand(level, obstacles);
+            return false;
+        }
+
+        State = CryptWardenState.Advancing;
+        return true;
+    }
+
+    private void Advance(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    {
+        var target = _target!;
+        if (!InReach(target, _values.AttackReach))
+        {
+            Walk(level, target, obstacles);
+            return;
+        }
+
+        // Commit to a direction: the blow sweeps round where it faces now. Going round it helps.
+        FaceTowards(target.Position);
+        State = CryptWardenState.WindingUp;
+        _stateTicksLeft = _windUpTicks;
+        events.Add(new CryptWardenWindUp(Id) { Place = Position });
+        Stand(level, obstacles);
+    }
+
+    private void WindUp(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    {
+        Stand(level, obstacles);
+        if (--_stateTicksLeft > 0)
+        {
+            return;
+        }
+
+        var hit = Strikes(level, _target!);
+        if (hit)
+        {
+            _target!.TakeDamage(_values.SwingDamage, events);
+        }
+
+        events.Add(new CryptWardenStruck(Id, hit) { Place = Position });
+        State = CryptWardenState.Recovering;
+        _stateTicksLeft = _recoverTicks;
+    }
+
+    private void Recover(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    {
+        Stand(level, obstacles);
+        if (--_stateTicksLeft > 0)
+        {
+            return;
+        }
+
+        // Rested: carry on in the same tick's next one - walk again, or draw back at once if the player is still close.
+        State = CryptWardenState.Advancing;
+    }
+
+    // Stunned (issue #509): it stands still; a blow it draws back for breaks off and no blow comes.
+    private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles)
+    {
+        if (State == CryptWardenState.WindingUp)
+        {
+            State = CryptWardenState.Advancing;
+            _stateTicksLeft = 0;
+        }
+
+        Stand(level, obstacles);
+    }
+
+    private bool CanSee(Level level, Player player) =>
+        EnemySteering.CanSee(
+            level, Position, Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f), player, _values.SightRange,
+            SightMeasure.AlongTheFloor);
+
+    private bool InReach(Player player, float reach) =>
+        EnemySteering.FlatDistance(Position, player.Position) <= reach
+        && MathF.Abs(player.Position.Y - Position.Y) < BodySizes.CryptWarden.Height;
+
+    /// <summary>The blow lands on <paramref name="player"/>: within its hit reach, inside the wide arc - and nothing in between.</summary>
+    private bool Strikes(Level level, Player player) =>
+        InReach(player, _values.HitReach) && IsInFront(player.Position, _swingCosine) && CanSee(level, player);
+
+    private bool IsInFront(Vector3 point, float cosine)
+    {
+        var toPoint = (point - Position) with { Y = 0f };
+        return toPoint.LengthSquared() < 0.0001f || Vector3.Dot(Vector3.Normalize(toPoint), Facing) >= cosine;
+    }
+
+    private Level WaysIn(Level level) => _paths is { } paths && !paths.CellAt(Position).IsSolid ? paths : level;
+
+    private void Walk(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
+    {
+        var next = _steering.NextPoint(WaysIn(level), level, Position, target.Position);
+        if (next is not { } point || EnemySteering.FlatDistance(Position, point) < 0.001f)
+        {
+            Stand(level, obstacles);
+            return;
+        }
+
+        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.CryptWarden.Radius));
+        Move(level, Facing * (_values.Speed * GraveChill.Pace(Status, _chill)), obstacles);
+    }
+
+    private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles) => Move(level, Vector3.Zero, obstacles);
+
+    private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles) =>
+        (Position, Velocity) = _steering.Walk(level, Position, Velocity, flatVelocity, obstacles);
+
+    private void FaceTowards(Vector3 point) => Facing = EnemySteering.FacingTowards(Position, point, Facing);
+
+    /// <summary>Advances the timers by one tick: it rises further out of the floor; a dead body disappears after a while.</summary>
+    public void Tick(ICollection<GameEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        Emergence.Tick();
+        if (_corpseTicksLeft > 0)
+        {
+            _corpseTicksLeft--;
+        }
+    }
+}

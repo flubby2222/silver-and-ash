@@ -186,7 +186,7 @@ public class PlayerStaminaTests
         {
             var rows = Enumerable.Repeat(".", 60).ToArray();
             rows[row] = platform.ToString();
-            var player = new Player(LevelParser.Parse("P\n" + string.Join('\n', rows)));
+            var player = new Player(LevelParser.Parse("P\n" + string.Join('\n', rows)), new Random(0));
             var chainStarted = false;
 
             // Pressing every other tick: every real landing is a buffered timed jump - the chain never ends on purpose.

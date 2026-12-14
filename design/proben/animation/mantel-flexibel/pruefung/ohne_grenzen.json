@@ -1,0 +1,109 @@
+{
+ "ohne_grenzen": true,
+ "szenarien": {
+  "ruhe": {
+   "ticks": 180,
+   "mit_durchstich": 0,
+   "paare_max": 0,
+   "paare_summe": 0,
+   "je_gruppe": {
+    "bein_l": 0,
+    "bein_r": 0,
+    "koerper": 0,
+    "arm_l": 0
+   },
+   "versatz_max": 0.0
+  },
+  "wind_vorn": {
+   "ticks": 240,
+   "mit_durchstich": 240,
+   "paare_max": 406,
+   "paare_summe": 76941,
+   "je_gruppe": {
+    "bein_l": 35702,
+    "bein_r": 41239,
+    "koerper": 0,
+    "arm_l": 0
+   },
+   "versatz_max": 0.37
+  },
+  "wind_hinten": {
+   "ticks": 240,
+   "mit_durchstich": 240,
+   "paare_max": 689,
+   "paare_summe": 135480,
+   "je_gruppe": {
+    "bein_l": 44723,
+    "bein_r": 80499,
+    "koerper": 0,
+    "arm_l": 10258
+   },
+   "versatz_max": 0.49
+  },
+  "wind_links": {
+   "ticks": 240,
+   "mit_durchstich": 240,
+   "paare_max": 318,
+   "paare_summe": 54428,
+   "je_gruppe": {
+    "bein_l": 52051,
+    "bein_r": 2377,
+    "koerper": 0,
+    "arm_l": 0
+   },
+   "versatz_max": 0.472
+  },
+  "wind_rechts": {
+   "ticks": 240,
+   "mit_durchstich": 240,
+   "paare_max": 549,
+   "paare_summe": 97259,
+   "je_gruppe": {
+    "bein_l": 31102,
+    "bein_r": 66157,
+    "koerper": 0,
+    "arm_l": 0
+   },
+   "versatz_max": 0.482
+  },
+  "boeig": {
+   "ticks": 360,
+   "mit_durchstich": 360,
+   "paare_max": 608,
+   "paare_summe": 144093,
+   "je_gruppe": {
+    "bein_l": 39463,
+    "bein_r": 102188,
+    "koerper": 0,
+    "arm_l": 2442
+   },
+   "versatz_max": 0.432
+  },
+  "lauf": {
+   "ticks": 264,
+   "mit_durchstich": 151,
+   "paare_max": 753,
+   "paare_summe": 50151,
+   "je_gruppe": {
+    "bein_l": 18898,
+    "bein_r": 27224,
+    "koerper": 1121,
+    "arm_l": 2908
+   },
+   "versatz_max": 0.61
+  },
+  "drehung": {
+   "ticks": 264,
+   "mit_durchstich": 89,
+   "paare_max": 727,
+   "paare_summe": 18975,
+   "je_gruppe": {
+    "bein_l": 6000,
+    "bein_r": 11851,
+    "koerper": 0,
+    "arm_l": 1124
+   },
+   "versatz_max": 0.647
+  }
+ }
+}

@@ -47,6 +47,31 @@ public sealed class Cooldown
         return true;
     }
 
+    /// <summary>
+    /// Lets the wait end after <paramref name="ticks"/> more ticks at the latest (issue #1025: a dodge or dash breaks off
+    /// the recovery of a swing). A wait that ends sooner anyway stays as it is; 0 makes the weapon ready at once.
+    /// </summary>
+    public void EndWithin(int ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        _ticksLeft = Math.Min(_ticksLeft, ticks);
+    }
+
+    /// <summary>
+    /// The weapon is put away (issue #1146): the wait only runs in the hand, so what is left now is settled for the
+    /// next draw. If no more than <paramref name="bufferShare"/> of the wait is left, it counts as over (ready);
+    /// otherwise it starts again from the full length when the weapon is drawn. A ready weapon stays ready.
+    /// </summary>
+    public void PutAway(float bufferShare)
+    {
+        if (IsReady)
+        {
+            return;
+        }
+
+        _ticksLeft = RemainingFraction <= bufferShare ? 0 : _startedTicks;
+    }
+
     /// <summary>Advances by one simulation tick.</summary>
     public void Tick()
     {

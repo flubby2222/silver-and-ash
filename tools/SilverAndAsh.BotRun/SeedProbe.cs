@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
@@ -126,7 +127,7 @@ internal static class SeedProbe
     /// Counts the tries of <see cref="LevelGenerator.Generate"/> by doing what it does with its private parts (the
     /// builder, the room variants). Only a probe: the caller checks that the level it gets is the one Generate builds.
     /// </summary>
-    private static class GeneratorTries
+    internal static class GeneratorTries
     {
         private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
 
@@ -167,7 +168,7 @@ internal static class SeedProbe
             }
 
             catalog[RoomKind.Antechamber] = Variants([Antechamber.Template]);
-            var random = new Random(seed);
+            var random = SeedStreams.Start(SeedStream.Level, seed);
             for (var attempt = 1; attempt <= maxTries; attempt++)
             {
                 var build = Activator.CreateInstance(builder, Hidden, null, [catalog, random, Play.Balance.Layout], CultureInfo.InvariantCulture)!;

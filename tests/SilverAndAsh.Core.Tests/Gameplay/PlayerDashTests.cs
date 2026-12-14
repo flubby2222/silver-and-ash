@@ -58,7 +58,7 @@ public class PlayerDashTests
     [Fact]
     public void The_dash_follows_the_walking_direction()
     {
-        var player = InTheAir(new Player(OpenField()));
+        var player = InTheAir(new Player(OpenField(), new Random(0)));
         var right = PlayerInput.None with { Move = new Vector2(1f, 0f) };
         var start = player.Position;
 
@@ -112,7 +112,7 @@ public class PlayerDashTests
         for (var flat = 3; flat <= 8; flat++)
         {
             var rows = Enumerable.Repeat(".", flat).Prepend("P").Concat(Enumerable.Repeat("1", 30));
-            var player = new Player(LevelParser.Parse(string.Join('\n', rows)));
+            var player = new Player(LevelParser.Parse(string.Join('\n', rows)), new Random(0));
             RunTicks(player, Forward, 30);
             player.Tick(ForwardJump);
             while (!player.IsGrounded && !(player.Velocity.Y < 0f && player.Position.Y < 0.2f))
@@ -179,7 +179,7 @@ public class PlayerDashTests
         for (var flat = 3; flat <= 8; flat++)
         {
             var rows = Enumerable.Repeat(".", flat).Prepend("P").Concat(Enumerable.Repeat("1", 60));
-            var player = new Player(LevelParser.Parse(string.Join('\n', rows)));
+            var player = new Player(LevelParser.Parse(string.Join('\n', rows)), new Random(0));
             RunTicks(player, Forward, 30);
             player.Tick(ForwardJump);
             while (!player.IsGrounded && !(player.Velocity.Y < 0f && player.Position.Y < 0.2f))
@@ -294,7 +294,7 @@ public class PlayerDashTests
     public void A_wall_stops_the_dash()
     {
         // Wall 2 cells ahead: the start is in the middle of cell 0, the wall begins 3 m ahead.
-        var player = InTheAir(new Player(LevelParser.Parse("P\n.\n#")));
+        var player = InTheAir(new Player(LevelParser.Parse("P\n.\n#"), new Random(0)));
         var start = player.Position;
 
         player.Tick(DashOnly);
@@ -319,7 +319,7 @@ public class PlayerDashTests
 
     /// <summary>A player standing at the start of a long corridor.</summary>
     private static Player StandingPlayer() =>
-        new(LevelParser.Parse(string.Join('\n', Enumerable.Repeat(".", 40).Prepend("P"))));
+        new(LevelParser.Parse(string.Join('\n', Enumerable.Repeat(".", 40).Prepend("P"))), new Random(0));
 
     /// <summary>Jumps straight up (no walking) and waits a few ticks, so the player is clearly in the air.</summary>
     private static Player InTheAir(Player player)

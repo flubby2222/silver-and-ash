@@ -202,7 +202,7 @@ public class ChestBlockingTests
         var level = LevelParser.Parse("#######\n#..P..#\n#.....#\n#.....#\n#.....#\n#######");
         var chest = level.CellCenter(3, 4);
         var paths = level.WithCells([(3, 4, Cell.Wall)]);
-        var player = new Player(level);
+        var player = new Player(level, new Random(0));
         var ghoul = new Ghoul(1, chest + new Vector3(-0.85f, 0f, -0.85f), -Vector3.UnitZ);
         Assert.Equal((3, 4), Level.ToGrid(ghoul.Position.X, ghoul.Position.Z));
         var start = ghoul.Position;

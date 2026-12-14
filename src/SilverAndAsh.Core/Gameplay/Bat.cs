@@ -87,16 +87,18 @@ public sealed class Bat : IEnemy
     /// Creates a bat whose body starts at <paramref name="position"/> (the bottom of its body, in the air).
     /// <paramref name="random"/> is the world's random generator (online co-op rule 3: no chance of its own); from it
     /// every bat gets its own circle - distance, direction and the beat of its rising and sinking - and the moments
-    /// it turns round. Without one (single bats in tests) it uses a generator started from its number.
+    /// it turns round. It must be given (issue #484): a bat never makes up chance of its own.
     /// <paramref name="balance"/> sets its health, speeds and attack rhythm (the standard values if none is given).
     /// </summary>
-    public Bat(int id, Vector3 position, Random? random = null, Balance? balance = null)
+    public Bat(int id, Vector3 position, Random random, Balance? balance = null)
     {
+        ArgumentNullException.ThrowIfNull(random);
         Id = id;
         Position = position;
 
         balance ??= Balance.Default;
         _bat = balance.Bat;
+        Knockback = new Knockback(_bat.KnockbackFactor);
         _chill = balance.StatusEffects.GraveChill;
         _gravity = balance.Player.Gravity;
         _experience = balance.Experience.Bat;
@@ -115,7 +117,7 @@ public sealed class Bat : IEnemy
         _flapTicksLeft = 1 + Math.Abs(id) % FlapTicks;
 
         // Always drawn in this order - the same seed must give the same bats.
-        _random = random ?? new Random(id);
+        _random = random;
         CircleRadius = _bat.CircleRadiusMin + (float)_random.NextDouble() * (_bat.CircleRadiusMax - _bat.CircleRadiusMin);
         _circleDirection = _random.Next(2) == 0 ? 1f : -1f;
         _bobTick = _random.Next(_bobTicks);
@@ -143,7 +145,7 @@ public sealed class Bat : IEnemy
     public Vector3 Position { get; private set; }
 
     /// <summary>A push from a heavy blow (the club) - while it lasts the bat is flung away and does nothing else.</summary>
-    public Knockback Knockback { get; } = new();
+    public Knockback Knockback { get; }
 
     /// <summary>The status effects it carries (issue #504), e.g. Marked.</summary>
     public StatusEffects Status { get; } = new();
@@ -180,6 +182,8 @@ public sealed class Bat : IEnemy
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
     bool IEnemy.IsOut => Emergence.IsPresent;
+
+    bool IEnemy.ComesOutThisTick => Emergence.EndsWithNextTick;
 
     // It waits inside the ceiling of its cell: lifted from where it hovers up to there.
     void IEnemy.HideAt(Level level, Vector3 floor)

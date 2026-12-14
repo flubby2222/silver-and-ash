@@ -221,6 +221,74 @@ public class CrackedWallLookTests
         }
     }
 
+    [Fact]
+    public void Every_layer_still_draws_its_walls_with_the_catacomb_textures_one_metre_to_the_tile()
+    {
+        // tools/models/cracked_wall.py paints the plates on the catacomb wall textures and assumes one tile per metre
+        // (issue #278). Checks the set of every layer: once a layer gets other wall files or another tile size, this
+        // fails, and the plates must be painted for it (or fall back to the lines) before the test is changed.
+        foreach (var layer in Enum.GetValues<LevelLayer>())
+        {
+            var set = LevelTextureSet.For(layer);
+
+            Assert.True(set.TileSize == 1f, $"{layer}: the plates assume 1 m to the tile, the set has {set.TileSize}.");
+            foreach (var variant in SurfaceVariants.VariantsOf(SurfaceKind.Wall))
+            {
+                Assert.Equal(
+                    LevelTextureSet.Catacombs.FileFor(SurfaceKind.Wall, variant),
+                    set.FileFor(SurfaceKind.Wall, variant));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(TextureVariant.A)]
+    [InlineData(TextureVariant.B)]
+    [InlineData(TextureVariant.C)]
+    [InlineData(TextureVariant.D)]
+    public void The_plates_use_the_whole_picture_without_a_margin(TextureVariant variant)
+    {
+        // The plate is painted over the whole 128 x 128 picture and lines up with the wall: its corners must sit at
+        // texture coordinates 0 and 1, not half a texel inside (issue #278).
+        var file = File.ReadAllBytes(RepositoryFiles.Find($"assets/models/{CrackedWallLook.FileName(variant)}"));
+        foreach (var plate in new[] { CrackedWallLook.PanelFront, CrackedWallLook.PanelBack })
+        {
+            var (min, max) = TexCoordRange(file, plate);
+
+            Assert.Equal(0f, min.X, Tolerance);
+            Assert.Equal(0f, min.Y, Tolerance);
+            Assert.Equal(1f, max.X, Tolerance);
+            Assert.Equal(1f, max.Y, Tolerance);
+        }
+    }
+
+    private static (Vector2 Min, Vector2 Max) TexCoordRange(byte[] glb, string nodeName)
+    {
+        var jsonLength = (int)BitConverter.ToUInt32(glb, 12);
+        using var json = System.Text.Json.JsonDocument.Parse(glb.AsMemory(20, jsonLength));
+        var root = json.RootElement;
+        var node = root.GetProperty("nodes").EnumerateArray().Single(n => n.GetProperty("name").GetString() == nodeName);
+        var primitive = root.GetProperty("meshes")[node.GetProperty("mesh").GetInt32()].GetProperty("primitives")[0];
+        var accessor = root.GetProperty("accessors")[primitive.GetProperty("attributes").GetProperty("TEXCOORD_0").GetInt32()];
+        var view = root.GetProperty("bufferViews")[accessor.GetProperty("bufferView").GetInt32()];
+        var binary = 20 + jsonLength + 8;
+        var start = binary
+            + (view.TryGetProperty("byteOffset", out var viewOffset) ? viewOffset.GetInt32() : 0)
+            + (accessor.TryGetProperty("byteOffset", out var accessorOffset) ? accessorOffset.GetInt32() : 0);
+        var stride = view.TryGetProperty("byteStride", out var byteStride) ? byteStride.GetInt32() : 8;
+
+        var min = new Vector2(float.MaxValue);
+        var max = new Vector2(float.MinValue);
+        for (var i = 0; i < accessor.GetProperty("count").GetInt32(); i++)
+        {
+            var uv = new Vector2(BitConverter.ToSingle(glb, start + (i * stride)), BitConverter.ToSingle(glb, start + (i * stride) + 4));
+            min = Vector2.Min(min, uv);
+            max = Vector2.Max(max, uv);
+        }
+
+        return (min, max);
+    }
+
     private static TextureVariant VariantOfLevelWall(List<Face> faces, SurfaceVariants surfaces, LevelDoor wall, (int X, int Z) cell)
     {
         // The level's wall face between the cracked cell and this cell: in front of the cell, facing away from the wall.

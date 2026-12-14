@@ -29,6 +29,9 @@ public class ChestAndBossLootTests
         Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f },
     };
 
+    /// <summary>Issue #1042: <see cref="NoOtherLoot"/> without the loot guarantee - for tests of Gorm's own kind rule, which the guarantee would take over in a level with no chests.</summary>
+    private static readonly Balance NoGuarantee = NoOtherLoot with { Loot = NoOtherLoot.Loot with { GuaranteedWeapons = 0, GuaranteedItems = 0 } };
+
     /// <summary>The chest of <paramref name="tier"/> with its equipment chance set to 1 - it always holds a piece (or extra silver).</summary>
     private static Balance AlwaysEquipment(ChestTier tier) => NoOtherLoot with
     {
@@ -40,6 +43,13 @@ public class ChestAndBossLootTests
             _ => NoOtherLoot.Chests with { Vampire = NoOtherLoot.Chests.Vampire with { EquipmentChance = 1f } },
         },
     };
+
+    /// <summary>
+    /// Issue #974: <paramref name="balance"/> without the corridor of pieces per level - a lone chest then holds
+    /// equipment by its own chance only, never filled up to the fewest pieces.
+    /// </summary>
+    private static Balance WithoutCorridor(Balance balance) =>
+        balance with { Loot = balance.Loot with { PiecesPerLevelMin = 0, PiecesPerLevelMax = int.MaxValue } };
 
     // A corridor along +Z: the player in row 0, the chest in row 3.
     private const string ChestMap = "#P#\n#.#\n#.#\n#.#\n#.#";
@@ -147,12 +157,13 @@ public class ChestAndBossLootTests
     [InlineData(ChestTier.Vampire)]
     public void A_chest_holds_equipment_with_the_chance_of_its_tier(ChestTier tier)
     {
-        var chance = (double)Balance.Default.Chests.Of(tier).EquipmentChance;
+        // Issue #975: only a Beggar's Chest still rolls its chance; every higher chest always holds a piece (the pool is full here).
+        var chance = tier == ChestTier.Beggar ? (double)Balance.Default.Chests.Of(tier).EquipmentChance : 1.0;
 
         var withEquipment = 0;
         for (var seed = 0; seed < Worlds; seed++)
         {
-            var world = ChestWorld(seed, tier);
+            var world = ChestWorld(seed, tier, WithoutCorridor(NoOtherLoot));
             var dropped = OpenChest(world).OfType<EquipmentDropped>().ToList();
             Assert.True(dropped.Count <= 1, "A chest gave more than one piece.");
             withEquipment += dropped.Count;
@@ -205,14 +216,77 @@ public class ChestAndBossLootTests
     [Fact]
     public void A_chest_without_equipment_gives_no_extra_silver()
     {
-        var balance = NoOtherLoot with { Chests = NoOtherLoot.Chests with { Guard = NoOtherLoot.Chests.Guard with { EquipmentChance = 0f } } };
-        var world = ChestWorld(1, ChestTier.Guard, balance, silver: 27);
+        var balance = NoOtherLoot with { Chests = NoOtherLoot.Chests with { Beggar = NoOtherLoot.Chests.Beggar with { EquipmentChance = 0f } } };
+        // Issue #975: a Guard's Chest can no longer be one without equipment (while the pool reaches); the Beggar's Chest is.
+        var world = ChestWorld(1, ChestTier.Beggar, WithoutCorridor(balance), silver: 27);
         EmptyThePool(world);
 
         OpenChest(world);
 
         Assert.Empty(world.EquipmentDrops);
         Assert.Equal([27], world.Loot.Select(loot => loot.Amount));
+    }
+
+    /// <summary>Issue #975: the chest of <paramref name="tier"/> rolls no equipment, and the corridor asks for none.</summary>
+    private static Balance NoEquipmentRolled(ChestTier tier)
+    {
+        var chests = NoOtherLoot.Chests;
+        chests = tier switch
+        {
+            ChestTier.Beggar => chests with { Beggar = chests.Beggar with { EquipmentChance = 0f } },
+            ChestTier.Guard => chests with { Guard = chests.Guard with { EquipmentChance = 0f } },
+            ChestTier.King => chests with { King = chests.King with { EquipmentChance = 0f } },
+            _ => chests with { Vampire = chests.Vampire with { EquipmentChance = 0f } },
+        };
+        return WithoutCorridor(NoOtherLoot with { Chests = chests });
+    }
+
+    [Theory]
+    [InlineData(ChestTier.Guard)]
+    [InlineData(ChestTier.King)]
+    [InlineData(ChestTier.Vampire)]
+    public void A_chest_above_the_Beggars_always_holds_a_piece_while_the_pool_reaches(ChestTier tier)
+    {
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = ChestWorld(seed, tier, NoEquipmentRolled(tier), silver: 27);
+
+            var events = OpenChest(world);
+
+            var drop = Assert.Single(events.OfType<EquipmentDropped>());
+            Assert.True(drop.Piece.Tier >= tier.LootTier());
+            Assert.Equal([27], world.Loot.Where(loot => loot.Kind == LootKind.Silver).Select(loot => loot.Amount));
+        }
+    }
+
+    [Theory]
+    [InlineData(ChestTier.Guard)]
+    [InlineData(ChestTier.King)]
+    [InlineData(ChestTier.Vampire)]
+    public void A_chest_above_the_Beggars_with_an_empty_pool_gives_its_silver_once_more(ChestTier tier)
+    {
+        var world = ChestWorld(1, tier, NoEquipmentRolled(tier), silver: 27);
+        EmptyThePool(world);
+
+        var events = OpenChest(world);
+
+        Assert.Empty(world.EquipmentDrops);
+        Assert.DoesNotContain(events, e => e is EquipmentDropped);
+        Assert.Equal([27, 27], world.Loot.Where(loot => loot.Kind == LootKind.Silver).Select(loot => loot.Amount));
+    }
+
+    [Fact]
+    public void A_Beggars_Chest_that_rolled_no_equipment_gives_none_even_with_a_full_pool()
+    {
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = ChestWorld(seed, ChestTier.Beggar, NoEquipmentRolled(ChestTier.Beggar), silver: 27);
+
+            var events = OpenChest(world);
+
+            Assert.DoesNotContain(events, e => e is EquipmentDropped);
+            Assert.Equal([27], world.Loot.Select(loot => loot.Amount));
+        }
     }
 
     [Fact]
@@ -547,6 +621,17 @@ public class ChestAndBossLootTests
         var (northWest, southEast) = (world.Level.CellCenter(1, 2), world.Level.CellCenter(5, 11));
         near.X = Math.Clamp(near.X, northWest.X - 0.5f, southEast.X + 0.5f);
         near.Z = Math.Clamp(near.Z, northWest.Z - 0.5f, southEast.Z + 0.5f);
+
+        // Not into the staircase either (issue #1001: it is solid): a spot between it and Gorm is visited from its edge.
+        var stairs = world.Stairs!.Position;
+        var fromStairs = (near - stairs) with { Y = 0f };
+        var edge = Stairs.Radius + BodySizes.Player.Radius + 0.05f;
+        if (fromStairs.Length() < edge)
+        {
+            var away = fromStairs.LengthSquared() > 1e-6f ? Vector3.Normalize(fromStairs) : Vector3.Normalize((spot - stairs) with { Y = 0f });
+            near = stairs with { Y = near.Y } + (away * edge);
+        }
+
         var side = near.X < gorm.X ? 1 : 5;
         if (MathF.Abs(world.Level.CellCenter(side, 2).X - column.X) < 1.5f)
         {
@@ -707,7 +792,8 @@ public class ChestAndBossLootTests
     /// <summary>
     /// Gorm's tier roll and his draw come from the loot pool's own generator - exactly what a fresh pool of the same
     /// seed rolls and draws. And whichever tier he rolls, or whether the pool is empty: the ghouls that die after him
-    /// leave the same silver, keys (the world's loot generator) and drops (its combat generator).
+    /// leave the same silver, keys (the world's loot generator) and drops (its combat generator). Since issue #974 the
+    /// kind is not rolled: nothing has dropped before him here, so he gives a weapon.
     /// </summary>
     [Fact]
     public void Gorm_s_tier_roll_comes_from_the_loot_pool_and_never_shifts_what_silver_keys_and_drops_roll()
@@ -716,11 +802,11 @@ public class ChestAndBossLootTests
         var tiers = new HashSet<ItemTier>();
         for (var seed = 0; seed < 20; seed++)
         {
-            var twin = BossWorld(seed);
+            var twin = BossWorld(seed, NoGuarantee);
             var expectedTier = twin.LootPool.Roll(vampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
-            var expected = twin.LootPool.Draw(expectedTier, mayRise: false);
+            var expected = twin.LootPool.Draw(expectedTier, mayRise: false, item: false);
 
-            var world = BossWorld(seed);
+            var world = BossWorld(seed, NoGuarantee);
             KillGorm(world);
 
             Assert.Equal(expected, Assert.Single(world.EquipmentDrops).Piece);

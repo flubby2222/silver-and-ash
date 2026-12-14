@@ -72,7 +72,7 @@ public class BatTests
     [Fact]
     public void Damage_kills_it_once_and_is_reported()
     {
-        var bat = new Bat(5, new Vector3(1f, 2.2f, 1f));
+        var bat = new Bat(5, new Vector3(1f, 2.2f, 1f), new Random(5));
         var health = Balance.Default.Bat.MaxHealth;
 
         bat.TakeDamage(health - 10, _events);

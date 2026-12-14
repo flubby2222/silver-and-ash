@@ -1,0 +1,7 @@
+header       920x430  Ansicht kopf  Ausschnitt x=653 y=0 b=2650 h=1238Faktor 1.70 (verlangt 1.70)    Logo 609x84 bei (64,312)  Ueberdeckung Jaeger 0.0 % Schloss 19.3 % Mond 0.0 %  [LOGO UEBER MOTIV]  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+kapsel_klein 462x174  Ansicht kapsel Ausschnitt x=0 y=0 b=3840 h=1446Faktor 1.45 (verlangt 1.70)    Logo 285x41 bei (44,105)  Ueberdeckung Jaeger 0.0 % Schloss 28.3 % Mond 0.0 %  [LOGO UEBER MOTIV]  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+main         1232x706  Ansicht breit Ausschnitt x=38 y=0 b=3763 h=2157Faktor 1.70 (verlangt 1.70)    Logo 603x83 bei (152,578)  Ueberdeckung Jaeger 0.0 % Schloss 0.9 % Mond 0.0 %  [LOGO UEBER MOTIV]  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+vertikal     748x896  Ansicht lib   Ausschnitt x=0 y=384 b=1920 h=2300Faktor 1.25 (verlangt 1.70)    Logo 570x79 bei (146,759)  Ueberdeckung Jaeger 0.0 % Schloss 0.0 % Mond 0.0 %  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+bibliothek   600x900  Ansicht lib   Ausschnitt x=0 y=0 b=1920 h=2880Faktor 1.25 (verlangt 1.70)    Logo 458x64 bei (116,773)  Ueberdeckung Jaeger 0.0 % Schloss 0.0 % Mond 0.0 %  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+hintergrund  1438x810  Ansicht breit Ausschnitt x=4 y=0 b=3832 h=2159  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+hero         3840x1240  Ansicht kopf  Ausschnitt x=0 y=0 b=3840 h=1240  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %

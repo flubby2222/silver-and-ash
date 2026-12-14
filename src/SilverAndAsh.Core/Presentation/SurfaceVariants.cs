@@ -168,7 +168,7 @@ public sealed class SurfaceVariants
     {
         foreach (var door in generated.Doors)
         {
-            var other = door.RoomB == corridor ? door.RoomA : door.RoomA == corridor ? door.RoomB : -1;
+            var other = door.Beyond(corridor);
             if (other >= 0)
             {
                 return generated.Rooms[other].Kind == RoomKind.Corridor ? corridor : other;

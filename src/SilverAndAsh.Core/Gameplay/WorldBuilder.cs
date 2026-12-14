@@ -15,7 +15,7 @@ namespace SilverAndAsh.Core.Gameplay;
 internal static class WorldBuilder
 {
     /// <summary>The figures of a fresh world, numbered one after the other: dummies, ghouls, bats, Gorm.</summary>
-    internal sealed record Cast(List<TrainingDummy> Dummies, List<Ghoul> Ghouls, List<Bat> Bats, Gorm? Gorm);
+    internal sealed record Cast(List<TrainingDummy> Dummies, List<Ghoul> Ghouls, List<Bat> Bats, List<CryptWarden> Wardens, Gorm? Gorm);
 
     // Issue #598: the stone portal of every boss door it fits (BossPortalShape.StandsIn - the rule the picture reads to
     // decide whether the portal is drawn, so stone that blocks is always stone that is seen). Its middle is the middle of the
@@ -41,7 +41,7 @@ internal static class WorldBuilder
     /// </summary>
     internal static Cast Figures(Level level, int seed, Balance balance, IReadOnlyList<PlacedRoom> rooms, Random random)
     {
-        var variantRandom = new Random(unchecked((seed * 6469) ^ 0x7A21_E3));
+        var variantRandom = SeedStreams.Start(SeedStream.Variants, seed);
         var dummies = level.DummyPositions.Select((position, index) => new TrainingDummy(index, position, balance)).ToList();
 
         // Ghoul numbers continue after the dummies': every target has its own number.
@@ -58,14 +58,20 @@ internal static class WorldBuilder
                 dummies.Count + ghouls.Count + index, Bat.HoverPosition(level, position), random, balance))
             .ToList();
 
-        // Gorm (at most one, 'T') comes after the bats; he starts looking towards the player's start.
+        // Crypt wardens come after the bats (no random numbers of their own: they only stand where the level put them).
+        var wardens = level.WardenPositions
+            .Select((position, index) => new CryptWarden(
+                dummies.Count + ghouls.Count + bats.Count + index, position, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance))
+            .ToList();
+
+        // Gorm (at most one, 'T') comes after the wardens; he starts looking towards the player's start.
         var gorm = level.BossPositions
             .Select(position => new Gorm(
-                dummies.Count + ghouls.Count + bats.Count, position, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance, random,
+                dummies.Count + ghouls.Count + bats.Count + wardens.Count, position, random, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance,
                 rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet()))
             .FirstOrDefault();
 
-        return new Cast(dummies, ghouls, bats, gorm);
+        return new Cast(dummies, ghouls, bats, wardens, gorm);
     }
 
     /// <summary>Treasure and secret rooms are safe: their floor and doorways are wall for enemies (see <see cref="GameWorld.EnemyLevel"/>).</summary>
@@ -82,7 +88,7 @@ internal static class WorldBuilder
     internal static List<RoomState> Rooms(IReadOnlyList<PlacedRoom> rooms, IReadOnlyList<LevelDoor> doors) =>
         rooms.Select(room => new RoomState(room, doors
                 .Select((door, index) => (door, index))
-                .Where(pair => pair.door.RoomA == room.Index || pair.door.RoomB == room.Index)
+                .Where(pair => pair.door.Joins(room.Index))
                 .Select(pair => pair.index)))
             .ToList();
 

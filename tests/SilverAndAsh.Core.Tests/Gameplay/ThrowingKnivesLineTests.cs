@@ -35,7 +35,7 @@ public class ThrowingKnivesLineTests
     public void Knives_get_ascending_different_numbers()
     {
         var level = LevelParser.Parse("P\n.\n.");
-        var thrower = new Player(level);
+        var thrower = new Player(level, new Random(0));
         var knives = new ThrownKnives();
 
         var ids = Enumerable.Range(0, 3)
@@ -99,7 +99,7 @@ public class ThrowingKnivesLineTests
     public void A_knife_whose_range_ends_exactly_at_a_target_hits_it()
     {
         var level = LevelParser.Parse("P\n.\n.\n.\n.");
-        var thrower = new Player(level);
+        var thrower = new Player(level, new Random(0));
         var origin = thrower.EyePosition;
         var target = new Shape(0, new CylinderBody(new Vector3(origin.X, 0f, origin.Z + 0.1f + 0.5f), 0.5f, 2.5f));
         var reach = ThrownKnives.DistanceTo(target, origin, Vector3.UnitZ)!.Value;

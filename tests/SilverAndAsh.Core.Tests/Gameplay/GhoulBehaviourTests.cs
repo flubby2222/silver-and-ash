@@ -189,7 +189,7 @@ public class GhoulBehaviourTests
     [Fact]
     public void The_player_loses_health_never_below_zero()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var events = new List<GameEvent>();
 
         player.TakeDamage(30, events);

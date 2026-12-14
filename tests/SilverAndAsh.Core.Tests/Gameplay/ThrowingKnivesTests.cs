@@ -144,7 +144,7 @@ public class ThrowingKnivesTests
     [Fact]
     public void Knives_in_a_place_have_their_magazine_and_cooldown()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         player.Equip(1, WeaponKind.ThrowingKnives);
 
@@ -539,7 +539,7 @@ public class ThrowingKnivesTests
         // its line decides. The world places dummies on cell centres (2 m apart, four stretches), so this test drives
         // the knives of a world directly - the same Move the world calls once a tick - with dummies placed freely.
         var level = LevelParser.Parse(Corridor(4, "."));
-        var thrower = new Player(level);
+        var thrower = new Player(level, new Random(0));
         var eye = thrower.EyePosition;
         var radius = BodySizes.Dummy.Radius;
         var side = radius / 2f;

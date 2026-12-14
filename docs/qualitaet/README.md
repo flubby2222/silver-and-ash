@@ -1,6 +1,6 @@
 # Qualitätsbericht: CRAP-Score für Core
 
-Je Meilenstein ein kurzer Bericht, der zeigt, wo `SilverAndAsh.Core` riskant zu ändern ist. Er ist eine **Landkarte** für Aufräum-Issues und ein **Verlauf** über die Meilensteine – **keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR (#320).
+Je QC-Runde ein kurzer Bericht, der zeigt, wo `SilverAndAsh.Core` riskant zu ändern ist. Er ist eine **Landkarte** für Aufräum-Issues und ein **Verlauf** über die Runden – **keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR (#320).
 
 ## Die Formel
 
@@ -18,7 +18,7 @@ python tools/crap-report.py
 
 Das Skript
 
-1. lässt die Tests von `SilverAndAsh.Core.Tests` einmal mit Coverlet laufen (Debug, dauert etwa drei Minuten, bei ausgelastetem Rechner rund zwölf, statt einer halben, weil jede Zeile mitgezählt wird),
+1. lässt die Tests von `SilverAndAsh.Core.Tests` einmal mit Coverlet laufen (Debug, dauert seit Dezember 2026 rund 50 Minuten, siehe *Dauer des Testlaufs* unten),
 2. rechnet aus der Cobertura-Datei je Methode Komplexität, Abdeckung und Score,
 3. lässt ReportGenerator auf dieselbe Datei los und vergleicht dessen Scores mit den eigenen (Zeile „Gegenprobe“ im Kopf),
 4. schreibt `docs/qualitaet/crap-<datum>.md` und vergleicht mit dem neuesten älteren Bericht `crap-*.md` im selben Ordner wie die Ausgabedatei.
@@ -28,6 +28,20 @@ Zwischendateien liegen in einem temporären Ordner außerhalb des Repositorys un
 Die Tests in `tests/SilverAndAsh.Core.Tests/CrapReportScriptTests.cs` laufen in der CI mit: Sie schreiben mit `--coverage` und `--no-check` zwei Berichte hintereinander und prüfen den Vergleich, ohne den langen Abdeckungslauf.
 
 Der normale `dotnet test` misst **keine** Abdeckung; Coverlet sammelt nur, wenn das Skript `--collect "XPlat Code Coverage"` übergibt.
+
+### Dauer des Testlaufs
+
+Bis zum Bericht vom 2026-12-01 dauerte der Lauf 3 bis 12 Minuten. Seit den Dauerlauf-Tests aus #987 (2026-12-08) dauert der ganze Schritt rund 50 Minuten; in der QC-Runde vom 2026-12-14 scheiterte der Bericht deshalb dreimal an Zeitgrenzen (#1157). Gemessen am 2026-12-14 auf ruhigem Rechner:
+
+- Die Core-Tests brauchen im Debug-Build auch **ohne** Abdeckung 26 Minuten. Davon bestimmt eine Klasse die Dauer: `EnemyMinimumDistanceTests` mit 1586 s, weil ihre sieben Durchläufe nacheinander laufen (im Release-Build 190 s; die CI baut in Release und merkt davon nichts).
+- Ein Lauf im Release-Build hilft dem Bericht nicht: Mit Abdeckung dauerte er 38 Minuten, und der Compiler legt dort weniger Messpunkte an (14 502 statt rund 19 000 Zeilen), die Zahlen wären mit früheren Berichten nicht vergleichbar. Der Bericht bleibt deshalb bei Debug.
+- Coverlet läuft mit `SingleHit`: Eine Zeile wird einmal markiert statt bei jedem Durchlauf gezählt. Der Bericht fragt nur „erreicht oder nicht“, die Zahlen bleiben gleich (an zwei Testklassen verglichen: gleiche Abdeckung, 136 s statt 211 s; ohne Abdeckung 75 s).
+- Zwei ganze Läufe des Berichts hintereinander (mit `SingleHit`, Quellstand 826c839e) brauchten 55 min 14 s und 51 min 53 s und lieferten denselben Bericht. Die Zeitgrenze des CRAP-Schritts in `tools/qc-runde.ps1` steht deshalb auf 5400 s.
+- Ursache des Unterschieds (gemessen, #1161): Es ist kein Debug-Code im Spiel, sondern der nicht optimierende Compiler und JIT im Debug-Build von `Core` (kaum Inlining, `System.Numerics`-Operatoren als echte Aufrufe). Beleg: ein Test aus `EnemyMinimumDistanceTests` brauchte mit Debug-Tests und Debug-`Core` 9 s, mit Debug-Tests und der Release-`Core.dll` 5 s, im ganzen Release-Build ebenfalls 5 s. Ein Eingriff im Spielcode brächte hier nichts; `Optimize` im Debug-Build von `Core` anzuschalten würde die Abdeckungszahlen unvergleichbar machen (siehe oben).
+- `EnemyMinimumDistanceTests` startet seine sieben Läufe seit #1161 nebeneinander statt nacheinander (gleiche 13 Testfälle und Prüfungen). Ganze Klasse im Debug-Build: 493 s statt 1586 s, gemessen am 2026-12-14 auf einem Rechner, auf dem eine fremde Sitzung gleichzeitig testete.
+- Gemeinsame Hilfsklasse `SharedRuns` (Tests von `Core`, #1161): Fälle, die teure Läufe teilen, starten alle Läufe beim ersten Zugriff als eigene Tasks auf dem Standard-Scheduler. `EnemyMinimumDistanceTests`, `FirstPersonReachTests` (205 s statt 386 s) und `BossLootSweepTests` (57 s statt 132 s) nutzen sie; Zahl der Testfälle und alle Kennzahlen der Läufe sind gleich geblieben. Im Debug-Build bleibt `EnemyMinimumDistanceTests` mit rund 8 Minuten die längste Klasse; der längste einzelne Lauf (`WalkAndDashOnce`) dauert dort etwa 5,5 Minuten und lässt sich nur durch weniger Arbeit verkürzen.
+- Unter Stryker laufen diese Läufe nacheinander (jeder, wenn ein Fall ihn braucht): Stryker ordnet einen Treffer dem Test zu, der gerade läuft, und ein Lauf, auf den ein Fall nur wartet, würde dem Fall zugerechnet, der ihn gestartet hat. Der Schalter ist die Umgebungsvariable `SILVERANDASH_SEQUENTIAL_RUNS`, die `tools/stryker.ps1` setzt (gemessen mit Stryker.NET 5.2: Alle Testprozesse erben sie). Die Variable `STRYKER_MUTANT_ID_CONTROL_VAR` kam im Testprozess nicht an (gemessen mit einem Testprojekt, das beim Lauf alle Umgebungsvariablen aufschrieb), taugt hier also nicht zur Erkennung.
+- Noch offen: `PhotoSceneTests` (122 s, über 800 kleine Fälle, nur fünf Fälle über 5 s), `LootRulesTests` (96 s) und `EmergenceTests` (134 s) bestehen aus einzelnen schweren Fakten, die sich mit `SharedRuns` nebeneinander starten ließen, aber erst nach Umbau ihrer Rümpfe.
 
 ## Bericht lesen
 
@@ -70,6 +84,18 @@ Zu jeder QC-Runde (Ende eines Meilensteins) liest eine **frische Sitzung** `Silv
 
 Vor jedem Release führt die Leitung `powershell -ExecutionPolicy Bypass -File tools/abnahmen-pruefen.ps1` aus; es listet die Urteile des Menschen aus [docs/design/abnahmen.md](../design/abnahmen.md), die noch nicht eingebaut oder ungeklärt sind, und bricht bei Zeilen ohne Quelle oder ohne Eintrag in „Eingebaut in“ ab. Es ist keine Schranke für einzelne PRs.
 
+## QC-Runden nach Kalender
+
+Seit [ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md) läuft die QC nach Kalender: eine **leichte Runde** alle zwei Wochen montags (nur Skripte: CRAP-Bericht, `dotnet list package --vulnerable`, `tools/abnahmen-pruefen.ps1`, Bestandsprüfer für Modelle, Überschneidungs-Prüfer für offene PRs) und ab 2027-01-11 als jede zweite Runde eine **große Runde**, dazu am Ende eines Meilensteins (zusätzlich Architektur-Durchsicht, Stryker-Teillauf, Gelerntes-Notizen verdichten). Raster: 2026-12-14 leicht, 2026-12-28 leicht, 2027-01-11 groß, 2027-01-25 leicht, 2027-02-08 groß.
+
+- **Die leichte Runde ist ein Befehl:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools/qc-runde.ps1` (Schalter `-Datum`, `-Ausgabe`, `-Repo`, `-Zeitgrenze`, `-ZeitgrenzeCrap`; Issue #1122). Das Skript ruft die vorhandenen Werkzeuge auf (CRAP-Bericht, `dotnet list package --vulnerable`, `tools/abnahmen-pruefen.ps1`, `tools/models/bestand.py`, `tools/pr-ueberschneidung.ps1`), schreibt `qc-<datum>.md` samt `crap-<datum>.md` und `modelle-<datum>.md` in diesen Ordner und gibt die Kennzahlen als fertige Zeile für [verlauf.md](verlauf.md) aus (die Leitung prüft und trägt sie selbst ein). Ein gescheiterter Schritt steht als gescheitert im Protokoll, die übrigen laufen weiter; Befunde der Werkzeuge (verwundbares Paket, Dateien in zwei PRs, offene Urteile) sind keine gescheiterten Schritte. Das Protokoll hat oben den Platzhalter „Was aus der Verbesserung der letzten Runde wurde“ und unten „Verbesserung bis zur nächsten Runde“; beide füllt die Leitung aus. Jeder Schritt läuft als eigener Prozess im Repository-Wurzelordner, egal von wo man startet, mit Zeitgrenze (Standard 300 s, für den CRAP-Schritt 5400 s): Überschreitet er sie, beendet das Skript nur den Prozessbaum dieses Schritts und vermerkt ihn als gescheitert (Zeitgrenze). Der CRAP-Schritt steht zuletzt; er führt die Core-Tests mit Abdeckung aus (rund 50 Minuten) und holt bei Bedarf ReportGenerator über `dotnet tool restore` aus NuGet. Nach einem Abbruch kann `%TEMP%\silverash-crap-*` liegen bleiben. Stryker gehört nicht dazu. Prüfskript: `tools/qc-runde.tests.ps1`.
+- **Jede Runde beginnt mit einer Datensicherung** (Issue #1155, Auftrag vom 2026-12-14): Der erste Schritt ruft `tools/datensicherung.ps1`. Es legt in `G:\Backup-SilverAndAsh` (andere Platte als das Projekt; Schalter `-Ziel`) einen neuen Ordner mit Datum an, darin `silver-and-ash.bundle` (ein `git bundle` aller Branches und Tags: eine Datei, aus der sich das Repository wiederherstellen lässt) und eine Kopie des Obsidian-Vaults. Seit Issue #1167 gehört dazu, was nur auf GitHub oder nur im Benutzerordner liegt: im Unterordner `GitHub` alle Issues und Pull Requests mit Kommentaren und Reviews, Labels, Meilensteine, das Board (Karten mit Spalte und Datumsfeldern) und die Regeln von `main` als JSON (nur lesend per `gh`, seitenweise; `zaehlung.txt` vergleicht die gesicherten Zahlen mit denen von GitHub, bei Abweichung gilt der Teil als gescheitert), `Werkzeug-Versionen.txt` (.NET SDK, Git, GitHub CLI, Blender, Python, lokale dotnet-Werkzeuge), `Claude-persoenlich` (aus `%USERPROFILE%\.claude` nur `skills`, `agents`, `commands`, `settings.json`, `keybindings.json`, `CLAUDE.md`; nie Gesprächsverläufe, Caches, Plugins und nichts mit `credential`, `token`, `secret`, `key`, `auth`, `password`, `.env`, `.netrc`, `.ssh`, `id_*` oder `*.pem` im Namen, gleich in welcher Groß-/Kleinschreibung; Werte in `env`-Blöcken von `settings.json` und `settings.local.json` ersetzt das Skript durch `<entfernt>`, eine Datei mit schlüsselähnlichem Text (`sk-`, `ghp_`, `github_pat_`, `xox`, `AKIA`, `-----BEGIN`) oder eine nicht als JSON lesbare Einstellung lässt es weg und nennt nur ihren Dateinamen, die Zeile heißt dann `MIT AUSLASSUNGEN`; **Links (Junction, Symlink) folgt es nie**, es zählt und nennt sie, bei Erreichen der Tiefengrenze scheitert der Teil) und `Repository-lokal` (die nicht eingecheckte `.claude\settings.local.json`). Schalter `-OhneGitHub` und `-OhnePersoenlich`; scheitert ein Teil, nennt die Ausgabe ihn, endet mit Exitcode 1, und die übrigen Teile bleiben geschrieben. Es lädt nichts hoch, überschreibt und löscht nichts (gibt es auch den Ausweich-Ordner `<datum>-<uhrzeit>` schon, bricht es ab); alte Stände räumt nur der Mensch weg. Nicht gesichert sind Dateien, die nicht committet sind. Fehlt der Claude-Ordner, scheitert nur dieser Teil (Exitcode 1), das Repository ist trotzdem gesichert. Fehlt das Laufwerk, steht der Schritt als gescheitert im Protokoll. Schalter der Runde: `-SicherungsZiel`, `-OhneSicherung` (für Probeläufe). Prüfskript: `tools/datensicherung.tests.ps1`.
+  **Wiederherstellen:** `git clone G:\Backup-SilverAndAsh\<datum>\silver-and-ash.bundle D:\Game-neu`, danach `git -C D:\Game-neu remote rename origin sicherung` und `git -C D:\Game-neu remote add origin https://github.com/flubby2222/silver-and-ash.git`. Die Branches der Sicherung stehen dann als `sicherung/<name>` im Klon und bleiben auch nach `git fetch --prune` erhalten; würde man stattdessen nur die Adresse von `origin` umstellen, löschte der nächste `fetch --prune` alle Branches, die es auf GitHub nicht gibt. Den Vault kopiert man aus `<datum>\Obsidian-Gamedev` zurück.
+  Die GitHub-Dateien sind ein Archiv zum Nachlesen, GitHub kann sie nicht zurückspielen: jede Datei ist eine Liste von Seiten (`gh --paginate --slurp`), zum Beispiel mit `python -c` oder `jq '.[][] | {number,title,state}' issues-und-prs.json` lesbar; `issues-und-prs.json` enthält auch die Pull Requests (Schlüssel `pull_request`). Die persönliche Einrichtung kopiert man aus `<datum>\Claude-persoenlich` nach `%USERPROFILE%\.claude` zurück, die lokale Einstellung aus `Repository-lokal` nach `<Repository>\.claude`; Anmeldedaten sind nicht gesichert, `claude` fragt danach neu. **Achtung, verlinkte Skills fehlen:** Auf dem Rechner des Menschen sind die Einträge unter `%USERPROFILE%\.claude\skills` Links auf `%USERPROFILE%\.agents\skills`; da die Sicherung Links nicht folgt, steht ihr Inhalt nicht in `Claude-persoenlich`, die Zeile nennt die Links als nicht gefolgt. Diesen Ordner `%USERPROFILE%\.agents\skills` muss der Mensch gesondert sichern (etwa mit `robocopy %USERPROFILE%\.agents\skills G:\Backup-SilverAndAsh\agents-skills /E /XJ`; vorher prüfen, dass dort keine Schlüssel-Dateien liegen, denn dieser Weg filtert nichts). `Werkzeug-Versionen.txt` sagt, welche Versionen neu zu installieren sind.
+- **Jede Runde endet in einer Verbesserung**, die bis zur nächsten Runde umgesetzt ist. Das Protokoll der nächsten Runde beginnt damit, was daraus wurde. Was sonst auffällt und kein Fehler ist, kommt ins Sammel-Issue des Meilensteins.
+- **Kennzahlen je Runde** stehen in [verlauf.md](verlauf.md). Sie zeigen, ob die Qualität über die Runden steigt; sie sind Zeiger, keine Ziele.
+- **Pakete mit bekannter Sicherheitslücke** bricht schon der Build ab (NuGet-Audit des SDK 10 meldet sie als Warnung, Warnungen sind Fehler). `dotnet list package --vulnerable` in der leichten Runde fängt Lücken, die bekannt werden, während kein PR offen ist.
+
 ## Berichte
 
 | Datum | CRAP-Bericht | Architektur-Durchsicht |
@@ -78,12 +104,16 @@ Vor jedem Release führt die Leitung `powershell -ExecutionPolicy Bypass -File t
 | 2026-11-19 | [crap-2026-11-19.md](crap-2026-11-19.md) | |
 | 2026-11-24 | [crap-2026-11-24.md](crap-2026-11-24.md) | |
 | 2026-11-30 | [crap-2026-11-30.md](crap-2026-11-30.md) | [architektur-2026-11-30.md](architektur-2026-11-30.md) |
+| 2026-12-01 | [crap-2026-12-01.md](crap-2026-12-01.md) | – |
+| 2026-12-14 | [crap-2026-12-14.md](crap-2026-12-14.md) | – |
 
 Die Durchsicht vom 2026-11-20 steht als Kommentar im Issue #328.
 
+Modellbestand gegen die Prüflisten der Art Bible (Issue #1118): `python tools/models/bestand.py --out docs/qualitaet/modelle-<datum>.md` misst alle Modelle in `assets/models/` (Dreiecke, Textur, Farben, fremde Farben, geschlossen, HERKUNFT-Eintrag) und markiert Abweichungen von den Richtwerten, ohne abzubrechen. Stand: [modelle-2026-12-10.md](modelle-2026-12-10.md).
+
 # Mutation Testing für Core (Stryker.NET)
 
-Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing prüft, ob die Tests eine Stelle auch **bemerken**, wenn sie kaputt ist (Issue #494). Einmal je Meilenstein-Ende, neben dem CRAP-Bericht; wie dieser ist es eine **Landkarte, keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR. Die Gegenprobe von Hand in jedem PR bleibt.
+Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing prüft, ob die Tests eine Stelle auch **bemerken**, wenn sie kaputt ist (Issue #494). In jeder großen QC-Runde, neben dem CRAP-Bericht; wie dieser ist es eine **Landkarte, keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR. Einzige Ausnahme sind PRs der Risikoklasse *hoch* ([ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md)): Dort fährt der Tester vor dem Merge einen Teillauf über die geänderten Dateien. Die Gegenprobe von Hand in jedem PR bleibt.
 
 ## Was es ist
 
@@ -105,6 +135,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "*
 # ganz Core (lang, siehe Dauer)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1
 ```
+
+```powershell
+# Bloßer Dateiname: wird zu "**/Player.cs"; trifft ein Muster keine Datei, bricht das Skript vor dem Start ab
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Mutate "Player.cs" -TestFilter "FullyQualifiedName~PlayerTickTraceTests"
+
+# Nur Zeilenbereiche einer Datei (Datei:von-bis, mehrere Bereiche mit Komma, mehrere Dateien mit Semikolon)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Zeilen "Player.cs:700-760,900" -TestFilter "FullyQualifiedName~PlayerCombatTests"
+
+# Nur die Zeilen, die der Branch gegenüber origin/main geändert hat (git diff -U0, nur .cs unter src/SilverAndAsh.Core);
+# vorher committen, sonst bricht das Skript ab. Den Testfilter klein halten (wenige Testklassen)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Geaendert -TestFilter "FullyQualifiedName~PlayerTickTraceTests"
+```
+
+`-Zeilen` und `-Geaendert` rechnen Zeilen in die **Zeichen-Spannen** um, die Stryker im Muster erwartet (`**/Player.cs{a..b}{c..d}`, Zählung ab 0, Zeilenumbruch CRLF zählt zwei); Das Ende der Spanne ist exklusiv (der Index des Zeilenumbruchs), und ein Mutant zählt nur, wenn er **ganz** in einer Spanne liegt; ein Mutant über mehrere Zeilen, der nur teilweise im Bereich liegt, wird nicht getestet. Spannen, die sich berühren, werden zusammengefasst. Ein Dateiname in `-Zeilen` muss eindeutig sein (bei zwei Dateien gleichen Namens den Ordner davor, etwa `Gameplay/Player.cs`). `-Geaendert` sieht nur **committete** Änderungen (Diff gegen `origin/main`); liegen in `src/SilverAndAsh.Core` ungespeicherte Änderungen, bricht das Skript ab, weil die Zeilennummern sonst auf anderen Code zeigen würden. Ergibt `-Zeilen` oder `-Geaendert` kein Muster, bricht das Skript ebenfalls ab: Ein Lauf ohne `-m` würde ganz Core mutieren. Am Ende druckt das Skript je Datei getötete, überlebte und nicht abgedeckte Mutanten samt Score aus dem json-Bericht, nur wenn Stryker mit Exit-Code 0 endete und einen neuen Bericht geschrieben hat (der Bericht des vorigen Laufs wird vor dem Start entfernt); sonst steht dort eine Fehlermeldung und das Skript endet mit Exit-Code ungleich 0. Die Spalte „Kompilierfehler“ zählt die **ganze Datei**, nicht die gewählten Zeilen (Stryker markiert Kompilierfehler vor dem Filter). Mit `-Trocken` druckt das Skript nur die Stryker-Argumente und startet nichts. Gemessen am 2026-12-11: `-Zeilen "ActionPriority.cs:55-65"` ergab 6 getestete Mutanten, alle in den Zeilen 58 bis 65 (Zeichen-Spannen bestätigt), Dauer 9,6 Minuten (davon der Vorlauf der Tests). Prüfskript für die Logik (ohne Stryker): `tools/stryker.tests.ps1`.
+
+**Zur Zeile „mutants got status CompileError“ im Protokoll:** Sie zählt über ganz Core (am 2026-12-11 etwa 1074 von 20 057), nicht über die Datei des Laufs. Das sieht bei einem Teillauf wie „alles Kompilierfehler“ aus (Issue #1140), ist es aber nicht: Für `Player.cs` waren es 8 von 522 Mutanten (siehe Messung unten). Die Zahlen je Datei stehen am Ende der Skriptausgabe und in der Tabelle der Konsole.
+
+**Ursache aus #1138 (nachgerechnet):** Der damalige Aufruf war `-Mutate "**/Player.cs{1176..1266}"`, also **Zeilennummern** in einer Stryker-Spanne. Stryker liest die Zahlen als **Zeichen-Positionen**; die Zeichen 1176 bis 1266 liegen im Doc-Kommentar der Zeilen 23 und 24 vor dem Konstruktor (Stand fc89870f). Kein Mutant liegt ganz darin, also filterte Stryker die ganze Datei heraus, und übrig blieb nur die Protokollzeile mit den 1074 Kompilierfehlern über ganz Core. Deshalb rechnet `-Zeilen` Zeilen jetzt selbst in Zeichen um.
 
 (`-ExecutionPolicy Bypass` gilt nur für diesen Aufruf; ohne es verweigert Windows PowerShell auf vielen Rechnern unsignierte Skripte.) Das Skript **lehnt** Werte für `-Mutate` und `-TestFilter` mit Anführungszeichen, Steuerzeichen, Backslash am Ende oder führendem Minus ab (Abbruch mit Fehler, bevor etwas startet): Sonst ließen sich damit eigene Stryker-Optionen einschleusen, etwa ein Dashboard-Bericht. Ein gesetzter `STRYKER_DASHBOARD_API_KEY` wird für den Lauf aus der Umgebung entfernt.
 
@@ -137,6 +185,10 @@ Aufruf: `-Mutate "**/Physics/LineOfSight.cs,**/Physics/ColumnDetour.cs" -TestFil
 - Dauer insgesamt 12,7 Minuten; davon etwa 6,5 Minuten für die 90 getesteten Mutanten (die übrigen 16 869 waren ausgenommen: 15 942 durch den Dateifilter, 915 mit Übersetzungsfehler, 11 „Block schon abgedeckt“, 1 ohne Abdeckung).
 - 57 getötet, 5 Zeitüberschreitung (zählt als getötet), 28 überlebt, 1 ohne Abdeckung: **Mutation Score 68,1 %** (`LineOfSight.cs` 81 %, `ColumnDetour.cs` 64 %).
 - Überlebende Mutanten zeigen vor allem Randfälle (`<` zu `<=` an Grenzwerten), die Drehmatrix in `ColumnDetour.cs` Zeile 103 und 108 (Vorzeichen und Mal/Geteilt-Tausch, ohne dass ein Test den Umweg wirklich nachrechnet) und das Weglassen von `ArgumentNullException.ThrowIfNull` (kein Test ruft mit `null`).
+
+## Messung `Player.cs` (2026-12-11, Stryker 5.2.0)
+
+Aufruf: `-Mutate "**/Player.cs" -TestFilter "FullyQualifiedName~PlayerTickTraceTests" -Concurrency 2`, Rechner durch andere Läufe ausgelastet. Dauer 56,2 Minuten; `Player.cs` hat 522 Mutanten: 327 getötet, 14 Zeitüberschreitung, 120 überlebt, 43 ohne Abdeckung, 8 Übersetzungsfehler, 110 „Block schon abgedeckt“. **Mutation Score 67,6 %** (untere Schranke, da nur 6 Tests liefen). Die Datei lässt sich also auswerten. Der Eindruck „alles Kompilierfehler“ (PR #1138) entstand durch die Zeilennummern in der Spanne (siehe oben, Zeichen statt Zeilen) und die Protokollzeile mit den rund 1070 Kompilierfehlern über ganz Core.
 
 ## Netzwerk
 

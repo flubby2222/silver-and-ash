@@ -45,6 +45,9 @@ public sealed record CrossbowSkeletonPiece(string Label, CrossbowSkeletonStance 
 /// </summary>
 public sealed record CryptWardenPiece(string Label, CryptWardenStance Stance) : ShowroomPiece(Label);
 
+/// <summary>The hunter as a whole figure, standing (issue #948): it neither moves nor takes part in the rules.</summary>
+public sealed record HunterPiece(string Label) : ShowroomPiece(Label);
+
 /// <summary>A weapon lying on the floor, glowing in the colour of its tier - taken with F, as in the game.</summary>
 public sealed record WeaponPiece(string Label, WeaponKind Weapon) : ShowroomPiece(Label);
 
@@ -78,6 +81,7 @@ public static class ShowroomPieces
         new EnemyPiece("Ghoul", ShowroomEnemy.Ghoul),
         new EnemyPiece("Bat", ShowroomEnemy.Bat),
         new EnemyPiece("Gorm", ShowroomEnemy.Gorm),
+        new HunterPiece("Hunter"),
         new CrossbowSkeletonPiece("Crossbow skeleton (rest)", CrossbowSkeletonStance.Rest),
         new CrossbowSkeletonPiece("Crossbow skeleton (announce)", CrossbowSkeletonStance.Announce),
         new CryptWardenPiece("Crypt warden (rest)", CryptWardenStance.Rest),

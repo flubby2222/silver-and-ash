@@ -44,7 +44,7 @@ public class ClubTests
     [Fact]
     public void Taking_the_club_changes_the_hand_and_its_cooldown()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         player.EquipMelee(WeaponKind.Club);
 
@@ -56,7 +56,7 @@ public class ClubTests
     [Fact]
     public void A_ranged_weapon_cannot_go_into_the_melee_hand()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         Assert.Throws<ArgumentException>(() => player.EquipMelee(WeaponKind.Pistol));
         Assert.Equal(WeaponKind.SilverBlade, player.Melee);
@@ -180,7 +180,8 @@ public class ClubTests
         Run(world, PlayerInput.None, KnockTicks - 1);
 
         Assert.False(bat.Knockback.IsActive);
-        Assert.Equal(Club.Knockback, FlatDistance(bat.Position, before), 0.1f);
+        // Issue #1023: the bat takes the club's push times its own knockback factor.
+        Assert.Equal(Club.Knockback * Balance.Default.Bat.KnockbackFactor, FlatDistance(bat.Position, before), 0.1f);
     }
 
     [Fact]

@@ -82,6 +82,9 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
     // Issue #926: the reload in every course of play - a shot first (so there is something to reload), then the reload at
     // several moments of the course, the hand moved by the table of LongWeaponReload on top of the soft movements. The whole
     // reload must have run (ReloadFinished), and the farthest point of the weapon and the sleeve stays below the reach.
+    // Since issue #1025 a dash breaks off a reload that is running (in the courses with a dash at tick 15 the reload of tick
+    // 10): as a player would, the course presses R again in the tick after - that reload, pressed in the middle of the dash,
+    // runs to its end. Only a dash or dodge may break it off.
     [Theory]
     [MemberData(nameof(Weapons))]
     public void The_farthest_point_stays_below_the_reach_while_reloading_in_every_course_of_play(WeaponKind kind)
@@ -94,9 +97,17 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
                 var world = WorldWith(kind);
                 var walk = course.Played(world);
                 var finished = 0;
+                int? cancelledAt = null;
                 var length = reloadTick + LongWeaponReload.Ticks(kind) + 20;
                 var worst = Drive(kind, $"{course.Name}, reload at {reloadTick}", world,
-                    tick => walk(tick) with { Shoot = tick == 2, Reload = tick == reloadTick }, length, onFinished: () => finished++);
+                    tick => walk(tick) with { Shoot = tick == 2, Reload = tick == reloadTick || tick == cancelledAt + 1 }, length,
+                    onFinished: () => finished++,
+                    onCancelled: (tick, evaded) =>
+                    {
+                        Assert.True(evaded, $"{kind}, {course.Name}, reload at {reloadTick}: broken off in tick {tick} without a dash or dodge.");
+                        Assert.True(cancelledAt is null, $"{kind}, {course.Name}, reload at {reloadTick}: broken off twice.");
+                        cancelledAt = tick;
+                    });
                 Assert.True(finished == 1, $"{kind}, {course.Name}, reload at {reloadTick}: {finished} reloads finished, expected 1.");
                 if (worst >= WeaponPose.Reach)
                 {
@@ -118,7 +129,9 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
         Assert.True(worst < WeaponPose.Reach, $"{kind}, {name}: the farthest point lies {worst:0.0000} m from the eyes, not below {WeaponPose.Reach} m.");
     }
 
-    private float Drive(WeaponKind kind, string name, GameWorld world, Func<int, PlayerInput> input, int ticks, Action? onShot = null, Action? onFinished = null)
+    private float Drive(
+        WeaponKind kind, string name, GameWorld world, Func<int, PlayerInput> input, int ticks, Action? onShot = null, Action? onFinished = null,
+        Action<int, bool>? onCancelled = null)
     {
         var hands = new HandsMotion(world.Player.Id);
         var worst = 0f;
@@ -137,6 +150,11 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
                 if (gameEvent is ReloadFinished)
                 {
                     onFinished?.Invoke();
+                }
+
+                if (gameEvent is ReloadCancelled)
+                {
+                    onCancelled?.Invoke(tick, world.Events.Any(e => e is PlayerDashed or PlayerDodged));
                 }
             }
 

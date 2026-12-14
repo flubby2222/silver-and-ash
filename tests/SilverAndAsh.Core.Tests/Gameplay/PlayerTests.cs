@@ -12,7 +12,7 @@ public class PlayerTests
     {
         var level = LevelParser.Parse("#P#");
 
-        var player = new Player(level);
+        var player = new Player(level, new Random(0));
 
         Assert.Equal(level.PlayerStartPosition, player.Position);
         Assert.Equal(level.PlayerStartPosition + new Vector3(0f, BodySizes.Player.EyeHeight, 0f), player.EyePosition);
@@ -21,7 +21,7 @@ public class PlayerTests
     [Fact]
     public void Look_input_turns_the_view()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         player.Look(PlayerInput.None with { Look = new Vector2(50f, 0f) });
 

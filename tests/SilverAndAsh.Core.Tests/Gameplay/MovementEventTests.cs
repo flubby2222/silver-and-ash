@@ -21,7 +21,7 @@ public class MovementEventTests
     [Fact]
     public void A_jump_reports_one_jump_in_the_tick_it_takes_off()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
 
         player.Tick(JumpOnly);
 
@@ -33,7 +33,7 @@ public class MovementEventTests
     [Fact]
     public void Holding_jump_jumps_and_reports_only_once()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
 
         var events = Run(player, JumpOnly, AirTicks + 30);
 
@@ -43,7 +43,7 @@ public class MovementEventTests
     [Fact]
     public void Walking_and_standing_report_no_jump_dash_or_landing()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
 
         var events = Run(player, Forward, 3 * Second).Concat(Run(player, PlayerInput.None, Second)).ToList();
 
@@ -53,7 +53,7 @@ public class MovementEventTests
     [Fact]
     public void A_jump_on_flat_ground_lands_once_from_the_jump_height()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
         player.Tick(JumpOnly);
 
         var events = Run(player, PlayerInput.None, AirTicks + 10);
@@ -67,7 +67,7 @@ public class MovementEventTests
     [Fact]
     public void Walking_into_a_pit_lands_from_the_depth_of_the_pit()
     {
-        var player = new Player(LevelParser.Parse("P\n_\n_\n_\n_\n."));
+        var player = new Player(LevelParser.Parse("P\n_\n_\n_\n_\n."), new Random(0));
 
         var events = Run(player, Forward, 2 * Second);
 
@@ -80,7 +80,7 @@ public class MovementEventTests
     public void Walking_over_low_steps_is_never_a_landing_loud_enough_to_hear()
     {
         // Up onto a platform of 0.25 m, up to 0.5 m, then down again step by step to the floor.
-        var player = new Player(LevelParser.Parse("P\n.\n1\n2\n2\n1\n.\n.\n.\n."));
+        var player = new Player(LevelParser.Parse("P\n.\n1\n2\n2\n1\n.\n.\n.\n."), new Random(0));
 
         var events = Run(player, Forward, 3 * Second);
 
@@ -92,7 +92,7 @@ public class MovementEventTests
     [Fact]
     public void A_dash_in_the_air_reports_one_dash_and_no_dodge()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
         player.Tick(JumpOnly);
         Run(player, PlayerInput.None, 5);
 
@@ -106,7 +106,7 @@ public class MovementEventTests
     [Fact]
     public void A_second_dash_in_the_same_stay_in_the_air_reports_nothing()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
         player.Tick(JumpOnly);
         Run(player, PlayerInput.None, 5);
         player.Tick(Shift);
@@ -127,7 +127,7 @@ public class MovementEventTests
     [Fact]
     public void A_dodge_on_the_ground_reports_one_dodge_and_no_dash_even_with_shift_held()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
 
         var events = Run(player, Shift, Second / 2);
 
@@ -139,7 +139,7 @@ public class MovementEventTests
     [Fact]
     public void A_dodge_the_stamina_cannot_pay_reports_nothing()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
         var events = new List<GameEvent>();
 
         // Dodge again and again until the bar is empty: each dodge that happens reports itself, a refused one does not.
@@ -190,7 +190,7 @@ public class MovementEventTests
     [Fact]
     public void A_new_consecration_before_the_end_postpones_the_end()
     {
-        var player = new Player(Hall());
+        var player = new Player(Hall(), new Random(0));
         player.Consecrate(1f);
         Run(player, PlayerInput.None, Second / 2);
         player.Consecrate(1f);
@@ -204,10 +204,10 @@ public class MovementEventTests
     [Fact]
     public void Without_a_consecration_or_after_death_no_end_is_reported()
     {
-        var unconsecrated = new Player(Hall());
+        var unconsecrated = new Player(Hall(), new Random(0));
         Assert.Empty(Run(unconsecrated, PlayerInput.None, 2 * Second).OfType<ConsecrationEnded>());
 
-        var dying = new Player(Hall());
+        var dying = new Player(Hall(), new Random(0));
         dying.Consecrate(1f);
         dying.TakeDamage(dying.Health, []);
         Assert.Empty(Run(dying, PlayerInput.None, 2 * Second).OfType<ConsecrationEnded>());
@@ -258,7 +258,7 @@ public class MovementEventTests
     {
         static List<string> Record()
         {
-            var player = new Player(LevelParser.Parse("P\n.\n1\n2\n.\n_\n_\n_\n.\n.\n."));
+            var player = new Player(LevelParser.Parse("P\n.\n1\n2\n.\n_\n_\n_\n.\n.\n."), new Random(0));
             var log = new List<string>();
             for (var i = 0; i < 4 * Second; i++)
             {

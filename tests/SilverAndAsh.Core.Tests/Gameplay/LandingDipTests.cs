@@ -16,7 +16,7 @@ public class LandingDipTests
     [Fact]
     public void Standing_and_walking_cause_no_dip()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
 
         for (var i = 0; i < 60; i++)
         {
@@ -28,7 +28,7 @@ public class LandingDipTests
     [Fact]
     public void Landing_after_a_jump_dips_the_eyes_a_few_centimetres()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
         JumpAndLand(player);
 
         var (deepest, _) = WatchDip(player, SimulationClock.TicksPerSecond);
@@ -40,7 +40,7 @@ public class LandingDipTests
     [Fact]
     public void The_dip_lowers_the_drawn_eye_position_and_tilts_the_view()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
         JumpAndLand(player);
         RunTicks(player, PlayerInput.None, 5);
 
@@ -56,7 +56,7 @@ public class LandingDipTests
         // several ticks. The first version moved the full dip in a single tick - that was the unpleasant twitch.
         // (Until the harder nod from playtesting this was a fixed 1 cm per tick; a deeper, faster nod needs
         // bigger steps, so the rule is now relative to the depth.)
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
         JumpAndLand(player);
 
         var (deepest, largestStep) = WatchDip(player, SimulationClock.TicksPerSecond);
@@ -67,7 +67,7 @@ public class LandingDipTests
     [Fact]
     public void The_lowest_point_comes_after_a_moment_not_instantly()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
         JumpAndLand(player);
 
         var deepestTick = 0;
@@ -90,7 +90,7 @@ public class LandingDipTests
     [Fact]
     public void The_camera_comes_back_without_overshooting_and_comes_to_rest()
     {
-        var player = new Player(Room);
+        var player = new Player(Room, new Random(0));
         JumpAndLand(player);
 
         for (var i = 0; i < SimulationClock.TicksPerSecond; i++)
@@ -133,7 +133,7 @@ public class LandingDipTests
     [Fact]
     public void Walking_up_stairs_is_not_a_landing()
     {
-        var player = new Player(LevelParser.Parse("P\n1\n2\n3"));
+        var player = new Player(LevelParser.Parse("P\n1\n2\n3"), new Random(0));
 
         for (var i = 0; i < 2 * SimulationClock.TicksPerSecond; i++)
         {

@@ -1,0 +1,2 @@
+header       920x430  Ansicht kopf  Ausschnitt x=653 y=0 b=2650 h=1238  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %
+main         1232x706  Ansicht breit Ausschnitt x=38 y=0 b=3763 h=2157  sichtbar: Jaeger 100 % Schloss 100 % Mond 100 %

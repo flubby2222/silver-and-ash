@@ -17,10 +17,8 @@ public static class ChestPlacement
         ArgumentNullException.ThrowIfNull(chests);
 
         // Own random numbers (from the seed): chests never shift the enemies' places, and enemies never the chests.
-        var random = new Random(unchecked((generated.Seed * 31) + 0xC4E57));
+        var random = SeedStreams.Start(SeedStream.Chests, generated.Seed);
         var combat = generated.Rooms.Where(room => room.Kind == RoomKind.Combat).ToList();
-        var nearest = combat.Count > 0 ? combat.Min(room => room.DistanceFromStart) : 0;
-        var farthest = combat.Count > 0 ? combat.Max(room => room.DistanceFromStart) : 0;
 
         var plans = new List<ChestPlan>();
         foreach (var room in combat)
@@ -34,7 +32,7 @@ public static class ChestPlacement
             }
 
             var (x, z) = places[random.Next(places.Count)];
-            var far = farthest == nearest ? 0f : (room.DistanceFromStart - nearest) / (float)(farthest - nearest);
+            var far = PlacementMath.FarShare(room, generated.Rooms);
             var tier = PickTier(chests, values => values.CombatShareNear + ((values.CombatShareFar - values.CombatShareNear) * far), random);
             plans.Add(Roll(chests, tier, x, z, room, risesWhenCleared: true, random));
         }
@@ -43,8 +41,8 @@ public static class ChestPlacement
         // rooms' chests, so these stay as they were.
         foreach (var room in generated.Rooms.Where(room => room.Kind == RoomKind.Treasure))
         {
-            var locked = generated.Doors.Any(door => (door.RoomA == room.Index || door.RoomB == room.Index) && door.Kind == DoorKind.Locked);
-            var places = Shuffled(room.ChestSlots ?? [], random);
+            var locked = generated.Doors.Any(door => door.Joins(room.Index) && door.Kind == DoorKind.Locked);
+            var places = PlacementMath.Shuffled(room.ChestSlots ?? [], random);
             var count = Math.Min(random.Next(chests.TreasureChestsMin, chests.TreasureChestsMax + 1), places.Count);
             foreach (var (x, z) in places.Take(count))
             {
@@ -67,7 +65,34 @@ public static class ChestPlacement
             plans.Add(Roll(chests, tier, x, z, room, risesWhenCleared: false, random));
         }
 
-        return generated with { Chests = plans };
+        return generated with { Chests = CapGoodChests(generated, chests, plans, random) };
+    }
+
+    /// <summary>
+    /// Issue #975: at most <see cref="ChestsBalance.GoodChestsMax"/> chests above the Beggar's stand in a level, because each
+    /// of them gives equipment and a level holds only so many pieces. The surplus ones, the lowest tiers first and within a
+    /// tier the last placed, become Beggar's Chests on the same spot (a chest room never loses its chest). Their lock and
+    /// contents are rolled anew after all others, so nothing else of the level shifts. The chest of a secret room is never
+    /// turned (a secret room never holds a Beggar's Chest); it counts towards the most.
+    /// </summary>
+    private static List<ChestPlan> CapGoodChests(GeneratedLevel generated, ChestsBalance chests, List<ChestPlan> plans, Random random)
+    {
+        static bool IsGood(ChestPlan plan) => plan.Tier != ChestTier.Beggar;
+        var surplusCount = plans.Count(IsGood) - chests.GoodChestsMax;
+        var surplus = plans.Select((plan, index) => (plan, index))
+            .Where(entry => IsGood(entry.plan) && generated.Rooms[entry.plan.Room].Kind != RoomKind.Secret)
+            .OrderBy(entry => entry.plan.Tier)
+            .ThenByDescending(entry => entry.index)
+            .Take(Math.Max(0, surplusCount))
+            .OrderBy(entry => entry.index);
+
+        var capped = plans.ToList();
+        foreach (var (plan, index) in surplus)
+        {
+            capped[index] = Roll(chests, ChestTier.Beggar, plan.X, plan.Z, generated.Rooms[plan.Room], plan.RisesWhenCleared, random);
+        }
+
+        return capped;
     }
 
     /// <summary>Lock and contents of a chest of <paramref name="tier"/> at (<paramref name="x"/>, <paramref name="z"/>).</summary>
@@ -90,19 +115,6 @@ public static class ChestPlacement
         // In half cells, so the middle of a room with an even depth lies between two rows: 2 * (middle - centre of the cell).
         var towardsMiddle = (2 * room.Z) + room.Depth - ((2 * z) + 1);
         return towardsMiddle >= 0 ? ChestFront.PlusZ : ChestFront.MinusZ;
-    }
-
-    /// <summary>The places in random order (Fisher-Yates).</summary>
-    private static List<(int X, int Z)> Shuffled(IReadOnlyList<(int X, int Z)> places, Random random)
-    {
-        var shuffled = places.ToList();
-        for (var i = shuffled.Count - 1; i > 0; i--)
-        {
-            var j = random.Next(i + 1);
-            (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
-        }
-
-        return shuffled;
     }
 
     /// <summary>

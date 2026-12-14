@@ -29,6 +29,12 @@ public sealed record ExhibitCrossbowSkeleton(CrossbowSkeletonStance Stance, Vect
 public sealed record ExhibitCryptWarden(CryptWardenStance Stance, Vector3 Position, Vector3 Facing);
 
 /// <summary>
+/// The hunter standing in the showroom at <paramref name="Position"/>, looking along <paramref name="Facing"/> (issue
+/// #948). Only a figure to check the look (<see cref="HunterLook"/>): no body, no collision, no rules.
+/// </summary>
+public sealed record ExhibitHunter(Vector3 Position, Vector3 Facing);
+
+/// <summary>
 /// A wall pillar standing in the showroom against a wall of <paramref name="Variant"/> under a ceiling of
 /// <paramref name="CeilingHeight"/> metres, on the floor at <paramref name="Position"/> (the wall's face), looking along
 /// <paramref name="Facing"/> (issue #536). Only decoration: no body, no collision (<see cref="WallPillarLook"/>).
@@ -96,6 +102,9 @@ public sealed record ShowroomExhibits(
 
     /// <summary>Crypt wardens standing as figures (issue #530).</summary>
     public IReadOnlyList<ExhibitCryptWarden> CryptWardens { get; init; } = [];
+
+    /// <summary>The hunter standing as a figure (issue #948).</summary>
+    public IReadOnlyList<ExhibitHunter> Hunters { get; init; } = [];
 
     /// <summary>Wall pillars against the north walls of the sections (issue #536).</summary>
     public IReadOnlyList<ExhibitWallPillar> WallPillars { get; init; } = [];

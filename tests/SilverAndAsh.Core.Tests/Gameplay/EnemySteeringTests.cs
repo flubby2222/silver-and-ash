@@ -15,7 +15,7 @@ public class EnemySteeringTests
 
     private static Player PlayerAt(Level level, float x, float z)
     {
-        var player = new Player(level);
+        var player = new Player(level, new Random(0));
         player.PlaceAt(new Vector3(x, 0f, z));
         return player;
     }

@@ -1,0 +1,474 @@
+{
+ "hinweis": "ausschnitt = [x, y, breite] in Anteilen der Ansichts-Breite (die Hoehe folgt aus dem Seitenverhaeltnis des Formats); logo = [mitte_x, mitte_y, breite] als Anteil des Ausschnitts. Ansichten: breit 16:9, lib 2:3, hero 3,1:1 (siehe szene.py). Je Variante ueberschreibt der Eintrag unter varianten einzelne Formate. S4: kapsel_klein-Logo hoeher (0.75), damit das breitere Lombarden-Schild nicht aus dem Bild ragt.",
+ "formate": {
+  "header": [
+   920,
+   430
+  ],
+  "kapsel_klein": [
+   462,
+   174
+  ],
+  "main": [
+   1232,
+   706
+  ],
+  "vertikal": [
+   748,
+   896
+  ],
+  "bibliothek": [
+   600,
+   900
+  ],
+  "hintergrund": [
+   1438,
+   810
+  ],
+  "hero": [
+   3840,
+   1240
+  ]
+ },
+ "standard": {
+  "header": {
+   "ansicht": "hero",
+   "ausschnitt": [
+    0.17,
+    0,
+    0.69
+   ],
+   "logo": [
+    0.74,
+    0.8,
+    0.34
+   ]
+  },
+  "kapsel_klein": {
+   "ansicht": "kapsel",
+   "ausschnitt": [
+    0,
+    0,
+    1
+   ],
+   "logo": [
+    0.72,
+    0.78,
+    0.36
+   ]
+  },
+  "main": {
+   "ansicht": "breit",
+   "ausschnitt": [
+    0.01,
+    0,
+    0.98
+   ],
+   "logo": [
+    0.83,
+    0.9,
+    0.26
+   ]
+  },
+  "vertikal": {
+   "ansicht": "lib",
+   "ausschnitt": [
+    0,
+    0.2,
+    1
+   ],
+   "logo": [
+    0.5,
+    0.9,
+    0.72
+   ]
+  },
+  "bibliothek": {
+   "ansicht": "lib",
+   "ausschnitt": [
+    0,
+    0,
+    1
+   ],
+   "logo": [
+    0.5,
+    0.9,
+    0.72
+   ]
+  },
+  "hintergrund": {
+   "ansicht": "breit",
+   "ausschnitt": [
+    0.001,
+    0,
+    0.998
+   ]
+  },
+  "hero": {
+   "ansicht": "hero",
+   "ausschnitt": [
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "varianten": {
+  "n9a": {},
+  "n9b": {},
+  "n9c": {},
+  "n9d": {},
+  "n9e": {
+   "header": {
+    "ansicht": "kopf",
+    "ausschnitt": [
+     0.17,
+     0,
+     0.69
+    ],
+    "logo": [
+     0.69,
+     0.8,
+     0.34
+    ]
+   }
+  },
+  "l2a": {
+   "header": {
+    "ansicht": "kopf",
+    "ausschnitt": [
+     0.17,
+     0,
+     0.69
+    ],
+    "logo": [
+     0.69,
+     0.78,
+     0.4
+    ]
+   },
+   "kapsel_klein": {
+    "ansicht": "kapsel",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ],
+    "logo": [
+     0.72,
+     0.76,
+     0.42
+    ]
+   },
+   "main": {
+    "ansicht": "breit",
+    "ausschnitt": [
+     0.01,
+     0,
+     0.98
+    ],
+    "logo": [
+     0.83,
+     0.86,
+     0.3
+    ]
+   }
+  },
+  "l2b": {
+   "header": {
+    "ansicht": "kopf",
+    "ausschnitt": [
+     0.17,
+     0,
+     0.69
+    ],
+    "logo": [
+     0.67,
+     0.82,
+     0.46
+    ]
+   },
+   "kapsel_klein": {
+    "ansicht": "kapsel",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ],
+    "logo": [
+     0.71,
+     0.75,
+     0.5
+    ]
+   },
+   "main": {
+    "ansicht": "breit",
+    "ausschnitt": [
+     0.01,
+     0,
+     0.98
+    ],
+    "logo": [
+     0.81,
+     0.9,
+     0.34
+    ]
+   }
+  },
+  "l2c": {
+   "header": {
+    "ansicht": "kopf",
+    "ausschnitt": [
+     0.17,
+     0,
+     0.69
+    ],
+    "logo": [
+     0.69,
+     0.78,
+     0.38
+    ]
+   },
+   "kapsel_klein": {
+    "ansicht": "kapsel",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ],
+    "logo": [
+     0.72,
+     0.76,
+     0.4
+    ]
+   },
+   "main": {
+    "ansicht": "breit",
+    "ausschnitt": [
+     0.01,
+     0,
+     0.98
+    ],
+    "logo": [
+     0.83,
+     0.86,
+     0.29
+    ]
+   }
+  },
+  "l9g": {
+   "header": {
+    "ansicht": "kopf",
+    "ausschnitt": [
+     0.17,
+     0,
+     0.69
+    ],
+    "logo": [
+     0.2658,
+     0.86,
+     0.46
+    ]
+   },
+   "kapsel_klein": {
+    "ansicht": "kapsel",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ],
+    "logo": [
+     0.3109,
+     0.75,
+     0.5
+    ]
+   },
+   "main": {
+    "ansicht": "breit",
+    "ausschnitt": [
+     0.01,
+     0,
+     0.98
+    ],
+    "logo": [
+     0.2685,
+     0.9,
+     0.34
+    ]
+   },
+   "vertikal": {
+    "ansicht": "lib",
+    "ausschnitt": [
+     0,
+     0.2,
+     1
+    ],
+    "logo": [
+     0.5,
+     0.9,
+     0.72
+    ]
+   },
+   "bibliothek": {
+    "ansicht": "lib",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ],
+    "logo": [
+     0.5,
+     0.9,
+     0.72
+    ]
+   },
+   "hintergrund": {
+    "ansicht": "breit",
+    "ausschnitt": [
+     0.001,
+     0,
+     0.998
+    ]
+   },
+   "hero": {
+    "ansicht": "kopf",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ]
+   }
+  },
+  "l9q": {
+   "header": {
+    "ansicht": "kopf",
+    "ausschnitt": [
+     0.17,
+     0,
+     0.69
+    ],
+    "logo": [
+     0.2658,
+     0.86,
+     0.46
+    ],
+    "sperre": [
+     [
+      0.2,
+      0,
+      0.3,
+      0.8
+     ]
+    ],
+    "ziel": [
+     0.3,
+     0.95
+    ]
+   },
+   "kapsel_klein": {
+    "ansicht": "kapsel",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ],
+    "logo": [
+     0.3109,
+     0.75,
+     0.5
+    ],
+    "sperre": [
+     [
+      0.27,
+      0,
+      0.38,
+      0.7
+     ]
+    ],
+    "ziel": [
+     0.4,
+     0.95
+    ]
+   },
+   "main": {
+    "ansicht": "breit",
+    "ausschnitt": [
+     0.01,
+     0,
+     0.98
+    ],
+    "logo": [
+     0.2685,
+     0.9,
+     0.34
+    ],
+    "sperre": [
+     [
+      0.2,
+      0,
+      0.32,
+      0.795
+     ]
+    ],
+    "ziel": [
+     0.3,
+     0.95
+    ]
+   },
+   "vertikal": {
+    "ansicht": "lib",
+    "ausschnitt": [
+     0,
+     0.2,
+     1
+    ],
+    "logo": [
+     0.5,
+     0.9,
+     0.72
+    ],
+    "ziel": [
+     0.5,
+     0.9
+    ]
+   },
+   "bibliothek": {
+    "ansicht": "lib",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ],
+    "logo": [
+     0.5,
+     0.9,
+     0.72
+    ],
+    "ziel": [
+     0.5,
+     0.9
+    ]
+   },
+   "hintergrund": {
+    "ansicht": "breit",
+    "ausschnitt": [
+     0.001,
+     0,
+     0.998
+    ]
+   },
+   "hero": {
+    "ansicht": "kopf",
+    "ausschnitt": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ "bibliotheks_logo": {
+  "breite": 1280,
+  "datei": "logo-bibliothek.png"
+ }
+}

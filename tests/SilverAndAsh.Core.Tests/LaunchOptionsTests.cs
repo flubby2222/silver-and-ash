@@ -351,6 +351,40 @@ public class LaunchOptionsTests
     }
 
     [Fact]
+    public void Without_speed_the_game_runs_at_normal_pace()
+    {
+        Assert.Null(LaunchOptions.Parse([]).Speed);
+    }
+
+    [Theory]
+    [InlineData("1.25", 1.25f)]
+    [InlineData("0.5", 0.5f)]
+    [InlineData("2", 2f)]
+    [InlineData("1", 1f)]
+    public void Speed_chooses_the_factor_within_its_range(string text, float expected)
+    {
+        Assert.Equal(expected, LaunchOptions.Parse(["--speed", text]).Speed);
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("fast")]
+    [InlineData("1,25")]
+    [InlineData("0.49")]
+    [InlineData("2.01")]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("1e0")]
+    public void Speed_without_a_factor_in_range_is_rejected(params string[] factor)
+    {
+        var error = Assert.Throws<ArgumentException>(() => LaunchOptions.Parse(["--speed", .. factor]));
+
+        Assert.Equal("'--speed' needs a factor from 0.5 to 2, e.g. '--speed 1.25'.", error.Message);
+    }
+
+    [Fact]
     public void Without_showroom_the_game_is_played()
     {
         Assert.False(LaunchOptions.Parse([]).Showroom);

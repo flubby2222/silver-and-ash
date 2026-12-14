@@ -47,6 +47,7 @@ public static class PhotoScenes
         .. LootShimmerScenes.All(),
         .. WeaponPictureScenes.All(),
         .. TextureScenes.All(),
+        .. WeaponRestScenes.All(),
     ];
 
     /// <summary>
@@ -590,10 +591,18 @@ public static class PhotoScenes
             }),
         new("hud-calm", "The HUD in a calm moment (issue #369): three items, every weapon place taken, a quarter of the life gone, silver and a key.",
             studio => new PhotoSetup(Equipped(AllWeapons(studio.StartRun())))),
+        new("hud-calm-life-235", "Like hud-calm, but with the highest health at 235 (issue #972): the life bar is longer, its ticks still stand at every 25 points.",
+            studio => new PhotoSetup(Equipped(AllWeapons(studio.StartRun(235))))),
         new("hud-items", "The HUD with the club in hand and the six items drawn last (issue #381): boots, rosary, holster, parry, leech, ashen heart.",
             studio => new PhotoSetup(NewItems(AllWeapons(studio.StartRun())))),
         new("hud-boss", "The HUD in the boss fight (issue #369): Gorm's name and bar at the top, a quarter of his health gone.",
             studio => new PhotoSetup(Equipped(QuarterOfGorm(studio.BeforeGorm(10f))))
+            {
+                Ticks = 120,
+                StopWhen = world => world.IsBossFightOn,
+            }),
+        new("hud-boss-life-235", "The HUD in the boss fight with the highest health at 235 (issue #973), the most a run can reach: the longest life bar next to Gorm's bar.",
+            studio => new PhotoSetup(Equipped(QuarterOfGorm(studio.BeforeGorm(10f, 235))))
             {
                 Ticks = 120,
                 StopWhen = world => world.IsBossFightOn,
@@ -684,6 +693,16 @@ public static class PhotoScenes
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Announce, 4f))),
         new("crypt-warden-announce-2m", "The showroom's crypt warden announcing its blow, 2 m in front of it - the red eye up close (issue #530).",
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Announce, 2f))),
+        new("showroom-hunter", "The showroom's hunter 5.5 m in front of him with the ghoul on his left and Gorm on his right, moved next to him for the picture: size, texel size and colours side by side (issue #948).",
+            studio => new PhotoSetup(BesideTheHunter(studio, 5.5f))),
+        new("crypt-warden-enemy-4m", "A crypt warden of the level (not the showroom's) 4 m away in a bare hall, at rest: it has just noticed nobody yet (issue #335).",
+            studio => new PhotoSetup(studio.ArenaCryptWarden(4)) { Ticks = 1 }),
+        new("crypt-warden-enemy-windup", "A crypt warden of the level drawing back for its wide blow, halfway through the wind-up (issue #335).",
+            studio => new PhotoSetup(studio.ArenaCryptWarden(4))
+            {
+                Ticks = 900,
+                StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.WindingUp, WindUpProgress: >= 0.5f },
+            }),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
@@ -1108,6 +1127,22 @@ public static class PhotoScenes
         return world;
     }
 
+    // The showroom with a player `distance` m in front of its hunter (he looks south, along +Z), looking at his chest. The
+    // showroom's ghoul and Gorm stand in other places, so for the picture they are set on his two sides (the world is the
+    // photo's own copy; nothing of the layout changes) - the hunter next to a small and a large enemy (issue #948).
+    private static GameWorld BesideTheHunter(PhotoStudio studio, float distance)
+    {
+        var world = BeforeEquipment(studio, piece => piece is HunterPiece);
+        var hunter = world.Showroom!.Hunters[0];
+        var side = new Vector3(hunter.Facing.Z, 0f, -hunter.Facing.X);
+        var ghoul = world.Ghouls[0];
+        ((IEnemy)ghoul).PlaceAt(hunter.Position + (side * 1.6f));
+        ((IEnemy)world.Gorm!).PlaceAt(hunter.Position - (side * 3.0f));
+        world.Player.PlaceAt(hunter.Position + (hunter.Facing * distance));
+        PhotoStudio.Face(world.Player, hunter.Position + new Vector3(0f, HunterLook.Height * 0.55f, 0f));
+        return world;
+    }
+
     // Closed, half open and fully open, 6 m away in a bare hall (issue #245).
     private static PhotoScene[] DoorScenes(DoorKind kind, string name)
     {
@@ -1238,10 +1273,19 @@ public static class PhotoScenes
         };
 
     // The cracked wall 2 m before the player inside its secret room (no enemy gets in there to disturb the picture),
-    // struck with a fully charged blade - held until charged, then let go - and `ticks` more ticks after it broke.
+    // struck with a fully charged blade - held until charged, then let go - and `ticks` more ticks after it broke (the
+    // room beyond it is cleared, see below).
     private static PhotoSetup Broken(PhotoStudio studio, int ticks)
     {
         var world = studio.BeforeCrackedWall(1, fromSecretRoom: true);
+
+        // Issue #985: a wall of a room that still fights only crumbles. This picture is of one that falls at once, so the
+        // room beyond it has no one left alive.
+        foreach (var target in world.Targets.ToList())
+        {
+            target.TakeDamage(10_000, []);
+        }
+
         var released = false;
         var afterBreak = 0;
         return new PhotoSetup(world)

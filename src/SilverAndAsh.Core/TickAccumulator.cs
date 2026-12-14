@@ -14,16 +14,32 @@ public sealed class TickAccumulator
     /// </summary>
     public const int MaxTicksPerFrame = 5;
 
-    private float _leftoverSeconds;
+    private readonly double _speed;
+    // Kept in whole and part ticks (not seconds) and in double, so that subtracting a tick is exact and a long run does not drift.
+    private double _leftoverTicks;
+
+    /// <summary>
+    /// <paramref name="speed"/> is how many times faster than real time the game runs (<c>--speed</c>, issue #1032): one real
+    /// second collects <paramref name="speed"/> seconds of game time. A tick is as long as ever; there are just more of them.
+    /// </summary>
+    public TickAccumulator(float speed = 1f)
+    {
+        if (!float.IsFinite(speed) || speed <= 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(speed), speed, "Speed must be a finite number above zero.");
+        }
+
+        _speed = speed;
+    }
 
     /// <summary>Time that has been collected but is not yet enough for a whole tick.</summary>
-    public float LeftoverSeconds => _leftoverSeconds;
+    public float LeftoverSeconds => (float)(_leftoverTicks * SimulationClock.SecondsPerTick);
 
     /// <summary>
     /// How far the current moment is between the last tick and the next one: 0 = exactly at the last tick,
     /// almost 1 = just before the next. Used to blend positions for smooth drawing (interpolation).
     /// </summary>
-    public float Alpha => Math.Clamp(_leftoverSeconds / SimulationClock.SecondsPerTick, 0f, 1f);
+    public float Alpha => (float)Math.Clamp(_leftoverTicks, 0d, 1d);
 
     /// <summary>
     /// Adds the real time of one frame and returns how many simulation ticks should run now.
@@ -35,19 +51,19 @@ public sealed class TickAccumulator
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds), elapsedSeconds, "Elapsed time must be a finite, non-negative number.");
         }
 
-        _leftoverSeconds += elapsedSeconds;
+        _leftoverTicks += elapsedSeconds * _speed * SimulationClock.TicksPerSecond;
 
         var ticks = 0;
-        while (_leftoverSeconds >= SimulationClock.SecondsPerTick && ticks < MaxTicksPerFrame)
+        while (_leftoverTicks >= 1d && ticks < MaxTicksPerFrame)
         {
-            _leftoverSeconds -= SimulationClock.SecondsPerTick;
+            _leftoverTicks -= 1d;
             ticks++;
         }
 
         if (ticks == MaxTicksPerFrame)
         {
             // Drop whatever we could not catch up on.
-            _leftoverSeconds = MathF.Min(_leftoverSeconds, SimulationClock.SecondsPerTick);
+            _leftoverTicks = Math.Min(_leftoverTicks, 1d);
         }
 
         return ticks;

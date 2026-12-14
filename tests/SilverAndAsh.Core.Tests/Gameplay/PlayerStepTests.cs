@@ -28,13 +28,13 @@ public class PlayerStepTests
     [Fact]
     public void The_step_length_follows_from_the_top_speed()
     {
-        Assert.Equal(StepLength, new Player(OpenHall).StepLength, 0.0001f);
+        Assert.Equal(StepLength, new Player(OpenHall, new Random(0)).StepLength, 0.0001f);
     }
 
     [Fact]
     public void Walking_reports_one_step_per_step_length()
     {
-        var player = new Player(OpenHall);
+        var player = new Player(OpenHall, new Random(0));
         var start = player.Position;
 
         var steps = Steps(Run(player, Forward, 3 * SimulationClock.TicksPerSecond));
@@ -46,7 +46,7 @@ public class PlayerStepTests
     [Fact]
     public void At_full_speed_the_player_takes_about_two_steps_a_second()
     {
-        var player = new Player(OpenHall);
+        var player = new Player(OpenHall, new Random(0));
         Run(player, Forward, SimulationClock.TicksPerSecond);
 
         var steps = Steps(Run(player, Forward, 4 * SimulationClock.TicksPerSecond));
@@ -57,7 +57,7 @@ public class PlayerStepTests
     [Fact]
     public void The_feet_take_turns_starting_with_the_left()
     {
-        var player = new Player(OpenHall);
+        var player = new Player(OpenHall, new Random(0));
 
         var steps = Steps(Run(player, Forward, 3 * SimulationClock.TicksPerSecond));
 
@@ -70,7 +70,7 @@ public class PlayerStepTests
     [Fact]
     public void Standing_still_makes_no_steps()
     {
-        var player = new Player(OpenHall);
+        var player = new Player(OpenHall, new Random(0));
 
         Assert.Empty(Steps(Run(player, PlayerInput.None, 3 * SimulationClock.TicksPerSecond)));
     }
@@ -78,7 +78,7 @@ public class PlayerStepTests
     [Fact]
     public void Turning_on_the_spot_makes_no_steps()
     {
-        var player = new Player(OpenHall);
+        var player = new Player(OpenHall, new Random(0));
 
         Assert.Empty(Steps(Run(player, PlayerInput.None with { Look = new Vector2(5f, 0f) }, SimulationClock.TicksPerSecond)));
     }
@@ -86,7 +86,7 @@ public class PlayerStepTests
     [Fact]
     public void In_the_air_there_are_no_steps()
     {
-        var player = new Player(OpenHall);
+        var player = new Player(OpenHall, new Random(0));
         Run(player, Forward, SimulationClock.TicksPerSecond);
 
         // Jump at full speed and keep walking forward until the feet are on the ground again.
@@ -110,7 +110,7 @@ public class PlayerStepTests
     [Fact]
     public void After_landing_the_first_step_comes_after_a_whole_step_length()
     {
-        var player = new Player(OpenHall);
+        var player = new Player(OpenHall, new Random(0));
         Run(player, Forward, SimulationClock.TicksPerSecond);
         player.Tick(Forward with { Jump = true });
         while (!player.IsGrounded)
@@ -133,9 +133,9 @@ public class PlayerStepTests
     [Fact]
     public void Two_players_count_their_steps_each_on_their_own()
     {
-        var walker = new Player(OpenHall);
-        var stander = new Player(OpenHall);
-        var alone = new Player(OpenHall);
+        var walker = new Player(OpenHall, new Random(0));
+        var stander = new Player(OpenHall, new Random(0));
+        var alone = new Player(OpenHall, new Random(0));
         var walkerSteps = new List<GameEvent>();
         var standerSteps = new List<GameEvent>();
         var aloneSteps = new List<GameEvent>();
@@ -162,7 +162,7 @@ public class PlayerStepTests
         // the ground without walking - here by a dodge, whose speed does not depend on MaxSpeed. The ticks run on
         // their own thread, so a relapse turns this test red instead of hanging the whole test run.
         var balance = Balance.Default with { Player = Balance.Default.Player with { MaxSpeed = 0f } };
-        var player = new Player(OpenHall, balance: balance);
+        var player = new Player(OpenHall, new Random(0), balance: balance);
         var start = player.Position;
         var dodgeTicks = SimulationClock.SecondsToTicks(balance.Player.DodgeDuration);
         var shift = PlayerInput.None with { Dash = true };
@@ -184,7 +184,7 @@ public class PlayerStepTests
         // Issue #706: at a step length below the float resolution of the walked distance, taking a step no longer
         // shortens it and counting steps never ended (1e-8); just above, a tick reported hundreds of steps (1e-3).
         var balance = Balance.Default with { Player = Balance.Default.Player with { MaxSpeed = maxSpeed } };
-        var player = new Player(OpenHall, balance: balance);
+        var player = new Player(OpenHall, new Random(0), balance: balance);
         var start = player.Position;
         var dodgeTicks = SimulationClock.SecondsToTicks(balance.Player.DodgeDuration);
         var shift = PlayerInput.None with { Dash = true };
@@ -203,7 +203,7 @@ public class PlayerStepTests
     {
         // Issue #706: the limit per tick must never change a normal walk - not even when dodging, the fastest way over
         // the ground.
-        var player = new Player(OpenHall);
+        var player = new Player(OpenHall, new Random(0));
         var dodgeTicks = SimulationClock.SecondsToTicks(Balance.Default.Player.DodgeDuration);
         var walk = Enumerable.Repeat(Forward, SimulationClock.TicksPerSecond);
 

@@ -61,7 +61,7 @@ public class HuntersAxeTests
     [Fact]
     public void Taking_the_axe_changes_the_hand_and_its_cooldown()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         player.EquipMelee(WeaponKind.HuntersAxe);
 

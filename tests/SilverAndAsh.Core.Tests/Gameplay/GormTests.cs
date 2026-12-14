@@ -100,7 +100,7 @@ public class GormTests
     [Fact]
     public void His_head_is_the_top_front_of_his_body_and_counts_one_and_a_half()
     {
-        var gorm = new Gorm(9, Vector3.Zero, Vector3.UnitX);
+        var gorm = new Gorm(9, Vector3.Zero, new Random(9), Vector3.UnitX);
         var high = BodySizes.Gorm.Height - 0.1f;
         var r = BodySizes.Gorm.Radius;
 
@@ -116,7 +116,7 @@ public class GormTests
     [Fact]
     public void Damage_kills_him_once_and_is_reported()
     {
-        var gorm = new Gorm(9, Vector3.Zero);
+        var gorm = new Gorm(9, Vector3.Zero, new Random(9));
         var events = new List<GameEvent>();
 
         // Three blows of 60 % of his health: the second one only takes what is left.
@@ -213,7 +213,7 @@ public class GormTests
             Gorm = Balance.Default.Gorm with { SwingReach = 5.5f, SwingLow = 0.9f, SwingHigh = 1.7f, ShockwaveRadius = 9f },
         };
 
-        var gorm = new Gorm(9, Vector3.Zero, balance: balance);
+        var gorm = new Gorm(9, Vector3.Zero, new Random(9), balance: balance);
 
         Assert.Equal((5.5f, 0.9f, 1.7f), gorm.SwingArea);
         Assert.Equal(9f, gorm.ShockwaveReach);

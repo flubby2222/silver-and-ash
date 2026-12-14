@@ -145,8 +145,10 @@ hud-melee | ticks 20 menu None ---I- | Like hud-weapons, the club held charging:
 hud-reload | ticks 1200 menu None ---IS | The pistol fired empty in the start room: "Reload [R]" under the crosshair (issue #259).
 hud-texts | ticks 1200 menu None ---IS | Every HUD text at once (issues #340, #369): "Reload [R]" and "[F] Take Rifle (Forged)" under the crosshair, the skill point at the top left and the consecrated time above the weapons.
 hud-calm | ticks 1 menu None ----- | The HUD in a calm moment (issue #369): three items, every weapon place taken, a quarter of the life gone, silver and a key.
+hud-calm-life-235 | ticks 1 menu None ----- | Like hud-calm, but with the highest health at 235 (issue #972): the life bar is longer, its ticks still stand at every 25 points.
 hud-items | ticks 1 menu None ----- | The HUD with the club in hand and the six items drawn last (issue #381): boots, rosary, holster, parry, leech, ashen heart.
 hud-boss | ticks 120 menu None ----S | The HUD in the boss fight (issue #369): Gorm's name and bar at the top, a quarter of his health gone.
+hud-boss-life-235 | ticks 120 menu None ----S | The HUD in the boss fight with the highest health at 235 (issue #973), the most a run can reach: the longest life bar next to Gorm's bar.
 hud-skillpoint | ticks 1 menu None ----- | The HUD while a boon waits (issue #369): the skill point with its key [X] at the top left.
 hud-skillpoints | ticks 1 menu None ----- | The HUD with the first skill point (issue #502): the placeholder text beside the experience bar, every boon chosen.
 hud-pickup | ticks 45 menu None ---I- | The HUD just after Hunter's Eye is taken with F (issue #369): the gold toast above the items.
@@ -170,6 +172,9 @@ crossbow-skeleton-announce-2m | ticks 1 menu None ----- | The showroom's crossbo
 crypt-warden-rest-4m | ticks 1 menu None ----- | The showroom's crypt warden at rest, 4 m in front of it: pole propped up, eye dull (issue #530).
 crypt-warden-announce-4m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 4 m in front of it: pole raised, eye red (issue #530).
 crypt-warden-announce-2m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 2 m in front of it - the red eye up close (issue #530).
+showroom-hunter | ticks 1 menu None ----- | The showroom's hunter 5.5 m in front of him with the ghoul on his left and Gorm on his right, moved next to him for the picture: size, texel size and colours side by side (issue #948).
+crypt-warden-enemy-4m | ticks 1 menu None ----- | A crypt warden of the level (not the showroom's) 4 m away in a bare hall, at rest: it has just noticed nobody yet (issue #335).
+crypt-warden-enemy-windup | ticks 900 menu None ----S | A crypt warden of the level drawing back for its wide blow, halfway through the wind-up (issue #335).
 model-probe-4m | ticks 1 menu None P---- | One target on a bare floor, 4 m away - stands in for a model under game conditions.
 model-probe-10m | ticks 1 menu None P---- | One target on a bare floor, 10 m away - stands in for a model under game conditions.
 showroom-a-corridor | ticks 1 menu None ----- | The showroom, wall variant A: the corridor (3.5 m) with its doors and cracked wall.
@@ -248,7 +253,7 @@ course-1-axe | ticks 215 menu None ----- | Like course-1-arms-row, the hunter's 
 course-1-crossbow | ticks 215 menu None ----- | Like course-1-arms-row, the stake crossbow in hand: its model in the light of the test course (issues #203, #793).
 course-2-columns | ticks 1 menu None ----- | Station 2 of the test course from its far corner back to its sign: two columns either side of the way, silver beside one, a ghoul beyond (issues #718, #722).
 course-3-cracked-wall | ticks 1 menu None ----- | Station 3 of the test course close to and at a slant to the cracked wall in the middle of its north wall, the sign over the first cell beyond (issues #718, #722, #736).
-course-4-portcullis | ticks 215 menu None ----- | Station 4 of the test course, sealed: from inside the arena back at the fallen grate and its sign, the bat circling by the column; the player is hurt by then, the enemies attack while the level's name fades (issues #718, #722).
+course-4-portcullis | ticks 815 menu None ----S | Station 4 of the test course, sealed: from inside the arena back at the fallen grate and its sign, the bat circling by the column; the player is hurt by then, the enemies attack while the level's name fades (issues #718, #722).
 course-5-teleporter | ticks 215 menu None ----- | Station 5 of the test course from its north-east corner back to its sign: the teleporter turned towards the way in, Sirius' Relief beside the way (issue #718).
 course-6-boss | ticks 215 menu None ----- | Station 6 of the test course from its north-east corner: the antechamber, silver and a blood vial before the boss portal (issue #718).
 course-boss-stairs | ticks 600 menu None ----S | The boss room of the test course after the victory: Gorm dead, the spiral staircase risen in its middle and its lamp lit, from 6 m towards the portal, up to under the 6 m ceiling, the level's name faded (issues #727, #722).
@@ -307,3 +312,16 @@ texture-floor-e | ticks 1 menu None --O-- | Floor E (polygonal slabs) in front o
 texture-ceiling-d | ticks 1 menu None --O-- | Ceiling D (groin vault ribs) over the hall. (issue #891)
 texture-ceiling-e | ticks 1 menu None --O-- | Ceiling E (long courses) over the hall. (issue #891)
 texture-ceiling-f | ticks 1 menu None --O-- | Ceiling F (coffers) over the hall. (issue #891)
+rest-world | ticks 30 menu None --O-- | The bare hall of the rest pictures without hands and weapons: what the pictures rest-* are measured against (issue #1067).
+rest-blade-pistol | ticks 30 menu None ---I- | The silver blade and the pistol at rest, the two weapons of a run's start, in the hall of rest-world (issue #1067).
+rest-club | ticks 30 menu None ---I- | The club at rest in the hall of rest-world, the pistol in the other hand (issue #1067).
+rest-axe | ticks 30 menu None ---I- | The hunter's axe at rest in the hall of rest-world, the pistol in the other hand (issue #1067).
+rest-whip | ticks 30 menu None ---I- | The whip at rest in the hall of rest-world, the pistol in the other hand (issue #1067).
+rest-rifle | ticks 30 menu None ---I- | The rifle at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
+rest-blunderbuss | ticks 30 menu None ---I- | The blunderbuss at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
+rest-crossbow | ticks 30 menu None ---I- | The stake crossbow at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
+rest-knives | ticks 30 menu None ---I- | The throwing knives at rest in the hall of rest-world, the silver blade in the other hand (issue #1067).
+rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).

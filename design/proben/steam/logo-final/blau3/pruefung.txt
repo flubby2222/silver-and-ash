@@ -1,0 +1,25 @@
+Pruefung Logo final Runde 4 (#937), Schild B_L1B3 (Material edel_blau3, Entwurf-Schalter schlicht=True)
+Steam-Vorgaben geprueft am 2026-12-08 (Formate unveraendert, siehe ../pruefung.txt).
+
+Aenderungen gegenueber B_L1B2:
+- Zierteile weg: keine Medaillons links, rechts und oben, keine Nieten. Bleiben: Schildform, Goldrand, rote Innenlinie, blaue Flaeche (Farben wie B_L1B2).
+- Schrift deutlich glaenzender: eigenes Material "gold_schrift" (Rauheit 0.035, Klarlack 0.5, Specular 1.0), nur fuer die Buchstaben.
+  Rand und Linie behalten das ruhigere Gold. Damit flache Buchstabenflaechen nicht einfarbig spiegeln, wird die Normale im Material
+  mit der Hoehe leicht gekippt (0.55 pro Einheit, nach unten bei -0.12 begrenzt): Jeder Buchstabe zeigt einen Verlauf von hellem Gold
+  oben zu tieferem Gold unten, dazu Glanzlichter an Oberkanten und Fasen. Stufen 0.9 und 0.6 brannten das & bzw. die Oberkanten
+  weiss aus und wurden verworfen.
+- B_L1R, B_L1V, B_L1B, B_L1B2 bleiben als Optionen.
+
+Vergleich: vergleich.png (oben B_L1B2, unten B_L1B3, Schild allein auf dunklem Grund).
+
+Kapsel klein (462x174, formate/kapsel_klein.png): Schrift liest sich als warmes Gold mit hellerem Oberlauf, kein Flimmern, kein
+Ausbrennen; das Schild ist ohne Zierteile ruhiger und hebt sich klar von der roten Szene ab. Der Glanz zeigt sich klein vor allem als
+Hell-Dunkel-Verlauf in den Buchstaben.
+
+Formate und Lage unveraendert: header 920x430, kapsel_klein 462x174, main 1232x706, vertikal 748x896, bibliothek 600x900,
+hintergrund 1438x810, hero 3840x1240 (ohne Logo), logo-bibliothek transparent 1280 px, dazu uebersicht.png und liste.png.
+Kein [LOGO RAGT AUS DEM BILD]; Jaeger 0 % verdeckt, Mond 0 %. Schloss-Werte (93 / 68.6 / 100 %) durch grobe Maske (Sockel) hoch,
+nicht eingegrenzt.
+
+Ehrlich offen: Die Kippung der Normale ist ein Darstellungstrick (leicht gewoelbte Flaeche), keine Geometrie; die Schrift hat
+weiter flache Facetten im &. Auf 120x45 bleibt vom Glanz nur der Farbverlauf.

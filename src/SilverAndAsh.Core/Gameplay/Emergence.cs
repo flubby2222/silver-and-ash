@@ -22,6 +22,9 @@ public sealed class Emergence
     /// <summary>True once it is fully out: it acts and can be hit.</summary>
     public bool IsPresent => !IsHidden && _ticksLeft == 0;
 
+    /// <summary>True in the last tick of coming out: its next <see cref="Tick"/> makes it present (issue #987).</summary>
+    public bool EndsWithNextTick => !IsHidden && _ticksLeft == 1;
+
     /// <summary>How far it has come out: 0 hidden, 1 fully out. For drawing.</summary>
     public float Fraction => IsHidden ? 0f : _ticks == 0 ? 1f : 1f - (float)_ticksLeft / _ticks;
 

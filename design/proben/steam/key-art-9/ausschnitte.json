@@ -1,0 +1,26 @@
+{
+  "hinweis": "ausschnitt = [x, y, breite] in Anteilen der Ansichts-Breite (die Hoehe folgt aus dem Seitenverhaeltnis des Formats); logo = [mitte_x, mitte_y, breite] als Anteil des Ausschnitts. Ansichten: breit 16:9, lib 2:3, hero 3,1:1 (siehe szene.py). Je Variante ueberschreibt der Eintrag unter varianten einzelne Formate.",
+  "formate": {
+    "header": [920, 430],
+    "kapsel_klein": [462, 174],
+    "main": [1232, 706],
+    "vertikal": [748, 896],
+    "bibliothek": [600, 900],
+    "hintergrund": [1438, 810],
+    "hero": [3840, 1240]
+  },
+  "standard": {
+    "header":       {"ansicht": "hero",  "ausschnitt": [0.17, 0, 0.69],   "logo": [0.74, 0.80, 0.34]},
+    "kapsel_klein": {"ansicht": "kapsel", "ausschnitt": [0, 0, 1], "logo": [0.72, 0.78, 0.36]},
+    "main":         {"ansicht": "breit", "ausschnitt": [0.01, 0, 0.98],   "logo": [0.83, 0.90, 0.26]},
+    "vertikal":     {"ansicht": "lib",   "ausschnitt": [0, 0.2, 1],       "logo": [0.5, 0.90, 0.72]},
+    "bibliothek":   {"ansicht": "lib",   "ausschnitt": [0, 0, 1],         "logo": [0.5, 0.90, 0.72]},
+    "hintergrund":  {"ansicht": "breit", "ausschnitt": [0.001, 0, 0.998]},
+    "hero":         {"ansicht": "hero",  "ausschnitt": [0, 0, 1]}
+  },
+  "varianten": {
+    "n9a": {}, "n9b": {}, "n9c": {}, "n9d": {},
+    "n9e": {"header": {"ansicht": "kopf", "ausschnitt": [0.17, 0, 0.69], "logo": [0.69, 0.80, 0.34]}}
+  },
+  "bibliotheks_logo": {"breite": 1280, "datei": "logo-bibliothek.png"}
+}

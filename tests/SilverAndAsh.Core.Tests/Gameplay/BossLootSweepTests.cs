@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using SilverAndAsh.Core.Balancing;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
@@ -26,14 +27,35 @@ public class BossLootSweepTests
     /// <summary>
     /// Wherever Gorm's body fits in the boss room and whichever way he faces: no piece of his loot lies under his
     /// fallen body, in the staircase's box, in stone (a wall, a column, a portal, outside the room, on another floor)
-    /// or on another piece - and no piece needs its last resort.
+    /// or on another piece - and no piece needs its last resort. That includes the second piece of equipment Gorm gives
+    /// where no chest outside the secret rooms gives any (issue #1042).
     /// </summary>
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void Wherever_gorm_dies_in_a_generated_boss_room_every_piece_of_his_loot_lies_free(int seed)
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(209, true)]
+    [InlineData(528, true)]
+    public void Wherever_gorm_dies_in_a_generated_boss_room_every_piece_of_his_loot_lies_free(int seed, bool givesTwoPieces) =>
+        Assert.True(Sweeps.Get((seed, givesTwoPieces)));
+
+    // The five sweeps are independent (a level of their own each, nothing shared but the read-only templates) and take
+    // 20 to 26 s each in Debug (issue #1161): the first case that asks starts them all and they run side by side. Each
+    // sweep holds the checks of the case; a failed check is thrown in the case that asks for its sweep.
+    private static readonly SharedRuns<(int Seed, bool GivesTwoPieces), bool> Sweeps = new(
+        [(1, false), (2, false), (3, false), (209, true), (528, true)],
+        sweep => Sweep(sweep.Seed, sweep.GivesTwoPieces));
+
+    private static bool Sweep(int seed, bool givesTwoPieces)
     {
+        if (givesTwoPieces)
+        {
+            // Issue #1042: in these levels no chest outside the secret rooms gives equipment, so Gorm really gives two
+            // pieces - the second one lies at the fourth place, which the sweep checks like the others.
+            var run = LootReport.Run(Templates, Balance.Default, seed, seed).Single();
+            Assert.Equal(2, run.Pieces.Count(piece => piece.Source == LootReport.Gorm));
+        }
+
         var built = BossRoomColumns.Place(LevelGenerator.Generate(Templates, seed, Balance.Default.Layout), Balance.Default.Columns);
         var world = new GameWorld(built.Level, built.Seed, Balance.Default, built.Doors, built.Rooms, built.Chests);
         var level = world.Level;
@@ -78,9 +100,10 @@ public class BossLootSweepTests
         Assert.True(cases > 50_000, $"Only {cases} cases - the sweep would prove nothing.");
         Assert.True(nextToTheStairs > 50, $"Only {nextToTheStairs} places next to the stairs - the sweep would prove nothing.");
         Assert.True(wrong.Count == 0, $"Seed {seed}, stairs at ({stairs.X}|{stairs.Z}):\n{string.Join('\n', wrong)}");
+        return true;
     }
 
-    // What is wrong with the three places, in words; empty if nothing is.
+    // What is wrong with the four places, in words; empty if nothing is.
     private static List<string> Faults(
         Level level, IReadOnlySet<(int X, int Z)> cells, Vector3 stairs, Vector3 at, Vector3 facing, BossLootPlacement.GormLootPlaces places)
     {
@@ -89,6 +112,7 @@ public class BossLootSweepTests
             ("piece", places.Equipment, EquipmentDrop.BoxRadius, BossLootPlacement.EquipmentReach, at - (facing * BossLootPlacement.UnderGormDistance)),
             ("vial", places.Vial, BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, at + (facing * BossLootPlacement.UnderGormDistance)),
             ("silver", places.Silver, BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, at),
+            ("second piece", places.SecondEquipment, EquipmentDrop.BoxRadius, BossLootPlacement.EquipmentReach, at - (facing * BossLootPlacement.UnderGormDistance * 0.5f)),
         ];
         var faults = new List<string>();
         foreach (var (name, position, halfWidth, reach, lastResort) in pieces)

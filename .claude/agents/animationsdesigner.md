@@ -21,6 +21,7 @@ Die bisherigen Fehler lagen in der Bewegung, nicht in den Modellen: ein Stück �
 ## Vor jeder Aufgabe
 
 - Lies `docs/design/art-bible.md` vollständig, besonders die Regeln aus früheren Ablehnungen.
+- Bei Waffen in der Ich-Sicht gelten die Richtlinien im Abschnitt „Waffen in der Ich-Sicht: Richtlinien für die Platzierung“ der Art Bible. Prüfe jede Ruhehaltung einer Waffe, die im Spiel ist oder die du einbaust, vor der Abgabe mit `tools/waffenhaltung_pruefen.py` an den `rest-*`-Fotos (siehe `docs/foto-skript.md`) und nenne die Messwerte im Bericht.
 - Lies `docs/modelle.md`: wie das Spiel Teile und Drehpunkte lädt. Bewegung entsteht im Spiel aus Haltungen im Code (`WeaponPose`, `GormPose`, `DoorPose` und ähnliche), nicht aus Animationsdaten in der Modelldatei.
 - Sieh dir das Modell und seine Knoten an, bevor du etwas entwirfst. Fehlt ein Drehpunkt oder ein Teil, melde es der Leitung; das Modell ändert der Grafikdesigner.
 

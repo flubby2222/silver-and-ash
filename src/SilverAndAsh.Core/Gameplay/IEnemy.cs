@@ -25,6 +25,12 @@ internal interface IEnemy : ITarget
     /// </summary>
     bool IsOut { get; }
 
+    /// <summary>
+    /// True in the tick it comes out: its own tick, after the world's checks, makes it <see cref="IsOut"/> (issue #987 -
+    /// the world looks once more where the players are). Never for an enemy that never hides (Gorm).
+    /// </summary>
+    bool ComesOutThisTick { get; }
+
     /// <summary>The status effects it carries (issue #504); the world counts them down every tick.</summary>
     StatusEffects Status { get; }
 

@@ -26,7 +26,7 @@ public class ExperienceTests
     [Fact]
     public void A_new_player_is_level_zero_without_experience()
     {
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
 
         Assert.Equal(0, player.Level);
         Assert.Equal(0, player.Experience);
@@ -37,7 +37,7 @@ public class ExperienceTests
     public void The_first_threshold_leads_to_level_one_with_one_skill_point_and_the_thresholds_stay()
     {
         // Issue #391: counting starts at 0, but every threshold and skill point stays where it was.
-        var player = new Player(LevelParser.Parse("P"), balance: Curve);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Curve);
         var events = new List<GameEvent>();
 
         player.AddExperience(9, events);
@@ -142,7 +142,7 @@ public class ExperienceTests
     public void Each_level_needs_the_cost_of_the_row_it_falls_in()
     {
         // Issue #503 (before: 10 x 1.5^level, rounded): 10, then 15 for levels 1 and 2 alike, then 34 from level 3 on.
-        var player = new Player(LevelParser.Parse("P"), balance: Curve);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Curve);
 
         player.AddExperience(10, []);
         Assert.Equal(1, player.Level);
@@ -164,7 +164,7 @@ public class ExperienceTests
     [Fact]
     public void What_is_left_over_counts_towards_the_next_level()
     {
-        var player = new Player(LevelParser.Parse("P"), balance: Curve);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Curve);
 
         player.AddExperience(13, []);
 
@@ -175,7 +175,7 @@ public class ExperienceTests
     [Fact]
     public void Enough_experience_for_two_levels_gives_both()
     {
-        var player = new Player(LevelParser.Parse("P"), balance: Curve);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Curve);
         var events = new List<GameEvent>();
 
         player.AddExperience(27, events);       // 10 + 15, 2 left
@@ -188,7 +188,7 @@ public class ExperienceTests
     [Fact]
     public void Just_below_the_threshold_is_not_enough()
     {
-        var player = new Player(LevelParser.Parse("P"), balance: Curve);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Curve);
         var events = new List<GameEvent>();
 
         player.AddExperience(9, events);
@@ -201,7 +201,7 @@ public class ExperienceTests
     public void Levels_that_need_nothing_do_not_go_on_forever()
     {
         // The balancing file refuses such values, but code could still set them.
-        var player = new Player(LevelParser.Parse("P"), balance: Balance.Default with
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Balance.Default with
         {
             Experience = new ExperienceBalance { LevelCosts = [new(0, 0)] },
         });
@@ -215,7 +215,7 @@ public class ExperienceTests
     public void Without_any_row_no_level_is_climbed()
     {
         // Issue #503: an empty table (refused by the balancing file, possible in code) costs nothing - and stops there.
-        var player = new Player(LevelParser.Parse("P"), balance: Balance.Default with
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Balance.Default with
         {
             Experience = new ExperienceBalance { LevelCosts = [] },
         });
@@ -229,7 +229,7 @@ public class ExperienceTests
     [Fact]
     public void The_dead_gain_nothing()
     {
-        var player = new Player(LevelParser.Parse("P"), balance: Curve);
+        var player = new Player(LevelParser.Parse("P"), new Random(0), balance: Curve);
         player.TakeDamage(player.MaxHealth, []);
 
         player.AddExperience(50, []);           // alive, that would be three levels
@@ -275,9 +275,9 @@ public class ExperienceTests
     public void Every_skill_point_is_reported_by_exactly_one_level_up(int levels)
     {
         // Issue #375: a level up is a skill point (one boon to choose); the sound plays on its event.
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         var needed = 0;
-        var probe = new Player(LevelParser.Parse("P"));
+        var probe = new Player(LevelParser.Parse("P"), new Random(0));
         for (var i = 0; i < levels; i++)
         {
             needed += probe.ExperienceToNextLevel;
@@ -323,7 +323,7 @@ public class ExperienceTests
         // (and the same at 19, 20, 21). The experience to get there is summed up straight from the rows.
         var rows = Balance.Default.Experience.LevelCosts;
         var threshold = rows[row].FromLevel;
-        var player = new Player(LevelParser.Parse("P"));
+        var player = new Player(LevelParser.Parse("P"), new Random(0));
         player.AddExperience(ExperienceForLevel(threshold - 1), []);
         Assert.Equal(threshold - 1, player.Level);
         Assert.Equal(rows[row - 1].Cost, player.ExperienceToNextLevel);

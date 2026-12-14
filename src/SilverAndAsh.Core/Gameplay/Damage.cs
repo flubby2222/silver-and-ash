@@ -66,7 +66,7 @@ public enum HitZone
 /// </summary>
 public sealed record Hit(
     Weapon Weapon, HitZone Zone, int BaseDamage, float Charge = 0f, int DamageBoons = 0, StatusEffects? TargetStatus = null,
-    IReadOnlyList<ItemKind>? AttackerItems = null);
+    IReadOnlyList<ItemKind>? AttackerItems = null, float TargetGuard = 1f);
 
 /// <summary>The damage a hit really does, and whether it counts as a critical hit (shown differently).</summary>
 public readonly record struct DamageResult(int Amount, bool IsCritical);
@@ -101,6 +101,17 @@ public sealed record MarkedBonus(float Bonus) : IDamageRule
     public bool IsCritical => false;
 
     public float Multiplier(Hit hit) => hit.TargetStatus?.Has(StatusKind.Marked) == true ? 1f + Bonus : 1f;
+}
+
+/// <summary>
+/// A target that is guarded from the direction of the hit (the crypt warden from the front, issue #335): the world puts
+/// the share of the damage that gets through in <see cref="Hit.TargetGuard"/>; this rule applies it. Not critical.
+/// </summary>
+public sealed record GuardBonus : IDamageRule
+{
+    public bool IsCritical => false;
+
+    public float Multiplier(Hit hit) => hit.TargetGuard;
 }
 
 /// <summary>
@@ -148,6 +159,7 @@ public sealed class DamageRules
         rules.Add(new DamageBoonBonus(balance.Boons.Damage));
         rules.Add(new MarkedBonus(balance.StatusEffects.Marked.Bonus));
         rules.Add(new HuntersEyeBonus(balance.Items));
+        rules.Add(new GuardBonus());
         return rules;
     }
 
@@ -172,6 +184,13 @@ public sealed class DamageRules
 
         // Half points round up (10.5 -> 11). .NET's default would round them to the even number (10).
         var amount = (int)MathF.Round(hit.BaseDamage * multiplier, MidpointRounding.AwayFromZero);
+
+        // A guard turns the damage down, never to nothing: a hit that does damage at all still does one point.
+        if (amount < 1 && hit.BaseDamage > 0 && multiplier > 0f)
+        {
+            amount = 1;
+        }
+
         return new DamageResult(amount, critical);
     }
 }

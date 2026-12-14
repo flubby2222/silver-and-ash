@@ -30,7 +30,7 @@ internal static class BossRun
         report.Count("stairs rose after the win");
         report.Check(world.Rooms.Single(room => room.Kind == RoomKind.Boss).IsSealed, $"{play.Context}: boss room still sealed after the win");
         report.Check(world.Doors.Single(door => door.Kind == DoorKind.Boss).IsBarred, $"{play.Context}: boss door still barred after the win");
-        if (report.Check(!play.WalkTo(world.Stairs!.Position), $"{play.Context}: stuck on the way to the stairs at {world.Player.Position}"))
+        if (report.Check(!play.WalkTo(world.Stairs!.Position, within: Play.StairsReach), $"{play.Context}: stuck on the way to the stairs at {world.Player.Position}"))
         {
             return;
         }

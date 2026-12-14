@@ -1,0 +1,33 @@
+{
+ "szenario": {
+  "T": 12.0,
+  "schleife": true,
+  "wind": {
+   "aus": 95.15,
+   "s": 2.4,
+   "boe": false,
+   "takt": 4.0
+  },
+  "name": "funkenwind_7e5245"
+ },
+ "nach": [
+  -0.9959631112479874,
+  0.0,
+  0.08976347271150546
+ ],
+ "symmetrie": "alt",
+ "ticks": 720,
+ "bilder": 360,
+ "fps": 30,
+ "auslenkung_m": {
+  "mittel": 0.03199529376250164,
+  "max": 0.15994548660167907,
+  "mittel_max_je_tick": 0.13916495465518922
+ },
+ "schleife_sprung_m": 0.002296188792029316,
+ "schritt_95_m": 0.012022687587157257,
+ "durchdringung": "GRUEN",
+ "kamera_az": 0.15,
+ "jaeger_yaw": -5.0,
+ "spiegeln": 1
+}

@@ -15,8 +15,8 @@ internal interface IWeaponView
     /// <summary>Reacts to something that happened in the simulation (swing, shot).</summary>
     void OnEvent(GameEvent gameEvent);
 
-    /// <summary>Advances the animations by the real time of the last frame.</summary>
-    void Update(float frameSeconds, Player player);
+    /// <summary>Advances the animations by the real time of the last frame; <paramref name="handsSeconds"/> is the part of it that counts for the hands (issue #1019).</summary>
+    void Update(float frameSeconds, Player player, float handsSeconds);
 
     /// <summary>
     /// Draws the weapons in front of the camera. <paramref name="eye"/> and <paramref name="forward"/> are the camera's
@@ -111,9 +111,10 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         }
     }
 
-    public void Update(float frameSeconds, Player player)
+    public void Update(float frameSeconds, Player player, float handsSeconds)
     {
-        _hands.Step(frameSeconds, player);
+        // The hands' clock holds on a melee hit (issue #1019); flash, blast and smoke are effects and go on.
+        _hands.Step(handsSeconds, player);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _blast.Step(frameSeconds);
         _smoke.Step(frameSeconds);
@@ -160,8 +161,9 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         if (models is not null && models.TryGetMelee(_hands.Melee, out var blade, out var bladeHand))
         {
-            // The sleeve hangs on the grip; the club, the axe and the whip bend in the cuff (issues #417, #776, #786).
-            var pose = WeaponPose.Blade(t, _hands.WindUp, tremble);
+            // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786), the axe's sleeve
+            // turns with its bend (issue #1097).
+            var pose = WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
             var grip = pose * modelMotion;
             var bend = WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
             if (models.TryGetStrike(_hands.Melee, out var strike))
@@ -173,7 +175,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
                 DrawOnePart(blade, bend * grip);
             }
 
-            DrawSleeve(bladeHand, grip, WeaponPose.BladeForearm(t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
+            DrawSleeve(bladeHand, WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
             return;
         }
 
