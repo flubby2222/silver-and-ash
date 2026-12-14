@@ -1,7 +1,15 @@
-# Backup of the repository and the Obsidian vault to another drive (issue #1155).
-# Each run creates a new folder <Ziel>\<date> (or <date>-<time> if that exists) with
+# Backup of the repository, the Obsidian vault, the GitHub data and the personal Claude setup to another drive
+# (issues #1155 and #1167). Each run creates a new folder <Ziel>\<date> (or <date>-<time> if that exists) with
 #   silver-and-ash.bundle   git bundle of all refs (branches, tags, remote refs): a single file a clone can be made from
 #   Obsidian-Gamedev\       copy of the vault (robocopy), log in robocopy-vault.log
+#   GitHub\                 issues, pull requests, comments, reviews, labels, milestones, board (project), rulesets as JSON
+#                           (read only via gh, paged; each JSON file is a list of pages; zaehlung.txt compares with GitHub's counts)
+#   Werkzeug-Versionen.txt  .NET SDK, Git, GitHub CLI, Blender, Python, local dotnet tools
+#   Claude-persoenlich\     skills, agents, commands, settings.json, keybindings.json, CLAUDE.md from the Claude folder of the user
+#                           (never: conversations, caches, plugins, anything with credential/token/secret/key/auth/password/.env/.ssh/... in the name;
+#                           links are not followed but named; values of env blocks in settings are replaced by <entfernt>; a file with a
+#                           key-like pattern (sk-, ghp_, github_pat_, xox, AKIA, BEGIN) is left out and named, the line then says MIT AUSLASSUNGEN)
+#   Repository-lokal\       .claude\settings.local.json of the repository (not checked in), if present
 # Nothing is uploaded, nothing is deleted or overwritten. Not included: uncommitted and untracked files of the repository.
 # Called by tools/qc-runde.ps1 as its own step. Restore: see docs/qualitaet/README.md.
 #
@@ -13,17 +21,32 @@
 # -Vault  vault folder to copy (default D:\Obsidian\Gamedev)
 # -OhneVault  bundle only, no vault copy
 # -Datum  name of the folder (default: today)
-# Exit code 0 = backup written and verified, 1 = a step failed, 2 = bad parameters (target drive or source missing).
+# -OhneGitHub      skip the GitHub part (issues, pull requests, board, rulesets)
+# -OhnePersoenlich skip the personal Claude setup and the local repository settings
+# -ClaudeOrdner    Claude folder of the user (default %USERPROFILE%\.claude)
+# -GitHubRepo      owner/name on GitHub (default flubby2222/silver-and-ash); -BoardBesitzer / -BoardNummer: the board (default flubby2222, 1)
+# -Gh              the GitHub CLI (default gh; tests pass a stand-in)
+# Exit code 0 = backup written and verified, 1 = a step failed (the line names the part; parts already written stay, a missing
+#           Claude folder fails only its part), 2 = bad parameters (target drive, repository or vault missing).
+# Restore: see docs/qualitaet/README.md.
 # Keep this file ASCII-only.
 param(
     [string]$Ziel = 'G:\Backup-SilverAndAsh',
     [string]$Repo = '',
     [string]$Vault = 'D:\Obsidian\Gamedev',
     [string]$Datum = (Get-Date -Format 'yyyy-MM-dd'),
-    [switch]$OhneVault
+    [switch]$OhneVault,
+    [switch]$OhneGitHub,
+    [switch]$OhnePersoenlich,
+    [string]$ClaudeOrdner = (Join-Path $env:USERPROFILE '.claude'),
+    [string]$GitHubRepo = 'flubby2222/silver-and-ash',
+    [string]$BoardBesitzer = 'flubby2222',
+    [int]$BoardNummer = 1,
+    [string]$Gh = 'gh'
 )
 $ErrorActionPreference = 'Stop'
 if ($Repo -eq '') { $Repo = Split-Path -Parent $PSScriptRoot }
+if (Test-Path -LiteralPath $Repo) { $Repo = (Resolve-Path -LiteralPath $Repo).Path }
 
 if ($Datum -notmatch '^\d{4}-\d{2}-\d{2}$') { "Parameter -Datum muss JJJJ-MM-TT sein, war: $Datum"; exit 2 }
 $laufwerk = [IO.Path]::GetPathRoot($Ziel)
@@ -34,6 +57,259 @@ $istRepo = ($LASTEXITCODE -eq 0)
 $ErrorActionPreference = 'Stop'
 if (-not $istRepo) { "Kein Git-Repository: $Repo"; exit 2 }
 if (-not $OhneVault -and -not (Test-Path -LiteralPath $Vault)) { "Vault-Ordner fehlt: $Vault"; exit 2 }
+if ($GitHubRepo -notmatch '^[\w.-]+/[\w.-]+$') { "Parameter -GitHubRepo muss Besitzer/Name sein, war: $GitHubRepo"; exit 2 }
+
+# Runs a program with a time limit; returns Code, Out, Err (UTF-8). Code -1 = program not found, -2 = time limit (the process is killed).
+function Start-Cli([string]$exe, [string[]]$cliArgs, [string]$cwd, [int]$sek) {
+    $cmd = @(Get-Command $exe -CommandType Application, ExternalScript -ErrorAction SilentlyContinue)[0]
+    if (-not $cmd) { return @{ Code = -1; Out = ''; Err = "nicht gefunden: $exe" } }
+    $quoted = @($cliArgs | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }) -join ' '
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    if ($cmd.Source -match '\.(cmd|bat)$') { $psi.FileName = $env:ComSpec; $psi.Arguments = '/s /c ""' + $cmd.Source + '" ' + $quoted + '"' }
+    else { $psi.FileName = $cmd.Source; $psi.Arguments = $quoted }
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [Text.Encoding]::UTF8; $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    if ($cwd) { $psi.WorkingDirectory = $cwd }
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($sek * 1000)) {
+        try { $p.Kill() } catch { }
+        return @{ Code = -2; Out = ''; Err = "Zeitgrenze von $sek s ueberschritten: $exe" }
+    }
+    $p.WaitForExit()
+    return @{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
+}
+function Write-Utf8([string]$pfad, [string]$text) { [IO.File]::WriteAllText($pfad, $text, (New-Object System.Text.UTF8Encoding $false)) }
+function First-Line([string]$text) { $z = @(($text -split "`r?`n") | Where-Object { $_.Trim() -ne '' })[0]; if ($z) { $z.Trim() } else { '' } }
+
+# Names that are never copied (case-insensitive). Over-matching is fine: skipped entries are counted.
+$script:verboten = '(?i)credential|token|secret|\.env|key|password|passwd|auth|\.netrc|^\.ssh$|^id_|\.pem$|\.pfx$|\.p12$|^\.git$|^node_modules$'
+# Key-like patterns in the text of a file: such a file is not backed up.
+$script:schluessel = '(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{6,}|ghp_|gho_|github_pat_|(?<![A-Za-z0-9])xox[abprs]-|AKIA[0-9A-Z]{8,}|-----BEGIN|Bearer\s+[A-Za-z0-9._-]{12,}'
+$script:bekannt = 'sk-ant-|ghp_|github_pat_'
+function Test-Schluessel([string]$pfad) {
+    $len = (Get-Item -LiteralPath $pfad -Force).Length
+    if ($len -gt 20MB) { return $true }   # too big to read: leave it out rather than risk it
+    $text = [IO.File]::ReadAllText($pfad)
+    if ($text.Substring(0, [math]::Min(8000, $text.Length)).Contains([string][char]0)) {
+        # Binary or UTF-16 without BOM: the text patterns cannot see it, so the known prefixes are searched in the raw bytes (ASCII and UTF-16LE, both offsets).
+        $b = [IO.File]::ReadAllBytes($pfad)
+        $roh = [Text.Encoding]::GetEncoding(28591).GetString($b)
+        $u0 = [Text.Encoding]::Unicode.GetString($b)
+        $u1 = if ($b.Length -gt 1) { [Text.Encoding]::Unicode.GetString($b, 1, $b.Length - 1) } else { '' }
+        return (($roh -cmatch $script:bekannt) -or ($u0 -cmatch $script:bekannt) -or ($u1 -cmatch $script:bekannt))
+    }
+    return ($text -cmatch $script:schluessel)
+}
+# Copies a folder tree. Links (junction, symlink, any reparse point) are NOT followed: they are counted and named in $script:links.
+# Reaching the depth limit is an error of the part, not a silent cut.
+$script:links = New-Object System.Collections.Generic.List[string]
+$script:namen = New-Object System.Collections.Generic.List[string]   # entries dropped by the name filter (paths only, never contents)
+function Copy-Gefiltert([string]$von, [string]$nach, [string]$rel, [int]$tiefe = 0) {
+    $res = @{ Kopiert = 0; Uebersprungen = 0 }
+    if ($tiefe -gt 12) { throw "Tiefengrenze erreicht bei $rel" }
+    New-Item -ItemType Directory -Path $nach -Force | Out-Null
+    foreach ($k in @(Get-ChildItem -LiteralPath $von -Force)) {
+        $r = Join-Path $rel $k.Name
+        if ($k.Attributes -band [IO.FileAttributes]::ReparsePoint) { $script:links.Add($r); $res.Uebersprungen++; continue }
+        if ($k.Name -match $script:verboten) { $script:namen.Add($r); $res.Uebersprungen++; continue }
+        if ($k.PSIsContainer) {
+            $x = Copy-Gefiltert $k.FullName (Join-Path $nach $k.Name) $r ($tiefe + 1)
+            $res.Kopiert += $x.Kopiert; $res.Uebersprungen += $x.Uebersprungen
+        } else {
+            Copy-Item -LiteralPath $k.FullName -Destination (Join-Path $nach $k.Name)
+            $res.Kopiert++
+        }
+    }
+    return $res
+}
+# Settings files: the values of every env block become <entfernt> (names stay); a file that cannot be read as JSON or still has a
+# key-like pattern is left out. Returns 'kopiert', 'bereinigt' or 'ausgelassen'.
+function Clear-Env($knoten) {
+    $n = 0
+    if ($knoten -is [System.Collections.IDictionary]) {
+        foreach ($k in @($knoten.Keys)) {
+            if ($k -ieq 'env' -and $knoten[$k] -is [System.Collections.IDictionary]) {
+                foreach ($e in @($knoten[$k].Keys)) { if ($knoten[$k][$e] -cne '<entfernt>') { $knoten[$k][$e] = '<entfernt>'; $n++ } }
+            } else { $n += (Clear-Env $knoten[$k]) }
+        }
+    } elseif ($knoten -is [object[]]) { foreach ($i in $knoten) { $n += (Clear-Env $i) } }
+    return $n
+}
+function Save-Settings([string]$quelle, [string]$ziel) {
+    $text = [IO.File]::ReadAllText($quelle)
+    try { $obj = Get-Json $text } catch { return 'ausgelassen' }
+    $n = Clear-Env $obj
+    if ($n -gt 0) {
+        $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+        $ser.MaxJsonLength = [int]::MaxValue; $ser.RecursionLimit = 200
+        $text = $ser.Serialize($obj)
+        $text = $text.Replace('\u003c', '<').Replace('\u003e', '>')   # keep the marker readable
+    }
+    if ($text -cmatch $script:schluessel) { return 'ausgelassen' }
+    # Nothing was replaced, but the text still holds an env value: a second env block hid the first one from the parser. Leave the file out.
+    if ($n -eq 0 -and $text -cmatch '(?i)"env"\s*:\s*\{\s*"[^"]*"\s*:\s*"(?!<entfernt>)') { return 'ausgelassen' }
+    Write-Utf8 $ziel $text
+    if ($n -gt 0) { return 'bereinigt' } else { return 'kopiert' }
+}
+
+# GitHub (read only). Every JSON file is the list of pages that gh --paginate --slurp returns.
+function Get-Json([string]$text) {
+    Add-Type -AssemblyName System.Web.Extensions
+    $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $ser.MaxJsonLength = [int]::MaxValue; $ser.RecursionLimit = 200
+    return ,$ser.DeserializeObject($text)   # the comma keeps an array from being unrolled into the pipeline
+}
+function Save-Gh([string]$datei, [string[]]$ghArgs, [switch]$KeinFehler) {
+    $r = Start-Cli $Gh $ghArgs $null 900
+    if ($r.Code -ne 0) {
+        if ($KeinFehler -and $r.Err -match 'HTTP 404') { Write-Utf8 $datei ('{"nicht_lesbar":"' + ((First-Line $r.Err) -replace '[\\"]', '') + '"}'); return $null }
+        throw "gh $($ghArgs[0]) $($ghArgs[1]) (Exitcode $($r.Code)): $(First-Line $r.Err)"
+    }
+    Write-Utf8 $datei $r.Out
+    return ,(Get-Json $r.Out)
+}
+function Save-GitHub([string]$dir) {
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $owner, $name = $GitHubRepo -split '/'
+    $rest = { param([string]$datei, [string]$pfad) Save-Gh (Join-Path $dir $datei) @('api', '--paginate', '--slurp', $pfad) }
+    $issues = & $rest 'issues-und-prs.json' "repos/$GitHubRepo/issues?state=all&per_page=100"
+    $null = & $rest 'kommentare-issues-und-prs.json' "repos/$GitHubRepo/issues/comments?per_page=100"
+    $pulls = & $rest 'pull-requests.json' "repos/$GitHubRepo/pulls?state=all&per_page=100"
+    $null = & $rest 'kommentare-code.json' "repos/$GitHubRepo/pulls/comments?per_page=100"
+    $null = & $rest 'labels.json' "repos/$GitHubRepo/labels?per_page=100"
+    $null = & $rest 'meilensteine.json' "repos/$GitHubRepo/milestones?state=all&per_page=100"
+    $null = Save-Gh (Join-Path $dir 'schutz-main.json') @('api', "repos/$GitHubRepo/branches/main/protection") -KeinFehler
+    $null = Save-Gh (Join-Path $dir 'rulesets.json') @('api', "repos/$GitHubRepo/rulesets") -KeinFehler
+    # The list only names the rulesets; the rules themselves are in the single ruleset.
+    $liste = Get-Json (Get-Content -LiteralPath (Join-Path $dir 'rulesets.json') -Raw -Encoding UTF8)
+    if ($liste -is [object[]]) {
+        foreach ($rs in $liste) { $null = Save-Gh (Join-Path $dir "ruleset-$([int]$rs['id']).json") @('api', "repos/$GitHubRepo/rulesets/$([int]$rs['id'])") -KeinFehler }
+    }
+
+    $qRev = 'query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){pullRequests(first:50,after:$endCursor){nodes{number reviews(first:100){totalCount nodes{author{login} state body submittedAt url commit{oid}}}} pageInfo{hasNextPage endCursor}}}}'
+    $rev = Save-Gh (Join-Path $dir 'reviews.json') @('api', 'graphql', '--paginate', '--slurp', '-f', "query=$qRev", '-f', "owner=$owner", '-f', "name=$name")
+    $fieldsQ = 'query($login:String!,$nr:Int!){user(login:$login){projectV2(number:$nr){title fields(first:50){nodes{... on ProjectV2FieldCommon{name dataType} ... on ProjectV2SingleSelectField{options{name}}}}}}}'
+    $null = Save-Gh (Join-Path $dir 'board-felder.json') @('api', 'graphql', '-f', "query=$fieldsQ", '-f', "login=$BoardBesitzer", '-F', "nr=$BoardNummer")
+    $fv = '... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2FieldCommon{name}}} ... on ProjectV2ItemFieldDateValue{date field{... on ProjectV2FieldCommon{name}}} ... on ProjectV2ItemFieldTextValue{text field{... on ProjectV2FieldCommon{name}}} ... on ProjectV2ItemFieldNumberValue{number field{... on ProjectV2FieldCommon{name}}}'
+    $boardQ = 'query($login:String!,$nr:Int!,$endCursor:String){user(login:$login){projectV2(number:$nr){items(first:50,after:$endCursor){totalCount nodes{id type fieldValues(first:20){totalCount nodes{' + $fv + '}} content{... on Issue{number title} ... on PullRequest{number title} ... on DraftIssue{title body}}} pageInfo{hasNextPage endCursor}}}}}'
+    $board = Save-Gh (Join-Path $dir 'board-karten.json') @('api', 'graphql', '--paginate', '--slurp', '-f', "query=$boardQ", '-f', "login=$BoardBesitzer", '-F', "nr=$BoardNummer")
+
+    # Counts: what was saved against what GitHub reports.
+    $qCount = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues{totalCount} pullRequests{totalCount}}}'
+    $c = Save-Gh (Join-Path $dir 'zaehlung-github.json') @('api', 'graphql', '-f', "query=$qCount", '-f', "owner=$owner", '-f', "name=$name")
+    $sollIssues = [int]$c['data']['repository']['issues']['totalCount']
+    $sollPrs = [int]$c['data']['repository']['pullRequests']['totalCount']
+    $istIssues = 0; $istPrsInIssues = 0
+    foreach ($seite in $issues) { foreach ($i in $seite) { if ($i.ContainsKey('pull_request')) { $istPrsInIssues++ } else { $istIssues++ } } }
+    $istPrs = 0; foreach ($seite in $pulls) { $istPrs += @($seite).Count }
+    $istRev = 0; $abgeschnitten = 0
+    foreach ($seite in $rev) {
+        $knoten = @($seite['data']['repository']['pullRequests']['nodes'])
+        $istRev += $knoten.Count
+        foreach ($pr in $knoten) { if ([int]$pr['reviews']['totalCount'] -gt @($pr['reviews']['nodes']).Count) { $abgeschnitten++ } }
+    }
+    $istBoard = 0; $sollBoard = 0
+    foreach ($seite in $board) {
+        $it = $seite['data']['user']['projectV2']['items']; $istBoard += @($it['nodes']).Count; $sollBoard = [int]$it['totalCount']
+        foreach ($karte in @($it['nodes'])) { if ([int]$karte['fieldValues']['totalCount'] -gt @($karte['fieldValues']['nodes']).Count) { $abgeschnitten++ } }
+    }
+    $zeilen = @(
+        "Issues:        gesichert $istIssues, GitHub $sollIssues",
+        "Pull Requests: gesichert $istPrs (in der Issue-Liste $istPrsInIssues, mit Reviews $istRev), GitHub $sollPrs",
+        "Board-Karten:  gesichert $istBoard, GitHub $sollBoard",
+        "Abgeschnitten (Reviews oder Kartenfelder ueber der Abfragegrenze): $abgeschnitten")
+    Write-Utf8 (Join-Path $dir 'zaehlung.txt') (($zeilen -join "`r`n") + "`r`n")
+    if ($abgeschnitten -gt 0) { throw "Abfrage abgeschnitten: $abgeschnitten Eintraege haben mehr Reviews oder Kartenfelder, als die Abfrage liefert" }
+    if ($istIssues -ne $sollIssues -or $istPrs -ne $sollPrs -or $istPrsInIssues -ne $sollPrs -or $istRev -ne $sollPrs -or $istBoard -ne $sollBoard) {
+        throw "Zaehlung stimmt nicht: $($zeilen -join '; ')"
+    }
+    return "GitHub $istIssues Issues, $istPrs PRs, $istBoard Board-Karten"
+}
+
+# Tool versions as a text file; a tool that is not installed is noted, not an error.
+function Save-Werkzeuge([string]$datei) {
+    $blender = 'blender'
+    if (-not (Get-Command blender -ErrorAction SilentlyContinue)) {
+        # Looks only in Program Files of the system drive and of the drive of the repository, never on the backup drive.
+        $wurzeln = @($env:ProgramFiles, (Join-Path ([IO.Path]::GetPathRoot($Repo)) 'Program Files')) | Select-Object -Unique
+        $b = @($wurzeln | ForEach-Object { Get-ChildItem -Path (Join-Path $_ 'Blender Foundation\*\blender.exe') -ErrorAction SilentlyContinue })[0]
+        if ($b) { $blender = $b.FullName }
+    }
+    $liste = @(
+        @('.NET SDK', 'dotnet', @('--version'), $Repo),
+        @('.NET SDKs', 'dotnet', @('--list-sdks'), $Repo),
+        @('dotnet tool list (lokal)', 'dotnet', @('tool', 'list'), $Repo),
+        @('Git', 'git', @('--version'), $null),
+        @('GitHub CLI', $Gh, @('--version'), $null),
+        @('Blender', $blender, @('--version'), $null),
+        @('Python', 'python', @('--version'), $null),
+        @('PowerShell', 'powershell', @('-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()'), $null))
+    $text = New-Object System.Text.StringBuilder
+    [void]$text.AppendLine("Werkzeug-Versionen, gesichert $(Get-Date -Format 'yyyy-MM-dd HH:mm')")
+    foreach ($w in $liste) {
+        $r = Start-Cli $w[1] $w[2] $w[3] 60
+        $antwort = if ($r.Code -eq -1) { 'nicht gefunden' } elseif ($r.Code -eq -2) { $r.Err } else { ($r.Out + $r.Err).Trim() }
+        [void]$text.AppendLine(''); [void]$text.AppendLine("== $($w[0]) ($($w[1]))"); [void]$text.AppendLine($antwort)
+    }
+    Write-Utf8 $datei $text.ToString()
+    return 'Werkzeug-Versionen'
+}
+
+# Personal Claude setup: only the named parts, never conversations or credentials; the copy is checked afterwards.
+# Returns the text for the ok line; anything left out is named (names only, never contents).
+function Save-Persoenlich([string]$dir) {
+    if (-not (Test-Path -LiteralPath $ClaudeOrdner -PathType Container)) { throw "Claude-Ordner fehlt: $ClaudeOrdner" }
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $script:links.Clear(); $script:namen.Clear()
+    try {
+        $kopiert = 0; $skip = 0; $bereinigt = @(); $raus = @()
+        $benannt = @('skills', 'agents', 'commands', 'settings.json', 'keybindings.json', 'CLAUDE.md')
+        foreach ($n in $benannt) {
+            $q = Join-Path $ClaudeOrdner $n
+            $it = Get-Item -LiteralPath $q -Force -ErrorAction SilentlyContinue
+            if (-not $it) { continue }
+            if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { $script:links.Add($n); $skip++; continue }
+            if ($it.PSIsContainer) {
+                $r = Copy-Gefiltert $q (Join-Path $dir $n) $n
+                $kopiert += $r.Kopiert; $skip += $r.Uebersprungen
+            } elseif ($n -eq 'settings.json') {
+                $st = Save-Settings $q (Join-Path $dir $n)
+                if ($st -eq 'ausgelassen') { $raus += $n } else { $kopiert++; if ($st -eq 'bereinigt') { $bereinigt += $n } }
+            } else { Copy-Item -LiteralPath $q -Destination (Join-Path $dir $n); $kopiert++ }
+        }
+        # Check of the copy: names, then key-like patterns in the text of every file. A hit removes the file.
+        $wurzel = (Get-Item -LiteralPath $dir).FullName
+        $falsch = @(Get-ChildItem -LiteralPath $dir -Recurse -Force | Where-Object { $_.Name -match $script:verboten -and -not ($_.PSIsContainer -eq $false -and $_.DirectoryName -eq $wurzel -and $benannt -contains $_.Name) })
+        if ($falsch.Count -gt 0) { throw "Kopie enthaelt $($falsch.Count) verbotene Namen (z. B. $($falsch[0].Name))" }
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force)) {
+            if (Test-Schluessel $f.FullName) { $raus += $f.Name; $kopiert--; Remove-Item -LiteralPath $f.FullName -Force }
+        }
+        $ist = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force).Count
+        if ($ist -ne $kopiert) { throw "Kopie hat $ist Dateien, erwartet $kopiert" }
+    } catch {
+        # A part that fails halfway must not leave files that were never checked for keys: the whole copy of this run is removed.
+        $m = $_.Exception.Message
+        try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop; $m += ' (Teilkopie entfernt, nichts ungeprueftes im Ziel)' } catch { $m += ' (Teilkopie konnte NICHT entfernt werden: ' + $dir + ')' }
+        throw $m
+    }
+    $t = "Claude-Einrichtung $kopiert Dateien ($($skip + $raus.Count) ausgelassen)"
+    if ($bereinigt.Count -gt 0) { $t += ", env-Werte entfernt in $($bereinigt -join ' ')" }
+    if ($script:links.Count -gt 0) { $t += ", Links nicht gefolgt: $($script:links -join ' ')" }
+    if ($script:namen.Count -gt 0) { $t += ", vom Namensfilter ausgelassen: $((@($script:namen | Select-Object -First 20) -join ' ')) $(if ($script:namen.Count -gt 20) { '(und ' + ($script:namen.Count - 20) + ' weitere)' })".TrimEnd() }
+    if ($raus.Count -gt 0) { $t += ", MIT AUSLASSUNGEN (Schluessel-Muster): $($raus -join ' ')" }
+    return $t
+}
+function Save-Lokal([string]$dir) {
+    $q = Join-Path $Repo '.claude\settings.local.json'
+    if (-not (Test-Path -LiteralPath $q)) { return 'ohne lokale Repository-Einstellung' }
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $st = Save-Settings $q (Join-Path $dir 'settings.local.json')
+    if ($st -eq 'ausgelassen') { return 'lokale Repository-Einstellung MIT AUSLASSUNGEN (settings.local.json: nicht lesbar oder Schluessel-Muster)' }
+    if ($st -eq 'bereinigt') { return 'lokale Repository-Einstellung (env-Werte entfernt)' }
+    return 'lokale Repository-Einstellung'
+}
 
 try {
     $ordner = Join-Path $Ziel $Datum
@@ -63,9 +339,28 @@ try {
         $vaultText = "Vault $kopie Dateien"
     }
 
+    $fehler = New-Object System.Collections.Generic.List[string]
+    $zusatz = New-Object System.Collections.Generic.List[string]
+    function Run-Teil([string]$name, [scriptblock]$block) {
+        try { $t = & $block | Select-Object -Last 1; if ($t) { $zusatz.Add([string]$t) } }
+        catch { $fehler.Add($name); "Teil $name GESCHEITERT: $($_.Exception.Message)" }
+    }
+
+    if (-not $OhneGitHub) { Run-Teil 'GitHub' { Save-GitHub (Join-Path $ordner 'GitHub') } }
+    Run-Teil 'Werkzeug-Versionen' { Save-Werkzeuge (Join-Path $ordner 'Werkzeug-Versionen.txt') }
+    if (-not $OhnePersoenlich) {
+        Run-Teil 'Claude-persoenlich' { Save-Persoenlich (Join-Path $ordner 'Claude-persoenlich') }
+        Run-Teil 'Repository-lokal' { Save-Lokal (Join-Path $ordner 'Repository-lokal') }
+    }
+
     $staende = @(Get-ChildItem -LiteralPath $Ziel -Directory).Count
     $frei = [math]::Round((New-Object IO.DriveInfo $laufwerk).AvailableFreeSpace / 1GB, 0)
-    "Sicherung ok: $ordner, Bundle $mb MB mit $refs Refs, $vaultText, $staende Staende im Ziel, $frei GB frei"
+    $teile = if ($zusatz.Count -gt 0) { ', ' + ($zusatz -join ', ') } else { '' }
+    if ($fehler.Count -gt 0) {
+        "Sicherung GESCHEITERT: Teil $($fehler -join ', ') ($ordner); geschrieben: Bundle $mb MB, $vaultText$teile"
+        exit 1
+    }
+    "Sicherung ok: $ordner, Bundle $mb MB mit $refs Refs, $vaultText, $staende Staende im Ziel, $frei GB frei$teile"
     exit 0
 } catch {
     "Sicherung GESCHEITERT: $($_.Exception.Message)"
