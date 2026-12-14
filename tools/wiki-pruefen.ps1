@@ -4,11 +4,15 @@
 #   powershell -File tools/wiki-pruefen.ps1
 #   powershell -File tools/wiki-pruefen.ps1 -Wiki docs/wiki -Balance assets/balance.json
 param(
-    [string]$Wiki = 'docs/wiki',
-    [string]$Balance = 'assets/balance.json'
+    [string]$Wiki,
+    [string]$Balance
 )
 $ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'wiki-pruefen.lib.ps1')
+# Without arguments the paths are those of the repository the script lives in, whatever the current folder is.
+if (-not $Wiki) { $Wiki = Join-Path $root 'docs/wiki' }
+if (-not $Balance) { $Balance = Join-Path $root 'assets/balance.json' }
 
 if (-not (Test-Path -LiteralPath $Wiki -PathType Container)) { Write-Output "Wiki-Ordner fehlt: $Wiki"; exit 2 }
 if (-not (Test-Path -LiteralPath $Balance -PathType Leaf)) { Write-Output "Balance-Datei fehlt: $Balance"; exit 2 }

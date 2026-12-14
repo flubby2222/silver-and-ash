@@ -75,13 +75,15 @@ function Get-PageProblems {
                 [void]$problems.Add(('{0}:{1}: Schluessel nicht in balance.json: {2}' -f $Page, $lineNo, $key))
             }
         }
-        foreach ($m in [regex]::Matches($line, '\]\(([^)\s]+)\)')) {
-            $target = $m.Groups[1].Value
+        foreach ($m in [regex]::Matches($line, '\]\((?:<([^>]+)>|([^)\s]+))\)')) {
+            $target = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
             if ($target -match '^(https?:|mailto:|#)') { continue }
             $file = ($target -split '#')[0]
             if ($file -eq '') { continue }
             $full = Join-Path $dir ($file -replace '/', '\')
-            if (-not (Test-Path -LiteralPath $full)) {
+            $exists = $false
+            try { $exists = Test-Path -LiteralPath $full } catch { $exists = $false }
+            if (-not $exists) {
                 [void]$problems.Add(('{0}:{1}: Datei nicht gefunden: {2}' -f $Page, $lineNo, $target))
             }
         }

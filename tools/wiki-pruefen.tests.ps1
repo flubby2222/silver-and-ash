@@ -45,6 +45,19 @@ try {
     [System.IO.File]::WriteAllText($fence, "``````n$($bt)balance:nope.x$($bt)  [a](b.md)`n``````n", $utf8)
     Check 'code fence is ignored' ((Get-PageProblems -Page $fence -Keys $keys).Count -eq 0)
 
+    $angle = Join-Path $wiki 'spitz.md'
+    [System.IO.File]::WriteAllText($angle, "Gut [a](<ziel.md>) und schlecht [b](<fehlt hier.md>) und [c](<a:b.md>).`n", $utf8)
+    $p = Get-PageProblems -Page $angle -Keys $keys
+    Check 'angle-bracket link to existing file is fine' (-not ($p -like '*ziel.md*'))
+    Check 'angle-bracket link to missing file is reported' (@($p | Where-Object { $_ -like '*fehlt hier.md*' }).Count -eq 1)
+    Check 'illegal path character is reported, not thrown' (@($p | Where-Object { $_ -like '*a:b.md*' }).Count -le 1)
+    Remove-Item $angle
+
+    Push-Location $tmp
+    $out = & powershell -NoProfile -File (Join-Path $PSScriptRoot 'wiki-pruefen.ps1')
+    $code = $LASTEXITCODE
+    Pop-Location
+    Check 'default paths work from any folder' ($code -eq 0)
     $script = Join-Path $PSScriptRoot 'wiki-pruefen.ps1'
     Remove-Item $badKey, $badLink, $fence
     $out = & powershell -NoProfile -File $script -Wiki $wiki -Balance $bal

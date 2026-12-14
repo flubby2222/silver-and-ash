@@ -15,8 +15,8 @@ Das Wiki beschreibt, **wie Silver & Ash heute ist**: Mechaniken, Waffen, Gegner,
 `tools/wiki-pruefen.ps1` meldet jeden `balance:`-Schlüssel, den es in `balance.json` nicht gibt, und jeden relativen Link auf eine fehlende Datei. Es liest `balance.json` mit Kommentaren (`//`).
 
 ```powershell
-powershell -NoProfile -File tools/wiki-pruefen.ps1
-powershell -NoProfile -File tools/wiki-pruefen.tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/wiki-pruefen.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/wiki-pruefen.tests.ps1
 ```
 
 Das Skript kann nicht prüfen, ob eine Aussage stimmt, sondern nur, ob ihre Belege existieren. Den Inhalt prüft, wer die Seite schreibt oder ändert.
