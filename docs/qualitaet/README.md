@@ -88,6 +88,7 @@ Seit [ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md) l�
 | 2026-11-24 | [crap-2026-11-24.md](crap-2026-11-24.md) | |
 | 2026-11-30 | [crap-2026-11-30.md](crap-2026-11-30.md) | [architektur-2026-11-30.md](architektur-2026-11-30.md) |
 | 2026-12-01 | [crap-2026-12-01.md](crap-2026-12-01.md) | – |
+| 2026-12-14 | gescheitert, siehe [qc-2026-12-14.md](qc-2026-12-14.md) | – |
 
 Die Durchsicht vom 2026-11-20 steht als Kommentar im Issue #328.
 
