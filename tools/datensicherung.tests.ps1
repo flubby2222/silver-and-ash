@@ -325,6 +325,58 @@ if ($fs) { $fs.Close() }
     }
     Check 'partial copy cannot be removed: the message says so and names the folder' ((Test-Path -LiteralPath $markeDatei) -and $r.Code -eq 1 -and $r.Text -match 'Tiefengrenze' -and $r.Text -match 'Teilkopie konnte NICHT entfernt werden: .*Claude-persoenlich' -and $r.Text -notmatch 'Teilkopie entfernt')
 
+    # --- Review of PR 1174: JSON that cannot be cleaned, env as list or text, escaped characters ---
+    $skj = Join-Path $work 'skillsj'; $clj = Join-Path $work 'claudej'
+    foreach ($d in (Join-Path $skj 'geheimskill\sub'), (Join-Path $clj 'agents\sub')) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    Set-Content -LiteralPath (Join-Path $skj 'geheimskill\config.json') -Value '{"env":{"API_TOKEN":"zzzRAWzzz"},}'
+    Set-Content -LiteralPath (Join-Path $skj 'geheimskill\sub\c.json') -Value '{"x":1, // comment'
+    Set-Content -LiteralPath (Join-Path $skj 'geheimskill\liste.json') -Value '{"env":["API_TOKEN=zzzLISTzzz"],"b":{"env":"zzzTEXTzzz"}}'
+    Set-Content -LiteralPath (Join-Path $skj 'geheimskill\escape.json') -Value '{"a":"\\u003cb","c":"\u003ctag\u003e","env":{"K":"zzzESCzzz"}}'
+    Set-Content -LiteralPath (Join-Path $skj 'geheimskill\SKILL.md') -Value 'skill'
+    Set-Content -LiteralPath (Join-Path $clj 'agents\sub\kaputt.json') -Value '{"env":{"API_TOKEN":"zzzRAW2zzz"},}'
+    Set-Content -LiteralPath (Join-Path $clj 'agents\gut.md') -Value 'fine'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $clj, '-SkillsOrdner', $skj, '-Ziel', $ziel, '-Datum', '2026-05-09')
+    $dj = Join-Path $ziel '2026-05-09'
+    $allj = (Alle-Text (Join-Path $dj 'Skills-agents')) + (Alle-Text (Join-Path $dj 'Claude-persoenlich'))
+    Check 'JSON that cannot be cleaned (comma at the end, comment) is never copied raw: left out, counted, named' ($r.Code -eq 0 -and $allj -notmatch 'zzzRAW' -and -not (Test-Path (Join-Path $dj 'Skills-agents\geheimskill\config.json')) -and -not (Test-Path (Join-Path $dj 'Claude-persoenlich\agents\sub\kaputt.json')) -and $r.Text -match 'JSON nicht lesbar, ausgelassen: .*config\.json' -and $r.Text -match 'JSON nicht lesbar, ausgelassen: .*kaputt\.json' -and $r.Text -match 'MIT AUSLASSUNGEN: 2 JSON-Dateien nicht lesbar' -and $r.Text -match 'MIT AUSLASSUNGEN: 1 JSON-Dateien nicht lesbar')
+    $okj = @($r.Text -split "`n" | Where-Object { $_ -match '^Sicherung ok: ' })[0]
+    Check 'unreadable JSON: the ok line has the number only, no file name' ($okj -match 'Claude-Einrichtung 1 Dateien \(1 ausgelassen: 0 Namensfilter, 0 Links, 1 Schluessel' -and $okj -notmatch 'kaputt|config')
+    Check 'env as list or text: emptied, no value in the backup, all other files stay' ($allj -notmatch 'zzzLIST|zzzTEXT|zzzESC' -and (Test-Path (Join-Path $dj 'Skills-agents\geheimskill\liste.json')) -and (Test-Path (Join-Path $dj 'Skills-agents\geheimskill\SKILL.md')))
+    $esc = Get-Content -LiteralPath (Join-Path $dj 'Skills-agents\geheimskill\escape.json') -Raw -ErrorAction SilentlyContinue
+    $escOk = $false
+    try { Add-Type -AssemblyName System.Web.Extensions; $o = (New-Object System.Web.Script.Serialization.JavaScriptSerializer).DeserializeObject($esc); $escOk = ($o['a'] -ceq '\u003cb') -and ($o['c'] -ceq '<tag>') } catch { }
+    Check 'escaped characters: the copy is still valid JSON, a backslash before u003c stays, a real escape becomes a character' $escOk
+    # Failure texts: no path of the user folder, also with single quotes or without quotes (English system messages), up to the QC protocol.
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', (Join-Path $work 'koeder-fehlt\claude'), '-SkillsOrdner', $skj, '-Ziel', $ziel, '-Datum', '2026-05-10', '-NurZahlen')
+    Check '-NurZahlen: a missing Claude folder names no path of the user folder (error text of the part)' ($r.Code -eq 1 -and $r.Text -match 'Teil Claude-persoenlich GESCHEITERT: Claude-Ordner fehlt' -and $r.Text -notmatch 'koeder|Users')
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'datensicherung.ps1'), [ref]$null, [ref]$null)
+    foreach ($fn in 'Hide-Pfad', 'Hide-Fehler') { . ([scriptblock]::Create(($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fn }, $true)[0].Extent.Text))) }
+    $NurZahlen = [switch]$true; $ClaudeOrdner = 'C:\Users\someone\.claude'; $SkillsOrdner = 'C:\Users\someone\.agents\skills'
+    $env:USERPROFILE = $env:USERPROFILE
+    $h1 = Hide-Fehler "Cannot access the file 'D:\otherdir\koederskill\x.md' because it is being used by another process."
+    $h2 = Hide-Fehler 'Access to the path D:\otherdir\koederskill\x.md is denied.'
+    $h3 = Hide-Fehler "$env:USERPROFILE\koederdir\y.md could not be read"
+    Check 'Hide-Fehler: paths in single quotes and without quotes are masked, the sentence stays' ($h1 -notmatch 'koeder|otherdir' -and $h1 -match "'<Pfad>'" -and $h2 -notmatch 'koeder|otherdir' -and $h3 -notmatch 'koeder' -and $h1 -match 'because it is being used')
+    $NurZahlen = [switch]$false
+    Check 'Hide-Fehler: without -NurZahlen the text stays as it is' ((Hide-Fehler $h1) -eq $h1 -and (Hide-Fehler 'C:\x\y') -eq 'C:\x\y')
+    # The folder of the skills is itself a link: not followed, said so, nothing from the target in the backup.
+    $skl = Join-Path $work 'skills-link'
+    New-Item -ItemType Junction -Path $skl -Target $aussen | Out-Null
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl, '-SkillsOrdner', $skl, '-Ziel', $ziel, '-Datum', '2026-05-11')
+    Check 'skills folder is itself a link: not followed, 0 skills, nothing from the target in the backup' ($r.Code -eq 0 -and $r.Text -match 'Skills-Ordner ist selbst ein Link' -and -not (Test-Path (Join-Path $ziel '2026-05-11\Skills-agents')))
+    & cmd.exe /c rmdir $skl | Out-Null
+    # A skills path that cannot be looked at (not "does not exist") is a reported failure, not a note.
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl, '-SkillsOrdner', (Join-Path $work 'skills|unlesbar'), '-Ziel', $ziel, '-Datum', '2026-05-13')
+    Check 'skills path that cannot be read (not just missing): the part fails with a failure text, no note of success' ($r.Code -eq 1 -and $r.Text -match 'Teil Skills GESCHEITERT: Skills-Ordner nicht lesbar' -and $r.Text -notmatch 'ohne Skills-Ordner')
+    # No access to the skills folder is a reported failure, not a success.
+    $skn = Join-Path $work 'skills-gesperrt'
+    New-Item -ItemType Directory -Path (Join-Path $skn 'ein-skill') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $skn 'ein-skill\SKILL.md') -Value 'x'
+    & icacls.exe $skn /deny "$($env:USERNAME):(RD)" 2>&1 | Out-Null
+    try { $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl, '-SkillsOrdner', $skn, '-Ziel', $ziel, '-Datum', '2026-05-12') }
+    finally { & icacls.exe $skn /remove:d $env:USERNAME 2>&1 | Out-Null }
+    Check 'skills folder without access: the part fails (exit 1), it is not reported as missing' ($r.Code -eq 1 -and $r.Text -match 'Teil Skills GESCHEITERT' -and $r.Text -notmatch 'ohne Skills-Ordner')
+
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-02', '-OhneGitHub', '-OhnePersoenlich'))
     Check 'switches: no GitHub folder, no personal setup' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $ziel '2026-02-02\GitHub')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Claude-persoenlich')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Repository-lokal')))
 

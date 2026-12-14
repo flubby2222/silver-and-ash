@@ -170,6 +170,11 @@ try {
     finally { $lock.Close() }
     $p2 = New-QcProtokoll '2026-12-15' @($s2) '' 'cmd'
     Check 'backup step: a failed backup names no path from the decoy folders in the protocol either' ($s2.Status -ne 'ok' -and $p2 -match 'GESCHEITERT' -and $p2 -notmatch 'koeder|privat')
+    # A missing Claude folder: the error text of the part names the path; it must not reach the protocol.
+    $extraFehlt = @('-Repo', $swKlon, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', (Join-Path $sw 'koeder-fehlt\claude'), '-SkillsOrdner', $swSk)
+    $s4 = Invoke-QcSchritt -Id 'sicherung' -Name 'Datensicherung' -Datei $ps -Argumente (Get-SicherungArgumente $PSScriptRoot\.. '2026-12-16' $swZiel $extraFehlt) -Zeitgrenze 300 -Kodierung 'konsole' -Auswerten { param($t) Get-SicherungErgebnis $t }
+    $p4 = New-QcProtokoll '2026-12-16' @($s4) '' 'cmd'
+    Check 'backup step: a missing Claude folder names neither the folder nor the user folder in the protocol' ($s4.Status -ne 'ok' -and $p4 -match 'Claude-Ordner fehlt' -and $p4 -notmatch 'koeder|fehlt\\|Users|AppData')
     # Counter-proof of the test itself: without -NurZahlen the same run does name them.
     $argsOhne = @($args1 | Where-Object { $_ -ne '-NurZahlen' })
     $s3 = Invoke-QcSchritt -Id 'sicherung' -Name 'Datensicherung' -Datei $ps -Argumente $argsOhne -Zeitgrenze 300 -Kodierung 'konsole' -Auswerten { param($t) Get-SicherungErgebnis $t }

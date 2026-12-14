@@ -105,6 +105,15 @@ function Hide-Pfad([string]$text) {
     $text = [regex]::Replace($text, '"[^"]*[\\/][^"]*"', '"<Pfad>"')
     return $text
 }
+# For failure messages: also paths in single quotes (English system messages) and paths without quotes; the rest of the line goes with them.
+function Hide-Fehler([string]$text) {
+    if (-not $NurZahlen) { return $text }
+    $text = Hide-Pfad $text
+    $text = [regex]::Replace($text, "'[^']*[\\/][^']*'", "'<Pfad>'")
+    $text = [regex]::Replace($text, '[A-Za-z]:[\\/][^"''<>|*?\r\n]*', '<Pfad>')
+    $text = [regex]::Replace($text, '<Benutzerordner>[\\/][^"''<>|*?\r\n]*', '<Benutzerordner>')
+    return $text
+}
 function First-Line([string]$text) { $z = @(($text -split "`r?`n") | Where-Object { $_.Trim() -ne '' })[0]; if ($z) { $z.Trim() } else { '' } }
 
 # Names that are never copied (case-insensitive). Over-matching is fine: skipped entries are counted.
@@ -131,6 +140,7 @@ function Test-Schluessel([string]$pfad) {
 $script:links = New-Object System.Collections.Generic.List[string]
 $script:namen = New-Object System.Collections.Generic.List[string]   # entries dropped by the name filter (paths only, never contents)
 $script:bereinigt = New-Object System.Collections.Generic.List[string]   # files in which env values were replaced
+$script:unlesbar = New-Object System.Collections.Generic.List[string]   # *.json that could not be cleaned and were left out
 function Copy-Gefiltert([string]$von, [string]$nach, [string]$rel, [int]$tiefe = 0) {
     $res = @{ Kopiert = 0; Uebersprungen = 0 }
     if ($tiefe -gt 12) { $wo = ''; if (-not $NurZahlen) { $wo = " bei $rel" }; throw "Tiefengrenze erreicht$wo" }
@@ -143,11 +153,13 @@ function Copy-Gefiltert([string]$von, [string]$nach, [string]$rel, [int]$tiefe =
             $x = Copy-Gefiltert $k.FullName (Join-Path $nach $k.Name) $r ($tiefe + 1)
             $res.Kopiert += $x.Kopiert; $res.Uebersprungen += $x.Uebersprungen
         } else {
-            # *.json: env values are replaced as in settings.json; what is not JSON is copied as it is (the pattern check of the copy sees it).
-            $c = $null
-            if ($k.Name -match '\.json$') { $c = Convert-Settings ([IO.File]::ReadAllText($k.FullName)) }
-            if ($c) { Write-Utf8 (Join-Path $nach $k.Name) $c.Text; if ($c.N -gt 0) { $script:bereinigt.Add($r) } }
-            else { Copy-Item -LiteralPath $k.FullName -Destination (Join-Path $nach $k.Name) }
+            # *.json: env values are replaced as in settings.json.
+            if ($k.Name -match '\.json$') {
+                # A *.json that cannot be cleaned (not strict JSON, e.g. a comma at the end) is never copied as it is: its env values could come along.
+                $c = Convert-Settings ([IO.File]::ReadAllText($k.FullName))
+                if (-not $c) { $script:unlesbar.Add($r); $res.Uebersprungen++; continue }
+                Write-Utf8 (Join-Path $nach $k.Name) $c.Text; if ($c.N -gt 0) { $script:bereinigt.Add($r) }
+            } else { Copy-Item -LiteralPath $k.FullName -Destination (Join-Path $nach $k.Name) }
             $res.Kopiert++
         }
     }
@@ -161,6 +173,9 @@ function Clear-Env($knoten) {
         foreach ($k in @($knoten.Keys)) {
             if ($k -ieq 'env' -and $knoten[$k] -is [System.Collections.IDictionary]) {
                 foreach ($e in @($knoten[$k].Keys)) { if ($knoten[$k][$e] -cne '<entfernt>') { $knoten[$k][$e] = '<entfernt>'; $n++ } }
+            } elseif ($k -ieq 'env' -and $null -ne $knoten[$k]) {
+                $knoten.Remove($k) | Out-Null; $knoten.Add($k, (New-Object System.Collections.Hashtable))   # a list or text as env: emptied, nothing of it stays
+                $n++
             } else { $n += (Clear-Env $knoten[$k]) }
         }
     } elseif ($knoten -is [object[]]) { foreach ($i in $knoten) { $n += (Clear-Env $i) } }
@@ -176,7 +191,10 @@ function Convert-Settings([string]$text) {
         $ser.MaxJsonLength = [int]::MaxValue; $ser.RecursionLimit = 200
         $neu = $ser.Serialize($obj)
     } catch { return $null }
-    return @{ Text = $neu.Replace('\u003c', '<').Replace('\u003e', '>'); N = $n }   # keep the marker readable
+    # keep the marker readable; only an escape that is not itself escaped (even number of backslashes before it) becomes a character
+    $neu = [regex]::Replace($neu, '(?<!\\)((?:\\\\)*)\\u003[cC]', '$1<')
+    $neu = [regex]::Replace($neu, '(?<!\\)((?:\\\\)*)\\u003[eE]', '$1>')
+    return @{ Text = $neu; N = $n }
 }
 function Save-Settings([string]$quelle, [string]$ziel) {
     $c = Convert-Settings ([IO.File]::ReadAllText($quelle))
@@ -291,9 +309,9 @@ function Save-Werkzeuge([string]$datei) {
 
 # A part that fails halfway must not leave files that were never checked for keys: the whole copy of this part is removed.
 function Remove-Teilkopie([string]$dir, [string]$meldung) {
-    $m = Hide-Pfad $meldung
+    $m = Hide-Fehler $meldung
     try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop; return $m + ' (Teilkopie entfernt, nichts ungeprueftes im Ziel)' }
-    catch { return $m + ' (Teilkopie konnte NICHT entfernt werden: ' + $dir + ')' }
+    catch { return $m + ' (Teilkopie konnte NICHT entfernt werden: ' + (Hide-Fehler $dir) + ')' }
 }
 # Check of a copy: names, then key-like patterns in the text of every file (a hit removes the file), then the file count.
 # $st: Kopiert (int, counted by the copy) and Raus (list of the names of removed files); both are updated.
@@ -310,18 +328,20 @@ function Test-Kopie([string]$dir, [string[]]$benannt, $st) {
 # The count text of a part (numbers only) and, for the window, the names. $skip = links + name filter.
 function Format-Auslassungen([string]$teil, [int]$skip, $st) {
     $ausg = $skip + $st.Raus.Count
-    $t = "($ausg ausgelassen: $($script:namen.Count) Namensfilter, $($script:links.Count) Links, $($st.Raus.Count) Schluessel-Muster oder nicht lesbar)"
+    $t = "($ausg ausgelassen: $($script:namen.Count) Namensfilter, $($script:links.Count) Links, $($st.Raus.Count + $script:unlesbar.Count) Schluessel-Muster oder nicht lesbar)"
     if ($script:bereinigt.Count -gt 0) { $t += ", env-Werte entfernt in $($script:bereinigt.Count) Dateien" }
     if ($st.Raus.Count -gt 0) { $t += ", MIT AUSLASSUNGEN: $($st.Raus.Count) Dateien mit Schluessel-Muster" }
+    if ($script:unlesbar.Count -gt 0) { $t += ", MIT AUSLASSUNGEN: $($script:unlesbar.Count) JSON-Dateien nicht lesbar" }
     $d = @()
     if ($script:bereinigt.Count -gt 0) { $d += "env-Werte entfernt in $($script:bereinigt -join ' ')" }
     if ($script:links.Count -gt 0) { $d += "Links nicht gefolgt: $($script:links -join ' ')" }
     if ($script:namen.Count -gt 0) { $d += "vom Namensfilter ausgelassen: $((@($script:namen | Select-Object -First 20) -join ' ')) $(if ($script:namen.Count -gt 20) { '(und ' + ($script:namen.Count - 20) + ' weitere)' })".TrimEnd() }
     if ($st.Raus.Count -gt 0) { $d += "MIT AUSLASSUNGEN (Schluessel-Muster): $($st.Raus -join ' ')" }
+    if ($script:unlesbar.Count -gt 0) { $d += "JSON nicht lesbar, ausgelassen: $($script:unlesbar -join ' ')" }
     if ($d.Count -gt 0) { Add-Fenster "$teil im Einzelnen (nur Namen, nie Inhalte): $($d -join ', ')" }
     return $t
 }
-function Reset-Auslassungen { $script:links.Clear(); $script:namen.Clear(); $script:bereinigt.Clear() }
+function Reset-Auslassungen { $script:links.Clear(); $script:namen.Clear(); $script:bereinigt.Clear(); $script:unlesbar.Clear() }
 
 # Personal Claude setup: only the named parts, never conversations or credentials; the copy is checked afterwards.
 # Returns the text for the ok line (numbers only); the names of what was left out go to the window.
@@ -351,8 +371,11 @@ function Save-Persoenlich([string]$dir) {
 }
 # The folder the skill links of the Claude folder point to: copied as its own part with the same filters, links inside are not followed.
 function Save-Skills([string]$dir) {
-    $it = Get-Item -LiteralPath $SkillsOrdner -Force -ErrorAction SilentlyContinue
-    if (-not $it -or -not $it.PSIsContainer) { return 'ohne Skills-Ordner (nicht vorhanden)' }
+    $it = $null
+    try { $it = Get-Item -LiteralPath $SkillsOrdner -Force -ErrorAction Stop }
+    catch [System.Management.Automation.ItemNotFoundException] { return 'ohne Skills-Ordner (nicht vorhanden)' }
+    catch { throw 'Skills-Ordner nicht lesbar (kein Zugriff)' }
+    if (-not $it.PSIsContainer) { return 'ohne Skills-Ordner (nicht vorhanden)' }
     if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { return 'Skills-Ordner ist selbst ein Link (nicht gefolgt, 0 Skills gesichert)' }
     New-Item -ItemType Directory -Path $dir | Out-Null
     Reset-Auslassungen
@@ -407,7 +430,7 @@ try {
     $zusatz = New-Object System.Collections.Generic.List[string]
     function Run-Teil([string]$name, [scriptblock]$block) {
         try { $t = & $block | Select-Object -Last 1; if ($t) { $zusatz.Add([string]$t) } }
-        catch { $fehler.Add($name); "Teil $name GESCHEITERT: $(Hide-Pfad $_.Exception.Message)" }
+        catch { $fehler.Add($name); "Teil $name GESCHEITERT: $(Hide-Fehler $_.Exception.Message)" }
     }
 
     if (-not $OhneGitHub) { Run-Teil 'GitHub' { Save-GitHub (Join-Path $ordner 'GitHub') } }
@@ -423,12 +446,12 @@ try {
     $teile = if ($zusatz.Count -gt 0) { ', ' + ($zusatz -join ', ') } else { '' }
     Write-Fenster
     if ($fehler.Count -gt 0) {
-        "Sicherung GESCHEITERT: Teil $($fehler -join ', ') ($(Hide-Pfad $ordner)); geschrieben: Bundle $mb MB, $vaultText$teile"
+        "Sicherung GESCHEITERT: Teil $($fehler -join ', ') ($(Hide-Fehler $ordner)); geschrieben: Bundle $mb MB, $vaultText$teile"
         exit 1
     }
     "Sicherung ok: $(Hide-Pfad $ordner), Bundle $mb MB mit $refs Refs, $vaultText, $staende Staende im Ziel, $frei GB frei$teile"
     exit 0
 } catch {
-    "Sicherung GESCHEITERT: $(Hide-Pfad $_.Exception.Message)"
+    "Sicherung GESCHEITERT: $(Hide-Fehler $_.Exception.Message)"
     exit 1
 }
