@@ -1,0 +1,43 @@
+# Gorm
+
+Gorm, der Gekettete, ist der Boss von Ebene 0 ([ADR 0007](../entscheidungen/0007-boss-gorm-luft-dash.md)). Die Seite beschreibt seinen Kampf, wie er heute im Code abläuft. Werte stehen mit Schlüssel unter `balance:gorm` in [assets/balance.json](../../assets/balance.json), ohne Zahl.
+
+Gelesen wurde [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs) ganz bis auf Konstruktor und Eigenschaften (`Act`, `TakeDamage`, `Walk`, `ChooseAttack`, `Release`, `RunShockwave`, `SweepChain`, `FlyHook`, `LoosenStones`, `DropStones`). Stand der Prüfung 2026-12-14.
+
+## Verhalten im Überblick (ist so)
+
+Gorm weiß immer, wo die Spieler sind; er hat keine Sichtweite und zielt auf den nächsten lebenden Spieler (`EnemySteering.NearestLiving`). Zustände: `Walking`, `WindingUp`, `Slamming`, `Throwing`, `Swinging`, `Stuck`, `Recovering`, `Roaring`.
+
+- **Gehen:** auf das Ziel zu mit `balance:gorm.speed`, bis `balance:gorm.stopDistance`. Betäubung hält ihn nur kurz auf (siehe [Trefferzustände](trefferzustaende.md): `balance:statusEffects.stun.gormStaggerSeconds`, danach Immunität `.gormImmuneSeconds`); sie wirkt nur während des Gehens, ein Ausholen, ein Angriff und eine Pause laufen weiter. Grabeskälte macht ihn langsamer.
+- **Auswahl des Angriffs** (`ChooseAttack`): Im Nahbereich (`balance:gorm.nearRange`) Hammer oder Kettenschwung, zufällig, nie derselbe wie zuletzt. Im Fernbereich (`balance:gorm.farRange`) der Haken, wenn er nicht der letzte war und freie Linie zum Ziel besteht. Wer lange verfolgt wird, ohne dass ein Angriff kam, bekommt trotzdem einen Haken (`balance:gorm.chaseThrowTime`, Warnung `chaseWarnTime`; `ChaseThrow`).
+- **Pause:** Nach jedem Angriff `balance:gorm.pauseTime`.
+
+### Hammer
+
+Ausholen `balance:gorm.hammerWindUp`, dann läuft eine Druckwelle vom Einschlagpunkt nach außen (`shockwaveSpeed`, bis `shockwaveRadius`). Jeder lebende Spieler, den sie erreicht, wird einmal getroffen (`balance:gorm.hammerDamage`), es sei denn, er ist höher als `balance:gorm.shockwaveHeight` über dem Boden (Sprung) oder hinter einer stehenden Säule. Trifft sie niemanden, steckt die Keule fest (`Stuck`, `balance:gorm.stuckTime`): Alle Treffer auf ihn zählen dann mit `balance:gorm.stuckDamageMultiplier`. Hat sie jemanden getroffen, folgt die normale Pause. Die Welle beschädigt Säulen ([Level und Räume](level.md)).
+
+### Kettenschwung
+
+Ausholen `balance:gorm.swingWindUp`, dann streicht die Kette in `balance:gorm.swingTime` einmal von seiner linken über die Vorderseite zur rechten Seite (Bogen `balance:gorm.swingArc`; hinter ihm bist du sicher). Getroffen wird einmal je Schwung (`balance:gorm.swingDamage`), wer innerhalb `swingReach` steht und dessen Körper zwischen `swingLow` und `swingHigh` über Gorms Füßen liegt: Wer hoch genug springt oder sich niedrig genug duckt (siehe [Spieler](spieler.md): Ausweichen), entgeht ihr, soweit die Werte es hergeben (ungeprüft an konkreten Zahlen). Stehende Säulen decken.
+
+### Haken (Wurf)
+
+Ausholen `balance:gorm.throwWindUp`; in den letzten Momenten davor rastet das Ziel ein (`hookLockTime`): Gorm zielt dorthin, wo der Spieler bei Ankunft des Hakens sein wird, wenn er so weiterläuft (`hookLead`, höchstens `hookLeadMax` voraus), und steht dann starr. Der Haken fliegt geradeaus mit `balance:gorm.hookSpeed`; er trifft den ersten Spieler, den er berührt (`balance:gorm.throwDamage`), und zieht ihn in `pullTime` bis `pullDistance` vor Gorm. Trifft er eine Wand oder Säule oder hat er seine Reichweite (Fernbereich plus drei Meter) erreicht, bleibt er liegen. Wirkung auf den gezogenen Spieler: [Spieler](spieler.md).
+
+### Phase 2
+
+Fällt seine Gesundheit auf `balance:gorm.phase2Health` (Anteil der maximalen), unterbricht er alles, was er tut, und brüllt (`balance:gorm.roarTime`), einmal. Danach laufen Gehen, Warnungen, Pausen und der Kettenschwung schneller (`balance:gorm.phase2SpeedUp`), und jeder Hammerschlag lockert Steine (`balance:gorm.stoneCount`) im Umkreis `stoneSpread` um das Ziel, nur auf freiem Boden seines Raums, nicht in Säulen oder Torsteinen. Jeder Stein zeigt einen Schatten (`stoneWarning`), dann trifft er jeden Spieler im Radius `stoneRadius` mit `balance:gorm.stoneDamage`.
+
+### Trefferzonen und Schaden an Gorm
+
+Kopftreffer mit Fernkampfwaffen zählen mit `balance:gorm.headMultiplier` (siehe [Waffen](waffen.md)). Rückstoß gibt es nicht ([Trefferzustände](trefferzustaende.md)). Sein Leben: `balance:gorm.maxHealth`.
+
+## Beute (ist so)
+
+Stirbt Gorm, lässt er einmal fallen (`DropGormsLoot` in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs)): Silber zwischen `balance:gorm.silverMin` und `.silverMax`, ein Blutfläschchen und ein Ausrüstungsstück aus dem Beute-Vorrat der Güte Royal oder, mit der Chance `balance:gorm.equipmentVampiricChance`, Vampiric (ohne die Aufwertung, die normale Ziehungen haben). Ob es eine Waffe oder ein Gegenstand ist: eine Waffe, wenn in diesem Lauf noch keine gefallen ist, sonst ein Gegenstand; ein Mindestplan des Levels (`balance:loot.guaranteedWeapons`, `.guaranteedItems`) kann schon beim ersten Stück Waffe oder Gegenstand festlegen und ein zweites Stück bringen. Gibt der Vorrat nichts her, fällt stattdessen `balance:gorm.extraSilver` Silber. Wohin die Stücke fallen, bestimmt [BossLootPlacement.cs](../../src/SilverAndAsh.Core/Gameplay/BossLootPlacement.cs) (Abstand des Fläschchens `balance:gorm.vialDistance`; die Platzierung im Einzelnen: ungeprüft). Die Treppe (`balance:gorm.stairsRiseTime`, [Stairs.cs](../../src/SilverAndAsh.Core/Gameplay/Stairs.cs)) und [GormCorpse.cs](../../src/SilverAndAsh.Core/Gameplay/GormCorpse.cs) wurden nicht gelesen: ungeprüft. Allgemeines zur Beute: [Beute und Boni](beute.md).
+
+## Ungeprüft
+
+- Konstruktor, Körperformen und Trefferzonen von Gorm.
+- Bossraum-Tür und -Einzug (`balance:doors.bossOpenTime` u. a.).
+- Wirkung der Schlagfolge im Verhältnis zu Ausweichen und Ducken in Zahlen.

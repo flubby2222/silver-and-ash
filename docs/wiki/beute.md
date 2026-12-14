@@ -1,0 +1,64 @@
+# Beute und Boni
+
+Was Gegner und Truhen hergeben und wie Erfahrung, Boni und Gegenstände wirken. Werte stehen mit Schlüssel in [assets/balance.json](../../assets/balance.json), ohne Zahl. Hintergründe: [ADR 0004](../entscheidungen/0004-fortschritt-stufen-beute-skills.md), [ADR 0006](../entscheidungen/0006-kisten-beute-rarity.md), [ADR 0008](../entscheidungen/0008-ausruestung-haendler-waffenkammer.md).
+
+Gelesen wurden in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs) `DropFromTheDead`, `MaybeDrop`, `MaybeDropSilver`, `MaybeDropKey`, `MaybeDropKeyIn`, `MovePickups`, `Use`, `OpenChest`, `DropEquipment`, `DropGormsLoot`, in [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs) `AddExperience`, `GainSkillPointAt`, [Chest.cs](../../src/SilverAndAsh.Core/Gameplay/Chest.cs), [Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), [Boon.cs](../../src/SilverAndAsh.Core/Gameplay/Boon.cs) und die Abschnitte der Beute in balance.json. Stand der Prüfung 2026-12-14.
+
+## Was Gegner fallen lassen (ist so)
+
+Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
+
+| Gegner | Verbrauchsgegenstand | Silber | Schlüssel |
+| --- | --- | --- | --- |
+| Ghul | `balance:drops.ghoulChance` | `balance:silver.ghoulChance`, Menge `balance:silver.ghoulMin` bis `.ghoulMax` | Ghul `balance:keys.enemyChance`; Ghul-Variante `balance:variants.ghoul.keyChance` |
+| Fledermaus | `balance:drops.batChance` | `balance:silver.batChance`, `balance:silver.batMin` bis `.batMax` | `balance:keys.enemyChance` |
+| Gruftwächter | `balance:drops.cryptWardenChance` | nie | nie |
+
+- Verbrauchsgegenstand: Fläschchen oder geweihte Munition; der Anteil geweihter Munition an allen Drops ist `balance:drops.consecratedAmmoShare`, der Rest Blutfläschchen (`MaybeDrop`).
+- Blutfläschchen: wird nur aufgenommen, wenn der Spieler nicht volles Leben hat (`CanUse`); heilt `balance:bloodVial.heal` (nicht über das Maximum; Iron Flask erhöht es, `balance:items.ironFlaskHeal`).
+- Geweihte Munition: beschleunigt Fernkampfwaffen, siehe [Waffen](waffen.md): `balance:consecratedAmmo.fireRateMultiplier`, `balance:consecratedAmmo.duration`.
+- Silber im geräumten Raum fliegt zum nächsten lebenden Spieler (`balance:silver.flySpeed`, nach `balance:silver.collectDelay`; Kommentar in balance.json, der Flug selbst `FlySilver`: ungeprüft). Wofür Silber ausgegeben wird, ist im Code, soweit gelesen, noch nicht umgesetzt (Kommentar: "spent at the merchant from v0.11"; ungeprüft).
+- Schlüssel: jeder passt in jedes Schloss und wird verbraucht (Kommentar in balance.json; `Chest.OfferFor`, Spieler `UseKey`). Ein geräumter Kampfraum lässt mit `balance:keys.roomChance` einen Schlüssel in der Mitte liegen; zusätzlich gibt es garantierte Schlüssel je Raum (`MaybeDropKeyIn`, `_guaranteedKeys`; wie viele und wo: ungeprüft).
+
+## Erfahrung, Stufen, Boni (ist so)
+
+- Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.cryptWarden`), vervielfacht mit `1 + Anzahl * balance:boons.experience` (Anzahl = gewählte Erfahrungs-Boni, nicht verzinst) ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
+- Stufenaufstieg: Der Überschuss bleibt erhalten; mehrere Stufen auf einmal sind möglich. Die Kosten je Stufe stehen in `balance:experience.levelCosts` (je Eintrag gilt ab seiner Stufe, bis der nächste beginnt).
+- Jeder Aufstieg legt ein Angebot von `balance:boons.offered` verschiedenen Boni an; im Spiel öffnet man es mit X (siehe [Bedienung](bedienung.md)); die Welt läuft währenddessen weiter ([GameWorld.Tick](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Kommentar vor `ChooseBoon`).
+- Die vier Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl) und Erfahrung (`balance:boons.experience`). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
+- Fertigkeitspunkte: ein Punkt je `balance:skills.levelsPerPoint` Stufen (`GainSkillPointAt`). Wofür man sie ausgibt: ungeprüft.
+
+## Truhen (ist so)
+
+- Kampfräume bekommen mit `balance:chests.combatRoomChance` eine Truhe; sie steigt aus dem Boden, wenn der Raum geräumt ist (`Chest.StartRising`, `RaiseChestsIn`). Schatzräume und geheime Räume haben eigene Truhen (`balance:chests.treasureChestsMin`, `.treasureChestsMax`; wie sie gebaut werden, steht unter [Level und Räume](level.md): ungeprüft).
+- Vier Güten: Beggar (Worn), Guard (Forged), King (Royal), Vampire (Vampiric); je Güte stehen Anteile je Raumart, Schlosschance (`lockedChance`), Silber (`silverMin`/`silverMax`), Chance auf ein Blutfläschchen und Chance auf ein Ausrüstungsstück im Abschnitt `balance:chests.<güte>` (`beggar`, `guard`, `king`, `vampire`). Höchstens `balance:chests.goodChestsMax` Truhen der oberen drei Güten je Level.
+- Öffnen mit F ([Bedienung](bedienung.md)); eine verschlossene Truhe verbraucht einen Schlüssel (`GameWorld`, Interaktion `Chest`). Der Inhalt springt zum Öffner: Silber immer, ein Fläschchen und ein Ausrüstungsstück, wenn der Plan es vorsieht (`OpenChest`). Gibt der Beute-Vorrat kein Stück der Güte her, kommt noch einmal das Silber der Truhe (`DropEquipment`).
+
+## Ausrüstung und Beute-Vorrat (ist so, soweit gelesen)
+
+Jede Waffe und jeder Gegenstand liegt genau einmal im Vorrat eines Laufs; eine Ziehung nimmt das Stück heraus ([balance.json](../../assets/balance.json), Kommentar bei `balance:loot`; Code: `LootPool.Draw`, nicht selbst gelesen). Eine Ziehung liefert mindestens die verlangte Güte; mit `balance:loot.higherTierChance` eine höhere; `balance:loot.itemShare` der Ziehungen sind Gegenstände. Ein Level hat `balance:loot.piecesPerLevelMin` bis `.piecesPerLevelMax` Stücke in Truhen und bei Gorm zusammen, mindestens `balance:loot.guaranteedWeapons` Waffen und `balance:loot.guaranteedItems` Gegenstände aus Truhen außerhalb geheimer Räume. Das ist Beschreibung aus balance.json und aus `OpenChest`, `DropGormsLoot`; der Plan selbst ([LootPlan.cs](../../src/SilverAndAsh.Core/Gameplay/LootPlan.cs)) wurde nicht gelesen.
+
+Wird eine Waffe gefunden, würfelt sie zugleich, ob sie einen Effekt trägt ([Statuseffekte](statuseffekte.md)).
+
+### Gegenstände
+
+Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wirkungstexte im Code; Zahlen stehen in `balance:items`):
+
+| Gegenstand | Güte | Wirkung (Quelle: Text in Items.cs und balance.json) |
+| --- | --- | --- |
+| Hunter's Boots | Worn | schneller laufen, `balance:items.huntersBootsSpeed` |
+| Iron Flask | Worn | Blutfläschchen heilen mehr, `balance:items.ironFlaskHeal` |
+| Silver Rosary | Forged | ein Kill des Trägers heilt (`Player.HealByKill`), `balance:items.silverRosaryHeal` |
+| Quickdraw Holster | Forged | Nachladen kürzer, `balance:items.quickdrawHolsterReload` |
+| Blade Parry | Royal | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
+| Hunter's Eye | Royal | Kopftreffer mehr Schaden, `balance:items.huntersEyeHeadshot` |
+| Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
+| Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
+
+Die Texte in `Items.Info` nennen feste Zahlen (10 %, 50 %, 3, 30 %, 50 %, 5 %, 30); die Werte selbst stehen in balance.json. Ändert man dort eine Zahl, bleibt der Text im Code ungeändert. Das ist eine Abweichung zwischen Anzeigetext und Wert, die nur bei geändertem Balancing sichtbar wird Die Ausrüstungskarte zeigt diese Texte (`EquipmentCardText.Effect`, nach dem Review gelesen); die Boni rechnen ihre Texte dagegen aus den Werten (`BoonTexts.Effect`)..
+
+## Ungeprüft
+
+- `LootPool`, `LootPlan`, `Inventory`, `Receive` (wohin eine gefundene Waffe kommt, wenn die Plätze voll sind: Kommentar sagt "free ranged place, otherwise the bag").
+- Fertigkeiten und was Silber kauft.
+- Der Flug des Silbers und der Magnet ([SilverMagnet.cs](../../src/SilverAndAsh.Core/Gameplay/SilverMagnet.cs)).
