@@ -2,6 +2,16 @@
 
 Alles am 2026-12-01 per Synthese-Skript erzeugt (Python-Standardbibliothek und `ffmpeg`), nichts heruntergeladen, keine Aufnahmen. Probestücke außerhalb des Spiels; nichts unter `assets/` oder `src/` geändert.
 
+## Runde 50 (in `runde50/`, Kampfmusik normaler Kampf, Probe vom 2026-12-14)
+
+Alles per Synthese-Skript, nichts heruntergeladen; Basis `assets/audio/musik-katakomben.ogg` unveraendert. Nichts unter `assets/` oder `src/` geaendert.
+
+| Datei | Skript | Datum |
+|---|---|---|
+| `runde50/kampf-r50-a.ogg`, `kampf-r50-b.ogg` (Loop, 64 s), `drums-r50-a.ogg`, `drums-r50-b.ogg`, je `.png` | `bauen_r50.py --tmp <tmp> --aus <aus> --var a,b` (baut ueber `runde49/bauen_r49.py`; Ausgabe heisst dort `-r49-`, wird in `-r50-` kopiert), Klang in `klang_r50.py` | 2026-12-14 |
+| `runde50/pruefen50-a.log`, `pruefen50-b.log`, `info50-*.json` | `pruefen_r50.py <tmp> <aus> --nur a|b` | 2026-12-14 |
+| `runde50/proxy_shaker_r50.py`, `.log`, `diag_knistern_r50.py` | Vorab-Probe und Ursachenanalyse des Knisterns | 2026-12-14 |
+
 ## Runde 6 (aktuell): Hub-Stück aus r5-a, ausgebaut, zwei Tempi, härterer Tonwechsel im Motiv
 
 | Datei | Skript | Datum |

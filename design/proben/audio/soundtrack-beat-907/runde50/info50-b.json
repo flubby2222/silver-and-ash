@@ -1,0 +1,25 @@
+{
+ "variante": "b",
+ "name": "Treibend plus Bass",
+ "laenge_s": 64.0,
+ "basis_lufs_roh": -22.459,
+ "stem_lufs_roh": -17.259,
+ "stem_ziel_lufs": -27.459,
+ "rel_db": -5.0,
+ "stem_gewinn_db": -10.2,
+ "roh_lufs": -18.0,
+ "spitze_roh_dbfs": -6.0,
+ "verstaerkung_db": -1.7372,
+ "stem_lufs_ausgabe": -29.196,
+ "basis_lufs_ausgabe": -24.196,
+ "vorverstaerkung": {
+  "pk_roh": 1.5983,
+  "vor": 0.3122
+ },
+ "drums_allein": {
+  "roh_lufs": -17.3,
+  "spitze_roh_dbfs": -5.6,
+  "verstaerkung_db": -5.7
+ },
+ "ereignisse": 760
+}

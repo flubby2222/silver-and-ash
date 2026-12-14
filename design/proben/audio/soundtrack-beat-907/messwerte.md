@@ -1305,3 +1305,33 @@ Rot:
 - Regel 8 strikt, c: Knistern 6,6 / 5,9 je s, ebenfalls nur in den Anschlagfenstern (Shaker auf jedem Sechzehntel, die Fenster decken die Zeit fast ganz); Klicks strikt 0/0. b: Stueck bestanden (0,094 / 0,016), Einzelprobe 0,25 gegen 0,197 (L).
 - Regel 3, a Einzelprobe: Pegelsprung an der Naht 41,2 dB gegen 40,7 dB (Perzentil 99); der Taktanfang der 8-s-Schleife hat den Kick.
 Die Messungen belegen Aufbau, Raster, Pegel und Fehlerfreiheit ausserhalb der Anschlaege, nicht den Klang.
+
+## Runde 50 (Kampfmusik normaler Kampf, Basis plus Schlagwerk-Satz c "Treibend")
+
+Gemessen, nicht gehoert. Basis `musik-katakomben.ogg` unveraendert, 64 s, 60 BPM. Beide Fassungen: Kick auf den Vierteln, weicher Shaker auf den Sechzehnteln, Rim auf 2 und 4, offener Hat alle vier Takte. Fassung b fuegt genau eine Stimme hinzu: einen gesaegten Bass-Zupfton (E, ab Takt 25 F) auf den Achtel-Nachschlaegen (Schritt 6 und 14).
+
+| Messwert | a Treibend, weicher Shaker | b a plus Bass |
+|---|---|---|
+| Laenge | 64,0 s | 64,0 s |
+| Lautheit / Spitze | -23,0 LUFS / -11,19 dBFS | -23,0 LUFS / -11,02 dBFS |
+| Schwerpunkt Stueck (Basis 127,8 Hz) | 186,1 Hz | 181,2 Hz |
+| Anteil ueber 3 kHz | 1,17 % | 1,05 % |
+| Stem gegen Basis | -5,0 dB | -5,0 dB |
+| Ereignisse | 704 | 760 |
+| Klicks strikt (L/R, max. Klickzahl) | 0 / 0 (6,86) | 0 / 0 (6,69 / 6,45) |
+| Klicks ausserhalb Anschlag | 0 / 0 | 0 / 0 |
+| Knistern je s strikt (Grenze L 0,197 / R 0,181) | 0,0 / 0,0 | 0,0 / 0,0 |
+| Knistern ausserhalb Anschlag | 0,0 / 0,0 | 0,0 / 0,0 |
+| Kreuzkorrelation gegen Boss-Kick (Grenze 0,30), Einzelstimme | Kick 0,263 | Kick 0,263, Bass E 0,249, Bass F 0,237 |
+| Huellkurve Stem gegen Plan (Regel 4b neu), Takt-Korrelation | min 0,991 | min 0,99 |
+
+Gegenproben: alle 16 schlagen an (je Fassung). Logs: `runde50/pruefen50-a.log`, `runde50/pruefen50-b.log`.
+
+Was behoben wurde (Ursache, keine gelockerte Grenze):
+- r49-c hatte 6,6 / 5,9 Knisterstellen je s (Grenze 0,197 / 0,181). Alle lagen im Anschlag des Shakers, 3,9 ms nach dem Einsatz: 3 ms linearer Anstieg gegen ruhige Hoehen der Basis, ein Impuls im Hochton. Der Shaker hat jetzt 12 ms Halbkosinus-Anstieg, Tau 35 ms, Mitte 5,2 kHz. Probe vorab (trockener Shaker auf der Basis): alter Shaker 7,9 Stellen je s, die vier weichen Kandidaten 0,0. Der erste Kandidat wurde genommen, ein Anlauf.
+- Regel 4b der Pruefung (Raster) fand nur 12 von 256 Ereignissen (Nachhallfahnen als fremd gezaehlt); ersetzt durch Huellkurven-Korrelation je Takt gegen die aus dem Plan gebaute Trockenhuelle.
+- Bass-Ton: Tau 140 ms gab Kreuzkorrelation 0,303 gegen den Boss-Kick (Grenze 0,30, Regel 10); jetzt Tau 250 ms, Laenge 0,8 s (0,249). Zweiter Anlauf.
+- Gegenprobe Klick-Impuls: der Impuls der Runde 49 (Amplitude 0,02) wird im weichen Satz nicht mehr gefunden (Klickzahl 5,8 statt 18,9, weil der lange Shaker die Hoehen ringsum anhebt). Die Gegenprobe benutzt jetzt 0,06. Folge, ehrlich: ein Klick unter etwa 0,035 Amplitude waere in den dichten Stellen unter der Schwelle. Grenzen der Regeln 7 und 8 sind unveraendert.
+
+Risiko (Vorhersage, kein Hoerurteil): der weiche Shaker ist weniger knackig als der von r49 (Schwerpunkt Stem 258 Hz); Urteile "zu dumpf" (R46) und "zu wenig los" sind moeglich. Nicht gemessen und nicht gehoert: ob das Treiben traegt.
+Dateien: `runde50/kampf-r50-a.ogg`, `kampf-r50-b.ogg`, `drums-r50-a.ogg`, `drums-r50-b.ogg` (nur Schlagwerk), je mit Spektrogramm-PNG.

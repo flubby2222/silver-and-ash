@@ -1,0 +1,25 @@
+{
+ "variante": "a",
+ "name": "Treibend, weicher Shaker",
+ "laenge_s": 64.0,
+ "basis_lufs_roh": -22.459,
+ "stem_lufs_roh": -18.259,
+ "stem_ziel_lufs": -27.459,
+ "rel_db": -5.0,
+ "stem_gewinn_db": -9.2,
+ "roh_lufs": -17.8,
+ "spitze_roh_dbfs": -6.0,
+ "verstaerkung_db": -1.7455,
+ "stem_lufs_ausgabe": -29.204,
+ "basis_lufs_ausgabe": -24.204,
+ "vorverstaerkung": {
+  "pk_roh": 1.5827,
+  "vor": 0.3153
+ },
+ "drums_allein": {
+  "roh_lufs": -18.2,
+  "spitze_roh_dbfs": -6.3,
+  "verstaerkung_db": -4.8
+ },
+ "ereignisse": 704
+}

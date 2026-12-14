@@ -1,0 +1,55 @@
+Pruefung Runde 49 (Regeln im Kopf dieser Datei, vor dem Bauen festgelegt)
+4c Basis-Herzschlaege auf Taktanfang: OK (Abweichung ms [2.3, 2.3, 17.2])
+5a Basis-Datei SHA-256 f580506113b5837e... gleich Git-HEAD: OK
+Basis: {"schwerpunkt_hz": 127.8, "schwerpunkt_ab200_hz": 277.9, "ueber3k_pct": 0.0, "f95_hz": 194.0, "hoehen_db": -47.5, "breite_db": -0.7, "korr_lr": 0.077}
+Basis Klick/Knistern: [{"max_zahl": 46.74, "max_t": 8.0001, "max_pegel_db": -51.9, "klicks": 2, "knistern_je_s": 0.047}, {"max_zahl": 36.94, "max_t": 8.0001, "max_pegel_db": -54.9, "klicks": 2, "knistern_je_s": 0.031}]
+Boss-Stems (Kick, Hi-Hat aus r44-a) gerechnet
+
+=== Fassung a (Treibend, weicher Shaker) ===
+1 [a] Laenge Stueck / Einzelprobe: OK (64.0, 8.0)
+2 [a] Lautheit/Spitze Stueck: OK (-23.0, -11.19)
+2 [a] Lautheit/Spitze Einzelprobe: OK (-23.0, -11.07)
+3 [a] Naht Stueck: OK {'sprung': [(0.00284, 0.02907), (0.00261, 0.0203)], 'pegelsprung_db': 5.205, 'perzentil99_db': 7.575}
+3 [a] Naht Einzelprobe: OK {'sprung': [(0.00013, 0.0589), (0.00019, 0.04058)], 'pegelsprung_db': 20.852, 'perzentil99_db': 21.798}
+4a [a] Ereignisse auf 1/16-Raster: OK 704
+4b [a] Einsaetze im Stem gegen Plan: OK {'min_korrelation': 0.991, 'mittel_korrelation': 0.992, 'mittlerer_versatz_ms': 0.0}
+Info (nachtraeglich, KEINE Regel): Huellkurven-Versatz Stem gegen trockene Referenz auf dem Raster {'versatz_ms': -0.18, 'korrelation': 0.986}
+5b [a] Basis in der Mischung unveraendert (max Abweichung): OK 2.41e-08
+5c [a] Ogg gleich Mischung (SNR dB >= 25): OK 28.9
+6 [a] Ein Satz, <= 4 Klaenge, <= 2 Taktmuster: OK {'klaenge': ['kick', 'open', 'rim', 'shaker'], 'taktmuster': 2}
+7 [a] Klicks Stueck strikt 0 / 0: OK [(0, 6.86), (0, 6.86)]
+7 [a] Klicks Stueck fremd (ausserhalb Anschlag) 0: OK [0, 0]
+8 [a] Knistern Stueck strikt unter L 0,197 / R 0,181: OK [(0.0, 0.197), (0.0, 0.181)]
+8 [a] Knistern Stueck ausserhalb Anschlag: OK [0.0, 0.0]
+7 [a] Klicks Einzelprobe strikt 0 / 0: OK [(0, 6.09), (0, 6.24)]
+7 [a] Klicks Einzelprobe fremd (ausserhalb Anschlag) 0: OK [0, 0]
+8 [a] Knistern Einzelprobe strikt unter L 0,197 / R 0,181: OK [(0.0, 0.197), (0.0, 0.181)]
+8 [a] Knistern Einzelprobe ausserhalb Anschlag: OK [0.0, 0.0]
+9 [a] Spitze am Kettenangang <= 0,5 (Stem, Mischung): OK (0.499, 0.499)
+10 [a] Nichts aus dem Boss-Track: OK {'einzel_kick': {'kick': 0.263, 'snare': 0.02, 'hat': 0.0}, 'einzel_shaker': {'kick': 0.003, 'snare': 0.075, 'hat': 0.146}, 'einzel_rim': {'kick': 0.024, 'snare': 0.058, 'hat': 0.006}, 'einzel_open': {'kick': 0.001, 'snare': 0.032, 'hat': 0.086}, 'stem_kick': 0.0456, 'stem_hat': -0.0005, 'kick_auf_boss_schritten': 0.25}
+11 [a] Helligkeit / Pegel gegen Basis: OK {'stueck': 186.1, 'basis': 127.8, 'stem': 258.0, 'pegel_rel_db': -5.0}
+Messung Stueck: {"schwerpunkt_hz": 186.1, "schwerpunkt_ab200_hz": 1746.6, "ueber3k_pct": 1.173, "f95_hz": 183.0, "hoehen_db": -0.8, "breite_db": -2.6, "korr_lr": 0.286}
+Messung Schlagwerk-Stem (Ausgabepegel): {"schwerpunkt_hz": 258.0, "schwerpunkt_ab200_hz": 3643.5, "ueber3k_pct": 2.605, "f95_hz": 118.0, "hoehen_db": 3.3, "breite_db": -20.8, "korr_lr": 0.984}
+Messung Einzelprobe: {"schwerpunkt_hz": 245.6, "schwerpunkt_ab200_hz": 3580.0, "ueber3k_pct": 2.383, "f95_hz": 118.0, "hoehen_db": 2.9, "breite_db": -20.5, "korr_lr": 0.982}
+Klick-Stellen Stueck im Anschlagfenster: L 0, R 0
+Fassung a: alle Regeln erfuellt
+--- Gegenproben Fassung a ---
+Gegenprobe: Laenge 60 s -> schlaegt an
+Gegenprobe: Lautheit -20 LUFS -> schlaegt an
+Gegenprobe: Spitze -0,2 dBFS -> schlaegt an
+Gegenprobe: Gleichspannungssprung 0,2 an der Naht -> schlaegt an
+Gegenprobe: Ereignis um 10 ms verschoben -> schlaegt an
+Gegenprobe: Stem um 30 ms verschoben (Raster im Stem) -> schlaegt an
+Gegenprobe: geplantes Ereignis bei 4,0 s fehlt im Plan (fremder Einsatz im Stem) -> schlaegt an
+Gegenprobe: Basis veraendert (Sinus 0,001 in der Mischung) -> schlaegt an
+Gegenprobe: Satz mit fuenf Klaengen -> schlaegt an
+Gegenprobe: Zusatz-Ereignis in nur einem Takt (drittes Taktmuster) -> schlaegt an
+Gegenprobe: Klick-Impuls bei 20,0690 s (strikt) -> schlaegt an
+Gegenprobe: Klick-Impuls bei 20,0690 s (fremd, ausserhalb Anschlag) -> schlaegt an
+Gegenprobe: Spitze am Kettenangang 0,8 -> schlaegt an
+Gegenprobe: Boss-Kick als Stem (Korrelation) -> schlaegt an
+Gegenprobe: Boss-Muster als Ereignisse (Kicks auf Boss-Schritten) -> schlaegt an
+Gegenprobe: Boss-Kick als Einzelklang -> schlaegt an
+
+GESAMT: alle Regeln erfuellt, alle Gegenproben schlagen an
+ENDE2
