@@ -52,10 +52,14 @@ DATA_MIN_SCORE = 10  # methods at or above this score are kept for the next comp
 #  - Include: only the Core assembly is measured.
 #  - ExcludeByAttribute GeneratedCode: source-generated code (e.g. [GeneratedRegex]).
 #  - SkipAutoProps: auto-property accessors (records, plain data) have no logic of their own.
+#  - SingleHit: a line is marked once instead of counted on every pass. The report only asks "reached or not", so the
+#    numbers stay the same; the sweep tests, which pass the same lines millions of times, run about a third faster
+#    (measured 2026-12-14 on two test classes: 211 s counted, 136 s marked, 75 s without coverage; issue #1157).
 COVERLET_SETTINGS = {
     "Include": f"[{ASSEMBLY}]*",
     "ExcludeByAttribute": "GeneratedCodeAttribute",
     "SkipAutoProps": "true",
+    "SingleHit": "true",
     "Format": "cobertura",
 }
 
@@ -512,7 +516,7 @@ def main() -> int:
         if args.coverage:
             coverage = Path(args.coverage).resolve()
         else:
-            print("Running Core tests with coverage (takes a few minutes) ...", flush=True)
+            print("Running Core tests with coverage (takes about 50 minutes) ...", flush=True)
             settings = [f"DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.{k}={v}"
                         for k, v in COVERLET_SETTINGS.items()]
             run(["dotnet", "test", TEST_PROJECT, "-c", "Debug", "--nologo", "-v", "q",
