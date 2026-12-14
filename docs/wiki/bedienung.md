@@ -1,0 +1,49 @@
+# Bedienung und Startparameter
+
+Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `SilverAndAsh.Game` und `Core` ([Program.cs](../../src/SilverAndAsh.Game/Program.cs), [LaunchOptions.cs](../../src/SilverAndAsh.Core/LaunchOptions.cs)). Stand der Prüfung 2026-12-14; die Tastenbelegung ist im Code festgelegt, ein Menü zum Umbelegen wurde nicht gefunden (ungeprüft).
+
+## Tasten (ist so)
+
+| Taste | Wirkung |
+| --- | --- |
+| W, A, S, D | gehen ([Spieler](spieler.md)) |
+| Leertaste | springen |
+| linke Umschalttaste | Ausweichen |
+| Maus | umsehen |
+| linke Maustaste | Nahkampf: gedrückt halten lädt auf, Loslassen schlägt ([Waffen](waffen.md)) |
+| rechte Maustaste | Fernkampf schießen |
+| R | nachladen |
+| 1, 2, 3 oder Mausrad | Fernkampfplatz wählen |
+| F | benutzen: Truhe, Tür, Beute, Treppe, Brunnen ([Beute](beute.md), [Level](level.md)) |
+| X | Bonus wählen, wenn einer wartet |
+| G | Ausrüstungsseite |
+| Tab | Kartenseite (nicht mit Alt) |
+| T | Reiseziel wählen, auf einem freigeschalteten Teleporter |
+| Esc | Menü / Pause |
+| Alt + Eingabe | Vollbild |
+| N | Ton stumm |
+| K | Klangpaket wechseln |
+| L | Beschriftungen (nur im Schauraum und auf der Prüfstrecke) |
+| F5 | Balancing neu laden, nur in der Debug-Version |
+
+Ist die Maus freigegeben, wirkt außer den Fenstern für Bonus und Menü keine Eingabe. Was die Seiten im Einzelnen zeigen, steht bei [HUD](hud.md).
+
+## Startparameter (ist so)
+
+Aufruf: `dotnet run --project src/SilverAndAsh.Game -- <Optionen>`. Ein unbekannter Parameter bricht mit einer Fehlermeldung samt Liste der bekannten ab (`LaunchOptions.Parse`).
+
+| Option | Bedeutung |
+| --- | --- |
+| `--level <name>` | Level; Standard ist das erzeugte (`generated`) |
+| `--seed <zahl>` | fester Grundriss und feste Gegner ([level-format.md](../level-format.md)) |
+| `--give <waffe oder gegenstand>[:<effekt>]` | Ausrüstung zu Beginn ([Statuseffekte](statuseffekte.md)) |
+| `--no-enemies` | ohne Gegner |
+| `--room <datei>` | einen Raum aus einer Vorlage ([musterraum.md](../musterraum.md)) |
+| `--window <BxH>` | Fenstergröße, Breite und Höhe je 200 bis 7680 |
+| `--speed <0.5-2>` | Spielgeschwindigkeit |
+| `--showroom`, `--look <1-4>` | Schauraum (`--look` nur damit) |
+| `--course` | Prüfstrecke ([pruefstrecke.md](../pruefstrecke.md)) |
+| `--photo`, `--clip`, `--bench`, `--out` | Bildschirmfotos, Clips, Messläufe ([foto-skript.md](../foto-skript.md)); `--out` nur mit `--photo` oder `--clip` |
+| `--smoke` | Rauchtest, nur allein |
+
+Einschränkungen: In der Release-Version brechen `--smoke`, `--showroom`, `--course`, `--bench`, `--photo`, `--clip`, `--look`, `--window` und `--speed` mit der Meldung ab, sie gingen nur in der Debug-Version (`dotnet run`). `--give` wird laut Code nur in der Debug-Version angewendet und in der Release-Version ohne Meldung ignoriert (nicht selbst ausprobiert). Die genauen Wertebereiche und Kombinationsverbote jeder Option sind nur für die oben genannten gelesen; der Rest: ungeprüft.
