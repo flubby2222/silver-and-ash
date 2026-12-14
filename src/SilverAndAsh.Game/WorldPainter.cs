@@ -1,0 +1,228 @@
+using System.Numerics;
+using Raylib_cs;
+using SilverAndAsh.Core;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.Showroom;
+using SilverAndAsh.Core.World;
+using SilverAndAsh.Game.Rendering;
+
+namespace SilverAndAsh.Game;
+
+/// <summary>
+/// Draws the 3D world of the run into the small low-resolution picture (issue #1160, step 3). It holds the window resources
+/// it needs - shader, textures, the views of the models - but loads none and disposes only the level renderer it builds;
+/// whoever loaded the rest closes it. Presentation only, no game rules.
+/// </summary>
+internal sealed class WorldPainter : IDisposable
+{
+    private readonly RunSession session;
+    private readonly LowResolutionTarget picture;
+    private readonly LevelShader levelShader;
+    private readonly ScreenEffectsView screenEffectsView;
+    private readonly LevelTextures levelTextures;
+    private readonly DoorView doorView;
+    private readonly PortcullisView portcullisView;
+    private readonly ChestView chestView;
+    private readonly StairsView stairsView;
+    private readonly WellOfSiriusView wellView;
+    private readonly TeleporterView teleporterView;
+    private readonly ICrossbowSkeletonView crossbowSkeletonView;
+    private readonly ICryptWardenView cryptWardenView;
+    private readonly IHunterView hunterView;
+    private readonly WallPillarView wallPillarView;
+    private readonly CeilingArchView ceilingArchView;
+    private readonly WallNicheView wallNicheView;
+    private readonly ColumnView columnView;
+    private readonly ShockwaveView shockwaveView;
+    private readonly LootModels lootModels;
+    private readonly LevelRenderer levelRenderer;
+    private Level renderedLevel;
+    private SurfaceVariants renderedSurfaces;
+
+    public WorldPainter(
+        RunSession session,
+        LowResolutionTarget picture,
+        LevelShader levelShader,
+        ScreenEffectsView screenEffectsView,
+        LevelTextures levelTextures,
+        DoorView doorView,
+        PortcullisView portcullisView,
+        ChestView chestView,
+        StairsView stairsView,
+        WellOfSiriusView wellView,
+        TeleporterView teleporterView,
+        ICrossbowSkeletonView crossbowSkeletonView,
+        ICryptWardenView cryptWardenView,
+        IHunterView hunterView,
+        WallPillarView wallPillarView,
+        CeilingArchView ceilingArchView,
+        WallNicheView wallNicheView,
+        ColumnView columnView,
+        ShockwaveView shockwaveView,
+        LootModels lootModels)
+    {
+        this.session = session;
+        this.picture = picture;
+        this.levelShader = levelShader;
+        this.screenEffectsView = screenEffectsView;
+        this.levelTextures = levelTextures;
+        this.doorView = doorView;
+        this.portcullisView = portcullisView;
+        this.chestView = chestView;
+        this.stairsView = stairsView;
+        this.wellView = wellView;
+        this.teleporterView = teleporterView;
+        this.crossbowSkeletonView = crossbowSkeletonView;
+        this.cryptWardenView = cryptWardenView;
+        this.hunterView = hunterView;
+        this.wallPillarView = wallPillarView;
+        this.ceilingArchView = ceilingArchView;
+        this.wallNicheView = wallNicheView;
+        this.columnView = columnView;
+        this.shockwaveView = shockwaveView;
+        this.lootModels = lootModels;
+        levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
+        renderedLevel = session.GameWorld.LevelAsBuilt;
+        renderedSurfaces = session.GameWorld.Surfaces;
+    }
+
+    public void Dispose() => levelRenderer.Dispose();
+
+    // A deep wall niche without its model leaves no hole in the wall face (issue #553).
+    private Level LevelToDraw() => wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures);
+
+    // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
+    public void Draw(float alpha, float frameSeconds, LookVariant look)
+    {
+        var eye = session.Player.InterpolatedEyePosition(alpha);
+
+        // Looking direction, tilted down a little right after landing (the "nod"), jolted when hit.
+        var forward = session.Player.View.ForwardTiltedDown(session.Player.InterpolatedViewTilt(alpha));
+        var jolt = session.DamageFeedback.Jolt();
+        forward += session.Player.View.FlatRight * jolt.X + Vector3.UnitY * jolt.Y;
+        var camera = new Camera3D
+        {
+            Position = eye,
+            Target = eye + forward,
+            Up = Vector3.UnitY,
+            FovY = LookSettings.FieldOfViewDegrees,
+            Projection = CameraProjection.Perspective,
+        };
+        session.LastCamera = camera;
+
+        levelShader.SetCameraPosition(eye);
+        levelShader.SetClock(session.GameWorld.Ticks);
+
+        // The light of a shot lights the world before it is drawn (issue #853).
+        var (muzzleAt, muzzleStrength) = session.WeaponView.MuzzleLight(eye, forward);
+        levelShader.SetMuzzleLight(muzzleAt, muzzleStrength);
+
+        // And the light of a bullet's strike in stone (issue #858).
+        var (strikeAt, strikeStrength) = session.StrikeView.Light();
+        levelShader.SetStrikeLight(strikeAt, strikeStrength);
+
+        // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
+        picture.FitToWindow(look.RenderHeight);
+        picture.BeginDrawing();
+        Raylib.ClearBackground(look.BackgroundColor);
+        Raylib.BeginMode3D(camera);
+        if (!ReferenceEquals(renderedLevel, session.GameWorld.LevelAsBuilt) || !ReferenceEquals(renderedSurfaces, session.GameWorld.Surfaces))
+        {
+            levelRenderer.Rebuild(LevelToDraw(), session.GameWorld.Surfaces);
+            renderedLevel = session.GameWorld.LevelAsBuilt;
+            renderedSurfaces = session.GameWorld.Surfaces;
+        }
+
+        levelRenderer.Draw();
+        levelShader.BeginFigures();
+        var viewCone = new ViewCone(eye, forward, LookSettings.FieldOfViewDegrees, (float)picture.Width / picture.Height);
+        doorView.Draw(session.GameWorld.Doors, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures, portcullisView.HasGrate);
+        portcullisView.Draw(session.GameWorld.Doors, viewCone, session.GameWorld.Surfaces, levelTextures);
+        chestView.Draw(session.GameWorld.Chests, session.Seconds);
+        stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
+        wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
+        teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
+        crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
+        cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
+        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, viewCone);
+        hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone);
+        wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
+        ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
+        wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
+        portcullisView.Draw(
+            session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
+            viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
+        columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
+        foreach (var dummy in session.GameWorld.Dummies)
+        {
+            session.DummyView.Draw(dummy);
+        }
+
+        // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
+        foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
+        {
+            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition));
+        }
+
+        if (session.GameWorld.Gorm is { } gorm)
+        {
+            session.GormView.Draw(gorm, frameSeconds);
+            session.GormView.DrawEffects(gorm);
+            shockwaveView.Draw(gorm);
+        }
+
+        foreach (var bat in session.GameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
+        {
+            session.BatView.Draw(bat, eye);
+        }
+
+        // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
+        var statuses = EnemyStatusReadout.Of(session.GameWorld);
+        StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
+
+        session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
+        session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
+        session.PickupView.Draw(session.GameWorld.Pickups, alpha);
+        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha);
+        session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
+
+        session.ImpactMarks.Draw();
+        session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);
+        columnView.DrawDust(levelShader);
+        session.ProjectileView.DrawTrails(levelShader, alpha);
+        session.ThrownKnifeView.DrawTrails(levelShader, alpha);
+
+        // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is
+        // drawn before the weapons, whose pass has a depth of its own. The strikes come first: their holes write depth, the
+        // smoke does not, so smoke standing in front of a hole covers it.
+        session.StrikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
+        session.WeaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
+
+        // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
+        // hide the figure (issue #433).
+        if (!session.ShotBodiesShown && !session.OnlyTheWorldShown)
+        {
+            session.WeaponView.Draw(camera.Position, camera.Target - camera.Position);
+        }
+
+        levelShader.EndFigures();
+        levelShader.SetMuzzleLight(Vector3.Zero, 0f);
+        levelShader.SetStrikeLight(Vector3.Zero, 0f);
+        if (session.ShotBodiesShown)
+        {
+            ShotBodyView.Draw(session.GameWorld.Targets);
+        }
+
+        Raylib.EndMode3D();
+        StatusView.DrawTimers(statuses, session.GameWorld.Level, camera, picture.Width, picture.Height);
+
+        // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
+        if (session.EndSummary is null)
+        {
+            screenEffectsView.Draw(session.ScreenEffects, picture.Width, picture.Height);
+        }
+
+        picture.EndDrawing();
+    }
+}

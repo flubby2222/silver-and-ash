@@ -513,11 +513,24 @@ static void RunGame(
         // three (issue #244); a missing variant falls back to the first.
         using var levelTextures = LevelTextures.Load(
             Path.Combine(AppContext.BaseDirectory, "assets", "textures"), LevelTextureSet.For(LevelLayer.Catacombs), log);
-        // A deep wall niche without its model leaves no hole in the wall face (issue #553).
-        Level LevelToDraw() => wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures);
-        using var levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
-        var renderedLevel = session.GameWorld.LevelAsBuilt;
-        var renderedSurfaces = session.GameWorld.Surfaces;
+        // Drawing the world and the screen: the painters hold what they need (issue #1160, step 3); the game loop keeps the
+        // menu variables and hands them over with Screen().
+        using var worldPainter = new WorldPainter(
+            session, picture, levelShader, screenEffectsView, levelTextures, doorView, portcullisView, chestView, stairsView, wellView,
+            teleporterView, crossbowSkeletonView, cryptWardenView, hunterView, wallPillarView, ceilingArchView, wallNicheView, columnView,
+            shockwaveView, lootModels);
+
+        var screenPainter = new ScreenPainter(session, picture, hud, travelWindow, endMenu, titleMenu, escMenu, quitMenu, settingsMenu, displayVersion);
+
+        // What the screen painter needs from the loop's own menu variables, as they are at this moment.
+        ScreenState Screen()
+        {
+#if DEBUG
+            return new ScreenState(menuOpen, boonOpen, menuPage, settings, reloadedNoticeSeconds);
+#else
+            return new ScreenState(menuOpen, boonOpen, menuPage, settings, 0f);
+#endif
+        }
 
         // Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.
         var runMusic = new RunMusic();
@@ -576,245 +589,6 @@ static void RunGame(
             session.GormView.Update(session.GameWorld.Gorm, frameSeconds);
         }
 
-        // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
-        void DrawWorld(float alpha, float frameSeconds)
-        {
-            var eye = session.Player.InterpolatedEyePosition(alpha);
-
-            // Looking direction, tilted down a little right after landing (the "nod"), jolted when hit.
-            var forward = session.Player.View.ForwardTiltedDown(session.Player.InterpolatedViewTilt(alpha));
-            var jolt = session.DamageFeedback.Jolt();
-            forward += session.Player.View.FlatRight * jolt.X + Vector3.UnitY * jolt.Y;
-            var camera = new Camera3D
-            {
-                Position = eye,
-                Target = eye + forward,
-                Up = Vector3.UnitY,
-                FovY = LookSettings.FieldOfViewDegrees,
-                Projection = CameraProjection.Perspective,
-            };
-            session.LastCamera = camera;
-
-            levelShader.SetCameraPosition(eye);
-            levelShader.SetClock(session.GameWorld.Ticks);
-
-            // The light of a shot lights the world before it is drawn (issue #853).
-            var (muzzleAt, muzzleStrength) = session.WeaponView.MuzzleLight(eye, forward);
-            levelShader.SetMuzzleLight(muzzleAt, muzzleStrength);
-
-            // And the light of a bullet's strike in stone (issue #858).
-            var (strikeAt, strikeStrength) = session.StrikeView.Light();
-            levelShader.SetStrikeLight(strikeAt, strikeStrength);
-
-            // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
-            picture.FitToWindow(look.RenderHeight);
-            picture.BeginDrawing();
-            Raylib.ClearBackground(look.BackgroundColor);
-            Raylib.BeginMode3D(camera);
-            if (!ReferenceEquals(renderedLevel, session.GameWorld.LevelAsBuilt) || !ReferenceEquals(renderedSurfaces, session.GameWorld.Surfaces))
-            {
-                levelRenderer.Rebuild(LevelToDraw(), session.GameWorld.Surfaces);
-                renderedLevel = session.GameWorld.LevelAsBuilt;
-                renderedSurfaces = session.GameWorld.Surfaces;
-            }
-
-            levelRenderer.Draw();
-            levelShader.BeginFigures();
-            var viewCone = new ViewCone(eye, forward, LookSettings.FieldOfViewDegrees, (float)picture.Width / picture.Height);
-            doorView.Draw(session.GameWorld.Doors, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures, portcullisView.HasGrate);
-            portcullisView.Draw(session.GameWorld.Doors, viewCone, session.GameWorld.Surfaces, levelTextures);
-            chestView.Draw(session.GameWorld.Chests, session.Seconds);
-            stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
-            wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
-            teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
-            crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
-            cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
-            cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, viewCone);
-            hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone);
-            wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
-            ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
-            wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
-            portcullisView.Draw(
-                session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
-                viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
-            columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
-            foreach (var dummy in session.GameWorld.Dummies)
-            {
-                session.DummyView.Draw(dummy);
-            }
-
-            // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
-            foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
-            {
-                session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition));
-            }
-
-            if (session.GameWorld.Gorm is { } gorm)
-            {
-                session.GormView.Draw(gorm, frameSeconds);
-                session.GormView.DrawEffects(gorm);
-                shockwaveView.Draw(gorm);
-            }
-
-            foreach (var bat in session.GameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
-            {
-                session.BatView.Draw(bat, eye);
-            }
-
-            // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
-            var statuses = EnemyStatusReadout.Of(session.GameWorld);
-            StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
-
-            session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
-            session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
-            session.PickupView.Draw(session.GameWorld.Pickups, alpha);
-            session.PickupView.DrawLoot(session.GameWorld.Loot, alpha);
-            session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
-
-            session.ImpactMarks.Draw();
-            session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);
-            columnView.DrawDust(levelShader);
-            session.ProjectileView.DrawTrails(levelShader, alpha);
-            session.ThrownKnifeView.DrawTrails(levelShader, alpha);
-
-            // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is
-            // drawn before the weapons, whose pass has a depth of its own. The strikes come first: their holes write depth, the
-            // smoke does not, so smoke standing in front of a hole covers it.
-            session.StrikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
-            session.WeaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
-
-            // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
-            // hide the figure (issue #433).
-            if (!session.ShotBodiesShown && !session.OnlyTheWorldShown)
-            {
-                session.WeaponView.Draw(camera.Position, camera.Target - camera.Position);
-            }
-
-            levelShader.EndFigures();
-            levelShader.SetMuzzleLight(Vector3.Zero, 0f);
-            levelShader.SetStrikeLight(Vector3.Zero, 0f);
-            if (session.ShotBodiesShown)
-            {
-                ShotBodyView.Draw(session.GameWorld.Targets);
-            }
-
-            Raylib.EndMode3D();
-            StatusView.DrawTimers(statuses, session.GameWorld.Level, camera, picture.Width, picture.Height);
-
-            // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
-            if (session.EndSummary is null)
-            {
-                screenEffectsView.Draw(session.ScreenEffects, picture.Width, picture.Height);
-            }
-
-            picture.EndDrawing();
-        }
-
-        // 3b. The small picture scaled up onto the screen, the HUD on top at full resolution (sharp). Between
-        // Raylib.BeginDrawing and EndDrawing.
-        // The open page of the title screen or the Esc menu: its buttons, the settings or the question before quitting.
-        void DrawMenuPage(bool onTitle)
-        {
-            switch (menuPage)
-            {
-                case MenuPage.Settings:
-                    SettingsMenu.Draw(settingsMenu, settings);
-                    break;
-                case MenuPage.ConfirmQuit:
-                    QuitPrompt.Draw(quitMenu);
-                    break;
-                default:
-                    if (onTitle)
-                    {
-                        TitleScreen.Draw(titleMenu, displayVersion);
-                    }
-                    else
-                    {
-                        EscMenu.Draw(escMenu);
-                    }
-
-                    break;
-            }
-        }
-
-        // debugInfo: the frame rate and the test display, both only in the debug version (issue #340) - not in photos.
-        void DrawScreen(float frameSeconds, bool frozen, bool debugInfo)
-        {
-            Raylib.ClearBackground(LookSettings.BarColor);
-            picture.DrawToScreen();
-            if (session.EndSummary is null)
-            {
-                session.DamageFeedback.Draw();
-            }
-
-            if (session.ShowroomLabelsShown && session.EndSummary is null && !frozen && session.LabelsOf(session.GameWorld) is { } labels)
-            {
-                ShowroomLabelView.Draw(labels, session.GameWorld.Level, session.LastCamera, picture.Width, picture.Height);
-            }
-
-            hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
-            DrawFrameRate(debugInfo);
-            if (!frozen)
-            {
-                session.EquipmentCard.Draw();
-            }
-
-            if (!boonOpen && !session.Player.Menu.IsOpen && !travelWindow.IsOpen && !frozen)
-            {
-                // The travel hint only where F offers nothing, so the two never share the line.
-                var target = session.GameWorld.InteractionTarget(session.Player);
-                InteractionPrompt.Draw(target, session.Player);
-                if (target is null && session.GameWorld.TeleporterUnder(session.Player) is not null)
-                {
-                    TravelWindow.DrawHint();
-                }
-            }
-
-            session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, frameSeconds);
-            if (!frozen)
-            {
-                LevelBanner.Draw(session.GameWorld.LevelName, session.LevelNameSeconds);
-            }
-
-            if (!frozen && !boonOpen && session.Player.Menu.Page == PlayerMenuPage.Map)
-            {
-                MapView.Draw(session.GameWorld, session.Player, session.Seconds);
-            }
-
-            if (session.Player.IsInventoryOpen && !frozen)
-            {
-                InventoryWindow.Draw(session.GameWorld, session.Player, session.Seconds);
-            }
-            else if (boonOpen && !frozen)
-            {
-                BoonWindow.Draw(session.Player, session.GameWorld.Balance.Boons);
-            }
-            else if (travelWindow.IsOpen && !frozen)
-            {
-                travelWindow.Draw(session.GameWorld, session.GameWorld.TravelChoices(session.Player));
-            }
-
-            if (menuOpen)
-            {
-                DrawMenuPage(onTitle: false);
-            }
-
-            if (session.EndSummary is not null)
-            {
-                EndScreen.Draw(endMenu, session.EndSummary);
-            }
-#if DEBUG
-            if (debugInfo)
-            {
-                DrawDebugInfo(session.Player);
-                if (reloadedNoticeSeconds > 0f)
-                {
-                    PixelText.Draw("Balancing reloaded", 20, 160, 20, new Color(230, 190, 90, 255));
-                }
-            }
-#endif
-        }
-
         // Photo mode (--photo, issue #224): every scene is built in Core, ticked like the game ticks, drawn with the
         // same code as above and saved twice - the small picture and the whole window with HUD. Then the game ends.
         // With --photo compare every scene is taken in every picture variant, then put together 2 x 2 (issue #234).
@@ -858,9 +632,9 @@ static void RunGame(
                     for (var frame = 0; frame < PhotoRequest.WarmUpFrames + PhotoRequest.MeasuredFrames; frame++)
                     {
                         var start = System.Diagnostics.Stopwatch.GetTimestamp();
-                        DrawWorld(alpha: 1f, SimulationClock.SecondsPerTick);
+                        worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
                         Raylib.BeginDrawing();
-                        DrawScreen(SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
+                        screenPainter.DrawScreen(Screen(), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
                         Raylib.EndDrawing();
                         if (frame >= PhotoRequest.WarmUpFrames)
                         {
@@ -874,7 +648,7 @@ static void RunGame(
                     continue;
                 }
 
-                DrawWorld(alpha: 1f, SimulationClock.SecondsPerTick);
+                worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
                 Raylib.BeginDrawing();
                 DrawPhotoScreen(setup);
                 Rlgl.DrawRenderBatchActive();
@@ -921,7 +695,7 @@ static void RunGame(
                 try
                 {
                     var (setup, _) = PlayScene(scene);
-                    DrawWorld(alpha: 1f, SimulationClock.SecondsPerTick);
+                    worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
                     Raylib.BeginDrawing();
                     DrawPhotoScreen(setup);
                     Rlgl.DrawRenderBatchActive();
@@ -964,7 +738,7 @@ static void RunGame(
                     }
 
                     menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel);
-                    DrawScreen(SimulationClock.SecondsPerTick, frozen: menuOpen, debugInfo: false);
+                    screenPainter.DrawScreen(Screen(), SimulationClock.SecondsPerTick, frozen: menuOpen, debugInfo: false);
                 }
 
                 travelWindow.Close();
@@ -995,9 +769,9 @@ static void RunGame(
                     clip.FrameEvery,
                     frame: _ =>
                     {
-                        DrawWorld(alpha: 1f, SimulationClock.SecondsPerTick);
+                        worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
                         Raylib.BeginDrawing();
-                        DrawScreen(SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
+                        screenPainter.DrawScreen(Screen(), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
                         Rlgl.DrawRenderBatchActive();
                         var screen = Raylib.LoadImageFromScreen();
                         Raylib.ExportImage(screen, Path.Combine(clipFolder, $"frame-{frames++:0000}.png"));
@@ -1232,7 +1006,7 @@ static void RunGame(
                 TitleScreen.Draw(titleMenu, displayVersion, buttons: menuPage == MenuPage.Main);
                 if (menuPage != MenuPage.Main)
                 {
-                    DrawMenuPage(onTitle: true);
+                    screenPainter.DrawMenuPage(Screen(), onTitle: true);
                 }
 
                 SoundPackNotice.Draw(soundPacks);
@@ -1471,11 +1245,11 @@ static void RunGame(
 
             // 3. Rendering: draw the current state, blended between the last two ticks (no stutter
             //    on monitors faster than 60 Hz). No game rules in here.
-            DrawWorld(accumulator.Alpha, gameFrameSeconds);
+            worldPainter.Draw(accumulator.Alpha, gameFrameSeconds, look);
 
             // 3b. ... which is scaled up onto the screen, the HUD on top.
             Raylib.BeginDrawing();
-            DrawScreen(gameFrameSeconds, frozen, debugInfo: true);
+            screenPainter.DrawScreen(Screen(), gameFrameSeconds, frozen, debugInfo: true);
             SoundPackNotice.Draw(soundPacks);
             Raylib.EndDrawing();
         }
