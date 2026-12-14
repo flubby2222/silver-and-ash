@@ -105,6 +105,11 @@ if ($Trocken) { Write-Host ('dotnet ' + ($strykerArgs -join ' ')); exit 0 }
 # Nie ein Dashboard-Schluessel aus der Umgebung (gilt nur fuer diesen Prozess).
 Remove-Item Env:STRYKER_DASHBOARD_API_KEY -ErrorAction SilentlyContinue
 
+# Stryker ordnet Treffer dem Test zu, der gerade laeuft; Dauerlauf-Tests, die ihre Laeufe nebeneinander
+# starten (SharedRuns, Issue #1161), rechnen darum unter Stryker nacheinander. Die Testprozesse erben diese
+# Variable (gemessen mit Stryker.NET 5.2: Vorlauf, Abdeckungslauf und Mutantenlaeufe).
+$env:SILVERANDASH_SEQUENTIAL_RUNS = '1'
+
 Push-Location $repo
 try {
     dotnet tool restore

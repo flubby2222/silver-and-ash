@@ -133,16 +133,13 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         ChaseJumpAndDashInBoots,
     }
 
-    // The 100-seed runs are measured once and shared by the tests (each takes about 40 s in Release, 200 s in Debug).
+    // The 100-seed runs are measured once and shared by the tests (measured on 2026-12-14: the seven runs together take about 5.5 minutes in Debug, side by side; the longest, WalkAndDashOnce, sets that).
     // xUnit runs the cases of one class one after the other, so the first test that needs a run starts all of them side
-    // by side on their own threads (issue #1161); every test then waits only for the run it needs. Each run builds its
-    // own worlds from the same immutable room templates.
-    private static readonly Lazy<Dictionary<Style, Task<Run>>> Runs = new(() => Enum.GetValues<Style>()
-        .ToDictionary(
-            style => style,
-            style => Task.Factory.StartNew(() => WalkIntoEveryRoom(Balance, style, Seeds), TaskCreationOptions.LongRunning)));
+    // by side on their own threads (issue #1161, SharedRuns); every test then waits only for the run it needs. Each run
+    // builds its own worlds from the same immutable room templates.
+    private static readonly SharedRuns<Style, Run> Runs = new(Enum.GetValues<Style>(), style => WalkIntoEveryRoom(Balance, style, Seeds));
 
-    private static Run Measured(Style style) => Runs.Value[style].GetAwaiter().GetResult();
+    private static Run Measured(Style style) => Runs.Get(style);
 
     private static bool Chases(Style style) => style is Style.Chase or Style.ChaseAndDash or Style.ChaseJumpAndDash or Style.ChaseJumpAndDashInBoots;
 
