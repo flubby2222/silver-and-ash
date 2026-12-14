@@ -1,0 +1,37 @@
+# Statuseffekte und Waffeneffekte
+
+Fünf Effekte kann eine gefundene Waffe tragen; vier liegen auf dem getroffenen Gegner, einer wirkt auf den Spieler. Betäubung (Stun) steht ausführlich in [Trefferzustände](trefferzustaende.md), hier nur die Stelle im Ablauf. Werte stehen unter `balance:statusEffects` in [assets/balance.json](../../assets/balance.json).
+
+Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs), [StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [CleansingFlame.cs](../../src/SilverAndAsh.Core/Gameplay/CleansingFlame.cs), [GraveChill.cs](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), [Leech.cs](../../src/SilverAndAsh.Core/Gameplay/Leech.cs), [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs) und in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs) `SetOffWeaponEffect`, `SetOffForEachHit`, `SetOff`, `ApplyStatus`, `StatusTicksOn`, `BurnWithCleansingFlame`, `TickStatusEffects`. Stand der Prüfung 2026-12-14.
+
+## Woher ein Effekt kommt (ist so)
+
+- Beim Fund einer Waffe wird gewürfelt, ob sie einen Effekt trägt (`balance:statusEffects.weaponShare`) und welchen (gleichverteilt aus `WeaponEffects.Choosable`: Marked, CleansingFlame, GraveChill, Stun, Leech). Der Wurf bleibt für die Waffe in diesem Lauf bestehen; die Startwaffen (Klinge, Pistole) tragen nie einen ([WeaponEffects.RollFind](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs)).
+- Bei jedem Treffer würfelt eine Waffe mit Effekt einmal mit der Chance ihrer Güte (`balance:statusEffects.weaponHitChance.worn`, `.forged`, `.royal`, `.vampiric`; `RollHit`). Bei Schrot und mehreren Treffern auf denselben Gegner würfelt jeder Treffer; ein Effekt auf dem Gegner wird dabei höchstens einmal gesetzt, Leech heilt für jeden Erfolg (`SetOffForEachHit`).
+- Einen Effekt auf dem Gegner bekommt nur ein lebender Gegner; Leech greift auch, wenn der Treffer tötet (`SetOffWeaponEffect`).
+- Setzt man einen Effekt, der schon läuft, bleibt der mit der längeren Restzeit; Restzeiten addieren sich nicht ([StatusEffects.Apply](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)).
+- Mit `--give <waffe>:<effekt>` lässt sich der Effekt im Debug-Build festlegen (siehe [Bedienung](bedienung.md)).
+
+## Die Effekte (ist so)
+
+| Effekt | Wirkung | Werte |
+| --- | --- | --- |
+| Marked | Jeder Treffer auf den markierten Gegner macht mehr Schaden (Faktor `1 + bonus` in `DamageRules.Standard`) | `balance:statusEffects.marked.bonus`, `balance:statusEffects.marked.seconds` |
+| CleansingFlame | Schaden in Stößen: Alle `tickSeconds` bekommt der Gegner den bis dahin aufgelaufenen Schaden als Treffer (`CleansingFlame.DamageOnTick`, über `Damage`); ein Kill zählt für den, der die Flamme gesetzt hat | `balance:statusEffects.cleansingFlame.seconds`, `.damagePerSecond`, `.tickSeconds` |
+| GraveChill | Der Gegner geht und fliegt langsamer, Faktor `1 - slow` ([GraveChill.Pace](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), angewandt in Ghoul, CryptWarden, Gorm; bei der Fledermaus beim Kreisen und Steigen); die Dauer seiner Angriffe ändert sich nicht (Kommentar in balance.json) | `balance:statusEffects.graveChill.slow`, `.seconds` |
+| Stun | Der Gegner steht still und greift nicht an; Gorm taumelt nur kurz und ist danach immun | `balance:statusEffects.stun.seconds`, `.gormStaggerSeconds`, `.gormImmuneSeconds`; Einzelheiten in [Trefferzustände](trefferzustaende.md) |
+| Leech | Wirkt auf den Spieler, nicht auf den Gegner: Er bekommt sofort den Anteil `share` des Trefferschadens als Leben, Bruchteile werden gesammelt | `balance:statusEffects.leech.share` |
+
+Der Wert hinter Leech als **Item** ist ein anderer: `balance:items.leech.share`. Gleicher Name, getrennte Werte (`HealByLeechItem`, [Player.Items.cs](../../src/SilverAndAsh.Core/Gameplay/Player.Items.cs)).
+
+Ob ein Effekt auf einem Gegner bei dessen Tod endet oder wie er dargestellt wird (außer Stun, siehe [Trefferzustände](trefferzustaende.md)), wurde nicht gelesen.
+
+## Geplant (nicht im Spiel)
+
+Siehe [docs/design/trefferzustaende.md](../design/trefferzustaende.md); Einzelheiten und Abgrenzung in [Trefferzustände](trefferzustaende.md).
+
+## Ungeprüft
+
+- Darstellung von Marked, Flamme und Chill (Farben, Funken).
+- Was mit laufenden Effekten beim Tod eines Gegners geschieht.
+- Gelesen für die Fledermaus: Chill bremst Kreisen und Steigen, nicht den Sturzflug (`Bat.Dive`).

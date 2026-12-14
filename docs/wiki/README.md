@@ -26,9 +26,12 @@ Das Skript kann nicht prüfen, ob eine Aussage stimmt, sondern nur, ob ihre Bele
 | Seite | Stand |
 | --- | --- |
 | [Trefferzustände](trefferzustaende.md) | da |
-| Steuerung | folgt |
-| Waffen | folgt |
-| Gegner | folgt |
-| Beute und Truhen | folgt |
-| Level und Spielablauf | folgt |
-| Fertigkeiten und Statuseffekte | folgt |
+| [Spieler und Bewegung](spieler.md) | da |
+| [Waffen](waffen.md) | da |
+| [Statuseffekte](statuseffekte.md) | da |
+| [Gegner](gegner.md) | da |
+| [Gorm](gorm.md) | da |
+| [Beute und Boni](beute.md) | da |
+| [Level und Räume](level.md) | da |
+| [Bedienung und Startparameter](bedienung.md) | da |
+| [HUD](hud.md) | da |
