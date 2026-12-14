@@ -1,0 +1,78 @@
+# Spieltest-Liste – Feedback zu jeder Änderung
+
+Diese Liste sorgt dafür, dass keine Änderung ohne Urteil des Menschen durchrutscht (Issue #1151). Auftrag vom 2026-12-14, wörtlich: „Beginne eine Liste zu führen, die Feedback zu änderungen trackt. Sie soll vor Playtests aufgerufen werden. Jedes Feature soll abgefragt werden. so rutscht keine änderung durch und bei problemen kann direkt gehandelt werden.“
+
+## So wird die Liste geführt
+
+1. **Jede sichtbare Änderung bekommt eine Zeile.** Maßstab ist `CHANGELOG.md` unter *Unveröffentlicht*: Was dort steht, steht auch hier. Die Leitung trägt die Zeile nach dem Merge ein, nicht die Sitzung, die den PR geschrieben hat.
+2. **Vor jedem Spieltest** legt die Leitung dem Menschen alle Zeilen mit Urteil *offen* im Chat vor, samt Startbefehl. Vorher gleicht sie die Liste mit dem Changelog ab; fehlt eine Änderung, wird sie nachgetragen.
+3. **Nach dem Spieltest** fragt die Leitung jede offene Zeile einzeln ab. Auch „nicht bemerkt“ oder „nicht gespielt“ ist eine Antwort und wird eingetragen; die Zeile bleibt dann offen für den nächsten Spieltest.
+4. **Das Urteil steht wörtlich in der Zeile**, mit Datum. Mögliche Ergebnisse: *passt*, *ändern*, *weg*, *offen*.
+5. **Bei einem Problem wird sofort gehandelt:** Aus *ändern* oder *weg* macht die Leitung noch am selben Tag ein Issue (oder einen Kommentar am bestehenden) und trägt die Nummer in die Spalte *Folge* ein.
+6. **Erledigte Zeilen** (Urteil *passt*, oder Folge-Issue gemergt und erneut abgefragt) wandern beim Release in den Abschnitt *Erledigt* am Ende.
+
+Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design/abnahmen.md](design/abnahmen.md), die Stationen zum Ausprobieren in der [Prüfstrecke](pruefstrecke.md), Zahlen in [balancing.md](balancing.md).
+
+**Startbefehle** (Debug-Fassung, aus dem Ordner des Repositorys):
+
+- Spiel: `dotnet run --project src/SilverAndAsh.Game`
+- Prüfstrecke: `dotnet run --project src/SilverAndAsh.Game -- --course`
+- Ausstellungsraum: `dotnet run --project src/SilverAndAsh.Game -- --showroom`
+
+## Offen (Stand 2026-12-14)
+
+„Vorläufig“ heißt: Die Zahl hat die Leitung oder eine Sitzung gewählt, das Urteil des Menschen fehlt noch.
+
+### Kampf und Bewegung
+
+| Nr | Änderung | Issue | Wo ausprobieren | Frage | Urteil | Folge |
+|---|---|---|---|---|---|---|
+| 1 | Fernwaffe: Die Wartezeit nach dem Schuss läuft nur noch in der Hand. Wegstecken in den letzten 20 % zählt als abgewartet (vorläufig). | #1146 | Spiel, zwei Fernwaffen, schießen und sofort wechseln | Fühlt sich das Wechseln fair an? Ist der Puffer von 20 % richtig? | offen | |
+| 2 | Wucht je Gegner: Die Keule stößt den Ghul 1,5 m zurück, die Fledermaus weiter, die starke Ghul-Variante kaum (vorläufig). | #1023 | Spiel, Keule | Erreicht der zweite Schlag den Ghul noch? Stimmen die Weiten je Gegner? | offen | |
+| 3 | Hit-Stop: Waffe und getroffener Ghul halten beim Nahkampf-Treffer kurz an (0,06 s leicht, 0,115 s schwer, vorläufig). | #1019 | Spiel, alle Nahkampfwaffen | Spürt man den Treffer besser? Zu lang, zu kurz? Wie wirkt die Peitsche? | offen | |
+| 4 | Angriff vormerken: Ein Tastendruck bis 0,2 s vor Ende der Erholung geht nicht mehr verloren (vorläufig). | #1024 | Spiel, schnelle Schlagfolgen | Kommen die Schläge, wenn du sie erwartest? Fenster zu groß oder zu klein? | offen | |
+| 5 | Ausweichen oder Dash bricht die Erholung nach einem Schlag und das Nachladen ab. | #1025 | Spiel, Axt, Keule, Peitsche | Fühlt sich das Abbrechen richtig an, oder wird Ausweichen zu stark? | offen | |
+| 6 | Luft-Dash nach hinten (S + Shift in der Luft) folgt dem Blick. | #994 | Spiel, springen, nach oben oder unten sehen | Passt die Richtung? | offen | |
+| 7 | Tempo-Versuch: Schalter `--speed 1.25` lässt das Spiel schneller laufen. | #1032 | `dotnet run --project src/SilverAndAsh.Game -- --speed 1.25` | Fühlt sich das Spiel so besser an? Welcher Wert? | offen | |
+| 8 | Gegner tauchen nicht mehr direkt vor einem Spieler auf, der in den Raum läuft. | #987 | Spiel, in Kampfräume hineinlaufen | Taucht noch ein Gegner zu nah auf? Stört das Umsetzen im Bild? | offen | |
+| 9 | Gruftwächter als neuer Gegner in den Räumen kurz vor Gorm: langsam, von vorn fast unverwundbar, breiter Schlag. | #940 | Spiel, letzte Räume vor dem Boss | Ist er lesbar und fair? Passt die Schwierigkeit? | offen | |
+
+### Beute und Räume
+
+| Nr | Änderung | Issue | Wo ausprobieren | Frage | Urteil | Folge |
+|---|---|---|---|---|---|---|
+| 10 | Silber fliegt zum Spieler, sobald der Raum geräumt ist (0,5 s Verzögerung, 12 m/s, vorläufig). | #1041 | Spiel | Fühlt sich das Einsammeln gut an? Tempo und Verzögerung? | offen | |
+| 11 | Jede Ebene gibt sicher eine Waffe und einen Gegenstand; notfalls springt Gorm ein (vorläufig). | #1042 | Spiel, mehrere Ebenen | Reicht die Beute je Ebene? | offen | |
+| 12 | Kisten: weniger Kisten, gute seltener, dafür gibt jede gute sicher ein Stück (vorläufig). | #975 | Spiel | Sind Kisten jetzt lohnend, oder zu selten? Fehlt Silber? | offen | |
+| 13 | Beute je Ebene nach festen Regeln: 2 bis 4 Stücke, Gorm gibt die fehlende Waffe, für jedes Schloss fällt sicher ein Schlüssel. | #974 | Spiel | Stimmt die Menge? Fehlten dir Schlüssel? | offen | |
+| 14 | Geheimraum: Die rissige Wand bröckelt im Kampf nur und stürzt ein, wenn der Raum geräumt ist. | #985 | Spiel, rissige Wand mit aufgeladenem Schlag | Versteht man das Bröckeln ohne Geräusch? | offen | |
+| 15 | Rissige Wand bricht nur noch bei freier Linie zum Schlag. | #1072 | Spiel | Fällt etwas auf (Wand bricht nicht, obwohl sie sollte)? | offen | |
+| 16 | Die Wendeltreppe im Bossraum ist ein fester Körper. | #1001 | Spiel, Bossraum nach dem Sieg | Stört sie beim Laufen oder Schießen? | offen | |
+| 17 | Treppengeländer ohne fehlendes Stück, Endpfosten oben. | #988 | Spiel, Bossraum; Ausstellungsraum | Sieht das Geländer richtig aus? | offen | |
+| 18 | Rissige Wand: Platte sitzt ohne Rand. | #278 | Spiel | Sieht man noch einen Sprung in den Fugen? | offen | |
+
+### Ich-Sicht, HUD und Modelle
+
+| Nr | Änderung | Issue | Wo ausprobieren | Frage | Urteil | Folge |
+|---|---|---|---|---|---|---|
+| 19 | Jägeraxt: neue Ruhehaltung, aufrecht in der Faust, Fadenkreuz frei; Manschette und Unterarm folgen der Axt. | #986, #1097 | Spiel, Axt | Passt die Haltung im Lauf und im Schlag? | offen | |
+| 20 | Keule und Peitsche in Ruhe höher und weiter außen gehalten. | #1069 | Spiel | Passt die Haltung? | offen | |
+| 21 | Nachlade-Bewegung von Gewehr und Donnerbüchse in der Hand. | #926 | Spiel; `--clip rifle-reload`, `--clip blunderbuss-reload` | Liest sich das Nachladen? Passt das Tempo zur Ladezeit? | offen | |
+| 22 | Lebensbalken: Ein Teilstrich steht für 25 HP, jeder vierte ist lang (vorläufig). | #972 | Spiel, mit Gesundheits-Stärkungen | Kannst du die HP daran ablesen? | offen | |
+| 23 | Lebensbalken: wächst mit jeder Stärkung weniger, höchstens 205 Spalten; Nieten unter dem mittleren Strich (vorläufig). | #973, #1058 | Spiel, viele Stärkungen, Bosskampf | Passt die Länge? Sitzt der Bossbalken richtig? | offen | |
+| 24 | Jäger: Gürtel in Gurtfarbe und flach; Schatten der Mantelschöße nur am Saum; Jäger steht als ganze Figur im Ausstellungsraum. | #938, #1074, #948 | Ausstellungsraum | Stimmt die Figur neben den Gegnern (Größe, Farben)? | offen | |
+
+### Ohne Frage (nichts zu spielen)
+
+Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spieltest prüfen könnte. Sie stehen hier, damit der Abgleich mit dem Changelog aufgeht.
+
+| Änderung | Issue | Warum ohne Frage |
+|---|---|---|
+| Eigene Zufallsströme für Gegner, Welt und nächsten Lauf; Fotoszene `room-corridor` | #484 | Gleiche Mittelwerte, nur andere Würfe je Seed |
+| Spielzeit messen (`runs.log`, `tools/spielzeit.ps1`) | #963 | Werkzeug; liefert Zahlen aus dem Spieltest |
+| Steam-Grafiken unter `store/steam/` | #937 | Vom Menschen schon angenommen, nicht im Spiel |
+| Waffenhaltungs-Check und Richtlinien für die Ich-Sicht | #1067, #1077 | Werkzeug und Doku |
+
+## Erledigt
+
+Noch keine Einträge.
