@@ -10,6 +10,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 public class WeaponDepthPassSourceTests
 {
     private static readonly string Program = Read("src/SilverAndAsh.Game/Program.cs");
+    private static readonly string Painter = Read("src/SilverAndAsh.Game/WorldPainter.cs");
     private static readonly string Pass = Read("src/SilverAndAsh.Game/Rendering/WeaponDepthPass.cs");
     private static readonly string Views = Read("src/SilverAndAsh.Game/Rendering/WeaponViews.cs");
 
@@ -19,9 +20,10 @@ public class WeaponDepthPassSourceTests
         const string Call = "WeaponDepthPass.SetWorldClipPlanes();";
         var window = Program.IndexOf("Raylib.InitWindow(", StringComparison.Ordinal);
         var call = Program.IndexOf(Call, StringComparison.Ordinal);
-        var drawing = Program.IndexOf("Raylib.BeginMode3D(", StringComparison.Ordinal);
+        var drawing = Program.IndexOf("worldPainter.Draw(", StringComparison.Ordinal);
 
         Assert.True(window >= 0 && drawing >= 0, "Program.cs no longer opens the window or draws the world in 3D.");
+        Assert.Contains("Raylib.BeginMode3D(", Painter, StringComparison.Ordinal);
         Assert.Equal(1, Occurrences(Program, Call));
         Assert.True(window < call && call < drawing, "SetWorldClipPlanes is not called between InitWindow and the first BeginMode3D.");
     }
@@ -72,11 +74,11 @@ public class WeaponDepthPassSourceTests
     [Fact]
     public void The_game_draws_the_weapons_within_the_3d_picture_of_the_world()
     {
-        var begin = Program.IndexOf("Raylib.BeginMode3D(", StringComparison.Ordinal);
-        var weapons = Program.IndexOf("session.WeaponView.Draw(", StringComparison.Ordinal);
-        var end = Program.IndexOf("Raylib.EndMode3D();", StringComparison.Ordinal);
+        var begin = Painter.IndexOf("Raylib.BeginMode3D(", StringComparison.Ordinal);
+        var weapons = Painter.IndexOf("session.WeaponView.Draw(", StringComparison.Ordinal);
+        var end = Painter.IndexOf("Raylib.EndMode3D();", StringComparison.Ordinal);
 
-        Assert.True(begin < weapons && weapons < end, "Program.cs no longer draws the weapons between BeginMode3D and EndMode3D.");
+        Assert.True(begin < weapons && weapons < end, "WorldPainter.cs no longer draws the weapons between BeginMode3D and EndMode3D.");
     }
 
     private static string Read(string path) => File.ReadAllText(RepositoryFiles.Find(path));

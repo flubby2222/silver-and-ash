@@ -1,0 +1,161 @@
+using Raylib_cs;
+using SilverAndAsh.Core;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Rendering;
+using static SilverAndAsh.Game.HostSupport;
+
+namespace SilverAndAsh.Game;
+
+/// <summary>
+/// What the screen needs to know from the game loop to draw the menus and windows: the loop keeps these in its own
+/// variables and hands them over at every call (issue #1160, step 3).
+/// </summary>
+internal readonly record struct ScreenState(bool MenuOpen, bool BoonOpen, MenuPage MenuPage, GameSettings Settings, float ReloadedNoticeSeconds);
+
+/// <summary>
+/// Draws the small picture scaled up onto the screen with the HUD, the windows and the menus on top (issue #1160, step 3).
+/// Between Raylib.BeginDrawing and EndDrawing. Presentation only, no game rules.
+/// </summary>
+internal sealed class ScreenPainter
+{
+    private readonly RunSession session;
+    private readonly LowResolutionTarget picture;
+    private readonly HudView? hud;
+    private readonly TravelWindow travelWindow;
+    private readonly MenuView endMenu;
+    private readonly MenuView titleMenu;
+    private readonly MenuView escMenu;
+    private readonly MenuView quitMenu;
+    private readonly MenuView settingsMenu;
+    private readonly string displayVersion;
+
+    public ScreenPainter(
+        RunSession session,
+        LowResolutionTarget picture,
+        HudView? hud,
+        TravelWindow travelWindow,
+        MenuView endMenu,
+        MenuView titleMenu,
+        MenuView escMenu,
+        MenuView quitMenu,
+        MenuView settingsMenu,
+        string displayVersion)
+    {
+        this.session = session;
+        this.picture = picture;
+        this.hud = hud;
+        this.travelWindow = travelWindow;
+        this.endMenu = endMenu;
+        this.titleMenu = titleMenu;
+        this.escMenu = escMenu;
+        this.quitMenu = quitMenu;
+        this.settingsMenu = settingsMenu;
+        this.displayVersion = displayVersion;
+    }
+
+    // 3b. The small picture scaled up onto the screen, the HUD on top at full resolution (sharp). Between
+    // Raylib.BeginDrawing and EndDrawing.
+    // The open page of the title screen or the Esc menu: its buttons, the settings or the question before quitting.
+    public void DrawMenuPage(ScreenState state, bool onTitle)
+    {
+        switch (state.MenuPage)
+        {
+            case MenuPage.Settings:
+                SettingsMenu.Draw(settingsMenu, state.Settings);
+                break;
+            case MenuPage.ConfirmQuit:
+                QuitPrompt.Draw(quitMenu);
+                break;
+            default:
+                if (onTitle)
+                {
+                    TitleScreen.Draw(titleMenu, displayVersion);
+                }
+                else
+                {
+                    EscMenu.Draw(escMenu);
+                }
+
+                break;
+        }
+    }
+
+    // debugInfo: the frame rate and the test display, both only in the debug version (issue #340) - not in photos.
+    public void DrawScreen(ScreenState state, float frameSeconds, bool frozen, bool debugInfo)
+    {
+        Raylib.ClearBackground(LookSettings.BarColor);
+        picture.DrawToScreen();
+        if (session.EndSummary is null)
+        {
+            session.DamageFeedback.Draw();
+        }
+
+        if (session.ShowroomLabelsShown && session.EndSummary is null && !frozen && session.LabelsOf(session.GameWorld) is { } labels)
+        {
+            ShowroomLabelView.Draw(labels, session.GameWorld.Level, session.LastCamera, picture.Width, picture.Height);
+        }
+
+        hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
+        DrawFrameRate(debugInfo);
+        if (!frozen)
+        {
+            session.EquipmentCard.Draw();
+        }
+
+        if (!state.BoonOpen && !session.Player.Menu.IsOpen && !travelWindow.IsOpen && !frozen)
+        {
+            // The travel hint only where F offers nothing, so the two never share the line.
+            var target = session.GameWorld.InteractionTarget(session.Player);
+            InteractionPrompt.Draw(target, session.Player);
+            if (target is null && session.GameWorld.TeleporterUnder(session.Player) is not null)
+            {
+                TravelWindow.DrawHint();
+            }
+        }
+
+        session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, frameSeconds);
+        if (!frozen)
+        {
+            LevelBanner.Draw(session.GameWorld.LevelName, session.LevelNameSeconds);
+        }
+
+        if (!frozen && !state.BoonOpen && session.Player.Menu.Page == PlayerMenuPage.Map)
+        {
+            MapView.Draw(session.GameWorld, session.Player, session.Seconds);
+        }
+
+        if (session.Player.IsInventoryOpen && !frozen)
+        {
+            InventoryWindow.Draw(session.GameWorld, session.Player, session.Seconds);
+        }
+        else if (state.BoonOpen && !frozen)
+        {
+            BoonWindow.Draw(session.Player, session.GameWorld.Balance.Boons);
+        }
+        else if (travelWindow.IsOpen && !frozen)
+        {
+            travelWindow.Draw(session.GameWorld, session.GameWorld.TravelChoices(session.Player));
+        }
+
+        if (state.MenuOpen)
+        {
+            DrawMenuPage(state, onTitle: false);
+        }
+
+        if (session.EndSummary is not null)
+        {
+            EndScreen.Draw(endMenu, session.EndSummary);
+        }
+#if DEBUG
+        if (debugInfo)
+        {
+            DrawDebugInfo(session.Player);
+            if (state.ReloadedNoticeSeconds > 0f)
+            {
+                PixelText.Draw("Balancing reloaded", 20, 160, 20, new Color(230, 190, 90, 255));
+            }
+        }
+#endif
+    }
+}
