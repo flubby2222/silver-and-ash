@@ -8,7 +8,8 @@ $hook = Join-Path $repo '.claude/hooks/spieltest-liste.ps1'
 $work = Join-Path ([IO.Path]::GetTempPath()) ('spieltest-hook-test-' + [guid]::NewGuid().ToString('N'))
 $full = Join-Path $work 'full'
 $empty = Join-Path $work 'empty'
-New-Item -ItemType Directory -Path (Join-Path $full 'docs'), $empty | Out-Null
+$listOnly = Join-Path $work 'listonly'
+New-Item -ItemType Directory -Path (Join-Path $full 'docs'), (Join-Path $listOnly 'docs'), $empty | Out-Null
 $failed = 0
 
 try {
@@ -28,9 +29,12 @@ try {
 - **Invented two (#13):** text.
 - **Invented four (#15, part of #16):** text.
 - **Invented five (#1):** a prefix of #11 must not count as found.
+- **Invented six:** an entry without a number in the title is skipped.
 ## [0.1.0]
 - **Old entry (#77):** text.
 "@, $utf8)
+
+    Copy-Item -LiteralPath (Join-Path $full 'docs/spieltest-liste.md') -Destination (Join-Path $listOnly 'docs')
 
     function Run-Hook([hashtable]$in, [string]$root) {
         $json = $in | ConvertTo-Json -Depth 5 -Compress
@@ -62,6 +66,15 @@ try {
 
     $r = Run-Hook @{ hook_event_name = 'UserPromptSubmit'; prompt = 'Spieltest' } $empty
     Check 'no list: silent, no error' ($r.Code -eq 0 -and $r.Text -eq '')
+    $r = Run-Hook @{ hook_event_name = 'UserPromptSubmit'; prompt = 'Spieltest' } $listOnly
+    Check 'no changelog: speaks, but claims no comparison' ($r.Text -match 'has 2 open rows' -and $r.Text -notmatch 'Every changelog entry' -and $r.Text -notmatch 'without a row')
+
+    # Input with a byte order mark in front, the way a PowerShell 5.1 parent on code page 65001 pipes it.
+    $bomFile = Join-Path $work 'bom.json'
+    [IO.File]::WriteAllText($bomFile, '{"hook_event_name":"UserPromptSubmit","prompt":"Spieltest"}', (New-Object Text.UTF8Encoding $true))
+    $out = & cmd.exe /c "type `"$bomFile`" | powershell -NoProfile -ExecutionPolicy Bypass -File `"$hook`" -Root `"$full`""
+    Check 'input with a byte order mark: speaks' ($LASTEXITCODE -eq 0 -and (($out -join "`n") -match 'has 2 open rows'))
+
     $r = Run-Hook @{ hook_event_name = 'Stop' } $full
     Check 'other event: silent' ($r.Code -eq 0 -and $r.Text -eq '')
 } finally {

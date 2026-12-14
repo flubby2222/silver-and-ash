@@ -10,7 +10,8 @@ param([string]$Root = '')
 
 try {
     [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
-    $data = [Console]::In.ReadToEnd() | ConvertFrom-Json
+    # A parent PowerShell 5.1 on code page 65001 puts a BOM in front of piped text; ConvertFrom-Json fails on it.
+    $data = [Console]::In.ReadToEnd().TrimStart([char]0xFEFF) | ConvertFrom-Json
 
     $event = [string]$data.hook_event_name
     if ($event -eq 'UserPromptSubmit') {
@@ -31,8 +32,10 @@ try {
 
     # Changelog entries of the first section whose issue numbers (in the bold title) are all missing in the list.
     $missing = @()
+    $compared = $false
     $changelog = Join-Path $Root 'CHANGELOG.md'
     if (Test-Path -LiteralPath $changelog) {
+        $compared = $true
         $section = 0
         foreach ($line in ([IO.File]::ReadAllText($changelog, $utf8) -split "`n")) {
             if ($line -match '^## ') { $section++; if ($section -gt 1) { break }; continue }
@@ -48,7 +51,7 @@ try {
     $text = "Playtest list (hook spieltest-liste): docs/spieltest-liste.md has $open open rows."
     if ($missing.Count -gt 0) {
         $text += " Changelog entries without a row: $($missing -join ', '). Add them to the list first."
-    } else {
+    } elseif ($compared) {
         $text += ' Every changelog entry under the first section has a row.'
     }
     $text += ' If this turn prepares a playtest or a release: read the list, show the human every open row in the chat ' +
