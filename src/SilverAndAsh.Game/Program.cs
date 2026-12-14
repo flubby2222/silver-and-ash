@@ -360,54 +360,12 @@ static void RunGame(
         var runLogPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "runs.log");
 
-        // The whole simulation: level, player, enemies. "Start" on the title screen begins a run with a new seed
-        // (unless --seed is given), so every run looks different; it goes into the log, so a strange run can be
-        // repeated. Until then this world only stands in.
-        var gameWorld = newWorld(seed ?? Random.Shared.Next(), balance);
-        var player = gameWorld.Player;
-
-        // Which sound the events of a tick ask for (issue #267). Its random choice of variants starts from the world's seed.
-        var soundCues = new SoundCues(gameWorld.Seed);
-
-        // Stop cues for the charge sounds of a replaced world (StartFresh), played with the next frame (issue #776).
-        IReadOnlyList<SoundCue> oldCharges = [];
-        IDummyView dummyView = new PlaceholderDummyView();
-        // Ghouls: the designer's model once it is loaded (after the shader, below), the placeholder until then - and for
-        // good if the model is missing or broken.
-        Func<IGhoulView> newGhoulView = () => new PlaceholderGhoulView();
-        IGhoulView ghoulView = newGhoulView();
-        // Gorm likewise: the model once loaded (below), the placeholder until then or for good.
-        Func<IGormView> newGormView = () => new PlaceholderGormView();
-        IGormView gormView = newGormView();
-        // Bats likewise: the model once loaded (below), the placeholder until then or for good.
-        Func<IBatView> newBatView = () => new PlaceholderBatView();
-        IBatView batView = newBatView();
-        var projectileView = new ProjectileView();
-        var pickupView = new PickupView();
-        var impactMarks = new ImpactMarks();
-        var strikeView = new BulletStrikeView();   // the spark strike of a bullet in stone (issue #858)
-        var wallBreakView = new WallBreakView();
-        var columnLooks = new ColumnLooks();
-        // Weapons: the designer's models once they are loaded (after the shader, below), boxes until then.
-        Func<IWeaponView> newWeaponView = () => new WeaponView(player.Id);
-        IWeaponView weaponView = newWeaponView();
-        var hitStop = new HitStop(player.Id, HitStopSettings.Default);
-        Func<ThrownKnifeView> newThrownKnifeView = () => new ThrownKnifeView(null);
-        var thrownKnifeView = newThrownKnifeView();
-        var damageFeedback = new DamageFeedback();
-        var screenEffects = new ScreenEffects(player.Id);
+        // The whole simulation (level, player, enemies) and its views live in the RunSession. "Start" on the title screen
+        // begins a run with a new seed (unless --seed is given), so every run looks different; it goes into the log, so a
+        // strange run can be repeated. Until then this world only stands in.
+        var session = new RunSession(newWorld(seed ?? Random.Shared.Next(), balance), log, hud, runLogPath);
         using var screenEffectsView = new ScreenEffectsView();
-        var equipmentCard = new EquipmentCard();
         var input = new RaylibInput();
-
-        // Test display of a photo scene (issue #433): what a shot can hit, as wires over the figures.
-        var shotBodiesShown = false;
-
-        // A close look of a photo scene (issue #601): no hands, no level name, no showroom labels over the world.
-        var onlyTheWorldShown = false;
-
-        // A photo scene that shows the sleeves without the melee weapons (issue #1077); set where the weapon models are loaded.
-        Action<bool> hideMeleeWeapons = _ => { };
 
         // Title screen first (unless the start skips it); during a run Esc opens the menu (the world stands still - alone).
         var onTitle = startOnTitle;
@@ -429,103 +387,7 @@ static void RunGame(
         var reloadedNoticeSeconds = 0f;
 #endif
 
-        // The level name ("THE CATACOMBS") shows for a few seconds whenever a run starts.
-        var levelNameSeconds = 0f;
-
-        // The showroom (--showroom, issue #283) labels its pieces, the test course (--course, issue #718) has a sign at
-        // each station; L hides and shows them. The camera of the last 3D picture places them on the screen.
-        var showroomLabelsShown = true;
-
-        // The labels the world in hand shows - or null for a run, which has none. Which ones is decided in Core by the
-        // world itself (WorldSigns.Of, issue #722), so the photos of the course show them as --course does. Built once
-        // per world, not every frame.
-        GameWorld? signedWorld = null;
-        IReadOnlyList<ShowroomLabel>? signs = null;
-        IReadOnlyList<ShowroomLabel>? LabelsOf(GameWorld world)
-        {
-            if (!ReferenceEquals(world, signedWorld))
-            {
-                signs = WorldSigns.Of(world);
-                signedWorld = world;
-            }
-
-            return signs;
-        }
-
-        var lastCamera = default(Camera3D);
-
-        // The end of a run: its numbers while "YOU DIED" / "VICTORY" is shown (null while the run is on). When the
-        // victory screen comes (a moment after the win, so the rising grates can be seen) the world says.
-        RunSummary? endSummary = null;
         var endMenu = new MenuView();
-
-        // A new world (restart or reloaded values) gets fresh views, so no flash, corpse or impact mark of the
-        // old run is left over.
-        void StartFresh(GameWorld world)
-        {
-            gameWorld = world;
-            levelNameSeconds = gameWorld.LevelName is null ? 0f : LevelNameBanner.Seconds;
-            endSummary = null;
-            LogRun(gameWorld, log);
-            player = gameWorld.Player;
-
-            // A charge sound of the old run must not ring on into the new one (issue #776): stopped with the next frame.
-            oldCharges = [.. oldCharges, .. soundCues.StopCharges()];
-            soundCues = new SoundCues(gameWorld.Seed);
-            dummyView = new PlaceholderDummyView();
-            ghoulView = newGhoulView();
-            gormView = newGormView();
-            batView = newBatView();
-            projectileView = new ProjectileView();
-            thrownKnifeView = newThrownKnifeView();
-            pickupView = new PickupView();
-            impactMarks = new ImpactMarks();
-            strikeView = new BulletStrikeView();
-            wallBreakView = new WallBreakView();
-            columnLooks = new ColumnLooks();
-            weaponView = newWeaponView();
-            hitStop = new HitStop(player.Id, HitStopSettings.Default);
-            damageFeedback = new DamageFeedback();
-            screenEffects = new ScreenEffects(player.Id);
-            equipmentCard = new EquipmentCard();
-            hud?.Reset();
-        }
-
-        // One line per run that ended or was left, in the local run log and the technical log. A test world (showroom,
-        // test course, room preview) is no run: Core leaves it out of the run log.
-        void WriteRun(RunSummary run)
-        {
-            var line = run.ToLogLine(DateTimeOffset.Now);
-            log?.Info($"Run ended: {line}");
-            if (!RunLog.AppendRun(runLogPath, gameWorld, line))
-            {
-                log?.Warning($"Could not write the run log '{runLogPath}'.");
-            }
-        }
-
-        // A run that is left (title, F5, quitting) is logged too (issue #963). Not part of StartFresh, which the photo
-        // and clip scenes use as well.
-        void LeaveRun()
-        {
-            if (gameWorld.TakeLeaveSummary() is { } left)
-            {
-                WriteRun(left);
-            }
-        }
-
-        // A photo or clip scene starts like a run, with what its screen shows besides the world.
-        void StartScene(PhotoSetup setup)
-        {
-            StartFresh(setup.World);
-            shotBodiesShown = setup.ShowsShotBodies;
-            onlyTheWorldShown = setup.ShowsOnlyTheWorld;
-            hideMeleeWeapons(setup.HidesMeleeWeapon);
-            showroomLabelsShown = !onlyTheWorldShown;
-            if (onlyTheWorldShown)
-            {
-                levelNameSeconds = 0f;
-            }
-        }
 
         // Choosing a level-up bonus: is the window open (X), and which boon is waiting for the next tick?
         var boonOpen = false;
@@ -548,7 +410,6 @@ static void RunGame(
         var interactPressed = false;
         int? slotChosen = null;
         var wheelSteps = 0;
-        var seconds = 0f;
 
         var accumulator = new TickAccumulator(speed);
         using var picture = new LowResolutionTarget(look.RenderHeight);
@@ -574,16 +435,16 @@ static void RunGame(
             Path.Combine(AppContext.BaseDirectory, "assets", "models", "ghoul_strong.glb"), GhoulPose.Parts, log);
         if (ghoulModel is not null)
         {
-            newGhoulView = () => new ModelGhoulView(ghoulModel, levelShader, strongGhoulModel);
-            ghoulView = newGhoulView();
+            session.NewGhoulView = () => new ModelGhoulView(ghoulModel, levelShader, strongGhoulModel);
+            session.GhoulView = session.NewGhoulView();
         }
 
         using var batModel = TexturedModel.TryLoad(
             Path.Combine(AppContext.BaseDirectory, "assets", "models", "bat.glb"), BatPose.Parts, log);
         if (batModel is not null)
         {
-            newBatView = () => new ModelBatView(batModel, levelShader);
-            batView = newBatView();
+            session.NewBatView = () => new ModelBatView(batModel, levelShader);
+            session.BatView = session.NewBatView();
         }
 
         using var gormModel = TexturedModel.TryLoad(
@@ -591,8 +452,8 @@ static void RunGame(
             [ModelGormView.Phase2Texture]);
         if (gormModel is not null)
         {
-            newGormView = () => new ModelGormView(gormModel, levelShader);
-            gormView = newGormView();
+            session.NewGormView = () => new ModelGormView(gormModel, levelShader);
+            session.GormView = session.NewGormView();
         }
 
         // The shock wave of Gorm's hammer as breaking stone (issue #299); without its model the plain ring.
@@ -640,11 +501,11 @@ static void RunGame(
         // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
         using var weaponModels = WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
         using var lootModels = LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-        newWeaponView = () => new WeaponView(player.Id, weaponModels, levelShader);
-        weaponView = newWeaponView();
-        hideMeleeWeapons = weaponModels.HideMeleeWeapons;
-        newThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
-        thrownKnifeView = newThrownKnifeView();
+        session.NewWeaponView = () => new WeaponView(session.Player.Id, weaponModels, levelShader);
+        session.WeaponView = session.NewWeaponView();
+        session.HideMeleeWeapons = weaponModels.HideMeleeWeapons;
+        session.NewThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
+        session.ThrownKnifeView = session.NewThrownKnifeView();
 
         // The level geometry is built here and sent to the graphics card - again only when a run brings a new layout.
         // The stones of walls, floors and ceilings (assets/textures/, issue #233). Only level 0, the catacombs, exists yet.
@@ -653,10 +514,10 @@ static void RunGame(
         using var levelTextures = LevelTextures.Load(
             Path.Combine(AppContext.BaseDirectory, "assets", "textures"), LevelTextureSet.For(LevelLayer.Catacombs), log);
         // A deep wall niche without its model leaves no hole in the wall face (issue #553).
-        Level LevelToDraw() => wallNicheView.AsDrawn(gameWorld.LevelAsBuilt, gameWorld.Showroom?.WallNiches ?? [], levelTextures);
-        using var levelRenderer = new LevelRenderer(LevelToDraw(), gameWorld.Surfaces, levelShader.Shader, levelTextures);
-        var renderedLevel = gameWorld.LevelAsBuilt;
-        var renderedSurfaces = gameWorld.Surfaces;
+        Level LevelToDraw() => wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures);
+        using var levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
+        var renderedLevel = session.GameWorld.LevelAsBuilt;
+        var renderedSurfaces = session.GameWorld.Surfaces;
 
         // Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.
         var runMusic = new RunMusic();
@@ -665,65 +526,65 @@ static void RunGame(
         // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
         void ReadEvents(bool worldWentOn = true)
         {
-            runMusic.Read(gameWorld);
-            foreach (var gameEvent in gameWorld.Events)
+            runMusic.Read(session.GameWorld);
+            foreach (var gameEvent in session.GameWorld.Events)
             {
-                dummyView.OnEvent(gameEvent, player.Position);
-                ghoulView.OnEvent(gameEvent);
-                gormView.OnEvent(gameEvent);
-                batView.OnEvent(gameEvent);
-                projectileView.OnEvent(gameEvent);
-                thrownKnifeView.OnEvent(gameEvent);
-                impactMarks.OnEvent(gameEvent);
-                strikeView.OnEvent(gameEvent);
-                wallBreakView.OnEvent(gameEvent, gameWorld.Doors, player.Position, gameWorld.Surfaces, gameWorld.Ticks);
-                columnLooks.OnEvent(gameEvent, gameWorld.Ticks, gameWorld.Gorm?.Position);
-                weaponView.OnEvent(gameEvent);
-                hitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(player.Melee, player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
-                damageFeedback.OnEvent(gameEvent);
-                screenEffects.OnEvent(gameEvent);
-                equipmentCard.OnEvent(gameEvent, player.Id);
-                hud?.OnEvent(gameEvent, player.Id);
+                session.DummyView.OnEvent(gameEvent, session.Player.Position);
+                session.GhoulView.OnEvent(gameEvent);
+                session.GormView.OnEvent(gameEvent);
+                session.BatView.OnEvent(gameEvent);
+                session.ProjectileView.OnEvent(gameEvent);
+                session.ThrownKnifeView.OnEvent(gameEvent);
+                session.ImpactMarks.OnEvent(gameEvent);
+                session.StrikeView.OnEvent(gameEvent);
+                session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
+                session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
+                session.WeaponView.OnEvent(gameEvent);
+                session.HitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+                session.DamageFeedback.OnEvent(gameEvent);
+                session.ScreenEffects.OnEvent(gameEvent);
+                session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
+                hud?.OnEvent(gameEvent, session.Player.Id);
             }
 
             // Once per tick, like the events: the edge effects count in ticks (issue #370).
-            screenEffects.Tick(player);
+            session.ScreenEffects.Tick(session.Player);
 
             // And the ways of what flies, for the trails (issue #831): after the events, which name their corners.
             if (worldWentOn)
             {
-                projectileView.Tick(gameWorld.Projectiles);
-                thrownKnifeView.Tick(gameWorld);
+                session.ProjectileView.Tick(session.GameWorld.Projectiles);
+                session.ThrownKnifeView.Tick(session.GameWorld);
             }
         }
 
         void UpdateViews(float frameSeconds)
         {
-            dummyView.Update(frameSeconds);
-            hitStop.Step(frameSeconds);
-            ghoulView.Update(hitStop);
-            batView.Update(frameSeconds);
-            projectileView.Update(frameSeconds);
-            pickupView.Update(frameSeconds);
-            impactMarks.Update(frameSeconds);
-            strikeView.Update(frameSeconds);
-            wallBreakView.Update(frameSeconds);
-            weaponView.Update(frameSeconds, player, hitStop.WeaponSeconds);
-            damageFeedback.Update(frameSeconds);
-            equipmentCard.Update(frameSeconds);
+            session.DummyView.Update(frameSeconds);
+            session.HitStop.Step(frameSeconds);
+            session.GhoulView.Update(session.HitStop);
+            session.BatView.Update(frameSeconds);
+            session.ProjectileView.Update(frameSeconds);
+            session.PickupView.Update(frameSeconds);
+            session.ImpactMarks.Update(frameSeconds);
+            session.StrikeView.Update(frameSeconds);
+            session.WallBreakView.Update(frameSeconds);
+            session.WeaponView.Update(frameSeconds, session.Player, session.HitStop.WeaponSeconds);
+            session.DamageFeedback.Update(frameSeconds);
+            session.EquipmentCard.Update(frameSeconds);
             hud?.Update(frameSeconds);
-            gormView.Update(gameWorld.Gorm, frameSeconds);
+            session.GormView.Update(session.GameWorld.Gorm, frameSeconds);
         }
 
         // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
         void DrawWorld(float alpha, float frameSeconds)
         {
-            var eye = player.InterpolatedEyePosition(alpha);
+            var eye = session.Player.InterpolatedEyePosition(alpha);
 
             // Looking direction, tilted down a little right after landing (the "nod"), jolted when hit.
-            var forward = player.View.ForwardTiltedDown(player.InterpolatedViewTilt(alpha));
-            var jolt = damageFeedback.Jolt();
-            forward += player.View.FlatRight * jolt.X + Vector3.UnitY * jolt.Y;
+            var forward = session.Player.View.ForwardTiltedDown(session.Player.InterpolatedViewTilt(alpha));
+            var jolt = session.DamageFeedback.Jolt();
+            forward += session.Player.View.FlatRight * jolt.X + Vector3.UnitY * jolt.Y;
             var camera = new Camera3D
             {
                 Position = eye,
@@ -732,17 +593,17 @@ static void RunGame(
                 FovY = LookSettings.FieldOfViewDegrees,
                 Projection = CameraProjection.Perspective,
             };
-            lastCamera = camera;
+            session.LastCamera = camera;
 
             levelShader.SetCameraPosition(eye);
-            levelShader.SetClock(gameWorld.Ticks);
+            levelShader.SetClock(session.GameWorld.Ticks);
 
             // The light of a shot lights the world before it is drawn (issue #853).
-            var (muzzleAt, muzzleStrength) = weaponView.MuzzleLight(eye, forward);
+            var (muzzleAt, muzzleStrength) = session.WeaponView.MuzzleLight(eye, forward);
             levelShader.SetMuzzleLight(muzzleAt, muzzleStrength);
 
             // And the light of a bullet's strike in stone (issue #858).
-            var (strikeAt, strikeStrength) = strikeView.Light();
+            var (strikeAt, strikeStrength) = session.StrikeView.Light();
             levelShader.SetStrikeLight(strikeAt, strikeStrength);
 
             // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
@@ -750,100 +611,100 @@ static void RunGame(
             picture.BeginDrawing();
             Raylib.ClearBackground(look.BackgroundColor);
             Raylib.BeginMode3D(camera);
-            if (!ReferenceEquals(renderedLevel, gameWorld.LevelAsBuilt) || !ReferenceEquals(renderedSurfaces, gameWorld.Surfaces))
+            if (!ReferenceEquals(renderedLevel, session.GameWorld.LevelAsBuilt) || !ReferenceEquals(renderedSurfaces, session.GameWorld.Surfaces))
             {
-                levelRenderer.Rebuild(LevelToDraw(), gameWorld.Surfaces);
-                renderedLevel = gameWorld.LevelAsBuilt;
-                renderedSurfaces = gameWorld.Surfaces;
+                levelRenderer.Rebuild(LevelToDraw(), session.GameWorld.Surfaces);
+                renderedLevel = session.GameWorld.LevelAsBuilt;
+                renderedSurfaces = session.GameWorld.Surfaces;
             }
 
             levelRenderer.Draw();
             levelShader.BeginFigures();
             var viewCone = new ViewCone(eye, forward, LookSettings.FieldOfViewDegrees, (float)picture.Width / picture.Height);
-            doorView.Draw(gameWorld.Doors, seconds, viewCone, gameWorld.Surfaces, levelTextures, portcullisView.HasGrate);
-            portcullisView.Draw(gameWorld.Doors, viewCone, gameWorld.Surfaces, levelTextures);
-            chestView.Draw(gameWorld.Chests, seconds);
-            stairsView.Draw(gameWorld.Stairs, seconds, viewCone, gameWorld.Surfaces, levelTextures);
-            wellView.Draw(gameWorld.Well, seconds, viewCone);
-            teleporterView.Draw(gameWorld.Teleporters, viewCone, levelShader);
-            crossbowSkeletonView.Draw(gameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
-            cryptWardenView.Draw(gameWorld.Showroom?.CryptWardens ?? [], viewCone);
-            cryptWardenView.DrawEnemies(gameWorld.CryptWardens, viewCone);
-            hunterView.Draw(gameWorld.Showroom?.Hunters ?? [], viewCone);
-            wallPillarView.Draw(gameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
-            ceilingArchView.Draw(gameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
-            wallNicheView.Draw(gameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
+            doorView.Draw(session.GameWorld.Doors, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures, portcullisView.HasGrate);
+            portcullisView.Draw(session.GameWorld.Doors, viewCone, session.GameWorld.Surfaces, levelTextures);
+            chestView.Draw(session.GameWorld.Chests, session.Seconds);
+            stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
+            wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
+            teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
+            crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
+            cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
+            cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, viewCone);
+            hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone);
+            wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
+            ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
+            wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
             portcullisView.Draw(
-                gameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(gameWorld.Ticks, gameWorld.Balance.Grates),
-                viewCone, gameWorld.Surfaces, levelTextures, doorView);
-            columnView.Draw(gameWorld.LevelAsBuilt, columnLooks, gameWorld.Showroom?.Columns ?? [], gameWorld.Ticks, viewCone);
-            foreach (var dummy in gameWorld.Dummies)
+                session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
+                viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
+            columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
+            foreach (var dummy in session.GameWorld.Dummies)
             {
-                dummyView.Draw(dummy);
+                session.DummyView.Draw(dummy);
             }
 
             // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
-            foreach (var ghoul in gameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
+            foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
             {
-                ghoulView.Draw(ghoul, hitStop.Shown(ghoul.Id, ghoul.ShownPosition));
+                session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition));
             }
 
-            if (gameWorld.Gorm is { } gorm)
+            if (session.GameWorld.Gorm is { } gorm)
             {
-                gormView.Draw(gorm, frameSeconds);
-                gormView.DrawEffects(gorm);
+                session.GormView.Draw(gorm, frameSeconds);
+                session.GormView.DrawEffects(gorm);
                 shockwaveView.Draw(gorm);
             }
 
-            foreach (var bat in gameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
+            foreach (var bat in session.GameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
             {
-                batView.Draw(bat, eye);
+                session.BatView.Draw(bat, eye);
             }
 
             // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
-            var statuses = EnemyStatusReadout.Of(gameWorld);
-            StatusView.DrawShimmer(statuses, gameWorld.Ticks, eye, levelShader);
+            var statuses = EnemyStatusReadout.Of(session.GameWorld);
+            StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
 
-            projectileView.Draw(gameWorld.Projectiles, alpha);
-            thrownKnifeView.Draw(gameWorld.FlyingKnives, gameWorld.StuckKnives, alpha);
-            pickupView.Draw(gameWorld.Pickups, alpha);
-            pickupView.DrawLoot(gameWorld.Loot, alpha);
-            pickupView.DrawEquipment(gameWorld.EquipmentDrops, alpha, gameWorld.Level, gameWorld.Ticks, levelShader, lootModels);
+            session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
+            session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
+            session.PickupView.Draw(session.GameWorld.Pickups, alpha);
+            session.PickupView.DrawLoot(session.GameWorld.Loot, alpha);
+            session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
 
-            impactMarks.Draw();
-            wallBreakView.Draw(doorView, levelShader, gameWorld.Ticks);
+            session.ImpactMarks.Draw();
+            session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);
             columnView.DrawDust(levelShader);
-            projectileView.DrawTrails(levelShader, alpha);
-            thrownKnifeView.DrawTrails(levelShader, alpha);
+            session.ProjectileView.DrawTrails(levelShader, alpha);
+            session.ThrownKnifeView.DrawTrails(levelShader, alpha);
 
             // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is
             // drawn before the weapons, whose pass has a depth of its own. The strikes come first: their holes write depth, the
             // smoke does not, so smoke standing in front of a hole covers it.
-            strikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
-            weaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
+            session.StrikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
+            session.WeaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
 
             // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
             // hide the figure (issue #433).
-            if (!shotBodiesShown && !onlyTheWorldShown)
+            if (!session.ShotBodiesShown && !session.OnlyTheWorldShown)
             {
-                weaponView.Draw(camera.Position, camera.Target - camera.Position);
+                session.WeaponView.Draw(camera.Position, camera.Target - camera.Position);
             }
 
             levelShader.EndFigures();
             levelShader.SetMuzzleLight(Vector3.Zero, 0f);
             levelShader.SetStrikeLight(Vector3.Zero, 0f);
-            if (shotBodiesShown)
+            if (session.ShotBodiesShown)
             {
-                ShotBodyView.Draw(gameWorld.Targets);
+                ShotBodyView.Draw(session.GameWorld.Targets);
             }
 
             Raylib.EndMode3D();
-            StatusView.DrawTimers(statuses, gameWorld.Level, camera, picture.Width, picture.Height);
+            StatusView.DrawTimers(statuses, session.GameWorld.Level, camera, picture.Width, picture.Height);
 
             // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
-            if (endSummary is null)
+            if (session.EndSummary is null)
             {
-                screenEffectsView.Draw(screenEffects, picture.Width, picture.Height);
+                screenEffectsView.Draw(session.ScreenEffects, picture.Width, picture.Height);
             }
 
             picture.EndDrawing();
@@ -881,56 +742,56 @@ static void RunGame(
         {
             Raylib.ClearBackground(LookSettings.BarColor);
             picture.DrawToScreen();
-            if (endSummary is null)
+            if (session.EndSummary is null)
             {
-                damageFeedback.Draw();
+                session.DamageFeedback.Draw();
             }
 
-            if (showroomLabelsShown && endSummary is null && !frozen && LabelsOf(gameWorld) is { } labels)
+            if (session.ShowroomLabelsShown && session.EndSummary is null && !frozen && session.LabelsOf(session.GameWorld) is { } labels)
             {
-                ShowroomLabelView.Draw(labels, gameWorld.Level, lastCamera, picture.Width, picture.Height);
+                ShowroomLabelView.Draw(labels, session.GameWorld.Level, session.LastCamera, picture.Width, picture.Height);
             }
 
-            hud?.Draw(gameWorld, player, picture.Width, picture.Height);
+            hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
             DrawFrameRate(debugInfo);
             if (!frozen)
             {
-                equipmentCard.Draw();
+                session.EquipmentCard.Draw();
             }
 
-            if (!boonOpen && !player.Menu.IsOpen && !travelWindow.IsOpen && !frozen)
+            if (!boonOpen && !session.Player.Menu.IsOpen && !travelWindow.IsOpen && !frozen)
             {
                 // The travel hint only where F offers nothing, so the two never share the line.
-                var target = gameWorld.InteractionTarget(player);
-                InteractionPrompt.Draw(target, player);
-                if (target is null && gameWorld.TeleporterUnder(player) is not null)
+                var target = session.GameWorld.InteractionTarget(session.Player);
+                InteractionPrompt.Draw(target, session.Player);
+                if (target is null && session.GameWorld.TeleporterUnder(session.Player) is not null)
                 {
                     TravelWindow.DrawHint();
                 }
             }
 
-            levelNameSeconds = LevelNameBanner.After(levelNameSeconds, frameSeconds);
+            session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, frameSeconds);
             if (!frozen)
             {
-                LevelBanner.Draw(gameWorld.LevelName, levelNameSeconds);
+                LevelBanner.Draw(session.GameWorld.LevelName, session.LevelNameSeconds);
             }
 
-            if (!frozen && !boonOpen && player.Menu.Page == PlayerMenuPage.Map)
+            if (!frozen && !boonOpen && session.Player.Menu.Page == PlayerMenuPage.Map)
             {
-                MapView.Draw(gameWorld, player, seconds);
+                MapView.Draw(session.GameWorld, session.Player, session.Seconds);
             }
 
-            if (player.IsInventoryOpen && !frozen)
+            if (session.Player.IsInventoryOpen && !frozen)
             {
-                InventoryWindow.Draw(gameWorld, player, seconds);
+                InventoryWindow.Draw(session.GameWorld, session.Player, session.Seconds);
             }
             else if (boonOpen && !frozen)
             {
-                BoonWindow.Draw(player, gameWorld.Balance.Boons);
+                BoonWindow.Draw(session.Player, session.GameWorld.Balance.Boons);
             }
             else if (travelWindow.IsOpen && !frozen)
             {
-                travelWindow.Draw(gameWorld, gameWorld.TravelChoices(player));
+                travelWindow.Draw(session.GameWorld, session.GameWorld.TravelChoices(session.Player));
             }
 
             if (menuOpen)
@@ -938,14 +799,14 @@ static void RunGame(
                 DrawMenuPage(onTitle: false);
             }
 
-            if (endSummary is not null)
+            if (session.EndSummary is not null)
             {
-                EndScreen.Draw(endMenu, endSummary);
+                EndScreen.Draw(endMenu, session.EndSummary);
             }
 #if DEBUG
             if (debugInfo)
             {
-                DrawDebugInfo(player);
+                DrawDebugInfo(session.Player);
                 if (reloadedNoticeSeconds > 0f)
                 {
                     PixelText.Draw("Balancing reloaded", 20, 160, 20, new Color(230, 190, 90, 255));
@@ -1035,19 +896,19 @@ static void RunGame(
             (PhotoSetup Setup, int Ticks) PlayScene(PhotoScene scene)
             {
                 var setup = scene.Build(studio);
-                StartScene(setup);
+                session.StartScene(setup);
                 if (setup.IsModelProbe)
                 {
                     // The single target of the model probe: the loaded model, as in the game.
-                    ghoulView = newGhoulView();
+                    session.GhoulView = session.NewGhoulView();
                 }
 
                 var ticks = setup.Run(afterTick: () =>
                 {
                     ReadEvents();
                     UpdateViews(SimulationClock.SecondsPerTick);
-                    seconds += SimulationClock.SecondsPerTick;
-                    levelNameSeconds = LevelNameBanner.After(levelNameSeconds, SimulationClock.SecondsPerTick);
+                    session.Seconds += SimulationClock.SecondsPerTick;
+                    session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, SimulationClock.SecondsPerTick);
                 });
                 Raylib.SetMousePosition(0, 0);
                 return (setup, ticks);
@@ -1099,7 +960,7 @@ static void RunGame(
                     // The destination choice is a window over the game, not a menu (issue #480).
                     if (setup.Menu == PhotoMenu.Travel)
                     {
-                        travelWindow.Open(gameWorld.TravelChoices(gameWorld.Player));
+                        travelWindow.Open(session.GameWorld.TravelChoices(session.GameWorld.Player));
                     }
 
                     menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel);
@@ -1116,7 +977,7 @@ static void RunGame(
             foreach (var clip in photos.Clips)
             {
                 var setup = clip.Build(studio);
-                StartScene(setup);
+                session.StartScene(setup);
                 var clipFolder = Path.Combine(photos.Folder, clip.Name);
                 Directory.CreateDirectory(clipFolder);
                 foreach (var old in Directory.EnumerateFiles(clipFolder, "frame-*.png"))
@@ -1147,8 +1008,8 @@ static void RunGame(
                     {
                         ReadEvents();
                         UpdateViews(SimulationClock.SecondsPerTick);
-                        seconds += SimulationClock.SecondsPerTick;
-                        levelNameSeconds = LevelNameBanner.After(levelNameSeconds, SimulationClock.SecondsPerTick);
+                        session.Seconds += SimulationClock.SecondsPerTick;
+                        session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, SimulationClock.SecondsPerTick);
                     });
                 var fps = clip.FramesPerSecond.ToString("0", CultureInfo.InvariantCulture);
                 log?.Info($"Clip '{clip.Name}': {taken.Count} pictures over {taken[^1]} ticks, {fps} per second: {clipFolder}");
@@ -1282,7 +1143,7 @@ static void RunGame(
         // Without the title screen (--room) the world built above is the run: it starts as "Start" would start it.
         if (!onTitle)
         {
-            StartFresh(gameWorld);
+            session.StartFresh(session.GameWorld);
         }
 
         // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
@@ -1290,7 +1151,7 @@ static void RunGame(
         {
             // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
             var gameFrameSeconds = Raylib.GetFrameTime() * speed;
-            seconds += gameFrameSeconds;
+            session.Seconds += gameFrameSeconds;
             EndSettingsDragOffPage();
 
             // Alt + Enter: window or borderless full screen (issue #350). The settings follow, so the menu shows it and the
@@ -1318,19 +1179,19 @@ static void RunGame(
 
             // L hides and shows the labels of the showroom (issue #283) and the signs of the test course (issue #718).
             // Presentation only, never part of the world.
-            if (LabelsOf(gameWorld) is not null && Raylib.IsKeyPressed(KeyboardKey.L))
+            if (session.LabelsOf(session.GameWorld) is not null && Raylib.IsKeyPressed(KeyboardKey.L))
             {
-                showroomLabelsShown = !showroomLabelsShown;
+                session.ShowroomLabelsShown = !session.ShowroomLabelsShown;
             }
 
             // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
             // menu), none on the end screen - as it stood after the latest frame.
-            sounds.Update(SoundBoard.MusicFor(new MusicSituation(onTitle, menuOpen, RunOver: endSummary is not null, Part: runMusic.PartIn(gameWorld))), Raylib.GetFrameTime());
+            sounds.Update(SoundBoard.MusicFor(new MusicSituation(onTitle, menuOpen, RunOver: session.EndSummary is not null, Part: runMusic.PartIn(session.GameWorld))), Raylib.GetFrameTime());
 
             // The loops of things in the world (issue #815: the water of the well), heard from where the player stands;
             // none without a world to listen to, held while the Esc menu is open. Core says which, how loud and from where.
             sounds.Loops(
-                onTitle || endSummary is not null ? SoundLoops.Silent : SoundLoops.For(gameWorld, SoundListener.Of(player)),
+                onTitle || session.EndSummary is not null ? SoundLoops.Silent : SoundLoops.For(session.GameWorld, SoundListener.Of(session.Player)),
                 held: menuOpen,
                 Raylib.GetFrameTime());
 
@@ -1352,7 +1213,7 @@ static void RunGame(
                     switch (TitleScreen.Update(titleMenu))
                     {
                         case TitleScreen.Start:
-                            StartFresh(newWorld(seed ?? Random.Shared.Next(), balance));
+                            session.StartFresh(newWorld(seed ?? Random.Shared.Next(), balance));
                             onTitle = false;
                             menuOpen = false;
                             break;
@@ -1384,17 +1245,17 @@ static void RunGame(
             // question before quitting (issue #349). Leaving the window (Alt+Tab) opens the menu, too. Not on the end screen.
             var wasMenuOpen = menuOpen;
             var escClosedOverlay = false;
-            if (endSummary is not null)
+            if (session.EndSummary is not null)
             {
                 menuOpen = false;
             }
             else if (Raylib.IsKeyPressed(KeyboardKey.Escape))
             {
-                if (!menuOpen && (boonOpen || player.Menu.IsOpen || travelWindow.IsOpen))
+                if (!menuOpen && (boonOpen || session.Player.Menu.IsOpen || travelWindow.IsOpen))
                 {
                     travelWindow.Close();
                     // The menu lives in Core: it closes with the next tick, like with Tab or G.
-                    if (player.Menu.IsOpen)
+                    if (session.Player.Menu.IsOpen)
                     {
                         menuKey = MenuKey.Close;
                     }
@@ -1434,7 +1295,7 @@ static void RunGame(
                         OpenMenuPage(MenuPage.Settings);
                         break;
                     case EscMenu.Title:
-                        LeaveRun();
+                        session.LeaveRun();
                         onTitle = true;
                         menuOpen = false;
                         titleMenu.Open();
@@ -1447,16 +1308,16 @@ static void RunGame(
                 PlayMenuClick(escMenu);
             }
 
-            if (endSummary is { } summary)
+            if (session.EndSummary is { } summary)
             {
                 switch (EndScreen.Update(endMenu, summary))
                 {
                     case EndScreen.NewRun:
-                        StartFresh(nextWorld(gameWorld));
+                        session.StartFresh(nextWorld(session.GameWorld));
                         break;
                     case EndScreen.Title:
                         onTitle = true;
-                        endSummary = null;
+                        session.EndSummary = null;
                         titleMenu.Open();
                         break;
                 }
@@ -1466,12 +1327,12 @@ static void RunGame(
 
             // The mouse is captured only while playing: free in the menu, on the end screen and while the bonus choice
             // is open (a click chooses; you walk on with the keys; only the player closes it, issue #346).
-            var frozen = menuOpen || endSummary is not null;
-            var inventoryOpen = player.IsInventoryOpen;
+            var frozen = menuOpen || session.EndSummary is not null;
+            var inventoryOpen = session.Player.IsInventoryOpen;
 
             // Both pages of the menu free the mouse, so it can click the tabs (issue #390).
-            var playerMenuOpen = player.Menu.IsOpen;
-            var capture = FocusPause.CapturesMouse(menuOpen, endSummary is not null, onTitle, boonOpen || playerMenuOpen || travelWindow.IsOpen);
+            var playerMenuOpen = session.Player.Menu.IsOpen;
+            var capture = FocusPause.CapturesMouse(menuOpen, session.EndSummary is not null, onTitle, boonOpen || playerMenuOpen || travelWindow.IsOpen);
             if (capture && !input.IsMouseCaptured)
             {
                 input.CaptureMouse();
@@ -1483,7 +1344,7 @@ static void RunGame(
 
             // 1. Input: looking around happens every frame, so it feels immediate.
             var playerInput = input.Read(keysWithFreeMouse: (boonOpen || playerMenuOpen || travelWindow.IsOpen) && !frozen);
-            gameWorld.Look(player, playerInput, settings.MouseSensitivity);
+            session.GameWorld.Look(session.Player, playerInput, settings.MouseSensitivity);
             interactPressed |= playerInput.Interact;
             slotChosen = playerInput.SelectSlot ?? slotChosen;
             wheelSteps += playerInput.CycleSlot;
@@ -1491,13 +1352,13 @@ static void RunGame(
             // The bonus choice (decision record 0008): X opens and closes it while boons wait; it stays open while walking
             // and when hit - only X or Esc close it (issue #346). Several level ups come one after the other. A dead
             // player takes no boon (Core), so the window closes and X stays locked - display only.
-            if (!frozen && !player.Menu.IsOpen && !travelWindow.IsOpen && !escClosedOverlay && !player.IsDead && Raylib.IsKeyPressed(KeyboardKey.X)
-                && player.PendingBoons > 0)
+            if (!frozen && !session.Player.Menu.IsOpen && !travelWindow.IsOpen && !escClosedOverlay && !session.Player.IsDead && Raylib.IsKeyPressed(KeyboardKey.X)
+                && session.Player.PendingBoons > 0)
             {
                 boonOpen = !boonOpen;
             }
 
-            if (player.PendingBoons == 0 || player.IsDead)
+            if (session.Player.PendingBoons == 0 || session.Player.IsDead)
             {
                 boonOpen = false;
             }
@@ -1505,7 +1366,7 @@ static void RunGame(
             boonOpenSeconds = boonOpen ? boonOpenSeconds + Raylib.GetFrameTime() : 0f;
             if (boonOpen && !frozen)
             {
-                chosenBoon ??= BoonWindow.Pick(player.CurrentOffer, boonOpenSeconds);
+                chosenBoon ??= BoonWindow.Pick(session.Player.CurrentOffer, boonOpenSeconds);
             }
 
             // The menu (issue #348): Tab opens the map page, G the equipment page (the inventory of decision record 0008);
@@ -1532,11 +1393,11 @@ static void RunGame(
 
             // The destination choice (issue #480): T at an unlocked teleporter, not over another window. Which destinations
             // there are and whether they are free comes from Core; the travel goes into the tick as input.
-            if (!frozen && !boonOpen && !player.Menu.IsOpen && !escClosedOverlay)
+            if (!frozen && !boonOpen && !session.Player.Menu.IsOpen && !escClosedOverlay)
             {
-                var choices = gameWorld.TravelChoices(player);
+                var choices = session.GameWorld.TravelChoices(session.Player);
                 travelWindow.Toggle(choices);
-                travelTo ??= travelWindow.Update(gameWorld, choices, Raylib.GetFrameTime());
+                travelTo ??= travelWindow.Update(session.GameWorld, choices, Raylib.GetFrameTime());
             }
             else
             {
@@ -1553,12 +1414,12 @@ static void RunGame(
             // 2. Simulation: as many fixed ticks as fit into the real time of the last frame.
             //    A chosen bonus is kept until a tick has taken it - not every frame has a tick.
             var ticks = accumulator.Advance(Raylib.GetFrameTime());
-            sounds.Play(oldCharges);
-            oldCharges = [];
+            sounds.Play(session.OldCharges);
+            session.OldCharges = [];
             for (var i = 0; i < ticks; i++)
             {
-                var ticksBefore = gameWorld.Ticks;
-                gameWorld.Tick(playerInput with
+                var ticksBefore = session.GameWorld.Ticks;
+                session.GameWorld.Tick(playerInput with
                 {
                     ChooseBoon = chosenBoon, Interact = interactPressed, Paused = frozen,
                     SelectSlot = slotChosen, CycleSlot = Math.Sign(wheelSteps),
@@ -1571,24 +1432,24 @@ static void RunGame(
                 interactPressed = false;
                 slotChosen = null;
                 wheelSteps = 0;
-                ReadEvents(worldWentOn: gameWorld.Ticks != ticksBefore);
+                ReadEvents(worldWentOn: session.GameWorld.Ticks != ticksBefore);
                 // Heard by this player (issue #491): from the side it comes from, quieter with distance; far-off wing
                 // beats stay silent (issue #297). On the world's clock: a paused tick moves no sound plan (issue #776).
-                sounds.Play(soundCues.For(gameWorld, soundPacks.Current, SoundListener.Of(player)));
+                sounds.Play(session.SoundCues.For(session.GameWorld, soundPacks.Current, SoundListener.Of(session.Player)));
             }
 
             // While the world stands still, a charge sound stands still with it, so its thump still falls on the full
             // charge (issue #776).
-            sounds.Hold(soundCues.PlayingChargeFiles, frozen);
+            sounds.Hold(session.SoundCues.PlayingChargeFiles, frozen);
 
             // Dead long enough, or won a moment ago: the end screen with the numbers of the run, which also go into the
             // logs. The world hands its summary out only once, so going back to the title (which clears the end screen)
             // never logs the same run again.
-            if (endSummary is null && (gameWorld.ShouldRestart || gameWorld.ShouldShowVictory)
-                && gameWorld.TakeEndSummary() is { } finished)
+            if (session.EndSummary is null && (session.GameWorld.ShouldRestart || session.GameWorld.ShouldShowVictory)
+                && session.GameWorld.TakeEndSummary() is { } finished)
             {
-                endSummary = finished;
-                WriteRun(finished);
+                session.EndSummary = finished;
+                session.WriteRun(finished);
                 endMenu.Open();
             }
 
@@ -1597,8 +1458,8 @@ static void RunGame(
             if (Raylib.IsKeyPressed(KeyboardKey.F5))
             {
                 // The same seed: the same layout again (unless the layout values changed), now with the new values.
-                LeaveRun();
-                StartFresh(newWorld(gameWorld.Seed, LoadBalance(balancePath, log)));
+                session.LeaveRun();
+                session.StartFresh(newWorld(session.GameWorld.Seed, LoadBalance(balancePath, log)));
                 log?.Info("Balancing reloaded.");
                 reloadedNoticeSeconds = 2f;
             }
@@ -1620,7 +1481,7 @@ static void RunGame(
         }
 
         // Closed in the middle of a run (window or "Quit").
-        LeaveRun();
+        session.LeaveRun();
 
         // Closed in the middle of a drag: the dragged value is still written.
         settingsDrag.End();
