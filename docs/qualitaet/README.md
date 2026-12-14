@@ -37,7 +37,9 @@ Bis zum Bericht vom 2026-12-01 dauerte der Lauf 3 bis 12 Minuten. Seit den Dauer
 - Ein Lauf im Release-Build hilft dem Bericht nicht: Mit Abdeckung dauerte er 38 Minuten, und der Compiler legt dort weniger Messpunkte an (14 502 statt rund 19 000 Zeilen), die Zahlen wären mit früheren Berichten nicht vergleichbar. Der Bericht bleibt deshalb bei Debug.
 - Coverlet läuft mit `SingleHit`: Eine Zeile wird einmal markiert statt bei jedem Durchlauf gezählt. Der Bericht fragt nur „erreicht oder nicht“, die Zahlen bleiben gleich (an zwei Testklassen verglichen: gleiche Abdeckung, 136 s statt 211 s; ohne Abdeckung 75 s).
 - Zwei ganze Läufe des Berichts hintereinander (mit `SingleHit`, Quellstand 826c839e) brauchten 55 min 14 s und 51 min 53 s und lieferten denselben Bericht. Die Zeitgrenze des CRAP-Schritts in `tools/qc-runde.ps1` steht deshalb auf 5400 s.
-- Schneller wird der Bericht erst, wenn die Dauerlauf-Tests im Debug-Build schneller werden.
+- Ursache des Unterschieds (gemessen, #1161): Es ist kein Debug-Code im Spiel, sondern der nicht optimierende Compiler und JIT im Debug-Build von `Core` (kaum Inlining, `System.Numerics`-Operatoren als echte Aufrufe). Beleg: ein Test aus `EnemyMinimumDistanceTests` brauchte mit Debug-Tests und Debug-`Core` 9 s, mit Debug-Tests und der Release-`Core.dll` 5 s, im ganzen Release-Build ebenfalls 5 s. Ein Eingriff im Spielcode brächte hier nichts; `Optimize` im Debug-Build von `Core` anzuschalten würde die Abdeckungszahlen unvergleichbar machen (siehe oben).
+- `EnemyMinimumDistanceTests` startet seine sieben Läufe seit #1161 nebeneinander statt nacheinander (gleiche 13 Testfälle und Prüfungen). Ganze Klasse im Debug-Build: 493 s statt 1586 s, gemessen am 2026-12-14 auf einem Rechner, auf dem eine fremde Sitzung gleichzeitig testete.
+- Schneller wird der Bericht weiter erst, wenn auch die übrigen Dauerlauf-Tests (`FirstPersonReachTests`, `BossLootSweepTests` u. a.) im Debug-Build schneller werden.
 
 ## Bericht lesen
 
