@@ -148,7 +148,7 @@ if ($j -match '/pulls\?') { if ($mode -eq 'pulls') { '[[{"number":2}]]' } else {
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-01'))
     $d1 = Join-Path $ziel '2026-02-01'
     Check 'full run: exit 0, ok line names GitHub counts' ($r.Code -eq 0 -and $r.Text -match 'Sicherung ok: .*GitHub 2 Issues, 2 PRs, 3 Board-Karten')
-    Check 'full run: personal setup counted, skipped ones named, local setting saved' ($r.Text -match 'Claude-Einrichtung 5 Dateien \(8 ausgelassen\), lokale Repository-Einstellung')
+    Check 'full run: personal setup counted, skipped ones named, local setting saved' ($r.Text -match 'Claude-Einrichtung 5 Dateien \(8 ausgelassen\), vom Namensfilter ausgelassen: [^,]*, lokale Repository-Einstellung')
     Check 'GitHub files, counts and rules exist' ((Test-Path (Join-Path $d1 'GitHub\issues-und-prs.json')) -and (Test-Path (Join-Path $d1 'GitHub\board-karten.json')) -and (Test-Path (Join-Path $d1 'GitHub\ruleset-7.json')) -and ((Get-Content -LiteralPath (Join-Path $d1 'GitHub\zaehlung.txt') -Raw) -match 'Issues:\s+gesichert 2, GitHub 2'))
     Check 'unprotected branch is noted, not an error' ((Get-Content -LiteralPath (Join-Path $d1 'GitHub\schutz-main.json') -Raw) -match 'nicht_lesbar')
     Check 'tool versions file lists git' ((Get-Content -LiteralPath (Join-Path $d1 'Werkzeug-Versionen.txt') -Raw) -match '== Git \(git\)\s+git version')
@@ -195,6 +195,27 @@ if ($j -match '/pulls\?') { if ($mode -eq 'pulls') { '[[{"number":2}]]' } else {
     Set-Content -LiteralPath (Join-Path $tief 'deep.md') -Value 'deep'
     $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl3, '-Ziel', $ziel, '-Datum', '2026-03-03')
     Check 'depth limit reached: exit 1, part named' ($r.Code -eq 1 -and $r.Text -match 'Tiefengrenze' -and $r.Text -match 'Sicherung GESCHEITERT: Teil Claude-persoenlich')
+    # Abort halfway: a file with a key pattern was already copied before the depth limit hit. It must not stay in the target.
+    New-Item -ItemType Directory -Path (Join-Path $cl3 'skills\0-first') | Out-Null
+    Set-Content -LiteralPath (Join-Path $cl3 'skills\0-first\notes.md') -Value 'invented ghp_FAKEFAKEFAKE9876'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl3, '-Ziel', $ziel, '-Datum', '2026-03-04')
+    $d6 = Join-Path $ziel '2026-03-04'
+    $rest = if (Test-Path (Join-Path $d6 'Claude-persoenlich')) { Alle-Text (Join-Path $d6 'Claude-persoenlich') } else { '' }
+    Check 'abort in the middle of copying leaves no file with a key pattern' ($r.Code -eq 1 -and $r.Text -match 'Tiefengrenze' -and $rest -notmatch 'ghp_' -and -not (Test-Path (Join-Path $d6 'Claude-persoenlich\skills\0-first\notes.md')) -and $r.Text -match 'Teilkopie entfernt' -and $r.Text -notmatch 'ghp_FAKE')
+
+    # Hints: UTF-16 without BOM, name filter named, doubled env block.
+    $cl4 = Join-Path $work 'claude4'
+    foreach ($d in 'skills\s1', 'skills\keybindings-help') { New-Item -ItemType Directory -Path (Join-Path $cl4 $d) | Out-Null }
+    [IO.File]::WriteAllBytes((Join-Path $cl4 'skills\s1\wide.md'), [Text.Encoding]::Unicode.GetBytes('x ghp_FAKEFAKEFAKE5555'))
+    Set-Content -LiteralPath (Join-Path $cl4 'skills\s1\fine.md') -Value 'fine'
+    Set-Content -LiteralPath (Join-Path $cl4 'skills\keybindings-help\a.md') -Value 'a'
+    Set-Content -LiteralPath (Join-Path $cl4 'settings.json') -Value '{"env":{"API_TOKEN":"zzzDOUBLEzzz"},"env":{}}'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl4, '-Ziel', $ziel, '-Datum', '2026-03-05')
+    $d7 = Join-Path $ziel '2026-03-05'
+    $alles7 = Alle-Text (Join-Path $d7 'Claude-persoenlich')
+    Check 'UTF-16 file without BOM and a key prefix is left out and named' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $d7 'Claude-persoenlich\skills\s1\wide.md')) -and (Test-Path (Join-Path $d7 'Claude-persoenlich\skills\s1\fine.md')) -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*wide.md')
+    Check 'name filter names what it dropped (paths only)' ($r.Text -match 'vom Namensfilter ausgelassen: skills.keybindings-help' -and -not (Test-Path (Join-Path $d7 'Claude-persoenlich\skills\keybindings-help')))
+    Check 'doubled env block: file left out, value nowhere' (-not (Test-Path (Join-Path $d7 'Claude-persoenlich\settings.json')) -and $alles7 -notmatch 'zzzDOUBLEzzz' -and $r.Text -notmatch 'zzzDOUBLEzzz' -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*settings.json')
 
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-02', '-OhneGitHub', '-OhnePersoenlich'))
     Check 'switches: no GitHub folder, no personal setup' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $ziel '2026-02-02\GitHub')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Claude-persoenlich')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Repository-lokal')))

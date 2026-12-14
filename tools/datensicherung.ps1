@@ -87,16 +87,25 @@ function First-Line([string]$text) { $z = @(($text -split "`r?`n") | Where-Objec
 $script:verboten = '(?i)credential|token|secret|\.env|key|password|passwd|auth|\.netrc|^\.ssh$|^id_|\.pem$|\.pfx$|\.p12$|^\.git$|^node_modules$'
 # Key-like patterns in the text of a file: such a file is not backed up.
 $script:schluessel = '(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{6,}|ghp_|gho_|github_pat_|(?<![A-Za-z0-9])xox[abprs]-|AKIA[0-9A-Z]{8,}|-----BEGIN|Bearer\s+[A-Za-z0-9._-]{12,}'
+$script:bekannt = 'sk-ant-|ghp_|github_pat_'
 function Test-Schluessel([string]$pfad) {
     $len = (Get-Item -LiteralPath $pfad -Force).Length
     if ($len -gt 20MB) { return $true }   # too big to read: leave it out rather than risk it
     $text = [IO.File]::ReadAllText($pfad)
-    if ($text.Substring(0, [math]::Min(8000, $text.Length)).Contains([string][char]0)) { return $false }   # binary
+    if ($text.Substring(0, [math]::Min(8000, $text.Length)).Contains([string][char]0)) {
+        # Binary or UTF-16 without BOM: the text patterns cannot see it, so the known prefixes are searched in the raw bytes (ASCII and UTF-16LE, both offsets).
+        $b = [IO.File]::ReadAllBytes($pfad)
+        $roh = [Text.Encoding]::GetEncoding(28591).GetString($b)
+        $u0 = [Text.Encoding]::Unicode.GetString($b)
+        $u1 = if ($b.Length -gt 1) { [Text.Encoding]::Unicode.GetString($b, 1, $b.Length - 1) } else { '' }
+        return (($roh -cmatch $script:bekannt) -or ($u0 -cmatch $script:bekannt) -or ($u1 -cmatch $script:bekannt))
+    }
     return ($text -cmatch $script:schluessel)
 }
 # Copies a folder tree. Links (junction, symlink, any reparse point) are NOT followed: they are counted and named in $script:links.
 # Reaching the depth limit is an error of the part, not a silent cut.
 $script:links = New-Object System.Collections.Generic.List[string]
+$script:namen = New-Object System.Collections.Generic.List[string]   # entries dropped by the name filter (paths only, never contents)
 function Copy-Gefiltert([string]$von, [string]$nach, [string]$rel, [int]$tiefe = 0) {
     $res = @{ Kopiert = 0; Uebersprungen = 0 }
     if ($tiefe -gt 12) { throw "Tiefengrenze erreicht bei $rel" }
@@ -104,7 +113,7 @@ function Copy-Gefiltert([string]$von, [string]$nach, [string]$rel, [int]$tiefe =
     foreach ($k in @(Get-ChildItem -LiteralPath $von -Force)) {
         $r = Join-Path $rel $k.Name
         if ($k.Attributes -band [IO.FileAttributes]::ReparsePoint) { $script:links.Add($r); $res.Uebersprungen++; continue }
-        if ($k.Name -match $script:verboten) { $res.Uebersprungen++; continue }
+        if ($k.Name -match $script:verboten) { $script:namen.Add($r); $res.Uebersprungen++; continue }
         if ($k.PSIsContainer) {
             $x = Copy-Gefiltert $k.FullName (Join-Path $nach $k.Name) $r ($tiefe + 1)
             $res.Kopiert += $x.Kopiert; $res.Uebersprungen += $x.Uebersprungen
@@ -139,6 +148,8 @@ function Save-Settings([string]$quelle, [string]$ziel) {
         $text = $text.Replace('\u003c', '<').Replace('\u003e', '>')   # keep the marker readable
     }
     if ($text -cmatch $script:schluessel) { return 'ausgelassen' }
+    # Nothing was replaced, but the text still holds an env value: a second env block hid the first one from the parser. Leave the file out.
+    if ($n -eq 0 -and $text -cmatch '(?i)"env"\s*:\s*\{\s*"[^"]*"\s*:\s*"(?!<entfernt>)') { return 'ausgelassen' }
     Write-Utf8 $ziel $text
     if ($n -gt 0) { return 'bereinigt' } else { return 'kopiert' }
 }
@@ -251,34 +262,42 @@ function Save-Werkzeuge([string]$datei) {
 function Save-Persoenlich([string]$dir) {
     if (-not (Test-Path -LiteralPath $ClaudeOrdner -PathType Container)) { throw "Claude-Ordner fehlt: $ClaudeOrdner" }
     New-Item -ItemType Directory -Path $dir | Out-Null
-    $kopiert = 0; $skip = 0; $bereinigt = @(); $raus = @()
-    $script:links.Clear()
-    $benannt = @('skills', 'agents', 'commands', 'settings.json', 'keybindings.json', 'CLAUDE.md')
-    foreach ($n in $benannt) {
-        $q = Join-Path $ClaudeOrdner $n
-        $it = Get-Item -LiteralPath $q -Force -ErrorAction SilentlyContinue
-        if (-not $it) { continue }
-        if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { $script:links.Add($n); $skip++; continue }
-        if ($it.PSIsContainer) {
-            $r = Copy-Gefiltert $q (Join-Path $dir $n) $n
-            $kopiert += $r.Kopiert; $skip += $r.Uebersprungen
-        } elseif ($n -eq 'settings.json') {
-            $st = Save-Settings $q (Join-Path $dir $n)
-            if ($st -eq 'ausgelassen') { $raus += $n } else { $kopiert++; if ($st -eq 'bereinigt') { $bereinigt += $n } }
-        } else { Copy-Item -LiteralPath $q -Destination (Join-Path $dir $n); $kopiert++ }
+    $script:links.Clear(); $script:namen.Clear()
+    try {
+        $kopiert = 0; $skip = 0; $bereinigt = @(); $raus = @()
+        $benannt = @('skills', 'agents', 'commands', 'settings.json', 'keybindings.json', 'CLAUDE.md')
+        foreach ($n in $benannt) {
+            $q = Join-Path $ClaudeOrdner $n
+            $it = Get-Item -LiteralPath $q -Force -ErrorAction SilentlyContinue
+            if (-not $it) { continue }
+            if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { $script:links.Add($n); $skip++; continue }
+            if ($it.PSIsContainer) {
+                $r = Copy-Gefiltert $q (Join-Path $dir $n) $n
+                $kopiert += $r.Kopiert; $skip += $r.Uebersprungen
+            } elseif ($n -eq 'settings.json') {
+                $st = Save-Settings $q (Join-Path $dir $n)
+                if ($st -eq 'ausgelassen') { $raus += $n } else { $kopiert++; if ($st -eq 'bereinigt') { $bereinigt += $n } }
+            } else { Copy-Item -LiteralPath $q -Destination (Join-Path $dir $n); $kopiert++ }
+        }
+        # Check of the copy: names, then key-like patterns in the text of every file. A hit removes the file.
+        $wurzel = (Get-Item -LiteralPath $dir).FullName
+        $falsch = @(Get-ChildItem -LiteralPath $dir -Recurse -Force | Where-Object { $_.Name -match $script:verboten -and -not ($_.PSIsContainer -eq $false -and $_.DirectoryName -eq $wurzel -and $benannt -contains $_.Name) })
+        if ($falsch.Count -gt 0) { throw "Kopie enthaelt $($falsch.Count) verbotene Namen (z. B. $($falsch[0].Name))" }
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force)) {
+            if (Test-Schluessel $f.FullName) { $raus += $f.Name; $kopiert--; Remove-Item -LiteralPath $f.FullName -Force }
+        }
+        $ist = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force).Count
+        if ($ist -ne $kopiert) { throw "Kopie hat $ist Dateien, erwartet $kopiert" }
+    } catch {
+        # A part that fails halfway must not leave files that were never checked for keys: the whole copy of this run is removed.
+        $m = $_.Exception.Message
+        try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop; $m += ' (Teilkopie entfernt, nichts ungeprueftes im Ziel)' } catch { $m += ' (Teilkopie konnte NICHT entfernt werden: ' + $dir + ')' }
+        throw $m
     }
-    # Check of the copy: names, then key-like patterns in the text of every file. A hit removes the file.
-    $wurzel = (Get-Item -LiteralPath $dir).FullName
-    $falsch = @(Get-ChildItem -LiteralPath $dir -Recurse -Force | Where-Object { $_.Name -match $script:verboten -and -not ($_.PSIsContainer -eq $false -and $_.DirectoryName -eq $wurzel -and $benannt -contains $_.Name) })
-    if ($falsch.Count -gt 0) { throw "Kopie enthaelt $($falsch.Count) verbotene Namen (z. B. $($falsch[0].Name))" }
-    foreach ($f in @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force)) {
-        if (Test-Schluessel $f.FullName) { $raus += $f.Name; $kopiert--; Remove-Item -LiteralPath $f.FullName -Force }
-    }
-    $ist = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force).Count
-    if ($ist -ne $kopiert) { throw "Kopie hat $ist Dateien, erwartet $kopiert" }
     $t = "Claude-Einrichtung $kopiert Dateien ($($skip + $raus.Count) ausgelassen)"
     if ($bereinigt.Count -gt 0) { $t += ", env-Werte entfernt in $($bereinigt -join ' ')" }
     if ($script:links.Count -gt 0) { $t += ", Links nicht gefolgt: $($script:links -join ' ')" }
+    if ($script:namen.Count -gt 0) { $t += ", vom Namensfilter ausgelassen: $((@($script:namen | Select-Object -First 20) -join ' ')) $(if ($script:namen.Count -gt 20) { '(und ' + ($script:namen.Count - 20) + ' weitere)' })".TrimEnd() }
     if ($raus.Count -gt 0) { $t += ", MIT AUSLASSUNGEN (Schluessel-Muster): $($raus -join ' ')" }
     return $t
 }
