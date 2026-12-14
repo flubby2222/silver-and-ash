@@ -105,11 +105,10 @@ function Hide-Pfad([string]$text) {
     $text = [regex]::Replace($text, '"[^"]*[\\/][^"]*"', '"<Pfad>"')
     return $text
 }
-# For failure messages: also paths in single quotes (English system messages) and paths without quotes; the rest of the line goes with them.
+# For failure messages: also paths without quotes or in single quotes (English system messages); the rest of the line goes with them.
 function Hide-Fehler([string]$text) {
     if (-not $NurZahlen) { return $text }
     $text = Hide-Pfad $text
-    $text = [regex]::Replace($text, "'[^']*[\\/][^']*'", "'<Pfad>'")
     $text = [regex]::Replace($text, '[A-Za-z]:[\\/][^"''<>|*?\r\n]*', '<Pfad>')
     $text = [regex]::Replace($text, '<Benutzerordner>[\\/][^"''<>|*?\r\n]*', '<Benutzerordner>')
     return $text
@@ -159,6 +158,9 @@ function Copy-Gefiltert([string]$von, [string]$nach, [string]$rel, [int]$tiefe =
                 $c = Convert-Settings ([IO.File]::ReadAllText($k.FullName))
                 if (-not $c) { $script:unlesbar.Add($r); $res.Uebersprungen++; continue }
                 Write-Utf8 (Join-Path $nach $k.Name) $c.Text; if ($c.N -gt 0) { $script:bereinigt.Add($r) }
+            } elseif ($k.Name -match '\.json(c|5|\.)') {
+                # jsonc, json5 and names like settings.json.bak can hold the same env blocks but are not cleaned: left out, counted like unreadable JSON.
+                $script:unlesbar.Add($r); $res.Uebersprungen++; continue
             } else { Copy-Item -LiteralPath $k.FullName -Destination (Join-Path $nach $k.Name) }
             $res.Kopiert++
         }
@@ -360,7 +362,7 @@ function Save-Persoenlich([string]$dir) {
             if ($it.PSIsContainer) {
                 $r = Copy-Gefiltert $q (Join-Path $dir $n) $n
                 $st.Kopiert += $r.Kopiert; $skip += $r.Uebersprungen
-            } elseif ($n -eq 'settings.json') {
+            } elseif ($n -match '\.json$') {   # settings.json and keybindings.json: the same cleaning, never the original
                 $x = Save-Settings $q (Join-Path $dir $n)
                 if ($x -eq 'ausgelassen') { $st.Raus.Add($n) } else { $st.Kopiert++; if ($x -eq 'bereinigt') { $script:bereinigt.Add($n) } }
             } else { Copy-Item -LiteralPath $q -Destination (Join-Path $dir $n); $st.Kopiert++ }

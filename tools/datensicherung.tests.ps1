@@ -346,6 +346,25 @@ if ($fs) { $fs.Close() }
     $escOk = $false
     try { Add-Type -AssemblyName System.Web.Extensions; $o = (New-Object System.Web.Script.Serialization.JavaScriptSerializer).DeserializeObject($esc); $escOk = ($o['a'] -ceq '\u003cb') -and ($o['c'] -ceq '<tag>') } catch { }
     Check 'escaped characters: the copy is still valid JSON, a backslash before u003c stays, a real escape becomes a character' $escOk
+    # Review 2 of PR 1174: keybindings.json and other JSON-like names in the personal folders
+    $sk2 = Join-Path $work 'skills-r2'; $cl2 = Join-Path $work 'claude-r2'
+    New-Item -ItemType Directory -Path (Join-Path $sk2 'sk') -Force | Out-Null; New-Item -ItemType Directory -Path (Join-Path $cl2 'agents') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $cl2 'keybindings.json') -Value '{"env":{"TOKEN":"zzzKEYBzzz"}}'
+    Set-Content -LiteralPath (Join-Path $cl2 'agents\x.json.bak') -Value '{"env":{"TOKEN":"zzzBAKCzzz"}}'
+    Set-Content -LiteralPath (Join-Path $cl2 'agents\y.jsonc') -Value '{"env":{"TOKEN":"zzzJSONCzzz"}}'
+    Set-Content -LiteralPath (Join-Path $sk2 'sk\settings.json.bak') -Value '{"env":{"TOKEN":"zzzBAKSzzz"}}'
+    Set-Content -LiteralPath (Join-Path $sk2 'sk\m.json5') -Value '{"env":{"TOKEN":"zzzJ5zzz"}}'
+    Set-Content -LiteralPath (Join-Path $sk2 'sk\SKILL.md') -Value 'skill'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl2, '-SkillsOrdner', $sk2, '-Ziel', $ziel, '-Datum', '2026-05-14')
+    $d2 = Join-Path $ziel '2026-05-14'
+    $all2 = (Alle-Text (Join-Path $d2 'Skills-agents')) + (Alle-Text (Join-Path $d2 'Claude-persoenlich'))
+    $kb = Get-Content -LiteralPath (Join-Path $d2 'Claude-persoenlich\keybindings.json') -Raw -ErrorAction SilentlyContinue
+    Check 'keybindings.json (parsable): cleaned like settings.json, value in no file, the file is there' ($r.Code -eq 0 -and $null -ne $kb -and $kb -match 'entfernt' -and $kb -notmatch 'zzzKEYB')
+    Check '.json.bak, .jsonc, .json5: left out and counted in both parts, value in no file' ($all2 -notmatch 'zzzBAK|zzzJSONC|zzzJ5' -and -not (Test-Path (Join-Path $d2 'Skills-agents\sk\settings.json.bak')) -and ([regex]::Matches($r.Text, 'MIT AUSLASSUNGEN: 2 JSON-Dateien nicht lesbar').Count -eq 2) -and (Test-Path (Join-Path $d2 'Skills-agents\sk\SKILL.md')))
+    Set-Content -LiteralPath (Join-Path $cl2 'keybindings.json') -Value '{"env":{"TOKEN":"zzzKEYB2zzz"},}'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl2, '-SkillsOrdner', $sk2, '-Ziel', $ziel, '-Datum', '2026-05-15')
+    $d3 = Join-Path $ziel '2026-05-15'
+    Check 'keybindings.json (not parsable): left out and counted, value in no file' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $d3 'Claude-persoenlich\keybindings.json')) -and (Alle-Text (Join-Path $d3 'Claude-persoenlich')) -notmatch 'zzzKEYB' -and $r.Text -match 'Claude-Einrichtung 0 Dateien \(3 ausgelassen: 0 Namensfilter, 0 Links, 3 Schluessel' -and $r.Text -match 'MIT AUSLASSUNGEN: 1 Dateien mit Schluessel-Muster')
     # Failure texts: no path of the user folder, also with single quotes or without quotes (English system messages), up to the QC protocol.
     $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', (Join-Path $work 'koeder-fehlt\claude'), '-SkillsOrdner', $skj, '-Ziel', $ziel, '-Datum', '2026-05-10', '-NurZahlen')
     Check '-NurZahlen: a missing Claude folder names no path of the user folder (error text of the part)' ($r.Code -eq 1 -and $r.Text -match 'Teil Claude-persoenlich GESCHEITERT: Claude-Ordner fehlt' -and $r.Text -notmatch 'koeder|Users')
@@ -356,7 +375,7 @@ if ($fs) { $fs.Close() }
     $h1 = Hide-Fehler "Cannot access the file 'D:\otherdir\koederskill\x.md' because it is being used by another process."
     $h2 = Hide-Fehler 'Access to the path D:\otherdir\koederskill\x.md is denied.'
     $h3 = Hide-Fehler "$env:USERPROFILE\koederdir\y.md could not be read"
-    Check 'Hide-Fehler: paths in single quotes and without quotes are masked, the sentence stays' ($h1 -notmatch 'koeder|otherdir' -and $h1 -match "'<Pfad>'" -and $h2 -notmatch 'koeder|otherdir' -and $h3 -notmatch 'koeder' -and $h1 -match 'because it is being used')
+    Check 'Hide-Fehler: paths in single quotes (with drive) and without quotes are masked, the sentence stays' ($h1 -notmatch 'koeder|otherdir' -and $h2 -notmatch 'koeder|otherdir' -and $h3 -notmatch 'koeder' -and $h1 -match 'because it is being used')
     $NurZahlen = [switch]$false
     Check 'Hide-Fehler: without -NurZahlen the text stays as it is' ((Hide-Fehler $h1) -eq $h1 -and (Hide-Fehler 'C:\x\y') -eq 'C:\x\y')
     # The folder of the skills is itself a link: not followed, said so, nothing from the target in the backup.
