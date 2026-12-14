@@ -15,7 +15,7 @@
 #           the CRAP step compares with the newest earlier crap-*.md in this folder
 # -Repo     GitHub repository for the overlap checker
 # -Zeitgrenze       seconds per step before only that step's own process tree is ended and the step counts as failed (default 300)
-# -ZeitgrenzeCrap   the same for the CRAP step, which runs the Core tests with coverage (default 1800)
+# -ZeitgrenzeCrap   the same for the CRAP step, which runs the Core tests with coverage (default 5400: the whole step took 52 and 55 minutes on 2026-12-14, issue #1157)
 #                   (0 = no limit for a step, for both switches)
 # -SicherungsZiel   target folder of the backup step (default: the default of tools/datensicherung.ps1)
 # -OhneSicherung    skip the backup step (for trial runs into a temp folder); the protocol then has no backup row
@@ -29,7 +29,7 @@ param(
     [string]$Ausgabe = '',
     [string]$Repo = 'flubby2222/silver-and-ash',
     [int]$Zeitgrenze = 300,
-    [int]$ZeitgrenzeCrap = 1800,
+    [int]$ZeitgrenzeCrap = 5400,
     [string]$SicherungsZiel = '',
     [switch]$OhneSicherung
 )
