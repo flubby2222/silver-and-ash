@@ -370,7 +370,7 @@ if ($fs) { $fs.Close() }
     Check '-NurZahlen: a missing Claude folder names no path of the user folder (error text of the part)' ($r.Code -eq 1 -and $r.Text -match 'Teil Claude-persoenlich GESCHEITERT: Claude-Ordner fehlt' -and $r.Text -notmatch 'koeder|Users')
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'datensicherung.ps1'), [ref]$null, [ref]$null)
     foreach ($fn in 'Hide-Pfad', 'Hide-Fehler') { . ([scriptblock]::Create(($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fn }, $true)[0].Extent.Text))) }
-    $NurZahlen = [switch]$true; $ClaudeOrdner = 'C:\Users\someone\.claude'; $SkillsOrdner = 'C:\Users\someone\.agents\skills'
+    $NurZahlen = [switch]$true; $ClaudeOrdner = Join-Path $env:USERPROFILE '.claude'; $SkillsOrdner = Join-Path $env:USERPROFILE '.agents\skills'
     $env:USERPROFILE = $env:USERPROFILE
     $h1 = Hide-Fehler "Cannot access the file 'D:\otherdir\koederskill\x.md' because it is being used by another process."
     $h2 = Hide-Fehler 'Access to the path D:\otherdir\koederskill\x.md is denied.'
