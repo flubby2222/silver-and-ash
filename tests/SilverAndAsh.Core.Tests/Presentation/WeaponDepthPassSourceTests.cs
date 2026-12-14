@@ -73,7 +73,7 @@ public class WeaponDepthPassSourceTests
     public void The_game_draws_the_weapons_within_the_3d_picture_of_the_world()
     {
         var begin = Program.IndexOf("Raylib.BeginMode3D(", StringComparison.Ordinal);
-        var weapons = Program.IndexOf("weaponView.Draw(", StringComparison.Ordinal);
+        var weapons = Program.IndexOf("session.WeaponView.Draw(", StringComparison.Ordinal);
         var end = Program.IndexOf("Raylib.EndMode3D();", StringComparison.Ordinal);
 
         Assert.True(begin < weapons && weapons < end, "Program.cs no longer draws the weapons between BeginMode3D and EndMode3D.");
