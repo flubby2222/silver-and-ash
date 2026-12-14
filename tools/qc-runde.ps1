@@ -5,6 +5,7 @@
 # ReportGenerator from NuGet only if it is missing from the local cache (dotnet list package only queries NuGet).
 # No Stryker: that belongs to the big round.
 # First step: tools/datensicherung.ps1 writes a backup of the repository and the vault to another drive (issue #1155).
+# It runs with -NurZahlen: the protocol is committed and gets numbers only, no names or paths from the Claude folder (issue #1172).
 #
 # Usage (from anywhere; the CRAP step runs the Core tests with coverage: 3 to 12 minutes):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/qc-runde.ps1
@@ -58,17 +59,14 @@ $voriges = Get-VorigesProtokoll $Ausgabe $Datum
 $slnx = Join-Path $root 'SilverAndAsh.slnx'
 $projekte = @(Select-String -LiteralPath $slnx -Pattern '<Project Path=').Count
 
-$sicherung = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\datensicherung.ps1'), '-Datum', $Datum)
-if ($SicherungsZiel -ne '') { $sicherung += @('-Ziel', $SicherungsZiel) }
+$sicherung = Get-SicherungArgumente $root $Datum $SicherungsZiel
 
 $schritte = @(
     @{ Id = 'sicherung'; Name = 'Datensicherung'; Zeit = 1800
         Datei = $ps; Kodierung = 'konsole'; Argumente = $sicherung
         Auswerten = {
             param($text)
-            $m = [regex]::Match($text, '(?m)^Sicherung ok: (.+)$')
-            if (-not $m.Success) { throw 'Zeile "Sicherung ok: ..." fehlt.' }
-            @{ Zusammenfassung = $m.Groups[1].Value.Trim() }
+            Get-SicherungErgebnis $text
         } }
     @{ Id = 'pakete'; Name = 'Pakete mit bekannter Sicherheitsl~ucke'
         Datei = 'dotnet'; Argumente = @('list', $slnx, 'package', '--vulnerable', '--include-transitive')
