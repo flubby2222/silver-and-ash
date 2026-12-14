@@ -34,9 +34,9 @@ Der normale `dotnet test` misst **keine** Abdeckung; Coverlet sammelt nur, wenn 
 Bis zum Bericht vom 2026-12-01 dauerte der Lauf 3 bis 12 Minuten. Seit den Dauerlauf-Tests aus #987 (2026-12-08) dauert der ganze Schritt rund 50 Minuten; in der QC-Runde vom 2026-12-14 scheiterte der Bericht deshalb dreimal an Zeitgrenzen (#1157). Gemessen am 2026-12-14 auf ruhigem Rechner:
 
 - Die Core-Tests brauchen im Debug-Build auch **ohne** Abdeckung 26 Minuten. Davon bestimmt eine Klasse die Dauer: `EnemyMinimumDistanceTests` mit 1586 s, weil ihre sieben Durchläufe nacheinander laufen (im Release-Build 190 s; die CI baut in Release und merkt davon nichts).
-- Ein Lauf im Release-Build hilft dem Bericht nicht: Mit Abdeckung dauerte er 38 Minuten, und der Compiler legt dort weniger Messpunkte an (14 502 statt rund 17 600 Zeilen), die Zahlen wären mit früheren Berichten nicht vergleichbar. Der Bericht bleibt deshalb bei Debug.
+- Ein Lauf im Release-Build hilft dem Bericht nicht: Mit Abdeckung dauerte er 38 Minuten, und der Compiler legt dort weniger Messpunkte an (14 502 statt rund 19 000 Zeilen), die Zahlen wären mit früheren Berichten nicht vergleichbar. Der Bericht bleibt deshalb bei Debug.
 - Coverlet läuft mit `SingleHit`: Eine Zeile wird einmal markiert statt bei jedem Durchlauf gezählt. Der Bericht fragt nur „erreicht oder nicht“, die Zahlen bleiben gleich (an zwei Testklassen verglichen: gleiche Abdeckung, 136 s statt 211 s; ohne Abdeckung 75 s).
-- Zwei ganze Läufe des Berichts hintereinander brauchten 55 min 14 s und 51 min 53 s und lieferten denselben Bericht. Die Zeitgrenze des CRAP-Schritts in `tools/qc-runde.ps1` steht deshalb auf 5400 s.
+- Zwei ganze Läufe des Berichts hintereinander (mit `SingleHit`, Quellstand 826c839e) brauchten 55 min 14 s und 51 min 53 s und lieferten denselben Bericht. Die Zeitgrenze des CRAP-Schritts in `tools/qc-runde.ps1` steht deshalb auf 5400 s.
 - Schneller wird der Bericht erst, wenn die Dauerlauf-Tests im Debug-Build schneller werden.
 
 ## Bericht lesen
