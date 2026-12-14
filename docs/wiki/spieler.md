@@ -60,4 +60,4 @@ Start- und Höchstleben `balance:player.maxHealth`. Blutphiole und Boons erhöhe
 ## Ungeprüft
 
 - Wie die Fertigkeits-Punkte (`balance:skills.levelsPerPoint`) im Spiel ausgegeben werden, wurde nicht gelesen.
-- Die Darstellung des Ausdauerbalkens (Farben, Form) steht auf der Seite [Anzeige](hud.md), dort ebenfalls nur soweit gelesen.
+- Die Darstellung des Ausdauerbalkens (Farben, Form) steht auf der Seite [HUD](hud.md), dort ebenfalls nur soweit gelesen.

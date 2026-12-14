@@ -26,7 +26,7 @@ Ein Level ist ein Raster aus Zellen von 2 x 2 m mit je einer Boden- und einer De
 
 ## Brunnen (ist so)
 
-Ein Brunnen steht in jedem Level (`balance:well.levelChance`); man nutzt ihn einmal. Ob der Wurf glückt, entscheidet ein Würfelwurf mit `balance:well.luckChance`; das Glück wird nur erzählt und gehört, gibt noch nichts (Kommentar in balance.json, Issue #438; vorläufig).
+Ein Level hat mit der Chance `balance:well.levelChance` einen Brunnen (vorläufig: jedes Level); man nutzt ihn einmal. Ob der Wurf glückt, entscheidet ein Würfelwurf mit `balance:well.luckChance`; das Glück wird nur erzählt und gehört, gibt noch nichts (Kommentar in balance.json, Issue #438; vorläufig).
 
 ## Ungeprüft
 

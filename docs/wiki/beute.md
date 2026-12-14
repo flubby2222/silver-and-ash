@@ -22,10 +22,10 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
 
 ## Erfahrung, Stufen, Boni (ist so)
 
-- Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.cryptWarden`), vervielfacht mit `1 + balance:boons.experience` je gewähltem Erfahrungs-Bonus ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
+- Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.cryptWarden`), vervielfacht mit `1 + Anzahl * balance:boons.experience` (Anzahl = gewählte Erfahrungs-Boni, nicht verzinst) ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
 - Stufenaufstieg: Der Überschuss bleibt erhalten; mehrere Stufen auf einmal sind möglich. Die Kosten je Stufe stehen in `balance:experience.levelCosts` (je Eintrag gilt ab seiner Stufe, bis der nächste beginnt).
 - Jeder Aufstieg legt ein Angebot von `balance:boons.offered` verschiedenen Boni an; im Spiel öffnet man es mit X (siehe [Bedienung](bedienung.md)); die Welt läuft währenddessen weiter ([GameWorld.Tick](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Kommentar vor `ChooseBoon`).
-- Die vier Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, mit allen Waffen, additiv je Wahl) und Erfahrung (`balance:boons.experience`). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
+- Die vier Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl) und Erfahrung (`balance:boons.experience`). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
 - Fertigkeitspunkte: ein Punkt je `balance:skills.levelsPerPoint` Stufen (`GainSkillPointAt`). Wofür man sie ausgibt: ungeprüft.
 
 ## Truhen (ist so)
@@ -48,14 +48,14 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 | --- | --- | --- |
 | Hunter's Boots | Worn | schneller laufen, `balance:items.huntersBootsSpeed` |
 | Iron Flask | Worn | Blutfläschchen heilen mehr, `balance:items.ironFlaskHeal` |
-| Silver Rosary | Forged | jeder Kill heilt, `balance:items.silverRosaryHeal` |
+| Silver Rosary | Forged | ein Kill des Trägers heilt (`Player.HealByKill`), `balance:items.silverRosaryHeal` |
 | Quickdraw Holster | Forged | Nachladen kürzer, `balance:items.quickdrawHolsterReload` |
 | Blade Parry | Royal | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
 | Hunter's Eye | Royal | Kopftreffer mehr Schaden, `balance:items.huntersEyeHeadshot` |
 | Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
 
-Die Texte in `Items.Info` nennen feste Zahlen (zum Beispiel 10 %, 50 %, 3, 30 %, 5 %, 30); die Werte selbst stehen in balance.json. Ändert man dort eine Zahl, bleibt der Text im Code ungeändert. Das ist eine Abweichung zwischen Anzeigetext und Wert, die nur bei geändertem Balancing sichtbar wird (nicht geprüft, ob die Anzeige im Spiel diese Texte benutzt).
+Die Texte in `Items.Info` nennen feste Zahlen (10 %, 50 %, 3, 30 %, 50 %, 5 %, 30); die Werte selbst stehen in balance.json. Ändert man dort eine Zahl, bleibt der Text im Code ungeändert. Das ist eine Abweichung zwischen Anzeigetext und Wert, die nur bei geändertem Balancing sichtbar wird Die Ausrüstungskarte zeigt diese Texte (`EquipmentCardText.Effect`, nach dem Review gelesen); die Boni rechnen ihre Texte dagegen aus den Werten (`BoonTexts.Effect`)..
 
 ## Ungeprüft
 

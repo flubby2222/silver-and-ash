@@ -15,7 +15,7 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | R | nachladen |
 | 1, 2, 3 oder Mausrad | Fernkampfplatz wählen |
 | F | benutzen: Truhe, Tür, Beute, Treppe, Brunnen ([Beute](beute.md), [Level](level.md)) |
-| X | Bonus wählen, wenn einer wartet |
+| X | Bonuswahl öffnen und schließen, solange ein Bonus wartet; gewählt wird per Klick oder mit 1 bis 4 ([BoonWindow.cs](../../src/SilverAndAsh.Game/Rendering/BoonWindow.cs)) |
 | G | Ausrüstungsseite |
 | Tab | Kartenseite (nicht mit Alt) |
 | T | Reiseziel wählen, auf einem freigeschalteten Teleporter |
@@ -26,7 +26,11 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | L | Beschriftungen (nur im Schauraum und auf der Prüfstrecke) |
 | F5 | Balancing neu laden, nur in der Debug-Version |
 
-Ist die Maus freigegeben, wirkt außer den Fenstern für Bonus und Menü keine Eingabe. Was die Seiten im Einzelnen zeigen, steht bei [HUD](hud.md).
+Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüstungsseite, Kartenseite, Reisefenster), gelten Gehen, Springen, Ausweichen, F und R weiter; es entfallen Umsehen, Maustasten, 1/2/3 und Mausrad (`Program.cs`: `keysWithFreeMouse`, [RaylibInput.Read](../../src/SilverAndAsh.Game/Input/RaylibInput.cs)). Gar keine Eingabe gibt es mit freier Maus ohne solches Fenster, im Esc-Menü und auf dem Endbildschirm (Letzteres nach dem Kommentar zu `frozen` in Program.cs: ungeprüft im Einzelnen). Was die Seiten im Einzelnen zeigen, steht bei [HUD](hud.md).
+
+## Einstellungen (ist so)
+
+Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) hat Mausempfindlichkeit, drei Lautstärken (gesamt, Effekte, Umgebung), Anzeige (Fenster oder Vollbild) und Zurück. Von wo man es erreicht: Titelbild und Esc-Menü (nach dem Tester-Bericht; nicht selbst gelesen).
 
 ## Startparameter (ist so)
 
