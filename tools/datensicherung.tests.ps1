@@ -169,22 +169,23 @@ if ($j -match '/pulls\?') { if ($mode -eq 'pulls') { '[[{"number":2}]]' } else {
     Set-Content -LiteralPath (Join-Path $cl2 'projects\conv.jsonl') -Value 'conversation'
     New-Item -ItemType Junction -Path (Join-Path $cl2 'skills\raus') -Target $aussen | Out-Null
     New-Item -ItemType Junction -Path (Join-Path $cl2 'skills\kreis') -Target $cl2 | Out-Null
+    New-Item -ItemType Junction -Path (Join-Path $cl2 'commands') -Target $aussen | Out-Null
     Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value '{"env":{"X":"hidden-value-1"},"permissions":{"allow":["Bash(ls)"]}}'
     $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl2, '-Ziel', $ziel, '-Datum', '2026-03-01')
     $d4 = Join-Path $ziel '2026-03-01'
     $alles = Alle-Text (Join-Path $d4 'Claude-persoenlich')
-    $set = Get-Content -LiteralPath (Join-Path $d4 'Claude-persoenlich\settings.json') -Raw
+    $set = Get-Content -LiteralPath (Join-Path $d4 'Claude-persoenlich\settings.json') -Raw -ErrorAction SilentlyContinue
     Check 'env values are replaced, names and other settings stay' ($set -notmatch 'FAKEFAKE1|abc|zzzSECRETzzz' -and $set -match 'ANTHROPIC_API_KEY' -and $set -match '<entfernt>' -and $set -match '"model"' -and $r.Text -match 'env-Werte entfernt in settings.json')
     Check 'file with a key-like pattern is removed, named by file name only, line says MIT AUSLASSUNGEN' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\s1\note.md')) -and (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\s1\ok.md')) -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): note.md' -and $r.Text -notmatch 'ghp_FAKE' -and $alles -notmatch 'ghp_')
-    Check 'links out and in a circle are not followed but named' (-not (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\raus')) -and -not (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\kreis')) -and $alles -notmatch 'outside' -and $alles -notmatch 'conversation' -and $r.Text -match 'Links nicht gefolgt: skills.kreis skills.raus')
-    $lok = Get-Content -LiteralPath (Join-Path $d4 'Repository-lokal\settings.local.json') -Raw
+    Check 'links out and in a circle are not followed but named' (-not (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\raus')) -and -not (Test-Path (Join-Path $d4 'Claude-persoenlich\skills\kreis')) -and $alles -notmatch 'outside' -and $alles -notmatch 'conversation' -and $r.Text -match 'Links nicht gefolgt: skills.kreis skills.raus commands' -and -not (Test-Path (Join-Path $d4 'Claude-persoenlich\commands')))
+    $lok = Get-Content -LiteralPath (Join-Path $d4 'Repository-lokal\settings.local.json') -Raw -ErrorAction SilentlyContinue
     Check 'local settings: env values replaced too' ($lok -notmatch 'hidden-value-1' -and $lok -match '<entfernt>' -and $r.Text -match 'lokale Repository-Einstellung \(env-Werte entfernt\)')
     Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value '{"permissions":{"allow":["Bash(curl -H github_pat_FAKE12345)"]}}'
     Set-Content -LiteralPath (Join-Path $cl2 'settings.json') -Value '{not json'
     $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl2, '-Ziel', $ziel, '-Datum', '2026-03-02')
     $d5 = Join-Path $ziel '2026-03-02'
     Check 'unreadable settings.json and local settings with a key pattern are left out and named' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $d5 'Claude-persoenlich\settings.json')) -and -not (Test-Path (Join-Path $d5 'Repository-lokal\settings.local.json')) -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*settings.json' -and $r.Text -match 'lokale Repository-Einstellung MIT AUSLASSUNGEN')
-    foreach ($l in 'raus', 'kreis') { & cmd.exe /c rmdir (Join-Path $cl2 "skills\$l") | Out-Null }
+    foreach ($l in 'skills\raus', 'skills\kreis', 'commands') { & cmd.exe /c rmdir (Join-Path $cl2 $l) | Out-Null }
     Set-Content -LiteralPath (Join-Path $repo '.claude\settings.local.json') -Value '{}'
 
     # Depth limit: an error of the part, not a silent cut.
