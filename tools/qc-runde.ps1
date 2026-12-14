@@ -4,6 +4,7 @@
 # the other steps still run. Nothing is uploaded; the CRAP step may run 'dotnet tool restore', which fetches
 # ReportGenerator from NuGet only if it is missing from the local cache (dotnet list package only queries NuGet).
 # No Stryker: that belongs to the big round.
+# First step: tools/datensicherung.ps1 writes a backup of the repository and the vault to another drive (issue #1155).
 #
 # Usage (from anywhere; the CRAP step runs the Core tests with coverage: 3 to 12 minutes):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/qc-runde.ps1
@@ -16,6 +17,8 @@
 # -Zeitgrenze       seconds per step before only that step's own process tree is ended and the step counts as failed (default 300)
 # -ZeitgrenzeCrap   the same for the CRAP step, which runs the Core tests with coverage (default 1800)
 #                   (0 = no limit for a step, for both switches)
+# -SicherungsZiel   target folder of the backup step (default: the default of tools/datensicherung.ps1)
+# -OhneSicherung    skip the backup step (for trial runs into a temp folder); the protocol then has no backup row
 # All steps run in the repository root of this script, wherever it is started from. The CRAP step runs last.
 # Exit code 0 = all steps ran, 1 = at least one step failed (findings of a tool are not failures), 2 = bad parameters.
 # The row for docs/qualitaet/verlauf.md is printed at the end and stands in the protocol; it is not written there.
@@ -26,7 +29,9 @@ param(
     [string]$Ausgabe = '',
     [string]$Repo = 'flubby2222/silver-and-ash',
     [int]$Zeitgrenze = 300,
-    [int]$ZeitgrenzeCrap = 1800
+    [int]$ZeitgrenzeCrap = 1800,
+    [string]$SicherungsZiel = '',
+    [switch]$OhneSicherung
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,7 +58,18 @@ $voriges = Get-VorigesProtokoll $Ausgabe $Datum
 $slnx = Join-Path $root 'SilverAndAsh.slnx'
 $projekte = @(Select-String -LiteralPath $slnx -Pattern '<Project Path=').Count
 
+$sicherung = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\datensicherung.ps1'), '-Datum', $Datum)
+if ($SicherungsZiel -ne '') { $sicherung += @('-Ziel', $SicherungsZiel) }
+
 $schritte = @(
+    @{ Id = 'sicherung'; Name = 'Datensicherung'; Zeit = 1800
+        Datei = $ps; Kodierung = 'konsole'; Argumente = $sicherung
+        Auswerten = {
+            param($text)
+            $m = [regex]::Match($text, '(?m)^Sicherung ok: (.+)$')
+            if (-not $m.Success) { throw 'Zeile "Sicherung ok: ..." fehlt.' }
+            @{ Zusammenfassung = $m.Groups[1].Value.Trim() }
+        } }
     @{ Id = 'pakete'; Name = 'Pakete mit bekannter Sicherheitsl~ucke'
         Datei = 'dotnet'; Argumente = @('list', $slnx, 'package', '--vulnerable', '--include-transitive')
         Auswerten = {
@@ -96,6 +112,8 @@ $schritte = @(
                Vergleich = (Get-CrapVergleich $report); Datei = (Split-Path -Leaf $crapDatei); Kennzahlen = $k }
         } }
 )
+
+if ($OhneSicherung) { $schritte = @($schritte | Where-Object { $_.Id -ne 'sicherung' }) }
 
 $ergebnisse = @()
 foreach ($s in $schritte) {
