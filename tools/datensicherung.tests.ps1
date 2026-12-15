@@ -499,6 +499,114 @@ if ($fs) { $fs.Close() }
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-02', '-OhneGitHub', '-OhnePersoenlich'))
     Check 'switches: no GitHub folder, no personal setup' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $ziel '2026-02-02\GitHub')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Claude-persoenlich')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Repository-lokal')))
 
+    # --- Issue #1184: target in a source, folder names like .obsidian, raw files below .obsidian, secret-named fields, link names ---
+    # A run with a time limit in its own process: without the protection robocopy would copy the target into itself without end. Only the process
+    # started here (and its children) is ended, by its id.
+    function Run-BackupZeit([string[]]$extra, [switch]$Persoenlich, [int]$sek = 90, [string]$skriptPfad = $script) {
+        $extra += @('-OhneGitHub')
+        if (-not $Persoenlich) { $extra += @('-OhnePersoenlich') }
+        if ($extra -notcontains '-SkillsOrdner') { $extra += @('-SkillsOrdner', $skillsLeer) }
+        $alle = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $skriptPfad) + $extra
+        $text = ($alle | ForEach-Object { '"' + $_ + '"' }) -join ' '
+        $so = Join-Path $work ('zeit-' + [guid]::NewGuid().ToString('N') + '.txt')
+        $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $text -PassThru -WindowStyle Hidden -RedirectStandardOutput $so -WorkingDirectory (Get-Location).ProviderPath
+        $null = $p.Handle
+        if (-not $p.WaitForExit($sek * 1000)) {
+            & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null
+            $p.WaitForExit(15000) | Out-Null
+            return @{ Code = -9; Text = 'ZEITGRENZE' }
+        }
+        $p.WaitForExit()
+        $t = ''; if (Test-Path -LiteralPath $so) { $t = [IO.File]::ReadAllText($so) }
+        return @{ Code = $p.ExitCode; Text = $t }
+    }
+    function Anzahl([string]$ordner) { @(Get-ChildItem -LiteralPath $ordner -Recurse -File -Force).Count }
+    $vsA = New-Vault 'vault-selbst' @{ 'note.md' = 'note'; 'Retros\r.md' = 'retro' }
+    $nA = Anzahl $vsA
+    $zIn = Join-Path $vsA 'sicherung'
+    $r = Run-BackupZeit @('-Ziel', $zIn, '-Repo', $repo, '-Vault', $vsA, '-Datum', '2026-07-01')
+    Check 'target inside the vault: exit 2 before anything is written, vault unchanged, no time limit hit' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Vault' -and -not (Test-Path -LiteralPath $zIn) -and (Anzahl $vsA) -eq $nA -and @(Get-ChildItem -LiteralPath $vsA -Directory).Count -eq 1)
+    $r = Run-BackupZeit @('-Ziel', $vsA, '-Repo', $repo, '-Vault', $vsA, '-Datum', '2026-07-02')
+    Check 'target is the vault itself: exit 2, vault unchanged' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Vault' -and (Anzahl $vsA) -eq $nA)
+    $zTief = Join-Path $vsA 'Retros\tief\x'
+    $r = Run-BackupZeit @('-Ziel', $zTief, '-Repo', $repo, '-Vault', $vsA, '-Datum', '2026-07-03')
+    Check 'target deep inside the vault (several folders that do not exist yet): exit 2, no folder created' ($r.Code -eq 2 -and -not (Test-Path -LiteralPath (Join-Path $vsA 'Retros\tief')))
+    $zRepo = Join-Path $repo 'sicherung'
+    $r = Run-BackupZeit @('-Ziel', $zRepo, '-Repo', $repo, '-Vault', $vsA, '-Datum', '2026-07-04')
+    Check 'target inside the repository: exit 2, nothing created' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Repository' -and -not (Test-Path -LiteralPath $zRepo))
+    $zCl = Join-Path $cl 'sicherung'
+    $r = Run-BackupZeit -Persoenlich @('-Ziel', $zCl, '-Repo', $repo, '-OhneVault', '-ClaudeOrdner', $cl, '-Datum', '2026-07-05')
+    Check 'target inside the Claude folder: exit 2, nothing created' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Claude-Ordner' -and -not (Test-Path -LiteralPath $zCl))
+    $zSk = Join-Path $sk 'sicherung'
+    $r = Run-BackupZeit -Persoenlich @('-Ziel', $zSk, '-Repo', $repo, '-OhneVault', '-ClaudeOrdner', $cl, '-SkillsOrdner', $sk, '-Datum', '2026-07-06')
+    Check 'target inside the skills folder: exit 2, nothing created' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Skills-Ordner' -and -not (Test-Path -LiteralPath $zSk))
+    $zl = Join-Path $work 'ziel-ueber-link'
+    New-Item -ItemType Junction -Path $zl -Target $vsA | Out-Null
+    try { $r = Run-BackupZeit @('-Ziel', (Join-Path $zl 's'), '-Repo', $repo, '-Vault', $vsA, '-Datum', '2026-07-07') } finally { & cmd.exe /c rmdir "$zl" | Out-Null }
+    Check 'target that reaches the vault through a junction: exit 2, nothing created in the vault' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Vault' -and -not (Test-Path -LiteralPath (Join-Path $vsA 's')) -and (Anzahl $vsA) -eq $nA)
+    Push-Location $work
+    try { $r = Run-BackupZeit @('-Ziel', '.\vault-selbst\rel', '-Repo', $repo, '-Vault', '.\vault-selbst', '-Datum', '2026-07-08') } finally { Pop-Location }
+    Check 'relative target inside a relative vault: exit 2' ($r.Code -eq 2 -and -not (Test-Path -LiteralPath (Join-Path $vsA 'rel')))
+    $vsB = New-Vault 'vault-selbst-b' @{ 'note.md' = 'note' }
+    $zB = Join-Path $work 'vault-selbst-b-ziel'
+    $r = Run-BackupZeit @('-Ziel', $zB, '-Repo', $repo, '-Vault', $vsB, '-Datum', '2026-07-09')
+    Check 'target next to the vault with the same name start is no false alarm: ok, copy written' ($r.Code -eq 0 -and (Test-Path -LiteralPath (Join-Path $zB '2026-07-09\Obsidian-Gamedev\note.md')))
+    $r = Run-BackupZeit @('-Ziel', (Join-Path $vsB 'sicherung2'), '-Repo', $repo, '-OhneVault', '-Datum', '2026-07-10')
+    Check 'with -OhneVault the vault is no source: a target inside that folder is allowed' ($r.Code -eq 0 -and (Test-Path -LiteralPath (Join-Path $vsB 'sicherung2\2026-07-10\silver-and-ash.bundle')))
+
+    # Folders with obsidian in the name (.obsidian.bak, .obsidian-alt, obsidian): treated like .obsidian, no raw plugin file.
+    $vault10 = New-Vault 'vault-namen' @{ 'note.md' = 'note'; '.obsidian.bak\plugins\x\data.json' = '{"apiKey":"zzzBAKPLzzz"}'; '.obsidian.bak\notes.md' = 'keep'
+        '.obsidian-alt\app.json' = '{"env":{"K":"zzzALTENVzzz"}}'; 'obsidian\plugins\p\data.json' = '{"apiKey":"zzzOBSDIRzzz"}'; 'Obsidian-Alt\snippets\raw.jsonl' = '{"apiKey":"zzzOBSJLzzz"}'
+        'Notizen\n.md' = 'n' }
+    $r = Run-BackupZeit @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault10, '-Datum', '2026-07-11')
+    $d11 = Join-Path $ziel '2026-07-11\Obsidian-Gamedev'
+    Check 'folders named .obsidian.bak, .obsidian-alt, obsidian, Obsidian-Alt: no plugin value and no .jsonl in the backup, other files stay' ($r.Code -eq 0 -and (Alle-Text $d11) -notmatch 'zzz' -and $r.Text -notmatch 'zzz' -and -not (Test-Path -LiteralPath (Join-Path $d11 '.obsidian.bak\plugins\x\data.json')) -and -not (Test-Path -LiteralPath (Join-Path $d11 'obsidian\plugins\p\data.json')) -and -not (Test-Path -LiteralPath (Join-Path $d11 'Obsidian-Alt\snippets\raw.jsonl')) -and (Test-Path -LiteralPath (Join-Path $d11 '.obsidian.bak\notes.md')) -and (Test-Path -LiteralPath (Join-Path $d11 'Notizen\n.md')))
+    Check 'those folders: counts (3 files, 3 left out, 1 cleaned), the cleaned file is there' ($r.Text -match 'Vault 4 Dateien \(\.obsidian: 3 JSON ausgelassen \(plugins und andere Namen\), env-Werte entfernt in 1 JSON\)' -and (Get-Content -LiteralPath (Join-Path $d11 '.obsidian-alt\app.json') -Raw) -match 'entfernt')
+
+    # Files without .json below .obsidian: name filter and key patterns, as for the other parts.
+    $vault11 = New-Vault 'vault-roh' @{ 'note.md' = 'note'; '.obsidian\.env' = 'zzzENVFILEzzz'; '.obsidian\secrets.txt' = 'zzzSECRETTXTzzz'; '.obsidian\my-secrets.json' = '{"x":"zzzSECRJSONzzz"}'
+        '.obsidian\plugins\x\main.js' = 'const k = "ghp_FAKEFAKEFAKE7001";'; '.obsidian\plugins\x\ok.js' = 'code'; '.obsidian\snippets\ok.css' = 'css'
+        '.obsidian\.ssh\id_x' = 'zzzSSHzzz'; '.obsidian\hotkeys.json' = '{"a":1}' }
+    $r = Run-BackupZeit @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault11, '-Datum', '2026-07-12')
+    $d12 = Join-Path $ziel '2026-07-12\Obsidian-Gamedev'
+    Check 'raw files below .obsidian: .env, secrets.txt, a secrets .json, a folder .ssh and a file with a key pattern are not in the backup, nothing leaks into the output' ($r.Code -eq 0 -and (Alle-Text $d12) -notmatch 'zzz|ghp_FAKE' -and $r.Text -notmatch 'zzz|ghp_FAKE' -and -not (Test-Path -LiteralPath (Join-Path $d12 '.obsidian\.env')) -and -not (Test-Path -LiteralPath (Join-Path $d12 '.obsidian\secrets.txt')) -and -not (Test-Path -LiteralPath (Join-Path $d12 '.obsidian\my-secrets.json')) -and -not (Test-Path -LiteralPath (Join-Path $d12 '.obsidian\.ssh\id_x')) -and -not (Test-Path -LiteralPath (Join-Path $d12 '.obsidian\plugins\x\main.js')))
+    Check 'raw files below .obsidian: plugin code, css and hotkeys.json stay; counts and names (names only in the window)' ((Test-Path -LiteralPath (Join-Path $d12 '.obsidian\plugins\x\ok.js')) -and (Test-Path -LiteralPath (Join-Path $d12 '.obsidian\snippets\ok.css')) -and (Test-Path -LiteralPath (Join-Path $d12 '.obsidian\hotkeys.json')) -and $r.Text -match 'Vault 4 Dateien \(\.obsidian: 4 Namensfilter, MIT AUSLASSUNGEN: 1 Dateien mit Schluessel-Muster\)' -and $r.Text -match 'vom Namensfilter ausgelassen: .*secrets\.txt' -and $r.Text -match 'MIT AUSLASSUNGEN \(Schluessel-Muster\): .*main\.js')
+    $r = Run-BackupZeit @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault11, '-Datum', '2026-07-13', '-NurZahlen')
+    Check 'raw files below .obsidian with -NurZahlen: the numbers are there, no file name' ($r.Code -eq 0 -and $r.Text -match 'Vault 4 Dateien \(\.obsidian: 4 Namensfilter, MIT AUSLASSUNGEN: 1 Dateien' -and $r.Text -notmatch 'secrets|main\.js|\.env|id_x')
+
+    # A secret-named field on the top level (and deeper) of a cleaned JSON file: the value goes, the other fields (also "key": "B") stay.
+    $vault12 = New-Vault 'vault-feld' @{ 'note.md' = 'note'; '.obsidian\app.json' = '{"apiKey":"zzzTOPKEYzzz","theme":"dark","nested":{"openai_token":"zzzNESTTOKzzz","keep":1,"password":["zzzPWLISTzzz"]},"hk":[{"key":"B"}]}' }
+    $r = Run-BackupZeit @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault12, '-Datum', '2026-07-14')
+    $app = Get-Content -LiteralPath (Join-Path $ziel '2026-07-14\Obsidian-Gamedev\.obsidian\app.json') -Raw -ErrorAction SilentlyContinue
+    Check 'apiKey on the top level and secret-named fields deeper: value in no file, names and other fields stay, counted as cleaned' ($r.Code -eq 0 -and $app -notmatch 'zzz' -and $app -match '"apiKey":"<entfernt>"' -and $app -match '"theme":"dark"' -and $app -match '"keep":1' -and $app -match '"key":"B"' -and $r.Text -match 'env-Werte entfernt in 1 JSON')
+    $cl9 = Join-Path $work 'claude-feld'
+    New-Item -ItemType Directory -Path $cl9 | Out-Null
+    Set-Content -LiteralPath (Join-Path $cl9 'settings.json') -Value '{"apiKey":"zzzCLTOPzzz","model":"m"}'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl9, '-Ziel', $ziel, '-Datum', '2026-07-15')
+    $s9 = Get-Content -LiteralPath (Join-Path $ziel '2026-07-15\Claude-persoenlich\settings.json') -Raw -ErrorAction SilentlyContinue
+    Check 'apiKey on the top level of settings.json: value in no file, other fields stay' ($r.Code -eq 0 -and $s9 -notmatch 'zzz' -and $s9 -match '"model":"m"' -and $s9 -match '<entfernt>')
+
+    # The names of links in the vault stand in the window, never with -NurZahlen.
+    $vault13 = New-Vault 'vault-linkname' @{ 'note.md' = 'note' }
+    $link13 = Join-Path $vault13 'koederlink'
+    New-Item -ItemType Junction -Path $link13 -Target $skillsLeer | Out-Null
+    try {
+        $r = Run-BackupZeit @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault13, '-Datum', '2026-07-16')
+        $r2 = Run-BackupZeit @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault13, '-Datum', '2026-07-17', '-NurZahlen')
+    } finally { & cmd.exe /c rmdir "$link13" | Out-Null }
+    Check 'links in the vault are named in the window, only counted with -NurZahlen' ($r.Code -eq 0 -and $r.Text -match 'Vault im Einzelnen .*Links nicht gefolgt: koederlink' -and $r.Text -match '1 Links nicht gesichert' -and $r2.Code -eq 0 -and $r2.Text -notmatch 'koederlink' -and $r2.Text -match '1 Links nicht gesichert')
+
+    # The count check of the vault part has its own case: a stand-in robocopy.exe deletes one copied file after its work.
+    $fakeBin = Join-Path $work 'fakebin'
+    New-Item -ItemType Directory -Path $fakeBin | Out-Null
+    $quelleCs = 'using System; using System.Diagnostics; using System.IO; public static class P { public static int Main(string[] a) { var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "robocopy.exe")); psi.UseShellExecute = false; psi.Arguments = string.Join(" ", Array.ConvertAll(a, x => x.Contains(" ") ? "\"" + x + "\"" : x)); var p = Process.Start(psi); p.WaitForExit(); try { File.Delete(Path.Combine(a[1], "note.md")); } catch { } return p.ExitCode; } }'
+    Add-Type -TypeDefinition $quelleCs -OutputAssembly (Join-Path $fakeBin 'robocopy.exe') -OutputType ConsoleApplication
+    $vault14 = New-Vault 'vault-zaehlung' @{ 'note.md' = 'note'; 'other.md' = 'other' }
+    $pfadAlt = $env:PATH
+    $env:PATH = $fakeBin + ';' + $env:PATH
+    try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault14, '-Datum', '2026-07-18') } finally { $env:PATH = $pfadAlt }
+    Check 'copy has fewer files than the vault: exit 1, the count line says so, the partial copy is removed' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: Vault hat 2 Dateien, die Kopie 1' -and $r.Text -match 'Teilkopie entfernt' -and -not (Test-Path -LiteralPath (Join-Path $ziel '2026-07-18\Obsidian-Gamedev')))
+
     $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-ClaudeOrdner', $cl, '-Ziel', $ziel, '-Datum', '2026-02-03', '-Gh', 'Q:\gibt-es-nicht-9431\gh.exe')
     $d3 = Join-Path $ziel '2026-02-03'
     Check 'no gh: exit 1, part GitHub named, the other parts are written' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: Teil GitHub' -and (Test-Path (Join-Path $d3 'Claude-persoenlich\settings.json')) -and (Test-Path (Join-Path $d3 'Werkzeug-Versionen.txt')))
