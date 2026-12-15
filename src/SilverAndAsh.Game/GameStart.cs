@@ -1,0 +1,263 @@
+using Raylib_cs;
+using SilverAndAsh.Core;
+using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Logging;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Audio;
+using SilverAndAsh.Game.Input;
+using SilverAndAsh.Game.Rendering;
+using static SilverAndAsh.Game.HostSupport;
+
+namespace SilverAndAsh.Game;
+
+/// <summary>
+/// Everything the game builds before its loop (issue #1160, step 8): the window, the font and the HUD, the balancing and the
+/// player's settings, the <see cref="RunSession"/>, the menus, the input, the picture, the shader, the models and the painters
+/// - in the order the game always did - and, after the photo modes, the sound and the ticks. It owns the window resources:
+/// <see cref="Dispose"/> closes them in the reverse order, the window last. Presentation only; the rules stay in Core.
+/// </summary>
+internal sealed class GameStart : IDisposable
+{
+    private Func<int, Balance, GameWorld> newWorld = null!;
+    private int? seed;
+    private FileLog? log;
+    private string balancePath = string.Empty;
+    private HudView? hud;
+    private ScreenEffectsView? screenEffectsView;
+    private LevelShader? levelShader;
+    private RunAssets? assets;
+    private SoundPlayer? sounds;
+
+    private GameStart()
+    {
+    }
+
+    public RunSession Session { get; private set; } = null!;
+
+    public Balance Balance { get; private set; } = null!;
+
+    public MenuController Menus { get; private set; } = null!;
+
+    public FrameInput Frame { get; private set; } = null!;
+
+    public TickAccumulator Accumulator { get; private set; } = null!;
+
+    public LowResolutionTarget Picture { get; private set; } = null!;
+
+    public LevelShader LevelShader => levelShader!;
+
+    public WorldPainter WorldPainter { get; private set; } = null!;
+
+    public ScreenPainter ScreenPainter { get; private set; } = null!;
+
+    public RunEvents Events { get; private set; } = null!;
+
+    /// <summary>The sound player; there is none before <see cref="OpenSound"/> (photo modes never open a sound device).</summary>
+    public SoundPlayer Sounds => sounds!;
+
+    public SoundPackSwitch SoundPacks { get; private set; } = null!;
+
+    public RunTicks Ticks { get; private set; } = null!;
+
+    /// <summary>
+    /// Opens the window and builds what the loop and the photo modes need. Null if the hidden window of the smoke test could
+    /// not be opened (the exit code is set); then nothing is left to close. If building throws, what is built is closed again.
+    /// </summary>
+    public static GameStart? Open(
+        Func<int, Balance, GameWorld> newWorld, int? seed, string displayVersion, FileLog? log,
+        PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed)
+    {
+        // No MSAA (edge smoothing): the hard pixel edges of the low resolution are wanted. The bench (--bench) draws as
+        // fast as it can: no VSync, and no frame rate limit is set anywhere.
+        // The smoke test (--smoke, issue #329) draws into a hidden window, also without VSync: nobody watches it. Raylib's own
+        // lines only from warnings on, so its result stays readable.
+        if (photos is { Smoke: true })
+        {
+            Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
+        }
+
+        Raylib.SetConfigFlags(photos switch
+        {
+            { Smoke: true } => ConfigFlags.HiddenWindow,
+            { Bench: true } => ConfigFlags.ResizableWindow,
+            _ => ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow,
+        });
+        Raylib.InitWindow(window?.Width ?? CameraFrame.StartWindowWidth, window?.Height ?? CameraFrame.StartWindowHeight, "Silver & Ash");
+        if (photos is { Smoke: true } && !Raylib.IsWindowReady())
+        {
+            // E.g. a machine without a graphics card: Windows' own OpenGL stops at 1.1, Raylib needs 3.3.
+            Console.Error.WriteLine("SMOKE could not open the hidden window (OpenGL 3.3 needed) - no scene was drawn.");
+            log?.Error("Smoke test: the hidden window could not be opened.");
+            Environment.ExitCode = SmokeCheck.NoWindowExitCode;
+            return null;
+        }
+
+        BringWindowOnScreen(log);
+        WeaponDepthPass.SetWorldClipPlanes();
+
+        // Esc must not close the game - it opens the Esc menu.
+        Raylib.SetExitKey(KeyboardKey.Null);
+
+        var start = new GameStart { newWorld = newWorld, seed = seed, log = log };
+        try
+        {
+            start.Load(displayVersion, photos, look, window, startOnTitle, speed);
+            return start;
+        }
+        catch
+        {
+            try
+            {
+                start.Dispose();
+            }
+            catch (Exception closing)
+            {
+                // The first failure is the one to report; a failure while closing must not hide it.
+                log?.Error("Closing after a failed start threw as well.", closing);
+            }
+
+            throw;
+        }
+    }
+
+    private void Load(string displayVersion, PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed)
+    {
+        // The game's own pixel font for all texts (issue #367).
+        var fontsDirectory = Path.Combine(AppContext.BaseDirectory, "assets", "fonts");
+        PixelText.Load(fontsDirectory, log);
+        MenuArt.Load(Path.Combine(AppContext.BaseDirectory, "assets", "menu"), log);
+
+        // The HUD from its parts picture (issue #369).
+        hud = HudView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "hud"), fontsDirectory, log);
+        MenuArt.PlaceUnder(hud);
+
+        // Balancing values from assets/balance.json - a broken file only costs warnings in the log, never the game.
+        balancePath = Path.Combine(AppContext.BaseDirectory, "assets", "balance.json");
+        Balance = LoadBalance(balancePath, log);
+
+        // The player's own settings (sensitivity, volumes, full screen; issue #349), kept locally:
+        // %LOCALAPPDATA%\SilverAndAsh\settings.json. Photos, the bench and --window keep the window as it is.
+        var settingsPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "settings.json");
+        var settings = SettingsFile.Load(settingsPath);
+        if (photos is null && window is null && FullScreenToggle.Set(settings.FullScreen))
+        {
+            LogDisplay(log);
+        }
+
+        settings = settings with { FullScreen = FullScreenToggle.IsFullScreen };
+
+        // One line per finished run, also local: %LOCALAPPDATA%\SilverAndAsh\runs.log.
+        var runLogPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "runs.log");
+
+        // The whole simulation (level, player, enemies) and its views live in the RunSession. "Start" on the title screen
+        // begins a run with a new seed (unless --seed is given), so every run looks different; it goes into the log, so a
+        // strange run can be repeated. Until then this world only stands in.
+        Session = new RunSession(newWorld(seed ?? Random.Shared.Next(), Balance), log, hud, runLogPath);
+        screenEffectsView = new ScreenEffectsView();
+        var input = new RaylibInput();
+
+        // The menus and the settings (issue #1160, step 5): the title screen, the Esc menu, the settings page, the question
+        // before quitting and the end screen live in the MenuController; the loop asks it where they stand.
+        Menus = new MenuController(Session, input, settings, settingsPath, log, startOnTitle);
+
+        // The input of the loop (issue #1160, step 6): Esc, the bonus window, the travel window, the menu keys and what waits
+        // for the next tick.
+        Frame = new FrameInput(Session, input, Menus);
+
+        Accumulator = new TickAccumulator(speed);
+        Picture = new LowResolutionTarget(look.RenderHeight);
+
+        // Lantern light and fog: a small program for the graphics card (assets/shaders/), for everything in the 3D world.
+        levelShader = new LevelShader(Path.Combine(AppContext.BaseDirectory, "assets", "shaders"));
+        levelShader.Apply(look);
+
+        // The models, textures and views from assets/ (issue #1160, step 5); they also reach the session's views and the HUD.
+        assets = new RunAssets(Session, hud, levelShader, log);
+        // Drawing the world and the screen: the painters hold what they need (issue #1160, step 3); the game loop keeps the
+        // menu variables and hands them over with Screen().
+        WorldPainter = new WorldPainter(
+            Session, Picture, levelShader, screenEffectsView, assets);
+
+        ScreenPainter = new ScreenPainter(
+            Session, Picture, hud, Frame.TravelWindow, Menus.EndMenu, Menus.TitleMenu, Menus.EscMenuView, Menus.QuitMenu, Menus.SettingsMenuView, displayVersion);
+
+        // What the views take from the world (issue #1160, step 7): the events after every tick, the views per frame.
+        Events = new RunEvents(Session, hud);
+    }
+
+    /// <summary>
+    /// Sound (issue #267) - only after photo and bench mode: those never open a sound device. No device, a missing or broken
+    /// file: a warning in the log, the game runs silent or without that sound. Then the sound packs, the menus' sound and the
+    /// ticks of the loop.
+    /// </summary>
+    public void OpenSound()
+    {
+        sounds = SoundPlayer.Open(Path.Combine(AppContext.BaseDirectory, "assets", "audio"), log);
+
+        // Which sound pack plays (issue #290): K switches between sound pack 1 and the old sounds. Presentation only,
+        // never part of the world.
+        SoundPacks = new SoundPackSwitch();
+
+        // The menus click and take the volumes of the settings from now on (issue #291, issue #349).
+        Menus.UseSound(sounds, SoundPacks);
+
+        // The ticks of each frame, with their events and sounds, and the end screen of a run (issue #1160, step 7).
+        Ticks = new RunTicks(Session, Frame, Menus, Events, Accumulator, sounds, SoundPacks);
+    }
+
+    /// <summary>
+    /// "Start" on the title screen begins a run with a new seed (unless --seed is given), so every run looks different. It
+    /// goes into the log, so a strange run can be repeated.
+    /// </summary>
+    public void StartRun() => Session.StartFresh(newWorld(seed ?? Random.Shared.Next(), Balance));
+
+#if DEBUG
+    /// <summary>Test key F5: reads the balancing file again and starts the level with its values (the seed stays).</summary>
+    public void ReloadBalance()
+    {
+        // The same seed: the same layout again (unless the layout values changed), now with the new values.
+        Session.LeaveRun();
+        Session.StartFresh(newWorld(Session.GameWorld.Seed, LoadBalance(balancePath, log)));
+        log?.Info("Balancing reloaded.");
+    }
+#endif
+
+    /// <summary>
+    /// Closes the window resources in the reverse order of building, the window last. Each step runs even if an earlier one
+    /// throws (as the old <c>using</c> lines and <c>finally</c> did); the first failure is thrown at the end.
+    /// </summary>
+    public void Dispose()
+    {
+        Exception? first = null;
+        foreach (var step in (Action[])[
+            () => sounds?.Dispose(),
+            () => WorldPainter?.Dispose(),
+            () => assets?.Dispose(),
+            () => levelShader?.Dispose(),
+            () => Picture?.Dispose(),
+            () => screenEffectsView?.Dispose(),
+            () => hud?.Dispose(),
+            PixelText.Unload,
+            MenuArt.Unload,
+            Raylib.CloseWindow])
+        {
+            try
+            {
+                step();
+            }
+            catch (Exception exception)
+            {
+                first ??= exception;
+            }
+        }
+
+        if (first is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
+        }
+    }
+}

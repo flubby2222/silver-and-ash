@@ -3,12 +3,15 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// <summary>
 /// Issue #637: the weapons are drawn with a depth of their own (<see cref="SilverAndAsh.Core.Presentation.WeaponDepth"/>,
 /// issue #624), and the world's near and far planes are the ones those tests reckon with. Both happen in the game
-/// (WeaponDepthPass, WeaponViews.Draw, Program.RunGame), which no test can start without a window, so this reads their
+/// (WeaponDepthPass, WeaponViews.Draw, GameStart.Open), which no test can start without a window, so this reads their
 /// source, as <see cref="RestartViewsTests"/> does: taking the pass out of WeaponViews, or the call of
-/// SetWorldClipPlanes out of Program, turns a test red.
+/// SetWorldClipPlanes out of GameStart.Open (or moving it behind Load), turns a test red.
 /// </summary>
 public class WeaponDepthPassSourceTests
 {
+    // The window is opened and the planes are set in GameStart.Open (issue #1160, step 8); the drawing starts in Program.cs.
+    // The two files are read apart: the order inside Open and the order of Open and the drawing are checked one by one.
+    private static readonly string Start = Read("src/SilverAndAsh.Game/GameStart.cs");
     private static readonly string Program = Read("src/SilverAndAsh.Game/Program.cs");
     private static readonly string Painter = Read("src/SilverAndAsh.Game/WorldPainter.cs");
     private static readonly string Pass = Read("src/SilverAndAsh.Game/Rendering/WeaponDepthPass.cs");
@@ -18,18 +21,24 @@ public class WeaponDepthPassSourceTests
     public void The_game_sets_the_worlds_clip_planes_once_after_opening_the_window_and_before_drawing()
     {
         const string Call = "WeaponDepthPass.SetWorldClipPlanes();";
-        var window = Program.IndexOf("Raylib.InitWindow(", StringComparison.Ordinal);
-        var call = Program.IndexOf(Call, StringComparison.Ordinal);
+        // GameStart.Open opens the window, sets the planes and only then builds everything else (Load).
+        var open = Body(Start, "public static GameStart? Open(");
+        var window = open.IndexOf("Raylib.InitWindow(", StringComparison.Ordinal);
+        var call = open.IndexOf(Call, StringComparison.Ordinal);
+        var load = open.IndexOf("start.Load(", StringComparison.Ordinal);
+        var opening = Program.IndexOf("GameStart.Open(", StringComparison.Ordinal);
         var drawingInGame = Program.IndexOf("worldPainter.Draw(", StringComparison.Ordinal);
         // The photo, clip, bench and smoke modes draw in PhotoRunner (issue #1160, step 4): the start of that run is the
         // first drawing of the other way.
         var drawingInPhotos = Program.IndexOf("new PhotoRunner(", StringComparison.Ordinal);
 
-        Assert.True(window >= 0 && drawingInGame >= 0 && drawingInPhotos >= 0, "Program.cs no longer opens the window or draws the world in 3D.");
+        Assert.True(window >= 0 && load >= 0 && opening >= 0 && drawingInGame >= 0 && drawingInPhotos >= 0, "The game no longer opens the window (GameStart.Open) or draws the world in 3D.");
         var drawing = Math.Min(drawingInGame, drawingInPhotos);
         Assert.Contains("Raylib.BeginMode3D(", Painter, StringComparison.Ordinal);
-        Assert.Equal(1, Occurrences(Program, Call));
-        Assert.True(window < call && call < drawing, "SetWorldClipPlanes is not called between InitWindow and the first BeginMode3D.");
+        Assert.Equal(1, Occurrences(Start, Call));
+        Assert.Equal(0, Occurrences(Program, Call));
+        Assert.True(window < call && call < load, "SetWorldClipPlanes is not called in GameStart.Open between InitWindow and Load.");
+        Assert.True(opening < drawing, "The window is opened (GameStart.Open) only after the first drawing.");
     }
 
     [Fact]
