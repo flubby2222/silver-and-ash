@@ -62,7 +62,7 @@ Das Item Blade Parry zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.Sh
 - Crossbow: `balance:stakeCrossbow.*`.
 - Knives: `balance:throwingKnives.*` und `balance:knifeFlight.*`. Ein Wurf macht keinen Sofort-Treffer: Jedes Messer fliegt (`GameWorld.Throw`, [ThrownKnife.cs](../../src/SilverAndAsh.Core/Gameplay/ThrownKnife.cs)) mit `balance:knifeFlight.speed` geradeaus, ein bewegtes Ziel muss also vorgehalten werden. Das Messer bleibt im ersten Ziel stecken (`pierce` muss 0 bleiben, Kommentar in der Datei). Vom Stein prallt es bis zu `balance:knifeFlight.ricochets` Mal ab, danach bleibt es stecken; höchstens `balance:knifeFlight.stuckMax` Messer bleiben stecken, bei einem weiteren verschwindet das älteste.
 
-**Geweihte Munition** (Drop, siehe [Beute und Boni](beute.md)): Die Wartezeit der Fernkampfwaffe in der Hand wird kürzer (im Code für jede Fernkampfwaffe, `Player.UseRanged`; der Kommentar in balance.json spricht nur von der Pistole) (`balance:consecratedAmmo.fireRateMultiplier`), der Schaden bleibt; sie wirkt `balance:consecratedAmmo.duration` Sekunden ab Aufnahme. Im Code: `Cooldown.TryUse(speed)` mit dem Faktor, solange der Spieler "consecrated" ist (`Player.UseRanged`). 
+**Geweihte Munition** (Drop, siehe [Beute und Boni](beute.md)): Die Wartezeit der Fernkampfwaffe in der Hand wird kürzer (im Code für jede Fernkampfwaffe, `Player.UseRanged`) (`balance:consecratedAmmo.fireRateMultiplier`), der Schaden bleibt; sie wirkt `balance:consecratedAmmo.duration` Sekunden ab Aufnahme. Im Code: `Cooldown.TryUse(speed)` mit dem Faktor, solange der Spieler "consecrated" ist (`Player.UseRanged`). 
 
 ## Schadensrechnung (ist so)
 
