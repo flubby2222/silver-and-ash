@@ -477,6 +477,25 @@ if ($fs) { $fs.Close() }
     try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault6, '-Datum', '2026-06-08', '-NurZahlen') } finally { $lock.Close() }
     Check '-NurZahlen: failed robocopy of .obsidian: line names no path, partial copy removed' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: robocopy von \.obsidian' -and $r.Text -notmatch 'datensicherung-test|Users' -and -not (Test-Path (Join-Path $ziel '2026-06-08\Obsidian-Gamedev')))
 
+    # --- Second review of PR 1182: .obsidian inside .obsidian, a link inside .obsidian, upper-case .OBSIDIAN ---
+    $vault7 = New-Vault 'vault-obsobs' @{ 'note.md' = 'note'; '.obsidian\app.json' = '{"a":1}'
+        '.obsidian\sub\.obsidian\plugins\p\data.json' = '{"apiKey":"zzzNEST2zzz"}'; '.obsidian\.obsidian\plugins\p\data.json' = '{"apiKey":"zzzNEST3zzz"}'
+        'X\.OBSIDIAN\s.css' = 'css' }
+    $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault7, '-Datum', '2026-06-09')
+    $d7 = Join-Path $ziel '2026-06-09\Obsidian-Gamedev'
+    Check '.obsidian inside .obsidian (sub\.obsidian and .obsidian\.obsidian): plugin values in no file, plugin files absent' ($r.Code -eq 0 -and (Alle-Text $d7) -notmatch 'zzzNEST' -and -not (Test-Path (Join-Path $d7 '.obsidian\sub\.obsidian\plugins\p\data.json')) -and -not (Test-Path (Join-Path $d7 '.obsidian\.obsidian\plugins\p\data.json')) -and (Test-Path (Join-Path $d7 'X\.OBSIDIAN\s.css')) -and $r.Text -match 'Vault 3 Dateien \(\.obsidian: 2 JSON ausgelassen')
+
+    $vault8 = New-Vault 'vault-obslink' @{ 'note.md' = 'note'; '.obsidian\s.css' = 'css' }
+    $link8 = Join-Path $vault8 '.obsidian\link'
+    New-Item -ItemType Junction -Path $link8 -Target $decoy | Out-Null
+    try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault8, '-Datum', '2026-06-10') } finally { & cmd.exe /c rmdir "$link8" | Out-Null }
+    Check 'junction inside .obsidian: not followed, bait in no file, link counted, no count failure' ($r.Code -eq 0 -and (Alle-Text (Join-Path $ziel '2026-06-10')) -notmatch 'zzzJUNCTION' -and -not (Test-Path (Join-Path $ziel '2026-06-10\Obsidian-Gamedev\.obsidian\link')) -and $r.Text -match 'Vault 2 Dateien, 1 Links nicht gesichert')
+
+    $vault9 = New-Vault 'vault-upper' @{ 'note.md' = 'note'; 'X\.OBSIDIAN\app.json' = '{"env":{"K":"zzzUPPERENVzzz"}}'; 'X\.OBSIDIAN\plugins\p\data.json' = '{"apiKey":"zzzUPPERzzz"}' }
+    $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault9, '-Datum', '2026-06-11')
+    $d9 = Join-Path $ziel '2026-06-11\Obsidian-Gamedev'
+    Check 'nested .OBSIDIAN in capitals is treated like .obsidian: cleaned, plugin file left out, counts right' ($r.Code -eq 0 -and (Alle-Text $d9) -notmatch 'zzzUPPER' -and (Test-Path (Join-Path $d9 'X\.OBSIDIAN\app.json')) -and $r.Text -match 'Vault 2 Dateien \(\.obsidian: 1 JSON ausgelassen \(plugins und andere Namen\), env-Werte entfernt in 1 JSON\)')
+
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-02', '-OhneGitHub', '-OhnePersoenlich'))
     Check 'switches: no GitHub folder, no personal setup' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $ziel '2026-02-02\GitHub')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Claude-persoenlich')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Repository-lokal')))
 

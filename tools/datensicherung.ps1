@@ -436,7 +436,7 @@ function Save-ObsidianJson([string]$quelle, [string]$ziel, $dateien) {
     $vorn = $quelle + '\'
     foreach ($f in @($dateien | Where-Object { $_.FullName.StartsWith($vorn, [StringComparison]::OrdinalIgnoreCase) -and $_.Name -match $script:jsonName })) {
         $rel = $f.FullName.Substring($vorn.Length)
-        if ($rel -match '^plugins[\\/]' -or $f.Name -notmatch '(?i)\.json$') { $res.Weg++; $weg.Add($rel); continue }
+        if ($rel -match '(^|[\\/])plugins[\\/]' -or $f.Name -notmatch '(?i)\.json$') { $res.Weg++; $weg.Add($rel); continue }
         $zielDatei = Join-Path $ziel $rel
         New-Item -ItemType Directory -Path (Split-Path -Parent $zielDatei) -Force | Out-Null
         $x = Save-Settings $f.FullName $zielDatei
