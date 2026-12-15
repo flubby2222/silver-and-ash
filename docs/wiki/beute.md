@@ -55,7 +55,7 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 | Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
 
-Die Texte in `Items.Info` nennen feste Zahlen (10 %, 50 %, 3, 30 %, 50 %, 5 %, 30); die Werte selbst stehen in balance.json. Ändert man dort eine Zahl, bleibt der Text im Code ungeändert. Das ist eine Abweichung zwischen Anzeigetext und Wert, die nur bei geändertem Balancing sichtbar wird Die Ausrüstungskarte zeigt diese Texte (`EquipmentCardText.Effect`, nach dem Review gelesen); die Boni rechnen ihre Texte dagegen aus den Werten (`BoonTexts.Effect`)..
+Die Texte in `Items.Info` rechnen ihre Zahlen aus den Werten in balance.json (`ItemsBalance`), wie die Bonus-Texte (`BoonTexts.Effect`); ändert man dort eine Zahl, folgt die Ausrüstungskarte (`EquipmentCardText.Effect`). Ohne Angabe nimmt `Items.Info` die Werte von `Balance.Default`; das Spiel übergibt die Werte seiner laufenden Welt.
 
 ## Ungeprüft
 
