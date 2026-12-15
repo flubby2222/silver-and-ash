@@ -301,24 +301,9 @@ static void RunGame(
     var session = start.Session;
     var menus = start.Menus;
     var frame = start.Frame;
-    var accumulator = start.Accumulator;
     var worldPainter = start.WorldPainter;
     var screenPainter = start.ScreenPainter;
     var events = start.Events;
-
-#if DEBUG
-    var reloadedNoticeSeconds = 0f;
-#endif
-
-    // What the screen painter needs from the loop's own menu variables, as they are at this moment.
-    ScreenState Screen()
-    {
-#if DEBUG
-        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds);
-#else
-        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f);
-#endif
-    }
 
     // Photo, clip, bench and smoke mode (--photo, --clip, --bench, --smoke): the scenes are taken, then the game ends.
     if (photos is not null)
@@ -332,115 +317,7 @@ static void RunGame(
 
     // Sound, the sound packs and the ticks of the frame - only here, after photo and bench mode.
     start.OpenSound();
-    var sounds = start.Sounds;
-    var soundPacks = start.SoundPacks;
-    var ticks = start.Ticks;
 
-    // Without the title screen (--room) the world built above is the run: it starts as "Start" would start it.
-    if (!menus.OnTitle)
-    {
-        session.StartFresh(session.GameWorld);
-    }
-
-    // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
-    while (!Raylib.WindowShouldClose() && !menus.Quit)
-    {
-        // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
-        var gameFrameSeconds = Raylib.GetFrameTime() * speed;
-        session.Seconds += gameFrameSeconds;
-        menus.EndSettingsDragOffPage();
-
-        // Alt + Enter: window or borderless full screen (issue #350); the settings follow.
-        menus.UpdateFullScreen();
-
-        // N mutes the game and turns it on again - anywhere, also on the title screen. Pure presentation, not tick input.
-        if (Raylib.IsKeyPressed(KeyboardKey.N))
-        {
-            sounds.ToggleMute();
-        }
-
-        // K switches the sound pack (issue #290), so the human can compare old and new in the game.
-        if (Raylib.IsKeyPressed(KeyboardKey.K))
-        {
-            soundPacks.Toggle();
-            log?.Info($"Sound pack: {soundPacks.Current.Name}.");
-        }
-
-        soundPacks.Update(Raylib.GetFrameTime());
-
-        // L hides and shows the labels of the showroom (issue #283) and the signs of the test course (issue #718).
-        // Presentation only, never part of the world.
-        if (session.LabelsOf(session.GameWorld) is not null && Raylib.IsKeyPressed(KeyboardKey.L))
-        {
-            session.ShowroomLabelsShown = !session.ShowroomLabelsShown;
-        }
-
-        // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
-        // menu), none on the end screen - as it stood after the latest frame.
-        sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: events.Music.PartIn(session.GameWorld))), Raylib.GetFrameTime());
-
-        // The loops of things in the world (issue #815: the water of the well), heard from where the player stands;
-        // none without a world to listen to, held while the Esc menu is open. Core says which, how loud and from where.
-        sounds.Loops(
-            menus.OnTitle || session.EndSummary is not null ? SoundLoops.Silent : SoundLoops.For(session.GameWorld, SoundListener.Of(session.Player)),
-            held: menus.MenuOpen,
-            Raylib.GetFrameTime());
-
-        // Title screen: no world runs, the mouse is free.
-        if (menus.OnTitle)
-        {
-            menus.UpdateTitle(start.StartRun);
-
-            Raylib.BeginDrawing();
-            TitleScreen.Draw(menus.TitleMenu, displayVersion, buttons: menus.Page == MenuPage.Main);
-            if (menus.Page != MenuPage.Main)
-            {
-                screenPainter.DrawMenuPage(Screen(), onTitle: true);
-            }
-
-            SoundPackNotice.Draw(soundPacks);
-            Raylib.EndDrawing();
-            continue;
-        }
-
-        var wasMenuOpen = menus.MenuOpen;
-        var escClosedOverlay = frame.HandleEscape();
-
-        menus.UpdateEscMenu(wasMenuOpen);
-
-        menus.UpdateEndScreen(nextWorld);
-
-        frame.Collect(escClosedOverlay);
-
-        ticks.Step();
-
-#if DEBUG
-        // Test key: F5 reads the balancing file again and starts the level with its values.
-        if (Raylib.IsKeyPressed(KeyboardKey.F5))
-        {
-            start.ReloadBalance();
-            reloadedNoticeSeconds = 2f;
-        }
-
-        reloadedNoticeSeconds = MathF.Max(0f, reloadedNoticeSeconds - Raylib.GetFrameTime());
-#endif
-
-        events.UpdateViews(gameFrameSeconds);
-
-        // 3. Rendering: draw the current state, blended between the last two ticks (no stutter
-        //    on monitors faster than 60 Hz). No game rules in here.
-        worldPainter.Draw(accumulator.Alpha, gameFrameSeconds, look);
-
-        // 3b. ... which is scaled up onto the screen, the HUD on top.
-        Raylib.BeginDrawing();
-        screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
-        SoundPackNotice.Draw(soundPacks);
-        Raylib.EndDrawing();
-    }
-
-    // Closed in the middle of a run (window or "Quit").
-    session.LeaveRun();
-
-    // Closed in the middle of a drag: the dragged value is still written.
-    menus.SaveOnExit();
+    // The loop of the run (issue #1160, step 9): until the window is closed or "Quit" is chosen.
+    new GameLoop(start, nextWorld, log, displayVersion, look, speed).Run();
 }
