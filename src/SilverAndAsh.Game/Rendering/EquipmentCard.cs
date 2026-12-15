@@ -1,4 +1,5 @@
 using Raylib_cs;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 
@@ -69,7 +70,8 @@ internal sealed class EquipmentCard
         }
     }
 
-    public void Draw()
+    /// <summary>Draws the card; an item's numbers come from <paramref name="items"/>, the balancing of the running game.</summary>
+    public void Draw(ItemsBalance items)
     {
         DrawFlash();
         if (_piece is not { } piece)
@@ -79,7 +81,7 @@ internal sealed class EquipmentCard
 
         var fade = Math.Clamp(MathF.Min(_seconds / FadeIn, (Duration - _seconds) / FadeOut), 0f, 1f);
         var tier = TierColours.Of(piece.Tier, _time);
-        var lines = Wrap(EquipmentCardText.Effect(piece), Width - (2 * Padding), TextSize);
+        var lines = Wrap(EquipmentCardText.Effect(piece, items), Width - (2 * Padding), TextSize);
         var note = EquipmentCardText.Note(piece);
 
         var height = Padding + NameSize + 6 + TierSize + 10 + (lines.Count * (TextSize + 4)) + (note is null ? 0 : TierSize + 6) + Padding;

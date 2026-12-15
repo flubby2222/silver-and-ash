@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Globalization;
 
 namespace SilverAndAsh.Core.Gameplay;
 
@@ -28,23 +29,50 @@ public readonly record struct ItemInfo(string Name, ItemTier Tier, string Effect
 
 /// <summary>
 /// The fixed facts about each item. Its numbers (how much faster, how much healing ...) are in balance.json
-/// (<see cref="ItemsBalance"/>); the effect lines name the standard values.
+/// (<see cref="ItemsBalance"/>); the effect lines are worked out from them, so a changed value changes the card.
 /// </summary>
 public static class Items
 {
-    /// <summary>The facts about <paramref name="kind"/>.</summary>
-    public static ItemInfo Info(ItemKind kind) => kind switch
+    // The effect line of each item, from the balancing values (issue #1178). A new item gets one entry here.
+    private static readonly FrozenDictionary<ItemKind, Func<ItemsBalance, string>> EffectLines =
+        new Dictionary<ItemKind, Func<ItemsBalance, string>>
+        {
+            [ItemKind.HuntersBoots] = values => $"You run {Percent(values.HuntersBootsSpeed)} faster.",
+            [ItemKind.IronFlask] = values => $"Blood vials heal {Percent(values.IronFlaskHeal)} more.",
+            [ItemKind.SilverRosary] = values => string.Create(CultureInfo.InvariantCulture, $"Every kill heals {values.SilverRosaryHeal}."),
+            [ItemKind.QuickdrawHolster] = values => $"Ranged weapons reload {Percent(values.QuickdrawHolsterReload)} faster.",
+            [ItemKind.BladeParry] = _ => "Melee strikes shatter blood bolts.",
+            [ItemKind.HuntersEye] = values => $"Headshots deal {Percent(values.HuntersEyeHeadshot)} more damage.",
+            [ItemKind.Leech] = values => $"{Percent(values.Leech.Share)} of the damage you deal heals you.",
+            [ItemKind.AshenHeart] = values => string.Create(
+                CultureInfo.InvariantCulture, $"Once: instead of dying, go on with {values.AshenHeartHealth} health. Then it breaks."),
+        }.ToFrozenDictionary();
+
+    /// <summary>
+    /// The facts about <paramref name="kind"/>. The numbers in its effect line come from <paramref name="values"/>
+    /// (the game passes its own; without them the standard values of <see cref="Balance.Default"/> are used).
+    /// </summary>
+    public static ItemInfo Info(ItemKind kind, ItemsBalance? values = null)
     {
-        ItemKind.HuntersBoots => new("Hunter's Boots", ItemTier.Worn, "You run 10% faster."),
-        ItemKind.IronFlask => new("Iron Flask", ItemTier.Worn, "Blood vials heal 50% more."),
-        ItemKind.SilverRosary => new("Silver Rosary", ItemTier.Forged, "Every kill heals 3."),
-        ItemKind.QuickdrawHolster => new("Quickdraw Holster", ItemTier.Forged, "Ranged weapons reload 30% faster."),
-        ItemKind.BladeParry => new("Blade Parry", ItemTier.Royal, "Melee strikes shatter blood bolts."),
-        ItemKind.HuntersEye => new("Hunter's Eye", ItemTier.Royal, "Headshots deal 50% more damage."),
-        ItemKind.Leech => new("Leech", ItemTier.Vampiric, "5% of the damage you deal heals you."),
-        ItemKind.AshenHeart => new("Ashen Heart", ItemTier.Vampiric, "Once: instead of dying, go on with 30 health. Then it breaks."),
+        var (name, tier) = NameAndTier(kind);
+        return new(name, tier, EffectLines[kind](values ?? Balance.Default.Items));
+    }
+
+    private static (string Name, ItemTier Tier) NameAndTier(ItemKind kind) => kind switch
+    {
+        ItemKind.HuntersBoots => ("Hunter's Boots", ItemTier.Worn),
+        ItemKind.IronFlask => ("Iron Flask", ItemTier.Worn),
+        ItemKind.SilverRosary => ("Silver Rosary", ItemTier.Forged),
+        ItemKind.QuickdrawHolster => ("Quickdraw Holster", ItemTier.Forged),
+        ItemKind.BladeParry => ("Blade Parry", ItemTier.Royal),
+        ItemKind.HuntersEye => ("Hunter's Eye", ItemTier.Royal),
+        ItemKind.Leech => ("Leech", ItemTier.Vampiric),
+        ItemKind.AshenHeart => ("Ashen Heart", ItemTier.Vampiric),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown item."),
     };
+
+    /// <summary>A share as a percentage for a card, e.g. 0.1 gives "10%" and 0.125 gives "12.5%".</summary>
+    private static string Percent(float share) => string.Create(CultureInfo.InvariantCulture, $"{share * 100f:0.#}%");
 
     /// <summary>
     /// The items whose effect is in the game (issue #791) - since #195 and #196 all of them. A new item without its rule

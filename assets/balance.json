@@ -423,7 +423,7 @@
   },
 
   "consecratedAmmo": {
-    "fireRateMultiplier": 2,            // the pistol fires twice as fast (damage stays) ...
+    "fireRateMultiplier": 2,            // ranged weapons fire twice as fast (damage stays) ...
     "duration": 10                      // ... for 10 s, starting at once when picked up
   },
 

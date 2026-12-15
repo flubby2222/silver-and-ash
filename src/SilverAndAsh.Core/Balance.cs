@@ -211,7 +211,7 @@ public sealed record Balance
     /// <summary>The blood vial: a consumable that heals.</summary>
     public BloodVialBalance BloodVial { get; init; } = new();
 
-    /// <summary>Consecrated ammunition: a consumable that makes the pistol fire faster for a while.</summary>
+    /// <summary>Consecrated ammunition: a consumable that makes ranged weapons fire faster for a while.</summary>
     public ConsecratedAmmoBalance ConsecratedAmmo { get; init; } = new();
 
     /// <summary>How a level is put together from room templates.</summary>
@@ -735,7 +735,7 @@ public sealed record ChestTierBalance
 /// <summary>Balancing values of consecrated ammunition.</summary>
 public sealed record ConsecratedAmmoBalance
 {
-    /// <summary>The pistol fires this many times as fast while it lasts (2 = half the cooldown). The damage stays.</summary>
+    /// <summary>Ranged weapons (every one in the hand, not just the pistol) fire this many times as fast while it lasts (2 = half the cooldown). The damage stays.</summary>
     public float FireRateMultiplier { get; init; } = 2f;
 
     /// <summary>Seconds it lasts - starting at once when picked up. Picking up another starts the time again.</summary>
