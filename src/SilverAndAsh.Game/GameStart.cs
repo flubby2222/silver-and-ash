@@ -108,7 +108,16 @@ internal sealed class GameStart : IDisposable
         }
         catch
         {
-            start.Dispose();
+            try
+            {
+                start.Dispose();
+            }
+            catch (Exception closing)
+            {
+                // The first failure is the one to report; a failure while closing must not hide it.
+                log?.Error("Closing after a failed start threw as well.", closing);
+            }
+
             throw;
         }
     }
@@ -217,18 +226,38 @@ internal sealed class GameStart : IDisposable
     }
 #endif
 
-    /// <summary>Closes the window resources in the reverse order of building, the window last.</summary>
+    /// <summary>
+    /// Closes the window resources in the reverse order of building, the window last. Each step runs even if an earlier one
+    /// throws (as the old <c>using</c> lines and <c>finally</c> did); the first failure is thrown at the end.
+    /// </summary>
     public void Dispose()
     {
-        sounds?.Dispose();
-        WorldPainter?.Dispose();
-        assets?.Dispose();
-        levelShader?.Dispose();
-        Picture?.Dispose();
-        screenEffectsView?.Dispose();
-        hud?.Dispose();
-        PixelText.Unload();
-        MenuArt.Unload();
-        Raylib.CloseWindow();
+        Exception? first = null;
+        foreach (var step in (Action[])[
+            () => sounds?.Dispose(),
+            () => WorldPainter?.Dispose(),
+            () => assets?.Dispose(),
+            () => levelShader?.Dispose(),
+            () => Picture?.Dispose(),
+            () => screenEffectsView?.Dispose(),
+            () => hud?.Dispose(),
+            PixelText.Unload,
+            MenuArt.Unload,
+            Raylib.CloseWindow])
+        {
+            try
+            {
+                step();
+            }
+            catch (Exception exception)
+            {
+                first ??= exception;
+            }
+        }
+
+        if (first is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
+        }
     }
 }

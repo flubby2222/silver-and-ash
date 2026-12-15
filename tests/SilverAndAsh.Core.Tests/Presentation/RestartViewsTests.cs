@@ -96,7 +96,8 @@ public partial class RestartViewsTests
     [GeneratedRegex(@"^[ \t]*(?:\w+\.)?GameWorld[ \t]*=(?!=)(?![ \t]*firstWorld;)", RegexOptions.Multiline)]
     private static partial Regex WorldSwap();
 
-    // A new assignment to the session variable (not its declaration "var session = ...").
-    [GeneratedRegex(@"^[ \t]*session[ \t]*=(?!=)", RegexOptions.Multiline)]
+    // A new assignment to the session variable or to GameStart's Session property (not the declaration "var session = ..."
+    // and not the one Load makes with "new RunSession(", which the test above counts).
+    [GeneratedRegex(@"^[ \t]*[Ss]ession[ \t]*=(?!=)(?![ \t]*new RunSession\()", RegexOptions.Multiline)]
     private static partial Regex SessionSwap();
 }
