@@ -416,107 +416,12 @@ static void RunGame(
         using var levelShader = new LevelShader(Path.Combine(AppContext.BaseDirectory, "assets", "shaders"));
         levelShader.Apply(look);
 
-        // The turning pictures of the weapons in the HUD and the inventory (issue #838); without them the flat signs.
-        using var weaponPictures = WeaponPictureView.Load(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models"), Path.Combine(AppContext.BaseDirectory, "assets", "shaders"), levelShader, log);
-        if (hud is not null)
-        {
-            hud.WeaponPictures = weaponPictures;
-        }
-
-        // The models of the designers (assets/models/, docs/modelle.md). Missing or broken: a warning in the log and
-        // the placeholder - the game goes on.
-        using var ghoulModel = TexturedModel.TryLoad(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models", "ghoul.glb"), GhoulPose.Parts, log);
-        // The stronger ghoul (issue #851); if its file is missing or broken, it is shown with the ordinary model, bigger.
-        using var strongGhoulModel = TexturedModel.TryLoad(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models", "ghoul_strong.glb"), GhoulPose.Parts, log);
-        if (ghoulModel is not null)
-        {
-            session.NewGhoulView = () => new ModelGhoulView(ghoulModel, levelShader, strongGhoulModel);
-            session.GhoulView = session.NewGhoulView();
-        }
-
-        using var batModel = TexturedModel.TryLoad(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models", "bat.glb"), BatPose.Parts, log);
-        if (batModel is not null)
-        {
-            session.NewBatView = () => new ModelBatView(batModel, levelShader);
-            session.BatView = session.NewBatView();
-        }
-
-        using var gormModel = TexturedModel.TryLoad(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models", "gorm.glb"), GormPose.Parts, log,
-            [ModelGormView.Phase2Texture]);
-        if (gormModel is not null)
-        {
-            session.NewGormView = () => new ModelGormView(gormModel, levelShader);
-            session.GormView = session.NewGormView();
-        }
-
-        // The shock wave of Gorm's hammer as breaking stone (issue #299); without its model the plain ring.
-        using var shockwaveView = ShockwaveView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // One door model per kind (issue #245); a kind without one keeps the placeholder boxes.
-        using var doorView = DoorView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // One chest model per tier (issue #249); a tier without one keeps the placeholder boxes.
-        using var chestView = ChestView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The spiral staircase of every wall variant (issue #300); without one the placeholder boxes.
-        using var stairsView = StairsView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // Sirius' Relief, ready or spent (issue #438); without its model a stone placeholder.
-        using var wellView = WellOfSiriusView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The teleporters, locked or unlocked (issue #480); without their models placeholder boxes.
-        using var teleporterView = TeleporterView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.
-        using var crossbowSkeletonView = CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
-        using var cryptWardenView = CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The hunter as a whole figure (issue #948) - for now only the showroom's exhibit; without its model boxes.
-        using var hunterView = HunterViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The wall pillars (issue #536) - for now only in the showroom; without their models the walls stay bare.
-        using var wallPillarView = WallPillarView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The ceiling arches (issue #537) - for now only in the showroom; without their models the corridor stays bare.
-        using var ceilingArchView = CeilingArchView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The wall niches (issue #538) - for now only in the showroom; without their models the walls stay bare.
-        using var wallNicheView = WallNicheView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The portcullises (issues #540, #558): in the doors of the arenas, and in the showroom falling and lifting in a loop.
-        using var portcullisView = PortcullisView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The free-standing columns and their stages of breaking (issue #601); a stage without its model keeps the stand-in.
-        using var columnView = ColumnView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
-        using var weaponModels = WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-        using var lootModels = LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-        session.NewWeaponView = () => new WeaponView(session.Player.Id, weaponModels, levelShader);
-        session.WeaponView = session.NewWeaponView();
-        session.HideMeleeWeapons = weaponModels.HideMeleeWeapons;
-        session.NewThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
-        session.ThrownKnifeView = session.NewThrownKnifeView();
-
-        // The level geometry is built here and sent to the graphics card - again only when a run brings a new layout.
-        // The stones of walls, floors and ceilings (assets/textures/, issue #233). Only level 0, the catacombs, exists yet.
-        // Missing or broken: a warning in the log and plain surfaces as before. Each room shows its own variant of the
-        // three (issue #244); a missing variant falls back to the first.
-        using var levelTextures = LevelTextures.Load(
-            Path.Combine(AppContext.BaseDirectory, "assets", "textures"), LevelTextureSet.For(LevelLayer.Catacombs), log);
+        // The models, textures and views from assets/ (issue #1160, step 5); they also reach the session's views and the HUD.
+        using var assets = new RunAssets(session, hud, levelShader, log);
         // Drawing the world and the screen: the painters hold what they need (issue #1160, step 3); the game loop keeps the
         // menu variables and hands them over with Screen().
         using var worldPainter = new WorldPainter(
-            session, picture, levelShader, screenEffectsView, levelTextures, doorView, portcullisView, chestView, stairsView, wellView,
-            teleporterView, crossbowSkeletonView, cryptWardenView, hunterView, wallPillarView, ceilingArchView, wallNicheView, columnView,
-            shockwaveView, lootModels);
+            session, picture, levelShader, screenEffectsView, assets);
 
         var screenPainter = new ScreenPainter(session, picture, hud, travelWindow, endMenu, titleMenu, escMenu, quitMenu, settingsMenu, displayVersion);
 
