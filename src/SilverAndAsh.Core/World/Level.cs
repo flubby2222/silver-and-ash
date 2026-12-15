@@ -35,73 +35,64 @@ public sealed class Level
         Width = cells.GetLength(0);
         Depth = cells.GetLength(1);
 
+        RequireAtLeastOneCell();
+        RequireCeilingsAboveFloors();
+        RequireWalkableStart(playerStartX, playerStartZ);
+
+        PlayerStartX = playerStartX;
+        PlayerStartZ = playerStartZ;
+
+        _dummyCells = RequireWalkable(dummyCells, "Training dummies must stand on walkable cells inside the level.", nameof(dummyCells));
+        _ghoulCells = RequireWalkable(ghoulCells, "Ghouls must start on walkable cells inside the level.", nameof(ghoulCells));
+        _batCells = RequireWalkable(batCells, "Bats must start above walkable cells inside the level.", nameof(batCells));
+        _wardenCells = RequireWalkable(wardenCells, "Crypt wardens must start on walkable cells inside the level.", nameof(wardenCells));
+        _bossCells = RequireWalkable(bossCells, "A boss must start on a walkable cell inside the level.", nameof(bossCells));
+    }
+
+    private void RequireAtLeastOneCell()
+    {
         if (Width == 0 || Depth == 0)
         {
-            throw new ArgumentException("A level needs at least one cell.", nameof(cells));
+            throw new ArgumentException("A level needs at least one cell.", "cells");
         }
+    }
 
+    private void RequireCeilingsAboveFloors()
+    {
         foreach (var cell in _cells)
         {
             // Also catches cells that were never filled in (default value: floor = ceiling = 0).
             if (!cell.IsSolid && cell.CeilingHeight <= cell.FloorHeight)
             {
-                throw new ArgumentException("Every walkable cell needs a ceiling above its floor.", nameof(cells));
-            }
-        }
-
-        if (!IsInside(playerStartX, playerStartZ) || this[playerStartX, playerStartZ].IsSolid)
-        {
-            throw new ArgumentException("The player must start on a walkable cell inside the level.");
-        }
-
-        PlayerStartX = playerStartX;
-        PlayerStartZ = playerStartZ;
-
-        _dummyCells = dummyCells?.ToList() ?? [];
-        foreach (var (x, z) in _dummyCells)
-        {
-            if (!IsInside(x, z) || this[x, z].IsSolid)
-            {
-                throw new ArgumentException("Training dummies must stand on walkable cells inside the level.", nameof(dummyCells));
-            }
-        }
-
-        _ghoulCells = ghoulCells?.ToList() ?? [];
-        foreach (var (x, z) in _ghoulCells)
-        {
-            if (!IsInside(x, z) || this[x, z].IsSolid)
-            {
-                throw new ArgumentException("Ghouls must start on walkable cells inside the level.", nameof(ghoulCells));
-            }
-        }
-
-        _batCells = batCells?.ToList() ?? [];
-        foreach (var (x, z) in _batCells)
-        {
-            if (!IsInside(x, z) || this[x, z].IsSolid)
-            {
-                throw new ArgumentException("Bats must start above walkable cells inside the level.", nameof(batCells));
-            }
-        }
-
-        _wardenCells = wardenCells?.ToList() ?? [];
-        foreach (var (x, z) in _wardenCells)
-        {
-            if (!IsInside(x, z) || this[x, z].IsSolid)
-            {
-                throw new ArgumentException("Crypt wardens must start on walkable cells inside the level.", nameof(wardenCells));
-            }
-        }
-
-        _bossCells = bossCells?.ToList() ?? [];
-        foreach (var (x, z) in _bossCells)
-        {
-            if (!IsInside(x, z) || this[x, z].IsSolid)
-            {
-                throw new ArgumentException("A boss must start on a walkable cell inside the level.", nameof(bossCells));
+                throw new ArgumentException("Every walkable cell needs a ceiling above its floor.", "cells");
             }
         }
     }
+
+    private void RequireWalkableStart(int x, int z)
+    {
+        if (!IsWalkable(x, z))
+        {
+            throw new ArgumentException("The player must start on a walkable cell inside the level.");
+        }
+    }
+
+    /// <summary>Copies a figure list (none means empty) and checks that each place is a walkable cell inside the level.</summary>
+    private List<(int X, int Z)> RequireWalkable(IEnumerable<(int X, int Z)>? places, string message, string parameter)
+    {
+        var list = places?.ToList() ?? [];
+        foreach (var (x, z) in list)
+        {
+            if (!IsWalkable(x, z))
+            {
+                throw new ArgumentException(message, parameter);
+            }
+        }
+
+        return list;
+    }
+
+    private bool IsWalkable(int x, int z) => IsInside(x, z) && !this[x, z].IsSolid;
 
     /// <summary>World positions where the crypt wardens start (issue #335): centres of their cells, on the floor.</summary>
     public IReadOnlyList<System.Numerics.Vector3> WardenPositions => _wardenCells.Select(cell => CellCenter(cell.X, cell.Z)).ToList();
