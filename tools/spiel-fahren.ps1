@@ -25,6 +25,8 @@
   Ordner fuer Sicherung und die normalisierten Logs (Standard: ein neuer Ordner unter %TEMP%\spiel-fahren, nie im Repository).
 .PARAMETER VorArgumente
   Argumente vor --input-script, mit | getrennt (nur fuer Tests mit einem Ersatzprogramm).
+.PARAMETER Versteckt
+  Startet das Programm ohne sichtbares Fenster (nur fuer Ersatzprogramme in Tests; das Spiel braucht sein Fenster).
 .PARAMETER Weitere
   Weitere Startschalter fuers Spiel, z. B. --seed 7.
 .EXAMPLE
@@ -40,7 +42,8 @@ param(
     [string]$Datenordner = '',
     [string]$Ausgabe = '',
     [string]$VorArgumente = '',
-    [string[]]$Weitere = @()
+    [string[]]$Weitere = @(),
+    [switch]$Versteckt
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,7 +69,7 @@ function Start-EineFahrt([string]$Programm, [string]$Name) {
     $argumente = $vor + @('--input-script', $Skript) + @($Weitere)
     $lauf = $null
     try {
-        $lauf = Invoke-Fahrt $Programm $argumente $Zeitlimit (Split-Path -Parent $Programm)
+        $lauf = Invoke-Fahrt $Programm $argumente $Zeitlimit (Split-Path -Parent $Programm) ([bool]$Versteckt)
     } finally {
         # Whatever happened to the process: the files come back as they were.
         Restore-FahrtDaten $Datenordner $sicherung

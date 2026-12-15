@@ -83,12 +83,14 @@ function Find-FahrtLog([string]$Daten, [datetime]$Seit) {
 
 # Starts the exe, waits at most $ZeitlimitSekunden, kills only the process it started (by id) on a time limit.
 # Returns Exit (int or $null), Zeitlimit (bool), Start (datetime), Sekunden.
-function Invoke-Fahrt([string]$Exe, [string[]]$Argumente, [int]$ZeitlimitSekunden, [string]$Arbeitsordner) {
+function Invoke-Fahrt([string]$Exe, [string[]]$Argumente, [int]$ZeitlimitSekunden, [string]$Arbeitsordner, [bool]$Versteckt = $false) {
     $start = Get-Date
     $info = @{ FilePath = $Exe; PassThru = $true; ErrorAction = 'Stop' }
     if ($Argumente -and $Argumente.Count -gt 0) {
         $info.ArgumentList = ($Argumente | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
     }
+    # Only helper programs are hidden (tests); the game keeps its own window.
+    if ($Versteckt) { $info.WindowStyle = 'Hidden' }
     if ($Arbeitsordner) { $info.WorkingDirectory = $Arbeitsordner }
     $prozess = Start-Process @info
     $zeitlimit = $false

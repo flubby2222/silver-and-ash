@@ -49,7 +49,7 @@ function Run-Tool([string]$modus, [int]$limit, [string[]]$extra = @(), [string]$
     $env:SA_DUMMY_MODUS = $modus
     $env:SA_DUMMY_NAME = $name
     $argumente = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tool, '-Exe', $ps, '-Skript', $fahrt, '-Datenordner', $daten,
-        '-Ausgabe', $ausgabe, '-Zeitlimit', "$limit", '-VorArgumente', ($vor -join '|')) + $extra
+        '-Ausgabe', $ausgabe, '-Zeitlimit', "$limit", '-VorArgumente', ($vor -join '|'), '-Versteckt') + $extra
     $p = Start-Process -FilePath $ps -ArgumentList (($argumente | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ') `
         -Wait -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $root 'out.txt') -RedirectStandardError (Join-Path $root 'err.txt')
     [pscustomobject]@{ Exit = $p.ExitCode; Text = (Get-Content -LiteralPath (Join-Path $root 'out.txt') -Raw) }
