@@ -102,7 +102,10 @@ function Invoke-Fahrt([string]$Exe, [string[]]$Argumente, [int]$ZeitlimitSekunde
         }
         $code = if ($zeitlimit) { $null } else { $prozess.ExitCode }
     } finally {
-        if (-not $prozess.HasExited) { Stop-Process -Id $prozess.Id -Force -ErrorAction SilentlyContinue }
+        if (-not $prozess.HasExited) {
+            Stop-Process -Id $prozess.Id -Force -ErrorAction SilentlyContinue
+            $null = $prozess.WaitForExit(10000)
+        }
     }
     [pscustomobject]@{ Exit = $code; Zeitlimit = $zeitlimit; Start = $start; Sekunden = [math]::Round(((Get-Date) - $start).TotalSeconds, 1) }
 }

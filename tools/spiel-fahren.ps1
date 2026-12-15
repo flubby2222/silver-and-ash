@@ -50,7 +50,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'spiel-fahren.lib.ps1')
 
 if (-not $Datenordner) { $Datenordner = Get-FahrtDatenordner }
-if (-not $Ausgabe) { $Ausgabe = Join-Path ([IO.Path]::GetTempPath()) ('spiel-fahren\' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+if (-not $Ausgabe) { $Ausgabe = Join-Path (Split-Path -Parent $PSScriptRoot) ('tmp-fahrten\' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 
 foreach ($pfad in @($Exe, $ExeAlt)) {
     if ($pfad -and -not (Test-Path -LiteralPath $pfad -PathType Leaf)) { Write-Host "Exe not found: $pfad"; exit 1 }

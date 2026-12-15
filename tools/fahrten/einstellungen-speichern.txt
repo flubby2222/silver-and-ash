@@ -11,9 +11,9 @@
 +20 key Down
 +20 key Down
 +20 key Enter
-# Titel: "Quit" ist der dritte Eintrag, dann Abfrage mit "Cancel" vorgewaehlt
+# Titel: Nach "Back" bleibt die Auswahl auf "Settings" (zweiter Eintrag), "Quit" ist der dritte - ein Down genuegt
+# (zwei Down wuerden ueber "Quit" hinaus auf "Start" umlaufen). Dann Abfrage mit "Cancel" vorgewaehlt.
 +30 key Down
-+20 key Down
 +20 key Enter
 +30 key Down
 +20 key Enter

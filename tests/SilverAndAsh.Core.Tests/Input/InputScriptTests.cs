@@ -72,6 +72,7 @@ public class InputScriptTests
     [InlineData("10 click middle 1 2", "line 1: 'click' needs a button and a place")]
     [InlineData("10 click left 1", "line 1: 'click' needs a button and a place")]
     [InlineData("10 click left 1 -2", "line 1: 'click': '1 -2' is not a pair of whole numbers from 0")]
+    [InlineData("10 click left,right 1 1", "line 1: 'click' needs a button and a place")]
     [InlineData("10 click 0 1 2", "line 1: 'click' needs a button and a place")]
     [InlineData("10 move 1", "line 1: 'move' needs a place")]
     [InlineData("10 move a b", "line 1: 'move': 'a b' is not a pair of whole numbers from 0")]

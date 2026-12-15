@@ -211,7 +211,7 @@ public sealed class InputScript
     {
         var (positional, hold) = SplitHold(arguments, "click", "click <left|right> <x> <y> [hold=<frames>]");
         if (positional.Count != 3 || !Enum.TryParse<ScriptButton>(positional[0], ignoreCase: true, out var button)
-            || !Enum.IsDefined(button) || char.IsDigit(positional[0][0]))
+            || !Enum.IsDefined(button) || !char.IsLetter(positional[0][0]) || positional[0].Contains(','))
         {
             throw new FormatException("'click' needs a button and a place, e.g. 'click left 640 360'.");
         }

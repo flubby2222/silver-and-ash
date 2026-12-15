@@ -13,7 +13,7 @@ function Check([string]$name, [bool]$condition) {
     if ($condition) { "ok    $name" } else { "FAIL  $name"; $script:failed++ }
 }
 
-$root = Join-Path ([IO.Path]::GetTempPath()) ('spiel-fahren-tests-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path (Split-Path -Parent $PSScriptRoot) ('tmp-fahrten\tests-' + [guid]::NewGuid().ToString('N'))
 $daten = Join-Path $root 'daten'
 $ausgabe = Join-Path $root 'ausgabe'
 New-Item -ItemType Directory -Path (Join-Path $daten 'logs') -Force | Out-Null
