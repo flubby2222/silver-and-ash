@@ -45,43 +45,28 @@ internal sealed class WorldPainter : IDisposable
         LowResolutionTarget picture,
         LevelShader levelShader,
         ScreenEffectsView screenEffectsView,
-        LevelTextures levelTextures,
-        DoorView doorView,
-        PortcullisView portcullisView,
-        ChestView chestView,
-        StairsView stairsView,
-        WellOfSiriusView wellView,
-        TeleporterView teleporterView,
-        ICrossbowSkeletonView crossbowSkeletonView,
-        ICryptWardenView cryptWardenView,
-        IHunterView hunterView,
-        WallPillarView wallPillarView,
-        CeilingArchView ceilingArchView,
-        WallNicheView wallNicheView,
-        ColumnView columnView,
-        ShockwaveView shockwaveView,
-        LootModels lootModels)
+        RunAssets assets)
     {
         this.session = session;
         this.picture = picture;
         this.levelShader = levelShader;
         this.screenEffectsView = screenEffectsView;
-        this.levelTextures = levelTextures;
-        this.doorView = doorView;
-        this.portcullisView = portcullisView;
-        this.chestView = chestView;
-        this.stairsView = stairsView;
-        this.wellView = wellView;
-        this.teleporterView = teleporterView;
-        this.crossbowSkeletonView = crossbowSkeletonView;
-        this.cryptWardenView = cryptWardenView;
-        this.hunterView = hunterView;
-        this.wallPillarView = wallPillarView;
-        this.ceilingArchView = ceilingArchView;
-        this.wallNicheView = wallNicheView;
-        this.columnView = columnView;
-        this.shockwaveView = shockwaveView;
-        this.lootModels = lootModels;
+        this.levelTextures = assets.Textures;
+        this.doorView = assets.Doors;
+        this.portcullisView = assets.Portcullises;
+        this.chestView = assets.Chests;
+        this.stairsView = assets.Stairs;
+        this.wellView = assets.Well;
+        this.teleporterView = assets.Teleporters;
+        this.crossbowSkeletonView = assets.CrossbowSkeleton;
+        this.cryptWardenView = assets.CryptWarden;
+        this.hunterView = assets.Hunter;
+        this.wallPillarView = assets.WallPillars;
+        this.ceilingArchView = assets.CeilingArches;
+        this.wallNicheView = assets.WallNiches;
+        this.columnView = assets.Columns;
+        this.shockwaveView = assets.Shockwave;
+        this.lootModels = assets.Loot;
         levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
         renderedLevel = session.GameWorld.LevelAsBuilt;
         renderedSurfaces = session.GameWorld.Surfaces;
