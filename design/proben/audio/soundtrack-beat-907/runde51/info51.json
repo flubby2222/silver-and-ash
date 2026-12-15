@@ -1,0 +1,99 @@
+{
+ "hinweis": "BPM in Vierteln; Onsets je Takt aus dem PLAN (ereignisse51-*.json, Zahl der Ereignisse je Takt, ohne Basis); der Audio-Detektor (Spektralfluss-Spitzen) unterschaetzt dichte Muster und steht nur zur Gegenprobe. Schwelle fuer 'deutlich anders': 25 Prozent gegen Runde 50.",
+ "fassungen": {
+  "r50-a": {
+   "bpm": 120,
+   "onsets_je_takt_plan": 22.0,
+   "onsets_je_s_plan": 11.0,
+   "onsets_je_takt_audio_stem": 15.5,
+   "onsets_je_takt_audio_stueck": 15.72,
+   "anteil_unter_150_pct": 69.55,
+   "anteil_ueber_4k_pct": 0.636,
+   "lufs": -23.0,
+   "lra_lu": 2.0,
+   "fluss_je_s": 8.31,
+   "anteil_unter_150_pct_stem": 94.06,
+   "anteil_ueber_4k_pct_stem": 1.742
+  },
+  "a": {
+   "bpm": 157.5,
+   "onsets_je_takt_plan": 24.0,
+   "onsets_je_s_plan": 15.75,
+   "onsets_je_takt_audio_stem": 14.0,
+   "onsets_je_takt_audio_stueck": 14.36,
+   "anteil_unter_150_pct": 68.07,
+   "anteil_ueber_4k_pct": 0.963,
+   "lufs": -23.0,
+   "lra_lu": 2.0,
+   "fluss_je_s": 7.87,
+   "anteil_unter_150_pct_stem": 90.81,
+   "anteil_ueber_4k_pct_stem": 2.725
+  },
+  "b": {
+   "bpm": 120,
+   "onsets_je_takt_plan": 20.0,
+   "onsets_je_s_plan": 10.0,
+   "onsets_je_takt_audio_stem": 7.0,
+   "onsets_je_takt_audio_stueck": 7.12,
+   "anteil_unter_150_pct": 56.72,
+   "anteil_ueber_4k_pct": 3.446,
+   "lufs": -23.1,
+   "lra_lu": 2.7,
+   "fluss_je_s": 6.81,
+   "anteil_unter_150_pct_stem": 59.35,
+   "anteil_ueber_4k_pct_stem": 4.336
+  },
+  "c": {
+   "bpm": 120,
+   "onsets_je_takt_plan": 23.5,
+   "onsets_je_s_plan": 11.75,
+   "onsets_je_takt_audio_stem": 8.25,
+   "onsets_je_takt_audio_stueck": 12.53,
+   "anteil_unter_150_pct": 71.75,
+   "anteil_ueber_4k_pct": 0.056,
+   "lufs": -23.0,
+   "lra_lu": 3.0,
+   "fluss_je_s": 6.38,
+   "anteil_unter_150_pct_stem": 83.05,
+   "anteil_ueber_4k_pct_stem": 0.002
+  }
+ },
+ "abweichung_gegen_r50_prozent": {
+  "a": {
+   "bpm": 31.2,
+   "onsets_je_takt_plan": 9.1,
+   "onsets_je_s_plan": 43.2,
+   "anteil_unter_150_pct": -2.1,
+   "anteil_ueber_4k_pct": 51.4,
+   "lufs": -0.0,
+   "lra_lu": 0.0,
+   "fluss_je_s": -5.3,
+   "anteil_unter_150_pct_stem": -3.5,
+   "anteil_ueber_4k_pct_stem": 56.4
+  },
+  "b": {
+   "bpm": 0.0,
+   "onsets_je_takt_plan": -9.1,
+   "onsets_je_s_plan": -9.1,
+   "anteil_unter_150_pct": -18.4,
+   "anteil_ueber_4k_pct": 441.8,
+   "lufs": 0.4,
+   "lra_lu": 35.0,
+   "fluss_je_s": -18.1,
+   "anteil_unter_150_pct_stem": -36.9,
+   "anteil_ueber_4k_pct_stem": 148.9
+  },
+  "c": {
+   "bpm": 0.0,
+   "onsets_je_takt_plan": 6.8,
+   "onsets_je_s_plan": 6.8,
+   "anteil_unter_150_pct": 3.2,
+   "anteil_ueber_4k_pct": -91.2,
+   "lufs": -0.0,
+   "lra_lu": 50.0,
+   "fluss_je_s": -23.2,
+   "anteil_unter_150_pct_stem": -11.7,
+   "anteil_ueber_4k_pct_stem": -99.9
+  }
+ }
+}
