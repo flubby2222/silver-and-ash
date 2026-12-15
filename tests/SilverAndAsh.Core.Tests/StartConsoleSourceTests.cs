@@ -41,6 +41,8 @@ public class StartConsoleSourceTests
         Assert.True(logStart >= 0 && runGame > logStart, "Program.cs changed its shape: this test must follow it.");
         Assert.True(firstAttach > logStart, "ParentConsole.Attach() runs before the start has failed or written anything.");
         Assert.DoesNotContain("ParentConsole", Program[runGame..], StringComparison.Ordinal);
+        // What RunGame built before its loop moved to GameStart (issue #1160, step 8): it must not attach either.
+        Assert.DoesNotContain("ParentConsole", Read("src/SilverAndAsh.Game/GameStart.cs"), StringComparison.Ordinal);
     }
 
     [Fact]
