@@ -9,10 +9,12 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// </summary>
 public class WeaponDepthPassSourceTests
 {
-    // The window is opened and the planes are set in GameStart.Open (issue #1160, step 8); the drawing starts in Program.cs.
-    // The two files are read apart: the order inside Open and the order of Open and the drawing are checked one by one.
+    // The window is opened and the planes are set in GameStart.Open (issue #1160, step 8); the drawing is in GameLoop.cs (step 9),
+    // which Program.cs makes and runs after Open. The files are read apart: the order inside Open and the order of Open and
+    // the drawing are checked one by one.
     private static readonly string Start = Read("src/SilverAndAsh.Game/GameStart.cs");
     private static readonly string Program = Read("src/SilverAndAsh.Game/Program.cs");
+    private static readonly string Loop = Read("src/SilverAndAsh.Game/GameLoop.cs");
     private static readonly string Painter = Read("src/SilverAndAsh.Game/WorldPainter.cs");
     private static readonly string Pass = Read("src/SilverAndAsh.Game/Rendering/WeaponDepthPass.cs");
     private static readonly string Views = Read("src/SilverAndAsh.Game/Rendering/WeaponViews.cs");
@@ -27,7 +29,11 @@ public class WeaponDepthPassSourceTests
         var call = open.IndexOf(Call, StringComparison.Ordinal);
         var load = open.IndexOf("start.Load(", StringComparison.Ordinal);
         var opening = Program.IndexOf("GameStart.Open(", StringComparison.Ordinal);
-        var drawingInGame = Program.IndexOf("worldPainter.Draw(", StringComparison.Ordinal);
+        // The loop draws in GameLoop (issue #1160, step 9); Program makes and runs it after Open, so that call is the start
+        // of the first drawing of the game. Without the drawing in GameLoop the position stays -1.
+        var drawingInGame = Loop.Contains("worldPainter.Draw(", StringComparison.Ordinal)
+            ? Program.IndexOf("new GameLoop(", StringComparison.Ordinal)
+            : -1;
         // The photo, clip, bench and smoke modes draw in PhotoRunner (issue #1160, step 4): the start of that run is the
         // first drawing of the other way.
         var drawingInPhotos = Program.IndexOf("new PhotoRunner(", StringComparison.Ordinal);
@@ -37,6 +43,7 @@ public class WeaponDepthPassSourceTests
         Assert.Contains("Raylib.BeginMode3D(", Painter, StringComparison.Ordinal);
         Assert.Equal(1, Occurrences(Start, Call));
         Assert.Equal(0, Occurrences(Program, Call));
+        Assert.Equal(0, Occurrences(Loop, Call));
         Assert.True(window < call && call < load, "SetWorldClipPlanes is not called in GameStart.Open between InitWindow and Load.");
         Assert.True(opening < drawing, "The window is opened (GameStart.Open) only after the first drawing.");
     }

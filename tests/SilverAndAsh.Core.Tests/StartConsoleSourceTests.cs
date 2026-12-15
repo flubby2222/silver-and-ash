@@ -43,6 +43,8 @@ public class StartConsoleSourceTests
         Assert.DoesNotContain("ParentConsole", Program[runGame..], StringComparison.Ordinal);
         // What RunGame built before its loop moved to GameStart (issue #1160, step 8): it must not attach either.
         Assert.DoesNotContain("ParentConsole", Read("src/SilverAndAsh.Game/GameStart.cs"), StringComparison.Ordinal);
+        // Nor may the loop that moved to GameLoop (step 9).
+        Assert.DoesNotContain("ParentConsole", Read("src/SilverAndAsh.Game/GameLoop.cs"), StringComparison.Ordinal);
     }
 
     [Fact]
