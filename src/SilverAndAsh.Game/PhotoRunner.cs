@@ -1,0 +1,321 @@
+using System.Globalization;
+using Raylib_cs;
+using SilverAndAsh.Core;
+using SilverAndAsh.Core.Diagnostics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Logging;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Rendering;
+
+namespace SilverAndAsh.Game;
+
+/// <summary>
+/// The modes that take pictures instead of playing (issue #1160, step 4): photo mode (--photo, issue #224), clip mode
+/// (--clip, issue #286), bench (--bench, issue #233) and the smoke test (--smoke, issue #329). Every scene is built in
+/// Core, ticked like the game ticks, drawn with the same painters as the game and saved - or, in the smoke test and the
+/// bench, only judged or timed. Presentation only, no game rules.
+/// </summary>
+internal sealed class PhotoRunner
+{
+    private readonly PhotoRequest photos;
+    private readonly Balance balance;
+    private readonly FileLog? log;
+    private readonly RunSession session;
+    private readonly WorldPainter worldPainter;
+    private readonly ScreenPainter screenPainter;
+    private readonly LowResolutionTarget picture;
+    private readonly LevelShader levelShader;
+    private readonly MenuView titleMenu;
+    private readonly MenuView escMenu;
+    private readonly MenuView settingsMenu;
+    private readonly MenuView quitMenu;
+    private readonly TravelWindow travelWindow;
+    private readonly string displayVersion;
+    private readonly GameSettings settings;
+    private readonly Action readEvents;
+    private readonly Action<float> updateViews;
+    private LookVariant look;
+
+    public PhotoRunner(
+        PhotoRequest photos,
+        Balance balance,
+        FileLog? log,
+        LookVariant look,
+        RunSession session,
+        WorldPainter worldPainter,
+        ScreenPainter screenPainter,
+        LowResolutionTarget picture,
+        LevelShader levelShader,
+        MenuView titleMenu,
+        MenuView escMenu,
+        MenuView settingsMenu,
+        MenuView quitMenu,
+        TravelWindow travelWindow,
+        string displayVersion,
+        GameSettings settings,
+        Action readEvents,
+        Action<float> updateViews)
+    {
+        this.photos = photos;
+        this.balance = balance;
+        this.log = log;
+        this.look = look;
+        this.session = session;
+        this.worldPainter = worldPainter;
+        this.screenPainter = screenPainter;
+        this.picture = picture;
+        this.levelShader = levelShader;
+        this.titleMenu = titleMenu;
+        this.escMenu = escMenu;
+        this.settingsMenu = settingsMenu;
+        this.quitMenu = quitMenu;
+        this.travelWindow = travelWindow;
+        this.displayVersion = displayVersion;
+        this.settings = settings;
+        this.readEvents = readEvents;
+        this.updateViews = updateViews;
+    }
+
+    // Photo mode (--photo, issue #224): every scene is built in Core, ticked like the game ticks, drawn with the
+    // same code as the game and saved twice - the small picture and the whole window with HUD. Then the game ends.
+    // With --photo compare every scene is taken in every picture variant, then put together 2 x 2 (issue #234).
+    public void Run()
+    {
+        var studio = new PhotoStudio(photos.Templates, balance);
+        if (!photos.Bench && !photos.Smoke)
+        {
+            Directory.CreateDirectory(photos.Folder);
+        }
+
+        // Smoke test (--smoke, issue #329): every scene once, as a photo would take it, but only judged, not saved.
+        if (photos.Smoke)
+        {
+            RunSmoke(studio);
+            return;
+        }
+
+        TakePhotos(studio);
+        FilmClips(studio);
+        SaveComparisons();
+    }
+
+    private void RunSmoke(PhotoStudio studio)
+    {
+        var summary = SmokeCheck.Summarise([.. photos.Scenes.Select(scene => SmokeScene(studio, scene))]);
+        foreach (var line in summary.Lines)
+        {
+            Console.WriteLine(line);
+            log?.Info($"Smoke test: {line}");
+        }
+
+        Environment.ExitCode = summary.ExitCode;
+    }
+
+    private void TakePhotos(PhotoStudio studio)
+    {
+        IReadOnlyList<LookVariant> looks = photos.Compare ? LookVariants.All : [look];
+        foreach (var (variant, scene) in looks.SelectMany(variant => photos.Scenes.Select(scene => (variant, scene))))
+        {
+            if (variant != look)
+            {
+                look = variant;
+                levelShader.Apply(look);
+                picture.FitToWindow(look.RenderHeight);
+            }
+
+            var suffix = photos.Compare ? $"-look{look.Number}" : string.Empty;
+            var (setup, ticks) = PlayScene(studio, scene);
+            if (photos.Bench)
+            {
+                MeasureFrames(scene, ticks);
+                continue;
+            }
+
+            worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
+            Raylib.BeginDrawing();
+            DrawPhotoScreen(setup);
+            Rlgl.DrawRenderBatchActive();
+            var screenPath = Path.Combine(photos.Folder, $"{scene.Name}{suffix}-screen.png");
+            var screen = Raylib.LoadImageFromScreen();
+            Raylib.ExportImage(screen, screenPath);
+            Raylib.UnloadImage(screen);
+            Raylib.EndDrawing();
+
+            var picturePath = Path.Combine(photos.Folder, $"{scene.Name}{suffix}.png");
+            picture.SaveAs(picturePath);
+            log?.Info($"Photo '{scene.Name}' after {ticks} ticks: {picturePath}, {screenPath}");
+            Console.WriteLine($"{scene.Name}: {picturePath} ({ticks} ticks)");
+        }
+    }
+
+    // The simulation stands still; every frame is drawn in full, as in the game: world, then screen.
+    private void MeasureFrames(PhotoScene scene, int ticks)
+    {
+        var times = new List<double>(PhotoRequest.MeasuredFrames);
+        for (var frame = 0; frame < PhotoRequest.WarmUpFrames + PhotoRequest.MeasuredFrames; frame++)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
+            Raylib.BeginDrawing();
+            screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
+            Raylib.EndDrawing();
+            if (frame >= PhotoRequest.WarmUpFrames)
+            {
+                times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            }
+        }
+
+        var statistics = FrameTimeStatistics.From(times);
+        log?.Info($"Bench '{scene.Name}' after {ticks} ticks, {Raylib.GetScreenWidth()} x {Raylib.GetScreenHeight()}: {statistics}");
+        Console.WriteLine($"{scene.Name}: {statistics}");
+    }
+
+    // What the screen painter needs from the menu variables of the game loop: in photo mode the menus are closed, and a
+    // photo of a menu sets the open page for one picture only.
+    private ScreenState Screen(bool menuOpen, MenuPage menuPage) => new(menuOpen, false, menuPage, settings, 0f);
+
+    // Builds a photo scene and ticks it to its moment, one frame per tick: views and banners age exactly as in a
+    // game running at 60 frames per second. Then the cursor goes into the corner, so no box of the inventory is
+    // drawn as "under the mouse".
+    private (PhotoSetup Setup, int Ticks) PlayScene(PhotoStudio studio, PhotoScene scene)
+    {
+        var setup = scene.Build(studio);
+        session.StartScene(setup);
+        if (setup.IsModelProbe)
+        {
+            // The single target of the model probe: the loaded model, as in the game.
+            session.GhoulView = session.NewGhoulView();
+        }
+
+        var ticks = setup.Run(afterTick: AfterTick);
+        Raylib.SetMousePosition(0, 0);
+        return (setup, ticks);
+    }
+
+    // What the game does after every tick of a scene: read the events, age the views, count the seconds.
+    private void AfterTick()
+    {
+        readEvents();
+        updateViews(SimulationClock.SecondsPerTick);
+        session.Seconds += SimulationClock.SecondsPerTick;
+        session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, SimulationClock.SecondsPerTick);
+    }
+
+    // One scene of the smoke test: drawn like a photo, then both pictures judged (SmokeCheck). An exception of the
+    // scene is its failure; the run goes on with the next scene.
+    private SmokeOutcome SmokeScene(PhotoStudio studio, PhotoScene scene)
+    {
+        try
+        {
+            var (setup, _) = PlayScene(studio, scene);
+            worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
+            Raylib.BeginDrawing();
+            DrawPhotoScreen(setup);
+            Rlgl.DrawRenderBatchActive();
+            var screen = Raylib.LoadImageFromScreen();
+            var screenPixels = ImagePixels.Rgba(screen);
+            Raylib.UnloadImage(screen);
+            Raylib.EndDrawing();
+            return new SmokeOutcome(scene.Name, SmokeCheck.JudgeScene(scene.Name, picture.Pixels(), screenPixels));
+        }
+        catch (Exception exception)
+        {
+            log?.Error($"Smoke test: scene '{scene.Name}' threw.", exception);
+            return new SmokeOutcome(scene.Name, SmokeCheck.Crashed(exception));
+        }
+    }
+
+    // A photo's screen: the game's, or a menu over it (issue #349) - drawn by the same code as in the game.
+    private void DrawPhotoScreen(PhotoSetup setup)
+    {
+        titleMenu.Open();
+        escMenu.Open();
+        settingsMenu.Open();
+        quitMenu.Open();
+        var menuPage = setup.Menu switch
+        {
+            PhotoMenu.Settings => MenuPage.Settings,
+            PhotoMenu.Quit => MenuPage.ConfirmQuit,
+            _ => MenuPage.Main,
+        };
+        if (setup.Menu == PhotoMenu.Title)
+        {
+            TitleScreen.Draw(titleMenu, displayVersion);
+        }
+        else
+        {
+            // The destination choice is a window over the game, not a menu (issue #480).
+            if (setup.Menu == PhotoMenu.Travel)
+            {
+                travelWindow.Open(session.GameWorld.TravelChoices(session.GameWorld.Player));
+            }
+
+            var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel);
+            screenPainter.DrawScreen(Screen(menuOpen, menuPage), SimulationClock.SecondsPerTick, frozen: menuOpen, debugInfo: false);
+        }
+
+        travelWindow.Close();
+    }
+
+    // Clip mode (--clip, issue #286): the same as a photo, but a picture of the whole window before the first
+    // tick and after every n-th one, into <folder>/<scene>/frame-0000.png and on.
+    private void FilmClips(PhotoStudio studio)
+    {
+        foreach (var clip in photos.Clips)
+        {
+            var setup = clip.Build(studio);
+            session.StartScene(setup);
+            var clipFolder = Path.Combine(photos.Folder, clip.Name);
+            Directory.CreateDirectory(clipFolder);
+            foreach (var old in Directory.EnumerateFiles(clipFolder, "frame-*.png"))
+            {
+                // Pictures of an earlier, longer take would end up in the clip.
+                File.Delete(old);
+            }
+
+            // The views take the world as it is, without time passing: the first picture comes before any tick, and
+            // fresh views would still show the boxes instead of the weapons in hand.
+            updateViews(0f);
+            Raylib.SetMousePosition(0, 0);
+            var frames = 0;
+            var taken = setup.Film(
+                clip.FrameEvery,
+                frame: _ =>
+                {
+                    worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
+                    Raylib.BeginDrawing();
+                    screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
+                    Rlgl.DrawRenderBatchActive();
+                    var screen = Raylib.LoadImageFromScreen();
+                    Raylib.ExportImage(screen, Path.Combine(clipFolder, $"frame-{frames++:0000}.png"));
+                    Raylib.UnloadImage(screen);
+                    Raylib.EndDrawing();
+                },
+                afterTick: AfterTick);
+            var fps = clip.FramesPerSecond.ToString("0", CultureInfo.InvariantCulture);
+            log?.Info($"Clip '{clip.Name}': {taken.Count} pictures over {taken[^1]} ticks, {fps} per second: {clipFolder}");
+            Console.WriteLine($"{clip.Name}: {clipFolder} ({taken.Count} pictures, {fps} fps)");
+        }
+    }
+
+    // The 2 x 2 sheets of --photo compare, put together from the window pictures of the four variants.
+    private void SaveComparisons()
+    {
+        if (!photos.Compare)
+        {
+            return;
+        }
+
+        foreach (var scene in photos.Scenes)
+        {
+            var comparePath = Path.Combine(photos.Folder, $"{scene.Name}-compare.png");
+            ComparisonSheet.Save(
+                [.. LookVariants.All.Select(variant =>
+                    (Path.Combine(photos.Folder, $"{scene.Name}-look{variant.Number}-screen.png"), variant.Label))],
+                comparePath);
+            log?.Info($"Comparison '{scene.Name}': {comparePath}");
+            Console.WriteLine($"{scene.Name}: {comparePath}");
+        }
+    }
+}

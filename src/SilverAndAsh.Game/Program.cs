@@ -1,11 +1,9 @@
-using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Course;
-using SilverAndAsh.Core.Diagnostics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Logging;
@@ -367,49 +365,17 @@ static void RunGame(
         using var screenEffectsView = new ScreenEffectsView();
         var input = new RaylibInput();
 
-        // Title screen first (unless the start skips it); during a run Esc opens the menu (the world stands still - alone).
-        var onTitle = startOnTitle;
-        var menuOpen = false;
-        var quit = false;
-        var titleMenu = new MenuView();
-        titleMenu.Open();
-        var escMenu = new MenuView();
-
-        // The settings and the question before quitting open from the title screen and from the Esc menu (issue #349);
-        // menuPage says which page of the open menu is shown.
-        var menuPage = MenuPage.Main;
-        var settingsMenu = SettingsMenu.NewMenu();
-        var settingsDrag = new SettingsSliderDrag();
-        var settingsUnsaved = false;
-        var quitMenu = new MenuView();
+        // The menus and the settings (issue #1160, step 5): the title screen, the Esc menu, the settings page, the question
+        // before quitting and the end screen live in the MenuController; the loop asks it where they stand.
+        var menus = new MenuController(session, input, settings, settingsPath, log, startOnTitle);
 
 #if DEBUG
         var reloadedNoticeSeconds = 0f;
 #endif
 
-        var endMenu = new MenuView();
-
-        // Choosing a level-up bonus: is the window open (X), and which boon is waiting for the next tick?
-        var boonOpen = false;
-        var boonOpenSeconds = 0f;
-        Boon? chosenBoon = null;
-
-        // The destination choice of the teleporters (issue #480, T at an unlocked teleporter); the chosen destination
-        // waits for the next tick, like a chosen bonus.
-        var travelWindow = new TravelWindow();
-        int? travelTo = null;
-
-        // The menu with the map page (Tab) and the equipment page (G), issue #348: Core keeps which page is open; the key
-        // and a click wait for the next tick, like a chosen bonus.
-        MenuKey? menuKey = null;
-        var inventoryOpenSeconds = 0f;
-        InventoryClick? inventoryClick = null;
-
-        // F pressed in a frame without a tick must not get lost: it waits for the next tick, like a chosen bonus.
-        // So do 1 / 2 / 3 and the mouse wheel (switching the ranged weapon).
-        var interactPressed = false;
-        int? slotChosen = null;
-        var wheelSteps = 0;
+        // The input of the loop (issue #1160, step 6): Esc, the bonus window, the travel window, the menu keys and what waits
+        // for the next tick.
+        var frame = new FrameInput(session, input, menus);
 
         var accumulator = new TickAccumulator(speed);
         using var picture = new LowResolutionTarget(look.RenderHeight);
@@ -418,392 +384,36 @@ static void RunGame(
         using var levelShader = new LevelShader(Path.Combine(AppContext.BaseDirectory, "assets", "shaders"));
         levelShader.Apply(look);
 
-        // The turning pictures of the weapons in the HUD and the inventory (issue #838); without them the flat signs.
-        using var weaponPictures = WeaponPictureView.Load(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models"), Path.Combine(AppContext.BaseDirectory, "assets", "shaders"), levelShader, log);
-        if (hud is not null)
-        {
-            hud.WeaponPictures = weaponPictures;
-        }
-
-        // The models of the designers (assets/models/, docs/modelle.md). Missing or broken: a warning in the log and
-        // the placeholder - the game goes on.
-        using var ghoulModel = TexturedModel.TryLoad(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models", "ghoul.glb"), GhoulPose.Parts, log);
-        // The stronger ghoul (issue #851); if its file is missing or broken, it is shown with the ordinary model, bigger.
-        using var strongGhoulModel = TexturedModel.TryLoad(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models", "ghoul_strong.glb"), GhoulPose.Parts, log);
-        if (ghoulModel is not null)
-        {
-            session.NewGhoulView = () => new ModelGhoulView(ghoulModel, levelShader, strongGhoulModel);
-            session.GhoulView = session.NewGhoulView();
-        }
-
-        using var batModel = TexturedModel.TryLoad(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models", "bat.glb"), BatPose.Parts, log);
-        if (batModel is not null)
-        {
-            session.NewBatView = () => new ModelBatView(batModel, levelShader);
-            session.BatView = session.NewBatView();
-        }
-
-        using var gormModel = TexturedModel.TryLoad(
-            Path.Combine(AppContext.BaseDirectory, "assets", "models", "gorm.glb"), GormPose.Parts, log,
-            [ModelGormView.Phase2Texture]);
-        if (gormModel is not null)
-        {
-            session.NewGormView = () => new ModelGormView(gormModel, levelShader);
-            session.GormView = session.NewGormView();
-        }
-
-        // The shock wave of Gorm's hammer as breaking stone (issue #299); without its model the plain ring.
-        using var shockwaveView = ShockwaveView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // One door model per kind (issue #245); a kind without one keeps the placeholder boxes.
-        using var doorView = DoorView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // One chest model per tier (issue #249); a tier without one keeps the placeholder boxes.
-        using var chestView = ChestView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The spiral staircase of every wall variant (issue #300); without one the placeholder boxes.
-        using var stairsView = StairsView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // Sirius' Relief, ready or spent (issue #438); without its model a stone placeholder.
-        using var wellView = WellOfSiriusView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The teleporters, locked or unlocked (issue #480); without their models placeholder boxes.
-        using var teleporterView = TeleporterView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.
-        using var crossbowSkeletonView = CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
-        using var cryptWardenView = CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The hunter as a whole figure (issue #948) - for now only the showroom's exhibit; without its model boxes.
-        using var hunterView = HunterViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The wall pillars (issue #536) - for now only in the showroom; without their models the walls stay bare.
-        using var wallPillarView = WallPillarView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The ceiling arches (issue #537) - for now only in the showroom; without their models the corridor stays bare.
-        using var ceilingArchView = CeilingArchView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The wall niches (issue #538) - for now only in the showroom; without their models the walls stay bare.
-        using var wallNicheView = WallNicheView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The portcullises (issues #540, #558): in the doors of the arenas, and in the showroom falling and lifting in a loop.
-        using var portcullisView = PortcullisView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // The free-standing columns and their stages of breaking (issue #601); a stage without its model keeps the stand-in.
-        using var columnView = ColumnView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-
-        // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
-        using var weaponModels = WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-        using var lootModels = LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log);
-        session.NewWeaponView = () => new WeaponView(session.Player.Id, weaponModels, levelShader);
-        session.WeaponView = session.NewWeaponView();
-        session.HideMeleeWeapons = weaponModels.HideMeleeWeapons;
-        session.NewThrownKnifeView = () => new ThrownKnifeView(weaponModels.Knife);
-        session.ThrownKnifeView = session.NewThrownKnifeView();
-
-        // The level geometry is built here and sent to the graphics card - again only when a run brings a new layout.
-        // The stones of walls, floors and ceilings (assets/textures/, issue #233). Only level 0, the catacombs, exists yet.
-        // Missing or broken: a warning in the log and plain surfaces as before. Each room shows its own variant of the
-        // three (issue #244); a missing variant falls back to the first.
-        using var levelTextures = LevelTextures.Load(
-            Path.Combine(AppContext.BaseDirectory, "assets", "textures"), LevelTextureSet.For(LevelLayer.Catacombs), log);
+        // The models, textures and views from assets/ (issue #1160, step 5); they also reach the session's views and the HUD.
+        using var assets = new RunAssets(session, hud, levelShader, log);
         // Drawing the world and the screen: the painters hold what they need (issue #1160, step 3); the game loop keeps the
         // menu variables and hands them over with Screen().
         using var worldPainter = new WorldPainter(
-            session, picture, levelShader, screenEffectsView, levelTextures, doorView, portcullisView, chestView, stairsView, wellView,
-            teleporterView, crossbowSkeletonView, cryptWardenView, hunterView, wallPillarView, ceilingArchView, wallNicheView, columnView,
-            shockwaveView, lootModels);
+            session, picture, levelShader, screenEffectsView, assets);
 
-        var screenPainter = new ScreenPainter(session, picture, hud, travelWindow, endMenu, titleMenu, escMenu, quitMenu, settingsMenu, displayVersion);
+        var screenPainter = new ScreenPainter(
+            session, picture, hud, frame.TravelWindow, menus.EndMenu, menus.TitleMenu, menus.EscMenuView, menus.QuitMenu, menus.SettingsMenuView, displayVersion);
 
         // What the screen painter needs from the loop's own menu variables, as they are at this moment.
         ScreenState Screen()
         {
 #if DEBUG
-            return new ScreenState(menuOpen, boonOpen, menuPage, settings, reloadedNoticeSeconds);
+            return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds);
 #else
-            return new ScreenState(menuOpen, boonOpen, menuPage, settings, 0f);
+            return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f);
 #endif
         }
 
-        // Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.
-        var runMusic = new RunMusic();
+        // What the views take from the world (issue #1160, step 7): the events after every tick, the views per frame.
+        var events = new RunEvents(session, hud);
 
-        // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world
-        // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
-        void ReadEvents(bool worldWentOn = true)
-        {
-            runMusic.Read(session.GameWorld);
-            foreach (var gameEvent in session.GameWorld.Events)
-            {
-                session.DummyView.OnEvent(gameEvent, session.Player.Position);
-                session.GhoulView.OnEvent(gameEvent);
-                session.GormView.OnEvent(gameEvent);
-                session.BatView.OnEvent(gameEvent);
-                session.ProjectileView.OnEvent(gameEvent);
-                session.ThrownKnifeView.OnEvent(gameEvent);
-                session.ImpactMarks.OnEvent(gameEvent);
-                session.StrikeView.OnEvent(gameEvent);
-                session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
-                session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
-                session.WeaponView.OnEvent(gameEvent);
-                session.HitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
-                session.DamageFeedback.OnEvent(gameEvent);
-                session.ScreenEffects.OnEvent(gameEvent);
-                session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
-                hud?.OnEvent(gameEvent, session.Player.Id);
-            }
-
-            // Once per tick, like the events: the edge effects count in ticks (issue #370).
-            session.ScreenEffects.Tick(session.Player);
-
-            // And the ways of what flies, for the trails (issue #831): after the events, which name their corners.
-            if (worldWentOn)
-            {
-                session.ProjectileView.Tick(session.GameWorld.Projectiles);
-                session.ThrownKnifeView.Tick(session.GameWorld);
-            }
-        }
-
-        void UpdateViews(float frameSeconds)
-        {
-            session.DummyView.Update(frameSeconds);
-            session.HitStop.Step(frameSeconds);
-            session.GhoulView.Update(session.HitStop);
-            session.BatView.Update(frameSeconds);
-            session.ProjectileView.Update(frameSeconds);
-            session.PickupView.Update(frameSeconds);
-            session.ImpactMarks.Update(frameSeconds);
-            session.StrikeView.Update(frameSeconds);
-            session.WallBreakView.Update(frameSeconds);
-            session.WeaponView.Update(frameSeconds, session.Player, session.HitStop.WeaponSeconds);
-            session.DamageFeedback.Update(frameSeconds);
-            session.EquipmentCard.Update(frameSeconds);
-            hud?.Update(frameSeconds);
-            session.GormView.Update(session.GameWorld.Gorm, frameSeconds);
-        }
-
-        // Photo mode (--photo, issue #224): every scene is built in Core, ticked like the game ticks, drawn with the
-        // same code as above and saved twice - the small picture and the whole window with HUD. Then the game ends.
-        // With --photo compare every scene is taken in every picture variant, then put together 2 x 2 (issue #234).
+        // Photo, clip, bench and smoke mode (--photo, --clip, --bench, --smoke): the scenes are taken, then the game ends.
         if (photos is not null)
         {
-            var studio = new PhotoStudio(photos.Templates, balance);
-            if (!photos.Bench && !photos.Smoke)
-            {
-                Directory.CreateDirectory(photos.Folder);
-            }
-            // Smoke test (--smoke, issue #329): every scene once, as a photo would take it, but only judged, not saved.
-            if (photos.Smoke)
-            {
-                var summary = SmokeCheck.Summarise([.. photos.Scenes.Select(SmokeScene)]);
-                foreach (var line in summary.Lines)
-                {
-                    Console.WriteLine(line);
-                    log?.Info($"Smoke test: {line}");
-                }
-
-                Environment.ExitCode = summary.ExitCode;
-                return;
-            }
-
-            IReadOnlyList<LookVariant> looks = photos.Compare ? LookVariants.All : [look];
-            foreach (var (variant, scene) in looks.SelectMany(variant => photos.Scenes.Select(scene => (variant, scene))))
-            {
-                if (variant != look)
-                {
-                    look = variant;
-                    levelShader.Apply(look);
-                    picture.FitToWindow(look.RenderHeight);
-                }
-
-                var suffix = photos.Compare ? $"-look{look.Number}" : string.Empty;
-                var (setup, ticks) = PlayScene(scene);
-                if (photos.Bench)
-                {
-                    // The simulation stands still; every frame is drawn in full, as in the game: world, then screen.
-                    var times = new List<double>(PhotoRequest.MeasuredFrames);
-                    for (var frame = 0; frame < PhotoRequest.WarmUpFrames + PhotoRequest.MeasuredFrames; frame++)
-                    {
-                        var start = System.Diagnostics.Stopwatch.GetTimestamp();
-                        worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
-                        Raylib.BeginDrawing();
-                        screenPainter.DrawScreen(Screen(), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
-                        Raylib.EndDrawing();
-                        if (frame >= PhotoRequest.WarmUpFrames)
-                        {
-                            times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
-                        }
-                    }
-
-                    var statistics = FrameTimeStatistics.From(times);
-                    log?.Info($"Bench '{scene.Name}' after {ticks} ticks, {Raylib.GetScreenWidth()} x {Raylib.GetScreenHeight()}: {statistics}");
-                    Console.WriteLine($"{scene.Name}: {statistics}");
-                    continue;
-                }
-
-                worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
-                Raylib.BeginDrawing();
-                DrawPhotoScreen(setup);
-                Rlgl.DrawRenderBatchActive();
-                var screenPath = Path.Combine(photos.Folder, $"{scene.Name}{suffix}-screen.png");
-                var screen = Raylib.LoadImageFromScreen();
-                Raylib.ExportImage(screen, screenPath);
-                Raylib.UnloadImage(screen);
-                Raylib.EndDrawing();
-
-                var picturePath = Path.Combine(photos.Folder, $"{scene.Name}{suffix}.png");
-                picture.SaveAs(picturePath);
-                log?.Info($"Photo '{scene.Name}' after {ticks} ticks: {picturePath}, {screenPath}");
-                Console.WriteLine($"{scene.Name}: {picturePath} ({ticks} ticks)");
-            }
-
-            // Builds a photo scene and ticks it to its moment, one frame per tick: views and banners age exactly as in a
-            // game running at 60 frames per second. Then the cursor goes into the corner, so no box of the inventory is
-            // drawn as "under the mouse".
-            (PhotoSetup Setup, int Ticks) PlayScene(PhotoScene scene)
-            {
-                var setup = scene.Build(studio);
-                session.StartScene(setup);
-                if (setup.IsModelProbe)
-                {
-                    // The single target of the model probe: the loaded model, as in the game.
-                    session.GhoulView = session.NewGhoulView();
-                }
-
-                var ticks = setup.Run(afterTick: () =>
-                {
-                    ReadEvents();
-                    UpdateViews(SimulationClock.SecondsPerTick);
-                    session.Seconds += SimulationClock.SecondsPerTick;
-                    session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, SimulationClock.SecondsPerTick);
-                });
-                Raylib.SetMousePosition(0, 0);
-                return (setup, ticks);
-            }
-
-            // One scene of the smoke test: drawn like a photo, then both pictures judged (SmokeCheck). An exception of the
-            // scene is its failure; the run goes on with the next scene.
-            SmokeOutcome SmokeScene(PhotoScene scene)
-            {
-                try
-                {
-                    var (setup, _) = PlayScene(scene);
-                    worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
-                    Raylib.BeginDrawing();
-                    DrawPhotoScreen(setup);
-                    Rlgl.DrawRenderBatchActive();
-                    var screen = Raylib.LoadImageFromScreen();
-                    var screenPixels = ImagePixels.Rgba(screen);
-                    Raylib.UnloadImage(screen);
-                    Raylib.EndDrawing();
-                    return new SmokeOutcome(scene.Name, SmokeCheck.JudgeScene(scene.Name, picture.Pixels(), screenPixels));
-                }
-                catch (Exception exception)
-                {
-                    log?.Error($"Smoke test: scene '{scene.Name}' threw.", exception);
-                    return new SmokeOutcome(scene.Name, SmokeCheck.Crashed(exception));
-                }
-            }
-
-            // A photo's screen: the game's, or a menu over it (issue #349) - drawn by the same code as in the game.
-            void DrawPhotoScreen(PhotoSetup setup)
-            {
-                titleMenu.Open();
-                escMenu.Open();
-                settingsMenu.Open();
-                quitMenu.Open();
-                menuPage = setup.Menu switch
-                {
-                    PhotoMenu.Settings => MenuPage.Settings,
-                    PhotoMenu.Quit => MenuPage.ConfirmQuit,
-                    _ => MenuPage.Main,
-                };
-                if (setup.Menu == PhotoMenu.Title)
-                {
-                    TitleScreen.Draw(titleMenu, displayVersion);
-                }
-                else
-                {
-                    // The destination choice is a window over the game, not a menu (issue #480).
-                    if (setup.Menu == PhotoMenu.Travel)
-                    {
-                        travelWindow.Open(session.GameWorld.TravelChoices(session.GameWorld.Player));
-                    }
-
-                    menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel);
-                    screenPainter.DrawScreen(Screen(), SimulationClock.SecondsPerTick, frozen: menuOpen, debugInfo: false);
-                }
-
-                travelWindow.Close();
-                menuOpen = false;
-                menuPage = MenuPage.Main;
-            }
-
-            // Clip mode (--clip, issue #286): the same as a photo, but a picture of the whole window before the first
-            // tick and after every n-th one, into <folder>/<scene>/frame-0000.png and on.
-            foreach (var clip in photos.Clips)
-            {
-                var setup = clip.Build(studio);
-                session.StartScene(setup);
-                var clipFolder = Path.Combine(photos.Folder, clip.Name);
-                Directory.CreateDirectory(clipFolder);
-                foreach (var old in Directory.EnumerateFiles(clipFolder, "frame-*.png"))
-                {
-                    // Pictures of an earlier, longer take would end up in the clip.
-                    File.Delete(old);
-                }
-
-                // The views take the world as it is, without time passing: the first picture comes before any tick, and
-                // fresh views would still show the boxes instead of the weapons in hand.
-                UpdateViews(0f);
-                Raylib.SetMousePosition(0, 0);
-                var frames = 0;
-                var taken = setup.Film(
-                    clip.FrameEvery,
-                    frame: _ =>
-                    {
-                        worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
-                        Raylib.BeginDrawing();
-                        screenPainter.DrawScreen(Screen(), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
-                        Rlgl.DrawRenderBatchActive();
-                        var screen = Raylib.LoadImageFromScreen();
-                        Raylib.ExportImage(screen, Path.Combine(clipFolder, $"frame-{frames++:0000}.png"));
-                        Raylib.UnloadImage(screen);
-                        Raylib.EndDrawing();
-                    },
-                    afterTick: () =>
-                    {
-                        ReadEvents();
-                        UpdateViews(SimulationClock.SecondsPerTick);
-                        session.Seconds += SimulationClock.SecondsPerTick;
-                        session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, SimulationClock.SecondsPerTick);
-                    });
-                var fps = clip.FramesPerSecond.ToString("0", CultureInfo.InvariantCulture);
-                log?.Info($"Clip '{clip.Name}': {taken.Count} pictures over {taken[^1]} ticks, {fps} per second: {clipFolder}");
-                Console.WriteLine($"{clip.Name}: {clipFolder} ({taken.Count} pictures, {fps} fps)");
-            }
-
-            if (photos.Compare)
-            {
-                foreach (var scene in photos.Scenes)
-                {
-                    var comparePath = Path.Combine(photos.Folder, $"{scene.Name}-compare.png");
-                    ComparisonSheet.Save(
-                        [.. LookVariants.All.Select(variant =>
-                            (Path.Combine(photos.Folder, $"{scene.Name}-look{variant.Number}-screen.png"), variant.Label))],
-                        comparePath);
-                    log?.Info($"Comparison '{scene.Name}': {comparePath}");
-                    Console.WriteLine($"{scene.Name}: {comparePath}");
-                }
-            }
-
+            new PhotoRunner(
+                photos, balance, log, look, session, worldPainter, screenPainter, picture, levelShader,
+                menus.TitleMenu, menus.EscMenuView, menus.SettingsMenuView, menus.QuitMenu, frame.TravelWindow, displayVersion, menus.Settings,
+                readEvents: () => events.Read(), updateViews: events.UpdateViews).Run();
             return;
         }
 
@@ -815,126 +425,31 @@ static void RunGame(
         // never part of the world.
         var soundPacks = new SoundPackSwitch();
 
-        // The menu click (issue #291): its own choice of variants, so the run's sounds do not depend on the menus.
-        var menuCues = new SoundCues(0);
-        void PlayMenuClick(MenuView menu)
-        {
-            if (menu.Clicked)
-            {
-                sounds.Play(menuCues.For(SoundKind.MenuClick, soundPacks.Current));
-            }
-        }
+        // The menus click and take the volumes of the settings from now on (issue #291, issue #349).
+        menus.UseSound(sounds, soundPacks);
 
-        sounds.SetVolumes(settings.MasterVolume, settings.EffectsVolume, settings.AmbienceVolume);
+        // The ticks of each frame, with their events and sounds, and the end screen of a run (issue #1160, step 7).
+        var ticks = new RunTicks(session, frame, menus, events, accumulator, sounds, soundPacks);
 
-        // A changed setting counts at once (issue #349) and is written to the file, so it also counts after a restart -
-        // during a drag on a slider only once, when the drag ends (issue #426).
-        void ChangeSettings(GameSettings changed)
-        {
-            if (changed != settings)
-            {
-                settings = changed;
-                settingsUnsaved = true;
-                sounds.SetVolumes(settings.MasterVolume, settings.EffectsVolume, settings.AmbienceVolume);
-                if (FullScreenToggle.Set(settings.FullScreen))
-                {
-                    AfterDisplaySwitch();
-                }
-            }
-
-            SaveSettingsWhenDue();
-        }
-
-        void SaveSettingsWhenDue()
-        {
-            if (!settingsDrag.WriteNow(settingsUnsaved))
-            {
-                return;
-            }
-
-            settingsUnsaved = false;
-            if (!SettingsFile.Save(settings, settingsPath))
-            {
-                log?.Warning($"Could not save the settings to '{settingsPath}'.");
-            }
-        }
-
-        // A drag on a slider ends when the settings are not on screen (left with Esc, Back, the window losing focus...)
-        // - also with the button still down, so it never carries over into the next visit (issue #426).
-        void EndSettingsDragOffPage()
-        {
-            if (menuPage == MenuPage.Settings && (onTitle || menuOpen))
-            {
-                return;
-            }
-
-            settingsDrag.End();
-            SaveSettingsWhenDue();
-        }
-
-        // A captured mouse is captured again in the new window, so the view does not jump.
-        void AfterDisplaySwitch()
-        {
-            if (input.IsMouseCaptured)
-            {
-                input.CaptureMouse();
-            }
-
-            LogDisplay(log);
-        }
-
-        // The settings or the question before quitting, if one of them is open - the same on the title screen and in
-        // the Esc menu. True while one is open: the buttons below it read no input then. Esc going back is the caller's.
-        bool UpdateMenuPage()
-        {
-            switch (menuPage)
-            {
-                case MenuPage.Settings:
-                    var back = SettingsMenu.Update(settingsMenu, settingsDrag, settings, out var changed) == SettingsMenu.Back;
-                    PlayMenuClick(settingsMenu);
-                    ChangeSettings(changed);
-                    menuPage = back ? MenuPage.Main : menuPage;
-                    return true;
-                case MenuPage.ConfirmQuit:
-                    var answer = QuitPrompt.Update(quitMenu);
-                    PlayMenuClick(quitMenu);
-                    quit = answer == QuitPrompt.Quit;
-                    menuPage = answer == QuitPrompt.Cancel ? MenuPage.Main : menuPage;
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        void OpenMenuPage(MenuPage page)
-        {
-            settingsDrag.End();
-            SaveSettingsWhenDue();
-            menuPage = page;
-            (page == MenuPage.Settings ? settingsMenu : quitMenu).Open();
-        }
+        // "Start" on the title screen begins a run with a new seed (unless --seed is given), so every run looks different.
+        void StartRun() => session.StartFresh(newWorld(seed ?? Random.Shared.Next(), balance));
 
         // Without the title screen (--room) the world built above is the run: it starts as "Start" would start it.
-        if (!onTitle)
+        if (!menus.OnTitle)
         {
             session.StartFresh(session.GameWorld);
         }
 
         // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
-        while (!Raylib.WindowShouldClose() && !quit)
+        while (!Raylib.WindowShouldClose() && !menus.Quit)
         {
             // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
             var gameFrameSeconds = Raylib.GetFrameTime() * speed;
             session.Seconds += gameFrameSeconds;
-            EndSettingsDragOffPage();
+            menus.EndSettingsDragOffPage();
 
-            // Alt + Enter: window or borderless full screen (issue #350). The settings follow, so the menu shows it and the
-            // next start opens the same way (issue #349).
-            if (FullScreenToggle.Update())
-            {
-                AfterDisplaySwitch();
-                ChangeSettings(settings with { FullScreen = FullScreenToggle.IsFullScreen });
-            }
+            // Alt + Enter: window or borderless full screen (issue #350); the settings follow.
+            menus.UpdateFullScreen();
 
             // N mutes the game and turns it on again - anywhere, also on the title screen. Pure presentation, not tick input.
             if (Raylib.IsKeyPressed(KeyboardKey.N))
@@ -960,51 +475,23 @@ static void RunGame(
 
             // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
             // menu), none on the end screen - as it stood after the latest frame.
-            sounds.Update(SoundBoard.MusicFor(new MusicSituation(onTitle, menuOpen, RunOver: session.EndSummary is not null, Part: runMusic.PartIn(session.GameWorld))), Raylib.GetFrameTime());
+            sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: events.Music.PartIn(session.GameWorld))), Raylib.GetFrameTime());
 
             // The loops of things in the world (issue #815: the water of the well), heard from where the player stands;
             // none without a world to listen to, held while the Esc menu is open. Core says which, how loud and from where.
             sounds.Loops(
-                onTitle || session.EndSummary is not null ? SoundLoops.Silent : SoundLoops.For(session.GameWorld, SoundListener.Of(session.Player)),
-                held: menuOpen,
+                menus.OnTitle || session.EndSummary is not null ? SoundLoops.Silent : SoundLoops.For(session.GameWorld, SoundListener.Of(session.Player)),
+                held: menus.MenuOpen,
                 Raylib.GetFrameTime());
 
             // Title screen: no world runs, the mouse is free.
-            if (onTitle)
+            if (menus.OnTitle)
             {
-                if (input.IsMouseCaptured)
-                {
-                    input.ReleaseMouse();
-                }
-
-                // Esc leaves the settings or the question before quitting; on the title itself it does nothing.
-                if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-                {
-                    menuPage = MenuPage.Main;
-                }
-                else if (!UpdateMenuPage())
-                {
-                    switch (TitleScreen.Update(titleMenu))
-                    {
-                        case TitleScreen.Start:
-                            session.StartFresh(newWorld(seed ?? Random.Shared.Next(), balance));
-                            onTitle = false;
-                            menuOpen = false;
-                            break;
-                        case TitleScreen.Settings:
-                            OpenMenuPage(MenuPage.Settings);
-                            break;
-                        case TitleScreen.Quit:
-                            OpenMenuPage(MenuPage.ConfirmQuit);
-                            break;
-                    }
-
-                    PlayMenuClick(titleMenu);
-                }
+                menus.UpdateTitle(StartRun);
 
                 Raylib.BeginDrawing();
-                TitleScreen.Draw(titleMenu, displayVersion, buttons: menuPage == MenuPage.Main);
-                if (menuPage != MenuPage.Main)
+                TitleScreen.Draw(menus.TitleMenu, displayVersion, buttons: menus.Page == MenuPage.Main);
+                if (menus.Page != MenuPage.Main)
                 {
                     screenPainter.DrawMenuPage(Screen(), onTitle: true);
                 }
@@ -1014,218 +501,16 @@ static void RunGame(
                 continue;
             }
 
-            // Esc first closes an open overlay (bonus choice, the menu with map and equipment page) and opens the menu only on
-            // the next press (issue #346); with the menu open it closes the menu - or first goes back from the settings or the
-            // question before quitting (issue #349). Leaving the window (Alt+Tab) opens the menu, too. Not on the end screen.
-            var wasMenuOpen = menuOpen;
-            var escClosedOverlay = false;
-            if (session.EndSummary is not null)
-            {
-                menuOpen = false;
-            }
-            else if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-            {
-                if (!menuOpen && (boonOpen || session.Player.Menu.IsOpen || travelWindow.IsOpen))
-                {
-                    travelWindow.Close();
-                    // The menu lives in Core: it closes with the next tick, like with Tab or G.
-                    if (session.Player.Menu.IsOpen)
-                    {
-                        menuKey = MenuKey.Close;
-                    }
+            var wasMenuOpen = menus.MenuOpen;
+            var escClosedOverlay = frame.HandleEscape();
 
-                    boonOpen = false;
-                    escClosedOverlay = true;
-                }
-                else if (menuOpen && menuPage != MenuPage.Main)
-                {
-                    menuPage = MenuPage.Main;
-                }
-                else
-                {
-                    menuOpen = !menuOpen;
-                }
-            }
-            else
-            {
-                // Alt+Tab: the run holds and the mouse is free for the other window (issue #428).
-                menuOpen = FocusPause.MenuOpen(menuOpen, Raylib.IsWindowFocused());
-            }
+            menus.UpdateEscMenu(wasMenuOpen);
 
-            if (menuOpen && !wasMenuOpen)
-            {
-                escMenu.Open();
-                menuPage = MenuPage.Main;
-            }
+            menus.UpdateEndScreen(nextWorld);
 
-            if (menuOpen && !UpdateMenuPage())
-            {
-                switch (EscMenu.Update(escMenu))
-                {
-                    case EscMenu.Resume:
-                        menuOpen = false;
-                        break;
-                    case EscMenu.Settings:
-                        OpenMenuPage(MenuPage.Settings);
-                        break;
-                    case EscMenu.Title:
-                        session.LeaveRun();
-                        onTitle = true;
-                        menuOpen = false;
-                        titleMenu.Open();
-                        break;
-                    case EscMenu.Quit:
-                        OpenMenuPage(MenuPage.ConfirmQuit);
-                        break;
-                }
+            frame.Collect(escClosedOverlay);
 
-                PlayMenuClick(escMenu);
-            }
-
-            if (session.EndSummary is { } summary)
-            {
-                switch (EndScreen.Update(endMenu, summary))
-                {
-                    case EndScreen.NewRun:
-                        session.StartFresh(nextWorld(session.GameWorld));
-                        break;
-                    case EndScreen.Title:
-                        onTitle = true;
-                        session.EndSummary = null;
-                        titleMenu.Open();
-                        break;
-                }
-
-                PlayMenuClick(endMenu);
-            }
-
-            // The mouse is captured only while playing: free in the menu, on the end screen and while the bonus choice
-            // is open (a click chooses; you walk on with the keys; only the player closes it, issue #346).
-            var frozen = menuOpen || session.EndSummary is not null;
-            var inventoryOpen = session.Player.IsInventoryOpen;
-
-            // Both pages of the menu free the mouse, so it can click the tabs (issue #390).
-            var playerMenuOpen = session.Player.Menu.IsOpen;
-            var capture = FocusPause.CapturesMouse(menuOpen, session.EndSummary is not null, onTitle, boonOpen || playerMenuOpen || travelWindow.IsOpen);
-            if (capture && !input.IsMouseCaptured)
-            {
-                input.CaptureMouse();
-            }
-            else if (!capture && input.IsMouseCaptured)
-            {
-                input.ReleaseMouse();
-            }
-
-            // 1. Input: looking around happens every frame, so it feels immediate.
-            var playerInput = input.Read(keysWithFreeMouse: (boonOpen || playerMenuOpen || travelWindow.IsOpen) && !frozen);
-            session.GameWorld.Look(session.Player, playerInput, settings.MouseSensitivity);
-            interactPressed |= playerInput.Interact;
-            slotChosen = playerInput.SelectSlot ?? slotChosen;
-            wheelSteps += playerInput.CycleSlot;
-
-            // The bonus choice (decision record 0008): X opens and closes it while boons wait; it stays open while walking
-            // and when hit - only X or Esc close it (issue #346). Several level ups come one after the other. A dead
-            // player takes no boon (Core), so the window closes and X stays locked - display only.
-            if (!frozen && !session.Player.Menu.IsOpen && !travelWindow.IsOpen && !escClosedOverlay && !session.Player.IsDead && Raylib.IsKeyPressed(KeyboardKey.X)
-                && session.Player.PendingBoons > 0)
-            {
-                boonOpen = !boonOpen;
-            }
-
-            if (session.Player.PendingBoons == 0 || session.Player.IsDead)
-            {
-                boonOpen = false;
-            }
-
-            boonOpenSeconds = boonOpen ? boonOpenSeconds + Raylib.GetFrameTime() : 0f;
-            if (boonOpen && !frozen)
-            {
-                chosenBoon ??= BoonWindow.Pick(session.Player.CurrentOffer, boonOpenSeconds);
-            }
-
-            // The menu (issue #348): Tab opens the map page, G the equipment page (the inventory of decision record 0008);
-            // the same key closes, the other turns the page - not while the bonus choice is open. Only the player closes it,
-            // neither moving nor a hit (issue #346). Not Tab with Alt held: Alt+Tab leaves the window. A click is picked
-            // only once the equipment page has been open for a moment.
-            if (!frozen && !boonOpen && !travelWindow.IsOpen && !escClosedOverlay)
-            {
-                if (Raylib.IsKeyPressed(KeyboardKey.G))
-                {
-                    menuKey ??= MenuKey.Equipment;
-                }
-                else if (Raylib.IsKeyPressed(KeyboardKey.Tab) && !Raylib.IsKeyDown(KeyboardKey.LeftAlt)
-                    && !Raylib.IsKeyDown(KeyboardKey.RightAlt))
-                {
-                    menuKey ??= MenuKey.Map;
-                }
-                else if (playerMenuOpen)
-                {
-                    // A click on a tab turns to its page (issue #390) - as input in the tick, like the keys.
-                    menuKey ??= MenuTabs.Pick();
-                }
-            }
-
-            // The destination choice (issue #480): T at an unlocked teleporter, not over another window. Which destinations
-            // there are and whether they are free comes from Core; the travel goes into the tick as input.
-            if (!frozen && !boonOpen && !session.Player.Menu.IsOpen && !escClosedOverlay)
-            {
-                var choices = session.GameWorld.TravelChoices(session.Player);
-                travelWindow.Toggle(choices);
-                travelTo ??= travelWindow.Update(session.GameWorld, choices, Raylib.GetFrameTime());
-            }
-            else
-            {
-                // Under another window, the menu or the end screen it closes - so it never stays over a new run.
-                travelWindow.Close();
-            }
-
-            inventoryOpenSeconds = inventoryOpen ? inventoryOpenSeconds + Raylib.GetFrameTime() : 0f;
-            if (inventoryOpen && !frozen)
-            {
-                inventoryClick ??= InventoryWindow.Pick(inventoryOpenSeconds);
-            }
-
-            // 2. Simulation: as many fixed ticks as fit into the real time of the last frame.
-            //    A chosen bonus is kept until a tick has taken it - not every frame has a tick.
-            var ticks = accumulator.Advance(Raylib.GetFrameTime());
-            sounds.Play(session.OldCharges);
-            session.OldCharges = [];
-            for (var i = 0; i < ticks; i++)
-            {
-                var ticksBefore = session.GameWorld.Ticks;
-                session.GameWorld.Tick(playerInput with
-                {
-                    ChooseBoon = chosenBoon, Interact = interactPressed, Paused = frozen,
-                    SelectSlot = slotChosen, CycleSlot = Math.Sign(wheelSteps),
-                    PressMenu = menuKey, InventoryClick = inventoryClick, TeleportTo = travelTo,
-                });
-                chosenBoon = null;
-                travelTo = null;
-                menuKey = null;
-                inventoryClick = null;
-                interactPressed = false;
-                slotChosen = null;
-                wheelSteps = 0;
-                ReadEvents(worldWentOn: session.GameWorld.Ticks != ticksBefore);
-                // Heard by this player (issue #491): from the side it comes from, quieter with distance; far-off wing
-                // beats stay silent (issue #297). On the world's clock: a paused tick moves no sound plan (issue #776).
-                sounds.Play(session.SoundCues.For(session.GameWorld, soundPacks.Current, SoundListener.Of(session.Player)));
-            }
-
-            // While the world stands still, a charge sound stands still with it, so its thump still falls on the full
-            // charge (issue #776).
-            sounds.Hold(session.SoundCues.PlayingChargeFiles, frozen);
-
-            // Dead long enough, or won a moment ago: the end screen with the numbers of the run, which also go into the
-            // logs. The world hands its summary out only once, so going back to the title (which clears the end screen)
-            // never logs the same run again.
-            if (session.EndSummary is null && (session.GameWorld.ShouldRestart || session.GameWorld.ShouldShowVictory)
-                && session.GameWorld.TakeEndSummary() is { } finished)
-            {
-                session.EndSummary = finished;
-                session.WriteRun(finished);
-                endMenu.Open();
-            }
+            ticks.Step();
 
 #if DEBUG
             // Test key: F5 reads the balancing file again and starts the level with its values.
@@ -1241,7 +526,7 @@ static void RunGame(
             reloadedNoticeSeconds = MathF.Max(0f, reloadedNoticeSeconds - Raylib.GetFrameTime());
 #endif
 
-            UpdateViews(gameFrameSeconds);
+            events.UpdateViews(gameFrameSeconds);
 
             // 3. Rendering: draw the current state, blended between the last two ticks (no stutter
             //    on monitors faster than 60 Hz). No game rules in here.
@@ -1249,7 +534,7 @@ static void RunGame(
 
             // 3b. ... which is scaled up onto the screen, the HUD on top.
             Raylib.BeginDrawing();
-            screenPainter.DrawScreen(Screen(), gameFrameSeconds, frozen, debugInfo: true);
+            screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
             SoundPackNotice.Draw(soundPacks);
             Raylib.EndDrawing();
         }
@@ -1258,8 +543,7 @@ static void RunGame(
         session.LeaveRun();
 
         // Closed in the middle of a drag: the dragged value is still written.
-        settingsDrag.End();
-        SaveSettingsWhenDue();
+        menus.SaveOnExit();
     }
     finally
     {
