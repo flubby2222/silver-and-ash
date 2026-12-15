@@ -1,0 +1,19 @@
+# Fahrt 4: Spiel starten, ueber das Pause-Menue zurueck zum Titel, neuen Lauf beginnen, beenden.
++120 key Enter
++300 key W hold=30
+# Pause-Menue: "Title" ist der dritte Eintrag
++60 key Escape
++30 key Down
++20 key Down
++20 key Enter
+# Zweiter Lauf aus dem Titel
++120 key Enter
++300 key W hold=30
++60 key Escape
++30 key Down
++20 key Down
++20 key Down
++20 key Enter
++30 key Down
++20 key Enter
++300 close

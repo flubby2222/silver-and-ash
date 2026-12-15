@@ -1,6 +1,7 @@
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Input;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -14,13 +15,13 @@ internal static class MenuTabs
     /// <summary>The tab clicked in this frame as its menu key, or null without a click or off the tabs.</summary>
     public static MenuKey? Pick()
     {
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left))
+        if (!Controls.IsMouseButtonPressed(MouseButton.Left))
         {
             return null;
         }
 
         var canvas = MenuArt.Canvas;
-        return MenuLayout.TabAt(canvas, canvas.ToCanvas(Raylib.GetMousePosition()));
+        return MenuLayout.TabAt(canvas, canvas.ToCanvas(Controls.GetMousePosition()));
     }
 
     /// <summary>Draws the frame of values of <paramref name="player"/> - the same on both pages.</summary>

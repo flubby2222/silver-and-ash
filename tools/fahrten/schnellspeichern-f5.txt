@@ -1,0 +1,13 @@
+# Fahrt 3: im Spiel F5 druecken (Schnellspeichern/-laden wie auf der Tastatur), dann beenden.
++120 key Enter
++300 key W hold=30
++60 key F5
++60 key F5
++60 key Escape
++30 key Down
++20 key Down
++20 key Down
++20 key Enter
++30 key Down
++20 key Enter
++300 close

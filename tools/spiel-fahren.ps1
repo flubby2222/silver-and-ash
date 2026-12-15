@@ -1,0 +1,112 @@
+<#
+.SYNOPSIS
+  Fuehrt eine Spielfahrt per Eingabe-Skript aus (--input-script, Issue #1194): ohne Tastatur und Maus des Menschen.
+.DESCRIPTION
+  Sichert settings.json und runs.log aus dem Datenordner, startet die exe mit dem Eingabe-Skript, wartet mit Zeitlimit,
+  stellt die beiden Dateien Byte fuer Byte wieder her (auch bei Absturz, Zeitlimit oder Strg+C) und gibt Exit-Code und
+  das normalisierte Log aus (Zeit, Pfade, Seed, Version, Dauern sind ersetzt). Mit -ExeAlt laeuft dieselbe Fahrt auch mit
+  der alten exe, und die beiden normalisierten Logs werden verglichen (Vergleichsmodus alt gegen neu).
+  Die exe muss eine Debug-Fassung sein (--input-script gibt es nur dort). Das Fenster oeffnet sich, ohne den Vordergrund
+  zu nehmen, soweit Raylib das erlaubt; das Skript braucht nie den Fokus des Spiels. Format: docs/eingabe-skript.md.
+  Beendet das Zeitlimit den Lauf, wird nur der selbst gestartete Prozess (nach Prozessnummer) beendet.
+  Ausnahmecodes: 0 = Spiel mit Code 0 beendet (und im Vergleich gleiche Logs); 1 = falsche Parameter; 2 = Zeitlimit;
+  3 = Spiel mit Fehlercode beendet; 4 = Vergleich: die normalisierten Logs unterscheiden sich.
+.PARAMETER Exe
+  Das Spiel (SilverAndAsh.Game.exe, Debug-Fassung); im Vergleich die neue.
+.PARAMETER Skript
+  Eingabe-Skript, z. B. tools/fahrten/titel-spiel-pause-ende.txt.
+.PARAMETER ExeAlt
+  Vergleichsmodus: die alte exe; sie faehrt dieselbe Fahrt zuerst.
+.PARAMETER Zeitlimit
+  Sekunden bis zum Abbruch je Lauf (Standard 120).
+.PARAMETER Datenordner
+  Ordner mit settings.json, runs.log und logs\ (Standard: %LOCALAPPDATA%\SilverAndAsh). Tests geben einen eigenen Ordner an.
+.PARAMETER Ausgabe
+  Ordner fuer Sicherung und die normalisierten Logs (Standard: ein neuer Ordner unter %TEMP%\spiel-fahren, nie im Repository).
+.PARAMETER VorArgumente
+  Argumente vor --input-script, mit | getrennt (nur fuer Tests mit einem Ersatzprogramm).
+.PARAMETER Weitere
+  Weitere Startschalter fuers Spiel, z. B. --seed 7.
+.EXAMPLE
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -Exe D:\Pfad\SilverAndAsh.Game.exe -Skript tools/fahrten/titel-spiel-pause-ende.txt
+.EXAMPLE
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -ExeAlt alt\SilverAndAsh.Game.exe -Exe neu\SilverAndAsh.Game.exe -Skript tools/fahrten/schnellspeichern-f5.txt
+#>
+param(
+    [Parameter(Mandatory = $true)][string]$Exe,
+    [Parameter(Mandatory = $true)][string]$Skript,
+    [string]$ExeAlt = '',
+    [int]$Zeitlimit = 120,
+    [string]$Datenordner = '',
+    [string]$Ausgabe = '',
+    [string]$VorArgumente = '',
+    [string[]]$Weitere = @()
+)
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'spiel-fahren.lib.ps1')
+
+if (-not $Datenordner) { $Datenordner = Get-FahrtDatenordner }
+if (-not $Ausgabe) { $Ausgabe = Join-Path ([IO.Path]::GetTempPath()) ('spiel-fahren\' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+
+foreach ($pfad in @($Exe, $ExeAlt)) {
+    if ($pfad -and -not (Test-Path -LiteralPath $pfad -PathType Leaf)) { Write-Host "Exe not found: $pfad"; exit 1 }
+}
+if (-not (Test-Path -LiteralPath $Skript -PathType Leaf)) { Write-Host "Input script not found: $Skript"; exit 1 }
+if ($Zeitlimit -lt 1) { Write-Host 'Zeitlimit must be at least 1 second.'; exit 1 }
+
+$Skript = (Resolve-Path -LiteralPath $Skript).Path
+$sicherung = Join-Path $Ausgabe 'sicherung'
+New-Item -ItemType Directory -Path $Ausgabe -Force | Out-Null
+$vorher = Get-FahrtPruefsummen $Datenordner
+Save-FahrtDaten $Datenordner $sicherung
+
+function Start-EineFahrt([string]$Programm, [string]$Name) {
+    $vor = @($VorArgumente -split '\|' | Where-Object { $_ })
+    $argumente = $vor + @('--input-script', $Skript) + @($Weitere)
+    $lauf = $null
+    try {
+        $lauf = Invoke-Fahrt $Programm $argumente $Zeitlimit (Split-Path -Parent $Programm)
+    } finally {
+        # Whatever happened to the process: the files come back as they were.
+        Restore-FahrtDaten $Datenordner $sicherung
+    }
+    $logDatei = Find-FahrtLog $Datenordner $lauf.Start
+    $zeilen = @()
+    if ($logDatei) { $zeilen = @(ConvertTo-NormalisiertesLog (Get-Content -LiteralPath $logDatei.FullName -Encoding UTF8)) }
+    $normal = Join-Path $Ausgabe ($Name + '.normalisiert.log')
+    [IO.File]::WriteAllLines($normal, [string[]]$zeilen)
+    Write-Host ("[{0}] exit code: {1}; time limit: {2}; {3} s; normalised log: {4} ({5} lines)" -f `
+        $Name, $(if ($null -eq $lauf.Exit) { '-' } else { $lauf.Exit }), $(if ($lauf.Zeitlimit) { 'yes' } else { 'no' }), $lauf.Sekunden, $normal, $zeilen.Count)
+    $zeilen | ForEach-Object { Write-Host "    $_" }
+    [pscustomobject]@{ Lauf = $lauf; Zeilen = $zeilen }
+}
+
+$ergebnis = 0
+try {
+    $alt = $null
+    if ($ExeAlt) { $alt = Start-EineFahrt $ExeAlt 'alt' }
+    $neu = Start-EineFahrt $Exe 'neu'
+    foreach ($r in @($alt, $neu)) {
+        if (-not $r) { continue }
+        if ($r.Lauf.Zeitlimit) { $ergebnis = [math]::Max($ergebnis, 2) }
+        elseif ($r.Lauf.Exit -ne 0) { $ergebnis = [math]::Max($ergebnis, 3) }
+    }
+    if ($alt) {
+        $unterschied = Compare-Object -ReferenceObject @($alt.Zeilen) -DifferenceObject @($neu.Zeilen)
+        if ($unterschied) {
+            Write-Host 'Normalised logs differ (<= only old, => only new):'
+            $unterschied | ForEach-Object { Write-Host ("  {0} {1}" -f $_.SideIndicator, $_.InputObject) }
+            $ergebnis = [math]::Max($ergebnis, 4)
+        } else {
+            Write-Host 'Normalised logs are identical.'
+        }
+    }
+} finally {
+    Restore-FahrtDaten $Datenordner $sicherung
+    $nachher = Get-FahrtPruefsummen $Datenordner
+    $gleich = $true
+    foreach ($name in $vorher.Keys) { if ($vorher[$name] -ne $nachher[$name]) { $gleich = $false; Write-Host "WARNING: $name differs from before the drive." } }
+    Write-Host ("Data files restored byte for byte: {0}" -f $(if ($gleich) { 'yes' } else { 'NO' }))
+}
+exit $ergebnis

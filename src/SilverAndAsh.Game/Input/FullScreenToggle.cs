@@ -21,7 +21,7 @@ internal static class FullScreenToggle
     private static int _windowHeight;
 
     /// <summary>True while an Alt key is held - Enter then belongs to the switch, not to a menu.</summary>
-    public static bool AltHeld => Raylib.IsKeyDown(KeyboardKey.LeftAlt) || Raylib.IsKeyDown(KeyboardKey.RightAlt);
+    public static bool AltHeld => Controls.IsKeyDown(KeyboardKey.LeftAlt) || Controls.IsKeyDown(KeyboardKey.RightAlt);
 
     /// <summary>True while the game shows borderless full screen, false in a window (the game uses no frameless window else).</summary>
     public static bool IsFullScreen => Raylib.IsWindowState(ConfigFlags.UndecoratedWindow);
@@ -41,7 +41,7 @@ internal static class FullScreenToggle
     /// <summary>Switches if Alt + Enter was pressed this frame; true if it did.</summary>
     public static bool Update()
     {
-        if (!AltHeld || !(Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.KpEnter)))
+        if (!AltHeld || !(Controls.IsKeyPressed(KeyboardKey.Enter) || Controls.IsKeyPressed(KeyboardKey.KpEnter)))
         {
             return false;
         }

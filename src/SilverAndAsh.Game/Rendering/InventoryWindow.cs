@@ -2,6 +2,7 @@ using System.Globalization;
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Input;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -35,8 +36,8 @@ internal static class InventoryWindow
             return null;
         }
 
-        var drop = Raylib.IsMouseButtonPressed(MouseButton.Right);
-        if (!drop && !Raylib.IsMouseButtonPressed(MouseButton.Left))
+        var drop = Controls.IsMouseButtonPressed(MouseButton.Right);
+        if (!drop && !Controls.IsMouseButtonPressed(MouseButton.Left))
         {
             return null;
         }
@@ -154,7 +155,7 @@ internal static class InventoryWindow
     /// <summary>The place under the mouse cursor, or null.</summary>
     private static InventoryClick? Hovered(MenuCanvas canvas, EquipmentPage page)
     {
-        var mouse = canvas.ToCanvas(Raylib.GetMousePosition());
+        var mouse = canvas.ToCanvas(Controls.GetMousePosition());
         foreach (var place in Places())
         {
             if (BoxAt(page, place).Contains(mouse))
