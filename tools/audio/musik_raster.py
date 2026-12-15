@@ -20,19 +20,34 @@ from pathlib import Path
 TOLERANZ_S = 0.001
 
 
+class Fehler(Exception):
+    """Ein Eintrag laesst sich nicht pruefen; die Meldung sagt, warum."""
+
+
 def abtastwerte(datei: Path) -> tuple[int, int]:
     """Zahl der Abtastwerte je Kanal und Abtastrate, aus dem dekodierten Strom gezaehlt."""
-    rate = int(
-        subprocess.run(
+    if not datei.is_file():
+        raise Fehler(f"Datei nicht gefunden: {datei}")
+    try:
+        probe = subprocess.run(
             ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate",
              "-of", "csv=p=0", str(datei)],
             check=True, capture_output=True, text=True,
-        ).stdout.strip()
-    )
-    roh = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(datei), "-map", "0:a:0", "-f", "s16le", "-ac", "1", "-"],
-        check=True, capture_output=True,
-    ).stdout
+        )
+        rate = int(probe.stdout.strip())
+        roh = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(datei), "-map", "0:a:0", "-f", "s16le", "-ac", "1", "-"],
+            check=True, capture_output=True,
+        ).stdout
+    except FileNotFoundError as fehler:
+        raise Fehler(f"ffprobe oder ffmpeg nicht gefunden ({fehler.filename})") from fehler
+    except subprocess.CalledProcessError as fehler:
+        meldung = fehler.stderr if isinstance(fehler.stderr, str) else (fehler.stderr or b"").decode("utf-8", "replace")
+        raise Fehler(f"{fehler.cmd[0]} konnte {datei} nicht lesen: {meldung.strip() or 'ohne Meldung'}") from fehler
+    except ValueError as fehler:
+        raise Fehler(f"keine Abtastrate fuer {datei} (keine Tonspur?)") from fehler
+    if rate <= 0:
+        raise Fehler(f"Abtastrate {rate} fuer {datei} ist ungueltig")
     return len(roh) // 2, rate
 
 
@@ -43,11 +58,20 @@ def pruefen(eintrag: str) -> str:
     while len(teile) > 1 and len(zahlen) < 3 and teile[-1].replace(".", "", 1).isdigit():
         zahlen.insert(0, teile.pop())
     if not zahlen:
-        raise SystemExit(f"Kein Tempo angegeben: {eintrag}")
+        raise Fehler(f"kein Tempo angegeben: {eintrag}")
     datei = Path(":".join(teile))
-    tempo = float(zahlen[0])
-    schlaege = int(zahlen[1]) if len(zahlen) > 1 else 4
-    durchlaeufe = int(zahlen[2]) if len(zahlen) > 2 else 1
+    try:
+        tempo = float(zahlen[0])
+        schlaege = int(zahlen[1]) if len(zahlen) > 1 else 4
+        durchlaeufe = int(zahlen[2]) if len(zahlen) > 2 else 1
+    except ValueError as fehler:
+        raise Fehler(f"Schlaege und Durchlaeufe muessen ganze Zahlen sein: {eintrag}") from fehler
+    if tempo <= 0:
+        raise Fehler(f"Tempo muss groesser als 0 sein: {eintrag}")
+    if schlaege < 1:
+        raise Fehler(f"Schlaege je Takt muessen mindestens 1 sein: {eintrag}")
+    if durchlaeufe < 1:
+        raise Fehler(f"Durchlaeufe muessen mindestens 1 sein: {eintrag}")
 
     frames, rate = abtastwerte(datei)
     laenge = frames / rate / durchlaeufe
@@ -55,7 +79,7 @@ def pruefen(eintrag: str) -> str:
     takte = laenge / takt
     rest = abs(takte - round(takte)) * takt
     passt = "ja" if rest <= TOLERANZ_S else "nein"
-    return (f"{datei.name}\t{tempo:g} BPM\t{schlaege}/4\tTakt {takt:.4f} s\t"
+    return (f"{datei.name}\t{tempo:g} BPM\t{schlaege} Schlaege je Takt\tTakt {takt:.4f} s\t"
             f"Durchlauf {laenge:.4f} s ({frames // durchlaeufe} Frames bei {rate} Hz)\t"
             f"{takte:.3f} Takte\tRest {rest * 1000:.1f} ms\tRaster: {passt}")
 
@@ -64,9 +88,14 @@ def main(argumente: list[str]) -> int:
     if not argumente:
         print(__doc__)
         return 2
+    ergebnis = 0
     for eintrag in argumente:
-        print(pruefen(eintrag))
-    return 0
+        try:
+            print(pruefen(eintrag))
+        except Fehler as fehler:
+            print(f"Fehler: {fehler}", file=sys.stderr)
+            ergebnis = 1
+    return ergebnis
 
 
 if __name__ == "__main__":
