@@ -55,7 +55,7 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 | Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
 
-Die Texte in `Items.Info` rechnen ihre Zahlen aus den Werten in balance.json (`ItemsBalance`), wie die Bonus-Texte (`BoonTexts.Effect`); �ndert man dort eine Zahl, folgt die Ausr�stungskarte (`EquipmentCardText.Effect`). Ohne Angabe nimmt `Items.Info` die Werte von `Balance.Default`; das Spiel �bergibt die Werte seiner laufenden Welt.
+Die Texte in `Items.Info` rechnen ihre Zahlen aus den Werten in balance.json (`ItemsBalance`), wie die Bonus-Texte (`BoonTexts.Effect`); ändert man dort eine Zahl, folgt die Ausrüstungskarte (`EquipmentCardText.Effect`). Ohne Angabe nimmt `Items.Info` die Werte von `Balance.Default`; das Spiel übergibt die Werte seiner laufenden Welt.
 
 ## Ungeprüft
 

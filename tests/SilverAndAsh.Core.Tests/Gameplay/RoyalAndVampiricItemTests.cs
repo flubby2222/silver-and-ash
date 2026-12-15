@@ -641,7 +641,7 @@ public class RoyalAndVampiricItemTests
     [Fact]
     public void The_effect_lines_name_the_standard_values()
     {
-        // The lines shown in the game are fixed text; if the balancing changes a number, they must change with it.
+        // The lines shown in the game are worked out from the balancing values (issue #1178); with the standard values they name these numbers.
         Assert.Contains(Percent(Values.HuntersEyeHeadshot), Items.Info(ItemKind.HuntersEye).Effect, StringComparison.Ordinal);
         Assert.Contains(Percent(Values.Leech.Share), Items.Info(ItemKind.Leech).Effect, StringComparison.Ordinal);
         Assert.Contains($"{Values.AshenHeartHealth} health", Items.Info(ItemKind.AshenHeart).Effect, StringComparison.Ordinal);
