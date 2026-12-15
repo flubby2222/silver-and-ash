@@ -440,6 +440,43 @@ if ($fs) { $fs.Close() }
     $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault2, '-Datum', '2026-06-03', '-NurZahlen')
     Check 'vault with .obsidian and -NurZahlen: numbers only, no file name of the vault in the output' ($r.Code -eq 0 -and $r.Text -match 'Vault 6 Dateien \(\.obsidian: 5 JSON ausgelassen' -and $r.Text -notmatch 'data\.json|broken|conf\.json|workspace|old\.jsonl|settings\.JSON')
 
+    # --- Review of PR 1182: nested .obsidian, relative paths, links, no raw files after a failure ---
+    function New-Vault([string]$name, [hashtable]$dateien) {
+        $v = Join-Path $work $name
+        New-Item -ItemType Directory -Path $v -Force | Out-Null
+        foreach ($k in $dateien.Keys) { $f = Join-Path $v $k; New-Item -ItemType Directory -Path (Split-Path -Parent $f) -Force | Out-Null; Set-Content -LiteralPath $f -Value $dateien[$k] }
+        return $v
+    }
+    $vault3 = New-Vault 'vault-nest' @{ 'note.md' = 'note'; '.obsidian\app.json' = '{"a":1}'; 'Projekte\Unter\n.md' = 'n'
+        'Projekte\Unter\.obsidian\app.json' = '{"env":{"K":"zzzNESTENVzzz"}}'; 'Projekte\Unter\.obsidian\s.css' = 'css'
+        'Projekte\Unter\.obsidian\plugins\p\data.json' = '{"apiKey":"zzzNESTEDzzz"}' }
+    $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault3, '-Datum', '2026-06-04')
+    $dn = Join-Path $ziel '2026-06-04\Obsidian-Gamedev'
+    Check 'nested .obsidian: plugin value and env value in no file, plugin file absent, other files there' ($r.Code -eq 0 -and (Alle-Text $dn) -notmatch 'zzzNEST' -and -not (Test-Path (Join-Path $dn 'Projekte\Unter\.obsidian\plugins\p\data.json')) -and (Test-Path (Join-Path $dn 'Projekte\Unter\.obsidian\s.css')) -and (Test-Path (Join-Path $dn 'Projekte\Unter\n.md')))
+    Check 'nested .obsidian: counts in the line (5 files, 1 left out, 1 cleaned)' ($r.Text -match 'Vault 5 Dateien \(\.obsidian: 1 JSON ausgelassen \(plugins und andere Namen\), env-Werte entfernt in 1 JSON\)')
+
+    Push-Location $work
+    try { $r = Run-Backup @('-Ziel', '.\ziel-rel', '-Repo', $repo, '-Vault', '.\vault-obs', '-Datum', '2026-06-05') } finally { Pop-Location }
+    $dr = Join-Path $work 'ziel-rel\2026-06-05\Obsidian-Gamedev'
+    Check 'relative -Vault and -Ziel: no plugin value in the backup, plugin file absent, counts right' ($r.Code -eq 0 -and (Test-Path $dr) -and (Alle-Text $dr) -notmatch 'zzzPLUGKEY|zzzSNIP|zzzOBSENV' -and -not (Test-Path (Join-Path $dr '.obsidian\plugins\x\data.json')) -and (Test-Path (Join-Path $dr '.obsidian\snippets\style.css')) -and $r.Text -match 'Vault 6 Dateien \(\.obsidian: 5 JSON ausgelassen')
+
+    $decoy = New-Vault 'decoy' @{ '.credentials.json' = 'zzzJUNCTIONzzz'; 'x.txt' = 'zzzJUNCTION2zzz' }
+    $vault4 = New-Vault 'vault-link' @{ 'note.md' = 'note'; 'sub\n2.md' = 'n2' }
+    $link = Join-Path $vault4 'link'
+    New-Item -ItemType Junction -Path $link -Target $decoy | Out-Null
+    try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault4, '-Datum', '2026-06-06') } finally { & cmd.exe /c rmdir "$link" | Out-Null }
+    Check 'junction in the vault: not followed, bait in no file, link counted' ($r.Code -eq 0 -and (Alle-Text (Join-Path $ziel '2026-06-06')) -notmatch 'zzzJUNCTION' -and -not (Test-Path (Join-Path $ziel '2026-06-06\Obsidian-Gamedev\link')) -and $r.Text -match 'Vault 2 Dateien, 1 Links nicht gesichert')
+
+    $vault5 = New-Vault 'vault-lock' @{ 'note.md' = 'note'; 'other.md' = 'other' }
+    $lock = [IO.File]::Open((Join-Path $vault5 'note.md'), 'Open', 'Read', 'None')
+    try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault5, '-Datum', '2026-06-07') } finally { $lock.Close() }
+    Check 'failed vault copy: exit 1, the partial copy is removed (no raw files in the target)' ($r.Code -eq 1 -and $r.Text -match 'Teilkopie entfernt' -and -not (Test-Path (Join-Path $ziel '2026-06-07\Obsidian-Gamedev')))
+
+    $vault6 = New-Vault 'vault-lock2' @{ 'note.md' = 'note'; '.obsidian\s.css' = 'css' }
+    $lock = [IO.File]::Open((Join-Path $vault6 '.obsidian\s.css'), 'Open', 'Read', 'None')
+    try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault6, '-Datum', '2026-06-08', '-NurZahlen') } finally { $lock.Close() }
+    Check '-NurZahlen: failed robocopy of .obsidian: line names no path, partial copy removed' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: robocopy von \.obsidian' -and $r.Text -notmatch 'datensicherung-test|Users' -and -not (Test-Path (Join-Path $ziel '2026-06-08\Obsidian-Gamedev')))
+
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-02', '-OhneGitHub', '-OhnePersoenlich'))
     Check 'switches: no GitHub folder, no personal setup' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $ziel '2026-02-02\GitHub')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Claude-persoenlich')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Repository-lokal')))
 

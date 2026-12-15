@@ -1,7 +1,7 @@
 # Backup of the repository, the Obsidian vault, the GitHub data and the personal Claude setup to another drive
 # (issues #1155 and #1167). Each run creates a new folder <Ziel>\<date> (or <date>-<time> if that exists) with
 #   silver-and-ash.bundle   git bundle of all refs (branches, tags, remote refs): a single file a clone can be made from
-#   Obsidian-Gamedev\       copy of the vault (robocopy), log in robocopy-vault.log; the notes as they are, but in .obsidian no *.json* file raw:
+#   Obsidian-Gamedev\       copy of the vault (robocopy, links never followed), log in robocopy-vault.log; the notes as they are, but in every .obsidian folder no *.json* file raw:
 #                           below plugins\ all left out, elsewhere a name ending exactly in .json is cleaned like settings.json, other .json names left out
 #   GitHub\                 issues, pull requests, comments, reviews, labels, milestones, board (project), rulesets as JSON
 #                           (read only via gh, paged; each JSON file is a list of pages; zaehlung.txt compares with GitHub's counts)
@@ -56,6 +56,17 @@ param(
     [string]$Gh = 'gh'
 )
 $ErrorActionPreference = 'Stop'
+# A relative path is made absolute against the current folder (robocopy /XD, prefixes and git -C all need the full path).
+function Get-Voll([string]$pfad) {
+    if ([string]::IsNullOrEmpty($pfad)) { return $pfad }
+    try {
+        if (-not [IO.Path]::IsPathRooted($pfad)) { $pfad = Join-Path (Get-Location).ProviderPath $pfad }
+        $v = [IO.Path]::GetFullPath($pfad)
+        if ($v.Length -gt 3) { $v = $v.TrimEnd('\', '/') }
+        return $v
+    } catch { return $pfad }   # a path with illegal characters stays as given: the part that uses it fails with its own text
+}
+$Ziel = Get-Voll $Ziel; $Vault = Get-Voll $Vault; $ClaudeOrdner = Get-Voll $ClaudeOrdner; $SkillsOrdner = Get-Voll $SkillsOrdner
 if ($Repo -eq '') { $Repo = Split-Path -Parent $PSScriptRoot }
 if (Test-Path -LiteralPath $Repo) { $Repo = (Resolve-Path -LiteralPath $Repo).Path }
 
@@ -396,24 +407,45 @@ function Save-Skills([string]$dir) {
     } catch { throw (Remove-Teilkopie $dir $_.Exception.Message) }
     return "Skills $anzahl gesichert, $($st.Kopiert) Dateien " + (Format-Auslassungen 'Skills-agents' $r.Uebersprungen $st)
 }
-# .obsidian of the vault: robocopy leaves out every *.json* file there (see the main part). Here the JSON files come back one by one:
+# Walks the vault without following links (junctions, symlinks: counted, never entered). Returns the files, the number of links and
+# the outermost folders named .obsidian at any depth (a nested vault has its own).
+function Get-VaultListe([string]$wurzel) {
+    $res = @{ Dateien = New-Object System.Collections.Generic.List[IO.FileInfo]; Links = 0; Obs = New-Object System.Collections.Generic.List[string] }
+    $stapel = New-Object System.Collections.Generic.Stack[object]
+    $stapel.Push(@($wurzel, $false))
+    while ($stapel.Count -gt 0) {
+        $e = $stapel.Pop(); $dir = $e[0]; $inObs = $e[1]
+        foreach ($k in @(Get-ChildItem -LiteralPath $dir -Force)) {
+            if ($k.Attributes -band [IO.FileAttributes]::ReparsePoint) { $res.Links++; continue }
+            if ($k.PSIsContainer) {
+                $drin = $inObs
+                if (-not $inObs -and $k.Name -ieq '.obsidian') { $res.Obs.Add($k.FullName); $drin = $true }
+                $stapel.Push(@($k.FullName, $drin))
+            } else { $res.Dateien.Add($k) }
+        }
+    }
+    return $res
+}
+# A .obsidian folder of the vault: robocopy leaves out every *.json* file there (see the main part). Here the JSON files come back one by one:
 # below plugins\ none (plugins keep keys in data.json, and the plugins are installed again from community-plugins.json); elsewhere only a name
 # that ends exactly in .json, through the same cleaning as settings.json (env values replaced, unreadable or key-like: left out); all other
-# names with .json in them are left out. Returns the counts; the names go to the window.
-function Save-ObsidianJson([string]$quelle, [string]$ziel) {
-    $res = @{ Plugins = 0; Pruefung = 0; Bereinigt = 0 }
-    $plug = New-Object System.Collections.Generic.List[string]; $pruef = New-Object System.Collections.Generic.List[string]; $ber = New-Object System.Collections.Generic.List[string]
-    foreach ($f in @(Get-ChildItem -LiteralPath $quelle -Recurse -File -Force | Where-Object { $_.Name -match $script:jsonName })) {
-        $rel = $f.FullName.Substring($quelle.Length + 1)
-        if ($rel -match '^plugins[\\/]' -or $f.Name -notmatch '(?i)\.json$') { $res.Plugins++; $plug.Add($rel); continue }
+# names with .json in them are left out. $dateien: the files of the walk. Returns the counts; the names go to the window.
+function Save-ObsidianJson([string]$quelle, [string]$ziel, $dateien) {
+    $res = @{ Weg = 0; Pruefung = 0; Bereinigt = 0 }
+    $weg = New-Object System.Collections.Generic.List[string]; $pruef = New-Object System.Collections.Generic.List[string]; $ber = New-Object System.Collections.Generic.List[string]
+    $vorn = $quelle + '\'
+    foreach ($f in @($dateien | Where-Object { $_.FullName.StartsWith($vorn, [StringComparison]::OrdinalIgnoreCase) -and $_.Name -match $script:jsonName })) {
+        $rel = $f.FullName.Substring($vorn.Length)
+        if ($rel -match '^plugins[\\/]' -or $f.Name -notmatch '(?i)\.json$') { $res.Weg++; $weg.Add($rel); continue }
         $zielDatei = Join-Path $ziel $rel
         New-Item -ItemType Directory -Path (Split-Path -Parent $zielDatei) -Force | Out-Null
         $x = Save-Settings $f.FullName $zielDatei
         if ($x -eq 'ausgelassen') { $res.Pruefung++; $pruef.Add($rel) } elseif ($x -eq 'bereinigt') { $res.Bereinigt++; $ber.Add($rel) }
     }
-    if ($plug.Count -gt 0) { Add-Fenster ".obsidian im Einzelnen (nur Namen, nie Inhalte): JSON ausgelassen: $($plug -join ' ')" }
-    if ($pruef.Count -gt 0) { Add-Fenster ".obsidian im Einzelnen (nur Namen, nie Inhalte): MIT AUSLASSUNGEN (JSON nicht lesbar oder Schluessel-Muster): $($pruef -join ' ')" }
-    if ($ber.Count -gt 0) { Add-Fenster ".obsidian im Einzelnen (nur Namen, nie Inhalte): env-Werte entfernt in $($ber -join ' ')" }
+    $pre = ".obsidian im Einzelnen (nur Namen, nie Inhalte): "
+    if ($weg.Count -gt 0) { Add-Fenster "${pre}JSON ausgelassen: $($weg -join ' ')" }
+    if ($pruef.Count -gt 0) { Add-Fenster "${pre}MIT AUSLASSUNGEN (JSON nicht lesbar oder Schluessel-Muster): $($pruef -join ' ')" }
+    if ($ber.Count -gt 0) { Add-Fenster "${pre}env-Werte entfernt in $($ber -join ' ')" }
     return $res
 }
 function Save-Lokal([string]$dir) {
@@ -446,29 +478,37 @@ try {
     if (-not $OhneVault) {
         $vaultZiel = Join-Path $ordner 'Obsidian-Gamedev'
         $vaultLog = Join-Path $ordner 'robocopy-vault.log'
-        $obsQ = Join-Path $Vault '.obsidian'
-        $obsHat = Test-Path -LiteralPath $obsQ -PathType Container
-        # The notes go as they are; .obsidian is copied on its own without any *.json* file (plugins keep keys in plugins\*\data.json).
-        $ohneObs = @(); if ($obsHat) { $ohneObs = @('/XD', $obsQ) }
-        & robocopy.exe $Vault $vaultZiel /E /R:1 /W:1 /NFL /NDL /NP @ohneObs "/LOG:$vaultLog" | Out-Null
-        # robocopy: 0 to 7 = copied (with or without extras), 8 and above = at least one file failed
-        if ($LASTEXITCODE -ge 8) { "Sicherung GESCHEITERT: robocopy des Vaults (Exitcode $LASTEXITCODE), Log in $(Hide-Fehler $ordner)"; exit 1 }
-        $obs = @{ Plugins = 0; Pruefung = 0; Bereinigt = 0 }
-        if ($obsHat) {
-            $obsZiel = Join-Path $vaultZiel '.obsidian'
-            & robocopy.exe $obsQ $obsZiel /E /R:1 /W:1 /NFL /NDL /NP /XF '*.json*' "/LOG+:$vaultLog" | Out-Null
-            if ($LASTEXITCODE -ge 8) { "Sicherung GESCHEITERT: robocopy von .obsidian (Exitcode $LASTEXITCODE), Log in $(Hide-Fehler $ordner)"; exit 1 }
-            $obs = Save-ObsidianJson $obsQ $obsZiel
+        try {
+            $liste = Get-VaultListe $Vault
+            # The notes go as they are. Every folder named .obsidian (any depth) is left out here and copied on its own without any
+            # *.json* file (plugins keep keys in plugins\*\data.json). /XJ: links (junctions, symlinks) are never followed.
+            & robocopy.exe $Vault $vaultZiel /E /XJ /R:1 /W:1 /NFL /NDL /NP /XD '.obsidian' "/LOG:$vaultLog" | Out-Null
+            # robocopy: 0 to 7 = copied (with or without extras), 8 and above = at least one file failed
+            if ($LASTEXITCODE -ge 8) { throw "robocopy des Vaults (Exitcode $LASTEXITCODE), Log in $ordner" }
+            $obs = @{ Weg = 0; Pruefung = 0; Bereinigt = 0 }
+            foreach ($o in $liste.Obs) {
+                $relO = $o.Substring($Vault.Length).TrimStart('\', '/')
+                $obsZiel = Join-Path $vaultZiel $relO
+                & robocopy.exe $o $obsZiel /E /XJ /R:1 /W:1 /NFL /NDL /NP /XF '*.json*' "/LOG+:$vaultLog" | Out-Null
+                if ($LASTEXITCODE -ge 8) { throw "robocopy von .obsidian (Exitcode $LASTEXITCODE), Log in $ordner" }
+                $x = Save-ObsidianJson $o $obsZiel $liste.Dateien
+                $obs.Weg += $x.Weg; $obs.Pruefung += $x.Pruefung; $obs.Bereinigt += $x.Bereinigt
+            }
+            $quelle = $liste.Dateien.Count - $obs.Weg - $obs.Pruefung
+            $kopie = @(Get-ChildItem -LiteralPath $vaultZiel -Recurse -File -Force).Count
+            if ($kopie -ne $quelle) { throw "Vault hat $quelle Dateien, die Kopie $kopie ($ordner)" }
+        } catch {
+            # No raw files stay behind in the target after a failure of the vault part.
+            if (Test-Path -LiteralPath $vaultZiel) { "Sicherung GESCHEITERT: " + (Remove-Teilkopie $vaultZiel $_.Exception.Message) } else { "Sicherung GESCHEITERT: " + (Hide-Fehler $_.Exception.Message) }
+            exit 1
         }
-        $quelle = @(Get-ChildItem -LiteralPath $Vault -Recurse -File -Force).Count - $obs.Plugins - $obs.Pruefung
-        $kopie = @(Get-ChildItem -LiteralPath $vaultZiel -Recurse -File -Force).Count
-        if ($kopie -ne $quelle) { "Sicherung GESCHEITERT: Vault hat $quelle Dateien, die Kopie $kopie ($(Hide-Fehler $ordner))"; exit 1 }
         $vaultText = "Vault $kopie Dateien"
         $obsTeile = @()
-        if ($obs.Plugins -gt 0) { $obsTeile += "$($obs.Plugins) JSON ausgelassen (plugins und andere Namen)" }
+        if ($obs.Weg -gt 0) { $obsTeile += "$($obs.Weg) JSON ausgelassen (plugins und andere Namen)" }
         if ($obs.Pruefung -gt 0) { $obsTeile += "MIT AUSLASSUNGEN: $($obs.Pruefung) JSON nicht lesbar oder mit Schluessel-Muster" }
         if ($obs.Bereinigt -gt 0) { $obsTeile += "env-Werte entfernt in $($obs.Bereinigt) JSON" }
         if ($obsTeile.Count -gt 0) { $vaultText += " (.obsidian: $($obsTeile -join ', '))" }
+        if ($liste.Links -gt 0) { $vaultText += ", $($liste.Links) Links nicht gesichert" }
     }
 
     $fehler = New-Object System.Collections.Generic.List[string]
