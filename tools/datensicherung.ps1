@@ -69,11 +69,13 @@ function Get-Voll([string]$pfad) {
         return $v
     } catch { return $pfad }   # a path with illegal characters stays as given: the part that uses it fails with its own text
 }
+$zielRoh = $Ziel
 $Ziel = Get-Voll $Ziel; $Vault = Get-Voll $Vault; $ClaudeOrdner = Get-Voll $ClaudeOrdner; $SkillsOrdner = Get-Voll $SkillsOrdner
 if ($Repo -eq '') { $Repo = Split-Path -Parent $PSScriptRoot }
 if (Test-Path -LiteralPath $Repo) { $Repo = (Resolve-Path -LiteralPath $Repo).Path }
 
 if ($Datum -notmatch '^\d{4}-\d{2}-\d{2}$') { "Parameter -Datum muss JJJJ-MM-TT sein, war: $Datum"; exit 2 }
+if (@($zielRoh -split '[\\/]' | Where-Object { $_ -match '[ .]$' -and $_ -notmatch '^\.\.?$' }).Count -gt 0) { "Ziel hat einen Pfadteil mit Leerzeichen oder Punkt am Ende: Sicherung abgebrochen, nichts geschrieben"; exit 2 }
 if ($Ziel -notmatch '^[A-Za-z]:[\\/]') { "Ziel muss auf einem Laufwerk mit Buchstaben liegen (kein UNC- und kein Geraetepfad): Sicherung abgebrochen, nichts geschrieben"; exit 2 }
 $laufwerk = [IO.Path]::GetPathRoot($Ziel)
 if (-not $laufwerk -or -not (Test-Path -LiteralPath $laufwerk)) { "Ziel-Laufwerk fehlt: $Ziel"; exit 2 }
@@ -140,7 +142,7 @@ $script:jsonName = '(?i)\.json'
 # Names of JSON fields whose value is a secret (apiKey, token, password, ...): the value is replaced like an env value, at any depth.
 # Not a bare "key" (Obsidian's hotkeys.json has fields named key with the pressed key in them), but a name that ends in Key (openaiKey).
 # Only text values (and lists or objects) are replaced: numbers and true/false stay (maxTokens, tokenLimit).
-$script:geheimName = '(?i)api[ _-]?key|access[ _-]?key|private[ _-]?key|secret|token|passw|pwd|credential|authoriz|^auth(?!or)|bearer|cookie|.key$'
+$script:geheimName = '(?i)api[ _-]?key|access[ _-]?key|private[ _-]?key|secret|token|passw|pwd|credential|authoriz|^auth(?!or)|bearer|cookie|passphrase|.key$|^pat$|(?-i:.Pat$)'
 # Key-like patterns in the text of a file: such a file is not backed up.
 $script:schluessel = '(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{6,}|ghp_|gho_|github_pat_|(?<![A-Za-z0-9])xox[abprs]-|AKIA[0-9A-Z]{8,}|-----BEGIN|Bearer\s+[A-Za-z0-9._-]{12,}'
 $script:bekannt = 'sk-ant-|ghp_|github_pat_'
@@ -497,6 +499,11 @@ function Save-Lokal([string]$dir) {
 if (-not ('DsLang' -as [type])) {
     Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class DsLang { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetLongPathNameW(string kurz, StringBuilder lang, uint n); public static string Lang(string p) { var sb = new StringBuilder(2048); uint r = GetLongPathNameW(p, sb, 2048); return (r > 0 && r < 2048) ? sb.ToString() : p; } }'
 }
+# Identity of a folder (volume serial number + file id of the opened folder): the same folder has the same identity under every spelling
+# (subst or mapped drive, mount folder, junction, short name). A link is followed by CreateFile, so a link and its goal are the same.
+if (-not ('DsId' -as [type])) {
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class DsId { [StructLayout(LayoutKind.Sequential)] struct FT { public uint L; public uint H; } [StructLayout(LayoutKind.Sequential)] struct BHFI { public uint Attr; public FT C; public FT A; public FT W; public uint Vol; public uint SizeH; public uint SizeL; public uint Links; public uint IdH; public uint IdL; } [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFileW(string n, uint acc, uint share, IntPtr sec, uint disp, uint flags, IntPtr tmpl); [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetFileInformationByHandle(IntPtr h, out BHFI i); [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h); public static string Id(string p) { IntPtr h = CreateFileW(p, 0, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero); if (h == new IntPtr(-1)) return null; try { BHFI i; if (!GetFileInformationByHandle(h, out i)) return null; return i.Vol.ToString("x") + ":" + i.IdH.ToString("x") + ":" + i.IdL.ToString("x"); } finally { CloseHandle(h); } } }'
+}
 function Get-Lang([string]$pfad) {
     try {
         $rest = New-Object System.Collections.ArrayList; $p = $pfad
@@ -547,6 +554,32 @@ foreach ($q in $quellen) {
             if (Test-Innerhalb $zw $qw) { "Ziel liegt in der Quelle $($q[0]) oder ist sie: Sicherung abgebrochen, nichts geschrieben"; exit 2 }
         }
     }
+}
+
+# Second barrier, by identity: every existing folder on the way from the target up to the root is compared with every source. This closes the
+# classes of spelling (subst drive, mapped drive, mount folder) that the text comparison above cannot know. If the identity of an existing
+# folder cannot be found out, the run is aborted instead of going on.
+$quellenId = @()
+function Test-Da([string]$p) { try { return [bool](Test-Path -LiteralPath $p -ErrorAction Stop) } catch { return $false } }
+foreach ($q in $quellen) {
+    if (Test-Da $q[1]) {
+        $i = [DsId]::Id($q[1])
+        if (-not $i) { "Identitaet der Quelle $($q[0]) nicht bestimmbar: Sicherung abgebrochen, nichts geschrieben"; exit 2 }
+        $quellenId += , @($q[0], $i)
+    }
+}
+$stufe = $Ziel
+while ($stufe) {
+    if (Test-Da $stufe) {
+        $i = [DsId]::Id($stufe)
+        if (-not $i) { "Identitaet eines Ordners im Ziel-Pfad nicht bestimmbar: Sicherung abgebrochen, nichts geschrieben"; exit 2 }
+        foreach ($qi in $quellenId) {
+            if ($qi[1] -eq $i) { "Ziel liegt in der Quelle $($qi[0]) oder ist sie: Sicherung abgebrochen, nichts geschrieben"; exit 2 }
+        }
+    }
+    $hoch = Split-Path -Parent $stufe
+    if (-not $hoch -or $hoch -eq $stufe) { break }
+    $stufe = $hoch
 }
 
 try {

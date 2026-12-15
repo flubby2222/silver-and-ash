@@ -3,12 +3,13 @@
 # The script never runs against real folders: every source and the target are explicit parameters pointing into the temp folder.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\datensicherung-probe.ps1 -Fall Selbstkopie
 #   -Fall      Selbstkopie (target in the vault), Ordnername (.obsidian.bak), RoheDatei (.env below .obsidian), Feld (apiKey on the top level),
+#              Subst (target or repository through a own subst drive: found by identity),
 #              Pfadformen (8.3 short names of target and repository, UNC and \\?\ target; fast: only a small repository is the source, 5 s a case)
 #   -Skript    the script to probe (default: datensicherung.ps1 next to this file); a copy without one protection gives the counter-test (the probe turns red)
 #   -Zeitgrenze seconds until the probe process is ended (default 60)
 # Output: one line "OK ..." or "LECK ..." / "TIMEOUT ..."; exit 0 = protection holds, 1 = bait in the target or no abort, 3 = time limit. Keep this file ASCII-only.
 param(
-    [Parameter(Mandatory)][ValidateSet('Selbstkopie', 'Ordnername', 'RoheDatei', 'Feld', 'Pfadformen')][string]$Fall,
+    [Parameter(Mandatory)][ValidateSet('Selbstkopie', 'Ordnername', 'RoheDatei', 'Feld', 'Pfadformen', 'Subst')][string]$Fall,
     [string]$Skript = '',
     [int]$Zeitgrenze = 60,
     [switch]$Behalten
@@ -36,7 +37,7 @@ try {
         'RoheDatei' { Write-Datei '.obsidian\.env' $koeder; Write-Datei '.obsidian\secrets.txt' $koeder }
         'Feld' { Write-Datei '.obsidian\app.json' ('{"apiKey":"' + $koeder + '","theme":"dark"}') }
     }
-    if ($Fall -eq 'Pfadformen') {
+    if ($Fall -eq 'Pfadformen' -or $Fall -eq 'Subst') {
         # Small repository with a long folder name (so it has a short name), -OhneVault: nothing can be copied without end; a form that slips
         # through shows as a new folder inside the repository or as exit 0.
         $lang = Join-Path $work 'repositorium-lang-genug'
@@ -48,12 +49,24 @@ try {
         $kurz = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($lang).ShortPath
         $laufw = $lang.Substring(0, 1)
         $unc = '\\localhost\' + $laufw + '$' + $lang.Substring(2)
-        $faelle = @(
+        $viaLw = $null
+        if ($Fall -eq 'Subst') {
+            # Own subst drive on the temp folder of this probe (removed in the finally); no file is written to the drive root.
+            foreach ($c in [char[]]'ZYXWVUTSRQPONMLKJIHGFED') { if (-not (Test-Path -LiteralPath ("${c}:\"))) { $script:substLw = "${c}:"; break } }
+            if (-not $script:substLw) { "OK Fall $Fall : skipped, no free drive letter"; exit 0 }
+            & subst.exe $script:substLw $work | Out-Null
+            if ($LASTEXITCODE -ne 0) { $script:substLw = $null; "OK Fall $Fall : skipped, subst drive could not be made"; exit 0 }
+            $viaLw = $script:substLw + '\' + (Split-Path -Leaf $lang)
+        }
+        $faelle = if ($Fall -eq 'Subst') { @(
+            @{ Name = 'target through a subst drive'; Kurz = $false; Ziel = (Join-Path $viaLw 's4'); Repo = $lang; Neu = 's4' },
+            @{ Name = 'repository through a subst drive'; Kurz = $false; Ziel = (Join-Path $lang 's5'); Repo = $viaLw; Neu = 's5' }
+        ) } else { @(
             @{ Name = 'short target (does not exist yet)'; Kurz = $true; Ziel = (Join-Path $kurz 's2'); Repo = $lang; Neu = 's2' },
             @{ Name = 'short repository'; Kurz = $true; Ziel = (Join-Path $lang 's3'); Repo = $kurz; Neu = 's3' },
             @{ Name = 'UNC target'; Kurz = $false; Ziel = (Join-Path $unc 's7'); Repo = $lang; Neu = 's7' },
             @{ Name = 'device path target'; Kurz = $false; Ziel = ('\\?\' + (Join-Path $lang 's8')); Repo = $lang; Neu = 's8' }
-        )
+        ) }
         $schlecht = 0; $zeilen = @()
         foreach ($f in $faelle) {
             if ($f.Kurz -and $kurz -eq $lang) { $zeilen += "skipped: $($f.Name) (no 8.3 names on this volume)"; continue }
@@ -94,12 +107,10 @@ try {
     if ($treffer.Count -eq 0 -and ($text -notmatch $koeder)) { "OK Fall $Fall : exit $code, the bait value is in no file of the target and not in the output"; exit 0 }
     "LECK Fall $Fall : exit $code, the bait value reached $($treffer.Count) file(s) of the target or the output"; exit 1
 } finally {
+    if ($script:substLw) { & subst.exe $script:substLw /D | Out-Null }
     if (-not $Behalten -and (Test-Path -LiteralPath $work)) {
-        # After an endless copy the paths are too deep for Remove-Item: empty the folder first with robocopy /MIR from an empty folder (own temp folder only).
-        $leer = Join-Path ([IO.Path]::GetTempPath()) ('datensicherung-leer-' + [guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $leer | Out-Null
-        & (Join-Path $env:SystemRoot 'System32\robocopy.exe') $leer $work /MIR /R:0 /W:0 /NFL /NDL /NJH /NJS /NP 2>&1 | Out-Null
-        Remove-Item -LiteralPath $leer -Force -ErrorAction SilentlyContinue
+        # Plain Remove-Item (it does not follow junctions); if it fails, the folder is named and nothing harder is tried.
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $work) { "NOTE: probe folder could not be removed: $work" }
     }
 }

@@ -580,6 +580,31 @@ if ($fs) { $fs.Close() }
     $r = Run-BackupZeit @('-Ziel', ((Join-Path $vsA 'sicherung') + '\\'), '-Repo', $repo, '-Vault', $vsA, '-Datum', '2026-07-24')
     Check 'target inside the vault with a trailing backslash: exit 2, nothing created' ($r.Code -eq 2 -and -not (Test-Path -LiteralPath (Join-Path $vsA 'sicherung')) -and (Anzahl $vsA) -eq $nA)
 
+    # Same folder under another spelling (subst drive): found by identity (volume serial number + file id), not by text. Own subst drive on
+    # the own temp folder, removed in the finally (only if this test made it).
+    $substLw = $null
+    foreach ($c in [char[]]'ZYXWVUTSRQPONMLKJIHGFED') { if (-not (Test-Path -LiteralPath ("${c}:\"))) { $substLw = "${c}:"; break } }
+    if ($substLw) {
+        $substGemacht = $false
+        try {
+            & subst.exe $substLw $work | Out-Null
+            $substGemacht = ($LASTEXITCODE -eq 0)
+            if ($substGemacht) {
+                $viaLw = $substLw + '\' + (Split-Path -Leaf $langR)
+                $r = Run-BackupZeit @('-Ziel', ($viaLw + '\s4'), '-Repo', $langR, '-OhneVault', '-Datum', '2026-07-26') -sek 40
+                Check 'target written through a subst drive, repository written long: exit 2 (identity), nothing created' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Repository' -and -not (Test-Path -LiteralPath (Join-Path $langR 's4')))
+                $r = Run-BackupZeit @('-Ziel', (Join-Path $langR 's5'), '-Repo', $viaLw, '-OhneVault', '-Datum', '2026-07-27') -sek 40
+                Check 'repository given through a subst drive, target written long: exit 2 (identity), nothing created' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Repository' -and -not (Test-Path -LiteralPath (Join-Path $langR 's5')))
+                $r = Run-BackupZeit @('-Ziel', ($substLw + '\vault-selbst\s6'), '-Repo', $repo, '-Vault', $vsA, '-Datum', '2026-07-28') -sek 40
+                Check 'target through a subst drive into the vault: exit 2 (identity), vault unchanged' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Vault' -and (Anzahl $vsA) -eq $nA)
+            } else { 'note: subst drive could not be made, the subst cases are skipped' }
+        } finally {
+            if ($substGemacht) { & subst.exe $substLw /D | Out-Null }
+        }
+    } else { 'note: no free drive letter, the subst cases are skipped' }
+    $r = Run-BackupZeit @('-Ziel', ($langR + ' \s10'), '-Repo', $langR, '-OhneVault', '-Datum', '2026-07-29') -sek 40
+    Check 'target with a space at the end of a path part: exit 2, nothing written' ($r.Code -eq 2 -and $r.Text -match 'Leerzeichen oder Punkt am Ende')
+
     # More secret-named fields: names ending in Key, auth, pwd, cookie, "api key"; numbers and true/false stay, author stays, hotkeys.json is untouched.
     $hot = '{"a:b":[{"modifiers":["Mod"],"key":"B"}]}'
     $vault15 = New-Vault 'vault-feld2' @{ 'note.md' = 'note'; '.obsidian\hotkeys.json' = $hot
@@ -589,6 +614,11 @@ if ($fs) { $fs.Close() }
     Check 'fields ending in Key, auth, pwd, cookie, "api key": value in no file and not in the output' ($r.Code -eq 0 -and $app15 -notmatch 'zzz' -and $r.Text -notmatch 'zzz' -and $app15 -match '"openaiKey":"<entfernt>"' -and $app15 -match '"auth":"<entfernt>"' -and $app15 -match '"pwd":"<entfernt>"' -and $app15 -match '"sessionCookie":"<entfernt>"' -and $app15 -match '"api key":"<entfernt>"')
     Check 'numbers and true/false in such fields stay (maxTokens, tokenLimit, token: true), author and a bare key stay' ($app15 -match '"maxTokens":4096' -and $app15 -match '"tokenLimit":8000' -and $app15 -match '"token":true' -and $app15 -match '"author":"Ann"' -and $app15 -match '"key":"B"')
     Check 'hotkeys.json goes through unchanged' ((Get-Content -LiteralPath (Join-Path $ziel '2026-07-25\Obsidian-Gamedev\.obsidian\hotkeys.json') -Raw) -eq $hot -or (Get-Content -LiteralPath (Join-Path $ziel '2026-07-25\Obsidian-Gamedev\.obsidian\hotkeys.json') -Raw).Trim() -eq $hot)
+
+    $vault16 = New-Vault 'vault-feld3' @{ 'note.md' = 'note'; '.obsidian\app.json' = '{"passphrase":"zzzPASSzzz","pat":"zzzPATzzz","githubPat":"zzzGHPzzz","compat":"keep","path":"keep2"}' }
+    $r = Run-BackupZeit @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault16, '-Datum', '2026-07-30')
+    $app16 = Get-Content -LiteralPath (Join-Path $ziel '2026-07-30\Obsidian-Gamedev\.obsidian\app.json') -Raw -ErrorAction SilentlyContinue
+    Check 'fields passphrase, pat and ...Pat are replaced, compat and path stay' ($r.Code -eq 0 -and $app16 -notmatch 'zzz' -and $app16 -match '"compat":"keep"' -and $app16 -match '"path":"keep2"')
 
     # Folders with obsidian in the name (.obsidian.bak, .obsidian-alt, obsidian): treated like .obsidian, no raw plugin file.
     $vault10 = New-Vault 'vault-namen' @{ 'note.md' = 'note'; '.obsidian.bak\plugins\x\data.json' = '{"apiKey":"zzzBAKPLzzz"}'; '.obsidian.bak\notes.md' = 'keep'
@@ -674,14 +704,9 @@ if ($fs) { $fs.Close() }
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-07', '-GitHubRepo', 'ohne-schraegstrich'))
     Check 'bad GitHub repository name: exit 2' ($r.Code -eq 2)
 } finally {
-    # After an endless copy the paths are too deep for Remove-Item: empty the own temp folder first with robocopy /MIR from an empty folder.
-    if ($work -and (Test-Path -LiteralPath $work)) {
-        $leerO = Join-Path ([IO.Path]::GetTempPath()) ('datensicherung-leer-' + [guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $leerO | Out-Null
-        & (Join-Path $env:SystemRoot 'System32\robocopy.exe') $leerO $work /MIR /R:0 /W:0 /NFL /NDL /NJH /NJS /NP 2>&1 | Out-Null
-        Remove-Item -LiteralPath $leerO -Force -ErrorAction SilentlyContinue
-    }
+    # Plain Remove-Item: it does not follow junctions. If it fails (too deep paths), the folder is named, nothing harder is tried.
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $work) { "NOTE: test folder could not be removed: $work" }
 }
 if ($failed -gt 0) { "$failed case(s) failed"; exit 1 }
 'all cases pass'
