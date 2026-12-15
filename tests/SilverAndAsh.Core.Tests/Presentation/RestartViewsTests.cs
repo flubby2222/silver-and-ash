@@ -17,7 +17,8 @@ public partial class RestartViewsTests
         + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/RunAssets.cs"))
         + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/WorldPainter.cs"))
         + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/ScreenPainter.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/PhotoRunner.cs"));
+        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/PhotoRunner.cs"))
+        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/MenuController.cs"));
 
     [Fact]
     public void StartFresh_makes_every_view_of_the_world_anew_as_the_first_world_got_it()

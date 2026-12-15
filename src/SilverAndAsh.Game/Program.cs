@@ -365,27 +365,13 @@ static void RunGame(
         using var screenEffectsView = new ScreenEffectsView();
         var input = new RaylibInput();
 
-        // Title screen first (unless the start skips it); during a run Esc opens the menu (the world stands still - alone).
-        var onTitle = startOnTitle;
-        var menuOpen = false;
-        var quit = false;
-        var titleMenu = new MenuView();
-        titleMenu.Open();
-        var escMenu = new MenuView();
-
-        // The settings and the question before quitting open from the title screen and from the Esc menu (issue #349);
-        // menuPage says which page of the open menu is shown.
-        var menuPage = MenuPage.Main;
-        var settingsMenu = SettingsMenu.NewMenu();
-        var settingsDrag = new SettingsSliderDrag();
-        var settingsUnsaved = false;
-        var quitMenu = new MenuView();
+        // The menus and the settings (issue #1160, step 5): the title screen, the Esc menu, the settings page, the question
+        // before quitting and the end screen live in the MenuController; the loop asks it where they stand.
+        var menus = new MenuController(session, input, settings, settingsPath, log, startOnTitle);
 
 #if DEBUG
         var reloadedNoticeSeconds = 0f;
 #endif
-
-        var endMenu = new MenuView();
 
         // Choosing a level-up bonus: is the window open (X), and which boon is waiting for the next tick?
         var boonOpen = false;
@@ -423,15 +409,16 @@ static void RunGame(
         using var worldPainter = new WorldPainter(
             session, picture, levelShader, screenEffectsView, assets);
 
-        var screenPainter = new ScreenPainter(session, picture, hud, travelWindow, endMenu, titleMenu, escMenu, quitMenu, settingsMenu, displayVersion);
+        var screenPainter = new ScreenPainter(
+            session, picture, hud, travelWindow, menus.EndMenu, menus.TitleMenu, menus.EscMenuView, menus.QuitMenu, menus.SettingsMenuView, displayVersion);
 
         // What the screen painter needs from the loop's own menu variables, as they are at this moment.
         ScreenState Screen()
         {
 #if DEBUG
-            return new ScreenState(menuOpen, boonOpen, menuPage, settings, reloadedNoticeSeconds);
+            return new ScreenState(menus.MenuOpen, boonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds);
 #else
-            return new ScreenState(menuOpen, boonOpen, menuPage, settings, 0f);
+            return new ScreenState(menus.MenuOpen, boonOpen, menus.Page, menus.Settings, 0f);
 #endif
         }
 
@@ -497,7 +484,7 @@ static void RunGame(
         {
             new PhotoRunner(
                 photos, balance, log, look, session, worldPainter, screenPainter, picture, levelShader,
-                titleMenu, escMenu, settingsMenu, quitMenu, travelWindow, displayVersion, settings,
+                menus.TitleMenu, menus.EscMenuView, menus.SettingsMenuView, menus.QuitMenu, travelWindow, displayVersion, menus.Settings,
                 readEvents: () => ReadEvents(), updateViews: UpdateViews).Run();
             return;
         }
@@ -510,126 +497,28 @@ static void RunGame(
         // never part of the world.
         var soundPacks = new SoundPackSwitch();
 
-        // The menu click (issue #291): its own choice of variants, so the run's sounds do not depend on the menus.
-        var menuCues = new SoundCues(0);
-        void PlayMenuClick(MenuView menu)
-        {
-            if (menu.Clicked)
-            {
-                sounds.Play(menuCues.For(SoundKind.MenuClick, soundPacks.Current));
-            }
-        }
+        // The menus click and take the volumes of the settings from now on (issue #291, issue #349).
+        menus.UseSound(sounds, soundPacks);
 
-        sounds.SetVolumes(settings.MasterVolume, settings.EffectsVolume, settings.AmbienceVolume);
-
-        // A changed setting counts at once (issue #349) and is written to the file, so it also counts after a restart -
-        // during a drag on a slider only once, when the drag ends (issue #426).
-        void ChangeSettings(GameSettings changed)
-        {
-            if (changed != settings)
-            {
-                settings = changed;
-                settingsUnsaved = true;
-                sounds.SetVolumes(settings.MasterVolume, settings.EffectsVolume, settings.AmbienceVolume);
-                if (FullScreenToggle.Set(settings.FullScreen))
-                {
-                    AfterDisplaySwitch();
-                }
-            }
-
-            SaveSettingsWhenDue();
-        }
-
-        void SaveSettingsWhenDue()
-        {
-            if (!settingsDrag.WriteNow(settingsUnsaved))
-            {
-                return;
-            }
-
-            settingsUnsaved = false;
-            if (!SettingsFile.Save(settings, settingsPath))
-            {
-                log?.Warning($"Could not save the settings to '{settingsPath}'.");
-            }
-        }
-
-        // A drag on a slider ends when the settings are not on screen (left with Esc, Back, the window losing focus...)
-        // - also with the button still down, so it never carries over into the next visit (issue #426).
-        void EndSettingsDragOffPage()
-        {
-            if (menuPage == MenuPage.Settings && (onTitle || menuOpen))
-            {
-                return;
-            }
-
-            settingsDrag.End();
-            SaveSettingsWhenDue();
-        }
-
-        // A captured mouse is captured again in the new window, so the view does not jump.
-        void AfterDisplaySwitch()
-        {
-            if (input.IsMouseCaptured)
-            {
-                input.CaptureMouse();
-            }
-
-            LogDisplay(log);
-        }
-
-        // The settings or the question before quitting, if one of them is open - the same on the title screen and in
-        // the Esc menu. True while one is open: the buttons below it read no input then. Esc going back is the caller's.
-        bool UpdateMenuPage()
-        {
-            switch (menuPage)
-            {
-                case MenuPage.Settings:
-                    var back = SettingsMenu.Update(settingsMenu, settingsDrag, settings, out var changed) == SettingsMenu.Back;
-                    PlayMenuClick(settingsMenu);
-                    ChangeSettings(changed);
-                    menuPage = back ? MenuPage.Main : menuPage;
-                    return true;
-                case MenuPage.ConfirmQuit:
-                    var answer = QuitPrompt.Update(quitMenu);
-                    PlayMenuClick(quitMenu);
-                    quit = answer == QuitPrompt.Quit;
-                    menuPage = answer == QuitPrompt.Cancel ? MenuPage.Main : menuPage;
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        void OpenMenuPage(MenuPage page)
-        {
-            settingsDrag.End();
-            SaveSettingsWhenDue();
-            menuPage = page;
-            (page == MenuPage.Settings ? settingsMenu : quitMenu).Open();
-        }
+        // "Start" on the title screen begins a run with a new seed (unless --seed is given), so every run looks different.
+        void StartRun() => session.StartFresh(newWorld(seed ?? Random.Shared.Next(), balance));
 
         // Without the title screen (--room) the world built above is the run: it starts as "Start" would start it.
-        if (!onTitle)
+        if (!menus.OnTitle)
         {
             session.StartFresh(session.GameWorld);
         }
 
         // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
-        while (!Raylib.WindowShouldClose() && !quit)
+        while (!Raylib.WindowShouldClose() && !menus.Quit)
         {
             // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
             var gameFrameSeconds = Raylib.GetFrameTime() * speed;
             session.Seconds += gameFrameSeconds;
-            EndSettingsDragOffPage();
+            menus.EndSettingsDragOffPage();
 
-            // Alt + Enter: window or borderless full screen (issue #350). The settings follow, so the menu shows it and the
-            // next start opens the same way (issue #349).
-            if (FullScreenToggle.Update())
-            {
-                AfterDisplaySwitch();
-                ChangeSettings(settings with { FullScreen = FullScreenToggle.IsFullScreen });
-            }
+            // Alt + Enter: window or borderless full screen (issue #350); the settings follow.
+            menus.UpdateFullScreen();
 
             // N mutes the game and turns it on again - anywhere, also on the title screen. Pure presentation, not tick input.
             if (Raylib.IsKeyPressed(KeyboardKey.N))
@@ -655,51 +544,23 @@ static void RunGame(
 
             // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
             // menu), none on the end screen - as it stood after the latest frame.
-            sounds.Update(SoundBoard.MusicFor(new MusicSituation(onTitle, menuOpen, RunOver: session.EndSummary is not null, Part: runMusic.PartIn(session.GameWorld))), Raylib.GetFrameTime());
+            sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: runMusic.PartIn(session.GameWorld))), Raylib.GetFrameTime());
 
             // The loops of things in the world (issue #815: the water of the well), heard from where the player stands;
             // none without a world to listen to, held while the Esc menu is open. Core says which, how loud and from where.
             sounds.Loops(
-                onTitle || session.EndSummary is not null ? SoundLoops.Silent : SoundLoops.For(session.GameWorld, SoundListener.Of(session.Player)),
-                held: menuOpen,
+                menus.OnTitle || session.EndSummary is not null ? SoundLoops.Silent : SoundLoops.For(session.GameWorld, SoundListener.Of(session.Player)),
+                held: menus.MenuOpen,
                 Raylib.GetFrameTime());
 
             // Title screen: no world runs, the mouse is free.
-            if (onTitle)
+            if (menus.OnTitle)
             {
-                if (input.IsMouseCaptured)
-                {
-                    input.ReleaseMouse();
-                }
-
-                // Esc leaves the settings or the question before quitting; on the title itself it does nothing.
-                if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-                {
-                    menuPage = MenuPage.Main;
-                }
-                else if (!UpdateMenuPage())
-                {
-                    switch (TitleScreen.Update(titleMenu))
-                    {
-                        case TitleScreen.Start:
-                            session.StartFresh(newWorld(seed ?? Random.Shared.Next(), balance));
-                            onTitle = false;
-                            menuOpen = false;
-                            break;
-                        case TitleScreen.Settings:
-                            OpenMenuPage(MenuPage.Settings);
-                            break;
-                        case TitleScreen.Quit:
-                            OpenMenuPage(MenuPage.ConfirmQuit);
-                            break;
-                    }
-
-                    PlayMenuClick(titleMenu);
-                }
+                menus.UpdateTitle(StartRun);
 
                 Raylib.BeginDrawing();
-                TitleScreen.Draw(titleMenu, displayVersion, buttons: menuPage == MenuPage.Main);
-                if (menuPage != MenuPage.Main)
+                TitleScreen.Draw(menus.TitleMenu, displayVersion, buttons: menus.Page == MenuPage.Main);
+                if (menus.Page != MenuPage.Main)
                 {
                     screenPainter.DrawMenuPage(Screen(), onTitle: true);
                 }
@@ -712,15 +573,15 @@ static void RunGame(
             // Esc first closes an open overlay (bonus choice, the menu with map and equipment page) and opens the menu only on
             // the next press (issue #346); with the menu open it closes the menu - or first goes back from the settings or the
             // question before quitting (issue #349). Leaving the window (Alt+Tab) opens the menu, too. Not on the end screen.
-            var wasMenuOpen = menuOpen;
+            var wasMenuOpen = menus.MenuOpen;
             var escClosedOverlay = false;
             if (session.EndSummary is not null)
             {
-                menuOpen = false;
+                menus.MenuOpen = false;
             }
             else if (Raylib.IsKeyPressed(KeyboardKey.Escape))
             {
-                if (!menuOpen && (boonOpen || session.Player.Menu.IsOpen || travelWindow.IsOpen))
+                if (!menus.MenuOpen && (boonOpen || session.Player.Menu.IsOpen || travelWindow.IsOpen))
                 {
                     travelWindow.Close();
                     // The menu lives in Core: it closes with the next tick, like with Tab or G.
@@ -732,76 +593,33 @@ static void RunGame(
                     boonOpen = false;
                     escClosedOverlay = true;
                 }
-                else if (menuOpen && menuPage != MenuPage.Main)
+                else if (menus.MenuOpen && menus.Page != MenuPage.Main)
                 {
-                    menuPage = MenuPage.Main;
+                    menus.Page = MenuPage.Main;
                 }
                 else
                 {
-                    menuOpen = !menuOpen;
+                    menus.MenuOpen = !menus.MenuOpen;
                 }
             }
             else
             {
                 // Alt+Tab: the run holds and the mouse is free for the other window (issue #428).
-                menuOpen = FocusPause.MenuOpen(menuOpen, Raylib.IsWindowFocused());
+                menus.MenuOpen = FocusPause.MenuOpen(menus.MenuOpen, Raylib.IsWindowFocused());
             }
 
-            if (menuOpen && !wasMenuOpen)
-            {
-                escMenu.Open();
-                menuPage = MenuPage.Main;
-            }
+            menus.UpdateEscMenu(wasMenuOpen);
 
-            if (menuOpen && !UpdateMenuPage())
-            {
-                switch (EscMenu.Update(escMenu))
-                {
-                    case EscMenu.Resume:
-                        menuOpen = false;
-                        break;
-                    case EscMenu.Settings:
-                        OpenMenuPage(MenuPage.Settings);
-                        break;
-                    case EscMenu.Title:
-                        session.LeaveRun();
-                        onTitle = true;
-                        menuOpen = false;
-                        titleMenu.Open();
-                        break;
-                    case EscMenu.Quit:
-                        OpenMenuPage(MenuPage.ConfirmQuit);
-                        break;
-                }
-
-                PlayMenuClick(escMenu);
-            }
-
-            if (session.EndSummary is { } summary)
-            {
-                switch (EndScreen.Update(endMenu, summary))
-                {
-                    case EndScreen.NewRun:
-                        session.StartFresh(nextWorld(session.GameWorld));
-                        break;
-                    case EndScreen.Title:
-                        onTitle = true;
-                        session.EndSummary = null;
-                        titleMenu.Open();
-                        break;
-                }
-
-                PlayMenuClick(endMenu);
-            }
+            menus.UpdateEndScreen(nextWorld);
 
             // The mouse is captured only while playing: free in the menu, on the end screen and while the bonus choice
             // is open (a click chooses; you walk on with the keys; only the player closes it, issue #346).
-            var frozen = menuOpen || session.EndSummary is not null;
+            var frozen = menus.MenuOpen || session.EndSummary is not null;
             var inventoryOpen = session.Player.IsInventoryOpen;
 
             // Both pages of the menu free the mouse, so it can click the tabs (issue #390).
             var playerMenuOpen = session.Player.Menu.IsOpen;
-            var capture = FocusPause.CapturesMouse(menuOpen, session.EndSummary is not null, onTitle, boonOpen || playerMenuOpen || travelWindow.IsOpen);
+            var capture = FocusPause.CapturesMouse(menus.MenuOpen, session.EndSummary is not null, menus.OnTitle, boonOpen || playerMenuOpen || travelWindow.IsOpen);
             if (capture && !input.IsMouseCaptured)
             {
                 input.CaptureMouse();
@@ -813,7 +631,7 @@ static void RunGame(
 
             // 1. Input: looking around happens every frame, so it feels immediate.
             var playerInput = input.Read(keysWithFreeMouse: (boonOpen || playerMenuOpen || travelWindow.IsOpen) && !frozen);
-            session.GameWorld.Look(session.Player, playerInput, settings.MouseSensitivity);
+            session.GameWorld.Look(session.Player, playerInput, menus.Settings.MouseSensitivity);
             interactPressed |= playerInput.Interact;
             slotChosen = playerInput.SelectSlot ?? slotChosen;
             wheelSteps += playerInput.CycleSlot;
@@ -919,7 +737,7 @@ static void RunGame(
             {
                 session.EndSummary = finished;
                 session.WriteRun(finished);
-                endMenu.Open();
+                menus.EndMenu.Open();
             }
 
 #if DEBUG
@@ -953,8 +771,7 @@ static void RunGame(
         session.LeaveRun();
 
         // Closed in the middle of a drag: the dragged value is still written.
-        settingsDrag.End();
-        SaveSettingsWhenDue();
+        menus.SaveOnExit();
     }
     finally
     {
