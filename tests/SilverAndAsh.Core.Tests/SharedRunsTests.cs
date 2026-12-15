@@ -5,6 +5,9 @@ public class SharedRunsTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
 
+    // Only a guard against a hang, never a measure of speed: far above what a busy machine needs (issue #1190).
+    private static readonly TimeSpan HangGuard = TimeSpan.FromMinutes(2);
+
     private static int[] Keys => [1, 2, 3, 4];
 
     [Theory]
@@ -61,14 +64,26 @@ public class SharedRunsTests
     [Fact]
     public async Task One_after_another_a_request_runs_only_its_own_run_and_never_two_at_once()
     {
+        const int firstKey = 3;
         var started = new List<int>();
         var active = 0;
         var most = 0;
+
+        // Issue #1190: the four requests are not allowed to depend on how busy the machine is. Each asking thread says it
+        // is about to ask, and the first run that has to stand in the queue holds on until all four have said so: from
+        // then on, a second run could only start by running beside the first. No clock decides whether the four got
+        // there; the time limit below is only a guard against a hang.
+        using var allAsking = new CountdownEvent(Keys.Length);
         var runs = new SharedRuns<int, int>(Keys, key =>
         {
             lock (started)
             {
                 started.Add(key);
+            }
+
+            if (key != firstKey)
+            {
+                Assert.True(allAsking.Wait(HangGuard), "the four requests never all arrived");
             }
 
             Interlocked.Exchange(ref most, Math.Max(Volatile.Read(ref most), Interlocked.Increment(ref active)));
@@ -77,11 +92,20 @@ public class SharedRunsTests
             return key;
         }, true);
 
-        Assert.Equal(3, runs.Get(3));
-        Assert.Equal([3], started);
+        Assert.Equal(firstKey, runs.Get(firstKey));
+        Assert.Equal([firstKey], started);
 
-        // Asked for from four threads at once: still one run at a time.
-        await Task.WhenAll(Keys.Select(key => Task.Run(() => runs.Get(key)))).WaitAsync(Patience);
+        // Asked for from four threads of their own at once (not the thread pool, which a busy test run can starve): still one run at a time.
+        var requests = Keys.Select(key => Task.Factory.StartNew(
+            () =>
+            {
+                allAsking.Signal();
+                return runs.Get(key);
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default));
+        await Task.WhenAll(requests).WaitAsync(HangGuard);
         Assert.Equal(1, most);
         Assert.Equal(Keys.Length, started.Count);
     }
