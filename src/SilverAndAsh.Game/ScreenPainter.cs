@@ -100,7 +100,7 @@ internal sealed class ScreenPainter
         DrawFrameRate(debugInfo);
         if (!frozen)
         {
-            session.EquipmentCard.Draw();
+            session.EquipmentCard.Draw(session.GameWorld.Balance.Items);
         }
 
         if (!state.BoonOpen && !session.Player.Menu.IsOpen && !travelWindow.IsOpen && !frozen)

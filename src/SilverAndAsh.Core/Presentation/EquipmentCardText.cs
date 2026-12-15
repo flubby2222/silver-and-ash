@@ -18,8 +18,8 @@ public static class EquipmentCardText
         return $"{piece.Tier} {(piece.IsWeapon ? "weapon" : "item")}";
     }
 
-    /// <summary>What the piece does.</summary>
-    public static string Effect(Equipment piece)
+    /// <summary>What the piece does; an item's numbers come from <paramref name="values"/> (the game's own balancing).</summary>
+    public static string Effect(Equipment piece, ItemsBalance? values = null)
     {
         ArgumentNullException.ThrowIfNull(piece);
         if (piece.Weapon is { } weapon)
@@ -28,7 +28,7 @@ public static class EquipmentCardText
             return $"{hand} - now in your bag. Open it with G to take it in hand.";
         }
 
-        return Items.Info(piece.Item!.Value).Effect;
+        return Items.Info(piece.Item!.Value, values).Effect;
     }
 
     /// <summary>

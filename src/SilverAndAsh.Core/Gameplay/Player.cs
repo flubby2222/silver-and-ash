@@ -203,7 +203,7 @@ public sealed partial class Player
     /// <summary>Health of the player.</summary>
     public int Health { get; private set; }
 
-    /// <summary>True while consecrated ammunition makes the pistol fire faster.</summary>
+    /// <summary>True while consecrated ammunition makes ranged weapons fire faster.</summary>
     public bool IsConsecrated => _consecratedTicksLeft > 0;
 
     /// <summary>Seconds of consecrated ammunition left (0 if none).</summary>
@@ -211,7 +211,7 @@ public sealed partial class Player
 
     /// <summary>
     /// Loads consecrated ammunition for <paramref name="seconds"/> - starting now. Any time left is replaced, not added:
-    /// a second pickup restarts the time, it does not make the pistol any faster.
+    /// a second pickup restarts the time, it does not make ranged weapons any faster.
     /// </summary>
     internal void Consecrate(float seconds)
     {
