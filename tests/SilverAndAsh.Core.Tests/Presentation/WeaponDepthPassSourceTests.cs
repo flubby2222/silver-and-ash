@@ -9,7 +9,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// </summary>
 public class WeaponDepthPassSourceTests
 {
-    private static readonly string Program = Read("src/SilverAndAsh.Game/Program.cs");
+    // The window is opened and the planes are set in GameStart (issue #1160, step 8), the drawing starts in Program.cs: read
+    // in that order, so the positions still say what comes before what.
+    private static readonly string Program = Read("src/SilverAndAsh.Game/GameStart.cs") + Read("src/SilverAndAsh.Game/Program.cs");
     private static readonly string Painter = Read("src/SilverAndAsh.Game/WorldPainter.cs");
     private static readonly string Pass = Read("src/SilverAndAsh.Game/Rendering/WeaponDepthPass.cs");
     private static readonly string Views = Read("src/SilverAndAsh.Game/Rendering/WeaponViews.cs");

@@ -12,8 +12,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 public partial class RestartViewsTests
 {
     private static readonly string Source = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/RunSession.cs"));
-    // Program.cs and the parts that took work out of it (issue #1160, steps 3 to 7): no swap of the world in any of them.
+    // Program.cs and the parts that took work out of it (issue #1160, steps 3 to 8): no swap of the world in any of them.
     private static readonly string Program = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Program.cs"))
+        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/GameStart.cs"))
         + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/RunAssets.cs"))
         + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/WorldPainter.cs"))
         + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/ScreenPainter.cs"))

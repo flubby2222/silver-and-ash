@@ -17,10 +17,6 @@ using SilverAndAsh.Game.Input;
 using SilverAndAsh.Game.Rendering;
 using static SilverAndAsh.Game.HostSupport;
 
-// Starting size of the window. It can be resized; the 3D picture keeps its shape (black bars if needed).
-const int WindowWidth = CameraFrame.StartWindowWidth;
-const int WindowHeight = CameraFrame.StartWindowHeight;
-
 var version = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
@@ -295,261 +291,156 @@ static void RunGame(
     Func<int, Balance, GameWorld> newWorld, Func<GameWorld, GameWorld> nextWorld, int? seed, string displayVersion, FileLog? log,
     PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed)
 {
-    // No MSAA (edge smoothing): the hard pixel edges of the low resolution are wanted. The bench (--bench) draws as
-    // fast as it can: no VSync, and no frame rate limit is set anywhere.
-    // The smoke test (--smoke, issue #329) draws into a hidden window, also without VSync: nobody watches it. Raylib's own
-    // lines only from warnings on, so its result stays readable.
-    if (photos is { Smoke: true })
+    // The window and everything built before the loop (issue #1160, step 8); closed again when the game ends.
+    using var start = GameStart.Open(newWorld, seed, displayVersion, log, photos, look, window, startOnTitle, speed);
+    if (start is null)
     {
-        Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
-    }
-
-    Raylib.SetConfigFlags(photos switch
-    {
-        { Smoke: true } => ConfigFlags.HiddenWindow,
-        { Bench: true } => ConfigFlags.ResizableWindow,
-        _ => ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow,
-    });
-    Raylib.InitWindow(window?.Width ?? WindowWidth, window?.Height ?? WindowHeight, "Silver & Ash");
-    if (photos is { Smoke: true } && !Raylib.IsWindowReady())
-    {
-        // E.g. a machine without a graphics card: Windows' own OpenGL stops at 1.1, Raylib needs 3.3.
-        Console.Error.WriteLine("SMOKE could not open the hidden window (OpenGL 3.3 needed) - no scene was drawn.");
-        log?.Error("Smoke test: the hidden window could not be opened.");
-        Environment.ExitCode = SmokeCheck.NoWindowExitCode;
         return;
     }
 
-    BringWindowOnScreen(log);
-    WeaponDepthPass.SetWorldClipPlanes();
+    var session = start.Session;
+    var menus = start.Menus;
+    var frame = start.Frame;
+    var accumulator = start.Accumulator;
+    var worldPainter = start.WorldPainter;
+    var screenPainter = start.ScreenPainter;
+    var events = start.Events;
 
-    // Esc must not close the game - it opens the Esc menu.
-    Raylib.SetExitKey(KeyboardKey.Null);
+#if DEBUG
+    var reloadedNoticeSeconds = 0f;
+#endif
 
-    HudView? hud = null;
-    try
+    // What the screen painter needs from the loop's own menu variables, as they are at this moment.
+    ScreenState Screen()
     {
-        // The game's own pixel font for all texts (issue #367).
-        var fontsDirectory = Path.Combine(AppContext.BaseDirectory, "assets", "fonts");
-        PixelText.Load(fontsDirectory, log);
-        MenuArt.Load(Path.Combine(AppContext.BaseDirectory, "assets", "menu"), log);
-
-        // The HUD from its parts picture (issue #369).
-        hud = HudView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "hud"), fontsDirectory, log);
-        MenuArt.PlaceUnder(hud);
-
-        // Balancing values from assets/balance.json - a broken file only costs warnings in the log, never the game.
-        var balancePath = Path.Combine(AppContext.BaseDirectory, "assets", "balance.json");
-        var balance = LoadBalance(balancePath, log);
-
-        // The player's own settings (sensitivity, volumes, full screen; issue #349), kept locally:
-        // %LOCALAPPDATA%\SilverAndAsh\settings.json. Photos, the bench and --window keep the window as it is.
-        var settingsPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "settings.json");
-        var settings = SettingsFile.Load(settingsPath);
-        if (photos is null && window is null && FullScreenToggle.Set(settings.FullScreen))
-        {
-            LogDisplay(log);
-        }
-
-        settings = settings with { FullScreen = FullScreenToggle.IsFullScreen };
-
-        // One line per finished run, also local: %LOCALAPPDATA%\SilverAndAsh\runs.log.
-        var runLogPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "runs.log");
-
-        // The whole simulation (level, player, enemies) and its views live in the RunSession. "Start" on the title screen
-        // begins a run with a new seed (unless --seed is given), so every run looks different; it goes into the log, so a
-        // strange run can be repeated. Until then this world only stands in.
-        var session = new RunSession(newWorld(seed ?? Random.Shared.Next(), balance), log, hud, runLogPath);
-        using var screenEffectsView = new ScreenEffectsView();
-        var input = new RaylibInput();
-
-        // The menus and the settings (issue #1160, step 5): the title screen, the Esc menu, the settings page, the question
-        // before quitting and the end screen live in the MenuController; the loop asks it where they stand.
-        var menus = new MenuController(session, input, settings, settingsPath, log, startOnTitle);
-
 #if DEBUG
-        var reloadedNoticeSeconds = 0f;
-#endif
-
-        // The input of the loop (issue #1160, step 6): Esc, the bonus window, the travel window, the menu keys and what waits
-        // for the next tick.
-        var frame = new FrameInput(session, input, menus);
-
-        var accumulator = new TickAccumulator(speed);
-        using var picture = new LowResolutionTarget(look.RenderHeight);
-
-        // Lantern light and fog: a small program for the graphics card (assets/shaders/), for everything in the 3D world.
-        using var levelShader = new LevelShader(Path.Combine(AppContext.BaseDirectory, "assets", "shaders"));
-        levelShader.Apply(look);
-
-        // The models, textures and views from assets/ (issue #1160, step 5); they also reach the session's views and the HUD.
-        using var assets = new RunAssets(session, hud, levelShader, log);
-        // Drawing the world and the screen: the painters hold what they need (issue #1160, step 3); the game loop keeps the
-        // menu variables and hands them over with Screen().
-        using var worldPainter = new WorldPainter(
-            session, picture, levelShader, screenEffectsView, assets);
-
-        var screenPainter = new ScreenPainter(
-            session, picture, hud, frame.TravelWindow, menus.EndMenu, menus.TitleMenu, menus.EscMenuView, menus.QuitMenu, menus.SettingsMenuView, displayVersion);
-
-        // What the screen painter needs from the loop's own menu variables, as they are at this moment.
-        ScreenState Screen()
-        {
-#if DEBUG
-            return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds);
+        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds);
 #else
-            return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f);
+        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f);
 #endif
+    }
+
+    // Photo, clip, bench and smoke mode (--photo, --clip, --bench, --smoke): the scenes are taken, then the game ends.
+    if (photos is not null)
+    {
+        new PhotoRunner(
+            photos, start.Balance, log, look, session, worldPainter, screenPainter, start.Picture, start.LevelShader,
+            menus.TitleMenu, menus.EscMenuView, menus.SettingsMenuView, menus.QuitMenu, frame.TravelWindow, displayVersion, menus.Settings,
+            readEvents: () => events.Read(), updateViews: events.UpdateViews).Run();
+        return;
+    }
+
+    // Sound, the sound packs and the ticks of the frame - only here, after photo and bench mode.
+    start.OpenSound();
+    var sounds = start.Sounds;
+    var soundPacks = start.SoundPacks;
+    var ticks = start.Ticks;
+
+    // Without the title screen (--room) the world built above is the run: it starts as "Start" would start it.
+    if (!menus.OnTitle)
+    {
+        session.StartFresh(session.GameWorld);
+    }
+
+    // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
+    while (!Raylib.WindowShouldClose() && !menus.Quit)
+    {
+        // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
+        var gameFrameSeconds = Raylib.GetFrameTime() * speed;
+        session.Seconds += gameFrameSeconds;
+        menus.EndSettingsDragOffPage();
+
+        // Alt + Enter: window or borderless full screen (issue #350); the settings follow.
+        menus.UpdateFullScreen();
+
+        // N mutes the game and turns it on again - anywhere, also on the title screen. Pure presentation, not tick input.
+        if (Raylib.IsKeyPressed(KeyboardKey.N))
+        {
+            sounds.ToggleMute();
         }
 
-        // What the views take from the world (issue #1160, step 7): the events after every tick, the views per frame.
-        var events = new RunEvents(session, hud);
-
-        // Photo, clip, bench and smoke mode (--photo, --clip, --bench, --smoke): the scenes are taken, then the game ends.
-        if (photos is not null)
+        // K switches the sound pack (issue #290), so the human can compare old and new in the game.
+        if (Raylib.IsKeyPressed(KeyboardKey.K))
         {
-            new PhotoRunner(
-                photos, balance, log, look, session, worldPainter, screenPainter, picture, levelShader,
-                menus.TitleMenu, menus.EscMenuView, menus.SettingsMenuView, menus.QuitMenu, frame.TravelWindow, displayVersion, menus.Settings,
-                readEvents: () => events.Read(), updateViews: events.UpdateViews).Run();
-            return;
+            soundPacks.Toggle();
+            log?.Info($"Sound pack: {soundPacks.Current.Name}.");
         }
 
-        // Sound (issue #267) - only here, after photo and bench mode: those never open a sound device. No device, a
-        // missing or broken file: a warning in the log, the game runs silent or without that sound.
-        using var sounds = SoundPlayer.Open(Path.Combine(AppContext.BaseDirectory, "assets", "audio"), log);
+        soundPacks.Update(Raylib.GetFrameTime());
 
-        // Which sound pack plays (issue #290): K switches between sound pack 1 and the old sounds. Presentation only,
-        // never part of the world.
-        var soundPacks = new SoundPackSwitch();
-
-        // The menus click and take the volumes of the settings from now on (issue #291, issue #349).
-        menus.UseSound(sounds, soundPacks);
-
-        // The ticks of each frame, with their events and sounds, and the end screen of a run (issue #1160, step 7).
-        var ticks = new RunTicks(session, frame, menus, events, accumulator, sounds, soundPacks);
-
-        // "Start" on the title screen begins a run with a new seed (unless --seed is given), so every run looks different.
-        void StartRun() => session.StartFresh(newWorld(seed ?? Random.Shared.Next(), balance));
-
-        // Without the title screen (--room) the world built above is the run: it starts as "Start" would start it.
-        if (!menus.OnTitle)
+        // L hides and shows the labels of the showroom (issue #283) and the signs of the test course (issue #718).
+        // Presentation only, never part of the world.
+        if (session.LabelsOf(session.GameWorld) is not null && Raylib.IsKeyPressed(KeyboardKey.L))
         {
-            session.StartFresh(session.GameWorld);
+            session.ShowroomLabelsShown = !session.ShowroomLabelsShown;
         }
 
-        // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
-        while (!Raylib.WindowShouldClose() && !menus.Quit)
+        // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
+        // menu), none on the end screen - as it stood after the latest frame.
+        sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: events.Music.PartIn(session.GameWorld))), Raylib.GetFrameTime());
+
+        // The loops of things in the world (issue #815: the water of the well), heard from where the player stands;
+        // none without a world to listen to, held while the Esc menu is open. Core says which, how loud and from where.
+        sounds.Loops(
+            menus.OnTitle || session.EndSummary is not null ? SoundLoops.Silent : SoundLoops.For(session.GameWorld, SoundListener.Of(session.Player)),
+            held: menus.MenuOpen,
+            Raylib.GetFrameTime());
+
+        // Title screen: no world runs, the mouse is free.
+        if (menus.OnTitle)
         {
-            // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
-            var gameFrameSeconds = Raylib.GetFrameTime() * speed;
-            session.Seconds += gameFrameSeconds;
-            menus.EndSettingsDragOffPage();
+            menus.UpdateTitle(start.StartRun);
 
-            // Alt + Enter: window or borderless full screen (issue #350); the settings follow.
-            menus.UpdateFullScreen();
-
-            // N mutes the game and turns it on again - anywhere, also on the title screen. Pure presentation, not tick input.
-            if (Raylib.IsKeyPressed(KeyboardKey.N))
-            {
-                sounds.ToggleMute();
-            }
-
-            // K switches the sound pack (issue #290), so the human can compare old and new in the game.
-            if (Raylib.IsKeyPressed(KeyboardKey.K))
-            {
-                soundPacks.Toggle();
-                log?.Info($"Sound pack: {soundPacks.Current.Name}.");
-            }
-
-            soundPacks.Update(Raylib.GetFrameTime());
-
-            // L hides and shows the labels of the showroom (issue #283) and the signs of the test course (issue #718).
-            // Presentation only, never part of the world.
-            if (session.LabelsOf(session.GameWorld) is not null && Raylib.IsKeyPressed(KeyboardKey.L))
-            {
-                session.ShowroomLabelsShown = !session.ShowroomLabelsShown;
-            }
-
-            // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
-            // menu), none on the end screen - as it stood after the latest frame.
-            sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: events.Music.PartIn(session.GameWorld))), Raylib.GetFrameTime());
-
-            // The loops of things in the world (issue #815: the water of the well), heard from where the player stands;
-            // none without a world to listen to, held while the Esc menu is open. Core says which, how loud and from where.
-            sounds.Loops(
-                menus.OnTitle || session.EndSummary is not null ? SoundLoops.Silent : SoundLoops.For(session.GameWorld, SoundListener.Of(session.Player)),
-                held: menus.MenuOpen,
-                Raylib.GetFrameTime());
-
-            // Title screen: no world runs, the mouse is free.
-            if (menus.OnTitle)
-            {
-                menus.UpdateTitle(StartRun);
-
-                Raylib.BeginDrawing();
-                TitleScreen.Draw(menus.TitleMenu, displayVersion, buttons: menus.Page == MenuPage.Main);
-                if (menus.Page != MenuPage.Main)
-                {
-                    screenPainter.DrawMenuPage(Screen(), onTitle: true);
-                }
-
-                SoundPackNotice.Draw(soundPacks);
-                Raylib.EndDrawing();
-                continue;
-            }
-
-            var wasMenuOpen = menus.MenuOpen;
-            var escClosedOverlay = frame.HandleEscape();
-
-            menus.UpdateEscMenu(wasMenuOpen);
-
-            menus.UpdateEndScreen(nextWorld);
-
-            frame.Collect(escClosedOverlay);
-
-            ticks.Step();
-
-#if DEBUG
-            // Test key: F5 reads the balancing file again and starts the level with its values.
-            if (Raylib.IsKeyPressed(KeyboardKey.F5))
-            {
-                // The same seed: the same layout again (unless the layout values changed), now with the new values.
-                session.LeaveRun();
-                session.StartFresh(newWorld(session.GameWorld.Seed, LoadBalance(balancePath, log)));
-                log?.Info("Balancing reloaded.");
-                reloadedNoticeSeconds = 2f;
-            }
-
-            reloadedNoticeSeconds = MathF.Max(0f, reloadedNoticeSeconds - Raylib.GetFrameTime());
-#endif
-
-            events.UpdateViews(gameFrameSeconds);
-
-            // 3. Rendering: draw the current state, blended between the last two ticks (no stutter
-            //    on monitors faster than 60 Hz). No game rules in here.
-            worldPainter.Draw(accumulator.Alpha, gameFrameSeconds, look);
-
-            // 3b. ... which is scaled up onto the screen, the HUD on top.
             Raylib.BeginDrawing();
-            screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
+            TitleScreen.Draw(menus.TitleMenu, displayVersion, buttons: menus.Page == MenuPage.Main);
+            if (menus.Page != MenuPage.Main)
+            {
+                screenPainter.DrawMenuPage(Screen(), onTitle: true);
+            }
+
             SoundPackNotice.Draw(soundPacks);
             Raylib.EndDrawing();
+            continue;
         }
 
-        // Closed in the middle of a run (window or "Quit").
-        session.LeaveRun();
+        var wasMenuOpen = menus.MenuOpen;
+        var escClosedOverlay = frame.HandleEscape();
 
-        // Closed in the middle of a drag: the dragged value is still written.
-        menus.SaveOnExit();
+        menus.UpdateEscMenu(wasMenuOpen);
+
+        menus.UpdateEndScreen(nextWorld);
+
+        frame.Collect(escClosedOverlay);
+
+        ticks.Step();
+
+#if DEBUG
+        // Test key: F5 reads the balancing file again and starts the level with its values.
+        if (Raylib.IsKeyPressed(KeyboardKey.F5))
+        {
+            start.ReloadBalance();
+            reloadedNoticeSeconds = 2f;
+        }
+
+        reloadedNoticeSeconds = MathF.Max(0f, reloadedNoticeSeconds - Raylib.GetFrameTime());
+#endif
+
+        events.UpdateViews(gameFrameSeconds);
+
+        // 3. Rendering: draw the current state, blended between the last two ticks (no stutter
+        //    on monitors faster than 60 Hz). No game rules in here.
+        worldPainter.Draw(accumulator.Alpha, gameFrameSeconds, look);
+
+        // 3b. ... which is scaled up onto the screen, the HUD on top.
+        Raylib.BeginDrawing();
+        screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
+        SoundPackNotice.Draw(soundPacks);
+        Raylib.EndDrawing();
     }
-    finally
-    {
-        hud?.Dispose();
-        PixelText.Unload();
-        MenuArt.Unload();
-        Raylib.CloseWindow();
-    }
+
+    // Closed in the middle of a run (window or "Quit").
+    session.LeaveRun();
+
+    // Closed in the middle of a drag: the dragged value is still written.
+    menus.SaveOnExit();
 }
