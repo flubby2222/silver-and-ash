@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
@@ -51,123 +53,181 @@ public static class RoomTemplateParser
     /// <summary>
     /// Reads one template of kind <paramref name="kind"/> from <paramref name="text"/>.
     /// <paramref name="name"/> (e.g. "combat/pillars.txt") appears in error messages.
+    /// The steps run in a fixed order, and the first problem found is the one reported: the cells from the top left,
+    /// row by row, then what the whole room needs (chest, player start), the edge, the door slots, the floor.
     /// </summary>
     public static RoomTemplate Parse(string text, RoomKind kind, string name)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(name);
 
+        var lines = SplitLines(text);
+        if (lines.Count == 0)
+        {
+            throw new LevelFormatException(name, 0, "The room is empty.");
+        }
+
+        var scan = new RoomScan(name, kind, lines.Max(line => line.Length), lines.Count);
+        ScanCells(scan, lines);
+        CheckRequiredPlaces(scan);
+        CheckEdgeIsClosed(scan.Cells, name);
+
+        var doorSlots = scan.DoorCells.Select(cell => ToDoorSlot(scan.Cells, cell, kind, name)).ToList();
+        CheckDoorCount(scan, doorSlots.Count);
+        CheckFloorIsConnected(scan.Cells, name);
+
+        return new RoomTemplate(
+            name, kind, scan.Cells, doorSlots, scan.GhoulSlots, scan.BatSlots, scan.ChestSlots, scan.PlayerStart, scan.BossSlots);
+    }
+
+    // The lines of the text without the blank ones at the end.
+    private static List<string> SplitLines(string text)
+    {
         var lines = text.ReplaceLineEndings("\n").Split('\n').ToList();
         while (lines.Count > 0 && lines[^1].Trim().Length == 0)
         {
             lines.RemoveAt(lines.Count - 1);
         }
 
-        if (lines.Count == 0)
-        {
-            throw new LevelFormatException(name, 0, "The room is empty.");
-        }
+        return lines;
+    }
 
-        var width = lines.Max(line => line.Length);
-        var depth = lines.Count;
-        var ceiling = RoomTemplate.CeilingFor(kind);
-        var cells = new Cell[width, depth];
-        var doorCells = new List<(int X, int Z)>();
-        var ghoulSlots = new List<(int X, int Z)>();
-        var batSlots = new List<(int X, int Z)>();
-        var chestSlots = new List<(int X, int Z)>();
-        var bossSlots = new List<(int X, int Z)>();
-        (int X, int Z)? playerStart = null;
-
-        for (var z = 0; z < depth; z++)
+    // Reads every cell, row by row from the top left; a line shorter than the widest one is padded with wall.
+    private static void ScanCells(RoomScan scan, List<string> lines)
+    {
+        for (var z = 0; z < scan.Depth; z++)
         {
-            for (var x = 0; x < width; x++)
+            for (var x = 0; x < scan.Width; x++)
             {
                 var symbol = x < lines[z].Length ? lines[z][x] : '#';
-                var floor = symbol switch
+                scan.Cells[x, z] = CellOf(scan, symbol, x, z);
+                if (PlaceReaders.TryGetValue(symbol, out var readPlace))
                 {
-                    'D' => null,
-                    'C' => Cell.DefaultFloorHeight,
-                    _ => LevelParser.FloorHeightOf(symbol),
-                };
-
-                if (symbol is '#' or ' ' or '+')
-                {
-                    cells[x, z] = Cell.Wall;
-                }
-                else if (floor is { } height)
-                {
-                    cells[x, z] = new Cell(false, height, ceiling);
-                }
-                else
-                {
-                    throw Error(name, x, z, $"Unknown symbol '{symbol}' in column {x + 1}. Allowed: {AllowedSymbols}.");
-                }
-
-                switch (symbol)
-                {
-                    case '+':
-                        doorCells.Add((x, z));
-                        break;
-                    case 'G' or 'B' when kind.IsHoard():
-                        throw Error(name, x, z, $"A {kind.ToString().ToLowerInvariant()} room has no enemies - no '{symbol}' (column {x + 1}).");
-                    case 'G':
-                        ghoulSlots.Add((x, z));
-                        break;
-                    case 'B':
-                        batSlots.Add((x, z));
-                        break;
-                    case 'C' when kind != RoomKind.Combat && !kind.IsHoard():
-                        throw Error(name, x, z, $"Only combat, treasure and secret rooms may have a chest place 'C' (column {x + 1}).");
-                    case 'C':
-                        chestSlots.Add((x, z));
-                        break;
-                    case 'T' when kind != RoomKind.Boss:
-                        throw Error(name, x, z, $"Only the boss room may have a place for the boss 'T' (column {x + 1}).");
-                    case 'T' when bossSlots.Count > 0:
-                        throw Error(name, x, z, $"Second boss place 'T' in column {x + 1}.");
-                    case 'T':
-                        bossSlots.Add((x, z));
-                        break;
-                    case 'P' when kind != RoomKind.Start:
-                        throw Error(name, x, z, $"Only the start room may have a player start 'P' (column {x + 1}).");
-                    case 'P' when playerStart is not null:
-                        throw Error(name, x, z, $"Second player start 'P' in column {x + 1}.");
-                    case 'P':
-                        playerStart = (x, z);
-                        break;
+                    readPlace(scan, x, z);
                 }
             }
         }
+    }
 
-        if (kind.IsHoard() && chestSlots.Count == 0)
+    private static Cell CellOf(RoomScan scan, char symbol, int x, int z)
+    {
+        if (symbol is '#' or ' ' or '+')
         {
-            throw new LevelFormatException(name, 0, $"A {kind.ToString().ToLowerInvariant()} room needs at least one chest place 'C'.");
+            return Cell.Wall;
         }
 
-        if (kind == RoomKind.Start && playerStart is null)
+        var floor = symbol switch
         {
-            throw new LevelFormatException(name, 0, "A start room needs a player start 'P'.");
+            'D' => null,
+            'C' => Cell.DefaultFloorHeight,
+            _ => LevelParser.FloorHeightOf(symbol),
+        };
+
+        return floor is { } height
+            ? new Cell(false, height, scan.Ceiling)
+            : throw Error(scan.Name, x, z, $"Unknown symbol '{symbol}' in column {x + 1}. Allowed: {AllowedSymbols}.");
+    }
+
+    // What each symbol that marks a place does when it is read. A new kind of place is a new entry and a new method.
+    private static readonly ImmutableDictionary<char, Action<RoomScan, int, int>> PlaceReaders =
+        new Dictionary<char, Action<RoomScan, int, int>>
+        {
+            ['+'] = ReadDoorSlot,
+            ['G'] = ReadGhoulPlace,
+            ['B'] = ReadBatPlace,
+            ['C'] = ReadChestPlace,
+            ['T'] = ReadBossPlace,
+            ['P'] = ReadPlayerStart,
+        }.ToImmutableDictionary();
+
+    private static void ReadDoorSlot(RoomScan scan, int x, int z) => scan.DoorCells.Add((x, z));
+
+    private static void ReadGhoulPlace(RoomScan scan, int x, int z)
+    {
+        RefuseEnemyInHoard(scan, 'G', x, z);
+        scan.GhoulSlots.Add((x, z));
+    }
+
+    private static void ReadBatPlace(RoomScan scan, int x, int z)
+    {
+        RefuseEnemyInHoard(scan, 'B', x, z);
+        scan.BatSlots.Add((x, z));
+    }
+
+    private static void RefuseEnemyInHoard(RoomScan scan, char symbol, int x, int z)
+    {
+        if (scan.Kind.IsHoard())
+        {
+            throw Error(scan.Name, x, z, $"A {scan.Kind.ToString().ToLowerInvariant()} room has no enemies - no '{symbol}' (column {x + 1}).");
+        }
+    }
+
+    private static void ReadChestPlace(RoomScan scan, int x, int z)
+    {
+        if (scan.Kind != RoomKind.Combat && !scan.Kind.IsHoard())
+        {
+            throw Error(scan.Name, x, z, $"Only combat, treasure and secret rooms may have a chest place 'C' (column {x + 1}).");
         }
 
-        CheckEdgeIsClosed(cells, name);
+        scan.ChestSlots.Add((x, z));
+    }
 
-        var doorSlots = doorCells.Select(cell => ToDoorSlot(cells, cell, kind, name)).ToList();
-
-        if (doorSlots.Count == 0)
+    private static void ReadBossPlace(RoomScan scan, int x, int z)
+    {
+        if (scan.Kind != RoomKind.Boss)
         {
-            throw new LevelFormatException(name, 0, "The room has no door slot '+'.");
+            throw Error(scan.Name, x, z, $"Only the boss room may have a place for the boss 'T' (column {x + 1}).");
         }
 
-        if (kind.HasSingleEntrance() && doorSlots.Count != 1)
+        if (scan.BossSlots.Count > 0)
+        {
+            throw Error(scan.Name, x, z, $"Second boss place 'T' in column {x + 1}.");
+        }
+
+        scan.BossSlots.Add((x, z));
+    }
+
+    private static void ReadPlayerStart(RoomScan scan, int x, int z)
+    {
+        if (scan.Kind != RoomKind.Start)
+        {
+            throw Error(scan.Name, x, z, $"Only the start room may have a player start 'P' (column {x + 1}).");
+        }
+
+        if (scan.PlayerStart is not null)
+        {
+            throw Error(scan.Name, x, z, $"Second player start 'P' in column {x + 1}.");
+        }
+
+        scan.PlayerStart = (x, z);
+    }
+
+    // What a kind of room must have at least once: a chest place in treasure and secret rooms, the start in the start room.
+    private static void CheckRequiredPlaces(RoomScan scan)
+    {
+        if (scan.Kind.IsHoard() && scan.ChestSlots.Count == 0)
+        {
+            throw new LevelFormatException(scan.Name, 0, $"A {scan.Kind.ToString().ToLowerInvariant()} room needs at least one chest place 'C'.");
+        }
+
+        if (scan.Kind == RoomKind.Start && scan.PlayerStart is null)
+        {
+            throw new LevelFormatException(scan.Name, 0, "A start room needs a player start 'P'.");
+        }
+    }
+
+    private static void CheckDoorCount(RoomScan scan, int doorCount)
+    {
+        if (doorCount == 0)
+        {
+            throw new LevelFormatException(scan.Name, 0, "The room has no door slot '+'.");
+        }
+
+        if (scan.Kind.HasSingleEntrance() && doorCount != 1)
         {
             throw new LevelFormatException(
-                name, 0, $"A {kind.ToString().ToLowerInvariant()} room needs exactly one door slot '+', but this one has {doorSlots.Count}.");
+                scan.Name, 0, $"A {scan.Kind.ToString().ToLowerInvariant()} room needs exactly one door slot '+', but this one has {doorCount}.");
         }
-
-        CheckFloorIsConnected(cells, name);
-
-        return new RoomTemplate(name, kind, cells, doorSlots, ghoulSlots, batSlots, chestSlots, playerStart, bossSlots);
     }
 
     private static DoorSlot ToDoorSlot(Cell[,] cells, (int X, int Z) cell, RoomKind kind, string name)
@@ -276,4 +336,32 @@ public static class RoomTemplateParser
 
     private static LevelFormatException Error(string name, int x, int z, string problem) =>
         new(name, z + 1, problem);
+
+    // What Parse has read so far.
+    private sealed class RoomScan(string name, RoomKind kind, int width, int depth)
+    {
+        public string Name { get; } = name;
+
+        public RoomKind Kind { get; } = kind;
+
+        public int Width { get; } = width;
+
+        public int Depth { get; } = depth;
+
+        public float Ceiling { get; } = RoomTemplate.CeilingFor(kind);
+
+        public Cell[,] Cells { get; } = new Cell[width, depth];
+
+        public List<(int X, int Z)> DoorCells { get; } = [];
+
+        public List<(int X, int Z)> GhoulSlots { get; } = [];
+
+        public List<(int X, int Z)> BatSlots { get; } = [];
+
+        public List<(int X, int Z)> ChestSlots { get; } = [];
+
+        public List<(int X, int Z)> BossSlots { get; } = [];
+
+        public (int X, int Z)? PlayerStart { get; set; }
+    }
 }
