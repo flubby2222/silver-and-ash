@@ -1,0 +1,128 @@
+Geraete-Abtastrate (aus dem Abstand der Klicks): 44100 Hz
+
+== 1a Zwei Music-Streams, WAV, gleich gestartet, 6 s
+   Versuch 1: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 2: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 3: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 4: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 5: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 6: 12 Klickpaare, Versatz rechts-links 441 bis 441 Frames
+   Versuch 7: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 8: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 9: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 10: 24 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   GESAMT: Versatz 0 bis 441 Frames = 0.00 bis 10.00 ms; Klicks ohne Partner: 0
+
+== 1b Zwei Music-Streams, OGG, gleich gestartet, 6 s
+   Versuch 1: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 2: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 3: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 4: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 5: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 6: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 7: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 8: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 9: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 10: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   GESAMT: Versatz 0 bis 0 Frames = 0.00 bis 0.00 ms; Klicks ohne Partner: 0
+
+== 1c Zwei Music-Streams, OGG, 300 ms Stockung nach 3 s
+   Versuch 1: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 2: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 3: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 4: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 5: 12 Klickpaare, Versatz rechts-links 441 bis 441 Frames
+   Versuch 6: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 7: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 8: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 9: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   Versuch 10: 12 Klickpaare, Versatz rechts-links 0 bis 0 Frames
+   GESAMT: Versatz 0 bis 441 Frames = 0.00 bis 10.00 ms; Klicks ohne Partner: 0
+
+== 1d Zweiter Stream spaeter per Seek auf die Position des ersten (OGG)
+   Versuch 1: 8 Klickpaare, Versatz 371 bis 371 Frames
+   Versuch 2: 8 Klickpaare, Versatz 954 bis 954 Frames
+   Versuch 3: 8 Klickpaare, Versatz 229 bis 229 Frames
+   Versuch 4: 8 Klickpaare, Versatz 229 bis 229 Frames
+   Versuch 5: 8 Klickpaare, Versatz 87 bis 87 Frames
+   Versuch 6: 8 Klickpaare, Versatz 969 bis 969 Frames
+   Versuch 7: 8 Klickpaare, Versatz 969 bis 969 Frames
+   Versuch 8: 8 Klickpaare, Versatz 244 bis 244 Frames
+   Versuch 9: 8 Klickpaare, Versatz 685 bis 685 Frames
+   Versuch 10: 8 Klickpaare, Versatz 685 bis 685 Frames
+   GESAMT: Versatz 87 bis 969 Frames = 1.97 bis 21.97 ms
+
+== 2a Abschnitt A -> B, zwei Music-Streams, WAV
+   Versuch 1: Luecke 6174 Frames (A zuletzt bei Frame 88200, B ab Frame 94375), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 2: Luecke 6615 Frames (A zuletzt bei Frame 88200, B ab Frame 94816), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 3: Luecke 7056 Frames (A zuletzt bei Frame 88200, B ab Frame 95257), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 4: Luecke 7056 Frames (A zuletzt bei Frame 88200, B ab Frame 95257), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 5: Luecke 7056 Frames (A zuletzt bei Frame 88200, B ab Frame 95257), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 6: Luecke 6615 Frames (A zuletzt bei Frame 88200, B ab Frame 94816), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 7: Luecke 6615 Frames (A zuletzt bei Frame 88200, B ab Frame 94816), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 8: Luecke 6615 Frames (A zuletzt bei Frame 88200, B ab Frame 94816), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 9: Luecke 6174 Frames (A zuletzt bei Frame 88200, B ab Frame 94375), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 10: Luecke 7056 Frames (A zuletzt bei Frame 88200, B ab Frame 95257), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   GESAMT: Luecke 6174 bis 7056 Frames = 140.00 bis 160.00 ms
+
+== 2b Abschnitt A -> B, zwei Music-Streams, OGG
+   Versuch 1: Luecke 7056 Frames (A zuletzt bei Frame 88200, B ab Frame 95257), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 2: Luecke 7056 Frames (A zuletzt bei Frame 88200, B ab Frame 95257), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 3: Luecke 6174 Frames (A zuletzt bei Frame 88200, B ab Frame 94375), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 4: Luecke 7056 Frames (A zuletzt bei Frame 88200, B ab Frame 95257), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 5: Luecke 7056 Frames (A zuletzt bei Frame 88200, B ab Frame 95257), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 6: Luecke 6615 Frames (A zuletzt bei Frame 88200, B ab Frame 94816), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 7: Luecke 7497 Frames (A zuletzt bei Frame 88200, B ab Frame 95698), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 8: Luecke 6615 Frames (A zuletzt bei Frame 88200, B ab Frame 94816), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 9: Luecke 7056 Frames (A zuletzt bei Frame 88641, B ab Frame 95698), Ueberlappung 0 Frames, Aussetzer 442 Frames
+   Versuch 10: Luecke 6174 Frames (A zuletzt bei Frame 88200, B ab Frame 94375), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   GESAMT: Luecke 6174 bis 7497 Frames = 140.00 bis 170.00 ms
+
+== 2c Abschnitt A -> B, zwei Music-Streams, B nach GetMusicTimePlayed(A) vorgestartet, OGG
+   Versuch 1: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   Versuch 2: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   Versuch 3: Luecke 5733 Frames (A zuletzt bei Frame 88200, B ab Frame 93934), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 4: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   Versuch 5: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   Versuch 6: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   Versuch 7: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   Versuch 8: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   Versuch 9: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   Versuch 10: Luecke -1 Frames (A zuletzt bei Frame 88200, B ab Frame -1), Ueberlappung 0 Frames, Aussetzer 0 Frames
+   GESAMT: Luecke -1 bis 5733 Frames = -0.02 bis 130.00 ms; Ueberlappung 0 bis 0 Frames = 0.00 bis 0.00 ms
+
+== 3a Abschnitt A -> B, eigener AudioStream, OGG dekodiert
+   Versuch 1: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 2: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 3: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 4: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 5: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 6: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 7: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 8: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 9: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   Versuch 10: Luecke 0 Frames (A zuletzt bei Frame 88200, B ab Frame 88201), Ueberlappung 0 Frames, Aussetzer 1 Frames
+   GESAMT: Luecke 0 bis 0 Frames = 0.00 bis 0.00 ms
+
+== 3b Abschnitt A -> B, eigener AudioStream, OGG, 300 ms Stockung 0,15 s vor der Grenze
+   Versuch 1: Luecke 0 Frames (A zuletzt bei Frame 95803, B ab Frame 95804), Ueberlappung 0 Frames, Aussetzer 7604 Frames
+   Versuch 2: Luecke 0 Frames (A zuletzt bei Frame 99458, B ab Frame 99459), Ueberlappung 0 Frames, Aussetzer 11259 Frames
+   Versuch 3: Luecke 0 Frames (A zuletzt bei Frame 98135, B ab Frame 98136), Ueberlappung 0 Frames, Aussetzer 9936 Frames
+   Versuch 4: Luecke 0 Frames (A zuletzt bei Frame 98576, B ab Frame 98577), Ueberlappung 0 Frames, Aussetzer 10377 Frames
+   Versuch 5: Luecke 0 Frames (A zuletzt bei Frame 99017, B ab Frame 99018), Ueberlappung 0 Frames, Aussetzer 10818 Frames
+   Versuch 6: Luecke 0 Frames (A zuletzt bei Frame 95803, B ab Frame 95804), Ueberlappung 0 Frames, Aussetzer 7604 Frames
+   Versuch 7: Luecke 0 Frames (A zuletzt bei Frame 99017, B ab Frame 99018), Ueberlappung 0 Frames, Aussetzer 10818 Frames
+   Versuch 8: Luecke 0 Frames (A zuletzt bei Frame 99017, B ab Frame 99018), Ueberlappung 0 Frames, Aussetzer 10818 Frames
+   Versuch 9: Luecke 0 Frames (A zuletzt bei Frame 99458, B ab Frame 99459), Ueberlappung 0 Frames, Aussetzer 11259 Frames
+   Versuch 10: Luecke 0 Frames (A zuletzt bei Frame 98576, B ab Frame 98577), Ueberlappung 0 Frames, Aussetzer 10377 Frames
+   GESAMT: Luecke 0 bis 0 Frames = 0.00 bis 0.00 ms
+
+== 3c Zwei Schichten im eigenen AudioStream gemischt (OGG), 300 ms Stockung
+   Versuch 1: 12 Klickpaare, Versatz 0 bis 0 Frames, ohne Partner 0
+   Versuch 2: 12 Klickpaare, Versatz 0 bis 0 Frames, ohne Partner 0
+   Versuch 3: 12 Klickpaare, Versatz 0 bis 0 Frames, ohne Partner 0
+   GESAMT: Versatz 0 bis 0 Frames = 0.00 bis 0.00 ms
+
+== 4  Laenge nach dem Dekodieren (OGG, Soll 88200 Frames je 2-s-Abschnitt)
+   abschnitt-a.ogg: Music.FrameCount 88200, LoadWave 88200 Frames
+   abschnitt-b.ogg: Music.FrameCount 88200, LoadWave 88200 Frames
