@@ -373,27 +373,9 @@ static void RunGame(
         var reloadedNoticeSeconds = 0f;
 #endif
 
-        // Choosing a level-up bonus: is the window open (X), and which boon is waiting for the next tick?
-        var boonOpen = false;
-        var boonOpenSeconds = 0f;
-        Boon? chosenBoon = null;
-
-        // The destination choice of the teleporters (issue #480, T at an unlocked teleporter); the chosen destination
-        // waits for the next tick, like a chosen bonus.
-        var travelWindow = new TravelWindow();
-        int? travelTo = null;
-
-        // The menu with the map page (Tab) and the equipment page (G), issue #348: Core keeps which page is open; the key
-        // and a click wait for the next tick, like a chosen bonus.
-        MenuKey? menuKey = null;
-        var inventoryOpenSeconds = 0f;
-        InventoryClick? inventoryClick = null;
-
-        // F pressed in a frame without a tick must not get lost: it waits for the next tick, like a chosen bonus.
-        // So do 1 / 2 / 3 and the mouse wheel (switching the ranged weapon).
-        var interactPressed = false;
-        int? slotChosen = null;
-        var wheelSteps = 0;
+        // The input of the loop (issue #1160, step 6): Esc, the bonus window, the travel window, the menu keys and what waits
+        // for the next tick.
+        var frame = new FrameInput(session, input, menus);
 
         var accumulator = new TickAccumulator(speed);
         using var picture = new LowResolutionTarget(look.RenderHeight);
@@ -410,15 +392,15 @@ static void RunGame(
             session, picture, levelShader, screenEffectsView, assets);
 
         var screenPainter = new ScreenPainter(
-            session, picture, hud, travelWindow, menus.EndMenu, menus.TitleMenu, menus.EscMenuView, menus.QuitMenu, menus.SettingsMenuView, displayVersion);
+            session, picture, hud, frame.TravelWindow, menus.EndMenu, menus.TitleMenu, menus.EscMenuView, menus.QuitMenu, menus.SettingsMenuView, displayVersion);
 
         // What the screen painter needs from the loop's own menu variables, as they are at this moment.
         ScreenState Screen()
         {
 #if DEBUG
-            return new ScreenState(menus.MenuOpen, boonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds);
+            return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds);
 #else
-            return new ScreenState(menus.MenuOpen, boonOpen, menus.Page, menus.Settings, 0f);
+            return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f);
 #endif
         }
 
@@ -484,7 +466,7 @@ static void RunGame(
         {
             new PhotoRunner(
                 photos, balance, log, look, session, worldPainter, screenPainter, picture, levelShader,
-                menus.TitleMenu, menus.EscMenuView, menus.SettingsMenuView, menus.QuitMenu, travelWindow, displayVersion, menus.Settings,
+                menus.TitleMenu, menus.EscMenuView, menus.SettingsMenuView, menus.QuitMenu, frame.TravelWindow, displayVersion, menus.Settings,
                 readEvents: () => ReadEvents(), updateViews: UpdateViews).Run();
             return;
         }
@@ -570,133 +552,14 @@ static void RunGame(
                 continue;
             }
 
-            // Esc first closes an open overlay (bonus choice, the menu with map and equipment page) and opens the menu only on
-            // the next press (issue #346); with the menu open it closes the menu - or first goes back from the settings or the
-            // question before quitting (issue #349). Leaving the window (Alt+Tab) opens the menu, too. Not on the end screen.
             var wasMenuOpen = menus.MenuOpen;
-            var escClosedOverlay = false;
-            if (session.EndSummary is not null)
-            {
-                menus.MenuOpen = false;
-            }
-            else if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-            {
-                if (!menus.MenuOpen && (boonOpen || session.Player.Menu.IsOpen || travelWindow.IsOpen))
-                {
-                    travelWindow.Close();
-                    // The menu lives in Core: it closes with the next tick, like with Tab or G.
-                    if (session.Player.Menu.IsOpen)
-                    {
-                        menuKey = MenuKey.Close;
-                    }
-
-                    boonOpen = false;
-                    escClosedOverlay = true;
-                }
-                else if (menus.MenuOpen && menus.Page != MenuPage.Main)
-                {
-                    menus.Page = MenuPage.Main;
-                }
-                else
-                {
-                    menus.MenuOpen = !menus.MenuOpen;
-                }
-            }
-            else
-            {
-                // Alt+Tab: the run holds and the mouse is free for the other window (issue #428).
-                menus.MenuOpen = FocusPause.MenuOpen(menus.MenuOpen, Raylib.IsWindowFocused());
-            }
+            var escClosedOverlay = frame.HandleEscape();
 
             menus.UpdateEscMenu(wasMenuOpen);
 
             menus.UpdateEndScreen(nextWorld);
 
-            // The mouse is captured only while playing: free in the menu, on the end screen and while the bonus choice
-            // is open (a click chooses; you walk on with the keys; only the player closes it, issue #346).
-            var frozen = menus.MenuOpen || session.EndSummary is not null;
-            var inventoryOpen = session.Player.IsInventoryOpen;
-
-            // Both pages of the menu free the mouse, so it can click the tabs (issue #390).
-            var playerMenuOpen = session.Player.Menu.IsOpen;
-            var capture = FocusPause.CapturesMouse(menus.MenuOpen, session.EndSummary is not null, menus.OnTitle, boonOpen || playerMenuOpen || travelWindow.IsOpen);
-            if (capture && !input.IsMouseCaptured)
-            {
-                input.CaptureMouse();
-            }
-            else if (!capture && input.IsMouseCaptured)
-            {
-                input.ReleaseMouse();
-            }
-
-            // 1. Input: looking around happens every frame, so it feels immediate.
-            var playerInput = input.Read(keysWithFreeMouse: (boonOpen || playerMenuOpen || travelWindow.IsOpen) && !frozen);
-            session.GameWorld.Look(session.Player, playerInput, menus.Settings.MouseSensitivity);
-            interactPressed |= playerInput.Interact;
-            slotChosen = playerInput.SelectSlot ?? slotChosen;
-            wheelSteps += playerInput.CycleSlot;
-
-            // The bonus choice (decision record 0008): X opens and closes it while boons wait; it stays open while walking
-            // and when hit - only X or Esc close it (issue #346). Several level ups come one after the other. A dead
-            // player takes no boon (Core), so the window closes and X stays locked - display only.
-            if (!frozen && !session.Player.Menu.IsOpen && !travelWindow.IsOpen && !escClosedOverlay && !session.Player.IsDead && Raylib.IsKeyPressed(KeyboardKey.X)
-                && session.Player.PendingBoons > 0)
-            {
-                boonOpen = !boonOpen;
-            }
-
-            if (session.Player.PendingBoons == 0 || session.Player.IsDead)
-            {
-                boonOpen = false;
-            }
-
-            boonOpenSeconds = boonOpen ? boonOpenSeconds + Raylib.GetFrameTime() : 0f;
-            if (boonOpen && !frozen)
-            {
-                chosenBoon ??= BoonWindow.Pick(session.Player.CurrentOffer, boonOpenSeconds);
-            }
-
-            // The menu (issue #348): Tab opens the map page, G the equipment page (the inventory of decision record 0008);
-            // the same key closes, the other turns the page - not while the bonus choice is open. Only the player closes it,
-            // neither moving nor a hit (issue #346). Not Tab with Alt held: Alt+Tab leaves the window. A click is picked
-            // only once the equipment page has been open for a moment.
-            if (!frozen && !boonOpen && !travelWindow.IsOpen && !escClosedOverlay)
-            {
-                if (Raylib.IsKeyPressed(KeyboardKey.G))
-                {
-                    menuKey ??= MenuKey.Equipment;
-                }
-                else if (Raylib.IsKeyPressed(KeyboardKey.Tab) && !Raylib.IsKeyDown(KeyboardKey.LeftAlt)
-                    && !Raylib.IsKeyDown(KeyboardKey.RightAlt))
-                {
-                    menuKey ??= MenuKey.Map;
-                }
-                else if (playerMenuOpen)
-                {
-                    // A click on a tab turns to its page (issue #390) - as input in the tick, like the keys.
-                    menuKey ??= MenuTabs.Pick();
-                }
-            }
-
-            // The destination choice (issue #480): T at an unlocked teleporter, not over another window. Which destinations
-            // there are and whether they are free comes from Core; the travel goes into the tick as input.
-            if (!frozen && !boonOpen && !session.Player.Menu.IsOpen && !escClosedOverlay)
-            {
-                var choices = session.GameWorld.TravelChoices(session.Player);
-                travelWindow.Toggle(choices);
-                travelTo ??= travelWindow.Update(session.GameWorld, choices, Raylib.GetFrameTime());
-            }
-            else
-            {
-                // Under another window, the menu or the end screen it closes - so it never stays over a new run.
-                travelWindow.Close();
-            }
-
-            inventoryOpenSeconds = inventoryOpen ? inventoryOpenSeconds + Raylib.GetFrameTime() : 0f;
-            if (inventoryOpen && !frozen)
-            {
-                inventoryClick ??= InventoryWindow.Pick(inventoryOpenSeconds);
-            }
+            frame.Collect(escClosedOverlay);
 
             // 2. Simulation: as many fixed ticks as fit into the real time of the last frame.
             //    A chosen bonus is kept until a tick has taken it - not every frame has a tick.
@@ -706,19 +569,7 @@ static void RunGame(
             for (var i = 0; i < ticks; i++)
             {
                 var ticksBefore = session.GameWorld.Ticks;
-                session.GameWorld.Tick(playerInput with
-                {
-                    ChooseBoon = chosenBoon, Interact = interactPressed, Paused = frozen,
-                    SelectSlot = slotChosen, CycleSlot = Math.Sign(wheelSteps),
-                    PressMenu = menuKey, InventoryClick = inventoryClick, TeleportTo = travelTo,
-                });
-                chosenBoon = null;
-                travelTo = null;
-                menuKey = null;
-                inventoryClick = null;
-                interactPressed = false;
-                slotChosen = null;
-                wheelSteps = 0;
+                session.GameWorld.Tick(frame.TickInput());
                 ReadEvents(worldWentOn: session.GameWorld.Ticks != ticksBefore);
                 // Heard by this player (issue #491): from the side it comes from, quieter with distance; far-off wing
                 // beats stay silent (issue #297). On the world's clock: a paused tick moves no sound plan (issue #776).
@@ -727,7 +578,7 @@ static void RunGame(
 
             // While the world stands still, a charge sound stands still with it, so its thump still falls on the full
             // charge (issue #776).
-            sounds.Hold(session.SoundCues.PlayingChargeFiles, frozen);
+            sounds.Hold(session.SoundCues.PlayingChargeFiles, frame.Frozen);
 
             // Dead long enough, or won a moment ago: the end screen with the numbers of the run, which also go into the
             // logs. The world hands its summary out only once, so going back to the title (which clears the end screen)
@@ -762,7 +613,7 @@ static void RunGame(
 
             // 3b. ... which is scaled up onto the screen, the HUD on top.
             Raylib.BeginDrawing();
-            screenPainter.DrawScreen(Screen(), gameFrameSeconds, frozen, debugInfo: true);
+            screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
             SoundPackNotice.Draw(soundPacks);
             Raylib.EndDrawing();
         }
