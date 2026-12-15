@@ -14,7 +14,7 @@ public class KindForTableTests
     private static IEnumerable<(string Label, GameEvent Event)> Events()
     {
         var column = Column.AtCell(3, 6);
-        var breaks = Balance.Default.Columns.HitsToBreak;
+        const int breaks = 3; // the event carries it: no balancing value in the snapshot
         foreach (var weapon in Enum.GetValues<WeaponKind>())
         {
             yield return ($"ShotFired {weapon}", new ShotFired(0, Vector3.Zero, Vector3.UnitZ, Consecrated: false, Weapon: weapon));
