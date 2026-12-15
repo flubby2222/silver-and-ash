@@ -2,6 +2,7 @@ using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Input;
 using SilverAndAsh.Game.Rendering;
 
@@ -171,16 +172,13 @@ internal sealed class FrameInput
     // player takes no boon (Core), so the window closes and X stays locked - display only.
     private void UpdateBoonWindow(bool escClosedOverlay)
     {
-        if (!Frozen && !session.Player.Menu.IsOpen && !TravelWindow.IsOpen && !escClosedOverlay && !session.Player.IsDead && Raylib.IsKeyPressed(KeyboardKey.X)
-            && session.Player.PendingBoons > 0)
+        if (BoonWindowRules.MayToggle(Frozen, session.Player.Menu.IsOpen, TravelWindow.IsOpen, escClosedOverlay, session.Player.IsDead, session.Player.PendingBoons)
+            && Raylib.IsKeyPressed(KeyboardKey.X))
         {
             BoonOpen = !BoonOpen;
         }
 
-        if (session.Player.PendingBoons == 0 || session.Player.IsDead)
-        {
-            BoonOpen = false;
-        }
+        BoonOpen = BoonWindowRules.StaysOpen(BoonOpen, session.Player.PendingBoons, session.Player.IsDead);
 
         boonOpenSeconds = BoonOpen ? boonOpenSeconds + Raylib.GetFrameTime() : 0f;
         if (BoonOpen && !Frozen)
