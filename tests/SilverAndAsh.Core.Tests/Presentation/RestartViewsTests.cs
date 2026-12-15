@@ -12,17 +12,15 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 public partial class RestartViewsTests
 {
     private static readonly string Source = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/RunSession.cs"));
-    // Program.cs and the parts that took work out of it (issue #1160, steps 3 to 8): no swap of the world in any of them.
-    private static readonly string Program = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Program.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/GameStart.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/RunAssets.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/WorldPainter.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/ScreenPainter.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/PhotoRunner.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/MenuController.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/FrameInput.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/RunEvents.cs"))
-        + File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/RunTicks.cs"));
+    // Program.cs and the parts that took work out of it (issue #1160, steps 3 to 9): no swap of the world in any of them.
+    // Each file is read apart and counted on its own, never joined into one text.
+    private static readonly string[] Program = new[]
+    {
+        "Program.cs", "GameStart.cs", "GameLoop.cs", "RunAssets.cs", "WorldPainter.cs", "ScreenPainter.cs", "PhotoRunner.cs",
+        "MenuController.cs", "FrameInput.cs", "RunEvents.cs", "RunTicks.cs",
+    }
+    .Select(file => File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/" + file)))
+    .ToArray();
 
     [Fact]
     public void StartFresh_makes_every_view_of_the_world_anew_as_the_first_world_got_it()
@@ -45,7 +43,7 @@ public partial class RestartViewsTests
     [Fact]
     public void Only_StartFresh_swaps_the_world_so_every_new_world_gets_fresh_views()
     {
-        var swaps = WorldSwap().Matches(Source).Count + WorldSwap().Matches(Program).Count;
+        var swaps = WorldSwap().Matches(Source).Count + Program.Sum(part => WorldSwap().Matches(part).Count);
         var inStartFresh = WorldSwap().Matches(StartFreshBody()).Count;
 
         Assert.Equal(1, inStartFresh);
@@ -53,8 +51,8 @@ public partial class RestartViewsTests
 
         // A second session would swap the world past StartFresh, the factories hanging on the old one: Program.cs makes
         // exactly one ("var session = new RunSession(...)") and assigns no other.
-        Assert.Single(Regex.Matches(Program, @"new RunSession\("));
-        Assert.Empty(SessionSwap().Matches(Program));
+        Assert.Equal(1, Program.Sum(part => Regex.Matches(part, @"new RunSession\(").Count));
+        Assert.All(Program, part => Assert.Empty(SessionSwap().Matches(part)));
     }
 
     // The views made for the first world: every local between the player and the input whose value is a new object or
