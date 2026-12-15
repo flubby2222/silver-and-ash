@@ -554,6 +554,42 @@ if ($fs) { $fs.Close() }
     $r = Run-BackupZeit @('-Ziel', (Join-Path $vsB 'sicherung2'), '-Repo', $repo, '-OhneVault', '-Datum', '2026-07-10')
     Check 'with -OhneVault the vault is no source: a target inside that folder is allowed' ($r.Code -eq 0 -and (Test-Path -LiteralPath (Join-Path $vsB 'sicherung2\2026-07-10\silver-and-ash.bundle')))
 
+    # Path forms (review of PR 1191): 8.3 short names, UNC and device paths, a trailing backslash. Only a small repository is the source (-OhneVault):
+    # a form that slips through shows as a new folder in it, nothing can be copied without end.
+    $langR = Join-Path $work 'repositorium-lang-genug'
+    New-Item -ItemType Directory -Path $langR | Out-Null
+    Set-Content -LiteralPath (Join-Path $langR 'a.txt') -Value 'one'
+    & git -C $langR init -q -b main 2>&1 | Out-Null
+    & git -C $langR add -A 2>&1 | Out-Null
+    & git -C $langR -c user.name=test -c user.email=test@example.invalid commit -q -m one 2>&1 | Out-Null
+    $nL = @(Get-ChildItem -LiteralPath $langR -Force).Count
+    $kurzR = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($langR).ShortPath
+    if ($kurzR -ne $langR) {
+        $r = Run-BackupZeit @('-Ziel', (Join-Path $kurzR 's2'), '-Repo', $langR, '-OhneVault', '-Datum', '2026-07-19') -sek 40
+        Check 'short (8.3) name of the repository with a target that does not exist yet: exit 2, no folder created in the repository' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Repository' -and -not (Test-Path -LiteralPath (Join-Path $langR 's2')))
+        $r = Run-BackupZeit @('-Ziel', (Join-Path $langR 's3'), '-Repo', $kurzR, '-OhneVault', '-Datum', '2026-07-20') -sek 40
+        Check 'repository given as a short (8.3) name, target inside it written long: exit 2, no folder created' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Repository' -and -not (Test-Path -LiteralPath (Join-Path $langR 's3')))
+    } else { 'note: no 8.3 short names on this volume, the two short-name cases are skipped' }
+    $uncZ = '\\localhost\' + $langR.Substring(0, 1) + '$' + $langR.Substring(2) + '\s7'
+    $r = Run-BackupZeit @('-Ziel', $uncZ, '-Repo', $langR, '-OhneVault', '-Datum', '2026-07-21') -sek 40
+    Check 'UNC target: exit 2 before anything is written, nothing created in the repository' ($r.Code -eq 2 -and $r.Text -match 'Laufwerk mit Buchstaben' -and -not (Test-Path -LiteralPath (Join-Path $langR 's7')))
+    $r = Run-BackupZeit @('-Ziel', ('\\?\' + (Join-Path $langR 's8')), '-Repo', $langR, '-OhneVault', '-Datum', '2026-07-22') -sek 40
+    Check 'device path target (\\?\): exit 2 (not 1), nothing created' ($r.Code -eq 2 -and $r.Text -match 'Laufwerk mit Buchstaben' -and -not (Test-Path -LiteralPath (Join-Path $langR 's8')))
+    $r = Run-BackupZeit @('-Ziel', ($langR + '\\'), '-Repo', $langR, '-OhneVault', '-Datum', '2026-07-23') -sek 40
+    Check 'target with a trailing backslash that is the repository itself: exit 2, nothing created' ($r.Code -eq 2 -and $r.Text -match 'Ziel liegt in der Quelle Repository' -and @(Get-ChildItem -LiteralPath $langR -Force).Count -eq $nL)
+    $r = Run-BackupZeit @('-Ziel', ((Join-Path $vsA 'sicherung') + '\\'), '-Repo', $repo, '-Vault', $vsA, '-Datum', '2026-07-24')
+    Check 'target inside the vault with a trailing backslash: exit 2, nothing created' ($r.Code -eq 2 -and -not (Test-Path -LiteralPath (Join-Path $vsA 'sicherung')) -and (Anzahl $vsA) -eq $nA)
+
+    # More secret-named fields: names ending in Key, auth, pwd, cookie, "api key"; numbers and true/false stay, author stays, hotkeys.json is untouched.
+    $hot = '{"a:b":[{"modifiers":["Mod"],"key":"B"}]}'
+    $vault15 = New-Vault 'vault-feld2' @{ 'note.md' = 'note'; '.obsidian\hotkeys.json' = $hot
+        '.obsidian\app.json' = '{"openaiKey":"zzzOAIzzz","auth":"zzzAUTHzzz","pwd":"zzzPWDzzz","sessionCookie":"zzzCOOKzzz","api key":"zzzAPISPzzz","author":"Ann","maxTokens":4096,"tokenLimit":8000,"flag":{"token":true},"key":"B"}' }
+    $r = Run-BackupZeit @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault15, '-Datum', '2026-07-25')
+    $app15 = Get-Content -LiteralPath (Join-Path $ziel '2026-07-25\Obsidian-Gamedev\.obsidian\app.json') -Raw -ErrorAction SilentlyContinue
+    Check 'fields ending in Key, auth, pwd, cookie, "api key": value in no file and not in the output' ($r.Code -eq 0 -and $app15 -notmatch 'zzz' -and $r.Text -notmatch 'zzz' -and $app15 -match '"openaiKey":"<entfernt>"' -and $app15 -match '"auth":"<entfernt>"' -and $app15 -match '"pwd":"<entfernt>"' -and $app15 -match '"sessionCookie":"<entfernt>"' -and $app15 -match '"api key":"<entfernt>"')
+    Check 'numbers and true/false in such fields stay (maxTokens, tokenLimit, token: true), author and a bare key stay' ($app15 -match '"maxTokens":4096' -and $app15 -match '"tokenLimit":8000' -and $app15 -match '"token":true' -and $app15 -match '"author":"Ann"' -and $app15 -match '"key":"B"')
+    Check 'hotkeys.json goes through unchanged' ((Get-Content -LiteralPath (Join-Path $ziel '2026-07-25\Obsidian-Gamedev\.obsidian\hotkeys.json') -Raw) -eq $hot -or (Get-Content -LiteralPath (Join-Path $ziel '2026-07-25\Obsidian-Gamedev\.obsidian\hotkeys.json') -Raw).Trim() -eq $hot)
+
     # Folders with obsidian in the name (.obsidian.bak, .obsidian-alt, obsidian): treated like .obsidian, no raw plugin file.
     $vault10 = New-Vault 'vault-namen' @{ 'note.md' = 'note'; '.obsidian.bak\plugins\x\data.json' = '{"apiKey":"zzzBAKPLzzz"}'; '.obsidian.bak\notes.md' = 'keep'
         '.obsidian-alt\app.json' = '{"env":{"K":"zzzALTENVzzz"}}'; 'obsidian\plugins\p\data.json' = '{"apiKey":"zzzOBSDIRzzz"}'; 'Obsidian-Alt\snippets\raw.jsonl' = '{"apiKey":"zzzOBSJLzzz"}'
@@ -638,6 +674,13 @@ if ($fs) { $fs.Close() }
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-07', '-GitHubRepo', 'ohne-schraegstrich'))
     Check 'bad GitHub repository name: exit 2' ($r.Code -eq 2)
 } finally {
+    # After an endless copy the paths are too deep for Remove-Item: empty the own temp folder first with robocopy /MIR from an empty folder.
+    if ($work -and (Test-Path -LiteralPath $work)) {
+        $leerO = Join-Path ([IO.Path]::GetTempPath()) ('datensicherung-leer-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $leerO | Out-Null
+        & (Join-Path $env:SystemRoot 'System32\robocopy.exe') $leerO $work /MIR /R:0 /W:0 /NFL /NDL /NJH /NJS /NP 2>&1 | Out-Null
+        Remove-Item -LiteralPath $leerO -Force -ErrorAction SilentlyContinue
+    }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 if ($failed -gt 0) { "$failed case(s) failed"; exit 1 }

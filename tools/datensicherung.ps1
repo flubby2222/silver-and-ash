@@ -26,7 +26,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/datensicherung.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/datensicherung.ps1 -Ziel E:\Sicherung -Vault D:\Obsidian\Gamedev -Datum 2026-12-14
 #
-# -Ziel   target folder (default G:\Backup-SilverAndAsh, chosen by the human on 2026-12-14); its drive must exist
+# -Ziel   target folder (default G:\Backup-SilverAndAsh, chosen by the human on 2026-12-14); its drive must exist and must have a drive letter (no UNC or device path: exit 2)
 # -Repo   repository to bundle (default: the repository of this script)
 # -Vault  vault folder to copy (default D:\Obsidian\Gamedev)
 # -OhneVault  bundle only, no vault copy
@@ -74,6 +74,7 @@ if ($Repo -eq '') { $Repo = Split-Path -Parent $PSScriptRoot }
 if (Test-Path -LiteralPath $Repo) { $Repo = (Resolve-Path -LiteralPath $Repo).Path }
 
 if ($Datum -notmatch '^\d{4}-\d{2}-\d{2}$') { "Parameter -Datum muss JJJJ-MM-TT sein, war: $Datum"; exit 2 }
+if ($Ziel -notmatch '^[A-Za-z]:[\\/]') { "Ziel muss auf einem Laufwerk mit Buchstaben liegen (kein UNC- und kein Geraetepfad): Sicherung abgebrochen, nichts geschrieben"; exit 2 }
 $laufwerk = [IO.Path]::GetPathRoot($Ziel)
 if (-not $laufwerk -or -not (Test-Path -LiteralPath $laufwerk)) { "Ziel-Laufwerk fehlt: $Ziel"; exit 2 }
 $ErrorActionPreference = 'Continue'
@@ -137,8 +138,9 @@ $script:verboten = '(?i)credential|token|secret|\.env|key|password|passwd|auth|\
 # A name with .json in it followed by anything (case-insensitive). Only a name that ends exactly in .json is cleaned, all others are left out.
 $script:jsonName = '(?i)\.json'
 # Names of JSON fields whose value is a secret (apiKey, token, password, ...): the value is replaced like an env value, at any depth.
-# Not a bare "key": Obsidian's hotkeys.json and keybindings have fields named key with the pressed key in them.
-$script:geheimName = '(?i)api[_-]?key|access[_-]?key|private[_-]?key|secret|token|passw|credential|authoriz|bearer'
+# Not a bare "key" (Obsidian's hotkeys.json has fields named key with the pressed key in them), but a name that ends in Key (openaiKey).
+# Only text values (and lists or objects) are replaced: numbers and true/false stay (maxTokens, tokenLimit).
+$script:geheimName = '(?i)api[ _-]?key|access[ _-]?key|private[ _-]?key|secret|token|passw|pwd|credential|authoriz|^auth(?!or)|bearer|cookie|.key$'
 # Key-like patterns in the text of a file: such a file is not backed up.
 $script:schluessel = '(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{6,}|ghp_|gho_|github_pat_|(?<![A-Za-z0-9])xox[abprs]-|AKIA[0-9A-Z]{8,}|-----BEGIN|Bearer\s+[A-Za-z0-9._-]{12,}'
 $script:bekannt = 'sk-ant-|ghp_|github_pat_'
@@ -202,8 +204,8 @@ function Clear-Env($knoten) {
             } elseif ($k -ieq 'env' -and $null -ne $knoten[$k]) {
                 $knoten.Remove($k) | Out-Null; $knoten.Add($k, (New-Object System.Collections.Hashtable))   # a list or text as env: emptied, nothing of it stays
                 $n++
-            } elseif ($k -match $script:geheimName -and $null -ne $v -and $v -isnot [bool] -and ($v -isnot [string] -or $v -cne '<entfernt>')) {
-                $knoten[$k] = '<entfernt>'; $n++   # a field named like a secret (issue #1184): its value goes, whatever it holds
+            } elseif ($k -match $script:geheimName -and (($v -is [string] -and $v -cne '<entfernt>') -or $v -is [System.Collections.IDictionary] -or $v -is [object[]])) {
+                $knoten[$k] = '<entfernt>'; $n++   # a field named like a secret (issue #1184): its text, list or object goes
             } else { $n += (Clear-Env $knoten[$k]) }
         }
     } elseif ($knoten -is [object[]]) { foreach ($i in $knoten) { $n += (Clear-Env $i) } }
@@ -491,7 +493,25 @@ function Save-Lokal([string]$dir) {
 # The target in a source or a source itself: robocopy would copy the target into itself without end, and a backup inside the thing it saves is
 # no backup. Checked before the first thing is written (issue #1184). Links are resolved first, so a target that reaches a source through a
 # junction is found too. The message names the part, never a path.
-function Get-Echt([string]$pfad) {
+# 8.3 short names (REPOSI~1) are turned into the long name by the system: for the deepest part that exists, the rest is appended as given.
+if (-not ('DsLang' -as [type])) {
+    Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public static class DsLang { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetLongPathNameW(string kurz, StringBuilder lang, uint n); public static string Lang(string p) { var sb = new StringBuilder(2048); uint r = GetLongPathNameW(p, sb, 2048); return (r > 0 && r < 2048) ? sb.ToString() : p; } }'
+}
+function Get-Lang([string]$pfad) {
+    try {
+        $rest = New-Object System.Collections.ArrayList; $p = $pfad
+        while ($p -and -not (Test-Path -LiteralPath $p)) {
+            $up = Split-Path -Parent $p
+            if (-not $up -or $up -eq $p) { return $pfad }
+            [void]$rest.Insert(0, (Split-Path -Leaf $p)); $p = $up
+        }
+        $l = [DsLang]::Lang($p)
+        foreach ($t in $rest) { $l = Join-Path $l $t }
+        return $l
+    } catch { return $pfad }
+}
+function Get-Echt([string]$pfad) { return (Get-Lang (Get-EchtRoh (Get-Lang $pfad))) }
+function Get-EchtRoh([string]$pfad) {
     try {
         $p = $pfad
         for ($runde = 0; $runde -lt 16; $runde++) {
