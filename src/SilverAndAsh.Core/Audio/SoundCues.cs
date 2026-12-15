@@ -487,94 +487,135 @@ public static class SoundBoard
     /// door swinging shut or open (issue #569), a portcullis falling or rising (issue #558), a throw into Sirius' Relief
     /// and its luck (issue #815), a thrown knife sticking in a target or in stone (issue #820) and glancing off stone (issue #822).
     /// </summary>
-    public static SoundKind? KindFor(GameEvent gameEvent) => gameEvent switch
-    {
-        // Other ranged weapons get files of their own later; the tables below say which already have them.
-        ShotFired { Weapon: WeaponKind.Pistol, Consecrated: true } => SoundKind.ConsecratedShot,
-        ShotFired { Weapon: WeaponKind.Pistol } => SoundKind.Pistol,
-        ShotFired shot => Lookup(ShotKinds, shot.Weapon),
-        ReloadStarted started => ReloadStartKinds.GetValueOrDefault(started.Weapon, SoundKind.ReloadStarted),
-        ReloadFinished finished => SilentReloadEnds.Contains(finished.Weapon) ? null : SoundKind.ReloadFinished,
-
-        // Swings and hits by weapon from the tables below (issue #776); the club has no sound yet.
-        MeleeSwung swung => Lookup(SwingKinds, swung.Weapon),
-        TargetHitBy hit => Lookup(HitKinds, (hit.Weapon, hit.Hard)),
-        PlayerStepped { Foot: Foot.Left } => SoundKind.StepLeft,
-        PlayerStepped => SoundKind.StepRight,
-        PlayerHit => SoundKind.PlayerHurt,
-        GhoulWindUp => SoundKind.GhoulWindUp,
-        GhoulDied => SoundKind.GhoulDied,
-        DoorOpened => SoundKind.DoorOpened,
-        ChestOpened => SoundKind.ChestOpened,
-        SilverTaken => SoundKind.SilverTaken,
-        PickupTaken { Kind: ConsumableKind.BloodVial } => SoundKind.BloodVialTaken,
-        PickupTaken { Kind: ConsumableKind.ConsecratedAmmo } => SoundKind.ConsecratedAmmoTaken,
-        KeyTaken => SoundKind.KeyTaken,
-        PlayerJumped => SoundKind.Jump,
-        PlayerDashed or PlayerDodged => SoundKind.Dash,
-        PlayerLanded { FallHeight: >= LandingSoundMinimumFallHeight } => SoundKind.Land,
-        GhoulNoticed => SoundKind.GhoulNoticed,
-        ConsecrationEnded => SoundKind.ConsecrationEnded,
-        BatFlapped => SoundKind.BatFlap,
-        BatSpitWindUp => SoundKind.BatSpitWindUp,
-        BatSpat => SoundKind.BatSpat,
-        BatScreeched => SoundKind.BatScreech,
-        BatBit => SoundKind.BatBite,
-        BatDiveMissed => SoundKind.BatDiveMissed,
-        // The flame burns silently (issue #771) until its own sound has been listened to.
-        BatHit { Kind: DamageKind.Burn } => null,
-        BatHit => SoundKind.BatHurt,
-        BatDied => SoundKind.BatDied,
-        GormStepped => SoundKind.GormStep,
-        GormWindUp { Attack: GormAttack.Hammer } => SoundKind.GormHammerWindUp,
-        GormWindUp { Attack: GormAttack.Swing } => SoundKind.GormSwingWindUp,
-        GormWindUp => SoundKind.GormThrowWindUp,
-        GormSlammed => SoundKind.GormSlam,
-        GormSwingStarted => SoundKind.GormChain,
-        GormThrew => SoundKind.GormThrow,
-        HookHit => SoundKind.GormHookHit,
-        GormHit { Kind: DamageKind.Burn } => null,
-        GormHit { Critical: true } => SoundKind.GormHeadHurt,
-        GormHit => SoundKind.GormHurt,
-        GormRoared => SoundKind.GormRoar,
-        GormDied => SoundKind.GormDied,
-        EquipmentTaken { Tier: ItemTier.Vampiric } => SoundKind.VampiricEquipmentTaken,
-        EquipmentTaken => SoundKind.EquipmentTaken,
-        LevelUp => SoundKind.SkillPoint,
-        _ => KindsByEventType.TryGetValue(gameEvent.GetType(), out var kindOf) ? kindOf(gameEvent) : null,
-    };
+    public static SoundKind? KindFor(GameEvent gameEvent) =>
+        KindsByEventType.TryGetValue(gameEvent.GetType(), out var kindOf) ? kindOf(gameEvent) : null;
 
     /// <summary>
-    /// The sounds of events that came after the big switch in <see cref="KindFor"/>, one entry per event type (issue
-    /// #605): a new event gets a line here instead of another arm there.
+    /// The sound of each event type, one entry per type (issues #605, #1162): a new event gets a line in
+    /// <see cref="BuildKindsByEventType"/> instead of another arm in a branch. An entry says which sound the event asks
+    /// for, or null for none; an event type without an entry is silent. All event types are sealed, so the exact type
+    /// finds the entry.
     /// </summary>
-    private static readonly ImmutableDictionary<Type, Func<GameEvent, SoundKind?>> KindsByEventType =
-        new Dictionary<Type, Func<GameEvent, SoundKind?>>
+    private static readonly ImmutableDictionary<Type, Func<GameEvent, SoundKind?>> KindsByEventType = BuildKindsByEventType();
+
+    private static ImmutableDictionary<Type, Func<GameEvent, SoundKind?>> BuildKindsByEventType()
+    {
+        var table = new Dictionary<Type, Func<GameEvent, SoundKind?>>();
+
+        // Shots and reloading: other ranged weapons get files of their own later; the tables below say which already have them.
+        Sound<ShotFired>(table, ShotKind);
+        Sound<ReloadStarted>(table, started => ReloadStartKinds.GetValueOrDefault(started.Weapon, SoundKind.ReloadStarted));
+        Sound<ReloadFinished>(table, finished => SilentReloadEnds.Contains(finished.Weapon) ? null : SoundKind.ReloadFinished);
+
+        // Swings and hits by weapon from the tables below (issue #776); the club has no sound yet.
+        Sound<MeleeSwung>(table, swung => Lookup(SwingKinds, swung.Weapon));
+        Sound<TargetHitBy>(table, hit => Lookup(HitKinds, (hit.Weapon, hit.Hard)));
+        Sound<MeleePulled>(table, PullKind);
+        Sound<BulletImpact>(table, ImpactKind);
+
+        // The player.
+        Sound<PlayerStepped>(table, step => step.Foot == Foot.Left ? SoundKind.StepLeft : SoundKind.StepRight);
+        Sound<PlayerHit>(table, SoundKind.PlayerHurt);
+        Sound<PlayerJumped>(table, SoundKind.Jump);
+        Sound<PlayerDashed>(table, SoundKind.Dash);
+        Sound<PlayerDodged>(table, SoundKind.Dash);
+        Sound<PlayerLanded>(table, landed => landed.FallHeight >= LandingSoundMinimumFallHeight ? SoundKind.Land : null);
+        Sound<ConsecrationEnded>(table, SoundKind.ConsecrationEnded);
+        Sound<LevelUp>(table, SoundKind.SkillPoint);
+
+        // Ghouls.
+        Sound<GhoulWindUp>(table, SoundKind.GhoulWindUp);
+        Sound<GhoulDied>(table, SoundKind.GhoulDied);
+        Sound<GhoulNoticed>(table, SoundKind.GhoulNoticed);
+
+        // Doors, chests and what is picked up.
+        Sound<DoorOpened>(table, SoundKind.DoorOpened);
+        Sound<ChestOpened>(table, SoundKind.ChestOpened);
+        Sound<SilverTaken>(table, SoundKind.SilverTaken);
+        Sound<PickupTaken>(table, taken => Lookup(PickupKinds, taken.Kind));
+        Sound<KeyTaken>(table, SoundKind.KeyTaken);
+        Sound<EquipmentTaken>(table, taken => taken.Tier == ItemTier.Vampiric ? SoundKind.VampiricEquipmentTaken : SoundKind.EquipmentTaken);
+
+        // Bats; the flame burns silently (issue #771) until its own sound has been listened to.
+        Sound<BatFlapped>(table, SoundKind.BatFlap);
+        Sound<BatSpitWindUp>(table, SoundKind.BatSpitWindUp);
+        Sound<BatSpat>(table, SoundKind.BatSpat);
+        Sound<BatScreeched>(table, SoundKind.BatScreech);
+        Sound<BatBit>(table, SoundKind.BatBite);
+        Sound<BatDiveMissed>(table, SoundKind.BatDiveMissed);
+        Sound<BatHit>(table, hit => hit.Kind == DamageKind.Burn ? null : SoundKind.BatHurt);
+        Sound<BatDied>(table, SoundKind.BatDied);
+
+        // Gorm; a burn is silent here too.
+        Sound<GormStepped>(table, SoundKind.GormStep);
+        Sound<GormWindUp>(table, windUp => GormWindUpKinds.GetValueOrDefault(windUp.Attack, SoundKind.GormThrowWindUp));
+        Sound<GormSlammed>(table, SoundKind.GormSlam);
+        Sound<GormSwingStarted>(table, SoundKind.GormChain);
+        Sound<GormThrew>(table, SoundKind.GormThrow);
+        Sound<HookHit>(table, SoundKind.GormHookHit);
+        Sound<GormHit>(table, GormHitKind);
+        Sound<GormRoared>(table, SoundKind.GormRoar);
+        Sound<GormDied>(table, SoundKind.GormDied);
+
+        // Columns, the boss door and portcullises.
+        Sound<ColumnHit>(table, ColumnHitKind);
+        Sound<ColumnBroke>(table, SoundKind.ColumnBroke);
+        Sound<DoorSwingStarted>(table, swing => swing.Closing ? SoundKind.BossDoorClosing : SoundKind.BossDoorOpening);
+        Sound<GrateStarted>(table, grate => grate.Falling ? SoundKind.GrateFalling : SoundKind.GrateRising);
+
+        // Issue #815: every throw into the well is heard, the luck on top of it; no luck has no sound of its own.
+        Sound<WellOfSiriusUsed>(table, SoundKind.WellThrow);
+        Sound<WellOfSiriusGave>(table, SoundKind.WellLuck);
+
+        // Issue #820: a thrown knife is heard where it sticks, and (issue #822) where it glances off stone.
+        Sound<KnifeStuck>(table, StuckKind);
+        Sound<KnifeRicocheted>(table, RicochetKind);
+
+        // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
+        // the arrival where they land (each event has its own place).
+        Sound<TeleporterUnlocked>(table, SoundKind.TeleporterUnlocked);
+        Sound<PlayerTeleported>(table, SoundKind.TeleporterDeparture);
+        Sound<PlayerArrived>(table, SoundKind.TeleporterArrival);
+
+        return table.ToImmutableDictionary();
+    }
+
+    /// <summary>Enters the sound <typeparamref name="TEvent"/> asks for; two entries for one event type throw.</summary>
+    private static void Sound<TEvent>(Dictionary<Type, Func<GameEvent, SoundKind?>> table, Func<TEvent, SoundKind?> kindOf)
+        where TEvent : GameEvent =>
+        table.Add(typeof(TEvent), gameEvent => kindOf((TEvent)gameEvent));
+
+    /// <summary>Enters the one sound <typeparamref name="TEvent"/> always asks for.</summary>
+    private static void Sound<TEvent>(Dictionary<Type, Func<GameEvent, SoundKind?>> table, SoundKind kind)
+        where TEvent : GameEvent =>
+        table.Add(typeof(TEvent), _ => kind);
+
+    /// <summary>The pistol's shot, consecrated or not; the other ranged weapons by <see cref="ShotKinds"/>.</summary>
+    private static SoundKind? ShotKind(ShotFired shot) =>
+        shot.Weapon != WeaponKind.Pistol ? Lookup(ShotKinds, shot.Weapon)
+        : shot.Consecrated ? SoundKind.ConsecratedShot
+        : SoundKind.Pistol;
+
+    /// <summary>The sound of a hit on Gorm: a burn is silent, a blow on his head and one on his body differ.</summary>
+    private static SoundKind? GormHitKind(GormHit hit) =>
+        hit.Kind == DamageKind.Burn ? null
+        : hit.Critical ? SoundKind.GormHeadHurt
+        : SoundKind.GormHurt;
+
+    /// <summary>The sound of picking up a consumable; one without an entry is silent.</summary>
+    private static readonly ImmutableDictionary<ConsumableKind, SoundKind> PickupKinds =
+        new Dictionary<ConsumableKind, SoundKind>
         {
-            [typeof(ColumnHit)] = gameEvent => ColumnHitKind((ColumnHit)gameEvent),
-            [typeof(ColumnBroke)] = _ => SoundKind.ColumnBroke,
-            [typeof(DoorSwingStarted)] = gameEvent =>
-                ((DoorSwingStarted)gameEvent).Closing ? SoundKind.BossDoorClosing : SoundKind.BossDoorOpening,
-            [typeof(GrateStarted)] = gameEvent =>
-                ((GrateStarted)gameEvent).Falling ? SoundKind.GrateFalling : SoundKind.GrateRising,
-            [typeof(MeleePulled)] = gameEvent => PullKind((MeleePulled)gameEvent),
-            [typeof(BulletImpact)] = gameEvent => ImpactKind((BulletImpact)gameEvent),
+            [ConsumableKind.BloodVial] = SoundKind.BloodVialTaken,
+            [ConsumableKind.ConsecratedAmmo] = SoundKind.ConsecratedAmmoTaken,
+        }.ToImmutableDictionary();
 
-            // Issue #815: every throw into the well is heard, the luck on top of it; no luck has no sound of its own.
-            [typeof(WellOfSiriusUsed)] = _ => SoundKind.WellThrow,
-            [typeof(WellOfSiriusGave)] = _ => SoundKind.WellLuck,
-
-            // Issue #820: a thrown knife is heard where it sticks.
-            [typeof(KnifeStuck)] = gameEvent => StuckKind((KnifeStuck)gameEvent),
-
-            // Issue #822: and where it glances off stone.
-            [typeof(KnifeRicocheted)] = gameEvent => RicochetKind((KnifeRicocheted)gameEvent),
-
-            // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
-            // the arrival where they land (each event has its own place).
-            [typeof(TeleporterUnlocked)] = _ => SoundKind.TeleporterUnlocked,
-            [typeof(PlayerTeleported)] = _ => SoundKind.TeleporterDeparture,
-            [typeof(PlayerArrived)] = _ => SoundKind.TeleporterArrival,
+    /// <summary>The warning of each of Gorm's attacks; an attack without an entry warns with the throw's.</summary>
+    private static readonly ImmutableDictionary<GormAttack, SoundKind> GormWindUpKinds =
+        new Dictionary<GormAttack, SoundKind>
+        {
+            [GormAttack.Hammer] = SoundKind.GormHammerWindUp,
+            [GormAttack.Swing] = SoundKind.GormSwingWindUp,
         }.ToImmutableDictionary();
 
     private static SoundKind? RicochetKind(KnifeRicocheted ricochet) => Lookup(RicochetKinds, ricochet.Weapon);
