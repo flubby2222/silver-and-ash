@@ -20,9 +20,13 @@ public class WeaponDepthPassSourceTests
         const string Call = "WeaponDepthPass.SetWorldClipPlanes();";
         var window = Program.IndexOf("Raylib.InitWindow(", StringComparison.Ordinal);
         var call = Program.IndexOf(Call, StringComparison.Ordinal);
-        var drawing = Program.IndexOf("worldPainter.Draw(", StringComparison.Ordinal);
+        var drawingInGame = Program.IndexOf("worldPainter.Draw(", StringComparison.Ordinal);
+        // The photo, clip, bench and smoke modes draw in PhotoRunner (issue #1160, step 4): the start of that run is the
+        // first drawing of the other way.
+        var drawingInPhotos = Program.IndexOf("new PhotoRunner(", StringComparison.Ordinal);
 
-        Assert.True(window >= 0 && drawing >= 0, "Program.cs no longer opens the window or draws the world in 3D.");
+        Assert.True(window >= 0 && drawingInGame >= 0 && drawingInPhotos >= 0, "Program.cs no longer opens the window or draws the world in 3D.");
+        var drawing = Math.Min(drawingInGame, drawingInPhotos);
         Assert.Contains("Raylib.BeginMode3D(", Painter, StringComparison.Ordinal);
         Assert.Equal(1, Occurrences(Program, Call));
         Assert.True(window < call && call < drawing, "SetWorldClipPlanes is not called between InitWindow and the first BeginMode3D.");

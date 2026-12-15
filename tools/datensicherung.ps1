@@ -9,8 +9,14 @@
 #                           (never: conversations, caches, plugins, anything with credential/token/secret/key/auth/password/.env/.ssh/... in the name;
 #                           links are not followed but named; values of env blocks in settings are replaced by <entfernt>; a file with a
 #                           key-like pattern (sk-, ghp_, github_pat_, xox, AKIA, BEGIN) is left out and named, the line then says MIT AUSLASSUNGEN)
+#   Skills-agents\          the folder the skill links of the Claude folder point to (default %USERPROFILE%\.agents\skills), with the same filters;
+#                           *.json files go through the same env replacement as settings.json; links inside are not followed
 #   Repository-lokal\       .claude\settings.local.json of the repository (not checked in), if present
-# Nothing is uploaded, nothing is deleted or overwritten. Not included: uncommitted and untracked files of the repository.
+# Nothing is uploaded and nothing existing is overwritten; the only thing the script removes is the partial copy of its own part when that
+# part fails halfway. Not included: uncommitted and untracked files of the repository.
+# The line "Sicherung ok: ..." and every failure message carry numbers only, no file names and no paths from the Claude folder. The names
+# (what the name filter, the links and the key patterns left out) are printed on separate lines before it, for the window; with
+# -NurZahlen (tools/qc-runde.ps1 passes it, because it copies the output into a protocol that is checked in) those lines are not printed.
 # Called by tools/qc-runde.ps1 as its own step. Restore: see docs/qualitaet/README.md.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/datensicherung.ps1
@@ -24,6 +30,8 @@
 # -OhneGitHub      skip the GitHub part (issues, pull requests, board, rulesets)
 # -OhnePersoenlich skip the personal Claude setup and the local repository settings
 # -ClaudeOrdner    Claude folder of the user (default %USERPROFILE%\.claude)
+# -SkillsOrdner    folder the skill links point to (default %USERPROFILE%\.agents\skills); skipped with -OhnePersoenlich
+# -NurZahlen       no file names or paths in the output, only counts (for the QC protocol)
 # -GitHubRepo      owner/name on GitHub (default flubby2222/silver-and-ash); -BoardBesitzer / -BoardNummer: the board (default flubby2222, 1)
 # -Gh              the GitHub CLI (default gh; tests pass a stand-in)
 # Exit code 0 = backup written and verified, 1 = a step failed (the line names the part; parts already written stay, a missing
@@ -39,6 +47,8 @@ param(
     [switch]$OhneGitHub,
     [switch]$OhnePersoenlich,
     [string]$ClaudeOrdner = (Join-Path $env:USERPROFILE '.claude'),
+    [string]$SkillsOrdner = (Join-Path $env:USERPROFILE '.agents\skills'),
+    [switch]$NurZahlen,
     [string]$GitHubRepo = 'flubby2222/silver-and-ash',
     [string]$BoardBesitzer = 'flubby2222',
     [int]$BoardNummer = 1,
@@ -81,6 +91,28 @@ function Start-Cli([string]$exe, [string[]]$cliArgs, [string]$cwd, [int]$sek) {
     return @{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
 }
 function Write-Utf8([string]$pfad, [string]$text) { [IO.File]::WriteAllText($pfad, $text, (New-Object System.Text.UTF8Encoding $false)) }
+# Names for the window (never in the line that goes into the QC protocol). With -NurZahlen nothing is collected.
+$script:fenster = New-Object System.Collections.Generic.List[string]
+function Add-Fenster([string]$zeile) { if (-not $NurZahlen) { $script:fenster.Add($zeile) } }
+function Write-Fenster { foreach ($z in $script:fenster) { $z }; $script:fenster.Clear() }
+# With -NurZahlen the folders of the user are replaced in messages (an exception text names the path it failed on).
+function Hide-Pfad([string]$text) {
+    if (-not $NurZahlen) { return $text }
+    foreach ($p in @($ClaudeOrdner, $SkillsOrdner, $env:USERPROFILE)) {
+        if ($p) { $text = [regex]::Replace($text, [regex]::Escape($p), '<Benutzerordner>', 'IgnoreCase') }
+    }
+    # Exception texts name the file in quotes (and with it the name of a skill): no names in this mode.
+    $text = [regex]::Replace($text, '"[^"]*[\\/][^"]*"', '"<Pfad>"')
+    return $text
+}
+# For failure messages: also paths without quotes or in single quotes (English system messages); the rest of the line goes with them.
+function Hide-Fehler([string]$text) {
+    if (-not $NurZahlen) { return $text }
+    $text = Hide-Pfad $text
+    $text = [regex]::Replace($text, '[A-Za-z]:[\\/][^"''<>|*?\r\n]*', '<Pfad>')
+    $text = [regex]::Replace($text, '<Benutzerordner>[\\/][^"''<>|*?\r\n]*', '<Benutzerordner>')
+    return $text
+}
 function First-Line([string]$text) { $z = @(($text -split "`r?`n") | Where-Object { $_.Trim() -ne '' })[0]; if ($z) { $z.Trim() } else { '' } }
 
 # Names that are never copied (case-insensitive). Over-matching is fine: skipped entries are counted.
@@ -106,9 +138,11 @@ function Test-Schluessel([string]$pfad) {
 # Reaching the depth limit is an error of the part, not a silent cut.
 $script:links = New-Object System.Collections.Generic.List[string]
 $script:namen = New-Object System.Collections.Generic.List[string]   # entries dropped by the name filter (paths only, never contents)
+$script:bereinigt = New-Object System.Collections.Generic.List[string]   # files in which env values were replaced
+$script:unlesbar = New-Object System.Collections.Generic.List[string]   # *.json that could not be cleaned and were left out
 function Copy-Gefiltert([string]$von, [string]$nach, [string]$rel, [int]$tiefe = 0) {
     $res = @{ Kopiert = 0; Uebersprungen = 0 }
-    if ($tiefe -gt 12) { throw "Tiefengrenze erreicht bei $rel" }
+    if ($tiefe -gt 12) { $wo = ''; if (-not $NurZahlen) { $wo = " bei $rel" }; throw "Tiefengrenze erreicht$wo" }
     New-Item -ItemType Directory -Path $nach -Force | Out-Null
     foreach ($k in @(Get-ChildItem -LiteralPath $von -Force)) {
         $r = Join-Path $rel $k.Name
@@ -118,7 +152,16 @@ function Copy-Gefiltert([string]$von, [string]$nach, [string]$rel, [int]$tiefe =
             $x = Copy-Gefiltert $k.FullName (Join-Path $nach $k.Name) $r ($tiefe + 1)
             $res.Kopiert += $x.Kopiert; $res.Uebersprungen += $x.Uebersprungen
         } else {
-            Copy-Item -LiteralPath $k.FullName -Destination (Join-Path $nach $k.Name)
+            # *.json: env values are replaced as in settings.json.
+            if ($k.Name -match '\.json$') {
+                # A *.json that cannot be cleaned (not strict JSON, e.g. a comma at the end) is never copied as it is: its env values could come along.
+                $c = Convert-Settings ([IO.File]::ReadAllText($k.FullName))
+                if (-not $c) { $script:unlesbar.Add($r); $res.Uebersprungen++; continue }
+                Write-Utf8 (Join-Path $nach $k.Name) $c.Text; if ($c.N -gt 0) { $script:bereinigt.Add($r) }
+            } elseif ($k.Name -match '\.json(c|5|\.)') {
+                # jsonc, json5 and names like settings.json.bak can hold the same env blocks but are not cleaned: left out, counted like unreadable JSON.
+                $script:unlesbar.Add($r); $res.Uebersprungen++; continue
+            } else { Copy-Item -LiteralPath $k.FullName -Destination (Join-Path $nach $k.Name) }
             $res.Kopiert++
         }
     }
@@ -132,26 +175,35 @@ function Clear-Env($knoten) {
         foreach ($k in @($knoten.Keys)) {
             if ($k -ieq 'env' -and $knoten[$k] -is [System.Collections.IDictionary]) {
                 foreach ($e in @($knoten[$k].Keys)) { if ($knoten[$k][$e] -cne '<entfernt>') { $knoten[$k][$e] = '<entfernt>'; $n++ } }
+            } elseif ($k -ieq 'env' -and $null -ne $knoten[$k]) {
+                $knoten.Remove($k) | Out-Null; $knoten.Add($k, (New-Object System.Collections.Hashtable))   # a list or text as env: emptied, nothing of it stays
+                $n++
             } else { $n += (Clear-Env $knoten[$k]) }
         }
     } elseif ($knoten -is [object[]]) { foreach ($i in $knoten) { $n += (Clear-Env $i) } }
     return $n
 }
-function Save-Settings([string]$quelle, [string]$ziel) {
-    $text = [IO.File]::ReadAllText($quelle)
-    try { $obj = Get-Json $text } catch { return 'ausgelassen' }
+# Parses a JSON text, replaces the env values and serializes the cleaned object: what is written is never the original text, so a second
+# env block that hid the first one from the parser cannot bring a value along. $null if the text is not JSON.
+function Convert-Settings([string]$text) {
+    try { $obj = Get-Json $text } catch { return $null }
     $n = Clear-Env $obj
-    if ($n -gt 0) {
+    try {
         $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
         $ser.MaxJsonLength = [int]::MaxValue; $ser.RecursionLimit = 200
-        $text = $ser.Serialize($obj)
-        $text = $text.Replace('\u003c', '<').Replace('\u003e', '>')   # keep the marker readable
-    }
-    if ($text -cmatch $script:schluessel) { return 'ausgelassen' }
-    # Nothing was replaced, but the text still holds an env value: a second env block hid the first one from the parser. Leave the file out.
-    if ($n -eq 0 -and $text -cmatch '(?i)"env"\s*:\s*\{\s*"[^"]*"\s*:\s*"(?!<entfernt>)') { return 'ausgelassen' }
-    Write-Utf8 $ziel $text
-    if ($n -gt 0) { return 'bereinigt' } else { return 'kopiert' }
+        $neu = $ser.Serialize($obj)
+    } catch { return $null }
+    # keep the marker readable; only an escape that is not itself escaped (even number of backslashes before it) becomes a character
+    $neu = [regex]::Replace($neu, '(?<!\\)((?:\\\\)*)\\u003[cC]', '$1<')
+    $neu = [regex]::Replace($neu, '(?<!\\)((?:\\\\)*)\\u003[eE]', '$1>')
+    return @{ Text = $neu; N = $n }
+}
+function Save-Settings([string]$quelle, [string]$ziel) {
+    $c = Convert-Settings ([IO.File]::ReadAllText($quelle))
+    if (-not $c) { return 'ausgelassen' }
+    if ($c.Text -cmatch $script:schluessel) { return 'ausgelassen' }
+    Write-Utf8 $ziel $c.Text
+    if ($c.N -gt 0) { return 'bereinigt' } else { return 'kopiert' }
 }
 
 # GitHub (read only). Every JSON file is the list of pages that gh --paginate --slurp returns.
@@ -257,14 +309,50 @@ function Save-Werkzeuge([string]$datei) {
     return 'Werkzeug-Versionen'
 }
 
+# A part that fails halfway must not leave files that were never checked for keys: the whole copy of this part is removed.
+function Remove-Teilkopie([string]$dir, [string]$meldung) {
+    $m = Hide-Fehler $meldung
+    try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop; return $m + ' (Teilkopie entfernt, nichts ungeprueftes im Ziel)' }
+    catch { return $m + ' (Teilkopie konnte NICHT entfernt werden: ' + (Hide-Fehler $dir) + ')' }
+}
+# Check of a copy: names, then key-like patterns in the text of every file (a hit removes the file), then the file count.
+# $st: Kopiert (int, counted by the copy) and Raus (list of the names of removed files); both are updated.
+function Test-Kopie([string]$dir, [string[]]$benannt, $st) {
+    $wurzel = (Get-Item -LiteralPath $dir).FullName
+    $falsch = @(Get-ChildItem -LiteralPath $dir -Recurse -Force | Where-Object { $_.Name -match $script:verboten -and -not ($_.PSIsContainer -eq $false -and $_.DirectoryName -eq $wurzel -and $benannt -contains $_.Name) })
+    if ($falsch.Count -gt 0) { $bsp = ''; if (-not $NurZahlen) { $bsp = " (z. B. $($falsch[0].Name))" }; throw "Kopie enthaelt $($falsch.Count) verbotene Namen$bsp" }
+    foreach ($f in @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force)) {
+        if (Test-Schluessel $f.FullName) { $st.Raus.Add($f.Name); $st.Kopiert--; Remove-Item -LiteralPath $f.FullName -Force }
+    }
+    $ist = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force).Count
+    if ($ist -ne $st.Kopiert) { throw "Kopie hat $ist Dateien, erwartet $($st.Kopiert)" }
+}
+# The count text of a part (numbers only) and, for the window, the names. $skip = links + name filter.
+function Format-Auslassungen([string]$teil, [int]$skip, $st) {
+    $ausg = $skip + $st.Raus.Count
+    $t = "($ausg ausgelassen: $($script:namen.Count) Namensfilter, $($script:links.Count) Links, $($st.Raus.Count + $script:unlesbar.Count) Schluessel-Muster oder nicht lesbar)"
+    if ($script:bereinigt.Count -gt 0) { $t += ", env-Werte entfernt in $($script:bereinigt.Count) Dateien" }
+    if ($st.Raus.Count -gt 0) { $t += ", MIT AUSLASSUNGEN: $($st.Raus.Count) Dateien mit Schluessel-Muster" }
+    if ($script:unlesbar.Count -gt 0) { $t += ", MIT AUSLASSUNGEN: $($script:unlesbar.Count) JSON-Dateien nicht lesbar" }
+    $d = @()
+    if ($script:bereinigt.Count -gt 0) { $d += "env-Werte entfernt in $($script:bereinigt -join ' ')" }
+    if ($script:links.Count -gt 0) { $d += "Links nicht gefolgt: $($script:links -join ' ')" }
+    if ($script:namen.Count -gt 0) { $d += "vom Namensfilter ausgelassen: $((@($script:namen | Select-Object -First 20) -join ' ')) $(if ($script:namen.Count -gt 20) { '(und ' + ($script:namen.Count - 20) + ' weitere)' })".TrimEnd() }
+    if ($st.Raus.Count -gt 0) { $d += "MIT AUSLASSUNGEN (Schluessel-Muster): $($st.Raus -join ' ')" }
+    if ($script:unlesbar.Count -gt 0) { $d += "JSON nicht lesbar, ausgelassen: $($script:unlesbar -join ' ')" }
+    if ($d.Count -gt 0) { Add-Fenster "$teil im Einzelnen (nur Namen, nie Inhalte): $($d -join ', ')" }
+    return $t
+}
+function Reset-Auslassungen { $script:links.Clear(); $script:namen.Clear(); $script:bereinigt.Clear(); $script:unlesbar.Clear() }
+
 # Personal Claude setup: only the named parts, never conversations or credentials; the copy is checked afterwards.
-# Returns the text for the ok line; anything left out is named (names only, never contents).
+# Returns the text for the ok line (numbers only); the names of what was left out go to the window.
 function Save-Persoenlich([string]$dir) {
     if (-not (Test-Path -LiteralPath $ClaudeOrdner -PathType Container)) { throw "Claude-Ordner fehlt: $ClaudeOrdner" }
     New-Item -ItemType Directory -Path $dir | Out-Null
-    $script:links.Clear(); $script:namen.Clear()
+    Reset-Auslassungen
     try {
-        $kopiert = 0; $skip = 0; $bereinigt = @(); $raus = @()
+        $st = @{ Kopiert = 0; Raus = (New-Object System.Collections.Generic.List[string]) }; $skip = 0
         $benannt = @('skills', 'agents', 'commands', 'settings.json', 'keybindings.json', 'CLAUDE.md')
         foreach ($n in $benannt) {
             $q = Join-Path $ClaudeOrdner $n
@@ -273,33 +361,34 @@ function Save-Persoenlich([string]$dir) {
             if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { $script:links.Add($n); $skip++; continue }
             if ($it.PSIsContainer) {
                 $r = Copy-Gefiltert $q (Join-Path $dir $n) $n
-                $kopiert += $r.Kopiert; $skip += $r.Uebersprungen
-            } elseif ($n -eq 'settings.json') {
-                $st = Save-Settings $q (Join-Path $dir $n)
-                if ($st -eq 'ausgelassen') { $raus += $n } else { $kopiert++; if ($st -eq 'bereinigt') { $bereinigt += $n } }
-            } else { Copy-Item -LiteralPath $q -Destination (Join-Path $dir $n); $kopiert++ }
+                $st.Kopiert += $r.Kopiert; $skip += $r.Uebersprungen
+            } elseif ($n -match '\.json$') {   # settings.json and keybindings.json: the same cleaning, never the original
+                $x = Save-Settings $q (Join-Path $dir $n)
+                if ($x -eq 'ausgelassen') { $st.Raus.Add($n) } else { $st.Kopiert++; if ($x -eq 'bereinigt') { $script:bereinigt.Add($n) } }
+            } else { Copy-Item -LiteralPath $q -Destination (Join-Path $dir $n); $st.Kopiert++ }
         }
-        # Check of the copy: names, then key-like patterns in the text of every file. A hit removes the file.
-        $wurzel = (Get-Item -LiteralPath $dir).FullName
-        $falsch = @(Get-ChildItem -LiteralPath $dir -Recurse -Force | Where-Object { $_.Name -match $script:verboten -and -not ($_.PSIsContainer -eq $false -and $_.DirectoryName -eq $wurzel -and $benannt -contains $_.Name) })
-        if ($falsch.Count -gt 0) { throw "Kopie enthaelt $($falsch.Count) verbotene Namen (z. B. $($falsch[0].Name))" }
-        foreach ($f in @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force)) {
-            if (Test-Schluessel $f.FullName) { $raus += $f.Name; $kopiert--; Remove-Item -LiteralPath $f.FullName -Force }
-        }
-        $ist = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force).Count
-        if ($ist -ne $kopiert) { throw "Kopie hat $ist Dateien, erwartet $kopiert" }
-    } catch {
-        # A part that fails halfway must not leave files that were never checked for keys: the whole copy of this run is removed.
-        $m = $_.Exception.Message
-        try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop; $m += ' (Teilkopie entfernt, nichts ungeprueftes im Ziel)' } catch { $m += ' (Teilkopie konnte NICHT entfernt werden: ' + $dir + ')' }
-        throw $m
-    }
-    $t = "Claude-Einrichtung $kopiert Dateien ($($skip + $raus.Count) ausgelassen)"
-    if ($bereinigt.Count -gt 0) { $t += ", env-Werte entfernt in $($bereinigt -join ' ')" }
-    if ($script:links.Count -gt 0) { $t += ", Links nicht gefolgt: $($script:links -join ' ')" }
-    if ($script:namen.Count -gt 0) { $t += ", vom Namensfilter ausgelassen: $((@($script:namen | Select-Object -First 20) -join ' ')) $(if ($script:namen.Count -gt 20) { '(und ' + ($script:namen.Count - 20) + ' weitere)' })".TrimEnd() }
-    if ($raus.Count -gt 0) { $t += ", MIT AUSLASSUNGEN (Schluessel-Muster): $($raus -join ' ')" }
-    return $t
+        Test-Kopie $dir $benannt $st
+    } catch { throw (Remove-Teilkopie $dir $_.Exception.Message) }
+    return "Claude-Einrichtung $($st.Kopiert) Dateien " + (Format-Auslassungen 'Claude-persoenlich' $skip $st)
+}
+# The folder the skill links of the Claude folder point to: copied as its own part with the same filters, links inside are not followed.
+function Save-Skills([string]$dir) {
+    $it = $null
+    try { $it = Get-Item -LiteralPath $SkillsOrdner -Force -ErrorAction Stop }
+    catch [System.Management.Automation.ItemNotFoundException] { return 'ohne Skills-Ordner (nicht vorhanden)' }
+    catch { throw 'Skills-Ordner nicht lesbar (kein Zugriff)' }
+    if (-not $it.PSIsContainer) { return 'ohne Skills-Ordner (nicht vorhanden)' }
+    if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { return 'Skills-Ordner ist selbst ein Link (nicht gefolgt, 0 Skills gesichert)' }
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    Reset-Auslassungen
+    try {
+        $st = @{ Kopiert = 0; Raus = (New-Object System.Collections.Generic.List[string]) }
+        $r = Copy-Gefiltert $SkillsOrdner $dir 'skills'
+        $st.Kopiert = $r.Kopiert
+        Test-Kopie $dir @() $st
+        $anzahl = @(Get-ChildItem -LiteralPath $dir -Directory -Force | Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -Recurse -File -Force).Count -gt 0 }).Count
+    } catch { throw (Remove-Teilkopie $dir $_.Exception.Message) }
+    return "Skills $anzahl gesichert, $($st.Kopiert) Dateien " + (Format-Auslassungen 'Skills-agents' $r.Uebersprungen $st)
 }
 function Save-Lokal([string]$dir) {
     $q = Join-Path $Repo '.claude\settings.local.json'
@@ -343,26 +432,28 @@ try {
     $zusatz = New-Object System.Collections.Generic.List[string]
     function Run-Teil([string]$name, [scriptblock]$block) {
         try { $t = & $block | Select-Object -Last 1; if ($t) { $zusatz.Add([string]$t) } }
-        catch { $fehler.Add($name); "Teil $name GESCHEITERT: $($_.Exception.Message)" }
+        catch { $fehler.Add($name); "Teil $name GESCHEITERT: $(Hide-Fehler $_.Exception.Message)" }
     }
 
     if (-not $OhneGitHub) { Run-Teil 'GitHub' { Save-GitHub (Join-Path $ordner 'GitHub') } }
     Run-Teil 'Werkzeug-Versionen' { Save-Werkzeuge (Join-Path $ordner 'Werkzeug-Versionen.txt') }
     if (-not $OhnePersoenlich) {
         Run-Teil 'Claude-persoenlich' { Save-Persoenlich (Join-Path $ordner 'Claude-persoenlich') }
+        Run-Teil 'Skills' { Save-Skills (Join-Path $ordner 'Skills-agents') }
         Run-Teil 'Repository-lokal' { Save-Lokal (Join-Path $ordner 'Repository-lokal') }
     }
 
     $staende = @(Get-ChildItem -LiteralPath $Ziel -Directory).Count
     $frei = [math]::Round((New-Object IO.DriveInfo $laufwerk).AvailableFreeSpace / 1GB, 0)
     $teile = if ($zusatz.Count -gt 0) { ', ' + ($zusatz -join ', ') } else { '' }
+    Write-Fenster
     if ($fehler.Count -gt 0) {
-        "Sicherung GESCHEITERT: Teil $($fehler -join ', ') ($ordner); geschrieben: Bundle $mb MB, $vaultText$teile"
+        "Sicherung GESCHEITERT: Teil $($fehler -join ', ') ($(Hide-Fehler $ordner)); geschrieben: Bundle $mb MB, $vaultText$teile"
         exit 1
     }
-    "Sicherung ok: $ordner, Bundle $mb MB mit $refs Refs, $vaultText, $staende Staende im Ziel, $frei GB frei$teile"
+    "Sicherung ok: $(Hide-Pfad $ordner), Bundle $mb MB mit $refs Refs, $vaultText, $staende Staende im Ziel, $frei GB frei$teile"
     exit 0
 } catch {
-    "Sicherung GESCHEITERT: $($_.Exception.Message)"
+    "Sicherung GESCHEITERT: $(Hide-Fehler $_.Exception.Message)"
     exit 1
 }
