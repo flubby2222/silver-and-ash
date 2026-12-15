@@ -87,6 +87,12 @@ try {
     $lock = [IO.File]::Open((Join-Path $vault 'note.md'), 'Open', 'Read', 'None')
     try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault, '-Datum', '2026-01-05') } finally { $lock.Close() }
     Check 'locked vault file: exit 1, GESCHEITERT' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: robocopy')
+    # Issue #1179: the early failure lines name the target folder; with -NurZahlen no path of the user folder stands in them.
+    $r = Run-Backup @('-Ziel', $ziel, '-Repo', $leer, '-Vault', $vault, '-Datum', '2026-01-14', '-NurZahlen')
+    Check '-NurZahlen: the failed git bundle line names no path' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: git bundle' -and $r.Text -notmatch 'datensicherung-test|Users')
+    $lock = [IO.File]::Open((Join-Path $vault 'note.md'), 'Open', 'Read', 'None')
+    try { $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault, '-Datum', '2026-01-15', '-NurZahlen') } finally { $lock.Close() }
+    Check '-NurZahlen: the failed robocopy line names no path' ($r.Code -eq 1 -and $r.Text -match 'Sicherung GESCHEITERT: robocopy' -and $r.Text -notmatch 'datensicherung-test|Users')
 
     $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault, '-Datum', 'heute')
     Check 'bad date: exit 2' ($r.Code -eq 2)
@@ -376,6 +382,9 @@ if ($fs) { $fs.Close() }
     $h2 = Hide-Fehler 'Access to the path D:\otherdir\koederskill\x.md is denied.'
     $h3 = Hide-Fehler "$env:USERPROFILE\koederdir\y.md could not be read"
     Check 'Hide-Fehler: paths in single quotes (with drive) and without quotes are masked, the sentence stays' ($h1 -notmatch 'koeder|otherdir' -and $h2 -notmatch 'koeder|otherdir' -and $h3 -notmatch 'koeder' -and $h1 -match 'because it is being used')
+    $h4 = Hide-Fehler "Cannot find path '\\server\share\geheimdir\x.md' because it does not exist."
+    $h5 = Hide-Fehler "Cannot find path 'geheimdir\x.md' because it does not exist."
+    Check 'Hide-Fehler: UNC paths and relative paths in single quotes are masked, the sentence stays' ($h4 -notmatch 'geheimdir|server|share' -and $h5 -notmatch 'geheimdir' -and $h4 -match "'<Pfad>' because it does not exist" -and $h5 -match "'<Pfad>' because it does not exist")
     $NurZahlen = [switch]$false
     Check 'Hide-Fehler: without -NurZahlen the text stays as it is' ((Hide-Fehler $h1) -eq $h1 -and (Hide-Fehler 'C:\x\y') -eq 'C:\x\y')
     # The folder of the skills is itself a link: not followed, said so, nothing from the target in the backup.
@@ -395,6 +404,41 @@ if ($fs) { $fs.Close() }
     try { $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl, '-SkillsOrdner', $skn, '-Ziel', $ziel, '-Datum', '2026-05-12') }
     finally { & icacls.exe $skn /remove:d $env:USERNAME 2>&1 | Out-Null }
     Check 'skills folder without access: the part fails (exit 1), it is not reported as missing' ($r.Code -eq 1 -and $r.Text -match 'Teil Skills GESCHEITERT' -and $r.Text -notmatch 'ohne Skills-Ordner')
+
+    # --- Issue #1179: every name with .json in it (any case) and the .obsidian folder of the vault ---
+    $cl8 = Join-Path $work 'claude-n'; $sk8 = Join-Path $work 'skills-n'
+    New-Item -ItemType Directory -Path (Join-Path $cl8 'agents'), (Join-Path $sk8 's1') -Force | Out-Null
+    $koeder = '{"env":{"TOKEN":"zzzNAMEzzz"}}'
+    foreach ($n8 in 'a.jsonl', 'b.json~', 'c.json_bak', 'd.json-alt', 'e.json_old', 'F.Json.BAK', 'G.JSONL', 'H.JSON') { Set-Content -LiteralPath (Join-Path $cl8 "agents\$n8") -Value $koeder }
+    foreach ($n8 in 'x.jsonl', 'y.json~', 'Z.Json.BAK', 'Q.JSON') { Set-Content -LiteralPath (Join-Path $sk8 "s1\$n8") -Value $koeder }
+    Set-Content -LiteralPath (Join-Path $cl8 'agents\ok.md') -Value 'fine'
+    Set-Content -LiteralPath (Join-Path $sk8 's1\SKILL.md') -Value 'skill'
+    $r = Run-Backup -Voll @('-Repo', $repo, '-OhneVault', '-OhneGitHub', '-ClaudeOrdner', $cl8, '-SkillsOrdner', $sk8, '-Ziel', $ziel, '-Datum', '2026-06-01')
+    $d10 = Join-Path $ziel '2026-06-01'
+    $all10 = (Alle-Text (Join-Path $d10 'Claude-persoenlich')) + (Alle-Text (Join-Path $d10 'Skills-agents'))
+    Check '.jsonl, .json~, .json_bak, .json-alt, .json_old, .Json.BAK, .JSONL: left out in both parts, value in no file' ($r.Code -eq 0 -and $all10 -notmatch 'zzzNAME' -and $r.Text -notmatch 'zzzNAME' -and @(Get-ChildItem -LiteralPath $d10 -Recurse -File -Force | Where-Object { $_.Name -match '(?i)\.json' -and $_.Name -notmatch '(?i)\.json$' }).Count -eq 0)
+    Check 'those names are counted: 7 in the Claude part, 3 in the skills part (own counts, numbers only in the line)' ($r.Text -match 'MIT AUSLASSUNGEN: 7 JSON-Dateien nicht lesbar' -and $r.Text -match 'MIT AUSLASSUNGEN: 3 JSON-Dateien nicht lesbar' -and $r.Text -match 'Claude-Einrichtung 2 Dateien \(7 ausgelassen' -and $r.Text -match 'Skills 1 gesichert, 2 Dateien \(3 ausgelassen')
+    Check 'a name that ends exactly in .json in capitals (.JSON) is cleaned, not left out' ((Test-Path (Join-Path $d10 'Claude-persoenlich\agents\H.JSON')) -and (Test-Path (Join-Path $d10 'Skills-agents\s1\Q.JSON')) -and (Get-Content -LiteralPath (Join-Path $d10 'Skills-agents\s1\Q.JSON') -Raw) -match 'entfernt')
+
+    $vault2 = Join-Path $work 'vault-obs'
+    foreach ($d in 'Retros', '.obsidian\plugins\x', '.obsidian\plugins\y', '.obsidian\snippets', '.obsidian\themes\t') { New-Item -ItemType Directory -Path (Join-Path $vault2 $d) -Force | Out-Null }
+    $obsDateien = @{
+        'note.md' = 'note'; 'Retros\retro.md' = 'retro'
+        '.obsidian\app.json' = '{"theme":"x","env":{"K":"zzzOBSENVzzz"}}'; '.obsidian\hotkeys.json' = '{"a":1}'; '.obsidian\broken.json' = '{"x":1,}'
+        '.obsidian\themes\t\conf.json' = '{"t":"ghp_FAKEFAKEFAKE0001"}'
+        '.obsidian\plugins\x\data.json' = '{"apiKey":"zzzPLUGKEYzzz"}'; '.obsidian\plugins\x\data.json~' = 'zzzPLUGKEY2zzz'; '.obsidian\plugins\x\main.js' = 'code'
+        '.obsidian\plugins\y\settings.JSON' = '{"apiKey":"zzzPLUGKEY3zzz"}'
+        '.obsidian\snippets\style.css' = 'css'; '.obsidian\snippets\old.jsonl' = '{"apiKey":"zzzSNIPzzz"}'; '.obsidian\workspace.JSON.bak' = '{"apiKey":"zzzWSBAKzzz"}' }
+    foreach ($k in $obsDateien.Keys) { Set-Content -LiteralPath (Join-Path $vault2 $k) -Value $obsDateien[$k] }
+    $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault2, '-Datum', '2026-06-02')
+    $dv = Join-Path $ziel '2026-06-02\Obsidian-Gamedev'
+    $allv = Alle-Text $dv
+    Check 'vault with .obsidian: no value of a plugin file, a .json-named file or a key-like file in the backup' ($r.Code -eq 0 -and $allv -notmatch 'zzzPLUGKEY|zzzSNIP|zzzWSBAK|zzzOBSENV|ghp_FAKE' -and $r.Text -notmatch 'zzz|ghp_FAKE' -and -not (Test-Path (Join-Path $dv '.obsidian\plugins\x\data.json')) -and -not (Test-Path (Join-Path $dv '.obsidian\plugins\y\settings.JSON')) -and -not (Test-Path (Join-Path $dv '.obsidian\snippets\old.jsonl')) -and -not (Test-Path (Join-Path $dv '.obsidian\workspace.JSON.bak')))
+    Check 'vault with .obsidian: counts in the line (6 files, 5 left out by name or plugins, 2 unreadable or key-like, 1 cleaned)' ($r.Text -match 'Vault 6 Dateien \(\.obsidian: 5 JSON ausgelassen \(plugins und andere Namen\), MIT AUSLASSUNGEN: 2 JSON nicht lesbar oder mit Schluessel-Muster, env-Werte entfernt in 1 JSON\)')
+    $appKopie = Get-Content -LiteralPath (Join-Path $dv '.obsidian\app.json') -Raw -ErrorAction SilentlyContinue
+    Check 'vault with .obsidian: notes, plugin code, css and plain settings stay unchanged; app.json cleaned, names on their own line' ((Get-Content -LiteralPath (Join-Path $dv 'note.md') -Raw).Trim() -eq 'note' -and (Test-Path (Join-Path $dv '.obsidian\plugins\x\main.js')) -and (Test-Path (Join-Path $dv '.obsidian\snippets\style.css')) -and (Get-Content -LiteralPath (Join-Path $dv '.obsidian\hotkeys.json') -Raw) -match '"a":1' -and $appKopie -match '"theme"' -and $appKopie -match 'entfernt' -and $r.Text -match '\.obsidian im Einzelnen .*data\.json')
+    $r = Run-Backup @('-Ziel', $ziel, '-Repo', $repo, '-Vault', $vault2, '-Datum', '2026-06-03', '-NurZahlen')
+    Check 'vault with .obsidian and -NurZahlen: numbers only, no file name of the vault in the output' ($r.Code -eq 0 -and $r.Text -match 'Vault 6 Dateien \(\.obsidian: 5 JSON ausgelassen' -and $r.Text -notmatch 'data\.json|broken|conf\.json|workspace|old\.jsonl|settings\.JSON')
 
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-02', '-OhneGitHub', '-OhnePersoenlich'))
     Check 'switches: no GitHub folder, no personal setup' ($r.Code -eq 0 -and -not (Test-Path (Join-Path $ziel '2026-02-02\GitHub')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Claude-persoenlich')) -and -not (Test-Path (Join-Path $ziel '2026-02-02\Repository-lokal')))
