@@ -6,7 +6,8 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The loot of this world: what lies in the level (consumables, silver, keys, equipment), what the dead and Gorm drop,
-/// and how players take it. Moved out of GameWorld.cs and GameWorld.Interaction.cs unchanged (issue #1164).
+/// and how players take it. Moved out of GameWorld.cs and GameWorld.Interaction.cs unchanged (issue #1164); the lists of
+/// dummies and ghouls moved on to GameWorld.Combat.cs.
 /// </summary>
 public sealed partial class GameWorld
 {

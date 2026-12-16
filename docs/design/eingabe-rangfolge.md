@@ -38,7 +38,7 @@ Wer unterbrach wen, mit Code-Stelle. Zeilen beziehen sich auf `src/SilverAndAsh.
 
 | Läuft | Startet | Vor #1025 | Beleg |
 |---|---|---|---|
-| Schlag – Anlauf | – | gibt es nicht: Drücken startet Aufladen, Loslassen schlägt, Treffer im selben Tick | `UseBlade` (Z. 1061), `GameWorld.cs` Z. 1666 |
+| Schlag – Anlauf | – | gibt es nicht: Drücken startet Aufladen, Loslassen schlägt, Treffer im selben Tick | `UseBlade` (Z. 1061), `GameWorld.Combat.cs` (`StrikeWithMelee`, Aufruf von `MeleeStrike.Hits`) |
 | Schlag – Treffer-Tick | alles | nicht abbrechbar (ein Tick) | wie oben |
 | Schlag – Erholung | Ausweichen / Dash | **lief weiter**, Waffe erst nach voller Erholung bereit | `TryStartDodge` (Z. 1227) / `TryStartDash` (Z. 1190) fassen `MeleeCooldown` nicht an |
 | Schlag – Erholung | Sprung | läuft weiter | `TryJump` (Z. 854) |
