@@ -17,6 +17,8 @@ $root = Join-Path (Split-Path -Parent $PSScriptRoot) ('tmp-fahrten\tests-' + [gu
 $daten = Join-Path $root 'daten'
 $ausgabe = Join-Path $root 'ausgabe'
 New-Item -ItemType Directory -Path (Join-Path $daten 'logs') -Force | Out-Null
+# the human's own logs: three of them, the dummy's rotation would push them out
+foreach ($i in 1..3) { [IO.File]::WriteAllText((Join-Path $daten "logs\game-2020-01-0${i}_10-00-00-000.log"), "own log $i`n") }
 $fahrt = Join-Path $root 'fahrt.txt'
 Set-Content -LiteralPath $fahrt -Value '10 close'
 
@@ -33,7 +35,10 @@ $logName = 'game-' + (Get-Date).ToString('yyyy-MM-dd_HH-mm-ss-fff') + '.log'
 $text = "$stamp [INFO ] Silver & Ash 0.0.0-dev+746645b39280b8142c7e9057662c8cca1f8b245c started (.NET 10.0.15).`n" +
         "$stamp [INFO ] Level C:\Temp\x\level$(Get-Random).txt, seed $(Get-Random), $env:SA_DUMMY_NAME`n" +
         "$stamp [INFO ] Args: $($args -join ' ')`n"
+if ($m -eq 'differ') { $text += "$stamp [INFO ] token $(Get-Random)`n" }
 [IO.File]::WriteAllText((Join-Path $d "logs\$logName"), $text)
+# like the game's rotation: only the newest three logs stay
+@(Get-ChildItem -LiteralPath (Join-Path $d 'logs') -Filter 'game-*.log' | Sort-Object Name | Select-Object -SkipLast 3) | Remove-Item -Force
 if ($env:SA_DUMMY_ARGS) { Add-Content -LiteralPath $env:SA_DUMMY_ARGS -Value ($args -join '|') }
 if ($m -eq 'hang') { Start-Sleep -Seconds 120 }
 if ($m -eq 'crash') { throw 'simulated crash' }
@@ -86,7 +91,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $daten 'settings.json'), 'changed')
     Remove-Item -LiteralPath (Join-Path $daten 'runs.log')
     Restore-FahrtDaten $daten (Join-Path $root 's1')
-    Check 'restore is byte for byte' ((Get-FahrtPruefsummen $daten)['settings.json'] -eq $vorher['settings.json'] -and (Get-FahrtPruefsummen $daten)['runs.log'] -eq $vorher['runs.log'])
+    Check 'restore is byte for byte' (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten))
 
     $leer = Join-Path $root 'leer'
     New-Item -ItemType Directory -Path $leer | Out-Null
@@ -98,31 +103,52 @@ try {
     try { Restore-FahrtDaten $leer (Join-Path $root 'no-backup') } catch { $threw = $true }
     Check 'restore without a backup throws instead of guessing' $threw
 
+    # --- logs\: restored with the same files, also one the drive removed (rotation), and a missing folder stays missing.
+    $vorher = Get-FahrtPruefsummen $daten
+    Check 'the checksum list names the logs' (@($vorher.Keys | Where-Object { $_ -like 'logs\*' }).Count -eq 3)
+    Save-FahrtDaten $daten (Join-Path $root 's3')
+    Remove-Item -LiteralPath (Join-Path $daten 'logs\game-2020-01-01_10-00-00-000.log')
+    Set-Content -LiteralPath (Join-Path $daten 'logs\game-2020-01-02_10-00-00-000.log') -Value 'changed'
+    Set-Content -LiteralPath (Join-Path $daten 'logs\game-extra.log') -Value 'new'
+    Check 'a changed logs folder is noticed' (-not (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten)))
+    Restore-FahrtDaten $daten (Join-Path $root 's3')
+    Check 'logs folder restored: removed, changed and added logs' (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten))
+    Save-FahrtDaten $leer (Join-Path $root 's4')
+    New-Item -ItemType Directory -Path (Join-Path $leer 'logs') | Out-Null
+    Set-Content -LiteralPath (Join-Path $leer 'logs\game-x.log') -Value 'x'
+    Restore-FahrtDaten $leer (Join-Path $root 's4')
+    Check 'a logs folder the drive created is removed again' (-not (Test-Path -LiteralPath (Join-Path $leer 'logs')))
+
     # --- The whole tool against the dummy: normal end, error code, crash, time limit.
     $vorher = Get-FahrtPruefsummen $daten
     $r = Run-Tool 'ok' 60
     Check 'normal end: exit code 0' ($r.Exit -eq 0)
     Check 'normal end: output names exit code and log' ($r.Text -match 'exit code: 0' -and $r.Text -match '<time> \[INFO \] Level <path>, seed <n>')
-    Check 'normal end: files back' ((Get-FahrtPruefsummen $daten)['settings.json'] -eq $vorher['settings.json'] -and (Get-FahrtPruefsummen $daten)['runs.log'] -eq $vorher['runs.log'])
+    Check 'normal end: files back' (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten))
+    Check 'normal end: logs back (the dummy rotated them away)' ((@(Get-ChildItem (Join-Path $daten 'logs')).Count -eq 3) -and (Test-Path -LiteralPath (Join-Path $daten 'logs\game-2020-01-01_10-00-00-000.log')))
     Check 'normal end: script argument reaches the program' ($r.Text -match '--input-script')
 
     $r = Run-Tool 'fail' 60
     Check 'error code of the game gives tool exit 3' ($r.Exit -eq 3 -and $r.Text -match 'exit code: 7')
-    Check 'error code: files back' ((Get-FahrtPruefsummen $daten)['settings.json'] -eq $vorher['settings.json'] -and (Get-FahrtPruefsummen $daten)['runs.log'] -eq $vorher['runs.log'])
+    Check 'error code: files back' (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten))
 
     $r = Run-Tool 'crash' 60
     Check 'crash gives tool exit 3' ($r.Exit -eq 3)
-    Check 'crash: files back' ((Get-FahrtPruefsummen $daten)['settings.json'] -eq $vorher['settings.json'] -and (Get-FahrtPruefsummen $daten)['runs.log'] -eq $vorher['runs.log'])
+    Check 'crash: files back' (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten))
 
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $r = Run-Tool 'hang' 4
     Check 'time limit gives tool exit 2 and stops in time' ($r.Exit -eq 2 -and $r.Text -match 'time limit: yes' -and $watch.Elapsed.TotalSeconds -lt 60)
-    Check 'time limit: files back' ((Get-FahrtPruefsummen $daten)['settings.json'] -eq $vorher['settings.json'] -and (Get-FahrtPruefsummen $daten)['runs.log'] -eq $vorher['runs.log'])
+    Check 'time limit: files back' (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten))
 
     # --- Compare mode: same dummy twice is equal, a different log line is found.
     $r = Run-Tool 'ok' 60 @('-ExeAlt', $ps) 'same'
     Check 'compare: equal logs, exit 0' ($r.Exit -eq 0 -and $r.Text -match 'identical')
-    Check 'compare: files back' ((Get-FahrtPruefsummen $daten)['settings.json'] -eq $vorher['settings.json'])
+    Check 'compare: files back' (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten))
+
+    $r = Run-Tool 'differ' 60 @('-ExeAlt', $ps) 'differ'
+    Check 'compare: different logs, exit 4' ($r.Exit -eq 4 -and $r.Text -match 'differ')
+    Check 'exit 4: files and logs back' (Test-FahrtGleich $vorher (Get-FahrtPruefsummen $daten))
 
     # --- The seed of a comparison: what the program really gets (the dummy writes its arguments to a file).
     $argsDatei = Join-Path $root 'args.txt'

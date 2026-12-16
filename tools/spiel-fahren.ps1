@@ -2,8 +2,8 @@
 .SYNOPSIS
   Fuehrt eine Spielfahrt per Eingabe-Skript aus (--input-script, Issue #1194): ohne Tastatur und Maus des Menschen.
 .DESCRIPTION
-  Sichert settings.json und runs.log aus dem Datenordner, startet die exe mit dem Eingabe-Skript, wartet mit Zeitlimit,
-  stellt die beiden Dateien Byte fuer Byte wieder her (auch bei Absturz, Zeitlimit oder Strg+C) und gibt Exit-Code und
+  Sichert settings.json, runs.log und den Ordner logs\ aus dem Datenordner, startet die exe mit dem Eingabe-Skript, wartet mit Zeitlimit,
+  stellt sie Byte fuer Byte wieder her (auch bei Absturz, Zeitlimit oder Strg+C; was es vorher nicht gab, verschwindet wieder) und gibt Exit-Code und
   das normalisierte Log aus (Zeit, Pfade, Seed, Version, Dauern sind ersetzt). Mit -ExeAlt laeuft dieselbe Fahrt auch mit
   der alten exe, und die beiden normalisierten Logs werden verglichen (Vergleichsmodus alt gegen neu).
   Die exe muss eine Debug-Fassung sein (--input-script gibt es nur dort). Das Fenster oeffnet sich, ohne den Vordergrund
@@ -70,15 +70,16 @@ function Start-EineFahrt([string]$Programm, [string]$Name) {
     $weitere = @(Get-FahrtWeitere $Weitere ([bool]$ExeAlt))
     $argumente = $vor + @('--input-script', $Skript) + $weitere
     $lauf = $null
+    $zeilen = @()
     try {
         $lauf = Invoke-Fahrt $Programm $argumente $Zeitlimit (Split-Path -Parent $Programm) ([bool]$Versteckt)
+        # The drive's own log is read before the restore: afterwards logs\ is as the human left it.
+        $logDatei = Find-FahrtLog $Datenordner $lauf.Start
+        if ($logDatei) { $zeilen = @(ConvertTo-NormalisiertesLog (Get-Content -LiteralPath $logDatei.FullName -Encoding UTF8)) }
     } finally {
-        # Whatever happened to the process: the files come back as they were.
+        # Whatever happened to the process: the files and logs\ come back as they were.
         Restore-FahrtDaten $Datenordner $sicherung
     }
-    $logDatei = Find-FahrtLog $Datenordner $lauf.Start
-    $zeilen = @()
-    if ($logDatei) { $zeilen = @(ConvertTo-NormalisiertesLog (Get-Content -LiteralPath $logDatei.FullName -Encoding UTF8)) }
     $normal = Join-Path $Ausgabe ($Name + '.normalisiert.log')
     [IO.File]::WriteAllLines($normal, [string[]]$zeilen)
     Write-Host ("[{0}] exit code: {1}; time limit: {2}; {3} s; normalised log: {4} ({5} lines)" -f `
@@ -110,8 +111,7 @@ try {
 } finally {
     Restore-FahrtDaten $Datenordner $sicherung
     $nachher = Get-FahrtPruefsummen $Datenordner
-    $gleich = $true
-    foreach ($name in $vorher.Keys) { if ($vorher[$name] -ne $nachher[$name]) { $gleich = $false; Write-Host "WARNING: $name differs from before the drive." } }
-    Write-Host ("Data files restored byte for byte: {0}" -f $(if ($gleich) { 'yes' } else { 'NO' }))
+    $gleich = Test-FahrtGleich $vorher $nachher
+    Write-Host ("Data files and logs restored byte for byte: {0}" -f $(if ($gleich) { 'yes' } else { 'NO' }))
 }
 exit $ergebnis
