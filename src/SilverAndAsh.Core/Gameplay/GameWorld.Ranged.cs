@@ -1,0 +1,229 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>
+/// The ranged side of this world: the projectiles of the enemies, the thrown knives of the players and the shots of
+/// their ranged weapons (pellets, spread, piercing). Moved out of GameWorld.cs unchanged (issue #1164).
+/// </summary>
+public sealed partial class GameWorld
+{
+    /// <summary>The projectiles in flight (gone ones are removed after each tick).</summary>
+    public IReadOnlyList<Projectile> Projectiles => _projectiles;
+
+    /// <summary>
+    /// Fires a blood bolt (speed, damage, size and lifetime from this world's <see cref="Balance"/>) from
+    /// <paramref name="origin"/> in <paramref name="direction"/>. It hits only players, never other enemies or dummies.
+    /// </summary>
+    public Projectile Fire(Vector3 origin, Vector3 direction)
+    {
+        var bolt = Balance.BloodBolt;
+        return Fire(origin, direction, bolt.Speed, bolt.Damage, bolt.Radius, bolt.LifeTime);
+    }
+
+    /// <summary>
+    /// Fires a projectile from <paramref name="origin"/> in <paramref name="direction"/> - for enemies (and tests).
+    /// It hits only players, never other enemies or dummies.
+    /// </summary>
+    public Projectile Fire(Vector3 origin, Vector3 direction, float speed, int damage, float radius, float lifeSeconds)
+    {
+        var projectile = new Projectile(_nextProjectileId++, origin, Vector3.Normalize(direction) * speed, damage, radius, lifeSeconds);
+        _projectiles.Add(projectile);
+        _events.Add(new ProjectileFired(projectile.Id, origin));
+        return projectile;
+    }
+
+    /// <summary>
+    /// Moves every projectile one tick, in small steps so it cannot jump through a thin target: the first living
+    /// player it touches takes its damage; a wall, the floor or the ceiling stops it; its lifetime runs out.
+    /// </summary>
+    private void MoveProjectiles()
+    {
+        const float SubStep = 0.05f;
+        foreach (var projectile in _projectiles)
+        {
+            projectile.PreviousPosition = projectile.Position;
+            var travel = projectile.Velocity * SimulationClock.SecondsPerTick;
+            var steps = Math.Max(1, (int)MathF.Ceiling(travel.Length() / SubStep));
+            var lastFree = projectile.Position;
+
+            for (var step = 1; step <= steps && !projectile.IsGone; step++)
+            {
+                var point = projectile.PreviousPosition + travel * ((float)step / steps);
+
+                var victim = Players.FirstOrDefault(player => !player.IsDead && Touches(point, projectile.Radius, player.Body));
+                if (victim is not null)
+                {
+                    victim.TakeDamage(projectile.Damage, _events);
+                    _events.Add(new ProjectileHitPlayer(projectile.Id, victim.Id, point));
+                    projectile.Position = point;
+                    projectile.IsGone = true;
+                }
+                else if (LineOfSight.IsInsideGeometry(Level, point))
+                {
+                    _events.Add(new ProjectileImpact(projectile.Id, lastFree));
+                    projectile.Position = lastFree;
+                    projectile.IsGone = true;
+                }
+                else
+                {
+                    projectile.Position = point;
+                    lastFree = point;
+                }
+            }
+
+            if (!projectile.IsGone && --projectile.TicksLeft <= 0)
+            {
+                projectile.IsGone = true;
+            }
+        }
+
+        _projectiles.RemoveAll(projectile => projectile.IsGone);
+    }
+
+    /// <summary>The knives a player threw that are still in flight (issue #204).</summary>
+    public IReadOnlyList<ThrownKnife> FlyingKnives => _knives.Flying;
+
+    /// <summary>The knives that stick in walls and in targets, oldest first (issue #204).</summary>
+    public IReadOnlyList<StuckKnife> StuckKnives => _knives.Stuck;
+
+    /// <summary>
+    /// A shot of a weapon that throws (<see cref="Balance.Thrown"/>) hits nothing yet: each of its knives starts to fly,
+    /// from the eyes along the view like a bullet. They move from this tick on (<see cref="MoveKnives"/>).
+    /// </summary>
+    private void Throw(ShotFired shot, Player thrower, RangedBalance values, ThrownBalance flight)
+    {
+        var forward = Vector3.Normalize(shot.Direction);
+        for (var knife = 0; knife < values.Pellets; knife++)
+        {
+            _knives.Throw(thrower, shot.Weapon, shot.Origin, Spread(forward, values.Spread), flight, values.Range);
+        }
+    }
+
+    /// <summary>Moves every knife in flight one tick, after the enemies moved: a knife meets them where they are now.</summary>
+    private void MoveKnives() => _knives.Move(Level, Targets.ToList(), StrikeWithKnife, _events);
+
+    /// <summary>
+    /// A knife in flight met <paramref name="target"/> in <paramref name="zone"/>: the damage of its weapon, for its
+    /// thrower, and the weapon's effect as after any other shot. Returns whether the hit counted - if not, the knife
+    /// flies on (the showroom's exhibits).
+    /// </summary>
+    private bool StrikeWithKnife(ThrownKnife knife, ITarget target, HitZone zone)
+    {
+        var hit = new Hit(Weapons.ForDamage(knife.Weapon), zone, Balance.Ranged(knife.Weapon).Damage);
+        if (!Damage(target, hit, knife.Thrower, out var dealt))
+        {
+            return false;
+        }
+
+        var struck = new StruckTargets();
+        struck.Add(target, dealt);
+        SetOffWeaponEffect(struck, knife.Weapon, knife.Thrower);
+        return true;
+    }
+
+    /// <summary>Does a ball at <paramref name="centre"/> touch the upright cylinder <paramref name="body"/>?</summary>
+    private static bool Touches(Vector3 centre, float radius, CylinderBody body)
+    {
+        var flat = new Vector2(centre.X - body.Position.X, centre.Z - body.Position.Z).Length();
+        return flat <= body.Radius + radius
+            && centre.Y + radius >= body.Position.Y
+            && centre.Y - radius <= body.Position.Y + body.Height;
+    }
+
+    /// <summary>
+    /// A shot hits the first thing on its ray within the weapon's range: a target (damage) or a wall, floor or
+    /// ceiling (an impact). A piercing weapon (the rifle, the stake crossbow) goes on through as many more targets as
+    /// its <see cref="RangedBalance.Pierce"/> says, each of them once and with the full damage - walls and columns always
+    /// stop it. Instant - no flying bullet ("hitscan") - unless the weapon throws: then its knives start to fly instead.
+    /// </summary>
+    private void FireShot(ShotFired shot, Player attacker)
+    {
+        var values = Balance.Ranged(shot.Weapon);
+        if (Balance.Thrown(shot.Weapon) is { } flight)
+        {
+            Throw(shot, attacker, values, flight);
+            return;
+        }
+
+        var forward = Vector3.Normalize(shot.Direction);
+
+        // Every target the shot struck with the damage of each pellet that hit it (issue #887: the effect rolls per pellet).
+        var struck = new StruckTargets();
+        for (var pellet = 0; pellet < values.Pellets; pellet++)
+        {
+            FirePellet(shot.Origin, Spread(forward, values.Spread), values, shot.Weapon, attacker, struck);
+        }
+
+        SetOffWeaponEffect(struck, shot.Weapon, attacker);
+    }
+
+    /// <summary>
+    /// A direction in the cone <paramref name="degrees"/> wide around <paramref name="forward"/>, evenly spread over
+    /// the cone's cross-section. The roll comes from the seed (coop rule: the same seed gives the same spread).
+    /// </summary>
+    private Vector3 Spread(Vector3 forward, float degrees)
+    {
+        if (degrees <= 0f)
+        {
+            return forward;
+        }
+
+        var halfAngle = degrees / 2f * MathF.PI / 180f;
+        var tilt = halfAngle * MathF.Sqrt((float)_shotRandom.NextDouble());
+        var around = 2f * MathF.PI * (float)_shotRandom.NextDouble();
+
+        // Two directions across the shot: sideways and (roughly) up.
+        var helper = MathF.Abs(forward.Y) < 0.99f ? Vector3.UnitY : Vector3.UnitX;
+        var side = Vector3.Normalize(Vector3.Cross(helper, forward));
+        var up = Vector3.Cross(forward, side);
+        var across = side * MathF.Cos(around) + up * MathF.Sin(around);
+        return Vector3.Normalize(forward * MathF.Cos(tilt) + across * MathF.Sin(tilt));
+    }
+
+    /// <summary>How far along the ray it meets the nearest of the target's shot bodies, or null if it misses them all.</summary>
+    private static float? NearestShotBody(Vector3 origin, Vector3 direction, ITarget target) =>
+        target.ShotBodies
+            .Select(body => Raycast.AgainstCylinder(origin, direction, body))
+            .Min(); // Min of float? skips the nulls, and is null if all are null.
+
+    /// <summary>
+    /// One bullet (or pellet) along <paramref name="direction"/>: hits up to 1 + pierce targets before the first wall.
+    /// Every target it really struck goes into <paramref name="struck"/>, with the damage it dealt.
+    /// </summary>
+    private void FirePellet(Vector3 origin, Vector3 direction, RangedBalance values, WeaponKind kind, Player attacker, StruckTargets struck)
+    {
+        var weapon = Weapons.ForDamage(kind);
+        var wall = Raycast.AgainstLevel(Level, origin, direction, values.Range);
+        var reach = wall?.Distance ?? values.Range;
+
+        // Every target on the ray before the wall, nearest first; the shot takes the first one and pierces on. Only a hit
+        // that counts uses up a place (issue #793: a target that ignores the hit - the showroom's exhibits - does not
+        // stop a stake that would pierce on).
+        var places = 1 + values.Pierce;
+        var counted = 0;
+        foreach (var (target, distance) in Targets.Where(candidate => candidate.IsHittable)
+            .Select(candidate => (Target: candidate, Distance: NearestShotBody(origin, direction, candidate)))
+            .Where(hit => hit.Distance is { } distance && distance <= reach)
+            .OrderBy(hit => hit.Distance)
+            .ToList())
+        {
+            var zone = target.ZoneAt(origin + direction * distance!.Value);
+            if (Damage(target, new Hit(weapon, zone, values.Damage), attacker, out var dealt))
+            {
+                struck.Add(target, dealt);
+                if (++counted == places)
+                {
+                    break;
+                }
+            }
+        }
+
+        // Not stopped by enough targets: the bullet ends in the wall.
+        if (counted < places && wall is { } impact)
+        {
+            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind));
+        }
+    }
+}
