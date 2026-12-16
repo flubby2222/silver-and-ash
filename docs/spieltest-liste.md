@@ -35,6 +35,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 6 | Luft-Dash nach hinten (S + Shift in der Luft) folgt dem Blick. | #994 | Spiel, springen, nach oben oder unten sehen | Passt die Richtung? | offen | |
 | 7 | Tempo-Versuch: Schalter `--speed 1.25` lässt das Spiel schneller laufen. | #1032 | `dotnet run --project src/SilverAndAsh.Game -- --speed 1.25` | Fühlt sich das Spiel so besser an? Welcher Wert? | offen | |
 | 8 | Gegner tauchen nicht mehr direkt vor einem Spieler auf, der in den Raum läuft. | #987 | Spiel, in Kampfräume hineinlaufen | Taucht noch ein Gegner zu nah auf? Stört das Umsetzen im Bild? | offen | |
+| 9a | Bossmusik: Spannung ab 60 % von Gorms Gesundheit; sein Phasenwechsel (Brüllen, Phase 2) wartet auf den nächsten Schlag der Musik, 0,23 bis 0,72 s nach dem Treffer auf die Hälfte (vorläufig). Hörbar erst mit dem Mischer (#1205). | #1207 | Spiel, Bosskampf | Passt die Schwelle für die Spannung? Fällt die Wartezeit bis zum Brüllen auf oder stört sie? | offen | |
 | 9 | Gruftwächter als neuer Gegner in den Räumen kurz vor Gorm: langsam, von vorn fast unverwundbar, breiter Schlag. | #940 | Spiel, letzte Räume vor dem Boss | Ist er lesbar und fair? Passt die Schwierigkeit? | offen | |
 
 ### Beute und Räume

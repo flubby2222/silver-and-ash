@@ -23,6 +23,7 @@ public static class DebugOnlyOptions
         new("--window", (options, _) => options.Window is not null),
         new("--speed", (options, _) => options.Speed is not null),
         new("--give", (options, _) => options.Give is { Count: > 0 }),
+        new("--input-script", (options, _) => options.InputScriptPath is not null),
     ];
 
     /// <summary>Every option that only the debug version honours, in the order <see cref="RejectAll"/> checks them.</summary>

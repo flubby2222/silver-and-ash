@@ -127,7 +127,7 @@ internal sealed class MenuController
         }
 
         // Esc leaves the settings or the question before quitting; on the title itself it does nothing.
-        if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+        if (Controls.IsKeyPressed(KeyboardKey.Escape))
         {
             Page = MenuPage.Main;
         }

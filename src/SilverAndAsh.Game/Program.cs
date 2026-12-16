@@ -115,6 +115,16 @@ using (log)
             log?.Info($"Game speed x{speed.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
         }
 
+        // Test option: --input-script <file> plays keys and mouse from a script instead of the real devices, so a test drive
+        // needs neither the foreground nor the person's keyboard (issue #1194, docs/eingabe-skript.md). Read before the window
+        // opens: a missing file or a wrong line stops here with a line and exit code 1. Only in the debug version.
+        if (options.InputScriptPath is { } scriptPath)
+        {
+            var inputScript = InputScript.Load(scriptPath);
+            Controls.UseScript(new InputScriptPlayer(inputScript));
+            log?.Info($"Input script '{scriptPath}': {inputScript.Steps.Count} steps, the last in frame {inputScript.LastFrame}.");
+        }
+
         // Test option: --look 3 draws the world in one of the picture variants of issue #234 (decision record 0010).
         look = options.Look;
         if (look is not null)

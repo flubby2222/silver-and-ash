@@ -418,6 +418,13 @@
     "maxPan": 0.8                       // how far a sound right beside the ears goes to that side (1 = only that ear)
   },
 
+  // The music clock (issue #1204): every change of the music lies at least leadTicks ahead (60 ticks a second).
+  "music": {
+    "leadTicks": 14,                    // the lead V: a change begins at the first bar boundary at least this far ahead
+    "combatAfterTicks": 360,            // ticks without a sign of a fight until it is over (provisional: 6 s)
+    "tensionHealth": 0.6                // at this share of Gorm's health the boss music goes into its tension loop (issue #1207)
+  },
+
   "bloodVial": {
     "heal": 30                          // health it gives back (never above the maximum)
   },

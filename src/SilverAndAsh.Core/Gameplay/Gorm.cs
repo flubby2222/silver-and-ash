@@ -325,20 +325,53 @@ public sealed class Gorm : IEnemy
             return taken;
         }
 
-        // Half his health gone: he breaks off whatever he is doing and roars - once.
-        if (!IsInPhase2 && Health <= MaxHealth * _gorm.Phase2Health)
+        // Half his health gone: he roars into phase 2 - at once, or on the beat the world gives him (issue #1207).
+        if (!IsInPhase2 && !IsPhase2Due && Health <= MaxHealth * _gorm.Phase2Health)
         {
-            IsInPhase2 = true;
-            Shockwave = null;
-            Hook = null;
-            HookAim = null;
-            LyingHook = null;
-            Attack = null;
-            Begin(GormState.Roaring, _gorm.RoarTime);
-            events.Add(new GormRoared(Id) { Place = Position });
+            if (WaitsForTheBeat)
+            {
+                IsPhase2Due = true;
+            }
+            else
+            {
+                BeginPhase2(events);
+            }
         }
 
         return taken;
+    }
+
+    /// <summary>
+    /// True if he does not roar into phase 2 the moment he falls to half his health, but waits until
+    /// <see cref="BeginPhase2"/> is called (issue #1207): the game world lets his phase change fall on a beat of the boss
+    /// music. Until then he stays in phase 1, attacks and takes damage as before. Alone, outside a world, he roars at once.
+    /// </summary>
+    public bool WaitsForTheBeat { get; init; }
+
+    /// <summary>True while he has fallen to half his health but waits for the beat of his phase change.</summary>
+    public bool IsPhase2Due { get; private set; }
+
+    /// <summary>
+    /// He breaks off whatever he is doing and roars into phase 2 - once. Nothing happens if he is dead or already in
+    /// phase 2.
+    /// </summary>
+    public void BeginPhase2(ICollection<GameEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        if (IsDead || IsInPhase2)
+        {
+            return;
+        }
+
+        IsInPhase2 = true;
+        IsPhase2Due = false;
+        Shockwave = null;
+        Hook = null;
+        HookAim = null;
+        LyingHook = null;
+        Attack = null;
+        Begin(GormState.Roaring, _gorm.RoarTime);
+        events.Add(new GormRoared(Id) { Place = Position });
     }
 
     /// <summary>
