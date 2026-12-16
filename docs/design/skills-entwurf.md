@@ -22,7 +22,7 @@
 
 ## 1. Ablauf eines Laufs
 
-**Erfahrung heute** (`assets/balance.json`, `experience`; Rechnung in `Player.ExperienceToNextLevel`, `src/SilverAndAsh.Core/Gameplay/Player.cs`): Stufe 0 → 1 kostet 100, jede weitere Stufe 1,25-mal so viel (gerundet). Ein Ghul gibt 30, eine Fledermaus 20; **Gorm gibt keine Erfahrung** (`GameWorld.Damage`, `src/SilverAndAsh.Core/Gameplay/GameWorld.cs`, nur Ghul und Fledermaus). Erfahrung bekommt nur, wer den tödlichen Treffer setzt. Tod setzt die Stufe auf 0 zurück.
+**Erfahrung heute** (`assets/balance.json`, `experience`; Rechnung in `Player.ExperienceToNextLevel`, `src/SilverAndAsh.Core/Gameplay/Player.cs`): Stufe 0 → 1 kostet 100, jede weitere Stufe 1,25-mal so viel (gerundet). Ein Ghul gibt 30, eine Fledermaus 20; **Gorm gibt keine Erfahrung** (`GameWorld.Damage`, `src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs`, nur Ghul und Fledermaus). Erfahrung bekommt nur, wer den tödlichen Treffer setzt. Tod setzt die Stufe auf 0 zurück.
 
 | Stufe | 1 | 2 | **3** | 4 | 5 | **6** | 7 | 8 | **9** | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
