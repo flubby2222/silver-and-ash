@@ -149,13 +149,4 @@ public sealed partial class GameWorld
             DropEquipment(LootPool.Draw(chest.Tier.LootTier(), item: kind, exact: kind is not null), chest.Plan.Silver, chest.Position + (side * Out) + lid);
         }
     }
-
-    // A cleared combat room lets its chest rise from the floor.
-    private void RaiseChestsIn(RoomState room)
-    {
-        foreach (var chest in _chests.Where(chest => chest.Plan.Room == room.Index && chest.StartRising()))
-        {
-            _events.Add(new ChestRose(chest.Id));
-        }
-    }
 }
