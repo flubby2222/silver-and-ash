@@ -65,6 +65,18 @@ try {
     Check 'path is replaced' ($n[1] -match '<path>' -and $n[1] -notmatch 'Game')
     Check 'seed is replaced' ($n[1] -match 'seed <n>')
 
+    # Real lines from a drive on a German machine (review of PR #1200): decimal comma, date in the middle of the line.
+    $echt = @(ConvertTo-NormalisiertesLog @(
+        '2026-12-16 09:47:55.101 +01:00 [INFO ] Model assets\models\a.glb matches the checksum list (10,0 ms)',
+        '2026-12-16 09:47:55.102 +01:00 [INFO ] Model assets\models\a.glb matches the checksum list (3,7 ms)',
+        '2026-12-16 09:47:56.000 +01:00 [INFO ] Run ended: 2026-12-16 09:47:54 | aborted | 12 s'))
+    Check 'decimal comma durations give the same line' ($echt[0] -eq $echt[1] -and $echt[0] -notmatch '\d')
+    $ende = @(ConvertTo-NormalisiertesLog @(
+        '2026-12-16 09:47:56.000 +01:00 [INFO ] Run ended: 2026-12-16 09:47:54 | aborted | seed 5 | 0:03 | gorm alive 0:00 | ticks 190 | room a.txt',
+        '2026-12-16 09:47:56.000 +01:00 [INFO ] Run ended: 2026-12-16 09:47:54 | aborted | seed 5 | 0:02 | gorm alive 0:00 | ticks 193 | room a.txt'))
+    Check 'run time and ticks of a run ending are normalised' ($ende[0] -eq $ende[1])
+    Check 'date inside a line is replaced' ($echt[2] -eq '<time> [INFO ] Run ended: <time> | aborted | <duration>')
+
     # --- Backup and restore, byte for byte, also for a file that did not exist.
     [IO.File]::WriteAllBytes((Join-Path $daten 'settings.json'), [byte[]](9, 8, 7, 0, 255, 13, 10))
     [IO.File]::WriteAllBytes((Join-Path $daten 'runs.log'), [byte[]](65, 13, 10, 66))

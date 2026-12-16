@@ -1,4 +1,4 @@
-# Fahrt 3: im Spiel F5 druecken (Schnellspeichern/-laden wie auf der Tastatur), dann beenden.
+# Fahrt 3: im Spiel F5 druecken (laedt das Balancing neu, wie auf der Tastatur), dann beenden.
 +120 key Enter
 +300 key W hold=30
 +60 key F5

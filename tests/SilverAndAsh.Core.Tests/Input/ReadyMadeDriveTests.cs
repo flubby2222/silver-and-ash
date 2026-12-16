@@ -118,7 +118,7 @@ public class ReadyMadeDriveTests
     [Theory]
     [InlineData("titel-spiel-pause-ende.txt", 1, 0)]
     [InlineData("einstellungen-speichern.txt", 0, 1)]
-    [InlineData("schnellspeichern-f5.txt", 1, 0)]
+    [InlineData("balancing-neu-laden-f5.txt", 1, 0)]
     [InlineData("zurueck-zum-titel-neuer-lauf.txt", 2, 0)]
     public void A_ready_made_drive_quits_through_the_menus(string file, int runs, int sliderChanges)
     {
@@ -145,7 +145,7 @@ public class ReadyMadeDriveTests
         var files = Directory.GetFiles(RepositoryFiles.Find("tools/fahrten"), "*.txt").Select(file => Path.GetFileName(file)!).Order().ToArray();
 
         Assert.Equal(
-            ["einstellungen-speichern.txt", "schnellspeichern-f5.txt", "titel-spiel-pause-ende.txt", "zurueck-zum-titel-neuer-lauf.txt"],
+            ["balancing-neu-laden-f5.txt", "einstellungen-speichern.txt", "titel-spiel-pause-ende.txt", "zurueck-zum-titel-neuer-lauf.txt"],
             files);
     }
 

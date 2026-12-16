@@ -62,12 +62,16 @@ function Get-FahrtPruefsummen([string]$Daten) {
 function ConvertTo-NormalisiertesLog([string[]]$Zeilen) {
     foreach ($zeile in $Zeilen) {
         $z = $zeile
-        $z = $z -replace '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} [+-]\d{2}:\d{2} ', '<time> '
+        # Date and time anywhere in the line (log prefix, "Run ended: 2026-12-16 09:47:54 | ...").
+        $z = $z -replace '\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}([.,]\d+)?( ?[+-]\d{2}:\d{2})?', '<time>'
         $z = $z -replace '[A-Za-z]:\\[^\s''"<>|,;)]*', '<path>'
         $z = $z -replace '(?i)seed(\s*[=:]?\s*)-?\d+', 'seed$1<n>'
         $z = $z -replace '\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?(\+[0-9a-f]{7,40})?', '<version>'
         $z = $z -replace '(?i)\b(pid|process id)(\s*[=:]?\s*)\d+', '$1$2<n>'
-        $z = $z -replace '\d+(\.\d+)? ?(ms|s)\b', '<duration>'
+        $z = $z -replace '\d+([.,]\d+)? ?(ms|s)\b', '<duration>'
+        # Run times ("0:03") and tick counts follow the real frame time, so they vary a little from run to run.
+        $z = $z -replace '\b\d+:\d{2}\b', '<duration>'
+        $z = $z -replace '(?i)\bticks \d+', 'ticks <n>'
         $z
     }
 }

@@ -23,15 +23,15 @@ Ein Skript mit Fehler (falsche Zeile, falscher Tastenname, fehlende Datei) stopp
 
 ## Fertige Fahrten
 
-Unter `tools/fahrten/`: `titel-spiel-pause-ende.txt`, `einstellungen-speichern.txt`, `schnellspeichern-f5.txt`, `zurueck-zum-titel-neuer-lauf.txt`. Jede endet mit `close` als Netz, falls ein Menü nicht greift. Sie sind nach den Menüs im Quelltext geschrieben; ob die Wartezeiten auf einem langsamen Rechner reichen, zeigt erst ein Lauf im Fenster.
+Unter `tools/fahrten/`: `titel-spiel-pause-ende.txt`, `einstellungen-speichern.txt`, `balancing-neu-laden-f5.txt`, `zurueck-zum-titel-neuer-lauf.txt`. Jede endet mit `close` als Netz, falls ein Menü nicht greift. Jede eigene Fahrt braucht ein `close` am Ende: ohne es (auch bei einem leeren Skript) bleibt das Fenster offen, bis das Zeitlimit des Werkzeugs es beendet oder jemand es schließt. Sie sind nach den Menüs im Quelltext geschrieben; ob die Wartezeiten auf einem langsamen Rechner reichen, zeigt erst ein Lauf im Fenster.
 
 ## tools/spiel-fahren.ps1
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -Exe <Debug-exe> -Skript tools/fahrten/titel-spiel-pause-ende.txt
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -ExeAlt <alte exe> -Exe <neue exe> -Skript tools/fahrten/schnellspeichern-f5.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -ExeAlt <alte exe> -Exe <neue exe> -Skript tools/fahrten/balancing-neu-laden-f5.txt
 ```
 
-Sichert `settings.json` und `runs.log` aus `%LOCALAPPDATA%\SilverAndAsh` (oder `-Datenordner`), startet die exe, wartet höchstens `-Zeitlimit` Sekunden (Standard 120; danach wird nur der selbst gestartete Prozess beendet), stellt beide Dateien Byte für Byte wieder her, auch bei Absturz und Zeitlimit, und gibt Exit-Code und normalisiertes Log aus (Ausgabe unter `tmp-fahrten\` im Repository, von Git ignoriert, nicht im Temp-Ordner auf C:). Mit `-ExeAlt` läuft dieselbe Fahrt mit beiden exe und die normalisierten Logs werden verglichen. Ausgangscodes: 0 gut, 1 falsche Parameter, 2 Zeitlimit, 3 Spiel mit Fehlercode, 4 Logs verschieden. Prüfung ohne Fenster gegen ein Ersatzprogramm: `tools/spiel-fahren.tests.ps1`.
+Sichert `settings.json` und `runs.log` aus `%LOCALAPPDATA%\SilverAndAsh` (oder `-Datenordner`), startet die exe, wartet höchstens `-Zeitlimit` Sekunden (Standard 120; danach wird nur der selbst gestartete Prozess beendet), stellt beide Dateien Byte für Byte wieder her, auch bei Absturz und Zeitlimit, und gibt Exit-Code und normalisiertes Log aus (Ausgabe unter `tmp-fahrten\` im Repository, von Git ignoriert, nicht im Temp-Ordner auf C:). Mit `-ExeAlt` läuft dieselbe Fahrt mit beiden exe und die normalisierten Logs werden verglichen; damit beide denselben Level würfeln, hängt das Werkzeug dann `--seed 7` an, wenn `-Weitere` keinen Seed nennt. Die Normalisierung ersetzt Zeit und Datum an jeder Stelle der Zeile sowie Dauern mit Punkt oder Komma (`10,0 ms` auf einem deutschen Rechner). Ausgangscodes: 0 gut, 1 falsche Parameter, 2 Zeitlimit, 3 Spiel mit Fehlercode, 4 Logs verschieden. Prüfung ohne Fenster gegen ein Ersatzprogramm: `tools/spiel-fahren.tests.ps1`.
 
 Hinweise: `-Datenordner` gilt nur für Ersatzprogramme; das echte Spiel schreibt immer nach `%LOCALAPPDATA%\SilverAndAsh`. Gesichert werden nur `settings.json` und `runs.log`, nicht `logs\`: Jede Fahrt legt dort ein neues `game-*.log` an, bei der Rotation fällt das älteste echte Log weg. Eine Taste, die aus einer früheren Zeile noch gehalten wird und in einem späteren Bild erneut steht, zählt dort wieder als gerade gedrückt; eine echte Tastatur kann das nicht.

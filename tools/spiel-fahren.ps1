@@ -32,7 +32,7 @@
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -Exe D:\Pfad\SilverAndAsh.Game.exe -Skript tools/fahrten/titel-spiel-pause-ende.txt
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -ExeAlt alt\SilverAndAsh.Game.exe -Exe neu\SilverAndAsh.Game.exe -Skript tools/fahrten/schnellspeichern-f5.txt
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -ExeAlt alt\SilverAndAsh.Game.exe -Exe neu\SilverAndAsh.Game.exe -Skript tools/fahrten/balancing-neu-laden-f5.txt
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
@@ -66,7 +66,10 @@ Save-FahrtDaten $Datenordner $sicherung
 
 function Start-EineFahrt([string]$Programm, [string]$Name) {
     $vor = @($VorArgumente -split '\|' | Where-Object { $_ })
-    $argumente = $vor + @('--input-script', $Skript) + @($Weitere)
+    $weitere = @($Weitere)
+    # A comparison needs the same level: without --seed the game rolls a new one every run.
+    if ($ExeAlt -and ($weitere -notcontains '--seed')) { $weitere += @('--seed', '7') }
+    $argumente = $vor + @('--input-script', $Skript) + $weitere
     $lauf = $null
     try {
         $lauf = Invoke-Fahrt $Programm $argumente $Zeitlimit (Split-Path -Parent $Programm) ([bool]$Versteckt)
