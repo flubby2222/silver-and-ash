@@ -115,6 +115,16 @@ using (log)
             log?.Info($"Game speed x{speed.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
         }
 
+        // Test option: --input-script <file> plays keys and mouse from a script instead of the real devices, so a test drive
+        // needs neither the foreground nor the person's keyboard (issue #1194, docs/eingabe-skript.md). Read before the window
+        // opens: a missing file or a wrong line stops here with a line and exit code 1. Only in the debug version.
+        if (options.InputScriptPath is { } scriptPath)
+        {
+            var inputScript = InputScript.Load(scriptPath);
+            Controls.UseScript(new InputScriptPlayer(inputScript));
+            log?.Info($"Input script '{scriptPath}': {inputScript.Steps.Count} steps, the last in frame {inputScript.LastFrame}.");
+        }
+
         // Test option: --look 3 draws the world in one of the picture variants of issue #234 (decision record 0010).
         look = options.Look;
         if (look is not null)
@@ -208,50 +218,8 @@ using (log)
             log?.Info($"Smoke test: {PhotoScenes.All.Count} photo scenes in a hidden window.");
         }
 #else
-        if (smoke)
-        {
-            throw new ArgumentException($"'{SmokeCheck.Option}' works only in the debug version (dotnet run).");
-        }
-
-        if (options.Showroom)
-        {
-            throw new ArgumentException("'--showroom' works only in the debug version (dotnet run).");
-        }
-
-        if (options.Course)
-        {
-            throw new ArgumentException("'--course' works only in the debug version (dotnet run).");
-        }
-
-        if (options.Bench is not null)
-        {
-            throw new ArgumentException("'--bench' works only in the debug version (dotnet run).");
-        }
-
-        if (options.Photo is not null)
-        {
-            throw new ArgumentException("'--photo' works only in the debug version (dotnet run).");
-        }
-
-        if (options.Clip is not null)
-        {
-            throw new ArgumentException("'--clip' works only in the debug version (dotnet run).");
-        }
-
-        if (options.Look is not null)
-        {
-            throw new ArgumentException("'--look' works only in the debug version (dotnet run).");
-        }
-
-        if (options.Window is not null)
-        {
-            throw new ArgumentException("'--window' works only in the debug version (dotnet run).");
-        }
-
-        if (options.Speed is not null)
-        {
-            throw new ArgumentException("'--speed' works only in the debug version (dotnet run).");
-        }
+        // The options that only the debug version honours stop here with a line, --give among them (issue #1177).
+        DebugOnlyOptions.RejectAll(options, smoke);
 #endif
     }
     catch (Exception exception) when (exception is ArgumentException or LevelFormatException or IOException or UnauthorizedAccessException or InvalidOperationException)

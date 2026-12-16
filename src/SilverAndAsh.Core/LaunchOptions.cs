@@ -53,12 +53,17 @@ namespace SilverAndAsh.Core;
 /// <see cref="FastestSpeed"/> (issue #1032) - a try for the playtest. Only the game window changes how many ticks it runs per
 /// real second (see <see cref="TickAccumulator"/>); a tick stays as long as it is. Only in the debug version. Null: normal speed.
 /// </param>
+/// <param name="InputScriptPath">
+/// <c>--input-script &lt;file&gt;</c>: play the inputs of this script instead of the real keyboard and mouse (issue #1194, see
+/// <see cref="Input.InputScript"/>) - for test drives that must not bother the person at the computer. Only in the debug version.
+/// Null: the real keyboard and mouse.
+/// </param>
 public sealed partial record LaunchOptions(
     string LevelName, int? Seed = null, IReadOnlyList<Gameplay.Equipment>? Give = null, string? Photo = null, string? PhotoFolder = null,
     int? Look = null, string? Bench = null, string? Clip = null, bool Showroom = false, WindowSize? Window = null,
     RoomOptions? Room = null, bool Course = false,
     IReadOnlyDictionary<Gameplay.WeaponKind, Gameplay.StatusKind>? GiveEffects = null,
-    float? Speed = null)
+    float? Speed = null, string? InputScriptPath = null)
 {
     /// <summary>Slowest game speed <c>--speed</c> accepts.</summary>
     public const float SlowestSpeed = 0.5f;
@@ -125,7 +130,8 @@ public sealed partial record LaunchOptions(
         }
 
         var options = new LaunchOptions(state.LevelName, state.Seed, state.Give, state.Photo, state.PhotoFolder, state.Look, state.Bench,
-            state.Clip, state.Showroom, state.Window, room, course, state.GiveEffects.Count > 0 ? state.GiveEffects : null, state.Speed);
+            state.Clip, state.Showroom, state.Window, room, course, state.GiveEffects.Count > 0 ? state.GiveEffects : null, state.Speed,
+            state.InputScriptPath);
         RoomOptions.Check(options);
         CourseOptions.Check(options);
         return options;
@@ -158,6 +164,8 @@ public sealed partial record LaunchOptions(
 
         public float? Speed { get; set; }
 
+        public string? InputScriptPath { get; set; }
+
         public bool LevelOrSeed { get; set; }
     }
 
@@ -187,6 +195,7 @@ public sealed partial record LaunchOptions(
         new("--course", "--course", 0, null),
         new("--window", "--window <width>x<height>", 1, ReadWindow),
         new("--speed", "--speed <0.5-2>", 1, ReadSpeed),
+        new("--input-script", "--input-script <file>", 1, ReadInputScript),
         new("--room", "--room <file>", 1, null),
         new("--no-enemies", "--no-enemies", 0, null),
         new("--smoke", "--smoke (alone)", 0, null),
@@ -208,6 +217,8 @@ public sealed partial record LaunchOptions(
             "'--bench' and '--photo' cannot be combined - measure and take pictures one after the other."),
         new(state => state.Showroom && (state.LevelOrSeed || state.Give.Count > 0 || state.Photo is not null || state.Bench is not null || state.Clip is not null),
             "'--showroom' has its own room and every weapon; only '--look' goes with it. Its pictures: '--photo showroom-a-corridor' and the like."),
+        new(state => state.InputScriptPath is not null && (state.Photo is not null || state.Bench is not null || state.Clip is not null),
+            "'--input-script' plays keys and mouse in the running game; '--photo', '--bench' and '--clip' take none."),
         new(state => state.Look is not null && state.Photo == ComparePhotos,
             $"'--photo {ComparePhotos}' takes every picture variant; leave out '--look'."),
     ];
@@ -342,6 +353,16 @@ public sealed partial record LaunchOptions(
         }
 
         state.Speed = factor;
+    }
+
+    private static void ReadInputScript(ParseState state, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("'--input-script' needs a script file, e.g. '--input-script drive.txt'.");
+        }
+
+        state.InputScriptPath = path;
     }
 
     private static WindowSize ParseWindowSize(string? text)

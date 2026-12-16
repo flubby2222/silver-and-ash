@@ -1,0 +1,37 @@
+# Eingabe-Skript: Spielfahrten ohne Tastatur und Maus
+
+Mit `--input-script <datei>` spielt das Spiel Tasten und Mausklicks aus einer Textdatei ab (Issue #1194). Die Eingaben gehen denselben Weg wie echte Tasten: Menüs, Pause, F5, Einstellungen und Beenden laufen durch den normalen Code. Solange ein Skript läuft, gilt das Fenster als fokussiert (die Pause bei Fokusverlust greift nicht), es fängt die Maus nicht ein und öffnet sich, ohne den Vordergrund zu nehmen, soweit Raylib das erlaubt. Der Mensch kann nebenbei am Rechner arbeiten.
+
+Der Schalter gibt es **nur in der Debug-Fassung** (`dotnet run`, wie `--give`); die Release-Fassung bricht mit der Meldung ab, er gehe nur dort. Für Spieler ändert sich nichts.
+
+## Format
+
+Eine Zeile je Zeitpunkt: `<Bild> <Wort> <Angaben>`. Leere Zeilen und alles ab `#` zählen nicht. Die Bilder sind gezeichnete Bilder ab 0 (bei 60 Bildern je Sekunde ist 60 gleich eine Sekunde); `120` ist absolut, `+30` zählt ab der Zeile davor. Die Zeilen müssen in der Zeit vorwärts gehen.
+
+| Wort | Wirkung |
+|---|---|
+| `key <Name> [hold=<Bilder>]` | Taste drücken, `hold` Bilder halten (Standard 1) |
+| `click <left\|right> <x> <y> [hold=<Bilder>]` | Maus dorthin setzen und klicken (Fensterpixel, Standardfenster 1280x720) |
+| `move <x> <y>` | Maus dorthin setzen, ohne zu klicken |
+| `look <dx> <dy>` | Mausbewegung für Blicksteuerung, nur in diesem Bild |
+| `wheel <n>` | Mausrad, nur in diesem Bild |
+| `close` | Fenster schließen, wie das Kreuz oben rechts |
+
+Tastennamen sind die der Raylib (`Enter`, `Escape`, `W`, `F5`, `Down` ...), Groß- und Kleinschreibung egal; die erlaubten stehen in der Fehlermeldung bei einem falschen Namen. Bewegungstasten brauchen mehrere Bilder (`key W hold=30`), ein einzelnes Bild bewegt kaum etwas. Zwischen zwei Tasten im Menü etwa 20 Bilder Pause lassen (`+20`), damit die Auswahl nachkommt.
+
+Ein Skript mit Fehler (falsche Zeile, falscher Tastenname, fehlende Datei) stoppt den Start vor dem Fenster mit Exit-Code 1 und einer Zeile wie `Input script 'a.txt', line 2: unknown key 'Enterr'. ...`. Die Ticks laufen weiter nach echter Bildzeit, die Fahrt ist deshalb nicht tick-genau; gleiche Fahrten geben gleiche Logs, wenn man Zeit, Pfad, Seed und Version ausblendet (`tools/spiel-fahren.ps1` tut das).
+
+## Fertige Fahrten
+
+Unter `tools/fahrten/`: `titel-spiel-pause-ende.txt`, `einstellungen-speichern.txt`, `balancing-neu-laden-f5.txt`, `zurueck-zum-titel-neuer-lauf.txt`. Jede endet mit `close` als Netz, falls ein Menü nicht greift. Jede eigene Fahrt braucht ein `close` am Ende: ohne es (auch bei einem leeren Skript) bleibt das Fenster offen, bis das Zeitlimit des Werkzeugs es beendet oder jemand es schließt. Sie sind nach den Menüs im Quelltext geschrieben; ob die Wartezeiten auf einem langsamen Rechner reichen, zeigt erst ein Lauf im Fenster.
+
+## tools/spiel-fahren.ps1
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -Exe <Debug-exe> -Skript tools/fahrten/titel-spiel-pause-ende.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -ExeAlt <alte exe> -Exe <neue exe> -Skript tools/fahrten/balancing-neu-laden-f5.txt
+```
+
+Sichert `settings.json` und `runs.log` aus `%LOCALAPPDATA%\SilverAndAsh` (oder `-Datenordner`), startet die exe, wartet höchstens `-Zeitlimit` Sekunden (Standard 120; danach wird nur der selbst gestartete Prozess beendet), stellt beide Dateien Byte für Byte wieder her, auch bei Absturz und Zeitlimit, und gibt Exit-Code und normalisiertes Log aus (Ausgabe unter `tmp-fahrten\` im Repository, von Git ignoriert, nicht im Temp-Ordner auf C:). Mit `-ExeAlt` läuft dieselbe Fahrt mit beiden exe und die normalisierten Logs werden verglichen; damit beide denselben Level würfeln, hängt das Werkzeug dann `--seed 7` an, außer `-Weitere` nennt `--seed` oder `--showroom` (der Showroom verträgt keinen Seed; mit `--level` bleibt `--seed 7` nötig, denn Gegner und Beute würfeln mit dem Seed). `--course` lässt sich nicht mit `--input-script` fahren (`CourseOptions.Check` erlaubt neben `--course` nur `--look`). Mit `-File` kommt `-Weitere --seed,7` als ein Element an; mehrere Schalter mit `|` trennen: `-Weitere '--seed|7'`. Die Normalisierung ersetzt Zeit und Datum an jeder Stelle der Zeile sowie Dauern mit Punkt oder Komma (`10,0 ms` auf einem deutschen Rechner). Ersetzt werden auch Laufzeiten (`m:ss`, etwa `0:03` und `gorm alive`) und `ticks <n>`, weil sie der echten Bildzeit folgen. Grenze: Der Vergleich sieht Ereignisse und Zähler, aber keine Änderung der Laufdauer oder der Tick-Zahl. Ausgangscodes: 0 gut, 1 falsche Parameter, 2 Zeitlimit, 3 Spiel mit Fehlercode, 4 Logs verschieden. Prüfung ohne Fenster gegen ein Ersatzprogramm: `tools/spiel-fahren.tests.ps1`.
+
+Hinweise: `-Datenordner` gilt nur für Ersatzprogramme; das echte Spiel schreibt immer nach `%LOCALAPPDATA%\SilverAndAsh`. Gesichert werden nur `settings.json` und `runs.log`, nicht `logs\`: Jede Fahrt legt dort ein neues `game-*.log` an, bei der Rotation fällt das älteste echte Log weg. Eine Taste, die aus einer früheren Zeile noch gehalten wird und in einem späteren Bild erneut steht, zählt dort wieder als gerade gedrückt; eine echte Tastatur kann das nicht.

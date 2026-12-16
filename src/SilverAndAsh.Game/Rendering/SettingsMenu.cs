@@ -1,6 +1,7 @@
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Input;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -45,8 +46,8 @@ internal static class SettingsMenu
         };
 
         // The mouse on a slider: a press puts the value at the pointer, holding the button drags it both ways.
-        changed = drag.Update(changed, picture.Sliders, canvas.ToCanvas(Raylib.GetMousePosition()),
-            Raylib.IsMouseButtonPressed(MouseButton.Left), Raylib.IsMouseButtonDown(MouseButton.Left));
+        changed = drag.Update(changed, picture.Sliders, canvas.ToCanvas(Controls.GetMousePosition()),
+            Controls.IsMouseButtonPressed(MouseButton.Left), Controls.IsMouseButtonDown(MouseButton.Left));
         menu.Hold(drag.Row);
         return chosen == Back ? Back : -1;
     }

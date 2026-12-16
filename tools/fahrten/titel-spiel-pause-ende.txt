@@ -1,0 +1,17 @@
+# Fahrt 1: Titel, Spiel, Pause, Beenden. Das Fenster wird nie vom Menschen bedient.
+# Die Rahmen zaehlen gezeichnete Bilder (bei 60 Bildern je Sekunde 60 = eine Sekunde).
+# Start der Fenster abwarten, dann "Start" im Titel waehlen
++120 key Enter
+# Level laden lassen und eine Weile nach vorn laufen
++300 key W hold=60
+# Pause-Menue oeffnen, "Quit" (vierter Eintrag) waehlen
++60 key Escape
++30 key Down
++20 key Down
++20 key Down
++20 key Enter
+# Abfrage: "Cancel" ist vorgewaehlt, also eine Zeile nach unten zu "Quit"
++30 key Down
++20 key Enter
+# Netz: schliesst das Fenster, falls das Menue nicht gegriffen hat
++300 close

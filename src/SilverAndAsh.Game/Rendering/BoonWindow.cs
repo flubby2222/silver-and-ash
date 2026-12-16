@@ -3,6 +3,7 @@ using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Input;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -45,13 +46,13 @@ internal static class BoonWindow
         ArgumentNullException.ThrowIfNull(offer);
         for (var i = 0; i < offer.Count && i < Keys.Length; i++)
         {
-            if (Raylib.IsKeyPressed(Keys[i]) || Raylib.IsKeyPressed(PadKeys[i]))
+            if (Controls.IsKeyPressed(Keys[i]) || Controls.IsKeyPressed(PadKeys[i]))
             {
                 return offer[i];
             }
         }
 
-        return openSeconds >= ClickDelaySeconds && Raylib.IsMouseButtonPressed(MouseButton.Left) ? Hovered(offer) : null;
+        return openSeconds >= ClickDelaySeconds && Controls.IsMouseButtonPressed(MouseButton.Left) ? Hovered(offer) : null;
     }
 
     /// <summary>Draws the window for <paramref name="player"/>'s waiting offer, with the values of <paramref name="boons"/>.</summary>
@@ -96,7 +97,7 @@ internal static class BoonWindow
     /// <summary>The boon whose box is under the mouse cursor, or null.</summary>
     private static Boon? Hovered(IReadOnlyList<Boon> offer)
     {
-        var mouse = Raylib.GetMousePosition();
+        var mouse = Controls.GetMousePosition();
         for (var i = 0; i < offer.Count; i++)
         {
             if (Raylib.CheckCollisionPointRec(mouse, BoxAt(i, offer.Count)))

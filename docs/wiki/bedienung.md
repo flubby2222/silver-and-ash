@@ -45,9 +45,10 @@ Aufruf: `dotnet run --project src/SilverAndAsh.Game -- <Optionen>`. Ein unbekann
 | `--room <datei>` | einen Raum aus einer Vorlage ([musterraum.md](../musterraum.md)) |
 | `--window <BxH>` | Fenstergröße, Breite und Höhe je 200 bis 7680 |
 | `--speed <0.5-2>` | Spielgeschwindigkeit |
+| `--input-script <datei>` | spielt Tasten und Mausklicks aus einer Textdatei, ohne Tastatur und Maus ([Eingabe-Skript](../eingabe-skript.md)) |
 | `--showroom`, `--look <1-4>` | Schauraum (`--look` nur damit) |
 | `--course` | Prüfstrecke ([pruefstrecke.md](../pruefstrecke.md)) |
 | `--photo`, `--clip`, `--bench`, `--out` | Bildschirmfotos, Clips, Messläufe ([foto-skript.md](../foto-skript.md)); `--out` nur mit `--photo` oder `--clip` |
 | `--smoke` | Rauchtest, nur allein |
 
-Einschränkungen: In der Release-Version brechen `--smoke`, `--showroom`, `--course`, `--bench`, `--photo`, `--clip`, `--look`, `--window` und `--speed` mit der Meldung ab, sie gingen nur in der Debug-Version (`dotnet run`). `--give` wird laut Code nur in der Debug-Version angewendet und in der Release-Version ohne Meldung ignoriert (nicht selbst ausprobiert). Die genauen Wertebereiche und Kombinationsverbote jeder Option sind nur für die oben genannten gelesen; der Rest: ungeprüft.
+Einschränkungen: In der Release-Version brechen `--smoke`, `--showroom`, `--course`, `--bench`, `--photo`, `--clip`, `--look`, `--window`, `--speed`, `--give` und `--input-script` mit der Meldung ab, sie gingen nur in der Debug-Version (`dotnet run`); die Release-Version startet dann nicht. Die genauen Wertebereiche und Kombinationsverbote jeder Option sind nur für die oben genannten gelesen; der Rest: ungeprüft.

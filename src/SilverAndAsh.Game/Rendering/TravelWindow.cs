@@ -55,7 +55,7 @@ internal sealed class TravelWindow
     public bool Toggle(IReadOnlyList<TravelChoice> choices)
     {
         ArgumentNullException.ThrowIfNull(choices);
-        var toggle = Raylib.IsKeyPressed(Key) || Pressed(GamepadButton.RightFaceUp);
+        var toggle = Controls.IsKeyPressed(Key) || Pressed(GamepadButton.RightFaceUp);
         if (IsOpen && (toggle || Pressed(GamepadButton.RightFaceRight)))
         {
             Close();
@@ -110,20 +110,20 @@ internal sealed class TravelWindow
 
         _openSeconds += frameSeconds;
         Selected = TravelCursor.Keep(choices, Selected);
-        if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.Right)
+        if (Controls.IsKeyPressed(KeyboardKey.Down) || Controls.IsKeyPressed(KeyboardKey.Right)
             || Pressed(GamepadButton.LeftFaceDown) || Pressed(GamepadButton.LeftFaceRight))
         {
             Selected = TravelCursor.Step(choices, Selected, +1);
         }
-        else if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.Left)
+        else if (Controls.IsKeyPressed(KeyboardKey.Up) || Controls.IsKeyPressed(KeyboardKey.Left)
             || Pressed(GamepadButton.LeftFaceUp) || Pressed(GamepadButton.LeftFaceLeft))
         {
             Selected = TravelCursor.Step(choices, Selected, -1);
         }
 
-        var travel = ((Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.KpEnter)) && !FullScreenToggle.AltHeld)
+        var travel = ((Controls.IsKeyPressed(KeyboardKey.Enter) || Controls.IsKeyPressed(KeyboardKey.KpEnter)) && !FullScreenToggle.AltHeld)
             || Pressed(GamepadButton.RightFaceDown);
-        if (_openSeconds >= ClickDelaySeconds && Raylib.IsMouseButtonPressed(MouseButton.Left))
+        if (_openSeconds >= ClickDelaySeconds && Controls.IsMouseButtonPressed(MouseButton.Left))
         {
             travel |= Click(world, choices);
         }
@@ -154,7 +154,7 @@ internal sealed class TravelWindow
         Raylib.DrawRectangleLinesEx(ToRectangle(page.Detail), 1f, RoomEdge);
         DrawRooms(world, page.Map);
 
-        var mouse = canvas.ToCanvas(Raylib.GetMousePosition());
+        var mouse = canvas.ToCanvas(Controls.GetMousePosition());
         var hovered = TravelLayout.SpotAt(page, mouse);
         foreach (var spot in page.Spots)
         {
@@ -198,7 +198,7 @@ internal sealed class TravelWindow
     {
         var canvas = MenuArt.Canvas;
         var page = Page(world, choices, canvas);
-        var mouse = canvas.ToCanvas(Raylib.GetMousePosition());
+        var mouse = canvas.ToCanvas(Controls.GetMousePosition());
         if (page.Button.Contains(mouse))
         {
             return true;

@@ -486,3 +486,6 @@ StrykerOutput/
 
 # Fremde Bilder als Stimmung fuer den Menschen, nie ins oeffentliche Repository (CLAUDE.md: Setting)
 references/
+
+# Ausgabe der Fahrten (tools/spiel-fahren.ps1) und ihrer Pruefung
+tmp-fahrten/
