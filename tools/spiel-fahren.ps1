@@ -2,15 +2,16 @@
 .SYNOPSIS
   Fuehrt eine Spielfahrt per Eingabe-Skript aus (--input-script, Issue #1194): ohne Tastatur und Maus des Menschen.
 .DESCRIPTION
-  Sichert settings.json und runs.log aus dem Datenordner, startet die exe mit dem Eingabe-Skript, wartet mit Zeitlimit,
-  stellt die beiden Dateien Byte fuer Byte wieder her (auch bei Absturz, Zeitlimit oder Strg+C) und gibt Exit-Code und
+  Sichert settings.json, runs.log und den Ordner logs\ aus dem Datenordner, startet die exe mit dem Eingabe-Skript, wartet mit Zeitlimit,
+  stellt sie Byte fuer Byte wieder her (auch bei Absturz, Zeitlimit oder Strg+C; was es vorher nicht gab, verschwindet wieder) und gibt Exit-Code und
   das normalisierte Log aus (Zeit, Pfade, Seed, Version, Dauern sind ersetzt). Mit -ExeAlt laeuft dieselbe Fahrt auch mit
   der alten exe, und die beiden normalisierten Logs werden verglichen (Vergleichsmodus alt gegen neu).
   Die exe muss eine Debug-Fassung sein (--input-script gibt es nur dort). Das Fenster oeffnet sich, ohne den Vordergrund
   zu nehmen, soweit Raylib das erlaubt; das Skript braucht nie den Fokus des Spiels. Format: docs/eingabe-skript.md.
   Beendet das Zeitlimit den Lauf, wird nur der selbst gestartete Prozess (nach Prozessnummer) beendet.
   Ausnahmecodes: 0 = Spiel mit Code 0 beendet (und im Vergleich gleiche Logs); 1 = falsche Parameter; 2 = Zeitlimit;
-  3 = Spiel mit Fehlercode beendet; 4 = Vergleich: die normalisierten Logs unterscheiden sich.
+  3 = Spiel mit Fehlercode beendet; 4 = Vergleich: die normalisierten Logs unterscheiden sich; 5 = der Datenordner ist nach dem
+  Zurueckspielen nicht Byte fuer Byte wie vorher (die Sicherung bleibt liegen, ihr Ort steht in der Ausgabe).
 .PARAMETER Exe
   Das Spiel (SilverAndAsh.Game.exe, Debug-Fassung); im Vergleich die neue.
 .PARAMETER Skript
@@ -59,6 +60,8 @@ foreach ($pfad in @($Exe, $ExeAlt)) {
 if (-not (Test-Path -LiteralPath $Skript -PathType Leaf)) { Write-Host "Input script not found: $Skript"; exit 1 }
 if ($Zeitlimit -lt 1) { Write-Host 'Zeitlimit must be at least 1 second.'; exit 1 }
 
+if (Test-FahrtUnter $Ausgabe $Datenordner) { Write-Host "Ausgabe must not lie inside the data folder: $Ausgabe"; exit 1 }
+
 $Skript = (Resolve-Path -LiteralPath $Skript).Path
 $sicherung = Join-Path $Ausgabe 'sicherung'
 New-Item -ItemType Directory -Path $Ausgabe -Force | Out-Null
@@ -70,15 +73,17 @@ function Start-EineFahrt([string]$Programm, [string]$Name) {
     $weitere = @(Get-FahrtWeitere $Weitere ([bool]$ExeAlt))
     $argumente = $vor + @('--input-script', $Skript) + $weitere
     $lauf = $null
+    $zeilen = @()
     try {
         $lauf = Invoke-Fahrt $Programm $argumente $Zeitlimit (Split-Path -Parent $Programm) ([bool]$Versteckt)
+        # The drive's own log is read before the restore: afterwards logs\ is as the human left it.
+        $logDatei = Find-FahrtLog $Datenordner $lauf.Start
+        if ($logDatei) { [IO.File]::Copy($logDatei.FullName, (Join-Path $Ausgabe ($Name + '.log')), $true) }  # raw, next to the normalised one
+        if ($logDatei) { $zeilen = @(ConvertTo-NormalisiertesLog (Get-Content -LiteralPath $logDatei.FullName -Encoding UTF8)) }
     } finally {
-        # Whatever happened to the process: the files come back as they were.
-        Restore-FahrtDaten $Datenordner $sicherung
+        # Whatever happened to the process: the files and logs\ come back as they were.
+        Restore-FahrtDaten $Datenordner $sicherung $vorher
     }
-    $logDatei = Find-FahrtLog $Datenordner $lauf.Start
-    $zeilen = @()
-    if ($logDatei) { $zeilen = @(ConvertTo-NormalisiertesLog (Get-Content -LiteralPath $logDatei.FullName -Encoding UTF8)) }
     $normal = Join-Path $Ausgabe ($Name + '.normalisiert.log')
     [IO.File]::WriteAllLines($normal, [string[]]$zeilen)
     Write-Host ("[{0}] exit code: {1}; time limit: {2}; {3} s; normalised log: {4} ({5} lines)" -f `
@@ -107,11 +112,22 @@ try {
             Write-Host 'Normalised logs are identical.'
         }
     }
+} catch {
+    # An error of the tool itself (or a failed restore after a drive): report it, the restore below still runs.
+    Write-Host "Error: $($_.Exception.Message)"
+    if ($ergebnis -eq 0) { $ergebnis = 1 }
 } finally {
-    Restore-FahrtDaten $Datenordner $sicherung
-    $nachher = Get-FahrtPruefsummen $Datenordner
-    $gleich = $true
-    foreach ($name in $vorher.Keys) { if ($vorher[$name] -ne $nachher[$name]) { $gleich = $false; Write-Host "WARNING: $name differs from before the drive." } }
-    Write-Host ("Data files restored byte for byte: {0}" -f $(if ($gleich) { 'yes' } else { 'NO' }))
+    $gleich = $false
+    try {
+        Restore-FahrtDaten $Datenordner $sicherung $vorher
+        $gleich = Test-FahrtGleich $vorher (Get-FahrtPruefsummen $Datenordner)
+    } catch {
+        Write-Host "Restore failed: $($_.Exception.Message)"
+    }
+    Write-Host ("Data files and logs restored byte for byte: {0}" -f $(if ($gleich) { 'yes' } else { 'NO' }))
+    if (-not $gleich) {
+        Write-Host "The backup stays here, copy the files back by hand: $sicherung"
+        $ergebnis = 5
+    }
 }
 exit $ergebnis
