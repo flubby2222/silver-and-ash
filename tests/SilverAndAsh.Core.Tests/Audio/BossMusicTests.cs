@@ -561,6 +561,81 @@ public class BossMusicTests
         Assert.Equal(p, world.Ticks);
     }
 
+    [Fact]
+    public void In_the_world_Gorm_roars_where_he_stands()
+    {
+        var (world, gorm) = BossPieceIsPlaying();
+        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Gorm.Phase2Health), []);
+        Assert.True(RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2), "He never roared.");
+
+        var roar = Assert.Single(world.Events.OfType<GormRoared>());
+        Assert.NotEqual(Vector3.Zero, gorm.Position);
+        Assert.Equal((Vector3?)gorm.Position, roar.Place);
+    }
+
+    [Fact]
+    public void In_the_world_Gorm_hit_on_in_phase_2_never_roars_again_and_is_never_due_again()
+    {
+        var (world, gorm) = BossPieceIsPlaying();
+        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Gorm.Phase2Health), []);
+        Assert.True(RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2), "He never roared.");
+        Assert.Single(world.Events.OfType<GormRoared>());
+
+        // A blow every tick for two seconds, each one through the world's own step.
+        for (var tick = 0; tick < 2 * Second; tick++)
+        {
+            var health = gorm.Health;
+            var hit = new List<GameEvent>();
+            gorm.TakeDamage(1, hit);
+            Assert.Equal(health - 1, gorm.Health);
+            Assert.DoesNotContain(hit, e => e is GormRoared);
+            Assert.False(gorm.IsPhase2Due);
+
+            world.Tick(PlayerInput.None);
+            Assert.DoesNotContain(world.Events, e => e is GormRoared or BossPhaseDue);
+            Assert.False(gorm.IsPhase2Due);
+            Assert.True(gorm.IsInPhase2);
+        }
+    }
+
+    [Fact]
+    public void In_the_world_half_his_health_before_the_boss_piece_begins_changes_his_phase_V_later()
+    {
+        // The boss piece still waits for a bar of the level music, more than V away: no piece can take the drop then,
+        // so P is simply V ticks after T.
+        var world = GormHallWorld(balance: Tough);
+        EnterGormHall(world);
+        var gorm = world.Gorm!;
+        var change = Assert.Single(world.Music.Score.Plan, entry => entry.Kind == MusicChangeKind.Track).Tick;
+        Assert.True(change > world.Ticks + 1 + V, "The boss piece begins too soon for this case.");
+
+        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Gorm.Phase2Health), []);
+        world.Tick(PlayerInput.None);
+        var t = world.Ticks;
+        Assert.Contains(world.Events, e => e is BossPhaseDue);
+        Assert.Null(world.Music.Score.Plan.FirstOrDefault(entry => entry.Section == BossSections.Drop));
+        Assert.Equal(t + V, world.Music.PhaseChangeTick);
+        Assert.False(gorm.IsInPhase2);
+
+        Assert.True(RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2), "He never roared.");
+        Assert.Equal(t + V, world.Ticks);
+        Assert.Single(world.Events.OfType<GormRoared>());
+    }
+
+    [Fact]
+    public void A_section_planned_on_the_tick_of_a_layer_fade_keeps_the_fade()
+    {
+        // Only another section on its tick is replaced; a fade of the combat layer there stays and sounds.
+        var layered = new LeadRule(new MusicConductor(Music, Boss, 0,
+            MusicPieces.Build(MusicPieces.BossR43 with { HasCombatLayer = true })));
+        var score = layered.Step(1, Boss, new CombatStarted(), new BossTensionReached(0));
+
+        var fadeIn = Assert.Single(score.Plan, entry => entry.Kind == MusicChangeKind.CombatLayerIn).Tick;
+        Assert.Equal(fadeIn, Assert.Single(score.Plan, entry => entry.Section == BossSections.Tension).Tick);
+        var begun = layered.Steps(2, fadeIn, Boss);
+        Assert.Equal((BossSections.Tension, 1f), (begun.Section, begun.CombatLayer));
+    }
+
     // ---- Gorm alone --------------------------------------------------------------------------------------------
 
     [Fact]
