@@ -22,20 +22,27 @@ internal sealed unsafe class MusicStream : IDisposable
     private bool _playing;
     private bool _paused;
 
-    private MusicStream(AudioStream stream) => _stream = stream;
+    private MusicStream(AudioStream stream, int sampleRate)
+    {
+        _stream = stream;
+        Engine = new MusicEngine(sampleRate);
+    }
 
     /// <summary>The engine whose blocks this stream plays.</summary>
-    public MusicEngine Engine { get; } = new(SampleRate);
+    public MusicEngine Engine { get; }
+
+    /// <summary>Told after each block handed to the stream: the number of the block (from 0) - for measuring, not for the game.</summary>
+    public Action<int>? BlockWritten { get; set; }
 
     /// <summary>How many blocks have been handed over since the start of the piece.</summary>
     public int BlocksWritten => _filled;
 
     /// <summary>Opens the stream (the audio device must be open), or returns null if Raylib cannot make one.</summary>
-    public static MusicStream? Open()
+    public static MusicStream? Open(int sampleRate = SampleRate)
     {
         Raylib.SetAudioStreamBufferSizeDefault(BlockFrames);
-        var stream = Raylib.LoadAudioStream(SampleRate, 32, 2);
-        return Raylib.IsAudioStreamValid(stream) ? new MusicStream(stream) : null;
+        var stream = Raylib.LoadAudioStream((uint)sampleRate, 32, 2);
+        return Raylib.IsAudioStreamValid(stream) ? new MusicStream(stream, sampleRate) : null;
     }
 
     /// <summary>Starts the piece with <paramref name="plan"/>; <paramref name="clock"/> is Core's clock if the engine shall follow it.</summary>
@@ -102,6 +109,7 @@ internal sealed unsafe class MusicStream : IDisposable
                 Raylib.UpdateAudioStream(_stream, samples, BlockFrames);
             }
 
+            BlockWritten?.Invoke(_filled);
             _filled++;
         }
     }
