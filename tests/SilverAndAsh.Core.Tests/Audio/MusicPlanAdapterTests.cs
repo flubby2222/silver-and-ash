@@ -19,9 +19,9 @@ public class MusicPlanAdapterTests
     [Fact]
     public void A_piece_without_sections_is_one_looping_segment_from_its_start_tick()
     {
-        var adapter = new MusicPlanAdapter(Music, Rate, _ => Source);
+        var adapter = new MusicPlanAdapter(Rate, _ => Source);
 
-        var plan = adapter.Begin(MusicTrack.Catacombs, 100);
+        var plan = adapter.Begin(new WorldMusic(Music, 100).Score, 100);
 
         var segment = Assert.Single(plan.Segments);
         Assert.Equal(100, segment.StartTick);
@@ -49,10 +49,12 @@ public class MusicPlanAdapterTests
     [Fact]
     public void A_fight_becomes_a_ramp_of_the_layer_over_one_bar_at_the_planned_tick()
     {
-        var adapter = new MusicPlanAdapter(Music, Rate, _ => new MusicSource(Source.Base, Source.Base));
-        adapter.Begin(MusicTrack.Catacombs, 0);
+        var adapter = new MusicPlanAdapter(Rate, _ => new MusicSource(Source.Base, Source.Base));
+        var world = new WorldMusic(Music, 0);
+        adapter.Begin(world.Score, 0);
+        world.Step(5, null, [new CombatStarted()]);
 
-        var plan = adapter.Step(5, false, [new CombatStarted()]);
+        var plan = adapter.Step(5, world.Score);
 
         var bar = MusicPieces.For(MusicTrack.Catacombs)!.TicksPerBar;
         Assert.NotNull(plan);
@@ -67,19 +69,22 @@ public class MusicPlanAdapterTests
     [Fact]
     public void A_step_that_changes_nothing_gives_no_new_plan()
     {
-        var adapter = new MusicPlanAdapter(Music, Rate, _ => Source);
-        adapter.Begin(MusicTrack.Catacombs, 0);
+        var adapter = new MusicPlanAdapter(Rate, _ => Source);
+        var world = new WorldMusic(Music, 0);
+        adapter.Begin(world.Score, 0);
 
-        Assert.Null(adapter.Step(1, false, []));
-        Assert.Null(adapter.Step(2, false, []));
+        world.Step(1, null, []);
+        Assert.Null(adapter.Step(1, world.Score));
+        world.Step(2, null, []);
+        Assert.Null(adapter.Step(2, world.Score));
     }
 
     [Fact]
     public void A_piece_without_a_file_is_silent()
     {
-        var adapter = new MusicPlanAdapter(Music, Rate, _ => null);
+        var adapter = new MusicPlanAdapter(Rate, _ => null);
 
-        Assert.Empty(adapter.Begin(MusicTrack.Catacombs, 0).Segments);
+        Assert.Empty(adapter.Begin(new WorldMusic(Music, 0).Score, 0).Segments);
     }
 
     [Fact]

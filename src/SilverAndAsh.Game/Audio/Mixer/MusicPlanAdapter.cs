@@ -1,7 +1,6 @@
 using System.Collections.Frozen;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
-using SilverAndAsh.Core.Gameplay;
 
 namespace SilverAndAsh.Game.Audio.Mixer;
 
@@ -9,70 +8,74 @@ namespace SilverAndAsh.Game.Audio.Mixer;
 internal sealed record MusicSource(PcmClip Base, PcmClip? Layer);
 
 /// <summary>
-/// The ONE place where the mixer gets its plan (issue #1205): it runs Core's <see cref="MusicConductor"/> beside the
-/// playing piece and translates the <see cref="MusicScore"/> into a <see cref="MixPlan"/> the mixer plays - sections
-/// as segments (followers through <c>Next</c> chained, loops repeating), the combat layer as volume ramps, a piece
-/// change as a cross-fade. It decides nothing itself.
+/// The ONE place where the mixer gets its plan (issue #1205): it reads the <see cref="MusicScore"/> of the world
+/// (<c>GameWorld.Music</c>, Core's <see cref="MusicConductor"/> with the events of the run, issue #1207) and translates
+/// it into a <see cref="MixPlan"/> the mixer plays - sections as segments (followers through <c>Next</c> chained,
+/// loops repeating), the combat layer as volume ramps, a piece change as a cross-fade. It decides nothing itself:
+/// where a change falls (a piece, the drop of Gorm's phase 2) Core says, and the mixer plays it on that frame.
 /// <para>
-/// To re-hang once #1207 is merged (the music clock and the conductor live in the world and the music changes come
-/// as events): replace <see cref="Begin"/> and <see cref="Step"/>, which build and step a conductor here, by a read of
-/// the world's <see cref="MusicScore"/>; <see cref="Translate"/> stays as it is.
+/// Without a world (the title screen) the caller makes a score of one piece with <see cref="Idle"/>.
 /// </para>
 /// </summary>
 internal sealed class MusicPlanAdapter
 {
-    private static readonly IReadOnlyList<GameEvent> NoEvents = [];
-
-    private readonly MusicBalance balance;
     private readonly int framesPerTick;
     private readonly Func<MusicTrack, MusicSource?> sources;
     private readonly FrozenDictionary<MusicTrack, MusicPiece> pieces;
-    private MusicConductor? conductor;
     private MusicTrack track;
+    private string? section;
     private long startTick;
+    private bool begun;
     private List<MusicEntry> known = [];
     private string? signature;
 
     /// <summary>An adapter for a stream of <paramref name="sampleRate"/>; <paramref name="sources"/> hands out the decoded files of a piece.</summary>
     public MusicPlanAdapter(
-        MusicBalance balance, int sampleRate, Func<MusicTrack, MusicSource?> sources, FrozenDictionary<MusicTrack, MusicPiece>? pieces = null)
+        int sampleRate, Func<MusicTrack, MusicSource?> sources, FrozenDictionary<MusicTrack, MusicPiece>? pieces = null)
     {
-        this.pieces = pieces ?? MusicPieces.Table;
-        this.balance = balance;
+        this.pieces = pieces ?? MusicPieces.InRun;
         framesPerTick = sampleRate / 60;
         this.sources = sources;
     }
 
-    /// <summary>The tick the piece being played began at (its plan is counted from here).</summary>
+    /// <summary>The tick the plan being played is counted from.</summary>
     public long StartTick => startTick;
 
-    /// <summary>The piece being played (None before <see cref="Begin"/>).</summary>
+    /// <summary>The piece the plan began with (None before <see cref="Begin"/>).</summary>
     public MusicTrack Track => track;
 
-    /// <summary>Starts <paramref name="newTrack"/> at tick <paramref name="start"/> and returns the plan for it.</summary>
-    public MixPlan Begin(MusicTrack newTrack, long start)
+    /// <summary>The score of <paramref name="piece"/> alone, with no plan: what the title screen plays.</summary>
+    public static MusicScore Idle(MusicTrack piece, long start) =>
+        new(piece, false, MusicClock.Of(MusicPieces.InRun.GetValueOrDefault(piece), start), null, 0f, null, []);
+
+    /// <summary>The piece playing at tick <paramref name="now"/>: the one the plan began with, or the latest change to a piece before it.</summary>
+    public MusicTrack TrackAt(long now) =>
+        known.LastOrDefault(entry => entry.Kind == MusicChangeKind.Track && entry.Tick <= now)?.Track ?? track;
+
+    /// <summary>Starts the plan of <paramref name="score"/> at tick <paramref name="start"/> and returns it.</summary>
+    public MixPlan Begin(MusicScore score, long start)
     {
-        track = newTrack;
+        track = score.Track;
+        section = score.Section;
         startTick = start;
+        begun = true;
         known = [];
         signature = null;
-        conductor = new MusicConductor(balance, newTrack, start, pieces);
-        return Step(start, false, NoEvents) ?? MixPlan.Empty;
+        return Step(start, score) ?? MixPlan.Empty;
     }
 
     /// <summary>
-    /// One step at tick <paramref name="now"/> with the music <paramref name="events"/> of the world. Returns the new
-    /// plan if it changed since the last step, else null.
+    /// One step at tick <paramref name="now"/> with the <paramref name="score"/> of the world after its latest tick.
+    /// Returns the new plan if it changed since the last step, else null.
     /// </summary>
-    public MixPlan? Step(long now, bool paused, IEnumerable<GameEvent> events)
+    public MixPlan? Step(long now, MusicScore score)
     {
-        if (conductor is null)
+        if (!begun)
         {
             return null;
         }
 
-        var score = conductor.Step(Math.Max(now, startTick), track, paused, events);
-        known = [.. known.Where(entry => entry.Tick <= now), .. score.Plan];
+        known = [.. known.Where(entry => entry.Tick <= now).Union(score.Plan)];
         var key = string.Join(';', known.Select(entry => $"{entry.Tick}:{entry.Kind}:{entry.Track}:{entry.Section}"));
         if (key == signature)
         {
@@ -80,7 +83,7 @@ internal sealed class MusicPlanAdapter
         }
 
         signature = key;
-        return Translate(track, startTick, known, sources, framesPerTick, pieces);
+        return Translate(track, startTick, known, sources, framesPerTick, pieces, section);
     }
 
     /// <summary>
@@ -89,10 +92,10 @@ internal sealed class MusicPlanAdapter
     /// </summary>
     public static MixPlan Translate(
         MusicTrack track0, long start, IReadOnlyList<MusicEntry> entries, Func<MusicTrack, MusicSource?> sources, int framesPerTick,
-        FrozenDictionary<MusicTrack, MusicPiece>? pieces = null)
+        FrozenDictionary<MusicTrack, MusicPiece>? pieces = null, string? section0 = null)
     {
-        pieces ??= MusicPieces.Table;
-        var starts = new List<MusicEntry> { new(start, MusicChangeKind.Track, track0) };
+        pieces ??= MusicPieces.InRun;
+        var starts = new List<MusicEntry> { new(start, MusicChangeKind.Track, track0, section0) };
         starts.AddRange(entries.Where(entry => entry.Kind is MusicChangeKind.Track or MusicChangeKind.Section).OrderBy(entry => entry.Tick));
         var layers = entries.Where(entry => entry.Kind is MusicChangeKind.CombatLayerIn or MusicChangeKind.CombatLayerOut).ToList();
 

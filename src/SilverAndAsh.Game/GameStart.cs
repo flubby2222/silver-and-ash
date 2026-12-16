@@ -197,7 +197,7 @@ internal sealed class GameStart : IDisposable
     /// </summary>
     public void OpenSound()
     {
-        sounds = SoundPlayer.Open(Path.Combine(AppContext.BaseDirectory, "assets", "audio"), log, Balance.Music);
+        sounds = SoundPlayer.Open(Path.Combine(AppContext.BaseDirectory, "assets", "audio"), log);
 
         // Which sound pack plays (issue #290): K switches between sound pack 1 and the old sounds. Presentation only,
         // never part of the world.

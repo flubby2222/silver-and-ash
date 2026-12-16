@@ -159,7 +159,7 @@ internal sealed class GameLoop
 
         // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
         // menu), none on the end screen - as it stood after the latest frame.
-        sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: events.Music.PartIn(session.GameWorld))), Raylib.GetFrameTime(), MusicClockReading());
+        sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: events.Music.PartIn(session.GameWorld))), Raylib.GetFrameTime(), MusicClockReading(), session.GameWorld.Music);
 
         // The loops of things in the world (issue #815: the water of the well), heard from where the player stands;
         // none without a world to listen to, held while the Esc menu is open. Core says which, how loud and from where.
