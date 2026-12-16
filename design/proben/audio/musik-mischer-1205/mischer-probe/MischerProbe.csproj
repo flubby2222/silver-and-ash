@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Mess-Versuch zu Issue #1205, nicht Teil der Solution. Spielt den echten Mischer (Quellen aus SilverAndAsh.Game) ueber den echten Stream. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Raylib-cs" Version="8.1.0" />
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\..\..\..\src\SilverAndAsh.Game\Audio\MusicStream.cs" Link="MusicStream.cs" />
+    <Compile Include="..\..\..\..\..\src\SilverAndAsh.Game\Audio\Mixer\MixPlan.cs" Link="Mixer\MixPlan.cs" />
+    <Compile Include="..\..\..\..\..\src\SilverAndAsh.Game\Audio\Mixer\MixRenderer.cs" Link="Mixer\MixRenderer.cs" />
+    <Compile Include="..\..\..\..\..\src\SilverAndAsh.Game\Audio\Mixer\QueueModel.cs" Link="Mixer\QueueModel.cs" />
+    <Compile Include="..\..\..\..\..\src\SilverAndAsh.Game\Audio\Mixer\MusicEngine.cs" Link="Mixer\MusicEngine.cs" />
+  </ItemGroup>
+</Project>
