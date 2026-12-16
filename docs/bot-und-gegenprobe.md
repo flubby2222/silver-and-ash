@@ -305,7 +305,7 @@ Belegte Proben für #647, jeweils mit `--bot`, alle gefangen (Exit-Code `0`). Di
 | `BossPortalRuns.cs`, Schläge halb so fein | `PortalSite.Steps(-2.6f, 2.6f, 0.4f)` → `PortalSite.Steps(-2.6f, 2.6f, 0.8f)` | `bat --seeds 1` | Untergrenze: 21 und 15 statt 27 |
 | `BossPortalRuns.cs`, stehender Körper 2 m vor seinem Platz | `var at = body.Place(play.World.Level, site.At(across, along));` → `var at = body.Place(play.World.Level, site.At(across, along - 2f));` | `slam --seeds 1` | „not in the doorway at the slam“ |
 | `BossPortalRuns.cs`, Körper mit Schwung 20 Ticks zu spät losgelassen | `var hold = shut - (inDoorway ?? shut);` → `var hold = shut - (inDoorway ?? shut) + 20;` | `slam --seeds 1` | „not in the doorway at the slam“ |
-| `src/SilverAndAsh.Core/Gameplay/GameWorld.cs`, die Tür schiebt 1 cm zu weit | `const float Gap = ThresholdGap;` → `const float Gap = ThresholdGap * 2f;` | `slam --seeds 1` | „not in the doorway at the slam“ |
+| `src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs`, die Tür schiebt 1 cm zu weit | `const float Gap = ThresholdGap;` → `const float Gap = ThresholdGap * 2f;` | `slam --seeds 1` | „not in the doorway at the slam“ |
 | `tools/SilverAndAsh.BotRun/Play.cs`, Messhöhen doppelt so weit | `block.Top - block.Bottom) * 0.8f;` → `block.Top - block.Bottom) * 1.6f;` | `slam --seeds 1` | „the stone check misses the block 3.075..3.200“ (Kämpfer) und weitere |
 | `Play.cs`, Messhöhen ohne 1 cm Abstand zu den Füßen | `var y = body.Position.Y + PortalStoneInset + up;` → `var y = body.Position.Y + up;` | `bat --seeds 1` | 4 × „dead bat in the stone“ auf dem Sockel |
 
@@ -324,7 +324,7 @@ Dazu ohne `--bot`: `BodySizes.Bat.StepHeight` von unendlich auf `0.4f` macht 4 v
 
 Belegte Proben für `slam` (#629), jeweils `slam --seeds 1`:
 
-| Änderung in `src/SilverAndAsh.Core/Gameplay/GameWorld.cs` | Ergebnis |
+| Änderung in `src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs` | Ergebnis |
 |---|---|
 | In `PushedAcross`: `return portal.PushedAcross(across, radius);` → `_ = portal;` (das Portal wird nicht beachtet) | Exit `1`, 2 Befunde „player in the stone of the boss portal“ |
 | In `PushOutOf`, Zweig der Gegner: `enemy.PlaceAt(PushedInto(…, enemy.Body.Radius));` → `enemy.PlaceAt(PushedInto(…, enemy.Body.Radius) + new Vector3(0.6f, 0f, 0.6f));` | Exit `1`, „in the stone of the boss portal“: Gorm 7, Ghul 13, Fledermaus 15; dazu Ghule und Fledermäuse in der sperrenden Tür |
