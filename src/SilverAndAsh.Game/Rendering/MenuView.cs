@@ -66,7 +66,7 @@ internal sealed class MenuView
     {
         Selected = 0;
         _held = null;
-        _lastMouse = Raylib.GetMousePosition();
+        _lastMouse = Controls.GetMousePosition();
     }
 
     /// <summary>
@@ -98,28 +98,28 @@ internal sealed class MenuView
     {
         step = 0;
 
-        if (Raylib.IsKeyPressed(KeyboardKey.Down))
+        if (Controls.IsKeyPressed(KeyboardKey.Down))
         {
             Selected = (Selected + 1) % buttons.Length;
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.Up))
+        if (Controls.IsKeyPressed(KeyboardKey.Up))
         {
             Selected = (Selected + buttons.Length - 1) % buttons.Length;
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.Left))
+        if (Controls.IsKeyPressed(KeyboardKey.Left))
         {
             step = -1;
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.Right))
+        if (Controls.IsKeyPressed(KeyboardKey.Right))
         {
             step = 1;
         }
 
         // The pointer only takes over the selection when it moves - so the keyboard is not fought by a resting mouse.
-        var mouse = Raylib.GetMousePosition();
+        var mouse = Controls.GetMousePosition();
         var hovered = -1;
         for (var i = 0; i < buttons.Length; i++)
         {
@@ -137,15 +137,15 @@ internal sealed class MenuView
         _lastMouse = mouse;
 
         // A click only chooses its button; the sliders of the settings follow the mouse on their own (issue #426).
-        if (hovered >= 0 && Raylib.IsMouseButtonPressed(MouseButton.Left))
+        if (hovered >= 0 && Controls.IsMouseButtonPressed(MouseButton.Left))
         {
             Selected = hovered;
             return hovered;
         }
 
         // Alt + Enter switches to full screen (issue #350) and must not also press the selected button.
-        var enter = Raylib.IsKeyPressed(KeyboardKey.Enter) && !FullScreenToggle.AltHeld;
-        return enter || Raylib.IsKeyPressed(KeyboardKey.Space) ? Selected : -1;
+        var enter = Controls.IsKeyPressed(KeyboardKey.Enter) && !FullScreenToggle.AltHeld;
+        return enter || Controls.IsKeyPressed(KeyboardKey.Space) ? Selected : -1;
     }
 
     /// <summary>Draws the buttons; rows in <paramref name="valueRows"/> get small arrows left and right.</summary>

@@ -33,6 +33,7 @@ internal sealed class GameLoop
     private readonly SoundPlayer sounds;
     private readonly SoundPackSwitch soundPacks;
     private readonly RunTicks ticks;
+    private bool scriptEndLogged;
 #if DEBUG
     private float reloadedNoticeSeconds;
 #endif
@@ -69,7 +70,7 @@ internal sealed class GameLoop
         }
 
         // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
-        while (!Raylib.WindowShouldClose() && !menus.Quit)
+        while (!Controls.WindowShouldClose() && !menus.Quit)
         {
             Frame();
         }
@@ -94,6 +95,13 @@ internal sealed class GameLoop
     // One drawn frame: the time and the sound, then the title screen or the run.
     private void Frame()
     {
+        // The input script (--input-script, issue #1194) moves on to this frame before anything reads the input.
+        Controls.BeginFrame();
+        if (!scriptEndLogged && Controls.ScriptFinished)
+        {
+            scriptEndLogged = true;
+            log?.Info($"Input script finished in frame {Controls.ScriptFrame}.");
+        }
         // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
         var gameFrameSeconds = Raylib.GetFrameTime() * speed;
         session.Seconds += gameFrameSeconds;
@@ -118,13 +126,13 @@ internal sealed class GameLoop
     private void UpdateSound()
     {
         // N mutes the game and turns it on again - anywhere, also on the title screen. Pure presentation, not tick input.
-        if (Raylib.IsKeyPressed(KeyboardKey.N))
+        if (Controls.IsKeyPressed(KeyboardKey.N))
         {
             sounds.ToggleMute();
         }
 
         // K switches the sound pack (issue #290), so the human can compare old and new in the game.
-        if (Raylib.IsKeyPressed(KeyboardKey.K))
+        if (Controls.IsKeyPressed(KeyboardKey.K))
         {
             soundPacks.Toggle();
             log?.Info($"Sound pack: {soundPacks.Current.Name}.");
@@ -134,7 +142,7 @@ internal sealed class GameLoop
 
         // L hides and shows the labels of the showroom (issue #283) and the signs of the test course (issue #718).
         // Presentation only, never part of the world.
-        if (session.LabelsOf(session.GameWorld) is not null && Raylib.IsKeyPressed(KeyboardKey.L))
+        if (session.LabelsOf(session.GameWorld) is not null && Controls.IsKeyPressed(KeyboardKey.L))
         {
             session.ShowroomLabelsShown = !session.ShowroomLabelsShown;
         }
@@ -182,7 +190,7 @@ internal sealed class GameLoop
 
 #if DEBUG
         // Test key: F5 reads the balancing file again and starts the level with its values.
-        if (Raylib.IsKeyPressed(KeyboardKey.F5))
+        if (Controls.IsKeyPressed(KeyboardKey.F5))
         {
             start.ReloadBalance();
             reloadedNoticeSeconds = 2f;
