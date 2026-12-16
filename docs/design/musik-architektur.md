@@ -166,6 +166,8 @@ Zwei Arten von Übergang:
 | Bosskampf → Sieg | Ausklang an der ersten Taktgrenze mindestens V Ticks nach Gorms Tod, dann Stille; die Ebenen-Musik kehrt erst beim Verlassen des Bossraums frei überblendet zurück | Der Schlussakkord von `boss-r43` ist schon gebaut. |
 | Tod / Rückkehr zum Titel | frei überblenden (wie heute) | Schnitt im Bild |
 
+**Stand der Umsetzung (Issue #1209, 2026-12-16):** Der Kern in Core (`MusicConductor`, `WorldMusic`) setzt die Zeilen um, soweit das Spiel ihre Auslöser kennt; die Tests dazu stehen in `MusicPlanTests`, `MusicTransitionsTests`, `MusicDirectorTests` und `MusicInTheWorldTests`. Offen sind nur Zeilen, die an anderen Issues hängen: Katakomben ↔ Kampf wartet auf den Einbau der Kampf-Schicht (#1208, `CombatWatch` hängt noch an keiner Welt), die Händler-Zeilen auf den Händler-Raum (#197, es gibt noch kein Ereignis dafür), die Vorraum-Zeilen auf #1210, und die Rückkehr der Ebenen-Musik nach dem Sieg auf #1219. Bis dahin gilt für Bosskampf → Sieg: Core plant den Ausklang auf einer Taktgrenze, danach Stille; im Spiel hört man das heute nicht, denn `SoundPlayer` spielt mit `MusicPieces.Table`, dort hat der Boss keine Abschnitte, und `MusicPlanAdapter` wirft die Abschnittswechsel weg. Heute läuft die alte Bossmusik nach Gorms Tod weiter, bis #1206 das Boss-Stück bringt. Die Händler-Wechsel prüft der Test über den Wunsch `MusicTrack.Merchant` direkt am `MusicConductor`.
+
 Ein **kurzes Übergangsstück** (eigene Datei zwischen zwei Stücken) braucht nach diesem Plan kein Wechsel. Kommt eines dazu, ist es ein weiterer Abschnitt mit Folge in der Tabelle.
 
 ## 6. Aufteilung Core und Game
