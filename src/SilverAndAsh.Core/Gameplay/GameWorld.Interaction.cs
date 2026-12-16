@@ -150,31 +150,6 @@ public sealed partial class GameWorld
         }
     }
 
-    /// <summary>
-    /// Lays <paramref name="piece"/> at <paramref name="place"/> - or, if the loot pool had nothing left
-    /// (<paramref name="piece"/> is null), <paramref name="extraSilver"/> instead (decision record 0006).
-    /// </summary>
-    private void DropEquipment(Equipment? piece, int extraSilver, Vector3 place)
-    {
-        if (piece is null)
-        {
-            Drop(LootKind.Silver, extraSilver, place);
-            return;
-        }
-
-        if (piece.Weapon is { } found)
-        {
-            WeaponEffects.RollFind(found);
-            _weaponDropped = true;
-        }
-
-        EquipmentDrop drop = piece.Weapon is { } weapon
-            ? new WeaponDrop(_nextEquipmentDropId++, weapon, place)
-            : new ItemDrop(_nextEquipmentDropId++, piece.Item!.Value, place);
-        _equipmentDrops.Add(drop);
-        _events.Add(new EquipmentDropped(drop.Id, piece, place));
-    }
-
     // A cleared combat room lets its chest rise from the floor.
     private void RaiseChestsIn(RoomState room)
     {
