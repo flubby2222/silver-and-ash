@@ -953,6 +953,13 @@ public sealed record MusicBalance
     /// which the fight is over and the combat layer fades out. Provisional: 6 s.
     /// </summary>
     public int CombatAfterTicks { get; init; } = 360;
+
+    /// <summary>
+    /// The tension threshold (issue #1207, music architecture, section 4): once Gorm's health falls to this share of his
+    /// maximum, the boss music goes into its tension loop at the first bar boundary at least V later and stays there
+    /// until his phase change. Proposal of the human: 0.6, just above his phase change at half his health.
+    /// </summary>
+    public float TensionHealth { get; init; } = 0.6f;
 }
 
 /// <summary>

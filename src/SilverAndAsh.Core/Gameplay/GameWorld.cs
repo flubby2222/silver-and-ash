@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.Presentation;
@@ -160,7 +161,14 @@ public sealed partial class GameWorld
         _rooms = WorldBuilder.Rooms(_roomPlan, _doorPlan);
         _roomOfCell = WorldBuilder.RoomOfCell(_rooms);
         _asleep = WorldBuilder.Settle(Enemies, _roomOfCell, _rooms, Level);
+        Music = new WorldMusic(Balance.Music, Ticks);
     }
+
+    /// <summary>
+    /// The music clock of the world (issue #1207): the boss music's grid and plan, by which Gorm's phase change waits for
+    /// its beat. Stepped at the end of every running tick.
+    /// </summary>
+    public WorldMusic Music { get; }
 
     // A wave comes out: its enemies wake up and rise out of the floor or sink out of the ceiling. Nothing to hear yet
     // (a new kind of sound needs a listening test first) - only the event, for effects later.
@@ -2193,8 +2201,16 @@ public sealed partial class GameWorld
         TickStatusEffects();
         PutBackBrokenHearts();
         ClearRooms();
+        PaceTheMusic();
         CountTheRun();
     }
+
+    /// <summary>
+    /// The music clock goes on by this tick (issue #1207): it reads the tick's events and Gorm's health, plans tension,
+    /// drop and outro on the beat - and on the tick of the drop Gorm begins his phase 2. After ClearRooms, so the start
+    /// and end of the boss fight of this tick count; before CountTheRun, so the statistics see the roar.
+    /// </summary>
+    private void PaceTheMusic() => Music.Step(Ticks, _gorm, _events);
 
     /// <summary>
     /// A level up waits for its bonus - but the world goes on (decision record 0008): the choice comes in as input
