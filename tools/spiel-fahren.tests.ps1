@@ -1,6 +1,6 @@
 # Tests for spiel-fahren.lib.ps1 and spiel-fahren.ps1 (issue #1194). No game window: a small dummy program (a PowerShell
 # script) stands in for the game and simulates a normal end, an error code, a crash and a hang. It changes settings.json and
-# runs.log of a data folder in %TEMP% (never the real one) and writes a log with time, path, seed and version.
+# runs.log of a data folder under tmp-fahrten\ in the repository (never the real one) and writes a log with time, path, seed and version.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.tests.ps1
 #
@@ -34,6 +34,7 @@ $text = "$stamp [INFO ] Silver & Ash 0.0.0-dev+746645b39280b8142c7e9057662c8cca1
         "$stamp [INFO ] Level C:\Temp\x\level$(Get-Random).txt, seed $(Get-Random), $env:SA_DUMMY_NAME`n" +
         "$stamp [INFO ] Args: $($args -join ' ')`n"
 [IO.File]::WriteAllText((Join-Path $d "logs\$logName"), $text)
+if ($env:SA_DUMMY_ARGS) { Add-Content -LiteralPath $env:SA_DUMMY_ARGS -Value ($args -join '|') }
 if ($m -eq 'hang') { Start-Sleep -Seconds 120 }
 if ($m -eq 'crash') { throw 'simulated crash' }
 if ($m -eq 'fail') { exit 7 }
@@ -122,6 +123,24 @@ try {
     $r = Run-Tool 'ok' 60 @('-ExeAlt', $ps) 'same'
     Check 'compare: equal logs, exit 0' ($r.Exit -eq 0 -and $r.Text -match 'identical')
     Check 'compare: files back' ((Get-FahrtPruefsummen $daten)['settings.json'] -eq $vorher['settings.json'])
+
+    # --- The seed of a comparison: what the program really gets (the dummy writes its arguments to a file).
+    $argsDatei = Join-Path $root 'args.txt'
+    $env:SA_DUMMY_ARGS = $argsDatei
+    function Get-Gegeben([string[]]$extra) {
+        Remove-Item -LiteralPath $argsDatei -ErrorAction SilentlyContinue
+        $null = Run-Tool 'ok' 60 $extra 'args'
+        @(Get-Content -LiteralPath $argsDatei)
+    }
+    $g = Get-Gegeben @('-ExeAlt', $ps)
+    Check 'compare without a seed: both runs get --seed 7' ($g.Count -eq 2 -and ($g | Where-Object { $_ -match '\|--seed\|7$' }).Count -eq 2)
+    $g = Get-Gegeben @('-ExeAlt', $ps, '-Weitere', '--seed|9')
+    Check 'compare with its own seed: only that seed, split at |' ($g.Count -eq 2 -and ($g | Where-Object { $_ -match '\|--seed\|9$' }).Count -eq 2)
+    $g = Get-Gegeben @('-ExeAlt', $ps, '-Weitere', '--showroom')
+    Check 'compare with --showroom: no seed' ($g.Count -eq 2 -and ($g | Where-Object { $_ -match '\|--showroom$' }).Count -eq 2)
+    $g = Get-Gegeben @()
+    Check 'single run: no seed added' ($g.Count -eq 1 -and $g[0] -notmatch 'seed')
+    Remove-Item Env:\SA_DUMMY_ARGS
 
     # --- Wrong parameters stop before anything is started.
     $env:SA_DUMMY_MODUS = 'ok'

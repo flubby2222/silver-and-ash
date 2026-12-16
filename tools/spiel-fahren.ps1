@@ -22,13 +22,14 @@
 .PARAMETER Datenordner
   Ordner mit settings.json, runs.log und logs\ (Standard: %LOCALAPPDATA%\SilverAndAsh). Tests geben einen eigenen Ordner an.
 .PARAMETER Ausgabe
-  Ordner fuer Sicherung und die normalisierten Logs (Standard: ein neuer Ordner unter %TEMP%\spiel-fahren, nie im Repository).
+  Ordner fuer Sicherung und die normalisierten Logs (Standard: ein neuer Ordner unter tmp-fahrten\ im Repository, von Git ignoriert, nie im Temp-Ordner auf C:).
 .PARAMETER VorArgumente
   Argumente vor --input-script, mit | getrennt (nur fuer Tests mit einem Ersatzprogramm).
 .PARAMETER Versteckt
   Startet das Programm ohne sichtbares Fenster (nur fuer Ersatzprogramme in Tests; das Spiel braucht sein Fenster).
 .PARAMETER Weitere
-  Weitere Startschalter fuers Spiel, z. B. --seed 7.
+  Weitere Startschalter fuers Spiel, z. B. --seed 7. Mit -File mit | trennen: -Weitere '--seed|7'. Beim Vergleich (-ExeAlt) kommt
+  --seed 7 dazu, ausser die Schalter nennen --seed, --level oder --showroom.
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -Exe D:\Pfad\SilverAndAsh.Game.exe -Skript tools/fahrten/titel-spiel-pause-ende.txt
 .EXAMPLE
@@ -66,9 +67,7 @@ Save-FahrtDaten $Datenordner $sicherung
 
 function Start-EineFahrt([string]$Programm, [string]$Name) {
     $vor = @($VorArgumente -split '\|' | Where-Object { $_ })
-    $weitere = @($Weitere)
-    # A comparison needs the same level: without --seed the game rolls a new one every run.
-    if ($ExeAlt -and ($weitere -notcontains '--seed')) { $weitere += @('--seed', '7') }
+    $weitere = @(Get-FahrtWeitere $Weitere ([bool]$ExeAlt))
     $argumente = $vor + @('--input-script', $Skript) + $weitere
     $lauf = $null
     try {

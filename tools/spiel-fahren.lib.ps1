@@ -113,3 +113,12 @@ function Invoke-Fahrt([string]$Exe, [string[]]$Argumente, [int]$ZeitlimitSekunde
     }
     [pscustomobject]@{ Exit = $code; Zeitlimit = $zeitlimit; Start = $start; Sekunden = [math]::Round(((Get-Date) - $start).TotalSeconds, 1) }
 }
+
+# The extra game arguments of a drive. -Weitere may separate arguments with | (through -File a comma list arrives as one
+# element). A comparison needs the same level in both runs, so it gets --seed 7 - unless the arguments name a seed, a
+# fixed level or --showroom (LaunchOptions: the showroom takes no seed or level).
+function Get-FahrtWeitere([string[]]$Weitere, [bool]$Vergleich) {
+    $w = @($Weitere | ForEach-Object { $_ -split '\|' } | Where-Object { $_ })
+    if ($Vergleich -and -not ($w | Where-Object { $_ -in @('--seed', '--level', '--showroom') })) { $w += @('--seed', '7') }
+    $w
+}
