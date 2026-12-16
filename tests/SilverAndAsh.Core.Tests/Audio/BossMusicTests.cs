@@ -390,6 +390,29 @@ public class BossMusicTests
     }
 
     [Fact]
+    public void A_fight_anew_with_the_fade_out_and_the_change_of_piece_on_one_bar_fades_the_new_piece_in()
+    {
+        // The change is wished onto the bar of the planned fade-out and replaces what lies there (an entry on the tick
+        // of a change would never sound). The fight begins anew V before that bar: the new piece still gets its fade-in
+        // on that very bar, not one bar later.
+        var rule = TwoLayeredPieces();
+        var fadeIn = rule.Step(0, MusicTrack.Catacombs, new CombatStarted()).Plan[0].Tick;
+        rule.Steps(1, fadeIn, MusicTrack.Catacombs);
+        var fadeOut = rule.Step(fadeIn + 1, MusicTrack.Catacombs, new CombatEnded()).Plan[0];
+        var change = rule.Step(fadeIn + 2, MusicTrack.Title).Plan.Single(entry => entry.Kind == MusicChangeKind.Track);
+        Assert.Equal(fadeOut.Tick, change.Tick);
+
+        // The fight begins anew exactly V before the bar: the last tick the fade-in can still take that bar.
+        var anew = change.Tick - V;
+        rule.Steps(fadeIn + 3, anew - 1, MusicTrack.Title);
+        rule.Step(anew, MusicTrack.Title, new CombatStarted());
+
+        Assert.Contains(new MusicEntry(change.Tick, MusicChangeKind.CombatLayerIn), rule.Conductor.Plan);
+        var begun = rule.Steps(anew + 1, change.Tick, MusicTrack.Title);
+        Assert.Equal((MusicTrack.Title, 1f), (begun.Track, begun.CombatLayer));
+    }
+
+    [Fact]
     public void A_player_who_turns_back_within_the_lead_during_a_fight_keeps_the_layer_in_both_pieces()
     {
         // Review of PR #1211: the change stays (closer than V), the way back is a new change - and the fight runs on
