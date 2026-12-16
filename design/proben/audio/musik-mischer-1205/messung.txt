@@ -1,0 +1,41 @@
+
+######## Stream mit 44100 Hz ########
+
+== 1 Schichten ohne Taktuhr, 44100 Hz, 6 s
+   Geraete-Abtastrate (Frames je Sekunde am Prozessor): 44200; Aufrufe des Prozessors: 441 bis 441 Frames
+   Klickpaare 13, Versatz rechts - links (Geraete-Frames): 0 bis 0
+   Puffer beim Lesen der Meldung (Frames des Stroms, nach den ersten zwei Bloecken): 2408 bis 3696, Mittel 3017, Bloecke 66
+
+== 2 Stockung 300 ms nach 3 s, 44100 Hz, Nachfuehren an
+   Spruenge des Mischers: 1
+   Versatz Hoerzeit - Soll (ms, Zeit des Prozessor-Aufrufs, ohne Geraete-Latenz) je Klick: 493, 493, 493, 493, 493, 493, 695, 695, 492, 491, 492, 492, 491, 491, 492, 492
+   vor der Stockung (Klicks vor 2,9 s): Mittel 492.9 ms; nach dem Aufholen (ab 6 s): Mittel 491.4 ms; Unterschied -1.5 ms
+
+== 2 Stockung 300 ms nach 3 s, 44100 Hz, Nachfuehren aus
+   Spruenge des Mischers: 0
+   Versatz Hoerzeit - Soll (ms, Zeit des Prozessor-Aufrufs, ohne Geraete-Latenz) je Klick: -3, -3, -3, -4, -3, -4, -3, 188, 189, 189, 188, 189, 189, 189, 189, 189
+   vor der Stockung (Klicks vor 2,9 s): Mittel -3.2 ms; nach dem Aufholen (ab 6 s): Mittel 188.8 ms; Unterschied 192.0 ms
+
+######## Stream mit 48000 Hz ########
+
+== 1 Schichten ohne Taktuhr, 48000 Hz, 6 s
+   Geraete-Abtastrate (Frames je Sekunde am Prozessor): 44156; Aufrufe des Prozessors: 441 bis 441 Frames
+   Klickpaare 12, Versatz rechts - links (Geraete-Frames): 0 bis 0
+   Puffer beim Lesen der Meldung (Frames des Stroms, nach den ersten zwei Bloecken): 2517 bis 4330, Mittel 3535, Bloecke 71
+
+== 2 Stockung 300 ms nach 3 s, 48000 Hz, Nachfuehren an
+   Spruenge des Mischers: 1
+   Versatz Hoerzeit - Soll (ms, Zeit des Prozessor-Aufrufs, ohne Geraete-Latenz) je Klick: -6, -6, -6, -6, -6, -6, -6, 186, 186, -9, -9, -8, -9, -8, -8, -9, -9
+   vor der Stockung (Klicks vor 2,9 s): Mittel -6.0 ms; nach dem Aufholen (ab 6 s): Mittel -8.4 ms; Unterschied -2.4 ms
+
+== 2 Stockung 300 ms nach 3 s, 48000 Hz, Nachfuehren aus
+   Spruenge des Mischers: 0
+   Versatz Hoerzeit - Soll (ms, Zeit des Prozessor-Aufrufs, ohne Geraete-Latenz) je Klick: -4, -5, -5, -5, -4, -4, -5, 188, 188, 188, 188, 188, 188, 188, 188, 188
+   vor der Stockung (Klicks vor 2,9 s): Mittel -4.6 ms; nach dem Aufholen (ab 6 s): Mittel 187.8 ms; Unterschied 192.5 ms
+
+== 3 Pause 1 s (PauseAudioStream / ResumeAudioStream, Mischer wird in der Pause nicht gefragt)
+   Stille im Mitschnitt: 44542 Frames; Spruenge im Sägezahn (Inhalt nicht lückenlos weiter): 0
+   -> der Puffer bleibt erhalten, die Musik geht an derselben Stelle weiter.
+
+== 4 SetAudioStreamVolume(0) bei laufendem Strom, 10 Versuche (Zeit im Mitschnitt vom Aufruf an)
+   Versuche mit Wirkung: 10; erste Absenkung unter 0,45: 0.0 bis 0.0 ms; Stille: 0.0 bis 0.0 ms

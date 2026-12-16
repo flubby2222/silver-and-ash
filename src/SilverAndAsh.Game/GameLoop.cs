@@ -5,6 +5,7 @@ using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Audio;
+using SilverAndAsh.Game.Audio.Mixer;
 using SilverAndAsh.Game.Input;
 using SilverAndAsh.Game.Rendering;
 
@@ -59,6 +60,15 @@ internal sealed class GameLoop
         this.soundPacks = start.SoundPacks;
         this.ticks = start.Ticks;
     }
+
+    /// <summary>
+    /// Core's clock for the music mixer (issue #1205): the world's tick and the part of the next one that has passed -
+    /// none on the title screen, on the end screen and with --speed, where nothing promises the music its pace.
+    /// </summary>
+    private CoreReading? MusicClockReading() =>
+        menus.OnTitle || session.EndSummary is not null || speed != 1f
+            ? null
+            : new CoreReading(session.GameWorld.Ticks, accumulator.Alpha, session.GameWorld);
 
     /// <summary>Runs until the window is closed or "Quit" is chosen, then leaves the run and saves the settings.</summary>
     public void Run()
@@ -149,7 +159,7 @@ internal sealed class GameLoop
 
         // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
         // menu), none on the end screen - as it stood after the latest frame.
-        sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: events.Music.PartIn(session.GameWorld))), Raylib.GetFrameTime());
+        sounds.Update(SoundBoard.MusicFor(new MusicSituation(menus.OnTitle, menus.MenuOpen, RunOver: session.EndSummary is not null, Part: events.Music.PartIn(session.GameWorld))), Raylib.GetFrameTime(), MusicClockReading(), session.GameWorld.Music);
 
         // The loops of things in the world (issue #815: the water of the well), heard from where the player stands;
         // none without a world to listen to, held while the Esc menu is open. Core says which, how loud and from where.
