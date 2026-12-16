@@ -73,7 +73,8 @@ internal sealed record MixSegment(
     long GridOrigin = 0,
     int GridTicks = 0,
     float LayerStart = 0f,
-    IReadOnlyList<LayerRamp>? Ramps = null);
+    IReadOnlyList<LayerRamp>? Ramps = null,
+    long? PieceStart = null);
 
 /// <summary>What the mixer plays: the segments, earliest start first. No game rules - Core's plan, translated.</summary>
 internal sealed record MixPlan(IReadOnlyList<MixSegment> Segments)

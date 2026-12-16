@@ -356,6 +356,13 @@ internal sealed class SoundPlayer : IDisposable
             _log?.Info(_paused ? $"Music held: {_playing}." : $"Music goes on: {_playing}.");
         }
 
+        if (clock is { } fresh && _followRun is not null && !ReferenceEquals(fresh.Run, _followRun))
+        {
+            // The player died and the level began again: a new world, so Core's ticks start from 0; the piece goes on.
+            _followRun = fresh.Run;
+            _musicStream.Rebase(start => _adapter.Begin(_playing, start), fresh, _adapter.StartTick);
+        }
+
         var following = clock is { } now && _followRun is not null && ReferenceEquals(now.Run, _followRun) ? clock : null;
         _musicStream.Engine.Follow(following);
         if (!_paused && _adapter.Step(following?.Tick ?? _musicStream.Engine.ContentTick, false, []) is { } changed)

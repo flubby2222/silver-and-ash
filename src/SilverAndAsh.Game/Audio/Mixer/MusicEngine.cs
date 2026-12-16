@@ -64,6 +64,22 @@ internal sealed class MusicEngine
             : (newPlan.Segments.Count > 0 ? newPlan.Segments[0].StartTick * framesPerTick : 0);
     }
 
+    /// <summary>
+    /// A new world began under the same piece (the player died and the level starts over): Core's ticks start from 0
+    /// again, but the music goes on where it is. <paramref name="planFor"/> builds the plan for the piece as if it had
+    /// begun at the tick it is given; the engine picks that tick so the position in the piece stays the same, then
+    /// follows the new clock. <paramref name="oldStartTick"/> is the start tick the running plan was built with.
+    /// </summary>
+    public void Rebase(Func<long, MixPlan> planFor, CoreReading clock, long oldStartTick, int queuedFrames)
+    {
+        var position = ContentFrame - (oldStartTick * framesPerTick);
+        var wanted = CoreFrame(clock) + queuedFrames - position;
+        var newStart = (wanted - (((wanted % framesPerTick) + framesPerTick) % framesPerTick)) / framesPerTick;
+        plan = planFor(newStart);
+        reading = clock;
+        shift = (newStart * framesPerTick) + position - written;
+    }
+
     /// <summary>Replaces the plan; the position stays. Segments in the past are simply not heard again.</summary>
     public void Plan(MixPlan newPlan) => plan = newPlan;
 

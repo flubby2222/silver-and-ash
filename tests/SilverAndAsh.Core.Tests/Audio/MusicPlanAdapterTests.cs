@@ -81,4 +81,16 @@ public class MusicPlanAdapterTests
 
         Assert.Empty(adapter.Begin(MusicTrack.Catacombs, 0).Segments);
     }
+
+    [Fact]
+    public void A_piece_change_after_the_merchant_is_faded_over_a_bar_of_the_new_piece()
+    {
+        // The merchant's piece has no grid (no bar length): the fade must not fall back to a hard cut.
+        var entries = new List<MusicEntry> { new(500, MusicChangeKind.Track, MusicTrack.Catacombs) };
+
+        var plan = MusicPlanAdapter.Translate(MusicTrack.Merchant, 0, entries, _ => Source, Fpt);
+
+        Assert.Equal(2, plan.Segments.Count);
+        Assert.Equal(MusicPieces.For(MusicTrack.Catacombs)!.TicksPerBar, plan.Segments[1].CrossFadeTicks);
+    }
 }

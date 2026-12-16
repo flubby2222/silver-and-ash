@@ -97,6 +97,86 @@ public class MusicEngineTests
         Assert.Equal(0.4f, heard[Fpt * 25 * 2], 3);
     }
 
+    [Fact]
+    public void A_piece_that_begins_late_in_the_game_sounds_from_its_first_frame_without_a_jump()
+    {
+        // The game starts a piece at whatever tick Core is at, with a fraction of a tick on top (here 6 hours of play).
+        const long Now = 1_296_000;
+        var plan = new MixPlan([new MixSegment(
+            Now, PcmClip.Clicks(Rate, 1000, 0), PcmClip.Clicks(Rate, 1000, 1), 0, Rate, true, GridTicks: 60, LayerStart: 1f)]);
+        var engine = new MusicEngine(Rate);
+        engine.Begin(plan, new CoreReading(Now, 0.5f, this));
+
+        var heard = new float[8 * Block * 2];
+        var block = new float[Block * 2];
+        for (var k = 0; k < 8; k++)
+        {
+            var frame = k == 0 ? 0L : (long)(k - 1) * Block;
+            var total = (long)((Now + 0.5) * Fpt) + frame;
+            engine.Follow(new CoreReading(total / Fpt, (total % Fpt) / (float)Fpt, this));
+            engine.Fill(block, Block, k == 0 ? 0 : Block);
+            Array.Copy(block, 0, heard, k * Block * 2, Block * 2);
+        }
+
+        Assert.Equal(0, engine.Jumps);
+        var left = Clicks(heard, 0);
+        Assert.True(left.Count > 25, $"only {left.Count} clicks: the start was silent");
+        Assert.True(left[0] < 1000, $"first click at {left[0]}");
+        Assert.Equal(left, Clicks(heard, 1));
+    }
+
+    [Fact]
+    public void A_new_world_under_the_same_piece_goes_on_where_the_music_is_and_follows_the_new_clock()
+    {
+        static MixPlan PlanFrom(long start) => new([new MixSegment(
+            start, PcmClip.Clicks(Rate, 1050, 0), null, 0, Rate, true, GridTicks: 60)]);
+        var engine = new MusicEngine(Rate);
+        engine.Begin(PlanFrom(0), new CoreReading(0, 0f, this));
+        var first = Run(engine, blocks: 6, stallAfter: -1, stallFrames: 0);
+        var lastClick = Clicks(first, 0)[^1];
+
+        // The player died: a new world, Core's ticks start from 0 again. Then the same fill as before goes on.
+        var world = new object();
+        engine.Rebase(PlanFrom, new CoreReading(0, 0f, world), 0, Block);
+        var heard = new float[8 * Block * 2];
+        var block = new float[Block * 2];
+        for (var k = 0; k < 8; k++)
+        {
+            var total = (long)k * Block;
+            engine.Follow(new CoreReading(total / Fpt, (total % Fpt) / (float)Fpt, world));
+            engine.Fill(block, Block, Block);
+            Array.Copy(block, 0, heard, k * Block * 2, Block * 2);
+        }
+
+        Assert.Equal(0, engine.Jumps);
+        var clicks = Clicks(heard, 0);
+        Assert.True(clicks.Count > 25);
+
+        // The click spacing is unbroken over the join: the piece did not restart and did not jump.
+        var all = Starts(Clicks(first, 0)).Concat(Starts(clicks).Select(c => c + (6L * Block))).ToList();
+        Assert.True(lastClick > 0);
+        for (var i = 1; i < all.Count; i++)
+        {
+            Assert.Equal(1050, all[i] - all[i - 1]);
+        }
+    }
+
+    [Fact]
+    public void A_piece_change_just_after_a_section_is_faded_over_the_length_the_new_piece_asks_for()
+    {
+        // Piece A: 0.2, its second section from tick 100 on; piece B (0.6) begins at tick 102 with a fade of 240 ticks.
+        var first = new MixSegment(0, PcmClip.Constant(Fpt * 400, 0.2f, 0.2f), null, 0, Fpt * 400, true, PieceStart: 0);
+        var section = new MixSegment(100, PcmClip.Constant(Fpt * 400, 0.2f, 0.2f), null, 0, Fpt * 400, true, PieceStart: 0);
+        var next = new MixSegment(102, PcmClip.Constant(Fpt * 400, 0.6f, 0.6f), null, 0, Fpt * 400, true, CrossFadeTicks: 240, PieceStart: 102);
+        var plan = new MixPlan([first, section, next]);
+
+        var block = new float[2];
+        MixRenderer.Add(plan, Fpt, (102 + 51) * (long)Fpt, 1, block, 0, 1f, 1f);
+
+        // Half way through the 102 ticks the piece has played: not the 2 ticks since the section began.
+        Assert.Equal(0.4f, block[0], 2);
+    }
+
     // ---- stall -----------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -201,6 +281,10 @@ public class MusicEngineTests
 
     private long Deviation(MusicEngine engine, int blocks) =>
         engine.ContentFrame - (((long)(blocks - 1) * Block) + 13230 + Block);
+
+    /// <summary>The first frame of each click (a click is a few frames wide).</summary>
+    private static List<long> Starts(List<int> frames) =>
+        [.. frames.Where((frame, i) => i == 0 || frame - frames[i - 1] > 1).Select(frame => (long)frame)];
 
     private static List<int> Clicks(float[] heard, int channel)
     {

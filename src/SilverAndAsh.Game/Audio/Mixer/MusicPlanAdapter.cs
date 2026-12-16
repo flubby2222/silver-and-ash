@@ -43,6 +43,9 @@ internal sealed class MusicPlanAdapter
         this.sources = sources;
     }
 
+    /// <summary>The tick the piece being played began at (its plan is counted from here).</summary>
+    public long StartTick => startTick;
+
     /// <summary>The piece being played (None before <see cref="Begin"/>).</summary>
     public MusicTrack Track => track;
 
@@ -111,7 +114,7 @@ internal sealed class MusicPlanAdapter
                 source = sources(entry.Track);
                 var nextTrack = starts.Skip(i + 1).FirstOrDefault(next => next.Kind == MusicChangeKind.Track)?.Tick ?? long.MaxValue;
                 ramps = [.. layers.Where(layer => layer.Tick >= pieceStart && layer.Tick < nextTrack).Select(layer => Ramp(layer, piece))];
-                crossFade = i > 0 ? (previous?.TicksPerBar ?? piece?.TicksPerBar ?? 0) : 0;
+                crossFade = i > 0 ? FadeTicks(previous, piece) : 0;
             }
 
             if (source is null)
@@ -125,6 +128,10 @@ internal sealed class MusicPlanAdapter
         return new MixPlan(segments);
     }
 
+    /// <summary>One bar of the piece before; a piece without a grid (the merchant) has none, so the new piece's bar.</summary>
+    private static int FadeTicks(MusicPiece? previous, MusicPiece? next) =>
+        previous is { TicksPerBar: > 0 } before ? before.TicksPerBar : next?.TicksPerBar ?? 0;
+
     private static LayerRamp Ramp(MusicEntry layer, MusicPiece? piece) =>
         new(layer.Tick, layer.Kind == MusicChangeKind.CombatLayerIn ? 1f : 0f, piece?.TicksPerBar ?? 0);
 
@@ -135,7 +142,7 @@ internal sealed class MusicPlanAdapter
         if (piece is null || piece.Sections.Count == 0)
         {
             segments.Add(new MixSegment(begin, source.Base, source.Layer, 0, source.Base.Frames, true, crossFade,
-                pieceStart, piece?.TicksPerBar ?? 0, 0f, ramps));
+                pieceStart, piece?.TicksPerBar ?? 0, 0f, ramps, pieceStart));
             return;
         }
 
@@ -154,7 +161,8 @@ internal sealed class MusicPlanAdapter
                 found.CountsAnew ? tick : pieceStart,
                 ticksPerBar,
                 0f,
-                ramps));
+                ramps,
+                pieceStart));
             if (found.Next is null || found.Loops)
             {
                 return;

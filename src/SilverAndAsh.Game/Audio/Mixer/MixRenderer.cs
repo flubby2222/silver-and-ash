@@ -56,8 +56,8 @@ internal static class MixRenderer
         if (index > 0 && segment.CrossFadeTicks > 0)
         {
             // A piece that was planned for only a few ticks (the player turned back inside the lead) is not faded for longer
-            // than it plays: the fade ends where the next piece starts, so the third piece never cuts a fade in half.
-            var fadeTicks = Math.Min(segment.CrossFadeTicks, segment.StartTick - segments[index - 1].StartTick);
+            // than it plays (counted from the start of the piece before, not of its last section): the fade ends where the next piece starts, so the third piece never cuts a fade in half.
+            var fadeTicks = Math.Min(segment.CrossFadeTicks, segment.StartTick - (segments[index - 1].PieceStart ?? segments[index - 1].StartTick));
             var length = (long)fadeTicks * framesPerTick;
             var into = frame - (segment.StartTick * framesPerTick);
             if (into < length)

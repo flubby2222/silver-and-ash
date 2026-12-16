@@ -76,6 +76,10 @@ internal sealed unsafe class MusicStream : IDisposable
         }
     }
 
+    /// <summary>A new world under the same piece: the music goes on, the clock changes (see <see cref="MusicEngine.Rebase"/>).</summary>
+    public void Rebase(Func<long, MixPlan> planFor, CoreReading clock, long oldStartTick) =>
+        Engine.Rebase(planFor, clock, oldStartTick, _queue.Queued(_clock.Elapsed.TotalSeconds));
+
     /// <summary>Holds the music at the place it is, or lets it go on from there.</summary>
     public void Pause(bool paused)
     {
