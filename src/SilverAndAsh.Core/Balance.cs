@@ -208,6 +208,9 @@ public sealed record Balance
     /// <summary>Directional sound (issue #491): how far a sound carries, how it fades and how far it goes to one side.</summary>
     public HearingBalance Hearing { get; init; } = new();
 
+    /// <summary>The music clock (issue #1204): how far ahead Core plans a change and when a fight is over.</summary>
+    public MusicBalance Music { get; init; } = new();
+
     /// <summary>The blood vial: a consumable that heals.</summary>
     public BloodVialBalance BloodVial { get; init; } = new();
 
@@ -930,6 +933,26 @@ public sealed record HearingBalance
     /// so the far ear still hears a little.
     /// </summary>
     public float MaxPan { get; init; } = 0.8f;
+}
+
+/// <summary>
+/// The music clock (issue #1204, music architecture, sections 2 and 6): Core plans every change of the music at least
+/// <see cref="LeadTicks"/> ahead, so the presentation knows it before it writes the frames it falls in.
+/// </summary>
+public sealed record MusicBalance
+{
+    /// <summary>
+    /// The lead V in ticks (60 a second): a change triggered at tick T begins at the first bar boundary (or beat) at or
+    /// after T + V, and a planned change may only be struck out while it lies at least V ahead. 14 covers the buffer of
+    /// the mixer (about 186 ms, music architecture, section 6).
+    /// </summary>
+    public int LeadTicks { get; init; } = 14;
+
+    /// <summary>
+    /// Ticks without any sign of a fight (an enemy noticing, winding up or hitting, a player hit, a room sealing) after
+    /// which the fight is over and the combat layer fades out. Provisional: 6 s.
+    /// </summary>
+    public int CombatAfterTicks { get; init; } = 360;
 }
 
 /// <summary>
