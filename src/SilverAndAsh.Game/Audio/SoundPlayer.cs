@@ -27,15 +27,10 @@ internal sealed class SoundPlayer : IDisposable
     // so the world's section changes of the boss fight are not played. With the file, this becomes MusicPieces.InRun.
     private readonly MusicPlanAdapter _adapter;
 
-    // The run (the world) whose clock the music follows; null: the piece runs free (title screen, --speed, a new world).
-    private object? _followRun;
-    private bool _planned;
+    // What happens to the music stream, frame by frame (no Raylib, tested): this class only does it.
+    private readonly MusicDirector _director = new();
     private bool _deviceOpen;
     private readonly FileLog? _log;
-
-    // The track that is playing (started, not stopped) and whether it is held.
-    private MusicTrack _playing = MusicTrack.None;
-    private bool _paused;
 
     // The sounds held while the world stands still (Hold); which ones, Core decides.
     private readonly HeldSounds _held = new();
@@ -330,40 +325,40 @@ internal sealed class SoundPlayer : IDisposable
     /// </summary>
     public void Update(MusicWish wish, float frameSeconds, CoreReading? clock = null, WorldMusic? world = null)
     {
-        var plan = clock is not null && world is not null && wish.Track is MusicTrack.Catacombs or MusicTrack.BossFight or MusicTrack.Merchant;
-        var mix = _mixer.Step(plan ? wish with { Track = MusicTrack.Catacombs } : wish, frameSeconds);
+        var plan = MusicDirector.Plans(wish, clock is not null && world is not null);
+        var mix = _mixer.Step(MusicDirector.Wished(wish, plan), frameSeconds);
         if (_musicStream is null)
         {
             return;
         }
 
         var score = plan ? world!.Score : null;
-        if (mix.Start || (mix.Track != _playing && !plan) || (plan != _planned && mix.Track != MusicTrack.None))
+        var direction = _director.Step(mix, score, clock, () => _adapter.TrackAt(_musicStream.Engine.ContentTick), _music.ContainsKey);
+        if (direction.Start)
         {
-            StartMusic(mix.Track, score, clock);
+            StartMusic(direction.Track, direction.Planned ? score : null, clock);
         }
 
-        if (!_music.ContainsKey(_playing))
+        if (direction.Silent)
         {
             return;
         }
 
-        if (mix.Paused != _paused)
+        if (direction.Pause is { } hold)
         {
-            _musicStream.Pause(mix.Paused);
-            _paused = mix.Paused;
-            _log?.Info(_paused ? $"Music held: {_playing}." : $"Music goes on: {_playing}.");
+            _musicStream.Pause(hold);
+            _log?.Info(hold ? $"Music held: {_director.Playing}." : $"Music goes on: {_director.Playing}.");
         }
 
-        if (clock is { } fresh && _followRun is not null && !ReferenceEquals(fresh.Run, _followRun))
+        if (direction.Rebase)
         {
-            Rebase(score, fresh);
+            _musicStream.Rebase(start => _adapter.Begin(score ?? MusicPlanAdapter.Idle(_director.Playing, start), start), clock!.Value, _adapter.StartTick);
         }
 
-        var following = clock is { } now && _followRun is not null && ReferenceEquals(now.Run, _followRun) ? clock : null;
+        var following = direction.Follow ? clock : null;
         _musicStream.Engine.Follow(following);
         var at = following?.Tick ?? _musicStream.Engine.ContentTick;
-        if (!_paused && _adapter.Step(at, score ?? MusicPlanAdapter.Idle(_playing, _adapter.StartTick)) is { } changed)
+        if (!_director.Paused && _adapter.Step(at, score ?? MusicPlanAdapter.Idle(_director.Playing, _adapter.StartTick)) is { } changed)
         {
             _musicStream.Engine.Plan(changed);
         }
@@ -372,37 +367,18 @@ internal sealed class SoundPlayer : IDisposable
         _musicStream.Pump();
     }
 
-    /// <summary>A track begins (or a world's music takes the stream over from the free one): the stream starts from its first frame.</summary>
+    /// <summary>A piece begins (or a world's music takes the stream over): the stream starts from its first frame.</summary>
     private void StartMusic(MusicTrack track, MusicScore? score, CoreReading? clock)
     {
         _musicStream!.Stop();
-        _planned = score is not null;
-        _playing = score?.Track ?? track;
-        _paused = false;
-        if (!_music.ContainsKey(_playing))
+        if (!_music.ContainsKey(track))
         {
             return;
         }
 
-        _followRun = clock?.Run;
-        var begin = _adapter.Begin(score ?? MusicPlanAdapter.Idle(_playing, clock?.Tick ?? 0), clock?.Tick ?? 0);
+        var begin = _adapter.Begin(score ?? MusicPlanAdapter.Idle(track, clock?.Tick ?? 0), clock?.Tick ?? 0);
         _musicStream.Start(begin, clock);
-        _log?.Info($"Music started: {_playing} '{SoundBoard.MusicFile(_playing)}'.");
-    }
-
-    /// <summary>The player died and the level began again: a new world, so Core's ticks start from 0; the piece goes on.</summary>
-    private void Rebase(MusicScore? score, CoreReading fresh)
-    {
-        _followRun = fresh.Run;
-        var playing = _adapter.TrackAt(_musicStream!.Engine.ContentTick);
-        if (score is not null && score.Track != playing)
-        {
-            // The old world was in another part (the boss fight) than the new one: that is a change of piece with no plan.
-            StartMusic(score.Track, score, fresh);
-            return;
-        }
-
-        _musicStream.Rebase(start => _adapter.Begin(score ?? MusicPlanAdapter.Idle(_playing, start), start), fresh, _adapter.StartTick);
+        _log?.Info($"Music started: {track} '{SoundBoard.MusicFile(track)}'.");
     }
 
     /// <summary>N: everything silent, or back to the master volume.</summary>
