@@ -1,4 +1,5 @@
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Gameplay;
 
@@ -13,7 +14,10 @@ public sealed partial class GameWorld
     /// drop and outro on the beat - and on the tick of the drop Gorm begins his phase 2. After ClearRooms, so the start
     /// and end of the boss fight of this tick count; before CountTheRun, so the statistics see the roar.
     /// </summary>
-    private void PaceTheMusic() => Music.Step(Ticks, _gorm, _events);
+    private void PaceTheMusic() => Music.Step(Ticks, _gorm, _events, AnyPlayerIsInTheBossRoom());
+
+    /// <summary>Whether any player stands in a boss room (issue #1219): the level music waits for the last one to leave.</summary>
+    private bool AnyPlayerIsInTheBossRoom() => Players.Any(player => RoomAt(player.Position) is { Kind: RoomKind.Boss });
 
     /// <summary>
     /// A level up waits for its bonus - but the world goes on (decision record 0008): the choice comes in as input
