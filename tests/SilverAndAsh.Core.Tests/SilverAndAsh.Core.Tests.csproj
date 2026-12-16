@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The music mixer without a sound device (issue #1205): pure arithmetic on sample buffers, no Raylib - compiled into the tests. -->
+    <Compile Include="..\..\src\SilverAndAsh.Game\Audio\Mixer\*.cs" Link="Audio\Mixer\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\SilverAndAsh.Core\SilverAndAsh.Core.csproj" />
     <!-- The fight bot decision logic (issue #803) is tested here. -->
     <ProjectReference Include="..\..\tools\SilverAndAsh.BotRun\SilverAndAsh.BotRun.csproj" />

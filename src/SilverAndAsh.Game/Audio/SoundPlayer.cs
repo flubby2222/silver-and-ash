@@ -1,8 +1,10 @@
 using System.Globalization;
 using Raylib_cs;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Audio.Mixer;
 
 namespace SilverAndAsh.Game.Audio;
 
@@ -18,8 +20,13 @@ namespace SilverAndAsh.Game.Audio;
 internal sealed class SoundPlayer : IDisposable
 {
     private readonly Dictionary<string, Sound> _sounds;
-    private readonly Dictionary<MusicTrack, Music> _music;
+    private readonly Dictionary<MusicTrack, MusicSource> _music;
     private readonly MusicMixer _mixer = new();
+    private readonly MusicStream? _musicStream;
+    private readonly MusicPlanAdapter _adapter;
+
+    // The run (the world) whose clock the music follows; null: the piece runs free (title screen, --speed, a new world).
+    private object? _followRun;
     private bool _deviceOpen;
     private readonly FileLog? _log;
 
@@ -47,11 +54,15 @@ internal sealed class SoundPlayer : IDisposable
     private float _effects = 1f;
     private float _ambience = 1f;
 
-    private SoundPlayer(bool deviceOpen, Dictionary<string, Sound> sounds, Dictionary<MusicTrack, Music> music, FileLog? log)
+    private SoundPlayer(
+        bool deviceOpen, Dictionary<string, Sound> sounds, Dictionary<MusicTrack, MusicSource> music, MusicStream? musicStream,
+        MusicBalance musicBalance, FileLog? log)
     {
         _deviceOpen = deviceOpen;
         _sounds = sounds;
         _music = music;
+        _musicStream = musicStream;
+        _adapter = new MusicPlanAdapter(musicBalance, MusicStream.SampleRate, track => _music.GetValueOrDefault(track));
         _log = log;
     }
 
@@ -63,13 +74,13 @@ internal sealed class SoundPlayer : IDisposable
     /// ambience, which the catacomb music replaces).
     /// Call after the window is open.
     /// </summary>
-    public static SoundPlayer Open(string directory, FileLog? log)
+    public static SoundPlayer Open(string directory, FileLog? log, MusicBalance? musicBalance = null)
     {
         Raylib.InitAudioDevice();
         if (!Raylib.IsAudioDeviceReady())
         {
             log?.Warning("No sound device could be opened - the game runs silent.");
-            return new SoundPlayer(false, [], [], log);
+            return new SoundPlayer(false, [], [], null, musicBalance ?? new MusicBalance(), log);
         }
 
         Raylib.SetMasterVolume(SoundBoard.MasterVolume);
@@ -86,7 +97,7 @@ internal sealed class SoundPlayer : IDisposable
         }
 
         var sounds = new Dictionary<string, Sound>(StringComparer.Ordinal);
-        var music = new Dictionary<MusicTrack, Music>();
+        var music = new Dictionary<MusicTrack, MusicSource>();
         if (list is not null)
         {
             foreach (var name in SoundBoard.SoundFiles)
@@ -112,15 +123,13 @@ internal sealed class SoundPlayer : IDisposable
                 var name = SoundBoard.MusicFile(track)!;
                 if (Checked(directory, name, list, log) is { } path)
                 {
-                    var stream = Raylib.LoadMusicStream(path);
-                    if (Raylib.IsMusicValid(stream))
+                    var clip = MusicDecoder.Load(path);
+                    if (clip is not null)
                     {
-                        stream.Looping = true;
-                        Raylib.SetMusicVolume(stream, 0f);
-                        music[track] = stream;
+                        music[track] = new MusicSource(clip, null);
                         log?.Info(string.Create(
                             CultureInfo.InvariantCulture,
-                            $"Music loaded: {track} '{name}', {Raylib.GetMusicTimeLength(stream):0.0} s, volume {SoundBoard.MusicVolume(track):0.00}."));
+                            $"Music loaded: {track} '{name}', {(double)clip.Frames / MusicStream.SampleRate:0.0} s, volume {SoundBoard.MusicVolume(track):0.00}."));
                     }
                     else
                     {
@@ -130,7 +139,7 @@ internal sealed class SoundPlayer : IDisposable
             }
         }
 
-        var player = new SoundPlayer(true, sounds, music, log);
+        var player = new SoundPlayer(true, sounds, music, music.Count > 0 ? MusicStream.Open() : null, musicBalance ?? new MusicBalance(), log);
         if (list is not null)
         {
             player.LoadLoops(directory, list);
@@ -310,53 +319,52 @@ internal sealed class SoundPlayer : IDisposable
 
     /// <summary>
     /// Once per drawn frame: lets <see cref="MusicMixer"/> step the fades towards <paramref name="wish"/> (from
-    /// <see cref="SoundBoard.MusicFor"/>) and plays what it says - one stream, every other one stopped.
+    /// <see cref="SoundBoard.MusicFor"/>) and plays what it says on the one music stream (issue #1205). The mixer follows
+    /// Core's clock <paramref name="clock"/> while there is one (null: the piece runs free).
     /// </summary>
-    public void Update(MusicWish wish, float frameSeconds)
+    public void Update(MusicWish wish, float frameSeconds, CoreReading? clock = null)
     {
         var mix = _mixer.Step(wish, frameSeconds);
+        if (_musicStream is null)
+        {
+            return;
+        }
+
         if (mix.Track != _playing || mix.Start)
         {
-            if (_music.TryGetValue(_playing, out var old))
-            {
-                Raylib.StopMusicStream(old);
-            }
-
+            _musicStream.Stop();
             _playing = mix.Track;
             _paused = false;
-            if (_music.TryGetValue(_playing, out var next))
+            if (_music.ContainsKey(_playing))
             {
-                Raylib.SetMusicVolume(next, 0f);
-                Raylib.PlayMusicStream(next);
+                _followRun = clock?.Run;
+                var plan = _adapter.Begin(_playing, clock?.Tick ?? 0);
+                _musicStream.Start(plan, clock);
                 _log?.Info($"Music started: {_playing} '{SoundBoard.MusicFile(_playing)}'.");
             }
         }
 
-        if (!_music.TryGetValue(_playing, out var stream))
+        if (!_music.ContainsKey(_playing))
         {
             return;
         }
 
         if (mix.Paused != _paused)
         {
-            if (mix.Paused)
-            {
-                Raylib.PauseMusicStream(stream);
-            }
-            else
-            {
-                Raylib.ResumeMusicStream(stream);
-            }
-
+            _musicStream.Pause(mix.Paused);
             _paused = mix.Paused;
             _log?.Info(_paused ? $"Music held: {_playing}." : $"Music goes on: {_playing}.");
         }
 
-        Raylib.SetMusicVolume(stream, mix.Volume * _ambience);
-        if (!_paused)
+        var following = clock is { } now && _followRun is not null && ReferenceEquals(now.Run, _followRun) ? clock : null;
+        _musicStream.Engine.Follow(following);
+        if (!_paused && _adapter.Step(following?.Tick ?? _musicStream.Engine.ContentTick, false, []) is { } changed)
         {
-            Raylib.UpdateMusicStream(stream);
+            _musicStream.Engine.Plan(changed);
         }
+
+        _musicStream.SetVolume(mix.Volume * _ambience);
+        _musicStream.Pump();
     }
 
     /// <summary>N: everything silent, or back to the master volume.</summary>
@@ -407,12 +415,7 @@ internal sealed class SoundPlayer : IDisposable
         }
 
         _sounds.Clear();
-        foreach (var stream in _music.Values)
-        {
-            Raylib.StopMusicStream(stream);
-            Raylib.UnloadMusicStream(stream);
-        }
-
+        _musicStream?.Dispose();
         _music.Clear();
         foreach (var stream in _loops.Values)
         {
