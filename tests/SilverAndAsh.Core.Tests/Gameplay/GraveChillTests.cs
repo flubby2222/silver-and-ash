@@ -372,6 +372,9 @@ public class GraveChillTests
         EnterGormHall(world);
         var gorm = world.Gorm!;
         gorm.TakeDamage(gorm.MaxHealth - (int)MathF.Floor(gorm.MaxHealth * balance.Gorm.Phase2Health), new List<GameEvent>());
+
+        // In the world his phase change waits for the beat of the music (issue #1207): V and at most a beat later.
+        RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2);
         Assert.True(gorm.IsInPhase2);
         Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, _ => gorm.State != GormState.Roaring), "He never stopped roaring.");
         return world;

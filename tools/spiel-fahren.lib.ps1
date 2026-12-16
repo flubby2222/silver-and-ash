@@ -9,42 +9,84 @@ function Get-FahrtDatenordner {
     Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SilverAndAsh'
 }
 
-# Copies settings.json and runs.log to <Sicherung>. A file that does not exist is noted by a marker file "<name>.fehlt",
-# so that the restore deletes what the drive created.
+# Copies a folder with .NET calls only (no wildcards: a path like aus[1] is taken literally). Timestamps and attributes are
+# kept. Hidden files are included. Errors are not swallowed.
+function Copy-FahrtOrdner([string]$Von, [string]$Nach) {
+    [IO.Directory]::CreateDirectory($Nach) | Out-Null
+    foreach ($eintrag in [IO.Directory]::GetFileSystemEntries($Von)) {
+        $ziel = Join-Path $Nach ([IO.Path]::GetFileName($eintrag))
+        if ([IO.Directory]::Exists($eintrag)) { Copy-FahrtOrdner $eintrag $ziel } else { [IO.File]::Copy($eintrag, $ziel, $true) }
+    }
+}
+
+# $true if $Pfad is $Ordner or lies below it (case-insensitive, no matter how the paths are written).
+function Test-FahrtUnter([string]$Pfad, [string]$Ordner) {
+    $p = [IO.Path]::GetFullPath($Pfad).TrimEnd('\') + '\'
+    $o = [IO.Path]::GetFullPath($Ordner).TrimEnd('\') + '\'
+    $p.StartsWith($o, [StringComparison]::OrdinalIgnoreCase)
+}
+
+# Copies settings.json, runs.log and the folder logs\ to <Sicherung>. A file or folder that does not exist is noted by a
+# marker file "<name>.fehlt", so that the restore deletes what the drive created. The copy is checked against the original
+# by checksums; if it is not complete, this throws before the drive starts.
 function Save-FahrtDaten([string]$Daten, [string]$Sicherung) {
+    if (Test-FahrtUnter $Sicherung $Daten) { throw "The backup folder '$Sicherung' must not lie inside the data folder '$Daten'." }
     New-Item -ItemType Directory -Path $Sicherung -Force | Out-Null
     foreach ($name in $script:FahrtDateien) {
         $quelle = Join-Path $Daten $name
         $ziel = Join-Path $Sicherung $name
         Remove-Item -LiteralPath $ziel, "$ziel.fehlt" -Force -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $quelle -PathType Leaf) {
-            Copy-Item -LiteralPath $quelle -Destination $ziel -Force
+            [IO.File]::Copy($quelle, $ziel, $true)
         } else {
             [IO.File]::WriteAllBytes("$ziel.fehlt", [byte[]]@())
         }
     }
+    # The game writes one game-*.log per start and keeps only ten: a few drives would push the human's own logs out.
+    $logs = Join-Path $Daten 'logs'
+    $logsKopie = Join-Path $Sicherung 'logs'
+    Remove-Item -LiteralPath $logsKopie, "$logsKopie.fehlt" -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $logs -PathType Container) {
+        Copy-FahrtOrdner $logs $logsKopie
+    } else {
+        [IO.File]::WriteAllBytes("$logsKopie.fehlt", [byte[]]@())
+    }
+    if (-not (Test-FahrtGleich (Get-FahrtPruefsummen $Daten) (Get-FahrtPruefsummen $Sicherung))) {
+        throw "The backup in '$Sicherung' is not complete: nothing was started."
+    }
 }
 
 # Puts the files back byte for byte (also the timestamps, so that even a file that only was touched looks as before).
-function Restore-FahrtDaten([string]$Daten, [string]$Sicherung) {
+# <Erwartet> are the checksums taken before the backup (Get-FahrtPruefsummen of the data folder). Before anything is
+# deleted, the backup is checked against them; if it is not complete, this throws and deletes nothing.
+function Restore-FahrtDaten([string]$Daten, [string]$Sicherung, $Erwartet) {
+    foreach ($name in $script:FahrtDateien + @('logs')) {
+        $kopie = Join-Path $Sicherung $name
+        if (-not ((Test-Path -LiteralPath "$kopie.fehlt") -or (Test-Path -LiteralPath $kopie))) {
+            throw "Backup of '$name' is missing in '$Sicherung': the data folder was not restored."
+        }
+    }
+    if (-not (Test-FahrtGleich $Erwartet (Get-FahrtPruefsummen $Sicherung))) {
+        throw "The backup in '$Sicherung' is not complete: nothing was deleted and the data folder was not restored."
+    }
     New-Item -ItemType Directory -Path $Daten -Force | Out-Null
     foreach ($name in $script:FahrtDateien) {
         $ziel = Join-Path $Daten $name
         $kopie = Join-Path $Sicherung $name
         if (Test-Path -LiteralPath "$kopie.fehlt") {
             Remove-Item -LiteralPath $ziel -Force -ErrorAction SilentlyContinue
-        } elseif (Test-Path -LiteralPath $kopie -PathType Leaf) {
-            [IO.File]::WriteAllBytes($ziel, [IO.File]::ReadAllBytes($kopie))
-            $alt = Get-Item -LiteralPath $kopie
-            $neu = Get-Item -LiteralPath $ziel
-            $neu.LastWriteTimeUtc = $alt.LastWriteTimeUtc
         } else {
-            throw "Backup of '$name' is missing in '$Sicherung': the data folder was not restored."
+            [IO.File]::Copy($kopie, $ziel, $true)
         }
     }
+    $logs = Join-Path $Daten 'logs'
+    $logsKopie = Join-Path $Sicherung 'logs'
+    Remove-Item -LiteralPath $logs -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $logsKopie -PathType Container) { Copy-FahrtOrdner $logsKopie $logs }
 }
 
-# SHA-256 of every guarded file ("-" if it does not exist): for comparing before and after.
+# SHA-256 of every guarded file ("-" if it does not exist) and of every file in logs\ (key "logs\<name>", hidden files
+# included): for comparing before and after with Test-FahrtGleich.
 function Get-FahrtPruefsummen([string]$Daten) {
     $summen = [ordered]@{}
     foreach ($name in $script:FahrtDateien) {
@@ -55,7 +97,23 @@ function Get-FahrtPruefsummen([string]$Daten) {
             $summen[$name] = '-'
         }
     }
+    $logs = Join-Path $Daten 'logs'
+    if (Test-Path -LiteralPath $logs -PathType Container) {
+        foreach ($datei in @(Get-ChildItem -LiteralPath $logs -File -Recurse -Force | Sort-Object FullName)) {
+            $summen['logs\' + $datei.FullName.Substring($logs.Length + 1)] = (Get-FileHash -LiteralPath $datei.FullName -Algorithm SHA256).Hash
+        }
+    }
     $summen
+}
+
+# $true if both checksum lists have the same files with the same hashes (a file only on one side counts as a difference).
+# Prints each difference.
+function Test-FahrtGleich($Vorher, $Nachher) {
+    $gleich = $true
+    foreach ($name in @($Vorher.Keys) + @($Nachher.Keys) | Select-Object -Unique) {
+        if ($Vorher[$name] -ne $Nachher[$name]) { $gleich = $false; Write-Host "WARNING: $name differs from before the drive." }
+    }
+    $gleich
 }
 
 # Makes two logs of the same drive comparable: time, paths, seed, version and process numbers are replaced.
