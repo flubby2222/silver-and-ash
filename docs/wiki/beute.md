@@ -24,7 +24,7 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
 
 - Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.cryptWarden`), vervielfacht mit `1 + Anzahl * balance:boons.experience` (Anzahl = gewählte Erfahrungs-Boni, nicht verzinst) ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
 - Stufenaufstieg: Der Überschuss bleibt erhalten; mehrere Stufen auf einmal sind möglich. Die Kosten je Stufe stehen in `balance:experience.levelCosts` (je Eintrag gilt ab seiner Stufe, bis der nächste beginnt).
-- Jeder Aufstieg legt ein Angebot von `balance:boons.offered` verschiedenen Boni an; im Spiel öffnet man es mit X (siehe [Bedienung](bedienung.md)); die Welt läuft währenddessen weiter ([GameWorld.Tick](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Kommentar vor `ChooseBoon`).
+- Jeder Aufstieg legt ein Angebot von `balance:boons.offered` verschiedenen Boni an; im Spiel öffnet man es mit X (siehe [Bedienung](bedienung.md)); die Welt läuft währenddessen weiter ([GameWorld.Tick](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Kommentar vor `ChooseBoon` in [GameWorld.Tick.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Tick.cs)).
 - Die vier Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl) und Erfahrung (`balance:boons.experience`). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
 - Fertigkeitspunkte: ein Punkt je `balance:skills.levelsPerPoint` Stufen (`GainSkillPointAt`). Wofür man sie ausgibt: ungeprüft.
 
