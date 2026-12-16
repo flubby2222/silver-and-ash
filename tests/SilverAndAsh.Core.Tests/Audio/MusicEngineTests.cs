@@ -71,6 +71,32 @@ public class MusicEngineTests
         }
     }
 
+    [Fact]
+    public void A_piece_planned_for_only_a_few_ticks_is_crossfaded_without_a_click_and_the_next_one_takes_over()
+    {
+        // The player turned back inside the lead: the merchant's piece is planned for 4 ticks only, then the next one starts
+        // - each with a fade of 10 ticks, longer than the piece before it plays.
+        var first = new MixSegment(0, PcmClip.Constant(Fpt * 100, 0.2f, 0.2f), null, 0, Fpt * 100, true);
+        var short4 = new MixSegment(4, PcmClip.Constant(Fpt * 100, 0.6f, 0.6f), null, 0, Fpt * 100, true, CrossFadeTicks: 10);
+        var last = new MixSegment(8, PcmClip.Constant(Fpt * 100, 0.4f, 0.4f), null, 0, Fpt * 100, true, CrossFadeTicks: 10);
+        var engine = new MusicEngine(Rate);
+        engine.Begin(new MixPlan([first, short4, last]), null);
+
+        var heard = Run(engine, blocks: 6, stallAfter: -1, stallFrames: 0);
+
+        var biggestStep = 0f;
+        for (var frame = 1; frame < Fpt * 30; frame++)
+        {
+            Assert.True(float.IsFinite(heard[frame * 2]));
+            biggestStep = Math.Max(biggestStep, Math.Abs(heard[frame * 2] - heard[(frame - 1) * 2]));
+        }
+
+        // A fade of 4 ticks changes by 0.4 over 2940 frames; a hanging fade would jump by 0.24 at once.
+        Assert.True(biggestStep < 0.001f, $"step {biggestStep}");
+        Assert.Equal(0.6f, heard[Fpt * 8 * 2], 3);
+        Assert.Equal(0.4f, heard[Fpt * 25 * 2], 3);
+    }
+
     // ---- stall -----------------------------------------------------------------------------------------------------
 
     [Fact]

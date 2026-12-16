@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Raylib_cs;
 using SilverAndAsh.Game.Audio.Mixer;
 
@@ -18,6 +19,8 @@ internal sealed unsafe class MusicStream : IDisposable
 
     private readonly AudioStream _stream;
     private readonly float[] _block = new float[BlockFrames * 2];
+    private readonly QueueModel _queue;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
     private int _filled;
     private bool _playing;
     private bool _paused;
@@ -26,6 +29,7 @@ internal sealed unsafe class MusicStream : IDisposable
     {
         _stream = stream;
         Engine = new MusicEngine(sampleRate);
+        _queue = new QueueModel(sampleRate);
     }
 
     /// <summary>The engine whose blocks this stream plays.</summary>
@@ -33,6 +37,9 @@ internal sealed unsafe class MusicStream : IDisposable
 
     /// <summary>Told after each block handed to the stream: the number of the block (from 0) - for measuring, not for the game.</summary>
     public Action<int>? BlockWritten { get; set; }
+
+    /// <summary>The frames that waited in the buffer when the last block went in - for measuring, not for the game.</summary>
+    public int LastQueued { get; private set; }
 
     /// <summary>How many blocks have been handed over since the start of the piece.</summary>
     public int BlocksWritten => _filled;
@@ -52,6 +59,7 @@ internal sealed unsafe class MusicStream : IDisposable
         Engine.Begin(plan, clock);
         Raylib.SetAudioStreamVolume(_stream, 0f);
         Raylib.PlayAudioStream(_stream);
+        _queue.Start(_clock.Elapsed.TotalSeconds);
         _playing = true;
         _paused = false;
         _filled = 0;
@@ -79,10 +87,12 @@ internal sealed unsafe class MusicStream : IDisposable
         if (paused)
         {
             Raylib.PauseAudioStream(_stream);
+            _queue.Pause(_clock.Elapsed.TotalSeconds);
         }
         else
         {
             Raylib.ResumeAudioStream(_stream);
+            _queue.Resume(_clock.Elapsed.TotalSeconds);
         }
 
         _paused = paused;
@@ -100,15 +110,17 @@ internal sealed unsafe class MusicStream : IDisposable
         }
 
         // After the start both halves of the buffer are free, so the first two blocks go in at once; later one more each
-        // time a half has played. Behind the first block nothing waits; behind every later one, a block does.
+        // time a half has played - or two, after a stall that let the buffer run dry. What waits in the buffer: QueueModel.
         while (Raylib.IsAudioStreamProcessed(_stream))
         {
-            Engine.Fill(_block, BlockFrames, _filled == 0 ? 0 : BlockFrames);
+            LastQueued = _queue.Queued(_clock.Elapsed.TotalSeconds);
+            Engine.Fill(_block, BlockFrames, LastQueued);
             fixed (float* samples = _block)
             {
                 Raylib.UpdateAudioStream(_stream, samples, BlockFrames);
             }
 
+            _queue.Wrote(BlockFrames);
             BlockWritten?.Invoke(_filled);
             _filled++;
         }
