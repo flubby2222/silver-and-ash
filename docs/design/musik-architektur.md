@@ -276,6 +276,8 @@ Die Rohausgaben stehen in `design/proben/audio/musik-architektur-1202/messung-au
 
 **Zum Mischer in der Praxis:** Er läuft im Spiel mit dem Plan, den `MusicPlanAdapter` aus `MusicConductor` und `MusicScore` baut; die Rechnung (Segmente, Überblendungen, Sprünge) ist reine Arithmetik auf Abtastwerten und steht in den Tests `MusicEngineTests`, `MusicPlanAdapterTests` und `QueueModelTests`, jeweils mit Gegenprobe (Abschnitt „Wie testen“ im Pull Request). Ein Stück, das nur wenige Ticks lang geplant ist, weil der Spieler im Vorlauf umkehrt (beobachtet: 4 Ticks), wird nur so lange überblendet, wie es spielt; das dritte Stück schneidet keine halbe Blende ab.
 
+**Regel für den Stückwechsel am Strom (MusicDirector):** Ein anderes Stück startet nie bei hörbarer Lautstärke des alten; das alte blendet an seiner Stelle aus, dann startet das neue aus der Stille – auch bei neuem Lauf während des Ausblendens nach dem Bosskampf. Zwischen Titel, Lauf, Endbild und Menü startet der Strom nur neu, wenn der Mischer ein neues Stück beginnt; im Lauf wechseln Stücke und Abschnitte über den Plan, ohne dass der Strom anhält.
+
 **Weiterhin nicht belegt:** die Latenz des Geräts hinter dem Mitschnitt, wie der Mischer mit echter Musik klingt (die Messung nutzt Testsignale; die Leitung kann nicht hören), ob die Schleifen von `boss-r43` nahtlos sind, wie viel Rechenzeit das Mischen im Spiel kostet, und ein Gerät mit echter Rate von 48 000 Hz.
 
 ## 8. Offene Entscheidungen für den Menschen

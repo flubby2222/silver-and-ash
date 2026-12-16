@@ -64,20 +64,64 @@ public class MusicDirectorTests
     }
 
     [Fact]
-    public void A_new_world_that_is_in_another_part_than_the_old_one_starts_its_piece_once_without_a_rebase()
+    public void A_new_world_that_is_in_another_part_than_the_old_one_lets_the_old_piece_fade_out_and_starts_its_own_from_silence()
     {
         var rig = new Rig();
         rig.Run(MusicTrack.BossFight, FadeInFrames + 20);
-        rig.Play(MusicTrack.None, 20);
+        rig.Play(MusicTrack.None, 30);
 
         rig.Heard = MusicTrack.BossFight;
         rig.NewWorld();
-        rig.Run(MusicTrack.Catacombs, 60);
+        rig.Run(MusicTrack.Catacombs, FadeOutFrames + FadeInFrames);
 
         Assert.Equal(
-            [(MusicTrack.BossFight, true), (MusicTrack.Catacombs, true)],
+            [(MusicTrack.BossFight, true), (MusicTrack.None, false), (MusicTrack.Catacombs, true)],
             rig.Starts.Select(start => (start.Track, start.Planned)));
+        Assert.All(rig.Starts.Skip(1), start => Assert.Equal(0f, start.Volume));
         Assert.Equal(0, rig.Rebases);
+    }
+
+    [Fact]
+    public void The_title_that_fades_out_into_a_run_does_not_follow_the_clock_of_the_new_world_until_the_run_starts()
+    {
+        var rig = new Rig();
+        rig.Play(MusicTrack.Title, FadeInFrames + 20);
+        var switched = rig.Frames;
+
+        rig.Run(MusicTrack.Catacombs, FadeOutFrames + FadeInFrames);
+
+        var started = rig.Starts[1].Frame;
+        Assert.All(rig.Follows.Where(f => f.Frame >= switched && f.Frame < started), f => Assert.False(f.Follow));
+        Assert.All(rig.Follows.Where(f => f.Frame > started), f => Assert.True(f.Follow));
+    }
+
+    [Fact]
+    public void A_piece_without_a_file_is_started_but_nothing_else_is_done_with_it()
+    {
+        var rig = new Rig();
+        rig.Missing.Add(MusicTrack.Catacombs);
+
+        rig.Run(MusicTrack.Catacombs, 60);
+        rig.Run(MusicTrack.Catacombs, 30, paused: true);
+
+        Assert.Single(rig.Starts);
+        Assert.Equal(MusicTrack.Catacombs, rig.Starts[0].Track);
+        Assert.Equal(90, rig.Silents);
+        Assert.Empty(rig.Pauses);
+        Assert.Equal(0, rig.Rebases);
+        Assert.All(rig.Follows, f => Assert.False(f.Follow));
+    }
+
+    [Fact]
+    public void A_change_of_piece_inside_a_run_is_not_a_start_of_the_stream()
+    {
+        var rig = new Rig();
+        rig.Run(MusicTrack.Catacombs, FadeInFrames + 20);
+
+        rig.Run(MusicTrack.BossFight, FadeOutFrames + FadeInFrames);
+
+        Assert.Single(rig.Starts);
+        Assert.Equal(MusicTrack.Catacombs, rig.Starts[0].Track);
     }
 
     [Fact]
@@ -133,7 +177,15 @@ public class MusicDirectorTests
 
         public int Frames { get; private set; }
 
-        public List<(int Frame, MusicTrack Track, bool Planned)> Starts { get; } = [];
+        public List<(int Frame, MusicTrack Track, bool Planned, float Volume)> Starts { get; } = [];
+
+        public List<(int Frame, bool Follow)> Follows { get; } = [];
+
+        /// <summary>Frames in which the director found no piece (or no file) to act on.</summary>
+        public int Silents { get; private set; }
+
+        /// <summary>The pieces that have no file.</summary>
+        public HashSet<MusicTrack> Missing { get; } = [];
 
         public List<bool> Pauses { get; } = [];
 
@@ -160,11 +212,17 @@ public class MusicDirectorTests
             for (var i = 0; i < frames; i++)
             {
                 var plan = MusicDirector.Plans(wish, score is not null);
-                var mix = mixer.Step(MusicDirector.Wished(wish, plan), Frame);
-                var direction = director.Step(mix, plan ? score : null, clock, () => Heard, _ => true);
+                var mix = mixer.Step(director.Wished(wish, plan), Frame);
+                var direction = director.Step(mix, plan ? score : null, clock, () => Heard, track => !Missing.Contains(track));
                 if (direction.Start)
                 {
-                    Starts.Add((Frames, direction.Track, direction.Planned));
+                    Starts.Add((Frames, direction.Track, direction.Planned, mix.Volume));
+                }
+
+                Follows.Add((Frames, direction.Follow));
+                if (direction.Silent)
+                {
+                    Silents++;
                 }
 
                 if (direction.Pause is { } hold)

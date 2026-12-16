@@ -326,7 +326,7 @@ internal sealed class SoundPlayer : IDisposable
     public void Update(MusicWish wish, float frameSeconds, CoreReading? clock = null, WorldMusic? world = null)
     {
         var plan = MusicDirector.Plans(wish, clock is not null && world is not null);
-        var mix = _mixer.Step(MusicDirector.Wished(wish, plan), frameSeconds);
+        var mix = _mixer.Step(_director.Wished(wish, plan), frameSeconds);
         if (_musicStream is null)
         {
             return;
@@ -358,7 +358,7 @@ internal sealed class SoundPlayer : IDisposable
         var following = direction.Follow ? clock : null;
         _musicStream.Engine.Follow(following);
         var at = following?.Tick ?? _musicStream.Engine.ContentTick;
-        if (!_director.Paused && _adapter.Step(at, score ?? MusicPlanAdapter.Idle(_director.Playing, _adapter.StartTick)) is { } changed)
+        if (!_director.Paused && _adapter.Step(at, (direction.Follow && _director.Planned ? score : null) ?? MusicPlanAdapter.Idle(_director.Playing, _adapter.StartTick)) is { } changed)
         {
             _musicStream.Engine.Plan(changed);
         }

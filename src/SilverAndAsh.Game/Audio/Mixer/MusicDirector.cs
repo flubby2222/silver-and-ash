@@ -35,6 +35,10 @@ internal sealed class MusicDirector
     private bool paused;
     private object? followRun;
 
+    // A new world wants another piece than the one that is playing: the mixer fades that one out to silence first, and
+    // only then does the new piece start (never a cut at an audible volume).
+    private bool fadingOut;
+
     /// <summary>The piece on the stream (started, not stopped); for a world's music the piece the world began with.</summary>
     public MusicTrack Playing { get; private set; } = MusicTrack.None;
 
@@ -55,7 +59,8 @@ internal sealed class MusicDirector
     /// What <see cref="MusicMixer"/> is asked for: while the plan runs, the mixer only fades the run in and out (one
     /// track), so a change of piece inside the run does not fade the stream out - the plan changes the piece on it.
     /// </summary>
-    public static MusicWish Wished(MusicWish wish, bool plans) => plans ? wish with { Track = MusicTrack.Catacombs } : wish;
+    public MusicWish Wished(MusicWish wish, bool plans) =>
+        fadingOut ? new MusicWish(MusicTrack.None, false) : plans ? wish with { Track = MusicTrack.Catacombs } : wish;
 
     /// <summary>
     /// One drawn frame. <paramref name="mix"/> is what <see cref="MusicMixer"/> says; <paramref name="score"/> the score
@@ -69,7 +74,7 @@ internal sealed class MusicDirector
         var start = false;
         var track = MusicTrack.None;
         var planned = false;
-        if (mix.Start || mix.Track != mixerTrack)
+        if (mix.Track != mixerTrack)
         {
             mixerTrack = mix.Track;
             (start, track, planned) = Begin(mix.Track, mix.Track == MusicTrack.None ? null : score, clock, hasFile);
@@ -103,26 +108,36 @@ internal sealed class MusicDirector
     {
         Planned = score is not null;
         Playing = score?.Track ?? mixed;
+        // Not testable on its own: the mixer reports Paused only for its current track, and a change of track already
+        // releases a hold in the frame before the new one starts, so this reset is equivalent to leaving it out.
         paused = false;
+        fadingOut = false;
         followRun = hasFile(Playing) ? clock?.Run : null;
         return (true, Playing, Planned);
     }
 
     /// <summary>
     /// The player died and the level began again: a new world, Core's ticks start from 0. The piece goes on, unless the
-    /// old world was in another part (the boss fight) than the new one: then that is a change of piece with no plan.
+    /// old world was in another part (the boss fight) than the new one: then the old piece fades out where it is and the
+    /// new one starts from silence (the mixer is wished <see cref="MusicTrack.None"/> meanwhile).
     /// </summary>
     private (bool Start, MusicTrack Track, bool Planned, bool Rebase) NewWorld(
         MusicScore? score, CoreReading fresh, Func<MusicTrack> heard, Func<MusicTrack, bool> hasFile,
         bool start, MusicTrack track, bool planned)
     {
-        followRun = fresh.Run;
-        if (score is not null && score.Track != heard())
+        if (fadingOut)
         {
-            var (_, again, _) = Begin(score.Track, score, fresh, hasFile);
-            return (true, again, true, false);
+            return (start, track, planned, false);
         }
 
+        if (score is not null && score.Track != heard())
+        {
+            // The old piece goes on, free, and fades out; the start of the new one comes with the mixer's next track.
+            fadingOut = true;
+            return (start, track, planned, false);
+        }
+
+        followRun = fresh.Run;
         return (start, track, planned, true);
     }
 }
