@@ -1,0 +1,146 @@
+using System.Collections.Frozen;
+using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
+
+namespace SilverAndAsh.Core.Tests.Audio;
+
+/// <summary>
+/// The rows of the transition table (music architecture, section 5, issue #1209) that no other test covers, and the rule
+/// that Core strikes nothing when a player dies (section 6). Every test steps tick by tick with the values the plan really
+/// has. The other rows are tested in <c>MusicPlanTests</c>, <c>MusicTests</c> and <c>MusicDirectorTests</c>.
+/// </summary>
+public class MusicTransitionsTests
+{
+    private static readonly MusicBalance Music = Balance.Default.Music;
+    private static readonly int V = Music.LeadTicks;
+    private static readonly int CatacombsBar = MusicPieces.For(MusicTrack.Catacombs)!.TicksPerBar;
+    private static readonly int BossBar = MusicPieces.BossR43.TicksPerBar;
+    private static readonly FrozenDictionary<MusicTrack, MusicPiece> WithBossR43 = MusicPieces.Build(
+        MusicPieces.For(MusicTrack.Catacombs)!, MusicPieces.For(MusicTrack.Merchant)!, MusicPieces.BossR43);
+
+    [Fact]
+    public void Merchant_to_catacombs_begins_the_catacombs_from_the_start_at_the_wish_plus_V()
+    {
+        var conductor = new MusicConductor(Music, MusicTrack.Merchant, 0);
+        Steps(conductor, 0, 99, MusicTrack.Merchant);
+
+        var score = conductor.Step(100, MusicTrack.Catacombs, false, []);
+
+        // The merchant has no grid, so the change does not wait for a bar: it lies V ticks after the wish.
+        Assert.Equal([new MusicEntry(100 + V, MusicChangeKind.Track, MusicTrack.Catacombs)], score.Plan);
+        Assert.Equal(MusicTrack.Merchant, Steps(conductor, 101, 100 + V - 1, MusicTrack.Catacombs).Track);
+        var begun = conductor.Step(100 + V, MusicTrack.Catacombs, false, []);
+        Assert.Equal(MusicTrack.Catacombs, begun.Track);
+        Assert.Equal(new MusicClock(100 + V, CatacombsBar, 60), begun.Clock);
+        Assert.Equal(0f, begun.CombatLayer);
+    }
+
+    [Fact]
+    public void Boss_fight_to_victory_today_the_outro_on_a_bar_then_silence_and_no_level_music()
+    {
+        var music = new WorldMusic(Music, 0);
+        for (var tick = 1; tick < 10; tick++)
+        {
+            music.Step(tick, null, []);
+        }
+
+        music.Step(10, null, [new BossFightStarted()]);
+        var bossBegins = music.Score.Plan.Single().Tick;
+        Assert.Equal(CatacombsBar, bossBegins);
+        for (var tick = 11; tick <= 600; tick++)
+        {
+            music.Step(tick, null, []);
+        }
+
+        // Gorm falls at 600: the outro lies on the first bar of the boss piece at or after 600 + V.
+        music.Step(601, null, [new GormDied(1), new BossFightEnded()]);
+        var outro = bossBegins + (((601 + V - bossBegins + BossBar - 1) / BossBar) * BossBar);
+        Assert.Equal([new MusicEntry(outro, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Outro)], music.Score.Plan);
+
+        for (var tick = 602; tick < outro; tick++)
+        {
+            music.Step(tick, null, []);
+            Assert.Equal(BossSections.Phase1, music.Score.Section);
+        }
+
+        music.Step(outro, null, []);
+        Assert.Equal(BossSections.Outro, music.Score.Section);
+        for (var tick = outro + 1; tick < outro + 6000; tick++)
+        {
+            music.Step(tick, null, []);
+        }
+
+        // After the outro nothing is planned and the level music is not wished again (it returns with issue #1219).
+        Assert.Equal(MusicTrack.BossFight, music.Score.Track);
+        Assert.Equal(BossSections.Outro, music.Score.Section);
+        Assert.Empty(music.Score.Plan);
+    }
+
+    [Fact]
+    public void A_boss_fight_that_ends_before_the_boss_piece_began_strikes_it_out_and_the_level_music_goes_on()
+    {
+        var music = new WorldMusic(Music, 0);
+        for (var tick = 1; tick < 10; tick++)
+        {
+            music.Step(tick, null, []);
+        }
+
+        music.Step(10, null, [new BossFightStarted()]);
+        Assert.Single(music.Score.Plan);
+        for (var tick = 11; tick < 30; tick++)
+        {
+            music.Step(tick, null, []);
+        }
+
+        music.Step(30, null, [new BossFightEnded()]);
+        Assert.Empty(music.Score.Plan);
+        for (var tick = 31; tick <= 2 * CatacombsBar; tick++)
+        {
+            music.Step(tick, null, []);
+            Assert.Equal(MusicTrack.Catacombs, music.Score.Track);
+        }
+    }
+
+    [Fact]
+    public void The_death_of_a_player_strikes_nothing_out_of_the_plan_and_the_pause_changes_nothing()
+    {
+        var conductor = new MusicConductor(Music, MusicTrack.Catacombs, 0);
+        Steps(conductor, 0, 99, MusicTrack.Catacombs);
+        var planned = conductor.Step(100, MusicTrack.Merchant, false, [new CombatStarted()]).Plan;
+        Assert.Equal(CatacombsBar, planned[0].Tick);
+
+        // The player dies one tick after the wish: the change lies a bar away, far more than V ahead, and it stays.
+        var afterDeath = conductor.Step(101, MusicTrack.Merchant, false, [new PlayerDied(1)]);
+        var held = conductor.Step(101, MusicTrack.Merchant, true, []);
+
+        Assert.Equal(planned, afterDeath.Plan);
+        Assert.Equal(planned, held.Plan);
+        Assert.Equal(MusicTrack.Merchant, Steps(conductor, 102, CatacombsBar, MusicTrack.Merchant).Track);
+    }
+
+    [Fact]
+    public void Tension_still_planned_is_struck_out_when_the_phase_change_comes_before_it()
+    {
+        var conductor = new MusicConductor(Music, MusicTrack.BossFight, 0, WithBossR43);
+        Steps(conductor, 0, 50, MusicTrack.BossFight);
+        Assert.Equal(BossBar, conductor.PlanSection(BossSections.Tension, 50));
+        Steps(conductor, 51, 60, MusicTrack.BossFight);
+
+        // Phase change due at 60: the first beat from 74 is 90, before the tension bar at 120 - the tension is struck out.
+        var drop = conductor.PlanSection(BossSections.Drop, 60);
+
+        Assert.Equal(90, drop);
+        Assert.Equal([new MusicEntry(90, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Drop)], conductor.Plan);
+    }
+
+    private static MusicScore Steps(MusicConductor conductor, long from, long to, MusicTrack wanted)
+    {
+        MusicScore? score = null;
+        for (var tick = from; tick <= to; tick++)
+        {
+            score = conductor.Step(tick, wanted, false, []);
+        }
+
+        return score ?? conductor.Step(to, wanted, false, []);
+    }
+}
