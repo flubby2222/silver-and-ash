@@ -96,7 +96,7 @@ internal sealed class MusicPlanAdapter
     {
         pieces ??= MusicPieces.InRun;
         var starts = new List<MusicEntry> { new(start, MusicChangeKind.Track, track0, section0) };
-        starts.AddRange(entries.Where(entry => entry.Kind is MusicChangeKind.Track or MusicChangeKind.Section).OrderBy(entry => entry.Tick));
+        starts.AddRange(WithoutSectionsOfPiecesThatHaveNone(entries, track0, pieces));
         var layers = entries.Where(entry => entry.Kind is MusicChangeKind.CombatLayerIn or MusicChangeKind.CombatLayerOut).ToList();
 
         var segments = new List<MixSegment>();
@@ -129,6 +129,29 @@ internal sealed class MusicPlanAdapter
         }
 
         return new MixPlan(segments);
+    }
+
+    /// <summary>
+    /// The piece and section changes of <paramref name="entries"/>, earliest first, without the section changes that fall in
+    /// a piece the table gives no sections: its file is one loop, and a section change would restart it.
+    /// </summary>
+    private static IEnumerable<MusicEntry> WithoutSectionsOfPiecesThatHaveNone(
+        IReadOnlyList<MusicEntry> entries, MusicTrack track0, FrozenDictionary<MusicTrack, MusicPiece> pieces)
+    {
+        var current = track0;
+        foreach (var entry in entries.Where(entry => entry.Kind is MusicChangeKind.Track or MusicChangeKind.Section).OrderBy(entry => entry.Tick))
+        {
+            if (entry.Kind == MusicChangeKind.Track)
+            {
+                current = entry.Track;
+            }
+            else if (pieces.GetValueOrDefault(current) is not { Sections.Count: > 0 })
+            {
+                continue;
+            }
+
+            yield return entry;
+        }
     }
 
     /// <summary>One bar of the piece before; a piece without a grid (the merchant) has none, so the new piece's bar.</summary>

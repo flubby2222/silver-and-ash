@@ -80,6 +80,19 @@ public class MusicPlanAdapterTests
     }
 
     [Fact]
+    public void A_section_change_in_a_piece_the_table_gives_no_sections_does_not_restart_its_loop()
+    {
+        // The game plays the files it has: its boss file is one loop until the cut one (R43) lands, so the world's section
+        // changes of the fight must not cut it into pieces.
+        var entries = new List<MusicEntry> { new(960, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Drop) };
+
+        var plan = MusicPlanAdapter.Translate(MusicTrack.BossFight, 0, entries, _ => Source, Fpt, MusicPieces.Table);
+
+        var segment = Assert.Single(plan.Segments);
+        Assert.True(segment.Loops);
+    }
+
+    [Fact]
     public void A_piece_without_a_file_is_silent()
     {
         var adapter = new MusicPlanAdapter(Rate, _ => null);
