@@ -12,8 +12,8 @@ namespace SilverAndAsh.Core.Audio;
 /// (P, the first beat at least V after Gorm reached half his health) it lets Gorm begin his phase 2.
 /// <para>
 /// Only ticks count, no chance and no static state (decision record 0003): every computer of a co-op game comes to
-/// the same P. The level music comes back after the fight only with the transitions (music architecture, section 5);
-/// until then the boss piece plays its outro and then stays silent.
+/// the same P. After the fight the boss piece plays its outro and stays silent; the level music comes back once the
+/// outro is over and no player stands in the boss room any more (issue #1219, music architecture, section 5).
 /// </para>
 /// </summary>
 public sealed class WorldMusic
@@ -30,6 +30,9 @@ public sealed class WorldMusic
     private bool _tensionReported;
     private bool _phaseReported;
     private bool _fallReported;
+    private bool _fightOver;
+    private bool _returning;
+    private long? _outroBegins;
 
     /// <summary>The music of a world that starts with the level music at tick <paramref name="start"/>.</summary>
     public WorldMusic(MusicBalance balance, long start)
@@ -52,8 +55,11 @@ public sealed class WorldMusic
     /// <summary>
     /// The step at the end of tick <paramref name="now"/>: the cues of <paramref name="gorm"/> and the events of the tick
     /// go to the conductor; the cues join <paramref name="events"/>, and on P Gorm begins his phase 2 (its events too).
+    /// <paramref name="aPlayerIsInTheBossRoom"/> says whether any player stands in the boss room this tick (online co-op:
+    /// one is enough); the level music waits for the last one to leave. A caller that does not know leaves it true: the
+    /// boss piece then stays silent after its outro.
     /// </summary>
-    public void Step(long now, Gorm? gorm, List<GameEvent> events)
+    public void Step(long now, Gorm? gorm, List<GameEvent> events, bool aPlayerIsInTheBossRoom = true)
     {
         ArgumentNullException.ThrowIfNull(events);
         var cues = CuesOf(gorm, events);
@@ -66,7 +72,9 @@ public sealed class WorldMusic
         }
 
         TurnBackIfTheBossPieceNeverBegan(events);
+        ReturnToTheLevelAfterTheOutro(now, events, aPlayerIsInTheBossRoom);
         Score = _conductor.Step(now, _wanted, false, [.. events, .. cues]);
+        RememberTheOutro();
         if (cues.OfType<BossPhaseDue>().Any())
         {
             PhaseChangeTick = _conductor.PlannedAt(BossSections.Drop) ?? now + _conductor.Lead;
@@ -91,6 +99,43 @@ public sealed class WorldMusic
         {
             _wanted = MusicTrack.Catacombs;
         }
+    }
+
+    /// <summary>
+    /// The fight is over and the boss piece plays its outro (issue #1219): once the outro has run out - the change is
+    /// planned V ticks ahead, so on its last V ticks - and no player stands in the boss room, the level music is wanted
+    /// again; the conductor plans it on the first bar boundary from then on and it is cross-faded in. A player who stays
+    /// keeps the room silent. Once wanted, the level music stays wanted. A fight that never reached its outro is
+    /// <see cref="TurnBackIfTheBossPieceNeverBegan"/>.
+    /// </summary>
+    private void ReturnToTheLevelAfterTheOutro(long now, List<GameEvent> events, bool aPlayerIsInTheBossRoom)
+    {
+        if (events.OfType<BossFightStarted>().Any())
+        {
+            _fightOver = false;
+            _returning = false;
+            _outroBegins = null;
+        }
+
+        _fightOver |= events.OfType<BossFightEnded>().Any();
+        var boss = MusicPieces.InRun[MusicTrack.BossFight];
+        if (_fightOver && _outroBegins is { } begins && !aPlayerIsInTheBossRoom
+            && now + _conductor.Lead >= begins + (boss.Section(BossSections.Outro).Bars * boss.TicksPerBar))
+        {
+            _returning = true;
+        }
+
+        if (_returning)
+        {
+            _wanted = MusicTrack.Catacombs;
+        }
+    }
+
+    /// <summary>The tick the outro of the boss piece begins at, as soon as the conductor has planned it.</summary>
+    private void RememberTheOutro()
+    {
+        var planned = Score.Plan.FirstOrDefault(entry => entry.Kind == MusicChangeKind.Section && entry.Section == BossSections.Outro);
+        _outroBegins = planned?.Tick ?? _outroBegins;
     }
 
     /// <summary>
