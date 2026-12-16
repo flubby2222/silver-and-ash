@@ -204,7 +204,7 @@ Ein **kurzes Übergangsstück** (eigene Datei zwischen zwei Stücken) braucht na
 | Stück-Wechsel auf dem Raster geplant (etwa Katakomben → Händler), Spieler kehrt um | Tick der Umkehr | Wechsel streichen, altes Stück läuft weiter | Wechsel läuft, Rückwechsel als neuer Eintrag ab Tick + V |
 | Boss-Vorraum → Bosskampf geplant, Spieler verlässt den Vorraum vorher | Tick des Verlassens | wie Stück-Wechsel | wie Stück-Wechsel |
 | Tod des Spielers, Rückkehr zum Titel, Laden (freies Überblenden) | Tick des Ereignisses | Core streicht nichts: Das alte Stück spielt seinen Plan weiter und wird über `SetAudioStreamVolume` in 1,5 s ausgeblendet; danach ist es aus | dasselbe; ein schon geschriebener Wechsel ist leise mit zu hören |
-| Raumwechsel ohne Raster (freies Überblenden zum Händler oder zurück) | Tick des Raumwechsels | wie Tod: nichts streichen, ausblenden | wie Tod |
+| Raumwechsel aus einem Stück ohne Raster (Händler → Katakomben; Katakomben → Händler steht oben auf dem Raster) | Tick des Raumwechsels | wie Tod: nichts streichen, ausblenden | wie Tod |
 | Pause | – | Core tickt nicht, ändert also nichts | – |
 
 Der Koop ändert daran nichts: Alle Fälle hängen nur an Ticks des Spielzustands.

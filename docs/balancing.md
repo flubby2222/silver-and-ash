@@ -122,6 +122,17 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 16.12.2026 (#1204, Musik-Uhr, vorläufig)
+
+**Anlass:** Issue #1204. Core plant die Wechsel der Musik selbst auf dem Raster der Stücke (`docs/design/musik-architektur.md`). Noch spielt Game nichts davon ab (eigener Mischer: #1205); hörbar ändert sich nichts.
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `music.leadTicks` | – | 14 Ticks (0,23 s) | Vorlauf V aus der Musik-Architektur: Ein Wechsel, ausgelöst im Tick T, beginnt an der ersten Taktgrenze ab T + V; ein geplanter Wechsel darf nur gestrichen werden, solange er mindestens V Ticks entfernt ist. 14 deckt den Puffer des Mischers (rund 186 ms) |
+| `music.combatAfterTicks` | – | 360 Ticks (6 s, **vorläufig**) | Nachlaufzeit des Kampfes: so lange ohne Anzeichen eines Kampfes (ein Gegner bemerkt, holt aus oder trifft, ein Spieler wird getroffen, ein Raum schließt sich), dann ist der Kampf vorbei und die Kampf-Schicht blendet aus. Ob „bemerkt“ der richtige Auslöser ist, ist offen (Musik-Architektur, Entscheidung 1) |
+
+Beide müssen größer als 0 sein; sonst warnt der Lader und nimmt den Standardwert. Die Bots hören keine Musik, ihre Läufe hängen von den Werten nicht ab.
+
 ### Zwischenschritt – 13.12.2026 (#1146, Wartezeit der Fernkampfwaffe nur in der Hand, vorläufig)
 
 **Anlass:** Issue #1146. Bisher lief die Wartezeit jeder getragenen Fernkampfwaffe weiter, auch in der Tasche: Schießen, wechseln, zurückwechseln gab sofort wieder einen Schuss. Jetzt läuft sie nur in der Hand. Wegstecken vor dem Puffer: nach dem Ziehen läuft die volle Wartezeit neu. Wegstecken im Puffer: nach dem Ziehen ist die Waffe schussbereit. Gilt für Zahlentaste, Mausrad, Tausch aus dem Beutel und Fallenlassen der Waffe in der Hand; mit nur einer Waffe ändert sich nichts. Die Animation je Waffe folgt in eigenen Schritten.
