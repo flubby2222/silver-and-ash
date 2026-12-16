@@ -12,8 +12,11 @@ public class GormPhase2Tests
     private static readonly int Second = SimulationClock.TicksPerSecond;
     private static readonly GormBalance Values = Balance.Default.Gorm;
 
-    /// <summary>The damage that brings him from full health to exactly the limit of phase 2.</summary>
-    private static int DownToHalf(GormBalance gorm) => gorm.MaxHealth - (int)MathF.Floor(gorm.MaxHealth * gorm.Phase2Health);
+    /// <summary>
+    /// The damage that brings him from full health to half of it. Since issue #1226 his health no longer brings phase 2
+    /// (the drop of the boss music does), so the tests call <see cref="Gorm.BeginPhase2"/> after it.
+    /// </summary>
+    private static int DownToHalf(GormBalance gorm) => gorm.MaxHealth - (gorm.MaxHealth / 2);
 
     /// <summary>An open hall, 15 cells wide and 25 deep; the player in column 7, row 3, looking along +Z.</summary>
     private static Level Hall()
@@ -67,10 +70,11 @@ public class GormPhase2Tests
             }
         }
 
-        /// <summary>Wounds him down to half his health and waits until his roar is over.</summary>
+        /// <summary>Wounds him down to half his health, lets him roar into phase 2 and waits until his roar is over.</summary>
         public void IntoPhase2()
         {
             Gorm.TakeDamage(DownToHalf(Balance.Gorm), Events);
+            Gorm.BeginPhase2(Events);
             Assert.True(Gorm.IsInPhase2);
             Run(SimulationClock.SecondsToTicks(Balance.Gorm.RoarTime));
             Assert.NotEqual(GormState.Roaring, Gorm.State);
@@ -92,23 +96,46 @@ public class GormPhase2Tests
     // ---- Phase 2 ----------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Phase_2_begins_exactly_once_when_he_falls_to_half_his_health()
+    public void His_health_alone_brings_no_phase_2_since_the_music_does()
+    {
+        // Issue #1226: the drop of the boss music begins his phase 2, not half his health.
+        var gorm = new Gorm(9, Vector3.Zero, new Random(9));
+        var events = new List<GameEvent>();
+
+        gorm.TakeDamage(DownToHalf(Values), events);
+        gorm.TakeDamage(DownToHalf(Values) / 2, events);
+
+        Assert.False(gorm.IsInPhase2);
+        Assert.DoesNotContain(events, e => e is GormRoared);
+    }
+
+    [Fact]
+    public void Phase_2_begins_exactly_once_when_it_is_called()
     {
         var gorm = new Gorm(9, Vector3.Zero, new Random(9));
         var events = new List<GameEvent>();
 
-        gorm.TakeDamage(DownToHalf(Values) - 1, events);
-        Assert.False(gorm.IsInPhase2);
-        Assert.DoesNotContain(events, e => e is GormRoared);
-
-        gorm.TakeDamage(1, events);
+        gorm.BeginPhase2(events);
         Assert.True(gorm.IsInPhase2);
         Assert.Equal(GormState.Roaring, gorm.State);
 
-        gorm.TakeDamage(1, events);
-        gorm.TakeDamage(DownToHalf(Values) / 2, events);
+        gorm.BeginPhase2(events);
+        gorm.TakeDamage(DownToHalf(Values), events);
         Assert.Single(events.OfType<GormRoared>());
         Assert.Equal(new GormRoared(9), events.OfType<GormRoared>().Single());
+    }
+
+    [Fact]
+    public void A_fallen_gorm_does_not_roar_into_phase_2()
+    {
+        var gorm = new Gorm(9, Vector3.Zero, new Random(9));
+        var events = new List<GameEvent>();
+        gorm.TakeDamage(Values.MaxHealth, events);
+
+        gorm.BeginPhase2(events);
+
+        Assert.False(gorm.IsInPhase2);
+        Assert.DoesNotContain(events, e => e is GormRoared);
     }
 
     [Fact]
@@ -128,6 +155,7 @@ public class GormPhase2Tests
     {
         var duel = new Duel(3f);
         duel.Gorm.TakeDamage(DownToHalf(Values), duel.Events);
+        duel.Gorm.BeginPhase2(duel.Events);
 
         duel.Run(SimulationClock.SecondsToTicks(Values.RoarTime) - 1);
         Assert.Equal(GormState.Roaring, duel.Gorm.State);
@@ -145,6 +173,7 @@ public class GormPhase2Tests
         Assert.NotNull(duel.Gorm.Shockwave);
 
         duel.Gorm.TakeDamage(DownToHalf(Values), duel.Events);
+        duel.Gorm.BeginPhase2(duel.Events);
 
         Assert.Equal(GormState.Roaring, duel.Gorm.State);
         Assert.Null(duel.Gorm.Shockwave);

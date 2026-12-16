@@ -46,7 +46,7 @@ public class RunMusicTests
         Assert.All(parts[..startAt], tick => Assert.Equal(RunPart.Level, tick.Part));
         Assert.Equal(RunPart.BossFight, parts[startAt].Part);
         Assert.Equal(new MusicWish(MusicTrack.BossFight, false), Wish(music, world));
-        Assert.Equal("musik-boss.ogg", SoundBoard.MusicFile(MusicTrack.BossFight));
+        Assert.Equal("musik-boss-r43.ogg", SoundBoard.MusicFile(MusicTrack.BossFight));
     }
 
     [Fact]

@@ -13,8 +13,21 @@ public class MusicPlanAdapterTests
     private const int Fpt = Rate / 60;
     private static readonly MusicBalance Music = Balance.Default.Music;
     private static readonly MusicSource Source = new(PcmClip.Constant(Fpt, 0.1f, 0.1f), null);
+    // The boss piece as it was cut before issue #1226 - phase 1 a loop, a drop that counts its grid anew - to test the
+    // adapter's sections off the bar grid; the game's own piece follows below.
     private static readonly System.Collections.Frozen.FrozenDictionary<MusicTrack, MusicPiece> WithBossR43 = MusicPieces.Build(
-        MusicPieces.For(MusicTrack.Catacombs)!, MusicPieces.For(MusicTrack.Merchant)!, MusicPieces.BossR43);
+        MusicPieces.For(MusicTrack.Catacombs)!, MusicPieces.For(MusicTrack.Merchant)!, MusicPieces.BossR43 with
+        {
+            Bars = 37,
+            ReactsToBeat = true,
+            Sections =
+            [
+                new(BossSections.Phase1, 1, 8, BossSections.Phase1),
+                new(BossSections.Drop, 17, 8, BossSections.Phase2, SectionEntrance.Beat, CountsAnew: true),
+                new(BossSections.Phase2, 25, 8, BossSections.Phase2),
+                new(BossSections.Outro, 33, 2, null),
+            ],
+        });
 
     [Fact]
     public void A_piece_without_sections_is_one_looping_segment_from_its_start_tick()
@@ -82,14 +95,38 @@ public class MusicPlanAdapterTests
     [Fact]
     public void A_section_change_in_a_piece_the_table_gives_no_sections_does_not_restart_its_loop()
     {
-        // The game plays the files it has: its boss file is one loop until the cut one (R43) lands, so the world's section
-        // changes of the fight must not cut it into pieces.
+        // A file that is one loop (as the boss file was until R43 came in, issue #1226): the world's section changes
+        // must not cut it into pieces.
         var entries = new List<MusicEntry> { new(960, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Drop) };
+        var oneLoop = MusicPieces.Build(
+            MusicPieces.For(MusicTrack.Catacombs)!,
+            new MusicPiece { Track = MusicTrack.BossFight, File = "one-loop.ogg", Bpm = 120, Bars = 8 });
 
-        var plan = MusicPlanAdapter.Translate(MusicTrack.BossFight, 0, entries, _ => Source, Fpt, MusicPieces.Table);
+        var plan = MusicPlanAdapter.Translate(MusicTrack.BossFight, 0, entries, _ => Source, Fpt, oneLoop);
 
         var segment = Assert.Single(plan.Segments);
         Assert.True(segment.Loops);
+    }
+
+    [Fact]
+    public void The_game_s_table_plays_phase_1_once_then_its_loop_from_bar_3_riser_drop_and_phase_2_from_their_bars()
+    {
+        // Issue #1226 with MusicPieces.Table: riser at 1200 (the eleventh bar, in the loop), its drop 16 s later.
+        var bar = MusicPieces.BossR43.TicksPerBar;
+        var riser = 10L * bar;
+        var entries = new List<MusicEntry>
+        {
+            new(riser, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Riser),
+            new(riser + (8 * bar), MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Drop),
+        };
+
+        var plan = MusicPlanAdapter.Translate(MusicTrack.BossFight, 0, entries, _ => Source, Fpt, MusicPieces.Table);
+
+        Assert.Equal([0L, 8L * bar, riser, riser + (8 * bar), riser + (16 * bar)], plan.Segments.Select(segment => segment.StartTick).ToArray());
+        Assert.Equal([1, 3, 9, 17, 25], plan.Segments.Select(segment => (int)(segment.FirstFrame / (bar * Fpt)) + 1).ToArray());
+        Assert.Equal([8, 6, 8, 8, 8], plan.Segments.Select(segment => (int)(segment.Frames / (bar * Fpt))).ToArray());
+        Assert.Equal([false, true, false, false, true], plan.Segments.Select(segment => segment.Loops).ToArray());
+        Assert.All(plan.Segments, segment => Assert.Equal(0, segment.GridOrigin));
     }
 
     [Fact]

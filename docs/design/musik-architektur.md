@@ -1,6 +1,6 @@
 # Musik-Architektur – wie Stücke ineinander übergehen
 
-**Stand:** 2026-12-15, Entwurf zu Issue #1202, überarbeitet nach Review und Entscheidung des Menschen zum Auslösen der zweiten Phase. Nach diesem Konzept werden alle weiteren Stücke gebaut und eingebaut. Was mit „Vorschlag“ markiert ist, ist noch nicht entschieden (Liste in Abschnitt 8).
+**Stand:** 2026-12-17. Entwurf zu Issue #1202 vom 2026-12-15; die Entscheidung zum Auslösen der zweiten Phase vom 2026-12-15 ist seit dem Urteil des Menschen vom 2026-12-16 (#1206) **überholt**, umgesetzt mit #1226 (Abschnitt 4: „Das Spiel wartet auf die Musik“). Nach diesem Konzept werden alle weiteren Stücke gebaut und eingebaut. Was mit „Vorschlag“ markiert ist, ist noch nicht entschieden (Liste in Abschnitt 8).
 
 Auftrag des Menschen vom 2026-12-15: Stücke sollen nahtlos ineinander übergehen, und die Bossmusik soll in Phasen zerschnitten werden, die rechtzeitig ausgelöst werden, um die zweite Phase einzuläuten.
 
@@ -8,8 +8,8 @@ Auftrag des Menschen vom 2026-12-15: Stücke sollen nahtlos ineinander übergehe
 
 1. **Raster:** Jedes Stück hat einen Eintrag in einer Tabelle in Core: Tempo, Schläge je Takt, Länge in Takten, Abschnitte. Jeder Wechsel geschieht an einer Taktgrenze.
 2. **Schichten:** Katakomben und Kampf sind zwei gleich lange Dateien auf demselben Raster, die immer zusammen laufen. Der Kampf blendet nur die Lautstärke der Kampf-Schicht hoch, ab einer Taktgrenze mit Vorlauf (Punkt 5), über einen Takt.
-3. **Abschnitte:** Die Bossmusik besteht aus Abschnitten (Einstieg, Phase-1-Schleife, Spannungs-Abschnitt, Drop, Phase-2-Schleife, Ausklang). Core legt fest, welcher Abschnitt an welchem Tick beginnt; Game hängt ihn ohne Lücke an.
-4. **Auslösen (entschieden):** Kurz vor der halben Lebensenergie (Schwelle in `assets/balance.json`, Vorschlag 60 %) wechselt die Musik an der ersten Taktgrenze nach dem Vorlauf in den Spannungs-Abschnitt, eine Schleife, die sich wiederholt, bis Gorm die Phase wechselt. Gorms Phasenwechsel bei 50 % rastet auf den ersten Schlag nach einem Vorlauf ein (14 bis 43 Ticks, 0,23 bis 0,72 s bei 120 BPM); Drop und Phase 2 beginnen auf diesem Schlag. Gorms Brüllen bleibt wie heute (1,5 s).
+3. **Abschnitte:** Die Bossmusik besteht aus Abschnitten, die reine Schnitte von `boss-r43` an Taktgrenzen sind (Phase 1, Phase-1-Schleife ab Takt 3, Riser, Drop, Phase-2-Schleife, Ausklang). Core legt fest, welcher Abschnitt an welchem Tick beginnt; Game hängt ihn ohne Lücke an.
+4. **Auslösen (entschieden 2026-12-16, umgesetzt mit #1226):** Fällt Gorms Lebensenergie auf die Spannungs-Schwelle (`music.tensionHealth` in `assets/balance.json`, 60 %), beginnt an der ersten Taktgrenze nach dem Vorlauf der Riser, genau einmal, 16 s lang. Gorm wechselt in die zweite Phase in dem Tick, in dem der Drop beginnt, unabhängig von seiner Lebensenergie. **Das Spiel wartet auf die Musik.** Gorms Brüllen bleibt wie bisher (1,5 s).
 5. **Eine Uhr: Core.** Core zählt Takte und Schläge in Ticks aus seinem eigenen Zustand, nie aus der Wiedergabe. Jeden Wechsel legt Core mit einem **Vorlauf V** fest (Vorschlag 14 Ticks), damit Game ihn kennt, bevor es die betroffenen Frames schreibt. Game rechnet Core-Ticks in Frames um und zieht seinen Mischer nach, in beide Richtungen.
 6. **Game spielt mit einem eigenen Mischer:** Die Messung zeigt, dass zwei Raylib-Musik-Streams nicht verlässlich gemeinsam starten (gelegentlich 10 ms Versatz) und dass ein Stream nicht lückenlos an den nächsten anschließt (140 bis 170 ms Stille). Ein eigener `AudioStream`, den Game selbst füllt, schafft beides auf den Abtastwert genau (0 Frames Versatz, 0 Frames Lücke).
 
@@ -21,7 +21,7 @@ Auftrag des Menschen vom 2026-12-15: Stücke sollen nahtlos ineinander übergehe
 - **Schicht** (englisch *layer* oder *stem*): ein Teil der Musik als eigene Datei, der mit anderen Schichten gleichzeitig läuft, etwa Trommeln über einer Grundfläche.
 - **Abschnitt:** ein zusammenhängendes Stück einer Datei von Taktgrenze zu Taktgrenze, etwa die Phase-1-Schleife des Bosses.
 - **Riser:** ein Klang, der über einige Takte anschwillt und Spannung aufbaut, bei `boss-r43` ein Chor.
-- **Spannungs-Abschnitt:** eine kurze Schleife auf dem Höhepunkt des Risers, die so lange läuft, bis Gorm die Phase wechselt.
+- **Spannungs-Abschnitt** (gestrichen mit #1226): eine kurze Schleife auf dem Höhepunkt des Risers, die so lange laufen sollte, bis Gorm die Phase wechselt.
 - **Drop:** der Moment nach dem Riser, an dem die volle Musik einsetzt.
 - **Schlag:** ein Viertel eines 4/4-Taktes, bei 120 BPM 0,5 s = 30 Ticks.
 - **Vorlauf V:** so viele Ticks legt Core einen Wechsel mindestens in die Zukunft (Abschnitt 6).
@@ -34,7 +34,7 @@ Jedes Stück bekommt einen Eintrag in einer **Tabelle in Core** (keine Datei neb
 
 | Feld | Beispiel `boss-r43` | Bedeutung |
 |---|---|---|
-| Datei | `musik-boss-kampf.ogg` | im Ordner `assets/audio` |
+| Datei | `musik-boss-r43.ogg` | im Ordner `assets/audio` |
 | Tempo | 120 BPM | aus dem Bau-Skript |
 | Schläge je Takt | 4 | aus dem Bau-Skript |
 | Takte | 34 | Länge der Datei in Takten |
@@ -55,7 +55,7 @@ Tempo und Taktart stammen aus den Bau-Skripten. Die Länge hat `tools/audio/musi
 |---|---|---|---|---|---|---|
 | `musik-hauptmenue` | im Spiel (Titel) | 60 BPM | 4,000 s (4/4 nicht belegt) | 72,000 s | 18 | ja, Taktart nicht belegt |
 | `musik-katakomben` | im Spiel (Ebene) | 60 BPM | 4,000 s (4/4 nicht belegt) | 64,000 s | 16 | ja, Taktart nicht belegt |
-| `musik-boss` | im Spiel (Bosskampf, soll in den Vorraum) | 96 BPM | 2,500 s | 40,000 s | 16 | ja |
+| `musik-boss` | im Repository, seit #1226 nicht mehr gespielt (soll in den Vorraum, #1210) | 96 BPM | 2,500 s | 40,000 s | 16 | ja |
 | `musik-haendler` | im Spiel (Händler) | kein Tempo | – | 40,000 s | – | nein, kein Raster |
 | `hub-r18-b` | abgenommen | 120 BPM | 2,000 s | 96,000 s | 48 | ja |
 | `ruhig-r21-3` „Marsch“ | abgenommen | 92 BPM | 2,609 s | 104,348 s | 40 | ja (Takt keine ganze Zahl Ticks) |
@@ -66,7 +66,7 @@ Tempo und Taktart stammen aus den Bau-Skripten. Die Länge hat `tools/audio/musi
 | `song-r26-1` „Wiegen“ | abgenommen | 90 BPM | 2,667 s | 96,000 s | 36 | ja |
 | `song-r26-4` „Hub“ | abgenommen | 120 BPM | 2,000 s | 96,000 s | 48 | ja |
 | `song-r27-3-c` „Markt“ | abgenommen | 120 BPM | 2,000 s | 96,000 s | 48 | ja |
-| `boss-r43` | abgenommen (Bosskampf) | 120 BPM | 2,000 s | 68,000 s | 34 | ja, aber ein Durchlauf ohne Schleife (siehe Abschnitt 3) |
+| `boss-r43` | im Spiel (Bosskampf, `musik-boss-r43.ogg`, seit #1226) | 120 BPM | 2,000 s | 68,000 s | 34 | ja, 2 998 800 Frames; geschleift wird in Abschnitten (siehe Abschnitt 3) |
 | Kampf-Schicht (#907) | nicht abgenommen | – | – | – | – | offen |
 
 Anmerkungen:
@@ -91,7 +91,24 @@ Anmerkungen:
 
 ## 3. Abschnitte (Bossmusik)
 
-### Schnittplan für `boss-r43`
+### Schnittplan für `boss-r43` (gilt seit #1226)
+
+Urteile des Menschen in #1206: Runde 4 lehnte die eigens gebauten Abschnitte ab („Das ist kompletter müll. Können wir nicht einfach den ursprünglichen sound nehmen und das Problem technisch lösen?“). Am 2026-12-16 hörte er in Runde 5 `runde5/hoer-12-original-geschnitten.ogg`, das Original nur an Taktgrenzen geschnitten, und urteilte: „Passt so“.
+
+Die Abschnitte sind reine Schnitte der unveränderten Datei an Taktgrenzen (120 BPM, Takt 2 s = 88 200 Frames bei 44,1 kHz, 34 Takte). Im Spiel liegt **eine Datei** (`assets/audio/musik-boss-r43.ogg`, byte-gleich mit der abgenommenen `boss-r43.ogg`, nicht neu kodiert); die Abschnitte sind Sprungmarken in `MusicPieces.BossR43`, der Mischer spielt sie aus der dekodierten Datei. `tools/audio/boss_abschnitte.py` prüft samplegenau, dass jeder Abschnitt auf Taktgrenzen liegt und die Abschnitte aneinandergehängt das Stück ergeben.
+
+| Abschnitt | Takte | Zeit in der Datei | Folge |
+|---|---|---|---|
+| Phase 1 | 1–8 | 0–16 s | einmal ganz, dann Phase-1-Schleife |
+| Phase-1-Schleife | 3–8 | 4–16 s | sich selbst, bis Gorm auf die Spannungs-Schwelle fällt; Ausgang an jeder Taktgrenze |
+| Riser | 9–16 | 16–32 s | genau einmal, 16 s, dann Drop |
+| Drop | 17–24 | 32–48 s | einmal, dann Phase-2-Schleife; Gorm wechselt im ersten Tick des Drops die Phase |
+| Phase-2-Schleife | 25–32 | 48–64 s | sich selbst, bis Gorm fällt |
+| Ausklang | 33–34 | 64–68 s | Ende, danach Stille im Bossraum |
+
+Spannungs-Schleife und Einstiegstakt entfallen. Ob die Nähte der Schleifen (Takt 8 → 3, Takt 32 → 25) im Spiel gut klingen, beurteilt der Mensch beim Spieltest; die Probe in Runde 5 enthielt beide Nähte je einmal.
+
+### Früherer Schnittplan (überholt seit 2026-12-16)
 
 Die Zeiten stammen aus den Bau-Skripten (`runde31/bauen_r31.py`: 120 BPM, 2,0-s-Takt, 34 Takte; `runde42/bauen_r42.py`: Riser von 16 s bis 32 s, Drop bei 32 s, Trommelpause 30–32 s, Hallfahne des Chors bis 41 s; `runde38/bauen_r38.py`: Schlussakkord ab Takt 33, Ausblenden ab 64,5 s; `runde43/bauen_r43.py`: r42-a mit lauterem Chor). Takte zählen ab 1.
 
@@ -116,17 +133,30 @@ Wichtig für den Schnitt:
 
 ### Wer entscheidet was
 
-Core führt für die Bossmusik einen **Abschnitts-Plan**: welcher Abschnitt an welchem Tick beginnt. Core rechnet den Tick selbst aus seinem Raster: erste Taktgrenze, beim Drop erster Schlag, die mindestens V Ticks nach dem auslösenden Tick liegt. Damit kennt Game jeden Wechsel, bevor es die Frames dieses Ticks in den Puffer schreibt (Abschnitt 6, *Vorlauf*). Game spielt nach diesem Plan; es entscheidet keinen Wechsel selbst. Die Folge-Spalte der Tabelle sagt, was ohne neuen Eintrag kommt.
+Core führt für die Bossmusik einen **Abschnitts-Plan**: welcher Abschnitt an welchem Tick beginnt. Core rechnet den Tick selbst aus seinem Raster: erste Taktgrenze, die mindestens V Ticks nach dem auslösenden Tick liegt. Damit kennt Game jeden Wechsel, bevor es die Frames dieses Ticks in den Puffer schreibt (Abschnitt 6, *Vorlauf*). Game spielt nach diesem Plan; es entscheidet keinen Wechsel selbst. Die Folge-Spalte der Tabelle sagt, was ohne neuen Eintrag kommt.
 
-Die Phase-1-Schleife darf an jeder Taktgrenze in den Spannungs-Abschnitt wechseln, nicht nur an ihrem Ende; sonst wartet die Spannung bis zu 16 s. Ob der Einstieg in die Spannung nach jedem Takt der Schleife musikalisch passt (Harmonie, Phrase), ist **nicht belegt**; das prüft der Audiodesigner beim Schnitt.
+Phase 1 und die Phase-1-Schleife dürfen an jeder Taktgrenze in den Riser wechseln, nicht nur an ihrem Ende; sonst wartet der Riser bis zu 16 s. Ob der Einstieg in den Riser nach jedem Takt musikalisch passt (Harmonie, Phrase), ist **nicht belegt**; das beurteilt der Mensch beim Spieltest.
 
 ## 4. Die zweite Phase auslösen
 
-Heute fällt Gorm bei halber Lebensenergie (`phase2Health` 0,5 von `maxHealth` 3600) sofort in Phase 2: `Gorm.TakeDamage` setzt `IsInPhase2`, bricht seinen Angriff ab, brüllt 1,5 s (`roarTime`) und schickt `GormRoared`.
+Bis #1226 fiel Gorm bei halber Lebensenergie (`phase2Health` 0,5 von `maxHealth` 3600) in Phase 2. Seit #1226 gibt es `phase2Health` nicht mehr; der Phasenwechsel (`Gorm.BeginPhase2`: `IsInPhase2`, Angriff abbrechen, 1,5 s brüllen, `GormRoared`) kommt allein aus der Musik.
 
-### Entscheidung: Spannungs-Abschnitt und Phasenwechsel auf dem Schlag
+### Entscheidung vom 2026-12-16: Das Spiel wartet auf die Musik
 
-Der Mensch hat am 2026-12-15 entschieden („Oder lässt sich ein zwischenpart bauen, der je nach timing auf gorm wartet“, „Wie du empfielst“):
+Nach dem Urteil „Passt so“ zu Runde 5 (#1206, Schnittplan in Abschnitt 3) gilt, vorläufig von der Leitung gesetzt bis zum Spieltest:
+
+1. **Schwelle:** Fällt Gorms Lebensenergie auf `music.tensionHealth` (0,6 von `maxHealth`), legt Core den Riser auf die erste Taktgrenze der Bossmusik mindestens V Ticks später. Fällt die Schwelle, bevor das Boss-Stück begonnen hat (Überblendung aus den Katakomben), zählt Core ab dem Beginn des Stücks.
+2. **Riser genau einmal:** Der Riser läuft 8 Takte, 16 s, und schleift nie. Gorm kämpft währenddessen normal und nimmt Schaden.
+3. **Phasenwechsel auf dem Drop:** Gorm wechselt die Phase in dem Tick, in dem der Drop beginnt (16 s nach dem Beginn des Risers), unabhängig von seiner Lebensenergie.
+4. **Gorm fällt im Riser oder im Drop:** Der Ausklang beginnt an der ersten Taktgrenze mindestens V Ticks nach seinem Tod. Ein Drop, der noch mindestens V Ticks voraus liegt, wird gestrichen; liegt er näher, bleibt er im Plan (er kann schon im Puffer stehen), eine Phase 2 gibt es nicht. Nach dem Ausklang ist es im Bossraum still; die Ebenen-Musik kehrt zurück, sobald kein Spieler mehr im Bossraum steht (#1219).
+5. **Großer Treffer:** Fällt die Schwelle erst kurz vor seinem Tod (ein Treffer über die Schwelle bis zum Tod), gibt es keinen Riser, nur den Ausklang.
+6. **Ohne Bossmusik** (etwa ein Test ohne Boss-Stück): Gorm wechselt V Ticks plus Riser-Länge nach der Schwelle (vorläufig).
+
+Die Wartezeit von der Schwelle bis zur zweiten Phase (16 s plus bis zu einem Takt) beurteilt der Mensch beim Spieltest.
+
+### Überholt: Spannungs-Abschnitt und Phasenwechsel auf dem Schlag (Entscheidung vom 2026-12-15)
+
+Der Mensch hatte am 2026-12-15 entschieden („Oder lässt sich ein zwischenpart bauen, der je nach timing auf gorm wartet“, „Wie du empfielst“):
 
 1. **Schwelle:** Fällt Gorms Lebensenergie auf die Spannungs-Schwelle (Wert in `assets/balance.json`, Vorschlag 0,6 von `maxHealth`), legt Core den Spannungs-Abschnitt auf die **erste Taktgrenze mindestens V Ticks später** (Tick B). Am Spiel ändert sich dabei nichts.
 2. **Spannung hält:** Der Spannungs-Abschnitt schleift, bis Gorm die Phase wechselt. Wie lange das dauert, hängt vom Spieler ab (wenige Sekunden bis über eine Minute, im Koop kürzer); die Musik wartet, nicht das Spiel.
@@ -199,8 +229,8 @@ Ein **kurzes Übergangsstück** (eigene Datei zwischen zwei Stücken) braucht na
 
 | Fall | Tick der Änderung | Liegt der Eintrag ≥ V voraus | Liegt er näher als V |
 |---|---|---|---|
-| Spannung, wenn 50 % vor ihrem Beginn B fallen | T (50 %) | immer, wenn gestrichen wird: gestrichen wird nur bei P < B, und P ≥ T + V | – (kommt nicht vor) |
-| Drop, wenn Gorm vor P stirbt | D (Tod) | Drop streichen, Ausklang ab D + V | Drop bleibt, Ausklang ab D + V im Raster des Drops (Abschnitt 4) |
+| Riser, wenn Gorm vor seinem Beginn fällt | D (Tod) | Riser und Drop streichen, Ausklang ab D + V | Riser bleibt, Ausklang an der ersten Taktgrenze ab D + V |
+| Drop, wenn Gorm im Riser fällt | D (Tod) | Drop streichen, Ausklang ab D + V | Drop bleibt, Ausklang ab D + V; keine Phase 2 (Abschnitt 4) |
 | Kampf-Schicht: Ausblenden geplant, Kampf beginnt neu | Tick des neuen Kampfes | Ausblenden streichen, Schicht bleibt laut | Ausblenden läuft, Einblenden an der nächsten Taktgrenze ab Tick + V |
 | Kampf-Schicht: Einblenden geplant, Kampf ist schon vorbei | Ende des Kampfes | Einblenden streichen, Schicht bleibt aus | Einblenden läuft, Ausblenden an der nächsten Taktgrenze ab Tick + V |
 | Stück-Wechsel auf dem Raster geplant (etwa Katakomben → Händler), Spieler kehrt um | Tick der Umkehr | Wechsel streichen, altes Stück läuft weiter | Wechsel läuft, Rückwechsel als neuer Eintrag ab Tick + V |
@@ -231,7 +261,7 @@ Die vier Abläufe:
 
 **Was zugesichert ist und was nicht:**
 
-- **Zugesichert, durch Tests in Core prüfbar:** Spannung beginnt genau auf einer Taktgrenze, Phasenwechsel und Drop genau auf einem Schlag des Core-Rasters, auf den Tick, und jeder Wechsel liegt mindestens V Ticks nach seinem Auslöser. Das hängt nicht an der Wiedergabe und ist auf jedem Rechner gleich.
+- **Zugesichert, durch Tests in Core prüfbar:** Riser, Drop und Ausklang beginnen genau auf einer Taktgrenze des Core-Rasters, der Phasenwechsel im selben Tick wie der Drop, und jeder Wechsel liegt mindestens V Ticks nach seinem Auslöser. Das hängt nicht an der Wiedergabe und ist auf jedem Rechner gleich.
 - **Ziel, nicht belegt:** Ein Wechsel setzt mit seinem Anfang ein, wenn V den tatsächlichen Pufferstand deckt (Issue 2 misst das). Nach dem Nachführen liegt der hörbare Schlag höchstens um die Toleranz (Vorschlag 20 ms) plus die Unsicherheit, wann ein Block wirklich hörbar wird, neben dem Core-Schlag. Diese Unsicherheit ist höchstens ein Teilpuffer (4096 Frames = 93 ms) plus die Latenz des Geräts, die niemand gemessen hat. Kleinere Teilpuffer verkleinern sie, erhöhen aber die Gefahr von Aussetzern; beides misst die Game-Sitzung beim Einbau.
 - **Ohne Zusage:** der Zeitraum zwischen einer Stockung und der nächsten Sprung-Grenze (Schlag, bei 96 BPM Takt: bis 0,5 s bei 120 BPM, bis 2,5 s bei 96 BPM, jeweils bis zu 186 ms mehr, weil der Sprung erst im nächsten ungeschriebenen Block liegt), ein Wechsel in diesem Zeitraum, wenn die Musik um mehr als V hinter Core liegt, und `--speed`.
 
@@ -290,8 +320,8 @@ Die Rohausgaben stehen in `design/proben/audio/musik-architektur-1202/messung-au
 
 Beim Spielen beurteilt der Mensch außerdem (vorläufig gesetzt von der Leitung, kein Entscheid vor dem Einbau nötig):
 
-- die Spannungs-Schwelle (Vorschlag 60 %, Balancing-Wert);
-- die Wartezeit bis zum Phasenwechsel: 0,23 bis 0,72 s (14 bis 43 Ticks) statt sofort. Sie folgt aus seiner Entscheidung (auf den Schlag einrasten) und dem Vorlauf, den der Puffer verlangt; wirkt sie zu lang, hilft ein kleinerer Puffer (kleineres V), nicht ein Verzicht auf den Vorlauf.
+- die Spannungs-Schwelle (60 %, Balancing-Wert);
+- die Wartezeit bis zum Phasenwechsel: 16 s Riser plus bis zu einem Takt ab der Schwelle (seit #1226, Abschnitt 4).
 
 ## 9. Vorschlag für die Einbau-Issues
 
@@ -299,7 +329,7 @@ In dieser Reihenfolge; 2 und 3 können parallel laufen, weil sie verschiedene Da
 
 1. **Core: Stück-Tabelle, Musik-Uhr und Musik-Wunsch mit Schichten und Abschnitts-Plan.** Tabelle der Stücke mit Raster und Abschnitten, Start-Tick je Stück und Abschnitt, Vorlauf V aus `balance.json` für jeden Wechsel, Wunsch um Schicht-Lautstärken und Abschnitts-Plan erweitert, Ereignisse für Kampf beginnt/endet. Tests treiben den Wunsch tickweise, auch über eine Pause, und prüfen, dass kein Plan-Eintrag näher als V am auslösenden Tick liegt und keiner geändert wird, der näher als V liegt. Risikoklasse mittel.
 2. **Game: eigener Musik-Mischer über `AudioStream`, der Core folgt.** Ersetzt den einen `Music`-Stream im `SoundPlayer` für die Musik; dekodiert beim Laden, mischt Schichten, spielt den Abschnitts-Plan lückenlos ab und führt die Position nach Core-Ticks nach (Abschnitt 6). **Umgesetzt mit #1205** (Zahlen im Abschnitt „Messung mit dem eigenen Mischer“): Misst dabei Toleranz, Puffergröße, den Pufferstand beim Lesen einer Meldung und die Latenz des Geräts (reicht V?), ob `SetAudioStreamVolume` sofort wirkt, und den Versatz nach einer Stockung, und trägt die Zahlen hier nach. Prüft die Prüfsummen wie heute (`audio.sha256`). Risikoklasse mittel.
-3. **Audio: `boss-r43` in Abschnitte schneiden und den Spannungs-Abschnitt bauen.** Aus den Bau-Skripten ausspielen, mit Hallfahnen; Nähte der Schleifen prüfen; Ausgang in den Drop nach jedem Schlag (aus der Spannungs-Schleife und aus der Phase-1-Schleife). Hörprobe der Nähte und der vier Ausgänge beim Menschen. Eintrag in `assets/HERKUNFT.md`.
-4. **Core: Spannungs-Schwelle und Gorms Phasenwechsel auf den Schlag einrasten:** Schwelle in `balance.json`, Phasenwechsel im ersten Schlag-Tick P ≥ T + V (nie ohne Vorlauf), Randfälle aus Abschnitt 4 als eigene Tests: 50 % vor Beginn der Spannung, T genau auf einem Schlag, Tod vor P mit P ≥ D + V (Drop gestrichen) und Tod vor P mit P < D + V (Drop bleibt, Ausklang danach). Für alle Fälle der Tabelle *Einträge streichen oder ändern* prüft ein Test, dass kein Eintrag näher als V gestrichen oder verschoben wird. Risikoklasse hoch (Tick-Reihenfolge des Bosskampfs).
+3. **Audio: `boss-r43` in Abschnitte schneiden und den Spannungs-Abschnitt bauen.** (Überholt: Mit #1226 wird das Original an Taktgrenzen geschnitten, ohne Spannungs-Abschnitt; siehe Abschnitt 3 und 4.) Aus den Bau-Skripten ausspielen, mit Hallfahnen; Nähte der Schleifen prüfen; Ausgang in den Drop nach jedem Schlag (aus der Spannungs-Schleife und aus der Phase-1-Schleife). Hörprobe der Nähte und der vier Ausgänge beim Menschen. Eintrag in `assets/HERKUNFT.md`.
+4. **Core: Spannungs-Schwelle und Gorms Phasenwechsel auf den Schlag einrasten** (überholt, umgesetzt in geänderter Form mit #1226: Phasenwechsel auf dem Drop)**:** Schwelle in `balance.json`, Phasenwechsel im ersten Schlag-Tick P ≥ T + V (nie ohne Vorlauf), Randfälle aus Abschnitt 4 als eigene Tests: 50 % vor Beginn der Spannung, T genau auf einem Schlag, Tod vor P mit P ≥ D + V (Drop gestrichen) und Tod vor P mit P < D + V (Drop bleibt, Ausklang danach). Für alle Fälle der Tabelle *Einträge streichen oder ändern* prüft ein Test, dass kein Eintrag näher als V gestrichen oder verschoben wird. Risikoklasse hoch (Tick-Reihenfolge des Bosskampfs).
 5. **Audio: Kampf-Schicht über der Grundschicht** auf demselben Raster bauen (gehört zu #907), danach einbauen: Kampf-Erkennung in Core, Schicht im Mischer. Hörprobe vor dem Einbau.
 6. **Übergänge zwischen Räumen** nach Abschnitt 5, sobald 1 und 2 gemergt sind; der Boss-Vorraum nur, wenn der Mensch ihn will.

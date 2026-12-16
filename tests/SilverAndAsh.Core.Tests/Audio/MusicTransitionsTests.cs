@@ -122,36 +122,40 @@ public class MusicTransitionsTests
     }
 
     [Fact]
-    public void The_death_of_a_player_strikes_nothing_out_of_the_plan_a_planned_section_of_the_boss_piece_stays()
+    public void The_death_of_a_player_strikes_nothing_out_of_the_plan_a_planned_riser_and_its_drop_stay()
     {
         // A section is not wished again every tick like a piece: only the plan keeps it.
         var conductor = new MusicConductor(Music, MusicTrack.BossFight, 0, WithBossR43);
         Steps(conductor, 0, 49, MusicTrack.BossFight);
-        var tension = conductor.Step(50, MusicTrack.BossFight, false, [new BossTensionReached(1)]).Plan.Single().Tick;
+        var planned = conductor.Step(50, MusicTrack.BossFight, false, [new BossTensionReached(1)]).Plan;
+        var riser = planned[0].Tick;
+        var drop = riser + (MusicPieces.BossR43.Section(BossSections.Riser).Bars * BossBar);
 
         var score = conductor.Step(51, MusicTrack.BossFight, false, [new PlayerDied(1)]);
 
-        Assert.Equal([new MusicEntry(tension, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Tension)], score.Plan);
-        Assert.Equal(BossSections.Tension, Steps(conductor, 52, tension, MusicTrack.BossFight).Section);
+        Assert.Equal(
+            [
+                new MusicEntry(riser, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Riser),
+                new MusicEntry(drop, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Drop),
+            ],
+            score.Plan);
+        Assert.Equal(BossSections.Riser, Steps(conductor, 52, riser, MusicTrack.BossFight).Section);
     }
 
     [Fact]
-    public void Tension_still_planned_is_struck_out_when_the_phase_change_comes_before_it()
+    public void A_riser_still_planned_is_struck_out_with_its_drop_when_gorm_falls_before_it()
     {
+        // Issue #1226: the riser lies on the bar at 120; Gorm falls at 60, so the riser is more than V ahead and goes,
+        // its drop with it, and the outro takes the first bar at or after 60 + V.
         var conductor = new MusicConductor(Music, MusicTrack.BossFight, 0, WithBossR43);
         Steps(conductor, 0, 49, MusicTrack.BossFight);
-        var tension = conductor.Step(50, MusicTrack.BossFight, false, [new BossTensionReached(1)]).Plan.Single().Tick;
-        Assert.Equal(BossBar, tension);
+        var riser = conductor.Step(50, MusicTrack.BossFight, false, [new BossTensionReached(1)]).Plan[0].Tick;
+        Assert.Equal(BossBar, riser);
         Steps(conductor, 51, 59, MusicTrack.BossFight);
 
-        // The phase change is due at 60: the first beat at or after 60 + V lies before the tension bar, so the tension is struck out.
-        var beat = MusicPieces.BossR43.TicksPerBeat;
-        var drop = (60 + V + beat - 1) / beat * beat;
-        Assert.True(drop < BossBar);
+        var plan = conductor.Step(60, MusicTrack.BossFight, false, [new GormDied(1)]).Plan;
 
-        var plan = conductor.Step(60, MusicTrack.BossFight, false, [new BossPhaseDue(1)]).Plan;
-
-        Assert.Equal([new MusicEntry(drop, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Drop)], plan);
+        Assert.Equal([new MusicEntry(BossBar, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Outro)], plan);
     }
 
     private static MusicScore Steps(MusicConductor conductor, long from, long to, MusicTrack wanted)

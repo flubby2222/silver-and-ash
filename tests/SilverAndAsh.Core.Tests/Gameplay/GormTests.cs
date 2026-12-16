@@ -127,9 +127,10 @@ public class GormTests
 
         Assert.True(gorm.IsDead);
         Assert.False(gorm.IsHittable);
-        // The first blow takes him past half his health: he roars (phase 2, issue #166).
+        // The first blow takes him past half his health, but since issue #1226 his health brings no phase 2 and no
+        // roar - the drop of the boss music does (GameWorld). Here only the hits and his death.
         var rest = Balance.Default.Gorm.MaxHealth - blow;
-        Assert.Equal([new GormHit(9, blow), new GormRoared(9), new GormHit(9, rest), new GormDied(9)], events);
+        Assert.Equal([new GormHit(9, blow), new GormHit(9, rest), new GormDied(9)], events);
     }
 
     [Fact]

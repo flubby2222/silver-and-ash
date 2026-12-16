@@ -4,14 +4,15 @@ namespace SilverAndAsh.Core.Audio;
 
 /// <summary>
 /// Where a section may begin (music architecture, section 3): the grid belongs to the section that comes, not to the one
-/// that plays - the drop begins on the beat of Gorm's phase change from wherever the piece is, the outro on a bar.
+/// that plays. Every section of the boss piece begins at a bar boundary (issue #1226); a section on the beat stays
+/// possible for a piece that needs it.
 /// </summary>
 public enum SectionEntrance
 {
     /// <summary>Only at a bar boundary.</summary>
     Bar,
 
-    /// <summary>On every beat - the drop, out of the phase 1 loop, the entry bar or the tension loop alike.</summary>
+    /// <summary>On every beat, from wherever the piece is.</summary>
     Beat,
 }
 
@@ -19,7 +20,7 @@ public enum SectionEntrance
 /// One section of a piece (music architecture, section 3): its name, its first bar (counted from 1), how many bars it
 /// has and which section comes after it without a new plan entry (<paramref name="Next"/>: itself for a loop, null for
 /// the end of the piece). <paramref name="Entrance"/>: on which grid it begins. <paramref name="CountsAnew"/>: from the
-/// start of this section the grid counts anew (the drop).
+/// start of this section the grid counts anew (for a section that may begin off the bar grid).
 /// </summary>
 public sealed record MusicSection(
     string Name, int FirstBar, int Bars, string? Next, SectionEntrance Entrance = SectionEntrance.Bar, bool CountsAnew = false)
@@ -72,7 +73,7 @@ public sealed record MusicPiece
     /// <summary>Length of one pass in bars (0 without grid).</summary>
     public int Bars { get; init; }
 
-    /// <summary>True if a change of this piece must fall on a beat (today only the boss fight's drop).</summary>
+    /// <summary>True if a change of this piece must fall on a beat (no piece of the game since issue #1226).</summary>
     public bool ReactsToBeat { get; init; }
 
     /// <summary>True if a combat layer of the same length runs on the same grid with it (music architecture, section 2).</summary>
@@ -143,46 +144,45 @@ public sealed record MusicPiece
 /// </summary>
 public static class MusicPieces
 {
-    /// <summary>The pieces in the game today (music architecture, section 1, "Bestand").</summary>
+    /// <summary>
+    /// The accepted boss piece <c>boss-r43</c> (issue #907) with its cutting plan (issue #1226, music architecture,
+    /// section 3): one file of 34 bars at 120 BPM, its sections are jump marks on bar boundaries. Phase 1 (bars 1-8) runs
+    /// once in full and then loops over bars 3-8 (bars 1-2 lack the plucker); the riser (9-16) runs once and leads into
+    /// the drop (17-24), on which Gorm begins his phase 2; phase 2 (25-32) loops until Gorm falls; the outro (33-34)
+    /// ends the piece.
+    /// </summary>
+    public static MusicPiece BossR43 { get; } = Checked(new MusicPiece
+    {
+        Track = MusicTrack.BossFight,
+        File = SoundBoard.MusicFile(MusicTrack.BossFight)!,
+        Bpm = 120,
+        Bars = 34,
+        Sections =
+        [
+            new(BossSections.Phase1, 1, 8, BossSections.Phase1Loop),
+            new(BossSections.Phase1Loop, 3, 6, BossSections.Phase1Loop),
+            new(BossSections.Riser, 9, 8, BossSections.Drop),
+            new(BossSections.Drop, 17, 8, BossSections.Phase2),
+            new(BossSections.Phase2, 25, 8, BossSections.Phase2),
+            new(BossSections.Outro, 33, 2, null),
+        ],
+    });
+
+    /// <summary>The pieces in the game (music architecture, section 1, "Bestand"); the boss fight plays <see cref="BossR43"/>.</summary>
     public static FrozenDictionary<MusicTrack, MusicPiece> Table { get; } = Build(
         new MusicPiece { Track = MusicTrack.Title, File = SoundBoard.MusicFile(MusicTrack.Title)!, Bpm = 60, Bars = 18 },
         new MusicPiece
         {
             Track = MusicTrack.Catacombs, File = SoundBoard.MusicFile(MusicTrack.Catacombs)!, Bpm = 60, Bars = 16, HasCombatLayer = true,
         },
-        new MusicPiece { Track = MusicTrack.BossFight, File = SoundBoard.MusicFile(MusicTrack.BossFight)!, Bpm = 96, Bars = 16 },
+        BossR43,
         new MusicPiece { Track = MusicTrack.Merchant, File = SoundBoard.MusicFile(MusicTrack.Merchant)! });
 
     /// <summary>
-    /// The accepted boss piece <c>boss-r43</c> with its cutting plan (music architecture, section 3), not in the game yet
-    /// (the mixer of issue #1205 plays it). The entry bar and the tension loop are new bars after the 34 of the file;
-    /// their places here are provisional until the audio designer cuts them.
+    /// The pieces the world counts its music by (issue #1207, <see cref="WorldMusic"/>): since issue #1226 the very same
+    /// table the presentation plays (<see cref="Table"/>), so the drop Core plans is the drop that sounds.
     /// </summary>
-    public static MusicPiece BossR43 { get; } = Checked(new MusicPiece
-    {
-        Track = MusicTrack.BossFight,
-        File = "musik-boss-r43.ogg",
-        Bpm = 120,
-        Bars = 37,
-        ReactsToBeat = true,
-        Sections =
-        [
-            new(BossSections.Phase1, 1, 8, BossSections.Phase1),
-            new(BossSections.Drop, 17, 8, BossSections.Phase2, SectionEntrance.Beat, CountsAnew: true),
-            new(BossSections.Phase2, 25, 8, BossSections.Phase2),
-            new(BossSections.Outro, 33, 2, null),
-            new(BossSections.Entry, 35, 1, BossSections.Phase1),
-            new(BossSections.Tension, 36, 2, BossSections.Tension),
-        ],
-    });
-
-    /// <summary>
-    /// The pieces the world counts its music by (issue #1207, <see cref="WorldMusic"/>): today's, with
-    /// <see cref="BossR43"/> in the place of the boss music - Gorm's phase change falls on its beat. The presentation
-    /// plays it once the mixer of issue #1205 is in.
-    /// </summary>
-    public static FrozenDictionary<MusicTrack, MusicPiece> InRun { get; } =
-        Build([.. Table.Values.Where(piece => piece.Track != MusicTrack.BossFight), BossR43]);
+    public static FrozenDictionary<MusicTrack, MusicPiece> InRun => Table;
 
     /// <summary>The piece for <paramref name="track"/>, or null for <see cref="MusicTrack.None"/>.</summary>
     public static MusicPiece? For(MusicTrack track) => Table.GetValueOrDefault(track);
@@ -201,19 +201,19 @@ public static class MusicPieces
     }
 }
 
-/// <summary>The section names of the boss piece (music architecture, section 3).</summary>
+/// <summary>The section names of the boss piece (music architecture, section 3, issue #1226).</summary>
 public static class BossSections
 {
-    /// <summary>One bar with a stroke on the one, for the change from the antechamber.</summary>
-    public const string Entry = "entry";
-
-    /// <summary>Phase 1, bars 1-8, loops until the tension.</summary>
+    /// <summary>Phase 1, bars 1-8, once in full; then <see cref="Phase1Loop"/>.</summary>
     public const string Phase1 = "phase1";
 
-    /// <summary>The tension loop: left after every beat into the drop.</summary>
-    public const string Tension = "tension";
+    /// <summary>Phase 1 again from bar 3 (bars 3-8), looping until the riser.</summary>
+    public const string Phase1Loop = "phase1-loop";
 
-    /// <summary>The drop, bars 17-24: phase 2 begins; the grid counts anew from here.</summary>
+    /// <summary>The riser, bars 9-16 (16 s): once, from Gorm's tension threshold on; it leads into the drop.</summary>
+    public const string Riser = "riser";
+
+    /// <summary>The drop, bars 17-24: Gorm begins his phase 2 on its first tick.</summary>
     public const string Drop = "drop";
 
     /// <summary>Phase 2, bars 25-32, loops until Gorm falls.</summary>

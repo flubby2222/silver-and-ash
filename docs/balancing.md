@@ -122,6 +122,16 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 17.12.2026 (#1226, Phasenwechsel auf dem Drop, vorläufig)
+
+**Anlass:** Issue #1226. Die Bossmusik ist jetzt boss-r43 in Abschnitten. Fällt Gorms Gesundheit auf `music.tensionHealth` (unverändert 0,6), legt Core den Riser auf die erste Taktgrenze ab T + V; Gorms Phase 2 beginnt im Tick, in dem der Drop einsetzt (16 s später), unabhängig von seiner Gesundheit. Fällt Gorm vorher, kommt keine Phase 2, sondern der Ausklang.
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `gorm.phase2Health` | 0,5 | – (gestrichen) | Der Phasenwechsel hängt jetzt am Drop, nicht mehr an der Gesundheit. Steht der Name noch in einer eigenen `balance.json`, warnt der Lader (unbekannter Name) |
+
+Bot-Vergleich gegen `main` (9abc2934), Seeds 1..6, Modi `boss`, `death`, `stuck` und `fight --weapon all`: Ausgaben byteweise gleich, 0 Befunde. Die Bots melden nur Zählungen (Boss erreicht, gewonnen), keine Zeitpunkte; dass Phase 2 jetzt später kommt, zeigen die Tests in `BossMusicTests`, nicht die Bot-Ausgabe.
+
 ### Zwischenschritt – 16.12.2026 (#1207, Spannungs-Schwelle und Phasenwechsel auf dem Schlag, vorläufig)
 
 **Anlass:** Issue #1207. Fällt Gorms Gesundheit auf die Spannungs-Schwelle, plant Core die Spannungs-Schleife der Bossmusik auf den ersten Takt ab T + V; bei halber Gesundheit (`gorm.phase2Health`, unverändert 0,5) wartet sein Phasenwechsel auf den ersten Schlag ab T + V (bei 120 BPM 14 bis 43 Ticks, 0,23 bis 0,72 s). Bis dahin bleibt er in Phase 1, greift an und nimmt Schaden.

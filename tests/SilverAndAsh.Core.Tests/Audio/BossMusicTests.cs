@@ -7,16 +7,17 @@ using static SilverAndAsh.Core.Tests.TestKit;
 namespace SilverAndAsh.Core.Tests.Audio;
 
 /// <summary>
-/// The tension threshold and Gorm's phase change on the beat (issue #1207, music architecture, sections 4 and 6): the
-/// conductor plans tension, drop and outro from the events of the fight, every step under <see cref="LeadRule"/>; the
-/// world lets Gorm begin his phase 2 on the tick of the drop. All values from <see cref="Balance.Default"/>.
+/// The tension threshold, the riser and Gorm's phase change on the drop (issues #1207 and #1226, music architecture,
+/// sections 4 and 6): the conductor plans riser, drop and outro from the events of the fight, every step under
+/// <see cref="LeadRule"/>; the world lets Gorm begin his phase 2 on the tick of the drop. The game waits for the music.
+/// All values from <see cref="Balance.Default"/>.
 /// </summary>
 public class BossMusicTests
 {
     private static readonly MusicBalance Music = Balance.Default.Music;
     private static readonly int V = Music.LeadTicks;
     private static readonly int Bar = MusicPieces.BossR43.TicksPerBar;
-    private static readonly int Beat = MusicPieces.BossR43.TicksPerBeat;
+    private static readonly int RiserTicks = MusicPieces.BossR43.Section(BossSections.Riser).Bars * Bar;
     private static readonly int Second = SimulationClock.TicksPerSecond;
     private const MusicTrack Boss = MusicTrack.BossFight;
 
@@ -26,170 +27,180 @@ public class BossMusicTests
         Player = Balance.Default.Player with { MaxHealth = 1_000_000 },
     };
 
-    // ---- tension and drop, planned from the events of the fight --------------------------------------------------
+    // ---- riser and drop, planned from the events of the fight ----------------------------------------------------
 
     [Fact]
-    public void The_tension_begins_on_the_first_bar_at_least_V_after_the_threshold()
+    public void The_riser_begins_on_the_first_bar_at_least_V_after_the_threshold_and_the_drop_16_seconds_later()
+    {
+        Assert.Equal(16 * Second, RiserTicks);
+        var rule = BossPiece(0);
+        rule.Steps(0, Bar - V - 1, Boss);
+        rule.Step(Bar - V, Boss, new BossTensionReached(1));
+        Assert.Equal(
+            [
+                new MusicEntry(Bar, MusicChangeKind.Section, Boss, BossSections.Riser),
+                new MusicEntry(Bar + RiserTicks, MusicChangeKind.Section, Boss, BossSections.Drop),
+            ],
+            rule.Conductor.Plan);
+
+        // One tick later the bar is closer than V: the next one, and the drop with it.
+        var later = BossPiece(0);
+        later.Steps(0, Bar - V, Boss);
+        later.Step(Bar - V + 1, Boss, new BossTensionReached(1));
+        Assert.Equal([2L * Bar, (2L * Bar) + RiserTicks], later.Conductor.Plan.Select(entry => entry.Tick).ToArray());
+    }
+
+    [Fact]
+    public void The_riser_plays_once_all_its_bars_then_the_drop_and_phase_2_loops()
     {
         var rule = BossPiece(0);
         rule.Steps(0, Bar - V - 1, Boss);
         rule.Step(Bar - V, Boss, new BossTensionReached(1));
-        Assert.Equal(new MusicEntry(Bar, MusicChangeKind.Section, Boss, BossSections.Tension), Assert.Single(rule.Conductor.Plan));
+        Assert.Equal(BossSections.Phase1, rule.Steps(Bar - V + 1, Bar - 1, Boss).Section);
 
-        // One tick later the bar is closer than V: the next one.
-        var later = BossPiece(0);
-        later.Steps(0, Bar - V, Boss);
-        later.Step(Bar - V + 1, Boss, new BossTensionReached(1));
-        Assert.Equal(2 * Bar, Assert.Single(later.Conductor.Plan).Tick);
-    }
+        for (var tick = (long)Bar; tick < Bar + RiserTicks; tick++)
+        {
+            Assert.Equal(BossSections.Riser, rule.Step(tick, Boss).Section);
+        }
 
-    [Fact]
-    public void Half_his_health_before_the_tension_begins_strikes_it_out_if_the_drop_comes_first()
-    {
-        // P < B: the threshold one tick too late for the first bar (B = 2 bars), half his health on the bar after it
-        // (P = the first beat from Bar + V). The tension never begins; the drop comes straight out of phase 1.
-        var rule = BossPiece(0);
-        rule.Steps(0, Bar - V, Boss);
-        rule.Step(Bar - V + 1, Boss, new BossTensionReached(1));
-        rule.Steps(Bar - V + 2, Bar - 1, Boss);
-        rule.Step(Bar, Boss, new BossPhaseDue(1));
+        var drop = Bar + RiserTicks;
+        Assert.Equal(BossSections.Drop, rule.Step(drop, Boss).Section);
+        Assert.Empty(rule.Conductor.Plan);
+        var dropBars = MusicPieces.BossR43.Section(BossSections.Drop).Bars;
+        Assert.Equal(BossSections.Drop, rule.Steps(drop + 1, drop + (dropBars * Bar) - 1, Boss).Section);
+        Assert.Equal(BossSections.Phase2, rule.Step(drop + (dropBars * Bar), Boss).Section);
 
-        var drop = Assert.Single(rule.Conductor.Plan);
-        Assert.Equal(new MusicEntry(Bar + Beat, MusicChangeKind.Section, Boss, BossSections.Drop), drop);
-        Assert.Equal(1, rule.Struck);
-        Assert.Equal(BossSections.Phase1, rule.Steps(Bar + 1, Bar + Beat - 1, Boss).Section);
-        Assert.Equal(BossSections.Drop, rule.Steps(Bar + Beat, 2 * Bar, Boss).Section);
-    }
-
-    [Fact]
-    public void Half_his_health_after_the_tension_lets_it_run_from_B_to_P()
-    {
-        // P >= B: tension on the first bar, half his health 10 ticks before it - the drop on the first beat after.
-        var rule = BossPiece(0);
-        rule.Steps(0, 49, Boss);
-        rule.Step(50, Boss, new BossTensionReached(1));
-        rule.Steps(51, Bar - 11, Boss);
-        rule.Step(Bar - 10, Boss, new BossPhaseDue(1));
-
-        Assert.Equal(
-            [
-                new MusicEntry(Bar, MusicChangeKind.Section, Boss, BossSections.Tension),
-                new MusicEntry(Bar + Beat, MusicChangeKind.Section, Boss, BossSections.Drop),
-            ],
-            rule.Conductor.Plan);
-        Assert.Equal(BossSections.Tension, rule.Steps(Bar - 9, Bar + Beat - 1, Boss).Section);
-        Assert.Equal(BossSections.Drop, rule.Step(Bar + Beat, Boss).Section);
+        // Phase 2 loops until Gorm falls: three times its length later it still plays.
+        Assert.Equal(BossSections.Phase2, rule.Steps(drop + (dropBars * Bar) + 1, drop + (4 * dropBars * Bar), Boss).Section);
         Assert.Equal(0, rule.Struck);
     }
 
     [Fact]
-    public void Tension_and_drop_on_one_tick_leave_only_the_drop()
+    public void Phase_1_runs_once_through_and_then_loops_from_bar_3()
     {
-        // Review of PR #1211: a drop planned onto the tick of the tension replaces it - both there, one would never sound.
-        var apart = BossPiece(0);
-        apart.Steps(0, 49, Boss);
-        apart.Step(50, Boss, new BossTensionReached(1));
-        apart.Steps(51, Bar - V - 1, Boss);
-        apart.Step(Bar - V, Boss, new BossPhaseDue(1));
-        Assert.Equal(new MusicEntry(Bar, MusicChangeKind.Section, Boss, BossSections.Drop), Assert.Single(apart.Conductor.Plan));
+        var boss = MusicPieces.BossR43;
+        var loop = boss.Section(BossSections.Phase1Loop);
+        Assert.Equal((3, 6, true), (loop.FirstBar, loop.Bars, loop.Loops));
+        Assert.Equal(BossSections.Phase1Loop, boss.Section(BossSections.Phase1).Next);
 
-        // A blow over both thresholds in one tick: the same.
-        var together = BossPiece(0);
-        together.Steps(0, Bar - V - 1, Boss);
-        together.Step(Bar - V, Boss, new BossTensionReached(1), new BossPhaseDue(1));
-        Assert.Equal(new MusicEntry(Bar, MusicChangeKind.Section, Boss, BossSections.Drop), Assert.Single(together.Conductor.Plan));
-        Assert.Equal(BossSections.Drop, together.Steps(Bar - V + 1, Bar, Boss).Section);
-    }
-
-    [Fact]
-    public void The_threshold_after_the_drop_is_planned_changes_nothing()
-    {
         var rule = BossPiece(0);
-        rule.Steps(0, 49, Boss);
-        rule.Step(50, Boss, new BossPhaseDue(1));
-        var plan = rule.Conductor.Plan.ToList();
-
-        rule.Step(51, Boss, new BossTensionReached(1));
-        Assert.Equal(plan, rule.Conductor.Plan);
-        rule.Steps(52, 3 * Beat, Boss);
-        rule.Step((3 * Beat) + 1, Boss, new BossTensionReached(1));
+        Assert.Equal(BossSections.Phase1, rule.Steps(0, (8 * Bar) - 1, Boss).Section);
+        Assert.Equal(BossSections.Phase1Loop, rule.Step(8 * Bar, Boss).Section);
+        Assert.Equal(BossSections.Phase1Loop, rule.Steps((8 * Bar) + 1, 30 * Bar, Boss).Section);
         Assert.Empty(rule.Conductor.Plan);
     }
 
     [Fact]
-    public void The_phase_change_waits_at_least_V_and_at_most_a_beat_more_on_a_beat()
+    public void The_threshold_reported_again_changes_nothing()
     {
-        // Every tick of a bar as T: P is a beat of the piece, V to V + a beat - 1 later (14 to 43 ticks at 120 BPM).
-        var waits = new List<long>();
-        for (var t = 1; t <= Bar; t++)
-        {
-            var rule = BossPiece(0);
-            rule.Steps(0, t - 1, Boss);
-            rule.Step(t, Boss, new BossPhaseDue(1));
-            var p = rule.Conductor.PlannedAt(BossSections.Drop)!.Value;
-            Assert.Equal(0, p % Beat);
-            waits.Add(p - t);
-        }
-
-        Assert.Equal(V, waits.Min());
-        Assert.Equal(V + Beat - 1, waits.Max());
-    }
-
-    [Fact]
-    public void Half_his_health_exactly_on_a_beat_waits_for_the_next_one()
-    {
-        // V is shorter than a beat: from a beat the first beat at least V ahead is the next one.
         var rule = BossPiece(0);
-        rule.Steps(0, (2 * Beat) - 1, Boss);
-        rule.Step(2 * Beat, Boss, new BossPhaseDue(1));
-        Assert.Equal(3 * Beat, rule.Conductor.PlannedAt(BossSections.Drop));
+        rule.Steps(0, 49, Boss);
+        rule.Step(50, Boss, new BossTensionReached(1));
+        var plan = rule.Conductor.Plan.ToList();
 
-        // And V before a beat it lies on that very beat.
-        var close = BossPiece(0);
-        close.Steps(0, (3 * Beat) - V - 1, Boss);
-        close.Step((3 * Beat) - V, Boss, new BossPhaseDue(1));
-        Assert.Equal(3 * Beat, close.Conductor.PlannedAt(BossSections.Drop));
+        // Planned, begun, past the drop: no second riser.
+        rule.Step(51, Boss, new BossTensionReached(1));
+        Assert.Equal(plan, rule.Conductor.Plan);
+        rule.Steps(52, Bar + 10, Boss);
+        rule.Step(Bar + 11, Boss, new BossTensionReached(1));
+        Assert.Equal([plan[1]], rule.Conductor.Plan);
+        rule.Steps(Bar + 12, Bar + RiserTicks + 10, Boss);
+        rule.Step(Bar + RiserTicks + 11, Boss, new BossTensionReached(1));
+        Assert.Empty(rule.Conductor.Plan);
+        Assert.Equal(0, rule.Struck);
     }
 
-    // ---- Gorm falls before P -------------------------------------------------------------------------------------
+    // ---- Gorm falls before the drop ------------------------------------------------------------------------------
 
     [Fact]
-    public void Gorm_falling_at_least_V_before_the_drop_strikes_it_and_the_outro_follows_V_after_his_fall()
+    public void Gorm_falling_at_least_V_before_the_riser_strikes_riser_and_drop_and_the_outro_takes_the_bar()
     {
-        // The piece starts at 23 (bars at 23 + 120 k); T 1000, P 1043, D 1020: P >= D + V, so the drop goes and the
-        // outro lies on the first bar from 1034 - 1103.
-        var rule = BossPiece(23);
-        rule.Steps(23, 999, Boss);
-        rule.Step(1000, Boss, new BossPhaseDue(1));
-        Assert.Equal(1043, rule.Conductor.PlannedAt(BossSections.Drop));
-        rule.Steps(1001, 1019, Boss);
+        var rule = BossPiece(0);
+        rule.Steps(0, Bar - V, Boss);
+        rule.Step(Bar - V + 1, Boss, new BossTensionReached(1));
+        rule.Steps(Bar - V + 2, (2 * Bar) - V - 1, Boss);
 
-        rule.Step(1020, Boss, new GormDied(1));
+        rule.Step((2 * Bar) - V, Boss, new GormDied(1));
 
-        Assert.Equal(new MusicEntry(1103, MusicChangeKind.Section, Boss, BossSections.Outro), Assert.Single(rule.Conductor.Plan));
-        Assert.Equal(BossSections.Phase1, rule.Steps(1021, 1102, Boss).Section);
-        Assert.Equal(BossSections.Outro, rule.Step(1103, Boss).Section);
+        Assert.Equal([new MusicEntry(2 * Bar, MusicChangeKind.Section, Boss, BossSections.Outro)], rule.Conductor.Plan);
+        Assert.Equal(2, rule.Struck);
+        Assert.Equal(BossSections.Phase1, rule.Steps((2 * Bar) - V + 1, (2 * Bar) - 1, Boss).Section);
+        Assert.Equal(BossSections.Outro, rule.Step(2 * Bar, Boss).Section);
     }
 
     [Fact]
-    public void Gorm_falling_closer_than_V_before_the_drop_keeps_it_and_the_outro_follows_on_its_grid()
+    public void Gorm_falling_closer_than_V_before_the_riser_keeps_it_one_bar_and_the_outro_follows()
     {
-        // Music architecture, section 4: T 1000, P 1043, D 1040 - the drop stays, the outro on 1163.
-        var rule = BossPiece(23);
-        rule.Steps(23, 999, Boss);
-        rule.Step(1000, Boss, new BossPhaseDue(1));
-        rule.Steps(1001, 1039, Boss);
+        // The riser is in the mixer's buffer already; its drop is still 16 s ahead and goes.
+        var rule = BossPiece(0);
+        rule.Steps(0, Bar - V, Boss);
+        rule.Step(Bar - V + 1, Boss, new BossTensionReached(1));
+        rule.Steps(Bar - V + 2, (2 * Bar) - V, Boss);
 
-        rule.Step(1040, Boss, new GormDied(1));
+        rule.Step((2 * Bar) - V + 1, Boss, new GormDied(1));
 
         Assert.Equal(
             [
-                new MusicEntry(1043, MusicChangeKind.Section, Boss, BossSections.Drop),
-                new MusicEntry(1163, MusicChangeKind.Section, Boss, BossSections.Outro),
+                new MusicEntry(2 * Bar, MusicChangeKind.Section, Boss, BossSections.Riser),
+                new MusicEntry(3 * Bar, MusicChangeKind.Section, Boss, BossSections.Outro),
             ],
             rule.Conductor.Plan);
-        Assert.Equal(BossSections.Drop, rule.Steps(1041, 1162, Boss).Section);
-        Assert.Equal(BossSections.Outro, rule.Step(1163, Boss).Section);
+        Assert.Equal(BossSections.Riser, rule.Steps((2 * Bar) - V + 2, (3 * Bar) - 1, Boss).Section);
+        Assert.Equal(BossSections.Outro, rule.Step(3 * Bar, Boss).Section);
+    }
+
+    [Fact]
+    public void Gorm_falling_in_the_riser_strikes_the_drop_and_the_outro_follows_V_after_his_fall()
+    {
+        // Riser from 120, drop planned for 1080; he falls at 420: the outro on the first bar from 434 - 480.
+        var rule = BossPiece(0);
+        rule.Steps(0, Bar - V - 1, Boss);
+        rule.Step(Bar - V, Boss, new BossTensionReached(1));
+        rule.Steps(Bar - V + 1, 419, Boss);
+
+        rule.Step(420, Boss, new GormDied(1));
+
+        Assert.Equal([new MusicEntry(4 * Bar, MusicChangeKind.Section, Boss, BossSections.Outro)], rule.Conductor.Plan);
+        Assert.Equal(1, rule.Struck);
+        Assert.Equal(BossSections.Riser, rule.Steps(421, (4 * Bar) - 1, Boss).Section);
+        Assert.Equal(BossSections.Outro, rule.Step(4 * Bar, Boss).Section);
+    }
+
+    [Fact]
+    public void Gorm_falling_closer_than_V_before_the_drop_keeps_it_and_the_outro_follows_on_the_next_bar()
+    {
+        var drop = Bar + RiserTicks;
+        var rule = BossPiece(0);
+        rule.Steps(0, Bar - V - 1, Boss);
+        rule.Step(Bar - V, Boss, new BossTensionReached(1));
+        rule.Steps(Bar - V + 1, drop - V, Boss);
+
+        rule.Step(drop - V + 1, Boss, new GormDied(1));
+
+        Assert.Equal(
+            [
+                new MusicEntry(drop, MusicChangeKind.Section, Boss, BossSections.Drop),
+                new MusicEntry(drop + Bar, MusicChangeKind.Section, Boss, BossSections.Outro),
+            ],
+            rule.Conductor.Plan);
+        Assert.Equal(BossSections.Drop, rule.Steps(drop - V + 2, drop + Bar - 1, Boss).Section);
+        Assert.Equal(BossSections.Outro, rule.Step(drop + Bar, Boss).Section);
+    }
+
+    [Fact]
+    public void Gorm_falling_in_the_drop_brings_the_outro_V_after_his_fall()
+    {
+        var drop = Bar + RiserTicks;
+        var rule = BossPiece(0);
+        rule.Steps(0, Bar - V - 1, Boss);
+        rule.Step(Bar - V, Boss, new BossTensionReached(1));
+        rule.Steps(Bar - V + 1, drop + 19, Boss);
+
+        rule.Step(drop + 20, Boss, new GormDied(1));
+
+        Assert.Equal([new MusicEntry(drop + Bar, MusicChangeKind.Section, Boss, BossSections.Outro)], rule.Conductor.Plan);
+        Assert.Equal(BossSections.Drop, rule.Steps(drop + 21, drop + Bar - 1, Boss).Section);
+        Assert.Equal(BossSections.Outro, rule.Step(drop + Bar, Boss).Section);
     }
 
     [Fact]
@@ -212,10 +223,24 @@ public class BossMusicTests
         Assert.Equal(MusicTrack.Catacombs, rule.Steps(102, 2 * Bar, MusicTrack.Catacombs).Track);
     }
 
+    [Fact]
+    public void The_threshold_while_a_change_of_piece_is_planned_plans_no_riser()
+    {
+        // The riser would begin in the level music, which has none: nothing is planned, nothing throws.
+        var rule = BossPiece(0);
+        rule.Steps(0, 99, Boss);
+        var change = Assert.Single(rule.Step(100, MusicTrack.Catacombs).Plan);
+
+        rule.Step(101, MusicTrack.Catacombs, new BossTensionReached(1));
+
+        Assert.Equal(change, Assert.Single(rule.Conductor.Plan));
+        Assert.Null(rule.Conductor.Rise(102));
+    }
+
     // ---- every row of the table "Einträge streichen oder ändern" -------------------------------------------------
 
     [Theory]
-    [InlineData("tension struck out by the drop")]
+    [InlineData("riser struck out, Gorm falls")]
     [InlineData("drop struck out, Gorm falls")]
     [InlineData("drop stays, Gorm falls")]
     [InlineData("fade-out struck out, fight anew")]
@@ -235,9 +260,9 @@ public class BossMusicTests
         // closer than V and nothing closer than V was struck out or moved; each row also checks its own outcome.
         var rule = row switch
         {
-            "tension struck out by the drop" => TensionStruckOutByTheDrop(),
-            "drop struck out, Gorm falls" => GormFalls(1020, dropStays: false),
-            "drop stays, Gorm falls" => GormFalls(1040, dropStays: true),
+            "riser struck out, Gorm falls" => RiserStruckOut(),
+            "drop struck out, Gorm falls" => GormFalls(Bar + RiserTicks - V, dropStays: false),
+            "drop stays, Gorm falls" => GormFalls(Bar + RiserTicks - V + 1, dropStays: true),
             "fade-out struck out, fight anew" => FightAnew(offBy: V),
             "fade-out stays, fight anew" => FightAnew(offBy: V - 1),
             "fade-in struck out, fight over" => FightOver(offBy: V),
@@ -255,24 +280,25 @@ public class BossMusicTests
         Assert.True(rule.Added > 0, $"{row}: nothing was planned - the row proved nothing.");
     }
 
-    private static LeadRule TensionStruckOutByTheDrop()
+    private static LeadRule RiserStruckOut()
     {
         var rule = BossPiece(0);
         rule.Steps(0, Bar - V, Boss);
         rule.Step(Bar - V + 1, Boss, new BossTensionReached(1));
-        rule.Steps(Bar - V + 2, Bar - 1, Boss);
-        rule.Step(Bar, Boss, new BossPhaseDue(1));
-        Assert.Null(rule.Conductor.PlannedAt(BossSections.Tension));
-        Assert.Equal(1, rule.Struck);
+        rule.Steps(Bar - V + 2, (2 * Bar) - V - 1, Boss);
+        rule.Step((2 * Bar) - V, Boss, new GormDied(1));
+        Assert.Null(rule.Conductor.PlannedAt(BossSections.Riser));
+        Assert.Null(rule.Conductor.PlannedAt(BossSections.Drop));
+        Assert.Equal(2, rule.Struck);
         return rule;
     }
 
     private static LeadRule GormFalls(long death, bool dropStays)
     {
-        var rule = BossPiece(23);
-        rule.Steps(23, 999, Boss);
-        rule.Step(1000, Boss, new BossPhaseDue(1));
-        rule.Steps(1001, death - 1, Boss);
+        var rule = BossPiece(0);
+        rule.Steps(0, Bar - V - 1, Boss);
+        rule.Step(Bar - V, Boss, new BossTensionReached(1));
+        rule.Steps(Bar - V + 1, death - 1, Boss);
         rule.Step(death, Boss, new GormDied(1));
         Assert.Equal(dropStays, rule.Conductor.PlannedAt(BossSections.Drop) is not null);
         Assert.NotNull(rule.Conductor.PlannedAt(BossSections.Outro));
@@ -325,7 +351,7 @@ public class BossMusicTests
     {
         var rule = BossPiece(0);
         rule.Steps(0, 49, Boss);
-        rule.Step(50, Boss, new BossPhaseDue(1));
+        rule.Step(50, Boss, new BossTensionReached(1));
         rule.Step(51, MusicTrack.None);
         Assert.Equal(MusicTrack.None, rule.Steps(52, 2 * Bar, MusicTrack.None).Track);
         return rule;
@@ -438,40 +464,42 @@ public class BossMusicTests
         Assert.Equal((MusicTrack.Catacombs, 1f), (home.Track, home.CombatLayer));
     }
 
-    // ---- the world: Gorm waits for the beat ----------------------------------------------------------------------
+    // ---- the world: the game waits for the music -----------------------------------------------------------------
 
     [Fact]
-    public void In_the_world_Gorm_changes_phase_on_the_drop_V_and_at_most_a_beat_after_half_his_health()
+    public void In_the_world_Gorm_changes_phase_on_the_drop_16_seconds_after_the_riser_whatever_his_health()
     {
         var (world, gorm) = BossPieceIsPlaying();
         var hit = new List<GameEvent>();
-        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Gorm.Phase2Health), hit);
+        gorm.TakeDamage(gorm.Health - Threshold(gorm, Tough), hit);
         Assert.DoesNotContain(hit, e => e is GormRoared);
-        Assert.False(gorm.IsInPhase2);
-        Assert.True(gorm.IsPhase2Due);
 
-        // T is the next tick; until P he stays in phase 1 and still takes damage.
+        // T is the next tick: the riser on the first bar of the boss piece at least V ahead, P right after it.
         world.Tick(PlayerInput.None);
         var t = world.Ticks;
         var clock = world.Music.Score.Clock;
-        Assert.Contains(world.Events, e => e is BossPhaseDue);
-        var health = gorm.Health;
-        gorm.TakeDamage(1, []);
-        Assert.Equal(health - 1, gorm.Health);
-        while (!gorm.IsInPhase2 && world.Ticks < t + Second)
+        Assert.Contains(world.Events, e => e is BossTensionReached);
+        var riser = world.Music.Score.Plan.Single(entry => entry.Section == BossSections.Riser).Tick;
+        Assert.InRange(riser - t, V, V + Bar - 1);
+        Assert.Equal(0, (riser - clock.Start) % Bar);
+        Assert.Equal(riser + RiserTicks, world.Music.PhaseChangeTick);
+
+        // Until P he fights in phase 1 and still takes damage - down to his last point of health, no phase 2.
+        gorm.TakeDamage(gorm.Health - 1, []);
+        Assert.Equal(1, gorm.Health);
+        while (!gorm.IsInPhase2 && world.Ticks < t + (20 * Second))
         {
             Assert.NotEqual(GormState.Roaring, gorm.State);
+            Assert.Equal(world.Ticks >= riser ? BossSections.Riser : BossSections.Phase1, world.Music.Score.Section);
             world.Tick(PlayerInput.None);
             Assert.Equal(gorm.IsInPhase2, world.Events.Any(e => e is GormRoared));
         }
 
         var p = world.Ticks;
         Assert.True(gorm.IsInPhase2);
-        Assert.InRange(p - t, V, V + Beat - 1);
-        Assert.Equal(0, (p - clock.Start) % Beat);
+        Assert.Equal(riser + RiserTicks, p);
         Assert.Equal(p, world.Music.PhaseChangeTick);
         Assert.Equal(BossSections.Drop, world.Music.Score.Section);
-        Assert.Equal(p, world.Music.Score.Clock.Start);
         Assert.Equal(GormState.Roaring, gorm.State);
         Assert.Null(gorm.Attack);
     }
@@ -492,13 +520,58 @@ public class BossMusicTests
             gorm.TakeDamage(1, []);
             world.Tick(PlayerInput.None);
             Assert.Contains(world.Events, e => e is BossTensionReached);
-            var tension = world.Music.Score.Plan.Single(entry => entry.Section == BossSections.Tension).Tick;
-            Assert.InRange(tension - world.Ticks, V, V + Bar - 1);
-            Assert.Equal(0, (tension - world.Music.Score.Clock.Start) % Bar);
+            var riser = world.Music.Score.Plan.Single(entry => entry.Section == BossSections.Riser).Tick;
+            Assert.InRange(riser - world.Ticks, V, V + Bar - 1);
+            Assert.Equal(0, (riser - world.Music.Score.Clock.Start) % Bar);
 
             Assert.False(RunUntil(world, PlayerInput.None, Second, w => w.Events.Any(e => e is BossTensionReached)), "Reported twice.");
             Assert.False(gorm.IsInPhase2);
         }
+    }
+
+    [Fact]
+    public void In_the_world_the_threshold_before_the_boss_piece_begins_waits_for_it_and_the_riser_takes_its_second_bar()
+    {
+        // The boss piece still waits for a bar of the level music: the riser waits too, so it never falls on the tick
+        // the piece begins (the cross-fade would swallow it). The tick after the piece began reports the threshold.
+        var world = GormHallWorld(balance: Tough);
+        EnterGormHall(world);
+        var gorm = world.Gorm!;
+        Assert.Equal(Boss, Assert.Single(world.Music.Score.Plan, entry => entry.Kind == MusicChangeKind.Track).Track);
+
+        gorm.TakeDamage(gorm.Health - Threshold(gorm, Tough), []);
+        world.Tick(PlayerInput.None);
+        Assert.DoesNotContain(world.Events, e => e is BossTensionReached);
+        Assert.Null(world.Music.PhaseChangeTick);
+
+        Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is BossTensionReached)), "Never reported.");
+        var begun = world.Music.Score.Clock.Start;
+        Assert.Equal(Boss, world.Music.Score.Track);
+        Assert.Equal(begun + 1, world.Ticks);
+        Assert.Equal(begun + Bar, world.Music.Score.Plan.Single(entry => entry.Section == BossSections.Riser).Tick);
+        Assert.Equal(begun + Bar + RiserTicks, world.Music.PhaseChangeTick);
+    }
+
+    [Fact]
+    public void In_the_world_the_threshold_with_no_boss_piece_coming_changes_his_phase_after_a_riser_s_length_without_music()
+    {
+        // Provisional (issue #1226): Gorm hurt while his room is not sealed - no boss piece plays or comes, so there is
+        // no riser to wait for; his phase 2 comes V ticks and the riser's length later all the same.
+        var world = GormHallWorld(balance: Tough);
+        var gorm = world.Gorm!;
+        Assert.Empty(world.Music.Score.Plan);
+
+        gorm.TakeDamage(gorm.Health - Threshold(gorm, Tough), []);
+        world.Tick(PlayerInput.None);
+        var t = world.Ticks;
+        Assert.Equal(t + V + RiserTicks, world.Music.PhaseChangeTick);
+        Assert.DoesNotContain(world.Music.Score.Plan, entry => entry.Kind == MusicChangeKind.Section);
+        Assert.False(gorm.IsInPhase2);
+
+        Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, _ => gorm.IsInPhase2), "He never roared.");
+        Assert.Equal(t + V + RiserTicks, world.Ticks);
+        Assert.Single(world.Events.OfType<GormRoared>());
+        Assert.Equal(MusicTrack.Catacombs, world.Music.Score.Track);
     }
 
     [Fact]
@@ -545,10 +618,27 @@ public class BossMusicTests
     }
 
     [Fact]
+    public void In_the_world_one_blow_from_above_the_threshold_to_his_death_brings_no_riser_only_the_outro()
+    {
+        var (world, gorm) = BossPieceIsPlaying();
+        Assert.True(gorm.Health > Threshold(gorm, Tough));
+
+        gorm.TakeDamage(gorm.Health, []);
+        world.Tick(PlayerInput.None);
+
+        var outro = Assert.Single(world.Music.Score.Plan);
+        Assert.Equal(BossSections.Outro, outro.Section);
+        Assert.DoesNotContain(world.Events, e => e is BossTensionReached);
+        Assert.False(RunUntil(world, PlayerInput.None, 20 * Second, w =>
+            w.Music.Score.Section is BossSections.Riser or BossSections.Drop || w.Music.PhaseChangeTick is not null));
+        Assert.False(gorm.IsInPhase2);
+    }
+
+    [Fact]
     public void A_world_that_stands_in_the_pause_holds_the_music_and_the_wait()
     {
         var (world, gorm) = BossPieceIsPlaying();
-        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Gorm.Phase2Health), []);
+        gorm.TakeDamage(gorm.Health - Threshold(gorm, Tough), []);
         world.Tick(PlayerInput.None);
         var p = world.Music.PhaseChangeTick!.Value;
         for (var tick = 0; tick < 5 * Second; tick++)
@@ -557,7 +647,7 @@ public class BossMusicTests
         }
 
         Assert.False(gorm.IsInPhase2);
-        Assert.True(RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2));
+        Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, _ => gorm.IsInPhase2));
         Assert.Equal(p, world.Ticks);
     }
 
@@ -565,8 +655,8 @@ public class BossMusicTests
     public void In_the_world_Gorm_roars_where_he_stands()
     {
         var (world, gorm) = BossPieceIsPlaying();
-        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Gorm.Phase2Health), []);
-        Assert.True(RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2), "He never roared.");
+        gorm.TakeDamage(gorm.Health - Threshold(gorm, Tough), []);
+        Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, _ => gorm.IsInPhase2), "He never roared.");
 
         var roar = Assert.Single(world.Events.OfType<GormRoared>());
         Assert.NotEqual(Vector3.Zero, gorm.Position);
@@ -574,11 +664,11 @@ public class BossMusicTests
     }
 
     [Fact]
-    public void In_the_world_Gorm_hit_on_in_phase_2_never_roars_again_and_is_never_due_again()
+    public void In_the_world_Gorm_hit_on_in_phase_2_never_roars_again()
     {
         var (world, gorm) = BossPieceIsPlaying();
-        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Gorm.Phase2Health), []);
-        Assert.True(RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2), "He never roared.");
+        gorm.TakeDamage(gorm.Health - Threshold(gorm, Tough), []);
+        Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, _ => gorm.IsInPhase2), "He never roared.");
         Assert.Single(world.Events.OfType<GormRoared>());
 
         // A blow every tick for two seconds, each one through the world's own step.
@@ -589,37 +679,11 @@ public class BossMusicTests
             gorm.TakeDamage(1, hit);
             Assert.Equal(health - 1, gorm.Health);
             Assert.DoesNotContain(hit, e => e is GormRoared);
-            Assert.False(gorm.IsPhase2Due);
 
             world.Tick(PlayerInput.None);
-            Assert.DoesNotContain(world.Events, e => e is GormRoared or BossPhaseDue);
-            Assert.False(gorm.IsPhase2Due);
+            Assert.DoesNotContain(world.Events, e => e is GormRoared or BossTensionReached);
             Assert.True(gorm.IsInPhase2);
         }
-    }
-
-    [Fact]
-    public void In_the_world_half_his_health_before_the_boss_piece_begins_changes_his_phase_V_later()
-    {
-        // The boss piece still waits for a bar of the level music, more than V away: no piece can take the drop then,
-        // so P is simply V ticks after T.
-        var world = GormHallWorld(balance: Tough);
-        EnterGormHall(world);
-        var gorm = world.Gorm!;
-        var change = Assert.Single(world.Music.Score.Plan, entry => entry.Kind == MusicChangeKind.Track).Tick;
-        Assert.True(change > world.Ticks + 1 + V, "The boss piece begins too soon for this case.");
-
-        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Gorm.Phase2Health), []);
-        world.Tick(PlayerInput.None);
-        var t = world.Ticks;
-        Assert.Contains(world.Events, e => e is BossPhaseDue);
-        Assert.Null(world.Music.Score.Plan.FirstOrDefault(entry => entry.Section == BossSections.Drop));
-        Assert.Equal(t + V, world.Music.PhaseChangeTick);
-        Assert.False(gorm.IsInPhase2);
-
-        Assert.True(RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2), "He never roared.");
-        Assert.Equal(t + V, world.Ticks);
-        Assert.Single(world.Events.OfType<GormRoared>());
     }
 
     [Fact]
@@ -631,31 +695,24 @@ public class BossMusicTests
         var score = layered.Step(1, Boss, new CombatStarted(), new BossTensionReached(0));
 
         var fadeIn = Assert.Single(score.Plan, entry => entry.Kind == MusicChangeKind.CombatLayerIn).Tick;
-        Assert.Equal(fadeIn, Assert.Single(score.Plan, entry => entry.Section == BossSections.Tension).Tick);
+        Assert.Equal(fadeIn, Assert.Single(score.Plan, entry => entry.Section == BossSections.Riser).Tick);
         var begun = layered.Steps(2, fadeIn, Boss);
-        Assert.Equal((BossSections.Tension, 1f), (begun.Section, begun.CombatLayer));
+        Assert.Equal((BossSections.Riser, 1f), (begun.Section, begun.CombatLayer));
     }
 
     // ---- Gorm alone --------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_gorm_who_waits_for_the_beat_roars_only_when_told_and_never_when_dead()
+    public void A_gorm_roars_only_when_told_and_never_when_dead()
     {
-        var values = Balance.Default.Gorm;
-        var waiting = new Gorm(9, Vector3.Zero, new Random(9)) { WaitsForTheBeat = true };
+        var waiting = new Gorm(9, Vector3.Zero, new Random(9));
         var events = new List<GameEvent>();
-        waiting.TakeDamage(waiting.MaxHealth - (int)MathF.Floor(waiting.MaxHealth * values.Phase2Health), events);
+        waiting.TakeDamage(waiting.MaxHealth - 1, events);
         Assert.Empty(events.OfType<GormRoared>());
-        Assert.True(waiting.IsPhase2Due);
         Assert.False(waiting.IsInPhase2);
-
-        // Due once: more blows below half change nothing until the beat.
-        waiting.TakeDamage(1, events);
-        Assert.Empty(events.OfType<GormRoared>());
 
         waiting.BeginPhase2(events);
         Assert.True(waiting.IsInPhase2);
-        Assert.False(waiting.IsPhase2Due);
         Assert.Equal(GormState.Roaring, waiting.State);
         Assert.Single(events.OfType<GormRoared>());
 
@@ -663,8 +720,7 @@ public class BossMusicTests
         Assert.Single(events.OfType<GormRoared>());
         Assert.Throws<ArgumentNullException>(() => waiting.BeginPhase2(null!));
 
-        var falling = new Gorm(9, Vector3.Zero, new Random(9)) { WaitsForTheBeat = true };
-        falling.TakeDamage(falling.MaxHealth - (int)MathF.Floor(falling.MaxHealth * values.Phase2Health), events);
+        var falling = new Gorm(9, Vector3.Zero, new Random(9));
         falling.TakeDamage(falling.Health, events);
         falling.BeginPhase2(events);
         Assert.False(falling.IsInPhase2);
@@ -683,6 +739,9 @@ public class BossMusicTests
     private static LeadRule TwoLayeredPieces() => new(new MusicConductor(Music, MusicTrack.Catacombs, 0, MusicPieces.Build(
         MusicPieces.For(MusicTrack.Catacombs)!,
         new MusicPiece { Track = MusicTrack.Title, File = "layered.ogg", Bpm = 120, Bars = 8, HasCombatLayer = true })));
+
+    /// <summary>The health at which <paramref name="gorm"/> reaches the tension threshold of <paramref name="balance"/>.</summary>
+    private static int Threshold(Gorm gorm, Balance balance) => (int)MathF.Floor(gorm.MaxHealth * balance.Music.TensionHealth);
 
     /// <summary>A Gorm hall with the player inside and the boss piece begun (it waits for a bar of the level music).</summary>
     private static (GameWorld World, Gorm Gorm) BossPieceIsPlaying(Balance? balance = null)

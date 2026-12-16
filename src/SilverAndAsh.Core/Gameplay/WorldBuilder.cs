@@ -65,12 +65,11 @@ internal static class WorldBuilder
             .ToList();
 
         // Gorm (at most one, 'T') comes after the wardens; he starts looking towards the player's start. In the world his
-        // phase change waits for the beat of the boss music (issue #1207, see WorldMusic).
+        // phase change falls on the drop of the boss music (issue #1226, see WorldMusic).
         var gorm = level.BossPositions
             .Select(position => new Gorm(
                 dummies.Count + ghouls.Count + bats.Count + wardens.Count, position, random, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance,
-                rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet())
-            { WaitsForTheBeat = true })
+                rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet()))
             .FirstOrDefault();
 
         return new Cast(dummies, ghouls, bats, wardens, gorm);

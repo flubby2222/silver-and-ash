@@ -1514,11 +1514,14 @@ public static class PhotoScenes
         return world;
     }
 
-    // Half his health gone (as by the player's hits): Gorm roars into phase 2.
+    // Half his health gone (as by the player's hits) and Gorm roars into phase 2 - as on the drop of the boss music
+    // (issue #1226), without waiting the 16 s of its riser.
     private static GameWorld HalfHealth(GameWorld world)
     {
         var gorm = world.Gorm!;
-        gorm.TakeDamage(gorm.MaxHealth - (int)(gorm.MaxHealth * world.Balance.Gorm.Phase2Health), new List<GameEvent>());
+        var events = new List<GameEvent>();
+        gorm.TakeDamage(gorm.MaxHealth / 2, events);
+        gorm.BeginPhase2(events);
         return world;
     }
 
