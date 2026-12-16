@@ -21,8 +21,8 @@ public readonly record struct MusicClock(long Start, int TicksPerBar, int TicksP
     /// <summary>The first beat at or after <paramref name="tick"/>; a bar boundary if a beat is not whole ticks.</summary>
     public long NextBeat(long tick) => TicksPerBeat > 0 ? Next(tick, TicksPerBeat) : NextBar(tick);
 
-    /// <summary>The first boundary at or after <paramref name="tick"/> where a section with <paramref name="exit"/> may be left.</summary>
-    public long Next(long tick, SectionExit exit) => exit == SectionExit.Beat ? NextBeat(tick) : NextBar(tick);
+    /// <summary>The first boundary at or after <paramref name="tick"/> where a section with <paramref name="entrance"/> may begin.</summary>
+    public long Next(long tick, SectionEntrance entrance) => entrance == SectionEntrance.Beat ? NextBeat(tick) : NextBar(tick);
 
     /// <summary>Whole bars from the start to <paramref name="tick"/> (0 before the start or without grid).</summary>
     public long BarsAt(long tick) => TicksPerBar > 0 && tick > Start ? (tick - Start) / TicksPerBar : 0;
@@ -108,6 +108,7 @@ public sealed class MusicConductor
     private string? _section;
     private long _sectionStart;
     private bool _layerOn;
+    private bool _fighting;
     private MusicEntry? _layerChange;
     private long _now;
 
@@ -157,31 +158,13 @@ public sealed class MusicConductor
     }
 
     /// <summary>
-    /// A fight begins (<paramref name="fighting"/> true) or ends at <paramref name="now"/>: the combat layer fades in or out at the
-    /// first bar boundary from now + V - or a planned move the other way at least V ahead is struck out instead.
+    /// A fight begins (<paramref name="fighting"/> true) or ends at <paramref name="now"/>. The conductor keeps it in mind:
+    /// the combat layer follows the fight and the piece that plays (or is planned last) - see <see cref="FitLayer"/>.
     /// </summary>
     public void Combat(bool fighting, long now)
     {
-        var pending = _plan.LastOrDefault(IsLayer);
-        var willBeOn = pending is null ? _layerOn : pending.Kind == MusicChangeKind.CombatLayerIn;
-        if (willBeOn == fighting)
-        {
-            return;
-        }
-
-        if (pending is not null && pending.Tick >= now + _lead)
-        {
-            _plan.Remove(pending);
-            return;
-        }
-
-        var earliest = now + _lead;
-        if (fighting && _pieces.GetValueOrDefault(TrackAt(earliest))?.HasCombatLayer != true)
-        {
-            return;
-        }
-
-        Add(new MusicEntry(Align(earliest, SectionExit.Bar), fighting ? MusicChangeKind.CombatLayerIn : MusicChangeKind.CombatLayerOut));
+        _fighting = fighting;
+        FitLayer(now);
     }
 
     /// <summary>
@@ -201,17 +184,21 @@ public sealed class MusicConductor
         if (pending is not null && pending.Tick >= now + _lead && TrackAt(pending.Tick - 1) == wanted)
         {
             StrikeFrom(pending.Tick);
-            return;
+        }
+        else
+        {
+            // A change planned for the same tick is replaced, not joined: it would never sound.
+            var tick = Align(now + _lead, SectionEntrance.Bar);
+            StrikeFrom(tick);
+            Add(new MusicEntry(tick, MusicChangeKind.Track, wanted));
         }
 
-        var tick = Align(now + _lead, SectionExit.Bar);
-        StrikeFrom(tick + 1);
-        Add(new MusicEntry(tick, MusicChangeKind.Track, wanted));
+        FitLayer(now);
     }
 
     /// <summary>
-    /// Section <paramref name="name"/> of the piece shall begin: at the first boundary from now + V where the section
-    /// playing then may be left (after every beat for the tension loop, else at a bar boundary).
+    /// Section <paramref name="name"/> of the piece shall begin: at the first boundary from now + V of its entrance (on
+    /// the beat for the drop, else at a bar boundary), on the grid that counts then.
     /// </summary>
     /// <returns>The tick it begins at.</returns>
     /// <exception cref="ArgumentException">The piece playing then has no such section.</exception>
@@ -220,9 +207,7 @@ public sealed class MusicConductor
         var earliest = now + _lead;
         var piece = _pieces.GetValueOrDefault(TrackAt(earliest))
             ?? throw new ArgumentException("No piece plays then.", nameof(name));
-        piece.Section(name);
-        var exit = SectionAt(earliest) is { } playing ? piece.Section(playing).Exit : SectionExit.Bar;
-        var tick = Align(earliest, exit);
+        var tick = Align(earliest, piece.Section(name).Entrance);
         StrikeFrom(tick + 1);
         Add(new MusicEntry(tick, MusicChangeKind.Section, piece.Track, name));
         return tick;
@@ -247,6 +232,52 @@ public sealed class MusicConductor
 
     private static bool IsLayer(MusicEntry entry) =>
         entry.Kind is MusicChangeKind.CombatLayerIn or MusicChangeKind.CombatLayerOut;
+
+    /// <summary>
+    /// Brings the combat layer of the last planned piece in line with the fight: on while a fight goes on and the piece
+    /// has a layer, else off. A new piece begins without layer, so a fight that runs on into it fades the layer in on
+    /// the tick the piece begins. A move the other way at least V ahead is struck out; otherwise the change lies on the
+    /// first bar boundary from now + V - never before the last planned piece begins.
+    /// </summary>
+    private void FitLayer(long now)
+    {
+        var lastPiece = _plan.FindLastIndex(entry => entry.Kind == MusicChangeKind.Track);
+        var wanted = _fighting && _pieces.GetValueOrDefault(TrackAt(long.MaxValue))?.HasCombatLayer == true;
+        if (LayerAtEnd() == wanted)
+        {
+            return;
+        }
+
+        var pending = _plan.Skip(lastPiece + 1).LastOrDefault(IsLayer);
+        if (pending is not null && pending.Tick >= now + _lead)
+        {
+            _plan.Remove(pending);
+            return;
+        }
+
+        var tick = lastPiece >= 0 && _plan[lastPiece].Tick >= now + _lead
+            ? _plan[lastPiece].Tick
+            : Align(now + _lead, SectionEntrance.Bar);
+        Add(new MusicEntry(tick, wanted ? MusicChangeKind.CombatLayerIn : MusicChangeKind.CombatLayerOut));
+    }
+
+    /// <summary>Whether the combat layer plays once the whole plan has been played: a new piece begins without it.</summary>
+    private bool LayerAtEnd()
+    {
+        var on = _layerOn;
+        foreach (var entry in _plan)
+        {
+            on = entry.Kind switch
+            {
+                MusicChangeKind.Track => false,
+                MusicChangeKind.CombatLayerIn => true,
+                MusicChangeKind.CombatLayerOut => false,
+                _ => on,
+            };
+        }
+
+        return on;
+    }
 
     private void Begin(MusicTrack track, long start)
     {
@@ -329,9 +360,9 @@ public sealed class MusicConductor
     /// The first boundary at or after <paramref name="earliest"/> on the grid that counts then. If the grid changes before
     /// that boundary (a planned piece or drop), the change itself is the first boundary of the new grid.
     /// </summary>
-    private long Align(long earliest, SectionExit exit)
+    private long Align(long earliest, SectionEntrance entrance)
     {
-        var boundary = ClockAt(earliest).Next(earliest, exit);
+        var boundary = ClockAt(earliest).Next(earliest, entrance);
         var gridChange = _plan.FirstOrDefault(entry =>
             entry.Tick > earliest && entry.Tick <= boundary && ChangesGrid(entry));
         return gridChange?.Tick ?? boundary;
@@ -340,30 +371,6 @@ public sealed class MusicConductor
     private bool ChangesGrid(MusicEntry entry) =>
         entry.Kind == MusicChangeKind.Track
         || (entry.Kind == MusicChangeKind.Section && _pieces.GetValueOrDefault(entry.Track)?.Section(entry.Section!).CountsAnew == true);
-
-    /// <summary>The section that plays at <paramref name="tick"/>, following the next-section column through the bars.</summary>
-    private string? SectionAt(long tick)
-    {
-        var track = _track;
-        var section = _section;
-        var start = _sectionStart;
-        foreach (var entry in _plan.TakeWhile(planned => planned.Tick <= tick))
-        {
-            if (entry.Kind == MusicChangeKind.Track)
-            {
-                track = entry.Track;
-                section = _pieces.GetValueOrDefault(track)?.Sections.FirstOrDefault()?.Name;
-                start = entry.Tick;
-            }
-            else if (entry.Kind == MusicChangeKind.Section)
-            {
-                section = entry.Section;
-                start = entry.Tick;
-            }
-        }
-
-        return Follow(_pieces.GetValueOrDefault(track), section, start, tick);
-    }
 
     private static string? Follow(MusicPiece? piece, string? section, long start, long tick)
     {

@@ -2,23 +2,27 @@ using System.Collections.Frozen;
 
 namespace SilverAndAsh.Core.Audio;
 
-/// <summary>Where a section may be left for the next one (music architecture, section 3).</summary>
-public enum SectionExit
+/// <summary>
+/// Where a section may begin (music architecture, section 3): the grid belongs to the section that comes, not to the one
+/// that plays - the drop begins on the beat of Gorm's phase change from wherever the piece is, the outro on a bar.
+/// </summary>
+public enum SectionEntrance
 {
     /// <summary>Only at a bar boundary.</summary>
     Bar,
 
-    /// <summary>After every beat - the tension loop, whose drop falls on the beat of Gorm's phase change.</summary>
+    /// <summary>On every beat - the drop, out of the phase 1 loop, the entry bar or the tension loop alike.</summary>
     Beat,
 }
 
 /// <summary>
 /// One section of a piece (music architecture, section 3): its name, its first bar (counted from 1), how many bars it
 /// has and which section comes after it without a new plan entry (<paramref name="Next"/>: itself for a loop, null for
-/// the end of the piece). <paramref name="CountsAnew"/>: from the start of this section the grid counts anew (the drop).
+/// the end of the piece). <paramref name="Entrance"/>: on which grid it begins. <paramref name="CountsAnew"/>: from the
+/// start of this section the grid counts anew (the drop).
 /// </summary>
 public sealed record MusicSection(
-    string Name, int FirstBar, int Bars, string? Next, SectionExit Exit = SectionExit.Bar, bool CountsAnew = false)
+    string Name, int FirstBar, int Bars, string? Next, SectionEntrance Entrance = SectionEntrance.Bar, bool CountsAnew = false)
 {
     /// <summary>True if the section repeats itself until a plan entry leads out of it.</summary>
     public bool Loops => Next == Name;
@@ -39,8 +43,8 @@ public enum PieceCheck
     /// <summary>A section lies outside the piece, has no bars or names a next section the piece does not have.</summary>
     SectionOutOfPlace,
 
-    /// <summary>A section is left after every beat, but the piece does not react to the beat.</summary>
-    BeatExitWithoutBeat,
+    /// <summary>A section begins on the beat, but the piece does not react to the beat.</summary>
+    BeatEntranceWithoutBeat,
 }
 
 /// <summary>
@@ -123,9 +127,9 @@ public sealed record MusicPiece
                 return PieceCheck.SectionOutOfPlace;
             }
 
-            if (section.Exit == SectionExit.Beat && !ReactsToBeat)
+            if (section.Entrance == SectionEntrance.Beat && !ReactsToBeat)
             {
-                return PieceCheck.BeatExitWithoutBeat;
+                return PieceCheck.BeatEntranceWithoutBeat;
             }
         }
 
@@ -164,11 +168,11 @@ public static class MusicPieces
         Sections =
         [
             new(BossSections.Phase1, 1, 8, BossSections.Phase1),
-            new(BossSections.Drop, 17, 8, BossSections.Phase2, CountsAnew: true),
+            new(BossSections.Drop, 17, 8, BossSections.Phase2, SectionEntrance.Beat, CountsAnew: true),
             new(BossSections.Phase2, 25, 8, BossSections.Phase2),
             new(BossSections.Outro, 33, 2, null),
             new(BossSections.Entry, 35, 1, BossSections.Phase1),
-            new(BossSections.Tension, 36, 2, BossSections.Tension, SectionExit.Beat),
+            new(BossSections.Tension, 36, 2, BossSections.Tension),
         ],
     });
 

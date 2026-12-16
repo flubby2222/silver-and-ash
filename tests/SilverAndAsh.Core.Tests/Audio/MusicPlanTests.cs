@@ -187,7 +187,96 @@ public class MusicPlanTests
         Assert.Empty(score.Plan);
     }
 
+    [Fact]
+    public void A_fight_that_begins_while_the_merchant_is_planned_gives_the_merchant_no_combat_layer()
+    {
+        // Review of PR #1211, case a: merchant wished at 100 (planned for 240), fight from 150 on.
+        var conductor = new MusicConductor(Music, MusicTrack.Catacombs, 0);
+        var scores = new List<MusicScore>();
+        for (var tick = 0L; tick <= 3 * CatacombsBar; tick++)
+        {
+            scores.Add(conductor.Step(tick, tick >= 100 ? MusicTrack.Merchant : MusicTrack.Catacombs, false, tick == 150 ? [new CombatStarted()] : []));
+        }
+
+        Assert.All(scores[CatacombsBar..], score => Assert.Equal(MusicTrack.Merchant, score.Track));
+        Assert.All(scores, score => Assert.Equal(0f, score.CombatLayer));
+        Assert.Equal([new MusicEntry(CatacombsBar, MusicChangeKind.Track, MusicTrack.Merchant)], scores[150].Plan);
+    }
+
+    [Fact]
+    public void A_fight_that_runs_on_from_the_merchant_into_the_catacombs_fades_the_layer_in_as_they_begin()
+    {
+        // Review of PR #1211, case b: the fight begins at the merchant (no layer), the player goes back at 20.
+        var conductor = new MusicConductor(Music, MusicTrack.Merchant, 0);
+        var scores = new List<MusicScore>();
+        for (var tick = 0L; tick <= 600; tick++)
+        {
+            scores.Add(conductor.Step(tick, tick >= 20 ? MusicTrack.Catacombs : MusicTrack.Merchant, false, tick == 10 ? [new CombatStarted()] : []));
+        }
+
+        var back = 20 + V;
+        Assert.All(scores[..(int)back], score => Assert.Equal(0f, score.CombatLayer));
+        Assert.Equal(MusicTrack.Catacombs, scores[(int)back].Track);
+        Assert.Equal(1f, scores[(int)back].CombatLayer);
+        Assert.Equal(new MusicEntry(back, MusicChangeKind.CombatLayerIn), scores[(int)back].LayerChange);
+        Assert.Equal(1f, scores[600].CombatLayer);
+    }
+
+    [Fact]
+    public void A_second_change_of_piece_onto_the_same_tick_replaces_the_first()
+    {
+        // Review of PR #1211: merchant wished at 100 (for 240), boss fight at 110 - the merchant would never sound.
+        var conductor = new MusicConductor(Music, MusicTrack.Catacombs, 0);
+        Steps(conductor, 0, 109, MusicTrack.Merchant);
+
+        var score = conductor.Step(110, MusicTrack.BossFight, false, []);
+
+        Assert.Equal([new MusicEntry(CatacombsBar, MusicChangeKind.Track, MusicTrack.BossFight)], score.Plan);
+    }
+
     // ---- sections (the boss piece) ---------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_drop_begins_on_the_first_beat_out_of_the_phase_1_loop()
+    {
+        // Review of PR #1211: from phase 1 at 50 the drop lies on 90 (first beat from 64), not on the bar at 120.
+        var conductor = new MusicConductor(Music, MusicTrack.BossFight, 0, WithBossR43);
+        Steps(conductor, 0, 50, MusicTrack.BossFight);
+
+        Assert.Equal(90, conductor.PlanSection(BossSections.Drop, 50));
+        Assert.Equal(BossSections.Drop, Steps(conductor, 51, 90, MusicTrack.BossFight).Section);
+    }
+
+    [Fact]
+    public void The_outro_out_of_the_tension_loop_begins_on_a_bar_not_on_a_beat()
+    {
+        // Review of PR #1211: tension from 0, outro wished at 130 - on the bar at 240, not on the beat at 150.
+        var bar = MusicPieces.BossR43.TicksPerBar;
+        var conductor = new MusicConductor(Music, MusicTrack.BossFight, -bar, WithBossR43);
+        Assert.Equal(0, conductor.PlanSection(BossSections.Tension, -bar));
+        Steps(conductor, -bar, 130, MusicTrack.BossFight);
+
+        Assert.Equal(2 * bar, conductor.PlanSection(BossSections.Outro, 130));
+        Assert.Equal(BossSections.Tension, Steps(conductor, 131, (2 * bar) - 1, MusicTrack.BossFight).Section);
+        Assert.Equal(BossSections.Outro, conductor.Step(2 * bar, MusicTrack.BossFight, false, []).Section);
+    }
+
+    [Fact]
+    public void Gorm_falling_just_before_the_drop_keeps_the_drop_and_the_outro_counts_on_its_grid()
+    {
+        // Music architecture, section 4: T 1000, P 1043, D 1040 - the drop stays (P < D + V), the outro lies on the first
+        // bar from D + V counted from the drop: 1043 + 120 = 1163. The piece starts at 23, so 1043 is a beat of it.
+        var conductor = new MusicConductor(Music, MusicTrack.BossFight, 23, WithBossR43);
+        Steps(conductor, 23, 1000, MusicTrack.BossFight);
+        Assert.Equal(1043, conductor.PlanSection(BossSections.Drop, 1000));
+        Steps(conductor, 1001, 1040, MusicTrack.BossFight);
+
+        Assert.False(conductor.CancelSection(BossSections.Drop, 1040));
+        Assert.Equal(1163, conductor.PlanSection(BossSections.Outro, 1040));
+
+        Assert.Equal(BossSections.Drop, Steps(conductor, 1041, 1162, MusicTrack.BossFight).Section);
+        Assert.Equal(BossSections.Outro, conductor.Step(1163, MusicTrack.BossFight, false, []).Section);
+    }
 
     [Fact]
     public void Tension_begins_on_a_bar_the_drop_on_the_first_beat_and_the_grid_counts_anew_from_the_drop()

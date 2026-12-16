@@ -65,11 +65,11 @@ public class MusicPiecesTests
     }
 
     [Fact]
-    public void A_section_left_on_the_beat_needs_a_piece_that_reacts_to_the_beat()
+    public void A_section_that_begins_on_the_beat_needs_a_piece_that_reacts_to_the_beat()
     {
-        MusicSection loop = new("loop", 1, 2, "loop", SectionExit.Beat);
+        MusicSection loop = new("loop", 1, 2, "loop", SectionEntrance.Beat);
 
-        Assert.Equal(PieceCheck.BeatExitWithoutBeat, (Piece(120) with { Sections = [loop] }).Check());
+        Assert.Equal(PieceCheck.BeatEntranceWithoutBeat, (Piece(120) with { Sections = [loop] }).Check());
         Assert.Equal(PieceCheck.Fits, (Piece(120) with { Sections = [loop], ReactsToBeat = true }).Check());
     }
 
@@ -90,8 +90,8 @@ public class MusicPiecesTests
         Assert.Equal(1120, clock.NextBar(1001));
         Assert.Equal(1000, clock.NextBar(400));
         Assert.Equal(1030, clock.NextBeat(1001));
-        Assert.Equal(1030, clock.Next(1030, SectionExit.Beat));
-        Assert.Equal(1240, clock.Next(1121, SectionExit.Bar));
+        Assert.Equal(1030, clock.Next(1030, SectionEntrance.Beat));
+        Assert.Equal(1240, clock.Next(1121, SectionEntrance.Bar));
         Assert.Equal(2, clock.BarsAt(1240));
         Assert.Equal(0, clock.BarsAt(900));
     }
