@@ -9,16 +9,35 @@ function Get-FahrtDatenordner {
     Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SilverAndAsh'
 }
 
+# Copies a folder with .NET calls only (no wildcards: a path like aus[1] is taken literally). Timestamps and attributes are
+# kept. Hidden files are included. Errors are not swallowed.
+function Copy-FahrtOrdner([string]$Von, [string]$Nach) {
+    [IO.Directory]::CreateDirectory($Nach) | Out-Null
+    foreach ($eintrag in [IO.Directory]::GetFileSystemEntries($Von)) {
+        $ziel = Join-Path $Nach ([IO.Path]::GetFileName($eintrag))
+        if ([IO.Directory]::Exists($eintrag)) { Copy-FahrtOrdner $eintrag $ziel } else { [IO.File]::Copy($eintrag, $ziel, $true) }
+    }
+}
+
+# $true if $Pfad is $Ordner or lies below it (case-insensitive, no matter how the paths are written).
+function Test-FahrtUnter([string]$Pfad, [string]$Ordner) {
+    $p = [IO.Path]::GetFullPath($Pfad).TrimEnd('\') + '\'
+    $o = [IO.Path]::GetFullPath($Ordner).TrimEnd('\') + '\'
+    $p.StartsWith($o, [StringComparison]::OrdinalIgnoreCase)
+}
+
 # Copies settings.json, runs.log and the folder logs\ to <Sicherung>. A file or folder that does not exist is noted by a
-# marker file "<name>.fehlt", so that the restore deletes what the drive created.
+# marker file "<name>.fehlt", so that the restore deletes what the drive created. The copy is checked against the original
+# by checksums; if it is not complete, this throws before the drive starts.
 function Save-FahrtDaten([string]$Daten, [string]$Sicherung) {
+    if (Test-FahrtUnter $Sicherung $Daten) { throw "The backup folder '$Sicherung' must not lie inside the data folder '$Daten'." }
     New-Item -ItemType Directory -Path $Sicherung -Force | Out-Null
     foreach ($name in $script:FahrtDateien) {
         $quelle = Join-Path $Daten $name
         $ziel = Join-Path $Sicherung $name
         Remove-Item -LiteralPath $ziel, "$ziel.fehlt" -Force -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $quelle -PathType Leaf) {
-            Copy-Item -LiteralPath $quelle -Destination $ziel -Force
+            [IO.File]::Copy($quelle, $ziel, $true)
         } else {
             [IO.File]::WriteAllBytes("$ziel.fehlt", [byte[]]@())
         }
@@ -28,44 +47,46 @@ function Save-FahrtDaten([string]$Daten, [string]$Sicherung) {
     $logsKopie = Join-Path $Sicherung 'logs'
     Remove-Item -LiteralPath $logsKopie, "$logsKopie.fehlt" -Recurse -Force -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $logs -PathType Container) {
-        New-Item -ItemType Directory -Path $logsKopie -Force | Out-Null
-        Copy-Item -Path (Join-Path $logs '*') -Destination $logsKopie -Recurse -Force
+        Copy-FahrtOrdner $logs $logsKopie
     } else {
         [IO.File]::WriteAllBytes("$logsKopie.fehlt", [byte[]]@())
+    }
+    if (-not (Test-FahrtGleich (Get-FahrtPruefsummen $Daten) (Get-FahrtPruefsummen $Sicherung))) {
+        throw "The backup in '$Sicherung' is not complete: nothing was started."
     }
 }
 
 # Puts the files back byte for byte (also the timestamps, so that even a file that only was touched looks as before).
-function Restore-FahrtDaten([string]$Daten, [string]$Sicherung) {
+# <Erwartet> are the checksums taken before the backup (Get-FahrtPruefsummen of the data folder). Before anything is
+# deleted, the backup is checked against them; if it is not complete, this throws and deletes nothing.
+function Restore-FahrtDaten([string]$Daten, [string]$Sicherung, $Erwartet) {
+    foreach ($name in $script:FahrtDateien + @('logs')) {
+        $kopie = Join-Path $Sicherung $name
+        if (-not ((Test-Path -LiteralPath "$kopie.fehlt") -or (Test-Path -LiteralPath $kopie))) {
+            throw "Backup of '$name' is missing in '$Sicherung': the data folder was not restored."
+        }
+    }
+    if (-not (Test-FahrtGleich $Erwartet (Get-FahrtPruefsummen $Sicherung))) {
+        throw "The backup in '$Sicherung' is not complete: nothing was deleted and the data folder was not restored."
+    }
     New-Item -ItemType Directory -Path $Daten -Force | Out-Null
     foreach ($name in $script:FahrtDateien) {
         $ziel = Join-Path $Daten $name
         $kopie = Join-Path $Sicherung $name
         if (Test-Path -LiteralPath "$kopie.fehlt") {
             Remove-Item -LiteralPath $ziel -Force -ErrorAction SilentlyContinue
-        } elseif (Test-Path -LiteralPath $kopie -PathType Leaf) {
-            [IO.File]::WriteAllBytes($ziel, [IO.File]::ReadAllBytes($kopie))
-            $alt = Get-Item -LiteralPath $kopie
-            $neu = Get-Item -LiteralPath $ziel
-            $neu.LastWriteTimeUtc = $alt.LastWriteTimeUtc
         } else {
-            throw "Backup of '$name' is missing in '$Sicherung': the data folder was not restored."
+            [IO.File]::Copy($kopie, $ziel, $true)
         }
     }
     $logs = Join-Path $Daten 'logs'
     $logsKopie = Join-Path $Sicherung 'logs'
-    if (-not ((Test-Path -LiteralPath "$logsKopie.fehlt") -or (Test-Path -LiteralPath $logsKopie -PathType Container))) {
-        throw "Backup of 'logs' is missing in '$Sicherung': the data folder was not restored."
-    }
     Remove-Item -LiteralPath $logs -Recurse -Force -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $logsKopie -PathType Container) {
-        New-Item -ItemType Directory -Path $logs -Force | Out-Null
-        Copy-Item -Path (Join-Path $logsKopie '*') -Destination $logs -Recurse -Force
-    }
+    if (Test-Path -LiteralPath $logsKopie -PathType Container) { Copy-FahrtOrdner $logsKopie $logs }
 }
 
-# SHA-256 of every guarded file ("-" if it does not exist) and of every file in logs\ (key "logs\<name>"): for comparing
-# before and after with Test-FahrtGleich.
+# SHA-256 of every guarded file ("-" if it does not exist) and of every file in logs\ (key "logs\<name>", hidden files
+# included): for comparing before and after with Test-FahrtGleich.
 function Get-FahrtPruefsummen([string]$Daten) {
     $summen = [ordered]@{}
     foreach ($name in $script:FahrtDateien) {
@@ -78,7 +99,7 @@ function Get-FahrtPruefsummen([string]$Daten) {
     }
     $logs = Join-Path $Daten 'logs'
     if (Test-Path -LiteralPath $logs -PathType Container) {
-        foreach ($datei in @(Get-ChildItem -LiteralPath $logs -File -Recurse | Sort-Object FullName)) {
+        foreach ($datei in @(Get-ChildItem -LiteralPath $logs -File -Recurse -Force | Sort-Object FullName)) {
             $summen['logs\' + $datei.FullName.Substring($logs.Length + 1)] = (Get-FileHash -LiteralPath $datei.FullName -Algorithm SHA256).Hash
         }
     }
