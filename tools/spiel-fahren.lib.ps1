@@ -1,0 +1,124 @@
+# Logic for tools/spiel-fahren.ps1 (issue #1194): back up and restore the game's data files byte for byte, run an exe with
+# a time limit, normalise a log. No game window is needed to test it: tools/spiel-fahren.tests.ps1 uses a dummy program.
+# Keep this file ASCII-only.
+
+# The files a drive may change and that must come back as they were. Names in the data folder.
+$script:FahrtDateien = @('settings.json', 'runs.log')
+
+function Get-FahrtDatenordner {
+    Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SilverAndAsh'
+}
+
+# Copies settings.json and runs.log to <Sicherung>. A file that does not exist is noted by a marker file "<name>.fehlt",
+# so that the restore deletes what the drive created.
+function Save-FahrtDaten([string]$Daten, [string]$Sicherung) {
+    New-Item -ItemType Directory -Path $Sicherung -Force | Out-Null
+    foreach ($name in $script:FahrtDateien) {
+        $quelle = Join-Path $Daten $name
+        $ziel = Join-Path $Sicherung $name
+        Remove-Item -LiteralPath $ziel, "$ziel.fehlt" -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $quelle -PathType Leaf) {
+            Copy-Item -LiteralPath $quelle -Destination $ziel -Force
+        } else {
+            [IO.File]::WriteAllBytes("$ziel.fehlt", [byte[]]@())
+        }
+    }
+}
+
+# Puts the files back byte for byte (also the timestamps, so that even a file that only was touched looks as before).
+function Restore-FahrtDaten([string]$Daten, [string]$Sicherung) {
+    New-Item -ItemType Directory -Path $Daten -Force | Out-Null
+    foreach ($name in $script:FahrtDateien) {
+        $ziel = Join-Path $Daten $name
+        $kopie = Join-Path $Sicherung $name
+        if (Test-Path -LiteralPath "$kopie.fehlt") {
+            Remove-Item -LiteralPath $ziel -Force -ErrorAction SilentlyContinue
+        } elseif (Test-Path -LiteralPath $kopie -PathType Leaf) {
+            [IO.File]::WriteAllBytes($ziel, [IO.File]::ReadAllBytes($kopie))
+            $alt = Get-Item -LiteralPath $kopie
+            $neu = Get-Item -LiteralPath $ziel
+            $neu.LastWriteTimeUtc = $alt.LastWriteTimeUtc
+        } else {
+            throw "Backup of '$name' is missing in '$Sicherung': the data folder was not restored."
+        }
+    }
+}
+
+# SHA-256 of every guarded file ("-" if it does not exist): for comparing before and after.
+function Get-FahrtPruefsummen([string]$Daten) {
+    $summen = [ordered]@{}
+    foreach ($name in $script:FahrtDateien) {
+        $pfad = Join-Path $Daten $name
+        if (Test-Path -LiteralPath $pfad -PathType Leaf) {
+            $summen[$name] = (Get-FileHash -LiteralPath $pfad -Algorithm SHA256).Hash
+        } else {
+            $summen[$name] = '-'
+        }
+    }
+    $summen
+}
+
+# Makes two logs of the same drive comparable: time, paths, seed, version and process numbers are replaced.
+function ConvertTo-NormalisiertesLog([string[]]$Zeilen) {
+    foreach ($zeile in $Zeilen) {
+        $z = $zeile
+        # Date and time anywhere in the line (log prefix, "Run ended: 2026-12-16 09:47:54 | ...").
+        $z = $z -replace '\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}([.,]\d+)?( ?[+-]\d{2}:\d{2})?', '<time>'
+        $z = $z -replace '[A-Za-z]:\\[^\s''"<>|,;)]*', '<path>'
+        $z = $z -replace '(?i)seed(\s*[=:]?\s*)-?\d+', 'seed$1<n>'
+        $z = $z -replace '\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?(\+[0-9a-f]{7,40})?', '<version>'
+        $z = $z -replace '(?i)\b(pid|process id)(\s*[=:]?\s*)\d+', '$1$2<n>'
+        $z = $z -replace '\d+([.,]\d+)? ?(ms|s)\b', '<duration>'
+        # Run times ("0:03") and tick counts follow the real frame time, so they vary a little from run to run.
+        $z = $z -replace '\b\d+:\d{2}\b', '<duration>'
+        $z = $z -replace '(?i)\bticks \d+', 'ticks <n>'
+        $z
+    }
+}
+
+# The newest game-*.log of <Daten>\logs written after $Seit, else $null.
+function Find-FahrtLog([string]$Daten, [datetime]$Seit) {
+    $ordner = Join-Path $Daten 'logs'
+    if (-not (Test-Path -LiteralPath $ordner)) { return $null }
+    Get-ChildItem -LiteralPath $ordner -Filter 'game-*.log' -File |
+        Where-Object { $_.LastWriteTime -ge $Seit.AddSeconds(-1) } |
+        Sort-Object Name | Select-Object -Last 1
+}
+
+# Starts the exe, waits at most $ZeitlimitSekunden, kills only the process it started (by id) on a time limit.
+# Returns Exit (int or $null), Zeitlimit (bool), Start (datetime), Sekunden.
+function Invoke-Fahrt([string]$Exe, [string[]]$Argumente, [int]$ZeitlimitSekunden, [string]$Arbeitsordner, [bool]$Versteckt = $false) {
+    $start = Get-Date
+    $info = @{ FilePath = $Exe; PassThru = $true; ErrorAction = 'Stop' }
+    if ($Argumente -and $Argumente.Count -gt 0) {
+        $info.ArgumentList = ($Argumente | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    }
+    # Only helper programs are hidden (tests); the game keeps its own window.
+    if ($Versteckt) { $info.WindowStyle = 'Hidden' }
+    if ($Arbeitsordner) { $info.WorkingDirectory = $Arbeitsordner }
+    $prozess = Start-Process @info
+    $zeitlimit = $false
+    try {
+        if (-not $prozess.WaitForExit($ZeitlimitSekunden * 1000)) {
+            $zeitlimit = $true
+            Stop-Process -Id $prozess.Id -Force -ErrorAction SilentlyContinue
+            $null = $prozess.WaitForExit(10000)
+        }
+        $code = if ($zeitlimit) { $null } else { $prozess.ExitCode }
+    } finally {
+        if (-not $prozess.HasExited) {
+            Stop-Process -Id $prozess.Id -Force -ErrorAction SilentlyContinue
+            $null = $prozess.WaitForExit(10000)
+        }
+    }
+    [pscustomobject]@{ Exit = $code; Zeitlimit = $zeitlimit; Start = $start; Sekunden = [math]::Round(((Get-Date) - $start).TotalSeconds, 1) }
+}
+
+# The extra game arguments of a drive. -Weitere may separate arguments with | (through -File a comma list arrives as one
+# element). A comparison needs the same level in both runs, so it gets --seed 7 - unless the arguments name a seed or
+# --showroom (LaunchOptions: the showroom takes no seed). A fixed --level still rolls its figures and loot with the seed.
+function Get-FahrtWeitere([string[]]$Weitere, [bool]$Vergleich) {
+    $w = @($Weitere | ForEach-Object { $_ -split '\|' } | Where-Object { $_ })
+    if ($Vergleich -and -not ($w | Where-Object { $_ -in @('--seed', '--showroom') })) { $w += @('--seed', '7') }
+    $w
+}

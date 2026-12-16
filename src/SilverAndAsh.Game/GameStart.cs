@@ -82,7 +82,8 @@ internal sealed class GameStart : IDisposable
         {
             { Smoke: true } => ConfigFlags.HiddenWindow,
             { Bench: true } => ConfigFlags.ResizableWindow,
-            _ => ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow,
+            // A window for an input script (issue #1194) opens without asking for the focus where the system lets it.
+            _ => ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow | (Controls.Scripted ? ConfigFlags.UnfocusedWindow : 0),
         });
         Raylib.InitWindow(window?.Width ?? CameraFrame.StartWindowWidth, window?.Height ?? CameraFrame.StartWindowHeight, "Silver & Ash");
         if (photos is { Smoke: true } && !Raylib.IsWindowReady())

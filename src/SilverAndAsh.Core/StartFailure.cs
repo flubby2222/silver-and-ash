@@ -18,7 +18,7 @@ public static class StartFailure
         ArgumentNullException.ThrowIfNull(exception);
         return exception switch
         {
-            PhotoFolderNotEmptyException => exception.Message,
+            PhotoFolderNotEmptyException or Input.InputScriptException => exception.Message,
             _ => LevelPrefix + exception.Message,
         };
     }

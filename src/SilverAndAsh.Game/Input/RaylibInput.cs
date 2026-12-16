@@ -25,7 +25,12 @@ internal sealed class RaylibInput
     /// <summary>Captures the mouse (hides the cursor, mouse movement turns the view).</summary>
     public void CaptureMouse()
     {
-        Raylib.DisableCursor();
+        // An input script has its own mouse: the real cursor stays where it is, free for the person at the computer (issue #1194).
+        if (!Controls.Scripted)
+        {
+            Raylib.DisableCursor();
+        }
+
         IsMouseCaptured = true;
         _ignoreNextMouseDelta = true;
         _captureClick.MouseCaptured();
@@ -34,7 +39,11 @@ internal sealed class RaylibInput
     /// <summary>Releases the mouse (normal cursor again, the view stays still).</summary>
     public void ReleaseMouse()
     {
-        Raylib.EnableCursor();
+        if (!Controls.Scripted)
+        {
+            Raylib.EnableCursor();
+        }
+
         IsMouseCaptured = false;
         _ignoreNextMouseDelta = true;
     }
@@ -50,7 +59,7 @@ internal sealed class RaylibInput
         var look = Vector2.Zero;
         if (IsMouseCaptured && !_ignoreNextMouseDelta)
         {
-            look = Raylib.GetMouseDelta();
+            look = Controls.GetMouseDelta();
         }
 
         _ignoreNextMouseDelta = false;
@@ -59,10 +68,10 @@ internal sealed class RaylibInput
         {
             return new PlayerInput(
                 ReadMoveKeys(), Vector2.Zero,
-                Jump: Raylib.IsKeyDown(KeyboardKey.Space),
-                Dash: Raylib.IsKeyDown(KeyboardKey.LeftShift),
-                Interact: Raylib.IsKeyPressed(KeyboardKey.F),
-                Reload: Raylib.IsKeyDown(KeyboardKey.R));
+                Jump: Controls.IsKeyDown(KeyboardKey.Space),
+                Dash: Controls.IsKeyDown(KeyboardKey.LeftShift),
+                Interact: Controls.IsKeyPressed(KeyboardKey.F),
+                Reload: Controls.IsKeyDown(KeyboardKey.R));
         }
 
         // With the mouse released the player is "away from the game": no walking or jumping either.
@@ -74,49 +83,49 @@ internal sealed class RaylibInput
         return new PlayerInput(
             ReadMoveKeys(),
             look,
-            Jump: Raylib.IsKeyDown(KeyboardKey.Space),
-            Dash: Raylib.IsKeyDown(KeyboardKey.LeftShift),
-            Melee: _captureClick.Filter(Raylib.IsMouseButtonDown(MouseButton.Left)),
-            Shoot: Raylib.IsMouseButtonDown(MouseButton.Right),
-            Interact: Raylib.IsKeyPressed(KeyboardKey.F),
-            Reload: Raylib.IsKeyDown(KeyboardKey.R),
+            Jump: Controls.IsKeyDown(KeyboardKey.Space),
+            Dash: Controls.IsKeyDown(KeyboardKey.LeftShift),
+            Melee: _captureClick.Filter(Controls.IsMouseButtonDown(MouseButton.Left)),
+            Shoot: Controls.IsMouseButtonDown(MouseButton.Right),
+            Interact: Controls.IsKeyPressed(KeyboardKey.F),
+            Reload: Controls.IsKeyDown(KeyboardKey.R),
             SelectSlot: ReadSlotKeys(),
             CycleSlot: ReadWheel());
     }
 
     // 1 / 2 / 3 pressed this frame: that ranged weapon place (0, 1, 2).
     private static int? ReadSlotKeys() =>
-        Raylib.IsKeyPressed(KeyboardKey.One) ? 0
-        : Raylib.IsKeyPressed(KeyboardKey.Two) ? 1
-        : Raylib.IsKeyPressed(KeyboardKey.Three) ? 2
+        Controls.IsKeyPressed(KeyboardKey.One) ? 0
+        : Controls.IsKeyPressed(KeyboardKey.Two) ? 1
+        : Controls.IsKeyPressed(KeyboardKey.Three) ? 2
         : null;
 
     // Mouse wheel this frame: towards you (down) = the next weapon, away (up) = the one before.
     private static int ReadWheel()
     {
-        var wheel = Raylib.GetMouseWheelMove();
+        var wheel = Controls.GetMouseWheelMove();
         return wheel < 0f ? 1 : wheel > 0f ? -1 : 0;
     }
 
     private static Vector2 ReadMoveKeys()
     {
         var move = Vector2.Zero;
-        if (Raylib.IsKeyDown(KeyboardKey.W))
+        if (Controls.IsKeyDown(KeyboardKey.W))
         {
             move.Y += 1f;
         }
 
-        if (Raylib.IsKeyDown(KeyboardKey.S))
+        if (Controls.IsKeyDown(KeyboardKey.S))
         {
             move.Y -= 1f;
         }
 
-        if (Raylib.IsKeyDown(KeyboardKey.D))
+        if (Controls.IsKeyDown(KeyboardKey.D))
         {
             move.X += 1f;
         }
 
-        if (Raylib.IsKeyDown(KeyboardKey.A))
+        if (Controls.IsKeyDown(KeyboardKey.A))
         {
             move.X -= 1f;
         }

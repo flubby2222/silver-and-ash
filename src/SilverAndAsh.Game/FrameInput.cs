@@ -72,7 +72,7 @@ internal sealed class FrameInput
         {
             menus.MenuOpen = false;
         }
-        else if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+        else if (Controls.IsKeyPressed(KeyboardKey.Escape))
         {
             if (!menus.MenuOpen && (BoonOpen || session.Player.Menu.IsOpen || TravelWindow.IsOpen))
             {
@@ -98,7 +98,7 @@ internal sealed class FrameInput
         else
         {
             // Alt+Tab: the run holds and the mouse is free for the other window (issue #428).
-            menus.MenuOpen = FocusPause.MenuOpen(menus.MenuOpen, Raylib.IsWindowFocused());
+            menus.MenuOpen = FocusPause.MenuOpen(menus.MenuOpen, Controls.IsWindowFocused());
         }
 
         return escClosedOverlay;
@@ -173,7 +173,7 @@ internal sealed class FrameInput
     private void UpdateBoonWindow(bool escClosedOverlay)
     {
         if (BoonWindowRules.MayToggle(Frozen, session.Player.Menu.IsOpen, TravelWindow.IsOpen, escClosedOverlay, session.Player.IsDead, session.Player.PendingBoons)
-            && Raylib.IsKeyPressed(KeyboardKey.X))
+            && Controls.IsKeyPressed(KeyboardKey.X))
         {
             BoonOpen = !BoonOpen;
         }
@@ -195,12 +195,12 @@ internal sealed class FrameInput
     {
         if (!Frozen && !BoonOpen && !TravelWindow.IsOpen && !escClosedOverlay)
         {
-            if (Raylib.IsKeyPressed(KeyboardKey.G))
+            if (Controls.IsKeyPressed(KeyboardKey.G))
             {
                 menuKey ??= MenuKey.Equipment;
             }
-            else if (Raylib.IsKeyPressed(KeyboardKey.Tab) && !Raylib.IsKeyDown(KeyboardKey.LeftAlt)
-                && !Raylib.IsKeyDown(KeyboardKey.RightAlt))
+            else if (Controls.IsKeyPressed(KeyboardKey.Tab) && !Controls.IsKeyDown(KeyboardKey.LeftAlt)
+                && !Controls.IsKeyDown(KeyboardKey.RightAlt))
             {
                 menuKey ??= MenuKey.Map;
             }
