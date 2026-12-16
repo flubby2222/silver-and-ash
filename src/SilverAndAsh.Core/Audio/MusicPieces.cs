@@ -176,6 +176,14 @@ public static class MusicPieces
         ],
     });
 
+    /// <summary>
+    /// The pieces the world counts its music by (issue #1207, <see cref="WorldMusic"/>): today's, with
+    /// <see cref="BossR43"/> in the place of the boss music - Gorm's phase change falls on its beat. The presentation
+    /// plays it once the mixer of issue #1205 is in.
+    /// </summary>
+    public static FrozenDictionary<MusicTrack, MusicPiece> InRun { get; } =
+        Build([.. Table.Values.Where(piece => piece.Track != MusicTrack.BossFight), BossR43]);
+
     /// <summary>The piece for <paramref name="track"/>, or null for <see cref="MusicTrack.None"/>.</summary>
     public static MusicPiece? For(MusicTrack track) => Table.GetValueOrDefault(track);
 

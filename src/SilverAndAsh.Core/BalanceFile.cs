@@ -132,6 +132,7 @@ public static class BalanceFile
         ["layout.corridorChance"] = 1,
         ["gorm.swingArc"] = 360,
         ["gorm.phase2Health"] = 1,
+        ["music.tensionHealth"] = 1,   // a share of Gorm's health (issue #1207)
         ["gorm.equipmentVampiricChance"] = 1,
         ["hearing.maxPan"] = 1,
         ["well.luckChance"] = 1,

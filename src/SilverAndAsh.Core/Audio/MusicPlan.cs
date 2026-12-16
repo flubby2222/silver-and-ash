@@ -82,6 +82,20 @@ public sealed record CombatStarted : GameEvent;
 public sealed record CombatEnded : GameEvent;
 
 /// <summary>
+/// Gorm (<paramref name="GormId"/>) has fallen to the tension threshold (<see cref="MusicBalance.TensionHealth"/>, issue
+/// #1207): the boss music goes into its tension loop at the first bar boundary at least V later. Nothing changes in the
+/// game. Reported once per fight by <see cref="WorldMusic"/>.
+/// </summary>
+public sealed record BossTensionReached(int GormId) : GameEvent;
+
+/// <summary>
+/// Gorm (<paramref name="GormId"/>) has fallen to half his health and waits for the beat of his phase change (issue
+/// #1207): the drop and phase 2 begin together on the first beat at least V later. Reported once by
+/// <see cref="WorldMusic"/>.
+/// </summary>
+public sealed record BossPhaseDue(int GormId) : GameEvent;
+
+/// <summary>
 /// Forms the music plan (issue #1204, music architecture, sections 1, 2, 3 and 6). Every change triggered at tick T lies
 /// at the first boundary of the grid at or after T + V (<see cref="MusicBalance.LeadTicks"/>). A planned entry may only
 /// be struck out while it lies at least V ahead of the tick of the change; closer, it stays, and the counter-move is a
@@ -90,14 +104,17 @@ public sealed record CombatEnded : GameEvent;
 public sealed class MusicConductor
 {
     /// <summary>
-    /// What a music event does to the plan: the table the events of <see cref="CombatWatch"/> (and later tension, drop
-    /// and Gorm falling, issue #1207) go into - a new event is a new entry.
+    /// What a music event does to the plan: the table the events of <see cref="CombatWatch"/> and of the boss fight
+    /// (tension, drop and Gorm falling, issue #1207) go into - a new event is a new entry.
     /// </summary>
     private static readonly FrozenDictionary<Type, Action<MusicConductor, long>> Reactions =
         new Dictionary<Type, Action<MusicConductor, long>>
         {
             [typeof(CombatStarted)] = (conductor, now) => conductor.Combat(true, now),
             [typeof(CombatEnded)] = (conductor, now) => conductor.Combat(false, now),
+            [typeof(BossTensionReached)] = (conductor, now) => conductor.Tension(now),
+            [typeof(BossPhaseDue)] = (conductor, now) => conductor.TryPlanSection(BossSections.Drop, now, out _),
+            [typeof(GormDied)] = (conductor, now) => conductor.Fall(now),
         }.ToFrozenDictionary();
 
     private readonly int _lead;
@@ -201,17 +218,42 @@ public sealed class MusicConductor
     /// the beat for the drop, else at a bar boundary), on the grid that counts then.
     /// </summary>
     /// <returns>The tick it begins at.</returns>
-    /// <exception cref="ArgumentException">The piece playing then has no such section.</exception>
-    public long PlanSection(string name, long now)
+    /// <exception cref="ArgumentException">
+    /// The piece playing then has no such section - or it ends on that very boundary, because another piece is planned
+    /// to begin there.
+    /// </exception>
+    public long PlanSection(string name, long now) =>
+        TryPlanSection(name, now, out var tick)
+            ? tick
+            : throw new ArgumentException($"No piece with the section \"{name}\" plays then.", nameof(name));
+
+    /// <summary>
+    /// Like <see cref="PlanSection"/>, but without a throw: false (and the plan unchanged) if the piece playing then has
+    /// no such section or a planned change of piece falls on the boundary it would begin at - it would never sound
+    /// (review of PR #1211: Gorm falls while the change back to the level music is planned).
+    /// A section planned for the tick of another one replaces it: both on one tick, the first would never sound.
+    /// </summary>
+    public bool TryPlanSection(string name, long now, out long tick)
     {
         var earliest = now + _lead;
-        var piece = _pieces.GetValueOrDefault(TrackAt(earliest))
-            ?? throw new ArgumentException("No piece plays then.", nameof(name));
-        var tick = Align(earliest, piece.Section(name).Entrance);
-        StrikeFrom(tick + 1);
+        var piece = _pieces.GetValueOrDefault(TrackAt(earliest));
+        var section = piece?.Sections.FirstOrDefault(candidate => candidate.Name == name);
+        tick = section is null ? 0 : Align(earliest, section.Entrance);
+        if (section is null || TrackAt(tick) != piece!.Track)
+        {
+            tick = 0;
+            return false;
+        }
+
+        var at = tick;
+        _plan.RemoveAll(entry => entry.Tick > at || (entry.Tick == at && entry.Kind == MusicChangeKind.Section));
         Add(new MusicEntry(tick, MusicChangeKind.Section, piece.Track, name));
-        return tick;
+        return true;
     }
+
+    /// <summary>The tick the planned start of section <paramref name="name"/> lies at; null if none is planned.</summary>
+    public long? PlannedAt(string name) =>
+        _plan.FirstOrDefault(entry => entry.Kind == MusicChangeKind.Section && entry.Section == name)?.Tick;
 
     /// <summary>
     /// Strikes out the planned start of section <paramref name="name"/> if it lies at least V after
@@ -228,6 +270,29 @@ public sealed class MusicConductor
 
         StrikeFrom(entry.Tick);
         return true;
+    }
+
+    /// <summary>
+    /// Gorm has fallen to the tension threshold at <paramref name="now"/> (music architecture, section 4, point 1): the
+    /// tension loop begins at the first bar boundary from now + V - unless his phase change is already planned or past.
+    /// </summary>
+    public void Tension(long now)
+    {
+        if (PlannedAt(BossSections.Drop) is null && _section is not (BossSections.Drop or BossSections.Phase2 or BossSections.Outro))
+        {
+            TryPlanSection(BossSections.Tension, now, out _);
+        }
+    }
+
+    /// <summary>
+    /// Gorm falls at <paramref name="now"/> (music architecture, section 4, point 5): a drop still at least V ahead is
+    /// struck out, a closer one stays; the outro begins at the first bar boundary from now + V on the grid that counts
+    /// then (the drop's, if it stays).
+    /// </summary>
+    public void Fall(long now)
+    {
+        CancelSection(BossSections.Drop, now);
+        TryPlanSection(BossSections.Outro, now, out _);
     }
 
     private static bool IsLayer(MusicEntry entry) =>
