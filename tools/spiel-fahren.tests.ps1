@@ -138,8 +138,10 @@ try {
     Check 'compare with its own seed: only that seed, split at |' ($g.Count -eq 2 -and ($g | Where-Object { $_ -match '\|--seed\|9$' }).Count -eq 2)
     $g = Get-Gegeben @('-ExeAlt', $ps, '-Weitere', '--showroom')
     Check 'compare with --showroom: no seed' ($g.Count -eq 2 -and ($g | Where-Object { $_ -match '\|--showroom$' }).Count -eq 2)
-    $g = Get-Gegeben @()
-    Check 'single run: no seed added' ($g.Count -eq 1 -and $g[0] -notmatch 'seed')
+    $g = Get-Gegeben @('-ExeAlt', $ps, '-Weitere', '--level|heights')
+    Check 'compare with --level: still gets --seed 7' ($g.Count -eq 2 -and ($g | Where-Object { $_ -match '\|--level\|heights\|--seed\|7$' }).Count -eq 2)
+    $g = @(Get-Gegeben @())
+    Check 'single run: no seed added' ($g.Count -eq 1 -and $g[0] -match '--input-script' -and $g[0] -notmatch 'seed')
     Remove-Item Env:\SA_DUMMY_ARGS
 
     # --- Wrong parameters stop before anything is started.

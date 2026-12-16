@@ -115,10 +115,10 @@ function Invoke-Fahrt([string]$Exe, [string[]]$Argumente, [int]$ZeitlimitSekunde
 }
 
 # The extra game arguments of a drive. -Weitere may separate arguments with | (through -File a comma list arrives as one
-# element). A comparison needs the same level in both runs, so it gets --seed 7 - unless the arguments name a seed, a
-# fixed level or --showroom (LaunchOptions: the showroom takes no seed or level).
+# element). A comparison needs the same level in both runs, so it gets --seed 7 - unless the arguments name a seed or
+# --showroom (LaunchOptions: the showroom takes no seed). A fixed --level still rolls its figures and loot with the seed.
 function Get-FahrtWeitere([string[]]$Weitere, [bool]$Vergleich) {
     $w = @($Weitere | ForEach-Object { $_ -split '\|' } | Where-Object { $_ })
-    if ($Vergleich -and -not ($w | Where-Object { $_ -in @('--seed', '--level', '--showroom') })) { $w += @('--seed', '7') }
+    if ($Vergleich -and -not ($w | Where-Object { $_ -in @('--seed', '--showroom') })) { $w += @('--seed', '7') }
     $w
 }

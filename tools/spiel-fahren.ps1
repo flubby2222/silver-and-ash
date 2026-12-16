@@ -29,7 +29,7 @@
   Startet das Programm ohne sichtbares Fenster (nur fuer Ersatzprogramme in Tests; das Spiel braucht sein Fenster).
 .PARAMETER Weitere
   Weitere Startschalter fuers Spiel, z. B. --seed 7. Mit -File mit | trennen: -Weitere '--seed|7'. Beim Vergleich (-ExeAlt) kommt
-  --seed 7 dazu, ausser die Schalter nennen --seed, --level oder --showroom.
+  --seed 7 dazu, ausser die Schalter nennen --seed oder --showroom. Auch mit --level bleibt --seed 7 noetig, die Welt wuerfelt mit dem Seed.
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.ps1 -Exe D:\Pfad\SilverAndAsh.Game.exe -Skript tools/fahrten/titel-spiel-pause-ende.txt
 .EXAMPLE
