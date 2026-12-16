@@ -22,18 +22,18 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`. Schreibweise: Werte stehe
 
 - Stun ist ein Statuseffekt (`StatusKind.Stun`) und einer von fünf Effekten, die eine gefundene Waffe tragen kann: [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs) (Liste `Choosable`). Die Startwaffen tragen nie einen Effekt.
 - Anteil der gefundenen Waffen mit Effekt: `balance:statusEffects.weaponShare` (Stand: 0.3). Die Chance je Treffer hängt von der Güte der Waffe ab: `balance:statusEffects.weaponHitChance.worn`, `.forged`, `.royal`, `.vampiric` (Stand: 0.1, 0.15, 0.2, 0.25). Beide Würfe laufen mit eigenen Zufallsströmen aus dem Seed der Welt (`WeaponEffects.RollFind`, `RollHit`).
-- Ein Nahkampfschlag ruft zuerst Schaden, dann Zurückschleudern und Heranziehen auf, danach würfelt er den Waffeneffekt für jeden getroffenen, noch lebenden Gegner einzeln (`SetOffWeaponEffect`, `SetOffForEachHit`; trifft ein Schwung drei Ghule, wird dreimal gewürfelt; bei mehreren Treffern auf denselben Gegner, etwa Schrot, wird je Treffer gewürfelt und der Effekt höchstens einmal gesetzt; `Leech` würfelt auch für getötete Gegner): `StrikeWithMelee` in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs).
+- Ein Nahkampfschlag ruft zuerst Schaden, dann Zurückschleudern und Heranziehen auf, danach würfelt er den Waffeneffekt für jeden getroffenen, noch lebenden Gegner einzeln (`SetOffWeaponEffect`, `SetOffForEachHit`; trifft ein Schwung drei Ghule, wird dreimal gewürfelt; bei mehreren Treffern auf denselben Gegner, etwa Schrot, wird je Treffer gewürfelt und der Effekt höchstens einmal gesetzt; `Leech` würfelt auch für getötete Gegner): `StrikeWithMelee` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs).
 - Dauer: `balance:statusEffects.stun.seconds` (Stand: 0.5 s, höchstens 5). Trifft Stun einen Gegner, der schon betäubt ist, bleibt die längere der beiden Restzeiten ([StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)); sie addiert sich nicht.
 - Betäubte Gegner stehen still und greifen nicht an:
   - Ghul: ein Ausholen wird abgebrochen (`BeStunned`), der Ghul läuft danach wieder los: [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs).
   - Fledermaus: Spucken, Kreischen und Sturzflug werden abgebrochen: [Bat.cs](../../src/SilverAndAsh.Core/Gameplay/Bat.cs).
   - Gruftwächter: ein Ausholen wird abgebrochen: [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs).
-- Ob Stun auch tote Gegner, den Egel-Effekt (`Leech`) oder Immune trifft, regelt `ApplyStatus` in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs): tote Gegner, `Leech` und eine Dauer von 0 (Gorm in der Immunität nach dem Taumeln) bekommen keinen Effekt.
+- Ob Stun auch tote Gegner, den Egel-Effekt (`Leech`) oder Immune trifft, regelt `ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs): tote Gegner, `Leech` und eine Dauer von 0 (Gorm in der Immunität nach dem Taumeln) bekommen keinen Effekt.
 - Darstellung: drei Funken in Plus-Form über dem Gegner ([StunLook.cs](../../src/SilverAndAsh.Core/Presentation/StunLook.cs), gezeichnet in [StatusView.cs](../../src/SilverAndAsh.Game/Rendering/StatusView.cs)).
 
 ### Gorm: kurzes Taumeln statt Stun
 
-Gorm reagiert auf Stun anders ([GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), `StatusTicksOn` ruft `Stun.LandOnGorm`; [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs)):
+Gorm reagiert auf Stun anders ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs), `StatusTicksOn` ruft `Stun.LandOnGorm`; [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs)):
 
 - Er bleibt nur `balance:statusEffects.stun.gormStaggerSeconds` stehen (Stand: 0.2 s) und beginnt in der Zeit keinen neuen Angriff; ein schon begonnenes Ausholen, ein Angriff und eine Pause laufen weiter, als wäre nichts geschehen (`WalkUnlessStaggering` in [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 - Danach ist er `balance:statusEffects.stun.gormImmuneSeconds` lang immun gegen neue Betäubung (Stand: 5 s).
@@ -43,15 +43,15 @@ Das ist das einzige Taumeln im Spiel. Ein Taumeln als eigener Zustand für alle 
 
 ### Zurückschleudern
 
-- Klasse `Knockback` ([Knockback.cs](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs)): Der Gegner gleitet vom Angreifer weg (Richtung vom Angreifer zum Gegner, `KnockBack` in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs)) und tut währenddessen nichts anderes. Ein Ausholen des Ghuls wartet währenddessen nur und wird nicht abgebrochen ([Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)).
+- Klasse `Knockback` ([Knockback.cs](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs)): Der Gegner gleitet vom Angreifer weg (Richtung vom Angreifer zum Gegner, `KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)) und tut währenddessen nichts anderes. Ein Ausholen des Ghuls wartet währenddessen nur und wird nicht abgebrochen ([Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)).
 - Die Strecke ist die der Waffe mal ein Faktor je Gegner. Nur die Keule schleudert: `balance:club.knockback` (ohne Aufladung) und `balance:club.chargedKnockback` (voll aufgeladen), Dauer `balance:club.knockbackTime`; dazwischen wird nach Aufladung linear gemischt (`KnockbackAt` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Stand: 1.5 m, 6 m, 0.25 s. Klinge und Jagdaxt haben 0 (`balance:blade.knockback`, `balance:huntersAxe.knockback`), die Peitsche schleudert nicht, sondern zieht heran.
 - Faktor je Gegner: `balance:ghoul.knockbackFactor` (Stand: 1), `balance:bat.knockbackFactor` (Stand: 1.5, die Fledermaus fliegt weiter), `balance:variants.ghoul.knockbackFactor` (Stand: 0.25, die schwere Ghul-Variante). Der Faktor der Variante wird mit dem des Ghuls malgenommen (1 mal 0.25; [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)); ändert sich der Ghul-Faktor, ändert sich auch der der Variante.
 - Ohne Zurückschleudern (`Knockback => null`): Gorm ([Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)) und Gruftwächter ([CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs)).
-- Die Spielwelt ruft es aus `StrikeWithMelee` heraus auf (`KnockBack` in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs)).
+- Die Spielwelt ruft es aus `StrikeWithMelee` heraus auf (`KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
 
 ### Heranziehen (Peitsche)
 
-Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird voll herangezogen, `PullIn` nutzt `Knockback.Start`, nicht `Blow`) bis `balance:whip.pullTo` vor den Schwinger (Stand: 1.5 m; wer näher steht, bleibt), in `balance:whip.knockbackTime` (Stand: 0.3 s). Dieselbe Klasse `Knockback` trägt die Bewegung; der Weg wird in `PullIn` und `PullPath` berechnet ([GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs)), das Ereignis heißt `MeleePulled` (Klang: [SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
+Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird voll herangezogen, `PullIn` nutzt `Knockback.Start`, nicht `Blow`) bis `balance:whip.pullTo` vor den Schwinger (Stand: 1.5 m; wer näher steht, bleibt), in `balance:whip.knockbackTime` (Stand: 0.3 s). Dieselbe Klasse `Knockback` trägt die Bewegung; der Weg wird in `PullIn` und `PullPath` berechnet ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)), das Ereignis heißt `MeleePulled` (Klang: [SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
 
 ### Spieler wird gezogen und Gorms Zustände
 

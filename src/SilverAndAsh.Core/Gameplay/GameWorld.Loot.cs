@@ -10,11 +10,6 @@ namespace SilverAndAsh.Core.Gameplay;
 /// </summary>
 public sealed partial class GameWorld
 {
-    public IReadOnlyList<TrainingDummy> Dummies => _dummies;
-
-    /// <summary>The ghouls, dead ones included (until the end of the level).</summary>
-    public IReadOnlyList<Ghoul> Ghouls => _ghouls;
-
     /// <summary>Consumables lying in the level (taken ones are removed after each tick).</summary>
     public IReadOnlyList<Pickup> Pickups => _pickups;
 
