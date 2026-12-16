@@ -119,6 +119,20 @@ public class MusicTransitionsTests
     }
 
     [Fact]
+    public void The_death_of_a_player_keeps_a_planned_section_of_the_boss_piece()
+    {
+        // A section is not wished again every tick like a piece: only the plan keeps it.
+        var conductor = new MusicConductor(Music, MusicTrack.BossFight, 0, WithBossR43);
+        Steps(conductor, 0, 50, MusicTrack.BossFight);
+        var tension = conductor.PlanSection(BossSections.Tension, 50);
+
+        var score = conductor.Step(51, MusicTrack.BossFight, false, [new PlayerDied(1)]);
+
+        Assert.Equal([new MusicEntry(tension, MusicChangeKind.Section, MusicTrack.BossFight, BossSections.Tension)], score.Plan);
+        Assert.Equal(BossSections.Tension, Steps(conductor, 52, tension, MusicTrack.BossFight).Section);
+    }
+
+    [Fact]
     public void Tension_still_planned_is_struck_out_when_the_phase_change_comes_before_it()
     {
         var conductor = new MusicConductor(Music, MusicTrack.BossFight, 0, WithBossR43);
