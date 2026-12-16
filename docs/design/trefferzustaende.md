@@ -43,7 +43,7 @@ Ein **Trefferzustand** ist hier alles, was eine Figur nach einem Treffer bremst,
 
 ### Waffen des Spielers
 
-Alle Nahkampfwaffen laufen durch [`GameWorld.StrikeWithMelee`](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs): erst Schaden, dann `KnockBack` und `PullIn`, am Ende `SetOffWeaponEffect`. Fernwaffen kennen nur `SetOffWeaponEffect` ([`GameWorld.cs`](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Schuss und `StrikeWithKnife`); ein Zurückschleudern aus einer Fernwaffe gibt es nicht.
+Alle Nahkampfwaffen laufen durch [`GameWorld.StrikeWithMelee`](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs): erst Schaden, dann `KnockBack` und `PullIn`, am Ende `SetOffWeaponEffect`. Fernwaffen kennen nur `SetOffWeaponEffect` ([`GameWorld.Ranged.cs`](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Ranged.cs), Schuss und `StrikeWithKnife`); ein Zurückschleudern aus einer Fernwaffe gibt es nicht.
 
 | Waffe | Leicht | Aufgeladen | Zustand aus dem Treffer selbst |
 | --- | --- | --- | --- |
