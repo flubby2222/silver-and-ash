@@ -1,6 +1,6 @@
 # Level und Räume
 
-Wie ein Level aufgebaut ist und was darin passiert. Bewusst kurz: Gelesen wurden die Abschnitte in balance.json, [Teleporter.cs](../../src/SilverAndAsh.Core/Gameplay/Teleporter.cs), [TravelChoice.cs](../../src/SilverAndAsh.Core/Gameplay/TravelChoice.cs), [RoomState.cs](../../src/SilverAndAsh.Core/Gameplay/RoomState.cs) (Kopf) und in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs) `TravelChoices`, `TravelStateOf`, `Teleport`, `ClearRooms`, `LiftGrates`, `ReportMotion`. Das Dateiformat der Level beschreibt [docs/level-format.md](../level-format.md). Stand der Prüfung 2026-12-14.
+Wie ein Level aufgebaut ist und was darin passiert. Bewusst kurz: Gelesen wurden die Abschnitte in balance.json, [Teleporter.cs](../../src/SilverAndAsh.Core/Gameplay/Teleporter.cs), [TravelChoice.cs](../../src/SilverAndAsh.Core/Gameplay/TravelChoice.cs), [RoomState.cs](../../src/SilverAndAsh.Core/Gameplay/RoomState.cs) (Kopf) in [GameWorld.Teleporters.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Teleporters.cs) `TravelChoices`, `TravelStateOf`, `Teleport` und in [GameWorld.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs) `ClearRooms`, `LiftGrates`, `ReportMotion`. Das Dateiformat der Level beschreibt [docs/level-format.md](../level-format.md). Stand der Prüfung 2026-12-14.
 
 ## Raster (ist so)
 
