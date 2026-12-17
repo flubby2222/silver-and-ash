@@ -1,0 +1,389 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// Issue #1231: Gorm's charge in phase 2 - his answer to a player who keeps away. Each test runs the real flow tick by
+/// tick: the player's input, then Gorm's act.
+/// </summary>
+public class GormChargeTests
+{
+    private static readonly int Second = SimulationClock.TicksPerSecond;
+    private static readonly GormBalance Values = Balance.Default.Gorm;
+
+    /// <summary>A charge right after another one, as soon as the player is far enough away.</summary>
+    private static readonly Balance NoWait = Tough with { Gorm = Tough.Gorm with { ChargeCooldown = 0f } };
+
+    /// <summary>No hammer, swing or throw: no player is ever within a near or far range of 0.</summary>
+    private static readonly Balance OnlyCharge = Tough with { Gorm = Tough.Gorm with { NearRange = 0f, FarRange = 0f } };
+
+    private static readonly PlayerInput Back = PlayerInput.None with { Move = new Vector2(0f, -1f) };
+    private static readonly PlayerInput Across = PlayerInput.None with { Move = new Vector2(1f, 0f) };
+
+    /// <summary>Farther away than he needs for a charge - but not by much.</summary>
+    private static float Far => Values.ChargeMinDistance + 4f;
+
+    /// <summary>An open hall (15 cells wide unless set); the player in its middle column, row <paramref name="row"/>, looking along +Z.</summary>
+    private static Level Hall(int depth, int row, int width = 15)
+    {
+        var rows = Enumerable.Range(0, depth).Select(z => new string(Enumerable.Range(0, width).Select(x => (x, z) == (width / 2, row) ? 'P' : '.').ToArray()));
+        return LevelParser.Parse(string.Join('\n', rows));
+    }
+
+    /// <summary>A long hall: room behind the player to run back, room in front for a whole charge.</summary>
+    private static Level LongHall() => Hall(70, 40);
+
+    /// <summary>Gorm and one player facing each other along Z, ticked together.</summary>
+    private sealed class Duel
+    {
+        public Duel(float distance, Balance? balance = null, Level? level = null)
+        {
+            Level = level ?? LongHall();
+            Balance = balance ?? Tough;
+            Player = new Player(Level, new Random(0), balance: Balance);
+            Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), new Random(1), -Vector3.UnitZ, Balance);
+        }
+
+        public Level Level { get; }
+
+        public Balance Balance { get; }
+
+        public Player Player { get; }
+
+        public Gorm Gorm { get; }
+
+        public List<GameEvent> Events { get; } = [];
+
+        public int Ticks { get; private set; }
+
+        public void Tick(PlayerInput input)
+        {
+            Player.Tick(input);
+            Events.AddRange(Player.Events);
+            var events = new List<GameEvent>();
+            Gorm.Act(Level, [Player], [Player.Body], events);
+            Events.AddRange(events);
+            Ticks++;
+        }
+
+        public void Run(int ticks, PlayerInput? input = null, Func<bool>? until = null)
+        {
+            for (var tick = 0; tick < ticks && until?.Invoke() != true; tick++)
+            {
+                Tick(input ?? PlayerInput.None);
+            }
+        }
+
+        /// <summary>Wounds him to half his health and lets him roar into phase 2 (the roar is over afterwards).</summary>
+        public void IntoPhase2()
+        {
+            Gorm.TakeDamage(Balance.Gorm.MaxHealth / 2, Events);
+            Gorm.BeginPhase2(Events);
+            Run(SimulationClock.SecondsToTicks(Balance.Gorm.RoarTime));
+            Assert.NotEqual(GormState.Roaring, Gorm.State);
+        }
+
+        /// <summary>Runs until his charge's warning is over and he starts to run (at most <paramref name="seconds"/>).</summary>
+        public void UntilChargeStarts(PlayerInput? input = null, int seconds = 10)
+        {
+            Run(seconds * Second, input, () => Gorm.State == GormState.Charging);
+            Assert.Equal(GormState.Charging, Gorm.State);
+        }
+
+        /// <summary>Runs until the charge is over (at most 10 s) with <paramref name="input"/> each tick.</summary>
+        public void UntilChargeEnds(PlayerInput? input = null) => UntilChargeEnds(_ => input ?? PlayerInput.None);
+
+        /// <summary>Runs until the charge is over (at most 10 s); <paramref name="input"/> decides each tick's input.</summary>
+        public void UntilChargeEnds(Func<Duel, PlayerInput> input)
+        {
+            for (var tick = 0; tick < 10 * Second && Gorm.State == GormState.Charging; tick++)
+            {
+                Tick(input(this));
+            }
+
+            Assert.Equal(GormState.Recovering, Gorm.State);
+        }
+
+        public bool WasHit => Events.OfType<GormChargeHit>().Any();
+
+        /// <summary>The ticks at which he began to wind up a charge.</summary>
+        public int ChargesWoundUp => Events.OfType<GormWindUp>().Count(w => w.Attack == GormAttack.Charge);
+    }
+
+    // ---- When he charges ------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_first_charge_follows_right_on_his_roar_even_close_up()
+    {
+        var duel = new Duel(3f);
+        duel.IntoPhase2();
+
+        duel.Run(1);
+
+        Assert.Equal(GormAttack.Charge, duel.Events.OfType<GormWindUp>().First().Attack);
+        Assert.Equal(GormState.WindingUp, duel.Gorm.State);
+    }
+
+    [Fact]
+    public void In_phase_1_he_never_charges_however_far_away_the_player_stays()
+    {
+        var duel = new Duel(Far);
+
+        // Back until the wall behind, then standing - long enough for many attacks.
+        duel.Run(30 * Second, Back);
+
+        Assert.Contains(duel.Events, e => e is GormWindUp);
+        Assert.DoesNotContain(duel.Events, e => e is GormWindUp { Attack: GormAttack.Charge } or GormChargeStarted);
+    }
+
+    [Fact]
+    public void After_a_charge_he_charges_again_only_at_a_player_beyond_the_set_distance()
+    {
+        // The opening charge hits and knocks the player away - still well within the set distance.
+        var close = new Duel(Far, NoWait);
+        close.IntoPhase2();
+        close.UntilChargeStarts();
+        close.UntilChargeEnds();
+        Assert.True(close.WasHit);
+        Assert.InRange(FlatDistance(close.Gorm.Position, close.Player.Position), 0f, Values.ChargeMinDistance);
+
+        close.Run(10 * Second);
+
+        Assert.Equal(1, close.ChargesWoundUp);
+
+        // The same, but the player runs back during his rest - beyond the set distance he charges at once.
+        var away = new Duel(Far, NoWait);
+        away.IntoPhase2();
+        away.UntilChargeStarts();
+        away.UntilChargeEnds();
+        away.Run(10 * Second, Back, () => away.ChargesWoundUp == 2);
+
+        Assert.Equal(2, away.ChargesWoundUp);
+        Assert.True(FlatDistance(away.Gorm.Position, away.Player.Position) > Values.ChargeMinDistance);
+    }
+
+    [Fact]
+    public void The_next_charge_waits_the_set_time_after_the_last_one_ended()
+    {
+        // No other attack in between: a hook would pull the player back into his near range.
+        var duel = new Duel(Far, OnlyCharge);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        duel.UntilChargeEnds();
+        var ended = duel.Ticks;
+
+        // The player keeps between the set distance and his reach all the while.
+        for (var tick = 0; tick < 60 * Second && duel.ChargesWoundUp < 2; tick++)
+        {
+            var distance = FlatDistance(duel.Gorm.Position, duel.Player.Position);
+            duel.Tick(distance < (Values.ChargeMinDistance + Values.ChargeRange) / 2f ? Back : PlayerInput.None);
+        }
+
+        Assert.Equal(2, duel.ChargesWoundUp);
+        Assert.Equal(SimulationClock.SecondsToTicks(Values.ChargeCooldown), duel.Ticks - ended);
+    }
+
+    // ---- Who is hit -----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_player_who_stands_still_is_hit_hurt_and_knocked_away()
+    {
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        var health = duel.Player.Health;
+
+        duel.UntilChargeEnds();
+
+        var hit = Assert.Single(duel.Events.OfType<GormChargeHit>());
+        Assert.Equal(duel.Player.Id, hit.PlayerId);
+        Assert.Equal(health - Values.ChargeDamage, duel.Player.Health);
+        Assert.True(duel.Player.IsPulled);
+
+        // Knocked straight away from him (-Z) by the set distance.
+        var at = duel.Player.Position;
+        duel.Run(SimulationClock.SecondsToTicks(Values.ChargeKnockbackTime));
+        Assert.Equal(Values.ChargeKnockback, at.Z - duel.Player.Position.Z, 0.05f);
+        Assert.Equal(at.X, duel.Player.Position.X, 0.05f);
+    }
+
+    [Fact]
+    public void A_player_who_runs_straight_back_is_hit()
+    {
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts(Back);
+
+        duel.UntilChargeEnds(Back);
+
+        Assert.True(duel.WasHit, $"He ended at {duel.Gorm.Position}, the player at {duel.Player.Position}.");
+    }
+
+    [Fact]
+    public void A_player_who_runs_across_as_he_starts_is_missed()
+    {
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+
+        duel.UntilChargeEnds(Across);
+
+        Assert.False(duel.WasHit, "He caught the player running across.");
+        Assert.DoesNotContain(duel.Events, e => e is PlayerHit);
+    }
+
+    [Fact]
+    public void A_player_who_dodges_aside_just_before_he_arrives_is_missed()
+    {
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        var dodged = false;
+
+        // A single press of the dodge key, sideways, once he is a few metres off; then the player stands.
+        duel.UntilChargeEnds(d =>
+        {
+            if (dodged || FlatDistance(d.Gorm.Position, d.Player.Position) > 4f)
+            {
+                return PlayerInput.None;
+            }
+
+            dodged = true;
+            return Across with { Dash = true };
+        });
+
+        Assert.True(dodged);
+        Assert.Contains(duel.Events, e => e is PlayerDodged);
+        Assert.False(duel.WasHit, "He caught the player who dodged.");
+    }
+
+    [Fact]
+    public void A_player_who_dodges_aside_as_he_starts_and_then_stands_is_hit()
+    {
+        // The counter-check to the dodge: too early, he still turns after the player.
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        duel.Tick(Across with { Dash = true });
+
+        duel.UntilChargeEnds();
+
+        Assert.Contains(duel.Events, e => e is PlayerDodged);
+        Assert.True(duel.WasHit);
+    }
+
+    // ---- How he runs ----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void While_running_he_turns_at_most_by_the_set_turn_rate()
+    {
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        var limit = Values.ChargeTurnRate * MathF.PI / 180f * SimulationClock.SecondsPerTick;
+        var turns = new List<float>();
+
+        while (duel.Gorm.State == GormState.Charging && duel.Ticks < 60 * Second)
+        {
+            var before = duel.Gorm.Facing;
+            duel.Tick(Across);
+            turns.Add(MathF.Acos(Math.Clamp(Vector3.Dot(before, duel.Gorm.Facing), -1f, 1f)));
+        }
+
+        Assert.All(turns, turn => Assert.InRange(turn, 0f, limit + 1e-4f));
+        // He did turn after the player as fast as he may: the limit is what held him back.
+        Assert.Contains(turns, turn => turn > limit - 1e-4f);
+    }
+
+    [Fact]
+    public void He_runs_at_his_charge_speed()
+    {
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        var start = duel.Gorm.Position;
+
+        duel.Run(10);
+
+        Assert.Equal(GormState.Charging, duel.Gorm.State);
+        Assert.Equal(Values.ChargeSpeed * 10 * SimulationClock.SecondsPerTick, FlatDistance(start, duel.Gorm.Position), 0.01f);
+    }
+
+    [Fact]
+    public void Missing_everything_he_stops_after_the_set_distance()
+    {
+        // A hall wide enough that the wall beside does not stop him first.
+        var duel = new Duel(Far, level: Hall(70, 40, width: 61));
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        // The way he ran, tick by tick: he bends after the player.
+        var run = 0f;
+        var last = duel.Gorm.Position;
+
+        duel.UntilChargeEnds(d =>
+        {
+            run += FlatDistance(last, d.Gorm.Position);
+            last = d.Gorm.Position;
+            return Across;
+        });
+        run += FlatDistance(last, duel.Gorm.Position);
+
+        Assert.False(duel.WasHit);
+        Assert.DoesNotContain(duel.Events, e => e is GormChargeCrashed);
+        Assert.InRange(run, Values.ChargeRunLength, Values.ChargeRunLength + (Values.ChargeSpeed * SimulationClock.SecondsPerTick));
+    }
+
+    [Fact]
+    public void A_wall_ends_his_run_with_a_crash()
+    {
+        // The player near the back wall runs across; he runs past into the wall.
+        var duel = new Duel(Far, level: Hall(25, 3));
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+
+        duel.UntilChargeEnds(Across);
+
+        Assert.False(duel.WasHit);
+        var crash = Assert.Single(duel.Events.OfType<GormChargeCrashed>());
+        Assert.Null(crash.Column);
+        Assert.InRange(duel.Gorm.Position.Z, 0f, BodySizes.Gorm.Radius + 0.1f);
+    }
+
+    [Fact]
+    public void A_column_ends_his_run_like_a_wall()
+    {
+        // A column half way, a little off the line, so he still sees the player past it - but his body does not fit.
+        var level = LongHall();
+        var probe = new Player(level, new Random(0));
+        var column = new Column(probe.Position.X + 0.7f, probe.Position.Z + (Far / 2f));
+        var duel = new Duel(Far, level: level.WithColumns([column]));
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+
+        duel.UntilChargeEnds();
+
+        Assert.False(duel.WasHit);
+        var crash = Assert.Single(duel.Events.OfType<GormChargeCrashed>());
+        Assert.Equal(column, crash.Column);
+        Assert.Contains(column, duel.Level.Columns);
+    }
+
+    [Fact]
+    public void After_his_run_he_rests_for_the_set_time_then_walks_on()
+    {
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        duel.UntilChargeEnds();
+
+        var rest = 0;
+        duel.Run(10 * Second, Back, () => { rest++; return duel.Gorm.State != GormState.Recovering; });
+
+        Assert.Equal(SimulationClock.SecondsToTicks(Values.ChargeRecoverTime), rest - 1);
+        Assert.Equal(GormState.Walking, duel.Gorm.State);
+    }
+}

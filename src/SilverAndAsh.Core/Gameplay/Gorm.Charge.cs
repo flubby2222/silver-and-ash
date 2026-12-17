@@ -1,0 +1,140 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+// Issue #1231: the charge - in phase 2 his answer to a player who keeps their distance. A warning he does not shorten,
+// then a run at a player that turns only by ChargeTurnRate (step or dash aside in time and he runs past), then a long
+// rest. It ends on a player (damage and a knock away), on a wall or other obstacle, or after ChargeRunLength metres.
+// Columns stop him like a wall until issue #1232 lets him break through them.
+public sealed partial class Gorm
+{
+    // A player counts as run into this much beyond touching his body (metres): the collision stops him right at
+    // their body, so "touching" must allow for rounding.
+    private const float ChargeContactMargin = 0.1f;
+
+    // Moving less than this share of a tick's run straight ahead means something stopped him: a crash.
+    private const float ChargeBlockedShare = 0.5f;
+
+    private const float DegreesToRadians = MathF.PI / 180f;
+
+    // The first charge follows right on the roar (issue #1231); set when phase 2 begins, cleared when it starts.
+    private bool _openingCharge;
+
+    private int _chargeCooldownTicks;
+    private float _chargeTravelled;
+
+    // The charge, if he chooses it now: only in phase 2, once its waiting time is over, at a player in sight and within
+    // reach - and either farther than ChargeMinDistance or right after the roar. Draws no random number.
+    private GormAttack? ChooseCharge(Level level, Player target, float distance) =>
+        IsInPhase2
+        && _chargeCooldownTicks == 0
+        && distance <= _gorm.ChargeRange
+        && (_openingCharge || distance > _gorm.ChargeMinDistance)
+        && IsInSight(level, target.Position)
+            ? GormAttack.Charge
+            : null;
+
+    // The waiting time between two charges runs every tick, whatever he does.
+    private void CoolCharge()
+    {
+        if (_chargeCooldownTicks > 0)
+        {
+            _chargeCooldownTicks--;
+        }
+    }
+
+    // The end of the warning: he starts to run in the direction he faces.
+    private void StartCharge(ICollection<GameEvent> events)
+    {
+        _openingCharge = false;
+        _chargeTravelled = 0f;
+        Begin(GormState.Charging, 0f);
+        events.Add(new GormChargeStarted(Id) { Place = Position });
+    }
+
+    // One tick of the run: turn towards the target by at most the turn rate, run on, then see what he ran into.
+    private void RunCharge(
+        Level level, Player? target, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles,
+        ICollection<GameEvent> events)
+    {
+        if (target is not null)
+        {
+            TurnTowards(target.Position, _gorm.ChargeTurnRate * DegreesToRadians * SimulationClock.SecondsPerTick);
+        }
+
+        var before = Position;
+        // An attack like the bat's dive: the grave chill slows his walking, not his charge.
+        var speed = _gorm.ChargeSpeed;
+        Move(level, Facing * speed, obstacles);
+        CountSteps(before, events);
+        var ahead = Vector3.Dot((Position - before) with { Y = 0f }, Facing);
+        _chargeTravelled += MathF.Max(0f, ahead);
+
+        var victim = players.FirstOrDefault(player => !player.IsDead && RunsInto(player));
+        if (victim is not null)
+        {
+            HitWithCharge(victim, events);
+            EndCharge();
+            return;
+        }
+
+        if (ahead < speed * SimulationClock.SecondsPerTick * ChargeBlockedShare)
+        {
+            events.Add(new GormChargeCrashed(Id, ColumnAhead(level)) { Place = Position });
+            EndCharge();
+            return;
+        }
+
+        if (_chargeTravelled >= _gorm.ChargeRunLength)
+        {
+            EndCharge();
+        }
+    }
+
+    // A living player he touches in front of him, at the height of his body.
+    private bool RunsInto(Player player)
+    {
+        var offset = (player.Position - Position) with { Y = 0f };
+        return offset.Length() <= BodySizes.Gorm.Radius + BodySizes.Player.Radius + ChargeContactMargin
+            && Vector3.Dot(offset, Facing) > 0f
+            && player.Position.Y < Position.Y + BodySizes.Gorm.Height
+            && player.Position.Y + player.CollisionHeight > Position.Y;
+    }
+
+    // Damage, then a knock straight away from him (along his run if they stand right on his line).
+    private void HitWithCharge(Player victim, ICollection<GameEvent> events)
+    {
+        victim.TakeDamage(_gorm.ChargeDamage, events);
+        var away = (victim.Position - Position) with { Y = 0f };
+        var direction = away.LengthSquared() > 0.0001f ? Vector3.Normalize(away) : Facing;
+        victim.PullTo(victim.Position + (direction * _gorm.ChargeKnockback), _gorm.ChargeKnockbackTime);
+        events.Add(new GormChargeHit(Id, victim.Id) { Place = victim.Position });
+    }
+
+    // The standing column right in front of him that stopped him, or null for a wall or other obstacle.
+    private Column? ColumnAhead(Level level) =>
+        StandingColumns(level)
+            .Select(column => (Column: column, Offset: new Vector3(column.X - Position.X, 0f, column.Z - Position.Z)))
+            .Where(near => near.Offset.Length() <= BodySizes.Gorm.Radius + Column.Radius + ChargeContactMargin
+                && Vector3.Dot(near.Offset, Facing) > 0f)
+            .OrderBy(near => near.Offset.Length())
+            .Select(near => (Column?)near.Column)
+            .FirstOrDefault();
+
+    // The run is over: he stands winded (not shortened in phase 2), and the next charge waits.
+    private void EndCharge()
+    {
+        _chargeCooldownTicks = SimulationClock.SecondsToTicks(_gorm.ChargeCooldown);
+        Begin(GormState.Recovering, _gorm.ChargeRecoverTime);
+    }
+
+    // Turns his facing towards `point` by at most `maxAngle` radians.
+    private void TurnTowards(Vector3 point, float maxAngle)
+    {
+        var wanted = EnemySteering.FacingTowards(Position, point, Facing);
+        var angle = MathF.Atan2(Vector3.Dot(wanted, Right), Vector3.Dot(wanted, Facing));
+        Facing = Vector3.Normalize(Turned(Math.Clamp(angle, -maxAngle, maxAngle)));
+    }
+}

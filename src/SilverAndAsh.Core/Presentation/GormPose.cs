@@ -202,6 +202,7 @@ public static class GormPose
             (GormState.WindingUp, GormAttack.Swing) => (SwingWindUp, MathF.Min(1f, p / SwingArmRaised)),
             (GormState.WindingUp, GormAttack.Throw) => (ThrowWindUp, MathF.Min(1f, p * 3f)),
             (GormState.WindingUp, GormAttack.Hammer) => (HammerUp, p),
+            (GormState.WindingUp, GormAttack.Charge) => (Roar, MathF.Min(1f, p * 3f)),   // issue #1231: until it has a pose of its own (#982)
             (GormState.Swinging, _) => (Swing, 1f),
             (GormState.Throwing, _) => (Throw, 1f),
             (GormState.Slamming, _) => (Slam, 1f),
@@ -223,9 +224,9 @@ public static class GormPose
             joints[index] = joints[index] with { Turn = ArmTurn(angle) };
         }
 
-        if (motion.State == GormState.Walking && motion.Stride > 0f)
+        if (motion.State is GormState.Walking or GormState.Charging && motion.Stride > 0f)
         {
-            // Heavy steps: the legs swing, the knee bends on the way forward, the arms swing against the legs.
+            // Heavy steps (in his charge too, issue #1231): the legs swing, the knee bends on the way forward, the arms swing against the legs.
             var swing = MathF.Sin(motion.StridePhase) * motion.Stride;
             Add(joints, ThighClubSide, 18f * swing);
             Add(joints, ThighChainSide, -18f * swing);

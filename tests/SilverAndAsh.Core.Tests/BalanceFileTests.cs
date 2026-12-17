@@ -267,6 +267,33 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void Gorm_s_charge_may_run_straight_at_any_distance_without_damage_knock_or_waiting()
+    {
+        // Issue #1231: 0 turns him not at all, lets him charge from any distance, hurts and knocks nobody, waits no time.
+        var result = BalanceFile.Parse(
+            """{ "gorm": { "chargeTurnRate": 0, "chargeMinDistance": 0, "chargeDamage": 0, "chargeKnockback": 0, "chargeCooldown": 0 } }""");
+
+        var gorm = result.Balance.Gorm;
+        Assert.Equal(0f, gorm.ChargeTurnRate);
+        Assert.Equal(0f, gorm.ChargeMinDistance);
+        Assert.Equal(0, gorm.ChargeDamage);
+        Assert.Equal(0f, gorm.ChargeKnockback);
+        Assert.Equal(0f, gorm.ChargeCooldown);
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void Gorm_s_charge_may_turn_a_full_circle_a_second_and_run_half_a_metre_a_tick()
+    {
+        // Issue #1231: the limits themselves are allowed.
+        var result = BalanceFile.Parse("""{ "gorm": { "chargeTurnRate": 360, "chargeSpeed": 30 } }""");
+
+        Assert.Equal(360f, result.Balance.Gorm.ChargeTurnRate);
+        Assert.Equal(30f, result.Balance.Gorm.ChargeSpeed);
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
     public void A_ranged_weapon_may_pierce_nothing_and_shoot_straight()
     {
         var result = BalanceFile.Parse("""{ "pistol": { "pierce": 0, "spread": 0 }, "rifle": { "pierce": 0 }, "blunderbuss": { "pierce": 0, "spread": 0 } }""");
@@ -299,6 +326,12 @@ public class BalanceFileTests
     [InlineData("hearing", "maxPan")]
     [InlineData("well", "waterRange")]
     [InlineData("skills", "levelsPerPoint")]
+    [InlineData("gorm", "chargeWindUp")]
+    [InlineData("gorm", "chargeSpeed")]
+    [InlineData("gorm", "chargeRange")]
+    [InlineData("gorm", "chargeRunLength")]
+    [InlineData("gorm", "chargeKnockbackTime")]
+    [InlineData("gorm", "chargeRecoverTime")]
     public void Zero_is_refused_where_it_would_break_the_game(string section, string name)
     {
         var result = BalanceFile.Parse($$"""{ "{{section}}": { "{{name}}": 0 } }""");
@@ -360,6 +393,8 @@ public class BalanceFileTests
     [InlineData("""{ "variants": { "ghoul": { "chancePerStep": 2 } } }""", "variants.ghoul.chancePerStep")]
     [InlineData("""{ "variants": { "ghoul": { "maxChance": 1.2 } } }""", "variants.ghoul.maxChance")]
     [InlineData("""{ "variants": { "ghoul": { "keyChance": 3 } } }""", "variants.ghoul.keyChance")]
+    [InlineData("""{ "gorm": { "chargeTurnRate": 361 } }""", "gorm.chargeTurnRate")]
+    [InlineData("""{ "gorm": { "chargeSpeed": 31 } }""", "gorm.chargeSpeed")]
     public void Values_above_their_limit_fall_back_to_their_standard(string json, string name)
     {
         var result = BalanceFile.Parse(json);

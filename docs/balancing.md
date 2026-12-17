@@ -122,6 +122,27 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 17.12.2026 (#1231, Gorms Sturmangriff in Phase 2, vorläufig)
+
+**Anlass:** Issue #1231. Wer in Phase 2 Abstand hält, soll nicht mehr sicher sein: Gorm stürmt auf ihn los. Der erste Ansturm folgt direkt auf das Brüllen zum Phasenwechsel (auch aus der Nähe), danach wählt er ihn vor jedem anderen Angriff, sobald ein Spieler weiter als `chargeMinDistance` und höchstens `chargeRange` entfernt in Sicht steht und die Wartezeit um ist. **Alle Werte vorläufig, gewählt von der Code-Sitzung**; der Spieltest entscheidet.
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `gorm.chargeWindUp` | – | 0,8 s | Warnung (Brüllen mit erhobenen Armen); in Phase 2 nicht verkürzt, damit man sie lesen kann |
+| `gorm.chargeSpeed` | – | 16 m/s | knapp dreimal so schnell wie ein Spieler (6 m/s): Zurückweichen hilft nicht. Lader: höchstens 30 (ein halber Meter je Tick) |
+| `gorm.chargeTurnRate` | – | 30 °/s | begrenzte Lenkung: Wer beim Losrennen quer läuft oder kurz vor dem Aufprall (etwa 4 m) zur Seite ausweicht, wird verfehlt; wer früh ausweicht und dann stehen bleibt, wird getroffen. Mit 50 °/s holte er einen quer laufenden Spieler noch ein (Test). Lader: 0 bis 360 |
+| `gorm.chargeRunLength` | – | 40 m | längster Lauf. Reicht, um einen Spieler einzuholen, der aus 20 m Abstand während der Warnung und des Laufs geradeaus zurückweicht (dafür braucht er rund 38 m); mit 30 m endete der Lauf vor ihm (Test) |
+| `gorm.chargeRange` | – | 20 m | er stürmt nur auf einen Spieler in dieser Entfernung |
+| `gorm.chargeMinDistance` | – | 12 m | ... und nur, wenn der weiter weg steht: Aus der Nähe bleibt es bei Hammer und Schwung; zwischen 8 und 12 m und während der Wartezeit wirft er wie bisher |
+| `gorm.chargeDamage` | – | 30 | weniger als sein Hammer (40), so viel wie sein Schwung (30) |
+| `gorm.chargeKnockback` / `chargeKnockbackTime` | – | 4 m in 0,3 s | der Spieler fliegt weg und landet außerhalb der Hammer-Reichweite |
+| `gorm.chargeRecoverTime` | – | 2 s | er steht außer Atem: Zeit zum Zurückschlagen. In Phase 2 nicht verkürzt |
+| `gorm.chargeCooldown` | – | 10 s | frühestens so lange nach dem Ende des letzten Laufs der nächste |
+
+Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit und Erholung; erlaubt ist sie bei Lenkung (geradeaus), Mindestabstand, Schaden, Stoß und Wartezeit.
+
+**Bot-Vergleich:** siehe unten (Platzhalter, wird vor dem PR ergänzt).
+
 ### Zwischenschritt – 17.12.2026 (#1229, Riser früher, Bossmusik lauter, vorläufig)
 
 **Anlass:** Issue #1229, Urteil des Menschen nach dem Boss-Test vom 17.12.2026: Während Gorm wartet, richtet man viel Schaden an; Phase 2 darf früher kommen, und die Bossmusik darf lauter sein. **Vorläufig, Urteil des Menschen offen** (beide Zahlen hat die Leitung gewählt; Klang und Lautstärke beurteilt der Mensch im nächsten Spieltest).
