@@ -437,8 +437,27 @@ public sealed partial class Gorm : IEnemy
                     Attack = null;
                     LyingHook = null;
                 }
+                else
+                {
+                    AnnounceRoarBreak(events);
+                }
 
                 break;
+        }
+    }
+
+    // Issue #1241: once, in the tick his roar reaches the point where his jaw is wide open (GormRoar.OpenAt).
+    private void AnnounceRoarBreak(ICollection<GameEvent> events)
+    {
+        if (State != GormState.Roaring || _stateTicksLeft >= _stateTicks)
+        {
+            return;
+        }
+
+        var before = (_stateTicks - _stateTicksLeft - 1) / (float)_stateTicks;
+        if (before < Presentation.GormRoar.OpenAt && StateProgress >= Presentation.GormRoar.OpenAt)
+        {
+            events.Add(new GormRoarBroke(Id) { Place = Position });
         }
     }
 

@@ -11,10 +11,6 @@ public class GormRoarTests
 {
     private const float Tolerance = 0.001f;
 
-    // Auge 1.6 m, 70 degrees vertical, 854 x 480 - the view of the player.
-    private const float EyeHeight = 1.6f;
-    private const float Tan = 0.70020753f;   // tan(35 degrees)
-
     [Fact]
     public void The_roar_starts_and_ends_at_his_phase_2_rest()
     {
@@ -148,16 +144,15 @@ public class GormRoarTests
     public void The_sole_points_are_the_lowest_points_of_his_boots()
     {
         var vertices = GormVertices();
+        var frames = Frames(Roar(0f));
+        var soles = GormRoar.SoleHeight(Rig(), Roar(0f));
+        var byVertices = new[] { GormPose.ShinClubSide, GormPose.ShinChainSide }
+            .Min(part => WorldVertices(vertices, frames, part, 0f).Min(point => point.Y));
+
+        Assert.Equal(byVertices, soles, 0.005f);
         foreach (var name in new[] { GormPose.ShinClubSide, GormPose.ShinChainSide })
         {
-            var lowest = vertices[name].Min(point => point.Y);
-            var frames = Frames(Roar(0f));
-            var soles = GormRoar.SoleHeight(Rig(), Roar(0f));
-            var byVertices = new[] { GormPose.ShinClubSide, GormPose.ShinChainSide }
-                .Min(part => WorldVertices(vertices, frames, part, 0f).Min(point => point.Y));
-
-            Assert.Equal(byVertices, soles, 0.005f);
-            Assert.True(lowest < -0.59f);
+            Assert.True(vertices[name].Min(point => point.Y) < -0.59f);
         }
     }
 
@@ -238,27 +233,5 @@ public class GormRoarTests
         }
 
         return worst;
-    }
-
-    // The nearest distance in front of the player's eye (he looks at Gorm along z) at which everything of Gorm is in
-    // the picture of 70 degrees by 854 x 480.
-    private static float FitsFrom(IReadOnlyDictionary<string, Vector3[]> vertices, Matrix4x4[] frames, float lift)
-    {
-        var points = Parts(vertices, frames, lift);
-        var tanWide = Tan * 854f / 480f;
-        bool Fits(float distance) => points.All(point =>
-        {
-            var depth = distance - point.Z;
-            return depth > 0.3f && MathF.Abs((point.Y - EyeHeight) / depth) <= Tan && MathF.Abs(point.X / depth) <= tanWide;
-        });
-
-        var (low, high) = (2f, 30f);
-        for (var i = 0; i < 30; i++)
-        {
-            var middle = (low + high) / 2f;
-            (low, high) = Fits(middle) ? (low, middle) : (middle, high);
-        }
-
-        return high;
     }
 }
