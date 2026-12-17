@@ -32,6 +32,37 @@ public class RoarEffectTests
         }
     }
 
+    // The way the game feeds the effect: Gorm roars exactly as long as gorm.roarTime, then the state ends (he walks or charges).
+    private static void RunAsTheGame(RoarEffect roar, float seconds)
+    {
+        for (var tick = 0; tick < (int)MathF.Round(seconds / Tick); tick++)
+        {
+            roar.Update(Tick, Spawn.Foot, tick * Tick < Balance.Default.Gorm.RoarTime);
+        }
+    }
+
+    [Fact]
+    public void The_planned_end_of_the_roar_lets_the_shake_and_the_dust_run_out_in_full()
+    {
+        // Review of PR 1242, second round: the end after roarTime was treated like a death and cut the shake (1.36 s instead of 2.2 s).
+        var planned = Started();
+        var endless = Started();
+        var shakeEnd = 0f;
+        for (var tick = 0; tick < 360; tick++)
+        {
+            planned.Update(Tick, Spawn.Foot, tick * Tick < Balance.Default.Gorm.RoarTime);
+            endless.Update(Tick, Spawn.Foot);
+            Assert.Equal(endless.Shake(), planned.Shake());
+            Assert.Equal(endless.Debris.Count, planned.Debris.Count);
+            if (planned.Shake() != Vector2.Zero)
+            {
+                shakeEnd = (tick + 1) * Tick;
+            }
+        }
+
+        Assert.True(shakeEnd >= Game.ShakeStart + Game.ShakeSeconds - 0.1f, $"The shake ended at {shakeEnd} s.");
+    }
+
     [Fact]
     public void The_first_ring_leaves_the_mouth_when_the_jaw_is_open_and_the_last_is_gone_after_the_end_of_the_roar_plus_its_life()
     {
@@ -270,7 +301,7 @@ public class RoarEffectTests
     {
         var roar = Started();
         var profile = Game;
-        Run(roar, profile.ShakeStart - 0.05f);
+        RunAsTheGame(roar, profile.ShakeStart - 0.05f);
         Assert.Equal(Vector2.Zero, roar.Shake());
 
         var firstHalf = 0f;
@@ -278,7 +309,8 @@ public class RoarEffectTests
         var age = profile.ShakeStart - 0.05f;
         while (age < profile.ShakeStart + profile.ShakeSeconds + 0.1f)
         {
-            roar.Update(Tick, Spawn.Foot);
+            // As in the game: roaring until the roar time, then the state ends (the end must not cut the shake).
+            roar.Update(Tick, Spawn.Foot, age < Balance.Default.Gorm.RoarTime);
             age += Tick;
             var strength = roar.Shake().Length();
             Assert.True(strength <= profile.ShakeRadians * MathF.Sqrt(2f) + 1e-5f);

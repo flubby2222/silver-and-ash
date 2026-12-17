@@ -38,6 +38,9 @@ internal sealed class RoarEffect
 
     // How long the shake takes to die down once the roar has stopped (Gorm dead or the state cut short).
     private const float ShakeFadeSeconds = 0.25f;
+
+    // A stop within this many seconds before the planned end counts as the end (the state leaves the roar on a tick).
+    private const float EarlyEndSlack = 0.05f;
     private const float FloorBounce = 0.05f;
 
     private readonly List<Running> _roars = [];
@@ -218,7 +221,8 @@ internal sealed class RoarEffect
 
         public void Release(bool stopped)
         {
-            if (!stopped || Released)
+            // The planned end (Gorm leaves the roar after its time) is no cut: shake and dust run out in full. Only an earlier stop is.
+            if (!stopped || Released || Age >= Profile.RoarSeconds - EarlyEndSlack)
             {
                 return;
             }

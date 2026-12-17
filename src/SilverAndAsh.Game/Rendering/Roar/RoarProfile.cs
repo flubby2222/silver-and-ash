@@ -24,6 +24,9 @@ internal sealed record RoarProfile
     /// <summary>The roar itself ends at this share of the progress (about 86.5 %); the last ring leaves then, none during the way back to rest.</summary>
     public float RingsToShare { get; init; } = 0.865f;
 
+    /// <summary>How long the roar lasts (<c>gorm.roarTime</c>); a roar that stops before it is cut short, one that stops at its end runs out in full.</summary>
+    public float RoarSeconds { get; init; } = DefaultRoarSeconds;
+
     /// <summary>When each ring leaves the mouth (seconds after the roar began): eight rings evenly between the two shares of <see cref="DefaultRoarSeconds"/>; <see cref="ForRoarSeconds"/> sets them for the real roar time.</summary>
     public IReadOnlyList<float> RingStarts { get; init; } = StartsFor(DefaultRoarSeconds, 0.27f, 0.865f);
 
@@ -38,6 +41,7 @@ internal sealed record RoarProfile
         var starts = StartsFor(seconds, RingsFromShare, RingsToShare);
         return this with
         {
+            RoarSeconds = seconds,
             RingStarts = starts,
             ShakeStart = starts[0],
             RiseSeconds = RiseSeconds * scale,
