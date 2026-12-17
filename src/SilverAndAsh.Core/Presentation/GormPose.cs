@@ -27,15 +27,21 @@ public readonly record struct GormJoint(float Lift, float Spread = 0f, float Tur
 /// <param name="Stride">How much he walks, 0 (stands) .. 1.</param>
 /// <param name="SwingAngle">While swinging: where the chain points, in radians from his facing towards his right
 /// (-pi/2: his left, the club side; +pi/2: his right, the chain side). Null otherwise.</param>
+/// <param name="ChargeTicks">Ticks since the run of his charge began (<see cref="Gorm.ChargeTicks"/>).</param>
+/// <param name="ChargeWarned">Whether the run followed a warning (<see cref="Gorm.ChargeWarned"/>).</param>
+/// <param name="ChargeEnding">How the last run ended (<see cref="Gorm.ChargeEnding"/>).</param>
 public readonly record struct GormMotion(
-    GormState State, GormAttack? Attack, float Progress, bool Phase2, float StridePhase, float Stride, float? SwingAngle)
+    GormState State, GormAttack? Attack, float Progress, bool Phase2, float StridePhase, float Stride, float? SwingAngle,
+    int ChargeTicks = 0, bool ChargeWarned = false, GormChargeEnding? ChargeEnding = null)
 {
     /// <summary>The motion of <paramref name="gorm"/>; stride as counted by the view (it advances with his speed).</summary>
     public static GormMotion Of(Gorm gorm, float stridePhase, float stride)
     {
         ArgumentNullException.ThrowIfNull(gorm);
         float? angle = gorm.SwingDirection is { } sweep ? GormPose.AngleOf(sweep, gorm.Facing) : null;
-        return new(gorm.State, gorm.Attack, gorm.StateProgress, gorm.IsInPhase2, stridePhase, stride, angle);
+        return new(
+            gorm.State, gorm.Attack, gorm.StateProgress, gorm.IsInPhase2, stridePhase, stride, angle,
+            gorm.ChargeTicks, gorm.ChargeWarned, gorm.ChargeEnding);
     }
 }
 
@@ -147,17 +153,6 @@ public static class GormPose
     };
 
     /// <summary>
-    /// Leaning back, head in the neck, mouth wide, both arms up: the warning of the charge (issue #1231), until it has a
-    /// pose of its own (#982). The roar into phase 2 has its own motion since #1241 (<see cref="GormRoar"/>).
-    /// </summary>
-    public static IReadOnlyDictionary<string, GormJoint> Roar { get; } = new Dictionary<string, GormJoint>
-    {
-        [Torso] = new(16f), [Head] = new(38f), [Jaw] = new(-45f),
-        [ClubUpperArm] = new(150f, 30f), [ChainUpperArm] = new(150f, 30f),
-        [ClubForearm] = new(20f), [ChainForearm] = new(20f),
-    };
-
-    /// <summary>
     /// The club raised high above his head - below the ceiling of his boss room (<see cref="World.RoomTemplate.RoomCeilingHeight"/>,
     /// 6 m) - the top of the hammer's wind-up.
     /// </summary>
@@ -207,12 +202,18 @@ public static class GormPose
             return;
         }
 
+        if (GormCharge.Handles(motion))
+        {
+            // Issue #1241: the charge - the warning, the run and its end - has a motion of its own (the designer's).
+            GormCharge.Joints(motion, rest, joints);
+            return;
+        }
+
         var (pose, amount) = (motion.State, motion.Attack) switch
         {
             (GormState.WindingUp, GormAttack.Swing) => (SwingWindUp, MathF.Min(1f, p / SwingArmRaised)),
             (GormState.WindingUp, GormAttack.Throw) => (ThrowWindUp, MathF.Min(1f, p * 3f)),
             (GormState.WindingUp, GormAttack.Hammer) => (HammerUp, p),
-            (GormState.WindingUp, GormAttack.Charge) => (Roar, MathF.Min(1f, p * 3f)),   // issue #1231: until it has a pose of its own (#982)
             (GormState.Swinging, _) => (Swing, 1f),
             (GormState.Throwing, _) => (Throw, 1f),
             (GormState.Slamming, _) => (Slam, 1f),
@@ -233,18 +234,46 @@ public static class GormPose
             joints[index] = joints[index] with { Turn = ArmTurn(angle) };
         }
 
-        if (motion.State is GormState.Walking or GormState.Charging && motion.Stride > 0f)
+        if (motion.State == GormState.Walking && motion.Stride > 0f)
         {
-            // Heavy steps (in his charge too, issue #1231): the legs swing, the knee bends on the way forward, the arms swing against the legs.
-            var swing = MathF.Sin(motion.StridePhase) * motion.Stride;
-            Add(joints, ThighClubSide, 18f * swing);
-            Add(joints, ThighChainSide, -18f * swing);
-            Add(joints, ShinClubSide, -20f * MathF.Max(0f, swing));
-            Add(joints, ShinChainSide, -20f * MathF.Max(0f, -swing));
-            Add(joints, ClubUpperArm, -8f * swing);
-            Add(joints, ChainUpperArm, 8f * swing);
+            AddStride(motion, joints);
         }
     }
+
+    /// <summary>His walk: his rest with the stride of <paramref name="motion"/> laid over it.</summary>
+    internal static void Walking(GormMotion motion, Span<GormJoint> joints)
+    {
+        var rest = motion.Phase2 ? Phase2Rest : Rest;
+        for (var i = 0; i < Parts.Count; i++)
+        {
+            joints[i] = rest.GetValueOrDefault(Parts[i].Name);
+        }
+
+        if (motion.Stride > 0f)
+        {
+            AddStride(motion, joints);
+        }
+    }
+
+    // Heavy steps: the legs swing, the knee bends on the way forward, the arms swing against the legs.
+    private static void AddStride(GormMotion motion, Span<GormJoint> joints)
+    {
+        var swing = MathF.Sin(motion.StridePhase) * motion.Stride;
+        Add(joints, ThighClubSide, 18f * swing);
+        Add(joints, ThighChainSide, -18f * swing);
+        Add(joints, ShinClubSide, -20f * MathF.Max(0f, swing));
+        Add(joints, ShinChainSide, -20f * MathF.Max(0f, -swing));
+        Add(joints, ClubUpperArm, -8f * swing);
+        Add(joints, ChainUpperArm, 8f * swing);
+    }
+
+    /// <summary>
+    /// How far the figure moves up (negative: down), metres, so his boots stay on the floor in the pose of
+    /// <paramref name="motion"/>: the roar's crouch (<see cref="GormRoar"/>), the warning and the run of the charge
+    /// (<see cref="GormCharge"/>). Zero otherwise.
+    /// </summary>
+    public static float FigureLift(Rig rig, GormMotion motion) =>
+        GormRoar.FigureLift(rig, motion) + GormCharge.FigureLift(rig, motion);
 
     /// <summary>
     /// How far the chain arm is turned round (degrees) while the chain points <paramref name="swingAngle"/> from his
