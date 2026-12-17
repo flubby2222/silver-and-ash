@@ -54,7 +54,7 @@ public class GraveChillTests
     };
 
     /// <summary>A Gorm who never attacks - to look at his walking alone.</summary>
-    private static readonly Balance NoAttacks = Balance.Default with { Gorm = Balance.Default.Gorm with { NearRange = 0f, FarRange = 0f } };
+    private static readonly Balance NoAttacks = Balance.Default with { Gorm = Balance.Default.Gorm with { NearRange = 0f, FarRange = 0f, ChargeRange = 0f } };
 
     private static float Flat(Vector3 from, Vector3 to) => FlatDistance(from, to);
 

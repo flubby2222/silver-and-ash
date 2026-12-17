@@ -89,8 +89,9 @@ public class SoundPlaceCoverageTests
         fight.AssertEveryKindIsPlacedInTheBody(
             typeof(GormStepped), typeof(GormWindUp), typeof(GormSlammed), typeof(GormSwingStarted), typeof(GormThrew),
             typeof(GormHit), typeof(GormRoared), typeof(GormDied));
+        // Issue #1231: right after his roar he charges - its warning is heard from his body too.
         Assert.Equal(
-            [GormAttack.Hammer, GormAttack.Swing, GormAttack.Throw],
+            [GormAttack.Hammer, GormAttack.Swing, GormAttack.Throw, GormAttack.Charge],
             fight.Heard.Select(h => h.Event).OfType<GormWindUp>().Select(w => w.Attack).Distinct().Order());
     }
 

@@ -442,6 +442,18 @@ public sealed record GormDied(int GormId) : GameEvent;
 /// </summary>
 public sealed record GormStepped(int GormId) : GameEvent;
 
+/// <summary>Gorm <paramref name="GormId"/> ended his charge's warning and starts to run (issue #1231).</summary>
+public sealed record GormChargeStarted(int GormId) : GameEvent;
+
+/// <summary>Gorm's charge ran into player <paramref name="PlayerId"/> (issue #1231): damage and a knock away from him.</summary>
+public sealed record GormChargeHit(int GormId, int PlayerId) : GameEvent;
+
+/// <summary>
+/// Gorm's charge ran into a wall or another obstacle (issue #1231) - into <paramref name="Column"/> if it was a column,
+/// otherwise null. The column stays whole for now; issue #1232 makes it break.
+/// </summary>
+public sealed record GormChargeCrashed(int GormId, Column? Column) : GameEvent;
+
 /// <summary>A player entered the boss room while Gorm lives: the boss fight begins (his health bar shows).</summary>
 public sealed record BossFightStarted : GameEvent;
 

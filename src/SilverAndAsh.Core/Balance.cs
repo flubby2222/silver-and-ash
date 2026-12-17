@@ -1403,6 +1403,39 @@ public sealed record GormBalance
 
     /// <summary>... with this damage.</summary>
     public int StoneDamage { get; init; } = 25;
+
+    /// <summary>Phase 2 (issue #1231): seconds of warning before his charge - not shortened in phase 2 ...</summary>
+    public float ChargeWindUp { get; init; } = 0.8f;
+
+    /// <summary>... then he runs this fast (metres per second) ...</summary>
+    public float ChargeSpeed { get; init; } = 16f;
+
+    /// <summary>... turning towards the player by at most this many degrees per second ...</summary>
+    public float ChargeTurnRate { get; init; } = 30f;
+
+    /// <summary>... at most this far (metres): long enough to catch one who runs straight back from <see cref="ChargeRange"/>.</summary>
+    public float ChargeRunLength { get; init; } = 40f;
+
+    /// <summary>He only charges at a player this close (metres) ...</summary>
+    public float ChargeRange { get; init; } = 20f;
+
+    /// <summary>... but farther than this (metres); the first charge right after his roar does not wait for that.</summary>
+    public float ChargeMinDistance { get; init; } = 12f;
+
+    /// <summary>Damage of the charge on a player it runs into ...</summary>
+    public int ChargeDamage { get; init; } = 30;
+
+    /// <summary>... knocking them this far (metres) away from him ...</summary>
+    public float ChargeKnockback { get; init; } = 4f;
+
+    /// <summary>... within this time (seconds), without control.</summary>
+    public float ChargeKnockbackTime { get; init; } = 0.3f;
+
+    /// <summary>After the run he stands winded this long (seconds) - not shortened in phase 2 ...</summary>
+    public float ChargeRecoverTime { get; init; } = 2f;
+
+    /// <summary>... and charges again at the earliest this many seconds after the run ended.</summary>
+    public float ChargeCooldown { get; init; } = 10f;
 }
 
 /// <summary>Balancing values of the ghoul.</summary>

@@ -118,7 +118,10 @@ internal sealed class PlaceholderGormView : IGormView
         var stuck = gorm.State == GormState.Stuck;
 
         // Roaring: leaning back, head in the neck, both arms up - quickly in, held, then down again.
-        var roar = gorm.State == GormState.Roaring ? MathF.Min(1f, MathF.Min(progress, 1f - progress) * 6f) : 0f;
+        // The warning of his charge (issue #1231) uses the same pose, eased in, until it has one of its own (#982).
+        var roar = gorm.State == GormState.Roaring ? MathF.Min(1f, MathF.Min(progress, 1f - progress) * 6f)
+            : gorm is { State: GormState.WindingUp, Attack: GormAttack.Charge } ? MathF.Min(1f, progress * 3f)
+            : 0f;
 
         // Stuck: bent forward over the club, head down (as his hit zone).
         var bend = (stuck ? 0.45f : 0f) - (0.25f * roar);

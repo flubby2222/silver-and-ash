@@ -571,6 +571,10 @@ public static class SoundBoard
         Sound<GormRoared>(table, SoundKind.GormRoar);
         Sound<GormDied>(table, SoundKind.GormDied);
 
+        // Issue #1231: his charge crashing into a wall or column thuds like his hammer until it has a sound of its own;
+        // its start is heard in his steps, a hit on a player in their hurt sound.
+        Sound<GormChargeCrashed>(table, SoundKind.GormSlam);
+
         // Columns, the boss door and portcullises.
         Sound<ColumnHit>(table, ColumnHitKind);
         Sound<ColumnBroke>(table, SoundKind.ColumnBroke);
@@ -630,6 +634,7 @@ public static class SoundBoard
         {
             [GormAttack.Hammer] = SoundKind.GormHammerWindUp,
             [GormAttack.Swing] = SoundKind.GormSwingWindUp,
+            [GormAttack.Charge] = SoundKind.GormRoar,   // issue #1231: provisional until the charge has a sound of its own (listening test)
         }.ToImmutableDictionary();
 
     private static SoundKind? RicochetKind(KnifeRicocheted ricochet) => Lookup(RicochetKinds, ricochet.Weapon);
