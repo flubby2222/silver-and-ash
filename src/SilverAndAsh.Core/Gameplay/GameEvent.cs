@@ -424,6 +424,12 @@ public sealed record ClubFreed(int GormId) : GameEvent;
 /// <summary>Gorm fell to half his health: he roars (head back, the ground trembles) - phase 2 begins.</summary>
 public sealed record GormRoared(int GormId) : GameEvent;
 
+/// <summary>
+/// His jaw is wide open in the roar of phase 2 (<see cref="GormRoared"/> was the first tick, he was still ducking):
+/// the roar is heard and the ground trembles from here (issue #1241). Once per roar, never if he dies or the roar ends before.
+/// </summary>
+public sealed record GormRoarBroke(int GormId) : GameEvent;
+
 /// <summary>A stone comes loose from the ceiling: its shadow appears at <paramref name="At"/> on the floor.</summary>
 public sealed record StoneFalling(Vector3 At) : GameEvent;
 

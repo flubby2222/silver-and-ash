@@ -191,12 +191,15 @@ public class GormPoseTests
     }
 
     [Fact]
-    public void Roaring_he_comes_quickly_into_the_pose_holds_it_and_goes_back()
+    public void Roaring_he_starts_at_rest_holds_his_head_thrown_back_in_the_middle_and_ends_at_rest()
     {
         var head = GormPose.IndexOf(GormPose.Head);
 
         Assert.Equal(GormPose.Rest.GetValueOrDefault(GormPose.Head).Lift, Joints(Motion(GormState.Roaring) with { Progress = 0f })[head].Lift, Tolerance);
-        Assert.Equal(GormPose.Roar[GormPose.Head].Lift, Joints(Motion(GormState.Roaring) with { Progress = 0.5f })[head].Lift, Tolerance);
+        // Issue #1241: the roar has the designer's motion (GormRoar), accepted by the human, instead of the old Roar pose
+        // held in the middle; the details are in GormRoarTests. Here: head thrown back in the middle, at rest again at the end.
+        Assert.InRange(Joints(Motion(GormState.Roaring) with { Progress = 0.5f })[head].Lift, 38f, 48f);
+        Assert.Equal(GormPose.Rest.GetValueOrDefault(GormPose.Head).Lift, Joints(Motion(GormState.Roaring) with { Progress = 1f })[head].Lift, Tolerance);
     }
 
     [Fact]

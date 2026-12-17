@@ -87,7 +87,7 @@ public class KindForTableTests
         yield return ("GormSwingStarted", new GormSwingStarted(1));
         yield return ("GormThrew", new GormThrew(1, Vector3.Zero, Vector3.UnitZ));
         yield return ("HookHit", new HookHit(0));
-        yield return ("GormRoared", new GormRoared(1));
+        yield return ("GormRoarBroke", new GormRoarBroke(1));
         yield return ("GormDied", new GormDied(1));
         yield return ("GormChargeCrashed", new GormChargeCrashed(1, null));
         yield return ("GormChargeCrashed column", new GormChargeCrashed(1, column));
@@ -100,6 +100,7 @@ public class KindForTableTests
         // Events no sound asks for.
         yield return ("WeaponSwitched", new WeaponSwitched(0, 1, WeaponKind.Pistol));
         yield return ("GormSwung", new GormSwung(1, true));
+        yield return ("GormRoared", new GormRoared(1));
         yield return ("GormChargeStarted", new GormChargeStarted(1));
         yield return ("GormChargeHit", new GormChargeHit(1, 0));
     }
@@ -292,7 +293,7 @@ public class KindForTableTests
         GormSwingStarted => GormChain
         GormThrew => GormThrow
         HookHit => GormHookHit
-        GormRoared => GormRoar
+        GormRoarBroke => GormRoar
         GormDied => GormDied
         GormChargeCrashed => GormSlam
         GormChargeCrashed column => GormSlam
@@ -304,6 +305,7 @@ public class KindForTableTests
         PlayerArrived => TeleporterArrival
         WeaponSwitched => -
         GormSwung => -
+        GormRoared => -
         GormChargeStarted => -
         GormChargeHit => -
         """;

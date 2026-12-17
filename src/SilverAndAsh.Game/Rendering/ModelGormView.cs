@@ -112,7 +112,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         var fall = GormCorpse.Eased(_fall);
         var figure =
             Matrix4x4.CreateRotationX(-GormCorpse.FallAngle * fall) *
-            Matrix4x4.CreateTranslation(0f, GormCorpse.Lift * fall, 0f) *
+            Matrix4x4.CreateTranslation(0f, (GormCorpse.Lift * fall) + GormRoar.FigureLift(model.Rig, motion), 0f) *
             Matrix4x4.CreateRotationY(MathF.Atan2(gorm.Facing.X, gorm.Facing.Z)) *
             Matrix4x4.CreateTranslation(gorm.Position);
 

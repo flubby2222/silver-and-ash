@@ -62,7 +62,7 @@ public class SoundPackTests
         { new HookHit(0), SoundKind.GormHookHit, ["p1-gorm-haken-treffer.wav"] },
         { new GormHit(9, 40), SoundKind.GormHurt, ["p1-gorm-treffer-1.wav", "p1-gorm-treffer-2.wav"] },
         { new GormHit(9, 40, Critical: true), SoundKind.GormHeadHurt, ["p1-gorm-treffer-kopf.wav"] },
-        { new GormRoared(9), SoundKind.GormRoar, ["p1-gorm-bruellen.wav"] },
+        { new GormRoarBroke(9), SoundKind.GormRoar, ["p1-gorm-bruellen.wav"] },
         { new GormDied(9), SoundKind.GormDied, ["p1-gorm-sterben.wav"] },
 
         // Issue #317: taking equipment - every tier; the Vampiric one has a kind of its own (same file until its own comes).
@@ -119,7 +119,7 @@ public class SoundPackTests
         new GormStepped(9), new GormWindUp(9, GormAttack.Hammer), new GormWindUp(9, GormAttack.Swing),
         new GormWindUp(9, GormAttack.Throw), new GormSlammed(9), new GormSwingStarted(9),
         new GormThrew(9, Vector3.Zero, Vector3.UnitZ), new HookHit(0), new GormHit(9, 40), new GormHit(9, 40, Critical: true),
-        new GormRoared(9), new GormDied(9),
+        new GormRoarBroke(9), new GormDied(9),
     ];
 
     [Theory]

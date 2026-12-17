@@ -568,7 +568,7 @@ public static class SoundBoard
         Sound<GormThrew>(table, SoundKind.GormThrow);
         Sound<HookHit>(table, SoundKind.GormHookHit);
         Sound<GormHit>(table, GormHitKind);
-        Sound<GormRoared>(table, SoundKind.GormRoar);
+        Sound<GormRoarBroke>(table, SoundKind.GormRoar);
         Sound<GormDied>(table, SoundKind.GormDied);
 
         // Issue #1231: his charge crashing into a wall or column thuds like his hammer until it has a sound of its own;
