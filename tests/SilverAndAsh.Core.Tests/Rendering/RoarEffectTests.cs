@@ -342,6 +342,43 @@ public class RoarEffectTests
     }
 
     [Fact]
+    public void When_Gorm_dies_in_the_middle_of_the_roar_nothing_new_begins_and_the_shake_dies_down()
+    {
+        // Review of PR 1242 (tester): a roar of a dead Gorm went on with new rings, chips and shake.
+        const float StopsAt = 0.62f;
+        var stopped = Started();
+        var control = Started();
+        Run(stopped, StopsAt);
+        Run(control, StopsAt);
+        Assert.NotEmpty(stopped.Rings);
+
+        var time = StopsAt;
+        var shaken = false;
+        for (var tick = 0; tick < 240; tick++)
+        {
+            stopped.Update(Tick, Spawn.Foot, roaring: false);
+            control.Update(Tick, Spawn.Foot);
+            time += Tick;
+            // No ring that left the mouth after the roar stopped: its birth lies before the stop.
+            Assert.All(stopped.Rings, ring => Assert.True(time - (ring.Life * Game.RingSeconds) <= StopsAt + 0.02f));
+            if (time > StopsAt + 0.3f)
+            {
+                Assert.Equal(Vector2.Zero, stopped.Shake());
+                shaken |= control.Shake() != Vector2.Zero;
+            }
+        }
+
+        Assert.True(shaken);
+
+        // The pieces that had begun fall out, none begins later: well before the control is done, the stopped one is empty.
+        var late = Started();
+        Run(late, StopsAt);
+        Run(late, (RoarEffect.LongestDebrisTicks / 60f) + 0.1f, roaring: false);
+        Assert.Empty(late.Debris);
+        Assert.Empty(late.Rings);
+    }
+
+    [Fact]
     public void The_roar_is_over_after_its_total_time_and_not_before()
     {
         var roar = Started();

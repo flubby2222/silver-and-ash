@@ -35,6 +35,9 @@ internal sealed class RoarEffect
     private static readonly int[] WaveSteps = [12, 10, 8, 6];
 
     private const float TickSeconds = 1f / 60f;
+
+    // How long the shake takes to die down once the roar has stopped (Gorm dead or the state cut short).
+    private const float ShakeFadeSeconds = 0.25f;
     private const float FloorBounce = 0.05f;
 
     private readonly List<Running> _roars = [];
@@ -87,7 +90,7 @@ internal sealed class RoarEffect
         foreach (var roar in _roars)
         {
             roar.Age += MathF.Max(0f, seconds);
-            roar.Released |= !roaring && roar.Age > 0.1f;
+            roar.Release(!roaring && roar.Age > 0.1f);
             if (foot is { } now)
             {
                 roar.Spawn = roar.Spawn with { Foot = now };
@@ -122,7 +125,7 @@ internal sealed class RoarEffect
                 continue;
             }
 
-            var amplitude = roar.Profile.ShakeRadians * strength * MathF.Sqrt(MathF.Max(0f, 1f - (age / roar.Profile.ShakeSeconds)));
+            var amplitude = roar.Profile.ShakeRadians * strength * roar.ShakeFade * MathF.Sqrt(MathF.Max(0f, 1f - (age / roar.Profile.ShakeSeconds)));
             turn += new Vector2(MathF.Sin(age * 41f), MathF.Sin(age * 57f)) * amplitude;
         }
 
@@ -130,13 +133,13 @@ internal sealed class RoarEffect
     }
 
     /// <summary>The rings of one roar at <paramref name="age"/> seconds - the one place the ring arithmetic lives (tested).</summary>
-    public static IEnumerable<RoarRing> RingsAt(RoarProfile profile, Vector3 mouth, Vector3 axis, float age, IReadOnlyList<Vector3?>? origins = null)
+    public static IEnumerable<RoarRing> RingsAt(RoarProfile profile, Vector3 mouth, Vector3 axis, float age, IReadOnlyList<Vector3?>? origins = null, float? stoppedAt = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         for (var i = 0; i < profile.RingStarts.Count; i++)
         {
             var ringAge = age - profile.RingStarts[i];
-            if (ringAge < 0f || ringAge >= profile.RingSeconds)
+            if (ringAge < 0f || ringAge >= profile.RingSeconds || profile.RingStarts[i] > stoppedAt)
             {
                 continue;
             }
@@ -166,7 +169,7 @@ internal sealed class RoarEffect
         var debris = new List<RoarDebris>();
         foreach (var roar in _roars)
         {
-            rings.AddRange(RingsAt(roar.Profile, roar.Mouth, roar.Spawn.Facing, roar.Age, roar.Origins)
+            rings.AddRange(RingsAt(roar.Profile, roar.Mouth, roar.Spawn.Facing, roar.Age, roar.Origins, roar.StoppedAt)
                 .Where(ring => !roar.Released || ring.Distance >= roar.Profile.ClearOfGormRadius));
             roar.AddDebris(debris);
         }
@@ -178,6 +181,8 @@ internal sealed class RoarEffect
     // One piece of debris: its whole way is worked out at the start, one position per tick, so a frame only looks it up.
     private sealed class Piece(int start, int life, int hold, float size, int[] steps, List<Vector3> track)
     {
+        public int Start => start;
+
         public bool TryAt(float age, out RoarDebris debris)
         {
             var tick = (int)MathF.Floor((age / TickSeconds)) - start;
@@ -204,7 +209,25 @@ internal sealed class RoarEffect
 
         public float Age { get; set; }
 
-        public bool Released { get; set; }
+        public bool Released { get; private set; }
+
+        // The age at which the roar stopped (null while it runs): no ring is born after it, no piece begins, the shake fades.
+        public float? StoppedAt { get; private set; }
+
+        public float ShakeFade => StoppedAt is { } at ? Math.Clamp(1f - ((Age - at) / ShakeFadeSeconds), 0f, 1f) : 1f;
+
+        public void Release(bool stopped)
+        {
+            if (!stopped || Released)
+            {
+                return;
+            }
+
+            Released = true;
+            StoppedAt = Age;
+            var tick = (int)MathF.Floor(Age / TickSeconds);
+            _pieces.RemoveAll(piece => piece.Start > tick);
+        }
 
         public Vector3 Mouth { get; set; }
 
