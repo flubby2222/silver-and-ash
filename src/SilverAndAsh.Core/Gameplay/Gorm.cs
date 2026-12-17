@@ -629,6 +629,12 @@ public sealed partial class Gorm : IEnemy
         }
 
         var distance = EnemySteering.FlatDistance(Position, target.Position);
+        if (StartUnwarnedCharge(level, target, distance, events))
+        {
+            _chaseTicks = 0;
+            return;
+        }
+
         var attack = ChooseCharge(level, target, distance) ?? ChooseAttack(level, target, distance) ?? ChaseThrow(level, target, distance);
         if (attack is { } chosen)
         {
@@ -638,7 +644,7 @@ public sealed partial class Gorm : IEnemy
             {
                 GormAttack.Hammer => Quicker(_gorm.HammerWindUp),
                 GormAttack.Swing => Quicker(_gorm.SwingWindUp),
-                GormAttack.Charge => _gorm.ChargeWindUp,
+                GormAttack.Charge => ChargeWarning,
                 _ => Quicker(_gorm.ThrowWindUp),
             });
             Attack = chosen;
