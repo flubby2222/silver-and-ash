@@ -379,6 +379,17 @@ public class RoarEffectTests
     }
 
     [Fact]
+    public void A_roar_is_not_released_by_the_first_ticks_before_Gorm_has_begun_to_roar()
+    {
+        // The roar starts the tick the state begins; for a moment the state may not read "roaring" yet.
+        var roar = Started();
+        Run(roar, 0.05f, roaring: false);
+        Run(roar, 0.75f);
+
+        Assert.Contains(roar.Rings, ring => ring.Distance < Game.ClearOfGormRadius);
+    }
+
+    [Fact]
     public void The_roar_is_over_after_its_total_time_and_not_before()
     {
         var roar = Started();
