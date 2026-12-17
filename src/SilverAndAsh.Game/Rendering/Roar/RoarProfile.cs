@@ -1,9 +1,8 @@
 namespace SilverAndAsh.Game.Rendering.Roar;
 
 /// <summary>
-/// How one roar looks (issue #1240): the rings of shaken air from the mouth, the dust and chips from the ceiling, the dust
-/// wave at the feet and the trembling of the camera. All times in seconds from the start of the roar, all sizes in metres or
-/// whole picture pixels. The values are the variant B of the trial piece (design/proben/effekte/gorm-bruellen-1230/) and
+/// How one roar looks (issue #1240): the rings of the pressure wave, solid blocks in the room that run from the mouth, the dust and chips from the ceiling, the dust
+/// wave at the feet and the trembling of the camera. All times in seconds from the start of the roar, all sizes in metres. The values are the variant B of the trial piece (design/proben/effekte/gorm-bruellen-1230/) and
 /// provisional until the play test: thickness of the rings and strength of the shake are the knobs. Only the roar of the phase change
 /// has an effect (issue #1240); later charges come without a roar.
 /// Presentation only: nothing here reaches the rules.
@@ -16,28 +15,28 @@ internal sealed record RoarProfile
     /// <summary>When each ring leaves the mouth (seconds after the roar began).</summary>
     public IReadOnlyList<float> RingStarts { get; init; } = [0.30f, 0.55f, 0.80f, 1.05f, 1.30f];
 
-    /// <summary>How long a ring lives; it shrinks and loses its push in whole steps until it is gone.</summary>
+    /// <summary>How long a ring lives; it thins and darkens step by step until it is gone.</summary>
     public float RingSeconds { get; init; } = 1.1f;
 
-    /// <summary>How fast a ring runs outwards at first (metres per second); it slows by a third over its life.</summary>
-    public float RingSpeed { get; init; } = 7f;
+    /// <summary>How fast a ring travels from the mouth along his looking direction at first (metres per second); it slows by 30 % over its life; 16 m/s carries it about 12 m in its 1.1 s, like variant B of the trial piece.</summary>
+    public float RingSpeed { get; init; } = 16f;
 
-    /// <summary>Thickness of a ring at the start, in metres of the world at the mouth's distance (first knob).</summary>
-    public float RingThickness { get; init; } = 0.95f;
+    /// <summary>Radius of a ring at the mouth, in metres.</summary>
+    public float RingStartRadius { get; init; } = 0.6f;
 
-    /// <summary>How far the picture inside a new ring is pushed outwards, in picture pixels; falls to 0 over the ring's life.</summary>
-    public int Displacement { get; init; } = 8;
+    /// <summary>How much the radius grows per metre the ring has travelled (0.6 = a cone of about 31 degrees): the wave widens like a shell.</summary>
+    public float RingSpread { get; init; } = 0.6f;
 
-    /// <summary>Width of the bright outer edge of a ring, in picture pixels.</summary>
-    public int EdgePixels { get; init; } = 4;
+    /// <summary>Depth of a ring along its way, in metres at the start (first knob); it thins to 40 % over its life.</summary>
+    public float RingThickness { get; init; } = 0.9f;
 
-    /// <summary>Width of the veil (every second pixel bright) inside the edge, as a share of the ring's thickness.</summary>
-    public float HazeShare { get; init; } = 0.45f;
+    /// <summary>Width of the band of a ring (how far it reaches inwards from its radius), in metres: 0.12 m is about 4 picture pixels at 10 m, the edge width of variant B.</summary>
+    public float RingWidth { get; init; } = 0.12f;
 
-    /// <summary>Width of the dark inner edge, in picture pixels; 0 = none.</summary>
-    public int EchoPixels { get; init; } = 3;
+    /// <summary>How many blocks make one ring.</summary>
+    public int RingSegments { get; init; } = 28;
 
-    /// <summary>When Gorm stops roaring, rings smaller than this (metres) vanish at once so nothing covers him as he charges.</summary>
+    /// <summary>When Gorm stops roaring, rings that have travelled less than this far (metres) vanish at once so nothing covers him as he charges.</summary>
     public float ClearOfGormRadius { get; init; } = 4f;
 
     /// <summary>Pieces of dust that fall from the ceiling.</summary>

@@ -19,14 +19,14 @@ internal static class RoarColours
         [14] = (151, 127, 137),
     };
 
-    /// <summary>The bright outer edge of a ring.</summary>
-    public const int Edge = 13;
+    /// <summary>The front band of a ring, new to old: it darkens as the wave dies.</summary>
+    public static IReadOnlyList<int> Front { get; } = [13, 12, 10, 8, 6];
 
-    /// <summary>The veil inside the edge.</summary>
-    public const int Haze = 9;
+    /// <summary>The band behind the front, on every second block (the veil of the wave).</summary>
+    public const int Veil = 9;
 
-    /// <summary>The dark inner edge.</summary>
-    public const int Echo = 1;
+    /// <summary>The dark band behind the veil (the shadow of the wave on the stone).</summary>
+    public const int Shadow = 1;
 
     /// <summary>The colour of a step.</summary>
     public static (byte R, byte G, byte B) Of(int step) => Steps[step];

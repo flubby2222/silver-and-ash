@@ -36,7 +36,6 @@ internal sealed class WorldPainter : IDisposable
     private readonly WallNicheView wallNicheView;
     private readonly ColumnView columnView;
     private readonly ShockwaveView shockwaveView;
-    private readonly RoarPass roarPass;
     private readonly LootModels lootModels;
     private readonly LevelRenderer levelRenderer;
     private Level renderedLevel;
@@ -68,7 +67,6 @@ internal sealed class WorldPainter : IDisposable
         this.wallNicheView = assets.WallNiches;
         this.columnView = assets.Columns;
         this.shockwaveView = assets.Shockwave;
-        this.roarPass = assets.Roar;
         this.lootModels = assets.Loot;
         levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
         renderedLevel = session.GameWorld.LevelAsBuilt;
@@ -182,7 +180,7 @@ internal sealed class WorldPainter : IDisposable
         session.ImpactMarks.Draw();
         session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);
         columnView.DrawDust(levelShader);
-        RoarPass.DrawDebris(session.Roar);
+        RoarPass.Draw(session.Roar);
         session.ProjectileView.DrawTrails(levelShader, alpha);
         session.ThrownKnifeView.DrawTrails(levelShader, alpha);
 
@@ -217,8 +215,5 @@ internal sealed class WorldPainter : IDisposable
         }
 
         picture.EndDrawing();
-
-        // The rings of Gorm's roar push the finished picture about (issue #1240); after EndDrawing, so a photo has them.
-        roarPass.DrawRings(session.Roar, picture, new RoarProjection(eye, forward, LookSettings.FieldOfViewDegrees, picture.Width, picture.Height));
     }
 }

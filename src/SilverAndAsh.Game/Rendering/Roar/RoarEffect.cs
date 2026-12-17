@@ -5,8 +5,11 @@ namespace SilverAndAsh.Game.Rendering.Roar;
 /// <summary>Where and how a roar starts: Gorm's feet and the way he faces, the player he roars at, the ceiling over the hall.</summary>
 internal readonly record struct RoarSpawn(Vector3 Foot, Vector3 Facing, Vector3 Target, float Ceiling, int Seed);
 
-/// <summary>One ring of shaken air: its centre (the mouth) and size in metres, and how far it still pushes the picture.</summary>
-internal readonly record struct RoarRing(Vector3 Mouth, float Radius, float Thickness, float Life, int Displacement);
+/// <summary>
+/// One ring of the pressure wave in the room: its centre (on the way from the mouth along his looking direction), that direction,
+/// its radius, how far it has travelled, its depth along the way (all metres) and how old it is (0 new, 1 gone).
+/// </summary>
+internal readonly record struct RoarRing(Vector3 Centre, Vector3 Axis, float Radius, float Distance, float Thickness, float Life);
 
 /// <summary>One piece of falling dust, chip or wave dust: where it is, how big (metres) and which step of the stone ramp it has.</summary>
 internal readonly record struct RoarDebris(Vector3 Position, float Size, int StoneStep);
@@ -15,12 +18,12 @@ internal readonly record struct RoarDebris(Vector3 Position, float Size, int Sto
 /// The time course of the roar of Gorm (issue #1240), without a window: it knows when each ring leaves his mouth and how
 /// large it is, where each piece of dust is and how hard the camera trembles. The views read it and draw
 /// (<see cref="RoarPass"/>); nothing here is random except through the seed of <see cref="RoarSpawn"/>, and nothing reaches the
-/// rules. Roars are kept in a list, so a new one never cuts an old one short; the ring pass shows up to
-/// <see cref="MostRings"/> rings, the newest first when there are more.
+/// rules. Roars are kept in a list, so a new one never cuts an old one short; no more than
+/// <see cref="MostRings"/> rings are kept, the newest first when there are more.
 /// </summary>
 internal sealed class RoarEffect
 {
-    /// <summary>The ring pass has room for this many rings at a time.</summary>
+    /// <summary>No more than this many rings are drawn at a time.</summary>
     public const int MostRings = 8;
 
     /// <summary>The longest life of one piece of debris in ticks (dust 70 to 110, chips 70 plus 14 lying, wave dust 40).</summary>
@@ -42,20 +45,26 @@ internal sealed class RoarEffect
     /// <summary>True while a roar is running.</summary>
     public bool Active => _roars.Count > 0;
 
-    /// <summary>The rings alive now, oldest roar first, for the ring pass.</summary>
+    /// <summary>The rings alive now, oldest roar first.</summary>
     public IReadOnlyList<RoarRing> Rings { get; private set; } = [];
 
     /// <summary>The dust and chips alive now, for drawing.</summary>
     public IReadOnlyList<RoarDebris> Debris { get; private set; } = [];
 
-    /// <summary>The mouth of the first running roar (where the sound and the rings come from), if one runs.</summary>
+    /// <summary>The mouth of the first running roar (where the rings start), if one runs.</summary>
     public Vector3? Mouth => _roars.Count == 0 ? null : _roars[0].Mouth;
 
     /// <summary>Starts a roar with <paramref name="profile"/>; its first moment is the next <see cref="Update"/>.</summary>
     public void Start(RoarProfile profile, RoarSpawn spawn)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        var flat = new Vector3(spawn.Facing.X, 0f, spawn.Facing.Z);
+        // The wave runs at the player he roars at, not along the way his body happens to point: it comes towards you.
+        var flat = new Vector3(spawn.Target.X - spawn.Foot.X, 0f, spawn.Target.Z - spawn.Foot.Z);
+        if (flat.LengthSquared() < 1e-2f)
+        {
+            flat = new Vector3(spawn.Facing.X, 0f, spawn.Facing.Z);
+        }
+
         var facing = flat.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(flat);
         var roar = new Running(profile, spawn with { Facing = facing }, new Random(spawn.Seed));
         roar.Mouth = MouthAt(roar, 0f);
@@ -117,7 +126,7 @@ internal sealed class RoarEffect
     }
 
     /// <summary>The rings of one roar at <paramref name="age"/> seconds - the one place the ring arithmetic lives (tested).</summary>
-    public static IEnumerable<RoarRing> RingsAt(RoarProfile profile, Vector3 mouth, float age)
+    public static IEnumerable<RoarRing> RingsAt(RoarProfile profile, Vector3 mouth, Vector3 axis, float age)
     {
         ArgumentNullException.ThrowIfNull(profile);
         foreach (var start in profile.RingStarts)
@@ -129,14 +138,9 @@ internal sealed class RoarEffect
             }
 
             var life = ringAge / profile.RingSeconds;
-            var displacement = (int)MathF.Round(profile.Displacement * (1f - life));
-            if (displacement < 1)
-            {
-                continue;
-            }
-
-            var radius = 0.5f + (profile.RingSpeed * ringAge * (1f - (0.35f * life)));
-            yield return new RoarRing(mouth, radius, profile.RingThickness * (1f - (0.6f * life)), life, displacement);
+            var distance = 0.3f + (profile.RingSpeed * ringAge * (1f - (0.3f * life)));
+            var radius = profile.RingStartRadius + (profile.RingSpread * distance);
+            yield return new RoarRing(mouth + (axis * distance), axis, radius, distance, profile.RingThickness * (1f - (0.6f * life)), life);
         }
     }
 
@@ -156,8 +160,8 @@ internal sealed class RoarEffect
         var debris = new List<RoarDebris>();
         foreach (var roar in _roars)
         {
-            rings.AddRange(RingsAt(roar.Profile, roar.Mouth, roar.Age)
-                .Where(ring => !roar.Released || ring.Radius >= roar.Profile.ClearOfGormRadius));
+            rings.AddRange(RingsAt(roar.Profile, roar.Mouth, roar.Spawn.Facing, roar.Age)
+                .Where(ring => !roar.Released || ring.Distance >= roar.Profile.ClearOfGormRadius));
             roar.AddDebris(debris);
         }
 

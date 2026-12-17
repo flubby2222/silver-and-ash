@@ -65,9 +65,6 @@ internal sealed class RunAssets : IDisposable
             // The shock wave of Gorm's hammer as breaking stone (issue #299); without its model the plain ring.
             Shockwave = Own(ShockwaveView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
-            // The rings of Gorm's roar (issue #1240); without the shader no rings, the rest of the roar stays.
-            Roar = Own(RoarPass.Load(Path.Combine(AppContext.BaseDirectory, "assets", "shaders"), log));
-
             // One door model per kind (issue #245); a kind without one keeps the placeholder boxes.
             Doors = Own(DoorView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
@@ -160,8 +157,6 @@ internal sealed class RunAssets : IDisposable
     public ColumnView Columns { get; }
 
     public ShockwaveView Shockwave { get; }
-
-    public RoarPass Roar { get; }
 
     public LootModels Loot { get; }
 

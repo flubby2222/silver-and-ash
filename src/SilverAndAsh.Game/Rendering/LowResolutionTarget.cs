@@ -13,8 +13,6 @@ namespace SilverAndAsh.Game.Rendering;
 internal sealed class LowResolutionTarget : IDisposable
 {
     private RenderTexture2D _texture;
-    private RenderTexture2D _copy;
-    private bool _hasCopy;
 
     /// <summary>A picture <paramref name="height"/> lines high, as wide as the window's shape asks for.</summary>
     public LowResolutionTarget(int height) => Create(WidthForWindow(height, Width), height);
@@ -38,7 +36,6 @@ internal sealed class LowResolutionTarget : IDisposable
         }
 
         Raylib.UnloadRenderTexture(_texture);
-        UnloadCopy();
         Create(width, height);
     }
 
@@ -88,55 +85,7 @@ internal sealed class LowResolutionTarget : IDisposable
         }
     }
 
-    /// <summary>
-    /// Runs the finished small picture through <paramref name="shader"/> pixel for pixel (issue #1240, the rings of Gorm's roar):
-    /// the picture is copied aside and drawn back over itself through the shader, which reads the copy with
-    /// <c>texelFetch</c> and so keeps the hard pixels. Blending is off, so the picture's own alpha is kept. Call after
-    /// <see cref="EndDrawing"/>, so a photo (<see cref="SaveAs"/>) has the pass in it; the caller sets the shader's values first.
-    /// </summary>
-    public void PassThrough(Shader shader)
-    {
-        if (!_hasCopy)
-        {
-            _copy = Raylib.LoadRenderTexture(Width, Height);
-            Raylib.SetTextureFilter(_copy.Texture, TextureFilter.Point);
-            _hasCopy = true;
-        }
-
-        var source = new Rectangle(0, 0, Width, -Height);
-        var whole = new Rectangle(0, 0, Width, Height);
-        Rlgl.SetBlendFactorsSeparate(1, 0, 1, 0, 0x8006, 0x8006);
-
-        // Both textures are stored upside down alike, so the negative height makes an exact copy and an exact copy back.
-        Raylib.BeginTextureMode(_copy);
-        Raylib.BeginBlendMode(BlendMode.CustomSeparate);
-        Raylib.DrawTexturePro(_texture.Texture, source, whole, Vector2.Zero, 0f, Color.White);
-        Raylib.EndBlendMode();
-        Raylib.EndTextureMode();
-
-        Raylib.BeginTextureMode(_texture);
-        Raylib.BeginBlendMode(BlendMode.CustomSeparate);
-        Raylib.BeginShaderMode(shader);
-        Raylib.DrawTexturePro(_copy.Texture, source, whole, Vector2.Zero, 0f, Color.White);
-        Raylib.EndShaderMode();
-        Raylib.EndBlendMode();
-        Raylib.EndTextureMode();
-    }
-
-    public void Dispose()
-    {
-        Raylib.UnloadRenderTexture(_texture);
-        UnloadCopy();
-    }
-
-    private void UnloadCopy()
-    {
-        if (_hasCopy)
-        {
-            Raylib.UnloadRenderTexture(_copy);
-            _hasCopy = false;
-        }
-    }
+    public void Dispose() => Raylib.UnloadRenderTexture(_texture);
 
     // A minimised window has no size: then the picture keeps its width (or, at the start, takes the standard shape).
     private static int WidthForWindow(int height, int currentWidth)

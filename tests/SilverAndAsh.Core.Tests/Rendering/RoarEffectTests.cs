@@ -6,13 +6,13 @@ using SilverAndAsh.Game.Rendering.Roar;
 namespace SilverAndAsh.Core.Tests.Rendering;
 
 /// <summary>
-/// Issue #1240: the roar of Gorm (rings, falling dust, shake of the camera) without a window - its time course, its
-/// strength at shake setting 0, the end of the rings when the charge begins, the projection into the picture.
+/// Issue #1240: the roar of Gorm (rings as blocks in the room, falling dust, shake of the camera) without a window - its time
+/// course, where the wave is in the room, its strength at shake setting 0, the end of the rings when the charge begins.
 /// </summary>
 public class RoarEffectTests
 {
     private const float Tick = 1f / 60f;
-    private static readonly RoarSpawn Spawn = new(new Vector3(10f, 0f, 10f), Vector3.UnitX, new Vector3(2f, 0f, 10f), 6f, 7);
+    private static readonly RoarSpawn Spawn = new(new Vector3(10f, 0f, 10f), Vector3.UnitX, new Vector3(22f, 0f, 10f), 6f, 7);
 
     private static RoarEffect Started(float strength = 1f)
     {
@@ -48,22 +48,88 @@ public class RoarEffectTests
     }
 
     [Fact]
-    public void A_ring_grows_and_slows_and_loses_its_push_and_its_thickness_until_it_dies()
+    public void A_ring_runs_out_from_the_mouth_along_his_way_widens_slows_and_thins_until_it_dies()
     {
         var profile = RoarProfile.Phase2 with { RingStarts = [0.3f] };
-        var mouth = Vector3.Zero;
-        var rings = Enumerable.Range(0, 66).Select(tick => RoarEffect.RingsAt(profile, mouth, 0.3f + (tick * Tick)).FirstOrDefault()).Where(ring => ring.Thickness > 0f).ToList();
+        var mouth = new Vector3(4f, 3f, 5f);
+        var rings = Enumerable.Range(0, 66).Select(tick => RoarEffect.RingsAt(profile, mouth, Vector3.UnitX, 0.3f + (tick * Tick)).FirstOrDefault()).Where(ring => ring.Thickness > 0f).ToList();
 
         Assert.True(rings.Count > 40, "The ring lives long enough to be seen.");
-        Assert.Equal(profile.Displacement, rings[0].Displacement);
+        Assert.True(Vector3.Distance(rings[0].Centre, mouth) < 0.5f, "A new ring is at the mouth.");
+        Assert.Equal(profile.RingThickness, rings[0].Thickness, 3);
         Assert.All(rings.Zip(rings.Skip(1)), pair =>
         {
+            Assert.True(pair.Second.Distance > pair.First.Distance);
             Assert.True(pair.Second.Radius > pair.First.Radius);
-            Assert.True(pair.Second.Displacement <= pair.First.Displacement);
             Assert.True(pair.Second.Thickness < pair.First.Thickness);
+            Assert.True(pair.Second.Centre.X > pair.First.Centre.X, "It runs along his looking direction.");
+            Assert.Equal(mouth.Y, pair.Second.Centre.Y, 4);
+            Assert.Equal(mouth.Z, pair.Second.Centre.Z, 4);
         });
-        Assert.Equal(profile.RingThickness, rings[0].Thickness, 3);
-        Assert.True(rings[^1].Displacement >= 1);
+
+        // Slows down: the first third covers more way than the last third.
+        var third = rings.Count / 3;
+        Assert.True(rings[third].Distance - rings[0].Distance > rings[^1].Distance - rings[rings.Count - 1 - third].Distance);
+        Assert.Equal(profile.RingStartRadius + (profile.RingSpread * rings[^1].Distance), rings[^1].Radius, 3);
+    }
+
+    [Fact]
+    public void The_wave_reaches_a_player_standing_eleven_metres_away_within_its_life()
+    {
+        var roar = Started();
+        var reached = false;
+        for (var tick = 0; tick < 240; tick++)
+        {
+            roar.Update(Tick, Spawn.Foot);
+            reached |= roar.Rings.Any(ring => ring.Centre.X - Spawn.Foot.X > 11f);
+        }
+
+        Assert.True(reached);
+    }
+
+    [Fact]
+    public void The_wave_runs_at_the_player_whichever_way_Gorms_body_points()
+    {
+        var roar = new RoarEffect();
+        roar.Start(RoarProfile.Phase2, new RoarSpawn(new Vector3(10f, 0f, 10f), Vector3.UnitX, new Vector3(10f, 0f, -5f), 6f, 7));
+        Run(roar, 0.8f);
+
+        Assert.All(roar.Rings, ring => Assert.Equal(-Vector3.UnitZ, ring.Axis));
+        Assert.All(roar.Rings, ring => Assert.True(ring.Centre.Z < 10f && MathF.Abs(ring.Centre.X - 10f) < 1e-3f));
+    }
+
+    [Fact]
+    public void The_blocks_of_a_ring_stand_across_its_way_on_a_circle_round_it()
+    {
+        var ring = new RoarRing(new Vector3(10f, 3f, 4f), Vector3.UnitX, 3f, 5f, 0.9f, 0f);
+        var blocks = RoarShell.Blocks(ring, 28, 0.4f).ToList();
+
+        Assert.Equal(56, blocks.Count);
+        var front = blocks.Where(block => block.StoneStep == RoarColours.Front[0]).ToList();
+        Assert.Equal(28, front.Count);
+        Assert.All(front, block =>
+        {
+            // In the plane x = 10 (across the way), at the radius less half the band, round the way's centre line.
+            Assert.Equal(10f, block.Position.X, 3);
+            var round = new Vector2(block.Position.Y - 3f, block.Position.Z - 4f).Length();
+            Assert.Equal(3f - 0.2f, round, 3);
+            Assert.Equal(0f, Vector3.Dot(block.Tangent, block.Radial), 4);
+            Assert.Equal(0f, Vector3.Dot(block.Tangent, block.Axis), 4);
+        });
+
+        // Veil and shadow lie behind the front, away from where it runs to.
+        Assert.All(blocks.Where(block => block.StoneStep is RoarColours.Veil or RoarColours.Shadow), block => Assert.True(block.Position.X < 10f));
+    }
+
+    [Fact]
+    public void The_ring_ramp_goes_from_light_to_dark_with_age_so_the_wave_dies_down()
+    {
+        var steps = new[] { 0f, 0.25f, 0.5f, 0.75f, 0.99f }
+            .Select(life => RoarShell.Blocks(new RoarRing(Vector3.Zero, Vector3.UnitX, 2f, 3f, 0.9f, life), 4, 0.4f).First().StoneStep)
+            .ToList();
+
+        Assert.Equal(RoarColours.Front, steps);
+        Assert.True(steps.Zip(steps.Skip(1)).All(pair => pair.Second < pair.First));
     }
 
     [Fact]
@@ -149,17 +215,17 @@ public class RoarEffectTests
     {
         var roar = Started();
         Run(roar, 1.0f);
-        Assert.Contains(roar.Rings, ring => ring.Radius < RoarProfile.Phase2.ClearOfGormRadius);
-        Assert.Contains(roar.Rings, ring => ring.Radius >= RoarProfile.Phase2.ClearOfGormRadius);
+        Assert.Contains(roar.Rings, ring => ring.Distance < RoarProfile.Phase2.ClearOfGormRadius);
+        Assert.Contains(roar.Rings, ring => ring.Distance >= RoarProfile.Phase2.ClearOfGormRadius);
 
         roar.Update(Tick, Spawn.Foot, roaring: false);
 
         Assert.NotEmpty(roar.Rings);
-        Assert.All(roar.Rings, ring => Assert.True(ring.Radius >= RoarProfile.Phase2.ClearOfGormRadius));
+        Assert.All(roar.Rings, ring => Assert.True(ring.Distance >= RoarProfile.Phase2.ClearOfGormRadius));
 
         // And a ring that leaves the mouth later is never near him.
         Run(roar, 0.5f, roaring: false);
-        Assert.All(roar.Rings, ring => Assert.True(ring.Radius >= RoarProfile.Phase2.ClearOfGormRadius));
+        Assert.All(roar.Rings, ring => Assert.True(ring.Distance >= RoarProfile.Phase2.ClearOfGormRadius));
     }
 
     [Fact]
@@ -259,25 +325,13 @@ public class RoarEffectTests
     }
 
     [Fact]
-    public void A_point_straight_ahead_lands_in_the_middle_of_the_picture_and_the_ring_shrinks_with_distance()
+    public void The_seed_of_a_roar_is_a_fixed_calculation_of_the_tick_and_Gorms_number()
     {
-        var projection = new RoarProjection(new Vector3(0f, 1.6f, 0f), Vector3.UnitZ, 70f, 640, 480);
-        var (near, _) = projection.Project(new Vector3(0f, 1.6f, 5f))!.Value;
-        Assert.Equal(320f, near.X, 2);
-        Assert.Equal(240f, near.Y, 2);
-
-        var ring = new RoarRing(new Vector3(0f, 1.6f, 5f), 3f, 1f, 0f, 8);
-        var far = new RoarRing(new Vector3(0f, 1.6f, 10f), 3f, 1f, 0f, 8);
-        Assert.Equal(projection.Pixels(ring)!.Value.Radius, projection.Pixels(far)!.Value.Radius * 2f, 2);
-        Assert.Equal(480 / 2f / MathF.Tan(35f * MathF.PI / 180f) * 3f / 5f, projection.Pixels(ring)!.Value.Radius, 2);
-    }
-
-    [Fact]
-    public void A_mouth_behind_the_eye_has_no_ring_and_a_thin_ring_is_at_least_4_pixels_thick()
-    {
-        var projection = new RoarProjection(Vector3.Zero, Vector3.UnitZ, 70f, 640, 480);
-        Assert.Null(projection.Pixels(new RoarRing(new Vector3(0f, 0f, -3f), 2f, 1f, 0f, 8)));
-        Assert.Equal(4, projection.Pixels(new RoarRing(new Vector3(0f, 0f, 60f), 2f, 0.1f, 0f, 8))!.Value.Thickness);
+        // Not HashCode.Combine: that mixes in a value drawn anew at every program start, so no two runs would drop the same dust.
+        Assert.Equal(1000 * 31 + 3, RoarTriggers.SeedFor(1000, 3));
+        Assert.Equal(RoarTriggers.SeedFor(777, 2), RoarTriggers.SeedFor(777, 2));
+        Assert.NotEqual(RoarTriggers.SeedFor(777, 2), RoarTriggers.SeedFor(778, 2));
+        Assert.NotEqual(RoarTriggers.SeedFor(777, 2), RoarTriggers.SeedFor(777, 3));
     }
 
     [Fact]
@@ -292,8 +346,8 @@ public class RoarEffectTests
             .ToList();
 
         Assert.All(RoarColours.Steps, step => Assert.Equal(stone[step.Key], step.Value));
-        Assert.Contains(RoarColours.Edge, RoarColours.Steps.Keys);
-        Assert.Contains(RoarColours.Haze, RoarColours.Steps.Keys);
-        Assert.Contains(RoarColours.Echo, RoarColours.Steps.Keys);
+        Assert.All(RoarColours.Front, step => Assert.Contains(step, RoarColours.Steps.Keys));
+        Assert.Contains(RoarColours.Veil, RoarColours.Steps.Keys);
+        Assert.Contains(RoarColours.Shadow, RoarColours.Steps.Keys);
     }
 }

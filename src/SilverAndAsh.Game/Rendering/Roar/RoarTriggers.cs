@@ -12,6 +12,12 @@ internal static class RoarTriggers
     public static RoarProfile? ProfileFor(GameEvent gameEvent) => gameEvent is GormRoared ? RoarProfile.Phase2 : null;
 
     /// <summary>
+    /// The seed of one roar's dust: a fixed calculation of the tick and Gorm's number, so the same run drops the same dust every
+    /// time (<c>HashCode</c> would mix in a value drawn anew at each program start).
+    /// </summary>
+    public static int SeedFor(long tick, int gormId) => unchecked((int)((tick * 31L) + gormId));
+
+    /// <summary>
     /// Photo mode builds its scene by hand and loses the event (the scene "gorm-phase2" stops in the middle of the roar), so
     /// the roar is also started from the state: Gorm in phase 2 that has only just begun to roar.
     /// </summary>

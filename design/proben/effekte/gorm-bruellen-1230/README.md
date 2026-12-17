@@ -99,4 +99,10 @@ Fester Seed (12301, 12302), jeder Lauf liefert dieselben Dateien.
 
 ## Eingebaut (Issue #1240)
 
-Variante B ist vorläufig eingebaut (Entscheidung der Leitung): `src/SilverAndAsh.Game/Rendering/Roar/` (Zeitverlauf, Profil, Projektion), `RoarPass.cs` und `assets/shaders/gorm_roar.fs` (Ringe als Durchgang über das fertige 3D-Bild). Die Zahlen sind die der Variante B. Unterschied zur Probe: kein Tiefentest, die Ringe verzerren auch nahe Säulen und die Waffe in der Hand. Aufnahme im Spiel (`--photo gorm-phase2`, 1,4 s nach Beginn des Brüllens): `ingame-gorm-phase2.png`. Variante A bleibt als Vergleich im Ordner.
+Variante B ist vorläufig eingebaut (Entscheidung der Leitung). Takt, Dauer und Farben sind die von B (Ringe bei 0,30 / 0,55 / 0,80 / 1,05 / 1,30 s, 1,1 s Lebensdauer, Staub, Bodenringe, Beben).
+
+**Erster Einbau abgelehnt (2026-12-17):** Die Ringe waren ein Vollbild-Durchgang über das fertige Bild (Shader). Urteil des Menschen, wörtlich: „Der Brüll effekt sollte 3dimensional von gorm ausgehen und nicht einfach ein effekt auf dem screen sein. Überdeckt ja sogar die Waffen...“ Der Durchgang und der Shader sind entfernt.
+
+**Jetzt:** Die Welle ist Geometrie im Raum (`src/SilverAndAsh.Game/Rendering/Roar/RoarShell.cs`, gezeichnet in `RoarPass.cs`): ein Ring aus 28 Blöcken steht quer zum Weg der Welle, mittig auf dem Weg vom Maul zum Spieler, und weitet sich beim Laufen (Kegel, 0,6 m Radius je Meter Weg). Gewählt wurden Ringe statt Kugelschalen: Aus der Ich-Sicht sieht man den Ring von Gorm her größer werden und um sich herum durchgehen, und ein Ring ist mit 56 Blöcken je Ring billig. Dahinter liegen je Ring ein Schleier (jeder zweite Block, Stein 9) und ein Schatten (die anderen, Stein 1). Die Tiefe sortiert das Spiel: Säulen und Wände verdecken die Welle, die Waffe wird später gezeichnet und liegt darüber.
+
+Aufnahmen aus dem Spiel (`--photo gorm-phase2`, Folge alle 5 Ticks, Fenster verdeckt): `ingame-gorm-phase2.png` (Ende des Brüllens), `ingame-saeule-verdeckt.png` (Säule vor dem Ring), `ingame-waffe-ueber-welle.png` (Waffen über dem Ring), `ingame-gorm-bruellen-3d-streifen.png` (sechs Zeitpunkte) und `ingame-gorm-bruellen-3d.gif` (12 Bilder/s, Ticks 5 bis 85). Variante A und B bleiben als Vergleich im Ordner.
