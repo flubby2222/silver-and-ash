@@ -270,13 +270,14 @@ public sealed class MusicConductor
     /// the riser begins at the first bar boundary from now + V and runs once, all its bars; the drop is planned right
     /// after it (the riser's start plus its length), so Gorm's phase change has a tick from now on. Nothing happens once
     /// the riser is planned or has begun, or if the piece playing then has no riser. A drop is only ever planned with
-    /// its riser, which is then planned or playing: the guard needs no check of its own for the drop.
+    /// its riser, which is then planned or playing: the guard needs no check of its own for the drop. Phase 2 follows
+    /// the drop without a plan entry, so the section last entered stays the drop while phase 2 plays.
     /// </summary>
     /// <returns>The tick the drop begins at; null if no riser was planned.</returns>
     public long? Rise(long now)
     {
         if (PlannedAt(BossSections.Riser) is not null
-            || _section is BossSections.Riser or BossSections.Drop or BossSections.Phase2 or BossSections.Outro
+            || _section is BossSections.Riser or BossSections.Drop or BossSections.Outro
             || !TryPlanSection(BossSections.Riser, now, out var riser))
         {
             return null;
