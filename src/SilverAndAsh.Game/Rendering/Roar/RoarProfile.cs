@@ -119,13 +119,13 @@ internal sealed record RoarProfile
     /// <summary>The strongest turn of the camera in radians, at full shake strength (second knob; a hit's jolt is 0.035).</summary>
     public float ShakeRadians { get; init; } = 0.030f;
 
-    /// <summary>The mouth while he stands: height above his feet and how far in front of them (<c>BodyParts</c> of the placeholder).</summary>
-    public (float Height, float Forward) MouthRest { get; init; } = (2.8f, 0.7f);
+    /// <summary>The mouth when the jaw has just come wide open (issue #1245): height above his feet and how far in front of them, measured at the jaw tip of the roar pose of <c>GormRoar</c> (a test holds the two together).</summary>
+    public (float Height, float Forward) MouthRest { get; init; } = (2.64f, -0.12f);
 
-    /// <summary>The mouth when he has risen and tipped his head back.</summary>
-    public (float Height, float Forward) MouthUp { get; init; } = (3.3f, 0.5f);
+    /// <summary>The mouth while he holds the roar: a little further forward, as the head settles back (the same measurement).</summary>
+    public (float Height, float Forward) MouthUp { get; init; } = (2.66f, -0.03f);
 
-    /// <summary>How long he takes to rise from <see cref="MouthRest"/> to <see cref="MouthUp"/>.</summary>
+    /// <summary>How long the mouth takes to go from <see cref="MouthRest"/> to <see cref="MouthUp"/>.</summary>
     public float RiseSeconds { get; init; } = 0.5f;
 
     /// <summary>The seconds after which nothing of this roar is left: the last ring, the last debris, the end of the shake.</summary>
