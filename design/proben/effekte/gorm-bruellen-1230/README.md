@@ -1,0 +1,102 @@
+# Effekt-Probestück: Gorm brüllt bei Phase 2 (Issue #1230)
+
+Viertes Probestück des Effektdesigners (Rolle: #352). Gorm leitet Phase 2 ein: Er bäumt sich auf und brüllt, auf dem Drop der Bossmusik (120 BPM, Schlag = 0,5 s). Gezeigt wird der Effekt, nicht die Figur: Gorm ist nur eine Quader-Silhouette als Maßstab (Maße aus `GormView.BodyParts`, 3,2 m hoch, aufgebäumt 3,7 m); die Bewegung baut der Animationsdesigner. Zwei Varianten, zurückhaltend (A) und deutlich (B). Status: **zur Beurteilung durch den Menschen**, nichts im Spiel, nichts unter `src/` oder `assets/`.
+
+## Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `gorm-bruellen-A-uebersicht.png` | Variante A, sechs Zeitpunkte nebeneinander (0,00 / 0,35 / 0,70 / 1,10 / 1,60 / 2,20 s), beschriftet |
+| `gorm-bruellen-B-uebersicht.png` | Variante B, dieselben Zeitpunkte |
+| `gorm-bruellen-A.gif`, `-B.gif` | die 2,4 s in Bewegung, Ausschnitt 640 × 480, 15 Bilder/s, endlos (2,4 und 3,1 MB) |
+| `gorm_bruellen.py` | erzeugt alles oben (Laufzeit etwa 2,5 Minuten) |
+
+Szene: große Halle (Seitenwände ±8 m, Decke 6 m, Rückwand 20 m, vier Säulen), Spieler am Ursprung, Gorm 8 m geradeaus, 854 × 480, 70°, Augenhöhe 1,6 m, Texturen `catacomb_*`, Laterne, Nebel und 15-Bit-Körnung wie im Spiel. Die Szene ist bei beiden gleich; es ändert sich nur der Effekt.
+
+## Der Effekt
+
+Drei Bausteine, alle aus harten Pixeln ohne Weichzeichner:
+
+1. **Brüllringe (Druckwelle).** Vom Maul laufen Ringe als Kreise in der Bildebene nach außen. Im Ring ist das Bild um einige Bildpunkte nach außen verschoben (verzerrte Luft), davor liegt ein Schleier aus jedem zweiten Bildpunkt (Stein 9) und eine harte, helle Außenkante (Stein 13). Jeder Ring schrumpft und verliert Verschiebung in ganzen Stufen, bis er verschwindet. Nur was hinter dem Maul liegt, wird verzerrt (nahe Säulen und der Boden vor Gorm bleiben unberührt), deshalb ist der Ring unten am Boden angeschnitten.
+2. **Beben.** Staub und Steinchen rieseln von der Decke und den Säulenköpfen (Staub: Stein 13, 12, 10, 8 nach Alter; Steinchen: Stein 14, 12, 10, prallen am Boden, liegen 0,23 s). In B zusätzlich ein Staubring am Boden, der von Gorms Füßen nach außen läuft.
+3. **Kamerawackeln.** Bildverschiebung in ganzen Bildpunkten, gleiche Form wie `DamageFeedback.Jolt` (Sinus, Stärke mit der Wurzel der Restzeit): `Verschiebung = Radiant · 343 Bildpunkte je Radiant · sqrt(1 − Zeit/Dauer)`.
+
+## Die zwei Varianten
+
+| | A – zurückhaltend | B – deutlich |
+|---|---|---|
+| Ringe | 3, alle 0,4 s (Tick 18, 42, 66) | 5, alle 0,25 s (Tick 18, 33, 48, 63, 78) |
+| Lebensdauer eines Rings | 1,0 s | 1,1 s |
+| Ringdicke am Anfang (am Maul in 7,5 m) | 0,55 m = 25 Bildpunkte | 0,95 m = 43 Bildpunkte |
+| Verschiebung im Ring | 4 Bildpunkte, fällt in Stufen auf 0 | 8 Bildpunkte, fällt in Stufen auf 0 |
+| Kante | 3 Bildpunkte hell | 4 Bildpunkte hell, dazu 3 Bildpunkte dunkle Innenkante (Stein 1) |
+| Schleier | 35 % der Ringdicke | 45 % der Ringdicke |
+| Staub / Steinchen | 30 / 8 | 80 / 16 |
+| Staubring am Boden | keiner | 2 Wellen mit je 30 Würfeln (Tick 18, 48) |
+| Wackeln | 0,012 rad (4 Bildpunkte), 1,6 s | 0,030 rad (10 Bildpunkte), 2,2 s |
+
+## Messwerte (8 m Abstand, Ausschnitt gemessen im Bild)
+
+| | A | B |
+|---|---|---|
+| Dauer des Effekts (erster bis letzter Tick mit Ring) | Tick 18 bis 118 = 1,7 s | Tick 18 bis 139 = 2,0 s |
+| Ringe gleichzeitig (Höchstwert) | 3 | 5 |
+| Größte Verschiebung | 4 Bildpunkte | 8 Bildpunkte |
+| Teilchen im Bild (Höchstwert) | 38 | 112 |
+| Teilchengröße in Bildpunkten (kleinste / mittlere / größte, über alle Bahnen) | 4 / 8 / 31 | 3 / 10 / 37 |
+| Größte Teilchenfläche in einem Bild | 1375 Bildpunkte | 3910 Bildpunkte |
+| Größte Ringfläche in einem Bild | 31 288 Bildpunkte (7,6 % des Bildes) | 93 136 Bildpunkte (22,7 %) |
+| Ringe auf Gorms Silhouette, 0,3 bis 1,8 s (Anteil der Silhouette, den ein Ringband berührt) | höchstens 33 % | höchstens 60 % |
+| Ringe auf Gorm ab 1,8 s (Sturmangriff) | 0 % | 3 % |
+| Teilchen, die Gorm verdecken (Anteil der Silhouette) | 0,0 % | höchstens 4,2 % |
+| Kamerawackeln, größter Ausschlag | 4 Bildpunkte | 10 Bildpunkte |
+| Letzter Tick mit Wackeln | 112 (1,9 s) | 143 (2,4 s, Ende des Clips) |
+| Palettenfarben | Stein 1, 8, 9, 10, 12, 13, 14 | Stein 1, 6, 8, 9, 10, 12, 13, 14 |
+
+Kein Rot, kein Gold, kein Bloom, keine Kantenglättung; alles ist nach der Rasterung mitgekörnt (Effekt wird vor der 15-Bit-Körnung gezeichnet). Bezug für das Wackeln: der vorhandene Jolt (0,035 rad, 0,25 s) und das Dauerbeben `Quake` (0,02 rad, 1,5 s) in `DamageFeedback.cs`.
+
+## Vorschlag für das Kamerawackeln (Zahlen für Balance und Einstellung #1030, #1021)
+
+- Beginn mit dem ersten Ring (Maul auf, 0,3 s nach dem Drop), Dauer 2,2 s, Abklingen mit `sqrt(Rest)`.
+- Stärke 0,030 rad (Variante B) oder 0,012 rad (A); `Stärke = Grundwert · Einstellung` mit der Einstellung aus #1030 (0 = aus, 1 = voll), damit es sich abschwächen lässt. Bei Einstellung 0 bleiben Ringe, Staub und Steinchen unverändert, nur die Kamera steht still.
+- Beides sind Radiantwerte wie die bestehenden `JoltRadians` und `QuakeRadians`.
+
+## Lesbarkeit im Kampf
+
+- Die Ringe laufen mit 6,5 bis 7 m/s nach außen und sind nach 1,0 bis 1,1 s weg. Ab 1,8 s, wenn der Sturmangriff beginnt, liegen sie nicht mehr auf Gorm (0 % / 3 %).
+- Teilchen verdecken Gorm kaum (0 % / höchstens 4,2 %), weil sie von oben fallen und klein bleiben; der Staubring am Boden in B liegt auf seinen Füßen (vermutlich der Teil der 4,2 %, nicht einzeln gemessen).
+- Während des Brüllens liegt in B mehr als die Hälfte der Silhouette unter einem Ringband (Schleier, Kante, Verschiebung). Der Umriss bleibt in den Bildern lesbar, weil der Schleier nur jeden zweiten Bildpunkt aufhellt; wo das im Spiel stört, ist die Dicke (0,95 m) der erste Regler.
+
+## Empfehlung
+
+**B**, mit der Dicke und dem Wackeln als Stellschrauben. Der Mensch wollte Phase 2 „auffälliger“ einleiten; A liest sich in den Bildern als dünne Linie vor einem dunklen Raum, B als Druckwelle, die man auch am Bildrand und im Augenwinkel sieht, und das größere Wackeln (10 Bildpunkte) ist noch kleiner als der Treffer-Jolt aus `DamageFeedback` (12 Bildpunkte). Die Kosten sind Gorms bedeckte Silhouette während des Brüllens (60 %), die ab dem Sturmangriff auf 3 % fällt.
+
+## Baubar im Spiel (Bausteine, die es schon gibt)
+
+- Ringe: ein Vollbild-Durchgang nach dem 3D-Bild (Verschiebung der Bildpunkte im Ring, Schleier und Kante), Ringmitte aus dem Maul per Projektion; dieselbe Stelle wie `DamageFeedback.Jolt`/Bildrand-Effekte, kein neues Modell. Alternativ als Scheiben-Modell ähnlich `ShockwaveView` (aber dort ist es ein Steinring am Boden, kein Luft-Effekt).
+- Staub/Steinchen: `DustCloud`/`DustCloudView` (Staub, Säulenbruch) und die fallenden Decken-Steine aus Gorms Phase-2-Hammerschlag (`Gorm.cs`); Zufall mit Seed im Spielzustand.
+- Staubring: `GormFloorEffects` (Bodenringe).
+- Wackeln: `DamageFeedback.Jolt()` um einen dritten Anteil erweitern.
+- Das Ereignis (Moment des Drops, Beginn und Dauer des Brüllens) kommt aus `Core` (`WorldMusic.PhaseChangeTick`, `GormRoared`); Dauer und Stärke gehören in `assets/balance.json`.
+
+## Grenzen
+
+- Gorm ist eine Silhouette; wie die echte Figur und ihr Maul sich bewegen, ist offen. Die Maulhöhe (2,8 m in Ruhe laut `BodyParts`, 3,3 m aufgebäumt) ist eine Annahme und im Skript als `MOUTH_REST` / `MOUTH_UP` einstellbar.
+- Gemessen wurde im Probebild (Python-Strahlschnitt), nicht im Spiel; im Spiel ist das Bild schon durch den Shader gelaufen.
+- Die Ringe verzerren nur, was hinter dem Maul liegt (Tiefentest); dass der Ring unten vom Boden angeschnitten wirkt, ist Absicht und im Bild sichtbar.
+- Die Halle in der Probe hat vier Säulen an anderer Stelle als `great-hall.txt`; es zählt der Eindruck aus Spielersicht, nicht der Grundriss.
+- Ton und Beben-Gefühl in Bewegung kann nur der Mensch im GIF beurteilen.
+
+## Erzeugen
+
+Werkzeug ist das Python, das Blender mitbringt (mit NumPy). Szene, PNG, GIF und Schrift kommen aus `../fackel/fackel.py` (als Modul geladen). Aufruf aus dem Repository-Wurzelverzeichnis:
+
+```
+"<Blender-Ordner>\5.3\python\bin\python.exe" design/proben/effekte/gorm-bruellen-1230/gorm_bruellen.py
+```
+
+Fester Seed (12301, 12302), jeder Lauf liefert dieselben Dateien.
+
+## Eingebaut (Issue #1240)
+
+Variante B ist vorläufig eingebaut (Entscheidung der Leitung): `src/SilverAndAsh.Game/Rendering/Roar/` (Zeitverlauf, Profil, Projektion), `RoarPass.cs` und `assets/shaders/gorm_roar.fs` (Ringe als Durchgang über das fertige 3D-Bild). Die Zahlen sind die der Variante B. Unterschied zur Probe: kein Tiefentest, die Ringe verzerren auch nahe Säulen und die Waffe in der Hand. Aufnahme im Spiel (`--photo gorm-phase2`, 1,4 s nach Beginn des Brüllens): `ingame-gorm-phase2.png`. Variante A bleibt als Vergleich im Ordner.

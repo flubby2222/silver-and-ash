@@ -19,6 +19,8 @@
   <ItemGroup>
     <!-- The music mixer without a sound device (issue #1205): pure arithmetic on sample buffers, no Raylib - compiled into the tests. -->
     <Compile Include="..\..\src\SilverAndAsh.Game\Audio\Mixer\*.cs" Link="Audio\Mixer\%(Filename)%(Extension)" />
+    <!-- The roar of Gorm (issue #1240): its time course, the shake and the rings are pure arithmetic - compiled into the tests. -->
+    <Compile Include="..\..\src\SilverAndAsh.Game\Rendering\Roar\*.cs" Link="Rendering\Roar\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

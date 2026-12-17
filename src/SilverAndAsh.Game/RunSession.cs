@@ -8,6 +8,7 @@ using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.Showroom;
 using SilverAndAsh.Game.Rendering;
+using SilverAndAsh.Game.Rendering.Roar;
 using static SilverAndAsh.Game.HostSupport;
 
 namespace SilverAndAsh.Game;
@@ -20,6 +21,7 @@ namespace SilverAndAsh.Game;
 internal sealed class RunSession
 {
     private readonly FileLog? _log;
+    private float _roarShakeStrength = 1f;
     private readonly HudView? _hud;
     private readonly string _runLogPath;
 
@@ -68,6 +70,7 @@ internal sealed class RunSession
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
+        Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         EquipmentCard = new EquipmentCard();
     }
@@ -121,6 +124,23 @@ internal sealed class RunSession
 
     public DamageFeedback DamageFeedback { get; private set; }
 
+    /// <summary>The roar of Gorm: rings, falling dust and the shake of the camera (issue #1240).</summary>
+    public RoarEffect Roar { get; private set; }
+
+    /// <summary>
+    /// How strongly Gorm's roar shakes the camera, 0 to 1 (1 = full, 0 = the camera stands still): the hook for the setting of
+    /// issue #1030. It outlasts a restart; the new <see cref="Roar"/> of a new world gets it again.
+    /// </summary>
+    public float RoarShakeStrength
+    {
+        get => _roarShakeStrength;
+        set
+        {
+            _roarShakeStrength = value;
+            Roar.ShakeStrength = value;
+        }
+    }
+
     public ScreenEffects ScreenEffects { get; private set; }
 
     public EquipmentCard EquipmentCard { get; private set; }
@@ -165,6 +185,37 @@ internal sealed class RunSession
         return _signs;
     }
 
+    /// <summary>Starts the roar an event of Core asks for (issue #1240); events that ask for none change nothing.</summary>
+    public void StartRoar(GameEvent gameEvent)
+    {
+        if (RoarTriggers.ProfileFor(gameEvent) is { } profile && GameWorld.Gorm is { } gorm)
+        {
+            BeginRoar(profile, gorm);
+        }
+    }
+
+    /// <summary>Starts the roar of phase 2 by hand for a Gorm that has only just begun to roar (photo mode, which loses the event).</summary>
+    public void StartRoarFromState()
+    {
+        if (GameWorld.Gorm is { } gorm && RoarTriggers.JustBeganRoaring(gorm))
+        {
+            BeginRoar(RoarProfile.Phase2, gorm);
+        }
+    }
+
+    /// <summary>Moves the roar on by one frame; the rings near Gorm end with his roar.</summary>
+    public void UpdateRoar(float frameSeconds)
+    {
+        var gorm = GameWorld.Gorm;
+        Roar.Update(frameSeconds, gorm?.Position, gorm is { IsDead: false, State: GormState.Roaring });
+    }
+
+    private void BeginRoar(RoarProfile profile, Gorm gorm)
+    {
+        var ceiling = GameWorld.Level.CellAt(gorm.Position).CeilingHeight;
+        Roar.Start(profile, new RoarSpawn(gorm.Position, gorm.Facing, Player.Position, ceiling, HashCode.Combine(GameWorld.Ticks, gorm.Id)));
+    }
+
     // A new world (restart or reloaded values) gets fresh views, so no flash, corpse or impact mark of the
     // old run is left over.
     public void StartFresh(GameWorld world)
@@ -192,6 +243,8 @@ internal sealed class RunSession
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
         DamageFeedback = new DamageFeedback();
+        Roar = new RoarEffect();
+        Roar.ShakeStrength = _roarShakeStrength;
         ScreenEffects = new ScreenEffects(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();

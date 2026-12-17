@@ -6,6 +6,7 @@ using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.Showroom;
 using SilverAndAsh.Core.World;
 using SilverAndAsh.Game.Rendering;
+using SilverAndAsh.Game.Rendering.Roar;
 
 namespace SilverAndAsh.Game;
 
@@ -35,6 +36,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly WallNicheView wallNicheView;
     private readonly ColumnView columnView;
     private readonly ShockwaveView shockwaveView;
+    private readonly RoarPass roarPass;
     private readonly LootModels lootModels;
     private readonly LevelRenderer levelRenderer;
     private Level renderedLevel;
@@ -66,6 +68,7 @@ internal sealed class WorldPainter : IDisposable
         this.wallNicheView = assets.WallNiches;
         this.columnView = assets.Columns;
         this.shockwaveView = assets.Shockwave;
+        this.roarPass = assets.Roar;
         this.lootModels = assets.Loot;
         levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
         renderedLevel = session.GameWorld.LevelAsBuilt;
@@ -86,6 +89,10 @@ internal sealed class WorldPainter : IDisposable
         var forward = session.Player.View.ForwardTiltedDown(session.Player.InterpolatedViewTilt(alpha));
         var jolt = session.DamageFeedback.Jolt();
         forward += session.Player.View.FlatRight * jolt.X + Vector3.UnitY * jolt.Y;
+
+        // Gorm's roar shakes the camera too (issue #1240); at shake strength 0 it stands still.
+        var roarShake = session.Roar.Shake();
+        forward += session.Player.View.FlatRight * roarShake.X + Vector3.UnitY * roarShake.Y;
         var camera = new Camera3D
         {
             Position = eye,
@@ -175,6 +182,7 @@ internal sealed class WorldPainter : IDisposable
         session.ImpactMarks.Draw();
         session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);
         columnView.DrawDust(levelShader);
+        RoarPass.DrawDebris(session.Roar);
         session.ProjectileView.DrawTrails(levelShader, alpha);
         session.ThrownKnifeView.DrawTrails(levelShader, alpha);
 
@@ -209,5 +217,8 @@ internal sealed class WorldPainter : IDisposable
         }
 
         picture.EndDrawing();
+
+        // The rings of Gorm's roar push the finished picture about (issue #1240); after EndDrawing, so a photo has them.
+        roarPass.DrawRings(session.Roar, picture, new RoarProjection(eye, forward, LookSettings.FieldOfViewDegrees, picture.Width, picture.Height));
     }
 }
