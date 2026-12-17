@@ -132,6 +132,7 @@ public static class BalanceFile
         ["layout.corridorChance"] = 1,
         ["gorm.swingArc"] = 360,
         ["music.tensionHealth"] = 1,   // a share of Gorm's health (issue #1207)
+        ["music.bossVolume"] = 2,      // 6 dB above the file; its peak of -7.4 dBFS then stays below 0 (issue #1229)
         ["gorm.equipmentVampiricChance"] = 1,
         ["hearing.maxPan"] = 1,
         ["well.luckChance"] = 1,

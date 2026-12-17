@@ -122,6 +122,17 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 17.12.2026 (#1229, Riser früher, Bossmusik lauter, vorläufig)
+
+**Anlass:** Issue #1229, Urteil des Menschen nach dem Boss-Test vom 17.12.2026: Während Gorm wartet, richtet man viel Schaden an; Phase 2 darf früher kommen, und die Bossmusik darf lauter sein. **Vorläufig, Urteil des Menschen offen** (beide Zahlen hat die Leitung gewählt; Klang und Lautstärke beurteilt der Mensch im nächsten Spieltest).
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `music.tensionHealth` | 0,6 | 0,75 (**vorläufig**) | Der Riser beginnt bei 75 % von Gorms Gesundheit; er läuft weiter 16 s einmal, Gorms Phase 2 beginnt weiter auf dem Drop. Die Wartezeit fällt damit früher im Kampf, nicht kürzer |
+| `music.bossVolume` | 1,0 (fest im Code, `BossFightMusicVolume`) | 1,41 (**vorläufig**) | Faktor auf die Bossmusik im Mischer, etwa +3 dB. Die Datei `musik-boss-r43.ogg` bleibt unverändert (Spitze −7,4 dBFS, Mittel −24,1 dB); der Strom trägt 32-Bit-Gleitkomma, ein Faktor über 1 übersteuert erst am Gerät, und dort lässt der Faktor 1,41 eine Spitze von −4,4 dBFS vor dem Master (0,7). Der Lader lässt höchstens 2 zu (+6 dB, Spitze −1,4 dBFS). Die anderen Stücke bleiben unverändert |
+
+Bots: Die Werte ändern nur den Zeitpunkt des Risers und einen Lautstärke-Faktor der Darstellung, keine Kampfwerte.
+
 ### Zwischenschritt – 17.12.2026 (#1226, Phasenwechsel auf dem Drop, vorläufig)
 
 **Anlass:** Issue #1226. Die Bossmusik ist jetzt boss-r43 in Abschnitten. Fällt Gorms Gesundheit auf `music.tensionHealth` (unverändert 0,6), legt Core den Riser auf die erste Taktgrenze ab T + V; Gorms Phase 2 beginnt im Tick, in dem der Drop einsetzt (16 s später), unabhängig von seiner Gesundheit. Fällt Gorm vorher, kommt keine Phase 2, sondern der Ausklang.

@@ -200,7 +200,7 @@ public class RunMusicTests
         Assert.All(tracks, track =>
         {
             Assert.NotNull(SoundBoard.MusicFile(track));
-            Assert.InRange(SoundBoard.MusicVolume(track), 0.01f, 1f);
+            Assert.InRange(SoundBoard.MusicVolume(track), 0.01f, 2f);
             Assert.Contains(track, SoundBoard.MusicTracks);
         });
     }

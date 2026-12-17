@@ -58,6 +58,27 @@ public class MusicTests
     }
 
     [Fact]
+    public void The_boss_music_takes_its_volume_from_the_balance_and_no_other_piece_does()
+    {
+        // Issue #1229: louder in the boss room, by the factor of the balance; the file peaks at -7.4 dBFS, so the factor
+        // may go above 1 (up to 2, which the balance file enforces). The other pieces keep their volumes.
+        var louder = Balance.Default.Music with { BossVolume = 1.7f };
+        Assert.Equal(1.7f, SoundBoard.MusicVolume(MusicTrack.BossFight, louder));
+        Assert.Equal(Balance.Default.Music.BossVolume, SoundBoard.MusicVolume(MusicTrack.BossFight));
+        Assert.True(SoundBoard.MusicVolume(MusicTrack.BossFight) > 1f);
+        foreach (var track in new[] { MusicTrack.Title, MusicTrack.Catacombs, MusicTrack.Merchant })
+        {
+            Assert.Equal(SoundBoard.MusicVolume(track), SoundBoard.MusicVolume(track, louder));
+        }
+
+        var boss = new MusicWish(MusicTrack.BossFight, false);
+        var mixer = new MusicMixer { Music = louder };
+        mixer.Step(boss, Frame);
+        var mixes = Steps(mixer, boss, SoundBoard.MusicFadeInSeconds + 1f);
+        Assert.Equal(1.7f, mixes[^1].Volume, 4);
+    }
+
+    [Fact]
     public void The_first_track_starts_once_from_silence_and_fades_in()
     {
         var mixer = new MusicMixer();

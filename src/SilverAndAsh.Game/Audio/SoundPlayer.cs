@@ -315,6 +315,9 @@ internal sealed class SoundPlayer : IDisposable
         return aliases[voice - 1];
     }
 
+    /// <summary>Takes the music values of the balancing (the volume of the boss music, issue #1229); from the next frame on.</summary>
+    public void UseBalance(MusicBalance music) => _mixer.Music = music;
+
     /// <summary>
     /// Once per drawn frame: lets <see cref="MusicMixer"/> step the fades towards <paramref name="wish"/> (from
     /// <see cref="SoundBoard.MusicFor"/>) and plays what it says on the one music stream (issue #1205). The mixer follows

@@ -51,7 +51,7 @@ public readonly record struct MusicSituation(bool OnTitle, bool Paused, bool Run
 public readonly record struct MusicWish(MusicTrack Track, bool Paused);
 
 /// <summary>
-/// What the sound player does with the music in this frame: <see cref="Track"/> at <see cref="Volume"/> (0 to 1, before
+/// What the sound player does with the music in this frame: <see cref="Track"/> at <see cref="Volume"/> (1 = the level of the file, the boss music may go above, before
 /// <see cref="SoundBoard.MasterVolume"/>), held where it is while <see cref="Paused"/>. <see cref="Start"/> is true in the
 /// one frame the track begins (from its start); every other track is stopped.
 /// </summary>
@@ -66,6 +66,9 @@ public readonly record struct MusicMix(MusicTrack Track, float Volume, bool Paus
 public sealed class MusicMixer
 {
     private MusicTrack _track = MusicTrack.None;
+
+    /// <summary>The balancing the volumes come from (the boss music, issue #1229); the standard until the game hands over its own.</summary>
+    public MusicBalance Music { get; set; } = Balance.Default.Music;
 
     // The fade of the current track, 0 (silent) to 1 (its full volume).
     private float _fade;
@@ -96,7 +99,7 @@ public sealed class MusicMixer
         }
 
         var paused = wish.Paused && wish.Track == _track;
-        return new MusicMix(_track, _fade * SoundBoard.MusicVolume(_track), paused, start);
+        return new MusicMix(_track, _fade * SoundBoard.MusicVolume(_track, Music), paused, start);
     }
 }
 

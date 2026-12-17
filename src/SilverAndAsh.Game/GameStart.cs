@@ -198,6 +198,7 @@ internal sealed class GameStart : IDisposable
     public void OpenSound()
     {
         sounds = SoundPlayer.Open(Path.Combine(AppContext.BaseDirectory, "assets", "audio"), log);
+        sounds.UseBalance(Balance.Music);
 
         // Which sound pack plays (issue #290): K switches between sound pack 1 and the old sounds. Presentation only,
         // never part of the world.
@@ -222,7 +223,9 @@ internal sealed class GameStart : IDisposable
     {
         // The same seed: the same layout again (unless the layout values changed), now with the new values.
         Session.LeaveRun();
-        Session.StartFresh(newWorld(Session.GameWorld.Seed, LoadBalance(balancePath, log)));
+        var balance = LoadBalance(balancePath, log);
+        sounds?.UseBalance(balance.Music);
+        Session.StartFresh(newWorld(Session.GameWorld.Seed, balance));
         log?.Info("Balancing reloaded.");
     }
 #endif
