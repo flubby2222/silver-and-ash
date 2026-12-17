@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Game.Rendering.Roar;
 
@@ -30,20 +31,23 @@ public class RoarEffectTests
     }
 
     [Fact]
-    public void The_first_ring_leaves_the_mouth_after_a_third_of_a_second_and_the_last_is_gone_after_2_4_seconds()
+    public void The_first_ring_leaves_the_mouth_when_the_jaw_is_open_and_the_last_is_gone_after_the_end_of_the_roar_plus_its_life()
     {
+        // Before the order of 2026-12-17 fixed seconds (0.3 s / 2.4 s); now the shares of the roar's progress (27 % to 86.5 %).
         var roar = Started();
-        Run(roar, 0.25f);
+        var profile = RoarProfile.Phase2;
+        var first = profile.RingStarts.Min();
+        Run(roar, first - 0.05f);
         Assert.Empty(roar.Rings);
 
         Run(roar, 0.1f);
         Assert.Single(roar.Rings);
 
-        Run(roar, 1.0f);
+        Run(roar, 0.6f);
         Assert.True(roar.Rings.Count > 1);
         Assert.True(roar.Rings.Count <= RoarEffect.MostRings);
 
-        Run(roar, 1.2f);
+        Run(roar, profile.RingStarts.Max() + profile.RingSeconds - (first + 0.65f) + 0.05f);
         Assert.Empty(roar.Rings);
     }
 
@@ -99,35 +103,68 @@ public class RoarEffectTests
     }
 
     [Fact]
-    public void The_blocks_of_a_ring_stand_across_its_way_on_a_circle_round_it()
+    public void A_ring_is_one_closed_band_across_its_way_without_a_gap_between_its_faces()
     {
+        // Verdict 2026-12-17: "mach den mal als ein objekt. Sieht aus, als wär er aus vielen kacheln." - no single pieces, no gaps.
         var ring = new RoarRing(new Vector3(10f, 3f, 4f), Vector3.UnitX, 3f, 5f, 0.9f, 0f);
-        var blocks = RoarShell.Blocks(ring, 28, 0.4f).ToList();
+        var quads = RoarShell.Band(ring, 28, 0.4f);
 
-        Assert.Equal(28 + 14, blocks.Count);
-        var front = blocks.Where(block => block.Step == RoarColours.Front[0]).ToList();
-        Assert.Equal(28, front.Count);
-        Assert.All(front, block =>
+        Assert.Equal(28 * 4, quads.Count);
+        var half = 0.9f * 0.1f;
+        foreach (var quad in quads)
         {
-            // In the plane x = 10 (across the way), at the radius less half the band, round the way's centre line.
-            Assert.Equal(10f, block.Position.X, 3);
-            var round = new Vector2(block.Position.Y - 3f, block.Position.Z - 4f).Length();
-            Assert.Equal(3f - 0.2f, round, 3);
-            Assert.Equal(0f, Vector3.Dot(block.Tangent, block.Radial), 4);
-            Assert.Equal(0f, Vector3.Dot(block.Tangent, block.Axis), 4);
-        });
+            foreach (var corner in new[] { quad.A, quad.B, quad.C, quad.D })
+            {
+                // Across the way (plane x = 10, as deep as the band), at the outer radius or the inner one, round the centre line.
+                Assert.InRange(corner.X, 10f - half - 1e-3f, 10f + half + 1e-3f);
+                var round = new Vector2(corner.Y - 3f, corner.Z - 4f).Length();
+                Assert.InRange(round, 3f - 0.4f - 1e-3f, 3f + 1e-3f);
+            }
+        }
 
-        // The trail lies behind the front, away from where it runs to; the front blocks leave gaps between them.
-        Assert.All(blocks.Where(block => block.Step == RoarColours.Trail && block.Position.X < 10f), block => Assert.True(block.Position.X < 10f));
-        Assert.Equal(14, blocks.Count(block => block.Position.X < 10f - 1e-3f));
-        Assert.All(front, block => Assert.True(block.Size.X < 2f * MathF.PI * 3f / 28f));
+        // The front faces (four per corner, the first of each) meet exactly at their edges, and the last meets the first: closed.
+        var fronts = quads.Where((_, index) => index % 4 == 0).ToList();
+        for (var i = 0; i < fronts.Count; i++)
+        {
+            var next = fronts[(i + 1) % fronts.Count];
+            Assert.True(Vector3.Distance(fronts[i].B, next.A) < 1e-4f);
+            Assert.True(Vector3.Distance(fronts[i].C, next.D) < 1e-4f);
+        }
+    }
+
+    [Fact]
+    public void Eight_rings_leave_the_mouth_only_while_the_jaw_is_open_and_the_roar_not_yet_over()
+    {
+        // The order of 2026-12-17: the rhythm follows the progress of the roar (gorm.roarTime), not fixed ticks.
+        var roarSeconds = Balance.Default.Gorm.RoarTime;
+        var starts = RoarProfile.Phase2.ForRoarSeconds(roarSeconds).RingStarts;
+
+        Assert.Equal(8, starts.Count);
+        Assert.True(starts.Zip(starts.Skip(1)).All(pair => pair.Second > pair.First));
+        Assert.Equal(0.27f * roarSeconds, starts.Min(), 3);
+        Assert.Equal(0.865f * roarSeconds, starts.Max(), 3);
+        Assert.True(starts.Count <= RoarEffect.MostRings);
+    }
+
+    [Fact]
+    public void A_longer_roar_stretches_the_rings_with_it_and_keeps_their_share_of_the_progress()
+    {
+        var short1 = RoarProfile.Phase2.ForRoarSeconds(1.5f).RingStarts;
+        var longer = RoarProfile.Phase2.ForRoarSeconds(2.0f).RingStarts;
+
+        for (var i = 0; i < short1.Count; i++)
+        {
+            Assert.Equal(short1[i] / 1.5f, longer[i] / 2.0f, 4);
+        }
+
+        Assert.Equal(0.865f * 2.0f, longer.Max(), 3);
     }
 
     [Fact]
     public void The_ring_ramp_goes_from_light_to_dark_with_age_so_the_wave_dies_down()
     {
         var steps = new[] { 0f, 0.25f, 0.5f, 0.75f, 0.99f }
-            .Select(life => RoarShell.Blocks(new RoarRing(Vector3.Zero, Vector3.UnitX, 2f, 3f, 0.9f, life), 4, 0.4f).First().Step)
+            .Select(life => RoarShell.StepOf(new RoarRing(Vector3.Zero, Vector3.UnitX, 2f, 3f, 0.9f, life)))
             .ToList();
 
         Assert.Equal(RoarColours.Front, steps);
@@ -360,6 +397,5 @@ public class RoarEffectTests
             .ToList();
         Assert.All(RoarColours.Wave, colour => Assert.Contains(colour, workStone));
         Assert.All(RoarColours.Front, step => Assert.InRange(step, 0, RoarColours.Wave.Count - 1));
-        Assert.InRange(RoarColours.Trail, 0, RoarColours.Wave.Count - 1);
     }
 }

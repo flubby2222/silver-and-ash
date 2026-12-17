@@ -213,7 +213,7 @@ internal sealed class RunSession
     private void BeginRoar(RoarProfile profile, Gorm gorm)
     {
         var ceiling = GameWorld.Level.CellAt(gorm.Position).CeilingHeight;
-        Roar.Start(profile, new RoarSpawn(gorm.Position, gorm.Facing, Player.Position, ceiling, RoarTriggers.SeedFor(GameWorld.Ticks, gorm.Id)));
+        Roar.Start(profile.ForRoarSeconds(GameWorld.Balance.Gorm.RoarTime), new RoarSpawn(gorm.Position, gorm.Facing, Player.Position, ceiling, RoarTriggers.SeedFor(GameWorld.Ticks, gorm.Id)));
     }
 
     // A new world (restart or reloaded values) gets fresh views, so no flash, corpse or impact mark of the

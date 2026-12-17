@@ -34,9 +34,6 @@ internal static class RoarColours
     /// <summary>The step of the front band of a ring (index into <see cref="Wave"/>), new to old: it darkens as the wave dies.</summary>
     public static IReadOnlyList<int> Front { get; } = [0, 1, 2, 3, 3];
 
-    /// <summary>The step of the thin trail behind the front, on every second block.</summary>
-    public const int Trail = 3;
-
     /// <summary>The colour of a step of the wave.</summary>
     public static (byte R, byte G, byte B) OfWave(int step) => Wave[step];
 

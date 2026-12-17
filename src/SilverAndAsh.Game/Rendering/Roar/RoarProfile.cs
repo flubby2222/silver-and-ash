@@ -9,11 +9,54 @@ namespace SilverAndAsh.Game.Rendering.Roar;
 /// </summary>
 internal sealed record RoarProfile
 {
-    /// <summary>The roar into phase 2: five rings every quarter second, broad, with dust, chips, a dust wave and a strong shake.</summary>
+    /// <summary>The roar into phase 2: eight closed rings every seventh of a second, thin, with dust, chips, a dust wave and a strong shake.</summary>
     public static RoarProfile Phase2 { get; } = new();
 
-    /// <summary>When each ring leaves the mouth (seconds after the roar began).</summary>
-    public IReadOnlyList<float> RingStarts { get; init; } = [0.30f, 0.55f, 0.80f, 1.05f, 1.30f];
+    /// <summary>The roar time the default values are cut for (seconds, <c>gorm.roarTime</c> of the balance at the time of the first build).</summary>
+    public const float DefaultRoarSeconds = 1.5f;
+
+    /// <summary>How many rings leave the mouth in one roar.</summary>
+    public const int RingCount = 8;
+
+    /// <summary>The jaw is wide open from this share of the roar's progress (about 27 %, from the roar animation of issue #1241): the first ring leaves then, not before.</summary>
+    public float RingsFromShare { get; init; } = 0.27f;
+
+    /// <summary>The roar itself ends at this share of the progress (about 86.5 %); the last ring leaves then, none during the way back to rest.</summary>
+    public float RingsToShare { get; init; } = 0.865f;
+
+    /// <summary>When each ring leaves the mouth (seconds after the roar began): eight rings evenly between the two shares of <see cref="DefaultRoarSeconds"/>; <see cref="ForRoarSeconds"/> sets them for the real roar time.</summary>
+    public IReadOnlyList<float> RingStarts { get; init; } = StartsFor(DefaultRoarSeconds, 0.27f, 0.865f);
+
+    /// <summary>
+    /// The same roar cut for a roar of <paramref name="roarSeconds"/> (<c>gorm.roarTime</c>): the rings, the shake, the dust and the waves at the feet
+    /// keep their place in the progress of the roar, so the effect goes along when the roar gets longer or shorter. Presentation only.
+    /// </summary>
+    public RoarProfile ForRoarSeconds(float roarSeconds)
+    {
+        var seconds = MathF.Max(0.1f, roarSeconds);
+        var scale = seconds / DefaultRoarSeconds;
+        var starts = StartsFor(seconds, RingsFromShare, RingsToShare);
+        return this with
+        {
+            RingStarts = starts,
+            ShakeStart = starts[0],
+            RiseSeconds = RiseSeconds * scale,
+            DebrisFrom = DebrisFrom * scale,
+            DebrisTo = DebrisTo * scale,
+            FloorWaves = [.. FloorWaves.Select(start => start * scale)],
+        };
+    }
+
+    private static float[] StartsFor(float roarSeconds, float fromShare, float toShare)
+    {
+        var starts = new float[RingCount];
+        for (var i = 0; i < RingCount; i++)
+        {
+            starts[i] = roarSeconds * (fromShare + ((toShare - fromShare) * i / (RingCount - 1)));
+        }
+
+        return starts;
+    }
 
     /// <summary>How long a ring lives; it thins and darkens step by step until it is gone.</summary>
     public float RingSeconds { get; init; } = 1.1f;
@@ -31,13 +74,13 @@ internal sealed record RoarProfile
     public float RingThickness { get; init; } = 0.9f;
 
     /// <summary>Width of the band of a ring (how far it reaches inwards from its radius), in metres: after the verdict "more subtle" thinner than the 4 pixels of variant B.</summary>
-    public float RingWidth { get; init; } = 0.08f;
+    public float RingWidth { get; init; } = 0.15f;
 
     /// <summary>Distance from the eye in metres from which a ring has its full width; closer, the band gets narrower.</summary>
     public float RingNearMetres { get; init; } = 8f;
 
     /// <summary>The smallest share of its width a ring keeps right in front of the eye.</summary>
-    public float RingNearShare { get; init; } = 0.4f;
+    public float RingNearShare { get; init; } = 0.5f;
 
     /// <summary>How much of its width a ring loses over its life (0.5: half as wide at the end).</summary>
     public float RingThinning { get; init; } = 0.5f;
