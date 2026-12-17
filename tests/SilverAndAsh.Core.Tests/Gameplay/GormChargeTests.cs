@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -40,15 +41,19 @@ public class GormChargeTests
     /// <summary>Gorm and one player facing each other along Z, ticked together.</summary>
     private sealed class Duel
     {
-        public Duel(float distance, Balance? balance = null, Level? level = null)
+        public Duel(float distance, Balance? balance = null, Level? level = null, ColumnWear? wear = null)
         {
             Level = level ?? LongHall();
             Balance = balance ?? Tough;
+            Wear = wear;
             Player = new Player(Level, new Random(0), balance: Balance);
             Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), new Random(1), -Vector3.UnitZ, Balance);
         }
 
         public Level Level { get; }
+
+        /// <summary>The wear of the columns he acts with (issue #1232); null: they never break, as before #590.</summary>
+        public ColumnWear? Wear { get; }
 
         public Balance Balance { get; }
 
@@ -65,7 +70,7 @@ public class GormChargeTests
             Player.Tick(input);
             Events.AddRange(Player.Events);
             var events = new List<GameEvent>();
-            Gorm.Act(Level, [Player], [Player.Body], events);
+            Gorm.Act(Level, [Player], [Player.Body], events, columns: Wear);
             Events.AddRange(events);
             Ticks++;
         }
@@ -387,8 +392,10 @@ public class GormChargeTests
     }
 
     [Fact]
-    public void A_column_ends_his_run_like_a_wall()
+    public void Without_column_wear_a_column_ends_his_run_like_a_wall()
     {
+        // Issue #1232: in a world a column breaks under his charge (the tests below). Acting without column wear (its
+        // columns never break, issue #590) he still crashes into it as before.
         // A column half way, a little off the line, so he still sees the player past it - but his body does not fit.
         var level = LongHall();
         var probe = new Player(level, new Random(0));
@@ -403,6 +410,255 @@ public class GormChargeTests
         var crash = Assert.Single(duel.Events.OfType<GormChargeCrashed>());
         Assert.Equal(column, crash.Column);
         Assert.Contains(column, duel.Level.Columns);
+    }
+
+    // ---- Issue #1232: columns break under his charge ----------------------------------------------------------------
+
+    /// <summary>
+    /// The long hall with a column half way, a little off the line: he still sees the player past it, but his body does
+    /// not fit by it.
+    /// </summary>
+    private static (Level Level, Column Column) HallWithAColumnOnHisWay()
+    {
+        var level = LongHall();
+        var probe = new Player(level, new Random(0));
+        var column = new Column(probe.Position.X + 0.7f, probe.Position.Z + (Far / 2f));
+        return (level.WithColumns([column]), column);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void A_column_on_his_way_breaks_at_the_first_touch_and_he_keeps_his_direction_and_pace(int hitsToBreak)
+    {
+        var (level, column) = HallWithAColumnOnHisWay();
+        var balance = Tough with { Columns = Tough.Columns with { HitsToBreak = hitsToBreak } };
+        var through = new Duel(Far, balance, level, new ColumnWear(hitsToBreak));
+        var open = new Duel(Far, balance);
+        through.IntoPhase2();
+        open.IntoPhase2();
+        through.UntilChargeStarts();
+        open.UntilChargeStarts();
+        Assert.Equal(open.Ticks, through.Ticks);
+        var reach = BodySizes.Gorm.Radius + Column.Radius;
+
+        // Tick by tick he runs as he would in the same hall without the column.
+        var brokeAt = -1;
+        var touchedAt = -1;
+        while (open.Gorm.State == GormState.Charging && open.Ticks < 60 * Second)
+        {
+            open.Tick(PlayerInput.None);
+            through.Tick(PlayerInput.None);
+            var centre = new Vector3(column.X, open.Gorm.Position.Y, column.Z);
+            if (touchedAt < 0 && FlatDistance(open.Gorm.Position, centre) <= reach)
+            {
+                touchedAt = open.Ticks;
+            }
+
+            if (brokeAt < 0 && through.Wear!.IsBroken(column))
+            {
+                brokeAt = through.Ticks;
+            }
+
+            Assert.Equal(open.Gorm.Position, through.Gorm.Position);
+            Assert.Equal(open.Gorm.Facing, through.Gorm.Facing);
+            Assert.Equal(open.Gorm.State, through.Gorm.State);
+        }
+
+        // It broke in the tick his body first reached it - with the same events as under its last blow.
+        Assert.True(touchedAt > 0, "His run never reached the column - the test would prove nothing.");
+        Assert.Equal(touchedAt, brokeAt);
+        Assert.Equal<GameEvent>(
+            [new ColumnHit(column, hitsToBreak, hitsToBreak), new ColumnBroke(column)],
+            through.Events.Where(e => e is ColumnHit or ColumnBroke));
+        // Heard where the column stands.
+        Assert.All(
+            through.Events.Where(e => e is ColumnHit or ColumnBroke),
+            e => Assert.Equal(new Vector2(column.X, column.Z), new Vector2(e.Place!.Value.X, e.Place.Value.Z)));
+        Assert.DoesNotContain(through.Events, e => e is GormChargeCrashed);
+        Assert.True(open.WasHit);
+        Assert.True(through.WasHit);
+    }
+
+    [Fact]
+    public void A_player_behind_a_column_on_his_way_is_hit_if_he_stays_on_it()
+    {
+        var (level, column) = HallWithAColumnOnHisWay();
+        var duel = new Duel(Far, level: level, wear: new ColumnWear(Balance.Default.Columns.HitsToBreak));
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        var health = duel.Player.Health;
+
+        duel.UntilChargeEnds();
+
+        Assert.True(duel.Wear!.IsBroken(column));
+        var hit = Assert.Single(duel.Events.OfType<GormChargeHit>());
+        Assert.Equal(duel.Player.Id, hit.PlayerId);
+        Assert.Equal(health - Values.ChargeDamage, duel.Player.Health);
+        Assert.DoesNotContain(duel.Events, e => e is GormChargeCrashed);
+    }
+
+    [Fact]
+    public void A_wall_still_ends_his_run_where_columns_break()
+    {
+        // As A_wall_ends_his_run_with_a_crash, with column wear: walls do not break.
+        var duel = new Duel(Far, level: Hall(25, 3), wear: new ColumnWear(Balance.Default.Columns.HitsToBreak));
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+
+        duel.UntilChargeEnds(Across);
+
+        Assert.False(duel.WasHit);
+        var crash = Assert.Single(duel.Events.OfType<GormChargeCrashed>());
+        Assert.Null(crash.Column);
+        Assert.InRange(duel.Gorm.Position.Z, 0f, BodySizes.Gorm.Radius + 0.1f);
+    }
+
+    [Fact]
+    public void In_the_world_a_column_he_charges_through_leaves_the_level_for_the_way_and_the_cover()
+    {
+        // The Gorm hall: the player comes in at the south end, Gorm stands at the north end. A column between them, a
+        // little off the line - he sees the player past it, but his body does not fit by it.
+        var column = new Column(7.7f, 13f);
+        var world = GormHallWorld(LevelParser.Parse(GormHallMap).WithColumns([column]), balance: Tough);
+        EnterGormHall(world);
+        var across = (From: new Vector3(column.X, 1f, column.Z - 3f), To: new Vector3(column.X, 1f, column.Z + 3f));
+        Assert.False(LineOfSight.IsClear(world.Level, across.From, across.To));
+        var gorm = world.Gorm!;
+        gorm.BeginPhase2([]);
+
+        var events = new List<GameEvent>();
+        for (var tick = 0; tick < 10 * Second && !events.Any(e => e is GormChargeHit); tick++)
+        {
+            world.Tick(PlayerInput.None);
+            events.AddRange(world.Events);
+        }
+
+        Assert.Contains(events, e => e is GormChargeStarted);
+        var hitsToBreak = Balance.Default.Columns.HitsToBreak;
+        Assert.Equal<GameEvent>(
+            [new ColumnHit(column, hitsToBreak, hitsToBreak), new ColumnBroke(column)],
+            events.Where(e => e is ColumnHit or ColumnBroke));
+        Assert.DoesNotContain(events, e => e is GormChargeCrashed);
+        Assert.Single(events.OfType<GormChargeHit>());
+        Assert.Empty(world.Level.Columns);
+        Assert.Empty(world.EnemyLevel.Columns);
+        Assert.Empty(world.LevelAsBuilt.Columns);
+        Assert.True(LineOfSight.IsClear(world.Level, across.From, across.To));
+    }
+
+    /// <summary>
+    /// Runs <paramref name="through"/> and <paramref name="open"/> (the same hall without columns) side by side through
+    /// a whole charge and checks every tick that the columns do not change his way; returns the tick each column
+    /// broke at in <paramref name="through"/> (-1: never).
+    /// </summary>
+    private static int[] RunBesideAnOpenHall(Duel through, Duel open, IReadOnlyList<Column> columns)
+    {
+        through.IntoPhase2();
+        open.IntoPhase2();
+        through.UntilChargeStarts();
+        open.UntilChargeStarts();
+        Assert.Equal(open.Ticks, through.Ticks);
+        var brokeAt = columns.Select(_ => -1).ToArray();
+        while (open.Gorm.State == GormState.Charging && open.Ticks < 60 * Second)
+        {
+            open.Tick(PlayerInput.None);
+            through.Tick(PlayerInput.None);
+            for (var i = 0; i < columns.Count; i++)
+            {
+                if (brokeAt[i] < 0 && through.Wear!.IsBroken(columns[i]))
+                {
+                    brokeAt[i] = through.Ticks;
+                }
+            }
+
+            Assert.Equal(open.Gorm.Position, through.Gorm.Position);
+            Assert.Equal(open.Gorm.Facing, through.Gorm.Facing);
+            Assert.Equal(open.Gorm.State, through.Gorm.State);
+        }
+
+        return brokeAt;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Two_columns_on_his_way_break_one_after_the_other_and_he_runs_on_as_in_an_open_hall(bool firstBrokenBefore)
+    {
+        // Two columns a third and two thirds of the way, a little off the line on either side.
+        var level = LongHall();
+        var probe = new Player(level, new Random(0));
+        var first = new Column(probe.Position.X + 0.7f, probe.Position.Z + (Far * 2f / 3f));
+        var second = new Column(probe.Position.X - 0.7f, probe.Position.Z + (Far / 3f));
+        var hitsToBreak = Balance.Default.Columns.HitsToBreak;
+        var wear = new ColumnWear(hitsToBreak);
+        if (firstBrokenBefore)
+        {
+            // Broken earlier (by his hammer, say), but still in this duel's level: it must not stand in his way.
+            wear.Shatter(first, 1.6f, []);
+        }
+
+        var through = new Duel(Far, level: level.WithColumns([first, second]), wear: wear);
+        var open = new Duel(Far);
+
+        var brokeAt = RunBesideAnOpenHall(through, open, [first, second]);
+
+        Assert.True(wear.IsBroken(first));
+        Assert.True(wear.IsBroken(second));
+        if (!firstBrokenBefore)
+        {
+            Assert.True(brokeAt[0] > 0 && brokeAt[0] < brokeAt[1], $"First broke at {brokeAt[0]}, second at {brokeAt[1]}.");
+        }
+
+        IEnumerable<GameEvent> expected = firstBrokenBefore
+            ? [new ColumnHit(second, hitsToBreak, hitsToBreak), new ColumnBroke(second)]
+            : [new ColumnHit(first, hitsToBreak, hitsToBreak), new ColumnBroke(first), new ColumnHit(second, hitsToBreak, hitsToBreak), new ColumnBroke(second)];
+        Assert.Equal(expected, through.Events.Where(e => e is ColumnHit or ColumnBroke));
+        Assert.DoesNotContain(through.Events, e => e is GormChargeCrashed);
+        Assert.True(through.WasHit);
+    }
+
+    [Theory]
+    [InlineData(0.25f)]
+    [InlineData(0.5f)]
+    [InlineData(0.75f)]
+    public void A_column_breaks_at_the_first_touch_wherever_in_his_step_that_touch_falls(float partOfAStep)
+    {
+        // As the column half way, moved towards him by part of one tick's step: the first touch then falls at another
+        // point within a step.
+        var (level, column) = HallWithAColumnOnHisWay();
+        var step = Values.ChargeSpeed * SimulationClock.SecondsPerTick;
+        var moved = new Column(column.X, column.Z + (step * partOfAStep));
+        var through = new Duel(Far, level: level.WithColumns([moved]), wear: new ColumnWear(Balance.Default.Columns.HitsToBreak));
+        var open = new Duel(Far);
+
+        var brokeAt = Assert.Single(RunBesideAnOpenHall(through, open, [moved]));
+
+        Assert.True(brokeAt > 0, "The column never broke.");
+        Assert.DoesNotContain(through.Events, e => e is GormChargeCrashed);
+        Assert.True(through.WasHit);
+    }
+
+    [Fact]
+    public void A_column_he_breaks_is_heard_at_his_middle_height()
+    {
+        var (level, column) = HallWithAColumnOnHisWay();
+        var duel = new Duel(Far, level: level, wear: new ColumnWear(Balance.Default.Columns.HitsToBreak));
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        var height = float.NaN;
+        while (duel.Gorm.State == GormState.Charging && !duel.Wear!.IsBroken(column))
+        {
+            // Where he stands as the tick begins: the column breaks before he moves.
+            height = duel.Gorm.Position.Y + (BodySizes.Gorm.Height / 2f);
+            duel.Tick(PlayerInput.None);
+        }
+
+        var heard = duel.Events.Where(e => e is ColumnHit or ColumnBroke).ToList();
+        Assert.Equal(2, heard.Count);
+        Assert.All(heard, e => Assert.Equal(new Vector3(column.X, height, column.Z), e.Place));
+        Assert.Equal(BodySizes.Gorm.Height / 2f, height, 0.01f);
     }
 
     [Fact]
