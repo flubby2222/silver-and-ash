@@ -76,6 +76,8 @@ Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spi
 | Spielzeit messen (`runs.log`, `tools/spielzeit.ps1`) | #963 | Werkzeug; liefert Zahlen aus dem Spieltest |
 | Steam-Grafiken unter `store/steam/` | #937 | Vom Menschen schon angenommen, nicht im Spiel |
 | Waffenhaltungs-Check und Richtlinien für die Ich-Sicht | #1067, #1077 | Werkzeug und Doku |
+| `--give` bricht in der Release-Version mit Meldung ab | #1177 | Startoption für Entwickler; im Spiel ändert sich nichts |
+| Datensicherung: Abbruch bei Ziel in der Quelle, strengere Bereinigung | #1184 | Werkzeug außerhalb des Spiels |
 
 ## Erledigt
 
