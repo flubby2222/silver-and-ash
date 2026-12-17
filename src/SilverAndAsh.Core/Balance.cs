@@ -1384,7 +1384,7 @@ public sealed record GormBalance
     public float PullTime { get; init; } = 0.4f;
 
     /// <summary>Seconds he roars at the start of phase 2 - he does not attack meanwhile.</summary>
-    public float RoarTime { get; init; } = 1.5f;
+    public float RoarTime { get; init; } = 2.0f;
 
     /// <summary>In phase 2 he is this many times as fast: walking, warnings and pauses (1.3 = 30 % faster).</summary>
     public float Phase2SpeedUp { get; init; } = 1.4f;

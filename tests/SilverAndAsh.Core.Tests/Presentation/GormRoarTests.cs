@@ -169,7 +169,12 @@ public class GormRoarTests
     private static GormMotion Motion(GormState state, GormAttack? attack, float progress) =>
         new(state, attack, progress, true, 0f, 0f, null);
 
-    private static IEnumerable<GormMotion> Through() => Enumerable.Range(0, 91).Select(tick => Roar(tick / 90f));
+    // Every tick of the roar time from the balance file (the roar time is a game rule, the motion follows it).
+    private static IEnumerable<GormMotion> Through()
+    {
+        var ticks = (int)MathF.Round(Balance.Default.Gorm.RoarTime * 60f);
+        return Enumerable.Range(0, ticks + 1).Select(tick => Roar(tick / (float)ticks));
+    }
 
     private static GormJoint[] Joints(GormMotion motion)
     {

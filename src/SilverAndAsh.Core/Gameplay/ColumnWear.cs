@@ -46,7 +46,28 @@ public sealed class ColumnWear
             return;
         }
 
-        var hits = HitsOn(column) + 1;
+        Count(column, HitsOn(column) + 1, height, events);
+    }
+
+    /// <summary>
+    /// Issue #1232: <paramref name="column"/> breaks at once, whatever it has taken - Gorm's charge runs into it. The
+    /// same events as its last blow: <see cref="ColumnHit"/> with all <see cref="HitsToBreak"/> blows, then
+    /// <see cref="ColumnBroke"/>. A broken column gives nothing.
+    /// </summary>
+    public void Shatter(Column column, float height, ICollection<GameEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        if (IsBroken(column))
+        {
+            return;
+        }
+
+        Count(column, HitsToBreak, height, events);
+    }
+
+    // The column has now taken `hits` blows; with the last it breaks.
+    private void Count(Column column, int hits, float height, ICollection<GameEvent> events)
+    {
         _hits[column] = hits;
         var place = new Vector3(column.X, height, column.Z);
         events.Add(new ColumnHit(column, hits, HitsToBreak) { Place = place });
