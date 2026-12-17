@@ -83,6 +83,15 @@ public class ColumnWearTests
         Assert.Equal([Column], wear.Broken);
     }
 
+    [Fact]
+    public void Issue_1232_shattering_without_a_list_for_the_events_is_refused()
+    {
+        var wear = new ColumnWear(HitsToBreak);
+
+        Assert.Throws<ArgumentNullException>(() => wear.Shatter(Column, 1f, null!));
+        Assert.Empty(wear.Broken);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
