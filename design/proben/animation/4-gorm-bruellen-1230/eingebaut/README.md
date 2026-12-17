@@ -5,4 +5,4 @@ Aufnahmen aus dem Spiel (Debug-Build, Clip-Szene mit lokalem, nicht eingecheckte
 - `zeitleiste.png`: acht Bilder bei Tick 0, 10, 20, 28, 40, 60, 80, 92 (Brüllzeit 90 Ticks; danach beginnt der Sturmangriff-Vorlauf).
 - `bruellen.gif`: alle Bilder, 30 je Sekunde Spielzeit, 480 px breit.
 
-Ablauf bei 90 Ticks: Ducken 0-13, Aufrichten bis 23, Setzen bis 29, Brüllen mit Zittern bis 77, Rückweg in die Ruhe bis 90.
+Ablauf bei 90 Ticks: Ducken 0-14, Aufrichten bis 24, Setzen bis 31, Brüllen mit Zittern bis 77, Rückweg in die Ruhe bis 90.
