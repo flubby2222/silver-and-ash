@@ -141,7 +141,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 
 Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit und Erholung; erlaubt ist sie bei Lenkung (geradeaus), Mindestabstand, Schaden, Stoß und Wartezeit.
 
-**Bot-Vergleich:** siehe unten (Platzhalter, wird vor dem PR ergänzt).
+**Bot-Vergleich** gegen `main` (e98cdc44), Seeds 1..6, Modi `boss` und `all`: Ausgaben byteweise gleich, 0 Befunde; der Boss-Bot gewinnt in allen 6 Seeds. Die Bots melden nur Zählungen (Boss erreicht, gewonnen), nicht, wie oft Gorm stürmt oder trifft. Ob der Ansturm lesbar und ausweichbar ist, zeigen die Tests in `GormChargeTests`; ob er sich gut anfühlt, entscheidet der Spieltest.
 
 ### Zwischenschritt – 17.12.2026 (#1229, Riser früher, Bossmusik lauter, vorläufig)
 
