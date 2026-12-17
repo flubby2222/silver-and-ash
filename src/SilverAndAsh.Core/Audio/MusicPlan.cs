@@ -250,7 +250,7 @@ public sealed class MusicConductor
 
     /// <summary>
     /// Strikes out the planned start of section <paramref name="name"/> if it lies at least V after
-    /// <paramref name="now"/> (tension that is no longer wanted, a drop when Gorm dies first).
+    /// <paramref name="now"/> (a section no longer wanted).
     /// </summary>
     /// <returns>False if no such entry is planned or it lies closer than V: then it stays.</returns>
     public bool CancelSection(string name, long now)
@@ -269,12 +269,13 @@ public sealed class MusicConductor
     /// Gorm has fallen to the tension threshold at <paramref name="now"/> (issue #1226, music architecture, section 4):
     /// the riser begins at the first bar boundary from now + V and runs once, all its bars; the drop is planned right
     /// after it (the riser's start plus its length), so Gorm's phase change has a tick from now on. Nothing happens once
-    /// the riser is planned or has begun, or if the piece playing then has no riser.
+    /// the riser is planned or has begun, or if the piece playing then has no riser. A drop is only ever planned with
+    /// its riser, which is then planned or playing: the guard needs no check of its own for the drop.
     /// </summary>
     /// <returns>The tick the drop begins at; null if no riser was planned.</returns>
     public long? Rise(long now)
     {
-        if (PlannedAt(BossSections.Riser) is not null || PlannedAt(BossSections.Drop) is not null
+        if (PlannedAt(BossSections.Riser) is not null
             || _section is BossSections.Riser or BossSections.Drop or BossSections.Phase2 or BossSections.Outro
             || !TryPlanSection(BossSections.Riser, now, out var riser))
         {
@@ -290,14 +291,10 @@ public sealed class MusicConductor
     /// <summary>
     /// Gorm falls at <paramref name="now"/> (music architecture, section 4, point 5): a riser or drop still at least V
     /// ahead is struck out, a closer one stays (it is in the mixer's buffer already); the outro begins at the first bar
-    /// boundary from now + V.
+    /// boundary from now + V. Planning the outro does the striking: a riser or drop at least V ahead lies on a bar at
+    /// or after the outro's, and <see cref="TryPlanSection"/> strikes out everything from its tick on.
     /// </summary>
-    public void Fall(long now)
-    {
-        CancelSection(BossSections.Riser, now);
-        CancelSection(BossSections.Drop, now);
-        TryPlanSection(BossSections.Outro, now, out _);
-    }
+    public void Fall(long now) => TryPlanSection(BossSections.Outro, now, out _);
 
     private static bool IsLayer(MusicEntry entry) =>
         entry.Kind is MusicChangeKind.CombatLayerIn or MusicChangeKind.CombatLayerOut;

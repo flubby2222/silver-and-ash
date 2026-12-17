@@ -110,6 +110,50 @@ public class BossMusicTests
         Assert.Equal(0, rule.Struck);
     }
 
+    [Fact]
+    public void Rise_plans_nothing_while_a_riser_waits_close_or_once_riser_drop_phase_2_or_outro_play()
+    {
+        // Review of PR #1227: every part of the guard in Rise, each on a case only that part catches.
+        // A riser planned and closer than V: a second one would move it (and strike its drop) inside the lead.
+        var close = BossPiece(0);
+        close.Steps(0, Bar - V - 1, Boss);
+        close.Step(Bar - V, Boss, new BossTensionReached(1));
+        var plan = close.Conductor.Plan.ToList();
+        close.Step(Bar - V + 1, Boss, new BossTensionReached(1));
+        Assert.Equal(plan, close.Conductor.Plan);
+        Assert.Null(close.Conductor.Rise(Bar - V + 1));
+        Assert.Equal(plan, close.Conductor.Plan);
+        Assert.Equal(0, close.Struck);
+
+        // In the riser after his fall struck the drop: nothing planned but the outro, and still no riser.
+        var fallen = BossPiece(0);
+        fallen.Steps(0, Bar - V - 1, Boss);
+        fallen.Step(Bar - V, Boss, new BossTensionReached(1));
+        fallen.Steps(Bar - V + 1, 419, Boss);
+        fallen.Step(420, Boss, new GormDied(1));
+        var outro = Assert.Single(fallen.Conductor.Plan);
+        Assert.Equal(BossSections.Riser, fallen.Step(421, Boss).Section);
+        Assert.Null(fallen.Conductor.Rise(421));
+        Assert.Equal(outro, Assert.Single(fallen.Conductor.Plan));
+
+        // In phase 2, and in the outro after his fall there.
+        var drop = Bar + RiserTicks;
+        var phase2 = drop + (MusicPieces.BossR43.Section(BossSections.Drop).Bars * Bar);
+        var late = BossPiece(0);
+        late.Steps(0, Bar - V - 1, Boss);
+        late.Step(Bar - V, Boss, new BossTensionReached(1));
+        Assert.Equal(BossSections.Phase2, late.Steps(Bar - V + 1, phase2 + 5, Boss).Section);
+        Assert.Null(late.Conductor.Rise(phase2 + 5));
+        Assert.Empty(late.Conductor.Plan);
+
+        late.Step(phase2 + 6, Boss, new GormDied(1));
+        var end = Assert.Single(late.Conductor.Plan).Tick;
+        Assert.Equal(BossSections.Outro, late.Steps(phase2 + 7, end, Boss).Section);
+        Assert.Null(late.Conductor.Rise(end));
+        Assert.Empty(late.Conductor.Plan);
+        Assert.Null(late.Conductor.PlannedAt(BossSections.Riser));
+    }
+
     // ---- Gorm falls before the drop ------------------------------------------------------------------------------
 
     [Fact]
@@ -550,6 +594,31 @@ public class BossMusicTests
         Assert.Equal(begun + 1, world.Ticks);
         Assert.Equal(begun + Bar, world.Music.Score.Plan.Single(entry => entry.Section == BossSections.Riser).Tick);
         Assert.Equal(begun + Bar + RiserTicks, world.Music.PhaseChangeTick);
+    }
+
+    [Fact]
+    public void In_the_world_the_threshold_held_before_the_boss_piece_begins_is_reported_the_tick_after_it_began_whatever_the_tick_of_the_blow()
+    {
+        // Review of PR #1227: Gorm stays under the threshold for every tick the boss piece still waits; whichever tick the
+        // blow fell on, the threshold is reported on the first tick the piece plays, never a tick later.
+        foreach (var wait in new[] { 0, 1, 2, 3 })
+        {
+            var world = GormHallWorld(balance: Tough);
+            EnterGormHall(world);
+            var gorm = world.Gorm!;
+            for (var tick = 0; tick < wait; tick++)
+            {
+                world.Tick(PlayerInput.None);
+            }
+
+            Assert.Equal(MusicTrack.Catacombs, world.Music.Score.Track);
+            gorm.TakeDamage(gorm.Health - Threshold(gorm, Tough), []);
+
+            Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is BossTensionReached)), "Never reported.");
+            var begun = world.Music.Score.Clock.Start;
+            Assert.Equal(begun + 1, world.Ticks);
+            Assert.Equal(begun + Bar + RiserTicks, world.Music.PhaseChangeTick);
+        }
     }
 
     [Fact]

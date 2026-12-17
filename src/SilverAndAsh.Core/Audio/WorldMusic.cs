@@ -78,7 +78,9 @@ public sealed class WorldMusic
         RememberTheOutro();
         if (cues.OfType<BossTensionReached>().Any())
         {
-            PhaseChangeTick = _conductor.PlannedAt(BossSections.Drop) ?? now + _conductor.Lead + RiserTicks;
+            // The threshold is reported only while the boss piece plays, once, and only the cleared boss room ends the
+            // fight: no change of piece is planned then and no riser has been, so the drop is always planned here.
+            PhaseChangeTick = _conductor.PlannedAt(BossSections.Drop);
         }
 
         // A fall read from his state is for the music alone: his death sound belongs to the blow that killed him.
