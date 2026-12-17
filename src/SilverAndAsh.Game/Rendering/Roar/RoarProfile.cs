@@ -30,8 +30,17 @@ internal sealed record RoarProfile
     /// <summary>Depth of a ring along its way, in metres at the start (first knob); it thins to 40 % over its life.</summary>
     public float RingThickness { get; init; } = 0.9f;
 
-    /// <summary>Width of the band of a ring (how far it reaches inwards from its radius), in metres: 0.12 m is about 4 picture pixels at 10 m, the edge width of variant B.</summary>
-    public float RingWidth { get; init; } = 0.12f;
+    /// <summary>Width of the band of a ring (how far it reaches inwards from its radius), in metres: after the verdict "more subtle" thinner than the 4 pixels of variant B.</summary>
+    public float RingWidth { get; init; } = 0.08f;
+
+    /// <summary>Distance from the eye in metres from which a ring has its full width; closer, the band gets narrower.</summary>
+    public float RingNearMetres { get; init; } = 8f;
+
+    /// <summary>The smallest share of its width a ring keeps right in front of the eye.</summary>
+    public float RingNearShare { get; init; } = 0.4f;
+
+    /// <summary>How much of its width a ring loses over its life (0.5: half as wide at the end).</summary>
+    public float RingThinning { get; init; } = 0.5f;
 
     /// <summary>How many blocks make one ring.</summary>
     public int RingSegments { get; init; } = 28;

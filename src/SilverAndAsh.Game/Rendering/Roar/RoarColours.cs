@@ -19,15 +19,27 @@ internal static class RoarColours
         [14] = (151, 127, 137),
     };
 
-    /// <summary>The front band of a ring, new to old: it darkens as the wave dies.</summary>
-    public static IReadOnlyList<int> Front { get; } = [13, 12, 10, 8, 6];
+    /// <summary>
+    /// The colours of the pressure wave (grey-white after the verdict of 2026-12-17): the series "Werkstein" of the main palette,
+    /// the lightest neutral series there is (the series Stein leans to pink-brown; Eisen leans to blue), from light to dark.
+    /// </summary>
+    public static IReadOnlyList<(byte R, byte G, byte B)> Wave { get; } =
+    [
+        (209, 193, 200),
+        (195, 182, 188),
+        (183, 171, 176),
+        (171, 159, 164),
+    ];
 
-    /// <summary>The band behind the front, on every second block (the veil of the wave).</summary>
-    public const int Veil = 9;
+    /// <summary>The step of the front band of a ring (index into <see cref="Wave"/>), new to old: it darkens as the wave dies.</summary>
+    public static IReadOnlyList<int> Front { get; } = [0, 1, 2, 3, 3];
 
-    /// <summary>The dark band behind the veil (the shadow of the wave on the stone).</summary>
-    public const int Shadow = 1;
+    /// <summary>The step of the thin trail behind the front, on every second block.</summary>
+    public const int Trail = 3;
 
-    /// <summary>The colour of a step.</summary>
+    /// <summary>The colour of a step of the wave.</summary>
+    public static (byte R, byte G, byte B) OfWave(int step) => Wave[step];
+
+    /// <summary>The colour of a step of the stone ramp (dust and chips).</summary>
     public static (byte R, byte G, byte B) Of(int step) => Steps[step];
 }

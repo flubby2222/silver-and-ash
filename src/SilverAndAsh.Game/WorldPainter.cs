@@ -180,7 +180,7 @@ internal sealed class WorldPainter : IDisposable
         session.ImpactMarks.Draw();
         session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);
         columnView.DrawDust(levelShader);
-        RoarPass.Draw(session.Roar);
+        RoarPass.Draw(session.Roar, levelShader, eye);
         session.ProjectileView.DrawTrails(levelShader, alpha);
         session.ThrownKnifeView.DrawTrails(levelShader, alpha);
 

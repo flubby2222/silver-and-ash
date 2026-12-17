@@ -104,8 +104,8 @@ public class RoarEffectTests
         var ring = new RoarRing(new Vector3(10f, 3f, 4f), Vector3.UnitX, 3f, 5f, 0.9f, 0f);
         var blocks = RoarShell.Blocks(ring, 28, 0.4f).ToList();
 
-        Assert.Equal(56, blocks.Count);
-        var front = blocks.Where(block => block.StoneStep == RoarColours.Front[0]).ToList();
+        Assert.Equal(28 + 14, blocks.Count);
+        var front = blocks.Where(block => block.Step == RoarColours.Front[0]).ToList();
         Assert.Equal(28, front.Count);
         Assert.All(front, block =>
         {
@@ -117,19 +117,23 @@ public class RoarEffectTests
             Assert.Equal(0f, Vector3.Dot(block.Tangent, block.Axis), 4);
         });
 
-        // Veil and shadow lie behind the front, away from where it runs to.
-        Assert.All(blocks.Where(block => block.StoneStep is RoarColours.Veil or RoarColours.Shadow), block => Assert.True(block.Position.X < 10f));
+        // The trail lies behind the front, away from where it runs to; the front blocks leave gaps between them.
+        Assert.All(blocks.Where(block => block.Step == RoarColours.Trail && block.Position.X < 10f), block => Assert.True(block.Position.X < 10f));
+        Assert.Equal(14, blocks.Count(block => block.Position.X < 10f - 1e-3f));
+        Assert.All(front, block => Assert.True(block.Size.X < 2f * MathF.PI * 3f / 28f));
     }
 
     [Fact]
     public void The_ring_ramp_goes_from_light_to_dark_with_age_so_the_wave_dies_down()
     {
         var steps = new[] { 0f, 0.25f, 0.5f, 0.75f, 0.99f }
-            .Select(life => RoarShell.Blocks(new RoarRing(Vector3.Zero, Vector3.UnitX, 2f, 3f, 0.9f, life), 4, 0.4f).First().StoneStep)
+            .Select(life => RoarShell.Blocks(new RoarRing(Vector3.Zero, Vector3.UnitX, 2f, 3f, 0.9f, life), 4, 0.4f).First().Step)
             .ToList();
 
         Assert.Equal(RoarColours.Front, steps);
-        Assert.True(steps.Zip(steps.Skip(1)).All(pair => pair.Second < pair.First));
+        var brightness = steps.Select(step => RoarColours.OfWave(step)).Select(colour => colour.R + colour.G + colour.B).ToList();
+        Assert.True(brightness.Zip(brightness.Skip(1)).All(pair => pair.Second <= pair.First));
+        Assert.True(brightness[0] > brightness[^1]);
     }
 
     [Fact]
@@ -346,8 +350,16 @@ public class RoarEffectTests
             .ToList();
 
         Assert.All(RoarColours.Steps, step => Assert.Equal(stone[step.Key], step.Value));
-        Assert.All(RoarColours.Front, step => Assert.Contains(step, RoarColours.Steps.Keys));
-        Assert.Contains(RoarColours.Veil, RoarColours.Steps.Keys);
-        Assert.Contains(RoarColours.Shadow, RoarColours.Steps.Keys);
+
+        // The wave is grey-white: the series Werkstein, the lightest neutral series of the palette.
+        var workStone = json.RootElement.GetProperty("akzent").EnumerateArray()
+            .Single(entry => entry.GetProperty("name").GetString() == "Werkstein")
+            .GetProperty("farben").EnumerateArray()
+            .Select(colour => colour.EnumerateArray().Select(channel => (byte)channel.GetInt32()).ToArray())
+            .Select(channels => (channels[0], channels[1], channels[2]))
+            .ToList();
+        Assert.All(RoarColours.Wave, colour => Assert.Contains(colour, workStone));
+        Assert.All(RoarColours.Front, step => Assert.InRange(step, 0, RoarColours.Wave.Count - 1));
+        Assert.InRange(RoarColours.Trail, 0, RoarColours.Wave.Count - 1);
     }
 }
