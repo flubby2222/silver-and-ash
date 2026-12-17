@@ -22,6 +22,7 @@ ap.add_argument("--varianten", default="A,B")
 ap.add_argument("--nur-messung", action="store_true")
 ap.add_argument("--ticks", default="", help="statt der Schluesselbilder diese Ticks rendern")
 ap.add_argument("--ansichten", default="n4,f12,seite")
+ap.add_argument("--phase2", action="store_true", help="Phase-2-Koerpertextur statt der im glb eingebetteten")
 ap.add_argument("--samples", type=int, default=24)
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.aus = os.path.abspath(args.aus)
@@ -80,6 +81,8 @@ def rahmen(pose, absenkung=0.0):
         T = rx(-lift) if False else np.eye(4)
         # Rig.Lift(d) = RotX(-d); Zeilen Lift*RotZ*RotY  ==  Spalten RotY @ RotZ @ Lift
         t = ry(turn) @ rz(spread * seite) @ rx(-lift)
+        if j == "head":
+            t = t @ ry(pose.get("_kopfnach", 0.0))      # Astra: Maske nach der Neigung zurueckdrehen (um die Kopf-Hochachse)
         p = np.array(PIVOT[name], float)
         if eltern is None:
             F[name] = tr(p + [0, -absenkung, 0]) @ t
@@ -135,7 +138,38 @@ VARIANTEN = {
     "B": dict(titel="B  deutlich", start=REST2, schluessel=[0, 30, 38, 45, 80, 128, 180], abschnitte=[
         ("Ducken", 30, "io", B_DUCK), ("Aufrichten", 15, "aus", B_AUF), ("Setzen", 10, "io", B_HALT), ("Bruellen", 50, "halt", B_HALT),
         ("Uebergang", 45, "io", B_STURM), ("Scharren", 30, "halt", B_STURM)]),
+    "AB": dict(titel="Astra B", start=None, schluessel=[0, 30, 60, 120, 150, 180], abschnitte=[
+        ("Einsinken", 30, "io", None), ("Aufrichten", 30, "ein", None), ("Bruellen", 60, "lin", None), ("Uebergang", 60, "io", None)]),
 }
+
+
+# Astra B (Probe 4-gorm-bruellen-astra-1230, probe.py "keys"): Rumpf, Kopf, Kiefer, Keulenarm (heben, spreizen, beugen), Kettenarm ebenso.
+# Gleiche Winkelkonvention wie GormPose (raise_fwd/abduct), daher unveraendert uebernommen. Zeit in Schlaegen (0,5 s), 30 Ticks je Schlag.
+ASTRA_START = (0, 0, -6, 0, 0, 14, 0, 0, 10)
+ASTRA_B = [(0, ASTRA_START), (1, (-16, -10, -9, 12, 5, 33, 22, 4, 22)), (2, (19, 8, -45, -24, 65, 36, -21, 68, 32)),
+           (4, (14, 3, -40, -20, 57, 30, -18, 61, 28)), (5, (-20, 9, -19, -14, 32, 56, 11, 26, 32)), (6, (-34, 26, -8, -12, 19, 76, -6, 22, 46))]
+ASTRA_VERLAUF = {0: "io", 1: "ein", 2: "lin", 4: "io", 5: "io"}      # Segment ab Schlag n; Astra gibt nur Schluessel an, Verlaeufe nach seiner README
+
+
+def astra_haltung(w):
+    t, h, j, a, b, c, d, e, f = w
+    return H(torso=(t, 0, 16), head=(h, 0, 0), jaw=(j, 0, 0), uaP=(a, b, 0), faP=(c, 0, 0), uaN=(d, e, 0), faN=(f, 0, 0),
+             thP=(-t, 0, 0), thN=(-t, 0, 0))
+
+
+def astra_pose_bei(tick):
+    beat = min(6.0, max(0.0, tick / 30.0))
+    for (b0, w0), (b1, w1) in zip(ASTRA_B, ASTRA_B[1:]):
+        if beat <= b1:
+            u = (beat - b0) / (b1 - b0)
+            u = EASE.get(ASTRA_VERLAUF[b0], lambda x: x)(u)
+            p = tuple(x0 + (x1 - x0) * u for x0, x1 in zip(w0, w1))
+            break
+    pose = astra_haltung(p)
+    pose["_kopfnach"] = -16.0
+    pose["_fest"] = True
+    name = "Einsinken" if beat < 1 else "Aufrichten" if beat < 2 else "Bruellen" if beat < 4 else "Uebergang"
+    return pose, name
 
 
 def lerp_pose(a, b, e):
@@ -154,6 +188,8 @@ def abschnitt_bei(v, t):
 
 
 def pose_bei(vk, t):
+    if vk == "AB":
+        return astra_pose_bei(t)
     v = VARIANTEN[vk]
     name, start, dauer, verlauf, vor, ziel = abschnitt_bei(v, t)
     u = min(1.0, max(0.0, (t - start) / dauer))
@@ -196,6 +232,12 @@ for n, o in OBJ.items():                                                     # E
     LOKAL[n] = np.array([[v.co.x, v.co.z, -v.co.y] for v in o.data.vertices], float)
 for o in OBJ.values():
     o.rotation_mode = "QUATERNION"
+if args.phase2:                                                              # Phase-2-Koerpertextur (wie in Astras Probe)
+    for o in OBJ.values():
+        for m in o.data.materials:
+            for nd in (m.node_tree.nodes if m and m.use_nodes else []):
+                if nd.type == "TEX_IMAGE" and nd.image and "body" in nd.image.name.lower():
+                    nd.image = bpy.data.images.load(os.path.join(ROOT, "assets", "models", "gorm_body_phase2.png"))
 HOOK_FILE = LOKAL["hook"]
 
 
@@ -210,6 +252,8 @@ def absenkung_fuer(F):
 
 def gestellte_haltung(pose):
     F0 = rahmen(pose, 0.0)
+    if pose.get("_fest"):                      # Astras Probe kennt keine Fussanpassung: Huefte bleibt, wo die Datei sie hat
+        return F0, 0.0
     ab = absenkung_fuer(F0)
     # nur die Fuesse (Schienbeine) bestimmen die Bodenhoehe; Keule darf den Boden nicht durchstechen (wird gemessen)
     tief = 1e9
