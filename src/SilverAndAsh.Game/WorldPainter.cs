@@ -6,6 +6,7 @@ using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.Showroom;
 using SilverAndAsh.Core.World;
 using SilverAndAsh.Game.Rendering;
+using SilverAndAsh.Game.Rendering.Roar;
 
 namespace SilverAndAsh.Game;
 
@@ -86,6 +87,10 @@ internal sealed class WorldPainter : IDisposable
         var forward = session.Player.View.ForwardTiltedDown(session.Player.InterpolatedViewTilt(alpha));
         var jolt = session.DamageFeedback.Jolt();
         forward += session.Player.View.FlatRight * jolt.X + Vector3.UnitY * jolt.Y;
+
+        // Gorm's roar shakes the camera too (issue #1240); at shake strength 0 it stands still.
+        var roarShake = session.Roar.Shake();
+        forward += session.Player.View.FlatRight * roarShake.X + Vector3.UnitY * roarShake.Y;
         var camera = new Camera3D
         {
             Position = eye,
@@ -175,6 +180,7 @@ internal sealed class WorldPainter : IDisposable
         session.ImpactMarks.Draw();
         session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);
         columnView.DrawDust(levelShader);
+        RoarPass.Draw(session.Roar, levelShader, eye);
         session.ProjectileView.DrawTrails(levelShader, alpha);
         session.ThrownKnifeView.DrawTrails(levelShader, alpha);
 

@@ -182,6 +182,9 @@ internal sealed class PhotoRunner
     {
         var setup = scene.Build(studio);
         session.StartScene(setup);
+
+        // The scene "gorm-phase2" builds the roar by hand and so loses its event (issue #1240): start the effect from the state.
+        session.StartRoarFromState();
         if (setup.IsModelProbe)
         {
             // The single target of the model probe: the loaded model, as in the game.
@@ -266,6 +269,7 @@ internal sealed class PhotoRunner
         {
             var setup = clip.Build(studio);
             session.StartScene(setup);
+            session.StartRoarFromState();
             var clipFolder = Path.Combine(photos.Folder, clip.Name);
             Directory.CreateDirectory(clipFolder);
             foreach (var old in Directory.EnumerateFiles(clipFolder, "frame-*.png"))
