@@ -44,6 +44,7 @@ internal sealed class RunEvents
             session.WeaponView.OnEvent(gameEvent);
             session.HitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
             session.DamageFeedback.OnEvent(gameEvent);
+            session.StartRoar(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
@@ -73,6 +74,7 @@ internal sealed class RunEvents
         session.WallBreakView.Update(frameSeconds);
         session.WeaponView.Update(frameSeconds, session.Player, session.HitStop.WeaponSeconds);
         session.DamageFeedback.Update(frameSeconds);
+        session.UpdateRoar(frameSeconds);
         session.EquipmentCard.Update(frameSeconds);
         hud?.Update(frameSeconds);
         session.GormView.Update(session.GameWorld.Gorm, frameSeconds);
