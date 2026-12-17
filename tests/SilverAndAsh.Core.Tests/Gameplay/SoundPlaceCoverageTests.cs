@@ -72,13 +72,17 @@ public class SoundPlaceCoverageTests
         var gorm = world.Gorm!;
         var fight = new Fight(world, () => gorm.Body, MadeBy(nameof(GormDied.GormId), gorm.Id));
 
+        // His roar comes with the drop of the boss music, not with his health (issue #1226): below the tension threshold
+        // the player holds fire until Gorm has roared, then fights him down to his death.
+        var tension = (int)MathF.Floor(gorm.MaxHealth * balance.Music.TensionHealth);
+
         // The player backs away until Gorm has walked after him; then stands.
         fight.Run(120 * Second, () => gorm.IsDead, tick =>
             Aim(world.Player, gorm.Body) with
             {
                 Move = new Vector2(0f, fight.Saw<GormStepped>() ? 0f : -1f),
                 Shoot = fight.Saw<GormStepped>() && fight.Saw<GormSlammed>() && fight.Saw<GormSwingStarted>()
-                    && fight.Saw<GormThrew>() && tick % 10 < 5,
+                    && fight.Saw<GormThrew>() && (gorm.Health > tension || gorm.IsInPhase2) && tick % 10 < 5,
                 Reload = world.Player.Ranged.Magazine.Rounds == 0,
             });
 

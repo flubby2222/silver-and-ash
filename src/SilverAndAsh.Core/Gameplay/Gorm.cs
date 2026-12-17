@@ -149,7 +149,10 @@ public sealed class Gorm : IEnemy
         Health = _gorm.MaxHealth;
     }
 
-    /// <summary>True once he has fallen to half health and roared: faster, and his hammer brings down stones.</summary>
+    /// <summary>
+    /// True once he has roared into phase 2 (<see cref="BeginPhase2"/>, on the drop of the boss music, issue #1226):
+    /// faster, and his hammer brings down stones.
+    /// </summary>
     public bool IsInPhase2 { get; private set; }
 
     /// <summary>How far round its spot a stone hits (metres) - for the size of its shadow.</summary>
@@ -322,38 +325,15 @@ public sealed class Gorm : IEnemy
             LyingHook = null;
             _stones.Clear();
             events.Add(new GormDied(Id) { Place = Position });
-            return taken;
-        }
-
-        // Half his health gone: he roars into phase 2 - at once, or on the beat the world gives him (issue #1207).
-        if (!IsInPhase2 && !IsPhase2Due && Health <= MaxHealth * _gorm.Phase2Health)
-        {
-            if (WaitsForTheBeat)
-            {
-                IsPhase2Due = true;
-            }
-            else
-            {
-                BeginPhase2(events);
-            }
         }
 
         return taken;
     }
 
     /// <summary>
-    /// True if he does not roar into phase 2 the moment he falls to half his health, but waits until
-    /// <see cref="BeginPhase2"/> is called (issue #1207): the game world lets his phase change fall on a beat of the boss
-    /// music. Until then he stays in phase 1, attacks and takes damage as before. Alone, outside a world, he roars at once.
-    /// </summary>
-    public bool WaitsForTheBeat { get; init; }
-
-    /// <summary>True while he has fallen to half his health but waits for the beat of his phase change.</summary>
-    public bool IsPhase2Due { get; private set; }
-
-    /// <summary>
     /// He breaks off whatever he is doing and roars into phase 2 - once. Nothing happens if he is dead or already in
-    /// phase 2.
+    /// phase 2. His health does not call it (issue #1226): in a world the music does, on the tick its drop begins
+    /// (<see cref="Audio.WorldMusic"/>).
     /// </summary>
     public void BeginPhase2(ICollection<GameEvent> events)
     {
@@ -364,7 +344,6 @@ public sealed class Gorm : IEnemy
         }
 
         IsInPhase2 = true;
-        IsPhase2Due = false;
         Shockwave = null;
         Hook = null;
         HookAim = null;

@@ -371,10 +371,14 @@ public class GraveChillTests
         var world = GormHallWorld(balance: balance);
         EnterGormHall(world);
         var gorm = world.Gorm!;
-        gorm.TakeDamage(gorm.MaxHealth - (int)MathF.Floor(gorm.MaxHealth * balance.Gorm.Phase2Health), new List<GameEvent>());
+        gorm.TakeDamage(gorm.MaxHealth - (gorm.MaxHealth / 2), new List<GameEvent>());
 
-        // In the world his phase change waits for the beat of the music (issue #1207): V and at most a beat later.
-        RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2);
+        // In the world his phase change waits for the drop of the boss music (issue #1226), 20 s and more later - in
+        // that time he would long have reached the player in this small hall. The chill is the subject here, not the
+        // music (that is BossMusicTests): he begins phase 2 at once, as the world would on the drop; the world's own
+        // call on the drop then finds him in phase 2 already and does nothing (GormPhase2Tests).
+        gorm.BeginPhase2(new List<GameEvent>());
+        world.Tick(PlayerInput.None);
         Assert.True(gorm.IsInPhase2);
         Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, _ => gorm.State != GormState.Roaring), "He never stopped roaring.");
         return world;

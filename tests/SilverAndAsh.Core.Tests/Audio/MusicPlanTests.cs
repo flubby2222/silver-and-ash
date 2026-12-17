@@ -19,9 +19,28 @@ public class MusicPlanTests
     private static readonly PlayerInput Forward = PlayerInput.None with { Move = new Vector2(0f, 1f) };
     private static readonly PlayerInput Pause = PlayerInput.None with { Paused = true };
 
-    // The boss piece with sections in the place of today's boss music.
+    // A loop the drop can leave on any beat (issue #1207). The game's boss piece has none since issue #1226 (it waits
+    // for the riser); the conductor still knows how, so the tests keep it.
+    private const string Tension = "tension";
+
+    // The boss piece as it was cut before issue #1226 - a tension loop, a drop on the beat that counts the grid anew -
+    // to test the conductor's sections off the bar grid; the game's own piece is tested in BossMusicTests.
+    private static readonly MusicPiece BeatBoss = MusicPieces.BossR43 with
+    {
+        Bars = 37,
+        ReactsToBeat = true,
+        Sections =
+        [
+            new(BossSections.Phase1, 1, 8, BossSections.Phase1),
+            new(BossSections.Drop, 17, 8, BossSections.Phase2, SectionEntrance.Beat, CountsAnew: true),
+            new(BossSections.Phase2, 25, 8, BossSections.Phase2),
+            new(BossSections.Outro, 33, 2, null),
+            new(Tension, 36, 2, Tension),
+        ],
+    };
+
     private static readonly System.Collections.Frozen.FrozenDictionary<MusicTrack, MusicPiece> WithBossR43 = MusicPieces.Build(
-        MusicPieces.For(MusicTrack.Catacombs)!, MusicPieces.For(MusicTrack.Merchant)!, MusicPieces.BossR43);
+        MusicPieces.For(MusicTrack.Catacombs)!, MusicPieces.For(MusicTrack.Merchant)!, BeatBoss);
 
     // ---- the lead rule ---------------------------------------------------------------------------------------------
 
@@ -253,11 +272,11 @@ public class MusicPlanTests
         // Review of PR #1211: tension from 0, outro wished at 130 - on the bar at 240, not on the beat at 150.
         var bar = MusicPieces.BossR43.TicksPerBar;
         var conductor = new MusicConductor(Music, MusicTrack.BossFight, -bar, WithBossR43);
-        Assert.Equal(0, conductor.PlanSection(BossSections.Tension, -bar));
+        Assert.Equal(0, conductor.PlanSection(Tension, -bar));
         Steps(conductor, -bar, 130, MusicTrack.BossFight);
 
         Assert.Equal(2 * bar, conductor.PlanSection(BossSections.Outro, 130));
-        Assert.Equal(BossSections.Tension, Steps(conductor, 131, (2 * bar) - 1, MusicTrack.BossFight).Section);
+        Assert.Equal(Tension, Steps(conductor, 131, (2 * bar) - 1, MusicTrack.BossFight).Section);
         Assert.Equal(BossSections.Outro, conductor.Step(2 * bar, MusicTrack.BossFight, false, []).Section);
     }
 
@@ -281,13 +300,13 @@ public class MusicPlanTests
     [Fact]
     public void Tension_begins_on_a_bar_the_drop_on_the_first_beat_and_the_grid_counts_anew_from_the_drop()
     {
-        var boss = MusicPieces.BossR43;
+        var boss = BeatBoss;
         var bar = boss.TicksPerBar;
         var beat = boss.TicksPerBeat;
         var conductor = new MusicConductor(Music, MusicTrack.BossFight, 0, WithBossR43);
         Steps(conductor, 0, 49, MusicTrack.BossFight);
 
-        Assert.Equal(bar, conductor.PlanSection(BossSections.Tension, 50));
+        Assert.Equal(bar, conductor.PlanSection(Tension, 50));
         Steps(conductor, 51, bar, MusicTrack.BossFight);
 
         var drop = conductor.PlanSection(BossSections.Drop, bar + 40);
@@ -306,7 +325,7 @@ public class MusicPlanTests
     public void A_drop_at_least_V_ahead_can_be_struck_out_a_closer_one_stays()
     {
         var conductor = new MusicConductor(Music, MusicTrack.BossFight, 0, WithBossR43);
-        conductor.PlanSection(BossSections.Tension, 0);
+        conductor.PlanSection(Tension, 0);
         Steps(conductor, 1, MusicPieces.BossR43.TicksPerBar, MusicTrack.BossFight);
         var drop = conductor.PlanSection(BossSections.Drop, MusicPieces.BossR43.TicksPerBar);
 

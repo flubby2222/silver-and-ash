@@ -82,18 +82,12 @@ public sealed record CombatStarted : GameEvent;
 public sealed record CombatEnded : GameEvent;
 
 /// <summary>
-/// Gorm (<paramref name="GormId"/>) has fallen to the tension threshold (<see cref="MusicBalance.TensionHealth"/>, issue
-/// #1207): the boss music goes into its tension loop at the first bar boundary at least V later. Nothing changes in the
-/// game. Reported once per fight by <see cref="WorldMusic"/>.
+/// Gorm (<paramref name="GormId"/>) has fallen to the tension threshold (<see cref="MusicBalance.TensionHealth"/>, issues
+/// #1207 and #1226): the riser of the boss music begins at the first bar boundary at least V later and runs once into
+/// the drop, on which Gorm begins his phase 2. Reported once per fight by <see cref="WorldMusic"/>, as soon as the boss
+/// piece plays.
 /// </summary>
 public sealed record BossTensionReached(int GormId) : GameEvent;
-
-/// <summary>
-/// Gorm (<paramref name="GormId"/>) has fallen to half his health and waits for the beat of his phase change (issue
-/// #1207): the drop and phase 2 begin together on the first beat at least V later. Reported once by
-/// <see cref="WorldMusic"/>.
-/// </summary>
-public sealed record BossPhaseDue(int GormId) : GameEvent;
 
 /// <summary>
 /// Forms the music plan (issue #1204, music architecture, sections 1, 2, 3 and 6). Every change triggered at tick T lies
@@ -105,15 +99,14 @@ public sealed class MusicConductor
 {
     /// <summary>
     /// What a music event does to the plan: the table the events of <see cref="CombatWatch"/> and of the boss fight
-    /// (tension, drop and Gorm falling, issue #1207) go into - a new event is a new entry.
+    /// (riser and drop, Gorm falling, issues #1207 and #1226) go into - a new event is a new entry.
     /// </summary>
     private static readonly FrozenDictionary<Type, Action<MusicConductor, long>> Reactions =
         new Dictionary<Type, Action<MusicConductor, long>>
         {
             [typeof(CombatStarted)] = (conductor, now) => conductor.Combat(true, now),
             [typeof(CombatEnded)] = (conductor, now) => conductor.Combat(false, now),
-            [typeof(BossTensionReached)] = (conductor, now) => conductor.Tension(now),
-            [typeof(BossPhaseDue)] = (conductor, now) => conductor.TryPlanSection(BossSections.Drop, now, out _),
+            [typeof(BossTensionReached)] = (conductor, now) => conductor.Rise(now),
             [typeof(GormDied)] = (conductor, now) => conductor.Fall(now),
         }.ToFrozenDictionary();
 
@@ -257,7 +250,7 @@ public sealed class MusicConductor
 
     /// <summary>
     /// Strikes out the planned start of section <paramref name="name"/> if it lies at least V after
-    /// <paramref name="now"/> (tension that is no longer wanted, a drop when Gorm dies first).
+    /// <paramref name="now"/> (a section no longer wanted).
     /// </summary>
     /// <returns>False if no such entry is planned or it lies closer than V: then it stays.</returns>
     public bool CancelSection(string name, long now)
@@ -273,27 +266,36 @@ public sealed class MusicConductor
     }
 
     /// <summary>
-    /// Gorm has fallen to the tension threshold at <paramref name="now"/> (music architecture, section 4, point 1): the
-    /// tension loop begins at the first bar boundary from now + V - unless his phase change is already planned or past.
+    /// Gorm has fallen to the tension threshold at <paramref name="now"/> (issue #1226, music architecture, section 4):
+    /// the riser begins at the first bar boundary from now + V and runs once, all its bars; the drop is planned right
+    /// after it (the riser's start plus its length), so Gorm's phase change has a tick from now on. Nothing happens once
+    /// the riser is planned or has begun, or if the piece playing then has no riser. A drop is only ever planned with
+    /// its riser, which is then planned or playing: the guard needs no check of its own for the drop. Phase 2 follows
+    /// the drop without a plan entry, so the section last entered stays the drop while phase 2 plays.
     /// </summary>
-    public void Tension(long now)
+    /// <returns>The tick the drop begins at; null if no riser was planned.</returns>
+    public long? Rise(long now)
     {
-        if (PlannedAt(BossSections.Drop) is null && _section is not (BossSections.Drop or BossSections.Phase2 or BossSections.Outro))
+        if (PlannedAt(BossSections.Riser) is not null
+            || _section is BossSections.Riser or BossSections.Drop or BossSections.Outro
+            || !TryPlanSection(BossSections.Riser, now, out var riser))
         {
-            TryPlanSection(BossSections.Tension, now, out _);
+            return null;
         }
+
+        var piece = _pieces[TrackAt(riser)];
+        var drop = riser + (piece.Section(BossSections.Riser).Bars * piece.TicksPerBar);
+        Add(new MusicEntry(drop, MusicChangeKind.Section, piece.Track, BossSections.Drop));
+        return drop;
     }
 
     /// <summary>
-    /// Gorm falls at <paramref name="now"/> (music architecture, section 4, point 5): a drop still at least V ahead is
-    /// struck out, a closer one stays; the outro begins at the first bar boundary from now + V on the grid that counts
-    /// then (the drop's, if it stays).
+    /// Gorm falls at <paramref name="now"/> (music architecture, section 4, point 5): a riser or drop still at least V
+    /// ahead is struck out, a closer one stays (it is in the mixer's buffer already); the outro begins at the first bar
+    /// boundary from now + V. Planning the outro does the striking: a riser or drop at least V ahead lies on a bar at
+    /// or after the outro's, and <see cref="TryPlanSection"/> strikes out everything from its tick on.
     /// </summary>
-    public void Fall(long now)
-    {
-        CancelSection(BossSections.Drop, now);
-        TryPlanSection(BossSections.Outro, now, out _);
-    }
+    public void Fall(long now) => TryPlanSection(BossSections.Outro, now, out _);
 
     private static bool IsLayer(MusicEntry entry) =>
         entry.Kind is MusicChangeKind.CombatLayerIn or MusicChangeKind.CombatLayerOut;

@@ -13,7 +13,7 @@ namespace SilverAndAsh.Core.Tests.Audio;
 /// once the outro is over and no player stands in the boss room any more, <see cref="WorldMusic"/> wants the catacombs
 /// again. Every test steps tick by tick with the values the plan really has (<see cref="Balance.Default"/>); the world test
 /// drives the plan of a real world through <see cref="MusicPlanAdapter"/> with the piece table of the game
-/// (<see cref="MusicPieces.Table"/>, whose boss piece has no sections - the way the game plays it today).
+/// (<see cref="MusicPieces.Table"/>, whose boss piece is <see cref="MusicPieces.BossR43"/> with its sections).
 /// </summary>
 public class MusicAfterTheBossTests
 {

@@ -117,10 +117,11 @@ public class GormStepTests
         var world = Corridor(NoAttacks, length: 60);
         var gorm = world.Gorm!;
         var events = new List<GameEvent>();
-        gorm.TakeDamage(gorm.Health - (int)(gorm.MaxHealth * Balance.Default.Gorm.Phase2Health), events);
+        gorm.TakeDamage(gorm.Health - (gorm.MaxHealth / 2), events);
 
-        // In the world his roar waits for the beat of the music (issue #1207): it comes in the tick his phase 2 begins.
-        Assert.True(RunUntil(world, PlayerInput.None, Second, _ => gorm.IsInPhase2), "He never went into phase 2.");
+        // In the world his roar waits for the music (issue #1226): V and the 16 s of the riser after the tension
+        // threshold, it comes in the tick his phase 2 begins.
+        Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, _ => gorm.IsInPhase2), "He never went into phase 2.");
         Assert.Contains(world.Events, e => e is GormRoared);
 
         // While he roars he stands: no step. Afterwards he walks faster - and steps more often.

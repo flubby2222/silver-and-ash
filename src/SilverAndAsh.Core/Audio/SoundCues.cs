@@ -341,8 +341,17 @@ public static class SoundBoard
     /// <summary>The music of the catacombs, a seamless loop of 64 s - sparser and quieter, so the sounds stand above it.</summary>
     public const string CatacombsMusic = "musik-katakomben.ogg";
 
-    /// <summary>The music of the boss fight, a loop of 40 s ("b - Basspuls" from the listening test of issue #548).</summary>
-    public const string BossFightMusic = "musik-boss.ogg";
+    /// <summary>
+    /// The music of the boss fight, "boss-r43" (issue #907): 68 s at 120 BPM, played in sections (phase 1, riser, drop,
+    /// phase 2, outro) that <see cref="MusicPieces"/> marks on bar boundaries of this one file (issue #1226).
+    /// </summary>
+    public const string BossFightMusic = "musik-boss-r43.ogg";
+
+    /// <summary>
+    /// The boss music before issue #1226, a loop of 40 s ("b - Basspuls" from the listening test of issue #548). No
+    /// longer played; it waits for the boss's antechamber (issue #1210).
+    /// </summary>
+    public const string AntechamberMusic = "musik-boss.ogg";
 
     /// <summary>The music of the merchant's room, a loop of 40 s ("b - Chor-Atem" from the listening test of issue #548).</summary>
     public const string MerchantMusic = "musik-haendler.ogg";
@@ -446,10 +455,11 @@ public static class SoundBoard
 
     /// <summary>
     /// Every file of assets/audio/: the short sounds, the files of sound pack 1 that wait for their events, the loops of
-    /// things in the world (<see cref="SoundLoops"/>, issue #815), the music and the old ambience (no longer played).
+    /// things in the world (<see cref="SoundLoops"/>, issue #815), the music, the old ambience and the old boss music
+    /// (both no longer played).
     /// </summary>
     public static ImmutableArray<string> AllFiles =>
-        [.. SoundFiles, .. SoundPack.Pack1WithoutEvent, .. SoundLoops.Files, .. MusicTracks.Select(track => MusicFile(track)!), Ambience];
+        [.. SoundFiles, .. SoundPack.Pack1WithoutEvent, .. SoundLoops.Files, .. MusicTracks.Select(track => MusicFile(track)!), Ambience, AntechamberMusic];
 
     /// <summary>
     /// Which music <paramref name="situation"/> asks for (issue #271): the title theme on the title screen; while a run is

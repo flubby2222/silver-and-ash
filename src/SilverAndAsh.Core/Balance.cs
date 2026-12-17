@@ -955,9 +955,9 @@ public sealed record MusicBalance
     public int CombatAfterTicks { get; init; } = 360;
 
     /// <summary>
-    /// The tension threshold (issue #1207, music architecture, section 4): once Gorm's health falls to this share of his
-    /// maximum, the boss music goes into its tension loop at the first bar boundary at least V later and stays there
-    /// until his phase change. Proposal of the human: 0.6, just above his phase change at half his health.
+    /// The tension threshold (issues #1207 and #1226, music architecture, section 4): once Gorm's health falls to this
+    /// share of his maximum, the riser of the boss music begins at the first bar boundary at least V later and runs once
+    /// (16 s); on the tick its drop begins, Gorm begins his phase 2. Proposal of the human: 0.6.
     /// </summary>
     public float TensionHealth { get; init; } = 0.6f;
 }
@@ -1374,9 +1374,6 @@ public sealed record GormBalance
 
     /// <summary>... within this time (seconds), without control.</summary>
     public float PullTime { get; init; } = 0.4f;
-
-    /// <summary>At or below this share of his health (0.5 = 50 %) phase 2 begins - once.</summary>
-    public float Phase2Health { get; init; } = 0.5f;
 
     /// <summary>Seconds he roars at the start of phase 2 - he does not attack meanwhile.</summary>
     public float RoarTime { get; init; } = 1.5f;

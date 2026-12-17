@@ -4,12 +4,12 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Audio;
 
 /// <summary>
-/// The music clock of a world (issue #1207, music architecture, sections 4 and 6): part of the game state and stepped
-/// once at the end of every running tick, so Gorm's phase change can fall on the beat of the boss music. It follows
-/// the events of the tick (the boss fight begins, Gorm falls) and Gorm's health (the tension threshold, half his
-/// health), reports <see cref="BossTensionReached"/> and <see cref="BossPhaseDue"/> as events and lets
-/// <see cref="MusicConductor"/> plan them on the grid of <see cref="MusicPieces.InRun"/>. On the tick the drop begins
-/// (P, the first beat at least V after Gorm reached half his health) it lets Gorm begin his phase 2.
+/// The music clock of a world (issues #1207 and #1226, music architecture, sections 4 and 6): part of the game state
+/// and stepped once at the end of every running tick, so Gorm's phase change falls on the drop of the boss music. It
+/// follows the events of the tick (the boss fight begins, Gorm falls) and Gorm's health (the tension threshold),
+/// reports <see cref="BossTensionReached"/> as an event once the boss piece plays and lets <see cref="MusicConductor"/>
+/// plan the riser and the drop after it on the grid of <see cref="MusicPieces.InRun"/>. The game waits for the music:
+/// on the tick the drop begins (P, the riser's start plus its 16 s) it lets Gorm begin his phase 2, whatever his health.
 /// <para>
 /// Only ticks count, no chance and no static state (decision record 0003): every computer of a co-op game comes to
 /// the same P. After the fight the boss piece plays its outro and stays silent; the level music comes back once the
@@ -27,8 +27,8 @@ public sealed class WorldMusic
     private readonly MusicBalance _balance;
     private readonly MusicConductor _conductor;
     private MusicTrack _wanted = MusicTrack.Catacombs;
+    private bool _tensionDue;
     private bool _tensionReported;
-    private bool _phaseReported;
     private bool _fallReported;
     private bool _fightOver;
     private bool _returning;
@@ -47,8 +47,9 @@ public sealed class WorldMusic
     public MusicScore Score { get; private set; }
 
     /// <summary>
-    /// The tick Gorm's phase 2 begins at (P), once he has reached half his health; null before. Without a boss piece
-    /// that could take the drop then (Gorm hurt before his room sealed), P is simply V ticks after that.
+    /// The tick Gorm's phase 2 begins at (P): the drop of the boss music, known as soon as its riser is planned; null
+    /// before. Without a boss piece that plays or is coming when he reaches the tension threshold (Gorm hurt before his
+    /// room sealed), P is V ticks plus the length of the riser after that, without music (provisional, issue #1226).
     /// </summary>
     public long? PhaseChangeTick { get; private set; }
 
@@ -62,7 +63,6 @@ public sealed class WorldMusic
     public void Step(long now, Gorm? gorm, List<GameEvent> events, bool aPlayerIsInTheBossRoom = true)
     {
         ArgumentNullException.ThrowIfNull(events);
-        var cues = CuesOf(gorm, events);
         foreach (var happened in events)
         {
             if (TrackAfter.TryGetValue(happened.GetType(), out var track))
@@ -73,11 +73,14 @@ public sealed class WorldMusic
 
         TurnBackIfTheBossPieceNeverBegan(events);
         ReturnToTheLevelAfterTheOutro(now, events, aPlayerIsInTheBossRoom);
+        var cues = CuesOf(now, gorm, events);
         Score = _conductor.Step(now, _wanted, false, [.. events, .. cues]);
         RememberTheOutro();
-        if (cues.OfType<BossPhaseDue>().Any())
+        if (cues.OfType<BossTensionReached>().Any())
         {
-            PhaseChangeTick = _conductor.PlannedAt(BossSections.Drop) ?? now + _conductor.Lead;
+            // The threshold is reported only while the boss piece plays, once, and only the cleared boss room ends the
+            // fight: no change of piece is planned then and no riser has been, so the drop is always planned here.
+            PhaseChangeTick = _conductor.PlannedAt(BossSections.Drop);
         }
 
         // A fall read from his state is for the music alone: his death sound belongs to the blow that killed him.
@@ -139,11 +142,13 @@ public sealed class WorldMusic
     }
 
     /// <summary>
-    /// What Gorm's health says this tick: each threshold once, and nothing more for a Gorm who has fallen. His fall is
+    /// What Gorm's health says this tick: the tension threshold once, and nothing more for a Gorm who has fallen. The
+    /// riser waits until the boss piece plays (it begins on a bar of the level music), so it never falls on the tick the
+    /// piece begins; if no boss piece plays or is coming, his phase change comes without it. His fall is
     /// read from his state as well, once: a blow whose events did not reach the tick (his death by any other way than a
     /// hit of the tick) still ends the boss music.
     /// </summary>
-    private List<GameEvent> CuesOf(Gorm? gorm, List<GameEvent> events)
+    private List<GameEvent> CuesOf(long now, Gorm? gorm, List<GameEvent> events)
     {
         var cues = new List<GameEvent>();
         if (gorm is null || _fallReported)
@@ -162,18 +167,33 @@ public sealed class WorldMusic
             return cues;
         }
 
-        if (!_tensionReported && gorm.Health <= gorm.MaxHealth * _balance.TensionHealth)
+        _tensionDue |= gorm.Health <= gorm.MaxHealth * _balance.TensionHealth;
+        if (!_tensionDue || _tensionReported)
+        {
+            return cues;
+        }
+
+        if (Score.Track == MusicTrack.BossFight)
         {
             _tensionReported = true;
             cues.Add(new BossTensionReached(gorm.Id));
         }
-
-        if (!_phaseReported && gorm.IsPhase2Due)
+        else if (_wanted != MusicTrack.BossFight)
         {
-            _phaseReported = true;
-            cues.Add(new BossPhaseDue(gorm.Id));
+            _tensionReported = true;
+            PhaseChangeTick = now + _conductor.Lead + RiserTicks;
         }
 
         return cues;
+    }
+
+    /// <summary>The length of the riser of the boss piece in ticks (16 s).</summary>
+    private static int RiserTicks
+    {
+        get
+        {
+            var boss = MusicPieces.InRun[MusicTrack.BossFight];
+            return boss.Section(BossSections.Riser).Bars * boss.TicksPerBar;
+        }
     }
 }

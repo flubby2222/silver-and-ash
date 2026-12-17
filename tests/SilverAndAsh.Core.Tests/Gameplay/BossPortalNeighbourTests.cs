@@ -314,7 +314,8 @@ public class BossPortalNeighbourTests
         }
     }
 
-    private static int DownToHalf(GormBalance gorm) => gorm.MaxHealth - (int)MathF.Floor(gorm.MaxHealth * gorm.Phase2Health);
+    // Half his health: below the tension threshold, so the boss music's riser runs and its drop brings phase 2 (issue #1226).
+    private static int DownToHalf(GormBalance gorm) => gorm.MaxHealth - (gorm.MaxHealth / 2);
 
     private static GameWorld World(int seed, bool withBat, Balance? balance = null, Column[]? columns = null)
     {

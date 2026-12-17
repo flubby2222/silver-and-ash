@@ -23,8 +23,8 @@ internal sealed class SoundPlayer : IDisposable
     private readonly Dictionary<MusicTrack, MusicSource> _music;
     private readonly MusicMixer _mixer = new();
     private readonly MusicStream? _musicStream;
-    // The pieces of the files in assets/audio: the boss file has no sections yet (musik-boss-r43.ogg, issue #1207, is not cut),
-    // so the world's section changes of the boss fight are not played. With the file, this becomes MusicPieces.InRun.
+    // The pieces of the files in assets/audio - the same table the world plans with (MusicPieces.InRun, issue #1226): the
+    // sections of the boss piece are jump marks in musik-boss-r43.ogg.
     private readonly MusicPlanAdapter _adapter;
 
     // What happens to the music stream, frame by frame (no Raylib, tested): this class only does it.
@@ -60,7 +60,7 @@ internal sealed class SoundPlayer : IDisposable
         _sounds = sounds;
         _music = music;
         _musicStream = musicStream;
-        _adapter = new MusicPlanAdapter(MusicStream.SampleRate, track => _music.GetValueOrDefault(track), MusicPieces.Table);
+        _adapter = new MusicPlanAdapter(MusicStream.SampleRate, track => _music.GetValueOrDefault(track), MusicPieces.InRun);
         _log = log;
     }
 
