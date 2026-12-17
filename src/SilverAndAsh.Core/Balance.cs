@@ -1407,6 +1407,12 @@ public sealed record GormBalance
     /// <summary>Phase 2 (issue #1231): seconds of warning before his charge - not shortened in phase 2 ...</summary>
     public float ChargeWindUp { get; init; } = 0.8f;
 
+    /// <summary>
+    /// ... but every later charge (issue #1239) warns only this long (seconds); 0 = no warning at all: he runs the tick
+    /// the conditions hold - it only comes at a player who keeps far away.
+    /// </summary>
+    public float ChargeRepeatWindUp { get; init; } = 0f;
+
     /// <summary>... then he runs this fast (metres per second) ...</summary>
     public float ChargeSpeed { get; init; } = 16f;
 
@@ -1435,7 +1441,7 @@ public sealed record GormBalance
     public float ChargeRecoverTime { get; init; } = 2f;
 
     /// <summary>... and charges again at the earliest this many seconds after the run ended.</summary>
-    public float ChargeCooldown { get; init; } = 10f;
+    public float ChargeCooldown { get; init; } = 5f;
 }
 
 /// <summary>Balancing values of the ghoul.</summary>
