@@ -392,8 +392,8 @@ public sealed record GormSwung(int GormId, bool Hit) : GameEvent;
 public sealed record ColumnHit(Column Column, int Hits, int HitsToBreak) : GameEvent;
 
 /// <summary>
-/// <paramref name="Column"/> broke under its last blow (issue #590): from the next attack on it gives no cover and the
-/// way through its place is free.
+/// <paramref name="Column"/> broke under its last blow (issue #590) or at once under Gorm's charge (issue #1232): from
+/// the next attack on it gives no cover and the way through its place is free.
 /// </summary>
 public sealed record ColumnBroke(Column Column) : GameEvent;
 
@@ -450,7 +450,8 @@ public sealed record GormChargeHit(int GormId, int PlayerId) : GameEvent;
 
 /// <summary>
 /// Gorm's charge ran into a wall or another obstacle (issue #1231) - into <paramref name="Column"/> if it was a column,
-/// otherwise null. The column stays whole for now; issue #1232 makes it break.
+/// otherwise null. In a world a column never stops him: it breaks at once (<see cref="ColumnBroke"/>, issue #1232); only
+/// a Gorm acting without column wear crashes into one.
 /// </summary>
 public sealed record GormChargeCrashed(int GormId, Column? Column) : GameEvent;
 
