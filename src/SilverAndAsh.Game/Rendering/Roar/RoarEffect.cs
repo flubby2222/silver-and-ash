@@ -123,7 +123,7 @@ internal sealed class RoarEffect
         foreach (var roar in _roars)
         {
             var age = roar.Age - roar.Profile.ShakeStart;
-            if (age < 0f || age > roar.Profile.ShakeSeconds)
+            if (age < 0f || age > roar.Profile.ShakeSeconds || roar.StoppedAt < roar.Profile.ShakeStart)
             {
                 continue;
             }
@@ -221,13 +221,20 @@ internal sealed class RoarEffect
 
         public void Release(bool stopped)
         {
-            // The planned end (Gorm leaves the roar after its time) is no cut: shake and dust run out in full. Only an earlier stop is.
-            if (!stopped || Released || Age >= Profile.RoarSeconds - EarlyEndSlack)
+            if (!stopped || Released)
             {
                 return;
             }
 
+            // Every stop releases: the rings near Gorm are gone (he charges, he is dead).
             Released = true;
+
+            // The planned end (Gorm leaves the roar after its time) is no cut: shake and dust run out in full. Only an earlier stop is.
+            if (Age >= Profile.RoarSeconds - EarlyEndSlack)
+            {
+                return;
+            }
+
             StoppedAt = Age;
             var tick = (int)MathF.Floor(Age / TickSeconds);
             _pieces.RemoveAll(piece => piece.Start > tick);

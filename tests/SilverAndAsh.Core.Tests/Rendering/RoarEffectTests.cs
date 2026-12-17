@@ -228,6 +228,7 @@ public class RoarEffectTests
     {
         var profile = RoarProfile.Phase2.ForRoarSeconds(seconds);
 
+        Assert.Equal(MathF.Max(0.1f, seconds), profile.RoarSeconds);
         Assert.All(profile.RingStarts, start => Assert.True(float.IsFinite(start) && start > 0f));
         Assert.True(profile.RingStarts.Zip(profile.RingStarts.Skip(1)).All(pair => pair.Second > pair.First));
         Assert.Equal(0.27f * 0.1f, profile.RingStarts[0], 4);
@@ -371,6 +372,54 @@ public class RoarEffectTests
         // And a ring that leaves the mouth later is never near him.
         Run(roar, 0.5f, roaring: false);
         Assert.All(roar.Rings, ring => Assert.True(ring.Distance >= Game.ClearOfGormRadius));
+    }
+
+    [Fact]
+    public void At_the_planned_end_the_rings_near_Gorm_vanish_while_the_shake_and_the_dust_run_out()
+    {
+        // Review of PR 1242, third round: the planned end must release the near rings (he charges after the roar), without any cut.
+        var planned = Started();
+        var endless = Started();
+        RunAsTheGame(planned, Balance.Default.Gorm.RoarTime + Tick);
+        Run(endless, Balance.Default.Gorm.RoarTime + Tick);
+
+        Assert.Contains(endless.Rings, ring => ring.Distance < Game.ClearOfGormRadius);
+        Assert.NotEmpty(planned.Rings);
+        Assert.All(planned.Rings, ring => Assert.True(ring.Distance >= Game.ClearOfGormRadius));
+        Assert.NotEqual(Vector2.Zero, planned.Shake());
+        Assert.Equal(endless.Debris.Count, planned.Debris.Count);
+    }
+
+    [Theory]
+    [InlineData(0.02f, true)]
+    [InlineData(0.1f, false)]
+    public void A_stop_within_the_slack_before_the_planned_end_counts_as_the_end_and_an_earlier_one_cuts(float before, bool runsOut)
+    {
+        var stopAt = Balance.Default.Gorm.RoarTime - before;
+
+        // Look in the middle of the shake: a cut one has faded to nothing by then, one that runs out in full still shakes.
+        var cut = Started();
+        var length = (int)MathF.Round((Game.ShakeStart + 1.5f) / Tick);
+        for (var tick = 0; tick < length; tick++)
+        {
+            cut.Update(Tick, Spawn.Foot, tick * Tick < stopAt);
+        }
+
+        Assert.Equal(runsOut, cut.Shake() != Vector2.Zero);
+    }
+
+    [Fact]
+    public void When_Gorm_dies_before_the_first_ring_nothing_of_the_roar_ever_appears()
+    {
+        var roar = Started();
+        Run(roar, 0.2f);
+        for (var tick = 0; tick < 300; tick++)
+        {
+            roar.Update(Tick, Spawn.Foot, roaring: false);
+            Assert.Empty(roar.Rings);
+            Assert.Equal(Vector2.Zero, roar.Shake());
+            Assert.Empty(roar.Debris);
+        }
     }
 
     [Fact]
