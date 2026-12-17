@@ -37,7 +37,7 @@ internal sealed class RoarEffect
     private const float TickSeconds = 1f / 60f;
 
     // How long the shake takes to die down once the roar has stopped (Gorm dead or the state cut short).
-    private const float ShakeFadeSeconds = 0.25f;
+    internal const float ShakeFadeSeconds = 0.25f;
 
     // A stop within this many seconds before the planned end counts as the end (the state leaves the roar on a tick).
     private const float EarlyEndSlack = 0.05f;

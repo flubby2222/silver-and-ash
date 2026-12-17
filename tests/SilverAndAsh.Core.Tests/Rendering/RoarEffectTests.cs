@@ -291,7 +291,8 @@ public class RoarEffectTests
         Assert.Equal(0f, strongest);
 
         var shaken = Started();
-        Run(shaken, 0.5f);
+        // Just after the shake began (it begins with the first ring, which depends on the roar time).
+        Run(shaken, Game.ShakeStart + 0.1f);
         Assert.NotEqual(Vector2.Zero, shaken.Shake());
         Assert.NotEmpty(shaken.Rings);
         Assert.NotEmpty(shaken.Debris);
@@ -374,18 +375,27 @@ public class RoarEffectTests
         Assert.All(roar.Rings, ring => Assert.True(ring.Distance >= Game.ClearOfGormRadius));
     }
 
-    [Fact]
-    public void At_the_planned_end_the_rings_near_Gorm_vanish_while_the_shake_and_the_dust_run_out()
+    [Theory]
+    [InlineData(1.5f, true)]
+    [InlineData(2.0f, false)]
+    public void At_the_planned_end_the_rings_near_Gorm_vanish_while_the_shake_and_the_dust_run_out(float roarSeconds, bool ringNearAtEnd)
     {
         // Review of PR 1242, third round: the planned end must release the near rings (he charges after the roar), without any cut.
-        var planned = Started();
-        var endless = Started();
-        RunAsTheGame(planned, Balance.Default.Gorm.RoarTime + Tick);
-        Run(endless, Balance.Default.Gorm.RoarTime + Tick);
+        // The youngest ring is still nearer than the clear radius at the end of a 1.5 s roar, not of a 2.0 s one (about 4.5 m out).
+        var profile = RoarProfile.Phase2.ForRoarSeconds(roarSeconds);
+        var planned = new RoarEffect();
+        var endless = new RoarEffect();
+        planned.Start(profile, Spawn);
+        endless.Start(profile, Spawn);
+        for (var tick = 0; tick < (int)MathF.Round((roarSeconds + Tick) / Tick); tick++)
+        {
+            planned.Update(Tick, Spawn.Foot, tick * Tick < roarSeconds);
+            endless.Update(Tick, Spawn.Foot);
+        }
 
-        Assert.Contains(endless.Rings, ring => ring.Distance < Game.ClearOfGormRadius);
+        Assert.Equal(ringNearAtEnd, endless.Rings.Any(ring => ring.Distance < profile.ClearOfGormRadius));
         Assert.NotEmpty(planned.Rings);
-        Assert.All(planned.Rings, ring => Assert.True(ring.Distance >= Game.ClearOfGormRadius));
+        Assert.All(planned.Rings, ring => Assert.True(ring.Distance >= profile.ClearOfGormRadius));
         Assert.NotEqual(Vector2.Zero, planned.Shake());
         Assert.Equal(endless.Debris.Count, planned.Debris.Count);
     }
@@ -397,9 +407,9 @@ public class RoarEffectTests
     {
         var stopAt = Balance.Default.Gorm.RoarTime - before;
 
-        // Look in the middle of the shake: a cut one has faded to nothing by then, one that runs out in full still shakes.
+        // Look when a cut shake has faded to nothing (stop + fade + a few ticks); one that runs out in full still shakes then.
         var cut = Started();
-        var length = (int)MathF.Round((Game.ShakeStart + 1.5f) / Tick);
+        var length = (int)MathF.Round((stopAt + RoarEffect.ShakeFadeSeconds + (3 * Tick)) / Tick);
         for (var tick = 0; tick < length; tick++)
         {
             cut.Update(Tick, Spawn.Foot, tick * Tick < stopAt);
