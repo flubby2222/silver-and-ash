@@ -326,6 +326,7 @@ public class BalanceFileTests
     [InlineData("""{ "layout": { "corridorChance": 1.5 } }""", "layout.corridorChance")]
     [InlineData("""{ "gorm": { "phase2Health": 1.5 } }""", "gorm.phase2Health")]
     [InlineData("""{ "music": { "tensionHealth": 1.5 } }""", "music.tensionHealth")]
+    [InlineData("""{ "music": { "bossVolume": 2.5 } }""", "music.bossVolume")]
     [InlineData("""{ "gorm": { "swingArc": 400 } }""", "gorm.swingArc")]
     [InlineData("""{ "gorm": { "equipmentVampiricChance": 1.5 } }""", "gorm.equipmentVampiricChance")]
     [InlineData("""{ "gorm": { "extraSilver": -1 } }""", "gorm.extraSilver")]

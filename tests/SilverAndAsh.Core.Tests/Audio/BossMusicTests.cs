@@ -574,6 +574,27 @@ public class BossMusicTests
     }
 
     [Fact]
+    public void In_the_world_the_standard_threshold_is_three_quarters_of_Gorms_health()
+    {
+        // The verdict of the human after the boss test of 2026-12-17 (issue #1229): phase 2 comes earlier, so the riser
+        // begins when Gorm is down to 75 %. The only fixed number here; every other test takes the threshold from the balance.
+        var (world, gorm) = BossPieceIsPlaying(Tough);
+        var threeQuarters = (int)MathF.Floor(gorm.MaxHealth * 0.75f);
+
+        gorm.TakeDamage(gorm.Health - threeQuarters - 1, []);
+        world.Tick(PlayerInput.None);
+        Assert.DoesNotContain(world.Events, e => e is BossTensionReached);
+        Assert.DoesNotContain(world.Music.Score.Plan, entry => entry.Section == BossSections.Riser);
+
+        gorm.TakeDamage(1, []);
+        world.Tick(PlayerInput.None);
+        Assert.Contains(world.Events, e => e is BossTensionReached);
+        var riser = world.Music.Score.Plan.Single(entry => entry.Section == BossSections.Riser).Tick;
+        Assert.Equal(riser + RiserTicks, world.Music.PhaseChangeTick);
+        Assert.False(gorm.IsInPhase2);
+    }
+
+    [Fact]
     public void In_the_world_the_threshold_before_the_boss_piece_begins_waits_for_it_and_the_riser_takes_its_second_bar()
     {
         // The boss piece still waits for a bar of the level music: the riser waits too, so it never falls on the tick

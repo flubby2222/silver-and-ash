@@ -957,9 +957,17 @@ public sealed record MusicBalance
     /// <summary>
     /// The tension threshold (issues #1207 and #1226, music architecture, section 4): once Gorm's health falls to this
     /// share of his maximum, the riser of the boss music begins at the first bar boundary at least V later and runs once
-    /// (16 s); on the tick its drop begins, Gorm begins his phase 2. Proposal of the human: 0.6.
+    /// (16 s); on the tick its drop begins, Gorm begins his phase 2. Provisional: 0.75 (verdict of the human after the
+    /// boss test of 2026-12-17: phase 2 may come earlier than at 0.6; issue #1229).
     /// </summary>
-    public float TensionHealth { get; init; } = 0.6f;
+    public float TensionHealth { get; init; } = 0.75f;
+
+    /// <summary>
+    /// The volume of the boss fight music (before the master volume), 1 = the level of its file. Provisional: 1.41, about
+    /// 3 dB above the file (issue #1229). The file peaks at -7.4 dBFS and the music stream carries 32-bit floats, so the
+    /// factor may go above 1; <c>music.bossVolume</c> may be 2 at most (6 dB, peak still -1.4 dBFS).
+    /// </summary>
+    public float BossVolume { get; init; } = 1.41f;
 }
 
 /// <summary>

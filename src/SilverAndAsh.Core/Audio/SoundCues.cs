@@ -365,9 +365,6 @@ public static class SoundBoard
     /// <summary>Volume of the catacomb music (before <see cref="MasterVolume"/>); the file itself is about as loud as the title file (-22.5 LUFS, raised by 10 dB in issue #427).</summary>
     public const float CatacombsMusicVolume = 1f;
 
-    /// <summary>Volume of the boss fight music (before <see cref="MasterVolume"/>); the file has the catacombs' mean level (issue #427's yardstick).</summary>
-    public const float BossFightMusicVolume = 1f;
-
     /// <summary>Volume of the merchant's music (before <see cref="MasterVolume"/>); the file has the catacombs' mean level (issue #427's yardstick).</summary>
     public const float MerchantMusicVolume = 1f;
 
@@ -439,13 +436,20 @@ public static class SoundBoard
         _ => throw new ArgumentOutOfRangeException(nameof(track), track, "No file for this track."),
     };
 
-    /// <summary>The volume of <paramref name="track"/> (before <see cref="MasterVolume"/>), 0 for no music.</summary>
-    public static float MusicVolume(MusicTrack track) => track switch
+    /// <summary>The volume of <paramref name="track"/> (before <see cref="MasterVolume"/>) with the standard balancing, 0 for no music.</summary>
+    public static float MusicVolume(MusicTrack track) => MusicVolume(track, Balance.Default.Music);
+
+    /// <summary>
+    /// The volume of <paramref name="track"/> (before <see cref="MasterVolume"/>), 0 for no music. The boss fight music
+    /// takes its volume from <paramref name="music"/> (<see cref="MusicBalance.BossVolume"/>, issue #1229); the file of
+    /// the boss music itself stays as the human accepted it.
+    /// </summary>
+    public static float MusicVolume(MusicTrack track, MusicBalance music) => track switch
     {
         MusicTrack.None => 0f,
         MusicTrack.Title => TitleMusicVolume,
         MusicTrack.Catacombs => CatacombsMusicVolume,
-        MusicTrack.BossFight => BossFightMusicVolume,
+        MusicTrack.BossFight => music.BossVolume,
         MusicTrack.Merchant => MerchantMusicVolume,
         _ => throw new ArgumentOutOfRangeException(nameof(track), track, "No volume for this track."),
     };
