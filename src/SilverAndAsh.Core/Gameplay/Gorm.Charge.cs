@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Gameplay;
 // Issue #1231: the charge - in phase 2 his answer to a player who keeps their distance. A warning he does not shorten,
 // then a run at a player that turns only by ChargeTurnRate (step or dash aside in time and he runs past), then a long
 // rest. It ends on a player (damage and a knock away), on a wall or other obstacle, or after ChargeRunLength metres.
-// Columns stop him like a wall until issue #1232 lets him break through them.
+// Issue #1232: a column does not stop him - it breaks at once, and he runs on through its place.
 public sealed partial class Gorm
 {
     // A player counts as run into this much beyond touching his body (metres): the collision stops him right at
@@ -67,7 +67,8 @@ public sealed partial class Gorm
         var before = Position;
         // An attack like the bat's dive: the grave chill slows his walking, not his charge.
         var speed = _gorm.ChargeSpeed;
-        Move(level, Facing * speed, obstacles);
+        var ground = BreakThroughColumns(level, speed * SimulationClock.SecondsPerTick, events);
+        Move(ground, Facing * speed, obstacles);
         CountSteps(before, events);
         var ahead = Vector3.Dot((Position - before) with { Y = 0f }, Facing);
         _chargeTravelled += MathF.Max(0f, ahead);
@@ -93,6 +94,30 @@ public sealed partial class Gorm
         }
     }
 
+    // Issue #1232: every standing column his body touches on this tick's run of `step` metres breaks at once, the same
+    // way as under its last blow, and he runs on through its place. Returns the level to run in: without the broken
+    // columns (the world takes them out only after he acted). Without column wear nothing breaks - the column stops him
+    // like a wall.
+    private Level BreakThroughColumns(Level level, float step, ICollection<GameEvent> events)
+    {
+        if (_wear is null)
+        {
+            return level;
+        }
+
+        var from = new Vector2(Position.X, Position.Z);
+        var ahead = new Vector2(Facing.X, Facing.Z);
+        foreach (var column in StandingColumns(level)
+            .Where(column => Vector2.Dot(column.Centre - from, ahead) > 0f
+                && DistanceToSegment(column.Centre, from, from + (ahead * step)) <= BodySizes.Gorm.Radius + Column.Radius)
+            .ToList())
+        {
+            _wear.Shatter(column, Position.Y + (BodySizes.Gorm.Height / 2f), events);
+        }
+
+        return level.Columns.Any(_wear.IsBroken) ? level.WithColumns(StandingColumns(level)) : level;
+    }
+
     // A living player he touches in front of him, at the height of his body.
     private bool RunsInto(Player player)
     {
@@ -113,7 +138,8 @@ public sealed partial class Gorm
         events.Add(new GormChargeHit(Id, victim.Id) { Place = victim.Position });
     }
 
-    // The standing column right in front of him that stopped him, or null for a wall or other obstacle.
+    // The standing column right in front of him that stopped him (only without column wear, issue #1232), or null for a
+    // wall or other obstacle.
     private Column? ColumnAhead(Level level) =>
         StandingColumns(level)
             .Select(column => (Column: column, Offset: new Vector3(column.X - Position.X, 0f, column.Z - Position.Z)))
