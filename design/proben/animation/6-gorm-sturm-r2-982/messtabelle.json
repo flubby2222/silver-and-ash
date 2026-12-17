@@ -1,0 +1,518 @@
+[
+ {
+  "cfg": {
+   "v": 16.0,
+   "wn": 48,
+   "art": "A",
+   "kind": "treffer",
+   "d0": 24.0
+  },
+  "ende": 276,
+  "start": 50,
+  "kontakt": 156,
+  "v_max": 16.0,
+  "steht_s": 0.17,
+  "bereit_s": 1.35,
+  "angreifbar_s": 1.18,
+  "psi_max": 4.0,
+  "psi_rate": 6.0,
+  "hoehe_max": 4.19,
+  "hoehe_lauf": 4.19,
+  "breite_max": 2.5,
+  "boden_min": -0.018,
+  "keule_boden": 0.021,
+  "eindringen": 0.102,
+  "eindringen_wo": "upper_arm_px->torso",
+  "bildrand_ab": 4.61,
+  "rutsch_max": 0.211,
+  "rutsch_mittel": 0.114,
+  "rutsch_weg_max": 0.289,
+  "kontakte": 11,
+  "rutsch_anteil": 0.24,
+  "ik_fehler": 0.3454,
+  "ik_ticks_ueber_1cm": 43,
+  "zyklus_ticks": 29.3,
+  "doppelschritt_m": 7.82,
+  "kontakt_ticks": 3.1,
+  "flugteil": 0.83,
+  "rutsch_liste": [
+   {
+    "bein": "P",
+    "von": 0,
+    "bis": 28,
+    "versatz": 0.153
+   },
+   {
+    "bein": "P",
+    "von": 33,
+    "bis": 58,
+    "versatz": 0.152
+   },
+   {
+    "bein": "N",
+    "von": 92,
+    "bis": 95,
+    "versatz": 0.205
+   },
+   {
+    "bein": "N",
+    "von": 151,
+    "bis": 154,
+    "versatz": 0.211
+   },
+   {
+    "bein": "N",
+    "von": 171,
+    "bis": 276,
+    "versatz": 0.173
+   }
+  ]
+ },
+ {
+  "cfg": {
+   "v": 16.0,
+   "wn": 48,
+   "art": "A",
+   "kind": "leer",
+   "d0": 24.0
+  },
+  "ende": 316,
+  "start": 50,
+  "kontakt": 156,
+  "v_max": 16.0,
+  "steht_s": 0.88,
+  "bereit_s": 1.83,
+  "angreifbar_s": 0.95,
+  "psi_max": 12.1,
+  "psi_rate": 30.0,
+  "hoehe_max": 4.19,
+  "hoehe_lauf": 4.19,
+  "breite_max": 2.51,
+  "boden_min": -0.015,
+  "keule_boden": 0.021,
+  "eindringen": 0.102,
+  "eindringen_wo": "upper_arm_px->torso",
+  "bildrand_ab": 4.61,
+  "rutsch_max": 0.205,
+  "rutsch_mittel": 0.081,
+  "rutsch_weg_max": 0.289,
+  "kontakte": 13,
+  "rutsch_anteil": 0.19,
+  "ik_fehler": 0.1503,
+  "ik_ticks_ueber_1cm": 58,
+  "zyklus_ticks": 29.3,
+  "doppelschritt_m": 7.82,
+  "kontakt_ticks": 3.1,
+  "flugteil": 0.83,
+  "rutsch_liste": [
+   {
+    "bein": "P",
+    "von": 0,
+    "bis": 28,
+    "versatz": 0.153
+   },
+   {
+    "bein": "P",
+    "von": 33,
+    "bis": 58,
+    "versatz": 0.152
+   },
+   {
+    "bein": "N",
+    "von": 92,
+    "bis": 95,
+    "versatz": 0.205
+   }
+  ]
+ },
+ {
+  "cfg": {
+   "v": 16.0,
+   "wn": 48,
+   "art": "B",
+   "kind": "treffer",
+   "d0": 24.0
+  },
+  "ende": 276,
+  "start": 50,
+  "kontakt": 156,
+  "v_max": 16.0,
+  "steht_s": 0.17,
+  "bereit_s": 1.35,
+  "angreifbar_s": 1.18,
+  "psi_max": 4.0,
+  "psi_rate": 6.0,
+  "hoehe_max": 3.0,
+  "hoehe_lauf": 2.71,
+  "breite_max": 3.08,
+  "boden_min": -0.018,
+  "keule_boden": 0.013,
+  "eindringen": 0.101,
+  "eindringen_wo": "upper_arm_nx->torso",
+  "bildrand_ab": 4.54,
+  "rutsch_max": 0.211,
+  "rutsch_mittel": 0.086,
+  "rutsch_weg_max": 0.285,
+  "kontakte": 9,
+  "rutsch_anteil": 0.14,
+  "ik_fehler": 0.3454,
+  "ik_ticks_ueber_1cm": 25,
+  "zyklus_ticks": 29.3,
+  "doppelschritt_m": 7.82,
+  "kontakt_ticks": 3.1,
+  "flugteil": 0.83,
+  "rutsch_liste": [
+   {
+    "bein": "N",
+    "von": 92,
+    "bis": 95,
+    "versatz": 0.205
+   },
+   {
+    "bein": "N",
+    "von": 151,
+    "bis": 154,
+    "versatz": 0.211
+   },
+   {
+    "bein": "N",
+    "von": 171,
+    "bis": 276,
+    "versatz": 0.173
+   }
+  ]
+ },
+ {
+  "cfg": {
+   "v": 16.0,
+   "wn": 48,
+   "art": "B",
+   "kind": "leer",
+   "d0": 24.0
+  },
+  "ende": 316,
+  "start": 50,
+  "kontakt": 156,
+  "v_max": 16.0,
+  "steht_s": 0.88,
+  "bereit_s": 1.83,
+  "angreifbar_s": 0.95,
+  "psi_max": 12.1,
+  "psi_rate": 30.0,
+  "hoehe_max": 3.0,
+  "hoehe_lauf": 2.78,
+  "breite_max": 3.08,
+  "boden_min": -0.015,
+  "keule_boden": 0.013,
+  "eindringen": 0.101,
+  "eindringen_wo": "upper_arm_nx->torso",
+  "bildrand_ab": 4.54,
+  "rutsch_max": 0.205,
+  "rutsch_mittel": 0.053,
+  "rutsch_weg_max": 0.207,
+  "kontakte": 11,
+  "rutsch_anteil": 0.1,
+  "ik_fehler": 0.1503,
+  "ik_ticks_ueber_1cm": 40,
+  "zyklus_ticks": 29.3,
+  "doppelschritt_m": 7.82,
+  "kontakt_ticks": 3.1,
+  "flugteil": 0.83,
+  "rutsch_liste": [
+   {
+    "bein": "N",
+    "von": 92,
+    "bis": 95,
+    "versatz": 0.205
+   }
+  ]
+ },
+ {
+  "cfg": {
+   "v": 16.0,
+   "wn": 60,
+   "art": "A",
+   "kind": "treffer",
+   "d0": 24.0
+  },
+  "ende": 288,
+  "start": 62,
+  "kontakt": 168,
+  "v_max": 16.0,
+  "steht_s": 0.17,
+  "bereit_s": 1.35,
+  "angreifbar_s": 1.18,
+  "psi_max": 4.0,
+  "psi_rate": 6.0,
+  "hoehe_max": 4.21,
+  "hoehe_lauf": 4.21,
+  "breite_max": 2.5,
+  "boden_min": -0.018,
+  "keule_boden": 0.021,
+  "eindringen": 0.096,
+  "eindringen_wo": "upper_arm_px->torso",
+  "bildrand_ab": 4.61,
+  "rutsch_max": 0.211,
+  "rutsch_mittel": 0.114,
+  "rutsch_weg_max": 0.285,
+  "kontakte": 11,
+  "rutsch_anteil": 0.23,
+  "ik_fehler": 0.3454,
+  "ik_ticks_ueber_1cm": 48,
+  "zyklus_ticks": 29.3,
+  "doppelschritt_m": 7.82,
+  "kontakt_ticks": 3.1,
+  "flugteil": 0.83,
+  "rutsch_liste": [
+   {
+    "bein": "P",
+    "von": 0,
+    "bis": 33,
+    "versatz": 0.153
+   },
+   {
+    "bein": "P",
+    "von": 42,
+    "bis": 70,
+    "versatz": 0.152
+   },
+   {
+    "bein": "N",
+    "von": 104,
+    "bis": 107,
+    "versatz": 0.205
+   },
+   {
+    "bein": "N",
+    "von": 163,
+    "bis": 166,
+    "versatz": 0.211
+   },
+   {
+    "bein": "N",
+    "von": 183,
+    "bis": 288,
+    "versatz": 0.173
+   }
+  ]
+ },
+ {
+  "cfg": {
+   "v": 10.0,
+   "wn": 48,
+   "art": "A",
+   "kind": "treffer",
+   "d0": 24.0
+  },
+  "ende": 330,
+  "start": 50,
+  "kontakt": 210,
+  "v_max": 10.0,
+  "steht_s": 0.17,
+  "bereit_s": 1.35,
+  "angreifbar_s": 1.18,
+  "psi_max": 5.4,
+  "psi_rate": 8.1,
+  "hoehe_max": 4.19,
+  "hoehe_lauf": 4.19,
+  "breite_max": 2.5,
+  "boden_min": -0.018,
+  "keule_boden": 0.021,
+  "eindringen": 0.102,
+  "eindringen_wo": "upper_arm_px->torso",
+  "bildrand_ab": 4.61,
+  "rutsch_max": 0.252,
+  "rutsch_mittel": 0.114,
+  "rutsch_weg_max": 0.289,
+  "kontakte": 15,
+  "rutsch_anteil": 0.3,
+  "ik_fehler": 0.1678,
+  "ik_ticks_ueber_1cm": 55,
+  "zyklus_ticks": 35.2,
+  "doppelschritt_m": 5.86,
+  "kontakt_ticks": 4.9,
+  "flugteil": 0.72,
+  "rutsch_liste": [
+   {
+    "bein": "P",
+    "von": 0,
+    "bis": 28,
+    "versatz": 0.153
+   },
+   {
+    "bein": "P",
+    "von": 117,
+    "bis": 122,
+    "versatz": 0.252
+   },
+   {
+    "bein": "N",
+    "von": 225,
+    "bis": 330,
+    "versatz": 0.173
+   }
+  ]
+ },
+ {
+  "cfg": {
+   "v": 10.0,
+   "wn": 60,
+   "art": "A",
+   "kind": "leer",
+   "d0": 24.0
+  },
+  "ende": 382,
+  "start": 62,
+  "kontakt": 222,
+  "v_max": 10.0,
+  "steht_s": 0.88,
+  "bereit_s": 1.83,
+  "angreifbar_s": 0.95,
+  "psi_max": 16.3,
+  "psi_rate": 30.0,
+  "hoehe_max": 4.21,
+  "hoehe_lauf": 4.21,
+  "breite_max": 2.51,
+  "boden_min": -0.015,
+  "keule_boden": 0.021,
+  "eindringen": 0.096,
+  "eindringen_wo": "upper_arm_px->torso",
+  "bildrand_ab": 4.61,
+  "rutsch_max": 0.259,
+  "rutsch_mittel": 0.126,
+  "rutsch_weg_max": 0.27,
+  "kontakte": 16,
+  "rutsch_anteil": 0.3,
+  "ik_fehler": 0.1489,
+  "ik_ticks_ueber_1cm": 57,
+  "zyklus_ticks": 35.2,
+  "doppelschritt_m": 5.86,
+  "kontakt_ticks": 4.9,
+  "flugteil": 0.72,
+  "rutsch_liste": [
+   {
+    "bein": "P",
+    "von": 0,
+    "bis": 33,
+    "versatz": 0.153
+   },
+   {
+    "bein": "P",
+    "von": 129,
+    "bis": 134,
+    "versatz": 0.252
+   },
+   {
+    "bein": "P",
+    "von": 164,
+    "bis": 169,
+    "versatz": 0.258
+   },
+   {
+    "bein": "P",
+    "von": 199,
+    "bis": 204,
+    "versatz": 0.259
+   }
+  ]
+ },
+ {
+  "cfg": {
+   "v": 6.0,
+   "wn": 48,
+   "art": "A",
+   "kind": "treffer",
+   "d0": 24.0
+  },
+  "ende": 426,
+  "start": 50,
+  "kontakt": 306,
+  "v_max": 6.0,
+  "steht_s": 0.17,
+  "bereit_s": 1.35,
+  "angreifbar_s": 1.18,
+  "psi_max": 7.2,
+  "psi_rate": 10.7,
+  "hoehe_max": 4.19,
+  "hoehe_lauf": 4.19,
+  "breite_max": 2.51,
+  "boden_min": -0.018,
+  "keule_boden": 0.021,
+  "eindringen": 0.102,
+  "eindringen_wo": "upper_arm_px->torso",
+  "bildrand_ab": 4.61,
+  "rutsch_max": 0.208,
+  "rutsch_mittel": 0.128,
+  "rutsch_weg_max": 0.289,
+  "kontakte": 18,
+  "rutsch_anteil": 0.34,
+  "ik_fehler": 0.1725,
+  "ik_ticks_ueber_1cm": 79,
+  "zyklus_ticks": 43.0,
+  "doppelschritt_m": 4.3,
+  "kontakt_ticks": 8.6,
+  "flugteil": 0.63,
+  "rutsch_liste": [
+   {
+    "bein": "P",
+    "von": 0,
+    "bis": 28,
+    "versatz": 0.153
+   },
+   {
+    "bein": "P",
+    "von": 129,
+    "bis": 138,
+    "versatz": 0.208
+   },
+   {
+    "bein": "P",
+    "von": 172,
+    "bis": 181,
+    "versatz": 0.208
+   },
+   {
+    "bein": "P",
+    "von": 215,
+    "bis": 224,
+    "versatz": 0.208
+   },
+   {
+    "bein": "P",
+    "von": 322,
+    "bis": 426,
+    "versatz": 0.197
+   },
+   {
+    "bein": "N",
+    "von": 107,
+    "bis": 116,
+    "versatz": 0.165
+   },
+   {
+    "bein": "N",
+    "von": 150,
+    "bis": 159,
+    "versatz": 0.163
+   },
+   {
+    "bein": "N",
+    "von": 193,
+    "bis": 202,
+    "versatz": 0.163
+   },
+   {
+    "bein": "N",
+    "von": 236,
+    "bis": 245,
+    "versatz": 0.169
+   },
+   {
+    "bein": "N",
+    "von": 279,
+    "bis": 289,
+    "versatz": 0.151
+   }
+  ]
+ }
+]
