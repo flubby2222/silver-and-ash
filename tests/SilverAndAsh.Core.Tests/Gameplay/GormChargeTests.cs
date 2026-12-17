@@ -129,6 +129,39 @@ public class GormChargeTests
     }
 
     [Fact]
+    public void He_does_not_charge_at_a_player_a_column_hides_from_him()
+    {
+        // A column right on the line between them hides the player; without it he charges at once.
+        var level = LongHall();
+        var probe = new Player(level, new Random(0));
+        var column = new Column(probe.Position.X, probe.Position.Z + (Far / 2f));
+        var hidden = new Duel(Far, level: level.WithColumns([column]));
+        var open = new Duel(Far);
+        hidden.IntoPhase2();
+        open.IntoPhase2();
+
+        hidden.Run(1);
+        open.Run(1);
+
+        Assert.Contains(open.Events, e => e is GormWindUp { Attack: GormAttack.Charge });
+        Assert.DoesNotContain(hidden.Events, e => e is GormWindUp { Attack: GormAttack.Charge });
+    }
+
+    [Fact]
+    public void His_warning_before_a_charge_lasts_the_set_time_also_in_phase_2()
+    {
+        var duel = new Duel(Far);
+        duel.IntoPhase2();
+        duel.Run(Second, until: () => duel.ChargesWoundUp == 1);
+        var woundUp = duel.Ticks;
+
+        duel.Run(10 * Second, until: () => duel.Events.OfType<GormChargeStarted>().Any());
+
+        Assert.Single(duel.Events.OfType<GormChargeStarted>());
+        Assert.Equal(SimulationClock.SecondsToTicks(Values.ChargeWindUp), duel.Ticks - woundUp);
+    }
+
+    [Fact]
     public void In_phase_1_he_never_charges_however_far_away_the_player_stays()
     {
         var duel = new Duel(Far);
