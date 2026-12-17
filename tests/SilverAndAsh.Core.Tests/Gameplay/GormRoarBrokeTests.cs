@@ -79,6 +79,13 @@ public class GormRoarBrokeTests
     }
 
     [Fact]
+    public void The_rule_and_the_picture_agree_on_when_his_jaw_is_open()
+    {
+        // The rule (Gorm.RoarOpensAt) must not read the picture (architecture rule), so two numbers are held together here.
+        Assert.Equal(GormRoar.OpenAt, Gorm.RoarOpensAt, 0.0001f);
+    }
+
+    [Fact]
     public void No_jaw_break_comes_when_he_falls_before_his_jaw_is_open()
     {
         var scene = new Scene();
