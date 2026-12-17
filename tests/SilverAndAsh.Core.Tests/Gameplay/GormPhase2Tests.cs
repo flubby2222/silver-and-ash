@@ -12,6 +12,9 @@ public class GormPhase2Tests
     private static readonly int Second = SimulationClock.TicksPerSecond;
     private static readonly GormBalance Values = Balance.Default.Gorm;
 
+    /// <summary>Tough, but he never charges (issue #1231): no player is ever within a charge range of 0.</summary>
+    private static readonly Balance NoCharge = Tough with { Gorm = Tough.Gorm with { ChargeRange = 0f } };
+
     /// <summary>
     /// The damage that brings him from full health to half of it. Since issue #1226 his health no longer brings phase 2
     /// (the drop of the boss music does), so the tests call <see cref="Gorm.BeginPhase2"/> after it.
@@ -207,9 +210,10 @@ public class GormPhase2Tests
     public void In_phase_2_his_hammer_and_throw_warnings_are_shorter_by_the_set_factor(GormAttack attack)
     {
         // Close up for the hammer, beyond his near range for the throw.
+        // Without his charge (issue #1231): it comes first after the roar and knocks the player back into his near range.
         static int WindUp(bool phase2, GormAttack attack)
         {
-            var duel = new Duel(attack == GormAttack.Throw ? Values.NearRange + 2f : 3f);
+            var duel = new Duel(attack == GormAttack.Throw ? Values.NearRange + 2f : 3f, NoCharge);
             if (phase2)
             {
                 duel.IntoPhase2();

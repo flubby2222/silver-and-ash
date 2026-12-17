@@ -64,6 +64,7 @@ public static class BalanceFile
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
         "items.huntersEyeHeadshot", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
+        "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeCooldown",   // 0 = runs straight, at any distance, ... (issue #1231)
     };
 
     /// <summary>
@@ -131,6 +132,8 @@ public static class BalanceFile
         ["silver.batChance"] = 1,
         ["layout.corridorChance"] = 1,
         ["gorm.swingArc"] = 360,
+        ["gorm.chargeTurnRate"] = 360,   // at most a full turn a second - a player must be able to step out of his way (issue #1231)
+        ["gorm.chargeSpeed"] = 30,       // half a metre a tick: he never runs through a player's body between two ticks (issue #1231)
         ["music.tensionHealth"] = 1,   // a share of Gorm's health (issue #1207)
         ["music.bossVolume"] = 2,      // 6 dB above the file; its peak of -7.4 dBFS then stays below 0 (issue #1229)
         ["gorm.equipmentVampiricChance"] = 1,

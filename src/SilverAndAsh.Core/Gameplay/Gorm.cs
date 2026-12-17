@@ -15,6 +15,12 @@ public enum GormAttack
 
     /// <summary>Chain throw: a hook straight at the player, pulls them close - step aside or behind a pillar.</summary>
     Throw,
+
+    /// <summary>
+    /// Charge (issue #1231), only in phase 2: he runs at a player who keeps their distance, turning only slowly - step
+    /// or dash aside.
+    /// </summary>
+    Charge,
 }
 
 /// <summary>What Gorm is doing right now.</summary>
@@ -43,6 +49,9 @@ public enum GormState
 
     /// <summary>At half health he roars, head thrown back (no attack meanwhile) - then phase 2 begins.</summary>
     Roaring,
+
+    /// <summary>He runs his charge (issue #1231): fast, turning only by a limited rate, until he hits a player or a wall or has run its range.</summary>
+    Charging,
 }
 
 /// <summary>A stone falling from the ceiling: its shadow lies at <paramref name="At"/> on the floor; <paramref name="Progress"/> runs from 0 (just loose) to 1 (it lands).</summary>
@@ -58,9 +67,10 @@ public readonly record struct FallingStone(Vector3 At, float Progress);
 /// and pauses get faster, and every hammer blow shakes stones from the ceiling - each announced by its shadow on the
 /// floor. When he dies, his body stays where it fell. His hook aims ahead of a running player and locks shortly before
 /// the throw - stop or dodge then; after a long chase without an attack he stops and throws anyway, warned by the
-/// swinging hook (issue #437).
+/// swinging hook (issue #437). In phase 2 he also charges at a player who keeps their distance (issue #1231, see
+/// Gorm.Charge.cs) - the first time right after his roar.
 /// </summary>
-public sealed class Gorm : IEnemy
+public sealed partial class Gorm : IEnemy
 {
     /// <summary>The name shown above his health bar.</summary>
     public const string Name = "GORM, THE CHAINED";
@@ -350,6 +360,7 @@ public sealed class Gorm : IEnemy
         LyingHook = null;
         Attack = null;
         Begin(GormState.Roaring, _gorm.RoarTime);
+        _openingCharge = true;
         events.Add(new GormRoared(Id) { Place = Position });
     }
 
@@ -377,6 +388,7 @@ public sealed class Gorm : IEnemy
         // Online co-op rule 1: the nearest of THE living players.
         var target = EnemySteering.NearestLiving(players, Position);
         DropStones(players, events);
+        CoolCharge();
         switch (State)
         {
             case GormState.Walking:
@@ -400,6 +412,10 @@ public sealed class Gorm : IEnemy
             case GormState.Swinging:
                 Stand(level, obstacles);
                 SweepChain(level, players, events);
+                break;
+
+            case GormState.Charging:
+                RunCharge(level, target, players, obstacles, events);
                 break;
 
             case GormState.Stuck:
@@ -587,7 +603,7 @@ public sealed class Gorm : IEnemy
         }
 
         var distance = EnemySteering.FlatDistance(Position, target.Position);
-        var attack = ChooseAttack(level, target, distance) ?? ChaseThrow(level, target, distance);
+        var attack = ChooseCharge(level, target, distance) ?? ChooseAttack(level, target, distance) ?? ChaseThrow(level, target, distance);
         if (attack is { } chosen)
         {
             _chaseTicks = 0;
@@ -596,6 +612,7 @@ public sealed class Gorm : IEnemy
             {
                 GormAttack.Hammer => Quicker(_gorm.HammerWindUp),
                 GormAttack.Swing => Quicker(_gorm.SwingWindUp),
+                GormAttack.Charge => _gorm.ChargeWindUp,
                 _ => Quicker(_gorm.ThrowWindUp),
             });
             Attack = chosen;
@@ -714,6 +731,10 @@ public sealed class Gorm : IEnemy
                 _shelteredAtBreak.Clear();
                 Begin(GormState.Swinging, Quicker(_gorm.SwingTime));
                 events.Add(new GormSwingStarted(Id) { Place = Position });
+                break;
+
+            case GormAttack.Charge:
+                StartCharge(events);
                 break;
 
             default:

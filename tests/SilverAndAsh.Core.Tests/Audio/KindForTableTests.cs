@@ -89,6 +89,8 @@ public class KindForTableTests
         yield return ("HookHit", new HookHit(0));
         yield return ("GormRoared", new GormRoared(1));
         yield return ("GormDied", new GormDied(1));
+        yield return ("GormChargeCrashed", new GormChargeCrashed(1, null));
+        yield return ("GormChargeCrashed column", new GormChargeCrashed(1, column));
         yield return ("LevelUp", new LevelUp(0, 2));
         yield return ("WellOfSiriusUsed", new WellOfSiriusUsed(0));
         yield return ("WellOfSiriusGave", new WellOfSiriusGave(0));
@@ -98,6 +100,8 @@ public class KindForTableTests
         // Events no sound asks for.
         yield return ("WeaponSwitched", new WeaponSwitched(0, 1, WeaponKind.Pistol));
         yield return ("GormSwung", new GormSwung(1, true));
+        yield return ("GormChargeStarted", new GormChargeStarted(1));
+        yield return ("GormChargeHit", new GormChargeHit(1, 0));
     }
 
     [Fact]
@@ -243,6 +247,7 @@ public class KindForTableTests
         GormWindUp Hammer => GormHammerWindUp
         GormWindUp Swing => GormSwingWindUp
         GormWindUp Throw => GormThrowWindUp
+        GormWindUp Charge => GormRoar
         BatHit Strike => BatHurt
         GormHit Strike => GormHurt
         GormHit Strike critical => GormHeadHurt
@@ -289,6 +294,8 @@ public class KindForTableTests
         HookHit => GormHookHit
         GormRoared => GormRoar
         GormDied => GormDied
+        GormChargeCrashed => GormSlam
+        GormChargeCrashed column => GormSlam
         LevelUp => SkillPoint
         WellOfSiriusUsed => WellThrow
         WellOfSiriusGave => WellLuck
@@ -297,5 +304,7 @@ public class KindForTableTests
         PlayerArrived => TeleporterArrival
         WeaponSwitched => -
         GormSwung => -
+        GormChargeStarted => -
+        GormChargeHit => -
         """;
 }
