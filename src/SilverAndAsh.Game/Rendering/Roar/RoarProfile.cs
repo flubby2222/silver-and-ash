@@ -1,7 +1,7 @@
 namespace SilverAndAsh.Game.Rendering.Roar;
 
 /// <summary>
-/// How one roar looks (issue #1240): the rings of the pressure wave, solid blocks in the room that run from the mouth, the dust and chips from the ceiling, the dust
+/// How one roar looks (issue #1240): the rings of the pressure wave, thin hoops in the room that run from the mouth, the dust and chips from the ceiling, the dust
 /// wave at the feet and the trembling of the camera. All times in seconds from the start of the roar, all sizes in metres. The values are the variant B of the trial piece (design/proben/effekte/gorm-bruellen-1230/) and
 /// provisional until the play test: thickness of the rings and strength of the shake are the knobs. Only the roar of the phase change
 /// has an effect (issue #1240); later charges come without a roar.
@@ -9,7 +9,7 @@ namespace SilverAndAsh.Game.Rendering.Roar;
 /// </summary>
 internal sealed record RoarProfile
 {
-    /// <summary>The roar into phase 2: eight closed rings every seventh of a second, thin, with dust, chips, a dust wave and a strong shake.</summary>
+    /// <summary>The roar into phase 2: eight rings of two thin walls every seventh of a second, thin, with dust, chips, a dust wave and a strong shake.</summary>
     public static RoarProfile Phase2 { get; } = new();
 
     /// <summary>The roar time the default values are cut for (seconds, <c>gorm.roarTime</c> of the balance at the time of the first build).</summary>
@@ -85,7 +85,7 @@ internal sealed record RoarProfile
     /// <summary>How much of its width a ring loses over its life (0.5: half as wide at the end).</summary>
     public float RingThinning { get; init; } = 0.5f;
 
-    /// <summary>How many blocks make one ring.</summary>
+    /// <summary>How many corners one ring has.</summary>
     public int RingSegments { get; init; } = 28;
 
     /// <summary>When Gorm stops roaring, rings that have travelled less than this far (metres) vanish at once so nothing covers him as he charges.</summary>
@@ -104,10 +104,10 @@ internal sealed record RoarProfile
     public float DebrisTo { get; init; } = 100f / 60f;
 
     /// <summary>When the dust waves leave Gorm's feet; each is 30 pieces running outwards.</summary>
-    public IReadOnlyList<float> FloorWaves { get; init; } = [0.30f, 0.80f];
+    public IReadOnlyList<float> FloorWaves { get; init; } = [0.405f, 0.80f];
 
-    /// <summary>The camera starts to tremble this long after the roar began (with the first ring).</summary>
-    public float ShakeStart { get; init; } = 0.30f;
+    /// <summary>The camera starts to tremble this long after the roar began (with the first ring: 0.405 s at the default roar time, as the first of <see cref="RingStarts"/>).</summary>
+    public float ShakeStart { get; init; } = 0.405f;
 
     /// <summary>How long the camera trembles; the strength falls with the root of the time left (like the quake of a stone).</summary>
     public float ShakeSeconds { get; init; } = 2.2f;

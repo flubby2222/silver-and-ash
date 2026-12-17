@@ -13,12 +13,14 @@ namespace SilverAndAsh.Core.Tests.Rendering;
 public class RoarEffectTests
 {
     private const float Tick = 1f / 60f;
+    // The profile the game really uses: Phase2 cut for the roar time of the balance.
+    private static readonly RoarProfile Game = RoarProfile.Phase2.ForRoarSeconds(Balance.Default.Gorm.RoarTime);
     private static readonly RoarSpawn Spawn = new(new Vector3(10f, 0f, 10f), Vector3.UnitX, new Vector3(22f, 0f, 10f), 6f, 7);
 
     private static RoarEffect Started(float strength = 1f)
     {
         var roar = new RoarEffect { ShakeStrength = strength };
-        roar.Start(RoarProfile.Phase2, Spawn);
+        roar.Start(Game, Spawn);
         return roar;
     }
 
@@ -35,7 +37,7 @@ public class RoarEffectTests
     {
         // Before the order of 2026-12-17 fixed seconds (0.3 s / 2.4 s); now the shares of the roar's progress (27 % to 86.5 %).
         var roar = Started();
-        var profile = RoarProfile.Phase2;
+        var profile = Game;
         var first = profile.RingStarts.Min();
         Run(roar, first - 0.05f);
         Assert.Empty(roar.Rings);
@@ -95,7 +97,7 @@ public class RoarEffectTests
     public void The_wave_runs_at_the_player_whichever_way_Gorms_body_points()
     {
         var roar = new RoarEffect();
-        roar.Start(RoarProfile.Phase2, new RoarSpawn(new Vector3(10f, 0f, 10f), Vector3.UnitX, new Vector3(10f, 0f, -5f), 6f, 7));
+        roar.Start(Game, new RoarSpawn(new Vector3(10f, 0f, 10f), Vector3.UnitX, new Vector3(10f, 0f, -5f), 6f, 7));
         Run(roar, 0.8f);
 
         Assert.All(roar.Rings, ring => Assert.Equal(-Vector3.UnitZ, ring.Axis));
@@ -103,33 +105,103 @@ public class RoarEffectTests
     }
 
     [Fact]
-    public void A_ring_is_one_closed_band_across_its_way_without_a_gap_between_its_faces()
+    public void A_ring_is_a_closed_hoop_of_an_outer_and_an_inner_wall_with_the_width_and_depth_asked_for()
     {
         // Verdict 2026-12-17: "mach den mal als ein objekt. Sieht aus, als wär er aus vielen kacheln." - no single pieces, no gaps.
         var ring = new RoarRing(new Vector3(10f, 3f, 4f), Vector3.UnitX, 3f, 5f, 0.9f, 0f);
         var quads = RoarShell.Band(ring, 28, 0.4f);
 
-        Assert.Equal(28 * 4, quads.Count);
-        var half = 0.9f * 0.1f;
+        // Two walls per corner: the front and the back are left open (the double line that was accepted).
+        Assert.Equal(28 * 2, quads.Count);
+        var half = MathF.Min(0.9f * 0.1f, 0.4f / 2f);
+        var radii = new List<float>();
         foreach (var quad in quads)
         {
             foreach (var corner in new[] { quad.A, quad.B, quad.C, quad.D })
             {
-                // Across the way (plane x = 10, as deep as the band), at the outer radius or the inner one, round the centre line.
+                // Across the way (plane x = 10), as deep as asked, at the outer radius or the inner one round the centre line.
                 Assert.InRange(corner.X, 10f - half - 1e-3f, 10f + half + 1e-3f);
-                var round = new Vector2(corner.Y - 3f, corner.Z - 4f).Length();
-                Assert.InRange(round, 3f - 0.4f - 1e-3f, 3f + 1e-3f);
+                radii.Add(new Vector2(corner.Y - 3f, corner.Z - 4f).Length());
             }
         }
 
-        // The front faces (four per corner, the first of each) meet exactly at their edges, and the last meets the first: closed.
-        var fronts = quads.Where((_, index) => index % 4 == 0).ToList();
-        for (var i = 0; i < fronts.Count; i++)
+        Assert.Equal(3f, radii.Max(), 3);
+        Assert.Equal(3f - 0.4f, radii.Min(), 3);
+        Assert.Equal(2f * half, quads.SelectMany(quad => new[] { quad.A.X, quad.B.X, quad.C.X, quad.D.X }).Max() - quads.SelectMany(quad => new[] { quad.A.X, quad.B.X, quad.C.X, quad.D.X }).Min(), 3);
+
+        // Each wall meets the next exactly at its edge, and the last meets the first: closed, no gap.
+        foreach (var parity in new[] { 0, 1 })
         {
-            var next = fronts[(i + 1) % fronts.Count];
-            Assert.True(Vector3.Distance(fronts[i].B, next.A) < 1e-4f);
-            Assert.True(Vector3.Distance(fronts[i].C, next.D) < 1e-4f);
+            var walls = quads.Where((_, index) => index % 2 == parity).ToList();
+            for (var i = 0; i < walls.Count; i++)
+            {
+                var next = walls[(i + 1) % walls.Count];
+                Assert.True(Vector3.Distance(walls[i].B, next.A) < 1e-4f);
+                Assert.True(Vector3.Distance(walls[i].C, next.D) < 1e-4f);
+            }
         }
+    }
+
+    [Fact]
+    public void The_rings_keep_the_newest_when_more_than_the_most_rings_are_alive()
+    {
+        var starts = Enumerable.Range(0, 10).Select(i => i * 0.05f).ToArray();
+        var profile = Game with { RingStarts = starts, ShakeStart = 0f };
+        var roar = new RoarEffect();
+        roar.Start(profile, Spawn);
+        Run(roar, 0.5f);
+
+        Assert.Equal(RoarEffect.MostRings, roar.Rings.Count);
+        // The oldest two rings (starts 0 and 0.05, furthest out) are the ones dropped.
+        var oldest = RoarEffect.RingsAt(profile, roar.Mouth!.Value, Vector3.UnitX, 0.5f).First().Distance;
+        Assert.All(roar.Rings, ring => Assert.True(ring.Distance < oldest - 0.1f));
+    }
+
+    [Fact]
+    public void A_ring_runs_on_from_the_place_where_it_left_the_mouth_when_Gorm_walks_on()
+    {
+        var roar = Started();
+        Run(roar, Game.RingStarts[0] + 0.1f);
+        var ring = roar.Rings[0];
+        var origin = ring.Centre - (ring.Axis * ring.Distance);
+
+        // Gorm charges away (the mouth would follow him); the ring must not go with him.
+        roar.Update(Tick, Spawn.Foot + new Vector3(0f, 0f, 6f));
+        var later = roar.Rings[0];
+
+        Assert.True(later.Distance > ring.Distance);
+        Assert.True(Vector3.Distance(origin, later.Centre - (later.Axis * later.Distance)) < 1e-3f);
+    }
+
+    [Theory]
+    [InlineData(1.5f)]
+    [InlineData(2.0f)]
+    public void The_profile_cut_for_a_roar_keeps_shake_mouth_dust_and_floor_waves_at_their_share_of_its_progress(float seconds)
+    {
+        var profile = RoarProfile.Phase2.ForRoarSeconds(seconds);
+        var scale = seconds / 1.5f;
+
+        Assert.Equal(0.27f * seconds, profile.RingStarts[0], 4);
+        Assert.Equal(profile.RingStarts[0], profile.ShakeStart, 4);
+        Assert.Equal(0.5f * scale, profile.RiseSeconds, 4);
+        Assert.Equal(14f / 60f * scale, profile.DebrisFrom, 4);
+        Assert.Equal(100f / 60f * scale, profile.DebrisTo, 4);
+        Assert.Equal(profile.RingStarts[0], profile.FloorWaves[0], 4);
+        Assert.Equal(0.80f * scale, profile.FloorWaves[1], 4);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-3f)]
+    public void A_roar_of_no_length_still_gives_finite_rising_times_above_a_floor(float seconds)
+    {
+        var profile = RoarProfile.Phase2.ForRoarSeconds(seconds);
+
+        Assert.All(profile.RingStarts, start => Assert.True(float.IsFinite(start) && start > 0f));
+        Assert.True(profile.RingStarts.Zip(profile.RingStarts.Skip(1)).All(pair => pair.Second > pair.First));
+        Assert.Equal(0.27f * 0.1f, profile.RingStarts[0], 4);
+        Assert.Equal(0.1f / 1.5f * 0.5f, profile.RiseSeconds, 4);
+        Assert.True(float.IsFinite(profile.TotalSeconds));
     }
 
     [Fact]
@@ -197,7 +269,7 @@ public class RoarEffectTests
     public void The_shake_starts_with_the_first_ring_stays_below_its_strength_and_dies_down()
     {
         var roar = Started();
-        var profile = RoarProfile.Phase2;
+        var profile = Game;
         Run(roar, profile.ShakeStart - 0.05f);
         Assert.Equal(Vector2.Zero, roar.Shake());
 
@@ -256,24 +328,24 @@ public class RoarEffectTests
     {
         var roar = Started();
         Run(roar, 1.0f);
-        Assert.Contains(roar.Rings, ring => ring.Distance < RoarProfile.Phase2.ClearOfGormRadius);
-        Assert.Contains(roar.Rings, ring => ring.Distance >= RoarProfile.Phase2.ClearOfGormRadius);
+        Assert.Contains(roar.Rings, ring => ring.Distance < Game.ClearOfGormRadius);
+        Assert.Contains(roar.Rings, ring => ring.Distance >= Game.ClearOfGormRadius);
 
         roar.Update(Tick, Spawn.Foot, roaring: false);
 
         Assert.NotEmpty(roar.Rings);
-        Assert.All(roar.Rings, ring => Assert.True(ring.Distance >= RoarProfile.Phase2.ClearOfGormRadius));
+        Assert.All(roar.Rings, ring => Assert.True(ring.Distance >= Game.ClearOfGormRadius));
 
         // And a ring that leaves the mouth later is never near him.
         Run(roar, 0.5f, roaring: false);
-        Assert.All(roar.Rings, ring => Assert.True(ring.Distance >= RoarProfile.Phase2.ClearOfGormRadius));
+        Assert.All(roar.Rings, ring => Assert.True(ring.Distance >= Game.ClearOfGormRadius));
     }
 
     [Fact]
     public void The_roar_is_over_after_its_total_time_and_not_before()
     {
         var roar = Started();
-        Run(roar, RoarProfile.Phase2.TotalSeconds - 0.1f);
+        Run(roar, Game.TotalSeconds - 0.1f);
         Assert.True(roar.Active);
 
         Run(roar, 0.2f);
@@ -325,7 +397,7 @@ public class RoarEffectTests
         var roar = Started();
         Run(roar, 1f);
         roar.Start(RoarProfile.Phase2, Spawn with { Seed = 9 });
-        Run(roar, RoarProfile.Phase2.TotalSeconds - 0.9f);
+        Run(roar, Game.TotalSeconds - 0.9f);
         Assert.True(roar.Active);
 
         Run(roar, 1.2f);
@@ -336,7 +408,7 @@ public class RoarEffectTests
     public void The_mouth_rises_and_tips_back_in_half_a_second_after_the_shake_starts()
     {
         var roar = Started();
-        var profile = RoarProfile.Phase2;
+        var profile = Game;
         var before = roar.Mouth!.Value;
         Assert.Equal(Spawn.Foot.Y + profile.MouthRest.Height, before.Y, 3);
         Assert.Equal(Spawn.Foot.X + profile.MouthRest.Forward, before.X, 3);

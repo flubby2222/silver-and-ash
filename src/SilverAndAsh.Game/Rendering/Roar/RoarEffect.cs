@@ -51,6 +51,9 @@ internal sealed class RoarEffect
     /// <summary>The dust and chips alive now, for drawing.</summary>
     public IReadOnlyList<RoarDebris> Debris { get; private set; } = [];
 
+    /// <summary>The profile of the first running roar, if one runs (the drawing reads the widths from it).</summary>
+    public RoarProfile? Profile => _roars.Count == 0 ? null : _roars[0].Profile;
+
     /// <summary>The mouth of the first running roar (where the rings start), if one runs.</summary>
     public Vector3? Mouth => _roars.Count == 0 ? null : _roars[0].Mouth;
 
@@ -91,6 +94,7 @@ internal sealed class RoarEffect
             }
 
             roar.Mouth = MouthAt(roar, roar.Age);
+            roar.HoldOrigins();
         }
 
         _roars.RemoveAll(roar => roar.Age >= roar.Profile.TotalSeconds);
@@ -126,12 +130,12 @@ internal sealed class RoarEffect
     }
 
     /// <summary>The rings of one roar at <paramref name="age"/> seconds - the one place the ring arithmetic lives (tested).</summary>
-    public static IEnumerable<RoarRing> RingsAt(RoarProfile profile, Vector3 mouth, Vector3 axis, float age)
+    public static IEnumerable<RoarRing> RingsAt(RoarProfile profile, Vector3 mouth, Vector3 axis, float age, IReadOnlyList<Vector3?>? origins = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        foreach (var start in profile.RingStarts)
+        for (var i = 0; i < profile.RingStarts.Count; i++)
         {
-            var ringAge = age - start;
+            var ringAge = age - profile.RingStarts[i];
             if (ringAge < 0f || ringAge >= profile.RingSeconds)
             {
                 continue;
@@ -140,7 +144,9 @@ internal sealed class RoarEffect
             var life = ringAge / profile.RingSeconds;
             var distance = 0.3f + (profile.RingSpeed * ringAge * (1f - (0.3f * life)));
             var radius = profile.RingStartRadius + (profile.RingSpread * distance);
-            yield return new RoarRing(mouth + (axis * distance), axis, radius, distance, profile.RingThickness * (1f - (0.6f * life)), life);
+            // A ring runs on from the place where it left the mouth; it does not move with Gorm when he walks on.
+            var origin = origins is not null && i < origins.Count && origins[i] is { } fixedAt ? fixedAt : mouth;
+            yield return new RoarRing(origin + (axis * distance), axis, radius, distance, profile.RingThickness * (1f - (0.6f * life)), life);
         }
     }
 
@@ -160,7 +166,7 @@ internal sealed class RoarEffect
         var debris = new List<RoarDebris>();
         foreach (var roar in _roars)
         {
-            rings.AddRange(RingsAt(roar.Profile, roar.Mouth, roar.Spawn.Facing, roar.Age)
+            rings.AddRange(RingsAt(roar.Profile, roar.Mouth, roar.Spawn.Facing, roar.Age, roar.Origins)
                 .Where(ring => !roar.Released || ring.Distance >= roar.Profile.ClearOfGormRadius));
             roar.AddDebris(debris);
         }
@@ -201,6 +207,20 @@ internal sealed class RoarEffect
         public bool Released { get; set; }
 
         public Vector3 Mouth { get; set; }
+
+        // Where each ring left the mouth (null until it starts).
+        public Vector3?[] Origins { get; } = new Vector3?[profile.RingStarts.Count];
+
+        public void HoldOrigins()
+        {
+            for (var i = 0; i < Origins.Length; i++)
+            {
+                if (Origins[i] is null && Age >= Profile.RingStarts[i])
+                {
+                    Origins[i] = Mouth;
+                }
+            }
+        }
 
         public void AddDebris(List<RoarDebris> into)
         {

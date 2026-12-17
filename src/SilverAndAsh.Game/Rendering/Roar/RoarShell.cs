@@ -7,8 +7,8 @@ internal readonly record struct RoarQuad(Vector3 A, Vector3 B, Vector3 C, Vector
 
 /// <summary>
 /// The pressure wave of Gorm's roar (issue #1240) as geometry in the room, without a window: one ring is ONE closed body,
-/// a flat band (a polygon with few corners, as the style allows) standing across the way of the wave and centred on that way.
-/// It is built from faces that meet exactly at their edges and are drawn in one colour, so no single pieces or joints show.
+/// a thin hoop (a polygon with few corners, as the style allows) standing across the way of the wave and centred on that way.
+/// It is built from walls that meet exactly at their edges and are drawn in one colour, so no single pieces or joints show.
 /// A pillar or a wall hides it by depth like any other object and the weapon in the hand is drawn over it. Presentation only.
 /// </summary>
 internal static class RoarShell
@@ -21,8 +21,8 @@ internal static class RoarShell
 
     /// <summary>
     /// The faces of the band of <paramref name="ring"/>: <paramref name="segments"/> corners round, <paramref name="width"/>
-    /// metres reaching inwards from the ring's radius, as deep along the way as a fifth of the ring's thickness, but never deeper than wide. Four faces
-    /// per corner: front, back, outer wall, inner wall.
+    /// metres reaching inwards from the ring's radius, as deep along the way as a fifth of the ring's thickness, but never deeper than wide. Two faces
+    /// per corner: the outer wall and the inner wall (the front and the back are left open, so the ring shows as a double line); both are drawn from both sides.
     /// </summary>
     public static IReadOnlyList<RoarQuad> Band(RoarRing ring, int segments, float width)
     {
@@ -37,11 +37,9 @@ internal static class RoarShell
             return ring.Centre + (radial * radius) + (ring.Axis * depth);
         }
 
-        var quads = new List<RoarQuad>(segments * 4);
+        var quads = new List<RoarQuad>(segments * 2);
         for (var i = 0; i < segments; i++)
         {
-            quads.Add(new RoarQuad(Point(i, outer, half), Point(i + 1, outer, half), Point(i + 1, inner, half), Point(i, inner, half)));
-            quads.Add(new RoarQuad(Point(i, outer, -half), Point(i + 1, outer, -half), Point(i + 1, inner, -half), Point(i, inner, -half)));
             quads.Add(new RoarQuad(Point(i, outer, -half), Point(i + 1, outer, -half), Point(i + 1, outer, half), Point(i, outer, half)));
             quads.Add(new RoarQuad(Point(i, inner, -half), Point(i + 1, inner, -half), Point(i + 1, inner, half), Point(i, inner, half)));
         }
