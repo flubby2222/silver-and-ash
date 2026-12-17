@@ -146,7 +146,10 @@ public static class GormPose
         [ClubForearm] = new(14f),
     };
 
-    /// <summary>The roar into phase 2: leaning back, head in the neck, mouth wide, both arms up.</summary>
+    /// <summary>
+    /// Leaning back, head in the neck, mouth wide, both arms up: the warning of the charge (issue #1231), until it has a
+    /// pose of its own (#982). The roar into phase 2 has its own motion since #1241 (<see cref="GormRoar"/>).
+    /// </summary>
     public static IReadOnlyDictionary<string, GormJoint> Roar { get; } = new Dictionary<string, GormJoint>
     {
         [Torso] = new(16f), [Head] = new(38f), [Jaw] = new(-45f),
@@ -186,7 +189,7 @@ public static class GormPose
 
     /// <summary>
     /// The angle of every part (order of <see cref="Parts"/>) for <paramref name="motion"/>: the designer's poses,
-    /// eased in where the placeholder eased (wind-ups), the roar quickly in, held and down again.
+    /// eased in where the placeholder eased (wind-ups), the roar of phase 2 as <see cref="GormRoar" /> has it.
     /// </summary>
     public static void Joints(GormMotion motion, Span<GormJoint> joints)
     {
@@ -197,6 +200,13 @@ public static class GormPose
 
         var rest = motion.Phase2 ? Phase2Rest : Rest;
         var p = Math.Clamp(motion.Progress, 0f, 1f);
+        if (motion.State == GormState.Roaring)
+        {
+            // Issue #1241: the roar into phase 2 has a motion of its own (the designer's), over the whole state.
+            GormRoar.Joints(p, rest, joints);
+            return;
+        }
+
         var (pose, amount) = (motion.State, motion.Attack) switch
         {
             (GormState.WindingUp, GormAttack.Swing) => (SwingWindUp, MathF.Min(1f, p / SwingArmRaised)),
@@ -207,7 +217,6 @@ public static class GormPose
             (GormState.Throwing, _) => (Throw, 1f),
             (GormState.Slamming, _) => (Slam, 1f),
             (GormState.Stuck, _) => (Stuck, 1f),
-            (GormState.Roaring, _) => (Roar, MathF.Min(1f, MathF.Min(p, 1f - p) * 6f)),
             _ => (rest, 0f),
         };
 
