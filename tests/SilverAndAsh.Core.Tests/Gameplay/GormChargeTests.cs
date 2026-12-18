@@ -117,6 +117,9 @@ public class GormChargeTests
 
         /// <summary>The ticks at which he began to wind up a charge.</summary>
         public int ChargesWoundUp => Events.OfType<GormWindUp>().Count(w => w.Attack == GormAttack.Charge);
+
+        /// <summary>The charges that began to run (issue #1239: a later one has no wind-up to count).</summary>
+        public int ChargesStarted => Events.OfType<GormChargeStarted>().Count();
     }
 
     // ---- When he charges ------------------------------------------------------------------------------------------
@@ -191,16 +194,16 @@ public class GormChargeTests
 
         close.Run(10 * Second);
 
-        Assert.Equal(1, close.ChargesWoundUp);
+        Assert.Equal(1, close.ChargesStarted);
 
         // The same, but the player runs back during his rest - beyond the set distance he charges at once.
         var away = new Duel(Far, NoWait);
         away.IntoPhase2();
         away.UntilChargeStarts();
         away.UntilChargeEnds();
-        away.Run(10 * Second, Back, () => away.ChargesWoundUp == 2);
+        away.Run(10 * Second, Back, () => away.ChargesStarted == 2);
 
-        Assert.Equal(2, away.ChargesWoundUp);
+        Assert.Equal(2, away.ChargesStarted);
         Assert.True(FlatDistance(away.Gorm.Position, away.Player.Position) > Values.ChargeMinDistance);
     }
 
@@ -215,14 +218,122 @@ public class GormChargeTests
         var ended = duel.Ticks;
 
         // The player keeps between the set distance and his reach all the while.
-        for (var tick = 0; tick < 60 * Second && duel.ChargesWoundUp < 2; tick++)
+        for (var tick = 0; tick < 60 * Second && duel.ChargesStarted < 2; tick++)
         {
             var distance = FlatDistance(duel.Gorm.Position, duel.Player.Position);
             duel.Tick(distance < (Values.ChargeMinDistance + Values.ChargeRange) / 2f ? Back : PlayerInput.None);
         }
 
-        Assert.Equal(2, duel.ChargesWoundUp);
+        Assert.Equal(2, duel.ChargesStarted);
         Assert.Equal(SimulationClock.SecondsToTicks(Values.ChargeCooldown), duel.Ticks - ended);
+    }
+
+    // ---- Issue #1239: later charges without a warning ---------------------------------------------------------------
+
+    private static readonly Balance RepeatWarns = OnlyCharge with
+    {
+        Gorm = OnlyCharge.Gorm with { ChargeRepeatWindUp = 0.5f, ChargeCooldown = 0f },
+    };
+
+    private static float Mid => (Values.ChargeMinDistance + Values.ChargeRange) / 2f;
+
+    private static float Least => Values.ChargeMinDistance + 0.5f;
+
+    /// <summary>
+    /// The opening charge runs and misses (the player runs across); then the player runs back whenever he is nearer than
+    /// <paramref name="hold"/> until the next charge begins to run. Returns the tick on which the first one ended.
+    /// </summary>
+    private static int UntilSecondChargeStarts(Duel duel, float hold, bool firstHits = false)
+    {
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        duel.UntilChargeEnds(firstHits ? PlayerInput.None : Across);
+        var ended = duel.Ticks;
+        Assert.Equal(firstHits, duel.WasHit);
+
+        for (var tick = 0; tick < 60 * Second && duel.ChargesStarted < 2; tick++)
+        {
+            var distance = FlatDistance(duel.Gorm.Position, duel.Player.Position);
+            duel.Tick(distance < hold ? Back : PlayerInput.None);
+            Assert.NotEqual(GormState.WindingUp, duel.Gorm.State);
+        }
+
+        Assert.Equal(2, duel.ChargesStarted);
+        Assert.InRange(FlatDistance(duel.Gorm.Position, duel.Player.Position), Values.ChargeMinDistance, hold + 1.5f);
+        return ended;
+    }
+
+    [Fact]
+    public void The_roar_and_the_warning_come_only_before_the_first_charge()
+    {
+        var duel = new Duel(Far, OnlyCharge);
+
+        UntilSecondChargeStarts(duel, Mid);
+
+        Assert.Single(duel.Events.OfType<GormRoared>());
+        Assert.Equal(1, duel.ChargesWoundUp);
+    }
+
+    [Fact]
+    public void A_later_charge_starts_to_run_in_the_tick_he_chooses_it_after_the_waiting_time()
+    {
+        var duel = new Duel(Far, OnlyCharge);
+
+        // The first one hits and knocks the player away: he stands near Gorm, so only the waiting time is left to pass.
+        var ended = UntilSecondChargeStarts(duel, Mid, firstHits: true);
+
+        // The waiting time is the whole delay: no warning on top of it.
+        Assert.Equal(SimulationClock.SecondsToTicks(Values.ChargeCooldown), duel.Ticks - ended);
+        Assert.True(FlatDistance(duel.Gorm.Position, duel.Player.Position) > Values.ChargeMinDistance);
+    }
+
+    [Fact]
+    public void A_later_charge_warns_as_long_as_set_when_the_value_is_above_zero()
+    {
+        var duel = new Duel(Far, RepeatWarns);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        duel.UntilChargeEnds(Across);
+
+        duel.Run(10 * Second, Back, () => duel.ChargesWoundUp == 2);
+        var woundUp = duel.Ticks;
+        duel.Run(10 * Second, until: () => duel.ChargesStarted == 2);
+
+        Assert.Equal(2, duel.ChargesWoundUp);
+        Assert.Equal(SimulationClock.SecondsToTicks(RepeatWarns.Gorm.ChargeRepeatWindUp), duel.Ticks - woundUp);
+    }
+
+    [Fact]
+    public void At_the_least_distance_a_dash_aside_is_missed_by_a_charge_without_warning()
+    {
+        var duel = new Duel(Far, OnlyCharge);
+        UntilSecondChargeStarts(duel, Least);
+        var dodged = false;
+
+        duel.UntilChargeEnds(d =>
+        {
+            if (dodged || FlatDistance(d.Gorm.Position, d.Player.Position) > 4f)
+            {
+                return PlayerInput.None;
+            }
+
+            dodged = true;
+            return Across with { Dash = true };
+        });
+
+        Assert.True(dodged);
+        Assert.False(duel.WasHit, "He caught the player who dodged.");
+    }
+
+    [Fact]
+    public void At_the_least_distance_a_player_who_runs_straight_back_is_hit_by_a_charge_without_warning()
+    {
+        var duel = new Duel(Far, OnlyCharge);
+        UntilSecondChargeStarts(duel, Least);
+
+        duel.UntilChargeEnds(Back);
+
+        Assert.True(duel.WasHit, $"He ended at {duel.Gorm.Position}, the player at {duel.Player.Position}.");
     }
 
     // ---- Who is hit -----------------------------------------------------------------------------------------------

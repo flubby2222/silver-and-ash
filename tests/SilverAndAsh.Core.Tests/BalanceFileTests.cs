@@ -283,6 +283,18 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void Gorm_s_later_charges_may_come_without_a_warning_and_the_file_sets_it()
+    {
+        // Issue #1239: 0 = no warning before a later charge (the default); the file value is read, not ignored.
+        var none = BalanceFile.Parse("""{ "gorm": { "chargeRepeatWindUp": 0 } }""");
+        var some = BalanceFile.Parse("""{ "gorm": { "chargeRepeatWindUp": 0.4 } }""");
+
+        Assert.Equal(0f, none.Balance.Gorm.ChargeRepeatWindUp);
+        Assert.Empty(none.Warnings);
+        Assert.Equal(0.4f, some.Balance.Gorm.ChargeRepeatWindUp, 0.0001f);
+    }
+
+    [Fact]
     public void Gorm_s_charge_may_turn_a_full_circle_a_second_and_run_half_a_metre_a_tick()
     {
         // Issue #1231: the limits themselves are allowed.

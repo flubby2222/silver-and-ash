@@ -122,6 +122,17 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 17.12.2026 (#1239, spätere Anstürme ohne Ankündigung, vorläufig)
+
+**Anlass:** Urteil des Menschen zu #1231: Nach dem Phasenwechsel soll der Ansturm direkt nach dem Brüllen kommen; „die Sprintangriffe, die danach getriggert werden, sollen schneller triggern. Dazu soll keine Ankündigung kommen, da der Angriff nur kommt, wenn der Spieler kitet“, und „der Spieler ist weit von Gorm entfernt“. Der erste Ansturm bleibt wie er war (Brüllen 1,5 s, Laden 0,8 s). **Alle Werte vorläufig, gewählt von der Leitung bzw. Code-Sitzung.**
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `gorm.chargeRepeatWindUp` | – (alle Anstürme 0,8 s) | 0 s | Warnzeit jedes späteren Ansturms: 0 = er rennt in dem Tick los, in dem Abstand, Sicht und Wartezeit stimmen; ohne Warn-Ereignis. Der Wert bleibt einstellbar |
+| `gorm.chargeCooldown` | 10 s | 5 s | „schneller triggern“: Der Mensch nannte keine Zahl; der Auslöser bleibt der große Abstand (über 12 m, bis 20 m) |
+
+Null ist bei `chargeRepeatWindUp` erlaubt. Ausweichen bleibt möglich (Tests mit `Balance.Default`, Tick für Tick, aus knapp über 12 m Abstand): Ein Dash zur Seite wird verfehlt, wer geradeaus zurückläuft, wird getroffen. Ob 5 s zu oft oder die fehlende Warnung zu hart ist, entscheidet der Spieltest.
+
 ### Zwischenschritt – 17.12.2026 (#1231, Gorms Sturmangriff in Phase 2, vorläufig)
 
 **Anlass:** Issue #1231. Wer in Phase 2 Abstand hält, soll nicht mehr sicher sein: Gorm stürmt auf ihn los. Der erste Ansturm folgt direkt auf das Brüllen zum Phasenwechsel (auch aus der Nähe), danach wählt er ihn vor jedem anderen Angriff, sobald ein Spieler weiter als `chargeMinDistance` und höchstens `chargeRange` entfernt in Sicht steht und die Wartezeit um ist. **Alle Werte vorläufig, gewählt von der Code-Sitzung**; der Spieltest entscheidet.
@@ -137,7 +148,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `gorm.chargeDamage` | – | 30 | weniger als sein Hammer (40), so viel wie sein Schwung (30) |
 | `gorm.chargeKnockback` / `chargeKnockbackTime` | – | 4 m in 0,3 s | der Spieler fliegt weg und landet außerhalb der Hammer-Reichweite |
 | `gorm.chargeRecoverTime` | – | 2 s | er steht außer Atem: Zeit zum Zurückschlagen. In Phase 2 nicht verkürzt |
-| `gorm.chargeCooldown` | – | 10 s | frühestens so lange nach dem Ende des letzten Laufs der nächste |
+| `gorm.chargeCooldown` | – | 10 s (ab #1239: 5 s) | frühestens so lange nach dem Ende des letzten Laufs der nächste |
 
 Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit und Erholung; erlaubt ist sie bei Lenkung (geradeaus), Mindestabstand, Schaden, Stoß und Wartezeit.
 

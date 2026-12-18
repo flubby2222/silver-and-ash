@@ -36,6 +36,26 @@ public sealed partial class Gorm
             ? GormAttack.Charge
             : null;
 
+    // Issue #1239: the warning of this charge - the full one right after the roar, a later one as short as set (0: none).
+    private float ChargeWarning => _openingCharge ? _gorm.ChargeWindUp : _gorm.ChargeRepeatWindUp;
+
+    // Issue #1239: a later charge without a warning starts to run in the tick he chooses it - no wind-up, no roar, no
+    // GormWindUp event; the GormChargeStarted of the run is the first the world hears of it. False if he waits for a
+    // warning (or chooses no charge), then the normal walk goes on.
+    private bool StartUnwarnedCharge(Level level, Player target, float distance, ICollection<GameEvent> events)
+    {
+        if (ChargeWarning > 0f || ChooseCharge(level, target, distance) is null)
+        {
+            return false;
+        }
+
+        FaceTowards(target.Position);
+        Attack = GormAttack.Charge;
+        _lastAttack = GormAttack.Charge;
+        StartCharge(events);
+        return true;
+    }
+
     // The waiting time between two charges runs every tick, whatever he does.
     private void CoolCharge()
     {
