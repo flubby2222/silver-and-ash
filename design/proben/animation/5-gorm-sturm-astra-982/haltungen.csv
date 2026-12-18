@@ -1,0 +1,17 @@
+frame,phase,name
+0,01   ANKÜNDIGUNG,Nach dem Brüllen
+9,01   ANKÜNDIGUNG,Ziel fixieren
+16,01   ANKÜNDIGUNG,Tief vorspannen
+20,02   LAUF,Antritt · Kettenfuß
+22,02   LAUF,Abdruck
+25,02   LAUF,Keulenfuß setzt auf
+27,02   LAUF,Rückschwung
+32,02   LAUF  /  KURVE,Nach innen legen
+30,03   SÄULE  /  IM LAUF,Schulter durch
+53,04   TREFFER,Aufwärts stoßen
+61,04   TREFFER,Deckung offen
+80,04   TREFFER,Wieder bereit
+55,04   INS LEERE,Arme öffnen
+60,04   INS LEERE,Gegenstemmen
+65,04   INS LEERE,Deckung offen
+90,04   INS LEERE,Wieder bereit

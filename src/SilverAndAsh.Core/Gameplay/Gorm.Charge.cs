@@ -25,6 +25,18 @@ public sealed partial class Gorm
     private int _chargeCooldownTicks;
     private float _chargeTravelled;
 
+    /// <summary>
+    /// Ticks since the run began (0 in the tick it starts): for drawing the stride, which has no state progress of its
+    /// own (the run has no set length).
+    /// </summary>
+    public int ChargeTicks { get; private set; }
+
+    /// <summary>True if the run followed a warning (the wind-up), false if he broke into it from his walk (issue #1239).</summary>
+    public bool ChargeWarned { get; private set; }
+
+    /// <summary>How the last run ended - null while he runs and before the first run. For drawing his rest after it.</summary>
+    public GormChargeEnding? ChargeEnding { get; private set; }
+
     // The charge, if he chooses it now: only in phase 2, once its waiting time is over, at a player in sight and within
     // reach - and either farther than ChargeMinDistance or right after the roar. Draws no random number.
     private GormAttack? ChooseCharge(Level level, Player target, float distance) =>
@@ -70,6 +82,9 @@ public sealed partial class Gorm
     {
         _openingCharge = false;
         _chargeTravelled = 0f;
+        ChargeTicks = 0;
+        ChargeEnding = null;
+        ChargeWarned = State == GormState.WindingUp;
         Begin(GormState.Charging, 0f);
         events.Add(new GormChargeStarted(Id) { Place = Position });
     }
@@ -84,6 +99,7 @@ public sealed partial class Gorm
             TurnTowards(target.Position, _gorm.ChargeTurnRate * DegreesToRadians * SimulationClock.SecondsPerTick);
         }
 
+        ChargeTicks++;
         var before = Position;
         // An attack like the bat's dive: the grave chill slows his walking, not his charge.
         var speed = _gorm.ChargeSpeed;
@@ -97,20 +113,20 @@ public sealed partial class Gorm
         if (victim is not null)
         {
             HitWithCharge(victim, events);
-            EndCharge();
+            EndCharge(GormChargeEnding.Hit);
             return;
         }
 
         if (ahead < speed * SimulationClock.SecondsPerTick * ChargeBlockedShare)
         {
             events.Add(new GormChargeCrashed(Id, ColumnAhead(level)) { Place = Position });
-            EndCharge();
+            EndCharge(GormChargeEnding.Crashed);
             return;
         }
 
         if (_chargeTravelled >= _gorm.ChargeRunLength)
         {
-            EndCharge();
+            EndCharge(GormChargeEnding.RanOut);
         }
     }
 
@@ -170,8 +186,9 @@ public sealed partial class Gorm
             .FirstOrDefault();
 
     // The run is over: he stands winded (not shortened in phase 2), and the next charge waits.
-    private void EndCharge()
+    private void EndCharge(GormChargeEnding ending)
     {
+        ChargeEnding = ending;
         _chargeCooldownTicks = SimulationClock.SecondsToTicks(_gorm.ChargeCooldown);
         Begin(GormState.Recovering, _gorm.ChargeRecoverTime);
     }
