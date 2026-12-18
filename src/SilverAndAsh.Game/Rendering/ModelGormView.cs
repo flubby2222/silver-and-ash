@@ -62,6 +62,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     private bool _dead;
     private float _fall;
     private float _stridePhase;
+    private float _walkPace;   // his speed in the last frame before a charge: the phase keeps that pace while he runs
     private float _time;
 
     // How far a missed hook has fallen to the floor, 0 to 1 (issue #437).
@@ -102,7 +103,11 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
 
         // As the placeholder: the stride runs with his speed; dead he falls onto his back.
         var speed = new Vector2(gorm.Velocity.X, gorm.Velocity.Z).Length();
-        _stridePhase += speed * frameSeconds * 1.6f * MathF.PI;
+        // In his charge the phase keeps the pace of his walk (the run has its own stride, counted in ticks: GormCharge);
+        // at 16 m/s the walking rate would only make the first ticks of the run flicker.
+        var pace = gorm.State == GormState.Charging ? _walkPace : speed;
+        _walkPace = gorm.State == GormState.Charging ? _walkPace : speed;
+        _stridePhase += pace * frameSeconds * 1.6f * MathF.PI;
         var motion = GormMotion.Of(gorm, _stridePhase, MathF.Min(1f, speed));
         if (dead)
         {
@@ -112,7 +117,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         var fall = GormCorpse.Eased(_fall);
         var figure =
             Matrix4x4.CreateRotationX(-GormCorpse.FallAngle * fall) *
-            Matrix4x4.CreateTranslation(0f, (GormCorpse.Lift * fall) + GormRoar.FigureLift(model.Rig, motion), 0f) *
+            Matrix4x4.CreateTranslation(0f, (GormCorpse.Lift * fall) + GormPose.FigureLift(model.Rig, motion), 0f) *
             Matrix4x4.CreateRotationY(MathF.Atan2(gorm.Facing.X, gorm.Facing.Z)) *
             Matrix4x4.CreateTranslation(gorm.Position);
 

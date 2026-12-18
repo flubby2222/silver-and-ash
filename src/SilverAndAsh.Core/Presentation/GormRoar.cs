@@ -142,11 +142,17 @@ public static class GormRoar
     /// <summary>The lowest point of his boots (height above the figure's origin) in the pose of <paramref name="motion"/>.</summary>
     public static float SoleHeight(Rig rig, GormMotion motion)
     {
-        ArgumentNullException.ThrowIfNull(rig);
         Span<GormJoint> joints = stackalloc GormJoint[GormPose.Parts.Count];
+        GormPose.Joints(motion, joints);
+        return SoleHeight(rig, joints);
+    }
+
+    /// <summary>The lowest point of his boots (height above the figure's origin) with the parts turned as <paramref name="joints"/> say.</summary>
+    public static float SoleHeight(Rig rig, ReadOnlySpan<GormJoint> joints)
+    {
+        ArgumentNullException.ThrowIfNull(rig);
         Span<Matrix4x4> turns = stackalloc Matrix4x4[GormPose.Parts.Count];
         Span<Matrix4x4> frames = stackalloc Matrix4x4[GormPose.Parts.Count];
-        GormPose.Joints(motion, joints);
         GormPose.Turns(joints, turns);
         rig.Pose(turns, Matrix4x4.Identity, frames);
 
