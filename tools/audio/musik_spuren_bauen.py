@@ -12,6 +12,10 @@ Schreibt <tmp>/spuren43.pkl: Spuren (float32-Listen, Stereo, 68 s) vor der Gesam
 Die Quelle (bauen_r38 bis bauen_r43, klang_r31 und weitere Bausteine der Hörproben-Runden von Issue #907) liegt nur auf dem
 Branch `feat/soundtrack-beat-probe-907` (Commit bae5f350), nicht auf main. Entpacken zum Beispiel mit
   git archive bae5f350 design tools/audio | tar -x -C <quelle>
+Die Eingabe --basis (basis120.pkl, die Basisschleife auf 120 BPM) entsteht im ersten Schritt aus demselben Auszug:
+  python <quelle>/design/proben/audio/soundtrack-beat-907/runde31/basis31.py <basis120.pkl>
+(basis31.py nutzt tools/audio/musik_boss_haendler.py und synth.py aus dem Auszug). Reihenfolge von main aus: 1. Auszug entpacken,
+2. basis31.py, 3. dieses Skript (--quelle <quelle> --basis <basis120.pkl> --tmp <ordner>), 4. musik_spuren_proben.py --senken ...
 Dauer: einige Minuten (Hall des Chor-Risers in reinem Python); Zwischenstände liegen als pkl in <tmp>/t43.
 """
 import argparse

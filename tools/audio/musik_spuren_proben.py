@@ -8,12 +8,14 @@ Aufruf (Beispiel):
   python tools/audio/musik_spuren_proben.py --spuren <spuren43.pkl> --aus <Ordner> --von 28 --bis 44
       --eingebaut assets/audio/musik-boss-r43.ogg --kandidaten hat,arp,kick
 
-Schreibt in <aus>: NN-<name>.wav je Spur, 00-mischung-voll.wav, mix-ohne-<spur>-minus3db.wav / -minus6db.wav je Kandidat,
+Schreibt in <aus>: NN-<name>.wav je Spur, 00-mischung-voll.wav, mix-<spur>-minus3db.wav / -minus6db.wav je Kandidat,
 messwerte.json (und messwerte.md). Nur Standardbibliothek und ffmpeg. Spielt nichts ab.
 
 Eine Spur im ganzen Stück leiser mischen (so entstand die eingebaute Fassung von musik-boss-r43.ogg, Issue #1255):
   python tools/audio/musik_spuren_proben.py --spuren <spuren43.pkl> --aus <Ordner> --eingebaut <Datei vor der Änderung>
-      --senken hat=9 --runde-aus <Ordner für Vorher/Nachher>
+      --senken hat=9 --runde-aus <Ordner für Vorher/Nachher> [--messwerte <Name>.json]
+Schreibt in <runde-aus>: <name>-vorher.ogg, <name>-nachher.ogg (libvorbis q5), je ein Ausschnitt als WAV und die Messwerte (Vorgabe
+messwerte-neumischung.json).
 ACHTUNG: --senken erwartet eine POSITIVE Zahl = um so viele dB LEISER (hat=9 senkt die Hi-Hat um 9 dB; hat=-9 würde sie
 um 9 dB anheben). Die Gesamtverstärkung bleibt unverändert, das Stück wird nicht neu normiert.
 """
@@ -151,7 +153,7 @@ def crest(kanaele):
     return round(spitze_db(kanaele) - rms_db(kanaele), 1)
 
 
-def neumischung(sd, senken, aus, von, bis, eingebaut, name):
+def neumischung(sd, senken, aus, von, bis, eingebaut, name, messwerte):
     """Senkt Spuren im GANZEN Stück (je Spur dB) bei sonst gleicher Gesamtverstärkung, schreibt Vorher/Nachher als Ogg (wie im Spiel:
     libvorbis q5) und als Ausschnitt von bis. Spuren mit Blenden ("<spur>_blend") nötig, damit Anfang und Ende der Mischung stimmen."""
     aus.mkdir(parents=True, exist_ok=True)
@@ -185,7 +187,7 @@ def neumischung(sd, senken, aus, von, bis, eingebaut, name):
                           nachbar_999=round(max(nach), 6), erste_50ms_dbfs=round(anf, 1), letzte_50ms_dbfs=round(ende, 1))
         schreibe_wav(aus / (name + "-%s-%d-%ds.wav" % (t, von, bis)), [schnitt(c, von, bis) for c in ch])
         ausgabe[t]["ausschnitt_hat_bereich_rms_dbfs"] = round(rms_db([schnitt(c, von, bis) for c in ch]), 2)
-    (aus / "messwerte-runde2.json").write_text(json.dumps(ausgabe, indent=1), encoding="utf-8")
+    (aus / messwerte).write_text(json.dumps(ausgabe, indent=1), encoding="utf-8")
     print(json.dumps(ausgabe), flush=True)
 
 
@@ -194,6 +196,7 @@ def main():
     ap.add_argument("--senken", action="append", default=[], help="spur=dB (mehrfach), dB POSITIV = leiser (hat=9: Hi-Hat 9 dB leiser; hat=-9 würde sie anheben); mischt das ganze Stück neu")
     ap.add_argument("--runde-aus", default=None, help="Ordner für Vorher/Nachher (nur mit --senken)")
     ap.add_argument("--name", default="boss-r43")
+    ap.add_argument("--messwerte", default="messwerte-neumischung.json", help="Dateiname der Messwerte in --runde-aus (nur mit --senken)")
     ap.add_argument("--spuren", required=True)
     ap.add_argument("--aus", required=True)
     ap.add_argument("--von", type=float, default=28.0)
@@ -201,12 +204,14 @@ def main():
     ap.add_argument("--eingebaut", default=None, help="eingebaute OGG-Datei zum Vergleich der Mischung")
     ap.add_argument("--kandidaten", default="hat,arp,kick")
     a = ap.parse_args()
+    if a.senken and not a.eingebaut:
+        ap.error("--senken braucht --eingebaut (die Datei vor der Änderung, für Vorher/Nachher)")
     aus = Path(a.aus)
     aus.mkdir(parents=True, exist_ok=True)
     sd = pickle.loads(Path(a.spuren).read_bytes())
     if a.senken:
         senken = {x.split("=")[0]: float(x.split("=")[1]) for x in a.senken}
-        neumischung(sd, senken, Path(a.runde_aus or aus / "runde2"), int(a.von), int(a.bis), a.eingebaut, a.name)
+        neumischung(sd, senken, Path(a.runde_aus or aus / "runde2"), int(a.von), int(a.bis), a.eingebaut, a.name, a.messwerte)
         return
     g = lin(sd["g_db"])
     gesamt = [list(c) for c in sd["gesamt"]]
