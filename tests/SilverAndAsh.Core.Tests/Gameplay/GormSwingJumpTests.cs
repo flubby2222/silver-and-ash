@@ -22,40 +22,40 @@ public class GormSwingJumpTests
         return LevelParser.Parse(string.Join('\n', rows));
     }
 
-    /// <summary>
-    /// One duel tick by tick: a player three cells in front of Gorm, who presses jump <paramref name="pressBeforePass"/>
-    /// ticks before the chain passes them (null: stands still; negative: after it). Returns whether the sweep hit and
-    /// how high the feet were in the tick the chain passes.
-    /// </summary>
-    private static (bool Hit, float FeetAtPass) Duel(int? pressBeforePass)
+    // A player three cells in front of Gorm, who is looking at them.
+    private static (Level Level, Player Player, Gorm Gorm, List<Player> Players) Setup()
     {
         var level = Hall(GormX, GormZ - 3);
         var player = new Player(level, new Random(0), balance: Tough);
-        var gorm = new Gorm(9, Hall(GormX, GormZ).CellCenter(GormX, GormZ), new Random(1), -Vector3.UnitZ, Tough);
-        var players = new List<Player> { player };
-        var events = new List<GameEvent>();
-        var tick = 0;
+        var gorm = new Gorm(9, level.CellCenter(GormX, GormZ), new Random(1), -Vector3.UnitZ, Tough);
+        return (level, player, gorm, [player]);
+    }
 
-        void Step(PlayerInput input)
-        {
-            player.Tick(input);
-            gorm.Act(level, players, players.Select(p => p.Body).ToList(), events);
-        }
+    private static void Step(Level level, Player player, Gorm gorm, List<Player> players, PlayerInput input)
+    {
+        player.Tick(input);
+        gorm.Act(level, players, players.Select(p => p.Body).ToList(), []);
+    }
 
-        // A first pass without a jump finds the tick the sweep starts at (the fight does not depend on the jump).
+    /// <summary>
+    /// One duel tick by tick: the player presses jump <paramref name="pressBeforePass"/> ticks before the chain passes
+    /// them (null: stands still). Returns whether the sweep hit and how high the feet were as the chain passed.
+    /// </summary>
+    private static (bool Hit, float FeetAtPass) Duel(int? pressBeforePass)
+    {
+        var (level, player, gorm, players) = Setup();
         var sweepStart = SweepStartTick();
         var passAt = sweepStart + PassTick; // the chain passes in this tick's Act call (index passAt - 1)
         var health = player.Health;
         var feetAtPass = 0f;
-        for (; tick < passAt + 60 && (tick < sweepStart || gorm.State == GormState.Swinging); tick++)
+        for (var tick = 0; tick < passAt + 60 && (tick < sweepStart || gorm.State == GormState.Swinging); tick++)
         {
             if (tick == sweepStart)
             {
                 health = player.Health; // earlier attacks (the hammer) are not what this is about
             }
 
-            var press = pressBeforePass is { } before && tick == passAt - before;
-            Step(press ? JumpPressed : PlayerInput.None);
+            Step(level, player, gorm, players, pressBeforePass is { } before && tick == passAt - before ? JumpPressed : PlayerInput.None);
             if (tick == passAt - 1)
             {
                 feetAtPass = player.Position.Y;
@@ -65,17 +65,14 @@ public class GormSwingJumpTests
         return (player.Health < health, feetAtPass);
     }
 
+    // The tick the sweep starts at; the fight does not depend on the jump, so a run without one finds it.
     private static int SweepStartTick()
     {
-        var level = Hall(GormX, GormZ - 3);
-        var player = new Player(level, new Random(0), balance: Tough);
-        var gorm = new Gorm(9, Hall(GormX, GormZ).CellCenter(GormX, GormZ), new Random(1), -Vector3.UnitZ, Tough);
-        var players = new List<Player> { player };
+        var (level, player, gorm, players) = Setup();
         var tick = 0;
         for (; tick < 3600 && gorm.State != GormState.Swinging; tick++)
         {
-            player.Tick(PlayerInput.None);
-            gorm.Act(level, players, players.Select(p => p.Body).ToList(), []);
+            Step(level, player, gorm, players, PlayerInput.None);
         }
 
         Assert.Equal(GormState.Swinging, gorm.State);
