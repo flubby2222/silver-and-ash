@@ -1,0 +1,186 @@
+{
+ "von": 28.0,
+ "bis": 44.0,
+ "g_db": -3.8000000000000007,
+ "spuren": {
+  "bett": {
+   "nr": 1,
+   "datei": "01-bett.wav",
+   "text": "Basis/Bett (Chor-Orgel, Bass, mit Kick-Absenkung)",
+   "lufs": -27.4,
+   "lufs_gegen_mischung": -4.6,
+   "spitze_dbfs": -15.1,
+   "rms_dbfs": -28.5,
+   "anteil_leistung": 0.341,
+   "crest_db": 13.4,
+   "baender_db": [
+    -0.4,
+    -18.2,
+    -58.8
+   ],
+   "schwerpunkt_hz": 227,
+   "anschlaege_je_s": 0.0,
+   "laut_gain_db": 4.4
+  },
+  "kick": {
+   "nr": 2,
+   "datei": "02-kick.wav",
+   "text": "Kick",
+   "lufs": -27.0,
+   "lufs_gegen_mischung": -4.2,
+   "spitze_dbfs": -14.3,
+   "rms_dbfs": -28.0,
+   "anteil_leistung": 0.376,
+   "crest_db": 13.7,
+   "baender_db": [
+    -0.2,
+    -24.2,
+    -38.3
+   ],
+   "schwerpunkt_hz": 1444,
+   "anschlaege_je_s": 2.1,
+   "laut_gain_db": 4.0
+  },
+  "hat": {
+   "nr": 3,
+   "datei": "03-hat.wav",
+   "text": "Hi-Hat (16tel, Pegel wechselt je Schlag)",
+   "lufs": -34.7,
+   "lufs_gegen_mischung": -11.9,
+   "spitze_dbfs": -13.0,
+   "rms_dbfs": -41.6,
+   "anteil_leistung": 0.016,
+   "crest_db": 28.3,
+   "baender_db": [
+    -49.4,
+    -20.0,
+    -0.5
+   ],
+   "schwerpunkt_hz": 8144,
+   "anschlaege_je_s": 6.9,
+   "laut_gain_db": 11.7
+  },
+  "arp": {
+   "nr": 4,
+   "datei": "04-arp.wav",
+   "text": "Arpeggio (Klang mit eigenem Hall)",
+   "lufs": -44.2,
+   "lufs_gegen_mischung": -21.4,
+   "spitze_dbfs": -29.3,
+   "rms_dbfs": -47.3,
+   "anteil_leistung": 0.004,
+   "crest_db": 18.0,
+   "baender_db": [
+    -18.4,
+    -0.7,
+    -25.5
+   ],
+   "schwerpunkt_hz": 1418,
+   "anschlaege_je_s": 2.9,
+   "laut_gain_db": 21.2
+  },
+  "pumpe": {
+   "nr": 5,
+   "datei": "05-pumpe.wav",
+   "text": "Pumpe (Tiefton, setzt am Drop ein)",
+   "lufs": -28.4,
+   "lufs_gegen_mischung": -5.6,
+   "spitze_dbfs": -17.5,
+   "rms_dbfs": -30.0,
+   "anteil_leistung": 0.238,
+   "crest_db": 12.5,
+   "baender_db": [
+    -1.0,
+    -9.1,
+    -40.1
+   ],
+   "schwerpunkt_hz": 520,
+   "anschlaege_je_s": 0.1,
+   "laut_gain_db": 5.4
+  },
+  "chor": {
+   "nr": 6,
+   "datei": "06-chor.wav",
+   "text": "Chor-Riser samt Hallfahne (16 s bis 41 s)",
+   "lufs": -27.4,
+   "lufs_gegen_mischung": -4.6,
+   "spitze_dbfs": -15.4,
+   "rms_dbfs": -34.3,
+   "anteil_leistung": 0.088,
+   "crest_db": 18.9,
+   "baender_db": [
+    -2.7,
+    -5.4,
+    -41.1
+   ],
+   "schwerpunkt_hz": 651,
+   "anschlaege_je_s": 0.0,
+   "laut_gain_db": 4.4
+  },
+  "hall": {
+   "nr": 7,
+   "datei": "07-hall.wav",
+   "text": "Hall-Sende von Kick und Hi-Hat",
+   "lufs": -66.5,
+   "lufs_gegen_mischung": -43.7,
+   "spitze_dbfs": -50.3,
+   "rms_dbfs": -73.4,
+   "anteil_leistung": 0.0,
+   "crest_db": 21.8,
+   "baender_db": [
+    -17.7,
+    -17.7,
+    -1.3
+   ],
+   "schwerpunkt_hz": 7568,
+   "anschlaege_je_s": 3.1
+  }
+ },
+ "gegen_eingebaut": {
+  "rms_eingebaut_db": -23.78,
+  "rms_unterschied_db": -49.52,
+  "abstand_db": 25.7
+ },
+ "mischung": {
+  "lufs": -22.8,
+  "spitze_dbfs": -7.0,
+  "rms_dbfs": -23.8,
+  "baender_db": [
+   -0.7,
+   -11.8,
+   -18.3
+  ]
+ },
+ "mischungen": {
+  "mix-hat-minus3db.wav": {
+   "lufs": -22.9,
+   "spitze_dbfs": -8.2,
+   "lufs_gegen_voll": -0.1
+  },
+  "mix-hat-minus6db.wav": {
+   "lufs": -22.9,
+   "spitze_dbfs": -8.7,
+   "lufs_gegen_voll": -0.1
+  },
+  "mix-arp-minus3db.wav": {
+   "lufs": -22.8,
+   "spitze_dbfs": -7.0,
+   "lufs_gegen_voll": 0.0
+  },
+  "mix-arp-minus6db.wav": {
+   "lufs": -22.8,
+   "spitze_dbfs": -7.0,
+   "lufs_gegen_voll": 0.0
+  },
+  "mix-kick-minus3db.wav": {
+   "lufs": -23.5,
+   "spitze_dbfs": -7.7,
+   "lufs_gegen_voll": -0.7
+  },
+  "mix-kick-minus6db.wav": {
+   "lufs": -24.0,
+   "spitze_dbfs": -8.3,
+   "lufs_gegen_voll": -1.2
+  }
+ }
+}
