@@ -1332,10 +1332,14 @@ public sealed record GormBalance
     public float SwingReach { get; init; } = 12f;
 
     /// <summary>The swinging chain passes this high above his feet (metres) - from here ...</summary>
-    public float SwingLow { get; init; } = 1.1f;
+    public float SwingLow { get; init; } = 1.05f;
 
-    /// <summary>... to here: standing or jumping it hits, ducked in a dodge (1 m) not.</summary>
-    public float SwingHigh { get; init; } = 1.6f;
+    /// <summary>
+    /// ... to here: standing hits, ducked in a dodge (1 m) passes below, and a jump goes over it when the feet are above
+    /// this high as the chain passes - so a jump has to be near its top (feet 1.3 m, <see cref="PlayerBalance.JumpHeight"/>),
+    /// about a quarter of its time (0.22 s; issue #1252, provisional).
+    /// </summary>
+    public float SwingHigh { get; init; } = 1.2f;
 
     /// <summary>The swing sweeps from his left over the front to his right in this time (seconds) ...</summary>
     public float SwingTime { get; init; } = 0.6f;

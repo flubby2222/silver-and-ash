@@ -269,14 +269,17 @@ public class GormAttackTests
     }
 
     [Fact]
-    public void Jumping_does_not_save_from_the_chain_swing()
+    public void Jumping_too_late_does_not_save_from_the_chain_swing()
     {
+        // Issue #1252: the chain is low now and a jump at its top goes over it (GormSwingJumpTests); a jump that is
+        // pressed too late is still low in the air when the chain passes in front, and does not save.
         var duel = new Duel(3f);
         duel.UntilWindUp(GormAttack.Swing);
         var health = duel.Player.Health;
 
-        // Jump as the chain starts its sweep: the player is in the air when it comes past in front.
+        // The chain passes in front half way through its sweep; jump 10 ticks into it, 8 before it passes.
         duel.Run(2 * Second, until: () => duel.Gorm.State == GormState.Swinging);
+        duel.Run(10);
         duel.Tick(PlayerInput.None with { Jump = true });
         var airborneWhenHit = false;
         duel.Run(2 * Second, until: () =>
