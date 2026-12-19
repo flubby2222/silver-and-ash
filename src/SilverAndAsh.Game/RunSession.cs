@@ -22,6 +22,7 @@ internal sealed class RunSession
 {
     private readonly FileLog? _log;
     private float _roarShakeStrength = 1f;
+    private float _cameraShakeStrength = 1f;
     private readonly HudView? _hud;
     private readonly string _runLogPath;
 
@@ -67,6 +68,7 @@ internal sealed class RunSession
         NewWeaponView = () => new WeaponView(Player.Id);
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
@@ -117,6 +119,23 @@ internal sealed class RunSession
     public IWeaponView WeaponView { get; set; }
 
     public HitStop HitStop { get; private set; }
+
+    /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
+    public HitShake HitShake { get; private set; }
+
+    /// <summary>
+    /// The setting "camera shake", 0 to 1 (1 = full, 0 = the camera stands still; issue #1021): scales the shake of hits and of
+    /// Gorm's roar. It outlasts a restart.
+    /// </summary>
+    public float CameraShakeStrength
+    {
+        get => _cameraShakeStrength;
+        set
+        {
+            _cameraShakeStrength = value;
+            RoarShakeStrength = value;
+        }
+    }
 
     public Func<ThrownKnifeView> NewThrownKnifeView { get; set; }
 
@@ -242,6 +261,7 @@ internal sealed class RunSession
         ColumnLooks = new ColumnLooks();
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         DamageFeedback = new DamageFeedback();
         Roar = new RoarEffect();
         Roar.ShakeStrength = _roarShakeStrength;
