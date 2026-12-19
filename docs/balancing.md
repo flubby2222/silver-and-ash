@@ -198,7 +198,7 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 | Schuss + Haken-Treffer | −1,0 dBFS | `HookHit` hat keinen Ort, liegt in der Mitte (Pan 0); Haken-Treffer mit Seiten-Pan wäre lauter, kommt im Code aber nicht vor |
 | Schuss + Wurf-Ansage | −0,4 dBFS | Faktor 2,23 |
 
-Es gibt keinen Limiter; das Gerät schneidet bei ±1 hart ab. Die Umrechnung auf 48 kHz ist nicht gerechnet; Spitzen zwischen den Samples können sich um Zehntel dB verschieben. Nicht gerechnet sind außerdem der übrige Raumklang und zwei gleichzeitige Aufschläge. **Entscheidung:** Der Mensch hat die Abweichung am 2026-12-19 angenommen („Lassen“; Alternative war 1,6); der Wert 1,99 bleibt, geprüft wird im Spieltest nach Gehör.
+Es gibt keinen Limiter; das Gerät schneidet bei ±1 hart ab. Die Umrechnung auf 48 kHz ist nicht gerechnet; Spitzen zwischen den Samples können sich um Zehntel dB verschieben. Nicht gerechnet sind außerdem der übrige Raumklang und zwei gleichzeitige Aufschläge. **Stand der Musikdatei:** Alle Zahlen dieses Abschnitts sind mit `musik-boss-r43.ogg` vor #1255 (Hi-Hat 9 dB leiser) gerechnet. Mit der neuen Datei ergibt die Nachmessung auf dem Raster bei 1,99: Schuss + Aufschlag −0,4 dBFS (größter Faktor 2,28), Schuss + Treffer-Laut + Aufschlag −0,2 (2,14), Aufschlag −2,0, Schwung-Ansage −0,7; die versetzten und sample-genauen Fälle sind damit nicht neu gerechnet. **Entscheidung:** Der Mensch hat die Abweichung am 2026-12-19 angenommen („Lassen“; Alternative war 1,6); der Wert 1,99 bleibt, geprüft wird im Spieltest nach Gehör.
 
 Bots: Die Werte ändern nur den Zeitpunkt des Risers und einen Lautstärke-Faktor der Darstellung, keine Kampfwerte.
 
