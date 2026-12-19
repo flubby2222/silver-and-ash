@@ -2,19 +2,24 @@
 
 Aufruf: python boss_pegel.py <assets/audio> [Optionen] [Faktor ...]   (ohne Faktor: 1.41 1.99)
 
-Rechnung wie im Mischer: Musik x Faktor + Geraeusche im vollen Pegel (SoundBoard.SoundVolume = 1), alles x Master. Jedes
-Geraeusch setzt an jeder Stelle des Rasters der 40-s-Schleife ein; je Fall steht die schlechteste Spitze (nach dem
-Master), die Zahl der Stellen ueber 0 dBFS und der groesste Faktor, bei dem der Fall an keiner Stelle ueber 0 dBFS geht
-(exakt: je Sample ist die Bedingung |f*m + s| <= 1/Master linear in f; Bloecke, die nichts mehr ändern koennen, werden
+Rechnung wie im Spiel: je Stimme Lautstaerke x Pan-Gesetz von raylib je Kanal (raudio.c, MixAudioFrames: right = (pan+1)/2,
+left = 1-right, Gewinn = 0,5*x*(3-x*x); Mitte also 0,6875 je Kanal, Pan +-1 gibt 1 auf der einen Seite), die Summe aller
+Stimmen, danach x Master. Dahinter gibt es weder Clamp noch Limiter. Musik: Pan 0 (der Strom setzt nie einen Pan).
+Geraeusche im vollen Pegel (SoundBoard.SoundVolume = 1; Abstand daempft nur, der Pan wird beim Abstand kleiner).
+
+Jedes Geraeusch setzt an jeder Stelle des Rasters der 40-s-Schleife ein; je Fall steht die schlechteste Spitze (nach dem
+Master, beide Kanaele), die Zahl der Stellen ueber 0 dBFS und der groesste Faktor, bei dem der Fall an keiner Stelle ueber
+0 dBFS geht (exakt: je Sample ist |f*m + s| <= 1/Master linear in f; Bloecke, die nichts mehr aendern koennen, werden
 uebersprungen). Nur Standardbibliothek und ffmpeg.
 
 Optionen:
-  --raster S        Abstand der Einsatzstellen in Sekunden (Standard 0.01)
-  --master M        Master-Lautstaerke (Standard 0.7 = SoundBoard.MasterVolume)
-  --sound NAME=DATEI  Geraeusch hinzufuegen oder ersetzen (DATEI in der Audio-Ordner, nur die ersten 1,5 s zaehlen)
-  --fall A+B[+C]    Fall aus Geraeuschnamen (mit Musik), mehrfach; ohne --fall gelten die Standardfaelle unten
-  --mitte-daempfung G  zusaetzliche, UNBELEGTE Reihe: alles x G (Vermutung: raylib daempft mittig gepannte Stimmen auf
-                    0,6875); Standard 1 = keine zweite Reihe
+  --raster S          Abstand der Einsatzstellen in Sekunden (Standard 0.01)
+  --master M          Master-Lautstaerke (Standard 0.7 = SoundBoard.MasterVolume)
+  --max-pan P         groesster Pan eines Geraeuschs aus der Lage im Raum (Standard 0.8 = balance.json hearing.maxPan)
+  --sound NAME=DATEI  Geraeusch hinzufuegen oder ersetzen (nur die ersten 1,5 s zaehlen)
+  --pan NAME=WERT     Pan eines Geraeuschs festlegen, -1..1 (Standard: schuss 0 - eigene Geraeusche liegen in der Mitte,
+                      alle anderen +-max-pan; beide Seiten werden gerechnet und die schlechtere gilt)
+  --fall A+B[+C]      Fall aus Geraeuschnamen (mit Musik), mehrfach; ohne --fall gelten die Standardfaelle
 Standardgeraeusche: schuss, treffer, kopf, ansage, aufschlag, bruellen (alle Dateien p1-*).
 """
 import array
@@ -33,19 +38,33 @@ CASES = ["schuss", "treffer", "kopf", "ansage", "aufschlag", "bruellen", "schuss
          "schuss+ansage", "schuss+bruellen", "schuss+treffer+aufschlag"]
 
 
+def law(x):
+    """raylib: schneller Sinus-Naeherung 0,5*x*(3-x*x) auf [0..1]."""
+    return 0.5 * x * (3.0 - x * x)
+
+
+def gains(pan):
+    """(links, rechts) fuer einen Pan von -1..1."""
+    right = (pan + 1.0) / 2.0
+    return law(1.0 - right), law(right)
+
+
 def parse(argv):
-    opts = {"raster": 0.01, "master": 0.7, "mitte": 1.0, "sounds": dict(SOUNDS), "cases": [], "factors": []}
-    it = iter(argv[1:])
+    opts = {"raster": 0.01, "master": 0.7, "maxpan": 0.8, "sounds": dict(SOUNDS), "pans": {"schuss": 0.0}, "cases": [], "factors": []}
+    it = iter(argv)
     for arg in it:
         if arg == "--raster":
             opts["raster"] = float(next(it))
         elif arg == "--master":
             opts["master"] = float(next(it))
-        elif arg == "--mitte-daempfung":
-            opts["mitte"] = float(next(it))
+        elif arg == "--max-pan":
+            opts["maxpan"] = float(next(it))
         elif arg == "--sound":
             name, _, file = next(it).partition("=")
             opts["sounds"][name] = file
+        elif arg == "--pan":
+            name, _, value = next(it).partition("=")
+            opts["pans"][name] = float(value)
         elif arg == "--fall":
             opts["cases"].append(next(it))
         else:
@@ -67,50 +86,46 @@ def block_maxima(values):
     return [max(abs(v) for v in values[i:i + BLOCK]) for i in range(0, len(values), BLOCK)]
 
 
-def music_max(blocks, start, count):
-    """Obergrenze von |Musik| in [start, start+count) (Schleife)."""
-    first, last = start // BLOCK, (start + count - 1) // BLOCK
+def music_max(blocks, start):
+    """Obergrenze von |Musik| in [start, start+BLOCK) (Schleife)."""
+    first, last = start // BLOCK, (start + BLOCK - 1) // BLOCK
     return max(blocks[b % len(blocks)] for b in range(first, last + 1))
 
 
-def peak_at(channels, sound, offset, factor):
-    """Genaue Spitze der Summe (Musik x Faktor + Geraeusch) in beiden Kanaelen ab dem Frame offset."""
-    peak = 0.0
-    for music in channels:
-        n = len(music)
-        for j, s in enumerate(sound):
-            peak = max(peak, abs(factor * music[(offset + j) % n] + s))
-    return peak
+def peak_at(music, sound, start, factor):
+    n = len(music)
+    return max(abs(factor * music[(start + j) % n] + s) for j, s in enumerate(sound))
 
 
-def worst_peak(channels, blocks, sound, sblocks, offsets, factor, master):
+def worst_peak(chans, offsets, factor, master):
+    """chans: je Kanal (Musik, Musik-Bloecke, Geraeusch, Geraeusch-Bloecke). Schlechteste Spitze und Zahl der Stellen ueber 0 dBFS."""
     worst, over = 0.0, 0
     for off in offsets:
         position = 0.0
-        for k, smax in enumerate(sblocks):
-            bound = (factor * max(music_max(b, off + k * BLOCK, BLOCK) for b in blocks) + smax) * master
-            if bound <= position:
-                continue
-            chunk = sound[k * BLOCK:(k + 1) * BLOCK]
-            position = max(position, peak_at(channels, chunk, off + k * BLOCK, factor) * master)
+        for music, mblocks, sound, sblocks in chans:
+            for k, smax in enumerate(sblocks):
+                if (factor * music_max(mblocks, off + k * BLOCK) + smax) * master <= position:
+                    continue
+                chunk = sound[k * BLOCK:(k + 1) * BLOCK]
+                position = max(position, peak_at(music, chunk, off + k * BLOCK, factor) * master)
         worst = max(worst, position)
         over += position > 1.0
     return worst, over
 
 
-def largest_factor(channels, blocks, sound, sblocks, offsets, master):
-    """Groesster Faktor f, bei dem |f*m + s| * master <= 1 an jeder Stelle gilt (None: schon das Geraeusch allein zu laut)."""
+def largest_factor(chans, offsets, master):
+    """Groesster Faktor f mit |f*m + s| * master <= 1 an jeder Stelle (None: das Geraeusch allein ist schon zu laut)."""
     limit = 1 / master
-    if max(sblocks) > limit:
-        return None
     best = math.inf
-    for off in offsets:
-        for k, smax in enumerate(sblocks):
-            mmax = max(music_max(b, off + k * BLOCK, BLOCK) for b in blocks)
-            if mmax > 0 and (limit - smax) / mmax >= best:
-                continue
-            for music in channels:
-                n = len(music)
+    for music, mblocks, sound, sblocks in chans:
+        if max(sblocks) > limit:
+            return None
+        n = len(music)
+        for off in offsets:
+            for k, smax in enumerate(sblocks):
+                mmax = music_max(mblocks, off + k * BLOCK)
+                if mmax > 0 and (limit - smax) / mmax >= best:
+                    continue
                 for j in range(k * BLOCK, min(len(sound), (k + 1) * BLOCK)):
                     m = music[(off + j) % n]
                     if m:
@@ -122,30 +137,45 @@ def db(x):
     return 20 * math.log10(x) if x > 0 else -99.0
 
 
+def channels_for(music, sounds, parts, pans):
+    """Je Kanal: Musik mit Pan-Gesetz (Pan 0), Summe der Geraeusche mit ihrem Pan-Gewinn."""
+    mid = gains(0.0)
+    length = max(len(sounds[p]) for p in parts)
+    chans = []
+    for c in range(2):
+        mus = [v * mid[c] for v in music[c]]
+        snd = [sum(sounds[p][j] * gains(pans[p])[c] for p in parts if j < len(sounds[p])) for j in range(length)]
+        chans.append((mus, block_maxima(mus), snd, block_maxima(snd)))
+    return chans
+
+
 def main():
     folder = sys.argv[1]
-    opts = parse(sys.argv[1:])
+    opts = parse(sys.argv[2:])
     master = opts["master"]
     stereo = decode(folder, "musik-boss-r43.ogg", 2)
-    channels = [stereo[0::2], stereo[1::2]]
-    blocks = [block_maxima(c) for c in channels]
+    music = [stereo[0::2], stereo[1::2]]
     step = max(1, round(opts["raster"] * RATE))
-    offsets = range(0, len(channels[0]), step)
+    offsets = range(0, len(music[0]), step)
     sounds = {name: decode(folder, file, 1)[:int(SECONDS * RATE)] for name, file in opts["sounds"].items()}
-    print(f"Raster {opts['raster']} s ({len(offsets)} Stellen), Master {master}")
+    print(f"Raster {opts['raster']} s ({len(offsets)} Stellen), Master {master}, max. Pan {opts['maxpan']}, Pan-Gesetz von raylib")
     for case in opts["cases"]:
         parts = case.split("+")
-        sound = [sum(sounds[p][j] for p in parts if j < len(sounds[p])) for j in range(max(len(sounds[p]) for p in parts))]
-        sblocks = block_maxima(sound)
-        fmax = largest_factor(channels, blocks, sound, sblocks, offsets, master)
-        text = "kein Faktor (das Geraeusch allein ueberschreitet)" if fmax is None else f"{fmax:.3f}"
-        print(f"Fall Musik+{case}: groesster Faktor unter 0 dBFS (ohne Pan-Daempfung) = {text}")
+        sides = [1, -1] if any(p not in opts["pans"] for p in parts) else [1]
+        results = {}
+        for side in sides:
+            pans = {p: opts["pans"].get(p, side * opts["maxpan"]) for p in parts}
+            chans = channels_for(music, sounds, parts, pans)
+            fmax = largest_factor(chans, offsets, master)
+            peaks = {f: worst_peak(chans, offsets, f, master) for f in opts["factors"]}
+            results[side] = (fmax, peaks)
+        fmax_all = [r[0] for r in results.values()]
+        fmax = None if None in fmax_all else min(fmax_all)
+        text = "kein Faktor (ein Geraeusch allein ueberschreitet)" if fmax is None else f"{fmax:.3f}"
+        print(f"Fall Musik+{case}: groesster Faktor unter 0 dBFS = {text}")
         for factor in opts["factors"]:
-            worst, over = worst_peak(channels, blocks, sound, sblocks, offsets, factor, master)
-            line = f"  Faktor {factor}: Spitze {db(worst):+.1f} dBFS, Stellen ueber 0 dBFS: {over}/{len(offsets)}"
-            if opts["mitte"] != 1.0:
-                line += f"; [UNBELEGT, alles x {opts['mitte']}] Spitze {db(worst * opts['mitte']):+.1f} dBFS"
-            print(line)
+            worst, over = max((r[1][factor] for r in results.values()), key=lambda t: t[0])
+            print(f"  Faktor {factor}: Spitze {db(worst):+.1f} dBFS, Stellen ueber 0 dBFS: {over}/{len(offsets)}")
 
 
 main()

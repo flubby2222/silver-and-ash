@@ -161,28 +161,30 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
 | `music.tensionHealth` | 0,75 | 0,67 (**vorläufig**) | Der Riser beginnt bei 67 % von Gorms Gesundheit (Mitte von 65–70 %); Phase 2 beginnt weiter auf dem Drop, 16 s später |
-| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte Wert unter der Obergrenze 2,0 des Laders; ob er mit Geräuschen übersteuert, steht unter der Messung (ohne Pan-Dämpfung: ja, bei einzelnen Paaren) |
+| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte Wert unter der Obergrenze 2,0 des Laders; mit dem Pan-Gesetz von raylib bleibt er in allen gemessenen Fällen unter 0 dBFS (Abstand im schlimmsten Fall knapp 0,1 dB, siehe Messung) |
 
-**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, Raster 0,01 s = 6800 Einsatzstellen der 40-s-Schleife, Master 0,7; Rechnung: Musik × Faktor + Geräusche im vollen Pegel, an jedem Sample; die Pan-Dämpfung von raylib ist **nicht** eingerechnet, siehe unten). Spitze nach dem Master, schlimmste Stelle:
+**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, Raster 0,01 s = 6800 Einsatzstellen der 40-s-Schleife, Master 0,7). Rechnung je Kanal wie im Spiel: Musik × Faktor × Pan-Gewinn, plus Geräusche im vollen Pegel × Pan-Gewinn, an jedem Sample; Spitze nach dem Master, schlimmste Stelle.
+
+**Pan-Gesetz (belegt):** raylib mischt jede Stimme in `MixAudioFrames` (`src/raudio.c`, Tag 6.0; Tag 5.5 hat dieselbe Formel mit Pan 0..1) so: `right = (pan + 1)/2`, `left = 1 - right`, Gewinn je Kanal `0,5·x·(3 − x²)`. Mitte (Pan 0) gibt 0,6875 je Kanal, Pan ±1 gibt 1 auf der einen und 0 auf der anderen Seite. Dahinter gibt es weder Clamp noch Limiter. Musikströme und Geräusche laufen beide durch diese Funktion; der Standard-Pan ist 0. Die Version der mitgelieferten nativen DLL ist nur mittelbar belegt: Die Raylib-cs-8.1.0-Doku nennt „-1.0 left, 0.0 center, 1.0 right“, passend zum Kommentar in `SoundPlayer.cs`, und das ist der Pan-Bereich seit raylib 6.0.
+
+**Pans der Stimmen im Bosskampf** (aus dem Code): Musik Pan 0 (der Strom setzt keinen Pan). Der Schuss ist ein Geräusch des Spielers (`ShotFired : IPlayerSound`) und liegt in der Mitte (Pan 0). Gorms Geräusche (Aufschlag, Treffer-Laut, Schwung-Ansage, Brüllen) kommen aus der Lage im Raum; ihr Pan ist auf `hearing.maxPan` = 0,8 begrenzt (`Hearing.Pan`), gerechnet wird die schlechtere der beiden Seiten (+0,8 und −0,8).
 
 | Fall (Musik plus …) | Faktor 1,41 (vorher) | Faktor 1,99 (nachher) | größter Faktor unter 0 dBFS |
 |---|---|---|---|
-| Schuss | −1,8 dBFS | −0,8 dBFS | 2,43 |
-| Gorms Treffer-Laut (`treffer-2`) | −2,4 dBFS | −0,9 dBFS | 2,40 |
-| Gorms Kopftreffer | −3,2 dBFS | −1,6 dBFS | 2,68 |
-| Gorms Schwung-Ansage | −0,5 dBFS | **+0,8 dBFS** (13 Stellen) | 1,62 |
-| Gorms Aufschlag | −1,3 dBFS | −0,0 dBFS | 2,00 |
-| Gorms Brüllen | −3,6 dBFS | −1,5 dBFS | 2,53 |
-| Schuss + Treffer-Laut | −0,5 dBFS | **+0,7 dBFS** (3 Stellen) | 1,66 |
-| Schuss + Kopftreffer | −1,2 dBFS | −0,1 dBFS | 2,05 |
-| Schuss + Schwung-Ansage | −0,4 dBFS | **+0,8 dBFS** (12 Stellen) | 1,60 |
-| Schuss + Aufschlag | **+0,8 dBFS** (245 Stellen) | **+1,8 dBFS** (960 Stellen) | **0,81** |
-| Schuss + Brüllen | −1,4 dBFS | −0,6 dBFS | 2,26 |
-| Schuss + Treffer-Laut + Aufschlag | **+0,8 dBFS** (124 Stellen) | **+1,7 dBFS** (694 Stellen) | 0,94 |
+| Schuss | −5,0 dBFS | −4,1 dBFS | 4,16 |
+| Gorms Treffer-Laut (`treffer-2`) | −3,8 dBFS | −2,6 dBFS | 3,52 |
+| Gorms Kopftreffer | −4,7 dBFS | −3,4 dBFS | 3,93 |
+| Gorms Schwung-Ansage | −1,7 dBFS | −0,6 dBFS | 2,40 |
+| Gorms Aufschlag | −2,6 dBFS | −1,5 dBFS | 2,95 |
+| Gorms Brüllen | −5,5 dBFS | −3,8 dBFS | 3,70 |
+| Schuss + Treffer-Laut | −2,6 dBFS | −1,6 dBFS | 2,98 |
+| Schuss + Kopftreffer | −3,4 dBFS | −2,5 dBFS | 3,86 |
+| Schuss + Schwung-Ansage | −1,6 dBFS | −0,6 dBFS | 2,38 |
+| Schuss + Aufschlag | −0,9 dBFS | **−0,0 dBFS** | **2,02** |
+| Schuss + Brüllen | −4,3 dBFS | −3,4 dBFS | 3,68 |
+| Schuss + Treffer-Laut + Aufschlag | −0,9 dBFS | −0,1 dBFS | 2,08 |
 
-**Ergebnis ohne Pan-Dämpfung: Das Kriterium „Spitze unter 0 dBFS“ ist bei 1,99 nicht erfüllt.** Schuss + Aufschlag, Schuss + Treffer-Laut und die Schwung-Ansage (allein und mit Schuss) gehen über 0 dBFS; Schuss + Aufschlag schon mit 1,41, und der größte saubere Faktor für dieses Paar liegt bei 0,81. Im Spiel begrenzt nichts (kein Limiter, harter Schnitt am Gerät).
-
-**Pan-Dämpfung (unbelegt):** Es gibt die Vermutung, dass raylib mittig gepannte Stimmen (Pan 0) auf etwa 0,6875 (−3,25 dB) dämpft. Das ließ sich aus lokalen Quellen nicht belegen (das Raylib-cs-Paket enthält nur die Bindung und die native DLL, keinen raudio-Quelltext; die XML-Doku nennt keine Kurve). **Mit** dieser Vermutung (alles × 0,6875, nur für mittig gepannte Geräusche und den Musikstrom richtig) lägen alle Fälle bei 1,99 unter 0 dBFS, der schlimmste (Schuss + Aufschlag) bei −1,5 dBFS. Die Zahlen mit der Vermutung stehen nur als Hinweis; belegt sind nur die in der Tabelle.
+**Ergebnis: Das Kriterium „Spitze unter 0 dBFS“ ist bei 1,99 in allen zwölf Fällen erfüllt.** Der schlimmste Fall ist Schuss + Aufschlag (−0,0 dBFS, genauer etwa −0,1; Abstand zu 0 dBFS knapp 0,1 dB); der größte Faktor, bei dem alles unter 0 dBFS bleibt, ist 2,02 (die Obergrenze des Laders ist 2). Der Abstand ist klein. Nicht gerechnet: zwei Aufschläge oder Treffer-Laute gleichzeitig, Gorms Geräusche mit Pan ±1 (der Code begrenzt auf 0,8) und die übrigen Geräusche des Raums (Schritte, Ambiente); dort kann es enger werden. Ob es im Spiel zerrt, hört der Mensch im Spieltest.
 
 Bots: Die Werte ändern nur den Zeitpunkt des Risers und einen Lautstärke-Faktor der Darstellung, keine Kampfwerte.
 
