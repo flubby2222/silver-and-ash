@@ -40,7 +40,7 @@ Dieselbe Taste (Shift) macht am Boden ein Ausweichen und in der Luft einen Dash;
 - Es füllt sich dabei keine Ausdauer.
 - Es bricht die Erholung eines Nahkampfschlags und ein Nachladen ab (Tabelle [ActionPriority.cs](../../src/SilverAndAsh.Core/Gameplay/ActionPriority.cs)); die Wartezeit zwischen zwei Schüssen bleibt.
 - Läuft das Ausweichen über eine Kante, zählt der Luft-Dash als verbraucht (`_airDashUsed`).
-- Gorms Kettenschwung trifft nur Körper zwischen `balance:gorm.swingLow` und `balance:gorm.swingHigh` über seinen Füßen ([Gorm](gorm.md)); ob Ducken ihn unterläuft, ist ungeprüft. Bei den Blutgeschossen der Fledermaus ([Gegner](gegner.md)) ist es ebenfalls ungeprüft.
+- Gorms Kettenschwung trifft nur Körper zwischen `balance:gorm.swingLow` und `balance:gorm.swingHigh` über seinen Füßen ([Gorm](gorm.md)); der Ausweich-Körper (1 m) geht darunter durch, ein Sprung im Scheitel darüber (Standardwerte, `GormSwingJumpTests`, #1252). Bei den Blutgeschossen der Fledermaus ([Gegner](gegner.md)) ist es ebenfalls ungeprüft.
 
 ## Dash in der Luft (ist so)
 
