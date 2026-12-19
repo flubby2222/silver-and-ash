@@ -219,6 +219,111 @@ def ik_bein(seite, W, ziel_yz, start):
     return a
 
 
+# ------------------------------------------------------------------------------------------------------------------
+# Runde 2: Beugerichtung festhalten. Die Gauss-Newton-Suche kennt zwei Loesungen (Ellbogen/Knie vorn oder hinten) und sprang in Runde 1
+# beim Schwung auf die falsche: Ellbogen vorn-oben. Hier gilt die Beugerichtung der Ruhehaltung des Modells (Ellbogen hinten, Knie vorn).
+# ------------------------------------------------------------------------------------------------------------------
+def _beuge(P):
+    """Vorzeichenbehafteter Beugewinkel (Grad) in der Seitenebene (y, z) an der Mitte von P = (Wurzel, Gelenk, Ende)."""
+    u = P[1][1:] - P[0][1:]
+    f = P[2][1:] - P[1][1:]
+    return math.degrees(math.atan2(u[0] * f[1] - u[1] * f[0], float(u @ f)))
+
+
+def arm_punkte(seite, torso_w, a, spreiz=0.0):
+    pa, pf, pt = PIVOT["upper_arm_" + seite], PIVOT["forearm_" + seite], PIVOT["torso"]
+    fa = torso_w @ tr(pa - pt) @ rx(-a[0]) @ rz(spreiz)
+    ff = fa @ tr(pf - pa) @ rx(-a[1])
+    return [(fa @ np.r_[0, 0, 0, 1.0])[:3], (ff @ np.r_[0, 0, 0, 1.0])[:3], (ff @ np.r_[HAND[seite], 1])[:3]]
+
+
+def bein_punkte(seite, W, a):
+    pt, ps = PIVOT["thigh_" + seite], PIVOT["shin_" + seite]
+    ft = W @ tr(pt) @ rx(-a[0])
+    fs = ft @ tr(ps - pt) @ rx(-a[1])
+    return [(ft @ np.r_[0, 0, 0, 1.0])[:3], (fs @ np.r_[0, 0, 0, 1.0])[:3], (fs @ np.r_[ZEH[seite], 1])[:3]]
+
+
+def _gn_zweig(punkte, start, ziel, lam, klemme, s0, minw):
+    """Gauss-Newton wie oben, aber jede Annahme eines Schritts muss die Beugerichtung s0 (+1/-1) mit mindestens minw Grad halten."""
+    def ok(a):
+        b = _beuge(punkte(a))
+        return b * s0 >= minw
+
+    def pos(a):
+        return punkte(a)[2]
+    a = np.array(start, float)
+    if not ok(a):                                   # falsche Seite: von Beugungen der richtigen Seite neu beginnen
+        besser = None
+        for b2 in (-10, 10, -25, 25, -45, 45, -70, 70, -95, 95):
+            c = np.array([a[0], b2], float)
+            if ok(c):
+                if besser is None or abs(c[1] - a[1]) < abs(besser[1] - a[1]):
+                    besser = c
+        a = besser if besser is not None else a
+    for _ in range(40):
+        p = pos(a)
+        r = np.array([ziel[0] - p[1], ziel[1] - p[2]])
+        if abs(r).max() < 2e-4:
+            break
+        J = np.zeros((2, 2))
+        for i in range(2):
+            b = a.copy()
+            b[i] += 0.5
+            q = pos(b)
+            J[:, i] = [(q[1] - p[1]) / 0.5, (q[2] - p[2]) / 0.5]
+        da = np.clip(np.linalg.solve(J.T @ J + lam * np.eye(2), J.T @ r), -klemme, klemme)
+        if ok(a + da):
+            a = a + da
+            continue
+        # Schritt wuerde auf die falsche Seite kippen: Gelenk an der Grenze festhalten, nur die Wurzel nachfuehren
+        lo, hi = a[1], a[1] + da[1]
+        for _ in range(30):
+            mid = 0.5 * (lo + hi)
+            if ok(np.array([a[0], mid])):
+                lo = mid
+            else:
+                hi = mid
+        a = np.array([a[0] + da[0] * 0.5, lo])
+        for _ in range(12):                              # 1-D Gauss-Newton auf der Wurzel bei festem Gelenk
+            p = pos(a)
+            r = np.array([ziel[0] - p[1], ziel[1] - p[2]])
+            if abs(r).max() < 2e-4:
+                break
+            b = a.copy()
+            b[0] += 0.5
+            q = pos(b)
+            j = np.array([(q[1] - p[1]) / 0.5, (q[2] - p[2]) / 0.5])
+            a[0] += float(np.clip((j @ r) / (j @ j + 1e-9), -klemme, klemme))
+        break
+    return a
+
+
+def ik_arm2(seite, torso_w, ziel_yz, start, spreiz, s0, minw=8.0):
+    return _gn_zweig(lambda a: arm_punkte(seite, torso_w, a, spreiz), start, ziel_yz, 1e-5, 20, s0, minw)
+
+
+def ik_bein2(seite, W, ziel_yz, start, s0, minw=8.0):
+    return _gn_zweig(lambda a: bein_punkte(seite, W, a), start, ziel_yz, 1e-4, 15, s0, minw)
+
+
+def pitch_fuer(hoch, schulter_y):
+    """Rumpfnicken (Grad, negativ = vorn runter), bei dem der Schulterdrehpunkt auf der Hoehe schulter_y liegt, wenn die Huefte um hoch angehoben ist."""
+    d = PIVOT["upper_arm_px"] - PIVOT["torso"]
+    best = None
+    for h in np.arange(-60.0, 20.0, 0.05):
+        y = PIVOT["torso"][1] + hoch + math.cos(math.radians(h)) * d[1] + math.sin(math.radians(h)) * d[2]
+        if best is None or abs(y - schulter_y) < best[0]:
+            best = (abs(y - schulter_y), h)
+    return float(best[1])
+
+
+def ruhe_beugung():
+    """Vorzeichen der Beugung in der Ruhehaltung des Modells: (Arm, Bein) je Seite."""
+    F0 = rahmen({n: tuple(v) for n, v in ruhe().items()}, np.eye(4))
+    return {sd: (_beuge(arm_punkte(sd, F0["torso"], (0, 0))), _beuge(bein_punkte(sd, np.eye(4), (0, 0)))) for sd in ("nx", "px")}
+
+
 class Entwurf:
     """Parameter einer Fassung. Alle Laengen in m, Winkel in Grad, Zeiten in Ticks."""
     name = ""
@@ -254,6 +359,12 @@ class Entwurf:
     auslauf = 8.0            # Ticks Uebergang in den Stand
     lauern_nick = 1.2        # Atmen im Stand (Grad)
     lauern_kopf = 9.0        # Kopf tastet im Stand (Grad gieren)
+    # Runde 2
+    fix = False              # Beugerichtung festhalten (Ellbogen hinten, Knie vorn)
+    hoch = 0.0               # Hueften dauerhaft hoeher (m), Kriechen auf den Fuessen statt auf den Knien
+    schulter_y = None        # Soll-Hoehe des Schulterdrehpunkts im Kriechen (m); setzt Rumpfnicken so, dass die Schultern dort bleiben
+    leg_z = 0.0              # Zehen sitzen so viel weiter vorn (unter der Huefte), m
+    kopf_hebt = 0.8          # Anteil des Rumpfnickens, den der Kopf ausgleicht
 
 
 ENTWUERFE = {}
@@ -319,7 +430,9 @@ def bahn(e):
     HAND_RUHE_Y = {s: float(hand_welt(F0, s)[1]) for s in ("nx", "px")}
     seiten = {"nx": Hand(e.reach_f, e.reach_r, 0.0, stride), "px": Hand(e.reach_f, e.reach_r, e.off, stride)}
     beine = {"nx": Hand(e.leg_f, e.leg_r, e.off + e.bein_lag, stride), "px": Hand(e.leg_f, e.leg_r, e.bein_lag, stride)}
-    TOE_Z = {sd: float(toe_welt(F0, sd)[2]) for sd in ("nx", "px")}
+    TOE_Z = {sd: float(toe_welt(F0, sd)[2]) + e.leg_z for sd in ("nx", "px")}
+    zweig = ruhe_beugung() if e.fix else None
+    pitch_off = e.pitch_off if e.schulter_y is None else pitch_fuer(e.hoch, e.schulter_y)
     TOE_Y = {sd: float(toe_welt(F0, sd)[1]) for sd in ("nx", "px")}
     warm_b = {"nx": [0.0, 0.0], "px": [0.0, 0.0]}
     # Bodenmitte der Standphase: wann die px-Hand ihre Standphase hat, fuer die Rumpfrollen
@@ -348,22 +461,22 @@ def bahn(e):
                 return phi - ph
             rollen = -e.roll * (math.cos(2 * math.pi * (phi - ph_mitte["px"])) * 0.5 - math.cos(2 * math.pi * (phi - ph_mitte["nx"])) * 0.5) * 2
             gier = -e.yaw * math.cos(2 * math.pi * (phi - ph_plant["px"])) * 0.5 + e.yaw * math.cos(2 * math.pi * (phi - ph_plant["nx"])) * 0.5
-            nick = e.pitch_off + e.pitch * math.cos(2 * math.pi * 2 * (phi - ph_plant["nx"]))
+            nick = pitch_off + e.pitch * math.cos(2 * math.pi * 2 * (phi - ph_plant["nx"]))
             bob = e.bob * (0.5 + 0.5 * math.cos(2 * math.pi * 2 * (phi - ph_plant["nx"]) + math.pi))
             surge = e.surge * math.sin(2 * math.pi * (phi + e.surge_ph))
             z_vis = zw + surge * gew
-            fig = tr([0, bob * gew + 0.0, z_vis - zw]) @ ry(-e.yaw_hip * gier * gew)
+            fig = tr([0, bob * gew + e.hoch * gew, z_vis - zw]) @ ry(-e.yaw_hip * gier * gew)
             tors = [nick * gew + w_stand["torso"][0] * (1 - gew), gier * gew * (1 + 0.0), rollen * gew]
             winkel["torso"] = tors
             phi_k = phi - e.kopf_lag * V / 60.0 / stride
             gier_k = -e.yaw * math.cos(2 * math.pi * (phi_k - ph_plant["px"])) * 0.5 + e.yaw * math.cos(2 * math.pi * (phi_k - ph_plant["nx"])) * 0.5
             roll_k = -e.roll * (math.cos(2 * math.pi * (phi_k - ph_mitte["px"])) * 0.5 - math.cos(2 * math.pi * (phi_k - ph_mitte["nx"])) * 0.5) * 2
-            winkel["head"] = [e.kopf_nick * math.cos(2 * math.pi * 2 * (phi_k - ph_plant["nx"] + 0.1)) * gew - nick * 0.4 * gew,
+            winkel["head"] = [e.kopf_nick * math.cos(2 * math.pi * 2 * (phi_k - ph_plant["nx"] + 0.1)) * gew - nick * (e.kopf_hebt if e.fix else 0.4) * gew,
                               (-e.kopf_gegen * gier_k + 0.0) * gew + w_stand["head"][1] * (1 - gew) + e.yaw_hip * gier * gew * (-e.kopf_gegen) * 0,
                               -e.kopf_gegen * roll_k * gew]
             winkel["jaw"] = [JAW_REST - e.kiefer * (0.5 + 0.5 * math.cos(2 * math.pi * 2 * (phi - ph_plant["nx"]))) * gew, 0.0, 0.0]
             # Welt der Figur fuer die Haende: Position z_vis, Rumpf wie oben
-            W = tr([0, bob * gew, z_vis]) @ ry(-e.yaw_hip * gier * gew)
+            W = tr([0, bob * gew + e.hoch * gew, z_vis]) @ ry(-e.yaw_hip * gier * gew)
             F = rahmen({n: tuple(v) for n, v in winkel.items()}, W)
             torso_w = F["torso"]
             for sd in ("nx", "px"):
@@ -391,7 +504,7 @@ def bahn(e):
                 y_ziel = HAND_RUHE_Y[sd] + yt + prev_ground_adj[sd]
                 sp = (e.spreiz if sd == "px" else -e.spreiz)
                 for _ in range(3):
-                    a12 = ik_arm(sd, torso_w, (y_ziel, zt), warm[sd], sp)
+                    a12 = ik_arm2(sd, torso_w, (y_ziel, zt), warm[sd], sp, math.copysign(1, zweig[sd][0])) if e.fix else ik_arm(sd, torso_w, (y_ziel, zt), warm[sd], sp)
                     Wt = {n: tuple(v) for n, v in winkel.items()}
                     Wt["upper_arm_" + sd] = (a12[0], 0.0, sp)
                     Wt["forearm_" + sd] = (a12[1], 0.0, 0.0)
@@ -425,7 +538,7 @@ def bahn(e):
                 yt *= g_aus
                 y_ziel = TOE_Y[sd] + yt
                 for _ in range(3):
-                    a12 = ik_bein(sd, W, (y_ziel, zt), warm_b[sd])
+                    a12 = ik_bein2(sd, W, (y_ziel, zt), warm_b[sd], math.copysign(1, zweig[sd][1])) if e.fix else ik_bein(sd, W, (y_ziel, zt), warm_b[sd])
                     Wt = {n: tuple(v) for n, v in winkel.items()}
                     Wt["thigh_" + sd] = (a12[0], 0.0, 0.0)
                     Wt["shin_" + sd] = (a12[1], 0.0, 0.0)
@@ -466,6 +579,17 @@ ENTWUERFE["b"] = _e(name="Zerren", C=14.0, reach_f=0.42, reach_r=-0.18, lift=0.2
 # C "Echse": breit gespreizte Arme, grosse Rumpfwellen, tief am Boden, Kopf pendelt mit
 ENTWUERFE["c"] = _e(name="Echse", C=24.0, reach_f=0.40, reach_r=-0.36, lift=0.10, lift_pow=1.4, ease="glatt", roll=7.0, yaw=11.0, pitch=1.5,
                     kopf_gegen=0.35, kopf_lag=4.0, bob=0.012, tief=0.03, spreiz=14.0, bein_lag=0.08, leg_f=0.24, leg_r=-0.24, leg_lift=0.05, kiefer=3)
+
+
+# ---- Runde 2: Grundlage A Pirsch; Beugerichtung festgehalten; Hueften hoeher, Kriechen auf den Fuessen ----
+_A = dict(name="Pirsch", C=18.0, reach_f=0.34, reach_r=-0.30, lift=0.13, lift_pow=1.0, ease="sinus", roll=5.0, yaw=6.0, pitch=2.5,
+          kopf_gegen=0.9, kopf_lag=3.0, bob=0.02, bein_lag=0.12, leg_f=0.20, leg_r=-0.20, leg_lift=0.06, kiefer=4)
+# E: nur die Ellbogen (und Knie) richtig herum, sonst wie Runde 1 (zum direkten Vergleich)
+ENTWUERFE["e"] = _e(**_A, fix=True)
+# H1: Hueften etwas hoeher (Schultern bleiben auf der Hoehe von heute), auf den Fuessen
+ENTWUERFE["h1"] = _e(**_A, fix=True, hoch=0.12, schulter_y=0.67, leg_z=0.10, anlauf=10.0, auslauf=12.0, kopf_hebt=0.8)
+# H2: Hueften deutlich hoeher
+ENTWUERFE["h2"] = _e(**_A, fix=True, hoch=0.26, schulter_y=0.67, leg_z=0.20, anlauf=10.0, auslauf=12.0, kopf_hebt=0.8)
 
 
 def lauf(vname, t):

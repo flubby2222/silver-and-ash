@@ -2,7 +2,7 @@
 
 Blender im Hintergrund (kein Fenster, kein Ton):
   blender -b --python ghul_kriechen.py -- --modus bilder|messung|stand [--aus zwischen] [--ansichten seite_folgt,...]
-                                          [--varianten heute,a,b,c] [--ticks 0:149] [--breite 300 --hoehe 260]
+                                          [--varianten heute,a,e,h1,h2] [--ticks 0:149] [--breite 300 --hoehe 260]
 
 Rig und Rechnung sind ein Spiegel von Rig.cs und GhoulPose.cs (Haltung = Heben um x, Rig.Lift(d) = RotX(-d)); die neuen
 Fassungen nutzen zusaetzlich Rollen/Gieren von Rumpf und Kopf (im Spiel: statt Lift eine volle Matrix je Teil, siehe README).
@@ -22,7 +22,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--aus", default=os.path.join(HIER, "zwischen"))
 ap.add_argument("--modus", default="messung")
 ap.add_argument("--ansichten", default="seite_folgt,seite_fest,vorn,spieler")
-ap.add_argument("--varianten", default="heute,a,b,c")
+ap.add_argument("--varianten", default="heute,a,e,h1,h2")
 ap.add_argument("--ticks", default="0:150")
 ap.add_argument("--schritt", type=int, default=1)
 ap.add_argument("--breite", type=int, default=300)
@@ -336,6 +336,7 @@ def modus_messung():
         ext = {"x": 0.0, "r": 0.0, "zv": -9.0, "zh": 9.0, "y": 0.0}
         sprung = {}
         prev_w = None
+        r2 = {"huefte": [], "knie": [], "schulter": [], "kopf": [], "aussen": [], "aussen_y": 0.0, "aussen_n": 0, "ruecken": []}
         for t in range(0, 151):
             s = KH.lauf(vname, t)
             z = s["z"]
@@ -366,6 +367,20 @@ def modus_messung():
                 ext["zv"] = max(ext["zv"], float(rel[:, 2].max()))
                 ext["zh"] = min(ext["zh"], float(rel[:, 2].min()))
                 ext["y"] = max(ext["y"], float(allp[:, 1].max()))
+            if 30 <= t < 120:
+                r2["huefte"].append(float((F["thigh_px"] @ np.r_[0, 0, 0, 1.0])[1]))
+                r2["knie"].append(float(min((F["shin_" + q] @ np.r_[0, 0, 0, 1.0])[1] for q in ("nx", "px"))))
+                r2["schulter"].append(float((F["upper_arm_px"] @ np.r_[0, 0, 0, 1.0])[1]))
+                r2["kopf"].append(float(max((F["head"] @ np.c_[LOKAL["head"], np.ones(len(LOKAL["head"]))].T).T[:, 1])))
+                r2["ruecken"].append(float((F["torso"] @ np.c_[LOKAL["torso"], np.ones(len(LOKAL["torso"]))].T).T[:, 1].max()))
+                py, px_, pz = rel[:, 1], rel[:, 0], rel[:, 2]
+                im_t = (np.hypot(px_, pz - 0.05) <= 0.42) & (py <= 0.78)
+                im_k = (np.hypot(px_, pz - 0.33) <= 0.11) & (py >= 0.69) & (py <= 0.95)
+                im_h = (np.hypot(px_, pz - 0.01) <= 0.22) & (py >= 0.78) & (py <= 0.94)
+                aus = ~(im_t | im_k | im_h)
+                r2["aussen"].append(float(aus.mean()))
+                if aus.any():
+                    r2["aussen_y"] = max(r2["aussen_y"], float(py[aus].max()))
             if prev_w is not None:
                 for n in TEILE:
                     d = max(abs(a - b) for a, b in zip(s["winkel"][n], prev_w[n]))
@@ -379,7 +394,12 @@ def modus_messung():
         n_zyk = 90.0 / C
         erg[vname] = {"zyklus_ticks": C, "zyklen_im_kriechen": n_zyk, "rutsch_je_zyklus_cm": {k: 100.0 * v / n_zyk for k, v in slip.items()},
                       "rutsch_fest_je_zyklus_cm": {k: 100.0 * v / n_zyk for k, v in slip_fest.items()}, "rutsch_m_gesamt": slip, "kontakt_ticks": kont, "tiefster_punkt_m": ymin, "tiefster_tick": ymin_t, "tiefster_teil": ymin_n,
-                      "ausdehnung_kriechen": ext, "max_sprung_grad_je_tick": sprung, "windup1_abweichung_grad": dw, "windup1_abweichung_figur": dm}
+                      "ausdehnung_kriechen": ext, "max_sprung_grad_je_tick": sprung, "windup1_abweichung_grad": dw, "windup1_abweichung_figur": dm,
+                      "huefte_m": [min(r2["huefte"]), sum(r2["huefte"]) / len(r2["huefte"]), max(r2["huefte"])],
+                      "knie_tiefster_m": [min(r2["knie"]), sum(r2["knie"]) / len(r2["knie"]), max(r2["knie"])],
+                      "schulter_m": [min(r2["schulter"]), sum(r2["schulter"]) / len(r2["schulter"]), max(r2["schulter"])],
+                      "kopfspitze_m": [min(r2["kopf"]), sum(r2["kopf"]) / len(r2["kopf"]), max(r2["kopf"])],
+                      "ruecken_max_m": [min(r2["ruecken"]), max(r2["ruecken"])], "ausserhalb_trefferzylinder": [sum(r2["aussen"]) / len(r2["aussen"]), max(r2["aussen"]), r2["aussen_y"]]}
     ruhe = KH.lauf("heute", 0)
     Fr = rahmen(ruhe["winkel"], tr([0, 0, 0]))
     erg["ruhe_tiefster_punkt_m"] = float(min(((Fr[n] @ np.c_[LOKAL[n], np.ones(len(LOKAL[n]))].T).T[:, 1].min()) for n in TEILE))
@@ -398,6 +418,9 @@ def modus_messung():
             e = r["ausdehnung_kriechen"]
             f.write("  Ausdehnung im Kriechen: Breite +-%.2f m, vorn %.2f, hinten %.2f, groesster Abstand %.2f m, Hoehe %.2f m\n" % (e["x"], e["zv"], e["zh"], e["r"], e["y"]))
             f.write("  groesster Sprung je Tick (Grad): " + ", ".join("%s %.0f" % (k, x) for k, x in r["max_sprung_grad_je_tick"].items()) + "\n")
+            f.write("  Hueftgelenk Hoehe (min/mittel/max): %.2f / %.2f / %.2f m; tiefstes Knie %.2f / %.2f / %.2f m; Schulter %.2f / %.2f / %.2f m; Kopfspitze %.2f / %.2f / %.2f m\n" % (tuple(r["huefte_m"]) + tuple(r["knie_tiefster_m"]) + tuple(r["schulter_m"]) + tuple(r["kopfspitze_m"])))
+            f.write("  Rumpf hoechster Punkt (Ruecken): %.2f bis %.2f m (Rumpfzylinder des Treffers reicht bis 0,78, Buckel bis 0,94)\n" % tuple(r["ruecken_max_m"]))
+            f.write("  Eckpunkte ausserhalb der Trefferzylinder (Rumpf, Kopf, Buckel): im Mittel %.1f %%, am schlimmsten %.1f %%, hoechster Punkt dort %.2f m\n" % (100 * r["ausserhalb_trefferzylinder"][0], 100 * r["ausserhalb_trefferzylinder"][1], r["ausserhalb_trefferzylinder"][2]))
             f.write("  WindUp 1: Abweichung von heute %.3f Grad, Figur %.3f\n" % (r["windup1_abweichung_grad"], r["windup1_abweichung_figur"]))
     print(open(os.path.join(args.aus, "zahlen.txt"), encoding="utf-8").read())
 
