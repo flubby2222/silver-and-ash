@@ -62,6 +62,28 @@ public static class BodySizes
 
         /// <summary>... this wide (metres, side to side), at the front.</summary>
         public const float HeadWidth = 0.7f;
+
+        /// <summary>
+        /// Bent over (the hammer comes down, the club is stuck, issue #1249) his head is drawn in front of his round body,
+        /// so a shot from the side would pass it. A shot body round the head (metres; measured from assets/models/gorm.glb):
+        /// radius ...
+        /// </summary>
+        public const float CrouchHeadRadius = 0.4f;
+
+        /// <summary>... and height.</summary>
+        public const float CrouchHeadHeight = 0.55f;
+
+        /// <summary>The head's middle in front of his feet while the hammer comes down (<see cref="GormState.Slamming"/>), metres.</summary>
+        public const float SlamHeadForward = 1.17f;
+
+        /// <summary>The head's middle above his feet while the hammer comes down, metres.</summary>
+        public const float SlamHeadMiddle = 2.54f;
+
+        /// <summary>The head's middle in front of his feet while the club is stuck, metres.</summary>
+        public const float StuckHeadForward = 1.51f;
+
+        /// <summary>The head's middle above his feet while the club is stuck, metres.</summary>
+        public const float StuckHeadMiddle = 2.18f;
     }
 
     /// <summary>

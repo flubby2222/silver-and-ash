@@ -9,6 +9,16 @@ namespace SilverAndAsh.Core.Physics;
 /// </summary>
 public readonly record struct CylinderBody(Vector3 Position, float Radius, float Height) : ISolid
 {
+    /// <summary>Whether <paramref name="point"/> lies in the body, or on its skin up to <paramref name="tolerance"/> metres off (a ray's hit point, rounded).</summary>
+    public bool Contains(Vector3 point, float tolerance = 0f)
+    {
+        var flat = new Vector2(point.X - Position.X, point.Z - Position.Z);
+        var radius = Radius + tolerance;
+        return flat.LengthSquared() <= radius * radius
+            && point.Y >= Position.Y - tolerance
+            && point.Y <= Position.Y + Height + tolerance;
+    }
+
     /// <summary>
     /// Pushes a body out of this one on the ground plane - the same sliding as along walls. A body above or below
     /// (no height overlap) is not pushed.

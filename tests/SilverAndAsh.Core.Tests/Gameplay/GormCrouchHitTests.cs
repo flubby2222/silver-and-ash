@@ -1,0 +1,164 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// Issue #1249: after his hammer came down, Gorm crouches and his head hangs in front of his round body. A shot at the
+/// drawn head used to fly past him from the side; now it hits from every side - and the crouching Gorm is hit from every
+/// side with the blade and with a shot, like standing.
+/// </summary>
+public class GormCrouchHitTests
+{
+    private static readonly int Second = SimulationClock.TicksPerSecond;
+
+    /// <summary>The world of the real fight: the player jumps over the first hammer wave, so the club sticks. Runs on until he crouches.</summary>
+    private static GameWorld WorldWithGormStuck(bool jump = true, GormState wanted = GormState.Stuck)
+    {
+        var world = GormHallWorld(balance: Tough);
+        EnterGormHall(world);
+        Assert.True(RunUntil(world, PlayerInput.None, 60 * Second, w => w.Gorm is { State: GormState.WindingUp, Attack: GormAttack.Hammer }),
+            "Gorm never wound up his hammer.");
+        Assert.True(RunUntil(world, PlayerInput.None, 3 * Second, w => w.Gorm!.State == GormState.Slamming), "The hammer never came down.");
+        world.Tick(PlayerInput.None with { Jump = jump });
+        Assert.True(RunUntil(world, PlayerInput.None, 3 * Second, w => w.Gorm!.State == wanted), $"Gorm never reached {wanted}.");
+        return world;
+    }
+
+    /// <summary>Puts the player <paramref name="away"/> metres from Gorm along <paramref name="direction"/> (flat), looking at him.</summary>
+    private static void StandAt(GameWorld world, Vector3 direction, float away)
+    {
+        var gorm = world.Gorm!;
+        var player = world.Player;
+        player.PlaceAt(gorm.Position + (direction * away));
+        var wanted = MathF.Atan2(-direction.X, -direction.Z);
+        player.Look(PlayerInput.None with { Look = new Vector2((player.View.YawRadians - wanted) / ControlSettings.MouseSensitivity, 0f) });
+        Assert.Equal(-direction.X, player.View.Forward.X, 0.01f);
+        Assert.Equal(-direction.Z, player.View.Forward.Z, 0.01f);
+    }
+
+    private static Vector3 Dir(Gorm gorm, string side) => side switch
+    {
+        "front" => gorm.Facing,
+        "back" => -gorm.Facing,
+        "left" => new Vector3(-gorm.Facing.Z, 0f, gorm.Facing.X),
+        _ => new Vector3(gorm.Facing.Z, 0f, -gorm.Facing.X),
+    };
+
+    /// <summary>Where his bent head is drawn (measured from gorm.glb, <see cref="BodySizes.Gorm"/>), in the world.</summary>
+    private static Vector3 HeadMiddle(Gorm gorm)
+    {
+        var (forward, middle) = gorm.State == GormState.Slamming
+            ? (BodySizes.Gorm.SlamHeadForward, BodySizes.Gorm.SlamHeadMiddle)
+            : (BodySizes.Gorm.StuckHeadForward, BodySizes.Gorm.StuckHeadMiddle);
+        return gorm.Position + (gorm.Facing * forward) + new Vector3(0f, middle, 0f);
+    }
+
+    /// <summary>The player stands <paramref name="away"/> metres from <paramref name="point"/> on one side of Gorm and aims at it.</summary>
+    private static void AimAt(GameWorld world, Vector3 point, string side, float away)
+    {
+        var player = world.Player;
+        var gorm = world.Gorm!;
+        player.PlaceAt((point + (Dir(gorm, side) * away)) with { Y = gorm.Position.Y });
+        var aim = point - player.EyePosition;
+        var yaw = MathF.Atan2(aim.X, aim.Z);
+        var pitch = MathF.Asin(aim.Y / aim.Length());
+        player.Look(PlayerInput.None with
+        {
+            Look = new Vector2(
+                (player.View.YawRadians - yaw) / ControlSettings.MouseSensitivity,
+                (player.View.PitchRadians - pitch) / ControlSettings.MouseSensitivity),
+        });
+    }
+
+    [Theory]
+    [InlineData("front", false)]
+    [InlineData("left", false)]
+    [InlineData("right", false)]
+    [InlineData("back", false)]
+    [InlineData("front", true)]
+    [InlineData("left", true)]
+    [InlineData("right", true)]
+    [InlineData("back", true)]
+    public void A_crouching_gorm_is_hit_from_every_side(string side, bool shot)
+    {
+        var world = WorldWithGormStuck();
+        var gorm = world.Gorm!;
+        var health = gorm.Health;
+        StandAt(world, Dir(gorm, side), 1.8f);
+
+        var input = shot ? PlayerInput.None with { Shoot = true } : PlayerInput.None with { Melee = true };
+        var events = Run(world, input, 1);
+        Run(world, PlayerInput.None, 20);
+
+        Assert.True(gorm.State == GormState.Stuck || events.Any(e => e is GormHit), "The test needs him crouching.");
+        Assert.True(gorm.Health < health, $"{(shot ? "Shot" : "Blade")} from the {side} did nothing (state {gorm.State}).");
+    }
+
+    [Theory]
+    [InlineData(GormState.Slamming, "left")]
+    [InlineData(GormState.Slamming, "right")]
+    [InlineData(GormState.Slamming, "front")]
+    [InlineData(GormState.Slamming, "back")]
+    [InlineData(GormState.Stuck, "left")]
+    [InlineData(GormState.Stuck, "right")]
+    [InlineData(GormState.Stuck, "front")]
+    [InlineData(GormState.Stuck, "back")]
+    public void A_shot_at_the_bent_head_hits_him_from_every_side(GormState state, string side)
+    {
+        var world = WorldWithGormStuck(state == GormState.Stuck, state);
+        var gorm = world.Gorm!;
+        var health = gorm.Health;
+        AimAt(world, HeadMiddle(gorm), side, 3f);
+
+        Run(world, PlayerInput.None with { Shoot = true }, 1);
+        Run(world, PlayerInput.None, 20);
+
+        Assert.True(gorm.Health < health, $"A shot at his head from the {side} ({state}) flew past him.");
+    }
+
+    [Theory]
+    [InlineData(GormState.Slamming, "left")]
+    [InlineData(GormState.Slamming, "right")]
+    [InlineData(GormState.Slamming, "front")]
+    [InlineData(GormState.Slamming, "back")]
+    [InlineData(GormState.Stuck, "left")]
+    [InlineData(GormState.Stuck, "right")]
+    [InlineData(GormState.Stuck, "front")]
+    [InlineData(GormState.Stuck, "back")]
+    public void A_blade_blow_at_the_bent_head_hits_him_from_every_side(GormState state, string side)
+    {
+        var world = WorldWithGormStuck(state == GormState.Stuck, state);
+        var gorm = world.Gorm!;
+        var health = gorm.Health;
+
+        // The blade reaches 2.5 m from the eyes: from the front the head is the near part, from the other sides it is the far one.
+        AimAt(world, HeadMiddle(gorm), side, side == "front" ? 1.5f : 2.5f);
+
+        Run(world, PlayerInput.None with { Melee = true }, 1);
+        Run(world, PlayerInput.None, 20);
+
+        Assert.True(gorm.Health < health, $"A blow at his head from the {side} ({state}) did nothing.");
+    }
+
+    [Theory]
+    [InlineData(GormState.Slamming)]
+    [InlineData(GormState.Stuck)]
+    public void The_bent_head_counts_as_his_head(GormState state)
+    {
+        var gorm = WorldWithGormStuck(state == GormState.Stuck, state).Gorm!;
+
+        Assert.Equal(HitZone.BossHead, gorm.ZoneAt(HeadMiddle(gorm)));
+    }
+
+    [Fact]
+    public void Standing_up_he_has_only_his_round_body()
+    {
+        var world = GormHallWorld(balance: Tough);
+        EnterGormHall(world);
+
+        Assert.Single(world.Gorm!.ShotBodies);
+    }
+}
