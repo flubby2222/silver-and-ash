@@ -60,11 +60,13 @@ public sealed class ThrownKnife
 
 /// <summary>
 /// A knife that sticks where it hit (issue #204): in a wall (then it stays where it is) or in a target (then it moves
-/// along with it, and is gone when the target can no longer be hit).
+/// along with it, and is gone when the target can no longer be hit). One that sticks in a shot body that is only there
+/// for a while (Gorm's bent head, issue #1249) is gone with it: it does not hang in the air.
 /// </summary>
 public sealed class StuckKnife
 {
     private readonly Vector3 _offset;
+    private readonly int _shotBody;
 
     internal StuckKnife(int id, WeaponKind weapon, ITarget? target, Vector3 point, Vector3 direction)
     {
@@ -73,6 +75,7 @@ public sealed class StuckKnife
         Target = target;
         Direction = direction;
         _offset = target is null ? point : point - target.Body.Position;
+        _shotBody = target is null ? 0 : ShotBodyOf(target, point);
     }
 
     /// <summary>The number it had in flight (<see cref="ThrownKnife.Id"/>).</summary>
@@ -91,6 +94,34 @@ public sealed class StuckKnife
     public Vector3 Direction { get; }
 
     internal ITarget? Target { get; }
+
+    /// <summary>
+    /// Whether the shot body it sticks in is gone (issue #1249): Gorm stands up and the head that hung in front of his
+    /// round body goes. The knife has no skin to hold on to then. One in the round body is never lost this way.
+    /// </summary>
+    internal bool LostItsBody => Target is not null && _shotBody >= Target.ShotBodies.Count;
+
+    // Which of the target's shot bodies holds the point: 0 for the round body, else the first one that does.
+    private static int ShotBodyOf(ITarget target, Vector3 point)
+    {
+        if (target.Body.Contains(point, SkinTolerance))
+        {
+            return 0;
+        }
+
+        var bodies = target.ShotBodies;
+        for (var index = 0; index < bodies.Count; index++)
+        {
+            if (bodies[index].Contains(point, SkinTolerance))
+            {
+                return index;
+            }
+        }
+
+        return 0;
+    }
+
+    private const float SkinTolerance = 0.01f;
 }
 
 /// <summary>
@@ -127,7 +158,7 @@ internal sealed class ThrownKnives
     /// A knife that may still glance off (<see cref="ThrownBalance.Ricochets"/>, issue #822) does not stick in stone: it
     /// flies the rest of its stretch mirrored, reported as <see cref="KnifeRicocheted"/>.
     /// What sticks is reported as <see cref="KnifeStuck"/>, in stone also as <see cref="BulletImpact"/>. Afterwards the
-    /// knives in targets that can no longer be hit are gone.
+    /// knives in targets that can no longer be hit - or have lost the shot body they stick in - are gone.
     /// </summary>
     public void Move(Level level, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike, ICollection<GameEvent> events)
     {
@@ -148,7 +179,7 @@ internal sealed class ThrownKnives
         }
 
         _flying.RemoveAll(knife => knife.RangeLeft <= 0f);
-        _stuck.RemoveAll(knife => knife.Target is { IsHittable: false });
+        _stuck.RemoveAll(knife => knife.Target is { IsHittable: false } || knife.LostItsBody);
     }
 
     /// <summary>

@@ -161,4 +161,57 @@ public class GormCrouchHitTests
 
         Assert.Single(world.Gorm!.ShotBodies);
     }
+
+    [Theory]
+    [InlineData(GormState.Slamming)]
+    [InlineData(GormState.Stuck)]
+    public void A_knife_in_the_bent_head_does_not_hang_in_the_air_when_he_stands_up(GormState state)
+    {
+        var world = WorldWithGormStuck(state == GormState.Stuck, state);
+        var gorm = world.Gorm!;
+        world.Player.Equip(0, WeaponKind.ThrowingKnives);
+        AimAt(world, HeadMiddle(gorm), "left", 3f);
+
+        world.Tick(PlayerInput.None with { Shoot = true });
+        for (var tick = 0; tick < 2 * Second && world.StuckKnives.Count == 0; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        var knife = Assert.Single(world.StuckKnives);
+        Assert.False(gorm.Body.Contains(knife.Point, 0.01f), "The test needs the knife in the bent head, not in his round body.");
+
+        var stoodUp = false;
+        for (var tick = 0; tick < 12 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            stoodUp |= gorm.State is not (GormState.Slamming or GormState.Stuck);
+            Assert.All(world.StuckKnives, stuck => Assert.True(
+                gorm.ShotBodies.Any(body => body.Contains(stuck.Point, 0.01f)),
+                $"The knife hangs outside Gorm at {stuck.Point} (state {gorm.State}, tick {tick})."));
+        }
+
+        Assert.True(stoodUp, "Gorm never stood up again.");
+        Assert.Empty(world.StuckKnives);
+    }
+
+    [Fact]
+    public void A_knife_in_his_round_body_stays_when_he_stands_up()
+    {
+        var world = WorldWithGormStuck();
+        var gorm = world.Gorm!;
+        world.Player.Equip(0, WeaponKind.ThrowingKnives);
+        AimAt(world, gorm.Position + new Vector3(0f, 0.8f, 0f), "left", 3f);
+
+        world.Tick(PlayerInput.None with { Shoot = true });
+        for (var tick = 0; tick < 2 * Second && world.StuckKnives.Count == 0; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.True(gorm.Body.Contains(Assert.Single(world.StuckKnives).Point, 0.01f), "The test needs the knife in his round body.");
+        Assert.True(RunUntil(world, PlayerInput.None, 12 * Second, w => w.Gorm!.State is not (GormState.Slamming or GormState.Stuck)), "Gorm never stood up again.");
+
+        Assert.Single(world.StuckKnives);
+    }
 }
