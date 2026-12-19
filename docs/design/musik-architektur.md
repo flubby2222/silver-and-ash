@@ -9,7 +9,7 @@ Auftrag des Menschen vom 2026-12-15: Stücke sollen nahtlos ineinander übergehe
 1. **Raster:** Jedes Stück hat einen Eintrag in einer Tabelle in Core: Tempo, Schläge je Takt, Länge in Takten, Abschnitte. Jeder Wechsel geschieht an einer Taktgrenze.
 2. **Schichten:** Katakomben und Kampf sind zwei gleich lange Dateien auf demselben Raster, die immer zusammen laufen. Der Kampf blendet nur die Lautstärke der Kampf-Schicht hoch, ab einer Taktgrenze mit Vorlauf (Punkt 5), über einen Takt.
 3. **Abschnitte:** Die Bossmusik besteht aus Abschnitten, die reine Schnitte von `boss-r43` an Taktgrenzen sind (Phase 1, Phase-1-Schleife ab Takt 3, Riser, Drop, Phase-2-Schleife, Ausklang). Core legt fest, welcher Abschnitt an welchem Tick beginnt; Game hängt ihn ohne Lücke an.
-4. **Auslösen (entschieden 2026-12-16, umgesetzt mit #1226):** Fällt Gorms Lebensenergie auf die Spannungs-Schwelle (`music.tensionHealth` in `assets/balance.json`, seit #1251 67 %, davor 75 % (#1229) und 60 %), beginnt an der ersten Taktgrenze nach dem Vorlauf der Riser, genau einmal, 16 s lang. Gorm wechselt in die zweite Phase in dem Tick, in dem der Drop beginnt, unabhängig von seiner Lebensenergie. **Das Spiel wartet auf die Musik.** Gorms Brüllen bleibt wie bisher (1,5 s).
+4. **Auslösen (entschieden 2026-12-16, umgesetzt mit #1226):** Fällt Gorms Lebensenergie auf die Spannungs-Schwelle (`music.tensionHealth` in `assets/balance.json`, seit #1251 67 %, davor 75 % (#1229) und 60 %), beginnt an der ersten Taktgrenze nach dem Vorlauf der Riser, genau einmal, 16 s lang. Gorm wechselt in die zweite Phase in dem Tick, in dem der Drop beginnt, unabhängig von seiner Lebensenergie. **Das Spiel wartet auf die Musik.** Gorms Brüllen bleibt wie bisher (2,0 s).
 5. **Eine Uhr: Core.** Core zählt Takte und Schläge in Ticks aus seinem eigenen Zustand, nie aus der Wiedergabe. Jeden Wechsel legt Core mit einem **Vorlauf V** fest (Vorschlag 14 Ticks), damit Game ihn kennt, bevor es die betroffenen Frames schreibt. Game rechnet Core-Ticks in Frames um und zieht seinen Mischer nach, in beide Richtungen.
 6. **Game spielt mit einem eigenen Mischer:** Die Messung zeigt, dass zwei Raylib-Musik-Streams nicht verlässlich gemeinsam starten (gelegentlich 10 ms Versatz) und dass ein Stream nicht lückenlos an den nächsten anschließt (140 bis 170 ms Stille). Ein eigener `AudioStream`, den Game selbst füllt, schafft beides auf den Abtastwert genau (0 Frames Versatz, 0 Frames Lücke).
 
@@ -139,7 +139,7 @@ Phase 1 und die Phase-1-Schleife dürfen an jeder Taktgrenze in den Riser wechse
 
 ## 4. Die zweite Phase auslösen
 
-Bis #1226 fiel Gorm bei halber Lebensenergie (`phase2Health` 0,5 von `maxHealth` 3600) in Phase 2. Seit #1226 gibt es `phase2Health` nicht mehr; der Phasenwechsel (`Gorm.BeginPhase2`: `IsInPhase2`, Angriff abbrechen, 1,5 s brüllen, `GormRoared`) kommt allein aus der Musik.
+Bis #1226 fiel Gorm bei halber Lebensenergie (`phase2Health` 0,5 von `maxHealth` 3600) in Phase 2. Seit #1226 gibt es `phase2Health` nicht mehr; der Phasenwechsel (`Gorm.BeginPhase2`: `IsInPhase2`, Angriff abbrechen, 2,0 s brüllen, `GormRoared`) kommt allein aus der Musik.
 
 ### Entscheidung vom 2026-12-16: Das Spiel wartet auf die Musik
 
@@ -161,7 +161,7 @@ Der Mensch hatte am 2026-12-15 entschieden („Oder lässt sich ein zwischenpart
 1. **Schwelle:** Fällt Gorms Lebensenergie auf die Spannungs-Schwelle (Wert in `assets/balance.json`, Vorschlag 0,6 von `maxHealth`), legt Core den Spannungs-Abschnitt auf die **erste Taktgrenze mindestens V Ticks später** (Tick B). Am Spiel ändert sich dabei nichts.
 2. **Spannung hält:** Der Spannungs-Abschnitt schleift, bis Gorm die Phase wechselt. Wie lange das dauert, hängt vom Spieler ab (wenige Sekunden bis über eine Minute, im Koop kürzer); die Musik wartet, nicht das Spiel.
 3. **Phasenwechsel rastet ein:** Erreicht Gorm 50 % in Tick T, wechselt er nicht sofort, sondern im **ersten Schlag-Tick P ≥ T + V** seines Rasters. Mit V = 14 wartet er bei 120 BPM mindestens 14 und höchstens 43 Ticks (0,23 bis 0,72 s); ohne Vorlauf wären es 0 bis 29 Ticks (bis 0,48 s) gewesen. Die längere Wartezeit ist eine Folge der Entscheidung des Menschen und des Puffers, nicht gewählt; der Mensch beurteilt sie beim Spielen (Abschnitt 8). Bis P bleibt Gorm in Phase 1, greift weiter an und nimmt Schaden wie bisher.
-4. **Drop auf P:** In Tick P geschieht alles, was heute bei 50 % geschieht (`IsInPhase2`, Angriff abbrechen, Brüllen 1,5 s, `GormRoared`), und der Drop beginnt auf genau diesem Tick.
+4. **Drop auf P:** In Tick P geschieht alles, was heute bei 50 % geschieht (`IsInPhase2`, Angriff abbrechen, Brüllen 2,0 s, `GormRoared`), und der Drop beginnt auf genau diesem Tick.
 5. Das lange Brüllen und die Frage nach Schaden während des Brüllens entfallen.
 
 **Randfälle (Vorschläge):**

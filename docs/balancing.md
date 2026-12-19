@@ -161,21 +161,28 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
 | `music.tensionHealth` | 0,75 | 0,67 (**vorläufig**) | Der Riser beginnt bei 67 % von Gorms Gesundheit (Mitte von 65–70 %); Phase 2 beginnt weiter auf dem Drop, 16 s später |
-| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte saubere Wert unter der Obergrenze 2,0 des Laders |
+| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte Wert unter der Obergrenze 2,0 des Laders; ob er mit Geräuschen übersteuert, steht unter der Messung (ohne Pan-Dämpfung: ja, bei einzelnen Paaren) |
 
-**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, spiegelt den Mischer; Rechnung: Musikstrom × Faktor, dazu Geräusche im vollen Pegel, alles × Master 0,7; Geräusch-Einsatz an 340 Stellen der 40-s-Schleife, Schritt 0,2 s):
+**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, Raster 0,01 s = 6800 Einsatzstellen der 40-s-Schleife, Master 0,7; Rechnung: Musik × Faktor + Geräusche im vollen Pegel, an jedem Sample; die Pan-Dämpfung von raylib ist **nicht** eingerechnet, siehe unten). Spitze nach dem Master, schlimmste Stelle:
 
-| Fall | Faktor 1,41 (vorher) | Faktor 1,99 (nachher) |
-|---|---|---|
-| Musik allein, Spitze vor dem Master | −4,4 dBFS | −1,4 dBFS |
-| Musik allein, Spitze nach dem Master | −7,5 dBFS | −4,5 dBFS |
-| Musik + Schuss (`p1-schuss-1`, −1,5 dBFS) | −2,1 dBFS | −1,2 dBFS |
-| Musik + Gorms Schwung-Ansage (−1,5 dBFS) | −2,5 dBFS | −1,8 dBFS |
-| Musik + Gorms Aufschlag (−2,5 dBFS) | −2,5 dBFS | −1,4 dBFS |
-| Musik + Schuss + Schwung-Ansage zugleich | −2,1 dBFS | −1,2 dBFS |
-| Musik + Schuss + Schwung-Ansage + Aufschlag auf demselben Sample | +0,4 dBFS (26 von 340 Stellen) | +1,2 dBFS (58 von 340 Stellen) |
+| Fall (Musik plus …) | Faktor 1,41 (vorher) | Faktor 1,99 (nachher) | größter Faktor unter 0 dBFS |
+|---|---|---|---|
+| Schuss | −1,8 dBFS | −0,8 dBFS | 2,43 |
+| Gorms Treffer-Laut (`treffer-2`) | −2,4 dBFS | −0,9 dBFS | 2,40 |
+| Gorms Kopftreffer | −3,2 dBFS | −1,6 dBFS | 2,68 |
+| Gorms Schwung-Ansage | −0,5 dBFS | **+0,8 dBFS** (13 Stellen) | 1,62 |
+| Gorms Aufschlag | −1,3 dBFS | −0,0 dBFS | 2,00 |
+| Gorms Brüllen | −3,6 dBFS | −1,5 dBFS | 2,53 |
+| Schuss + Treffer-Laut | −0,5 dBFS | **+0,7 dBFS** (3 Stellen) | 1,66 |
+| Schuss + Kopftreffer | −1,2 dBFS | −0,1 dBFS | 2,05 |
+| Schuss + Schwung-Ansage | −0,4 dBFS | **+0,8 dBFS** (12 Stellen) | 1,60 |
+| Schuss + Aufschlag | **+0,8 dBFS** (245 Stellen) | **+1,8 dBFS** (960 Stellen) | **0,81** |
+| Schuss + Brüllen | −1,4 dBFS | −0,6 dBFS | 2,26 |
+| Schuss + Treffer-Laut + Aufschlag | **+0,8 dBFS** (124 Stellen) | **+1,7 dBFS** (694 Stellen) | 0,94 |
 
-Alle einzelnen und paarweisen Fälle bleiben unter 0 dBFS. Nur das gleichzeitige Zusammentreffen dreier lauter Geräusch-Spitzen mit der Musik überschreitet 0 dBFS; das ging schon mit 1,41 und ist im Spiel selten (Geräusche sind zusätzlich nach Abstand gedämpft und haben kurze Spitzen). Nicht gehört. Reicht das nicht, ist der Faktor der erste Wert zum Zurücknehmen.
+**Ergebnis ohne Pan-Dämpfung: Das Kriterium „Spitze unter 0 dBFS“ ist bei 1,99 nicht erfüllt.** Schuss + Aufschlag, Schuss + Treffer-Laut und die Schwung-Ansage (allein und mit Schuss) gehen über 0 dBFS; Schuss + Aufschlag schon mit 1,41, und der größte saubere Faktor für dieses Paar liegt bei 0,81. Im Spiel begrenzt nichts (kein Limiter, harter Schnitt am Gerät).
+
+**Pan-Dämpfung (unbelegt):** Es gibt die Vermutung, dass raylib mittig gepannte Stimmen (Pan 0) auf etwa 0,6875 (−3,25 dB) dämpft. Das ließ sich aus lokalen Quellen nicht belegen (das Raylib-cs-Paket enthält nur die Bindung und die native DLL, keinen raudio-Quelltext; die XML-Doku nennt keine Kurve). **Mit** dieser Vermutung (alles × 0,6875, nur für mittig gepannte Geräusche und den Musikstrom richtig) lägen alle Fälle bei 1,99 unter 0 dBFS, der schlimmste (Schuss + Aufschlag) bei −1,5 dBFS. Die Zahlen mit der Vermutung stehen nur als Hinweis; belegt sind nur die in der Tabelle.
 
 Bots: Die Werte ändern nur den Zeitpunkt des Risers und einen Lautstärke-Faktor der Darstellung, keine Kampfwerte.
 
