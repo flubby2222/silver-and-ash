@@ -161,10 +161,10 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
-| `music.tensionHealth` | 0,75 | 0,67 (**vorläufig**) | Der Riser beginnt bei 67 % von Gorms Gesundheit (Mitte von 65–70 %); Phase 2 beginnt weiter auf dem Drop, 16 s später |
-| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte Wert unter der Obergrenze 2,0 des Laders; mit dem Pan-Gesetz von raylib bleibt er in allen gemessenen Fällen unter 0 dBFS (Abstand im schlimmsten Fall knapp 0,1 dB, siehe Messung) |
+| `music.tensionHealth` | 0,75 | 0,67 (**vorläufig**) | Der Riser beginnt bei 67 % von Gorms Gesundheit (Mitte von 65–70 %); der Riser setzt an der nächsten Taktgrenze ein, Phase 2 beginnt weiter auf dem Drop (laut Test rund 17–18 s nach der Schwelle) |
+| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte Wert unter der Obergrenze 2,0 des Laders; bei gleichzeitigem Einsatz im Raster bleiben alle gemessenen Fälle unter 0 dBFS, versetzte und sample-genaue Einsätze gehen darüber (siehe Messung); der Mensch hat das am 2026-12-19 angenommen („Lassen“) |
 
-**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, Raster 0,01 s = 6800 Einsatzstellen der 40-s-Schleife, Master 0,7). Rechnung je Kanal wie im Spiel: Musik × Faktor × Pan-Gewinn, plus Geräusche im vollen Pegel × Pan-Gewinn, an jedem Sample; Spitze nach dem Master, schlimmste Stelle.
+**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, Raster 0,01 s = 6800 Einsatzstellen der 68-s-Musikdatei, Master 0,7). Rechnung je Kanal wie im Spiel: Musik × Faktor × Pan-Gewinn, plus Geräusche im vollen Pegel × Pan-Gewinn, an jedem Sample; Spitze nach dem Master, schlimmste Stelle.
 
 **Pan-Gesetz (belegt):** raylib mischt jede Stimme in `MixAudioFrames` (`src/raudio.c`, Tag 6.0; Tag 5.5 hat dieselbe Formel mit Pan 0..1) so: `right = (pan + 1)/2`, `left = 1 - right`, Gewinn je Kanal `0,5·x·(3 − x²)`. Mitte (Pan 0) gibt 0,6875 je Kanal, Pan ±1 gibt 1 auf der einen und 0 auf der anderen Seite. Dahinter gibt es weder Clamp noch Limiter. Musikströme und Geräusche laufen beide durch diese Funktion; der Standard-Pan ist 0. Die Version der mitgelieferten nativen DLL ist nur mittelbar belegt: Die Raylib-cs-8.1.0-Doku nennt „-1.0 left, 0.0 center, 1.0 right“, passend zum Kommentar in `SoundPlayer.cs`, und das ist der Pan-Bereich seit raylib 6.0.
 
@@ -181,11 +181,24 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 | Schuss + Treffer-Laut | −2,6 dBFS | −1,6 dBFS | 2,98 |
 | Schuss + Kopftreffer | −3,4 dBFS | −2,5 dBFS | 3,86 |
 | Schuss + Schwung-Ansage | −1,6 dBFS | −0,6 dBFS | 2,38 |
-| Schuss + Aufschlag | −0,9 dBFS | **−0,0 dBFS** | **2,02** |
+| Schuss + Aufschlag | −0,9 dBFS | −0,0 dBFS | 2,02 (nur auf dem Raster) |
 | Schuss + Brüllen | −4,3 dBFS | −3,4 dBFS | 3,68 |
 | Schuss + Treffer-Laut + Aufschlag | −0,9 dBFS | −0,1 dBFS | 2,08 |
 
-**Ergebnis: Das Kriterium „Spitze unter 0 dBFS“ ist bei 1,99 in allen zwölf Fällen erfüllt.** Der schlimmste Fall ist Schuss + Aufschlag (−0,0 dBFS, genauer etwa −0,1; Abstand zu 0 dBFS knapp 0,1 dB); der größte Faktor, bei dem alles unter 0 dBFS bleibt, ist 2,02 (die Obergrenze des Laders ist 2). Der Abstand ist klein. Nicht gerechnet: zwei Aufschläge oder Treffer-Laute gleichzeitig, Gorms Geräusche mit Pan ±1 (der Code begrenzt auf 0,8) und die übrigen Geräusche des Raums (Schritte, Ambiente); dort kann es enger werden. Ob es im Spiel zerrt, hört der Mensch im Spieltest.
+**Ergebnis, nur für das, was gerechnet ist:** Bei gleichzeitigem Einsatz der Geräusche und Musik im Raster 0,01 s liegt die Spitze bei 1,99 in allen zwölf Fällen unter 0 dBFS; Schuss + Aufschlag liegt mit etwa −0,1 dBFS am dichtesten. Der „größte Faktor“ in der Tabelle (2,02 für Schuss + Aufschlag) gilt nur auf diesem Raster.
+
+**Was darüber liegt** (Review und Test zu PR #1287, bei 1,99, Master 0,7; mit `--versatz` nachgerechnet, wo es das Skript kann):
+
+| Fall | Spitze | Anmerkung |
+|---|---|---|
+| Schuss + Aufschlag, Einsatz auf ein beliebiges Sample | bis etwa **+0,5 dBFS** | 223 von 2 998 800 Einsatzstellen (0,007 %); größter sauberer Faktor sample-genau etwa 1,67 |
+| Schuss 2 Ticks nach dem Aufschlag | +0,2 dBFS | Faktor 1,87 (nachgerechnet mit `--versatz 2`) |
+| Schuss + Aufschlag + Schmerz des Spielers (Pan 0) | +0,1 dBFS | |
+| geweihter Schuss + Aufschlag | bis **+1,1 dBFS** | nur in den 10 s Weihe, die beim Betreten noch laufen |
+| Schuss + Haken-Treffer | −1,0 dBFS | `HookHit` hat keinen Ort, liegt in der Mitte (Pan 0); Haken-Treffer mit Seiten-Pan wäre lauter, kommt im Code aber nicht vor |
+| Schuss + Wurf-Ansage | −0,4 dBFS | Faktor 2,23 |
+
+Es gibt keinen Limiter; das Gerät schneidet bei ±1 hart ab. Die Umrechnung auf 48 kHz ist nicht gerechnet; Spitzen zwischen den Samples können sich um Zehntel dB verschieben. Nicht gerechnet sind außerdem der übrige Raumklang und zwei gleichzeitige Aufschläge. **Entscheidung:** Der Mensch hat die Abweichung am 2026-12-19 angenommen („Lassen“; Alternative war 1,6); der Wert 1,99 bleibt, geprüft wird im Spieltest nach Gehör.
 
 Bots: Die Werte ändern nur den Zeitpunkt des Risers und einen Lautstärke-Faktor der Darstellung, keine Kampfwerte.
 

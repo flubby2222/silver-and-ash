@@ -7,10 +7,12 @@ left = 1-right, Gewinn = 0,5*x*(3-x*x); Mitte also 0,6875 je Kanal, Pan +-1 gibt
 Stimmen, danach x Master. Dahinter gibt es weder Clamp noch Limiter. Musik: Pan 0 (der Strom setzt nie einen Pan).
 Geraeusche im vollen Pegel (SoundBoard.SoundVolume = 1; Abstand daempft nur, der Pan wird beim Abstand kleiner).
 
-Jedes Geraeusch setzt an jeder Stelle des Rasters der 40-s-Schleife ein; je Fall steht die schlechteste Spitze (nach dem
+Alle Geraeusche eines Falls setzen im selben Sample ein (ausser mit --versatz), und zwar an jeder Stelle des Rasters der
+Musikdatei (68 s); je Fall steht die schlechteste Spitze (nach dem
 Master, beide Kanaele), die Zahl der Stellen ueber 0 dBFS und der groesste Faktor, bei dem der Fall an keiner Stelle ueber
-0 dBFS geht (exakt: je Sample ist |f*m + s| <= 1/Master linear in f; Bloecke, die nichts mehr aendern koennen, werden
-uebersprungen). Nur Standardbibliothek und ffmpeg.
+0 dBFS geht (je Sample ist |f*m + s| <= 1/Master linear in f; Bloecke, die nichts mehr aendern koennen, werden uebersprungen).
+Das gilt nur fuer die Rasterstellen: ein Einsatz auf ein beliebiges Sample, ein versetztes zweites Geraeusch oder die
+Wandlung auf 48 kHz kann hoeher liegen (Review #1287: gleicher Fall sample-genau etwa +0,5 dBFS, Faktor etwa 1,67). Nur Standardbibliothek und ffmpeg.
 
 Optionen:
   --raster S          Abstand der Einsatzstellen in Sekunden (Standard 0.01)
@@ -18,7 +20,8 @@ Optionen:
   --max-pan P         groesster Pan eines Geraeuschs aus der Lage im Raum (Standard 0.8 = balance.json hearing.maxPan)
   --sound NAME=DATEI  Geraeusch hinzufuegen oder ersetzen (nur die ersten 1,5 s zaehlen)
   --pan NAME=WERT     Pan eines Geraeuschs festlegen, -1..1 (Standard: schuss 0 - eigene Geraeusche liegen in der Mitte,
-                      alle anderen +-max-pan; beide Seiten werden gerechnet und die schlechtere gilt)
+                      alle anderen +-max-pan; haken: 0, HookHit hat keinen Ort; beide Seiten werden gerechnet und die schlechtere gilt)
+  --versatz TICKS     das zweite und jedes weitere Geraeusch setzt so viele Ticks (1/60 s) nach dem ersten ein (Standard 0)
   --fall A+B[+C]      Fall aus Geraeuschnamen (mit Musik), mehrfach; ohne --fall gelten die Standardfaelle
 Standardgeraeusche: schuss, treffer, kopf, ansage, aufschlag, bruellen (alle Dateien p1-*).
 """
@@ -33,6 +36,7 @@ RATE = 44100
 SOUNDS = {
     "schuss": "p1-schuss-1.wav", "treffer": "p1-gorm-treffer-2.wav", "kopf": "p1-gorm-treffer-kopf.wav",
     "ansage": "p1-gorm-ankuendigung-schwung.wav", "aufschlag": "p1-gorm-aufschlag.wav", "bruellen": "p1-gorm-bruellen.wav",
+    "haken": "p1-gorm-haken-treffer.wav", "wurf": "p1-gorm-ankuendigung-wurf.wav",
 }
 CASES = ["schuss", "treffer", "kopf", "ansage", "aufschlag", "bruellen", "schuss+treffer", "schuss+kopf", "schuss+aufschlag",
          "schuss+ansage", "schuss+bruellen", "schuss+treffer+aufschlag"]
@@ -50,7 +54,7 @@ def gains(pan):
 
 
 def parse(argv):
-    opts = {"raster": 0.01, "master": 0.7, "maxpan": 0.8, "sounds": dict(SOUNDS), "pans": {"schuss": 0.0}, "cases": [], "factors": []}
+    opts = {"raster": 0.01, "master": 0.7, "maxpan": 0.8, "sounds": dict(SOUNDS), "pans": {"schuss": 0.0, "haken": 0.0}, "cases": [], "factors": [], "versatz": 0}
     it = iter(argv)
     for arg in it:
         if arg == "--raster":
@@ -65,6 +69,8 @@ def parse(argv):
         elif arg == "--pan":
             name, _, value = next(it).partition("=")
             opts["pans"][name] = float(value)
+        elif arg == "--versatz":
+            opts["versatz"] = int(next(it))
         elif arg == "--fall":
             opts["cases"].append(next(it))
         else:
@@ -137,14 +143,15 @@ def db(x):
     return 20 * math.log10(x) if x > 0 else -99.0
 
 
-def channels_for(music, sounds, parts, pans):
+def channels_for(music, sounds, parts, pans, versatz=0):
     """Je Kanal: Musik mit Pan-Gesetz (Pan 0), Summe der Geraeusche mit ihrem Pan-Gewinn."""
     mid = gains(0.0)
-    length = max(len(sounds[p]) for p in parts)
+    delay = {p: (0 if i == 0 else versatz * RATE // 60) for i, p in enumerate(parts)}
+    length = max(len(sounds[p]) + delay[p] for p in parts)
     chans = []
     for c in range(2):
         mus = [v * mid[c] for v in music[c]]
-        snd = [sum(sounds[p][j] * gains(pans[p])[c] for p in parts if j < len(sounds[p])) for j in range(length)]
+        snd = [sum(sounds[p][j - delay[p]] * gains(pans[p])[c] for p in parts if 0 <= j - delay[p] < len(sounds[p])) for j in range(length)]
         chans.append((mus, block_maxima(mus), snd, block_maxima(snd)))
     return chans
 
@@ -165,7 +172,7 @@ def main():
         results = {}
         for side in sides:
             pans = {p: opts["pans"].get(p, side * opts["maxpan"]) for p in parts}
-            chans = channels_for(music, sounds, parts, pans)
+            chans = channels_for(music, sounds, parts, pans, opts["versatz"])
             fmax = largest_factor(chans, offsets, master)
             peaks = {f: worst_peak(chans, offsets, f, master) for f in opts["factors"]}
             results[side] = (fmax, peaks)
