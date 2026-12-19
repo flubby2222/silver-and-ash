@@ -154,6 +154,17 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 
 **Bot-Vergleich** gegen `main` (e98cdc44), Seeds 1..6, Modi `boss` und `all`: Ausgaben byteweise gleich, 0 Befunde; der Boss-Bot gewinnt in allen 6 Seeds. Die Bots melden nur Zählungen (Boss erreicht, gewonnen), nicht, wie oft Gorm stürmt oder trifft. Ob der Ansturm lesbar und ausweichbar ist, zeigen die Tests in `GormChargeTests`; ob er sich gut anfühlt, entscheidet der Spieltest.
 
+### Zwischenschritt – 19.12.2026 (#1252, Gorms Kettenschwung überspringbar, vorläufig)
+
+**Anlass:** Der Mensch nach dem Spieltest des Bosskampfs: „kann man über gorms kettenschwung springen? - Sollte man.“ **Vorab-Prüfung (Test `GormSwingJumpTests`, Tick für Tick, auf dem unveränderten `main`):** Nein. Die Kette traf von 1,1 bis 1,6 m über Gorms Füßen; ein Sprung hebt die Füße höchstens auf 1,3 m (`jumpHeight`), der Körper blieb also immer in der Kette.
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `gorm.swingLow` | 1,1 m | 1,05 m (**vorläufig**) | Der Ausweich-Körper ist 1 m hoch; der Kopf bleibt knapp unter der Kette, Ducken geht weiter darunter durch. |
+| `gorm.swingHigh` | 1,6 m | 1,2 m (**vorläufig**) | Wer mit den Füßen über 1,2 m ist, wenn die Kette vorbeikommt, springt darüber. Ein Sprung (0,8 s, Scheitel 1,3 m) ist 13 Ticks (etwa 0,22 s) rund um den Scheitel über dieser Höhe; zu früh oder zu spät gesprungen wird man getroffen. |
+
+Die Darstellung liest beide Werte aus `Gorm.SwingArea`; die Kette liegt jetzt auf 1,05 bis 1,2 m. Die Haltung „Schwung“ (`GormPose.Swing`) hält die Faust darauf: Der Kettenarm hängt etwas tiefer (Spreizung 49 statt 52 Grad, Hub 0 statt 15 Grad). Das Fenster ist eng gewählt (Scheitel); wird es im Spieltest zu hart, lassen sich beide Werte senken; unter 1,0 m (Höhe des Ausweich-Körpers) geht das Ducken nicht mehr darunter durch.
+
 ### Zwischenschritt – 17.12.2026 (#1229, Riser früher, Bossmusik lauter, vorläufig)
 
 **Anlass:** Issue #1229, Urteil des Menschen nach dem Boss-Test vom 17.12.2026: Während Gorm wartet, richtet man viel Schaden an; Phase 2 darf früher kommen, und die Bossmusik darf lauter sein. **Vorläufig, Urteil des Menschen offen** (beide Zahlen hat die Leitung gewählt; Klang und Lautstärke beurteilt der Mensch im nächsten Spieltest).

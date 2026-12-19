@@ -130,11 +130,12 @@ public static class GormPose
     /// The swing: the chain arm out to the side, low enough that the fist holds the chain at the height it hits
     /// (the designer had 85 degrees - his fist would then hang above the band the chain hits in). Turned after the chain.
     /// The club forearm is bent a little more than the designer's 14 degrees: with the arm back and the torso forward,
-    /// the club would otherwise dip into the floor.
+    /// the club would otherwise dip into the floor. The chain arm hangs lower (spread 49 instead of 52 degrees, lift 0 instead
+    /// of 15) since the chain hits low enough to be jumped over (issue #1252).
     /// </summary>
     public static IReadOnlyDictionary<string, GormJoint> Swing { get; } = new Dictionary<string, GormJoint>
     {
-        [ChainUpperArm] = new(15f, 52f), [ChainForearm] = new(0f), [Torso] = new(-6f), [Jaw] = new(-25f),
+        [ChainUpperArm] = new(0f, 49f), [ChainForearm] = new(0f), [Torso] = new(-6f), [Jaw] = new(-25f),
         [ClubUpperArm] = new(-10f, -15f), [ClubForearm] = new(20f),
     };
 
