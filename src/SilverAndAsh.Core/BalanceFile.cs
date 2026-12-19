@@ -64,7 +64,7 @@ public static class BalanceFile
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
         "items.huntersEyeHeadshot", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
-        "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
+        "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeArmReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
     };
 
     /// <summary>

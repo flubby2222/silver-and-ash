@@ -267,6 +267,17 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void Gorm_s_charge_may_hit_with_his_body_alone()
+    {
+        // Issue #1250: an arm reach of 0 takes the arms out of the hit; the default is a real reach.
+        var result = BalanceFile.Parse("""{ "gorm": { "chargeArmReach": 0 } }""");
+
+        Assert.Equal(0f, result.Balance.Gorm.ChargeArmReach);
+        Assert.Empty(result.Warnings);
+        Assert.True(Balance.Default.Gorm.ChargeArmReach > 0f);
+    }
+
+    [Fact]
     public void Gorm_s_charge_may_run_straight_at_any_distance_without_damage_knock_or_waiting()
     {
         // Issue #1231: 0 turns him not at all, lets him charge from any distance, hurts and knocks nobody, waits no time.

@@ -425,6 +425,81 @@ public class GormChargeTests
         Assert.True(duel.WasHit);
     }
 
+    // ---- His arms (issue #1250) -----------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A charge that does not turn after the player, so the player can stand beside his line: the player walks across
+    /// until they are <paramref name="lateral"/> metres off his line, then stands, and he runs on. Returns the duel.
+    /// </summary>
+    private static Duel ChargeWithPlayerBeside(float lateral, Balance? balance = null)
+    {
+        var straight = balance ?? Tough with { Gorm = Tough.Gorm with { ChargeTurnRate = 0f } };
+        var duel = new Duel(Far, straight);
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        duel.UntilChargeEnds(d => Math.Abs(d.Gorm.Position.X - d.Player.Position.X) < lateral ? Across : PlayerInput.None);
+        return duel;
+    }
+
+    [Fact]
+    public void A_player_beside_his_line_at_the_reach_of_his_arms_is_hit()
+    {
+        // Past his body (the round body reaches 0.9 + 0.35 + 0.1 m), within the arms: only the arms can hit.
+        var lateral = Values.ChargeArmReach;
+        Assert.True(lateral > BodySizes.Gorm.Radius + BodySizes.Player.Radius + 0.1f);
+
+        var duel = ChargeWithPlayerBeside(lateral);
+
+        Assert.True(duel.WasHit, $"He ran past the player, {Math.Abs(duel.Gorm.Position.X - duel.Player.Position.X):F2} m beside his line.");
+        Assert.Equal(Values.ChargeDamage, duel.Player.MaxHealth - duel.Player.Health);
+    }
+
+    [Fact]
+    public void A_player_just_beyond_the_reach_of_his_arms_is_missed()
+    {
+        // The player's own width counts: they are missed once clear of the arms by more than their radius.
+        var duel = ChargeWithPlayerBeside(Values.ChargeArmReach + BodySizes.Player.Radius + 0.2f);
+
+        Assert.False(duel.WasHit, "The arms reached further than set.");
+        Assert.DoesNotContain(duel.Events, e => e is PlayerHit);
+    }
+
+    [Fact]
+    public void Without_an_arm_reach_only_his_body_hits_a_player_beside_his_line()
+    {
+        // The counter-check: the same stance as the first test, with the reach set to 0 (his body alone, as before #1250).
+        var noArms = Tough with { Gorm = Tough.Gorm with { ChargeTurnRate = 0f, ChargeArmReach = 0f } };
+
+        var duel = ChargeWithPlayerBeside(Values.ChargeArmReach, noArms);
+
+        Assert.False(duel.WasHit, "His body alone hit a player this far beside his line.");
+    }
+
+    [Fact]
+    public void A_dash_aside_from_the_middle_of_his_line_clears_his_arms()
+    {
+        // Dodging stays possible: a dash goes further than the arms reach (and the player's width).
+        Assert.True(Balance.Default.Player.DashDistance > Values.ChargeArmReach + BodySizes.Player.Radius);
+        var duel = new Duel(Far, Tough with { Gorm = Tough.Gorm with { ChargeTurnRate = 0f } });
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        var dashed = false;
+
+        duel.UntilChargeEnds(d =>
+        {
+            if (dashed || FlatDistance(d.Gorm.Position, d.Player.Position) > 4f)
+            {
+                return PlayerInput.None;
+            }
+
+            dashed = true;
+            return Across with { Dash = true };
+        });
+
+        Assert.True(dashed);
+        Assert.False(duel.WasHit, "He caught the player who dashed aside.");
+    }
+
     // ---- How he runs ----------------------------------------------------------------------------------------------
 
     [Fact]

@@ -1431,6 +1431,12 @@ public sealed record GormBalance
     /// <summary>Damage of the charge on a player it runs into ...</summary>
     public int ChargeDamage { get; init; } = 30;
 
+    /// <summary>
+    /// ... also if they stand this far (metres) to either side of his run line, where his outstretched arms are (issue
+    /// #1250). Half the figure's width in the run (2.8 m in the designer's sample #982). Provisional.
+    /// </summary>
+    public float ChargeArmReach { get; init; } = 1.4f;
+
     /// <summary>... knocking them this far (metres) away from him ...</summary>
     public float ChargeKnockback { get; init; } = 4f;
 

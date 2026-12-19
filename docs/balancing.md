@@ -146,6 +146,7 @@ Null ist bei `chargeRepeatWindUp` erlaubt. Ausweichen bleibt möglich (Tests mit
 | `gorm.chargeRange` | – | 20 m | er stürmt nur auf einen Spieler in dieser Entfernung |
 | `gorm.chargeMinDistance` | – | 12 m | ... und nur, wenn der weiter weg steht: Aus der Nähe bleibt es bei Hammer und Schwung; zwischen 8 und 12 m und während der Wartezeit wirft er wie bisher |
 | `gorm.chargeDamage` | – | 30 | weniger als sein Hammer (40), so viel wie sein Schwung (30) |
+| `gorm.chargeArmReach` | – | 1,4 m | auch wer so weit seitlich seiner Bahn steht, wird von den ausgestreckten Armen getroffen (#1250): halbe Breite der Figur im Lauf, 2,8 m im Probestück #982 (`breite_max`). Ein Sprung (4 m) aus der Bahnmitte reicht zum Ausweichen. Vorläufig. 0: nur der Rumpf trifft |
 | `gorm.chargeKnockback` / `chargeKnockbackTime` | – | 4 m in 0,3 s | der Spieler fliegt weg und landet außerhalb der Hammer-Reichweite |
 | `gorm.chargeRecoverTime` | – | 2 s | er steht außer Atem: Zeit zum Zurückschlagen. In Phase 2 nicht verkürzt |
 | `gorm.chargeCooldown` | – | 10 s (ab #1239: 5 s) | frühestens so lange nach dem Ende des letzten Laufs der nächste |
