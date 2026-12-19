@@ -18,7 +18,7 @@ Ausholen `balance:gorm.hammerWindUp`, dann läuft eine Druckwelle vom Einschlagp
 
 ### Kettenschwung
 
-Ausholen `balance:gorm.swingWindUp`, dann streicht die Kette in `balance:gorm.swingTime` einmal von seiner linken über die Vorderseite zur rechten Seite (Bogen `balance:gorm.swingArc`; hinter ihm bist du sicher). Getroffen wird einmal je Schwung (`balance:gorm.swingDamage`), wer innerhalb `swingReach` steht und dessen Körper zwischen `swingLow` und `swingHigh` über Gorms Füßen liegt: Wer hoch genug springt oder sich niedrig genug duckt (siehe [Spieler](spieler.md): Ausweichen), entgeht ihr, soweit die Werte es hergeben (ungeprüft an konkreten Zahlen). Stehende Säulen decken.
+Ausholen `balance:gorm.swingWindUp`, dann streicht die Kette in `balance:gorm.swingTime` einmal von seiner linken über die Vorderseite zur rechten Seite (Bogen `balance:gorm.swingArc`; hinter ihm bist du sicher). Getroffen wird einmal je Schwung (`balance:gorm.swingDamage`), wer innerhalb `swingReach` steht und dessen Körper zwischen `swingLow` und `swingHigh` über Gorms Füßen liegt: Die Kette liegt tief (Standard 1,05 bis 1,2 m): Wer im Scheitel eines Sprungs ist, wenn sie vorbeikommt (Füße über `swingHigh`, ein Fenster von etwa 0,22 s), springt darüber; wer sich im Ausweichen duckt (Körper 1 m, siehe [Spieler](spieler.md): Ausweichen), geht darunter durch; zu früh oder zu spät gesprungen wird man getroffen (#1252, vorläufig). Stehende Säulen decken.
 
 ### Haken (Wurf)
 
