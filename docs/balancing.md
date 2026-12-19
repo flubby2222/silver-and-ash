@@ -181,11 +181,11 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 | Schuss + Treffer-Laut | −2,6 dBFS | −1,6 dBFS | 2,98 |
 | Schuss + Kopftreffer | −3,4 dBFS | −2,5 dBFS | 3,86 |
 | Schuss + Schwung-Ansage | −1,6 dBFS | −0,6 dBFS | 2,38 |
-| Schuss + Aufschlag | −0,9 dBFS | −0,0 dBFS | 2,02 (nur auf dem Raster) |
+| Schuss + Aufschlag | −0,9 dBFS | etwa −0,1 dBFS | 2,02 (nur auf dem Raster) |
 | Schuss + Brüllen | −4,3 dBFS | −3,4 dBFS | 3,68 |
 | Schuss + Treffer-Laut + Aufschlag | −0,9 dBFS | −0,1 dBFS | 2,08 |
 
-**Ergebnis, nur für das, was gerechnet ist:** Bei gleichzeitigem Einsatz der Geräusche und Musik im Raster 0,01 s liegt die Spitze bei 1,99 in allen zwölf Fällen unter 0 dBFS; Schuss + Aufschlag liegt mit etwa −0,1 dBFS am dichtesten. Der „größte Faktor“ in der Tabelle (2,02 für Schuss + Aufschlag) gilt nur auf diesem Raster.
+**Ergebnis, nur für das, was gerechnet ist:** Bei gleichzeitigem Einsatz der Geräusche und Musik im Raster 0,01 s liegt die Spitze bei 1,99 in allen zwölf Fällen unter 0 dBFS; Schuss + Aufschlag liegt mit etwa −0,1 dBFS am dichtesten (alte Musikdatei; mit der neuen liegt Schuss + Treffer-Laut + Aufschlag mit −0,2 dBFS am dichtesten). Der „größte Faktor“ in der Tabelle (2,02 für Schuss + Aufschlag) gilt nur auf diesem Raster.
 
 **Was darüber liegt** (Review und Test zu PR #1287, bei 1,99, Master 0,7; mit `--versatz` nachgerechnet, wo es das Skript kann):
 
