@@ -1,0 +1,37 @@
+Ruhehaltung tiefster Punkt: -0.020 m
+
+== heute: Zyklus 13.3 Ticks, 6.75 Zyklen im Kriechen (90 Ticks)
+  Rutsch je Zyklus (cm): forearm_nx 63, forearm_px 56, shin_nx 78, shin_px 78
+  Rutsch je Zyklus nur bei Hoehe < 1,2 cm (cm): forearm_nx 58, forearm_px 51, shin_nx 63, shin_px 61
+  Kontakt (Ticks von 90): forearm_nx 51, forearm_px 48, shin_nx 64, shin_px 62
+  tiefster Punkt -0.092 m (Tick 59, forearm_nx)
+  Ausdehnung im Kriechen: Breite +-0.36 m, vorn 0.81, hinten -0.53, groesster Abstand 0.86 m, Hoehe 0.93 m
+  groesster Sprung je Tick (Grad): torso 1, head 1, jaw 1, upper_arm_nx 20, forearm_nx 10, upper_arm_px 20, forearm_px 10, thigh_nx 12, shin_nx 0, thigh_px 12, shin_px 0
+  WindUp 1: Abweichung von heute 0.000 Grad, Figur 0.000
+
+== a: Zyklus 18.0 Ticks, 5.00 Zyklen im Kriechen (90 Ticks)
+  Rutsch je Zyklus (cm): forearm_nx 23, forearm_px 18, shin_nx 24, shin_px 21
+  Rutsch je Zyklus nur bei Hoehe < 1,2 cm (cm): forearm_nx 9, forearm_px 8, shin_nx 0, shin_px 0
+  Kontakt (Ticks von 90): forearm_nx 31, forearm_px 28, shin_nx 34, shin_px 34
+  tiefster Punkt -0.023 m (Tick 120, thigh_nx)
+  Ausdehnung im Kriechen: Breite +-0.43 m, vorn 0.89, hinten -0.80, groesster Abstand 0.93 m, Hoehe 0.96 m
+  groesster Sprung je Tick (Grad): torso 3, head 3, jaw 1, upper_arm_nx 35, forearm_nx 50, upper_arm_px 33, forearm_px 51, thigh_nx 18, shin_nx 15, thigh_px 14, shin_px 12
+  WindUp 1: Abweichung von heute 0.000 Grad, Figur 0.000
+
+== b: Zyklus 14.0 Ticks, 6.43 Zyklen im Kriechen (90 Ticks)
+  Rutsch je Zyklus (cm): forearm_nx 33, forearm_px 33, shin_nx 8, shin_px 8
+  Rutsch je Zyklus nur bei Hoehe < 1,2 cm (cm): forearm_nx 13, forearm_px 17, shin_nx 0, shin_px 0
+  Kontakt (Ticks von 90): forearm_nx 36, forearm_px 37, shin_nx 34, shin_px 38
+  tiefster Punkt -0.025 m (Tick 38, forearm_nx)
+  Ausdehnung im Kriechen: Breite +-0.43 m, vorn 0.91, hinten -0.82, groesster Abstand 0.95 m, Hoehe 0.98 m
+  groesster Sprung je Tick (Grad): torso 4, head 2, jaw 4, upper_arm_nx 58, forearm_nx 66, upper_arm_px 53, forearm_px 60, thigh_nx 20, shin_nx 23, thigh_px 19, shin_px 20
+  WindUp 1: Abweichung von heute 0.000 Grad, Figur 0.000
+
+== c: Zyklus 24.0 Ticks, 3.75 Zyklen im Kriechen (90 Ticks)
+  Rutsch je Zyklus (cm): forearm_nx 29, forearm_px 27, shin_nx 61, shin_px 54
+  Rutsch je Zyklus nur bei Hoehe < 1,2 cm (cm): forearm_nx 19, forearm_px 9, shin_nx 0, shin_px 0
+  Kontakt (Ticks von 90): forearm_nx 28, forearm_px 30, shin_nx 45, shin_px 39
+  tiefster Punkt -0.022 m (Tick 44, thigh_nx)
+  Ausdehnung im Kriechen: Breite +-0.68 m, vorn 0.89, hinten -0.90, groesster Abstand 0.99 m, Hoehe 0.95 m
+  groesster Sprung je Tick (Grad): torso 4, head 2, jaw 2, upper_arm_nx 34, forearm_nx 50, upper_arm_px 33, forearm_px 50, thigh_nx 21, shin_nx 32, thigh_px 13, shin_px 14
+  WindUp 1: Abweichung von heute 0.000 Grad, Figur 0.000
