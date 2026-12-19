@@ -425,6 +425,122 @@ public class GormChargeTests
         Assert.True(duel.WasHit);
     }
 
+    // ---- His arms (issue #1250) -----------------------------------------------------------------------------------
+
+    // He runs along -Z, so his Right (the chain side) is +X and his club arm (his left) hangs out towards -X. The player
+    // looks along +Z, where Move.X goes through FlatRight = -X: Across (1, 0) walks to the club side, (-1, 0) to the chain side.
+
+    /// <summary>
+    /// A charge that does not turn after the player, with the player put exactly <paramref name="sideways"/> metres off
+    /// his line (positive: the chain side, negative: the club side) as the run begins, in front of him where they
+    /// stood or, with <paramref name="behind"/>, that many metres behind him; the player then stands still.
+    /// </summary>
+    private static Duel ChargeWithPlayerAt(float sideways, float? behind = null, Balance? balance = null)
+    {
+        var duel = new Duel(Far, balance ?? Tough with { Gorm = Tough.Gorm with { ChargeTurnRate = 0f } });
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        Assert.Equal(-1f, duel.Gorm.Facing.Z, 3);
+        var z = behind is { } back ? duel.Gorm.Position.Z + back : duel.Player.Position.Z;
+        duel.Player.PlaceAt(new Vector3(duel.Gorm.Position.X + sideways, duel.Player.Position.Y, z));
+        duel.UntilChargeEnds();
+        return duel;
+    }
+
+    private const float Slim = 0.05f; // well under the 0.15 m the first version of these tests allowed
+
+    [Fact]
+    public void A_player_on_the_club_side_is_hit_within_the_club_reach()
+    {
+        // Past his round body (0.9 + 0.35 + 0.1 m), at the club's reach less a hair: only the club arm can hit.
+        var edge = Values.ChargeClubReach + BodySizes.Player.Radius;
+        Assert.True(edge - Slim > BodySizes.Gorm.Radius + BodySizes.Player.Radius + 0.1f);
+
+        var duel = ChargeWithPlayerAt(-(edge - Slim));
+
+        Assert.True(duel.WasHit, "He ran past a player within the reach of his club.");
+        Assert.Equal(Values.ChargeDamage, duel.Player.MaxHealth - duel.Player.Health);
+    }
+
+    [Fact]
+    public void A_player_just_beyond_the_club_reach_is_missed()
+    {
+        // The player's own width counts: they are missed once clear of the club by more than their radius.
+        var duel = ChargeWithPlayerAt(-(Values.ChargeClubReach + BodySizes.Player.Radius + Slim));
+
+        Assert.False(duel.WasHit, "The club reached further than set.");
+        Assert.DoesNotContain(duel.Events, e => e is PlayerHit);
+    }
+
+    [Fact]
+    public void A_player_on_the_chain_side_is_hit_only_by_his_body()
+    {
+        // The chain arm is held forward and stays inside his body, so it adds no strip: the round body's edge is the edge.
+        var edge = BodySizes.Gorm.Radius + BodySizes.Player.Radius + 0.1f;
+
+        Assert.True(ChargeWithPlayerAt(edge - Slim).WasHit, "His body did not hit at its edge.");
+        Assert.False(ChargeWithPlayerAt(edge + Slim).WasHit, "Something besides his body hit on the chain side.");
+    }
+
+    [Fact]
+    public void The_same_spot_is_hit_on_the_club_side_and_missed_on_the_chain_side()
+    {
+        // Beyond his body, within the club's reach: the two sides differ, as the figure does.
+        var sideways = BodySizes.Gorm.Radius + BodySizes.Player.Radius + 0.5f;
+        Assert.True(sideways < Values.ChargeClubReach + BodySizes.Player.Radius);
+
+        Assert.True(ChargeWithPlayerAt(-sideways).WasHit);
+        Assert.False(ChargeWithPlayerAt(sideways).WasHit);
+    }
+
+    [Fact]
+    public void Without_a_club_reach_only_his_body_hits_a_player_beside_his_line()
+    {
+        // The counter-check: the stance of the first test, with the reach set to 0 (his body alone, as before #1250).
+        var noClub = Tough with { Gorm = Tough.Gorm with { ChargeTurnRate = 0f, ChargeClubReach = 0f } };
+
+        var duel = ChargeWithPlayerAt(-(Values.ChargeClubReach + BodySizes.Player.Radius - Slim), balance: noClub);
+
+        Assert.False(duel.WasHit, "His body alone hit a player this far beside his line.");
+    }
+
+    [Fact]
+    public void A_player_behind_his_shoulders_is_not_hit_by_the_club()
+    {
+        // Within the club's width on the club side, but a metre behind him as he runs off: the strip lies ahead only.
+        var duel = ChargeWithPlayerAt(-(Values.ChargeClubReach - 0.5f), behind: 1f);
+
+        Assert.False(duel.WasHit, "He hit a player behind his shoulders.");
+    }
+
+    [Fact]
+    public void A_dodge_to_the_club_side_from_the_middle_of_his_line_clears_his_arms()
+    {
+        // Dodging stays possible: the ground dodge (10 m/s for 0.4 s) goes further than the club reaches. The dodge walks
+        // to the club side (Across): the test says where the player is, so a strip that is too wide turns it red.
+        var dodge = Balance.Default.Player;
+        Assert.True(dodge.DodgeSpeed * dodge.DodgeDuration > Values.ChargeClubReach + BodySizes.Player.Radius);
+        var duel = new Duel(Far, Tough with { Gorm = Tough.Gorm with { ChargeTurnRate = 0f } });
+        duel.IntoPhase2();
+        duel.UntilChargeStarts();
+        var dodged = false;
+
+        duel.UntilChargeEnds(d =>
+        {
+            if (dodged || FlatDistance(d.Gorm.Position, d.Player.Position) > 4f)
+            {
+                return PlayerInput.None;
+            }
+
+            dodged = true;
+            return Across with { Dash = true };
+        });
+
+        Assert.True(dodged);
+        Assert.True(duel.Player.Position.X < duel.Gorm.Position.X - Values.ChargeClubReach, "The player did not dodge to the club side.");
+        Assert.False(duel.WasHit, "He caught the player who dodged to the club side.");
+    }
+
     // ---- How he runs ----------------------------------------------------------------------------------------------
 
     [Fact]
