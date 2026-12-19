@@ -155,6 +155,64 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 
 **Bot-Vergleich** gegen `main` (e98cdc44), Seeds 1..6, Modi `boss` und `all`: Ausgaben byteweise gleich, 0 Befunde; der Boss-Bot gewinnt in allen 6 Seeds. Die Bots melden nur Zählungen (Boss erreicht, gewonnen), nicht, wie oft Gorm stürmt oder trifft. Ob der Ansturm lesbar und ausweichbar ist, zeigen die Tests in `GormChargeTests`; ob er sich gut anfühlt, entscheidet der Spieltest.
 
+### Zwischenschritt – 19.12.2026 (#1251, Phase 2 später, Bossmusik noch lauter, vorläufig)
+
+**Anlass:** Issue #1251, Urteil des Menschen nach dem Spieltest des Bosskampfs: „Gorms 2te phase kommt zu früh“, „Boss musik Lauter“. Rückfrage der Leitung: Beginn in der Mitte (65–70 %), Lautstärke „noch lauter“. **Vorläufig, Urteil des Menschen offen** (beide Zahlen hat die Leitung gewählt; Klang beurteilt der Mensch im nächsten Spieltest).
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `music.tensionHealth` | 0,75 | 0,67 (**vorläufig**) | Der Riser beginnt bei 67 % von Gorms Gesundheit (Mitte von 65–70 %); der Riser setzt an der nächsten Taktgrenze ein, Phase 2 beginnt weiter auf dem Drop (laut Test rund 17–18 s nach der Schwelle) |
+| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte Wert unter der Obergrenze 2,0 des Laders; bei gleichzeitigem Einsatz im Raster bleiben alle gemessenen Fälle unter 0 dBFS, versetzte und sample-genaue Einsätze gehen darüber (siehe Messung); der Mensch hat das am 2026-12-19 angenommen („Lassen“) |
+
+**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, Raster 0,01 s = 6800 Einsatzstellen der 68-s-Musikdatei, Master 0,7). Rechnung je Kanal wie im Spiel: Musik × Faktor × Pan-Gewinn, plus Geräusche im vollen Pegel × Pan-Gewinn, an jedem Sample; Spitze nach dem Master, schlimmste Stelle.
+
+**Pan-Gesetz (belegt):** raylib mischt jede Stimme in `MixAudioFrames` (`src/raudio.c`, Tag 6.0; Tag 5.5 hat dieselbe Formel mit Pan 0..1) so: `right = (pan + 1)/2`, `left = 1 - right`, Gewinn je Kanal `0,5·x·(3 − x²)`. Mitte (Pan 0) gibt 0,6875 je Kanal, Pan ±1 gibt 1 auf der einen und 0 auf der anderen Seite. Dahinter gibt es weder Clamp noch Limiter. Musikströme und Geräusche laufen beide durch diese Funktion; der Standard-Pan ist 0. Die Version der mitgelieferten nativen DLL ist nur mittelbar belegt: Die Raylib-cs-8.1.0-Doku nennt „-1.0 left, 0.0 center, 1.0 right“, passend zum Kommentar in `SoundPlayer.cs`, und das ist der Pan-Bereich seit raylib 6.0.
+
+**Pans der Stimmen im Bosskampf** (aus dem Code): Musik Pan 0 (der Strom setzt keinen Pan). Der Schuss ist ein Geräusch des Spielers (`ShotFired : IPlayerSound`) und liegt in der Mitte (Pan 0). Gorms Geräusche (Aufschlag, Treffer-Laut, Schwung-Ansage, Brüllen) kommen aus der Lage im Raum; ihr Pan ist auf `hearing.maxPan` = 0,8 begrenzt (`Hearing.Pan`), gerechnet wird die schlechtere der beiden Seiten (+0,8 und −0,8).
+
+| Fall (Musik plus …) | Faktor 1,41 (vorher) | Faktor 1,99 (nachher) | größter Faktor unter 0 dBFS |
+|---|---|---|---|
+| Schuss | −5,0 dBFS | −4,1 dBFS | 4,16 |
+| Gorms Treffer-Laut (`treffer-2`) | −3,8 dBFS | −2,6 dBFS | 3,52 |
+| Gorms Kopftreffer | −4,7 dBFS | −3,4 dBFS | 3,93 |
+| Gorms Schwung-Ansage | −1,7 dBFS | −0,6 dBFS | 2,40 |
+| Gorms Aufschlag | −2,6 dBFS | −1,5 dBFS | 2,95 |
+| Gorms Brüllen | −5,5 dBFS | −3,8 dBFS | 3,70 |
+| Schuss + Treffer-Laut | −2,6 dBFS | −1,6 dBFS | 2,98 |
+| Schuss + Kopftreffer | −3,4 dBFS | −2,5 dBFS | 3,86 |
+| Schuss + Schwung-Ansage | −1,6 dBFS | −0,6 dBFS | 2,38 |
+| Schuss + Aufschlag | −0,9 dBFS | etwa −0,1 dBFS | 2,02 (nur auf dem Raster) |
+| Schuss + Brüllen | −4,3 dBFS | −3,4 dBFS | 3,68 |
+| Schuss + Treffer-Laut + Aufschlag | −0,9 dBFS | −0,1 dBFS | 2,08 |
+
+**Ergebnis, nur für das, was gerechnet ist:** Bei gleichzeitigem Einsatz der Geräusche und Musik im Raster 0,01 s liegt die Spitze bei 1,99 in allen zwölf Fällen unter 0 dBFS; Schuss + Aufschlag liegt mit etwa −0,1 dBFS am dichtesten (alte Musikdatei; mit der neuen liegt Schuss + Treffer-Laut + Aufschlag mit −0,2 dBFS am dichtesten). Der „größte Faktor“ in der Tabelle (2,02 für Schuss + Aufschlag) gilt nur auf diesem Raster.
+
+**Was darüber liegt** (Review und Test zu PR #1287, bei 1,99, Master 0,7; mit `--versatz` nachgerechnet, wo es das Skript kann):
+
+| Fall | Spitze | Anmerkung |
+|---|---|---|
+| Schuss + Aufschlag, Einsatz auf ein beliebiges Sample | bis etwa **+0,5 dBFS** | 223 von 2 998 800 Einsatzstellen (0,007 %); größter sauberer Faktor sample-genau etwa 1,67 |
+| Schuss 2 Ticks nach dem Aufschlag | +0,2 dBFS | Faktor 1,87 (nachgerechnet mit `--versatz 2`) |
+| Schuss + Aufschlag + Schmerz des Spielers (Pan 0) | +0,1 dBFS | |
+| geweihter Schuss + Aufschlag | bis **+1,1 dBFS** | nur in den 10 s Weihe, die beim Betreten noch laufen |
+| Schuss + Haken-Treffer | −1,0 dBFS | `HookHit` hat keinen Ort, liegt in der Mitte (Pan 0); Haken-Treffer mit Seiten-Pan wäre lauter, kommt im Code aber nicht vor |
+| Schuss + Wurf-Ansage | −0,4 dBFS | Faktor 2,23 |
+
+Es gibt keinen Limiter; das Gerät schneidet bei ±1 hart ab. Die Umrechnung auf 48 kHz ist nicht gerechnet; Spitzen zwischen den Samples können sich um Zehntel dB verschieben. Nicht gerechnet sind außerdem der übrige Raumklang und zwei gleichzeitige Aufschläge. **Stand der Musikdatei:** Alle Zahlen dieses Abschnitts sind mit `musik-boss-r43.ogg` vor #1255 (Hi-Hat 9 dB leiser) gerechnet. Mit der neuen Datei ergibt die Nachmessung auf dem Raster bei 1,99: Schuss + Aufschlag −0,4 dBFS (größter Faktor 2,28), Schuss + Treffer-Laut + Aufschlag −0,2 (2,14), Aufschlag −2,0, Schwung-Ansage −0,7; die versetzten und sample-genauen Fälle sind damit nicht neu gerechnet. **Entscheidung:** Der Mensch hat die Abweichung am 2026-12-19 angenommen („Lassen“; Alternative war 1,6); der Wert 1,99 bleibt, geprüft wird im Spieltest nach Gehör.
+
+Bots: Die Werte ändern nur den Zeitpunkt des Risers und einen Lautstärke-Faktor der Darstellung, keine Kampfwerte.
+
+### Zwischenschritt – 19.12.2026 (#1252, Gorms Kettenschwung überspringbar, vorläufig)
+
+**Anlass:** Der Mensch nach dem Spieltest des Bosskampfs: „kann man über gorms kettenschwung springen? - Sollte man.“ **Vorab-Prüfung (Test `GormSwingJumpTests`, Tick für Tick, auf dem unveränderten `main`):** Nein. Die Kette traf von 1,1 bis 1,6 m über Gorms Füßen; ein Sprung hebt die Füße höchstens auf 1,3 m (`jumpHeight`), der Körper blieb also immer in der Kette.
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `gorm.swingLow` | 1,1 m | 1,05 m (**vorläufig**) | Der Ausweich-Körper ist 1 m hoch; der Kopf bleibt knapp unter der Kette, Ducken geht weiter darunter durch. |
+| `gorm.swingHigh` | 1,6 m | 1,2 m (**vorläufig**) | Wer mit den Füßen über 1,2 m ist, wenn die Kette vorbeikommt, springt darüber. Ein Sprung (0,8 s, Scheitel 1,3 m) ist 13 Ticks (etwa 0,22 s) rund um den Scheitel über dieser Höhe; zu früh oder zu spät gesprungen wird man getroffen. |
+
+Die Darstellung liest beide Werte aus `Gorm.SwingArea`; die Kette liegt jetzt auf 1,05 bis 1,2 m. Die Haltung „Schwung“ (`GormPose.Swing`) hält die Faust darauf: Der Kettenarm hängt etwas tiefer (Spreizung 49 statt 52 Grad, Hub 0 statt 15 Grad). Das Fenster ist eng gewählt (Scheitel); wird es im Spieltest zu hart, lassen sich beide Werte senken; unter 1,0 m (Höhe des Ausweich-Körpers) geht das Ducken nicht mehr darunter durch.
+
 ### Zwischenschritt – 17.12.2026 (#1229, Riser früher, Bossmusik lauter, vorläufig)
 
 **Anlass:** Issue #1229, Urteil des Menschen nach dem Boss-Test vom 17.12.2026: Während Gorm wartet, richtet man viel Schaden an; Phase 2 darf früher kommen, und die Bossmusik darf lauter sein. **Vorläufig, Urteil des Menschen offen** (beide Zahlen hat die Leitung gewählt; Klang und Lautstärke beurteilt der Mensch im nächsten Spieltest).

@@ -1005,17 +1005,17 @@ public sealed record MusicBalance
     /// <summary>
     /// The tension threshold (issues #1207 and #1226, music architecture, section 4): once Gorm's health falls to this
     /// share of his maximum, the riser of the boss music begins at the first bar boundary at least V later and runs once
-    /// (16 s); on the tick its drop begins, Gorm begins his phase 2. Provisional: 0.75 (verdict of the human after the
-    /// boss test of 2026-12-17: phase 2 may come earlier than at 0.6; issue #1229).
+    /// (16 s); on the tick its drop begins, Gorm begins his phase 2. Provisional: 0.67 (0.6 until #1229, 0.75 until #1251; verdicts of the human after the
+    /// boss tests of 2026-12-17 and 2026-12-19: first earlier, then not so early; issues #1229, #1251).
     /// </summary>
-    public float TensionHealth { get; init; } = 0.75f;
+    public float TensionHealth { get; init; } = 0.67f;
 
     /// <summary>
-    /// The volume of the boss fight music (before the master volume), 1 = the level of its file. Provisional: 1.41, about
-    /// 3 dB above the file (issue #1229). The file peaks at -7.4 dBFS and the music stream carries 32-bit floats, so the
-    /// factor may go above 1; <c>music.bossVolume</c> may be 2 at most (6 dB, peak still -1.4 dBFS).
+    /// The volume of the boss fight music (before the master volume), 1 = the level of its file. Provisional: 1.99, about
+    /// 6 dB above the file (1.41 until #1251; issues #1229, #1251). The file peaks at -7.4 dBFS and the music stream carries 32-bit floats, so the
+    /// factor may go above 1; <c>music.bossVolume</c> may be 2 at most (6 dB, peak still -1.4 dBFS before the master volume).
     /// </summary>
-    public float BossVolume { get; init; } = 1.41f;
+    public float BossVolume { get; init; } = 1.99f;
 }
 
 /// <summary>
@@ -1380,10 +1380,14 @@ public sealed record GormBalance
     public float SwingReach { get; init; } = 12f;
 
     /// <summary>The swinging chain passes this high above his feet (metres) - from here ...</summary>
-    public float SwingLow { get; init; } = 1.1f;
+    public float SwingLow { get; init; } = 1.05f;
 
-    /// <summary>... to here: standing or jumping it hits, ducked in a dodge (1 m) not.</summary>
-    public float SwingHigh { get; init; } = 1.6f;
+    /// <summary>
+    /// ... to here: standing hits, ducked in a dodge (1 m) passes below, and a jump goes over it when the feet are above
+    /// this high as the chain passes - so a jump has to be near its top (feet 1.3 m, <see cref="PlayerBalance.JumpHeight"/>),
+    /// about a quarter of its time (0.22 s; issue #1252, provisional).
+    /// </summary>
+    public float SwingHigh { get; init; } = 1.2f;
 
     /// <summary>The swing sweeps from his left over the front to his right in this time (seconds) ...</summary>
     public float SwingTime { get; init; } = 0.6f;
