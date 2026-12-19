@@ -1,3 +1,4 @@
+using System.Numerics;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
 
@@ -14,10 +15,52 @@ public sealed partial class GameWorld
     /// drop and outro on the beat - and on the tick of the drop Gorm begins his phase 2. After ClearRooms, so the start
     /// and end of the boss fight of this tick count; before CountTheRun, so the statistics see the roar.
     /// </summary>
-    private void PaceTheMusic() => Music.Step(Ticks, _gorm, _events, AnyPlayerIsInTheBossRoom());
+    private void PaceTheMusic()
+    {
+        bool boss = false, antechamber = false;
+        foreach (var player in Players)
+        {
+            var (inBoss, inAntechamber) = RoomKindsAt(player.Position);
+            boss |= inBoss;
+            antechamber |= inAntechamber;
+        }
 
-    /// <summary>Whether any player stands in a boss room (issue #1219): the level music waits for the last one to leave.</summary>
-    private bool AnyPlayerIsInTheBossRoom() => Players.Any(player => RoomAt(player.Position) is { Kind: RoomKind.Boss });
+        Music.Step(Ticks, _gorm, _events, boss, antechamber);
+    }
+
+    /// <summary>
+    /// Whether a position lies in a boss room or an antechamber, or in the doorway of one (issues #1219 and #1254): the
+    /// music follows the rooms, and the cells of a door belong to no room - without the doorway the level music would
+    /// be planned for the few ticks it takes to walk through.
+    /// </summary>
+    private (bool Boss, bool Antechamber) RoomKindsAt(Vector3 position)
+    {
+        if (RoomAt(position) is { } room)
+        {
+            return (room.Kind == RoomKind.Boss, room.Kind == RoomKind.Antechamber);
+        }
+
+        var cell = Level.ToGrid(position.X, position.Z);
+        bool boss = false, antechamber = false;
+        foreach (var door in _doors)
+        {
+            if (!door.Cells.Contains(cell))
+            {
+                continue;
+            }
+
+            foreach (var index in (int[])[door.RoomA, door.RoomB])
+            {
+                if (index >= 0 && index < _rooms.Count)
+                {
+                    boss |= _rooms[index].Kind == RoomKind.Boss;
+                    antechamber |= _rooms[index].Kind == RoomKind.Antechamber;
+                }
+            }
+        }
+
+        return (boss, antechamber);
+    }
 
     /// <summary>
     /// A level up waits for its bonus - but the world goes on (decision record 0008): the choice comes in as input
