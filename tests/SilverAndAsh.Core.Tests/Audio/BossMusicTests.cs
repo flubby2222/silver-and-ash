@@ -574,14 +574,14 @@ public class BossMusicTests
     }
 
     [Fact]
-    public void In_the_world_the_standard_threshold_is_three_quarters_of_Gorms_health()
+    public void In_the_world_the_standard_threshold_begins_the_riser_at_that_share_of_Gorms_health()
     {
-        // The verdict of the human after the boss test of 2026-12-17 (issue #1229): phase 2 comes earlier, so the riser
-        // begins when Gorm is down to 75 %. The only fixed number here; every other test takes the threshold from the balance.
+        // The verdicts of the human (issues #1229 and #1251) move the threshold; the rule that the riser begins when Gorm
+        // is down to the share from the balance does not. The number comes from Balance.Default, never a fixed one.
         var (world, gorm) = BossPieceIsPlaying(Tough);
-        var threeQuarters = (int)MathF.Floor(gorm.MaxHealth * 0.75f);
+        var threshold = (int)MathF.Floor(gorm.MaxHealth * Balance.Default.Music.TensionHealth);
 
-        gorm.TakeDamage(gorm.Health - threeQuarters - 1, []);
+        gorm.TakeDamage(gorm.Health - threshold - 1, []);
         world.Tick(PlayerInput.None);
         Assert.DoesNotContain(world.Events, e => e is BossTensionReached);
         Assert.DoesNotContain(world.Music.Score.Plan, entry => entry.Section == BossSections.Riser);
