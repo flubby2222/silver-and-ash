@@ -1446,6 +1446,12 @@ public sealed record GormBalance
     /// <summary>... within this time (seconds), without control.</summary>
     public float ChargeKnockbackTime { get; init; } = 0.3f;
 
+    /// <summary>
+    /// A charge that ends on a wall sends out a small shock wave (issue #1253): the hammer's speed, damage and height,
+    /// but only this far (metres) from his feet; the human asked for 2-3 m. Provisional.
+    /// </summary>
+    public float ChargeCrashRadius { get; init; } = 2.5f;
+
     /// <summary>After the run he stands winded this long (seconds) - not shortened in phase 2 ...</summary>
     public float ChargeRecoverTime { get; init; } = 2f;
 
