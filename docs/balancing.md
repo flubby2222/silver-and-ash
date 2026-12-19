@@ -154,6 +154,32 @@ Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit u
 
 **Bot-Vergleich** gegen `main` (e98cdc44), Seeds 1..6, Modi `boss` und `all`: Ausgaben byteweise gleich, 0 Befunde; der Boss-Bot gewinnt in allen 6 Seeds. Die Bots melden nur Zählungen (Boss erreicht, gewonnen), nicht, wie oft Gorm stürmt oder trifft. Ob der Ansturm lesbar und ausweichbar ist, zeigen die Tests in `GormChargeTests`; ob er sich gut anfühlt, entscheidet der Spieltest.
 
+### Zwischenschritt – 19.12.2026 (#1251, Phase 2 später, Bossmusik noch lauter, vorläufig)
+
+**Anlass:** Issue #1251, Urteil des Menschen nach dem Spieltest des Bosskampfs: „Gorms 2te phase kommt zu früh“, „Boss musik Lauter“. Rückfrage der Leitung: Beginn in der Mitte (65–70 %), Lautstärke „noch lauter“. **Vorläufig, Urteil des Menschen offen** (beide Zahlen hat die Leitung gewählt; Klang beurteilt der Mensch im nächsten Spieltest).
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `music.tensionHealth` | 0,75 | 0,67 (**vorläufig**) | Der Riser beginnt bei 67 % von Gorms Gesundheit (Mitte von 65–70 %); Phase 2 beginnt weiter auf dem Drop, 16 s später |
+| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte saubere Wert unter der Obergrenze 2,0 des Laders |
+
+**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, spiegelt den Mischer; Rechnung: Musikstrom × Faktor, dazu Geräusche im vollen Pegel, alles × Master 0,7; Geräusch-Einsatz an 340 Stellen der 40-s-Schleife, Schritt 0,2 s):
+
+| Fall | Faktor 1,41 (vorher) | Faktor 1,99 (nachher) |
+|---|---|---|
+| Musik allein, Spitze vor dem Master | −4,4 dBFS | −1,4 dBFS |
+| Musik allein, Spitze nach dem Master | −7,5 dBFS | −4,5 dBFS |
+| Musik + Schuss (`p1-schuss-1`, −1,5 dBFS) | −2,1 dBFS | −1,2 dBFS |
+| Musik + Gorms Schwung-Ansage (−1,5 dBFS) | −2,5 dBFS | −1,8 dBFS |
+| Musik + Gorms Aufschlag (−2,5 dBFS) | −2,5 dBFS | −1,4 dBFS |
+| Musik + Schuss + Schwung-Ansage zugleich | −2,1 dBFS | −1,2 dBFS |
+| Musik + Schuss + Schwung-Ansage + Aufschlag auf demselben Sample | +0,4 dBFS (26 von 340 Stellen) | +1,2 dBFS (58 von 340 Stellen) |
+
+Alle einzelnen und paarweisen Fälle bleiben unter 0 dBFS. Nur das gleichzeitige Zusammentreffen dreier lauter Geräusch-Spitzen mit der Musik überschreitet 0 dBFS; das ging schon mit 1,41 und ist im Spiel selten (Geräusche sind zusätzlich nach Abstand gedämpft und haben kurze Spitzen). Nicht gehört. Reicht das nicht, ist der Faktor der erste Wert zum Zurücknehmen.
+
+Bots: Die Werte ändern nur den Zeitpunkt des Risers und einen Lautstärke-Faktor der Darstellung, keine Kampfwerte.
+
+
 ### Zwischenschritt – 17.12.2026 (#1229, Riser früher, Bossmusik lauter, vorläufig)
 
 **Anlass:** Issue #1229, Urteil des Menschen nach dem Boss-Test vom 17.12.2026: Während Gorm wartet, richtet man viel Schaden an; Phase 2 darf früher kommen, und die Bossmusik darf lauter sein. **Vorläufig, Urteil des Menschen offen** (beide Zahlen hat die Leitung gewählt; Klang und Lautstärke beurteilt der Mensch im nächsten Spieltest).

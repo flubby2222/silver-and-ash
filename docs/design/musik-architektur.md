@@ -9,7 +9,7 @@ Auftrag des Menschen vom 2026-12-15: Stücke sollen nahtlos ineinander übergehe
 1. **Raster:** Jedes Stück hat einen Eintrag in einer Tabelle in Core: Tempo, Schläge je Takt, Länge in Takten, Abschnitte. Jeder Wechsel geschieht an einer Taktgrenze.
 2. **Schichten:** Katakomben und Kampf sind zwei gleich lange Dateien auf demselben Raster, die immer zusammen laufen. Der Kampf blendet nur die Lautstärke der Kampf-Schicht hoch, ab einer Taktgrenze mit Vorlauf (Punkt 5), über einen Takt.
 3. **Abschnitte:** Die Bossmusik besteht aus Abschnitten, die reine Schnitte von `boss-r43` an Taktgrenzen sind (Phase 1, Phase-1-Schleife ab Takt 3, Riser, Drop, Phase-2-Schleife, Ausklang). Core legt fest, welcher Abschnitt an welchem Tick beginnt; Game hängt ihn ohne Lücke an.
-4. **Auslösen (entschieden 2026-12-16, umgesetzt mit #1226):** Fällt Gorms Lebensenergie auf die Spannungs-Schwelle (`music.tensionHealth` in `assets/balance.json`, seit #1229 75 %, vorher 60 %), beginnt an der ersten Taktgrenze nach dem Vorlauf der Riser, genau einmal, 16 s lang. Gorm wechselt in die zweite Phase in dem Tick, in dem der Drop beginnt, unabhängig von seiner Lebensenergie. **Das Spiel wartet auf die Musik.** Gorms Brüllen bleibt wie bisher (1,5 s).
+4. **Auslösen (entschieden 2026-12-16, umgesetzt mit #1226):** Fällt Gorms Lebensenergie auf die Spannungs-Schwelle (`music.tensionHealth` in `assets/balance.json`, seit #1251 67 %, davor 75 % (#1229) und 60 %), beginnt an der ersten Taktgrenze nach dem Vorlauf der Riser, genau einmal, 16 s lang. Gorm wechselt in die zweite Phase in dem Tick, in dem der Drop beginnt, unabhängig von seiner Lebensenergie. **Das Spiel wartet auf die Musik.** Gorms Brüllen bleibt wie bisher (1,5 s).
 5. **Eine Uhr: Core.** Core zählt Takte und Schläge in Ticks aus seinem eigenen Zustand, nie aus der Wiedergabe. Jeden Wechsel legt Core mit einem **Vorlauf V** fest (Vorschlag 14 Ticks), damit Game ihn kennt, bevor es die betroffenen Frames schreibt. Game rechnet Core-Ticks in Frames um und zieht seinen Mischer nach, in beide Richtungen.
 6. **Game spielt mit einem eigenen Mischer:** Die Messung zeigt, dass zwei Raylib-Musik-Streams nicht verlässlich gemeinsam starten (gelegentlich 10 ms Versatz) und dass ein Stream nicht lückenlos an den nächsten anschließt (140 bis 170 ms Stille). Ein eigener `AudioStream`, den Game selbst füllt, schafft beides auf den Abtastwert genau (0 Frames Versatz, 0 Frames Lücke).
 
@@ -145,7 +145,7 @@ Bis #1226 fiel Gorm bei halber Lebensenergie (`phase2Health` 0,5 von `maxHealth`
 
 Nach dem Urteil „Passt so“ zu Runde 5 (#1206, Schnittplan in Abschnitt 3) gilt, vorläufig von der Leitung gesetzt bis zum Spieltest:
 
-1. **Schwelle:** Fällt Gorms Lebensenergie auf `music.tensionHealth` (0,75 von `maxHealth`, bis #1229 0,6), legt Core den Riser auf die erste Taktgrenze der Bossmusik mindestens V Ticks später. Fällt die Schwelle, bevor das Boss-Stück begonnen hat (Überblendung aus den Katakomben), zählt Core ab dem Beginn des Stücks.
+1. **Schwelle:** Fällt Gorms Lebensenergie auf `music.tensionHealth` (0,67 von `maxHealth`, bis #1251 0,75, bis #1229 0,6), legt Core den Riser auf die erste Taktgrenze der Bossmusik mindestens V Ticks später. Fällt die Schwelle, bevor das Boss-Stück begonnen hat (Überblendung aus den Katakomben), zählt Core ab dem Beginn des Stücks.
 2. **Riser genau einmal:** Der Riser läuft 8 Takte, 16 s, und schleift nie. Gorm kämpft währenddessen normal und nimmt Schaden.
 3. **Phasenwechsel auf dem Drop:** Gorm wechselt die Phase in dem Tick, in dem der Drop beginnt (16 s nach dem Beginn des Risers), unabhängig von seiner Lebensenergie.
 4. **Gorm fällt im Riser oder im Drop:** Der Ausklang beginnt an der ersten Taktgrenze mindestens V Ticks nach seinem Tod. Ein Drop, der noch mindestens V Ticks voraus liegt, wird gestrichen; liegt er näher, bleibt er im Plan (er kann schon im Puffer stehen), eine Phase 2 gibt es nicht. Nach dem Ausklang ist es im Bossraum still; die Ebenen-Musik kehrt zurück, sobald kein Spieler mehr im Bossraum steht (#1219).
@@ -320,7 +320,7 @@ Die Rohausgaben stehen in `design/proben/audio/musik-architektur-1202/messung-au
 
 Beim Spielen beurteilt der Mensch außerdem (vorläufig gesetzt von der Leitung, kein Entscheid vor dem Einbau nötig):
 
-- die Spannungs-Schwelle (75 %, Balancing-Wert);
+- die Spannungs-Schwelle (67 %, Balancing-Wert);
 - die Wartezeit bis zum Phasenwechsel: 16 s Riser plus bis zu einem Takt ab der Schwelle (seit #1226, Abschnitt 4).
 
 ## 9. Vorschlag für die Einbau-Issues
