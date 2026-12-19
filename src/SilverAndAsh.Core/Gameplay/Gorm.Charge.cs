@@ -14,6 +14,10 @@ public sealed partial class Gorm
     // their body, so "touching" must allow for rounding.
     private const float ChargeContactMargin = 0.1f;
 
+    // How far ahead of his shoulders the arms still hit (metres): a player's width and the contact margin. Further ahead
+    // only his body hits; a later strip lets a dodge started at 4 m get clear (issue #1250).
+    private const float ArmDepth = BodySizes.Player.Radius + ChargeContactMargin;
+
     // Moving less than this share of a tick's run straight ahead means something stopped him: a crash.
     private const float ChargeBlockedShare = 0.5f;
 
@@ -154,15 +158,27 @@ public sealed partial class Gorm
         return level.Columns.Any(_wear.IsBroken) ? level.WithColumns(StandingColumns(level)) : level;
     }
 
-    // A living player he touches in front of him, at the height of his body.
+    // A living player he touches in front of him, at the height of his body - with his body or, issue #1250, with his
+    // outstretched arms.
     private bool RunsInto(Player player)
     {
         var offset = (player.Position - Position) with { Y = 0f };
-        return offset.Length() <= BodySizes.Gorm.Radius + BodySizes.Player.Radius + ChargeContactMargin
-            && Vector3.Dot(offset, Facing) > 0f
+        return (TouchesBody(offset) || TouchesArms(offset))
             && player.Position.Y < Position.Y + BodySizes.Gorm.Height
             && player.Position.Y + player.CollisionHeight > Position.Y;
     }
+
+    // His round body, ahead of him.
+    private bool TouchesBody(Vector3 offset) =>
+        offset.Length() <= BodySizes.Gorm.Radius + BodySizes.Player.Radius + ChargeContactMargin
+        && Vector3.Dot(offset, Facing) > 0f;
+
+    // Issue #1250: the arms are held out to both sides from his shoulders, so the hit is a strip as wide as
+    // ChargeArmReach to either side of his line and ArmDepth deep ahead of the shoulders (a player behind them is not hit).
+    private bool TouchesArms(Vector3 offset) =>
+        Vector3.Dot(offset, Facing) is > 0f and var ahead
+        && ahead <= ArmDepth
+        && MathF.Abs(Vector3.Dot(offset, Right)) <= _gorm.ChargeArmReach + BodySizes.Player.Radius;
 
     // Damage, then a knock straight away from him (along his run if they stand right on his line).
     private void HitWithCharge(Player victim, ICollection<GameEvent> events)
