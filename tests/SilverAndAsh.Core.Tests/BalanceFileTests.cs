@@ -269,12 +269,12 @@ public class BalanceFileTests
     [Fact]
     public void Gorm_s_charge_may_hit_with_his_body_alone()
     {
-        // Issue #1250: an arm reach of 0 takes the arms out of the hit; the default is a real reach.
-        var result = BalanceFile.Parse("""{ "gorm": { "chargeArmReach": 0 } }""");
+        // Issue #1250: a club reach of 0 takes the club out of the hit; the default is a real reach.
+        var result = BalanceFile.Parse("""{ "gorm": { "chargeClubReach": 0 } }""");
 
-        Assert.Equal(0f, result.Balance.Gorm.ChargeArmReach);
+        Assert.Equal(0f, result.Balance.Gorm.ChargeClubReach);
         Assert.Empty(result.Warnings);
-        Assert.True(Balance.Default.Gorm.ChargeArmReach > 0f);
+        Assert.True(Balance.Default.Gorm.ChargeClubReach > 0f);
     }
 
     [Fact]

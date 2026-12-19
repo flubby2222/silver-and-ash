@@ -1432,10 +1432,12 @@ public sealed record GormBalance
     public int ChargeDamage { get; init; } = 30;
 
     /// <summary>
-    /// ... also if they stand this far (metres) to either side of his run line, where his outstretched arms are (issue
-    /// #1250). Half the figure's width in the run (2.8 m in the designer's sample #982). Provisional.
+    /// ... also if they stand this far (metres) to the club side of his run line (his left) (issue #1250). The club arm
+    /// swings out to 1.95 m (forearm) and 2.48 m (club tip) in the run, measured on the poses of the first charge; 1.6 m is
+    /// the most the existing dodge tests allow (a player running across is about 2 m off his line by then). The chain arm has no
+    /// value: it is held forward and reaches 0.77 m out, inside his body. 0 takes the club out. Provisional.
     /// </summary>
-    public float ChargeArmReach { get; init; } = 1.4f;
+    public float ChargeClubReach { get; init; } = 1.6f;
 
     /// <summary>... knocking them this far (metres) away from him ...</summary>
     public float ChargeKnockback { get; init; } = 4f;
