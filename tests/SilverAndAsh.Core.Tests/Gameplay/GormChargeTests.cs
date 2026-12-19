@@ -427,8 +427,8 @@ public class GormChargeTests
 
     // ---- His arms (issue #1250) -----------------------------------------------------------------------------------
 
-    // He runs along -Z, so his Right (the chain side) is +X and his club arm (his left) hangs out towards -X.
-    private static readonly PlayerInput Aside = PlayerInput.None with { Move = new Vector2(-1f, 0f) };
+    // He runs along -Z, so his Right (the chain side) is +X and his club arm (his left) hangs out towards -X. The player
+    // looks along +Z, where Move.X goes through FlatRight = -X: Across (1, 0) walks to the club side, (-1, 0) to the chain side.
 
     /// <summary>
     /// A charge that does not turn after the player, with the player put exactly <paramref name="sideways"/> metres off
@@ -450,7 +450,7 @@ public class GormChargeTests
     private const float Slim = 0.05f; // well under the 0.15 m the first version of these tests allowed
 
     [Fact]
-    public void A_player_on_the_club_side_is_hit_up_to_the_tip_of_the_club()
+    public void A_player_on_the_club_side_is_hit_within_the_club_reach()
     {
         // Past his round body (0.9 + 0.35 + 0.1 m), at the club's reach less a hair: only the club arm can hit.
         var edge = Values.ChargeClubReach + BodySizes.Player.Radius;
@@ -463,7 +463,7 @@ public class GormChargeTests
     }
 
     [Fact]
-    public void A_player_just_beyond_the_tip_of_the_club_is_missed()
+    public void A_player_just_beyond_the_club_reach_is_missed()
     {
         // The player's own width counts: they are missed once clear of the club by more than their radius.
         var duel = ChargeWithPlayerAt(-(Values.ChargeClubReach + BodySizes.Player.Radius + Slim));
@@ -516,7 +516,8 @@ public class GormChargeTests
     [Fact]
     public void A_dodge_to_the_club_side_from_the_middle_of_his_line_clears_his_arms()
     {
-        // Dodging stays possible: the ground dodge (10 m/s for 0.4 s) goes further than the club reaches.
+        // Dodging stays possible: the ground dodge (10 m/s for 0.4 s) goes further than the club reaches. The dodge walks
+        // to the club side (Across): the test says where the player is, so a strip that is too wide turns it red.
         var dodge = Balance.Default.Player;
         Assert.True(dodge.DodgeSpeed * dodge.DodgeDuration > Values.ChargeClubReach + BodySizes.Player.Radius);
         var duel = new Duel(Far, Tough with { Gorm = Tough.Gorm with { ChargeTurnRate = 0f } });
@@ -532,10 +533,11 @@ public class GormChargeTests
             }
 
             dodged = true;
-            return Aside with { Dash = true };
+            return Across with { Dash = true };
         });
 
         Assert.True(dodged);
+        Assert.True(duel.Player.Position.X < duel.Gorm.Position.X - Values.ChargeClubReach, "The player did not dodge to the club side.");
         Assert.False(duel.WasHit, "He caught the player who dodged to the club side.");
     }
 
