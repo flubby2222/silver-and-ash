@@ -957,17 +957,17 @@ public sealed record MusicBalance
     /// <summary>
     /// The tension threshold (issues #1207 and #1226, music architecture, section 4): once Gorm's health falls to this
     /// share of his maximum, the riser of the boss music begins at the first bar boundary at least V later and runs once
-    /// (16 s); on the tick its drop begins, Gorm begins his phase 2. Provisional: 0.75 (verdict of the human after the
-    /// boss test of 2026-12-17: phase 2 may come earlier than at 0.6; issue #1229).
+    /// (16 s); on the tick its drop begins, Gorm begins his phase 2. Provisional: 0.67 (0.6 until #1229, 0.75 until #1251; verdicts of the human after the
+    /// boss tests of 2026-12-17 and 2026-12-19: first earlier, then not so early; issues #1229, #1251).
     /// </summary>
-    public float TensionHealth { get; init; } = 0.75f;
+    public float TensionHealth { get; init; } = 0.67f;
 
     /// <summary>
-    /// The volume of the boss fight music (before the master volume), 1 = the level of its file. Provisional: 1.41, about
-    /// 3 dB above the file (issue #1229). The file peaks at -7.4 dBFS and the music stream carries 32-bit floats, so the
-    /// factor may go above 1; <c>music.bossVolume</c> may be 2 at most (6 dB, peak still -1.4 dBFS).
+    /// The volume of the boss fight music (before the master volume), 1 = the level of its file. Provisional: 1.99, about
+    /// 6 dB above the file (1.41 until #1251; issues #1229, #1251). The file peaks at -7.4 dBFS and the music stream carries 32-bit floats, so the
+    /// factor may go above 1; <c>music.bossVolume</c> may be 2 at most (6 dB, peak still -1.4 dBFS before the master volume).
     /// </summary>
-    public float BossVolume { get; init; } = 1.41f;
+    public float BossVolume { get; init; } = 1.99f;
 }
 
 /// <summary>
@@ -1430,6 +1430,15 @@ public sealed record GormBalance
 
     /// <summary>Damage of the charge on a player it runs into ...</summary>
     public int ChargeDamage { get; init; } = 30;
+
+    /// <summary>
+    /// ... also if they stand this far (metres) to the club side of his run line (his left) (issue #1250). The club arm
+    /// swings out to 1.95 m (forearm) and 2.48 m (club tip) in the run, measured on the poses of the first charge; 1.6 m is
+    /// what the existing tests allow (a player running across is about 2 m off his line by then): at 1.7 m one fails
+    /// (GormChargeMotionTests, hit and crash), from 1.8 m eight and from 1.9 m nine, with the club's 2.48 m the same nine. The chain arm has no
+    /// value: it is held forward and reaches 0.77 m out, inside his body. 0 takes the club out. Provisional.
+    /// </summary>
+    public float ChargeClubReach { get; init; } = 1.6f;
 
     /// <summary>... knocking them this far (metres) away from him ...</summary>
     public float ChargeKnockback { get; init; } = 4f;

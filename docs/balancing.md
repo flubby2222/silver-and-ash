@@ -146,6 +146,7 @@ Null ist bei `chargeRepeatWindUp` erlaubt. Ausweichen bleibt möglich (Tests mit
 | `gorm.chargeRange` | – | 20 m | er stürmt nur auf einen Spieler in dieser Entfernung |
 | `gorm.chargeMinDistance` | – | 12 m | ... und nur, wenn der weiter weg steht: Aus der Nähe bleibt es bei Hammer und Schwung; zwischen 8 und 12 m und während der Wartezeit wirft er wie bisher |
 | `gorm.chargeDamage` | – | 30 | weniger als sein Hammer (40), so viel wie sein Schwung (30) |
+| `gorm.chargeClubReach` | – | 1,6 m | auch wer so weit seitlich seiner Bahn auf der Keulenseite (seiner Linken) steht, wird von Arm und Keule getroffen (#1250). Gemessen an den Haltungen des ersten Sturmangriffs: Unterarm bis 1,95 m, Keule bis 2,48 m von der Mitte (`breite_max` aus Probestück #982 ist schon der Abstand von der Mitte und gilt für die ganze Folge samt Warnung, nicht halbieren). **Bewusst kürzer als die Keule:** Die bestehenden Tests zu Quer-Laufen und Ausweichen zur Keulenseite lassen den Spieler dort rund 2 m neben der Bahn vorbei. Gemessen an `Balance.Default`: bei 1,7 m wird nur `GormChargeMotionTests.A_hit_and_a_crash_end_in_different_poses_and_both_end_in_his_rest_over_the_recover_time` rot, bei 1,8 m acht Tests, ab 1,9 m neun (ebenso bei 2,0, 2,2 und 2,48 m). Soll die Keule bis zur Spitze treffen, muss der Mensch über diese Tests entscheiden. Der Kettenarm reicht nur 0,77 m hinaus, nicht über den Rumpf, und hat keinen Streifen. Der Streifen ist nur so tief wie ein Spieler breit (`ArmDepth` 0,45 m vor den Schultern); das hängt an `gorm.chargeSpeed`: Ab etwa 0,45 m je Tick (27 m/s) könnte ein Spieler ihn überspringen. Vorläufig. 0: nur der Rumpf trifft |
 | `gorm.chargeKnockback` / `chargeKnockbackTime` | – | 4 m in 0,3 s | der Spieler fliegt weg und landet außerhalb der Hammer-Reichweite |
 | `gorm.chargeRecoverTime` | – | 2 s | er steht außer Atem: Zeit zum Zurückschlagen. In Phase 2 nicht verkürzt |
 | `gorm.chargeCooldown` | – | 10 s (ab #1239: 5 s) | frühestens so lange nach dem Ende des letzten Laufs der nächste |
@@ -153,6 +154,54 @@ Null ist bei `chargeRepeatWindUp` erlaubt. Ausweichen bleibt möglich (Tests mit
 Null verbietet der Lader bei Warnung, Tempo, Reichweite, Lauflänge, Stoßzeit und Erholung; erlaubt ist sie bei Lenkung (geradeaus), Mindestabstand, Schaden, Stoß und Wartezeit.
 
 **Bot-Vergleich** gegen `main` (e98cdc44), Seeds 1..6, Modi `boss` und `all`: Ausgaben byteweise gleich, 0 Befunde; der Boss-Bot gewinnt in allen 6 Seeds. Die Bots melden nur Zählungen (Boss erreicht, gewonnen), nicht, wie oft Gorm stürmt oder trifft. Ob der Ansturm lesbar und ausweichbar ist, zeigen die Tests in `GormChargeTests`; ob er sich gut anfühlt, entscheidet der Spieltest.
+
+### Zwischenschritt – 19.12.2026 (#1251, Phase 2 später, Bossmusik noch lauter, vorläufig)
+
+**Anlass:** Issue #1251, Urteil des Menschen nach dem Spieltest des Bosskampfs: „Gorms 2te phase kommt zu früh“, „Boss musik Lauter“. Rückfrage der Leitung: Beginn in der Mitte (65–70 %), Lautstärke „noch lauter“. **Vorläufig, Urteil des Menschen offen** (beide Zahlen hat die Leitung gewählt; Klang beurteilt der Mensch im nächsten Spieltest).
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `music.tensionHealth` | 0,75 | 0,67 (**vorläufig**) | Der Riser beginnt bei 67 % von Gorms Gesundheit (Mitte von 65–70 %); der Riser setzt an der nächsten Taktgrenze ein, Phase 2 beginnt weiter auf dem Drop (laut Test rund 17–18 s nach der Schwelle) |
+| `music.bossVolume` | 1,41 | 1,99 (**vorläufig**) | Noch etwa +3 dB (1,41 × 1,41), insgesamt etwa +6 dB gegenüber der Datei. Das ist der größte Wert unter der Obergrenze 2,0 des Laders; bei gleichzeitigem Einsatz im Raster bleiben alle gemessenen Fälle unter 0 dBFS, versetzte und sample-genaue Einsätze gehen darüber (siehe Messung); der Mensch hat das am 2026-12-19 angenommen („Lassen“) |
+
+**Pegelmessung** (`python tools/audio/boss_pegel.py assets/audio`, Raster 0,01 s = 6800 Einsatzstellen der 68-s-Musikdatei, Master 0,7). Rechnung je Kanal wie im Spiel: Musik × Faktor × Pan-Gewinn, plus Geräusche im vollen Pegel × Pan-Gewinn, an jedem Sample; Spitze nach dem Master, schlimmste Stelle.
+
+**Pan-Gesetz (belegt):** raylib mischt jede Stimme in `MixAudioFrames` (`src/raudio.c`, Tag 6.0; Tag 5.5 hat dieselbe Formel mit Pan 0..1) so: `right = (pan + 1)/2`, `left = 1 - right`, Gewinn je Kanal `0,5·x·(3 − x²)`. Mitte (Pan 0) gibt 0,6875 je Kanal, Pan ±1 gibt 1 auf der einen und 0 auf der anderen Seite. Dahinter gibt es weder Clamp noch Limiter. Musikströme und Geräusche laufen beide durch diese Funktion; der Standard-Pan ist 0. Die Version der mitgelieferten nativen DLL ist nur mittelbar belegt: Die Raylib-cs-8.1.0-Doku nennt „-1.0 left, 0.0 center, 1.0 right“, passend zum Kommentar in `SoundPlayer.cs`, und das ist der Pan-Bereich seit raylib 6.0.
+
+**Pans der Stimmen im Bosskampf** (aus dem Code): Musik Pan 0 (der Strom setzt keinen Pan). Der Schuss ist ein Geräusch des Spielers (`ShotFired : IPlayerSound`) und liegt in der Mitte (Pan 0). Gorms Geräusche (Aufschlag, Treffer-Laut, Schwung-Ansage, Brüllen) kommen aus der Lage im Raum; ihr Pan ist auf `hearing.maxPan` = 0,8 begrenzt (`Hearing.Pan`), gerechnet wird die schlechtere der beiden Seiten (+0,8 und −0,8).
+
+| Fall (Musik plus …) | Faktor 1,41 (vorher) | Faktor 1,99 (nachher) | größter Faktor unter 0 dBFS |
+|---|---|---|---|
+| Schuss | −5,0 dBFS | −4,1 dBFS | 4,16 |
+| Gorms Treffer-Laut (`treffer-2`) | −3,8 dBFS | −2,6 dBFS | 3,52 |
+| Gorms Kopftreffer | −4,7 dBFS | −3,4 dBFS | 3,93 |
+| Gorms Schwung-Ansage | −1,7 dBFS | −0,6 dBFS | 2,40 |
+| Gorms Aufschlag | −2,6 dBFS | −1,5 dBFS | 2,95 |
+| Gorms Brüllen | −5,5 dBFS | −3,8 dBFS | 3,70 |
+| Schuss + Treffer-Laut | −2,6 dBFS | −1,6 dBFS | 2,98 |
+| Schuss + Kopftreffer | −3,4 dBFS | −2,5 dBFS | 3,86 |
+| Schuss + Schwung-Ansage | −1,6 dBFS | −0,6 dBFS | 2,38 |
+| Schuss + Aufschlag | −0,9 dBFS | etwa −0,1 dBFS | 2,02 (nur auf dem Raster) |
+| Schuss + Brüllen | −4,3 dBFS | −3,4 dBFS | 3,68 |
+| Schuss + Treffer-Laut + Aufschlag | −0,9 dBFS | −0,1 dBFS | 2,08 |
+
+**Ergebnis, nur für das, was gerechnet ist:** Bei gleichzeitigem Einsatz der Geräusche und Musik im Raster 0,01 s liegt die Spitze bei 1,99 in allen zwölf Fällen unter 0 dBFS; Schuss + Aufschlag liegt mit etwa −0,1 dBFS am dichtesten (alte Musikdatei; mit der neuen liegt Schuss + Treffer-Laut + Aufschlag mit −0,2 dBFS am dichtesten). Der „größte Faktor“ in der Tabelle (2,02 für Schuss + Aufschlag) gilt nur auf diesem Raster.
+
+**Was darüber liegt** (Review und Test zu PR #1287, bei 1,99, Master 0,7; mit `--versatz` nachgerechnet, wo es das Skript kann):
+
+| Fall | Spitze | Anmerkung |
+|---|---|---|
+| Schuss + Aufschlag, Einsatz auf ein beliebiges Sample | bis etwa **+0,5 dBFS** | 223 von 2 998 800 Einsatzstellen (0,007 %); größter sauberer Faktor sample-genau etwa 1,67 |
+| Schuss 2 Ticks nach dem Aufschlag | +0,2 dBFS | Faktor 1,87 (nachgerechnet mit `--versatz 2`) |
+| Schuss + Aufschlag + Schmerz des Spielers (Pan 0) | +0,1 dBFS | |
+| geweihter Schuss + Aufschlag | bis **+1,1 dBFS** | nur in den 10 s Weihe, die beim Betreten noch laufen |
+| Schuss + Haken-Treffer | −1,0 dBFS | `HookHit` hat keinen Ort, liegt in der Mitte (Pan 0); Haken-Treffer mit Seiten-Pan wäre lauter, kommt im Code aber nicht vor |
+| Schuss + Wurf-Ansage | −0,4 dBFS | Faktor 2,23 |
+
+Es gibt keinen Limiter; das Gerät schneidet bei ±1 hart ab. Die Umrechnung auf 48 kHz ist nicht gerechnet; Spitzen zwischen den Samples können sich um Zehntel dB verschieben. Nicht gerechnet sind außerdem der übrige Raumklang und zwei gleichzeitige Aufschläge. **Stand der Musikdatei:** Alle Zahlen dieses Abschnitts sind mit `musik-boss-r43.ogg` vor #1255 (Hi-Hat 9 dB leiser) gerechnet. Mit der neuen Datei ergibt die Nachmessung auf dem Raster bei 1,99: Schuss + Aufschlag −0,4 dBFS (größter Faktor 2,28), Schuss + Treffer-Laut + Aufschlag −0,2 (2,14), Aufschlag −2,0, Schwung-Ansage −0,7; die versetzten und sample-genauen Fälle sind damit nicht neu gerechnet. **Entscheidung:** Der Mensch hat die Abweichung am 2026-12-19 angenommen („Lassen“; Alternative war 1,6); der Wert 1,99 bleibt, geprüft wird im Spieltest nach Gehör.
+
+Bots: Die Werte ändern nur den Zeitpunkt des Risers und einen Lautstärke-Faktor der Darstellung, keine Kampfwerte.
+
 
 ### Zwischenschritt – 17.12.2026 (#1229, Riser früher, Bossmusik lauter, vorläufig)
 

@@ -14,6 +14,12 @@ public sealed partial class Gorm
     // their body, so "touching" must allow for rounding.
     private const float ChargeContactMargin = 0.1f;
 
+    // How far ahead of his shoulders the arms still hit (metres): a player's width and the contact margin. Further ahead
+    // only his body hits; a deeper strip would not let a dodge started at 4 m get clear (issue #1250). The depth hangs on
+    // ChargeSpeed: contact is checked at the end of each tick, so the strip must be deeper than a tick's way (0.27 m at
+    // 16 m/s, 0.43 m with a dash against him); from about 0.45 m a tick on, a player could skip over it.
+    private const float ArmDepth = BodySizes.Player.Radius + ChargeContactMargin;
+
     // Moving less than this share of a tick's run straight ahead means something stopped him: a crash.
     private const float ChargeBlockedShare = 0.5f;
 
@@ -154,15 +160,30 @@ public sealed partial class Gorm
         return level.Columns.Any(_wear.IsBroken) ? level.WithColumns(StandingColumns(level)) : level;
     }
 
-    // A living player he touches in front of him, at the height of his body.
+    // A living player he touches in front of him, at the height of his body - with his body or, issue #1250, with his
+    // outstretched arms.
     private bool RunsInto(Player player)
     {
         var offset = (player.Position - Position) with { Y = 0f };
-        return offset.Length() <= BodySizes.Gorm.Radius + BodySizes.Player.Radius + ChargeContactMargin
-            && Vector3.Dot(offset, Facing) > 0f
+        return (TouchesBody(offset) || TouchesArms(offset))
             && player.Position.Y < Position.Y + BodySizes.Gorm.Height
             && player.Position.Y + player.CollisionHeight > Position.Y;
     }
+
+    // His round body, ahead of him.
+    private bool TouchesBody(Vector3 offset) =>
+        offset.Length() <= BodySizes.Gorm.Radius + BodySizes.Player.Radius + ChargeContactMargin
+        && Vector3.Dot(offset, Facing) > 0f;
+
+    // Issue #1250: the club arm hangs far out to his left (the chain side is Right), so on that side the hit is a strip
+    // ChargeClubReach wide and ArmDepth deep ahead of the shoulders (a player behind them is not hit). The chain arm
+    // reaches only 0.77 m out, inside his body, so it has no strip; stretched 2.35 m forward it lies in front of the
+    // body's circle (1.35 m), which hits a few ticks later (a tick is 0.27 m of running).
+    private bool TouchesArms(Vector3 offset) =>
+        Vector3.Dot(offset, Facing) is > 0f and var ahead
+        && ahead <= ArmDepth
+        && Vector3.Dot(offset, Right) is < 0f and var side
+        && -side <= _gorm.ChargeClubReach + BodySizes.Player.Radius;
 
     // Damage, then a knock straight away from him (along his run if they stand right on his line).
     private void HitWithCharge(Player victim, ICollection<GameEvent> events)
