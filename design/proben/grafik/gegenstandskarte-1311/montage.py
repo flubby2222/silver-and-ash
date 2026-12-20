@@ -1,6 +1,6 @@
 """Probestueck #1311: Gegenstandskarte (links) und Stat-Tafel (rechts) fuers HUD, drei Varianten A, B, C.
 
-Aufruf (Blender dient nur als Python mit numpy und PNG-Lesen/-Schreiben; nichts wird installiert):
+Aufruf (Blender dient nur als Python mit numpy und PNG-Lesen/-Schreiben; nichts wird installiert):  (Runde 2: am Ende zusaetzlich "r2" anhaengen)
   "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python montage.py -- <Ausgabeordner>
 
 Alles wird in Pixeln des 854 x 480 grossen Spielbilds gezeichnet (wie das HUD; Schrift "Kapitell" aus assets/fonts) und dann
@@ -15,7 +15,7 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 argv = sys.argv[sys.argv.index("--") + 1:]
-OUT = argv[0] if argv else os.path.join(HERE, "bilder")
+OUT = argv[0] if argv and argv[0] != "r2" else os.path.join(HERE, "bilder")
 os.makedirs(OUT, exist_ok=True)
 
 # ------------------------------------------------------------------ PNG
@@ -477,7 +477,7 @@ def karte_B(c, x, y, d, W=146):
     text(c, "[F]", x + pad, y + H - 11, GOLD[7]); text_r(c, "Take", x + W - pad, y + H - 11, MAIN)
     return W, H + 6
 
-def tafel_B(c, xr, y, boons=False, W=128):
+def tafel_B(c, xr, y, boons=False, W=128, title="THE HUNTER"):
     ramp = [SILBER[0], SILBER[1], SILBER[2], SILBER[3], SILBER[5]]
     pad = 8
     GI = 10
@@ -498,7 +498,7 @@ def tafel_B(c, xr, y, boons=False, W=128):
         px(c, cxm, y - 1 - k, GOLD[7] if k == 3 else GOLD[5]); px(c, cxm + 1, y - 1 - k, GOLD[3]); px(c, cxm - 1, y - 1 - k, GOLD[6] if k < 3 else DUNKEL)
     px(c, cxm, y - 5, GOLD[8])
     ty = y + GI + 5
-    text_m(c, "THE HUNTER", cxm, ty, MAIN)
+    text_m(c, title, cxm, ty, MAIN)
     ty += 9
     hline(c, x + pad, ty + 1, W // 2 - pad - 4, GOLD[3]); hline(c, cxm + 5, ty + 1, W // 2 - pad - 4, GOLD[3])
     for (dx, dy) in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
@@ -627,6 +627,165 @@ def tafel_C(c, xr, y, boons=False, W=120):
             text(c, lab, x + pad + 3, ty, MUTED); text_r(c, val, x + W - pad - 3, ty, GOLD[7]); ty += 9
     return W, H
 
+# ------------------------------------------------------------------ Runde 2: Karte C mit Zeilenliste, Tafel C1 (C-Rahmen, B-Liste), C2 (B-Tafel)
+def zeile_punkte(c, x0, xr, y, lab, wert_x, col_val, lab_col=SECOND, extra_w=0):
+    lw = text_width(lab)
+    for xx in range(x0 + lw + 3, wert_x - extra_w - 3, 3):
+        px(c, xx, y + 6, SILBER[1])
+
+def karte_C2(c, x, y, d, W=140):
+    t = TIERS[d["tier"]]["ramp"]
+    pad = 5
+    vergleich = d["vs"] is not None
+    inw = W - 2 * pad - 4
+    nl = wrap(d["name"], inw - 4)
+    desc = wrap(d["text"], inw)
+    bandh = 3 + 9 * len(nl)
+    nz = len(d["zeilen"])
+    H = 4 + 5 + 44 + 2 + bandh + 2 + 9 + 3 + (9 if vergleich else 0) + nz * 10 + 3 + len(desc) * 9 + 14 + 4
+    m = maske(W, H, 0, 3)
+    rahmen(c, x, y, m, t, 4)
+    for (cx_, cy_) in ((x + 3, y + 3), (x + W - 4, y + 3), (x + 3, y + H - 4), (x + W - 4, y + H - 4)):
+        px(c, cx_, cy_, t[4])
+    ix, iy, iw_, ih_ = x + 5, y + 5, W - 10, H - 10
+    hline(c, ix, iy, iw_, SILBER[2]); hline(c, ix, iy + ih_ - 1, iw_, SILBER[0])
+    vline(c, ix, iy, ih_, SILBER[2]); vline(c, ix + iw_ - 1, iy, ih_, SILBER[0])
+    wx, wy, ww, wh = x + pad + 2, y + pad + 2, inw, 44
+    verlauf_punkte(c, wx, wy, ww, wh, t[1], (20, 14, 24))
+    for (sx, sy) in ((6, 6), (ww - 9, 10), (12, wh - 8), (ww - 16, wh - 12), (ww // 2 + 18, 5)):
+        px(c, wx + sx, wy + sy, t[4]); px(c, wx + sx + 1, wy + sy, t[3]); px(c, wx + sx, wy + sy + 1, t[3])
+    k = d["icon_k"] + (1 if d["art"] == "weapon" else 0)
+    iw, ih = icon_size(d["icon"], k)
+    icon(c, d["icon"], wx + (ww - iw) // 2, wy + (wh - ih) // 2, k)
+    hline(c, wx - 1, wy - 1, ww + 2, SCHATTEN); hline(c, wx - 1, wy + wh, ww + 2, SCHATTEN)
+    vline(c, wx - 1, wy - 1, wh + 2, SCHATTEN); vline(c, wx + ww, wy - 1, wh + 2, SCHATTEN)
+    by = wy + wh + 2
+    rect(c, wx - 1, by, ww + 2, bandh, t[0])
+    hline(c, wx - 1, by, ww + 2, t[3]); hline(c, wx - 1, by + bandh - 1, ww + 2, SCHATTEN)
+    for n, ln in enumerate(nl):
+        text_m(c, ln, x + W // 2, by + 2 + 9 * n, MAIN)
+    ty = by + bandh + 2
+    text_m(c, tierword(d), x + W // 2, ty, t[3])
+    ty += 12
+    xl, xrr = wx + 1, wx + ww - 1
+    if vergleich:
+        text_r(c, "vs " + d["vs"], xrr, ty - 1, MUTED, 1, False)
+        ty += 9
+    for (lab, val, dl, zs) in d["zeilen"]:
+        text(c, lab, xl, ty, SECOND)
+        vx = xrr - (38 if vergleich else 0)
+        vw = text_width(val)
+        for xx in range(xl + text_width(lab) + 3, vx - vw - 3, 3):
+            px(c, xx, ty + 6, SILBER[1])
+        if vergleich:
+            text_r(c, val, vx, ty, MAIN)
+            delta(c, xrr, ty, dl, zs)
+        else:
+            text_r(c, val, xrr, ty, t[4])
+        ty += 10
+    ty += 3
+    for ln in desc:
+        text(c, ln, xl, ty, (170, 172, 139))
+        ty += 9
+    text_m(c, "[F] Take", x + W // 2, ty + 2, SECOND)
+    return W, H
+
+def tafel_C1(c, xr, y, boons=True, W=128):
+    ramp = [SILBER[0], SILBER[1], SILBER[2], SILBER[3], SILBER[5]]
+    pad = 5
+    xl_off = pad + 3
+    H = 4 + 5 + 14 + len(STATS) * 10 + 4 + (4 + len(BOONS) * 10 if boons else 0) + 6
+    x = xr - W
+    m = maske(W, H, 0, 3)
+    rahmen(c, x, y, m, ramp, 4)
+    for (cx_, cy_) in ((x + 3, y + 3), (x + W - 4, y + 3), (x + 3, y + H - 4), (x + W - 4, y + H - 4)):
+        px(c, cx_, cy_, SILBER[5])
+    ix, iy, iw_, ih_ = x + 5, y + 5, W - 10, H - 10
+    hline(c, ix, iy, iw_, SILBER[2]); hline(c, ix, iy + ih_ - 1, iw_, SILBER[0])
+    vline(c, ix, iy, ih_, SILBER[2]); vline(c, ix + iw_ - 1, iy, ih_, SILBER[0])
+    xl, vr = x + xl_off, x + W - xl_off
+    ty = y + 9
+    text_m(c, "STATS", x + W // 2, ty, MAIN)
+    ty += 9
+    hline(c, xl, ty + 1, W // 2 - xl_off - 4, GOLD[3]); hline(c, x + W // 2 + 5, ty + 1, W // 2 - xl_off - 4, GOLD[3])
+    for (dx, dy) in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+        px(c, x + W // 2 + dx, ty + 1 + dy, GOLD[6] if (dx, dy) != (0, 0) else GOLD[8])
+    ty += 5
+    for lab, val, ic in STATS:
+        text(c, lab, xl, ty, SECOND)
+        text_r(c, val, vr, ty, MAIN)
+        vw = text_width(val) + (iconw(ic) + 3 if ic else 0)
+        for xx in range(xl + text_width(lab) + 3, vr - vw - 3, 3):
+            px(c, xx, ty + 6, SILBER[1])
+        if ic:
+            icon(c, ic, vr - text_width(val) - 3 - icon_size(ic)[0], ty + 1, 1)
+        ty += 10
+    if boons:
+        ty += 1
+        hline(c, xl, ty, vr - xl, GOLD[3]); ty += 4
+        for lab, val in BOONS:
+            text(c, lab, xl, ty, MUTED); text_r(c, val, vr, ty, GOLD[7]); ty += 10
+    return W, H
+
+def tafel_C2(c, xr, y, boons=True):
+    return tafel_B(c, xr, y, True, 128, "STATS")
+
+LANG = dict(WAFFE, name="Executioner's Greataxe of the Pale Vigil", tier="Legendary",
+            text="Forged for a hangman who never missed. Slow, wide and heavy, it cleaves through whole groups and leaves nothing standing behind the swing.")
+
+def montage_r2(tf, basis, d, tier=None):
+    c = basis.copy()
+    d = dict(d)
+    if tier: d["tier"] = tier
+    kw, kh = karte_C2(c, RAND, TOP, d)
+    tw, th = tf(c, 854 - RAND, TOP, True)
+    return c, (kw, kh), (tw, th)
+
+def streifen_von(c, kh, th):
+    links = c[TOP - 8:TOP + 215, 0:RAND + 150]
+    rechts = c[TOP - 8:TOP + 215, 854 - RAND - 140:854]
+    return np.concatenate([up(links, 3), np.full((223 * 3, 12, 4), 255, np.uint8), up(rechts, 3)], 1)
+
+def runde2():
+    ruhe, boss = base("ruhe"), base("boss")
+    rep = []
+    for v, tf in (("C1", tafel_C1), ("C2", tafel_C2)):
+        for bn, bs, dd in (("ruhe-waffe", ruhe, WAFFE), ("boss-gegenstand", boss, ITEM)):
+            c, kk, tt = montage_r2(tf, bs, dd)
+            rep.append(f"r2 {v} {bn}: Karte {kk[0]}x{kk[1]}, Tafel {tt[0]}x{tt[1]}, verdeckt {verdeckt(c, bs):.1f} %")
+            save(c, os.path.join(OUT, f"r2_{v}-{bn}-854.png"))
+            save(hochrechnen(c), os.path.join(OUT, f"r2_{v}-{bn}-1920.png"))
+    # Lang-Fall
+    for v, tf in (("C1", tafel_C1), ("C2", tafel_C2)):
+        c, kk, tt = montage_r2(tf, ruhe, LANG)
+        rep.append(f"r2 {v} lang: Karte {kk[0]}x{kk[1]}, Tafel {tt[0]}x{tt[1]}, verdeckt {verdeckt(c, ruhe):.1f} %")
+        save(c, os.path.join(OUT, f"r2_{v}-lang-854.png"))
+        save(hochrechnen(c), os.path.join(OUT, f"r2_{v}-lang-1920.png"))
+    # Uebersicht: C Runde 1, C1, C2
+    zs = []
+    c, kk, tt = montage("C", ruhe, WAFFE)
+    zs.append(streifen_von(c, 0, 0))
+    for tf in (tafel_C1, tafel_C2):
+        c, kk, tt = montage_r2(tf, ruhe, WAFFE)
+        zs.append(streifen_von(c, 0, 0))
+    blatt = np.full((sum(s.shape[0] for s in zs) + 24, max(s.shape[1] for s in zs), 4), 255, np.uint8)
+    yy = 0
+    for s in zs:
+        blatt[yy:yy + s.shape[0], :s.shape[1]] = s
+        yy += s.shape[0] + 12
+    save(blatt, os.path.join(OUT, "r2_uebersicht-C-C1-C2.png"))
+    # Fuenf Stufen
+    wand = ruhe[60:300, 20:210]
+    for nm, dd in (("waffe", WAFFE), ("gegenstand", ITEM)):
+        sp = []
+        for t in ("Common", "Rare", "Epic", "Legendary", "Vampiric"):
+            bg = wand.copy()
+            karte_C2(bg, 25, 6, dict(dd, tier=t))
+            sp.append(up(bg, 2))
+        save(np.concatenate(sp, 1), os.path.join(OUT, f"r2_fuenf-stufen-{nm}.png"))
+    open(os.path.join(OUT, "verdeckt.txt"), "a", encoding="utf-8").write("\n".join(rep) + "\n")
+    print("\n".join(rep))
+
 VAR = {"A": (karte_A, tafel_A, False), "B": (karte_B, tafel_B, True), "C": (karte_C, tafel_C, True)}
 
 # ------------------------------------------------------------------ Montage
@@ -649,7 +808,9 @@ def verdeckt(a, b):
 def ausschnitt(a, x0, y0, x1, y1, k):
     return up(a[y0:y1, x0:x1], k)
 
-if __name__ == "__main__":
+if __name__ == "__main__" and "r2" in argv:
+    runde2()
+elif __name__ == "__main__":
     ruhe, boss = base("ruhe"), base("boss")
     report = []
     for v in "ABC":
