@@ -524,6 +524,10 @@ public static class PhotoScenes
             {
                 StopWhen = world => world.Gorm?.Shockwave is { Radius: >= 6f },
             }),
+        new("gorm-crash-wave", "Gorm has run into a wall in his charge; the small shock wave round his feet is about half way out (issue #1253).",
+            studio => GormCrashed(studio, world => world.Gorm?.CrashWave is { Radius: >= 2.5f })),
+        new("gorm-crash-rebound", "Gorm thrown back from the wall after his charge, his wave already gone, seen from behind, his face to the wall (issue #1253).",
+            studio => GormCrashed(studio, world => world.Gorm is { ChargeEnding: GormChargeEnding.Crashed, CrashWave: null })),
         new("gorm-phase2", "Gorm in phase 2 (half his health gone, red marks), 10 m away in his boss room, at the end of his roar (issue #249).",
             studio => new PhotoSetup(HalfHealth(studio.BeforeGorm(10f)))
             {
@@ -1512,6 +1516,28 @@ public static class PhotoScenes
         world.Player.Equip(1, WeaponKind.Rifle);
         world.Player.Equip(2, WeaponKind.Blunderbuss);
         return world;
+    }
+
+    // Issue #1253: phase 2, the first charge, the player running across so that he runs past into the wall; the world is
+    // ticked until `crashed` holds, then the player stands 7 m from him on the open side, looking at him.
+    private static PhotoSetup GormCrashed(PhotoStudio studio, Func<GameWorld, bool> crashed)
+    {
+        var world = HalfHealth(studio.Arena('T', 14, RoomTemplate.RoomCeilingHeight));
+        var across = PlayerInput.None with { Move = new Vector2(1f, 0f) };
+        for (var tick = 0; tick < 3000 && !crashed(world); tick++)
+        {
+            world.Tick(world.Gorm!.State == GormState.Charging ? across : PlayerInput.None);
+        }
+
+        if (!crashed(world))
+        {
+            throw new InvalidOperationException("Gorm's charge never ended on the wall - the crash photo would show something else.");
+        }
+
+        var gorm = world.Gorm!;
+        world.Player.PlaceAt(gorm.Position - (gorm.Facing * 7f));
+        PhotoStudio.Face(world.Player, gorm.Position + new Vector3(0f, 1.5f, 0f));
+        return new PhotoSetup(world) { Ticks = 1 };
     }
 
     // Half his health gone (as by the player's hits) and Gorm roars into phase 2 - as on the drop of the boss music
