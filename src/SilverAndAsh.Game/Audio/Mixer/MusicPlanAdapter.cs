@@ -31,6 +31,7 @@ internal sealed class MusicPlanAdapter
     private bool begun;
     private List<MusicEntry> known = [];
     private string? signature;
+    private bool planned;
 
     /// <summary>An adapter for a stream of <paramref name="sampleRate"/>; <paramref name="sources"/> hands out the decoded files of a piece.</summary>
     public MusicPlanAdapter(
@@ -40,6 +41,9 @@ internal sealed class MusicPlanAdapter
         framesPerTick = sampleRate / 60;
         this.sources = sources;
     }
+
+    /// <summary>The balancing the volume of each piece comes from (<c>music.bossVolume</c>, issue #1229); the standard until the game hands over its own.</summary>
+    public MusicBalance Music { get; set; } = Balance.Default.Music;
 
     /// <summary>The tick the plan being played is counted from.</summary>
     public long StartTick => startTick;
@@ -55,9 +59,14 @@ internal sealed class MusicPlanAdapter
     public MusicTrack TrackAt(long now) =>
         known.LastOrDefault(entry => entry.Kind == MusicChangeKind.Track && entry.Tick <= now)?.Track ?? track;
 
-    /// <summary>Starts the plan of <paramref name="score"/> at tick <paramref name="start"/> and returns it.</summary>
-    public MixPlan Begin(MusicScore score, long start)
+    /// <summary>
+    /// Starts the plan of <paramref name="score"/> at tick <paramref name="start"/> and returns it. <paramref name="planned"/>:
+    /// the world plans the music (the mixer then fades the run in and out as one piece, <see cref="MusicMixer.PlannedGain"/>),
+    /// so each piece of the plan brings its own volume.
+    /// </summary>
+    public MixPlan Begin(MusicScore score, long start, bool planned = false)
     {
+        this.planned = planned;
         track = score.Track;
         section = score.Section;
         startTick = start;
@@ -86,16 +95,17 @@ internal sealed class MusicPlanAdapter
         }
 
         signature = key;
-        return Translate(track, startTick, known, sources, framesPerTick, pieces, section);
+        return Translate(track, startTick, known, sources, framesPerTick, pieces, section, planned ? Music : null);
     }
 
     /// <summary>
     /// Translates the start of a piece and its entries (earliest first) into the mixer's plan. A piece without a file
-    /// (<paramref name="sources"/> gives null) is silent.
+    /// (<paramref name="sources"/> gives null) is silent. With <paramref name="plannedMusic"/> (the world plans the music) each
+    /// piece gets its volume from it, relative to the one piece the mixer is wished (issue #1294); without, every piece plays at 1.
     /// </summary>
     public static MixPlan Translate(
         MusicTrack track0, long start, IReadOnlyList<MusicEntry> entries, Func<MusicTrack, MusicSource?> sources, int framesPerTick,
-        FrozenDictionary<MusicTrack, MusicPiece>? pieces = null, string? section0 = null)
+        FrozenDictionary<MusicTrack, MusicPiece>? pieces = null, string? section0 = null, MusicBalance? plannedMusic = null)
     {
         pieces ??= MusicPieces.InRun;
         var starts = new List<MusicEntry> { new(start, MusicChangeKind.Track, track0, section0) };
@@ -105,6 +115,7 @@ internal sealed class MusicPlanAdapter
         var segments = new List<MixSegment>();
         var pieceStart = start;
         var piece = (MusicPiece?)null;
+        var pieceTrack = track0;
         var source = (MusicSource?)null;
         var ramps = new List<LayerRamp>();
         for (var i = 0; i < starts.Count; i++)
@@ -116,6 +127,7 @@ internal sealed class MusicPlanAdapter
             {
                 var previous = piece;
                 pieceStart = entry.Tick;
+                pieceTrack = entry.Track;
                 piece = pieces.GetValueOrDefault(entry.Track);
                 source = sources(entry.Track);
                 var nextTrack = starts.Skip(i + 1).FirstOrDefault(next => next.Kind == MusicChangeKind.Track)?.Tick ?? long.MaxValue;
@@ -128,7 +140,8 @@ internal sealed class MusicPlanAdapter
                 continue;
             }
 
-            AddSegments(segments, piece, source, entry.Section, entry.Tick, until, pieceStart, crossFade, ramps, framesPerTick);
+            var gain = plannedMusic is null ? 1f : MusicMixer.PlannedGain(pieceTrack, plannedMusic);
+            AddSegments(segments, piece, source, entry.Section, entry.Tick, until, pieceStart, crossFade, ramps, framesPerTick, gain);
         }
 
         return new MixPlan(segments);
@@ -166,12 +179,12 @@ internal sealed class MusicPlanAdapter
 
     private static void AddSegments(
         List<MixSegment> segments, MusicPiece? piece, MusicSource source, string? section, long begin, long until,
-        long pieceStart, int crossFade, List<LayerRamp> ramps, int framesPerTick)
+        long pieceStart, int crossFade, List<LayerRamp> ramps, int framesPerTick, float gain)
     {
         if (piece is null || piece.Sections.Count == 0)
         {
             segments.Add(new MixSegment(begin, source.Base, source.Layer, 0, source.Base.Frames, true, crossFade,
-                pieceStart, piece?.TicksPerBar ?? 0, 0f, ramps, pieceStart));
+                pieceStart, piece?.TicksPerBar ?? 0, 0f, ramps, pieceStart, gain));
             return;
         }
 
@@ -183,7 +196,7 @@ internal sealed class MusicPlanAdapter
         while (tick < limit)
         {
             var found = piece.Section(name);
-            segments.Add(SegmentOf(piece, found, source, tick, crossFade, pieceStart, ramps, framesPerTick, found.Loops));
+            segments.Add(SegmentOf(piece, found, source, tick, crossFade, pieceStart, ramps, framesPerTick, found.Loops, gain));
             if (found.Next is null || found.Loops)
             {
                 return;
@@ -196,13 +209,13 @@ internal sealed class MusicPlanAdapter
 
         if (until == long.MaxValue)
         {
-            segments.Add(SegmentOf(piece, piece.Section(name), source, tick, 0, pieceStart, ramps, framesPerTick, true));
+            segments.Add(SegmentOf(piece, piece.Section(name), source, tick, 0, pieceStart, ramps, framesPerTick, true, gain));
         }
     }
 
     private static MixSegment SegmentOf(
         MusicPiece piece, MusicSection section, MusicSource source, long tick, int crossFade, long pieceStart,
-        List<LayerRamp> ramps, int framesPerTick, bool loops) =>
+        List<LayerRamp> ramps, int framesPerTick, bool loops, float gain) =>
         new(
             tick, source.Base, source.Layer,
             (section.FirstBar - 1) * piece.TicksPerBar * framesPerTick,
@@ -213,5 +226,6 @@ internal sealed class MusicPlanAdapter
             piece.TicksPerBar,
             0f,
             ramps,
-            pieceStart);
+            pieceStart,
+            gain);
 }

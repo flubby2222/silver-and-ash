@@ -72,6 +72,7 @@ internal static class MixRenderer
 
     private static void AddVoice(MixSegment segment, int framesPerTick, long frame, float gain, float[] block, int at)
     {
+        gain *= segment.Gain;
         var offset = frame - (segment.StartTick * framesPerTick);
         if (gain <= 0f || offset < 0 || segment.Frames <= 0)
         {

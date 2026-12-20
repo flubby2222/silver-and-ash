@@ -316,7 +316,11 @@ internal sealed class SoundPlayer : IDisposable
     }
 
     /// <summary>Takes the music values of the balancing (the volume of the boss music, issue #1229); from the next frame on.</summary>
-    public void UseBalance(MusicBalance music) => _mixer.Music = music;
+    public void UseBalance(MusicBalance music)
+    {
+        _mixer.Music = music;
+        _adapter.Music = music;
+    }
 
     /// <summary>
     /// Once per drawn frame: lets <see cref="MusicMixer"/> step the fades towards <paramref name="wish"/> (from
@@ -355,7 +359,7 @@ internal sealed class SoundPlayer : IDisposable
 
         if (direction.Rebase)
         {
-            _musicStream.Rebase(start => _adapter.Begin(score ?? MusicPlanAdapter.Idle(_director.Playing, start), start), clock!.Value, _adapter.StartTick);
+            _musicStream.Rebase(start => _adapter.Begin(score ?? MusicPlanAdapter.Idle(_director.Playing, start), start, score is not null), clock!.Value, _adapter.StartTick);
         }
 
         var following = direction.Follow ? clock : null;
@@ -379,7 +383,7 @@ internal sealed class SoundPlayer : IDisposable
             return;
         }
 
-        var begin = _adapter.Begin(score ?? MusicPlanAdapter.Idle(track, clock?.Tick ?? 0), clock?.Tick ?? 0);
+        var begin = _adapter.Begin(score ?? MusicPlanAdapter.Idle(track, clock?.Tick ?? 0), clock?.Tick ?? 0, score is not null);
         _musicStream.Start(begin, clock);
         _log?.Info($"Music started: {track} '{SoundBoard.MusicFile(track)}'.");
     }
