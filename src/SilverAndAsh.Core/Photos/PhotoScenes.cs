@@ -525,7 +525,7 @@ public static class PhotoScenes
                 StopWhen = world => world.Gorm?.Shockwave is { Radius: >= 6f },
             }),
         new("gorm-crash-wave", "Gorm has run into a wall in his charge; the small shock wave round his feet is about half way out (issue #1253).",
-            studio => GormCrashed(studio, world => world.Gorm?.CrashWave is { Radius: >= 1.2f })),
+            studio => GormCrashed(studio, world => world.Gorm?.CrashWave is { Radius: >= 2.5f })),
         new("gorm-crash-rebound", "Gorm thrown back from the wall after his charge, his wave already gone, seen from behind, his face to the wall (issue #1253).",
             studio => GormCrashed(studio, world => world.Gorm is { ChargeEnding: GormChargeEnding.Crashed, CrashWave: null })),
         new("gorm-phase2", "Gorm in phase 2 (half his health gone, red marks), 10 m away in his boss room, at the end of his roar (issue #249).",
