@@ -154,6 +154,10 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.ArenaStrongAndOrdinaryGhoul(4))),
         new("ghoul-strong-10m", "The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)",
             studio => new PhotoSetup(studio.ArenaStrongAndOrdinaryGhoul(10))),
+        new("ghouls-lifebars-4m", "Three ghouls side by side 4 m away, one of them an elite: the health bars over their heads, the elite's with a gold frame and a blue gem (issue #1315).",
+            studio => new PhotoSetup(studio.ArenaTripleOneElite(4))),
+        new("ghouls-lifebars-10m", "The same three ghouls 10 m away: the bars narrower, the elite's gem smaller (issue #1315).",
+            studio => new PhotoSetup(studio.ArenaTripleOneElite(10))),
         new("ghoul-strong-windup", "The stronger ghoul drawing back for a blow, halfway through, 4 m away (issue #851).",
             studio => new PhotoSetup(studio.ArenaStrongGhoul(4))
             {

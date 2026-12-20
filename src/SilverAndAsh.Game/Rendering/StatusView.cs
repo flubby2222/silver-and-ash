@@ -201,7 +201,8 @@ internal static class StatusView
     /// <param name="pictureWidth">Width of the low-resolution picture.</param>
     /// <param name="pictureHeight">Height of the low-resolution picture.</param>
     public static void DrawTimers(
-        IReadOnlyList<EnemyStatusReadout> readouts, Level level, Camera3D camera, int pictureWidth, int pictureHeight)
+        IReadOnlyList<EnemyStatusReadout> readouts, Level level, Camera3D camera, int pictureWidth, int pictureHeight,
+        IReadOnlyDictionary<int, int>? liftPixels = null)
     {
         var forward = Vector3.Normalize(camera.Target - camera.Position);
         var lineHeight = PixelText.CapHeight(1) + 2 + LineGap;
@@ -216,7 +217,9 @@ internal static class StatusView
             }
 
             var point = Raylib.GetWorldToScreenEx(anchor, camera, pictureWidth, pictureHeight);
-            var top = (int)point.Y - (timers.Count * lineHeight);
+            // A health bar over the head (issue #1315) takes its strip first: the timers stand above it.
+            var lift = liftPixels is not null && liftPixels.TryGetValue(readout.EnemyId, out var bar) ? bar : 0;
+            var top = (int)point.Y - lift - (timers.Count * lineHeight);
             foreach (var line in timers)
             {
                 var text = line.Timer!;

@@ -213,4 +213,49 @@ public sealed class SettingsFileTests : IDisposable
             File.Delete(_folder + "-blocker");
         }
     }
+
+    [Fact]
+    public void The_enemy_health_bars_are_on_by_default()
+    {
+        Assert.True(GameSettings.Default.EnemyHealthBars);
+        Assert.True(SettingsFile.Load(FilePath).EnemyHealthBars);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_enemy_health_bars_setting_survives_a_restart(bool on)
+    {
+        Assert.True(SettingsFile.Save(new GameSettings { EnemyHealthBars = on, MouseSensitivity = 1.3f, FullScreen = true }, FilePath));
+
+        var loaded = SettingsFile.Load(FilePath);
+
+        Assert.Equal(on, loaded.EnemyHealthBars);
+        Assert.Equal(1.3f, loaded.MouseSensitivity, 0.0001f);
+        Assert.True(loaded.FullScreen);
+    }
+
+    [Fact]
+    public void An_old_file_without_the_enemy_health_bars_key_gives_on()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, """{ "mouseSensitivity": 1.5, "fullScreen": false }""");
+
+        var loaded = SettingsFile.Load(FilePath);
+
+        Assert.True(loaded.EnemyHealthBars);
+        Assert.Equal(1.5f, loaded.MouseSensitivity, 0.0001f);
+    }
+
+    [Fact]
+    public void An_enemy_health_bars_entry_of_the_wrong_type_is_skipped_and_the_rest_is_kept()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, """{ "enemyHealthBars": "off", "mouseSensitivity": 1.5 }""");
+
+        var loaded = SettingsFile.Load(FilePath);
+
+        Assert.True(loaded.EnemyHealthBars);
+        Assert.Equal(1.5f, loaded.MouseSensitivity, 0.0001f);
+    }
 }
