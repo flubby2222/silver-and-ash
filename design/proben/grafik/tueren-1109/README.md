@@ -25,3 +25,16 @@ Bilder in `bilder/`: `blatt_r2_8m_3m.png` (alle acht Türen aus 8 m und 3 m), `v
 `ansichten_r2_*.png` (vorn, hinten, schräg oben, Flügel offen), `nah_r2_*.png` (1,6 m), `messbox_8m.png` (Messausschnitt vergrößert).
 
 Messung (`messung_r2.txt`): Türfläche aus 8 m in Spielauflösung (74 × 60 Pixel), CIE-Lab; Mittelwert, dazu mittlerer Pixelabstand (zeigt auch das Muster).
+
+## Runde 3 (21.12.)
+
+Skripte: `tueren_r3.py` (Modelle), `bilder_r3.py` (Bilder, Messung `messung_r3.txt`). Regel: Nichts sitzt auf der Fuge, jedes Beschlagteil gehoert einem Fluegel.
+
+| Entwurf | Dreiecke | Farben | Inhalt |
+|---|---|---|---|
+| V1_einbau | 728 | 21 | Riegel, Platte, Schloss, Buegel an leaf_a (Riegel reicht ueber die Fuge), Zinken an leaf_b |
+| S1_luke_zu | 724 | 18 | N1 (Muenze), Schiebeluke zu auf leaf_a, Muenze ganz auf leaf_b |
+| S2_luke_halb | 724 | 18 | wie S1, Schieber halb offen (dunkler Innenraum sichtbar) |
+| S3_luke_senkrecht | 736 | 18 | Luke mit senkrechtem Schieber halb hoch auf leaf_b, Muenze auf leaf_a |
+
+Bilder: `bilder/blatt_r3_8m_3m.png`, `bilder/halb_offen_r3.png`.
