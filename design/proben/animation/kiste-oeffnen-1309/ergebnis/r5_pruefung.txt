@@ -1,0 +1,84 @@
+Runde 5 Pruefung (r5_kiste_film.py --pruefen; Front alle Stufen, Schraeg und Seite fuer Stufe 1 und 5). Aussen: Zeiten und Strahlen wie r4.
+== pr_1_front
+PRUEFUNG stufe 1: 0 Ticks mit Befund von 241; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.029 m über Rand; Blitz-Gegenstand tiefster Punkt 1.002 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.160 m, Blitz-Gegenstand min 0.715 m
+PARTIKEL stufe 1: max 8 gleichzeitig, Kante bis 12.0 mm; Ausdehnung |x| max 0.336 (Hohlraum 0.42), |z| max 0.224 (0.27), y von 0.312 (Flaeche 0.286) bis 0.478 (Rand 0.43)
+STRAHLEN stufe 1: Strahlen gleichzeitig max 2; links 1, rechts 1, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 1: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 92) max 44.1 %, danach max 0.0 % (Tick 102), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 102)
+== pr_2_front
+PRUEFUNG stufe 2: 0 Ticks mit Befund von 295; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.031 m über Rand; Blitz-Gegenstand tiefster Punkt 0.982 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.160 m, Blitz-Gegenstand min 0.698 m
+PARTIKEL stufe 2: max 12 gleichzeitig, Kante bis 13.0 mm; Ausdehnung |x| max 0.336 (Hohlraum 0.42), |z| max 0.225 (0.27), y von 0.311 (Flaeche 0.286) bis 0.479 (Rand 0.43)
+STRAHLEN stufe 2: Strahlen gleichzeitig max 4; links 2, rechts 2, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 2: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 146) max 43.0 %, danach max 0.0 % (Tick 156), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 156)
+== pr_3_front
+PRUEFUNG stufe 3: 0 Ticks mit Befund von 349; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.033 m über Rand; Blitz-Gegenstand tiefster Punkt 0.983 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.160 m, Blitz-Gegenstand min 0.696 m
+PARTIKEL stufe 3: max 16 gleichzeitig, Kante bis 14.0 mm; Ausdehnung |x| max 0.348 (Hohlraum 0.42), |z| max 0.225 (0.27), y von 0.311 (Flaeche 0.286) bis 0.479 (Rand 0.43)
+STRAHLEN stufe 3: Strahlen gleichzeitig max 6; links 3, rechts 3, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 3: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 200) max 40.4 %, danach max 0.0 % (Tick 210), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 210)
+== pr_4_front
+PRUEFUNG stufe 4: 0 Ticks mit Befund von 403; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.035 m über Rand; Blitz-Gegenstand tiefster Punkt 0.983 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.161 m, Blitz-Gegenstand min 0.699 m
+PARTIKEL stufe 4: max 22 gleichzeitig, Kante bis 16.0 mm; Ausdehnung |x| max 0.349 (Hohlraum 0.42), |z| max 0.226 (0.27), y von 0.311 (Flaeche 0.286) bis 0.479 (Rand 0.43)
+STRAHLEN stufe 4: Strahlen gleichzeitig max 8; links 4, rechts 4, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 4: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 254) max 40.4 %, danach max 0.0 % (Tick 264), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 264)
+== pr_5_front
+PRUEFUNG stufe 5: 0 Ticks mit Befund von 517; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.038 m über Rand; Blitz-Gegenstand tiefster Punkt 0.981 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.161 m, Blitz-Gegenstand min 0.698 m
+PARTIKEL stufe 5: max 30 gleichzeitig, Kante bis 18.0 mm; Ausdehnung |x| max 0.368 (Hohlraum 0.42), |z| max 0.227 (0.27), y von 0.310 (Flaeche 0.286) bis 0.480 (Rand 0.43)
+STRAHLEN stufe 5: Strahlen gleichzeitig max 10; links 5, rechts 5, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 5: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 308) max 40.4 %, danach max 0.0 % (Tick 318), Mittel 0.0 %; durch Scherben des Filters danach max 8.4 % (Tick 366)
+== pr_1_schraeg
+PRUEFUNG stufe 1: 0 Ticks mit Befund von 241; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.029 m über Rand; Blitz-Gegenstand tiefster Punkt 1.002 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.160 m, Blitz-Gegenstand min 0.715 m
+PARTIKEL stufe 1: max 8 gleichzeitig, Kante bis 12.0 mm; Ausdehnung |x| max 0.336 (Hohlraum 0.42), |z| max 0.224 (0.27), y von 0.312 (Flaeche 0.286) bis 0.478 (Rand 0.43)
+STRAHLEN stufe 1: Strahlen gleichzeitig max 2; links 1, rechts 1, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 1: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 92) max 45.1 %, danach max 0.0 % (Tick 102), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 102)
+== pr_5_schraeg
+PRUEFUNG stufe 5: 0 Ticks mit Befund von 517; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.038 m über Rand; Blitz-Gegenstand tiefster Punkt 0.981 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.161 m, Blitz-Gegenstand min 0.698 m
+PARTIKEL stufe 5: max 30 gleichzeitig, Kante bis 18.0 mm; Ausdehnung |x| max 0.368 (Hohlraum 0.42), |z| max 0.227 (0.27), y von 0.310 (Flaeche 0.286) bis 0.480 (Rand 0.43)
+STRAHLEN stufe 5: Strahlen gleichzeitig max 10; links 5, rechts 5, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 5: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 308) max 40.3 %, danach max 0.0 % (Tick 318), Mittel 0.0 %; durch Scherben des Filters danach max 8.9 % (Tick 367)
+== pr_1_seite
+PRUEFUNG stufe 1: 0 Ticks mit Befund von 241; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.029 m über Rand; Blitz-Gegenstand tiefster Punkt 1.002 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.160 m, Blitz-Gegenstand min 0.715 m
+PARTIKEL stufe 1: max 8 gleichzeitig, Kante bis 12.0 mm; Ausdehnung |x| max 0.336 (Hohlraum 0.42), |z| max 0.224 (0.27), y von 0.312 (Flaeche 0.286) bis 0.478 (Rand 0.43)
+STRAHLEN stufe 1: Strahlen gleichzeitig max 2; links 1, rechts 1, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 1: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 92) max 45.7 %, danach max 0.0 % (Tick 102), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 102)
+== pr_5_seite
+PRUEFUNG stufe 5: 0 Ticks mit Befund von 517; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.038 m über Rand; Blitz-Gegenstand tiefster Punkt 0.981 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.161 m, Blitz-Gegenstand min 0.698 m
+PARTIKEL stufe 5: max 30 gleichzeitig, Kante bis 18.0 mm; Ausdehnung |x| max 0.368 (Hohlraum 0.42), |z| max 0.227 (0.27), y von 0.310 (Flaeche 0.286) bis 0.480 (Rand 0.43)
+STRAHLEN stufe 5: Strahlen gleichzeitig max 10; links 5, rechts 5, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+VERDECKUNG stufe 5: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 308) max 41.6 %, danach max 2.0 % (Tick 374), Mittel 0.7 %; durch Scherben des Filters danach max 21.3 % (Tick 388)
+== Fusspunkte (Front, wie r4)
+FUSSPUNKT stufe 1: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 1: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 2: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 2: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 2: x=-0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 2: x=+0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=-0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=+0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=-0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=+0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=-0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=+0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=-0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=+0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=-0.130 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=+0.130 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.130 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.130 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.160 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.160 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+== Farben (sRGB 0-255): Stufenfarbe = Rand der Strahlen und Partikel; Kern = 0,45*Farbe+0,55 (Strahlenkern, jedes 3. Partikel); Glut am Fuss = 0,75*Farbe+0,25; vor Schlag 1: PALE (255,236,196)
+Stufe 1 Rand (96, 176, 88) Kern (183, 219, 180) Glut (136, 196, 130)
+Stufe 2 Rand (82, 128, 214) Kern (177, 198, 237) Glut (125, 160, 224)
+Stufe 3 Rand (150, 92, 206) Kern (208, 182, 233) Glut (176, 133, 218)
+Stufe 4 Rand (232, 140, 48) Kern (245, 203, 162) Glut (238, 169, 100)
+Stufe 5 Rand (200, 30, 40) Kern (230, 154, 158) Glut (214, 86, 94)
+Partikel je Stufe (Anzahl/Kante mm/Tempo): [(8, 12.0, 1.0), (12, 13.0, 1.3), (16, 14.0, 1.6), (22, 16.0, 2.0), (30, 18.0, 2.5)]
