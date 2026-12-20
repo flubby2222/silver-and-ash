@@ -32,13 +32,14 @@ internal interface IGhoulView
 /// What every ghoul view keeps per ghoul between frames: the flash and flinch of a hit, the blow, the collapse after
 /// death and where in the crawling cycle it is. Shared by the model and the placeholder, so both move alike.
 /// </summary>
-internal sealed class GhoulAnimations
+internal sealed class GhoulAnimations(bool tableGait = true)
 {
     private const float FlashSeconds = 0.15f;
     private const float CriticalFlashSeconds = 0.35f;
     private const float FlinchSeconds = 0.2f;
     private const float CollapseSeconds = 0.4f;
     private const float LungeSeconds = 0.2f;
+    private const float PlaceholderCyclesPerMetre = 0.9f;
 
     /// <summary>The flash of a normal hit.</summary>
     public static readonly Color FlashColor = new(255, 250, 235, 255);
@@ -92,7 +93,18 @@ internal sealed class GhoulAnimations
     public GhoulAnimation Advance(Ghoul ghoul)
     {
         var state = StateOf(ghoul.Id);
-        (state.CrawlPhase, state.Crawl) = GhoulGait.Advance(state.CrawlPhase, state.Crawl, GhoulGait.SpeedOf(ghoul.Velocity), state.Seconds);
+        if (tableGait)
+        {
+            (state.CrawlPhase, state.Crawl) = GhoulGait.Advance(state.CrawlPhase, state.Crawl, GhoulGait.SpeedOf(ghoul.Velocity), state.Seconds);
+        }
+        else
+        {
+            // The placeholder keeps its own sway as before: 0.9 cycles per metre, the weight by the speed against the ghoul's own.
+            var speed = new Vector2(ghoul.Velocity.X, ghoul.Velocity.Z).Length();
+            state.CrawlPhase += speed * state.Seconds * PlaceholderCyclesPerMetre * 2f * MathF.PI;
+            state.Crawl = MathF.Min(1f, speed / ghoul.Speed);
+        }
+
         return state;
     }
 
@@ -322,7 +334,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
     private const float ShoulderHeight = 0.66f;
     private const float ShoulderForward = 0.30f;
 
-    private readonly GhoulAnimations _animations = new();
+    private readonly GhoulAnimations _animations = new(tableGait: false);
 
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
