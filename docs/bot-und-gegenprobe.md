@@ -7,6 +7,8 @@ Zwei Werkzeuge für Tester und Reviewer (Issue #573), damit niemand für jeden P
 
 ## Bot (`tools/SilverAndAsh.BotRun`)
 
+**Wohin der Bot schreibt (Issue #1295):** Er schreibt nichts, nur auf die Konsole. `BotRun` und die Tests benutzen den Datenordner des Spiels (`%LOCALAPPDATA%\SilverAndAsh`: `logs\`, `runs.log`, `settings.json`) nie; Tests arbeiten in eigenen Ordnern unter `Path.GetTempPath()` und räumen sie auf. `LogFolderSourceTests` wird rot, sobald eine Datei unter `tests/` oder `tools/` den Ordner nennt. Die Logs der Foto-, Clip-, Bench- und Rauchtest-Läufe des Spiels liegen unter `%TEMP%\SilverAndAsh-tools\logs` (siehe `docs/foto-skript.md`).
+
 Windows PowerShell 5.1 und Git Bash, aus dem Repository-Ordner:
 
 ```
