@@ -32,6 +32,9 @@ public sealed class Magazine
     /// <summary>True while it is being reloaded - no shot meanwhile.</summary>
     public bool IsReloading => _reloadTicksLeft > 0;
 
+    /// <summary>Ticks the reload under way still needs (0 while not reloading).</summary>
+    public int ReloadTicksLeft => _reloadTicksLeft;
+
     /// <summary>How far the reload has come: 0 at its start, 1 when done (0 while not reloading).</summary>
     public float ReloadProgress => IsReloading ? 1f - ((float)_reloadTicksLeft / _reloadLength) : 0f;
 
