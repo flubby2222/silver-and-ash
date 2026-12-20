@@ -9,8 +9,8 @@ public class DoorPoseTests
     private const float Tolerance = 0.0001f;
 
     // The pivots as in tools/models/door.py: hinges at the outer edges of the passage, the lock on the leaf.
-    private static readonly Vector3[] DoublePivots = [new(0.895f, 0f, 0f), new(-0.895f, 0f, 0f)];
-    private static readonly Vector3[] LockedPivots = [new(0.865f, 0f, 0f), new(-0.4f, 1f, 0f)];
+    private static readonly Vector3[] DoublePivots = [new(0.87f, 0f, 0f), new(-0.87f, 0f, 0f)];
+    private static readonly Vector3[] LockedPivots = [new(0.86f, 0f, 0f), new(-0.4f, 1f, 0f)];
 
     [Theory]
     [InlineData(DoorKind.Normal, "door_normal.glb")]
@@ -82,10 +82,10 @@ public class DoorPoseTests
         var edgeA = Vector3.Transform(new Vector3(-0.9f, 0f, 0f), frames[0]);
         var edgeB = Vector3.Transform(new Vector3(0.9f, 0f, 0f), frames[1]);
 
-        Assert.Equal(0.9f * side, edgeA.Z, Tolerance);
-        Assert.Equal(0.9f * side, edgeB.Z, Tolerance);
-        Assert.Equal(0.895f, edgeA.X, Tolerance);
-        Assert.Equal(-0.895f, edgeB.X, Tolerance);
+        Assert.Equal((1.14f + 0.9f) * side, edgeA.Z, Tolerance);
+        Assert.Equal((1.14f + 0.9f) * side, edgeB.Z, Tolerance);
+        Assert.Equal(0.87f, edgeA.X, Tolerance);
+        Assert.Equal(-0.87f, edgeB.X, Tolerance);
     }
 
     [Fact]
@@ -98,12 +98,46 @@ public class DoorPoseTests
         rig.Pose(turns, Matrix4x4.Identity, frames);
 
         var edge = Vector3.Transform(new Vector3(-1f, 0f, 0f), frames[0]);
-        var angle = MathF.Atan2(edge.Z, 0.865f - edge.X) * 180f / MathF.PI;
+        var angle = MathF.Atan2(edge.Z - 1.14f, 0.86f - edge.X) * 180f / MathF.PI;
         var lockAt = Vector3.Transform(Vector3.Zero, frames[1]);
 
         Assert.Equal(80f, angle, 0.01f);
-        Assert.True(lockAt.Z > 1f, $"The lock must swing with the leaf to +z, not stay at z = {lockAt.Z}.");
+        Assert.True(lockAt.Z > 2.14f, $"The lock must swing with the leaf to +z, not stay at z = {lockAt.Z}.");
         Assert.Equal(1f, lockAt.Y, Tolerance);
+    }
+
+    [Theory]
+    [InlineData(DoorKind.Normal, 1.14f)]
+    [InlineData(DoorKind.Locked, 1.14f)]
+    [InlineData(DoorKind.Boss, 1.29f)]
+    public void Leaves_clear_the_arch_before_rotating_in_either_direction(DoorKind kind, float travel)
+    {
+        var turns = new Matrix4x4[DoorPose.Parts(kind).Count];
+        foreach (var direction in new[] { -1f, 1f })
+        {
+            for (var step = 0; step <= 100; step++)
+            {
+                var fraction = step / 100f;
+                DoorPose.Turns(kind, fraction, direction > 0, turns);
+                for (var i = 0; i < turns.Length; i++)
+                {
+                    if (DoorPose.Parts(kind)[i].Name == DoorPose.Lock)
+                    {
+                        Assert.True(turns[i].IsIdentity);
+                        continue;
+                    }
+
+                    var shift = turns[i].Translation;
+                    Assert.Equal(0f, shift.X);
+                    Assert.Equal(0f, shift.Y);
+                    Assert.Equal(direction * travel * DoorPose.Ease(fraction / 0.4f), shift.Z, Tolerance);
+                    if (step <= 40)
+                    {
+                        Assert.Equal(Matrix4x4.CreateTranslation(shift), turns[i]);
+                    }
+                }
+            }
+        }
     }
 
     [Fact]

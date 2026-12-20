@@ -47,11 +47,9 @@ internal sealed class DoorView : IDisposable
     // Room for the parts of the largest model (the cracked wall: two plates, two heaps of debris, a chunk).
     private const int MostParts = 5;
 
-    // Every door model, open leaves and arena grate included, lies within its doorway's width, from its floor to its
-    // ceiling, and at most 0.3 m in front of the wall on either face (the plates of the door frames 1/8 m, the buttresses
-    // of the boss portal, issue #568, 0.3 m). Its farthest corner from the middle of the box at half height: 2.31 m for a
-    // door of one cell, 3.83 m for the boss portal. A little more, for safety.
-    private const float OutOfWall = 0.3f;
+    // The locked leaf travels farthest: 1.14 m of slide plus a swing radius
+    // below 1.73 m (including fittings). The wall face is 1 m from the pivot.
+    private const float OutOfWall = 1.9f;
     private const float Safety = 0.2f;
 
     private static readonly int PanelFront = Index(CrackedWallLook.PanelFront);

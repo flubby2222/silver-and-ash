@@ -83,13 +83,19 @@ public static class DoorPose
 
         // A leaf hanging on the +x side reaches towards -x; turned by +angle (CreateRotationY) it swings to +z.
         // The leaf on the -x side reaches towards +x and needs the opposite angle.
-        var radians = OpenDegrees(kind) * MathF.PI / 180f * Ease(openFraction) * (towardsPlusZ ? 1f : -1f);
+        // The pointed heads cannot turn inside the arch. First slide through the reveal,
+        // then swing beyond the stone, allowing for the fittings on the trailing face.
+        const float slideEnd = 0.4f;
+        var direction = towardsPlusZ ? 1f : -1f;
+        var travel = kind == DoorKind.Boss ? 1.29f : 1.14f;
+        var slide = Matrix4x4.CreateTranslation(0f, 0f, direction * travel * Ease(openFraction / slideEnd));
+        var radians = OpenDegrees(kind) * MathF.PI / 180f * direction * Ease((openFraction - slideEnd) / (1f - slideEnd));
         for (var i = 0; i < parts.Count; i++)
         {
             turns[i] = parts[i].Name switch
             {
-                LeafA or Leaf => Matrix4x4.CreateRotationY(radians),
-                LeafB => Matrix4x4.CreateRotationY(-radians),
+                LeafA or Leaf => Matrix4x4.CreateRotationY(radians) * slide,
+                LeafB => Matrix4x4.CreateRotationY(-radians) * slide,
                 _ => Matrix4x4.Identity,
             };
         }

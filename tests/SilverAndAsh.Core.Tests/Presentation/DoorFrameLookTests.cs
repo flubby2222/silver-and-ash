@@ -35,7 +35,7 @@ public class DoorFrameLookTests
         var data = new TheoryData<DoorKind, TextureVariant>();
         foreach (var kind in FramedKinds)
         {
-            foreach (var variant in new[] { TextureVariant.A, TextureVariant.B, TextureVariant.C })
+            foreach (var variant in new[] { TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.D })
             {
                 data.Add(kind, variant);
             }
@@ -123,7 +123,7 @@ public class DoorFrameLookTests
         }
     }
 
-    // The arch of the innermost run: circles of 1.4375 m around (+-0.5625, 2) (door.py, stufenportal: R0 1.5625 less the run's
+    // The arch of the innermost run: circles of 1.4375 m around (+-0.5625, 2) (door.py, frame_normal: R0 1.5625 less the run's
     // width 0.125; the springing at 2 m). The right half of the arch is a piece of the circle around the LEFT centre.
     private const float ArchRadius = 1.4375f;
     private const float ArchCentreX = 0.5625f;
@@ -134,7 +134,7 @@ public class DoorFrameLookTests
         var data = new TheoryData<DoorKind, TextureVariant>();
         foreach (var kind in new[] { DoorKind.Normal, DoorKind.Locked })
         {
-            foreach (var variant in new[] { TextureVariant.A, TextureVariant.B, TextureVariant.C })
+            foreach (var variant in new[] { TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.D })
             {
                 data.Add(kind, variant);
             }
@@ -164,7 +164,24 @@ public class DoorFrameLookTests
         var file = DoorFrameLook.FileName(kind, variant);
         foreach (var part in new[] { DoorFrameLook.Front, DoorFrameLook.Back })
         {
-            var strip = TrianglesOf(file, part)
+            // The flat cap in the door plane closes the solid behind the reveal (#1335).
+            var surfaces = TrianglesOf(file, part)
+                .Where(triangle => triangle.All(corner => corner.Y >= Springing - Tolerance))
+                .ToList();
+            var cap = surfaces.Where(t => t.All(c => MathF.Abs(c.Z) <= Tolerance)).ToList();
+            Assert.NotEmpty(cap);
+            foreach (var triangle in cap)
+            {
+                var normal = Vector3.Cross(triangle[1] - triangle[0], triangle[2] - triangle[0]);
+                Assert.True(part == DoorFrameLook.Front ? normal.Z < 0 : normal.Z > 0);
+                foreach (var corner in triangle)
+                {
+                    Assert.True(Vector2.Distance(new Vector2(corner.X, corner.Y), CentreOf(corner)) > ArchRadius - 0.01f);
+                }
+            }
+
+            var strip = surfaces
+                .Where(triangle => triangle.Any(corner => MathF.Abs(corner.Z) > Tolerance))
                 .Where(triangle => triangle.All(corner => corner.Y > Springing - Tolerance && MathF.Abs(corner.Z) < 0.07f + Tolerance))
                 .ToList();
             Assert.True(strip.Count >= 24, $"{part} of the {kind} frame has only {strip.Count} strip triangles under the arch.");
