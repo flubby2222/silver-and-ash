@@ -105,9 +105,14 @@ def main():
              "Ein Band mit Effekt ≥ 6 dB über Musik und Mischung ≥ 3 dB über Musik genügt. "
              "Die Mischung muss unter Vollaussteuerung bleiben. Die Folgen enthalten die "
              "Einzeldateien zweimal, einschließlich der beiden Pausen.", ""]
+    keys = sys.argv[1:] or ["j", "k", "l"]
+    extra = bool(sys.argv[1:])  # Gedämpfte Fassungen: an die vorhandenen Berichte anhängen
+    if extra:
+        lines = ["", "## Gedämpfte Fassungen von J: " + ", ".join(keys), "",
+                 "Gleiche Kriterien wie oben, Musik wie oben."]
     failures = []
     rows = []
-    for key in "jkl":
+    for key in keys:
         clips = []
         groups = []
         for index, name in enumerate((key+"1-levelaufstieg.wav", key+"2-skillpunkt-erhalten.wav",
@@ -179,14 +184,18 @@ def main():
                                     for label, row in (("Effekt", fx), ("Musik", bg), ("Mix", both)))
                 check(track, f"{values} · Mixspitze {peak:.1f} dBFS", ok and peak < 0)
             lines.append("")
-    lines += ["## Grenzen", "", "Das Verfahren misst dominante Töne und Pegel. Der Sprungtest "
+    if not extra:
+      lines += ["## Grenzen", "", "Das Verfahren misst dominante Töne und Pegel. Der Sprungtest "
               "erkennt grobe Diskontinuitäten, kann Knacken nicht sicher ausschließen. Die "
               "zwei Musikausschnitte bilden weder alle Spielphasen noch gleichzeitige Treffer, "
               "die tatsächliche Spielmischung oder Lautsprecher ab. Ob der Reset als Belohnung "
               "wirkt und der zweite Einsatz als eigener Punktgewinn verstanden wird, kann nur "
               "eine Hörprobe klären. Nichts wurde abgespielt."]
-    (HERE/"messwerte.md").write_text(meter.KOPF+"".join(rows), encoding="utf-8")
-    (HERE/"pruefung.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
+    mode = "a" if extra else "w"
+    with open(HERE/"messwerte.md", mode, encoding="utf-8") as f:
+        f.write(("" if extra else meter.KOPF)+"".join(rows))
+    with open(HERE/"pruefung.md", mode, encoding="utf-8") as f:
+        f.write("\n".join(lines)+"\n")
     if failures:
         raise SystemExit("\n".join(failures))
     print("Alle Tests bestanden.")

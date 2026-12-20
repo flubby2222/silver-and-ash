@@ -168,3 +168,163 @@ Musik ab 42 s in Mono bei Originalpegel. Jeweils gleich lange Abschnitte und Add
 ## Grenzen
 
 Das Verfahren misst dominante Töne und Pegel. Der Sprungtest erkennt grobe Diskontinuitäten, kann Knacken nicht sicher ausschließen. Die zwei Musikausschnitte bilden weder alle Spielphasen noch gleichzeitige Treffer, die tatsächliche Spielmischung oder Lautsprecher ab. Ob der Reset als Belohnung wirkt und der zweite Einsatz als eigener Punktgewinn verstanden wird, kann nur eine Hörprobe klären. Nichts wurde abgespielt.
+
+## Gedämpfte Fassungen von J: ja, jb, jc
+
+Gleiche Kriterien wie oben, Musik wie oben.
+## ja1-levelaufstieg.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3 · max. 0.0 Cent | bestanden |
+| Dauer 0.8–1.5 s | 0.9600 s | bestanden |
+| Klarer Beginn und mehrere Töne | 6 Einsätze, erster bei 0 ms | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -22.50 | bestanden |
+| Spitze ≤ −6 dBFS | -11.99 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.04880 | bestanden |
+| musik-katakomben.ogg | Effekt -53.3/-22.8/-49.2 · Musik -27.4/-44.7/-79.6 · Mix -27.4/-22.8/-49.2 · Mixspitze -9.7 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -53.3/-22.8/-49.2 · Musik -24.4/-37.9/-50.7 · Mix -24.4/-22.7/-46.9 · Mixspitze -7.5 dBFS | bestanden |
+
+## ja2-skillpunkt-erhalten.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | H4 493.9, H5 987.8 · max. 0.0 Cent | bestanden |
+| Dauer 0.3–0.7 s | 0.4200 s | bestanden |
+| Klarer Beginn und mehrere Töne | 2 Einsätze, erster bei 0 ms | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -24.50 | bestanden |
+| Spitze ≤ −6 dBFS | -14.70 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.04242 | bestanden |
+| musik-katakomben.ogg | Effekt -46.9/-25.1/-53.2 · Musik -30.1/-44.6/-76.2 · Mix -30.0/-25.0/-53.2 · Mixspitze -12.8 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -46.9/-25.1/-53.2 · Musik -24.0/-37.7/-49.5 · Mix -24.0/-24.9/-47.9 · Mixspitze -7.6 dBFS | bestanden |
+
+## satz-ja-folge.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3, H4 493.9, H5 987.8, E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3, H4 493.9, H5 987.8 · max. 0.0 Cent | bestanden |
+| Dauer und PCM inklusive 2 × 1 s Pause | 209920 / 209920 Samples | bestanden |
+| Tonfolge zweimal identisch | 16 Töne | bestanden |
+| Direktfolge · beide Einsätze ≤ 25 ms vom Soll, 50 ms Stille vor Punkt, beidseits über −35 dBFS | 2.3 / 0.1 ms, -25.6 / -200.0 / -20.5 dBFS | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -25.38 | bestanden |
+| Spitze ≤ −6 dBFS | -11.99 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.04880 | bestanden |
+| musik-katakomben.ogg | Effekt -52.6/-25.8/-52.5 · Musik -26.7/-44.8/-85.7 · Mix -26.7/-25.7/-52.5 · Mixspitze -9.7 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -52.6/-25.8/-52.5 · Musik -24.1/-37.5/-50.9 · Mix -24.1/-25.5/-48.6 · Mixspitze -7.5 dBFS | bestanden |
+
+## jb1-levelaufstieg.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3 · max. 0.0 Cent | bestanden |
+| Dauer 0.8–1.5 s | 0.9600 s | bestanden |
+| Klarer Beginn und mehrere Töne | 6 Einsätze, erster bei 0 ms | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -23.00 | bestanden |
+| Spitze ≤ −6 dBFS | -12.93 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.04001 | bestanden |
+| musik-katakomben.ogg | Effekt -53.6/-23.3/-54.9 · Musik -27.4/-44.7/-79.6 · Mix -27.4/-23.3/-54.8 · Mixspitze -9.9 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -53.6/-23.3/-54.9 · Musik -24.4/-37.9/-50.7 · Mix -24.4/-23.1/-49.3 · Mixspitze -7.5 dBFS | bestanden |
+
+## jb2-skillpunkt-erhalten.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | H4 493.9, H5 987.8 · max. 0.0 Cent | bestanden |
+| Dauer 0.3–0.7 s | 0.4200 s | bestanden |
+| Klarer Beginn und mehrere Töne | 2 Einsätze, erster bei 0 ms | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -25.00 | bestanden |
+| Spitze ≤ −6 dBFS | -15.52 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.02838 | bestanden |
+| musik-katakomben.ogg | Effekt -47.1/-25.6/-61.4 · Musik -30.1/-44.6/-76.2 · Mix -30.0/-25.5/-61.3 · Mixspitze -13.2 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -47.1/-25.6/-61.4 · Musik -24.0/-37.7/-49.5 · Mix -24.0/-25.3/-49.2 · Mixspitze -7.7 dBFS | bestanden |
+
+## satz-jb-folge.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3, H4 493.9, H5 987.8, E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3, H4 493.9, H5 987.8 · max. 0.0 Cent | bestanden |
+| Dauer und PCM inklusive 2 × 1 s Pause | 209920 / 209920 Samples | bestanden |
+| Tonfolge zweimal identisch | 16 Töne | bestanden |
+| Direktfolge · beide Einsätze ≤ 25 ms vom Soll, 50 ms Stille vor Punkt, beidseits über −35 dBFS | 2.3 / 0.1 ms, -25.6 / -200.0 / -20.9 dBFS | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -25.88 | bestanden |
+| Spitze ≤ −6 dBFS | -12.93 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.04001 | bestanden |
+| musik-katakomben.ogg | Effekt -52.8/-26.3/-58.4 · Musik -26.7/-44.8/-85.7 · Mix -26.7/-26.2/-58.4 · Mixspitze -9.9 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -52.8/-26.3/-58.4 · Musik -24.1/-37.5/-50.9 · Mix -24.1/-25.9/-50.2 · Mixspitze -7.5 dBFS | bestanden |
+
+## jc1-levelaufstieg.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3 · max. 0.0 Cent | bestanden |
+| Dauer 0.8–1.5 s | 0.9600 s | bestanden |
+| Klarer Beginn und mehrere Töne | 6 Einsätze, erster bei 0 ms | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -24.00 | bestanden |
+| Spitze ≤ −6 dBFS | -13.95 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.03122 | bestanden |
+| musik-katakomben.ogg | Effekt -54.6/-24.3/-59.4 · Musik -27.4/-44.7/-79.6 · Mix -27.4/-24.3/-59.4 · Mixspitze -10.3 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -54.6/-24.3/-59.4 · Musik -24.4/-37.9/-50.7 · Mix -24.4/-24.1/-50.1 · Mixspitze -8.0 dBFS | bestanden |
+
+## jc2-skillpunkt-erhalten.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | H4 493.9, H5 987.8 · max. 0.0 Cent | bestanden |
+| Dauer 0.3–0.7 s | 0.4200 s | bestanden |
+| Klarer Beginn und mehrere Töne | 2 Einsätze, erster bei 0 ms | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -26.00 | bestanden |
+| Spitze ≤ −6 dBFS | -16.65 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.02255 | bestanden |
+| musik-katakomben.ogg | Effekt -48.3/-26.5/-65.7 · Musik -30.1/-44.6/-76.2 · Mix -30.0/-26.4/-65.3 · Mixspitze -13.7 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -48.3/-26.5/-65.7 · Musik -24.0/-37.7/-49.5 · Mix -24.0/-26.2/-49.4 · Mixspitze -8.3 dBFS | bestanden |
+
+## satz-jc-folge.wav
+
+| Kriterium | Messung | Ergebnis |
+|---|---|---|
+| Mono, 16 Bit, 44100 Hz | (1, 2, 44100) | bestanden |
+| Tonvorrat e-Moll · Hz | E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3, H4 493.9, H5 987.8, E5 659.3, G5 784.0, H5 987.8, D6 1174.7, E6 1318.5, E5 659.3, H4 493.9, H5 987.8 · max. 0.0 Cent | bestanden |
+| Dauer und PCM inklusive 2 × 1 s Pause | 209920 / 209920 Samples | bestanden |
+| Tonfolge zweimal identisch | 16 Töne | bestanden |
+| Direktfolge · beide Einsätze ≤ 25 ms vom Soll, 50 ms Stille vor Punkt, beidseits über −35 dBFS | 2.3 / 0.1 ms, -26.3 / -200.0 / -22.4 dBFS | bestanden |
+| RMS -30.1 bis -18.2 dBFS | -26.88 | bestanden |
+| Spitze ≤ −6 dBFS | -13.95 | bestanden |
+| Kein Clipping | 0 Vollaussteuerungen | bestanden |
+| Stille letzte 50 ms | Spitze -200.0 dBFS | bestanden |
+| Knacktest · Randwerte null, Samplesprung < 0,10 FS | 0.0, 0.0, Δ 0.03122 | bestanden |
+| musik-katakomben.ogg | Effekt -54.0/-27.2/-62.9 · Musik -26.7/-44.8/-85.7 · Mix -26.7/-27.2/-62.9 · Mixspitze -10.3 dBFS | bestanden |
+| musik-boss-r43.ogg | Effekt -54.0/-27.2/-62.9 · Musik -24.1/-37.5/-50.9 · Mix -24.1/-26.8/-50.6 · Mixspitze -8.0 dBFS | bestanden |
+
+
+## Dämpfung gegenüber J (Aufstieg, Klang 1)
+
+| Datei | Anteil >3000 Hz in % der Energie | >3000 Hz dBFS | Anstieg bis 90 % der ersten Spitze ms | RMS dBFS |
+|---|---|---|---|---|
+| `j1-levelaufstieg.wav` | 0.689 | -43.6 | 9 | -22.0 |
+| `ja1-levelaufstieg.wav` | 0.212 | -49.2 | 10 | -22.5 |
+| `jb1-levelaufstieg.wav` | 0.065 | -54.9 | 15 | -23.0 |
+| `jc1-levelaufstieg.wav` | 0.029 | -59.4 | 19 | -24.0 |

@@ -36,3 +36,12 @@ python -B pruefen.py
 [Messwerte](messwerte.md) · [Prüfung mit Musik und Direktfolge](pruefung.md)
 
 Die Musikmischungen entstehen nur im Speicher. Die Messung belegt den Pegelabstand an zwei Stellen. Ob der Aufstieg im Kampf auffällt und der Punkt als zweite Belohnung erkennbar ist, bleibt der Hörprobe überlassen.
+
+## Gedämpfte Fassungen von J (Urteil: „A, aber etwas gedämpft“)
+
+Auslegung der Leitung: weniger Höhen, weicherer Anschlag, eventuell etwas leiser; Tonfolge, Rhythmus und Länge wie J. Bau: `python -B bauen.py ja jb jc`, Prüfung: `python -B pruefen.py ja jb jc` (hängt an `pruefung.md` und `messwerte.md` an), Vergleich: `python -B vergleich.py`.
+
+- [J-a leicht](satz-ja-folge.wav): Teiltöne 2 bis 4 auf 70 %, Grenzfrequenz 3800 statt 5300 Hz, Anstieg 12 statt 9 ms, 0,5 dB leiser.
+- [J-b mittel](satz-jb-folge.wav): Teiltöne 2 bis 4 auf 45 %, 2800 Hz, 16 ms, 1 dB leiser.
+- [J-c stärker](satz-jc-folge.wav): Teiltöne 2 bis 4 auf 25 %, 2000 Hz, 22 ms, 2 dB leiser.
+- [Vergleich](vergleich-j-ja-jb-jc.wav): nur der Aufstieg, J, J-a, J-b, J-c, je 1 s Pause.

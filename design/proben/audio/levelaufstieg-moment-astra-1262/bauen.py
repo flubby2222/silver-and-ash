@@ -26,7 +26,21 @@ SCORES = {
 }
 
 
+# Gedämpfte Fassungen von J (Tonfolge, Rhythmus, Länge unverändert):
+# Faktor für die Teiltöne 2 bis 4, Grenzfrequenz, Anstieg in s, Pegel Aufstieg/Punkt in dBFS RMS.
+DAMP = {"ja": (.70, 3800, .012, -22.5, -24.5),
+        "jb": (.45, 2800, .016, -23.0, -25.0),
+        "jc": (.25, 2000, .022, -24.0, -26.0)}
+for _k in DAMP:
+    SCORES[_k] = SCORES["j"]
+
+
 def note(key, midi, seconds):
+    if key in DAMP:
+        scale, cutoff, attack, _, _ = DAMP[key]
+        parts = [(1, 1, 1), (2, .35*scale, 1.7), (3, .21*scale, 2), (4, .13*scale, 2.4)]
+        x = well.teiltoene(seconds, music.hz(midi), parts, 9, attack, cutoff)
+        return well.kosinus_aus(s.fade_edges(x, 5, 5), seconds*.45)
     if key == "k":
         # Register aus der Musikbibliothek, weicher Anblasanteil.
         x = music.organ(midi, seconds*.47, regs=((1, 1), (2, .54), (3, .24), (4, .11)),
@@ -64,9 +78,13 @@ def save(name, pcm):
 
 
 if __name__ == "__main__":
+    only = sys.argv[1:]
     for key, (level, point) in SCORES.items():
-        a = render(key, level, -22)
-        b = render(key, point, -24)
+        if (only and key not in only) or (not only and key in DAMP):
+            continue  # ohne Argument nur j, k, l; die Dateien von j/k/l bleiben unverändert
+        la, lb = DAMP[key][3:] if key in DAMP else (-22, -24)
+        a = render(key, level, la)
+        b = render(key, point, lb)
         save(key+"1-levelaufstieg.wav", a)
         save(key+"2-skillpunkt-erhalten.wav", b)
         save(f"satz-{key}-folge.wav", bytes(2*s.SR).join((a, b, a+b)))
