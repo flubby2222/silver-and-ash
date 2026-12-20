@@ -476,6 +476,57 @@ public class CryptWardenRingTests
         Assert.DoesNotContain(rig.All, e => e is CryptWardenRingHealed);
     }
 
+    // Issue #1332 (review): a bat's Position is the underside of its 0.4 m body; high under a 3.5 m ceiling (up to 2.8 m,
+    // Bat.CircleHeight) the line of sight must still end inside the bat, not above the ceiling.
+    [Theory]
+    [InlineData(2.2f)]
+    [InlineData(2.75f)]
+    [InlineData(2.8f)]
+    public void A_bat_flying_high_under_the_ceiling_is_healed_and_shortens_the_pause(float flightHeight)
+    {
+        var rig = new Rig(Values.RingTriggerRange - 0.5f);
+        var floor = rig.Warden.Position + new Vector3(1.5f, 0f, 0f);
+        var bat = new Bat(5, floor with { Y = floor.Y + flightHeight }, new Random(0), RingOnly);
+        bat.TakeDamage(10, []);
+        rig.Add(bat);
+
+        var announcedAt = rig.RunUntil<CryptWardenRingWindUp>(IntervalTicks + 10);
+        rig.RunUntil<CryptWardenRingReleased>(WindUpTicks + 10);
+
+        Assert.Equal(HurtIntervalTicks, announcedAt);
+        Assert.Equal(bat.MaxHealth, bat.Health);
+        Assert.Contains(rig.All, e => e is CryptWardenRingHealed { AllyId: 5, Amount: 10 });
+    }
+
+    private static void Hurt(IEnemy enemy)
+    {
+        switch (enemy)
+        {
+            case Ghoul ghoul: ghoul.TakeDamage(10, []); break;
+            case Bat bat: bat.TakeDamage(10, []); break;
+            case CryptWarden warden: warden.TakeDamage(10, []); break;
+            case Gorm gorm: gorm.TakeDamage(10, []); break;
+        }
+    }
+
+    // The two switches agree: a kind says "can be healed" exactly when its Heal gives something back.
+    [Fact]
+    public void Every_kind_that_can_be_healed_gives_health_back_and_the_others_do_not()
+    {
+        var ghoul = new Ghoul(2, Vector3.Zero, balance: RingOnly);
+        var bat = new Bat(3, Vector3.Zero, new Random(0), RingOnly);
+        var warden = new CryptWarden(4, Vector3.Zero, Vector3.UnitZ, RingOnly);
+        var gorm = new Gorm(5, Vector3.Zero, new Random(5));
+        foreach (var enemy in new IEnemy[] { ghoul, bat, warden, gorm })
+        {
+            Hurt(enemy);
+            Assert.Equal(enemy.CanBeHealed, enemy.Heal(5) > 0);
+        }
+
+        Assert.True(((IEnemy)ghoul).CanBeHealed && ((IEnemy)bat).CanBeHealed && ((IEnemy)warden).CanBeHealed);
+        Assert.False(((IEnemy)gorm).CanBeHealed);
+    }
+
     [Fact]
     public void With_two_players_the_dead_one_in_the_circle_is_left_alone_and_the_living_one_is_hurt()
     {

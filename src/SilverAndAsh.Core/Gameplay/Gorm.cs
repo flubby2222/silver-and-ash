@@ -223,9 +223,6 @@ public sealed partial class Gorm : IEnemy
 
     public bool IsDead => Health == 0;
 
-    // Nothing heals the boss (issue #1332: the crypt warden's ring passes him by); Heal stays the default, 0.
-    bool IEnemy.CanBeHealed => false;
-
     /// <summary>The boss (issue #1315): his bar stands in the HUD, none over his head.</summary>
     public EnemyClass Class => EnemyClass.Boss;
 

@@ -114,6 +114,10 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     /// <summary>True once its health reached 0.</summary>
     public bool IsDead => Health == 0;
 
+    bool IEnemy.CanBeHealed => true;
+
+    float IEnemy.BodyMiddleHeight => BodySizes.CryptWarden.Height / 2f;
+
     int IEnemy.Heal(int amount)
     {
         var given = Healing.Amount(Health, MaxHealth, amount);

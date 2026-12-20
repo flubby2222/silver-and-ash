@@ -30,9 +30,15 @@ public sealed partial class CryptWarden
     // Ready and worth it: the player it goes after is close, and the pause since the last ring is over (shorter while a hurt ally stands in the ring).
     private bool RingIsDue(Level level, Player target)
     {
+        // The cheap checks first: the lines of sight to the allies only count once the shorter pause is over.
+        if (_ticksSinceRing < SimulationClock.SecondsToTicks(MathF.Min(_values.RingIntervalHurtAllies, _values.RingInterval))
+            || EnemySteering.FlatDistance(Position, target.Position) > _values.RingTriggerRange)
+        {
+            return false;
+        }
+
         var interval = AlliesInRing(level).Any(ally => ally.Health < ally.MaxHealth) ? _values.RingIntervalHurtAllies : _values.RingInterval;
-        return _ticksSinceRing >= SimulationClock.SecondsToTicks(interval)
-            && EnemySteering.FlatDistance(Position, target.Position) <= _values.RingTriggerRange;
+        return _ticksSinceRing >= SimulationClock.SecondsToTicks(interval);
     }
 
     private void BeginRing(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
@@ -97,9 +103,7 @@ public sealed partial class CryptWarden
 
     // The same line as to a player, to the middle of the ally's body.
     private bool CanSee(Level level, IEnemy ally) =>
-        LineOfSight.IsClear(level, Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f), ally.ShownPosition + new Vector3(0f, AllyBodyMiddle, 0f));
-
-    private const float AllyBodyMiddle = 0.8f;
+        LineOfSight.IsClear(level, Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f), ally.ShownPosition + new Vector3(0f, ally.BodyMiddleHeight, 0f));
 
     private bool IsInRing(Vector3 point) => EnemySteering.FlatDistance(Position, point) <= _values.RingRadius;
 }
