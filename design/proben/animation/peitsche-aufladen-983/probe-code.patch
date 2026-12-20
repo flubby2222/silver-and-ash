@@ -1,0 +1,159 @@
+diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+index 61161554..134d3566 100644
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -37,6 +37,30 @@ public static class MotionScenes
+                     Input = tick => PlayerInput.None with { Melee = tick >= Rest && tick < Rest + held },
+                 };
+             }),
++        new("whip-charge-983", "Probe #983: the whip held until fully charged (and a bit more), let go, back to rest.",
++            studio =>
++            {
++                var held = SimulationClock.SecondsToTicks(studio.Balance.Whip.ChargeTime) + 20;
++                var world = studio.Arena('D', 6);
++                world.Player.EquipMelee(WeaponKind.Whip);
++                return new PhotoSetup(world)
++                {
++                    Ticks = Rest + held + 80,
++                    Input = tick => PlayerInput.None with { Melee = tick >= Rest && tick < Rest + held },
++                };
++            }),
++        new("whip-charge-half-983", "Probe #983: the whip held for half its charge time, let go.",
++            studio =>
++            {
++                var held = SimulationClock.SecondsToTicks(studio.Balance.Whip.ChargeTime) / 2;
++                var world = studio.Arena('D', 6);
++                world.Player.EquipMelee(WeaponKind.Whip);
++                return new PhotoSetup(world)
++                {
++                    Ticks = Rest + held + 80,
++                    Input = tick => PlayerInput.None with { Melee = tick >= Rest && tick < Rest + held },
++                };
++            }),
+         new("blade-quick", "A quick blade swing: pressed for one tick, the swing out and back to rest.",
+             studio => new PhotoSetup(studio.Arena('D', 10))
+             {
+diff --git a/src/SilverAndAsh.Core/Presentation/HandsMotion.cs b/src/SilverAndAsh.Core/Presentation/HandsMotion.cs
+index 387f4387..7dd165e2 100644
+--- a/src/SilverAndAsh.Core/Presentation/HandsMotion.cs
++++ b/src/SilverAndAsh.Core/Presentation/HandsMotion.cs
+@@ -72,6 +72,16 @@ public sealed class HandsMotion
+     /// <summary>The whip's loop whirling while charging (turns, 0..1).</summary>
+     public float Whirl { get; private set; }
+ 
++    public float ProbeSpin { get; private set; }
++    public float ProbeSpinSpeed { get; private set; }
++    public float ProbeSway { get; private set; }
++    public float ProbeTension { get; private set; }
++    public float LatchSpin { get; private set; }
++    public float LatchSway { get; private set; }
++    public float LatchTension { get; private set; }
++    private float _swayVel;
++    private float _lastWindUp;
++
+     /// <summary>Consecrated ammunition is loaded (the barrel shimmers).</summary>
+     public bool Consecrated { get; private set; }
+ 
+@@ -142,6 +152,8 @@ public sealed class HandsMotion
+             case MeleeSwung swung when swung.PlayerId == PlayerId:
+                 Swing = 0f;
+                 Whirl = 0f;
++                LatchSpin = ProbeSpin; LatchSway = ProbeSway; LatchTension = ProbeTension;
++                ProbeSpin = 0f; ProbeSpinSpeed = 0f; ProbeSway = 0f; _swayVel = 0f;
+                 break;
+             case ReloadFinished finished when finished.PlayerId == PlayerId:
+                 // The reload ran to its end: the click was the last of it, nothing to fade out.
+@@ -191,6 +203,21 @@ public sealed class HandsMotion
+         WindUp = WeaponPose.WindUpStep(WindUp, windUpTarget, frameSeconds);
+         FullyCharged = charge.IsCharging && charge.Fraction >= 1f;
+         Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
++        if (WhipProbe.Active)
++        {
++            // B: the spin ramps up smoothly with the charge; A: pendulum lagging behind the drawing back, tension grows with the charge.
++            var target = charge.IsCharging ? WhipProbe.SpinMax * (0.35f + (0.65f * charge.Fraction)) : 0f;
++            ProbeSpinSpeed += (target - ProbeSpinSpeed) * MathF.Min(1f, 3f * frameSeconds);
++            ProbeSpin = (ProbeSpin + (ProbeSpinSpeed * frameSeconds)) % 1f;
++            var drive = (WindUp - _lastWindUp) / MathF.Max(frameSeconds, 1e-4f);
++            _lastWindUp = WindUp;
++            const float omega = 9f;
++            const float zeta = 0.22f;
++            var accel = (-omega * omega * ProbeSway) - (2f * zeta * omega * _swayVel) + (WhipProbe.SwayDeg * 7f * drive);
++            _swayVel += accel * frameSeconds;
++            ProbeSway += _swayVel * frameSeconds;
++            ProbeTension = charge.IsCharging ? charge.Fraction : 0f;
++        }
+ 
+         // Turning: the hands lag behind the view and then glide back to their place. First they catch up a part of the way,
+         // then they fall behind by this frame's turning, and the cap comes last: what is drawn never trails further than
+diff --git a/src/SilverAndAsh.Core/Presentation/WeaponPose.cs b/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
+index e3123894..66399329 100644
+--- a/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
++++ b/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
+@@ -323,7 +323,7 @@ public static class WeaponPose
+     public static Matrix4x4 MeleeGrip(WeaponKind kind, float swing, float windUp, float tremble) => MeleeModel(kind) switch
+     {
+         null => Blade(swing, windUp, tremble),
+-        var files => Blade(swing, windUp, tremble, files.GripLiftDegrees * GripHold(swing), files.GripYawDegrees * GripHold(swing)),
++        var files => Blade(swing, windUp, tremble, (files.GripLiftDegrees * GripHold(swing)) + (kind == WeaponKind.Whip && WhipProbe.Active ? WhipProbe.LiftAdj * windUp : 0f), (files.GripYawDegrees * GripHold(swing)) + (kind == WeaponKind.Whip && WhipProbe.Active ? WhipProbe.YawAdj * windUp : 0f)),
+     };
+ 
+     /// <summary>
+diff --git a/src/SilverAndAsh.Game/Rendering/WeaponViews.cs b/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
+index 64e9f64b..1ec6e9a0 100644
+--- a/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
++++ b/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
+@@ -212,6 +212,12 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
+     // picture) and drawn after the weapons' depth, in the world's (DrawLash).
+     private void DrawWhip(TexturedModel rest, TexturedModel strike, Matrix4x4 pose, Matrix4x4 motion, Matrix4x4 modelMotion, float t)
+     {
++        if (WhipProbe.Active)
++        {
++            DrawWhipProbe(rest, strike, pose, motion, modelMotion);
++            return;
++        }
++
+         if (!WhipPose.ShowsStrike(_hands.Swing, t))
+         {
+             WhipPose.RestTurns(_hands.Whirl, _whipTurns);
+@@ -233,6 +239,41 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
+         _lash = strike;
+     }
+ 
++    private void DrawWhipProbe(TexturedModel rest, TexturedModel strike, Matrix4x4 pose, Matrix4x4 motion, Matrix4x4 modelMotion)
++    {
++        if (_hands.Swing >= 1f)
++        {
++            WhipProbe.RestTurns(_hands.ProbeSpin, _hands.ProbeSway, _hands.ProbeTension, _whipTurns);
++            rest.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
++            rest.DrawPart(0, _whipFrames[0]);
++            rest.Rig.Pose(_whipTurns, pose * _loopMotion, _lashFrames);
++            for (var part = 1; part < _lashFrames.Length; part++)
++            {
++                rest.DrawPart(part, _lashFrames[part]);
++            }
++
++            return;
++        }
++
++        WhipProbe.LashTurns(_hands.Swing, _hands.LatchSpin, _hands.LatchSway, _hands.LatchTension, _whipTurns);
++        strike.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
++        strike.DrawPart(0, _whipFrames[0]);
++        if (_hands.Swing < 0.08f)
++        {
++            // The small coil right after the release: drawn with the weapons, as the loop at rest.
++            strike.Rig.Pose(_whipTurns, pose * _loopMotion, _lashFrames);
++            for (var part = 1; part < _lashFrames.Length; part++)
++            {
++                strike.DrawPart(part, _lashFrames[part]);
++            }
++
++            return;
++        }
++
++        strike.Rig.Pose(_whipTurns, pose * motion, _lashFrames);
++        _lash = strike;
++    }
++
+     // The whip's lash, in the world's depth: walls in front of it hide it.
+     private void DrawLash()
+     {

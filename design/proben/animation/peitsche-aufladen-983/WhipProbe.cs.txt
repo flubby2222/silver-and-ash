@@ -1,0 +1,92 @@
+using System.Numerics;
+
+namespace SilverAndAsh.Core.Presentation;
+
+/// <summary>Probe #983 (outside the game, not committed as code): variants of the whip's charge, hold and release.</summary>
+public static class WhipProbe
+{
+    public static readonly string? Variant = Environment.GetEnvironmentVariable("WHIP_PROBE");
+    public static bool Active => Variant is "A" or "B";
+
+    private static float Env(string name, float fallback) =>
+        float.TryParse(Environment.GetEnvironmentVariable(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
+
+    // Handle pose while winding up: changes to the shared wind-up (lift 40, yaw 35 degrees), per full wind-up.
+    public static readonly float LiftAdj = Env("WHIP_LIFT", 0f);
+    public static readonly float YawAdj = Env("WHIP_YAW", 0f);
+    public static readonly float SpinMax = Env("WHIP_SPIN", 1.4f);       // B: turns per second at full charge
+    public static readonly float TightDeg = Env("WHIP_TIGHT", 14f);       // A: extra curl per joint at full charge (degrees)
+    public static readonly float SwayDeg = Env("WHIP_SWAY", 22f);         // A: pendulum swing (degrees)
+
+    /// <summary>The rest file's loop: scale 0.09 / 0.576 of the strike file, 38.2 degrees down at the first joint, then 29.6.</summary>
+    public const float RestScale = 0.156f;
+    public const float RestCurl = 29.6f;
+    public const float RestFirstPitch = 38.2f;
+    public const float RestFirstYaw = -7.9f;
+
+    private static float Smooth(float u)
+    {
+        u = Math.Clamp(u, 0f, 1f);
+        return u * u * (3f - (2f * u));
+    }
+
+    private static float Rad(float d) => d * MathF.PI / 180f;
+
+    /// <summary>The turns of the rest file: A (tension + sway), B (spin).</summary>
+    public static void RestTurns(float spin, float sway, float tension, Span<Matrix4x4> turns)
+    {
+        turns.Fill(Matrix4x4.Identity);
+        if (Variant == "B")
+        {
+            turns[1] = Matrix4x4.CreateRotationZ(spin * 2f * MathF.PI);
+            return;
+        }
+
+        // A: the whole loop swings like a pendulum around the handle's side axis, every joint curls a little more as the charge builds.
+        turns[1] = Matrix4x4.CreateRotationX(Rad(sway)) * Matrix4x4.CreateRotationZ(Rad(0f));
+        for (var link = 2; link <= WhipPose.SegmentCount; link++)
+        {
+            turns[link] = Rig.Lift(-(TightDeg * tension));
+        }
+    }
+
+    /// <summary>
+    /// The turns of the strike file in a swing that comes out of the loop of the rest file and goes back into it
+    /// (<paramref name="progress"/> 0..1). <paramref name="spin"/>: the loop's turn about the handle at the release (turns),
+    /// <paramref name="tension"/>: the extra curl share at the release.
+    /// </summary>
+    public static void LashTurns(float progress, float spin, float sway, float tension, Span<Matrix4x4> turns)
+    {
+        progress = Math.Clamp(progress, 0f, 1f);
+        var hold = WeaponPose.HoldEnd;
+        var rolled = progress / hold;
+        var retract = Smooth((progress - 0.45f) / 0.5f);
+        var grow = Smooth(progress / 0.25f) * (1f - retract);
+        var scale = RestScale + ((WhipPose.LashScale - RestScale) * grow);
+        var aim = Smooth(progress / 0.30f) * (1f - retract);
+        var extra = Variant == "A" ? TightDeg * tension : 0f;
+        // Roll about the handle axis: B carries the spin of the loop on to the next whole turn while the lash unrolls.
+        var phi0 = spin - MathF.Floor(spin);
+        var phi = Variant == "B" ? (phi0 + ((1f - phi0) * (1f - MathF.Pow(1f - Smooth(progress / 0.30f), 2f)))) * 2f * MathF.PI : 0f;
+        phi *= 1f - retract;
+        turns[0] = Matrix4x4.Identity;
+        for (var link = 1; link <= WhipPose.SegmentCount; link++)
+        {
+            var along = (link - 1f) / (WhipPose.SegmentCount - 1f);
+            var left = 1f - Smooth((rolled * (1f + WhipPose.RollLag)) - (WhipPose.RollLag * along));
+            // On the way back the tip curls first.
+            var curled = Smooth(((progress - 0.45f) / 0.5f * 1.4f) - (0.4f * (1f - along)));
+            var curl = MathF.Max(left, progress > hold ? curled : 0f);
+            var pitch = (link == 1 ? RestFirstPitch : RestCurl + (link > 1 ? extra : 0f)) * curl;
+            var yaw = link == 1 ? RestFirstYaw * curl : 0f;
+            var turn = Matrix4x4.CreateRotationY(Rad(yaw)) * Rig.Lift(-pitch);
+            if (link == 1)
+            {
+                var aimTurn = Matrix4x4.CreateRotationY(Rad(WhipPose.AimYawDegrees * aim)) * Rig.Lift(WhipPose.AimLiftDegrees * aim);
+                turn = Matrix4x4.CreateScale(scale) * turn * Matrix4x4.CreateRotationZ(phi) * Matrix4x4.CreateRotationX(Rad(sway * (1f - Smooth(progress / 0.25f)))) * aimTurn;
+            }
+
+            turns[link] = turn;
+        }
+    }
+}
