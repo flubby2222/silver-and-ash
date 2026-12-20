@@ -4,7 +4,7 @@ using SilverAndAsh.Core.Audio;
 // The music recording (issue #1254). Usage, from the repository folder (see also tools/audio/mitschnitt.ps1):
 //   dotnet run -c Release --project tools/SilverAndAsh.MusicRender -- --out <file.wav> --marks <marks.txt>
 //       [--assets assets/audio] [--riser-in percussion|phase1-loop] [--riser-after-s 4] [--ending yes|no]
-//       [--catacombs-s 6] [--antechamber-s 12] [--master 0.7]
+//       [--catacombs-s 6] [--antechamber-s 12] [--master 0.7] [--boss-volume 1.99]
 // Renders offline - nothing is played, no window opens.
 var options = RenderOptions.Parse(args, out var problem);
 if (options is null)
@@ -24,6 +24,7 @@ if (clips is null)
 var ticks = recording.Play(clips);
 var plan = recording.FinalPlan;
 var samples = Renderer.Render(plan, ticks, options.Master);
+Console.WriteLine(Levels.Report(samples, recording.BossWindow, Renderer.FramesPerTick));
 WavFile.Write(options.Out, samples, Renderer.SampleRate);
 File.WriteAllText(options.Marks, MarksText.Of(recording.Events, plan, clips, options, ticks), new System.Text.UTF8Encoding(false));
 Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{options.Out}: {ticks / 60.0:0.0} s, {plan.Segments.Count} segments."));

@@ -23,6 +23,9 @@ internal sealed class Recording(RenderOptions options)
     /// <summary>What happened in the walk (the player's steps and the fight), earliest first.</summary>
     public IReadOnlyList<(long Tick, string Text)> Events => _events;
 
+    /// <summary>The ticks of the boss fight, from its first piece to Gorm's fall (or the end of the walk).</summary>
+    public (long From, long To) BossWindow { get; private set; }
+
     /// <summary>The plan of the walk, as the adapter knows it at its end.</summary>
     public MixPlan FinalPlan => _plan;
 
@@ -31,8 +34,8 @@ internal sealed class Recording(RenderOptions options)
     {
         var balance = Balance.Default with { Player = Balance.Default.Player with { MaxHealth = 1_000_000 } };
         _world = new GameWorld(LevelParser.Parse(Map), 1, balance, Doors, Rooms()) { PlayersCannotDie = true };
-        _adapter = new MusicPlanAdapter(Renderer.SampleRate, clips.Of, MusicPieces.InRun);
-        _plan = _adapter.Begin(_world.Music.Score, _world.Ticks);
+        _adapter = new MusicPlanAdapter(Renderer.SampleRate, clips.Of, MusicPieces.InRun) { Music = options.Music };
+        _plan = _adapter.Begin(_world.Music.Score, _world.Ticks, planned: true);
 
         Mark("Die Katakomben-Musik läuft im Startraum.");
         Wait(options.CatacombsSeconds);
@@ -71,6 +74,7 @@ internal sealed class Recording(RenderOptions options)
         var world = _world!;
         Run(PlayerInput.None, w => w.Music.Score.Track == MusicTrack.BossFight, "the boss piece never began");
         Mark("Das Boss-Stück beginnt (Phase 1).");
+        BossWindow = (world.Ticks, world.Ticks);
         var gorm = world.Gorm!;
         WaitForSection(options.RiserIn, options.RiserIn == BossSections.Percussion ? 2 : 1);
         Wait(options.RiserAfterSeconds);
@@ -78,6 +82,7 @@ internal sealed class Recording(RenderOptions options)
         gorm.TakeDamage(gorm.Health - (int)(gorm.MaxHealth * Balance.Default.Music.TensionHealth), []);
         WaitForSection(BossSections.Phase2, 1);
         Wait(8);
+        BossWindow = (BossWindow.From, world.Ticks);
         if (!options.Ending)
         {
             return;

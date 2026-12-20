@@ -1,10 +1,11 @@
 using System.Globalization;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
 
 /// <summary>The command line of the recording.</summary>
 internal sealed record RenderOptions(
     string AssetsDirectory, string Out, string Marks, string RiserIn, double RiserAfterSeconds, bool Ending,
-    double CatacombsSeconds, double AntechamberSeconds, float Master)
+    double CatacombsSeconds, double AntechamberSeconds, float Master, float? BossVolume = null)
 {
     /// <summary>The sections the riser may be called in (the two it can follow in phase 1).</summary>
     private static readonly string[] RiserSections = [BossSections.Percussion, BossSections.Phase1Loop];
@@ -42,12 +43,27 @@ internal sealed record RenderOptions(
             return null;
         }
 
+        float? bossVolume = null;
+        if (values.TryGetValue("--boss-volume", out var bossText))
+        {
+            if (!float.TryParse(bossText, culture, out var parsed))
+            {
+                problem = $"A value is wrong. {Usage}";
+                return null;
+            }
+
+            bossVolume = parsed;
+        }
+
         problem = string.Empty;
         return new RenderOptions(
             values.GetValueOrDefault("--assets", Path.Combine("assets", "audio")), output, marks, riserIn, after,
-            values.GetValueOrDefault("--ending", "yes") == "yes", catacombs, antechamber, master);
+            values.GetValueOrDefault("--ending", "yes") == "yes", catacombs, antechamber, master, bossVolume);
     }
 
+    /// <summary>The music balancing the recording runs with: the standard, with <c>--boss-volume</c> if given.</summary>
+    public MusicBalance Music => BossVolume is { } volume ? Balance.Default.Music with { BossVolume = volume } : Balance.Default.Music;
+
     private static string Usage =>
-        "Usage: --out <file.wav> --marks <marks.txt> [--assets dir] [--riser-in percussion|phase1-loop] [--riser-after-s n] [--ending yes|no] [--catacombs-s n] [--antechamber-s n] [--master n]";
+        "Usage: --out <file.wav> --marks <marks.txt> [--assets dir] [--riser-in percussion|phase1-loop] [--riser-after-s n] [--ending yes|no] [--catacombs-s n] [--antechamber-s n] [--master n] [--boss-volume n]";
 }

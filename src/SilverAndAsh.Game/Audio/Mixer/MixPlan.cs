@@ -60,7 +60,9 @@ internal sealed record LayerRamp(long Tick, float Level, int Ticks);
 /// grid, heard at the volume <paramref name="Ramps"/> make from <paramref name="LayerStart"/>. A segment with
 /// <paramref name="CrossFadeTicks"/> fades in over that time while the one before it plays on and fades out.
 /// <paramref name="GridOrigin"/> and <paramref name="GridTicks"/> are the grid (beat or bar) a catch-up jump lands on
-/// (0 ticks: no grid, jump at once).
+/// (0 ticks: no grid, jump at once). <paramref name="Gain"/> is the volume of the piece the segment belongs to (issue
+/// #1294), on top of the volume the stream has: a piece louder or softer than the others keeps that in a cross-fade, since
+/// each voice of the fade carries its own.
 /// </summary>
 internal sealed record MixSegment(
     long StartTick,
@@ -74,7 +76,8 @@ internal sealed record MixSegment(
     int GridTicks = 0,
     float LayerStart = 0f,
     IReadOnlyList<LayerRamp>? Ramps = null,
-    long? PieceStart = null);
+    long? PieceStart = null,
+    float Gain = 1f);
 
 /// <summary>What the mixer plays: the segments, earliest start first. No game rules - Core's plan, translated.</summary>
 internal sealed record MixPlan(IReadOnlyList<MixSegment> Segments)
