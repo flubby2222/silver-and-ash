@@ -76,7 +76,7 @@ public static class StatusLooks
         new(StatusKind.Marked, EffectColours.Bone, MarkedLook.Bright, ShowsTimer: true, Form: StatusForm.Outline, Outline: MarkedLook.Outline),
 
         // Cleansing Flame: Messing/Gold 7 (238, 228, 160), white gold - the brightest warm step, well away from the gold of
-        // the Royal tier (Messing/Gold 5) and from red (issue #507). On the body as "c2 - 16 kleinere" of the effects trial
+        // the King's chest (Messing/Gold 5) and from red (issue #507). On the body as "c2 - 16 kleinere" of the effects trial
         // piece draws it (issue #889): many small flames on the upper edges and a glowing tint, see FlameLook.
         new(StatusKind.CleansingFlame, EffectColours.Brass, FlameLook.Core, ShowsTimer: true, Form: StatusForm.Flame, Tint: FlameLook.Tint),
 

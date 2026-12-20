@@ -6,7 +6,9 @@ namespace SilverAndAsh.Core.Gameplay;
 /// players find from the same pool.
 /// <para>
 /// A draw asks for a least tier (a chest's own tier) and always gives at least that. With a small chance it tries one
-/// tier higher first - a bonus, never a new floor: if that tier is used up, the draw goes back to the least tier. It is
+/// tier higher first - a bonus, never a new floor: if that tier is used up, the draw goes back to the least tier. A tier
+/// without any equipment in the game (Legendary for now, issue #1305) does not count: the bonus goes on to the next tier
+/// up that has some (<see cref="ItemTiers.NextFilledAbove"/>). It is
 /// an item or a weapon by their shares (<see cref="LootBalance"/>). If that kind is used up in a tier, the other kind
 /// of the same tier is taken; if the whole least tier is used up, the next higher one; only if everything from the
 /// least tier up is used up, there is nothing - the caller then gives extra silver instead.
@@ -63,12 +65,13 @@ public sealed class LootPool
     {
         // Both rolls come first and always, so how full the pool is never changes how many numbers a draw uses - nor
         // whether the kind is given.
-        var higher = _random.NextDouble() < _values.HigherTierChance && mayRise && leastTier < ItemTier.Vampiric;
+        var higher = _random.NextDouble() < _values.HigherTierChance && mayRise;
         var rolledItem = _random.NextDouble() < _values.ItemShare;
         var wantItem = item ?? rolledItem;
 
-        // The higher tier is a bonus: only that one tier is tried, then the search starts again at the least tier.
-        if (higher && TakeFrom(leastTier + 1, wantItem, exact) is { } bonus)
+        // The higher tier is a bonus: only that one tier is tried, then the search starts again at the least tier. An empty
+        // tier in between is passed over, so the bonus never stops at a tier that cannot give anything (issue #1305).
+        if (higher && ItemTiers.NextFilledAbove(leastTier) is { } up && TakeFrom(up, wantItem, exact) is { } bonus)
         {
             return bonus;
         }

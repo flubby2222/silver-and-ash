@@ -8,8 +8,8 @@ namespace SilverAndAsh.Game.Rendering;
 /// <summary>
 /// The card after taking a piece of equipment (issue #317): its name in the colour of its tier and what it does, for a
 /// few seconds on the left of the screen - away from the crosshair, the prompts and the displays in the corners.
-/// A find is celebrated by its tier, quietly: Worn gets only the card, Forged and Royal a frame in their colour (Royal
-/// with a short shine), Vampiric a pulsing frame and a short blood-red glow from the screen edges.
+/// A find is celebrated by its tier, quietly: Common gets only the card, Rare, Epic and Legendary a frame in their colour
+/// (Epic and Legendary with a short shine), Vampiric a pulsing frame and a short blood-red glow from the screen edges.
 /// Only signal colours as accents - the card itself stays dark. Pure presentation.
 /// </summary>
 internal sealed class EquipmentCard
@@ -110,23 +110,23 @@ internal sealed class EquipmentCard
 
     /// <summary>
     /// The prompt's text colour for <paramref name="tier"/>: the tier colour lifted towards the text colour, so even the
-    /// dark wood brown of Worn reads well on a dark floor.
+    /// darker tier colours (the blue of Rare, the purple of Epic) read well on a dark floor.
     /// </summary>
     public static Color Readable(Color tier) => Blend(tier, Text, 0.2f);
 
-    /// <summary>Worn: a plain frame. Forged: its colour. Royal: its colour with a shine running once along the top. Vampiric: pulsing.</summary>
+    /// <summary>Common: a plain frame. Rare: its colour. Epic and Legendary: its colour with a shine running once along the top. Vampiric: pulsing.</summary>
     private void DrawFrame(ItemTier tier, Color colour, int left, int top, int height, float fade)
     {
         var bounds = new Rectangle(left, top, Width, height);
         switch (tier)
         {
-            case ItemTier.Worn:
+            case ItemTier.Common:
                 Raylib.DrawRectangleLinesEx(bounds, 1, Faded(PlainFrame, fade));
                 break;
-            case ItemTier.Forged:
+            case ItemTier.Rare:
                 Raylib.DrawRectangleLinesEx(bounds, 2, Faded(colour, fade));
                 break;
-            case ItemTier.Royal:
+            case ItemTier.Epic or ItemTier.Legendary:
                 Raylib.DrawRectangleLinesEx(bounds, 2, Faded(colour, fade));
                 var shine = _seconds / 1.2f;
                 if (shine < 1f)

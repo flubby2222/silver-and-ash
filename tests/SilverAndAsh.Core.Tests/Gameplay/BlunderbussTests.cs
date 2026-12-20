@@ -37,7 +37,7 @@ public class BlunderbussTests
     [Fact]
     public void The_blunderbuss_is_a_forged_ranged_weapon_with_its_own_values()
     {
-        Assert.Equal(new WeaponInfo("Blunderbuss", WeaponHand.Ranged, ItemTier.Forged), Weapons.Info(WeaponKind.Blunderbuss));
+        Assert.Equal(new WeaponInfo("Blunderbuss", WeaponHand.Ranged, ItemTier.Rare), Weapons.Info(WeaponKind.Blunderbuss));
         Assert.Same(Balance.Default.Blunderbuss, Balance.Default.Ranged(WeaponKind.Blunderbuss));
 
         var player = new Player(LevelParser.Parse("P"), new Random(0));

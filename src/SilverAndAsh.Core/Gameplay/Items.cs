@@ -60,12 +60,12 @@ public static class Items
 
     private static (string Name, ItemTier Tier) NameAndTier(ItemKind kind) => kind switch
     {
-        ItemKind.HuntersBoots => ("Hunter's Boots", ItemTier.Worn),
-        ItemKind.IronFlask => ("Iron Flask", ItemTier.Worn),
-        ItemKind.SilverRosary => ("Silver Rosary", ItemTier.Forged),
-        ItemKind.QuickdrawHolster => ("Quickdraw Holster", ItemTier.Forged),
-        ItemKind.BladeParry => ("Blade Parry", ItemTier.Royal),
-        ItemKind.HuntersEye => ("Hunter's Eye", ItemTier.Royal),
+        ItemKind.HuntersBoots => ("Hunter's Boots", ItemTier.Common),
+        ItemKind.IronFlask => ("Iron Flask", ItemTier.Common),
+        ItemKind.SilverRosary => ("Silver Rosary", ItemTier.Rare),
+        ItemKind.QuickdrawHolster => ("Quickdraw Holster", ItemTier.Rare),
+        ItemKind.BladeParry => ("Blade Parry", ItemTier.Epic),
+        ItemKind.HuntersEye => ("Hunter's Eye", ItemTier.Epic),
         ItemKind.Leech => ("Leech", ItemTier.Vampiric),
         ItemKind.AshenHeart => ("Ashen Heart", ItemTier.Vampiric),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown item."),

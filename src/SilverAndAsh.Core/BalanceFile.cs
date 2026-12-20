@@ -59,8 +59,8 @@ public static class BalanceFile
         "difficulty.budgetNear", "difficulty.budgetFar", "difficulty.budgetBoss",
         "difficulty.ghoulWeightNear", "difficulty.ghoulWeightFar", "difficulty.batWeightNear", "difficulty.batWeightFar",
         "difficulty.spacing", "columns.bossRoomPerSide", "columns.bossRoomRows",
-        "statusEffects.weaponShare", "statusEffects.weaponHitChance.worn", "statusEffects.weaponHitChance.forged",
-        "statusEffects.weaponHitChance.royal", "statusEffects.weaponHitChance.vampiric",
+        "statusEffects.weaponShare", "statusEffects.weaponHitChance.common", "statusEffects.weaponHitChance.rare",
+        "statusEffects.weaponHitChance.epic", "statusEffects.weaponHitChance.legendary", "statusEffects.weaponHitChance.vampiric",
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
         "items.huntersEyeHeadshot", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
@@ -151,9 +151,10 @@ public static class BalanceFile
         ["statusEffects.leech.share"] = 1,   // all the damage back as health, no more (issue #510)
         ["items.leech.share"] = 1,           // the same for the item (issue #196)
         ["statusEffects.weaponShare"] = 1,
-        ["statusEffects.weaponHitChance.worn"] = 1,
-        ["statusEffects.weaponHitChance.forged"] = 1,
-        ["statusEffects.weaponHitChance.royal"] = 1,
+        ["statusEffects.weaponHitChance.common"] = 1,
+        ["statusEffects.weaponHitChance.rare"] = 1,
+        ["statusEffects.weaponHitChance.epic"] = 1,
+        ["statusEffects.weaponHitChance.legendary"] = 1,
         ["statusEffects.weaponHitChance.vampiric"] = 1,
         ["skills.levelsPerPoint"] = 20,
         ["hitShake.dealt.light.radians"] = 0.2,   // about 11 degrees: more would be no shake but a jerk (issue #1021)

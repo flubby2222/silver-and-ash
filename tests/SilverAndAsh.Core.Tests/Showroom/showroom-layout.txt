@@ -153,18 +153,18 @@ placed PlacedPiece { Piece = CrossbowSkeletonPiece { Label = Crossbow skeleton (
 placed PlacedPiece { Piece = CrossbowSkeletonPiece { Label = Crossbow skeleton (announce), Stance = Announce }, X = 50, Z = 16, Section = 1, Part = Room }
 placed PlacedPiece { Piece = CryptWardenPiece { Label = Crypt warden (rest), Stance = Rest }, X = 50, Z = 26, Section = 2, Part = Room }
 placed PlacedPiece { Piece = CryptWardenPiece { Label = Crypt warden (announce), Stance = Announce }, X = 53, Z = 6, Section = 0, Part = Room }
-placed PlacedPiece { Piece = WeaponPiece { Label = Silver Blade (Worn), Weapon = SilverBlade }, X = 53, Z = 16, Section = 1, Part = Room }
-placed PlacedPiece { Piece = WeaponPiece { Label = Club (Worn), Weapon = Club }, X = 53, Z = 26, Section = 2, Part = Room }
-placed PlacedPiece { Piece = WeaponPiece { Label = Pistol (Worn), Weapon = Pistol }, X = 56, Z = 6, Section = 0, Part = Room }
-placed PlacedPiece { Piece = WeaponPiece { Label = Rifle (Forged), Weapon = Rifle }, X = 56, Z = 16, Section = 1, Part = Room }
-placed PlacedPiece { Piece = WeaponPiece { Label = Blunderbuss (Forged), Weapon = Blunderbuss }, X = 56, Z = 26, Section = 2, Part = Room }
-placed PlacedPiece { Piece = WeaponPiece { Label = Hunting Axe (Royal), Weapon = HuntersAxe }, X = 59, Z = 6, Section = 0, Part = Room }
-placed PlacedPiece { Piece = WeaponPiece { Label = Whip (Royal), Weapon = Whip }, X = 59, Z = 16, Section = 1, Part = Room }
+placed PlacedPiece { Piece = WeaponPiece { Label = Silver Blade (Common), Weapon = SilverBlade }, X = 53, Z = 16, Section = 1, Part = Room }
+placed PlacedPiece { Piece = WeaponPiece { Label = Club (Common), Weapon = Club }, X = 53, Z = 26, Section = 2, Part = Room }
+placed PlacedPiece { Piece = WeaponPiece { Label = Pistol (Common), Weapon = Pistol }, X = 56, Z = 6, Section = 0, Part = Room }
+placed PlacedPiece { Piece = WeaponPiece { Label = Rifle (Rare), Weapon = Rifle }, X = 56, Z = 16, Section = 1, Part = Room }
+placed PlacedPiece { Piece = WeaponPiece { Label = Blunderbuss (Rare), Weapon = Blunderbuss }, X = 56, Z = 26, Section = 2, Part = Room }
+placed PlacedPiece { Piece = WeaponPiece { Label = Hunting Axe (Epic), Weapon = HuntersAxe }, X = 59, Z = 6, Section = 0, Part = Room }
+placed PlacedPiece { Piece = WeaponPiece { Label = Whip (Epic), Weapon = Whip }, X = 59, Z = 16, Section = 1, Part = Room }
 placed PlacedPiece { Piece = WeaponPiece { Label = Crossbow (Vampiric), Weapon = StakeCrossbow }, X = 59, Z = 26, Section = 2, Part = Room }
 placed PlacedPiece { Piece = WeaponPiece { Label = Knives (Vampiric), Weapon = ThrowingKnives }, X = 62, Z = 6, Section = 0, Part = Room }
-placed PlacedPiece { Piece = ItemPiece { Label = Hunter's Boots (Worn), Item = HuntersBoots }, X = 62, Z = 16, Section = 1, Part = Room }
-placed PlacedPiece { Piece = ItemPiece { Label = Silver Rosary (Forged), Item = SilverRosary }, X = 62, Z = 26, Section = 2, Part = Room }
-placed PlacedPiece { Piece = ItemPiece { Label = Hunter's Eye (Royal), Item = HuntersEye }, X = 65, Z = 6, Section = 0, Part = Room }
+placed PlacedPiece { Piece = ItemPiece { Label = Hunter's Boots (Common), Item = HuntersBoots }, X = 62, Z = 16, Section = 1, Part = Room }
+placed PlacedPiece { Piece = ItemPiece { Label = Silver Rosary (Rare), Item = SilverRosary }, X = 62, Z = 26, Section = 2, Part = Room }
+placed PlacedPiece { Piece = ItemPiece { Label = Hunter's Eye (Epic), Item = HuntersEye }, X = 65, Z = 6, Section = 0, Part = Room }
 placed PlacedPiece { Piece = ItemPiece { Label = Leech (Vampiric), Item = Leech }, X = 65, Z = 16, Section = 1, Part = Room }
 placed PlacedPiece { Piece = LootPiece { Label = Silver, Loot = Silver, Amount = 10 }, X = 65, Z = 26, Section = 2, Part = Room }
 placed PlacedPiece { Piece = ConsumablePiece { Label = Blood vial, Consumable = BloodVial }, X = 68, Z = 6, Section = 0, Part = Room }
@@ -354,18 +354,18 @@ label ShowroomLabel { Text = Crossbow skeleton (rest), Position = (101.0000, 2.3
 label ShowroomLabel { Text = Crossbow skeleton (announce), Position = (101.0000, 2.3600, 33.0000) }
 label ShowroomLabel { Text = Crypt warden (rest), Position = (101.0000, 3.0200, 53.0000) }
 label ShowroomLabel { Text = Crypt warden (announce), Position = (107.0000, 3.0200, 13.0000) }
-label ShowroomLabel { Text = Silver Blade (Worn), Position = (107.0000, 0.9000, 33.0000) }
-label ShowroomLabel { Text = Club (Worn), Position = (107.0000, 0.9000, 53.0000) }
-label ShowroomLabel { Text = Pistol (Worn), Position = (113.0000, 0.9000, 13.0000) }
-label ShowroomLabel { Text = Rifle (Forged), Position = (113.0000, 0.9000, 33.0000) }
-label ShowroomLabel { Text = Blunderbuss (Forged), Position = (113.0000, 0.9000, 53.0000) }
-label ShowroomLabel { Text = Hunting Axe (Royal), Position = (119.0000, 0.9000, 13.0000) }
-label ShowroomLabel { Text = Whip (Royal), Position = (119.0000, 0.9000, 33.0000) }
+label ShowroomLabel { Text = Silver Blade (Common), Position = (107.0000, 0.9000, 33.0000) }
+label ShowroomLabel { Text = Club (Common), Position = (107.0000, 0.9000, 53.0000) }
+label ShowroomLabel { Text = Pistol (Common), Position = (113.0000, 0.9000, 13.0000) }
+label ShowroomLabel { Text = Rifle (Rare), Position = (113.0000, 0.9000, 33.0000) }
+label ShowroomLabel { Text = Blunderbuss (Rare), Position = (113.0000, 0.9000, 53.0000) }
+label ShowroomLabel { Text = Hunting Axe (Epic), Position = (119.0000, 0.9000, 13.0000) }
+label ShowroomLabel { Text = Whip (Epic), Position = (119.0000, 0.9000, 33.0000) }
 label ShowroomLabel { Text = Crossbow (Vampiric), Position = (119.0000, 0.9000, 53.0000) }
 label ShowroomLabel { Text = Knives (Vampiric), Position = (125.0000, 0.9000, 13.0000) }
-label ShowroomLabel { Text = Hunter's Boots (Worn), Position = (125.0000, 0.9000, 33.0000) }
-label ShowroomLabel { Text = Silver Rosary (Forged), Position = (125.0000, 0.9000, 53.0000) }
-label ShowroomLabel { Text = Hunter's Eye (Royal), Position = (131.0000, 0.9000, 13.0000) }
+label ShowroomLabel { Text = Hunter's Boots (Common), Position = (125.0000, 0.9000, 33.0000) }
+label ShowroomLabel { Text = Silver Rosary (Rare), Position = (125.0000, 0.9000, 53.0000) }
+label ShowroomLabel { Text = Hunter's Eye (Epic), Position = (131.0000, 0.9000, 13.0000) }
 label ShowroomLabel { Text = Leech (Vampiric), Position = (131.0000, 0.9000, 33.0000) }
 label ShowroomLabel { Text = Silver, Position = (131.0000, 0.9000, 53.0000) }
 label ShowroomLabel { Text = Blood vial, Position = (137.0000, 0.9000, 13.0000) }

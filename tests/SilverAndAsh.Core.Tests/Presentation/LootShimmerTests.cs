@@ -85,15 +85,15 @@ public class LootShimmerTests
     {
         var factors = Enum.GetValues<ItemTier>().ToDictionary(tier => tier, LootShimmer.GlowFactor);
 
-        Assert.Equal(factors.Values.Min(), factors[ItemTier.Royal]);
+        Assert.Equal(factors.Values.Min(), factors[ItemTier.Epic]);
         Assert.Equal(factors.Count, factors.Values.Distinct().Count());
 
         // At every tick the glow of two tiers differs by exactly their factors (below the limit).
         foreach (var tick in EveryTick)
         {
-            var royal = LootShimmer.GlowShare(ItemTier.Royal, Seconds(tick), id: 0);
-            var forged = LootShimmer.GlowShare(ItemTier.Forged, Seconds(tick), id: 0);
-            Assert.Equal(factors[ItemTier.Royal] / factors[ItemTier.Forged], royal / forged, 4);
+            var epic = LootShimmer.GlowShare(ItemTier.Epic, Seconds(tick), id: 0);
+            var rare = LootShimmer.GlowShare(ItemTier.Rare, Seconds(tick), id: 0);
+            Assert.Equal(factors[ItemTier.Epic] / factors[ItemTier.Rare], epic / rare, 4);
         }
     }
 
@@ -143,8 +143,8 @@ public class LootShimmerTests
             apart += first == second ? 0 : 1;
             Assert.Equal(LootShimmer.FlashLevel(Seconds(tick) + shift, id: 0), second, 3);
             Assert.Equal(
-                LootShimmer.GlowShare(ItemTier.Worn, Seconds(tick) + (phases[1] * LootShimmer.GlowPeriod), id: 0),
-                LootShimmer.GlowShare(ItemTier.Worn, Seconds(tick), id: 1), 3);
+                LootShimmer.GlowShare(ItemTier.Common, Seconds(tick) + (phases[1] * LootShimmer.GlowPeriod), id: 0),
+                LootShimmer.GlowShare(ItemTier.Common, Seconds(tick), id: 1), 3);
         }
 
         Assert.True(apart > Ticks / 2, $"Only at {apart} of {Ticks} ticks the two pieces showed different steps.");

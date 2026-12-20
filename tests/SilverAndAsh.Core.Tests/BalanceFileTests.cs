@@ -270,16 +270,36 @@ public class BalanceFileTests
     {
         var result = BalanceFile.Parse("""
             { "statusEffects": { "weaponShare": 0,
-              "weaponHitChance": { "worn": 0, "forged": 0, "royal": 0, "vampiric": 0 } } }
+              "weaponHitChance": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 } } }
             """);
 
         var effects = result.Balance.StatusEffects;
         Assert.Equal(0f, effects.WeaponShare);
-        Assert.Equal(0f, effects.WeaponHitChance.Worn);
-        Assert.Equal(0f, effects.WeaponHitChance.Forged);
-        Assert.Equal(0f, effects.WeaponHitChance.Royal);
+        Assert.Equal(0f, effects.WeaponHitChance.Common);
+        Assert.Equal(0f, effects.WeaponHitChance.Rare);
+        Assert.Equal(0f, effects.WeaponHitChance.Epic);
+        Assert.Equal(0f, effects.WeaponHitChance.Legendary);
         Assert.Equal(0f, effects.WeaponHitChance.Vampiric);
         Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void A_balancing_file_with_the_tier_names_before_issue_1305_warns_and_keeps_the_standard_for_them()
+    {
+        // The tiers were renamed (worn, forged, royal became common, rare, epic): an old file is still read, its old
+        // names are unknown and named in a warning, the tiers keep their standard - nothing is read wrongly.
+        var result = BalanceFile.Parse("""
+            { "statusEffects": { "weaponHitChance": { "worn": 0, "forged": 0, "royal": 0, "vampiric": 0 } } }
+            """);
+
+        var chances = result.Balance.StatusEffects.WeaponHitChance;
+        Assert.Equal(Balance.Default.StatusEffects.WeaponHitChance with { Vampiric = 0f }, chances);
+        foreach (var old in new[] { "worn", "forged", "royal" })
+        {
+            Assert.Contains(result.Warnings, w => w.Contains($"statusEffects.weaponHitChance.{old}") && w.Contains("Unknown name"));
+        }
+
+        Assert.Equal(3, result.Warnings.Count);
     }
 
     [Fact]
@@ -424,9 +444,10 @@ public class BalanceFileTests
     [InlineData("""{ "statusEffects": { "leech": { "share": 3 } } }""", "statusEffects.leech.share")]
     [InlineData("""{ "skills": { "levelsPerPoint": 21 } }""", "skills.levelsPerPoint")]
     [InlineData("""{ "statusEffects": { "weaponShare": 1.5 } }""", "statusEffects.weaponShare")]
-    [InlineData("""{ "statusEffects": { "weaponHitChance": { "worn": 1.1 } } }""", "statusEffects.weaponHitChance.worn")]
-    [InlineData("""{ "statusEffects": { "weaponHitChance": { "forged": 2 } } }""", "statusEffects.weaponHitChance.forged")]
-    [InlineData("""{ "statusEffects": { "weaponHitChance": { "royal": 1.5 } } }""", "statusEffects.weaponHitChance.royal")]
+    [InlineData("""{ "statusEffects": { "weaponHitChance": { "common": 1.1 } } }""", "statusEffects.weaponHitChance.common")]
+    [InlineData("""{ "statusEffects": { "weaponHitChance": { "rare": 2 } } }""", "statusEffects.weaponHitChance.rare")]
+    [InlineData("""{ "statusEffects": { "weaponHitChance": { "epic": 1.5 } } }""", "statusEffects.weaponHitChance.epic")]
+    [InlineData("""{ "statusEffects": { "weaponHitChance": { "legendary": 1.2 } } }""", "statusEffects.weaponHitChance.legendary")]
     [InlineData("""{ "statusEffects": { "weaponHitChance": { "vampiric": 3 } } }""", "statusEffects.weaponHitChance.vampiric")]
     [InlineData("""{ "variants": { "ghoul": { "chance": 1.5 } } }""", "variants.ghoul.chance")]
     [InlineData("""{ "variants": { "ghoul": { "chancePerStep": 2 } } }""", "variants.ghoul.chancePerStep")]

@@ -173,9 +173,9 @@ public class ChestAndBossLootTests
     }
 
     [Theory]
-    [InlineData(ChestTier.Beggar, ItemTier.Worn)]
-    [InlineData(ChestTier.Guard, ItemTier.Forged)]
-    [InlineData(ChestTier.King, ItemTier.Royal)]
+    [InlineData(ChestTier.Beggar, ItemTier.Common)]
+    [InlineData(ChestTier.Guard, ItemTier.Rare)]
+    [InlineData(ChestTier.King, ItemTier.Epic)]
     [InlineData(ChestTier.Vampire, ItemTier.Vampiric)]
     public void A_chest_s_equipment_is_at_least_of_its_tier_and_lies_glowing_in_its_cell(ChestTier tier, ItemTier least)
     {
@@ -301,7 +301,7 @@ public class ChestAndBossLootTests
             var events = KillGorm(world);
 
             var dropped = Assert.Single(events.OfType<EquipmentDropped>());
-            Assert.Contains(dropped.Piece.Tier, new[] { ItemTier.Royal, ItemTier.Vampiric });
+            Assert.Contains(dropped.Piece.Tier, new[] { ItemTier.Epic, ItemTier.Vampiric });
             Assert.Single(world.EquipmentDrops);
             vampiric += dropped.Piece.Tier == ItemTier.Vampiric ? 1 : 0;
         }
@@ -803,7 +803,7 @@ public class ChestAndBossLootTests
         for (var seed = 0; seed < 20; seed++)
         {
             var twin = BossWorld(seed, NoGuarantee);
-            var expectedTier = twin.LootPool.Roll(vampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
+            var expectedTier = twin.LootPool.Roll(vampiricChance) ? ItemTier.Vampiric : ItemTier.Epic;
             var expected = twin.LootPool.Draw(expectedTier, mayRise: false, item: false);
 
             var world = BossWorld(seed, NoGuarantee);
@@ -813,7 +813,7 @@ public class ChestAndBossLootTests
             tiers.Add(expectedTier);
         }
 
-        Assert.Equal([ItemTier.Royal, ItemTier.Vampiric], tiers.Order());
+        Assert.Equal([ItemTier.Epic, ItemTier.Vampiric], tiers.Order());
 
         // Five ghouls in a closed pocket below the hall: asleep, outside every room.
         const string Pocket = "\n#######\n#GGGGG#\n#######";
@@ -851,10 +851,10 @@ public class ChestAndBossLootTests
 
         for (var seed = 0; seed < 10; seed++)
         {
-            var asRoyal = GhoulDropsAfterGorm(royal, seed, emptyPool: false);
-            Assert.True(asRoyal.Count > 1, "The ghouls left almost nothing - the test would prove nothing.");
-            Assert.Equal(asRoyal, GhoulDropsAfterGorm(vampiric, seed, emptyPool: false));
-            Assert.Equal(asRoyal, GhoulDropsAfterGorm(royal, seed, emptyPool: true));
+            var asEpic = GhoulDropsAfterGorm(royal, seed, emptyPool: false);
+            Assert.True(asEpic.Count > 1, "The ghouls left almost nothing - the test would prove nothing.");
+            Assert.Equal(asEpic, GhoulDropsAfterGorm(vampiric, seed, emptyPool: false));
+            Assert.Equal(asEpic, GhoulDropsAfterGorm(royal, seed, emptyPool: true));
         }
     }
 
@@ -875,7 +875,7 @@ public class ChestAndBossLootTests
     [Fact]
     public void Gorm_never_rises_above_the_tier_he_rolled()
     {
-        // Every draw would rise if it could: Gorm's tier is already rolled, so he still gives Royal ...
+        // Every draw would rise if it could: Gorm's tier is already rolled, so he still gives Epic ...
         var balance = NoOtherLoot with
         {
             Loot = NoOtherLoot.Loot with { HigherTierChance = 1f },
@@ -886,7 +886,7 @@ public class ChestAndBossLootTests
         {
             var world = BossWorld(seed, balance);
             KillGorm(world);
-            Assert.Equal(ItemTier.Royal, Assert.Single(world.EquipmentDrops).Piece.Tier);
+            Assert.Equal(ItemTier.Epic, Assert.Single(world.EquipmentDrops).Piece.Tier);
         }
     }
 

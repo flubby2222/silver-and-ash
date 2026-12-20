@@ -46,7 +46,7 @@ public abstract class EquipmentDrop : IInteractable
     public Vector3 BoxMax => Position + new Vector3(BoxRadius, BoxHeight, BoxRadius);
 
     /// <summary>
-    /// "Take Rifle (Forged)" in the colour of its tier; for a weapon "Inventory full" (F does nothing, it stays lying)
+    /// "Take Rifle (Rare)" in the colour of its tier; for a weapon "Inventory full" (F does nothing, it stays lying)
     /// when <paramref name="player"/> has no room for it (<see cref="Player.HasRoomFor"/>). An item is always taken.
     /// </summary>
     public InteractionOffer OfferFor(Player player)

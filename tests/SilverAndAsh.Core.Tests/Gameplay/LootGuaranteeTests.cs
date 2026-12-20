@@ -213,21 +213,21 @@ public class LootGuaranteeTests
     public void An_exact_draw_looks_through_the_higher_tiers_for_the_kind_before_it_takes_the_other()
     {
         var pool = new LootPool(1, Loot with { HigherTierChance = 0f });
-        foreach (var weapon in pool.Left.Where(piece => piece.IsWeapon && piece.Tier == ItemTier.Worn).ToList())
+        foreach (var weapon in pool.Left.Where(piece => piece.IsWeapon && piece.Tier == ItemTier.Common).ToList())
         {
             pool.Take(weapon);
         }
 
         var exact = new LootPool(1, Loot with { HigherTierChance = 0f });
-        foreach (var weapon in exact.Left.Where(piece => piece.IsWeapon && piece.Tier == ItemTier.Worn).ToList())
+        foreach (var weapon in exact.Left.Where(piece => piece.IsWeapon && piece.Tier == ItemTier.Common).ToList())
         {
             exact.Take(weapon);
         }
 
-        Assert.False(pool.Draw(ItemTier.Worn, item: false)!.IsWeapon);
-        var drawn = exact.Draw(ItemTier.Worn, item: false, exact: true);
+        Assert.False(pool.Draw(ItemTier.Common, item: false)!.IsWeapon);
+        var drawn = exact.Draw(ItemTier.Common, item: false, exact: true);
         Assert.True(drawn!.IsWeapon);
-        Assert.True(drawn.Tier > ItemTier.Worn);
+        Assert.True(drawn.Tier > ItemTier.Common);
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public class LootGuaranteeTests
             pool.Take(weapon);
         }
 
-        var item = pool.Draw(ItemTier.Worn, item: false, exact: true);
+        var item = pool.Draw(ItemTier.Common, item: false, exact: true);
         Assert.NotNull(item);
         Assert.False(item.IsWeapon);
 
@@ -248,6 +248,6 @@ public class LootGuaranteeTests
             pool.Take(left);
         }
 
-        Assert.Null(pool.Draw(ItemTier.Worn, item: false, exact: true));
+        Assert.Null(pool.Draw(ItemTier.Common, item: false, exact: true));
     }
 }
