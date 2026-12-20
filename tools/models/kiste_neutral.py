@@ -194,6 +194,8 @@ def rahmenfeld(U, V_, innen, rahmen, kreuz):
 
 
 def atlas_malen(name):
+    if name in R4:
+        return atlas_r4(name)
     """Atlas 128 x 128 (Zeile 0 unten) als RGB, jede Farbe aus der Rampe (Stein/Werkstein der Hauptpalette)."""
     holz = name in ("a1", "a2", "h1", "h2")
     if name in HELL:
@@ -370,12 +372,12 @@ def niete_x(part, x, y, z, s):
     part.spike((x, y, z), (x + s * 0.018, y, z), 0.018, "trim", sides=3)
 
 
-def schloss_holz(zustand, y_fuge, stufe, hell=False):
+def schloss_holz(zustand, y_fuge, stufe, hell=False, uv=None):
     """Schlossplatte als Schild (Spitze unten), Schlosskasten und Riegel ueber der Fuge; unverschlossen haengt das Schloss offen daneben.
     hell (Runde 3): Kasten, Riegel und offenes Schloss aus hellem Metall (Rechteck "extra"/"lockface") auf der dunklen Platte.
     zustand "platte": nur die Schlossplatte ohne Schluesselloch und ohne Schloss; "glatt": gibt es nicht als Teil (siehe build_holz)."""
     zf = HD - 0.03
-    part = Part("lock", (0.0, y_fuge + 0.075, HD + 0.02), UV_H if hell else UV, parent="base")
+    part = Part("lock", (0.0, y_fuge + 0.075, HD + 0.02), uv or (UV_H if hell else UV), parent="base")
     yf = y_fuge
     if stufe == 1:
         pts = [(-0.14, yf + 0.0, zf), (0.14, yf + 0.0, zf), (0.14, yf - 0.12, zf), (0.0, yf - 0.25, zf), (-0.14, yf - 0.12, zf)]
@@ -480,9 +482,140 @@ def place(objs, x=0.0, z=0.0, yaw=0.0, lid_open=0.0):
     bpy.context.view_layer.update()
 
 
+# --- Runde 4 (#1307): Truhe H2 hohl, Innenraum in drei Fassungen, Leuchtflaeche am Boden ------------------------------------
+# Gewaehlt vom Auftraggeber: H2 (Treibholz dunkler), Beschlaege A1, helles Schloss; offen = Fassung "platte".
+# Teile (glb-Knoten): base (Fuss, Boden, vier Waende, Baender, Ecken, Nieten), lid (Deckel, Drehpunkt hinten), lock (Schlossplatte/-kasten,
+# haengt an base), glow (Leuchtflaeche am Boden innen, eigenes Material "kiste_glow", haengt an base).
+R4 = {"h2f": "futter", "h2r": "holz", "h2i": "inhalt"}
+WAND_T = 0.05        # Wandstaerke
+RECTS_4 = {
+    "wall": (0, 64, 64, 128), "lid": (64, 64, 128, 128),
+    "dark": (0, 32, 32, 64), "lockface": (32, 40, 56, 64), "kasten": (56, 40, 80, 64),
+    "glow": (80, 40, 96, 56), "trim": (80, 56, 88, 64), "extra": (88, 56, 96, 64), "lock": (96, 48, 112, 64), "foot": (112, 56, 128, 64),
+    "inwall": (0, 0, 32, 32), "infloor": (32, 0, 64, 32), "inlid": (64, 0, 96, 32),
+}
+UV_4 = rects_from_pixels(RECTS_4, TEX)
+
+
+def gewebe(U, V_, basis, amp=1.0):
+    """Tuch: Schachbrett-Gewebe auf Texelebene (zwei Stufen, keine Koernung)."""
+    h, w = U.shape
+    return basis + amp * ((np.arange(w)[None, :] + np.arange(h)[:, None]) % 2)
+
+
+def steppung(U, V_, basis, amp=0.9):
+    """Steppnaht: dunkle Rautenlinien auf dem Futter."""
+    h, w = U.shape
+    xi, yi = np.arange(w)[None, :], np.arange(h)[:, None]
+    return basis - amp * (((xi + yi) % 8 == 0) | ((xi - yi) % 8 == 0))
+
+
+def inhalt_boden(U, V_):
+    """Boden mit Inhalt: graues Tuchbuendel (Falten) und angedeutete Silbermuenzen; alles aus Stein-Stufen, neutral zu den Stufenfarben."""
+    v = np.full(U.shape, IO + 5.0) + 1.6 * np.sin(U * 9 + 1.5 * np.sin(V_ * 5)) + fleck(U, V_, 31, 1.0, 3, 3)
+    v += 1.0 * (np.sin(V_ * 7 + U * 3) > 0.6)
+    for cx, cy in ((0.28, 0.35), (0.62, 0.55), (0.45, 0.78), (0.78, 0.25), (0.15, 0.7)):
+        rand = blob(U, V_, cx, cy, 0.085, 0.085) > 0.3
+        kern = blob(U, V_, cx, cy, 0.05, 0.05) > 0.3
+        licht = blob(U, V_, cx - 0.02, cy + 0.025, 0.025, 0.025) > 0.3
+        v[rand] = IO + 9.0
+        v[kern] = IO + 12.0
+        v[licht] = IO + 14.0
+    return v
+
+
+def maler_r4(innen):
+    """H2-Atlas der Runde 4: Aussenseite wie H2 (Runde 3), dazu Innenflaechen je Fassung und die Leuchtflaeche."""
+    m = maler_holz(*HELL["h2"], hell=True)
+    if innen == "holz":
+        m["inwall"] = lambda U, V_: schatten(bretter(U, V_, 3, 1.7, 41, rand=0.8), U, V_, unten=0.9, oben=0, seite=0.4)
+        m["infloor"] = lambda U, V_: schatten(bretter(U, V_, 3, 1.5, 42, rand=0.8), U, V_, unten=0.0, oben=0, seite=0.5)
+        m["inlid"] = lambda U, V_: schatten(bretter(U, V_, 3, 1.9, 43, rand=0.8), U, V_, unten=0.0, oben=0, seite=0.5)
+    else:
+        m["inwall"] = lambda U, V_: schatten(gewebe(U, V_, 0.3, 1.0) + fleck(U, V_, 44, 0.4), U, V_, unten=0.9, oben=0, seite=0.3)
+        m["inlid"] = lambda U, V_: schatten(steppung(gewebe(U, V_, 0.5, 1.0), U, V_, 0.9), U, V_, unten=0.0, oben=0, seite=0.3)
+        m["infloor"] = (lambda U, V_: schatten(gewebe(U, V_, 0.2, 1.0) + fleck(U, V_, 45, 0.4), U, V_, unten=0.0, oben=0, seite=0.3)) \
+            if innen == "futter" else inhalt_boden
+    m["glow"] = lambda U, V_: np.full(U.shape, LICHT + 3.0)
+    return m
+
+
+def atlas_r4(name):
+    ph = maler_r4(R4[name])
+    stufen = np.zeros((TEX, TEX))
+    for rn, (x0, y0, x1, y1) in RECTS_4.items():
+        pw, phh = x1 - x0, y1 - y0
+        U, V_ = np.meshgrid((np.arange(pw) + 0.5) / pw, (np.arange(phh) + 0.5) / phh)
+        stufen[y0:y1, x0:x1] = ph[rn](U, V_)
+    idx = np.clip(np.round(stufen), 0, len(RAMPT) - 1).astype(int)
+    return RAMPT[idx]
+
+
+def build_r4(zustand, name="h2f", glow=True):
+    """Hohle Truhe. zustand: verschlossen | platte (offen). Aussenmasse wie Runde 3 (1,0 breit, 0,70 hoch).
+    Hohlraum innen 0,84 x 0,54, Boden bei y = 0,12, Rand bei y = 0,42 (Wandstaerke 0,05 plus 0,03 Rahmen)."""
+    base_h, d, t = 0.42, 0.03, WAND_T
+    xi, zi = HW - d - t, HD - d - t
+    base = Part("base", (0, 0, 0), UV_4)
+    base.box((-HW + 0.01, 0, -HD + 0.01), (HW - 0.01, 0.07, HD - 0.01), "foot")
+    base.box((-xi - 0.02, 0.07, -zi - 0.02), (xi + 0.02, 0.12, zi + 0.02), lambda n: "infloor" if n.y > 0.9 else "wall")
+    base.box((-HW + d, 0.07, -zi), (-xi, base_h, zi), lambda n: "inwall" if n.x > 0.9 else "wall")
+    base.box((xi, 0.07, -zi), (HW - d, base_h, zi), lambda n: "inwall" if n.x < -0.9 else "wall")
+    base.box((-HW + d, 0.07, zi), (HW - d, base_h, HD - d), lambda n: "inwall" if n.z < -0.9 else "wall")
+    base.box((-HW + d, 0.07, -HD + d), (HW - d, base_h, -zi), lambda n: "inwall" if n.z > 0.9 else "wall")
+    ecken(base, base_h - 0.006, 0.07, "dark", 0.075)
+    for x in (-0.3, 0.3):
+        for z0, z1 in ((HD - d - 0.02, HD), (-HD, -HD + d + 0.02)):
+            base.box((x - 0.055, 0.07, z0), (x + 0.055, base_h - 0.006, z1), "dark")
+        for y in (0.13, 0.24, 0.35):
+            niete_z(base, x, y, HD)
+    lid = Part("lid", (0.0, base_h, -HD), UV_4, parent="base")
+    hoch = H - base_h
+    body = [(-HW + d, y + base_h, z) for z, y in profil_h(d, hoch)]
+    lid.prism(body, (W - 2 * d, 0, 0), lambda n: "inlid" if n.y < -0.9 else "lid")
+    for x in (-0.3, 0.3):
+        band = [(x - 0.055, y + base_h, z) for z, y in profil_h(0.0, hoch)]
+        lid.prism(band, (0.11, 0, 0), lambda n: "dark")
+        niete_z(lid, x, base_h + 0.045, HD)
+    teile = [base, lid, schloss_holz(zustand, base_h, 1, True, UV_4)]
+    if glow:
+        g = Part("glow", (0.0, 0.12, 0.0), UV_4, parent="base")
+        g.box((-0.30, 0.12, -0.19), (0.30, 0.126, 0.19), "glow")
+        teile.append(g)
+    return teile
+
+
+BUILDERS.update({n: (lambda z, n=n: build_r4(z, n)) for n in R4})
+NAMEN.update({"h2f": "H2 innen Futter", "h2r": "H2 innen rohes Holz", "h2i": "H2 innen Inhalt (Tuch, Silbermuenzen)"})
+
+
+def main_r4(out):
+    """Je Innenfassung ein Atlas, je Zustand (verschlossen, platte) ein glb. Dateien: kiste_h2_<zustand>_<futter|holz|inhalt>.glb"""
+    os.makedirs(out, exist_ok=True)
+    for name, innen in R4.items():
+        for zustand in ("verschlossen", "platte"):
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            coll = bpy.data.collections.new("Kiste")
+            bpy.context.scene.collection.children.link(coll)
+            atlas = atlas_r4(name)
+            png = os.path.join(out, f"kiste_h2_{innen}.png")
+            img = save_image(f"kiste_h2_{innen}", atlas, png)
+            mat = export_material(f"kiste_h2_{innen}", img)
+            gmat = export_material("kiste_glow", img)
+            objs = [t.build(coll, gmat if t.name == "glow" else mat, smooth=False) for t in build_r4(zustand, name)]
+            place(objs)
+            stem = f"kiste_h2_{zustand}_{innen}"
+            export_glb(objs, os.path.join(out, stem + ".glb"))
+            report_parts(stem, objs)
+            tris = {o.name: len(o.data.polygons) for o in objs}
+            print(f"MASS {stem} dreiecke {sum(tris.values())} {tris} farben {len(np.unique(atlas.reshape(-1, 3), axis=0))}")
+
+
 def main():
     global SCHATTIERUNG
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if len(args) > 1 and args[1] == "r4":
+        return main_r4(os.path.abspath(args[0]))
     out = os.path.abspath(args[0]) if args else os.path.join(os.getcwd(), "kisten")
     os.makedirs(out, exist_ok=True)
     namen = ["h1", "h2"] if len(args) < 2 or args[1] in ("alle", "--ohne-schattierung") else [args[1]]
