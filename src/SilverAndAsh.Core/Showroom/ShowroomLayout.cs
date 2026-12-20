@@ -179,7 +179,7 @@ public sealed partial class ShowroomLayout
         (typeof(WallPiece), static (_, place) => new ShowroomLabel(
             place.Piece.Label,
             new Vector3((place.X + (DoorFrameLook.CellsWide(((WallPiece)place.Piece).Kind) / 2f)) * Level.CellSize, 3.1f, ((place.Z + 1) * Level.CellSize) + 0.3f))),
-        Placer<ChestPiece>(static (draft, chest, place) => AddChest(draft.Chests, place.X, place.Z, place.Section, chest.Tier)),
+        Placer<ChestPiece>(static (draft, chest, place) => AddChest(draft.Chests, place.X, place.Z, place.Section, chest.IsLocked)),
         Placer<StairsPiece>(static (draft, _, place) => SetStairs(draft, draft.At(place))),
         Placer<EnemyPiece>(static (_, enemy, _) => EnemyKindOf(enemy.Enemy).LabelHeight),
         Placer<CrossbowSkeletonPiece>(static (draft, skeleton, place) =>
@@ -727,9 +727,9 @@ public sealed partial class ShowroomLayout
         return world;
     }
 
-    private static float AddChest(List<ChestPlan> chests, int x, int z, int section, ChestTier tier)
+    private static float AddChest(List<ChestPlan> chests, int x, int z, int section, bool locked)
     {
-        chests.Add(new ChestPlan(x, z, (section * 2) + 1, tier, false, false));
+        chests.Add(new ChestPlan(x, z, (section * 2) + 1, ItemTier.Common, locked, false));
         return Chest.Height + 0.5f;
     }
 

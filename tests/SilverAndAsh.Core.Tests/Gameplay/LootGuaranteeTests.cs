@@ -19,7 +19,7 @@ public class LootGuaranteeTests
 
     private static PlacedRoom Room(int index, RoomKind kind) => new(index, kind, "test", 0, 0, 1, 1, 0, [], [], []);
 
-    private static ChestPlan Chest(int room, ChestTier tier) => new(0, 0, room, tier, false, false);
+    private static ChestPlan Chest(int room, ItemTier tier) => new(0, 0, room, tier, false, false);
 
     // Rooms 0 .. 4: start, combat, treasure, secret, boss.
     private static readonly IReadOnlyList<PlacedRoom> Rooms =
@@ -40,8 +40,9 @@ public class LootGuaranteeTests
     }
 
     // Seeds whose level has no chest giving equipment outside the secret rooms (issue #1042). The seeds the reviews of
-    // PR #1136 named (209, 528, 529, 648) lost that shape when the chests lost their silver and vial rolls (#1304).
-    private static readonly int[] NamedSeeds = [240, 258, 295, 388];
+    // PR #1136 named (209, 528, 529, 648) lost that shape when the chests lost their silver and vial rolls (#1304), the
+    // next ones (240, 258, 295, 388) when the chests became one kind with chances by place and lock (#1306).
+    private static readonly int[] NamedSeeds = [184, 199, 328, 409];
 
     [Fact]
     public void Every_level_of_the_seeds_1_to_1000_and_the_named_ones_gives_a_weapon_and_an_item_without_a_secret_room()
@@ -77,7 +78,7 @@ public class LootGuaranteeTests
     [Fact]
     public void Without_a_chest_outside_secret_rooms_giving_equipment_Gorm_must_give_both_kinds_one_each()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Beggar), Chest(3, ChestTier.King)];
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ItemTier.Common), Chest(3, ItemTier.Epic)];
         var giving = new HashSet<int> { 1 };
 
         var sawWeaponFirst = false;
@@ -117,7 +118,7 @@ public class LootGuaranteeTests
     [Fact]
     public void The_plan_names_one_chest_for_a_weapon_and_one_for_an_item_outside_secret_rooms()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Beggar), Chest(2, ChestTier.King), Chest(3, ChestTier.Vampire), Chest(1, ChestTier.Guard)];
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ItemTier.Common), Chest(2, ItemTier.Epic), Chest(3, ItemTier.Vampiric), Chest(1, ItemTier.Rare)];
 
         for (var seed = 0; seed < 50; seed++)
         {
@@ -133,7 +134,7 @@ public class LootGuaranteeTests
     [Fact]
     public void The_plan_gives_each_kind_to_each_chest_now_and_then()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Guard), Chest(2, ChestTier.Guard)];
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ItemTier.Rare), Chest(2, ItemTier.Rare)];
 
         var firstIsWeapon = Enumerable.Range(0, 100)
             .Select(seed => LootPlan.Guarantee(seed, chests, Rooms, All(chests), Balance.Default).ChestKinds[0])
@@ -146,7 +147,7 @@ public class LootGuaranteeTests
     [Fact]
     public void One_chest_outside_secret_rooms_gives_one_kind_and_Gorm_the_other()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Guard), Chest(3, ChestTier.King)];
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ItemTier.Rare), Chest(3, ItemTier.Epic)];
 
         var sawWeaponChest = false;
         var sawItemChest = false;
@@ -167,7 +168,7 @@ public class LootGuaranteeTests
     [Fact]
     public void Without_chests_outside_secret_rooms_the_plan_names_none_and_leaves_both_kinds_to_Gorm_and_the_pool()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(3, ChestTier.King)];
+        IReadOnlyList<ChestPlan> chests = [Chest(3, ItemTier.Epic)];
 
         var guarantee = LootPlan.Guarantee(1, chests, Rooms, All(chests), Balance.Default);
 
@@ -179,7 +180,7 @@ public class LootGuaranteeTests
     [Fact]
     public void A_chest_that_gives_no_equipment_is_never_named()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Beggar), Chest(1, ChestTier.Guard)];
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ItemTier.Common), Chest(1, ItemTier.Rare)];
 
         var guarantee = LootPlan.Guarantee(1, chests, Rooms, new HashSet<int> { 1 }, Balance.Default);
 
@@ -189,7 +190,7 @@ public class LootGuaranteeTests
     [Fact]
     public void With_both_counts_at_0_there_is_no_guarantee()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Guard), Chest(2, ChestTier.King)];
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ItemTier.Rare), Chest(2, ItemTier.Epic)];
         var off = Balance.Default with { Loot = Loot with { GuaranteedWeapons = 0, GuaranteedItems = 0 } };
 
         var guarantee = LootPlan.Guarantee(1, chests, Rooms, All(chests), off);
@@ -201,7 +202,7 @@ public class LootGuaranteeTests
     [Fact]
     public void The_plan_is_the_same_for_the_same_seed()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Guard), Chest(2, ChestTier.King), Chest(1, ChestTier.Beggar)];
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ItemTier.Rare), Chest(2, ItemTier.Epic), Chest(1, ItemTier.Common)];
 
         var first = LootPlan.Guarantee(7, chests, Rooms, All(chests), Balance.Default);
         var second = LootPlan.Guarantee(7, chests, Rooms, All(chests), Balance.Default);

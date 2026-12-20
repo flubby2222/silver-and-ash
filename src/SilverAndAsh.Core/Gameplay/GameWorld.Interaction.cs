@@ -128,20 +128,21 @@ public sealed partial class GameWorld
     private void OpenChest(Chest chest, Player opener)
     {
         chest.Open();
-        _events.Add(new ChestOpened(chest.Id, opener.Id, chest.Tier) { Place = chest.Position });
+        _events.Add(new ChestOpened(chest.Id, opener.Id) { Place = chest.Position });
 
         var towards = FacingTowards(chest.Position, opener.Position);
         var lid = new Vector3(0f, Chest.Height, 0f);
         const float Out = 0.8f;
 
-        // Equipment from the loot pool (decision record 0008), at least of the chest's tier - if the loot plan of the
-        // run gave this chest some (issue #974). The draw comes from the pool's own generator, so keys, silver and
+        // Equipment from the loot pool (decision record 0008), at least of the tier planned for the chest and never above
+        // its highest (Vampiric only from a chest made locked, issue #1306) - if the loot plan of the run gave this chest
+        // some (issue #974). The draw comes from the pool's own generator, so keys, silver and
         // fights do not shift with it (chests roll no silver or vials any more, issue #1304).
         if (_chestsWithEquipment.Contains(chest.Id))
         {
             var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(-MathF.PI / 5f));
             var kind = _lootGuarantee.ChestKinds.TryGetValue(chest.Id, out var isItem) ? isItem : (bool?)null;
-            DropEquipment(LootPool.Draw(chest.Tier.LootTier(), item: kind, exact: kind is not null), 0, chest.Position + (side * Out) + lid);
+            DropEquipment(LootPool.Draw(chest.Plan.Tier, item: kind, exact: kind is not null, highestTier: chest.Plan.HighestTier), 0, chest.Position + (side * Out) + lid);
         }
     }
 }

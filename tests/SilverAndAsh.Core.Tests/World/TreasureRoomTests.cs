@@ -1,3 +1,4 @@
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.World;
@@ -171,46 +172,60 @@ public class TreasureRoomTests
     }
 
     [Fact]
-    public void Each_kind_of_treasure_room_uses_its_own_shares()
+    public void Each_treasure_chest_uses_the_shares_of_its_own_lock()
     {
-        // Ordinary treasure rooms: only King's; locked ones: only Vampire's.
+        // Issue #1306: the chest's own lock decides, not the door of its room. Unlocked chests: only Epic; locked ones:
+        // only Vampiric - in rooms behind a locked door and in ordinary ones alike.
         var standard = Standard;
-        static ChestTierBalance Shares(ChestTierBalance values, float ordinary, float locked) =>
-            values with { TreasureShare = ordinary, LockedTreasureShare = locked };
         var chests = standard with
         {
-            Beggar = Shares(standard.Beggar, 0f, 0f),
-            Guard = Shares(standard.Guard, 0f, 0f),
-            King = Shares(standard.King, 1f, 0f),
-            Vampire = Shares(standard.Vampire, 0f, 1f),
+            Treasure = standard.Treasure with
+            {
+                LockedChance = 0.5f,
+                Open = new ItemTierValues { Epic = 1f },
+                Locked = new ItemTierValues { Vampiric = 1f },
+            },
         };
 
+        var lockedChests = 0;
+        var unlockedChests = 0;
         Assert.All(ManyLevels.Value.Take(30), generated =>
         {
             var level = ChestPlacement.Place(generated with { Chests = null }, chests);
             Assert.All(Treasures(level), room => Assert.All(
                 level.Chests!.Where(chest => chest.Room == room.Index),
-                chest => Assert.Equal(IsLocked(level, room) ? ChestTier.Vampire : ChestTier.King, chest.Tier)));
+                chest =>
+                {
+                    Assert.Equal(chest.IsLocked ? ItemTier.Vampiric : ItemTier.Epic, chest.Tier);
+                    _ = chest.IsLocked ? lockedChests++ : unlockedChests++;
+                }));
         });
+        Assert.True(lockedChests > 0 && unlockedChests > 0, "Only one kind of lock - the test would prove little.");
     }
 
     [Fact]
-    public void Chests_behind_the_lock_are_better_by_standard()
+    public void Locked_treasure_chests_are_better_by_standard()
     {
-        // Ordinary: King's or Vampire's in 25 % (#975: was 35); locked: in 55 %.
-        var ordinary = new List<ChestPlan>();
+        // Issue #1306: Epic or above in about 17 % of the unlocked treasure chests, 68 % of the locked ones (Standard,
+        // each from balance.json); the tolerance is that of before.
+        var unlocked = new List<ChestPlan>();
         var locked = new List<ChestPlan>();
         foreach (var level in ManyLevels.Value)
         {
             foreach (var room in Treasures(level))
             {
-                (IsLocked(level, room) ? locked : ordinary).AddRange(level.Chests!.Where(chest => chest.Room == room.Index));
+                foreach (var chest in level.Chests!.Where(chest => chest.Room == room.Index))
+                {
+                    (chest.IsLocked ? locked : unlocked).Add(chest);
+                }
             }
         }
 
-        static float HighShare(List<ChestPlan> chests) => chests.Count(chest => chest.Tier >= ChestTier.King) / (float)chests.Count;
-        Assert.InRange(HighShare(ordinary), 0.15f, 0.35f);
-        Assert.InRange(HighShare(locked), 0.45f, 0.65f);
+        static float HighShare(List<ChestPlan> chests) => chests.Count(chest => chest.Tier >= ItemTier.Epic) / (float)chests.Count;
+        static float Expected(ItemTierValues shares) => shares.Epic + shares.Legendary + shares.Vampiric;
+        var treasure = Standard.Treasure;
+        Assert.InRange(HighShare(unlocked), Expected(treasure.Open) - 0.1f, Expected(treasure.Open) + 0.1f);
+        Assert.InRange(HighShare(locked), Expected(treasure.Locked) - 0.1f, Expected(treasure.Locked) + 0.1f);
     }
 
     [Fact]

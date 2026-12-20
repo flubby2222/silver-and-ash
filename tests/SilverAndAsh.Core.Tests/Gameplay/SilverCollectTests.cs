@@ -141,7 +141,7 @@ public class SilverCollectTests
     public void A_chest_opened_in_a_cleared_room_drops_no_silver_at_all()
     {
         var noEnemySilver = TwoSilverPerGhoul with { Silver = TwoSilverPerGhoul.Silver with { GhoulChance = 0f } };
-        var world = World(OneGhoul, noEnemySilver, new ChestPlan(2, 3, 1, ChestTier.Guard, false, false));
+        var world = World(OneGhoul, noEnemySilver, new ChestPlan(2, 3, 1, ItemTier.Rare, false, false));
         Enter(world);
         Kill(world.Ghouls[0]);
         Run(world, PlayerInput.None, 1);
@@ -162,7 +162,7 @@ public class SilverCollectTests
     {
         // The chest stands in the middle of the combat room (cell 2,3); nothing else drops silver.
         var noEnemySilver = TwoSilverPerGhoul with { Silver = TwoSilverPerGhoul.Silver with { GhoulChance = 0f } };
-        var world = World(OneGhoul, noEnemySilver, new ChestPlan(2, 3, 1, ChestTier.Guard, false, false));
+        var world = World(OneGhoul, noEnemySilver, new ChestPlan(2, 3, 1, ItemTier.Rare, false, false));
         Enter(world);
         Kill(world.Ghouls[0]);
         Run(world, PlayerInput.None, 1);

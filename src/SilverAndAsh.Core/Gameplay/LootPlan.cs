@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// The loot rules of a level that hold for the whole run, not for one chest (issue #974, decided by the human on
 /// 2026-12-09): planned once when the world is made, so a run can neither miss them nor go over them.
 /// <list type="bullet">
-/// <item>Which chests hold equipment. Every chest still rolls the chance of its tier, then the number is pushed into
+/// <item>Which chests hold equipment. Every chest still rolls the chance of the tier of its contents, then the number is pushed into
 /// the corridor <see cref="LootBalance.PiecesPerLevelMin"/> .. <see cref="LootBalance.PiecesPerLevelMax"/> - Gorm's
 /// piece counts in it.</item>
 /// <item>Which cleared combat rooms leave a key for sure: as many as there are locks in the treasure rooms (their
@@ -19,7 +19,7 @@ public static class LootPlan
 {
     /// <summary>
     /// The chests (by their number in <paramref name="chests"/>) that hold equipment. Every chest rolls the equipment
-    /// chance of its tier; then, with <paramref name="withBoss"/> one piece less on each side (Gorm always leaves one):
+    /// chance of the tier of its contents (<see cref="ChestsBalance.EquipmentChance"/>); then, with <paramref name="withBoss"/> one piece less on each side (Gorm always leaves one):
     /// above the most, the chests of the lowest tiers are left out first; below the fewest, chests outside secret
     /// rooms are filled first, the highest tiers first. Within a tier the order is chance, too.
     /// </summary>
@@ -31,7 +31,7 @@ public static class LootPlan
         ArgumentNullException.ThrowIfNull(balance);
 
         var random = SeedStreams.Start(SeedStream.ChestEquipment, seed);
-        var rolled = chests.Select(chest => random.NextDouble() < balance.Chests.Of(chest.Tier).EquipmentChance).ToList();
+        var rolled = chests.Select(chest => random.NextDouble() < balance.Chests.EquipmentChance.Of(chest.Tier)).ToList();
         var order = chests.Select(_ => random.NextDouble()).ToList();
 
         var fromBoss = withBoss ? 1 : 0;
@@ -58,22 +58,22 @@ public static class LootPlan
     }
 
     /// <summary>
-    /// Issue #975: every chest but a Beggar's Chest holds equipment, as far as the loot pool reaches (an empty pool gives
-    /// nothing, see <c>GameWorld.DropEquipment</c>; silver and vials come from the dead since issue #1304). The Beggar's Chests keep what <see cref="ChestsWithEquipment"/>
-    /// planned for them, but the corridor stays the master: they are left out, the last chest first, as far as the chests
-    /// above the Beggar's would push the level over the most pieces. The placement of the chests
+    /// Issue #975: every chest whose contents lie above Common holds equipment, as far as the loot pool reaches (an empty
+    /// pool gives nothing, see <c>GameWorld.DropEquipment</c>; silver and vials come from the dead since issue #1304). The
+    /// Common chests keep what <see cref="ChestsWithEquipment"/> planned for them, but the corridor stays the master: they
+    /// are left out, the last chest first, as far as the chests above Common would push the level over the most pieces. The placement of the chests
     /// (<see cref="ChestsBalance.GoodChestsMax"/>) makes sure those alone never do. Rolls nothing of its own.
     /// </summary>
     public static IReadOnlySet<int> ChestsGivingEquipment(
         int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, bool withBoss, Balance balance)
     {
         var planned = ChestsWithEquipment(seed, chests, rooms, withBoss, balance);
-        var good = Enumerable.Range(0, chests.Count).Where(index => chests[index].Tier != ChestTier.Beggar).ToHashSet();
+        var good = Enumerable.Range(0, chests.Count).Where(index => chests[index].Tier != ItemTier.Common).ToHashSet();
         var most = Math.Max(0, balance.Loot.PiecesPerLevelMax - (withBoss ? 1 : 0));
 
-        var beggars = planned.Where(index => !good.Contains(index)).Order().ToList();
+        var common = planned.Where(index => !good.Contains(index)).Order().ToList();
         var room = Math.Max(0, most - good.Count);
-        good.UnionWith(beggars.Take(room));
+        good.UnionWith(common.Take(room));
         return good;
     }
 

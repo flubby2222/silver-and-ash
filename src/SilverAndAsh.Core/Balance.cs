@@ -703,7 +703,12 @@ public sealed record LootBalance
     public int GuaranteedItems { get; init; } = 1;
 }
 
-/// <summary>Chests (decision record 0006). Each tier has its own values - see <see cref="ChestTierBalance"/>.</summary>
+/// <summary>
+/// Chests (decision record 0006, issue #1306): there is one kind of chest, and every chest looks the same whatever is
+/// inside. Where it stands decides the chances for the tier of its contents - a combat room gives little, a treasure room
+/// more, a secret room the most (<see cref="ChestPlaceBalance"/>) - and a locked chest has far better ones. Vampiric
+/// comes only from a locked chest (<see cref="World.ChestPlan.HighestTier"/>).
+/// </summary>
 public sealed record ChestsBalance
 {
     /// <summary>Chance that a combat room gets a chest (on one of its chest places): 0 = never, 1 = always.</summary>
@@ -716,81 +721,100 @@ public sealed record ChestsBalance
     public int TreasureChestsMax { get; init; } = 1;
 
     /// <summary>
-    /// Most chests above the Beggar's in a level (issue #975). Each of them holds a piece of equipment, so this keeps the
-    /// level inside <see cref="LootBalance.PiecesPerLevelMax"/> (one less with Gorm in it): the surplus chests of the lowest
-    /// tiers become Beggar's Chests when the chests are placed. Provisional.
+    /// Most chests above Common in a level (issue #975). Each of them holds a piece of equipment, so this keeps the level
+    /// inside <see cref="LootBalance.PiecesPerLevelMax"/> (one less with Gorm in it): the surplus chests of the lowest
+    /// tiers hold Common when the chests are placed. Provisional.
     /// </summary>
     public int GoodChestsMax { get; init; } = 3;
 
-    /// <summary>Beggar's Chest (wood).</summary>
-    public ChestTierBalance Beggar { get; init; } = new()
+    /// <summary>The chest of a combat room: the weakest chances.</summary>
+    public ChestPlaceBalance Combat { get; init; } = new()
     {
-        CombatShareNear = 0.8f, CombatShareFar = 0.65f, TreasureShare = 0.4f, LockedTreasureShare = 0.15f, SecretShare = 0f,
-        LockedChance = 0.1f, EquipmentChance = 0.3f,
+        LockedChance = 0.18f,
+        Open = new() { Common = 0.8f, Rare = 0.18f, Epic = 0.02f },
+        Locked = new() { Common = 0.39f, Rare = 0.44f, Epic = 0.17f },
     };
 
-    /// <summary>Guard's Chest (metal).</summary>
-    public ChestTierBalance Guard { get; init; } = new()
+    /// <summary>The chest of a treasure room: better chances.</summary>
+    public ChestPlaceBalance Treasure { get; init; } = new()
     {
-        CombatShareNear = 0.18f, CombatShareFar = 0.28f, TreasureShare = 0.35f, LockedTreasureShare = 0.3f, SecretShare = 0.35f,
-        LockedChance = 0.35f, EquipmentChance = 0.5f,
+        LockedChance = 0.44f,
+        Open = new() { Common = 0.45f, Rare = 0.38f, Epic = 0.17f },
+        Locked = new() { Common = 0.06f, Rare = 0.26f, Epic = 0.51f, Vampiric = 0.17f },
     };
 
-    /// <summary>King's Chest (gold).</summary>
-    public ChestTierBalance King { get; init; } = new()
+    /// <summary>The chest of a secret room: the best chances.</summary>
+    public ChestPlaceBalance Secret { get; init; } = new()
     {
-        CombatShareNear = 0.02f, CombatShareFar = 0.07f, TreasureShare = 0.2f, LockedTreasureShare = 0.45f, SecretShare = 0.5f,
-        LockedChance = 0.7f, EquipmentChance = 0.8f,
+        LockedChance = 0.62f,
+        Open = new() { Rare = 0.6f, Epic = 0.4f },
+        Locked = new() { Rare = 0.2f, Epic = 0.56f, Vampiric = 0.24f },
     };
 
-    /// <summary>Vampire's Chest (red).</summary>
-    public ChestTierBalance Vampire { get; init; } = new()
-    {
-        CombatShareNear = 0f, CombatShareFar = 0f, TreasureShare = 0.05f, LockedTreasureShare = 0.1f, SecretShare = 0.15f,
-        LockedChance = 1f, EquipmentChance = 1f,
-    };
+    /// <summary>
+    /// Chance that a chest whose contents are of a tier holds a piece of equipment at all (decision record 0008): 0 = never,
+    /// 1 = always. Only Common may stay empty - every chest above holds one (issue #975, <see cref="Gameplay.LootPlan"/>).
+    /// </summary>
+    public ItemTierValues EquipmentChance { get; init; } = new() { Common = 0.3f, Rare = 0.5f, Epic = 0.8f, Legendary = 1f, Vampiric = 1f };
 
-    /// <summary>The values of <paramref name="tier"/>.</summary>
-    public ChestTierBalance Of(World.ChestTier tier) => tier switch
+    /// <summary>The values of a chest in a room of <paramref name="kind"/>: combat, treasure or secret room.</summary>
+    public ChestPlaceBalance Of(World.RoomKind kind) => kind switch
     {
-        World.ChestTier.Beggar => Beggar,
-        World.ChestTier.Guard => Guard,
-        World.ChestTier.King => King,
-        World.ChestTier.Vampire => Vampire,
-        _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "Unknown chest tier."),
+        World.RoomKind.Combat => Combat,
+        World.RoomKind.Treasure => Treasure,
+        World.RoomKind.Secret => Secret,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only combat, treasure and secret rooms hold chests."),
     };
 }
 
 /// <summary>
-/// The values of one chest tier. Combat shares: how likely a combat room's chest is of this tier, "near" in the combat
-/// room nearest to the start and "far" in the farthest, rising evenly in between. The shares of all tiers need not add
-/// up to 1 - each counts in proportion to the others. The same holds for the shares in treasure rooms.
+/// The chests of one kind of room (issue #1306): how often one is locked, and the shares of the tiers of its contents -
+/// for an unlocked and for a locked chest. The shares need not add up to 1 - each counts in proportion to the others; a
+/// tier above <see cref="World.ChestPlan.HighestTier"/> never counts (an unlocked chest never holds Vampiric).
 /// </summary>
-public sealed record ChestTierBalance
+public sealed record ChestPlaceBalance
 {
-    /// <summary>Share of this tier among the chests of the combat room nearest to the start.</summary>
-    public float CombatShareNear { get; init; }
-
-    /// <summary>Share of this tier among the chests of the farthest combat room.</summary>
-    public float CombatShareFar { get; init; }
-
-    /// <summary>Share of this tier among the chests of a treasure room with an ordinary door.</summary>
-    public float TreasureShare { get; init; }
-
-    /// <summary>Share of this tier among the chests of a treasure room behind a locked door.</summary>
-    public float LockedTreasureShare { get; init; }
-
-    /// <summary>Share of this tier for the chest of a secret room.</summary>
-    public float SecretShare { get; init; }
-
-    /// <summary>Chance that a chest of this tier is locked: 0 = never, 1 = always.</summary>
+    /// <summary>Chance that a chest here is locked: 0 = never, 1 = always.</summary>
     public float LockedChance { get; init; }
 
-    /// <summary>
-    /// Chance that a piece of equipment lies inside too (decision record 0008), drawn from the loot pool at least of the
-    /// chest's tier: 0 = never, 1 = always. Rolled with the loot pool's own generator when the chest is opened.
-    /// </summary>
-    public float EquipmentChance { get; init; }
+    /// <summary>Shares of the tiers of the contents of an unlocked chest here. Vampiric must stay 0.</summary>
+    public ItemTierValues Open { get; init; } = new();
+
+    /// <summary>Shares of the tiers of the contents of a locked chest here - far better ones.</summary>
+    public ItemTierValues Locked { get; init; } = new();
+
+    /// <summary>The shares for a chest that is <paramref name="locked"/> or not.</summary>
+    public ItemTierValues Shares(bool locked) => locked ? Locked : Open;
+}
+
+/// <summary>One value for each of the five item tiers (issue #1306), 0 if not given.</summary>
+public sealed record ItemTierValues
+{
+    /// <summary>The value for Common.</summary>
+    public float Common { get; init; }
+
+    /// <summary>The value for Rare.</summary>
+    public float Rare { get; init; }
+
+    /// <summary>The value for Epic.</summary>
+    public float Epic { get; init; }
+
+    /// <summary>The value for Legendary (no piece of the game has it yet, issue #1305).</summary>
+    public float Legendary { get; init; }
+
+    /// <summary>The value for Vampiric.</summary>
+    public float Vampiric { get; init; }
+
+    /// <summary>The value for <paramref name="tier"/>.</summary>
+    public float Of(Gameplay.ItemTier tier) => tier switch
+    {
+        Gameplay.ItemTier.Common => Common,
+        Gameplay.ItemTier.Rare => Rare,
+        Gameplay.ItemTier.Epic => Epic,
+        Gameplay.ItemTier.Legendary => Legendary,
+        Gameplay.ItemTier.Vampiric => Vampiric,
+        _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "Unknown item tier."),
+    };
 }
 
 /// <summary>Balancing values of consecrated ammunition.</summary>

@@ -29,7 +29,7 @@ Zum **Ausprobieren** die Kopie neben dem Spiel ändern. Ein Wert, der **bleiben*
   "drops":  { "ghoulChance": 0.3, "batChance": 0.15, "consecratedAmmoShare": 0.3 },   // 0 = nie, 1 = immer
   "silver": { "ghoulChance": 0.5, "batChance": 0.5, "ghoulMin": 1, "ghoulMax": 3, "batMin": 1, "batMax": 3, "flySpeed": 12, "collectDelay": 0.5 },   // Chance und Silber pro Kill; Flug zum Spieler im geräumten Raum (#1041)
   "keys":   { "roomChance": 0.05, "enemyChance": 0, "cryptWardenChance": 0.6 },         // Schlüssel pro geräumtem Raum / Kill / Gruftwächter (Elite-Ghul: variants.ghoul.keyChance)
-  "chests": { "combatRoomChance": 0.25, "beggar": { ... }, "guard": { ... }, "king": { ... }, "vampire": { ... } },   // Kisten je Stufe, mit Ausrüstungs-Chance (equipmentChance); kein Silber, keine Fläschchen (#1304)
+  "chests": { "combatRoomChance": 0.15, "combat": { ... }, "treasure": { ... }, "secret": { ... }, "equipmentChance": { ... } },   // eine Kistenart: Stufe des Inhalts nach Ort und Schloss (#1306); kein Silber, keine Fläschchen (#1304)
   "loot": { "higherTierChance": 0.1, "itemShare": 0.7 },   // Beute-Topf: Chance auf eine Stufe höher, Anteil Gegenstand statt Waffe
   "doors":  { "normalOpenTime": 0.9, "lockedOpenTime": 1.3, "bossOpenTime": 2.2 },  // Sekunden, bis eine Tür ganz aufgeschwungen ist
   "bloodVial": { "heal": 50 },
@@ -121,6 +121,38 @@ Vor jedem Release gibt es eine Balancing-Runde (Regel in `CLAUDE.md`):
 Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreiben keine Zeile in `runs.log`. Ältere Vorschau-Läufe lassen sich dort nicht sicher erkennen, weil eine Zeile weder Raum noch Startart nennt; einen Hinweis gibt höchstens die Raumzahl (`rooms 0/0`, `0/1` oder `1/1` statt der Kampfräume einer ganzen Ebene 0, wie sie aber auch ein Lauf mit `--level` zeigt).
 
 Ergebnis hier eintragen, neueste Runde oben.
+
+### Zwischenschritt – 20.12.2026 (#1306, eine Kistenart: Inhalt nach Ort und Schloss, vorläufig)
+
+**Anlass:** Entscheidung des Menschen in der Fragerunde #1268: Jede Kiste sieht gleich aus, egal was drin ist; die vier Arten (Beggar, Guard, King, Vampire, `ChestTier`) entfallen. Der Ort bestimmt die Chancen auf die Stufe des Inhalts (Kampfraum schwach, Schatzraum besser, Geheimraum am besten), eine verschlossene Kiste hat deutlich bessere Chancen, und Vampiric gibt es nur aus verschlossenen Kisten. Der Korridor `loot.piecesPerLevel` (2 bis 4) bleibt.
+
+**Wie gebaut:** Beim Platzieren würfelt eine Kiste zuerst ihr Schloss (`chests.<ort>.lockedChance`), dann die Stufe ihres Inhalts aus den Anteilen ihres Orts und Schlosses (`chests.<ort>.open` oder `.locked`, je Stufe `common` bis `vampiric`; [ChestPlacement.cs](../src/SilverAndAsh.Core/World/ChestPlacement.cs)). Die höchste Stufe einer unverschlossenen Kiste ist Legendary (`ChestPlan.HighestTier`): Beim Platzieren zählt ihr Vampiric-Anteil nicht, und beim Öffnen steigt die Ziehung nie über diese Grenze (`LootPool.Draw(..., highestTier:)`); ist im Topf nur noch Vampiric, bleibt eine unverschlossene Kiste leer. `balance.json` lässt für `chests.*.open.vampiric` nur 0 zu. Die Chance auf ein Ausrüstungsstück hängt weiter an der Stufe des Inhalts (`chests.equipmentChance`, nur für Common wirksam, siehe #975). `goodChestsMax` wandelt überzählige Kisten weiter zu Common um und behält ihr Schloss.
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `chests.beggar`, `.guard`, `.king`, `.vampire` (Anteile je Raumart, `lockedChance`, `equipmentChance`) | je Art | entfallen | eine Kistenart; eine Datei mit den alten Abschnitten meldet „Unknown name“ |
+| `chests.combat` | – | Schloss 0,18; offen 0,8 / 0,18 / 0,02 (Common / Rare / Epic); verschlossen 0,39 / 0,44 / 0,17 | schwächste Chancen |
+| `chests.treasure` | – | Schloss 0,44; offen 0,45 / 0,38 / 0,17; verschlossen 0,06 / 0,26 / 0,51 / Vampiric 0,17 | besser |
+| `chests.secret` | – | Schloss 0,62; offen Rare 0,6 / Epic 0,4; verschlossen 0,2 / 0,56 / Vampiric 0,24 | am besten, nie Common |
+| `chests.equipmentChance` | je Art 0,3 / 0,5 / 0,8 / 1 | je Stufe 0,3 / 0,5 / 0,8 / 1 / 1 | gleiche Werte, jetzt nach Stufe des Inhalts |
+
+Die Anteile sind so gewählt, dass die Mischung je Ort etwa der alten aus den vier Arten entspricht (Kisten je Stufe je Lauf vorher → nachher: Common 2,26 → 2,30, Rare 1,15 → 1,16, Epic 1,22 → 1,19, Vampiric 0,32 → 0,29). Legendary hat Anteil 0, solange die Stufe leer ist.
+
+**Loot-Report, Seeds 1..1000** (`dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..1000`):
+
+| Kennzahl | vorher | nachher |
+|---|---|---|
+| Stücke je Lauf | 3 × 132, 4 × 868 | 3 × 156, 4 × 844 |
+| Waffen / Gegenstände je Lauf (Mittel) | 1,39 / 2,48 | 1,40 / 2,45 |
+| Kisten je Lauf | 3 / 5 / 9 (Min / Median / Max) | gleich |
+| verschlossene Kisten je Lauf | – | 0 bis 5, Mittel 1,83 |
+| Vampiric aus unverschlossenen Kisten | – | 0 |
+| Vampiric aus verschlossenen Kisten (Kampf / Schatz / Geheim) | – | 6 / 182 / 183 |
+| Läufe mit weniger Schlüsseln als Schlössern im Schatzraum | 0 | 0 |
+
+Stufen der gefundenen Stücke, verschlossen gegen unverschlossen: Kampfraum offen 91 / 192 / 49 / 0 (Common / Rare / Epic / Vampiric), verschlossen 6 / 112 / 57 / 6; Schatzraum offen 74 / 296 / 213 / 0, verschlossen 7 / 147 / 401 / 182; Geheimraum offen 0 / 215 / 173 / 0, verschlossen 0 / 99 / 330 / 183; Gorm 0 / 0 / 801 / 210.
+
+**Was wegfällt:** Die Abstufung im Kampfraum nach Nähe zum Bossraum (`combatShareNear`/`combatShareFar` der Arten) und der Unterschied zwischen Schatzräumen hinter verschlossener und offener Tür (`treasureShare`/`lockedTreasureShare`). Beides entscheidet jetzt das Schloss der Kiste selbst. Eine unverschlossene Kiste mit Epic-Inhalt kann nicht mehr eine Stufe höher steigen (Legendary ist leer, Vampiric ihr verwehrt).
 
 ### Zwischenschritt – 20.12.2026 (#1304, Beute von Gegnern statt aus Kisten, vorläufig)
 

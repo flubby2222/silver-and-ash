@@ -33,7 +33,7 @@ public class BalanceReportTests
             level.Chests!.Count(chest => chest.IsLocked) + level.Doors.Count(door => door.Kind == DoorKind.Locked),
             Value(figures, BalanceReport.Keys, "Locks"));
         Assert.Equal(
-            Enum.GetValues<ChestTier>().Sum(tier => Value(figures, BalanceReport.Chests, tier.ChestName())),
+            Enum.GetValues<ItemTier>().Sum(tier => Value(figures, BalanceReport.Chests, $"{tier} contents")),
             Value(figures, BalanceReport.Chests, "Chests"));
     }
 
