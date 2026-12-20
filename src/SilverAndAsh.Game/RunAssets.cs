@@ -107,6 +107,9 @@ internal sealed class RunAssets : IDisposable
             // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
             var weaponModels = Own(WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
             Loot = Own(LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
+            // Blood vial, cartridges, key and silver as models (issue #1323); a piece without its file keeps its boxes.
+            Pickups = Own(PickupModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
             session.NewWeaponView = () => new WeaponView(session.Player.Id, weaponModels, levelShader);
             session.WeaponView = session.NewWeaponView();
             session.HideMeleeWeapons = weaponModels.HideMeleeWeapons;
@@ -159,6 +162,8 @@ internal sealed class RunAssets : IDisposable
     public ShockwaveView Shockwave { get; }
 
     public LootModels Loot { get; }
+
+    public PickupModels Pickups { get; }
 
     /// <summary>Closes everything in the reverse order of loading, as the <c>using</c> declarations did before.</summary>
     public void Dispose()

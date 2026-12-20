@@ -35,6 +35,8 @@ public class PhotoSceneTests
     [InlineData("menu-quit", PhotoMenu.Quit)]
     [InlineData("menu-travel", PhotoMenu.Travel)]
     [InlineData("menu-travel-sealed", PhotoMenu.Travel)]
+    [InlineData("menu-levelup", PhotoMenu.LevelUp)]
+    [InlineData("menu-levelup-late", PhotoMenu.LevelUp)]
     public void The_menu_scenes_show_their_menu(string name, PhotoMenu menu)
     {
         Assert.Equal(menu, Built(name).Menu);
@@ -110,7 +112,7 @@ public class PhotoSceneTests
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
             "equipment-rifle", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-taken-epic", "equipment-taken-vampiric",
-            "menu-title", "menu-pause", "menu-settings", "menu-quit",
+            "menu-title", "menu-pause", "menu-settings", "menu-quit", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
             "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup",
