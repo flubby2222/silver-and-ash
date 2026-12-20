@@ -1,0 +1,9 @@
+PRUEFUNG stufe 1: 0 Ticks mit Befund von 211; Deckel hinten max y=0.783 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.029 m über Rand; Blitz-Gegenstand tiefster Punkt 1.039 m über Boden der Kiste (Rand 0.43)
+PRUEFUNG stufe 2: 0 Ticks mit Befund von 265; Deckel hinten max y=0.783 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.031 m über Rand; Blitz-Gegenstand tiefster Punkt 1.003 m über Boden der Kiste (Rand 0.43)
+PRUEFUNG stufe 3: 0 Ticks mit Befund von 319; Deckel hinten max y=0.783 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.033 m über Rand; Blitz-Gegenstand tiefster Punkt 0.982 m über Boden der Kiste (Rand 0.43)
+PRUEFUNG stufe 4: 0 Ticks mit Befund von 373; Deckel hinten max y=0.783 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.035 m über Rand; Blitz-Gegenstand tiefster Punkt 0.983 m über Boden der Kiste (Rand 0.43)
+PRUEFUNG stufe 5: 0 Ticks mit Befund von 427; Deckel hinten max y=0.784 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.038 m über Rand; Blitz-Gegenstand tiefster Punkt 0.982 m über Boden der Kiste (Rand 0.43)
+--- Stufe 5, neuer Fund (schwarz) ---
+PRUEFUNG stufe 5: 0 Ticks mit Befund von 487; Deckel hinten max y=0.784 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.038 m über Rand; Blitz-Gegenstand tiefster Punkt 0.982 m über Boden der Kiste (Rand 0.43)
+--- Stufe 5, Deckel 96 Grad ---
+PRUEFUNG stufe 5: 0 Ticks mit Befund von 427; Deckel hinten max y=0.676 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.038 m über Rand; Blitz-Gegenstand tiefster Punkt 0.982 m über Boden der Kiste (Rand 0.43)
