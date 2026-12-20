@@ -194,7 +194,7 @@ def rahmenfeld(U, V_, innen, rahmen, kreuz):
 
 
 def atlas_malen(name):
-    if name in R4:
+    if name in R4 or name in R5:
         return atlas_r4(name)
     """Atlas 128 x 128 (Zeile 0 unten) als RGB, jede Farbe aus der Rampe (Stein/Werkstein der Hauptpalette)."""
     holz = name in ("a1", "a2", "h1", "h2")
@@ -487,6 +487,8 @@ def place(objs, x=0.0, z=0.0, yaw=0.0, lid_open=0.0):
 # Teile (glb-Knoten): base (Fuss, Boden, vier Waende, Baender, Ecken, Nieten), lid (Deckel, Drehpunkt hinten), lock (Schlossplatte/-kasten,
 # haengt an base), glow (Leuchtflaeche am Boden innen, eigenes Material "kiste_glow", haengt an base).
 R4 = {"h2f": "futter", "h2r": "holz", "h2i": "inhalt"}
+R5 = {"h2f5": "futter", "h2r5": "holz", "h2i5": "inhalt"}     # Runde 5: Deckel innen hohl und ganz belegt
+ALLE = {**R4, **R5}
 WAND_T = 0.05        # Wandstaerke
 RECTS_4 = {
     "wall": (0, 64, 64, 128), "lid": (64, 64, 128, 128),
@@ -524,16 +526,37 @@ def inhalt_boden(U, V_):
     return v
 
 
-def maler_r4(innen):
-    """H2-Atlas der Runde 4: Aussenseite wie H2 (Runde 3), dazu Innenflaechen je Fassung und die Leuchtflaeche."""
+def maler_r4(innen, r5=False):
+    """H2-Atlas der Runde 4 (r5=True: Runde 5, Deckel-Innenseite repariert): Aussenseite wie H2 (Runde 3), dazu Innenflaechen je Fassung und die Leuchtflaeche."""
     m = maler_holz(*HELL["h2"], hell=True)
     if innen == "holz":
         m["inwall"] = lambda U, V_: schatten(bretter(U, V_, 3, 1.7, 41, rand=0.8), U, V_, unten=0.9, oben=0, seite=0.4)
         m["infloor"] = lambda U, V_: schatten(bretter(U, V_, 3, 1.5, 42, rand=0.8), U, V_, unten=0.0, oben=0, seite=0.5)
         m["inlid"] = lambda U, V_: schatten(bretter(U, V_, 3, 1.9, 43, rand=0.8), U, V_, unten=0.0, oben=0, seite=0.5)
+        if r5:      # Runde 5: Bretter wie aussen (laufen entlang x, 5 Reihen), dazu die Nagelenden der Baender (2 x 2 Texel)
+            def holz_deckel(U, V_):
+                v = schatten(bretter(U, V_, 5, 3.2, 43, rand=0.8), U, V_, unten=0.0, oben=0, seite=0.5)
+                h, w = U.shape
+                for u in NAGEL_U:
+                    for vv in NAGEL_V:
+                        x, y = int(round(u * w)) - 1, int(round(vv * h)) - 1
+                        v[y:y + 2, x:x + 2] = IO + 3.0
+                        v[y + 1, x] = IO + 8.0
+                return v
+            m["inlid"] = holz_deckel
     else:
         m["inwall"] = lambda U, V_: schatten(gewebe(U, V_, 0.3, 1.0) + fleck(U, V_, 44, 0.4), U, V_, unten=0.9, oben=0, seite=0.3)
-        m["inlid"] = lambda U, V_: schatten(steppung(gewebe(U, V_, 0.5, 1.0), U, V_, 0.9), U, V_, unten=0.0, oben=0, seite=0.3)
+        if r5:      # Runde 5: Futter schlicht wie im Korpus (kein Rautenmuster), Holzrand in den Randzonen von v
+            def futter_mulde(U, V_):
+                rand = (V_ < 0.25) | (V_ >= 0.75)
+                vl = np.clip(np.where(V_ < 0.25, V_ / 0.25, (V_ - 0.75) / 0.25), 0, 0.999)
+                holz = schatten(bretter(U, vl, 1, 3.3, 46, rand=0.8), U, vl, unten=0.0, oben=0, seite=0.4)
+                tuch = schatten(gewebe(U, V_, 0.3, 1.0) + fleck(U, V_, 44, 0.15), U, V_, unten=0.0, oben=0, seite=0.3)
+                tuch = tuch - 1.0 * ((V_ >= 0.25) & (V_ < 0.31)) - 1.0 * ((V_ >= 0.69) & (V_ < 0.75))     # Verdeckung am Rand
+                return np.where(rand, holz, tuch)
+            m["inlid"] = futter_mulde
+        else:
+            m["inlid"] = lambda U, V_: schatten(steppung(gewebe(U, V_, 0.5, 1.0), U, V_, 0.9), U, V_, unten=0.0, oben=0, seite=0.3)
         m["infloor"] = (lambda U, V_: schatten(gewebe(U, V_, 0.2, 1.0) + fleck(U, V_, 45, 0.4), U, V_, unten=0.0, oben=0, seite=0.3)) \
             if innen == "futter" else inhalt_boden
     m["glow"] = lambda U, V_: np.full(U.shape, LICHT + 3.0)
@@ -541,7 +564,7 @@ def maler_r4(innen):
 
 
 def atlas_r4(name):
-    ph = maler_r4(R4[name])
+    ph = maler_r4(ALLE[name], name in R5)
     stufen = np.zeros((TEX, TEX))
     for rn, (x0, y0, x1, y1) in RECTS_4.items():
         pw, phh = x1 - x0, y1 - y0
@@ -551,7 +574,136 @@ def atlas_r4(name):
     return RAMPT[idx]
 
 
-def build_r4(zustand, name="h2f", glow=True):
+def _fl(part, pts, rect, lo, hi, want, uv=None):
+    """Eine Flaeche aus Spiel-Punkten (x, y, z) anlegen. Normale zeigt nach want (Vektor). UV planar entlang der Hauptachse der
+    Normale, normiert auf lo..hi (wie Part.convex), oder uv = Liste (u, v) je Punkt in 0..1 innerhalb des Rechtecks."""
+    pts = [V(*p) for p in pts]
+    n = sum((pts[i].cross(pts[(i + 1) % len(pts)]) for i in range(len(pts))), V(0, 0, 0))
+    if n.dot(V(*want)) < 0:
+        pts.reverse()
+        n = -n
+        if uv:
+            uv = list(reversed(uv))
+    n = n.normalized()
+    u0, v0, u1, v1 = part.rects[rect]
+    ax = max(range(3), key=lambda i: abs(n[i]))
+    ua, va = {0: (2, 1), 1: (0, 2), 2: (0, 1)}[ax]
+    verts = [part.bm.verts.new(G(p - part.pivot)) for p in pts]
+    if uv is None:
+        lo, hi = V(*lo), V(*hi)
+        uv = [((p[ua] - lo[ua]) / max(hi[ua] - lo[ua], 1e-4), (p[va] - lo[va]) / max(hi[va] - lo[va], 1e-4)) for p in pts]
+    part._face(verts, [(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b) for a, b in uv])
+
+
+def _schnitt(l1, l2):
+    """Schnittpunkt zweier Geraden (Punkt, Richtung) in der (z, y)-Ebene."""
+    (p, a), (q, b) = l1, l2
+    det = a[0] * b[1] - a[1] * b[0]
+    s = ((q[0] - p[0]) * b[1] - (q[1] - p[1]) * b[0]) / det
+    return (p[0] + s * a[0], p[1] + s * a[1])
+
+
+RAND = 0.045      # Holzrand rund um die Deckelmulde (Runde 5)
+NAGEL_V = (0.06, 0.38, 0.62, 0.95)    # Nagelenden der Baender auf der Holzfassung, Lage entlang der Bogenlaenge
+NAGEL_U = (0.5 - 0.3 / 0.84, 0.5 + 0.3 / 0.84)
+
+
+def deckel_r5(base_h, d, t, innen):
+    """Runde 5 (#1307): Deckel als Schale, hohl wie der Korpus. Aussenform und Aussen-UV wie Runde 4 (Bogenprofil profil_h(d)),
+    Wandstaerke t; unten offen. Innenflaeche = ein durchgehender Streifen (u = x, v = Bogenlaenge vom Scharnier zur Vorderkante)
+    plus zwei Stirnwaende. Fassungen: "holz" linear (Bretter wie aussen, Nagelenden der Baender); sonst Futter in der Mulde mit
+    schmalem Holzrand (v-Zonen: 0..0,25 Rand hinten, 0,25..0,75 Futter, 0,75..1 Rand vorn). Baender und Nieten sitzen nur aussen:
+    je Band ein Streifen zwischen profil_h(0) und der Aussenhaut."""
+    hoch = H - base_h
+    P = profil_h(d, hoch)
+    n = len(P)
+    xl, xr = -HW + d, HW - d
+    z0 = HD - d
+    lin = []
+    for k in range(1, n):
+        a, b = P[k], P[(k + 1) % n]
+        dz, dy = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dz, dy)
+        lin.append(((a[0] + (-dy / ln) * t, a[1] + (dz / ln) * t), (dz, dy)))
+    J = {1: (z0 - t, 0.0), 0: (-(z0 - t), 0.0)}
+    for k in range(2, n):
+        J[k] = _schnitt(lin[k - 2], lin[k - 1])
+    assert J[2][1] > RAND + 0.01 and J[n - 1][1] > RAND + 0.01
+    cl, cr = xl + t, xr - t
+    lid = Part("lid", (0.0, base_h, -HD), UV_4, parent="base")
+    g = lambda x, zy: (x, zy[1] + base_h, zy[0])
+    lo, hi = (xl, base_h, -z0), (xr, base_h + hoch - d, z0)
+    zonen = innen != "holz"
+    # Aussenhaut
+    for k in range(1, n):
+        a, b = P[k], P[(k + 1) % n]
+        _fl(lid, [g(xl, a), g(xr, a), g(xr, b), g(xl, b)], "lid", lo, hi, (0, -(b[0] - a[0]), b[1] - a[1]))
+    # Stirnflaechen (U-Form) und Randstreifen unten
+    for x, w in ((xl, (-1, 0, 0)), (xr, (1, 0, 0))):          # Stirnplatten: ganze Flaeche, der Hohlraum endet erst bei +-t
+        _fl(lid, [g(x, p) for p in P], "lid", lo, hi, w)
+    for x0, x1 in ((xl, cl), (cr, xr)):                       # Unterkante der Stirnplatten
+        _fl(lid, [g(x0, J[0]), g(x1, J[0]), g(x1, J[1]), g(x0, J[1])], "lid", lo, hi, (0, -1, 0))
+    for a, b in ((P[0], J[0]), (J[1], P[1])):
+        _fl(lid, [g(xl, a), g(xr, a), g(xr, b), g(xl, b)], "lid", lo, hi, (0, -1, 0))
+    # Innenstreifen J0 -> J7 .. J1, mit Teilpunkten bei RAND vom Scharnier und von der Vorderkante
+    pfad = [J[0]] + [J[k] for k in range(n - 1, 0, -1)]
+    L = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pfad, pfad[1:]))
+    pfad = [pfad[0], (J[0][0], RAND)] + pfad[1:-1] + [(J[1][0], RAND), pfad[-1]]
+    s = [0.0]
+    for a, b in zip(pfad, pfad[1:]):
+        s.append(s[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+
+    def vs(x):
+        if not zonen:
+            return x / L
+        if x <= RAND + 1e-9:
+            return 0.25 * x / RAND
+        if x >= L - RAND - 1e-9:
+            return 0.75 + 0.25 * (x - (L - RAND)) / RAND
+        return 0.25 + 0.5 * (x - RAND) / (L - 2 * RAND)
+
+    for i in range(len(pfad) - 1):
+        a, b = pfad[i], pfad[i + 1]
+        into = (0, -(b[0] - a[0]), b[1] - a[1])
+        _fl(lid, [g(cl, a), g(cr, a), g(cr, b), g(cl, b)], "inlid", lo, hi, into,
+            uv=[(0, vs(s[i])), (1, vs(s[i])), (1, vs(s[i + 1])), (0, vs(s[i + 1]))])
+    # Stirnwaende innen: unten der Randstreifen, darueber die Flaeche
+    ring = [J[k] for k in range(1, n)] + [J[0]]
+    zlo, zhi = J[0][0], J[1][0]
+    ymax = max(p[1] for p in ring)
+
+    def vy(y):
+        if not zonen:
+            return y / ymax
+        return 0.25 * y / RAND if y <= RAND else 0.25 + 0.5 * (y - RAND) / (ymax - RAND)
+
+    unten = [(J[0][0], 0.0), (J[1][0], 0.0), (J[1][0], RAND), (J[0][0], RAND)]
+    oben = [(J[0][0], RAND), (J[1][0], RAND)] + [J[k] for k in range(2, n)]
+    for x, w in ((cl, (1, 0, 0)), (cr, (-1, 0, 0))):
+        for poly in (unten, oben):
+            _fl(lid, [g(x, p) for p in poly], "inlid", lo, hi, w, uv=[((p[0] - zlo) / (zhi - zlo), vy(p[1])) for p in poly])
+    # Baender: Streifen zwischen profil_h(0) und der Aussenhaut
+    A = profil_h(0.0, hoch)
+    folge = list(range(1, n)) + [0]
+    for cx in (-0.3, 0.3):
+        bl, bh = (cx - 0.055, base_h, -HD), (cx + 0.055, base_h + hoch, HD)
+        x0, x1 = cx - 0.055, cx + 0.055
+        for i in range(len(folge) - 1):
+            a, b = A[folge[i]], A[folge[i + 1]]
+            _fl(lid, [g(x0, a), g(x1, a), g(x1, b), g(x0, b)], "dark", bl, bh, (0, -(b[0] - a[0]), b[1] - a[1]))
+            a, b = P[folge[i]], P[folge[i + 1]]
+            _fl(lid, [g(x0, a), g(x1, a), g(x1, b), g(x0, b)], "dark", bl, bh, (0, (b[0] - a[0]), -(b[1] - a[1])))
+        for i in range(len(folge) - 1):
+            a, b, a2, b2 = A[folge[i]], A[folge[i + 1]], P[folge[i]], P[folge[i + 1]]
+            for x, w in ((x0, (-1, 0, 0)), (x1, (1, 0, 0))):
+                _fl(lid, [g(x, a), g(x, b), g(x, b2), g(x, a2)], "dark", bl, bh, w)
+        for a, b in ((A[0], P[0]), (P[1], A[1])):
+            _fl(lid, [g(x0, a), g(x1, a), g(x1, b), g(x0, b)], "dark", bl, bh, (0, -1, 0))
+        niete_z(lid, cx, base_h + 0.045, HD)
+    return lid
+
+
+def build_r4(zustand, name="h2f", glow=True, r5=False):
     """Hohle Truhe. zustand: verschlossen | platte (offen). Aussenmasse wie Runde 3 (1,0 breit, 0,70 hoch).
     Hohlraum innen 0,84 x 0,54, Boden bei y = 0,12, Rand bei y = 0,42 (Wandstaerke 0,05 plus 0,03 Rahmen)."""
     base_h, d, t = 0.42, 0.03, WAND_T
@@ -569,14 +721,17 @@ def build_r4(zustand, name="h2f", glow=True):
             base.box((x - 0.055, 0.07, z0), (x + 0.055, base_h - 0.006, z1), "dark")
         for y in (0.13, 0.24, 0.35):
             niete_z(base, x, y, HD)
-    lid = Part("lid", (0.0, base_h, -HD), UV_4, parent="base")
-    hoch = H - base_h
-    body = [(-HW + d, y + base_h, z) for z, y in profil_h(d, hoch)]
-    lid.prism(body, (W - 2 * d, 0, 0), lambda n: "inlid" if n.y < -0.9 else "lid")
-    for x in (-0.3, 0.3):
-        band = [(x - 0.055, y + base_h, z) for z, y in profil_h(0.0, hoch)]
-        lid.prism(band, (0.11, 0, 0), lambda n: "dark")
-        niete_z(lid, x, base_h + 0.045, HD)
+    if r5:
+        lid = deckel_r5(base_h, d, t, ALLE[name])
+    else:
+        lid = Part("lid", (0.0, base_h, -HD), UV_4, parent="base")
+        hoch = H - base_h
+        body = [(-HW + d, y + base_h, z) for z, y in profil_h(d, hoch)]
+        lid.prism(body, (W - 2 * d, 0, 0), lambda n: "inlid" if n.y < -0.9 else "lid")
+        for x in (-0.3, 0.3):
+            band = [(x - 0.055, y + base_h, z) for z, y in profil_h(0.0, hoch)]
+            lid.prism(band, (0.11, 0, 0), lambda n: "dark")
+            niete_z(lid, x, base_h + 0.045, HD)
     teile = [base, lid, schloss_holz(zustand, base_h, 1, True, UV_4)]
     if glow:
         g = Part("glow", (0.0, 0.12, 0.0), UV_4, parent="base")
@@ -586,7 +741,30 @@ def build_r4(zustand, name="h2f", glow=True):
 
 
 BUILDERS.update({n: (lambda z, n=n: build_r4(z, n)) for n in R4})
+BUILDERS.update({n: (lambda z, n=n: build_r4(z, n, r5=True)) for n in R5})
 NAMEN.update({"h2f": "H2 innen Futter", "h2r": "H2 innen rohes Holz", "h2i": "H2 innen Inhalt (Tuch, Silbermuenzen)"})
+
+
+def main_r5(out):
+    """Runde 5: wie main_r4, aber mit hohlem Deckel. Dateien: kiste_h2_<zustand>_<futter|holz|inhalt>.glb"""
+    os.makedirs(out, exist_ok=True)
+    for name, innen in R5.items():
+        for zustand in ("verschlossen", "platte"):
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            coll = bpy.data.collections.new("Kiste")
+            bpy.context.scene.collection.children.link(coll)
+            atlas = atlas_r4(name)
+            png = os.path.join(out, f"kiste_h2_{innen}.png")
+            img = save_image(f"kiste_h2_{innen}", atlas, png)
+            mat = export_material(f"kiste_h2_{innen}", img)
+            gmat = export_material("kiste_glow", img)
+            objs = [t.build(coll, gmat if t.name == "glow" else mat, smooth=False) for t in build_r4(zustand, name, r5=True)]
+            place(objs)
+            stem = f"kiste_h2_{zustand}_{innen}"
+            export_glb(objs, os.path.join(out, stem + ".glb"))
+            report_parts(stem, objs)
+            tris = {o.name: len(o.data.polygons) for o in objs}
+            print(f"MASS {stem} dreiecke {sum(tris.values())} {tris} farben {len(np.unique(atlas.reshape(-1, 3), axis=0))}")
 
 
 def main_r4(out):
@@ -614,6 +792,8 @@ def main_r4(out):
 def main():
     global SCHATTIERUNG
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if len(args) > 1 and args[1] == "r5":
+        return main_r5(os.path.abspath(args[0]))
     if len(args) > 1 and args[1] == "r4":
         return main_r4(os.path.abspath(args[0]))
     out = os.path.abspath(args[0]) if args else os.path.join(os.getcwd(), "kisten")
