@@ -95,7 +95,7 @@ Anmerkungen:
 
 Urteile des Menschen in #1206: Runde 4 lehnte die eigens gebauten Abschnitte ab („Das ist kompletter müll. Können wir nicht einfach den ursprünglichen sound nehmen und das Problem technisch lösen?“). Am 2026-12-16 hörte er in Runde 5 `runde5/hoer-12-original-geschnitten.ogg`, das Original nur an Taktgrenzen geschnitten, und urteilte: „Passt so“.
 
-Die Abschnitte sind reine Schnitte der unveränderten Datei an Taktgrenzen (120 BPM, Takt 2 s = 88 200 Frames bei 44,1 kHz, 34 Takte). Im Spiel liegt **eine Datei** (`assets/audio/musik-boss-r43.ogg`, byte-gleich mit der abgenommenen `boss-r43.ogg`, nicht neu kodiert); die Abschnitte sind Sprungmarken in `MusicPieces.BossR43`, der Mischer spielt sie aus der dekodierten Datei. `tools/audio/boss_abschnitte.py` prüft samplegenau, dass jeder Abschnitt auf Taktgrenzen liegt und die Abschnitte aneinandergehängt das Stück ergeben.
+Die Abschnitte sind reine Schnitte der unveränderten Datei an Taktgrenzen (120 BPM, Takt 2 s = 88 200 Frames bei 44,1 kHz, 34 Takte). Im Spiel liegt **eine Datei** (`assets/audio/musik-boss-r43.ogg`, byte-gleich mit der abgenommenen `boss-r43.ogg`, nicht neu kodiert); die Abschnitte sind Sprungmarken in `MusicPieces.BossR43`, der Mischer spielt sie aus der dekodierten Datei. `tools/audio/boss_abschnitte.py` prüft samplegenau, dass jeder Abschnitt auf Taktgrenzen liegt und die Abschnitte aneinandergehängt das Stück ergeben. `tools/audio/mitschnitt.ps1` rendert den Ablauf (Weltplan → `MusicPlanAdapter` → `MixRenderer`) offline als WAV samt Zeitmarken-Datei, ohne etwas abzuspielen; `tools/audio/naht_pruefen.py` misst daran Pegel, Sprung und Lücke jeder Naht (Issue #1254).
 
 | Abschnitt | Takte | Zeit in der Datei | Folge |
 |---|---|---|---|
