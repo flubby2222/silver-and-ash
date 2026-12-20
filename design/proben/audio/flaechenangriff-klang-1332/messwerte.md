@@ -47,3 +47,45 @@ Einsätze: Zeit in s, an der der 10-ms-Pegel binnen 50 ms um mehr als 8 dB steig
 | `p1-ghul-ankuendigung.wav` | 1.00 | -2.4 | -20.2 | -20.8 | 49 | 49 | 2 | 0.99 | -14 |
 | `saeule-bruch.wav` | 2.00 | -5.3 | -21.4 | -23.6 | 97 | 3 | 0 | 1.36 | -200 |
 | `p1-aufheben-phiole.wav` | 0.80 | -8.0 | -28.3 | -27.1 | 23 | 77 | 0 | 0.26 | -84 |
+
+## Nacharbeit A: gedämpfte Fassungen aa, ab, ac (Urteil: „a, darf ebenfalls etwas gedämpfter sein“)
+
+Bau: `python bauen.py --daempfung` (Tabelle `DAMP`, 3 s). Übertragen von J-a/J-b/J-c aus #1262: Obertöne (Oktav-Dopplung des Anschwellens, Teiltöne 2 und 3 der Heilung) auf 70/45/25 %, alle Rausch-, Klick- und Hall-Dämpfungsgrenzen auf 72/53/38 % (J-b: 2800 von 5300 Hz), zusätzlich ein Tiefpass 2. Ordnung auf jedem Klang bei 3800/2800/2000 Hz, Mindest-Anstieg des Stoßes 12/16/22 ms, Spitze 0,5/1/2 dB tiefer. Ac hat das Anschwellen um 1,6 dB angehoben, sonst entstand im Tal bei 0,5 s ein zweiter Einsatz (Regel 2). Satz A, B, C unverändert (Gegenprobe: Dateien bitgleich).
+
+`vergleich-a-aa-ab-ac.wav` (13,4 s): die vier Folgen A, aa, ab, ac, je ca. 2,6 s, getrennt durch 1 s Stille.
+
+Messung mit `tools/audio/vergleich_daempfung.py` (Anstieg = Zeit bis 90 % der Spitze der 1-ms-Hüllkurve, Fenster 200 ms):
+
+|---|---|---|---|---|---|
+| `a-1-ankuendigung.wav` | 0.950 | -44.2 | 10 | -23.9 | -7.0 |
+| `a-2-ausloesung.wav` | 0.194 | -49.4 | 5 | -22.3 | -8.5 |
+| `a-3-heilung.wav` | 0.004 | -66.0 | 46 | -22.0 | -13.0 |
+| `a-folge.wav` | 0.380 | -45.7 | 10 | -21.5 | -6.3 |
+| `aa-1-ankuendigung.wav` | 0.103 | -55.0 | 11 | -25.1 | -7.5 |
+| `aa-2-ausloesung.wav` | 0.020 | -58.8 | 10 | -21.9 | -9.0 |
+| `aa-3-heilung.wav` | 0.002 | -69.9 | 47 | -22.1 | -13.5 |
+| `aa-folge.wav` | 0.036 | -56.1 | 11 | -21.6 | -6.4 |
+| `ab-1-ankuendigung.wav` | 0.021 | -60.4 | 11 | -23.6 | -8.0 |
+| `ab-2-ausloesung.wav` | 0.004 | -66.1 | 14 | -22.3 | -9.5 |
+| `ab-3-heilung.wav` | 0.001 | -74.3 | 46 | -22.4 | -14.0 |
+| `ab-folge.wav` | 0.009 | -61.9 | 11 | -21.4 | -6.2 |
+| `ac-1-ankuendigung.wav` | 0.004 | -68.4 | 40 | -24.2 | -9.0 |
+| `ac-2-ausloesung.wav` | 0.001 | -74.9 | 46 | -23.1 | -10.5 |
+| `ac-3-heilung.wav` | 0.000 | -80.0 | 46 | -23.4 | -15.0 |
+| `ac-folge.wav` | 0.002 | -70.0 | 40 | -22.2 | -7.4 |
+
+Prüfung `pruefen.py`: alle OK (Spitze, Clipping, letzte 50 ms <= -50 dBFS, ein Einsatz je Ankündigung). Mit Katakomben-/Bossmusik wurde nicht geprüft, `pruefen.py` sieht das nicht vor.
+
+| Datei | Länge s | Spitze dBFS | Mittel (RMS) dBFS | LUFS | <300 Hz % | 300–3000 Hz % | >3000 Hz % | unter −40 dBFS ab s | letzte 50 ms dBFS |
+| `aa-1-ankuendigung.wav` | 1.45 | -7.5 | -25.1 | -28.2 | 86 | 13 | 0 | 1.29 | -200 |
+| `aa-2-ausloesung.wav` | 1.30 | -9.0 | -21.9 | -24.6 | 92 | 8 | 0 | 0.99 | -81 |
+| `aa-3-heilung.wav` | 0.80 | -13.5 | -22.1 | -22.2 | 2 | 98 | 0 | 0.65 | -68 |
+| `aa-folge.wav` | 2.60 | -6.4 | -21.6 | -22.1 | 65 | 35 | 0 | 2.30 | -200 |
+| `ab-1-ankuendigung.wav` | 1.45 | -8.0 | -23.6 | -26.9 | 90 | 10 | 0 | 1.30 | -200 |
+| `ab-2-ausloesung.wav` | 1.30 | -9.5 | -22.3 | -24.5 | 94 | 6 | 0 | 0.97 | -81 |
+| `ab-3-heilung.wav` | 0.80 | -14.0 | -22.4 | -22.6 | 2 | 98 | 0 | 0.64 | -69 |
+| `ab-folge.wav` | 2.60 | -6.2 | -21.4 | -22.1 | 70 | 30 | 0 | 2.30 | -200 |
+| `ac-1-ankuendigung.wav` | 1.45 | -9.0 | -24.2 | -27.2 | 92 | 8 | 0 | 1.30 | -200 |
+| `ac-2-ausloesung.wav` | 1.30 | -10.5 | -23.1 | -25.4 | 96 | 4 | 0 | 0.93 | -82 |
+| `ac-3-heilung.wav` | 0.80 | -15.0 | -23.4 | -23.6 | 2 | 98 | 0 | 0.63 | -70 |
+| `ac-folge.wav` | 2.60 | -7.4 | -22.2 | -22.9 | 72 | 28 | 0 | 2.29 | -200 |

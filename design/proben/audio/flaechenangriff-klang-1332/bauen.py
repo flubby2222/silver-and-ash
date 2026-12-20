@@ -28,9 +28,25 @@ LEN_ANK = 1.45   # Datei: Stoss bei 0, Schwellen-Gipfel bei 1,2 s, Ausklang bis 
 LEN_RING = 1.30
 LEN_HEIL = 0.80
 
+# Daempfung (Nacharbeit A, #1332; uebertragen von J-a/J-b/J-c aus #1262): Faktor fuer die Obertoene (Teiltoene 2 und 3,
+# Oktav-Dopplung des Anschwellens), Frequenzverhaeltnis fuer alle Rausch-/Klick-Grenzen, Grenzfrequenz eines 2-poligen
+# Tiefpasses auf jedem Klang (Hz), Mindest-Anstieg in s, Pegel in dB gegenueber A. Standard = unveraendert.
+# J-b: Teiltoene 45 %, 2800 statt 5300 Hz (Verhaeltnis .53), Anstieg 16 statt 9 ms, 1 dB leiser.
+DAMP = {"aa": (.70, .72, 3800, .012, -0.5),
+        "ab": (.45, .53, 2800, .016, -1.0),
+        "ac": (.25, .38, 2000, .022, -2.0)}
+SW = {"aa": 1.0, "ab": 1.0, "ac": 1.2}  # ac: Anschwellen +1,6 dB, sonst entsteht im Tal bei 0,5 s ein zweiter Einsatz (Regel 2)
+D = {"sw": 1.0, "dauer": 0.0, "k": 1.0, "r": 1.0, "cut": None, "att": 0.0, "db": 0.0}
+
+
+def daempfen(key):
+    k, r, cut, att, db = DAMP[key] if key else (1.0, 1.0, None, 0.0, 0.0)
+    D.update(k=k, r=r, cut=cut, att=att, db=db, dauer=0.0, sw=SW.get(key, 1.0))
+
 
 # ---------- Bausteine ----------
 def sinus_fall(n, f0, f1, tau_f, tau_a, attack=0.002):
+    attack = max(attack, D["att"]) if D["cut"] else attack
     """Sinus mit fallender Tonhoehe (Phase aufsummiert), exponentielle Huelle."""
     out, ph = [0.0] * n, 0.0
     na = max(1, int(attack * SR))
@@ -44,12 +60,15 @@ def sinus_fall(n, f0, f1, tau_f, tau_a, attack=0.002):
 
 
 def modus(n, f, tau, attack=0.001):
+    attack = max(attack, D["att"]) if D["cut"] else attack
     na = max(1, int(attack * SR))
     w = 2 * math.pi * f / SR
     return [math.sin(w * i) * math.exp(-i / SR / tau) * min(1.0, i / na) for i in range(n)]
 
 
 def rausch_huelle(rng, n, fc, tau, attack=0.001, pole=2):
+    attack = max(attack, D["att"]) if D["cut"] else attack
+    fc = fc * D["r"]
     r = s.white(n, rng)
     for _ in range(pole):
         r = s.lp1(r, fc)
@@ -66,8 +85,8 @@ def stoss(rng, dauer, f_bass, tau_bass, f_rausch, tau_rausch, g_rausch, modi, kl
         s.add_into(out, modus(n, f, tau), 0, g)
     if klick:
         fc, tau, g = klick
-        k = s.svf(s.white(n, rng), fc, 1.2, "bp")
-        k = s.mul(k, s.env_ad(n, 0.0005, tau))
+        k = s.svf(s.white(n, rng), fc * D["r"], 1.2, "bp")
+        k = s.mul(k, s.env_ad(n, max(0.0005, D["att"]) if D["cut"] else 0.0005, tau))
         s.add_into(out, k, 0, g)
     return out
 
@@ -114,7 +133,7 @@ def vokal(n, f0_kurve, formanten, vib_hz=4.5, vib_tiefe=0.004, oberton=10):
 
 def kurzraum(x, mix=0.16, rt60=0.55, tail=0.25, seed=1):
     """Kurzer kalter Raum: nur ein wenig Hall, dunkel."""
-    wet = s.reverb(x, rt60, size=0.9, damp_hz=2500.0, tail=tail, seed=seed)
+    wet = s.reverb(x, rt60, size=0.9, damp_hz=2500.0 * D["r"], tail=tail, seed=seed)
     out = s.pad(x, len(wet))
     return [a + b * mix for a, b in zip(out, wet)]
 
@@ -122,6 +141,9 @@ def kurzraum(x, mix=0.16, rt60=0.55, tail=0.25, seed=1):
 def abschluss(x, laenge, spitze_db, fade_aus=0.12):
     """Gleichanteil weg, auf Dateilaenge, Raender blenden, Spitze setzen."""
     x = s.pad(x, s.n_of(laenge))
+    if D["cut"]:
+        x = s.lp1(s.lp1(x, D["cut"]), D["cut"])
+        spitze_db += D["db"]
     x = s.hp1(x, 25.0)
     x = s.fade_edges(x, 2.0, fade_aus * 1000.0)
     return s.normalize(x, s.lin(spitze_db))
@@ -138,12 +160,12 @@ def ank_a():
     f = fahrt(n, [(0, 48), (T_RING, 96), (LEN_ANK, 96)])
     sw = s.osc_sine(f)
     sw2 = s.osc_sine([2 * v for v in f])
-    body = [a + 0.35 * b for a, b in zip(sw, sw2)]
-    fc = fahrt(n, [(0, 300), (T_RING, 2000), (LEN_ANK, 2000)])
+    body = [a + 0.35 * D["k"] * b for a, b in zip(sw, sw2)]
+    fc = fahrt(n, [(0, 300), (T_RING, 2000 * D["r"]), (LEN_ANK, 2000 * D["r"])])
     r = s.hp1(s.svf(s.white(n, rng), fc, 0.8, "lp"), 350.0)
     h = schwellen(n, T_RING)
     sw_all = s.mul([a + 3.5 * b for a, b in zip(body, r)], h)
-    s.add_into(out, sw_all, 0, 0.38)
+    s.add_into(out, sw_all, 0, 0.38 * D["sw"])
     return abschluss(out, LEN_ANK, -7.0, 0.2)
 
 
@@ -151,7 +173,7 @@ def ring_a():
     rng = random.Random(1002)
     n = s.n_of(LEN_RING)
     out = sinus_fall(n, 120, 42, 0.18, 0.28, attack=0.006)
-    fc = fahrt(n, [(0, 200), (0.45, 1600), (LEN_RING, 500)])
+    fc = fahrt(n, [(0, 200), (0.45, 1600 * D["r"]), (LEN_RING, 500)])
     r = s.svf(s.white(n, rng), fc, 0.9, "lp")
     r = s.mul(r, s.env_points(n, [(0, 0), (0.12, 1.0), (0.4, 0.55), (0.9, 0.12), (LEN_RING, 0)]))
     r = s.hp1(r, 300.0)
@@ -167,7 +189,7 @@ def heil_a():
     g1 = s.osc_sine(f)
     g2 = s.osc_sine([2 * v for v in f])
     g3 = s.osc_sine([3 * v for v in f])
-    x = [a + 0.28 * b + 0.07 * c for a, b, c in zip(g1, g2, g3)]
+    x = [a + 0.28 * D["k"] * b + 0.07 * D["k"] * c for a, b, c in zip(g1, g2, g3)]
     h = s.env_points(n, [(0, 0), (0.05, 1.0), (0.3, 0.7)])
     h = [h[i] * math.exp(-max(0.0, i / SR - 0.3) / 0.16) for i in range(n)]
     return abschluss(s.mul(x, h), LEN_HEIL, -13.0, 0.2)
@@ -302,8 +324,20 @@ def folge(teile):
 
 
 def main():
-    ziel = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    ziel = Path(args[0]) if args else HERE
     ziel.mkdir(parents=True, exist_ok=True)
+    if "--daempfung" in sys.argv:  # nur Satz A, drei gedaempfte Fassungen aa, ab, ac
+        for key in DAMP:
+            daempfen(key)
+            teile = []
+            for name, fn in zip(NAMEN, SAETZE["A"]):
+                x = fn()
+                teile.append(x)
+                s.write_wav(ziel / ("%s-%s.wav" % (key, name)), [x])
+            s.write_wav(ziel / ("%s-folge.wav" % key), [folge(teile)])
+            print("Daempfung", key, "gebaut")
+        return
     for satz, bauer in SAETZE.items():
         teile = []
         for name, fn in zip(NAMEN, bauer):
