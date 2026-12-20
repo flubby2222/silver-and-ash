@@ -116,7 +116,7 @@ public class ShowroomLayoutTests
     {
         var pieces = ShowroomPieces.All;
         Assert.Equal(Enum.GetValues<DoorKind>().Order(), pieces.OfType<WallPiece>().Select(piece => piece.Kind).Order());
-        Assert.Equal(Enum.GetValues<ChestTier>().Order(), pieces.OfType<ChestPiece>().Select(piece => piece.Tier).Order());
+        Assert.Equal([false, true], pieces.OfType<ChestPiece>().Select(piece => piece.IsLocked).Order());   // one kind of chest, issue #1306
         Assert.Equal(Enum.GetValues<ShowroomEnemy>().Order(), pieces.OfType<EnemyPiece>().Select(piece => piece.Enemy).Order());
         Assert.Equal(Enum.GetValues<WeaponKind>().Order(), pieces.OfType<WeaponPiece>().Select(piece => piece.Weapon).Order());
         Assert.Equal(Enum.GetValues<ConsumableKind>().Order(), pieces.OfType<ConsumablePiece>().Select(piece => piece.Consumable).Order());
@@ -835,7 +835,7 @@ public class ShowroomLayoutTests
     [Fact]
     public void A_new_piece_is_one_more_entry_in_the_list()
     {
-        var extra = new ChestPiece("Another chest", ChestTier.Guard);
+        var extra = new ChestPiece("Another chest", IsLocked: false);
         var layout = ShowroomLayout.Build([.. ShowroomPieces.All, extra]);
 
         Assert.Single(layout.Placed, place => ReferenceEquals(place.Piece, extra));

@@ -1,3 +1,5 @@
+using SilverAndAsh.Core.Gameplay;
+
 namespace SilverAndAsh.Core.World;
 
 /// <summary>A level built by the <see cref="LevelGenerator"/>: the cells plus which room and door is where.</summary>
@@ -93,16 +95,27 @@ public sealed record LevelDoor(int X, int Z, int RoomA, int RoomB, RoomSide Side
 }
 
 /// <summary>
-/// A chest of a generated level, decided completely when the level is made - place, tier, lock and contents - so the
-/// same seed always gives the same chests, however the run is played.
+/// A chest of a generated level, decided completely when the level is made - place, tier of its contents, lock - so the
+/// same seed always gives the same chests, however the run is played. There is one kind of chest (issue #1306): the tier
+/// does not show, only the lock does.
 /// </summary>
 /// <param name="X">Column of its cell.</param>
 /// <param name="Z">Row of its cell.</param>
 /// <param name="Room">The room it stands in (number in <see cref="GeneratedLevel.Rooms"/>).</param>
-/// <param name="Tier">Beggar's, Guard's, King's or Vampire's Chest.</param>
+/// <param name="Tier">The least tier of its contents, by its place and lock (<see cref="ChestPlaceBalance"/>).</param>
 /// <param name="IsLocked">True if it needs a key.</param>
 /// <param name="RisesWhenCleared">True for the chest of a combat room: it rises from the floor once the room is cleared.</param>
 /// <param name="Front">Which way its front (lock) looks: towards the middle of its room. Only how it looks.</param>
 public sealed record ChestPlan(
-    int X, int Z, int Room, ChestTier Tier, bool IsLocked, bool RisesWhenCleared,
-    ChestFront Front = ChestFront.PlusZ);
+    int X, int Z, int Room, ItemTier Tier, bool IsLocked, bool RisesWhenCleared,
+    ChestFront Front = ChestFront.PlusZ)
+{
+    /// <summary>
+    /// The highest tier its contents may ever have (issue #1306): Vampiric only for a chest made locked, Legendary for every
+    /// other one - also when the pool's draw rises a tier or goes up because a tier is used up.
+    /// </summary>
+    public ItemTier HighestTier => HighestTierFor(IsLocked);
+
+    /// <summary>The highest tier of the contents of a chest that is <paramref name="locked"/> or not.</summary>
+    public static ItemTier HighestTierFor(bool locked) => locked ? ItemTier.Vampiric : ItemTier.Legendary;
+}

@@ -21,7 +21,7 @@ public class LootRulesTests
 
     private static PlacedRoom Room(int index, RoomKind kind) => new(index, kind, "test", 0, 0, 1, 1, 0, [], [], []);
 
-    private static ChestPlan Chest(int room, ChestTier tier, bool locked = false) => new(0, 0, room, tier, locked, false);
+    private static ChestPlan Chest(int room, ItemTier tier, bool locked = false) => new(0, 0, room, tier, locked, false);
 
     /// <summary>Every chest tier holds equipment with <paramref name="chance"/>.</summary>
     private static Balance Chances(float chance)
@@ -31,10 +31,7 @@ public class LootRulesTests
         {
             Chests = chests with
             {
-                Beggar = chests.Beggar with { EquipmentChance = chance },
-                Guard = chests.Guard with { EquipmentChance = chance },
-                King = chests.King with { EquipmentChance = chance },
-                Vampire = chests.Vampire with { EquipmentChance = chance },
+                EquipmentChance = new ItemTierValues { Common = chance, Rare = chance, Epic = chance, Legendary = chance, Vampiric = chance },
             },
         };
     }
@@ -49,8 +46,8 @@ public class LootRulesTests
     // More chests than the most pieces, of all tiers, in all rooms that hold chests.
     private static readonly IReadOnlyList<ChestPlan> ManyChests =
     [
-        Chest(1, ChestTier.Beggar), Chest(1, ChestTier.Guard), Chest(2, ChestTier.King), Chest(2, ChestTier.Beggar),
-        Chest(3, ChestTier.King), Chest(3, ChestTier.Vampire), Chest(4, ChestTier.Vampire), Chest(2, ChestTier.Guard),
+        Chest(1, ItemTier.Common), Chest(1, ItemTier.Rare), Chest(2, ItemTier.Epic), Chest(2, ItemTier.Common),
+        Chest(3, ItemTier.Epic), Chest(3, ItemTier.Vampiric), Chest(4, ItemTier.Vampiric), Chest(2, ItemTier.Rare),
     ];
 
     [Fact]
@@ -108,7 +105,7 @@ public class LootRulesTests
         for (var seed = 1; seed <= 200; seed++)
         {
             var world = levelZero.NewRun(seed, Balance.Default);
-            var good = world.Chests.Count(chest => chest.Tier != ChestTier.Beggar);
+            var good = world.Chests.Count(chest => chest.Plan.Tier != ItemTier.Common);
             Assert.True(good <= Balance.Default.Chests.GoodChestsMax, $"Seed {seed}: {good} good chests.");
             chestCounts.Add(world.Chests.Count);
             var pieces = LootReport.Measure(world);
@@ -119,7 +116,7 @@ public class LootRulesTests
     }
 
     [Fact]
-    public void Every_chest_but_a_Beggars_Chest_gives_a_piece_as_long_as_the_pool_reaches()
+    public void Every_chest_but_one_with_Common_contents_gives_a_piece_as_long_as_the_pool_reaches()
     {
         var levelZero = new LevelZero(Templates);
         var nonBeggarChests = 0;
@@ -130,31 +127,31 @@ public class LootRulesTests
             var run = LootReport.Measure(world);
             Assert.Equal(run.Chests, run.ChestsOpened);
 
-            foreach (var tier in new[] { ChestTier.Guard, ChestTier.King, ChestTier.Vampire })
+            foreach (var tier in new[] { ItemTier.Rare, ItemTier.Epic, ItemTier.Vampiric })
             {
-                var chests = world.Chests.Count(chest => chest.Tier == tier);
-                var given = run.Pieces.Count(piece => piece.Chest == tier);
+                var chests = world.Chests.Count(chest => chest.Plan.Tier == tier);
+                var given = run.Pieces.Count(piece => piece.Chest?.Tier == tier);
                 nonBeggarChests += chests;
                 if (given < chests)
                 {
                     // The one way out: nothing of this tier or above is left in the pool - it gave silver instead.
-                    Assert.DoesNotContain(world.LootPool.Left, piece => piece.Tier >= tier.LootTier());
+                    Assert.DoesNotContain(world.LootPool.Left, piece => piece.Tier >= tier);
                 }
             }
 
-            beggarChestsWithout += world.Chests.Count(chest => chest.Tier == ChestTier.Beggar)
-                - run.Pieces.Count(piece => piece.Chest == ChestTier.Beggar);
+            beggarChestsWithout += world.Chests.Count(chest => chest.Plan.Tier == ItemTier.Common)
+                - run.Pieces.Count(piece => piece.Chest?.Tier == ItemTier.Common);
         }
 
-        Assert.True(nonBeggarChests > 200, "Hardly any chests above the Beggar's - the test would prove nothing.");
-        Assert.True(beggarChestsWithout > 0, "Every Beggar's Chest gave a piece - the Beggar's Chest must stay as it was.");
+        Assert.True(nonBeggarChests > 200, "Hardly any chests above Common - the test would prove nothing.");
+        Assert.True(beggarChestsWithout > 0, "Every chest with Common contents gave a piece - they must stay as they were.");
     }
 
     [Fact]
     public void A_lone_chest_above_the_Beggars_holds_a_piece_even_if_the_plan_rolled_none_and_the_most_is_reached()
     {
         var none = NoChanceNoCorridor();
-        foreach (var tier in new[] { ChestTier.Guard, ChestTier.King, ChestTier.Vampire })
+        foreach (var tier in new[] { ItemTier.Rare, ItemTier.Epic, ItemTier.Vampiric })
         {
             IReadOnlyList<ChestPlan> chests = [Chest(1, tier)];
             Assert.Empty(LootPlan.ChestsWithEquipment(1, chests, Rooms, withBoss: false, none));
@@ -170,10 +167,10 @@ public class LootRulesTests
             var rolled = LootPlan.ChestsWithEquipment(seed, ManyChests, Rooms, withBoss: true, Chances(1f));
             var given = LootPlan.ChestsGivingEquipment(seed, ManyChests, Rooms, withBoss: true, Chances(1f));
 
-            var above = Enumerable.Range(0, ManyChests.Count).Where(index => ManyChests[index].Tier != ChestTier.Beggar).ToList();
+            var above = Enumerable.Range(0, ManyChests.Count).Where(index => ManyChests[index].Tier != ItemTier.Common).ToList();
             Assert.All(above, index => Assert.Contains(index, given));
             // A Beggar's Chest holds a piece exactly if the plan of before gave it one.
-            var beggars = Enumerable.Range(0, ManyChests.Count).Where(index => ManyChests[index].Tier == ChestTier.Beggar);
+            var beggars = Enumerable.Range(0, ManyChests.Count).Where(index => ManyChests[index].Tier == ItemTier.Common);
             Assert.All(beggars, index => Assert.Equal(rolled.Contains(index), given.Contains(index)));
         }
     }
@@ -232,7 +229,7 @@ public class LootRulesTests
     [Fact]
     public void Chests_in_secret_rooms_are_filled_if_there_are_no_others()
     {
-        IReadOnlyList<ChestPlan> secret = [Chest(4, ChestTier.Guard), Chest(4, ChestTier.Beggar), Chest(4, ChestTier.King)];
+        IReadOnlyList<ChestPlan> secret = [Chest(4, ItemTier.Rare), Chest(4, ItemTier.Common), Chest(4, ItemTier.Epic)];
 
         var with = LootPlan.ChestsWithEquipment(1, secret, Rooms, withBoss: false, Chances(0f));
 
@@ -254,7 +251,7 @@ public class LootRulesTests
     public void Inside_the_corridor_every_chest_keeps_what_it_rolled()
     {
         // Three chests and Gorm: a roll of 1 or 2 pieces in the chests lies inside the corridor and is not touched.
-        IReadOnlyList<ChestPlan> three = [Chest(1, ChestTier.Guard), Chest(2, ChestTier.Guard), Chest(3, ChestTier.King)];
+        IReadOnlyList<ChestPlan> three = [Chest(1, ItemTier.Rare), Chest(2, ItemTier.Rare), Chest(3, ItemTier.Epic)];
         var wide = Balance.Default with { Loot = Loot with { PiecesPerLevelMin = 0, PiecesPerLevelMax = int.MaxValue } };
 
         var inside = 0;
@@ -285,19 +282,19 @@ public class LootRulesTests
         ];
         IReadOnlyList<ChestPlan> chests =
         [
-            Chest(3, ChestTier.King, locked: true), Chest(3, ChestTier.Vampire, locked: true), Chest(3, ChestTier.Guard),
-            Chest(4, ChestTier.Guard, locked: true), Chest(1, ChestTier.King, locked: true),
+            Chest(3, ItemTier.Epic, locked: true), Chest(3, ItemTier.Vampiric, locked: true), Chest(3, ItemTier.Rare),
+            Chest(4, ItemTier.Rare, locked: true), Chest(1, ItemTier.Epic, locked: true),
         ];
 
         Assert.Equal(3, LootPlan.TreasureLocks(chests, Rooms, doors));
-        Assert.Equal(0, LootPlan.TreasureLocks([Chest(4, ChestTier.Guard, locked: true)], Rooms, []));
+        Assert.Equal(0, LootPlan.TreasureLocks([Chest(4, ItemTier.Rare, locked: true)], Rooms, []));
     }
 
     [Fact]
     public void Every_lock_in_a_treasure_room_has_a_sure_key_in_a_combat_room()
     {
         IReadOnlyList<LevelDoor> doors = [new(0, 0, 3, 2, RoomSide.North, DoorKind.Locked)];
-        IReadOnlyList<ChestPlan> chests = [Chest(3, ChestTier.King, locked: true), Chest(3, ChestTier.Vampire, locked: true)];
+        IReadOnlyList<ChestPlan> chests = [Chest(3, ItemTier.Epic, locked: true), Chest(3, ItemTier.Vampiric, locked: true)];
         var locks = LootPlan.TreasureLocks(chests, Rooms, doors);
         var combat = Rooms.Count(room => room.Kind == RoomKind.Combat);
 
@@ -319,7 +316,7 @@ public class LootRulesTests
     [Fact]
     public void With_fewer_locks_than_combat_rooms_chance_picks_the_rooms_of_the_sure_keys()
     {
-        IReadOnlyList<ChestPlan> chests = [Chest(3, ChestTier.King, locked: true)];
+        IReadOnlyList<ChestPlan> chests = [Chest(3, ItemTier.Epic, locked: true)];
         var combat = Rooms.Where(room => room.Kind == RoomKind.Combat).Select(room => room.Index).ToList();
         Assert.True(LootPlan.TreasureLocks(chests, Rooms, []) < combat.Count, "Not fewer locks than combat rooms - the test would prove nothing.");
 
@@ -337,7 +334,7 @@ public class LootRulesTests
     public void Too_many_rolled_pieces_leave_out_a_chest_of_the_lowest_tier_by_chance()
     {
         // Two Beggar's Chests and enough higher ones: exactly one Beggar's Chest has to go.
-        IReadOnlyList<ChestPlan> chests = [Chest(1, ChestTier.Beggar), Chest(2, ChestTier.Beggar), Chest(1, ChestTier.King), Chest(2, ChestTier.King)];
+        IReadOnlyList<ChestPlan> chests = [Chest(1, ItemTier.Common), Chest(2, ItemTier.Common), Chest(1, ItemTier.Epic), Chest(2, ItemTier.Epic)];
         var most = Loot.PiecesPerLevelMax - 1;
         Assert.True(chests.Count - most == 1, "Not exactly one chest too many - the test would prove nothing.");
 
@@ -356,10 +353,10 @@ public class LootRulesTests
     public void Without_locks_or_without_combat_rooms_no_key_is_sure()
     {
         IReadOnlyList<LevelDoor> doors = [new(0, 0, 3, 2, RoomSide.North, DoorKind.Locked)];
-        IReadOnlyList<ChestPlan> locked = [Chest(3, ChestTier.King, locked: true)];
+        IReadOnlyList<ChestPlan> locked = [Chest(3, ItemTier.Epic, locked: true)];
         IReadOnlyList<PlacedRoom> noCombat = [Room(0, RoomKind.Start), Room(1, RoomKind.Corridor), Room(2, RoomKind.Corridor), Room(3, RoomKind.Treasure)];
 
-        Assert.Empty(LootPlan.GuaranteedKeys(1, [Chest(3, ChestTier.King)], Rooms, []));
+        Assert.Empty(LootPlan.GuaranteedKeys(1, [Chest(3, ItemTier.Epic)], Rooms, []));
         Assert.Empty(LootPlan.GuaranteedKeys(1, locked, noCombat, doors));
     }
 
@@ -367,7 +364,7 @@ public class LootRulesTests
     public void More_locks_than_combat_rooms_give_a_room_several_sure_keys()
     {
         IReadOnlyList<PlacedRoom> one = [Room(0, RoomKind.Start), Room(1, RoomKind.Combat), Room(2, RoomKind.Treasure)];
-        IReadOnlyList<ChestPlan> chests = [Chest(2, ChestTier.King, locked: true), Chest(2, ChestTier.Guard, locked: true)];
+        IReadOnlyList<ChestPlan> chests = [Chest(2, ItemTier.Epic, locked: true), Chest(2, ItemTier.Rare, locked: true)];
         IReadOnlyList<LevelDoor> doors = [new(0, 0, 2, 1, RoomSide.North, DoorKind.Locked)];
 
         var keys = LootPlan.GuaranteedKeys(1, chests, one, doors);

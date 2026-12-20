@@ -429,8 +429,9 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
-    /// A bare hall with the chests of all four tiers side by side, closed and locked, 4 m in front of the player, their
-    /// fronts towards them - and a fifth one, a Beggar's chest, unlocked and open (issue #249).
+    /// A bare hall with five chests side by side, 4 m in front of the player, their fronts towards them: there is one kind
+    /// of chest (issue #1306), so they differ only by the lock - locked and unlocked by turns, the first one unlocked and
+    /// open (issue #249).
     /// </summary>
     public GameWorld ChestRow()
     {
@@ -450,10 +451,10 @@ public sealed class PhotoStudio
             text.Append('\n');
         }
 
-        // Looking towards +z, +x lies on the left: the row reads Beggar's .. Vampire's from left to right, the open one last.
-        ChestTier[] tiers = [ChestTier.Beggar, ChestTier.Vampire, ChestTier.King, ChestTier.Guard, ChestTier.Beggar];
-        var chests = tiers
-            .Select((tier, index) => new ChestPlan(2 + index, ChestRow, 0, tier, IsLocked: true,
+        // Looking towards +z, +x lies on the left: the open one stands rightmost, then locked and unlocked by turns.
+        bool[] locks = [true, false, true, false, true];
+        var chests = locks
+            .Select((locked, index) => new ChestPlan(2 + index, ChestRow, 0, ItemTier.Common, locked,
                 RisesWhenCleared: false, ChestFront.MinusZ))
             .ToList();
         var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, Balance, chests: chests);

@@ -27,18 +27,19 @@ public sealed record LootTotals(int Weapons, int Items, int Silver, int Vials, i
 /// <summary>One piece of equipment found, with where it came from.</summary>
 /// <param name="Source">One of the <see cref="LootReport"/> sources.</param>
 /// <param name="Piece">The piece.</param>
-/// <param name="Chest">The tier of the chest it came from - null for Gorm.</param>
-public sealed record LootPiece(string Source, Equipment Piece, ChestTier? Chest);
+/// <param name="Chest">The chest it came from as the level made it (tier of its contents, lock) - null for Gorm.</param>
+public sealed record LootPiece(string Source, Equipment Piece, ChestPlan? Chest);
 
 /// <summary>Everything the loot of one run (one seed) gave, by source.</summary>
 /// <param name="Seed">The seed of the run.</param>
 /// <param name="BySource">Totals for every source of <see cref="LootReport.Sources"/> (zero if it gave nothing).</param>
 /// <param name="Pieces">All pieces of equipment in the order they dropped.</param>
 /// <param name="Chests">Chests in the level.</param>
-/// <param name="ChestsByTier">Chests in the level by tier (issue #975); null for a run made by hand.</param>
+/// <param name="ChestsByTier">Chests in the level by the tier of their contents (issues #975, #1306); null for a run made by hand.</param>
+/// <param name="LockedChests">Locked chests in the level (issue #1306).</param>
 /// <param name="ChestsOpened">Chests the measurement could open (all of them, unless something blocks the way).</param>
 /// <param name="TreasureLocks">Locks in treasure rooms: locked doors into one and locked chests in one (issue #974).</param>
-public sealed record LootRun(int Seed, IReadOnlyDictionary<string, LootTotals> BySource, IReadOnlyList<LootPiece> Pieces, int Chests, int ChestsOpened, int TreasureLocks = 0, IReadOnlyDictionary<ChestTier, int>? ChestsByTier = null)
+public sealed record LootRun(int Seed, IReadOnlyDictionary<string, LootTotals> BySource, IReadOnlyList<LootPiece> Pieces, int Chests, int ChestsOpened, int TreasureLocks = 0, IReadOnlyDictionary<ItemTier, int>? ChestsByTier = null, int LockedChests = 0)
 {
     /// <summary>Everything the run gave, all sources together.</summary>
     public LootTotals Total => BySource.Values.Aggregate(LootTotals.None, (sum, totals) => sum.Plus(totals));
@@ -193,13 +194,14 @@ public static class LootReport
             }
 
             _opened++;
-            Count(source, chest.Tier);
+            Count(source, chest.Plan);
             // Let the lid's loot fall; nothing more can drop from a chest.
             Step(source, ticks: 1);
         }
 
         public LootRun ToRun() => new(world.Seed, _by, _pieces, world.Chests.Count, _opened, TreasureLocks(),
-            world.Chests.GroupBy(chest => chest.Tier).ToDictionary(group => group.Key, group => group.Count()));
+            world.Chests.GroupBy(chest => chest.Plan.Tier).ToDictionary(group => group.Key, group => group.Count()),
+            world.Chests.Count(chest => chest.Plan.IsLocked));
 
         // Counted from the world itself, not with the loot plan's rule, so the report checks that rule.
         private int TreasureLocks()
@@ -236,7 +238,7 @@ public static class LootReport
         }
 
         // Adds what this tick's events say dropped. Silver, keys and consumables of a source are what its events say.
-        private void Count(string source, ChestTier? chest)
+        private void Count(string source, ChestPlan? chest)
         {
             foreach (var found in world.Events)
             {
@@ -313,7 +315,7 @@ public static class LootReport
         return text.ToString();
     }
 
-    /// <summary>The summary as Markdown tables, one per source (plus all together), and the pieces by chest tier.</summary>
+    /// <summary>The summary as Markdown tables, one per source (plus all together), and the pieces by where they came from.</summary>
     public static string ToMarkdown(IReadOnlyList<LootRun> runs)
     {
         ArgumentNullException.ThrowIfNull(runs);
@@ -354,23 +356,32 @@ public static class LootReport
         text.Append("| Origin | ").AppendJoin(" | ", tiers).AppendLine(" |");
         text.Append("|---|").Append(string.Concat(tiers.Select(_ => "---:|"))).AppendLine();
         var pieces = runs.SelectMany(run => run.Pieces).ToList();
-        foreach (var origin in Enum.GetValues<ChestTier>().Select(tier => (Name: tier.ChestName(), Chest: (ChestTier?)tier)).Append((Gorm, null)))
+        // Issue #1306: the place and the lock decide the tier of a chest's contents - one row for each.
+        var origins = new[] { CombatChests, TreasureChests, SecretChests }
+            .SelectMany(source => new[] { false, true }.Select(locked => (
+                Name: $"{source}, {(locked ? "locked" : "unlocked")}",
+                Takes: (Func<LootPiece, bool>)(piece => piece.Source == source && piece.Chest is { } chest && chest.IsLocked == locked))))
+            .Append((Name: Gorm, Takes: piece => piece.Chest is null && piece.Source == Gorm));
+        foreach (var origin in origins)
         {
-            var from = pieces.Where(piece => piece.Chest == origin.Chest && (origin.Chest is not null || piece.Source == Gorm)).ToList();
+            var from = pieces.Where(origin.Takes).ToList();
             text.Append("| ").Append(origin.Name).Append(" | ")
                 .AppendJoin(" | ", tiers.Select(tier => from.Count(piece => piece.Piece.Tier == tier).ToString(culture))).AppendLine(" |");
         }
 
         var chests = runs.Select(run => run.Chests).Order().ToList();
         text.AppendLine().AppendLine(string.Create(culture, $"Chests per run: min {chests[0]}, median {chests[chests.Count / 2]}, max {chests[^1]}; opened {runs.Sum(run => run.ChestsOpened)} of {runs.Sum(run => run.Chests)}.")).AppendLine();
-        foreach (var tier in Enum.GetValues<ChestTier>())
+        foreach (var tier in tiers)
         {
             var byTier = runs.Where(run => run.ChestsByTier is not null).Select(run => run.ChestsByTier!.GetValueOrDefault(tier)).Order().ToList();
-            if (byTier.Count > 0)
+            if (byTier.Count > 0 && byTier[^1] > 0)
             {
-                text.AppendLine(string.Create(culture, $"{tier.ChestName()} per run: min {byTier[0]}, median {byTier[byTier.Count / 2]}, max {byTier[^1]}, mean {byTier.Average():0.00}.")).AppendLine();
+                text.AppendLine(string.Create(culture, $"Chests with {tier} contents per run: min {byTier[0]}, median {byTier[byTier.Count / 2]}, max {byTier[^1]}, mean {byTier.Average():0.00}.")).AppendLine();
             }
         }
+
+        var lockedChests = runs.Select(run => run.LockedChests).Order().ToList();
+        text.AppendLine(string.Create(culture, $"Locked chests per run: min {lockedChests[0]}, median {lockedChests[lockedChests.Count / 2]}, max {lockedChests[^1]}, mean {lockedChests.Average():0.00}.")).AppendLine();
 
         // Issue #974: are there as many keys as locks in the treasure rooms (their locked doors and locked chests)?
         var locks = runs.Select(run => run.TreasureLocks).Order().ToList();

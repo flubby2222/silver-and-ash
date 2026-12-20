@@ -68,7 +68,7 @@ public class KindForTableTests
         yield return ("GhoulDied", new GhoulDied(1));
         yield return ("GhoulNoticed", new GhoulNoticed(1, 0));
         yield return ("DoorOpened", new DoorOpened(1));
-        yield return ("ChestOpened", new ChestOpened(1, 0, ChestTier.Beggar));
+        yield return ("ChestOpened", new ChestOpened(1, 0));
         yield return ("SilverTaken", new SilverTaken(1, 0, 5));
         yield return ("KeyTaken", new KeyTaken(1, 0));
         yield return ("PlayerJumped", new PlayerJumped(0));

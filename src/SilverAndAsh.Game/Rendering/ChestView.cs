@@ -8,9 +8,9 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The chests, one look per tier so it shows from afar whether a key is worth it: Beggar's = brown wood, Guard's = steel
-/// blue with a handle, King's = gold with a crown, Vampire's = blood red with spikes and a dark glow. The designer's
-/// models (assets/models/chest_*.glb, issue #249); a tier whose model is missing or broken gets the placeholder boxes.
+/// The chests: there is one kind (issue #1306), so every chest has the same look - brown wood with dark bands - whatever
+/// is inside; only the lock shows. The designer's model (assets/models/chest_beggar.glb, issue #249, until the new chest
+/// model comes); if it is missing or broken, the placeholder boxes.
 /// <para>
 /// Both looks follow the chest's plan (issue #209): the front with the lock looks towards the middle of the room, the lid
 /// opens over the back edge. A locked chest shows its brass lock, an unlocked one none. An open chest stands with its
@@ -22,33 +22,21 @@ internal sealed class ChestView : IDisposable
     private static readonly Color Brass = new(176, 140, 72, 255);
     private static readonly Color Inside = new(18, 14, 14, 255);
 
-    // The Vampire's chest in the file has the middle of its pulse (175, 25, 35); the pulse runs 150 .. 200.
-    private const float VampireMiddle = 175f;
+    /// <summary>The body and band colour of every chest - in the world and on the map.</summary>
+    internal static readonly (Color Body, Color Band) Colours = (new Color(110, 76, 46, 255), new Color(56, 44, 36, 255));
 
-    private readonly Dictionary<ChestTier, TexturedModel> _models;
+    private readonly TexturedModel? _model;
     private readonly Matrix4x4[] _turns = new Matrix4x4[ChestPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[ChestPose.Parts.Count];
 
-    private ChestView(Dictionary<ChestTier, TexturedModel> models) => _models = models;
+    private ChestView(TexturedModel? model) => _model = model;
 
     /// <summary>
-    /// Loads one model per tier from <paramref name="directory"/> (chest_beggar.glb ...). A missing or broken one: a
-    /// warning in the log and the placeholder for that tier. Needs the window.
+    /// Loads the one chest model from <paramref name="directory"/> (chest_beggar.glb). Missing or broken: a warning in the
+    /// log and the placeholder. Needs the window.
     /// </summary>
-    public static ChestView Load(string directory, FileLog? log)
-    {
-        var models = new Dictionary<ChestTier, TexturedModel>();
-        foreach (var tier in Enum.GetValues<ChestTier>())
-        {
-            var path = Path.Combine(directory, $"chest_{tier.ToString().ToLowerInvariant()}.glb");
-            if (TexturedModel.TryLoad(path, ChestPose.Parts, log) is { } model)
-            {
-                models[tier] = model;
-            }
-        }
-
-        return new ChestView(models);
-    }
+    public static ChestView Load(string directory, FileLog? log) =>
+        new(TexturedModel.TryLoad(Path.Combine(directory, "chest_beggar.glb"), ChestPose.Parts, log));
 
     /// <summary>Draws all chests that are (partly) above the floor. Call between BeginFigures and EndFigures.</summary>
     public void Draw(IReadOnlyList<Chest> chests, float seconds)
@@ -61,54 +49,40 @@ internal sealed class ChestView : IDisposable
             var place = Matrix4x4.CreateRotationY(ChestPose.Yaw(chest.Plan.Front))
                 * Matrix4x4.CreateTranslation(chest.Position - new Vector3(0f, sink, 0f));
 
-            if (_models.TryGetValue(chest.Tier, out var model))
+            if (_model is { } model)
             {
-                DrawModel(model, chest, place, seconds);
+                DrawModel(model, chest, place);
             }
             else
             {
-                DrawPlaceholder(chest, place, seconds);
+                DrawPlaceholder(chest, place);
             }
         }
     }
 
     public void Dispose()
     {
-        foreach (var model in _models.Values)
-        {
-            model.Dispose();
-        }
+        _model?.Dispose();
     }
 
-    internal static (Color Body, Color Band) Colours(ChestTier tier, float seconds) => tier switch
-    {
-        ChestTier.Beggar => (new Color(110, 76, 46, 255), new Color(56, 44, 36, 255)),
-        ChestTier.Guard => (new Color(92, 112, 140, 255), new Color(52, 58, 70, 255)),
-        ChestTier.King => (new Color(214, 170, 64, 255), new Color(140, 100, 36, 255)),
-        ChestTier.Vampire => (Pulse(new Color(150, 20, 30, 255), new Color(200, 30, 40, 255), seconds), new Color(40, 10, 14, 255)),
-        _ => (Color.Magenta, Color.Magenta),
-    };
-
-    private void DrawModel(TexturedModel model, Chest chest, Matrix4x4 place, float seconds)
+    private void DrawModel(TexturedModel model, Chest chest, Matrix4x4 place)
     {
         _turns[0] = Matrix4x4.Identity;
         _turns[1] = Rig.Lift(ChestPose.LidDegrees(chest.IsOpen));
         _turns[2] = Matrix4x4.Identity;
         model.Rig.Pose(_turns, place, _frames);
 
-        // The Vampire's chest glows like the placeholder (and the HUD and the map, TierColours): brighter and darker.
-        var tint = chest.Tier == ChestTier.Vampire ? Colours(ChestTier.Vampire, seconds).Body.R / VampireMiddle : 1f;
-        model.DrawPart(0, _frames[0], tint);
-        model.DrawPart(1, _frames[1], tint);
+        model.DrawPart(0, _frames[0]);
+        model.DrawPart(1, _frames[1]);
         if (chest.IsLocked)
         {
             model.DrawPart(2, _frames[2]);
         }
     }
 
-    private static void DrawPlaceholder(Chest chest, Matrix4x4 place, float seconds)
+    private static void DrawPlaceholder(Chest chest, Matrix4x4 place)
     {
-        var (body, band) = Colours(chest.Tier, seconds);
+        var (body, band) = Colours;
 
         const float BaseHeight = Chest.Height * 0.65f;
         const float LidHeight = Chest.Height - BaseHeight;
@@ -139,16 +113,6 @@ internal sealed class ChestView : IDisposable
             // A padlock on the front.
             ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, BaseHeight - 0.08f, Chest.Depth / 2f + 0.04f) * place, new Vector3(0.16f, 0.16f, 0.06f), Brass);
         }
-    }
-
-    private static Color Pulse(Color from, Color to, float seconds)
-    {
-        var amount = 0.5f + 0.5f * MathF.Sin(seconds * 2f);
-        return new Color(
-            (byte)(from.R + (to.R - from.R) * amount),
-            (byte)(from.G + (to.G - from.G) * amount),
-            (byte)(from.B + (to.B - from.B) * amount),
-            (byte)255);
     }
 
     // Fast at first, slowing down at the top.

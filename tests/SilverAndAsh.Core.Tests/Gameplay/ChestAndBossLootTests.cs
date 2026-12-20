@@ -32,17 +32,21 @@ public class ChestAndBossLootTests
     /// <summary>Issue #1042: <see cref="NoOtherLoot"/> without the loot guarantee - for tests of Gorm's own kind rule, which the guarantee would take over in a level with no chests.</summary>
     private static readonly Balance NoGuarantee = NoOtherLoot with { Loot = NoOtherLoot.Loot with { GuaranteedWeapons = 0, GuaranteedItems = 0 } };
 
-    /// <summary>The chest of <paramref name="tier"/> with its equipment chance set to 1 - it always holds a piece (or extra silver).</summary>
-    private static Balance AlwaysEquipment(ChestTier tier) => NoOtherLoot with
+    /// <summary>The equipment chance of chests with contents of <paramref name="tier"/> set to <paramref name="chance"/>, the other tiers as they were.</summary>
+    private static ChestsBalance EquipmentChance(ChestsBalance chests, ItemTier tier, float chance) => chests with
     {
-        Chests = tier switch
+        EquipmentChance = tier switch
         {
-            ChestTier.Beggar => NoOtherLoot.Chests with { Beggar = NoOtherLoot.Chests.Beggar with { EquipmentChance = 1f } },
-            ChestTier.Guard => NoOtherLoot.Chests with { Guard = NoOtherLoot.Chests.Guard with { EquipmentChance = 1f } },
-            ChestTier.King => NoOtherLoot.Chests with { King = NoOtherLoot.Chests.King with { EquipmentChance = 1f } },
-            _ => NoOtherLoot.Chests with { Vampire = NoOtherLoot.Chests.Vampire with { EquipmentChance = 1f } },
+            ItemTier.Common => chests.EquipmentChance with { Common = chance },
+            ItemTier.Rare => chests.EquipmentChance with { Rare = chance },
+            ItemTier.Epic => chests.EquipmentChance with { Epic = chance },
+            ItemTier.Legendary => chests.EquipmentChance with { Legendary = chance },
+            _ => chests.EquipmentChance with { Vampiric = chance },
         },
     };
+
+    /// <summary>The chest with contents of <paramref name="tier"/> with its equipment chance set to 1 - it always holds a piece (or extra silver).</summary>
+    private static Balance AlwaysEquipment(ItemTier tier) => NoOtherLoot with { Chests = EquipmentChance(NoOtherLoot.Chests, tier, 1f) };
 
     /// <summary>
     /// Issue #974: <paramref name="balance"/> without the corridor of pieces per level - a lone chest then holds
@@ -54,8 +58,21 @@ public class ChestAndBossLootTests
     // A corridor along +Z: the player in row 0, the chest in row 3.
     private const string ChestMap = "#P#\n#.#\n#.#\n#.#\n#.#";
 
-    private static GameWorld ChestWorld(int seed, ChestTier tier, Balance? balance = null) =>
-        new(LevelParser.Parse(ChestMap), seed, balance ?? NoOtherLoot, chests: [new ChestPlan(1, 3, 0, tier, false, false)]);
+    /// <summary>
+    /// A chest with contents of <paramref name="tier"/> in row 3. Issue #1306: Vampiric only from a locked chest - a chest
+    /// of Vampiric is locked, and the player carries a key for it; every other one is unlocked unless <paramref name="locked"/>.
+    /// </summary>
+    private static GameWorld ChestWorld(int seed, ItemTier tier, Balance? balance = null, bool? locked = null)
+    {
+        var isLocked = locked ?? tier == ItemTier.Vampiric;
+        var world = new GameWorld(LevelParser.Parse(ChestMap), seed, balance ?? NoOtherLoot, chests: [new ChestPlan(1, 3, 0, tier, isLocked, false)]);
+        if (isLocked)
+        {
+            world.Player.AddKeys(1);
+        }
+
+        return world;
+    }
 
     /// <summary>Walks up to the chest, looks down at it and opens it with F; returns the events of opening.</summary>
     private static List<GameEvent> OpenChest(GameWorld world)
@@ -151,14 +168,14 @@ public class ChestAndBossLootTests
     private static double Tolerance(double chance) => 5 * Math.Sqrt(chance * (1 - chance) / Worlds);
 
     [Theory]
-    [InlineData(ChestTier.Beggar)]
-    [InlineData(ChestTier.Guard)]
-    [InlineData(ChestTier.King)]
-    [InlineData(ChestTier.Vampire)]
-    public void A_chest_holds_equipment_with_the_chance_of_its_tier(ChestTier tier)
+    [InlineData(ItemTier.Common)]
+    [InlineData(ItemTier.Rare)]
+    [InlineData(ItemTier.Epic)]
+    [InlineData(ItemTier.Vampiric)]
+    public void A_chest_holds_equipment_with_the_chance_of_its_tier(ItemTier tier)
     {
-        // Issue #975: only a Beggar's Chest still rolls its chance; every higher chest always holds a piece (the pool is full here).
-        var chance = tier == ChestTier.Beggar ? (double)Balance.Default.Chests.Of(tier).EquipmentChance : 1.0;
+        // Issue #975: only a chest with Common contents still rolls its chance; every higher chest always holds a piece (the pool is full here).
+        var chance = tier == ItemTier.Common ? (double)Balance.Default.Chests.EquipmentChance.Of(tier) : 1.0;
 
         var withEquipment = 0;
         for (var seed = 0; seed < Worlds; seed++)
@@ -173,20 +190,20 @@ public class ChestAndBossLootTests
     }
 
     [Theory]
-    [InlineData(ChestTier.Beggar, ItemTier.Common)]
-    [InlineData(ChestTier.Guard, ItemTier.Rare)]
-    [InlineData(ChestTier.King, ItemTier.Epic)]
-    [InlineData(ChestTier.Vampire, ItemTier.Vampiric)]
-    public void A_chest_s_equipment_is_at_least_of_its_tier_and_lies_glowing_in_its_cell(ChestTier tier, ItemTier least)
+    [InlineData(ItemTier.Common)]
+    [InlineData(ItemTier.Rare)]
+    [InlineData(ItemTier.Epic)]
+    [InlineData(ItemTier.Vampiric)]
+    public void A_chest_s_equipment_is_at_least_of_its_tier_and_lies_glowing_in_its_cell(ItemTier least)
     {
         for (var seed = 0; seed < 20; seed++)
         {
-            var world = ChestWorld(seed, tier, AlwaysEquipment(tier));
+            var world = ChestWorld(seed, least, AlwaysEquipment(least));
 
             var events = OpenChest(world);
 
             var drop = Assert.Single(world.EquipmentDrops);
-            Assert.True(drop.Piece.Tier >= least, $"Seed {seed}: {drop.Piece} ({drop.Piece.Tier}) from a {tier.ChestName()}.");
+            Assert.True(drop.Piece.Tier >= least, $"Seed {seed}: {drop.Piece} ({drop.Piece.Tier}) from a chest with {least} contents.");
             Assert.False(world.LootPool.Contains(drop.Piece));
             var dropped = Assert.Single(events.OfType<EquipmentDropped>());
             Assert.Equal((drop.Id, drop.Piece), (dropped.DropId, dropped.Piece));
@@ -202,7 +219,7 @@ public class ChestAndBossLootTests
     [Fact]
     public void An_empty_pool_gives_nothing_not_even_silver_instead()
     {
-        var world = ChestWorld(1, ChestTier.Guard, AlwaysEquipment(ChestTier.Guard));
+        var world = ChestWorld(1, ItemTier.Rare, AlwaysEquipment(ItemTier.Rare));
         EmptyThePool(world);
 
         var events = OpenChest(world);
@@ -216,9 +233,9 @@ public class ChestAndBossLootTests
     [Fact]
     public void A_chest_without_equipment_gives_no_extra_silver()
     {
-        var balance = NoOtherLoot with { Chests = NoOtherLoot.Chests with { Beggar = NoOtherLoot.Chests.Beggar with { EquipmentChance = 0f } } };
-        // Issue #975: a Guard's Chest can no longer be one without equipment (while the pool reaches); the Beggar's Chest is.
-        var world = ChestWorld(1, ChestTier.Beggar, WithoutCorridor(balance));
+        var balance = NoOtherLoot with { Chests = EquipmentChance(NoOtherLoot.Chests, ItemTier.Common, 0f) };
+        // Issue #975: a chest with Rare contents can no longer be one without equipment (while the pool reaches); one with Common contents is.
+        var world = ChestWorld(1, ItemTier.Common, WithoutCorridor(balance));
         EmptyThePool(world);
 
         OpenChest(world);
@@ -228,24 +245,14 @@ public class ChestAndBossLootTests
     }
 
     /// <summary>Issue #975: the chest of <paramref name="tier"/> rolls no equipment, and the corridor asks for none.</summary>
-    private static Balance NoEquipmentRolled(ChestTier tier)
-    {
-        var chests = NoOtherLoot.Chests;
-        chests = tier switch
-        {
-            ChestTier.Beggar => chests with { Beggar = chests.Beggar with { EquipmentChance = 0f } },
-            ChestTier.Guard => chests with { Guard = chests.Guard with { EquipmentChance = 0f } },
-            ChestTier.King => chests with { King = chests.King with { EquipmentChance = 0f } },
-            _ => chests with { Vampire = chests.Vampire with { EquipmentChance = 0f } },
-        };
-        return WithoutCorridor(NoOtherLoot with { Chests = chests });
-    }
+    private static Balance NoEquipmentRolled(ItemTier tier) =>
+        WithoutCorridor(NoOtherLoot with { Chests = EquipmentChance(NoOtherLoot.Chests, tier, 0f) });
 
     [Theory]
-    [InlineData(ChestTier.Guard)]
-    [InlineData(ChestTier.King)]
-    [InlineData(ChestTier.Vampire)]
-    public void A_chest_above_the_Beggars_always_holds_a_piece_while_the_pool_reaches(ChestTier tier)
+    [InlineData(ItemTier.Rare)]
+    [InlineData(ItemTier.Epic)]
+    [InlineData(ItemTier.Vampiric)]
+    public void A_chest_above_Common_always_holds_a_piece_while_the_pool_reaches(ItemTier tier)
     {
         for (var seed = 0; seed < 20; seed++)
         {
@@ -254,16 +261,16 @@ public class ChestAndBossLootTests
             var events = OpenChest(world);
 
             var drop = Assert.Single(events.OfType<EquipmentDropped>());
-            Assert.True(drop.Piece.Tier >= tier.LootTier());
+            Assert.True(drop.Piece.Tier >= tier);
             Assert.DoesNotContain(world.Loot, loot => loot.Kind == LootKind.Silver);
         }
     }
 
     [Theory]
-    [InlineData(ChestTier.Guard)]
-    [InlineData(ChestTier.King)]
-    [InlineData(ChestTier.Vampire)]
-    public void A_chest_above_the_Beggars_with_an_empty_pool_gives_nothing_instead(ChestTier tier)
+    [InlineData(ItemTier.Rare)]
+    [InlineData(ItemTier.Epic)]
+    [InlineData(ItemTier.Vampiric)]
+    public void A_chest_above_Common_with_an_empty_pool_gives_nothing_instead(ItemTier tier)
     {
         var world = ChestWorld(1, tier, NoEquipmentRolled(tier));
         EmptyThePool(world);
@@ -275,12 +282,47 @@ public class ChestAndBossLootTests
         Assert.Empty(world.Loot);
     }
 
+    /// <summary>
+    /// Issue #1306: Vampiric comes only from a locked chest. With only Vampiric left in the pool an unlocked chest gives
+    /// nothing, however good its contents - a locked one with the same contents gives the Vampiric piece.
+    /// </summary>
+    [Theory]
+    [InlineData(ItemTier.Common)]
+    [InlineData(ItemTier.Rare)]
+    [InlineData(ItemTier.Epic)]
+    public void Only_a_locked_chest_gives_the_vampiric_piece_that_is_left_in_the_pool(ItemTier tier)
+    {
+        foreach (var locked in new[] { false, true })
+        {
+            var world = ChestWorld(1, tier, AlwaysEquipment(tier), locked);
+            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier != ItemTier.Vampiric).ToList())
+            {
+                world.LootPool.Take(piece);
+            }
+
+            Assert.NotEmpty(world.LootPool.Left);
+
+            var events = OpenChest(world);
+
+            var dropped = events.OfType<EquipmentDropped>().ToList();
+            if (locked)
+            {
+                Assert.Equal(ItemTier.Vampiric, Assert.Single(dropped).Piece.Tier);
+            }
+            else
+            {
+                Assert.Empty(world.EquipmentDrops);
+                Assert.Empty(dropped);
+            }
+        }
+    }
+
     [Fact]
-    public void A_Beggars_Chest_that_rolled_no_equipment_gives_none_even_with_a_full_pool()
+    public void A_chest_with_Common_contents_that_rolled_no_equipment_gives_none_even_with_a_full_pool()
     {
         for (var seed = 0; seed < 20; seed++)
         {
-            var world = ChestWorld(seed, ChestTier.Beggar, NoEquipmentRolled(ChestTier.Beggar));
+            var world = ChestWorld(seed, ItemTier.Common, NoEquipmentRolled(ItemTier.Common));
 
             var events = OpenChest(world);
 
@@ -911,7 +953,7 @@ public class ChestAndBossLootTests
         static List<Equipment> Loot(int seed)
         {
             var found = new List<Equipment>();
-            var chest = ChestWorld(seed, ChestTier.King, AlwaysEquipment(ChestTier.King));
+            var chest = ChestWorld(seed, ItemTier.Epic, AlwaysEquipment(ItemTier.Epic));
             OpenChest(chest);
             found.AddRange(chest.EquipmentDrops.Select(drop => drop.Piece));
             var boss = BossWorld(seed);
@@ -945,17 +987,17 @@ public class ChestAndBossLootTests
         {
             Drops = Balance.Default.Drops with { GhoulChance = 0.5f },
             Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f },
-            Chests = Balance.Default.Chests with { King = Balance.Default.Chests.King with { EquipmentChance = 0f } },
+            Chests = EquipmentChance(Balance.Default.Chests, ItemTier.Epic, 0f),
         };
         var withEquipment = withoutEquipment with
         {
-            Chests = withoutEquipment.Chests with { King = withoutEquipment.Chests.King with { EquipmentChance = 1f } },
+            Chests = EquipmentChance(withoutEquipment.Chests, ItemTier.Epic, 1f),
         };
 
         // Only what the ghouls leave, without ids: the chest's own silver pile (no roll) takes the first loot id.
         static List<string> GhoulDrops(Balance balance, int seed, bool open)
         {
-            var world = new GameWorld(LevelParser.Parse(Map), seed, balance, chests: [new ChestPlan(1, 3, 0, ChestTier.King, false, false)]);
+            var world = new GameWorld(LevelParser.Parse(Map), seed, balance, chests: [new ChestPlan(1, 3, 0, ItemTier.Epic, false, false)]);
             WalkUpAndPressF(world, open);
             Assert.Equal(open, world.Chests[0].IsOpen);
             foreach (var ghoul in world.Ghouls)

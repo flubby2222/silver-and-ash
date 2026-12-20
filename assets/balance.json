@@ -366,24 +366,38 @@
     "height": 1.5                       // metres above its floor up to which the feet still stand on it (a jump stays on it, a ledge above does not)
   },
 
-  // Chests (decision record 0006). About every fourth combat room gets one; it rises from the floor once the room is cleared.
-  // Per tier: its share among combat-room chests (near the start / farthest away, rising in between), in a treasure room,
-  // in a locked treasure room and in a secret room (the shares of all tiers count in proportion), how often it is locked and
-  // the chance of a piece of equipment from the loot pool (at least of the chest's tier; if the pool has nothing of that
-  // tier or above: nothing). Chests give no silver and no blood vials (issue #1304) - those come from the dead.
+  // Chests (decision record 0006). About every seventh combat room gets one; it rises from the floor once the room is cleared.
+  // There is one kind of chest (issue #1306): every chest looks the same, only a lock shows. Where it stands decides the
+  // chances: per room kind (combat, treasure, secret) how often a chest is locked, and the shares of the tiers of its
+  // contents for an unlocked ("open") and a locked chest (the shares count in proportion). Vampiric comes only from a locked
+  // chest: open.vampiric must stay 0. equipmentChance: per tier of the contents, the chance of a piece of equipment from the
+  // loot pool at all (at least of that tier; if the pool has nothing of that tier or above: nothing). Chests give no silver
+  // and no blood vials (issue #1304) - those come from the dead.
   "chests": {
     "combatRoomChance": 0.15,           // provisional (#975): fewer chests
     "treasureChestsMin": 1,             // a treasure room holds 1 chest (#975: was 1 to 2; provisional)
     "treasureChestsMax": 1,
-    "goodChestsMax": 3,                 // most Guard's, King's and Vampire's Chests in a level; each gives equipment, so this keeps the corridor of loot.piecesPerLevel (#975; provisional)
-    "beggar":  { "combatShareNear": 0.8,  "combatShareFar": 0.65, "treasureShare": 0.4, "lockedTreasureShare": 0.15, "secretShare": 0, "lockedChance": 0.1,  "equipmentChance": 0.3 },
-    "guard":   { "combatShareNear": 0.18, "combatShareFar": 0.28, "treasureShare": 0.35, "lockedTreasureShare": 0.3, "secretShare": 0.35, "lockedChance": 0.35, "equipmentChance": 0.5 },
-    "king":    { "combatShareNear": 0.02, "combatShareFar": 0.07, "treasureShare": 0.2, "lockedTreasureShare": 0.45, "secretShare": 0.5, "lockedChance": 0.7,  "equipmentChance": 0.8 },
-    "vampire": { "combatShareNear": 0,    "combatShareFar": 0,    "treasureShare": 0.05, "lockedTreasureShare": 0.1, "secretShare": 0.15, "lockedChance": 1,    "equipmentChance": 1 }
+    "goodChestsMax": 3,                 // most chests above Common in a level; each gives equipment, so this keeps the corridor of loot.piecesPerLevel (#975; provisional)
+    "combat": {                         // weakest chances (provisional, #1306: taken over from the four chest kinds)
+      "lockedChance": 0.18,
+      "open":   { "common": 0.8,  "rare": 0.18, "epic": 0.02, "legendary": 0, "vampiric": 0 },   // Vampiric only from locked chests (#1306); Legendary is still empty
+      "locked": { "common": 0.39, "rare": 0.44, "epic": 0.17, "legendary": 0, "vampiric": 0 }
+    },
+    "treasure": {                       // better chances
+      "lockedChance": 0.44,
+      "open":   { "common": 0.45, "rare": 0.38, "epic": 0.17, "legendary": 0, "vampiric": 0 },
+      "locked": { "common": 0.06, "rare": 0.26, "epic": 0.51, "legendary": 0, "vampiric": 0.17 }
+    },
+    "secret": {                         // the best chances
+      "lockedChance": 0.62,
+      "open":   { "common": 0, "rare": 0.6, "epic": 0.4, "legendary": 0, "vampiric": 0 },
+      "locked": { "common": 0, "rare": 0.2, "epic": 0.56, "legendary": 0, "vampiric": 0.24 }
+    },
+    "equipmentChance": { "common": 0.3, "rare": 0.5, "epic": 0.8, "legendary": 1, "vampiric": 1 }
   },
 
   // Equipment as loot (decision records 0006 and 0008): every weapon and item lies once in the loot pool of a run, a draw takes it out.
-  // A draw gives at least the tier asked for (a chest's own tier); used up tiers go to the next higher one.
+  // A draw gives at least the tier asked for (the tier of a chest's contents); used up tiers go to the next higher one.
   "loot": {
     "higherTierChance": 0.1,            // a draw rises one tier in 10 % of cases (0 = never, 1 = always)
     "itemShare": 0.7,                   // 70 % of the draws are items, 30 % weapons (if that kind is used up in the tier: the other)

@@ -5,7 +5,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// and whatever is drawn leaves it - so there are no doubles. It belongs to the world, not to a player: in co-op all
 /// players find from the same pool.
 /// <para>
-/// A draw asks for a least tier (a chest's own tier) and always gives at least that. With a small chance it tries one
+/// A draw asks for a least tier (the tier of a chest's contents) and always gives at least that - and never more than a
+/// highest tier, if one is given (an unlocked chest never gives Vampiric, issue #1306). With a small chance it tries one
 /// tier higher first - a bonus, never a new floor: if that tier is used up, the draw goes back to the least tier. A tier
 /// without any equipment in the game (Legendary for now, issue #1305) does not count: the bonus goes on to the next tier
 /// up that has some (<see cref="ItemTiers.NextFilledAbove"/>). It is
@@ -60,8 +61,10 @@ public sealed class LootPool
     /// if that kind is used up in a tier, the other kind of that tier is taken as always. With <paramref name="exact"/>
     /// the given kind is searched through all tiers from the least tier up before the other kind is taken - the loot
     /// guarantee of a level (issue #1042); only if that kind is used up from the least tier up does the other come.
+    /// Nothing above <paramref name="highestTier"/> is ever given - neither by the rise nor because the tiers below are
+    /// used up (issue #1306: Vampiric only from a locked chest); null then, as for an empty pool.
     /// </summary>
-    public Equipment? Draw(ItemTier leastTier, bool mayRise = true, bool? item = null, bool exact = false)
+    public Equipment? Draw(ItemTier leastTier, bool mayRise = true, bool? item = null, bool exact = false, ItemTier highestTier = ItemTier.Vampiric)
     {
         // Both rolls come first and always, so how full the pool is never changes how many numbers a draw uses - nor
         // whether the kind is given.
@@ -71,17 +74,17 @@ public sealed class LootPool
 
         // The higher tier is a bonus: only that one tier is tried, then the search starts again at the least tier. An empty
         // tier in between is passed over, so the bonus never stops at a tier that cannot give anything (issue #1305).
-        if (higher && ItemTiers.NextFilledAbove(leastTier) is { } up && TakeFrom(up, wantItem, exact) is { } bonus)
+        if (higher && ItemTiers.NextFilledAbove(leastTier) is { } up && up <= highestTier && TakeFrom(up, wantItem, exact) is { } bonus)
         {
             return bonus;
         }
 
-        if (exact && TakeExact(leastTier, wantItem) is { } given)
+        if (exact && TakeExact(leastTier, highestTier, wantItem) is { } given)
         {
             return given;
         }
 
-        for (var tier = leastTier; tier <= ItemTier.Vampiric; tier++)
+        for (var tier = leastTier; tier <= highestTier; tier++)
         {
             if (TakeFrom(tier, wantItem, exact: false) is { } drawn)
             {
@@ -107,10 +110,10 @@ public sealed class LootPool
         return drawn;
     }
 
-    /// <summary>Takes a piece of exactly the wanted kind from the lowest tier from <paramref name="leastTier"/> up that has one, else null.</summary>
-    private Equipment? TakeExact(ItemTier leastTier, bool wantItem)
+    /// <summary>Takes a piece of exactly the wanted kind from the lowest tier from <paramref name="leastTier"/> up to <paramref name="highestTier"/> that has one, else null.</summary>
+    private Equipment? TakeExact(ItemTier leastTier, ItemTier highestTier, bool wantItem)
     {
-        for (var tier = leastTier; tier <= ItemTier.Vampiric; tier++)
+        for (var tier = leastTier; tier <= highestTier; tier++)
         {
             if (TakeFrom(tier, wantItem, exact: true) is { } drawn)
             {

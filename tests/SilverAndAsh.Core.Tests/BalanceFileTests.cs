@@ -629,23 +629,27 @@ public class BalanceFileTests
     }
 
     [Fact]
-    public void A_chest_tier_written_in_part_keeps_the_other_standards_of_its_own_tier()
+    public void A_chest_place_written_in_part_keeps_the_other_standards_of_its_own_place()
     {
-        var result = BalanceFile.Parse("""{ "chests": { "guard": { "lockedChance": 0.5 } } }""");
+        var result = BalanceFile.Parse("""{ "chests": { "treasure": { "lockedChance": 0.5, "locked": { "rare": 0.3 } } } }""");
 
-        Assert.Equal(Balance.Default.Chests.Guard with { LockedChance = 0.5f }, result.Balance.Chests.Guard);
-        Assert.Equal(Balance.Default.Chests.King, result.Balance.Chests.King);
+        var standard = Balance.Default.Chests;
+        Assert.Equal(
+            standard.Treasure with { LockedChance = 0.5f, Locked = standard.Treasure.Locked with { Rare = 0.3f } },
+            result.Balance.Chests.Treasure);
+        Assert.Equal(standard.Secret, result.Balance.Chests.Secret);
         Assert.Empty(result.Warnings);
     }
 
     [Theory]
     [InlineData("""{ "chests": { "combatRoomChance": 1.5 } }""", "chests.combatRoomChance")]
-    [InlineData("""{ "chests": { "king": { "lockedChance": 2 } } }""", "chests.king.lockedChance")]
-    [InlineData("""{ "chests": { "beggar": { "bloodVialChance": 1.1 } } }""", "chests.beggar.bloodVialChance")]
-    [InlineData("""{ "chests": { "guard": { "silverMin": -5 } } }""", "chests.guard.silverMin")]
-    [InlineData("""{ "chests": { "vampire": { "equipmentChance": 1.5 } } }""", "chests.vampire.equipmentChance")]
-    [InlineData("""{ "chests": { "beggar": { "equipmentChance": -0.1 } } }""", "chests.beggar.equipmentChance")]
-    public void Wrong_chest_values_fall_back_to_their_tiers_standard(string json, string name)
+    [InlineData("""{ "chests": { "treasure": { "lockedChance": 2 } } }""", "chests.treasure.lockedChance")]
+    [InlineData("""{ "chests": { "combat": { "open": { "common": -1.1 } } } }""", "chests.combat.open.common")]
+    [InlineData("""{ "chests": { "secret": { "locked": { "epic": -5 } } } }""", "chests.secret.locked.epic")]
+    [InlineData("""{ "chests": { "equipmentChance": { "vampiric": 1.5 } } }""", "chests.equipmentChance.vampiric")]
+    [InlineData("""{ "chests": { "equipmentChance": { "common": -0.1 } } }""", "chests.equipmentChance.common")]
+    [InlineData("""{ "chests": { "treasure": { "open": { "vampiric": 0.1 } } } }""", "chests.treasure.open.vampiric")]
+    public void Wrong_chest_values_fall_back_to_their_standard(string json, string name)
     {
         var result = BalanceFile.Parse(json);
 
@@ -684,24 +688,30 @@ public class BalanceFileTests
     }
 
     [Fact]
-    public void The_removed_chest_silver_and_vial_keys_are_reported_and_change_nothing()
+    public void The_removed_chest_kinds_and_their_silver_and_vial_keys_are_reported_and_change_nothing()
     {
-        var result = BalanceFile.Parse("""{ "chests": { "king": { "silverMin": 40, "silverMax": 60, "bloodVialChance": 0.5 } } }""");
+        // Issue #1306: the four chest kinds are gone, and with them the place of the silver and vial keys of issue #1304.
+        var result = BalanceFile.Parse("""{ "chests": { "king": { "silverMin": 40, "silverMax": 60, "bloodVialChance": 0.5 }, "beggar": { "secretShare": 0 } } }""");
 
         Assert.Equal(Balance.Default.Chests, result.Balance.Chests);
-        Assert.Contains(result.Warnings, w => w.Contains("chests.king.silverMin"));
-        Assert.Contains(result.Warnings, w => w.Contains("chests.king.bloodVialChance"));
+        Assert.Contains(result.Warnings, w => w.Contains("chests.king"));
+        Assert.Contains(result.Warnings, w => w.Contains("chests.beggar"));
     }
 
     [Fact]
     public void Chests_may_hold_nothing_and_never_stand_in_combat_rooms()
     {
         var result = BalanceFile.Parse("""
-            { "chests": { "combatRoomChance": 0, "vampire": { "treasureShare": 0, "lockedTreasureShare": 0, "secretShare": 0, "lockedChance": 0, "equipmentChance": 0 } } }
+            { "chests": { "combatRoomChance": 0,
+              "secret": { "lockedChance": 0,
+                "open": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 },
+                "locked": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 } },
+              "equipmentChance": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 } } }
             """);
 
         Assert.Equal(0f, result.Balance.Chests.CombatRoomChance);
-        Assert.Equal(new ChestTierBalance(), result.Balance.Chests.Vampire);
+        Assert.Equal(new ChestPlaceBalance(), result.Balance.Chests.Secret);
+        Assert.Equal(new ItemTierValues(), result.Balance.Chests.EquipmentChance);
         Assert.Empty(result.Warnings);
     }
 

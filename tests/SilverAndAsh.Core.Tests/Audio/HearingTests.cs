@@ -211,7 +211,7 @@ public class HearingTests
     public void A_chest_opened_by_the_listener_is_still_heard_from_the_chest()
     {
         // Opening is the chest's sound, not the player's body: it has a player, but is no IPlayerSound.
-        var chest = new ChestOpened(4, 0, ChestTier.Guard) { Place = Ears + new Vector3(-Middle, 0f, 0f) };
+        var chest = new ChestOpened(4, 0) { Place = Ears + new Vector3(-Middle, 0f, 0f) };
 
         Assert.Equal(Values.MaxPan, Hearing.MixFor(chest, new SoundListener(0, Ears, Vector3.UnitZ), Values).Pan, Tolerance);
     }

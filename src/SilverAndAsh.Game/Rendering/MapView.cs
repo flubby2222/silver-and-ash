@@ -120,12 +120,12 @@ internal static class MapView
             }
         }
 
-        // Unopened chests: a small box in the tier's colour with its band, a padlock if locked.
+        // Unopened chests: a small box in the chest colour with its band (one kind of chest, issue #1306), a padlock if locked.
         foreach (var chest in world.KnownChests)
         {
             var place = ToScreen(chest.Position.X / Level.CellSize, chest.Position.Z / Level.CellSize);
             var box = new Vector2(MathF.Max(size * 0.7f, 9f), MathF.Max(size * 0.5f, 7f));
-            var (body, band) = ChestView.Colours(chest.Tier, seconds);
+            var (body, band) = ChestView.Colours;
             var corner = place - (box / 2f);
             Raylib.DrawRectangleV(corner - Vector2.One, box + (2f * Vector2.One), LockDark);
             Raylib.DrawRectangleV(corner, box, body);
