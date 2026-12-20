@@ -1,0 +1,32 @@
+{
+ "scherben": {
+  "A": {
+   "scherben_zahl": 9,
+   "flaeche_mittel_px": 837.7,
+   "flaeche_min_px": 415,
+   "flaeche_max_px": 1391,
+   "silhouette_px": 7539,
+   "kante_mittel_px": 53.1,
+   "dauer_gesamt_s": 2.8,
+   "dauer_ticks": 168,
+   "platzen_bei_s": 1.45,
+   "risse_ab_s": 1.15,
+   "lebensdauer_scherben_s": 1.0,
+   "lebensdauer_ticks": 60
+  },
+  "B": {
+   "scherben_zahl": 46,
+   "flaeche_mittel_px": 163.9,
+   "flaeche_min_px": 78,
+   "flaeche_max_px": 293,
+   "silhouette_px": 7539,
+   "kante_mittel_px": 21.3,
+   "dauer_gesamt_s": 2.8,
+   "dauer_ticks": 168,
+   "platzen_bei_s": 1.45,
+   "risse_ab_s": 1.15,
+   "lebensdauer_scherben_s": 0.75,
+   "lebensdauer_ticks": 45
+  }
+ }
+}
