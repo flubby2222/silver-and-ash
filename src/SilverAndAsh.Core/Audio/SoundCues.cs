@@ -996,6 +996,7 @@ public sealed class SoundCues
                 continue;
             }
 
+            PushWaitingBehind(kind, now);
             if (PlanFollowUp(kind, mix, now))
             {
                 continue;
@@ -1063,6 +1064,27 @@ public sealed class SoundCues
         _followUps.RemoveAll(pending => pending.Kind == kind);
         _followUps.Add(new PendingFollowUp(kind, now + delay, mix));
         return true;
+    }
+
+    /// <summary>
+    /// A level up without a point that comes while the point sound waits starts its own sound (issue #1333): the waiting
+    /// point sound moves back behind the newest level up sound, never over it.
+    /// </summary>
+    private void PushWaitingBehind(SoundKind kind, long now)
+    {
+        if (kind != SoundKind.LevelUp)
+        {
+            return;
+        }
+
+        var behind = now + (int)Math.Ceiling(SoundBoard.LevelUpSoundSeconds * SimulationClock.TicksPerSecond);
+        for (var i = 0; i < _followUps.Count; i++)
+        {
+            if (_followUps[i].Kind == SoundKind.SkillPoint && _followUps[i].DueTick < behind)
+            {
+                _followUps[i] = _followUps[i] with { DueTick = behind };
+            }
+        }
     }
 
     /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come, in the order they were planned.</summary>

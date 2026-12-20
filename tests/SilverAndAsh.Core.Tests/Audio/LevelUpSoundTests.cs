@@ -159,6 +159,26 @@ public class LevelUpSoundTests
     }
 
     [Fact]
+    public void A_level_up_without_a_point_that_comes_while_the_point_waits_moves_the_point_sound_behind_its_own()
+    {
+        var world = Hall();
+        var cues = new SoundCues(1);
+        const int secondAt = 20;
+        var heard = Heard(cues, world, ClimbTo(world, Step), secondAt);
+        var laterEvents = new List<GameEvent>();
+        world.Player.AddExperience(world.Player.ExperienceToNextLevel, laterEvents);
+        Assert.Single(laterEvents.OfType<LevelUp>());
+        Assert.DoesNotContain(laterEvents, e => e is SkillPointGained);
+
+        heard.AddRange(Heard(cues, world, laterEvents, 5 * SimulationClock.TicksPerSecond).Select(h => (h.Tick + secondAt, h.Cue)));
+
+        Assert.Equal(2, heard.Count(h => h.Cue.File == LevelUpFile));
+        var point = Assert.Single(heard, h => h.Cue.File == SkillPointFile);
+        var ends = secondAt + (int)Math.Ceiling(Seconds(LevelUpFile) * SimulationClock.TicksPerSecond);
+        Assert.Equal(ends, point.Tick);
+    }
+
+    [Fact]
     public void A_new_run_forgets_the_point_that_still_waits()
     {
         var world = Hall();
