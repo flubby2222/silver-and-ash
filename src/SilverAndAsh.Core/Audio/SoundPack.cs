@@ -104,9 +104,10 @@ public sealed class SoundPack
         [SoundKind.EquipmentTaken] = ["p1-aufheben-ausruestung.wav"],
         [SoundKind.VampiricEquipmentTaken] = ["p1-aufheben-ausruestung.wav"],
 
-        // Issue #375: not from the pack, but the strike with choir from the listening test of issue #372
-        // (tools/audio/skillpunkt.py). Several level ups in one tick play it once, like every other set.
-        [SoundKind.SkillPoint] = ["skillpunkt.wav"],
+        // Issue #1333: set J-b of the listening test of issue #1262 (tools/audio/levelaufstieg.py): the level up's run, and
+        // after it the skill point's answer. Several level ups in one tick play each once, like every other set.
+        [SoundKind.LevelUp] = ["levelaufstieg.wav"],
+        [SoundKind.SkillPoint] = ["skillpunkt-erhalten.wav"],
 
         // Issue #605: the breaking column, from round 4 of its listening test (tools/audio/saeulenklang.py). Stage 2 is
         // on purpose the brighter take, stage 1 and the break the duller one - the human's choice, not to be evened out.
