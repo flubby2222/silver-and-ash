@@ -13,15 +13,15 @@ dem Boden, also auf der Grenze der beiden Tuerzellen; der Durchgang laeuft entla
 Das Portal fuellt 4 m Wandbreite (x = -2 .. 2) und 6 m Hoehe (die Raumhoehe); die lichte Oeffnung ist 2 m breit und
 5,2 m hoch.
 
-  door_boss.glb             die beiden Fluegel leaf_a (Drehpunkt x = +1) und leaf_b (Drehpunkt x = -1), Atlas 128 x 128,
+  door_boss.glb             die beiden Fluegel leaf_a (Drehpunkt x = +0,9) und leaf_b (Drehpunkt x = -0,9), Atlas 128 x 128,
                             hoechstens 32 Farben, Holz und Eisen des Bosstors.
-  door_frame_boss_<v>.glb   das Steinportal fuer die Wandvariante v (a, b, c): portal_front (Stein der +z-Seite) und
+  door_frame_boss_<v>.glb   das Steinportal fuer die Wandvariante v (a, b, c, d): portal_front (Stein der +z-Seite) und
                             portal_back (Stein der -z-Seite). Atlas 128 x 64: links die echte Wand-Textur der Variante
                             (bitgleich gelesen), rechts dieselbe Kachel als Werkstein (Fassung "blau" wie door.py).
 
 Steinflaechen tragen Textur-Koordinaten aus der Welt (eine 64-px-Kachel je Meter, an den Metergrenzen geteilt). Jeder
 Koerper ist rundum geschlossen (Art-Bible, Regel 21): das Portal bekommt Kappen an der Tuerebene (z = 0), an den Seiten,
-oben und unten; Sockel, Kaempfer, Strebepfeiler und Fialen sind eigene geschlossene Koerper, die das Portal schneiden.
+oben und unten. Alle Laeufe schliessen ohne vorstehende Platten an die Wand an.
 Wo das Teilen an den Metergrenzen eine Kante zerreisst, fuegt heal() die fehlende Ecke ein; das Skript bricht ab, wenn
 danach noch eine Kante offen ist.
 """
@@ -46,8 +46,7 @@ SOURCES = os.path.join(TOOLS, "boss_portal_sources.sha256")
 
 TOP = 6.0                     # Raumhoehe = Oberkante des Portals
 POST = 2.0                    # Portal fuellt x = -2 .. 2
-SOCKEL = 0.5
-DOOR_Z = 0.12                 # Fluegel: z = -0.12 .. 0.12 (Dicke 0,24)
+DOOR_Z = 0.06                 # halbe Blattdicke
 BACK_Z = 0.0                  # Kappe jeder Portalseite in der Tuerebene: die beiden Haelften stossen ohne Spalt aneinander
 
 STRAP_Y = (1.1, 1.95, 2.8)    # drei gleiche Beschlaege, Abstand 0,85 m; der oberste liegt unter dem Bogenansatz (3,2 m)
@@ -196,6 +195,14 @@ def pyramid(part, cx, y0, cz, half, tip, field):
         W(part, [a, b, t], ((a[0] + b[0]) / 2 - cx, 0.4, (a[2] + b[2]) / 2 - cz), field)
 
 
+def zbox(part, sz, x0, x1, y0, y1, z_out, field="werk"):
+    """Koerper vor der Wandebene der Seite sz (z von 1 bis z_out), x0..x1 positiv; fuer beide x-Seiten gespiegelt."""
+    lo, hi = sorted((sz * 1.0, sz * z_out))
+    for sx in (1, -1):
+        a, b = sorted((sx * x0, sx * x1))
+        ebox(part, (a, y0, lo), (b, y1, hi), field)
+
+
 def heal(part):
     """T-Ecken schliessen: liegt die Ecke einer anderen Flaeche mitten auf einer Kante, wird sie in diese Flaeche eingefuegt
     (Textur-Koordinate entlang der Kante gemischt). Danach teilen sich beide Flaechen die Kante ohne Luecke."""
@@ -252,14 +259,6 @@ def mirror(sx, sz, x, y, z):
     return (sx * x, y, sz * z)
 
 
-def zbox(part, sz, x0, x1, y0, y1, z_out, field="werk"):
-    """Koerper vor der Wandebene der Seite sz (z von 1 bis z_out), x0..x1 positiv; fuer beide x-Seiten gespiegelt."""
-    lo, hi = sorted((sz * 1.0, sz * z_out))
-    for sx in (1, -1):
-        a, b = sorted((sx * x0, sx * x1))
-        ebox(part, (a, y0, lo), (b, y1, hi), field)
-
-
 def pointed_portal(part, sz, hw_in, xc, spring, widths, zs):
     """Eine Seite (sz) des Spitzbogen-Portals mit gestuften Laeufen, als geschlossener Koerper zwischen Wandebene (|z| = 1)
     und Tuerebene (z = BACK_Z). Alle Kreise teilen den Mittelpunkt (xc, spring), xc < 0."""
@@ -268,6 +267,9 @@ def pointed_portal(part, sz, hw_in, xc, spring, widths, zs):
     Rs = [R_in + sum(widths[k:]) for k in range(n)] + [R_in]
     hws = [R + xc for R in Rs]
     depths = [1.0] + list(zs) + [BACK_Z]
+    # Am Ansatz tritt der Bogen zurueck. Unterhalb bleibt das volle
+    # Gewaende stehen, darueber schwenkt das Kopffeld in die Stufen.
+    arch_depths = [1.0, 0.50, 0.30, 0.095, BACK_Z]
     a0 = arc_pts(xc, Rs[0], spring)
     a_in = arc_pts(xc, R_in, spring)
     for sx in (1, -1):
@@ -281,18 +283,21 @@ def pointed_portal(part, sz, hw_in, xc, spring, widths, zs):
         for k in range(n):                                    # Lauf k: Bogenring und Pfostenband bei Tiefe zs[k]
             a, b = arc_pts(xc, Rs[k], spring), arc_pts(xc, Rs[k + 1], spring)
             for j in range(len(a) - 1):
-                W(part, [mirror(sx, sz, a[j][0], a[j][1], zs[k]), mirror(sx, sz, a[j + 1][0], a[j + 1][1], zs[k]),
-                         mirror(sx, sz, b[j + 1][0], b[j + 1][1], zs[k]), mirror(sx, sz, b[j][0], b[j][1], zs[k])],
+                W(part, [mirror(sx, sz, a[j][0], a[j][1], arch_depths[k + 1]), mirror(sx, sz, a[j + 1][0], a[j + 1][1], arch_depths[k + 1]),
+                         mirror(sx, sz, b[j + 1][0], b[j + 1][1], arch_depths[k + 1]), mirror(sx, sz, b[j][0], b[j][1], arch_depths[k + 1])],
                   (0, 0, sz), "werk")
+            W(part, [mirror(sx, sz, x, spring, z) for x, z in
+                     ((hws[k], zs[k]), (hws[k + 1], zs[k]), (hws[k + 1], arch_depths[k + 1]),
+                      (hws[k], arch_depths[k + 1]))], (0, 1, 0), "werk")
             W(part, [mirror(sx, sz, hws[k + 1], 0, zs[k]), mirror(sx, sz, hws[k], 0, zs[k]),
                      mirror(sx, sz, hws[k], spring, zs[k]), mirror(sx, sz, hws[k + 1], spring, zs[k])], (0, 0, sz), "werk")
         for k in range(n + 1):                                # Leibungen
             a = arc_pts(xc, Rs[k], spring)
             for j in range(len(a) - 1):
                 mx, my = (a[j][0] + a[j + 1][0]) / 2, (a[j][1] + a[j + 1][1]) / 2
-                W(part, [mirror(sx, sz, a[j][0], a[j][1], depths[k]), mirror(sx, sz, a[j + 1][0], a[j + 1][1], depths[k]),
-                         mirror(sx, sz, a[j + 1][0], a[j + 1][1], depths[k + 1]),
-                         mirror(sx, sz, a[j][0], a[j][1], depths[k + 1])], (sx * (xc - mx), spring - my, 0), "stone")
+                W(part, [mirror(sx, sz, a[j][0], a[j][1], arch_depths[k]), mirror(sx, sz, a[j + 1][0], a[j + 1][1], arch_depths[k]),
+                         mirror(sx, sz, a[j + 1][0], a[j + 1][1], arch_depths[k + 1]),
+                         mirror(sx, sz, a[j][0], a[j][1], arch_depths[k + 1])], (sx * (xc - mx), spring - my, 0), "stone")
             x = sx * hws[k]
             W(part, [(x, 0, sz * depths[k]), (x, 0, sz * depths[k + 1]), (x, spring, sz * depths[k + 1]),
                      (x, spring, sz * depths[k])], (-sx, 0, 0), "stone")
@@ -310,18 +315,17 @@ def pointed_portal(part, sz, hw_in, xc, spring, widths, zs):
                      mirror(sx, sz, POST, 0, depths[k + 1]), mirror(sx, sz, hws[k], 0, depths[k + 1])], (0, -1, 0), "stone")
     lo, hi = sorted((sz * BACK_Z, sz * 1.0))                  # Kappe oben (Decke des Raums)
     W(part, [(-POST, TOP, lo), (POST, TOP, lo), (POST, TOP, hi), (-POST, TOP, hi)], (0, 1, 0), "stone")
-    zbox(part, sz, hw_in, POST, 0.0, SOCKEL, 1.125)                           # Sockel
-    zbox(part, sz, hw_in, hws[0] + 0.12, spring - 0.125, spring, 1.125)       # Kaempfer
     return Rs, hws
 
 
 def portal():
-    """Dreilauf-Spitzbogen, Strebepfeiler mit Fialen. Oeffnung 2,0 m, Scheitel der Oeffnung 5,2 m."""
+    """Dreilauf-Spitzbogen mit geschlossenem Gewaende, Strebepfeilern und Fialen. Oeffnung 2,0 m, Scheitel der Oeffnung 5,2 m."""
     parts = []
     for sz, name in ((1, "portal_front"), (-1, "portal_back")):
         part = Part(name, (0, 0, 0), FRAME_UV)
         pointed_portal(part, sz, 1.0, -1.5, 3.2, [0.2, 0.2, 0.2], [0.85, 0.6, 0.35])
-        zbox(part, sz, 1.72, POST, SOCKEL, 5.3, 1.24)                          # Strebepfeiler
+        # Strebepfeiler: voller Querschnitt gerade vom Boden (y = 0) bis zur Deckplatte, ohne Sockel und ohne Kaempfer
+        zbox(part, sz, 1.72, POST, 0.0, 5.3, 1.24)
         zbox(part, sz, 1.66, POST, 5.3, 5.45, 1.3)                             # Deckplatte
         for sx in (1, -1):
             pyramid(part, sx * 1.86, 5.45, sz * 1.15, 0.12, 5.95, "werk")      # Fiale
@@ -333,11 +337,10 @@ def portal():
 
 def arc_leaf(hw, spring, apex, n=8):
     """Rechte Haelfte der Spitzbogenform des Fluegels: (hw, spring) bis (0, apex)."""
-    rise = apex - spring
-    R = (rise * rise + hw * hw) / (2 * hw)
-    cx = hw - R
-    a_end = math.atan2(rise, R - hw)
-    return [(cx + R * math.cos(a_end * k / n), spring + R * math.sin(a_end * k / n)) for k in range(n + 1)]
+    # Die Schulter verjuengt sich schon am Ansatz, damit sie beim
+    # Schwenken an der innersten Stufe vorbeikommt.
+    return [(hw * (1 - t) * (1 + 0.43 * t), spring + (apex - spring) * t)
+            for t in (k / n for k in range(n + 1))]
 
 
 def strap(part, x_hinge, side, y, length, half, z0, z1):
@@ -353,15 +356,15 @@ def faces2(thick, proud):
 
 def leaves():
     """Zwei Fluegel im Spitzbogen; je Seite drei gleiche Beschlaege, die hohe Platte unten und die Mittelleiste."""
-    spring, apex, hwL, thick = 3.2, 5.18, 0.99, 2 * DOOR_Z
+    spring, apex, hwL, thick = 3.2, 5.02, 0.95, 2 * DOOR_Z
     out = []
     for side, name in ((1, "leaf_a"), (-1, "leaf_b")):
-        part = Part(name, (side * 1.0, 0, 0), LEAF_UV)
+        part = Part(name, (side * 0.90, 0, 0), LEAF_UV)
         poly = [(side * x, y) for x, y in [(0.0, 0.0), (hwL, 0.0)] + arc_leaf(hwL, spring, apex)]
         ext(part, poly, -thick / 2, thick / 2, "planks")
         for z0, z1 in faces2(thick, 0.03):
             for y in STRAP_Y:
-                strap(part, side * hwL, side, y, 0.8, 0.075, z0, z1)
+                strap(part, side * 0.90, side, y, 0.8, 0.075, z0, z1)
             xa, xb = sorted((side * 0.12, side * (hwL - 0.12)))
             ext(part, [(xa, PLATE[0]), (xb, PLATE[0]), (xb, PLATE[1]), (xa, PLATE[1])], z0, z1, "plate")
             xa, xb = sorted((side * 0.0, side * 0.08))

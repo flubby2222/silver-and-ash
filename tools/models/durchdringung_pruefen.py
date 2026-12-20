@@ -80,4 +80,5 @@ def main():
     print("ERGEBNIS", "frei" if total == 0 else "durchdringt (%d Dreieckspaare)" % total)
 
 
-main()
+if __name__ == '__main__':
+    main()

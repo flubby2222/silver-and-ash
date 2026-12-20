@@ -4,9 +4,9 @@ namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
 /// The stone frame around a door (issue #303): one model per door kind and wall variant,
-/// assets/models/door_frame_{normal,locked,boss}_{a,b,c}.glb. Each is built on the real wall texture of its variant - the
+/// assets/models/door_frame_{normal,locked,boss}_{a,b,c,d}.glb. Each is built on the real wall texture of its variant - the
 /// arch field and the reveals continue the wall around them - plus the same tile as brighter dressed stone for the arch
-/// rings and the plates at the springing and the foot.
+/// rings and jambs.
 /// <para>
 /// The boss portal (issue #568, tools/models/boss_portal.py) spans both cells of the boss door and is as high as the
 /// rooms it joins (<see cref="CellsWide"/>, <see cref="Height"/>); its origin lies in the middle of the two cells.

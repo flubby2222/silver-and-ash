@@ -103,4 +103,5 @@ def main():
             save_png(shot(loc, tgt, fov)[::-1], os.path.join(OUT, "door-%s-%s.png" % (kind, name)))
 
 
-main()
+if __name__ == '__main__':
+    main()
