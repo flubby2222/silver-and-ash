@@ -8,7 +8,7 @@ public class DoorPoseTests
 {
     private const float Tolerance = 0.0001f;
 
-    // The pivots as in tools/models/door.py: hinges at the outer edges of the passage, the lock on the leaf.
+    // Reference pivots for the rig calculation: hinges at the outer edges of the passage, the lock on the leaf.
     private static readonly Vector3[] DoublePivots = [new(0.895f, 0f, 0f), new(-0.895f, 0f, 0f)];
     private static readonly Vector3[] LockedPivots = [new(0.865f, 0f, 0f), new(-0.4f, 1f, 0f)];
 
@@ -104,6 +104,36 @@ public class DoorPoseTests
         Assert.Equal(80f, angle, 0.01f);
         Assert.True(lockAt.Z > 1f, $"The lock must swing with the leaf to +z, not stay at z = {lockAt.Z}.");
         Assert.Equal(1f, lockAt.Y, Tolerance);
+    }
+
+    [Theory]
+    [InlineData(DoorKind.Normal)]
+    [InlineData(DoorKind.Locked)]
+    [InlineData(DoorKind.Boss)]
+    public void Leaves_only_rotate_about_fixed_hinges_in_either_direction(DoorKind kind)
+    {
+        var turns = new Matrix4x4[DoorPose.Parts(kind).Count];
+        foreach (var direction in new[] { -1f, 1f })
+        {
+            for (var step = 0; step <= 100; step++)
+            {
+                var fraction = step / 100f;
+                DoorPose.Turns(kind, fraction, direction > 0, turns);
+                for (var i = 0; i < turns.Length; i++)
+                {
+                    if (DoorPose.Parts(kind)[i].Name == DoorPose.Lock)
+                    {
+                        Assert.True(turns[i].IsIdentity);
+                        continue;
+                    }
+
+                    var sign = DoorPose.Parts(kind)[i].Name == DoorPose.LeafB ? -direction : direction;
+                    var angle = DoorPose.OpenDegrees(kind) * MathF.PI / 180f * DoorPose.Ease(fraction) * sign;
+                    Assert.Equal(Matrix4x4.CreateRotationY(angle), turns[i]);
+                    Assert.Equal(Vector3.Zero, turns[i].Translation);
+                }
+            }
+        }
     }
 
     [Fact]
