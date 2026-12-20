@@ -149,4 +149,40 @@ public class LevelUpSheetTests
         Assert.Equal($"{player.Health} / {player.MaxHealth}", Row(values, "Health").Before);
         Assert.NotNull(Row(values, "Health").After);
     }
+
+    [Theory]
+    [InlineData(Boon.Health, 1)]
+    [InlineData(Boon.Damage, 1)]
+    [InlineData(Boon.StaminaRegen, 1)]
+    [InlineData(Boon.Experience, 1)]
+    [InlineData(Boon.Health, 4)]
+    [InlineData(Boon.Damage, 4)]
+    [InlineData(Boon.StaminaRegen, 4)]
+    [InlineData(Boon.Experience, 4)]
+    public void The_preview_of_a_boon_equals_the_values_after_the_real_choice(Boon boon, int levelUps)
+    {
+        var world = new GameWorld(LevelParser.Parse("P"), balance: OfferAll);
+        var player = world.Player;
+        for (var i = 0; i < levelUps; i++)
+        {
+            LevelUp(player);
+        }
+
+        // Earlier boons of the same kind count too (the damage rules and the sums grow with them).
+        for (var i = 0; i < levelUps - 1; i++)
+        {
+            Assert.True(player.Choose(boon, []));
+        }
+
+        var preview = LevelUpSheet.For(world, player, boon);
+        Assert.True(player.Choose(boon, []));
+        var after = LevelUpSheet.For(world, player, null);
+
+        var rows = preview.Rows.Where(row => row.Label is not ("Level" or "Skill points")).ToList();
+        Assert.Equal(7, rows.Count);
+        foreach (var row in rows)
+        {
+            Assert.Equal(Row(after, row.Label).Before, row.After ?? row.Before);
+        }
+    }
 }

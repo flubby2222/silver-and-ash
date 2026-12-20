@@ -158,4 +158,70 @@ public class LevelUpLayoutTests
         Assert.Equal("[1] [2] [3] or click to choose    [X] later", LevelUpLayout.Hint(3));
         Assert.Equal("[1] [2] or click to choose    [X] later", LevelUpLayout.Hint(2));
     }
+
+    [Fact]
+    public void A_click_on_the_last_row_of_a_card_hits_it_and_one_below_does_not()
+    {
+        var (_, content) = Waiting();
+        var canvas = MenuCanvas.For(854, 480);
+        var page = Layout.Build(canvas, content, null);
+
+        for (var i = 0; i < page.Cards.Count; i++)
+        {
+            var rect = page.Cards[i].Rect;
+            Assert.Equal(i, page.CardAt(new Vector2(rect.CentreX, rect.Bottom - 1)));
+            Assert.Equal(i, page.CardAt(new Vector2(rect.Right - 1, rect.Bottom - 1)));
+            Assert.NotEqual(i, page.CardAt(new Vector2(rect.CentreX, rect.Bottom)));
+        }
+    }
+
+    [Fact]
+    public void Every_card_names_its_key_and_the_count_of_its_boon_before_and_after()
+    {
+        var all = Balance.Default with { Boons = Balance.Default.Boons with { Offered = Enum.GetValues<Boon>().Length } };
+        var world = new GameWorld(LevelParser.Parse("P"), balance: all);
+        for (var i = 0; i < 2; i++)
+        {
+            world.Player.AddExperience(world.Player.ExperienceToNextLevel - world.Player.Experience, []);
+        }
+
+        Assert.True(world.Player.Choose(Boon.Damage, []));
+
+        var cards = LevelUpContent.Of(world, world.Player).Cards;
+
+        Assert.Equal(Enum.GetValues<Boon>().Length, cards.Count);
+        Assert.Equal(["[1]", "[2]", "[3]", "[4]"], cards.Select(card => card.Key).ToArray());
+        Assert.Equal("1 > 2", cards.Single(card => card.Boon == Boon.Damage).Count);
+        Assert.All(cards.Where(card => card.Boon != Boon.Damage), card => Assert.Equal("0 > 1", card.Count));
+    }
+
+    [Fact]
+    public void The_long_blade_stands_left_of_the_other_pictures_so_its_tip_keeps_its_distance_to_the_text()
+    {
+        var all = Balance.Default with { Boons = Balance.Default.Boons with { Offered = Enum.GetValues<Boon>().Length } };
+        var world = new GameWorld(LevelParser.Parse("P"), balance: all);
+        world.Player.AddExperience(world.Player.ExperienceToNextLevel - world.Player.Experience, []);
+        var page = Layout.Build(MenuCanvas.For(854, 480), LevelUpContent.Of(world, world.Player), null);
+
+        var blade = page.Cards.Single(card => card.Icon == LevelUpIcon.Blade);
+        var eye = page.Cards.Single(card => card.Icon == LevelUpIcon.Eye);
+
+        Assert.Equal(eye.IconX - 8, blade.IconX);
+    }
+
+    [Fact]
+    public void A_name_and_its_value_keep_at_least_twenty_pixels_between_them_in_every_row()
+    {
+        var (_, content) = Waiting(Balance.Default.Skills.LevelsPerPoint, Balance.Default.Skills.LevelsPerPoint - 1);
+        var canvas = MenuCanvas.For(854, 480);
+
+        for (var target = 0; target < content.Cards.Count; target++)
+        {
+            foreach (var row in Layout.Build(canvas, content, target).Rows)
+            {
+                var gap = row.Before.X - (row.Label.X + Measure(row.Label.Text, row.Label.Scale));
+                Assert.True(gap >= 20, $"{row.Label.Text} of card {target} is only {gap} px from its value");
+            }
+        }
+    }
 }

@@ -172,7 +172,7 @@ public sealed class LevelUpLayout
     private const int HeaderHeight = 34;
     private const int HeaderRise = 42;
     private const int Space = 3 * RowScale;
-    private const int NameValueGap = 14;
+    private const int NameValueGap = 22;
     private const int HeaderGap = 10;
     private const int PanelMargin = 18;
 
@@ -205,7 +205,6 @@ public sealed class LevelUpLayout
 
         var header = new MenuRect(left, top - HeaderRise, total, HeaderHeight);
         var headerTop = (int)header.Y;
-        var capScaled = _cap * RowScale;
         var toText = shown.ToLevel.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var fromText = shown.FromLevel.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var toX = left + total - 14 - _measure(toText, RowScale);
@@ -264,6 +263,10 @@ public sealed class LevelUpLayout
         return need + PanelMargin;
     }
 
+    // The long blade of the HUD sprite ends at the right edge of its picture: moved left so its tip keeps the distance of
+    // the design (about 8 pixels) to the effect text.
+    private static int IconShift(LevelUpIcon icon) => icon == LevelUpIcon.Blade ? 8 : 0;
+
     private List<LevelUpCardPlace> PlaceCards(int left, int top, int height, LevelUpContent content, int? target)
     {
         var count = content.Cards.Count;
@@ -289,7 +292,7 @@ public sealed class LevelUpLayout
                 new LevelUpText(card.Effect, textLeft, y + 8 + 17, 1, targeted ? LevelUpTone.Gold : LevelUpTone.Second),
                 new LevelUpText(card.Count, left + CardWidth - 9 - _measure(card.Count, 1), y + cardHeight - 14, 1, countTone),
                 card.Icon,
-                left + 40,
+                left + 40 - IconShift(card.Icon),
                 y + (cardHeight / 2) - 1));
         }
 
