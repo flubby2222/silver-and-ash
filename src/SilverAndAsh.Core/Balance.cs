@@ -1456,8 +1456,8 @@ public sealed record GormBalance
     /// <summary>... each landing at most this far (metres) from the player ...</summary>
     public float StoneSpread { get; init; } = 4f;
 
-    /// <summary>... announced by its shadow on the floor this long (seconds) ...</summary>
-    public float StoneWarning { get; init; } = 1f;
+    /// <summary>... announced by its landing zone on the floor (a ring that fills up) this long (seconds) ...</summary>
+    public float StoneWarning { get; init; } = 1.5f;
 
     /// <summary>... hitting whoever stands this close (metres) to where it lands ...</summary>
     public float StoneRadius { get; init; } = 1f;

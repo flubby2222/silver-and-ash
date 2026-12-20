@@ -541,6 +541,10 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Gorm is { IsInPhase2: true, State: GormState.Roaring, StateProgress: >= 0.95f },
             }),
+        new("gorm-stones-early", "Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).",
+            studio => GormStones(studio, 0.33f)),
+        new("gorm-stones-late", "The same stones shortly before they land: the discs nearly fill their rings (issue #1045).",
+            studio => GormStones(studio, 0.85f)),
         new("stairs-4m", "The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).",
             studio => new PhotoSetup(studio.AfterGorm(4f))
             {
@@ -1545,6 +1549,39 @@ public static class PhotoScenes
         world.Player.PlaceAt(gorm.Position - (gorm.Facing * 7f));
         PhotoStudio.Face(world.Player, gorm.Position + new Vector3(0f, 1.5f, 0f));
         return new PhotoSetup(world) { Ticks = 1 };
+    }
+
+    // Phase 2 in his boss room until a hammer blow has shaken the stones loose and the first has come this far (issue #1045); the
+    // player then turns to the way that shows most of the zones (a hammer blow brings them down all round him).
+    private static PhotoSetup GormStones(PhotoStudio studio, float progress)
+    {
+        var world = HalfHealth(studio.BeforeGorm(7f));
+        var gorm = world.Gorm!;
+        for (var tick = 0; tick < 3000 && !gorm.Stones.Any(stone => stone.Progress >= progress); tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        var stones = gorm.Stones.ToList();
+        if (stones.Count == 0 || stones.Max(stone => stone.Progress) < progress)
+        {
+            throw new InvalidOperationException("Gorm never shook stones loose - the stone photo would show something else.");
+        }
+
+        var player = world.Player.Position;
+        var best = Enumerable.Range(0, 36)
+            .Select(step => new Vector3(MathF.Cos(step * MathF.PI / 18f), 0f, MathF.Sin(step * MathF.PI / 18f)))
+            .MaxBy(direction => stones.Count(stone => IsInView(player, direction, stone.At)));
+        PhotoStudio.Face(world.Player, player + (best * 6f) + new Vector3(0f, 0.4f, 0f));
+        return new PhotoSetup(world) { Ticks = 1 };
+    }
+
+    // Within 30 degrees of the way the player looks and at least 2.5 m away, so the zone lies on the floor in front of him.
+    private static bool IsInView(Vector3 player, Vector3 direction, Vector3 stone)
+    {
+        var to = new Vector3(stone.X - player.X, 0f, stone.Z - player.Z);
+        var distance = to.Length();
+        return distance >= 2.5f && Vector3.Dot(to / distance, direction) >= MathF.Cos(MathF.PI / 6f);
     }
 
     // Half his health gone (as by the player's hits) and Gorm roars into phase 2 - as on the drop of the boss music

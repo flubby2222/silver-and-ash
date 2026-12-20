@@ -301,6 +301,27 @@ public class GormPhase2Tests
         Assert.Empty(duel.Gorm.Stones);
     }
 
+    [Theory]
+    [InlineData(0.5f)]
+    [InlineData(3f)]
+    public void The_warning_of_a_stone_is_not_shortened_by_the_speed_up_of_phase_2(float speedUp)
+    {
+        // Issue #1045: the warning on the floor is read off the time, so phase 2 must not make it shorter.
+        var balance = Tough with { Gorm = Tough.Gorm with { Phase2SpeedUp = speedUp } };
+        var duel = new Duel(3f, balance);
+        duel.IntoPhase2();
+        duel.UntilSlam();
+        var warning = SimulationClock.SecondsToTicks(Values.StoneWarning);
+
+        duel.Run(warning - 1);
+        Assert.DoesNotContain(duel.Events, e => e is StoneLanded);
+        Assert.Equal(Values.StoneCount, duel.Gorm.Stones.Count());
+
+        duel.Run(1);
+        Assert.Equal(Values.StoneCount, duel.Events.OfType<StoneLanded>().Count());
+        Assert.Empty(duel.Gorm.Stones);
+    }
+
     [Fact]
     public void A_stone_hits_whoever_stands_where_it_lands()
     {
