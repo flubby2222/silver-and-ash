@@ -26,6 +26,7 @@ ap.add_argument("--ansichten", default="spiel,seite")
 ap.add_argument("--schritt", type=int, default=2)
 ap.add_argument("--samples", type=int, default=6)
 ap.add_argument("--glb", default="")
+ap.add_argument("--entwurf", default="entwuerfe")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.aus = os.path.abspath(args.aus)
 os.makedirs(args.aus, exist_ok=True)
@@ -141,7 +142,7 @@ EASE = {
     "lin": lambda u: u,
     "aus2": lambda u: 1 - (1 - u) ** 2,
 }
-ROOTK = ["px", "py", "pz", "pitch", "roll", "yaw", "pvy", "pvz"]
+ROOTK = ["px", "py", "pz", "pitch", "roll", "yaw", "pvx", "pvy", "pvz"]
 
 
 def kanaele(winkel, wurzel):
@@ -184,7 +185,7 @@ def zustand(ch):
     if not GHUL:                               # Keule und Wickel haengen am Unterarm, Eigenwinkel 0
         pass
     r = {k: ch.get("r." + k, 0.0) for k in ROOTK}
-    pv = np.array([0.0, r["pvy"], r["pvz"]])
+    pv = np.array([r["pvx"], r["pvy"], r["pvz"]])
     W = tr([r["px"], r["py"], r["pz"]]) @ tr(pv) @ ry(r["yaw"]) @ rx(r["pitch"]) @ rz(r["roll"]) @ tr(-pv)
     F = rahmen(w, W)
     ymin = min(float(weltpunkte(F, n)[:, 1].min()) for n in TEILE)
@@ -198,7 +199,8 @@ def zustand(ch):
 # ------------------------------------------------------------------------------------------------------------------
 # Entwuerfe
 # ------------------------------------------------------------------------------------------------------------------
-import entwuerfe as EN
+import importlib
+EN = importlib.import_module(args.entwurf)
 if GHUL:
     ST_W, ST_R = EN.ghul_start(KH)
     KEYS = EN.GHUL[args.variante]
@@ -238,6 +240,133 @@ def bericht(zeilen):
     print("letzter Tick: y_min %.3f, y_roh_min %.3f, Auflage %.3f, Kopf y %.2f, z %.2f..%.2f, x_halb %.2f" % (
         letzte["y_min"], letzte["y_roh_min"], letzte["auflage"], letzte["kopf_y"], letzte["z_min"], letzte["z_max"], letzte["x_halb"]))
     print("Eindringen Arme/Keule in Rumpf/Kopf: Start %.3f, groesstes %.3f bei Tick %d (%s)" % (e0, emax["eindringen"], emax["tick"], emax["wo"]))
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Gelenkgrenzen: Winkel eines Teils relativ zu seinem Bezugsteil (aus den Weltrahmen, unabhaengig von der Rig-Reihenfolge)
+# ------------------------------------------------------------------------------------------------------------------
+GELENKE = []     # (name, kind, bezug, (hub_min, hub_max), (spreiz_min, spreiz_max)); Heben = Rigsinn "positiv = vorn hoch"
+for sd in ("px", "nx"):
+    GELENKE += [("Huefte " + sd, "thigh_" + sd, "torso"), ("Knie " + sd, "shin_" + sd, "thigh_" + sd),
+                ("Schulter " + sd, "upper_arm_" + sd, "torso"), ("Ellenbogen " + sd, "forearm_" + sd, "upper_arm_" + sd)]
+GELENKE += [("Hals", "head", "torso"), ("Kiefer", "jaw", "head")]
+if not GHUL:
+    GELENKE = [g for g in GELENKE]
+
+
+def gelenkwinkel(F):
+    """Je Gelenk (Heben, Spreizen) in Grad relativ zum Bezugsteil, Heben positiv = vorn hoch (wie im Rig)."""
+    out = {}
+    for name, kind, bez in GELENKE:
+        R = np.linalg.inv(F[bez][:3, :3]) @ F[kind][:3, :3]
+        heben = -math.degrees(math.atan2(R[2, 1], R[1, 1]))
+        spreiz = math.degrees(math.atan2(R[1, 0], R[0, 0]))
+        out[name] = (heben, spreiz)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Anatomie-Pruefung (Runde 2): Gelenktabelle, Zusammenhalt, Auflagepunkte
+# ------------------------------------------------------------------------------------------------------------------
+TOL = 3.0     # Grad Toleranz
+# Scharniere (Heben relativ zum Elternteil, "positiv = vorn hoch"); Ghul nach dem Umfang der abgenommenen Kriechhaltung h1
+SCHARNIER = {"Knie": (-135.0, 15.0) if GHUL else (-140.0, 5.0), "Ellenbogen": (-25.0, 150.0) if GHUL else (-5.0, 150.0)}
+# Kugelgelenke: Armrichtung/Beinrichtung (aus der Ruhe "haengt nach unten") als Winkel von "unten" je Himmelsrichtung az
+# (0 = vorn, 90 = aussen, 180 = hinten, -90 = ueber den Koerper hinweg); Stuetzstellen (az, maximaler Winkel von unten)
+KUGEL = {"Schulter": [(-180, 55), (-90, 50), (0, 175), (90, 175), (180, 55)],
+         "Huefte": [(-180, 30), (-90, 25), (0, 120), (90, 55), (180, 30)]}
+HALS = ((-50.0, 50.0), 35.0)      # Heben, Seite
+KIEFER = (-50.0, 5.0)
+WIRBEL = ((-40.0, 40.0), 25.0)    # Heben, andere Winkel
+
+
+def kugel_grenze(art, az):
+    pts = KUGEL[art]
+    for (a0, l0), (a1, l1) in zip(pts, pts[1:]):
+        if a0 <= az <= a1:
+            return l0 + (l1 - l0) * (az - a0) / (a1 - a0)
+    return pts[-1][1]
+
+
+def gelenk_pruefen(F, w, t):
+    """Liste der Verstoesse (text) fuer diesen Tick."""
+    v = []
+    for sd in ("px", "nx"):
+        sg = 1.0 if sd == "px" else -1.0
+        for art, kind, bez in (("Schulter", "upper_arm_" + sd, "torso"), ("Huefte", "thigh_" + sd, "torso")):
+            R = np.linalg.inv(F[bez][:3, :3]) @ F[kind][:3, :3]
+            d = R @ np.array([0.0, -1.0, 0.0])
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, -d[1]))))
+            az = math.degrees(math.atan2(sg * d[0], d[2]))
+            gr = kugel_grenze(art, az)
+            if ang > gr + TOL:
+                v.append("%s %s: %.0f Grad von unten bei Richtung %.0f (Grenze %.0f)" % (art, sd, ang, az, gr))
+        for art, kind, bez in (("Knie", "shin_" + sd, "thigh_" + sd), ("Ellenbogen", "forearm_" + sd, "upper_arm_" + sd)):
+            R = np.linalg.inv(F[bez][:3, :3]) @ F[kind][:3, :3]
+            h = -math.degrees(math.atan2(R[2, 1], R[1, 1]))
+            lo, hi = SCHARNIER[art]
+            if h < lo - TOL or h > hi + TOL:
+                v.append("%s %s: Beugung %.0f Grad (Bereich %.0f bis %.0f)" % (art, sd, h, lo, hi))
+            sp = math.degrees(math.atan2(R[1, 0], R[0, 0]))
+            if abs(sp) > 12.0:
+                v.append("%s %s: seitlich verdreht %.0f Grad (Scharnier darf nicht seitlich knicken)" % (art, sd, sp))
+    R = np.linalg.inv(F["torso"][:3, :3]) @ F["head"][:3, :3]
+    h = -math.degrees(math.atan2(R[2, 1], R[1, 1])); sp = math.degrees(math.atan2(R[1, 0], R[0, 0]))
+    if h < HALS[0][0] - TOL or h > HALS[0][1] + TOL or abs(sp) > HALS[1] + TOL:
+        v.append("Hals: Heben %.0f, Seite %.0f" % (h, sp))
+    R = np.linalg.inv(F["head"][:3, :3]) @ F["jaw"][:3, :3]
+    h = -math.degrees(math.atan2(R[2, 1], R[1, 1]))
+    if h < KIEFER[0] - TOL or h > KIEFER[1] + TOL:
+        v.append("Kiefer: %.0f" % h)
+    tw = w["torso"]
+    if tw[0] < WIRBEL[0][0] - TOL or tw[0] > WIRBEL[0][1] + TOL or abs(tw[1]) > WIRBEL[1] + TOL or abs(tw[2]) > WIRBEL[1] + TOL:
+        v.append("Wirbelsaeule: %s" % (tuple(round(x) for x in tw),))
+    return v
+
+
+KETTE = [(k, p) for k, p in ELTERN.items() if p]
+GLIED_PAAR = {}      # Ruheabstand je Eltern-Kind-Paar (kleinster Punktabstand), Grundlage fuer "keine Luecke"
+
+
+def paar_abstand(F, k, p):
+    a, b = weltpunkte(F, k)[::2], weltpunkte(F, p)[::2]
+    return float(np.sqrt(((a[:, None, :] - b[None, :, :]) ** 2).sum(-1)).min())
+
+
+def pruefe_alles(bahn, phasen):
+    """Messprotokoll Runde 2. Liefert (zeilen, befunde-liste)."""
+    zeilen = []
+    befunde = []
+    ruhe_F = zustand(bahn[0])[0]
+    ruhe = {kp: paar_abstand(ruhe_F, *kp) for kp in KETTE}
+    kont_prev = {}
+    com_in = []
+    ohne_kontakt = []
+    rutsch = []
+    for t, ch in enumerate(bahn):
+        F, ymin, stuetz, w, r = zustand(ch)
+        for msg in gelenk_pruefen(F, w, t):
+            befunde.append((t, "Gelenk", msg))
+        for kp in KETTE:
+            d = paar_abstand(F, *kp)
+            if d > ruhe[kp] + 0.04:
+                befunde.append((t, "Luecke", "%s-%s: Abstand %.2f m (Ruhe %.2f)" % (kp[0], kp[1], d, ruhe[kp])))
+        pts = {n: weltpunkte(F, n) for n in TEILE}
+        kont = {}
+        for n, p in pts.items():
+            idx = np.where(p[:, 1] <= 0.03)[0]
+            for i in idx:
+                kont[(n, int(i))] = p[i, [0, 2]]
+        if not kont:
+            ohne_kontakt.append(t)
+        gl = 0.0
+        for k_, xz in kont.items():
+            if k_ in kont_prev:
+                gl = max(gl, float(np.linalg.norm(xz - kont_prev[k_])))
+        rutsch.append((t, gl))
+        kont_prev = kont
+        zeilen.append(dict(tick=t, kontakte=len(kont), gleiten=round(gl, 3)))
+    return zeilen, befunde, ohne_kontakt, rutsch
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -391,3 +520,53 @@ else:
             F, *_ = zustand(BAHN[t])
             stelle(F)
             rendern(os.path.join(o, "t%04d.png" % t), t if args.modus == "film" else None)
+
+if args.modus == "gelenke":
+    envs = {}
+    if GHUL:
+        for t, b in enumerate(KH.bahn(KH.ENTWUERFE["h1"])):
+            F = rahmen({n: tuple(v) for n, v in b["winkel"].items()}, np.eye(4))
+            for k, (h, sp) in gelenkwinkel(F).items():
+                e = envs.setdefault(k, [999, -999, 999, -999]); e[0] = min(e[0], h); e[1] = max(e[1], h); e[2] = min(e[2], sp); e[3] = max(e[3], sp)
+    F = rahmen(ST_W, tr([0, 0, 0]))
+    for k, (h, sp) in gelenkwinkel(F).items():
+        print("%-16s Start heben %7.1f spreiz %7.1f   h1-Zyklus heben %s spreiz %s" % (k, h, sp, [round(x) for x in envs.get(k, [0, 0, 0, 0])[:2]], [round(x) for x in envs.get(k, [0, 0, 0, 0])[2:]]))
+
+if args.modus == "pruefen":
+    zeilen, bef, ohne, rutsch = pruefe_alles(BAHN, PHASEN)
+    z = messen(); bericht(z)
+    ph = [(p[0], p[1]) for p in PHASEN]
+    print("GELENK-/LUECKEN-VERSTOESSE: %d" % len(bef))
+    seen = {}
+    for t, art, m in bef:
+        key = (art, m.split(":")[0])
+        seen.setdefault(key, []).append(t)
+    for (art, wo), ts in seen.items():
+        ex = [m for t, a, m in bef if a == art and m.startswith(wo)][0]
+        print("  %s %s: Ticks %d..%d (%d Ticks), z. B. %s" % (art, wo, min(ts), max(ts), len(ts), ex))
+    print("Ticks ohne Bodenkontakt (Schweben): %d %s" % (len(ohne), ohne[:12]))
+    # Rutschen: Bewegung eines am Boden liegenden Punktes je Tick; Auswertung nur ab dem Aufprall (Liegen)
+    liegen_ab = [p[0] for p in PHASEN if p[1] == "Liegen"][0] - HALTEN
+    sp_end = max(g for t, g in rutsch if t >= liegen_ab)
+    print("Rutschen in der Liegephase (ab Tick %d): groesste Verschiebung eines Bodenpunkts je Tick %.3f m" % (liegen_ab, sp_end))
+    print("Rutschen davor, groesste Verschiebung je Tick: %.3f m bei Tick %d" % max(((g, t) for t, g in rutsch if t < liegen_ab), default=(0, 0)))
+    json.dump(dict(phasen=ph, ticks=z, verstoesse=bef, ohne_kontakt=ohne, rutschen=rutsch), open(os.path.join(args.aus, "pruefung_%s_%s.json" % (args.figur, args.variante)), "w", encoding="utf-8"))
+
+if args.modus == "start":
+    for k, v in ST_W.items():
+        print("W", k, tuple(round(x, 1) for x in v))
+    print("R", {k: round(v, 3) for k, v in ST_R.items()})
+    F, ymin, st, w, r = zustand(BAHN[0])
+    for k in ("torso", "head"):
+        print(k, "pos", np.round(F[k][:3, 3], 2))
+    for n in TEILE:
+        p = weltpunkte(F, n); print(n, "ymin %.2f ymax %.2f zmin %.2f zmax %.2f" % (p[:,1].min(), p[:,1].max(), p[:,2].min(), p[:,2].max()))
+
+if args.modus == "vorzeichen":
+    for figur_teile in (("shin_px", "thigh_px"), ("forearm_px", "upper_arm_px"), ("head", "torso")):
+        for dl in (-60.0, 60.0):
+            ch = dict(BAHN[0])
+            ch["w.%s.0" % figur_teile[0]] = ch.get("w.%s.0" % figur_teile[0], 0.0) + dl
+            F, ymin, st, w, r = zustand(ch)
+            p = weltpunkte(F, figur_teile[0])
+            print("VZ", figur_teile[0], dl, "z-Schwerpunkt %.2f y-Schwerpunkt %.2f" % (p[:, 2].mean(), p[:, 1].mean()))

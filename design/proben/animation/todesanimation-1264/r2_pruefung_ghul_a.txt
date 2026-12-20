@@ -1,0 +1,11 @@
+addon_utils.disable: bl_ext.lab_blender_org.mcp not enabled
+15:30:44 | INFO: glTF import finished in 0.02s
+figur=ghul variante=a ticks=103
+y_min ueber alle Ticks nach Auflage: 0.000 (muss >= 0 sein)
+groesste Auflage (Boden haette durchstochen): 0.297 m bei Tick 48
+letzter Tick: y_min 0.000, y_roh_min -0.297, Auflage 0.297, Kopf y 0.48, z -0.39..0.75, x_halb 0.32
+Eindringen Arme/Keule in Rumpf/Kopf: Start 0.011, groesstes 0.014 bei Tick 61 (upper_arm_nx->torso)
+GELENK-/LUECKEN-VERSTOESSE: 0
+Ticks ohne Bodenkontakt (Schweben): 5 [15, 16, 17, 18, 19]
+Rutschen in der Liegephase (ab Tick 22): groesste Verschiebung eines Bodenpunkts je Tick 0.008 m
+Rutschen davor, groesste Verschiebung je Tick: 0.036 m bei Tick 14
