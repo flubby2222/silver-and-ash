@@ -214,4 +214,40 @@ public class GormCrouchHitTests
 
         Assert.Single(world.StuckKnives);
     }
+
+    [Fact]
+    public void A_knife_in_the_head_goes_with_it_from_the_hammer_blow_to_the_stuck_club()
+    {
+        var world = GormHallWorld(balance: Tough);
+        EnterGormHall(world);
+        Assert.True(RunUntil(world, PlayerInput.None, 60 * Second, w => w.Gorm is { State: GormState.WindingUp, Attack: GormAttack.Hammer }),
+            "Gorm never wound up his hammer.");
+        Assert.True(RunUntil(world, PlayerInput.None, 3 * Second, w => w.Gorm!.State == GormState.Slamming), "The hammer never came down.");
+        var gorm = world.Gorm!;
+        world.Player.Equip(0, WeaponKind.ThrowingKnives);
+        AimAt(world, HeadMiddle(gorm), "left", 3f);
+
+        world.Tick(PlayerInput.None with { Jump = true, Shoot = true });
+        for (var tick = 0; tick < Second && world.StuckKnives.Count == 0; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        var knife = Assert.Single(world.StuckKnives);
+        Assert.Equal(GormState.Slamming, gorm.State);
+        Assert.False(gorm.Body.Contains(knife.Point, 0.01f), "The test needs the knife in the bent head, not in his round body.");
+
+        var stuckTicks = 0;
+        for (var tick = 0; tick < 12 * Second && world.StuckKnives.Count > 0; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            stuckTicks += gorm.State == GormState.Stuck && world.StuckKnives.Count > 0 ? 1 : 0;
+            Assert.All(world.StuckKnives, stuck => Assert.True(
+                gorm.ShotBodies.Any(body => body.Contains(stuck.Point, 0.01f)),
+                $"The knife hangs outside Gorm at {stuck.Point} (state {gorm.State}, tick {tick})."));
+        }
+
+        Assert.True(stuckTicks > Second, $"The test needs the knife in him while the club sticks ({stuckTicks} ticks).");
+        Assert.Empty(world.StuckKnives);
+    }
 }

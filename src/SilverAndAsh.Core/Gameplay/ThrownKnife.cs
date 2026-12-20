@@ -60,8 +60,8 @@ public sealed class ThrownKnife
 
 /// <summary>
 /// A knife that sticks where it hit (issue #204): in a wall (then it stays where it is) or in a target (then it moves
-/// along with it, and is gone when the target can no longer be hit). One that sticks in a shot body that is only there
-/// for a while (Gorm's bent head, issue #1249) is gone with it: it does not hang in the air.
+/// along with it, and is gone when the target can no longer be hit). One that sticks in a shot body besides the round
+/// one (Gorm's bent head, issue #1249) moves along with that body, and is gone with it: it does not hang in the air.
 /// </summary>
 public sealed class StuckKnife
 {
@@ -74,8 +74,8 @@ public sealed class StuckKnife
         Weapon = weapon;
         Target = target;
         Direction = direction;
-        _offset = target is null ? point : point - target.Body.Position;
         _shotBody = target is null ? 0 : ShotBodyOf(target, point);
+        _offset = target is null ? point : point - Anchor(target, _shotBody);
     }
 
     /// <summary>The number it had in flight (<see cref="ThrownKnife.Id"/>).</summary>
@@ -88,7 +88,7 @@ public sealed class StuckKnife
     public int? TargetId => Target?.Id;
 
     /// <summary>Where its point is now: fixed in a wall, carried along in a target.</summary>
-    public Vector3 Point => Target is null ? _offset : Target.Body.Position + _offset;
+    public Vector3 Point => Target is null ? _offset : Anchor(Target, _shotBody) + _offset;
 
     /// <summary>The way it flew in, length 1 - the handle points back along it.</summary>
     public Vector3 Direction { get; }
@@ -100,6 +100,11 @@ public sealed class StuckKnife
     /// round body goes. The knife has no skin to hold on to then. One in the round body is never lost this way.
     /// </summary>
     internal bool LostItsBody => Target is not null && _shotBody >= Target.ShotBodies.Count;
+
+    // What the knife is carried by: the round body, or the shot body it sticks in (Gorm's bent head moves from where his
+    // hammer came down to where his club sticks, issue #1249). One that is gone is not asked for.
+    private static Vector3 Anchor(ITarget target, int shotBody) =>
+        shotBody == 0 || shotBody >= target.ShotBodies.Count ? target.Body.Position : target.ShotBodies[shotBody].Position;
 
     // Which of the target's shot bodies holds the point: 0 for the round body, else the first one that does.
     private static int ShotBodyOf(ITarget target, Vector3 point)
