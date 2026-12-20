@@ -1,0 +1,97 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+// Issue #1332: the second attack of the crypt warden - the light ring. It plants its staff, the ring swells for
+// RingWindUpTime (long, and always the same), then it goes out of the lantern over RingRadius: every living player in it
+// who is not in the air (and in the warden's sight) takes RingDamage; every other living enemy in it gets RingHeal back,
+// never above its maximum; the warden itself nothing. It comes at most every RingInterval, and sooner (RingIntervalHurtAllies)
+// while another enemy in the ring is hurt. Dying or a stun during the announcement means no ring.
+public sealed partial class CryptWarden
+{
+    private IEnumerable<IEnemy> _others = [];
+
+    // The count starts when it first goes after someone, and runs while it is awake; a ring sets it back to 0.
+    private int _ticksSinceRing;
+
+    /// <summary>How far the announcement has come: 0 at its start, 1 when the ring goes out. 0 in every other state. For drawing.</summary>
+    public float RingProgress => State == CryptWardenState.WindingUpRing ? 1f - ((float)_stateTicksLeft / RingWindUpTicks) : 0f;
+
+    /// <summary>True while it announces the ring and is alive: where a placeholder ring may be drawn.</summary>
+    public bool IsAnnouncingRing => !IsDead && State == CryptWardenState.WindingUpRing;
+
+    /// <summary>How far the ring reaches (metres): the circle to draw.</summary>
+    public float RingRadius => _values.RingRadius;
+
+    private int RingWindUpTicks => SimulationClock.SecondsToTicks(_values.RingWindUpTime);
+
+    // Ready and worth it: the player it goes after is close, and the pause since the last ring is over (shorter while a hurt ally stands in the ring).
+    private bool RingIsDue(Player target)
+    {
+        var interval = AlliesInRing().Any(ally => ally.Health < ally.MaxHealth) ? _values.RingIntervalHurtAllies : _values.RingInterval;
+        return _ticksSinceRing >= SimulationClock.SecondsToTicks(interval)
+            && EnemySteering.FlatDistance(Position, target.Position) <= _values.RingTriggerRange;
+    }
+
+    private void BeginRing(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    {
+        State = CryptWardenState.WindingUpRing;
+        _stateTicksLeft = RingWindUpTicks;
+        events.Add(new CryptWardenRingWindUp(Id) { Place = Position });
+        Stand(level, obstacles);
+    }
+
+    private void WindUpRing(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    {
+        Stand(level, obstacles);
+        if (--_stateTicksLeft > 0)
+        {
+            return;
+        }
+
+        var hurt = HurtPlayersInRing(level, players, events);
+        var healed = HealAlliesInRing(events);
+        events.Add(new CryptWardenRingReleased(Id, hurt, healed) { Place = Position });
+        _ticksSinceRing = 0;
+        State = CryptWardenState.Recovering;
+        _stateTicksLeft = _recoverTicks;
+    }
+
+    // Every living player in the ring, on the floor (not above RingHeight) and seen by the warden. How many it hurt.
+    private int HurtPlayersInRing(Level level, IReadOnlyList<Player> players, ICollection<GameEvent> events)
+    {
+        var hurt = 0;
+        foreach (var player in players.Where(player => !player.IsDead && IsInRing(player.Position) && player.Position.Y - Position.Y < _values.RingHeight && CanSee(level, player)))
+        {
+            player.TakeDamage(_values.RingDamage, events);
+            hurt++;
+        }
+
+        return hurt;
+    }
+
+    // Gives every other living enemy in the ring its health back; one event for each that really got some. How many that were.
+    private int HealAlliesInRing(ICollection<GameEvent> events)
+    {
+        var healed = 0;
+        foreach (var ally in AlliesInRing().ToList())
+        {
+            var amount = ally.Heal(_values.RingHeal);
+            if (amount > 0)
+            {
+                events.Add(new CryptWardenRingHealed(Id, ally.Id, amount) { Place = ally.ShownPosition });
+                healed++;
+            }
+        }
+
+        return healed;
+    }
+
+    // The other enemies that are alive, out of the floor and inside the ring - never the warden itself.
+    private IEnumerable<IEnemy> AlliesInRing() =>
+        _others.Where(ally => !ReferenceEquals(ally, this) && !ally.IsDead && ally.IsOut && IsInRing(ally.ShownPosition));
+
+    private bool IsInRing(Vector3 point) => EnemySteering.FlatDistance(Position, point) <= _values.RingRadius;
+}

@@ -159,6 +159,13 @@ public sealed class Bat : IEnemy
     /// <summary>True once its health reached 0.</summary>
     public bool IsDead => Health == 0;
 
+    int IEnemy.Heal(int amount)
+    {
+        var given = Healing.Amount(Health, MaxHealth, amount);
+        Health += given;
+        return given;
+    }
+
     /// <summary>Health at full strength.</summary>
     public int MaxHealth => _bat.MaxHealth;
 

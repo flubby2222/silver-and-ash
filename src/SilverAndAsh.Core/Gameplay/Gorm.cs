@@ -223,6 +223,13 @@ public sealed partial class Gorm : IEnemy
 
     public bool IsDead => Health == 0;
 
+    int IEnemy.Heal(int amount)
+    {
+        var given = Healing.Amount(Health, MaxHealth, amount);
+        Health += given;
+        return given;
+    }
+
     /// <summary>The boss (issue #1315): his bar stands in the HUD, none over his head.</summary>
     public EnemyClass Class => EnemyClass.Boss;
 

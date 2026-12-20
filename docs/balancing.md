@@ -1129,3 +1129,20 @@ Das Spiel startet **immer**. Was nicht passt, landet als Warnung im Log (`%LOCAL
 ## Standardwerte dauerhaft ändern
 
 Die Standardwerte stehen an **zwei** Stellen: in `Balance.cs` (gilt, wenn ein Wert in der Datei fehlt, und für die Tests) und in `assets/balance.json`. Ein Test prüft, dass beide gleich sind – ändert man nur eine, wird er rot. Also immer beide zusammen ändern.
+
+## Gruftwächter: Lichtring (#1332, vorläufig)
+
+Zweiter Angriff des Gruftwächters: Er stößt den Stab auf den Boden und lässt einen Ring ausgehen, der Spielern schadet und andere Gegner heilt. Alle Werte stehen unter `cryptWarden` und sind Startwerte bis zum Spieltest.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `ringRadius` | 4 | Umkreis in Metern (flach gemessen) |
+| `ringTriggerRange` | 5 | der verfolgte Spieler muss näher sein, damit der Ring beginnt |
+| `ringWindUpTime` | 1,8 | Ankündigung in Sekunden, immer gleich lang (Schlag: 1) |
+| `ringDamage` | 25 | Schaden je Spieler im Umkreis, der in Sicht und nicht in der Luft ist |
+| `ringHeal` | 60 | Heilung je anderem lebenden Gegner im Umkreis, nie über sein Maximum |
+| `ringHeight` | 0,6 | wer höher über dem Wächterboden ist (Sprung), wird nicht getroffen |
+| `ringInterval` | 9 | Pause bis zum nächsten Ring in Sekunden |
+| `ringIntervalHurtAllies` | 5 | dieselbe Pause, solange ein verletzter Verbündeter im Umkreis steht |
+
+Die Pause läuft ab dem ersten Verfolgen (erster Ring also nach 9 s) und ab jedem Ring neu; Tests rechnen mit `Balance.Default`.

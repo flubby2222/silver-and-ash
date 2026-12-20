@@ -77,6 +77,12 @@ internal interface IEnemy : ITarget
     /// <summary>Its health at full strength.</summary>
     int MaxHealth { get; }
 
+    /// <summary>
+    /// Gives it back up to <paramref name="amount"/> health, never above <see cref="MaxHealth"/> (issue #1332: the crypt
+    /// warden's ring). Returns what it really got; 0 if it is dead or already at full strength (and for a kind that cannot be healed: the default).
+    /// </summary>
+    int Heal(int amount) => 0;
+
     /// <summary>The experience its death gives the one who beat it (from balance.json); 0 if it gives none (Gorm).</summary>
     int Experience { get; }
 }

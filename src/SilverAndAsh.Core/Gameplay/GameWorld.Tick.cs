@@ -148,7 +148,7 @@ public sealed partial class GameWorld
         {
             if (!_asleep.Contains(warden.Id) && ((IEnemy)warden).IsOut && !IsShowroom)
             {
-                warden.Act(_enemyLevel, Players, ObstaclesFor(warden), _events, EnemyPaths());
+                warden.Act(_enemyLevel, Players, ObstaclesFor(warden), _events, EnemyPaths(), Enemies);
             }
 
             warden.Tick(_events);

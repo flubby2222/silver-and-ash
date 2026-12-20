@@ -141,6 +141,7 @@ internal sealed class WorldPainter : IDisposable
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, viewCone);
+        CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);

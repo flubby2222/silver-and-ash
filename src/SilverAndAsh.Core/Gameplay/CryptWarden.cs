@@ -18,6 +18,9 @@ public enum CryptWardenState
 
     /// <summary>Resting after the blow - the moment to strike back.</summary>
     Recovering,
+
+    /// <summary>Its staff planted, the light ring (issue #1332) swelling - always the same number of ticks, then it goes out.</summary>
+    WindingUpRing,
 }
 
 /// <summary>
@@ -38,7 +41,7 @@ internal interface IGuarded
 /// (<see cref="CryptWardenWindUp"/>, <see cref="CryptWardenStruck"/>). It is made to be gone round - or struck after its
 /// blow. It leaves only consumables behind (the world rolls them).
 /// </summary>
-public sealed class CryptWarden : IEnemy, IGuarded
+public sealed partial class CryptWarden : IEnemy, IGuarded
 {
     private readonly CryptWardenBalance _values;
     private readonly GraveChillBalance _chill;
@@ -110,6 +113,13 @@ public sealed class CryptWarden : IEnemy, IGuarded
 
     /// <summary>True once its health reached 0.</summary>
     public bool IsDead => Health == 0;
+
+    int IEnemy.Heal(int amount)
+    {
+        var given = Healing.Amount(Health, MaxHealth, amount);
+        Health += given;
+        return given;
+    }
 
     /// <summary>The crypt warden is the stronger elite (issue #1315).</summary>
     public EnemyClass Class => EnemyClass.ElitePlus;
@@ -194,13 +204,20 @@ public sealed class CryptWarden : IEnemy, IGuarded
     /// </summary>
     public void Act(
         Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events,
-        Level? paths = null)
+        Level? paths = null) =>
+        Act(level, players, obstacles, events, paths, []);
+
+    /// <summary>As the public one; <paramref name="others"/> are the enemies of the world (itself among them): the ones its ring heals.</summary>
+    internal void Act(
+        Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events,
+        Level? paths, IEnumerable<IEnemy> others)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(players);
         ArgumentNullException.ThrowIfNull(obstacles);
         ArgumentNullException.ThrowIfNull(events);
         _paths = paths;
+        _others = others;
         if (IsDead)
         {
             Velocity = Vector3.Zero;
@@ -225,6 +242,8 @@ public sealed class CryptWarden : IEnemy, IGuarded
             return;
         }
 
+        _ticksSinceRing++;
+
         switch (State)
         {
             case CryptWardenState.Advancing:
@@ -235,6 +254,9 @@ public sealed class CryptWarden : IEnemy, IGuarded
                 break;
             case CryptWardenState.Recovering:
                 Recover(level, obstacles, events);
+                break;
+            case CryptWardenState.WindingUpRing:
+                WindUpRing(level, players, obstacles, events);
                 break;
         }
     }
@@ -256,6 +278,12 @@ public sealed class CryptWarden : IEnemy, IGuarded
     private void Advance(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
         var target = _target!;
+        if (RingIsDue(target))
+        {
+            BeginRing(level, obstacles, events);
+            return;
+        }
+
         if (!InReach(target, _values.AttackReach))
         {
             Walk(level, target, obstacles);
@@ -304,7 +332,7 @@ public sealed class CryptWarden : IEnemy, IGuarded
     // Stunned (issue #509): it stands still; a blow it draws back for breaks off and no blow comes.
     private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles)
     {
-        if (State == CryptWardenState.WindingUp)
+        if (State is CryptWardenState.WindingUp or CryptWardenState.WindingUpRing)
         {
             State = CryptWardenState.Advancing;
             _stateTicksLeft = 0;
