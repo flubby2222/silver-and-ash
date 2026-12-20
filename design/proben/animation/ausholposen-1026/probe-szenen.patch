@@ -1,0 +1,40 @@
+diff --git a/src/SilverAndAsh.Core/Photos/PhotoScenes.cs b/src/SilverAndAsh.Core/Photos/PhotoScenes.cs
+index d5b40798..8c07258e 100644
+--- a/src/SilverAndAsh.Core/Photos/PhotoScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/PhotoScenes.cs
+@@ -718,6 +718,24 @@ public static class PhotoScenes
+                 Ticks = 900,
+                 StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.WindingUp, WindUpProgress: >= 0.5f },
+             }),
++        new("x1026-ghoul-windup-full", "probe", studio => new PhotoSetup(studio.Arena('G', 4))
++            { Ticks = 600, StopWhen = world => world.Ghouls[0] is { State: GhoulState.WindingUp, WindUpProgress: >= 0.97f } }),
++        new("x1026-ghoul-recover-0", "probe", studio => new PhotoSetup(studio.Arena('G', 4))
++            { Ticks = 900, StopWhen = Recovering(world => world.Ghouls[0].State == GhoulState.Recovering, 6) }),
++        new("x1026-ghoul-recover-1", "probe", studio => new PhotoSetup(studio.Arena('G', 4))
++            { Ticks = 900, StopWhen = Recovering(world => world.Ghouls[0].State == GhoulState.Recovering, 24) }),
++        new("x1026-warden-windup-full", "probe", studio => new PhotoSetup(studio.ArenaCryptWarden(4))
++            { Ticks = 900, StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.WindingUp, WindUpProgress: >= 0.97f } }),
++        new("x1026-warden-windup-start", "probe", studio => new PhotoSetup(studio.ArenaCryptWarden(4))
++            { Ticks = 900, StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.WindingUp, WindUpProgress: >= 0.02f } }),
++        new("x1026-warden-recover-0", "probe", studio => new PhotoSetup(studio.ArenaCryptWarden(4))
++            { Ticks = 1200, StopWhen = Recovering(world => world.CryptWardens[0].State == CryptWardenState.Recovering, 6) }),
++        new("x1026-warden-recover-1", "probe", studio => new PhotoSetup(studio.ArenaCryptWarden(4))
++            { Ticks = 1200, StopWhen = Recovering(world => world.CryptWardens[0].State == CryptWardenState.Recovering, 50) }),
++        new("x1026-bat-spit-windup", "probe", studio => new PhotoSetup(studio.Arena('B', 4))
++            { Ticks = 1200, StopWhen = world => world.Bats[0] is { State: BatState.Circling, SpitWindUpProgress: >= 0.9f } }),
++        new("x1026-bat-spit-start", "probe", studio => new PhotoSetup(studio.Arena('B', 4))
++            { Ticks = 1200, StopWhen = world => world.Bats[0] is { State: BatState.Circling, SpitWindUpProgress: > 0f } }),
+         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
+             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
+         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
+@@ -1606,4 +1624,10 @@ public static class PhotoScenes
+ 
+         return world;
+     }
++
++    private static Func<GameWorld, bool> Recovering(Func<GameWorld, bool> isRecovering, int after)
++    {
++        var count = 0;
++        return world => isRecovering(world) && ++count >= after;
++    }
+ }
