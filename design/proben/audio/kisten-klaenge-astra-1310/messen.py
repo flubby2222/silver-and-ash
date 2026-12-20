@@ -39,7 +39,7 @@ if r2:
             "Die Wirkung der Auflösung wurde nicht abgehört.", ""] + rows[-2:]
     refs = []
 paths = [p for p in sorted(out.glob("*.wav")) + sorted((out/"clips").glob("*.mp4"))
-         if not p.name.startswith(("r3", "r4", "r5-")) and not p.match("r5_*_b?.mp4")
+         if not p.name.startswith(("r3", "r4", "r5-", "r6")) and not p.match("r5_*_b?.mp4")
          and p.name.startswith("r2") == r2]
 centroids = []
 for p in paths + refs:

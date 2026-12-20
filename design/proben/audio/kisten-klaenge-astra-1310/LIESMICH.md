@@ -1,5 +1,21 @@
 # Kistenklänge · Astra · #1310
 
+## Runde 6
+
+Die Freischaltung antwortet bei **6,100 s** auf die B2-Fanfare. Bis Tick 366 bleiben Lauf, Schläge und Fanfare samplegenau erhalten. Danach klingen A5 und der letzte Stufenschlag weiter aus.
+
+| Fassung | Klangidee | Allein | Im Bild |
+|---|---|---|---|
+| F1 · Antwort | C4, E4 und A4 steigen mit weichem Anschlag zum Grundton auf, eine Oktave unter dem Ende der Fanfare. | [WAV](r6-frei-f1.wav) | [Clip](clips/r6_front_stufe5_vampiric_f1.mp4) |
+| F2 · Aufgehen | Ein gefilterter Luftschwall öffnet sich und mündet in einen einzelnen runden A5-Ton. | [WAV](r6-frei-f2.wav) | [Clip](clips/r6_front_stufe5_vampiric_f2.mp4) |
+| F3 · Abfallen | Hinter dem Motiv aus F1 deuten sechs kurze, bei 320 Hz tiefpassgefilterte Geräusche mit höchstens −35 dBFS das Abfallen im Bild an. | [WAV](r6-frei-f3.wav) | [Clip](clips/r6_front_stufe5_vampiric_f3.mp4) |
+
+Der alte Splitterklang aus `fracture(True)` kombiniert acht Plattenanschläge mit unharmonischen Teiltönen beim 2,39- und 4,18-Fachen der Grundfrequenz. Der Anstieg in 0,7 ms und die Rauschimpulse um 4,1 kHz können den metallischen Eindruck verstärken. Die neuen Töne verwenden nur den Grundton und die zweite und dritte Harmonische.
+
+In PowerShell erzeugt `python -B bauen.py --runde 6` alle drei Proben. `--runde 5` erhält die frühere Fassung mit Splittern. Die neuen MP4s verwenden verlustfreies ALAC, damit ihr Ton exakt der jeweiligen WAV entspricht. Bei fehlender ALAC-Unterstützung stehen die vollständigen Abläufe als [F1](r6-ablauf-5-fund-vampiric-f1.wav), [F2](r6-ablauf-5-fund-vampiric-f2.wav) und [F3](r6-ablauf-5-fund-vampiric-f3.wav) bereit.
+
+Die [Messwerte](messwerte.md#runde-6) belegen den Vergleich mit B2. Ich habe nichts abgespielt. Welche Antwort am deutlichsten eine Freischaltung vermittelt, bleibt der Hörprobe überlassen.
+
 ## Runde 5
 
 **Woher könnte das Tropfen kommen?** Die Fanfare B in `runde4.endings()` hatte kein Delay. Die tiefere Oktavstimme brachte beim letzten A5 das zuvor gespielte A4 zurück. Außerdem mischte `bauen.py` mit `glint()` sechs schmale Rauschimpulse über den Fund. Sie beginnen 0, 150, 400, 817, 1333 und 1550 ms nach dem Fund. Gerade die letzten drei könnten wie einzelne Tropfen nach der Fanfare wirken. Welche Stelle gemeint war, bleibt ohne Hörvergleich offen.

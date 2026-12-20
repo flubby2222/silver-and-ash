@@ -187,10 +187,38 @@ def save(name, x):
     return path
 
 
-def fifth():
+def unlocks():
+    def note(track, start, hz, attack, decay, gain):
+        for i in range(len(track)-start):
+            t = i/s.SR
+            phase = tau*hz*t
+            env = sin(min(1, t/attack)*tau/4)**2 * exp(-t/decay)
+            warm = (.21*sin(2*phase)+.065*sin(3*phase))*exp(-t/.084)
+            track[start+i] += gain*env*(sin(phase)+warm)
+
+    n = 84*T
+    motif = s.zeros(n)
+    for tick, hz, gain in [(0, 261.626, .72), (8, 329.628, .82), (18, 440, 1)]:
+        note(motif, tick*T, hz, .021, .162 if tick else .103, gain)
+    motif = s.finish(motif, -20, fade_in_ms=.1, fade_out_ms=290)
+
+    air = grain(n, 830, .75, 601)
+    opening = [v*(1-exp(-i/(.12*s.SR)))**2*exp(-i/(.164*s.SR)) for i,v in enumerate(air)]
+    opening = s.normalize(s.svf(opening, 1400), .32)
+    note(opening, 16*T, 880, .058, .174, 1)
+    opening = s.finish(opening, -20, fade_in_ms=10, fade_out_ms=280)
+
+    dust = s.zeros(n)
+    for j, tick in enumerate((2, 6, 13, 23, 36, 47)):
+        puff = grain(8*T, 130+14*j, .82, 610+j)
+        puff = [a*exp(-i/960) for i,a in enumerate(puff)]
+        s.add_into(dust, s.fade_edges(puff, 10, 52), tick*T, 1-j*.12)
+    dust = s.finish(s.svf(s.svf(dust, 320), 320), -35)
+    return {"f1": motif, "f2": opening, "f3": s.add_into(motif.copy(), dust)}
+
+
+def fanfare():
     import runde4
-    import pegel
-    import struct
 
     # Gleiche Einsätze wie B, aber keine Oktavdopplung und nur ein Ausklang.
     call = s.zeros(132*T)
@@ -198,7 +226,14 @@ def fifth():
         length = (.163, .163, .223, .61)[j]
         runde4.voice(call, round(tick*T), f, length, .115 if j == 3 else .132,
                      1, .026, .23)
-    call = s.finish(s.svf(call, 2450), -16, fade_in_ms=.2)
+    return s.finish(s.svf(call, 2450), -16, fade_in_ms=.2)
+
+
+def fifth():
+    import runde4
+    import pegel
+    import struct
+    call = fanfare()
     shimmer = grain(len(call), 2050, 1.35, 13105)
     for i in range(len(call)):
         t = i/s.SR
@@ -235,14 +270,41 @@ def fifth():
     pegel.fifth()
 
 
+def sixth():
+    import pegel
+    from array import array
+    import wave
+
+    # Nur die ausklingenden Stimmen reichen über die Freischaltung hinaus.
+    # Den gesamten vorigen Abschnitt direkt aus der gewählten B2-Probe nehmen.
+    reference = OUT/"r5-ablauf-5-fund-vampiric-b2.wav"
+    picture = OUT/"clips/r5_front_stufe5_vampiric_b2.mp4"
+    cut = 366*T
+    with wave.open(str(reference)) as w:
+        assert w.getparams()[:4] == (1, 2, s.SR, 518*T)
+        prefix = array("h", w.readframes(cut))
+    mix = s.zeros(518*T)
+    mix[:cut] = [v/32767 for v in prefix]
+    s.add_into(mix, velvet(4, stroke(4, True), True)[cut-BEATS[4]*T:], cut)
+    s.add_into(mix, fanfare()[50*T:], cut)
+    for key, sound in unlocks().items():
+        save("r6-frei-"+key, sound)
+        wav = save("r6-ablauf-5-fund-vampiric-"+key, s.add_into(mix.copy(), sound, cut))
+        target = OUT/"clips"/f"r6_front_stufe5_vampiric_{key}.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", picture, "-i", wav,
+                        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "alac",
+                        target], check=True)
+    pegel.sixth()
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--runde", choices=[1, 2, 3, 4, 5], type=int, default=1)
+    parser.add_argument("--runde", choices=range(1, 7), type=int, default=1)
     parser.add_argument("source", nargs="?", type=Path, default=(
         ROOT.parent / "anim-1309/design/proben/animation/kiste-oeffnen-1309/clips"))
     args = parser.parse_args()
-    if args.runde == 5:
-        return fifth()
+    if args.runde in (5, 6):
+        return sixth() if args.runde == 6 else fifth()
     source = args.source
     r3 = args.runde >= 3
     r4 = args.runde == 4

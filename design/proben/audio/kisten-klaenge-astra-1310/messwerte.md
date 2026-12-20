@@ -158,3 +158,28 @@ True Peak wie in Runde 3 mit vierfacher Überabtastung. Dort erreichten Abläufe
 | r4-unterbau-3-epic.wav | -21.00 | -21.00 | 0 | 2.3437 | -30.18 |
 | r4-unterbau-4-legendary.wav | -21.00 | -21.00 | 0 | 3.2299 | -32.19 |
 | r4-unterbau-5-vampiric.wav | -21.00 | -21.00 | 0 | 3.2299 | -32.19 |
+
+## Runde 6
+
+PCM-Vergleich mit `r5-ablauf-5-fund-vampiric-b2.wav` vor Tick 366 (6,100 s, 44,1 kHz, mono, 16 Bit).
+
+| WAV | Samples verglichen | Abweichungen | Maximale Differenz |
+|---|---:|---:|---:|
+| r6-ablauf-5-fund-vampiric-f1.wav | 269010 | 0 | 0 |
+| r6-ablauf-5-fund-vampiric-f2.wav | 269010 | 0 | 0 |
+| r6-ablauf-5-fund-vampiric-f3.wav | 269010 | 0 | 0 |
+
+Die drei dekodierten ALAC-Spuren stimmen jeweils über die gesamte Länge mit der zugehörigen Ablauf-WAV überein. True Peak vierfach überabgetastet. Beginn bezeichnet das lauteste 50-ms-Fenster. B2 dient als Pegelreferenz.
+
+| Datei | Spitze dBFS | True Peak dBTP | Anschlag | Beginn s | RMS 50 ms dBFS |
+|---|---:|---:|---:|---:|---:|
+| r5-fund-b2.wav | -16.00 | -16.00 | 0 | 0.2586 | -22.09 |
+| r6-frei-f1.wav | -20.00 | -20.00 | 0 | 0.3148 | -25.61 |
+| r6-ablauf-5-fund-vampiric-f1.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r6_front_stufe5_vampiric_f1.mp4 | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r6-frei-f2.wav | -20.00 | -19.99 | 0 | 0.3042 | -24.63 |
+| r6-ablauf-5-fund-vampiric-f2.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r6_front_stufe5_vampiric_f2.mp4 | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r6-frei-f3.wav | -20.00 | -20.00 | 0 | 0.3148 | -25.61 |
+| r6-ablauf-5-fund-vampiric-f3.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r6_front_stufe5_vampiric_f3.mp4 | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |

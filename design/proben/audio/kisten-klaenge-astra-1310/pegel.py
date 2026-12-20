@@ -33,7 +33,7 @@ def measure(path):
     row = (f"| {path.name} | {peak:.2f} | {true:.2f} | {rail} | "
            f"{start/44100:.4f} | {db((best/window)**.5):.2f} |")
     print(row, flush=True)
-    limits = {"r3": -6, "r4": -9, "r5": -12}
+    limits = {"r3": -6, "r4": -9, "r5": -12, "r6": -12}
     if path.name[:2] in limits:
         assert true <= limits[path.name[:2]] and rail == 0, path
         assert db(max(map(abs, x[-2205:]))) <= -50
@@ -98,6 +98,9 @@ def fourth():
     assert len(paths) == 31
     with ThreadPoolExecutor(4) as pool:
         rows.extend(row for row, _ in pool.map(measure, paths))
+    tail = report.read_text(encoding="utf8").partition("## Runde 6")
+    if tail[1]:
+        rows.extend(["", tail[1]+tail[2].rstrip()])
     report.write_bytes(("\n".join(rows)+"\n").encode())
     check_output(["ffmpeg", "-v", "error", "-y", "-i", OUT/"r4-ablauf-5-fund-vampiric.wav",
                   "-lavfi", "showspectrumpic=s=960x430:legend=1:fscale=log:scale=log:color=intensity",
@@ -125,5 +128,42 @@ def fifth():
     report.write_bytes("\n".join(rows).encode())
 
 
+def sixth():
+    import wave
+    report = OUT/"messwerte.md"
+    cut = 366*735
+
+    def prefix(path):
+        with wave.open(str(path)) as w:
+            assert w.getparams()[:4] == (1, 2, 44100, 518*735)
+            return array("h", w.readframes(cut))
+
+    ref = prefix(OUT/"r5-ablauf-5-fund-vampiric-b2.wav")
+    rows = [report.read_text(encoding="utf8").partition("## Runde 6")[0].rstrip(),
+            "", "## Runde 6", "",
+            "PCM-Vergleich mit `r5-ablauf-5-fund-vampiric-b2.wav` vor Tick 366 "
+            "(6,100 s, 44,1 kHz, mono, 16 Bit).", "",
+            "| WAV | Samples verglichen | Abweichungen | Maximale Differenz |",
+            "|---|---:|---:|---:|"]
+    paths = []
+    for key in ("f1", "f2", "f3"):
+        wav = OUT/f"r6-ablauf-5-fund-vampiric-{key}.wav"
+        actual = prefix(wav)
+        delta = [abs(a-b) for a,b in zip(actual, ref)]
+        assert len(delta) == cut and max(delta) == 0
+        rows.append(f"| {wav.name} | {len(delta)} | {sum(d != 0 for d in delta)} | {max(delta)} |")
+        clip = OUT/"clips"/f"r6_front_stufe5_vampiric_{key}.mp4"
+        assert decode(clip) == decode(wav), clip
+        paths.extend([OUT/f"r6-frei-{key}.wav", wav, clip])
+    rows.extend(["", "Die drei dekodierten ALAC-Spuren stimmen jeweils über die gesamte "
+                 "Länge mit der zugehörigen Ablauf-WAV überein. True Peak vierfach überabgetastet. "
+                 "Beginn bezeichnet das lauteste 50-ms-Fenster. B2 dient als Pegelreferenz.", "",
+                 "| Datei | Spitze dBFS | True Peak dBTP | Anschlag | Beginn s | RMS 50 ms dBFS |",
+                 "|---|---:|---:|---:|---:|---:|"])
+    with ThreadPoolExecutor(4) as pool:
+        rows.extend(row for row, _ in pool.map(measure, [OUT/"r5-fund-b2.wav"]+paths))
+    report.write_bytes(("\n".join(rows)+"\n").encode())
+
+
 if __name__ == "__main__":
-    {"4": fourth, "5": fifth}.get(sys.argv[1] if len(sys.argv)>1 else "", main)()
+    {"4": fourth, "5": fifth, "6": sixth}.get(sys.argv[1] if len(sys.argv)>1 else "", main)()
