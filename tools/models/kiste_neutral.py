@@ -1,0 +1,368 @@
+"""Kiste in neutraler Farbe (Probestueck #1307): eine Kiste fuer alle Stufen, drei Varianten, zwei Zustaende.
+
+Die Stufenfarben der Beute sind Gruen, Blau, Lila, Orange, Rot. Die Kiste nutzt deshalb nur die Reihen Stein und Werkstein der
+Hauptpalette (grauer Stein mit leichtem Mauve-Ton, kein Gruen/Blau/Lila/Orange/Rot) und kommt in drei Formen:
+  a  Aschentruhe        gebleichtes Holz, gewoelbter Deckel, dunkle Eisenbaender
+  b  Reliquienschrein   heller Stein, Satteldach, Pilaster, dunkler Fries
+  c  Eisenkassette      dunkler Koerper mit hellem Rahmen und Kreuzstreben, flacher Deckel auf Fuessen
+Teile (je Variante und Zustand ein glb): base (Kasten), lid (Deckel, Drehpunkt an der Hinterkante, parent base),
+lock (Schloss, parent base). Zustaende: verschlossen (grosser Schlosskasten mit Riegel ueber der Fuge) und unverschlossen
+(nur eine flache Schlossplatte mit Schluesselloch).
+
+Aufruf (aus dem Repository-Wurzelordner):
+    "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/kiste_neutral.py -- <Ausgabeordner> [a|b|c|alle] [--ohne-schattierung]
+Als Modul: build_variant(name, zustand, collection) liefert (Teile, Atlas); atlas_malen(name).
+Nichts heruntergeladen; alles aus diesem Skript und tools/models/psx.py.
+"""
+
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy  # noqa: E402
+from mathutils import Matrix  # noqa: E402
+from psx import V, G, Part, rects_from_pixels, vnoise, blob, save_image, export_material, export_glb, report_parts, raise_fwd  # noqa: E402
+
+TEX = 128
+SCHATTIERUNG = True          # Regel 33; --ohne-schattierung schaltet sie fuer das Vergleichsbild ab
+
+# Paletten-Ramp (dunkel -> hell): Stein 0..14, Werkstein 15..18 (assets/palette/hauptpalette.json)
+STEIN = [(16, 11, 20), (38, 34, 40), (45, 40, 47), (52, 46, 54), (61, 52, 56), (71, 61, 66), (79, 67, 73), (86, 74, 80),
+         (95, 81, 88), (105, 91, 97), (113, 97, 104), (123, 105, 113), (132, 113, 121), (140, 120, 129), (151, 127, 137)]
+WERK = [(171, 159, 164), (183, 171, 176), (195, 182, 188), (209, 193, 200)]
+RAMP = np.array(STEIN + WERK, float)
+
+W, D, H = 1.0, 0.7, 0.7
+HW, HD = W / 2, D / 2
+P = 0.014                    # Beschlaege stehen so weit vor; der Koerper ist um P schmaler, die Masse bleiben 1,0 x 0,7
+
+RECTS = {
+    "wall": (0, 64, 64, 128), "lid": (64, 64, 128, 128),
+    "dark": (0, 32, 32, 64), "trim": (32, 32, 64, 64),
+    "lock": (64, 32, 96, 64), "lockface": (96, 32, 128, 64),
+    "inside": (0, 0, 32, 32), "foot": (32, 0, 64, 32), "extra": (64, 0, 128, 32),
+}
+UV = rects_from_pixels(RECTS, TEX)
+
+
+# --- Malen: jeder Maler liefert Stufenwerte (Kommazahl auf der Rampe), gerundet wird am Ende ------------------------------
+
+def schatten(v, U, V_, unten=3.0, oben=1.0, seite=1.0):
+    """Gebackene Schattierung (Regel 33): Schmutz unten, Lichtkante oben, Verdeckung an den Seitenkanten. Stufen, kein Rauschen."""
+    if not SCHATTIERUNG:
+        return v
+    v = v - unten * np.clip((0.25 - V_) / 0.25, 0, 1)
+    v = v + oben * np.clip((V_ - 0.9) / 0.1, 0, 1)
+    e = np.minimum(U, 1 - U)
+    return v - seite * np.clip((0.08 - e) / 0.08, 0, 1)
+
+
+def fleck(U, V_, seed, amp=1.4, cy=4, cx=4):
+    """Grosse weiche Flecken (mindestens mehrere Texel), keine Koernung."""
+    h, w = U.shape
+    return (vnoise(h, w, cy, cx, seed) - 0.5) * 2 * amp
+
+
+def bretter(U, V_, rows, basis, seed, rand=2.0):
+    """Waagrechte Bretter: Fuge (2 Texel), helle Oberkante, je Brett eigener Ton, lange Maserlinien."""
+    row = np.minimum(np.floor(V_ * rows), rows - 1).astype(int)
+    f = (V_ * rows) % 1.0
+    rng = np.random.default_rng(seed)
+    v = np.full(U.shape, float(basis)) + rng.integers(-1, 2, rows)[row]
+    for r in range(rows):
+        for _ in range(2):
+            fp = rng.uniform(0.3, 0.7)
+            wob = 0.06 * np.sin(U * 2 * math.pi * rng.uniform(0.5, 1.2) + rng.uniform(0, 6))
+            v -= 1.0 * ((row == r) & (np.abs(f - fp - wob) < 0.07 * rows / 4))
+    v += 1.5 * ((f >= 0.78) & (f < 0.88))
+    v -= rand * (f < 0.12)
+    return v + fleck(U, V_, seed + 1)
+
+
+def quader(U, V_, zeilen, spalten, basis, seed, fuge=4.0):
+    """Quadermauerwerk mit versetzten Fugen, heller Oberkante je Stein."""
+    row = np.minimum(np.floor(V_ * zeilen), zeilen - 1).astype(int)
+    f = (V_ * zeilen) % 1.0
+    u = (U * spalten + 0.5 * (row % 2)) % 1.0
+    col = np.floor(U * spalten + 0.5 * (row % 2)).astype(int)
+    rng = np.random.default_rng(seed)
+    ton = rng.integers(-1, 2, (zeilen, spalten + 2))
+    v = np.full(U.shape, float(basis)) + ton[row, col % (spalten + 2)]
+    v += 1.5 * ((f >= 0.8) & (f < 0.9))
+    v -= fuge * ((f < 0.1) | (u < 0.04 * spalten / 2) | (u > 1 - 0.04 * spalten / 2))
+    return v + fleck(U, V_, seed + 2)
+
+
+def eisen(U, V_, basis=3.0, nieten=2, lichtrand=4.0):
+    """Dunkles Band: heller Rand, Nieten mit Lichtpunkt."""
+    e = np.minimum(U, 1 - U)
+    v = np.full(U.shape, float(basis))
+    v += lichtrand * (e < 0.1)
+    rv = (V_ * nieten) % 1.0
+    r = blob(U, rv, 0.5, 0.5, 0.3, 0.2)
+    v += 5.0 * (r > 0.45) + 2.0 * ((r > 0.1) & (r <= 0.45) & (rv > 0.5))
+    return v
+
+
+def schluessel(U, V_, grund, loch, rand):
+    """Schlossflaeche: Rand, Schluesselloch (Kreis plus Schlitz)."""
+    v = np.full(U.shape, float(grund))
+    e = np.minimum(np.minimum(U, 1 - U), np.minimum(V_, 1 - V_))
+    v[e < 0.09] = rand
+    kreis = blob(U, V_, 0.5, 0.62, 0.17, 0.17) > 0.15
+    schlitz = (np.abs(U - 0.5) < 0.07) & (V_ > 0.2) & (V_ < 0.6)
+    v[kreis | schlitz] = loch
+    return v
+
+
+def maler(name):
+    """Maler je Rechteck fuer Variante a, b oder c. Rueckgabe: {Rechteck: f(U, V) -> Stufenwerte}."""
+    if name == "a":
+        return {
+            "wall": lambda U, V_: schatten(bretter(U, V_, 4, 15, 11), U, V_),
+            "lid": lambda U, V_: schatten(bretter(U, V_, 5, 16, 12), U, V_, unten=0.5, oben=0.0, seite=0.5),
+            "dark": lambda U, V_: schatten(eisen(U, V_, 3.0), U, V_, unten=1.5, oben=0, seite=0),
+            "trim": lambda U, V_: np.full(U.shape, 17.0),
+            "lock": lambda U, V_: eisen(U, V_, 2.0, 1, 3.0),
+            "lockface": lambda U, V_: schluessel(U, V_, 2.0, 18.0, 9.0),
+            "inside": lambda U, V_: bretter(U, V_, 3, 5, 13, 1.5),
+            "foot": lambda U, V_: np.full(U.shape, 2.0) + fleck(U, V_, 15, 0.8),
+            "extra": lambda U, V_: np.full(U.shape, 15.0),
+        }
+    if name == "b":
+        return {
+            "wall": lambda U, V_: schatten(quader(U, V_, 3, 3, 16, 21), U, V_),
+            "lid": lambda U, V_: schatten(quader(U, V_, 5, 4, 14, 22, 3.5), U, V_, unten=0.5, oben=0, seite=0.5),
+            "dark": lambda U, V_: schatten(inlay(U, V_), U, V_, unten=1.0, oben=0, seite=0),
+            "trim": lambda U, V_: schatten(saeule(U, V_), U, V_, unten=2.0, oben=1.5, seite=0),
+            "lock": lambda U, V_: eisen(U, V_, 2.0, 1, 3.0),
+            "lockface": lambda U, V_: schluessel(U, V_, 2.0, 18.0, 10.0),
+            "inside": lambda U, V_: np.full(U.shape, 5.0) + fleck(U, V_, 25, 1.0),
+            "foot": lambda U, V_: schatten(quader(U, V_, 2, 3, 11, 23, 3.0), U, V_, unten=2.0, oben=0, seite=0),
+            "extra": lambda U, V_: schatten(np.full(U.shape, 17.0) + fleck(U, V_, 24, 0.8), U, V_, unten=0, oben=0, seite=1.5),
+        }
+    return {
+        "wall": lambda U, V_: schatten(rahmenfeld(U, V_, 4.0, 17.0, kreuz=True), U, V_, unten=1.5, oben=0, seite=0),
+        "lid": lambda U, V_: rahmenfeld(U, V_, 5.0, 17.0, kreuz=False),
+        "dark": lambda U, V_: schatten(eisen(U, V_, 3.0, 2, 3.0), U, V_, unten=1.5, oben=0, seite=0),
+        "trim": lambda U, V_: schatten(np.full(U.shape, 17.0) - 2.0 * (np.minimum(U, 1 - U) < 0.12) + fleck(U, V_, 31, 0.6), U, V_, unten=3, oben=1, seite=0),
+        "lock": lambda U, V_: eisen(U, V_, 2.0, 1, 3.0),
+        "lockface": lambda U, V_: schluessel(U, V_, 2.0, 18.0, 10.0),
+        "inside": lambda U, V_: np.full(U.shape, 2.0) + fleck(U, V_, 33, 0.8),
+        "foot": lambda U, V_: np.full(U.shape, 2.0) + fleck(U, V_, 34, 0.8),
+        "extra": lambda U, V_: np.full(U.shape, 16.0),
+    }
+
+
+def inlay(U, V_):
+    """Dunkler Fries mit hellen Rauten."""
+    v = np.full(U.shape, 3.0)
+    rv = (U * 3) % 1.0
+    raute = (np.abs(rv - 0.5) + np.abs(V_ - 0.5) * 1.6) < 0.38
+    v[raute] = 9.0
+    return v
+
+
+def saeule(U, V_):
+    """Pilaster/Kranz: helle Flaeche mit zwei senkrechten Rillen."""
+    v = np.full(U.shape, 18.0)
+    v -= 3.0 * ((np.abs(U - 0.3) < 0.07) | (np.abs(U - 0.7) < 0.07))
+    return v
+
+
+def rahmenfeld(U, V_, innen, rahmen, kreuz):
+    """Dunkles Feld mit hellem Rahmen, optional Kreuzstreben (Diagonalen) und Nietenpunkten in den Ecken."""
+    e = np.minimum(np.minimum(U, 1 - U), np.minimum(V_, 1 - V_))
+    v = np.full(U.shape, float(innen))
+    v += 1.0 * (e > 0.2) + 0.0
+    rand = e < 0.13
+    v[rand] = rahmen - 2.0 * (e[rand] < 0.04)
+    if kreuz:
+        d = np.minimum(np.abs(U - V_), np.abs(U - (1 - V_)))
+        st = (d < 0.05) & (e >= 0.13)
+        v[st] = rahmen - 3.0
+    for cu in (0.1, 0.9):
+        for cv in (0.1, 0.9):
+            v[blob(U, V_, cu, cv, 0.05, 0.05) > 0.3] = 5.0
+    return v
+
+
+def atlas_malen(name):
+    """Atlas 128 x 128 (Zeile 0 unten) als RGB, jede Farbe aus der Rampe (Stein/Werkstein der Hauptpalette)."""
+    ph = maler(name)
+    stufen = np.zeros((TEX, TEX))
+    for rn, (x0, y0, x1, y1) in RECTS.items():
+        pw, phh = x1 - x0, y1 - y0
+        U, V_ = np.meshgrid((np.arange(pw) + 0.5) / pw, (np.arange(phh) + 0.5) / phh)
+        stufen[y0:y1, x0:x1] = ph[rn](U, V_)
+    idx = np.clip(np.round(stufen), 0, len(RAMP) - 1).astype(int)
+    return RAMP[idx]
+
+
+# --- Geometrie ----------------------------------------------------------------------------------------------------
+
+def unterseite(rect):
+    return lambda n: "inside" if n.y < -0.9 else rect
+
+
+def oberseite_innen(rect):
+    return lambda n: "inside" if n.y > 0.9 else rect
+
+
+def ecken(part, hoehe, y0, rect, breite=0.07):
+    """Vier Eckpfosten, die um P vorstehen (Aussenmass 1,0 x 0,7)."""
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            xa, xb = sorted((sx * (HW - breite), sx * (HW + 0.0)))
+            za, zb = sorted((sz * (HD - breite), sz * (HD + 0.0)))
+            part.box((xa, y0, za), (xb, hoehe, zb), rect)
+
+
+def baender(part, y0, y1, xs, rect):
+    for x in xs:
+        part.box((x - 0.045, y0, -HD), (x + 0.045, y1, HD), rect)
+
+
+def profil_a(z0, hoch):
+    """Gewoelbter Deckel (z, y): acht Punkte, konvex."""
+    return [(-z0, 0.0), (z0, 0.0), (z0, 0.09), (0.24, 0.21), (0.10, hoch), (-0.10, hoch), (-0.24, 0.21), (-z0, 0.09)]
+
+
+def grow(prof, k=P):
+    return [(z * 1.04, y + (k if y > 0.05 else 0.0)) for z, y in prof]
+
+
+def schloss(var, zustand, y_fuge, hasp_hoch, hell):
+    """Schloss als eigenes Teil, Drehpunkt oben am Riegel. verschlossen: Kasten 0,2 x 0,18 plus Riegel ueber der Fuge;
+    unverschlossen: nur flache Platte mit Schluesselloch."""
+    z0 = HD
+    part = Part("lock", (0.0, y_fuge + hasp_hoch, z0 + 0.02), UV, parent="base")
+    flaeche = lambda n: "lockface" if n.z > 0.9 else "lock"
+    if zustand == "verschlossen":
+        part.box((-0.13, y_fuge - 0.23, z0), (0.13, y_fuge - 0.015, z0 + 0.075), flaeche)
+        part.box((-0.04, y_fuge - 0.02, z0), (0.04, y_fuge + hasp_hoch, z0 + 0.032), "lock")
+    else:
+        part.box((-0.065, y_fuge - 0.16, z0), (0.065, y_fuge - 0.03, z0 + 0.022), flaeche)
+    return part
+
+
+def build_a(zustand):
+    base_h = 0.42
+    base = Part("base", (0, 0, 0), UV)
+    base.box((-HW + 0.03, 0, -HD + 0.03), (HW - 0.03, 0.07, HD - 0.03), "foot")                       # dunkler Sockel
+    base.box((-HW + P, 0.07, -HD + P), (HW - P, base_h, HD - P), oberseite_innen("wall"))
+    baender(base, 0.07, base_h - 0.006, (-0.3, 0.3), "dark")
+    ecken(base, base_h - 0.006, 0.07, "dark", 0.075)
+    lid = Part("lid", (0.0, base_h, -HD), UV, parent="base")
+    prof = [(-HW, y + base_h, z) for z, y in profil_a(HD, H - base_h)]
+    lid.prism(prof, (W, 0, 0), unterseite("lid"))
+    for x in (-0.3, 0.3):
+        b = [(x - 0.045, y + base_h, z) for z, y in grow(profil_a(HD, H - base_h))]
+        b = [(bx, min(by, H - 0.004 + 0.0), bz) for bx, by, bz in b]
+        lid.prism(b, (0.09, 0, 0), unterseite("dark"))
+    return [base, lid, schloss("a", zustand, base_h, 0.085, False)]
+
+
+def build_b(zustand):
+    base_h = 0.38
+    base = Part("base", (0, 0, 0), UV)
+    base.box((-HW, 0, -HD), (HW, 0.07, HD), "foot")                                                    # Sockel
+    base.box((-HW + 0.035, 0.07, -HD + 0.035), (HW - 0.035, base_h - 0.04, HD - 0.035), "wall")
+    for sx in (-1, 1):
+        for sz in (-1, 1):                                                                              # Pilaster
+            xa, xb = sorted((sx * (HW - 0.115), sx * (HW - 0.02)))
+            za, zb = sorted((sz * (HD - 0.115), sz * (HD - 0.02)))
+            base.box((xa, 0.07, za), (xb, base_h - 0.04, zb), "trim")
+    base.box((-HW + 0.01, base_h - 0.04, -HD + 0.01), (HW - 0.01, base_h, HD - 0.01), oberseite_innen("trim"))   # Kranz
+    for s in (-1, 1):                                                                                   # dunkler Fries
+        base.box((-HW + 0.12, base_h - 0.145, s * (HD - 0.035) - (0 if s > 0 else 0.008)),
+                 (HW - 0.12, base_h - 0.065, s * (HD - 0.035) + (0.008 if s > 0 else 0)), "dark")
+        base.box((s * (HW - 0.035) - (0 if s > 0 else 0.008), base_h - 0.145, -HD + 0.12),
+                 (s * (HW - 0.035) + (0.008 if s > 0 else 0), base_h - 0.065, HD - 0.12), "dark")
+    lid = Part("lid", (0.0, base_h, -HD), UV, parent="base")
+    z0 = HD - 0.01
+    prof = [(-z0, 0.0), (z0, 0.0), (z0, 0.07), (0.0, 0.265), (-z0, 0.07)]
+    lid.prism([(-HW + 0.01, y + base_h, z) for z, y in prof], (W - 0.02, 0, 0),
+              lambda n: "inside" if n.y < -0.9 else ("extra" if abs(n.x) > 0.9 else "lid"))
+    lid.box((-HW + 0.01, base_h + 0.245, -0.035), (HW - 0.01, base_h + 0.29, 0.035), "dark")        # Firstbalken
+    for s in (-1, 1):                                                                                   # Zierspitzen
+        lid.spike((s * (HW - 0.06), base_h + 0.29, 0.0), (s * (HW - 0.06), H, 0.0), 0.035, "trim")
+    return [base, lid, schloss("b", zustand, base_h, 0.065, False)]
+
+
+def build_c(zustand):
+    fuss, kasten_top, lid_top = 0.09, 0.45, 0.57
+    base = Part("base", (0, 0, 0), UV)
+    for sx in (-1, 1):
+        for sz in (-1, 1):                                                                              # Fuesse
+            xa, xb = sorted((sx * (HW - 0.12), sx * (HW - 0.02)))
+            za, zb = sorted((sz * (HD - 0.12), sz * (HD - 0.02)))
+            base.box((xa, 0, za), (xb, fuss + 0.02, zb), "dark")
+    base.box((-HW + P, fuss, -HD + P), (HW - P, kasten_top, HD - P), oberseite_innen("wall"))
+    ecken(base, kasten_top - 0.004, fuss, "trim", 0.08)
+    lid = Part("lid", (0.0, kasten_top, -HD), UV, parent="base")
+    lid.box((-HW, kasten_top, -HD), (HW, lid_top, HD), lambda n: "inside" if n.y < -0.9 else ("lid" if n.y > 0.9 else "trim"))
+    lid.box((-HW + 0.17, lid_top, -HD + 0.14), (HW - 0.17, lid_top + 0.07, HD - 0.14),
+            lambda n: "lid" if n.y > 0.9 else "trim")
+    for x in (-0.14, 0.14):                                                                             # Tragebuegel
+        lid.box((x - 0.02, lid_top + 0.07, -0.025), (x + 0.02, H, 0.025), "trim")
+    lid.box((-0.16, H - 0.035, -0.025), (0.16, H, 0.025), "trim")
+    return [base, lid, schloss("c", zustand, kasten_top, 0.10, True)]
+
+
+BUILDERS = {"a": build_a, "b": build_b, "c": build_c}
+NAMEN = {"a": "Aschentruhe", "b": "Reliquienschrein", "c": "Eisenkassette"}
+
+
+def build_variant(name, zustand, collection, atlas_image=None, material=None):
+    teile = BUILDERS[name](zustand)
+    if material is None:
+        img = save_image(f"kiste_{name}", atlas_malen(name), os.path.join(os.environ.get("TEMP", "."), f"kiste_{name}.png"))
+        material = export_material(f"kiste_{name}", img)
+    return [t.build(collection, material, smooth=False) for t in teile], material
+
+
+def place(objs, x=0.0, z=0.0, yaw=0.0, lid_open=0.0):
+    """Kiste bei (x, z) stellen, um yaw Grad (um y) gedreht; Deckel um lid_open Grad nach hinten klappen."""
+    root = Matrix.Translation(G(V(x, 0, z))) @ Matrix.Rotation(math.radians(-yaw), 4, "Z")
+    for o in objs:
+        m = root @ Matrix.Translation(G(V(*list(o["pivot"]))))
+        if o.name.endswith("lid") or o.name == "lid":
+            m = m @ raise_fwd(lid_open)
+        o.matrix_world = m
+    bpy.context.view_layer.update()
+
+
+def main():
+    global SCHATTIERUNG
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    out = os.path.abspath(args[0]) if args else os.path.join(os.getcwd(), "kisten")
+    os.makedirs(out, exist_ok=True)
+    namen = list(BUILDERS) if len(args) < 2 or args[1] in ("alle", "--ohne-schattierung") else [args[1]]
+    if "--ohne-schattierung" in args:
+        SCHATTIERUNG = False
+    for name in namen:
+        for zustand in ("verschlossen", "unverschlossen"):
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            coll = bpy.data.collections.new("Kiste")
+            bpy.context.scene.collection.children.link(coll)
+            teile = BUILDERS[name](zustand)
+            atlas = atlas_malen(name)
+            png = os.path.join(out, f"kiste_{name}.png")
+            img = save_image(f"kiste_{name}", atlas, png)
+            mat = export_material(f"kiste_{name}", img)
+            objs = [t.build(coll, mat, smooth=False) for t in teile]
+            place(objs)
+            export_glb(objs, os.path.join(out, f"kiste_{name}_{zustand}.glb"))
+            report_parts(f"kiste_{name}_{zustand}", objs)
+            lo = np.min([np.min([tuple(o.matrix_world @ v.co) for v in o.data.vertices], axis=0) for o in objs], axis=0)
+            hi = np.max([np.max([tuple(o.matrix_world @ v.co) for v in o.data.vertices], axis=0) for o in objs], axis=0)
+            print(f"MASS kiste_{name}_{zustand} breite {hi[0]-lo[0]:.3f} tiefe {hi[1]-lo[1]:.3f} hoehe {hi[2]-lo[2]:.3f} "
+                  f"dreiecke {sum(len(o.data.polygons) for o in objs)} farben {len(np.unique(atlas.reshape(-1, 3), axis=0))}")
+
+
+if __name__ == "__main__":
+    main()
