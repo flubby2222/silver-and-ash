@@ -1,0 +1,62 @@
+﻿diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+index 61161554..351fa5fb 100644
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -43,6 +43,12 @@ public static class MotionScenes
+                 Ticks = Rest + 50,
+                 Input = tick => PlayerInput.None with { Melee = tick == Rest },
+             }),
++        new("blade-probe", "PROBE #977: one swing, a picture every tick.",
++            studio => new PhotoSetup(studio.Arena('D', 10))
++            {
++                Ticks = Rest + 24,
++                Input = tick => PlayerInput.None with { Melee = tick == Rest },
++            }, FrameEvery: 1),
+         new("pistol-shot", "One pistol shot: the kick, hammer and muzzle flash, and the pistol settling again.",
+             studio => new PhotoSetup(studio.Arena('D', 10))
+             {
+diff --git a/src/SilverAndAsh.Core/Presentation/WeaponPose.cs b/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
+index e3123894..a3f7894a 100644
+--- a/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
++++ b/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
+@@ -192,6 +192,11 @@ public static class WeaponPose
+     public static float SwingCurve(float s)
+     {
+         s = Math.Clamp(s, 0f, 1f);
++        if (ProbeTable is not null)
++        {
++            return s;
++        }
++
+         if (s < StrikeEnd)
+         {
+             var u = s / StrikeEnd;
+@@ -355,8 +360,27 @@ public static class WeaponPose
+     public static Matrix4x4 MeleeForearm(WeaponKind kind, float swing, float windUp, float tremble, Vector3 pivot) =>
+         ForearmTurn(MeleeSleeve(kind, swing, windUp, tremble), MeleeGrip(kind, 0f, 0f, 0f), pivot, BladeShoulder);
+ 
++    // PROBE #977 (nicht fuer main): Tabelle roll,kipp,gier,sx,sy,sz je 0,1 Tick, Pfad in STICH_TABELLE.
++    private static readonly float[][]? ProbeTable = Environment.GetEnvironmentVariable("STICH_TABELLE") is { Length: > 0 } probePath
++        ? File.ReadAllLines(probePath).Where(l => l.Length > 0).Select(l => l.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToArray()
++        : null;
++
++    private static Matrix4x4 ProbeBlade(float swing)
++    {
++        var table = ProbeTable!;
++        var k = Math.Clamp(swing * 16.8f, 0f, 16.8f) * 10f;
++        var i = Math.Min((int)k, table.Length - 2);
++        var f = k - i;
++        float V(int c) => table[i][c] + ((table[i + 1][c] - table[i][c]) * f);
++        return FileToCamera *
++            Matrix4x4.CreateRotationZ(Radians(-V(0))) *
++            Matrix4x4.CreateRotationX(Radians(V(1))) *
++            Matrix4x4.CreateRotationY(Radians(V(2))) *
++            Matrix4x4.CreateTranslation(BladeGrip + new Vector3(V(3), V(4), V(5)));
++    }
++
+     private static Matrix4x4 Blade(float swing, float windUp, float tremble, float liftDegrees, float yawDegrees) =>
+-        FileToCamera *
++        ProbeTable is not null ? ProbeBlade(swing) : FileToCamera *
+         Matrix4x4.CreateRotationZ(Radians(-(BladeRestRollDegrees + (SwingRollDegrees * swing)))) *
+         Matrix4x4.CreateRotationX(Radians((-WindUpLiftDegrees * windUp) + (SwingDipDegrees * swing) - liftDegrees)) *
+         Matrix4x4.CreateRotationY(Radians((SwingYawDegrees * swing) - (WindUpYawDegrees * windUp) + yawDegrees)) *
