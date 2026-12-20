@@ -1,0 +1,254 @@
+{
+ "HEUTE-N": {
+  "drops": 0,
+  "puffs": 0,
+  "peak_live": 0,
+  "px_min": 0,
+  "px_max": 0,
+  "px_median": 0,
+  "peak_effect_px": 0,
+  "peak_effect_share_pct": 0.0,
+  "effect_last_tick": 0,
+  "spray_last_tick": 0,
+  "stain_cells_peak": 0,
+  "stain_quads_peak": 0,
+  "stain_cells_at": {
+   "60": 0,
+   "200": 0,
+   "330": 0,
+   "420": 0,
+   "480": 0
+  }
+ },
+ "A-N": {
+  "drops": 22,
+  "puffs": 5,
+  "peak_live": 27,
+  "px_min": 3,
+  "px_max": 16,
+  "px_median": 5.0,
+  "peak_effect_px": 624,
+  "peak_effect_share_pct": 0.15,
+  "effect_last_tick": 42,
+  "spray_last_tick": 46,
+  "stain_cells_peak": 0,
+  "stain_quads_peak": 0,
+  "stain_cells_at": {
+   "60": 0,
+   "200": 0,
+   "330": 0,
+   "420": 0,
+   "480": 0
+  }
+ },
+ "B-N": {
+  "drops": 24,
+  "puffs": 5,
+  "peak_live": 27,
+  "px_min": 3,
+  "px_max": 16,
+  "px_median": 5.0,
+  "peak_effect_px": 1452,
+  "peak_effect_share_pct": 0.35,
+  "effect_last_tick": 480,
+  "spray_last_tick": 60,
+  "stain_cells_peak": 141,
+  "stain_quads_peak": 62,
+  "stain_cells_at": {
+   "60": 141,
+   "200": 141,
+   "330": 104,
+   "420": 25,
+   "480": 0
+  }
+ },
+ "C-N": {
+  "drops": 24,
+  "puffs": 5,
+  "peak_live": 27,
+  "px_min": 3,
+  "px_max": 16,
+  "px_median": 5.0,
+  "peak_effect_px": 1452,
+  "peak_effect_share_pct": 0.35,
+  "effect_last_tick": 480,
+  "spray_last_tick": 60,
+  "stain_cells_peak": 141,
+  "stain_quads_peak": 62,
+  "stain_cells_at": {
+   "60": 141,
+   "200": 141,
+   "330": 104,
+   "420": 25,
+   "480": 0
+  }
+ },
+ "HEUTE-S": {
+  "drops": 0,
+  "puffs": 0,
+  "peak_live": 0,
+  "px_min": 0,
+  "px_max": 0,
+  "px_median": 0,
+  "peak_effect_px": 0,
+  "peak_effect_share_pct": 0.0,
+  "effect_last_tick": 0,
+  "spray_last_tick": 0,
+  "stain_cells_peak": 0,
+  "stain_quads_peak": 0,
+  "stain_cells_at": {
+   "60": 0,
+   "200": 0,
+   "330": 0,
+   "420": 0,
+   "480": 0
+  }
+ },
+ "A-S": {
+  "drops": 14,
+  "puffs": 5,
+  "peak_live": 19,
+  "px_min": 3,
+  "px_max": 10,
+  "px_median": 4.0,
+  "peak_effect_px": 208,
+  "peak_effect_share_pct": 0.05,
+  "effect_last_tick": 36,
+  "spray_last_tick": 40,
+  "stain_cells_peak": 0,
+  "stain_quads_peak": 0,
+  "stain_cells_at": {
+   "60": 0,
+   "200": 0,
+   "330": 0,
+   "420": 0,
+   "480": 0
+  }
+ },
+ "B-S": {
+  "drops": 16,
+  "puffs": 5,
+  "peak_live": 19,
+  "px_min": 3,
+  "px_max": 10,
+  "px_median": 4.0,
+  "peak_effect_px": 259,
+  "peak_effect_share_pct": 0.06,
+  "effect_last_tick": 480,
+  "spray_last_tick": 60,
+  "stain_cells_peak": 110,
+  "stain_quads_peak": 47,
+  "stain_cells_at": {
+   "60": 110,
+   "200": 110,
+   "330": 85,
+   "420": 24,
+   "480": 0
+  }
+ },
+ "C-S": {
+  "drops": 58,
+  "puffs": 5,
+  "peak_live": 57,
+  "px_min": 3,
+  "px_max": 10,
+  "px_median": 3.0,
+  "peak_effect_px": 657,
+  "peak_effect_share_pct": 0.16,
+  "effect_last_tick": 480,
+  "spray_last_tick": 60,
+  "stain_cells_peak": 324,
+  "stain_quads_peak": 148,
+  "stain_cells_at": {
+   "60": 283,
+   "200": 324,
+   "330": 266,
+   "420": 86,
+   "480": 2
+  }
+ },
+ "HEUTE-T": {
+  "drops": 0,
+  "puffs": 0,
+  "peak_live": 0,
+  "px_min": 0,
+  "px_max": 0,
+  "px_median": 0,
+  "peak_effect_px": 0,
+  "peak_effect_share_pct": 0.0,
+  "effect_last_tick": 0,
+  "spray_last_tick": 0,
+  "stain_cells_peak": 0,
+  "stain_quads_peak": 0,
+  "stain_cells_at": {
+   "60": 0,
+   "200": 0,
+   "330": 0,
+   "420": 0,
+   "480": 0
+  }
+ },
+ "A-T": {
+  "drops": 22,
+  "puffs": 5,
+  "peak_live": 27,
+  "px_min": 3,
+  "px_max": 16,
+  "px_median": 5.0,
+  "peak_effect_px": 950,
+  "peak_effect_share_pct": 0.23,
+  "effect_last_tick": 42,
+  "spray_last_tick": 44,
+  "stain_cells_peak": 0,
+  "stain_quads_peak": 0,
+  "stain_cells_at": {
+   "60": 0,
+   "200": 0,
+   "330": 0,
+   "420": 0,
+   "480": 0
+  }
+ },
+ "B-T": {
+  "drops": 24,
+  "puffs": 5,
+  "peak_live": 27,
+  "px_min": 3,
+  "px_max": 16,
+  "px_median": 5.0,
+  "peak_effect_px": 950,
+  "peak_effect_share_pct": 0.23,
+  "effect_last_tick": 462,
+  "spray_last_tick": 60,
+  "stain_cells_peak": 129,
+  "stain_quads_peak": 54,
+  "stain_cells_at": {
+   "60": 129,
+   "200": 129,
+   "330": 90,
+   "420": 15,
+   "480": 0
+  }
+ },
+ "C-T": {
+  "drops": 66,
+  "puffs": 5,
+  "peak_live": 63,
+  "px_min": 3,
+  "px_max": 16,
+  "px_median": 6.0,
+  "peak_effect_px": 8552,
+  "peak_effect_share_pct": 2.09,
+  "effect_last_tick": 480,
+  "spray_last_tick": 60,
+  "stain_cells_peak": 558,
+  "stain_quads_peak": 203,
+  "stain_cells_at": {
+   "60": 378,
+   "200": 558,
+   "330": 461,
+   "420": 154,
+   "480": 6
+  }
+ }
+}
