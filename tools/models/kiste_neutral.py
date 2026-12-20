@@ -640,11 +640,12 @@ def deckel_r5(base_h, d, t, innen):
         _fl(lid, [g(xl, a), g(xr, a), g(xr, b), g(xl, b)], "lid", lo, hi, (0, -(b[0] - a[0]), b[1] - a[1]))
     # Stirnflaechen (U-Form) und Randstreifen unten
     for x, w in ((xl, (-1, 0, 0)), (xr, (1, 0, 0))):          # Stirnplatten: ganze Flaeche, der Hohlraum endet erst bei +-t
-        _fl(lid, [g(x, p) for p in P], "lid", lo, hi, w)
+        _fl(lid, [g(x, p) for p in [P[0], J[0], J[1]] + list(P[1:])], "lid", lo, hi, w)
     for x0, x1 in ((xl, cl), (cr, xr)):                       # Unterkante der Stirnplatten
         _fl(lid, [g(x0, J[0]), g(x1, J[0]), g(x1, J[1]), g(x0, J[1])], "lid", lo, hi, (0, -1, 0))
-    for a, b in ((P[0], J[0]), (J[1], P[1])):
-        _fl(lid, [g(xl, a), g(xr, a), g(xr, b), g(xl, b)], "lid", lo, hi, (0, -1, 0))
+    # Randstreifen y=0: aussen volle Breite, innen (Seite J) an cl/cr geteilt, damit alle Kanten zu den Nachbarflaechen passen
+    _fl(lid, [g(xl, P[0]), g(xr, P[0]), g(xr, J[0]), g(cr, J[0]), g(cl, J[0]), g(xl, J[0])], "lid", lo, hi, (0, -1, 0))
+    _fl(lid, [g(xl, J[1]), g(cl, J[1]), g(cr, J[1]), g(xr, J[1]), g(xr, P[1]), g(xl, P[1])], "lid", lo, hi, (0, -1, 0))
     # Innenstreifen J0 -> J7 .. J1, mit Teilpunkten bei RAND vom Scharnier und von der Vorderkante
     pfad = [J[0]] + [J[k] for k in range(n - 1, 0, -1)]
     L = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pfad, pfad[1:]))
