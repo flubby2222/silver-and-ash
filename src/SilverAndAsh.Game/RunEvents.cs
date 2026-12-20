@@ -43,6 +43,7 @@ internal sealed class RunEvents
             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
             session.WeaponView.OnEvent(gameEvent);
             session.HitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+            session.HitShake.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
             session.DamageFeedback.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
@@ -65,6 +66,7 @@ internal sealed class RunEvents
     {
         session.DummyView.Update(frameSeconds);
         session.HitStop.Step(frameSeconds);
+        session.HitShake.Step(frameSeconds);
         session.GhoulView.Update(session.HitStop);
         session.BatView.Update(frameSeconds);
         session.ProjectileView.Update(frameSeconds);

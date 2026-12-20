@@ -534,5 +534,17 @@
       "share": 0.05                     // share of the damage dealt that heals (0.05 = 5 %); fractions are saved up; at most 1
     },
     "ashenHeartHealth": 30              // Ashen Heart: health to go on with instead of dying (at most the maximum health); then it breaks
+  },
+
+  "hitShake": {                         // camera shake by the class of a hit, picture only (issue #1021; provisional); radians of camera turn, 0 = none
+    "dealt": {                          // a hit the player lands
+      "light": { "radians": 0.012, "seconds": 0.12 },
+      "heavy": { "radians": 0.024, "seconds": 0.2 }   // club, axe, fully charged swing
+    },
+    "taken": {                          // a hit the player takes: much weaker than a landed hit
+      "light": { "radians": 0.005, "seconds": 0.12 },
+      "heavy": { "radians": 0.01, "seconds": 0.2 }
+    },
+    "heavyDamage": 40                   // a hit that takes at least this much health counts as heavy
   }
 }

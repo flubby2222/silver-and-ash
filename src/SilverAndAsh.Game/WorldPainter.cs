@@ -83,14 +83,18 @@ internal sealed class WorldPainter : IDisposable
     {
         var eye = session.Player.InterpolatedEyePosition(alpha);
 
-        // Looking direction, tilted down a little right after landing (the "nod"), jolted when hit.
+        // Looking direction, tilted down a little right after landing (the "nod"), trembling when stones fall.
         var forward = session.Player.View.ForwardTiltedDown(session.Player.InterpolatedViewTilt(alpha));
-        var jolt = session.DamageFeedback.Jolt();
+        var jolt = session.DamageFeedback.Quake();
         forward += session.Player.View.FlatRight * jolt.X + Vector3.UnitY * jolt.Y;
 
         // Gorm's roar shakes the camera too (issue #1240); at shake strength 0 it stands still.
         var roarShake = session.Roar.Shake();
         forward += session.Player.View.FlatRight * roarShake.X + Vector3.UnitY * roarShake.Y;
+
+        // And a hit shakes it, by its class and the setting (issue #1021): a turn of the picture only, never of the aim.
+        var hitShake = session.HitShake.Offset(session.CameraShakeStrength);
+        forward += session.Player.View.FlatRight * hitShake.X + Vector3.UnitY * hitShake.Y;
         var camera = new Camera3D
         {
             Position = eye,

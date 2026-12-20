@@ -344,7 +344,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 6)]
+    [InlineData("settings", 7)]
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -397,7 +397,7 @@ public class MenuLayoutTests
         var settings = new GameSettings { MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f, EffectsVolume = 1f, AmbienceVolume = 1f };
         var picture = Layout.Settings(canvas, 0, settings);
 
-        Assert.Equal(4, picture.Sliders.Count);
+        Assert.Equal(5, picture.Sliders.Count);
         foreach (var slider in picture.Sliders)
         {
             var row = picture.Rows.Single(r => r.Y <= slider.CentreY && slider.CentreY < r.Bottom);

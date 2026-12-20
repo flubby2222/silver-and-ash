@@ -209,6 +209,7 @@ internal sealed class GameLoop
         reloadedNoticeSeconds = MathF.Max(0f, reloadedNoticeSeconds - Raylib.GetFrameTime());
 #endif
 
+        session.CameraShakeStrength = menus.Settings.CameraShake;   // the setting of the player (issue #1021)
         events.UpdateViews(gameFrameSeconds);
 
         // 3. Rendering: draw the current state, blended between the last two ticks (no stutter

@@ -5,8 +5,8 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// What the player sees when hurt: a short jolt of the camera (the picture darkening for a moment is
-/// <see cref="ScreenEffectsView"/>, issue #370).
+/// What the player sees when hurt (the picture darkening for a moment is <see cref="ScreenEffectsView"/>, issue #370; the
+/// shake of the camera is <see cref="SilverAndAsh.Core.Presentation.HitShake"/>, issue #1021).
 /// At death the picture turns red (the end screen with "YOU DIED" follows). When healed, "+50" rises next to the health bar.
 /// (A level up shows the bonus window instead - <see cref="BoonWindow"/>.) Pure presentation - Core reports
 /// <see cref="PlayerHit"/>, <see cref="PlayerDied"/> and <see cref="PlayerHealed"/>. The ground also trembles when
@@ -16,13 +16,10 @@ namespace SilverAndAsh.Game.Rendering;
 internal sealed class DamageFeedback
 {
     private const float HealSeconds = 1.2f;
-    private const float JoltSeconds = 0.25f;
     private const float DeathFadeSeconds = 1f;
-    private const float JoltRadians = 0.035f;
     private const float QuakeSeconds = 1.5f;
     private const float QuakeRadians = 0.02f;
 
-    private float _jolt;
     private float _quake;
     private float _deathFade;
     private bool _isDead;
@@ -34,9 +31,6 @@ internal sealed class DamageFeedback
     {
         switch (gameEvent)
         {
-            case PlayerHit:
-                _jolt = 1f;
-                break;
             case PlayerHealed healed:
                 _heal = 1f;
                 _healAmount = healed.Amount;
@@ -56,7 +50,6 @@ internal sealed class DamageFeedback
     public void Update(float frameSeconds)
     {
         _time += frameSeconds;
-        _jolt = MathF.Max(0f, _jolt - frameSeconds / JoltSeconds);
         _quake = MathF.Max(0f, _quake - frameSeconds / QuakeSeconds);
         _heal = MathF.Max(0f, _heal - frameSeconds / HealSeconds);
         if (_isDead)
@@ -66,12 +59,11 @@ internal sealed class DamageFeedback
     }
 
     /// <summary>
-    /// The camera jolt as a small turn (x = to the right, y = up, in radians) - add it to the looking direction.
-    /// A quick shake that dies down, plus the slower trembling of the ground.
+    /// The trembling of the ground as a small turn of the camera (x = to the right, y = up, in radians) - add it to the looking
+    /// direction. (The shake of a hit is <see cref="SilverAndAsh.Core.Presentation.HitShake"/>, issue #1021.)
     /// </summary>
-    public Vector2 Jolt() =>
-        (new Vector2(MathF.Sin(_time * 70f), MathF.Cos(_time * 53f) * 0.6f + 0.4f) * JoltRadians * _jolt * _jolt)
-        + (new Vector2(MathF.Sin(_time * 41f), MathF.Sin(_time * 57f)) * QuakeRadians * MathF.Sqrt(_quake));
+    public Vector2 Quake() =>
+        new Vector2(MathF.Sin(_time * 41f), MathF.Sin(_time * 57f)) * QuakeRadians * MathF.Sqrt(_quake);
 
     /// <summary>Draws the heal number and the death screen. Call after the 3D picture, before the HUD.</summary>
     public void Draw()
