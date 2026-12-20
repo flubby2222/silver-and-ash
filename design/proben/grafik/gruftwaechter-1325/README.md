@@ -33,3 +33,13 @@ Summe 2 868 Dreiecke (Art Bible: 2 000 bis 4 000; K1 hatte 2 992). Textur 128x12
 - Arme noch etwas duenner als K1 (Reichweite 0,85 gegen 1,07), Rumpftiefe 14 % unter K1. Laterne sitzt auf dem Stab statt an der Haken-Kruemmung.
 - Hand-Details und Gesicht (schwarz mit einem Auge) sind in 3 m kaum zu erkennen.
 - Nur eine Fassung. Nicht ins Spiel eingebaut, Augen-Teil `eyes` unveraendert nur Ruhe-Feld.
+
+## Runde 3: Texturen (A und B auf derselben Form)
+
+Form unveraendert (K3, 2 868 Dreiecke, 0 offene Kanten). Neu: `warden_texturen3.py` (Maler je Variante), Schalter `W1325_VAR=A|B`
+in `warden_k2.py` (Ausgabe `warden_a.glb/png`, `warden_b.glb/png`), `blaetter3.py` (Bilder).
+- **A**: gesteppte Binden-Polster mit dunklen Naehten, Eisenplatten mit Kanten und Nieten, Riemen mit Naht und Messingbeschlaegen, Schaedel-Gesicht.
+- **B**: schraeg gewickelte, fleckige Binden mit Rissen, Rost auf Eisen (Tropfspuren), Gruenspan auf Messing, Koeper-Stoff, Moos, Mundtuch.
+- 32 Farben, alle in der Palette, Textur-Pruefer OK; `reduce_colors` fasst als Notbremse seltene Farben zusammen.
+- Bilder: `bilder/vergleich_naehe.png`, `bilder/vergleich_spiel.png` (4 m, 8 m), `bilder/blatt_A.png`, `bilder/blatt_B.png`.
+- Ehrlich: Aus 4 m tragen Riemen, Laterne, Eisenkappe und Gesichtsloch; Binden- und Rostmuster sind dort nur Rauschen, bei 8 m sind A und B kaum zu unterscheiden. Das Gesicht ist klein auf dem Kopf.

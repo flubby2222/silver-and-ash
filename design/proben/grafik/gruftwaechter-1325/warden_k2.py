@@ -383,19 +383,25 @@ def build_all():
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT, exist_ok=True)
-    atlas = T.make_atlas("rest")
+    var = os.environ.get("W1325_VAR", "")
+    if var:
+        import warden_texturen3 as T3
+        atlas, _n = T3.make_atlas(var, "rest")
+    else:
+        atlas = T.make_atlas("rest")
+    name = "warden_" + var.lower() if var else "warden_k2"
     cols = {tuple(c) for c in atlas.reshape(-1, 3)}
     pal = {tuple(c) for rows in T.PAL.values() for c in rows}
     assert cols <= pal and len(cols) <= 32, (len(cols), [c for c in cols if c not in pal])
-    img = save_image("warden_k2", atlas, os.path.join(OUT, "warden_k2.png").replace("\\", "/"))
-    mat = export_material("warden_k2", img)
+    img = save_image(name, atlas, os.path.join(OUT, name + ".png").replace("\\", "/"))
+    mat = export_material(name, img)
     coll = bpy.data.collections.new("K2")
     bpy.context.scene.collection.children.link(coll)
     parts = build_all()
     objs = [p.build(coll, mat, smooth=True) for p in parts.values()]
     tri = {o.name: len(o.data.polygons) for o in objs}
     print("DREIECKE", tri, "SUMME", sum(tri.values()), "FARBEN", len(cols))
-    export_glb(objs, os.path.join(OUT, "warden_k2.glb").replace("\\", "/"))
+    export_glb(objs, os.path.join(OUT, name + ".glb").replace("\\", "/"))
     report_parts("k2", objs)
 
 
