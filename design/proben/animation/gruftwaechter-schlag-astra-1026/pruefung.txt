@@ -1,0 +1,33 @@
+Gruftwächter R6 | #1026 | Tick -24 bis 168 einschließlich (193 Stichproben)
+Treffer 60 | 854 × 480 | 3 m | Augenhöhe 1,60 m | 70° vertikal
+Knie und Ellbogen positiv in Beugerichtung, Winkel in Grad.
+Prüfgrenzen Knie 0–135, Ellbogen 0–145, Schulter bis 120, Hüfte bis 100, Hals bis 60, Hand bis 70.
+Kontakt an 16 Übergängen per Dreiecksschnitt oder Abstand bis 0,1 mm.
+Boden, Sohlen und horizontale Fußbewegung mit 0,01 mm Toleranz.
+Bildrand über alle projizierten Ecken, ohne Verdeckungstest.
+
+Minimum / Maximum
+Knie l                     24.328 /   74.952
+Ellbogen l                 25.830 /   51.552
+Schulter l                  0.000 /   55.084
+Hüfte l                     0.840 /   25.553
+Handgelenk l                0.000 /    0.040
+Sohlenhöhe mm l             0.000 /    0.000
+Rutschen mm l               0.000 /    0.000
+Drehpunktfehler mm          0.000 /    0.000
+Knie r                     24.328 /   72.773
+Ellbogen r                 17.892 /   62.444
+Schulter r                  0.000 /   68.103
+Hüfte r                     0.838 /   33.455
+Handgelenk r                0.000 /   61.153
+Sohlenhöhe mm r             0.000 /    0.000
+Rutschen mm r               0.000 /    0.000
+Hals                        0.000 /   39.536
+Bodenfreiheit mm            0.000 /    0.000
+Reichweite +Z (m)          -0.267 /    2.152
+Randabstand px pole         4.401 /  142.616
+Randabstand px lantern     26.507 /  194.236
+
+Gelenkverstöße, Lücken, Schweben, Bodendurchtritt, Rutschen jeweils 0.
+Stab außerhalb des Bildes in keinen Ticks. Laterne außerhalb in keinen Ticks.
+Keine Schnittflächen in den zusätzlich geprüften Arm- und Waffenpaaren.
