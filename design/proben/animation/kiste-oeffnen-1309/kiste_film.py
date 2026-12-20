@@ -1,0 +1,361 @@
+"""Film und Prüfung der Kisten-Öffnung (Probestück #1309). Läuft unter Blender, Zeitverlauf aus kiste_zeit.py.
+
+  blender -b --python kiste_film.py -- --stufe 3 --neu 1 --aus <Ordner> [--von 0 --bis 200 --schritt 2] [--pruefen] [--b 640 --h 480]
+
+Bilder: <aus>/f<Tick:04d>.png. Mit --pruefen wird nicht gerendert, sondern jeder Tick auf Durchstiche
+(Deckel/Kiste, Deckel/Stück, Kiste/Stück, Deckel/Wand) und Abstand gemessen (Ausgabe: PRUEFUNG-Zeilen).
+Alle Pfade absolut angeben. Platzhalter: Kiste A1 (#1307, noch in Arbeit), Schwert als Stück.
+"""
+import bpy, sys, os, math, argparse
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import kiste_zeit as Z
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--stufe", type=int, required=True)
+ap.add_argument("--neu", type=int, default=1)
+ap.add_argument("--aus", required=True)
+ap.add_argument("--von", type=int, default=0)
+ap.add_argument("--bis", type=int, default=-1)
+ap.add_argument("--schritt", type=int, default=2)
+ap.add_argument("--b", type=int, default=640)
+ap.add_argument("--h", type=int, default=480)
+ap.add_argument("--pruefen", action="store_true")
+ap.add_argument("--kiste", default="D:/Game/.claude/worktrees/grafik-1307/design/proben/grafik/kistenmodell-1307/modelle_r2/kiste_a1_unverschlossen.glb")
+ap.add_argument("--stueck", default="D:/Game/assets/models/blade_whole.glb")
+ap.add_argument("--boden", default="D:/Game/assets/textures/catacomb_floor.png")
+a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
+STUFE, NEU = a.stufe, bool(a.neu)
+STUECK_SKALA = Z.STUECK_SKALA
+BIS = a.bis if a.bis >= 0 else Z.total(STUFE) + (60 + Z.TURN_DUR + 60 if NEU else 120)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+
+
+def lin(c):  # sRGB (0-1) -> linear: Blender rechnet Farben linear
+    return tuple(x ** 2.2 for x in c)
+
+
+def G(x, y, z):  # Spielachsen (y oben, z nach vorn) -> Blender
+    return Vector((x, -z, y))
+
+
+def importiere(pfad):
+    vor = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=pfad)
+    return {o.name: o for o in bpy.data.objects if o not in vor}
+
+
+def pixel_look(obj):
+    for s in obj.material_slots:
+        m = s.material
+        if m and m.use_nodes:
+            for n in m.node_tree.nodes:
+                if n.type == "TEX_IMAGE":
+                    n.interpolation = "Closest"
+                if n.type == "BSDF_PRINCIPLED":
+                    n.inputs["Roughness"].default_value = 1.0
+                    for k in ("Specular IOR Level", "Specular"):
+                        if k in n.inputs:
+                            n.inputs[k].default_value = 0.0
+
+
+def emissiv(name, rgb=(1, 1, 1)):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    e = nt.nodes.new("ShaderNodeEmission")
+    e.inputs["Color"].default_value = (*rgb, 1)
+    e.inputs["Strength"].default_value = 1.1
+    o = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(e.outputs[0], o.inputs[0])
+    return m, e
+
+
+# ---------- Kiste ----------
+kiste = importiere(a.kiste)
+wurzel = bpy.data.objects.new("kiste_wurzel", None)
+sc.collection.objects.link(wurzel)
+for o in kiste.values():
+    o.parent = wurzel
+    pixel_look(o)
+base, lid = kiste["base"], kiste["lid"]
+lid.rotation_mode = "XYZ"
+
+# ---------- Stück ----------
+st = importiere(a.stueck)
+st_pivot = bpy.data.objects.new("st_pivot", None)
+st_neigung = bpy.data.objects.new("st_neigung", None)
+sc.collection.objects.link(st_pivot)
+sc.collection.objects.link(st_neigung)
+st_neigung.parent = st_pivot
+st_neigung.rotation_euler = (math.radians(-90), 0, 0)
+st_neigung.location = (0, 0, -0.10)
+orig_mat = {}
+for o in st.values():
+    o.parent = st_neigung
+    pixel_look(o)
+    orig_mat[o.name] = [s.material for s in o.material_slots]
+dunkel = bpy.data.materials.new("dunkel")
+dunkel.use_nodes = True
+for n in dunkel.node_tree.nodes:
+    if n.type == "BSDF_PRINCIPLED":
+        n.inputs["Base Color"].default_value = (0.012, 0.010, 0.014, 1)
+        n.inputs["Roughness"].default_value = 1.0
+st_dunkel = None
+
+
+def setze_dunkel(an):
+    global st_dunkel
+    if st_dunkel == an:
+        return
+    st_dunkel = an
+    for o in st.values():
+        for i, s in enumerate(o.material_slots):
+            s.material = dunkel if an else orig_mat[o.name][i]
+
+
+# ---------- Umgebung ----------
+boden_m = bpy.data.materials.new("boden")
+boden_m.use_nodes = True
+bn = boden_m.node_tree.nodes
+bi = bn.new("ShaderNodeTexImage")
+bi.image = bpy.data.images.load(a.boden)
+bi.interpolation = "Closest"
+mp = bn.new("ShaderNodeMapping")
+mp.inputs["Scale"].default_value = (6, 6, 1)
+tc = bn.new("ShaderNodeTexCoord")
+boden_m.node_tree.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+boden_m.node_tree.links.new(mp.outputs[0], bi.inputs["Vector"])
+pb = [n for n in bn if n.type == "BSDF_PRINCIPLED"][0]
+boden_m.node_tree.links.new(bi.outputs["Color"], pb.inputs["Base Color"])
+pb.inputs["Roughness"].default_value = 1.0
+for kind, loc, rot, size in (("boden", (0, 0, 0), (0, 0, 0), 8), ("wand", (0, 0.95, 2), (math.radians(90), 0, 0), 8)):
+    bpy.ops.mesh.primitive_plane_add(size=size, location=loc, rotation=rot)
+    p = bpy.context.active_object
+    p.name = kind
+    p.data.materials.append(boden_m)
+wand = bpy.data.objects["wand"]
+
+# Kamera: Spielerauge 1,55 m, 2,0 m vor der Kiste, leicht nach unten
+cam_d = bpy.data.cameras.new("cam")
+cam_d.lens_unit = "FOV"
+cam_d.angle = math.radians(72)
+cam = bpy.data.objects.new("cam", cam_d)
+sc.collection.objects.link(cam)
+cam.location = (0, -1.75, 1.5)
+ziel = Vector((0, 0.0, 0.72))
+cam.rotation_euler = (ziel - cam.location).to_track_quat("-Z", "Y").to_euler()
+sc.camera = cam
+
+# Lichter: Fackel (warm, von links oben vorn), schwaches Fülllicht, Innenlicht, Halo über dem Stück
+def lampe(name, art, ort, energie, farbe=(1, 1, 1)):
+    d = bpy.data.lights.new(name, art)
+    d.energy = energie
+    d.color = farbe
+    if art == "POINT":
+        d.shadow_soft_size = 0.05
+    o = bpy.data.objects.new(name, d)
+    o.location = ort
+    sc.collection.objects.link(o)
+    return o, d
+
+
+lampe("fackel", "POINT", (-1.6, -1.3, 2.0), 160, (1.0, 0.72, 0.45))
+lampe("fuell", "POINT", (1.8, -2.0, 1.4), 25, (0.55, 0.62, 0.9))
+innen, innen_d = lampe("innen", "POINT", (0, 0.0, 0.50), 0.0)
+halo, halo_d = lampe("halo", "POINT", (0, -0.15, 1.35), 0.0)
+sc.world = bpy.data.worlds.new("w")
+sc.world.use_nodes = True
+sc.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.012, 0.012, 0.016, 1)
+sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0
+
+for eng in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+    try:
+        sc.render.engine = eng
+        break
+    except TypeError:
+        pass
+sc.render.resolution_x, sc.render.resolution_y = a.b, a.h
+sc.render.resolution_percentage = 100
+sc.view_settings.view_transform = "Standard"
+sc.render.image_settings.file_format = "PNG"
+try:
+    sc.eevee.taa_render_samples = 16
+except Exception:
+    pass
+
+# ---------- Pools ----------
+def wuerfel_pool(n, prefix, groesse=1.0, emission=True):
+    pool = []
+    for i in range(n):
+        bpy.ops.mesh.primitive_cube_add(size=1.0)
+        o = bpy.context.active_object
+        o.name = "%s%d" % (prefix, i)
+        m, e = emissiv("%s_m%d" % (prefix, i))
+        o.data.materials.append(m)
+        o.hide_render = True
+        o.hide_viewport = True
+        pool.append((o, e))
+    return pool
+
+
+funken = wuerfel_pool(110, "funke")
+punkte = wuerfel_pool(48, "ring")
+saeule = wuerfel_pool(14, "saeule")
+scherben = []
+for i in range(16):
+    bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.5, depth=1.0)
+    o = bpy.context.active_object
+    o.name = "scherbe%d" % i
+    m = bpy.data.materials.new("scherbe%d" % i)
+    m.use_nodes = True
+    for n in m.node_tree.nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            n.inputs["Base Color"].default_value = (0.01, 0.008, 0.012, 1)
+            n.inputs["Roughness"].default_value = 1.0
+    o.data.materials.append(m)
+    o.rotation_euler = (i * 0.9, i * 1.7, i * 2.3)
+    o.hide_render = True
+    scherben.append(o)
+
+
+def zeige(pool, items, f):
+    """items: Liste von Daten; f(obj, emission_node, data) setzt Ort/Größe/Farbe."""
+    for i, (o, e) in enumerate(pool):
+        if i < len(items):
+            o.hide_render = False
+            f(o, e, items[i])
+        else:
+            o.hide_render = True
+
+
+def setze_zustand(t):
+    s = STUFE
+    sx, sy = Z.chest_shake(s, t)
+    wurzel.location = (sx, sy, 0)
+    lid.rotation_euler = (-math.radians(Z.lid_angle(s, t)), 0, 0)
+    col, inten = Z.light(s, t)
+    innen_d.color = lin(col)
+    innen_d.energy = 14 * inten
+    halo_d.color = lin(col)
+    halo_d.energy = 6 * inten if t >= Z.c_start(s) + Z.C_DUR - 6 else 0
+    it = Z.item(s, t, NEU)
+    st_pivot.hide_render = not it["sichtbar"]
+    for o in st.values():
+        o.hide_render = not it["sichtbar"]
+    if it["sichtbar"]:
+        st_pivot.location = (0, 0, it["y"])
+        sk = max(0.001, it["skala"]) * STUECK_SKALA
+        st_pivot.scale = (sk, sk, sk)
+        st_pivot.rotation_euler = (0, 0, math.radians(it["gier"]))
+        setze_dunkel(it["dunkel"])
+    else:
+        setze_dunkel(NEU)
+
+    def f_funke(o, e, d):
+        x, y, z, gr, rgb = d
+        o.location = G(x, y, z)
+        o.scale = (gr, gr, gr)
+        e.inputs["Color"].default_value = (*lin(rgb), 1)
+    zeige(funken, Z.sparks(s, t, NEU), f_funke)
+
+    def f_ring(o, e, d):
+        x, z, gr, st_, rgb = d
+        o.location = G(x, 0.012, z)
+        o.scale = (gr, gr, 0.012)
+        e.inputs["Color"].default_value = tuple(c * st_ for c in lin(rgb)) + (1,)
+    zeige(punkte, Z.ring(s, t), f_ring)
+
+    def f_saeule(o, e, d):
+        y, st_ = d
+        o.location = G(0, y, 0)
+        o.scale = (0.05, 0.05, 0.05)
+        c = Z.TIER_RGB[s - 1]
+        e.inputs["Color"].default_value = tuple((x / 255) ** 2.2 * st_ for x in c) + (1,)
+    zeige(saeule, Z.beam(s, t), f_saeule)
+    sh = Z.shards(s, t, NEU)
+    for i, o in enumerate(scherben):
+        if i < len(sh):
+            x, y, z, gr = sh[i]
+            o.hide_render = False
+            o.location = G(x, y, z)
+            o.scale = (gr, gr, gr * 1.6)
+            o.rotation_euler = (i * 0.9 + t * 0.15, i * 1.7 + t * 0.11, i * 2.3)
+        else:
+            o.hide_render = True
+    bpy.context.view_layer.update()
+
+
+def welt_bvh(o):
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = o.evaluated_get(dg)
+    me = ev.to_mesh()
+    vs = [ev.matrix_world @ v.co for v in me.vertices]
+    ps = [tuple(p.vertices) for p in me.polygons]
+    ev.to_mesh_clear()
+    return BVHTree.FromPolygons(vs, ps), vs
+
+
+def stueck_bvh():
+    vs, ps = [], []
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in st.values():
+        ev = o.evaluated_get(dg)
+        me = ev.to_mesh()
+        n0 = len(vs)
+        vs += [ev.matrix_world @ v.co for v in me.vertices]
+        ps += [tuple(i + n0 for i in p.vertices) for p in me.polygons]
+        ev.to_mesh_clear()
+    return BVHTree.FromPolygons(vs, ps), vs
+
+
+def pruefen():
+    wand_y = wand.location.y
+    bad = 0
+    maxy = -9
+    minkl = 9
+    for t in range(0, BIS + 1):
+        setze_zustand(t)
+        bl, vl = welt_bvh(lid)
+        bb, vb = welt_bvh(base)
+        it = Z.item(STUFE, t, NEU)
+        fehler = []
+        if t >= 12:   # Knacken liegt auf der Kante (Berührung)
+            ov = bl.overlap(bb)
+            ang = Z.lid_angle(STUFE, t)
+            if ov and ang > 2.0:
+                fehler.append("Deckel/Kiste %d" % len(ov))
+        if it["sichtbar"]:
+            bs, vs = stueck_bvh()
+            for nm, bt in (("Deckel", bl), ("Kiste", bb)):
+                n = len(bs.overlap(bt))
+                if n:
+                    fehler.append("Stück/%s %d" % (nm, n))
+            mi = min(v.z for v in vs)
+            minkl = min(minkl, mi - Z.RIM_Z)
+        my = max(v.y for v in vl)
+        maxy = max(maxy, my)
+        if my > wand_y - 0.02:
+            fehler.append("Deckel/Wand y=%.3f" % my)
+        if fehler:
+            bad += 1
+            print("PRUEFUNG stufe %d tick %d: %s" % (STUFE, t, "; ".join(fehler)))
+    print("PRUEFUNG stufe %d: %d Ticks mit Befund von %d; Deckel hinten max y=%.3f m (Kistenhinterkante 0.350, Wand %.2f); Stück-Unterkante min %.3f m über Rand" % (STUFE, bad, BIS + 1, maxy, wand_y, minkl))
+
+
+if a.pruefen:
+    pruefen()
+else:
+    os.makedirs(a.aus, exist_ok=True)
+    for t in range(a.von, BIS + 1, a.schritt):
+        setze_zustand(t)
+        sc.render.filepath = os.path.join(a.aus, "f%04d.png" % t)
+        bpy.ops.render.render(write_still=True)
+    open(os.path.join(a.aus, "FERTIG"), "w").write("ok")

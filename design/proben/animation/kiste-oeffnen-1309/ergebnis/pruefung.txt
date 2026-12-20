@@ -1,0 +1,5 @@
+PRUEFUNG stufe 1: 0 Ticks mit Befund von 241; Deckel hinten max y=0.784 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.012 m über Rand
+PRUEFUNG stufe 2: 0 Ticks mit Befund von 271; Deckel hinten max y=0.784 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.012 m über Rand
+PRUEFUNG stufe 3: 0 Ticks mit Befund von 301; Deckel hinten max y=0.784 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.012 m über Rand
+PRUEFUNG stufe 4: 0 Ticks mit Befund von 331; Deckel hinten max y=0.784 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.012 m über Rand
+PRUEFUNG stufe 5: 0 Ticks mit Befund von 361; Deckel hinten max y=0.784 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.012 m über Rand
