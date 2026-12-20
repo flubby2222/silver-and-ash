@@ -7,7 +7,7 @@ Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEff
 ## Woher ein Effekt kommt (ist so)
 
 - Beim Fund einer Waffe wird gewürfelt, ob sie einen Effekt trägt (`balance:statusEffects.weaponShare`) und welchen (gleichverteilt aus `WeaponEffects.Choosable`: Marked, CleansingFlame, GraveChill, Stun, Leech). Der Wurf bleibt für die Waffe in diesem Lauf bestehen; die Startwaffen (Klinge, Pistole) tragen nie einen ([WeaponEffects.RollFind](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs)).
-- Bei jedem Treffer würfelt eine Waffe mit Effekt einmal mit der Chance ihrer Güte (`balance:statusEffects.weaponHitChance.worn`, `.forged`, `.royal`, `.vampiric`; `RollHit`). Bei Schrot und mehreren Treffern auf denselben Gegner würfelt jeder Treffer; ein Effekt auf dem Gegner wird dabei höchstens einmal gesetzt, Leech heilt für jeden Erfolg (`SetOffForEachHit`).
+- Bei jedem Treffer würfelt eine Waffe mit Effekt einmal mit der Chance ihrer Güte (`balance:statusEffects.weaponHitChance.common`, `.rare`, `.epic`, `.legendary`, `.vampiric`; `RollHit`). Bei Schrot und mehreren Treffern auf denselben Gegner würfelt jeder Treffer; ein Effekt auf dem Gegner wird dabei höchstens einmal gesetzt, Leech heilt für jeden Erfolg (`SetOffForEachHit`).
 - Einen Effekt auf dem Gegner bekommt nur ein lebender Gegner; Leech greift auch, wenn der Treffer tötet (`SetOffWeaponEffect`).
 - Setzt man einen Effekt, der schon läuft, bleibt der mit der längeren Restzeit; Restzeiten addieren sich nicht ([StatusEffects.Apply](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)).
 - Mit `--give <waffe>:<effekt>` lässt sich der Effekt im Debug-Build festlegen (siehe [Bedienung](bedienung.md)).

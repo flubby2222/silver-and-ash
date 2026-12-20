@@ -31,12 +31,19 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
 ## Truhen (ist so)
 
 - Kampfräume bekommen mit `balance:chests.combatRoomChance` eine Truhe; sie steigt aus dem Boden, wenn der Raum geräumt ist (`Chest.StartRising`, `RaiseChestsIn`). Schatzräume und geheime Räume haben eigene Truhen (`balance:chests.treasureChestsMin`, `.treasureChestsMax`; wie sie gebaut werden, steht unter [Level und Räume](level.md): ungeprüft).
-- Vier Güten: Beggar (Worn), Guard (Forged), King (Royal), Vampire (Vampiric); je Güte stehen Anteile je Raumart, Schlosschance (`lockedChance`) und Chance auf ein Ausrüstungsstück im Abschnitt `balance:chests.<güte>` (`beggar`, `guard`, `king`, `vampire`). Höchstens `balance:chests.goodChestsMax` Truhen der oberen drei Güten je Level.
+- Vier Truhenarten (`ChestTier`): Beggar (Stufe Common), Guard (Rare), King (Epic), Vampire (Vampiric); je Güte stehen Anteile je Raumart, Schlosschance (`lockedChance`) und Chance auf ein Ausrüstungsstück im Abschnitt `balance:chests.<güte>` (`beggar`, `guard`, `king`, `vampire`). Höchstens `balance:chests.goodChestsMax` Truhen der oberen drei Güten je Level.
 - Öffnen mit F ([Bedienung](bedienung.md)); eine verschlossene Truhe verbraucht einen Schlüssel (`GameWorld`, Interaktion `Chest`). Der Inhalt springt zum Öffner: nur ein Ausrüstungsstück, wenn der Plan es vorsieht (`OpenChest`). Truhen geben weder Silber noch Blutfläschchen (Issue #1304); Silber und Fläschchen kommen von Gegnern. Gibt der Beute-Vorrat kein Stück der Güte her, bleibt die Truhe leer (`DropEquipment`, Silber 0).
 
 ## Ausrüstung und Beute-Vorrat (ist so, soweit gelesen)
 
 Jede Waffe und jeder Gegenstand liegt genau einmal im Vorrat eines Laufs; eine Ziehung nimmt das Stück heraus ([balance.json](../../assets/balance.json), Kommentar bei `balance:loot`; Code: `LootPool.Draw`, nicht selbst gelesen). Eine Ziehung liefert mindestens die verlangte Güte; mit `balance:loot.higherTierChance` eine höhere; `balance:loot.itemShare` der Ziehungen sind Gegenstände. Ein Level hat `balance:loot.piecesPerLevelMin` bis `.piecesPerLevelMax` Stücke in Truhen und bei Gorm zusammen, mindestens `balance:loot.guaranteedWeapons` Waffen und `balance:loot.guaranteedItems` Gegenstände aus Truhen außerhalb geheimer Räume. Das ist Beschreibung aus balance.json und aus `OpenChest`, `DropGormsLoot`; der Plan selbst ([LootPlan.cs](../../src/SilverAndAsh.Core/Gameplay/LootPlan.cs)) wurde nicht gelesen.
+
+### Seltenheitsstufen (ist so, seit Issue #1305)
+
+Jedes Ausrüstungsstück hat eine von fünf Stufen (`ItemTier` in [Weapons.cs](../../src/SilverAndAsh.Core/Gameplay/Weapons.cs)), von unten nach oben: Common (grün), Rare (blau), Epic (lila), Legendary (orange), Vampiric (rot, pulsierend). Die Farben stehen in [TierLooks.cs](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs) und in der Hauptpalette (`STUFENFARBEN` in `tools/palette/hauptpalette.py`); sie färben Leuchten, Ausrüstungskarte und Hinweistext (vorläufig). Vor Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric.
+
+- **Leere Stufe:** Legendary hat noch keine Ausrüstung (`ItemTiers.Filled` zählt nur Stufen mit Stücken). Würfelt eine Ziehung eine höhere Stufe (`balance:loot.higherTierChance`), nimmt sie die nächste gefüllte Stufe darüber (`ItemTiers.NextFilledAbove`): aus Epic wird dann Vampiric. Verlangt jemand Legendary selbst, steigt die Ziehung ebenfalls zur nächsten Stufe mit Stücken.
+- Die Trefferchance für Statuseffekte steht je Stufe in `balance:statusEffects.weaponHitChance` (`common`, `rare`, `epic`, `legendary`, `vampiric`); der Wert für Legendary ist vorläufig. Eine Balancing-Datei mit den alten Schlüsseln (`worn`, `forged`, `royal`) meldet „Unknown name“ und nimmt für diese Stufen den Standard.
 
 Wird eine Waffe gefunden, würfelt sie zugleich, ob sie einen Effekt trägt ([Statuseffekte](statuseffekte.md)).
 
@@ -46,12 +53,12 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 
 | Gegenstand | Güte | Wirkung (Quelle: Text in Items.cs und balance.json) |
 | --- | --- | --- |
-| Hunter's Boots | Worn | schneller laufen, `balance:items.huntersBootsSpeed` |
-| Iron Flask | Worn | Blutfläschchen heilen mehr, `balance:items.ironFlaskHeal` |
-| Silver Rosary | Forged | ein Kill des Trägers heilt (`Player.HealByKill`), `balance:items.silverRosaryHeal` |
-| Quickdraw Holster | Forged | Nachladen kürzer, `balance:items.quickdrawHolsterReload` |
-| Blade Parry | Royal | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
-| Hunter's Eye | Royal | Kopftreffer mehr Schaden, `balance:items.huntersEyeHeadshot` |
+| Hunter's Boots | Common | schneller laufen, `balance:items.huntersBootsSpeed` |
+| Iron Flask | Common | Blutfläschchen heilen mehr, `balance:items.ironFlaskHeal` |
+| Silver Rosary | Rare | ein Kill des Trägers heilt (`Player.HealByKill`), `balance:items.silverRosaryHeal` |
+| Quickdraw Holster | Rare | Nachladen kürzer, `balance:items.quickdrawHolsterReload` |
+| Blade Parry | Epic | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
+| Hunter's Eye | Epic | Kopftreffer mehr Schaden, `balance:items.huntersEyeHeadshot` |
 | Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
 

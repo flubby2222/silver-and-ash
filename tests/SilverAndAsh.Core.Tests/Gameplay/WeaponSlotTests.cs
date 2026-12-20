@@ -51,8 +51,8 @@ public class WeaponSlotTests
     [Fact]
     public void Every_weapon_knows_its_name_hand_and_tier()
     {
-        Assert.Equal(new WeaponInfo("Silver Blade", WeaponHand.Melee, ItemTier.Worn), Weapons.Info(WeaponKind.SilverBlade));
-        Assert.Equal(new WeaponInfo("Pistol", WeaponHand.Ranged, ItemTier.Worn), Weapons.Info(WeaponKind.Pistol));
+        Assert.Equal(new WeaponInfo("Silver Blade", WeaponHand.Melee, ItemTier.Common), Weapons.Info(WeaponKind.SilverBlade));
+        Assert.Equal(new WeaponInfo("Pistol", WeaponHand.Ranged, ItemTier.Common), Weapons.Info(WeaponKind.Pistol));
         Assert.All(Enum.GetValues<WeaponKind>(), kind => Assert.False(string.IsNullOrWhiteSpace(Weapons.Info(kind).Name)));
     }
 

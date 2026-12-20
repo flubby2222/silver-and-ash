@@ -7,7 +7,7 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Photos;
 
 /// <summary>
-/// The shimmer of loot with a tier (issue #825, <see cref="LootShimmer"/>): pieces of all four tiers from 3 m and 8 m,
+/// The shimmer of loot with a tier (issue #825, <see cref="LootShimmer"/>): pieces of every tier with equipment from 3 m and 8 m,
 /// the weapons, two pieces close together, a piece next to a disc of rime, pieces at a step and at a wall, and thirty
 /// pieces in one hall to measure the frame rate (<c>--bench loot-shimmer-30</c>). The pieces lie in a bare hall from the
 /// start, as finds; the pictures wait until they lie still. And a piece of each tier with the prompt "[F] Take ..."
@@ -22,14 +22,15 @@ internal static class LootShimmerScenes
     // Ticks before a picture: the pieces lie still and are somewhere in their pulse (each at its own place by its id).
     private const int Settled = 30;
 
-    // One item of every tier, the weakest first, and the throwing knives (Vampiric) with their own shape.
+    // One item of every tier with equipment (Legendary has none yet, issue #1305), the weakest first, and the throwing
+    // knives (Vampiric) with their own shape.
     private static readonly ItemKind[] ItemOfEachTier = [ItemKind.HuntersBoots, ItemKind.SilverRosary, ItemKind.BladeParry, ItemKind.Leech];
 
     public static PhotoScene[] All() =>
     [
-        new("loot-shimmer-3m", "Loot of all four tiers 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).",
+        new("loot-shimmer-3m", "Loot of every tier with equipment 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).",
             studio => new PhotoSetup(TierRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
-        new("loot-shimmer-8m", "The same loot of all four tiers 8 m away: can each piece and its tier still be told? (issue #825)",
+        new("loot-shimmer-8m", "The same loot of every tier with equipment 8 m away: can each piece and its tier still be told? (issue #825)",
             studio => new PhotoSetup(TierRow(studio, 8f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-weapons-3m", "Weapons lying as loot 3 m away - club, rifle (its own model, issue #892), hunting axe, crossbow as bars until they have models, and the throwing knives as three knives, tips together (issue #825).",
             studio => new PhotoSetup(WeaponRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
@@ -70,10 +71,10 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(Hall(studio, PromptMetres, EquipmentDrop.BoxHeight / 2f, [], [new ExhibitItem(kind, default)], (_, _) => null)) { Ticks = Settled });
     }
 
-    /// <summary>The clips: the row of all four tiers for two turns of a piece, from 3 m and from 8 m.</summary>
+    /// <summary>The clips: the row of every tier with equipment for two turns of a piece, from 3 m and from 8 m.</summary>
     public static MotionScene[] Clips() =>
     [
-        new("loot-shimmer-near", "Loot of all four tiers 3 m away for one full turn: floating, lighting up in steps, the glow on the floor pulsing, sparks rising (issue #825).",
+        new("loot-shimmer-near", "Loot of every tier with equipment 3 m away for one full turn: floating, lighting up in steps, the glow on the floor pulsing, sparks rising (issue #825).",
             studio => new PhotoSetup(TierRow(studio, 3f, NearClipLook)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),
         new("loot-shimmer-far", "The same loot 8 m away for one full turn (issue #825).",
             studio => new PhotoSetup(TierRow(studio, 8f)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),

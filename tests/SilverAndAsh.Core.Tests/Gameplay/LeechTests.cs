@@ -36,7 +36,7 @@ public class LeechTests
         StatusEffects = Effects with
         {
             WeaponShare = 1f,
-            WeaponHitChance = new WeaponHitChanceBalance { Worn = 1f, Forged = 1f, Royal = 1f, Vampiric = 1f },
+            WeaponHitChance = new WeaponHitChanceBalance { Common = 1f, Rare = 1f, Epic = 1f, Vampiric = 1f },
         },
         Ghoul = Balance.Default.Ghoul with { Speed = 0f, MaxHealth = 100_000 },
     };
@@ -242,7 +242,7 @@ public class LeechTests
     {
         var never = Always with
         {
-            StatusEffects = Always.StatusEffects with { WeaponHitChance = new WeaponHitChanceBalance { Worn = 0f, Forged = 0f, Royal = 0f, Vampiric = 0f } },
+            StatusEffects = Always.StatusEffects with { WeaponHitChance = new WeaponHitChanceBalance { Common = 0f, Rare = 0f, Epic = 0f, Vampiric = 0f } },
         };
         var world = WorldWithLeech(WeaponKind.Blunderbuss, never);
         var player = world.Player;

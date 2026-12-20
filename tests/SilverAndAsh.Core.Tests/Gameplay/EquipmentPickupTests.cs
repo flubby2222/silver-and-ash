@@ -59,7 +59,7 @@ public class EquipmentPickupTests
         var target = world.InteractionTarget(world.Player);
 
         Assert.Same(world.EquipmentDrops[0], target);
-        Assert.Equal(new InteractionOffer("Take Rifle (Forged)", true, ItemTier.Forged), target!.OfferFor(world.Player));
+        Assert.Equal(new InteractionOffer("Take Rifle (Rare)", true, ItemTier.Rare), target!.OfferFor(world.Player));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class EquipmentPickupTests
         Assert.Equal(magazine.Size, magazine.Rounds);
         var taken = Assert.Single(world.Events.OfType<EquipmentTaken>());
         Assert.Equal(new EquipmentTaken(drop.Id, world.Player.Id, Equipment.Of(WeaponKind.Rifle), drop.Position), taken);
-        Assert.Equal(ItemTier.Forged, taken.Tier);
+        Assert.Equal(ItemTier.Rare, taken.Tier);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class EquipmentPickupTests
         var target = world.InteractionTarget(world.Player);
         world.Tick(PressF);
 
-        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Forged), target!.OfferFor(world.Player));
+        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Rare), target!.OfferFor(world.Player));
         Assert.Single(world.EquipmentDrops);
         Assert.Equal(bag, world.Player.Bag);
         Assert.Equal(ranged, world.Player.RangedSlots);
@@ -151,7 +151,7 @@ public class EquipmentPickupTests
         FillBag(world.Player);
         LookAtFeet(world.Player);
         var bag = world.Player.Bag;
-        Assert.Equal(new InteractionOffer("Take Rifle (Forged)", true, ItemTier.Forged), world.EquipmentDrops[0].OfferFor(world.Player));
+        Assert.Equal(new InteractionOffer("Take Rifle (Rare)", true, ItemTier.Rare), world.EquipmentDrops[0].OfferFor(world.Player));
 
         world.Tick(PressF);
 
@@ -184,7 +184,7 @@ public class EquipmentPickupTests
 
         world.Tick(PressF);
 
-        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Worn), world.EquipmentDrops[0].OfferFor(world.Player));
+        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Common), world.EquipmentDrops[0].OfferFor(world.Player));
         Assert.Single(world.EquipmentDrops);
         Assert.Equal([WeaponKind.Pistol, null, null], world.Player.RangedSlots.Select(slot => slot?.Kind));
     }
@@ -200,8 +200,8 @@ public class EquipmentPickupTests
         var drop = new WeaponDrop(1, WeaponKind.Rifle, Feet);
         var fullBefore = full.RangedSlots.ToList();
 
-        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Forged), drop.OfferFor(full));
-        Assert.Equal(new InteractionOffer("Take Rifle (Forged)", true, ItemTier.Forged), drop.OfferFor(free));
+        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Rare), drop.OfferFor(full));
+        Assert.Equal(new InteractionOffer("Take Rifle (Rare)", true, ItemTier.Rare), drop.OfferFor(free));
         Assert.False(full.PickUp(drop.Kind, drop.Ranged));
         Assert.True(free.PickUp(drop.Kind, drop.Ranged));
 

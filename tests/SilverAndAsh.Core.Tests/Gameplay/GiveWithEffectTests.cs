@@ -23,7 +23,7 @@ public class GiveWithEffectTests
     {
         StatusEffects = Balance.Default.StatusEffects with
         {
-            WeaponHitChance = new WeaponHitChanceBalance { Worn = 1f, Forged = 1f, Royal = 1f, Vampiric = 1f },
+            WeaponHitChance = new WeaponHitChanceBalance { Common = 1f, Rare = 1f, Epic = 1f, Vampiric = 1f },
         },
         Ghoul = Balance.Default.Ghoul with { Speed = 0f, MaxHealth = 100_000 },
     };

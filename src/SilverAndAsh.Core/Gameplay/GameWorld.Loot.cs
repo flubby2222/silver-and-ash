@@ -90,7 +90,7 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
-    /// Once Gorm is dead: a big silver pile, a blood vial and a piece of equipment (Royal or Vampiric, decision record
+    /// Once Gorm is dead: a big silver pile, a blood vial and a piece of equipment (Epic or Vampiric, decision record
     /// 0008) where he fell (decision record 0007).
     /// </summary>
     private void DropGormsLoot()
@@ -107,7 +107,7 @@ public sealed partial class GameWorld
 
         // The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
         // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item.
-        var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Royal;
+        var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Epic;
         DropEquipment(LootPool.Draw(tier, mayRise: false, item: _lootGuarantee.GormItem ?? _weaponDropped, exact: _lootGuarantee.GormItem is not null), Balance.Gorm.ExtraSilver, places.Equipment);
         if (_lootGuarantee.GormSecondItem is { } second)
         {

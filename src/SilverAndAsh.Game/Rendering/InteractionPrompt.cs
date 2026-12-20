@@ -7,7 +7,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// <summary>
 /// "[F] Open" under the crosshair while the player looks at something they can use - or, if F would do nothing for
 /// them right now, only the reason in a dimmer colour ("Locked - needs a key"). Equipment is named with its tier
-/// ("[F] Take Rifle (Forged)", issue #317) but in the same neutral bone white as every other offer, with a dark shadow:
+/// ("[F] Take Rifle (Rare)", issue #317) but in the same neutral bone white as every other offer, with a dark shadow:
 /// it lies over the glow of the piece, which has the colour of the tier (issue #832). The colours are
 /// <see cref="InteractionPromptLook"/>'s. It has a line of its own under the reload hint (issue #340).
 /// </summary>

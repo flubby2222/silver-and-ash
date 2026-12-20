@@ -3,7 +3,7 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The colours of the prompt under the crosshair ("[F] Open", "[F] Take Rifle (Forged)", "Locked - needs a key"), in
+/// The colours of the prompt under the crosshair ("[F] Open", "[F] Take Rifle (Rare)", "Locked - needs a key"), in
 /// one place (issue #832). The text of an offer never takes the colour of a tier: since loot shimmers in the colour of
 /// its tier (issue #825, <see cref="LootShimmer"/>) the prompt lies over a glow of that very colour - red on red, blue
 /// on blue. The tier shows in the shimmer and stands in the text by name.

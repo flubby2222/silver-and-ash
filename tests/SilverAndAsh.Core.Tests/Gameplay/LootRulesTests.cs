@@ -88,7 +88,7 @@ public class LootRulesTests
 
             // The one way out (the pool's rule): every piece of the wanted kind in his tier already dropped before him.
             var wanted = Equipment.All.Where(piece => piece.Tier == gorms.Tier && piece.IsWeapon == (weaponsBefore == 0));
-            // (Royal has only two items, so this happens in some runs - a collision of rules 2 and 3, see docs/balancing.md.)
+            // (Epic has only two items, so this happens in some runs - a collision of rules 2 and 3, see docs/balancing.md.)
             Assert.True(wanted.All(before.Contains), $"Seed {run.Seed}: {weaponsBefore} weapons before Gorm, he gave {gorms}.");
             usedUp++;
         }
@@ -384,9 +384,9 @@ public class LootRulesTests
             var item = new LootPool(seed, Loot);
             var rolled = new LootPool(seed, Loot);
 
-            Assert.True(weapon.Draw(ItemTier.Worn, item: false)!.IsWeapon);
-            Assert.False(item.Draw(ItemTier.Worn, item: true)!.IsWeapon);
-            rolled.Draw(ItemTier.Worn);
+            Assert.True(weapon.Draw(ItemTier.Common, item: false)!.IsWeapon);
+            Assert.False(item.Draw(ItemTier.Common, item: true)!.IsWeapon);
+            rolled.Draw(ItemTier.Common);
 
             // The next draw of another tier is the same in all three pools: none used a number more or less.
             var next = rolled.Draw(ItemTier.Vampiric);

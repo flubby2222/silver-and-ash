@@ -43,7 +43,7 @@ Der Rundgang ist eine Schleife aus **drei Abschnitten**, einer je Wandvariante *
 
 **Ausrüstung nimmst du mit F** (Issue #317): Waffen und Gegenstände nimmst du wie im Spiel mit F, nicht beim Darüberlaufen. Danach zeigt links eine Karte Name und Wirkung.
 
-**Stufenfarben:** Es gibt bisher nur Waffen der Stufen *Worn* und *Forged*. Alle vier Stufen zeigen die Gegenstände: Hunter's Boots (*Worn*), Silver Rosary (*Forged*), Hunter's Eye (*Royal*) und Leech (*Vampiric*). Sie sind Platzhalter: ein Würfel in der Stufenfarbe, noch ohne eigenes Modell und ohne Wirkung.
+**Stufenfarben:** Alle Stufen mit Ausrüstung zeigen die Gegenstände: Hunter's Boots (*Common*), Silver Rosary (*Rare*), Hunter's Eye (*Epic*) und Leech (*Vampiric*). *Legendary* hat noch keine Ausrüstung und fehlt deshalb (Issue #1305). Sie sind Platzhalter: ein Würfel in der Stufenfarbe, noch ohne eigenes Modell und ohne Wirkung.
 
 ## Ein Stück ergänzen
 
@@ -52,7 +52,7 @@ Alle Stücke stehen in **einer Liste**: `ShowroomPieces.All` in [src/SilverAndAs
 ```csharp
 new ChestPiece("Bone chest", ChestTier.Bone),       // eine neue Kistenstufe
 new WallPiece("Iron gate", DoorKind.IronGate),      // eine neue Türart: in A, B und C, im Teil, dessen Decke sie fasst
-new WeaponPiece("Crossbow (Royal)", WeaponKind.Crossbow),
+new WeaponPiece("Crossbow (Epic)", WeaponKind.Crossbow),
 ```
 
 Der Aufbau (`ShowroomLayout.Build`) rechnet die Länge der Teile aus der Liste aus und verteilt die Stücke selbst; die Tests prüfen, dass jedes Stück vorkommt, erreichbar ist und keines auf einem anderen steht. Nur eine **neue Art** von Stück (z. B. eine Falle) braucht eine neue Unterklasse von `ShowroomPiece` und einen Eintrag in der Tabelle `ShowroomLayout.Placers`, der sie in die Welt setzt und ihr Schild gibt (Issue #588); fehlt der Eintrag, lehnt `Build` das Stück mit seinem Namen ab. Ein neuer **Baustein** neben den Stücken (wie Wandpfeiler, Nischen oder Säulen) ist ein Eintrag in der Tabelle `ShowroomLayout.Fixtures`; deren Reihenfolge ist die Reihenfolge der Schilder und Ausstellungsstücke. Die Aufnahme [showroom-layout.txt](../tests/SilverAndAsh.Core.Tests/Showroom/showroom-layout.txt) hält alles fest, was `Build` erzeugt: Neue Zeilen für das Neue gehören in denselben Pull Request, eine geänderte Zeile von etwas anderem ist ein Warnzeichen.

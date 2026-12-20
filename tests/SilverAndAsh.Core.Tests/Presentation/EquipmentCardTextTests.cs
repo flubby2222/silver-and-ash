@@ -39,7 +39,7 @@ public class EquipmentCardTextTests
     public void The_tier_line_names_tier_and_kind()
     {
         Assert.Equal("Vampiric item", EquipmentCardText.TierLine(Equipment.Of(ItemKind.Leech)));
-        Assert.Equal("Worn weapon", EquipmentCardText.TierLine(Equipment.Of(WeaponKind.Club)));
+        Assert.Equal("Common weapon", EquipmentCardText.TierLine(Equipment.Of(WeaponKind.Club)));
     }
 
     private static string[] CardTexts(Equipment piece) =>

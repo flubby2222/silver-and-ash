@@ -29,7 +29,7 @@ public class EffectPerPelletTests
     {
         StatusEffects = Balance.Default.StatusEffects with
         {
-            WeaponHitChance = new WeaponHitChanceBalance { Worn = chance, Forged = chance, Royal = chance, Vampiric = chance },
+            WeaponHitChance = new WeaponHitChanceBalance { Common = chance, Rare = chance, Epic = chance, Vampiric = chance },
         },
         Ghoul = Balance.Default.Ghoul with { Speed = 0f, MaxHealth = 100_000_000 },
     };

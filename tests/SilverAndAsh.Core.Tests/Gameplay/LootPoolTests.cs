@@ -36,7 +36,8 @@ public class LootPoolTests
     [Fact]
     public void Every_tier_holds_at_least_one_item()
     {
-        foreach (var tier in Enum.GetValues<ItemTier>())
+        // Issue #1305: Legendary starts empty (EmptyTierTests); every other tier holds an item.
+        foreach (var tier in Enum.GetValues<ItemTier>().Where(tier => tier != ItemTier.Legendary))
         {
             Assert.Contains(Equipment.All, piece => piece.Tier == tier && !piece.IsWeapon);
         }
@@ -72,7 +73,7 @@ public class LootPoolTests
         {
             var pool = new LootPool(seed, Values);
             var drawn = new List<Equipment>();
-            while (pool.Draw(ItemTier.Worn) is { } piece)
+            while (pool.Draw(ItemTier.Common) is { } piece)
             {
                 drawn.Add(piece);
                 Assert.False(pool.Contains(piece));
@@ -82,20 +83,20 @@ public class LootPoolTests
             Assert.Equal(Equipment.All.Count, drawn.Count);
             Assert.Equal(Equipment.All.ToHashSet(), drawn.ToHashSet());
             Assert.Empty(pool.Left);
-            Assert.Null(pool.Draw(ItemTier.Worn));
+            Assert.Null(pool.Draw(ItemTier.Common));
         }
     }
 
     [Fact]
     public void A_used_up_kind_falls_back_to_the_other_kind_of_the_same_tier()
     {
-        // Every item and the two start weapons are gone: whatever the roll wanted, a Worn draw can only give the Club.
+        // Every item and the two start weapons are gone: whatever the roll wanted, a Common draw can only give the Club.
         Equipment[] startWeapons = [Equipment.Of(WeaponKind.SilverBlade), Equipment.Of(WeaponKind.Pistol)];
         for (var seed = 0; seed < 50; seed++)
         {
             var pool = new LootPool(seed, NeverHigher, Enum.GetValues<ItemKind>().Select(Equipment.Of).Concat(startWeapons));
 
-            Assert.Equal(Club, pool.Draw(ItemTier.Worn));
+            Assert.Equal(Club, pool.Draw(ItemTier.Common));
         }
     }
 
@@ -104,66 +105,66 @@ public class LootPoolTests
     {
         for (var seed = 0; seed < 50; seed++)
         {
-            var allButWornAndRifle = Equipment.All.Where(piece => piece.Tier != ItemTier.Worn && piece != Rifle);
-            var forgedEmpty = new LootPool(seed, NeverHigher, allButWornAndRifle);
-            // Only Worn pieces and the Rifle (Forged) are left: a Forged draw must give the Rifle, not a Worn piece.
-            Assert.Equal(Rifle, forgedEmpty.Draw(ItemTier.Forged));
+            var allButCommonAndRifle = Equipment.All.Where(piece => piece.Tier != ItemTier.Common && piece != Rifle);
+            var forgedEmpty = new LootPool(seed, NeverHigher, allButCommonAndRifle);
+            // Only Common pieces and the Rifle (Rare) are left: a Rare draw must give the Rifle, not a Common piece.
+            Assert.Equal(Rifle, forgedEmpty.Draw(ItemTier.Rare));
 
-            var onlyWorn = new LootPool(seed, NeverHigher, Equipment.All.Where(piece => piece.Tier != ItemTier.Worn));
-            // Nothing from Forged up is left: there is nothing - the caller gives extra silver.
-            Assert.Null(onlyWorn.Draw(ItemTier.Forged));
-            Assert.Equal(Equipment.All.Count(piece => piece.Tier == ItemTier.Worn), onlyWorn.Left.Count);
+            var onlyCommon = new LootPool(seed, NeverHigher, Equipment.All.Where(piece => piece.Tier != ItemTier.Common));
+            // Nothing from Rare up is left: there is nothing - the caller gives extra silver.
+            Assert.Null(onlyCommon.Draw(ItemTier.Rare));
+            Assert.Equal(Equipment.All.Count(piece => piece.Tier == ItemTier.Common), onlyCommon.Left.Count);
 
             var onlyVampiric = new LootPool(seed, NeverHigher, Equipment.All.Where(piece => piece.Tier != ItemTier.Vampiric));
-            // The Worn tier is used up: a Worn draw rises until it finds something.
-            Assert.Equal(ItemTier.Vampiric, onlyVampiric.Draw(ItemTier.Worn)!.Tier);
+            // The Common tier is used up: a Common draw rises until it finds something.
+            Assert.Equal(ItemTier.Vampiric, onlyVampiric.Draw(ItemTier.Common)!.Tier);
         }
     }
 
     [Fact]
     public void A_higher_tier_roll_into_a_used_up_tier_falls_back_to_the_chests_own_tier()
     {
-        // Review of #319: only the Royal pieces are left; a King's Chest (Royal) that rolls "one tier higher" finds
-        // Vampiric empty - it must still give a Royal piece, not nothing (extra silver).
+        // Review of #319: only the Epic pieces are left; a King's Chest (Epic) that rolls "one tier higher" finds
+        // Vampiric empty - it must still give an Epic piece, not nothing (extra silver).
         var always = Values with { HigherTierChance = 1f };
-        var royalPieces = Equipment.All.Count(piece => piece.Tier == ItemTier.Royal);
+        var royalPieces = Equipment.All.Count(piece => piece.Tier == ItemTier.Epic);
         for (var seed = 0; seed < 50; seed++)
         {
-            var onlyRoyal = new LootPool(seed, always, Equipment.All.Where(piece => piece.Tier != ItemTier.Royal));
+            var onlyEpic = new LootPool(seed, always, Equipment.All.Where(piece => piece.Tier != ItemTier.Epic));
 
             for (var draw = 0; draw < royalPieces; draw++)
             {
-                Assert.Equal(ItemTier.Royal, onlyRoyal.Draw(ItemTier.Royal)?.Tier);
+                Assert.Equal(ItemTier.Epic, onlyEpic.Draw(ItemTier.Epic)?.Tier);
             }
 
-            Assert.Null(onlyRoyal.Draw(ItemTier.Royal));
+            Assert.Null(onlyEpic.Draw(ItemTier.Epic));
         }
     }
 
     [Fact]
     public void A_higher_tier_roll_into_a_used_up_tier_never_skips_the_chests_own_tier()
     {
-        // Royal is used up, Forged is full: a Forged chest that rolls "one tier higher" gives Forged, not Vampiric.
+        // Epic is used up, Rare is full: a Rare chest that rolls "one tier higher" gives Rare, not Vampiric.
         var always = Values with { HigherTierChance = 1f };
         for (var seed = 0; seed < 50; seed++)
         {
-            var royalGone = new LootPool(seed, always, Equipment.All.Where(piece => piece.Tier == ItemTier.Royal));
+            var royalGone = new LootPool(seed, always, Equipment.All.Where(piece => piece.Tier == ItemTier.Epic));
 
-            Assert.Equal(ItemTier.Forged, royalGone.Draw(ItemTier.Forged)!.Tier);
+            Assert.Equal(ItemTier.Rare, royalGone.Draw(ItemTier.Rare)!.Tier);
         }
     }
 
     [Fact]
     public void Only_if_the_chests_own_tier_is_used_up_too_the_draw_rises_further()
     {
-        // Forged and Royal are used up: a Forged chest rolling higher (Royal, empty) goes back to Forged (empty), then
+        // Rare and Epic are used up: a Rare chest rolling higher (Epic, empty) goes back to Rare (empty), then
         // up to Vampiric - the only tier with anything left.
         var always = Values with { HigherTierChance = 1f };
         for (var seed = 0; seed < 50; seed++)
         {
-            var pool = new LootPool(seed, always, Equipment.All.Where(piece => piece.Tier is ItemTier.Forged or ItemTier.Royal));
+            var pool = new LootPool(seed, always, Equipment.All.Where(piece => piece.Tier is ItemTier.Rare or ItemTier.Epic));
 
-            Assert.Equal(ItemTier.Vampiric, pool.Draw(ItemTier.Forged)!.Tier);
+            Assert.Equal(ItemTier.Vampiric, pool.Draw(ItemTier.Rare)!.Tier);
         }
     }
 
@@ -174,15 +175,15 @@ public class LootPoolTests
         for (var seed = 0; seed < 50; seed++)
         {
             Assert.Equal(ItemTier.Vampiric, new LootPool(seed, always).Draw(ItemTier.Vampiric)!.Tier);
-            Assert.Equal(ItemTier.Forged, new LootPool(seed, always).Draw(ItemTier.Worn)!.Tier);
+            Assert.Equal(ItemTier.Rare, new LootPool(seed, always).Draw(ItemTier.Common)!.Tier);
         }
     }
 
     [Fact]
     public void Over_many_draws_items_and_higher_tiers_come_as_often_as_the_balance_says()
     {
-        // One Worn draw from each of 4000 fresh pools (fixed seeds 0..3999, so the result is always the same). In a
-        // fresh pool the Worn and Forged tiers hold both kinds, so the shares show directly. Tolerances are five
+        // One Common draw from each of 4000 fresh pools (fixed seeds 0..3999, so the result is always the same). In a
+        // fresh pool the Common and Rare tiers hold both kinds, so the shares show directly. Tolerances are five
         // standard deviations of the binomial count: item share 0.7 -> sqrt(0.7 * 0.3 / 4000) = 0.0072, times 5 =
         // 0.036; higher tier 0.1 -> sqrt(0.1 * 0.9 / 4000) = 0.0047, times 5 = 0.024. A correct pool misses that
         // with less than one chance in a million; a wrong share (e.g. 0.5 or 0.2) misses it by far.
@@ -191,9 +192,9 @@ public class LootPoolTests
         var higher = 0;
         for (var seed = 0; seed < draws; seed++)
         {
-            var drawn = new LootPool(seed, Values).Draw(ItemTier.Worn)!;
+            var drawn = new LootPool(seed, Values).Draw(ItemTier.Common)!;
             items += drawn.IsWeapon ? 0 : 1;
-            higher += drawn.Tier > ItemTier.Worn ? 1 : 0;
+            higher += drawn.Tier > ItemTier.Common ? 1 : 0;
         }
 
         Assert.InRange(items / (float)draws, Values.ItemShare - 0.036f, Values.ItemShare + 0.036f);
@@ -250,7 +251,7 @@ public class LootPoolTests
 
         for (var i = 0; i < Equipment.All.Count; i++)
         {
-            Assert.Equal(untouched.Draw(ItemTier.Worn), putBack.Draw(ItemTier.Worn));
+            Assert.Equal(untouched.Draw(ItemTier.Common), putBack.Draw(ItemTier.Common));
         }
     }
 
@@ -278,7 +279,7 @@ public class LootPoolTests
 
         for (var i = 0; i < 4; i++)
         {
-            Assert.Equal(first.LootPool.Draw(ItemTier.Worn), second.LootPool.Draw(ItemTier.Worn));
+            Assert.Equal(first.LootPool.Draw(ItemTier.Common), second.LootPool.Draw(ItemTier.Common));
         }
     }
 
@@ -300,7 +301,7 @@ public class LootPoolTests
     {
         var pool = new LootPool(seed, Values);
         var drawn = new List<Equipment>();
-        while (pool.Draw(ItemTier.Worn) is { } piece)
+        while (pool.Draw(ItemTier.Common) is { } piece)
         {
             drawn.Add(piece);
             Assert.True(drawn.Count <= Equipment.All.Count, $"Seed {seed}: more draws than pieces - a piece came twice.");
@@ -316,7 +317,7 @@ public class LootPoolTests
         {
             for (var i = 0; i < 5; i++)
             {
-                world.LootPool.Draw(ItemTier.Worn);
+                world.LootPool.Draw(ItemTier.Common);
             }
         }
 

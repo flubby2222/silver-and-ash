@@ -5,7 +5,7 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// Issue #832: the prompt "[F] Take Rifle (Forged)" lies over the glow of the piece, which has the colour of its tier.
+/// Issue #832: the prompt "[F] Take Rifle (Rare)" lies over the glow of the piece, which has the colour of its tier.
 /// Its text is a neutral, light colour of the main palette whatever the tier - never a tier colour again.
 /// </summary>
 public class InteractionPromptLookTests
@@ -69,14 +69,14 @@ public class InteractionPromptLookTests
     }
 
     [Fact]
-    public void The_palette_names_colours_for_each_of_the_four_tiers()
+    public void The_palette_names_colours_for_each_of_the_five_tiers()
     {
         // Counter-proof of the reading: an empty list would let every check above pass.
         var colours = TierColours();
 
         Assert.Equal(Enum.GetValues<ItemTier>().Order(), colours.Keys.Order());
         Assert.All(colours.Values, ofATier => Assert.True(ofATier.Count >= 1));
-        Assert.Contains(new HudColor(92, 112, 140), colours[ItemTier.Forged]);
+        Assert.Contains(new HudColor(64, 112, 190), colours[ItemTier.Rare]);
         Assert.Contains(new HudColor(150, 20, 30), colours[ItemTier.Vampiric]);
     }
 
@@ -84,7 +84,7 @@ public class InteractionPromptLookTests
     // joined line has a gap between the key and the text, two pieces have none - the shadow of the text stood off twice
     // as far as that of the key. Here every glyph is placed as the game's font places it.
     [Theory]
-    [InlineData("[F] ", "Take Rifle (Forged)", 854, 480)]
+    [InlineData("[F] ", "Take Rifle (Rare)", 854, 480)]
     [InlineData("[F] ", "Take Leech (Vampiric)", 1280, 720)]
     [InlineData("[T] ", "Travel", 1920, 1080)]
     [InlineData("", "Locked - needs a key", 854, 480)]
@@ -110,12 +110,12 @@ public class InteractionPromptLookTests
     }
 
     [Theory]
-    [InlineData(true, "Take Rifle (Forged)")]
+    [InlineData(true, "Take Rifle (Rare)")]
     [InlineData(false, "Inventory full")]
     public void The_pieces_of_an_offer_are_centred_with_the_key_only_if_f_would_do_something(bool possible, string text)
     {
         var line = new HudTextLine(300, 22);
-        var offer = new InteractionOffer(text, possible, ItemTier.Forged);
+        var offer = new InteractionOffer(text, possible, ItemTier.Rare);
 
         var parts = InteractionPromptLook.Parts(offer, 854, line, (piece, _) => piece.Length * 10);
 

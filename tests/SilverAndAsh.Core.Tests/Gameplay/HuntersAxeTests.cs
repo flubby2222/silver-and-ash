@@ -39,7 +39,7 @@ public class HuntersAxeTests
     [Fact]
     public void The_axe_is_a_royal_melee_weapon_with_its_own_values()
     {
-        Assert.Equal(new WeaponInfo("Hunting Axe", WeaponHand.Melee, ItemTier.Royal), Weapons.Info(WeaponKind.HuntersAxe));
+        Assert.Equal(new WeaponInfo("Hunting Axe", WeaponHand.Melee, ItemTier.Epic), Weapons.Info(WeaponKind.HuntersAxe));
         Assert.Same(Balance.Default.HuntersAxe, Balance.Default.Melee(WeaponKind.HuntersAxe));
         Assert.Equal(Weapon.HuntersAxe, Weapons.ForDamage(WeaponKind.HuntersAxe));
     }

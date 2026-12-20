@@ -105,12 +105,12 @@ club-swing-half | ticks 3 menu None ---I- | A quick club swing halfway out, the 
 club-charged | ticks 600 menu None ---IS | The club fully wound up: the bend at the grip eases to 20 degrees, the head turns in (issue #417).
 club-swing-full | ticks 8 menu None ---I- | A quick club swing at its height, where it hits: the club straight in the sleeve (issue #417).
 club-charged-release | ticks 600 menu None ---IS | A fully charged club swing let go, at its height: the club straight in the sleeve although the wind-up is still easing off (issue #417).
-showroom-club | ticks 1 menu None ----- | The club in hand before the club (Worn) lying in the showroom (issue #403).
+showroom-club | ticks 1 menu None ----- | The club in hand before the club (Common) lying in the showroom (issue #403).
 axe-rest | ticks 1 menu None ----- | The hunter's axe in hand at rest: no end of the haft below the sleeve (issue #776).
 axe-swing-04 | ticks 15 menu None ---I- | A quick axe swing at 0.4 of its way, where it hits (issue #776).
 axe-swing-end | ticks 35 menu None ---I- | A quick axe swing at its end, just before it swings back (issue #776).
 axe-charged-release | ticks 600 menu None ---IS | A fully charged axe swing let go, at 0.4 of its way (issue #776).
-showroom-axe | ticks 1 menu None ----- | The hunter's axe in hand before the Hunting Axe (Royal) lying in the showroom (issue #776).
+showroom-axe | ticks 1 menu None ----- | The hunter's axe in hand before the Hunting Axe (Epic) lying in the showroom (issue #776).
 bat-4m | ticks 1 menu None ----- | A bat 4 m away in a bare hall.
 bat-10m | ticks 1 menu None ----- | A bat 10 m away in a bare hall.
 bat-chilled-4m | ticks 1 menu None ----- | A bat 4 m away, just chilled by a Grave Chill: its body tinted cold, rime flecks on it, the disc of rime on the floor below it (issue #775).
@@ -147,7 +147,7 @@ rifle-at-wall | ticks 120 menu None ---I- | The rifle chosen (2), walked up to a
 blunderbuss-at-wall | ticks 120 menu None ---I- | The blunderbuss chosen (3), walked up to a wall until it stops the player: the weapon in front of the wall (issue #624).
 hud-melee | ticks 20 menu None ---I- | Like hud-weapons, the club held charging: the large rounds number gives way (issue #388).
 hud-reload | ticks 1200 menu None ---IS | The pistol fired empty in the start room: "Reload [R]" under the crosshair (issue #259).
-hud-texts | ticks 1200 menu None ---IS | Every HUD text at once (issues #340, #369): "Reload [R]" and "[F] Take Rifle (Forged)" under the crosshair, the skill point at the top left and the consecrated time above the weapons.
+hud-texts | ticks 1200 menu None ---IS | Every HUD text at once (issues #340, #369): "Reload [R]" and "[F] Take Rifle (Rare)" under the crosshair, the skill point at the top left and the consecrated time above the weapons.
 hud-calm | ticks 1 menu None ----- | The HUD in a calm moment (issue #369): three items, every weapon place taken, a quarter of the life gone, silver and a key.
 hud-calm-life-235 | ticks 1 menu None ----- | Like hud-calm, but with the highest health at 235 (issue #972): the life bar is longer, its ticks still stand at every 25 points.
 hud-items | ticks 1 menu None ----- | The HUD with the club in hand and the six items drawn last (issue #381): boots, rosary, holster, parry, leech, ashen heart.
@@ -244,12 +244,12 @@ column-broken-6m | ticks 1 menu None ----- | The breaking column of the showroom
 column-broken-10m | ticks 1 menu None ----- | The breaking column of the showroom: Broken, from 10 m (issue #601).
 showroom-stairs | ticks 1 menu None ----- | The spiral staircase in the showroom's hall from 5 m, looking up to its top: the staircase and its label under the 6 m ceiling, nothing through it (issue #727).
 showroom-boss-door | ticks 1 menu None ----- | The boss door of the showroom's section A from 4.5 m in front of its middle, looking at it 2.5 m up: the portal over two cells with its label (issue #599).
-equipment-rifle | ticks 1 menu None ----- | The rifle (Forged) lying in the showroom, 0.8 m away: "[F] Take Rifle (Forged)" in bone white (issues #317, #832).
-equipment-worn | ticks 1 menu None ----- | Hunter's Boots (Worn) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
-equipment-forged | ticks 1 menu None ----- | Silver Rosary (Forged) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
-equipment-royal | ticks 1 menu None ----- | Hunter's Eye (Royal) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-rifle | ticks 1 menu None ----- | The rifle (Rare) lying in the showroom, 0.8 m away: "[F] Take Rifle (Rare)" in bone white (issues #317, #832).
+equipment-common | ticks 1 menu None ----- | Hunter's Boots (Common) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-rare | ticks 1 menu None ----- | Silver Rosary (Rare) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-epic | ticks 1 menu None ----- | Hunter's Eye (Epic) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-vampiric | ticks 1 menu None ----- | Leech (Vampiric) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
-equipment-taken-royal | ticks 45 menu None ---I- | Hunter's Eye (Royal) just taken with F: its card on the left, framed in gold (issue #317).
+equipment-taken-epic | ticks 45 menu None ---I- | Hunter's Eye (Epic) just taken with F: its card on the left, framed in purple (issues #317, #1305).
 equipment-taken-vampiric | ticks 15 menu None ---I- | The Leech (Vampiric) just taken with F: its card and the short blood-red glow from the edges (issue #317).
 course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).
 course-1-arms-row | ticks 215 menu None ----- | Station 1 of the test course close to its two rows of weapons by the north wall, from the way northwards and down at them (issues #736, #204).
@@ -267,7 +267,7 @@ whip-swing-hit | ticks 16 menu None ---I- | A quick whip swing at 0.4 of its way
 whip-swing-back | ticks 22 menu None ---I- | A quick whip swing at 0.56 of its way: the lash sagging towards the floor on the way back (issue #786).
 whip-charging | ticks 40 menu None ---I- | The whip held charging for two thirds of a second: its loop whirling around the handle (issue #786).
 whip-charged-release | ticks 600 menu None ---IS | A fully charged whip swing let go, at 0.4 of its way (issue #786).
-showroom-whip | ticks 1 menu None ----- | The whip in hand before the Whip (Royal) lying in the showroom (issue #786).
+showroom-whip | ticks 1 menu None ----- | The whip in hand before the Whip (Epic) lying in the showroom (issue #786).
 hud-whip | ticks 1 menu None ----- | Like hud-weapons, but the whip in hand: its icon, a small picture of the model with its loop (issue #786).
 course-1-whip | ticks 215 menu None ----- | Like course-1-arms-row, the whip in hand: its model in the light of the test course (issue #786).
 crossbow-loaded | ticks 1 menu None ----- | The stake crossbow in hand, loaded: the bow bent back, the string drawn, the stake in the groove (issue #793).
@@ -290,8 +290,8 @@ knives-stone-8m | ticks 175 menu None ---I- | Three throwing knives in the wall,
 knives-reload-down | ticks 199 menu None ---I- | The throwing knives in the reload, a fifth of the way: the empty hand goes down out of the picture (issue #821).
 knives-reload-up | ticks 271 menu None ---I- | The throwing knives in the reload, four fifths of the way: the hand comes back with three knives, the fan opening (issue #821).
 hud-knives | ticks 1 menu None ----- | Like hud-weapons, but the throwing knives in hand: their icon, a small picture of the knife (issue #821).
-loot-shimmer-3m | ticks 30 menu None --O-- | Loot of all four tiers 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).
-loot-shimmer-8m | ticks 30 menu None --O-- | The same loot of all four tiers 8 m away: can each piece and its tier still be told? (issue #825)
+loot-shimmer-3m | ticks 30 menu None --O-- | Loot of every tier with equipment 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).
+loot-shimmer-8m | ticks 30 menu None --O-- | The same loot of every tier with equipment 8 m away: can each piece and its tier still be told? (issue #825)
 loot-shimmer-weapons-3m | ticks 30 menu None --O-- | Weapons lying as loot 3 m away - club, rifle (its own model, issue #892), hunting axe, crossbow as bars until they have models, and the throwing knives as three knives, tips together (issue #825).
 loot-shimmer-knives-2m | ticks 30 menu None --O-- | The throwing knives lying as loot, seen from 2 m: three knives, tips together at the bottom, leaning apart (form a2 of the trial piece, issue #825).
 loot-shimmer-blade-2m | ticks 30 menu None --O-- | The silver blade lying as loot, seen from 2 m: its own straight model - pommel, grip, cross-guard and blade on one axis - 0.8 m long, tip lifted, floating clear of the floor (issue #841).
@@ -302,9 +302,9 @@ loot-shimmer-pair-3m | ticks 30 menu None --O-- | Two pieces of loot 0.4 m apart
 loot-shimmer-frost-4m | ticks 3 menu None --O-- | A piece of loot next to a chilled ghoul 4 m away: its glow on the floor lies over the disc of rime without flickering (issue #825).
 loot-shimmer-step-4m | ticks 30 menu None --O-- | Two pieces of loot 4 m away, the right one at a pillar, the left one in front of a step of 0.25 m: the glow is cut off at the wall and does not climb the step (issue #825).
 loot-shimmer-30 | ticks 30 menu None --O-- | Thirty pieces of loot in one hall, 3 m to 8 m away - to measure the frame rate with --bench (issue #825).
-loot-prompt-worn | ticks 30 menu None ----- | Hunter's Boots (Worn) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
-loot-prompt-forged | ticks 30 menu None ----- | Silver Rosary (Forged) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
-loot-prompt-royal | ticks 30 menu None ----- | Blade Parry (Royal) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
+loot-prompt-common | ticks 30 menu None ----- | Hunter's Boots (Common) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
+loot-prompt-rare | ticks 30 menu None ----- | Silver Rosary (Rare) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
+loot-prompt-epic | ticks 30 menu None ----- | Blade Parry (Epic) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
 loot-prompt-vampiric | ticks 30 menu None ----- | Leech (Vampiric) lying 1.2 m away, within reach: "[F] Take ..." in bone white with a dark shadow over the glow in the colour of its tier - can it be read? (issue #832)
 weapon-pictures-hud | ticks 40 menu None ----- | The HUD's weapon fields as turning models: silver blade, pistol, stake crossbow and throwing knives, tilted, each at its own angle, lighting up in the colour of its tier - no glow on a floor, no sparks (issue #838).
 weapon-pictures-hud-melee | ticks 40 menu None ----- | Like weapon-pictures-hud, but models next to flat signs: the hunter's axe, the pistol, the rifle and the blunderbuss all turn as models (issues #838, #892).

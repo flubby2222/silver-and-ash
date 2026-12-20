@@ -33,7 +33,7 @@ internal static class WhipScenes
             }),
         new("whip-charged-release", "A fully charged whip swing let go, at 0.4 of its way (issue #786).",
             studio => PhotoScenes.ChargedSwing(WhipInHand(studio.Arena('D', DummyMetres)), 15)),
-        new("showroom-whip", "The whip in hand before the Whip (Royal) lying in the showroom (issue #786).",
+        new("showroom-whip", "The whip in hand before the Whip (Epic) lying in the showroom (issue #786).",
             studio => new PhotoSetup(WhipInHand(PhotoScenes.BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Whip })))),
         new("hud-whip", "Like hud-weapons, but the whip in hand: its icon, a small picture of the model with its loop (issue #786).",
             studio => new PhotoSetup(WhipInHand(PhotoScenes.AllWeapons(studio.StartRun())))),

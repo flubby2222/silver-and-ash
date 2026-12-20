@@ -758,6 +758,20 @@ public class MenuLayoutTests
     }
 
     [Fact]
+    public void A_kind_line_too_wide_beside_the_tile_keeps_only_its_tier()
+    {
+        // Issue #1305: "Ranged - Legendary" is wider than the room left of the picture; "Ranged - Vampiric" fits.
+        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
+
+        var wide = Layout.WeaponBox(box, "1", "Pistol", "Ranged - Legendary");
+        var fitting = Layout.WeaponBox(box, "1", "Pistol", "Ranged - Vampiric");
+
+        Assert.Equal("Legendary", wide.Kind.Text);
+        Assert.Equal("Ranged - Vampiric", fitting.Kind.Text);
+        Assert.True(Layout.Bounds(wide.Kind).Right <= wide.Tile.X - MenuLayout.TileGap);
+    }
+
+    [Fact]
     public void A_short_weapon_name_stays_large_beside_the_tile()
     {
         var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);

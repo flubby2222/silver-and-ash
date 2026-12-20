@@ -414,7 +414,7 @@ public static class PhotoScenes
             }),
         new("club-charged-release", "A fully charged club swing let go, at its height: the club straight in the sleeve although the wind-up is still easing off (issue #417).",
             studio => ChargedClubSwing(studio)),
-        new("showroom-club", "The club in hand before the club (Worn) lying in the showroom (issue #403).",
+        new("showroom-club", "The club in hand before the club (Common) lying in the showroom (issue #403).",
             studio => new PhotoSetup(ClubInHand(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Club })))),
         new("axe-rest", "The hunter's axe in hand at rest: no end of the haft below the sleeve (issue #776).",
             studio => new PhotoSetup(AxeInHand(studio.Arena('G', 10)))),
@@ -433,7 +433,7 @@ public static class PhotoScenes
             }),
         new("axe-charged-release", "A fully charged axe swing let go, at 0.4 of its way (issue #776).",
             studio => ChargedSwing(AxeInHand(studio.Arena('G', 10)), 14)),
-        new("showroom-axe", "The hunter's axe in hand before the Hunting Axe (Royal) lying in the showroom (issue #776).",
+        new("showroom-axe", "The hunter's axe in hand before the Hunting Axe (Epic) lying in the showroom (issue #776).",
             studio => new PhotoSetup(AxeInHand(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.HuntersAxe })))),
     ];
 
@@ -590,7 +590,7 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick % 4 == 0 },
                 StopWhen = world => world.Player.AmmoHint == AmmoHint.Reload,
             }),
-        new("hud-texts", "Every HUD text at once (issues #340, #369): \"Reload [R]\" and \"[F] Take Rifle (Forged)\" under the crosshair, the skill point at the top left and the consecrated time above the weapons.",
+        new("hud-texts", "Every HUD text at once (issues #340, #369): \"Reload [R]\" and \"[F] Take Rifle (Rare)\" under the crosshair, the skill point at the top left and the consecrated time above the weapons.",
             studio => new PhotoSetup(AllHudTexts(studio))
             {
                 Ticks = 1200,
@@ -720,10 +720,10 @@ public static class PhotoScenes
     // The equipment lying in the showroom with its "[F] Take" prompt, and just taken (issue #317).
     private static PhotoScene[] EquipmentScenes() =>
     [
-        new("equipment-rifle", "The rifle (Forged) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Forged)\" in bone white (issues #317, #832).",
+        new("equipment-rifle", "The rifle (Rare) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Rare)\" in bone white (issues #317, #832).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
         .. EquipmentTierScenes(),
-        new("equipment-taken-royal", "Hunter's Eye (Royal) just taken with F: its card on the left, framed in gold (issue #317).",
+        new("equipment-taken-epic", "Hunter's Eye (Epic) just taken with F: its card on the left, framed in purple (issues #317, #1305).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is ItemPiece { Item: ItemKind.HuntersEye }))
             {
                 Ticks = 45,
@@ -1076,9 +1076,10 @@ public static class PhotoScenes
     }
 
     // One item of each tier lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in its colour (issue #317).
+    // Only tiers that hold equipment - an empty one (Legendary for now, issue #1305) has nothing to show.
     private static IEnumerable<PhotoScene> EquipmentTierScenes()
     {
-        foreach (var tier in Enum.GetValues<ItemTier>())
+        foreach (var tier in ItemTiers.Filled)
         {
             var item = ShowroomPieces.All.OfType<ItemPiece>().First(piece => Items.Info(piece.Item).Tier == tier).Item;
             yield return new(

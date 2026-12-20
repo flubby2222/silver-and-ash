@@ -109,7 +109,7 @@ public class PhotoSceneTests
             "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
-            "equipment-rifle", "equipment-worn", "equipment-forged", "equipment-royal", "equipment-vampiric", "equipment-taken-royal", "equipment-taken-vampiric",
+            "equipment-rifle", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-taken-epic", "equipment-taken-vampiric",
             "menu-title", "menu-pause", "menu-settings", "menu-quit",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
@@ -160,7 +160,7 @@ public class PhotoSceneTests
             "knives-reload-down", "knives-reload-up", "hud-knives", "knives-stone-8m",
             "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-blade-2m", "loot-shimmer-rifle-2m", "loot-shimmer-blunderbuss-2m", "loot-shimmer-long-3m", "loot-shimmer-pair-3m",
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
-            "loot-prompt-worn", "loot-prompt-forged", "loot-prompt-royal", "loot-prompt-vampiric",
+            "loot-prompt-common", "loot-prompt-rare", "loot-prompt-epic", "loot-prompt-vampiric",
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-hud-long", "weapon-pictures-inventory",
             "texture-wall-d", "texture-floor-d", "texture-floor-e", "texture-ceiling-d", "texture-ceiling-e", "texture-ceiling-f",
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
@@ -1375,7 +1375,7 @@ public class PhotoSceneTests
 
         var target = Assert.IsType<WeaponDrop>(world.InteractionTarget(world.Player));
         Assert.Equal(WeaponKind.Rifle, target.Kind);
-        Assert.Equal(new InteractionOffer("Take Rifle (Forged)", true, ItemTier.Forged), target.OfferFor(world.Player));
+        Assert.Equal(new InteractionOffer("Take Rifle (Rare)", true, ItemTier.Rare), target.OfferFor(world.Player));
     }
 
     // Issue #716: the photo of the hint shows the well's name as the game offers it.
@@ -1406,9 +1406,9 @@ public class PhotoSceneTests
     }
 
     [Theory]
-    [InlineData("equipment-worn", ItemTier.Worn)]
-    [InlineData("equipment-forged", ItemTier.Forged)]
-    [InlineData("equipment-royal", ItemTier.Royal)]
+    [InlineData("equipment-common", ItemTier.Common)]
+    [InlineData("equipment-rare", ItemTier.Rare)]
+    [InlineData("equipment-epic", ItemTier.Epic)]
     [InlineData("equipment-vampiric", ItemTier.Vampiric)]
     public void Each_tier_scene_looks_at_an_item_of_its_tier_within_reach(string name, ItemTier tier)
     {
@@ -1422,9 +1422,9 @@ public class PhotoSceneTests
     // Issue #832: the prompt shows only within reach - each scene ends looking at a piece of its tier on the floor,
     // lying still, which the player could take.
     [Theory]
-    [InlineData("loot-prompt-worn", ItemTier.Worn)]
-    [InlineData("loot-prompt-forged", ItemTier.Forged)]
-    [InlineData("loot-prompt-royal", ItemTier.Royal)]
+    [InlineData("loot-prompt-common", ItemTier.Common)]
+    [InlineData("loot-prompt-rare", ItemTier.Rare)]
+    [InlineData("loot-prompt-epic", ItemTier.Epic)]
     [InlineData("loot-prompt-vampiric", ItemTier.Vampiric)]
     public void Each_loot_prompt_scene_ends_looking_at_a_piece_of_its_tier_within_reach(string name, ItemTier tier)
     {
@@ -1459,7 +1459,7 @@ public class PhotoSceneTests
     }
 
     [Theory]
-    [InlineData("equipment-taken-royal", ItemKind.HuntersEye)]
+    [InlineData("equipment-taken-epic", ItemKind.HuntersEye)]
     [InlineData("equipment-taken-vampiric", ItemKind.Leech)]
     public void The_equipment_taken_scenes_take_their_item_with_f(string name, ItemKind kind)
     {

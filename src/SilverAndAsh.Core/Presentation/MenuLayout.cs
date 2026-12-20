@@ -518,7 +518,9 @@ public sealed class MenuLayout
     /// bottom right, the tile for the weapon's picture (<see cref="WeaponPicture.Width"/> x
     /// <see cref="WeaponPicture.Height"/>). No text reaches the tile: all of them end <see cref="TileGap"/> pixels
     /// left of it. A name too wide for that at double size is written smaller, and one still too wide goes onto two
-    /// lines, broken before its status effect ("Silver Blade" / "- Marked").
+    /// lines, broken before its status effect ("Silver Blade" / "- Marked"). A kind line too wide for that keeps only
+    /// what follows its dash: "Ranged - Legendary" becomes "Legendary" (issue #1305; the box's frame and the line
+    /// show the tier in its colour).
     /// </summary>
     public WeaponBoxTexts WeaponBox(MenuRect box, string key, string name, string kind)
     {
@@ -533,7 +535,7 @@ public sealed class MenuLayout
         // The widest a text may be, its shadow included.
         var room = (int)tile.X - TileGap - x - 1;
         var keyText = new MenuText(key, x, (int)box.Y + 6, 1, MenuTextColor.Quiet);
-        var kindText = new MenuText(kind, x, (int)box.Y + 37, 1, MenuTextColor.Quiet);
+        var kindText = new MenuText(FitKind(kind, room), x, (int)box.Y + 37, 1, MenuTextColor.Quiet);
         if (_width(name, 2) <= room)
         {
             return new WeaponBoxTexts(keyText, new MenuText(name, x, (int)box.Y + 18, 2, MenuTextColor.Main), null, kindText, tile);
@@ -559,6 +561,13 @@ public sealed class MenuLayout
 
     /// <summary>The air every text of a weapon's box keeps to the tile of its picture, in pixels.</summary>
     public const int TileGap = 2;
+
+    // The kind line of a weapon's box as wide as the room allows: whole, else only what follows its dash.
+    private string FitKind(string kind, int room)
+    {
+        var dash = kind.IndexOf(" - ", StringComparison.Ordinal);
+        return _width(kind, 1) <= room || dash < 0 ? kind : kind[(dash + 3)..];
+    }
 
     // A name in two lines: broken before its status effect (" - "), else at its last space; null if it has neither.
     private static (string Head, string Tail)? SplitName(string name)

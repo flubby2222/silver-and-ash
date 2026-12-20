@@ -1,22 +1,54 @@
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// The tier (rarity) of an item or weapon (decision records 0006 and 0008): the same four steps as the chests, so
-/// loot can be read at a glance by its colour.
+/// The tier (rarity) of an item or weapon (decision records 0006 and 0008, five tiers since issue #1305): each has a
+/// colour of its own, so loot can be read at a glance - green, blue, purple, orange and blood red. A tier may have no
+/// equipment yet (Legendary until the balancing round fills it); a draw then passes over it (<see cref="ItemTiers"/>).
 /// </summary>
 public enum ItemTier
 {
-    /// <summary>Wood brown - Beggar's chest.</summary>
-    Worn,
+    /// <summary>Green - the plainest finds.</summary>
+    Common,
 
-    /// <summary>Steel blue - Guard's chest.</summary>
-    Forged,
+    /// <summary>Blue.</summary>
+    Rare,
 
-    /// <summary>Gold - King's chest.</summary>
-    Royal,
+    /// <summary>Purple.</summary>
+    Epic,
 
-    /// <summary>Blood red - Vampire's chest.</summary>
+    /// <summary>Orange - new with issue #1305, still without equipment.</summary>
+    Legendary,
+
+    /// <summary>Blood red, pulsing - the highest tier.</summary>
     Vampiric,
+}
+
+/// <summary>Which tiers hold equipment in the game, and which is the next one up that does (issue #1305).</summary>
+public static class ItemTiers
+{
+    /// <summary>
+    /// The tiers that hold at least one weapon or item of the game, from the lowest up. A tier outside this list is empty
+    /// (Legendary until the balancing round): no draw ever stops at it.
+    /// </summary>
+    public static IReadOnlyList<ItemTier> Filled { get; } =
+        [.. Enum.GetValues<ItemTier>().Where(tier => Equipment.All.Any(piece => piece.Tier == tier))];
+
+    /// <summary>
+    /// The lowest tier above <paramref name="tier"/> that holds equipment in the game - an empty tier in between is passed
+    /// over (Epic goes up to Vampiric while Legendary is empty). Null above the highest filled tier.
+    /// </summary>
+    public static ItemTier? NextFilledAbove(ItemTier tier)
+    {
+        foreach (var filled in Filled)
+        {
+            if (filled > tier)
+            {
+                return filled;
+            }
+        }
+
+        return null;
+    }
 }
 
 /// <summary>Which hand a weapon is for: the left mouse button (one melee weapon) or the right one (up to three ranged).</summary>
@@ -36,13 +68,13 @@ public enum WeaponKind
     Blunderbuss,
 
     /// <summary>
-    /// The hunter's axe (Royal, issue #201): slow, a wide swing that hits several enemies, heavy damage. Shown as
+    /// The hunter's axe (Epic, issue #201): slow, a wide swing that hits several enemies, heavy damage. Shown as
     /// "Hunting Axe" - "Hunter's Axe" is 2 pixels too wide for the equipment box and the pickup toast (provisional).
     /// </summary>
     HuntersAxe,
 
     /// <summary>
-    /// The whip (Royal, issue #202): long reach, medium damage, and it pulls ghouls and bats in towards the one who
+    /// The whip (Epic, issue #202): long reach, medium damage, and it pulls ghouls and bats in towards the one who
     /// swings it (Gorm stands firm).
     /// </summary>
     Whip,
@@ -72,13 +104,13 @@ public static class Weapons
     /// <summary>The facts about <paramref name="kind"/>.</summary>
     public static WeaponInfo Info(WeaponKind kind) => kind switch
     {
-        WeaponKind.SilverBlade => new("Silver Blade", WeaponHand.Melee, ItemTier.Worn),
-        WeaponKind.Pistol => new("Pistol", WeaponHand.Ranged, ItemTier.Worn),
-        WeaponKind.Club => new("Club", WeaponHand.Melee, ItemTier.Worn),
-        WeaponKind.Rifle => new("Rifle", WeaponHand.Ranged, ItemTier.Forged),
-        WeaponKind.Blunderbuss => new("Blunderbuss", WeaponHand.Ranged, ItemTier.Forged),
-        WeaponKind.HuntersAxe => new("Hunting Axe", WeaponHand.Melee, ItemTier.Royal),
-        WeaponKind.Whip => new("Whip", WeaponHand.Melee, ItemTier.Royal),
+        WeaponKind.SilverBlade => new("Silver Blade", WeaponHand.Melee, ItemTier.Common),
+        WeaponKind.Pistol => new("Pistol", WeaponHand.Ranged, ItemTier.Common),
+        WeaponKind.Club => new("Club", WeaponHand.Melee, ItemTier.Common),
+        WeaponKind.Rifle => new("Rifle", WeaponHand.Ranged, ItemTier.Rare),
+        WeaponKind.Blunderbuss => new("Blunderbuss", WeaponHand.Ranged, ItemTier.Rare),
+        WeaponKind.HuntersAxe => new("Hunting Axe", WeaponHand.Melee, ItemTier.Epic),
+        WeaponKind.Whip => new("Whip", WeaponHand.Melee, ItemTier.Epic),
         WeaponKind.StakeCrossbow => new("Crossbow", WeaponHand.Ranged, ItemTier.Vampiric),
         WeaponKind.ThrowingKnives => new("Knives", WeaponHand.Ranged, ItemTier.Vampiric),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown weapon."),

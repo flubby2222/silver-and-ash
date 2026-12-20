@@ -28,7 +28,7 @@ public sealed record Balance
     };
 
     /// <summary>
-    /// The hunter's axe (Royal, decision record 0008, issue #201): about half as quick as the blade, about twice its
+    /// The hunter's axe (Epic, decision record 0008, issue #201): about half as quick as the blade, about twice its
     /// damage, a much wider cone that hits several enemies at once. Provisional values for the next balancing round.
     /// </summary>
     public MeleeBalance HuntersAxe { get; init; } = new()
@@ -41,7 +41,7 @@ public sealed record Balance
     };
 
     /// <summary>
-    /// The whip (Royal, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
+    /// The whip (Epic, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
     /// medium damage, and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
     /// of the one who swung it. Provisional values for the next balancing round.
     /// </summary>
@@ -68,7 +68,7 @@ public sealed record Balance
     /// <summary>The pistol with silver bullets.</summary>
     public RangedBalance Pistol { get; init; } = new();
 
-    /// <summary>The rifle (Forged, decision record 0008): heavy, aimed shots that go through one enemy into the next.</summary>
+    /// <summary>The rifle (Rare, decision record 0008): heavy, aimed shots that go through one enemy into the next.</summary>
     public RangedBalance Rifle { get; init; } = new()
     {
         Damage = 80,
@@ -80,7 +80,7 @@ public sealed record Balance
         Pierce = 1,
     };
 
-    /// <summary>The blunderbuss (Forged, decision record 0008): a cone of pellets, devastating up close, useless far away.</summary>
+    /// <summary>The blunderbuss (Rare, decision record 0008): a cone of pellets, devastating up close, useless far away.</summary>
     public RangedBalance Blunderbuss { get; init; } = new()
     {
         Damage = 12,
@@ -358,14 +358,20 @@ public sealed record StatusEffectsBalance
 /// </summary>
 public sealed record WeaponHitChanceBalance
 {
-    /// <summary>Chance for a Worn weapon (0.1 = 10 %).</summary>
-    public float Worn { get; init; } = 0.1f;
+    /// <summary>Chance for a Common weapon (0.1 = 10 %).</summary>
+    public float Common { get; init; } = 0.1f;
 
-    /// <summary>Chance for a Forged weapon.</summary>
-    public float Forged { get; init; } = 0.15f;
+    /// <summary>Chance for a Rare weapon.</summary>
+    public float Rare { get; init; } = 0.15f;
 
-    /// <summary>Chance for a Royal weapon.</summary>
-    public float Royal { get; init; } = 0.2f;
+    /// <summary>Chance for an Epic weapon.</summary>
+    public float Epic { get; init; } = 0.2f;
+
+    /// <summary>
+    /// Chance for a Legendary weapon (issue #1305): between Epic and Vampiric. There is no Legendary weapon yet - the
+    /// balancing round that fills the tier sets it (provisional).
+    /// </summary>
+    public float Legendary { get; init; } = 0.225f;
 
     /// <summary>Chance for a Vampiric weapon.</summary>
     public float Vampiric { get; init; } = 0.25f;
@@ -373,10 +379,11 @@ public sealed record WeaponHitChanceBalance
     /// <summary>The chance for a weapon of <paramref name="tier"/>.</summary>
     public float Of(Gameplay.ItemTier tier) => tier switch
     {
-        Gameplay.ItemTier.Forged => Forged,
-        Gameplay.ItemTier.Royal => Royal,
+        Gameplay.ItemTier.Rare => Rare,
+        Gameplay.ItemTier.Epic => Epic,
+        Gameplay.ItemTier.Legendary => Legendary,
         Gameplay.ItemTier.Vampiric => Vampiric,
-        _ => Worn,
+        _ => Common,
     };
 }
 
@@ -1339,8 +1346,8 @@ public sealed record GormBalance
     public int SilverMax { get; init; } = 150;
 
     /// <summary>
-    /// He always leaves a piece of equipment (decision record 0008): Vampiric with this chance, else Royal (0 = always
-    /// Royal, 1 = always Vampiric). Rolled with the loot pool's own generator.
+    /// He always leaves a piece of equipment (decision record 0008): Vampiric with this chance, else Epic (0 = always
+    /// Epic, 1 = always Vampiric). Rolled with the loot pool's own generator.
     /// </summary>
     public float EquipmentVampiricChance { get; init; } = 0.2f;
 
