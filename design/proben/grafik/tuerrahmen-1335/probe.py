@@ -1,4 +1,4 @@
-"""Blender -b -P probe.py -- boss_vorher | messen | bilder | film."""
+"""Blender -b -P probe.py -- boss_vorher | boss_runde3 | messen | bilder | film."""
 import math
 import sys
 from pathlib import Path
@@ -75,14 +75,14 @@ def measure():
 rows = {1: [], -1: []}
 failures = []
 for kind, ticks in (("normal", 54), ("locked", 78), ("boss", 132)):
-    if mode == "boss_vorher" and kind != "boss":
+    if (mode in ("boss_vorher", "boss_runde3") or "--nur-boss" in sys.argv) and kind != "boss":
         continue
     fotos.scene(kind)
     leaves = check.objs(["leaf"])
     lock = check.objs(["lock"])
     limit = 80 if kind == "locked" else 90
     target = 2.85 if kind == "boss" else 1.7
-    if mode == "boss_vorher":
+    if mode in ("boss_vorher", "boss_runde3"):
         boss_detail(mode)
     elif mode == "messen":
         if measure():

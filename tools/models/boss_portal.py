@@ -173,6 +173,36 @@ def ext(part, poly, z0, z1, field):
     W(part, [(p[0], p[1], z0) for p in poly], (0, 0, -1), field)
 
 
+def ebox(part, lo, hi, field):
+    """Quader mit allen sechs Seiten."""
+    x0, y0, z0 = lo
+    x1, y1, z1 = hi
+    for pts, hint in (([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0, 0, 1)),
+                      ([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], (0, 0, -1)),
+                      ([(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)], (1, 0, 0)),
+                      ([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], (-1, 0, 0)),
+                      ([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], (0, 1, 0)),
+                      ([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0, -1, 0))):
+        W(part, pts, hint, field)
+
+
+def pyramid(part, cx, y0, cz, half, tip, field):
+    """Vierseitige Spitze (Fiale): Grundflaeche unten, vier Dreiecke."""
+    c = [(cx - half, y0, cz - half), (cx + half, y0, cz - half), (cx + half, y0, cz + half), (cx - half, y0, cz + half)]
+    t = (cx, tip, cz)
+    W(part, c, (0, -1, 0), field)
+    for a, b in zip(c, c[1:] + c[:1]):
+        W(part, [a, b, t], ((a[0] + b[0]) / 2 - cx, 0.4, (a[2] + b[2]) / 2 - cz), field)
+
+
+def zbox(part, sz, x0, x1, y0, y1, z_out, field="werk"):
+    """Koerper vor der Wandebene der Seite sz (z von 1 bis z_out), x0..x1 positiv; fuer beide x-Seiten gespiegelt."""
+    lo, hi = sorted((sz * 1.0, sz * z_out))
+    for sx in (1, -1):
+        a, b = sorted((sx * x0, sx * x1))
+        ebox(part, (a, y0, lo), (b, y1, hi), field)
+
+
 def heal(part):
     """T-Ecken schliessen: liegt die Ecke einer anderen Flaeche mitten auf einer Kante, wird sie in diese Flaeche eingefuegt
     (Textur-Koordinate entlang der Kante gemischt). Danach teilen sich beide Flaechen die Kante ohne Luecke."""
@@ -289,11 +319,16 @@ def pointed_portal(part, sz, hw_in, xc, spring, widths, zs):
 
 
 def portal():
-    """Dreilauf-Spitzbogen mit geschlossenem Gewaende. Oeffnung 2,0 m, Scheitel der Oeffnung 5,2 m."""
+    """Dreilauf-Spitzbogen mit geschlossenem Gewaende, Strebepfeilern und Fialen. Oeffnung 2,0 m, Scheitel der Oeffnung 5,2 m."""
     parts = []
     for sz, name in ((1, "portal_front"), (-1, "portal_back")):
         part = Part(name, (0, 0, 0), FRAME_UV)
         pointed_portal(part, sz, 1.0, -1.5, 3.2, [0.2, 0.2, 0.2], [0.85, 0.6, 0.35])
+        # Strebepfeiler: voller Querschnitt gerade vom Boden (y = 0) bis zur Deckplatte, ohne Sockel und ohne Kaempfer
+        zbox(part, sz, 1.72, POST, 0.0, 5.3, 1.24)
+        zbox(part, sz, 1.66, POST, 5.3, 5.45, 1.3)                             # Deckplatte
+        for sx in (1, -1):
+            pyramid(part, sx * 1.86, 5.45, sz * 1.15, 0.12, 5.95, "werk")      # Fiale
         parts.append(part)
     return parts
 

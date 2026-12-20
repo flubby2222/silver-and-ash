@@ -14,6 +14,15 @@ public class DoorFrameLookTests
 
     private static readonly DoorKind[] FramedKinds = [DoorKind.Normal, DoorKind.Locked, DoorKind.Boss];
 
+    // How far the stone of each frame stands out of the wall in front of the doorway. The plates of the door frames sit
+    // flush in the wall plane (issue #715, art bible rule 26: nothing stands into an opening without a purpose); only the
+    // buttresses of the boss portal stand out, 0.3 m (issue #568).
+    private static readonly Dictionary<DoorKind, float> OutOfWall = new()
+    {
+        [DoorKind.Normal] = 0f,
+        [DoorKind.Locked] = 0f,
+        [DoorKind.Boss] = 0.3f,
+    };
     private static readonly IReadOnlyList<RoomTemplate> Rooms = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
     private static readonly Lazy<GeneratedLevel[]> ManyLevels = new(() => Enumerable.Range(0, 150)
@@ -67,7 +76,9 @@ public class DoorFrameLookTests
         Assert.Equal(DoorFrameLook.Parts.Select(part => part.Name).Order(), parts.Keys.Order());
 
         // Both faces fill the doorway's width and height: from the floor to the ceiling of its cells, across all its cells
-        // (the boss portal two). All three frames end flush with the wall on both sides (#1335).
+        // (the boss portal two, issue #568), the wall at +-1 m. Each face ends exactly OutOfWall in front of the wall: the
+        // door frames in the wall plane (issue #715, a plate standing out again is red), the buttresses of the boss portal
+        // 0.3 m in front of it. The front face lies on the file's +z side, the back face on its -z side.
         var front = parts[DoorFrameLook.Front];
         var back = parts[DoorFrameLook.Back];
         var halfWidth = DoorFrameLook.CellsWide(kind) * Level.CellSize / 2f;
@@ -80,7 +91,7 @@ public class DoorFrameLookTests
             Assert.Equal(DoorFrameLook.Height(kind), face.PositionMax.Y, Tolerance);
         }
 
-        var reach = Level.CellSize / 2f;
+        var reach = (Level.CellSize / 2f) + OutOfWall[kind];
         Assert.InRange(front.PositionMin.Z, -Tolerance, 0.2f);
         Assert.Equal(reach, front.PositionMax.Z, Tolerance);
         Assert.Equal(-reach, back.PositionMin.Z, Tolerance);

@@ -114,3 +114,13 @@ foreach ($kind in 'normal','locked','boss') {
 ### Abschluss Runde 2
 
 `dotnet build -c Release` mit lokalen Paketquellen lief mit 0 Warnungen und 0 Fehlern. Alle 151 gezielten Tests und anschließend alle 8.031 Tests mit `dotnet test -c Release --no-build` bestanden, 0 übersprungen (12 min 36 s). Die drei MP4s wurden vollständig dekodiert. Laut ffprobe haben sie je eine Videospur ohne Ton, 768 × 432 Pixel, 60 Bilder/s und 275, 395 bzw. 665 Bilder einschließlich der vierfachen Wiederholung in der Zeitlupe.
+
+## Runde 3 (Bossportal)
+
+Urteil des Menschen zu Runde 2: Die Pfosten sollen bleiben, die kleinen abstehenden Teile weg, die Balken bis zum Boden. Umsetzung in `tools/models/boss_portal.py`:
+
+- Beide Strebepfeiler (x 1,72 bis 2,0, 0,24 m vor der Wand) mit Deckplatte und Fiale sind zurück, auf beiden Wandseiten.
+- Sie laufen mit vollem Querschnitt gerade von y = 0 bis zur Deckplatte; kein Sockel, keine breitere Fußplatte. Sockelblöcke der Bogenläufe, Kämpferplatten (3,1 m) und Nasen bleiben weg. Alle Bogenläufe reichen gerade bis zum Boden.
+- Bild: `bilder/boss_runde3.png` (frontal und schräg aus 3 m, ohne Blatt), Film: `film/boss.mp4` (665 Bilder, 768 × 432).
+- `probe.py -- --nur-boss messen`: Maximum 0 bei 2.061 Stellungen. Alle Boss-Rahmen 0 offene Kanten.
+- Tests: `BossPortalTests` und `DoorFrameLookTests` wieder auf dem Stand von `main`, mit zwei Abweichungen: Sockel und Kämpfer haben im Modell keine Ecken mehr (Eckenprüfung überspringt sie), und der Pfeiler beginnt bei 0 statt 0,5 m. Der Pfeilerfuß unter 0,5 m ragt bis 0,115 m über den Kollisionsblock hinaus; die Prüfung "liegt auf dem Stein" bewertet ihn deshalb an der Oberkante des alten Sockels. Die Kollision blieb unverändert. 461 Tür- und Portaltests grün, Release-Build ohne Warnung.
