@@ -36,7 +36,7 @@ public class ClubTests
     [Fact]
     public void The_club_is_a_worn_melee_weapon()
     {
-        Assert.Equal(new WeaponInfo("Club", WeaponHand.Melee, ItemTier.Worn), Weapons.Info(WeaponKind.Club));
+        Assert.Equal(new WeaponInfo("Club", WeaponHand.Melee, ItemTier.Common), Weapons.Info(WeaponKind.Club));
         Assert.Same(Balance.Default.Club, Balance.Default.Melee(WeaponKind.Club));
         Assert.Same(Balance.Default.Blade, Balance.Default.Melee(WeaponKind.SilverBlade));
     }

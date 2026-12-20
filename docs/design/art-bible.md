@@ -102,14 +102,24 @@ Die Palette steht in [`assets/palette/hauptpalette.json`](../../assets/palette/h
 
 **Aufbau der Datei:** `grund` und `akzent` mit je Reihe Name, Farben und Verwendung bzw. Zweck; `katakomben` ist die Auswahl der Katakomben-Texturen (Stein, Holz 1–4, Eisen 1–3, Haut/Knochen 6–7, 24 Farben); `stufenfarben` sind die festen Ankerpunkte der Beute. Die Reihen außer Stein haben 8 Stufen (dunkel nach hell, Farbton-Verschiebung), Methode wie bei Slynyrd „Pixelblog 1: Color Palettes“.
 
-**Stufenfarben der Beute** (festgelegt in [`ChestView.cs`](../../src/SilverAndAsh.Game/Rendering/ChestView.cs) und [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau, Stand des Codes 2026-11-17):
+**Stufenfarben der Beute** (Issue #1305, vorläufig bis zur Abnahme durch den Menschen; festgelegt in [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben Leuchten, Bodenschein, Funken, Ausrüstungskarte und Hinweistext:
 
-| Stufe (Kiste) | Reihe | Farbe (RGB) |
+| Stufe | Farbe | RGB |
 |---|---|---|
-| Worn (Beggar) | Holz, Stufe 3 | 110, 76, 46 |
-| Forged (Guard) | Eisen, Stufe 4 | 92, 112, 140 |
-| Royal (King) | Messing/Gold, Stufe 5 | 214, 170, 64 |
-| Vampiric (Vampire) | Blutrot, Stufen 3 und 5 | 150, 20, 30 bis 200, 30, 40 (pulsiert) |
+| Common | Grün | 84, 140, 72 |
+| Rare | Blau | 64, 112, 190 |
+| Epic | Violett | 128, 72, 176 |
+| Legendary | Orange | 214, 120, 40 (noch ohne Ausrüstung) |
+| Vampiric | Blutrot | 150, 20, 30 bis 200, 30, 40 (pulsiert) |
+
+Bis Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric und trugen die Farben ihrer Kisten. **Die Kisten behalten ihre Farben** (`kistenfarben` in der Palette, [`ChestView.cs`](../../src/SilverAndAsh.Game/Rendering/ChestView.cs), Stand des Codes 2026-11-17):
+
+| Kiste (Stufe des Inhalts) | Reihe | Farbe (RGB) |
+|---|---|---|
+| Beggar (Common) | Holz, Stufe 3 | 110, 76, 46 |
+| Guard (Rare) | Eisen, Stufe 4 | 92, 112, 140 |
+| King (Epic) | Messing/Gold, Stufe 5 | 214, 170, 64 |
+| Vampire (Vampiric) | Blutrot, Stufen 3 und 5 | 150, 20, 30 bis 200, 30, 40 (pulsiert) |
 
 Abweichung: Die dunklen Bänder der Kistenplatzhalter im Code (56, 44, 36; 52, 58, 70; 140, 100, 36; 40, 10, 14) liegen nicht in der Palette. Sie gehören dem Platzhalter ohne Modell; die Kistenmodelle bleiben ohnehin unverändert (Regel 4).
 
@@ -317,7 +327,7 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 | D3 | Die ganze Waffe liegt auf einer Achse, auch wenn die Handdatei geknickt ist | Soll 0° | Regel 21, Issue #841 | `python tools/models/achsen.py` | – |
 | D4 | Schwebt frei, keine Platte, kein Sockel | ja | Regel 31 (Urteil „ohne die unterlage, frei schwebend“) | von Hand | – |
 | D5 | Die Stufe zeigt das Spiel (Aufleuchten, Bodenschein, Funken in der Stufenfarbe), nicht das Modell: weder Knoten noch Band noch Farbe am Stück | ja | Regel 31 | von Hand | – |
-| D6 | Stufenfarben (Holz 3, Eisen 4, Messing 5, Blutrot) nur für ihre Stufe | ja | „Farben“, Tabelle der Stufenfarben | von Hand; `textur_pruefen.py` zeigt die Farben | – |
+| D6 | Stufenfarben (Grün, Blau, Violett, Orange, Blutrot; seit Issue #1305, vorläufig) nur für ihre Stufe | ja | „Farben“, Tabelle der Stufenfarben | von Hand; `textur_pruefen.py` zeigt die Farben | – |
 | D7 | Lesbar aus Wurfweite und aus Sicht des Werfers (im Flug von hinten, im Ziel); bei Geschossen werden beide Ansichten gezeigt | ja | Regel 29 | von Hand am Bild; **Werkzeug fehlt** für die Pixelbreite | – |
 | D8 | Lage am Boden: Breitseite zum Werfer; in Stein nur eine Kerbe von 3 cm | vorläufig | Regel 30 | von Hand | – |
 | D9 | Als HUD-Bild lesbar in 32 × 24 (35° geneigt, 5,2 s je Drehung) | ja | Regel 32 | von Hand; Probe im HUD | – |

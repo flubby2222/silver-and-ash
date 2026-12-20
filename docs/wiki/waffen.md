@@ -10,13 +10,13 @@ Der Spieler trägt eine Nahkampfwaffe (linke Maustaste) und bis zu drei Fernkamp
 
 | Waffe | Hand | Güte | Besonderes (nach Code und balance.json) |
 | --- | --- | --- | --- |
-| Silver Blade | Nahkampf | Worn | Startwaffe; Schlüssel `balance:blade.*` |
-| Club | Nahkampf | Worn | Rückstoß-Werte `balance:club.knockback`, `balance:club.chargedKnockback` |
-| Hunting Axe | Nahkampf | Royal | Werte `balance:huntersAxe.*` |
-| Whip | Nahkampf | Royal | zieht Ghule und Fledermäuse heran (`balance:whip.pullTo`) |
-| Pistol | Fernkampf | Worn | Startwaffe; Kopftreffer-Faktor `balance:pistol.headshotMultiplier` |
-| Rifle | Fernkampf | Forged | Durchschlag `balance:rifle.pierce` |
-| Blunderbuss | Fernkampf | Forged | `balance:blunderbuss.pellets` Kugeln im Kegel `balance:blunderbuss.spread` |
+| Silver Blade | Nahkampf | Common | Startwaffe; Schlüssel `balance:blade.*` |
+| Club | Nahkampf | Common | Rückstoß-Werte `balance:club.knockback`, `balance:club.chargedKnockback` |
+| Hunting Axe | Nahkampf | Epic | Werte `balance:huntersAxe.*` |
+| Whip | Nahkampf | Epic | zieht Ghule und Fledermäuse heran (`balance:whip.pullTo`) |
+| Pistol | Fernkampf | Common | Startwaffe; Kopftreffer-Faktor `balance:pistol.headshotMultiplier` |
+| Rifle | Fernkampf | Rare | Durchschlag `balance:rifle.pierce` |
+| Blunderbuss | Fernkampf | Rare | `balance:blunderbuss.pellets` Kugeln im Kegel `balance:blunderbuss.spread` |
 | Crossbow (`StakeCrossbow`) | Fernkampf | Vampiric | Durchschlag `balance:stakeCrossbow.pierce` |
 | Knives (`ThrowingKnives`) | Fernkampf | Vampiric | Messer fliegen und bleiben stecken |
 

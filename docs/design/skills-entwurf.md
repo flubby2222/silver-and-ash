@@ -100,11 +100,11 @@ Startwerte = etwa die Hälfte des ersten Vorschlags (5 %, 1 s, 4 s, 40 %/4 s, 25
 - **Beim Fund** (Kiste, Gorm, Händler) würfelt die Waffe, ob sie einen Effekt trägt: **30 %**, für alle Seltenheiten gleich (`statusEffects.weaponShare`). Welcher Effekt, ist gleich verteilt. Die Startwaffen (Silver Blade, Pistol) tragen keinen. Der Anteil ist bewusst niedrig, weil später weitere Ebenen mehr Waffen bringen.
 - **Auslöse-Chance je Treffer** nach Seltenheit (`ItemTier` in `src/SilverAndAsh.Core/Gameplay/Weapons.cs`):
 
-| Seltenheit | Worn | Forged | Royal | Vampiric |
-|---|---|---|---|---|
-| Chance je Treffer | 10 % | 15 % | 20 % | 25 % |
+| Seltenheit | Common | Rare | Epic | Legendary | Vampiric |
+|---|---|---|---|---|---|
+| Chance je Treffer | 10 % | 15 % | 20 % | 22,5 % (vorläufig) | 25 % |
 
-- Heute sind alle Waffen Worn oder Forged (`Weapons.Info`); Royal und Vampiric gelten für spätere Waffen.
+- Waffen gibt es heute in Common, Rare und Epic (`Weapons.Info`); Legendary hat noch keine Ausrüstung, Vampiric gilt für spätere Waffen. Bis Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric.
 - **Blunderbuss:** eine Auslösung je Schuss und Gegner, nicht je Kugel (sonst neunfache Chance).
 - **Zufall** aus einem eigenen Generator, gestartet aus dem Seed der Welt (wie `LootPool`, `_lootRandom`, `_shotRandom` in `GameWorld`): gleicher Seed, gleiche Würfe; keine anderen Würfe verschieben sich.
 - Inventar und Fundmeldung zeigen den Effekt (z. B. „Club – Grave Chill“).

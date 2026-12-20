@@ -31,7 +31,7 @@ public class WeaponEffectTests
         StatusEffects = Effects with
         {
             WeaponShare = 1f,
-            WeaponHitChance = new WeaponHitChanceBalance { Worn = chance, Forged = chance, Royal = chance, Vampiric = chance },
+            WeaponHitChance = new WeaponHitChanceBalance { Common = chance, Rare = chance, Epic = chance, Vampiric = chance },
         },
         Ghoul = Balance.Default.Ghoul with { Speed = 0f, MaxHealth = 100_000 },
     };
@@ -162,8 +162,8 @@ public class WeaponEffectTests
     [Fact]
     public void A_hit_chance_of_zero_never_sets_the_effect_off_and_one_always_does()
     {
-        var never = new WeaponEffects(3, Effects with { WeaponShare = 1f, WeaponHitChance = new WeaponHitChanceBalance { Worn = 0f } }, StartingWeapons);
-        var always = new WeaponEffects(3, Effects with { WeaponShare = 1f, WeaponHitChance = new WeaponHitChanceBalance { Worn = 1f } }, StartingWeapons);
+        var never = new WeaponEffects(3, Effects with { WeaponShare = 1f, WeaponHitChance = new WeaponHitChanceBalance { Common = 0f } }, StartingWeapons);
+        var always = new WeaponEffects(3, Effects with { WeaponShare = 1f, WeaponHitChance = new WeaponHitChanceBalance { Common = 1f } }, StartingWeapons);
         never.RollFind(WeaponKind.Club);
         always.RollFind(WeaponKind.Club);
 
@@ -179,11 +179,11 @@ public class WeaponEffectTests
     [InlineData(1f, 0f)]
     public void A_hit_rolls_with_the_chance_of_the_weapon_s_own_tier(float worn, float forged)
     {
-        // The club is Worn, the rifle Forged: each must roll with its own tier's chance, not with one for all.
-        Assert.Equal(ItemTier.Worn, Weapons.Info(WeaponKind.Club).Tier);
-        Assert.Equal(ItemTier.Forged, Weapons.Info(WeaponKind.Rifle).Tier);
+        // The club is Common, the rifle Rare: each must roll with its own tier's chance, not with one for all.
+        Assert.Equal(ItemTier.Common, Weapons.Info(WeaponKind.Club).Tier);
+        Assert.Equal(ItemTier.Rare, Weapons.Info(WeaponKind.Rifle).Tier);
         var effects = new WeaponEffects(
-            3, Effects with { WeaponShare = 1f, WeaponHitChance = new WeaponHitChanceBalance { Worn = worn, Forged = forged } }, StartingWeapons);
+            3, Effects with { WeaponShare = 1f, WeaponHitChance = new WeaponHitChanceBalance { Common = worn, Rare = forged } }, StartingWeapons);
         effects.RollFind(WeaponKind.Club);
         effects.RollFind(WeaponKind.Rifle);
 
@@ -199,7 +199,7 @@ public class WeaponEffectTests
     {
         // Two runs with the same seed; in one, the weapons found so far are fired between the finds. The finds roll
         // with a generator of their own, so both runs find the same effects.
-        var values = Effects with { WeaponShare = 0.5f, WeaponHitChance = new WeaponHitChanceBalance { Worn = 0.5f, Forged = 0.5f } };
+        var values = Effects with { WeaponShare = 0.5f, WeaponHitChance = new WeaponHitChanceBalance { Common = 0.5f, Rare = 0.5f } };
         WeaponKind[] found = [WeaponKind.Club, WeaponKind.Rifle, WeaponKind.Blunderbuss];
         var hitsRolled = 0;
         for (var seed = 1; seed <= 50; seed++)
@@ -225,7 +225,7 @@ public class WeaponEffectTests
     [Fact]
     public void A_weapon_without_an_effect_never_sets_one_off()
     {
-        var effects = new WeaponEffects(3, Effects with { WeaponShare = 0f, WeaponHitChance = new WeaponHitChanceBalance { Worn = 1f } }, StartingWeapons);
+        var effects = new WeaponEffects(3, Effects with { WeaponShare = 0f, WeaponHitChance = new WeaponHitChanceBalance { Common = 1f } }, StartingWeapons);
         effects.RollFind(WeaponKind.Club);
 
         Assert.Null(effects.RollHit(WeaponKind.Club));
@@ -233,18 +233,20 @@ public class WeaponEffectTests
     }
 
     [Theory]
-    [InlineData(ItemTier.Worn)]
-    [InlineData(ItemTier.Forged)]
-    [InlineData(ItemTier.Royal)]
+    [InlineData(ItemTier.Common)]
+    [InlineData(ItemTier.Rare)]
+    [InlineData(ItemTier.Epic)]
+    [InlineData(ItemTier.Legendary)]
     [InlineData(ItemTier.Vampiric)]
     public void Each_tier_has_its_own_hit_chance(ItemTier tier)
     {
         var chances = Effects.WeaponHitChance;
         var expected = tier switch
         {
-            ItemTier.Worn => chances.Worn,
-            ItemTier.Forged => chances.Forged,
-            ItemTier.Royal => chances.Royal,
+            ItemTier.Common => chances.Common,
+            ItemTier.Rare => chances.Rare,
+            ItemTier.Epic => chances.Epic,
+            ItemTier.Legendary => chances.Legendary,
             _ => chances.Vampiric,
         };
 
@@ -256,7 +258,8 @@ public class WeaponEffectTests
     {
         var chances = Effects.WeaponHitChance;
 
-        Assert.True(chances.Worn < chances.Forged && chances.Forged < chances.Royal && chances.Royal < chances.Vampiric);
+        Assert.True(chances.Common < chances.Rare && chances.Rare < chances.Epic && chances.Epic < chances.Legendary
+            && chances.Legendary < chances.Vampiric);
     }
 
     [Fact]
@@ -432,7 +435,7 @@ public class WeaponEffectTests
             var events = new List<GameEvent>();
             for (var draw = 0; draw < 6; draw++)
             {
-                if (world.LootPool.Draw(ItemTier.Worn) is { } piece && piece.Weapon is { } weapon)
+                if (world.LootPool.Draw(ItemTier.Common) is { } piece && piece.Weapon is { } weapon)
                 {
                     world.WeaponEffects.RollFind(weapon);
                     events.Add(new EquipmentDropped(draw, piece, Vector3.Zero));

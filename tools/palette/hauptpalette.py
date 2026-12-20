@@ -40,10 +40,10 @@ OUT = os.path.join(ROOT, "assets", "palette")
 TEXDIR = os.path.join(ROOT, "assets", "textures")
 
 FOG = (16, 11, 20)            # LookSettings.FogColor
-WOOD = (110, 76, 46)          # Worn / Beggar (ChestView.Colours, Body)
-STEEL = (92, 112, 140)        # Forged / Guard
-GOLD = (214, 170, 64)         # Royal / King
-BLOOD_DARK = (150, 20, 30)    # Vampiric / Vampire, dunkler Rand des Pulses
+WOOD = (110, 76, 46)          # Bettlerkiste (ChestView.Colours, Body)
+STEEL = (92, 112, 140)        # Wächterkiste
+GOLD = (214, 170, 64)         # Königskiste
+BLOOD_DARK = (150, 20, 30)    # Vampiric und Vampirkiste, dunkler Rand des Pulses
 BLOOD_LIGHT = (200, 30, 40)   # heller Rand des Pulses
 
 # Stein, 15 Stufen: aus den neun Katakomben-Texturen von 2026-11-17 abgeleitet (siehe --ableiten), dann fest.
@@ -131,9 +131,9 @@ VIOLETT = [(22, 12, 34), (38, 20, 58), (58, 30, 88), (82, 44, 120), (112, 62, 15
 
 # Wofür eine Akzent-Reihe da ist (kommt in die Datei, damit niemand sie als Flächenfarbe nimmt)
 ZWECK = {
-    "Holz": "Türen, Kisten der Stufe Worn; später Balken und Möbel",
-    "Eisen": "Beschläge, Gitter, Kisten der Stufe Forged; später Ketten und Werkzeug",
-    "Messing/Gold": "Beute der Stufe Royal, Schlüssel, Zierrat; später Kerzenleuchter",
+    "Holz": "Türen, Bettlerkiste; später Balken und Möbel",
+    "Eisen": "Beschläge, Gitter, Wächterkiste; später Ketten und Werkzeug",
+    "Messing/Gold": "Königskiste, Schlüssel, Zierrat; später Kerzenleuchter",
     "Blutrot": "Blut, Treffer, Gefahr, Beute der Stufe Vampiric; nie als bloße Zierde",
     "Werkstein": "besondere Portale: Bogenläufe, Kämpfer und Sockel des Bosstors; nie als Wandfläche",
     "Violett": "Effekte: der Blutegel (Leech) am Gegner; nie als Fläche, nie an Gegnern als Warnfarbe",
@@ -148,13 +148,25 @@ VERWENDUNG = {
 KATAKOMBEN = ([("Stein", i) for i in range(15)] + [("Holz", i) for i in (1, 2, 3, 4)]
               + [("Eisen", i) for i in (1, 2, 3)] + [("Haut/Knochen", i) for i in (6, 7)])
 
-# Die Stufenfarben der Beute: feste Ankerpunkte, so wie sie im Spiel stehen (ChestView.Colours).
-# "rolle" Body = Farbe des Rahmens, der Namen und der Kisten; Band = dunkler Streifen der Kistenplatzhalter.
+# Die Stufenfarben der Beute (Issue #1305): fünf Stufen in den üblichen Farben von Beute, feste Ankerpunkte, so wie sie im
+# Spiel stehen (TierLooks.Colours). Sie liegen bewusst in keiner Reihe: Sie gehören nur Rahmen, Namen und Schein der Beute.
+# Vorläufig, bis der Grafikdesigner sie angesehen hat. Vampiric behält das Blutrot der Vampirkiste.
 STUFENFARBEN = [
-    {"stufe": "Worn", "kiste": "Beggar", "reihe": "Holz", "body": WOOD, "band": (56, 44, 36)},
-    {"stufe": "Forged", "kiste": "Guard", "reihe": "Eisen", "body": STEEL, "band": (52, 58, 70)},
-    {"stufe": "Royal", "kiste": "King", "reihe": "Messing/Gold", "body": GOLD, "band": (140, 100, 36)},
-    {"stufe": "Vampiric", "kiste": "Vampire", "reihe": "Blutrot", "body": BLOOD_DARK, "body_hell": BLOOD_LIGHT,
+    {"stufe": "Common", "farbe": "Grün", "body": (84, 140, 72)},
+    {"stufe": "Rare", "farbe": "Blau", "body": (64, 112, 190)},
+    {"stufe": "Epic", "farbe": "Violett", "body": (128, 72, 176)},
+    {"stufe": "Legendary", "farbe": "Orange", "body": (214, 120, 40), "hinweis": "noch ohne Ausrüstung"},
+    {"stufe": "Vampiric", "farbe": "Blutrot", "body": BLOOD_DARK, "body_hell": BLOOD_LIGHT,
+     "hinweis": "pulsiert zwischen body und body_hell"},
+]
+
+# Die Farben der vier Kisten (ChestView.Colours): seit Issue #1305 eigene Farben, nicht mehr die der Stufe ihrer Beute.
+# "body" = Farbe der Kiste, "band" = dunkler Streifen der Kistenplatzhalter; "stufe" = Stufe der Beute darin.
+KISTENFARBEN = [
+    {"kiste": "Beggar", "stufe": "Common", "reihe": "Holz", "body": WOOD, "band": (56, 44, 36)},
+    {"kiste": "Guard", "stufe": "Rare", "reihe": "Eisen", "body": STEEL, "band": (52, 58, 70)},
+    {"kiste": "King", "stufe": "Epic", "reihe": "Messing/Gold", "body": GOLD, "band": (140, 100, 36)},
+    {"kiste": "Vampire", "stufe": "Vampiric", "reihe": "Blutrot", "body": BLOOD_DARK, "body_hell": BLOOD_LIGHT,
      "band": (40, 10, 14), "hinweis": "pulsiert zwischen body und body_hell"},
 ]
 
@@ -310,9 +322,13 @@ def main():
         "stufenfarben": [
             {**{k: list(v) if isinstance(v, tuple) else v for k, v in s.items()}} for s in STUFENFARBEN
         ],
+        "kistenfarben": [
+            {**{k: list(v) if isinstance(v, tuple) else v for k, v in s.items()}} for s in KISTENFARBEN
+        ],
         "nebelfarbe": list(FOG),
-        "hinweis": "Stufenfarben und Nebelfarbe sind feste Ankerpunkte und stehen genau so im Spiel "
-                   "(ChestView.Colours, TierColours, LookSettings.FogColor). Die Bänder der Kistenplatzhalter (band) liegen nicht in den Reihen.",
+        "hinweis": "Stufenfarben, Kistenfarben und Nebelfarbe sind feste Ankerpunkte und stehen genau so im Spiel "
+                   "(TierLooks.Colours, ChestView.Colours, LookSettings.FogColor). Die Stufenfarben und die Bänder der "
+                   "Kistenplatzhalter (band) liegen nicht in den Reihen.",
     }
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "hauptpalette.json"), "w", encoding="utf-8", newline="\n") as f:

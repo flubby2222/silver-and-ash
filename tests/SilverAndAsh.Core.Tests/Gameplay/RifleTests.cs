@@ -33,7 +33,7 @@ public class RifleTests
     [Fact]
     public void The_rifle_is_a_forged_ranged_weapon_with_its_own_values()
     {
-        Assert.Equal(new WeaponInfo("Rifle", WeaponHand.Ranged, ItemTier.Forged), Weapons.Info(WeaponKind.Rifle));
+        Assert.Equal(new WeaponInfo("Rifle", WeaponHand.Ranged, ItemTier.Rare), Weapons.Info(WeaponKind.Rifle));
         Assert.Same(Balance.Default.Rifle, Balance.Default.Ranged(WeaponKind.Rifle));
         Assert.Same(Balance.Default.Pistol, Balance.Default.Ranged(WeaponKind.Pistol));
     }

@@ -92,7 +92,7 @@ public class WhipTests
     [Fact]
     public void The_whip_is_a_royal_melee_weapon_with_its_own_values()
     {
-        Assert.Equal(new WeaponInfo("Whip", WeaponHand.Melee, ItemTier.Royal), Weapons.Info(WeaponKind.Whip));
+        Assert.Equal(new WeaponInfo("Whip", WeaponHand.Melee, ItemTier.Epic), Weapons.Info(WeaponKind.Whip));
         Assert.Same(Balance.Default.Whip, Balance.Default.Melee(WeaponKind.Whip));
         Assert.Equal(Weapon.Whip, Weapons.ForDamage(WeaponKind.Whip));
     }

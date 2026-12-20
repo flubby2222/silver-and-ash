@@ -140,7 +140,7 @@ public enum SoundKind
     /// <summary>Gorm dies (issue #298).</summary>
     GormDied,
 
-    /// <summary>A player takes a piece of equipment from the floor with F - Worn, Forged or Royal (issue #317).</summary>
+    /// <summary>A player takes a piece of equipment from the floor with F - any tier below Vampiric (issues #317, #1305).</summary>
     EquipmentTaken,
 
     /// <summary>

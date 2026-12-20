@@ -54,7 +54,7 @@
     "pullTo": 0                         // m in front of the swinger a hit pulls enemies to (0 = no pull; the whip, #202)
   },
 
-  "club": {                             // the club (Worn): slower and harder than the blade, knocks ghouls and bats back (not Gorm)
+  "club": {                             // the club (Common): slower and harder than the blade, knocks ghouls and bats back (not Gorm)
     "cooldown": 0.55,
     "damage": 50,
     "chargeTime": 1,
@@ -69,7 +69,7 @@
     "pullTo": 0
   },
 
-  "huntersAxe": {                       // the hunter's axe (Royal, #201): slow, wide, heavy - provisional, balancing round
+  "huntersAxe": {                       // the hunter's axe (Epic, #201): slow, wide, heavy - provisional, balancing round
     "cooldown": 0.8,                    // s between swings (about half the blade's pace)
     "damage": 80,                       // about twice the blade
     "chargeTime": 1.2,
@@ -84,7 +84,7 @@
     "pullTo": 0
   },
 
-  "whip": {                             // the whip (Royal, #202): long reach, medium damage, pulls ghouls and bats in (not Gorm) - provisional, balancing round
+  "whip": {                             // the whip (Epic, #202): long reach, medium damage, pulls ghouls and bats in (not Gorm) - provisional, balancing round
     "cooldown": 0.7,
     "damage": 45,                       // between the blade (40) and the club (50)
     "chargeTime": 1,
@@ -111,7 +111,7 @@
     "spread": 0                         // ... in a cone this wide (degrees)
   },
 
-  "rifle": {                            // the rifle (Forged): heavy aimed shots
+  "rifle": {                            // the rifle (Rare): heavy aimed shots
     "damage": 80,
     "headshotMultiplier": 3,            // 300 % on the head
     "range": 80,                        // m
@@ -123,7 +123,7 @@
     "spread": 0
   },
 
-  "blunderbuss": {                      // the blunderbuss (Forged): a cone of pellets, only up close
+  "blunderbuss": {                      // the blunderbuss (Rare): a cone of pellets, only up close
     "damage": 12,                       // per pellet
     "headshotMultiplier": 1,
     "range": 12,                        // m: beyond this the pellets do nothing
@@ -211,7 +211,7 @@
     "repathTime": 0.5,                  // s between path searches
     "silverMin": 100,                   // silver he leaves behind ...
     "silverMax": 150,
-    "equipmentVampiricChance": 0.2,     // he always leaves a piece of equipment: Vampiric in 20 % of cases, else Royal ...
+    "equipmentVampiricChance": 0.2,     // he always leaves a piece of equipment: Vampiric in 20 % of cases, else Epic ...
     "extraSilver": 100,                 // ... or this much silver if the loot pool has nothing of that tier or above
     "vialDistance": 1.2,                // m in front of him his blood vial falls (turned round him where something is in the way)
     "stairsRiseTime": 3,                // s the spiral staircase takes to rise after his death
@@ -519,9 +519,10 @@
     },
     "weaponShare": 0.3,                 // share of found weapons with a status effect (0.3 = 30 %); 0 = none; at most 1
     "weaponHitChance": {                // chance per hit that a weapon's effect takes hold, by tier; 0 = never; at most 1
-      "worn": 0.1,
-      "forged": 0.15,
-      "royal": 0.2,
+      "common": 0.1,
+      "rare": 0.15,
+      "epic": 0.2,
+      "legendary": 0.225,               // no Legendary weapon yet (issue #1305) - provisional, balancing round
       "vampiric": 0.25
     }
   },

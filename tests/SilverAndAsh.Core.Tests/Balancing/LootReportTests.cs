@@ -106,7 +106,7 @@ public class LootReportTests
     }
 
     [Fact]
-    public void Pieces_are_at_least_of_the_tier_of_their_chest_or_Royal_from_Gorm()
+    public void Pieces_are_at_least_of_the_tier_of_their_chest_or_Epic_from_Gorm()
     {
         foreach (var piece in LootReport.Run(Templates, Balance.Default, 1, 40).SelectMany(run => run.Pieces))
         {
@@ -117,7 +117,7 @@ public class LootReportTests
             else
             {
                 Assert.Equal(LootReport.Gorm, piece.Source);
-                Assert.True(piece.Piece.Tier >= ItemTier.Royal, $"{piece.Piece} from Gorm is below Royal.");
+                Assert.True(piece.Piece.Tier >= ItemTier.Epic, $"{piece.Piece} from Gorm is below Epic.");
             }
         }
     }

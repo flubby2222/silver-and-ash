@@ -126,13 +126,16 @@ public static class LootShimmer
         new(0.36f, 0.3f),
     ];
 
-    // The factor of each tier for the floor glow: measured on the trial piece so that all four read equally strong on
-    // the floor (gold is bright by itself and gets the least).
+    // The factor of each tier for the floor glow: measured on the trial piece so that all four old tiers read equally
+    // strong on the floor (gold was bright by itself and got the least). Issue #1305 renamed the tiers and gave them new
+    // colours; the factors are carried over one to one from the old tiers (the Epic one was measured on gold) until the
+    // designer measures them again, Legendary has a provisional one (it has no equipment yet).
     private static readonly IReadOnlyDictionary<ItemTier, float> GlowFactors = new Dictionary<ItemTier, float>
     {
-        [ItemTier.Worn] = 1.25f,
-        [ItemTier.Forged] = 0.98f,
-        [ItemTier.Royal] = 0.40f,
+        [ItemTier.Common] = 1.25f,
+        [ItemTier.Rare] = 0.98f,
+        [ItemTier.Epic] = 0.40f,
+        [ItemTier.Legendary] = 0.75f,
         [ItemTier.Vampiric] = 0.76f,
     };
 

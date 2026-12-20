@@ -228,7 +228,7 @@
      117
     ]
    ],
-   "zweck": "Türen, Kisten der Stufe Worn; später Balken und Möbel"
+   "zweck": "Türen, Bettlerkiste; später Balken und Möbel"
   },
   {
    "name": "Eisen",
@@ -274,7 +274,7 @@
      210
     ]
    ],
-   "zweck": "Beschläge, Gitter, Kisten der Stufe Forged; später Ketten und Werkzeug"
+   "zweck": "Beschläge, Gitter, Wächterkiste; später Ketten und Werkzeug"
   },
   {
    "name": "Messing/Gold",
@@ -320,7 +320,7 @@
      160
     ]
    ],
-   "zweck": "Beute der Stufe Royal, Schlüssel, Zierrat; später Kerzenleuchter"
+   "zweck": "Königskiste, Schlüssel, Zierrat; später Kerzenleuchter"
   },
   {
    "name": "Blutrot",
@@ -541,8 +541,62 @@
  ],
  "stufenfarben": [
   {
-   "stufe": "Worn",
+   "stufe": "Common",
+   "farbe": "Grün",
+   "body": [
+    84,
+    140,
+    72
+   ]
+  },
+  {
+   "stufe": "Rare",
+   "farbe": "Blau",
+   "body": [
+    64,
+    112,
+    190
+   ]
+  },
+  {
+   "stufe": "Epic",
+   "farbe": "Violett",
+   "body": [
+    128,
+    72,
+    176
+   ]
+  },
+  {
+   "stufe": "Legendary",
+   "farbe": "Orange",
+   "body": [
+    214,
+    120,
+    40
+   ],
+   "hinweis": "noch ohne Ausrüstung"
+  },
+  {
+   "stufe": "Vampiric",
+   "farbe": "Blutrot",
+   "body": [
+    150,
+    20,
+    30
+   ],
+   "body_hell": [
+    200,
+    30,
+    40
+   ],
+   "hinweis": "pulsiert zwischen body und body_hell"
+  }
+ ],
+ "kistenfarben": [
+  {
    "kiste": "Beggar",
+   "stufe": "Common",
    "reihe": "Holz",
    "body": [
     110,
@@ -556,8 +610,8 @@
    ]
   },
   {
-   "stufe": "Forged",
    "kiste": "Guard",
+   "stufe": "Rare",
    "reihe": "Eisen",
    "body": [
     92,
@@ -571,8 +625,8 @@
    ]
   },
   {
-   "stufe": "Royal",
    "kiste": "King",
+   "stufe": "Epic",
    "reihe": "Messing/Gold",
    "body": [
     214,
@@ -586,8 +640,8 @@
    ]
   },
   {
-   "stufe": "Vampiric",
    "kiste": "Vampire",
+   "stufe": "Vampiric",
    "reihe": "Blutrot",
    "body": [
     150,
@@ -612,5 +666,5 @@
   11,
   20
  ],
- "hinweis": "Stufenfarben und Nebelfarbe sind feste Ankerpunkte und stehen genau so im Spiel (ChestView.Colours, TierColours, LookSettings.FogColor). Die Bänder der Kistenplatzhalter (band) liegen nicht in den Reihen."
+ "hinweis": "Stufenfarben, Kistenfarben und Nebelfarbe sind feste Ankerpunkte und stehen genau so im Spiel (TierLooks.Colours, ChestView.Colours, LookSettings.FogColor). Die Stufenfarben und die Bänder der Kistenplatzhalter (band) liegen nicht in den Reihen."
 }

@@ -1,21 +1,22 @@
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
-/// The four tiers of chests (decision record 0006) - from the plain wooden chest up to the red one. Items and weapons
-/// will use the same tiers from v0.11 (Worn, Forged, Royal, Vampiric). Higher tiers are locked more often and hold more.
+/// The four tiers of chests (decision record 0006) - from the plain wooden chest up to the red one. Higher tiers are
+/// locked more often and hold more. Items and weapons have five tiers since issue #1305 (<see cref="Gameplay.ItemTier"/>);
+/// each chest gives at least one of them (<see cref="ChestTierNames.LootTier"/>) - no chest has Legendary as its own.
 /// </summary>
 public enum ChestTier
 {
-    /// <summary>Beggar's Chest: wood. Item tier "Worn".</summary>
+    /// <summary>Beggar's Chest: wood. Item tier Common.</summary>
     Beggar,
 
-    /// <summary>Guard's Chest: metal. Item tier "Forged".</summary>
+    /// <summary>Guard's Chest: metal. Item tier Rare.</summary>
     Guard,
 
-    /// <summary>King's Chest: gold. Item tier "Royal".</summary>
+    /// <summary>King's Chest: gold. Item tier Epic.</summary>
     King,
 
-    /// <summary>Vampire's Chest: red, always locked. Item tier "Vampiric".</summary>
+    /// <summary>Vampire's Chest: red, always locked. Item tier Vampiric.</summary>
     Vampire,
 }
 
@@ -32,12 +33,12 @@ public static class ChestTierNames
         _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "Unknown chest tier."),
     };
 
-    /// <summary>The item tier a chest of <paramref name="tier"/> gives at least: Beggar Worn, Guard Forged, King Royal, Vampire Vampiric.</summary>
+    /// <summary>The item tier a chest of <paramref name="tier"/> gives at least: Beggar Common, Guard Rare, King Epic, Vampire Vampiric.</summary>
     public static Gameplay.ItemTier LootTier(this ChestTier tier) => tier switch
     {
-        ChestTier.Beggar => Gameplay.ItemTier.Worn,
-        ChestTier.Guard => Gameplay.ItemTier.Forged,
-        ChestTier.King => Gameplay.ItemTier.Royal,
+        ChestTier.Beggar => Gameplay.ItemTier.Common,
+        ChestTier.Guard => Gameplay.ItemTier.Rare,
+        ChestTier.King => Gameplay.ItemTier.Epic,
         ChestTier.Vampire => Gameplay.ItemTier.Vampiric,
         _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "Unknown chest tier."),
     };

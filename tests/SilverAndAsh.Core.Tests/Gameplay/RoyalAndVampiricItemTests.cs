@@ -371,7 +371,7 @@ public class RoyalAndVampiricItemTests
             StatusEffects = Sturdy.StatusEffects with
             {
                 WeaponShare = 1f,
-                WeaponHitChance = new WeaponHitChanceBalance { Worn = 1f, Forged = 1f, Royal = 1f, Vampiric = 1f },
+                WeaponHitChance = new WeaponHitChanceBalance { Common = 1f, Rare = 1f, Epic = 1f, Vampiric = 1f },
             },
         };
         var world = FoundWithLeech(WeaponKind.Rifle, seed => new GameWorld(LevelParser.Parse("P\n.\n.\nG"), seed, always));
@@ -566,12 +566,12 @@ public class RoyalAndVampiricItemTests
             pool.Take(other);
         }
 
-        Assert.Null(pool.Draw(ItemTier.Worn));
+        Assert.Null(pool.Draw(ItemTier.Common));
 
         HitByBolt(world, world.Player.Health);
 
         Assert.True(pool.Contains(heart));
-        Assert.Equal(heart, pool.Draw(ItemTier.Worn));
+        Assert.Equal(heart, pool.Draw(ItemTier.Common));
         Assert.False(pool.Contains(heart));
     }
 
