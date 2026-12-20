@@ -1,0 +1,29 @@
+MESS achsen Y [-0.308  0.915  0.259] Z [-0.948 -0.319  0.   ] handgelenk [ 0.0324 -0.0209 -0.0306]
+MESS daumen_stiel {'kosten': np.float64(52.44), 'cmc_versatz_mm': [7.2, 2.5, 7.8], 'laengenfaktor': 1.15, 'luecke_mm_lokal_je_glied': [6.1, 0.6, 1.0], 'umfang_grad': 106.0, 'bogenmitte_grad': 59.0, 'knick_grad': [43.0, 51.0], 'punkte_mm': [[24.2, 20.5, 13.8], [51.7, 37.0, 52.9], [46.4, 58.3, 82.5], [38.9, 88.4, 83.8]]}
+MESS hochgedrueckt 0 max_mm 0
+MESS faust z-Bereich -0.0479 0.0044 handbreite_mm 49.0
+MESS zeit faust 380
+MESS drehpunkt_neu [ 0.0446 -0.0672 -0.047 ] alt (0.035, -0.02, -0.07) ruheachse [ 0.004 -0.853 -0.521]
+addon_utils.disable: bl_ext.lab_blender_org.mcp not enabled
+22:35:06 | INFO: Data are loaded, start creating Blender stuff
+22:35:06 | INFO: Blender create Mesh node sword
+22:35:06 | INFO: glTF import finished in 0.01s
+MESS zeit ao 380
+MESS farben_gesamt 39
+MESS dreiecke {'sword': 152, 'arm_cuff': 576, 'arm_forearm': 96} hand 480
+INFO Draco is available, use library at D:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_draco_bridge.dll
+INFO MeshOptimizer is available, use library at D:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_meshopt_bridge.dll
+22:35:06 | INFO: Starting glTF 2.0 export
+22:35:06 | INFO: Extracting primitive: arm_cuff
+22:35:06 | INFO: Primitives created: 1
+22:35:06 | INFO: Extracting primitive: arm_forearm
+22:35:06 | INFO: Primitives created: 1
+22:35:06 | INFO: Extracting primitive: sword
+22:35:06 | INFO: Primitives created: 1
+22:35:06 | INFO: Finished glTF 2.0 export in 0.05762505531311035 s
+
+Modell: modelle\klinge_hand_H1.glb
+MESS fertig modelle\klinge_hand_H1.glb
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit

@@ -1,0 +1,9 @@
+MESS heute_v00_ruhe.png tick None versatz 0.0 spitze_px (np.float64(378.2), np.float64(222.1)) abstand_zum_kreuz_px 52.0 tiefe 0.234 minz {'sword': 0.0455, 'arm_cuff': 0.0101} armende_sichtbar 0
+MESS heute_v00_t4.png tick 4.0 versatz 0.0 spitze_px (np.float64(318.6), np.float64(296.7)) abstand_zum_kreuz_px 122.4 tiefe 0.26 minz {'sword': 0.0613, 'arm_cuff': 0.0239} armende_sichtbar 0
+MESS heute_v00_t8.png tick 8.0 versatz 0.0 spitze_px (np.float64(427.3), np.float64(238.1)) abstand_zum_kreuz_px 1.9 tiefe 0.28 minz {'sword': 0.0987, 'arm_cuff': 0.0691} armende_sichtbar 0
+MESS heute_v03_ruhe.png tick None versatz 0.03 spitze_px (np.float64(374.8), np.float64(220.8)) abstand_zum_kreuz_px 55.6 tiefe 0.219 minz {'sword': 0.0305, 'arm_cuff': -0.0049} armende_sichtbar 0
+MESS heute_v03_t4.png tick 4.0 versatz 0.03 spitze_px (np.float64(311.9), np.float64(300.2)) abstand_zum_kreuz_px 129.9 tiefe 0.245 minz {'sword': 0.0463, 'arm_cuff': 0.0089} armende_sichtbar 0
+MESS heute_v03_t8.png tick 8.0 versatz 0.03 spitze_px (np.float64(427.3), np.float64(238.0)) abstand_zum_kreuz_px 2.0 tiefe 0.265 minz {'sword': 0.0837, 'arm_cuff': 0.0541} armende_sichtbar 0
+MESS heute_v04_ruhe.png tick None versatz 0.045 spitze_px (np.float64(373.0), np.float64(220.2)) abstand_zum_kreuz_px 57.5 tiefe 0.211 minz {'sword': 0.023, 'arm_cuff': -0.0124} armende_sichtbar 0
+MESS heute_v04_t4.png tick 4.0 versatz 0.045 spitze_px (np.float64(308.3), np.float64(302.1)) abstand_zum_kreuz_px 134.0 tiefe 0.237 minz {'sword': 0.0388, 'arm_cuff': 0.0014} armende_sichtbar 0
+MESS heute_v04_t8.png tick 8.0 versatz 0.045 spitze_px (np.float64(427.3), np.float64(237.9)) abstand_zum_kreuz_px 2.1 tiefe 0.258 minz {'sword': 0.0762, 'arm_cuff': 0.0466} armende_sichtbar 0
