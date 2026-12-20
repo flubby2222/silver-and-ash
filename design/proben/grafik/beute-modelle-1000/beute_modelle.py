@@ -4,6 +4,9 @@ Probestueck ausserhalb des Spiels. Erzeugt je Variante ein .glb und eine 64 x 64
 gebackene Schattierung: Lichtkante oben/links, dunkler Fuss, dunkle Kante rechts) nach <Ausgabeordner>/modelle/.
 Dazu die Blutphiole als Vergleichsstueck (nur zum Rendern, so wie PickupView sie aus Kaesten zeichnet).
 
+Runde 2 (Standard) erzeugt munition_c/d/e und phiole_a/b; mit Zusatz `r1` hinter dem Ausgabeordner die Stuecke der
+Runde 1 (schluessel_a und silber_a sind angenommen, die b-Varianten und munition_a/b bleiben als Option im Skript).
+
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python
         design/proben/grafik/beute-modelle-1000/beute_modelle.py -- <Ausgabeordner>
@@ -335,6 +338,175 @@ def build_vial():
     return [part]
 
 
+# --- Runde 2: einzelne Patronen und Blutphiole als richtiges Modell ------------------------------------------------
+
+def rotz(p, deg):
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return V(p.x * c - p.y * s, p.x * s + p.y * c, p.z)
+
+
+def moved(part, before, fn):
+    """Alle seit before neu angelegten Ecken (Spiel-Achsen) durch fn schicken."""
+    for v in part.bm.verts:
+        if v not in before:
+            g = to_game(v.co)
+            v.co = G(fn(V(g.x, g.y, g.z)))
+
+
+def recentre(part):
+    """Fussmitte = Mitte der Grundflaeche der Huellbox, tiefster Punkt auf y = 0 (Spiel-Achsen)."""
+    pts = [to_game(v.co) for v in part.bm.verts]
+    lo = V(min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))
+    hi = V(max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))
+    d = V(-(lo.x + hi.x) / 2, -lo.y, -(lo.z + hi.z) / 2)
+    for v in part.bm.verts:
+        g = to_game(v.co)
+        v.co = G(V(g.x, g.y, g.z) + d)
+
+
+def ammo2_atlas():
+    names = ["rim", "case", "bullet", "tip"]
+    rects = grid_rects(names)
+    mouth = lambda U, V_: (V_ > 0.88) & (V_ < 0.95)
+    groove = lambda U, V_: (V_ > 0.06) & (V_ < 0.16)
+    p = {"rim": painter(BRASS, base=.5, frame=(.1, 0)),
+         "case": painter(BRASS, base=.62, top=.25, foot=.34, light=.2,
+                         motif=(lambda U, V_: groove(U, V_) | mouth(U, V_), 0)),
+         "bullet": painter(SILVER, base=.62, top=.25, foot=.2),
+         "tip": painter(SILVER, base=.9, top=.1, foot=.05, light=.1)}
+    return rects, make_atlas(rects, p)
+
+
+def cartridge2(part, n, shoulder, tf):
+    """Eine Patrone senkrecht (Fussmitte = Ursprung), danach durch tf (Spiel-Achsen) gelegt. Rand, Huelse
+    (mit dunkler Rille und hellem Mundsaum), Geschoss aus Silber, Spitze fast weiss."""
+    before = set(part.bm.verts)
+    frustum(part, 0.0, 0.0, 0.0, 0.042, 0.018, 0.042, n, "rim")
+    if shoulder:
+        frustum(part, 0.0, 0.018, 0.0, 0.036, 0.15, 0.033, n, "case")
+        frustum(part, 0.0, 0.15, 0.0, 0.033, 0.185, 0.025, n, "case")
+        frustum(part, 0.0, 0.185, 0.0, 0.025, 0.245, 0.023, n, "bullet")
+        frustum(part, 0.0, 0.245, 0.0, 0.023, 0.275, 0.013, n, "tip")
+        frustum(part, 0.0, 0.275, 0.0, 0.013, 0.30, 0.0, n, "tip")
+    else:
+        frustum(part, 0.0, 0.018, 0.0, 0.036, 0.17, 0.032, n, "case")
+        frustum(part, 0.0, 0.17, 0.0, 0.026, 0.235, 0.024, n, "bullet")
+        frustum(part, 0.0, 0.235, 0.0, 0.024, 0.295, 0.0, n, "tip")
+    moved(part, before, tf)
+
+
+def build_ammo_c():
+    """Eine grosse Patrone, 28 Grad geneigt, schwebend."""
+    part = Part("ammo", (0, 0, 0), rects_from_pixels(ammo2_atlas()[0], TEX))
+    cartridge2(part, 10, True, lambda p: rotz(p - V(0, 0.15, 0), -28))
+    recentre(part)
+    return [part]
+
+
+def lying(x, y, z, yaw, nose_up=18):
+    """Patrone liegend, Spitze nach +x, um y gedreht, Mitte der Patrone bei (x, y, z)."""
+    return lambda p: rot_y(rotz(p - V(0, 0.15, 0), -(90 - nose_up)), yaw) + V(x, y, z)
+
+
+def build_ammo_d():
+    """Drei lose Patronen, hingeworfen: zwei gekreuzt, die dritte daneben in Gegenrichtung."""
+    part = Part("ammo", (0, 0, 0), rects_from_pixels(ammo2_atlas()[0], TEX))
+    cartridge2(part, 6, False, lying(0.0, 0.055, 0.0, 12))
+    cartridge2(part, 6, False, lying(0.0, 0.145, 0.0, -38))
+    cartridge2(part, 6, False, lying(-0.015, 0.05, 0.14, 190, 10))
+    recentre(part)
+    return [part]
+
+
+def build_ammo_e():
+    """Drei Patronen aufgefaechert, Spitzen nach oben, die mittlere hoeher."""
+    part = Part("ammo", (0, 0, 0), rects_from_pixels(ammo2_atlas()[0], TEX))
+    cartridge2(part, 6, False, lambda p: rotz(p, 17) + V(-0.07, 0.0, 0.0))
+    cartridge2(part, 6, False, lambda p: p + V(0.0, 0.045, 0.0))
+    cartridge2(part, 6, False, lambda p: rotz(p, -17) + V(0.07, 0.0, 0.0))
+    recentre(part)
+    return [part]
+
+
+# Blutphiole. Rot nur aus Blutrot 1, 2, 6 und 7: Stufen 3 bis 5 (150,20,30 bis 200,30,40) gehoeren Vampiric.
+BLOOD = ramp("Blutrot", [1, 2, 6, 7])
+GLASS = ramp("Eisen", [1, 2, 3, 5])                    # Glas ueber dem Fuellstand: kuehl, dunkel (nicht Eisen 4)
+GLINT = PAL["Eisen"][6]
+CORK = ramp("Holz", [0, 1, 2, 4, 5])                   # nicht Holz 3
+
+
+def glass_painter(n, segs, fill, glint_faces):
+    """Glaskoerper als Loft: u = n Seiten, v = segs Abschnitte. Unter fill: Blut, mit hellem Spiegel in der oberen
+    Haelfte des letzten Blutabschnitts; darueber leeres Glas. Je Seite: linke Spalte hell, rechte dunkel, auf
+    glint_faces ein Lichtstreifen (Glas ueber Lichtkante)."""
+    def f(U, V_):
+        pos, sv = U * n, V_ * segs
+        k = np.clip(np.floor(pos).astype(int), 0, n - 1)
+        fu = pos - k
+        s = np.clip(np.floor(sv).astype(int), 0, segs - 1)
+        fv = sv - s
+        left, right = fu < 0.25, (fu > 0.75) & (k % 2 == 0)
+        liquid = s < fill
+        bi = np.where(right, 1, 2)
+        bi = np.where(left & np.isin(k, glint_faces), 3, bi)
+        bi = np.where((s == 0) & (fv < 0.5), 0, bi)                    # dicker Glasboden: dunkelstes Blut
+        bi = np.where((s == fill - 1) & (fv >= 0.5), np.where(right, 2, 3), bi)   # Spiegel
+        gi = np.where(right, 0, np.where(left, 2, 1))
+        gi = np.where(s == segs - 1, np.where(right, 1, 3), gi)          # Mundstueck heller
+        out = np.where(liquid[..., None], BLOOD[bi], GLASS[gi])
+        glint = left & np.isin(k, glint_faces) & (s > 0) & (s < segs - 1)
+        return np.where(glint[..., None], GLINT, out)
+    return f
+
+
+def vial_new_atlas():
+    rects = {"body_a": (0, 0, 32, 24), "body_b": (0, 24, 32, 40), "cork": (40, 0, 56, 16), "metal": (40, 16, 56, 32),
+             "metal2": (40, 32, 56, 48)}
+    p = {"body_a": glass_painter(8, 6, 4, [1, 5]),
+         "body_b": glass_painter(8, 4, 2, [1, 5]),
+         "cork": painter(CORK, base=.55, top=.25, foot=.2, light=.2),
+         "metal": painter(BRASS, base=.6, top=.25, foot=.3, light=.2),
+         "metal2": painter(BRASS, base=.45, top=.2, foot=.25, light=.15, frame=(.12, 0))}
+    return rects, make_atlas(rects, p)
+
+
+def revolve(part, prof, n, rect):
+    return part.loft([circle(0.0, y, 0.0, r, n) for r, y in prof], rect)
+
+
+def build_vial_a():
+    """Bauchiges Flaeschchen: Glaskoerper mit Blut bis zur Schulter, Messingkragen, Korken."""
+    part = Part("vial", (0, 0, 0), rects_from_pixels(vial_new_atlas()[0], TEX))
+    revolve(part, [(0.040, 0.0), (0.070, 0.022), (0.083, 0.07), (0.074, 0.115), (0.040, 0.15), (0.027, 0.185),
+                   (0.027, 0.218)], 8, "body_a")
+    frustum(part, 0.0, 0.190, 0.0, 0.033, 0.215, 0.033, 8, "metal")
+    frustum(part, 0.0, 0.212, 0.0, 0.030, 0.265, 0.037, 8, "cork")
+    return [part]
+
+
+def build_vial_b():
+    """Schlanke Phiole in Messingfassung: Fusskappe, vier Streben, Kragen, Stopfen."""
+    part = Part("vial", (0, 0, 0), rects_from_pixels(vial_new_atlas()[0], TEX))
+    revolve(part, [(0.046, 0.035), (0.046, 0.06), (0.046, 0.17), (0.038, 0.20), (0.026, 0.225)], 8, "body_b")
+    frustum(part, 0.0, 0.0, 0.0, 0.052, 0.04, 0.052, 8, "metal2")
+    for deg in (0, 90, 180, 270):
+        a = math.radians(deg)
+        box_rot(part, 0.047 * math.cos(a), 0.035, 0.047 * math.sin(a), 0.005, 0.18, 0.007, -deg, "metal2")
+    frustum(part, 0.0, 0.205, 0.0, 0.034, 0.235, 0.034, 8, "metal2")
+    frustum(part, 0.0, 0.235, 0.0, 0.032, 0.250, 0.032, 8, "metal")                 # runder Deckel
+    frustum(part, 0.0, 0.250, 0.0, 0.016, 0.275, 0.016, 8, "metal2")                # Knauf, oben flach
+    return [part]
+
+
+NEU = {
+    "munition_c": (build_ammo_c, ammo2_atlas),
+    "munition_d": (build_ammo_d, ammo2_atlas),
+    "munition_e": (build_ammo_e, ammo2_atlas),
+    "phiole_a": (build_vial_a, vial_new_atlas),
+    "phiole_b": (build_vial_b, vial_new_atlas),
+}
+
+
 MODELLE = {
     "munition_a": (build_ammo_a, ammo_a_atlas),
     "munition_b": (build_ammo_b, ammo_b_atlas),
@@ -344,7 +516,11 @@ MODELLE = {
     "silber_b": (build_silver_b, silver_b_atlas),
 }
 REFERENZ = {"blutphiole": (build_vial, vial_atlas)}
-LIFT = {"munition": 0.12, "schluessel": 0.18, "silber": 0.0, "blutphiole": 0.12}      # Schwebehoehe im Spiel
+LIFT = {"munition": 0.12, "schluessel": 0.18, "silber": 0.0, "blutphiole": 0.12, "phiole": 0.12}      # Schwebehoehe im Spiel
+
+
+def alle():
+    return {**MODELLE, **REFERENZ, **NEU}
 
 
 def extent(objs):
@@ -357,13 +533,14 @@ def extent(objs):
 
 
 # Beute muss aus 5 m lesbar sein (1 m = 68 Pixel): Silber und Munition sind gegenueber der echten Groesse vergroessert.
-SCALE = {"munition_a": 1.2, "munition_b": 1.2, "silber_a": 1.45, "silber_b": 1.5}
+SCALE = {"munition_a": 1.2, "munition_b": 1.2, "silber_a": 1.45, "silber_b": 1.5,
+         "munition_c": 1.4, "munition_d": 1.3, "munition_e": 1.3, "phiole_a": 1.3, "phiole_b": 1.3}
 
 
 def build(name, mat, coll):
     """Teile von name in Sammlung coll bauen (Material mat), Massstab aus SCALE (Ursprung = Fussmitte)."""
     from mathutils import Matrix
-    maker, _ = {**MODELLE, **REFERENZ}[name]
+    maker, _ = alle()[name]
     objs = [p.build(coll, mat, smooth=False) for p in maker()]
     if name in SCALE:
         for o in objs:
@@ -373,11 +550,14 @@ def build(name, mat, coll):
 
 
 def main():
-    out = sys.argv[sys.argv.index("--") + 1]
+    args = sys.argv[sys.argv.index("--") + 1:]
+    out = args[0]
+    # Runde 2 (Standard): nur die neuen Stuecke. Zusatz "r1": die sechs Stuecke der Runde 1 (schluessel_a, silber_a gelten).
+    todo = MODELLE if "r1" in args[1:] else NEU
     mdir = os.path.join(out, "modelle")
     os.makedirs(mdir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for name, (maker, atlas) in MODELLE.items():
+    for name, (maker, atlas) in todo.items():
         rects, arr = atlas()
         img = save_image(name, arr, os.path.join(mdir, name + ".png"))
         mat = export_material(name, img)

@@ -68,7 +68,7 @@ def place(objs, pos, yaw=0.0):
 
 
 def make(name, tmpdir):
-    maker, atlas = {**bm.MODELLE, **bm.REFERENZ}[name]
+    maker, atlas = bm.alle()[name]
     img = save_image("r_" + name, atlas()[1], os.path.join(tmpdir, name + ".png"))
     mat = pass_material("pm_" + name, img)
     coll = bpy.data.collections.new("r_" + name)
@@ -196,4 +196,5 @@ def main():
     save_png(sheet[:y2 + 40 + 400 + 10][::-1], os.path.join(out, "blatt_alle.png"))
 
 
-main()
+if __name__ == "__main__":
+    main()
