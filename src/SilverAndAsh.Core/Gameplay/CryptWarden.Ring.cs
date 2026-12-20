@@ -28,9 +28,9 @@ public sealed partial class CryptWarden
     private int RingWindUpTicks => SimulationClock.SecondsToTicks(_values.RingWindUpTime);
 
     // Ready and worth it: the player it goes after is close, and the pause since the last ring is over (shorter while a hurt ally stands in the ring).
-    private bool RingIsDue(Player target)
+    private bool RingIsDue(Level level, Player target)
     {
-        var interval = AlliesInRing().Any(ally => ally.Health < ally.MaxHealth) ? _values.RingIntervalHurtAllies : _values.RingInterval;
+        var interval = AlliesInRing(level).Any(ally => ally.Health < ally.MaxHealth) ? _values.RingIntervalHurtAllies : _values.RingInterval;
         return _ticksSinceRing >= SimulationClock.SecondsToTicks(interval)
             && EnemySteering.FlatDistance(Position, target.Position) <= _values.RingTriggerRange;
     }
@@ -52,7 +52,7 @@ public sealed partial class CryptWarden
         }
 
         var hurt = HurtPlayersInRing(level, players, events);
-        var healed = HealAlliesInRing(events);
+        var healed = HealAlliesInRing(level, events);
         events.Add(new CryptWardenRingReleased(Id, hurt, healed) { Place = Position });
         _ticksSinceRing = 0;
         State = CryptWardenState.Recovering;
@@ -73,10 +73,10 @@ public sealed partial class CryptWarden
     }
 
     // Gives every other living enemy in the ring its health back; one event for each that really got some. How many that were.
-    private int HealAlliesInRing(ICollection<GameEvent> events)
+    private int HealAlliesInRing(Level level, ICollection<GameEvent> events)
     {
         var healed = 0;
-        foreach (var ally in AlliesInRing().ToList())
+        foreach (var ally in AlliesInRing(level).ToList())
         {
             var amount = ally.Heal(_values.RingHeal);
             if (amount > 0)
@@ -89,9 +89,17 @@ public sealed partial class CryptWarden
         return healed;
     }
 
-    // The other enemies that are alive, out of the floor and inside the ring - never the warden itself.
-    private IEnumerable<IEnemy> AlliesInRing() =>
-        _others.Where(ally => !ReferenceEquals(ally, this) && !ally.IsDead && ally.IsOut && IsInRing(ally.ShownPosition));
+    // The other enemies that are alive, out of the floor, can be healed (Gorm cannot), inside the ring and in the warden's
+    // sight (no wall between, as for a player) - never the warden itself.
+    private IEnumerable<IEnemy> AlliesInRing(Level level) =>
+        _others.Where(ally => !ReferenceEquals(ally, this) && !ally.IsDead && ally.IsOut && ally.CanBeHealed
+            && IsInRing(ally.ShownPosition) && CanSee(level, ally));
+
+    // The same line as to a player, to the middle of the ally's body.
+    private bool CanSee(Level level, IEnemy ally) =>
+        LineOfSight.IsClear(level, Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f), ally.ShownPosition + new Vector3(0f, AllyBodyMiddle, 0f));
+
+    private const float AllyBodyMiddle = 0.8f;
 
     private bool IsInRing(Vector3 point) => EnemySteering.FlatDistance(Position, point) <= _values.RingRadius;
 }

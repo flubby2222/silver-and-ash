@@ -83,6 +83,11 @@ internal interface IEnemy : ITarget
     /// </summary>
     int Heal(int amount) => 0;
 
+    /// <summary>
+    /// Whether the crypt warden's ring may heal it (issue #1332). True for all but Gorm: the boss keeps what the player took off him.
+    /// </summary>
+    bool CanBeHealed => true;
+
     /// <summary>The experience its death gives the one who beat it (from balance.json); 0 if it gives none (Gorm).</summary>
     int Experience { get; }
 }

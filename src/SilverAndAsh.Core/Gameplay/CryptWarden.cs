@@ -278,7 +278,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     private void Advance(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
         var target = _target!;
-        if (RingIsDue(target))
+        if (RingIsDue(level, target))
         {
             BeginRing(level, obstacles, events);
             return;

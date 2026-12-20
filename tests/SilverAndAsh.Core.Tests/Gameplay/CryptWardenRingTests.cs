@@ -41,6 +41,8 @@ public class CryptWardenRingTests
 
         public Player Player { get; }
 
+        public Level Level => _level;
+
         public CryptWarden Warden { get; }
 
         public List<GameEvent> All { get; } = [];
@@ -346,7 +348,7 @@ public class CryptWardenRingTests
     }
 
     [Fact]
-    public void A_dead_player_is_not_hurt_again_and_the_ring_still_heals()
+    public void With_the_only_player_dead_the_warden_plants_no_ring_and_nobody_is_healed()
     {
         var rig = new Rig(Values.RingRadius - 1f);
         var ghoul = rig.AddGhoul(2, 1f, hurtBy: 20);
@@ -361,6 +363,140 @@ public class CryptWardenRingTests
 
         Assert.Equal(0, rig.RingsHeard<PlayerHit>());
         Assert.Equal(ghoul.MaxHealth - 20, ghoul.Health);
+    }
+
+    // The level of the wall tests: the warden at (4,2) looks at P; walls at (4,1) and (4,3) when they stand; (4,0) lies behind one.
+    private static (Level Level, Player Player, CryptWarden Warden, Vector3 Behind) WallRig(bool wallsStand)
+    {
+        var rows = new[] { ".........", "...P.....", ".........", ".........", "........." };
+        if (wallsStand)
+        {
+            rows[1] = rows[1][..4] + "#" + rows[1][5..];
+            rows[3] = rows[3][..4] + "#" + rows[3][5..];
+        }
+
+        var level = LevelParser.Parse(string.Join('\n', rows));
+        var wardenAt = level.CellCenter(4, 2);
+        return (level, new Player(level, new Random(0), balance: RingOnly), new CryptWarden(1, wardenAt, -Vector3.UnitZ, RingOnly), wardenAt + new Vector3(0f, 0f, -3.05f));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void An_ally_behind_a_wall_is_not_healed(bool wallsStand, bool healed)
+    {
+        var (level, player, warden, behind) = WallRig(wallsStand);
+        var ghoul = new Ghoul(2, behind, balance: RingOnly);
+        ghoul.TakeDamage(50, []);
+        var events = new List<GameEvent>();
+
+        for (var tick = 0; tick < IntervalTicks + WindUpTicks + 20 && !events.Any(e => e is CryptWardenRingReleased); tick++)
+        {
+            warden.Act(level, [player], [], events, null, [warden, ghoul]);
+        }
+
+        Assert.Contains(events, e => e is CryptWardenRingReleased { AlliesHealed: var count } && count == (healed ? 1 : 0));
+        Assert.Equal(healed ? ghoul.MaxHealth : ghoul.MaxHealth - 50, ghoul.Health);
+        Assert.Equal(healed, events.Any(e => e is CryptWardenRingHealed));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_hurt_ally_the_warden_cannot_see_does_not_shorten_the_pause(bool wallsStand, bool sooner)
+    {
+        var (level, player, warden, behind) = WallRig(wallsStand);
+        var ghoul = new Ghoul(2, behind, balance: RingOnly);
+        ghoul.TakeDamage(10, []);
+        var events = new List<GameEvent>();
+
+        var ticks = 0;
+        while (ticks < IntervalTicks + 10 && !events.Any(e => e is CryptWardenRingWindUp))
+        {
+            warden.Act(level, [player], [], events, null, [warden, ghoul]);
+            ticks++;
+        }
+
+        Assert.Equal(sooner ? HurtIntervalTicks : IntervalTicks, ticks);
+    }
+
+    [Fact]
+    public void An_ally_that_is_still_in_the_floor_is_not_healed_and_does_not_shorten_the_pause()
+    {
+        var rig = new Rig(Values.RingTriggerRange - 0.5f);
+        var ghoul = rig.AddGhoul(2, 1f, hurtBy: 50);
+        ((IEnemy)ghoul).HideAt(rig.Level, ghoul.Position);
+        Assert.False(((IEnemy)ghoul).IsOut);
+
+        var announcedAt = rig.RunUntil<CryptWardenRingWindUp>(IntervalTicks + 10);
+        rig.RunUntil<CryptWardenRingReleased>(WindUpTicks + 10);
+
+        Assert.Equal(IntervalTicks, announcedAt);
+        Assert.Equal(ghoul.MaxHealth - 50, ghoul.Health);
+        Assert.DoesNotContain(rig.All, e => e is CryptWardenRingHealed);
+    }
+
+    [Fact]
+    public void A_bat_in_the_circle_is_healed_never_above_its_maximum()
+    {
+        var rig = new Rig(Values.RingTriggerRange - 0.5f);
+        var bat = new Bat(5, rig.Warden.Position + new Vector3(1.5f, 0f, 0f), new Random(0), RingOnly);
+        bat.TakeDamage(10, []);
+        rig.Add(bat);
+
+        rig.RunUntil<CryptWardenRingReleased>(IntervalTicks + WindUpTicks + 10);
+
+        Assert.Equal(bat.MaxHealth, bat.Health);
+        Assert.Contains(rig.All, e => e is CryptWardenRingHealed { AllyId: 5, Amount: 10 });
+    }
+
+    [Fact]
+    public void Gorm_in_the_circle_is_not_healed_and_does_not_shorten_the_pause()
+    {
+        var rig = new Rig(Values.RingTriggerRange - 0.5f);
+        var gorm = new Gorm(7, rig.Warden.Position + new Vector3(1.5f, 0f, 0f), new Random(0), balance: RingOnly);
+        gorm.TakeDamage(500, []);
+        var hurt = gorm.Health;
+        rig.Add(gorm);
+
+        var announcedAt = rig.RunUntil<CryptWardenRingWindUp>(IntervalTicks + 10);
+        rig.RunUntil<CryptWardenRingReleased>(WindUpTicks + 10);
+
+        Assert.Equal(IntervalTicks, announcedAt);
+        Assert.Equal(hurt, gorm.Health);
+        Assert.False(((IEnemy)gorm).CanBeHealed);
+        Assert.Equal(0, ((IEnemy)gorm).Heal(Values.RingHeal));
+        Assert.DoesNotContain(rig.All, e => e is CryptWardenRingHealed);
+    }
+
+    [Fact]
+    public void With_two_players_the_dead_one_in_the_circle_is_left_alone_and_the_living_one_is_hurt()
+    {
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 9).Select(row => row == 4 ? "....P...." : ".........")));
+        var living = new Player(level, new Random(0), balance: RingOnly);
+        var dead = new Player(level, new Random(1), balance: RingOnly);
+        dead.TakeDamage(dead.MaxHealth, []);
+        var warden = new CryptWarden(1, living.Position + new Vector3(0f, 0f, 1f), -Vector3.UnitZ, RingOnly);
+        var events = new List<GameEvent>();
+
+        for (var tick = 0; tick < IntervalTicks + WindUpTicks + 20 && !events.Any(e => e is CryptWardenRingReleased); tick++)
+        {
+            warden.Act(level, [dead, living], [], events, null, [warden]);
+        }
+
+        Assert.Contains(events, e => e is CryptWardenRingReleased { PlayersHit: 1 });
+        Assert.Equal(living.MaxHealth - Values.RingDamage, living.Health);
+        Assert.Equal(0, dead.Health);
+        Assert.Single(events, e => e is PlayerHit);
+    }
+
+    [Fact]
+    public void The_announcement_of_the_ring_keeps_the_fight_awake_for_the_music()
+    {
+        var watch = new SilverAndAsh.Core.Audio.CombatWatch(Balance.Default.Music);
+
+        Assert.True(watch.Step(0, [new CryptWardenRingWindUp(1)]).OfType<SilverAndAsh.Core.Audio.CombatStarted>().Any());
+        Assert.True(watch.Fighting);
     }
 
     [Theory]
