@@ -742,6 +742,12 @@ public static class PhotoScenes
         new("equipment-rifle", "The rifle (Rare) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Rare)\" in bone white (issues #317, #832).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
         .. EquipmentTierScenes(),
+        new("menu-levelup-equipment", "The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.",
+            studio => new PhotoSetup(LevelUp(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle })))
+            {
+                Menu = PhotoMenu.LevelUp,
+                BoonPointed = 1,
+            }),
         new("equipment-taken-epic", "Hunter's Eye (Epic) just taken with F: its card on the left, framed in purple (issues #317, #1305).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is ItemPiece { Item: ItemKind.HuntersEye }))
             {

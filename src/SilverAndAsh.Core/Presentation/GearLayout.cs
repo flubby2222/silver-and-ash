@@ -69,7 +69,7 @@ public static class GearLayout
     public const int TextPitch = 9;
 
     /// <summary>The least space between a label and its value, for the dot leaders.</summary>
-    public const int LeaderGap = 6;
+    public const int LeaderGap = 12;
 
     /// <summary>Height of the title of the panel.</summary>
     public const int TitleHeight = 14;

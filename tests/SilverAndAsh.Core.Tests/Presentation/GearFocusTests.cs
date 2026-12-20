@@ -129,6 +129,24 @@ public class GearFocusTests
         Assert.Equal(CharacterSheet.Stats(world, second), other.Stats);
     }
 
+    // The panel is the stats of the player who looks, not of the world's first one: the two differ in health here.
+    [Fact]
+    public void Two_players_each_see_their_own_stats_when_the_values_differ()
+    {
+        var world = World(new ExhibitWeapon(WeaponKind.Rifle, Cell(1, 2)), new ExhibitWeapon(WeaponKind.Club, Cell(1, 5)));
+        var second = new Player(LevelParser.Parse(OtherMap), new Random(0));
+        second.TakeDamage(10, []);
+        AimAt(world.Player, Cell(1, 2));
+        AimAt(second, Cell(1, 5));
+
+        var first = GearFocus.Of(world, world.Player)!;
+        var other = GearFocus.Of(world, second)!;
+
+        Assert.NotEqual(first.Stats, other.Stats);
+        Assert.Equal(CharacterSheet.Stats(world, world.Player), first.Stats);
+        Assert.Equal(CharacterSheet.Stats(world, second), other.Stats);
+    }
+
     [Fact]
     public void A_dead_player_sees_no_card()
     {
@@ -198,6 +216,21 @@ public class GearFocusTests
 
         var expected = world.DamageRules.Calculate(
             new Hit(Weapon.Club, HitZone.Body, world.Balance.Melee(WeaponKind.Club).Damage, DamageBoons: 1)).Amount;
+        Assert.Equal(expected.ToString(System.Globalization.CultureInfo.InvariantCulture), boosted);
+        Assert.NotEqual(plain, boosted);
+    }
+
+    [Fact]
+    public void A_ranged_card_gives_the_damage_the_rules_would_give_with_the_players_boons()
+    {
+        var world = World();
+        var plain = DamageRow(world, WeaponKind.Rifle);
+        ChooseBoon(world, Boon.Damage);
+
+        var boosted = DamageRow(world, WeaponKind.Rifle);
+
+        var expected = world.DamageRules.Calculate(
+            new Hit(Weapons.ForDamage(WeaponKind.Rifle), HitZone.Body, world.Balance.Ranged(WeaponKind.Rifle).Damage, DamageBoons: 1)).Amount;
         Assert.Equal(expected.ToString(System.Globalization.CultureInfo.InvariantCulture), boosted);
         Assert.NotEqual(plain, boosted);
     }

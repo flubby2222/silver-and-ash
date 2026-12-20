@@ -28,7 +28,6 @@ internal sealed class EquipmentCard
     private string _name = string.Empty;
     private float _seconds;
     private float _flash;
-    private float _time;
 
     /// <summary>Starts the card when <paramref name="playerId"/> took a piece - a new find replaces the one shown.</summary>
     public void OnEvent(GameEvent gameEvent, int playerId)
@@ -46,7 +45,6 @@ internal sealed class EquipmentCard
 
     public void Update(float frameSeconds)
     {
-        _time += frameSeconds;
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashDuration);
         if (_piece is null)
         {
@@ -63,19 +61,20 @@ internal sealed class EquipmentCard
     /// <summary>
     /// Draws what a piece of equipment shows: while <paramref name="player"/> looks at one, its card on the left and
     /// their stats on the right (issue #1311); otherwise the card of the piece they took last, for a few seconds, without
-    /// the panel. The Vampiric flash comes on top in both cases.
+    /// the panel. The Vampiric flash comes on top in both cases. With <paramref name="shown"/> false (a window lies over
+    /// the picture, see <see cref="WorldHintRules"/>) only the flash is drawn.
     /// </summary>
-    public void Draw(HudView? hud, GameWorld world, Player player, int pictureWidth, int pictureHeight)
+    public void Draw(HudView? hud, GameWorld world, Player player, int pictureWidth, int pictureHeight, bool shown)
     {
         DrawFlash();
-        if (hud is null)
+        if (hud is null || !shown)
         {
             return;
         }
 
         if (GearFocus.Of(world, player) is { } focus)
         {
-            GearView.Draw(hud, focus.Card, focus, pictureWidth, pictureHeight, _time, 1f);
+            GearView.Draw(hud, focus.Card, focus, pictureWidth, pictureHeight, 1f);
             return;
         }
 
@@ -86,7 +85,7 @@ internal sealed class EquipmentCard
 
         var fade = Math.Clamp(MathF.Min(_seconds / FadeIn, (Duration - _seconds) / FadeOut), 0f, 1f);
         var card = GearCards.Of(world, player, piece, offer: null, name: _name);
-        GearView.Draw(hud, card, null, pictureWidth, pictureHeight, _time, fade);
+        GearView.Draw(hud, card, null, pictureWidth, pictureHeight, fade);
     }
 
     /// <summary>The Vampiric find: a short, dark blood-red glow from the screen edges - softer than being hit.</summary>

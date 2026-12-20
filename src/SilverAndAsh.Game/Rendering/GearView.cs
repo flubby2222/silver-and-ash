@@ -33,7 +33,7 @@ internal static class GearView
     /// Draws <paramref name="card"/> (and <paramref name="panel"/>, if there is one) on the canvas of the picture
     /// <paramref name="pictureWidth"/> x <paramref name="pictureHeight"/>; <paramref name="fade"/> 1 is whole, 0 gone.
     /// </summary>
-    public static void Draw(HudView hud, GearCard card, GearFocus? panel, int pictureWidth, int pictureHeight, float seconds, float fade)
+    public static void Draw(HudView hud, GearCard card, GearFocus? panel, int pictureWidth, int pictureHeight, float fade)
     {
         var canvas = HudCanvas.For(pictureWidth);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
@@ -41,7 +41,7 @@ internal static class GearView
         var top = GearLayout.Top(hud.Layout);
 
         Raylib.BeginMode2D(camera);
-        DrawCard(hud, card, GearLayout.Card(card, hud.Font, top), seconds, fade);
+        DrawCard(hud, card, GearLayout.Card(card, hud.Font, top), fade);
         if (panel is not null)
         {
             DrawPanel(panel, GearLayout.Panel(panel, hud.Font, canvas, top), fade);
@@ -50,18 +50,7 @@ internal static class GearView
         Raylib.EndMode2D();
     }
 
-    /// <summary>Frees the pictures before the window closes.</summary>
-    public static void Unload()
-    {
-        foreach (var texture in Pictures.Values)
-        {
-            Raylib.UnloadTexture(texture);
-        }
-
-        Pictures.Clear();
-    }
-
-    private static void DrawCard(HudView hud, GearCard card, GearCardPlace place, float seconds, float fade)
+    private static void DrawCard(HudView hud, GearCard card, GearCardPlace place, float fade)
     {
         var tier = TierLooks.Of(card.Piece.Tier);
         var ramp = Ramp(new Color(tier.R, tier.G, tier.B, (byte)255));
@@ -79,11 +68,10 @@ internal static class GearView
         Raylib.DrawRectangle(band.X, band.Y, band.Width, band.Height, Faded(ramp[0], fade));
         Raylib.DrawRectangle(band.X, band.Y, band.Width, 1, Faded(ramp[3], fade));
         Raylib.DrawRectangle(band.X, band.Bottom - 1, band.Width, 1, Faded(Shadow, fade));
-        var nameColour = Lift(TierColours.Of(card.Piece.Tier, seconds));
         var line = 0;
         foreach (var name in place.NameLines)
         {
-            Centred(name, band, place.NameTop + (line++ * GearLayout.TextPitch), Faded(nameColour, fade));
+            Centred(name, band, place.NameTop + (line++ * GearLayout.TextPitch), Faded(Main, fade));
         }
 
         Centred(card.TierLine, band, place.TierTop, Faded(ramp[3], fade));
@@ -235,8 +223,6 @@ internal static class GearView
         Mix(tier, Color.White, 0.3f),
         Mix(tier, Color.White, 0.6f),
     ];
-
-    private static Color Lift(Color tier) => Mix(tier, Main, 0.2f);
 
     private static Color Mix(Color from, Color to, float amount) => new(
         (byte)(from.R + ((to.R - from.R) * amount)),
