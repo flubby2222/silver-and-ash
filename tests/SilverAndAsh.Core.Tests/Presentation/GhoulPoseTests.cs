@@ -120,6 +120,15 @@ public class GhoulPoseTests
         // Nearly straight support arms look stiff: not less than a few degrees (the design probe: 8 degrees at the least).
         Assert.True(minElbow >= 5f, $"The support arm is nearly straight ({minElbow:0.0} deg).");
         Assert.True(minKnee >= 5f, $"The knee is nearly straight ({minKnee:0.0} deg).");
+
+        // The lower leg runs backward from the knee to the toe, so the angle above cannot tell the two solutions of the knee
+        // apart; the turn of the shin against the thigh can: in the resting pose it is 0, in the crawl it only ever goes one way.
+        for (var step = 0; step < 144; step++)
+        {
+            var angles = AnglesOf(new GhoulMotion(0f, 0f, step * MathF.PI / 72f, 1f));
+            Assert.True(angles[GhoulPose.ShinLeft] > 0f, $"The left knee turns the wrong way ({angles[GhoulPose.ShinLeft]:0.0} deg) at step {step}.");
+            Assert.True(angles[GhoulPose.ShinRight] > 0f, $"The right knee turns the wrong way ({angles[GhoulPose.ShinRight]:0.0} deg) at step {step}.");
+        }
     }
 
     [Fact]
