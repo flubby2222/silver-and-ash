@@ -1,0 +1,7 @@
+heute (Nachbau) 854: verdeckt 100.0 %
+A: Fenster 384x194, verdeckt (gegen Schleierbild) 13.8 %
+A-spaet: Fenster 384x204, verdeckt (gegen Schleierbild) 14.6 %
+B: Fenster 274x229, verdeckt (gegen Schleierbild) 13.9 %
+B-spaet: Fenster 274x239, verdeckt (gegen Schleierbild) 14.5 %
+C: Fenster 454x281, verdeckt (gegen Schleierbild) 21.6 %
+C-spaet: Fenster 454x281, verdeckt (gegen Schleierbild) 21.6 %
