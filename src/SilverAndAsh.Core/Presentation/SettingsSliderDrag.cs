@@ -84,7 +84,7 @@ public sealed class SettingsSliderDrag
 
     /// <summary>
     /// <paramref name="settings"/> with the value of settings row <paramref name="row"/> (0 sensitivity, 1 master,
-    /// 2 effects, 3 ambience) at <paramref name="fraction"/> of its range. The sensitivity lands on whole steps of
+    /// 2 effects, 3 ambience, 4 camera shake) at <paramref name="fraction"/> of its range. The sensitivity lands on whole steps of
     /// <see cref="GameSettings.MouseSensitivityStep"/>, as the menu shows it; volumes on whole percent.
     /// </summary>
     public static GameSettings WithFraction(GameSettings settings, int row, float fraction)
@@ -102,7 +102,8 @@ public sealed class SettingsSliderDrag
             1 => settings with { MasterVolume = fraction },
             2 => settings with { EffectsVolume = fraction },
             3 => settings with { AmbienceVolume = fraction },
-            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Only the first four settings rows have a slider."),
+            4 => settings with { CameraShake = fraction },
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Only the first five settings rows have a slider."),
         };
         return changed.InRange();
     }

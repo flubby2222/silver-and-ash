@@ -65,6 +65,8 @@ public static class BalanceFile
         "items.huntersEyeHeadshot", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
+        "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
+        "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
     };
 
     /// <summary>
@@ -158,6 +160,14 @@ public static class BalanceFile
         ["statusEffects.weaponHitChance.royal"] = 1,
         ["statusEffects.weaponHitChance.vampiric"] = 1,
         ["skills.levelsPerPoint"] = 20,
+        ["hitShake.dealt.light.radians"] = 0.2,   // about 11 degrees: more would be no shake but a jerk (issue #1021)
+        ["hitShake.dealt.heavy.radians"] = 0.2,
+        ["hitShake.taken.light.radians"] = 0.2,
+        ["hitShake.taken.heavy.radians"] = 0.2,
+        ["hitShake.dealt.light.seconds"] = 2,
+        ["hitShake.dealt.heavy.seconds"] = 2,
+        ["hitShake.taken.light.seconds"] = 2,
+        ["hitShake.taken.heavy.seconds"] = 2,
     };
 
     /// <summary>Values that must stay below a limit (a penalty of 100 % would mean standing still).</summary>

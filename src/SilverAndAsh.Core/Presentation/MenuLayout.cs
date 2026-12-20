@@ -144,7 +144,7 @@ public sealed class MenuLayout
 
     /// <summary>The labels of the settings rows.</summary>
     public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Display", "Back"];
+        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Display", "Back"];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -214,7 +214,7 @@ public sealed class MenuLayout
     // 8 px further left (the longest label ends at 401).
     private const float SettingsSliderShift = -8f;
 
-    private static readonly int[] SettingsRowCentres = [126, 176, 226, 276, 330, 382];
+    private static readonly int[] SettingsRowCentres = [116, 160, 204, 248, 292, 342, 390];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -312,6 +312,7 @@ public sealed class MenuLayout
             (settings.MasterVolume, Percent(settings.MasterVolume)),
             (settings.EffectsVolume, Percent(settings.EffectsVolume)),
             (settings.AmbienceVolume, Percent(settings.AmbienceVolume)),
+            (settings.CameraShake, Percent(settings.CameraShake)),
         ];
 
         for (var i = 0; i < SettingsRowCentres.Length; i++)

@@ -242,7 +242,7 @@ public class SettingsSliderDragTests
         }
 
         // Display and Back have no slider.
-        Assert.Null(SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(picture.Sliders[0].Left + 10f, picture.Rows[4].CentreY)));
+        Assert.Null(SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(picture.Sliders[0].Left + 10f, picture.Rows[5].CentreY)));
     }
 
     private static Vector2 At(MenuSlider slider, float fraction) => new(slider.Left + (Trough * fraction), slider.CentreY);
