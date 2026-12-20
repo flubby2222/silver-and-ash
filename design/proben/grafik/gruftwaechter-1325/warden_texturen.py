@@ -206,7 +206,7 @@ def _stufe(img, k):
     return res.reshape(img.shape)
 
 
-def vertiefen(img, saum=2, seite=2, kante_hell=False):
+def vertiefen(img, saum=2, seite=2, kante_hell=False, falten=False):
     """Tiefe aus Stufen: Saum oben und unten, Rueckenseite (Naht, u am Rand) eine Stufe dunkler; eine Zeile unter dem
     unteren Saum eine Stufe heller (Lichtkante). Zeile 0 = unten."""
     dark = _stufe(img, -1)
@@ -215,6 +215,10 @@ def vertiefen(img, saum=2, seite=2, kante_hell=False):
     out[-saum:] = dark[-saum:]
     out[:, :seite] = dark[:, :seite]
     out[:, -seite:] = dark[:, -seite:]
+    if falten:   # Faltenschatten: schraege, versetzte Zeilen eine Stufe dunkler
+        ys, xs = np.mgrid[0:img.shape[0], 0:img.shape[1]]
+        m = ((ys + (xs // 6) * 3) % 13 == 0) | ((ys + (xs // 6) * 3) % 13 == 1) & (xs % 6 < 3)
+        out[m] = dark[m]
     if kante_hell:
         lit = _stufe(img, +1)
         out[saum:saum + 1, seite:-seite] = lit[saum:saum + 1, seite:-seite]
@@ -230,7 +234,7 @@ def make_atlas(stance="rest", tiefe=True):
     for name, fn in fns.items():
         x0, y0 = FIELDS[name]
         f = fn()
-        a[y0:y0 + 32, x0:x0 + 32] = vertiefen(f) if tiefe and name not in no_depth else f
+        a[y0:y0 + 32, x0:x0 + 32] = vertiefen(f, falten=name in ('pale', 'shroud', 'hide', 'tabard')) if tiefe and name not in no_depth else f
     x0, y0 = FIELDS["face"]
     a[y0:y0 + 32, x0:x0 + 32] = DARKEST
     x0, y0 = FIELDS["eye"]
