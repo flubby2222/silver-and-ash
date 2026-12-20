@@ -7,8 +7,9 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>
 /// A chest (decision record 0006). There is one kind (issue #1306): every chest looks the same, only a lock shows. F
 /// opens it - a locked one only with a key, which is used up. The tier of its contents was decided when the level was
-/// made, by its place and lock; the piece jumps out towards the player who opens it; the open chest stays standing, empty. The chest of a combat room is hidden in the
-/// floor until the room is cleared, then it rises. It does not block walking (a placeholder for now).
+/// made, by its place and lock; the piece jumps out towards the player who opens it - when the lid is open, which takes
+/// a moment (<see cref="TotalOpeningTicks"/>, issue #1338); the open chest stays standing, empty. The chest of a combat room
+/// is hidden in the floor until the room is cleared, then it rises. It does not block walking (a placeholder for now).
 /// </summary>
 public sealed class Chest : IInteractable
 {
@@ -24,8 +25,16 @@ public sealed class Chest : IInteractable
     /// <summary>Depth of the chest (along Z), in metres.</summary>
     public const float Depth = 0.7f;
 
+    /// <summary>Ticks a locked chest unlatches (hasp, lock) after F before its lid moves (issue #1338; the motion is in Presentation/ChestOpening).</summary>
+    public const int UnlatchTicks = 42;
+
+    /// <summary>Ticks the lid takes from the first crack to wide open.</summary>
+    public const int LidTicks = 24;
+
     private static readonly int RiseTicks = SimulationClock.SecondsToTicks(RiseSeconds);
     private int _risenTicks;
+    private int _openingTicks;
+    private bool _hadLock;
 
     internal Chest(int id, ChestPlan plan, Level level)
     {
@@ -49,8 +58,23 @@ public sealed class Chest : IInteractable
     /// <summary>True while it still needs a key.</summary>
     public bool IsLocked { get; private set; }
 
-    /// <summary>True once opened; then it stays open and empty.</summary>
+    /// <summary>True once opened (F pressed); then it stays open and empty. The lid takes <see cref="TotalOpeningTicks"/> ticks to follow.</summary>
     public bool IsOpen { get; private set; }
+
+    /// <summary>True once the lid is wide open - the contents come out then, not before.</summary>
+    public bool IsLidOpen => IsOpen && _openingTicks >= TotalOpeningTicks(_hadLock);
+
+    /// <summary>All ticks from F to the open lid: the lid alone, and for a chest that was locked the unlatching before it.</summary>
+    public static int TotalOpeningTicks(bool hadLock) => (hadLock ? UnlatchTicks : 0) + LidTicks;
+
+    /// <summary>True if it was locked when it was opened: it unlatches before the lid moves.</summary>
+    public bool HadLock => _hadLock;
+
+    /// <summary>Ticks since it was opened (0 while closed); stops when the lid is open.</summary>
+    public int OpeningTicks => _openingTicks;
+
+    /// <summary>Where the player stood who opened it (the contents jump out towards them).</summary>
+    public Vector3 OpenerPosition { get; private set; }
 
     /// <summary>True once it has started to rise (or was never hidden).</summary>
     public bool IsRising { get; private set; }
@@ -101,16 +125,40 @@ public sealed class Chest : IInteractable
         return true;
     }
 
-    /// <summary>One tick of rising.</summary>
-    internal void Tick()
+    /// <summary>One tick of rising and opening. True in the very tick the lid reaches its open end.</summary>
+    internal bool Tick()
     {
         if (IsRising && _risenTicks < RiseTicks)
         {
             _risenTicks++;
         }
+
+        if (!IsOpen || IsLidOpen)
+        {
+            return false;
+        }
+
+        _openingTicks++;
+        return IsLidOpen;
     }
 
-    internal void Unlock() => IsLocked = false;
+    internal void Unlock()
+    {
+        _hadLock |= IsLocked;
+        IsLocked = false;
+    }
 
-    internal void Open() => IsOpen = true;
+    /// <summary>Starts the opening: the player at <paramref name="openerPosition"/> pressed F.</summary>
+    internal void Open(Vector3 openerPosition)
+    {
+        IsOpen = true;
+        OpenerPosition = openerPosition;
+    }
+
+    /// <summary>Open at once, the lid at its end and nothing coming out (a photo set).</summary>
+    internal void OpenAtOnce()
+    {
+        IsOpen = true;
+        _openingTicks = TotalOpeningTicks(_hadLock);
+    }
 }

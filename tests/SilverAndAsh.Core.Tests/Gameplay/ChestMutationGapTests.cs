@@ -161,6 +161,8 @@ public class ChestMutationGapTests
         player.Look(PlayerInput.None with { Look = new Vector2(0f, 35f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
         var events = Run(world, PressF, 1);
         Assert.True(world.Chests[0].IsOpen, "The chest never opened - the test would prove nothing.");
+        // The contents come out when the lid is open (issue #1338): the world runs on until then.
+        events.AddRange(Run(world, PlayerInput.None, Chest.TotalOpeningTicks(world.Chests[0].HadLock)));
         return (world, events);
     }
 
