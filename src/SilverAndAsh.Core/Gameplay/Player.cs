@@ -1236,11 +1236,20 @@ public sealed partial class Player
             Ranged.Cooldown.EndWithin(ticks);
         }
 
-        if (ActionPriority.BreaksOff(starting, RunningAction.Reload))
+        if (ActionPriority.BreaksOff(starting, RunningAction.Reload) && !ReloadRunsOn(starting))
         {
             CancelReload(Ranged);
         }
     }
+
+    /// <summary>
+    /// A dodge or dash that finds the reload nearly done (no more than <see cref="PlayerBalance.ReloadDashBuffer"/>
+    /// from the end, issue #1281) lets it run to the end. Putting the weapon away always breaks it off.
+    /// </summary>
+    private bool ReloadRunsOn(StartingAction starting) =>
+        starting != StartingAction.WeaponSwitch
+        && Ranged.Magazine.IsReloading
+        && Ranged.Magazine.ReloadTicksLeft <= SimulationClock.SecondsToTicks(_player.ReloadDashBuffer);
 
     /// <summary>
     /// The direction of an air dash. Only W: where the player looks, also up or down (decision record 0007). Only S:

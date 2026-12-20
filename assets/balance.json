@@ -35,6 +35,7 @@
     "dodgeStaminaSegments": 2,
     "attackBufferWindow": 0.2,          // s: a melee press this long before the weapon is ready still swings (0 = off)
     "rangedPutAwayBuffer": 0.2,         // share: a ranged weapon put away in the last fifth of its wait is ready when drawn; earlier, the wait starts again (0 = off)
+    "reloadDashBuffer": 0.75,           // s: a dodge or dash that starts when a reload is at most this far from done lets it finish; earlier, it breaks it off (0 = off; provisional, #1281)
     "crouchTransitionTime": 0.1         // s to duck or stand up
   },
 
