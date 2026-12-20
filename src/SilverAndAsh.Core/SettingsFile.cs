@@ -14,6 +14,7 @@ public static class SettingsFile
     private const string MasterVolumeName = "masterVolume";
     private const string EffectsVolumeName = "effectsVolume";
     private const string AmbienceVolumeName = "ambienceVolume";
+    private const string CameraShakeName = "cameraShake";
     private const string FullScreenName = "fullScreen";
 
     /// <summary>The settings in the file at <paramref name="path"/>, or the standard settings if there are none.</summary>
@@ -72,6 +73,7 @@ public static class SettingsFile
                 : Is(MasterVolumeName) ? settings with { MasterVolume = number }
                 : Is(EffectsVolumeName) ? settings with { EffectsVolume = number }
                 : Is(AmbienceVolumeName) ? settings with { AmbienceVolume = number }
+                : Is(CameraShakeName) ? settings with { CameraShake = number }
                 : settings;
         }
 
@@ -90,6 +92,7 @@ public static class SettingsFile
             writer.WriteNumber(MasterVolumeName, Math.Round((decimal)settings.MasterVolume, 2));
             writer.WriteNumber(EffectsVolumeName, Math.Round((decimal)settings.EffectsVolume, 2));
             writer.WriteNumber(AmbienceVolumeName, Math.Round((decimal)settings.AmbienceVolume, 2));
+            writer.WriteNumber(CameraShakeName, Math.Round((decimal)settings.CameraShake, 2));
             writer.WriteBoolean(FullScreenName, settings.FullScreen);
             writer.WriteEndObject();
         }
