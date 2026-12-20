@@ -1196,6 +1196,13 @@ public sealed record PlayerBalance
     /// </summary>
     public float RangedPutAwayBuffer { get; init; } = 0.2f;
 
+    /// <summary>
+    /// Reload and evade (issue #1281): a dodge or dash that starts when a reload needs no more than this many seconds
+    /// to finish does not break it off - it runs to the end during the move. Starting earlier, the evade breaks the
+    /// reload off as before. Same for every ranged weapon (provisional: half of the pistol's reload). 0 = no buffer.
+    /// </summary>
+    public float ReloadDashBuffer { get; init; } = 0.75f;
+
     /// <summary>Ducking and standing up take this long, in seconds (smooth, no jerk).</summary>
     public float CrouchTransitionTime { get; init; } = 0.1f;
 }

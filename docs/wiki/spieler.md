@@ -38,7 +38,7 @@ Dieselbe Taste (Shift) macht am Boden ein Ausweichen und in der Luft einen Dash;
 - Der Spieler duckt sich dabei: Die Körperhöhe sinkt auf 1 m (`BodySizes.Player.DodgeHeight` in [BodySizes.cs](../../src/SilverAndAsh.Core/BodySizes.cs)) und die Augen sinken. Ducken gibt es nur als Teil des Ausweichens (`Crouch.Tick(IsDodging)`); eine eigene Ducken-Taste gibt es nicht. Dauer des Duckübergangs: `balance:player.crouchTransitionTime`.
 - Während des Ausweichens gibt es keinen Sprung. Eine am Ende gedrückte Sprungtaste löst nach dem Ausweichen einen getakteten Sprung aus.
 - Es füllt sich dabei keine Ausdauer.
-- Es bricht die Erholung eines Nahkampfschlags und ein Nachladen ab (Tabelle [ActionPriority.cs](../../src/SilverAndAsh.Core/Gameplay/ActionPriority.cs)); die Wartezeit zwischen zwei Schüssen bleibt.
+- Es bricht die Erholung eines Nahkampfschlags und ein Nachladen ab (Tabelle [ActionPriority.cs](../../src/SilverAndAsh.Core/Gameplay/ActionPriority.cs)); die Wartezeit zwischen zwei Schüssen bleibt. Fehlen dem Nachladen beim Start höchstens `balance:player.reloadDashBuffer` Sekunden bis zum Ende, bricht es nicht ab, sondern läuft während der Bewegung zu Ende (`Player.ReloadRunsOn`, vorläufig).
 - Läuft das Ausweichen über eine Kante, zählt der Luft-Dash als verbraucht (`_airDashUsed`).
 - Gorms Kettenschwung trifft nur Körper zwischen `balance:gorm.swingLow` und `balance:gorm.swingHigh` über seinen Füßen ([Gorm](gorm.md)); der Ausweich-Körper (1 m) geht darunter durch, ein Sprung im Scheitel darüber (Standardwerte, `GormSwingJumpTests`, #1252). Bei den Blutgeschossen der Fledermaus ([Gegner](gegner.md)) ist es ebenfalls ungeprüft.
 
@@ -47,7 +47,7 @@ Dieselbe Taste (Shift) macht am Boden ein Ausweichen und in der Luft einen Dash;
 - Nur in der Luft, nur einmal je Aufenthalt in der Luft, und nur wenn die Ausdauer ein Segment bezahlen kann (`Player.TryStartDash`). Auf dem Boden steht der Dash wieder zur Verfügung, aber nicht während eines Dashs oder Ausweichens.
 - Strecke `balance:player.dashDistance` in `balance:player.dashDuration` Sekunden; während des Dashs wirkt keine Schwerkraft.
 - Richtung: nur W gehalten = Blickrichtung, auch nach oben oder unten; nur S gehalten = genau entgegengesetzt; sonst waagerecht in Laufrichtung, ohne Taste nach vorn (`Player.AirDashDirection`).
-- Ein Dash bricht, wie das Ausweichen, die Erholung eines Nahkampfschlags und ein Nachladen ab.
+- Ein Dash bricht, wie das Ausweichen, die Erholung eines Nahkampfschlags und ein Nachladen ab; ein Nachladen, dem höchstens `balance:player.reloadDashBuffer` Sekunden fehlen, läuft zu Ende (siehe Ausweichen). Ein Waffenwechsel bricht es immer ab.
 
 ## Gorms Haken
 
