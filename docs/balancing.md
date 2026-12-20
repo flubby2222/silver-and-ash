@@ -28,8 +28,8 @@ Zum **Ausprobieren** die Kopie neben dem Spiel ändern. Ein Wert, der **bleiben*
   "boons":  { "offered": 3, "staminaRegen": 0.05, "health": 5, "damage": 0.05, "experience": 0.025 },
   "drops":  { "ghoulChance": 0.3, "batChance": 0.15, "consecratedAmmoShare": 0.3 },   // 0 = nie, 1 = immer
   "silver": { "ghoulChance": 0.5, "batChance": 0.5, "ghoulMin": 1, "ghoulMax": 3, "batMin": 1, "batMax": 3, "flySpeed": 12, "collectDelay": 0.5 },   // Chance und Silber pro Kill; Flug zum Spieler im geräumten Raum (#1041)
-  "keys":   { "roomChance": 0.15, "enemyChance": 0.05 },                                // Schlüssel pro geräumtem Raum / Kill
-  "chests": { "combatRoomChance": 0.25, "beggar": { ... }, "guard": { ... }, "king": { ... }, "vampire": { ... } },   // Kisten je Stufe, mit Ausrüstungs-Chance (equipmentChance)
+  "keys":   { "roomChance": 0.05, "enemyChance": 0, "cryptWardenChance": 0.6 },         // Schlüssel pro geräumtem Raum / Kill / Gruftwächter (Elite-Ghul: variants.ghoul.keyChance)
+  "chests": { "combatRoomChance": 0.25, "beggar": { ... }, "guard": { ... }, "king": { ... }, "vampire": { ... } },   // Kisten je Stufe, mit Ausrüstungs-Chance (equipmentChance); kein Silber, keine Fläschchen (#1304)
   "loot": { "higherTierChance": 0.1, "itemShare": 0.7 },   // Beute-Topf: Chance auf eine Stufe höher, Anteil Gegenstand statt Waffe
   "doors":  { "normalOpenTime": 0.9, "lockedOpenTime": 1.3, "bossOpenTime": 2.2 },  // Sekunden, bis eine Tür ganz aufgeschwungen ist
   "bloodVial": { "heal": 50 },
@@ -85,7 +85,7 @@ dotnet run --project tools/SilverAndAsh.BalanceReport -- --compare meine-werte.j
 Das zeigt `assets/balance.json` (A) neben der Kopie (B) und den Unterschied B - A.
 
 **So liest man ihn:**
-- **Anzahlen** (Räume, Gegner, Kisten, Silber in Kisten, Schlösser) sind exakt.
+- **Anzahlen** (Räume, Gegner, Kisten, Schlösser) sind exakt.
 - **Alles mit Zufall** (Silber und Schlüssel von Gegnern, Phiolen) ist ein **Erwartungswert**: Chance × Anzahl.
 - **Die Zeit ist eine grobe Schätzung:** jedes Bodenfeld einmal mit voller Geschwindigkeit durchlaufen, jeden Gegner nur mit der Klinge besiegt. Zum Abgleich dient `runs.log`. Der erste Abgleich (15.11.): Schätzung 6,5 min, gespielt 6:11.
 
@@ -121,6 +121,36 @@ Vor jedem Release gibt es eine Balancing-Runde (Regel in `CLAUDE.md`):
 Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreiben keine Zeile in `runs.log`. Ältere Vorschau-Läufe lassen sich dort nicht sicher erkennen, weil eine Zeile weder Raum noch Startart nennt; einen Hinweis gibt höchstens die Raumzahl (`rooms 0/0`, `0/1` oder `1/1` statt der Kampfräume einer ganzen Ebene 0, wie sie aber auch ein Lauf mit `--level` zeigt).
 
 Ergebnis hier eintragen, neueste Runde oben.
+
+### Zwischenschritt – 20.12.2026 (#1304, Beute von Gegnern statt aus Kisten, vorläufig)
+
+**Anlass:** Entscheidung des Menschen: Kisten geben nur noch Waffen und Gegenstände; Silber, Blutfläschchen und Schlüssel kommen von Gegnern. Normale Gegner lassen keinen Schlüssel fallen, ein geräumter Kampfraum mit 5 %, ein Elite-Ghul mit 15 bis 20 % (aus dem Balancing ermitteln), der Gruftwächter (Elite+) mit 50 bis 70 %, dazu immer Silber und mehrere Fläschchen. Alle Zahlen sind Startwerte (`provisional`).
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `chests.*.silverMin`, `.silverMax`, `.bloodVialChance` | je Güte 5 bis 27 Silber, Fläschchenchance | entfallen | Kisten geben kein Silber und keine Fläschchen mehr; auch das Ersatz-Silber bei leerem Vorrat entfällt |
+| `keys.roomChance` | 0,15 | 0,05 | Vorgabe |
+| `keys.enemyChance` | 0,05 | 0 | normale Gegner lassen keinen Schlüssel fallen (der Schlüssel bleibt als Wert, weil der Ghul ohne Variante darauf zurückfällt) |
+| `variants.ghoul.keyChance` | – (nahm `keys.enemyChance`) | 0,2 | Elite-Ghul, oberes Ende der Vorgabe 15 bis 20 % |
+| `keys.cryptWardenChance` | – (nie) | 0,6 | Gruftwächter, Mitte von 50 bis 70 % |
+| `silver.cryptWardenMin`, `.cryptWardenMax` | – (nie) | 3, 9 | immer; etwa das Dreifache eines Ghuls (1 bis 3), viel Geld |
+| `drops.cryptWardenVialsMin`, `.cryptWardenVialsMax` | – | 1, 3 | immer 1 bis 3 Fläschchen; der Zufallswurf `drops.cryptWardenChance` entfällt |
+
+**Gemessen** (`tools/SilverAndAsh.LootReport`, Seeds 1 bis 200, Mittel je Lauf; vorher auf dem Stand von `main` vor dem PR):
+
+| Quelle | Silber vorher | Silber nachher | Schlüssel vorher | Schlüssel nachher | Fläschchen vorher | Fläschchen nachher |
+|---|---|---|---|---|---|---|
+| Gegner | 95,39 | 96,69 | 2,92 | 1,87 | 7,18 | 7,63 |
+| geräumte Räume | – | – | 2,96 | 2,42 | – | – |
+| Kampfraum-Kisten | 36,02 | 0 | – | – | 0,29 | 0 |
+| Schatzraum-Kisten | 70,07 | 0 | – | – | 0,77 | 0 |
+| Geheimraum-Kisten | 48,21 | 0 | – | – | 0,50 | 0 |
+| Gorm | 124,14 | 124,87 | – | – | 1,0 | 1,0 |
+| **Gesamt je Lauf** | **373,82** | **221,56** | **5,88** | **4,28** | **9,74** | **8,63** |
+
+**Lesart:** Das Silber je Lauf sinkt um etwa 40 % (die Kisten gaben 154 von 374), die Schlüssel um etwa 27 %, die Fläschchen um 11 %. Die Zahl der Ausrüstungsstücke bleibt (Waffen 1,36 / 1,34, Gegenstände 2,51 / 2,52). Die Zufallsströme der Ebene verschieben sich (die Kisten würfeln kein Silber und keinen Fläschchen-Wurf mehr), deshalb sind „vorher“ und „nachher“ andere Ebenen; die Werte vergleichen Mittel, keine Seeds.
+
+**Noch offen:** Silber kauft im Spiel noch nichts, die geringere Menge spürt also niemand, bis der Händler kommt. Ob die Schlüssel für alle Schlösser reichen, hängt davon ab, dass die gesicherten Schlüssel (siehe Runde zu #1042) weiter fallen; sie sind unverändert. Die Elite-Chancen sind Schätzwerte; die Messung im Spiel (Spieltest-Zeile 35) entscheidet.
 
 ### Zwischenschritt – 17.12.2026 (#1239, spätere Anstürme ohne Ankündigung, vorläufig)
 
