@@ -82,6 +82,17 @@ public class TierLooksTests
         Assert.Throws<ArgumentOutOfRangeException>(() => TierLooks.Of((ItemTier)99));
     }
 
+    [Fact]
+    public void The_refusal_names_the_tier_and_its_value()
+    {
+        // Issue #1305, Stryker: what a caller can rely on is which argument was wrong and what it held; the wording of the
+        // message is for people reading a log and deliberately not checked.
+        var refusal = Assert.Throws<ArgumentOutOfRangeException>(() => TierLooks.Of((ItemTier)99));
+
+        Assert.Equal("tier", refusal.ParamName);
+        Assert.Equal((ItemTier)99, refusal.ActualValue);
+    }
+
     private static JsonElement PaletteEntry(ItemTier tier)
     {
         using var json = JsonDocument.Parse(File.ReadAllText(RepositoryFiles.Find("assets/palette/hauptpalette.json")));
