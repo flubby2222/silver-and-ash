@@ -100,20 +100,23 @@ internal static class FlamePlacement
     private static readonly int[] Phases = [0, 2, 4, 1, 3, 3, 0, 2, 4, 1, 2, 0, 3, 1, 4, 2];
 
     /// <summary>The spots of the flames of <paramref name="enemy"/> where it is now - one table per kind of enemy.</summary>
-    internal static IReadOnlyList<FlameSpot> Of(IEnemy enemy)
+    internal static IReadOnlyList<FlameSpot> Of(IEnemy enemy) => Of(enemy, null);
+
+    /// <summary>The same for a ghoul drawn with <paramref name="gait"/> (crawling phase and weight as the picture has them, or null for none).</summary>
+    internal static IReadOnlyList<FlameSpot> Of(IEnemy enemy, GhoulMotion? gait)
     {
         ArgumentNullException.ThrowIfNull(enemy);
         var feet = enemy.ShownPosition;
         return enemy switch
         {
-            Ghoul ghoul => Place(GhoulPerches, feet, ghoul.Facing, FrostCore.GhoulTurn(ghoul), false),
+            Ghoul ghoul => Place(GhoulPerches, feet, ghoul.Facing, FrostCore.GhoulTurn(ghoul, gait), false, FrostCore.GhoulFigure(new GhoulMotion(ghoul.WindUpProgress, 0f, gait?.CrawlPhase ?? 0f, gait?.Crawl ?? 0f))),
             Bat => Place(BatPerches, feet, Vector3.UnitZ, Matrix4x4.Identity, true),
             Gorm gorm => Place(GormPerches, feet, gorm.Facing, Matrix4x4.Identity, false),
             _ => Place(GhoulPerches, feet, Vector3.UnitZ, Matrix4x4.Identity, false),
         };
     }
 
-    private static FlameSpot[] Place(Perch[] perches, Vector3 feet, Vector3 facing, Matrix4x4 torsoTurn, bool acrossView)
+    private static FlameSpot[] Place(Perch[] perches, Vector3 feet, Vector3 facing, Matrix4x4 torsoTurn, bool acrossView, Matrix4x4? restTurn = null)
     {
         var forward = (facing with { Y = 0f }).LengthSquared() > 1e-6f ? Vector3.Normalize(facing with { Y = 0f }) : Vector3.UnitZ;
         var right = Vector3.Cross(Vector3.UnitY, forward);
@@ -122,7 +125,7 @@ internal static class FlamePlacement
         {
             var perch = perches[i];
             var own = new Vector3(0f, perch.Up, perch.Forward);
-            var turned = perch.Torso ? Vector3.Transform(own, torsoTurn) : own;
+            var turned = perch.Torso ? Vector3.Transform(own, torsoTurn) : (restTurn is { } figure ? Vector3.Transform(own, figure) : own);
             var foot = feet + (forward * turned.Z) + new Vector3(0f, turned.Y, 0f);
             spots[i] = acrossView
                 ? new FlameSpot(foot, perch.Side, perch.Size, Phases[i], i % 2 == 1)

@@ -1,5 +1,7 @@
 using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
 
@@ -175,20 +177,19 @@ public class GhoulPoseTests
     [Fact]
     public void Coming_into_the_gait_and_out_into_the_wind_up_the_pose_never_jumps()
     {
-        // The real run: 30 ticks standing, 90 ticks crawling at 5 m/s (a stride per 18 ticks), then it stops and winds up in 30 ticks
-        // while the gait fades out over 12 ticks (GhoulAnimations): from tick to tick no part turns by more than the swing of the stride.
+        // The real run, with the speed and the wind-up time of the balance: 30 ticks standing, 90 ticks crawling, then it stops and
+        // winds up while the gait fades out (GhoulGait, as the drawing advances it): from tick to tick no part turns by more than
+        // the swing of the stride.
+        var speed = Balance.Default.Ghoul.Speed;
+        var windUpTicks = Balance.Default.Ghoul.WindUpTime * 60f;
         var previous = AnglesOf(new GhoulMotion(0f, 0f, 0f, 0f));
         var worst = 0f;
         var phase = 0f;
+        var crawl = 0f;
         for (var tick = 1; tick <= 160; tick++)
         {
-            if (tick is > 30 and <= 120)
-            {
-                phase += 2f * MathF.PI / 18f;
-            }
-
-            var crawl = tick <= 120 ? Math.Clamp((tick - 30) / 10f, 0f, 1f) : Math.Clamp(1f - ((tick - 120) / 12f), 0f, 1f);
-            var windUp = Math.Clamp((tick - 120) / 30f, 0f, 1f);
+            (phase, crawl) = GhoulGait.Advance(phase, crawl, tick is > 30 and <= 120 ? speed : 0f, 1f / 60f);
+            var windUp = Math.Clamp((tick - 120) / windUpTicks, 0f, 1f);
             var now = AnglesOf(new GhoulMotion(windUp, 0f, phase, crawl));
             foreach (var pair in now)
             {
@@ -214,6 +215,75 @@ public class GhoulPoseTests
         {
             Assert.Equal(Rig.Lift(degrees[GhoulPose.Parts[i].Name]), turns[i]);
         }
+    }
+
+    [Fact]
+    public void Crawling_and_winding_up_at_once_the_figure_does_not_sway()
+    {
+        // The wind-up wins: with the gait still in (a ghoul knocked back while it winds up) the shoulders and head do not turn or roll.
+        for (var phase = 0f; phase < 2f * MathF.PI; phase += 0.3f)
+        {
+            var sway = GhoulPose.Sway(new GhoulMotion(1f, 0f, phase, 1f));
+            Assert.Equal(0f, sway.TorsoYaw, Tolerance);
+            Assert.Equal(0f, sway.TorsoRoll, Tolerance);
+            Assert.Equal(0f, sway.HeadYaw, Tolerance);
+            Assert.Equal(0f, sway.HeadRoll, Tolerance);
+        }
+    }
+
+    [Fact]
+    public void The_gait_comes_in_over_ten_ticks_and_goes_out_over_twelve_and_the_phase_follows_the_stride()
+    {
+        var (phase, crawl) = (0f, 0f);
+        for (var tick = 1; tick <= 10; tick++)
+        {
+            (phase, crawl) = GhoulGait.Advance(phase, crawl, Balance.Default.Ghoul.Speed, 1f / 60f);
+        }
+
+        Assert.Equal(1f, crawl, Tolerance);
+        Assert.Equal(10f / 60f * Balance.Default.Ghoul.Speed / GhoulCrawlTable.StrideMetres * 2f * MathF.PI, phase, Tolerance);
+
+        for (var tick = 1; tick <= 11; tick++)
+        {
+            (_, crawl) = GhoulGait.Advance(phase, crawl, 0f, 1f / 60f);
+        }
+
+        Assert.True(crawl > 0f);
+    }
+
+    [Fact]
+    public void The_frost_and_the_flames_of_a_crawling_ghoul_sit_on_the_body_as_it_is_posed()
+    {
+        // The rods of Grave Chill lie in the torso; where the picture carries the same point of the torso (the pose of the part, the
+        // sway of the figure), the rod ends must be - from every phase of the cycle. With the crawling left out (as it was) they hang
+        // up to 14 cm beside the body.
+        var model = ModelOfGhoul();
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\n.\nG"));
+        var ghoul = world.Ghouls[0];
+        var forward = Vector3.Normalize(ghoul.Facing with { Y = 0f });
+        var rest = FrostCore.Of(ghoul)[0];
+        Vector3 Own(Vector3 world) => new(0f, world.Y - ghoul.ShownPosition.Y, Vector3.Dot(world - ghoul.ShownPosition, forward));
+
+        var worst = 0f;
+        for (var step = 0; step < 72; step++)
+        {
+            var motion = new GhoulMotion(0f, 0f, step * 2f * MathF.PI / 72f, 1f);
+            var frame = FramesOf(model, motion)[Part(GhoulPose.Torso)];
+            var rod = FrostCore.Of(ghoul, motion)[0];
+            foreach (var (restEnd, end) in new[] { (rest.From, rod.From), (rest.To, rod.To) })
+            {
+                var carried = Vector3.Transform(Own(restEnd) - model.Pivots[Part(GhoulPose.Torso)], frame);
+                worst = MathF.Max(worst, Vector3.Distance(Own(end), carried with { X = 0f }));
+            }
+        }
+
+        Assert.True(worst < 0.05f, $"A rod end lies {worst:0.000} m from where the torso carries it.");
+
+        // The flames on the legs and arms rise with the hips (the flames on the torso also pitch with it, so only the highest shift is
+        // the lift itself); all of them move with the figure.
+        var crawling = new GhoulMotion(0f, 0f, 1f, 1f);
+        var shifts = FlamePlacement.Of(ghoul, crawling).Zip(FlamePlacement.Of(ghoul), (a, b) => a.Foot.Y - b.Foot.Y).ToList();
+        Assert.True(shifts.Max() >= GhoulPose.Sway(crawling).RootLift - 0.01f, "The flames on the legs and arms rise with the hips.");
     }
 
     [Fact]

@@ -20,6 +20,12 @@ internal interface IGhoulView
 
     /// <summary>Draws one ghoul at <paramref name="shownPosition"/> (nothing once its body is gone). Call between BeginMode3D and EndMode3D.</summary>
     void Draw(Ghoul ghoul, Vector3 shownPosition);
+
+    /// <summary>
+    /// The crawling of the ghoul <paramref name="ghoulId"/> as this view draws it (phase and weight), or null when the view does not
+    /// crawl by the cycle of <see cref="GhoulPose"/> (the placeholder): the rime and the flames sit on the body as it is posed.
+    /// </summary>
+    GhoulMotion? GaitOf(int ghoulId);
 }
 
 /// <summary>
@@ -33,10 +39,6 @@ internal sealed class GhoulAnimations
     private const float FlinchSeconds = 0.2f;
     private const float CollapseSeconds = 0.4f;
     private const float LungeSeconds = 0.2f;
-    private const float CrawlCyclesPerMetre = 1f / GhoulPose.CrawlStrideMetres;
-    private const float CrawlRiseSeconds = 10f / 60f;
-    private const float CrawlFallSeconds = 12f / 60f;
-    private const float MovingSpeed = 0.1f;
 
     /// <summary>The flash of a normal hit.</summary>
     public static readonly Color FlashColor = new(255, 250, 235, 255);
@@ -90,15 +92,12 @@ internal sealed class GhoulAnimations
     public GhoulAnimation Advance(Ghoul ghoul)
     {
         var state = StateOf(ghoul.Id);
-        var speed = new Vector2(ghoul.Velocity.X, ghoul.Velocity.Z).Length();
-        state.CrawlPhase += speed * state.Seconds * CrawlCyclesPerMetre * 2f * MathF.PI;
-
-        // The gait comes in and goes out over a few ticks (the speed itself jumps): 1 as soon as it moves, whatever its speed.
-        var target = speed > MovingSpeed ? 1f : 0f;
-        var step = state.Seconds / (target > state.Crawl ? CrawlRiseSeconds : CrawlFallSeconds);
-        state.Crawl = Math.Clamp(target, state.Crawl - step, state.Crawl + step);
+        (state.CrawlPhase, state.Crawl) = GhoulGait.Advance(state.CrawlPhase, state.Crawl, GhoulGait.SpeedOf(ghoul.Velocity), state.Seconds);
         return state;
     }
+
+    /// <summary>The crawling phase and weight of the ghoul as last drawn, or null when it was never drawn.</summary>
+    public GhoulMotion? GaitOf(int id) => _states.TryGetValue(id, out var state) ? new GhoulMotion(0f, 0f, state.CrawlPhase, state.Crawl) : null;
 
     private GhoulAnimation StateOf(int id)
     {
@@ -196,6 +195,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
     public void Update(HitStop hold) => _animations.Update(hold);
+
+    public GhoulMotion? GaitOf(int ghoulId) => _animations.GaitOf(ghoulId);
 
     public void Draw(Ghoul ghoul, Vector3 shownPosition)
     {
@@ -326,6 +327,8 @@ internal sealed class PlaceholderGhoulView : IGhoulView
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
     public void Update(HitStop hold) => _animations.Update(hold);
+
+    public GhoulMotion? GaitOf(int ghoulId) => null;
 
     public void Draw(Ghoul ghoul, Vector3 shownPosition)
     {

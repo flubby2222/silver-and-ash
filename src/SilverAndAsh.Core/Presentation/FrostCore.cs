@@ -40,26 +40,41 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
         new(feet + new Vector3(0f, height / 3f, 0f), feet + new Vector3(0f, height * 2f / 3f, 0f), radius / 4f);
 
     /// <summary>The rods of <paramref name="enemy"/> where it is now - one table per kind of enemy.</summary>
-    internal static IReadOnlyList<FrostCore> Of(IEnemy enemy)
+    internal static IReadOnlyList<FrostCore> Of(IEnemy enemy) => Of(enemy, null);
+
+    /// <summary>
+    /// The same with the gait of the drawing (<paramref name="gait"/>: crawling phase and weight of the ghoul as it is drawn, or null
+    /// for none): a crawling ghoul is posed as the picture poses it, so the rods lie in the body as it is shown.
+    /// </summary>
+    internal static IReadOnlyList<FrostCore> Of(IEnemy enemy, GhoulMotion? gait)
     {
         ArgumentNullException.ThrowIfNull(enemy);
         return enemy switch
         {
-            Ghoul ghoul => Place(GhoulRods, enemy.ShownPosition, ghoul.Facing, GhoulTurn(ghoul)),
+            Ghoul ghoul => Place(GhoulRods, enemy.ShownPosition, ghoul.Facing, GhoulTurn(ghoul, gait)),
             Bat => Place(BatRods, enemy.ShownPosition, Vector3.UnitZ, Matrix4x4.Identity),
             Gorm gorm => Place(GormRods, enemy.ShownPosition, gorm.Facing, Matrix4x4.Identity),
             _ => [Middle(enemy.ShownPosition, enemy.Body.Height, enemy.Body.Radius)],
         };
     }
 
-    // The ghoul's torso reared up for a blow (GhoulPose: the turn of the torso around its pivot, in its own space);
-    // the flames of Cleansing Flame turn with it as well (FlamePlacement, issue #889).
-    internal static Matrix4x4 GhoulTurn(Ghoul ghoul)
+    // The ghoul's torso as the picture poses it (GhoulPose.Turns and Sway: reared up for a blow, or crawling - the torso pitches,
+    // rolls and turns, the whole figure turns and rises with the hips): the turn of the torso around its pivot, in its own space,
+    // then the turn and the rise of the figure. The flames of Cleansing Flame turn with it as well (FlamePlacement, issue #889).
+    internal static Matrix4x4 GhoulTurn(Ghoul ghoul, GhoulMotion? gait = null)
     {
-        Span<float> degrees = stackalloc float[GhoulPose.Parts.Count];
-        GhoulPose.Angles(new GhoulMotion(ghoul.WindUpProgress, 0f, 0f, 0f), degrees);
+        var motion = new GhoulMotion(ghoul.WindUpProgress, 0f, gait?.CrawlPhase ?? 0f, gait?.Crawl ?? 0f);
+        Span<Matrix4x4> turns = stackalloc Matrix4x4[GhoulPose.Parts.Count];
+        GhoulPose.Turns(motion, turns);
         var pivot = new Vector3(0f, GhoulTorsoPivot.Y, GhoulTorsoPivot.X);
-        return Matrix4x4.CreateTranslation(-pivot) * Rig.Lift(degrees[0]) * Matrix4x4.CreateTranslation(pivot);
+        return Matrix4x4.CreateTranslation(-pivot) * turns[0] * Matrix4x4.CreateTranslation(pivot) * GhoulFigure(motion);
+    }
+
+    // What turns and lifts the whole figure while it crawls (the part of the picture's figure matrix that is the pose, not the hit).
+    internal static Matrix4x4 GhoulFigure(GhoulMotion motion)
+    {
+        var sway = GhoulPose.Sway(motion);
+        return Matrix4x4.CreateRotationY(sway.RootYaw * MathF.PI / 180f) * Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f);
     }
 
     private static FrostCore[] Place(Rod[] rods, Vector3 feet, Vector3 facing, Matrix4x4 turn)
