@@ -232,6 +232,9 @@ public sealed record Balance
     /// <summary>What the passive items do (decision record 0008, issue #195).</summary>
     public ItemsBalance Items { get; init; } = new();
 
+    /// <summary>How the camera shakes with the class of a hit (issue #1021). Only the picture uses it.</summary>
+    public HitShakeBalance HitShake { get; init; } = new();
+
     /// <summary>Seconds between the death of all players and the restart of the level.</summary>
     public float RestartDelay { get; init; } = 2f;
 
@@ -270,6 +273,51 @@ public sealed record ItemsBalance
 
     /// <summary>Ashen Heart: the health a player goes on with instead of dying (never above the player's maximum).</summary>
     public int AshenHeartHealth { get; init; } = 30;
+}
+
+/// <summary>
+/// The shake of the camera by a hit (issue #1021), per class of hit, provisional until the playtest: a hit the player lands
+/// shakes more than a hit the player takes (a shake at the moment of damage disturbs most). Strength is a turn of the
+/// camera in radians (0.01 is about half a degree), 0 = no shake. Only the picture uses it; aim and hit tests never see it.
+/// </summary>
+public sealed record HitShakeBalance
+{
+    /// <summary>A hit the player lands (light: most weapons; heavy: club, axe, a fully charged swing).</summary>
+    public HitShakeClasses Dealt { get; init; } = new()
+    {
+        Light = new HitShakeStep { Radians = 0.012f, Seconds = 0.12f },
+        Heavy = new HitShakeStep { Radians = 0.024f, Seconds = 0.2f },
+    };
+
+    /// <summary>A hit the player takes - much weaker than a landed hit.</summary>
+    public HitShakeClasses Taken { get; init; } = new()
+    {
+        Light = new HitShakeStep { Radians = 0.005f, Seconds = 0.12f },
+        Heavy = new HitShakeStep { Radians = 0.01f, Seconds = 0.2f },
+    };
+
+    /// <summary>A hit that takes at least this much health counts as heavy.</summary>
+    public int HeavyDamage { get; init; } = 40;
+}
+
+/// <summary>The light and the heavy class of a hit (issue #1021).</summary>
+public sealed record HitShakeClasses
+{
+    /// <summary>The light class.</summary>
+    public HitShakeStep Light { get; init; } = new();
+
+    /// <summary>The heavy class.</summary>
+    public HitShakeStep Heavy { get; init; } = new();
+}
+
+/// <summary>How strong and how long the camera shakes for one class of hit (issue #1021).</summary>
+public sealed record HitShakeStep
+{
+    /// <summary>Peak turn of the camera in radians; 0 = no shake.</summary>
+    public float Radians { get; init; }
+
+    /// <summary>Seconds until the shake has died down.</summary>
+    public float Seconds { get; init; }
 }
 
 /// <summary>Skills (skills draft, section 1): a skill point every so many levels.</summary>
