@@ -1,3 +1,4 @@
+using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
@@ -25,18 +26,30 @@ internal sealed class ShockwaveView : IDisposable
     public void Draw(Gorm gorm)
     {
         ArgumentNullException.ThrowIfNull(gorm);
-        if (gorm.IsDead || gorm.Shockwave is not { } wave)
+        if (gorm.IsDead)
+        {
+            return;
+        }
+
+        // The hammer's wave and, issue #1253, the small one of a crash into a wall: the same stones, a smaller ring.
+        DrawWave(gorm.Shockwave);
+        DrawWave(gorm.CrashWave);
+    }
+
+    private void DrawWave((Vector3 Origin, float Radius)? wave)
+    {
+        if (wave is not { } ring)
         {
             return;
         }
 
         if (_model is null)
         {
-            GormFloorEffects.WaveRing(wave.Origin, wave.Radius);
+            GormFloorEffects.WaveRing(ring.Origin, ring.Radius);
             return;
         }
 
-        ShockwaveLook.Place(wave.Origin, wave.Radius, _pieces);
+        ShockwaveLook.Place(ring.Origin, ring.Radius, _pieces);
         foreach (var piece in _pieces)
         {
             _model.DrawPart(piece.Part, piece.Frame);

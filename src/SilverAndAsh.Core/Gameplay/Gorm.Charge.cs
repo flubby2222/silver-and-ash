@@ -7,6 +7,7 @@ namespace SilverAndAsh.Core.Gameplay;
 // Issue #1231: the charge - in phase 2 his answer to a player who keeps their distance. A warning he does not shorten,
 // then a run at a player that turns only by ChargeTurnRate (step or dash aside in time and he runs past), then a long
 // rest. It ends on a player (damage and a knock away), on a wall or other obstacle, or after ChargeRunLength metres.
+// Issue #1253: a crash sends out a small shock wave (Gorm.CrashWave.cs).
 // Issue #1232: a column does not stop him - it breaks at once, and he runs on through its place.
 public sealed partial class Gorm
 {
@@ -126,6 +127,7 @@ public sealed partial class Gorm
         if (ahead < speed * SimulationClock.SecondsPerTick * ChargeBlockedShare)
         {
             events.Add(new GormChargeCrashed(Id, ColumnAhead(level)) { Place = Position });
+            StartCrashWave();
             EndCharge(GormChargeEnding.Crashed);
             return;
         }

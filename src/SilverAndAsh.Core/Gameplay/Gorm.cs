@@ -410,6 +410,7 @@ public sealed partial class Gorm : IEnemy
         var target = EnemySteering.NearestLiving(players, Position);
         DropStones(players, events);
         CoolCharge();
+        RunCrashWave(level, players, events);
         switch (State)
         {
             case GormState.Walking:
