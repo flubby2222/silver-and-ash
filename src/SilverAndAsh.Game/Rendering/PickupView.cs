@@ -32,8 +32,9 @@ internal sealed class PickupView
     public void Update(float frameSeconds) => _time += frameSeconds;
 
     /// <summary>Draws all pickups. <paramref name="alpha"/> blends between the last two ticks.</summary>
-    public void Draw(IReadOnlyList<Pickup> pickups, float alpha)
+    public void Draw(IReadOnlyList<Pickup> pickups, float alpha, LevelShader shader, PickupModels models)
     {
+        ArgumentNullException.ThrowIfNull(models);
         foreach (var pickup in pickups)
         {
             var bottom = Vector3.Lerp(pickup.PreviousPosition, pickup.Position, alpha);
@@ -44,6 +45,13 @@ internal sealed class PickupView
                 Matrix4x4.CreateTranslation(bottom + new Vector3(0f, hover, 0f));
 
             var pulse = 0.5f + 0.5f * MathF.Sin(phase * 2f);
+            var piece = PickupLook.PieceOf(pickup.Kind);
+            if (models.TryGet(piece, out var model))
+            {
+                DrawPiece(model, piece, bottom, pickup.Id, PickupLook.Of(piece).Scale, pulse, shader);
+                continue;
+            }
+
             switch (pickup.Kind)
             {
                 case ConsumableKind.BloodVial:
@@ -61,11 +69,22 @@ internal sealed class PickupView
     /// turning slowly, its top coin glinting now and then so it catches the eye in the dark. A key: golden, floating
     /// and turning like a consumable.
     /// </summary>
-    public void DrawLoot(IReadOnlyList<Loot> loot, float alpha)
+    public void DrawLoot(IReadOnlyList<Loot> loot, float alpha, LevelShader shader, PickupModels models)
     {
+        ArgumentNullException.ThrowIfNull(models);
         foreach (var piece in loot)
         {
             var bottom = Vector3.Lerp(piece.PreviousPosition, piece.Position, alpha);
+            var look = PickupLook.PieceOf(piece.Kind);
+            var glint = MathF.Max(0f, MathF.Sin(_time * 3f + piece.Id * 1.7f));
+            if (models.TryGet(look, out var model))
+            {
+                // Silver: the stack is the larger the more silver there is; its top glints now and then.
+                var scale = look == PickupPiece.Silver ? PickupLook.SilverScale(piece.Amount) : PickupLook.Of(look).Scale;
+                DrawPiece(model, look, bottom, piece.Id, scale, look == PickupPiece.Silver ? glint * glint : 0.5f + 0.5f * MathF.Sin(_time * 5f + piece.Id), shader);
+                continue;
+            }
+
             if (piece.Kind == LootKind.Key)
             {
                 DrawKey(bottom, piece.Id);
@@ -73,7 +92,6 @@ internal sealed class PickupView
             }
 
             var place = Matrix4x4.CreateRotationY(_time * 0.8f + piece.Id) * Matrix4x4.CreateTranslation(bottom);
-            var glint = MathF.Max(0f, MathF.Sin(_time * 3f + piece.Id * 1.7f));
             var coins = Math.Min(piece.Amount, 5);
             for (var coin = 0; coin < coins; coin++)
             {
@@ -140,6 +158,28 @@ internal sealed class PickupView
         shader.SetGlow(0f);
     }
 
+    /// <summary>
+    /// One piece as its model (issue #1323): turning at its own speed, floating and bobbing as the table of
+    /// <see cref="PickupLook"/> says, its surface blended toward its shine colour with <paramref name="pulse"/>. Call
+    /// between BeginFigures and EndFigures.
+    /// </summary>
+    private void DrawPiece(TexturedModel model, PickupPiece piece, Vector3 bottom, int id, float scale, float pulse, LevelShader shader)
+    {
+        var info = PickupLook.Of(piece);
+        var hover = info.Hover + MathF.Sin(_time * 2.5f + id) * info.Bob;
+        var place =
+            Matrix4x4.CreateScale(scale) *
+            Matrix4x4.CreateRotationY(_time * info.Turn + id) *
+            Matrix4x4.CreateTranslation(bottom + new Vector3(0f, hover, 0f));
+        var (r, g, b) = info.ShineColour;
+        shader.SetFlash(new Color(r, g, b, (byte)255), PickupLook.Flash(piece, pulse));
+        shader.SetGlow(PickupLook.Glow(piece, pulse));
+        _pieceFrame[0] = place;
+        model.Draw(_pieceFrame);
+        shader.SetGlow(0f);
+        shader.SetFlash(Color.White, 0f);
+    }
+
     private static readonly Color Black = new(0, 0, 0, 255);
     private static readonly Vector3 MeleeBar = new(WeaponLoot.MeleeLength, 0.05f, 0.08f);
     private static readonly Vector3 RangedBar = new(0.55f, 0.09f, 0.12f);
@@ -148,6 +188,7 @@ internal sealed class PickupView
     // No part of a lying model is turned against the others; the arrays grow to the model with the most parts.
     private Matrix4x4[] _modelTurns = [];
     private Matrix4x4[] _modelFrames = [];
+    private readonly Matrix4x4[] _pieceFrame = new Matrix4x4[1];
 
     // The floor glow of every lying piece, laid onto the floor once and kept while the piece lies where it lay.
     private readonly Dictionary<int, (Vector3 At, IReadOnlyList<GlowDisc> Discs)> _glows = [];

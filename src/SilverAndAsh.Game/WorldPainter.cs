@@ -38,6 +38,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly ColumnView columnView;
     private readonly ShockwaveView shockwaveView;
     private readonly LootModels lootModels;
+    private readonly PickupModels pickupModels;
     private readonly LevelRenderer levelRenderer;
     private Level renderedLevel;
     private SurfaceVariants renderedSurfaces;
@@ -69,6 +70,7 @@ internal sealed class WorldPainter : IDisposable
         this.columnView = assets.Columns;
         this.shockwaveView = assets.Shockwave;
         this.lootModels = assets.Loot;
+        this.pickupModels = assets.Pickups;
         levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
         renderedLevel = session.GameWorld.LevelAsBuilt;
         renderedSurfaces = session.GameWorld.Surfaces;
@@ -182,8 +184,8 @@ internal sealed class WorldPainter : IDisposable
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
         session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
-        session.PickupView.Draw(session.GameWorld.Pickups, alpha);
-        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha);
+        session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels);
+        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels);
         session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
 
         session.ImpactMarks.Draw();
