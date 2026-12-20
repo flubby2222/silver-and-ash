@@ -39,7 +39,7 @@ internal interface IGormView
 /// his head, as long as it reaches; chain throw = the hook glows red. Then the stretched chain sweeps at chest height
 /// from his left over the front to his right, the shock wave runs as a pale ring along the floor, the hook flies
 /// on its chain, and a stuck club glows while he bends forward. At half health he roars, head thrown back and arms
-/// raised (phase 2); falling stones cast a dark shadow that grows on the floor until the stone drops into it.
+/// raised (phase 2); falling stones show their landing zone, a ring with a disc filling up, until the stone drops into it.
 /// Pure presentation - drawn when the model (<see cref="ModelGormView"/>) cannot be loaded.
 /// </summary>
 internal sealed class PlaceholderGormView : IGormView
@@ -256,7 +256,7 @@ internal sealed class PlaceholderGormView : IGormView
 
 /// <summary>
 /// What lies on the floor around Gorm, the same for the model and the boxes: the red warning circle before the hammer
-/// (as far as the shock wave reaches), the falling stones with their growing shadows and the dust at his foot while his
+/// (as far as the shock wave reaches), the falling stones (their landing zones are drawn by <see cref="StoneZone.StoneZonePass"/>) and the dust at his foot while his
 /// throw is locked (issue #437). The shock wave itself draws
 /// <see cref="ShockwaveView"/>; without its model it falls back to <see cref="WaveRing"/>.
 /// </summary>
@@ -264,7 +264,6 @@ internal static class GormFloorEffects
 {
     private static readonly Color Warning = new(200, 30, 30, 255);
     private static readonly Color Wave = new(220, 210, 190, 255);
-    private static readonly Color Shadow = new(12, 10, 10, 255);
     private static readonly Color Stone = new(96, 92, 88, 255);
     private static readonly Color Dust = new(150, 138, 120, 255);
 
@@ -272,9 +271,7 @@ internal static class GormFloorEffects
     {
         foreach (var stone in gorm.Stones)
         {
-            // The shadow grows to the stone's full reach; in the last part of the warning the stone drops into it.
-            var shadow = gorm.StoneReach * (0.35f + (0.65f * stone.Progress));
-            Raylib.DrawCylinder(stone.At + new Vector3(0f, 0.02f, 0f), shadow, shadow, 0.03f, 20, Shadow);
+            // The zone on the floor is drawn by StoneZonePass (issue #1045); in the last part of the warning the stone drops into it.
             const float DropFrom = 0.6f;
             if (stone.Progress > DropFrom)
             {

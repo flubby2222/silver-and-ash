@@ -26,7 +26,7 @@ Ausholen `balance:gorm.throwWindUp`; in den letzten Momenten davor rastet das Zi
 
 ### Phase 2
 
-Fällt seine Gesundheit auf `balance:music.tensionHealth` (Anteil der maximalen), beginnt in der Bossmusik der Riser (16 s, Gorm kämpft weiter). In dem Tick, in dem danach der Drop beginnt, unterbricht er alles, was er tut, und brüllt (`balance:gorm.roarTime`), einmal. Danach laufen Gehen, Warnungen, Pausen und der Kettenschwung schneller (`balance:gorm.phase2SpeedUp`), und jeder Hammerschlag lockert Steine (`balance:gorm.stoneCount`) im Umkreis `stoneSpread` um das Ziel, nur auf freiem Boden seines Raums, nicht in Säulen oder Torsteinen. Jeder Stein zeigt einen Schatten (`stoneWarning`), dann trifft er jeden Spieler im Radius `stoneRadius` mit `balance:gorm.stoneDamage`.
+Fällt seine Gesundheit auf `balance:music.tensionHealth` (Anteil der maximalen), beginnt in der Bossmusik der Riser (16 s, Gorm kämpft weiter). In dem Tick, in dem danach der Drop beginnt, unterbricht er alles, was er tut, und brüllt (`balance:gorm.roarTime`), einmal. Danach laufen Gehen, Warnungen, Pausen und der Kettenschwung schneller (`balance:gorm.phase2SpeedUp`), und jeder Hammerschlag lockert Steine (`balance:gorm.stoneCount`) im Umkreis `stoneSpread` um das Ziel, nur auf freiem Boden seines Raums, nicht in Säulen oder Torsteinen. Jeder Stein zeigt seine Einschlagzone als grau-weißen Ring auf dem Boden (Radius `stoneRadius`), in dem sich eine Scheibe bis zum Rand füllt (`stoneWarning`, 1,5 s; Phase 2 verkürzt sie nicht); in den letzten 15 % flackert der Ring. Dann trifft der Stein jeden Spieler im Radius `stoneRadius` mit `balance:gorm.stoneDamage`.
 
 ### Trefferzonen und Schaden an Gorm
 
