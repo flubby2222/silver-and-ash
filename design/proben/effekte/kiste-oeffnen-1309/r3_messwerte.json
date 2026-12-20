@@ -1,0 +1,124 @@
+{
+ "fps": 12,
+ "messfenster_s": 10,
+ "varianten": {
+  "schimmern": {
+   "gif_kb": 2899,
+   "common": {
+    "helligkeit_min": 173.1,
+    "helligkeit_max": 175.1,
+    "helligkeit_mittel": 174.0,
+    "schwankung_prozent": 1.2,
+    "periode_s": 3.21,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 5.0,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 0.7
+   },
+   "rare": {
+    "helligkeit_min": 156.0,
+    "helligkeit_max": 158.2,
+    "helligkeit_mittel": 157.2,
+    "schwankung_prozent": 1.4,
+    "periode_s": 2.8,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 6.0,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 1.1
+   },
+   "epic": {
+    "helligkeit_min": 169.6,
+    "helligkeit_max": 172.7,
+    "helligkeit_mittel": 171.2,
+    "schwankung_prozent": 1.8,
+    "periode_s": 2.4,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 8.3,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 1.2
+   },
+   "legendary": {
+    "helligkeit_min": 170.3,
+    "helligkeit_max": 174.0,
+    "helligkeit_mittel": 172.1,
+    "schwankung_prozent": 2.1,
+    "periode_s": 2.0,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 9.4,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 3.0
+   },
+   "vampiric": {
+    "helligkeit_min": 104.6,
+    "helligkeit_max": 108.8,
+    "helligkeit_mittel": 105.9,
+    "schwankung_prozent": 3.9,
+    "periode_s": 1.2,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 4.1,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 2.0
+   }
+  },
+  "atmen": {
+   "gif_kb": 2895,
+   "common": {
+    "helligkeit_min": 167.0,
+    "helligkeit_max": 177.6,
+    "helligkeit_mittel": 171.8,
+    "schwankung_prozent": 6.2,
+    "periode_s": 3.4,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 4.9,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 0.7
+   },
+   "rare": {
+    "helligkeit_min": 145.9,
+    "helligkeit_max": 162.2,
+    "helligkeit_mittel": 154.6,
+    "schwankung_prozent": 10.6,
+    "periode_s": 2.99,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 6.5,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 1.3
+   },
+   "epic": {
+    "helligkeit_min": 154.6,
+    "helligkeit_max": 179.6,
+    "helligkeit_mittel": 168.8,
+    "schwankung_prozent": 14.8,
+    "periode_s": 2.61,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 10.6,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 1.8
+   },
+   "legendary": {
+    "helligkeit_min": 159.0,
+    "helligkeit_max": 179.0,
+    "helligkeit_mittel": 169.3,
+    "schwankung_prozent": 11.8,
+    "periode_s": 2.2,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 8.9,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 2.2
+   },
+   "vampiric": {
+    "helligkeit_min": 100.8,
+    "helligkeit_max": 108.1,
+    "helligkeit_mittel": 101.9,
+    "schwankung_prozent": 7.2,
+    "periode_s": 1.2,
+    "flaeche_px": 610,
+    "streuung_je_bildpunkt": 2.5,
+    "bildpunkte_je_bildpaar_wechselnd_prozent": 3.8
+   }
+  }
+ },
+ "sichtbarkeit": {
+  "flaeche_ohne_verdeckung_px": 3734,
+  "sichtbar_anteil_prozent": {
+   "common": 16.3,
+   "rare": 16.3,
+   "epic": 16.3,
+   "legendary": 16.3,
+   "vampiric": 16.3
+  },
+  "flaeche_anteil_am_bild_prozent": 6.01,
+  "kamera": "Augenhoehe 1,6 m, Abstand 1,8 m, Deckel 65 Grad"
+ }
+}

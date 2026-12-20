@@ -82,3 +82,40 @@ Form, Zahl (9) und Bewegung unverändert. Geändert nur: Rand zwei statt ein Bil
 Spielgröße: Maßstab 1,0 statt 2,1, Stück im Mittel 180 Bildpunkte groß (115 bis 355), Ausschnitt 160 mal 160 und im Streifen zweifach vergrößert. Die Splitter bleiben dort an Rand und Rissen lesbar; die Fläche selbst ist fast schwarz (Helligkeit 17), gelesen wird also nur über den Rand. Das ist eine Schätzung des Maßstabs über der Kiste (etwa 0,48 der Probengröße), nicht im Spiel gemessen.
 
 Dateien: `r2_scherben-a-grosse-splitter.gif`, `r2_scherben-a-grosse-splitter-uebersicht.png`, `r2_scherben-a-spielgroesse.gif`, `r2_scherben-a-spielgroesse-uebersicht.png`, `r2_scherben-a-runde1-runde2.png` (Runde 1, Runde 2 und Spielgröße untereinander, gleiche Zeitpunkte).
+
+## Runde 3 (Inhalt der Truhe, leichte Bewegung)
+
+Urteil des Menschen zu Runde 2: die farbigen Platzhalter gefallen, sie sollen eine leichte Animation bekommen und der Inhalt der Truhe werden. Skript: `kiste_effekte_r3.py` (lädt `kiste_effekte_r2.py`; Strahlen, Funken, Raumlicht, Ringe, Tropfen und Scherben bleiben wie Runde 2). Truhe: `modelle_r4/kiste_h2_platte_futter.glb` aus Issue 1307, nur gelesen; Knoten `base`, `glow`, `lid`, `lock` wie angekündigt, Fläche `glow` 0,60 mal 0,38 m, Oberkante y 0,126, Deckel 65 Grad.
+
+### Zwei Varianten der Bewegung
+
+- **Schimmern:** eine langsame Welle läuft über die Fläche, das Punktmuster wabert (hell, Hauptfarbe, dunkel). Die mittlere Helligkeit bleibt fast gleich, es bewegt sich die Rasterung.
+- **Atmen:** die ganze Fläche wird gleichmäßig dichter und lichter, zur Mitte hin etwas stärker.
+- **Körper:** Die Fläche ist von Anfang an dicht (Dichte 0,80 bis 0,98 statt 0,30 bis 0,95 in Runde 2); die unterste Randzeile ist dunkel, die oberste hell. Die Stufenfarbe liegt als harte Hell/Haupt/Dunkel-Punkte der Rampe darauf, kein weiches Glühen.
+- **Vampiric:** Der Herzschlag aus dem Raum (Periode 1,2 s) steuert die Fläche mit, es kommt keine zweite Bewegung dazu. Schimmern hat dort nur eine schwache Welle obendrauf.
+- Stärke steigt mit der Stufe (Schwankungsanteil 0,10 / 0,12 / 0,14 / 0,17), Periode sinkt (Atmen 3,4 / 3,0 / 2,6 / 2,2 s, Schimmern 3,2 / 2,8 / 2,4 / 2,0 s).
+
+### Sichtbarkeit aus Spielhöhe (Befund)
+
+Aus Augenhöhe 1,6 m, 1,8 m Abstand und Deckel 65 Grad verdeckt die Vorderwand der Truhe den Boden fast ganz. Von der Fläche (3734 Bildpunkte unverdeckt, 6,0 % des Bildes) sind **nur 16,3 % sichtbar (610 Bildpunkte, ein dünner Streifen an der Hinterkante)**. Als Inhalt, der körperhaft wirkt, trägt das nicht. Vorschlag (mit Präfix `r3h_` gerechnet, sonst identisch): die Fläche um 0,16 m anheben, also die Truhe höher gefüllt (Oberkante y 0,286 statt 0,126). Dann sind **65,2 % sichtbar (2436 Bildpunkte)** und die Fläche liest sich als Inhalt. Das wäre eine Änderung am Modell von Issue 1307 (Position des Knotens `glow`, nicht mehr als 0,16 m nach oben); im Skript ist es nur ein Verschiebewert (`GLOW_LIFT`).
+
+### Messwerte
+
+Mittlere Helligkeit (Luma 0 bis 255) der sichtbaren Fläche, 10 s im Beharrungszustand ab D + 0,3 s, 12 Bilder je Sekunde, ohne Stück darüber. Zu lesen als: min bis max, Periode der stärksten Frequenz (FFT), Streuung je Bildpunkt (mittlere Standardabweichung über die Zeit), Anteil der Bildpunkte, die zwischen zwei Bildern (1/12 s) um mehr als 6 Stufen wechseln. Vollständig in `r3_messwerte.json` (Modell wie im Modell) und `r3h_messwerte.json` (angehoben).
+
+Variante Atmen, angehoben (`r3h_`): Common 178,3 bis 193,3 (8,1 %), Rare 157,9 bis 177,8 (11,9 %), Epic 164,9 bis 197,6 (17,8 %), Legendary 169,0 bis 195,6 (14,6 %), Vampiric 107,2 bis 118,7 (10,5 %, Periode 1,2 s).
+Variante Schimmern, angehoben: Schwankung der Mittelhelligkeit nur 0,5 bis 0,9 % (Vampiric 4,1 %), dafür Streuung je Bildpunkt 6,0 / 7,6 / 10,7 / 11,0 / 5,8 und 0,9 bis 3,4 % wechselnde Bildpunkte je Bildpaar.
+Unangehoben (`r3_`, Modell wie geliefert): gleiche Muster, Atmen 6,2 / 10,6 / 14,8 / 11,8 / 7,2 %, Schimmern 1,2 bis 3,9 %, jeweils auf nur 610 Bildpunkten.
+Vampiric ist im Mittel dunkler (um 105 bis 118), weil das Rot wenig Helligkeit hat; der Unterschied zu Legendary (um 170 bis 185) bleibt als Stufenmerkmal erhalten.
+
+### Stufenfolge an derselben Kiste
+
+`r3_stufenfolge-common-rare-epic.gif` (und `r3h_`): beide Varianten nebeneinander, Common 1,6 s, Rare 1,8 s, Epic 2,2 s. Der Deckel bleibt offen; bis 0,6 s nach dem Schlag zeigt die Fläche die bisher erreichte Stufe, dann wechselt sie auf die neue Farbe (Rare zuerst Common-Grün, Epic zuerst Rare-Blau). Das Stück ist dabei ausgeblendet. Der Streifen dazu: `r3_stufenfolge-streifen.png`.
+
+### Dateien
+
+`r3_stufenlicht-schimmern.gif`, `r3_stufenlicht-atmen.gif` (alle fünf Stufen, 5 s, 12 Bilder je Sekunde, je etwa 2,8 MB), `r3_uebersicht.png` (je Variante und Stufe sechs Ausschnitte der Fläche), `r3_vergleich-runde2-runde3.png`, `r3_messwerte.json`; dieselben Dateien mit Präfix `r3h_` für den Vorschlag mit höher gefüllter Fläche.
+
+### Grenzen
+
+Bewegung nur in Zahlen und Standbildern beurteilt, nicht im Spiel. Die Messreihe läuft ohne das schwebende Stück; im Bild verdeckt es einen Teil der Strahlen, nicht der Fläche. Die Zeitpunkte des Stufenwechsels (0,6 s) sind meine Annahme.
