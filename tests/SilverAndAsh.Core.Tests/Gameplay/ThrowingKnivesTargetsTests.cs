@@ -153,4 +153,24 @@ public class ThrowingKnivesTargetsTests
             ThrowingKnivesPose.ThrowTicks <= CooldownTicks,
             $"The throw takes {ThrowingKnivesPose.ThrowTicks} ticks, the cooldown is {CooldownTicks}: the next throw would start in the middle of it.");
     }
+
+    [Fact]
+    public void A_knife_in_a_ghouls_head_stays_in_it_while_it_walks()
+    {
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\n.\n.\n.\nG\n."), 1, SturdyGhoul);
+        Equip(world);
+        var ghoul = world.Ghouls[0];
+        AimAt(world, ghoul.Position with { Y = ghoul.Position.Y + ((BodySizes.Ghoul.HeadTop - BodySizes.Ghoul.HeadHeight) / 2f) });
+        ThrowAndWatch(world);
+        Assert.False(ghoul.Body.Contains(Assert.Single(world.StuckKnives).Point, 0.01f), "The test needs the knife in its head, not in its torso.");
+
+        for (var tick = 0; tick < 3 * SimulationClock.TicksPerSecond; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            Assert.All(world.StuckKnives, stuck => Assert.True(
+                ghoul.ShotBodies.Any(body => body.Contains(stuck.Point, 0.01f)), $"The knife hangs outside the ghoul at {stuck.Point} (tick {tick})."));
+        }
+
+        Assert.Single(world.StuckKnives);
+    }
 }

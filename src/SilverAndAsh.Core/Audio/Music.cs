@@ -18,6 +18,12 @@ public enum MusicTrack
     /// <summary>The music of the boss fight (issue #552, "b - Basspuls" from the listening test of #548).</summary>
     BossFight,
 
+    /// <summary>
+    /// The older boss piece (issue #1254, "b - Basspuls"): in the boss's antechamber, and in the boss room once the
+    /// fight is won.
+    /// </summary>
+    Antechamber,
+
     /// <summary>The music of the merchant's room (issue #552, "b - Chor-Atem" from the listening test of #548).</summary>
     Merchant,
 }
