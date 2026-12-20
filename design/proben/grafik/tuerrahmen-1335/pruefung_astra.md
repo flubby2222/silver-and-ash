@@ -1,5 +1,9 @@
 # Prüfung zu #1335 – Türrahmen
 
+## Runde 1 (abgelöst)
+
+Die ursprünglichen Bilder und der damalige Aufruf von `probe.py` gehören zu Commit `c779b856`. Die Nachher-Bilder im aktuellen Ordner zeigen Runde 2.
+
 Stand 20.12.2026, Ausgangscommit `1533f03d`. Blender 5.3, keine neuen Pakete oder Texturen.
 
 ## Ergebnis am Modell
@@ -50,3 +54,63 @@ Die ebenen Kappen in der Türebene ersetzen das alte schräge Dach. `DoorFrameLo
 ## Abschluss
 
 `dotnet build -c Release` mit lokalen Paketquellen lief mit 0 Fehlern und 0 Warnungen. Eine zwischenzeitliche Dateisperre durch den ersten Testlauf wurde durch getrennte Ausgabe behoben. Auch der reguläre Build lief danach erneut erfolgreich. Der letzte vollständige Lauf mit `dotnet test -c Release --no-build -p:BaseOutputPath=bin/verification/` bestand alle 8.030 Tests in 15 min 2 s, 0 übersprungen. Die gezielte Auswahl für Türmodelle, Rahmen und Bewegung bestand alle 112 Tests.
+
+## Runde 2
+
+**Nur schwenken.** Die Verschiebung von 1,14 bzw. 1,29 m und die vergrößerte Sichtbarkeitskugel aus Runde 1 sind zurückgenommen. `DoorPose.cs` und `DoorView.cs` sind identisch mit `1533f03d`. Beide Öffnungsrichtungen nutzen vom ersten bis zum letzten Tick reine Drehungen um die senkrechten Angeln. Die Achsen stehen fest in der Türebene bei z = 0. Die offenen Flügel stehen seitlich in der Öffnung. Die lange Eisentür schwenkt wie im Ausgangsstand bis 80° und ragt dabei mit der freien Kante in den Raum.
+
+### Freiraum im Stein
+
+- **Holz** hat seine Achsen bei x = ±0,77 m. Das Blatt endet bei ±0,84 m. Die äußere Ecke dreht mit 7 cm seitlichem und 7 cm tiefem Versatz, also knapp 9,9 cm Radius. Damit bleibt sie innerhalb der 87,5 cm bis zur Laibung. Die Bänder beginnen an der Achse. Das obere Band endet seitlich bei 52 cm.
+- **Eisen** hat seine Achse bei x = 0,73 m. Das Blatt reicht von −0,835 bis +0,835 m. Die Querbänder enden rechts an der Achse. Ihre Tiefe von 13 cm lässt 5 mm Spiel zum Pfosten bei 86,5 cm.
+- **Beide kleinen Rahmen** behalten das massive Gewände. Der Spitzbogen sitzt in der Mitte der Laibung und reicht je Seite 10 cm bei Holz bzw. 15 cm bei Eisen in die Tiefe. Davor bleibt unter dem 3,36 m hohen Sturz Platz für die schmaleren, 3,22 m hohen Flügelköpfe. Die äußere Öffnung wirkt dadurch rechteckiger. Die innen liegende Spitze ist von beiden Seiten sichtbar.
+- **Boss** hat seine Achsen bei x = ±0,90 m. Das 12 cm dicke Blatt verjüngt sich ab 3,20 m Höhe und endet bei 5,02 m. Die drei Bogenläufe treten auf 50, 30 und 9,5 cm Abstand von der Mitte zurück. Am Ansatz schließen waagerechte Steinflächen die Übergänge zu den tieferen Pfosten. Beim ersten Versuch traf die zu breite Schulter ab 46° den inneren Lauf. Die frühere Verjüngung und die letzte Stufe bei 9,5 cm geben ihr jetzt Platz.
+
+### Stäbe am Bossportal
+
+Die hellen waagerechten Stäbe waren die separaten Kämpferplatten auf 3,075 bis 3,20 m Höhe. Sie liefen bis |x| = 1 m über die Öffnung vor den gestuften Pfosten. Die separat aufgesetzten Sockel hatten denselben Überstand. In `boss_portal.py` entfallen die beiden `zbox`-Aufrufe für Sockel und Kämpfer sowie die äußeren Strebepfeiler mit Deckplatten und Fialen auf beiden Seiten. Es steht kein Teil frei vor der Wand. Die hellen senkrechten Flächen sind die Stirnseiten des geschlossenen dreistufigen Gewändes.
+
+[Boss vorher](bilder/boss_vorher.png) und [Boss nachher](bilder/boss_nachher.png) zeigen den Rahmen ohne Blatt aus 3 m, links frontal und rechts schräg. [Zur Kamera öffnend](bilder/nachher.png) und [von der Kamera weg öffnend](bilder/offen_nachher.png) zeigen denselben Schwenk von beiden Seiten. Je Türart stehen 8 m über 3 m, von oben Holz, Eisen, Boss. Die Spalten zeigen 0°, 40° und Endlage. Alle vier Bilder gesichtet.
+
+**Grenze des Auftrags.** Durchgangsbreiten, Spielregeln und Kollision bleiben unverändert. Damit reichen die unsichtbaren Kollisionskörper am Bossportal noch bis zu 30 cm vor die Wand. Auch die Bogenkollision hat die alten Tiefen. Das kann bei Bewegung am Rand oder bei Schüssen nahe dem Stein auffallen. Geschlossene Flügel haben sichtbare Spalte am Kopffeld. Geprüft wurde der Kontakt von Blatt und Beschlägen mit dem Rahmen, nicht mit anderen Gegenständen im Raum.
+
+### Messprotokoll
+
+Blender 5.3, `probe.py -- messen`, Dreieckspaare nach `durchdringung_pruefen.py` gegen beide Rahmenhälften der Variante A. Beide Richtungen in 0,1°-Schritten einschließlich Endlagen, zusätzlich die geglätteten Winkel der 60-Hz-Öffnung. Doppelte Winkel zählen einmal. Das Schloss ist nur bei 0° vorhanden. Alle vier Wandvarianten nutzen dieselbe Form.
+
+| Tür | Winkel | Stellungen | Treffer zu / 40° / offen | Maximum | Dreiecke Rahmen / beweglich |
+| --- | --- | ---: | --- | ---: | ---: |
+| Holz | −90° bis +90° | 1.905 | 0 / 0 / 0 | 0 | 432 / 768 |
+| Eisen | −80° bis +80° | 1.753 | 0 / 0 / 0 | 0 | 432 / 416 |
+| Boss | −90° bis +90° | 2.061 | 0 / 0 / 0 | 0 | 1.512 / 732 |
+
+Alle zwölf Rahmen haben laut `check_closed.py` null offene Kanten und keine Kanten mit mehr als zwei Flächen. Alle Modellprüfsummen stimmen. Die Quelllisten und die vorhandenen PNG-Texturen sind nach der Neuerzeugung bytegleich.
+
+### Tests gegenüber 1533f03d
+
+- `DoorPoseTests` enthält wieder alle ursprünglichen Prüfungen mit den damaligen Referenzachsen. Der Zusatztest aus Runde 1 prüft jetzt die vollständige Drehmatrix und exakt null Verschiebung in 101 Schritten pro Richtung und Türart.
+- `DoorFrameClosedTests` bezieht auch Wandvariante D ein. `DoorFrameLookTests` prüft zusätzlich D in den gemeinsamen Datensätzen sowie die ebenen Kappen getrennt von der Bogenunterseite. Der Bossrahmen muss jetzt wie die anderen exakt an der Wand enden.
+- `BossPortalTests` prüft A–D. Die Eckpunkte der entfernten Vorsprünge im Modell zu verlangen, würde die Stäbe wieder vorschreiben. Deshalb prüft der Test jetzt die bündigen Wandkanten und für jeden Modellpunkt einschließlich des obersten Bereichs die Wandgrenze und die Lage im bisherigen Kollisionsstein. Die Prüfungen der Laufkanten und der Spielkollision bleiben erhalten.
+
+### Filme und Wiederholung
+
+[Holz](film/normal.mp4) · [Eisen](film/locked.mp4) · [Boss](film/boss.mp4). Aus 3 m, je Tick ein Blender-Bild mit Blick vom Öffnenden, einschließlich Ausgangsbild und Endlage. Die erste Folge läuft mit 60 Bildern je Sekunde, die zweite mit 15 Ausgangsbildern je Sekunde auf 60 ausgegeben. Die Zeitlupe zeigt also jedes Bild viermal. Keine Tonspur.
+
+Aus dem Worktree mit Blender 5.3 und ffmpeg im Suchpfad. Für `boss_vorher` standen vor dem Umbau die Modelle aus `c779b856` im Modellordner. Die übrigen Modi verwenden die neuen GLBs.
+
+```powershell
+$d = 'design/proben/grafik/tuerrahmen-1335'
+$env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force .runde2).FullName
+foreach ($mode in 'messen','bilder','film') {
+    blender -b --python-exit-code 1 -P "$d/probe.py" -- $mode
+}
+New-Item -ItemType Directory -Force "$d/film"
+foreach ($kind in 'normal','locked','boss') {
+    $frames = ".runde2/$kind/%03d.png"
+    ffmpeg -framerate 60 -i $frames -framerate 15 -i $frames -filter_complex "[1:v]fps=60[slow];[0:v][slow]concat=n=2:v=1:a=0[v]" -map "[v]" -an -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart "$d/film/$kind.mp4"
+}
+```
+
+### Abschluss Runde 2
+
+`dotnet build -c Release` mit lokalen Paketquellen lief mit 0 Warnungen und 0 Fehlern. Alle 151 gezielten Tests und anschließend alle 8.031 Tests mit `dotnet test -c Release --no-build` bestanden, 0 übersprungen (12 min 36 s). Die drei MP4s wurden vollständig dekodiert. Laut ffprobe haben sie je eine Videospur ohne Ton, 768 × 432 Pixel, 60 Bilder/s und 275, 395 bzw. 665 Bilder einschließlich der vierfachen Wiederholung in der Zeitlupe.

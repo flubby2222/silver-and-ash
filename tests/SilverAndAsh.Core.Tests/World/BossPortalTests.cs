@@ -245,20 +245,20 @@ public class BossPortalTests
         Assert.Equal(Portal.X, Portal.PushedAcross(Portal.X + 1.5f, 1.2f));
     }
 
-    public static TheoryData<string> PortalModels => new() { "door_frame_boss_a.glb", "door_frame_boss_b.glb", "door_frame_boss_c.glb" };
+    public static TheoryData<string> PortalModels => new() { "door_frame_boss_a.glb", "door_frame_boss_b.glb", "door_frame_boss_c.glb", "door_frame_boss_d.glb" };
 
     [Theory]
     [MemberData(nameof(PortalModels))]
-    public void Every_corner_of_the_model_lies_on_the_stone_and_every_corner_of_the_stone_in_the_model(string file)
+    public void Every_corner_lies_on_the_stone_and_the_jambs_end_flush_at_the_wall(string file)
     {
         // The model in its own measure: x across, y up, z along (portal_front before the door plane, portal_back behind).
-        // Only the pinnacles on the cover plates (above 5.45 m) are left out of the stone.
+        // The old projecting blocks remain in collision only (#1335).
         var vertices = Vertices(RepositoryFiles.Find($"assets/models/{file}"));
-        var pinnacles = BossPortalShape.Blocks[^1].Top + 0.001f;
         Assert.NotEmpty(vertices);
 
-        foreach (var vertex in vertices.Where(vertex => vertex.Y <= pinnacles))
+        foreach (var vertex in vertices)
         {
+            Assert.InRange(MathF.Abs(vertex.Z), 0f, BossPortalShape.HalfDepth);
             Assert.True(OnTheStone(vertex), $"{file}: {vertex} lies off the stone.");
         }
 
@@ -291,7 +291,7 @@ public class BossPortalTests
         }
 
         // The edges where the stone meets the passage and the room: of every run its face at the floor and at the
-        // springing, of every block before the wall its eight corners - in front of the door plane and behind it.
+        // springing, and the four flush wall corners on each face.
         static IEnumerable<Vector3> Corners()
         {
             foreach (var face in new[] { 1f, -1f })
@@ -306,14 +306,11 @@ public class BossPortalTests
                     }
                 }
 
-                foreach (var block in BossPortalShape.Blocks.Skip(BossPortalShape.Runs))
+                foreach (var across in new[] { -BossPortalShape.HalfWidth, BossPortalShape.HalfWidth })
                 {
-                    foreach (var across in new[] { block.AcrossFrom, block.AcrossTo })
+                    foreach (var up in new[] { 0f, BossPortalShape.Spring, BossPortalShape.Height })
                     {
-                        foreach (var up in new[] { block.Bottom, block.Top })
-                        {
-                            yield return new Vector3(across, up, face * block.AlongTo);
-                        }
+                        yield return new Vector3(across, up, face * BossPortalShape.HalfDepth);
                     }
                 }
             }

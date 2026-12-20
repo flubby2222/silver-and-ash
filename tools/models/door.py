@@ -15,7 +15,7 @@ Je Tuerart zwei Sorten Dateien:
   door_<art>.glb               nur bewegliche Teile (leaf_a, leaf_b bzw. leaf, lock), kein Stein; jeder Fluegel traegt seinen
                                Teil vom Kopffeld (Issue #429; bis dahin stand das in einem festen Knoten "portal").
                                Eigener Atlas 128 x 128, 32 Farben.
-  door_frame_<art>_<v>.glb     der Steinrahmen fuer die Wandvariante v (a, b, c): Knoten "portal_front" (Stein der +z-Seite)
+  door_frame_<art>_<v>.glb     der Steinrahmen fuer die Wandvariante v (a, b, c, d): Knoten "portal_front" (Stein der +z-Seite)
                                und "portal_back" (Stein der -z-Seite), beide fest. Atlas 128 x 64: links die echte
                                Wand-Textur der Variante (assets/textures/catacomb_wall*.png, bitgleich, nur gelesen), rechts
                                dieselbe Kachel als Werkstein (heller, siehe werk_tile).
@@ -31,7 +31,7 @@ assets/textures/textures.sha256 und schlaegt fehl, bis dieses Skript neu gelaufe
 
 Die Rahmen der Normal- und der Locked-Tuer sind rundum geschlossen (Issue #750): Knoten fuer Knoten kein Rand, keine Kante mit
 mehr als zwei Flaechen (tools/models/check_closed.py, geprueft von einem Test). Wie am Bossportal laufen die Gewaende bis zur Tuerebene.
-Die Fluegel fahren vor dem Schwenken aus dem Bogen (DoorPose, #1335). Die Risswand hat nur den Knoten "cracks". Wie das Spiel die Teile bewegt:
+Die Fluegel schwenken um feste Achsen im lichten Querschnitt (DoorPose, #1335). Die Risswand hat nur den Knoten "cracks". Wie das Spiel die Teile bewegt:
 docs/modelle.md (Tueren).
 """
 import hashlib
@@ -271,18 +271,18 @@ def faces(t, proud):
 
 def leaf_rect(name, side, thick, top, kind, inner=0.005, fittings_top=None):
     """Rechteckiger Fluegel bis `top` (dem Bogenansatz: die Bretter laufen ohne Fuge ins Kopffeld, Issue #543); Scharnierkante
-    5 mm innerhalb des Bogenfusses; der Fluegel schwingt dort um y. Der Steinpfosten (im Rahmen) fuellt den Rest bis zur Zellgrenze.
+    eingerueckt um die Tiefe der Baender; der Fluegel schwingt dort um y. Der Steinpfosten (im Rahmen) fuellt den Rest bis zur Zellgrenze.
     Beschlag wie in Runde 1, hellere Baender; das oberste Band sitzt 0,25 unter `fittings_top` (ohne Angabe: `top`)."""
-    px = side * (ARCH_FOOT - 0.005)
+    px = side * 0.77
     part = Part(name, (px, 0, 0), UV)
     t = thick / 2
-    lo, hi = sorted((px, side * inner))
+    lo, hi = sorted((side * 0.84, side * inner))
     part.box((lo, 0, -t), (hi, top, t), lambda n: "planks" if abs(n.z) > 0.9 else "edge")
     for z0, z1 in faces(thick, 0.025):
         for y in (0.45, 1.0, (top if fittings_top is None else fittings_top) - 0.25):
             strap(part, px, side, y, 0.8, 0.075, z0, z1)
         if kind == "normal":
-            rx = px - side * 0.7
+            rx = side * 0.195
             ring_pull(part, rx, 1.15, z0, 0.1, 0.03, z1 - z0)
             part.box((rx - 0.045, 1.25, z0), (rx + 0.045, 1.32, z1), "iron")
     return part
@@ -363,15 +363,6 @@ def to3(side_x, side_z, x, y, z):
     return (side_x * x, y, side_z * z)
 
 
-def arch_ring(part, xc, R_out, R_in, spring, z, side_z, field, n=6):
-    """Bogenring zwischen den Radien R_out und R_in (gleiche Mitte) in der Ebene |z| = z, beide Haelften."""
-    a, b = arc_pts(xc, R_out, spring, n), arc_pts(xc, R_in, spring, n)
-    for sx in (1, -1):
-        for j in range(n):
-            quad(part, to3(sx, side_z, a[j][0], a[j][1], z), to3(sx, side_z, a[j + 1][0], a[j + 1][1], z),
-                 to3(sx, side_z, b[j + 1][0], b[j + 1][1], z), to3(sx, side_z, b[j][0], b[j][1], z), (0, 0, side_z), field)
-
-
 def arc_reveal(part, xc, R, spring, z_from, z_to, side_z, field, n=6):
     """Leibung des Bogens vom Radius R zwischen den Tiefen z_from und z_to (Normale ins Innere)."""
     a = arc_pts(xc, R, spring, n)
@@ -381,18 +372,6 @@ def arc_reveal(part, xc, R, spring, z_from, z_to, side_z, field, n=6):
             hint = (sx * (xc - mx), spring - my, 0)
             quad(part, to3(sx, side_z, a[j][0], a[j][1], z_from), to3(sx, side_z, a[j + 1][0], a[j + 1][1], z_from),
                  to3(sx, side_z, a[j + 1][0], a[j + 1][1], z_to), to3(sx, side_z, a[j][0], a[j][1], z_to), hint, field)
-
-
-def spandrel_caps(part, xc, R, spring, top, side_z, z, field, n=6):
-    """Bogenfeld: Ecken ueber dem Bogen bis zur Zellkante x = +-1 und zur Decke, buendig in der Wandebene |z| = z."""
-    a = arc_pts(xc, R, spring, n)
-    ring = [(a[0][0], spring)] + a + [(0.0, top)]
-    ring = [p for k, p in enumerate(ring) if k == 0 or abs(p[0] - ring[k - 1][0]) + abs(p[1] - ring[k - 1][1]) > 1e-7]
-    corner = (a[0][0], top)
-    for sx in (1, -1):
-        for p, q in zip(ring, ring[1:]):
-            emit(part, [to3(sx, side_z, corner[0], corner[1], z), to3(sx, side_z, p[0], p[1], z), to3(sx, side_z, q[0], q[1], z)],
-                 (0, 0, side_z), field)
 
 
 LEAF_TOP_N = 1.94               # Normal: Bezug fuer das oberste Beschlagband (bis #543 auch die Oberkante des Fluegels)
@@ -543,20 +522,31 @@ def frame_normal(kind):
     post = 1 - (POST_N if kind == "normal" else POST_L)
     spring = SPRING_N
     for part, sz in zip(parts, (1, -1)):
-        spandrel_caps(part, xc, radius + 0.125, spring, H, sz, 1, "stone")
-        arch_ring(part, xc, radius + 0.125, radius, spring, depth, sz, "werk")
-        arc_reveal(part, xc, radius + 0.125, spring, 1, depth, sz, "stone")
-        arc_reveal(part, xc, radius, spring, depth, 0.07, sz, "stone")
+        # Der Spitzbogen sitzt in der Mitte. Vor ihm auf beiden Seiten
+        # Platz bis zum Sturz fuer die ausschwenkende Spitze lassen.
+        step = 0.1 if kind == "normal" else 0.15
+        lintel = 3.36
+        arc_reveal(part, xc, radius, spring, step, 0.07, sz, "stone")
         arc_reveal(part, xc, radius, spring, 0.07, 0, sz, "stone")
         for sx in (1, -1):
             def point(x, y, z):
                 return (sx * x, y, sz * z)
 
             # Front und Innenseite des Gewaendes, waagerechter Absatz am Ansatz.
-            step = 0.1 if kind == "normal" else 0.15
             foot = ARCH_FOOT
-            quad(part, point(foot, 0, depth), point(1, 0, depth), point(1, spring, depth),
-                 point(foot, spring, depth), (0, 0, sz), "werk")
+            arch = arc_pts(xc, radius, spring)
+            for a, b in zip(arch, arch[1:] + [(0, lintel)]):
+                emit(part, [point(foot, lintel, step), point(*a, step), point(*b, step)], (0, 0, sz), "werk")
+            quad(part, point(0, lintel, step), point(foot, lintel, step), point(foot, lintel, depth),
+                 point(0, lintel, depth), (0, -1, 0), "stone")
+            quad(part, point(foot, spring, step), point(foot, spring, depth), point(foot, lintel, depth),
+                 point(foot, lintel, step), (-sx, 0, 0), "stone")
+            quad(part, point(foot, 0, depth), point(1, 0, depth), point(1, lintel, depth),
+                 point(foot, lintel, depth), (0, 0, sz), "werk")
+            quad(part, point(0, lintel, depth), point(1, lintel, depth), point(1, lintel, 1),
+                 point(0, lintel, 1), (0, -1, 0), "stone")
+            quad(part, point(0, lintel, 1), point(1, lintel, 1), point(1, H, 1),
+                 point(0, H, 1), (0, 0, sz), "stone")
             for x, z0, z1 in ((post, 0, step), (foot, step, depth)):
                 quad(part, point(x, 0, z0), point(x, 0, z1), point(x, spring, z1),
                      point(x, spring, z0), (-sx, 0, 0), "stone")
@@ -573,7 +563,7 @@ def frame_normal(kind):
                 flat(part, [point(1, H, 0), point(*a, 0), point(*b, 0)], (0, 0, -sz))
             flat(part, [point(post, 0, 0), point(1, 0, 0), point(1, spring, 0), point(post, spring, 0)], (0, 0, -sz))
             flat(part, [point(0, H, 0), point(1, H, 0), point(1, H, 1), point(0, H, 1)], (0, 1, 0))
-            for y0, y1, z in ((0, spring, depth), (spring, H, 1)):
+            for y0, y1, z in ((0, lintel, depth), (lintel, H, 1)):
                 flat(part, [point(1, y0, 0), point(1, y1, 0), point(1, y1, z), point(1, y0, z)], (sx, 0, 0))
         weld(part)
     return parts
@@ -583,34 +573,35 @@ def head_normal(part, kind, sides):
     """Kopffeld (Holz oder Eisenplatten) im Bogen des Laufs: die Haelften `sides` an den Fluegel `part` (Issue #429: bis #303
     stand das Kopffeld fest im Knoten "portal" und blieb beim Oeffnen stehen). Der Fluegel reicht bis an den Bogenansatz;
     Querband und Fuellstueck auf der Fuge sind weg (Issue #543: ein Rest aus der Zeit vor #429, das Urteil des Menschen)."""
-    hw = 0.86
-    apex = SPRING_N + math.sqrt(1.4225 ** 2 - 0.5625 ** 2)
-    head_panel(part, hw, SPRING_N, apex, -0.07, 0.07, "planks" if kind == "normal" else "plate", sides)
+    hw = 0.73 if kind == "normal" else 0.68
+    apex = 3.22
+    head_panel(part, hw, SPRING_N, apex, -0.045, 0.045, "planks" if kind == "normal" else "plate", sides)
     if kind == "normal":                                                                # ein Band im Kopf, spitz zulaufend
         for s in sides:
-            for z0, z1 in faces(0.14, 0.025):
-                strap(part, s * 0.74, s, 2.5, 0.9, 0.065, z0, z1)
+            for z0, z1 in faces(0.09, 0.02):
+                strap(part, s * 0.52, s, 2.5, 0.9, 0.065, z0, z1)
 
 
 
 def locked_leaf():
-    x_j, thick = 1.0, 0.14
-    px = x_j - POST_L - 0.005
+    thick = 0.14
+    px = 0.73
+    edge = 0.835
     part = Part("leaf", (px, 0, 0), UV)
     t = thick / 2
-    part.box((-0.86, 0, -t), (px, SPRING_N, t), "edge")                 # bis an den Bogenansatz (Issue #543)
+    part.box((-edge, 0, -t), (edge, SPRING_N, t), "edge")                 # bis an den Bogenansatz (Issue #543)
     cols, rows, gap = 2, 3, 0.03
-    width = px + 0.86
+    width = 2 * edge
     cw, rh = (width - gap * (cols + 1)) / cols, (SPRING_N - gap * (rows + 1)) / rows
     for z0, z1 in faces(thick, 0.02):
         for i in range(cols):
             for j in range(rows):
-                x0 = -0.86 + gap + i * (cw + gap)
+                x0 = -edge + gap + i * (cw + gap)
                 y0 = gap + j * (rh + gap)
                 part.box((x0, y0, z0), (x0 + cw, y0 + rh, z1), "plate")
         za, zb = (z1, z1 + 0.04) if z1 > 0 else (z0 - 0.04, z0)
         for y in (0.4, 1.0, 1.55):
-            part.box((-0.86, y - 0.09, za), (px, y + 0.09, zb), "iron")
+            part.box((-edge, y - 0.09, za), (px, y + 0.09, zb), "iron")
         for x in (-0.65, 0.5):
             part.box((x - 0.07, 0.0, za), (x + 0.07, SPRING_N, zb), "iron")
     return part

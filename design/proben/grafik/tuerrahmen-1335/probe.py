@@ -1,4 +1,4 @@
-"""Blender -b -P probe.py -- vorher|nachher (aus dem Repository)."""
+"""Blender -b -P probe.py -- boss_vorher | messen | bilder | film."""
 import math
 import sys
 from pathlib import Path
@@ -8,54 +8,112 @@ import numpy as np
 here = Path(__file__).resolve().parent
 root = here.parents[3]
 sys.path.insert(0, str(root / "tools/models"))
-import durchdringung_pruefen as check
 sys.path.insert(0, str(here.parent / "tuerrahmen-715"))
+import durchdringung_pruefen as check
 import fotos
+import psx
 
-stage = sys.argv[-1]
-fotos.SIZE = (384, 216)
-rows = []
-opened = []
+work = root / ".runde2"
+psx.TMP = str(work / "psx_passes")
+
+mode = sys.argv[-1]
+output = here / "bilder"
 fov = math.degrees(2 * math.atan(math.tan(math.radians(35)) * 16 / 9))
-for kind in ("normal", "locked", "boss"):
-    fotos.scene(kind)
-    leaves = check.objs(["leaf"])
-    lock = check.objs(["lock"])
+
+
+def pose(angle):
+    for o in leaves:
+        o.rotation_mode = "XYZ"
+        o.rotation_euler.z = math.radians(angle if o.name != "leaf_b" else -angle)
+    for o in lock:
+        o.hide_render = angle != 0
+    bpy.context.view_layer.update()
+
+
+def shot(distance, side=1):
+    for obj in leaves:
+        fotos.write_light(obj)
+    return fotos.shot((0, 1.6, side * distance), (0, target, 0), fov)
+
+
+def boss_detail(label):
+    for obj in leaves:
+        obj.hide_render = True
+    fotos.SIZE = (560, 560)
+    images = [fotos.shot(eye, (0, 2.75, 0), 112) for eye in ((0, 1.6, 3), (1.8, 1.6, 2.4))]
+    fotos.save_png(np.hstack(images)[::-1], str(output / (label + ".png")))
+
+
+def swing(tick):
+    t = tick / ticks
+    return limit * t * t * (3 - 2 * t)
+
+
+def measure():
     dg = bpy.context.evaluated_depsgraph_get()
     frames = [check.tree(o, dg)[0] for o in check.objs(["portal"])]
     assert len(frames) == 2 and leaves
-    limit = 80 if kind == "locked" else 90
-    pictures = {8: [], 3: []}
-    poses = [(a, 0) for a in range(-limit, limit + 1)]
-    if stage == "nachher":
-        travel = 1.29 if kind == "boss" else 1.14
-        poses = [(0, i / 100) for i in range(-round(travel * 100), round(travel * 100) + 1)]
-        poses += [(a, math.copysign(travel, a)) for a in range(-limit, limit + 1) if a]
     worst = 0
-    target = 2.85 if kind == "boss" else 1.7
-    for angle, shift in poses:
-        for o in leaves:
-            o.location.y = -shift
-            o.rotation_mode = "XYZ"
-            o.rotation_euler.z = math.radians(angle if o.name != "leaf_b" else -angle)
-        for o in lock:
-            o.hide_render = angle != 0
-        bpy.context.view_layer.update()
+    # Auch Zwischenwinkel und die tatsaechlichen Oeffnungsticks beider Seiten.
+    angles = {i / 10 for i in range(-10 * limit, 10 * limit + 1)}
+    for tick in range(ticks + 1):
+        angle = swing(tick)
+        angles.update((angle, -angle))
+    for angle in sorted(angles):
+        pose(angle)
         hits = 0
         for o in leaves + (lock if angle == 0 else []):
             mesh = check.tree(o, dg)[0]
             hits += sum(len(mesh.overlap(frame)) for frame in frames)
         worst = max(worst, hits)
-        print("MESSUNG", kind, angle, hits, shift, flush=True)
-        if (angle == 0 and shift == 0) or angle in (40, limit):
-            for distance, images in pictures.items():
-                images.append(fotos.shot((0, 1.6, distance), (0, target, 0), fov))
-        if stage == "nachher" and angle == -limit:
-            opened.append(np.hstack([fotos.shot((0, 1.6, d), (0, target, 0), fov) for d in (8, 3)]))
-    print("MAXIMUM", kind, worst)
-    if stage == "nachher" and worst:
-        raise RuntimeError(f"{kind}: {worst} Schnittpaare")
-    rows.extend(np.hstack(images) for images in pictures.values())
-fotos.save_png(np.vstack(rows)[::-1], str(here / "bilder" / (stage + ".png")))
-if stage == "nachher":
-    fotos.save_png(np.vstack(opened)[::-1], str(here / "bilder/offen_nachher.png"))
+        if hits or angle in (0, 40, limit):
+            print("MESSUNG", kind, angle, hits)
+    print("MAXIMUM", kind, worst, "STELLUNGEN", len(angles))
+    return worst
+
+
+rows = {1: [], -1: []}
+failures = []
+for kind, ticks in (("normal", 54), ("locked", 78), ("boss", 132)):
+    if mode == "boss_vorher" and kind != "boss":
+        continue
+    fotos.scene(kind)
+    leaves = check.objs(["leaf"])
+    lock = check.objs(["lock"])
+    limit = 80 if kind == "locked" else 90
+    target = 2.85 if kind == "boss" else 1.7
+    if mode == "boss_vorher":
+        boss_detail(mode)
+    elif mode == "messen":
+        if measure():
+            failures.append(kind)
+    elif mode == "bilder":
+        fotos.SIZE = (512, 288)
+        for side in rows:
+            for distance in (8, 3):
+                images = []
+                for angle in (0, 40, limit):
+                    pose(angle)
+                    images.append(shot(distance, side))
+                rows[side].append(np.hstack(images))
+        if kind == "boss":
+            boss_detail("boss_nachher")
+    elif mode == "film":
+        fotos.SIZE = (768, 432)
+        path = work / kind
+        path.mkdir(parents=True, exist_ok=True)
+        for tick in range(ticks + 1):
+            frame = path / f"{tick:03d}.png"
+            if frame.is_file() and "--fortsetzen" in sys.argv:
+                continue
+            psx.TMP = str(path / f"passes_{tick:03d}")
+            pose(-swing(tick))
+            fotos.save_png(shot(3)[::-1], str(frame))
+    else:
+        raise ValueError(mode)
+
+if failures:
+    raise RuntimeError(f"Schnitte bei {failures}")
+if mode == "bilder":
+    for side, name in ((1, "nachher"), (-1, "offen_nachher")):
+        fotos.save_png(np.vstack(rows[side])[::-1], str(output / (name + ".png")))
