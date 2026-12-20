@@ -135,6 +135,17 @@ public sealed class Ghoul : IEnemy
     /// <summary>True once its health reached 0.</summary>
     public bool IsDead => Health == 0;
 
+    bool IEnemy.CanBeHealed => true;
+
+    float IEnemy.BodyMiddleHeight => BodySizes.Ghoul.Height * _body / 2f;
+
+    int IEnemy.Heal(int amount)
+    {
+        var given = Healing.Amount(Health, MaxHealth, amount);
+        Health += given;
+        return given;
+    }
+
     /// <summary>Elite for a variant ghoul (issue #1315), ordinary for the rest.</summary>
     public EnemyClass Class => IsVariant ? EnemyClass.Elite : EnemyClass.Normal;
 

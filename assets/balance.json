@@ -199,7 +199,15 @@
     "recoverTime": 1.4,                 // s of rest after the blow
     "frontHalfAngle": 60,               // degrees to the side of its looking direction that still count as "in front"
     "frontDamageFactor": 0.1,           // what a hit from the front still does (at least 1 point); side and back do all
-    "repathTime": 0.5                   // s between path searches
+    "repathTime": 0.5,                  // s between path searches
+    "ringRadius": 4,                    // m: the light ring (#1332) reaches this far round it - hurts players, heals other enemies (provisional)
+    "ringTriggerRange": 5,              // m: it plants its staff when a player it goes after is this close and the ring is ready
+    "ringWindUpTime": 1.8,              // s of warning before the ring goes out - longer than the blow's
+    "ringDamage": 25,                   // what the ring does to every player in it who is not in the air
+    "ringHeal": 60,                     // health every other living enemy in the ring gets back (never above its maximum)
+    "ringHeight": 0.6,                  // m above its floor: a player higher up (jumping) is above the ring and not hit
+    "ringInterval": 9,                  // s from one ring to the next (counted from the ring)
+    "ringIntervalHurtAllies": 5         // the same, as long as another enemy in the ring is hurt
   },
 
   // Gorm, the Chained - the troll, boss of level 0 (decision record 0007).
