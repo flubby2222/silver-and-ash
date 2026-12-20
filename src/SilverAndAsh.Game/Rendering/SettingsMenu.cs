@@ -6,7 +6,7 @@ using SilverAndAsh.Game.Input;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The settings (issue #349), from the title screen and from the Esc menu: mouse sensitivity, three volumes and window
+/// The settings (issue #349), from the title screen and from the Esc menu: mouse sensitivity, three volumes, camera shake and window
 /// or full screen. Left/Right change a value, the mouse drags a slider (issue #426); every change counts at once.
 /// What a value means and where it may go is decided by <see cref="GameSettings"/>.
 /// </summary>
@@ -16,8 +16,9 @@ internal static class SettingsMenu
     public const int Master = 1;
     public const int Effects = 2;
     public const int Ambience = 3;
-    public const int Display = 4;
-    public const int Back = 5;
+    public const int Shake = 4;
+    public const int Display = 5;
+    public const int Back = 6;
 
     private static readonly Color Shade = new(0, 0, 0, 160);
 
@@ -41,6 +42,7 @@ internal static class SettingsMenu
             Master => settings.ChangedMasterVolume(step),
             Effects => settings.ChangedEffectsVolume(step),
             Ambience => settings.ChangedAmbienceVolume(step),
+            Shake => settings.ChangedCameraShake(step),
             Display => settings with { FullScreen = !settings.FullScreen },
             _ => settings,
         };
