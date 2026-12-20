@@ -159,6 +159,22 @@ public class EnemyLifeBarLayoutTests
     }
 
     [Fact]
+    public void The_limit_is_the_bars_own_and_lies_below_the_sight_of_the_labels()
+    {
+        // The limit must be what decides here, not ShowroomLabelSight.MaxDistance (16 m): the eye stands exactly 5 cm
+        // short of the limit and 5 cm past it from the bar's anchor, in the open row, in front of the camera.
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\n.\n.\n.\n.\n.\n.\nG"));
+        var anchor = Assert.Single(EnemyLifeBarLayout.Of(world, world.Player.EyePosition + (Forward * 6f), Forward, true)).Anchor;
+        Assert.True(EnemyLifeBarLayout.LimitMetres + 0.05f < 16f);
+
+        var inside = EnemyLifeBarLayout.Of(world, anchor - (Forward * (EnemyLifeBarLayout.LimitMetres - 0.05f)), Forward, true);
+        var outside = EnemyLifeBarLayout.Of(world, anchor - (Forward * (EnemyLifeBarLayout.LimitMetres + 0.05f)), Forward, true);
+
+        Assert.Equal(EnemyLifeBarLayout.LimitMetres - 0.05f, Assert.Single(inside).Distance, 3);
+        Assert.Empty(outside);
+    }
+
+    [Fact]
     public void A_bar_behind_the_camera_is_not_shown()
     {
         var world = new GameWorld(LevelParser.Parse("P\n.\n.\nG"));
@@ -237,8 +253,34 @@ public class EnemyLifeBarLayoutTests
 
         Assert.Equal(bottomLift, bar.BottomLiftPx);
         Assert.Equal(topLift, bar.TopLiftPx);
-        // The strip for the damage numbers (#343) starts at the top of the bar and is not taken by anything else.
+        // The strip for the damage numbers (#343) starts at the top of the bar: the timers start above it.
         Assert.Equal(10, EnemyLifeBarLayout.NumberStripPx);
+        Assert.Equal(topLift + 10, bar.TimerLiftPx);
+    }
+
+    [Fact]
+    public void The_game_lifts_the_timers_by_the_lift_that_leaves_the_strip_free_and_the_bar_by_the_lift_of_the_timers()
+    {
+        // The drawing is in Game and has no tests: this holds that it asks the layout for the lift with the strip, never for
+        // the bar's top alone, and hands the timers' lift (stun sparks, flames) on to the bars.
+        var painter = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/WorldPainter.cs"));
+
+        Assert.Contains("bar => bar.TimerLiftPx", painter);
+        Assert.DoesNotContain("bar.TopLiftPx", painter);
+        Assert.Contains("readout => readout.TimerLift", painter);
+    }
+
+    [Fact]
+    public void A_bar_stands_as_high_as_the_timers_of_the_enemy_when_the_stun_sparks_lift_them()
+    {
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\nG"));
+        var id = Assert.Single(world.Enemies).Id;
+        var plain = Assert.Single(Bars(world)).Anchor;
+
+        var lifted = Assert.Single(EnemyLifeBarLayout.Of(
+            world, world.Player.EyePosition, Forward, true, new Dictionary<int, float> { [id] = 0.4f })).Anchor;
+
+        Assert.Equal(plain.Y + 0.4f, lifted.Y, 3);
     }
 
     // ---- The gem colours of the palette -------------------------------------------------------------------------------

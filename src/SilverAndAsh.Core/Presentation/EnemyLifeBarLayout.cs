@@ -25,6 +25,12 @@ public sealed record EnemyLifeBar(int EnemyId, EnemyClass Class, float Share, Ve
 
     /// <summary>How far the top of the bar (with the finials of an elite plus) stands above the head: what the strip takes.</summary>
     public int TopLiftPx => BottomLiftPx + HeightPx + EnemyLifeBarLayout.FinialPx(Class);
+
+    /// <summary>
+    /// How far the lowest line of the status timers stands above the head: over the bar and over the strip of
+    /// <see cref="EnemyLifeBarLayout.NumberStripPx"/> pixels that stays free for the damage numbers (issue #343).
+    /// </summary>
+    public int TimerLiftPx => TopLiftPx + EnemyLifeBarLayout.NumberStripPx;
 }
 
 /// <summary>
@@ -34,7 +40,7 @@ public sealed record EnemyLifeBar(int EnemyId, EnemyClass Class, float Share, Ve
 /// <b>Room for the damage numbers (#343):</b> the bar takes a fixed strip over the head - <see cref="GapAboveHeadPx"/> of air,
 /// then the frame (<see cref="HeightPx"/>, with the gem hanging below it and the finials of an elite plus above it). The strip
 /// of <see cref="NumberStripPx"/> pixels directly above the bar's top stays free for the numbers; the timers of the status
-/// effects stand above the bar and are lifted by <see cref="EnemyLifeBar.TopLiftPx"/>.
+/// effects stand above that strip and are lifted by <see cref="EnemyLifeBar.TimerLiftPx"/>.
 /// </para>
 /// </summary>
 public static class EnemyLifeBarLayout
@@ -111,7 +117,16 @@ public static class EnemyLifeBarLayout
     /// alive and out, whose class shows a bar (<see cref="ShowsBar"/>), that stands within <see cref="LimitMetres"/>, in front
     /// of the camera and not behind a wall (<see cref="ShowroomLabelSight"/>, as the status timers).
     /// </summary>
-    public static IReadOnlyList<EnemyLifeBar> Of(GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn)
+    public static IReadOnlyList<EnemyLifeBar> Of(GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn) =>
+        Of(world, eye, forward, ordinaryBarsOn, null);
+
+    /// <summary>
+    /// The same, with the bar standing as high above the head as the timers of the status effects do
+    /// (<paramref name="timerLift"/>: enemy id to <see cref="EnemyStatusReadout.TimerLift"/> in metres), so it does not
+    /// cover the sparks of a stun or the flames.
+    /// </summary>
+    public static IReadOnlyList<EnemyLifeBar> Of(
+        GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn, IReadOnlyDictionary<int, float>? timerLift)
     {
         ArgumentNullException.ThrowIfNull(world);
         var bars = new List<EnemyLifeBar>();
@@ -125,7 +140,8 @@ public static class EnemyLifeBarLayout
             var body = enemy.Body;
             var head = enemy.ShotBodies.MaxBy(shot => shot.Position.Y + shot.Height);
             var top = head.Position.Y + head.Height - body.Position.Y;
-            var anchor = enemy.ShownPosition + new Vector3(0f, top + HeadClearance, 0f);
+            var lift = timerLift is not null && timerLift.TryGetValue(enemy.Id, out var metres) ? metres : 0f;
+            var anchor = enemy.ShownPosition + new Vector3(0f, top + HeadClearance + lift, 0f);
             var distance = Vector3.Distance(eye, anchor);
             if (distance > LimitMetres || Vector3.Dot(anchor - eye, forward) < 0.5f || !ShowroomLabelSight.Sees(world.Level, eye, anchor))
             {
