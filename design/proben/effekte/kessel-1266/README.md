@@ -1,0 +1,92 @@
+# Probestück #1266: brodelnder Hängekessel (Effekte, Runde 1)
+
+Modell: Hängekessel des Grafikdesigners (`design/proben/grafik/kessel-1266/modell/kessel_haengend.glb`, nur gelesen).
+Alles entsteht per Skript, nichts heruntergeladen. Dies ist ein Probestück außerhalb des Spiels; nichts in `assets/` oder `src/`.
+
+## Dateien
+
+| Clip (mp4 + GIF in `clips/`, Bildstreifen in `streifen/`) | Inhalt |
+|---|---|
+| `simmern_2m`, `simmern_4m` | sanftes Simmern mit Feuer |
+| `kochen_2m`, `kochen_4m` | starkes Kochen mit Feuer |
+| `nur_sud_simmern_2m/4m`, `nur_sud_kochen_2m/4m` | Vergleich: nur Sud, Dampf und Blasen, ohne Feuer, ohne Feuerlicht |
+
+- Alle Clips: Spielbild 854 x 480 (70 Grad senkrecht, Augenhöhe 1,6 m, Blick auf den Kessel), Schleife genau 1 s = 60 Ticks in 20 Bildern (alle 3 Ticks). Das GIF ist 1:1, die mp4 ist dieselbe Schleife dreimal, mit Nearest-Neighbour auf 1708 x 960 vergrößert (keine Weichzeichnung).
+- Bildstreifen: 10 Bilder, alle 6 Ticks, Ausschnitt um den Kessel (4 m: 2-fach vergrößert). Die Zahl in der Ecke ist der Tick.
+- `messwerte.json`: alle Zahlen unten, vom Skript gemessen.
+- Das Skript erzeugt alles neu: `"<Blender>/5.3/python/bin/python.exe" -I kessel_effekt.py` (Blender-Python hat NumPy; ffmpeg im PATH für die mp4, sonst `--ohne-mp4`). Zwei Läufe hintereinander liefern byte-gleiche Dateien (mit `git status` geprüft). Dauer etwa 2,5 Minuten.
+- `kessel_szene.py`: glb-Rasterer mit G-Puffer (Weltposition, Normale, Albedo, Tiefe je Bildpunkt), Licht, Nebel und 15-Bit-Körnung wie in `level.fs`. Ein Näherungsbau des Spiel-Shaders wie bei den früheren Proben, kein Spielbild.
+
+## Was zu sehen ist
+
+- **Sud:** Blasen wachsen (35 bis 100 % ihrer Größe), platzen in fünf Tropfen und eine gestrichelte Welle auf dem Sud. Der Sud schwankt leicht (Textur verschoben, ganzzahlige Frequenzen), ein heller Streifen wandert darüber. Bleibt in der Haut/Knochen-Reihe der Hauptpalette.
+- **Dampf:** grobe Zellen aus Stein 10 bis 12, mit dem 4 x 4-Punktmuster als „Dichte“ statt Alphawert, steigt über den Rand, wächst, löst sich auf.
+- **Feuer:** dieselben Mittel wie Fackel und Reinigende Flamme: Flammenzungen als Daumenkino (9 x 15 Texel, 5 Bilder, alle 6 Ticks ein Bild, Messing/Gold 7, 6, 5, 3), Glut am Boden der Feuerstelle (Messing 3 bis 7, pulsiert), wenige Funken (Messing 7, 6, 4). Zungen und Glut werden von Steinen und Kessel verdeckt (Tiefenprüfung).
+- **Licht:** ein Punktlicht unter dem Kessel in Messing 5, Modell der Fackel (`(1 - d/R)^2`, weicher Abfall, keine Stufenringe, kein Glühen), Stärke schwankt, die Lichtmitte wandert.
+- **Rot:** Das Feuer nutzt nur die Messing/Gold-Reihe, nie Blutrot. Rot bleibt Blut, Treffern, Gefahr und Vampirischem vorbehalten (Art Bible, Effekte); das Licht ist Messing 5 wie bei der Fackel. Dampf ist Stein, Sud und Blasen sind Haut/Knochen.
+
+## Messwerte (alle aus dem Skript, siehe messwerte.json)
+
+**Sud sichtbar (Blick auf y = 0,7 m, wie die Messung des Grafikdesigners):**
+
+| Abstand | Bildpunkte je Meter | Sud sichtbar | Rahmen | Anteil Bild | vom Rand verdeckt |
+|---|---|---|---|---|---|
+| 2 m | 171 | 4628 px | 136 x 44 | 1,13 % | 51,5 % (9540 px ohne Verdeckung) |
+| 4 m | 86 | 522 px | 68 x 11 | 0,13 % | 72,7 % (1910 px ohne Verdeckung) |
+
+Das weicht von der Annahme im Auftrag ab (etwa 80 x 40 px, ein Viertel verdeckt): Bei 2 m ist die Fläche breiter (136 px), aber knapp zur Hälfte verdeckt; bei 4 m bleibt ein Streifen von 11 Bildpunkten Höhe.
+
+**Teilchengrößen in Bildpunkten (Hoch/niedrig über alle 20 Bilder):**
+
+| Teilchen | 2 m simmern | 2 m kochen | 4 m simmern | 4 m kochen |
+|---|---|---|---|---|
+| Blase (Durchmesser) | 3 bis 12 | 6 bis 19 | 3 bis 6 | 3 bis 10 |
+| Tropfen beim Platzen | 2 | 2 bis 3 | 2 | 2 |
+| Dampfzelle (Kante) | 3 | 3 | 2 | 2 |
+| Flammen-Texel (Kante) | 2 bis 3 | 3 bis 5 | 2 | 2 bis 3 |
+| Flammenzunge (Höhe) | 30 bis 45 | 45 bis 75 | 30 | 30 bis 45 |
+| Glut | 4 bis 5 | 4 bis 5 | 2 bis 3 | 2 bis 3 |
+| Funke | 4 bis 5 | 4 bis 6 | 2 bis 3 | 2 bis 3 |
+
+Alle Teilchen sind mindestens 2 Bildpunkte groß (Regel: nie unter einem Pixel; hier auf 2 gerundet). Die kleinsten Blasen beim 4-m-Abstand haben 3 Bildpunkte.
+
+**Menge (je Schleife):**
+
+| | simmern | kochen |
+|---|---|---|
+| Blasen (gleichzeitig) | 2 bis 7 (7 Blasen, je 1 Lauf/s) | 6 bis 13 (14 Blasen, 7 davon 2 Läufe/s) |
+| Platzer gleichzeitig | 0 bis 5 | 1 bis 8 (bis 40 Tropfen) |
+| Dampfwolken | 5 | 10 |
+| Flammenzungen | 5 | 8 |
+| Glut | 9 | 14 |
+| Funken (1 je 36 Ticks Lebensdauer) | 3 | 6 |
+| Teilchen-Objekte (Blasen, Dampfwolken, Zungen, Glut, Funken) | 29 | 52 |
+| dazu Dampfzellen / Tropfen gleichzeitig | 33 bis 101 / bis 25 | 69 bis 153 / bis 40 |
+
+**Schleife:** 60 Ticks. Flammenbild alle 6 Ticks (10 je Sekunde), Funken leben 36 Ticks, Blasen leben 60 Ticks (simmern) bzw. 30 Ticks (kochen, die Hälfte der Blasen), davon die letzten 30 % das Platzen.
+
+**Licht:**
+
+| | simmern | kochen |
+|---|---|---|
+| Lichtradius (Parameter) | 2,6 m | 3,4 m |
+| Reichweite auf dem Boden, wo es noch mindestens einen Körnungsschritt (255/31) hebt | 1,7 m | 2,2 m |
+| Stärke der Lichtquelle | +-14,5 % | +-24,1 % |
+| Lichtmitte wandert (Spanne x, y, z) | 3,0 / 3,0 / 4,0 cm | 5,1 / 5,1 / 6,7 cm |
+| Leuchtdichte Steinring, gemessen im Bild (Schwankung) | +-4,1 % (76,6 mittel) | +-7,6 % (80,7 mittel) |
+| Leuchtdichte Kesselbauch | +-4,2 % | +-7,7 % |
+| Leuchtdichte Boden bis 2 m vom Feuer | +-2,1 % | +-5,0 % |
+
+Die Lichtquelle schwankt wie bei der Fackel (Fackel Runde 2: etwa +-25 %), die Flächen im Bild schwanken weniger, weil Laterne und Grundhelligkeit fest bleiben. Die Zahlen sind (max - min)/(max + min) der mittleren Leuchtdichte (0,2126 R + 0,7152 G + 0,0722 B) über 20 Bilder, vor dem Zeichnen der Teilchen.
+
+## Empfehlung
+
+**Simmern.** Der Sud ist bei 4 m nur 11 Bildpunkte hoch und zu drei Vierteln vom Rand verdeckt; dort lesen sich einzelne Blasen von 3 bis 6 Punkten als Aufblitzen. Beim Kochen sind bis zu 13 Blasen und bis zu 40 Tropfen in dieser Fläche, das ist unruhig und verschluckt den Sud (siehe `streifen/kochen_4m.png`). Simmern kostet weniger (29 gegen 52 Teilchen-Objekte, weniger Tropfen und Dampfzellen) und passt zur Ruhe einer Fackelhalle, in der das Feuer der Hauptdarsteller bleibt. Kochen taugt als zweite Stufe für Ereignisse (zum Beispiel nach dem Öffnen der Kiste oder bei einem Boss-Raum).
+
+## Grenzen und offene Punkte
+
+- Der Sud hat bei 4 m nur 522 sichtbare Punkte; Muster darin sind nicht zu erkennen, nur Blitzen.
+- Das Licht bestrahlt den Sud nicht (Faktor 0,2): Das Feuer liegt unter dem Kessel, auf dem Sud wirkte es falsch (zuerst gelb).
+- Dampf ist die schwächste Stelle: grobe Zellen mit Punktmuster lesen sich bei 2 m als Schleier, bei 4 m eher als Streu. Eine Alternative (ruhigere, größere Rauchfahnen) wäre die nächste Runde.
+- Die Flammenzungen sind Billboards (zur Kamera gedreht); in der Welt wirken sie von der Seite weniger raumhaft. Ein Spiel-Einbau braucht keine neue Eingabe aus `Core`: Die Zeit läuft über die Darstellungs-Uhr, nicht über Spielzeit.
+- Näherung des Spiel-Shaders, kein Spielbild: Vor dem Einbau mit dem echten Licht nachmessen.

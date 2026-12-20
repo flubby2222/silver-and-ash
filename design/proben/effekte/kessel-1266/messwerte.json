@@ -1,0 +1,523 @@
+{
+ "abstand_2m": {
+  "px_je_meter": 171.4,
+  "sud": {
+   "bbox_px": [
+    136,
+    44
+   ],
+   "bild_anteil_prozent": 1.13,
+   "ohne_verdeckung_px": 9540,
+   "sichtbar_px": 4628,
+   "verdeckt_anteil": 0.515
+  }
+ },
+ "abstand_4m": {
+  "px_je_meter": 85.7,
+  "sud": {
+   "bbox_px": [
+    68,
+    11
+   ],
+   "bild_anteil_prozent": 0.13,
+   "ohne_verdeckung_px": 1910,
+   "sichtbar_px": 522,
+   "verdeckt_anteil": 0.727
+  }
+ },
+ "kochen_2m": {
+  "blasen_durchmesser_px": [
+   6,
+   19
+  ],
+  "blasen_gleichzeitig": [
+   6,
+   13
+  ],
+  "dampf_zelle_px": [
+   3
+  ],
+  "dampf_zellen_gleichzeitig": [
+   108,
+   153
+  ],
+  "dampfwolken": 10,
+  "flammen_hoehe_px": [
+   45,
+   75
+  ],
+  "flammen_texel_px": [
+   3,
+   5
+  ],
+  "funken_gleichzeitig": [
+   2,
+   5
+  ],
+  "funken_px": [
+   4,
+   6
+  ],
+  "glut": 14,
+  "glut_px": [
+   4,
+   5
+  ],
+  "helligkeit_boden_bis_2m_vom_feuer": {
+   "max": 90.6,
+   "min": 81.9,
+   "mittel": 85.9,
+   "schwankung_prozent": 5.0
+  },
+  "helligkeit_kesselbauch": {
+   "max": 53.0,
+   "min": 45.4,
+   "mittel": 48.9,
+   "schwankung_prozent": 7.7
+  },
+  "helligkeit_steinring": {
+   "max": 87.4,
+   "min": 75.1,
+   "mittel": 80.7,
+   "schwankung_prozent": 7.6
+  },
+  "licht_mitte_wanderung_cm": [
+   5.1,
+   5.1,
+   6.7
+  ],
+  "licht_radius_m": 3.4,
+  "licht_reichweite_boden_m": {
+   "ein_Schritt": 2.19,
+   "halber_Schritt": 2.5
+  },
+  "licht_staerke_schwankung_prozent": 24.1,
+  "platzer_gleichzeitig": [
+   1,
+   8
+  ],
+  "tropfen_gleichzeitig": [
+   5,
+   40
+  ],
+  "tropfen_px": [
+   2,
+   3
+  ],
+  "zungen": 8
+ },
+ "kochen_4m": {
+  "blasen_durchmesser_px": [
+   3,
+   10
+  ],
+  "blasen_gleichzeitig": [
+   6,
+   13
+  ],
+  "dampf_zelle_px": [
+   2
+  ],
+  "dampf_zellen_gleichzeitig": [
+   69,
+   89
+  ],
+  "dampfwolken": 10,
+  "flammen_hoehe_px": [
+   30,
+   45
+  ],
+  "flammen_texel_px": [
+   2,
+   3
+  ],
+  "funken_gleichzeitig": [
+   2,
+   5
+  ],
+  "funken_px": [
+   2,
+   3
+  ],
+  "glut": 14,
+  "glut_px": [
+   2,
+   3
+  ],
+  "helligkeit_boden_bis_2m_vom_feuer": {
+   "max": 84.4,
+   "min": 77.3,
+   "mittel": 80.5,
+   "schwankung_prozent": 4.4
+  },
+  "helligkeit_kesselbauch": {
+   "max": 49.4,
+   "min": 42.0,
+   "mittel": 45.5,
+   "schwankung_prozent": 8.1
+  },
+  "helligkeit_steinring": {
+   "max": 82.2,
+   "min": 70.2,
+   "mittel": 75.7,
+   "schwankung_prozent": 7.9
+  },
+  "licht_mitte_wanderung_cm": [
+   5.1,
+   5.1,
+   6.7
+  ],
+  "licht_radius_m": 3.4,
+  "licht_reichweite_boden_m": {
+   "ein_Schritt": 2.18,
+   "halber_Schritt": 2.51
+  },
+  "licht_staerke_schwankung_prozent": 24.1,
+  "platzer_gleichzeitig": [
+   1,
+   8
+  ],
+  "tropfen_gleichzeitig": [
+   5,
+   40
+  ],
+  "tropfen_px": [
+   2,
+   2
+  ],
+  "zungen": 8
+ },
+ "nur_sud_kochen_2m": {
+  "blasen_durchmesser_px": [
+   6,
+   19
+  ],
+  "blasen_gleichzeitig": [
+   6,
+   13
+  ],
+  "dampf_zelle_px": [
+   3
+  ],
+  "dampf_zellen_gleichzeitig": [
+   108,
+   153
+  ],
+  "dampfwolken": 10,
+  "flammen_hoehe_px": null,
+  "flammen_texel_px": null,
+  "funken_gleichzeitig": [
+   0,
+   0
+  ],
+  "funken_px": null,
+  "glut": 0,
+  "glut_px": null,
+  "platzer_gleichzeitig": [
+   1,
+   8
+  ],
+  "tropfen_gleichzeitig": [
+   5,
+   40
+  ],
+  "tropfen_px": [
+   2,
+   3
+  ],
+  "zungen": 0
+ },
+ "nur_sud_kochen_4m": {
+  "blasen_durchmesser_px": [
+   3,
+   10
+  ],
+  "blasen_gleichzeitig": [
+   6,
+   13
+  ],
+  "dampf_zelle_px": [
+   2
+  ],
+  "dampf_zellen_gleichzeitig": [
+   69,
+   89
+  ],
+  "dampfwolken": 10,
+  "flammen_hoehe_px": null,
+  "flammen_texel_px": null,
+  "funken_gleichzeitig": [
+   0,
+   0
+  ],
+  "funken_px": null,
+  "glut": 0,
+  "glut_px": null,
+  "platzer_gleichzeitig": [
+   1,
+   8
+  ],
+  "tropfen_gleichzeitig": [
+   5,
+   40
+  ],
+  "tropfen_px": [
+   2,
+   2
+  ],
+  "zungen": 0
+ },
+ "nur_sud_simmern_2m": {
+  "blasen_durchmesser_px": [
+   3,
+   12
+  ],
+  "blasen_gleichzeitig": [
+   2,
+   7
+  ],
+  "dampf_zelle_px": [
+   3
+  ],
+  "dampf_zellen_gleichzeitig": [
+   48,
+   101
+  ],
+  "dampfwolken": 5,
+  "flammen_hoehe_px": null,
+  "flammen_texel_px": null,
+  "funken_gleichzeitig": [
+   0,
+   0
+  ],
+  "funken_px": null,
+  "glut": 0,
+  "glut_px": null,
+  "platzer_gleichzeitig": [
+   0,
+   5
+  ],
+  "tropfen_gleichzeitig": [
+   0,
+   25
+  ],
+  "tropfen_px": [
+   2,
+   2
+  ],
+  "zungen": 0
+ },
+ "nur_sud_simmern_4m": {
+  "blasen_durchmesser_px": [
+   3,
+   6
+  ],
+  "blasen_gleichzeitig": [
+   2,
+   7
+  ],
+  "dampf_zelle_px": [
+   2
+  ],
+  "dampf_zellen_gleichzeitig": [
+   33,
+   55
+  ],
+  "dampfwolken": 5,
+  "flammen_hoehe_px": null,
+  "flammen_texel_px": null,
+  "funken_gleichzeitig": [
+   0,
+   0
+  ],
+  "funken_px": null,
+  "glut": 0,
+  "glut_px": null,
+  "platzer_gleichzeitig": [
+   0,
+   5
+  ],
+  "tropfen_gleichzeitig": [
+   0,
+   25
+  ],
+  "tropfen_px": [
+   2,
+   2
+  ],
+  "zungen": 0
+ },
+ "schleife": {
+  "bilder": 20,
+  "blase_leben_ticks": {
+   "kochen_haelfte": 30,
+   "simmern": 60
+  },
+  "dauer_ticks": 60,
+  "flammenbild_alle_ticks": 6,
+  "funken_leben_ticks": 36,
+  "ticks_je_bild": 3
+ },
+ "simmern_2m": {
+  "blasen_durchmesser_px": [
+   3,
+   12
+  ],
+  "blasen_gleichzeitig": [
+   2,
+   7
+  ],
+  "dampf_zelle_px": [
+   3
+  ],
+  "dampf_zellen_gleichzeitig": [
+   48,
+   101
+  ],
+  "dampfwolken": 5,
+  "flammen_hoehe_px": [
+   30,
+   45
+  ],
+  "flammen_texel_px": [
+   2,
+   3
+  ],
+  "funken_gleichzeitig": [
+   1,
+   3
+  ],
+  "funken_px": [
+   4,
+   5
+  ],
+  "glut": 9,
+  "glut_px": [
+   4,
+   5
+  ],
+  "helligkeit_boden_bis_2m_vom_feuer": {
+   "max": 80.8,
+   "min": 77.5,
+   "mittel": 79.0,
+   "schwankung_prozent": 2.1
+  },
+  "helligkeit_kesselbauch": {
+   "max": 49.3,
+   "min": 45.3,
+   "mittel": 47.1,
+   "schwankung_prozent": 4.2
+  },
+  "helligkeit_steinring": {
+   "max": 79.9,
+   "min": 73.7,
+   "mittel": 76.6,
+   "schwankung_prozent": 4.1
+  },
+  "licht_mitte_wanderung_cm": [
+   3.0,
+   3.0,
+   4.0
+  ],
+  "licht_radius_m": 2.6,
+  "licht_reichweite_boden_m": {
+   "ein_Schritt": 1.66,
+   "halber_Schritt": 1.92
+  },
+  "licht_staerke_schwankung_prozent": 14.5,
+  "platzer_gleichzeitig": [
+   0,
+   5
+  ],
+  "tropfen_gleichzeitig": [
+   0,
+   25
+  ],
+  "tropfen_px": [
+   2,
+   2
+  ],
+  "zungen": 5
+ },
+ "simmern_4m": {
+  "blasen_durchmesser_px": [
+   3,
+   6
+  ],
+  "blasen_gleichzeitig": [
+   2,
+   7
+  ],
+  "dampf_zelle_px": [
+   2
+  ],
+  "dampf_zellen_gleichzeitig": [
+   33,
+   55
+  ],
+  "dampfwolken": 5,
+  "flammen_hoehe_px": [
+   30,
+   30
+  ],
+  "flammen_texel_px": [
+   2,
+   2
+  ],
+  "funken_gleichzeitig": [
+   1,
+   3
+  ],
+  "funken_px": [
+   2,
+   3
+  ],
+  "glut": 9,
+  "glut_px": [
+   2,
+   3
+  ],
+  "helligkeit_boden_bis_2m_vom_feuer": {
+   "max": 75.1,
+   "min": 72.7,
+   "mittel": 73.8,
+   "schwankung_prozent": 1.6
+  },
+  "helligkeit_kesselbauch": {
+   "max": 45.9,
+   "min": 41.9,
+   "mittel": 43.8,
+   "schwankung_prozent": 4.5
+  },
+  "helligkeit_steinring": {
+   "max": 74.9,
+   "min": 68.9,
+   "mittel": 71.6,
+   "schwankung_prozent": 4.2
+  },
+  "licht_mitte_wanderung_cm": [
+   3.0,
+   3.0,
+   4.0
+  ],
+  "licht_radius_m": 2.6,
+  "licht_reichweite_boden_m": {
+   "ein_Schritt": 1.68,
+   "halber_Schritt": 1.92
+  },
+  "licht_staerke_schwankung_prozent": 14.5,
+  "platzer_gleichzeitig": [
+   0,
+   5
+  ],
+  "tropfen_gleichzeitig": [
+   0,
+   25
+  ],
+  "tropfen_px": [
+   2,
+   2
+  ],
+  "zungen": 5
+ }
+}
