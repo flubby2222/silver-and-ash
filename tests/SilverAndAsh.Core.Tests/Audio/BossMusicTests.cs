@@ -76,18 +76,65 @@ public class BossMusicTests
     }
 
     [Fact]
-    public void Phase_1_runs_once_through_and_then_loops_from_bar_3()
+    public void Phase_1_runs_once_through_and_then_the_percussion_and_the_loop_from_bar_3_take_turns()
     {
+        // Issue #1254 replaced the rule "phase 1 runs once and then loops from bar 3": after the first eight bars the
+        // percussion section (bars 25-32) and the loop over bars 3-8 take turns until the riser.
         var boss = MusicPieces.BossR43;
         var loop = boss.Section(BossSections.Phase1Loop);
-        Assert.Equal((3, 6, true), (loop.FirstBar, loop.Bars, loop.Loops));
-        Assert.Equal(BossSections.Phase1Loop, boss.Section(BossSections.Phase1).Next);
+        Assert.Equal((3, 6, false), (loop.FirstBar, loop.Bars, loop.Loops));
+        var percussion = boss.Section(BossSections.Percussion);
+        Assert.Equal((25, 8, false), (percussion.FirstBar, percussion.Bars, percussion.Loops));
+        Assert.Equal(BossSections.Percussion, boss.Section(BossSections.Phase1).Next);
+        Assert.Equal(BossSections.Phase1Loop, percussion.Next);
+        Assert.Equal(BossSections.Percussion, loop.Next);
 
+        // The order and the lengths of the table, tick by tick: 8 bars, then 8 and 6 in turns.
+        var order = new (string Section, int Bars)[]
+        {
+            (BossSections.Phase1, 8), (BossSections.Percussion, 8), (BossSections.Phase1Loop, 6),
+            (BossSections.Percussion, 8), (BossSections.Phase1Loop, 6), (BossSections.Percussion, 8),
+            (BossSections.Phase1Loop, 6),
+        };
         var rule = BossPiece(0);
-        Assert.Equal(BossSections.Phase1, rule.Steps(0, (8 * Bar) - 1, Boss).Section);
-        Assert.Equal(BossSections.Phase1Loop, rule.Step(8 * Bar, Boss).Section);
-        Assert.Equal(BossSections.Phase1Loop, rule.Steps((8 * Bar) + 1, 30 * Bar, Boss).Section);
-        Assert.Empty(rule.Conductor.Plan);
+        var begin = 0L;
+        foreach (var (section, bars) in order)
+        {
+            var end = begin + (bars * Bar);
+            for (var tick = begin; tick < end; tick++)
+            {
+                Assert.Equal(section, rule.Step(tick, Boss).Section);
+            }
+
+            begin = end;
+        }
+
+        Assert.Equal(0, rule.Struck);
+    }
+
+    [Theory]
+    [InlineData(BossSections.Percussion, 9)]
+    [InlineData(BossSections.Phase1Loop, 17)]
+    public void The_riser_follows_from_either_section_of_phase_1_on_the_next_bar_at_least_V_ahead(string during, int bar)
+    {
+        // The threshold is reached a quarter into bar `bar` (counted from 0), while `during` plays: the riser begins on
+        // the first bar at least V ahead, and the section that plays ends where the riser begins.
+        var tension = (bar * (long)Bar) + (Bar / 4);
+        var rule = BossPiece(0);
+        rule.Steps(0, tension - 1, Boss);
+        Assert.Equal(during, rule.Step(tension, Boss, new BossTensionReached(1)).Section);
+        var riser = (tension + V + Bar - 1) / Bar * Bar;
+        Assert.Equal(
+            [
+                new MusicEntry(riser, MusicChangeKind.Section, Boss, BossSections.Riser),
+                new MusicEntry(riser + RiserTicks, MusicChangeKind.Section, Boss, BossSections.Drop),
+            ],
+            rule.Conductor.Plan.Where(entry => entry.Tick >= riser).ToArray());
+        Assert.Equal(during, rule.Steps(tension + 1, riser - 1, Boss).Section);
+        Assert.Equal(BossSections.Riser, rule.Step(riser, Boss).Section);
+        Assert.Equal(BossSections.Riser, rule.Steps(riser + 1, riser + RiserTicks - 1, Boss).Section);
+        Assert.Equal(BossSections.Drop, rule.Step(riser + RiserTicks, Boss).Section);
+        Assert.Equal(0, rule.Struck);
     }
 
     [Fact]
@@ -682,7 +729,8 @@ public class BossMusicTests
             world.Tick(PlayerInput.None);
         }
 
-        Assert.Equal(MusicTrack.Catacombs, world.Music.Score.Track);
+        // The player stands in the hall: the music of the rooms there is the older boss piece (issue #1254), not the level's.
+        Assert.Equal(MusicTrack.Antechamber, world.Music.Score.Track);
         Assert.Empty(world.Music.Score.Plan);
         Assert.Null(world.Music.PhaseChangeTick);
     }
@@ -701,10 +749,13 @@ public class BossMusicTests
         Assert.True(RunUntil(world, PlayerInput.None, 2 * Bar, w => w.Music.Score.Section == BossSections.Outro));
         Assert.Equal(outro, world.Ticks);
         // The rule in the text of issue #1207 (section "Klarstellung der Leitung (2026-12-16): Stand nach dem Ausklang"):
-        // after the outro the section stays Outro with an empty plan, it never becomes null.
-        Assert.False(RunUntil(world, PlayerInput.None, 3 * Bar, w => w.Music.Score.Section != BossSections.Outro), "The outro gave way to another section.");
+        // the outro is not followed by a section of its piece and does not loop, the section never becomes null while
+        // it plays. Since issue #1254 the older boss piece takes over on the tick the outro ends (the player is in the room).
+        var outroTicks = MusicPieces.BossR43.Section(BossSections.Outro).Bars * Bar;
+        Assert.False(RunUntil(world, PlayerInput.None, outroTicks - 1, w => w.Music.Score.Section != BossSections.Outro), "The outro gave way before its end.");
+        Assert.True(RunUntil(world, PlayerInput.None, 1, w => w.Music.Score.Track == MusicTrack.Antechamber), "The older boss piece did not follow the outro.");
+        Assert.Equal(outro + outroTicks, world.Ticks);
         Assert.Empty(world.Music.Score.Plan);
-        Assert.Equal(Boss, world.Music.Score.Track);
     }
 
     [Fact]

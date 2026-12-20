@@ -55,7 +55,7 @@ public class MusicAfterTheBossTests
     }
 
     [Fact]
-    public void A_player_who_leaves_after_the_outro_brings_the_catacombs_back_from_that_tick_plus_V_on_a_bar_of_the_outros_grid()
+    public void A_player_who_leaves_after_the_outro_brings_the_catacombs_back_from_that_tick_plus_V_on_a_bar_of_the_older_boss_pieces_grid()
     {
         var (music, outro) = FightEndedWithOutro();
         var end = outro + OutroTicks;
@@ -63,34 +63,46 @@ public class MusicAfterTheBossTests
         for (var tick = Fall + 1; tick < leaves; tick++)
         {
             music.Step(tick, null, [], aPlayerIsInTheBossRoom: true);
-            Assert.DoesNotContain(music.Score.Plan, entry => entry.Kind == MusicChangeKind.Track);
+            Assert.DoesNotContain(music.Score.Plan, entry => entry.Kind == MusicChangeKind.Track && entry.Track == MusicTrack.Catacombs);
         }
 
+        Assert.Equal(MusicTrack.Antechamber, music.Score.Track);
         music.Step(leaves, null, [], aPlayerIsInTheBossRoom: false);
 
         var change = Assert.Single(music.Score.Plan);
         Assert.Equal(MusicChangeKind.Track, change.Kind);
         Assert.Equal(MusicTrack.Catacombs, change.Track);
-        Assert.InRange(change.Tick - leaves, V, V + BossPiece.TicksPerBar - 1);
-        Assert.Equal(0, (change.Tick - (outro - (2 * BossPiece.TicksPerBar))) % BossPiece.TicksPerBar);
+        // The older boss piece plays since the end of the outro (issue #1254): its bars (150 ticks) are the grid now.
+        var olderBar = MusicPieces.Table[MusicTrack.Antechamber].TicksPerBar;
+        Assert.InRange(change.Tick - leaves, V, V + olderBar - 1);
+        Assert.Equal(0, (change.Tick - end) % olderBar);
     }
 
     [Fact]
-    public void A_player_who_stays_in_the_room_keeps_it_silent_after_the_outro()
+    public void A_player_who_stays_in_the_room_hears_the_older_boss_piece_after_the_outro()
     {
+        // Issue #1254: after the outro the older boss piece takes over instead of silence; it is planned once, V ticks
+        // before the outro ends, and stays.
         var (music, outro) = FightEndedWithOutro();
+        var end = outro + OutroTicks;
 
-        for (var tick = Fall + 1; tick < outro + OutroTicks + 6000; tick++)
+        var changes = new List<MusicEntry>();
+        for (var tick = Fall + 1; tick < end + 6000; tick++)
         {
             music.Step(tick, null, [], aPlayerIsInTheBossRoom: true);
-            Assert.DoesNotContain(music.Score.Plan, entry => entry.Kind == MusicChangeKind.Track);
-            Assert.Equal(MusicTrack.BossFight, music.Score.Track);
+            changes.AddRange(music.Score.Plan.Where(entry => entry.Kind == MusicChangeKind.Track && !changes.Contains(entry)));
+            Assert.Equal(tick < end ? MusicTrack.BossFight : MusicTrack.Antechamber, music.Score.Track);
         }
+
+        var change = Assert.Single(changes);
+        Assert.Equal((MusicTrack.Antechamber, end), (change.Track, change.Tick));
+        Assert.Empty(music.Score.Plan);
     }
 
     [Fact]
-    public void In_a_world_a_player_who_stays_in_the_boss_room_keeps_the_music_silent_after_the_outro()
+    public void In_a_world_a_player_who_stays_in_the_boss_room_hears_the_older_boss_piece_after_the_outro()
     {
+        // Issue #1254: instead of silence the older boss piece (96 BPM) plays on from the end of the outro, in a loop.
         var run = new WorldRun();
         run.EndTheFight();
         var end = run.OutroBegins + OutroTicks;
@@ -98,9 +110,12 @@ public class MusicAfterTheBossTests
         run.TickUntil(PlayerInput.None, world => world.Ticks >= end + 3600);
 
         Assert.True(run.InTheBossRoom());
-        Assert.Equal(MusicTrack.BossFight, run.World.Music.Score.Track);
+        Assert.Equal(MusicTrack.Antechamber, run.World.Music.Score.Track);
         Assert.Empty(run.World.Music.Score.Plan);
         Assert.DoesNotContain(run.Plans.Last().Segments, segment => segment.Base == run.Catacombs.Base && segment.StartTick > end);
+        var older = run.Plans.Last().Segments.Single(segment => segment.Base == run.Boss.Base && segment.StartTick == end);
+        Assert.True(older.Loops);
+        Assert.Equal(MusicPieces.BossR43.TicksPerBar, older.CrossFadeTicks);
     }
 
     [Fact]
@@ -110,12 +125,13 @@ public class MusicAfterTheBossTests
         run.EndTheFight();
         var end = run.OutroBegins + OutroTicks;
         run.TickUntil(PlayerInput.None, world => world.Ticks >= end + 120);
-        Assert.Equal(MusicTrack.BossFight, run.World.Music.Score.Track);
+        Assert.Equal(MusicTrack.Antechamber, run.World.Music.Score.Track);
 
         // The player walks out of the boss room, back through the door they came in by.
         run.WalkOut();
         var leftAt = run.World.Ticks;
-        run.TickUntil(PlayerInput.None, world => world.Music.Score.Track == MusicTrack.Catacombs);
+        // (The doorway still counts as the boss room's, issue #1254: the player walks on into the start room.)
+        run.TickUntil(PlayerInput.None with { Move = new Vector2(0f, -1f) }, world => world.Music.Score.Track == MusicTrack.Catacombs);
 
         // The plan wished the change at the tick the player left, V ticks ahead at the least and on a bar of the boss grid.
         var change = Assert.Single(run.Entries, entry => entry.Kind == MusicChangeKind.Track && entry.Track == MusicTrack.Catacombs);
@@ -123,8 +139,8 @@ public class MusicAfterTheBossTests
         Assert.Equal(change.Tick, run.World.Ticks);
         var plan = run.Plans.Last();
         var back = plan.Segments.Single(segment => segment.Base == run.Catacombs.Base && segment.StartTick == change.Tick);
-        // The table of the game has the old boss piece (96 BPM) that the stream plays today: one of its bars, 150 ticks.
-        Assert.Equal(MusicPieces.Table[MusicTrack.BossFight].TicksPerBar, back.CrossFadeTicks);
+        // The older boss piece (96 BPM) plays when the player leaves: the cross-fade is one of its bars, 150 ticks.
+        Assert.Equal(MusicPieces.Table[MusicTrack.Antechamber].TicksPerBar, back.CrossFadeTicks);
         Assert.True(back.Loops);
     }
 
@@ -157,14 +173,17 @@ public class MusicAfterTheBossTests
         {
             World = GormHallWorld(balance: Tough);
             Catacombs = new MusicSource(PcmClip.Constant(Rate, 0.25f, 0.25f), null);
-            var boss = new MusicSource(PcmClip.Constant(Rate, 0.5f, 0.5f), null);
-            Adapter = new MusicPlanAdapter(Rate, track => track == MusicTrack.Catacombs ? Catacombs : boss, MusicPieces.Table);
+            Boss = new MusicSource(PcmClip.Constant(Rate, 0.5f, 0.5f), null);
+            Adapter = new MusicPlanAdapter(Rate, track => track == MusicTrack.Catacombs ? Catacombs : Boss, MusicPieces.Table);
             Plans.Add(Adapter.Begin(World.Music.Score, World.Ticks));
         }
 
         public GameWorld World { get; }
 
         public MusicSource Catacombs { get; }
+
+        /// <summary>The source of every other piece (the boss piece and the older boss piece).</summary>
+        public MusicSource Boss { get; }
 
         public List<MixPlan> Plans { get; } = [];
 
