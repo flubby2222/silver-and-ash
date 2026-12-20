@@ -94,7 +94,14 @@ public class ChestAndBossLootTests
 
         Run(world, PlayerInput.None, Second / 2);
         player.Look(PlayerInput.None with { Look = new Vector2(0f, 35f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
-        return Run(world, press ? PressF : PlayerInput.None, 1);
+        var events = Run(world, press ? PressF : PlayerInput.None, 1);
+        if (press)
+        {
+            // The contents come out when the lid is open (issue #1338): the world runs on until then.
+            events.AddRange(Run(world, PlayerInput.None, Chest.TotalOpeningTicks(world.Chests[0].HadLock)));
+        }
+
+        return events;
     }
 
     /// <summary>

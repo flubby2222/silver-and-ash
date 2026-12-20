@@ -6,7 +6,7 @@ Alles unter `assets/` ist per Skript erzeugt, nichts heruntergeladen (`CLAUDE.md
 |---|---|---|
 | `models/ghoul.glb`, `models/ghoul.png` | `tools/models/ghoul.py` (mit `tools/models/psx.py`) | 2026-11-16 |
 | `models/ghoul_strong.glb`, `models/ghoul_strong.png` | `tools/models/ghoul_strong.py` (mit `tools/models/psx.py`; Fassung C der Probe #333: Buckel mit Knochenkamm, breitere Schultern; Aufruf ohne `--faktor`, das Spiel skaliert mit `variants.ghoul.sizeFactor`; Issue #851) | 2026-11-30 |
-| `models/chest_beggar.glb`, `models/chest_guard.glb`, `models/chest_king.glb`, `models/chest_vampire.glb`, `models/chest_beggar.png`, `models/chest_guard.png`, `models/chest_king.png`, `models/chest_vampire.png` | `tools/models/chest.py` (mit `tools/models/psx.py`) | 2026-11-17 |
+| `models/chest.glb`, `models/chest.png` | `tools/models/kiste_h2.py` (mit `tools/models/kiste_neutral.py` Fassung r5 und `tools/models/psx.py`) – Treibholz H2, Beschläge A1, hohl, innen rohes Holz; Schloss in `lock`/`padlock`/`hasp` geteilt, dunkles Eisen (Issue #1338, Probe #1307, Entriegeln #1336) | 2026-12-20 |
 | `models/pistol.glb`, `models/pistol_hand.glb`, `models/pistol.png` | `tools/models/pistol.py` (mit `tools/models/arm.py` und `tools/models/psx.py`; seit Issue #416 Lauf und Mündungsring rundum geschlossen, `pistol_hand.glb` und `pistol.png` unverändert; Prüfung `tools/models/check_closed.py`) | 2026-11-25 |
 | `models/blade.glb`, `models/blade_hand.glb`, `models/blade.png` | `tools/models/blade.py` (mit `tools/models/arm.py` und `tools/models/psx.py`; seit Issue #637 Griff und Knauf kürzer, ganz in der Manschette; `blade_hand.glb` und `blade.png` unverändert) | 2026-11-24 |
 | `models/blade_whole.glb` | `tools/models/blade.py` (mit `tools/models/psx.py`; Issue #841, abgenommen als Probe in #840: die ganze Silberklinge ohne Hand, Knauf, Griff, Parierstange und Klinge auf einer Achse, Teile `sword` und `hilt`, Textur `blade.png`; für HUD, Inventar und Beute. `blade.glb`, `blade_hand.glb` und `blade.png` kommen aus demselben Lauf byte-gleich heraus; Prüfung `tools/models/check_closed.py` und `tools/models/achsen.py`) | 2026-11-29 |
@@ -86,7 +86,7 @@ Modelle mit Blender 5.3 ohne Oberfläche; das Skript schreibt nach `assets/model
 
 ```
 "D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/ghoul.py
-"D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/chest.py
+"D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/kiste_h2.py -- assets/models
 "D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/pistol.py
 "D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/blade.py
 "D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/bat.py
