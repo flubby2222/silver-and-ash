@@ -192,14 +192,16 @@ def rahmenfeld(U, V_, innen, rahmen, kreuz):
 
 def atlas_malen(name):
     """Atlas 128 x 128 (Zeile 0 unten) als RGB, jede Farbe aus der Rampe (Stein/Werkstein der Hauptpalette)."""
-    ph = maler(name)
+    holz = name in ("a1", "a2")
+    ph = maler_holz() if holz else maler(name)
+    ramp = RAMPW if holz else RAMP
     stufen = np.zeros((TEX, TEX))
     for rn, (x0, y0, x1, y1) in RECTS.items():
         pw, phh = x1 - x0, y1 - y0
         U, V_ = np.meshgrid((np.arange(pw) + 0.5) / pw, (np.arange(phh) + 0.5) / phh)
         stufen[y0:y1, x0:x1] = ph[rn](U, V_)
-    idx = np.clip(np.round(stufen), 0, len(RAMP) - 1).astype(int)
-    return RAMP[idx]
+    idx = np.clip(np.round(stufen), 0, len(ramp) - 1).astype(int)
+    return ramp[idx]
 
 
 # --- Geometrie ----------------------------------------------------------------------------------------------------
@@ -313,8 +315,113 @@ def build_c(zustand):
     return [base, lid, schloss("c", zustand, kasten_top, 0.10, True)]
 
 
-BUILDERS = {"a": build_a, "b": build_b, "c": build_c}
-NAMEN = {"a": "Aschentruhe", "b": "Reliquienschrein", "c": "Eisenkassette"}
+# --- Runde 2 (#1307): Aschentruhe A in hellem Holz mit Schmiedeeisen-Beschlaegen, zwei Fassungen --------------------------
+# Rampe: Holz (Reihe Holz 1..7 und das hellste Knochen-Gelb als Maserlicht), danach Stein dunkel -> hell und Werkstein fuer das Eisen.
+# Index 0..7 Holz, 8..22 Stein, 23..26 Werkstein.
+HOLZ = [(52, 27, 34), (80, 41, 37), (110, 76, 46), (138, 99, 58), (167, 125, 69), (187, 150, 89), (199, 172, 117), (195, 192, 164)]
+RAMPW = np.array(HOLZ + STEIN + WERK, float)
+IO = 8      # Versatz fuer Eisenstufen in RAMPW
+
+
+def maler_holz():
+    """Holz: Bretter (Fugen, Maserlinien, helle Oberkante), Eisen: Stein dunkel mit Kantenlicht, Nieten hell."""
+    def holz(rows, basis, seed, **kw):
+        return lambda U, V_: schatten(bretter(U, V_, rows, basis, seed, rand=1.5) * 1.0, U, V_, **kw)
+    return {
+        "wall": holz(4, 3.7, 11, unten=2.0, oben=0.5, seite=0.8),
+        "lid": holz(5, 3.9, 12, unten=0.5, oben=0.0, seite=0.5),
+        "dark": lambda U, V_: schatten(eisen(U, V_, 3.0, 2, 4.0) + IO, U, V_, unten=1.5, oben=0, seite=0),
+        "trim": lambda U, V_: np.full(U.shape, float(IO + 11)) - 1.0 * (V_ < 0.4),
+        "lock": lambda U, V_: eisen(U, V_, 2.5, 1, 4.0) + IO,
+        "lockface": lambda U, V_: schluessel(U, V_, 2.5, 21.0 - IO, 9.0) + IO,
+        "inside": lambda U, V_: bretter(U, V_, 3, 2.4, 13, 1.0),
+        "foot": lambda U, V_: np.full(U.shape, 2.0 + IO) + fleck(U, V_, 15, 0.6),
+        "extra": lambda U, V_: np.full(U.shape, 4.0),
+    }
+
+
+def profil_h(d, hoch):
+    """Gewoelbter Deckel, um d nach innen versetzt (Koerper) oder d=0 (Band)."""
+    z0 = HD - d
+    return [(-z0, 0.0), (z0, 0.0), (z0, 0.09), (0.24 - 0.7 * d, 0.21 - 0.5 * d), (0.10 - 0.3 * d, hoch - d),
+            (-0.10 + 0.3 * d, hoch - d), (-0.24 + 0.7 * d, 0.21 - 0.5 * d), (-z0, 0.09)]
+
+
+def niete_z(part, x, y, z):
+    part.spike((x, y, z), (x, y, z + 0.018), 0.018, "trim", sides=3)
+
+
+def niete_x(part, x, y, z, s):
+    part.spike((x, y, z), (x + s * 0.018, y, z), 0.018, "trim", sides=3)
+
+
+def schloss_holz(zustand, y_fuge, stufe):
+    """Schlossplatte als Schild (Spitze unten), Schlosskasten und Riegel ueber der Fuge; unverschlossen haengt das Schloss offen daneben."""
+    zf = HD - 0.03
+    part = Part("lock", (0.0, y_fuge + 0.075, HD + 0.02), UV, parent="base")
+    yf = y_fuge
+    if stufe == 1:
+        pts = [(-0.14, yf + 0.0, zf), (0.14, yf + 0.0, zf), (0.14, yf - 0.12, zf), (0.0, yf - 0.25, zf), (-0.14, yf - 0.12, zf)]
+    else:
+        pts = [(-0.155, yf - 0.02, zf), (-0.10, yf + 0.045, zf), (0.10, yf + 0.045, zf), (0.155, yf - 0.02, zf),
+               (0.155, yf - 0.13, zf), (0.0, yf - 0.28, zf), (-0.155, yf - 0.13, zf)]
+    face = (lambda n: "lock") if zustand == "verschlossen" else (lambda n: "lockface" if n.z > 0.9 else "lock")
+    part.prism(pts, (0, 0, 0.04), face)
+    if zustand == "verschlossen":
+        part.box((-0.08, yf - 0.20, HD + 0.01), (0.08, yf - 0.05, HD + 0.075), lambda n: "lockface" if n.z > 0.9 else "lock")
+        part.box((-0.045, yf - 0.06, HD + 0.01), (0.045, yf + 0.075, HD + 0.045), "lock")
+    else:
+        part.box((0.175, yf - 0.22, HD - 0.005), (0.235, yf - 0.115, HD + 0.04), "lock")
+        part.box((0.195, yf - 0.115, HD - 0.005), (0.215, yf - 0.06, HD + 0.02), "lock")
+    return part
+
+
+def build_holz(zustand, stufe):
+    base_h, d = 0.42, 0.03
+    base = Part("base", (0, 0, 0), UV)
+    base.box((-HW + 0.01, 0, -HD + 0.01), (HW - 0.01, 0.07, HD - 0.01), "foot")
+    base.box((-HW + d, 0.07, -HD + d), (HW - d, base_h, HD - d), oberseite_innen("wall"))
+    ecken(base, base_h - 0.006, 0.07, "dark", 0.085)
+    for x in (-0.3, 0.3):
+        base.box((x - 0.055, 0.07, -HD), (x + 0.055, base_h - 0.006, HD), "dark")
+        for y in (0.13, 0.24, 0.35):
+            niete_z(base, x - (0.0 if stufe == 1 else 0.0), y, HD)
+    if stufe == 2:
+        for x in (-0.3, 0.3):                                    # Bandspitzen ueber den Sockel
+            base.prism([(x - 0.055, 0.075, HD), (x + 0.055, 0.075, HD), (x, 0.015, HD)], (0, 0, 0.014), "dark")
+        for s in (-1, 1):                                        # Seitenbaender mit Nieten
+            xe = s * (HW - d)
+            base.box((min(xe, xe + s * 0.03), 0.07, -0.07), (max(xe, xe + s * 0.03), base_h - 0.006, 0.07), "dark")
+            for y in (0.14, 0.30):
+                niete_x(base, xe + s * 0.012, y, 0.0, s)
+        for x in (-0.12, 0.12):                                  # Zierniete auf dem Sockel
+            niete_z(base, x, 0.035, HD - 0.01)
+    lid = Part("lid", (0.0, base_h, -HD), UV, parent="base")
+    hoch = H - base_h
+    body = [(-HW + d, y + base_h, z) for z, y in profil_h(d, hoch - 0.0)]
+    lid.prism(body, (W - 2 * d, 0, 0), lambda n: "inside" if n.y < -0.9 else "lid")
+    for x in (-0.3, 0.3):
+        band = [(x - 0.055, y + base_h, z) for z, y in profil_h(0.0, hoch)]
+        lid.prism(band, (0.11, 0, 0), unterseite("dark"))
+        niete_z(lid, x, base_h + 0.045, HD)
+    if stufe == 2:
+        for s in (-1, 1):                                        # Deckelkappen an den Stirnseiten
+            xe = s * (HW - d)
+            lid.prism([(xe, base_h + 0.03, -0.07), (xe, base_h + 0.03, 0.07), (xe, base_h + 0.21, 0.05), (xe, base_h + 0.21, -0.05)],
+                      (s * 0.03, 0, 0), "dark")
+    return [base, lid, schloss_holz(zustand, base_h, stufe)]
+
+
+def build_a1(zustand):
+    return build_holz(zustand, 1)
+
+
+def build_a2(zustand):
+    return build_holz(zustand, 2)
+
+
+BUILDERS = {"a": build_a, "b": build_b, "c": build_c, "a1": build_a1, "a2": build_a2}
+NAMEN = {"a": "Aschentruhe R1", "b": "Reliquienschrein", "c": "Eisenkassette", "a1": "A1 Holz zurueckhaltend", "a2": "A2 Holz schmuckvoll"}
 
 
 def build_variant(name, zustand, collection, atlas_image=None, material=None):
@@ -341,7 +448,7 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     out = os.path.abspath(args[0]) if args else os.path.join(os.getcwd(), "kisten")
     os.makedirs(out, exist_ok=True)
-    namen = list(BUILDERS) if len(args) < 2 or args[1] in ("alle", "--ohne-schattierung") else [args[1]]
+    namen = ["a1", "a2"] if len(args) < 2 or args[1] in ("alle", "--ohne-schattierung") else [args[1]]
     if "--ohne-schattierung" in args:
         SCHATTIERUNG = False
     for name in namen:

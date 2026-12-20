@@ -136,6 +136,11 @@ def dist_shot(name, zustand, d):
     return shot((0, 1.6, d), (0, 0.7, 0), 70, (854, 480), "spiel")
 
 
+def dist_shot_crop(name):
+    img = dist_shot(name, "verschlossen", 4.0)
+    return img[110:470, 213:640]
+
+
 def view(name, zustand, az, d=2.3, eye=1.2, lid=0.0, size=(380, 340), fov=40, ty=0.3):
     coll = new_scene(half=6)
     add_kiste(coll, name, zustand, lid_open=lid)
@@ -188,4 +193,5 @@ def main():
     save_png(grid(rows), os.path.join(OUT, "schattierung_vorher_nachher.png"))
 
 
-main()
+if __name__ == "__main__":
+    main()
