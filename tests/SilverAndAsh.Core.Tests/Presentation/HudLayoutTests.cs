@@ -649,13 +649,16 @@ public class HudLayoutTests
     }
 
     [Fact]
-    public void Life_and_stamina_show_no_number_but_ammo_silver_level_and_keys_do()
+    public void Stamina_shows_no_number_life_shows_only_its_own_and_ammo_silver_level_and_keys_do()
     {
+        // Issue #991: the life bar now carries its own numbers (and only those); the stamina bar still shows none.
         var picture = Arrange(Busy());
         var stamina = Layout.Bounds(Single(picture, "frame_stamina"));
         var life = Layout.BodyOf(Single(picture, "frame_life"));
+        var lifeText = HudLayout.LifeText(Busy().Life, Busy().MaxLife);
 
-        Assert.DoesNotContain(picture.Texts, text => Layout.Bounds(text).Overlaps(stamina) || Layout.Bounds(text).Overlaps(life));
+        Assert.DoesNotContain(picture.Texts, text => Layout.Bounds(text).Overlaps(stamina));
+        Assert.Equal([lifeText], picture.Texts.Where(text => Layout.Bounds(text).Overlaps(life)).Select(text => text.Text));
         var texts = picture.Texts.Select(text => text.Text).ToList();
         Assert.Contains("99", texts);    // level and keys
         Assert.Equal(2, texts.Count(text => text == "99"));
@@ -691,6 +694,86 @@ public class HudLayoutTests
         var ground = Layout.BodyOf(frame).Inset(HudLayout.Rim);
         Assert.Equal((ground.X, ground.Right), (bar.X, cap.Right));
         Assert.Equal(Parts["frame_life"].Width + Parts["life_frame_end"].Width - (Longest - length), Layout.Bounds(end).Right - frame.X);
+    }
+
+    [Theory]
+    [InlineData(1f, 100, "100/100")]
+    [InlineData(0.75f, 100, "75/100")]
+    [InlineData(0.5f, 235, "118/235")]
+    [InlineData(0.0001f, 100, "1/100")]
+    [InlineData(0.004f, 235, "1/235")]
+    [InlineData(0f, 100, "0/100")]
+    [InlineData(float.NaN, 100, "0/100")]
+    [InlineData(2f, 100, "100/100")]
+    public void The_life_text_shows_whole_numbers_and_is_never_0_while_there_is_life_issue_991(float life, int maxLife, string expected)
+    {
+        Assert.Equal(expected, HudLayout.LifeText(life, maxLife));
+    }
+
+    [Theory]
+    [MemberData(nameof(MaxLives))]
+    public void Every_health_point_reads_back_as_itself_from_the_fraction_the_hud_gets_issue_991(int maxLife)
+    {
+        // HudReadout holds the health as a share of the highest health; the text must give back the very number.
+        for (var health = 1; health <= maxLife; health++)
+        {
+            var share = Math.Clamp((float)health / maxLife, 0f, 1f);
+            Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"{health}/{maxLife}"), HudLayout.LifeText(share, maxLife));
+        }
+    }
+
+    [Fact]
+    public void The_life_text_needs_only_glyphs_the_font_has_issue_991()
+    {
+        Assert.Empty(Font.Missing("0123456789/"));
+    }
+
+    [Theory]
+    [MemberData(nameof(MaxLives))]
+    public void The_life_text_stands_on_the_bar_between_its_left_end_and_the_cap_above_the_short_tick_marks_issue_991(int maxLife)
+    {
+        var health = Balance.Default.Player.MaxHealth - 1;
+        var picture = Arrange(Calm() with { Life = (float)health / maxLife, MaxLife = maxLife });
+        var bar = Layout.Bounds(Single(picture, "life_bar_empty"));
+        var cap = Layout.Bounds(Single(picture, "life_cap_empty"));
+        var shortTick = Layout.Bounds(picture.Parts.First(part => part.Name.StartsWith("life_tick_", StringComparison.Ordinal)
+            && !part.Name.StartsWith("life_tick_long_", StringComparison.Ordinal)));
+
+        var text = Assert.Single(picture.Texts, placed => placed.Text == $"{health}/{maxLife}");
+        var rect = Layout.Bounds(text);
+        Assert.Equal(HudTextColor.Main, text.Color);
+        Assert.True(rect.X >= bar.X && rect.Right + HudLayout.LifeTextGap <= cap.X + 1, $"The text {rect} leaves the bar {bar} or touches the cap {cap}.");
+        Assert.True(rect.Y >= bar.Y && rect.Bottom <= shortTick.Y, $"The text {rect} is not on the bar's upper rows above the ticks at {shortTick.Y}.");
+    }
+
+    [Theory]
+    [MemberData(nameof(PictureWidths))]
+    public void The_life_text_collides_with_no_other_hud_text_or_frame_on_any_canvas_issue_991(int pictureWidth)
+    {
+        var canvas = HudCanvas.For(pictureWidth);
+        foreach (var maxLife in new[] { Balance.Default.Player.MaxHealth, Balance.Default.Boons.HealthCap })
+        {
+            var picture = Arrange(Busy() with { MaxLife = maxLife }, canvas: canvas);
+            var text = Assert.Single(picture.Texts, placed => placed.Text == HudLayout.LifeText(Busy().Life, maxLife));
+            var rect = Layout.Bounds(text);
+            var life = Layout.BodyOf(Single(picture, "frame_life"));
+
+            Assert.True(rect.X >= life.X && rect.Right <= life.Right && rect.Y >= life.Y && rect.Bottom <= life.Bottom,
+                $"The life text {rect} leaves the life frame's body {life} on {canvas}.");
+            Assert.DoesNotContain(picture.Texts.Where(other => other != text), other => Layout.Bounds(other).Overlaps(rect));
+            Assert.DoesNotContain(picture.Parts.Where(part => part.Name.StartsWith("frame_", StringComparison.Ordinal) && part.Name != "frame_life"),
+                part => Layout.Bounds(part).Overlaps(rect));
+        }
+    }
+
+    [Fact]
+    public void The_widest_life_text_an_int_can_give_still_fits_on_its_bar_issue_991()
+    {
+        var picture = Arrange(Calm() with { MaxLife = int.MaxValue, Life = 1f });
+        var bar = Layout.Bounds(Single(picture, "life_bar_empty"));
+
+        var text = Layout.Bounds(Assert.Single(picture.Texts, placed => placed.Text == "2147483647/2147483647"));
+        Assert.True(text.X >= bar.X, $"The text {text} starts left of the bar {bar}.");
     }
 
     [Fact]
@@ -736,7 +819,10 @@ public class HudLayoutTests
         var bar = Union([Layout.Bounds(empty), Layout.Bounds(Single(picture, "life_cap_empty"))])!.Value;
         Assert.All(picture.Parts.Where(part => !part.Name.StartsWith("life_", StringComparison.Ordinal) && part.Name != "frame_life"),
             part => Assert.False(Layout.Bounds(part).Overlaps(bar), $"{part.Name} lies on the life bar"));
-        Assert.DoesNotContain(picture.Texts, text => Layout.Bounds(text).Overlaps(bar));
+        // Issue #991: except for the numbers of the health, which the bar carries since then (their place is tested on its own).
+        var lifeText = HudLayout.LifeText(life, maxLife);
+        Assert.DoesNotContain(picture.Texts, text => text.Text != lifeText && Layout.Bounds(text).Overlaps(bar));
+        Assert.Contains(picture.Texts, text => text.Text == lifeText && Layout.Bounds(text).Overlaps(bar));
         Assert.DoesNotContain(picture.ReloadVeils, veil => veil.Overlaps(bar));
     }
 
