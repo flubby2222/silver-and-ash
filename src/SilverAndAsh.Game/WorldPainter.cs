@@ -177,7 +177,7 @@ internal sealed class WorldPainter : IDisposable
         }
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
-        var statuses = EnemyStatusReadout.Of(session.GameWorld);
+        var statuses = EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf);
         StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);

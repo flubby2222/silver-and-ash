@@ -20,20 +20,26 @@ internal interface IGhoulView
 
     /// <summary>Draws one ghoul at <paramref name="shownPosition"/> (nothing once its body is gone). Call between BeginMode3D and EndMode3D.</summary>
     void Draw(Ghoul ghoul, Vector3 shownPosition);
+
+    /// <summary>
+    /// The crawling of the ghoul <paramref name="ghoulId"/> as this view draws it (phase and weight), or null when the view does not
+    /// crawl by the cycle of <see cref="GhoulPose"/> (the placeholder): the rime and the flames sit on the body as it is posed.
+    /// </summary>
+    GhoulMotion? GaitOf(int ghoulId);
 }
 
 /// <summary>
 /// What every ghoul view keeps per ghoul between frames: the flash and flinch of a hit, the blow, the collapse after
 /// death and where in the crawling cycle it is. Shared by the model and the placeholder, so both move alike.
 /// </summary>
-internal sealed class GhoulAnimations
+internal sealed class GhoulAnimations(bool tableGait = true)
 {
     private const float FlashSeconds = 0.15f;
     private const float CriticalFlashSeconds = 0.35f;
     private const float FlinchSeconds = 0.2f;
     private const float CollapseSeconds = 0.4f;
     private const float LungeSeconds = 0.2f;
-    private const float CrawlCyclesPerMetre = 0.9f;
+    private const float PlaceholderCyclesPerMetre = 0.9f;
 
     /// <summary>The flash of a normal hit.</summary>
     public static readonly Color FlashColor = new(255, 250, 235, 255);
@@ -87,11 +93,23 @@ internal sealed class GhoulAnimations
     public GhoulAnimation Advance(Ghoul ghoul)
     {
         var state = StateOf(ghoul.Id);
-        var speed = new Vector2(ghoul.Velocity.X, ghoul.Velocity.Z).Length();
-        state.CrawlPhase += speed * state.Seconds * CrawlCyclesPerMetre * 2f * MathF.PI;
-        state.Crawl = MathF.Min(1f, speed / ghoul.Speed);
+        if (tableGait)
+        {
+            (state.CrawlPhase, state.Crawl) = GhoulGait.Advance(state.CrawlPhase, state.Crawl, GhoulGait.SpeedOf(ghoul.Velocity), state.Seconds);
+        }
+        else
+        {
+            // The placeholder keeps its own sway as before: 0.9 cycles per metre, the weight by the speed against the ghoul's own.
+            var speed = new Vector2(ghoul.Velocity.X, ghoul.Velocity.Z).Length();
+            state.CrawlPhase += speed * state.Seconds * PlaceholderCyclesPerMetre * 2f * MathF.PI;
+            state.Crawl = MathF.Min(1f, speed / ghoul.Speed);
+        }
+
         return state;
     }
+
+    /// <summary>The crawling phase and weight of the ghoul as last drawn, or null when it was never drawn.</summary>
+    public GhoulMotion? GaitOf(int id) => _states.TryGetValue(id, out var state) ? new GhoulMotion(0f, 0f, state.CrawlPhase, state.Crawl) : null;
 
     private GhoulAnimation StateOf(int id)
     {
@@ -130,7 +148,7 @@ internal sealed class GhoulAnimation
     /// <summary>Where in the crawling cycle it is, radians.</summary>
     public float CrawlPhase { get; set; }
 
-    /// <summary>How much it crawls, 0 (still) .. 1 (full speed).</summary>
+    /// <summary>How much it crawls, 0 (still) .. 1 (moving), eased over a few ticks.</summary>
     public float Crawl { get; set; }
 
     /// <summary>The flash colour of the last hit.</summary>
@@ -182,7 +200,6 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private readonly GhoulAnimations _animations = new();
     private readonly int _head = IndexOfHead(ordinaryModel);
     private readonly int _strongHead = strongModel is null ? -1 : IndexOfHead(strongModel);
-    private readonly float[] _degrees = new float[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _turns = new Matrix4x4[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _shifted = new Matrix4x4[GhoulPose.Parts.Count];
@@ -190,6 +207,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
     public void Update(HitStop hold) => _animations.Update(hold);
+
+    public GhoulMotion? GaitOf(int ghoulId) => _animations.GaitOf(ghoulId);
 
     public void Draw(Ghoul ghoul, Vector3 shownPosition)
     {
@@ -207,17 +226,17 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var eyeSize = strong ? EyeSize * StrongHeadScale : EyeSize;
 
         // The parts: crawling, winding up and the blow (GhoulPose, tested in Core).
-        GhoulPose.Angles(new GhoulMotion(ghoul.WindUpProgress, state.Lunge, state.CrawlPhase, state.Crawl), _degrees);
-        for (var i = 0; i < _degrees.Length; i++)
-        {
-            _turns[i] = Rig.Lift(_degrees[i]);
-        }
+        var motion = new GhoulMotion(ghoul.WindUpProgress, state.Lunge, state.CrawlPhase, state.Crawl);
+        GhoulPose.Turns(motion, _turns);
+        var sway = GhoulPose.Sway(motion);
 
         // The whole figure, as the placeholder: the blow carries it forward; a hit jerks it back and up a little;
         // at death it sinks and rolls onto its side. Then turned to where it faces and put where it is.
         var flinch = state.EasedFlinch;
         var collapse = state.EasedCollapse;
         var figure =
+            Matrix4x4.CreateRotationY(Deg(sway.RootYaw)) *
+            Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f) *
             Matrix4x4.CreateRotationX(Deg(-12f * flinch)) *
             Matrix4x4.CreateTranslation(0f, 0f, 0.25f * state.Lunge) *
             Matrix4x4.CreateRotationZ(Deg(75f * collapse)) *
@@ -315,11 +334,13 @@ internal sealed class PlaceholderGhoulView : IGhoulView
     private const float ShoulderHeight = 0.66f;
     private const float ShoulderForward = 0.30f;
 
-    private readonly GhoulAnimations _animations = new();
+    private readonly GhoulAnimations _animations = new(tableGait: false);
 
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
     public void Update(HitStop hold) => _animations.Update(hold);
+
+    public GhoulMotion? GaitOf(int ghoulId) => null;
 
     public void Draw(Ghoul ghoul, Vector3 shownPosition)
     {
