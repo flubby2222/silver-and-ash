@@ -15,7 +15,7 @@ Je Tuerart zwei Sorten Dateien:
   door_<art>.glb               nur bewegliche Teile (leaf_a, leaf_b bzw. leaf, lock), kein Stein; jeder Fluegel traegt seinen
                                Teil vom Kopffeld (Issue #429; bis dahin stand das in einem festen Knoten "portal").
                                Eigener Atlas 128 x 128, 32 Farben.
-  door_frame_<art>_<v>.glb     der Steinrahmen fuer die Wandvariante v (a, b, c): Knoten "portal_front" (Stein der +z-Seite)
+  door_frame_<art>_<v>.glb     der Steinrahmen fuer die Wandvariante v (a, b, c, d): Knoten "portal_front" (Stein der +z-Seite)
                                und "portal_back" (Stein der -z-Seite), beide fest. Atlas 128 x 64: links die echte
                                Wand-Textur der Variante (assets/textures/catacomb_wall*.png, bitgleich, nur gelesen), rechts
                                dieselbe Kachel als Werkstein (heller, siehe werk_tile).
@@ -30,12 +30,8 @@ eine Wand-Textur oder die Palette, passt der Rahmen nicht mehr; ein Test verglei
 assets/textures/textures.sha256 und schlaegt fehl, bis dieses Skript neu gelaufen ist.
 
 Die Rahmen der Normal- und der Locked-Tuer sind rundum geschlossen (Issue #750): Knoten fuer Knoten kein Rand, keine Kante mit
-mehr als zwei Flaechen (tools/models/check_closed.py, geprueft von einem Test). Die sichtbaren Flaechen bauen stufenportal und
-frame_normal; die Gegenseiten, die an Band, Wand und Boden verdeckt liegen, fuegt close_frame hinzu.
-
-Die Fluegel sind unterhalb des Bogenansatzes rechteckig; darueber traegt jeder seine Haelfte des Kopffelds im Spitzbogen
-(die Eisentuer das ganze). Beim Oeffnen schwingt die Spitze dieses Kopffelds in die Bogenleibung hinein: der Stein verdeckt
-sie, sichtbar bleibt der Fluegel bis zur Leibung. Die Risswand hat nur den Knoten "cracks". Wie das Spiel die Teile bewegt:
+mehr als zwei Flaechen (tools/models/check_closed.py, geprueft von einem Test). Wie am Bossportal laufen die Gewaende bis zur Tuerebene.
+Die Fluegel schwenken um feste Achsen im lichten Querschnitt (DoorPose, #1335). Die Risswand hat nur den Knoten "cracks". Wie das Spiel die Teile bewegt:
 docs/modelle.md (Tueren).
 """
 import hashlib
@@ -273,21 +269,20 @@ def faces(t, proud):
     return [tuple(sorted((f * (t / 2 - 0.005), f * (t / 2 + proud)))) for f in (-1, 1)]
 
 
-def leaf_rect(name, side, x_j, thick, top, kind, inner=0.005, fittings_top=None):
+def leaf_rect(name, side, thick, top, kind, inner=0.005, fittings_top=None):
     """Rechteckiger Fluegel bis `top` (dem Bogenansatz: die Bretter laufen ohne Fuge ins Kopffeld, Issue #543); Scharnierkante
-    bei side * (x_j - thick/2 - 0.035); der Fluegel schwingt dort um y. Der Steinpfosten (im Rahmen) fuellt den Rest bis x_j.
+    eingerueckt um die Tiefe der Baender; der Fluegel schwingt dort um y. Der Steinpfosten (im Rahmen) fuellt den Rest bis zur Zellgrenze.
     Beschlag wie in Runde 1, hellere Baender; das oberste Band sitzt 0,25 unter `fittings_top` (ohne Angabe: `top`)."""
-    proud = 0.03
-    px = side * (x_j - thick / 2 - proud - 0.005)
+    px = side * 0.77
     part = Part(name, (px, 0, 0), UV)
     t = thick / 2
-    lo, hi = sorted((px, side * inner))
+    lo, hi = sorted((side * 0.84, side * inner))
     part.box((lo, 0, -t), (hi, top, t), lambda n: "planks" if abs(n.z) > 0.9 else "edge")
     for z0, z1 in faces(thick, 0.025):
         for y in (0.45, 1.0, (top if fittings_top is None else fittings_top) - 0.25):
             strap(part, px, side, y, 0.8, 0.075, z0, z1)
         if kind == "normal":
-            rx = px - side * 0.7
+            rx = side * 0.195
             ring_pull(part, rx, 1.15, z0, 0.1, 0.03, z1 - z0)
             part.box((rx - 0.045, 1.25, z0), (rx + 0.045, 1.32, z1), "iron")
     return part
@@ -368,15 +363,6 @@ def to3(side_x, side_z, x, y, z):
     return (side_x * x, y, side_z * z)
 
 
-def arch_ring(part, xc, R_out, R_in, spring, z, side_z, field, n=6):
-    """Bogenring zwischen den Radien R_out und R_in (gleiche Mitte) in der Ebene |z| = z, beide Haelften."""
-    a, b = arc_pts(xc, R_out, spring, n), arc_pts(xc, R_in, spring, n)
-    for sx in (1, -1):
-        for j in range(n):
-            quad(part, to3(sx, side_z, a[j][0], a[j][1], z), to3(sx, side_z, a[j + 1][0], a[j + 1][1], z),
-                 to3(sx, side_z, b[j + 1][0], b[j + 1][1], z), to3(sx, side_z, b[j][0], b[j][1], z), (0, 0, side_z), field)
-
-
 def arc_reveal(part, xc, R, spring, z_from, z_to, side_z, field, n=6):
     """Leibung des Bogens vom Radius R zwischen den Tiefen z_from und z_to (Normale ins Innere)."""
     a = arc_pts(xc, R, spring, n)
@@ -387,94 +373,6 @@ def arc_reveal(part, xc, R, spring, z_from, z_to, side_z, field, n=6):
             quad(part, to3(sx, side_z, a[j][0], a[j][1], z_from), to3(sx, side_z, a[j + 1][0], a[j + 1][1], z_from),
                  to3(sx, side_z, a[j + 1][0], a[j + 1][1], z_to), to3(sx, side_z, a[j][0], a[j][1], z_to), hint, field)
 
-
-def spandrel_caps(part, xc, R, spring, top, side_z, z, field, n=6):
-    """Bogenfeld: Ecken ueber dem Bogen bis zur Zellkante x = +-1 und zur Decke, buendig in der Wandebene |z| = z."""
-    a = arc_pts(xc, R, spring, n)
-    ring = [(a[0][0], spring)] + a + [(0.0, top)]
-    ring = [p for k, p in enumerate(ring) if k == 0 or abs(p[0] - ring[k - 1][0]) + abs(p[1] - ring[k - 1][1]) > 1e-7]
-    corner = (a[0][0], top)
-    for sx in (1, -1):
-        for p, q in zip(ring, ring[1:]):
-            emit(part, [to3(sx, side_z, corner[0], corner[1], z), to3(sx, side_z, p[0], p[1], z), to3(sx, side_z, q[0], q[1], z)],
-                 (0, 0, side_z), field)
-
-
-def plan_prism(part, pts, y0, y1, skip, field, top=True, bottom=False):
-    """Prisma aus einem konvexen Grundriss (x, z), Hoehe y0..y1; Seitenkanten in `skip` entfallen (liegen an der Wand)."""
-    cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
-    for i, (a, b) in enumerate(zip(pts, pts[1:] + pts[:1])):
-        if i in skip:
-            continue
-        mx, mz = (a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cz
-        quad(part, (a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1]), (mx, 0, mz), field)
-    if top:
-        emit(part, [(p[0], y1, p[1]) for p in pts], (0, 1, 0), field)
-    if bottom:
-        emit(part, [(p[0], y0, p[1]) for p in pts], (0, -1, 0), field)
-
-
-def plate(part, x_in, x_out, y0, y1, sx, sz, field, top=True, bottom=False, back=0.9375):
-    """Kaempfer- oder Sockelplatte im Pfostenband, buendig mit der Wandebene (z von `back` bis 1). Sie fuellt nur die Stufe
-    zwischen Wandebene und Band; nichts steht vor der Wand (Issue #715: bis dahin ragte sie 1/8 m vor und hing mit ihrer
-    Innenkante frei in der Oeffnung). Das Teil ist nur die sichtbare Haut aus Vorderseite, Innenkante und Ober- bzw. Unterseite;
-    Rueck- und Aussenseite des Koerpers (hinter Band und Wand) schliesst close_frame (Issue #750)."""
-    pts = [(x_out, 1.0), (x_in, 1.0), (x_in, back), (x_out, back)]
-    pts = [(sx * x, sz * z) for x, z in pts]
-    plan_prism(part, pts, y0, y1, {2, 3}, field, top, bottom)
-
-
-def box_faces(part, lo, hi, field, sides):
-    """Quader (Datei-Koordinaten) mit den genannten Seiten: '+z', '-z', '+x', '-x', '+y', '-y'."""
-    x0, y0, z0 = lo
-    x1, y1, z1 = hi
-    d = {"+z": ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0, 0, 1)),
-         "-z": ([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], (0, 0, -1)),
-         "+x": ([(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)], (1, 0, 0)),
-         "-x": ([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], (-1, 0, 0)),
-         "+y": ([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], (0, 1, 0)),
-         "-y": ([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0, -1, 0))}
-    for f in sides:
-        emit(part, d[f][0], d[f][1], field)
-
-
-SOCKEL = 0.5
-
-
-def stufenportal(parts, hw0, R0, spring, zs, z_door, plate_x_in, vertical_reveals, top=H, width=0.125, core_reveal=False):
-    """Alles aus Stein: Bogenfeld (buendig mit der Wand), Bogenlaeufe aus Werkstein (je Lauf eine Stufe nach hinten, alle aus
-    denselben Kreismittelpunkten, Ringbreite `width`), Leibungen, Kaempfer- und Sockelplatte aus Werkstein.
-    `core_reveal`: Leibung des innersten Laufs auch zwischen den Tiefen z_door und 0, vorn und hinten je ein Teil (Issue #714). Dort, wo das Tuerblatt
-    steht, schliesst im Bogen sonst nur das Kopffeld des Fluegels; schwingt der Fluegel auf, fehlt die Flaeche und man sah durch
-    einen dunklen, gebogenen Streifen in den leeren Raum ueber dem Bogen."""
-    xc = hw0 - R0
-    n = len(zs)
-    for sz in (1, -1):
-        part = parts[0] if sz > 0 else parts[1]                              # Vorderseite (+z) und Rueckseite (-z) je ein Knoten
-        spandrel_caps(part, xc, R0, spring, top, sz, 1.0, "stone")
-        depths = [1.0] + list(zs) + [z_door]
-        for k in range(n):
-            ro, ri = R0 - width * k, R0 - width * (k + 1)
-            arch_ring(part, xc, ro, ri, spring, zs[k], sz, "werk")
-            for sx in (1, -1):                                              # Pfostenband des Laufs bis zum Sockel
-                top_y = spring - 0.125                                      # bis an die Unterseite der Kaempferplatte (Issue #750)
-                quad(part, (sx * (hw0 - width * k), SOCKEL, sz * zs[k]), (sx * (hw0 - width * (k + 1)), SOCKEL, sz * zs[k]),
-                     (sx * (hw0 - width * (k + 1)), top_y, sz * zs[k]), (sx * (hw0 - width * k), top_y, sz * zs[k]), (0, 0, sz), "werk")
-        for k in range(n + 1):
-            arc_reveal(part, xc, R0 - width * k, spring, depths[k], depths[k + 1], sz, "stone")
-            if vertical_reveals and k >= 1:
-                for sx in (1, -1):
-                    x = sx * (hw0 - width * k)
-                    quad(part, (x, SOCKEL, sz * depths[k]), (x, SOCKEL, sz * depths[k + 1]), (x, spring, sz * depths[k + 1]),
-                         (x, spring, sz * depths[k]), (-sx, 0, 0), "stone")
-        if core_reveal:                                                     # Streifen von der Tuerebene bis an die Tuerdicke
-            arc_reveal(part, xc, R0 - width * n, spring, z_door, 0.0, sz, "stone")
-        for sx in (1, -1):
-            plate(part, plate_x_in, 1.0, spring - 0.125, spring, sx, sz, "werk", top=False, bottom=True)
-            plate(part, plate_x_in, 1.0, 0.0, SOCKEL, sx, sz, "werk", top=True, bottom=False)
-
-
-# --- Tuerarten ----------------------------------------------------------------------------------------------------
 
 LEAF_TOP_N = 1.94               # Normal: Bezug fuer das oberste Beschlagband (bis #543 auch die Oberkante des Fluegels)
 SPRING_N = 2.0                  # Normal und Verschlossen: Bogenansatz, Lauf R = 1,5625 (Scheitel 3,458), Oeffnung 1,75 m
@@ -502,7 +400,7 @@ def flat(part, pts, hint):
     if n.dot(V(*hint)) < 0:
         P.reverse()
         n = -n
-    if len(P) == 3:                                                         # das hoechste Eck zuerst (Hinweis in close_frame)
+    if len(P) == 3:                                                         # das hoechste Eck zuerst
         k = max(range(3), key=lambda i: (round(P[i].y, 6), round(abs(P[i].z), 6)))
         P = P[k:] + P[:k]
     ax = max(range(3), key=lambda i: abs(n[i]))
@@ -567,29 +465,6 @@ def weld(part):
     zerlegt, weil die Zerlegung beim Bauen sonst ueber die Ecken auf einer Geraden ein Dreieck mit Flaeche null machen kann, dessen
     Kanten wieder offen sind. Danach teilen sich beide Flaechen die Kante ohne Luecke."""
     bm, uvl = part.bm, part.uv
-    # Die Stufe bei y = 2 (Issue #730) ist beim Bauen in zwei Dreiecke zerlegt; die Diagonale wird aufgeloest, sonst bliebe nach dem
-    # Einfuegen der Ecke (a, 2, +-0,07) ein Dreieck ganz im Streifen der Bogenunterseite (|z| < 0,07), den der Test zaehlt.
-    # Blender: z ist oben, y die Tiefe. Die Ecken der beiden Dreiecke liegen noch einzeln (kein Zusammenlegen vor weld).
-    for side in (1, -1):
-        step = [f for f in bm.faces if all(abs(v.co.z - SPRING_N) < 1e-5 and v.co.x * side > 0.86 and abs(v.co.x) < 0.9 and abs(v.co.y) < 0.16 for v in f.verts)]
-        if len(step) != 2:
-            continue
-        corners = {}
-        for f in step:
-            for lp in f.loops:
-                corners.setdefault(tuple(round(c * 1e5) for c in lp.vert.co), (tuple(lp.vert.co), tuple(lp[uvl].uv)))
-        if len(corners) != 4:
-            continue
-        nrm = step[0].normal.copy()
-        cen = sum((Vector(c) for c, _ in corners.values()), Vector()) / 4
-        ring = sorted(corners.values(), key=lambda cu: math.atan2(cu[0][1] - cen.y, cu[0][0] - cen.x))
-        for f in step:
-            bm.faces.remove(f)
-        nf = bm.faces.new([bm.verts.new(Vector(c)) for c, _ in ring])
-        if nf.normal.dot(nrm) < 0:
-            nf.normal_flip()
-        for lp in nf.loops:
-            lp[uvl].uv = corners[tuple(round(c * 1e5) for c in lp.vert.co)][1]
     seen = {}
     for v in bm.verts:
         seen.setdefault(tuple(round(c * 1e5) for c in v.co), tuple(v.co))
@@ -637,120 +512,96 @@ def weld(part):
         bmesh.ops.delete(bm, geom=loose, context="VERTS")
 
 
-def close_frame(front, back, kind):
-    """Schliesst jeden Knoten rundum (Issue #750, Art-Bible Regel 21): die verdeckten Flaechen im Stein (Rueckseite des Pfostens,
-    Dach ueber dem Bogen, Seite an der Zellkante x = +-1, Oberseite, Boden des Pfostens) und die wenigen sichtbaren hinter dem
-    Pfostenband (Decke, Rueck- und Innenseite einer 2 cm dicken Leiste). Alles in den Achsen der +x-Haelfte der Vorderseite
-    geschrieben und auf die vier Viertel gespiegelt. Das Dach ueber dem Bogen ist ein Kegel zur Ecke (1, 3,5, zp) statt einer
-    ebenen Wand bei z = 0: eine ebene Flaeche dort gaebe Dreiecke im Streifen der Bogenunterseite, die der Test von DoorFrameLook
-    ausschliesst."""
-    post = POST_N if kind == "normal" else POST_L
-    zp = 0.1 if kind == "normal" else 0.15
-    p, a, b, top = 1.0 - post, ARCH_FOOT, 0.9375, H
-    lip = b - 0.02
-    arc = arc_pts(1.0 - 1.5625, 1.4375, SPRING_N)
-    ring = [(1.0, SPRING_N)] + ([(p, SPRING_N)] if p > a else [])
-    for q, r in zip(arc, arc[1:]):
-        ring.append(q)
-        if (q[1] - 3.0) * (r[1] - 3.0) < 0:                                 # Teilung der Leibung bei y = 3 (Metergrenze von emit)
-            t = (3.0 - q[1]) / (r[1] - q[1])
-            ring.append((q[0] + t * (r[0] - q[0]), 3.0))
-    ring.append(arc[-1])
-    hub = (1.0, top, zp)
-    roof = [(x, y, 0.0) for x, y in ring] + [(0.0, top, zp)]
-    # (Eckpunkte, Normale nach aussen, Art): "flat" = verdeckt; sonst emit mit diesem Rechteck
-    faces = [([hub, roof[i], roof[i + 1]], (0, 1, -1), "flat") for i in range(len(roof) - 1)]
-    faces += [
-        ([(0, top, zp), (1, top, zp), (1, top, 1), (0, top, 1)], (0, 1, 0), "flat"),
-        ([(p, 0, 0), (1, 0, 0), (1, 2, 0), (p, 2, 0)], (0, 0, -1), "flat"),
-        ([(p, 0, 0), (1, 0, 0), (1, 0, zp), (p, 0, zp)], (0, -1, 0), "flat"),
-        ([(1, 0, 0), (1, 0, zp), (1, 2, zp), (1, 2, 0)], (1, 0, 0), "flat"),
-        ([(1, 2, 0), (1, 2, zp), (1, top, zp)], (1, 0, 0), "flat"),
-        ([(a, 2, zp), (1, 2, zp), (1, 2, lip), (a, 2, lip)], (0, -1, 0), "stone"),
-        ([(a, 0, lip), (1, 0, lip), (1, 2, lip), (a, 2, lip)], (0, 0, -1), "werk"),
-        ([(a, 0, lip), (a, 0, b), (a, 2, b), (a, 2, lip)], (-1, 0, 0), "werk"),
-        ([(1, 0, lip), (1, 0, b), (1, 2, b), (1, 2, lip)], (1, 0, 0), "flat"),
-        ([(a, 0, lip), (1, 0, lip), (1, 0, 1), (a, 0, 1)], (0, -1, 0), "flat"),
-        ([(a, 2, b), (1, 2, b), (1, 2, 1), (a, 2, 1)], (0, 1, 0), "werk"),
-        ([(1, 0, b), (1, SOCKEL, b), (1, SOCKEL, 1), (1, 0, 1)], (1, 0, 0), "flat"),
-        # Seite x = 1 ueber der Leiste: zwei Faecher, damit keine Kante entlang der Spitze y = 2 der Leibung (z b..1) laeuft
-        ([(1, top, zp), (1, 2, zp), (1, 2, lip)], (1, 0, 0), "flat"),
-        ([(1, top, zp), (1, 2, lip), (1, 2, b)], (1, 0, 0), "flat"),
-        ([(1, top, zp), (1, 2, b), (1, top, b)], (1, 0, 0), "flat"),
-        ([(1, 1.875, b), (1, 1.875, 1), (1, 2, 1)], (1, 0, 0), "flat"),
-        ([(1, 1.875, b), (1, 2, 1), (1, 3, 1)], (1, 0, 0), "flat"),
-        ([(1, 1.875, b), (1, 3, 1), (1, top, 1)], (1, 0, 0), "flat"),
-        ([(1, 1.875, b), (1, top, 1), (1, 2, b)], (1, 0, 0), "flat"),
-        ([(1, top, 1), (1, top, b), (1, 2, b)], (1, 0, 0), "flat"),
-    ]
-    if p < a:                                                               # Locked: freie Oberseite des Pfostens neben dem Bogenansatz
-        faces.append(([(p, 2, 0), (a, 2, 0), (a, 2, zp), (p, 2, zp)], (0, 1, 0), "stone"))
-    for sz, part in ((1, front), (-1, back)):
-        for sx in (1, -1):
-            for pts, hint, how in faces:
-                q = [(sx * x, y, sz * z) for x, y, z in pts]
-                h = (sx * hint[0], hint[1], sz * hint[2])
-                if how == "flat":
-                    flat(part, q, h)
-                else:
-                    emit(part, q, h, how)
-        weld(part)
-
-
 def frame_normal(kind):
-    """Ein Lauf 0,125 breit, 1/16 hinter der Wandebene; Steinpfosten an der Scharnierseite (hinter dem Pfostenband). Steht der
-    Pfosten weiter aussen als der Bogenansatz (Normal: 0,895 statt 0,875), schliesst eine Flaeche nach unten die Stufe
-    zwischen beiden bei y = 2 (Issue #730): ohne sie war dort ein 2 cm breiter Schlitz nach oben offen. Jeder Knoten ist
-    rundum geschlossen (Issue #750, close_frame): die Pfosten und die Kaempferplatten sind Koerper, nicht nur ihre Vorderseiten."""
-    front, back = frame_nodes()
-    stufenportal((front, back), 1.0, 1.5625, SPRING_N, [0.9375], 0.07, 0.875, False, core_reveal=True)
-    post = POST_N if kind == "normal" else POST_L
-    zp = 0.1 if kind == "normal" else 0.15
-    for sx in (1, -1):
-        lo, hi = sorted((sx * (1.0 - post), sx * 1.0))
-        inner = "+x" if sx < 0 else "-x"
-        box_faces(front, (lo, 0, 0), (hi, SPRING_N, zp), "stone", ["+z", inner])
-        box_faces(back, (lo, 0, -zp), (hi, SPRING_N, 0), "stone", ["-z", inner])
-        if 1.0 - post > ARCH_FOOT:                                           # Issue #730: Unterseite der Stufe zwischen Pfosten und Bogenansatz
-            ledge = sorted((sx * ARCH_FOOT, sx * (1.0 - post)))
-            box_faces(front, (ledge[0], SPRING_N, 0), (ledge[1], SPRING_N, zp), "stone", ["-y"])
-            box_faces(back, (ledge[0], SPRING_N, -zp), (ledge[1], SPRING_N, 0), "stone", ["-y"])
-    close_frame(front, back, kind)
-    return [front, back]
+    """Einstufige Fassung von boss_portal.pointed_portal fuer eine Zelle.
+    Der Lauf sitzt um 1/16 m zurueck. Das Gewaende reicht massiv bis zur
+    Tuerebene, auch unter dem Kaempfer gibt es keine freistehenden Leisten.
+    """
+    parts = frame_nodes()
+    xc, radius, depth = -0.5625, 1.4375, 0.9375
+    post = 1 - (POST_N if kind == "normal" else POST_L)
+    spring = SPRING_N
+    for part, sz in zip(parts, (1, -1)):
+        # Der Spitzbogen sitzt in der Mitte. Vor ihm auf beiden Seiten
+        # Platz bis zum Sturz fuer die ausschwenkende Spitze lassen.
+        step = 0.1 if kind == "normal" else 0.15
+        lintel = 3.36
+        arc_reveal(part, xc, radius, spring, step, 0.07, sz, "stone")
+        arc_reveal(part, xc, radius, spring, 0.07, 0, sz, "stone")
+        for sx in (1, -1):
+            def point(x, y, z):
+                return (sx * x, y, sz * z)
+
+            # Front und Innenseite des Gewaendes, waagerechter Absatz am Ansatz.
+            foot = ARCH_FOOT
+            arch = arc_pts(xc, radius, spring)
+            for a, b in zip(arch, arch[1:] + [(0, lintel)]):
+                emit(part, [point(foot, lintel, step), point(*a, step), point(*b, step)], (0, 0, sz), "werk")
+            quad(part, point(0, lintel, step), point(foot, lintel, step), point(foot, lintel, depth),
+                 point(0, lintel, depth), (0, -1, 0), "stone")
+            quad(part, point(foot, spring, step), point(foot, spring, depth), point(foot, lintel, depth),
+                 point(foot, lintel, step), (-sx, 0, 0), "stone")
+            quad(part, point(foot, 0, depth), point(1, 0, depth), point(1, lintel, depth),
+                 point(foot, lintel, depth), (0, 0, sz), "werk")
+            quad(part, point(0, lintel, depth), point(1, lintel, depth), point(1, lintel, 1),
+                 point(0, lintel, 1), (0, -1, 0), "stone")
+            quad(part, point(0, lintel, 1), point(1, lintel, 1), point(1, H, 1),
+                 point(0, H, 1), (0, 0, sz), "stone")
+            for x, z0, z1 in ((post, 0, step), (foot, step, depth)):
+                quad(part, point(x, 0, z0), point(x, 0, z1), point(x, spring, z1),
+                     point(x, spring, z0), (-sx, 0, 0), "stone")
+                flat(part, [point(x, 0, z0), point(1, 0, z0), point(1, 0, z1), point(x, 0, z1)], (0, -1, 0))
+            sign = 1 if post > foot else -1
+            quad(part, point(post, spring, 0), point(post, spring, step), point(foot, spring, step),
+                 point(foot, spring, 0), (0, -sign, 0), "stone")
+            quad(part, point(post, 0, step), point(foot, 0, step), point(foot, spring, step),
+                 point(post, spring, step), (0, 0, -sz * sign), "stone")
+
+            # Kappen an Tuerebene, Zellgrenze, Boden und Decke.
+            ring = [(1, spring)] + arc_pts(xc, radius, spring) + [(0, H)]
+            for a, b in zip(ring, ring[1:]):
+                flat(part, [point(1, H, 0), point(*a, 0), point(*b, 0)], (0, 0, -sz))
+            flat(part, [point(post, 0, 0), point(1, 0, 0), point(1, spring, 0), point(post, spring, 0)], (0, 0, -sz))
+            flat(part, [point(0, H, 0), point(1, H, 0), point(1, H, 1), point(0, H, 1)], (0, 1, 0))
+            for y0, y1, z in ((0, lintel, depth), (lintel, H, 1)):
+                flat(part, [point(1, y0, 0), point(1, y1, 0), point(1, y1, z), point(1, y0, z)], (sx, 0, 0))
+        weld(part)
+    return parts
 
 
 def head_normal(part, kind, sides):
     """Kopffeld (Holz oder Eisenplatten) im Bogen des Laufs: die Haelften `sides` an den Fluegel `part` (Issue #429: bis #303
     stand das Kopffeld fest im Knoten "portal" und blieb beim Oeffnen stehen). Der Fluegel reicht bis an den Bogenansatz;
     Querband und Fuellstueck auf der Fuge sind weg (Issue #543: ein Rest aus der Zeit vor #429, das Urteil des Menschen)."""
-    hw = 0.875
-    apex = SPRING_N + math.sqrt(1.4375 ** 2 - 0.5625 ** 2)
-    head_panel(part, hw, SPRING_N, apex, -0.07, 0.07, "planks" if kind == "normal" else "plate", sides)
+    hw = 0.73 if kind == "normal" else 0.68
+    apex = 3.22
+    head_panel(part, hw, SPRING_N, apex, -0.045, 0.045, "planks" if kind == "normal" else "plate", sides)
     if kind == "normal":                                                                # ein Band im Kopf, spitz zulaufend
         for s in sides:
-            for z0, z1 in faces(0.14, 0.025):
-                strap(part, s * (hw - 0.01), s, 2.5, 0.9, 0.065, z0, z1)
+            for z0, z1 in faces(0.09, 0.02):
+                strap(part, s * 0.52, s, 2.5, 0.9, 0.065, z0, z1)
 
 
 
 def locked_leaf():
-    x_j, thick = 1.0, 0.14
-    px = x_j - POST_L
+    thick = 0.14
+    px = 0.73
+    edge = 0.835
     part = Part("leaf", (px, 0, 0), UV)
     t = thick / 2
-    part.box((-0.995, 0, -t), (px, SPRING_N, t), "edge")                 # bis an den Bogenansatz (Issue #543)
+    part.box((-edge, 0, -t), (edge, SPRING_N, t), "edge")                 # bis an den Bogenansatz (Issue #543)
     cols, rows, gap = 2, 3, 0.03
-    width = px + 0.995
+    width = 2 * edge
     cw, rh = (width - gap * (cols + 1)) / cols, (SPRING_N - gap * (rows + 1)) / rows
     for z0, z1 in faces(thick, 0.02):
         for i in range(cols):
             for j in range(rows):
-                x0 = -0.995 + gap + i * (cw + gap)
+                x0 = -edge + gap + i * (cw + gap)
                 y0 = gap + j * (rh + gap)
                 part.box((x0, y0, z0), (x0 + cw, y0 + rh, z1), "plate")
         za, zb = (z1, z1 + 0.04) if z1 > 0 else (z0 - 0.04, z0)
         for y in (0.4, 1.0, 1.55):
-            part.box((-0.995, y - 0.09, za), (px, y + 0.09, zb), "iron")
+            part.box((-edge, y - 0.09, za), (px, y + 0.09, zb), "iron")
         for x in (-0.65, 0.5):
             part.box((x - 0.07, 0.0, za), (x + 0.07, SPRING_N, zb), "iron")
     return part
@@ -772,8 +623,8 @@ def lock_node():
 def parts_for(kind):
     """Nichts steht fest (Issue #429): jeder Fluegel traegt seinen Teil des Kopffelds."""
     if kind == "normal":
-        a = leaf_rect("leaf_a", +1, 1.0, 0.14, SPRING_N, "normal", fittings_top=LEAF_TOP_N)
-        b = leaf_rect("leaf_b", -1, 1.0, 0.14, SPRING_N, "normal", fittings_top=LEAF_TOP_N)
+        a = leaf_rect("leaf_a", +1, 0.14, SPRING_N, "normal", fittings_top=LEAF_TOP_N)
+        b = leaf_rect("leaf_b", -1, 0.14, SPRING_N, "normal", fittings_top=LEAF_TOP_N)
         head_normal(a, "normal", (1,))
         head_normal(b, "normal", (-1,))
         return [a, b]

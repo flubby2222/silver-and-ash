@@ -245,7 +245,7 @@ public class BossPortalTests
         Assert.Equal(Portal.X, Portal.PushedAcross(Portal.X + 1.5f, 1.2f));
     }
 
-    public static TheoryData<string> PortalModels => new() { "door_frame_boss_a.glb", "door_frame_boss_b.glb", "door_frame_boss_c.glb" };
+    public static TheoryData<string> PortalModels => new() { "door_frame_boss_a.glb", "door_frame_boss_b.glb", "door_frame_boss_c.glb", "door_frame_boss_d.glb" };
 
     [Theory]
     [MemberData(nameof(PortalModels))]
@@ -255,11 +255,14 @@ public class BossPortalTests
         // Only the pinnacles on the cover plates (above 5.45 m) are left out of the stone.
         var vertices = Vertices(RepositoryFiles.Find($"assets/models/{file}"));
         var pinnacles = BossPortalShape.Blocks[^1].Top + 0.001f;
+        var bottomOfButtress = BossPortalShape.Blocks[^2].Bottom;
         Assert.NotEmpty(vertices);
 
         foreach (var vertex in vertices.Where(vertex => vertex.Y <= pinnacles))
         {
-            Assert.True(OnTheStone(vertex), $"{file}: {vertex} lies off the stone.");
+            // The buttress foot (below its 0.5 m collision block, where the plinth was) lies over the buttress above it.
+            var probe = vertex.Y < bottomOfButtress && MathF.Abs(vertex.X) > 1.7f ? vertex with { Y = bottomOfButtress } : vertex;
+            Assert.True(OnTheStone(probe), $"{file}: {vertex} lies off the stone.");
         }
 
         foreach (var corner in Corners())
@@ -291,7 +294,9 @@ public class BossPortalTests
         }
 
         // The edges where the stone meets the passage and the room: of every run its face at the floor and at the
-        // springing, of every block before the wall its eight corners - in front of the door plane and behind it.
+        // springing, of the buttress and its cover plate their eight corners - in front of the door plane and behind it.
+        // The model has no plinth and no impost (#1335) and its buttress runs straight to the floor: those two blocks
+        // have no corners in the model, and the buttress begins at the floor (0 m), not at the top of the plinth.
         static IEnumerable<Vector3> Corners()
         {
             foreach (var face in new[] { 1f, -1f })
@@ -306,11 +311,11 @@ public class BossPortalTests
                     }
                 }
 
-                foreach (var block in BossPortalShape.Blocks.Skip(BossPortalShape.Runs))
+                foreach (var block in BossPortalShape.Blocks.Skip(BossPortalShape.Runs + 2))
                 {
                     foreach (var across in new[] { block.AcrossFrom, block.AcrossTo })
                     {
-                        foreach (var up in new[] { block.Bottom, block.Top })
+                        foreach (var up in new[] { block.Bottom == 0.5f ? 0f : block.Bottom, block.Top })
                         {
                             yield return new Vector3(across, up, face * block.AlongTo);
                         }
