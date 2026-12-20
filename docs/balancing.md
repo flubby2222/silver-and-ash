@@ -159,7 +159,7 @@ Ob der feste Wert für Gewehr, Donnerbüchse und Armbrust (2 bis 3 s Nachladezei
 
 **Lesart:** Das Silber je Lauf sinkt um etwa 40 % (die Kisten gaben 154 von 374), die Schlüssel um etwa 27 %, die Fläschchen um 11 %. Die Zahl der Ausrüstungsstücke bleibt (Waffen 1,36 / 1,34, Gegenstände 2,51 / 2,52). Die Zufallsströme der Ebene verschieben sich (die Kisten würfeln kein Silber und keinen Fläschchen-Wurf mehr), deshalb sind „vorher“ und „nachher“ andere Ebenen; die Werte vergleichen Mittel, keine Seeds.
 
-**Noch offen:** Silber kauft im Spiel noch nichts, die geringere Menge spürt also niemand, bis der Händler kommt. Ob die Schlüssel für alle Schlösser reichen, hängt davon ab, dass die gesicherten Schlüssel (siehe Runde zu #1042) weiter fallen; sie sind unverändert. Die Elite-Chancen sind Schätzwerte; die Messung im Spiel (Spieltest-Zeile 35) entscheidet.
+**Noch offen:** Silber kauft im Spiel noch nichts, die geringere Menge spürt also niemand, bis der Händler kommt. Ob die Schlüssel für alle Schlösser reichen, hängt davon ab, dass die gesicherten Schlüssel (siehe Runde zu #1042) weiter fallen; sie sind unverändert. Die Elite-Chancen sind Schätzwerte; die Messung im Spiel (Spieltest-Zeile 37) entscheidet.
 
 ### Zwischenschritt – 17.12.2026 (#1239, spätere Anstürme ohne Ankündigung, vorläufig)
 
