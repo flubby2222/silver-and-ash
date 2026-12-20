@@ -25,7 +25,7 @@ public class BossRoomColumnsTests
     [Fact]
     public void With_the_standard_values_every_boss_room_has_its_full_grid_of_columns()
     {
-        var expected = Standard.BossRoomPerSide * Standard.BossRoomPerSide;
+        var expected = Standard.BossRoomPerSide * Standard.BossRoomRows;
         Assert.True(expected > 0, "The standard values put no column in the boss room - the test would prove nothing.");
 
         Assert.All(Levels.Value, level => Assert.Equal(expected, level.Level.Columns.Count));
@@ -118,7 +118,7 @@ public class BossRoomColumnsTests
     {
         // So wide apart that each column stands on the floor of the 14 x 14 cell hall, but only 1.5 m from its walls.
         var generated = LevelGenerator.Generate(Templates, 3, Balance.Default.Layout);
-        var grid = Standard with { BossRoomSpacing = 24f };
+        var grid = Standard with { BossRoomSpacing = 24f, BossRoomRows = 2, BossRoomRowSpacing = 24f };
         var points = BossRoomColumns.Grid(Boss(generated), grid).ToList();
         var floor = Boss(generated).FloorCells.ToHashSet();
 

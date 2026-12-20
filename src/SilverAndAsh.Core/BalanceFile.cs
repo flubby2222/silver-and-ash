@@ -58,7 +58,7 @@ public static class BalanceFile
         "layout.corridorChance", "layout.maxLoops", "gorm.pauseTime", "gorm.stoneCount", "gorm.stoneDamage", "gorm.equipmentVampiricChance", "gorm.extraSilver", "layout.treasureRooms", "layout.lockedTreasureRooms", "layout.secretRooms",
         "difficulty.budgetNear", "difficulty.budgetFar", "difficulty.budgetBoss",
         "difficulty.ghoulWeightNear", "difficulty.ghoulWeightFar", "difficulty.batWeightNear", "difficulty.batWeightFar",
-        "difficulty.spacing", "columns.bossRoomPerSide",
+        "difficulty.spacing", "columns.bossRoomPerSide", "columns.bossRoomRows",
         "statusEffects.weaponShare", "statusEffects.weaponHitChance.worn", "statusEffects.weaponHitChance.forged",
         "statusEffects.weaponHitChance.royal", "statusEffects.weaponHitChance.vampiric",
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
