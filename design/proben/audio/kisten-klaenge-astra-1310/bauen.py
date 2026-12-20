@@ -52,7 +52,62 @@ def grain(n, hz, q, seed):
     return s.normalize(s.svf(band, max(1800, 1.45*hz)), 1)
 
 
-def stroke(k):
+def velvet(k, body, final):
+    """Gedämpfte Platte mit langsamerem Bogen und frei ausklingender Saite."""
+    f = MELODY[k]
+    bass = [440., 440., 349.228, 329.628, 440.][k]
+    n = s.n_of(1.34+.17*k if final else .62+.086*k)
+    decay = .23+.03*k if final else .124+.022*k
+    x = s.zeros(n)
+    for i in range(n):
+        t = i/s.SR
+        phase = tau*f*t
+        upper = .21*sin(2.006*phase)*exp(-t/.145) + .065*sin(3.04*phase)*exp(-t/.081)
+        if final:
+            support = (.42+.04*k)*(1-exp(-t/.045))*sin(tau*bass*t)*exp(-t/(1.1*decay))
+        else:
+            support = .145*sin(phase*2**(1/12))*exp(-t/decay)
+        x[i] = upper + support + sin(phase)*exp(-t/decay)
+    s.add_into(x, s.normalize(body, .49))
+    x = s.fade_edges(s.svf(x, 2150), 23, 370 if final else 180)
+    return s.finish(x, -13, fade_in_ms=.1)
+
+
+def drive(k):
+    # 5 Achtel à 180 ms je 54 Ticks. Vom ersten Schlag rückwärts
+    # zählen, damit auch der Auftakt vor Common im Raster sitzt.
+    step = 54*T//5
+    n = BEATS[k]*T
+    x = s.zeros(n)
+    notes = [[110, 165, 220, 165, 130.81], [110, 220, 165, 196, 220],
+             [130.81, 220, 261.63, 196, 246.94], [146.83, 220, 293.66, 261.63, 329.63],
+             [164.81, 246.94, 329.63, 415.30, 329.63]]
+    for j in range(-14, 10*k):
+        offset = BEATS[0]*T+j*(step//2)
+        stage = max(0, 1+j//10)
+        slot = j%10
+        weak = slot%2
+        if weak and slot not in [9, 5, 3, 7, 1][:stage+1]:
+            continue
+        f = notes[stage][slot//2] if not weak else 440
+        size = step//2 if weak else step
+        wood = grain(size, 980 if weak else 640, 3, 100+j)
+        pulse = []
+        for i in range(size):
+            t = i/s.SR
+            phase = tau*f*t
+            string = (sin(phase)+.29*sin(2.01*phase))*exp(-t/(.021 if weak else .042))
+            drum = sin(tau*(83*t+.52*(1-exp(-t/.012)))) if slot in (0, 6) else 0
+            pulse.append(string + .68*(wood[i]+drum)*exp(-t/.018))
+        gain = -31 if weak else (-24 if slot in (0, 6) else -26)
+        y = s.finish(s.fade_edges(pulse, 5, 42), gain, fade_in_ms=.2)
+        if offset < 0:
+            y, offset = y[-offset:], 0
+        s.add_into(x, y, offset)
+    return s.finish(s.fade_edges(x, 9, 150), -24, fade_in_ms=.1)
+
+
+def stroke(k, soft=False):
     # Die Druckwelle sinkt nach dem Aufprall auf denselben Grundton.
     n = s.n_of([.44, .55, .70, .88, 1.24][k])
     crack = grain(n, 2450, 1.2, 410+k)
@@ -67,8 +122,11 @@ def stroke(k):
         grit = stone[i] + .38*throat[i]
         rasp = 1 + .16*k*sin(tau*32*t)
         body = (.26+.18*k)*pressure + 1.65*grit*rasp
-        x.append(1.35*crack[i]*exp(-t/.012) +
-                 tanh((.77+.34*k)*body)*exp(-t/decay))
+        if soft:
+            x.append((body+.25*crack[i])*exp(-t/decay))
+        else:
+            x.append(1.35*crack[i]*exp(-t/.012) +
+                     tanh((.77+.34*k)*body)*exp(-t/decay))
     return s.finish(s.svf(x, 3900), [-11, -10, -9, -8, -7.5][k],
                     fade_in_ms=.65, fade_out_ms=105)
 
@@ -131,49 +189,60 @@ def save(name, x):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--runde", choices=[1, 2], type=int, default=1)
+    parser.add_argument("--runde", choices=[1, 2, 3], type=int, default=1)
     parser.add_argument("source", nargs="?", type=Path, default=(
         ROOT.parent / "anim-1309/design/proben/animation/kiste-oeffnen-1309/clips"))
     args = parser.parse_args()
     source = args.source
-    r2 = args.runde == 2
-    prefix = "r2-" if r2 else ""
+    r3 = args.runde == 3
+    prefix = f"r{args.runde}-" if args.runde > 1 else ""
+    tone = velvet if r3 else iron
     (OUT/"clips").mkdir(exist_ok=True)
     lid, light, glass = fracture(False), glint(), fracture(True)
-    if r2:
+    if prefix:
         light = s.normalize(light, s.lin(-29))
         glass = s.normalize(s.svf(glass, 2300), s.lin(-19))
+    if r3:
+        lid = s.finish(s.fade_edges(s.svf(lid, 1600), 14, 80), -16)
     for name, x in zip(["deckel", "funkeln", "scherben"], [lid, light, glass]):
         save(prefix+"begleit-"+name, x)
     hits = []
     for k, name in enumerate(NAMES):
-        body = stroke(k)
-        last = iron(k, body, True) if r2 else body
+        body = stroke(k, r3)
+        last = tone(k, body, True) if prefix else body
         save(prefix+f"schlag-{k+1}-{name}", last)
         seq = flashes(k)
+        if r3:
+            seq = s.finish(s.svf(seq, 1350), -29)
         if k == 4:
             save(prefix+"begleit-blitzfolge", seq)
         mix = s.zeros([242, 296, 350, 404, 518][k]*T)
         s.add_into(mix, lid)
+        if r3:
+            rhythm = drive(k)
+            save(f"r3-unterbau-{k+1}-{name}", rhythm)
+            s.add_into(mix, rhythm)
         s.add_into(mix, seq, 12*T)
         phrase = s.zeros((BEATS[k]-BEATS[0])*T+len(last))
         for beat, hit in zip(BEATS, hits+[last]):
             s.add_into(phrase, hit, (beat-BEATS[0])*T)
         s.add_into(mix, phrase, BEATS[0]*T)
-        if r2 and k == 4:
-            save("r2-tonfolge", phrase)
+        if prefix and k == 4:
+            save(prefix+"tonfolge", phrase)
         elif k < 4:
-            hits.append(iron(k, body, False) if r2 else body)
+            hits.append(tone(k, body, False) if prefix else body)
         s.add_into(mix, light, (BEATS[k]+26)*T)
         if k == 4:
             s.add_into(mix, glass, 366*T)
         wav = save(prefix+f"ablauf-{k+1}-fund-{name}", mix)
         if k%2 == 0:
             video = f"r5_front_stufe{k+1}_{name}" + ("_schwarz" if k==4 else "") + ".mp4"
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", source/video, "-i", wav,
+            picture = OUT/"clips"/("r2_"+video) if r3 else source/video
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", picture, "-i", wav,
                             "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
-                            "-b:a", "192k", OUT/"clips"/(("r2_" if r2 else "")+video)], check=True)
-    subprocess.run([sys.executable, "-B", OUT/"messen.py", str(args.runde)], check=True)
+                            "-b:a", "192k", OUT/"clips"/(prefix.replace("-", "_")+video)], check=True)
+    script = "pegel.py" if r3 else "messen.py"
+    subprocess.run([sys.executable, "-B", OUT/script, str(args.runde)], check=True)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,26 @@
 # Kistenklänge · Astra · #1310
 
+## Runde 3
+
+Im [Vampiric-Clip](clips/r3_r5_front_stufe5_vampiric_schwarz.mp4) läuft die Begleitung durch alle fünf Stufen. Zum Gegenhören gibt es den [Unterbau allein](r3-unterbau-5-vampiric.wav), die [Tonfolge allein](r3-tonfolge.wav) sowie die kürzeren Clips [Common](clips/r3_r5_front_stufe1_common.mp4) und [Epic](clips/r3_r5_front_stufe3_epic.mp4).
+
+**Warum Runde 2 hart wirken konnte.** Die Mischung blieb selbst bei Vampiric unter 0,422 von 1,0. Beim Nachrechnen entsprachen alle WAV-Samples der Rundung auf 16 Bit. Auch nach AAC gab es keinen Anschlag. Die Zwischenklänge endeten bereits vor dem nächsten Schlag. Der lauteste 50-ms-Abschnitt bei Vampiric begann bei 4,835 s, lange vor Schimmer und Scherben. Die wahrscheinliche Ursache liegt im Klang selbst. Runde 2 sättigte erst den Stein und dann den gesamten Schlag mit tanh. Die zweite Sättigung nahm über die Stufen zu. Dazu kamen 1,6 ms Einschwingzeit und bei A5 ein kräftiger Teilton um 4074 Hz.
+
+| True Peak in dBTP | Runde 2 | Runde 3 |
+|---|---:|---:|
+| Common WAV und Clip | −11,00 / −11,01 | −12,99 / −12,99 |
+| Rare WAV | −9,99 | −12,30 |
+| Epic WAV und Clip | −9,00 / −8,99 | −12,30 / −12,30 |
+| Legendary WAV | −8,00 | −12,30 |
+| Vampiric WAV und Clip | −7,49 / −7,49 | −12,30 / −12,30 |
+| Tonfolge | −7,49 | −12,99 |
+
+Die Schläge schwingen jetzt über 23 ms ein, ohne Sättigung oder Limiter. Alle fünf erreichen −13 dBFS. C5, E5, F5, Gis5 und A5 behalten ihre Reibung bis zum Fund. Dort öffnet sich die tiefere Saite. Der höchste Metallteilton entfällt. Beim Vampiric-Schlag sank der RMS-Pegel der ersten 200 ms hinter zwei 3-kHz-Hochpässen von −26,5 auf −58,1 dBFS. Funkeln und Scherben bleiben bei −29 und −19 dBFS.
+
+**166⅔ BPM im 5/8-Takt.** Fünf Achtel à 180 ms ergeben genau 54 Spielticks. Der Auftakt führt zum ersten Taktanfang bei Tick 74. Gedämpfte Saite, Holz und Trommel betonen die Gruppierung 3+2. Pro Stufe kommt ein weiterer Sechzehntelimpuls hinzu. Für jede Fundstufe beginnt die separate Spur bei Tick 0 und endet weich auf dem Fundtick. Ihre Spitze liegt 11 dB unter den Schlägen.
+
+In PowerShell erzeugt `python -B bauen.py --runde 3` die Probe mit den Bildspuren der vorhandenen Runde-2-Clips. `python -B pegel.py` erneuert die [Messwerte](messwerte.md) und das [Spektrogramm](r3-spektrum.png). Ich habe nichts abgespielt. Offen bleiben die wahrgenommene Härte, der Druck des Rhythmus und mögliche Verzerrungen in der Wiedergabekette.
+
 ## Runde 2
 
 Die [Tonfolge](r2-tonfolge.wav) enthält nur die fünf Schläge im Abstand von 54 Ticks (0,9 s). Im [Vampiric-Clip](clips/r2_r5_front_stufe5_vampiric_schwarz.mp4) kommt der ganze Ablauf dazu. Zum Vergleich enden [Common](clips/r2_r5_front_stufe1_common.mp4) und [Epic](clips/r2_r5_front_stufe3_epic.mp4) bereits auf dem ersten und dritten Ton.

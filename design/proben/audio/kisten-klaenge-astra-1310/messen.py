@@ -36,7 +36,7 @@ if r2:
             "Die Wirkung der Auflösung wurde nicht abgehört.", ""] + rows[-2:]
     refs = []
 paths = [p for p in sorted(out.glob("*.wav")) + sorted((out/"clips").glob("*.mp4"))
-         if p.name.startswith("r2") == r2]
+         if not p.name.startswith("r3") and p.name.startswith("r2") == r2]
 centroids = []
 for p in paths + refs:
     samples = array("h", ff("-i", p, "-f", "s16le", "-"))
@@ -66,6 +66,8 @@ for p in paths + refs:
             assert samples[0] == samples[-1] == 0
 if r2:
     assert len(centroids) == 5 and all(a < b for a,b in zip(centroids, centroids[1:]))
+    if "## Runde 3" in old[2]:
+        rows.extend(["", "## Runde 3"+old[2].split("## Runde 3", 1)[1].rstrip()])
 elif old[1]:
     rows.extend(["", old[1]+old[2].rstrip()])
 report.write_bytes(("\n".join(rows)+"\n").encode())

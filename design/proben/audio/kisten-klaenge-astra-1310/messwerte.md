@@ -48,3 +48,44 @@ Harmonisches a-Moll mit C5 (523,25 Hz), E5 (659,26 Hz), F5 (698,46 Hz), Gis5 (83
 | r2_r5_front_stufe1_common.mp4 | 4.033 | -11.0 | -30.7 | 1404 | -120.0 | -102.0 |
 | r2_r5_front_stufe3_epic.mp4 | 5.833 | -9.0 | -27.0 | 1395 | -120.0 | -104.9 |
 | r2_r5_front_stufe5_vampiric_schwarz.mp4 | 8.633 | -7.5 | -24.3 | 1674 | -120.0 | -105.4 |
+
+## Runde 3
+
+Kein digitales Clipping in Runde 2. Verdacht auf Klanghärte durch steigende tanh-Sättigung, schnelle Attacke und hohe Teiltonpegel. Runde 3 verzichtet auf Sättigung und nutzt 23 ms Einschwingzeit, leisere Höhen und 166⅔ BPM im 5/8-Takt. Der Höreindruck bleibt offen.
+
+Float-Dekodierung ohne 16-Bit-Zwischenschritt. True Peak mit vierfacher Überabtastung auf 176400 Hz. Anschlag zählt Werte ≤ −1 oder ≥ 32767/32768. Das lauteste Fenster wird sampleweise über 2205 Werte verschoben.
+
+| Datei | Spitze dBFS | True Peak dBTP | Anschlag | Beginn s | RMS 50 ms dBFS |
+|---|---:|---:|---:|---:|---:|
+| r2-ablauf-1-fund-common.wav | -11.00 | -11.00 | 0 | 1.2348 | -16.94 |
+| r2-ablauf-2-fund-rare.wav | -10.00 | -9.99 | 0 | 2.1349 | -15.45 |
+| r2-ablauf-3-fund-epic.wav | -9.00 | -9.00 | 0 | 3.0348 | -14.29 |
+| r2-ablauf-4-fund-legendary.wav | -8.00 | -8.00 | 0 | 3.9357 | -12.95 |
+| r2-ablauf-5-fund-vampiric.wav | -7.50 | -7.49 | 0 | 4.8354 | -12.14 |
+| r2-tonfolge.wav | -7.50 | -7.49 | 0 | 3.6020 | -12.14 |
+| r2_r5_front_stufe1_common.mp4 | -11.01 | -11.01 | 0 | 1.2348 | -16.95 |
+| r2_r5_front_stufe3_epic.mp4 | -8.99 | -8.99 | 0 | 3.0348 | -14.30 |
+| r2_r5_front_stufe5_vampiric_schwarz.mp4 | -7.49 | -7.49 | 0 | 4.8354 | -12.14 |
+| r3-ablauf-1-fund-common.wav | -13.00 | -12.99 | 0 | 1.2482 | -19.47 |
+| r3-ablauf-2-fund-rare.wav | -12.30 | -12.30 | 0 | 2.1532 | -19.17 |
+| r3-ablauf-3-fund-epic.wav | -12.30 | -12.30 | 0 | 3.0500 | -19.26 |
+| r3-ablauf-4-fund-legendary.wav | -12.30 | -12.30 | 0 | 2.1502 | -19.50 |
+| r3-ablauf-5-fund-vampiric.wav | -12.31 | -12.30 | 0 | 3.9500 | -19.43 |
+| r3-tonfolge.wav | -13.00 | -12.99 | 0 | 2.7170 | -19.54 |
+| r3_r5_front_stufe1_common.mp4 | -13.00 | -12.99 | 0 | 1.2482 | -19.46 |
+| r3_r5_front_stufe3_epic.mp4 | -12.31 | -12.30 | 0 | 3.0500 | -19.26 |
+| r3_r5_front_stufe5_vampiric_schwarz.mp4 | -12.30 | -12.30 | 0 | 3.9500 | -19.44 |
+| r3-begleit-blitzfolge.wav | -29.00 | -29.00 | 0 | 0.0006 | -42.09 |
+| r3-begleit-deckel.wav | -16.00 | -15.99 | 0 | 0.0085 | -26.68 |
+| r3-begleit-funkeln.wav | -29.00 | -28.99 | 0 | 0.0189 | -39.49 |
+| r3-begleit-scherben.wav | -19.00 | -19.00 | 0 | 0.0129 | -28.53 |
+| r3-schlag-1-common.wav | -13.00 | -12.99 | 0 | 0.0148 | -19.47 |
+| r3-schlag-2-rare.wav | -13.00 | -13.00 | 0 | 0.0199 | -19.17 |
+| r3-schlag-3-epic.wav | -13.00 | -13.00 | 0 | 0.0167 | -19.26 |
+| r3-schlag-4-legendary.wav | -13.00 | -13.00 | 0 | 0.0186 | -20.30 |
+| r3-schlag-5-vampiric.wav | -13.00 | -13.00 | 0 | 0.0191 | -19.89 |
+| r3-unterbau-1-common.wav | -24.00 | -24.00 | 0 | 0.3346 | -32.72 |
+| r3-unterbau-2-rare.wav | -24.00 | -24.00 | 0 | 0.3346 | -32.72 |
+| r3-unterbau-3-epic.wav | -24.00 | -24.00 | 0 | 0.3346 | -32.72 |
+| r3-unterbau-4-legendary.wav | -24.00 | -24.00 | 0 | 0.3346 | -32.72 |
+| r3-unterbau-5-vampiric.wav | -24.00 | -24.00 | 0 | 0.3346 | -32.82 |
