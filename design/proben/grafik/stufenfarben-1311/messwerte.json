@@ -1,0 +1,300 @@
+{
+ "A": {
+  "hauptfarben": {
+   "Common": [
+    100,
+    150,
+    80
+   ],
+   "Rare": [
+    104,
+    162,
+    222
+   ],
+   "Epic": [
+    112,
+    62,
+    156
+   ],
+   "Legendary": [
+    224,
+    114,
+    30
+   ],
+   "Vampiric": [
+    200,
+    30,
+    40
+   ]
+  },
+  "nachbarn": {
+   "Common-Rare": {
+    "normal": 45.6,
+    "protan": 44.2,
+    "deutan": 42.9,
+    "tritan": 13.7,
+    "min": 13.7
+   },
+   "Rare-Epic": {
+    "normal": 37.6,
+    "protan": 31.4,
+    "deutan": 26.3,
+    "tritan": 50.4,
+    "min": 26.3
+   },
+   "Epic-Legendary": {
+    "normal": 52.3,
+    "protan": 56.7,
+    "deutan": 60.0,
+    "tritan": 32.8,
+    "min": 32.8
+   },
+   "Legendary-Vampiric": {
+    "normal": 24.9,
+    "protan": 21.9,
+    "deutan": 14.9,
+    "tritan": 14.8,
+    "min": 14.8
+   }
+  },
+  "weitere": {
+   "Rare-Legendary (Elite blau / Elite+ orange)": {
+    "normal": 47.0,
+    "protan": 50.6,
+    "deutan": 52.4,
+    "tritan": 57.0,
+    "min": 50.6
+   },
+   "Common-Vampiric (gruen/rot)": {
+    "normal": 60.6,
+    "protan": 24.1,
+    "deutan": 10.1,
+    "tritan": 52.5,
+    "min": 10.1
+   },
+   "Common-Epic": {
+    "normal": 51.7,
+    "protan": 52.8,
+    "deutan": 47.7,
+    "tritan": 38.1,
+    "min": 38.1
+   },
+   "Rare-Vampiric": {
+    "normal": 50.9,
+    "protan": 51.5,
+    "deutan": 50.3,
+    "tritan": 60.7,
+    "min": 50.3
+   },
+   "Legendary gegen Gold der Fassung (Messing 6)": {
+    "normal": 21.7,
+    "protan": 13.3,
+    "deutan": 8.0,
+    "tritan": 14.7,
+    "min": 8.0
+   },
+   "Legendary gegen Gold der Fassung (Messing 4)": {
+    "normal": 17.4,
+    "protan": 11.4,
+    "deutan": 15.4,
+    "tritan": 16.5,
+    "min": 11.4
+   }
+  },
+  "nebel10m": {
+   "Common-Rare": {
+    "normal": 24.3,
+    "protan": 23.2,
+    "deutan": 22.6,
+    "tritan": 7.7,
+    "min": 7.7
+   },
+   "Rare-Epic": {
+    "normal": 16.8,
+    "protan": 9.2,
+    "deutan": 7.2,
+    "tritan": 26.1,
+    "min": 7.2
+   },
+   "Epic-Legendary": {
+    "normal": 28.8,
+    "protan": 31.8,
+    "deutan": 32.7,
+    "tritan": 16.9,
+    "min": 16.9
+   },
+   "Legendary-Vampiric": {
+    "normal": 14.1,
+    "protan": 11.6,
+    "deutan": 7.1,
+    "tritan": 6.7,
+    "min": 6.7
+   }
+  },
+  "grund": {
+   "dunkel": {
+    "Common": 47.7,
+    "Rare": 49.8,
+    "Epic": 27.9,
+    "Legendary": 49.0,
+    "Vampiric": 36.0
+   },
+   "hell": {
+    "Common": 38.6,
+    "Rare": 28.4,
+    "Epic": 27.9,
+    "Legendary": 29.6,
+    "Vampiric": 27.8
+   }
+  }
+ },
+ "B": {
+  "hauptfarben": {
+   "Common": [
+    96,
+    170,
+    104
+   ],
+   "Rare": [
+    40,
+    82,
+    170
+   ],
+   "Epic": [
+    174,
+    119,
+    209
+   ],
+   "Legendary": [
+    234,
+    128,
+    38
+   ],
+   "Vampiric": [
+    175,
+    25,
+    35
+   ]
+  },
+  "nachbarn": {
+   "Common-Rare": {
+    "normal": 54.4,
+    "protan": 53.6,
+    "deutan": 52.6,
+    "tritan": 26.2,
+    "min": 26.2
+   },
+   "Rare-Epic": {
+    "normal": 27.9,
+    "protan": 18.3,
+    "deutan": 24.0,
+    "tritan": 45.8,
+    "min": 18.3
+   },
+   "Epic-Legendary": {
+    "normal": 47.3,
+    "protan": 52.9,
+    "deutan": 52.3,
+    "tritan": 21.3,
+    "min": 21.3
+   },
+   "Legendary-Vampiric": {
+    "normal": 33.4,
+    "protan": 30.4,
+    "deutan": 25.0,
+    "tritan": 23.8,
+    "min": 23.8
+   }
+  },
+  "weitere": {
+   "Rare-Legendary (Elite blau / Elite+ orange)": {
+    "normal": 56.5,
+    "protan": 58.6,
+    "deutan": 66.8,
+    "tritan": 61.9,
+    "min": 58.6
+   },
+   "Common-Vampiric (gruen/rot)": {
+    "normal": 66.6,
+    "protan": 35.6,
+    "deutan": 20.9,
+    "tritan": 60.7,
+    "min": 20.9
+   },
+   "Common-Epic": {
+    "normal": 46.1,
+    "protan": 45.5,
+    "deutan": 39.6,
+    "tritan": 41.8,
+    "min": 39.6
+   },
+   "Rare-Vampiric": {
+    "normal": 41.3,
+    "protan": 43.1,
+    "deutan": 52.5,
+    "tritan": 59.5,
+    "min": 43.1
+   },
+   "Legendary gegen Gold der Fassung (Messing 6)": {
+    "normal": 18.6,
+    "protan": 9.0,
+    "deutan": 4.8,
+    "tritan": 12.1,
+    "min": 4.8
+   },
+   "Legendary gegen Gold der Fassung (Messing 4)": {
+    "normal": 19.6,
+    "protan": 15.9,
+    "deutan": 18.7,
+    "tritan": 19.0,
+    "min": 15.9
+   }
+  },
+  "nebel10m": {
+   "Common-Rare": {
+    "normal": 28.9,
+    "protan": 26.5,
+    "deutan": 25.3,
+    "tritan": 8.8,
+    "min": 8.8
+   },
+   "Rare-Epic": {
+    "normal": 11.9,
+    "protan": 5.3,
+    "deutan": 7.8,
+    "tritan": 26.5,
+    "min": 5.3
+   },
+   "Epic-Legendary": {
+    "normal": 27.9,
+    "protan": 30.8,
+    "deutan": 30.9,
+    "tritan": 14.0,
+    "min": 14.0
+   },
+   "Legendary-Vampiric": {
+    "normal": 16.2,
+    "protan": 14.2,
+    "deutan": 10.3,
+    "tritan": 8.5,
+    "min": 8.5
+   }
+  },
+  "grund": {
+   "dunkel": {
+    "Common": 51.5,
+    "Rare": 28.9,
+    "Epic": 43.3,
+    "Legendary": 53.1,
+    "Vampiric": 32.3
+   },
+   "hell": {
+    "Common": 40.8,
+    "Rare": 30.7,
+    "Epic": 19.8,
+    "Legendary": 30.8,
+    "Vampiric": 29.3
+   }
+  }
+ }
+}
