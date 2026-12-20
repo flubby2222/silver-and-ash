@@ -22,6 +22,7 @@ import warden_texturen as T  # noqa: E402
 
 R4 = os.environ.get('W1325_VAR', '').startswith('R4')   # Runde 4: Texturen mit voller Hoehe je Band, grosses Gesicht
 R5 = os.environ.get('W1325_VAR', '') == 'R5'   # Runde 5: Textur von Runde 2, Faeuste als Bloecke (Finger nur gemalt)
+R6 = os.environ.get('W1325_VAR', '') == 'R6'   # Runde 6: Stand Runde 2, Daumen an beiden Haenden neu
 FULLNAMES = {'pale', 'shroud', 'hide'}
 
 UV = T.UV
@@ -332,6 +333,10 @@ def build_hand_r():
             loop.append([V(gx + .044 * c, cy - .028, gz + .044 * s_), V(gx + .112 * c, cy - .028, gz + .112 * s_),
                          V(gx + .112 * c, cy + .028, gz + .112 * s_), V(gx + .044 * c, cy + .028, gz + .044 * s_)])
         lq(h, loop, "flesh", period=.3, closed=True)
+    if R6:      # Daumen von der Koerperseite (-x), oben ueber den Fingern, Kuppe vorn ueber dem Zeigefinger
+        finger_tube(h, [(gx - .085, gy + .03, gz - .11), (gx - .105, gy + .12, gz - .05), (gx - .07, gy + .175, gz + .05),
+                        (gx - .01, gy + .15, gz + .135)], .054, "flesh")
+        return h
     finger_tube(h, [(gx + .05, gy + .15, gz - .10), (gx + .03, gy + .16, gz), (gx - .02, gy + .15, gz + .08)], .042,
                 "flesh")
     return h
@@ -347,6 +352,14 @@ def build_hand_l():
     limb(h, [wr - d * .02, wr + d * .03, wr + d * .10], [(.085, .06, .06), (.095, .042, .042), (.09, .03, .03)], "pale",
          n=10, ref=(0, 1, 0), dome=("dome", "flat"))
     kn = wr + d * .10
+    if R6:      # entspannt, leicht gekruemmt; Daumen an der Koerperseite (+x), zeigt nach vorn, deutlich abgesetzt
+        for dx in (-.075, -.025, .025, .075):
+            a = kn + V(dx, -.005, 0)
+            finger_tube(h, [a, a + V(dx * .1, -.045, .06), a + V(dx * .15, -.11, .09), a + V(dx * .15, -.16, .07)], .038,
+                        "flesh")
+        finger_tube(h, [wr + V(.09, .02, .03), wr + V(.145, -.01, .10), wr + V(.16, -.05, .17), wr + V(.15, -.07, .22)],
+                    .046, "flesh")
+        return h
     for dx in (-.08, -.027, .027, .08):
         a = kn + V(dx, -.005, 0)
         finger_tube(h, [a, a + V(dx * .1, -.07, .06), a + V(dx * .2, -.13, .04), a + V(dx * .2, -.15, -.02)], .040, "flesh")
@@ -444,6 +457,8 @@ def main():
     if var == "R5":
         import warden_faeuste as F
         atlas = F.make_atlas(T.make_atlas("rest"))
+    elif var == "R6":
+        atlas = T.make_atlas("rest")
     elif var:
         if var.startswith("R4"):
             import warden_texturen4 as T4

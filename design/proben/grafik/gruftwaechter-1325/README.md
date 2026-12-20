@@ -59,3 +59,11 @@ je ein achteckiger Faustblock (4 Ringe, nach Gorms Machart in `tools/models/gorm
 Daumenkante sind nur gemalt (neue Felder `fistr`/`fistl` im freien Atlasfeld `bone`, Malerei in `warden_faeuste.py`, Palette wie Runde 2, 30 Farben).
 Die rechte Faust sitzt um den Stab (er geht oben und unten durch). **2 636 Dreiecke** (Runde 2: 2 868), geschlossen, 0 offene Kanten.
 Ausgabe `warden_r5.glb/png`; Runde 2 bleibt mit leerem `W1325_VAR` erzeugbar. Blaetter: `blaetter5.py` -> `bilder/r5_vergleich_haende.png`, `bilder/r5_gorm_beleg.png`.
+
+## Runde 6: Daumen (`W1325_VAR=R6`)
+
+Faeuste (Runde 5) abgelehnt; Stand Runde 2 mit Fingern, Textur wie dort (30 Farben), Namen, Drehpunkte, Eltern, Masse unveraendert. Nur die Daumen sind neu.
+Regel wie bei der Axt (#1064): Der Daumen sitzt an der Koerperseite der Hand und greift als Gegenspieler der Finger. Achtung Seiten: Die Stabhand `hand_r` (x = +0,70)
+ist von vorn gesehen die Hand rechts im Bild, anatomisch also die linke des Wächters; ihr Daumen liegt bei x < Stab (zur Koerpermitte), oben ueber dem Zeigefinger, Kuppe vorn.
+Freie Hand `hand_l` (x = -0,70): Daumen bei x > Hand (zur Koerpermitte), zeigt nach vorn, abgesetzt neben dem Zeigefinger; Finger weniger hakig gekruemmt.
+**2 884 Dreiecke** (Runde 2: 2 868), geschlossen. Blatt: `blaetter6.py` -> `bilder/r6_vergleich_haende.png`.
