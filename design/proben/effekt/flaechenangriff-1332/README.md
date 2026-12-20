@@ -55,3 +55,33 @@ Aus 5 m (Höhe des Wächters, 193 px) ist ein Partikel von 0,10 m rund 7 px brei
 - Die Lanzen bleiben der klobigste Teil, auch dünn (in der Innensicht bis 150 px hoch). Alle Verbündeten sind weiterhin graue Kastenfiguren, der Wächter steht statisch, und das Licht der Laterne wird nur heller, nicht geworfen.
 - Die Kegelaussparung der Lanzen ist ein Eingriff gegen die Verdeckung: Im Spiel würde der Ring dort vorn kurz sichtbar „fehlen“.
 - Die Partikelzahlen (48 bis 66 gleichzeitig) sind für „wenige, grobe Teilchen“ an der oberen Grenze; weniger Teilchen lesen sich aus 5 m nicht mehr als Kreis.
+
+---
+
+# Runde 3: zurueck zur Lichtwelle (G, H, I)
+
+Urteil des Menschen zu Runde 2, woertlich: „Vllt. doch eher, wie das erste B, aber mit den genannten effekten. Der kreis zur markierung ist ok.“
+**Auslegung der Leitung (kein Urteil):** Ausloesung wieder die nach aussen laufende Lichtwand aus B (0,55 m); „die genannten Effekte“ sind die Partikel, keine Streifen oder Speichen am Boden; die gestrichelte Kreislinie aus E bleibt als Ankuendigung. Gemildert werden die Maengel von B (zu grell, Wand verdeckt Beine und Stab, Heilzeichen kaum lesbar). Skript: `python flaechenangriff_r3.py` (laedt Runde 2 und 1 als Module, ca. 6 Minuten). Rahmenwerte unveraendert (Umkreis 4 m, Ankuendigung 72 Ticks, Welle 24 Ticks, Lampe wie D/E/F, Heilzeichen in allen dreien das Kreuz).
+
+| | G nah an B | H G plus Bodentoenung und Funkenregen | I niedrige, durchscheinende Welle |
+|---|---|---|---|
+| Ankuendigung | gestrichelte Kreislinie (6 cm) | wie G, dazu Punktraster fuellt den Kreis von innen (jeder 4. Bildpunkt, keine Randlinie) | wie G |
+| Welle | Lichtwand 0,55 m, 0,30 m dick, nur ueber dem Waechter im Schachbrett durchscheinend | wie G | 0,30 m hoch, 0,22 m dick, ueberall im Schachbrett |
+| Partikel | 36 Funken loesen sich von der Front | G plus 40 Funken fallen im Kreis nach der Welle | G plus 10 Heilfunken zum Verbuendeten |
+| Heilzeichen | Kreuz | Kreuz | Kreuz und Heilfunken |
+| Bodenhelligkeit im Kreis (Ruhe 56,6) | Ankuendigung +7 %, Ausloesung +78 % | +27 %, +78 % | +7 %, +31 % |
+| Waechter-Silhouette veraendert (10717 px) | Spitze 6 % (Tick 78), Tick 80: 5 % | 6 %, 5 % | 2 % (Tick 75), Tick 80: 1 % |
+| Partikel gleichzeitig (hoechstens) | 36 | 65 | 43 |
+| Partikelgroesse (Tiefe 4 bis 6 m) | 3 bis 5 px | 3 bis 6 px | 3 bis 5 px |
+
+Zum Vergleich B aus Runde 1: +109 % Helligkeit, 41 geaenderte Bildzeilen ueber den Fuessen bei Tick 80. Die Zeilenzahl bleibt in G/H wegen der Wand selbst gleich (41); sie misst die Wand, nicht die Verdeckung. Aussagekraeftiger ist der Anteil der Silhouette (ohne Laterne), der sich gegenueber Tick 0 aendert: 5 bis 6 % statt der vollen Wandflaeche. Heilkreuz: 24 px bei 7 m. Messwerte: `messwerte_r3.txt`.
+
+## Dateien
+`blatt_G/H/I.png` (Spielersicht 5 m), `clip_G/H/I.gif` (ein Durchlauf, alle 3 Ticks ein Bild), `innensicht_G/H/I.png` (Waechter 3,72 m vom Spieler, Welle erreicht ihn bei Tick 94).
+
+## Ehrliche Maengel
+- **Noch zu hell:** G und H liegen mit +78 % immer noch deutlich ueber D/E/F (+18 bis 26 %). Die Wand selbst ist eine massive Messingflaeche; sie ist weniger grell als B (+109 %), aber nicht „subtil“. Nur I (+31 %) kommt in die Naehe.
+- **Durchscheinen nur ueber dem Waechter (G/H):** Das Schachbrett ueber der Silhouette ist ein Kunstgriff; in der Naehsicht sind die Beine lesbar, aber die Wand zeigt dort ein Muster, das die Wand „loechrig“ wirken laesst.
+- **H:** Die Bodentoenung fuellt in der Innensicht den halben Blickbereich orange (Tick 66). Sie ist dezent im Spielerblick von 5 m, aufdringlich nah dran. Funkenregen plus Frontfunken ergeben bis zu 65 Partikel, an der oberen Grenze von „wenige, grobe Teilchen“.
+- **I:** Die Welle ist so niedrig und durchscheinend, dass sie aus 5 m schwach wirkt; ob sie als Schadenswelle gelesen wird, muss der Mensch im Clip beurteilen. Die Heilfunken sind klein (3 bis 5 px).
+- Alle Verbuendeten sind weiterhin graue Kastenfiguren, der Waechter steht statisch.
