@@ -32,15 +32,25 @@ public class GormCrashWaveTests
 
     private sealed class Scene
     {
-        public Scene(Level level, float bystanderSide, bool through = false)
+        private readonly Player[] _players;
+
+        public Scene(Level level, float bystanderSide, bool through = false, float? otherSide = null)
         {
             Level = level;
             Wear = through ? new ColumnWear(Balance.Default.Columns.HitsToBreak) : null;
             Target = new Player(level, new Random(0), balance: StraightCharge);
-            Bystander = new Player(level, new Random(2), balance: StraightCharge);
+            Bystander = new Player(level, new Random(2), balance: StraightCharge) { Id = 1 };
             Gorm = new Gorm(9, Target.Position + new Vector3(0f, 0f, 16f), new Random(1), -Vector3.UnitZ, StraightCharge);
             // At the height of his body when he stands against the wall, off his line.
             Bystander.PlaceAt(new Vector3(Target.Position.X + bystanderSide, Target.Position.Y, BodySizes.Gorm.Radius));
+            _players = [Target, Bystander];
+            if (otherSide is { } side)
+            {
+                Other = new Player(level, new Random(3), balance: StraightCharge) { Id = 2 };
+                Other.PlaceAt(new Vector3(Target.Position.X + side, Target.Position.Y, BodySizes.Gorm.Radius));
+                _players = [Target, Bystander, Other];
+            }
+
             Gorm.TakeDamage(StraightCharge.Gorm.MaxHealth / 2, Events);
             Gorm.BeginPhase2(Events);
             Run(SimulationClock.SecondsToTicks(StraightCharge.Gorm.RoarTime), PlayerInput.None);
@@ -54,6 +64,25 @@ public class GormCrashWaveTests
 
         public Player Bystander { get; }
 
+        /// <summary>A second bystander (with an Id of his own), if the scene has one.</summary>
+        public Player? Other { get; }
+
+        /// <summary>What the bystander does while the charge goes on (nothing by default).</summary>
+        public PlayerInput BystanderInput { get; set; } = PlayerInput.None;
+
+        /// <summary>The tick the scene is at, counted from 0.</summary>
+        public int TickNumber { get; private set; }
+
+        public int? CrashedAt { get; private set; }
+
+        /// <summary>The tick the wave first hit the given player, if it did.</summary>
+        public int? HitAt(Player player) => _hitAt.GetValueOrDefault(player.Id) is var tick && tick > 0 ? tick : null;
+
+        /// <summary>Where the crash wave started, once there was one.</summary>
+        public Vector3? CrashOrigin { get; private set; }
+
+        private readonly Dictionary<int, int> _hitAt = [];
+
         public Gorm Gorm { get; }
 
         public List<GameEvent> Events { get; } = [];
@@ -64,10 +93,19 @@ public class GormCrashWaveTests
         public void Tick(PlayerInput targetInput)
         {
             Target.Tick(targetInput);
-            Bystander.Tick(PlayerInput.None);
+            Bystander.Tick(BystanderInput);
+            Other?.Tick(PlayerInput.None);
             var events = new List<GameEvent>();
-            Gorm.Act(Level, [Target, Bystander], [Target.Body, Bystander.Body], events, columns: Wear);
+            Gorm.Act(Level, _players, _players.Select(player => player.Body).ToArray(), events, columns: Wear);
             Events.AddRange(events);
+            TickNumber++;
+            CrashedAt ??= events.OfType<GormChargeCrashed>().Any() ? TickNumber : null;
+            CrashOrigin ??= Gorm.CrashWave?.Origin;
+            foreach (var hit in events.OfType<ShockwaveHit>())
+            {
+                _hitAt.TryAdd(hit.PlayerId, TickNumber);
+            }
+
             WidestWave = MathF.Max(WidestWave, Gorm.CrashWave?.Radius ?? 0f);
         }
 
@@ -136,6 +174,93 @@ public class GormCrashWaveTests
         Assert.Single(scene.Events.OfType<GormChargeCrashed>());
         // It is seen growing up to the last tick before it dies at its radius.
         Assert.InRange(scene.WidestWave, Values.ChargeCrashRadius - (Values.ShockwaveSpeed * SimulationClock.SecondsPerTick), Values.ChargeCrashRadius);
+        Assert.Equal(0, scene.WavesHitting(scene.Bystander));
+        Assert.Equal(health, scene.Bystander.Health);
+    }
+
+    [Fact]
+    public void The_wave_hits_just_inside_its_radius_and_spares_a_player_just_outside_it()
+    {
+        // Two bystanders on his two sides, one a hand's breadth inside the radius, the other a hand's breadth outside it.
+        var scene = new Scene(WallHall(), Values.ChargeCrashRadius - 0.1f, otherSide: -(Values.ChargeCrashRadius + 0.15f));
+
+        scene.ThroughTheCharge();
+
+        Assert.NotNull(scene.CrashOrigin);
+        Assert.InRange(EnemySteering.FlatDistance(scene.CrashOrigin!.Value, scene.Bystander.Position), Values.ChargeCrashRadius - 0.2f, Values.ChargeCrashRadius);
+        Assert.InRange(EnemySteering.FlatDistance(scene.CrashOrigin!.Value, scene.Other!.Position), Values.ChargeCrashRadius, Values.ChargeCrashRadius + 0.25f);
+        Assert.Equal(1, scene.WavesHitting(scene.Bystander));
+        Assert.Equal(0, scene.WavesHitting(scene.Other!));
+    }
+
+    [Fact]
+    public void The_wave_reaches_a_player_when_its_speed_says_it_does()
+    {
+        var scene = new Scene(WallHall(), Inside);
+
+        scene.ThroughTheCharge();
+
+        var distance = EnemySteering.FlatDistance(scene.CrashOrigin!.Value, scene.Bystander.Position);
+        var expected = distance / (Values.ShockwaveSpeed * SimulationClock.SecondsPerTick);
+        var ticksAfterCrash = scene.HitAt(scene.Bystander)!.Value - scene.CrashedAt!.Value;
+        Assert.InRange(ticksAfterCrash, expected - 1.5f, expected + 1.5f);
+    }
+
+    [Fact]
+    public void Two_players_beside_the_crash_are_each_hit_once_whatever_their_Ids()
+    {
+        var scene = new Scene(WallHall(), Inside, otherSide: -Inside);
+
+        scene.ThroughTheCharge();
+
+        Assert.NotEqual(scene.Bystander.Id, scene.Other!.Id);
+        Assert.Equal(1, scene.WavesHitting(scene.Bystander));
+        Assert.Equal(1, scene.WavesHitting(scene.Other!));
+    }
+
+    [Fact]
+    public void A_column_beside_the_crash_covers_the_player_behind_it_but_not_the_one_on_the_open_side()
+    {
+        // The column stands between the crash and the bystander (+X side); the other bystander (-X side) is in the open.
+        var level = WallHall();
+        var probe = new Player(level, new Random(0));
+        var column = new Column(probe.Position.X + 1.5f, BodySizes.Gorm.Radius);
+        var scene = new Scene(level.WithColumns([column]), Inside, otherSide: -Inside);
+
+        scene.ThroughTheCharge();
+
+        Assert.Single(scene.Events.OfType<GormChargeCrashed>());
+        Assert.Equal(0, scene.WavesHitting(scene.Bystander));
+        Assert.Equal(1, scene.WavesHitting(scene.Other!));
+    }
+
+    [Fact]
+    public void A_player_in_the_air_when_the_wave_passes_is_not_hurt()
+    {
+        var scene = new Scene(WallHall(), Inside);
+        var health = scene.Bystander.Health;
+        for (var tick = 0; tick < 10 * Second && scene.Gorm.State != GormState.Charging; tick++)
+        {
+            scene.Tick(PlayerInput.None);
+        }
+
+        for (var tick = 0; tick < 10 * Second && scene.Gorm.State == GormState.Charging; tick++)
+        {
+            scene.Tick(Across);
+        }
+
+        // The crash has happened and the wave starts to run: the bystander jumps now, holds the button a moment and lands.
+        Assert.NotNull(scene.CrashedAt);
+        var highest = 0f;
+        for (var tick = 0; tick < Second; tick++)
+        {
+            scene.BystanderInput = PlayerInput.None with { Jump = tick < 8 };
+            scene.Tick(PlayerInput.None);
+            highest = MathF.Max(highest, scene.Bystander.Position.Y - scene.Level.CellAt(scene.Bystander.Position).FloorHeight);
+        }
+
+        Assert.Single(scene.Events.OfType<GormChargeCrashed>());
+        Assert.True(highest > Values.ShockwaveHeight, "The player must have been up in the air.");
         Assert.Equal(0, scene.WavesHitting(scene.Bystander));
         Assert.Equal(health, scene.Bystander.Health);
     }
