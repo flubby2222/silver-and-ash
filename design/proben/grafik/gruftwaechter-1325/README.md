@@ -43,3 +43,11 @@ in `warden_k2.py` (Ausgabe `warden_a.glb/png`, `warden_b.glb/png`), `blaetter3.p
 - 32 Farben, alle in der Palette, Textur-Pruefer OK; `reduce_colors` fasst als Notbremse seltene Farben zusammen.
 - Bilder: `bilder/vergleich_naehe.png`, `bilder/vergleich_spiel.png` (4 m, 8 m), `bilder/blatt_A.png`, `bilder/blatt_B.png`.
 - Ehrlich: Aus 4 m tragen Riemen, Laterne, Eisenkappe und Gesichtsloch; Binden- und Rostmuster sind dort nur Rauschen, bei 8 m sind A und B kaum zu unterscheiden. Das Gesicht ist klein auf dem Kopf.
+
+## Runde 4: Texturen nach dem Urteil der Leitung (`warden_r4.glb/png`)
+
+`W1325_VAR=R4`: `warden_texturen4.py` (Maler), `warden_k2.py` (Flag R4: jedes Band bekommt die volle Feldhoehe, Gesicht auf 4 Baender x 5 Ecken der
+Kapuzenoeffnung), `blaetter4.py` (Bilder). Koerperform unveraendert, 2 868 Dreiecke, geschlossen, 32 Farben, Pruefer OK.
+- Streifen je Band: unten dunkle Schattenkante, oben helle Kante; Binden als umlaufende Baender, Eisenkragen und Schulterkappe mit Kanten und Nieten, dunkler Stoff am Ruecken und Rock.
+- Gesicht: heller Schaedel mit zwei Augenhoehlen, Nasenloch und Zahnreihe auf dunklem Grund in der vergroesserten Oeffnung (nur UV-Zuordnung, keine Formaenderung).
+- Bilder: `bilder/r4_vergleich_spiel.png`, `bilder/r4_vergleich_naehe.png`, `bilder/r4_blatt.png`.

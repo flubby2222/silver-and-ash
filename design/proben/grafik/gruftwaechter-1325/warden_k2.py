@@ -20,6 +20,9 @@ from mathutils.bvhtree import BVHTree  # noqa: E402
 from psx import V, G, Part, tube, save_image, export_material, export_glb, report_parts  # noqa: E402
 import warden_texturen as T  # noqa: E402
 
+R4 = os.environ.get('W1325_VAR', '').startswith('R4')   # Runde 4: Texturen mit voller Hoehe je Band, grosses Gesicht
+FULLNAMES = {'pale', 'shroud', 'hide'}
+
 UV = T.UV
 PARENT = {"torso": "", "head": "torso", "eyes": "head", "tabard": "torso",
           "upper_arm_l": "torso", "forearm_l": "upper_arm_l", "hand_l": "forearm_l",
@@ -33,7 +36,7 @@ def P(name, pivot):
     return Part(name, pivot, UV, parent=PARENT[name])
 
 
-def lq(part, rings, rects, period=0.6, dome=("flat", "flat"), closed=False):
+def lq(part, rings, rects, period=0.6, dome=("flat", "flat"), closed=False, fullv=False):
     """Ringe verbinden; rects: ein Name, Liste je Band oder Funktion (band, ecke). Texeldichte: ein Wiederholen der Textur
     je `period` Meter Bandlaenge. Kappen: "dome" = gewoelbt, "flat" = flache Spitze, None = offen (nur fuer geschlossene Ringe)."""
     n, m = len(rings[0]), len(rings)
@@ -45,17 +48,25 @@ def lq(part, rings, rects, period=0.6, dome=("flat", "flat"), closed=False):
         j = (i + 1) % m
         d = (cen[j] - cen[i]).length if not closed else (rings[j][0] - rings[i][0]).length
         dv = min(max(d / period, 0.12), 1.0)
+        n0 = rects(i, 0) if callable(rects) else (rects[i] if isinstance(rects, (list, tuple)) else rects)
+        if R4 and (fullv or (isinstance(n0, str) and n0 in FULLNAMES)):
+            dv, acc = 1.0, 0.0
         if acc + dv > 1.0:
             acc = 0.0
         va, vb = acc, acc + dv
         acc += dv
         for k in range(n):
             name = rects(i, k) if callable(rects) else (rects[i] if isinstance(rects, (list, tuple)) else rects)
+            fr = (0, 0, 1, 1)
+            if isinstance(name, tuple):
+                name, *fr = name
             u0, v0, u1, v1 = part.rects[name]
-            ua, ub = u0 + (u1 - u0) * k / n, u0 + (u1 - u0) * (k + 1) / n
+            u0, v0, u1, v1 = (u0 + (u1 - u0) * fr[0], v0 + (v1 - v0) * fr[1], u0 + (u1 - u0) * fr[2], v0 + (v1 - v0) * fr[3])
+            ta, tb = (0.0, 1.0) if fr != (0, 0, 1, 1) else (va, vb)
+            ua, ub = (u0, u1) if fr != (0, 0, 1, 1) else (u0 + (u1 - u0) * k / n, u0 + (u1 - u0) * (k + 1) / n)
             f = part._face((verts[i][k], verts[i][(k + 1) % n], verts[j][(k + 1) % n], verts[j][k]),
-                           ((ua, v0 + (v1 - v0) * va), (ub, v0 + (v1 - v0) * va), (ub, v0 + (v1 - v0) * vb),
-                            (ua, v0 + (v1 - v0) * vb)))
+                           ((ua, v0 + (v1 - v0) * ta), (ub, v0 + (v1 - v0) * ta), (ub, v0 + (v1 - v0) * tb),
+                            (ua, v0 + (v1 - v0) * tb)))
             faces.append(f)
     if not closed:
         for idx, mode in ((0, dome[0]), (m - 1, dome[1])):
@@ -67,6 +78,8 @@ def lq(part, rings, rects, period=0.6, dome=("flat", "flat"), closed=False):
             pole = part.bm.verts.new(G(apex - part.pivot))
             bi = 0 if idx == 0 else m - 2
             name = rects(bi, 0) if callable(rects) else (rects[bi] if isinstance(rects, (list, tuple)) else rects)
+            if isinstance(name, tuple):
+                name = name[0]
             u0, v0, u1, v1 = part.rects[name]
             vv = v0 + (v1 - v0) * (0.02 if idx == 0 else 0.98)
             for k in range(n):
@@ -117,6 +130,7 @@ TR = [(.92, -.02, .26, .17, .19), (1.04, -.02, .27, .18, .21), (1.16, .00, .29, 
       (1.46, .06, .32, .21, .25), (1.62, .09, .40, .24, .27), (1.76, .11, .47, .25, .25), (1.86, .13, .34, .20, .19),
       (1.94, .16, .15, .13, .13), (2.00, .18, .12, .11, .11)]
 TR_RECT = ["hide", "shroud", "pale", "shroud", "pale", "pale", "shroud", "shroud", "flesh"]
+TR_R4 = ["hide", "hide", "hide", "pale", "pale", "pale", "dark", "dark", "flesh"]
 TORSO_PIVOT = (0, 1.0, 0.0)
 
 
@@ -138,7 +152,7 @@ def torso_rings(n=14):
 def build_torso():
     t = P("torso", TORSO_PIVOT)
     rings = torso_rings()
-    lq(t, rings, lambda i, k: "hide" if (i >= 2 and k in (10, 11, 12, 13, 0, 1, 2, 3)) else TR_RECT[i], period=1.0, dome=("flat", "dome"))
+    lq(t, rings, lambda i, k: "hide" if (i >= 2 and (i <= 5 or not R4) and k in ((12, 13, 0, 1, 2) if R4 else (10, 11, 12, 13, 0, 1, 2, 3))) else (TR_R4[i] if R4 else TR_RECT[i]), period=1.0, dome=("flat", "dome"))
     s = Surf(t)
     # Guertel (Leder) mit Messingschnalle
     def ring_at(y):
@@ -217,7 +231,11 @@ HR = [(1.94, .17, .11, .10, .10), (2.00, .18, .14, .14, .13), (2.08, .205, .165,
 def build_head():
     h = P("head", HEAD_PIVOT)
     rings = ellipse_rings([(0, 1.94 + (y - 1.94) * .78, z) for (y, z, *_r) in HR], [(hw, b, f) for (_, _, hw, b, f) in HR], 12, (0, 0, 1))
-    lq(h, rings, lambda i, k: "face" if i in (2, 3) and k in (5, 6, 7) else "coif", period=.7, dome=("flat", "dome"))
+    if R4:
+        lq(h, rings, lambda i, k: ("face", (k - 4) / 5, (i - 1) / 4, (k - 3) / 5, i / 4) if i in (1, 2, 3, 4) and k in (4, 5, 6, 7, 8) else "coif",
+           period=.7, dome=("flat", "dome"))
+    else:
+        lq(h, rings, lambda i, k: "face" if i in (2, 3) and k in (5, 6, 7) else "coif", period=.7, dome=("flat", "dome"))
     s = Surf(h)
     # Kapuzenrand: Eisenband ueber der Stirn
     e = P("eyes", HEAD_PIVOT)
@@ -247,7 +265,7 @@ def build_arm(s):
             return [V(sh.x - .02 + r * math.cos(2 * math.pi * j / 10), sh.y + y, sh.z + r * math.sin(2 * math.pi * j / 10))
                     for j in range(10)]
         lq(up, [ring(-.06, .20), ring(.0, .235), ring(.07, .22), ring(.13, .15), ring(.17, .07)], "dark", period=.4,
-           dome=("flat", "flat"))
+           dome=("flat", "flat"), fullv=True)
     fo = P(f"forearm_{side}", el)
     d2 = (wr - el).normalized()
     pts = [el - d2 * .04, el, el + (wr - el) * .5, wr - d2 * .09, wr, wr + d2 * .04]
@@ -385,8 +403,12 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     var = os.environ.get("W1325_VAR", "")
     if var:
-        import warden_texturen3 as T3
-        atlas, _n = T3.make_atlas(var, "rest")
+        if var.startswith("R4"):
+            import warden_texturen4 as T4
+            atlas, _n = T4.make_atlas(var, "rest")
+        else:
+            import warden_texturen3 as T3
+            atlas, _n = T3.make_atlas(var, "rest")
     else:
         atlas = T.make_atlas("rest")
     name = "warden_" + var.lower() if var else "warden_k2"
