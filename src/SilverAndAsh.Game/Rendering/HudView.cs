@@ -250,6 +250,18 @@ internal sealed class HudView : IDisposable
         DrawPart(new HudPlacedPart(name, centreX - (width / 2), centreY - (height / 2), int.MaxValue));
     }
 
+    /// <summary>The size of the part <paramref name="name"/> on the canvas at scale 1, or null if there is no such part.</summary>
+    public (float Width, float Height)? IconSize(string name)
+    {
+        if (!_parts.Contains(name))
+        {
+            return null;
+        }
+
+        var target = _atlas.Piece(new HudPlacedPart(name, 0, 0, int.MaxValue)).Target;
+        return (target.Width, target.Height);
+    }
+
     /// <summary>
     /// Draws the sign <paramref name="name"/> enlarged <paramref name="scale"/> times (whole numbers keep it crisp), its
     /// middle at (<paramref name="centreX"/>, <paramref name="centreY"/>) of the 2D mode that is on, in
@@ -262,11 +274,11 @@ internal sealed class HudView : IDisposable
             return;
         }
 
-        var fine = _parts[name];
-        var width = (float)fine.Width / _atlas.Scale * scale;
-        var height = (float)fine.Height / _atlas.Scale * scale;
+        var piece = _atlas.Piece(new HudPlacedPart(name, 0, 0, int.MaxValue));
+        var width = piece.Target.Width * scale;
+        var height = piece.Target.Height * scale;
         var target = new Rectangle(MathF.Round(centreX - (width / 2f)), MathF.Round(centreY - (height / 2f)), width, height);
-        Raylib.DrawTexturePro(_texture, new Rectangle(fine.X, fine.Y, fine.Width, fine.Height), target, Vector2.Zero, 0f, tint);
+        Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, Vector2.Zero, 0f, tint);
     }
 
     private void DrawPart(HudPlacedPart part)

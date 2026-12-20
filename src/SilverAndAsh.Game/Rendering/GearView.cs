@@ -173,10 +173,13 @@ internal static class GearView
         var sign = piece.Weapon is { } weapon ? HudLayout.IconOf(weapon) : HudLayout.IconOf(piece.Item!.Value);
         var middleX = window.X + (window.Width / 2);
         var middleY = window.Y + (window.Height / 2);
-        if (sign is not null)
+        // The HUD's slot signs come dark and lit (the "_active" part): the lit one reads on the window's dark ground.
+        if (sign is not null && (hud.IconSize(sign + "_active") is not null ? sign + "_active" : sign) is { } part && hud.IconSize(part) is { } size)
         {
-            hud.DrawIconScaled(sign, middleX + 1, middleY + 1, 2, Faded(Shadow, fade));
-            hud.DrawIconScaled(sign, middleX, middleY, 2, Faded(Color.White, fade));
+            // As large as the window lets it be (at most 5 times), as in the probe.
+            var scale = (int)Math.Clamp(MathF.Min((window.Width - 12) / size.Width, (window.Height - 8) / size.Height), 2f, 5f);
+            hud.DrawIconScaled(part, middleX + 1, middleY + 1, scale, Faded(Shadow, fade));
+            hud.DrawIconScaled(part, middleX, middleY, scale, Faded(Color.White, fade));
         }
 
         (int X, int Y, int Tone)[] sparks = [(14, 8, 4), (30, 30, 3), (window.Width - 18, 12, 4), (window.Width - 34, 33, 3), (60, 5, 3)];
