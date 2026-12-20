@@ -122,6 +122,15 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 20.12.2026 (#1281, Dash und Ausweichen brechen ein fast fertiges Nachladen nicht ab, vorläufig)
+
+**Anlass:** Urteil des Menschen: „Toleranz heißt, dass das nachladen nur zu 50% abgeschlossen sein muss, um den reload nicht nochmal machen zu müssen, wenn man dasht. ist im moment sehr frustrierend. Jetzt, wo ich drüber nachdenke, wär eine feste zeit wahrscheinlich besser. Nimm dazu 50% der nachladezeit der Pistole. Die dient als puffer für alle waffen.“
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `player.reloadDashBuffer` | – (jeder Dash und jedes Ausweichen bricht das Nachladen ab) | 0,75 s (45 Ticks, vorläufig) | Hälfte der Pistolen-Nachladezeit (1,5 s), fester Wert für alle Fernwaffen. Fehlen beim Start eines Dashs oder Ausweichens höchstens so viele Ticks, läuft das Nachladen zu Ende; sonst bricht es ab. Waffenwechsel bricht immer ab. 0 schaltet den Puffer ab; negative Werte warnen. Das Ausweichen am Boden folgt vorläufig derselben Regel (Lesart der Leitung, der Mensch sprach vom Dash) |
+
+Ob der feste Wert für Gewehr, Donnerbüchse und Armbrust (2 bis 3 s Nachladezeit) zu knapp ausfällt und ob das Ausweichen mitzählt, entscheidet der Spieltest.
 ### Zwischenschritt – 20.12.2026 (#1304, Beute von Gegnern statt aus Kisten, vorläufig)
 
 **Anlass:** Entscheidung des Menschen: Kisten geben nur noch Waffen und Gegenstände; Silber, Blutfläschchen und Schlüssel kommen von Gegnern. Normale Gegner lassen keinen Schlüssel fallen, ein geräumter Kampfraum mit 5 %, ein Elite-Ghul mit 15 bis 20 % (aus dem Balancing ermitteln), der Gruftwächter (Elite+) mit 50 bis 70 %, dazu immer Silber und mehrere Fläschchen. Alle Zahlen sind Startwerte (`provisional`).
