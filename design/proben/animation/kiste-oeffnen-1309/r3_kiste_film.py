@@ -242,6 +242,7 @@ _fl_l, fl_ld = lampe("fl_licht", "POINT", (0, -0.8, 1.2), 0.0, (1.0, 0.95, 0.9))
 _f1, fackel_d = lampe("fackel", "POINT", (-1.6, -1.3, 2.0), 160, (1.0, 0.72, 0.45))
 _f2, fuell_d = lampe("fuell", "POINT", (1.8, -2.0, 1.4), 25, (0.55, 0.62, 0.9))
 _f3, raum_d = lampe("raum", "POINT", (0, 0.05, 1.0), 0.0)
+_f4, fund_d = lampe("fundlicht", "POINT", (0.55, -0.9, 1.0), 0.0, (1.0, 0.92, 0.8))   # hellt den Fund vom Farblicht ab
 innen, innen_d = lampe("innen", "POINT", (0, 0.0, 0.36), 0.0)
 halo, halo_d = lampe("halo", "POINT", (0, -0.15, 1.35), 0.0)
 sc.world = bpy.data.worlds.new("w")
@@ -283,6 +284,14 @@ funken = wuerfel_pool(240, "funke")
 tropfen = wuerfel_pool(6, "tropfen")
 punkte = wuerfel_pool(80, "ring")
 saeule = wuerfel_pool(14, "saeule")
+# Hintergrundschein hinter dem Fund (hebt den dunklen und den hellen Fund vom Raum ab)
+bpy.ops.mesh.primitive_circle_add(vertices=24, radius=0.34, fill_type="TRIFAN")
+schein = bpy.context.active_object
+schein.name = "schein"
+schein.rotation_euler = (math.radians(90), 0, 0)
+schein_m, schein_e = emissiv("schein_m")
+schein.data.materials.append(schein_m)
+schein.hide_render = True
 strahlen = []
 for i in range(9):
     me = bpy.data.meshes.new("strahl%d" % i)
@@ -346,6 +355,12 @@ def setze_zustand(t):
     st_pivot.hide_render = not it["sichtbar"]
     for o in st.values():
         o.hide_render = not it["sichtbar"]
+    fund_d.energy = (55 if (it["sichtbar"] and not it["dunkel"]) else 0)
+    schein.hide_render = not (it["sichtbar"] and s >= 3)
+    if it["sichtbar"] and s >= 3:
+        schein.location = (sx, sy + 0.16, it["y"] + hz + 0.02)
+        schein_e.inputs["Color"].default_value = (*lin(col), 1)
+        schein_e.inputs["Strength"].default_value = 0.9 if it["dunkel"] else 0.5
     if it["sichtbar"]:
         st_pivot.location = (sx, sy, it["y"] + hz + Z.RIM_Z * (hs - 1))   # folgt Sprung und Stauchung der Kiste
         sk = max(0.001, it["skala"]) * STUECK_SKALA
@@ -393,7 +408,7 @@ def setze_zustand(t):
 
     def f_saeule(o, e, d):
         y, st_, rgb = d
-        o.location = G(0, y, 0)
+        o.location = G(0, y, -0.14)   # Säule hinter dem Fund
         o.scale = (0.05, 0.05, 0.05)
         e.inputs["Color"].default_value = tuple(c * st_ for c in lin(rgb)) + (1,)
     zeige(saeule, Z.beam(s, t), f_saeule)
@@ -433,6 +448,35 @@ def stueck_bvh(teile=None):
     return BVHTree.FromPolygons(vs, ps), vs
 
 
+def verdeckung(t):
+    """Anteil der sichtbaren Fund-Eckpunkte, vor denen (von der Kamera aus) Strahl, Funke, Tropfen, Säule oder Ring liegt.
+    Zweiter Wert: dasselbe nur für die Scherben des Filters."""
+    if not Z.item(STUFE, t, NEU)["sichtbar"]:
+        return None
+    bs, vs = stueck_bvh()
+    occ = [o for o in funken + tropfen + strahlen + saeule + punkte for o in [o[0]] if not o.hide_render]
+    sh = [o for o in scherben if not o.hide_render]
+    bo = stueck_bvh(occ)[0] if occ else None
+    bh = stueck_bvh(sh)[0] if sh else None
+    cp = cam.matrix_world.translation
+    sicht = n1 = n2 = 0
+    for v in vs:
+        d = v - cp
+        dist = d.length
+        d.normalize()
+        h = bs.ray_cast(cp, d, dist - 0.004)
+        if h[0] is not None:
+            continue   # vom Fund selbst verdeckt
+        sicht += 1
+        if bo is not None and bo.ray_cast(cp, d, dist - 0.004)[0] is not None:
+            n1 += 1
+        if bh is not None and bh.ray_cast(cp, d, dist - 0.004)[0] is not None:
+            n2 += 1
+    if not sicht:
+        return None
+    return n1 / sicht, n2 / sicht
+
+
 def pruefen():
     wand_y = wand.location.y
     bad = 0
@@ -440,6 +484,7 @@ def pruefen():
     minkl = 9
     minfl = [9]
     mingl = [9, 9]
+    verd = []
     for t in range(0, BIS + 1):
         setze_zustand(t)
         bl, vl = welt_bvh(lid)
@@ -476,6 +521,9 @@ def pruefen():
                     fehler.append("Blitz-Gegenstand/%s %d" % (nm, n))
             minfl[0] = min(minfl[0], min(v.z for v in vf) - 0.0)
             mingl[1] = min(mingl[1], min(v.z for v in vf) - gtop)
+        vd = verdeckung(t)
+        if vd:
+            verd.append((t, vd[0], vd[1]))
         my = max(v.y for v in vl)
         maxy = max(maxy, my)
         if my > wand_y - 0.02:
@@ -484,6 +532,15 @@ def pruefen():
             bad += 1
             print("PRUEFUNG stufe %d tick %d: %s" % (STUFE, t, "; ".join(fehler)))
     print("PRUEFUNG stufe %d: %d Ticks mit Befund von %d; Deckel hinten max y=%.3f m (Kistenhinterkante 0.350, Wand %.2f); Stück-Unterkante min %.3f m über Rand; Blitz-Gegenstand tiefster Punkt %.3f m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante %.3f): Fund/Stück min %.3f m, Blitz-Gegenstand min %.3f m" % (STUFE, bad, BIS + 1, maxy, wand_y, minkl, minfl[0], Z.GLOW_TOP, mingl[0], mingl[1]))
+
+    if verd:
+        t0 = Z.ts(STUFE) + Z.C_DUR
+        nach = [x for x in verd if x[0] >= t0 + 10]
+        print("VERDECKUNG stufe %d: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick %d) max %.1f %%, danach max %.1f %% (Tick %d), Mittel %.1f %%; durch Scherben des Filters danach max %.1f %% (Tick %d)" % (
+            STUFE, t0, 100 * max([x[1] for x in verd if x[0] < t0 + 10] or [0]),
+            100 * max([x[1] for x in nach] or [0]), max(nach, key=lambda x: x[1])[0] if nach else -1,
+            100 * sum(x[1] for x in nach) / max(1, len(nach)),
+            100 * max([x[2] for x in nach] or [0]), max(nach, key=lambda x: x[2])[0] if nach else -1))
 
 
 if a.pruefen:

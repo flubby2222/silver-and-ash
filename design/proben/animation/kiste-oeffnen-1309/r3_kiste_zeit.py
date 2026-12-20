@@ -8,6 +8,7 @@ Baut auf r2_kiste_zeit.py auf (Schlagzeiten, Stärken, Blitzfolge, Stück, Scher
   3. Die Inhaltsfläche (glow) füllt das Innere und liegt oben (Oberkante 0,286 m); sie atmet gleichmäßig.
 """
 import math
+import os
 import random
 
 import r2_kiste_zeit as R2
@@ -28,6 +29,7 @@ HEART_PULSE = 0.75
 DIM_END = 0.42          # Raumlicht bei Vampiric (Faktor), erreicht in 90 Ticks nach der Enthüllung
 RAYS = {1: 0, 2: 3, 3: 5, 4: 7, 5: 9}
 RAY_FADE_IN = 16
+GEGENPROBE = os.environ.get('R3_GEGENPROBE') == '1'   # nur zur Prüfung der Verdeckungsmessung: Strahlen VOR den Fund
 
 
 def heart(t):
@@ -151,17 +153,21 @@ def rays(stufe, t):
         return []
     col = tuple(x / 255 for x in TIER_RGB[k - 1])
     out = []
+    per_side = (n + 1) // 2
     for i in range(n):
-        frac = 0 if n == 1 else (i / (n - 1) - 0.5) * 2
+        # Fächer mit freier Mitte: abwechselnd links und rechts, 15 bis 42 Grad von der Senkrechten; Strahlen liegen
+        # hinter dem Fund (Tiefe z < 0), nie davor
+        side = -1 if i % 2 == 0 else 1
+        rank = i // 2
+        a0 = 15.0 + (27.0 * rank / max(1, per_side - 1) if per_side > 1 else 0.0)
         sway = math.radians(6) * math.sin(2 * math.pi * (t / 60.0) / 2.4 + i * 1.7) if k >= 4 else 0.0
-        ang = frac * math.radians(34) + sway
-        tz = 0.05 + 0.25 * (0.5 + 0.5 * math.sin(i * 2.3))
-        d = (math.sin(ang), math.cos(ang), tz)
+        ang = side * math.radians(a0) + sway * 0.7
+        d = (math.sin(ang), math.cos(ang), (0.5 if GEGENPROBE else -0.08 - 0.04 * (i % 3)))
         ln = math.sqrt(sum(c * c for c in d))
         d = tuple(c / ln for c in d)
         L = (0.95 + 0.12 * (i % 3) + 0.07 * n) * 0.85 * build
         w = (0.07 + 0.008 * n) * fade
-        base = (frac * 0.18, RIM_Z + 0.03, 0.10 * math.sin(i * 1.9))
+        base = (side * (0.10 + 0.03 * rank) * (0.2 if GEGENPROBE else 1), RIM_Z + 0.03, (0.1 if GEGENPROBE else -0.12 - 0.03 * (i % 3)))
         out.append((base, d, L, w, col))
     return out
 
@@ -184,7 +190,9 @@ def steady_sparks(stufe, t):
         if f > 0.9 and (j % 2):
             continue
         x = (r[3] - 0.5) * 0.7 + (r[4] - 0.5) * 0.25 * f
-        z = (r[5] - 0.5) * 0.4
+        if abs(x) < 0.24:
+            x = (0.24 + 0.25 * r[4]) * (1 if r[3] > 0.5 else -1)   # Abstand zum Fund (Mittelsäule bleibt frei)
+        z = -0.05 - 0.3 * r[5]
         y = RIM_Z + 0.05 + (0.55 + 0.5 * r[0]) * age - 0.15 * age * age
         c = tuple(lerp(1.0, col[i], 0.5) for i in range(3)) if f < 0.4 else (col if f < 0.75 else dark)
         out.append((x, y, z, 0.027 if stufe == 5 else 0.02, c))
@@ -202,4 +210,26 @@ def drops(stufe, t):
     for j in range(6):
         ph = (((t - total(5)) / 60.0) * 0.8 + j / 6) % 1.0
         out.append(((j - 2.5) * 0.05, y_top - ph * (y_top - (RIM_Z + 0.02)), 0.02 * (j % 2), 0.014, col))
+    return out
+
+
+def keep_clear(pts, y_min=RIM_Z + 0.08):
+    """Funken (x,y,z,Größe,RGB): was in der Mittelsäule vor dem Fund fliegen würde, geht dahinter vorbei."""
+    out = []
+    for (x, y, z, gr, c) in pts:
+        if y > y_min and abs(x) < 0.26 and z > -0.12:
+            z = -0.12 - 0.25 * abs(math.sin(x * 40 + y * 7))
+        out.append((x, y, z, gr, c))
+    return out
+
+
+def sparks(stufe, t, neu):
+    return keep_clear(R2.sparks(stufe, t, neu))
+
+
+def shards(stufe, t, neu):
+    """Scherben des schwarzen Filters: fliegen zur Seite, nach oben und nach hinten, nie vor den Fund."""
+    out = []
+    for (x, y, z, gr) in R2.shards(stufe, t, neu):
+        out.append((x * 1.25, y, -abs(z) * 0.7 - 0.05, gr))
     return out

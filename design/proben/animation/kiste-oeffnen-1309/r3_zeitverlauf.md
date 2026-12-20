@@ -53,3 +53,14 @@ Alle Ticks aller fünf Stufen (Stufe 5 mit neuem Fund): 0 Ticks mit Befund (Durc
 - Atem-Stärke im Film doppelt, weil die Fläche tief im Kasten liegt und flach gesehen wird; bei Bedarf in `BREATH_MUL` zurücknehmen.
 - Strahlen sind große flache Dreiecke zur Kamera gedreht; bei Vampiric füllen sie das Bild stark. Ob das zu viel ist, urteilt der Mensch.
 - Klang-Zeiten sind Vorschläge, Spielwerte stehen nicht fest.
+
+## Nachbesserung: Fund bleibt sichtbar (Strahlen hinter dem Fund)
+
+Zeiten bleiben unverändert; geändert ist nur die Anordnung (`r3_kiste_zeit.py`, `r3_kiste_film.py`):
+
+- Strahlen: Fächer mit freier Mitte, abwechselnd links und rechts, 15 bis 42 Grad von der Senkrechten, Fuß und Richtung hinter dem Fund (Tiefe z -0,12 und nach hinten geneigt). Zahl, Länge und Breite wie vorher (Intensität bleibt).
+- Lichtsäule steht hinter dem Fund (z -0,14); Dauerfunken halten 0,24 m Abstand zur Mittelsäule und fliegen hinter ihm (z -0,05 bis -0,35); Schlagfunken in der Mittelsäule werden nach hinten gelegt.
+- Scherben des schwarzen Filters fliegen zur Seite, nach oben und nach hinten (x 1,25-fach), nie vor den Fund; 56 Ticks wie vorher, Splittern bei Enthüllung +30.
+- Abhebung: heller runder Schein in der Stufenfarbe hinter dem Fund (ab Stufe 3; der schwarze Fund steht als Umriss davor, Stärke 0,9, nach dem Absplittern 0,5) und ein warmes Fülllicht von vorn-rechts auf den Fund (nach dem Absplittern).
+- Messung `VERDECKUNG` je Tick ab Auftauchen des Fundes (Strahl von der Kamera zu jedem sichtbaren Eckpunkt des Fundes, Treffer gegen Strahlen, Funken, Tropfen, Säule, Ring). Ergebnis in `ergebnis/r3_pruefung.txt`: nach den ersten 10 Ticks 0,0 % (Richtwert 10 %); in den ersten 10 Ticks (Schlag, Fund steigt am Rand auf) bis 44 %, das sind Schlagfunken. Scherben des Filters danach höchstens 8,7 %.
+- Gegenprobe: mit `R3_GEGENPROBE=1` (Strahlen vor den Fund) zeigt die Messung im Schlag 73,7 % und danach bis 11,7 %, also greift sie.
