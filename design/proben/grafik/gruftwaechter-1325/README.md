@@ -51,3 +51,11 @@ Kapuzenoeffnung), `blaetter4.py` (Bilder). Koerperform unveraendert, 2 868 Dreie
 - Streifen je Band: unten dunkle Schattenkante, oben helle Kante; Binden als umlaufende Baender, Eisenkragen und Schulterkappe mit Kanten und Nieten, dunkler Stoff am Ruecken und Rock.
 - Gesicht: heller Schaedel mit zwei Augenhoehlen, Nasenloch und Zahnreihe auf dunklem Grund in der vergroesserten Oeffnung (nur UV-Zuordnung, keine Formaenderung).
 - Bilder: `bilder/r4_vergleich_spiel.png`, `bilder/r4_vergleich_naehe.png`, `bilder/r4_blatt.png`.
+
+## Runde 5: Faeuste statt Finger (`W1325_VAR=R5`)
+
+Auf dem Stand von Runde 2 (Textur, Masse, Teile, Drehpunkte, Eltern unveraendert; keine Drehpunkt-Aenderung). Nur `hand_l` und `hand_r` sind neu:
+je ein achteckiger Faustblock (4 Ringe, nach Gorms Machart in `tools/models/gorm_base.py`) plus ein kleiner Daumenblock; Finger, Knoechel und
+Daumenkante sind nur gemalt (neue Felder `fistr`/`fistl` im freien Atlasfeld `bone`, Malerei in `warden_faeuste.py`, Palette wie Runde 2, 30 Farben).
+Die rechte Faust sitzt um den Stab (er geht oben und unten durch). **2 636 Dreiecke** (Runde 2: 2 868), geschlossen, 0 offene Kanten.
+Ausgabe `warden_r5.glb/png`; Runde 2 bleibt mit leerem `W1325_VAR` erzeugbar. Blaetter: `blaetter5.py` -> `bilder/r5_vergleich_haende.png`, `bilder/r5_gorm_beleg.png`.

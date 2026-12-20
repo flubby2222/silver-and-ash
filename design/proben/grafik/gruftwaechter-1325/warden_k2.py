@@ -21,9 +21,13 @@ from psx import V, G, Part, tube, save_image, export_material, export_glb, repor
 import warden_texturen as T  # noqa: E402
 
 R4 = os.environ.get('W1325_VAR', '').startswith('R4')   # Runde 4: Texturen mit voller Hoehe je Band, grosses Gesicht
+R5 = os.environ.get('W1325_VAR', '') == 'R5'   # Runde 5: Textur von Runde 2, Faeuste als Bloecke (Finger nur gemalt)
 FULLNAMES = {'pale', 'shroud', 'hide'}
 
 UV = T.UV
+if R5:      # Faustfelder: untere und obere Haelfte des freien Feldes "bone" (96..128 x 96..128)
+    from psx import rects_from_pixels as _rfp
+    UV = dict(UV, **_rfp({"fistr": (96, 96, 128, 112), "fistl": (96, 112, 128, 128)}, 128))
 PARENT = {"torso": "", "head": "torso", "eyes": "head", "tabard": "torso",
           "upper_arm_l": "torso", "forearm_l": "upper_arm_l", "hand_l": "forearm_l",
           "upper_arm_r": "torso", "forearm_r": "upper_arm_r", "hand_r": "forearm_r",
@@ -49,7 +53,7 @@ def lq(part, rings, rects, period=0.6, dome=("flat", "flat"), closed=False, full
         d = (cen[j] - cen[i]).length if not closed else (rings[j][0] - rings[i][0]).length
         dv = min(max(d / period, 0.12), 1.0)
         n0 = rects(i, 0) if callable(rects) else (rects[i] if isinstance(rects, (list, tuple)) else rects)
-        if R4 and (fullv or (isinstance(n0, str) and n0 in FULLNAMES)):
+        if fullv == "fist" or (R4 and (fullv or (isinstance(n0, str) and n0 in FULLNAMES))):
             dv, acc = 1.0, 0.0
         if acc + dv > 1.0:
             acc = 0.0
@@ -280,7 +284,40 @@ def finger_tube(part, pts, r, rect="flesh", n=4):
     lq(part, rr, rect, period=.15, dome=("flat", "dome"))
 
 
+def build_hand_r5():
+    wr = WR[1]
+    h = P("hand_r", wr)
+    gx, gy, gz = GRIP.x, GRIP.y, GRIP.z
+    limb(h, [wr + V(0, 0, -.03), wr + V(0, 0, .04), V(gx, gy, gz - .09)], [.088, .092, .085], "pale", n=10, ref=(0, 1, 0),
+         dome=("dome", "flat"))
+    # Faust um den Stab: ein achteckiger Block (Stab geht oben und unten hindurch), Daumen oben darueber
+    rr = tube([V(gx, gy - .115, gz), V(gx, gy - .06, gz), V(gx, gy + .06, gz), V(gx, gy + .115, gz)],
+              [(.085, .082, .082), (.108, .104, .104), (.108, .104, .104), (.088, .084, .084)], 8, V(0, 0, 1))
+    lq(h, rr, "fistr", period=1.0, dome=("flat", "flat"), fullv="fist")
+    th = tube([V(gx + .07, gy + .06, gz - .09), V(gx + .075, gy + .13, gz - .03), V(gx + .02, gy + .15, gz + .06)],
+              [(.044, .044, .044), (.042, .042, .042), (.036, .036, .036)], 6, V(0, 1, 0))
+    lq(h, th, "fistr", period=1.0, dome=("flat", "flat"), fullv="fist")
+    return h
+
+
+def build_hand_l5():
+    wr = WR[-1]
+    h = P("hand_l", wr)
+    d = V(0, -.42, .9).normalized()
+    limb(h, [wr - d * .02, wr + d * .03, wr + d * .08], [(.085, .06, .06), (.095, .05, .05), (.10, .08, .08)], "pale",
+         n=10, ref=(0, 1, 0), dome=("dome", "flat"))
+    rr = tube([wr + d * .05, wr + d * .10, wr + d * .17, wr + d * .215],
+              [(.09, .08, .08), (.118, .102, .102), (.115, .10, .10), (.085, .072, .072)], 8, V(0, 0, 1))
+    lq(h, rr, "fistl", period=1.0, dome=("flat", "flat"), fullv="fist")
+    th = tube([wr + d * .06 + V(.09, .0, .05), wr + d * .15 + V(.11, -.02, .09), wr + d * .23 + V(.08, -.03, .10)],
+              [(.04, .04, .04), (.04, .04, .04), (.033, .033, .033)], 6, V(0, 1, 0))
+    lq(h, th, "fistl", period=1.0, dome=("flat", "flat"), fullv="fist")
+    return h
+
+
 def build_hand_r():
+    if R5:
+        return build_hand_r5()
     wr = WR[1]
     h = P("hand_r", wr)
     gx, gy, gz = GRIP.x, GRIP.y, GRIP.z
@@ -301,6 +338,8 @@ def build_hand_r():
 
 
 def build_hand_l():
+    if R5:
+        return build_hand_l5()
     wr = WR[-1]
     h = P("hand_l", wr)
     d = V(0, -.42, .9).normalized()
@@ -402,7 +441,10 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT, exist_ok=True)
     var = os.environ.get("W1325_VAR", "")
-    if var:
+    if var == "R5":
+        import warden_faeuste as F
+        atlas = F.make_atlas(T.make_atlas("rest"))
+    elif var:
         if var.startswith("R4"):
             import warden_texturen4 as T4
             atlas, _n = T4.make_atlas(var, "rest")
