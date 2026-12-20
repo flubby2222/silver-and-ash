@@ -160,6 +160,15 @@ STUFENFARBEN = [
      "hinweis": "pulsiert zwischen body und body_hell"},
 ]
 
+# Die Edelsteine der Lebensbalken über den Gegnern (Issues #1279, #1315, Entwurf B aus Probe #1308): feste Ankerpunkte, so wie
+# sie im Spiel stehen (EnemyLifeBarLayout.EliteGem, ElitePlusGem). Gleiche Farben wie Satz B der Stufenfarben (Rare, Legendary,
+# Urteil des Menschen im Chat zu #1315). Der Elite hat den blauen, der Elite plus den orangen Stein; beide sitzen in einer
+# goldenen Fassung aus der Reihe Messing/Gold.
+LEBENSBALKEN = [
+    {"klasse": "Elite", "farbe": "Saphirblau", "body": (40, 82, 170)},
+    {"klasse": "Elite plus", "farbe": "Bernsteinorange", "body": (234, 128, 38), "hinweis": "Gruftwächter"},
+]
+
 # Die Farben der vier Kisten (ChestView.Colours): seit Issue #1305 eigene Farben, nicht mehr die der Stufe ihrer Beute.
 # "body" = Farbe der Kiste, "band" = dunkler Streifen der Kistenplatzhalter; "stufe" = Stufe der Beute darin.
 KISTENFARBEN = [
@@ -322,12 +331,15 @@ def main():
         "stufenfarben": [
             {**{k: list(v) if isinstance(v, tuple) else v for k, v in s.items()}} for s in STUFENFARBEN
         ],
+        "lebensbalken": [
+            {**{k: list(v) if isinstance(v, tuple) else v for k, v in s.items()}} for s in LEBENSBALKEN
+        ],
         "kistenfarben": [
             {**{k: list(v) if isinstance(v, tuple) else v for k, v in s.items()}} for s in KISTENFARBEN
         ],
         "nebelfarbe": list(FOG),
-        "hinweis": "Stufenfarben, Kistenfarben und Nebelfarbe sind feste Ankerpunkte und stehen genau so im Spiel "
-                   "(TierLooks.Colours, ChestView.Colours, LookSettings.FogColor). Die Stufenfarben und die Bänder der "
+        "hinweis": "Stufenfarben, Kistenfarben, Edelsteine der Lebensbalken und Nebelfarbe sind feste Ankerpunkte und stehen genau so im Spiel "
+                   "(TierLooks.Colours, ChestView.Colours, EnemyLifeBarLayout.EliteGem, LookSettings.FogColor). Die Stufenfarben und die Bänder der "
                    "Kistenplatzhalter (band) liegen nicht in den Reihen.",
     }
     os.makedirs(OUT, exist_ok=True)

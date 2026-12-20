@@ -65,6 +65,18 @@ internal interface IEnemy : ITarget
     /// <summary>True if it moves on the floor: pulled, it stops at the edge of a pit. A flier keeps its height.</summary>
     bool WalksOnTheFloor { get; }
 
+    /// <summary>
+    /// What kind of foe it is for the health bar over its head (issues #1279, #1315): ordinary, elite, elite plus or the boss.
+    /// Decided by its kind and variant, never by anything that changes while it fights.
+    /// </summary>
+    EnemyClass Class { get; }
+
+    /// <summary>Its health now; 0 when dead.</summary>
+    int Health { get; }
+
+    /// <summary>Its health at full strength.</summary>
+    int MaxHealth { get; }
+
     /// <summary>The experience its death gives the one who beat it (from balance.json); 0 if it gives none (Gorm).</summary>
     int Experience { get; }
 }
