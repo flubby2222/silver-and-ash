@@ -18,7 +18,7 @@ public class DoorFrameClosedTests
         var data = new TheoryData<DoorKind, TextureVariant>();
         foreach (var kind in new[] { DoorKind.Normal, DoorKind.Locked })
         {
-            foreach (var variant in new[] { TextureVariant.A, TextureVariant.B, TextureVariant.C })
+            foreach (var variant in new[] { TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.D })
             {
                 data.Add(kind, variant);
             }
