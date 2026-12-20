@@ -746,21 +746,38 @@ def streifen_von(c, kh, th):
     rechts = c[TOP - 8:TOP + 215, 854 - RAND - 140:854]
     return np.concatenate([up(links, 3), np.full((223 * 3, 12, 4), 255, np.uint8), up(rechts, 3)], 1)
 
+def base2(name, res):
+    a = load(os.path.join(HERE, "basis", f"{name}-{res}.png"))
+    a[..., 3] = 255
+    return a
+
+def comp1920(c, b854, name):
+    """Echtes 1920er Foto (Spiel mit --window 1920x1080) als Grund; Karte und Tafel (auf dem 854er Raster gezeichnet) darueber, Punktfilter."""
+    real = base2(name, 1920)
+    m = (np.abs(c[..., :3].astype(int) - b854[..., :3].astype(int)).sum(2) > 0)
+    cu, mu = hochrechnen(c), hochrechnen(m[..., None].astype(np.uint8))[..., 0] > 0
+    out = real.copy()
+    out[mu] = cu[mu]
+    return out
+
+BASENAME = {}
+
 def runde2():
-    ruhe, boss = base("ruhe"), base("boss")
+    ruhe, boss = base2("ruhe", 854), base2("boss", 854)
+    BASENAME[id(ruhe)] = "ruhe"; BASENAME[id(boss)] = "boss"
     rep = []
     for v, tf in (("C1", tafel_C1), ("C2", tafel_C2)):
         for bn, bs, dd in (("ruhe-waffe", ruhe, WAFFE), ("boss-gegenstand", boss, ITEM)):
             c, kk, tt = montage_r2(tf, bs, dd)
             rep.append(f"r2 {v} {bn}: Karte {kk[0]}x{kk[1]}, Tafel {tt[0]}x{tt[1]}, verdeckt {verdeckt(c, bs):.1f} %")
             save(c, os.path.join(OUT, f"r2_{v}-{bn}-854.png"))
-            save(hochrechnen(c), os.path.join(OUT, f"r2_{v}-{bn}-1920.png"))
+            save(comp1920(c, bs, BASENAME[id(bs)]), os.path.join(OUT, f"r2_{v}-{bn}-1920.png"))
     # Lang-Fall
     for v, tf in (("C1", tafel_C1), ("C2", tafel_C2)):
         c, kk, tt = montage_r2(tf, ruhe, LANG)
         rep.append(f"r2 {v} lang: Karte {kk[0]}x{kk[1]}, Tafel {tt[0]}x{tt[1]}, verdeckt {verdeckt(c, ruhe):.1f} %")
         save(c, os.path.join(OUT, f"r2_{v}-lang-854.png"))
-        save(hochrechnen(c), os.path.join(OUT, f"r2_{v}-lang-1920.png"))
+        save(comp1920(c, ruhe, "ruhe"), os.path.join(OUT, f"r2_{v}-lang-1920.png"))
     # Uebersicht: C Runde 1, C1, C2
     zs = []
     c, kk, tt = montage("C", ruhe, WAFFE)
