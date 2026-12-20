@@ -135,8 +135,8 @@ public sealed partial class GameWorld
         const float Out = 0.8f;
 
         // Equipment from the loot pool (decision record 0008), at least of the chest's tier - if the loot plan of the
-        // run gave this chest some (issue #974). The draw comes from the pool's own generator, so silver, keys and
-        // fights roll as before.
+        // run gave this chest some (issue #974). The draw comes from the pool's own generator, so keys, silver and
+        // fights do not shift with it (chests roll no silver or vials any more, issue #1304).
         if (_chestsWithEquipment.Contains(chest.Id))
         {
             var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(-MathF.PI / 5f));

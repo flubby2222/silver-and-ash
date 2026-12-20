@@ -1344,7 +1344,7 @@ public sealed record GormBalance
     /// </summary>
     public float EquipmentVampiricChance { get; init; } = 0.2f;
 
-    /// <summary>Silver he leaves instead of the equipment when the loot pool has nothing of that tier or above (the worth of a Vampire's Chest).</summary>
+    /// <summary>Silver he leaves instead of the equipment when the loot pool has nothing of that tier or above (about the worth the Vampire's Chest gave in silver before issue #1304).</summary>
     public int ExtraSilver { get; init; } = 100;
 
     /// <summary>

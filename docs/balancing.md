@@ -122,28 +122,20 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
-### Zwischenschritt – 20.12.2026 (#1281, Dash und Ausweichen brechen ein fast fertiges Nachladen nicht ab, vorläufig)
-
-**Anlass:** Urteil des Menschen: „Toleranz heißt, dass das nachladen nur zu 50% abgeschlossen sein muss, um den reload nicht nochmal machen zu müssen, wenn man dasht. ist im moment sehr frustrierend. Jetzt, wo ich drüber nachdenke, wär eine feste zeit wahrscheinlich besser. Nimm dazu 50% der nachladezeit der Pistole. Die dient als puffer für alle waffen.“
-
-| Wert | vorher | nachher | warum |
-|---|---|---|---|
-| `player.reloadDashBuffer` | – (jeder Dash und jedes Ausweichen bricht das Nachladen ab) | 0,75 s (45 Ticks, vorläufig) | Hälfte der Pistolen-Nachladezeit (1,5 s), fester Wert für alle Fernwaffen. Fehlen beim Start eines Dashs oder Ausweichens höchstens so viele Ticks, läuft das Nachladen zu Ende; sonst bricht es ab. Waffenwechsel bricht immer ab. 0 schaltet den Puffer ab; negative Werte warnen. Das Ausweichen am Boden folgt vorläufig derselben Regel (Lesart der Leitung, der Mensch sprach vom Dash) |
-
-Ob der feste Wert für Gewehr, Donnerbüchse und Armbrust (2 bis 3 s Nachladezeit) zu knapp ausfällt und ob das Ausweichen mitzählt, entscheidet der Spieltest.
 ### Zwischenschritt – 20.12.2026 (#1304, Beute von Gegnern statt aus Kisten, vorläufig)
 
 **Anlass:** Entscheidung des Menschen: Kisten geben nur noch Waffen und Gegenstände; Silber, Blutfläschchen und Schlüssel kommen von Gegnern. Normale Gegner lassen keinen Schlüssel fallen, ein geräumter Kampfraum mit 5 %, ein Elite-Ghul mit 15 bis 20 % (aus dem Balancing ermitteln), der Gruftwächter (Elite+) mit 50 bis 70 %, dazu immer Silber und mehrere Fläschchen. Alle Zahlen sind Startwerte (`provisional`).
 
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
-| `chests.*.silverMin`, `.silverMax`, `.bloodVialChance` | je Güte 5 bis 27 Silber, Fläschchenchance | entfallen | Kisten geben kein Silber und keine Fläschchen mehr; auch das Ersatz-Silber bei leerem Vorrat entfällt |
-| `keys.roomChance` | 0,15 | 0,05 | Vorgabe |
-| `keys.enemyChance` | 0,05 | 0 | normale Gegner lassen keinen Schlüssel fallen (der Schlüssel bleibt als Wert, weil der Ghul ohne Variante darauf zurückfällt) |
-| `variants.ghoul.keyChance` | – (nahm `keys.enemyChance`) | 0,2 | Elite-Ghul, oberes Ende der Vorgabe 15 bis 20 % |
-| `keys.cryptWardenChance` | – (nie) | 0,6 | Gruftwächter, Mitte von 50 bis 70 % |
-| `silver.cryptWardenMin`, `.cryptWardenMax` | – (nie) | 3, 9 | immer; etwa das Dreifache eines Ghuls (1 bis 3), viel Geld |
-| `drops.cryptWardenVialsMin`, `.cryptWardenVialsMax` | – | 1, 3 | immer 1 bis 3 Fläschchen; der Zufallswurf `drops.cryptWardenChance` entfällt |
+| `chests.*.silverMin`, `.silverMax`, `.bloodVialChance` | Silber je Güte 10 bis 20 (Beggar), 20 bis 35 (Guard), 40 bis 60 (King), 80 bis 120 (Vampire); Fläschchenchance 0,1 / 0,25 / 0,5 / 1 | entfallen | Kisten geben kein Silber und keine Fläschchen mehr; auch das Ersatz-Silber bei leerem Vorrat entfällt |
+| `keys.roomChance` | 0,1 | 0,05 | Vorgabe |
+| `keys.enemyChance` | 0,01 | 0 | normale Gegner lassen keinen Schlüssel fallen (der Schlüssel bleibt als Wert, weil der Ghul ohne Variante darauf zurückfällt) |
+| `variants.ghoul.keyChance` | 0,25 | 0,2 | Elite-Ghul: **sinkt von 25 auf 20 %**, oberes Ende der Vorgabe 15 bis 20 % |
+| `keys.cryptWardenChance` | – (der Gruftwächter ließ nie einen Schlüssel fallen) | 0,6 | Gruftwächter, Mitte von 50 bis 70 % |
+| `silver.cryptWardenMin`, `.cryptWardenMax` | – (der Gruftwächter ließ nie Silber fallen) | 3, 9 | immer; etwa das Dreifache eines Ghuls (1 bis 3), viel Geld |
+| `drops.cryptWardenVialsMin`, `.cryptWardenVialsMax` | – | 1, 3 | immer 1 bis 3 Fläschchen |
+| `drops.cryptWardenChance` | 0,5 (ein Verbrauchsstück: Fläschchen oder geweihte Munition, nie Silber oder Schlüssel) | entfällt | der Gruftwächter lässt **keine geweihte Munition mehr** fallen, sondern sicher Fläschchen; die Munition kommt weiter von Ghulen und Fledermäusen |
 
 **Gemessen** (`tools/SilverAndAsh.LootReport`, Seeds 1 bis 200, Mittel je Lauf; vorher auf dem Stand von `main` vor dem PR):
 
@@ -159,7 +151,19 @@ Ob der feste Wert für Gewehr, Donnerbüchse und Armbrust (2 bis 3 s Nachladezei
 
 **Lesart:** Das Silber je Lauf sinkt um etwa 40 % (die Kisten gaben 154 von 374), die Schlüssel um etwa 27 %, die Fläschchen um 11 %. Die Zahl der Ausrüstungsstücke bleibt (Waffen 1,36 / 1,34, Gegenstände 2,51 / 2,52). Die Zufallsströme der Ebene verschieben sich (die Kisten würfeln kein Silber und keinen Fläschchen-Wurf mehr), deshalb sind „vorher“ und „nachher“ andere Ebenen; die Werte vergleichen Mittel, keine Seeds.
 
+**Beobachtungspunkt Schlüssel (Tester, Seeds 1 bis 200):** Läufe mit weniger Schlüsseln als Schlössern (Türen plus Kistenschlösser) steigen von 9 auf 17 von 200; fehlende Schlüssel insgesamt von 10 auf 21. Mittel je Lauf 1,00 Türen und 1,78 Kistenschlösser. Kein Lauf ohne Schlüssel mit einer verschlossenen Kiste, kein Lauf mit weniger Schlüsseln als Türen; der Satz „weniger Schlüssel als Schatzraum-Schlösser“ im LootReport zeigt in beiden Ständen 0 von 200. Das Spiel bleibt also durchspielbar, aber es wird knapper; Spieltest-Zeile 37 fragt danach.
+
 **Noch offen:** Silber kauft im Spiel noch nichts, die geringere Menge spürt also niemand, bis der Händler kommt. Ob die Schlüssel für alle Schlösser reichen, hängt davon ab, dass die gesicherten Schlüssel (siehe Runde zu #1042) weiter fallen; sie sind unverändert. Die Elite-Chancen sind Schätzwerte; die Messung im Spiel (Spieltest-Zeile 37) entscheidet.
+
+### Zwischenschritt – 20.12.2026 (#1281, Dash und Ausweichen brechen ein fast fertiges Nachladen nicht ab, vorläufig)
+
+**Anlass:** Urteil des Menschen: „Toleranz heißt, dass das nachladen nur zu 50% abgeschlossen sein muss, um den reload nicht nochmal machen zu müssen, wenn man dasht. ist im moment sehr frustrierend. Jetzt, wo ich drüber nachdenke, wär eine feste zeit wahrscheinlich besser. Nimm dazu 50% der nachladezeit der Pistole. Die dient als puffer für alle waffen.“
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `player.reloadDashBuffer` | – (jeder Dash und jedes Ausweichen bricht das Nachladen ab) | 0,75 s (45 Ticks, vorläufig) | Hälfte der Pistolen-Nachladezeit (1,5 s), fester Wert für alle Fernwaffen. Fehlen beim Start eines Dashs oder Ausweichens höchstens so viele Ticks, läuft das Nachladen zu Ende; sonst bricht es ab. Waffenwechsel bricht immer ab. 0 schaltet den Puffer ab; negative Werte warnen. Das Ausweichen am Boden folgt vorläufig derselben Regel (Lesart der Leitung, der Mensch sprach vom Dash) |
+
+Ob der feste Wert für Gewehr, Donnerbüchse und Armbrust (2 bis 3 s Nachladezeit) zu knapp ausfällt und ob das Ausweichen mitzählt, entscheidet der Spieltest.
 
 ### Zwischenschritt – 17.12.2026 (#1239, spätere Anstürme ohne Ankündigung, vorläufig)
 

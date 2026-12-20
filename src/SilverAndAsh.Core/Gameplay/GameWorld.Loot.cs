@@ -45,7 +45,8 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// Every enemy that died since the last tick gets exactly one chance to drop a consumable (its own chance from
-    /// <see cref="DropsBalance"/>, rolled with the world's random generator) and may drop silver
+    /// <see cref="DropsBalance"/>, rolled with the world's random generator; the crypt warden is the exception: it
+    /// rolls everything with the loot's generator, see <c>DropWardensLoot</c>) and may drop silver
     /// (<see cref="SilverBalance"/>) and a key (<see cref="KeysBalance"/>), both rolled with the loot's own random
     /// generator. Everything appears where it died. Keys and silver come from the dead and from cleared rooms, never from
     /// chests (issue #1304): an ordinary enemy drops no key, an elite ghoul its own chance, the crypt warden its sure share.
