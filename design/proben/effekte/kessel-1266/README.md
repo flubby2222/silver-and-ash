@@ -90,3 +90,15 @@ Die Lichtquelle schwankt wie bei der Fackel (Fackel Runde 2: etwa +-25 %), die F
 - Dampf ist die schwächste Stelle: grobe Zellen mit Punktmuster lesen sich bei 2 m als Schleier, bei 4 m eher als Streu. Eine Alternative (ruhigere, größere Rauchfahnen) wäre die nächste Runde.
 - Die Flammenzungen sind Billboards (zur Kamera gedreht); in der Welt wirken sie von der Seite weniger raumhaft. Ein Spiel-Einbau braucht keine neue Eingabe aus `Core`: Die Zeit läuft über die Darstellungs-Uhr, nicht über Spielzeit.
 - Näherung des Spiel-Shaders, kein Spielbild: Vor dem Einbau mit dem echten Licht nachmessen.
+
+## Runde 2 (nur "kochen"; Urteil des Menschen: kräftig kochend gefällt, Stufe im Sud weg, Blasen wirkten wie Seifenblasen)
+
+Skript: `kessel_effekt_r2.py` (lädt Runde 1, setzt `kessel_szene.FLAT_SOUP = True`). Neu erzeugt: `clips/r2_kochen_2m|4m|nah.(gif|mp4)`, `streifen/r2_kochen_*.png`, `r2_messwerte.json`. Zweimal gelaufen, `r2_messwerte.json` byteidentisch.
+
+**Ursache der Stufe: das Modell.** Der Knoten `brew` in `kessel_haengend.glb` hat einen Außenring auf Höhe y=0,0 (Radius 0,445) und eine erhöhte Mitte auf y=0,035 (Radius 0,276) mit schräger Kante dazwischen. Textur und Effekt sind unschuldig. Die Probe ersetzt den Sud durch eine ebene Scheibe (alle Sudpixel auf Höhe 0,815 m, gemessen), das Modell bleibt unberührt. Hinweis an den Grafikdesigner: `brew` auf eine Höhe legen.
+
+**Brodeln statt Blasen:** keine Kreise mehr. Der Sud ist ein Höhenfeld, pro Bildpunkt mit Parallaxe und Normale schattiert (Licht- und Schattenseite in harten Stufen von 0,12, kein Umriss, undurchsichtig, Sud-Farbe). 31 Lebensläufe je Sekunde (13 große: Radius 7,5 bis 11,8 cm, Höhe 4,0 bis 6,4 cm; 18 kleine: Radius 2,2 bis 3,3 cm). Jede wächst 70 % der Zeit mit Lappenumriss und Streckung, platzt dann mit Krater (bis -2,7 cm) und kurzem Ring, wirft 8 (groß) bzw. 3 (klein) Tropfen in Sud-Farbe. Wölbungen laufen ineinander (Höhen addieren sich), dazu flache Wellen (4 und 3 mm). Schleife 60 Ticks.
+
+Messwerte (Spielentfernung): Tropfen 2 bis 3 px bei 2 m, 2 px bei 4 m, 2 bis 6 px aus 1 m; Dampfzelle 7 / 3 / 11 px; Sud sichtbar 5348 px (2 m) und 714 px (4 m), 47,8 % bzw. 66,2 % vom Rand verdeckt; Anteil Sudfläche mit Licht-/Schattenstufe 8 bis 19 %; Feuerlicht unverändert (kochen ±24 %).
+
+Ehrliches Urteil aus den Streifen: aus 1 m liest es als zähes, quellendes Brodeln (Hügel mit heller und dunkler Seite, Krater, Tropfen), nicht mehr als Kreise; die Wirkung ist eher träge-dickflüssig als wild. Bei 2 m ist es nur noch Unruhe der Fläche plus Tropfen, bei 4 m tragen die Tropfen allein. Dampf ist sehr zurückhaltend und im Dunkeln kaum zu sehen.

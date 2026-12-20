@@ -1,0 +1,231 @@
+{
+ "ereignisse": {
+  "gross": 13,
+  "hoehe_gross_cm": [
+   4.0,
+   6.4
+  ],
+  "klein": 18,
+  "lebenslaeufe_je_schleife": 31,
+  "radius_gross_cm": [
+   7.5,
+   11.8
+  ],
+  "radius_klein_cm": [
+   2.2,
+   3.3
+  ],
+  "schleife_ticks": 60,
+  "wachsen_anteil": 0.7
+ },
+ "r2_kochen_2m": {
+  "blasen_durchmesser_px": null,
+  "blasen_gleichzeitig": [
+   0,
+   0
+  ],
+  "dampf_zelle_px": [
+   7
+  ],
+  "dampf_zellen_gleichzeitig": [
+   33,
+   45
+  ],
+  "dampfwolken": 4,
+  "flammen_hoehe_px": [
+   45,
+   75
+  ],
+  "flammen_texel_px": [
+   3,
+   5
+  ],
+  "funken_gleichzeitig": [
+   2,
+   5
+  ],
+  "funken_px": [
+   4,
+   6
+  ],
+  "glut": 14,
+  "glut_px": [
+   4,
+   5
+  ],
+  "krater_min_m": -0.027,
+  "platzer_gleichzeitig": [
+   0,
+   0
+  ],
+  "px_je_meter_sud": 171.4,
+  "sud_bewegt_anteil_prozent": [
+   8.3,
+   18.7
+  ],
+  "sud_hoehe_welt_m": [
+   0.815,
+   0.815
+  ],
+  "sud_sichtbar": {
+   "bbox_px": [
+    140,
+    49
+   ],
+   "bild_anteil_prozent": 1.3,
+   "ohne_verdeckung_px": 10254,
+   "sichtbar_px": 5348,
+   "verdeckt_anteil": 0.478
+  },
+  "tropfen_gleichzeitig": [
+   17,
+   49
+  ],
+  "tropfen_px": [
+   2,
+   3
+  ],
+  "wolbung_max_m": 0.087,
+  "zungen": 8
+ },
+ "r2_kochen_4m": {
+  "blasen_durchmesser_px": null,
+  "blasen_gleichzeitig": [
+   0,
+   0
+  ],
+  "dampf_zelle_px": [
+   3
+  ],
+  "dampf_zellen_gleichzeitig": [
+   45,
+   52
+  ],
+  "dampfwolken": 4,
+  "flammen_hoehe_px": [
+   30,
+   45
+  ],
+  "flammen_texel_px": [
+   2,
+   3
+  ],
+  "funken_gleichzeitig": [
+   2,
+   5
+  ],
+  "funken_px": [
+   2,
+   3
+  ],
+  "glut": 14,
+  "glut_px": [
+   2,
+   3
+  ],
+  "krater_min_m": -0.025,
+  "platzer_gleichzeitig": [
+   0,
+   0
+  ],
+  "px_je_meter_sud": 85.7,
+  "sud_bewegt_anteil_prozent": [
+   6.9,
+   18.2
+  ],
+  "sud_hoehe_welt_m": [
+   0.815,
+   0.815
+  ],
+  "sud_sichtbar": {
+   "bbox_px": [
+    72,
+    13
+   ],
+   "bild_anteil_prozent": 0.17,
+   "ohne_verdeckung_px": 2110,
+   "sichtbar_px": 714,
+   "verdeckt_anteil": 0.662
+  },
+  "tropfen_gleichzeitig": [
+   17,
+   49
+  ],
+  "tropfen_px": [
+   2,
+   2
+  ],
+  "wolbung_max_m": 0.088,
+  "zungen": 8
+ },
+ "r2_kochen_nah": {
+  "blasen_durchmesser_px": null,
+  "blasen_gleichzeitig": [
+   0,
+   0
+  ],
+  "dampf_zelle_px": [
+   11
+  ],
+  "dampf_zellen_gleichzeitig": [
+   48,
+   54
+  ],
+  "dampfwolken": 4,
+  "flammen_hoehe_px": [
+   75,
+   105
+  ],
+  "flammen_texel_px": [
+   5,
+   7
+  ],
+  "funken_gleichzeitig": [
+   2,
+   5
+  ],
+  "funken_px": [
+   5,
+   14
+  ],
+  "glut": 14,
+  "glut_px": [
+   5,
+   7
+  ],
+  "krater_min_m": -0.027,
+  "platzer_gleichzeitig": [
+   0,
+   0
+  ],
+  "px_je_meter_sud": 269.6,
+  "sud_bewegt_anteil_prozent": [
+   10.4,
+   20.7
+  ],
+  "sud_hoehe_welt_m": [
+   0.815,
+   0.815
+  ],
+  "sud_sichtbar": {
+   "bbox_px": [
+    246,
+    149
+   ],
+   "bild_anteil_prozent": 6.91,
+   "ohne_verdeckung_px": 37554,
+   "sichtbar_px": 28342,
+   "verdeckt_anteil": 0.245
+  },
+  "tropfen_gleichzeitig": [
+   17,
+   49
+  ],
+  "tropfen_px": [
+   2,
+   6
+  ],
+  "wolbung_max_m": 0.088,
+  "zungen": 8
+ }
+}

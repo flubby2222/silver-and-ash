@@ -46,6 +46,7 @@ EYE_Y = 1.6
 AIM_Y = 0.7                           # Blick auf den Kessel (wie die Sichtbarkeitsmessung des Grafikdesigners)
 
 ID_ENV, ID_BASE, ID_BREW = 0, 1, 2
+FLAT_SOUP = False                     # Runde 2: Sud als ebene Scheibe (das Modell hat eine erhoehte Mitte)
 
 
 # --- glb lesen (mehrere Materialien) ---------------------------------------------------------------------------------
@@ -78,6 +79,10 @@ def load_glb(path):
             P=acc(at["POSITION"]).astype(float), N=acc(at["NORMAL"]).astype(float), UV=acc(at["TEXCOORD_0"]).astype(float),
             I=acc(pr["indices"])[:, 0].astype(np.int64).reshape(-1, 3), T=np.array(nd.get("translation", [0, 0, 0]), float),
             tex=tex)
+    if FLAT_SOUP:
+        b = parts["brew"]["P"]
+        b[b[:, 1] >= 0, 1] = 0.035        # Aussenring (y=0,0) und erhoehte Mitte (y=0,035) auf eine Hoehe
+        parts["brew"]["N"][:] = (0.0, 1.0, 0.0)
     return parts
 
 
