@@ -71,8 +71,8 @@ public class SoundPackTests
         { new EquipmentTaken(3, 0, Equipment.Of(ItemKind.HuntersEye), Vector3.Zero), SoundKind.EquipmentTaken, ["p1-aufheben-ausruestung.wav"] },
         { new EquipmentTaken(3, 0, Equipment.Of(ItemKind.Leech), Vector3.Zero), SoundKind.VampiricEquipmentTaken, ["p1-aufheben-ausruestung.wav"] },
 
-        // Issue #375: a skill point (level up) - the strike with choir from the listening test of #372.
-        { new LevelUp(0, 2), SoundKind.SkillPoint, ["skillpunkt.wav"] },
+        // Issue #1333: the level up and the skill point it brings - set J-b of the listening test of #1262.
+        { new LevelUp(0, 2), SoundKind.LevelUp, ["levelaufstieg.wav"] },
 
         // Issue #605: the breaking column - the blow before the last one, and the break.
         { new ColumnHit(Pillar, HitsToBreak - 1, HitsToBreak), SoundKind.ColumnHit2, ["saeule-treffer-stufe2.wav"] },
@@ -97,14 +97,14 @@ public class SoundPackTests
     [Fact]
     public void Several_skill_points_in_one_tick_play_the_sound_once_and_the_next_tick_again()
     {
-        // Issue #375: two levels from one kill would only add up to one louder strike.
+        // Issue #375: two levels from one kill would only add up to one louder strike (since #1333 the level up's sound).
         var cues = new SoundCues(1);
 
         var first = Assert.Single(cues.For([new LevelUp(0, 2), new LevelUp(0, 3)], Pack1));
         var second = Assert.Single(cues.For([new LevelUp(0, 4)], Pack1));
 
-        Assert.Equal("skillpunkt.wav", first.File);
-        Assert.Equal("skillpunkt.wav", second.File);
+        Assert.Equal("levelaufstieg.wav", first.File);
+        Assert.Equal("levelaufstieg.wav", second.File);
         Assert.Empty(cues.For([new ExperienceGained(0, 30)], Pack1));
     }
 
