@@ -1,6 +1,7 @@
 """Messung der geschriebenen Dateien einschließlich dekodierter AAC-Spuren."""
 import re
 import subprocess
+import sys
 from array import array
 from math import log10, sqrt
 from pathlib import Path
@@ -23,8 +24,21 @@ rows = ["# Messwerte", "",
         "−120 dBFS ist die Anzeigegrenze. Bei MP4 zählt die Bilddauer, AAC-Füllsamples entfallen.",
         "", "| Datei | s | Spitze dBFS | RMS dBFS | Schwerpunkt Hz | Ende dBFS | DC dBFS |",
         "|---|---:|---:|---:|---:|---:|---:|"]
-paths = sorted(out.glob("*.wav")) + sorted((out/"clips").glob("*.mp4"))
-for p in paths + [assets/"axt-treffer-hart.wav", assets/"armbrust-treffer-hart.wav"]:
+r2 = sys.argv[1:] == ["2"]
+report = out/"messwerte.md"
+old = (report.read_text(encoding="utf8") if report.exists() else "").partition("## Runde 2")
+refs = [assets/"axt-treffer-hart.wav", assets/"armbrust-treffer-hart.wav"]
+if r2:
+    rows = [old[0].rstrip(), "", "## Runde 2", "",
+            "Harmonisches a-Moll mit C5 (523,25 Hz), E5 (659,26 Hz), F5 (698,46 Hz), "
+            "Gis5 (830,61 Hz) und A5 (880 Hz). Die Schlussklänge gewinnen durch "
+            "gestimmtes Eisen an Höhen. In Runde 1 fiel der Schwerpunkt. "
+            "Die Wirkung der Auflösung wurde nicht abgehört.", ""] + rows[-2:]
+    refs = []
+paths = [p for p in sorted(out.glob("*.wav")) + sorted((out/"clips").glob("*.mp4"))
+         if p.name.startswith("r2") == r2]
+centroids = []
+for p in paths + refs:
     samples = array("h", ff("-i", p, "-f", "s16le", "-"))
     if p.suffix == ".mp4":
         durations = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
@@ -44,11 +58,17 @@ for p in paths + [assets/"axt-treffer-hart.wav", assets/"armbrust-treffer-hart.w
     label = ("assets/audio/" if p.parent == assets else "") + p.name
     rows.append(f"| {label} | {n/44100:.3f} | {peak:.1f} | {rms:.1f} | {center:.0f} | {end:.1f} | {dc:.1f} |")
     print(rows[-1], flush=True)
+    if p.name.startswith("r2-schlag"):
+        centroids.append(center)
     if p in paths:
         assert peak < -7 and end <= -50 and dc < -85, p
         if p.suffix == ".wav":
             assert samples[0] == samples[-1] == 0
-(out/"messwerte.md").write_bytes(("\n".join(rows)+"\n").encode())
-ff("-y", "-i", out/"ablauf-5-fund-vampiric.wav", "-lavfi",
+if r2:
+    assert len(centroids) == 5 and all(a < b for a,b in zip(centroids, centroids[1:]))
+elif old[1]:
+    rows.extend(["", old[1]+old[2].rstrip()])
+report.write_bytes(("\n".join(rows)+"\n").encode())
+ff("-y", "-i", out/("r2-tonfolge.wav" if r2 else "ablauf-5-fund-vampiric.wav"), "-lavfi",
    "showspectrumpic=s=960x430:legend=1:fscale=log:scale=log:color=intensity",
-   "-frames:v", "1", out/"spektrum.png")
+   "-frames:v", "1", out/("r2-spektrum.png" if r2 else "spektrum.png"))

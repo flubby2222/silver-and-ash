@@ -1,4 +1,5 @@
-"""Hörprobe #1310. Python -B bauen.py [Clipordner]"""
+"""Hörprobe #1310. python -B bauen.py --runde 2 [Clipordner]"""
+import argparse
 import random
 import subprocess
 import sys
@@ -14,6 +15,35 @@ import synth as s
 T = s.SR // 60
 NAMES = "common rare epic legendary vampiric".split()
 BEATS = [74, 128, 182, 236, 290]
+MELODY = [523.251, 659.255, 698.456, 830.609, 880.]
+
+
+def iron(k, body, final):
+    """Gespannte Eisenplatte. Nur beim Fund schwingt eine tiefe Saite mit."""
+    f = MELODY[k]
+    bass = [440., 440., 349.228, 329.628, 440.][k]
+    length = (1.24+.17*k) if final else (.57+.094*k)
+    decay = (.21+.031*k) if final else (.105+.024*k)
+    x = s.zeros(s.n_of(length))
+    for i in range(len(x)):
+        t = i/s.SR
+        phase = tau*f*t
+        # Leicht gespreizte Moden, hohe Teiltöne verklingen zuerst.
+        metal = (.28+.045*k)*sin(2.013*phase)*exp(-t/.19)
+        metal += (.09+.066*k)*sin(3.087*phase)*exp(-t/(.10+.031*k))
+        metal += (.03+.076*k)*sin(4.63*phase)*exp(-t/(.06+.013*k*k))
+        if final:
+            support = .56*(1-exp(-t/.045))*sin(tau*bass*t)*exp(-t/(decay*1.12))
+        else:
+            # Reibung zur kleinen Sekunde bleibt bis zum Abdämpfen stehen.
+            support = .21*sin(phase*2**(1/12))*exp(-t/decay)
+        x[i] = metal + support + sin(phase)*exp(-t/decay)
+    s.add_into(x, s.normalize(body, .74))
+    # Erst die Ränder formen, dann den Restgleichanteil abführen.
+    x = s.fade_edges(x, 1.6, 340 if final else 180)
+    x = [tanh((.53+.16*k)*v) for v in x]
+    return s.finish(x, [-11, -10, -9, -8, -7.5][k], fade_in_ms=.05,
+                    fade_out_ms=15)
 
 
 def grain(n, hz, q, seed):
@@ -100,34 +130,50 @@ def save(name, x):
 
 
 def main():
-    source = Path(sys.argv[1]) if len(sys.argv)>1 else (
-        ROOT.parent / "anim-1309/design/proben/animation/kiste-oeffnen-1309/clips")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--runde", choices=[1, 2], type=int, default=1)
+    parser.add_argument("source", nargs="?", type=Path, default=(
+        ROOT.parent / "anim-1309/design/proben/animation/kiste-oeffnen-1309/clips"))
+    args = parser.parse_args()
+    source = args.source
+    r2 = args.runde == 2
+    prefix = "r2-" if r2 else ""
     (OUT/"clips").mkdir(exist_ok=True)
     lid, light, glass = fracture(False), glint(), fracture(True)
+    if r2:
+        light = s.normalize(light, s.lin(-29))
+        glass = s.normalize(s.svf(glass, 2300), s.lin(-19))
     for name, x in zip(["deckel", "funkeln", "scherben"], [lid, light, glass]):
-        save("begleit-"+name, x)
+        save(prefix+"begleit-"+name, x)
     hits = []
     for k, name in enumerate(NAMES):
-        hits.append(stroke(k))
-        save(f"schlag-{k+1}-{name}", hits[-1])
+        body = stroke(k)
+        last = iron(k, body, True) if r2 else body
+        save(prefix+f"schlag-{k+1}-{name}", last)
         seq = flashes(k)
         if k == 4:
-            save("begleit-blitzfolge", seq)
+            save(prefix+"begleit-blitzfolge", seq)
         mix = s.zeros([242, 296, 350, 404, 518][k]*T)
         s.add_into(mix, lid)
         s.add_into(mix, seq, 12*T)
-        for beat, hit in zip(BEATS, hits):
-            s.add_into(mix, hit, beat*T)
+        phrase = s.zeros((BEATS[k]-BEATS[0])*T+len(last))
+        for beat, hit in zip(BEATS, hits+[last]):
+            s.add_into(phrase, hit, (beat-BEATS[0])*T)
+        s.add_into(mix, phrase, BEATS[0]*T)
+        if r2 and k == 4:
+            save("r2-tonfolge", phrase)
+        elif k < 4:
+            hits.append(iron(k, body, False) if r2 else body)
         s.add_into(mix, light, (BEATS[k]+26)*T)
         if k == 4:
             s.add_into(mix, glass, 366*T)
-        wav = save(f"ablauf-{k+1}-fund-{name}", mix)
+        wav = save(prefix+f"ablauf-{k+1}-fund-{name}", mix)
         if k%2 == 0:
             video = f"r5_front_stufe{k+1}_{name}" + ("_schwarz" if k==4 else "") + ".mp4"
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", source/video, "-i", wav,
                             "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
-                            "-b:a", "192k", OUT/"clips"/video], check=True)
-    subprocess.run([sys.executable, "-B", OUT/"messen.py"], check=True)
+                            "-b:a", "192k", OUT/"clips"/(("r2_" if r2 else "")+video)], check=True)
+    subprocess.run([sys.executable, "-B", OUT/"messen.py", str(args.runde)], check=True)
 
 
 if __name__ == "__main__":
