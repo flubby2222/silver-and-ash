@@ -533,7 +533,35 @@ public sealed class HudLayout
             picture.Part("life_rivet", x + column - (rivet.Width / 2), frame.Y + (rivet.LayoutY - _parts["frame_life"].LayoutY));
         }
 
+        // The numbers (issue #991) stand on the bar itself, right-aligned before the end cap and on its upper rows, above the short tick marks.
+        var text = LifeText(readout.Life, readout.MaxLife);
+        var textSize = TextSize(text, 1);
+        picture.Text(text, capX - LifeTextGap - textSize.Width, y + LifeTextRow, 1, HudTextColor.Main);
+
         return body;
+    }
+
+    /// <summary>Columns between the numbers on the life bar and its end cap (issue #991).</summary>
+    public const int LifeTextGap = 3;
+
+    /// <summary>Rows between the top of the life bar and the top of the numbers on it (issue #991).</summary>
+    public const int LifeTextRow = 0;
+
+    /// <summary>
+    /// The numbers on the life bar (issue #991): health left and highest health as whole numbers, "75/100". While there is any
+    /// life left (<paramref name="life"/> above 0) the first number is at least 1, never a rounded 0.
+    /// </summary>
+    public static string LifeText(float life, int maxLife)
+    {
+        var highest = Math.Max(maxLife, 1);
+        var share = float.IsNaN(life) ? 0f : Math.Clamp(life, 0f, 1f);
+        var left = (int)MathF.Round(share * highest, MidpointRounding.AwayFromZero);
+        if (share > 0f)
+        {
+            left = Math.Max(left, 1);
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{left}/{highest}");
     }
 
     // The lines of the top left group, the same on every canvas: the life body on line Spacing, the experience body

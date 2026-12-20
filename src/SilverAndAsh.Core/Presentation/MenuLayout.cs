@@ -144,7 +144,7 @@ public sealed class MenuLayout
 
     /// <summary>The labels of the settings rows.</summary>
     public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Display", "Back"];
+        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars", "Display", "Back"];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -214,7 +214,10 @@ public sealed class MenuLayout
     // 8 px further left (the longest label ends at 401).
     private const float SettingsSliderShift = -8f;
 
-    private static readonly int[] SettingsRowCentres = [116, 160, 204, 248, 292, 342, 390];
+    /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
+    public const int HealthBarsRow = 5;
+
+    private static readonly int[] SettingsRowCentres = [84, 128, 172, 216, 260, 304, 352, 400];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -292,7 +295,7 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes (with sliders), window or full screen, and
+    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars (On or Off), window or full screen, and
     /// "Back" - in a wide panel under the heading, the hint below.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
@@ -301,7 +304,7 @@ public sealed class MenuLayout
         var picture = new Builder(this);
         var dx = canvas.OffsetX;
         var dy = canvas.OffsetY;
-        var panel = new MenuRect(200 + dx, 88 + dy, 454, 336);
+        var panel = new MenuRect(200 + dx, 56 + dy, 454, 378);
         picture.Panels.Add(new MenuPanel(panel, Gable: true));
         picture.Centred("Settings", panel.CentreX, panel.Y - 47, 3, MenuTextColor.Main);
 
@@ -335,26 +338,48 @@ public sealed class MenuLayout
             picture.Text(SettingsLabels[i], 226 + dx, TopFor(centreY, 2), 2, isSelected ? MenuTextColor.Selected : MenuTextColor.Second);
             if (i < values.Length)
             {
-                picture.Sliders.Add(new MenuSlider(SliderLeft + SettingsSliderShift + dx, centreY, Math.Clamp(values[i].Fraction, 0f, 1f)));
-                var value = values[i].Value;
-                picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
-                continue;
+                AddSliderRow(picture, dx, centreY, values[i]);
             }
-
-            // Display: both choices side by side, the one in use gold in the small cursor.
-            var window = new MenuText("Window", (int)(SliderLeft + SettingsSliderShift) + dx, TopFor(centreY, 2), 2,
-                settings.FullScreen ? MenuTextColor.Main : MenuTextColor.Selected);
-            var full = new MenuText("Full screen", SettingsValueRight + dx - _width("Full screen", 2), TopFor(centreY, 2), 2,
-                settings.FullScreen ? MenuTextColor.Selected : MenuTextColor.Main);
-            var chosen = settings.FullScreen ? full : window;
-            picture.Cursors.Add(new MenuCursor(
-                new MenuRect(chosen.X - 14, centreY - 15, _width(chosen.Text, 2) + 28, 30), Small: true));
-            picture.Texts.Add(window);
-            picture.Texts.Add(full);
+            else if (i == HealthBarsRow)
+            {
+                AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
+            }
+            else
+            {
+                AddDisplayRow(picture, dx, centreY, settings.FullScreen);
+            }
         }
 
         picture.Centred("Left/Right: change    Esc: back", panel.CentreX, panel.Bottom + 12, 1, MenuTextColor.Quiet);
         return picture.Build();
+    }
+
+    // A row with a slider and its value as text on the right.
+    private void AddSliderRow(Builder picture, int dx, int centreY, (float Fraction, string Value) row)
+    {
+        picture.Sliders.Add(new MenuSlider(SliderLeft + SettingsSliderShift + dx, centreY, Math.Clamp(row.Fraction, 0f, 1f)));
+        picture.Text(row.Value, SettingsValueRight + dx - _width(row.Value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
+    }
+
+    // A row that switches something on or off (issue #1279): the state as text on the right, no slider, no small cursor.
+    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on)
+    {
+        var value = on ? "On" : "Off";
+        picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
+    }
+
+    // Display: both choices side by side, the one in use gold in the small cursor.
+    private void AddDisplayRow(Builder picture, int dx, int centreY, bool fullScreen)
+    {
+        var window = new MenuText("Window", (int)(SliderLeft + SettingsSliderShift) + dx, TopFor(centreY, 2), 2,
+            fullScreen ? MenuTextColor.Main : MenuTextColor.Selected);
+        var full = new MenuText("Full screen", SettingsValueRight + dx - _width("Full screen", 2), TopFor(centreY, 2), 2,
+            fullScreen ? MenuTextColor.Selected : MenuTextColor.Main);
+        var chosen = fullScreen ? full : window;
+        picture.Cursors.Add(new MenuCursor(
+            new MenuRect(chosen.X - 14, centreY - 15, _width(chosen.Text, 2) + 28, 30), Small: true));
+        picture.Texts.Add(window);
+        picture.Texts.Add(full);
     }
 
     /// <summary>

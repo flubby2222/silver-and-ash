@@ -245,6 +245,12 @@ public class FrostFleckTests
 
         public int Experience => 0;
 
+        public EnemyClass Class => EnemyClass.Normal;
+
+        public int Health => 1;
+
+        public int MaxHealth => 1;
+
         public void HideAt(Level level, Vector3 floor)
         {
         }
