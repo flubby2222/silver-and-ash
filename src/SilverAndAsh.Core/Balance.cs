@@ -952,13 +952,22 @@ public sealed record ColumnsBalance
     public int HitsToBreak { get; init; } = 3;
 
     /// <summary>
-    /// Issue #597: the boss room's columns stand on a square grid round its middle (<see cref="World.BossRoomColumns"/>),
-    /// this many to a side (0 = none). Provisional: 2, so four columns where the four wall blocks stood before.
+    /// Issue #597: the boss room's columns stand on a grid round its middle (<see cref="World.BossRoomColumns"/>), this
+    /// many across the room, in as many rows as <see cref="BossRoomRows"/> says (0 = none). Provisional: 2.
     /// </summary>
     public int BossRoomPerSide { get; init; } = 2;
 
-    /// <summary>Issue #597: metres between two neighbouring columns of that grid. Provisional: 16.</summary>
+    /// <summary>Issue #597: metres between two neighbouring columns of a row. Provisional: 16.</summary>
     public float BossRoomSpacing { get; init; } = 16f;
+
+    /// <summary>
+    /// Issue #1285: rows of columns along the way from the boss room's door to Gorm (0 = none). Provisional: 3, so six
+    /// columns (two files of three) where there were four.
+    /// </summary>
+    public int BossRoomRows { get; init; } = 3;
+
+    /// <summary>Issue #1285: metres between two neighbouring rows. Provisional: 8.</summary>
+    public float BossRoomRowSpacing { get; init; } = 8f;
 }
 
 /// <summary>
