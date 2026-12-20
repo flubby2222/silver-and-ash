@@ -73,6 +73,7 @@ internal sealed class PhotoRunner
         this.travelWindow = travelWindow;
         this.displayVersion = displayVersion;
         this.settings = settings;
+        session.EnemyHealthBars = settings.EnemyHealthBars;   // a photo shows the bars as the player's settings say (issue #1315)
         this.readEvents = readEvents;
         this.updateViews = updateViews;
     }

@@ -344,7 +344,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 7)]
+    [InlineData("settings", 8)]
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -423,6 +423,22 @@ public class MenuLayoutTests
         Assert.True(small.Rect.Encloses(Layout.Bounds(text)));
         Assert.Equal(MenuTextColor.Selected, text.Color);
         Assert.False(small.Rect.Overlaps(Layout.Bounds(picture.Texts.Single(t => t.Text == (fullScreen ? "Window" : "Full screen")))));
+    }
+
+    [Theory]
+    [InlineData(true, "On")]
+    [InlineData(false, "Off")]
+    public void The_enemy_health_bars_row_shows_on_or_off_without_a_slider_or_a_small_cursor(bool on, string shown)
+    {
+        var picture = Layout.Settings(MenuCanvas.For(854, 480), MenuLayout.HealthBarsRow, new GameSettings { EnemyHealthBars = on });
+        var label = picture.Texts.Single(t => t.Text == "Enemy health bars");
+        var value = picture.Texts.Single(t => t.Text == shown);
+
+        Assert.Equal(label.Top, value.Top);
+        Assert.Equal(MenuTextColor.Selected, label.Color);
+        Assert.Equal(5, picture.Sliders.Count);
+        Assert.Single(picture.Cursors, cursor => cursor.Small);
+        Assert.DoesNotContain(picture.Texts, t => t.Text == (on ? "Off" : "On"));
     }
 
     [Theory]

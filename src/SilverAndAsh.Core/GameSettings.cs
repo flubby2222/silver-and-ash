@@ -42,6 +42,12 @@ public sealed record GameSettings
     /// </summary>
     public float CameraShake { get; init; } = 1f;
 
+    /// <summary>
+    /// True: the health bars show over ordinary enemies (issues #1279, #1315). Elite and elite-plus enemies always show
+    /// theirs, the boss never does (his bar is in the HUD). Only the picture uses it. An old file without the entry means on.
+    /// </summary>
+    public bool EnemyHealthBars { get; init; } = true;
+
     /// <summary>True: borderless full screen in the desktop's resolution; false: a window.</summary>
     public bool FullScreen { get; init; }
 

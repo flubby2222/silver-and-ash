@@ -329,6 +329,28 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
+    /// The bare hall of <see cref="ArenaTriple"/> with three ghouls of which exactly one is the stronger variant (an elite,
+    /// issue #1315): to see the health bars of the classes side by side. Which one it is, is rolled with the studio's seed;
+    /// the chances below are tried until the roll gives exactly one variant.
+    /// </summary>
+    public GameWorld ArenaTripleOneElite(int metres)
+    {
+        foreach (var chance in new[] { 0.5f, 0.3f, 0.7f, 0.2f, 0.8f, 0.1f, 0.9f })
+        {
+            var level = LevelParser.Parse(HallText(metres, x => Math.Abs(x - (HallWidth / 2)) is 0 or 2 ? 'G' : null));
+            var world = new GameWorld(level, Seed, WithStrongGhouls(chance)) { Surfaces = SurfaceVariants.Plain };
+            if (world.Ghouls.Count(ghoul => ghoul.IsVariant) == 1)
+            {
+                var middles = world.Targets.Select(target => Middle(target.Body)).ToList();
+                Face(world.Player, (middles[0] + middles[^1]) / 2f);
+                return world;
+            }
+        }
+
+        throw new InvalidOperationException("No chance gives exactly one stronger ghoul out of three with this seed.");
+    }
+
+    /// <summary>
     /// The bare hall of <see cref="Arena"/> with five figures of <paramref name="figure"/> side by side, one cell (2 m) apart,
     /// <paramref name="metres"/> in front of the player, who looks at the middle one - to compare five statuses at once
     /// (issue #890: frost, sparks, flames, mark and leech at 8 m). The first figure of the world (smaller x) stands on the

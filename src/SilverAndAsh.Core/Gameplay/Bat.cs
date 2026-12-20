@@ -159,6 +159,12 @@ public sealed class Bat : IEnemy
     /// <summary>True once its health reached 0.</summary>
     public bool IsDead => Health == 0;
 
+    /// <summary>Health at full strength.</summary>
+    public int MaxHealth => _bat.MaxHealth;
+
+    /// <summary>Ordinary (issue #1315): a bat has no variant.</summary>
+    public EnemyClass Class => EnemyClass.Normal;
+
     /// <summary>True when the dead body has disappeared - it is no longer drawn.</summary>
     public bool IsGone => IsDead && _corpseTicksLeft == 0;
 

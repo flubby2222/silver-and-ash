@@ -111,6 +111,9 @@ public sealed class CryptWarden : IEnemy, IGuarded
     /// <summary>True once its health reached 0.</summary>
     public bool IsDead => Health == 0;
 
+    /// <summary>The crypt warden is the stronger elite (issue #1315).</summary>
+    public EnemyClass Class => EnemyClass.ElitePlus;
+
     /// <summary>True when the dead body has disappeared - it is no longer drawn.</summary>
     public bool IsGone => IsDead && _corpseTicksLeft == 0;
 

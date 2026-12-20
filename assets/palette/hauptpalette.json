@@ -593,6 +593,27 @@
    "hinweis": "pulsiert zwischen body und body_hell"
   }
  ],
+ "lebensbalken": [
+  {
+   "klasse": "Elite",
+   "farbe": "Saphirblau",
+   "body": [
+    40,
+    82,
+    170
+   ]
+  },
+  {
+   "klasse": "Elite plus",
+   "farbe": "Bernsteinorange",
+   "body": [
+    234,
+    128,
+    38
+   ],
+   "hinweis": "Gruftwächter"
+  }
+ ],
  "kistenfarben": [
   {
    "kiste": "Beggar",
@@ -666,5 +687,5 @@
   11,
   20
  ],
- "hinweis": "Stufenfarben, Kistenfarben und Nebelfarbe sind feste Ankerpunkte und stehen genau so im Spiel (TierLooks.Colours, ChestView.Colours, LookSettings.FogColor). Die Stufenfarben und die Bänder der Kistenplatzhalter (band) liegen nicht in den Reihen."
+ "hinweis": "Stufenfarben, Kistenfarben, Edelsteine der Lebensbalken und Nebelfarbe sind feste Ankerpunkte und stehen genau so im Spiel (TierLooks.Colours, ChestView.Colours, EnemyLifeBarLayout.EliteGem, LookSettings.FogColor). Die Stufenfarben und die Bänder der Kistenplatzhalter (band) liegen nicht in den Reihen."
 }

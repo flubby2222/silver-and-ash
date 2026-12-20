@@ -16,6 +16,7 @@ public static class SettingsFile
     private const string AmbienceVolumeName = "ambienceVolume";
     private const string CameraShakeName = "cameraShake";
     private const string FullScreenName = "fullScreen";
+    private const string EnemyHealthBarsName = "enemyHealthBars";
 
     /// <summary>The settings in the file at <paramref name="path"/>, or the standard settings if there are none.</summary>
     public static GameSettings Load(string path)
@@ -77,8 +78,13 @@ public static class SettingsFile
                 : settings;
         }
 
-        return value.ValueKind is JsonValueKind.True or JsonValueKind.False && Is(FullScreenName)
-            ? settings with { FullScreen = value.GetBoolean() }
+        if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            return settings;
+        }
+
+        return Is(FullScreenName) ? settings with { FullScreen = value.GetBoolean() }
+            : Is(EnemyHealthBarsName) ? settings with { EnemyHealthBars = value.GetBoolean() }
             : settings;
     }
 
@@ -93,6 +99,7 @@ public static class SettingsFile
             writer.WriteNumber(EffectsVolumeName, Math.Round((decimal)settings.EffectsVolume, 2));
             writer.WriteNumber(AmbienceVolumeName, Math.Round((decimal)settings.AmbienceVolume, 2));
             writer.WriteNumber(CameraShakeName, Math.Round((decimal)settings.CameraShake, 2));
+            writer.WriteBoolean(EnemyHealthBarsName, settings.EnemyHealthBars);
             writer.WriteBoolean(FullScreenName, settings.FullScreen);
             writer.WriteEndObject();
         }

@@ -223,6 +223,9 @@ public sealed partial class Gorm : IEnemy
 
     public bool IsDead => Health == 0;
 
+    /// <summary>The boss (issue #1315): his bar stands in the HUD, none over his head.</summary>
+    public EnemyClass Class => EnemyClass.Boss;
+
     public bool IsHittable => !IsDead;
 
     /// <summary>What he is doing right now.</summary>
