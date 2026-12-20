@@ -89,3 +89,51 @@ Float-Dekodierung ohne 16-Bit-Zwischenschritt. True Peak mit vierfacher Überabt
 | r3-unterbau-3-epic.wav | -24.00 | -24.00 | 0 | 0.3346 | -32.72 |
 | r3-unterbau-4-legendary.wav | -24.00 | -24.00 | 0 | 0.3346 | -32.72 |
 | r3-unterbau-5-vampiric.wav | -24.00 | -24.00 | 0 | 0.3346 | -32.82 |
+
+## Runde 4
+
+Viertel-BPM und neue Stimmen je Abschnitt bis zum jeweiligen Schlag
+
+| Stufe | Takt | BPM | Neue Stimme |
+|---|---|---:|---|
+| Common | 15/16 | 182,43 | gezupfter Bass |
+| Rare | 12/16 | 200 | tiefe Trommel auf den Zwischenzeiten |
+| Epic | 13/16 | 216,67 | aufsteigende Gegenstimme |
+| Legendary | 14/16 | 233,33 | versetzte Eisenplatte |
+| Vampiric | 15/16 | 250 | Wirbel auf den letzten sechs Sechzehnteln |
+
+True Peak wie in Runde 3 mit vierfacher Überabtastung. Dort erreichten Abläufe und Clips maximal −12,30 dBTP. Tempoeindruck, Balance und Wirkung der drei Fundklänge sind ohne Hörprobe offen.
+
+| Datei | Spitze dBFS | True Peak dBTP | Anschlag | Beginn s | RMS 50 ms dBFS |
+|---|---:|---:|---:|---:|---:|
+| r4-ablauf-1-fund-common.wav | -13.00 | -12.99 | 0 | 1.2482 | -19.47 |
+| r4-ablauf-2-fund-rare.wav | -12.40 | -12.39 | 0 | 2.1532 | -19.17 |
+| r4-ablauf-3-fund-epic.wav | -12.42 | -12.42 | 0 | 3.0500 | -19.26 |
+| r4-ablauf-4-fund-legendary.wav | -12.57 | -12.56 | 0 | 2.1502 | -19.46 |
+| r4-ablauf-5-fund-vampiric-a.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r4-ablauf-5-fund-vampiric-b.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r4-ablauf-5-fund-vampiric-c.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r4-ablauf-5-fund-vampiric.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r4-tonfolge.wav | -13.00 | -12.99 | 0 | 2.7170 | -19.54 |
+| r4_front_stufe1_common_a.mp4 | -13.00 | -12.99 | 0 | 1.2482 | -19.46 |
+| r4_front_stufe3_epic_a.mp4 | -12.44 | -12.44 | 0 | 3.0500 | -19.26 |
+| r4_front_stufe5_vampiric_a.mp4 | -12.48 | -12.48 | 0 | 3.9500 | -19.44 |
+| r4_front_stufe5_vampiric_b.mp4 | -12.48 | -12.48 | 0 | 3.9500 | -19.44 |
+| r4_front_stufe5_vampiric_c.mp4 | -12.48 | -12.48 | 0 | 3.9500 | -19.44 |
+| r4-begleit-blitzfolge.wav | -29.00 | -29.00 | 0 | 0.0006 | -42.09 |
+| r4-begleit-deckel.wav | -16.00 | -15.99 | 0 | 0.0085 | -26.68 |
+| r4-begleit-funkeln.wav | -29.00 | -28.99 | 0 | 0.0189 | -39.49 |
+| r4-begleit-scherben.wav | -19.00 | -19.00 | 0 | 0.0129 | -28.53 |
+| r4-fund-a.wav | -16.00 | -16.00 | 0 | 0.0491 | -24.40 |
+| r4-fund-b.wav | -16.00 | -15.98 | 0 | 0.4345 | -22.62 |
+| r4-fund-c.wav | -16.00 | -16.00 | 0 | 0.0168 | -22.39 |
+| r4-schlag-1-common.wav | -13.00 | -12.99 | 0 | 0.0148 | -19.47 |
+| r4-schlag-2-rare.wav | -13.00 | -13.00 | 0 | 0.0199 | -19.17 |
+| r4-schlag-3-epic.wav | -13.00 | -13.00 | 0 | 0.0167 | -19.26 |
+| r4-schlag-4-legendary.wav | -13.00 | -13.00 | 0 | 0.0186 | -20.30 |
+| r4-schlag-5-vampiric.wav | -13.00 | -13.00 | 0 | 0.0191 | -19.89 |
+| r4-unterbau-1-common.wav | -21.00 | -21.00 | 0 | 0.2501 | -28.83 |
+| r4-unterbau-2-rare.wav | -21.00 | -21.00 | 0 | 1.4611 | -30.67 |
+| r4-unterbau-3-epic.wav | -21.00 | -21.00 | 0 | 2.3437 | -30.18 |
+| r4-unterbau-4-legendary.wav | -21.00 | -21.00 | 0 | 3.2299 | -32.19 |
+| r4-unterbau-5-vampiric.wav | -21.00 | -21.00 | 0 | 3.2299 | -32.19 |

@@ -1,5 +1,33 @@
 # Kistenklänge · Astra · #1310
 
+## Runde 4
+
+### Drei Schlüsse zum Vergleichen
+
+Die drei Vampiric-Mischungen sind bis Tick 316 (5,267 s) identisch. Der Fundklang setzt 26 Ticks nach dem letzten Schlag ein, wenn das Stück schwebt.
+
+- **A · [Clip](clips/r4_front_stufe5_vampiric_a.mp4) · [Einzelklang](r4-fund-a.wav)** Ein heller a-Moll-Akkord öffnet sich von der tiefen Saite zur hohen Oktave und klingt gut zwei Sekunden aus.
+- **B · [Clip](clips/r4_front_stufe5_vampiric_b.mp4) · [Einzelklang](r4-fund-b.wav)** Eine kurze Fanfare steigt über E4, A4 und C5 nach A5 und greift das letzte Sechzehntelraster auf.
+- **C · [Clip](clips/r4_front_stufe5_vampiric_c.mp4) · [Einzelklang](r4-fund-c.wav)** Über einem tiefen, weich absinkenden Schlag auf A schwebt ein heller Schimmer aus leicht gegeneinander verstimmten Tönen.
+
+Die Abläufe ohne Buchstaben verwenden A, ebenso [Common](clips/r4_front_stufe1_common_a.mp4) und [Epic](clips/r4_front_stufe3_epic_a.mp4). Das ist eine Zuordnung für den Vergleich, die Auswahl bleibt offen.
+
+### Beschleunigung
+
+Im [Unterbau allein](r4-unterbau-5-vampiric.wav) verkürzt sich ein Sechzehntel von 82,2 auf 60 ms. Jeder Abschnitt umfasst einen Takt und endet mit dem nächsten Stufenschlag. Die BPM beziehen sich auf Viertel.
+
+| Bis zum Schlag | Tick | Takt | BPM | Hinzu kommt |
+|---|---:|---|---:|---|
+| Common | 74 | 15/16 | 182,43 | gezupfter Bass in durchlaufenden Sechzehnteln |
+| Rare | 128 | 12/16 | 200 | tiefe Trommel auf den Zwischenzeiten |
+| Epic | 182 | 13/16 | 216,67 | aufsteigende Gegenstimme in Dreiergruppen |
+| Legendary | 236 | 14/16 | 233,33 | leise Eisenplatte zwischen den Sechzehnteln |
+| Vampiric | 290 | 15/16 | 250 | Wirbel über den letzten sechs Sechzehnteln |
+
+Die fünf weichen Schläge aus Runde 3 bleiben unverändert bei −13 dBFS. Der Unterbau erreicht −21 dBFS, der Fundklang −16 dBFS. Der höchste True Peak der Abläufe und Clips liegt bei −12,39 dBTP gegenüber −12,30 dBTP in Runde 3. Keine Sättigung, kein Limiter.
+
+In PowerShell erzeugt `python -B bauen.py --runde 4` alle Dateien mit dem Bildmaterial aus Runde 2. `python -B pegel.py 4` erneuert [Messwerte](messwerte.md) und [Spektrogramm](r4-spektrum.png). Ich habe nichts abgespielt. Ob der Lauf genügend antreibt, alle Stimmen unterscheidbar bleiben und welcher Abschluss am besten zum Schweben passt, kann nur die Hörprobe klären.
+
 ## Runde 3
 
 Im [Vampiric-Clip](clips/r3_r5_front_stufe5_vampiric_schwarz.mp4) läuft die Begleitung durch alle fünf Stufen. Zum Gegenhören gibt es den [Unterbau allein](r3-unterbau-5-vampiric.wav), die [Tonfolge allein](r3-tonfolge.wav) sowie die kürzeren Clips [Common](clips/r3_r5_front_stufe1_common.mp4) und [Epic](clips/r3_r5_front_stufe3_epic.mp4).

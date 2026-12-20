@@ -189,12 +189,18 @@ def save(name, x):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--runde", choices=[1, 2, 3], type=int, default=1)
+    parser.add_argument("--runde", choices=[1, 2, 3, 4], type=int, default=1)
     parser.add_argument("source", nargs="?", type=Path, default=(
         ROOT.parent / "anim-1309/design/proben/animation/kiste-oeffnen-1309/clips"))
     args = parser.parse_args()
     source = args.source
-    r3 = args.runde == 3
+    r3 = args.runde >= 3
+    r4 = args.runde == 4
+    if r4:
+        import runde4
+        endings = runde4.endings()
+        for key, sound in endings.items():
+            save("r4-fund-"+key, sound)
     prefix = f"r{args.runde}-" if args.runde > 1 else ""
     tone = velvet if r3 else iron
     (OUT/"clips").mkdir(exist_ok=True)
@@ -219,8 +225,8 @@ def main():
         mix = s.zeros([242, 296, 350, 404, 518][k]*T)
         s.add_into(mix, lid)
         if r3:
-            rhythm = drive(k)
-            save(f"r3-unterbau-{k+1}-{name}", rhythm)
+            rhythm = runde4.run(BEATS, T, k) if r4 else drive(k)
+            save(prefix+f"unterbau-{k+1}-{name}", rhythm)
             s.add_into(mix, rhythm)
         s.add_into(mix, seq, 12*T)
         phrase = s.zeros((BEATS[k]-BEATS[0])*T+len(last))
@@ -234,13 +240,22 @@ def main():
         s.add_into(mix, light, (BEATS[k]+26)*T)
         if k == 4:
             s.add_into(mix, glass, 366*T)
-        wav = save(prefix+f"ablauf-{k+1}-fund-{name}", mix)
-        if k%2 == 0:
+        base = prefix+f"ablauf-{k+1}-fund-{name}"
+        for key in ("abc" if r4 and k == 4 else "a"):
+            version = mix.copy()
+            if r4:
+                s.add_into(version, endings[key], (BEATS[k]+26)*T)
+            wav = save(base, version) if key == "a" else None
+            if r4 and k == 4:
+                wav = save(base+"-"+key, version)
+            if k%2:
+                continue
             video = f"r5_front_stufe{k+1}_{name}" + ("_schwarz" if k==4 else "") + ".mp4"
             picture = OUT/"clips"/("r2_"+video) if r3 else source/video
+            target = f"r4_front_stufe{k+1}_{name}_{key}.mp4" if r4 else prefix.replace("-", "_")+video
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", picture, "-i", wav,
                             "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
-                            "-b:a", "192k", OUT/"clips"/(prefix.replace("-", "_")+video)], check=True)
+                            "-b:a", "192k", OUT/"clips"/target], check=True)
     script = "pegel.py" if r3 else "messen.py"
     subprocess.run([sys.executable, "-B", OUT/script, str(args.runde)], check=True)
 

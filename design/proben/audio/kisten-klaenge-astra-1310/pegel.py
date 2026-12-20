@@ -1,5 +1,7 @@
 """Spitzen und gleitendes 50-ms-RMS ohne Ganzzahlbegrenzung des AAC-Decoders."""
 from array import array
+from concurrent.futures import ThreadPoolExecutor
+import sys
 from math import log10
 from pathlib import Path
 from subprocess import check_output
@@ -31,8 +33,8 @@ def measure(path):
     row = (f"| {path.name} | {peak:.2f} | {true:.2f} | {rail} | "
            f"{start/44100:.4f} | {db((best/window)**.5):.2f} |")
     print(row, flush=True)
-    if path.name.startswith("r3"):
-        assert true <= -6 and rail == 0
+    if path.name.startswith(("r3", "r4")):
+        assert true <= (-9 if path.name.startswith("r4") else -6) and rail == 0, path
         assert db(max(map(abs, x[-2205:]))) <= -50
         assert db(abs(sum(x)/len(x))) < -85
     return row, peak
@@ -65,11 +67,41 @@ def main():
         if path.name.startswith("r3-schlag"):
             peaks.append(peak)
     assert len(peaks) == 5 and max(peaks)-min(peaks) <= 2
+    old = report.read_text(encoding="utf8").partition("## Runde 4")
+    if old[1]:
+        rows.extend(["", old[1]+old[2].rstrip()])
     report.write_bytes(("\n".join(rows)+"\n").encode())
     check_output(["ffmpeg", "-v", "error", "-y", "-i", OUT/"r3-ablauf-5-fund-vampiric.wav",
                   "-lavfi", "showspectrumpic=s=960x430:legend=1:fscale=log:scale=log:color=intensity",
                   "-frames:v", "1", OUT/"r3-spektrum.png"])
 
 
+def fourth():
+    report = OUT/"messwerte.md"
+    rows = [report.read_text(encoding="utf8").partition("## Runde 4")[0].rstrip(),
+            "", "## Runde 4", "",
+            "Viertel-BPM und neue Stimmen je Abschnitt bis zum jeweiligen Schlag", "",
+            "| Stufe | Takt | BPM | Neue Stimme |", "|---|---|---:|---|",
+            "| Common | 15/16 | 182,43 | gezupfter Bass |",
+            "| Rare | 12/16 | 200 | tiefe Trommel auf den Zwischenzeiten |",
+            "| Epic | 13/16 | 216,67 | aufsteigende Gegenstimme |",
+            "| Legendary | 14/16 | 233,33 | versetzte Eisenplatte |",
+            "| Vampiric | 15/16 | 250 | Wirbel auf den letzten sechs Sechzehnteln |", "",
+            "True Peak wie in Runde 3 mit vierfacher Überabtastung. Dort erreichten "
+            "Abläufe und Clips maximal −12,30 dBTP. Tempoeindruck, Balance und Wirkung "
+            "der drei Fundklänge sind ohne Hörprobe offen.", "",
+            "| Datei | Spitze dBFS | True Peak dBTP | Anschlag | Beginn s | RMS 50 ms dBFS |",
+            "|---|---:|---:|---:|---:|---:|"]
+    paths = files(4)
+    paths += sorted(set(OUT.glob("r4-*.wav"))-set(paths))
+    assert len(paths) == 31
+    with ThreadPoolExecutor(4) as pool:
+        rows.extend(row for row, _ in pool.map(measure, paths))
+    report.write_bytes(("\n".join(rows)+"\n").encode())
+    check_output(["ffmpeg", "-v", "error", "-y", "-i", OUT/"r4-ablauf-5-fund-vampiric.wav",
+                  "-lavfi", "showspectrumpic=s=960x430:legend=1:fscale=log:scale=log:color=intensity",
+                  "-frames:v", "1", OUT/"r4-spektrum.png"])
+
+
 if __name__ == "__main__":
-    main()
+    fourth() if sys.argv[1:] == ["4"] else main()
