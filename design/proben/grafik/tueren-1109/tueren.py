@@ -366,4 +366,5 @@ def main():
         print(f"ZAHL {name} Dreiecke {tris} Farben {colours_of(tex)}")
 
 
-main()
+if __name__ == "__main__":
+    main()
