@@ -36,7 +36,7 @@ public class MusicTransitionsTests
     }
 
     [Fact]
-    public void Boss_fight_to_victory_today_the_outro_on_a_bar_then_silence_and_no_level_music()
+    public void Boss_fight_to_victory_the_outro_on_a_bar_then_the_older_boss_piece_and_no_level_music()
     {
         var music = new WorldMusic(Music, 0);
         for (var tick = 1; tick < 10; tick++)
@@ -65,17 +65,28 @@ public class MusicTransitionsTests
 
         music.Step(outro, null, []);
         Assert.Equal(BossSections.Outro, music.Score.Section);
-        for (var tick = outro + 1; tick < outro + 6000; tick++)
+        var end = outro + (MusicPieces.BossR43.Section(BossSections.Outro).Bars * BossBar);
+        for (var tick = outro + 1; tick < end - V; tick++)
         {
-            music.Step(tick, null, []);
+            music.Step(tick, null, [], aPlayerIsInTheBossRoom: true);
         }
 
-        // After the outro nothing is planned and the level music is not wished again (it returns with issue #1219).
-        Assert.Equal(MusicTrack.BossFight, music.Score.Track);
+        // Until the outro has run out nothing is planned (issue #1254: the player stays in the boss room).
         Assert.Equal(BossSections.Outro, music.Score.Section);
         Assert.Empty(music.Score.Plan);
 
-        // "Then silence" holds only because the outro does not loop and has no section after it.
+        // V ticks before its end the older boss piece is planned for the end of the outro, not the level music.
+        music.Step(end - V, null, [], aPlayerIsInTheBossRoom: true);
+        Assert.Equal([new MusicEntry(end, MusicChangeKind.Track, MusicTrack.Antechamber)], music.Score.Plan);
+        for (var tick = end - V + 1; tick < end + 6000; tick++)
+        {
+            music.Step(tick, null, [], aPlayerIsInTheBossRoom: true);
+        }
+
+        Assert.Equal(MusicTrack.Antechamber, music.Score.Track);
+        Assert.Empty(music.Score.Plan);
+
+        // The outro itself does not loop and has no section after it: the older piece follows by a change of piece.
         Assert.Null(MusicPieces.InRun[MusicTrack.BossFight].Section(BossSections.Outro).Next);
     }
 

@@ -19,6 +19,9 @@ internal sealed record MusicSource(PcmClip Base, PcmClip? Layer);
 /// </summary>
 internal sealed class MusicPlanAdapter
 {
+    /// <summary>How far ahead sections that follow each other in a circle are planned: half an hour at 60 ticks a second.</summary>
+    private const int EndlessChainTicks = 30 * 60 * 60;
+
     private readonly int framesPerTick;
     private readonly Func<MusicTrack, MusicSource?> sources;
     private readonly FrozenDictionary<MusicTrack, MusicPiece> pieces;
@@ -174,29 +177,41 @@ internal sealed class MusicPlanAdapter
 
         var name = section ?? piece.Sections[0].Name;
         var tick = begin;
-        while (tick < until)
+        // Sections that follow each other in a circle (phase 1 and the percussion, issue #1254) never end: the plan
+        // holds them for a long time ahead, then the last one loops.
+        var limit = until == long.MaxValue ? begin + EndlessChainTicks : until;
+        while (tick < limit)
         {
             var found = piece.Section(name);
-            var ticksPerBar = piece.TicksPerBar;
-            segments.Add(new MixSegment(
-                tick, source.Base, source.Layer,
-                (found.FirstBar - 1) * ticksPerBar * framesPerTick,
-                found.Bars * ticksPerBar * framesPerTick,
-                found.Loops,
-                crossFade,
-                found.CountsAnew ? tick : pieceStart,
-                ticksPerBar,
-                0f,
-                ramps,
-                pieceStart));
+            segments.Add(SegmentOf(piece, found, source, tick, crossFade, pieceStart, ramps, framesPerTick, found.Loops));
             if (found.Next is null || found.Loops)
             {
                 return;
             }
 
-            tick += found.Bars * ticksPerBar;
+            tick += found.Bars * piece.TicksPerBar;
             name = found.Next;
             crossFade = 0;
         }
+
+        if (until == long.MaxValue)
+        {
+            segments.Add(SegmentOf(piece, piece.Section(name), source, tick, 0, pieceStart, ramps, framesPerTick, true));
+        }
     }
+
+    private static MixSegment SegmentOf(
+        MusicPiece piece, MusicSection section, MusicSource source, long tick, int crossFade, long pieceStart,
+        List<LayerRamp> ramps, int framesPerTick, bool loops) =>
+        new(
+            tick, source.Base, source.Layer,
+            (section.FirstBar - 1) * piece.TicksPerBar * framesPerTick,
+            section.Bars * piece.TicksPerBar * framesPerTick,
+            loops,
+            crossFade,
+            section.CountsAnew ? tick : pieceStart,
+            piece.TicksPerBar,
+            0f,
+            ramps,
+            pieceStart);
 }

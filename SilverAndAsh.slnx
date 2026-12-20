@@ -7,6 +7,7 @@
     <Project Path="tools/SilverAndAsh.BalanceReport/SilverAndAsh.BalanceReport.csproj" />
     <Project Path="tools/SilverAndAsh.BotRun/SilverAndAsh.BotRun.csproj" />
     <Project Path="tools/SilverAndAsh.LootReport/SilverAndAsh.LootReport.csproj" />
+    <Project Path="tools/SilverAndAsh.MusicRender/SilverAndAsh.MusicRender.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SilverAndAsh.Core.Tests/SilverAndAsh.Core.Tests.csproj" />

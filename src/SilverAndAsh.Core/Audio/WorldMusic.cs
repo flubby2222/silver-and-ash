@@ -12,8 +12,10 @@ namespace SilverAndAsh.Core.Audio;
 /// on the tick the drop begins (P, the riser's start plus its 16 s) it lets Gorm begin his phase 2, whatever his health.
 /// <para>
 /// Only ticks count, no chance and no static state (decision record 0003): every computer of a co-op game comes to
-/// the same P. After the fight the boss piece plays its outro and stays silent; the level music comes back once the
-/// outro is over and no player stands in the boss room any more (issue #1219, music architecture, section 5).
+/// the same P. After the fight the boss piece plays its outro; then the older boss piece (<see cref="MusicTrack.Antechamber"/>)
+/// takes over for as long as a player stands in the boss room or in the antechamber, and the level music comes back
+/// when the last one has left both (issues #1219 and #1254, music architecture, section 5). Before the fight that older
+/// piece plays in the antechamber, cross-faded over a bar on the way in and out.
 /// </para>
 /// </summary>
 public sealed class WorldMusic
@@ -31,7 +33,7 @@ public sealed class WorldMusic
     private bool _tensionReported;
     private bool _fallReported;
     private bool _fightOver;
-    private bool _returning;
+    private bool _followsTheRooms = true;
     private long? _outroBegins;
 
     /// <summary>The music of a world that starts with the level music at tick <paramref name="start"/>.</summary>
@@ -57,10 +59,11 @@ public sealed class WorldMusic
     /// The step at the end of tick <paramref name="now"/>: the cues of <paramref name="gorm"/> and the events of the tick
     /// go to the conductor; the cues join <paramref name="events"/>, and on P Gorm begins his phase 2 (its events too).
     /// <paramref name="aPlayerIsInTheBossRoom"/> says whether any player stands in the boss room this tick (online co-op:
-    /// one is enough); the level music waits for the last one to leave. A caller that does not know leaves it true: the
-    /// boss piece then stays silent after its outro.
+    /// one is enough), <paramref name="aPlayerIsInTheAntechamber"/> whether any stands in the antechamber in front of it.
+    /// A caller that does not know leaves both false: the level music then plays outside the fight.
     /// </summary>
-    public void Step(long now, Gorm? gorm, List<GameEvent> events, bool aPlayerIsInTheBossRoom = true)
+    public void Step(
+        long now, Gorm? gorm, List<GameEvent> events, bool aPlayerIsInTheBossRoom = false, bool aPlayerIsInTheAntechamber = false)
     {
         ArgumentNullException.ThrowIfNull(events);
         foreach (var happened in events)
@@ -72,7 +75,12 @@ public sealed class WorldMusic
         }
 
         TurnBackIfTheBossPieceNeverBegan(events);
-        ReturnToTheLevelAfterTheOutro(now, events, aPlayerIsInTheBossRoom);
+        FollowTheRoomsAfterTheOutro(now, events);
+        if (_followsTheRooms)
+        {
+            _wanted = PieceOfTheRoom(aPlayerIsInTheBossRoom, aPlayerIsInTheAntechamber);
+        }
+
         var cues = CuesOf(now, gorm, events);
         Score = _conductor.Step(now, _wanted, false, [.. events, .. cues]);
         RememberTheOutro();
@@ -93,44 +101,42 @@ public sealed class WorldMusic
 
     /// <summary>
     /// The fight ends before the boss piece has begun (it waits for a bar of the level music): there is no outro to play,
-    /// so the level music is wanted again - the planned change goes the way a player who turns back takes it (struck
-    /// out at least V ahead, else a way back with its own lead). Otherwise the boss piece plays its outro.
+    /// so the music of the rooms is wanted again - the planned change goes the way a player who turns back takes it
+    /// (struck out at least V ahead, else a way back with its own lead). Otherwise the boss piece plays its outro.
     /// </summary>
     private void TurnBackIfTheBossPieceNeverBegan(List<GameEvent> events)
     {
         if (Score.Track != MusicTrack.BossFight && events.OfType<BossFightEnded>().Any())
         {
-            _wanted = MusicTrack.Catacombs;
+            _followsTheRooms = true;
         }
     }
 
+    /// <summary>The piece of the rooms outside a fight: the older boss piece in the antechamber and the boss room, else the level's.</summary>
+    private static MusicTrack PieceOfTheRoom(bool aPlayerIsInTheBossRoom, bool aPlayerIsInTheAntechamber) =>
+        aPlayerIsInTheBossRoom || aPlayerIsInTheAntechamber ? MusicTrack.Antechamber : MusicTrack.Catacombs;
+
     /// <summary>
-    /// The fight is over and the boss piece plays its outro (issue #1219): once the outro has run out - the change is
-    /// planned V ticks ahead, so on its last V ticks - and no player stands in the boss room, the level music is wanted
-    /// again; the conductor plans it on the first bar boundary from then on and it is cross-faded in. A player who stays
-    /// keeps the room silent. Once wanted, the level music stays wanted. A fight that never reached its outro is
-    /// <see cref="TurnBackIfTheBossPieceNeverBegan"/>.
+    /// The fight is over and the boss piece plays its outro (issues #1219 and #1254): once the outro has run out - the
+    /// change is planned V ticks ahead, so on its last V ticks - the pieces of the rooms are wanted again; the conductor
+    /// plans the change on the first bar boundary from then on and it is cross-faded in. A fight that never reached its
+    /// outro is <see cref="TurnBackIfTheBossPieceNeverBegan"/>. A new fight takes the wish back to the boss piece.
     /// </summary>
-    private void ReturnToTheLevelAfterTheOutro(long now, List<GameEvent> events, bool aPlayerIsInTheBossRoom)
+    private void FollowTheRoomsAfterTheOutro(long now, List<GameEvent> events)
     {
         if (events.OfType<BossFightStarted>().Any())
         {
+            _followsTheRooms = false;
             _fightOver = false;
-            _returning = false;
             _outroBegins = null;
         }
 
         _fightOver |= events.OfType<BossFightEnded>().Any();
         var boss = MusicPieces.InRun[MusicTrack.BossFight];
-        if (_fightOver && _outroBegins is { } begins && !aPlayerIsInTheBossRoom
+        if (_fightOver && _outroBegins is { } begins
             && now + _conductor.Lead >= begins + (boss.Section(BossSections.Outro).Bars * boss.TicksPerBar))
         {
-            _returning = true;
-        }
-
-        if (_returning)
-        {
-            _wanted = MusicTrack.Catacombs;
+            _followsTheRooms = true;
         }
     }
 
