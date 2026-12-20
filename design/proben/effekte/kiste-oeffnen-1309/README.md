@@ -48,3 +48,37 @@ Violett (Epic) und Blutrot (Vampiric) gibt es. Es fehlen ein gesättigtes Grün 
 - Kiste und Deckel sind Platzhalter; die Strahlen sitzen in Bildschirmpunkten, nicht im Raum.
 - Holz färbt das Licht stark: Common wirkt am Holz gelbgrün, Vampiric und Legendary sind auf der Kiste ähnlich (Orange gegen Rotorange). Die Unterscheidung tragen Stück, Boden-Fläche in der Öffnung, Strahlen und Funken.
 - Nicht im Spielshader geprüft, Bewegung vom Menschen zu beurteilen. GIFs sind 1,3 bis 4,5 MB.
+
+## Runde 2 (Stufenlicht mit Truhe H2, Scherben A nachgebessert)
+
+Skripte: `kiste_effekte_r2.py` (Stufenlicht) und `kiste_scherben_r2.py` (Scherben A); Runde 1 und Variante B bleiben unverändert in `kiste_effekte.py`. Blender-Python mit NumPy, `-I`, je etwa 3 bis 4 Minuten.
+
+### Stufenlicht
+
+- **Truhe:** H2 mit Beschlägen A1 (`kiste_h2_unverschlossen.glb` aus Issue 1307, nur gelesen). Der Deckel steht auf 65 Grad (Wert aus `r3_ansichten_h2.png`); ob die Datei den Deckel schon so liefert, ist nicht gesondert geprüft, das Skript setzt den Winkel selbst um den Scharnierpunkt.
+- **Farbe nicht im Holz:** Das Stufenlicht beleuchtet Boden, Wand und Öffnung mit Faktor 1,9, Truhe und Gegenstand nur mit Faktor 0,30 (Runde 1: 1,5 auf allem). Common ist dadurch nicht mehr gelbgrün (Bildmittel B 48,8 auf 54,9, G und B näher beieinander), Rare nicht mehr cremeblau.
+- **Strahlen im Raum:** Dreiecke in der Szene, vom Öffnungsrand zur Kamera gedreht, mit Tiefentest hinter dem Deckel und der Truhenkante; Dichte per Bayer-Raster. Kein Umbau des Spielcodes nötig, im Spiel wären es Quads mit demselben Raster. Strahlenpunkte je Stufe (Mittel über alle Bilder): Rare 3247, Epic 7141, Legendary 12418, Vampiric 19651.
+- **Vampiric als höchste Stufe:** Rot hat wenig Helligkeit, also bekommt es Fläche (größter Radius 4,8 m, neun Strahlen, 22 Funken à 4 Punkt, drei Ringe, die nach innen laufen), Bewegung (Puls, Umgebungshelligkeit 44,4 bis 57,5 gegen Legendary 57,3 bis 65,4) und Tropfen (6 Stück, 3 mal 5 Punkt). Dazu wird der Raum dunkler (Laterne auf 0,42 gedimmt). Folge, offen gesagt: Vampiric ist im Bildmittel die dunkelste der oberen Stufen (64,1 gegen Legendary 87,7), es liest sich über Farbfläche und Puls als höchste, nicht über Helligkeit. Das Urteil darüber trifft der Mensch in Bewegung.
+- **Abstand Legendary gegen Vampiric im Endzustand** (`r2_messwerte-endzustand.json`): Bildmittel-RGB 24,5 (Runde 1) auf 44,0 (Runde 2); punktweise im Mittel 37,3 auf 80,1. Abstände der Nachbarn Common–Rare, Rare–Epic, Epic–Legendary, Legendary–Vampiric: Runde 1 24,9 / 28,0 / 39,5 / 24,5; Runde 2 22,4 / 23,8 / 40,6 / 44,0. Common–Rare und Rare–Epic liegen im Bildmittel weiter knapp, weil Holz und Umgebung gemeinsam grau-warm sind; getrennt tragen Boden, Öffnung und Strahlen die Farbe.
+- **Dauer** wie Runde 1 (1,0 / 1,5 / 2,0 / 2,5 / 3,0 s = 60 / 90 / 120 / 150 / 180 Ticks).
+- **Licht-Gewinn nur Licht** (mittlere Helligkeit mit minus ohne Effekt): Common 10,5, Rare 11,3, Epic 15,7, Legendary 20,9, Vampiric minus 12,4 (Absicht, dunklerer Raum). Messwerte je Stufe in `r2_messwerte-licht.json`.
+
+Dateien: `r2_stufenlicht-fuenf-stufen.gif` (alle fünf auf einer Uhr, 3,7 MB), `r2_stufenlicht-uebersicht.png`, `r2_stufenlicht-schwebend.png` (Endzustand nebeneinander), `r2_vergleich-runde1-runde2.png`.
+
+### Scherben A (angenommen), nachgebessert
+
+Form, Zahl (9) und Bewegung unverändert. Geändert nur: Rand zwei statt ein Bildpunkt breit und heller (Stein 14 statt 11), Risse zwei Punkt breit, in der letzten Phase in der hellen Stufenfarbe statt Stein 12. Gemessen (`r2_messwerte-scherben.json`):
+
+| | Runde 1 | Runde 2 | Runde 2 in Spielgröße |
+| --- | --- | --- | --- |
+| Randpunkte | 439 | 863 | 384 |
+| Rand-Helligkeit | 109,3 | 132,8 | 132,8 |
+| Gewölbe daneben | 27,7 | 27,7 | 27,6 |
+| Rand zu Gewölbe (Verhältnis) | 3,28 | 3,94 | 3,96 |
+| Risspunkte kurz vor dem Platzen | 242 | 483 | 207 |
+| Anteil der Fläche | 3,8 % | 7,6 % | 18,5 % |
+| Riss-Helligkeit | 117,5 | 208,0 | 208,5 |
+
+Spielgröße: Maßstab 1,0 statt 2,1, Stück im Mittel 180 Bildpunkte groß (115 bis 355), Ausschnitt 160 mal 160 und im Streifen zweifach vergrößert. Die Splitter bleiben dort an Rand und Rissen lesbar; die Fläche selbst ist fast schwarz (Helligkeit 17), gelesen wird also nur über den Rand. Das ist eine Schätzung des Maßstabs über der Kiste (etwa 0,48 der Probengröße), nicht im Spiel gemessen.
+
+Dateien: `r2_scherben-a-grosse-splitter.gif`, `r2_scherben-a-grosse-splitter-uebersicht.png`, `r2_scherben-a-spielgroesse.gif`, `r2_scherben-a-spielgroesse-uebersicht.png`, `r2_scherben-a-runde1-runde2.png` (Runde 1, Runde 2 und Spielgröße untereinander, gleiche Zeitpunkte).

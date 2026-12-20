@@ -1,0 +1,255 @@
+{
+ "licht": {
+  "common": {
+   "name": "COMMON",
+   "dauer_s": 1.0,
+   "dauer_ticks": 60,
+   "staerke": 0.5,
+   "radius_m": 2.2,
+   "strahlen": 0,
+   "funken": 0,
+   "funken_px": 0,
+   "ringe": 0,
+   "tropfen": 0,
+   "hauptfarbe": [
+    80,
+    156,
+    70
+   ],
+   "hellfarbe": [
+    166,
+    224,
+    136
+   ],
+   "mittlere_helligkeit_mit": 67.5,
+   "mittlere_helligkeit_ohne": 57.0,
+   "gewinn_nur_licht": 10.5,
+   "gewinn_gesamt": 10.5,
+   "flaeche_effekt_prozent": 8.0,
+   "umgebung_anteil_bild_prozent": 55.7,
+   "umgebung_rgb_mittel": [
+    35.6,
+    32.9,
+    31.4
+   ],
+   "umgebung_helligkeit": 33.4,
+   "umgebung_helligkeit_min": 31.5,
+   "umgebung_helligkeit_max": 34.4,
+   "strahlen_px": 0,
+   "funken_und_tropfen_gezeichnet": 0
+  },
+  "rare": {
+   "name": "RARE",
+   "dauer_s": 1.5,
+   "dauer_ticks": 90,
+   "staerke": 0.75,
+   "radius_m": 2.6,
+   "strahlen": 3,
+   "funken": 0,
+   "funken_px": 0,
+   "ringe": 0,
+   "tropfen": 0,
+   "hauptfarbe": [
+    62,
+    118,
+    214
+   ],
+   "hellfarbe": [
+    150,
+    194,
+    250
+   ],
+   "mittlere_helligkeit_mit": 70.0,
+   "mittlere_helligkeit_ohne": 56.9,
+   "gewinn_nur_licht": 11.3,
+   "gewinn_gesamt": 13.0,
+   "flaeche_effekt_prozent": 9.2,
+   "umgebung_anteil_bild_prozent": 55.7,
+   "umgebung_rgb_mittel": [
+    38.2,
+    37.6,
+    47.9
+   ],
+   "umgebung_helligkeit": 38.4,
+   "umgebung_helligkeit_min": 36.9,
+   "umgebung_helligkeit_max": 38.7,
+   "strahlen_px": 3247,
+   "funken_und_tropfen_gezeichnet": 0
+  },
+  "epic": {
+   "name": "EPIC",
+   "dauer_s": 2.0,
+   "dauer_ticks": 120,
+   "staerke": 0.95,
+   "radius_m": 3.0,
+   "strahlen": 5,
+   "funken": 8,
+   "funken_px": 3,
+   "ringe": 0,
+   "tropfen": 0,
+   "hauptfarbe": [
+    150,
+    92,
+    190
+   ],
+   "hellfarbe": [
+    226,
+    200,
+    240
+   ],
+   "mittlere_helligkeit_mit": 76.9,
+   "mittlere_helligkeit_ohne": 56.3,
+   "gewinn_nur_licht": 15.7,
+   "gewinn_gesamt": 20.5,
+   "flaeche_effekt_prozent": 12.5,
+   "umgebung_anteil_bild_prozent": 55.7,
+   "umgebung_rgb_mittel": [
+    56.8,
+    42.3,
+    60.3
+   ],
+   "umgebung_helligkeit": 46.7,
+   "umgebung_helligkeit_min": 46.4,
+   "umgebung_helligkeit_max": 47.8,
+   "strahlen_px": 7141,
+   "funken_und_tropfen_gezeichnet": 5
+  },
+  "legendary": {
+   "name": "LEGENDARY",
+   "dauer_s": 2.5,
+   "dauer_ticks": 150,
+   "staerke": 1.15,
+   "radius_m": 3.4,
+   "strahlen": 7,
+   "funken": 16,
+   "funken_px": 3,
+   "ringe": 1,
+   "tropfen": 0,
+   "hauptfarbe": [
+    222,
+    112,
+    28
+   ],
+   "hellfarbe": [
+    250,
+    198,
+    112
+   ],
+   "mittlere_helligkeit_mit": 86.7,
+   "mittlere_helligkeit_ohne": 56.8,
+   "gewinn_nur_licht": 20.9,
+   "gewinn_gesamt": 29.9,
+   "flaeche_effekt_prozent": 22.3,
+   "umgebung_anteil_bild_prozent": 55.7,
+   "umgebung_rgb_mittel": [
+    85.2,
+    53.9,
+    36.2
+   ],
+   "umgebung_helligkeit": 59.3,
+   "umgebung_helligkeit_min": 57.3,
+   "umgebung_helligkeit_max": 65.4,
+   "strahlen_px": 12418,
+   "funken_und_tropfen_gezeichnet": 15
+  },
+  "vampiric": {
+   "name": "VAMPIRIC",
+   "dauer_s": 3.0,
+   "dauer_ticks": 180,
+   "staerke": 1.7,
+   "radius_m": 4.8,
+   "strahlen": 9,
+   "funken": 22,
+   "funken_px": 4,
+   "ringe": 3,
+   "tropfen": 6,
+   "hauptfarbe": [
+    200,
+    30,
+    40
+   ],
+   "hellfarbe": [
+    231,
+    110,
+    85
+   ],
+   "mittlere_helligkeit_mit": 54.2,
+   "mittlere_helligkeit_ohne": 57.3,
+   "gewinn_nur_licht": -12.4,
+   "gewinn_gesamt": -3.1,
+   "flaeche_effekt_prozent": 46.5,
+   "umgebung_anteil_bild_prozent": 55.7,
+   "umgebung_rgb_mittel": [
+    103.7,
+    28.5,
+    30.9
+   ],
+   "umgebung_helligkeit": 44.6,
+   "umgebung_helligkeit_min": 44.4,
+   "umgebung_helligkeit_max": 57.5,
+   "strahlen_px": 19651,
+   "funken_und_tropfen_gezeichnet": 25
+  },
+  "_endzustand": {
+   "umgebung_rgb": {
+    "common": [
+     35.6,
+     32.9,
+     31.4
+    ],
+    "rare": [
+     36.7,
+     36.9,
+     48.2
+    ],
+    "epic": [
+     57.8,
+     42.9,
+     60.5
+    ],
+    "legendary": [
+     83.0,
+     53.0,
+     35.8
+    ],
+    "vampiric": [
+     117.8,
+     29.7,
+     33.4
+    ]
+   },
+   "abstand_umgebung_nachbarstufen": {
+    "common-rare": 17.4,
+    "rare-epic": 25.2,
+    "epic-legendary": 36.8,
+    "legendary-vampiric": 41.9
+   },
+   "abstand_umgebung_alle_paare": {
+    "common-rare": 17.4,
+    "common-epic": 38.0,
+    "common-legendary": 51.7,
+    "common-vampiric": 82.3,
+    "rare-epic": 25.2,
+    "rare-legendary": 50.6,
+    "rare-vampiric": 82.8,
+    "epic-legendary": 36.8,
+    "epic-vampiric": 67.2,
+    "legendary-vampiric": 41.9
+   },
+   "abstand_ganzes_bild_legendary_vampiric": 43.8,
+   "helligkeit_umgebung": {
+    "common": 33.4,
+    "rare": 37.7,
+    "epic": 47.4,
+    "legendary": 58.1,
+    "vampiric": 48.7
+   },
+   "hauptfarbe_abstand_nachbarstufen": {
+    "COMMON-RARE": 150,
+    "RARE-EPIC": 95,
+    "EPIC-LEGENDARY": 178,
+    "LEGENDARY-VAMPIRIC": 86
+   }
+  }
+ }
+}
