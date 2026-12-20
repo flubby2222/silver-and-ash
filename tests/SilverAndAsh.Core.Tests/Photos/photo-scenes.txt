@@ -131,6 +131,8 @@ gorm-swing | ticks 3000 menu None ----S | Gorm sweeping his chain from his left 
 gorm-throw-windup | ticks 3000 menu None ----S | Gorm about to throw his hook, which glows red: the warning, halfway through; in a hall as high as his boss room (issues #249, #254).
 gorm-hammer-windup | ticks 3000 menu None ----S | Gorm with his club raised high, the warning before the hammer, near its top; in a hall as high as his boss room (issue #254).
 gorm-shockwave | ticks 120 menu None ----S | Gorm's shock wave half way out (6 m), seen from 14 m, just outside its reach; for --bench with the wave in view (issue #299).
+gorm-crash-wave | ticks 1 menu None ----- | Gorm has run into a wall in his charge; the small shock wave round his feet is about half way out (issue #1253).
+gorm-crash-rebound | ticks 1 menu None ----- | Gorm thrown back from the wall after his charge, his wave already gone, seen from behind, his face to the wall (issue #1253).
 gorm-phase2 | ticks 600 menu None ----S | Gorm in phase 2 (half his health gone, red marks), 10 m away in his boss room, at the end of his roar (issue #249).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
 stairs-10m | ticks 600 menu None ----S | Like stairs-4m, from 10 m: what is left of its outline at that distance (issue #300).

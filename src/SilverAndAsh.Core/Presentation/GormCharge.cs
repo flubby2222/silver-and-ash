@@ -68,6 +68,10 @@ public static class GormCharge
     private static readonly ImmutableArray<GormJoint> Tired = Build(-39, 9, 0, -36, 32, 21, 44, 0, 26, 74, 46, -46, 14, -38, 1f);
     private static readonly ImmutableArray<GormJoint> Impact = Build(-25, 52, 15, -26, 34, 8, 66, -41, 34, 98, 54, -46, -22, -55, 1f);
     private static readonly ImmutableArray<GormJoint> Brake = Build(-47, 16, 12, -30, 18, 51, 65, 2, 50, 73, 62, -42, -13, -52, 1f);
+    // Issue #1253 (provisional, an estimate from the other poses - the animation designer redoes it if it is turned down):
+    // the blow into the wall - torso thrown up and back, head snapped back, arms flung wide; then the rebound.
+    private static readonly ImmutableArray<GormJoint> Slam = Build(-8, 10, -14, -34, 12, 38, 40, 14, 40, 50, 20, -30, 30, -28, 1f);
+    private static readonly ImmutableArray<GormJoint> Recoil = Build(-30, -14, 8, -20, 6, 30, 48, 10, 36, 62, 30, -40, 40, -34, 1f);
     private static readonly ImmutableArray<GormJoint> Skid = Build(-17, -12, -12, -24, -12, 42, 37, 24, 46, 52, 17, -46, 56, -31, 1f);
 
     /// <summary>Whether the pose of <paramref name="motion"/> is this class's: the warning, the run, the rest after a run.</summary>
@@ -215,6 +219,17 @@ public static class GormCharge
                 new(9f, Impact), new(18f, Impact), new(33f, Tired), new(57f, Tired), new(HitTotal, rest),
             ];
             Between(p * HitTotal, run, keys, joints);
+            return;
+        }
+
+        if (motion.ChargeEnding == GormChargeEnding.Crashed)
+        {
+            // Issue #1253: the wall stops him dead, he is thrown back, sags and comes to himself - not the skid of a miss.
+            ImmutableArray<Key> crashed =
+            [
+                new(3f, Slam), new(10f, Slam), new(22f, Recoil), new(40f, Tired), new(84f, Tired), new(MissTotal, rest),
+            ];
+            Between(p * MissTotal, run, crashed, joints);
             return;
         }
 
