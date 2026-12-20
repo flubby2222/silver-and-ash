@@ -83,7 +83,7 @@ def ellipse_rings(centres, shapes, n, ref_up):
 
 
 def limb(part, pts, radii, rects, n=10, ref=(0, 0, 1), dome=("dome", "dome"), period=0.5, k=None):
-    k = k or (1.0 if part.name.startswith(('hand', 'pole')) else 1.22 if 'arm' in part.name else 1.15)
+    k = k or (1.45 if part.name.startswith('hand') else 1.0 if part.name.startswith('pole') else 1.45 if 'arm' in part.name else 1.30)
     radii = [tuple(q * k for q in r) if isinstance(r, tuple) else r * k for r in radii]
     rings = tube([V(*p) for p in pts], [(r, r, r) if not isinstance(r, tuple) else r for r in radii], n, V(*ref))
     return lq(part, rings, rects, period=period, dome=dome)
@@ -122,7 +122,9 @@ TORSO_PIVOT = (0, 1.0, 0.0)
 
 def torso_rings(n=14):
     sh = [(.0, 1.0)] * len(TR)
-    shapes = [(hw * 1.10, b * 1.05, f * 1.05) for (_, _, hw, b, f) in TR]
+    def ramp(y, a, b):
+        return a + (b - a) * min(max((y - 1.1) / .4, 0.0), 1.0)
+    shapes = [(hw * 1.10, b * 1.05 * ramp(y, 1.5, 1.9), f * 1.05 * ramp(y, 1.25, 1.6)) for (y, _, hw, b, f) in TR]
     cs = [(0, y, z) for (y, z, *_r) in TR]
     rings = ellipse_rings(cs, shapes, n, (0, 0, 1))
     # Wirbelgrat hinten und Schulterblaetter: kleine Wulst
@@ -136,7 +138,7 @@ def torso_rings(n=14):
 def build_torso():
     t = P("torso", TORSO_PIVOT)
     rings = torso_rings()
-    lq(t, rings, TR_RECT, period=1.0, dome=("flat", "dome"))
+    lq(t, rings, lambda i, k: "hide" if (i >= 2 and k in (10, 11, 12, 13, 0, 1, 2, 3)) else TR_RECT[i], period=1.0, dome=("flat", "dome"))
     s = Surf(t)
     # Guertel (Leder) mit Messingschnalle
     def ring_at(y):
@@ -155,13 +157,13 @@ def build_torso():
     t.prism([(-.05, 1.065, pt.z + .03), (.05, 1.065, pt.z + .03), (.05, 1.145, pt.z + .03), (-.05, 1.145, pt.z + .03)],
             (0, 0, .024), "brass")
     # gekreuzte Ketten (Eisen, blaue Glieder), enden an den Guertelflanken unter Messingklammern
-    for (a, b, w, off) in (((-.36, 1.80), (.25, 1.18), .030, .030), ((.36, 1.80), (-.25, 1.18), .030, .056)):
+    for (a, b, w, off) in (((-.40, 1.78), (.28, 1.18), .048, .034), ((.40, 1.78), (-.28, 1.18), .048, .066)):
         pts = []
         for k in range(11):
             x, y = a[0] + (b[0] - a[0]) * k / 10, a[1] + (b[1] - a[1]) * k / 10
             p, nr = s.hit(x, y, off)
             pts.append(p)
-        rr = tube(pts, [(w * (1.0 if j % 2 == 0 else .7), .011, .011) for j in range(len(pts))], 4, V(0, 0, 1))
+        rr = tube(pts, [(w * (1.0 if j % 2 == 0 else .7), .020, .020) for j in range(len(pts))], 4, V(0, 0, 1))
         lq(t, rr, "chain", period=0.3, dome=("flat", "flat"))
         for (x, y) in (b,):
             p, nr = s.hit(x, y, off + .01)
@@ -199,7 +201,7 @@ def build_tabard(torso_surf):
         pts = []
         for y in ys:
             zc = .0 + (0.98 - y) * (-.12)          # Oberschenkel liegen vorn leicht nach vorn
-            pts.append(V(x, y, .245 + (1.04 - y) * .18))
+            pts.append(V(x, y, .27 + (1.04 - y) * .16))
         rr = tube(pts, [(w, .012, .012)] * len(pts), 4, V(0, 0, 1))
         lq(tb, rr, "tabard", period=0.5, dome=("flat", "flat"))
     return tb
@@ -214,23 +216,23 @@ HR = [(1.94, .17, .11, .10, .10), (2.00, .18, .14, .14, .13), (2.08, .205, .165,
 
 def build_head():
     h = P("head", HEAD_PIVOT)
-    rings = ellipse_rings([(0, y, z) for (y, z, *_r) in HR], [(hw * 1.12, b * 1.12, f * 1.12) for (_, _, hw, b, f) in HR], 12, (0, 0, 1))
+    rings = ellipse_rings([(0, 1.94 + (y - 1.94) * .78, z) for (y, z, *_r) in HR], [(hw, b, f) for (_, _, hw, b, f) in HR], 12, (0, 0, 1))
     lq(h, rings, lambda i, k: "face" if i in (2, 3) and k in (5, 6, 7) else "coif", period=.7, dome=("flat", "dome"))
     s = Surf(h)
     # Kapuzenrand: Eisenband ueber der Stirn
     e = P("eyes", HEAD_PIVOT)
-    p, n = s.hit(-.05, 2.13, .003)
-    e.prism([(-.05 - .035 + .035 * math.cos(a + .39), 2.13 + .022 * math.sin(a + .39), p.z) for a in
+    p, n = s.hit(-.05, 2.10, .003)
+    e.prism([(-.05 - .035 + .035 * math.cos(a + .39), 2.10 + .022 * math.sin(a + .39), p.z) for a in
              np.linspace(0, 2 * math.pi, 9)[:-1]], (0, 0, .010), "eye")
     return h, e
 
 
 # --- Arme und Haende -----------------------------------------------------------------------------------------------------
 
-SH = {-1: V(-.50, 1.74, .10), 1: V(.50, 1.74, .10)}
-EL = {-1: V(-.60, 1.34, .16), 1: V(.60, 1.36, .16)}
-WR = {-1: V(-.62, 1.08, .38), 1: V(.62, 1.16, .48)}
-GRIP = V(.62, 1.14, .60)
+SH = {-1: V(-.58, 1.72, .10), 1: V(.58, 1.72, .10)}
+EL = {-1: V(-.68, 1.32, .16), 1: V(.68, 1.34, .16)}
+WR = {-1: V(-.70, 1.06, .40), 1: V(.70, 1.16, .50)}
+GRIP = V(.70, 1.14, .66)
 
 
 def build_arm(s):
@@ -240,12 +242,12 @@ def build_arm(s):
     d = (el - sh).normalized()
     limb(up, [sh - d * .06, sh, sh + (el - sh) * .5, el, el + d * .03], [.09, .145, .118, .10, .09],
          ["shroud"] * 4 if s > 0 else ["hide"] * 4, n=10)
-    if s < 0:      # Eisenkappe der linken Schulter: Wulst aus zwei Reifen
-        for k, (y0, y1, r0, r1) in enumerate(((-.07, .03, .175, .19), (.03, .14, .19, .10))):
-            ring = lambda y, r: [V(sh.x - .01 + r * math.cos(2 * math.pi * j / 10), sh.y + y,
-                                   sh.z + r * math.sin(2 * math.pi * j / 10)) for j in range(10)]
-            lq(up, [ring(y0, r0), ring(y0 + (y1 - y0) * .5, (r0 + r1) / 2 + .01), ring(y1, r1)], "dark", period=.4,
-               dome=("flat", "dome" if k else "flat"))
+    if s < 0:      # Eisenkappe der linken Schulter: ein Dom aus einer Loft (keine doppelten Ringe)
+        def ring(y, r):
+            return [V(sh.x - .02 + r * math.cos(2 * math.pi * j / 10), sh.y + y, sh.z + r * math.sin(2 * math.pi * j / 10))
+                    for j in range(10)]
+        lq(up, [ring(-.06, .20), ring(.0, .235), ring(.07, .22), ring(.13, .15), ring(.17, .07)], "dark", period=.4,
+           dome=("flat", "flat"))
     fo = P(f"forearm_{side}", el)
     d2 = (wr - el).normalized()
     pts = [el - d2 * .04, el, el + (wr - el) * .5, wr - d2 * .09, wr, wr + d2 * .04]
@@ -264,18 +266,18 @@ def build_hand_r():
     wr = WR[1]
     h = P("hand_r", wr)
     gx, gy, gz = GRIP.x, GRIP.y, GRIP.z
-    limb(h, [wr + V(0, 0, -.03), wr + V(0, 0, .04), V(gx, gy, gz - .07)], [.088, .092, .08], "pale", n=10, ref=(0, 1, 0),
+    limb(h, [wr + V(0, 0, -.03), wr + V(0, 0, .04), V(gx, gy, gz - .09)], [.088, .092, .085], "pale", n=10, ref=(0, 1, 0),
          dome=("dome", "flat"))
-    for dy in (-.066, -.022, .022, .066):
+    for dy in (-.099, -.033, .033, .099):
         loop = []
         for k in range(8):
             a = 2 * math.pi * k / 8
             c, s_ = math.cos(a), math.sin(a)
             cy = gy + dy
-            loop.append([V(gx + .034 * c, cy - .019, gz + .034 * s_), V(gx + .070 * c, cy - .019, gz + .070 * s_),
-                         V(gx + .070 * c, cy + .019, gz + .070 * s_), V(gx + .034 * c, cy + .019, gz + .034 * s_)])
+            loop.append([V(gx + .044 * c, cy - .028, gz + .044 * s_), V(gx + .112 * c, cy - .028, gz + .112 * s_),
+                         V(gx + .112 * c, cy + .028, gz + .112 * s_), V(gx + .044 * c, cy + .028, gz + .044 * s_)])
         lq(h, loop, "flesh", period=.3, closed=True)
-    finger_tube(h, [(gx + .03, gy + .095, gz - .075), (gx + .02, gy + .10, gz), (gx - .01, gy + .095, gz + .06)], .024,
+    finger_tube(h, [(gx + .05, gy + .15, gz - .10), (gx + .03, gy + .16, gz), (gx - .02, gy + .15, gz + .08)], .042,
                 "flesh")
     return h
 
@@ -288,10 +290,10 @@ def build_hand_l():
     limb(h, [wr - d * .02, wr + d * .03, wr + d * .10], [(.085, .06, .06), (.095, .042, .042), (.09, .03, .03)], "pale",
          n=10, ref=(0, 1, 0), dome=("dome", "flat"))
     kn = wr + d * .10
-    for dx in (-.055, -.018, .018, .055):
+    for dx in (-.08, -.027, .027, .08):
         a = kn + V(dx, -.005, 0)
-        finger_tube(h, [a, a + V(dx * .1, -.045, .04), a + V(dx * .2, -.09, .025), a + V(dx * .2, -.10, -.01)], .026, "flesh")
-    finger_tube(h, [wr + V(.06, .0, .03), wr + V(.07, -.04, .07), wr + V(.04, -.07, .10)], .028, "flesh")
+        finger_tube(h, [a, a + V(dx * .1, -.07, .06), a + V(dx * .2, -.13, .04), a + V(dx * .2, -.15, -.02)], .040, "flesh")
+    finger_tube(h, [wr + V(.09, .0, .04), wr + V(.10, -.06, .10), wr + V(.06, -.10, .15)], .042, "flesh")
     return h
 
 
@@ -299,7 +301,7 @@ def build_hand_l():
 
 def build_leg(s):
     side = "l" if s < 0 else "r"
-    hip, knee, ank = V(s * .17, .98, -.02), V(s * .18, .52, .07), V(s * .18, .10, -.03)
+    hip, knee, ank = V(s * .25, .98, -.02), V(s * .26, .52, .07), V(s * .26, .10, -.03)
     th = P(f"thigh_{side}", hip)
     d = (knee - hip).normalized()
     limb(th, [hip - d * .06, hip, hip + (knee - hip) * .5, knee, knee + d * .02], [.10, .155, .14, .115, .10],
@@ -321,25 +323,22 @@ def build_leg(s):
     foot = P(f"foot_{side}", ank)
     FR = [(-.12, .075, .085, .070, .07), (-.05, .09, .09, .075, .09), (.04, .10, .095, .070, .10), (.15, .095, .10, .06, .075),
           (.27, .075, .095, .05, .055), (.34, .06, .06, .04, .04)]
-    rings = tube([V(s * .18, y, z) for (z, y, *_r) in FR], [(hw, b, f) for (_, _, hw, b, f) in FR], 10, V(0, 1, 0))
+    rings = tube([V(s * .26, y, z) for (z, y, *_r) in FR], [(hw, b, f) for (_, _, hw, b, f) in FR], 10, V(0, 1, 0))
     lq(foot, rings, lambda i, k: "dark" if k in (0, 9, 1) else "leather", period=.5, dome=("dome", "dome"))
     return th, sh, foot
 
 
 # --- Stab mit Haken und Laterne -------------------------------------------------------------------------------------------
 
-HOOK_END = V(.92, 2.43, .60)
+HOOK_END = V(GRIP.x, 1.92, GRIP.z)
 
 
 def build_pole():
     p = P("pole", GRIP)
     x, z = GRIP.x, GRIP.z
-    pts = [V(x, .03, z), V(x, .12, z), V(x, 1.20, z), V(x, 2.24, z), V(x, 2.34, z)]
-    rr = tube(pts, [(r, r, r) for r in (.036, .034, .030, .034, .040)], 8, V(0, 0, 1))
-    lq(p, rr, ["dark", "wood", "wood", "dark"], period=.7, dome=("flat", "flat"))
-    hk = [V(x, 2.34, z), V(x + .04, 2.42, z), V(x + .10, 2.47, z), V(x + .20, 2.46, z), HOOK_END + V(0, .03, 0)]
-    rr = tube(hk, [(r, r, r) for r in (.034, .032, .030, .028, .024)], 6, V(0, 0, 1))
-    lq(p, rr, "dark", period=.5, dome=("flat", "dome"))
+    pts = [V(x, .03, z), V(x, .12, z), V(x, 1.0, z), V(x, 1.90, z)]
+    rr = tube(pts, [(r, r, r) for r in (.045, .043, .040, .046)], 8, V(0, 0, 1))
+    lq(p, rr, ["dark", "wood", "wood"], period=.7, dome=("flat", "flat"))
     return p
 
 
@@ -350,13 +349,13 @@ def build_lantern():
     def ring(y, r, n=6):
         return [V(cx + r * math.cos(2 * math.pi * k / n + math.pi / 6), y, cz + r * math.sin(2 * math.pi * k / n + math.pi / 6))
                 for k in range(n)]
-    y0 = HOOK_END.y
-    lq(l, [ring(y0 + .02, .012, 4), ring(y0 - .11, .013, 4)], "chain", period=.3, dome=("flat", "flat"))
-    yt = y0 - .125
-    ys = [yt - .37, yt - .35, yt - .34, yt - .27, yt - .17, yt - .10, yt - .09, yt - .04, yt]
-    rs = [.11, .11, .10, .135, .135, .105, .13, .07, .03]
+    y0 = HOOK_END.y - .02
+    ys = [y0, y0 + .03, y0 + .06, y0 + .14, y0 + .27, y0 + .36, y0 + .38, y0 + .43, y0 + .48]
+    rs = [.07, .12, .115, .15, .15, .12, .15, .08, .035]
     lq(l, [ring(y, r) for y, r in zip(ys, rs)], ["dark", "dark", "lantern", "lantern", "lantern", "lantern", "brass", "brass"],
        period=.4, dome=("flat", "flat"))
+    rr = tube([V(cx, y0 + .47, cz), V(cx, y0 + .56, cz)], [(.045, .045, .045), (.045, .045, .045)], 6, V(0, 0, 1))
+    lq(l, rr, "dark", period=.3, dome=("flat", "flat"))
     return l
 
 
