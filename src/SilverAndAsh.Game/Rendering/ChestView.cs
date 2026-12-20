@@ -9,12 +9,11 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The chests: there is one kind (issue #1306), so every chest has the same look - brown wood with dark bands - whatever
-/// is inside; only the lock shows. The designer's model (assets/models/chest_beggar.glb, issue #249, until the new chest
-/// model comes); if it is missing or broken, the placeholder boxes.
+/// is inside; only the lock shows. The designer's model (assets/models/chest.glb: driftwood, hollow, raw wood inside, issues #1307 and #1338); if it is missing or broken, the placeholder boxes.
 /// <para>
 /// Both looks follow the chest's plan (issue #209): the front with the lock looks towards the middle of the room, the lid
-/// opens over the back edge. A locked chest shows its brass lock, an unlocked one none. An open chest stands with its
-/// lid up and its dark inside showing (it is looted when it opens). A combat room's chest rises out of the floor.
+/// opens over the back edge. A locked chest shows its lock (dark iron); on opening it unlatches, swings and drops the lock, then the lid slams open (ChestOpening); an unlocked one has only a plate and opens by its lid. An open chest stands with its
+/// lid up and its dark inside showing (its contents come out when the lid is open). A combat room's chest rises out of the floor.
 /// </para>
 /// </summary>
 internal sealed class ChestView : IDisposable
@@ -25,6 +24,12 @@ internal sealed class ChestView : IDisposable
     /// <summary>The body and band colour of every chest - in the world and on the map.</summary>
     internal static readonly (Color Body, Color Band) Colours = (new Color(110, 76, 46, 255), new Color(56, 44, 36, 255));
 
+    private const int PartBase = 0;
+    private const int PartLid = 2;
+    private const int PartLock = 3;
+    private const int PartPadlock = 4;
+    private const int PartHasp = 5;
+
     private readonly TexturedModel? _model;
     private readonly Matrix4x4[] _turns = new Matrix4x4[ChestPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[ChestPose.Parts.Count];
@@ -32,11 +37,11 @@ internal sealed class ChestView : IDisposable
     private ChestView(TexturedModel? model) => _model = model;
 
     /// <summary>
-    /// Loads the one chest model from <paramref name="directory"/> (chest_beggar.glb). Missing or broken: a warning in the
+    /// Loads the one chest model from <paramref name="directory"/> (chest.glb). Missing or broken: a warning in the
     /// log and the placeholder. Needs the window.
     /// </summary>
     public static ChestView Load(string directory, FileLog? log) =>
-        new(TexturedModel.TryLoad(Path.Combine(directory, "chest_beggar.glb"), ChestPose.Parts, log));
+        new(TexturedModel.TryLoad(Path.Combine(directory, "chest.glb"), ChestPose.Parts, log));
 
     /// <summary>Draws all chests that are (partly) above the floor. Call between BeginFigures and EndFigures.</summary>
     public void Draw(IReadOnlyList<Chest> chests, float seconds)
@@ -65,18 +70,32 @@ internal sealed class ChestView : IDisposable
         _model?.Dispose();
     }
 
+    // The parts follow the order of ChestPose.Parts (the glow plane, index 1, is not drawn). The lid and the lock parts
+    // move by the table in ChestOpening; the lock parts are dark iron like the fittings (issue #1338).
     private void DrawModel(TexturedModel model, Chest chest, Matrix4x4 place)
     {
-        _turns[0] = Matrix4x4.Identity;
-        _turns[1] = Rig.Lift(ChestPose.LidDegrees(chest.IsOpen));
-        _turns[2] = Matrix4x4.Identity;
-        model.Rig.Pose(_turns, place, _frames);
-
-        model.DrawPart(0, _frames[0]);
-        model.DrawPart(1, _frames[1]);
-        if (chest.IsLocked)
+        var tick = chest.OpeningTicks;
+        var showLock = chest.IsLocked || (chest.IsOpen && chest.HadLock && ChestOpening.LockVisible(tick));
+        for (var i = 0; i < _turns.Length; i++)
         {
-            model.DrawPart(2, _frames[2]);
+            _turns[i] = Matrix4x4.Identity;
+        }
+
+        _turns[PartLid] = Rig.Lift(chest.IsOpen ? ChestOpening.LidDegrees(tick, chest.HadLock) : 0f);
+        if (chest.IsOpen && showLock)
+        {
+            _turns[PartPadlock] = ChestOpening.PadlockTurn(tick);
+            _turns[PartHasp] = ChestOpening.HaspTurn(tick);
+        }
+
+        model.Rig.Pose(_turns, place, _frames);
+        model.DrawPart(PartBase, _frames[PartBase]);
+        model.DrawPart(PartLid, _frames[PartLid]);
+        model.DrawPart(PartLock, _frames[PartLock]);
+        if (showLock)
+        {
+            model.DrawPart(PartPadlock, _frames[PartPadlock]);
+            model.DrawPart(PartHasp, _frames[PartHasp]);
         }
     }
 

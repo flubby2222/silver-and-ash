@@ -491,6 +491,8 @@ public class WeaponEffectTests
         player.Look(PlayerInput.None with { Look = new Vector2(0f, 35f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
         world.Tick(PlayerInput.None with { Interact = true });
         Assert.True(world.Chests[0].IsOpen, "The chest never opened - the test would prove nothing.");
+        // The contents come out in the tick the lid is open (issue #1338): the last tick run here.
+        RunTicks(world, PlayerInput.None, Chest.TotalOpeningTicks(world.Chests[0].HadLock) - 1);
     }
 
     /// <summary>The middle of the torso of a ghoul standing at <paramref name="position"/>.</summary>

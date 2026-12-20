@@ -122,15 +122,20 @@ public sealed partial class GameWorld
         });
     }
 
+    // F starts the opening: a locked chest unlatches, then the lid slams open (issue #1338). The world runs on meanwhile;
+    // the contents come out when the lid is open (DropChestContents, called from TickFixtures).
+    private void OpenChest(Chest chest, Player opener)
+    {
+        chest.Open(opener.Position);
+        _events.Add(new ChestOpened(chest.Id, opener.Id) { Place = chest.Position });
+    }
+
     // The contents jump out towards the opener and fall to the floor in front of the chest - still in its cell, so
     // never into a wall. A chest holds equipment only: no silver and no blood vial (issue #1304) - those come from
     // the dead.
-    private void OpenChest(Chest chest, Player opener)
+    private void DropChestContents(Chest chest)
     {
-        chest.Open();
-        _events.Add(new ChestOpened(chest.Id, opener.Id) { Place = chest.Position });
-
-        var towards = FacingTowards(chest.Position, opener.Position);
+        var towards = FacingTowards(chest.Position, chest.OpenerPosition);
         var lid = new Vector3(0f, Chest.Height, 0f);
         const float Out = 0.8f;
 

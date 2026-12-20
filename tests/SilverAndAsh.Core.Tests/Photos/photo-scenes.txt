@@ -6,6 +6,8 @@ room-secret | ticks 1 menu None ----- | A secret room (behind a cracked wall) fr
 room-antechamber | ticks 1 menu None ----- | The antechamber from its entrance: the boss door to one side, the boss-gate teleporter in the far corner (issue #565).
 room-boss | ticks 1 menu None ----- | The boss room from 12 m, Gorm waiting.
 chests-4m | ticks 1 menu None ----- | Five chests side by side 4 m away, locked and unlocked by turns, one of them open.
+chests-3m | ticks 1 menu None ----- | A locked chest (left) and an open one (right) 3 m away: the lock of the closed chest, hollow raw wood inside the open one (issue #1338).
+chest-unlatching | ticks 1 menu None ----- | The locked chest (left) 22 ticks after F - hasp up, lock swinging - the unlocked one (right) 17 ticks after F, its lid on the way up.
 well-ready | ticks 1 menu None ----- | Sirius' Relief 4 m away, ready: water in its three bowls.
 well-spent | ticks 1 menu None ----- | Sirius' Relief 4 m away, spent: dry.
 well-hint | ticks 1 menu None ----- | Sirius' Relief 2 m away, within reach: the hint [F] Use Sirius' Relief (issue #716).
