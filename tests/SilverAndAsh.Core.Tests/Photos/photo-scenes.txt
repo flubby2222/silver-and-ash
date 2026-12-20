@@ -57,6 +57,7 @@ door-level-barred-shut | ticks 600 menu None ----S | A closed door of the first 
 ghoul-4m | ticks 1 menu None ----- | A ghoul 4 m away in a bare hall.
 ghoul-10m | ticks 1 menu None ----- | A ghoul 10 m away in a bare hall.
 ghoul-windup | ticks 600 menu None ----S | A ghoul drawing back for a blow, halfway through.
+ghoul-crawl | ticks 900 menu None ----S | A ghoul crawling at the player on hands and toes, about 6 m away, hips raised, elbows bent backward (issue #1293).
 ghoul-strong-4m | ticks 1 menu None ----- | The stronger ghoul (right) next to an ordinary one (left) 4 m away: bigger, broader shoulders, a hump with a crest of bone (issue #851).
 ghoul-strong-10m | ticks 1 menu None ----- | The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)
 ghoul-strong-windup | ticks 600 menu None ----S | The stronger ghoul drawing back for a blow, halfway through, 4 m away (issue #851).

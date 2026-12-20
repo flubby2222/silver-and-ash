@@ -143,6 +143,13 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Ghouls[0] is { State: GhoulState.WindingUp, WindUpProgress: >= 0.5f },
             }),
+        new("ghoul-crawl", "A ghoul crawling at the player on hands and toes, about 6 m away, hips raised, elbows bent backward (issue #1293).",
+            studio => new PhotoSetup(studio.Arena('G', 12))
+            {
+                Ticks = 900,
+                StopWhen = world => world.Ghouls[0] is { State: GhoulState.Chasing }
+                    && Vector3.Distance(world.Ghouls[0].Position, world.Players[0].Position) < 6.5f,
+            }),
         new("ghoul-strong-4m", "The stronger ghoul (right) next to an ordinary one (left) 4 m away: bigger, broader shoulders, a hump with a crest of bone (issue #851).",
             studio => new PhotoSetup(studio.ArenaStrongAndOrdinaryGhoul(4))),
         new("ghoul-strong-10m", "The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)",
@@ -465,7 +472,7 @@ public static class PhotoScenes
                 Ticks = 1200,
                 // Within 4 m of the player's feet: well into the dive, coming closer.
                 StopWhen = world => world.Bats[0].State == BatState.Diving
-                    && System.Numerics.Vector3.Distance(world.Bats[0].Position, world.Player.Position) < 4f,
+                    && Vector3.Distance(world.Bats[0].Position, world.Player.Position) < 4f,
             }),
     ];
 

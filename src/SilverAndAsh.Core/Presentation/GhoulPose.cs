@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
@@ -5,9 +7,21 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 /// <param name="WindUp">How far it has wound up for a blow, 0..1 (Ghoul.WindUpProgress).</param>
 /// <param name="Lunge">The blow itself, 1 right when it strikes, falling back to 0.</param>
-/// <param name="CrawlPhase">Where in the crawling cycle it is, in radians (one cycle: 2 pi).</param>
-/// <param name="Crawl">How much it crawls, 0 (stands still) .. 1 (full speed).</param>
+/// <param name="CrawlPhase">Where in the crawling cycle it is, in radians (one cycle: 2 pi, one stride of <see cref="GhoulCrawlTable.StrideMetres"/>).</param>
+/// <param name="Crawl">How much it crawls, 0 (stands still) .. 1 (crawling): eased in and out by the drawing, the pose smooths it once more.</param>
 public readonly record struct GhoulMotion(float WindUp, float Lunge, float CrawlPhase, float Crawl);
+
+/// <summary>
+/// What the crawling does to the figure as a whole and besides the lift of the parts: the hips are raised (it crawls on hands and
+/// toes, not on its knees) and sway, the shoulders and the head turn and roll with each step (design probe #981).
+/// </summary>
+/// <param name="RootLift">The whole figure up, in metres.</param>
+/// <param name="RootYaw">The whole figure turned about the up axis, in degrees.</param>
+/// <param name="TorsoYaw">Degrees about the up axis (turning the shoulders against the hips).</param>
+/// <param name="TorsoRoll">Degrees about the forward axis (the shoulders lean to the side that carries).</param>
+/// <param name="HeadYaw">As the torso, for the head.</param>
+/// <param name="HeadRoll">As the torso, for the head.</param>
+public readonly record struct GhoulSway(float RootLift, float RootYaw, float TorsoYaw, float TorsoRoll, float HeadYaw, float HeadRoll);
 
 /// <summary>
 /// The parts of the ghoul model (assets/models/ghoul.glb) and how far each is lifted (degrees, see
@@ -44,12 +58,12 @@ public static class GhoulPose
     public const float TorsoLunge = -14f;
     public const float UpperArmLunge = 55f;
 
-    /// <summary>Crawling at full speed: the upper arms swing in turn by this much around the rest, the forearms half as much back.</summary>
-    public const float UpperArmCrawlSwing = 20f;
-    public const float ForearmCrawlSwing = -10f;
-
-    /// <summary>Crawling: the thighs swing in turn, against the arm of the same side.</summary>
-    public const float ThighCrawlSwing = 12f;
+    /// <summary>
+    /// Crawling: on hands and toes (hips about 0.57 m high, knees free), hands and toes stay where they land while the body moves
+    /// over them. One cycle is <see cref="GhoulCrawlTable"/>; the elbows bend backward, the knees forward - the way of the resting
+    /// pose. Of two solutions for a joint the one of the resting pose is kept.
+    /// </summary>
+    public const float CrawlStrideMetres = GhoulCrawlTable.StrideMetres;
 
     /// <summary>The parts, parents before children - the order of <see cref="Angles"/>.</summary>
     public static IReadOnlyList<RigPart> Parts { get; } =
@@ -80,22 +94,95 @@ public static class GhoulPose
 
         var windUp = Math.Clamp(motion.WindUp, 0f, 1f);
         var lunge = Math.Clamp(motion.Lunge, 0f, 1f);
-        var crawl = Math.Clamp(motion.Crawl, 0f, 1f);
+        var gait = GaitWeight(motion);
+        var phase = motion.CrawlPhase;
 
-        // Crawling: right arm forward while the left one goes back, and the other way round.
-        var right = MathF.Sin(motion.CrawlPhase) * crawl;
-        var left = -right;
+        // Each part: the crawling cycle (blended in with the gait, resting otherwise) fades out while it winds up; then the blow adds on top.
+        degrees[0] = Wound(Gait(GhoulCrawlTable.TorsoPitch, phase, gait, 0f), TorsoWoundUp, windUp) + (TorsoLunge * lunge);
+        degrees[1] = Wound(Gait(GhoulCrawlTable.HeadPitch, phase, gait, 0f), HeadWoundUp, windUp);
+        degrees[2] = Wound(Gait(GhoulCrawlTable.Jaw, phase, gait, JawResting), JawWoundUp, windUp);
+        degrees[3] = Wound(Gait(GhoulCrawlTable.UpperArmLeft, phase, gait, 0f), UpperArmLeftWoundUp, windUp) + (UpperArmLunge * lunge);
+        degrees[4] = Wound(Gait(GhoulCrawlTable.ForearmLeft, phase, gait, 0f), ForearmLeftWoundUp, windUp);
+        degrees[5] = Wound(Gait(GhoulCrawlTable.UpperArmRight, phase, gait, 0f), UpperArmRightWoundUp, windUp) + (UpperArmLunge * lunge);
+        degrees[6] = Wound(Gait(GhoulCrawlTable.ForearmRight, phase, gait, 0f), ForearmRightWoundUp, windUp);
+        degrees[7] = Wound(Gait(GhoulCrawlTable.ThighLeft, phase, gait, 0f), 0f, windUp);
+        degrees[8] = Wound(Gait(GhoulCrawlTable.ShinLeft, phase, gait, 0f), 0f, windUp);
+        degrees[9] = Wound(Gait(GhoulCrawlTable.ThighRight, phase, gait, 0f), 0f, windUp);
+        degrees[10] = Wound(Gait(GhoulCrawlTable.ShinRight, phase, gait, 0f), 0f, windUp);
+    }
 
-        degrees[0] = TorsoWoundUp * windUp + TorsoLunge * lunge;
-        degrees[1] = HeadWoundUp * windUp;
-        degrees[2] = JawResting + (JawWoundUp - JawResting) * windUp;
-        degrees[3] = UpperArmLeftWoundUp * windUp + UpperArmLunge * lunge + UpperArmCrawlSwing * left;
-        degrees[4] = ForearmLeftWoundUp * windUp + ForearmCrawlSwing * left;
-        degrees[5] = UpperArmRightWoundUp * windUp + UpperArmLunge * lunge + UpperArmCrawlSwing * right;
-        degrees[6] = ForearmRightWoundUp * windUp + ForearmCrawlSwing * right;
-        degrees[7] = ThighCrawlSwing * right;
-        degrees[8] = 0f;
-        degrees[9] = ThighCrawlSwing * left;
-        degrees[10] = 0f;
+    /// <summary>
+    /// What the crawling does to the figure as a whole and to the turn of the shoulders and head (zero while it stands still; the
+    /// lift and turn of the whole figure and the turns of the shoulders and head fade out while it winds up, so it faces the player without swaying).
+    /// </summary>
+    public static GhoulSway Sway(GhoulMotion motion)
+    {
+        var windUp = Math.Clamp(motion.WindUp, 0f, 1f);
+        var gait = GaitWeight(motion);
+        var phase = motion.CrawlPhase;
+        var fade = 1f - windUp;
+        return new GhoulSway(
+            gait * Cycle(GhoulCrawlTable.RootLift, phase) * fade,
+            gait * Cycle(GhoulCrawlTable.RootYaw, phase) * fade,
+            gait * Cycle(GhoulCrawlTable.TorsoYaw, phase) * fade,
+            gait * Cycle(GhoulCrawlTable.TorsoRoll, phase) * fade,
+            gait * Cycle(GhoulCrawlTable.HeadYaw, phase) * fade,
+            gait * Cycle(GhoulCrawlTable.HeadRoll, phase) * fade);
+    }
+
+    /// <summary>
+    /// The turn of each part about its pivot, in the order of <see cref="Parts"/>: the lift of <see cref="Angles"/>, for the torso and the
+    /// head also the yaw and roll of <see cref="Sway"/> (first roll, then yaw, then lift - the order of the design probe).
+    /// </summary>
+    public static void Turns(GhoulMotion motion, Span<Matrix4x4> turns)
+    {
+        if (turns.Length != Parts.Count)
+        {
+            throw new ArgumentException($"The ghoul has {Parts.Count} parts.", nameof(turns));
+        }
+
+        Span<float> degrees = stackalloc float[Parts.Count];
+        Angles(motion, degrees);
+        var sway = Sway(motion);
+        for (var i = 0; i < turns.Length; i++)
+        {
+            turns[i] = Rig.Lift(degrees[i]);
+        }
+
+        turns[0] = Turn(sway.TorsoRoll, sway.TorsoYaw, turns[0]);
+        turns[1] = Turn(sway.HeadRoll, sway.HeadYaw, turns[1]);
+    }
+
+    private static Matrix4x4 Turn(float rollDegrees, float yawDegrees, Matrix4x4 lift) =>
+        Matrix4x4.CreateRotationZ(Radians(rollDegrees)) * Matrix4x4.CreateRotationY(Radians(yawDegrees)) * lift;
+
+    private static float Radians(float degrees) => degrees * MathF.PI / 180f;
+
+    /// <summary>How strongly the crawling cycle counts: 0 resting .. 1, eased (smoothstep) so it neither starts nor stops with a jerk.</summary>
+    private static float GaitWeight(GhoulMotion motion)
+    {
+        var x = Math.Clamp(motion.Crawl, 0f, 1f);
+        return x * x * (3f - (2f * x));
+    }
+
+    private static float Gait(float[] cycle, float phase, float gait, float rest) => rest + (gait * (Cycle(cycle, phase) - rest));
+
+    /// <summary>While winding up, the crawling fades out and the part goes to its wound-up angle.</summary>
+    private static float Wound(float gait, float woundUp, float windUp) => (gait * (1f - windUp)) + (woundUp * windUp);
+
+    /// <summary>The value of a one-cycle table at a phase (radians, any size, also negative), between the two samples around it.</summary>
+    private static float Cycle(float[] table, float phase)
+    {
+        var count = GhoulCrawlTable.Count;
+        var position = phase / (2f * MathF.PI) % 1f;
+        if (position < 0f)
+        {
+            position += 1f;
+        }
+
+        position *= count;
+        var index = (int)MathF.Floor(position) % count;
+        var blend = position - MathF.Floor(position);
+        return table[index] + ((table[(index + 1) % count] - table[index]) * blend);
     }
 }

@@ -75,10 +75,18 @@ public sealed record EnemyStatusReadout(int EnemyId, Vector3 Feet, float Height,
     /// The display for every enemy that is alive, not hidden and carries at least one effect. A dead enemy shows none,
     /// even while its effects still run out (issue #506, from the review of #756).
     /// </summary>
-    public static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world) => Of(world, StatusLooks.All);
+    public static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world) => Of(world, StatusLooks.All, null);
+
+    /// <summary>
+    /// The same with the crawling of the ghouls as the drawing has them (<paramref name="gaitOf"/>: ghoul id to crawling phase and
+    /// weight, null for none): the rime and the flames sit on the body as it is shown.
+    /// </summary>
+    public static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world, Func<int, GhoulMotion?> gaitOf) => Of(world, StatusLooks.All, gaitOf);
 
     /// <summary>The same with another table of looks (for tests with more kinds than the game has yet).</summary>
-    internal static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world, IReadOnlyList<StatusLook> looks)
+    internal static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world, IReadOnlyList<StatusLook> looks) => Of(world, looks, null);
+
+    private static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world, IReadOnlyList<StatusLook> looks, Func<int, GhoulMotion?>? gaitOf)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(looks);
@@ -108,8 +116,8 @@ public sealed record EnemyStatusReadout(int EnemyId, Vector3 Feet, float Height,
                 Floor = floor,
                 HeadOffset = (head.Position - body.Position) with { Y = 0f },
                 TimerLift = MathF.Max(StunLook.TimerLiftFor(lines, body.Radius), FlameLook.TimerLiftFor(lines, body.Radius)),
-                FlameSpots = flame ? FlamePlacement.Of(enemy) : [],
-                Cores = FrostCore.Of(enemy),
+                FlameSpots = flame ? FlamePlacement.Of(enemy, gaitOf?.Invoke(enemy.Id)) : [],
+                Cores = FrostCore.Of(enemy, gaitOf?.Invoke(enemy.Id)),
                 Disc = frost ? FrostDisc.Of(world.Level, enemy.ShownPosition, FrostLook.DiscRadiusFor(body.Radius), floor) : null,
             });
         }
