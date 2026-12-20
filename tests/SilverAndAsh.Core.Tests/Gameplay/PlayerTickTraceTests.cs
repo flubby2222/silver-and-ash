@@ -55,11 +55,14 @@ public class PlayerTickTraceTests
     // before the last fifth of its wait starts the wait again when drawn (the bots switch weapons). Only with both undone
     // (every carried weapon ticks as before AND PutAway has no effect) the traces give the checksums from before, byte for
     // byte; either half alone changes them. The Gorm duel stays as it was.
+    // Parcours seed 1 changed on purpose in #1281: a dodge or dash that finds the reload within
+    // player.reloadDashBuffer of its end no longer breaks it off. With the buffer at 0 the trace gives the checksum from
+    // before, byte for byte; seed 4 and the Gorm duel stay as they were.
     // Two parcours seeds: together their bots reach almost every line of the tick (one alone misses a few).
     private const string GormDuelChecksum = "CB10AB140E69229310C9B4CAFFB352402FA98D96631F3EAE9257536A3947B65A";
 
     [Theory]
-    [InlineData(1, "CE52CCABFDDF21C83A80C2653D096FE8E29E483CD59CB9AE70A66DE780B0AC00")]
+    [InlineData(1, "51D32D90623748805A0ED165181A9B796AEFAFF6ECBB8A63AC553DB0A2B36EBC")]
     [InlineData(4, "D0327D2AD308054E9753A8949BBAB768C9F21755CEDFA98D3B9A643DFDE35176")]
     public void A_bot_run_through_a_parcours_gives_the_same_trace_as_before(int seed, string checksum)
     {
