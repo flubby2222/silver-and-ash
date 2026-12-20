@@ -102,3 +102,20 @@ Skript: `kessel_effekt_r2.py` (lädt Runde 1, setzt `kessel_szene.FLAT_SOUP = Tr
 Messwerte (Spielentfernung): Tropfen 2 bis 3 px bei 2 m, 2 px bei 4 m, 2 bis 6 px aus 1 m; Dampfzelle 7 / 3 / 11 px; Sud sichtbar 5348 px (2 m) und 714 px (4 m), 47,8 % bzw. 66,2 % vom Rand verdeckt; Anteil Sudfläche mit Licht-/Schattenstufe 8 bis 19 %; Feuerlicht unverändert (kochen ±24 %).
 
 Ehrliches Urteil aus den Streifen: aus 1 m liest es als zähes, quellendes Brodeln (Hügel mit heller und dunkler Seite, Krater, Tropfen), nicht mehr als Kreise; die Wirkung ist eher träge-dickflüssig als wild. Bei 2 m ist es nur noch Unruhe der Fläche plus Tropfen, bei 4 m tragen die Tropfen allein. Dampf ist sehr zurückhaltend und im Dunkeln kaum zu sehen.
+
+## Runde 3 (nur Dampf; Urteil des Menschen zu Runde 2: "Passt, Dampf nachbessern")
+
+Skript: `kessel_effekt_r3.py` (lädt Runde 2 und ersetzt nur `draw_steam`; Sud, Feuer, Licht, Tropfen unverändert). Neu: `clips/r3_{a,b}_{nah,2m,4m}.(gif|mp4)`, `streifen/r3_*.png`, `r3_messwerte.json`. Zweimal gelaufen, Messwerte byteidentisch.
+
+Was am Dampf der Runde 2 störte: Rasterblöcke von 3 bis 11 px, dunkel (Stein 6 bis 8, dunkler als die Wand), deckend, direkt über dem Sud. Jetzt: durchscheinender Schleier, Mischung mit dem hellsten Stein (Stufe 14, mit Laternenabfall), unten bis 22 % vom Feuer warm angehaucht, drei Deckungsstufen (0,26 / 0,42 / 0,60) mit Punktmuster, Raster 2 x 2 px (Bild selbst 1 px mit 4 x 4-Körnung, vorher 3 bis 11 px). Über dem Kesselrand sichtbar, unmittelbar darüber auf 25 % abgeschwächt (Anstieg bis 0,22 m Höhe). Tiefentest wie die Kesselmitte, also hinter der vorderen Wand.
+
+- **a, breiter Schleier:** 7 Säulen, 3 Schwaden je Säule, Radius 13 bis 37 cm, weitet sich und dünnt aus.
+- **b, einzelne Fahnen:** 5 Säulen, Radius 6 bis 15 cm, schlängelnd.
+
+Verdeckung des sichtbaren Suds durch Dampf (Anteil der Sudpixel mit Dampf, Bereich je Bild / Mittel; gewichtet mit Deckung in Klammern, Maximum):
+| | nah (1 m) | 2 m | 4 m |
+|---|---|---|---|
+| a | 23,6 bis 26,8 % / 25,4 % (10,1 %) | 16,4 bis 22,8 % / 19,8 % (6,9 %) | 7,0 bis 21,1 % / 13,7 % (5,5 %) |
+| b | 3,9 bis 8,1 % / 6,0 % (2,9 %) | 0,4 bis 3,8 % / 2,0 % (1,0 %) | 0,0 bis 0,1 % / 0,0 % (0,0 %) |
+
+Ehrlich: b liest bei 2 m deutlich als aufsteigende Dampffahnen (hell, durchscheinend, fein gekörnt) und verdeckt den Sud kaum; bei 4 m fast verschwunden, wie verlangt. a liest als Dunstschleier, hängt aber im Nah-Clip wie eine leichte Trübung über der hinteren Sudhälfte (grauer Film), das ist die Schwäche. Empfehlung: b.
