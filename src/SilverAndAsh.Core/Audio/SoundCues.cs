@@ -150,8 +150,15 @@ public enum SoundKind
     VampiricEquipmentTaken,
 
     /// <summary>
-    /// A player gains a skill point: a level up, which offers one boon to choose (issue #375). A deep strike with a
-    /// short dark choir, chosen by the human in the listening test of issue #372.
+    /// A player levels up: the experience bar is full and starts anew (issue #1333). Set J-b of the listening test of
+    /// issue #1262 (0.96 s, <see cref="SoundBoard.LevelUpSoundSeconds"/>): a rising run of bright, damped bell tones.
+    /// </summary>
+    LevelUp,
+
+    /// <summary>
+    /// A player gains a skill point with a level up (issue #1333; <see cref="SkillPointGained"/>). Set J-b of the listening
+    /// test of issue #1262 (0.42 s): the answer to the level up's run, which it follows
+    /// (<see cref="SoundBoard.FollowUpDelaySeconds"/>). Until issue #1333 the level up played the strike with choir of issue #375.
     /// </summary>
     SkillPoint,
 
@@ -500,7 +507,7 @@ public static class SoundBoard
     /// the end of the consecration (issue #291); a bat's wing beat, warnings, spit, bite, missed dive, hit and death
     /// (issue #297); Gorm's steps, a warning of its own for each of his three attacks, the hammer's impact, the chain,
     /// the throw and the hook's hit, a hit on his body or head, his roar and his death (issue #298); taking equipment,
-    /// a Vampiric piece with a sound of its own (issue #317); a skill point from a level up (issue #375); the events
+    /// a Vampiric piece with a sound of its own (issue #317); a level up and the skill point it brings, one after the other (issue #1333); the events
     /// of <see cref="KindsByEventType"/> - a blow on a column by its stage and the column's break (issue #605), the boss
     /// door swinging shut or open (issue #569), a portcullis falling or rising (issue #558), a throw into Sirius' Relief
     /// and its luck (issue #815), a thrown knife sticking in a target or in stone (issue #820) and glancing off stone (issue #822).
@@ -539,7 +546,8 @@ public static class SoundBoard
         Sound<PlayerDodged>(table, SoundKind.Dash);
         Sound<PlayerLanded>(table, landed => landed.FallHeight >= LandingSoundMinimumFallHeight ? SoundKind.Land : null);
         Sound<ConsecrationEnded>(table, SoundKind.ConsecrationEnded);
-        Sound<LevelUp>(table, SoundKind.SkillPoint);
+        Sound<LevelUp>(table, SoundKind.LevelUp);
+        Sound<SkillPointGained>(table, SoundKind.SkillPoint);
 
         // Ghouls.
         Sound<GhoulWindUp>(table, SoundKind.GhoulWindUp);
@@ -786,6 +794,24 @@ public static class SoundBoard
     public static int ChargeLeadTicks(SoundKind kind) =>
         SimulationClock.SecondsToTicks(ChargeMarkSeconds.GetValueOrDefault(kind));
 
+    /// <summary>How long the level up sound runs (set J-b of issue #1262: 0.96 s with its fade-out), so the skill point sound waits for its end.</summary>
+    public const float LevelUpSoundSeconds = 0.96f;
+
+    /// <summary>
+    /// The sounds that wait before they play (issue #1333): a skill point does not play with the level up but when its sound
+    /// has ended. A kind without an entry plays in the tick of its event. Of several events of one kind within the wait only
+    /// the last counts, so a jump over several levels gives one sequence, not a pile of sounds.
+    /// </summary>
+    public static ImmutableDictionary<SoundKind, float> FollowUpDelaySeconds { get; } =
+        new Dictionary<SoundKind, float>
+        {
+            [SoundKind.SkillPoint] = LevelUpSoundSeconds,
+        }.ToImmutableDictionary();
+
+    /// <summary>How many ticks the sound of <paramref name="kind"/> waits after its event (<see cref="FollowUpDelaySeconds"/>), rounded up so it never overlaps; 0 plays at once.</summary>
+    public static int FollowUpDelayTicks(SoundKind kind) =>
+        FollowUpDelaySeconds.TryGetValue(kind, out var seconds) ? (int)Math.Ceiling(seconds * SimulationClock.TicksPerSecond) : 0;
+
     private static SoundKind? Lookup<TKey>(ImmutableDictionary<TKey, SoundKind> table, TKey key)
         where TKey : notnull =>
         table.TryGetValue(key, out var kind) ? kind : null;
@@ -859,6 +885,9 @@ public sealed class SoundCues
     // Charge sounds by player (issue #776): planned, or playing and not yet at their end mark.
     private readonly Dictionary<int, PendingCharge> _charges = [];
 
+    // Sounds that wait for their time (issue #1333): kind, the tick it plays and its mix.
+    private readonly List<PendingFollowUp> _followUps = [];
+
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
 
@@ -916,6 +945,7 @@ public sealed class SoundCues
     /// <summary>Stops every charge sound and every reload sound that plays (a new run replaces the world it belonged to) and forgets the plans.</summary>
     public IReadOnlyList<SoundCue> StopCharges()
     {
+        _followUps.Clear();
         var cues = new List<SoundCue>();
         foreach (var playerId in _charges.Keys.ToList())
         {
@@ -966,6 +996,11 @@ public sealed class SoundCues
                 continue;
             }
 
+            if (PlanFollowUp(kind, mix, now))
+            {
+                continue;
+            }
+
             if (!mixes.TryGetValue(kind, out var heard))
             {
                 kinds.Add(kind);
@@ -1006,10 +1041,47 @@ public sealed class SoundCues
             cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.SoundVolume * mix.Volume, mix.Pan));
         }
 
+        AddDueFollowUps(pack, cues);
         AddChargeCues(tick, pack, mixFor, cues);
         AddReloadStops(tick, cues);
         return cues;
     }
+
+    /// <summary>
+    /// Plans <paramref name="kind"/> for later if it has a wait (<see cref="SoundBoard.FollowUpDelaySeconds"/>, issue #1333)
+    /// and returns true then; one that is already planned moves to the new time, so there is never more than one. Out of earshot (no volume) it is never planned.
+    /// </summary>
+    private bool PlanFollowUp(SoundKind kind, SoundMix mix, long now)
+    {
+        var delay = SoundBoard.FollowUpDelayTicks(kind);
+        if (delay == 0)
+        {
+            return false;
+        }
+
+        // A level up that comes while the point waits starts its own sound: the one point sound moves back behind it.
+        _followUps.RemoveAll(pending => pending.Kind == kind);
+        _followUps.Add(new PendingFollowUp(kind, now + delay, mix));
+        return true;
+    }
+
+    /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come, in the order they were planned.</summary>
+    private void AddDueFollowUps(SoundPack pack, List<SoundCue> cues)
+    {
+        foreach (var pending in _followUps.Where(pending => _tick >= pending.DueTick).ToList())
+        {
+            _followUps.Remove(pending);
+            var files = pack.Variants(pending.Kind);
+            if (!files.IsEmpty)
+            {
+                cues.Add(new SoundCue(
+                    pending.Kind, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.SoundVolume * pending.Mix.Volume, pending.Mix.Pan));
+            }
+        }
+    }
+
+    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays.</summary>
+    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix);
 
     /// <summary>
     /// The charge sounds (<see cref="SoundBoard.ChargeKinds"/>, issue #776): a <see cref="MeleeChargeStarted"/> plans

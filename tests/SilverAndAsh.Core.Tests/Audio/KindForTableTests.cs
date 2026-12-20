@@ -92,6 +92,7 @@ public class KindForTableTests
         yield return ("GormChargeCrashed", new GormChargeCrashed(1, null));
         yield return ("GormChargeCrashed column", new GormChargeCrashed(1, column));
         yield return ("LevelUp", new LevelUp(0, 2));
+        yield return ("SkillPointGained", new SkillPointGained(0, 1));
         yield return ("WellOfSiriusUsed", new WellOfSiriusUsed(0));
         yield return ("WellOfSiriusGave", new WellOfSiriusGave(0));
         yield return ("TeleporterUnlocked", new TeleporterUnlocked(1, 0, Vector3.Zero));
@@ -297,7 +298,8 @@ public class KindForTableTests
         GormDied => GormDied
         GormChargeCrashed => GormSlam
         GormChargeCrashed column => GormSlam
-        LevelUp => SkillPoint
+        LevelUp => LevelUp
+        SkillPointGained => SkillPoint
         WellOfSiriusUsed => WellThrow
         WellOfSiriusGave => WellLuck
         TeleporterUnlocked => TeleporterUnlocked
