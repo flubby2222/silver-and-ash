@@ -1,0 +1,25 @@
+D: sichtbare Bodenflaeche im Ring 113513 px; mittlere Helligkeit dort Tick 0: 56.6, hoechste Ankuendigung: 59.4 (+5 %), hoechste Ausloesung: 66.6 (+18 %)
+D: Ankuendigung max Flaeche 0 px (Tick 0); Ausloesung max Flaeche/Teile 20; Ring sichtbar Ticks 72 bis 105
+D: Tick 80: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 0
+D: Tick 90: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 0
+D: Heilzeichen: 2 Teile gleichzeitig, Seitenlaenge 24 bis 24 px bei 7.0 m Abstand, Dauer 54 Ticks = 0.90 s
+D: Zeiten: Ankuendigung 72 Ticks = 1.2 s, Ring 24 Ticks = 0.40 s (Geschwindigkeit 10.0 m/s), Gesamt 150 Ticks
+D: Partikel gleichzeitig: hoechstens 64 (Tick 48); Tick 40: 54, Tick 80: 64, Tick 100: 0; Teilchen-Zeichnungen insgesamt 3840
+D: groesster Partikel 7 px (Kappe 7); in 4 bis 6 m Tiefe (Hoehe des Waechters) hoechstens 7 px, kleinster 3 px
+E: sichtbare Bodenflaeche im Ring 113513 px; mittlere Helligkeit dort Tick 0: 56.6, hoechste Ankuendigung: 60.8 (+7 %), hoechste Ausloesung: 71.6 (+26 %)
+E: Ankuendigung max Flaeche 1878 px (Tick 47); Ausloesung max Flaeche/Teile 20; Ring sichtbar Ticks 72 bis 105
+E: Tick 80: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 10
+E: Tick 90: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 8
+E: Heilzeichen: 2 Teile gleichzeitig, Seitenlaenge 24 bis 24 px bei 7.0 m Abstand, Dauer 54 Ticks = 0.90 s
+E: Zeiten: Ankuendigung 72 Ticks = 1.2 s, Ring 24 Ticks = 0.40 s (Geschwindigkeit 10.0 m/s), Gesamt 150 Ticks
+E: Partikel gleichzeitig: hoechstens 48 (Tick 92); Tick 40: 0, Tick 80: 24, Tick 100: 32; Teilchen-Zeichnungen insgesamt 1152
+E: groesster Partikel 7 px (Kappe 7); in 4 bis 6 m Tiefe (Hoehe des Waechters) hoechstens 5 px, kleinster 3 px
+F: sichtbare Bodenflaeche im Ring 113513 px; mittlere Helligkeit dort Tick 0: 56.6, hoechste Ankuendigung: 59.4 (+5 %), hoechste Ausloesung: 66.6 (+18 %)
+F: Ankuendigung max Flaeche 0 px (Tick 0); Ausloesung max Flaeche/Teile 20; Ring sichtbar Ticks 72 bis 105
+F: Tick 80: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 0
+F: Tick 90: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 0
+F: Heilzeichen: 2 Teile gleichzeitig, Seitenlaenge 24 bis 24 px bei 7.0 m Abstand, Dauer 54 Ticks = 0.90 s
+F: Zeiten: Ankuendigung 72 Ticks = 1.2 s, Ring 24 Ticks = 0.40 s (Geschwindigkeit 10.0 m/s), Gesamt 150 Ticks
+F: Partikel gleichzeitig: hoechstens 66 (Tick 102); Tick 40: 13, Tick 80: 32, Tick 100: 62; Teilchen-Zeichnungen insgesamt 4178
+F: groesster Partikel 7 px (Kappe 7); in 4 bis 6 m Tiefe (Hoehe des Waechters) hoechstens 7 px, kleinster 3 px
+Innensicht: Waechter 3.72 m vom Spieler (Umkreis 4.0 m), der Ring erreicht den Spieler bei Tick 94
