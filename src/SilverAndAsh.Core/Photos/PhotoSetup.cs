@@ -23,6 +23,11 @@ public sealed record PhotoSetup(GameWorld World)
     public PhotoMenu Menu { get; init; }
 
     /// <summary>
+    /// With <see cref="PhotoMenu.LevelUp"/>: the card of the offer the window points at (a photo has no mouse); null: none.
+    /// </summary>
+    public int? BoonPointed { get; init; }
+
+    /// <summary>
     /// True for the model probe: the single target stands for a model a designer wants to see under game conditions.
     /// The game may draw it with another view than the placeholder.
     /// </summary>
@@ -102,7 +107,7 @@ public sealed record PhotoSetup(GameWorld World)
 
 /// <summary>
 /// A menu a photo shows (issue #349): none, the title screen, the pause menu, the settings opened from it or the
-/// question before quitting (issue #371), or the destination choice of the teleporters over the game (issue #480).
+/// question before quitting (issue #371), the destination choice of the teleporters over the game (issue #480) or the level up window (issue #1326).
 /// </summary>
 public enum PhotoMenu
 {
@@ -112,4 +117,5 @@ public enum PhotoMenu
     Settings,
     Quit,
     Travel,
+    LevelUp,
 }

@@ -183,7 +183,7 @@ internal sealed class FrameInput
         boonOpenSeconds = BoonOpen ? boonOpenSeconds + Raylib.GetFrameTime() : 0f;
         if (BoonOpen && !Frozen)
         {
-            chosenBoon ??= BoonWindow.Pick(session.Player.CurrentOffer, boonOpenSeconds);
+            chosenBoon ??= BoonWindow.Pick(session.GameWorld, session.Player, boonOpenSeconds);
         }
     }
 

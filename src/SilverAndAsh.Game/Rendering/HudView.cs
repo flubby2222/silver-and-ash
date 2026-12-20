@@ -228,6 +228,24 @@ internal sealed class HudView : IDisposable
         PixelText.Draw(text, left, line.Top, line.FontSize, HintColor);
     }
 
+    /// <summary>
+    /// Draws the part <paramref name="name"/> (a sign of the HUD's atlas) whole, its middle at (<paramref name="centreX"/>,
+    /// <paramref name="centreY"/>) of the 2D mode that is on - the level up window shows the blade and the eye so.
+    /// Nothing for a name the atlas does not have.
+    /// </summary>
+    public void DrawIcon(string name, int centreX, int centreY)
+    {
+        if (!_parts.Contains(name))
+        {
+            return;
+        }
+
+        var fine = _parts[name];
+        var width = fine.Width / _atlas.Scale;
+        var height = fine.Height / _atlas.Scale;
+        DrawPart(new HudPlacedPart(name, centreX - (width / 2), centreY - (height / 2), int.MaxValue));
+    }
+
     private void DrawPart(HudPlacedPart part)
     {
         var piece = _atlas.Piece(part);
