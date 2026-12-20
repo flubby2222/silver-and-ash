@@ -1,0 +1,19 @@
+Waechter in Bildzeilen 171 bis 364 = 193 Bildpunkte hoch bei 5.0 m
+A: sichtbare Bodenflaeche im Ring 113513 px; mittlere Helligkeit dort Tick 0: 56.6, hoechste Ankuendigung: 61.8 (+9 %), hoechste Ausloesung: 77.0 (+36 %)
+A: Ankuendigung max Flaeche 2553 px (Tick 47); Ausloesung max Flaeche/Teile 55416; Ring sichtbar Ticks 72 bis 107
+A: Tick 80: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 13
+A: Tick 90: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 7
+A: Heilzeichen: 3 Teile gleichzeitig, Seitenlaenge 7 bis 7 px bei 7.0 m Abstand, Dauer 54 Ticks = 0.90 s
+A: Zeiten: Ankuendigung 72 Ticks = 1.2 s, Ring 24 Ticks = 0.40 s (Geschwindigkeit 10.0 m/s), Gesamt 150 Ticks
+B: sichtbare Bodenflaeche im Ring 113513 px; mittlere Helligkeit dort Tick 0: 57.9, hoechste Ankuendigung: 78.1 (+35 %), hoechste Ausloesung: 113.5 (+96 %)
+B: Ankuendigung max Flaeche 27822 px (Tick 71); Ausloesung max Flaeche/Teile 65246; Ring sichtbar Ticks 72 bis 113
+B: Tick 80: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 41
+B: Tick 90: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 20
+B: Heilzeichen: 4 Teile gleichzeitig, Seitenlaenge 7 bis 7 px bei 7.0 m Abstand, Dauer 54 Ticks = 0.90 s
+B: Zeiten: Ankuendigung 72 Ticks = 1.2 s, Ring 24 Ticks = 0.40 s (Geschwindigkeit 10.0 m/s), Gesamt 150 Ticks
+C: sichtbare Bodenflaeche im Ring 113513 px; mittlere Helligkeit dort Tick 0: 56.6, hoechste Ankuendigung: 73.2 (+29 %), hoechste Ausloesung: 85.4 (+51 %)
+C: Ankuendigung max Flaeche 12456 px (Tick 69); Ausloesung max Flaeche/Teile 16; Ring sichtbar Ticks 72 bis 105
+C: Tick 80: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 0
+C: Tick 90: geaenderte Bildzeilen in den 40 Zeilen ueber den Fuessen des Waechters: 2
+C: Heilzeichen: 2 Teile gleichzeitig, Seitenlaenge 24 bis 24 px bei 7.0 m Abstand, Dauer 54 Ticks = 0.90 s
+C: Zeiten: Ankuendigung 72 Ticks = 1.2 s, Ring 24 Ticks = 0.40 s (Geschwindigkeit 10.0 m/s), Gesamt 150 Ticks
