@@ -133,6 +133,8 @@ gorm-shockwave | ticks 120 menu None ----S | Gorm's shock wave half way out (6 m
 gorm-crash-wave | ticks 1 menu None ----- | Gorm has run into a wall in his charge; the small shock wave round his feet is about half way out (issue #1253).
 gorm-crash-rebound | ticks 1 menu None ----- | Gorm thrown back from the wall after his charge, his wave already gone, seen from behind, his face to the wall (issue #1253).
 gorm-phase2 | ticks 600 menu None ----S | Gorm in phase 2 (half his health gone, red marks), 10 m away in his boss room, at the end of his roar (issue #249).
+gorm-stones-early | ticks 1 menu None ----- | Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).
+gorm-stones-late | ticks 1 menu None ----- | The same stones shortly before they land: the discs nearly fill their rings (issue #1045).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
 stairs-10m | ticks 600 menu None ----S | Like stairs-4m, from 10 m: what is left of its outline at that distance (issue #300).
 gorm-loot-4m | ticks 90 menu None --O-- | Gorm dead on his back in his boss room, seen from 4 m, from his front and side: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issue #833).

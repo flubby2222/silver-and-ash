@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\SilverAndAsh.Game\Audio\Mixer\*.cs" Link="Audio\Mixer\%(Filename)%(Extension)" />
     <!-- The roar of Gorm (issue #1240): its time course, the shake and the rings are pure arithmetic - compiled into the tests. -->
     <Compile Include="..\..\src\SilverAndAsh.Game\Rendering\Roar\*.cs" Link="Rendering\Roar\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\SilverAndAsh.Game\Rendering\StoneZone\StoneZoneLook.cs" Link="Rendering\StoneZone\StoneZoneLook.cs" />
   </ItemGroup>
 
   <ItemGroup>

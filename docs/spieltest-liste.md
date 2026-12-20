@@ -83,6 +83,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 23 | Lebensbalken: wächst mit jeder Stärkung weniger, höchstens 205 Spalten; Nieten unter dem mittleren Strich (vorläufig). | #973, #1058 | Spiel, viele Stärkungen, Bosskampf | Passt die Länge? Sitzt der Bossbalken richtig? | offen | |
 | 24 | Jäger: Gürtel in Gurtfarbe und flach; Schatten der Mantelschöße nur am Saum; Jäger steht als ganze Figur im Ausstellungsraum. | #938, #1074, #948 | Ausstellungsraum | Stimmt die Figur neben den Gegnern (Größe, Farben)? | offen | |
 | 25 | Musik: `music.bossVolume` (1,99) wirkt jetzt im Spiel; die Bossmusik ist etwa 6 dB lauter als bisher (bis hierher lief sie wegen eines Fehlers mit Lautstärke 1; die Anhebungen aus #1229 und #1251 kamen nie an) (vorläufig). | #1294 | Spiel, Bosskampf und zurück in den Vorraum | Ist die Bossmusik jetzt laut genug, zu laut oder kratzig? Springt die Lautstärke beim Wechsel von Katakomben, Vorraum und Bosskampf, oder geht sie weich über? | offen | |
+| 26 | Gorm, Phase 2: Einschlagzonen der Steine als grau-weißer Ring mit sich füllender Scheibe; Vorwarnzeit 1,5 s statt 1 s (vorläufig). | #1045 | Spiel, Bosskampf Phase 2 (Hammerschläge) | Siehst du die Einschlagzonen rechtzeitig, reicht die Zeit zum Ausweichen? Liest du an der Scheibe, wie lange es noch dauert? | offen | |
 
 ### Ohne Frage (nichts zu spielen)
 

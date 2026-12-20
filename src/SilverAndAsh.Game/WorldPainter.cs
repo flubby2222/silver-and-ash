@@ -7,6 +7,7 @@ using SilverAndAsh.Core.Showroom;
 using SilverAndAsh.Core.World;
 using SilverAndAsh.Game.Rendering;
 using SilverAndAsh.Game.Rendering.Roar;
+using SilverAndAsh.Game.Rendering.StoneZone;
 
 namespace SilverAndAsh.Game;
 
@@ -164,6 +165,10 @@ internal sealed class WorldPainter : IDisposable
             session.GormView.Draw(gorm, frameSeconds);
             session.GormView.DrawEffects(gorm);
             shockwaveView.Draw(gorm);
+            if (!gorm.IsDead)
+            {
+                StoneZonePass.Draw(gorm, levelShader);
+            }
         }
 
         foreach (var bat in session.GameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
