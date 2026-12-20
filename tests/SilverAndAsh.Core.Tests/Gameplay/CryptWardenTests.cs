@@ -20,10 +20,11 @@ public class CryptWardenTests
 
     // A hall 7 cells wide and 14 deep: the player in the middle column (row 4, looking along +Z), room behind it.
     // The warden stands <paramref name="cellsAhead"/> cells in front of it.
-    private static GameWorld Hall(int cellsAhead = 1, Balance? balance = null) =>
+    private static GameWorld Hall(int cellsAhead = 1, Balance? balance = null, int seed = 0) =>
         new(
             LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 14).Select(row => row == PlayerRow ? "...P..." : "......."))).WithEnemies([], [], null, [(3, PlayerRow + cellsAhead)]),
-            balance: balance ?? Balance.Default);
+            seed,
+            balance ?? Balance.Default);
 
     private static int ExpectedFrontDamage(int baseDamage) => Math.Max(1, (int)MathF.Round(baseDamage * Values.FrontDamageFactor, MidpointRounding.AwayFromZero));
 
@@ -163,34 +164,81 @@ public class CryptWardenTests
     }
 
     [Fact]
-    public void A_killed_warden_leaves_a_consumable_and_never_silver_or_a_key()
+    public void A_killed_warden_always_leaves_silver_in_its_range_and_one_to_three_blood_vials()
     {
-        var always = Balance.Default with { Drops = Balance.Default.Drops with { CryptWardenChance = 1f } };
-        for (var seed = 0; seed < 12; seed++)
+        // Issue #1304: the strong elite always drops silver and vials; the key is a chance of its own (none here).
+        var noKey = Balance.Default with { Keys = Balance.Default.Keys with { CryptWardenChance = 0f } };
+        var silverSeen = new HashSet<int>();
+        var vialCountsSeen = new HashSet<int>();
+        for (var seed = 0; seed < 200; seed++)
         {
-            var world = Hall(cellsAhead: 6, balance: always);
+            var world = Hall(cellsAhead: 6, balance: noKey, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
             var events = Run(world, PlayerInput.None, 3);
 
-            Assert.Single(world.Pickups);
-            Assert.Contains(events, e => e is PickupDropped);
-            Assert.Empty(world.Loot);
+            var silver = Assert.Single(world.Loot, loot => loot.Kind == LootKind.Silver);
+            Assert.InRange(silver.Amount, Balance.Default.Silver.CryptWardenMin, Balance.Default.Silver.CryptWardenMax);
+            Assert.InRange(world.Pickups.Count, Balance.Default.Drops.CryptWardenVialsMin, Balance.Default.Drops.CryptWardenVialsMax);
+            Assert.All(world.Pickups, pickup => Assert.Equal(ConsumableKind.BloodVial, pickup.Kind));
+            Assert.Equal(world.Pickups.Count, events.Count(e => e is PickupDropped));
+            Assert.DoesNotContain(events, e => e is KeyDropped);
+            silverSeen.Add(silver.Amount);
+            vialCountsSeen.Add(world.Pickups.Count);
+        }
+
+        // Over many seeds both ends of both ranges come up (a fixed amount would hide a broken draw).
+        Assert.Contains(Balance.Default.Silver.CryptWardenMin, silverSeen);
+        Assert.Contains(Balance.Default.Silver.CryptWardenMax, silverSeen);
+        Assert.Contains(Balance.Default.Drops.CryptWardenVialsMin, vialCountsSeen);
+        Assert.Contains(Balance.Default.Drops.CryptWardenVialsMax, vialCountsSeen);
+    }
+
+    [Fact]
+    public void A_killed_warden_leaves_no_key_if_the_key_chance_is_zero()
+    {
+        var never = Balance.Default with { Keys = Balance.Default.Keys with { CryptWardenChance = 0f } };
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var world = Hall(cellsAhead: 6, balance: never, seed: seed);
+            world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
+
+            var events = Run(world, PlayerInput.None, 3);
+
             Assert.DoesNotContain(events, e => e is KeyDropped);
         }
     }
 
     [Fact]
-    public void A_killed_warden_leaves_nothing_if_the_chance_is_zero()
+    public void A_killed_warden_always_leaves_a_key_if_the_key_chance_is_one()
     {
-        var never = Balance.Default with { Drops = Balance.Default.Drops with { CryptWardenChance = 0f } };
-        var world = Hall(cellsAhead: 6, balance: never);
-        world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
+        var always = Balance.Default with { Keys = Balance.Default.Keys with { CryptWardenChance = 1f } };
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var world = Hall(cellsAhead: 6, balance: always, seed: seed);
+            world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-        RunTicks(world, PlayerInput.None, 3);
+            var events = Run(world, PlayerInput.None, 3);
 
-        Assert.Empty(world.Pickups);
-        Assert.Empty(world.Loot);
+            Assert.Single(events.OfType<KeyDropped>());
+        }
+    }
+
+    [Fact]
+    public void A_killed_warden_leaves_a_key_by_its_chance_over_many_seeds()
+    {
+        var chance = Balance.Default.Keys.CryptWardenChance;
+        var seeds = 600;
+        var keys = 0;
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var world = Hall(cellsAhead: 6, seed: seed);
+            world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
+
+            keys += Run(world, PlayerInput.None, 3).Count(e => e is KeyDropped);
+        }
+
+        Assert.InRange(keys / (float)seeds, chance - 0.07f, chance + 0.07f);
     }
 
     // The stun of the real flow: what the world gives an enemy (not a number of its own).

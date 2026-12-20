@@ -177,19 +177,18 @@ public class ChestPlacementTests
     }
 
     [Theory]
-    [InlineData(ChestTier.Beggar, 10, 20)]
-    [InlineData(ChestTier.Guard, 20, 35)]
-    [InlineData(ChestTier.King, 40, 60)]
-    [InlineData(ChestTier.Vampire, 80, 120)]
-    public void Each_tier_holds_its_silver_and_maybe_a_blood_vial(ChestTier tier, int min, int max)
+    [InlineData(ChestTier.Beggar)]
+    [InlineData(ChestTier.Guard)]
+    [InlineData(ChestTier.King)]
+    [InlineData(ChestTier.Vampire)]
+    public void Each_tier_is_placed_by_its_share_and_holds_no_silver_or_vial_of_its_own(ChestTier tier)
     {
+        // Issue #1304: a chest plan has no silver and no vial any more; what a chest gives is rolled when it is opened.
         var chests = AllChests(Only(tier)).Select(pair => pair.Chest).ToList();
-        var vialChance = Standard.Of(tier).BloodVialChance;
 
-        Assert.All(chests, chest => Assert.InRange(chest.Silver, min, max));
-        Assert.Contains(chests, chest => chest.Silver == min);
-        Assert.Contains(chests, chest => chest.Silver == max);
-        Assert.InRange(chests.Count(chest => chest.HasBloodVial) / (float)chests.Count, vialChance - 0.07f, vialChance + 0.07f);
+        Assert.NotEmpty(chests);
+        Assert.All(chests, chest => Assert.Equal(tier, chest.Tier));
+        Assert.DoesNotContain(typeof(ChestPlan).GetProperties(), property => property.Name is "Silver" or "HasBloodVial");
     }
 
     [Fact]

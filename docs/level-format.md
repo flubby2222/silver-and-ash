@@ -210,7 +210,7 @@ Kisten setzt [`ChestPlacement`](../src/SilverAndAsh.Core/World/ChestPlacement.cs
 - **Secret Rooms** bekommen **eine** stehende Kiste nach `secretShare`: Guard's 35 %, King's 50 %, Vampire's 15 %. Es gibt keine Beggar's, aber auch keine sichere Vampire's.
 - **Schatzräume** bekommen `chests.treasureChestsMin` … `treasureChestsMax` Kisten (Standard 1–2), die von Anfang an stehen. Die Stufe folgt `treasureShare` bzw. hinter dem Schloss `lockedTreasureShare` – dort ist es besser.
 - **Stufe:** Beggar's, Guard's, King's oder Vampire's Chest. Im nächsten Kampfraum gelten die `combatShareNear`-Anteile, im entferntesten die `combatShareFar`-Anteile, dazwischen gleitend. Weiter hinten wird es also etwas besser.
-- **Verschluss und Inhalt** (Silber, vielleicht eine Blutphiole) werden je Stufe gleich beim Bauen der Ebene gewürfelt: **gleicher Seed = gleiche Kisten**, egal wie man spielt.
+- **Verschluss und Inhalt** (seit #1304 nur noch ein Ausrüstungsstück oder nichts; Silber und Blutfläschchen kommen von Gegnern) werden je Stufe gleich beim Bauen der Ebene gewürfelt: **gleicher Seed = gleiche Kisten**, egal wie man spielt.
 - **Öffnen** mit F (aus der Nähe auf die Kiste schauen). Eine verschlossene Kiste braucht einen Schlüssel. Der Inhalt springt zum Spieler heraus und wird durch Drüberlaufen aufgenommen; die offene Kiste bleibt leer stehen.
 - Alle Werte stehen in `balance.json` unter `chests`, pro Stufe ein eigener Block.
 

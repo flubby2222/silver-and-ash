@@ -633,19 +633,50 @@ public class BalanceFileTests
     }
 
     [Fact]
-    public void More_minimum_than_maximum_chest_silver_falls_back_to_both_standards_of_that_tier()
+    public void More_minimum_than_maximum_warden_silver_falls_back_to_both_standards()
     {
-        var result = BalanceFile.Parse("""{ "chests": { "king": { "silverMin": 90, "silverMax": 50, "lockedChance": 0.2 } } }""");
+        var result = BalanceFile.Parse("""{ "silver": { "cryptWardenMin": 90, "cryptWardenMax": 50, "ghoulMin": 4, "ghoulMax": 6 } }""");
 
-        Assert.Equal(Balance.Default.Chests.King with { LockedChance = 0.2f }, result.Balance.Chests.King);
-        Assert.Contains(result.Warnings, w => w.Contains("chests.king.silverMin") && w.Contains("chests.king.silverMax"));
+        Assert.Equal(Balance.Default.Silver with { GhoulMin = 4, GhoulMax = 6 }, result.Balance.Silver);
+        Assert.Contains(result.Warnings, w => w.Contains("silver.cryptWardenMin") && w.Contains("silver.cryptWardenMax"));
+    }
+
+    [Fact]
+    public void More_minimum_than_maximum_warden_vials_fall_back_to_both_standards()
+    {
+        var result = BalanceFile.Parse("""{ "drops": { "cryptWardenVialsMin": 5, "cryptWardenVialsMax": 2 } }""");
+
+        Assert.Equal(Balance.Default.Drops, result.Balance.Drops);
+        Assert.Contains(result.Warnings, w => w.Contains("drops.cryptWardenVialsMin") && w.Contains("drops.cryptWardenVialsMax"));
+    }
+
+    [Theory]
+    [InlineData("""{ "keys": { "cryptWardenChance": 1.5 } }""", "keys.cryptWardenChance")]
+    [InlineData("""{ "keys": { "cryptWardenChance": -0.1 } }""", "keys.cryptWardenChance")]
+    [InlineData("""{ "keys": { "roomChance": 2 } }""", "keys.roomChance")]
+    public void Wrong_key_chances_fall_back_to_the_standard(string json, string name)
+    {
+        var result = BalanceFile.Parse(json);
+
+        Assert.Equal(Balance.Default.Keys, result.Balance.Keys);
+        Assert.Contains(result.Warnings, w => w.Contains(name));
+    }
+
+    [Fact]
+    public void The_removed_chest_silver_and_vial_keys_are_reported_and_change_nothing()
+    {
+        var result = BalanceFile.Parse("""{ "chests": { "king": { "silverMin": 40, "silverMax": 60, "bloodVialChance": 0.5 } } }""");
+
+        Assert.Equal(Balance.Default.Chests, result.Balance.Chests);
+        Assert.Contains(result.Warnings, w => w.Contains("chests.king.silverMin"));
+        Assert.Contains(result.Warnings, w => w.Contains("chests.king.bloodVialChance"));
     }
 
     [Fact]
     public void Chests_may_hold_nothing_and_never_stand_in_combat_rooms()
     {
         var result = BalanceFile.Parse("""
-            { "chests": { "combatRoomChance": 0, "vampire": { "treasureShare": 0, "lockedTreasureShare": 0, "secretShare": 0, "lockedChance": 0, "silverMin": 0, "silverMax": 0, "bloodVialChance": 0, "equipmentChance": 0 } } }
+            { "chests": { "combatRoomChance": 0, "vampire": { "treasureShare": 0, "lockedTreasureShare": 0, "secretShare": 0, "lockedChance": 0, "equipmentChance": 0 } } }
             """);
 
         Assert.Equal(0f, result.Balance.Chests.CombatRoomChance);
@@ -872,9 +903,9 @@ public class BalanceFileTests
     [Fact]
     public void Keys_may_never_drop()
     {
-        var result = BalanceFile.Parse("""{ "keys": { "roomChance": 0, "enemyChance": 0 } }""");
+        var result = BalanceFile.Parse("""{ "keys": { "roomChance": 0, "enemyChance": 0, "cryptWardenChance": 0 } }""");
 
-        Assert.Equal(new KeysBalance { RoomChance = 0f, EnemyChance = 0f }, result.Balance.Keys);
+        Assert.Equal(new KeysBalance { RoomChance = 0f, EnemyChance = 0f, CryptWardenChance = 0f }, result.Balance.Keys);
         Assert.Empty(result.Warnings);
     }
 

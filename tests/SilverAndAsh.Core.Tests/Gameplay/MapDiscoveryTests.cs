@@ -66,8 +66,8 @@ public class MapDiscoveryTests
         LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South)];
         ChestPlan[] chests =
         [
-            new(1, 5, 1, ChestTier.King, IsLocked: true, Silver: 20, HasBloodVial: false, RisesWhenCleared: false),
-            new(3, 5, 1, ChestTier.Guard, IsLocked: false, Silver: 10, HasBloodVial: false, RisesWhenCleared: true),
+            new(1, 5, 1, ChestTier.King, IsLocked: true, RisesWhenCleared: false),
+            new(3, 5, 1, ChestTier.Guard, IsLocked: false, RisesWhenCleared: true),
         ];
         var map = "#.P.#\n##.##\n#...#\n#...#\n#.G.#\n#...#\n##.##\n#...#\n#...#";
         return new GameWorld(LevelParser.Parse(map), 1, Balance.Default, doors, rooms, chests);
@@ -126,7 +126,7 @@ public class MapDiscoveryTests
             new(2, RoomKind.Corridor, "corridor", 0, 7, 5, 2, 2, Rows(7, 8), [], []),
         ];
         LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South)];
-        ChestPlan[] chests = [new(2, 4, 1, ChestTier.Beggar, IsLocked: false, Silver: 5, HasBloodVial: false, RisesWhenCleared: false)];
+        ChestPlan[] chests = [new(2, 4, 1, ChestTier.Beggar, IsLocked: false, RisesWhenCleared: false)];
         var world = new GameWorld(LevelParser.Parse(Map), 1, Balance.Default, doors, rooms, chests);
         RunTicks(world, PressF, 1);
         RunTicks(world, Forward, 3 * SimulationClock.TicksPerSecond, () => world.Player.Position.Z >= 7f);

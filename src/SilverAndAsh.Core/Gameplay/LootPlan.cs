@@ -59,7 +59,7 @@ public static class LootPlan
 
     /// <summary>
     /// Issue #975: every chest but a Beggar's Chest holds equipment, as far as the loot pool reaches (an empty pool gives
-    /// extra silver instead, see <c>GameWorld.DropEquipment</c>). The Beggar's Chests keep what <see cref="ChestsWithEquipment"/>
+    /// nothing, see <c>GameWorld.DropEquipment</c>; silver and vials come from the dead since issue #1304). The Beggar's Chests keep what <see cref="ChestsWithEquipment"/>
     /// planned for them, but the corridor stays the master: they are left out, the last chest first, as far as the chests
     /// above the Beggar's would push the level over the most pieces. The placement of the chests
     /// (<see cref="ChestsBalance.GoodChestsMax"/>) makes sure those alone never do. Rolls nothing of its own.

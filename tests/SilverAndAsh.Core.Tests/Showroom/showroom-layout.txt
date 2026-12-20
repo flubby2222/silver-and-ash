@@ -181,10 +181,10 @@ door LevelDoor { X = 10, Z = 23, RoomA = 4, RoomB = 14, Side = North, Kind = Nor
 door LevelDoor { X = 14, Z = 23, RoomA = 4, RoomB = 15, Side = North, Kind = Locked, HasGrate = False, MoreCells = [], Cells = [(14, 23)] }
 door LevelDoor { X = 48, Z = 23, RoomA = 4, RoomB = 16, Side = North, Kind = Boss, HasGrate = False, MoreCells = [(49, 23)], Cells = [(48, 23), (49, 23)] }
 door LevelDoor { X = 18, Z = 23, RoomA = 4, RoomB = 17, Side = North, Kind = Cracked, HasGrate = False, MoreCells = [], Cells = [(18, 23)] }
-chest ChestPlan { X = 41, Z = 6, Room = 1, Tier = Beggar, IsLocked = False, Silver = 5, HasBloodVial = False, RisesWhenCleared = False, Front = PlusZ }
-chest ChestPlan { X = 41, Z = 16, Room = 3, Tier = Guard, IsLocked = False, Silver = 5, HasBloodVial = False, RisesWhenCleared = False, Front = PlusZ }
-chest ChestPlan { X = 41, Z = 26, Room = 5, Tier = King, IsLocked = False, Silver = 5, HasBloodVial = False, RisesWhenCleared = False, Front = PlusZ }
-chest ChestPlan { X = 44, Z = 6, Room = 1, Tier = Vampire, IsLocked = False, Silver = 5, HasBloodVial = False, RisesWhenCleared = False, Front = PlusZ }
+chest ChestPlan { X = 41, Z = 6, Room = 1, Tier = Beggar, IsLocked = False, RisesWhenCleared = False, Front = PlusZ }
+chest ChestPlan { X = 41, Z = 16, Room = 3, Tier = Guard, IsLocked = False, RisesWhenCleared = False, Front = PlusZ }
+chest ChestPlan { X = 41, Z = 26, Room = 5, Tier = King, IsLocked = False, RisesWhenCleared = False, Front = PlusZ }
+chest ChestPlan { X = 44, Z = 6, Room = 1, Tier = Vampire, IsLocked = False, RisesWhenCleared = False, Front = PlusZ }
 exhibit Stairs (89.0000, 0.0000, 33.0000)
 exhibit Loot ExhibitLoot { Kind = Silver, Amount = 10, Position = (131.0000, 0.0000, 53.0000) }
 exhibit Loot ExhibitLoot { Kind = Key, Amount = 1, Position = (31.0000, 0.0000, 9.0000) }

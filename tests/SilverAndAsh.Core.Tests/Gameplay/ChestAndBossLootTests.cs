@@ -54,8 +54,8 @@ public class ChestAndBossLootTests
     // A corridor along +Z: the player in row 0, the chest in row 3.
     private const string ChestMap = "#P#\n#.#\n#.#\n#.#\n#.#";
 
-    private static GameWorld ChestWorld(int seed, ChestTier tier, Balance? balance = null, int silver = 25) =>
-        new(LevelParser.Parse(ChestMap), seed, balance ?? NoOtherLoot, chests: [new ChestPlan(1, 3, 0, tier, false, silver, false, false)]);
+    private static GameWorld ChestWorld(int seed, ChestTier tier, Balance? balance = null) =>
+        new(LevelParser.Parse(ChestMap), seed, balance ?? NoOtherLoot, chests: [new ChestPlan(1, 3, 0, tier, false, false)]);
 
     /// <summary>Walks up to the chest, looks down at it and opens it with F; returns the events of opening.</summary>
     private static List<GameEvent> OpenChest(GameWorld world)
@@ -200,17 +200,17 @@ public class ChestAndBossLootTests
     }
 
     [Fact]
-    public void An_empty_pool_gives_the_chest_s_silver_once_more()
+    public void An_empty_pool_gives_nothing_not_even_silver_instead()
     {
-        var world = ChestWorld(1, ChestTier.Guard, AlwaysEquipment(ChestTier.Guard), silver: 27);
+        var world = ChestWorld(1, ChestTier.Guard, AlwaysEquipment(ChestTier.Guard));
         EmptyThePool(world);
 
         var events = OpenChest(world);
 
         Assert.Empty(world.EquipmentDrops);
         Assert.DoesNotContain(events, e => e is EquipmentDropped);
-        Assert.Equal([27, 27], world.Loot.Where(loot => loot.Kind == LootKind.Silver).Select(loot => loot.Amount));
-        Assert.All(world.Loot, loot => Assert.Equal((1, 3), Level.ToGrid(loot.Position.X, loot.Position.Z)));
+        Assert.Empty(world.Loot);
+        Assert.DoesNotContain(events, e => e is SilverDropped);
     }
 
     [Fact]
@@ -218,13 +218,13 @@ public class ChestAndBossLootTests
     {
         var balance = NoOtherLoot with { Chests = NoOtherLoot.Chests with { Beggar = NoOtherLoot.Chests.Beggar with { EquipmentChance = 0f } } };
         // Issue #975: a Guard's Chest can no longer be one without equipment (while the pool reaches); the Beggar's Chest is.
-        var world = ChestWorld(1, ChestTier.Beggar, WithoutCorridor(balance), silver: 27);
+        var world = ChestWorld(1, ChestTier.Beggar, WithoutCorridor(balance));
         EmptyThePool(world);
 
         OpenChest(world);
 
         Assert.Empty(world.EquipmentDrops);
-        Assert.Equal([27], world.Loot.Select(loot => loot.Amount));
+        Assert.Empty(world.Loot);
     }
 
     /// <summary>Issue #975: the chest of <paramref name="tier"/> rolls no equipment, and the corridor asks for none.</summary>
@@ -249,13 +249,13 @@ public class ChestAndBossLootTests
     {
         for (var seed = 0; seed < 20; seed++)
         {
-            var world = ChestWorld(seed, tier, NoEquipmentRolled(tier), silver: 27);
+            var world = ChestWorld(seed, tier, NoEquipmentRolled(tier));
 
             var events = OpenChest(world);
 
             var drop = Assert.Single(events.OfType<EquipmentDropped>());
             Assert.True(drop.Piece.Tier >= tier.LootTier());
-            Assert.Equal([27], world.Loot.Where(loot => loot.Kind == LootKind.Silver).Select(loot => loot.Amount));
+            Assert.DoesNotContain(world.Loot, loot => loot.Kind == LootKind.Silver);
         }
     }
 
@@ -263,16 +263,16 @@ public class ChestAndBossLootTests
     [InlineData(ChestTier.Guard)]
     [InlineData(ChestTier.King)]
     [InlineData(ChestTier.Vampire)]
-    public void A_chest_above_the_Beggars_with_an_empty_pool_gives_its_silver_once_more(ChestTier tier)
+    public void A_chest_above_the_Beggars_with_an_empty_pool_gives_nothing_instead(ChestTier tier)
     {
-        var world = ChestWorld(1, tier, NoEquipmentRolled(tier), silver: 27);
+        var world = ChestWorld(1, tier, NoEquipmentRolled(tier));
         EmptyThePool(world);
 
         var events = OpenChest(world);
 
         Assert.Empty(world.EquipmentDrops);
         Assert.DoesNotContain(events, e => e is EquipmentDropped);
-        Assert.Equal([27, 27], world.Loot.Where(loot => loot.Kind == LootKind.Silver).Select(loot => loot.Amount));
+        Assert.Empty(world.Loot);
     }
 
     [Fact]
@@ -280,12 +280,12 @@ public class ChestAndBossLootTests
     {
         for (var seed = 0; seed < 20; seed++)
         {
-            var world = ChestWorld(seed, ChestTier.Beggar, NoEquipmentRolled(ChestTier.Beggar), silver: 27);
+            var world = ChestWorld(seed, ChestTier.Beggar, NoEquipmentRolled(ChestTier.Beggar));
 
             var events = OpenChest(world);
 
             Assert.DoesNotContain(events, e => e is EquipmentDropped);
-            Assert.Equal([27], world.Loot.Select(loot => loot.Amount));
+            Assert.Empty(world.Loot);
         }
     }
 
@@ -955,7 +955,7 @@ public class ChestAndBossLootTests
         // Only what the ghouls leave, without ids: the chest's own silver pile (no roll) takes the first loot id.
         static List<string> GhoulDrops(Balance balance, int seed, bool open)
         {
-            var world = new GameWorld(LevelParser.Parse(Map), seed, balance, chests: [new ChestPlan(1, 3, 0, ChestTier.King, false, 25, false, false)]);
+            var world = new GameWorld(LevelParser.Parse(Map), seed, balance, chests: [new ChestPlan(1, 3, 0, ChestTier.King, false, false)]);
             WalkUpAndPressF(world, open);
             Assert.Equal(open, world.Chests[0].IsOpen);
             foreach (var ghoul in world.Ghouls)

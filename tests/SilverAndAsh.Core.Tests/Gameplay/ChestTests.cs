@@ -30,8 +30,8 @@ public class ChestTests
     }
 
     private static ChestPlan Plan(
-        ChestTier tier = ChestTier.Guard, bool locked = false, int silver = 25, bool vial = true, int x = 1, int z = 3, int room = 0,
-        bool rises = false) => new(x, z, room, tier, locked, silver, vial, rises);
+        ChestTier tier = ChestTier.Guard, bool locked = false, int x = 1, int z = 3, int room = 0,
+        bool rises = false) => new(x, z, room, tier, locked, rises);
 
     /// <summary>Walks up to the chest in row 3 (stopping about 1.4 m before it) and looks down at it.</summary>
     private static void StandBeforeChest(GameWorld world)
@@ -65,7 +65,7 @@ public class ChestTests
     [Fact]
     public void F_opens_the_chest_and_its_contents_jump_out_towards_the_player()
     {
-        var world = World(Plan(silver: 27, vial: true));
+        var world = World(Plan());
         StandBeforeChest(world);
         var chest = world.Chests[0];
 
@@ -74,47 +74,42 @@ public class ChestTests
         Assert.True(chest.IsOpen);
         Assert.Contains(new ChestOpened(chest.Id, world.Player.Id, ChestTier.Guard), events);
         Assert.Equal(chest.Position, events.OfType<ChestOpened>().Single().Place); // heard from the chest (#491)
-        var silver = Assert.Single(world.Loot);
-        Assert.Equal(LootKind.Silver, silver.Kind);
-        Assert.Equal(27, silver.Amount);
-        var vial = Assert.Single(world.Pickups);
-        Assert.Equal(ConsumableKind.BloodVial, vial.Kind);
+        var piece = Assert.Single(events.OfType<EquipmentDropped>());
 
-        // Both lie between the chest and the player, still in the chest's cell.
-        foreach (var place in new[] { silver.Position, vial.Position })
-        {
-            Assert.InRange(place.Z, 3 * Level.CellSize, chest.Position.Z - 0.5f);
-        }
+        // It lies between the chest and the player, still in the chest's cell (#1304: chests give equipment only).
+        Assert.InRange(piece.Position.Z, 3 * Level.CellSize, chest.Position.Z - 0.5f);
     }
 
     [Fact]
-    public void A_chest_without_a_vial_gives_only_silver()
+    public void A_chest_gives_no_blood_vial_and_no_silver_pile()
     {
-        var world = World(Plan(vial: false));
+        var world = World(Plan());
         StandBeforeChest(world);
 
-        Run(world, PressF, 1);
+        var events = Run(world, PressF, 1);
 
-        Assert.Single(world.Loot);
+        Assert.Empty(world.Loot);
         Assert.Empty(world.Pickups);
+        Assert.DoesNotContain(events, e => e is SilverDropped);
     }
 
     [Fact]
-    public void Walking_on_takes_the_silver_from_the_chest()
+    public void Walking_on_over_the_opened_chest_takes_no_silver()
     {
-        var world = World(Plan(silver: 31, vial: false));
+        var world = World(Plan());
         StandBeforeChest(world);
         Run(world, PressF, 1);
 
-        Run(world, Forward, Second);
+        var events = Run(world, Forward, Second);
 
-        Assert.Equal(31, world.Player.Silver);
+        Assert.DoesNotContain(events, e => e is SilverTaken);
+        Assert.Equal(0, world.Player.Silver);
     }
 
     [Fact]
     public void An_open_chest_stays_empty_and_is_not_offered_again()
     {
-        var world = World(Plan(vial: false));
+        var world = World(Plan());
         StandBeforeChest(world);
         Run(world, PressF, 1);
 
@@ -122,8 +117,8 @@ public class ChestTests
 
         Assert.True(world.Chests[0].IsOpen);
         Assert.Null(world.InteractionTarget(world.Player));
-        Assert.DoesNotContain(events, e => e is ChestOpened or SilverDropped);
-        Assert.Single(world.Loot);
+        Assert.DoesNotContain(events, e => e is ChestOpened or SilverDropped or EquipmentDropped);
+        Assert.Empty(world.Loot);
     }
 
     [Fact]
@@ -160,7 +155,7 @@ public class ChestTests
         Assert.Equal(0, world.Player.Keys);
         Assert.Contains(new ChestUnlocked(chest.Id, world.Player.Id), events);
         Assert.Contains(events, e => e is ChestOpened);
-        Assert.Single(world.Loot);
+        Assert.Empty(world.Loot);
     }
 
     [Fact]
