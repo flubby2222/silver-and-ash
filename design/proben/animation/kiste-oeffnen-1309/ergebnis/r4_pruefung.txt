@@ -1,0 +1,45 @@
+PRUEFUNG stufe 1: 0 Ticks mit Befund von 241; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.029 m über Rand; Blitz-Gegenstand tiefster Punkt 1.002 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.160 m, Blitz-Gegenstand min 0.715 m
+STRAHLEN stufe 1: Strahlen gleichzeitig max 2; links 1, rechts 1, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+FUSSPUNKT stufe 1: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 1: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+VERDECKUNG stufe 1: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 92) max 44.1 %, danach max 0.0 % (Tick 102), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 102)
+PRUEFUNG stufe 2: 0 Ticks mit Befund von 295; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.031 m über Rand; Blitz-Gegenstand tiefster Punkt 0.982 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.160 m, Blitz-Gegenstand min 0.698 m
+STRAHLEN stufe 2: Strahlen gleichzeitig max 4; links 2, rechts 2, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+FUSSPUNKT stufe 2: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 2: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 2: x=-0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 2: x=+0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+VERDECKUNG stufe 2: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 146) max 43.0 %, danach max 0.0 % (Tick 156), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 156)
+PRUEFUNG stufe 3: 0 Ticks mit Befund von 349; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.033 m über Rand; Blitz-Gegenstand tiefster Punkt 0.983 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.160 m, Blitz-Gegenstand min 0.696 m
+STRAHLEN stufe 3: Strahlen gleichzeitig max 6; links 3, rechts 3, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+FUSSPUNKT stufe 3: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=-0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=+0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=-0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 3: x=+0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+VERDECKUNG stufe 3: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 200) max 40.4 %, danach max 0.0 % (Tick 210), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 210)
+PRUEFUNG stufe 4: 0 Ticks mit Befund von 403; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.035 m über Rand; Blitz-Gegenstand tiefster Punkt 0.983 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.161 m, Blitz-Gegenstand min 0.699 m
+STRAHLEN stufe 4: Strahlen gleichzeitig max 8; links 4, rechts 4, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+FUSSPUNKT stufe 4: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=-0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=+0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=-0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=+0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=-0.130 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 4: x=+0.130 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+VERDECKUNG stufe 4: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 254) max 40.4 %, danach max 0.0 % (Tick 264), Mittel 0.0 %; durch Scherben des Filters danach max 0.0 % (Tick 264)
+PRUEFUNG stufe 5: 0 Ticks mit Befund von 517; Deckel hinten max y=0.787 m (Kistenhinterkante 0.350, Wand 0.95); Stück-Unterkante min 0.038 m über Rand; Blitz-Gegenstand tiefster Punkt 0.981 m über Boden der Kiste (Rand 0.43); Abstand zur Leuchtfläche (Oberkante 0.286): Fund/Stück min 0.161 m, Blitz-Gegenstand min 0.698 m
+STRAHLEN stufe 5: Strahlen gleichzeitig max 10; links 5, rechts 5, mittig 0; spiegelbildlich True; Fussoberkante der Inhaltsflaeche y=0.286
+FUSSPUNKT stufe 5: x=-0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.040 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.070 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.100 y=0.298 z=-0.130 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.130 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.130 y=0.298 z=-0.090 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=-0.160 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+FUSSPUNKT stufe 5: x=+0.160 y=0.298 z=-0.110 (Spielachsen, Kistenmitte; Hoehe der Wand 0.43, Hohlraum x +-0.42, z +-0.27)
+VERDECKUNG stufe 5: Fund-Fläche verdeckt durch Strahlen/Funken/Tropfen/Säule/Ring: im Schlag (erste 10 Ticks ab Auftauchen Tick 308) max 40.4 %, danach max 0.0 % (Tick 318), Mittel 0.0 %; durch Scherben des Filters danach max 8.4 % (Tick 366)
