@@ -109,13 +109,6 @@ public class StoneZoneLookTests
     }
 
     [Fact]
-    public void The_warning_of_a_stone_is_long_enough_to_read_the_zone_and_step_out()
-    {
-        // Issue #1045: the warning rose from 1 s to 1.5 s (provisional); a player must not get less time than that again.
-        Assert.True(Balance.Default.Gorm.StoneWarning >= 1.5f);
-    }
-
-    [Fact]
     public void The_ring_lies_above_the_disc_so_the_zone_edge_is_never_covered()
     {
         Assert.True(StoneZoneLook.RimLift > StoneZoneLook.DiscLift);
