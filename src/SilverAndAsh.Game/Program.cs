@@ -24,9 +24,7 @@ var version = typeof(Program).Assembly
 // ten files, so a photo or clip run, the bench and the smoke test write into a temporary folder of their own and never push
 // the log of a real round out (issue #1295; the choice is LogFolder in Core).
 var logDirectory = LogFolder.For(
-    args,
-    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "logs"),
-    Path.Combine(Path.GetTempPath(), "SilverAndAsh-tools", "logs"));
+    args, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetTempPath());
 
 // A broken log must never stop the game from starting - then we simply play without one.
 FileLog? log = null;

@@ -7,7 +7,7 @@ Zwei Werkzeuge für Tester und Reviewer (Issue #573), damit niemand für jeden P
 
 ## Bot (`tools/SilverAndAsh.BotRun`)
 
-**Wohin der Bot schreibt (Issue #1295):** Er schreibt nichts, nur auf die Konsole. `BotRun` und die Tests benutzen den Datenordner des Spiels (`%LOCALAPPDATA%\SilverAndAsh`: `logs\`, `runs.log`, `settings.json`) nie; Tests arbeiten in eigenen Ordnern unter `Path.GetTempPath()` und räumen sie auf. `LogFolderSourceTests` wird rot, sobald eine Datei unter `tests/` oder `tools/` den Ordner nennt. Die Logs der Foto-, Clip-, Bench- und Rauchtest-Läufe des Spiels liegen unter `%TEMP%\SilverAndAsh-tools\logs` (siehe `docs/foto-skript.md`).
+**Wohin der Bot schreibt (Issue #1295):** Er schreibt nichts, nur auf die Konsole; die Tests arbeiten in eigenen Ordnern unter `Path.GetTempPath()`. `LogFolderSourceTests` wird rot, sobald eine `.cs`-Datei unter `tests/` oder `tools/` den Datenordner des Spiels (`%LOCALAPPDATA%\SilverAndAsh`) nennt; die Skripte (`tools/spiel-fahren.lib.ps1`, `tools/spielzeit.ps1`, `tools/audio/quelle.py`) prüft das nicht, sie benutzen den Ordner. Spielläufe mit `--smoke`, `--photo`, `--bench` und `--clip` loggen nach `%TEMP%\SilverAndAsh-tools\logs`; `--room`, `--showroom`, `--course`, `--level` und ein Start ohne Option loggen weiter in den echten Ordner (siehe `docs/foto-skript.md`).
 
 Windows PowerShell 5.1 und Git Bash, aus dem Repository-Ordner:
 

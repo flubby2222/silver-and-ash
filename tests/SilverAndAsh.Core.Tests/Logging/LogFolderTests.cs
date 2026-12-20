@@ -9,8 +9,10 @@ namespace SilverAndAsh.Core.Tests.Logging;
 /// </summary>
 public class LogFolderTests
 {
-    private const string Round = "round-logs";
-    private const string Tool = "tool-logs";
+    private static readonly string Data = Path.Combine("base", "data");
+    private static readonly string Temp = Path.Combine("base", "temp");
+    private static readonly string Round = Path.Combine(Data, "SilverAndAsh", "logs");
+    private static readonly string Tool = Path.Combine(Temp, "SilverAndAsh-tools", "logs");
 
     [Theory]
     [InlineData("--photo", "all")]
@@ -20,7 +22,7 @@ public class LogFolderTests
     [InlineData("--seed", "7", "--photo", "rest-sleeve")]
     [InlineData("--window", "854x480", "--clip", "melee")]
     public void A_tool_run_gets_its_own_folder(params string[] args) =>
-        Assert.Equal(Tool, LogFolder.For(args, Round, Tool));
+        Assert.Equal(Tool, LogFolder.For(args, Data, Temp));
 
     [Theory]
     [InlineData]
@@ -31,12 +33,15 @@ public class LogFolderTests
     [InlineData("--photograph")]
     [InlineData("--PHOTO", "all")]
     public void A_real_start_keeps_the_round_folder(params string[] args) =>
-        Assert.Equal(Round, LogFolder.For(args, Round, Tool));
+        Assert.Equal(Round, LogFolder.For(args, Data, Temp));
 
     [Fact]
-    public void The_two_folders_are_given_back_unchanged()
+    public void The_folders_are_built_from_the_two_base_folders_only()
     {
-        Assert.Equal("a/b", LogFolder.For([], "a/b", "c/d"));
-        Assert.Equal("c/d", LogFolder.For(["--smoke"], "a/b", "c/d"));
+        Assert.Equal(Path.Combine("base", "data", "SilverAndAsh", "logs"), LogFolder.For([], Data, Temp));
+        Assert.Equal(Path.Combine("base", "temp", "SilverAndAsh-tools", "logs"), LogFolder.For(["--smoke"], Data, Temp));
+        Assert.NotEqual(LogFolder.RoundFolder(Data), LogFolder.ToolFolder(Temp));
+        Assert.StartsWith(Temp, LogFolder.ToolFolder(Temp), StringComparison.Ordinal);
+        Assert.DoesNotContain(Data, LogFolder.ToolFolder(Temp), StringComparison.Ordinal);
     }
 }

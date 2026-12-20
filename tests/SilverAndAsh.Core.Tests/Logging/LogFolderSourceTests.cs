@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace SilverAndAsh.Core.Tests.Logging;
 
 /// <summary>
-/// Issue #1295: no test set-up and no tool may use the real data folder <c>%LOCALAPPDATA%\SilverAndAsh</c> (logs,
+/// Issue #1295: no test set-up and no C# tool may use the real data folder <c>%LOCALAPPDATA%\SilverAndAsh</c> (logs,
 /// runs.log, settings.json) - a run of the test suite would push the logs of real rounds out (the folder keeps only ten).
 /// Tests work in their own temporary folders. Only the game itself (<c>SilverAndAsh.Game</c>) may name that folder; a test
 /// that needs a place for files takes <see cref="Path.GetTempPath"/> and deletes it again. The game start must choose its
@@ -15,7 +15,7 @@ public class LogFolderSourceTests
     private static readonly string[] RealFolderMarks = ["SpecialFolder.LocalApplicationData", "GetEnvironmentVariable(\"LOCALAPPDATA\")", "LocalAppData"];
 
     [Fact]
-    public void No_test_and_no_tool_names_the_real_data_folder()
+    public void No_test_and_no_cs_tool_names_the_real_data_folder()
     {
         var offenders = SourceFiles("tests", "tools")
             .Where(path => !path.EndsWith(nameof(LogFolderSourceTests) + ".cs", StringComparison.Ordinal))
@@ -39,7 +39,8 @@ public class LogFolderSourceTests
     {
         var program = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Program.cs"));
 
-        Assert.Matches(new Regex(@"var logDirectory = LogFolder\.For\(\s*args,"), program);
+        // Which folders go in is tested in LogFolderTests: Program hands over only the two base folders.
+        Assert.Matches(new Regex(@"var logDirectory = LogFolder\.For\(\s*args,\s*Environment\.GetFolderPath\(Environment\.SpecialFolder\.LocalApplicationData\),\s*Path\.GetTempPath\(\)\);"), program);
         Assert.Single(Regex.Matches(program, @"FileLog\.Start\("));
         Assert.Contains("FileLog.Start(logDirectory)", program, StringComparison.Ordinal);
     }

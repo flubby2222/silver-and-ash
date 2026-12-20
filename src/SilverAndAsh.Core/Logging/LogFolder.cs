@@ -16,12 +16,19 @@ public static class LogFolder
     /// </summary>
     private static readonly string[] ToolOptions = ["--photo", "--clip", "--bench", SmokeCheck.Option];
 
+    /// <summary>The log folder of the real rounds below <paramref name="localAppData"/>: <c>SilverAndAsh\logs</c>.</summary>
+    public static string RoundFolder(string localAppData) => Path.Combine(localAppData, "SilverAndAsh", "logs");
+
+    /// <summary>The log folder of the tool runs below <paramref name="tempFolder"/>: <c>SilverAndAsh-tools\logs</c>.</summary>
+    public static string ToolFolder(string tempFolder) => Path.Combine(tempFolder, "SilverAndAsh-tools", "logs");
+
     /// <summary>
-    /// <paramref name="toolFolder"/> if <paramref name="args"/> start a tool run, otherwise <paramref name="roundFolder"/>.
-    /// Looked at before the arguments are parsed, because the log must exist before a wrong argument can be reported in it.
+    /// The log folder for a start with <paramref name="args"/>: <see cref="ToolFolder"/> of <paramref name="tempFolder"/> for a
+    /// tool run, otherwise <see cref="RoundFolder"/> of <paramref name="localAppData"/>. Looked at before the arguments are
+    /// parsed, because the log must exist before a wrong argument can be reported in it.
     /// </summary>
-    public static string For(IReadOnlyList<string> args, string roundFolder, string toolFolder) =>
-        IsToolRun(args) ? toolFolder : roundFolder;
+    public static string For(IReadOnlyList<string> args, string localAppData, string tempFolder) =>
+        IsToolRun(args) ? ToolFolder(tempFolder) : RoundFolder(localAppData);
 
     /// <summary>True if one of <paramref name="args"/> is an option of a tool run.</summary>
     public static bool IsToolRun(IReadOnlyList<string> args) =>
