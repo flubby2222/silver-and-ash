@@ -16,9 +16,6 @@ internal sealed class PickupModels : IDisposable
     {
     }
 
-    /// <summary>A set without any model: every piece is drawn as its boxes.</summary>
-    public static PickupModels None() => new();
-
     /// <summary>The model of <paramref name="piece"/>, or false for the boxes.</summary>
     public bool TryGet(PickupPiece piece, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TexturedModel? model) =>
         _models.TryGetValue(piece, out model);

@@ -30,10 +30,10 @@ Alle: geschlossene Netze (`tools/models/check_closed.py`; Hinweis: bei Munition 
 
 ### Bilder (`bilder/`)
 
-- `r2_blatt_alle.png`: oben die neuen Varianten groß, daneben Schlüssel A, Silber A und die alte Phiole; darunter Maßstab neben dem Jäger, Spiel aus 5 m und 8 m, 5-m-Ausschnitt dreifach.
-- `r2_blatt_munition.png`, `r2_blatt_phiole.png`: je vier Blickwinkel, Spiel aus 5 m und 3 m, 5 m vergrößert.
-- `r2_spiel_*`: Einzelbilder in Spielauflösung (854 x 480, Augen 1,6 m, 70 Grad, Nebel, Körnung).
-- `blatt_alle.png`: Blatt der Runde 1 als Bezug zum Urteil.
+- `r2_blatt_alle.png` (Beschreibung): oben die neuen Varianten groß, daneben Schlüssel A, Silber A und die alte Phiole; darunter Maßstab neben dem Jäger, Spiel aus 5 m und 8 m, 5-m-Ausschnitt dreifach.
+- `r2_blatt_alle.png`: das Blatt zum Urteil „Munition D und Phiole a“ (aus der Probe, Skript `bilder_r2.py`, unverändert übernommen).
+- Nicht im PR: `r2_blatt_munition.png`, `r2_blatt_phiole.png` und `r2_spiel_*` (Einzelansichten, bleiben auf dem Probe-Branch bzw. im Arbeitsordner; der Einbau-Beleg steht in `einbau/`).
+- `blatt_alle.png`: Blatt der Runde 1, Bezug zum Urteil „Schlüssel A und Silber A“ (unverändert aus der Probe übernommen).
 
 ### Ehrliche Lesbarkeit aus 5 m
 

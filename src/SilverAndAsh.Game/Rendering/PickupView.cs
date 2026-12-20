@@ -45,9 +45,10 @@ internal sealed class PickupView
                 Matrix4x4.CreateTranslation(bottom + new Vector3(0f, hover, 0f));
 
             var pulse = 0.5f + 0.5f * MathF.Sin(phase * 2f);
-            if (models.TryGet(PickupLook.PieceOf(pickup.Kind), out var model))
+            var piece = PickupLook.PieceOf(pickup.Kind);
+            if (models.TryGet(piece, out var model))
             {
-                DrawPiece(model, PickupLook.PieceOf(pickup.Kind), bottom, pickup.Id, PickupLook.Of(PickupLook.PieceOf(pickup.Kind)).Scale, pulse, shader);
+                DrawPiece(model, piece, bottom, pickup.Id, PickupLook.Of(piece).Scale, pulse, shader);
                 continue;
             }
 

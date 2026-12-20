@@ -88,6 +88,22 @@ public class PickupLookTests
         Assert.Equal(Enum.GetValues<PickupPiece>().Order(), pieces.Order());
     }
 
+    [Theory]
+    [InlineData(ConsumableKind.BloodVial, PickupPiece.BloodVial)]
+    [InlineData(ConsumableKind.ConsecratedAmmo, PickupPiece.ConsecratedAmmo)]
+    public void A_consumable_lies_as_its_own_model(ConsumableKind kind, PickupPiece expected)
+    {
+        Assert.Equal(expected, PickupLook.PieceOf(kind));
+    }
+
+    [Theory]
+    [InlineData(LootKind.Key, PickupPiece.Key)]
+    [InlineData(LootKind.Silver, PickupPiece.Silver)]
+    public void A_loot_lies_as_its_own_model(LootKind kind, PickupPiece expected)
+    {
+        Assert.Equal(expected, PickupLook.PieceOf(kind));
+    }
+
     [Fact]
     public void Silver_grows_with_the_amount_up_to_five_and_a_find_of_nothing_is_refused()
     {
