@@ -1069,12 +1069,14 @@ public class PhotoSceneTests
     }
 
     [Fact]
-    public void The_chest_scene_shows_every_tier_closed_and_one_open_all_facing_the_player()
+    public void The_chest_scene_shows_locked_and_unlocked_chests_closed_and_one_open_all_facing_the_player()
     {
         var world = Built("chests-4m").World;
 
-        Assert.Equal(Enum.GetValues<ChestTier>().Order(), world.Chests.Where(chest => !chest.IsOpen).Select(chest => chest.Tier).Order());
-        Assert.All(world.Chests.Where(chest => !chest.IsOpen), chest => Assert.True(chest.IsLocked));
+        // Issue #1306: one kind of chest - the closed ones show both states of the lock, twice each.
+        var closed = world.Chests.Where(chest => !chest.IsOpen).ToList();
+        Assert.Equal(4, closed.Count);
+        Assert.Equal(2, closed.Count(chest => chest.IsLocked));
         var open = Assert.Single(world.Chests, chest => chest.IsOpen);
         Assert.False(open.IsLocked);
         Assert.All(world.Chests, chest =>

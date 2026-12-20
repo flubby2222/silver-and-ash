@@ -19,8 +19,8 @@ public class EnemyInterfaceTests
             LevelParser.Parse("#######\n#P.G.D#\n#.....#\n#B.T..#\n#######"), 1, Balance.Default,
             chests:
             [
-                new ChestPlan(3, 2, 0, ChestTier.Beggar, IsLocked: false, RisesWhenCleared: false),
-                new ChestPlan(1, 2, 0, ChestTier.Beggar, IsLocked: false, RisesWhenCleared: true),
+                new ChestPlan(3, 2, 0, ItemTier.Common, IsLocked: false, RisesWhenCleared: false),
+                new ChestPlan(1, 2, 0, ItemTier.Common, IsLocked: false, RisesWhenCleared: true),
             ],
             well: new WellPlan(5, 3, 0));
 

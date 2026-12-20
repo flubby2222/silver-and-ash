@@ -121,14 +121,16 @@ public static class BalanceReport
         ];
 
         figures.Add(new(Chests, "Chests", chests.Count));
-        foreach (var tier in Enum.GetValues<ChestTier>())
+        figures.Add(new(Chests, "Locked", chests.Count(chest => chest.IsLocked)));
+        foreach (var tier in Enum.GetValues<ItemTier>())
         {
-            figures.Add(new(Chests, tier.ChestName(), chests.Count(chest => chest.Tier == tier)));
+            figures.Add(new(Chests, $"{tier} contents", chests.Count(chest => chest.Tier == tier)));
         }
 
-        // Every chest holds equipment with its tier's chance; Gorm always leaves one. When the loot pool has nothing of the
-        // tier asked for or above, extra silver comes instead - the report leaves that rarer case out and counts the piece.
-        var equipmentFromChests = chests.Sum(chest => chest.Tier == ChestTier.Beggar ? (double)balance.Chests.Of(chest.Tier).EquipmentChance : 1.0);
+        // A chest with Common contents holds equipment with that tier's chance, every other one always (issue #975); Gorm
+        // always leaves one. When the loot pool has nothing of the tier asked for or above, nothing comes - the report
+        // leaves that rarer case out and counts the piece.
+        var equipmentFromChests = chests.Sum(chest => chest.Tier == ItemTier.Common ? (double)balance.Chests.EquipmentChance.Of(chest.Tier) : 1.0);
         figures.AddRange(
         [
             new(Equipment, "From chests (expected)", equipmentFromChests),

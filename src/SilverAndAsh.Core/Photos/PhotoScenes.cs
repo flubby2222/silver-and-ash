@@ -83,7 +83,7 @@ public static class PhotoScenes
     // The fixtures of a level: chests, the well and the teleporters with their destination choice.
     private static PhotoScene[] FixtureScenes() =>
     [
-        new("chests-4m", "The chests of all four tiers side by side 4 m away, closed and locked, and an open one.",
+        new("chests-4m", "Five chests side by side 4 m away, locked and unlocked by turns, one of them open.",
             studio => new PhotoSetup(studio.ChestRow())),
         new("well-ready", "Sirius' Relief 4 m away, ready: water in its three bowls.",
             studio => new PhotoSetup(studio.Well(spent: false))),

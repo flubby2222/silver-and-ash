@@ -5,9 +5,9 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// A chest (decision record 0006): Beggar's, Guard's, King's or Vampire's. F opens it - a locked one only with a key,
-/// which is used up. Its contents (silver, maybe a blood vial) were decided when the level was made and jump out
-/// towards the player who opens it; the open chest stays standing, empty. The chest of a combat room is hidden in the
+/// A chest (decision record 0006). There is one kind (issue #1306): every chest looks the same, only a lock shows. F
+/// opens it - a locked one only with a key, which is used up. The tier of its contents was decided when the level was
+/// made, by its place and lock; the piece jumps out towards the player who opens it; the open chest stays standing, empty. The chest of a combat room is hidden in the
 /// floor until the room is cleared, then it rises. It does not block walking (a placeholder for now).
 /// </summary>
 public sealed class Chest : IInteractable
@@ -40,10 +40,8 @@ public sealed class Chest : IInteractable
     /// <summary>Number of the chest in its world (position in <see cref="GameWorld.Chests"/>).</summary>
     public int Id { get; }
 
-    /// <summary>Place, tier, lock and contents as the level was made.</summary>
+    /// <summary>Place, tier of the contents and lock as the level was made.</summary>
     public ChestPlan Plan { get; }
-
-    public ChestTier Tier => Plan.Tier;
 
     /// <summary>Bottom centre on the floor of its cell.</summary>
     public Vector3 Position { get; }
@@ -79,13 +77,13 @@ public sealed class Chest : IInteractable
     /// </summary>
     public CylinderBody RoundBody => new(Position, new Vector2(Width / 2f, Depth / 2f).Length(), Height * RiseFraction);
 
-    /// <summary>"Open Guard's Chest", or for a locked chest "Unlock (1 key)" / "Locked - needs a key".</summary>
+    /// <summary>"Open chest", or for a locked chest "Unlock (1 key)" / "Locked - needs a key" - never the tier of the contents.</summary>
     public InteractionOffer OfferFor(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
         if (!IsLocked)
         {
-            return new($"Open {Tier.ChestName()}", true);
+            return new("Open chest", true);
         }
 
         return player.Keys > 0 ? new("Unlock (1 key)", true) : new("Locked - needs a key", false);

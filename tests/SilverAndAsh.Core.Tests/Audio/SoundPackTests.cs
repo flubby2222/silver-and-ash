@@ -26,7 +26,7 @@ public class SoundPackTests
         { new GhoulWindUp(2), SoundKind.GhoulWindUp, ["p1-ghul-ankuendigung.wav"] },
         { new GhoulDied(2), SoundKind.GhoulDied, ["p1-ghul-sterben.wav", "p1-ghul-sterben-2.wav"] },
         { new DoorOpened(1), SoundKind.DoorOpened, ["p1-tuer-oeffnen.wav"] },
-        { new ChestOpened(1, 0, ChestTier.Guard), SoundKind.ChestOpened, ["p1-kiste-oeffnen.wav"] },
+        { new ChestOpened(1, 0), SoundKind.ChestOpened, ["p1-kiste-oeffnen.wav"] },
         { new SilverTaken(1, 0, 10), SoundKind.SilverTaken, ["p1-aufheben-silber.wav"] },
         { new PickupTaken(1, 0, ConsumableKind.BloodVial), SoundKind.BloodVialTaken, ["p1-aufheben-phiole.wav"] },
         { new PickupTaken(1, 0, ConsumableKind.ConsecratedAmmo), SoundKind.ConsecratedAmmoTaken, ["p1-aufheben-weihmunition.wav"] },

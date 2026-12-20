@@ -1,3 +1,4 @@
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.World;
@@ -11,8 +12,8 @@ public class ChestPlacementTests
         .Select(seed => EnemyPlacement.Populate(LevelGenerator.Generate(Templates, seed, Balance.Default.Layout), Balance.Default.Difficulty))
         .ToArray());
 
-    // The standard without its limit on chests above the Beggar's (issue #975): the tests here look at how a chest is
-    // placed and rolled; the limit has its own tests (Good_chests_are_capped_...).
+    // The standard without its limit on chests above Common (issue #975): the tests here look at how a chest is placed
+    // and rolled; the limit has its own tests (Good_chests_are_capped_...).
     private static readonly ChestsBalance Standard = Balance.Default.Chests with { GoodChestsMax = int.MaxValue };
 
     /// <summary>Every combat room gets a chest - to look at many chests.</summary>
@@ -30,18 +31,47 @@ public class ChestPlacementTests
             .SelectMany(level => level.Chests!.Where(chest => level.Rooms[chest.Room].Kind == kind).Select(chest => (level, chest)))
             .ToList();
 
-    /// <summary>Only <paramref name="tier"/> can come up in combat rooms.</summary>
-    private static ChestsBalance Only(ChestTier tier)
+    /// <summary>Shares that give only <paramref name="tier"/>.</summary>
+    private static ItemTierValues OnlyShare(ItemTier tier) => new()
     {
-        static ChestTierBalance Share(ChestTierBalance values, float share) => values with { CombatShareNear = share, CombatShareFar = share };
-        return InEveryRoom with
+        Common = tier == ItemTier.Common ? 1f : 0f,
+        Rare = tier == ItemTier.Rare ? 1f : 0f,
+        Epic = tier == ItemTier.Epic ? 1f : 0f,
+        Legendary = tier == ItemTier.Legendary ? 1f : 0f,
+        Vampiric = tier == ItemTier.Vampiric ? 1f : 0f,
+    };
+
+    /// <summary>
+    /// Only <paramref name="tier"/> can come up in combat rooms, locked or not. Vampiric only from a locked chest, so for
+    /// it every combat chest is locked.
+    /// </summary>
+    private static ChestsBalance Only(ItemTier tier) => InEveryRoom with
+    {
+        Combat = Standard.Combat with
         {
-            Beggar = Share(Standard.Beggar, tier == ChestTier.Beggar ? 1f : 0f),
-            Guard = Share(Standard.Guard, tier == ChestTier.Guard ? 1f : 0f),
-            King = Share(Standard.King, tier == ChestTier.King ? 1f : 0f),
-            Vampire = Share(Standard.Vampire, tier == ChestTier.Vampire ? 1f : 0f),
-        };
+            LockedChance = tier == ItemTier.Vampiric ? 1f : Standard.Combat.LockedChance,
+            Open = OnlyShare(tier),
+            Locked = OnlyShare(tier),
+        },
+    };
+
+    /// <summary>The share of each tier that the standard values give a chest in a room of <paramref name="kind"/>, locked or not.</summary>
+    private static float ExpectedShare(RoomKind kind, ItemTier tier)
+    {
+        var place = Standard.Of(kind);
+        static float Of(ItemTierValues shares, ItemTier tier, ItemTier highest) =>
+            tier > highest ? 0f : shares.Of(tier) / Enum.GetValues<ItemTier>().Where(t => t <= highest).Sum(shares.Of);
+        return ((1f - place.LockedChance) * Of(place.Open, tier, ChestPlan.HighestTierFor(false)))
+            + (place.LockedChance * Of(place.Locked, tier, ChestPlan.HighestTierFor(true)));
     }
+
+    private static double MeanTier(IEnumerable<ChestPlan> chests) => chests.Average(chest => (int)chest.Tier);
+
+    /// <summary>All chests of all levels - combat rooms every one with a chest - with the kind of their room.</summary>
+    private static List<(RoomKind Kind, ChestPlan Chest)> EveryChest(ChestsBalance chests) =>
+        Levels.Value.Select(level => ChestPlacement.Place(level, chests))
+            .SelectMany(level => level.Chests!.Select(chest => (level.Rooms[chest.Room].Kind, chest)))
+            .ToList();
 
     [Fact]
     public void Every_combat_template_has_a_chest_place()
@@ -82,7 +112,7 @@ public class ChestPlacementTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(3)]
-    public void Good_chests_are_capped_by_turning_the_surplus_into_Beggars_chests_on_the_same_spot(int most)
+    public void Good_chests_are_capped_by_turning_the_surplus_to_Common_contents_on_the_same_spot_with_the_same_lock(int most)
     {
         var capped = Standard with { GoodChestsMax = most, CombatRoomChance = 1f };
         var uncapped = capped with { GoodChestsMax = int.MaxValue };
@@ -93,13 +123,13 @@ public class ChestPlacementTests
             var without = ChestPlacement.Place(level, uncapped).Chests!;
             var secretGood = with.Count(chest => level.Rooms[chest.Room].Kind == RoomKind.Secret);
 
-            // No chest is lost or moved; the chest of a secret room is never turned.
-            Assert.Equal(without.Select(chest => (chest.X, chest.Z, chest.Room)), with.Select(chest => (chest.X, chest.Z, chest.Room)));
-            Assert.True(with.Count(chest => chest.Tier != ChestTier.Beggar) <= Math.Max(most, secretGood));
+            // No chest is lost, moved or locked differently; the chest of a secret room is never turned.
+            Assert.Equal(without.Select(chest => (chest.X, chest.Z, chest.Room, chest.IsLocked)), with.Select(chest => (chest.X, chest.Z, chest.Room, chest.IsLocked)));
+            Assert.True(with.Count(chest => chest.Tier != ItemTier.Common) <= Math.Max(most, secretGood));
             turned += with.Zip(without).Count(pair => pair.First.Tier != pair.Second.Tier);
             Assert.All(with.Zip(without).Where(pair => pair.First.Tier != pair.Second.Tier), pair =>
             {
-                Assert.Equal(ChestTier.Beggar, pair.First.Tier);
+                Assert.Equal(ItemTier.Common, pair.First.Tier);
                 Assert.NotEqual(RoomKind.Secret, level.Rooms[pair.First.Room].Kind);
             });
         }
@@ -114,74 +144,75 @@ public class ChestPlacementTests
     }
 
     [Fact]
-    public void Beggars_chests_are_most_common_and_vampires_chests_never_stand_in_combat_rooms()
+    public void Common_contents_are_most_common_in_combat_rooms_and_Vampiric_never_stands_there()
     {
         var tiers = AllChests(InEveryRoom).GroupBy(pair => pair.Chest.Tier).ToDictionary(group => group.Key, group => group.Count());
         var total = tiers.Values.Sum();
 
-        // Standard shares (#975, provisional): Beggar's 80 % near to 65 % far, Guard's 18 % to 28 %, King's 2 % to 7 %, Vampire's 0 %.
-        Assert.InRange(tiers.GetValueOrDefault(ChestTier.Beggar) / (float)total, 0.6f, 0.8f);
-        Assert.InRange(tiers.GetValueOrDefault(ChestTier.Guard) / (float)total, 0.15f, 0.35f);
-        Assert.InRange(tiers.GetValueOrDefault(ChestTier.King) / (float)total, 0.01f, 0.1f);
-        Assert.False(tiers.ContainsKey(ChestTier.Vampire));
+        // Each tier as often as the standard shares for unlocked and locked chests of a combat room say, both together.
+        foreach (var tier in Enum.GetValues<ItemTier>())
+        {
+            var expected = ExpectedShare(RoomKind.Combat, tier);
+            Assert.InRange(tiers.GetValueOrDefault(tier) / (float)total, expected - 0.05f, expected + 0.05f);
+        }
+
+        Assert.Equal(ItemTier.Common, tiers.MaxBy(pair => pair.Value).Key);
+        Assert.Equal(0f, Standard.Combat.Locked.Vampiric);
+        Assert.False(tiers.ContainsKey(ItemTier.Vampiric));
     }
 
     [Fact]
-    public void Chests_get_better_the_farther_the_room_lies_from_the_start()
+    public void Chests_get_better_from_combat_to_treasure_to_secret_rooms()
     {
-        // Near: only Beggar's; far: only King's. The nearest combat room gets a Beggar's Chest, the farthest a King's.
-        var chests = InEveryRoom with
-        {
-            Beggar = Standard.Beggar with { CombatShareNear = 1f, CombatShareFar = 0f },
-            Guard = Standard.Guard with { CombatShareNear = 0f, CombatShareFar = 0f },
-            King = Standard.King with { CombatShareNear = 0f, CombatShareFar = 1f },
-        };
+        // Issue #1306: the place decides the chances - a combat room gives little, a treasure room more, a secret room the most.
+        var all = EveryChest(InEveryRoom);
+        var combat = all.Where(pair => pair.Kind == RoomKind.Combat).Select(pair => pair.Chest).ToList();
+        var treasure = all.Where(pair => pair.Kind == RoomKind.Treasure).Select(pair => pair.Chest).ToList();
+        var secret = all.Where(pair => pair.Kind == RoomKind.Secret).Select(pair => pair.Chest).ToList();
 
-        foreach (var level in Levels.Value.Select(level => ChestPlacement.Place(level, chests)))
+        Assert.True(combat.Count > 100 && treasure.Count > 100 && secret.Count > 50, $"Too few chests: {combat.Count} / {treasure.Count} / {secret.Count}.");
+        Assert.True(MeanTier(combat) < MeanTier(treasure), $"Combat rooms ({MeanTier(combat):0.00}) are not below treasure rooms ({MeanTier(treasure):0.00}).");
+        Assert.True(MeanTier(treasure) < MeanTier(secret), $"Treasure rooms ({MeanTier(treasure):0.00}) are not below secret rooms ({MeanTier(secret):0.00}).");
+        foreach (var (kind, chests) in new[] { (RoomKind.Treasure, treasure), (RoomKind.Secret, secret) })
         {
-            var combatChests = CombatChests(level);
-            var distances = combatChests.Select(chest => level.Rooms[chest.Room].DistanceFromStart).ToList();
-            var nearest = combatChests[distances.IndexOf(distances.Min())];
-            var farthest = combatChests[distances.IndexOf(distances.Max())];
-            Assert.Equal(ChestTier.Beggar, nearest.Tier);
-            Assert.Equal(ChestTier.King, farthest.Tier);
+            foreach (var tier in Enum.GetValues<ItemTier>())
+            {
+                var expected = ExpectedShare(kind, tier);
+                Assert.InRange(chests.Count(chest => chest.Tier == tier) / (float)chests.Count, expected - 0.1f, expected + 0.1f);
+            }
         }
     }
 
     [Fact]
-    public void All_shares_at_zero_give_beggars_chests()
+    public void All_shares_at_zero_give_Common_contents()
     {
-        var none = new ChestTierBalance();
-        var chests = InEveryRoom with
-        {
-            Beggar = Standard.Beggar with { CombatShareNear = 0f, CombatShareFar = 0f },
-            Guard = Standard.Guard with { CombatShareNear = 0f, CombatShareFar = 0f },
-            King = Standard.King with { CombatShareNear = 0f, CombatShareFar = 0f },
-            Vampire = none,
-        };
+        var chests = InEveryRoom with { Combat = Standard.Combat with { Open = new(), Locked = new() } };
 
-        Assert.All(AllChests(chests), pair => Assert.Equal(ChestTier.Beggar, pair.Chest.Tier));
+        Assert.All(AllChests(chests), pair => Assert.Equal(ItemTier.Common, pair.Chest.Tier));
+        Assert.Contains(AllChests(chests), pair => pair.Chest.IsLocked);
     }
 
     [Theory]
-    [InlineData(ChestTier.Beggar, 0.1f)]
-    [InlineData(ChestTier.Guard, 0.35f)]
-    [InlineData(ChestTier.King, 0.7f)]
-    [InlineData(ChestTier.Vampire, 1f)]
-    public void Each_tier_is_locked_as_often_as_balanced(ChestTier tier, float chance)
+    [InlineData(RoomKind.Combat)]
+    [InlineData(RoomKind.Treasure)]
+    [InlineData(RoomKind.Secret)]
+    public void Each_room_kind_locks_its_chests_as_often_as_balanced(RoomKind kind)
     {
-        var chests = AllChests(Only(tier)).Select(pair => pair.Chest).ToList();
+        var chests = AllChestsIn(InEveryRoom, kind).Select(pair => pair.Chest).ToList();
+        var chance = Standard.Of(kind).LockedChance;
 
-        Assert.All(chests, chest => Assert.Equal(tier, chest.Tier));
-        Assert.InRange(chests.Count(chest => chest.IsLocked) / (float)chests.Count, chance - 0.07f, chance + 0.07f);
+        // Three standard deviations of the share over this many chests.
+        var spread = 3f * MathF.Sqrt(chance * (1f - chance) / chests.Count);
+        Assert.True(chests.Count > 50, $"Only {chests.Count} chests in {kind} rooms.");
+        Assert.InRange(chests.Count(chest => chest.IsLocked) / (float)chests.Count, chance - spread, chance + spread);
     }
 
     [Theory]
-    [InlineData(ChestTier.Beggar)]
-    [InlineData(ChestTier.Guard)]
-    [InlineData(ChestTier.King)]
-    [InlineData(ChestTier.Vampire)]
-    public void Each_tier_is_placed_by_its_share_and_holds_no_silver_or_vial_of_its_own(ChestTier tier)
+    [InlineData(ItemTier.Common)]
+    [InlineData(ItemTier.Rare)]
+    [InlineData(ItemTier.Epic)]
+    [InlineData(ItemTier.Vampiric)]
+    public void Each_tier_is_placed_by_its_share_and_holds_no_silver_or_vial_of_its_own(ItemTier tier)
     {
         // Issue #1304: a chest plan has no silver and no vial any more; what a chest gives is rolled when it is opened.
         var chests = AllChests(Only(tier)).Select(pair => pair.Chest).ToList();
@@ -247,6 +278,47 @@ public class ChestPlacementTests
         Assert.Equal(first, again);
     }
 
+    // Issue #1306: one kind of chest - the lock decides the chances besides the place, and Vampiric only from a locked one.
+
+    [Fact]
+    public void An_unlocked_chest_never_holds_Vampiric_over_many_seeds_even_if_its_shares_ask_for_it()
+    {
+        // The standard: Vampiric comes up, but only in locked chests.
+        var standard = EveryChest(InEveryRoom).Select(pair => pair.Chest).ToList();
+        Assert.Contains(standard, chest => chest.Tier == ItemTier.Vampiric);
+        Assert.All(standard.Where(chest => chest.Tier == ItemTier.Vampiric), chest => Assert.True(chest.IsLocked));
+
+        // A file that gives unlocked chests only Vampiric: they hold Common instead, locked ones Vampiric.
+        static ChestPlaceBalance Greedy(ChestPlaceBalance place) => place with { LockedChance = 0.5f, Open = OnlyShare(ItemTier.Vampiric), Locked = OnlyShare(ItemTier.Vampiric) };
+        var greedy = EveryChest(InEveryRoom with { Combat = Greedy(Standard.Combat), Treasure = Greedy(Standard.Treasure), Secret = Greedy(Standard.Secret) })
+            .Select(pair => pair.Chest).ToList();
+
+        Assert.Contains(greedy, chest => !chest.IsLocked);
+        Assert.Contains(greedy, chest => chest.IsLocked);
+        Assert.All(greedy, chest => Assert.Equal(chest.IsLocked ? ItemTier.Vampiric : ItemTier.Common, chest.Tier));
+    }
+
+    [Theory]
+    [InlineData(RoomKind.Combat)]
+    [InlineData(RoomKind.Treasure)]
+    [InlineData(RoomKind.Secret)]
+    public void A_locked_chest_holds_better_contents_than_an_unlocked_one_in_the_same_kind_of_room(RoomKind kind)
+    {
+        var chests = AllChestsIn(InEveryRoom, kind).Select(pair => pair.Chest).ToList();
+        var locked = chests.Where(chest => chest.IsLocked).ToList();
+        var unlocked = chests.Where(chest => !chest.IsLocked).ToList();
+
+        Assert.True(locked.Count > 20 && unlocked.Count > 20, $"Too few chests: {locked.Count} locked, {unlocked.Count} unlocked.");
+        Assert.True(MeanTier(locked) > MeanTier(unlocked) + 0.5, $"Locked {MeanTier(locked):0.00} is not clearly above unlocked {MeanTier(unlocked):0.00}.");
+    }
+
+    [Fact]
+    public void The_highest_tier_of_a_chest_is_Vampiric_only_when_it_is_locked()
+    {
+        Assert.Equal(ItemTier.Vampiric, new ChestPlan(0, 0, 0, ItemTier.Common, IsLocked: true, RisesWhenCleared: false).HighestTier);
+        Assert.Equal(ItemTier.Legendary, new ChestPlan(0, 0, 0, ItemTier.Common, IsLocked: false, RisesWhenCleared: false).HighestTier);
+    }
+
     // Hand-made cases (issue #324): generated levels never have them, but Place must handle them.
 
     /// <summary>A generated level with a treasure room and a secret room, as a base for the hand-made cases.</summary>
@@ -290,15 +362,15 @@ public class ChestPlacementTests
     }
 
     [Fact]
-    public void With_a_single_combat_room_its_chest_follows_the_near_shares()
+    public void With_a_single_combat_room_its_chest_follows_the_combat_shares()
     {
-        // Near: only Beggar's; far: only King's. The only combat room is both the nearest and the farthest - it counts as near.
+        // Combat rooms: only Common; treasure and secret rooms: only Epic. The only combat room still gets Common.
+        static ChestPlaceBalance All(ChestPlaceBalance place, ItemTier tier) => place with { Open = OnlyShare(tier), Locked = OnlyShare(tier) };
         var chests = InEveryRoom with
         {
-            Beggar = Standard.Beggar with { CombatShareNear = 1f, CombatShareFar = 0f },
-            Guard = Standard.Guard with { CombatShareNear = 0f, CombatShareFar = 0f },
-            King = Standard.King with { CombatShareNear = 0f, CombatShareFar = 1f },
-            Vampire = Standard.Vampire with { CombatShareNear = 0f, CombatShareFar = 0f },
+            Combat = All(Standard.Combat, ItemTier.Common),
+            Treasure = All(Standard.Treasure, ItemTier.Epic),
+            Secret = All(Standard.Secret, ItemTier.Epic),
         };
 
         foreach (var generated in Levels.Value.Take(20))
@@ -306,39 +378,40 @@ public class ChestPlacementTests
             var only = generated.Rooms.Where(room => room.Kind == RoomKind.Combat).MaxBy(room => room.DistanceFromStart)!.Index;
             var level = Changed(generated, room => room.Kind == RoomKind.Combat && room.Index != only ? room with { Kind = RoomKind.Corridor } : room);
 
-            var chest = Assert.Single(ChestsIn(ChestPlacement.Place(level, chests), RoomKind.Combat));
+            var placed = ChestPlacement.Place(level, chests);
+            var chest = Assert.Single(ChestsIn(placed, RoomKind.Combat));
 
             Assert.Equal(only, chest.Room);
-            Assert.Equal(ChestTier.Beggar, chest.Tier);
+            Assert.Equal(ItemTier.Common, chest.Tier);
+            Assert.All(ChestsIn(placed, RoomKind.Treasure).Concat(ChestsIn(placed, RoomKind.Secret)), other => Assert.Equal(ItemTier.Epic, other.Tier));
         }
     }
 
     [Fact]
-    public void A_treasure_room_on_the_inner_side_of_a_locked_door_counts_as_locked()
+    public void A_chest_in_a_treasure_room_behind_a_locked_door_follows_the_shares_of_its_own_lock()
     {
-        // Ordinary treasure rooms: only King's; locked ones: only Vampire's. The door is turned round: the treasure room is room A.
-        static ChestTierBalance Shares(ChestTierBalance values, float ordinary, float locked) =>
-            values with { TreasureShare = ordinary, LockedTreasureShare = locked };
+        // Issue #1306: the locked door no longer counts - only the chest's own lock. Unlocked: only Rare; locked: only Epic.
+        // The door is turned round and locked: the treasure room is room A.
         var chests = Standard with
         {
-            Beggar = Shares(Standard.Beggar, 0f, 0f),
-            Guard = Shares(Standard.Guard, 0f, 0f),
-            King = Shares(Standard.King, 1f, 0f),
-            Vampire = Shares(Standard.Vampire, 0f, 1f),
+            Treasure = Standard.Treasure with { LockedChance = 0.5f, Open = OnlyShare(ItemTier.Rare), Locked = OnlyShare(ItemTier.Epic) },
         };
-        var generated = WithTreasureAndSecret();
-        var treasure = generated.Rooms.First(room => room.Kind == RoomKind.Treasure).Index;
-        var level = generated with
+        var inTreasure = new List<ChestPlan>();
+        foreach (var generated in Levels.Value.Where(level => level.Rooms.Any(room => room.Kind == RoomKind.Treasure)).Take(40))
         {
-            Doors = generated.Doors.Select(door => door.RoomA == treasure || door.RoomB == treasure
-                ? door with { RoomA = treasure, RoomB = door.RoomA == treasure ? door.RoomB : door.RoomA, Kind = DoorKind.Locked }
-                : door).ToList(),
-        };
+            var treasure = generated.Rooms.First(room => room.Kind == RoomKind.Treasure).Index;
+            var level = generated with
+            {
+                Doors = generated.Doors.Select(door => door.RoomA == treasure || door.RoomB == treasure
+                    ? door with { RoomA = treasure, RoomB = door.RoomA == treasure ? door.RoomB : door.RoomA, Kind = DoorKind.Locked }
+                    : door).ToList(),
+            };
+            inTreasure.AddRange(ChestPlacement.Place(level, chests).Chests!.Where(chest => chest.Room == treasure));
+        }
 
-        var inTreasure = ChestPlacement.Place(level, chests).Chests!.Where(chest => chest.Room == treasure).ToList();
-
-        Assert.NotEmpty(inTreasure);
-        Assert.All(inTreasure, chest => Assert.Equal(ChestTier.Vampire, chest.Tier));
+        Assert.Contains(inTreasure, chest => chest.IsLocked);
+        Assert.Contains(inTreasure, chest => !chest.IsLocked);
+        Assert.All(inTreasure, chest => Assert.Equal(chest.IsLocked ? ItemTier.Epic : ItemTier.Rare, chest.Tier));
     }
 
     [Fact]

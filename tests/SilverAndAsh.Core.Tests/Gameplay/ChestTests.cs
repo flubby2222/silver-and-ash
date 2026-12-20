@@ -30,7 +30,7 @@ public class ChestTests
     }
 
     private static ChestPlan Plan(
-        ChestTier tier = ChestTier.Guard, bool locked = false, int x = 1, int z = 3, int room = 0,
+        ItemTier tier = ItemTier.Rare, bool locked = false, int x = 1, int z = 3, int room = 0,
         bool rises = false) => new(x, z, room, tier, locked, rises);
 
     /// <summary>Walks up to the chest in row 3 (stopping about 1.4 m before it) and looks down at it.</summary>
@@ -51,15 +51,16 @@ public class ChestTests
         player.Look(PlayerInput.None with { Look = new Vector2(0f, degrees * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
 
     [Fact]
-    public void A_standing_chest_is_offered_with_its_name()
+    public void A_standing_chest_is_offered_as_a_chest_without_telling_its_contents()
     {
-        var world = World(Plan(ChestTier.King));
+        var world = World(Plan(ItemTier.Epic));
         StandBeforeChest(world);
 
         var target = world.InteractionTarget(world.Player);
 
         Assert.Same(world.Chests[0], target);
-        Assert.Equal(new InteractionOffer("Open King's Chest", true), target!.OfferFor(world.Player));
+        // Issue #1306: one kind of chest - the offer no longer names a kind (it was "Open King's Chest").
+        Assert.Equal(new InteractionOffer("Open chest", true), target!.OfferFor(world.Player));
     }
 
     [Fact]
@@ -72,7 +73,7 @@ public class ChestTests
         var events = Run(world, PressF, 1);
 
         Assert.True(chest.IsOpen);
-        Assert.Contains(new ChestOpened(chest.Id, world.Player.Id, ChestTier.Guard), events);
+        Assert.Contains(new ChestOpened(chest.Id, world.Player.Id), events);
         Assert.Equal(chest.Position, events.OfType<ChestOpened>().Single().Place); // heard from the chest (#491)
         var piece = Assert.Single(events.OfType<EquipmentDropped>());
 

@@ -16,8 +16,8 @@ public abstract record ShowroomPiece(string Label);
 /// </summary>
 public sealed record WallPiece(string Label, DoorKind Kind) : ShowroomPiece(Label);
 
-/// <summary>A closed chest of <paramref name="Tier"/>, unlocked, with a little silver inside.</summary>
-public sealed record ChestPiece(string Label, ChestTier Tier) : ShowroomPiece(Label);
+/// <summary>A closed chest - there is one kind (issue #1306) - <paramref name="IsLocked"/> or not, with Common contents.</summary>
+public sealed record ChestPiece(string Label, bool IsLocked) : ShowroomPiece(Label);
 
 /// <summary>The spiral staircase, standing (it cannot be climbed in the showroom).</summary>
 public sealed record StairsPiece(string Label) : ShowroomPiece(Label);
@@ -73,10 +73,8 @@ public static class ShowroomPieces
         new WallPiece("Locked door", DoorKind.Locked),
         new WallPiece("Boss door", DoorKind.Boss),
         new WallPiece("Cracked wall", DoorKind.Cracked),
-        new ChestPiece("Beggar chest", ChestTier.Beggar),
-        new ChestPiece("Guard chest", ChestTier.Guard),
-        new ChestPiece("King chest", ChestTier.King),
-        new ChestPiece("Vampire chest", ChestTier.Vampire),
+        new ChestPiece("Chest", IsLocked: false),
+        new ChestPiece("Locked chest", IsLocked: true),
         new StairsPiece("Spiral stairs"),
         new EnemyPiece("Ghoul", ShowroomEnemy.Ghoul),
         new EnemyPiece("Bat", ShowroomEnemy.Bat),

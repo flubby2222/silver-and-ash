@@ -1,12 +1,15 @@
+using SilverAndAsh.Core.Gameplay;
+
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
-/// Puts chests on the chest places ('C') of a generated level (decision record 0006). Treasure rooms get 1-2 chests
-/// (better ones behind a locked door) that stand from the start, secret rooms one. About every fourth combat room
-/// (<see cref="ChestsBalance.CombatRoomChance"/>) gets one, on one of its chest places; it rises from the floor once the
-/// room is cleared. Its tier follows the combat shares of <see cref="ChestTierBalance"/> - "near" in the combat room
-/// nearest to the start, "far" in the farthest, rising evenly in between. Lock and contents are rolled at once, so the
-/// same seed always gives the same chests. Each looks with its front towards the middle of its room (issue #209).
+/// Puts chests on the chest places ('C') of a generated level (decision record 0006). Treasure rooms get 1-2 chests that
+/// stand from the start, secret rooms one. About every seventh combat room (<see cref="ChestsBalance.CombatRoomChance"/>)
+/// gets one, on one of its chest places; it rises from the floor once the room is cleared. There is one kind of chest
+/// (issue #1306): each rolls first whether it is locked, then the tier of its contents by the shares of its room's kind
+/// and its lock (<see cref="ChestPlaceBalance"/>) - never above <see cref="ChestPlan.HighestTier"/>. Everything is rolled
+/// at once, so the same seed always gives the same chests. Each looks with its front towards the middle of its room
+/// (issue #209).
 /// </summary>
 public static class ChestPlacement
 {
@@ -32,26 +35,22 @@ public static class ChestPlacement
             }
 
             var (x, z) = places[random.Next(places.Count)];
-            var far = PlacementMath.FarShare(room, generated.Rooms);
-            var tier = PickTier(chests, values => values.CombatShareNear + ((values.CombatShareFar - values.CombatShareNear) * far), random);
-            plans.Add(Roll(chests, tier, x, z, room, risesWhenCleared: true, random));
+            plans.Add(Roll(chests, x, z, room, risesWhenCleared: true, random));
         }
 
-        // Treasure rooms: 1-2 chests standing from the start, better behind a locked door. Rolled after the combat
-        // rooms' chests, so these stay as they were.
+        // Treasure rooms: 1-2 chests standing from the start. Rolled after the combat rooms' chests, so these stay as
+        // they were.
         foreach (var room in generated.Rooms.Where(room => room.Kind == RoomKind.Treasure))
         {
-            var locked = generated.Doors.Any(door => door.Joins(room.Index) && door.Kind == DoorKind.Locked);
             var places = PlacementMath.Shuffled(room.ChestSlots ?? [], random);
             var count = Math.Min(random.Next(chests.TreasureChestsMin, chests.TreasureChestsMax + 1), places.Count);
             foreach (var (x, z) in places.Take(count))
             {
-                var tier = PickTier(chests, values => locked ? values.LockedTreasureShare : values.TreasureShare, random);
-                plans.Add(Roll(chests, tier, x, z, room, risesWhenCleared: false, random));
+                plans.Add(Roll(chests, x, z, room, risesWhenCleared: false, random));
             }
         }
 
-        // Secret rooms: one chest each, never a Beggar's by standard. Rolled last.
+        // Secret rooms: one chest each, by standard never with Common contents. Rolled last.
         foreach (var room in generated.Rooms.Where(room => room.Kind == RoomKind.Secret))
         {
             var places = room.ChestSlots ?? [];
@@ -61,45 +60,47 @@ public static class ChestPlacement
             }
 
             var (x, z) = places[random.Next(places.Count)];
-            var tier = PickTier(chests, values => values.SecretShare, random);
-            plans.Add(Roll(chests, tier, x, z, room, risesWhenCleared: false, random));
+            plans.Add(Roll(chests, x, z, room, risesWhenCleared: false, random));
         }
 
-        return generated with { Chests = CapGoodChests(generated, chests, plans, random) };
+        return generated with { Chests = CapGoodChests(generated, chests, plans) };
     }
 
     /// <summary>
-    /// Issue #975: at most <see cref="ChestsBalance.GoodChestsMax"/> chests above the Beggar's stand in a level, because each
-    /// of them gives equipment and a level holds only so many pieces. The surplus ones, the lowest tiers first and within a
-    /// tier the last placed, become Beggar's Chests on the same spot (a chest room never loses its chest). Their lock and
-    /// contents are rolled anew after all others, so nothing else of the level shifts. The chest of a secret room is never
-    /// turned (a secret room never holds a Beggar's Chest); it counts towards the most.
+    /// Issue #975: at most <see cref="ChestsBalance.GoodChestsMax"/> chests above Common stand in a level, because each of
+    /// them gives equipment and a level holds only so many pieces. The surplus ones, the lowest tiers first and within a
+    /// tier the last placed, hold Common instead, on the same spot and with the same lock (a chest room never loses its
+    /// chest; nothing is rolled, so nothing else of the level shifts). The chest of a secret room is never turned; it
+    /// counts towards the most.
     /// </summary>
-    private static List<ChestPlan> CapGoodChests(GeneratedLevel generated, ChestsBalance chests, List<ChestPlan> plans, Random random)
+    private static List<ChestPlan> CapGoodChests(GeneratedLevel generated, ChestsBalance chests, List<ChestPlan> plans)
     {
-        static bool IsGood(ChestPlan plan) => plan.Tier != ChestTier.Beggar;
+        static bool IsGood(ChestPlan plan) => plan.Tier != ItemTier.Common;
         var surplusCount = plans.Count(IsGood) - chests.GoodChestsMax;
         var surplus = plans.Select((plan, index) => (plan, index))
             .Where(entry => IsGood(entry.plan) && generated.Rooms[entry.plan.Room].Kind != RoomKind.Secret)
             .OrderBy(entry => entry.plan.Tier)
             .ThenByDescending(entry => entry.index)
-            .Take(Math.Max(0, surplusCount))
-            .OrderBy(entry => entry.index);
+            .Take(Math.Max(0, surplusCount));
 
         var capped = plans.ToList();
         foreach (var (plan, index) in surplus)
         {
-            capped[index] = Roll(chests, ChestTier.Beggar, plan.X, plan.Z, generated.Rooms[plan.Room], plan.RisesWhenCleared, random);
+            capped[index] = plan with { Tier = ItemTier.Common };
         }
 
         return capped;
     }
 
-    /// <summary>Lock and contents of a chest of <paramref name="tier"/> at (<paramref name="x"/>, <paramref name="z"/>).</summary>
-    private static ChestPlan Roll(ChestsBalance chests, ChestTier tier, int x, int z, PlacedRoom room, bool risesWhenCleared, Random random)
+    /// <summary>
+    /// Lock and tier of the contents of a chest at (<paramref name="x"/>, <paramref name="z"/>) in <paramref name="room"/>:
+    /// first the lock by the chance of the room's kind, then the tier by its shares for that lock.
+    /// </summary>
+    private static ChestPlan Roll(ChestsBalance chests, int x, int z, PlacedRoom room, bool risesWhenCleared, Random random)
     {
-        var values = chests.Of(tier);
+        var values = chests.Of(room.Kind);
         var isLocked = random.NextDouble() < values.LockedChance;
+        var tier = PickTier(values.Shares(isLocked), ChestPlan.HighestTierFor(isLocked), random);
         return new ChestPlan(x, z, room.Index, tier, isLocked, risesWhenCleared, FrontFor(room, z));
     }
 
@@ -116,32 +117,32 @@ public static class ChestPlacement
     }
 
     /// <summary>
-    /// A tier drawn by the <paramref name="share"/> each tier has here. The shares need not add up to 1; if all are 0
-    /// it is a Beggar's Chest.
+    /// A tier up to <paramref name="highest"/>, drawn by the <paramref name="shares"/> of the tiers. A tier above it never
+    /// counts, whatever its share (an unlocked chest never holds Vampiric, issue #1306). The shares need not add up to 1;
+    /// if all are 0 it is Common. Always one number, so the shares never shift the other rolls.
     /// </summary>
-    private static ChestTier PickTier(ChestsBalance chests, Func<ChestTierBalance, float> share, Random random)
+    internal static ItemTier PickTier(ItemTierValues shares, ItemTier highest, Random random)
     {
-        var tiers = Enum.GetValues<ChestTier>();
-        var shares = tiers.Select(tier => MathF.Max(0f, share(chests.Of(tier)))).ToList();
+        var tiers = Enum.GetValues<ItemTier>().Where(tier => tier <= highest).ToList();
+        var weights = tiers.Select(tier => MathF.Max(0f, shares.Of(tier))).ToList();
 
-        var total = shares.Sum();
-        if (total <= 0f)
+        var roll = (float)random.NextDouble() * weights.Sum();
+        if (weights.Sum() <= 0f)
         {
-            return ChestTier.Beggar;
+            return ItemTier.Common;
         }
 
-        var roll = (float)random.NextDouble() * total;
-        for (var i = 0; i < tiers.Length; i++)
+        for (var i = 0; i < tiers.Count; i++)
         {
-            if (roll < shares[i])
+            if (roll < weights[i])
             {
                 return tiers[i];
             }
 
-            roll -= shares[i];
+            roll -= weights[i];
         }
 
         // Only reached through rounding at the very top: the last tier with a share.
-        return tiers[shares.FindLastIndex(share => share > 0f)];
+        return tiers[weights.FindLastIndex(weight => weight > 0f)];
     }
 }
