@@ -59,17 +59,24 @@ public static class CharacterSheet
 
     // One body hit, uncharged, with the player's damage boons - through the same rules as a real hit.
     private static int Damage(GameWorld world, Player player, Weapon weapon, int baseDamage) =>
-        world.DamageRules.Calculate(new Hit(weapon, HitZone.Body, baseDamage, DamageBoons: player.BoonCount(Boon.Damage))).Amount;
+        HitDamage(world, weapon, baseDamage, player.BoonCount(Boon.Damage));
 
     // In bars, as the HUD draws it (one bar = one jump or dash): rounded down to a tenth, so "1" never shows while a
     // jump cannot be paid yet - e.g. "2.4 / 5 bars".
-    private static string StaminaBars(Stamina stamina)
+    private static string StaminaBars(Stamina stamina) => Text($"{StaminaOfBars(stamina)} bars");
+
+    /// <summary>The stamina as "now / most" in bars, rounded down to a tenth - shared with the level up window.</summary>
+    internal static string StaminaOfBars(Stamina stamina)
     {
         var bars = MathF.Floor(stamina.Amount * 10f / stamina.CostPerSegment) / 10f;
-        return Text($"{bars:0.#} / {stamina.Segments} bars");
+        return Text($"{bars:0.#} / {stamina.Segments}");
     }
 
-    private static string Percent(float multiplier) => Text($"{multiplier * 100f:0.#} %");
+    /// <summary>One body hit, uncharged, of <paramref name="weapon"/> with <paramref name="damageBoons"/> damage boons.</summary>
+    internal static int HitDamage(GameWorld world, Weapon weapon, int baseDamage, int damageBoons) =>
+        world.DamageRules.Calculate(new Hit(weapon, HitZone.Body, baseDamage, DamageBoons: damageBoons)).Amount;
 
-    private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+    internal static string Percent(float multiplier) => Text($"{multiplier * 100f:0.#} %");
+
+    internal static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

@@ -174,7 +174,8 @@ internal sealed class PhotoRunner
 
     // What the screen painter needs from the menu variables of the game loop: in photo mode the menus are closed, and a
     // photo of a menu sets the open page for one picture only.
-    private ScreenState Screen(bool menuOpen, MenuPage menuPage) => new(menuOpen, false, menuPage, settings, 0f);
+    private ScreenState Screen(bool menuOpen, MenuPage menuPage, bool boonOpen = false, int? boonPointed = null) =>
+        new(menuOpen, boonOpen, menuPage, settings, 0f, boonPointed);
 
     // Builds a photo scene and ticks it to its moment, one frame per tick: views and banners age exactly as in a
     // game running at 60 frames per second. Then the cursor goes into the corner, so no box of the inventory is
@@ -255,8 +256,9 @@ internal sealed class PhotoRunner
                 travelWindow.Open(session.GameWorld.TravelChoices(session.GameWorld.Player));
             }
 
-            var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel);
-            screenPainter.DrawScreen(Screen(menuOpen, menuPage), SimulationClock.SecondsPerTick, frozen: menuOpen, debugInfo: false);
+            var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel or PhotoMenu.LevelUp);
+            var boonOpen = setup.Menu == PhotoMenu.LevelUp;
+            screenPainter.DrawScreen(Screen(menuOpen, menuPage, boonOpen, setup.BoonPointed), SimulationClock.SecondsPerTick, frozen: menuOpen, debugInfo: false);
         }
 
         travelWindow.Close();

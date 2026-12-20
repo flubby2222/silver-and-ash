@@ -628,6 +628,10 @@ public static class PhotoScenes
             }),
         new("hud-skillpoint", "The HUD while a boon waits (issue #369): the skill point with its key [X] at the top left.",
             studio => new PhotoSetup(LevelUp(Equipped(studio.StartRun())))),
+        new("menu-levelup", "The level up window (issue #1326): the three boon cards on the left, the player's values on the right with the change the pointed card would bring.",
+            studio => new PhotoSetup(LevelUp(Equipped(studio.StartRun()))) { Menu = PhotoMenu.LevelUp, BoonPointed = 1 }),
+        new("menu-levelup-late", "The level up window late in a run (issue #1326): level 5 to 6 brings a skill point, boons chosen before change the values.",
+            studio => new PhotoSetup(LevelUp(AtLevel(Equipped(studio.StartRun()), 5))) { Menu = PhotoMenu.LevelUp, BoonPointed = 1 }),
         new("hud-skillpoints", "The HUD with the first skill point (issue #502): the placeholder text beside the experience bar, every boon chosen.",
             studio => new PhotoSetup(FirstSkillPoint(Equipped(studio.StartRun())))),
         new("hud-pickup", "The HUD just after Hunter's Eye is taken with F (issue #369): the gold toast above the items.",
@@ -1495,6 +1499,22 @@ public static class PhotoScenes
     {
         var player = world.Player;
         while (player.SkillPoints == 0 && player.ExperienceToNextLevel > 0 && player.Level < 100)
+        {
+            player.AddExperience(player.ExperienceToNextLevel - player.Experience, new List<GameEvent>());
+            while (player.CurrentOffer.Count > 0)
+            {
+                player.Choose(player.CurrentOffer[0], new List<GameEvent>());
+            }
+        }
+
+        return world;
+    }
+
+    // Level ups up to the given level, each time the first boon on offer chosen - nothing waits (issue #1326).
+    private static GameWorld AtLevel(GameWorld world, int level)
+    {
+        var player = world.Player;
+        while (player.Level < level)
         {
             player.AddExperience(player.ExperienceToNextLevel - player.Experience, new List<GameEvent>());
             while (player.CurrentOffer.Count > 0)
