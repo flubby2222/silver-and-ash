@@ -34,30 +34,30 @@ public readonly record struct FlameSpot(Vector3 Foot, float Across, FlameSize Si
 /// </summary>
 internal static class FlamePlacement
 {
-    // A place on the figure in its own space: to its side, forward along its facing, up from its feet (metres), and whether
-    // it sits on the torso (turning with it when a ghoul rears up for a blow) rather than on what stays on the floor.
-    private readonly record struct Perch(float Side, float Forward, float Up, FlameSize Size, bool Torso = false);
+    // A place on the figure in its own space: to its side, forward along its facing, up from its feet (metres), and the part of
+    // the body that carries it (an index of GhoulPose.Parts, see GhoulBody; the picture poses each part on its own).
+    private readonly record struct Perch(float Side, float Forward, float Up, FlameSize Size, int Part = GhoulBody.NoPart);
 
     // The ghoul as seen from the front, crawling on all fours: its head and shoulders, the arms down to the hands on the floor,
     // the thighs; the back from behind. Head first: the highest flame is the largest.
     private static readonly Perch[] GhoulPerches =
     [
-        new(0f, 0.33f, 0.95f, FlameSize.Large, true),
-        new(-0.15f, 0.20f, 0.74f, FlameSize.Medium, true),
-        new(0.15f, 0.20f, 0.74f, FlameSize.Medium, true),
-        new(-0.21f, 0.12f, 0.68f, FlameSize.Small, true),
-        new(0.21f, 0.12f, 0.68f, FlameSize.Small, true),
-        new(0f, -0.10f, 0.78f, FlameSize.Small, true),
-        new(-0.27f, 0.25f, 0.52f, FlameSize.Medium),
-        new(0.27f, 0.25f, 0.52f, FlameSize.Medium),
-        new(-0.31f, 0.40f, 0.36f, FlameSize.Small),
-        new(0.31f, 0.40f, 0.36f, FlameSize.Small),
-        new(-0.29f, 0.50f, 0.19f, FlameSize.Small),
-        new(0.29f, 0.50f, 0.19f, FlameSize.Small),
-        new(-0.27f, 0.60f, 0.03f, FlameSize.Large),
-        new(0.25f, 0.60f, 0.03f, FlameSize.Large),
-        new(-0.14f, 0.05f, 0.58f, FlameSize.Medium),
-        new(0.14f, 0.05f, 0.58f, FlameSize.Medium),
+        new(0f, 0.33f, 0.95f, FlameSize.Large, GhoulBody.Head),
+        new(-0.15f, 0.20f, 0.74f, FlameSize.Medium, GhoulBody.Torso),
+        new(0.15f, 0.20f, 0.74f, FlameSize.Medium, GhoulBody.Torso),
+        new(-0.21f, 0.12f, 0.68f, FlameSize.Small, GhoulBody.UpperArmLeft),
+        new(0.21f, 0.12f, 0.68f, FlameSize.Small, GhoulBody.UpperArmRight),
+        new(0f, -0.10f, 0.78f, FlameSize.Small, GhoulBody.Torso),
+        new(-0.27f, 0.25f, 0.52f, FlameSize.Medium, GhoulBody.UpperArmLeft),
+        new(0.27f, 0.25f, 0.52f, FlameSize.Medium, GhoulBody.UpperArmRight),
+        new(-0.31f, 0.40f, 0.36f, FlameSize.Small, GhoulBody.ForearmLeft),
+        new(0.31f, 0.40f, 0.36f, FlameSize.Small, GhoulBody.ForearmRight),
+        new(-0.29f, 0.50f, 0.19f, FlameSize.Small, GhoulBody.ForearmLeft),
+        new(0.29f, 0.50f, 0.19f, FlameSize.Small, GhoulBody.ForearmRight),
+        new(-0.27f, 0.60f, 0.03f, FlameSize.Large, GhoulBody.ForearmLeft),
+        new(0.25f, 0.60f, 0.03f, FlameSize.Large, GhoulBody.ForearmRight),
+        new(-0.14f, 0.05f, 0.58f, FlameSize.Medium, GhoulBody.Torso),
+        new(0.14f, 0.05f, 0.58f, FlameSize.Medium, GhoulBody.Torso),
     ];
 
     // The bat with its wings spread, seen from the front (it always turns to the eye): side across the view. Fewer
@@ -109,14 +109,14 @@ internal static class FlamePlacement
         var feet = enemy.ShownPosition;
         return enemy switch
         {
-            Ghoul ghoul => Place(GhoulPerches, feet, ghoul.Facing, FrostCore.GhoulTurn(ghoul, gait), false, FrostCore.GhoulFigure(new GhoulMotion(ghoul.WindUpProgress, 0f, gait?.CrawlPhase ?? 0f, gait?.Crawl ?? 0f))),
-            Bat => Place(BatPerches, feet, Vector3.UnitZ, Matrix4x4.Identity, true),
-            Gorm gorm => Place(GormPerches, feet, gorm.Facing, Matrix4x4.Identity, false),
-            _ => Place(GhoulPerches, feet, Vector3.UnitZ, Matrix4x4.Identity, false),
+            Ghoul ghoul => Place(GhoulPerches, feet, ghoul.Facing, false, GhoulBody.Of(FrostCore.MotionOf(ghoul, gait))),
+            Bat => Place(BatPerches, feet, Vector3.UnitZ, true),
+            Gorm gorm => Place(GormPerches, feet, gorm.Facing, false),
+            _ => Place(GhoulPerches, feet, Vector3.UnitZ, false),
         };
     }
 
-    private static FlameSpot[] Place(Perch[] perches, Vector3 feet, Vector3 facing, Matrix4x4 torsoTurn, bool acrossView, Matrix4x4? restTurn = null)
+    private static FlameSpot[] Place(Perch[] perches, Vector3 feet, Vector3 facing, bool acrossView, GhoulBody? body = null)
     {
         var forward = (facing with { Y = 0f }).LengthSquared() > 1e-6f ? Vector3.Normalize(facing with { Y = 0f }) : Vector3.UnitZ;
         var right = Vector3.Cross(Vector3.UnitY, forward);
@@ -125,11 +125,11 @@ internal static class FlamePlacement
         {
             var perch = perches[i];
             var own = new Vector3(0f, perch.Up, perch.Forward);
-            var turned = perch.Torso ? Vector3.Transform(own, torsoTurn) : (restTurn is { } figure ? Vector3.Transform(own, figure) : own);
-            var foot = feet + (forward * turned.Z) + new Vector3(0f, turned.Y, 0f);
+            var carried = body is null ? own : body.Carry(new Vector3(perch.Side, perch.Up, perch.Forward), perch.Part);
+            var foot = feet + (forward * carried.Z) + new Vector3(0f, carried.Y, 0f);
             spots[i] = acrossView
                 ? new FlameSpot(foot, perch.Side, perch.Size, Phases[i], i % 2 == 1)
-                : new FlameSpot(foot + (right * perch.Side), 0f, perch.Size, Phases[i], i % 2 == 1);
+                : new FlameSpot(foot + (right * (body is null ? perch.Side : carried.X)), 0f, perch.Size, Phases[i], i % 2 == 1);
         }
 
         return spots;

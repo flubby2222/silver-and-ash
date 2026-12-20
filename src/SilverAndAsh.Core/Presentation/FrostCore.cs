@@ -13,17 +13,15 @@ namespace SilverAndAsh.Core.Presentation;
 public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
 {
     // A rod in the enemy's own space, as the model file has it: forward along its facing and up from its feet.
-    private readonly record struct Rod(Vector2 Low, Vector2 High, float Radius);
+    private readonly record struct Rod(Vector2 Low, Vector2 High, float Radius, int Part = GhoulBody.NoPart);
 
     // The ghoul (ghoul.glb), crawling: its hunched torso rises from the hip behind its feet to the shoulders, the head
-    // hangs in front. Both turn with the torso around its pivot when it rears up for a blow.
+    // hangs in front. Each is carried by its part as the picture poses it (the torso turns around its pivot when it rears up for a blow).
     private static readonly Rod[] GhoulRods =
     [
-        new(new(-0.22f, 0.44f), new(0.04f, 0.66f), 0.08f),
-        new(new(0.32f, 0.80f), new(0.32f, 0.87f), 0.04f),
+        new(new(-0.22f, 0.44f), new(0.04f, 0.66f), 0.08f, GhoulBody.Torso),
+        new(new(0.32f, 0.80f), new(0.32f, 0.87f), 0.04f, GhoulBody.Head),
     ];
-
-    private static readonly Vector2 GhoulTorsoPivot = new(-0.23f, 0.46f);
 
     // The bat (bat.glb): body and head round the middle of the model, which hangs at half its height above its feet and
     // bobs 4 cm with the wing beat; it always turns to the eye, so the rod stands on its axis.
@@ -51,24 +49,16 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
         ArgumentNullException.ThrowIfNull(enemy);
         return enemy switch
         {
-            Ghoul ghoul => Place(GhoulRods, enemy.ShownPosition, ghoul.Facing, GhoulTurn(ghoul, gait)),
-            Bat => Place(BatRods, enemy.ShownPosition, Vector3.UnitZ, Matrix4x4.Identity),
-            Gorm gorm => Place(GormRods, enemy.ShownPosition, gorm.Facing, Matrix4x4.Identity),
+            Ghoul ghoul => Place(GhoulRods, enemy.ShownPosition, ghoul.Facing, GhoulBody.Of(MotionOf(ghoul, gait))),
+            Bat => Place(BatRods, enemy.ShownPosition, Vector3.UnitZ),
+            Gorm gorm => Place(GormRods, enemy.ShownPosition, gorm.Facing),
             _ => [Middle(enemy.ShownPosition, enemy.Body.Height, enemy.Body.Radius)],
         };
     }
 
-    // The ghoul's torso as the picture poses it (GhoulPose.Turns and Sway: reared up for a blow, or crawling - the torso pitches,
-    // rolls and turns, the whole figure turns and rises with the hips): the turn of the torso around its pivot, in its own space,
-    // then the turn and the rise of the figure. The flames of Cleansing Flame turn with it as well (FlamePlacement, issue #889).
-    internal static Matrix4x4 GhoulTurn(Ghoul ghoul, GhoulMotion? gait = null)
-    {
-        var motion = new GhoulMotion(ghoul.WindUpProgress, 0f, gait?.CrawlPhase ?? 0f, gait?.Crawl ?? 0f);
-        Span<Matrix4x4> turns = stackalloc Matrix4x4[GhoulPose.Parts.Count];
-        GhoulPose.Turns(motion, turns);
-        var pivot = new Vector3(0f, GhoulTorsoPivot.Y, GhoulTorsoPivot.X);
-        return Matrix4x4.CreateTranslation(-pivot) * turns[0] * Matrix4x4.CreateTranslation(pivot) * GhoulFigure(motion);
-    }
+    // The motion the picture poses a ghoul with: reared up for a blow, or crawling (phase and weight of the drawing, or none).
+    internal static GhoulMotion MotionOf(Ghoul ghoul, GhoulMotion? gait) =>
+        new(ghoul.WindUpProgress, 0f, gait?.CrawlPhase ?? 0f, gait?.Crawl ?? 0f);
 
     // What turns and lifts the whole figure while it crawls (the part of the picture's figure matrix that is the pose, not the hit).
     internal static Matrix4x4 GhoulFigure(GhoulMotion motion)
@@ -77,15 +67,16 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
         return Matrix4x4.CreateRotationY(sway.RootYaw * MathF.PI / 180f) * Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f);
     }
 
-    private static FrostCore[] Place(Rod[] rods, Vector3 feet, Vector3 facing, Matrix4x4 turn)
+    private static FrostCore[] Place(Rod[] rods, Vector3 feet, Vector3 facing, GhoulBody? body = null)
     {
         var forward = (facing with { Y = 0f }).LengthSquared() > 1e-6f ? Vector3.Normalize(facing with { Y = 0f }) : Vector3.UnitZ;
-        Vector3 World(Vector2 own)
+        var right = Vector3.Cross(Vector3.UnitY, forward);
+        Vector3 World(Vector2 own, int part)
         {
-            var turned = Vector3.Transform(new Vector3(0f, own.Y, own.X), turn);
-            return feet + (forward * turned.Z) + new Vector3(0f, turned.Y, 0f);
+            var carried = body is null ? new Vector3(0f, own.Y, own.X) : body.Carry(new Vector3(0f, own.Y, own.X), part);
+            return feet + (forward * carried.Z) + (right * carried.X) + new Vector3(0f, carried.Y, 0f);
         }
 
-        return rods.Select(rod => new FrostCore(World(rod.Low), World(rod.High), rod.Radius)).ToArray();
+        return rods.Select(rod => new FrostCore(World(rod.Low, rod.Part), World(rod.High, rod.Part), rod.Radius)).ToArray();
     }
 }

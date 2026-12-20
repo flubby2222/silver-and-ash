@@ -297,6 +297,99 @@ public class GhoulPoseTests
         Assert.True(shifts.Max() >= GhoulPose.Sway(crawling).RootLift - 0.01f, "The flames on the legs and arms rise with the hips.");
     }
 
+    // The part that carries each of the sixteen flames of a ghoul, in the order of its table: head, torso, upper arms, forearms (the
+    // hands are the ends of the forearms).
+    private static readonly string[] FlameParts =
+    [
+        GhoulPose.Head, GhoulPose.Torso, GhoulPose.Torso, GhoulPose.UpperArmLeft, GhoulPose.UpperArmRight, GhoulPose.Torso,
+        GhoulPose.UpperArmLeft, GhoulPose.UpperArmRight, GhoulPose.ForearmLeft, GhoulPose.ForearmRight,
+        GhoulPose.ForearmLeft, GhoulPose.ForearmRight, GhoulPose.ForearmLeft, GhoulPose.ForearmRight,
+        GhoulPose.Torso, GhoulPose.Torso,
+    ];
+
+    [Fact]
+    public void Every_flame_and_the_rod_of_the_head_of_a_ghoul_sit_where_their_part_carries_them_in_every_phase()
+    {
+        // Each flame and each rod of the frost is carried by one part of the body as the picture poses it - side, height and
+        // forward - from the same figure the drawing uses. Before, the flames on the arms hung up to 35 cm beside the crawling hands.
+        var model = ModelOfGhoul();
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\n.\nG"));
+        var ghoul = world.Ghouls[0];
+        var forward = Vector3.Normalize(ghoul.Facing with { Y = 0f });
+        var right = Vector3.Cross(Vector3.UnitY, forward);
+        Vector3 Own(Vector3 point) => new(Vector3.Dot(point - ghoul.ShownPosition, right), point.Y - ghoul.ShownPosition.Y, Vector3.Dot(point - ghoul.ShownPosition, forward));
+
+        var restFlames = FlamePlacement.Of(ghoul).Select(spot => Own(spot.Foot)).ToArray();
+        var restRods = FrostCore.Of(ghoul);
+        Assert.Equal(FlameParts.Length, restFlames.Length);
+        var worst = 0f;
+        foreach (var crawl in new[] { 1f, 0.5f })
+        {
+            for (var step = 0; step < 24; step++)
+            {
+                var motion = new GhoulMotion(0f, 0f, step * 2f * MathF.PI / 24f, crawl);
+                var frames = FramesOf(model, motion);
+                var flames = FlamePlacement.Of(ghoul, motion);
+                for (var i = 0; i < flames.Count; i++)
+                {
+                    var part = Part(FlameParts[i]);
+                    var carried = Vector3.Transform(restFlames[i] - model.Pivots[part], frames[part]);
+                    worst = MathF.Max(worst, Vector3.Distance(Own(flames[i].Foot), carried));
+                }
+
+                var rods = FrostCore.Of(ghoul, motion);
+                foreach (var (index, name) in new[] { (0, GhoulPose.Torso), (1, GhoulPose.Head) })
+                {
+                    var part = Part(name);
+                    foreach (var (restEnd, end) in new[] { (restRods[index].From, rods[index].From), (restRods[index].To, rods[index].To) })
+                    {
+                        worst = MathF.Max(worst, Vector3.Distance(Own(end), Vector3.Transform(Own(restEnd) - model.Pivots[part], frames[part])));
+                    }
+                }
+            }
+        }
+
+        Assert.True(worst < 0.01f, $"A flame or rod lies {worst:0.000} m from where its part carries it.");
+    }
+
+    [Fact]
+    public void The_pivots_the_flames_are_carried_around_are_those_of_the_model_file_and_the_parts_have_their_places()
+    {
+        var model = ModelOfGhoul();
+
+        for (var i = 0; i < GhoulPose.Parts.Count; i++)
+        {
+            Assert.True(Vector3.Distance(model.Pivots[i], GhoulBody.RestPivots[i]) < 0.005f, $"{GhoulPose.Parts[i].Name}: {model.Pivots[i]} in the file, {GhoulBody.RestPivots[i]} in the code");
+        }
+
+        Assert.Equal(GhoulPose.Torso, GhoulPose.Parts[GhoulBody.Torso].Name);
+        Assert.Equal(GhoulPose.Head, GhoulPose.Parts[GhoulBody.Head].Name);
+        Assert.Equal(GhoulPose.UpperArmLeft, GhoulPose.Parts[GhoulBody.UpperArmLeft].Name);
+        Assert.Equal(GhoulPose.ForearmLeft, GhoulPose.Parts[GhoulBody.ForearmLeft].Name);
+        Assert.Equal(GhoulPose.UpperArmRight, GhoulPose.Parts[GhoulBody.UpperArmRight].Name);
+        Assert.Equal(GhoulPose.ForearmRight, GhoulPose.Parts[GhoulBody.ForearmRight].Name);
+    }
+
+    [Fact]
+    public void Crawling_pairs_each_leg_with_the_opposite_arm()
+    {
+        // The diagonal gait: the left arm swings in step with the right leg, not with the left one (the other test only says that the
+        // sides take turns). Compared over a whole cycle by how well the lifts of two parts follow each other.
+        var samples = Enumerable.Range(0, 72).Select(i => AnglesOf(new GhoulMotion(0f, 0f, i * MathF.PI / 36f, 1f))).ToList();
+
+        float Follow(string a, string b)
+        {
+            var x = samples.Select(s => s[a]).ToArray();
+            var y = samples.Select(s => s[b]).ToArray();
+            var mx = x.Average();
+            var my = y.Average();
+            return x.Zip(y, (p, q) => (p - mx) * (q - my)).Sum() / MathF.Sqrt(x.Sum(p => (p - mx) * (p - mx)) * y.Sum(q => (q - my) * (q - my)));
+        }
+
+        Assert.True(Follow(GhoulPose.UpperArmLeft, GhoulPose.ThighRight) > Follow(GhoulPose.UpperArmLeft, GhoulPose.ThighLeft) + 0.5f, "The left arm goes with the right leg.");
+        Assert.True(Follow(GhoulPose.UpperArmRight, GhoulPose.ThighLeft) > Follow(GhoulPose.UpperArmRight, GhoulPose.ThighRight) + 0.5f, "The right arm goes with the left leg.");
+    }
+
     [Fact]
     public void The_stronger_ghoul_has_the_pivots_of_the_limbs_the_cycle_was_made_for()
     {
