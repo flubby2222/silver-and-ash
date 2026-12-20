@@ -294,6 +294,45 @@ public class GormCrashWaveTests
     }
 
     [Fact]
+    public void A_second_crash_in_the_same_fight_hits_the_same_player_again()
+    {
+        // Two real charges, one after the other: the first ends on the back wall (the bystander beside it is hit), the
+        // second runs the other way and ends on the far wall - the bystander has meanwhile come to stand beside that crash.
+        const int depth = 25;
+        var scene = new Scene(WallHall(depth), Inside);
+        var health = scene.Bystander.Health;
+
+        scene.ThroughTheCharge();
+        Assert.Equal(1, scene.WavesHitting(scene.Bystander));
+
+        // Both players stay about 18 m from him on the open side (the target is the nearer), in his sight (so that he charges the other way, from afar).
+        for (var tick = 0; tick < 30 * Second && scene.Gorm.State != GormState.Charging; tick++)
+        {
+            scene.Target.PlaceAt(new Vector3(scene.Gorm.Position.X, scene.Target.Position.Y, scene.Gorm.Position.Z + 18f));
+            scene.Bystander.PlaceAt(new Vector3(scene.Gorm.Position.X + 2f, scene.Bystander.Position.Y, scene.Gorm.Position.Z + 19f));
+            scene.Tick(PlayerInput.None);
+        }
+
+        Assert.Equal(GormState.Charging, scene.Gorm.State);
+        // He runs straight on his line to the far wall: stand beside the place where he will end, inside the wave's reach.
+        var gorm = scene.Gorm;
+        var endZ = (depth * Level.CellSize) - BodySizes.Gorm.Radius;
+        var endX = gorm.Position.X + (gorm.Facing.X / gorm.Facing.Z * (endZ - gorm.Position.Z));
+        var side = endX > depth * Level.CellSize / 2f ?  -Inside : Inside;
+        scene.Bystander.PlaceAt(new Vector3(endX + side, scene.Bystander.Position.Y, endZ));
+
+        for (var tick = 0; tick < 10 * Second && gorm.State == GormState.Charging; tick++)
+        {
+            scene.Tick(Across);
+        }
+
+        Assert.Equal(2, scene.Events.OfType<GormChargeCrashed>().Count());
+        scene.Run(Second, PlayerInput.None);
+        Assert.Equal(2, scene.WavesHitting(scene.Bystander));
+        Assert.Equal(health - (2 * Values.HammerDamage), scene.Bystander.Health);
+    }
+
+    [Fact]
     public void A_charge_that_runs_into_a_player_sends_out_no_wave()
     {
         var scene = new Scene(WallHall(), Outside);
