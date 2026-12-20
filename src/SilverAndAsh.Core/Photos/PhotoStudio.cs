@@ -460,8 +460,68 @@ public sealed class PhotoStudio
         var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, Balance, chests: chests);
         var open = world.Chests[0];
         open.Unlock();
-        open.Open();
+        open.OpenAtOnce();
         Face(world.Player, world.Chests[2].Position + new Vector3(0f, Chest.Height / 2f, 0f));
+        return world;
+    }
+
+    /// <summary>
+    /// A bare hall with two chests side by side, a little over 3 m in front of the player, their fronts towards them (issue
+    /// #1338): on the left a locked one, on the right an unlocked one. <paramref name="lockedTicks"/> and
+    /// <paramref name="unlockedTicks"/> say how far each is in its opening (see <see cref="ChestOpening"/>): below 0 it
+    /// stays closed, otherwise F was pressed that many ticks ago; <paramref name="openRight"/> instead sets the right one
+    /// open with its lid at the end.
+    /// </summary>
+    public GameWorld ChestPair(int lockedTicks, int unlockedTicks, bool openRight)
+    {
+        const int Width = 9;
+        const int Depth = 8;
+        const int ChestRow = 4;
+        var text = new StringBuilder();
+        for (var z = 0; z < Depth; z++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                text.Append(x == 0 || z == 0 || x == Width - 1 || z == Depth - 1 ? '#' : x == Width / 2 && z == 2 ? 'P' : '.');
+            }
+
+            text.Append('\n');
+        }
+
+        // Looking towards +z, +x lies on the left: the locked chest (x = 5) is on the left, the unlocked one (x = 3) on the right.
+        var chests = new List<ChestPlan>
+        {
+            new(5, ChestRow, 0, ItemTier.Common, true, RisesWhenCleared: false, ChestFront.MinusZ),
+            new(3, ChestRow, 0, ItemTier.Common, false, RisesWhenCleared: false, ChestFront.MinusZ),
+        };
+        var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, Balance, chests: chests);
+        var player = world.Player;
+        player.PlaceAt(new Vector3(Width / 2f * Level.CellSize, 0f, (ChestRow + 0.5f) * Level.CellSize - 3.2f));
+        var locked = world.Chests[0];
+        var unlocked = world.Chests[1];
+        if (openRight)
+        {
+            unlocked.OpenAtOnce();
+        }
+
+        // The one further in its opening starts first; the world runs until both have their ticks.
+        var starts = new[] { (Chest: locked, Ticks: lockedTicks), (Chest: unlocked, Ticks: openRight ? -1 : unlockedTicks) }
+            .Where(start => start.Ticks >= 0).ToList();
+        for (var left = starts.Count > 0 ? starts.Max(start => start.Ticks) : 0; left >= 0; left--)
+        {
+            foreach (var start in starts.Where(start => start.Ticks == left))
+            {
+                start.Chest.Unlock();
+                start.Chest.Open(player.Position);
+            }
+
+            if (left > 0)
+            {
+                world.Tick(PlayerInput.None);
+            }
+        }
+
+        Face(world.Player, new Vector3(Width / 2f * Level.CellSize, Chest.Height / 2f, (ChestRow + 0.5f) * Level.CellSize));
         return world;
     }
 

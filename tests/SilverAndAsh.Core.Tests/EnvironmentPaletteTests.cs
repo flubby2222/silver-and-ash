@@ -58,7 +58,7 @@ public class EnvironmentPaletteTests
     private static readonly string[] NotEnvironmentModels =
     [
         "bat", "blade", "club", "ghoul", "ghoul_strong", "hunters_axe", "long_weapons", "pistol", "shock_wave", "stake_crossbow", "throwing_knife", "well_of_sirius", "whip",
-        "chest_beggar", "chest_guard", "chest_king", "chest_vampire",
+        "chest",
         "munition_d", "phiole_a", "schluessel_a", "silber_a",
         "crossbow_skeleton_announce", "crossbow_skeleton_rest", "crypt_warden_announce", "crypt_warden_rest",
         "gorm_body", "gorm_body_phase2", "gorm_limbs", "teleporter_locked", "teleporter_unlocked",

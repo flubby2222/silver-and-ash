@@ -215,7 +215,10 @@ public sealed partial class GameWorld
     {
         foreach (var chest in _chests)
         {
-            chest.Tick();
+            if (chest.Tick())
+            {
+                DropChestContents(chest);
+            }
         }
 
         TickDoors();
