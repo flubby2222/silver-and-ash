@@ -6,11 +6,10 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The card after taking a piece of equipment (issue #317): its name in the colour of its tier and what it does, for a
-/// few seconds on the left of the screen - away from the crosshair, the prompts and the displays in the corners.
-/// A find is celebrated by its tier, quietly: Common gets only the card, Rare, Epic and Legendary a frame in their colour
-/// (Epic and Legendary with a short shine), Vampiric a pulsing frame and a short blood-red glow from the screen edges.
-/// Only signal colours as accents - the card itself stays dark. Pure presentation.
+/// The card of a piece of equipment (issues #317, #1311): while a player looks at one, its card on the left and their
+/// stats on the right; after taking it, the card alone for a few seconds - away from the crosshair, the prompts and the
+/// displays in the corners. Both are drawn by <see cref="GearView"/> in the look C1. A Vampiric find also gets a short
+/// blood-red glow from the screen edges. Pure presentation.
 /// </summary>
 internal sealed class EquipmentCard
 {
@@ -20,16 +19,7 @@ internal sealed class EquipmentCard
     private const float FadeIn = 0.25f;
     private const float FadeOut = 0.6f;
     private const float FlashDuration = 0.9f;
-    private const int Width = 380;
-    private const int Padding = 14;
-    private const int NameSize = 24;
-    private const int TextSize = 18;
-    private const int TierSize = 16;
 
-    private static readonly Color Background = new(14, 11, 16, 215);
-    private static readonly Color PlainFrame = new(70, 64, 74, 255);
-    private static readonly Color Text = new(205, 205, 214, 255);
-    private static readonly Color Note = new(140, 135, 145, 255);
     private static readonly Color VampireEdge = new(120, 0, 14, 255);
 
     private Equipment? _piece;
@@ -70,76 +60,33 @@ internal sealed class EquipmentCard
         }
     }
 
-    /// <summary>Draws the card; an item's numbers come from <paramref name="items"/>, the balancing of the running game.</summary>
-    public void Draw(ItemsBalance items)
+    /// <summary>
+    /// Draws what a piece of equipment shows: while <paramref name="player"/> looks at one, its card on the left and
+    /// their stats on the right (issue #1311); otherwise the card of the piece they took last, for a few seconds, without
+    /// the panel. The Vampiric flash comes on top in both cases.
+    /// </summary>
+    public void Draw(HudView? hud, GameWorld world, Player player, int pictureWidth, int pictureHeight)
     {
         DrawFlash();
+        if (hud is null)
+        {
+            return;
+        }
+
+        if (GearFocus.Of(world, player) is { } focus)
+        {
+            GearView.Draw(hud, focus.Card, focus, pictureWidth, pictureHeight, _time, 1f);
+            return;
+        }
+
         if (_piece is not { } piece)
         {
             return;
         }
 
         var fade = Math.Clamp(MathF.Min(_seconds / FadeIn, (Duration - _seconds) / FadeOut), 0f, 1f);
-        var tier = TierColours.Of(piece.Tier, _time);
-        var lines = Wrap(EquipmentCardText.Effect(piece, items), Width - (2 * Padding), TextSize);
-        var note = EquipmentCardText.Note(piece);
-
-        var height = Padding + NameSize + 6 + TierSize + 10 + (lines.Count * (TextSize + 4)) + (note is null ? 0 : TierSize + 6) + Padding;
-        var left = 20;
-        var top = (Raylib.GetScreenHeight() / 2) - 150;
-
-        Raylib.DrawRectangle(left, top, Width, height, Faded(Background, fade));
-        DrawFrame(piece.Tier, tier, left, top, height, fade);
-
-        var y = top + Padding;
-        PixelText.Draw(_name, left + Padding, y, NameSize, Faded(Readable(tier), fade));
-        y += NameSize + 6;
-        PixelText.Draw(EquipmentCardText.TierLine(piece),left + Padding, y, TierSize, Faded(Note, fade));
-        y += TierSize + 10;
-        foreach (var line in lines)
-        {
-            PixelText.Draw(line, left + Padding, y, TextSize, Faded(Text, fade));
-            y += TextSize + 4;
-        }
-
-        if (note is not null)
-        {
-            PixelText.Draw(note, left + Padding, y + 2, TierSize, Faded(Note, fade));
-        }
-    }
-
-    /// <summary>
-    /// The prompt's text colour for <paramref name="tier"/>: the tier colour lifted towards the text colour, so even the
-    /// darker tier colours (the blue of Rare, the purple of Epic) read well on a dark floor.
-    /// </summary>
-    public static Color Readable(Color tier) => Blend(tier, Text, 0.2f);
-
-    /// <summary>Common: a plain frame. Rare: its colour. Epic and Legendary: its colour with a shine running once along the top. Vampiric: pulsing.</summary>
-    private void DrawFrame(ItemTier tier, Color colour, int left, int top, int height, float fade)
-    {
-        var bounds = new Rectangle(left, top, Width, height);
-        switch (tier)
-        {
-            case ItemTier.Common:
-                Raylib.DrawRectangleLinesEx(bounds, 1, Faded(PlainFrame, fade));
-                break;
-            case ItemTier.Rare:
-                Raylib.DrawRectangleLinesEx(bounds, 2, Faded(colour, fade));
-                break;
-            case ItemTier.Epic or ItemTier.Legendary:
-                Raylib.DrawRectangleLinesEx(bounds, 2, Faded(colour, fade));
-                var shine = _seconds / 1.2f;
-                if (shine < 1f)
-                {
-                    var x = left + (int)((Width - 60) * shine);
-                    Raylib.DrawRectangle(x, top, 60, 2, Faded(new Color(255, 240, 200, 255), fade * (1f - shine)));
-                }
-
-                break;
-            default:
-                Raylib.DrawRectangleLinesEx(bounds, 3, Faded(colour, fade));
-                break;
-        }
+        var card = GearCards.Of(world, player, piece, offer: null, name: _name);
+        GearView.Draw(hud, card, null, pictureWidth, pictureHeight, _time, fade);
     }
 
     /// <summary>The Vampiric find: a short, dark blood-red glow from the screen edges - softer than being hit.</summary>
@@ -160,35 +107,4 @@ internal sealed class EquipmentCard
         Raylib.DrawRectangleGradientV(0, 0, width, band, edge, clear);
         Raylib.DrawRectangleGradientV(0, height - band, width, band, clear, edge);
     }
-
-    /// <summary>Splits <paramref name="text"/> into lines no wider than <paramref name="width"/> pixels.</summary>
-    private static List<string> Wrap(string text, int width, int size)
-    {
-        var lines = new List<string>();
-        var line = string.Empty;
-        foreach (var word in text.Split(' '))
-        {
-            var longer = line.Length == 0 ? word : $"{line} {word}";
-            if (line.Length > 0 && PixelText.Measure(longer, size) > width)
-            {
-                lines.Add(line);
-                line = word;
-            }
-            else
-            {
-                line = longer;
-            }
-        }
-
-        lines.Add(line);
-        return lines;
-    }
-
-    private static Color Faded(Color colour, float fade) => new(colour.R, colour.G, colour.B, (byte)(colour.A * fade));
-
-    private static Color Blend(Color from, Color to, float amount) => new(
-        (byte)(from.R + (to.R - from.R) * amount),
-        (byte)(from.G + (to.G - from.G) * amount),
-        (byte)(from.B + (to.B - from.B) * amount),
-        (byte)255);
 }

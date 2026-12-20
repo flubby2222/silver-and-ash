@@ -9,7 +9,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// does nothing. A weapon needs a free place - a ranged one goes into a free ranged place first, then into the bag
 /// (issue #434); an item needs none and is always taken.
 /// </summary>
-public abstract class EquipmentDrop : IInteractable
+public abstract class EquipmentDrop : IEquipmentOffer
 {
     /// <summary>Half the width of the box a player has to look at to take it - a little wider than the piece itself.</summary>
     public const float BoxRadius = 0.35f;
