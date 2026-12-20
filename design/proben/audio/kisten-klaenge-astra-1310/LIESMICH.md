@@ -1,5 +1,21 @@
 # Kistenklänge · Astra · #1310
 
+## Runde 5
+
+**Woher könnte das Tropfen kommen?** Die Fanfare B in `runde4.endings()` hatte kein Delay. Die tiefere Oktavstimme brachte beim letzten A5 das zuvor gespielte A4 zurück. Außerdem mischte `bauen.py` mit `glint()` sechs schmale Rauschimpulse über den Fund. Sie beginnen 0, 150, 400, 817, 1333 und 1550 ms nach dem Fund. Gerade die letzten drei könnten wie einzelne Tropfen nach der Fanfare wirken. Welche Stelle gemeint war, bleibt ohne Hörvergleich offen.
+
+Alle drei Fassungen spielen E4, A4, C5 und A5 jeweils einmal mit den bisherigen Einsätzen. Die Oktavstimme entfällt. Kürzere Übergänge und ein glatter, exponentieller Ausklang des A5 ersetzen die überlappenden langen Ausklänge. Die Einzeldateien enthalten jeweils auch die gewählte Begleitung.
+
+| Fassung | Begleitung | Fund allein | Vampiric |
+|---|---|---|---|
+| B1 | sechs ursprüngliche Funkelimpulse | [WAV](r5-fund-b1.wav) | [Clip](clips/r5_front_stufe5_vampiric_b1.mp4) |
+| B2 | keine, nur die Fanfare | [WAV](r5-fund-b2.wav) | [Clip](clips/r5_front_stufe5_vampiric_b2.mp4) |
+| B3 | ein weicher Rauschschimmer mit durchgehender Hüllkurve | [WAV](r5-fund-b3.wav) | [Clip](clips/r5_front_stufe5_vampiric_b3.mp4) |
+
+Beim Vergleich von B1 mit B2 lässt sich das Funkeln isolieren. [Common B1](clips/r5_front_stufe1_common_b1.mp4) zeigt es ohne Scherben. Die Vampiric-WAVs stimmen bis zum Fund bei Tick 316 samplegenau mit Runde 4 B überein. Lauf, Schläge und Scherben bleiben unverändert.
+
+In PowerShell erzeugt `python -B bauen.py --runde 5` die Probe aus den Syntheseskripten und den Bildspuren von Runde 4. `python -B pegel.py 5` erneuert die [Messwerte](messwerte.md). Der höchste True Peak beträgt −12,48 dBTP. Ich habe nichts abgespielt.
+
 ## Runde 4
 
 ### Drei Schlüsse zum Vergleichen

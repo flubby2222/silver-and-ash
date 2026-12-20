@@ -1,5 +1,26 @@
 # Messwerte
 
+## Runde 5
+
+B hatte kein Delay. Die wiederkehrende Oktavstimme und sechs Funkelimpulse könnten wie Tropfen wirken. Alle Fassungen verzichten auf die Oktavstimme. B1 behält das Funkeln, B2 lässt es weg, B3 ersetzt es durch durchgehendes gefiltertes Rauschen. Die Ursache bleibt ohne Hörprobe offen.
+
+True Peak bei vierfacher Überabtastung einschließlich dekodierter AAC-Spuren. Beginn bezeichnet den Start des lautesten 50-ms-Fensters.
+
+| Datei | Spitze dBFS | True Peak dBTP | Anschlag | Beginn s | RMS 50 ms dBFS |
+|---|---:|---:|---:|---:|---:|
+| r5-ablauf-5-fund-vampiric-b1.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r5-ablauf-5-fund-vampiric-b2.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r5-ablauf-5-fund-vampiric-b3.wav | -12.49 | -12.49 | 0 | 3.9500 | -19.44 |
+| r5-fund-b1.wav | -15.87 | -15.87 | 0 | 0.2575 | -22.06 |
+| r5-fund-b2.wav | -16.00 | -16.00 | 0 | 0.2586 | -22.09 |
+| r5-fund-b3.wav | -15.69 | -15.68 | 0 | 0.2575 | -22.03 |
+| r5_front_stufe1_common_b1.mp4 | -13.00 | -12.99 | 0 | 1.2482 | -19.46 |
+| r5_front_stufe5_vampiric_b1.mp4 | -12.48 | -12.48 | 0 | 3.9500 | -19.44 |
+| r5_front_stufe5_vampiric_b2.mp4 | -12.48 | -12.48 | 0 | 3.9500 | -19.44 |
+| r5_front_stufe5_vampiric_b3.mp4 | -12.48 | -12.48 | 0 | 3.9500 | -19.44 |
+
+<!-- Ende Runde 5 -->
+
 Schwerpunkt des Betragsspektrums, über Hann-Fenster (2048 Samples, 50 % Überlappung) nach summiertem Spektralbetrag gewichtet. Ende umfasst die letzten 50 ms. −120 dBFS ist die Anzeigegrenze. Bei MP4 zählt die Bilddauer, AAC-Füllsamples entfallen.
 
 | Datei | s | Spitze dBFS | RMS dBFS | Schwerpunkt Hz | Ende dBFS | DC dBFS |

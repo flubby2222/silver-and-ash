@@ -27,6 +27,9 @@ rows = ["# Messwerte", "",
 r2 = sys.argv[1:] == ["2"]
 report = out/"messwerte.md"
 old = (report.read_text(encoding="utf8") if report.exists() else "").partition("## Runde 2")
+if not r2 and "<!-- Ende Runde 5 -->" in old[0]:
+    head, marker, _ = old[0].partition("<!-- Ende Runde 5 -->")
+    rows[0] = head + marker
 refs = [assets/"axt-treffer-hart.wav", assets/"armbrust-treffer-hart.wav"]
 if r2:
     rows = [old[0].rstrip(), "", "## Runde 2", "",
@@ -36,7 +39,8 @@ if r2:
             "Die Wirkung der Auflösung wurde nicht abgehört.", ""] + rows[-2:]
     refs = []
 paths = [p for p in sorted(out.glob("*.wav")) + sorted((out/"clips").glob("*.mp4"))
-         if not p.name.startswith(("r3", "r4")) and p.name.startswith("r2") == r2]
+         if not p.name.startswith(("r3", "r4", "r5-")) and not p.match("r5_*_b?.mp4")
+         and p.name.startswith("r2") == r2]
 centroids = []
 for p in paths + refs:
     samples = array("h", ff("-i", p, "-f", "s16le", "-"))

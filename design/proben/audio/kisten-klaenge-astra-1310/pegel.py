@@ -33,8 +33,9 @@ def measure(path):
     row = (f"| {path.name} | {peak:.2f} | {true:.2f} | {rail} | "
            f"{start/44100:.4f} | {db((best/window)**.5):.2f} |")
     print(row, flush=True)
-    if path.name.startswith(("r3", "r4")):
-        assert true <= (-9 if path.name.startswith("r4") else -6) and rail == 0, path
+    limits = {"r3": -6, "r4": -9, "r5": -12}
+    if path.name[:2] in limits:
+        assert true <= limits[path.name[:2]] and rail == 0, path
         assert db(max(map(abs, x[-2205:]))) <= -50
         assert db(abs(sum(x)/len(x))) < -85
     return row, peak
@@ -103,5 +104,26 @@ def fourth():
                   "-frames:v", "1", OUT/"r4-spektrum.png"])
 
 
+def fifth():
+    report = OUT/"messwerte.md"
+    previous = report.read_text(encoding="utf8").split("<!-- Ende Runde 5 -->")[-1]
+    previous = previous.removeprefix("# Messwerte").lstrip()
+    rows = ["# Messwerte", "", "## Runde 5", "",
+            "B hatte kein Delay. Die wiederkehrende Oktavstimme und sechs Funkelimpulse "
+            "könnten wie Tropfen wirken. Alle Fassungen verzichten auf die Oktavstimme. "
+            "B1 behält das Funkeln, B2 lässt es weg, B3 ersetzt es durch durchgehendes "
+            "gefiltertes Rauschen. Die Ursache bleibt ohne Hörprobe offen.", "",
+            "True Peak bei vierfacher Überabtastung einschließlich dekodierter AAC-Spuren. "
+            "Beginn bezeichnet den Start des lautesten 50-ms-Fensters.", "",
+            "| Datei | Spitze dBFS | True Peak dBTP | Anschlag | Beginn s | RMS 50 ms dBFS |",
+            "|---|---:|---:|---:|---:|---:|"]
+    paths = sorted(OUT.glob("r5-*.wav")) + sorted((OUT/"clips").glob("r5_*_b?.mp4"))
+    assert len(paths) == 10
+    with ThreadPoolExecutor(4) as pool:
+        rows.extend(row for row, _ in pool.map(measure, paths))
+    rows.extend(["", "<!-- Ende Runde 5 -->", "", previous])
+    report.write_bytes("\n".join(rows).encode())
+
+
 if __name__ == "__main__":
-    fourth() if sys.argv[1:] == ["4"] else main()
+    {"4": fourth, "5": fifth}.get(sys.argv[1] if len(sys.argv)>1 else "", main)()

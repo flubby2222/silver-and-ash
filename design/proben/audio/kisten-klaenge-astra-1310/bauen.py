@@ -187,12 +187,62 @@ def save(name, x):
     return path
 
 
+def fifth():
+    import runde4
+    import pegel
+    import struct
+
+    # Gleiche Einsätze wie B, aber keine Oktavdopplung und nur ein Ausklang.
+    call = s.zeros(132*T)
+    for j, (tick, f) in enumerate(zip((0, 7.2, 14.4, 25.2), (329.628, 440, 523.251, 880))):
+        length = (.163, .163, .223, .61)[j]
+        runde4.voice(call, round(tick*T), f, length, .115 if j == 3 else .132,
+                     1, .026, .23)
+    call = s.finish(s.svf(call, 2450), -16, fade_in_ms=.2)
+    shimmer = grain(len(call), 2050, 1.35, 13105)
+    for i in range(len(call)):
+        t = i/s.SR
+        shimmer[i] *= (1-exp(-t/.22))*exp(-t/.59)
+    variants = {"b1": s.normalize(glint(), s.lin(-29)), "b2": s.zeros(len(call)),
+                "b3": s.finish(shimmer, -30, fade_in_ms=80, fade_out_ms=440)}
+    for key, layer in variants.items():
+        s.add_into(layer, call)
+        save("r5-fund-"+key, layer)
+
+    # Runde 4 ohne Fund und Funkeln neu mischen, ohne die alten Dateien zu schreiben.
+    hits = [velvet(j, stroke(j, True), False) for j in range(4)]
+    for k, ticks in [(0, 242), (4, 518)]:
+        mix = s.zeros(ticks*T)
+        s.add_into(mix, s.finish(s.fade_edges(s.svf(fracture(False), 1600), 14, 80), -16))
+        s.add_into(mix, runde4.run(BEATS, T, k))
+        s.add_into(mix, s.finish(s.svf(flashes(k), 1350), -29), 12*T)
+        for beat, hit in zip(BEATS, hits[:k]+[velvet(k, stroke(k, True), True)]):
+            s.add_into(mix, hit, beat*T)
+        if k == 4:
+            s.add_into(mix, s.normalize(s.svf(fracture(True), 2300), s.lin(-19)), 366*T)
+        stem = f"front_stufe{k+1}_{NAMES[k]}"
+        picture = OUT/"clips"/f"r4_{stem}_a.mp4"
+        for key in (variants if k else ["b1"]):
+            version = s.add_into(mix.copy(), variants[key], (BEATS[k]+26)*T)
+            assert max(map(abs, version)) < s.lin(-12)
+            if k:
+                save("r5-ablauf-5-fund-vampiric-"+key, version)
+            pcm = struct.pack(f"<{len(version)}h", *(round(v*32767) for v in version))
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", picture,
+                            "-f", "s16le", "-ar", str(s.SR), "-ac", "1", "-i", "pipe:0",
+                            "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
+                            "-b:a", "192k", OUT/"clips"/f"r5_{stem}_{key}.mp4"], input=pcm, check=True)
+    pegel.fifth()
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--runde", choices=[1, 2, 3, 4], type=int, default=1)
+    parser.add_argument("--runde", choices=[1, 2, 3, 4, 5], type=int, default=1)
     parser.add_argument("source", nargs="?", type=Path, default=(
         ROOT.parent / "anim-1309/design/proben/animation/kiste-oeffnen-1309/clips"))
     args = parser.parse_args()
+    if args.runde == 5:
+        return fifth()
     source = args.source
     r3 = args.runde >= 3
     r4 = args.runde == 4
