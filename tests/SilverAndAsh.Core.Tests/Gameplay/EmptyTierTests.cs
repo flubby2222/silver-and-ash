@@ -40,17 +40,48 @@ public class EmptyTierTests
     }
 
     [Fact]
-    public void A_kings_chest_rolling_one_tier_higher_skips_the_empty_legendary_tier_to_vampiric()
+    public void A_locked_chest_of_Epic_rolling_one_tier_higher_skips_the_empty_legendary_tier_to_vampiric()
     {
-        // The King's Chest gives Epic; the tier above, Legendary, is empty. The bonus falls to the next higher tier with
-        // equipment - Vampiric - and never stops at Legendary and gives Epic as if there had been no bonus.
-        Assert.Equal(ItemTier.Epic, ChestTier.King.LootTier());
+        // A locked chest with Epic contents; the tier above, Legendary, is empty. The bonus falls to the next higher tier
+        // with equipment - Vampiric - and never stops at Legendary and gives Epic as if there had been no bonus.
+        var chest = new ChestPlan(0, 0, 0, ItemTier.Epic, IsLocked: true, RisesWhenCleared: false);
+        Assert.Equal(ItemTier.Vampiric, chest.HighestTier);
         for (var seed = 0; seed < 50; seed++)
         {
             var pool = new LootPool(seed, AlwaysHigher);
 
-            Assert.Equal(ItemTier.Vampiric, pool.Draw(ChestTier.King.LootTier())?.Tier);
+            Assert.Equal(ItemTier.Vampiric, pool.Draw(chest.Tier, highestTier: chest.HighestTier)?.Tier);
         }
+    }
+
+    [Fact]
+    public void An_unlocked_chest_of_Epic_rolling_one_tier_higher_stays_Epic_because_Vampiric_is_only_for_locked_chests()
+    {
+        // Issue #1306: above Epic only Vampiric has equipment, and an unlocked chest never gives it - the bonus is lost.
+        var chest = new ChestPlan(0, 0, 0, ItemTier.Epic, IsLocked: false, RisesWhenCleared: false);
+        Assert.Equal(ItemTier.Legendary, chest.HighestTier);
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var pool = new LootPool(seed, AlwaysHigher);
+
+            Assert.Equal(ItemTier.Epic, pool.Draw(chest.Tier, highestTier: chest.HighestTier)?.Tier);
+        }
+    }
+
+    [Fact]
+    public void An_unlocked_chest_gives_nothing_rather_than_Vampiric_when_only_Vampiric_is_left()
+    {
+        // Issue #1306: the fallback to any tier at or above the chest's also stops below Vampiric for an unlocked chest.
+        var pool = new LootPool(1, Balance.Default.Loot);
+        foreach (var piece in pool.Left.Where(piece => piece.Tier != ItemTier.Vampiric).ToList())
+        {
+            pool.Take(piece);
+        }
+
+        Assert.NotEmpty(pool.Left);
+        Assert.Null(pool.Draw(ItemTier.Common, highestTier: ChestPlan.HighestTierFor(locked: false)));
+        Assert.Null(pool.Draw(ItemTier.Rare, item: true, exact: true, highestTier: ChestPlan.HighestTierFor(locked: false)));
+        Assert.Equal(ItemTier.Vampiric, pool.Draw(ItemTier.Common, highestTier: ChestPlan.HighestTierFor(locked: true))?.Tier);
     }
 
     [Fact]

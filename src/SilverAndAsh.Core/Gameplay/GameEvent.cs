@@ -215,8 +215,8 @@ public sealed record ChestRose(int ChestId) : GameEvent;
 /// <summary>Player <paramref name="PlayerId"/> used a key on the locked chest <paramref name="ChestId"/> (it opens in the same tick).</summary>
 public sealed record ChestUnlocked(int ChestId, int PlayerId) : GameEvent;
 
-/// <summary>Player <paramref name="PlayerId"/> opened the chest <paramref name="ChestId"/> of <paramref name="Tier"/>; its contents jump out.</summary>
-public sealed record ChestOpened(int ChestId, int PlayerId, ChestTier Tier) : GameEvent;
+/// <summary>Player <paramref name="PlayerId"/> opened the chest <paramref name="ChestId"/>; its contents jump out (<see cref="EquipmentDropped"/>).</summary>
+public sealed record ChestOpened(int ChestId, int PlayerId) : GameEvent;
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> used Sirius' Relief - a throw into the well; it is spent now (issue #438). Every

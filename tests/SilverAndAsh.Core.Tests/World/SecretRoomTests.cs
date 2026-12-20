@@ -1,3 +1,4 @@
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.World;
@@ -47,9 +48,9 @@ public class SecretRoomTests
     }
 
     [Fact]
-    public void The_secret_room_holds_one_standing_chest_never_a_beggars()
+    public void The_secret_room_holds_one_standing_chest_never_with_Common_contents()
     {
-        var tiers = new List<ChestTier>();
+        var tiers = new List<ItemTier>();
         Assert.All(ManyLevels.Value, level =>
         {
             var secret = Secret(level);
@@ -59,11 +60,16 @@ public class SecretRoomTests
             tiers.Add(chest.Tier);
         });
 
-        // Standard: Guard's 35 %, King's 50 %, Vampire's 15 %.
-        Assert.DoesNotContain(ChestTier.Beggar, tiers);
-        Assert.InRange(tiers.Count(tier => tier == ChestTier.Guard) / (float)tiers.Count, 0.22f, 0.48f);
-        Assert.InRange(tiers.Count(tier => tier == ChestTier.King) / (float)tiers.Count, 0.37f, 0.63f);
-        Assert.InRange(tiers.Count(tier => tier == ChestTier.Vampire) / (float)tiers.Count, 0.06f, 0.26f);
+        // Issue #1306: the shares of the secret room, locked and unlocked mixed by its lock chance (Standard: about
+        // Rare 35 %, Epic 50 %, Vampiric 15 %). The tolerances are those of before the one chest kind.
+        var secretShares = Balance.Default.Chests.Secret;
+        float Expected(ItemTier tier) =>
+            ((1f - secretShares.LockedChance) * secretShares.Open.Of(tier)) + (secretShares.LockedChance * secretShares.Locked.Of(tier));
+        Assert.Equal(0f, Expected(ItemTier.Common));
+        Assert.DoesNotContain(ItemTier.Common, tiers);
+        Assert.InRange(tiers.Count(tier => tier == ItemTier.Rare) / (float)tiers.Count, Expected(ItemTier.Rare) - 0.13f, Expected(ItemTier.Rare) + 0.13f);
+        Assert.InRange(tiers.Count(tier => tier == ItemTier.Epic) / (float)tiers.Count, Expected(ItemTier.Epic) - 0.13f, Expected(ItemTier.Epic) + 0.13f);
+        Assert.InRange(tiers.Count(tier => tier == ItemTier.Vampiric) / (float)tiers.Count, Expected(ItemTier.Vampiric) - 0.10f, Expected(ItemTier.Vampiric) + 0.10f);
     }
 
     [Fact]

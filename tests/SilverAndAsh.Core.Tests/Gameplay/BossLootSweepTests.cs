@@ -34,8 +34,8 @@ public class BossLootSweepTests
     [InlineData(1, false)]
     [InlineData(2, false)]
     [InlineData(3, false)]
-    [InlineData(240, true)]
-    [InlineData(258, true)]
+    [InlineData(184, true)]   // seeds re-found after issue #1306 moved the chest rolls (were 240 and 258)
+    [InlineData(199, true)]
     public void Wherever_gorm_dies_in_a_generated_boss_room_every_piece_of_his_loot_lies_free(int seed, bool givesTwoPieces) =>
         Assert.True(Sweeps.Get((seed, givesTwoPieces)));
 
@@ -43,7 +43,7 @@ public class BossLootSweepTests
     // 20 to 26 s each in Debug (issue #1161): the first case that asks starts them all and they run side by side. Each
     // sweep holds the checks of the case; a failed check is thrown in the case that asks for its sweep.
     private static readonly SharedRuns<(int Seed, bool GivesTwoPieces), bool> Sweeps = new(
-        [(1, false), (2, false), (3, false), (240, true), (258, true)],
+        [(1, false), (2, false), (3, false), (184, true), (199, true)],
         sweep => Sweep(sweep.Seed, sweep.GivesTwoPieces));
 
     private static bool Sweep(int seed, bool givesTwoPieces)

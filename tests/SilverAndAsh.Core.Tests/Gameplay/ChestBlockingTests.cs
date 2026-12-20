@@ -13,7 +13,7 @@ public class ChestBlockingTests
     private static readonly PlayerInput Forward = PlayerInput.None with { Move = new Vector2(0f, 1f) };
 
     private static ChestPlan Plan(int x, int z, bool rises = false, int room = 0) =>
-        new(x, z, room, ChestTier.Beggar, IsLocked: false, RisesWhenCleared: rises);
+        new(x, z, room, ItemTier.Common, IsLocked: false, RisesWhenCleared: rises);
 
     // A corridor along +Z, one cell wide; the player in row 0, the chest in row 3.
     private static GameWorld Corridor(bool rises = false) =>

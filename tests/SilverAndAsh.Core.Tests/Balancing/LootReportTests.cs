@@ -13,13 +13,7 @@ public class LootReportTests
     private static readonly Balance NoEquipment = Balance.Default with
     {
         Loot = Balance.Default.Loot with { PiecesPerLevelMin = 0 },
-        Chests = Balance.Default.Chests with
-        {
-            Beggar = Balance.Default.Chests.Beggar with { EquipmentChance = 0f },
-            Guard = Balance.Default.Chests.Guard with { EquipmentChance = 0f },
-            King = Balance.Default.Chests.King with { EquipmentChance = 0f },
-            Vampire = Balance.Default.Chests.Vampire with { EquipmentChance = 0f },
-        },
+        Chests = Balance.Default.Chests with { EquipmentChance = new ItemTierValues() },
     };
 
     private static LootRun Hand(int seed, int weapons, int silver) =>
@@ -110,9 +104,11 @@ public class LootReportTests
     {
         foreach (var piece in LootReport.Run(Templates, Balance.Default, 1, 40).SelectMany(run => run.Pieces))
         {
-            if (piece.Chest is { } tier)
+            if (piece.Chest is { } chest)
             {
-                Assert.True(piece.Piece.Tier >= tier.LootTier(), $"{piece.Piece} from a {tier} chest is below its tier.");
+                Assert.True(piece.Piece.Tier >= chest.Tier, $"{piece.Piece} from a chest with {chest.Tier} contents is below its tier.");
+                // Issue #1306: and never above what its lock allows - no Vampiric from an unlocked chest.
+                Assert.True(piece.Piece.Tier <= chest.HighestTier, $"{piece.Piece} from a chest locked {chest.IsLocked} is above {chest.HighestTier}.");
             }
             else
             {
@@ -133,13 +129,13 @@ public class LootReportTests
             // Issue #1304: chests give no silver and no blood vials, whatever the level put in them.
             Assert.Equal(0, chestSilver);
             Assert.Equal(0, new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Vials));
-            // Gorm's piece, and (issue #975, the rule changed this line from 1) one for every chest above the Beggar's: they
-            // hold a piece whatever the chances say; a Beggar's Chest with no chance holds none.
-            Assert.Equal(1 + level.Chests!.Count(chest => chest.Tier != ChestTier.Beggar), run.Total.Weapons + run.Total.Items);
+            // Gorm's piece, and (issue #975, the rule changed this line from 1) one for every chest above Common contents: they
+            // hold a piece whatever the chances say; a chest with Common contents and no chance holds none.
+            Assert.Equal(1 + level.Chests!.Count(chest => chest.Tier != ItemTier.Common), run.Total.Weapons + run.Total.Items);
 
             // Each chest counts for the kind of room it stands in.
             Assert.Equal(
-                level.Chests!.Count(chest => chest.Tier != ChestTier.Beggar && level.Rooms[chest.Room].Kind == RoomKind.Combat),
+                level.Chests!.Count(chest => chest.Tier != ItemTier.Common && level.Rooms[chest.Room].Kind == RoomKind.Combat),
                 run.BySource[LootReport.CombatChests].Weapons + run.BySource[LootReport.CombatChests].Items);
             Assert.Equal(0, run.BySource[LootReport.CombatChests].Silver);
             Assert.Equal(0, run.BySource[LootReport.TreasureChests].Silver);
