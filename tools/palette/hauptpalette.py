@@ -129,6 +129,10 @@ WERKSTEIN = [werkstein(c) for c in STEIN[11:15]]
 # der Leitung; der Mensch urteilt im Spieltest. Aus der Probe (design/proben/grafik/statuseffekte-616/r2/violett-vorschlag.json).
 VIOLETT = [(22, 12, 34), (38, 20, 58), (58, 30, 88), (82, 44, 120), (112, 62, 156), (150, 92, 190), (190, 140, 220), (226, 200, 240)]
 
+# Treibholz, 8 Stufen (Issue #1307, Runde 3): entsättigtes helles Holz fuer die neutrale Kiste. Holz kippt ab Stufe 4 ins Goldorange
+# und liest sich dann wie die Stufenfarbe Legendary; Treibholz bleibt grau-braun (Farbton etwa 30 Grad, Saettigung unter 0,3).
+TREIBHOLZ = [(44, 36, 34), (70, 58, 50), (98, 82, 66), (126, 106, 84), (150, 128, 100), (168, 147, 117), (190, 170, 140), (208, 192, 166)]
+
 # Wofür eine Akzent-Reihe da ist (kommt in die Datei, damit niemand sie als Flächenfarbe nimmt)
 ZWECK = {
     "Holz": "Türen, Kisten der Stufe Worn; später Balken und Möbel",
@@ -136,6 +140,7 @@ ZWECK = {
     "Messing/Gold": "Beute der Stufe Royal, Schlüssel, Zierrat; später Kerzenleuchter",
     "Blutrot": "Blut, Treffer, Gefahr, Beute der Stufe Vampiric; nie als bloße Zierde",
     "Werkstein": "besondere Portale: Bogenläufe, Kämpfer und Sockel des Bosstors; nie als Wandfläche",
+    "Treibholz": "Kisten aller Stufen (neutral gegenueber den Stufenfarben); spaeter helle Balken und Moebel",
     "Violett": "Effekte: der Blutegel (Leech) am Gegner; nie als Fläche, nie an Gegnern als Warnfarbe",
 }
 VERWENDUNG = {
@@ -181,6 +186,7 @@ def build_rows():
             target.append((name, colours))
     akzent.append(("Werkstein", list(WERKSTEIN)))
     akzent.append(("Violett", list(VIOLETT)))
+    akzent.append(("Treibholz", list(TREIBHOLZ)))
     return grund, akzent
 
 

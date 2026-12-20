@@ -439,6 +439,52 @@
     ]
    ],
    "zweck": "Effekte: der Blutegel (Leech) am Gegner; nie als Fläche, nie an Gegnern als Warnfarbe"
+  },
+  {
+   "name": "Treibholz",
+   "farben": [
+    [
+     44,
+     36,
+     34
+    ],
+    [
+     70,
+     58,
+     50
+    ],
+    [
+     98,
+     82,
+     66
+    ],
+    [
+     126,
+     106,
+     84
+    ],
+    [
+     150,
+     128,
+     100
+    ],
+    [
+     168,
+     147,
+     117
+    ],
+    [
+     190,
+     170,
+     140
+    ],
+    [
+     208,
+     192,
+     166
+    ]
+   ],
+   "zweck": "Kisten aller Stufen (neutral gegenueber den Stufenfarben); spaeter helle Balken und Moebel"
   }
  ],
  "katakomben": [
