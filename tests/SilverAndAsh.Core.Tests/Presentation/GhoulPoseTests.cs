@@ -232,6 +232,17 @@ public class GhoulPoseTests
     }
 
     [Fact]
+    public void Knocked_back_while_it_winds_up_with_the_gait_still_in_the_figure_does_not_rise_or_turn()
+    {
+        for (var phase = 0f; phase < 2f * MathF.PI; phase += 0.3f)
+        {
+            var sway = GhoulPose.Sway(new GhoulMotion(1f, 0f, phase, 1f));
+            Assert.Equal(0f, sway.RootLift, Tolerance);
+            Assert.Equal(0f, sway.RootYaw, Tolerance);
+        }
+    }
+
+    [Fact]
     public void The_gait_comes_in_over_ten_ticks_and_goes_out_over_twelve_and_the_phase_follows_the_stride()
     {
         var (phase, crawl) = (0f, 0f);

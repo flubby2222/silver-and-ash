@@ -113,7 +113,7 @@ public static class GhoulPose
 
     /// <summary>
     /// What the crawling does to the figure as a whole and to the turn of the shoulders and head (zero while it stands still; the
-    /// turns of the shoulders and head fade out while it winds up, so it faces the player without swaying).
+    /// lift and turn of the whole figure and the turns of the shoulders and head fade out while it winds up, so it faces the player without swaying).
     /// </summary>
     public static GhoulSway Sway(GhoulMotion motion)
     {
@@ -122,8 +122,8 @@ public static class GhoulPose
         var phase = motion.CrawlPhase;
         var fade = 1f - windUp;
         return new GhoulSway(
-            gait * Cycle(GhoulCrawlTable.RootLift, phase),
-            gait * Cycle(GhoulCrawlTable.RootYaw, phase),
+            gait * Cycle(GhoulCrawlTable.RootLift, phase) * fade,
+            gait * Cycle(GhoulCrawlTable.RootYaw, phase) * fade,
             gait * Cycle(GhoulCrawlTable.TorsoYaw, phase) * fade,
             gait * Cycle(GhoulCrawlTable.TorsoRoll, phase) * fade,
             gait * Cycle(GhoulCrawlTable.HeadYaw, phase) * fade,
