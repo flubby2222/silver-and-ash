@@ -50,3 +50,40 @@ Ersetzt der Stoß den Hieb der Standardklinge oder kommt er als zweite Bewegung 
 
 ## Gegenüber dem letzten Stück besser / Nächstes
 Besser: erst die Bahn in Python mit der Spiel-Rechnung ausgelegt und gemessen (Spitzenpixel, Abstand) und dann gefilmt, statt Winkel zu raten; zweite Runde nach dem ersten Blatt (Stoß sichtbar gemacht, Manschette im Bild gehalten). Nächstes: den Stoß selbst länger und mit Nachfedern des Unterarms entwerfen und mit der Leitung ein größeres Limit abstimmen.
+
+---
+
+# Runde 2 (Urteil: "A passt am besten, sollte aber anatomisch nochmal überarbeitet werden", dazu "Teile der Textur kommen am Ende durch", dazu "Hand einfügen wie bei der Axt")
+
+Richtung A (gerader Stoß aus der Hüfte) bleibt, B entfällt. Der Stoß ersetzt den heutigen Schlag der Standardklinge (Entscheidung). Dauer unverändert 16,8 Ticks. Dateien: `blatt-A1-A2-A3.png` (je 18 Ticks, unten klein das alte A), `clip-stich-A1/A2/A3.gif` (dreifach verlangsamt, 20 Bilder/s), `tabellen\tabelle-A*.csv` und `messung-A*.txt`, Belege `beleg-*.png`. Skripte: `skripte\entwurf2.py` (Fassungen), `skripte\anatomie.py` (Messung), `erkunden*.py`/`suche*.py` (Suchläufe).
+
+## Hand: nicht gebaut
+Die Axt-Faust (#1064) liegt nicht auf `main` (14 und mehr Runden der Grafik, nur auf Arbeits-Branches). Der Baustein `tools/models/hand_bausteine.py` braucht Blender und numpy, und eine Faust mit Daumen auf der richtigen Seite ist Modellarbeit mit eigenen Urteilsrunden. Das ist Sache des Grafikdesigners; die Bewegung ist ohne Hand geliefert, die Manschette sitzt dort, wo später die Faust sitzt.
+
+## Ursache der durchscheinenden Textur im alten A
+Im alten A lag der Handdrehpunkt in Tick 3 bis 6 hinter der Kameraebene (z = -0,085); Handgelenk 70 bis 72 Grad, Unterarmdrehung bis 28 Grad (heutiger Schlag: 50 und 39). Die Nahebene schneidet die Manschette an, der offene Ring (innen, Rückseite) wird sichtbar: in Tick 7 ein flaches beiges Textur-Stück, in Tick 8 bis 11 ein gezackter Manschettenrand neben der Klingenspitze. Beleg: `beleg-textur-alt.png`.
+
+## Gemessene Fassungen (alle Ticks in `tabellen\`)
+| | Handgelenk max (Ruhe 44, heutig 50) | Unterarmdrehung max (heutig 39) | Mund der Manschette im Bild min | minZ Manschette (Ruhe 0,020) | Spitzenweg Stoß | Spitze im Fadenkreuz Tick 7 bis 9 |
+|---|---|---|---|---|---|---|
+| altes A | 72 | 28 | Hand hinter Kamera | 0 (angeschnitten) | 145 px | ja |
+| A1 | 57,0 | 16,4 | 0,55 | 0,020 | 124 px | ja (427/238) |
+| A2 | 55,5 | 19,7 | 0,50 | 0,020 | 124 px | ja |
+| A3 | 53,8 | 16,9 | 0,45 | 0,020 | 128 px | ja |
+
+- A1: Hand bleibt beim Ausholen im Bild, Klinge läuft in Richtung Unterarm, Stoß schiebt den Ärmel ins Bild (Handweg 0,107 m, vorher 0,187 m, davon Teile hinter der Kamera).
+- A2: wie A1, dazu Unterarmdrehung im Stoß (Rollwinkel 34 auf 6: Handrücken dreht nach oben), kräftigeres Nachvorne.
+- A3 (Empfehlung): Kette Hüfte, Arm, Handgelenk: Hand läuft mit u^1,8, Drehung mit u^3,0 (Drehung kommt zuletzt), kleines Einsinken vor dem Stoß.
+
+## Was geprüft ist
+Jedes gefilmte Bild (3 Fassungen, je Tick 0 bis 17 im Blatt, dazu alle 37 Bilder je Clip über `minZ` und Mund im Bild) ohne Nahebenen-Schnitt: minZ nie unter Ruhe. In den Ausschnitten (`beleg-detail-A*.png`, Ticks 0 bis 17) ist kein Innen-, Rück- oder Deckelflächenstück zu sehen, nur der Außenrand der Manschette. Kein Durchstich durch Bildrand: die Manschette bleibt unten links im Bild.
+
+## Was noch nicht stimmt (ehrlich)
+- Gerades Handgelenk (0 Grad) geht mit diesem Modell nicht: schon in Ruhe 44 Grad, weil die Schulter 0,65 m unter der Kamera liegt. Dafür braucht der Ärmel ein Ellbogengelenk (Modelländerung, nicht meine).
+- Ausholen und Stoß lesen sich verhalten: sichtbarer Weg wird von Nahebene und Reichweite 0,30 m begrenzt. Größeres Limit oder Ellbogen-Modell würde mehr Streckung bringen. Ein Suchlauf (`suche3.py`) zeigt, dass der Stoßpunkt mit Handgelenk 35 und Drehung 8 erreichbar wäre; nicht mehr eingebaut.
+- Ticks 8 bis 11 zeigt der Unterarm links einen dunklen Knick (Kante der Unterarmröhre): Modell, keine Texturdurchsicht.
+- A1 und A3 sehen sich ähnlich; A2 ist an der Handrückendrehung zu erkennen.
+- Trefferzeitpunkt muss auf Tick 6 bis 7 vorgezogen werden (nicht von mir geändert).
+
+## Gegenüber dem letzten Stück besser / Nächstes
+Besser: Anatomie vor dem Filmen gemessen (Handgelenk, Unterarmdrehung, Nahebene) und am heutigen Schlag geeicht, statt nach Bild zu entscheiden. Nächstes: Stoß mit Nachfedern und eigene Unterarm-Gelenkkette, sobald das Modell einen Ellbogen hat.
