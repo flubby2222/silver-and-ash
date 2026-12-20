@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The music recording (issue #1254): renders what the game plays on the way to the boss and through the fight into a
+    WAV file, offline - nothing is played, no window opens. The world plans (GameWorld.Music), MusicPlanAdapter turns the
+    plan into the mixer's plan and MixRenderer adds the samples, the same code the game runs; the mixer files are compiled
+    in the way the tests do. A developer tool - it is not part of the game's release. How to run it: tools/audio/mitschnitt.ps1.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\SilverAndAsh.Game\Audio\Mixer\*.cs" Link="Mixer\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SilverAndAsh.Core\SilverAndAsh.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Raylib only decodes the music files (LoadWave needs no window and no sound device). -->
+    <PackageReference Include="Raylib-cs" Version="8.1.0" />
+  </ItemGroup>
+
+</Project>

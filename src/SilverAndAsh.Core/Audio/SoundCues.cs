@@ -348,13 +348,16 @@ public static class SoundBoard
     public const string BossFightMusic = "musik-boss-r43.ogg";
 
     /// <summary>
-    /// The boss music before issue #1226, a loop of 40 s ("b - Basspuls" from the listening test of issue #548). No
-    /// longer played; it waits for the boss's antechamber (issue #1210).
+    /// The boss music before issue #1226, a loop of 40 s ("b - Basspuls" from the listening test of issue #548). Since
+    /// issue #1254 it plays in the boss's antechamber and, after the fight, in the boss room.
     /// </summary>
     public const string AntechamberMusic = "musik-boss.ogg";
 
     /// <summary>The music of the merchant's room, a loop of 40 s ("b - Chor-Atem" from the listening test of issue #548).</summary>
     public const string MerchantMusic = "musik-haendler.ogg";
+
+    /// <summary>Volume of <see cref="AntechamberMusic"/>: the level of its file, as it was when it was the boss music.</summary>
+    public const float AntechamberMusicVolume = 1f;
 
     /// <summary>Volume of everything the game plays (the designer's suggestion).</summary>
     public const float MasterVolume = 0.7f;
@@ -432,6 +435,7 @@ public static class SoundBoard
         MusicTrack.Title => TitleMusic,
         MusicTrack.Catacombs => CatacombsMusic,
         MusicTrack.BossFight => BossFightMusic,
+        MusicTrack.Antechamber => AntechamberMusic,
         MusicTrack.Merchant => MerchantMusic,
         _ => throw new ArgumentOutOfRangeException(nameof(track), track, "No file for this track."),
     };
@@ -450,6 +454,7 @@ public static class SoundBoard
         MusicTrack.Title => TitleMusicVolume,
         MusicTrack.Catacombs => CatacombsMusicVolume,
         MusicTrack.BossFight => music.BossVolume,
+        MusicTrack.Antechamber => AntechamberMusicVolume,
         MusicTrack.Merchant => MerchantMusicVolume,
         _ => throw new ArgumentOutOfRangeException(nameof(track), track, "No volume for this track."),
     };
@@ -459,11 +464,10 @@ public static class SoundBoard
 
     /// <summary>
     /// Every file of assets/audio/: the short sounds, the files of sound pack 1 that wait for their events, the loops of
-    /// things in the world (<see cref="SoundLoops"/>, issue #815), the music, the old ambience and the old boss music
-    /// (both no longer played).
+    /// things in the world (<see cref="SoundLoops"/>, issue #815), the music and the old ambience (no longer played).
     /// </summary>
     public static ImmutableArray<string> AllFiles =>
-        [.. SoundFiles, .. SoundPack.Pack1WithoutEvent, .. SoundLoops.Files, .. MusicTracks.Select(track => MusicFile(track)!), Ambience, AntechamberMusic];
+        [.. SoundFiles, .. SoundPack.Pack1WithoutEvent, .. SoundLoops.Files, .. MusicTracks.Select(track => MusicFile(track)!), Ambience];
 
     /// <summary>
     /// Which music <paramref name="situation"/> asks for (issue #271): the title theme on the title screen; while a run is

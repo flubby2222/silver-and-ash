@@ -92,36 +92,44 @@ public class MusicInTheWorldTests
     // ---- issue #1226: which bar of the file the stream plays, bar by bar -----------------------------------------
 
     [Fact]
-    public void The_boss_piece_reaches_the_mixer_as_phase_1_once_and_its_loop_from_bar_3()
+    public void The_boss_piece_reaches_the_mixer_as_phase_1_once_and_then_the_percussion_and_the_loop_from_bar_3_in_turns()
     {
+        // Issue #1254: the sections that follow each other in a circle reach the mixer as a plan of their own.
         var run = new Run(barByBar: true);
         run.Walk(RunPartIsBoss);
         var start = run.World.Music.Score.Clock.Start;
         run.Play((16 * BossBar) + 5);
 
         var bar = BossBar * Fpt;
-        var boss = run.Plans[^1].Segments.Where(segment => segment.StartTick >= start).ToArray();
+        var boss = run.Plans[^1].Segments.Where(segment => segment.StartTick >= start).Take(4).ToArray();
         Assert.Equal(
-            [(start, 0, 8 * bar, false), (start + (8 * BossBar), 2 * bar, 6 * bar, true)],
+            [
+                (start, 0, 8 * bar, false),
+                (start + (8 * BossBar), 24 * bar, 8 * bar, false),
+                (start + (16 * BossBar), 2 * bar, 6 * bar, false),
+                (start + (22 * BossBar), 24 * bar, 8 * bar, false),
+            ],
             boss.Select(segment => (segment.StartTick, segment.FirstFrame, segment.Frames, segment.Loops)).ToArray());
         Assert.Equal(0, run.Engine.Jumps);
     }
 
     [Fact]
-    public void Phase_1_plays_its_eight_bars_once_and_then_loops_from_bar_3()
+    public void Phase_1_plays_its_eight_bars_once_and_then_the_percussion_and_bars_3_to_8_in_turns()
     {
         var run = new Run(barByBar: true);
         run.Walk(RunPartIsBoss);
         var start = run.World.Music.Score.Clock.Start;
-        run.Play((16 * BossBar) + 5);
+        run.Play((30 * BossBar) + 5);
 
         // While the cross-fade from the level music runs (one bar of it, FadedBossBars bars of the boss piece) both
-        // pieces sound mixed and no bar number can be heard; from there on: bars in order up to 8, then 3-8, 3-8 again,
-        // never bar 9 without the threshold. The segments of the fade bars are checked in the test above.
+        // pieces sound mixed and no bar number can be heard; from there on: bars in order up to 8, then the percussion
+        // (25-32), then 3-8, then 25-32 again and so on (issue #1254), never bar 9 without the threshold. The segments
+        // of the fade bars are checked in the test above.
         Assert.Equal(2, FadedBossBars);
-        for (var k = FadedBossBars; k < 16; k++)
+        for (var k = FadedBossBars; k < 30; k++)
         {
-            var expected = k < 8 ? k + 1 : 3 + ((k - 8) % 6);
+            var turn = (k - 8) % 14;
+            var expected = k < 8 ? k + 1 : turn < 8 ? 25 + turn : 3 + (turn - 8);
             for (var tick = 0; tick < BossBar; tick++)
             {
                 Assert.Equal(expected, run.HeardBar(start + (k * BossBar) + tick));
@@ -157,7 +165,7 @@ public class MusicInTheWorldTests
     }
 
     [Fact]
-    public void Gorm_falling_in_the_riser_plays_no_drop_the_outro_follows_and_after_it_the_boss_room_is_silent()
+    public void Gorm_falling_in_the_riser_plays_no_drop_the_outro_follows_and_after_it_the_older_boss_piece_in_the_boss_room()
     {
         var run = new Run(barByBar: true);
         run.Walk(RunPartIsBoss);
@@ -178,10 +186,10 @@ public class MusicInTheWorldTests
         Assert.All(Enumerable.Range(0, (int)(outro - riser)), tick => Assert.Equal(9 + (tick / BossBar), run.HeardBar(riser + tick)));
         Assert.Equal(33, run.HeardBar(outro));
         Assert.Equal(34, run.HeardBar(outro + BossBar));
-        Assert.Equal(0, run.HeardBar(outro + (2 * BossBar)));
-        Assert.Equal(0, run.HeardBar(outro + (4 * BossBar)));
+        // Issue #1254: the older boss piece (level 0.75, "bar 48") follows the outro, faded in over one bar of the outro's piece.
+        Assert.Equal(48, run.HeardBar(outro + (4 * BossBar)));
         Assert.False(gorm.IsInPhase2);
-        Assert.Equal(MusicTrack.BossFight, run.World.Music.Score.Track);
+        Assert.Equal(MusicTrack.Antechamber, run.World.Music.Score.Track);
     }
 
     [Fact]
@@ -336,6 +344,7 @@ public class MusicInTheWorldTests
         {
             MusicTrack.Catacombs => new MusicSource(PcmClip.Constant(Fpt * MusicPieces.For(MusicTrack.Catacombs)!.TicksPerBar * 8, Level, Level), null),
             MusicTrack.BossFight => new MusicSource(_barByBar ? BarByBarClip() : BossClip(), null),
+            MusicTrack.Antechamber => new MusicSource(PcmClip.Constant(Fpt * MusicPieces.For(MusicTrack.Antechamber)!.TicksPerBar * 16, 0.75f, 0.75f), null),
             _ => null,
         };
 

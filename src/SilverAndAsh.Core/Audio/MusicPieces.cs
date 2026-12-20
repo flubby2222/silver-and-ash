@@ -147,9 +147,10 @@ public static class MusicPieces
     /// <summary>
     /// The accepted boss piece <c>boss-r43</c> (issue #907) with its cutting plan (issue #1226, music architecture,
     /// section 3): one file of 34 bars at 120 BPM, its sections are jump marks on bar boundaries. Phase 1 (bars 1-8) runs
-    /// once in full and then loops over bars 3-8 (bars 1-2 lack the plucker); the riser (9-16) runs once and leads into
-    /// the drop (17-24), on which Gorm begins his phase 2; phase 2 (25-32) loops until Gorm falls; the outro (33-34)
-    /// ends the piece.
+    /// once in full; then, until the riser, the percussion section (bars 25-32, the same bars as phase 2) and the loop
+    /// over bars 3-8 (bars 1-2 lack the plucker) take turns (issue #1254: the table above is the order, no branch); the
+    /// riser (9-16) runs once, from either of them, and leads into the drop (17-24), on which Gorm begins his phase 2;
+    /// phase 2 (25-32) loops until Gorm falls; the outro (33-34) ends the piece.
     /// </summary>
     public static MusicPiece BossR43 { get; } = Checked(new MusicPiece
     {
@@ -159,13 +160,26 @@ public static class MusicPieces
         Bars = 34,
         Sections =
         [
-            new(BossSections.Phase1, 1, 8, BossSections.Phase1Loop),
-            new(BossSections.Phase1Loop, 3, 6, BossSections.Phase1Loop),
+            new(BossSections.Phase1, 1, 8, BossSections.Percussion),
+            new(BossSections.Phase1Loop, 3, 6, BossSections.Percussion),
+            new(BossSections.Percussion, 25, 8, BossSections.Phase1Loop),
             new(BossSections.Riser, 9, 8, BossSections.Drop),
             new(BossSections.Drop, 17, 8, BossSections.Phase2),
             new(BossSections.Phase2, 25, 8, BossSections.Phase2),
             new(BossSections.Outro, 33, 2, null),
         ],
+    });
+
+    /// <summary>
+    /// The older boss piece <c>musik-boss</c> (issue #1254, "b - Basspuls" from issue #548): 16 bars at 96 BPM (a bar is
+    /// 150 ticks), one loop without sections. It plays in the boss's antechamber and, after the fight, in the boss room.
+    /// </summary>
+    public static MusicPiece Antechamber { get; } = Checked(new MusicPiece
+    {
+        Track = MusicTrack.Antechamber,
+        File = SoundBoard.MusicFile(MusicTrack.Antechamber)!,
+        Bpm = 96,
+        Bars = 16,
     });
 
     /// <summary>The pieces in the game (music architecture, section 1, "Bestand"); the boss fight plays <see cref="BossR43"/>.</summary>
@@ -176,6 +190,7 @@ public static class MusicPieces
             Track = MusicTrack.Catacombs, File = SoundBoard.MusicFile(MusicTrack.Catacombs)!, Bpm = 60, Bars = 16, HasCombatLayer = true,
         },
         BossR43,
+        Antechamber,
         new MusicPiece { Track = MusicTrack.Merchant, File = SoundBoard.MusicFile(MusicTrack.Merchant)! });
 
     /// <summary>
@@ -204,11 +219,17 @@ public static class MusicPieces
 /// <summary>The section names of the boss piece (music architecture, section 3, issue #1226).</summary>
 public static class BossSections
 {
-    /// <summary>Phase 1, bars 1-8, once in full; then <see cref="Phase1Loop"/>.</summary>
+    /// <summary>Phase 1, bars 1-8, once in full; then <see cref="Percussion"/>.</summary>
     public const string Phase1 = "phase1";
 
-    /// <summary>Phase 1 again from bar 3 (bars 3-8), looping until the riser.</summary>
+    /// <summary>Phase 1 again from bar 3 (bars 3-8); the percussion section follows, and so on until the riser.</summary>
     public const string Phase1Loop = "phase1-loop";
+
+    /// <summary>
+    /// The percussion section, bars 25-32 (the same bars as <see cref="Phase2"/>, issue #1254): in phase 1 it alternates
+    /// with <see cref="Phase1Loop"/>.
+    /// </summary>
+    public const string Percussion = "percussion";
 
     /// <summary>The riser, bars 9-16 (16 s): once, from Gorm's tension threshold on; it leads into the drop.</summary>
     public const string Riser = "riser";
