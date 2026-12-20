@@ -69,6 +69,17 @@ Das Ausrüstungsstück `BladeParry` (Issue #196) löst keinen Trefferzustand aus
 
 Bei einem Nahkampftreffer (Klinge, Keule, Jagdaxt, Peitsche; nicht bei Fernwaffen, `HitStopSettings.IsMelee`) hält das Bild kurz an. Das ist nur Darstellung, die Spielzeit läuft weiter: [HitStop.cs](../../src/SilverAndAsh.Core/Presentation/HitStop.cs). Die Zeiten (`HitStopSettings`) stehen im Code, nicht in `balance.json`; ob sie später in `balance.json` wandern sollen, ist nicht entschieden (ungeprüft: kein Beleg dafür oder dagegen).
 
+### Nur Darstellung: Kamerawackeln nach Trefferklasse
+
+Jeder Treffer, den ein Spieler landet (`TargetHitBy`, auch Fernwaffen) oder erleidet (`PlayerHit`), lässt die Kamera dieses Spielers kurz wackeln und abklingen: [HitShake.cs](../../src/SilverAndAsh.Core/Presentation/HitShake.cs) (Issue #1021, alle Werte vorläufig). Die Einteilung ist dieselbe wie beim Hit-Stop: schwer sind Keule, Jagdaxt und voll aufgeladene Schläge (`HitStopSettings.IsHeavy`); ein erlittener Treffer ist schwer ab `heavyDamage` Schaden. Der Schlag einer Nahkampfwaffe wackelt erst, wenn er sein Ziel erreicht (wie der Hit-Stop). Die Werte stehen in `balance.json` unter `hitShake` (Drehung der Kamera in Bogenmaß, Dauer in Sekunden):
+
+| Treffer | leicht | schwer |
+|---|---|---|
+| ausgeteilt | 0,012 rad, 0,12 s | 0,024 rad, 0,2 s |
+| erlitten | 0,005 rad, 0,12 s | 0,01 rad, 0,2 s |
+
+Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonders stört. Die Einstellung „Camera shake“ (0 bis 100 %, `cameraShake` in `settings.json`) skaliert das Wackeln der Treffer und das Beben von Gorms Brüllen; bei 0 steht die Kamera still. Gedreht wird nur die Blickrichtung beim Zeichnen: Zielen, Trefferprüfung und Simulation kennen das Wackeln nicht. Das Ruckeln der Kamera bei einem erlittenen Treffer in `DamageFeedback` (feste 0,035 rad) ist dafür weggefallen; das Beben fallender Steine bleibt.
+
 ## Geplant, nicht im Spiel
 
 Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Es ist **nichts davon im Code nachweisbar** (kein Treffer für ein Taumeln durch Aufladung, keinen Konter, keinen Wandschaden in `src/`).

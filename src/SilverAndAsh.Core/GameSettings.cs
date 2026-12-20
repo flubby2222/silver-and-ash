@@ -36,6 +36,12 @@ public sealed record GameSettings
     /// <summary>Volume of the ambience - the title theme and the catacomb music -, 0 to 1.</summary>
     public float AmbienceVolume { get; init; } = 1f;
 
+    /// <summary>
+    /// How strongly the camera shakes (hits, Gorm's roar), 0 to 1: 1 = full, 0 = the camera stands still (issue #1021).
+    /// Only the picture uses it.
+    /// </summary>
+    public float CameraShake { get; init; } = 1f;
+
     /// <summary>True: borderless full screen in the desktop's resolution; false: a window.</summary>
     public bool FullScreen { get; init; }
 
@@ -55,6 +61,10 @@ public sealed record GameSettings
     public GameSettings ChangedAmbienceVolume(int steps) =>
         (this with { AmbienceVolume = AmbienceVolume + steps * VolumeStep }).InRange();
 
+    /// <summary>The settings with the camera shake changed by <paramref name="steps"/> steps of 10 %, within 0 to 1.</summary>
+    public GameSettings ChangedCameraShake(int steps) =>
+        (this with { CameraShake = CameraShake + steps * VolumeStep }).InRange();
+
     /// <summary>
     /// These settings with every value brought into its allowed range. Rounded to two decimals, so 1.0 + 0.1 + 0.1
     /// shows as 1.20 and not as 1.2000001.
@@ -65,6 +75,7 @@ public sealed record GameSettings
         MasterVolume = Clamped(MasterVolume, 0f, 1f),
         EffectsVolume = Clamped(EffectsVolume, 0f, 1f),
         AmbienceVolume = Clamped(AmbienceVolume, 0f, 1f),
+        CameraShake = Clamped(CameraShake, 0f, 1f),
     };
 
     private static float Clamped(float value, float min, float max) =>
