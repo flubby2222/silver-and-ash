@@ -14,7 +14,7 @@ public sealed class CombatWatch
     public static FrozenSet<Type> Signs { get; } = new[]
     {
         typeof(GhoulNoticed), typeof(GhoulWindUp), typeof(BatScreeched), typeof(BatSpitWindUp),
-        typeof(CryptWardenWindUp), typeof(GormWindUp), typeof(RoomSealed), typeof(BossFightStarted),
+        typeof(CryptWardenWindUp), typeof(CryptWardenRingWindUp), typeof(GormWindUp), typeof(RoomSealed), typeof(BossFightStarted),
         typeof(PlayerHit), typeof(GhoulHit), typeof(BatHit), typeof(CryptWardenHit), typeof(GormHit),
     }.ToFrozenSet();
 

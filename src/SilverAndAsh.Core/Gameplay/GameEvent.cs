@@ -318,6 +318,22 @@ public sealed record CryptWardenWindUp(int WardenId) : GameEvent;
 /// <summary>Crypt warden <paramref name="WardenId"/> sweeps its pole (issue #335); <paramref name="Hit"/> tells whether the blow landed.</summary>
 public sealed record CryptWardenStruck(int WardenId, bool Hit) : GameEvent;
 
+/// <summary>
+/// Crypt warden <paramref name="WardenId"/> plants its staff and starts the announcement of its light ring (issue #1332). The
+/// ring goes out exactly <see cref="CryptWardenBalance.RingWindUpTime"/> later (<see cref="CryptWardenRingReleased"/>) unless it
+/// dies or is stunned first. For sound and effect.
+/// </summary>
+public sealed record CryptWardenRingWindUp(int WardenId) : GameEvent;
+
+/// <summary>
+/// The light ring of crypt warden <paramref name="WardenId"/> goes out (issue #1332): it hurt <paramref name="PlayersHit"/>
+/// players and healed <paramref name="AlliesHealed"/> other enemies (one <see cref="CryptWardenRingHealed"/> each).
+/// </summary>
+public sealed record CryptWardenRingReleased(int WardenId, int PlayersHit, int AlliesHealed) : GameEvent;
+
+/// <summary>The ring of crypt warden <paramref name="WardenId"/> gave enemy <paramref name="AllyId"/> <paramref name="Amount"/> health back (issue #1332); <see cref="GameEvent.Place"/> is where the ally stands.</summary>
+public sealed record CryptWardenRingHealed(int WardenId, int AllyId, int Amount) : GameEvent;
+
 /// <summary>The cracked wall <paramref name="DoorId"/> was broken open by player <paramref name="PlayerId"/>'s charged blade strike.</summary>
 public sealed record WallBroken(int DoorId, int PlayerId) : GameEvent;
 

@@ -1648,6 +1648,30 @@ public sealed record CryptWardenBalance
 
     /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
     public float RepathTime { get; init; } = 0.5f;
+
+    /// <summary>The light ring (issue #1332) reaches this far from its feet (flat), in metres.</summary>
+    public float RingRadius { get; init; } = 4f;
+
+    /// <summary>It plants its staff for the ring when the player it goes after is this close (flat), in metres, and the ring is ready.</summary>
+    public float RingTriggerRange { get; init; } = 5f;
+
+    /// <summary>Seconds of warning before the ring goes out - longer than <see cref="WindUpTime"/>.</summary>
+    public float RingWindUpTime { get; init; } = 1.8f;
+
+    /// <summary>What the ring does to every player in it who is not in the air.</summary>
+    public int RingDamage { get; init; } = 25;
+
+    /// <summary>The health every other living enemy in the ring gets back, never above its maximum.</summary>
+    public int RingHeal { get; init; } = 60;
+
+    /// <summary>A player higher than this above its floor (jumping) passes over the ring, in metres.</summary>
+    public float RingHeight { get; init; } = 0.6f;
+
+    /// <summary>Seconds from one ring to the next.</summary>
+    public float RingInterval { get; init; } = 9f;
+
+    /// <summary>Seconds from one ring to the next while another enemy in the ring is hurt - it comes more often then.</summary>
+    public float RingIntervalHurtAllies { get; init; } = 5f;
 }
 
 /// <summary>Balancing values of the vampire bat.</summary>

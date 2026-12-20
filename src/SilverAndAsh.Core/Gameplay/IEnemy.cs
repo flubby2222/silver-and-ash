@@ -77,6 +77,21 @@ internal interface IEnemy : ITarget
     /// <summary>Its health at full strength.</summary>
     int MaxHealth { get; }
 
+    /// <summary>
+    /// Gives it back up to <paramref name="amount"/> health, never above <see cref="MaxHealth"/> (issue #1332: the crypt
+    /// warden's ring). Returns what it really got; 0 if it is dead or already at full strength (and for a kind that cannot be healed: the default).
+    /// </summary>
+    int Heal(int amount) => 0;
+
+    /// <summary>
+    /// Whether the crypt warden's ring may heal it (issue #1332). False unless a kind says so together with its <see cref="Heal"/>
+    /// (a kind that gives nothing back must not shorten the ring's pause); Gorm keeps what the player took off him.
+    /// </summary>
+    bool CanBeHealed => false;
+
+    /// <summary>How high above <see cref="ShownPosition"/> the middle of its body is (metres): where a line of sight to it aims.</summary>
+    float BodyMiddleHeight => 0.8f;
+
     /// <summary>The experience its death gives the one who beat it (from balance.json); 0 if it gives none (Gorm).</summary>
     int Experience { get; }
 }
