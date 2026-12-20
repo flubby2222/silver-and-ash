@@ -115,5 +115,11 @@ public class StoneZoneLookTests
         Assert.True(Balance.Default.Gorm.StoneWarning >= 1.5f);
     }
 
+    [Fact]
+    public void The_ring_lies_above_the_disc_so_the_zone_edge_is_never_covered()
+    {
+        Assert.True(StoneZoneLook.RimLift > StoneZoneLook.DiscLift);
+    }
+
     private static float Flat(Vector3 v) => MathF.Sqrt((v.X * v.X) + (v.Z * v.Z));
 }
