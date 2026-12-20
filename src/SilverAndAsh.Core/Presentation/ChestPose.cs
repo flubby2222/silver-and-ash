@@ -3,24 +3,35 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The parts of the chest models (assets/models/chest_*.glb, one per tier) and how they move. In the file the front with
-/// the lock looks towards +z, the lid hangs on a hinge along the back edge, and the chest is closed.
+/// The parts of the chest model (assets/models/chest.glb, issue #1338) and how they move (<see cref="ChestOpening"/>). In
+/// the file the front with the lock looks towards +z, the lid hangs on a hinge along the back edge, and the chest is closed.
 /// </summary>
 public static class ChestPose
 {
     public const string Base = "base";
     public const string Lid = "lid";
     public const string Lock = "lock";
+    public const string Padlock = "padlock";
+    public const string Hasp = "hasp";
+
+    /// <summary>The glowing plane inside the chest (for the reveal of the contents, issue #1309) - not drawn yet.</summary>
+    public const string Glow = "glow";
 
     /// <summary>An open chest: the lid lifted this far around its hinge (degrees, see <see cref="Rig.Lift"/>) - over the back edge.</summary>
-    public const float OpenLidDegrees = 110f;
+    public const float OpenLidDegrees = ChestOpening.OpenLidDegrees;
 
-    /// <summary>The parts in the order of the rig: the lid and the lock hang on the base.</summary>
+    /// <summary>
+    /// The parts in the order of the model file: the lid and the lock parts hang on the base. The lock is the escutcheon
+    /// that stays; the padlock and the hasp are the parts that move off when a locked chest unlatches.
+    /// </summary>
     public static IReadOnlyList<RigPart> Parts { get; } =
     [
         new(Base, null),
+        new(Glow, Base),
         new(Lid, Base),
         new(Lock, Base),
+        new(Padlock, Base),
+        new(Hasp, Base),
     ];
 
     /// <summary>

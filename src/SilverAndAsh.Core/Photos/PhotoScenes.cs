@@ -85,6 +85,10 @@ public static class PhotoScenes
     [
         new("chests-4m", "Five chests side by side 4 m away, locked and unlocked by turns, one of them open.",
             studio => new PhotoSetup(studio.ChestRow())),
+        new("chests-3m", "A locked chest (left) and an open one (right) 3 m away: the lock of the closed chest, hollow raw wood inside the open one (issue #1338).",
+            studio => new PhotoSetup(studio.ChestPair(-1, -1, openRight: true))),
+        new("chest-unlatching", "The locked chest (left) 22 ticks after F - hasp up, lock swinging - the unlocked one (right) 17 ticks after F, its lid on the way up.",
+            studio => new PhotoSetup(studio.ChestPair(22, 17, openRight: false))),
         new("well-ready", "Sirius' Relief 4 m away, ready: water in its three bowls.",
             studio => new PhotoSetup(studio.Well(spent: false))),
         new("well-spent", "Sirius' Relief 4 m away, spent: dry.",

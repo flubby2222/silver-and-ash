@@ -42,7 +42,7 @@ CATEGORIES = [
     (r"^hunter$", "ausgenommen (Jaeger)"),
     (r"^shock_wave$", "keine Pruefliste (Effekt)"),
     (r"^(blade_whole|throwing_knife)$", "Drop"),
-    (r"^chest_.*$", "Drop (Kiste)"),
+    (r"^chest(_.*)?$", "Drop (Kiste)"),
     (r"^(blade|blade_hand|club|club_hand|hunters_axe|pistol|pistol_hand|rifle|blunderbuss|throwing_knife_hand|"
      r"whip_.*|stake_crossbow_.*)$", "Waffe"),
     (r"^(ceiling_arch_.*|column_.*|cracked_wall_.*|door_.*|portcullis.*|stairs_spiral_.*|teleporter_.*|wall_niche_.*|"
@@ -81,7 +81,7 @@ PALETTE_EXCEPTIONS = [
     (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*|gorm|crypt_warden_.*)$", "Ausnahme Palettenregel 4 (Gegner)"),
     (r"^(blade|blade_hand|blade_whole|club|club_hand|hunters_axe|pistol|pistol_hand|rifle|blunderbuss|"
      r"throwing_knife|throwing_knife_hand|whip_.*|stake_crossbow_.*)$", "Ausnahme Palettenregel 4 (Waffen)"),
-    (r"^chest_.*$", "Ausnahme Palettenregel 4 und Regel 27 (Kisten)"),
+    (r"^chest(_.*)?$", "Ausnahme Palettenregel 4 und Regel 27 (Kisten)"),
     (r"^door_(normal|locked|boss|cracked)$", "Ausnahme Palettenregel 7 (Tuerfluegel)"),
     (r"^portcullis$", "Ausnahme Regel 27 (Fallgitter)"),
     (r"^hunter$", "Ausnahme Palettenregel 4 (Spielfigur)"),

@@ -71,6 +71,8 @@ public class ChestTests
         var chest = world.Chests[0];
 
         var events = Run(world, PressF, 1);
+        // The contents come out when the lid is open (issue #1338): the world runs on until then.
+        events.AddRange(Run(world, PlayerInput.None, Chest.TotalOpeningTicks(chest.HadLock)));
 
         Assert.True(chest.IsOpen);
         Assert.Contains(new ChestOpened(chest.Id, world.Player.Id), events);

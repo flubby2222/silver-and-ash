@@ -1,0 +1,129 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>The time between F and the contents (issue #1338): the contents come out when the lid is open, not before.</summary>
+public class ChestOpeningFlowTests
+{
+    private static readonly int Second = SimulationClock.TicksPerSecond;
+    private static readonly PlayerInput Forward = PlayerInput.None with { Move = new Vector2(0f, 1f) };
+    private static readonly PlayerInput PressF = PlayerInput.None with { Interact = true };
+
+    // Same corridor as in ChestTests: the player in row 0, a dead ghoul in row 1, the chest in row 3; nothing else drops.
+    private static GameWorld World(bool locked)
+    {
+        var balance = Balance.Default with
+        {
+            Drops = Balance.Default.Drops with { GhoulChance = 0f, BatChance = 0f },
+            Silver = Balance.Default.Silver with { GhoulChance = 0f, BatChance = 0f },
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = locked ? 1f : 0f },
+        };
+        var plan = new ChestPlan(1, 3, 0, ItemTier.Rare, locked, false);
+        var world = new GameWorld(LevelParser.Parse("#P#\n#G#\n#.#\n#.#\n#.#"), 1, balance, chests: [plan]);
+        world.Ghouls[0].TakeDamage(10_000, []);
+        for (var tick = 0; world.Player.Position.Z < 5f; tick++)
+        {
+            Assert.True(tick < 3 * Second, "The player never got close to the chest.");
+            world.Tick(Forward);
+        }
+
+        Run(world, PlayerInput.None, Second / 2);
+        world.Player.Look(PlayerInput.None with { Look = new Vector2(0f, 35f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
+        return world;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_contents_come_out_in_the_very_tick_the_lid_is_open_and_not_before(bool locked)
+    {
+        var world = World(locked);
+        var chest = world.Chests[0];
+        var events = new List<GameEvent>(Run(world, PressF, 1));
+        var total = ChestOpening.TotalTicks(locked);
+
+        // The F tick is the first tick of the table; the lid is open when the table has run out.
+        Assert.True(chest.IsOpen);
+        Assert.Equal(locked, chest.HadLock);
+        Assert.Equal(1, chest.OpeningTicks);
+        for (var tick = 1; tick < total - 1; tick++)
+        {
+            events.AddRange(Run(world, PlayerInput.None, 1));
+            Assert.False(chest.IsLidOpen, $"Tick {tick}: the lid is not open yet.");
+            Assert.Empty(world.EquipmentDrops);
+            Assert.DoesNotContain(events, e => e is EquipmentDropped);
+        }
+
+        events.AddRange(Run(world, PlayerInput.None, 1));
+
+        Assert.True(chest.IsLidOpen);
+        Assert.Single(events.OfType<EquipmentDropped>());
+        Assert.Single(world.EquipmentDrops);
+    }
+
+    [Fact]
+    public void The_sound_cue_of_opening_still_comes_with_F()
+    {
+        var world = World(locked: false);
+
+        var events = Run(world, PressF, 1);
+
+        Assert.Contains(events, e => e is ChestOpened);
+        Assert.DoesNotContain(events, e => e is EquipmentDropped);
+    }
+
+    [Fact]
+    public void An_unlocked_chest_has_no_unlatching_so_its_lid_is_open_after_24_ticks()
+    {
+        var world = World(locked: false);
+        var chest = world.Chests[0];
+        Run(world, PressF, 1);
+
+        Run(world, PlayerInput.None, ChestOpening.LidTicks - 1);
+
+        Assert.True(chest.IsLidOpen);
+        Assert.False(chest.HadLock);
+    }
+
+    [Fact]
+    public void A_locked_chest_needs_its_42_ticks_of_unlatching_first()
+    {
+        var world = World(locked: true);
+        var chest = world.Chests[0];
+        Run(world, PressF, 1);
+
+        Run(world, PlayerInput.None, ChestOpening.LidTicks - 1);
+
+        Assert.False(chest.IsLidOpen);
+        Assert.Equal(ChestOpening.LidTicks, chest.OpeningTicks);
+    }
+
+    [Fact]
+    public void The_world_keeps_running_while_the_chest_opens()
+    {
+        var world = World(locked: false);
+        Run(world, PressF, 1);
+        var before = world.Player.Position;
+
+        Run(world, Forward, 5);
+
+        Assert.NotEqual(before, world.Player.Position);
+    }
+
+    [Fact]
+    public void The_piece_still_falls_in_front_of_the_chest_towards_the_player_who_opened_it()
+    {
+        var world = World(locked: false);
+        var chest = world.Chests[0];
+        var events = new List<GameEvent>(Run(world, PressF, 1 + ChestOpening.TotalTicks(false)));
+
+        var piece = Assert.Single(events.OfType<EquipmentDropped>());
+
+        Assert.InRange(piece.Position.Z, 3 * Level.CellSize, chest.Position.Z - 0.5f);
+    }
+}

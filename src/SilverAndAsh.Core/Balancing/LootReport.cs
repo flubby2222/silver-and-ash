@@ -165,12 +165,12 @@ public static class LootReport
         private readonly List<LootPiece> _pieces = [];
         private int _opened;
 
-        public void Step(string source, int ticks = 1)
+        public void Step(string source, int ticks = 1, ChestPlan? chest = null)
         {
             for (var i = 0; i < ticks; i++)
             {
                 world.Tick(PlayerInput.None);
-                Count(source, null);
+                Count(source, chest);
             }
         }
 
@@ -195,8 +195,8 @@ public static class LootReport
 
             _opened++;
             Count(source, chest.Plan);
-            // Let the lid's loot fall; nothing more can drop from a chest.
-            Step(source, ticks: 1);
+            // Let the lid open (issue #1338) and the loot fall; nothing more can drop from a chest.
+            Step(source, ticks: Chest.TotalOpeningTicks(chest.HadLock), chest.Plan);
         }
 
         public LootRun ToRun() => new(world.Seed, _by, _pieces, world.Chests.Count, _opened, TreasureLocks(),
