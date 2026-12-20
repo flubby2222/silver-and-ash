@@ -31,3 +31,7 @@ Grundbilder in `basis/` sind echte Fotos (Debug-Fassung, `--photo hud-calm` und 
 - Im Spätfall steht im HUD-Foto im Hintergrund noch "1" (Foto-Grund ist Stufe 1).
 - Neu gezeichnet und nicht im Atlas: Herz, Ausdauerbalken (Segen-Zeichen), Pfeil; Gold bleibt Erfahrung und Hinweis, Rot nur im Herz-Zeichen.
 - Der Schein am Rand folgt `ScreenEffects` (Gold 214,170,64, Band 6 %), die Blitze am HUD-Kasten und die Strahlen in C sind Vorschläge.
+
+## Runde 2: A gespiegelt (Auswahl des Menschen)
+
+Segen-Karten links, Stat-Tafel rechts, Kopfband darüber, Zeiger-Raute an der gewählten Karte rechts. B und C sind aus dem Skript-Lauf entfallen (Code bleibt im Skript); `bilder/` zeigt nur HEUTE und A gespiegelt (`vergleichsblatt*.png`, `A-*-854/1920.png`, `streifen-A-*.png`). Die Wertezeilen stehen jetzt in Schriftstufe 2 (14 px hoch statt 7), die Tafel ist dafür breiter und wird aus dem breitesten Wertepaar berechnet; die Segen-Beschreibung auf den Karten bleibt Stufe 1.

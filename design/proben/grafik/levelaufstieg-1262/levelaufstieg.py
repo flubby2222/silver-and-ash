@@ -172,46 +172,47 @@ def kopfzeile(c, x, W, y, titel, xl, col=MAIN):
     for (dx, dy) in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
         pass
 
-def wert_zeile(c, xl, xr, y, lab, vor, nach, stark=False):
-    """Name ..... vorher > nachher; geaenderte Zeilen liegen auf einem dunkelgoldenen Band."""
+def wert_zeile(c, xl, xr, y, lab, vor, nach, stark=False, k=1):
+    """Name ..... vorher > nachher; geaenderte Zeilen liegen auf einem dunkelgoldenen Band. k = Schriftstufe."""
     if nach is not None:
-        rect(c, xl - 3, y - 1, xr - xl + 6, 9, GOLD[1])
-    text(c, lab, xl, y, SECOND if nach is None else MAIN)
+        rect(c, xl - 3, y - 2, xr - xl + 6, 7 * k + 3, GOLD[1])
+    text(c, lab, xl, y, SECOND if nach is None else MAIN, k)
     if nach is None:
-        text_r(c, vor, xr, y, MAIN)
-        ende = xr - text_width(vor)
+        text_r(c, vor, xr, y, MAIN, k)
+        ende = xr - text_width(vor, k)
     else:
-        text_r(c, nach, xr, y, GOLD[8] if stark else GOLD[7])
-        ax = xr - text_width(nach) - 4 - 7
-        pfeil(c, ax, y + 1, GOLD[6])
-        text_r(c, vor, ax - 4, y, MUTED)
-        ende = ax - 4 - text_width(vor)
-    for xx in range(xl + text_width(lab) + 3, ende - 3, 3):
-        px(c, xx, y + 6, SILBER[1] if nach is None else GOLD[3])
+        text_r(c, nach, xr, y, GOLD[8] if stark else GOLD[7], k)
+        ax = xr - text_width(nach, k) - 3 * k - 7 * k
+        pfeil(c, ax, y + k, GOLD[6], k)
+        text_r(c, vor, ax - 3 * k, y, MUTED, k)
+        ende = ax - 3 * k - text_width(vor, k)
+    for xx in range(xl + text_width(lab, k) + 3, ende - 3, 3):
+        px(c, xx, y + 6 * k, SILBER[1] if nach is None else GOLD[3])
 
-def werte_tafel(c, x, y, W, S, boon, titel="STATS"):
-    """Alle Werte des Spielers; `boon` = Vorschau. Gibt die Hoehe zurueck."""
+def werte_tafel(c, x, y, W, S, boon, titel="STATS", k=1):
+    """Alle Werte des Spielers; `boon` = Vorschau. Schriftstufe k. Gibt die Hoehe zurueck."""
     rows = werte(S, boon)
-    H = 9 + 12 + 5 + len(rows) * 10 + 4 + 10 + 6
+    pitch = 7 * k + 3
+    H = 9 + 12 + 5 + len(rows) * pitch + 4 + 7 * k + 8
     fassung(c, x, y, W, H)
-    xl, xr = x + 8, x + W - 8
+    xl, xr = x + 9, x + W - 9
     ty = y + 9
-    kopfzeile(c, titel, x, W, ty - 1, xl) if False else None
-    text_m(c, titel, x + W // 2, ty, MAIN)
-    ty += 9
-    hline(c, xl, ty + 1, W // 2 - 8 - 4, GOLD[3]); hline(c, x + W // 2 + 5, ty + 1, W // 2 - 8 - 4, GOLD[3])
+    text_m(c, titel, x + W // 2, ty, MAIN, k)
+    ty += 7 * k + 2
+    tw = text_width(titel, k) // 2
+    hline(c, xl, ty + 1, W // 2 - 9 - tw - 4, GOLD[3]); hline(c, x + W // 2 + tw + 5, ty + 1, W // 2 - 9 - tw - 4, GOLD[3])
     for (dx, dy) in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
         px(c, x + W // 2 + dx, ty + 1 + dy, GOLD[6] if (dx, dy) != (0, 0) else GOLD[8])
-    ty += 5
+    ty += 6
     for key, lab, vor, nach in rows:
-        wert_zeile(c, xl, xr, ty, lab, vor, nach, stark=(key in ("Level", "Skill")))
-        ty += 10
+        wert_zeile(c, xl, xr, ty, lab, vor, nach, stark=(key in ("Level", "Skill")), k=k)
+        ty += pitch
     ty += 1
-    hline(c, xl, ty, xr - xl, GOLD[3]); ty += 4
+    hline(c, xl, ty, xr - xl, GOLD[3]); ty += 5
     if S["sp"][0] == S["sp"][1]:
-        text_m(c, f"Next skill point: level {S['naechster_punkt']}", x + W // 2, ty, MUTED)
+        text_m(c, f"Next skill point: level {S['naechster_punkt']}", x + W // 2, ty, MUTED, 1)
     else:
-        text_m(c, "New skill point", x + W // 2, ty, GOLD[7])
+        text_m(c, "New skill point", x + W // 2, ty, GOLD[7], 1)
     return H
 
 def pips(c, x, y, n, neu):
@@ -230,51 +231,51 @@ def auswahl_karte(c, x, y, W, H, S, i, hover, k_name=1):
     return boon, ziel
 
 # ------------------------------------------------------------------ Entwurf A: Werte als Spalte neben der Auswahl
-def entwurf_a(c, S, hover=None):
+def entwurf_a(c, S, hover=None, k=2):
+    """Entwurf A gespiegelt (Runde 2): drei Segen-Karten links, Stat-Tafel rechts, Kopfband darueber. Werte in Schriftstufe k."""
     hover = S["hover"] if hover is None else hover
     boon_h = S["offer"][hover] if hover is not None else None
-    PW, KW, GAP = 150, 214, 8
-    gesamt = PW + GAP + KW
+    # Tafelbreite aus dem breitesten Wertepaar (Zeile mit Pfeil) bei allen moeglichen Vorschauen
+    need = 0
+    for b in [None] + list(S["offer"]):
+        for key, lab, vor, nach in werte(S, b):
+            w = text_width(lab, k) + 14 + text_width(vor, k) + (3 * k + 7 * k + 3 * k + text_width(nach, k) if nach else 0)
+            need = max(need, w)
+    PW, KW, GAP = need + 18, 196, 8
+    gesamt = KW + GAP + PW
     x0 = (854 - gesamt) // 2
-    y0 = 78
-    # Kopf: Plakette mit Stufe
-    kopf_w, kopf_h = gesamt, 34
-    fassung(c, x0, y0 - 42, kopf_w, kopf_h, GOLDRAMP, 3, niet=False, fase=2)
+    n = len(S["offer"])
+    rows = len(werte(S, boon_h))
+    h = 9 + 7 * k + 2 + 6 + rows * (7 * k + 3) + 1 + 5 + 7 + 8
+    y0 = max(44, (480 - 40 - h) // 2 + 12)
+    # Kopf
+    fassung(c, x0, y0 - 42, gesamt, 34, GOLDRAMP, 3, niet=False, fase=2)
     text(c, "LEVEL UP", x0 + 14, y0 - 42 + 10, GOLD[7], 2)
     lv0, lv1 = str(S["level"][0]), str(S["level"][1])
-    sx = x0 + kopf_w - 14
+    sx = x0 + gesamt - 14
     text_r(c, lv1, sx, y0 - 42 + 8, GOLD[8], 2)
-    pfeil(c, sx - text_width(lv1, 2) - 10 - 7 * 2, y0 - 42 + 11, GOLD[6], 2)
-    text_r(c, lv0, sx - text_width(lv1, 2) - 20 - 7 * 2, y0 - 42 + 8, MUTED, 2)
-    text_m(c, "choose a boon", x0 + kopf_w // 2 + 22, y0 - 42 + 20, SECOND) if False else None
-    # Spalte links: Werte
-    h = werte_tafel(c, x0, y0, PW, S, boon_h)
-    # rechts: drei Karten
-    n = len(S["offer"])
+    pfeil(c, sx - text_width(lv1, 2) - 10 - 14, y0 - 42 + 11, GOLD[6], 2)
+    text_r(c, lv0, sx - text_width(lv1, 2) - 20 - 14, y0 - 42 + 8, MUTED, 2)
+    # links: Karten
+    h2 = werte_tafel(c, x0 + KW + GAP, y0, PW, S, boon_h, k=k)
     gap = 6
-    kh = (h - gap * (n - 1)) // n
+    kh = (h2 - gap * (n - 1)) // n
     for i, boon in enumerate(S["offer"]):
         ky = y0 + i * (kh + gap)
-        kx = x0 + PW + GAP
+        kx = x0
         ziel = (i == hover)
         fassung(c, kx, ky, KW, kh, GOLDRAMP if ziel else SILBERRAMP, 3, niet=False, fase=2, grund=KARTE_ZIEL if ziel else KARTE)
-        # Taste
         text(c, f"[{i + 1}]", kx + 8, ky + 8, GOLD[7] if ziel else MUTED)
         boon_icon(c, boon, kx + 40, ky + kh // 2 - 1)
-        text(c, NAMEN[boon], kx + 62, ky + 7, MAIN, 2)
+        text(c, NAMEN[boon], kx + 58, ky + 8, MAIN, 2)
         a, b = effekt_zeilen(boon)
-        text(c, f"{a} {b}", kx + 62, ky + 7 + 17, GOLD[7] if ziel else SECOND)
-        # Zaehler: bisher -> neu
+        text(c, f"{a} {b}", kx + 58, ky + 8 + 17, GOLD[7] if ziel else SECOND)
         bis = S["boons"][boon]
-        pips(c, kx + KW - 10 - 7 * 3, ky + 12, bis, True) if False else None
-        zs = f"x{bis} > x{bis + 1}"
-        text_r(c, f"{bis} > {bis + 1}", kx + KW - 9, ky + 8, MUTED if not ziel else GOLD[6])
+        text_r(c, f"{bis} > {bis + 1}", kx + KW - 9, ky + kh - 14, MUTED if not ziel else GOLD[6])
         if ziel:
-            # Zeiger zur Werte-Tafel: kleine Raute am linken Rand der Karte
-            raute(c, kx - 2, ky + kh // 2, 3, GOLD[7])
-    # Fusszeile
-    text_m(c, "[1] [2] [3] or click to choose    [X] later", 427, y0 + h + 8, MUTED)
-    return (x0 - 6, y0 - 46, gesamt + 12, h + 46 + 22)
+            raute(c, kx + KW + 3, ky + kh // 2, 3, GOLD[7])
+    text_m(c, "[1] [2] [3] or click to choose    [X] later", x0 + gesamt // 2, y0 + h2 + 8, MUTED)
+    return (x0 - 6, y0 - 46, gesamt + 12, h2 + 46 + 22)
 
 # ------------------------------------------------------------------ Entwurf B: Werte als Karte im Stil C1, Auswahl darunter in der Karte
 def entwurf_b(c, S, hover=None):
@@ -631,50 +632,26 @@ def beschriften(a, s):
     return b
 
 def main():
-    bericht = []
     bilder854 = {}
-    # heute
-    for res, base, S in (("854", SKILL854, S1), ("1920", SKILL1920, S1)):
-        h = heute(base, S)
-        save(h, os.path.join(OUT, f"heute-{res}.png"))
-        if res == "854":
-            bilder854["heute"] = h
-            bericht.append(f"heute (Nachbau) 854: verdeckt {verdeckt(h, base):.1f} %")
+    bericht = []
+    for res, base in (("854", SKILL854), ("1920", SKILL1920)):
+        save(heute(base, S1), os.path.join(OUT, f"heute-{res}.png"))
+    bilder854["heute"] = heute(SKILL854, S1)
     save(heute(SKILL854, S2), os.path.join(OUT, "heute-spaet-854.png"))
-    # Entwuerfe
-    for v in "ABC":
-        for fall, S in (("", S1), ("-spaet", S2)):
-            c, b0, box = fenster_bild(v, S)
-            bilder854[v + fall] = c
-            save(c, os.path.join(OUT, f"{v}{fall}-854.png"))
-            if fall == "":
-                save(auf1920(c, b0, SKILL1920, 40), os.path.join(OUT, f"{v}-1920.png"))
-            bericht.append(f"{v}{fall}: Fenster {box[2]}x{box[3]}, verdeckt (gegen Schleierbild) {verdeckt(c, b0):.1f} %")
-    c, b0, box = fenster_bild("C", S1, zielen=False)
-    save(c, os.path.join(OUT, "C-ohne-zielen-854.png"))
-    bilder854["C0"] = c
-    # Streifen "Punkt erhalten"
-    ZEITEN = [0.0, 0.12, 0.3, 0.5, 0.9, 1.4]
-    for v in "ABC":
-        fr = []
-        for i, t in enumerate(ZEITEN):
-            fr.append(beschriften(erhalt_bild(v, t, S1), f"{v} {i + 1}  t = {t:.2f} s"))
-        # Bild 7: kurz nach X (Fenster geht auf), halb eingeblendet
-        c, b0, box = fenster_bild(v, S1)
-        sicht = einblenden(abdunkeln(SKILL854, 40), c, 0.55, 0, 14)
-        fr.append(beschriften(sicht, f"{v} 7  X gedrueckt, 0.1 s"))
-        fr.append(beschriften(c, f"{v} 8  Auswahl offen"))
-        save(kachel(fr[:6], 2), os.path.join(OUT, f"streifen-{v}-erhalt.png"))
-        save(kachel(fr[6:8], 2), os.path.join(OUT, f"streifen-{v}-fenster.png"))
-        for i, f in enumerate(fr):
-            save(f, os.path.join(OUT, f"einzel-{v}-{i + 1}.png"))
-    # Vergleichsblatt: heute und A, B, C (je 854)
-    folge = [beschriften(bilder854["heute"], "HEUTE (Nachbau)"), beschriften(bilder854["A"], NAMEN_E["A"]),
-             beschriften(bilder854["B"], NAMEN_E["B"]), beschriften(bilder854["C"], NAMEN_E["C"])]
-    save(kachel(folge, 2), os.path.join(OUT, "vergleichsblatt.png"))
-    folge2 = [beschriften(bilder854["heute"] if False else heute(SKILL854, S2), "HEUTE spaet"), beschriften(bilder854["A-spaet"], "A spaet"),
-              beschriften(bilder854["B-spaet"], "B spaet"), beschriften(bilder854["C-spaet"], "C spaet")]
-    save(kachel(folge2, 2), os.path.join(OUT, "vergleichsblatt-spaet.png"))
+    for fall, S in (("", S1), ("-spaet", S2)):
+        c, b0, box = fenster_bild("A", S)
+        bilder854["A" + fall] = c
+        save(c, os.path.join(OUT, f"A{fall}-854.png"))
+        save(auf1920(c, b0, SKILL1920, 40), os.path.join(OUT, f"A{fall}-1920.png"))
+        bericht.append(f"A gespiegelt{fall}: Fenster {box[2]}x{box[3]}, verdeckt {verdeckt(c, b0):.1f} %")
+    # Streifen "Punkt erhalten" (6 Bilder) und Fenster
+    fr = [beschriften(erhalt_bild("A", t, S1), f"A {i + 1}  t = {t:.2f} s") for i, t in enumerate([0.0, 0.12, 0.3, 0.5, 0.9, 1.4])]
+    save(kachel(fr, 2), os.path.join(OUT, "streifen-A-erhalt.png"))
+    c, b0, box = fenster_bild("A", S1)
+    sicht = einblenden(abdunkeln(SKILL854, 40), c, 0.55, 0, 14)
+    save(kachel([beschriften(sicht, "A 7  X gedrueckt, 0.1 s"), beschriften(c, "A 8  Auswahl offen")], 2), os.path.join(OUT, "streifen-A-fenster.png"))
+    save(kachel([beschriften(bilder854["heute"], "HEUTE (Nachbau)"), beschriften(bilder854["A"], "A gespiegelt")], 2), os.path.join(OUT, "vergleichsblatt.png"))
+    save(kachel([beschriften(heute(SKILL854, S2), "HEUTE spaet"), beschriften(bilder854["A-spaet"], "A gespiegelt spaet")], 2), os.path.join(OUT, "vergleichsblatt-spaet.png"))
     open(os.path.join(OUT, "verdeckt.txt"), "w", encoding="utf-8").write("\n".join(bericht) + "\n")
     print("\n".join(bericht))
 
