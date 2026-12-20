@@ -1,0 +1,36 @@
+Fund common: 242 Ticks (4.033 s)
+  Tick    0 (0.000 s)  Knacken/Deckel
+  Tick   12 (0.200 s)  8 Blitze (12..48)
+  Tick   74 (1.233 s)  Schlag 1 common
+  Tick  100 (1.667 s)  Schimmer ab, Periode 1,73 s
+Fund rare: 296 Ticks (4.933 s)
+  Tick    0 (0.000 s)  Knacken/Deckel
+  Tick   12 (0.200 s)  19 Blitze (12..102)
+  Tick   74 (1.233 s)  Schlag 1 common
+  Tick  128 (2.133 s)  Schlag 2 rare
+  Tick  154 (2.567 s)  Schimmer ab, Periode 1,73 s
+Fund epic: 350 Ticks (5.833 s)
+  Tick    0 (0.000 s)  Knacken/Deckel
+  Tick   12 (0.200 s)  27 Blitze (12..156)
+  Tick   74 (1.233 s)  Schlag 1 common
+  Tick  128 (2.133 s)  Schlag 2 rare
+  Tick  182 (3.033 s)  Schlag 3 epic
+  Tick  208 (3.467 s)  Schimmer ab, Periode 1,73 s
+Fund legendary: 404 Ticks (6.733 s)
+  Tick    0 (0.000 s)  Knacken/Deckel
+  Tick   12 (0.200 s)  36 Blitze (12..210)
+  Tick   74 (1.233 s)  Schlag 1 common
+  Tick  128 (2.133 s)  Schlag 2 rare
+  Tick  182 (3.033 s)  Schlag 3 epic
+  Tick  236 (3.933 s)  Schlag 4 legendary
+  Tick  262 (4.367 s)  Schimmer ab, Periode 1,73 s
+Fund vampiric: 518 Ticks (8.633 s)
+  Tick    0 (0.000 s)  Knacken/Deckel
+  Tick   12 (0.200 s)  45 Blitze (12..264)
+  Tick   74 (1.233 s)  Schlag 1 common
+  Tick  128 (2.133 s)  Schlag 2 rare
+  Tick  182 (3.033 s)  Schlag 3 epic
+  Tick  236 (3.933 s)  Schlag 4 legendary
+  Tick  290 (4.833 s)  Schlag 5 vampiric
+  Tick  316 (5.267 s)  Schimmer ab, Periode 1,73 s
+  Tick  366 (6.100 s)  Scherben (schwarzer Filter)
