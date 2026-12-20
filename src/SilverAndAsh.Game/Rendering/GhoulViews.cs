@@ -33,7 +33,10 @@ internal sealed class GhoulAnimations
     private const float FlinchSeconds = 0.2f;
     private const float CollapseSeconds = 0.4f;
     private const float LungeSeconds = 0.2f;
-    private const float CrawlCyclesPerMetre = 0.9f;
+    private const float CrawlCyclesPerMetre = 1f / GhoulPose.CrawlStrideMetres;
+    private const float CrawlRiseSeconds = 10f / 60f;
+    private const float CrawlFallSeconds = 12f / 60f;
+    private const float MovingSpeed = 0.1f;
 
     /// <summary>The flash of a normal hit.</summary>
     public static readonly Color FlashColor = new(255, 250, 235, 255);
@@ -89,7 +92,11 @@ internal sealed class GhoulAnimations
         var state = StateOf(ghoul.Id);
         var speed = new Vector2(ghoul.Velocity.X, ghoul.Velocity.Z).Length();
         state.CrawlPhase += speed * state.Seconds * CrawlCyclesPerMetre * 2f * MathF.PI;
-        state.Crawl = MathF.Min(1f, speed / ghoul.Speed);
+
+        // The gait comes in and goes out over a few ticks (the speed itself jumps): 1 as soon as it moves, whatever its speed.
+        var target = speed > MovingSpeed ? 1f : 0f;
+        var step = state.Seconds / (target > state.Crawl ? CrawlRiseSeconds : CrawlFallSeconds);
+        state.Crawl = Math.Clamp(target, state.Crawl - step, state.Crawl + step);
         return state;
     }
 
@@ -130,7 +137,7 @@ internal sealed class GhoulAnimation
     /// <summary>Where in the crawling cycle it is, radians.</summary>
     public float CrawlPhase { get; set; }
 
-    /// <summary>How much it crawls, 0 (still) .. 1 (full speed).</summary>
+    /// <summary>How much it crawls, 0 (still) .. 1 (moving), eased over a few ticks.</summary>
     public float Crawl { get; set; }
 
     /// <summary>The flash colour of the last hit.</summary>
@@ -182,7 +189,6 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private readonly GhoulAnimations _animations = new();
     private readonly int _head = IndexOfHead(ordinaryModel);
     private readonly int _strongHead = strongModel is null ? -1 : IndexOfHead(strongModel);
-    private readonly float[] _degrees = new float[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _turns = new Matrix4x4[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _shifted = new Matrix4x4[GhoulPose.Parts.Count];
@@ -207,17 +213,17 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var eyeSize = strong ? EyeSize * StrongHeadScale : EyeSize;
 
         // The parts: crawling, winding up and the blow (GhoulPose, tested in Core).
-        GhoulPose.Angles(new GhoulMotion(ghoul.WindUpProgress, state.Lunge, state.CrawlPhase, state.Crawl), _degrees);
-        for (var i = 0; i < _degrees.Length; i++)
-        {
-            _turns[i] = Rig.Lift(_degrees[i]);
-        }
+        var motion = new GhoulMotion(ghoul.WindUpProgress, state.Lunge, state.CrawlPhase, state.Crawl);
+        GhoulPose.Turns(motion, _turns);
+        var sway = GhoulPose.Sway(motion);
 
         // The whole figure, as the placeholder: the blow carries it forward; a hit jerks it back and up a little;
         // at death it sinks and rolls onto its side. Then turned to where it faces and put where it is.
         var flinch = state.EasedFlinch;
         var collapse = state.EasedCollapse;
         var figure =
+            Matrix4x4.CreateRotationY(Deg(sway.RootYaw)) *
+            Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f) *
             Matrix4x4.CreateRotationX(Deg(-12f * flinch)) *
             Matrix4x4.CreateTranslation(0f, 0f, 0.25f * state.Lunge) *
             Matrix4x4.CreateRotationZ(Deg(75f * collapse)) *

@@ -57,13 +57,169 @@ public class GhoulPoseTests
     [Fact]
     public void Crawling_swings_the_arms_in_turn_and_each_leg_with_the_other_arm()
     {
-        // A quarter cycle: the right arm is furthest forward.
-        var angles = AnglesOf(new GhoulMotion(0f, 0f, MathF.PI / 2f, 1f));
+        // The rule changed with the crawl of issue #1293 (hands and toes stay where they land): half a cycle later, each side has the
+        // pose the other side had - arms and legs alternate.
+        var first = AnglesOf(new GhoulMotion(0f, 0f, 0f, 1f));
+        var half = AnglesOf(new GhoulMotion(0f, 0f, MathF.PI, 1f));
 
-        Assert.Equal(GhoulPose.UpperArmCrawlSwing, angles[GhoulPose.UpperArmRight], Tolerance);
-        Assert.Equal(-GhoulPose.UpperArmCrawlSwing, angles[GhoulPose.UpperArmLeft], Tolerance);
-        Assert.Equal(GhoulPose.ThighCrawlSwing, angles[GhoulPose.ThighLeft], Tolerance);
-        Assert.Equal(-GhoulPose.ThighCrawlSwing, angles[GhoulPose.ThighRight], Tolerance);
+        Assert.Equal(first[GhoulPose.UpperArmRight], half[GhoulPose.UpperArmLeft], 5f);
+        Assert.Equal(first[GhoulPose.UpperArmLeft], half[GhoulPose.UpperArmRight], 5f);
+        Assert.Equal(first[GhoulPose.ThighRight], half[GhoulPose.ThighLeft], 5f);
+        Assert.Equal(first[GhoulPose.ShinLeft], half[GhoulPose.ShinRight], 5f);
+        Assert.True(MathF.Abs(first[GhoulPose.UpperArmLeft] - first[GhoulPose.UpperArmRight]) > 20f, "The arms are not in the same place.");
+    }
+
+    [Fact]
+    public void Crawling_raises_the_hips_to_a_good_half_metre_and_the_pose_repeats_every_cycle()
+    {
+        var model = ModelOfGhoul();
+        var hips = Enumerable.Range(0, 72)
+            .Select(i => model.Pivots[Part(GhoulPose.ThighLeft)].Y + GhoulPose.Sway(new GhoulMotion(0f, 0f, i * MathF.PI / 36f, 1f)).RootLift)
+            .ToList();
+
+        Assert.InRange(hips.Average(), 0.54f, 0.60f);
+        Assert.InRange(hips.Min(), 0.52f, 0.60f);
+        var one = AnglesOf(new GhoulMotion(0f, 0f, 1.1f, 1f));
+        var next = AnglesOf(new GhoulMotion(0f, 0f, 1.1f + (2f * MathF.PI), 1f));
+        var before = AnglesOf(new GhoulMotion(0f, 0f, 1.1f - (4f * MathF.PI), 1f));
+        Assert.All(one, pair => Assert.Equal(pair.Value, next[pair.Key], 0.01f));
+        Assert.All(one, pair => Assert.Equal(pair.Value, before[pair.Key], 0.01f));
+    }
+
+    [Fact]
+    public void The_elbows_bend_backward_and_the_knees_forward_all_through_the_stride_as_in_the_resting_pose()
+    {
+        // Issue #1293, the judgement of 2026-12-20: "the elbows bend the wrong way". Of the two solutions of a joint the one of
+        // the resting pose is kept - at every step of the cycle and while the crawling comes in.
+        var model = ModelOfGhoul();
+        var restElbow = BendOfArm(model, new GhoulMotion(0f, 0f, 0f, 0f), 0);
+        var restKnee = BendOfLeg(model, new GhoulMotion(0f, 0f, 0f, 0f), 0);
+        var minElbow = float.MaxValue;
+        var minKnee = float.MaxValue;
+
+        foreach (var crawl in new[] { 0.2f, 0.5f, 0.8f, 1f })
+        {
+            for (var step = 0; step < 144; step++)
+            {
+                var motion = new GhoulMotion(0f, 0f, step * MathF.PI / 72f, crawl);
+                for (var side = 0; side < 2; side++)
+                {
+                    var elbow = BendOfArm(model, motion, side) * MathF.Sign(restElbow);
+                    var knee = BendOfLeg(model, motion, side) * MathF.Sign(restKnee);
+                    Assert.True(elbow > 0f, $"Elbow {side} bends the wrong way ({elbow:0.0} deg) at step {step}, crawl {crawl}.");
+                    Assert.True(knee > 0f, $"Knee {side} bends the wrong way ({knee:0.0} deg) at step {step}, crawl {crawl}.");
+                    if (crawl == 1f)
+                    {
+                        minElbow = MathF.Min(minElbow, elbow);
+                        minKnee = MathF.Min(minKnee, knee);
+                    }
+                }
+            }
+        }
+
+        // Nearly straight support arms look stiff: not less than a few degrees (the design probe: 8 degrees at the least).
+        Assert.True(minElbow >= 5f, $"The support arm is nearly straight ({minElbow:0.0} deg).");
+        Assert.True(minKnee >= 5f, $"The knee is nearly straight ({minKnee:0.0} deg).");
+    }
+
+    [Fact]
+    public void Hands_and_toes_stay_on_the_ground_and_hardly_slide_while_they_carry()
+    {
+        // The figure moves one stride per cycle; a point on the ground stands still in the world: its place in the figure
+        // runs backward by the distance covered. Contacts are the lowest points of hand and toe (GhoulCrawlTable).
+        var model = ModelOfGhoul();
+        const int steps = 360;
+        for (var limb = 0; limb < 4; limb++)
+        {
+            // Two cycles, so that a stance which spans the seam of the cycle is one run.
+            var lowest = float.MaxValue;
+            var onGroundSteps = 0;
+            var worstSlide = 0f;
+            var runStart = float.NaN;
+            var runLow = 0f;
+            var runHigh = 0f;
+            for (var step = 0; step < steps * 2; step++)
+            {
+                var point = ContactInWorld(model, new GhoulMotion(0f, 0f, step * 2f * MathF.PI / steps, 1f), limb);
+                lowest = MathF.Min(lowest, point.Y);
+                Assert.True(point.Y > -0.03f, $"Contact {limb} sinks into the ground ({point.Y:0.000} m).");
+                if (point.Y < 0.025f)
+                {
+                    var place = point.Z + (step * GhoulCrawlTable.StrideMetres / steps);
+                    runLow = float.IsNaN(runStart) ? place : MathF.Min(runLow, place);
+                    runHigh = float.IsNaN(runStart) ? place : MathF.Max(runHigh, place);
+                    runStart = 0f;
+                    onGroundSteps++;
+                    worstSlide = MathF.Max(worstSlide, runHigh - runLow);
+                }
+                else
+                {
+                    runStart = float.NaN;
+                }
+            }
+
+            Assert.True(onGroundSteps > steps / 2, $"Contact {limb} hardly touches the ground (lowest {lowest:0.000} m).");
+            Assert.True(worstSlide < (limb < 2 ? 0.1f : 0.8f), $"Contact {limb} slides {worstSlide:0.00} m while it carries.");
+        }
+    }
+
+    [Fact]
+    public void Coming_into_the_gait_and_out_into_the_wind_up_the_pose_never_jumps()
+    {
+        // The real run: 30 ticks standing, 90 ticks crawling at 5 m/s (a stride per 18 ticks), then it stops and winds up in 30 ticks
+        // while the gait fades out over 12 ticks (GhoulAnimations): from tick to tick no part turns by more than the swing of the stride.
+        var previous = AnglesOf(new GhoulMotion(0f, 0f, 0f, 0f));
+        var worst = 0f;
+        var phase = 0f;
+        for (var tick = 1; tick <= 160; tick++)
+        {
+            if (tick is > 30 and <= 120)
+            {
+                phase += 2f * MathF.PI / 18f;
+            }
+
+            var crawl = tick <= 120 ? Math.Clamp((tick - 30) / 10f, 0f, 1f) : Math.Clamp(1f - ((tick - 120) / 12f), 0f, 1f);
+            var windUp = Math.Clamp((tick - 120) / 30f, 0f, 1f);
+            var now = AnglesOf(new GhoulMotion(windUp, 0f, phase, crawl));
+            foreach (var pair in now)
+            {
+                worst = MathF.Max(worst, MathF.Abs(pair.Value - previous[pair.Key]));
+            }
+
+            previous = now;
+        }
+
+        Assert.True(worst < 50f, $"A part turns by {worst:0.0} degrees in a tick.");
+    }
+
+    [Fact]
+    public void While_winding_up_the_figure_does_not_sway_and_the_turns_are_the_lifts()
+    {
+        var motion = new GhoulMotion(1f, 0f, 2f, 0f);
+        Assert.Equal(new GhoulSway(0f, 0f, 0f, 0f, 0f, 0f), GhoulPose.Sway(motion));
+
+        var turns = new Matrix4x4[GhoulPose.Parts.Count];
+        GhoulPose.Turns(motion, turns);
+        var degrees = AnglesOf(motion);
+        for (var i = 0; i < turns.Length; i++)
+        {
+            Assert.Equal(Rig.Lift(degrees[GhoulPose.Parts[i].Name]), turns[i]);
+        }
+    }
+
+    [Fact]
+    public void The_stronger_ghoul_has_the_pivots_of_the_limbs_the_cycle_was_made_for()
+    {
+        var ordinary = ModelOfGhoul();
+        var strong = RigOfFile("assets/models/ghoul_strong.glb");
+
+        // This test is new in this PR (it has no older version): the first measurement was 0.052 m for the forearm (the stronger
+        // ghoul's arms are 5 cm wider apart), i.e. the hands of the stronger one rest a few millimetres to the side of the contact
+        // point of the table, not in front of or behind it. Anything above 6 cm would put the hand off the ground.
+        foreach (var name in new[] { GhoulPose.ThighLeft, GhoulPose.ShinLeft, GhoulPose.ForearmLeft, GhoulPose.UpperArmRight, GhoulPose.ForearmRight })
+        {
+            Assert.True(Vector3.Distance(ordinary.Pivots[Part(name)], strong.Pivots[Part(name)]) < 0.06f, $"{name}: {ordinary.Pivots[Part(name)]} against {strong.Pivots[Part(name)]}");
+        }
     }
 
     [Fact]
@@ -112,6 +268,61 @@ public class GhoulPoseTests
         var head = GhoulPose.Parts.ToList().FindIndex(part => part.Name == GhoulPose.Head);
 
         Assert.True(HeadPosition(rig, head, 1f).Y > HeadPosition(rig, head, 0f).Y + 0.1f);
+    }
+
+    private static Rig ModelOfGhoul() => RigOfFile("assets/models/ghoul.glb");
+
+    private static Rig RigOfFile(string path)
+    {
+        var file = GlbScene.Read(File.ReadAllBytes(RepositoryFiles.Find(path)));
+        return new Rig(GhoulPose.Parts, [.. GhoulPose.Parts.Select(part => file.Single(p => p.Name == part.Name).Pivot)]);
+    }
+
+    private static int Part(string name) => GhoulPose.Parts.ToList().FindIndex(part => part.Name == name);
+
+    private static Matrix4x4[] FramesOf(Rig model, GhoulMotion motion)
+    {
+        var turns = new Matrix4x4[GhoulPose.Parts.Count];
+        GhoulPose.Turns(motion, turns);
+        var frames = new Matrix4x4[GhoulPose.Parts.Count];
+        var sway = GhoulPose.Sway(motion);
+        var figure = Matrix4x4.CreateRotationY(sway.RootYaw * MathF.PI / 180f) * Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f);
+        model.Pose(turns, figure, frames);
+        return frames;
+    }
+
+    /// <summary>The bend of the elbow in the side plane (y, z), degrees, signed: shoulder to elbow, then elbow to the hand's contact point.</summary>
+    private static float BendOfArm(Rig model, GhoulMotion motion, int side)
+    {
+        var frames = FramesOf(model, motion);
+        var upper = Part(side == 0 ? GhoulPose.UpperArmLeft : GhoulPose.UpperArmRight);
+        var fore = Part(side == 0 ? GhoulPose.ForearmLeft : GhoulPose.ForearmRight);
+        return Bend(Vector3.Transform(Vector3.Zero, frames[upper]), Vector3.Transform(Vector3.Zero, frames[fore]), Vector3.Transform(GhoulCrawlTable.HandContact[side], frames[fore]));
+    }
+
+    /// <summary>The bend of the knee: hip to knee, then knee to the toe's contact point.</summary>
+    private static float BendOfLeg(Rig model, GhoulMotion motion, int side)
+    {
+        var frames = FramesOf(model, motion);
+        var thigh = Part(side == 0 ? GhoulPose.ThighLeft : GhoulPose.ThighRight);
+        var shin = Part(side == 0 ? GhoulPose.ShinLeft : GhoulPose.ShinRight);
+        return Bend(Vector3.Transform(Vector3.Zero, frames[thigh]), Vector3.Transform(Vector3.Zero, frames[shin]), Vector3.Transform(GhoulCrawlTable.ToeContact[side], frames[shin]));
+    }
+
+    private static float Bend(Vector3 root, Vector3 joint, Vector3 end)
+    {
+        var upper = new Vector2(joint.Y - root.Y, joint.Z - root.Z);
+        var lower = new Vector2(end.Y - joint.Y, end.Z - joint.Z);
+        return MathF.Atan2((upper.X * lower.Y) - (upper.Y * lower.X), Vector2.Dot(upper, lower)) * 180f / MathF.PI;
+    }
+
+    /// <summary>Contact 0 and 1: left and right hand; 2 and 3: left and right toe.</summary>
+    private static Vector3 ContactInWorld(Rig model, GhoulMotion motion, int contact)
+    {
+        var frames = FramesOf(model, motion);
+        return contact < 2
+            ? Vector3.Transform(GhoulCrawlTable.HandContact[contact], frames[Part(contact == 0 ? GhoulPose.ForearmLeft : GhoulPose.ForearmRight)])
+            : Vector3.Transform(GhoulCrawlTable.ToeContact[contact - 2], frames[Part(contact == 2 ? GhoulPose.ShinLeft : GhoulPose.ShinRight)]);
     }
 
     private static Vector3 HeadPosition(Rig rig, int head, float windUp)
