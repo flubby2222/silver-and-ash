@@ -2,7 +2,7 @@
 
 Was Gegner und Truhen hergeben und wie Erfahrung, Boni und Gegenstände wirken. Werte stehen mit Schlüssel in [assets/balance.json](../../assets/balance.json), ohne Zahl. Hintergründe: [ADR 0004](../entscheidungen/0004-fortschritt-stufen-beute-skills.md), [ADR 0006](../entscheidungen/0006-kisten-beute-rarity.md), [ADR 0008](../entscheidungen/0008-ausruestung-haendler-waffenkammer.md).
 
-Gelesen wurden in [GameWorld.Loot.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Loot.cs) `DropFromTheDead`, `MaybeDrop`, `MaybeDropSilver`, `MaybeDropKey`, `MaybeDropKeyIn`, `MovePickups`, `Use`, `DropGormsLoot`, `DropEquipment`, in [GameWorld.Interaction.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Interaction.cs) `OpenChest`, in [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs) `AddExperience`, `GainSkillPointAt`, [Chest.cs](../../src/SilverAndAsh.Core/Gameplay/Chest.cs), [Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), [Boon.cs](../../src/SilverAndAsh.Core/Gameplay/Boon.cs) und die Abschnitte der Beute in balance.json. Stand der Prüfung 2026-12-14.
+Gelesen wurden in [GameWorld.Loot.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Loot.cs) `DropFromTheDead`, `MaybeDrop`, `MaybeDropSilver`, `MaybeDropKey`, `MaybeDropKeyIn`, `MovePickups`, `Use`, `DropGormsLoot`, `DropEquipment`, in [GameWorld.Interaction.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Interaction.cs) `OpenChest`, in [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs) `AddExperience`, `GainSkillPointAt`, [Chest.cs](../../src/SilverAndAsh.Core/Gameplay/Chest.cs), [Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), [Boon.cs](../../src/SilverAndAsh.Core/Gameplay/Boon.cs) und die Abschnitte der Beute in balance.json. Stand der Prüfung 2026-12-20 (nach #1304: Beute von Gegnern, Kisten ohne Silber und Fläschchen).
 
 ## Was Gegner fallen lassen (ist so)
 
@@ -10,15 +10,15 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
 
 | Gegner | Verbrauchsgegenstand | Silber | Schlüssel |
 | --- | --- | --- | --- |
-| Ghul | `balance:drops.ghoulChance` | `balance:silver.ghoulChance`, Menge `balance:silver.ghoulMin` bis `.ghoulMax` | Ghul `balance:keys.enemyChance`; Ghul-Variante `balance:variants.ghoul.keyChance` |
-| Fledermaus | `balance:drops.batChance` | `balance:silver.batChance`, `balance:silver.batMin` bis `.batMax` | `balance:keys.enemyChance` |
-| Gruftwächter | `balance:drops.cryptWardenChance` | nie | nie |
+| Ghul | `balance:drops.ghoulChance` | `balance:silver.ghoulChance`, Menge `balance:silver.ghoulMin` bis `.ghoulMax` | normaler Ghul `balance:keys.enemyChance` (0, also nie); Ghul-Variante (Elite) `balance:variants.ghoul.keyChance` |
+| Fledermaus | `balance:drops.batChance` | `balance:silver.batChance`, `balance:silver.batMin` bis `.batMax` | `balance:keys.enemyChance` (0) |
+| Gruftwächter (Elite+) | immer `balance:drops.cryptWardenVialsMin` bis `.cryptWardenVialsMax` Blutfläschchen | immer `balance:silver.cryptWardenMin` bis `.cryptWardenMax` | `balance:keys.cryptWardenChance` |
 
 - Verbrauchsgegenstand: Fläschchen oder geweihte Munition; der Anteil geweihter Munition an allen Drops ist `balance:drops.consecratedAmmoShare`, der Rest Blutfläschchen (`MaybeDrop`).
 - Blutfläschchen: wird nur aufgenommen, wenn der Spieler nicht volles Leben hat (`CanUse`); heilt `balance:bloodVial.heal` (nicht über das Maximum; Iron Flask erhöht es, `balance:items.ironFlaskHeal`).
 - Geweihte Munition: beschleunigt Fernkampfwaffen, siehe [Waffen](waffen.md): `balance:consecratedAmmo.fireRateMultiplier`, `balance:consecratedAmmo.duration`.
 - Silber im geräumten Raum fliegt zum nächsten lebenden Spieler (`balance:silver.flySpeed`, nach `balance:silver.collectDelay`; Kommentar in balance.json, der Flug selbst `FlySilver`: ungeprüft). Wofür Silber ausgegeben wird, ist im Code, soweit gelesen, noch nicht umgesetzt (Kommentar: "spent at the merchant from v0.11"; ungeprüft).
-- Schlüssel: jeder passt in jedes Schloss und wird verbraucht (Kommentar in balance.json; `Chest.OfferFor`, Spieler `UseKey`). Ein geräumter Kampfraum lässt mit `balance:keys.roomChance` einen Schlüssel in der Mitte liegen; zusätzlich gibt es garantierte Schlüssel je Raum (`MaybeDropKeyIn`, `_guaranteedKeys`; wie viele und wo: ungeprüft).
+- Schlüssel: jeder passt in jedes Schloss und wird verbraucht (Kommentar in balance.json; `Chest.OfferFor`, Spieler `UseKey`). Ein geräumter Kampfraum lässt mit `balance:keys.roomChance` (5 %) einen Schlüssel in der Mitte liegen; zusätzlich gibt es garantierte Schlüssel je Raum (`MaybeDropKeyIn`, `_guaranteedKeys`; wie viele und wo: ungeprüft).
 
 ## Erfahrung, Stufen, Boni (ist so)
 
@@ -31,8 +31,8 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
 ## Truhen (ist so)
 
 - Kampfräume bekommen mit `balance:chests.combatRoomChance` eine Truhe; sie steigt aus dem Boden, wenn der Raum geräumt ist (`Chest.StartRising`, `RaiseChestsIn`). Schatzräume und geheime Räume haben eigene Truhen (`balance:chests.treasureChestsMin`, `.treasureChestsMax`; wie sie gebaut werden, steht unter [Level und Räume](level.md): ungeprüft).
-- Vier Güten: Beggar (Worn), Guard (Forged), King (Royal), Vampire (Vampiric); je Güte stehen Anteile je Raumart, Schlosschance (`lockedChance`), Silber (`silverMin`/`silverMax`), Chance auf ein Blutfläschchen und Chance auf ein Ausrüstungsstück im Abschnitt `balance:chests.<güte>` (`beggar`, `guard`, `king`, `vampire`). Höchstens `balance:chests.goodChestsMax` Truhen der oberen drei Güten je Level.
-- Öffnen mit F ([Bedienung](bedienung.md)); eine verschlossene Truhe verbraucht einen Schlüssel (`GameWorld`, Interaktion `Chest`). Der Inhalt springt zum Öffner: Silber immer, ein Fläschchen und ein Ausrüstungsstück, wenn der Plan es vorsieht (`OpenChest`). Gibt der Beute-Vorrat kein Stück der Güte her, kommt noch einmal das Silber der Truhe (`DropEquipment`).
+- Vier Güten: Beggar (Worn), Guard (Forged), King (Royal), Vampire (Vampiric); je Güte stehen Anteile je Raumart, Schlosschance (`lockedChance`) und Chance auf ein Ausrüstungsstück im Abschnitt `balance:chests.<güte>` (`beggar`, `guard`, `king`, `vampire`). Höchstens `balance:chests.goodChestsMax` Truhen der oberen drei Güten je Level.
+- Öffnen mit F ([Bedienung](bedienung.md)); eine verschlossene Truhe verbraucht einen Schlüssel (`GameWorld`, Interaktion `Chest`). Der Inhalt springt zum Öffner: nur ein Ausrüstungsstück, wenn der Plan es vorsieht (`OpenChest`). Truhen geben weder Silber noch Blutfläschchen (Issue #1304); Silber und Fläschchen kommen von Gegnern. Gibt der Beute-Vorrat kein Stück der Güte her, bleibt die Truhe leer (`DropEquipment`, Silber 0).
 
 ## Ausrüstung und Beute-Vorrat (ist so, soweit gelesen)
 

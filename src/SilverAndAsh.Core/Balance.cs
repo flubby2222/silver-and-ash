@@ -532,8 +532,11 @@ public sealed record DropsBalance
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
 
-    /// <summary>Chance that a killed crypt warden drops something (only ever a consumable - no silver, no key): 0 = never, 1 = always.</summary>
-    public float CryptWardenChance { get; init; } = 0.5f;
+    /// <summary>Least blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
+    public int CryptWardenVialsMin { get; init; } = 1;
+
+    /// <summary>Most blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
+    public int CryptWardenVialsMax { get; init; } = 3;
 
     /// <summary>Of all drops, this share is consecrated ammunition (0.3 = 30 %); the rest are blood vials.</summary>
     public float ConsecratedAmmoShare { get; init; } = 0.3f;
@@ -557,6 +560,12 @@ public sealed record SilverBalance
     /// <summary>Most silver a killed ghoul drops.</summary>
     public int GhoulMax { get; init; } = 3;
 
+    /// <summary>Least silver a killed crypt warden always drops - about three times a ghoul (issue #1304; provisional).</summary>
+    public int CryptWardenMin { get; init; } = 3;
+
+    /// <summary>Most silver a killed crypt warden always drops (issue #1304; provisional).</summary>
+    public int CryptWardenMax { get; init; } = 9;
+
     /// <summary>Least silver a killed bat drops.</summary>
     public int BatMin { get; init; } = 1;
 
@@ -573,11 +582,14 @@ public sealed record SilverBalance
 /// <summary>Keys open locked doors; each fits every lock and is used up. Chances: 0 = never, 1 = always.</summary>
 public sealed record KeysBalance
 {
-    /// <summary>Chance that a cleared combat (or boss) room leaves a key in its middle.</summary>
-    public float RoomChance { get; init; } = 0.1f;
+    /// <summary>Chance that a cleared combat (or boss) room leaves a key in its middle (issue #1304: 5 %; provisional).</summary>
+    public float RoomChance { get; init; } = 0.05f;
 
-    /// <summary>Chance that a killed enemy drops a key.</summary>
-    public float EnemyChance { get; init; } = 0.01f;
+    /// <summary>Chance that an ordinary killed enemy (plain ghoul, bat) drops a key: 0 since issue #1304 - only elites and the crypt warden drop keys.</summary>
+    public float EnemyChance { get; init; } = 0f;
+
+    /// <summary>Chance that a killed crypt warden drops a key (issue #1304; provisional).</summary>
+    public float CryptWardenChance { get; init; } = 0.6f;
 }
 
 /// <summary>
@@ -618,7 +630,7 @@ public sealed record VariantBalance
     public float DamageFactor { get; init; } = 1.25f;
 
     /// <summary>Chance that it drops a key when it dies - instead of <see cref="KeysBalance.EnemyChance"/>.</summary>
-    public float KeyChance { get; init; } = 0.25f;
+    public float KeyChance { get; init; } = 0.2f;
 
     /// <summary>How much bigger it is drawn (1 = as big as the kind).</summary>
     public float SizeFactor { get; init; } = 1.3f;
@@ -707,28 +719,28 @@ public sealed record ChestsBalance
     public ChestTierBalance Beggar { get; init; } = new()
     {
         CombatShareNear = 0.8f, CombatShareFar = 0.65f, TreasureShare = 0.4f, LockedTreasureShare = 0.15f, SecretShare = 0f,
-        LockedChance = 0.1f, SilverMin = 10, SilverMax = 20, BloodVialChance = 0.1f, EquipmentChance = 0.3f,
+        LockedChance = 0.1f, EquipmentChance = 0.3f,
     };
 
     /// <summary>Guard's Chest (metal).</summary>
     public ChestTierBalance Guard { get; init; } = new()
     {
         CombatShareNear = 0.18f, CombatShareFar = 0.28f, TreasureShare = 0.35f, LockedTreasureShare = 0.3f, SecretShare = 0.35f,
-        LockedChance = 0.35f, SilverMin = 20, SilverMax = 35, BloodVialChance = 0.25f, EquipmentChance = 0.5f,
+        LockedChance = 0.35f, EquipmentChance = 0.5f,
     };
 
     /// <summary>King's Chest (gold).</summary>
     public ChestTierBalance King { get; init; } = new()
     {
         CombatShareNear = 0.02f, CombatShareFar = 0.07f, TreasureShare = 0.2f, LockedTreasureShare = 0.45f, SecretShare = 0.5f,
-        LockedChance = 0.7f, SilverMin = 40, SilverMax = 60, BloodVialChance = 0.5f, EquipmentChance = 0.8f,
+        LockedChance = 0.7f, EquipmentChance = 0.8f,
     };
 
     /// <summary>Vampire's Chest (red).</summary>
     public ChestTierBalance Vampire { get; init; } = new()
     {
         CombatShareNear = 0f, CombatShareFar = 0f, TreasureShare = 0.05f, LockedTreasureShare = 0.1f, SecretShare = 0.15f,
-        LockedChance = 1f, SilverMin = 80, SilverMax = 120, BloodVialChance = 1f, EquipmentChance = 1f,
+        LockedChance = 1f, EquipmentChance = 1f,
     };
 
     /// <summary>The values of <paramref name="tier"/>.</summary>
@@ -766,15 +778,6 @@ public sealed record ChestTierBalance
 
     /// <summary>Chance that a chest of this tier is locked: 0 = never, 1 = always.</summary>
     public float LockedChance { get; init; }
-
-    /// <summary>Least silver inside.</summary>
-    public int SilverMin { get; init; }
-
-    /// <summary>Most silver inside.</summary>
-    public int SilverMax { get; init; }
-
-    /// <summary>Chance that a blood vial lies inside too: 0 = never, 1 = always.</summary>
-    public float BloodVialChance { get; init; }
 
     /// <summary>
     /// Chance that a piece of equipment lies inside too (decision record 0008), drawn from the loot pool at least of the
@@ -1341,7 +1344,7 @@ public sealed record GormBalance
     /// </summary>
     public float EquipmentVampiricChance { get; init; } = 0.2f;
 
-    /// <summary>Silver he leaves instead of the equipment when the loot pool has nothing of that tier or above (the worth of a Vampire's Chest).</summary>
+    /// <summary>Silver he leaves instead of the equipment when the loot pool has nothing of that tier or above (about the worth the Vampire's Chest gave in silver before issue #1304).</summary>
     public int ExtraSilver { get; init; } = 100;
 
     /// <summary>

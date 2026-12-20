@@ -315,7 +315,8 @@
   "drops": {
     "ghoulChance": 0.12,                // a killed ghoul drops something in 12 % of cases (0 = never, 1 = always)
     "batChance": 0.08,                  // a killed bat in 8 %
-    "cryptWardenChance": 0.5,           // a killed crypt warden in 50 % - only a consumable, never silver or a key
+    "cryptWardenVialsMin": 1,           // a killed crypt warden always drops 1 to 3 blood vials (provisional, #1304) ...
+    "cryptWardenVialsMax": 3,           // ... chests and ordinary enemies give no more vials than their chance above
     "consecratedAmmoShare": 0.3         // of all drops, 30 % are consecrated ammunition, the rest blood vials
   },
 
@@ -327,14 +328,17 @@
     "ghoulMax": 3,
     "batMin": 1,                        // ... a killed bat as well (0 and 0 = none)
     "batMax": 3,
+    "cryptWardenMin": 3,                // a killed crypt warden always drops 3 to 9 silver, about three times a ghoul (provisional, #1304)
+    "cryptWardenMax": 9,
     "flySpeed": 12,                     // silver in a cleared room flies to the nearest living player at 12 m/s (issue #1041)
     "collectDelay": 0.5                 // ... starting half a second after the room is cleared (0 = at once)
   },
 
   // Keys open locked doors (each fits every lock and is used up). Lost with the run.
   "keys": {
-    "roomChance": 0.1,                  // a cleared combat room leaves a key in its middle in 10 % of cases
-    "enemyChance": 0.01                 // a killed enemy drops one in 1 %
+    "roomChance": 0.05,                 // a cleared combat room leaves a key in its middle in 5 % of cases (provisional, #1304)
+    "enemyChance": 0,                   // an ordinary enemy (plain ghoul, bat) drops none (#1304); the elite ghoul has variants.ghoul.keyChance
+    "cryptWardenChance": 0.6            // a killed crypt warden drops one in 60 % of cases (provisional, #1304)
   },
 
   // Stronger variants (issue #336): at most one per kind, same behaviour. PROVISIONAL starting values, still to be balanced.
@@ -348,7 +352,7 @@
       "maxChance": 0.4,                 // ... but never more than this
       "healthFactor": 2,                // twice the health
       "damageFactor": 1.25,             // blow does 25 % more damage (rounded to whole points)
-      "keyChance": 0.25,                // drops a key in 25 % of cases (instead of keys.enemyChance)
+      "keyChance": 0.2,                 // drops a key in 20 % of cases (instead of keys.enemyChance; provisional, #1304)
       "sizeFactor": 1.3,                // drawn this much bigger ...
       "bodyFactor": 1.3,                // ... and its walking body, shot bodies (torso, head) and eye height are this much bigger (issue #851)
       "reachFactor": 1.3,               // its reach (ghoul.attackReach, ghoul.hitReach) is this much longer (issue #851)
@@ -364,18 +368,18 @@
 
   // Chests (decision record 0006). About every fourth combat room gets one; it rises from the floor once the room is cleared.
   // Per tier: its share among combat-room chests (near the start / farthest away, rising in between), in a treasure room,
-  // in a locked treasure room and in a secret room (the shares of all tiers count in proportion), how often it is locked, the silver
-  // inside (min to max), the chance of a blood vial and the chance of a piece of equipment from the loot pool (at least of the
-  // chest's tier; if the pool has nothing of that tier or above: the chest's silver once more).
+  // in a locked treasure room and in a secret room (the shares of all tiers count in proportion), how often it is locked and
+  // the chance of a piece of equipment from the loot pool (at least of the chest's tier; if the pool has nothing of that
+  // tier or above: nothing). Chests give no silver and no blood vials (issue #1304) - those come from the dead.
   "chests": {
     "combatRoomChance": 0.15,           // provisional (#975): fewer chests
     "treasureChestsMin": 1,             // a treasure room holds 1 chest (#975: was 1 to 2; provisional)
     "treasureChestsMax": 1,
     "goodChestsMax": 3,                 // most Guard's, King's and Vampire's Chests in a level; each gives equipment, so this keeps the corridor of loot.piecesPerLevel (#975; provisional)
-    "beggar":  { "combatShareNear": 0.8,  "combatShareFar": 0.65, "treasureShare": 0.4, "lockedTreasureShare": 0.15, "secretShare": 0, "lockedChance": 0.1,  "silverMin": 10, "silverMax": 20,  "bloodVialChance": 0.1, "equipmentChance": 0.3 },
-    "guard":   { "combatShareNear": 0.18, "combatShareFar": 0.28, "treasureShare": 0.35, "lockedTreasureShare": 0.3, "secretShare": 0.35, "lockedChance": 0.35, "silverMin": 20, "silverMax": 35,  "bloodVialChance": 0.25, "equipmentChance": 0.5 },
-    "king":    { "combatShareNear": 0.02, "combatShareFar": 0.07, "treasureShare": 0.2, "lockedTreasureShare": 0.45, "secretShare": 0.5, "lockedChance": 0.7,  "silverMin": 40, "silverMax": 60,  "bloodVialChance": 0.5, "equipmentChance": 0.8 },
-    "vampire": { "combatShareNear": 0,    "combatShareFar": 0,    "treasureShare": 0.05, "lockedTreasureShare": 0.1, "secretShare": 0.15, "lockedChance": 1,    "silverMin": 80, "silverMax": 120, "bloodVialChance": 1, "equipmentChance": 1 }
+    "beggar":  { "combatShareNear": 0.8,  "combatShareFar": 0.65, "treasureShare": 0.4, "lockedTreasureShare": 0.15, "secretShare": 0, "lockedChance": 0.1,  "equipmentChance": 0.3 },
+    "guard":   { "combatShareNear": 0.18, "combatShareFar": 0.28, "treasureShare": 0.35, "lockedTreasureShare": 0.3, "secretShare": 0.35, "lockedChance": 0.35, "equipmentChance": 0.5 },
+    "king":    { "combatShareNear": 0.02, "combatShareFar": 0.07, "treasureShare": 0.2, "lockedTreasureShare": 0.45, "secretShare": 0.5, "lockedChance": 0.7,  "equipmentChance": 0.8 },
+    "vampire": { "combatShareNear": 0,    "combatShareFar": 0,    "treasureShare": 0.05, "lockedTreasureShare": 0.1, "secretShare": 0.15, "lockedChance": 1,    "equipmentChance": 1 }
   },
 
   // Equipment as loot (decision records 0006 and 0008): every weapon and item lies once in the loot pool of a run, a draw takes it out.

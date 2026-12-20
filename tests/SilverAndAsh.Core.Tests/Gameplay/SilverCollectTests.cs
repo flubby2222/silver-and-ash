@@ -138,11 +138,31 @@ public class SilverCollectTests
     }
 
     [Fact]
-    public void Silver_that_a_chest_drops_later_in_a_cleared_room_is_collected_too()
+    public void A_chest_opened_in_a_cleared_room_drops_no_silver_at_all()
+    {
+        var noEnemySilver = TwoSilverPerGhoul with { Silver = TwoSilverPerGhoul.Silver with { GhoulChance = 0f } };
+        var world = World(OneGhoul, noEnemySilver, new ChestPlan(2, 3, 1, ChestTier.Guard, false, false));
+        Enter(world);
+        Kill(world.Ghouls[0]);
+        Run(world, PlayerInput.None, 1);
+        Assert.True(world.Rooms[1].IsCleared);
+
+        Run(world, Forward, 3 * Second, () => world.Player.Position.Z >= 5.4f);
+        Run(world, PlayerInput.None, Second / 2);
+        world.Player.Look(PlayerInput.None with { Look = new Vector2(0f, 35f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
+        var events = Run(world, PressF, 1);
+
+        Assert.Contains(events, e => e is ChestOpened);
+        Assert.DoesNotContain(events, e => e is SilverDropped);
+        Assert.Empty(world.SilverPiles);
+    }
+
+    [Fact]
+    public void A_chest_opened_later_in_a_cleared_room_leaves_no_silver_to_collect()
     {
         // The chest stands in the middle of the combat room (cell 2,3); nothing else drops silver.
         var noEnemySilver = TwoSilverPerGhoul with { Silver = TwoSilverPerGhoul.Silver with { GhoulChance = 0f } };
-        var world = World(OneGhoul, noEnemySilver, new ChestPlan(2, 3, 1, ChestTier.Guard, false, 25, false, false));
+        var world = World(OneGhoul, noEnemySilver, new ChestPlan(2, 3, 1, ChestTier.Guard, false, false));
         Enter(world);
         Kill(world.Ghouls[0]);
         Run(world, PlayerInput.None, 1);
@@ -155,8 +175,8 @@ public class SilverCollectTests
         Assert.Contains(events, e => e is ChestOpened);
         events.AddRange(RunUntilNoSilverLies(world));
 
-        Assert.Equal(25, world.Player.Silver);
-        Assert.Contains(events, e => e is SilverTaken taken && taken.Amount == 25);
+        Assert.Equal(0, world.Player.Silver);
+        Assert.DoesNotContain(events, e => e is SilverTaken);
     }
 
     [Fact]

@@ -21,7 +21,7 @@ public class LootRulesTests
 
     private static PlacedRoom Room(int index, RoomKind kind) => new(index, kind, "test", 0, 0, 1, 1, 0, [], [], []);
 
-    private static ChestPlan Chest(int room, ChestTier tier, bool locked = false) => new(0, 0, room, tier, locked, 10, false, false);
+    private static ChestPlan Chest(int room, ChestTier tier, bool locked = false) => new(0, 0, room, tier, locked, false);
 
     /// <summary>Every chest tier holds equipment with <paramref name="chance"/>.</summary>
     private static Balance Chances(float chance)
@@ -77,7 +77,8 @@ public class LootRulesTests
         foreach (var run in Runs.Value)
         {
             var before = run.Pieces.Where(piece => piece.Source != LootReport.Gorm).Select(piece => piece.Piece).ToList();
-            var weaponsBefore = before.Count(piece => piece.IsWeapon);
+            // A weapon from a secret room does not count: the guarantee of #1042 wants one that can be had outside it.
+            var weaponsBefore = run.Pieces.Count(piece => piece.Source != LootReport.Gorm && piece.Source != LootReport.SecretChests && piece.Piece.IsWeapon);
             var gorms = Assert.Single(run.Pieces, piece => piece.Source == LootReport.Gorm).Piece;
             withWeaponBefore += weaponsBefore > 0 ? 1 : 0;
             if (gorms.IsWeapon == (weaponsBefore == 0))

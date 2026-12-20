@@ -458,7 +458,7 @@ public class WeaponEffectTests
             StatusEffects = Effects with { WeaponShare = 1f },
         };
         var world = new GameWorld(
-            LevelParser.Parse("#P#\n#.#\n#.#\n#.#\n#.#"), 1, balance, chests: [new ChestPlan(1, 3, 0, ChestTier.Beggar, false, 25, false, false)]);
+            LevelParser.Parse("#P#\n#.#\n#.#\n#.#\n#.#"), 1, balance, chests: [new ChestPlan(1, 3, 0, ChestTier.Beggar, false, false)]);
 
         WalkUpAndOpen(world);
         var dropped = Assert.Single(world.Events.OfType<EquipmentDropped>());

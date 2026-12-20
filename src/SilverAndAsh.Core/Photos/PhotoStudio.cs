@@ -431,8 +431,8 @@ public sealed class PhotoStudio
         // Looking towards +z, +x lies on the left: the row reads Beggar's .. Vampire's from left to right, the open one last.
         ChestTier[] tiers = [ChestTier.Beggar, ChestTier.Vampire, ChestTier.King, ChestTier.Guard, ChestTier.Beggar];
         var chests = tiers
-            .Select((tier, index) => new ChestPlan(2 + index, ChestRow, 0, tier, IsLocked: true, Silver: 0,
-                HasBloodVial: false, RisesWhenCleared: false, ChestFront.MinusZ))
+            .Select((tier, index) => new ChestPlan(2 + index, ChestRow, 0, tier, IsLocked: true,
+                RisesWhenCleared: false, ChestFront.MinusZ))
             .ToList();
         var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, Balance, chests: chests);
         var open = world.Chests[0];
