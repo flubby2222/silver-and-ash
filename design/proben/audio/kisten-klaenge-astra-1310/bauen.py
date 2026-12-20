@@ -1,0 +1,134 @@
+"""Hörprobe #1310. Python -B bauen.py [Clipordner]"""
+import random
+import subprocess
+import sys
+from math import exp, sin, tanh, tau
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent
+ROOT = OUT.parents[3]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools/audio"))
+import synth as s
+
+T = s.SR // 60
+NAMES = "common rare epic legendary vampiric".split()
+BEATS = [74, 128, 182, 236, 290]
+
+
+def grain(n, hz, q, seed):
+    noise = s.white(n, random.Random(seed))
+    band = s.svf(noise, hz, q, "bp")
+    return s.normalize(s.svf(band, max(1800, 1.45*hz)), 1)
+
+
+def stroke(k):
+    # Die Druckwelle sinkt nach dem Aufprall auf denselben Grundton.
+    n = s.n_of([.44, .55, .70, .88, 1.24][k])
+    crack = grain(n, 2450, 1.2, 410+k)
+    stone = grain(n, [840, 620, 480, 345, 265][k], 5, 720+k)
+    throat = grain(n, 735, 3, 900+k)
+    decay = [.046, .066, .091, .124, .179][k]
+    x = []
+    for i in range(n):
+        t = i/s.SR
+        phase = tau*(68*t + (1.1+.19*k)*(1-exp(-t/.019)))
+        pressure = sin(phase) + .42*sin(2.07*phase)*exp(-t/.074)
+        grit = stone[i] + .38*throat[i]
+        rasp = 1 + .16*k*sin(tau*32*t)
+        body = (.26+.18*k)*pressure + 1.65*grit*rasp
+        x.append(1.35*crack[i]*exp(-t/.012) +
+                 tanh((.77+.34*k)*body)*exp(-t/decay))
+    return s.finish(s.svf(x, 3900), [-11, -10, -9, -8, -7.5][k],
+                    fade_in_ms=.65, fade_out_ms=105)
+
+
+def fracture(shards):
+    # Kurze Bruchfront, dahinter frei schwingende Platten bzw. Bretter.
+    x = s.zeros(s.n_of(1.13 if shards else .54))
+    rng = random.Random(1310)
+    for j, ms in enumerate([0, 13, 47, 105, 187, 305, 492, 678] if shards else [0, 8, 24]):
+        off = round(ms*44.1)
+        n = len(x)-off
+        f = rng.uniform(390, 870) if shards else [137, 224, 945][j]
+        dust = grain(n, 4100 if shards else 1550, 1, 21+j)
+        d = (.093 if j < 5 else .047) if shards else .061
+        for i in range(n):
+            t = i/s.SR
+            plate = sin(tau*f*t) + .56*sin(tau*f*2.39*t) + .24*sin(tau*f*4.18*t)
+            x[off+i] += min(1, t/.0007)*exp(-ms/310)*(
+                2.8*dust[i]*exp(-t/.018) + plate*exp(-t/d))
+    return s.finish(x, -10 if shards else -11.5, fade_out_ms=100)
+
+
+def glint():
+    x = s.zeros(132*T)
+    for j, tick in enumerate([0, 9, 24, 49, 80, 93]):
+        n = 38*T
+        air = grain(n, [1780, 3020, 2210, 1390, 2530, 1880][j], 26, j)
+        for i, a in enumerate(air):
+            t = i/s.SR
+            x[tick*T+i] += a*(1-exp(-t/.041))*exp(-t/.101)*(1-j*.11)
+    return s.finish(x, -24, fade_in_ms=10, fade_out_ms=120)
+
+
+def flashes(k):
+    # Zeitkurve aus r2_kiste_zeit.flash_starts mit dem R5-Starttick.
+    end = BEATS[k]-12
+    t, ticks = 12, []
+    while t < end-18:
+        if all(not b-3 <= t <= b+1 for b in BEATS[:k]):
+            ticks.append(t)
+        t += round(4+6*((t-12)/(end-12))**2)
+    ticks.append(end-14)
+    assert len(ticks) == [8, 19, 27, 36, 45][k]
+    x = s.zeros((ticks[-1]-12+9)*T)
+    for j, tick in enumerate(ticks):
+        n = 5*T
+        air = grain(n, [980, 1610, 1210, 2080, 1470][j%5], 2, j+31)
+        flick = [a*(i/270)*exp(-i/270) for i, a in enumerate(air)]
+        gain = -21 - (j%3) - (5 if min(abs(tick-b) for b in BEATS)<11 else 0)
+        s.add_into(x, s.finish(flick, gain), (tick-12)*T)
+    return x
+
+
+def save(name, x):
+    assert max(map(abs, x)) < .45
+    path = OUT / (name+".wav")
+    s.write_wav(path, [x])
+    return path
+
+
+def main():
+    source = Path(sys.argv[1]) if len(sys.argv)>1 else (
+        ROOT.parent / "anim-1309/design/proben/animation/kiste-oeffnen-1309/clips")
+    (OUT/"clips").mkdir(exist_ok=True)
+    lid, light, glass = fracture(False), glint(), fracture(True)
+    for name, x in zip(["deckel", "funkeln", "scherben"], [lid, light, glass]):
+        save("begleit-"+name, x)
+    hits = []
+    for k, name in enumerate(NAMES):
+        hits.append(stroke(k))
+        save(f"schlag-{k+1}-{name}", hits[-1])
+        seq = flashes(k)
+        if k == 4:
+            save("begleit-blitzfolge", seq)
+        mix = s.zeros([242, 296, 350, 404, 518][k]*T)
+        s.add_into(mix, lid)
+        s.add_into(mix, seq, 12*T)
+        for beat, hit in zip(BEATS, hits):
+            s.add_into(mix, hit, beat*T)
+        s.add_into(mix, light, (BEATS[k]+26)*T)
+        if k == 4:
+            s.add_into(mix, glass, 366*T)
+        wav = save(f"ablauf-{k+1}-fund-{name}", mix)
+        if k%2 == 0:
+            video = f"r5_front_stufe{k+1}_{name}" + ("_schwarz" if k==4 else "") + ".mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", source/video, "-i", wav,
+                            "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
+                            "-b:a", "192k", OUT/"clips"/video], check=True)
+    subprocess.run([sys.executable, "-B", OUT/"messen.py"], check=True)
+
+
+if __name__ == "__main__":
+    main()
