@@ -86,6 +86,42 @@ public class KeyTests
     }
 
     [Fact]
+    public void Ordinary_enemies_drop_no_key_with_the_standard_balance()
+    {
+        // Issue #1304: a plain ghoul and a bat leave no key; keys come from cleared rooms, elites and the crypt warden.
+        var plainGhouls = Balance.Default with { Variants = Balance.Default.Variants with { Ghoul = Balance.Default.Variants.Ghoul with { Chance = 0f, MaxChance = 0f } } };
+        Assert.Equal(0f, Balance.Default.Keys.EnemyChance);
+        for (var seed = 0; seed < 500; seed++)
+        {
+            var world = new GameWorld(LevelParser.Parse("P#G\n.#.\n.#B"), seed, plainGhouls);
+            Kill(world.Ghouls[0]);
+            Kill(world.Bats[0]);
+            world.Tick(PlayerInput.None);
+
+            Assert.DoesNotContain(world.Loot, loot => loot.Kind == LootKind.Key);
+        }
+    }
+
+    [Fact]
+    public void A_cleared_room_leaves_a_key_as_often_as_the_room_chance_says()
+    {
+        const int Rooms = 800;
+        var balance = Balance.Default with { Keys = Balance.Default.Keys with { EnemyChance = 0f } };
+        var keys = 0;
+        for (var seed = 0; seed < Rooms; seed++)
+        {
+            var world = Arena(balance, seed: seed);
+            Enter(world);
+            Kill(world.Ghouls[0]);
+            Run(world, PlayerInput.None, 1);
+            keys += world.Loot.Count(loot => loot.Kind == LootKind.Key);
+        }
+
+        var (low, high) = Band(Rooms, Balance.Default.Keys.RoomChance);
+        Assert.InRange(keys, low, high);
+    }
+
+    [Fact]
     public void The_same_seed_drops_the_same_keys()
     {
         Assert.Equal(KeysAfterKillingEverything(3), KeysAfterKillingEverything(3));
@@ -100,7 +136,7 @@ public class KeyTests
     private static List<(int X, int Z)> Rows(int from, int to) =>
         Enumerable.Range(from, to - from + 1).SelectMany(z => new[] { (1, z), (2, z), (3, z) }).ToList();
 
-    private static GameWorld Arena(Balance balance, string map = ArenaMap)
+    private static GameWorld Arena(Balance balance, string map = ArenaMap, int seed = 1)
     {
         PlacedRoom[] rooms =
         [
@@ -109,7 +145,7 @@ public class KeyTests
             new(2, RoomKind.Corridor, "corridor", 0, 7, 5, 2, 2, Rows(7, 8), [], []),
         ];
         LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South)];
-        return new GameWorld(LevelParser.Parse(map), 1, balance, doors, rooms);
+        return new GameWorld(LevelParser.Parse(map), seed, balance, doors, rooms);
     }
 
     // Opens door A and walks in until the room seals (at most 3 s).

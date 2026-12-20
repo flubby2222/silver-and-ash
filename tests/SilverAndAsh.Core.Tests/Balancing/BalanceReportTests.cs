@@ -24,7 +24,11 @@ public class BalanceReportTests
         Assert.Equal(level.Level.GhoulPositions.Count, Value(figures, BalanceReport.Enemies, "Ghouls"));
         Assert.Equal(level.Level.BatPositions.Count, Value(figures, BalanceReport.Enemies, "Bats"));
         Assert.Equal(level.Chests!.Count, Value(figures, BalanceReport.Chests, "Chests"));
-        Assert.Equal(level.Chests!.Sum(chest => chest.Silver), Value(figures, BalanceReport.Silver, "In chests"));
+        // Issue #1304: chests give no silver; the total is what the enemies are expected to drop (from Balance.Default).
+        var silver = Balance.Default.Silver;
+        var expectedSilver = (level.Level.GhoulPositions.Count * silver.GhoulChance * ((silver.GhoulMin + silver.GhoulMax) / 2.0))
+            + (level.Level.BatPositions.Count * silver.BatChance * ((silver.BatMin + silver.BatMax) / 2.0));
+        Assert.Equal(expectedSilver, Value(figures, BalanceReport.Silver, "Total"), 6);
         Assert.Equal(
             level.Chests!.Count(chest => chest.IsLocked) + level.Doors.Count(door => door.Kind == DoorKind.Locked),
             Value(figures, BalanceReport.Keys, "Locks"));
@@ -126,8 +130,7 @@ public class BalanceReportTests
 
         var figures = BalanceReport.Measure(level, Balance.Default);
 
-        var vials = Value(figures, BalanceReport.Healing, "Blood vials from enemies (expected)")
-            + Value(figures, BalanceReport.Healing, "Blood vials in chests");
+        var vials = Value(figures, BalanceReport.Healing, "Blood vials from enemies (expected)");
         Assert.Equal(vials * Balance.Default.BloodVial.Heal, Value(figures, BalanceReport.Healing, "Health healed (expected)"), 6);
         Assert.Equal(
             vials * Balance.Default.BloodVial.Heal / Balance.Default.Player.MaxHealth,

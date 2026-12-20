@@ -729,7 +729,7 @@ public sealed partial class ShowroomLayout
 
     private static float AddChest(List<ChestPlan> chests, int x, int z, int section, ChestTier tier)
     {
-        chests.Add(new ChestPlan(x, z, (section * 2) + 1, tier, false, 5, false, false));
+        chests.Add(new ChestPlan(x, z, (section * 2) + 1, tier, false, false));
         return Chest.Height + 0.5f;
     }
 

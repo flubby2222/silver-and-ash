@@ -19,7 +19,7 @@ public class LootGuaranteeTests
 
     private static PlacedRoom Room(int index, RoomKind kind) => new(index, kind, "test", 0, 0, 1, 1, 0, [], [], []);
 
-    private static ChestPlan Chest(int room, ChestTier tier) => new(0, 0, room, tier, false, 10, false, false);
+    private static ChestPlan Chest(int room, ChestTier tier) => new(0, 0, room, tier, false, false);
 
     // Rooms 0 .. 4: start, combat, treasure, secret, boss.
     private static readonly IReadOnlyList<PlacedRoom> Rooms =
@@ -39,8 +39,9 @@ public class LootGuaranteeTests
         });
     }
 
-    // The seeds the reviews of PR #1136 named as violating the guarantee (issue #1042): 209, 528 (no item), 529, 648 (no weapon).
-    private static readonly int[] NamedSeeds = [209, 528, 529, 648];
+    // Seeds whose level has no chest giving equipment outside the secret rooms (issue #1042). The seeds the reviews of
+    // PR #1136 named (209, 528, 529, 648) lost that shape when the chests lost their silver and vial rolls (#1304).
+    private static readonly int[] NamedSeeds = [240, 258, 295, 388];
 
     [Fact]
     public void Every_level_of_the_seeds_1_to_1000_and_the_named_ones_gives_a_weapon_and_an_item_without_a_secret_room()

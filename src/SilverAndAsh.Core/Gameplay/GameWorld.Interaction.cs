@@ -123,7 +123,8 @@ public sealed partial class GameWorld
     }
 
     // The contents jump out towards the opener and fall to the floor in front of the chest - still in its cell, so
-    // never into a wall: silver straight towards them, a blood vial a little to one side, equipment to the other.
+    // never into a wall. A chest holds equipment only: no silver and no blood vial (issue #1304) - those come from
+    // the dead.
     private void OpenChest(Chest chest, Player opener)
     {
         chest.Open();
@@ -132,12 +133,6 @@ public sealed partial class GameWorld
         var towards = FacingTowards(chest.Position, opener.Position);
         var lid = new Vector3(0f, Chest.Height, 0f);
         const float Out = 0.8f;
-        Drop(LootKind.Silver, chest.Plan.Silver, chest.Position + (towards * Out) + lid);
-        if (chest.Plan.HasBloodVial)
-        {
-            var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(MathF.PI / 5f));
-            Drop(ConsumableKind.BloodVial, chest.Position + (side * Out) + lid);
-        }
 
         // Equipment from the loot pool (decision record 0008), at least of the chest's tier - if the loot plan of the
         // run gave this chest some (issue #974). The draw comes from the pool's own generator, so silver, keys and
@@ -146,7 +141,7 @@ public sealed partial class GameWorld
         {
             var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(-MathF.PI / 5f));
             var kind = _lootGuarantee.ChestKinds.TryGetValue(chest.Id, out var isItem) ? isItem : (bool?)null;
-            DropEquipment(LootPool.Draw(chest.Tier.LootTier(), item: kind, exact: kind is not null), chest.Plan.Silver, chest.Position + (side * Out) + lid);
+            DropEquipment(LootPool.Draw(chest.Tier.LootTier(), item: kind, exact: kind is not null), 0, chest.Position + (side * Out) + lid);
         }
     }
 }

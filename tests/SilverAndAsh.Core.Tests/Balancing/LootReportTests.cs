@@ -22,9 +22,6 @@ public class LootReportTests
         },
     };
 
-    private static int SilverIn(GeneratedLevel level, RoomKind kind) =>
-        level.Chests!.Where(chest => level.Rooms[chest.Room].Kind == kind).Sum(chest => chest.Silver);
-
     private static LootRun Hand(int seed, int weapons, int silver) =>
         new(seed, LootReport.Sources.ToDictionary(source => source, source => source == LootReport.Enemies ? new LootTotals(weapons, 0, silver, 0, 0, 0) : LootTotals.None), [], 0, 0);
 
@@ -126,23 +123,27 @@ public class LootReportTests
     }
 
     [Fact]
-    public void Without_equipment_chances_the_chests_give_exactly_the_silver_the_level_put_in_them()
+    public void Without_equipment_chances_the_chests_give_no_silver_and_no_vials_only_the_guaranteed_pieces()
     {
         foreach (var run in LootReport.Run(Templates, NoEquipment, 1, 15))
         {
             var level = new LevelZero(Templates).Build(run.Seed, NoEquipment);
             var chestSilver = new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Silver);
 
-            Assert.Equal(level.Chests!.Sum(chest => chest.Silver), chestSilver);
-            Assert.Equal(level.Chests!.Count(chest => chest.HasBloodVial), new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Vials));
+            // Issue #1304: chests give no silver and no blood vials, whatever the level put in them.
+            Assert.Equal(0, chestSilver);
+            Assert.Equal(0, new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Vials));
             // Gorm's piece, and (issue #975, the rule changed this line from 1) one for every chest above the Beggar's: they
             // hold a piece whatever the chances say; a Beggar's Chest with no chance holds none.
             Assert.Equal(1 + level.Chests!.Count(chest => chest.Tier != ChestTier.Beggar), run.Total.Weapons + run.Total.Items);
 
             // Each chest counts for the kind of room it stands in.
-            Assert.Equal(SilverIn(level, RoomKind.Combat), run.BySource[LootReport.CombatChests].Silver);
-            Assert.Equal(SilverIn(level, RoomKind.Treasure), run.BySource[LootReport.TreasureChests].Silver);
-            Assert.Equal(SilverIn(level, RoomKind.Secret), run.BySource[LootReport.SecretChests].Silver);
+            Assert.Equal(
+                level.Chests!.Count(chest => chest.Tier != ChestTier.Beggar && level.Rooms[chest.Room].Kind == RoomKind.Combat),
+                run.BySource[LootReport.CombatChests].Weapons + run.BySource[LootReport.CombatChests].Items);
+            Assert.Equal(0, run.BySource[LootReport.CombatChests].Silver);
+            Assert.Equal(0, run.BySource[LootReport.TreasureChests].Silver);
+            Assert.Equal(0, run.BySource[LootReport.SecretChests].Silver);
         }
     }
 
@@ -157,10 +158,16 @@ public class LootReportTests
         foreach (var run in LootReport.Run(Templates, sure, 1, 10))
         {
             var level = new LevelZero(Templates).Build(run.Seed, sure);
-            Assert.Equal(3 * level.Level.GhoulPositions.Count, run.BySource[LootReport.Enemies].Silver);
+            // Issue #1304: the crypt wardens always drop silver as well (their own range), among the enemies.
+            var wardens = level.Level.WardenPositions.Count;
+            Assert.InRange(
+                run.BySource[LootReport.Enemies].Silver,
+                (3 * level.Level.GhoulPositions.Count) + (wardens * sure.Silver.CryptWardenMin),
+                (3 * level.Level.GhoulPositions.Count) + (wardens * sure.Silver.CryptWardenMax));
         }
 
-        Assert.All(LootReport.Run(Templates, Balance.Default with { Silver = new SilverBalance { GhoulChance = 0f, BatChance = 0f } }, 1, 10),
+        Assert.All(
+            LootReport.Run(Templates, Balance.Default with { Silver = new SilverBalance { GhoulChance = 0f, BatChance = 0f, CryptWardenMin = 0, CryptWardenMax = 0 } }, 1, 10),
             run => Assert.Equal(0, run.BySource[LootReport.Enemies].Silver));
     }
 

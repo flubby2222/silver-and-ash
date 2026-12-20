@@ -75,7 +75,6 @@ public static class BalanceReport
         static double Average(int min, int max) => (min + max) / 2.0;
         var silverFromEnemies = (ghouls * (double)balance.Silver.GhoulChance * Average(balance.Silver.GhoulMin, balance.Silver.GhoulMax))
             + (bats * (double)balance.Silver.BatChance * Average(balance.Silver.BatMin, balance.Silver.BatMax));
-        var silverInChests = chests.Sum(chest => chest.Silver);
 
         var keys = (arenas * (double)balance.Keys.RoomChance) + (bats * (double)balance.Keys.EnemyChance)
             + (ghouls * (double)balance.Keys.EnemyChance) + (variantGhouls * (variant.KeyChance - balance.Keys.EnemyChance));
@@ -84,8 +83,7 @@ public static class BalanceReport
 
         var drops = (ghouls * (double)balance.Drops.GhoulChance) + (bats * (double)balance.Drops.BatChance);
         var vialsFromEnemies = drops * (1 - (double)balance.Drops.ConsecratedAmmoShare);
-        var vialsInChests = chests.Count(chest => chest.HasBloodVial);
-        var healing = (vialsFromEnemies + vialsInChests) * balance.BloodVial.Heal;
+        var healing = vialsFromEnemies * balance.BloodVial.Heal;
 
         // Rough: every floor cell crossed once at top speed, and every enemy cut down with the blade alone.
         var walkingSeconds = floorCells * (double)Level.CellSize / balance.Player.MaxSpeed;
@@ -113,8 +111,7 @@ public static class BalanceReport
             new(Enemies, "Player level reached", LevelReached(experience, balance.Experience)),
 
             new(Silver, "From enemies (expected)", silverFromEnemies),
-            new(Silver, "In chests", silverInChests),
-            new(Silver, "Total", silverFromEnemies + silverInChests),
+            new(Silver, "Total", silverFromEnemies),
 
             new(Keys, "Keys (expected)", keys),
             new(Keys, "Locked doors", lockedDoors),
@@ -139,7 +136,6 @@ public static class BalanceReport
             new(Equipment, "Total (expected)", equipmentFromChests + gorms),
 
             new(Healing, "Blood vials from enemies (expected)", vialsFromEnemies),
-            new(Healing, "Blood vials in chests", vialsInChests),
             new(Healing, "Health healed (expected)", healing),
             new(Healing, "Healed / max health", healing / balance.Player.MaxHealth),
 

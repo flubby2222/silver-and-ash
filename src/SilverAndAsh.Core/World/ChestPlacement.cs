@@ -100,9 +100,7 @@ public static class ChestPlacement
     {
         var values = chests.Of(tier);
         var isLocked = random.NextDouble() < values.LockedChance;
-        var silver = random.Next(values.SilverMin, values.SilverMax + 1);
-        var hasVial = random.NextDouble() < values.BloodVialChance;
-        return new ChestPlan(x, z, room.Index, tier, isLocked, silver, hasVial, risesWhenCleared, FrontFor(room, z));
+        return new ChestPlan(x, z, room.Index, tier, isLocked, risesWhenCleared, FrontFor(room, z));
     }
 
     /// <summary>
