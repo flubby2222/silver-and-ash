@@ -421,11 +421,18 @@ public class CryptWardenRingTests
     }
 
     [Fact]
-    public void An_ally_that_is_still_in_the_floor_is_not_healed_and_does_not_shorten_the_pause()
+    public void An_ally_that_is_still_coming_out_is_not_healed_and_does_not_shorten_the_pause()
     {
         var rig = new Rig(Values.RingTriggerRange - 0.5f);
         var ghoul = rig.AddGhoul(2, 1f, hurtBy: 50);
+        // Almost up (its top already in the warden's sight), but not out yet: one tick of 100 is left.
         ((IEnemy)ghoul).HideAt(rig.Level, ghoul.Position);
+        ((IEnemy)ghoul).Emerge(100);
+        for (var tick = 0; tick < 99; tick++)
+        {
+            ghoul.Emergence.Tick();
+        }
+
         Assert.False(((IEnemy)ghoul).IsOut);
 
         var announcedAt = rig.RunUntil<CryptWardenRingWindUp>(IntervalTicks + 10);
