@@ -73,6 +73,14 @@ public sealed class MusicMixer
 {
     private MusicTrack _track = MusicTrack.None;
 
+    /// <summary>
+    /// The volume of <paramref name="track"/> on top of what the mixer already applies while the world plans the music
+    /// (issue #1294): then the mixer is wished <see cref="MusicTrack.Catacombs"/> for the whole run and only fades it, so a
+    /// piece of the plan brings its volume relative to that one.
+    /// </summary>
+    public static float PlannedGain(MusicTrack track, MusicBalance music) =>
+        SoundBoard.MusicVolume(track, music) / SoundBoard.MusicVolume(MusicTrack.Catacombs, music);
+
     /// <summary>The balancing the volumes come from (the boss music, issue #1229); the standard until the game hands over its own.</summary>
     public MusicBalance Music { get; set; } = Balance.Default.Music;
 

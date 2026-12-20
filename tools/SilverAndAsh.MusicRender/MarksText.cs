@@ -13,7 +13,7 @@ internal static class MarksText
         text.AppendLine("# Mitschnitt zu Issue 1254 (Bossmusik-Ablauf) - Zeitmarken");
         text.AppendLine(CultureInfo.InvariantCulture, $"# Länge {Time(ticks)}, Lautstärke: Master-Regler {options.Master:0.0#} (wie im Spiel), nichts abgespielt, offline gerendert.");
         text.AppendLine("# Gerendert über denselben Weg wie im Spiel: Weltplan (GameWorld.Music) -> MusicPlanAdapter -> MixRenderer.");
-        text.AppendLine("# Der Stand ist der, den das Spiel heute hören lässt: music.bossVolume wirkt im Weltplan nicht (Issue 1294), jedes Stück spielt mit Lautstärke 1.");
+        text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"# Jedes Stück spielt mit seiner Lautstärke aus dem Weltplan (Issue 1294), die Bossmusik mit music.bossVolume {options.Music.BossVolume:0.0#}."));
         text.AppendLine("# Zeilen: Zeit<TAB>Art<TAB>Text. NAHT = hier beginnt ein neuer Abschnitt oder ein neues Stück (Eingang für tools/audio/naht_pruefen.py), EREIGNIS = was die Spielfigur tut.");
         text.AppendLine("# Zeit\tArt\tText");
         var rows = events.Select(e => (e.Tick, Line: $"{Time(e.Tick)}\tEREIGNIS\t{e.Text}")).ToList();
