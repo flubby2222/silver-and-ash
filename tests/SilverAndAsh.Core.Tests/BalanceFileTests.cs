@@ -59,6 +59,22 @@ public class BalanceFileTests
     }
 
     [Fact]
+    public void It_reads_the_boss_rooms_rows_of_columns_allows_none_but_refuses_a_row_spacing_of_nothing()
+    {
+        // Issue #1285: six columns are two files of three rows; no rows is a choice, rows all on one spot are not.
+        var rows = BalanceFile.Parse("""{ "columns": { "bossRoomRows": 4, "bossRoomRowSpacing": 6 } }""").Balance.Columns;
+        Assert.Equal((4, 6f), (rows.BossRoomRows, rows.BossRoomRowSpacing));
+
+        var none = BalanceFile.Parse("""{ "columns": { "bossRoomRows": 0 } }""");
+        Assert.Equal(0, none.Balance.Columns.BossRoomRows);
+        Assert.Empty(none.Warnings);
+
+        var nothing = BalanceFile.Parse("""{ "columns": { "bossRoomRowSpacing": 0 } }""");
+        Assert.Equal(Balance.Default.Columns.BossRoomRowSpacing, nothing.Balance.Columns.BossRoomRowSpacing);
+        Assert.Contains(nothing.Warnings, w => w.Contains("columns.bossRoomRowSpacing"));
+    }
+
+    [Fact]
     public void Missing_values_keep_their_standard_values()
     {
         var result = BalanceFile.Parse("""{ "ghoul": { "speed": 6 } }""");

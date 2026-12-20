@@ -11,7 +11,7 @@ Ein Level ist ein Raster aus Zellen von 2 x 2 m mit je einer Boden- und einer De
 - Standard ist ein erzeugtes Level aus Raum-Vorlagen, bei jedem Start mit neuem Seed (`--seed` für einen festen Grundriss, siehe [Bedienung](bedienung.md)).
 - Umfang (`balance:layout`): `combatRoomsMin` bis `combatRoomsMax` Kampfräume, `corridorChance` für Räume mit Gang statt gemeinsamer Wand, `maxLoops` zusätzliche Verbindungen, je `treasureRooms` und `lockedTreasureRooms` Schatzräume (der zweite hinter einem Schloss, braucht einen Schlüssel) und `secretRooms` geheime Räume hinter einer rissigen Wand eines Kampfraums.
 - Gegner je Kampfraum nach einem Punkte-Budget (`balance:difficulty`): nahe am Start `budgetNear`, am weitesten `budgetFar`, dazwischen gleichmäßig; Kosten und Gewichte je Art; Gruftwächter nur in den letzten `cryptWardenRoomsBeforeBoss` Schritten vor dem Bossraum. Die Auswahl im Code ist nicht gelesen: ungeprüft. Mehr bei den [Gegnern](gegner.md).
-- Der Bossraum hat Gorm ([Gorm](gorm.md)) und Säulen auf einem Raster (`balance:columns.bossRoomPerSide`, `balance:columns.bossRoomSpacing`); Säulen brechen nach `balance:columns.hitsToBreak` Schlägen Gorms.
+- Der Bossraum hat Gorm ([Gorm](gorm.md)) und sechs Säulen in zwei Reihen entlang des Wegs von der Tür zu Gorm (`balance:columns.bossRoomPerSide`, `balance:columns.bossRoomSpacing`, `balance:columns.bossRoomRows`, `balance:columns.bossRoomRowSpacing`); Säulen brechen nach `balance:columns.hitsToBreak` Schlägen Gorms.
 
 ## Kampfräume, Türen, Gitter (ist so, soweit gelesen)
 
