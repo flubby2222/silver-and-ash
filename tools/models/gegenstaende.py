@@ -56,45 +56,47 @@ def moved(part, before, fn):
 
 # --- 1. Jaegerstiefel: ein Paar, Spitze nach +z -------------------------------------------------------------------
 
+BOOT = ramp("Holz", [1, 2, 3, 4, 4])          # Stiefelleder: nur die mittleren Stufen, kein Goldton
+
+
 def boots_atlas():
-    names = ["sole", "upper", "cap", "cuff", "strap", "brass", "heel"]
+    """Leder in drei Toenen (Schaft dunkel, Stulpe heller, Sohle am dunkelsten); Metall nur an der Schnalle."""
+    names = ["sole", "upper", "cap", "cuff", "strap", "brass", "heel", "seam"]
     rects = grid_rects(names)
-    p = {"sole": painter(DARKLEATHER, base=.45, top=.1, foot=.0, light=.12),
-         "upper": painter(LEATHER, base=.36, top=.3, foot=.25, light=.18, vfun=lambda v: v),
-         "cap": painter(LEATHER, base=.5, top=.2, foot=.2, light=.2),
-         "cuff": painter(LEATHER, base=.55, top=.2, foot=.1, light=.2, frame=(.1, 1)),
-         "strap": painter(DARKLEATHER, base=.6, top=.1, foot=.0, light=.2),
-         "brass": painter(BRASS, base=.62, top=.25, foot=.2, light=.2),
-         "heel": painter(DARKLEATHER, base=.3, top=.15, foot=.1, light=.1)}
+    p = {"sole": painter(DARKLEATHER, base=.3, top=.1, foot=.0, light=.1),
+         "upper": painter(BOOT, base=.34, top=.28, foot=.22, light=.16, vfun=lambda v: v),
+         "cap": painter(BOOT, base=.4, top=.2, foot=.2, light=.2),
+         "cuff": painter(BOOT, base=.56, top=.2, foot=.1, light=.18, frame=(.1, 1)),
+         "strap": painter(DARKLEATHER, base=.5, top=.1, foot=.0, light=.15),
+         "brass": painter(STEEL, base=.5, top=.25, foot=.2, light=.2),
+         "heel": painter(DARKLEATHER, base=.25, top=.15, foot=.1, light=.1, stripes=(4, .1)),
+         "seam": painter(DARKLEATHER, base=.1, top=.0, foot=.0, light=.0)}
     return rects, make_atlas(rects, p)
 
 
 def boot(p, dx, dz):
-    p.prism([(dx - .05, 0, dz - .12), (dx + .05, 0, dz - .12), (dx + .058, 0, dz + .09), (dx + .042, 0, dz + .172),
-             (dx - .042, 0, dz + .172), (dx - .058, 0, dz + .09)], (0, .024, 0), "sole")
-    p.box((dx - .048, 0, dz - .12), (dx + .048, .05, dz - .035), "heel")
-    y0 = .024
-    for ring_set, rect in (([(-.115, .044, .12), (-.03, .05, .15), (.05, .052, .105), (.12, .048, .072), (.165, .036, .05)], "upper"),):
-        rings = []
-        for z, w, yt in ring_set:
-            yc, hh = (y0 + yt) / 2, (yt - y0) / 2 / 0.924
-            rings.append([V(dx + w * math.cos(math.radians(22.5) + 2 * math.pi * k / 8), yc + hh * math.sin(math.radians(22.5) + 2 * math.pi * k / 8), dz + z) for k in range(8)])
-        p.loft(rings, rect)
-    rings = []                                                      # Kappe ueber den Zehen, heller
-    for z, w, yt in [(.085, .0535, .09), (.125, .05, .078), (.172, .038, .052)]:
-        yc, hh = (y0 - .002 + yt) / 2, (yt - y0 + .002) / 2 / 0.924
+    """Hoher Reitstiefel: dicke Sohle mit Rand, hoher Blockabsatz, runde Spitze, gerader Schaft, umgeschlagene Stulpe, Rueckennaht."""
+    p.prism([(dx - .052, 0, dz - .12), (dx + .052, 0, dz - .12), (dx + .06, 0, dz + .09), (dx + .044, 0, dz + .178),
+             (dx - .044, 0, dz + .178), (dx - .06, 0, dz + .09)], (0, .022, 0), "sole")
+    p.box((dx - .05, .022, dz - .118), (dx + .05, .072, dz - .035), "heel")           # Blockabsatz
+    p.box((dx - .054, 0, dz - .122), (dx + .054, .012, dz - .03), "sole")             # untere Lage des Absatzes breiter
+    y0 = .022
+    rings = []
+    for z, w, yt in [(-.11, .046, .11), (-.03, .05, .15), (.05, .054, .105), (.12, .05, .075), (.172, .036, .05)]:
+        yc, hh = (y0 + yt) / 2, (yt - y0) / 2 / 0.924
         rings.append([V(dx + w * math.cos(math.radians(22.5) + 2 * math.pi * k / 8), yc + hh * math.sin(math.radians(22.5) + 2 * math.pi * k / 8), dz + z) for k in range(8)])
-    p.loft(rings, "cap")
-    shaft = []                                                      # Schaft: leicht nach vorn geneigt, oben weiter
-    for y, rx, rz in [(.11, .050, .054), (.17, .047, .050), (.24, .048, .052), (.30, .054, .058)]:
-        shaft.append(circ(dx, dz - .045 + (y - .11) * .06, y, rx, rz))
+    p.loft(rings, "cap")                                                              # Fuss mit runder Kappe (etwas heller)
+    shaft = []
+    for y, rx, rz in [(.1, .05, .056), (.17, .047, .05), (.25, .048, .05), (.33, .052, .054)]:
+        shaft.append(circ(dx, dz - .045 + (y - .11) * .03, y, rx, rz))
     p.loft(shaft, "upper")
-    zc = dz - .045 + (.30 - .11) * .06
-    frustum(p, dx, .295, zc, .066, .335, .072, 8, "cuff", 22.5)    # umgeschlagener Rand
-    for y in (.16, .225):                                           # zwei Riemen mit Schnalle
-        zr = dz - .045 + (y - .11) * .06
-        frustum(p, dx, y, zr, .054, y + .022, .054, 8, "strap", 22.5)
-        p.box((dx - .062, y - .004, zr - .014), (dx - .046, y + .026, zr + .014), "brass")
+    zc = dz - .045 + (.33 - .11) * .03
+    frustum(p, dx, .32, zc, .056, .38, .074, 8, "cuff", 22.5)                         # ausgestellte, umgeschlagene Stulpe
+    p.box((dx - .007, .1, dz - .102), (dx + .007, .35, dz - .092), "seam")             # Naht hinten
+    p.box((dx - .048, .335, zc + .06), (dx + .048, .345, zc + .066), "seam")           # Stulpenkante vorn
+    zr = dz - .045 + (.2 - .11) * .03                                                  # Riemen unter dem Knie, Schnalle aussen
+    frustum(p, dx, .2, zr, .054, .222, .054, 8, "strap", 22.5)
+    p.box((dx - .064, .198, zr - .012), (dx - .052, .226, zr + .012), "brass")
 
 
 def build_boots():
@@ -113,24 +115,41 @@ def drop(U, V_):
     return body | tip
 
 
+def abnutzen(arr, rect, seed, dichte=1.0):
+    """Abgenutztes Metall: kurze dunkle Kratzer, helle Schrammen an Kanten, matte Dellen (nur Palettenstufen, ohne Koernung)."""
+    x0, y0, x1, y1 = rect
+    sub = arr[y0:y1, x0:x1]
+    h, w = sub.shape[:2]
+    rng = np.random.default_rng(seed)
+    dunkel, hell, mat = IRON[0], STEEL[3], IRON[1]
+    for _ in range(int(7 * dichte)):                                  # Kratzer: kurze Striche
+        x, y = rng.integers(3, w - 3), rng.integers(3, h - 3)
+        dx, dy = rng.choice([-1, 1]), rng.choice([0, 1])
+        for k in range(rng.integers(3, 7)):
+            if 0 <= x + dx * k < w and 0 <= y + dy * k < h:
+                sub[y + dy * k, x + dx * k] = dunkel
+    for _ in range(int(3 * dichte)):                                  # Dellen: kleine matte Flecken mit heller Kante
+        cx, cy = rng.integers(5, w - 5), rng.integers(5, h - 5)
+        r = rng.integers(2, 4)
+        sub[cy - r:cy + r, cx - r:cx + r] = mat
+        sub[cy - r, cx - r:cx + r] = hell
+    for _ in range(int(4 * dichte)):                                  # Schrammen: helle Striche
+        x, y = rng.integers(3, w - 5), rng.integers(3, h - 3)
+        sub[y, x:x + rng.integers(2, 5)] = hell
+
+
 def flask_atlas():
     names = ["face", "rim", "neck", "cap", "rivet"]
     rects = grid_rects(names)
-    p = {"face": painter(IRON, base=.55, top=.3, foot=.3, light=.25, frame=(.09, 4), motif=(drop, 3)),
+    p = {"face": painter(IRON, base=.55, top=.3, foot=.3, light=.25, frame=(.09, 4)),
          "rim": painter(STEEL, base=.55, top=.2, foot=.1, light=.2),
          "neck": painter(STEEL, base=.5, top=.3, foot=.1, light=.2),
          "cap": painter(BRASS, base=.6, top=.3, foot=.2, light=.2),
          "rivet": painter(STEEL, base=.8, top=.1, foot=.0, light=.1)}
     rects_px = rects
     arr = make_atlas(rects_px, p)
-    # Blutstropfen in Blutrot: motif nutzt Eisenindex, hier nachtraeglich in der Flaeche der Vorderseite ersetzen
-    x0, y0, x1, y1 = rects_px["face"]
-    U, V_ = np.meshgrid((np.arange(x1 - x0) + .5) / (x1 - x0), (np.arange(y1 - y0) + .5) / (y1 - y0))
-    m = drop(U, V_)
-    blood = BLOOD[np.clip(np.floor(1 + 3.2 * (1 - np.abs(U - .5) * 2.2) * (V_ * .6 + .4)), 0, 4).astype(int)]
-    blood = np.where(((U < .45) & (V_ > .28) & (V_ < .55) & (U > .38))[..., None], BLOOD[4], blood)   # Glanzstreifen
-    sub = arr[y0:y1, x0:x1]
-    sub[m] = blood[m]
+    abnutzen(arr, rects_px["face"], seed=3)
+    abnutzen(arr, rects_px["rim"], seed=5, dichte=.5)
     return rects_px, arr
 
 
@@ -226,7 +245,9 @@ def holster_stueck(p, tilt):
     p.prism(pl(-.02, sheath), (.04, 0, 0), "pouch")                                        # Huelle folgt Lauf und Rahmen
     p.prism(pl(-.024, [(-.012, .036), (.03, .035), (.03, -.033), (-.012, -.034)]), (.004, 0, 0), "belt")  # Mundstueck, dunkler
     p.box((-.024, -.034, .2), (.02, .034, .23), "iron")                                    # Ortband
-    p.box((-.024, -.006, .09), (-.02, .006, .12), "brass")                                 # Niete
+    p.box((-.024, -.034, .1), (-.02, .034, .108), "belt")                                  # Naht der Huelle
+    p.prism(pl(-.024, [(-.05, .036), (.012, .04), (.012, -.04), (-.05, -.038)]), (.004, 0, 0), "strap")  # Klappenriemen ueber dem Rahmen
+    p.box((-.026, -.012, -.03), (-.02, .012, -.014), "brass")                              # Druckknopf am Riemen
     moved(p, before, lambda q: rot_x(q, tilt, .0, .0))
 
 
@@ -235,11 +256,8 @@ def build_holster(tilt=0, name="holster"):
     p = Part(name, (0, 0, 0), rects_from_pixels(holster_atlas()[0], TEX))
     p.box((-.014, .1, -.12), (.024, .15, .25), "belt")                                     # Guertel
     p.box((-.019, .106, .2), (-.014, .144, .235), "brass")                                 # Schnalle
-    if tilt == 0:
-        for z in (.02, .16):                                                               # zwei Schlaufen
-            p.box((-.026, .036, z - .014), (.032, .106, z + .014), "strap")
-    else:
-        p.box((-.026, .0, -.03), (.032, .106, -.002), "strap")                             # eine Schlaufe zur drehenden Huelle
+    p.box((-.026, .034, .02), (.032, .106, .15), "strap")                                  # breite Guertelschlaufe, auf die Huelle genaeht
+    p.box((-.03, .034, .02), (-.026, .106, .15), "belt")                                   # Naht-/Randstreifen der Schlaufe
     holster_stueck(p, tilt)
     return [p]
 
@@ -249,7 +267,6 @@ BUILD = {
     "IronFlask": (build_flask, flask_atlas),
     "SilverRosary": (build_rosary, rosary_atlas),
     "QuickdrawHolster": (build_holster, holster_atlas),
-    "QuickdrawHolsterB": (lambda: build_holster(-40, "holsterb"), holster_atlas),
 }
 ANSICHT = {"HuntersBoots": "seite", "IronFlask": "seite", "SilverRosary": "front", "QuickdrawHolster": "seite"}
 

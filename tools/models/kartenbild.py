@@ -44,11 +44,10 @@ TABELLE = [
     dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5),
     dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20),
     # Gegenstaende (ItemKind), Issue #1345 Teil 2; Modelle erzeugt tools/models/gegenstaende.py
-    dict(name="HuntersBoots", modell="hunters_boots", ansicht="frei", az=40, el=14, hell=.6),
+    dict(name="HuntersBoots", modell="hunters_boots", ansicht="frei", az=40, el=14, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
     dict(name="IronFlask", modell="iron_flask", ansicht="seite", drehung=60),
     dict(name="SilverRosary", modell="silver_rosary", ansicht="front"),
-    dict(name="QuickdrawHolster", modell="quickdraw_holster", ansicht="seite", hell=.6),
-    dict(name="QuickdrawHolsterB", modell="quickdraw_holster_b", ansicht="seite", hell=.6),
+    dict(name="QuickdrawHolster", modell="quickdraw_holster", ansicht="seite", hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
 ]
 INK = (16, 11, 20)
 
@@ -68,11 +67,14 @@ def args():
     return ap.parse_args(a)
 
 
-def palette(pfad):
+def palette(pfad, reihen=None):
+    """Alle Palettenfarben; mit reihen=[Namen] nur diese Reihen (Eintrag-Schluessel "reihen": haelt z. B. Leder bei Holz-Toenen)."""
     d = json.load(open(pfad, encoding="utf-8"))
     cols = []
     for gruppe in ("grund", "akzent"):
         for reihe in d[gruppe]:
+            if reihen and reihe["name"] not in reihen:
+                continue
             cols += [tuple(c) for c in reihe["farben"]]
     return np.array(sorted(set(cols)), np.float32)
 
@@ -206,7 +208,7 @@ def main():
             continue
         e = dict(e); e["rand"] = e.get("rand", 3) * A.faktor
         roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
-        bild = verkleinern(roh, A.ss, pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
+        bild = verkleinern(roh, A.ss, palette(A.palette, e["reihen"]) if "reihen" in e else pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
         png_schreiben(os.path.join(A.out, e["name"] + ".png"), bild)
         print("kartenbild", e["name"], bild.shape[1], "x", bild.shape[0], "Farben", len({tuple(p) for p in bild.reshape(-1, 4)}))
 
