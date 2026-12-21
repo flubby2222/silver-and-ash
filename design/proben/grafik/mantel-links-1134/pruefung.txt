@@ -31,3 +31,4 @@ DURCHDRINGUNG lauf bilder=264 mit_treffer=3 (324.4s) ROT
 DURCHDRINGUNG ruhe bilder=180 treffer=0 (305.6s) GRUEN
 DURCHDRINGUNG wind_mittel bilder=240 treffer=0 (271.9s) GRUEN
 lauf: coat_l/leg_hose ABSTAND (2 Bilder), coat_l/boot_l UEBERLAPP (1 Bild); dieselben 3 Treffer wie runde-28/ruhe_lauf_pruefung.txt auf main (Rechnung bitgleich)
+GP links   drehung BITGLEICH; GP rechts drehung BITGLEICH; GP FEHLER 0 in allen vier Prozessen (16 von 16 Szenarien bitgleich)
