@@ -669,6 +669,9 @@ public static class SoundBoard
             [ItemTier.Vampiric] = SoundKind.ChestRevealVampiric,
         }.ToImmutableDictionary();
 
+    /// <summary>True for the sound of a chest's reveal (issue #1340): of these only one sounds at a time, see <see cref="SoundCues"/>.</summary>
+    public static bool IsChestReveal(SoundKind kind) => ChestRevealKinds.Values.Contains(kind);
+
     /// <summary>The sound of picking up a consumable; one without an entry is silent.</summary>
     private static readonly ImmutableDictionary<ConsumableKind, SoundKind> PickupKinds =
         new Dictionary<ConsumableKind, SoundKind>
@@ -925,6 +928,11 @@ public sealed class SoundCues
     // Sounds that wait for their time (issue #1333): kind, the tick it plays and its mix.
     private readonly List<PendingFollowUp> _followUps = [];
 
+    // The reveal sound that plays (issue #1340): only one chest reveals at a time. A second one stops it first, whichever tier
+    // it is, so no reveal cuts itself off unheard or plays over another. Kept until replaced or the run ends; its file also
+    // stands still with the world (PlayingChargeFiles).
+    private SoundCue? _reveal;
+
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
 
@@ -977,13 +985,21 @@ public sealed class SoundCues
     /// world stands still (menu, lost focus), so their thump still falls on the full charge.
     /// </summary>
     public IReadOnlyList<string> PlayingChargeFiles =>
-        _charges.Values.Where(charge => charge.File is not null).Select(charge => charge.File!).ToList();
+        _charges.Values.Where(charge => charge.File is not null).Select(charge => charge.File!)
+            .Concat(_reveal is { } reveal ? [reveal.File] : []).ToList();
 
     /// <summary>Stops every charge sound and every reload sound that plays (a new run replaces the world it belonged to) and forgets the plans.</summary>
     public IReadOnlyList<SoundCue> StopCharges()
     {
         _followUps.Clear();
         var cues = new List<SoundCue>();
+        if (_reveal is { } reveal)
+        {
+            // The reveal of the old run must not ring on into the new one (issue #1340).
+            cues.Add(reveal with { Volume = 0f, Stop = true });
+            _reveal = null;
+        }
+
         foreach (var playerId in _charges.Keys.ToList())
         {
             EndCharge(playerId, cues);
@@ -1080,9 +1096,34 @@ public sealed class SoundCues
         }
 
         AddDueFollowUps(pack, cues);
+        AddRevealStops(cues);
         AddChargeCues(tick, pack, mixFor, cues);
         AddReloadStops(tick, cues);
         return cues;
+    }
+
+    /// <summary>
+    /// Only one chest reveal sounds at a time (issue #1340): a reveal that starts while the last one still rings stops it first
+    /// (a cue with <see cref="SoundCue.Stop"/> ahead of the new one), whether it is the same tier or another. Provisional until the playtest.
+    /// </summary>
+    private void AddRevealStops(List<SoundCue> cues)
+    {
+        for (var i = 0; i < cues.Count; i++)
+        {
+            if (cues[i].Stop || !SoundBoard.IsChestReveal(cues[i].Kind))
+            {
+                continue;
+            }
+
+            var started = cues[i];
+            if (_reveal is { } old)
+            {
+                cues.Insert(i, old with { Volume = 0f, Stop = true });
+                i++;
+            }
+
+            _reveal = started;
+        }
     }
 
     /// <summary>
