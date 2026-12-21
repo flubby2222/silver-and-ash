@@ -1,0 +1,8 @@
+D2 barrel: Dreiecke vor z=0.04: D Runde 1 88, D2 88, gleich: True
+D2 cock: Dreiecke vor z=0.04: D Runde 1 0, D2 0, gleich: True
+D2 stock: Dreiecke vor z=0.04: D Runde 1 40, D2 40, gleich: True
+D2 fittings: Dreiecke vor z=0.04: D Runde 1 46, D2 46, gleich: True
+D2 barrel ganz: gleich wie D Runde 1: True
+D2 cock ganz: gleich wie D Runde 1: True
+D Dreiecke: stock 368, barrel 112, fittings 242, cock 114 = 836 (ohne Muendungsfeuer und Aermel)
+D2 Dreiecke: stock 368, barrel 112, fittings 420, cock 114 = 1014 (ohne Muendungsfeuer und Aermel)
