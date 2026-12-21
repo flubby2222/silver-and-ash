@@ -129,6 +129,22 @@ def spiegeln(ein, aus, quelle, ziel, ebene, verschiebe=0.0):
     schreiben_kompakt(aus, j, b0 + bytes(neu))
 
 
+def ersetze_positionen(ein, aus, ziel, pos):
+    """Nur die Ecken (POSITION) des Teils `ziel` ersetzen (Normalen, UV, Dreiecke bleiben); fuer mantel_ausweichen.py."""
+    j, b = lesen(ein)
+    a = j["accessors"][teil(j, ziel)["attributes"]["POSITION"]]
+    if a["count"] != len(pos):
+        raise SystemExit("Eckenzahl passt nicht")
+    daten = struct.pack("<%df" % (3 * len(pos)), *[x for p in pos for x in p])
+    b0 = b + b"\0" * (-len(b) % 4)
+    j["bufferViews"] = list(j["bufferViews"]) + [{"buffer": 0, "byteLength": len(daten), "byteOffset": len(b0), "target": 34962}]
+    a["bufferView"] = len(j["bufferViews"]) - 1
+    a["byteOffset"] = 0
+    a["min"] = [min(p[i] for p in pos) for i in range(3)]
+    a["max"] = [max(p[i] for p in pos) for i in range(3)]
+    schreiben_kompakt(aus, j, b0 + daten)
+
+
 def schreiben_kompakt(pfad, j, b):
     """Nur Puffer-Ansichten behalten, die Zugriffe oder Bilder benutzen; Reihenfolge bleibt, Offsets neu."""
     benutzt = sorted({a["bufferView"] for a in j["accessors"] if "bufferView" in a} | {i["bufferView"] for i in j.get("images", []) if "bufferView" in i})

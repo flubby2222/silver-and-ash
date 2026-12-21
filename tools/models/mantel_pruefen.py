@@ -31,6 +31,7 @@ ap.add_argument("--symmetrie", default="rechts", choices=("alt", "rechts", "link
 ap.add_argument("--ohne-durchdringungs-check", action="store_true", help="NUR fuer Gegenproben: den harten Check auslassen; im Bericht nennen")
 ap.add_argument("--check-bilder", default="", help="Ordner fuer die Trefferbilder des harten Checks")
 ap.add_argument("--check-jeden", type=int, default=1, help="harter Check nur jedes n-te Bild (Standard: jedes)")
+ap.add_argument("--nur-form", action="store_true", help="nur die Ausgangsform des Modells (Ruhelage, ohne Simulation) gegen Beine und Stiefel pruefen")
 ap.add_argument("--nur-symmetrie", action="store_true", help="nur die Symmetrie in Ruhe messen und gegen die Grenzen pruefen")
 ap.add_argument("--grenze-bahn-cm", type=float, default=1.0)
 ap.add_argument("--grenze-bahn-grad", type=float, default=2.0)
@@ -42,6 +43,9 @@ param = ml.param_lesen(a.param)
 
 fig = ml.Figur(os.path.abspath(a.glb), a.symmetrie)
 rig, ausn = ml.rig_bauen(fig, param)
+form_rot = ml.form_pruefen(fig, "form_" + a.symmetrie, a.check_bilder)
+if a.nur_form:
+    sys.exit(1 if form_rot else 0)
 if a.nur_symmetrie:
     res = ml.simuliere(rig, ml.szenario("ruhe"), grenzen=True)
     folge = ml.folge_cache(fig, rig, res, ausn, a.cache, ml.cache_name("ruhe", param, False, a.symmetrie))

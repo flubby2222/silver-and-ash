@@ -32,3 +32,18 @@ DURCHDRINGUNG ruhe bilder=180 treffer=0 (305.6s) GRUEN
 DURCHDRINGUNG wind_mittel bilder=240 treffer=0 (271.9s) GRUEN
 lauf: coat_l/leg_hose ABSTAND (2 Bilder), coat_l/boot_l UEBERLAPP (1 Bild); dieselben 3 Treffer wie runde-28/ruhe_lauf_pruefung.txt auf main (Rechnung bitgleich)
 GP links   drehung BITGLEICH; GP rechts drehung BITGLEICH; GP FEHLER 0 in allen vier Prozessen (16 von 16 Szenarien bitgleich)
+
+=== Runde 2 (Befund der Leitung: Hose und Stiefelrand stechen am linken Bein durch die Vorderbahn) ===
+Warum "ruhe" gruen meldete: durchdringung_pruefen sieht nur SIMULIERTE Bilder; dort schieben die Grenzen der Simulation (Kapseln, Beinprofil) den Stoff
+aus dem Bein. Die Ausgangsform im glb wurde nie geprueft. Neu: mantel_lib.form_pruefen / mantel_pruefen.py --nur-form (gleicher harter Check, ein Bild,
+Ruhelage, ohne Simulation; das Anliegen am Koerper, 11+2 Dreiecke 0 mm, schon im Original, zaehlt nicht).
+Gegenprobe (Form-Check):  reines Spiegelbild (vorher)  ROT: coat_l gegen leg_hose INNEN 63 Dreiecke 15,2 mm tief, UEBERLAPP 74; gegen boot_l INNEN 23, 16,0 mm tief, UEBERLAPP 26
+                          Original-Modell (hunter.glb)  ROT mit 1 Dreieck ABSTAND 0 mm gegen leg_hose (Bestand, Beruehrung, kein Durchstich)
+                          nach mantel_ausweichen.py     GRUEN
+Schritt: tools/models/mantel_ausweichen.py (Parameter --abstand 0.006 --radius 0.08 --glaetten 3 --bis-y 1.05 --lauf 10; Hose und Stiefel unveraendert).
+Abweichung vom reinen Spiegelbild: groesste 33,44 mm, mittel 3,55 mm ueber alle 834 Ecken (539 Ecken bewegt, davon mittel 5,50 mm). coat_r unveraendert.
+Simulation mit der ausgewichenen Haelfte (--symmetrie alt), harter Check gegen alle Teile: ruhe 180 Bilder 0 Treffer GRUEN, wind_mittel 240 Bilder 0 GRUEN,
+lauf 264 Bilder 0 Treffer GRUEN (vorher 3 Bilder mit Treffer: 2x ABSTAND leg_hose, 1x UEBERLAPP boot_l).
+Offen/ehrlich: im Bild bleiben an der Oberschenkelvorderseite duenne dunkle Schlitze (Dreiecke kantenparallel, vermutlich innere Lage, die weiter
+ausweicht als die aeussere); Glaetten der Richtung half nicht (verworfen). Wind (Bahnen-Phase) bleibt nicht spiegelgleich; nur die Ruhelage.
+Bilder: mantel_alt_neu.png (oben Original, unten ausgewichen), oberschenkel_vorher_nachher.png (oben reines Spiegelbild, unten ausgewichen).

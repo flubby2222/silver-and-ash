@@ -1086,3 +1086,24 @@ def durchdringung_pruefen(fig, res, folge, name="", bild_ordner="", toleranz=0.0
     tr, bl, sek = dc.pruefe(fig.verts, fig.tris, lambda i: bewegung_rahmen(fig, res, folge, i), res["n"], ("coat_l", "coat_r"),
                             ruhe=ruhe, ruhe_ausnahme=RUHE_AUSNAHME, ausnahme_ab_y=RAND_BEIN_BIS, toleranz=toleranz, jeden=jeden, bild_ordner=bild_ordner, name=name)
     return dc.bericht(tr, bl, sek, res["n"], name) if ausgabe else bool(tr)
+
+
+def form_pruefen(fig, name="form", bild_ordner="", toleranz=0.002, ausgabe=True):
+    """Harter Durchdringungs-Check der AUSGANGSFORM (Modell in Ruhelage, ohne Simulation; Issue #1134). Die Szenarien-Pruefung sieht nur
+    simulierte Bilder, in denen die Grenzen (Kapseln, Beinprofil) den Stoff schon aus dem Bein geschoben haben; die Form im glb und
+    damit das Bild des Modells pruefen sie nicht. Ausnahmen wie sonst nur fuer den Modellbestand (Hand, Manschette, Guertel; RUHE_AUSNAHME
+    gilt hier als Zielliste, aber ohne Ruhe-Ausnahme je Dreieck: es wird jeder Treffer gezaehlt, ausser die Ziele in RUHE_AUSNAHME).
+    Gibt True zurueck, wenn ROT."""
+    import durchdringung_check as dc
+    v = np.concatenate([fig.verts["coat_l"], fig.verts["coat_r"]])[None]
+    rahmen = bewegung_rahmen(fig, ruhe_res(), v, 0)
+    tr, bl, sek = dc.pruefe(fig.verts, fig.tris, lambda i: rahmen, 1, ("coat_l", "coat_r"), ausser=RUHE_AUSNAHME, toleranz=toleranz,
+                            bild_ordner=bild_ordner, name=name)
+    # Der Mantel liegt am Koerper an (Kragen/Guertel, im Original-Modell ebenso: 11+2 Dreiecke, 0 mm tief): nur dieses Anliegen
+    # (ABSTAND gegen body) zaehlt hier nicht; Ueberlapp und Eindringen in den Koerper schon.
+    anliegen = [t for t in tr if t["art"] == "ABSTAND" and t["gegen"] == "body"]
+    tr = [t for t in tr if t not in anliegen]
+    bl = sorted({t["bild"] for t in tr})
+    if anliegen:
+        print("DURCHDRINGUNG %s anliegen am Koerper (Modellbestand, nicht gezaehlt): %s" % (name, {t["teil"]: t["anzahl"] for t in anliegen}))
+    return dc.bericht(tr, bl, sek, 1, name) if ausgabe else bool(tr)
