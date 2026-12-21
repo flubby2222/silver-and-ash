@@ -167,10 +167,10 @@ public static class WeaponPose
     public static Vector3 PistolShoulder { get; } = new(0.40f, -0.65f, -0.20f);
 
     /// <summary>The shoulder only the pistol's forearm points at (trial, #1358): the arm comes from low right behind, straight into the hand on the grip.</summary>
-    public static Vector3 PistolGripShoulder { get; } = new(0.729877f, -0.292709f, -0.758088f);
+    public static Vector3 PistolGripShoulder { get; } = new(0.707877f, -0.330709f, -0.755088f);
 
     /// <summary>Where the pistol's grip rests (camera space).</summary>
-    public static Vector3 PistolGrip { get; } = new(0.106f, -0.026f, 0.265f);
+    public static Vector3 PistolGrip { get; } = new(0.084f, -0.064f, 0.268f);
 
     /// <summary>Where the blade's grip rests (camera space).</summary>
     public static Vector3 BladeGrip { get; } = new(-0.11f, -0.095f, 0.19f);
