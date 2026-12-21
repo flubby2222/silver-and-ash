@@ -31,16 +31,26 @@ ap.add_argument("--symmetrie", default="rechts", choices=("alt", "rechts", "link
 ap.add_argument("--ohne-durchdringungs-check", action="store_true", help="NUR fuer Gegenproben: den harten Check auslassen; im Bericht nennen")
 ap.add_argument("--check-bilder", default="", help="Ordner fuer die Trefferbilder des harten Checks")
 ap.add_argument("--check-jeden", type=int, default=1, help="harter Check nur jedes n-te Bild (Standard: jedes)")
+ap.add_argument("--nur-form", action="store_true", help="nur die Ausgangsform des Modells (Ruhelage, ohne Simulation) gegen Beine und Stiefel pruefen")
 ap.add_argument("--nur-symmetrie", action="store_true", help="nur die Symmetrie in Ruhe messen und gegen die Grenzen pruefen")
 ap.add_argument("--grenze-bahn-cm", type=float, default=1.0)
 ap.add_argument("--grenze-bahn-grad", type=float, default=2.0)
 ap.add_argument("--grenze-ecke-cm", type=float, default=1.5)
+ap.add_argument("--grenze-spiegel-mm", type=float, default=0.01, help="Spiegelbild-Pruefung der Modellhaelften (Issue #1134): groesste Abweichung einer Ecke")
 ap.add_argument("--cache", default="", help="Ordner fuer die gerechneten Mantelfolgen (gemeinsam mit mantel_film.py)")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 param = ml.param_lesen(a.param)
 
+if (a.nur_form or a.nur_symmetrie) and a.symmetrie != "alt":
+    # Diese Pruefungen gelten der geschriebenen Datei, nie dem intern erzeugten Spiegelbild (Reviewer-Befund PR #1366).
+    print("HINWEIS: --nur-form/--nur-symmetrie pruefen die Datei unveraendert; --symmetrie %s wird ignoriert (alt)." % a.symmetrie)
+    a.symmetrie = "alt"
 fig = ml.Figur(os.path.abspath(a.glb), a.symmetrie)
 rig, ausn = ml.rig_bauen(fig, param)
+if a.nur_form:
+    form_rot = ml.form_pruefen(fig, "form_" + a.symmetrie, a.check_bilder)
+    naehte_auf = ml.naehte_zu(fig)
+    sys.exit(1 if (form_rot or naehte_auf) else 0)
 if a.nur_symmetrie:
     res = ml.simuliere(rig, ml.szenario("ruhe"), grenzen=True)
     folge = ml.folge_cache(fig, rig, res, ausn, a.cache, ml.cache_name("ruhe", param, False, a.symmetrie))
@@ -51,7 +61,13 @@ if a.nur_symmetrie:
     ok = g["bahn_cm"] <= a.grenze_bahn_cm and g["bahn_grad"] <= a.grenze_bahn_grad and s["ecke_max_cm"] <= a.grenze_ecke_cm
     print("GRENZEN bahn<=%.1fcm bahn<=%.1fgrad ecke<=%.1fcm" % (a.grenze_bahn_cm, a.grenze_bahn_grad, a.grenze_ecke_cm))
     print("ERGEBNIS", "symmetrisch" if ok else "asymmetrisch")
-    sys.exit(0)
+    sp = ml.spiegel_abweichung(fig)
+    sf = ml.spiegel_folge(fig, folge)
+    gut = sp["ecken_gleich"] and sp["max_mm"] <= a.grenze_spiegel_mm
+    print("SPIEGEL (%s) Modell Ecke fuer Ecke  max_mm=%s mittel_mm=%s gleiche_eckenzahl=%s  Grenze %.3f mm" % (a.symmetrie, sp["max_mm"], sp["mittel_mm"], sp["ecken_gleich"], a.grenze_spiegel_mm))
+    print("SPIEGEL (%s) Ruhe-Simulation (Kennzahl, kein Grenzwert)  mittel_mm=%s p95_mm=%s max_mm=%s" % (a.symmetrie, sf["mittel_mm"], sf["p95_mm"], sf["max_mm"]))
+    print("ERGEBNIS_SPIEGEL", "spiegelgleich" if gut else "NICHT_SPIEGELGLEICH")
+    sys.exit(0 if gut else 1)
 alle = {}
 print('RUHE-DREIECKE DES MODELLS (nicht gezaehlt)', {g: len(s) for g, s in ausn.items()})
 fail = False
