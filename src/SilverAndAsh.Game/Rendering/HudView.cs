@@ -29,18 +29,23 @@ internal sealed class HudView : IDisposable
     private readonly HudLayout _layout;
     private readonly HudAtlas _atlas;
     private readonly Texture2D _texture;
+    private readonly CardPictures _cardPictures;
     private string? _toast;
     private float _toastLeft;
     private bool _disposed;
 
-    private HudView(HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture)
+    private HudView(HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture, string hudDirectory)
     {
+        _cardPictures = new CardPictures(hudDirectory);
         _parts = parts;
         _atlas = atlas;
         _layout = new HudLayout(parts, font);
         Font = font;
         _texture = texture;
     }
+
+    /// <summary>The card pictures of the pieces of equipment (issue #1345), owned by the HUD.</summary>
+    internal CardPictures CardPictures => _cardPictures;
 
     /// <summary>The font the HUD is laid out with - the card of a piece of equipment (issue #1311) is placed with it too.</summary>
     public PixelFont Font { get; }
@@ -112,7 +117,7 @@ internal sealed class HudView : IDisposable
             }
 
             Raylib.SetTextureFilter(texture, TextureFilter.Point);
-            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture);
+            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, hudDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or System.Text.Json.JsonException or FormatException
@@ -214,6 +219,7 @@ internal sealed class HudView : IDisposable
         }
 
         Raylib.UnloadTexture(_texture);
+        _cardPictures.Dispose();
         _disposed = true;
     }
 
