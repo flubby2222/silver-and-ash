@@ -63,8 +63,8 @@ public static class PhotoScenes
 
     // An Epic chest 2.4 m away built <paramref name="tick"/> ticks into its reveal, then run for <paramref name="ticks"/> more (the
     // game looks at the burst while they run); the list of found pieces starts empty.
-    private static PhotoSetup FirstFind(PhotoStudio studio, int tick, int ticks) =>
-        new(studio.ChestRevealing(ItemTier.Epic, tick)) { FirstFind = true, Ticks = ticks };
+    private static PhotoSetup FirstFind(PhotoStudio studio, int tick, int ticks, Equipment? piece = null) =>
+        new(studio.ChestRevealing(piece?.Tier ?? ItemTier.Epic, tick, piece)) { FirstFind = true, Ticks = ticks };
 
     // The rooms of level 0: the start room and one room of every kind.
     private static PhotoScene[] RoomScenes() =>
@@ -112,6 +112,8 @@ public static class PhotoScenes
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 38)),
         new("chest-first-find-done", "A chest 2.4 m away 67 ticks after the burst of an Epic piece found for the first time: the splinters are gone, the piece hovers ready to take (issue #1312).",
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 70)),
+        new("chest-first-find-weapon-splinters", "A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).",
+            studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Rare) - 3, 38, Equipment.Of(WeaponKind.Rifle))),
         new("well-ready", "Sirius' Relief 4 m away, ready: water in its three bowls.",
             studio => new PhotoSetup(studio.Well(spent: false))),
         new("well-spent", "Sirius' Relief 4 m away, spent: dry.",

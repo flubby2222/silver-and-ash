@@ -17,6 +17,7 @@ chest-first-find-flashing | ticks 1 menu None ----- | A chest 2.4 m away early i
 chest-first-find-black | ticks 1 menu None ----- | A chest 2.4 m away shortly before the burst of an Epic piece found for the first time: the piece is rising black, the cracks light up (issue #1312).
 chest-first-find-splinters | ticks 38 menu None ----- | A chest 2.4 m away 35 ticks after the burst of an Epic piece found for the first time: the nine splinters of the filter in flight, the piece in its colour (issue #1312).
 chest-first-find-done | ticks 70 menu None ----- | A chest 2.4 m away 67 ticks after the burst of an Epic piece found for the first time: the splinters are gone, the piece hovers ready to take (issue #1312).
+chest-first-find-weapon-splinters | ticks 38 menu None ----- | A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).
 well-ready | ticks 1 menu None ----- | Sirius' Relief 4 m away, ready: water in its three bowls.
 well-spent | ticks 1 menu None ----- | Sirius' Relief 4 m away, spent: dry.
 well-hint | ticks 1 menu None ----- | Sirius' Relief 2 m away, within reach: the hint [F] Use Sirius' Relief (issue #716).

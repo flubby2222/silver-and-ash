@@ -4,7 +4,7 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>Where one splinter is, how it is turned and how much of it is left, at a moment after the burst.</summary>
-/// <param name="Offset">From the middle of the piece, in metres (x and z across the room, y up).</param>
+/// <param name="Offset">From the middle of the piece, in metres (in the frame of the chest: x to the side, y up, z towards the player in front of it).</param>
 /// <param name="Spin">How far it has turned about its own axis, in radians.</param>
 /// <param name="Edge">The edge of the splinter in metres.</param>
 /// <param name="Visible">0 to 1: 1 until the dissolving starts, then falling to 0 (the picture takes it away in a dot pattern).</param>
@@ -34,11 +34,11 @@ public static class ChestShatter
     /// <summary>How many of the last ticks of its life a splinter dissolves in.</summary>
     public const int DissolveTicks = 12;
 
-    /// <summary>The speed a splinter starts with, in metres per second (95 px/s of the probe at 0.48 of its size).</summary>
-    public const float Speed = 0.14f;
+    /// <summary>The speed a splinter starts with, in metres per second (95 px/s of the probe at game size).</summary>
+    public const float Speed = 0.35f;
 
-    /// <summary>The fall of a splinter in metres per second squared (300 px/s²).</summary>
-    public const float Gravity = 0.43f;
+    /// <summary>The fall of a splinter in metres per second squared (300 px/s² of the probe would be 1.09; a splinter then leaves the picture of the chest before it dissolves, so 0.7).</summary>
+    public const float Gravity = 0.7f;
 
     /// <summary>The fastest turn of a splinter in radians per second.</summary>
     public const float MaxSpin = 2.6f;
@@ -66,12 +66,12 @@ public static class ChestShatter
     {
         var seconds = Math.Max(age, 0f) / TicksPerSecond;
         var angle = (MathF.Tau * index / ShardCount) + ((ChestReveal.Hash(index, seed) - 0.5f) * 0.5f);
-        var direction = new Vector3(MathF.Cos(angle), 0f, MathF.Sin(angle));
+        // Across the picture (to the side and up) with a share towards the player: the splinters fly out in front of the piece, as in the probe.
+        var direction = new Vector3(MathF.Cos(angle), 0.45f * MathF.Sin(angle), 0.15f + (0.3f * ChestReveal.Hash(index + 80, seed)));
         var speed = Speed * (0.7f + (0.6f * ChestReveal.Hash(index + 20, seed)));
-        var lift = 0.3f * speed;
-        var offset = (direction * (StartRadius + (speed * seconds))) + new Vector3(0f, (lift * seconds) - (0.5f * Gravity * seconds * seconds), 0f);
+        var offset = (direction * (StartRadius + (speed * seconds))) + new Vector3(0f, -(0.5f * Gravity * seconds * seconds), 0f);
         var spin = MaxSpin * ((ChestReveal.Hash(index + 40, seed) * 2f) - 1f) * seconds;
-        var edge = 0.06f + (0.05f * ChestReveal.Hash(index + 60, seed));
+        var edge = 0.07f + (0.07f * ChestReveal.Hash(index + 60, seed));
         var visible = Math.Clamp((ShardLife - age) / DissolveTicks, 0f, 1f);
         return new ShardPose(offset, spin, edge, visible);
     }

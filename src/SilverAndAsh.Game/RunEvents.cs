@@ -56,7 +56,8 @@ internal sealed class RunEvents
         session.Discovery.Observe(session.GameWorld);
         foreach (var unlock in session.Discovery.Unlocks)
         {
-            session.ShardView.Start(unlock, session.GameWorld.Ticks);
+            var chest = session.GameWorld.Chests.FirstOrDefault(candidate => candidate.Id == unlock.ChestId);
+            session.ShardView.Start(unlock, session.GameWorld.Ticks, chest is null ? 0f : ChestPose.Yaw(chest.Plan.Front));
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).

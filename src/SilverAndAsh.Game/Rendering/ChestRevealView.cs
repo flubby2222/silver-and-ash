@@ -21,10 +21,10 @@ internal static class ChestRevealView
     private const float Cell = 0.018f;
     private const float FlashHeight = 1.28f;
     private const float FlashFront = 0.18f;
-    private const float CrackLift = 0.12f;
-    private const float CrackLength = 0.30f;
+    private const float CrackLift = 0.34f;
+    private const float CrackLength = 0.20f;
     private const int CrackCount = 5;
-    private const float CrackFront = 0.16f;
+    private const float CrackFront = 0.12f;
     private static readonly int[,] Bayer =
     {
         { 0, 8, 2, 10 },
@@ -334,7 +334,7 @@ internal static class ChestRevealView
             var angle = (index + (ChestReveal.Hash(index, seed) * 0.6f)) * (MathF.Tau / CrackCount);
             var length = CrackLength * amount * (0.6f + (0.4f * ChestReveal.Hash(index, seed + 9)));
             var place = Matrix4x4.CreateTranslation(length / 2f, 0f, 0f) * Matrix4x4.CreateRotationZ(angle) * Matrix4x4.CreateTranslation(middle) * yaw;
-            ShadedBox.DrawGlowing(place, new Vector3(length, 0.02f, 0.02f), colour);
+            ShadedBox.DrawGlowing(place, new Vector3(length, 0.016f, 0.016f), colour);
         }
     }
 }

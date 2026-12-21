@@ -52,7 +52,7 @@ public class ChestShatterTests
             var to = new System.Numerics.Vector2(late[index].Offset.X, late[index].Offset.Z).Length();
             Assert.True(to > from, $"splinter {index} did not fly outward");
             Assert.True(late[index].Offset.Y < starts[index].Y, $"splinter {index} did not fall");
-            Assert.InRange(late[index].Edge, 0.06f, 0.11f);
+            Assert.InRange(late[index].Edge, 0.07f, 0.14f);
         }
     }
 
