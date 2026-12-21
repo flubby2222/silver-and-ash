@@ -16,6 +16,14 @@ public static class ShellSplit
     // Corners closer than this (in metres) count as one corner when edges are matched.
     private const float Weld = 0.0001f;
 
+    /// <summary>The largest share of the whole surface a triangle may keep after <see cref="Prepare"/>.</summary>
+    public const float FineArea = 1f / 150f;
+
+    private const int MaxDepth = 6;
+
+    // How often the points of the groups move to the middle of their triangles.
+    private const int Relaxations = 6;
+
     /// <summary>
     /// The group (0 to 8) of every triangle. <paramref name="corners"/> holds three corners per triangle. The nine seeds are triangle
     /// centres as far apart as they can be (the first one chosen by <paramref name="seed"/>), every triangle goes to the nearest
@@ -37,18 +45,68 @@ public static class ShellSplit
         }
 
         var seeds = FarthestSeeds(centres, seed);
+        var points = seeds.Select(triangle => centres[triangle]).ToArray();
+        var weights = Enumerable.Range(0, count).Select(triangle => AreaOf(corners[triangle * 3], corners[(triangle * 3) + 1], corners[(triangle * 3) + 2])).ToArray();
         var groups = new int[count];
-        for (var triangle = 0; triangle < count; triangle++)
+        for (var round = 0; round <= Relaxations; round++)
         {
-            groups[triangle] = Nearest(centres[triangle], centres, seeds);
+            for (var triangle = 0; triangle < count; triangle++)
+            {
+                groups[triangle] = Nearest(centres[triangle], points);
+            }
+
+            if (round < Relaxations)
+            {
+                points = Centroids(centres, weights, groups, points);
+            }
         }
 
-        for (var group = 0; group < seeds.Length; group++)
+        return FillEmpty(groups, centres, points);
+    }
+
+    /// <summary>
+    /// The shell as the game cuts it: every triangle larger than <see cref="FineArea"/> of the whole surface is split into four, again and
+    /// again, so that no fragment can be one big flat face (a crystal facet is a single large triangle in the model). The shape stays
+    /// exactly the same, only finer.
+    /// </summary>
+    public static IReadOnlyList<Vector3> Prepare(IReadOnlyList<Vector3> corners)
+    {
+        ArgumentNullException.ThrowIfNull(corners);
+        var limit = Area(corners) * FineArea;
+        var result = new List<Vector3>(corners.Count);
+        for (var triangle = 0; triangle < corners.Count / 3; triangle++)
         {
-            groups[seeds[group]] = group;
+            Split(corners[triangle * 3], corners[(triangle * 3) + 1], corners[(triangle * 3) + 2], limit, 0, result);
         }
 
-        return groups;
+        return result;
+    }
+
+    /// <summary>The surface of the triangles (three corners each), in square metres.</summary>
+    public static float Area(IReadOnlyList<Vector3> corners)
+    {
+        ArgumentNullException.ThrowIfNull(corners);
+        var sum = 0f;
+        for (var triangle = 0; triangle < corners.Count / 3; triangle++)
+        {
+            sum += AreaOf(corners[triangle * 3], corners[(triangle * 3) + 1], corners[(triangle * 3) + 2]);
+        }
+
+        return sum;
+    }
+
+    /// <summary>The surface of each of the nine groups, in square metres.</summary>
+    public static float[] GroupAreas(IReadOnlyList<Vector3> corners, IReadOnlyList<int> groups)
+    {
+        ArgumentNullException.ThrowIfNull(corners);
+        ArgumentNullException.ThrowIfNull(groups);
+        var areas = new float[ChestShatter.ShardCount];
+        for (var triangle = 0; triangle < groups.Count; triangle++)
+        {
+            areas[groups[triangle]] += AreaOf(corners[triangle * 3], corners[(triangle * 3) + 1], corners[(triangle * 3) + 2]);
+        }
+
+        return areas;
     }
 
     /// <summary>
@@ -128,6 +186,25 @@ public static class ShellSplit
         return result;
     }
 
+    private static float AreaOf(Vector3 a, Vector3 b, Vector3 c) => Vector3.Cross(b - a, c - a).Length() / 2f;
+
+    private static void Split(Vector3 a, Vector3 b, Vector3 c, float limit, int depth, List<Vector3> into)
+    {
+        if (depth >= MaxDepth || AreaOf(a, b, c) <= limit)
+        {
+            into.AddRange([a, b, c]);
+            return;
+        }
+
+        var ab = (a + b) / 2f;
+        var bc = (b + c) / 2f;
+        var ca = (c + a) / 2f;
+        Split(a, ab, ca, limit, depth + 1, into);
+        Split(ab, b, bc, limit, depth + 1, into);
+        Split(ca, bc, c, limit, depth + 1, into);
+        Split(ab, bc, ca, limit, depth + 1, into);
+    }
+
     private static int[] FarthestSeeds(Vector3[] centres, int seed)
     {
         var seeds = new List<int> { Math.Min((int)(ChestReveal.Hash(0, seed) * centres.Length), centres.Length - 1) };
@@ -153,12 +230,45 @@ public static class ShellSplit
         return [.. seeds];
     }
 
-    private static int Nearest(Vector3 centre, Vector3[] centres, int[] seeds)
+    // Every group's point moves to the middle of its triangles (weighted by surface), so the groups even out; an empty group keeps its point.
+    private static Vector3[] Centroids(Vector3[] centres, float[] weights, int[] groups, Vector3[] points)
+    {
+        var sums = new Vector3[points.Length];
+        var totals = new float[points.Length];
+        for (var triangle = 0; triangle < groups.Length; triangle++)
+        {
+            sums[groups[triangle]] += centres[triangle] * weights[triangle];
+            totals[groups[triangle]] += weights[triangle];
+        }
+
+        return [.. points.Select((point, group) => totals[group] > 0f ? sums[group] / totals[group] : point)];
+    }
+
+    // A group that lost all its triangles takes the one nearest to its point from the group with the most triangles.
+    private static int[] FillEmpty(int[] groups, Vector3[] centres, Vector3[] points)
+    {
+        for (var group = 0; group < points.Length; group++)
+        {
+            if (groups.Contains(group))
+            {
+                continue;
+            }
+
+            var biggest = Enumerable.Range(0, points.Length).MaxBy(candidate => groups.Count(taken => taken == candidate));
+            var pick = Enumerable.Range(0, groups.Length).Where(triangle => groups[triangle] == biggest)
+                .MinBy(triangle => Vector3.DistanceSquared(centres[triangle], points[group]));
+            groups[pick] = group;
+        }
+
+        return groups;
+    }
+
+    private static int Nearest(Vector3 centre, Vector3[] points)
     {
         var best = 0;
-        for (var group = 1; group < seeds.Length; group++)
+        for (var group = 1; group < points.Length; group++)
         {
-            if (Vector3.DistanceSquared(centre, centres[seeds[group]]) < Vector3.DistanceSquared(centre, centres[seeds[best]]))
+            if (Vector3.DistanceSquared(centre, points[group]) < Vector3.DistanceSquared(centre, points[best]))
             {
                 best = group;
             }

@@ -11,8 +11,9 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal sealed class PieceShell
 {
-    private PieceShell(Vector3[] corners, int seed)
+    private PieceShell(IReadOnlyList<Vector3> raw, int seed)
     {
+        var corners = ShellSplit.Prepare(raw).ToArray();
         Corners = corners;
         Groups = ShellSplit.Assign(corners, seed);
         Edges = ShellSplit.Edges(corners, Groups);
@@ -56,7 +57,7 @@ internal sealed class PieceShell
     {
         if (!models.TryGet(piece, out var model))
         {
-            var box = ShellSplit.BoxCorners(PickupView.BoxOf(piece), 2).Select(corner => corner + new Vector3(0f, LootShimmer.BoxHeight, 0f)).ToArray();
+            var box = ShellSplit.BoxCorners(PickupView.BoxOf(piece), 2).Select(corner => corner + new Vector3(0f, LootShimmer.BoxHeight, 0f)).ToList();
             return new PieceShell(box, seed);
         }
 

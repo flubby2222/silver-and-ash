@@ -19,7 +19,7 @@ internal sealed class ChestShardView
 {
     private const int ShellSeed = 1312;
     private static readonly Color Body = new(10, 10, 16, 255);
-    private static readonly Color Rim = new(110, 110, 130, 255);
+    private static readonly Color Rim = new(26, 26, 38, 255);
 
     private readonly List<Burst> _bursts = [];
     private readonly Dictionary<Equipment, PieceShell> _shells = [];
@@ -82,7 +82,7 @@ internal sealed class ChestShardView
         shader.SetGlow(0f);
     }
 
-    // Three ticks of light at the burst, growing a little each tick, pale with the colour of the tier.
+    // Three ticks of light at the burst: the shell lights up pale in the colour of the tier, growing a little each tick.
     private static void DrawFlash(Burst burst, float age, PieceShell shell)
     {
         if (!ChestShatter.IsFlashing((int)age))
@@ -90,9 +90,19 @@ internal sealed class ChestShardView
             return;
         }
 
-        var edge = 0.22f + (0.05f * age);
         var paint = new Color((byte)((burst.Tier.R + 255) / 2), (byte)((burst.Tier.G + 255) / 2), (byte)((burst.Tier.B + 255) / 2), (byte)255);
-        ShadedBox.DrawGlowing(Matrix4x4.CreateTranslation(Vector3.Transform(shell.Middle, burst.Stood.Place)), new Vector3(edge, edge, edge), paint);
+        // The shell itself lights up, a little larger each tick: the flash comes out of the silhouette of the piece, never as a box.
+        var grow = 1f + (0.05f * age);
+        var place = burst.Stood.Place;
+        Rlgl.Begin(DrawMode.Triangles);
+        Rlgl.Color4ub(paint.R, paint.G, paint.B, paint.A);
+        foreach (var corner in shell.Corners)
+        {
+            var at = Vector3.Transform(shell.Middle + ((corner - shell.Middle) * grow), place);
+            Rlgl.Vertex3f(at.X, at.Y, at.Z);
+        }
+
+        Rlgl.End();
     }
 
     private static void DrawShards(Burst burst, float age, PieceShell shell)
@@ -131,7 +141,7 @@ internal sealed class ChestShardView
 
             Rlgl.End();
 
-            // The pale rim: the fracture edges of the fragment (where it met the others; the open edges of the model itself stay black).
+            // The dark rim: the fracture edges of the fragment (where it met the others; the open edges of the model itself stay black).
             Rlgl.Begin(DrawMode.Lines);
             Rlgl.Color4ub(Rim.R, Rim.G, Rim.B, Rim.A);
             foreach (var edge in shell.Edges)
