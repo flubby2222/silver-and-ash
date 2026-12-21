@@ -161,12 +161,8 @@ public class ReloadAndSwingPoseTests
     {
         var frame = pose * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye);
         var result = new List<Vector2[]>();
-        foreach (var (name, _, corners, indices) in WeaponPoseTests.Triangles("pistol.glb"))
+        foreach (var (_, _, corners, indices) in WeaponPoseTests.Triangles("pistol.glb"))
         {
-            if (name == WeaponPose.Flash)
-            {
-                continue;
-            }
 
             var placed = corners.Select(corner => Vector3.Transform(corner, frame)).ToArray();
             for (var first = 0; first < indices.Length; first += 3)

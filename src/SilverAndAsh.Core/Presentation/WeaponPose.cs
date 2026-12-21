@@ -21,7 +21,6 @@ public static class WeaponPose
     public const string Barrel = "barrel";
     public const string Cock = "cock";
     public const string Fittings = "fittings";
-    public const string Flash = "flash";
     public const string Sword = "sword";
 
     /// <summary>Grip and pommel of the whole silver blade (assets/models/blade_whole.glb, issue #841); in the hand they sit hidden in the cuff.</summary>
@@ -107,7 +106,6 @@ public static class WeaponPose
         new(Barrel, Stock),
         new(Cock, Stock),
         new(Fittings, Stock),
-        new(Flash, Stock),
     ];
 
     /// <summary>The silver blade is one part.</summary>
@@ -167,6 +165,9 @@ public static class WeaponPose
 
     /// <summary>Where the shoulder of the pistol's arm is: the mirror image of <see cref="BladeShoulder"/>.</summary>
     public static Vector3 PistolShoulder { get; } = new(0.40f, -0.65f, -0.20f);
+
+    /// <summary>The shoulder only the pistol's forearm points at (trial, #1358): the arm comes from low right behind, straight into the hand on the grip.</summary>
+    public static Vector3 PistolGripShoulder { get; } = new(0.25f, -0.2f, -0.9f);
 
     /// <summary>Where the pistol's grip rests (camera space).</summary>
     public static Vector3 PistolGrip { get; } = new(0.095f, -0.08f, 0.18f);
@@ -540,11 +541,11 @@ public static class WeaponPose
 
     /// <summary>The turn of the pistol's forearm around its pivot in the pose <see cref="Pistol"/> gives.</summary>
     public static Matrix4x4 PistolForearm(float kick, Vector3 pivot) =>
-        ForearmTurn(Pistol(kick), Pistol(0f), pivot, PistolShoulder);
+        ForearmTurn(Pistol(kick), Pistol(0f), pivot, PistolGripShoulder);
 
     /// <summary>The same in a reload (see <see cref="Pistol(float, float, float)"/>).</summary>
     public static Matrix4x4 PistolForearm(float kick, float reload, float weight, Vector3 pivot) =>
-        ForearmTurn(Pistol(kick, reload, weight), Pistol(0f), pivot, PistolShoulder);
+        ForearmTurn(Pistol(kick, reload, weight), Pistol(0f), pivot, PistolGripShoulder);
 
     /// <summary>
     /// The forearm of a sleeve points from its pivot to the shoulder in every pose: the weapon turns, the cuff turns with
