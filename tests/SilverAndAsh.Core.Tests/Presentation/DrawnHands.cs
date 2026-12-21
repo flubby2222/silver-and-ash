@@ -111,7 +111,7 @@ internal sealed class DrawnHands
         var tremble = hands.Tremble;
         var thrust = WeaponPose.Thrusts(hands.Melee);
         var pose = thrust ? BladeThrust.Pose(hands.Swing) : WeaponPose.MeleeGrip(hands.Melee, t, hands.WindUp, tremble);
-        var grip = pose * models;
+        var grip = thrust ? BladeThrust.Placed(pose, models) : pose * models;
         var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(hands.Melee, t, hands.WindUp);
         float weapon;
         if (files.StrikeWeapon is { } strikeFile)

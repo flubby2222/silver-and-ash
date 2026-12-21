@@ -23,6 +23,13 @@ public static class BladeThrust
     /// <summary>Shift of the whole unit to the side (metres; variant E1).</summary>
     private const float StageSideMetres = 0.06f;
 
+    /// <summary>
+    /// The thrust is drawn smaller about the eyes by this factor on top of <see cref="WeaponPose.ShrinkTowardsEye"/> (position and
+    /// size alike, so the picture stays the same): its fist and blade would otherwise reach 0.38 m from the eyes, past the
+    /// <see cref="WeaponPose.Reach"/> of 0.30 m that keeps weapons out of the walls (issue #977).
+    /// </summary>
+    public const float ShrinkTowardsEye = 0.77f;
+
     private const int Values = 17;
 
     private static readonly Vector3 Shoulder = new(-0.40f, -0.65f, -0.20f);
@@ -59,6 +66,9 @@ public static class BladeThrust
         var sl = new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
         return sl * StageMatrix(1f - m[16]);
     }
+
+    /// <summary>The thrust's <paramref name="pose"/> placed as drawn: with the hands' soft motion, shrunk towards the eyes (game and tests use this one).</summary>
+    public static Matrix4x4 Placed(Matrix4x4 pose, Matrix4x4 modelMotion) => pose * modelMotion * Matrix4x4.CreateScale(ShrinkTowardsEye);
 
     /// <summary>The number of rows of the table.</summary>
     public static int Rows => Table.Length / Values;
