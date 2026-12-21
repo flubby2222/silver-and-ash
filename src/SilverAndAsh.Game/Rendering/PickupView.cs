@@ -108,8 +108,8 @@ internal sealed class PickupView
     /// its tier so it can be found - the piece lights up in steps, a glow of dots pulses on the floor below it and small
     /// sparks rise round it. No plate under it. A weapon in the table of <see cref="WeaponLoot"/> lies as its own model
     /// (the silver blade, tip lifted; the throwing knives as three knives, tips together at the bottom, issue #841); any
-    /// other weapon is a bar - long and thin for a melee weapon, short and thick for a ranged one - and an item a small
-    /// box, until they have models of their own. How it pulses is <see cref="LootShimmer"/>, driven by the world's
+    /// other weapon is a bar - long and thin for a melee weapon, short and thick for a ranged one. An item lies as its model
+    /// too (issue #1349) and is a small box only where its file did not load. How it pulses is <see cref="LootShimmer"/>, driven by the world's
     /// <paramref name="ticks"/> (a photo of the same tick looks the same); here it is only drawn. Call between
     /// BeginFigures and EndFigures.
     /// </summary>
@@ -161,7 +161,7 @@ internal sealed class PickupView
     {
         shader.SetGlow(flash);
         var turned = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn);
-        if (piece.Weapon is { } kind && models.TryGet(kind, out var model))
+        if (models.TryGet(piece, out var model))
         {
             DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), tier, flash, shader);
             return;
