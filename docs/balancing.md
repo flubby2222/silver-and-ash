@@ -1147,3 +1147,14 @@ Zweiter Angriff des Gruftwächters: Er stößt den Stab auf den Boden und lässt
 | `ringIntervalHurtAllies` | 5 | dieselbe Pause, solange ein verletzter Verbündeter im Umkreis steht |
 
 Die Pause läuft ab dem ersten Verfolgen (erster Ring also nach 9 s) und ab jedem Ring neu; Tests rechnen mit `Balance.Default`.
+
+## Gruftwächter: Reichweite des Hiebs (#1331, vorläufig)
+
+Der Trefferbereich folgt dem Bild: Der Hieb trifft, wenn die Laterne den Körper des Spielers berührt. `InReach` misst flach von Mitte zu Mitte; die Laterne reicht (Eckpunkte, Film-Tick 59) höchstens 2,15 m nach vorn, der Spielerradius ist 0,35 m. Der Kegel (`swingHalfAngle` 100) bleibt. Alle Zahlen vorläufig bis zum Spieltest.
+
+| Wert | vorher | jetzt | Begründung |
+|---|---|---|---|
+| `hitReach` | 3,4 | 2,5 | 2,15 m Laterne + 0,35 m Spielerradius |
+| `attackReach` | 3 | 2,1 | 0,4 m unter `hitReach`, wie beim Ghul: Der Spieler kann noch einen Schritt zurück, der Wächter holt nur aus, wenn der Schlag sitzen würde |
+
+Der Wächter läuft bis `attackReach` heran (Test `The_warden_walks_up_to_its_attack_reach_and_the_blow_lands_there`); `ringTriggerRange` (5 m) und sein Körperradius (0,5 m, zusammen 0,85 m) stehen dem nicht im Weg.

@@ -191,8 +191,8 @@
     "corpseTime": 2.5,                  // s the body lies there
     "sightRange": 14,                   // m
     "speed": 1.6,                       // m/s walking - it only advances
-    "attackReach": 3,                   // m: starts its blow this close
-    "hitReach": 3.4,                    // m: the blow still hits this far
+    "attackReach": 2.1,                 // m: starts its blow this close (provisional, #1331: the lantern reaches 2.15 m forward)
+    "hitReach": 2.5,                    // m: the blow still hits this far (provisional, #1331: lantern 2.15 m + the player's radius 0.35 m)
     "swingHalfAngle": 100,              // degrees to the side the wide blow still hits
     "windUpTime": 1,                    // s of warning before the blow - always the same length
     "swingDamage": 40,
