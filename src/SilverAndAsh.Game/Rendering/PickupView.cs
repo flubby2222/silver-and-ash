@@ -222,7 +222,7 @@ internal sealed class PickupView
     private readonly Dictionary<int, (Vector3 At, IReadOnlyList<GlowDisc> Discs)> _glows = [];
     private Level? _glowLevel;
 
-    private static Vector3 BoxOf(Equipment piece) => piece.Weapon switch
+    internal static Vector3 BoxOf(Equipment piece) => piece.Weapon switch
     {
         { } kind when Weapons.Info(kind).Hand == WeaponHand.Melee => MeleeBar,
         not null => RangedBar,

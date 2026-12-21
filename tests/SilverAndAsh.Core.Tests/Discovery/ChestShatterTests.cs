@@ -39,36 +39,62 @@ public class ChestShatterTests
     }
 
     [Fact]
-    public void There_are_nine_large_splinters_that_start_apart_and_fly_outward_and_down()
+    public void Each_fragment_starts_where_it_lay_flies_away_from_the_middle_and_only_later_falls()
     {
-        var starts = Enumerable.Range(0, ChestShatter.ShardCount).Select(index => ChestShatter.Pose(3, index, 0).Offset).ToList();
-        var late = Enumerable.Range(0, ChestShatter.ShardCount).Select(index => ChestShatter.Pose(3, index, 40)).ToList();
+        var away = new System.Numerics.Vector3(1f, 0f, 0f);
+        var start = ChestShatter.Pose(3, 0, 0, away);
+        var early = ChestShatter.Pose(3, 0, 10, away);
+        var late = ChestShatter.Pose(3, 0, 50, away);
 
-        Assert.Equal(9, starts.Count);
-        Assert.Equal(9, starts.Distinct().Count());
-        for (var index = 0; index < starts.Count; index++)
+        Assert.Equal(System.Numerics.Vector3.Zero, start.Offset);
+        Assert.Equal(0f, start.Spin);
+        Assert.True(early.Offset.X > 0f, "the fragment must fly away from the middle");
+        Assert.True(early.Offset.Y > 0f, "before it falls it only flies away, and up");
+        Assert.True(late.Offset.X > early.Offset.X);
+    }
+
+    [Theory]
+    [InlineData(1f, 0f, 0f)]
+    [InlineData(-1f, 0f, 0f)]
+    [InlineData(0f, 1f, 0f)]
+    [InlineData(0f, 0f, 0f)]
+    public void Every_fragment_leaves_its_side_even_the_one_in_the_middle(float x, float y, float z)
+    {
+        var away = new System.Numerics.Vector3(x, y, z);
+        var seeds = Enumerable.Range(0, 20).Select(seed => ChestShatter.Pose(seed, 4, 20, away).Offset).ToList();
+
+        Assert.All(seeds, offset => Assert.True(offset.Length() > 0.05f));
+        if (away != System.Numerics.Vector3.Zero)
         {
-            var from = new System.Numerics.Vector2(starts[index].X, starts[index].Z).Length();
-            var to = new System.Numerics.Vector2(late[index].Offset.X, late[index].Offset.Z).Length();
-            Assert.True(to > from, $"splinter {index} did not fly outward");
-            Assert.True(late[index].Offset.Y < starts[index].Y, $"splinter {index} did not fall");
-            Assert.InRange(late[index].Edge, 0.07f, 0.14f);
+            Assert.All(seeds, offset => Assert.True(System.Numerics.Vector3.Dot(offset, away) > 0f, "away from the middle"));
         }
+    }
+
+    [Fact]
+    public void The_fall_starts_after_the_delay_so_a_flight_straight_up_bends_over_only_later()
+    {
+        var up = new System.Numerics.Vector3(0f, 1f, 0f);
+        float Y(float age) => ChestShatter.Pose(3, 2, age, up).Offset.Y;
+
+        // Before 15 ticks (0.25 s) the height grows evenly with the age; after it the growth slows down.
+        Assert.Equal(Y(10) - Y(5), Y(5) - Y(0), 0.0001f);
+        Assert.True((Y(50) - Y(40)) < (Y(10) - Y(0)));
+        Assert.True(Y(60) < Y(40) + 0.5f);
     }
 
     [Fact]
     public void The_splinters_stay_whole_until_the_last_twelve_ticks_and_are_gone_after_sixty()
     {
-        Assert.Equal(1f, ChestShatter.Pose(3, 0, 0).Visible);
-        Assert.Equal(1f, ChestShatter.Pose(3, 0, 48).Visible);
-        Assert.Equal(0.5f, ChestShatter.Pose(3, 0, 54).Visible, 0.001f);
-        Assert.Equal(0f, ChestShatter.Pose(3, 0, 60).Visible);
+        Assert.Equal(1f, ChestShatter.Pose(3, 0, 0, default).Visible);
+        Assert.Equal(1f, ChestShatter.Pose(3, 0, 48, default).Visible);
+        Assert.Equal(0.5f, ChestShatter.Pose(3, 0, 54, default).Visible, 0.001f);
+        Assert.Equal(0f, ChestShatter.Pose(3, 0, 60, default).Visible);
     }
 
     [Fact]
     public void A_pose_is_a_pure_function_and_chests_differ()
     {
-        Assert.Equal(ChestShatter.Pose(5, 4, 20), ChestShatter.Pose(5, 4, 20));
-        Assert.NotEqual(ChestShatter.Pose(5, 4, 20), ChestShatter.Pose(6, 4, 20));
+        Assert.Equal(ChestShatter.Pose(5, 4, 20, default), ChestShatter.Pose(5, 4, 20, default));
+        Assert.NotEqual(ChestShatter.Pose(5, 4, 20, default), ChestShatter.Pose(6, 4, 20, default));
     }
 }

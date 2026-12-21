@@ -1,42 +1,67 @@
 using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core.Discovery;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The splinters of a first find (issue #1312, probe of issue #1309, round 2, variant A): when the black filter of a new piece
-/// bursts, nine large dark splinters with a pale rim fly off for 60 ticks and dissolve in a dot pattern at the end; three ticks
-/// of flash in the colour of the tier open the burst. Where and when is the table of <see cref="ChestShatter"/>, here it is only
-/// drawn. A splinter outlives the reveal (the piece may be taken while they still fall), so they belong to the session, not to the
-/// drop. Call between BeginFigures and EndFigures.
+/// The fragments of a first find (issue #1312, probe of issue #1309, round 2, variant A): when the black filter of a new piece
+/// bursts, its shell breaks into nine fragments - the triangles of the piece's own model, grouped by where they lie
+/// (<see cref="ShellSplit"/>, worked out once per piece and kept here) - so that at the first picture they still cover exactly the
+/// silhouette. They fly away from the middle of the piece, later fall, and dissolve in a dot pattern at the end; three ticks of flash
+/// in the colour of the tier open the burst. Where and when is the table of <see cref="ChestShatter"/>, here it is only drawn. A
+/// fragment outlives the reveal (the piece may be taken while they still fall), so they belong to the session, not to the drop.
+/// Call between BeginFigures and EndFigures.
 /// </summary>
 internal sealed class ChestShardView
 {
-    // Where the middle of the piece is above the bottom the unlock reports.
-    private const float PieceMiddle = 0.2f;
-    // Large splinters (verdict of the probe: A, big): the table of ChestShatter has the size, the view draws it a little bolder.
-    private const float ViewScale = 1.0f;
+    private const int ShellSeed = 1312;
     private static readonly Color Body = new(10, 10, 16, 255);
-    private static readonly Color Rim = new(214, 214, 232, 255);
+    private static readonly Color Rim = new(110, 110, 130, 255);
 
     private readonly List<Burst> _bursts = [];
+    private readonly Dictionary<Equipment, PieceShell> _shells = [];
+    private readonly Dictionary<int, Standing> _standing = [];
 
-    private readonly record struct Burst(PieceUnlock Unlock, long StartTick, Color Tier, Matrix4x4 Turn);
+    private readonly record struct Burst(PieceUnlock Unlock, long StartTick, Color Tier, Standing Stood);
+
+    /// <summary>Where and how a black piece last stood: scale, turn and bottom, to start the fragments from.</summary>
+    internal readonly record struct Standing(Vector3 Bottom, float Turn, float Scale)
+    {
+        public Matrix4x4 Place => Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateRotationY(Turn) * Matrix4x4.CreateTranslation(Bottom);
+    }
 
     /// <summary>How many bursts are still in the air (for tests of the game's own wiring and for the photo log).</summary>
     public int Count => _bursts.Count;
 
-    /// <summary>A piece burst out of its filter at world tick <paramref name="worldTick"/>. The splinters fly in the frame of the chest, turned by <paramref name="chestYaw"/>, so that they come towards the player in front of it.</summary>
-    public void Start(PieceUnlock unlock, long worldTick, float chestYaw)
+    /// <summary>The shell of <paramref name="piece"/>, cut on first use.</summary>
+    public PieceShell ShellOf(Equipment piece, LootModels models)
+    {
+        if (!_shells.TryGetValue(piece, out var shell))
+        {
+            shell = PieceShell.Of(piece, models, ShellSeed);
+            _shells[piece] = shell;
+        }
+
+        return shell;
+    }
+
+    /// <summary>The black piece of chest <paramref name="chestId"/> was drawn like this - the fragments will start from here.</summary>
+    public void Remember(int chestId, Vector3 bottom, float turn, float scale) => _standing[chestId] = new Standing(bottom, turn, scale);
+
+    /// <summary>A piece burst out of its filter at world tick <paramref name="worldTick"/>.</summary>
+    public void Start(PieceUnlock unlock, long worldTick)
     {
         var colour = ChestReveal.StageColour(Math.Max(ChestReveal.StrikeCount(unlock.Piece.Tier), 1));
-        _bursts.Add(new Burst(unlock, worldTick, new Color(colour.R, colour.G, colour.B, (byte)255), Matrix4x4.CreateRotationY(chestYaw)));
+        var stood = _standing.TryGetValue(unlock.ChestId, out var last) ? last : new Standing(unlock.Position, 0f, 1f);
+        _standing.Remove(unlock.ChestId);
+        _bursts.Add(new Burst(unlock, worldTick, new Color(colour.R, colour.G, colour.B, (byte)255), stood));
     }
 
     /// <summary>Draws every burst at <paramref name="worldTick"/> (+ <paramref name="alpha"/> of the next tick) and forgets the old ones.</summary>
-    public void Draw(long worldTick, float alpha, LevelShader shader)
+    public void Draw(long worldTick, float alpha, LevelShader shader, LootModels models)
     {
         _bursts.RemoveAll(burst => worldTick - burst.StartTick >= ChestShatter.ShardLife);
         if (_bursts.Count == 0)
@@ -45,20 +70,20 @@ internal sealed class ChestShardView
         }
 
         shader.SetGlow(1f);
+        Rlgl.DisableBackfaceCulling();
         foreach (var burst in _bursts)
         {
             var age = (float)(worldTick - burst.StartTick) + alpha;
-            DrawFlash(burst, age);
-            DrawShards(burst, age);
+            DrawFlash(burst, age, ShellOf(burst.Unlock.Piece, models));
+            DrawShards(burst, age, ShellOf(burst.Unlock.Piece, models));
         }
 
+        Rlgl.EnableBackfaceCulling();
         shader.SetGlow(0f);
     }
 
-    private static Vector3 Middle(Burst burst) => burst.Unlock.Position + new Vector3(0f, PieceMiddle, 0f);
-
     // Three ticks of light at the burst, growing a little each tick, pale with the colour of the tier.
-    private static void DrawFlash(Burst burst, float age)
+    private static void DrawFlash(Burst burst, float age, PieceShell shell)
     {
         if (!ChestShatter.IsFlashing((int)age))
         {
@@ -67,31 +92,66 @@ internal sealed class ChestShardView
 
         var edge = 0.22f + (0.05f * age);
         var paint = new Color((byte)((burst.Tier.R + 255) / 2), (byte)((burst.Tier.G + 255) / 2), (byte)((burst.Tier.B + 255) / 2), (byte)255);
-        ShadedBox.DrawGlowing(Matrix4x4.CreateTranslation(Middle(burst)), new Vector3(edge, edge, edge), paint);
+        ShadedBox.DrawGlowing(Matrix4x4.CreateTranslation(Vector3.Transform(shell.Middle, burst.Stood.Place)), new Vector3(edge, edge, edge), paint);
     }
 
-    private static void DrawShards(Burst burst, float age)
+    private static void DrawShards(Burst burst, float age, PieceShell shell)
     {
         var seed = burst.Unlock.ChestId;
-        for (var index = 0; index < ChestShatter.ShardCount; index++)
+        var place = burst.Stood.Place;
+        var middle = Vector3.Transform(shell.Middle, place);
+        for (var group = 0; group < ChestShatter.ShardCount; group++)
         {
-            var pose = ChestShatter.Pose(seed, index, age);
-            if (!IsKept(pose, seed, index, age))
+            var centre = Vector3.Transform(shell.Centres[group], place);
+            var pose = ChestShatter.Pose(seed, group, age, centre - middle);
+            if (pose.Visible <= 0f)
             {
                 continue;
             }
 
-            var tumble = Matrix4x4.CreateRotationZ(pose.Spin) * Matrix4x4.CreateRotationY((index * 0.7f) + (pose.Spin * 0.5f));
-            var place = tumble * Matrix4x4.CreateTranslation(Middle(burst) + Vector3.Transform(pose.Offset, burst.Turn));
-            var size = new Vector3(pose.Edge, pose.Edge * 0.7f, 0.010f) * ViewScale;
-            // The pale rim is the larger, thinner plate behind; the black plate before it is thicker, so from either side the black shows with a rim round it.
-            ShadedBox.DrawGlowing(place, size + new Vector3(0.016f, 0.016f, 0f), Rim);
-            ShadedBox.DrawGlowing(place, size + new Vector3(0f, 0f, 0.012f), Body);
+            var spin = Matrix4x4.CreateFromAxisAngle(ChestShatter.SpinAxis(seed, group), pose.Spin);
+            // Each corner: to the world, turned about the middle of its fragment, moved on.
+            Vector3 Moved(Vector3 corner) => centre + Vector3.Transform(Vector3.Transform(corner, place) - centre, spin) + pose.Offset;
+
+            Rlgl.Begin(DrawMode.Triangles);
+            Rlgl.Color4ub(Body.R, Body.G, Body.B, Body.A);
+            for (var triangle = 0; triangle < shell.Groups.Length; triangle++)
+            {
+                if (shell.Groups[triangle] != group || !IsKept(pose, seed, triangle, age))
+                {
+                    continue;
+                }
+
+                for (var corner = 0; corner < 3; corner++)
+                {
+                    var at = Moved(shell.Corners[(triangle * 3) + corner]);
+                    Rlgl.Vertex3f(at.X, at.Y, at.Z);
+                }
+            }
+
+            Rlgl.End();
+
+            // The pale rim: the fracture edges of the fragment (where it met the others; the open edges of the model itself stay black).
+            Rlgl.Begin(DrawMode.Lines);
+            Rlgl.Color4ub(Rim.R, Rim.G, Rim.B, Rim.A);
+            foreach (var edge in shell.Edges)
+            {
+                if (edge.GroupB < 0 || (edge.GroupA != group && edge.GroupB != group))
+                {
+                    continue;
+                }
+
+                var from = Moved(edge.From);
+                var to = Moved(edge.To);
+                Rlgl.Vertex3f(from.X, from.Y, from.Z);
+                Rlgl.Vertex3f(to.X, to.Y, to.Z);
+            }
+
+            Rlgl.End();
         }
     }
 
-    // The dissolving at the end: the less of a splinter is left, the more ticks it is missing, in a pattern that changes every
-    // other tick.
-    private static bool IsKept(ShardPose pose, int seed, int index, float age) =>
-        pose.Visible >= 1f || (pose.Visible > 0f && ChestReveal.Hash(index + 80, seed + ((int)age / 2)) < pose.Visible);
+    // The dissolving at the end: the less is left, the more triangles are missing, in a pattern that changes every other tick.
+    private static bool IsKept(ShardPose pose, int seed, int triangle, float age) =>
+        pose.Visible >= 1f || (pose.Visible > 0f && ChestReveal.Hash(triangle + 80, seed + ((int)age / 2)) < pose.Visible);
 }
