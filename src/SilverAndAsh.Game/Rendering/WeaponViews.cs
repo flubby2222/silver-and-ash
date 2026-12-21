@@ -377,7 +377,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     private void DrawKnivesModel(TexturedModel knife, TexturedModel hand)
     {
         var magazine = _hands.Magazine;
-        var move = ThrowingKnivesPose.Motion(_hands.KnifeThrowTick, _hands.ReloadProgress, _hands.ReloadWeight);
+        var move = ShotGapMotion.OnTop(ThrowingKnivesPose.Motion(_hands.KnifeThrowTick, _hands.ReloadProgress, _hands.ReloadWeight), _hands.WaitProgress, 1f - _hands.ReloadWeight);
         var rounds = ThrowingKnivesPose.ShownRounds(magazine.Rounds, magazine.Size, magazine.IsReloading, magazine.ReloadProgress);
         for (var index = 0; index < ThrowingKnivesPose.Count; index++)
         {
@@ -397,7 +397,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     private void DrawLongWeaponModel(TexturedModel weapon, TexturedModel hand)
     {
         var kick = _hands.LongKick;
-        var reload = LongWeaponReload.At(_hands.Ranged, _hands.ReloadProgress, _hands.ReloadWeight);
+        var reload = ShotGapMotion.OnTop(LongWeaponReload.At(_hands.Ranged, _hands.ReloadProgress, _hands.ReloadWeight), _hands.Ranged, _hands.WaitProgress, 1f - _hands.ReloadWeight);
         var grip = LongWeaponPose.Hand(_hands.Ranged, kick, reload) * _modelMotion;
         LongWeaponPose.Turns(reload, _longTurns);
         weapon.Rig.Pose(_longTurns, LongWeaponPose.Weapon(_hands.Ranged, kick, reload) * _modelMotion, _longFrames);

@@ -54,7 +54,7 @@ internal sealed class DrawnHands
             case WeaponKind.ThrowingKnives:
             {
                 var knife = Load(ThrowingKnivesPose.HandFile, ThrowingKnivesPose.Parts);
-                var move = ThrowingKnivesPose.Motion(hands.KnifeThrowTick, progress, weight);
+                var move = ShotGapMotion.OnTop(ThrowingKnivesPose.Motion(hands.KnifeThrowTick, progress, weight), hands.WaitProgress, 1f - weight);
                 var rounds = ThrowingKnivesPose.ShownRounds(magazine.Rounds, magazine.Size, magazine.IsReloading, magazine.ReloadProgress);
                 var weapon = 0f;
                 for (var index = 0; index < ThrowingKnivesPose.Count; index++)
@@ -72,7 +72,7 @@ internal sealed class DrawnHands
             {
                 var longKick = hands.LongKick;
                 var model = Load(hold.File, LongWeaponPose.Parts);
-                var reload = LongWeaponReload.At(kind, progress, weight);
+                var reload = ShotGapMotion.OnTop(LongWeaponReload.At(kind, progress, weight), kind, hands.WaitProgress, 1f - weight);
                 LongWeaponPose.Turns(reload, model.Turns);
                 model.Rig.Pose(model.Turns, LongWeaponPose.Weapon(kind, longKick, reload) * models, model.Frames);
                 var weapon = MathF.Max(model.Corners(0), model.Corners(1));
