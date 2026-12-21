@@ -156,30 +156,4 @@ public class BladeThrustTests
 
     private static void AssertNear(Vector3 expected, Vector3 actual) =>
         Assert.True(Vector3.Distance(expected, actual) < Tolerance, $"expected {expected}, got {actual}.");
-
-    [Fact]
-    public void The_hand_is_turned_up_about_the_wrist_at_rest_and_in_the_wind_up_and_eases_out_towards_the_thrust()
-    {
-        Assert.Equal(1f, BladeThrust.TiltWeight(0f));
-        Assert.Equal(1f, BladeThrust.TiltWeight(BladeThrust.WindUpProgress));
-        Assert.Equal(1f, BladeThrust.TiltWeight(1f));
-        Assert.Equal(0f, BladeThrust.TiltWeight(0.45f));
-        var last = 1f;
-        for (var step = 0; step <= 200; step++)
-        {
-            var weight = BladeThrust.TiltWeight(step / 200f);
-            Assert.InRange(MathF.Abs(weight - last), 0f, 0.05f);
-            last = weight;
-        }
-
-        // At rest the tip of the blade stands higher than without the turn; the wrist (cuff mouth) stays where it is.
-        var rest = BladeThrust.Pose(0f);
-        var tilted = BladeThrust.Tilted(rest, 0f);
-        var tip = new Vector3(-0.187f, -0.148f, 0.6f);
-        Assert.True(Vector3.Transform(tip, tilted).Y > Vector3.Transform(tip, rest).Y + 0.01f, "The turn does not lift the blade.");
-        Assert.True(Vector3.Distance(Vector3.Transform(BladeThrust.Wrist, tilted), Vector3.Transform(BladeThrust.Wrist, rest)) < 1e-5f, "The wrist moves.");
-        // In the thrust's middle the pose stays exactly as it was: the tip aims at the crosshair as before.
-        var middle = BladeThrust.Pose(0.45f);
-        Assert.Equal(middle, BladeThrust.Tilted(middle, 0.45f));
-    }
 }

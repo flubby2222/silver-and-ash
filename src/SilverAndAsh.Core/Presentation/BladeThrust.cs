@@ -93,44 +93,6 @@ public static class BladeThrust
     public static Matrix4x4 Drawn(float swing, float windUp, float tremble) =>
         Pose(Progress(swing, windUp)) * Matrix4x4.CreateTranslation(tremble, 0f, 0f);
 
-    /// <summary>
-    /// How far the fist and the blade are turned up (degrees, in the picture, about the wrist) at rest, in the wind-up and
-    /// charged (issue #977, the human's verdict "hand und schwert noch einen Ticken nach oben anwinkeln"); easy to change.
-    /// </summary>
-    public const float HandTiltDegrees = 8f;
-
-    /// <summary>The wrist in the model's file space: the middle of the cuff's mouth (see MeleeHandleInCuffTests), where the fist turns.</summary>
-    public static readonly Vector3 Wrist = new(0.0519f, -0.0270f, -0.00884f);
-
-    /// <summary>
-    /// How much of <see cref="HandTiltDegrees"/> stands at <paramref name="progress"/> of the table: all of it up to the
-    /// farthest pull-back (<see cref="WindUpProgress"/>), eased out to nothing as the thrust leaves (so the tip aims as before
-    /// at the middle of the thrust), and eased back in on the way back to rest. No jump anywhere.
-    /// </summary>
-    public static float TiltWeight(float progress)
-    {
-        static float Smooth(float x) => x * x * (3f - (2f * x));
-        var p = Math.Clamp(progress, 0f, 1f);
-        if (p <= WindUpProgress)
-        {
-            return 1f;
-        }
-
-        return p < 0.52f ? 1f - Smooth(Math.Clamp((p - WindUpProgress) / 0.15f, 0f, 1f)) : Smooth((p - 0.52f) / 0.48f);
-    }
-
-    /// <summary>
-    /// <paramref name="grip"/> of the fist and the blade turned up as one stiff piece about the wrist (the sleeve keeps
-    /// <paramref name="grip"/>): a turn about the camera's right axis through the wrist, by <paramref name="degrees"/> times
-    /// <see cref="TiltWeight"/> of <paramref name="progress"/>. Game and tests use this one.
-    /// </summary>
-    public static Matrix4x4 Tilted(Matrix4x4 grip, float progress, float degrees = HandTiltDegrees)
-    {
-        var wrist = Vector3.Transform(Wrist, grip);
-        var turn = Matrix4x4.CreateRotationX(-degrees * TiltWeight(progress) * MathF.PI / 180f);
-        return grip * Matrix4x4.CreateTranslation(-wrist) * turn * Matrix4x4.CreateTranslation(wrist);
-    }
-
     /// <summary>The thrust's <paramref name="pose"/> placed as drawn: with the hands' soft motion, shrunk towards the eyes (game and tests use this one).</summary>
     public static Matrix4x4 Placed(Matrix4x4 pose, Matrix4x4 modelMotion) => pose * modelMotion * Matrix4x4.CreateScale(ShrinkTowardsEye);
 

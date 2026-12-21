@@ -112,7 +112,6 @@ internal sealed class DrawnHands
         var thrust = WeaponPose.Thrusts(hands.Melee);
         var pose = thrust ? BladeThrust.Drawn(hands.Swing, hands.WindUp, tremble) : WeaponPose.MeleeGrip(hands.Melee, t, hands.WindUp, tremble);
         var grip = thrust ? BladeThrust.Placed(pose, models) : pose * models;
-        var fist = thrust ? BladeThrust.Placed(BladeThrust.Tilted(pose, BladeThrust.Progress(hands.Swing, hands.WindUp)), models) : grip;
         var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(hands.Melee, t, hands.WindUp);
         float weapon;
         if (files.StrikeWeapon is { } strikeFile)
@@ -141,7 +140,7 @@ internal sealed class DrawnHands
         }
         else
         {
-            weapon = Load(files.Weapon, files.Parts).OnePart(bend * fist);
+            weapon = Load(files.Weapon, files.Parts).OnePart(bend * grip);
         }
 
         var sleeve = Load(files.Hand, WeaponPose.HandParts);

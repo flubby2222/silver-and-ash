@@ -34,38 +34,6 @@ public class MeleeHandleInCuffTests
         Assert.True(outside.Count == 0, $"{files.Weapon}: {outside.Count} corners behind the cuff's mouth stick out of the cuff: {string.Join(", ", outside)} (file space).");
     }
 
-    /// <summary>
-    /// The blade's fist is turned up about the wrist (issue #977, <see cref="BladeThrust.Tilted"/>) while the cuff stays: the part of
-    /// the fist behind the cuff's mouth must stay inside the cuff at every progress of the thrust and charge, and at the largest
-    /// angle offered to choose from, or its rear would break out of the sleeve.
-    /// </summary>
-    [Theory]
-    [InlineData(BladeThrust.HandTiltDegrees)]
-    [InlineData(14f)]
-    public void The_turned_fist_keeps_its_rear_inside_the_cuff_at_every_step_of_the_thrust(float degrees)
-    {
-        var files = WeaponPose.MeleeModel(WeaponKind.SilverBlade)!;
-        var weapon = WeaponPoseTests.Triangles(files.Weapon).Single(part => part.Name == files.Parts[0].Name);
-        var cuff = CuffTriangles(files.Hand);
-        var mouth = MouthZ(cuff);
-        var behind = weapon.Corners.Where(corner => corner.Z < mouth).Distinct().ToList();
-        var worst = 0;
-        var worstAt = 0f;
-        for (var step = 0; step <= 100; step++)
-        {
-            var progress = step / 100f;
-            var grip = BladeThrust.Pose(progress);
-            var turn = Matrix4x4.Invert(grip, out var back) ? BladeThrust.Tilted(grip, progress, degrees) * back : throw new InvalidOperationException();
-            var outside = behind.Count(corner => !ClubBendTests.Inside(Vector3.Transform(corner, turn), cuff));
-            if (outside > worst)
-            {
-                (worst, worstAt) = (outside, progress);
-            }
-        }
-
-        Assert.True(worst == 0, $"Turned up by {degrees} degrees, up to {worst} corners of the fist behind the mouth break out of the cuff (at progress {worstAt:0.00}).");
-    }
-
     // The cuff's triangles in file space, around its pivot as drawn.
     private static Vector3[][] CuffTriangles(string handFile)
     {

@@ -167,7 +167,6 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             var thrust = WeaponPose.Thrusts(_hands.Melee);
             var pose = thrust ? BladeThrust.Drawn(_hands.Swing, _hands.WindUp, tremble) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
             var grip = thrust ? BladeThrust.Placed(pose, HandsMotion.ModelMotion(_hands.Soft)) * _camera : pose * modelMotion;
-            var fist = thrust ? BladeThrust.Placed(BladeThrust.Tilted(pose, BladeThrust.Progress(_hands.Swing, _hands.WindUp)), HandsMotion.ModelMotion(_hands.Soft)) * _camera : grip;
             var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
             if (models.TryGetStrike(_hands.Melee, out var strike))
             {
@@ -175,7 +174,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             }
             else
             {
-                DrawOnePart(blade, bend * fist);
+                DrawOnePart(blade, bend * grip);
             }
 
             DrawSleeve(bladeHand, thrust ? grip : WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
