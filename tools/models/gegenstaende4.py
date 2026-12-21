@@ -146,6 +146,37 @@ def build_sa():
     return [p]
 
 
+# Fuss der Stacheln (#1355): Der Fuss lag bei .15 und damit .012 ausserhalb des Reifs (Ecke des Reifs bei .1384), die Stacheln
+# schwebten. Jetzt liegt der Fussring im Eisen (Plattenecke bei .13, Plattenhalbdicke .015); Spitze bleibt bei .21.
+STACHEL_FUSS = .118
+STACHEL_HALB = .02
+
+
+def stachel_fuesse(fuss=None, halb=None):
+    """Rechnerische Probe: Ueberstand der Fussring-Ecken (Spiel-Achsen) ueber die Platte, je Stachel; <= 0 heisst innen.
+    Gleiche Formel wie Part.spike; Platte = Achteck Eckenradius .13 (Phase 22.5 Grad), z +-.015."""
+    fuss = STACHEL_FUSS if fuss is None else fuss
+    halb = STACHEL_HALB if halb is None else halb
+    ap = .13 * math.cos(math.radians(22.5))                                                       # Kanten-Abstand des Achtecks
+    out = []
+    for k in range(8):
+        a = math.radians(22.5 + 45 * k)
+        axis = (math.cos(a), math.sin(a), 0.0)
+        side = (-axis[2], 0.0, axis[0]); sl = math.hypot(side[0], side[2]); side = tuple(c / sl for c in side)
+        up = (side[1] * axis[2] - side[2] * axis[1], side[2] * axis[0] - side[0] * axis[2], side[0] * axis[1] - side[1] * axis[0])
+        worst = -9.0
+        for j in range(4):
+            t = math.pi / 4 + 2 * math.pi * j / 4
+            q = [fuss * axis[i] + side[i] * halb * math.cos(t) + up[i] * halb * math.sin(t) for i in range(3)]
+            over = abs(q[2]) - .015                                                                # Platte z +-.015
+            for m in range(8):                                                                     # acht Kanten des Achtecks
+                nrm = math.radians(45 * m)
+                over = max(over, q[0] * math.cos(nrm) + q[1] * math.sin(nrm) - ap)
+            worst = max(worst, over)
+        out.append(worst)
+    return out
+
+
 def back_straps(p):
     """Rueckseite von Schild B (#1355): Unterarmriemen als Bogen mit Laschen und Nieten, Schnalle, Handgriff auf zwei Boecken."""
     zp = -.015                                                                                   # Rueckseite der Platte
@@ -178,8 +209,8 @@ def build_sb():
     p.prism([(x, y, -.015) for x, y in oct_(.13)], (0, 0, .03), "plate")
     for k in range(n):                                                                             # Zacken an den Ecken (einmal, frueher doppelt)
         a = math.radians(22.5 + 45 * k)
-        bx, by = .15 * math.cos(a), .15 * math.sin(a)
-        p.spike((bx, by, 0), (.21 * math.cos(a), .21 * math.sin(a), 0), .016, "rim", 4)
+        bx, by = STACHEL_FUSS * math.cos(a), STACHEL_FUSS * math.sin(a)
+        p.spike((bx, by, 0), (.21 * math.cos(a), .21 * math.sin(a), 0), STACHEL_HALB, "rim", 4)
     rim_poly(p, oct_(.13), .028, .008, -.023, "rim")                                               # Reif auch hinten
     back_straps(p)
     z0 = .015
