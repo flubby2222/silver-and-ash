@@ -1,0 +1,66 @@
+[
+{
+"name": "HuntersBootsB1",
+"modell": "hunters_boots_b1",
+"az": -18,
+"el": 12,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "HuntersBootsB1_s",
+"modell": "hunters_boots_b1",
+"az": -28,
+"el": 12,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "HuntersBootsB2",
+"modell": "hunters_boots_b2",
+"az": -18,
+"el": 12,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "HuntersBootsB2_s",
+"modell": "hunters_boots_b2",
+"az": -28,
+"el": 12,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+}
+]

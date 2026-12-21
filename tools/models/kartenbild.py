@@ -14,6 +14,7 @@ Je Stueck ein Tabelleneintrag (TABELLE unten oder --tabelle JSON mit derselben F
   spreizen Kontrast: Helligkeit der Deckung wird auf den Bereich [unten, oben] gestreckt (Vorgabe 1: aus)
   drehung  Drehung des Bildes in der Bildebene in Grad (gegen den Uhrzeiger), damit lange Stuecke das breite Fenster fuellen
   ohne     Namensanfaenge von Teilen, die nicht ins Bild gehoeren (Muendungsfeuer, Hand, Aermel)
+  rahmen   Liste weiterer Modellnamen, deren Ausmasse den Bildausschnitt mitbestimmen (Bildfolgen ohne Wackeln)
   rand     Rand in Bildpunkten (1x), den das Stueck zum Fensterrand frei laesst
 
 Ablauf: Workbench-Render (ohne Glaettung) mit festem Licht -> Kasten-Mittel auf Fenstergroesse -> Deckung ab halber Abdeckung
@@ -43,6 +44,15 @@ TABELLE = [
     dict(name="Whip", modell="whip_rest", ansicht="oben"),
     dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5),
     dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20),
+    # Gegenstaende (ItemKind), Issue #1345 Teil 2; Modelle erzeugt tools/models/gegenstaende.py
+    dict(name="HuntersBoots", modell="hunters_boots", ansicht="frei", az=40, el=14, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
+    dict(name="IronFlask", modell="iron_flask", ansicht="seite", drehung=60),
+    dict(name="SilverRosary", modell="silver_rosary", ansicht="front"),
+    dict(name="QuickdrawHolster", modell="quickdraw_holster", ansicht="seite", hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
+    dict(name="BladeParry", modell="blade_parry", ansicht="front"),
+    dict(name="HuntersEye", modell="hunters_eye", ansicht="front"),
+    dict(name="Leech", modell="leech", ansicht="front", hell=.6, spreizen=None, reihen=["Holz", "Blutrot"]),
+    dict(name="AshenHeart", modell="ashen_heart", ansicht="front"),
 ]
 INK = (16, 11, 20)
 
@@ -62,11 +72,14 @@ def args():
     return ap.parse_args(a)
 
 
-def palette(pfad):
+def palette(pfad, reihen=None):
+    """Alle Palettenfarben; mit reihen=[Namen] nur diese Reihen (Eintrag-Schluessel "reihen": haelt z. B. Leder bei Holz-Toenen)."""
     d = json.load(open(pfad, encoding="utf-8"))
     cols = []
     for gruppe in ("grund", "akzent"):
         for reihe in d[gruppe]:
+            if reihen and reihe["name"] not in reihen:
+                continue
             cols += [tuple(c) for c in reihe["farben"]]
     return np.array(sorted(set(cols)), np.float32)
 
@@ -120,6 +133,14 @@ def render_stueck(sc, cam, e, W, H, ss, modelle, tmp):
     bpy.context.view_layer.update()
     pts = np.array([tuple(o.matrix_world @ v.co) for o in sichtbar for v in o.data.vertices], np.float64)
     r, u, look = basis(e["ansicht"], e.get("drehung", 0), e.get("az", 0), e.get("el", 0))
+    for fremd in e.get("rahmen", []):      # Bildausschnitt aus mehreren Modellen (Bildfolgen ruhig, ohne Wackeln)
+        vor = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(modelle, fremd + ".glb"))
+        nn = [o for o in bpy.data.objects if o not in vor]
+        bpy.context.view_layer.update()
+        pts = np.vstack([pts] + [np.array([tuple(o.matrix_world @ v.co) for v in o.data.vertices], np.float64) for o in nn if o.type == "MESH"])
+        for o in nn:
+            bpy.data.objects.remove(o, do_unlink=True)
     x, y = pts @ np.array(r), pts @ np.array(u)
     rand = e.get("rand", 3) * ss / ss  # in Bildpunkten (1x) der Fenstergroesse
     px = W - 2 * rand * W / W  # nutzbare Breite in Bildpunkten
@@ -195,9 +216,12 @@ def main():
     for e in tabelle:
         if nur and e["name"] not in nur:
             continue
+        if not os.path.exists(os.path.join(A.modelle, e["modell"] + ".glb")):
+            print("kartenbild", e["name"], "uebersprungen: Modell fehlt:", e["modell"])
+            continue
         e = dict(e); e["rand"] = e.get("rand", 3) * A.faktor
         roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
-        bild = verkleinern(roh, A.ss, pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
+        bild = verkleinern(roh, A.ss, palette(A.palette, e["reihen"]) if "reihen" in e else pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
         png_schreiben(os.path.join(A.out, e["name"] + ".png"), bild)
         print("kartenbild", e["name"], bild.shape[1], "x", bild.shape[0], "Farben", len({tuple(p) for p in bild.reshape(-1, 4)}))
 
