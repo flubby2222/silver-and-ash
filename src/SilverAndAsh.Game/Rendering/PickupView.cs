@@ -163,7 +163,7 @@ internal sealed class PickupView
         var turned = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn);
         if (models.TryGet(piece, out var model))
         {
-            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), tier, flash, shader);
+            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), tier, piece.Tier, flash, shader);
             return;
         }
 
@@ -216,7 +216,7 @@ internal sealed class PickupView
 
     // A weapon lying as its own model (issue #841; the throwing knives are three copies of one knife, form a2 of the
     // trial piece #819), its surface blended toward the colour of the tier with the flash.
-    private void DrawModel(LootModel model, Matrix4x4 place, Color tier, float flash, LevelShader shader)
+    private void DrawModel(LootModel model, Matrix4x4 place, Color tier, ItemTier tierOf, float flash, LevelShader shader)
     {
         var count = model.Model.Rig.Count;
         if (_modelFrames.Length < count)
@@ -225,7 +225,7 @@ internal sealed class PickupView
             _modelFrames = new Matrix4x4[count];
         }
 
-        shader.SetFlash(tier, LootShimmer.FlashAmount(flash));
+        shader.SetFlash(tier, LootShimmer.FlashAmount(flash, tierOf));
         foreach (var frame in model.Frames)
         {
             model.Model.Rig.Pose(_modelTurns.AsSpan(0, count), frame * place, _modelFrames.AsSpan(0, count));

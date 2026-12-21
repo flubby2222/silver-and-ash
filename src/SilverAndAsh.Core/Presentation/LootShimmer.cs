@@ -126,18 +126,36 @@ public static class LootShimmer
         new(0.36f, 0.3f),
     ];
 
-    // The factor of each tier for the floor glow: measured on the trial piece so that all four old tiers read equally
-    // strong on the floor (gold was bright by itself and got the least). Issue #1305 renamed the tiers and gave them new
-    // colours; the factors are carried over one to one from the old tiers (the Epic one was measured on gold) until the
-    // designer measures them again, Legendary has a provisional one (it has no equipment yet).
+    // The factors of each tier for the floor glow and for the flash of the piece (issue #1354): measured in the picture so
+    // that every tier shows its colour as strongly as Vampiric, the blood red, which stays the yardstick (factor of the glow
+    // 0.76, of the flash 1). Measure: the colour distance (Delta E in CIE-Lab) between a piece of the tier and the same
+    // piece without flash and glow, same item, same distance, over a whole turn of the piece
+    // (tools/beute-farbstaerke.py). The first measure of the old factors (they came from the old tier colours and from
+    // gold) gave the floor glow of green 1.50 times, of blue 1.24 times and of purple 0.55 times the strength of
+    // Vampiric - the verdict of the client: "green and blue are quite strong, purple quite weak".
     private static readonly IReadOnlyDictionary<ItemTier, float> GlowFactors = new Dictionary<ItemTier, float>
     {
-        [ItemTier.Common] = 1.25f,
-        [ItemTier.Rare] = 0.98f,
-        [ItemTier.Epic] = 0.40f,
-        [ItemTier.Legendary] = 0.75f,
+        [ItemTier.Common] = 0.95f,
+        [ItemTier.Rare] = 0.94f,
+        [ItemTier.Epic] = 0.78f,
+        [ItemTier.Legendary] = 0.71f,
         [ItemTier.Vampiric] = 0.76f,
     };
+
+    private static readonly IReadOnlyDictionary<ItemTier, float> FlashFactors = new Dictionary<ItemTier, float>
+    {
+        [ItemTier.Common] = 1.16f,
+        [ItemTier.Rare] = 1.20f,
+        [ItemTier.Epic] = 1.27f,
+        [ItemTier.Legendary] = 0.92f,
+        [ItemTier.Vampiric] = 1.00f,
+    };
+
+    /// <summary>The factor of <paramref name="tier"/> for the strength of the flash of a model.</summary>
+    public static float FlashFactor(ItemTier tier) =>
+        FlashFactors.TryGetValue(tier, out var factor)
+            ? factor
+            : throw new ArgumentOutOfRangeException(nameof(tier), tier, "This tier has no factor for its flash.");
 
     /// <summary>The factor of <paramref name="tier"/> for the strength of its floor glow.</summary>
     public static float GlowFactor(ItemTier tier) =>
@@ -168,6 +186,9 @@ public static class LootShimmer
     /// <summary>How far a model's surface is blended toward the colour of its tier at flash <paramref name="level"/> (0..1).</summary>
     public static float FlashAmount(float level) => FlashLow + ((FlashHigh - FlashLow) * level);
 
+    /// <summary>How far a model of <paramref name="tier"/> is blended toward its colour at flash <paramref name="level"/>: <see cref="FlashAmount(float)"/> times the factor of the tier, never above 1.</summary>
+    public static float FlashAmount(float level, ItemTier tier) => MathF.Min(FlashAmount(level) * FlashFactor(tier), 1f);
+
     /// <summary>How far a weapon's small picture is blended toward the colour of its tier at flash <paramref name="level"/> (0..1).</summary>
     public static float PictureFlashAmount(float level) => PictureFlashLow + ((PictureFlashHigh - PictureFlashLow) * level);
 
@@ -185,8 +206,11 @@ public static class LootShimmer
     {
         var sixteenths = GlowLowSixteenths
             + MathF.Round(Wave(seconds, GlowPeriod, Phase(id)) * (GlowHighSixteenths - GlowLowSixteenths));
-        return MathF.Min(sixteenths / 16f * GlowFactor(tier), GlowShareLimit);
+        return ClampedShare(sixteenths, GlowFactor(tier));
     }
+
+    /// <summary>The share for <paramref name="sixteenths"/> of the dot pattern times <paramref name="factor"/>, never above <see cref="GlowShareLimit"/>.</summary>
+    public static float ClampedShare(float sixteenths, float factor) => MathF.Min(sixteenths / 16f * factor, GlowShareLimit);
 
     /// <summary>The height above the floor at which the glow of piece <paramref name="id"/> lies, in metres.</summary>
     public static float GlowLiftOf(int id) => GlowLift + (GlowLiftStep * (((id % GlowLiftSteps) + GlowLiftSteps) % GlowLiftSteps));
