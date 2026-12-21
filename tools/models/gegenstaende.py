@@ -128,7 +128,7 @@ def abnutzen(arr, rect, seed, dichte=1.0):
         for k in range(rng.integers(3, 7)):
             if 0 <= x + dx * k < w and 0 <= y + dy * k < h:
                 sub[y + dy * k, x + dx * k] = dunkel
-    for _ in range(int(3 * dichte)):                                  # Dellen: kleine matte Flecken mit heller Kante
+    for _ in range(int(1 * dichte)):                                  # Dellen: kleine matte Flecken mit heller Kante
         cx, cy = rng.integers(5, w - 5), rng.integers(5, h - 5)
         r = rng.integers(2, 4)
         sub[cy - r:cy + r, cx - r:cx + r] = mat
