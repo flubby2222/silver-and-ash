@@ -164,7 +164,7 @@ public class PhotoSceneTests
             "knives-reload-down", "knives-reload-up", "hud-knives", "knives-stone-8m",
             "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-blade-2m", "loot-shimmer-rifle-2m", "loot-shimmer-blunderbuss-2m", "loot-shimmer-long-3m", "loot-shimmer-pair-3m",
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
-            "loot-prompt-common", "loot-prompt-rare", "loot-prompt-epic", "loot-prompt-vampiric",
+            "loot-items-3m", "loot-prompt-common", "loot-prompt-rare", "loot-prompt-epic", "loot-prompt-vampiric",
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-hud-long", "weapon-pictures-inventory",
             "texture-wall-d", "texture-floor-d", "texture-floor-e", "texture-ceiling-d", "texture-ceiling-e", "texture-ceiling-f",
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
