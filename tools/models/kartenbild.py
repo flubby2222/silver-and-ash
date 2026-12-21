@@ -30,10 +30,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 HELL = (150, 153, 158)  # Umriss aus der Palette (Stein), hebt das Stueck vom dunklen Fenster ab
+SPREIZEN = [70, 235]    # Standard-Kontrast, gilt fuer jeden Eintrag ohne eigene Angabe
+# Ein Stueck = ein Eintrag; name = Kennung im Code (WeaponKind/ItemKind), damit das Spiel per Name zuordnet.
+# Die Pfeilrichtung der Modelle ist +z (Muendung/Spitze); "seite" legt sie nach rechts.
 TABELLE = [
-    dict(name="axe", modell="hunters_axe", ansicht="oben", drehung=30, ohne=["flash"], rand=1, umriss=HELL, spreizen=[70, 235]),
-    dict(name="rifle", modell="rifle", ansicht="seite", drehung=0, ohne=["flash", "muzzle"], rand=1, umriss=HELL, spreizen=[70, 235]),
-    dict(name="crossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=1, umriss=HELL, spreizen=[70, 235]),
+    dict(name="SilverBlade", modell="blade_whole", ansicht="oben", drehung=20),
+    dict(name="Pistol", modell="pistol", ansicht="seite", ohne=["flash"]),
+    dict(name="Club", modell="club", ansicht="oben", drehung=20),
+    dict(name="Rifle", modell="rifle", ansicht="seite", ohne=["flash", "muzzle"]),
+    dict(name="Blunderbuss", modell="blunderbuss", ansicht="seite", ohne=["flash", "muzzle"]),
+    dict(name="HuntersAxe", modell="hunters_axe", ansicht="oben", drehung=30, ohne=["flash"]),
+    dict(name="Whip", modell="whip_rest", ansicht="oben"),
+    dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5),
+    dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20),
 ]
 INK = (16, 11, 20)
 
@@ -112,7 +121,7 @@ def render_stueck(sc, cam, e, W, H, ss, modelle, tmp):
     pts = np.array([tuple(o.matrix_world @ v.co) for o in sichtbar for v in o.data.vertices], np.float64)
     r, u, look = basis(e["ansicht"], e.get("drehung", 0), e.get("az", 0), e.get("el", 0))
     x, y = pts @ np.array(r), pts @ np.array(u)
-    rand = e.get("rand", 2) * ss / ss  # in Bildpunkten (1x) der Fenstergroesse
+    rand = e.get("rand", 3) * ss / ss  # in Bildpunkten (1x) der Fenstergroesse
     px = W - 2 * rand * W / W  # nutzbare Breite in Bildpunkten
     py = H - 2 * rand
     bw, bh = x.max() - x.min(), y.max() - y.min()
@@ -186,9 +195,9 @@ def main():
     for e in tabelle:
         if nur and e["name"] not in nur:
             continue
-        e = dict(e); e["rand"] = e.get("rand", 2) * A.faktor
+        e = dict(e); e["rand"] = e.get("rand", 3) * A.faktor
         roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
-        bild = verkleinern(roh, A.ss, pal, e.get("hell", A.hell), tuple(e.get("umriss", INK)), e.get("spreizen"))
+        bild = verkleinern(roh, A.ss, pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
         png_schreiben(os.path.join(A.out, e["name"] + ".png"), bild)
         print("kartenbild", e["name"], bild.shape[1], "x", bild.shape[0], "Farben", len({tuple(p) for p in bild.reshape(-1, 4)}))
 
