@@ -322,12 +322,12 @@ public sealed partial class GameWorld
     /// (<paramref name="piece"/> is null), <paramref name="extraSilver"/> instead (decision record 0006); 0 = nothing
     /// (chests pass 0: they never give silver, issue #1304).
     /// </summary>
-    private void DropEquipment(Equipment? piece, int extraSilver, Vector3 place)
+    private EquipmentDrop? DropEquipment(Equipment? piece, int extraSilver, Vector3 place)
     {
         if (piece is null)
         {
             Drop(LootKind.Silver, extraSilver, place);
-            return;
+            return null;
         }
 
         if (piece.Weapon is { } found)
@@ -341,5 +341,6 @@ public sealed partial class GameWorld
             : new ItemDrop(_nextEquipmentDropId++, piece.Item!.Value, place);
         _equipmentDrops.Add(drop);
         _events.Add(new EquipmentDropped(drop.Id, piece, place));
+        return drop;
     }
 }

@@ -72,6 +72,7 @@ public sealed partial class GameWorld
     // Issue #974: the loot plan of the run - which chests hold equipment, which combat rooms leave a key for sure -
     // and whether a weapon has dropped yet (Gorm gives one if not).
     private readonly IReadOnlySet<int> _chestsWithEquipment;
+    private readonly Dictionary<int, Equipment> _chestPieces = [];
     private readonly IReadOnlyDictionary<int, int> _guaranteedKeys;
     private bool _weaponDropped;
     private readonly LootGuarantee _lootGuarantee;

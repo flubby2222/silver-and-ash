@@ -468,7 +468,8 @@ public class WeaponEffectTests
         var weapon = Assert.IsType<WeaponKind>(dropped.Piece.Weapon);
         var effect = Assert.IsType<StatusKind>(world.WeaponEffects.Of(weapon));   // the share is 1: it carries one
 
-        RunTicks(world, PlayerInput.None, SimulationClock.TicksPerSecond);
+        // Issue #1339: the piece hovers over the chest and can be taken only after its reveal.
+        RunTicks(world, PlayerInput.None, ChestRevealTiming.TotalTicks(dropped.Piece.Tier));
         Face(world.Player, world.EquipmentDrops[0].Position);
         world.Tick(PlayerInput.None with { Interact = true });
 
