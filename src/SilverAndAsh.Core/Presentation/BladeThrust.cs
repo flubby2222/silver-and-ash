@@ -74,6 +74,13 @@ public static class BladeThrust
     public const float WindUpProgress = 0.25f;
 
     /// <summary>
+    /// Where in the table the thrust is really forward (issue #977): the grip has run out of the pull-back and stands at its
+    /// forward point (progress 0.41 to 0.43). A hit stops the picture here (<see cref="MeleeModelFiles.ImpactShare"/>), not at
+    /// <see cref="WindUpProgress"/>, where the blade is drawn back farthest.
+    /// </summary>
+    public const float ImpactProgress = 0.42f;
+
+    /// <summary>
     /// The table's progress as drawn (issue #977): the thrust's own <paramref name="swing"/>, but never less than the charge's
     /// share of the pull-back (<paramref name="windUp"/>, 0 at rest to 1 fully charged). While charging the blade goes softly
     /// along the pull-back; after the release the thrust goes on from there, and the wind-up ebbing off slowly

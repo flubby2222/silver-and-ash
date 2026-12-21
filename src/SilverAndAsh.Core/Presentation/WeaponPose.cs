@@ -137,7 +137,7 @@ public static class WeaponPose
     private static readonly ImmutableDictionary<WeaponKind, MeleeModelFiles> MeleeModels =
         new Dictionary<WeaponKind, MeleeModelFiles>
         {
-            [WeaponKind.SilverBlade] = new("blade_fist.glb", "blade_fist_hand.glb", BladeParts) { Thrusts = true, SwingSecondsFixed = BladeThrust.Seconds },
+            [WeaponKind.SilverBlade] = new("blade_fist.glb", "blade_fist_hand.glb", BladeParts) { Thrusts = true, SwingSecondsFixed = BladeThrust.Seconds, ImpactShare = BladeThrust.ImpactProgress },
             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees },
             [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, SleeveFollowsBend = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres, RestGripRollDegrees = AxeRestGripRollDegrees, RestGripPitchDegrees = AxeRestGripPitchDegrees },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)

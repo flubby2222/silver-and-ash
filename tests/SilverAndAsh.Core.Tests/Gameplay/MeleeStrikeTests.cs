@@ -45,9 +45,11 @@ public class MeleeStrikeTests
     [Fact]
     public void Close_to_the_player_the_cone_is_wider()
     {
-        // 0.8 m to the side, 0.5 m ahead: 58 degrees seen from the eyes - outside a cone starting there.
-        // Seen from the tip behind the eyes it is well inside.
-        var body = new CylinderBody(new Vector3(Eye.X + 0.8f, 0f, Eye.Z + 0.5f), BodyRadius, BodySizes.Dummy.Height);
+        // 0.5 m to the side, 0.5 m ahead: 45 degrees seen from the eyes - outside a cone of 60 degrees starting there.
+        // Seen from the tip behind the eyes it is 24 degrees off: well inside. (Issue #977: the blade's cone went from 90
+        // to 60 degrees, so the body that stood 0.8 m aside, 36 degrees off from the tip, moved to 0.5 m: the rule - close
+        // enemies at the side are hit because the cone starts behind the eyes - is the same.)
+        var body = new CylinderBody(new Vector3(Eye.X + 0.5f, 0f, Eye.Z + 0.5f), BodyRadius, BodySizes.Dummy.Height);
 
         Assert.True(Hits(body));
     }
