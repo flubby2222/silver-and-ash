@@ -122,6 +122,100 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 21.12.2026 (#1046 Armbrust, #1043 Starker Ghul, #1044 Peitsche; vorläufig bis zum Spieltest)
+
+**Anlass:** Drei Beobachtungen des Menschen vom 08.12. („Armbrust ist viel zu schwach“, „Großer Ghoule zu schwach (2 headshots)“, „Peitsche ist gegenwärtig sehr stark“). Seither kamen fünf Stufenfarben, Beute von Gegnern und die Wartezeit nur in der Hand (#1146); die Messung rechnet mit dem heutigen Stand von `main`. Pistole, Klinge und Gruftwächter bleiben (Urteile des Menschen).
+
+**Werte (Vorher → Nachher, `assets/balance.json` und `Balance.Default` gleich):**
+
+| Wert | Vorher | Nachher | Issue |
+|---|---|---|---|
+| `stakeCrossbow.damage` | 100 | 180 | #1046 |
+| `stakeCrossbow.reloadTime` | 3 s | 3 s (bleibt, siehe unten) | #1046 |
+| `variants.ghoul.healthFactor` (Starker Ghul, Leben) | 2 (200) | 2,5 (250) | #1043 |
+| Peitsche (`whip`): Kegelwinkel | 50° | 26° | #1044 |
+| Peitsche (`whip`): `coneStartBehind` (Kegelspitze hinter den Augen) | 0,6 m | 2,0 m | #1044 |
+
+**Messung 1 – Schaden je Sekunde samt Nachladen** (Zyklus = (Magazin − 1) · Abklingzeit + max(Abklingzeit, Nachladen)):
+
+| Waffe | Schaden je Sekunde |
+|---|---|
+| Klinge / Axt / Keule | 100 / 100 / 91 |
+| Peitsche | 64 |
+| Wurfmesser | 68 |
+| Donnerbüchse (nur nah) | 60 |
+| Gewehr | 48 |
+| Pistole | 43 |
+| Armbrust vorher | **33** (die schwächste Waffe) |
+| Armbrust nachher (180 Schaden, Nachladen 3 s) | **60** |
+
+**Messung 2 – Treffer bis zum Tod (Körper / Kopf, Fernwaffen haben den Kopfbonus: Pistole ×3, Gewehr ×3, Armbrust ×2, Messer ×2):**
+
+| Gegner | Klinge | Keule | Axt | Peitsche | Pistole | Gewehr | Armbrust | Messer |
+|---|---|---|---|---|---|---|---|---|
+| Ghul (100) | 3 | 2 | 2 | 3 | 3 / 1 | 2 / 1 | 1 / 1 | 2 / 1 |
+| Starker Ghul vorher (200) | 5 | 4 | 3 | 5 | 6 / **2** | 3 / 1 | 2 / 1 | 3 / 2 |
+| Starker Ghul nachher (250) | 7 | 5 | 4 | 6 | 8 / **3** | 4 / 2 | 2 / 1 | 3 / 2 |
+
+Die Armbrust zeigt die Spalte mit 180 Schaden (Kopf 360); mit den alten 100 hätte sie den Starken Ghul (250) erst mit 3 Körpertreffern oder 2 Kopftreffern gefällt.
+
+**Messung 3 – Zeit bis zum ersten Schlag des Ghuls** (Tempo 5 m/s, Ausholen 0,5 s, Reichweite 1,6 m, Starker Ghul 2,08 m; ebene Räume, nachgerechnet): Aus der Reichweite der Waffe hat man vor dem ersten Schlag rund 0,6 s (Klinge: Treffer bei 0 und 0,4 s = 2 Treffer, 80 Schaden), (Axt: nur 1 Treffer, 80 Schaden, der zweite käme bei 0,8 s), 0,5 s (Keule: 1 Treffer, 50 Schaden; beim normalen Ghul 0,68 s und 2 Treffer). Die Peitsche zieht den Ghul beim ersten Treffer auf 1,5 m heran; er steht rund 0,3 s still (`knockbackTime`) und holt dann 0,5 s aus: der erste Schlag kommt etwa 0,8 s nach dem ersten Peitschentreffer, dazwischen liegen zwei Treffer (Zeit 0 und 0,7 s), also 90 Schaden. Fernwaffen sehen den Ghul ab 12 m: Fenster (12 − 2,08) / 5 + 0,5 ≈ 2,5 s. Ein Starker Ghul mit 250 Leben fällt darin mit sauberen Kopftreffern weiter vor dem ersten Schlag: Pistole (105 je Kopftreffer) trifft bei 0, 0,7 und 1,4 s, der dritte Treffer (315) tötet nach 1,4 s; Wurfmesser (180 je Kopftreffer): 2 Treffer, tot nach 1,0 s; Gewehr: 2 Kopftreffer (480), tot nach 1,4 s; Armbrust: 1 Kopftreffer (360), sofort. Mit 200 Leben waren es bei der Pistole 2 Treffer (0,7 s). Die 250 Leben verlangen also nur einen Treffer mehr; wer nur den Körper trifft, braucht mit der Pistole 8 Treffer.
+
+**Messung 4 – Gruppen (Peitsche, #1044):** Die Beobachtung des Menschen vom 21.12. („die Peitsche trifft viele Gegner auf einmal“) misst man nicht mit einem Gegner. `tools/gruppen-treffer.py` setzt 5 Ghule zufällig (gleichmäßig nach Fläche) in einen 90°-Sektor vor dem Spieler und wendet die Trefferregel von `MeleeStrike.Hits` an (Körpermitte im Kegel, Kegelspitze 0,6 m hinter den Augen, Reichweite bis zum Körperrand, Ghul Radius 0,4 m und Höhe 1 m, Augen 1,6 m; ohne Wände und ohne Heranziehen, das die Peitsche eher noch stärker macht):
+
+| Schaden je Sekunde bei 5 Ghulen | bis 6 m | bis 3 m |
+|---|---|---|
+| Klinge | 83 | 331 |
+| Keule | 69 | 272 |
+| Axt | 112 | 447 |
+| Peitsche (Winkel 50, Spitze 0,6, vorher) | **191** | 181 |
+| Peitsche (Winkel 30, Spitze 0,6; bricht den Fuß-Test) | 95 | 57 |
+| Peitsche (26° / Spitze 2,0, nachher) | **124** | 129 |
+
+Die Peitsche ist also in größerem Raum (Gegner bis 6 m verteilt) die Gruppenwaffe, mit fast dem Doppelten der Axt, nahe am Körper dagegen schwächer als Axt und Klinge. Das stützt die Beobachtung. Ein Winkel von 30 allein (Spitze 0,6) holte sie zwar in die Nähe der Axt zurück (95 gegen 112), bricht aber den Fuß-Test; gewählt wurde 26° mit Spitze 2,0 (124 gegen 112, Entscheidung 3).
+
+
+**Pfadsuche (#535):** noch **offen**. Ein Fundbericht dort zeigt, dass Ghule an Stufen ab 0,5 m stehen bleiben. „Erst Pathing lösen“ ist also nicht erfüllt. Die Messungen oben hängen nicht an der Wegsuche (Treffer bis zum Tod, freie Zeit auf ebenem Boden), sagen aber nichts über Stufen, Podeste und Gruben. Beim Spieltest darauf achten, ob der Starke Ghul zäher oder nur festgesteckt wirkt.
+
+**Bot-Durchläufe** (`BotRun fight --seeds 1..6 --weapon all`, 0 Funde vorher und nachher; der Bot gewinnt mit keiner Waffe und ist eine untere Schranke; er zieht nicht mit der Peitsche und führt kein Gewehr, keine Donnerbüchse, keine Keule, keine Messer). Besiegte Kampfräume je Seed 1–6:
+
+| Waffe | Vorher | Nachher |
+|---|---|---|
+| Klinge | 5, 5, 1, 2, 5, 2 (20) | 5, 3, 1, 2, 3, 2 (16) |
+| Axt | 4, 5, 4, 3, 4, 2 (22) | 4, 5, 4, 3, 4, 2 (22) |
+| Peitsche | 4, 2, 3, 4, 3, 2 (18) | 4, 2, 3, 4, 3, 2 (18) |
+| Armbrust | 2, 0, 2, 2, 1, 2 (9) | 2, 0, 2, 2, 1, 2 (9) |
+| Pistole | 0, 2, 2, 2, 1, 2 (9) | 0, 2, 2, 2, 1, 2 (9) |
+
+Die Armbrust räumt im Bot gleich viele Räume (der Bot schießt nur einmal je Nachladen und stirbt an den ersten Gruppen), richtet aber mit 180 Schaden deutlich mehr an: Schaden an Gegnern in Seed 1–6 zusammen 9520 statt 5520 (+72 %). Die Klinge verliert je zwei Räume in Seed 2 und 5, zusammen vier (20 auf 16), an zähe Starke Ghule; das ist die gewollte Folge von 250 Leben. Der Bericht (`BalanceReport --compare`, 500 Seeds): Gegnerleben (mit Gorm) 12681 → 13125 (+443), Zeit mit der Klinge 2,11 → 2,19 min, Gesamtzeit 10,92 → 10,99 min; Erfahrung, Stufe, Schlüssel und Heilung unverändert.
+
+**Entscheidungen:**
+
+1. **Armbrust (#1046):** Schaden 100 → 180; das Nachladen bleibt bei 3 s, weil Klang, Haltung und Foto-Szenen an dieser Zeit hängen (drei Tests und `photo-scenes.txt` wurden rot, als ich 2,5 s probierte, und ein Test verlangt, dass sie langsamer lädt als alle anderen Fernwaffen; das hätte Code verlangt, also nicht angefasst). Ein Treffer tötet einen Ghul weiter, ein Kopftreffer (360) einen Starken Ghul bis 360 Leben; der Bolzen durchschlägt weiter vier Gegner (`pierce` 4). Mit 60 statt 33 Schaden je Sekunde ist sie keine Notlösung mehr, bleibt aber unter Klinge und Axt (100) und lädt am langsamsten aller Fernwaffen. Nicht angefasst: Durchschlag, Kopfbonus ×2, Magazin 1.
+2. **Starker Ghul (#1043):** `healthFactor` 2 → 2,5. Mit 200 Leben fiel er mit zwei Pistolen-Kopftreffern; jetzt sind es drei. Ehrlich: Mit sauberen Kopftreffern fällt er weiter vor dem ersten Schlag (Messung 3); die 250 verlangen nur einen Treffer mehr. Der Wert bleibt, er ist Sache des Spieltests. Schaden (×1,25), Größe und Reichweite bleiben.
+3. **Peitsche (#1044): Kegel enger, Spitze weiter hinten, und nichts mehr hinter dem Spieler.** Die Messung mit Gruppen (Messung 4) zeigt sie auf Entfernung als Gruppenwaffe; Winkel 30 allein bricht den Fuß-Test (kleinster Winkel mit der alten Spitze: 48). Raster `tools/peitschen-raster.py` (Winkel 26–50 × Spitze 0,6–2,0): Ein enger Kegel mit weit nach hinten verlegter Spitze bleibt dicht am Körper breit (der Ghul am Fuß wird getroffen) und weit vorn schmal. Gewählt: **Winkel 26, `coneStartBehind` 2,0** (Schaden 45, Abklingzeit 0,7, Reichweite 6 und Heranziehen bleiben). Mit der Spitze 1,8 (Winkel 26: 116 / 113) ging der Fuß-Test noch rot (Spielerradius 0,35 m); ab 2,0 besteht er. Die Reichweite zählt weiter von den Augen, nicht von der Spitze.
+
+   **Korrektur nach dem Review: Die weite Spitze traf hinter den Spieler.** Meine frühere Aussage „nichts hinter dem Spieler wird neu getroffen“ war falsch: Das Raster prüfte nur einen Ghul (Achse bis 1 m hoch) und zählte Punkte gegen die alte Peitsche. Reviewer und Tester fanden: Fledermaus 1 m hinter dem Spieler 40 → 0 Leben, Gruftwächter 1,2 m dahinter 300 → 295 (Raster 0,05 m, Körpermitte mehr als 0,3 m hinter den Augen: Fledermaus, Gorm und Gruftwächter 262 Treffer statt 14). Die 14 Treffer der alten Werte (50° / 0,6) liegen alle dort, wo sich Körper und Spieler überschneiden würden (Abstand unter Spielerradius plus Körperradius: nicht erreichbar); mit 26° / 2,0 sind es erreichbare Lagen. **Das ist jetzt im Code behoben, nicht im Wert:** `MeleeStrike.Hits` trifft keinen Körper, der GANZ hinter der Ebene durch die Augen quer zur Blickrichtung liegt (`Vector3.Dot(zumKörper, Blickrichtung) < -Körperradius`), gleich welche Kegelspitze; wie die Reichweitenprüfung zählt sie den Radius mit, eine Waffen-Ausnahme gibt es nicht. Das gilt für alle Nahkampfwaffen und für die Blutbolzen, die das Parierschild zerschlägt (derselbe Aufruf). Tests: `MeleeBehindTests` (Klinge und Peitsche mit den Werten aus `Balance.Default`, alle Körperformen, auch die Fledermaus über Augenhöhe, Neigungen 0 bis ±70°; dazu ein echter Peitschenschwung gegen Fledermaus und Gruftwächter dahinter und ein Blutbolzen dahinter; ohne die neue Zeile werden 8 dieser Tests rot). „Hinten“ ist im Test unabhängig von der Formel gerechnet: Lage auf dem Boden, von der waagerechten Blickrichtung aus.
+
+   **Was die Regel an anderen Waffen ändert** (`python tools/peitschen-raster.py --pruefen --alt --raster 0.1`: Abtastung ±8 m, fünf Körperformen, Neigungen 0 / ±20 / ±45 / ±70°, ohne gegen mit Regel; „erreichbar“ = Körper überschneidet den Spieler nicht): Klinge 13 von 14055 Treffern verloren, **0 erreichbare**; Keule 27 von 22829, **0 erreichbare**; die alte Peitsche (50° / 0,6) 9 von 35869, 0 erreichbare. **Die Jägeraxt verliert 507 von 72757 Treffern (0,7 %), davon 144 erreichbare:** Körper, deren Mitte mehr als ihr Radius hinter der Augenebene liegt; ihr Schwung (150°) hat sie bisher getroffen. Die bestehende Axt-Prüfung (`HuntersAxeTests.One_swing_of_the_axe_hits_every_ghoul_in_its_wide_cone_but_not_the_one_beside_it`: Ghule 72° von der Spitze entfernt, rund 0,11 m hinter der Augenebene) bleibt unverändert und grün, weil der Radius des Ghuls (0,4 m) mehr als diese 0,11 m beträgt. Die Regel nimmt nur Treffer weg, neue kommen für keine Waffe hinzu. Die Peitsche 26° / 2,0 verliert 176 erreichbare Treffer (von 19735 ohne Regel), und genau das sind die Treffer hinter dem Spieler.
+
+   **Grenze der Regel, offen genannt:** Wer die Ebene nur teilweise verlässt, wird noch getroffen: Keule und Axt treffen weiter Körper dicht neben und knapp hinter der Ebene, wie bisher (Axt: bis etwa den Radius des Körpers hinter der Ebene), und bei geneigtem Blick, wenn die Ebene schräg liegt, auch Körper, die auf dem Boden hinter dem Spieler stehen (der Ghul unten, auf den man hinabblickt, oder die Fledermaus oben; Keule ab etwa 45°, Axt ab etwa 0–10° Neigung). Das ist keine Verschlechterung, aber auch nicht behoben. **Klinge und Peitsche: bei keiner der geprüften Lagen (alle Körperformen und -höhen, Neigung bis ±70°) ein erreichbarer Treffer, dessen Körpermitte waagerecht hinter dem Spieler liegt** (Messung: 0).
+
+   **Neu getroffen gegenüber der alten Peitsche, nach der Regel** (alle Körperformen, Blick waagerecht, Raster 0,05 m): erreichbar sind nur 38 Punkte (Gruftwächter 14, Fledermaus in Augenhöhe 10, Ghul 2, Fledermaus tief und hoch je 6), alle 0,4–0,75 m vor der Augenebene und höchstens 0,6 m daneben, also vor dem Spieler; keiner hinten (z < 0). **Seitliche Toleranz, offen:** Gegen einen Ghul bei 3 m trifft die Peitsche nur noch bis 18° neben der Blickrichtung (vorher 27°; bei 1,5 m 20° statt 27°, bei 6 m 16° statt 20°). Ob man einzelne Gegner noch verzeihend genug trifft, wenn man etwas daneben zielt, entscheidet der Spieltest.
+
+| 5 Ghule, Schaden/s | Vorher (50° / 0,6) | Nachher (26° / 2,0) | Axt |
+|---|---|---|---|
+| bis 6 m | 191 | **124** | 112 |
+| bis 3 m | 181 | **129** | 447 |
+| Ghul am Fuß (Test) | trifft | trifft | |
+| Einzelziel geradeaus 1,5–6 m | trifft | trifft | |
+
+Peitschenwerte und die Regel „kein Körper ganz hinter der Blickebene“ geändert; alle bestehenden Tests unverändert, volle Core-Suite grün (8297 Tests, Release). Bot-Lauf `fight --weapon whip`, Seeds 1–6: 17 statt 18 Räume (5, 2, 3, 2, 3, 2), 0 Funde; mit der Klinge 16 Räume (5, 3, 1, 2, 3, 2), 0 Funde. Offen im Spieltest: trifft sie noch zu viele auf einmal, trifft sie einzelne Gegner noch zuverlässig, auch seitlich?
+
+**Gegenprobe:** Beim Probelauf mit Nachladen 2,5 s wurden vier Tests rot (Haltung der Armbrust, „langsamer als jede andere Fernwaffe“, Länge der Nachlade-Datei, `photo-scenes.txt`); deshalb bleibt die Zeit bei 3 s. `balance.json` und `Balance.Default` wurden gemeinsam geändert (Test `The_shipped_file_holds_exactly_the_standard_values` grün); die Tests rechnen mit `Balance.Default`.
+
+**Vorläufig bis zum Spieltest.** Offen sind die Urteile zu Armbrust, Starkem Ghul und Peitsche (Zeilen 48–50 in `docs/spieltest-liste.md`).
+
 ### Zwischenschritt – 20.12.2026 (#1306, eine Kistenart: Inhalt nach Ort und Schloss, vorläufig)
 
 **Anlass:** Entscheidung des Menschen in der Fragerunde #1268: Jede Kiste sieht gleich aus, egal was drin ist; die vier Arten (Beggar, Guard, King, Vampire, `ChestTier`) entfallen. Der Ort bestimmt die Chancen auf die Stufe des Inhalts (Kampfraum schwach, Schatzraum besser, Geheimraum am besten), eine verschlossene Kiste hat deutlich bessere Chancen, und Vampiric gibt es nur aus verschlossenen Kisten. Der Korridor `loot.piecesPerLevel` (2 bis 4) bleibt.
