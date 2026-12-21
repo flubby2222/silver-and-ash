@@ -50,6 +50,31 @@ public enum SoundKind
     /// <summary>A chest opens.</summary>
     ChestOpened,
 
+    /// <summary>
+    /// The reveal of a chest's contents of tier Common: strike 1 of 5 (issue #1340, <see cref="ChestRevealStarted"/>). Version B2 of the
+    /// listening test of issue #1310: soft strokes in a rising run over a fast, driving track, the fanfare A5 as the sound of the find.
+    /// Starts when the lid is wide open; the strikes fall on the ticks of <see cref="ChestRevealTiming"/>.
+    /// </summary>
+    ChestRevealCommon,
+
+    /// <summary>The reveal of a piece of tier Rare: two strikes (issue #1340), the first one is the Common one played through.</summary>
+    ChestRevealRare,
+
+    /// <summary>The reveal of a piece of tier Epic: three strikes (issue #1340).</summary>
+    ChestRevealEpic,
+
+    /// <summary>The reveal of a piece of tier Legendary: four strikes (issue #1340).</summary>
+    ChestRevealLegendary,
+
+    /// <summary>The reveal of a piece of tier Vampiric: five strikes, the last one the highest A5 (issue #1340).</summary>
+    ChestRevealVampiric,
+
+    /// <summary>
+    /// A piece is found for the first time, over all runs: the sound of "unlocked" (F3 of the listening test of issue #1310, 1.4 s,
+    /// not metallic). Ready in the pack, but no event asks for it yet: the saving of discovered pieces (issue #1312) does not exist.
+    /// </summary>
+    PieceUnlocked,
+
     /// <summary>A player picks up silver.</summary>
     SilverTaken,
 
@@ -557,6 +582,7 @@ public static class SoundBoard
         // Doors, chests and what is picked up.
         Sound<DoorOpened>(table, SoundKind.DoorOpened);
         Sound<ChestOpened>(table, SoundKind.ChestOpened);
+        Sound<ChestRevealStarted>(table, started => Lookup(ChestRevealKinds, started.Tier));
         Sound<SilverTaken>(table, SoundKind.SilverTaken);
         Sound<PickupTaken>(table, taken => Lookup(PickupKinds, taken.Kind));
         Sound<KeyTaken>(table, SoundKind.KeyTaken);
@@ -631,6 +657,17 @@ public static class SoundBoard
         hit.Kind == DamageKind.Burn ? null
         : hit.Critical ? SoundKind.GormHeadHurt
         : SoundKind.GormHurt;
+
+    /// <summary>The sound of the reveal of a chest's contents by the tier of the piece (issue #1340): one file per tier, no branch.</summary>
+    private static readonly ImmutableDictionary<ItemTier, SoundKind> ChestRevealKinds =
+        new Dictionary<ItemTier, SoundKind>
+        {
+            [ItemTier.Common] = SoundKind.ChestRevealCommon,
+            [ItemTier.Rare] = SoundKind.ChestRevealRare,
+            [ItemTier.Epic] = SoundKind.ChestRevealEpic,
+            [ItemTier.Legendary] = SoundKind.ChestRevealLegendary,
+            [ItemTier.Vampiric] = SoundKind.ChestRevealVampiric,
+        }.ToImmutableDictionary();
 
     /// <summary>The sound of picking up a consumable; one without an entry is silent.</summary>
     private static readonly ImmutableDictionary<ConsumableKind, SoundKind> PickupKinds =
