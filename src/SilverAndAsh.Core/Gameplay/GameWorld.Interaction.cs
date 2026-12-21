@@ -130,24 +130,30 @@ public sealed partial class GameWorld
         _events.Add(new ChestOpened(chest.Id, opener.Id) { Place = chest.Position });
     }
 
-    // The contents jump out towards the opener and fall to the floor in front of the chest - still in its cell, so
-    // never into a wall. A chest holds equipment only: no silver and no blood vial (issue #1304) - those come from
-    // the dead.
+    // The contents are revealed above the chest (issue #1339, ChestReveal): the piece is there from the tick the lid is open,
+    // but hovers over the chest and cannot be taken until the reveal is over. A chest holds equipment only: no silver and
+    // no blood vial (issue #1304) - those come from the dead.
     private void DropChestContents(Chest chest)
     {
-        var towards = FacingTowards(chest.Position, chest.OpenerPosition);
-        var lid = new Vector3(0f, Chest.Height, 0f);
-        const float Out = 0.8f;
-
         // Equipment from the loot pool (decision record 0008), at least of the tier planned for the chest and never above
         // its highest (Vampiric only from a chest made locked, issue #1306) - if the loot plan of the run gave this chest
         // some (issue #974). The draw comes from the pool's own generator, so keys, silver and
         // fights do not shift with it (chests roll no silver or vials any more, issue #1304).
-        if (_chestsWithEquipment.Contains(chest.Id))
+        var chosen = _chestPieces.GetValueOrDefault(chest.Id);
+        if (chosen is null && !_chestsWithEquipment.Contains(chest.Id))
         {
-            var side = Vector3.Transform(towards, Matrix4x4.CreateRotationY(-MathF.PI / 5f));
-            var kind = _lootGuarantee.ChestKinds.TryGetValue(chest.Id, out var isItem) ? isItem : (bool?)null;
-            DropEquipment(LootPool.Draw(chest.Plan.Tier, item: kind, exact: kind is not null, highestTier: chest.Plan.HighestTier), 0, chest.Position + (side * Out) + lid);
+            return;
         }
+
+        var kind = _lootGuarantee.ChestKinds.TryGetValue(chest.Id, out var isItem) ? isItem : (bool?)null;
+        var piece = chosen ?? LootPool.Draw(chest.Plan.Tier, item: kind, exact: kind is not null, highestTier: chest.Plan.HighestTier);
+        var drop = DropEquipment(piece, 0, chest.Position + new Vector3(0f, ChestRevealTiming.HoverHeight, 0f));
+        drop?.BeginReveal(chest.Id, ChestRevealTiming.TotalTicks(drop.Piece.Tier));
     }
+
+    /// <summary>
+    /// Makes chest <paramref name="chest"/> hold <paramref name="piece"/> instead of a draw from the loot pool (for the
+    /// photo scenes and tests of the reveal, issue #1339: the piece's tier decides how long the reveal is).
+    /// </summary>
+    internal void FillChest(Chest chest, Equipment piece) => _chestPieces[chest.Id] = piece;
 }

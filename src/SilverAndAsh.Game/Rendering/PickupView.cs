@@ -125,27 +125,18 @@ internal sealed class PickupView
 
         var seconds = (ticks + alpha) * (double)SimulationClock.SecondsPerTick;
         DrawFloorGlows(drops, level, seconds, shader);
-        foreach (var drop in drops)
+        foreach (var drop in drops.Where(drop => !drop.IsRevealing))
         {
             var bottom = Vector3.Lerp(drop.PreviousPosition, drop.Position, alpha);
             var flash = LootShimmer.FlashLevel(seconds, drop.Id);
-            var turn = Matrix4x4.CreateRotationY(LootShimmer.TurnOf(seconds, drop.Id));
             var bob = new Vector3(0f, LootShimmer.BobOf(seconds, drop.Id), 0f);
             var tier = TierColours.Of(drop.Piece.Tier, (float)seconds);
-            shader.SetGlow(flash);
-            if (drop is WeaponDrop weapon && models.TryGet(weapon.Kind, out var model))
-            {
-                DrawModel(model, turn * Matrix4x4.CreateTranslation(bottom + bob), tier, flash, shader);
-                continue;
-            }
-
-            var place = turn * Matrix4x4.CreateTranslation(bottom + bob + new Vector3(0f, LootShimmer.BoxHeight, 0f));
-            ShadedBox.Draw(place, BoxOf(drop), Blend(Black, tier, LootShimmer.BoxBrightness(flash)));
+            DrawLyingPiece(drop.Piece, bottom + bob, LootShimmer.TurnOf(seconds, drop.Id), 1f, flash, tier, shader, models);
         }
 
         // The sparks shine by themselves, all in one go.
         shader.SetGlow(1f);
-        foreach (var drop in drops)
+        foreach (var drop in drops.Where(drop => !drop.IsRevealing))
         {
             var bottom = Vector3.Lerp(drop.PreviousPosition, drop.Position, alpha);
             var tier = TierColours.Of(drop.Piece.Tier, (float)seconds);
@@ -156,6 +147,28 @@ internal sealed class PickupView
         }
 
         shader.SetGlow(0f);
+    }
+
+    /// <summary>
+    /// One piece of equipment as it lies (issue #825): its model if it has one, otherwise the bar or box of its kind,
+    /// standing with its bottom at <paramref name="bottom"/>, turned by <paramref name="turn"/> radians round the upright and
+    /// <paramref name="scale"/> times its size, lit up by <paramref name="flash"/> (a step of <see cref="LootShimmer"/>) in
+    /// <paramref name="tier"/>'s colour. The chest reveal draws its flashing models and the rising piece with it (issue #1339).
+    /// Call between BeginFigures and EndFigures; it leaves the glow at <paramref name="flash"/>.
+    /// </summary>
+    public void DrawLyingPiece(
+        Equipment piece, Vector3 bottom, float turn, float scale, float flash, Color tier, LevelShader shader, LootModels models)
+    {
+        shader.SetGlow(flash);
+        var turned = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn);
+        if (piece.Weapon is { } kind && models.TryGet(kind, out var model))
+        {
+            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), tier, flash, shader);
+            return;
+        }
+
+        var place = turned * Matrix4x4.CreateTranslation(bottom + new Vector3(0f, LootShimmer.BoxHeight * scale, 0f));
+        ShadedBox.Draw(place, BoxOf(piece), Blend(Black, tier, LootShimmer.BoxBrightness(flash)));
     }
 
     /// <summary>
@@ -194,10 +207,10 @@ internal sealed class PickupView
     private readonly Dictionary<int, (Vector3 At, IReadOnlyList<GlowDisc> Discs)> _glows = [];
     private Level? _glowLevel;
 
-    private static Vector3 BoxOf(EquipmentDrop drop) => drop switch
+    private static Vector3 BoxOf(Equipment piece) => piece.Weapon switch
     {
-        WeaponDrop { Info.Hand: WeaponHand.Melee } => MeleeBar,
-        WeaponDrop => RangedBar,
+        { } kind when Weapons.Info(kind).Hand == WeaponHand.Melee => MeleeBar,
+        not null => RangedBar,
         _ => ItemBox,
     };
 
@@ -239,8 +252,8 @@ internal sealed class PickupView
         shader.SetPatternOnly(true);
         foreach (var drop in drops)
         {
-            // Still falling: no floor of its own yet.
-            if (drop.Position != drop.PreviousPosition)
+            // Still falling: no floor of its own yet. A piece hovering over its chest has no glow behind it (issue #1339).
+            if (drop.Position != drop.PreviousPosition || drop.Hovers)
             {
                 continue;
             }

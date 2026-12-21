@@ -185,8 +185,10 @@ public class ChestMutationGapTests
     }
 
     [Fact]
-    public void The_piece_of_a_chest_jumps_out_to_its_side_above_the_lid()
+    public void The_piece_of_a_chest_hovers_straight_above_it()
     {
+        // Issue #1339 changed this rule on purpose: the contents no longer jump out to the side above the lid, they are
+        // revealed hovering straight above the chest.
         // No guarantee for kinds here: any piece will do, it is the place that is looked at.
         var balance = WeaponGuaranteeBalance() with { Loot = WeaponGuaranteeBalance().Loot with { GuaranteedWeapons = 0 } };
         var world = new GameWorld(LevelParser.Parse(ChestMap), 5, balance, chests: [new ChestPlan(1, 3, 0, ItemTier.Rare, false, false)]);
@@ -195,13 +197,8 @@ public class ChestMutationGapTests
 
         var chest = world.Chests[0].Position;
         var offset = Assert.Single(events.OfType<EquipmentDropped>()).Position - chest;
-        var towardsPlayer = GameWorld.FacingTowards(chest, world.Player.Position);
 
-        Assert.Equal(Chest.Height, offset.Y, 3);
-        var flat = offset with { Y = 0f };
-        Assert.Equal(0.8f, flat.Length(), 2);
-        // Turned from the line to the player by a fifth of half a turn, to the same side every time (36 degrees).
-        var angle = MathF.Atan2((towardsPlayer.X * flat.Z) - (towardsPlayer.Z * flat.X), Vector3.Dot(towardsPlayer, flat));
-        Assert.Equal(36f, angle * 180f / MathF.PI, 1);
+        Assert.Equal(ChestRevealTiming.HoverHeight, offset.Y, 3);
+        Assert.Equal(0f, (offset with { Y = 0f }).Length(), 3);
     }
 }
