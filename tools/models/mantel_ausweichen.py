@@ -8,7 +8,7 @@ Bein liegt. Die Hose/der Stiefel werden NICHT veraendert (kein Ausblenden, kein 
 
 Aufruf (Blender noetig fuer BVH/Strahltest):
   blender --background --python tools/models/mantel_ausweichen.py -- <ein.glb> <aus.glb> [--teil coat_l] [--gegen leg_hose,boot_l,boot_r]
-      [--abstand 0.004] [--radius 0.08] [--glaetten 3] [--bis-y 1.05] [--lauf 6]
+      [--abstand 0.006] [--radius 0.08] [--glaetten 3] [--bis-y 1.05] [--lauf 10]
 Druckt die groesste und die mittlere Abweichung vom Eingang (in mm), gesamt und nur ueber die verschobenen Ecken.
 """
 import argparse

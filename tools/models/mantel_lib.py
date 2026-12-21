@@ -1040,6 +1040,8 @@ def spiegel_abweichung(fig):
     """Spiegelbild-Pruefung der Modellhaelften (Issue #1134): coat_l gegen coat_r an x = 0, Ecke fuer Ecke (Ecke i links gegen Ecke i
     rechts, die Reihenfolge ist beim Spiegeln erhalten, siehe mantel_spiegeln.py). Gibt dict(ecken_gleich, max_mm, mittel_mm) zurueck;
     bei verschiedener Eckenzahl (Modell mit freihaendig gebauter linker Haelfte) ist ecken_gleich False und max_mm unendlich."""
+    if fig.symmetrie != "alt":
+        raise SystemExit("spiegel_abweichung prueft die Datei, wie sie geschrieben ist: Figur mit symmetrie='alt' laden (hier: '%s'); sonst wird das intern erzeugte Spiegelbild geprueft." % fig.symmetrie)
     l, r = fig.verts["coat_l"], fig.verts["coat_r"]
     if len(l) != len(r):
         return dict(ecken_gleich=False, max_mm=float("inf"), mittel_mm=float("inf"))
@@ -1113,6 +1115,8 @@ def naehte_zu(fig, grenze_mm=0.01, ausgabe=True):
     """Naehte zu (Issue #1134): Ecken, die im reinen Spiegelbild von coat_r am selben Ort lagen (UV-/Normalen-Naht), muessen in coat_l
     noch zusammenliegen (Grenze in mm). Nur sinnvoll, wenn coat_l aus dem Spiegelbild entstand (gleiche Eckenzahl und Reihenfolge).
     Gibt die Zahl der aufgerissenen Orte zurueck (inf, wenn nicht vergleichbar)."""
+    if fig.symmetrie != "alt":
+        raise SystemExit("naehte_zu prueft die Datei, wie sie geschrieben ist: Figur mit symmetrie='alt' laden (hier: '%s'); sonst wird das intern erzeugte Spiegelbild geprueft." % fig.symmetrie)
     l, r = fig.verts["coat_l"], fig.verts["coat_r"]
     if len(l) != len(r):
         if ausgabe:

@@ -41,11 +41,15 @@ ap.add_argument("--cache", default="", help="Ordner fuer die gerechneten Mantelf
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 param = ml.param_lesen(a.param)
 
+if (a.nur_form or a.nur_symmetrie) and a.symmetrie != "alt":
+    # Diese Pruefungen gelten der geschriebenen Datei, nie dem intern erzeugten Spiegelbild (Reviewer-Befund PR #1366).
+    print("HINWEIS: --nur-form/--nur-symmetrie pruefen die Datei unveraendert; --symmetrie %s wird ignoriert (alt)." % a.symmetrie)
+    a.symmetrie = "alt"
 fig = ml.Figur(os.path.abspath(a.glb), a.symmetrie)
 rig, ausn = ml.rig_bauen(fig, param)
-form_rot = ml.form_pruefen(fig, "form_" + a.symmetrie, a.check_bilder)
-naehte_auf = ml.naehte_zu(fig)
 if a.nur_form:
+    form_rot = ml.form_pruefen(fig, "form_" + a.symmetrie, a.check_bilder)
+    naehte_auf = ml.naehte_zu(fig)
     sys.exit(1 if (form_rot or naehte_auf) else 0)
 if a.nur_symmetrie:
     res = ml.simuliere(rig, ml.szenario("ruhe"), grenzen=True)

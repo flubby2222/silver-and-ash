@@ -51,7 +51,7 @@ Bilder: mantel_alt_neu.png (oben Original, unten ausgewichen), oberschenkel_vorh
 === Runde 3 (Ursache der Schlitze: aufgerissene Naehte) ===
 Ursache: 834 Ecken liegen auf 462 Orten, 236 Orte sind mehrfach belegt (UV-/Normalen-Naht); mantel_ausweichen.py rechnete je Eckennummer, die Nahtecken
 wanderten auseinander (bis 22,3 mm). Jetzt: Ecken am selben Ort (5 Stellen) zu einem Knoten, Nachbarn/Bedarf/Glaettung/Richtung je Knoten (Richtung
-zusaetzlich zwischen Nachbarknoten geglaettet, --glaetten-richtung), Ergebnis auf alle Ecken des Ortes. UV, Normalen, Dreiecke bleiben.
+zusaetzlich zwischen Nachbarknoten geglaettet), Ergebnis auf alle Ecken des Ortes. UV, Normalen, Dreiecke bleiben.
 Dreieckspruefung im Skript: umgeklappt 0, Normale hoechstens 29,4 Grad gedreht, Flaeche 0,58 bis 1,30 des Eingangs.
 Neuer Check "Naehte zu" (mantel_lib.naehte_zu, in mantel_pruefen --nur-form, Grenze 0,01 mm):
   Gegenprobe vorheriger Stand (Runde 2): NAEHTE_AUF, 179 von 236 Orten aufgerissen (> 0,01 mm; 139 bei Grenze 1 mm), groesster Spalt 22,30 mm

@@ -110,6 +110,7 @@ def spiegeln(ein, aus, quelle, ziel, ebene, verschiebe=0.0):
         j["bufferViews"].append({"buffer": 0, "byteLength": len(daten), "byteOffset": len(b) + len(neu), "target": ziel_typ})
         neu.extend(daten + b"\0" * (-len(daten) % 4))
         a["bufferView"] = len(j["bufferViews"]) - 1
+        a["componentType"] = comp
         a["byteOffset"] = 0
         a["count"] = len(werte)
         if "min" in a:
@@ -176,6 +177,8 @@ if __name__ == "__main__":
     ap.add_argument("--pruefen", action="store_true", help="nur pruefen: ist Ziel das Spiegelbild der Quelle (eingang = die glb)")
     ap.add_argument("--verschiebe", type=float, default=0.0, help="Gegenprobe: Ziel absichtlich um so viel (m) in x verschieben")
     a = ap.parse_args()
+    if a.pruefen and a.verschiebe:
+        ap.error("--pruefen und --verschiebe passen nicht zusammen (--verschiebe wirkt nur beim Schreiben)")
     if a.pruefen:
         sys.exit(1 if pruefen(a.ein, a.quelle, a.ziel, a.ebene, 0.0) else 0)
     if not a.aus:
