@@ -2,12 +2,13 @@
 
 Aufruf:
   blender --background --python tools/models/drehfilm.py -- <modell.glb> <ausgabe ohne Endung>
-      [--licht studio|blutmond|himmelrot|fackel] [--sekunden 6] [--fps 30] [--format mp4|gif]
+      [--licht studio|blutmond|himmelrot|fackel|dunkel] [--sekunden 6] [--fps 30] [--format mp4|gif]
       [--breite 720] [--hoehe 1080] [--farben 48] [--standbild 1,46] [--ziel x,y,z --ausschnitt 0.5]
 
   --licht     studio:   neutrales Licht wie auf den Rundum-Blaettern (rundum-blatt.py), hellgrauer Hintergrund
               blutmond: Key-Art-Licht; starkes blutrotes Gegenlicht vom Mond hinten oben (Lichtkante an Hut, Schultern,
                         Mantel), schwaches kuehles Fuelllicht von vorn, dunkler Nachthimmel, leichter Nebel
+              dunkel:   einheitlich dunkler Hintergrund, kein Boden, gedaempftes Licht (Waffen-Proben)
               himmelrot: Gegenlicht-Probe (Runde 26): heller roter Abendhimmel hinter der Figur (Verlauf von Blutrot 6 am
                         Horizont nach Blutrot 2 oben), Mondlicht hinten, nur ein Hauch kuehles Fuelllicht von vorn; zeigt, ob
                         die Silhouette vor hellem Himmel lesbar bleibt. Dazu --standbild und --winkel
@@ -47,13 +48,14 @@ from mathutils import Vector
 ap = argparse.ArgumentParser()
 ap.add_argument("glb")
 ap.add_argument("aus")
-ap.add_argument("--licht", default="studio", choices=("studio", "blutmond", "fackel", "himmelrot"))
+ap.add_argument("--licht", default="studio", choices=("studio", "blutmond", "fackel", "himmelrot", "dunkel"))
 ap.add_argument("--sekunden", type=float, default=6.0)
 ap.add_argument("--fps", type=int, default=0)
 ap.add_argument("--format", default="mp4", choices=("mp4", "gif"))
 ap.add_argument("--breite", type=int, default=0)
 ap.add_argument("--hoehe", type=int, default=0)
 ap.add_argument("--farben", type=int, default=48)
+ap.add_argument("--mittig", action="store_true", help="Modell waagerecht auf die Drehachse setzen (Waffen: sonst schwenkt der Lauf aus dem Bild)")
 ap.add_argument("--seed", type=int, default=938)
 ap.add_argument("--ziel", default="", help="Nahaufnahme: Bildmitte x,y,z in glTF-Achsen (y oben), z. B. -0.01,1.68,0.0")
 ap.add_argument("--ausschnitt", type=float, default=0.0, help="Nahaufnahme: sichtbare Bildhoehe in Metern")
@@ -92,6 +94,22 @@ for o in neu:
     for c in o.bound_box:
         w = o.matrix_world @ Vector(c)
         mn, mx = Vector(map(min, mn, w)), Vector(map(max, mx, w))
+if args.mittig:                                     # Mitte der Huellbox auf die Drehachse, Bildmitte der Nahaufnahme folgt
+    traeger = bpy.data.objects.new("traeger", None)
+    sc.collection.objects.link(traeger)
+    traeger.parent = scheibe
+    for o in neu:
+        if o.parent is scheibe:
+            o.parent = traeger
+    traeger.location = ((mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, 0)     # Elternraum der Scheibe ist in x gespiegelt
+    bpy.context.view_layer.update()
+    mn, mx = Vector((1e9,) * 3), Vector((-1e9,) * 3)
+    for o in neu:
+        if o.type != "MESH":
+            continue
+        for c in o.bound_box:
+            w = o.matrix_world @ Vector(c)
+            mn, mx = Vector(map(min, mn, w)), Vector(map(max, mx, w))
 boden = mn.z
 mitte = Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, (mn.z + mx.z) / 2))
 radius = max(math.hypot(x, y) for x in (mn.x, mx.x) for y in (mn.y, mx.y))
@@ -205,6 +223,13 @@ if args.licht == "studio":
     licht("fill", "AREA", 400, (3.5, -3.0, 0.5), groesse=5)
     licht("rim", "AREA", 600, (0.5, 4.0, 2.5), groesse=3)
     licht("top", "AREA", 250, (0, 0, 5), groesse=4)
+elif args.licht == "dunkel":
+    # Waffen-Probe: einheitlich dunkler Hintergrund ohne Boden, gedaempftes Licht, damit Metall Kanten behaelt
+    bg.inputs[0].default_value = (*lin((22, 18, 30)), 1)
+    bg.inputs[1].default_value = 1.0
+    licht("key", "AREA", 70, (-1.5, -2.0, 1.4), groesse=2)
+    licht("fill", "AREA", 18, (2.0, -1.5, 0.3), groesse=3, farbe=lin((126, 144, 165)))
+    licht("rim", "AREA", 45, (0.3, 2.0, 1.2), groesse=2)
 elif args.licht == "himmelrot":
     # Himmel als Verlauf ueber die Blickrichtung (Kamera blickt waagerecht): unten helles Blutrot, oben dunkler
     tc = wn.nodes.new("ShaderNodeTexCoord")
