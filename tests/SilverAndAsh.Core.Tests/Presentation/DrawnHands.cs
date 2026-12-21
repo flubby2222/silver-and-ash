@@ -109,9 +109,10 @@ internal sealed class DrawnHands
         var files = WeaponPose.MeleeModel(hands.Melee) ?? throw new ArgumentException($"{hands.Melee} has no model.", nameof(hands));
         var t = WeaponPose.SwingCurve(hands.Swing);
         var tremble = hands.Tremble;
-        var pose = WeaponPose.MeleeGrip(hands.Melee, t, hands.WindUp, tremble);
-        var grip = pose * models;
-        var bend = WeaponPose.MeleeBend(hands.Melee, t, hands.WindUp);
+        var thrust = WeaponPose.Thrusts(hands.Melee);
+        var pose = thrust ? BladeThrust.Drawn(hands.Swing, hands.WindUp, tremble) : WeaponPose.MeleeGrip(hands.Melee, t, hands.WindUp, tremble);
+        var grip = thrust ? BladeThrust.Placed(pose, models) : pose * models;
+        var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(hands.Melee, t, hands.WindUp);
         float weapon;
         if (files.StrikeWeapon is { } strikeFile)
         {
@@ -143,7 +144,7 @@ internal sealed class DrawnHands
         }
 
         var sleeve = Load(files.Hand, WeaponPose.HandParts);
-        return new(weapon, Sleeve(sleeve, WeaponPose.MeleeSleeve(hands.Melee, t, hands.WindUp, tremble) * models, WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+        return new(weapon, Sleeve(sleeve, thrust ? grip : WeaponPose.MeleeSleeve(hands.Melee, t, hands.WindUp, tremble) * models, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
     }
 
     // A sleeve on the grip: the cuff rigidly, the forearm turned around its pivot towards the shoulder.

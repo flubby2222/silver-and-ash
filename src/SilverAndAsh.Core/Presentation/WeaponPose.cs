@@ -137,7 +137,7 @@ public static class WeaponPose
     private static readonly ImmutableDictionary<WeaponKind, MeleeModelFiles> MeleeModels =
         new Dictionary<WeaponKind, MeleeModelFiles>
         {
-            [WeaponKind.SilverBlade] = new("blade.glb", "blade_hand.glb", BladeParts),
+            [WeaponKind.SilverBlade] = new("blade_fist.glb", "blade_fist_hand.glb", BladeParts) { Thrusts = true, SwingSecondsFixed = BladeThrust.Seconds, ImpactShare = BladeThrust.ImpactProgress },
             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees },
             [WeaponKind.HuntersAxe] = new("hunters_axe.glb", "club_hand.glb", AxeParts) { BendsAtGrip = true, SleeveFollowsBend = true, Scale = 0.835f, SwingShareOfCooldown = 0.7f, RestTurnDegrees = AxeRestTurnDegrees, RestLowerDegrees = AxeRestLowerDegrees, RestOutwardDegrees = AxeRestOutwardDegrees, RestRaiseDegrees = AxeRestRaiseDegrees, RestForwardMetres = AxeRestForwardMetres, RestSideMetres = AxeRestSideMetres, RestGripRollDegrees = AxeRestGripRollDegrees, RestGripPitchDegrees = AxeRestGripPitchDegrees },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
@@ -401,7 +401,7 @@ public static class WeaponPose
             left * (ClubBendRestOutwardDegrees + ((ClubBendWindUpOutwardDegrees - ClubBendRestOutwardDegrees) * windUp)));
     }
 
-    /// <summary>How long a melee swing takes (seconds) unless its entry follows the cooldown: the blade's and the club's.</summary>
+    /// <summary>How long a melee swing takes (seconds) unless its entry follows the cooldown or names a time of its own: the club's.</summary>
     public const float FixedSwingSeconds = 0.28f;
 
     /// <summary>
@@ -411,7 +411,15 @@ public static class WeaponPose
     /// for a weapon whose entry has no share.
     /// </summary>
     public static float SwingSeconds(WeaponKind kind, float cooldownSeconds) =>
-        MeleeModel(kind)?.SwingShareOfCooldown is { } share ? share * cooldownSeconds : FixedSwingSeconds;
+        MeleeModel(kind) switch
+        {
+            { SwingShareOfCooldown: { } share } => share * cooldownSeconds,
+            { SwingSecondsFixed: { } seconds } => seconds,
+            _ => FixedSwingSeconds,
+        };
+
+    /// <summary>True if the weapon thrusts (<see cref="BladeThrust"/>) instead of swinging: its pose comes from the thrust's table.</summary>
+    public static bool Thrusts(WeaponKind kind) => MeleeModel(kind)?.Thrusts == true;
 
     /// <summary>How quickly the wind-up follows its target (per second, as the other soft movements of the hands).</summary>
     public const float WindUpCatchUp = 6f;
@@ -647,6 +655,12 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
     /// fixed <see cref="WeaponPose.FixedSwingSeconds"/>. The axe's 0.7 makes the heavy weapon swing slower (issue #776).
     /// </summary>
     public float? SwingShareOfCooldown { get; init; }
+
+    /// <summary>A time of its own for the swing (seconds, issue #977: the blade's thrust, <see cref="BladeThrust.Seconds"/>) when there is no <see cref="SwingShareOfCooldown"/>; null: <see cref="WeaponPose.FixedSwingSeconds"/>.</summary>
+    public float? SwingSecondsFixed { get; init; }
+
+    /// <summary>True if the weapon thrusts (<see cref="BladeThrust"/>, issue #977): the picture follows the table of the thrust, not the swing curve, and the sleeve stays on the grip.</summary>
+    public bool Thrusts { get; init; }
 
     /// <summary>
     /// Which share of the swing is gone when the weapon meets its target (the hit-stop of issue #1019 begins then); null:

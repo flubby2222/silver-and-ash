@@ -42,11 +42,11 @@ public class MeleeModelTests
     }
 
     [Theory]
-    [InlineData(WeaponKind.SilverBlade)]
     [InlineData(WeaponKind.Club)]
-    public void Blade_and_club_keep_their_fixed_swing_whatever_the_cooldown(WeaponKind kind)
+    public void The_club_keeps_its_fixed_swing_whatever_the_cooldown(WeaponKind kind)
     {
-        // Issue #776: only the axe follows its cooldown; the club stays as fast as before.
+        // Issue #776: only the axe follows its cooldown; the club stays as fast as before. The blade now thrusts in its own
+        // time (issue #977, BladeThrustTests): the rule changed on purpose.
         Assert.Equal(WeaponPose.FixedSwingSeconds, WeaponPose.SwingSeconds(kind, Balance.Default.Melee(kind).Cooldown));
         Assert.Equal(WeaponPose.FixedSwingSeconds, WeaponPose.SwingSeconds(kind, 3f));
         Assert.Equal(0.28f, WeaponPose.FixedSwingSeconds);

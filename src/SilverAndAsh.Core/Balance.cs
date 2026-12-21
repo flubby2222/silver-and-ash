@@ -16,7 +16,7 @@ public sealed record Balance
     public PlayerBalance Player { get; init; } = new();
 
     /// <summary>The silver blade: a quarter more reach than the club (playtest of 19.11.2026, #425).</summary>
-    public MeleeBalance Blade { get; init; } = new() { Range = 2.5f };
+    public MeleeBalance Blade { get; init; } = new() { Range = 2.5f, Angle = 60f };
 
     /// <summary>The club (decision record 0008): slower than the blade, harder, and it knocks enemies back.</summary>
     public MeleeBalance Club { get; init; } = new()

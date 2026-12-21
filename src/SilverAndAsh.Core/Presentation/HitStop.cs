@@ -64,7 +64,8 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
 
     /// <summary>
     /// Which share of the swing is gone when the weapon meets its target: the end of the strike
-    /// (<see cref="WeaponPose.StrikeEnd"/>) for blade, club and axe, whose picture follows the swing curve; the whip's
+    /// (<see cref="WeaponPose.StrikeEnd"/>) for club and axe, whose picture follows the swing curve; the blade's thrust
+    /// (<see cref="BladeThrust.ImpactProgress"/>, where the thrust is forward) and the whip's
     /// own <see cref="MeleeModelFiles.ImpactShare"/> (its lash lies straight only at <see cref="WeaponPose.HoldEnd"/>).
     /// </summary>
     public static float ImpactShare(WeaponKind melee) => WeaponPose.MeleeModel(melee)?.ImpactShare ?? WeaponPose.StrikeEnd;

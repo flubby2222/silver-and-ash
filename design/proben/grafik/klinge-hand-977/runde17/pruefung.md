@@ -1,0 +1,1 @@
+Runde 17: D2 (25 Grad) unveraendert, ganzes Modell starr in der Ruhe nach rechts: E1 +0,06 m, E2 +0,12 m (Kamera-x), im Bild etwa 60 bzw. 120 px an der Hand. Stoss A3 blendet die Verschiebung bis zum Treffer aus.

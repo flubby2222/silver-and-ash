@@ -393,6 +393,15 @@ public class HitStopTests
         Assert.True(hit, "the swing must hit the ghoul");
         // At the first held picture the swing has come to the end of its strike - not still at rest (0), not past it.
         Assert.InRange(swingAtHold, impact - (swingPerFrame * 1.5f), impact + (swingPerFrame * 1.5f));
+        if (weapon == WeaponKind.SilverBlade)
+        {
+            // The first held picture shows the blade forward (not drawn back as at 0.25 of the table): its grip is as far
+            // forward as at the thrust's forward point, and well ahead of the pull-back.
+            static float GripX(float progress) => Vector3.Transform(new Vector3(-0.18699f, -0.14752f, 0.13271f), BladeThrust.Pose(progress)).X;
+            Assert.True(GripX(swingAtHold) > GripX(BladeThrust.WindUpProgress) + 0.1f, "The blade is held drawn back, not forward.");
+            Assert.True(GripX(swingAtHold) > GripX(BladeThrust.ImpactProgress) - 0.02f, "The blade is held short of its forward point.");
+        }
+
         if (weapon == WeaponKind.Whip)
         {
             // The whip meets its target with the lash, and that lies straight only from HoldEnd: the first held picture
@@ -407,10 +416,13 @@ public class HitStopTests
     {
         const float cooldown = 0.7f;
         Assert.Equal(WeaponPose.HoldEnd * WeaponPose.SwingSeconds(WeaponKind.Whip, cooldown), HitStop.SecondsToImpact(WeaponKind.Whip, cooldown), Tolerance);
-        foreach (var weapon in new[] { WeaponKind.SilverBlade, WeaponKind.Club, WeaponKind.HuntersAxe })
+        foreach (var weapon in new[] { WeaponKind.Club, WeaponKind.HuntersAxe })
         {
             Assert.Equal(WeaponPose.StrikeEnd * WeaponPose.SwingSeconds(weapon, cooldown), HitStop.SecondsToImpact(weapon, cooldown), Tolerance);
         }
+
+        // The blade's picture is the thrust's table (issue #977), not the swing curve: its impact is where the thrust is forward.
+        Assert.Equal(BladeThrust.ImpactProgress * BladeThrust.Seconds, HitStop.SecondsToImpact(WeaponKind.SilverBlade, cooldown), Tolerance);
 
         // At the whip's impact the lash is straight (no joint turned), a little before it is still rolled up.
         var turns = new Matrix4x4[WhipPose.Parts.Count];

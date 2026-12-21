@@ -296,7 +296,7 @@ public class WeaponPictureTests
 
         var hand = WeaponPose.MeleeModel(WeaponKind.SilverBlade);
         Assert.NotNull(hand);
-        Assert.Equal("blade.glb", hand.Weapon);
-        Assert.Equal("blade_hand.glb", hand.Hand);
+        Assert.Equal("blade_fist.glb", hand.Weapon);
+        Assert.Equal("blade_fist_hand.glb", hand.Hand);
     }
 }

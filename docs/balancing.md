@@ -993,6 +993,7 @@ Die Darstellung liest die Reichweite aus `Gorm.SwingArea`; Kette und Wirbel werd
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
 | `blade.range` | 2 m | 2,5 m (**vorläufig**, Wert der Leitung) | ein Viertel mehr Reichweite; die Keule bleibt bei 2 m |
+| `blade.angle` | 90° | 60° (**vorläufig**, #977) | Der Klingenstoß ist schmal und lang; der Kegel gilt nur für die Klinge (Stoß und aufgeladener Stoß), Keule, Axt und Peitsche behalten ihren eigenen Wert. `range`, `coneStartBehind` und Schaden bleiben |
 
 Dieselbe Reichweite gilt für jeden Hieb, für den aufgeladenen Schlag und für das Aufbrechen rissiger Wände. Der Schwung in der Ich-Sicht hängt nicht von der Reichweite ab (er bleibt innerhalb von 30 cm vor den Augen, damit er nicht in Wände ragt).
 
