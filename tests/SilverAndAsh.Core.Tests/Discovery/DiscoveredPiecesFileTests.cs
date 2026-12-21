@@ -140,4 +140,65 @@ public sealed class DiscoveredPiecesFileTests : IDisposable
 
         Assert.Equal([FilePath], Directory.GetFiles(_folder));
     }
+
+    [Fact]
+    public void The_file_names_its_version_and_lists_the_names_in_a_fixed_ordinal_order()
+    {
+        Assert.True(DiscoveredPiecesFile.Save(new DiscoveredPieces(["b", "a", "B", "Item.Leech"]), FilePath));
+
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(FilePath));
+        Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
+        var names = document.RootElement.GetProperty("pieces").EnumerateArray().Select(entry => entry.GetString()!).ToArray();
+        Assert.Equal(["B", "Item.Leech", "a", "b"], names);
+    }
+
+    [Fact]
+    public void The_names_of_a_list_come_back_in_the_same_order_however_it_was_filled()
+    {
+        var one = new DiscoveredPieces(["b", "a", "B"]);
+        var two = new DiscoveredPieces(["B", "b", "a"]);
+
+        Assert.Equal(["B", "a", "b"], one.Names);
+        Assert.Equal(one.Names, two.Names);
+    }
+
+    [Fact]
+    public void The_pieces_entry_is_found_whatever_its_case_and_other_entries_are_ignored()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, "{\"Version\": 7, \"other\": [\"Weapon.Rifle\"], \"PIECES\": [\"Weapon.SilverBlade\"]}");
+
+        var pieces = DiscoveredPiecesFile.Load(FilePath);
+
+        Assert.Equal(["Weapon.SilverBlade"], pieces.Names);
+    }
+
+    [Fact]
+    public void A_pieces_entry_that_is_no_array_gives_an_empty_list()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, "{\"pieces\": \"Weapon.Rifle\"}");
+
+        Assert.Equal(0, DiscoveredPiecesFile.Load(FilePath).Count);
+    }
+
+    [Fact]
+    public void Saving_nothing_is_refused_and_a_failed_move_leaves_no_second_file()
+    {
+        Assert.Throws<ArgumentNullException>(() => DiscoveredPiecesFile.Save(null!, FilePath));
+
+        // The target is a folder: the content is written beside it, the move fails, and the leftover must be gone.
+        Directory.CreateDirectory(FilePath);
+
+        Assert.False(DiscoveredPiecesFile.Save(new DiscoveredPieces(["Weapon.Rifle"]), FilePath));
+        Assert.False(File.Exists(FilePath + ".tmp"));
+    }
+
+    [Fact]
+    public void The_file_is_written_indented_so_that_a_person_can_read_it()
+    {
+        Assert.True(DiscoveredPiecesFile.Save(new DiscoveredPieces(["Weapon.Rifle"]), FilePath));
+
+        Assert.Contains("\n", File.ReadAllText(FilePath).Trim());
+    }
 }
