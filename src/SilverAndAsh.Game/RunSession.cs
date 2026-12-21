@@ -21,8 +21,6 @@ namespace SilverAndAsh.Game;
 internal sealed class RunSession
 {
     private readonly FileLog? _log;
-    private float _roarShakeStrength = 1f;
-    private float _cameraShakeStrength = 1f;
     private readonly HudView? _hud;
     private readonly string _runLogPath;
 
@@ -72,6 +70,7 @@ internal sealed class RunSession
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
+        GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         EquipmentCard = new EquipmentCard();
@@ -124,18 +123,13 @@ internal sealed class RunSession
     public HitShake HitShake { get; private set; }
 
     /// <summary>
-    /// The setting "camera shake", 0 to 1 (1 = full, 0 = the camera stands still; issue #1021): scales the shake of hits and of
-    /// Gorm's roar. It outlasts a restart.
+    /// The setting "camera shake", 0 to 1 (1 = full, 0 = the camera stands still; issues #1021, #1329): scales every shake of
+    /// the camera - hits, Gorm's roar, falling stones, breaking walls - in one place (<see cref="CameraShake"/>). It outlasts a restart.
     /// </summary>
-    public float CameraShakeStrength
-    {
-        get => _cameraShakeStrength;
-        set
-        {
-            _cameraShakeStrength = value;
-            RoarShakeStrength = value;
-        }
-    }
+    public float CameraShakeStrength { get; set; } = 1f;
+
+    /// <summary>The trembling of the ground by landing stones and breaking walls (issue #1329); picture only.</summary>
+    public GroundQuake GroundQuake { get; private set; }
 
     /// <summary>
     /// The setting "enemy health bars" (issues #1279, #1315): True shows the bars over ordinary enemies; elite ones always
@@ -151,20 +145,6 @@ internal sealed class RunSession
 
     /// <summary>The roar of Gorm: rings, falling dust and the shake of the camera (issue #1240).</summary>
     public RoarEffect Roar { get; private set; }
-
-    /// <summary>
-    /// How strongly Gorm's roar shakes the camera, 0 to 1 (1 = full, 0 = the camera stands still): the hook for the setting of
-    /// issue #1030. It outlasts a restart; the new <see cref="Roar"/> of a new world gets it again.
-    /// </summary>
-    public float RoarShakeStrength
-    {
-        get => _roarShakeStrength;
-        set
-        {
-            _roarShakeStrength = value;
-            Roar.ShakeStrength = value;
-        }
-    }
 
     public ScreenEffects ScreenEffects { get; private set; }
 
@@ -269,8 +249,8 @@ internal sealed class RunSession
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         DamageFeedback = new DamageFeedback();
+        GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
-        Roar.ShakeStrength = _roarShakeStrength;
         ScreenEffects = new ScreenEffects(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
