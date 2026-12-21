@@ -133,7 +133,8 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `stakeCrossbow.damage` | 100 | 180 | #1046 |
 | `stakeCrossbow.reloadTime` | 3 s | 3 s (bleibt, siehe unten) | #1046 |
 | `variants.ghoul.healthFactor` (Starker Ghul, Leben) | 2 (200) | 2,5 (250) | #1043 |
-| Peitsche (`whip`) | 45 Schaden, 0,7 s, 6 m, 50° | unverändert | #1044 |
+| Peitsche (`whip`): Kegelwinkel | 50° | 26° | #1044 |
+| Peitsche (`whip`): `coneStartBehind` (Kegelspitze hinter den Augen) | 0,6 m | 2,0 m | #1044 |
 
 **Messung 1 – Schaden je Sekunde samt Nachladen** (Zyklus = (Magazin − 1) · Abklingzeit + max(Abklingzeit, Nachladen)):
 
@@ -167,8 +168,9 @@ Die Armbrust zeigt die Spalte mit 180 Schaden (Kopf 360); mit den alten 100 hät
 | Klinge | 83 | 331 |
 | Keule | 69 | 272 |
 | Axt | 112 | 447 |
-| Peitsche (Winkel 50, heute) | **191** | 181 |
-| Peitsche (Winkel 30) | 95 | 57 |
+| Peitsche (Winkel 50, Spitze 0,6, vorher) | **191** | 181 |
+| Peitsche (Winkel 30, Spitze 0,6; bricht den Fuß-Test) | 95 | 57 |
+| Peitsche (26° / Spitze 2,0, nachher) | **123** | 129 |
 
 Die Peitsche ist also in größerem Raum (Gegner bis 6 m verteilt) die Gruppenwaffe, mit fast dem Doppelten der Axt, nahe am Körper dagegen schwächer als Axt und Klinge. Das stützt die Beobachtung. Ein Winkel von 30 würde sie in die Nähe der Axt zurückholen (95 gegen 112).
 
@@ -191,11 +193,20 @@ Die Armbrust räumt im Bot gleich viele Räume (der Bot schießt nur einmal je N
 
 1. **Armbrust (#1046):** Schaden 100 → 180; das Nachladen bleibt bei 3 s, weil Klang, Haltung und Foto-Szenen an dieser Zeit hängen (drei Tests und `photo-scenes.txt` wurden rot, als ich 2,5 s probierte, und ein Test verlangt, dass sie langsamer lädt als alle anderen Fernwaffen; das hätte Code verlangt, also nicht angefasst). Ein Treffer tötet einen Ghul weiter, ein Kopftreffer (360) einen Starken Ghul bis 360 Leben; der Bolzen durchschlägt weiter vier Gegner (`pierce` 4). Mit 60 statt 33 Schaden je Sekunde ist sie keine Notlösung mehr, bleibt aber unter Klinge und Axt (100) und lädt am langsamsten aller Fernwaffen. Nicht angefasst: Durchschlag, Kopfbonus ×2, Magazin 1.
 2. **Starker Ghul (#1043):** `healthFactor` 2 → 2,5. Mit 200 Leben fiel er mit zwei Pistolen-Kopftreffern; jetzt sind es drei. Ehrlich: Mit sauberen Kopftreffern fällt er weiter vor dem ersten Schlag (Messung 3); die 250 verlangen nur einen Treffer mehr. Der Wert bleibt, er ist Sache des Spieltests. Schaden (×1,25), Größe und Reichweite bleiben.
-3. **Peitsche (#1044): Wert bleibt vorerst (Winkel 50), Entscheidung offen.** Als Einzelkämpferin ist sie nicht stark (64 Schaden je Sekunde, am wenigsten der Nahkämpfer; im Zeitfenster 90 gegen 80 der Klinge), als Gruppenwaffe auf Entfernung aber ja (Messung 4: 191 gegen 112 der Axt bis 6 m). Die Leitung wollte `whip.angle` 50 → 30. Das ist nicht möglich, ohne einen Test zu ändern: `The_whip_hits_a_ghoul_right_at_your_feet` (und zwei weitere Tests) werden bei 30 rot; der **kleinste Winkel, der alle `WhipTests` besteht, ist 48** (47 scheitert), also praktisch keine Änderung. Der Fuß-Treffer braucht rechnerisch rund 46° wegen der Kegelspitze 0,6 m hinter den Augen und des niedrigen Ghuls. Wege: (a) `coneStartBehind` für die Peitsche größer machen, damit der enge Kegel nah am Körper breit bleibt (Wert, kein Code; im Test zu prüfen), (b) den Test bewusst ändern, (c) Reichweite 6 → 5 oder Abklingzeit 0,7 → 0,8 (weniger Gruppen auf Entfernung). Der Bot zieht nicht mit der Peitsche (18 Räume gegen 20 Klinge, 22 Axt vorher).
+3. **Peitsche (#1044): Kegel enger, Spitze weiter hinten.** Die Messung mit Gruppen (Messung 4) zeigt sie auf Entfernung als Gruppenwaffe; Winkel 30 allein bricht den Fuß-Test (kleinster Winkel mit der alten Spitze: 48). Raster `tools/peitschen-raster.py` (Winkel 26–50 × Spitze 0,6–2,0): Ein enger Kegel mit weit nach hinten verlegter Spitze bleibt dicht am Körper breit (der Ghul am Fuß wird getroffen) und weit vorn schmal. Gewählt: **Winkel 26, `coneStartBehind` 2,0** (Schaden 45, Abklingzeit 0,7, Reichweite 6 und Heranziehen bleiben). Die Reichweite zählt weiter von den Augen, nicht von der Spitze (`MeleeStrike.Hits`), und das Raster findet keinen Punkt neben oder hinter dem Spieler (z < 0, bis 3 m hinten, 6 m seitlich), der neu getroffen würde. Mit der Spitze 1,8 (Winkel 26: 116 / 113) ging der Fuß-Test noch rot (Spielerradius 0,35 m); ab 2,0 besteht er. Größere Winkel mit passender Spitze liefern mehr bei 6 m (28 / 1,8: 129, 30 / 1,6: 134).
+
+| 5 Ghule, Schaden/s | Vorher (50° / 0,6) | Nachher (26° / 2,0) | Axt |
+|---|---|---|---|
+| bis 6 m | 190 | **123** | 112 |
+| bis 3 m | 179 | **129** | 447 |
+| Ghul am Fuß (Test) | trifft | trifft | |
+| Einzelziel geradeaus 1,5–6 m | trifft | trifft | |
+
+Nur die Peitsche geändert; alle Tests unverändert, volle Core-Suite grün (8277). Bot-Lauf `fight --weapon whip`, Seeds 1–6: 17 statt 18 Räume (5, 2, 3, 2, 3, 2), 0 Funde. Offen im Spieltest: trifft sie noch zu viele auf einmal, trifft sie einzelne Gegner noch zuverlässig, auch seitlich?
 
 **Gegenprobe:** Beim Probelauf mit Nachladen 2,5 s wurden vier Tests rot (Haltung der Armbrust, „langsamer als jede andere Fernwaffe“, Länge der Nachlade-Datei, `photo-scenes.txt`); deshalb bleibt die Zeit bei 3 s. `balance.json` und `Balance.Default` wurden gemeinsam geändert (Test `The_shipped_file_holds_exactly_the_standard_values` grün); die Tests rechnen mit `Balance.Default`.
 
-**Vorläufig bis zum Spieltest.** Offen sind die Urteile zu Armbrust, Starkem Ghul und Peitsche (Winkel noch offen) (Zeilen 48–50 in `docs/spieltest-liste.md`).
+**Vorläufig bis zum Spieltest.** Offen sind die Urteile zu Armbrust, Starkem Ghul und Peitsche (Zeilen 48–50 in `docs/spieltest-liste.md`).
 
 ### Zwischenschritt – 20.12.2026 (#1306, eine Kistenart: Inhalt nach Ort und Schloss, vorläufig)
 

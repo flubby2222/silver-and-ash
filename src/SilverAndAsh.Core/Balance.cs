@@ -51,7 +51,8 @@ public sealed record Balance
         Damage = 45,
         ChargeTime = 1f,
         Range = 6f,
-        Angle = 50f,
+        Angle = 26f,
+        ConeStartBehind = 2f,
         KnockbackTime = 0.3f,
         PullTo = 1.5f,
     };

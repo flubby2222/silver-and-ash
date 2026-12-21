@@ -91,8 +91,8 @@
     "chargeMaxMultiplier": 2,
     "chargeStaminaSegments": 1,
     "range": 6,                         // m from the eyes: more than twice the blade
-    "angle": 50,                        // degrees: a narrow lash (blade: 90) - still wide enough for a ghoul at your feet
-    "coneStartBehind": 0.6,
+    "angle": 26,                        // degrees: a very narrow lash (blade: 60), hits a line, not a crowd (provisional, #1044: was 50) ...
+    "coneStartBehind": 2,               // ... with the cone tip far behind the eyes, so it is still wide at your feet (was 0.6)
     "knockback": 0,
     "chargedKnockback": 0,
     "knockbackTime": 0.3,               // s the pull takes
