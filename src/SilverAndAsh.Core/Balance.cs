@@ -260,7 +260,7 @@ public sealed record ItemsBalance
     /// <summary>Quickdraw Holster: how much shorter a reload of a ranged weapon takes (0.3 = 30 % less time). Below 1.</summary>
     public float QuickdrawHolsterReload { get; init; } = 0.3f;
 
-    // Blade Parry (issue #196) has no value of its own: a swing shatters the blood bolts in its weapon's cone.
+    // Parry Shield (issue #196) has no value of its own: a swing shatters the blood bolts in its weapon's cone.
 
     /// <summary>Hunter's Eye: how much more damage a headshot does (0.5 = 50 % more, on top of the weapon's headshot bonus).</summary>
     public float HuntersEyeHeadshot { get; init; } = 0.5f;

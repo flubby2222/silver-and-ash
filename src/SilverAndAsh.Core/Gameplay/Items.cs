@@ -64,7 +64,7 @@ public static class Items
         ItemKind.IronFlask => ("Iron Flask", ItemTier.Common),
         ItemKind.SilverRosary => ("Silver Rosary", ItemTier.Rare),
         ItemKind.QuickdrawHolster => ("Quickdraw Holster", ItemTier.Rare),
-        ItemKind.BladeParry => ("Blade Parry", ItemTier.Epic),
+        ItemKind.BladeParry => ("Parry Shield", ItemTier.Epic),
         ItemKind.HuntersEye => ("Hunter's Eye", ItemTier.Epic),
         ItemKind.Leech => ("Leech", ItemTier.Vampiric),
         ItemKind.AshenHeart => ("Ashen Heart", ItemTier.Vampiric),

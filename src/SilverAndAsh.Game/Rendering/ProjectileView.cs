@@ -32,7 +32,7 @@ internal sealed class ProjectileView
     {
         _trails.OnEvent(gameEvent);
 
-        // A bolt shattered by Blade Parry (issue #196) splashes where it was struck, like one that hit a wall.
+        // A bolt shattered by Parry Shield (issue #196) splashes where it was struck, like one that hit a wall.
         Vector3? point = gameEvent switch
         {
             ProjectileImpact impact => impact.Point,
