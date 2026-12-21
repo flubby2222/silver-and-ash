@@ -18,6 +18,8 @@ public abstract class EquipmentDrop : IInteractable
     public const float BoxHeight = 0.5f;
 
     private Vector3 _velocity;
+    private int _revealTicksLeft;
+    private int _revealTotal;
 
     /// <summary>Creates it lying at <paramref name="position"/> (the bottom of its body; it falls from there).</summary>
     protected EquipmentDrop(int id, Vector3 position)
@@ -38,8 +40,23 @@ public abstract class EquipmentDrop : IInteractable
     /// <summary>The position one tick earlier, for smooth drawing between ticks.</summary>
     public Vector3 PreviousPosition { get; private set; }
 
-    /// <summary>Always true: as long as it lies there, it is offered - "Inventory full" says why F does nothing.</summary>
-    public bool CanInteract => true;
+    /// <summary>
+    /// True as long as it lies there, it is offered - "Inventory full" says why F does nothing. Not while it is still being
+    /// revealed above a chest (<see cref="IsRevealing"/>): only when that is over.
+    /// </summary>
+    public bool CanInteract => _revealTicksLeft == 0;
+
+    /// <summary>True while a chest still reveals this piece (issue #1339); it cannot be taken until then.</summary>
+    public bool IsRevealing => _revealTicksLeft > 0;
+
+    /// <summary>True for a piece that hovers above its chest and never falls (the contents of a chest, issue #1339).</summary>
+    public bool Hovers { get; private set; }
+
+    /// <summary>The number of the chest this piece comes out of (<see cref="Hovers"/>), or -1.</summary>
+    public int ChestId { get; private set; } = -1;
+
+    /// <summary>Ticks since the reveal began; while it is not revealed (any more) the whole length of it.</summary>
+    public int RevealElapsed => _revealTotal - _revealTicksLeft;
 
     public Vector3 BoxMin => Position - new Vector3(BoxRadius, 0f, BoxRadius);
 
@@ -57,11 +74,29 @@ public abstract class EquipmentDrop : IInteractable
             : new InteractionOffer($"Take {Piece.Name} ({Piece.Tier})", true, Piece.Tier);
     }
 
-    /// <summary>One tick of falling (with <paramref name="gravity"/>) until it lies on the floor.</summary>
+    /// <summary>
+    /// Makes this the content of chest <paramref name="chestId"/>: it hovers where it lies (it does not fall) and is
+    /// revealed for <paramref name="ticks"/> ticks, in which it cannot be taken (issue #1339, <see cref="ChestRevealTiming"/>).
+    /// </summary>
+    public void BeginReveal(int chestId, int ticks)
+    {
+        ChestId = chestId;
+        Hovers = true;
+        _revealTotal = ticks;
+        _revealTicksLeft = ticks;
+    }
+
+    /// <summary>One tick of falling (with <paramref name="gravity"/>) until it lies on the floor; a hovering piece counts down its reveal instead.</summary>
     public void Fall(World.Level level, float gravity)
     {
         ArgumentNullException.ThrowIfNull(level);
         PreviousPosition = Position;
+        if (Hovers)
+        {
+            _revealTicksLeft = Math.Max(0, _revealTicksLeft - 1);
+            return;
+        }
+
         (Position, _velocity, _) = CharacterCollision.MoveVertically(
             level, Position, _velocity, BodySizes.Pickup.Radius, BodySizes.Pickup.Height, gravity, SimulationClock.SecondsPerTick);
     }

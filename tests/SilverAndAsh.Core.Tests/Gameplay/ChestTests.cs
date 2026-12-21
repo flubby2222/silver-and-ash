@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -79,8 +80,9 @@ public class ChestTests
         Assert.Equal(chest.Position, events.OfType<ChestOpened>().Single().Place); // heard from the chest (#491)
         var piece = Assert.Single(events.OfType<EquipmentDropped>());
 
-        // It lies between the chest and the player, still in the chest's cell (#1304: chests give equipment only).
-        Assert.InRange(piece.Position.Z, 3 * Level.CellSize, chest.Position.Z - 0.5f);
+        // Issue #1339 changed the rule on purpose: the piece no longer falls in front of the chest, it is revealed hovering
+        // above it (#1304: chests give equipment only).
+        Assert.Equal(chest.Position + new Vector3(0f, ChestReveal.HoverHeight, 0f), piece.Position);
     }
 
     [Fact]

@@ -8,6 +8,11 @@ room-boss | ticks 1 menu None ----- | The boss room from 12 m, Gorm waiting.
 chests-4m | ticks 1 menu None ----- | Five chests side by side 4 m away, locked and unlocked by turns, one of them open.
 chests-3m | ticks 1 menu None ----- | A locked chest (left) and an open one (right) 3 m away: the lock of the closed chest, hollow raw wood inside the open one (issue #1338).
 chest-unlatching | ticks 1 menu None ----- | The locked chest (left) 22 ticks after F - hasp up, lock swinging - the unlocked one (right) 17 ticks after F, its lid on the way up.
+chest-reveal-common | ticks 1 menu None ----- | A chest 2.4 m away at the last strike of a Common piece (issue #1339): the green rays, the piece coming up out of the glowing plane.
+chest-reveal-rare | ticks 1 menu None ----- | A chest 2.4 m away at the second strike of a Rare piece: the blue rays, the piece coming up (issue #1339).
+chest-reveal-epic | ticks 1 menu None ----- | A chest 2.4 m away at the third strike of an Epic piece: the purple rays, the piece coming up (issue #1339).
+chest-reveal-vampiric | ticks 1 menu None ----- | A chest 2.4 m away at the fifth strike of a Vampiric piece: the red rays, ten of them, the piece coming up (issue #1339).
+chest-reveal-flashing | ticks 1 menu None ----- | A chest 2.4 m away early in the reveal of an Epic piece: the models of the possible pieces flash one after another above the open chest (issue #1339).
 well-ready | ticks 1 menu None ----- | Sirius' Relief 4 m away, ready: water in its three bowls.
 well-spent | ticks 1 menu None ----- | Sirius' Relief 4 m away, spent: dry.
 well-hint | ticks 1 menu None ----- | Sirius' Relief 2 m away, within reach: the hint [F] Use Sirius' Relief (issue #716).

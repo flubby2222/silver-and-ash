@@ -526,6 +526,46 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
+    /// A bare hall with one unlocked chest 2.4 m in front of the player, its front towards them, in the middle of the reveal
+    /// of its contents (issue #1339, <see cref="ChestReveal"/>): <paramref name="tick"/> ticks after the lid was open. It holds
+    /// a piece of <paramref name="tier"/> - one that lies as a model if the tier has one - so its reveal is that of the tier.
+    /// The world has run tick by tick up to there.
+    /// </summary>
+    public GameWorld ChestRevealing(ItemTier tier, int tick)
+    {
+        const int Width = 9;
+        const int Depth = 8;
+        const int ChestRow = 4;
+        var text = new StringBuilder();
+        for (var z = 0; z < Depth; z++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                text.Append(x == 0 || z == 0 || x == Width - 1 || z == Depth - 1 ? '#' : x == Width / 2 && z == 2 ? 'P' : '.');
+            }
+
+            text.Append('\n');
+        }
+
+        var plan = new ChestPlan(Width / 2, ChestRow, 0, tier, false, RisesWhenCleared: false, ChestFront.MinusZ);
+        var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, Balance, chests: [plan]);
+        var player = world.Player;
+        player.PlaceAt(new Vector3((Width / 2 + 0.5f) * Level.CellSize, 0f, (ChestRow + 0.5f) * Level.CellSize - 2.4f));
+        var chest = world.Chests[0];
+        var models = WeaponLoot.WithModel.ToHashSet();
+        world.FillChest(chest, Equipment.All.Where(piece => piece.Tier == tier)
+            .OrderByDescending(piece => piece.Weapon is { } kind && models.Contains(kind)).First());
+        chest.Open(player.Position);
+        for (var ticks = 0; ticks < Chest.TotalOpeningTicks(false) + tick; ticks++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        Face(world.Player, new Vector3(player.Position.X, 0.9f, (ChestRow + 0.5f) * Level.CellSize));
+        return world;
+    }
+
+    /// <summary>
     /// A bare hall with Sirius' Relief in its middle, <paramref name="cells"/> cells (2 m each) in front of the player, who
     /// looks at its middle (issues #438, #716). <paramref name="spent"/>: it has been used already and stands dry.
     /// </summary>

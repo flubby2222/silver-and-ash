@@ -187,6 +187,7 @@ internal sealed class WorldPainter : IDisposable
         session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels);
         session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels);
         session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
+        ChestRevealView.Draw(session.PickupView, session.GameWorld.EquipmentDrops, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels);
 
         session.ImpactMarks.Draw();
         session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);

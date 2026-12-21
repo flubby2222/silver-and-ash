@@ -116,14 +116,38 @@ public class ChestOpeningFlowTests
     }
 
     [Fact]
-    public void The_piece_still_falls_in_front_of_the_chest_towards_the_player_who_opened_it()
+    public void The_piece_comes_out_above_the_chest_and_not_in_front_of_it()
     {
+        // Issue #1339 changed the rule of #1338 on purpose: the contents are revealed above the chest, no longer thrown to the
+        // player and dropped on the floor in front of it.
         var world = World(locked: false);
         var chest = world.Chests[0];
         var events = new List<GameEvent>(Run(world, PressF, 1 + ChestOpening.TotalTicks(false)));
 
         var piece = Assert.Single(events.OfType<EquipmentDropped>());
 
-        Assert.InRange(piece.Position.Z, 3 * Level.CellSize, chest.Position.Z - 0.5f);
+        Assert.Equal(chest.Position + new Vector3(0f, ChestReveal.HoverHeight, 0f), piece.Position);
+    }
+
+    [Fact]
+    public void The_piece_cannot_be_taken_until_the_reveal_of_its_tier_is_over_and_hovers_all_that_time()
+    {
+        var world = World(locked: false);
+        var chest = world.Chests[0];
+        Run(world, PressF, 1 + ChestOpening.TotalTicks(false), () => world.EquipmentDrops.Count > 0);
+        var drop = Assert.Single(world.EquipmentDrops);
+        var hoverAt = drop.Position;
+        var total = ChestReveal.TotalTicks(drop.Piece.Tier);
+
+        for (var tick = 0; tick < total; tick++)
+        {
+            Assert.False(drop.CanInteract, $"Reveal tick {tick}: not takeable yet.");
+            Assert.Equal(hoverAt, drop.Position);
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.True(drop.CanInteract, "The reveal is over: takeable.");
+        Assert.Equal(hoverAt, drop.Position);
+        Assert.Equal(chest.Id, drop.ChestId);
     }
 }
