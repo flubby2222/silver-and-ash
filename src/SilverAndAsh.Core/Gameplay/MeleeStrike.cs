@@ -27,6 +27,15 @@ public static class MeleeStrike
         var toBody = axisPoint - eye;
         var distance = toBody.Length();
 
+        // Nothing wholly behind the eyes: the cone's tip lies behind them, and with a far tip a wide-enough cone would reach
+        // bodies at your back. A body lying entirely behind the plane through the eyes (square to the looking direction)
+        // does not count; like the range check below, this counts the body's radius.
+        var forward = Vector3.Normalize(direction);
+        if (Vector3.Dot(toBody, forward) < -body.Radius)
+        {
+            return false;
+        }
+
         // Range counts to the body's surface, not its middle.
         if (distance - body.Radius > blade.Range)
         {
@@ -36,7 +45,6 @@ public static class MeleeStrike
         // Inside the cone: the angle between the looking direction and the direction to the body is at most
         // half the blade angle - in any direction, so up and down count as well as left and right. The angle is
         // measured from the cone's tip BEHIND the eyes: so the cone is already wide right in front of you.
-        var forward = Vector3.Normalize(direction);
         var tip = eye - forward * blade.ConeStartBehind;
         var fromTip = axisPoint - tip;
         if (fromTip.Length() > 0.0001f)
