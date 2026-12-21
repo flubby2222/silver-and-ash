@@ -496,10 +496,12 @@ public sealed partial class Player
     public WeaponKind Melee { get; private set; } = WeaponKind.SilverBlade;
 
     /// <summary>
-    /// Takes melee weapon <paramref name="kind"/> into the left hand (ready, not charging) - there is only one. The
-    /// inventory (#193) and loot use this; so do tests.
+    /// Takes melee weapon <paramref name="kind"/> into the left hand (not charging) - there is only one. The inventory
+    /// (#193) and loot use this; so do tests. The wait only runs in the hand (issue #1146): <paramref name="wait"/> is
+    /// the wait this very weapon had when it was put away, kept unchanged; without it (never struck, or found new) the
+    /// weapon is ready.
     /// </summary>
-    internal void EquipMelee(WeaponKind kind)
+    internal void EquipMelee(WeaponKind kind, Cooldown? wait = null)
     {
         if (Weapons.Info(kind).Hand != WeaponHand.Melee)
         {
@@ -508,10 +510,10 @@ public sealed partial class Player
 
         var values = _balance.Melee(kind);
         Melee = kind;
-        MeleeCooldown = new Cooldown(values.Cooldown);
+        MeleeCooldown = wait ?? new Cooldown(values.Cooldown);
         MeleeCharge = new MeleeCharge(values);
 
-        // The new weapon is ready at once: a press meant for the old one must not swing it (issue #1024).
+        // No charge and no remembered press goes over to the new weapon: a press meant for the old one must not swing it (issue #1024).
         _meleeBuffer.Clear();
     }
 

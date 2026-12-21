@@ -124,7 +124,8 @@ public class CryptWardenTests
     [Fact]
     public void The_blow_misses_a_player_outside_its_arc_even_inside_its_reach()
     {
-        var narrow = Balance.Default with { CryptWarden = Values with { SwingHalfAngle = 30f } };
+        // A wide hit reach: the player's sidestep takes it far from the warden, and the test is about the arc, not the reach (#1331 shortened the reach).
+        var narrow = Balance.Default with { CryptWarden = Values with { SwingHalfAngle = 30f, HitReach = 6f } };
         var world = Hall(balance: narrow);
         var sideways = PlayerInput.None with { Move = new Vector2(1f, 0f) };
         RunUntil(world, PlayerInput.None, 5, w => w.Events.Any(e => e is CryptWardenWindUp));
@@ -146,7 +147,7 @@ public class CryptWardenTests
 
         var angle = AngleToPlayer();
         Assert.True(angle > 30f, $"Outside the arc ({angle} degrees) - else the test proves nothing.");
-        Assert.True(FlatDistance(warden.Position, world.Player.Position) < Values.HitReach, "Inside the reach - else the arc proves nothing.");
+        Assert.True(FlatDistance(warden.Position, world.Player.Position) < narrow.CryptWarden.HitReach, "Inside the reach - else the arc proves nothing.");
         Assert.Contains(events, e => e is CryptWardenStruck { Hit: false });
         Assert.Equal(world.Player.MaxHealth, world.Player.Health);
     }
