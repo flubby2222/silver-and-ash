@@ -7,65 +7,52 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The crypt warden (issue #530, model "K1" of issue #335) as tools/models/crypt_warden.py builds it: one model per pose,
-/// nine parts each, closed all round, under 3000 triangles; red only in the eye and only while it announces its blow.
+/// The crypt warden (issue #1331, model "R6" of issue #1325): one model of 18 parts with their pivots, closed all round,
+/// under 3000 triangles; red only in the eye of the second picture, which differs from the first in the eye alone.
+/// The old two-model format of issue #530 is replaced on purpose: the figure now moves in one model (see CryptWardenSwingTests).
 /// </summary>
 public class CryptWardenLookTests
 {
-    private static readonly string[] PartNames = ["leg_l", "leg_r", "torso", "head", "eyes", "arm_l", "arm_r", "gear", "pole"];
+    private static readonly string[] PartNames =
+    [
+        "torso", "head", "eyes", "tabard", "thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r",
+        "upper_arm_l", "forearm_l", "hand_l", "upper_arm_r", "forearm_r", "hand_r", "pole", "lantern",
+    ];
 
-    // tools/models/crypt_warden.py: MAX_TRIANGLES.
+    // tools/models/warden_r6_auge.py and the probe's warden_k2.py: MAX_TRIANGLES.
     private const int MaxTriangles = 3000;
 
-    // The eye's field in the 128 x 128 picture (tools/models/crypt_warden.py, field "eye": column 3, row 2 of the 32 x 32
-    // fields, rows counted from the bottom): x 96 to 128, y 64 to 96 from the bottom, i.e. rows 32 to 64 of the PNG.
+    // The eye's field in the 128 x 128 picture: x 96 to 128, rows 32 to 64 of the PNG.
     private const int EyeX0 = 96;
     private const int EyeY0 = 32;
     private const int EyeX1 = 128;
     private const int EyeY1 = 64;
 
-    public static TheoryData<CryptWardenStance> BothStances() => new(Enum.GetValues<CryptWardenStance>());
-
-    [Theory]
-    [MemberData(nameof(BothStances))]
-    public void Every_file_has_the_nine_parts_of_the_look_and_none_moves(CryptWardenStance stance)
+    [Fact]
+    public void The_file_has_the_eighteen_parts_of_the_look_with_a_pivot_each()
     {
-        var parts = GlbScene.Read(File.ReadAllBytes(Model(CryptWardenLook.FileName(stance))));
+        var parts = GlbScene.Read(File.ReadAllBytes(Model(CryptWardenLook.FileName)));
 
-        // The file keeps the parts sorted by name; the game finds them by name (TexturedModel.TryLoad).
+        // The game finds the parts by name (TexturedModel.TryLoad); the order of the look is the order of the rig.
         Assert.Equal(PartNames.Order(), parts.Select(part => part.Name).Order());
         Assert.Equal(PartNames, CryptWardenLook.Parts.Select(part => part.Name));
-        Assert.All(CryptWardenLook.Parts, part => Assert.Null(part.Parent));
-        Assert.All(parts, part => Assert.Equal(Vector3.Zero, part.Pivot));
+        Assert.Equal(CryptWardenLook.Parts.Count, new Rig(CryptWardenLook.Parts, CryptWardenLook.Parts.Select(part => parts.Single(p => p.Name == part.Name).Pivot).ToList()).Count);
     }
 
     [Fact]
-    public void Each_pose_has_its_own_file()
+    public void The_figure_at_rest_stands_on_the_floor_and_is_as_high_as_the_look_says()
     {
-        var files = Enum.GetValues<CryptWardenStance>().Select(CryptWardenLook.FileName).ToList();
+        var corners = Corners(0f);
 
-        Assert.Equal(files.Count, files.Distinct().Count());
-        Assert.All(files, file => Assert.True(File.Exists(Model(file))));
+        // The soles lie on the floor (the pose lowers the model by the lift of its lowest point), the top is the lantern.
+        Assert.InRange(corners.Min(corner => corner.Y), -0.001f, 0.001f);
+        Assert.InRange(corners.Max(corner => corner.Y), CryptWardenLook.Height - 0.01f, CryptWardenLook.Height + 0.01f);
     }
 
-    [Theory]
-    [MemberData(nameof(BothStances))]
-    public void The_figure_stands_on_the_floor_and_is_about_as_high_as_the_look_says(CryptWardenStance stance)
+    [Fact]
+    public void The_file_has_fewer_than_3000_triangles_and_every_part_is_closed_all_round()
     {
-        var corners = Corners(stance);
-
-        // The feet: never below the floor, at most 3 cm above it.
-        Assert.InRange(corners.Min(corner => corner.Y), 0f, 0.03f);
-
-        // The top: the label above it is placed from Height (the tip of the propped-up pole; the raised pole reaches about as high).
-        Assert.InRange(corners.Max(corner => corner.Y), CryptWardenLook.Height - 0.15f, CryptWardenLook.Height + 0.15f);
-    }
-
-    [Theory]
-    [MemberData(nameof(BothStances))]
-    public void Every_file_has_fewer_than_3000_triangles_and_every_part_is_closed_all_round(CryptWardenStance stance)
-    {
-        var bytes = File.ReadAllBytes(Model(CryptWardenLook.FileName(stance)));
+        var bytes = File.ReadAllBytes(Model(CryptWardenLook.FileName));
         var triangles = TrianglesOf(bytes);
         var corners = GlbVertices.Read(bytes);
 
@@ -86,78 +73,67 @@ public class CryptWardenLookTests
                 }
             }
 
-            Assert.All(edges, edge => Assert.True(edge.Value == 2, $"{stance} {name}: edge {edge.Key} has {edge.Value} faces."));
+            Assert.All(edges, edge => Assert.True(edge.Value == 2, $"{name}: edge {edge.Key} has {edge.Value} faces."));
         }
     }
 
-    [Theory]
-    [MemberData(nameof(BothStances))]
-    public void Every_point_of_the_model_lies_inside_the_bounding_radius(CryptWardenStance stance)
+    [Fact]
+    public void Every_point_of_the_model_in_every_pose_of_the_blow_lies_inside_the_bounding_radius()
     {
         // The view cone culls the figure by a sphere around its middle at half height: a point outside would pop out of view.
         var middle = new Vector3(0f, CryptWardenLook.Height / 2f, 0f);
-        var farthest = Corners(stance).MaxBy(corner => Vector3.Distance(corner, middle));
+        var farthest = AllTicks().SelectMany(Corners).MaxBy(corner => Vector3.Distance(corner, middle));
 
         Assert.True(
             Vector3.Distance(farthest, middle) <= CryptWardenLook.BoundingRadius,
-            $"{stance}: the point {farthest} is {Vector3.Distance(farthest, middle):0.00} m from the middle, outside the radius {CryptWardenLook.BoundingRadius} m.");
+            $"The point {farthest} is {Vector3.Distance(farthest, middle):0.00} m from the middle, outside the radius {CryptWardenLook.BoundingRadius} m.");
     }
 
     [Fact]
-    public void The_bounding_radius_is_not_much_wider_than_the_raised_pole_needs()
+    public void The_bounding_radius_is_not_much_wider_than_the_swing_needs()
     {
-        // The counter-proof for the test above: the raised pole reaches beyond 2 m, so a radius of 2 m would be red - and
+        // The counter-proof for the test above: the swung lantern reaches beyond 2 m, so a radius of 2 m would be red - and
         // the radius is no more than 0.3 m wider than the farthest point, so it culls close to the figure.
         var middle = new Vector3(0f, CryptWardenLook.Height / 2f, 0f);
-        var reach = Enum.GetValues<CryptWardenStance>().SelectMany(Corners).Max(corner => Vector3.Distance(corner, middle));
+        var reach = AllTicks().SelectMany(Corners).Max(corner => Vector3.Distance(corner, middle));
 
         Assert.True(reach > 2f);
         Assert.InRange(CryptWardenLook.BoundingRadius - reach, 0f, 0.3f);
     }
 
     [Fact]
-    public void The_pose_changes_where_the_pole_is()
-    {
-        var rest = GlbVertices.Read(File.ReadAllBytes(Model(CryptWardenLook.FileName(CryptWardenStance.Rest))));
-        var announce = GlbVertices.Read(File.ReadAllBytes(Model(CryptWardenLook.FileName(CryptWardenStance.Announce))));
-
-        // Raised for the blow when it announces: the pole's middle is higher than propped up at rest.
-        static float Middle(IEnumerable<Vector3> corners) => corners.Average(corner => corner.Y);
-        Assert.True(Middle(announce["pole"]) > Middle(rest["pole"]) + 0.2f);
-    }
-
-    [Theory]
-    [InlineData(CryptWardenStance.Rest, false)]
-    [InlineData(CryptWardenStance.Announce, true)]
-    public void Blood_red_is_only_in_the_eye_and_only_while_it_announces(CryptWardenStance stance, bool red)
+    public void Blood_red_is_only_in_the_eye_and_only_in_the_announce_picture()
     {
         var blood = BloodRed();
-        var (width, height, rgba) = TestPng.Read(Model(Path.ChangeExtension(CryptWardenLook.FileName(stance), ".png")));
-        var found = new List<(int X, int Y)>();
-        for (var y = 0; y < height; y++)
+        foreach (var (file, red) in new[] { (Path.ChangeExtension(CryptWardenLook.FileName, ".png"), false), (CryptWardenLook.AnnouncePictureFile, true) })
         {
-            for (var x = 0; x < width; x++)
+            var (width, height, rgba) = TestPng.Read(Model(file));
+            var found = new List<(int X, int Y)>();
+            for (var y = 0; y < height; y++)
             {
-                var at = ((y * width) + x) * 4;
-                if (blood.Contains((rgba[at], rgba[at + 1], rgba[at + 2])))
+                for (var x = 0; x < width; x++)
                 {
-                    found.Add((x, y));
+                    var at = ((y * width) + x) * 4;
+                    if (blood.Contains((rgba[at], rgba[at + 1], rgba[at + 2])))
+                    {
+                        found.Add((x, y));
+                    }
                 }
             }
-        }
 
-        Assert.Equal((128, 128), (width, height));
-        Assert.Equal(red, found.Count > 0);
-        Assert.All(found, pixel => Assert.True(
-            pixel.X >= EyeX0 && pixel.X < EyeX1 && pixel.Y >= EyeY0 && pixel.Y < EyeY1,
-            $"Blood red at ({pixel.X}, {pixel.Y}) lies outside the eye."));
+            Assert.Equal((128, 128), (width, height));
+            Assert.Equal(red, found.Count > 0);
+            Assert.All(found, pixel => Assert.True(
+                pixel.X >= EyeX0 && pixel.X < EyeX1 && pixel.Y >= EyeY0 && pixel.Y < EyeY1,
+                $"{file}: blood red at ({pixel.X}, {pixel.Y}) lies outside the eye."));
+        }
     }
 
     [Fact]
-    public void Rest_and_announce_pictures_differ_only_in_the_eye()
+    public void The_two_pictures_differ_only_in_the_eye()
     {
-        var rest = TestPng.Read(Model(Path.ChangeExtension(CryptWardenLook.FileName(CryptWardenStance.Rest), ".png")));
-        var announce = TestPng.Read(Model(Path.ChangeExtension(CryptWardenLook.FileName(CryptWardenStance.Announce), ".png")));
+        var rest = TestPng.Read(Model(Path.ChangeExtension(CryptWardenLook.FileName, ".png")));
+        var announce = TestPng.Read(Model(CryptWardenLook.AnnouncePictureFile));
 
         Assert.Equal((rest.Width, rest.Height), (announce.Width, announce.Height));
         var differ = 0;
@@ -176,8 +152,22 @@ public class CryptWardenLookTests
         Assert.True(differ > 0);
     }
 
-    private static List<Vector3> Corners(CryptWardenStance stance) =>
-        GlbVertices.Read(File.ReadAllBytes(Model(CryptWardenLook.FileName(stance)))).Values.SelectMany(part => part).ToList();
+    /// <summary>Every corner of the model in the figure's space at the film tick <paramref name="tick"/> of the blow.</summary>
+    internal static List<Vector3> Corners(float tick)
+    {
+        var bytes = File.ReadAllBytes(Model(CryptWardenLook.FileName));
+        var scene = GlbScene.Read(bytes);
+        var vertices = GlbVertices.Read(bytes);
+        var pivots = CryptWardenLook.Parts.Select(part => scene.Single(p => p.Name == part.Name).Pivot).ToList();
+        var frames = new Matrix4x4[pivots.Count];
+        CryptWardenSwing.Pose(tick, pivots, frames);
+        return CryptWardenLook.Parts
+            .SelectMany((part, index) => vertices[part.Name].Select(corner => Vector3.Transform(corner, frames[index])))
+            .ToList();
+    }
+
+    /// <summary>All film ticks of the blow, one by one, with the idle breathing before and after.</summary>
+    internal static IEnumerable<float> AllTicks() => Enumerable.Range(-24, 193).Select(tick => (float)tick);
 
     // The colours of "Blutrot" in the main palette (assets/palette/hauptpalette.json).
     private static HashSet<(byte, byte, byte)> BloodRed()
@@ -192,7 +182,7 @@ public class CryptWardenLookTests
             .ToHashSet();
     }
 
-    private static string Model(string file)
+    internal static string Model(string file)
     {
         var path = RepositoryFiles.Find($"assets/models/{file}");
         Assert.True(File.Exists(path), $"{path} is missing.");

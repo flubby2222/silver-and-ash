@@ -1,0 +1,85 @@
+"""Schreibt assets/models/warden_r6_announce.png: das Bild des Gruftwächters (warden_r6.png) mit blutrotem Auge.
+
+Das Spiel zeichnet das Auge-Teil (`eyes`) während des Ausholens mit diesem Bild statt mit dem eigenen (Issue #1331); alles
+andere ist Pixel für Pixel das Bild der abgenommenen Probe. Das Augenfeld liegt in x 96 bis 128 und y 32 bis 64 des
+128 x 128 großen Bildes (UV des Teils `eyes`), seine drei Dunkelstufen werden durch die drei mittleren Stufen von
+"Blutrot" der Hauptpalette ersetzt (dunkel, mittel, hell in derselben Reihenfolge). Normales Python 3, keine Pakete.
+
+Aufruf (aus dem Repository-Wurzelverzeichnis):
+    python tools/models/warden_r6_auge.py [Quelle.png [Ziel.png]]
+danach `python tools/models/checksums.py`.
+"""
+
+import os
+import struct
+import sys
+import zlib
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+FIELD = (96, 32, 128, 64)  # x0, y0, x1, y1 (Zeilen von oben)
+# Dunkelstufen des Augenfelds in warden_r6.png -> Blutrot 150 / 200 / 225 der Hauptpalette.
+RED = {(45, 40, 47): (150, 20, 30), (52, 46, 54): (200, 30, 40), (61, 52, 56): (225, 58, 48)}
+
+
+def read_png(path):
+    data = open(path, "rb").read()
+    pos, idat = 8, b""
+    while pos < len(data):
+        length, kind = struct.unpack_from(">I4s", data, pos)
+        chunk = data[pos + 8:pos + 8 + length]
+        if kind == b"IHDR":
+            width, height, depth, colour = struct.unpack(">IIBB", chunk[:10])
+        elif kind == b"IDAT":
+            idat += chunk
+        pos += 12 + length
+    assert depth == 8 and colour == 2, "erwartet: RGB, 8 Bit"
+    raw, stride, rows, prev, at = zlib.decompress(idat), width * 3, [], bytearray(width * 3), 0
+    for _ in range(height):
+        kind, line = raw[at], bytearray(raw[at + 1:at + 1 + stride])
+        at += 1 + stride
+        for i in range(stride):
+            a = line[i - 3] if i >= 3 else 0
+            b = prev[i]
+            c = prev[i - 3] if i >= 3 else 0
+            if kind == 1:
+                line[i] = (line[i] + a) & 255
+            elif kind == 2:
+                line[i] = (line[i] + b) & 255
+            elif kind == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif kind == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(line)
+        prev = line
+    return width, height, rows
+
+
+def write_png(path, width, height, rows):
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    raw = b"".join(b"\x00" + bytes(row) for row in rows)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+    open(path, "wb").write(png)
+
+
+def main(source, target):
+    width, height, rows = read_png(source)
+    x0, y0, x1, y1 = FIELD
+    changed = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            colour = tuple(rows[y][x * 3:x * 3 + 3])
+            assert colour in RED, f"unerwartete Farbe {colour} im Augenfeld bei ({x}, {y})"
+            rows[y][x * 3:x * 3 + 3] = bytes(RED[colour])
+            changed += 1
+    write_png(target, width, height, rows)
+    print(f"{target}: {changed} Pixel im Augenfeld rot")
+
+
+if __name__ == "__main__":
+    src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "models", "warden_r6.png")
+    dst = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets", "models", "warden_r6_announce.png")
+    main(src, dst)

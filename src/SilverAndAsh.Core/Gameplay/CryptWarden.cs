@@ -102,6 +102,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     /// <summary>How far the wind-up has come: 0 at its start, 1 at the blow. 0 in every other state. For drawing.</summary>
     public float WindUpProgress => State == CryptWardenState.WindingUp ? 1f - ((float)_stateTicksLeft / _windUpTicks) : 0f;
 
+    /// <summary>How far the recovery after the blow has come: 0 at the blow, 1 when it is over. 0 in every other state. For drawing.</summary>
+    public float RecoverProgress => State == CryptWardenState.Recovering ? 1f - ((float)_stateTicksLeft / _recoverTicks) : 0f;
+
     /// <summary>True while it draws back for the blow and is alive: the pose with the raised pole and the red eye (<see cref="Presentation.CryptWardenStance.Announce"/>).</summary>
     public bool IsAnnouncingBlow => !IsDead && State == CryptWardenState.WindingUp;
 
