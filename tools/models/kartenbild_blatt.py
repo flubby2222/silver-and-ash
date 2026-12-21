@@ -79,7 +79,7 @@ def fenster_im_foto(foto):
 
 
 def heutiges_zeichen(atlas, teile, name, w, h, stufe):
-    t = next(p for p in teile if p["name"] == name + "_active")
+    t = next(p for p in teile if p["name"] in (name + "_active", name))   # Gegenstaende haben nur das einfache Zeichen
     ic = atlas[t["y"]:t["y"] + t["h"], t["x"]:t["x"] + t["w"]].copy()
     sc = int(np.clip(min((w - 12) // t["w"], (h - 8) // t["h"]), 2, 5))
     ic = hoch(ic, sc)
@@ -130,4 +130,5 @@ def main():
     print("Blatt", A.out, sheet.shape[1], "x", sheet.shape[0], "Fenster im Foto", (x0, y0, x1, y1))
 
 
-main()
+if __name__ == "__main__":
+    main()

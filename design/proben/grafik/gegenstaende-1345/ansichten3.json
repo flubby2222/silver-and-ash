@@ -1,0 +1,135 @@
+[
+{
+"name": "HuntersBoots",
+"modell": "hunters_boots",
+"ansicht": "frei",
+"az": 30,
+"el": 10,
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "QuickdrawHolster",
+"modell": "quickdraw_holster",
+"ansicht": "frei",
+"az": 0,
+"el": 0,
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+],
+"drehung": 55
+},
+{
+"name": "BladeParry",
+"modell": "blade_parry",
+"ansicht": "frei",
+"az": 75,
+"el": 12
+},
+{
+"name": "AshenHeart",
+"modell": "ashen_heart",
+"ansicht": "front",
+"hell": 0.5,
+"reihen": [
+"Stein",
+"Blutrot",
+"Messing/Gold"
+],
+"spreizen": null,
+"drehung": 35
+},
+{
+"name": "Leech",
+"modell": "leech",
+"ansicht": "front",
+"hell": 0.5,
+"reihen": [
+"Stein",
+"Blutrot",
+"Haut/Knochen"
+],
+"spreizen": null
+},
+{
+"name": "HuntersBoots_s",
+"modell": "hunters_boots",
+"ansicht": "frei",
+"az": 35,
+"el": 18,
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "QuickdrawHolster_s",
+"modell": "quickdraw_holster",
+"ansicht": "frei",
+"az": 0,
+"el": 0,
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+],
+"drehung": 50
+},
+{
+"name": "BladeParry_s",
+"modell": "blade_parry",
+"ansicht": "frei",
+"az": 60,
+"el": 15
+},
+{
+"name": "AshenHeart_s",
+"modell": "ashen_heart",
+"ansicht": "frei",
+"az": 70,
+"el": 12,
+"hell": 0.5,
+"reihen": [
+"Stein",
+"Blutrot",
+"Messing/Gold"
+],
+"spreizen": null
+},
+{
+"name": "Leech_s",
+"modell": "leech",
+"ansicht": "frei",
+"az": 70,
+"el": 15,
+"hell": 0.5,
+"reihen": [
+"Stein",
+"Blutrot",
+"Haut/Knochen"
+],
+"spreizen": null
+}
+]
