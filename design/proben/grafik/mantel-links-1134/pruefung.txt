@@ -1,0 +1,62 @@
+# Pruefungen Issue #1134 (2026-12-21)
+## Spiegelgleichheit (mantel_pruefen --nur-symmetrie --symmetrie alt)
+-- gespiegelte Kopie:
+SPIEGEL (alt) Modell Ecke fuer Ecke  max_mm=0.0 mittel_mm=0.0  -> ERGEBNIS_SPIEGEL spiegelgleich
+-- Gegenprobe, coat_l um 10 mm verschoben:
+SPIEGEL (alt) Modell Ecke fuer Ecke  max_mm=10.0 mittel_mm=10.0 gleiche_eckenzahl=True  Grenze 0.010 mm
+SPIEGEL (alt) Ruhe-Simulation (Kennzahl, kein Grenzwert)  mittel_mm=11.7 p95_mm=24.8 max_mm=79.23
+ERGEBNIS_SPIEGEL NICHT_SPIEGELGLEICH
+-- Gegenprobe, Original-hunter.glb (freihaendige linke Haelfte):
+SPIEGEL (alt) ... max_mm=inf gleiche_eckenzahl=False -> NICHT_SPIEGELGLEICH
+## Bitgleich main gegen Branch (mantel_bitvergleich.py, 8 Szenarien je Symmetrie)
+GP links   ruhe         BITGLEICH res=d857a0f2918d folge=cbe
+GP links   wind_vorn    BITGLEICH res=6f2c8bcedafe folge=dd6
+GP links   wind_hinten  BITGLEICH res=a86d3ace40fa folge=6d0
+GP links   wind_links   BITGLEICH res=23a73f4f0010 folge=f20
+GP FEHLER 0
+GP links   wind_rechts  BITGLEICH res=65e1fe0d45a9 folge=a1a
+GP links   boeig        BITGLEICH res=480072dc4993 folge=041
+GP links   lauf         BITGLEICH res=fc10952640f4 folge=fd7
+GP rechts  ruhe         BITGLEICH res=52d267eb9abb folge=fe5
+GP rechts  wind_vorn    BITGLEICH res=3068d5192051 folge=3dc
+GP rechts  wind_hinten  BITGLEICH res=d18a76d22b5a folge=8eb
+GP rechts  wind_links   BITGLEICH res=f8bbe375e113 folge=105
+GP FEHLER 0
+GP rechts  wind_rechts  BITGLEICH res=624ce2628264 folge=2d0
+GP rechts  boeig        BITGLEICH res=a28b37bc1a31 folge=718
+GP rechts  lauf         BITGLEICH res=fca0a6554e2c folge=326
+## Durchdringung (harter Check, bewegt coat_l,coat_r) auf der gespiegelten Kopie
+DURCHDRINGUNG drehung bilder=264 treffer=0 (325.7s) GRUEN
+DURCHDRINGUNG lauf bilder=264 mit_treffer=3 (324.4s) ROT
+DURCHDRINGUNG ruhe bilder=180 treffer=0 (305.6s) GRUEN
+DURCHDRINGUNG wind_mittel bilder=240 treffer=0 (271.9s) GRUEN
+lauf: coat_l/leg_hose ABSTAND (2 Bilder), coat_l/boot_l UEBERLAPP (1 Bild); dieselben 3 Treffer wie runde-28/ruhe_lauf_pruefung.txt auf main (Rechnung bitgleich)
+GP links   drehung BITGLEICH; GP rechts drehung BITGLEICH; GP FEHLER 0 in allen vier Prozessen (16 von 16 Szenarien bitgleich)
+
+=== Runde 2 (Befund der Leitung: Hose und Stiefelrand stechen am linken Bein durch die Vorderbahn) ===
+Warum "ruhe" gruen meldete: durchdringung_pruefen sieht nur SIMULIERTE Bilder; dort schieben die Grenzen der Simulation (Kapseln, Beinprofil) den Stoff
+aus dem Bein. Die Ausgangsform im glb wurde nie geprueft. Neu: mantel_lib.form_pruefen / mantel_pruefen.py --nur-form (gleicher harter Check, ein Bild,
+Ruhelage, ohne Simulation; das Anliegen am Koerper, 11+2 Dreiecke 0 mm, schon im Original, zaehlt nicht).
+Gegenprobe (Form-Check):  reines Spiegelbild (vorher)  ROT: coat_l gegen leg_hose INNEN 63 Dreiecke 15,2 mm tief, UEBERLAPP 74; gegen boot_l INNEN 23, 16,0 mm tief, UEBERLAPP 26
+                          Original-Modell (hunter.glb)  ROT mit 1 Dreieck ABSTAND 0 mm gegen leg_hose (Bestand, Beruehrung, kein Durchstich)
+                          nach mantel_ausweichen.py     GRUEN
+Schritt: tools/models/mantel_ausweichen.py (Parameter --abstand 0.006 --radius 0.08 --glaetten 3 --bis-y 1.05 --lauf 10; Hose und Stiefel unveraendert).
+Abweichung vom reinen Spiegelbild: groesste 33,44 mm, mittel 3,55 mm ueber alle 834 Ecken (539 Ecken bewegt, davon mittel 5,50 mm). coat_r unveraendert.
+Simulation mit der ausgewichenen Haelfte (--symmetrie alt), harter Check gegen alle Teile: ruhe 180 Bilder 0 Treffer GRUEN, wind_mittel 240 Bilder 0 GRUEN,
+lauf 264 Bilder 0 Treffer GRUEN (vorher 3 Bilder mit Treffer: 2x ABSTAND leg_hose, 1x UEBERLAPP boot_l).
+Offen/ehrlich: im Bild bleiben an der Oberschenkelvorderseite duenne dunkle Schlitze (Dreiecke kantenparallel, vermutlich innere Lage, die weiter
+ausweicht als die aeussere); Glaetten der Richtung half nicht (verworfen). Wind (Bahnen-Phase) bleibt nicht spiegelgleich; nur die Ruhelage.
+Bilder: mantel_alt_neu.png (oben Original, unten ausgewichen), oberschenkel_vorher_nachher.png (oben reines Spiegelbild, unten ausgewichen).
+
+=== Runde 3 (Ursache der Schlitze: aufgerissene Naehte) ===
+Ursache: 834 Ecken liegen auf 462 Orten, 236 Orte sind mehrfach belegt (UV-/Normalen-Naht); mantel_ausweichen.py rechnete je Eckennummer, die Nahtecken
+wanderten auseinander (bis 22,3 mm). Jetzt: Ecken am selben Ort (5 Stellen) zu einem Knoten, Nachbarn/Bedarf/Glaettung/Richtung je Knoten (Richtung
+zusaetzlich zwischen Nachbarknoten geglaettet), Ergebnis auf alle Ecken des Ortes. UV, Normalen, Dreiecke bleiben.
+Dreieckspruefung im Skript: umgeklappt 0, Normale hoechstens 29,4 Grad gedreht, Flaeche 0,58 bis 1,30 des Eingangs.
+Neuer Check "Naehte zu" (mantel_lib.naehte_zu, in mantel_pruefen --nur-form, Grenze 0,01 mm):
+  Gegenprobe vorheriger Stand (Runde 2): NAEHTE_AUF, 179 von 236 Orten aufgerissen (> 0,01 mm; 139 bei Grenze 1 mm), groesster Spalt 22,30 mm
+  jetziger Stand: NAEHTE_ZU, 0 aufgerissen, groesster Spalt 0,00 mm.
+Abweichung vom reinen Spiegelbild (Modell Ecke fuer Ecke): groesste 33,22 mm, mittel 3,75 mm (643 von 834 Ecken bewegt, dort mittel 4,87 mm).
+coat_r, leg_hose, boot_l, boot_r, body im glb Byte fuer Byte gleich dem Original.
+Form-Check GRUEN; harter Check mit Simulation (--symmetrie alt): ruhe 180 Bilder 0 Treffer, wind_mittel 240 Bilder 0, lauf 264 Bilder 0 (vorher 3), drehung 264 Bilder 0.
+Bilder: Schlitze im Zoom weg; der abstehende dunkle Zipfel am vorderen Rand ist in der Naht zur Oeffnung nicht mehr zu sehen.
