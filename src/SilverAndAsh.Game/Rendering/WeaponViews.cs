@@ -163,9 +163,11 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         {
             // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786), the axe's sleeve
             // turns with its bend (issue #1097).
-            var pose = WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
+            // The blade thrusts (issue #977): its pose follows the table of the thrust by the raw swing, and its sleeve stays on the grip.
+            var thrust = WeaponPose.Thrusts(_hands.Melee);
+            var pose = thrust ? BladeThrust.Pose(_hands.Swing) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
             var grip = pose * modelMotion;
-            var bend = WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
+            var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
             if (models.TryGetStrike(_hands.Melee, out var strike))
             {
                 DrawWhip(blade, strike, bend * pose, motion, modelMotion, t);
@@ -175,7 +177,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
                 DrawOnePart(blade, bend * grip);
             }
 
-            DrawSleeve(bladeHand, WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
+            DrawSleeve(bladeHand, thrust ? grip : WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
             return;
         }
 
