@@ -19,15 +19,15 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 | 2 | **Werte nur in `assets/balance.json`**, mit Kommentar; dazu passend `Balance.cs` und `BalanceFile.cs`. Tests rechnen mit `Balance.Default`, nie mit festen Zahlen | `assets/balance.json`, [balancing.md](../balancing.md) |
 | 3 | **Beute-Vorrat und Seltenheitsstufen:** in welchen Stufen das Stück vorkommt und wo es zu finden ist (Truhe, Händler, Boss-Fund) | `balance.json` → `loot`, `ItemLoot.cs`, `EquipmentDrop.cs` |
 | 4 | **Wirkung in `Core`**, ohne Raylib, als eigene Methode oder als Tabelleneintrag, nicht als weiterer Zweig in einer großen Methode | `ItemEffects.cs`, `Player.Items.cs` |
-| 5 | **Modell per Blender-Python**, Stil nach der art-bible: keine schwebenden Teile, Beschläge eingelassen, sichtbare Rückseite, Farbstärke etwa auf dem Niveau von Rot | `tools/models/` (z. B. `gegenstaende3.py`), danach `bestand.py`, `check_closed.py`, `durchdringung_check.py` |
-| 6 | **Herkunft und Prüfsumme:** eine Zeile in `assets/HERKUNFT.md` (Skript und Datum), `models.sha256` neu erzeugen | `tools/models/checksums.py` |
-| 7 | **Kartenbild:** immer eine Vorder- oder Seitenansicht, in der das Stück gut erkennbar ist (Urteil vom 2026-12-21) | `tools/models/kartenbild.py`, `CardPictureChoice.cs`, `GearCards.cs` |
+| 5 | **Modell per Blender-Python**, Stil nach der art-bible: keine schwebenden Teile, Beschläge eingelassen, sichtbare Rückseite, Farbstärke etwa auf dem Niveau von Rot (Urteile U2–U4 unten) | `tools/models/` (z. B. `gegenstaende3.py`), danach `bestand.py`, `check_closed.py`, `durchdringung_check.py` |
+| 6 | **Herkunft und Prüfsumme:** eine Zeile in `assets/HERKUNFT.md` (Skript und Datum), `assets/models/models.sha256` neu erzeugen | `tools/models/checksums.py` |
+| 7 | **Kartenbild:** immer eine Vorder- oder Seitenansicht, in der das Stück gut erkennbar ist (Urteil U1) | `tools/models/kartenbild.py`, `CardPictureChoice.cs`, `GearCards.cs` |
 | 8 | **Am Boden:** schwebt frei, ohne Platte, mit Seltenheitsschimmer (Aufleuchten, Bodenschein, Funken, art-bible Regel 31); dazu ein Foto in der Szene mit allen Stücken am Boden | `LootModels.cs`, `LootShimmerScenes.cs` |
 | 9 | **Aus der Truhe:** Das Stück braucht ein liegendes Modell, sonst zeigt die Truhe beim Zerbrechen nur den Ersatzbalken (#1312) | `ShellSplit`, `Discovery/PieceDiscovery.cs` (ab PR zu #1312) |
-| 10 | **HUD-Zeichen** (einfach und doppelt groß), danach den Atlas prüfen | `tools/hud/hud_teile.py`, `hud_atlas_doppelt.py`, `hud_atlas_pruefen.py` |
-| 11 | **Klang:** Aufnehmen und Benutzen als Eintrag in der Klang-Tabelle (`KindFor`). Eine neue Geräusch-Kategorie bekommt zuerst eine Hörprobe beim Menschen | `SoundCues.cs`, `KindForTableTests.cs` |
-| 12 | **Fotos:** Szenen für Kartenbild, Boden und Wirkung; die Liste der Szenen im Test nachziehen | `PhotoScenes.cs`, `tests/…/Photos/photo-scenes.txt`, [foto-skript.md](../foto-skript.md) |
-| 13 | **Ausstellungsraum,** falls das Stück dort gezeigt wird | `Showroom/ShowroomPiece.cs` |
+| 10 | **HUD-Zeichen** (einfach und doppelt groß), danach den Atlas prüfen; Platz im HUD | `tools/hud/hud_teile.py`, `hud_atlas_doppelt.py`, `hud_atlas_pruefen.py`, `assets/hud/hud_parts*.json`, `HudLayout.cs` |
+| 11 | **Klang:** Aufnehmen und Benutzen als Eintrag in der Klang-Tabelle (`KindFor`). Eine neue Geräusch-Kategorie bekommt zuerst eine Hörprobe beim Menschen | `GameEvent.cs` (Ereignis aus `Core`), `SoundCues.cs`, `SoundPack.cs`, `KindForTableTests.cs` |
+| 12 | **Fotos:** Szenen für Kartenbild, Boden und Wirkung; die Liste der Szenen im Test nachziehen | `PhotoScenes.cs`, `CourseScenes.cs`, bei Waffen `WeaponRestScenes.cs`; `tests/…/Photos/photo-scenes.txt`, [foto-skript.md](../foto-skript.md) |
+| 13 | **Ausstellungsraum,** falls das Stück dort gezeigt wird | `Showroom/ShowroomPiece.cs`, `tests/…/Showroom/showroom-layout.txt` |
 | 14 | **Tests mit Gegenprobe:** Wirkung, Werte aus `Balance.Default`, Beute-Vorrat; ein Test wird rot, wenn man die Stelle kaputt macht | `tests/SilverAndAsh.Core.Tests/Gameplay/` |
 | 15 | **Doku:** Wiki-Seite (`beute.md` bzw. `waffen.md`), `CHANGELOG.md` unter *Unveröffentlicht*, nach dem Merge eine Zeile in der [Spieltest-Liste](../spieltest-liste.md), neue Begriffe ins [Glossar](../glossar.md) | `docs/` |
 
@@ -35,14 +35,28 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 
 | # | Was | Wo / Werkzeug |
 | --- | --- | --- |
-| W1 | **Werte:** Schaden, Tempo, Magazin, Nachladen, Abklingzeit; bei Nahkampf der Trefferkegel. Gegen Gruppen messen (keine Waffe trifft viele Gegner auf einmal, außer sie soll es) | `Weapons.cs`, `Damage.cs`, `MeleeStrike.cs`, `tools/gruppen-treffer.py`, `tools/peitschen-raster.py` |
-| W2 | **Haltung in der Ich-Sicht:** Die Armhaltung orientiert sich am Original. Bei sichtbarer Hand läuft der Unterarm gerade in die Manschette (0°, kein Knick, kein zweites Handgelenk); es zählt das Bild, nicht der Messwert | `WeaponPose.cs`, `HandsMotion.cs` |
+| W1 | **Werte:** Schaden, Tempo, Magazin, Nachladen, Abklingzeit; bei Nahkampf der Trefferkegel. Gegen Gruppen messen (keine Waffe trifft viele Gegner auf einmal, außer sie soll es) | `Weapons.cs`, `Damage.cs`, `GameWorld.Combat.cs`, `MeleeStrike.cs`, `tools/gruppen-treffer.py`, `tools/peitschen-raster.py` |
+| W2 | **Haltung in der Ich-Sicht:** Die Armhaltung orientiert sich am Original. Bei sichtbarer Hand läuft der Unterarm gerade in die Manschette (0°, kein Knick, kein zweites Handgelenk); es zählt das Bild, nicht der Messwert (Urteile U5, U6) | `WeaponPose.cs`, `HandsMotion.cs` |
 | W3 | **Bewegungen:** Ziehen, Angriff bzw. Schuss, die Folge zwischen zwei Schüssen, Nachladen, Wegstecken. Jede Bewegung als mp4 vorlegen | Animationsdesigner, `tools/animation/` |
-| W4 | **Modell der Waffe:** kein Mündungsfeuer am Modell (das ist ein Effekt); die Hand greift sauber, nichts dringt durch | `WeaponModels.cs`, `WeaponViews.cs` |
+| W4 | **Modell der Waffe:** kein Mündungsfeuer am Modell (das ist ein Effekt, Urteil U7); die Hand greift sauber, nichts dringt durch | `WeaponModels.cs`, `WeaponViews.cs` |
 | W5 | **Waffen-Bild im HUD:** drehendes 3D-Modell (art-bible Regel 32); Wurfwaffen im Fächer | `WeaponPicture.cs`, `WeaponPictureScenes.cs` |
 | W6 | **Effekte:** Mündungsfeuer, Treffer, Spur; Farbstärke angeglichen | Effektdesigner |
 | W7 | **Trefferzustände und Rückstoß** prüfen | [trefferzustaende.md](trefferzustaende.md), `Knockback.cs` |
-| W8 | **Bot:** Der Bot kann die Waffe benutzen; ein Bot-Durchlauf ohne Befund gehört zum Test | `tools/SilverAndAsh.BotRun/` |
+| W8 | **Bot:** Der Bot kann die Waffe benutzen; ein Bot-Durchlauf ohne Befund gehört zum Test | `tools/SilverAndAsh.BotRun/`, `tests/…/Bot/` |
+
+## Urteile des Menschen, auf die sich die Liste stützt
+
+Diese Urteile fielen im Chat und stehen hier wörtlich, damit die Liste nicht auf Quellen außerhalb des Repositorys verweist. Die Zeilen in [abnahmen.md](abnahmen.md) und die Regeln in der art-bible trägt die Leitung im nächsten Doku-PR nach.
+
+| | Datum | Stück | Urteil (wörtlich) | Regel daraus |
+| --- | --- | --- | --- | --- |
+| U1 | 2026-12-21 | Kartenbilder (#1345) | „Das Bild der Items und waffen in den Karten sollte immer eine front oder seitenansicht des items / der waffe sein, in der sie/es gut erkennbar ist.“ | Kartenbild als Vorder- oder Seitenansicht |
+| U2 | 2026-12-21 | Beute-Schimmer (#1354) | „Grüner und Blauer effekt sind recht stark. Lila ist recht schwach. Alles sollte etwar auf dem Level von rot liegen.“ | Farbstärke aller Stufen etwa wie Rot |
+| U3 | 2026-12-21 | Parierschild (#1355) | „Das Parryschild braucht eine Rückseite (lederriemen)“ und „allerdings schweben die stacheln außen rum frei. Das sollte behoben werden.“ | sichtbare Rückseite, keine schwebenden Teile |
+| U4 | 2026-12-21 | Pistole (#1358) | „Der vordere Part gefällt mir, der Übergang in den Griff aber nicht.“ Angenommen wurde dann Runde 3 mit eingelassenen Platten | Beschläge eingelassen, saubere Übergänge |
+| U5 | 2026-12-21 | Ich-Sicht-Hand | „Der knick sollte nicht existieren. Ist praktisch ein Handgelenk zu viel.“ und zur Pistole „0 grad“ | Unterarm gerade in die Manschette |
+| U6 | 2026-12-21 | Arm der Pistole | „Der arm ist etwas weit oben. da soll er sich von der haltung mehr am original orientieren.“ | Armhaltung am Original |
+| U7 | 2026-12-21 | Pistolenmodell | „warum ist da ein Muzle flash an dem Model?“ | kein Mündungsfeuer am Modell |
 
 ## Was die Leitung ins Issue schreibt
 
