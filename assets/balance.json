@@ -76,7 +76,7 @@
     "chargeMaxMultiplier": 2,
     "chargeStaminaSegments": 1,
     "range": 2.5,
-    "angle": 150,                       // degrees: a wide sweep that hits several enemies (blade: 90)
+    "angle": 150,                       // degrees: a wide sweep that hits several enemies (blade: 60)
     "coneStartBehind": 0.6,
     "knockback": 0,
     "chargedKnockback": 0,

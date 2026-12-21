@@ -1,7 +1,8 @@
 """Gruppenmessung der Nahkampfwaffen: erwartete Treffer und Schaden je Sekunde bei N Ghulen,
 zufällig verteilt in einem Sektor vor dem Spieler. Trefferregel wie MeleeStrike.Hits (ohne Wände, ohne Heranziehen).
 Aufruf: python tools/gruppen-treffer.py [--n 5] [--reichweite 6] [--sektor 90] [--versuche 200000]
-Waffenwerte unten in WAFFEN (aus assets/balance.json; Peitsche mit altem und neuem Winkel)."""
+Waffenwerte unten in WAFFEN (aus assets/balance.json; Peitsche mit altem Stand 50/0,6, mit Winkel 30 und mit dem neuen Stand 26/2,0).
+Seit PR 1364 gilt in MeleeStrike.Hits zusätzlich: nichts hinter der Blickebene durch die Augen; der Sektor liegt vor dem Spieler, die Regel ändert hier nichts."""
 import argparse, math, random
 
 EYE, RADIUS, HEIGHT = 1.6, 0.4, 1.0   # BodySizes.Player.EyeHeight, Ghoul.Radius, Ghoul.Height
@@ -11,7 +12,8 @@ WAFFEN = {
     "Keule": (50, 0.55, 2.0, 90, 0.6),
     "Axt": (80, 0.8, 2.5, 150, 0.6),
     "Peitsche 50": (45, 0.7, 6.0, 50, 0.6),
-    "Peitsche 30": (45, 0.7, 6.0, 30, 0.6),
+    "Peitsche 30": (45, 0.7, 6.0, 30, 0.6),   # bricht den Fuß-Test (WhipTests), nur zum Vergleich
+    "Peitsche 26/2,0": (45, 0.7, 6.0, 26, 2.0),   # Stand von PR 1364 (#1044): in balance.json
 }
 
 def trifft(waffe, x, z):
