@@ -122,6 +122,68 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 21.12.2026 (#1046 Armbrust, #1043 Starker Ghul, #1044 Peitsche; vorläufig bis zum Spieltest)
+
+**Anlass:** Drei Beobachtungen des Menschen vom 08.12. („Armbrust ist viel zu schwach“, „Großer Ghoule zu schwach (2 headshots)“, „Peitsche ist gegenwärtig sehr stark“). Seither kamen fünf Stufenfarben, Beute von Gegnern und die Wartezeit nur in der Hand (#1146); die Messung rechnet mit dem heutigen Stand von `main`. Pistole, Klinge und Gruftwächter bleiben (Urteile des Menschen).
+
+**Werte (Vorher → Nachher, `assets/balance.json` und `Balance.Default` gleich):**
+
+| Wert | Vorher | Nachher | Issue |
+|---|---|---|---|
+| `stakeCrossbow.damage` | 100 | 180 | #1046 |
+| `stakeCrossbow.reloadTime` | 3 s | 3 s (bleibt, siehe unten) | #1046 |
+| `variants.ghoul.healthFactor` (Starker Ghul, Leben) | 2 (200) | 2,5 (250) | #1043 |
+| Peitsche (`whip`) | 45 Schaden, 0,7 s, 6 m, 50° | unverändert | #1044 |
+
+**Messung 1 – Schaden je Sekunde samt Nachladen** (Zyklus = (Magazin − 1) · Abklingzeit + max(Abklingzeit, Nachladen)):
+
+| Waffe | Schaden je Sekunde |
+|---|---|
+| Klinge / Axt / Keule | 100 / 100 / 91 |
+| Peitsche | 64 |
+| Wurfmesser | 68 |
+| Donnerbüchse (nur nah) | 60 |
+| Gewehr | 48 |
+| Pistole | 43 |
+| Armbrust vorher | **33** (die schwächste Waffe) |
+| Armbrust nachher (180 Schaden, Nachladen 3 s) | **60** |
+
+**Messung 2 – Treffer bis zum Tod (Körper / Kopf, Fernwaffen haben den Kopfbonus: Pistole ×3, Gewehr ×3, Armbrust ×2, Messer ×2):**
+
+| Gegner | Klinge | Keule | Axt | Peitsche | Pistole | Gewehr | Armbrust | Messer |
+|---|---|---|---|---|---|---|---|---|
+| Ghul (100) | 3 | 2 | 2 | 3 | 3 / 1 | 2 / 1 | 1 / 1 | 2 / 1 |
+| Starker Ghul vorher (200) | 5 | 4 | 3 | 5 | 6 / **2** | 3 / 1 | 2 / 1 | 3 / 2 |
+| Starker Ghul nachher (250) | 7 | 5 | 4 | 6 | 8 / **3** | 4 / 2 | 2 / 1 | 3 / 2 |
+
+Die Armbrust zeigt die Spalte mit 180 Schaden (Kopf 360); mit den alten 100 hätte sie den Starken Ghul (250) erst mit 3 Körpertreffern oder 2 Kopftreffern gefällt.
+
+**Messung 3 – Zeit bis zum ersten Schlag des Ghuls** (Tempo 5 m/s, Ausholen 0,5 s, Reichweite 1,6 m, Starker Ghul 2,08 m): Aus der Reichweite der Waffe hat man vor dem ersten Schlag rund 0,6 s (Klinge, Axt: 2 Treffer, 80 Schaden), 0,5 s (Keule), 1,3 s (Peitsche: 2 Treffer, 90 Schaden); Fernwaffen sehen den Ghul ab 12 m und haben etwa 2,5 s frei. Ein Starker Ghul mit 200 Leben fiel in dieser Zeit mit Pistole (2 Kopftreffer) und Gewehr (1 Kopftreffer), mit der Klinge nie; mit 250 Leben schafft in der freien Zeit nur noch das Gewehr (2 Kopftreffer) und die Armbrust (1 Kopftreffer) den Kill, die Pistole nicht mehr. Das berechnet die Zeiten für ebene Räume.
+
+**Pfadsuche (#535):** noch **offen**. Ein Fundbericht dort zeigt, dass Ghule an Stufen ab 0,5 m stehen bleiben. „Erst Pathing lösen“ ist also nicht erfüllt. Die Messungen oben hängen nicht an der Wegsuche (Treffer bis zum Tod, freie Zeit auf ebenem Boden), sagen aber nichts über Stufen, Podeste und Gruben. Beim Spieltest darauf achten, ob der Starke Ghul zäher oder nur festgesteckt wirkt.
+
+**Bot-Durchläufe** (`BotRun fight --seeds 1..6 --weapon all`, 0 Funde vorher und nachher; der Bot gewinnt mit keiner Waffe und ist eine untere Schranke; er zieht nicht mit der Peitsche und führt kein Gewehr, keine Donnerbüchse, keine Keule, keine Messer). Besiegte Kampfräume je Seed 1–6:
+
+| Waffe | Vorher | Nachher |
+|---|---|---|
+| Klinge | 5, 5, 1, 2, 5, 2 (20) | 5, 3, 1, 2, 3, 2 (16) |
+| Axt | 4, 5, 4, 3, 4, 2 (22) | 4, 5, 4, 3, 4, 2 (22) |
+| Peitsche | 4, 2, 3, 4, 3, 2 (18) | 4, 2, 3, 4, 3, 2 (18) |
+| Armbrust | 2, 0, 2, 2, 1, 2 (9) | 2, 0, 2, 2, 1, 2 (9) |
+| Pistole | 0, 2, 2, 2, 1, 2 (9) | 0, 2, 2, 2, 1, 2 (9) |
+
+Die Armbrust räumt im Bot gleich viele Räume (der Bot schießt nur einmal je Nachladen und stirbt an den ersten Gruppen), richtet aber mit 180 Schaden deutlich mehr an: Schaden an Gegnern in Seed 1–6 zusammen 9520 statt 5520 (+72 %). Die Klinge verliert zwei Räume an zähen Starken Ghulen (Seed 2 und 5); das ist die gewollte Folge von 250 Leben. Der Bericht (`BalanceReport --compare`, 500 Seeds): Gegnerleben (mit Gorm) 12681 → 13125 (+443), Zeit mit der Klinge 2,11 → 2,19 min, Gesamtzeit 10,92 → 10,99 min; Erfahrung, Stufe, Schlüssel und Heilung unverändert.
+
+**Entscheidungen:**
+
+1. **Armbrust (#1046):** Schaden 100 → 180; das Nachladen bleibt bei 3 s, weil Klang, Haltung und Foto-Szenen an dieser Zeit hängen (drei Tests und `photo-scenes.txt` wurden rot, als ich 2,5 s probierte, und ein Test verlangt, dass sie langsamer lädt als alle anderen Fernwaffen; das hätte Code verlangt, also nicht angefasst). Ein Treffer tötet einen Ghul weiter, ein Kopftreffer (360) einen Starken Ghul bis 360 Leben; der Bolzen durchschlägt weiter vier Gegner (`pierce` 4). Mit 60 statt 33 Schaden je Sekunde ist sie keine Notlösung mehr, bleibt aber unter Klinge und Axt (100) und lädt am langsamsten aller Fernwaffen. Nicht angefasst: Durchschlag, Kopfbonus ×2, Magazin 1.
+2. **Starker Ghul (#1043):** `healthFactor` 2 → 2,5. Mit 200 Leben fiel er mit zwei Pistolen-Kopftreffern; jetzt sind es drei. Schaden (×1,25), Größe und Reichweite bleiben. Die Beobachtung „zu schwach“ bestätigt sich in der Messung (Gewehr und Pistole fällten ihn in der freien Zeit).
+3. **Peitsche (#1044): kein Eingriff.** Sie hat die **niedrigste** Schadensrate der Nahkämpfer (64 gegen 91–100). Ihr Vorteil ist die Reichweite: In der freien Zeit schafft sie 90 Schaden gegen 80 der Klinge und 100 der Keule, also kein klarer Vorsprung. Das Heranziehen auf 1,5 m setzt den Ghul in dessen eigene Angriffsreichweite (1,6 m), das ist ein Nachteil. Im Bot räumt sie weniger Räume als Klinge und Axt (18 gegen 20 und 22 vorher); der Bot zieht allerdings nicht. Falls der Spieltest weiter „zu stark“ sagt, wären Hebel Abklingzeit 0,7 → 0,8 oder Reichweite 6 → 5.
+
+**Gegenprobe:** Beim Probelauf mit Nachladen 2,5 s wurden vier Tests rot (Haltung der Armbrust, „langsamer als jede andere Fernwaffe“, Länge der Nachlade-Datei, `photo-scenes.txt`); deshalb bleibt die Zeit bei 3 s. `balance.json` und `Balance.Default` wurden gemeinsam geändert (Test `The_shipped_file_holds_exactly_the_standard_values` grün); die Tests rechnen mit `Balance.Default`.
+
+**Vorläufig bis zum Spieltest.** Offen sind die Urteile zu Armbrust, Starkem Ghul und Peitsche (Zeilen 47–49 in `docs/spieltest-liste.md`).
+
 ### Zwischenschritt – 20.12.2026 (#1306, eine Kistenart: Inhalt nach Ort und Schloss, vorläufig)
 
 **Anlass:** Entscheidung des Menschen in der Fragerunde #1268: Jede Kiste sieht gleich aus, egal was drin ist; die vier Arten (Beggar, Guard, King, Vampire, `ChestTier`) entfallen. Der Ort bestimmt die Chancen auf die Stufe des Inhalts (Kampfraum schwach, Schatzraum besser, Geheimraum am besten), eine verschlossene Kiste hat deutlich bessere Chancen, und Vampiric gibt es nur aus verschlossenen Kisten. Der Korridor `loot.piecesPerLevel` (2 bis 4) bleibt.

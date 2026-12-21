@@ -136,7 +136,7 @@
   },
 
   "stakeCrossbow": {                    // the stake crossbow (Vampiric): one stake through a whole row (provisional)
-    "damage": 100,                      // in every enemy it runs through, the same
+    "damage": 180,                      // in every enemy it runs through, the same (provisional, #1046: was 100)
     "headshotMultiplier": 2,            // 200 % on the head
     "range": 60,                        // m
     "cooldown": 0.5,
@@ -358,7 +358,7 @@
       "chance": 0.1,                    // in a room at this distance 10 % of the ghouls are variants ...
       "chancePerStep": 0.03,            // ... 3 percentage points more with every room further away ...
       "maxChance": 0.4,                 // ... but never more than this
-      "healthFactor": 2,                // twice the health
+      "healthFactor": 2.5,              // two and a half times the health (provisional, #1043: was 2)
       "damageFactor": 1.25,             // blow does 25 % more damage (rounded to whole points)
       "keyChance": 0.2,                 // drops a key in 20 % of cases (instead of keys.enemyChance; provisional, #1304)
       "sizeFactor": 1.3,                // drawn this much bigger ...
