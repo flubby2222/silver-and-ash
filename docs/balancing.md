@@ -158,7 +158,20 @@ Ergebnis hier eintragen, neueste Runde oben.
 
 Die Armbrust zeigt die Spalte mit 180 Schaden (Kopf 360); mit den alten 100 hätte sie den Starken Ghul (250) erst mit 3 Körpertreffern oder 2 Kopftreffern gefällt.
 
-**Messung 3 – Zeit bis zum ersten Schlag des Ghuls** (Tempo 5 m/s, Ausholen 0,5 s, Reichweite 1,6 m, Starker Ghul 2,08 m): Aus der Reichweite der Waffe hat man vor dem ersten Schlag rund 0,6 s (Klinge, Axt: 2 Treffer, 80 Schaden), 0,5 s (Keule), 1,3 s (Peitsche: 2 Treffer, 90 Schaden); Fernwaffen sehen den Ghul ab 12 m und haben etwa 2,5 s frei. Ein Starker Ghul mit 200 Leben fiel in dieser Zeit mit Pistole (2 Kopftreffer) und Gewehr (1 Kopftreffer), mit der Klinge nie; mit 250 Leben schafft in der freien Zeit nur noch das Gewehr (2 Kopftreffer) und die Armbrust (1 Kopftreffer) den Kill, die Pistole nicht mehr. Das berechnet die Zeiten für ebene Räume.
+**Messung 3 – Zeit bis zum ersten Schlag des Ghuls** (Tempo 5 m/s, Ausholen 0,5 s, Reichweite 1,6 m, Starker Ghul 2,08 m; ebene Räume, nachgerechnet): Aus der Reichweite der Waffe hat man vor dem ersten Schlag rund 0,6 s (Klinge: Treffer bei 0 und 0,4 s = 2 Treffer, 80 Schaden), (Axt: nur 1 Treffer, 80 Schaden, der zweite käme bei 0,8 s), 0,5 s (Keule: 1 Treffer, 50 Schaden; beim normalen Ghul 0,68 s und 2 Treffer). Die Peitsche zieht den Ghul beim ersten Treffer auf 1,5 m heran; er steht rund 0,3 s still (`knockbackTime`) und holt dann 0,5 s aus: der erste Schlag kommt etwa 0,8 s nach dem ersten Peitschentreffer, dazwischen liegen zwei Treffer (Zeit 0 und 0,7 s), also 90 Schaden. Fernwaffen sehen den Ghul ab 12 m: Fenster (12 − 2,08) / 5 + 0,5 ≈ 2,5 s. Ein Starker Ghul mit 250 Leben fällt darin mit sauberen Kopftreffern weiter vor dem ersten Schlag: Pistole (105 je Kopftreffer) trifft bei 0, 0,7 und 1,4 s, der dritte Treffer (315) tötet nach 1,4 s; Wurfmesser (180 je Kopftreffer): 2 Treffer, tot nach 1,0 s; Gewehr: 2 Kopftreffer (480), tot nach 1,4 s; Armbrust: 1 Kopftreffer (360), sofort. Mit 200 Leben waren es bei der Pistole 2 Treffer (0,7 s). Die 250 Leben verlangen also nur einen Treffer mehr; wer nur den Körper trifft, braucht mit der Pistole 8 Treffer.
+
+**Messung 4 – Gruppen (Peitsche, #1044):** Die Beobachtung des Menschen vom 21.12. („die Peitsche trifft viele Gegner auf einmal“) misst man nicht mit einem Gegner. `tools/gruppen-treffer.py` setzt 5 Ghule zufällig (gleichmäßig nach Fläche) in einen 90°-Sektor vor dem Spieler und wendet die Trefferregel von `MeleeStrike.Hits` an (Körpermitte im Kegel, Kegelspitze 0,6 m hinter den Augen, Reichweite bis zum Körperrand, Ghul Radius 0,4 m und Höhe 1 m, Augen 1,6 m; ohne Wände und ohne Heranziehen, das die Peitsche eher noch stärker macht):
+
+| Schaden je Sekunde bei 5 Ghulen | bis 6 m | bis 3 m |
+|---|---|---|
+| Klinge | 83 | 331 |
+| Keule | 69 | 272 |
+| Axt | 112 | 447 |
+| Peitsche (Winkel 50, heute) | **191** | 181 |
+| Peitsche (Winkel 30) | 95 | 57 |
+
+Die Peitsche ist also in größerem Raum (Gegner bis 6 m verteilt) die Gruppenwaffe, mit fast dem Doppelten der Axt, nahe am Körper dagegen schwächer als Axt und Klinge. Das stützt die Beobachtung. Ein Winkel von 30 würde sie in die Nähe der Axt zurückholen (95 gegen 112).
+
 
 **Pfadsuche (#535):** noch **offen**. Ein Fundbericht dort zeigt, dass Ghule an Stufen ab 0,5 m stehen bleiben. „Erst Pathing lösen“ ist also nicht erfüllt. Die Messungen oben hängen nicht an der Wegsuche (Treffer bis zum Tod, freie Zeit auf ebenem Boden), sagen aber nichts über Stufen, Podeste und Gruben. Beim Spieltest darauf achten, ob der Starke Ghul zäher oder nur festgesteckt wirkt.
 
@@ -172,17 +185,17 @@ Die Armbrust zeigt die Spalte mit 180 Schaden (Kopf 360); mit den alten 100 hät
 | Armbrust | 2, 0, 2, 2, 1, 2 (9) | 2, 0, 2, 2, 1, 2 (9) |
 | Pistole | 0, 2, 2, 2, 1, 2 (9) | 0, 2, 2, 2, 1, 2 (9) |
 
-Die Armbrust räumt im Bot gleich viele Räume (der Bot schießt nur einmal je Nachladen und stirbt an den ersten Gruppen), richtet aber mit 180 Schaden deutlich mehr an: Schaden an Gegnern in Seed 1–6 zusammen 9520 statt 5520 (+72 %). Die Klinge verliert zwei Räume an zähen Starken Ghulen (Seed 2 und 5); das ist die gewollte Folge von 250 Leben. Der Bericht (`BalanceReport --compare`, 500 Seeds): Gegnerleben (mit Gorm) 12681 → 13125 (+443), Zeit mit der Klinge 2,11 → 2,19 min, Gesamtzeit 10,92 → 10,99 min; Erfahrung, Stufe, Schlüssel und Heilung unverändert.
+Die Armbrust räumt im Bot gleich viele Räume (der Bot schießt nur einmal je Nachladen und stirbt an den ersten Gruppen), richtet aber mit 180 Schaden deutlich mehr an: Schaden an Gegnern in Seed 1–6 zusammen 9520 statt 5520 (+72 %). Die Klinge verliert je zwei Räume in Seed 2 und 5, zusammen vier (20 auf 16), an zähe Starke Ghule; das ist die gewollte Folge von 250 Leben. Der Bericht (`BalanceReport --compare`, 500 Seeds): Gegnerleben (mit Gorm) 12681 → 13125 (+443), Zeit mit der Klinge 2,11 → 2,19 min, Gesamtzeit 10,92 → 10,99 min; Erfahrung, Stufe, Schlüssel und Heilung unverändert.
 
 **Entscheidungen:**
 
 1. **Armbrust (#1046):** Schaden 100 → 180; das Nachladen bleibt bei 3 s, weil Klang, Haltung und Foto-Szenen an dieser Zeit hängen (drei Tests und `photo-scenes.txt` wurden rot, als ich 2,5 s probierte, und ein Test verlangt, dass sie langsamer lädt als alle anderen Fernwaffen; das hätte Code verlangt, also nicht angefasst). Ein Treffer tötet einen Ghul weiter, ein Kopftreffer (360) einen Starken Ghul bis 360 Leben; der Bolzen durchschlägt weiter vier Gegner (`pierce` 4). Mit 60 statt 33 Schaden je Sekunde ist sie keine Notlösung mehr, bleibt aber unter Klinge und Axt (100) und lädt am langsamsten aller Fernwaffen. Nicht angefasst: Durchschlag, Kopfbonus ×2, Magazin 1.
-2. **Starker Ghul (#1043):** `healthFactor` 2 → 2,5. Mit 200 Leben fiel er mit zwei Pistolen-Kopftreffern; jetzt sind es drei. Schaden (×1,25), Größe und Reichweite bleiben. Die Beobachtung „zu schwach“ bestätigt sich in der Messung (Gewehr und Pistole fällten ihn in der freien Zeit).
-3. **Peitsche (#1044): kein Eingriff.** Sie hat die **niedrigste** Schadensrate der Nahkämpfer (64 gegen 91–100). Ihr Vorteil ist die Reichweite: In der freien Zeit schafft sie 90 Schaden gegen 80 der Klinge und 100 der Keule, also kein klarer Vorsprung. Das Heranziehen auf 1,5 m setzt den Ghul in dessen eigene Angriffsreichweite (1,6 m), das ist ein Nachteil. Im Bot räumt sie weniger Räume als Klinge und Axt (18 gegen 20 und 22 vorher); der Bot zieht allerdings nicht. Falls der Spieltest weiter „zu stark“ sagt, wären Hebel Abklingzeit 0,7 → 0,8 oder Reichweite 6 → 5.
+2. **Starker Ghul (#1043):** `healthFactor` 2 → 2,5. Mit 200 Leben fiel er mit zwei Pistolen-Kopftreffern; jetzt sind es drei. Ehrlich: Mit sauberen Kopftreffern fällt er weiter vor dem ersten Schlag (Messung 3); die 250 verlangen nur einen Treffer mehr. Der Wert bleibt, er ist Sache des Spieltests. Schaden (×1,25), Größe und Reichweite bleiben.
+3. **Peitsche (#1044): Wert bleibt vorerst (Winkel 50), Entscheidung offen.** Als Einzelkämpferin ist sie nicht stark (64 Schaden je Sekunde, am wenigsten der Nahkämpfer; im Zeitfenster 90 gegen 80 der Klinge), als Gruppenwaffe auf Entfernung aber ja (Messung 4: 191 gegen 112 der Axt bis 6 m). Die Leitung wollte `whip.angle` 50 → 30. Das ist nicht möglich, ohne einen Test zu ändern: `The_whip_hits_a_ghoul_right_at_your_feet` (und zwei weitere Tests) werden bei 30 rot; der **kleinste Winkel, der alle `WhipTests` besteht, ist 48** (47 scheitert), also praktisch keine Änderung. Der Fuß-Treffer braucht rechnerisch rund 46° wegen der Kegelspitze 0,6 m hinter den Augen und des niedrigen Ghuls. Wege: (a) `coneStartBehind` für die Peitsche größer machen, damit der enge Kegel nah am Körper breit bleibt (Wert, kein Code; im Test zu prüfen), (b) den Test bewusst ändern, (c) Reichweite 6 → 5 oder Abklingzeit 0,7 → 0,8 (weniger Gruppen auf Entfernung). Der Bot zieht nicht mit der Peitsche (18 Räume gegen 20 Klinge, 22 Axt vorher).
 
 **Gegenprobe:** Beim Probelauf mit Nachladen 2,5 s wurden vier Tests rot (Haltung der Armbrust, „langsamer als jede andere Fernwaffe“, Länge der Nachlade-Datei, `photo-scenes.txt`); deshalb bleibt die Zeit bei 3 s. `balance.json` und `Balance.Default` wurden gemeinsam geändert (Test `The_shipped_file_holds_exactly_the_standard_values` grün); die Tests rechnen mit `Balance.Default`.
 
-**Vorläufig bis zum Spieltest.** Offen sind die Urteile zu Armbrust, Starkem Ghul und Peitsche (Zeilen 48–50 in `docs/spieltest-liste.md`).
+**Vorläufig bis zum Spieltest.** Offen sind die Urteile zu Armbrust, Starkem Ghul und Peitsche (Winkel noch offen) (Zeilen 48–50 in `docs/spieltest-liste.md`).
 
 ### Zwischenschritt – 20.12.2026 (#1306, eine Kistenart: Inhalt nach Ort und Schloss, vorläufig)
 
