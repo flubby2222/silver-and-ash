@@ -19,9 +19,9 @@ internal static class RelievoFrame
     /// <summary>
     /// Draws the frame at (<paramref name="x"/>, <paramref name="y"/>), <paramref name="width"/> x <paramref name="height"/>:
     /// <paramref name="ramp"/> are five tones from dark to light, <paramref name="thickness"/> rings (plus the shadow
-    /// line), <paramref name="bevel"/> the cut of the corners.
+    /// line), <paramref name="bevel"/> the cut of the corners; <paramref name="tint"/> (white: none) fades it (issue #1311).
     /// </summary>
-    public static void Draw(int x, int y, int width, int height, Color[] ramp, int thickness, Color ground, int bevel, bool rivets)
+    public static void Draw(int x, int y, int width, int height, Color[] ramp, int thickness, Color ground, int bevel, bool rivets, Color? tint = null)
     {
         var key = $"{width}x{height}/{thickness}/{bevel}/{rivets}/{Id(ramp[2])}/{Id(ground)}";
         if (!Cache.TryGetValue(key, out var texture))
@@ -30,7 +30,7 @@ internal static class RelievoFrame
             Cache[key] = texture;
         }
 
-        Raylib.DrawTexture(texture, x, y, Color.White);
+        Raylib.DrawTexture(texture, x, y, tint ?? Color.White);
     }
 
     private static string Id(Color colour) => $"{colour.R}.{colour.G}.{colour.B}";

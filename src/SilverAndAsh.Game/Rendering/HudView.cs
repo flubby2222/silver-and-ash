@@ -38,8 +38,12 @@ internal sealed class HudView : IDisposable
         _parts = parts;
         _atlas = atlas;
         _layout = new HudLayout(parts, font);
+        Font = font;
         _texture = texture;
     }
+
+    /// <summary>The font the HUD is laid out with - the card of a piece of equipment (issue #1311) is placed with it too.</summary>
+    public PixelFont Font { get; }
 
     /// <summary>Where the HUD puts its parts - the menus read the top left group from it (issue #387).</summary>
     public HudLayout Layout => _layout;
@@ -244,6 +248,37 @@ internal sealed class HudView : IDisposable
         var width = fine.Width / _atlas.Scale;
         var height = fine.Height / _atlas.Scale;
         DrawPart(new HudPlacedPart(name, centreX - (width / 2), centreY - (height / 2), int.MaxValue));
+    }
+
+    /// <summary>The size of the part <paramref name="name"/> on the canvas at scale 1, or null if there is no such part.</summary>
+    public (float Width, float Height)? IconSize(string name)
+    {
+        if (!_parts.Contains(name))
+        {
+            return null;
+        }
+
+        var target = _atlas.Piece(new HudPlacedPart(name, 0, 0, int.MaxValue)).Target;
+        return (target.Width, target.Height);
+    }
+
+    /// <summary>
+    /// Draws the sign <paramref name="name"/> enlarged <paramref name="scale"/> times (whole numbers keep it crisp), its
+    /// middle at (<paramref name="centreX"/>, <paramref name="centreY"/>) of the 2D mode that is on, in
+    /// <paramref name="tint"/> (white: as it is). The picture window of the card of a piece of equipment uses it.
+    /// </summary>
+    public void DrawIconScaled(string name, int centreX, int centreY, int scale, Color tint)
+    {
+        if (!_parts.Contains(name))
+        {
+            return;
+        }
+
+        var piece = _atlas.Piece(new HudPlacedPart(name, 0, 0, int.MaxValue));
+        var width = piece.Target.Width * scale;
+        var height = piece.Target.Height * scale;
+        var target = new Rectangle(MathF.Round(centreX - (width / 2f)), MathF.Round(centreY - (height / 2f)), width, height);
+        Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, Vector2.Zero, 0f, tint);
     }
 
     private void DrawPart(HudPlacedPart part)

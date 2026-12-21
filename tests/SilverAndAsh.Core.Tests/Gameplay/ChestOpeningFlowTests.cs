@@ -150,4 +150,35 @@ public class ChestOpeningFlowTests
         Assert.Equal(hoverAt, drop.Position);
         Assert.Equal(chest.Id, drop.ChestId);
     }
+
+    [Fact]
+    public void The_card_and_the_stat_panel_of_the_piece_show_only_after_its_reveal()
+    {
+        // Issue #1311 meets #1339: the focus is the interaction target, so it is empty while the piece is still revealed.
+        var world = World(locked: false);
+        Run(world, PressF, 1 + ChestOpening.TotalTicks(false), () => world.EquipmentDrops.Count > 0);
+        var drop = Assert.Single(world.EquipmentDrops);
+        var total = ChestReveal.TotalTicks(drop.Piece.Tier);
+
+        for (var tick = 0; tick < total; tick++)
+        {
+            LookAt(world.Player, drop.Position);
+            Assert.Null(GearFocus.Of(world, world.Player));
+            world.Tick(PlayerInput.None);
+        }
+
+        LookAt(world.Player, drop.Position);
+        Assert.NotNull(GearFocus.Of(world, world.Player));
+    }
+
+    private static void LookAt(Player player, Vector3 point)
+    {
+        var direction = Vector3.Normalize(point - player.EyePosition);
+        player.Look(PlayerInput.None with
+        {
+            Look = new Vector2(
+                -(MathF.Atan2(direction.X, direction.Z) - player.View.YawRadians) / ControlSettings.MouseSensitivity,
+                -(MathF.Asin(direction.Y) - player.View.PitchRadians) / ControlSettings.MouseSensitivity),
+        });
+    }
 }

@@ -37,6 +37,7 @@ public class PhotoSceneTests
     [InlineData("menu-travel-sealed", PhotoMenu.Travel)]
     [InlineData("menu-levelup", PhotoMenu.LevelUp)]
     [InlineData("menu-levelup-late", PhotoMenu.LevelUp)]
+    [InlineData("menu-levelup-equipment", PhotoMenu.LevelUp)]
     public void The_menu_scenes_show_their_menu(string name, PhotoMenu menu)
     {
         Assert.Equal(menu, Built(name).Menu);
@@ -111,7 +112,7 @@ public class PhotoSceneTests
             "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
-            "equipment-rifle", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-taken-epic", "equipment-taken-vampiric",
+            "equipment-rifle", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
             "menu-title", "menu-pause", "menu-settings", "menu-quit", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
@@ -1381,6 +1382,19 @@ public class PhotoSceneTests
         var target = Assert.IsType<WeaponDrop>(world.InteractionTarget(world.Player));
         Assert.Equal(WeaponKind.Rifle, target.Kind);
         Assert.Equal(new InteractionOffer("Take Rifle (Rare)", true, ItemTier.Rare), target.OfferFor(world.Player));
+    }
+
+    // Issue #1311: the window photo has a piece in reach and a boon waiting - without both it would prove nothing.
+    [Fact]
+    public void The_levelup_equipment_scene_has_the_rifle_in_reach_and_a_boon_waiting()
+    {
+        var setup = Built("menu-levelup-equipment");
+        setup.Run();
+
+        var world = setup.World;
+        Assert.IsType<WeaponDrop>(world.InteractionTarget(world.Player));
+        Assert.NotNull(GearFocus.Of(world, world.Player));
+        Assert.True(world.Player.PendingBoons > 0);
     }
 
     // Issue #716: the photo of the hint shows the well's name as the game offers it.
