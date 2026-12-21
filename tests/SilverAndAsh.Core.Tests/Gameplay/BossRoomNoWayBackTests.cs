@@ -153,8 +153,8 @@ public class BossRoomNoWayBackTests
             Assert.True(InCells(world, BossRoom, at), $"{way}, tick {tick}: the player is at {at}");
 
             // Held as by a wall: no speed left that points into the doorway. Held is only who stands on the threshold in
-            // front of the doorway: past its edge a player walks free (since issue #598 around the plinth and the buttress
-            // of the portal, and on along the wall at about the threshold's depth).
+            // front of the doorway: past its edge a player walks free (since issue #598 around the buttress of the
+            // portal, and on along the wall at about the threshold's depth).
             var (low, high) = layout.PassesAlongZ ? (door.BoxMin.X, door.BoxMax.X) : (door.BoxMin.Z, door.BoxMax.Z);
             var inFront = layout.Across(at) + Radius > low && layout.Across(at) - Radius < high;
             var isHeld = !blocked && inFront && MathF.Abs(layout.Along(at) - threshold) < 1e-3f;
@@ -245,14 +245,32 @@ public class BossRoomNoWayBackTests
 
         var attempt = TryToGetBack(layout, world, way);
 
-        // On the threshold the speed along it stays: the player slides on, as along a wall ...
-        Assert.NotEmpty(attempt.Holds);
-        Assert.All(attempt.Holds, held => Assert.True(MathF.Abs(layout.Across(held.Speed)) > 1f, $"speed {held.Speed} at {held.At}"));
-        Assert.All(attempt.Holds, held => Assert.True(MathF.Abs(layout.Across(held.At) - layout.Across(held.Before)) > 0.01f, $"stuck at {held.At}"));
-
-        // ... past the edge of the doorway, into the corner of the boss room - and never into the doorway (TryToGetBack).
-        var across = layout.Across(world.Player.Position);
+        // On the threshold the speed along it stays: the player slides on, as along a wall - up to the portal's buttress,
+        // the first stone in his way there. Issue #1342: until then the body met the flat plinth beside the opening first,
+        // an invisible block without stone in the model, and was led round the buttress by it. Now it stops where the
+        // buttress's visible corner touches it - so far beside the middle of the passage:
         var (low, high) = layout.PassesAlongZ ? (door.BoxMin.X, door.BoxMax.X) : (door.BoxMin.Z, door.BoxMax.Z);
+        var middle = (low + high) / 2f;
+        var buttress = BossPortalShape.Buttress;
+        var ahead = BossPortalShape.HalfDepth + Radius + 0.01f - buttress.AlongTo;
+        var atTheButtress = buttress.AcrossFrom - MathF.Sqrt((Radius * Radius) - (ahead * ahead));
+        var sliding = attempt.Holds.Where(held => MathF.Abs(layout.Across(held.At) - middle) < atTheButtress - 0.01f).ToList();
+        Assert.True(sliding.Count >= 5, $"slid only {sliding.Count} ticks");
+        Assert.All(sliding, held => Assert.True(MathF.Abs(layout.Across(held.Speed)) > 1f, $"speed {held.Speed} at {held.At}"));
+        Assert.All(sliding, held => Assert.True(MathF.Abs(layout.Across(held.At) - layout.Across(held.Before)) > 0.01f, $"stuck at {held.At}"));
+        Assert.Equal(atTheButtress, MathF.Abs(layout.Across(world.Player.Position) - middle), 0.01f);
+
+        // Only sideways he gets round it, past the edge of the doorway, into the corner of the boss room - and never into
+        // the doorway (as in TryToGetBack).
+        var aside = new PlayerInput(way == "slant+" ? Layout.Sideways : -Layout.Sideways, Vector2.Zero, false);
+        for (var tick = 0; tick < 120; tick++)
+        {
+            world.Tick(aside);
+            var along = layout.Along(world.Player.Position);
+            Assert.True(along - Radius >= FaceToBossRoom(layout, door) - 1e-4f, $"tick {tick}: at {world.Player.Position}");
+        }
+
+        var across = layout.Across(world.Player.Position);
         Assert.True(across + Radius < low || across - Radius > high, $"{way}: the player stands at {world.Player.Position}, the doorway is {low}-{high}");
     }
 
