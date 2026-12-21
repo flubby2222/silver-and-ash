@@ -752,6 +752,7 @@ public static class PhotoScenes
         new("equipment-rifle", "The rifle (Rare) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Rare)\" in bone white (issues #317, #832).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
         .. EquipmentTierScenes(),
+        .. EquipmentWeaponScenes(),
         new("menu-levelup-equipment", "The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.",
             studio => new PhotoSetup(LevelUp(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle })))
             {
@@ -1109,6 +1110,20 @@ public static class PhotoScenes
         PhotoStudio.Face(world.Player, pillar.Position + new Vector3(0f, Math.Min(ceiling * 0.45f, 2f), 0f));
         return world;
     }
+
+    // Weapons whose card picture is photographed (issue #1345): scene name and weapon; the rifle has its own scene above.
+    private static (string Name, WeaponKind Weapon)[] CardPictureWeapons() =>
+    [
+        ("equipment-axe", WeaponKind.HuntersAxe),
+        ("equipment-blade", WeaponKind.SilverBlade),
+        ("equipment-crossbow", WeaponKind.StakeCrossbow),
+    ];
+
+    private static IEnumerable<PhotoScene> EquipmentWeaponScenes() =>
+        CardPictureWeapons().Select(entry => new PhotoScene(
+            entry.Name,
+            $"{entry.Weapon} lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).",
+            studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece shown && shown.Weapon == entry.Weapon))));
 
     // One item of each tier lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in its colour (issue #317).
     // Only tiers that hold equipment - an empty one (Legendary for now, issue #1305) has nothing to show.

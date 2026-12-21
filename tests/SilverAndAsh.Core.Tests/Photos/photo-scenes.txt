@@ -261,6 +261,9 @@ equipment-common | ticks 1 menu None ----- | Hunter's Boots (Common) lying in th
 equipment-rare | ticks 1 menu None ----- | Silver Rosary (Rare) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-epic | ticks 1 menu None ----- | Hunter's Eye (Epic) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-vampiric | ticks 1 menu None ----- | Leech (Vampiric) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-axe | ticks 1 menu None ----- | HuntersAxe lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).
+equipment-blade | ticks 1 menu None ----- | SilverBlade lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).
+equipment-crossbow | ticks 1 menu None ----- | StakeCrossbow lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).
 menu-levelup-equipment | ticks 1 menu LevelUp ----- | The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.
 equipment-taken-epic | ticks 45 menu None ---I- | Hunter's Eye (Epic) just taken with F: its card on the left, framed in purple (issues #317, #1305).
 equipment-taken-vampiric | ticks 15 menu None ---I- | The Leech (Vampiric) just taken with F: its card and the short blood-red glow from the edges (issue #317).

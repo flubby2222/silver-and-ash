@@ -167,8 +167,37 @@ internal static class GearView
         Raylib.DrawRectangle(x + w - 1, y, 1, h, dark);
     }
 
-    // The sign of the weapon or item in the window, in the tier's light colours, with five sparks around it.
+    // The card picture of the piece in the window (issue #1345), or - without one - its sign; five sparks around it.
     private static void DrawPicture(HudView hud, Equipment piece, HudRect window, Color[] ramp, float fade)
+    {
+        if (hud.CardPictures.For(piece) is { } picture)
+        {
+            DrawCardPicture(picture, window, fade);
+        }
+        else
+        {
+            DrawSign(hud, piece, window, fade);
+        }
+
+        DrawSparks(window, ramp, fade);
+    }
+
+    // Whole in the window, in the middle, crisp: whole enlargements, no smoothing.
+    private static void DrawCardPicture(Texture2D picture, HudRect window, float fade)
+    {
+        var scale = CardPictureChoice.Scale(picture.Width, picture.Height, window.Width, window.Height);
+        var width = picture.Width * scale;
+        var height = picture.Height * scale;
+        var target = new Rectangle(
+            MathF.Round(window.X + ((window.Width - width) / 2f)),
+            MathF.Round(window.Y + ((window.Height - height) / 2f)),
+            MathF.Round(width),
+            MathF.Round(height));
+        Raylib.DrawTexturePro(picture, new Rectangle(0, 0, picture.Width, picture.Height), target, Vector2.Zero, 0f, Faded(Color.White, fade));
+    }
+
+    // The sign of the weapon or item in the window, in the tier's light colours.
+    private static void DrawSign(HudView hud, Equipment piece, HudRect window, float fade)
     {
         var sign = piece.Weapon is { } weapon ? HudLayout.IconOf(weapon) : HudLayout.IconOf(piece.Item!.Value);
         var middleX = window.X + (window.Width / 2);
@@ -181,7 +210,10 @@ internal static class GearView
             hud.DrawIconScaled(part, middleX + 1, middleY + 1, scale, Faded(Shadow, fade));
             hud.DrawIconScaled(part, middleX, middleY, scale, Faded(Color.White, fade));
         }
+    }
 
+    private static void DrawSparks(HudRect window, Color[] ramp, float fade)
+    {
         (int X, int Y, int Tone)[] sparks = [(14, 8, 4), (30, 30, 3), (window.Width - 18, 12, 4), (window.Width - 34, 33, 3), (60, 5, 3)];
         foreach (var (x, y, tone) in sparks)
         {

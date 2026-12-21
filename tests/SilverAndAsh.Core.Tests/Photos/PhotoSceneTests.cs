@@ -112,7 +112,7 @@ public class PhotoSceneTests
             "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
-            "equipment-rifle", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
+            "equipment-rifle", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
             "menu-title", "menu-pause", "menu-settings", "menu-quit", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
