@@ -38,9 +38,11 @@ public class WorldTickTraceTests
     // before, byte for byte.
     // Changed on purpose in #1281: a dodge or dash that finds the reload within player.reloadDashBuffer of its end no
     // longer breaks it off. With the buffer at 0 the trace gives the checksum from before, byte for byte.
-    private const string HallChecksum = "1253A856CFC27CAA0FAEFFC269DD931CB537F8B4D631DE354EBBEB833B931ED4";
+    // Changed on purpose in #977: the blade's cone is 60 instead of 90 degrees, so the bot hits less; with seed 495 it no longer
+    // took up dropped silver in the run, so the seed is 498 (the bot reaches every phase again) and the checksum is new.
+    private const string HallChecksum = "12170EBE56A34BBFA8D0CEA4B4FA1BA4C85D1A41FB211ED113BE0FEB62B39C7C";
 
-    private const int Seed = 495;
+    private const int Seed = 498;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()

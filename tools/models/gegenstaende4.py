@@ -93,7 +93,7 @@ def build_b():
 
 
 def shield_atlas():
-    names = ["leather", "plate", "rim", "boss", "rivet", "band", "cut"]
+    names = ["leather", "plate", "rim", "boss", "rivet", "band", "cut", "strap", "wrap"]   # strap, wrap: Rueckseite Schild B (#1355), hinten angehaengt, damit die Felder davor an ihrem Platz bleiben
     rects = grid_rects(names)
     p = {"leather": painter(DARKLEATHER, base=.45, top=.2, foot=.15, light=.15, stripes=(6, .08)),
          "plate": painter(DARK, base=.5, top=.25, foot=.2, light=.2),
@@ -101,7 +101,9 @@ def shield_atlas():
          "boss": painter(ramp("Eisen", [2, 3, 4, 5, 6]), base=.55, top=.3, foot=.1, light=.25),
          "rivet": painter(BRASS, base=.7, top=.2, foot=.1, light=.25),
          "band": painter(ramp("Eisen", [1, 2, 3, 4]), base=.5, top=.2, foot=.2, light=.2),
-         "cut": painter(ramp("Eisen", [0, 0, 1]), base=.3, top=.1, foot=.0, light=.0)}
+         "cut": painter(ramp("Eisen", [0, 0, 1]), base=.3, top=.1, foot=.0, light=.0),
+         "strap": painter(TAN, base=.6, top=.3, foot=.15, light=.25, stripes=(5, .06)),                 # heller Riemen, hebt sich von der Eisenplatte ab
+         "wrap": painter(BOOT, base=.5, top=.25, foot=.2, light=.2, stripes=(4, .14))}                 # Griffwicklung
     arr = make_atlas(rects, p)
     from gegenstaende import abnutzen
     abnutzen(arr, rects["rim"], 7, .7); abnutzen(arr, rects["plate"], 4, .6)
@@ -144,26 +146,84 @@ def build_sa():
     return [p]
 
 
+# Fuss der Stacheln (#1355): Der Fuss lag bei .15 und damit .012 ausserhalb des Reifs (Ecke des Reifs bei .1384), die Stacheln
+# schwebten. Jetzt liegt der Fussring im Eisen (Plattenecke bei .13, Plattenhalbdicke .015); Spitze bleibt bei .21.
+STACHEL_FUSS = .118
+STACHEL_HALB = .02
+
+
+def stachel_fuesse(fuss=None, halb=None):
+    """Rechnerische Probe: Ueberstand der Fussring-Ecken (Spiel-Achsen) ueber die Platte, je Stachel; <= 0 heisst innen.
+    Gleiche Formel wie Part.spike; Platte = Achteck Eckenradius .13 (Phase 22.5 Grad), z +-.015."""
+    fuss = STACHEL_FUSS if fuss is None else fuss
+    halb = STACHEL_HALB if halb is None else halb
+    ap = .13 * math.cos(math.radians(22.5))                                                       # Kanten-Abstand des Achtecks
+    out = []
+    for k in range(8):
+        a = math.radians(22.5 + 45 * k)
+        axis = (math.cos(a), math.sin(a), 0.0)
+        side = (-axis[2], 0.0, axis[0]); sl = math.hypot(side[0], side[2]); side = tuple(c / sl for c in side)
+        up = (side[1] * axis[2] - side[2] * axis[1], side[2] * axis[0] - side[0] * axis[2], side[0] * axis[1] - side[1] * axis[0])
+        worst = -9.0
+        for j in range(4):
+            t = math.pi / 4 + 2 * math.pi * j / 4
+            q = [fuss * axis[i] + side[i] * halb * math.cos(t) + up[i] * halb * math.sin(t) for i in range(3)]
+            over = abs(q[2]) - .015                                                                # Platte z +-.015
+            for m in range(8):                                                                     # acht Kanten des Achtecks
+                nrm = math.radians(45 * m)
+                over = max(over, q[0] * math.cos(nrm) + q[1] * math.sin(nrm) - ap)
+            worst = max(worst, over)
+        out.append(worst)
+    return out
+
+
+def back_straps(p):
+    """Rueckseite von Schild B (#1355): Unterarmriemen als Bogen mit Laschen und Nieten, Schnalle, Handgriff auf zwei Boecken."""
+    zp = -.015                                                                                   # Rueckseite der Platte
+    t, y0, y1 = .007, .015, .05
+    xs = [-.07 + .0175 * i for i in range(9)]
+    zin = lambda x: zp - .045 * (1 - (x / .07) ** 2)
+    for xa, xb in zip(xs, xs[1:]):                                                               # Bogen aus acht Stuecken
+        p.prism([(xa, y0, zin(xa)), (xb, y0, zin(xb)), (xb, y0, zin(xb) - t), (xa, y0, zin(xa) - t)], (0, y1 - y0, 0), "strap")
+    for xa, xb in ((-.088, -.07), (.07, .088)):                                                  # Laschen flach auf der Platte
+        p.prism([(xa, y0, zp), (xb, y0, zp), (xb, y0, zp - t), (xa, y0, zp - t)], (0, y1 - y0, 0), "strap")
+    for y in (.022, .043):                                                                       # Nieten links
+        p.box((-.085, y - .005, zp - t), (-.073, y + .005, zp - t - .004), "rivet")
+    x0, x1, zb = .074, .088, zp - t                                                              # Schnalle rechts: Rahmen und Dorn
+    p.box((x0, y0 - .002, zb), (x1, y0 + .003, zb - .005), "rivet")
+    p.box((x0, y1 - .003, zb), (x1, y1 + .002, zb - .005), "rivet")
+    p.box((x0, y0 + .003, zb), (x0 + .004, y1 - .003, zb - .005), "rivet")
+    p.box((x1 - .004, y0 + .003, zb), (x1, y1 - .003, zb - .005), "rivet")
+    p.box((x0 + .004, (y0 + y1) / 2 - .002, zb), (x1 - .004, (y0 + y1) / 2 + .002, zb - .008), "rivet")
+    gy, gz, r = -.055, -.04, .012                                                                # Handgriff: Wicklung zwischen zwei Boecken
+    p.prism([(-.046, gy + r * math.cos(math.radians(22.5 + 45 * k)), gz + r * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)], (.092, 0, 0), "wrap")
+    for sx in (-1, 1):
+        xa, xb = sorted((sx * .046, sx * .058))
+        p.box((xa, gy - .015, zp), (xb, gy + .015, gz - r - .004), "band")
+
+
 def build_sb():
     p = Part("shieldB", (0, 0, 0), rects_from_pixels(shield_atlas()[0], TEX))
     n = 8
     oct_ = lambda r, ph=22.5: [(r * math.cos(math.radians(ph + 45 * k)), r * math.sin(math.radians(ph + 45 * k))) for k in range(n)]
     p.prism([(x, y, -.015) for x, y in oct_(.13)], (0, 0, .03), "plate")
-    for sg, z0 in ((1, .015), (-1, -.023)):
-        rim_poly(p, oct_(.13), .028, .008, z0, "rim")
-        for k in range(n):                                                                         # Zacken an den Ecken
-            a = math.radians(22.5 + 45 * k)
-            bx, by = .15 * math.cos(a), .15 * math.sin(a)
-            p.spike((bx, by, 0), (.21 * math.cos(a), .21 * math.sin(a), 0), .016, "rim", 4)
-        for k in range(n):
-            a = math.radians(45 * k)
-            x, y = .088 * math.cos(a), .088 * math.sin(a)
-            p.box((x - .008, y - .008, z0 + .002), (x + .008, y + .008, z0 + .011), "rivet")
-        boss(p, 0, 0, 0, [(.015, .07), (.03, .056), (.052, .034), (.075, .018)], .06, sg)
-        for k in range(4):                                                                         # vier Speichen vom Buckel
-            a = math.radians(45 + 90 * k)
-            p.prism([(.07 * math.cos(a) - .008 * math.sin(a), .07 * math.sin(a) + .008 * math.cos(a), z0), (.07 * math.cos(a) + .008 * math.sin(a), .07 * math.sin(a) - .008 * math.cos(a), z0),
-                     (.118 * math.cos(a) + .008 * math.sin(a), .118 * math.sin(a) - .008 * math.cos(a), z0), (.118 * math.cos(a) - .008 * math.sin(a), .118 * math.sin(a) + .008 * math.cos(a), z0)], (0, 0, .006), "band")
+    for k in range(n):                                                                             # Zacken an den Ecken (einmal, frueher doppelt)
+        a = math.radians(22.5 + 45 * k)
+        bx, by = STACHEL_FUSS * math.cos(a), STACHEL_FUSS * math.sin(a)
+        p.spike((bx, by, 0), (.21 * math.cos(a), .21 * math.sin(a), 0), STACHEL_HALB, "rim", 4)
+    rim_poly(p, oct_(.13), .028, .008, -.023, "rim")                                               # Reif auch hinten
+    back_straps(p)
+    z0 = .015
+    rim_poly(p, oct_(.13), .028, .008, z0, "rim")
+    for k in range(n):
+        a = math.radians(45 * k)
+        x, y = .088 * math.cos(a), .088 * math.sin(a)
+        p.box((x - .008, y - .008, z0 + .002), (x + .008, y + .008, z0 + .011), "rivet")
+    boss(p, 0, 0, 0, [(.015, .07), (.03, .056), (.052, .034), (.075, .018)], .06, 1)
+    for k in range(4):                                                                             # vier Speichen vom Buckel
+        a = math.radians(45 + 90 * k)
+        p.prism([(.07 * math.cos(a) - .008 * math.sin(a), .07 * math.sin(a) + .008 * math.cos(a), z0), (.07 * math.cos(a) + .008 * math.sin(a), .07 * math.sin(a) - .008 * math.cos(a), z0),
+                 (.118 * math.cos(a) + .008 * math.sin(a), .118 * math.sin(a) - .008 * math.cos(a), z0), (.118 * math.cos(a) - .008 * math.sin(a), .118 * math.sin(a) + .008 * math.cos(a), z0)], (0, 0, .006), "band")
     return [p]
 
 

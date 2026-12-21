@@ -81,11 +81,10 @@ public class LootShimmerTests
     }
 
     [Fact]
-    public void Gold_glows_weakest_on_the_floor_and_no_two_tiers_alike()
+    public void No_two_tiers_glow_alike_on_the_floor()
     {
         var factors = Enum.GetValues<ItemTier>().ToDictionary(tier => tier, LootShimmer.GlowFactor);
 
-        Assert.Equal(factors.Values.Min(), factors[ItemTier.Epic]);
         Assert.Equal(factors.Count, factors.Values.Distinct().Count());
 
         // At every tick the glow of two tiers differs by exactly their factors (below the limit).
@@ -100,12 +99,29 @@ public class LootShimmerTests
     [Fact]
     public void The_glow_never_fills_the_floor_even_where_the_factor_would_ask_for_it()
     {
-        var strongest = Enum.GetValues<ItemTier>().MaxBy(LootShimmer.GlowFactor);
-        Assert.True(
-            LootShimmer.GlowHighSixteenths / 16f * LootShimmer.GlowFactor(strongest) >= LootShimmer.GlowShareLimit,
-            "This test needs a tier whose factor reaches the limit.");
+        // Issue #1354 evened the factors out below 1, so no tier reaches the limit any more; the limit is kept for
+        // whatever factor a tier may get, and tested with one that asks for more than the pattern has.
+        Assert.Equal(LootShimmer.GlowShareLimit, LootShimmer.ClampedShare(LootShimmer.GlowHighSixteenths, 2f), 5);
+        Assert.Equal(LootShimmer.GlowHighSixteenths / 16f * 0.5f, LootShimmer.ClampedShare(LootShimmer.GlowHighSixteenths, 0.5f), 5);
+        Assert.All(Enum.GetValues<ItemTier>(), tier =>
+            Assert.True(EveryTick.Max(tick => LootShimmer.GlowShare(tier, Seconds(tick), id: 0)) <= LootShimmer.GlowShareLimit));
+    }
 
-        Assert.Equal(LootShimmer.GlowShareLimit, EveryTick.Max(tick => LootShimmer.GlowShare(strongest, Seconds(tick), id: 0)), 5);
+    [Fact]
+    public void The_blood_red_is_the_yardstick_of_the_colour_strength_and_no_tier_flashes_past_the_full_colour()
+    {
+        // Issue #1354: Vampiric stays as it was (glow 0.76, flash as it is); the others were measured against it
+        // (tools/beute-farbstaerke.py), the floor glow of each within a tenth of the red one.
+        Assert.Equal(0.76f, LootShimmer.GlowFactor(ItemTier.Vampiric));
+        Assert.Equal(1f, LootShimmer.FlashFactor(ItemTier.Vampiric));
+        Assert.Equal(LootShimmer.FlashAmount(0.5f), LootShimmer.FlashAmount(0.5f, ItemTier.Vampiric), 5);
+        Assert.All(Enum.GetValues<ItemTier>(), tier =>
+        {
+            Assert.InRange(LootShimmer.GlowFactor(tier), 0.67f, 0.96f);
+            Assert.Equal(LootShimmer.FlashAmount(1f) * LootShimmer.FlashFactor(tier), LootShimmer.FlashAmount(1f, tier), 5);
+            Assert.InRange(LootShimmer.FlashAmount(0f, tier), 0f, 1f);
+            Assert.InRange(LootShimmer.FlashAmount(1f, tier), 0f, 1f);
+        });
     }
 
     [Fact]
