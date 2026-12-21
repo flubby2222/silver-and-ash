@@ -26,8 +26,9 @@ public sealed partial class Player
     /// <summary>Places for weapons that are carried but not equipped (decision record 0008).</summary>
     public const int InventorySlotCount = 6;
 
-    // A place of the bag: the kind, and for a ranged weapon the weapon itself - it keeps its magazine in the bag.
-    private readonly record struct BagEntry(WeaponKind Kind, RangedWeapon? Ranged);
+    // A place of the bag: the kind, and for a ranged weapon the weapon itself - it keeps its magazine in the bag. A melee
+    // weapon put away keeps its wait (Melee, issue #1146): nothing ticks it in the bag, so it is found unchanged.
+    private readonly record struct BagEntry(WeaponKind Kind, RangedWeapon? Ranged, Cooldown? Melee = null);
 
     private readonly BagEntry?[] _bag = new BagEntry?[InventorySlotCount];
 
@@ -198,8 +199,8 @@ public sealed partial class Player
     {
         if (entry.Ranged is not { } weapon)
         {
-            _bag[index] = new BagEntry(Melee, null);
-            EquipMelee(entry.Kind);
+            _bag[index] = new BagEntry(Melee, null, MeleeCooldown);
+            EquipMelee(entry.Kind, entry.Melee);
             return;
         }
 
