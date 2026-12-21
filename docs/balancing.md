@@ -736,7 +736,7 @@ Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen 
 | `items.huntersEyeHeadshot` | – | 0,5 = Kopftreffer +50 % | Wert aus dem Issue. Er multipliziert zusätzlich zum Kopfbonus der Waffe und gilt auch an Gorms Kopf (**vorläufig**). |
 | `items.leech.share` | – | 0,05 = 5 % des Schadens heilen | Wert aus dem Issue. Gleicher Weg wie der Waffeneffekt Leech (2,5 %); Bruchteile sammeln sich gemeinsam. Jeder gezählte Treffer heilt, auch Brennpulse und jede Kugel der Donnerbüchse (**vorläufig**). |
 | `items.ashenHeartHealth` | – | 30 Leben nach der Rettung | Wert aus dem Issue, höchstens das Höchstleben |
-| Blade Parry | – | kein Wert | Der Hieb zerschlägt jeden Blutbolzen im Kegel der Waffe (Reichweite und Winkel der Waffe). |
+| Parry Shield | – | kein Wert | Der Hieb zerschlägt jeden Blutbolzen im Kegel der Waffe (Reichweite und Winkel der Waffe). |
 
 `huntersEyeHeadshot` und `leech.share` dürfen 0 sein, aber nicht negativ; `leech.share` höchstens 1. `ashenHeartHealth` muss mindestens 1 sein. Sonst warnt der Lader und nimmt den Standardwert.
 

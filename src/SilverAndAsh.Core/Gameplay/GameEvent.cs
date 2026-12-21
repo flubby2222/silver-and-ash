@@ -177,7 +177,7 @@ public sealed record ProjectileImpact(int ProjectileId, Vector3 Point) : GameEve
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> shattered projectile <paramref name="ProjectileId"/> at <paramref name="Point"/> with a
-/// melee swing (Blade Parry, issue #196).
+/// melee swing (Parry Shield, issue #196).
 /// </summary>
 public sealed record ProjectileParried(int ProjectileId, int PlayerId, Vector3 Point) : GameEvent;
 

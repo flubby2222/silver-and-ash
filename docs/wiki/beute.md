@@ -57,7 +57,7 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 | Iron Flask | Common | Blutfläschchen heilen mehr, `balance:items.ironFlaskHeal` |
 | Silver Rosary | Rare | ein Kill des Trägers heilt (`Player.HealByKill`), `balance:items.silverRosaryHeal` |
 | Quickdraw Holster | Rare | Nachladen kürzer, `balance:items.quickdrawHolsterReload` |
-| Blade Parry | Epic | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
+| Parry Shield | Epic | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
 | Hunter's Eye | Epic | Kopftreffer mehr Schaden, `balance:items.huntersEyeHeadshot` |
 | Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |

@@ -8,7 +8,7 @@ using static SilverAndAsh.Core.Tests.TestKit;
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
-/// The second four items (decision record 0008, issue #196): Blade Parry, Hunter's Eye, Leech and Ashen Heart - each with
+/// The second four items (decision record 0008, issue #196): Parry Shield, Hunter's Eye, Leech and Ashen Heart - each with
 /// and without the item, through the ticks as in the game. Every number comes from <see cref="Balance.Default"/> or from
 /// what the world reported in its events.
 /// </summary>
@@ -31,7 +31,7 @@ public class RoyalAndVampiricItemTests
     /// <summary>A corridor along +Z: the player in row 0, room ahead for bolts to fly in.</summary>
     private static readonly Level Corridor = LevelParser.Parse("P\n.\n.\n.\n.");
 
-    // ---- Blade Parry -----------------------------------------------------------------------------------------------
+    // ---- Parry Shield -----------------------------------------------------------------------------------------------
 
     [Fact]
     public void Without_blade_parry_a_swing_passes_through_a_blood_bolt()

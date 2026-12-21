@@ -49,6 +49,12 @@ public class ItemEffectLineTests
     }
 
     [Fact]
+    public void The_item_BladeParry_is_shown_as_Parry_Shield()
+    {
+        Assert.Equal("Parry Shield", Items.Info(ItemKind.BladeParry, Standard).Name);
+    }
+
+    [Fact]
     public void Without_values_the_standard_balancing_is_used()
     {
         Assert.All(Enum.GetValues<ItemKind>(), kind => Assert.Equal(Items.Info(kind, Standard).Effect, Items.Info(kind).Effect));
