@@ -95,6 +95,7 @@ def main():
     ap.add_argument("--bilder", required=True); ap.add_argument("--foto", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--stuecke", default="axe:icon_axe,rifle:icon_rifle,crossbow:icon_crossbow")
     ap.add_argument("--stufe", default="64,112,190"); ap.add_argument("--zoom", type=int, default=4)
+    ap.add_argument("--alt", default="", help="name:ordner,... frueheres Bild des Stuecks; kommt als vierte Spalte ALT daneben")
     ap.add_argument("--hud", default=os.path.join(REPO, "assets", "hud", "hud_parts"))
     A = ap.parse_args()
     stufe = tuple(int(v) for v in A.stufe.split(","))
@@ -103,20 +104,25 @@ def main():
     x0, y0, x1, y1 = fenster_im_foto(foto)
     fw, fh = x1 - x0, y1 - y0
     W, H, Z = 126, 44, A.zoom
-    spalte = [W * Z, W * Z, 215 * 2]
+    spalte = [W * Z, W * Z, 215 * 2, W * Z]
+    alt = dict(a.split(":", 1) for a in A.alt.split(",") if a)
     zeile_h = max(H * Z, 118 * 2) + 26
     liste = [s.split(":") for s in A.stuecke.split(",")]
-    sheet = np.zeros((len(liste) * zeile_h + 24, sum(spalte) + 5 * 14, 4), np.uint8); sheet[..., :3] = (22, 19, 30); sheet[..., 3] = 255
+    sheet = np.zeros((len(liste) * zeile_h + 32, sum(spalte) + 6 * 14, 4), np.uint8); sheet[..., :3] = (22, 19, 30); sheet[..., 3] = 255
     for i, (name, teil) in enumerate(liste):
-        y = 24 + i * zeile_h
+        y = 32 + i * zeile_h
         neu = LB.read_png(os.path.join(A.bilder, name + ".png"))
         fenster = grund(W, H, stufe); drauf(fenster, neu, (W - neu.shape[1]) // 2, (H - neu.shape[0]) // 2)
         heute = heutiges_zeichen(atlas, teile, teil, W, H, stufe)
         karte = foto[152:270, 10:225].copy()
         karte[y0 - 152:y1 - 152, x0 - 10:x1 - 10] = strecken(fenster, fw, fh)
         x = 14
-        for k, (bild, titel) in enumerate(((hoch(heute, Z), "HEUTE: HUD-ZEICHEN"), (hoch(fenster, Z), "NEU: " + name.upper()),
-                                           (hoch(karte, 2), "NEU IN DER KARTE"))):
+        reihe = [(hoch(heute, Z), "HEUTE: HUD-ZEICHEN"), (hoch(fenster, Z), "NEU: " + name.upper()), (hoch(karte, 2), "NEU IN DER KARTE")]
+        if name in alt:
+            fa = grund(W, H, stufe); b0 = LB.read_png(os.path.join(alt[name], name + ".png"))
+            drauf(fa, b0, (W - b0.shape[1]) // 2, (H - b0.shape[0]) // 2)
+            reihe.append((hoch(fa, Z), "ALT: RUNDE 1"))
+        for k, (bild, titel) in enumerate(reihe):
             text(sheet, titel, x, y - 18, BONE, 2)
             sheet[y:y + bild.shape[0], x:x + bild.shape[1]] = bild
             x += spalte[k] + 14

@@ -9,6 +9,9 @@ Je Stueck ein Tabelleneintrag (TABELLE unten oder --tabelle JSON mit derselben F
   modell   GLB unter --modelle (ohne Endung)
   ansicht  "seite" (Blick auf die linke Seite, Muendung/Spitze nach rechts), "front" (Blick von vorn) oder "oben"
            (Blick von oben, Spitze nach rechts: zeigt die breite Seite von Stuecken, die in der Seitenansicht nur eine Kante haben)
+           oder "frei" mit az (0 = Seite, 90 = von vorn) und el (Grad ueber der Waagerechten)
+  umriss   Farbe des Umrisses [r,g,b] (Vorgabe dunkel; hell hebt das Stueck vom dunklen Fenster ab)
+  spreizen Kontrast: Helligkeit der Deckung wird auf den Bereich [unten, oben] gestreckt (Vorgabe 1: aus)
   drehung  Drehung des Bildes in der Bildebene in Grad (gegen den Uhrzeiger), damit lange Stuecke das breite Fenster fuellen
   ohne     Namensanfaenge von Teilen, die nicht ins Bild gehoeren (Muendungsfeuer, Hand, Aermel)
   rand     Rand in Bildpunkten (1x), den das Stueck zum Fensterrand frei laesst
@@ -26,10 +29,11 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 
+HELL = (150, 153, 158)  # Umriss aus der Palette (Stein), hebt das Stueck vom dunklen Fenster ab
 TABELLE = [
-    dict(name="axe", modell="hunters_axe", ansicht="oben", drehung=30, ohne=["flash"], rand=1),
-    dict(name="rifle", modell="rifle", ansicht="seite", drehung=0, ohne=["flash", "muzzle"], rand=1),
-    dict(name="crossbow", modell="stake_crossbow_loaded", ansicht="oben", drehung=90, ohne=["flash"], rand=1),
+    dict(name="axe", modell="hunters_axe", ansicht="oben", drehung=30, ohne=["flash"], rand=1, umriss=HELL, spreizen=[70, 235]),
+    dict(name="rifle", modell="rifle", ansicht="seite", drehung=0, ohne=["flash", "muzzle"], rand=1, umriss=HELL, spreizen=[70, 235]),
+    dict(name="crossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=1, umriss=HELL, spreizen=[70, 235]),
 ]
 INK = (16, 11, 20)
 
@@ -76,7 +80,7 @@ def szene(W, H):
     return sc, cam
 
 
-def basis(ansicht, grad):
+def basis(ansicht, grad, az=0.0, el=0.0):
     """(rechts, oben, blickrichtung) in Blender-Achsen (glTF x,y,z = Blender x,-z,y), Bild um `grad` gedreht."""
     if ansicht == "seite":
         look, up = Vector((1, 0, 0)), Vector((0, 0, 1))     # von glTF -x, glTF +z (Muendung) nach rechts
@@ -84,9 +88,14 @@ def basis(ansicht, grad):
         look, up = Vector((0, 1, 0)), Vector((0, 0, 1))     # von glTF +z, glTF +x nach rechts
     elif ansicht == "oben":
         look, up = Vector((0, 0, -1)), Vector((1, 0, 0))    # von glTF +y herab, Muendung nach rechts (breite Seite flach liegender Stuecke)
+    elif ansicht == "frei":
+        a, h = math.radians(az), math.radians(el)           # az 0 = Seite, 90 = von vorn; el = Hoehenwinkel (Blick von oben herab)
+        look = -Vector((-math.cos(a) * math.cos(h), -math.sin(a) * math.cos(h), math.sin(h)))
+        up = Vector((0, 0, 1))
     else:
-        raise SystemExit("ansicht muss seite, front oder oben sein: " + ansicht)
+        raise SystemExit("ansicht muss seite, front, oben oder frei sein: " + ansicht)
     r = look.cross(up).normalized()
+    up = r.cross(look).normalized()
     t = math.radians(grad)
     return r * math.cos(t) - up * math.sin(t), r * math.sin(t) + up * math.cos(t), look
 
@@ -101,7 +110,7 @@ def render_stueck(sc, cam, e, W, H, ss, modelle, tmp):
     sichtbar = [o for o in neu if o.type == "MESH" and not o.hide_render]
     bpy.context.view_layer.update()
     pts = np.array([tuple(o.matrix_world @ v.co) for o in sichtbar for v in o.data.vertices], np.float64)
-    r, u, look = basis(e["ansicht"], e.get("drehung", 0))
+    r, u, look = basis(e["ansicht"], e.get("drehung", 0), e.get("az", 0), e.get("el", 0))
     x, y = pts @ np.array(r), pts @ np.array(u)
     rand = e.get("rand", 2) * ss / ss  # in Bildpunkten (1x) der Fenstergroesse
     px = W - 2 * rand * W / W  # nutzbare Breite in Bildpunkten
@@ -128,13 +137,18 @@ def render_stueck(sc, cam, e, W, H, ss, modelle, tmp):
     return a.reshape(h, w, 4)[::-1].copy()
 
 
-def verkleinern(a, ss, pal, hell=0.48):
+def verkleinern(a, ss, pal, hell=0.48, umriss=INK, spreizen=None):
     h, w = a.shape[0] // ss, a.shape[1] // ss
     b = a.reshape(h, ss, w, ss, 4)
     al = b[..., 3].mean(axis=(1, 3))
     rgb = (b[..., :3] * b[..., 3:4]).sum(axis=(1, 3)) / np.maximum(b[..., 3].sum(axis=(1, 3))[..., None], 1e-6)
     rgb = 255.0 * np.clip(rgb, 0, 1) ** hell  # Aufhellung: das Stueck liegt vor dem dunklen Fenstergrund
     deck = al >= 0.5
+    if spreizen and deck.any():  # Kontrast: Helligkeit zwischen 2. und 98. Hundertstel auf [unten, oben] strecken
+        lum = rgb @ np.array([0.30, 0.55, 0.15])
+        p2, p98 = np.percentile(lum[deck], [2, 98])
+        neu = spreizen[0] + np.clip((lum - p2) / max(p98 - p2, 1e-6), 0, 1) * (spreizen[1] - spreizen[0])
+        rgb = np.clip(rgb * (neu / np.maximum(lum, 1.0))[..., None], 0, 255)
     d = ((rgb[:, :, None, :] - pal[None, None, :, :]) ** 2 * np.array([0.30, 0.55, 0.15])).sum(-1)
     q = pal[d.argmin(-1)]
     out = np.zeros((h, w, 4), np.uint8)
@@ -143,7 +157,7 @@ def verkleinern(a, ss, pal, hell=0.48):
     n = np.zeros_like(deck)
     n[1:, :] |= deck[:-1, :]; n[:-1, :] |= deck[1:, :]; n[:, 1:] |= deck[:, :-1]; n[:, :-1] |= deck[:, 1:]
     rim = n & ~deck
-    out[rim, :3] = INK; out[rim, 3] = 255
+    out[rim, :3] = umriss; out[rim, 3] = 255
     return out
 
 
@@ -174,7 +188,7 @@ def main():
             continue
         e = dict(e); e["rand"] = e.get("rand", 2) * A.faktor
         roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
-        bild = verkleinern(roh, A.ss, pal, e.get("hell", A.hell))
+        bild = verkleinern(roh, A.ss, pal, e.get("hell", A.hell), tuple(e.get("umriss", INK)), e.get("spreizen"))
         png_schreiben(os.path.join(A.out, e["name"] + ".png"), bild)
         print("kartenbild", e["name"], bild.shape[1], "x", bild.shape[0], "Farben", len({tuple(p) for p in bild.reshape(-1, 4)}))
 
