@@ -52,6 +52,8 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(AtWallAndStep(studio)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-30", "Thirty pieces of loot in one hall, 3 m to 8 m away - to measure the frame rate with --bench (issue #825).",
             studio => new PhotoSetup(Thirty(studio)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+        new("loot-items-3m", "All eight items lying as their own model, two rows of four, the front row 3 m away: boots, flask, rosary and holster in front, shield, eye, leech and heart behind - Common, Rare, Epic, Vampiric and Legendary mixed, each in the colour of its tier with its glow on the floor and its sparks (issue #1349).",
+            studio => new PhotoSetup(Hall(studio, 3f, 0.3f, [], AllItemsInTwoRows(), (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         .. ItemOfEachTier.Select(Prompt),
     ];
 
@@ -148,6 +150,13 @@ internal static class LootShimmerScenes
         }
 
         return Hall(studio, 3f, 0.3f, weapons, items, (_, _) => null);
+    }
+
+    // Every item of the game once (issue #1349): the first four in the front row, the other four a metre and a bit behind them.
+    private static List<ExhibitItem> AllItemsInTwoRows()
+    {
+        var kinds = Enum.GetValues<ItemKind>();
+        return [.. kinds.Select((kind, index) => new ExhibitItem(kind, new Vector3(((index % 4) - 1.5f) * 0.85f, 0f, (index / 4) * 1.1f)))];
     }
 
     private static List<ExhibitItem> Row(IReadOnlyList<ItemKind> kinds, float apart, float shift = 0f) =>
