@@ -8,8 +8,8 @@ using static SilverAndAsh.Core.Tests.TestKit;
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
-/// What moves beside the stone of a boss portal stays out of it, in a running world (issue #627): a circling bat under
-/// the impost, a dead bat above the plinth, Gorm's loosened stones and his loot.
+/// What moves beside the stone of a boss portal stays out of it, in a running world (issue #627): a circling bat, a dead
+/// bat, Gorm, his loosened stones and his loot. And nothing stops where the model has no stone (issue #1342).
 /// </summary>
 public class BossPortalNeighbourTests
 {
@@ -19,6 +19,9 @@ public class BossPortalNeighbourTests
     private const float MiddleX = 10f;
     private const float DoorPlaneZ = 9f;
     private const int Second = SimulationClock.TicksPerSecond;
+
+    // The middle (across) of the impost the portal had until issue #1342: 1-1.72 m beside the middle of the passage.
+    private const float ImpostMiddle = 1.36f;
 
     private static readonly PlayerInput PressF = PlayerInput.None with { Interact = true };
     private static readonly PlayerInput Forward = new(new Vector2(0f, 1f), Vector2.Zero, false);
@@ -33,9 +36,8 @@ public class BossPortalNeighbourTests
     public void A_bat_circling_beside_the_portal_never_flies_into_its_stone(int seed)
     {
         // The player stands 1.5 m in front of the start room's wall, 0.7 m beside the middle of the portal: the bat's
-        // circle (4-6 m) runs into the wall, which pushes it along the wall and past the left impost (x 8.28-9 m,
-        // jutting 0.125 m out of the wall at 3.075-3.2 m) while it rises and sinks between 2 and 2.8 m (its body 0.4 m
-        // higher), dives, bites and rises again.
+        // circle (4-6 m) runs into the wall, which pushes it along the wall and past the left jamb and
+        // buttress while it rises and sinks between 2 and 2.8 m (its body 0.4 m higher), dives, bites and rises again.
         var world = World(seed, withBat: true);
         var bat = Assert.Single(world.Bats);
         var atTheWall = DoorPlaneZ - BossPortalShape.HalfDepth - BodySizes.Bat.Radius;
@@ -43,8 +45,7 @@ public class BossPortalNeighbourTests
         world.Player.PlaceAt(new Vector3(aside, 0f, atTheWall - 1.5f));
         bat.PlaceAt(new Vector3(aside, BodySizes.Bat.HoverHeight, atTheWall));
         var portal = Assert.Single(world.Level.Portals);
-        var impost = BossPortalShape.Blocks.Single(block => block.Top == BossPortalShape.Spring);
-        var underTheImpost = MiddleX - ((impost.AcrossFrom + impost.AcrossTo) / 2f);
+        var underTheImpost = MiddleX - ImpostMiddle;   // where the impost was, beside the opening
         var highest = 0f;
 
         for (var tick = 0; tick < 600; tick++)
@@ -71,7 +72,7 @@ public class BossPortalNeighbourTests
     [InlineData(5)]
     public void A_bat_circling_beside_the_portal_with_a_column_in_its_way_keeps_out_of_both_and_climbs_on(int seed)
     {
-        // As above, but a column stands 0.8 m in front of the wall, left of the impost (x 8.28-9 m): the bat's circle
+        // As above, but a column stands 0.8 m in front of the wall, left of the opening (x 9-11 m): the bat's circle
         // runs between them, the wall pushes it back against the column. Its middle never gets into the stone or the
         // column - and the column (in its way at every height alike) does not hold its height: while it touches it, it
         // goes on rising and sinking (issue #635).
@@ -111,43 +112,39 @@ public class BossPortalNeighbourTests
     }
 
     [Fact]
-    public void A_bat_rising_below_the_impost_stops_under_it_and_circles_on()
+    public void A_bat_rising_where_the_impost_was_climbs_on_and_circles()
     {
-        // The player stands on the left plinth at the wall, 1.3 m beside the middle - right below the impost (x 8.28-9 m,
-        // 0.125 m out of the wall at 3.075-3.2 m). Whenever the bat screeches, he steps back off the plinth and jumps
-        // back onto it, so the bat dives past him and rises again at the wall, below the impost: there it must stop
-        // climbing before its body reaches the stone - and circle on from there instead of hanging in the air rising.
-        // Whether a bat's climb ends right below the impost depends on its random circling, so not a few fixed seeds
-        // but the first 24 (issue #642): every one keeps out of the stone and never rises longer than a second at a time,
-        // and at least six of them really are stopped below the impost; the test would prove nothing otherwise. 8 of 24
-        // when it was written; with the bat's climbing, circling or turning 20 % slower or faster 7 to 9 (issue #653), so
-        // six leaves room for other balancing. A lower circling height takes the bats away from the impost altogether
-        // (3 of 24 at 90 %) - then the test must be looked at anyway.
-        var stopped = new List<int>();
+        // The player stands at the wall, 1.3 m beside the middle. Whenever the bat screeches, he steps back and jumps
+        // forward again, so the bat dives past him and rises again at the wall beside the opening. Until issue #1342 an
+        // impost (0.125 m out of the wall at 3.075-3.2 m) stopped it there, though the model no longer has one. Now no
+        // stone hangs over it: no climb ends early, and it gets as high as the impost was, at its very place.
+        // Where a bat climbs depends on its random circling, so not a few fixed seeds but the first 24 (issue #642):
+        // every one keeps out of the stone and never rises longer than a second at a time, and at least six of them
+        // really fly through the impost's place; the test would prove nothing otherwise.
+        var through = new List<int>();
         for (var seed = 1; seed <= 24; seed++)
         {
-            if (RiseBelowTheImpost(seed))
+            if (RisesWhereTheImpostWas(seed))
             {
-                stopped.Add(seed);
+                through.Add(seed);
             }
         }
 
-        Assert.True(stopped.Count >= 6, $"bats stopped below the impost: seeds {string.Join(", ", stopped)}");
+        Assert.True(through.Count >= 6, $"bats at the impost's place: seeds {string.Join(", ", through)}");
     }
 
-    // One run of the test above with the bat of that seed; true if it was stopped below the impost at least once.
-    private static bool RiseBelowTheImpost(int seed)
+    // One run of the test above with the bat of that seed; true if its body was where the impost stood at least once.
+    private static bool RisesWhereTheImpostWas(int seed)
     {
         var world = World(seed, withBat: true);
         var bat = Assert.Single(world.Bats);
         var wall = DoorPlaneZ - BossPortalShape.HalfDepth;
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
-        var onThePlinth = new Vector3(MiddleX - 1.3f, plinth.Top, wall - BodySizes.Player.Radius - 0.01f);
-        world.Player.PlaceAt(onThePlinth);
-        bat.PlaceAt(new Vector3(onThePlinth.X, BodySizes.Bat.HoverHeight, wall - 3f));
+        var atTheWall = new Vector3(MiddleX - 1.3f, 0f, wall - BodySizes.Player.Radius - 0.01f);
+        world.Player.PlaceAt(atTheWall);
+        bat.PlaceAt(new Vector3(atTheWall.X, BodySizes.Bat.HoverHeight, wall - 3f));
         var back = new PlayerInput(new Vector2(0f, -1f), Vector2.Zero, false);
         var jumpBack = new PlayerInput(new Vector2(0f, 1f), Vector2.Zero, true);
-        int dodge = 0, held = 0, rising = 0, longestRise = 0;
+        int dodge = 0, held = 0, atTheImpost = 0, rising = 0, longestRise = 0;
         var before = (bat.State, bat.Position.Y);
 
         for (var tick = 0; tick < 30 * Second; tick++)
@@ -163,23 +160,32 @@ public class BossPortalNeighbourTests
                 held++;
             }
 
+            // The impost: 1-1.72 m beside the middle, 0.125 m out of the wall, from 3.075 m up.
+            if (MathF.Abs(MathF.Abs(bat.Position.X - MiddleX) - ImpostMiddle) < 0.36f
+                && bat.Position.Z + BodySizes.Bat.Radius > wall - 0.125f && bat.Position.Z < wall
+                && bat.Position.Y + BodySizes.Bat.Height > 3.08f)
+            {
+                atTheImpost++;
+            }
+
             rising = bat.State == BatState.Rising ? rising + 1 : 0;
             longestRise = Math.Max(longestRise, rising);
             before = (bat.State, bat.Position.Y);
         }
 
         Assert.True(longestRise < Second, $"seed {seed}: the bat rose {longestRise} ticks at a time");
-        return held >= 1;
+        Assert.True(held == 0, $"seed {seed}: a climb was stopped {held} times");
+        return atTheImpost >= 1;
     }
 
     [Fact]
-    public void A_bat_that_dies_above_the_plinth_comes_to_lie_on_it()
+    public void A_bat_that_dies_beside_the_buttress_falls_to_the_floor_where_the_plinth_stood()
     {
-        // The left plinth stands 1-2 m beside the middle, 0.125 m out of the wall, 0.5 m high. The bat hovers with half
-        // its body above it (and clear of the buttress at 1.72-2 m) and dies there.
+        // Until issue #1342 a plinth stood 1-2 m beside the middle, 0.125 m out of the wall, 0.5 m high, and the dead bat
+        // came to lie on it - in the picture in the air. It hovers with half its body above that place, clear of the
+        // buttress at 1.72-2 m, and dies there.
         var world = World(1, withBat: true);
         var bat = Assert.Single(world.Bats);
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
         var abovePlinth = new Vector3(MiddleX - 1.3f, BodySizes.Bat.HoverHeight, DoorPlaneZ - BossPortalShape.HalfDepth - BodySizes.Bat.Radius);
         bat.PlaceAt(abovePlinth);
         Assert.False(BossPortalStoneTests.InStone(world.Level, abovePlinth, BodySizes.Bat.Radius, BodySizes.Bat.Height));
@@ -189,14 +195,14 @@ public class BossPortalNeighbourTests
         {
             world.Tick(PlayerInput.None);
 
-            // A body lying on the plinth touches its top: look from just above its feet.
+            // Look from just above its feet, as for a body that lies on stone.
             var above = bat.Position + new Vector3(0f, 0.01f, 0f);
             Assert.False(
                 BossPortalStoneTests.InStone(world.Level, above, BodySizes.Bat.Radius, BodySizes.Bat.Height - 0.01f),
                 $"tick {tick}: {bat.Position}");
         }
 
-        Assert.Equal(plinth.Top, bat.Position.Y, 0.001f);
+        Assert.Equal(0f, bat.Position.Y, 0.001f);
         Assert.Equal(abovePlinth.X, bat.Position.X, 0.001f);
         Assert.Equal(abovePlinth.Z, bat.Position.Z, 0.001f);
     }
@@ -209,7 +215,7 @@ public class BossPortalNeighbourTests
     public void Gorms_loosened_stones_never_fall_into_the_portal_stone(int seed)
     {
         // The player walks through the opening into the boss room and stays right behind the door: his stones fall up to
-        // 4 m around the player, many of them along the wall where the portal's plinths and buttresses stand out of it.
+        // 4 m around the player, many of them along the wall where the portal's buttresses stand out of it.
         var balance = Tough with { Gorm = Tough.Gorm with { StoneCount = 400 } };
         var world = World(seed, withBat: false, balance);
         var portal = Assert.Single(world.Level.Portals);
@@ -244,12 +250,11 @@ public class BossPortalNeighbourTests
     }
 
     [Fact]
-    public void Gorm_walking_along_the_wall_past_the_portal_stays_out_of_its_plinths_and_buttresses()
+    public void Gorm_walking_along_the_wall_past_the_portal_stays_out_of_its_buttresses()
     {
         // The player walks into the boss room (it seals) and waits 1.1 m in front of its wall, 6 m to the left of the
         // portal's middle; Gorm starts as far to the right. His way straight to the player runs along the wall: his body
-        // (0.9 m) reaches past the plinths (0.125 m out of the wall, 0.5 m high) to the buttresses (0.24 m out of it, up
-        // to 5.3 m) on the boss room's side. He only walks here: no attack reaches the player, else he would stand and
+        // (0.9 m) reaches to the buttresses (0.24 m out of the wall, up to 5.3 m) on the boss room's side. He only walks here: no attack reaches the player, else he would stand and
         // strike from afar.
         var walker = Tough with { Gorm = Tough.Gorm with { NearRange = 0f, FarRange = 0f } };
         var world = World(1, withBat: false, walker);
@@ -286,10 +291,11 @@ public class BossPortalNeighbourTests
     }
 
     [Fact]
-    public void Gorms_vial_does_not_lie_in_the_plinth_when_he_falls_beside_it()
+    public void Gorms_vial_does_not_lie_in_the_buttress_when_he_falls_beside_it()
     {
         // He falls 1.5 m in front of the wall of the boss room, 1.5 m beside the middle, looking along -Z: the vial would
-        // lie Balance.Gorm.VialDistance (1.2 m) in front of him - on open floor of the boss room, but reaching into the plinth and the buttress.
+        // lie Balance.Gorm.VialDistance (1.2 m) in front of him - on open floor of the boss room, but reaching into the
+        // buttress.
         var world = World(1, withBat: false);
         var gorm = world.Gorm!;
         Assert.Equal(-Vector3.UnitZ, gorm.Facing);

@@ -366,7 +366,7 @@ public sealed partial class GameWorld
     }
 
     // Across the passage a pushed body stays inside the doorway's width - or, where a boss portal frames the doorway
-    // (issue #598), inside its opening, clear of the plinths and buttresses beside it (BossPortal.PushedAcross).
+    // (issue #598), inside its opening, clear of the buttresses beside it (BossPortal.PushedAcross).
     private float PushedAcross(Door door, float across, float radius)
     {
         var (x, z) = door.Cells[0];

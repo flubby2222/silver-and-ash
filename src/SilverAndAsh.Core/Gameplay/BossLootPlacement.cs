@@ -261,7 +261,7 @@ public static class BossLootPlacement
     }
 
     // True if the square of half-width halfWidth around flat reaches into the stone of a boss door's portal: loot there
-    // would lie in the jamb or on the plinth (issue #627).
+    // would lie in the jamb or in the buttress (issue #627).
     private static bool InPortalStone(Level level, Vector2 flat, float halfWidth) =>
         level.Portals.Any(portal => portal.Covers(flat, halfWidth));
 

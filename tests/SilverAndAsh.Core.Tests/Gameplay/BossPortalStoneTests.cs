@@ -9,13 +9,14 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
 /// The stone of the boss portal in a running world (issue #598): the jambs leave a passage only as wide as the opening
-/// (2 m at the door plane), the plinths stand out of the wall beside it, and a shot at the stone ends there.
+/// (2 m at the door plane), the buttresses stand out of the wall beside it, and a shot at the stone ends there. Where the
+/// model has no stone - the plinths and imposts went with issue #1335 - nothing stops anybody (issue #1342).
 /// </summary>
 public class BossPortalStoneTests
 {
     // Room 0 (start) in row 0, the boss door in cells (2, 1) and (3, 1) - its portal's middle at x 6 m, its door plane
     // at z 3 m - and room 1 (boss room) in rows 2-9. The player starts at the middle of cell (2, 0): x 5 m, a metre
-    // beside the middle of the opening, right in front of the left plinth.
+    // beside the middle of the opening, right in front of the left jamb.
     private const string Map =
         "#.P..#\n##..##\n#....#\n#....#\n#....#\n#....#\n#....#\n#....#\n#....#\n#...G#\n######";
 
@@ -26,6 +27,12 @@ public class BossPortalStoneTests
     private const float MiddleX = 6f;
     private const float DoorPlaneZ = 3f;
     private const float Radius = BodySizes.Player.Radius;
+
+    // The middle of the left buttress (1.72-2 m beside the middle of the passage).
+    private const float BesideTheButtressX = MiddleX - 1.86f;
+
+    // So high a floor in front of the portal that a jumping player's head reaches the cover plate (5.3 m).
+    private const float HighFront = 2.6f;
 
     private static readonly PlayerInput PressF = PlayerInput.None with { Interact = true };
     private static readonly PlayerInput Forward = new(new Vector2(0f, 1f), Vector2.Zero, false);
@@ -44,33 +51,53 @@ public class BossPortalStoneTests
     }
 
     [Fact]
-    public void A_player_who_walks_straight_at_the_plinth_stops_in_front_of_it()
+    public void A_player_who_walks_straight_at_the_buttress_stops_in_front_of_it()
     {
-        // The plinth stands 0.125 m out of the wall (z 1.875 m) and 0.5 m high - higher than a step (0.4 m).
+        // The buttress stands 0.24 m out of the wall (z 1.76 m), from the floor up (issue #1342: before that a plinth the
+        // model no longer has stood here).
         var world = World();
         RunTicks(world, PressF, 1);
+        world.Player.PlaceAt(new Vector3(BesideTheButtressX, 0f, 1f));
 
         RunTicks(world, Forward, 120);
 
         var at = world.Player.Position;
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
-        Assert.Equal(DoorPlaneZ - plinth.AlongTo - Radius, at.Z, 0.01f);
-        Assert.Equal(5f, at.X, 0.01f);
+        Assert.Equal(DoorPlaneZ - BossPortalShape.Buttress.AlongTo - Radius, at.Z, 0.01f);
+        Assert.Equal(BesideTheButtressX, at.X, 0.01f);
         Assert.False(CharacterCollision.Overlaps(world.Level, at, Radius));
         Assert.False(world.Rooms[1].IsSealed);
     }
 
     [Fact]
-    public void A_player_who_jumps_onto_the_plinth_lands_on_it_and_stands_there()
+    public void A_player_who_walks_straight_on_a_metre_beside_the_middle_slides_along_the_stepped_jamb_into_the_opening()
     {
-        // Too high to step onto (0.5 m against a step of 0.4 m) - but a jump carries him up, and its top holds him. He
-        // jumps in front of the opening, 0.3 m beside the middle, drifting slowly (a tenth of full input) towards the left
-        // plinth, so he comes over it only on the way down: straight above it his head would reach the impost (3.075 m)
-        // at the top of the jump.
+        // Issue #1342: a plinth stopped him here until it went from the model (issue #1335) - an invisible stop. Now he
+        // passes its place and slides along the corners of the jamb's runs, never into the stone.
         var world = World();
         RunTicks(world, PressF, 1);
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
-        var start = new Vector3(MiddleX - 0.3f, 0f, DoorPlaneZ - plinth.AlongTo + 0.075f - Radius);
+        RunTicks(world, PlayerInput.None, SimulationClock.SecondsToTicks(Balance.Default.Doors.BossOpenTime) + 1);
+        Assert.Equal(5f, world.Player.Position.X);
+
+        for (var tick = 0; tick < 300 && world.Player.Position.Z < 6f; tick++)
+        {
+            world.Tick(Forward);
+            Assert.False(InStone(world.Level, world.Player.Position, Radius, BodySizes.Player.Height), $"tick {tick}: {world.Player.Position}");
+        }
+
+        Assert.True(world.Player.Position.Z >= 6f, $"stopped at {world.Player.Position}");
+    }
+
+    [Fact]
+    public void A_player_who_jumps_to_the_foot_of_the_jamb_lands_on_the_floor_where_the_plinth_stood()
+    {
+        // Issue #1342: until then a plinth stood here, 1-2 m beside the middle, 0.125 m out of the wall and 0.5 m high, and
+        // he landed on it - in the picture on nothing. He jumps in front of the opening, 0.3 m beside the middle, drifting
+        // slowly (a tenth of full input) towards the left jamb, his body reaching over the old plinth's place.
+        const float PlinthFrom = 1f;
+        const float PlinthOut = 1.125f;
+        var world = World();
+        RunTicks(world, PressF, 1);
+        var start = new Vector3(MiddleX - 0.3f, 0f, DoorPlaneZ - PlinthOut + 0.075f - Radius);
         world.Player.PlaceAt(start);
         Assert.False(InStone(world.Level, start, Radius, BodySizes.Player.Height));
 
@@ -88,29 +115,30 @@ public class BossPortalStoneTests
         RunTicks(world, PlayerInput.None, 2 * SimulationClock.TicksPerSecond);
 
         var standing = world.Player.Position;
-        Assert.Equal(plinth.Top, standing.Y, 0.001f);
+        Assert.Equal(0f, standing.Y, 0.001f);
         Assert.True(world.Player.IsGrounded);
-        Assert.InRange(MiddleX - standing.X, plinth.AcrossFrom - Radius + 0.01f, plinth.AcrossTo + Radius);
+        Assert.InRange(MiddleX - standing.X, PlinthFrom - Radius + 0.01f, BossPortalShape.HalfWidth);
+        Assert.True(standing.Z + Radius > DoorPlaneZ - PlinthOut, $"not at the plinth's place: {standing}");
         Assert.False(InStone(world.Level, standing + new Vector3(0f, 0.01f, 0f), Radius, BodySizes.Player.Height - 0.01f));
         RunTicks(world, PlayerInput.None, SimulationClock.TicksPerSecond);
         Assert.Equal(standing, world.Player.Position);
     }
 
     [Fact]
-    public void A_player_who_jumps_on_the_plinth_below_the_impost_bumps_his_head_and_stays_on_his_line()
+    public void A_player_who_jumps_below_the_cover_plate_bumps_his_head_and_stays_on_his_line()
     {
-        // Issue #635: he stands on the left plinth at the wall, 1.3 m beside the middle - right below the impost (1-1.72 m
-        // beside the middle, 0.125 m out of the wall at 3.075-3.2 m), clear of the buttress beside it. His jump would
-        // carry his head (2.3 m on the plinth) up to 3.6 m. The impost is a ceiling: his head stops at its bottom, he
-        // loses his upward speed there and comes down on the plinth again - he is not pushed away from the wall.
-        var world = World();
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
-        var impost = BossPortalShape.Blocks.Single(block => block.Top == BossPortalShape.Spring);
-        var onThePlinth = new Vector3(MiddleX - 1.3f, plinth.Top, DoorPlaneZ - BossPortalShape.HalfDepth - Radius - 0.01f);
-        world.Player.PlaceAt(onThePlinth);
+        // Issue #635: he stands in front of the left buttress, below its cover plate, which juts 6 cm further out - since
+        // issue #1342 the only stone of the portal over anybody's head (the impost this test jumped at is no longer in the
+        // model). The floor in front of the portal lies so high here that his jump would carry his head past the plate's
+        // bottom (5.3 m). The plate is a ceiling: his head stops at its bottom, he loses his upward speed there and comes
+        // down where he stood - he is not pushed away from the buttress.
+        var world = World(frontFloor: HighFront, ceiling: 8f);
+        var plate = BossPortalShape.CoverPlate;
+        var belowThePlate = BelowTheCoverPlate(HighFront, Radius);
+        world.Player.PlaceAt(belowThePlate);
         RunTicks(world, PlayerInput.None, 10);
         Assert.True(world.Player.IsGrounded);
-        Assert.Equal(onThePlinth, world.Player.Position);
+        Assert.Equal(belowThePlate, world.Player.Position);
 
         world.Tick(PlayerInput.None with { Jump = true });
         var highest = 0f;
@@ -121,11 +149,11 @@ public class BossPortalStoneTests
             world.Tick(PlayerInput.None);
 
             var at = world.Player.Position;
-            Assert.Equal(onThePlinth.X, at.X, 0.0001f);
-            Assert.Equal(onThePlinth.Z, at.Z, 0.0001f);
-            Assert.True(at.Y + BodySizes.Player.Height <= impost.Bottom + 0.0001f, $"tick {tick}: his head at {at.Y + BodySizes.Player.Height}");
+            Assert.Equal(belowThePlate.X, at.X, 0.0001f);
+            Assert.Equal(belowThePlate.Z, at.Z, 0.0001f);
+            Assert.True(at.Y + BodySizes.Player.Height <= plate.Bottom + 0.0001f, $"tick {tick}: his head at {at.Y + BodySizes.Player.Height}");
             Assert.False(InStone(world.Level, at + new Vector3(0f, 0.01f, 0f), Radius, BodySizes.Player.Height - 0.02f), $"tick {tick}: {at}");
-            if (before > 0f && world.Player.Velocity.Y <= 0f && at.Y + BodySizes.Player.Height > impost.Bottom - 0.001f)
+            if (before > 0f && world.Player.Velocity.Y <= 0f && at.Y + BodySizes.Player.Height > plate.Bottom - 0.001f)
             {
                 bumped++;
             }
@@ -133,21 +161,24 @@ public class BossPortalStoneTests
             highest = MathF.Max(highest, at.Y);
         }
 
-        // His head really reached the impost and stopped rising there - the test would prove nothing otherwise.
+        // His head really reached the plate and stopped rising there - the test would prove nothing otherwise.
         Assert.Equal(1, bumped);
-        Assert.Equal(impost.Bottom - BodySizes.Player.Height, highest, 0.0001f);
+        Assert.Equal(plate.Bottom - BodySizes.Player.Height, highest, 0.0001f);
         Assert.True(world.Player.IsGrounded, $"never landed: {world.Player.Position}");
-        Assert.Equal(onThePlinth, world.Player.Position);
+        Assert.Equal(belowThePlate, world.Player.Position);
     }
 
-    [Fact]
-    public void A_player_who_jumps_beside_the_impost_rises_to_the_full_height_of_his_jump()
+    [Theory]
+    [InlineData(BesideTheButtressX, 0.5f, HighFront, 5.3f)]
+    [InlineData(MiddleX - 1.3f, 0.01f, 0.5f, 3.2f)]
+    public void A_player_who_jumps_beside_the_cover_plate_or_where_the_impost_was_rises_to_the_full_height_of_his_jump(
+        float x, float outOfTheWall, float floor, float passes)
     {
-        // Fehlerzweig of issue #635: the same jump in front of the plinth, a metre out from the wall - nothing over his
-        // head. The impost is a ceiling only above it: here he rises higher than its bottom.
-        var world = World();
-        var impost = BossPortalShape.Blocks.Single(block => block.Top == BossPortalShape.Spring);
-        var inFront = new Vector3(MiddleX - 1.3f, 0f, DoorPlaneZ - BossPortalShape.HalfDepth - Radius - 1f);
+        // Fehlerzweig of issue #635: the same jump half a metre out from the wall - the plate is a ceiling only above
+        // him, here his head rises past its bottom. And issue #1342: right at the wall 1.3 m beside the middle, from as
+        // high as the plinth was, his head rises past 3.075-3.2 m, where an impost the model no longer has stopped it.
+        var world = World(frontFloor: floor, ceiling: 8f);
+        var inFront = new Vector3(x, floor, DoorPlaneZ - BossPortalShape.HalfDepth - Radius - outOfTheWall);
         world.Player.PlaceAt(inFront);
         RunTicks(world, PlayerInput.None, 10);
 
@@ -159,8 +190,7 @@ public class BossPortalStoneTests
             highest = MathF.Max(highest, world.Player.Position.Y);
         }
 
-        // From the floor his head rises above the impost's bottom (3.075 m) - beside it, not below it.
-        Assert.True(highest + BodySizes.Player.Height > impost.Bottom, $"his head rose only to {highest + BodySizes.Player.Height}");
+        Assert.True(highest + BodySizes.Player.Height > passes, $"his head rose only to {highest + BodySizes.Player.Height}");
         Assert.True(world.Player.IsGrounded);
         Assert.Equal(inFront.X, world.Player.Position.X, 0.0001f);
         Assert.Equal(inFront.Z, world.Player.Position.Z, 0.0001f);
@@ -171,20 +201,19 @@ public class BossPortalStoneTests
     [InlineData(0.00005f, false)]
     [InlineData(0f, true)]
     [InlineData(0.00005f, true)]
-    public void A_head_at_the_impost_s_bottom_has_it_as_a_ceiling_and_is_not_pushed_aside(float intoTheStone, bool ghoul)
+    public void A_head_at_the_cover_plate_s_bottom_has_it_as_a_ceiling_and_is_not_pushed_aside(float intoTheStone, bool ghoul)
     {
-        // Issue #635, the border between ceiling and stone in the way: a body on the left plinth below the impost, its
-        // head exactly at the impost's bottom or 0.05 mm into it (less than the 0.1 mm a head may touch it). The impost
-        // is its ceiling - rising stops there - and not in its way: standing still it is not pushed off its place. The
-        // rule holds for every body, not only a player's: also for a ghoul (0.4 m wide, 1 m high).
-        var level = World().Level;
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
-        var impost = BossPortalShape.Blocks.Single(block => block.Top == BossPortalShape.Spring);
+        // Issue #635, the border between ceiling and stone in the way: a body in front of the left buttress below the
+        // cover plate (the impost until issue #1342), its head exactly at the plate's bottom or 0.05 mm into it (less than
+        // the 0.1 mm a head may touch it). The plate is its ceiling - rising stops there - and not in its way: standing
+        // still it is not pushed off its place. The rule holds for every body, not only a player's: also for a ghoul
+        // (0.4 m wide, 1 m high).
+        var level = World(ceiling: 8f).Level;
+        var plate = BossPortalShape.CoverPlate;
         var (radius, height) = ghoul
             ? (BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height)
             : (BodySizes.Player.Radius, BodySizes.Player.Height);
-        var at = new Vector3(MiddleX - 1.3f, impost.Bottom + intoTheStone - height, DoorPlaneZ - BossPortalShape.HalfDepth - radius - 0.01f);
-        Assert.True(at.Y > plinth.Top);
+        var at = BelowTheCoverPlate(plate.Bottom + intoTheStone - height, radius);
         var player = Balance.Default.Player;
 
         var (moved, _) = CharacterCollision.Move(level, at, Vector3.Zero, radius, SimulationClock.SecondsPerTick, height);
@@ -194,26 +223,24 @@ public class BossPortalStoneTests
         Assert.Equal(at.X, moved.X);
         Assert.Equal(at.Z, moved.Z);
         Assert.True(velocity.Y <= 0f, $"still rising at {velocity.Y} m/s");
-        Assert.True(risen.Y + height <= impost.Bottom + intoTheStone, $"its head rose to {risen.Y + height}");
+        Assert.True(risen.Y + height <= plate.Bottom + intoTheStone, $"its head rose to {risen.Y + height}");
     }
 
     [Fact]
-    public void A_player_who_jumps_on_the_plinth_of_a_raised_portal_stays_on_his_line_though_his_head_rounds_into_the_impost()
+    public void A_player_who_jumps_below_the_cover_plate_of_a_raised_portal_stays_on_his_line_though_his_head_rounds_into_it()
     {
-        // Issue #635, the same jump as on floor 0, but every cell 2.74 m up. There the head stopped at the impost's bottom
-        // does not come out at that bottom again in float32: (5.815 - 1.8) + 1.8 is a hair (0.5 micrometres) above 5.815.
-        // He is not pushed off his line for that hair - his head only touches the impost.
-        const float Floor = 2.74f;
-        var world = World(floor: Floor);
+        // Issue #635, the same jump as on floor 0, but every cell 2.69 m up. There the head stopped at the plate's bottom
+        // does not come out at that bottom again in float32: (7.99 - 1.8) + 1.8 is a hair (0.5 micrometres) above 7.99.
+        // He is not pushed off his line for that hair - his head only touches the plate.
+        const float Floor = 2.69f;
+        var world = World(floor: Floor, frontFloor: HighFront, ceiling: 8f);
         var portal = Assert.Single(world.Level.Portals);
         Assert.Equal(Floor, portal.Floor);
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
-        var impost = BossPortalShape.Blocks.Single(block => block.Top == BossPortalShape.Spring);
-        var bottom = Floor + impost.Bottom;
-        var onThePlinth = new Vector3(MiddleX - 1.3f, Floor + plinth.Top, DoorPlaneZ - BossPortalShape.HalfDepth - Radius - 0.01f);
-        world.Player.PlaceAt(onThePlinth);
+        var bottom = Floor + BossPortalShape.CoverPlate.Bottom;
+        var belowThePlate = BelowTheCoverPlate(HighFront + Floor, Radius);
+        world.Player.PlaceAt(belowThePlate);
         RunTicks(world, PlayerInput.None, 10);
-        Assert.Equal(onThePlinth, world.Player.Position);
+        Assert.Equal(belowThePlate, world.Player.Position);
 
         world.Tick(PlayerInput.None with { Jump = true });
         var roundedIn = 0;
@@ -222,16 +249,16 @@ public class BossPortalStoneTests
             world.Tick(PlayerInput.None);
 
             var at = world.Player.Position;
-            Assert.Equal(onThePlinth.X, at.X, 0.0001f);
-            Assert.Equal(onThePlinth.Z, at.Z, 0.0001f);
+            Assert.Equal(belowThePlate.X, at.X, 0.0001f);
+            Assert.Equal(belowThePlate.Z, at.Z, 0.0001f);
             Assert.True(at.Y + BodySizes.Player.Height <= bottom + 0.0001f, $"tick {tick}: his head at {at.Y + BodySizes.Player.Height}");
             roundedIn += at.Y + BodySizes.Player.Height > bottom ? 1 : 0;
         }
 
-        // His head really came out above the impost's bottom - the test would prove nothing otherwise.
-        Assert.True(roundedIn >= 1, "his head never rounded above the impost's bottom");
+        // His head really came out above the plate's bottom - the test would prove nothing otherwise.
+        Assert.True(roundedIn >= 1, "his head never rounded above the plate's bottom");
         Assert.True(world.Player.IsGrounded, $"never landed: {world.Player.Position}");
-        Assert.Equal(onThePlinth, world.Player.Position);
+        Assert.Equal(belowThePlate, world.Player.Position);
     }
 
     [Fact]
@@ -268,11 +295,11 @@ public class BossPortalStoneTests
     }
 
     [Fact]
-    public void A_player_in_the_outer_reveal_at_the_hard_stop_is_pushed_into_the_opening_and_not_into_the_plinth()
+    public void A_player_in_the_outer_reveal_at_the_hard_stop_is_pushed_into_the_opening_and_not_into_the_buttress()
     {
         // In co-op a second player can still stand in the doorway when the leaves stop. The outer reveal - 0.65 m into
         // the boss room, 0.8 m beside the middle - is free of stone; clamped to the door box (2 m to either side)
-        // instead of the opening, the push would set the player into the plinth.
+        // instead of the opening, the push would set the player into the buttress.
         var world = World();
         var door = world.Doors[0];
         RunTicks(world, PressF, 1);
@@ -319,7 +346,7 @@ public class BossPortalStoneTests
         // The left buttress stands 1.72-2 m beside the middle (x 4-4.28 m), up to 1.24 m in front of the door plane; the
         // bat comes at the middle of its face (nearer its edge it would round the stepped corner into the opening).
         var world = World(BatMap);
-        var buttress = BossPortalShape.Blocks.Single(block => block.AcrossFrom == 1.72f);
+        var buttress = BossPortalShape.Buttress;
         var x = MiddleX - ((buttress.AcrossFrom + buttress.AcrossTo) / 2f);
 
         var at = KnockBat(world, new Vector3(x, BodySizes.Bat.HoverHeight, 5.5f), -Vector3.UnitZ);
@@ -404,15 +431,16 @@ public class BossPortalStoneTests
     [InlineData(3.1f)]
     [InlineData(3.3f)]
     [InlineData(3.5f)]
-    public void A_shot_at_the_lower_corner_of_a_buttress_ends_on_its_face(float x)
+    public void A_shot_at_the_upper_corner_of_a_cover_plate_ends_on_its_face(float x)
     {
-        // Issue #642: a player in the start room, beside the left buttress (x 4-4.28 m, 1.76-2 m in z, from 0.5 m up),
-        // shoots steeply down at its outer face (x 4 m) 1.2 cm above its bottom edge. Only about 1.3 cm of the shot lie in
-        // the stone before it comes out of the bottom - a long step of 0.1 m would land past the corner, and the shot
-        // would end on the plinth or the floor behind it. From four places, so the long steps fall differently.
-        var world = World();
-        var buttress = BossPortalShape.Blocks.Single(block => block.AcrossFrom == 1.72f);
-        var target = new Vector3(MiddleX - buttress.AcrossTo, buttress.Bottom + 0.012f, 1.8f);
+        // Issue #642: a player in the start room, beside the left cover plate (x 4-4.34 m, 1.7-2 m in z, 5.3-5.45 m up),
+        // shoots steeply up at its outer face (x 4 m) 1.2 cm below its top edge. Only about 1.3 cm of the shot lie in the
+        // stone before it comes out of the top - a long step of 0.1 m would land past the corner, and the shot would end
+        // on the wall or the ceiling behind it. From four places, so the long steps fall differently. Until issue #1342
+        // the shot went down at the buttress's bottom edge, 0.5 m above the floor; now the buttress stands on the floor.
+        var world = World(ceiling: 8f);
+        var plate = BossPortalShape.CoverPlate;
+        var target = new Vector3(MiddleX - plate.AcrossTo, plate.Top - 0.012f, 1.8f);
         var at = new Vector3(x, 0f, DoorPlaneZ - BossPortalShape.HalfDepth - Radius - 0.05f);
         world.Player.PlaceAt(at);
         RunTicks(world, PlayerInput.None, 10);
@@ -424,11 +452,11 @@ public class BossPortalStoneTests
         view.ApplyMouse(new Vector2(view.YawRadians - MathF.Atan2(aim.X, aim.Z), view.PitchRadians - MathF.Asin(aim.Y)), 1f);
         Assert.True(Vector3.Distance(aim, view.Forward) < 1e-5f, $"aims along {view.Forward}, not {aim}");
 
-        // Out of the stone below its bottom the shot is still in front of the plinth (z under 1.875 m): it would end
-        // somewhere else, not on the buttress's outer face.
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
-        var leaves = eye + (aim * ((buttress.Bottom - eye.Y) / aim.Y));
-        Assert.True(leaves.Z < DoorPlaneZ - plinth.AlongTo, $"leaves the buttress at {leaves}");
+        // It really comes out of the top, still in front of the wall (z 2 m): it would end somewhere else, not on the
+        // plate's outer face.
+        var leaves = eye + (aim * ((plate.Top - eye.Y) / aim.Y));
+        Assert.True(leaves.Z < DoorPlaneZ - BossPortalShape.HalfDepth, $"leaves the plate at {leaves}");
+        Assert.True(Vector3.Distance(target, leaves) < 0.02f, $"leaves the plate at {leaves}");
 
         world.Tick(Shoot);
 
@@ -450,8 +478,15 @@ public class BossPortalStoneTests
         Assert.Equal(-Vector3.UnitZ, impact.Normal);
     }
 
-    // floor: every cell raised by that much, floor and ceiling alike - the portal stands on it.
-    private static GameWorld World(string map = Map, float floor = 0f)
+    // Feet at that height in front of the left buttress, a centimetre clear of it: the cover plate juts 6 cm further out
+    // than the buttress, so it lies above the edge of the body.
+    private static Vector3 BelowTheCoverPlate(float feet, float radius) =>
+        new(BesideTheButtressX, feet, DoorPlaneZ - BossPortalShape.Buttress.AlongTo - radius - 0.01f);
+
+    // floor: every cell raised by that much, floor and ceiling alike - the portal stands on it. frontFloor: the start
+    // room's floor in front of the portal that much higher. ceiling: the height of the ceiling above floor.
+    private static GameWorld World(
+        string map = Map, float floor = 0f, float frontFloor = 0f, float ceiling = Cell.DefaultCeilingHeight)
     {
         PlacedRoom[] rooms =
         [
@@ -462,7 +497,7 @@ public class BossPortalStoneTests
         var level = LevelParser.Parse(map);
         level = level.WithCells(
             Enumerable.Range(0, level.Depth).SelectMany(z => Enumerable.Range(0, level.Width).Select(x =>
-                (x, z, level[x, z] with { FloorHeight = level[x, z].FloorHeight + floor, CeilingHeight = level[x, z].CeilingHeight + floor }))));
+                (x, z, level[x, z] with { FloorHeight = floor + (z == 0 ? frontFloor : 0f), CeilingHeight = ceiling + floor }))));
         return new GameWorld(level, 1, Balance.Default, doors, rooms);
 
         static List<(int X, int Z)> Rows(int from, int to) =>
