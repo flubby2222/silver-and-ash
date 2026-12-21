@@ -135,7 +135,7 @@ public static class Pathfinder
         return true;
     }
 
-    // The ground plan of a boss portal's jambs, plinths and buttresses (issue #598): nobody walks there.
+    // The ground plan of a boss portal's jambs and buttresses (issue #598): nobody walks there.
     private static bool IsPortalStone(Level level, Vector3 point)
     {
         foreach (var portal in level.Portals)

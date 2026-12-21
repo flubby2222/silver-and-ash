@@ -28,9 +28,10 @@ public readonly record struct PortalStone(Vector2 Min, Vector2 Max, float Bottom
 
 /// <summary>
 /// The measure of the boss portal's stone (issue #568, tools/models/boss_portal.py - the numbers are those of the model
-/// script): the stepped jambs (Gewände) of the three-run pointed arch, the plinth, the imposts, the buttresses and their
-/// cover plates. The model and <see cref="BossPortal"/> - walking, sight, shots and way-finding - share these numbers
-/// (issue #598). Only the pinnacles on the cover plates (above 5.45 m, out of everybody's reach) are left out.
+/// script): the stepped jambs (Gewände), the pointed arches above them - set back further than the jambs, so the leaves
+/// have room to swing (issue #1335) - the buttresses and their cover plates. The model and <see cref="BossPortal"/> -
+/// walking, sight, shots and way-finding - share these numbers (issues #598, #1342). Only the pinnacles on the cover
+/// plates (above 5.45 m, out of everybody's reach) are left out.
 /// </summary>
 public static class BossPortalShape
 {
@@ -71,20 +72,35 @@ public static class BossPortalShape
     // 1.6, 1.4, 1.2 and 1.0 m to either side.
     private static ReadOnlySpan<float> RunFrom => [0.85f, 0.6f, 0.35f, 0f];
 
+    // Above the springing the same runs begin nearer to the door plane (arch_depths in the model script): the stone of a
+    // jamb ends there in a ledge 25 to 35 cm deep, and the arch of the run stands back behind it.
+    private static ReadOnlySpan<float> ArchFrom => [0.5f, 0.3f, 0.095f, 0f];
+
     private static ReadOnlySpan<float> RunRadius => [3.1f, 2.9f, 2.7f, 2.5f];
 
     /// <summary>
-    /// The blocks of stone: the four runs of each jamb (from the floor to the top, from their opening out to the side of
-    /// the portal), then before each wall face the plinth, the impost, the buttress and its cover plate.
+    /// The runs of a jamb, the outermost first: from the floor to the springing, from their opening out to the side of
+    /// the portal.
     /// </summary>
-    public static IReadOnlyList<PortalBlock> Blocks { get; } =
-    [
-        Run(0), Run(1), Run(2), Run(3),
-        new(OpeningHalfWidth, HalfWidth, HalfDepth, 1.125f, 0f, 0.5f),          // plinth (Sockel)
-        new(OpeningHalfWidth, 1.72f, HalfDepth, 1.125f, Spring - 0.125f, Spring), // impost (Kämpfer)
-        new(1.72f, HalfWidth, HalfDepth, 1.24f, 0.5f, 5.3f),                      // buttress (Strebepfeiler)
-        new(1.66f, HalfWidth, HalfDepth, 1.3f, 5.3f, 5.45f),                      // cover plate (Deckplatte)
-    ];
+    public static IReadOnlyList<PortalBlock> Jambs { get; } = [Jamb(0), Jamb(1), Jamb(2), Jamb(3)];
+
+    /// <summary>
+    /// The runs above the springing, the outermost first: the rectangle each fills beside the foot of its arch, up to the
+    /// top. That the arch closes above the passage only <see cref="IsStone"/> knows.
+    /// </summary>
+    public static IReadOnlyList<PortalBlock> Arches { get; } = [Arch(0), Arch(1), Arch(2), Arch(3)];
+
+    /// <summary>The buttress (Strebepfeiler) before each wall face: from the floor up to its cover plate.</summary>
+    public static PortalBlock Buttress { get; } = new(1.72f, HalfWidth, HalfDepth, 1.24f, 0f, 5.3f);
+
+    /// <summary>The cover plate (Deckplatte) on the buttress.</summary>
+    public static PortalBlock CoverPlate { get; } = new(1.66f, HalfWidth, HalfDepth, 1.3f, 5.3f, 5.45f);
+
+    /// <summary>
+    /// All blocks of stone: the runs of each jamb and of the arch above it, then before each wall face the buttress and
+    /// its cover plate. Who needs a certain block asks for it by name; the order means nothing.
+    /// </summary>
+    public static IReadOnlyList<PortalBlock> Blocks { get; } = [.. Jambs, .. Arches, Buttress, CoverPlate];
 
     /// <summary>How far the stone reaches from the door plane to either side: to the front of the cover plates.</summary>
     public static float Reach { get; } = Blocks.Max(block => block.AlongTo);
@@ -93,16 +109,19 @@ public static class BossPortalShape
     public static int Runs => RunFrom.Length;
 
     /// <summary>
-    /// Half the width of the opening at <paramref name="along"/> metres from the door plane (either side): 1.6 m at the
-    /// wall face, then a step of 0.2 m narrower for each run, down to 1 m at the door. Where two runs meet, the narrower.
+    /// The depth (metres from the door plane) where run <paramref name="run"/> (0 = the outermost) begins below the
+    /// springing.
     /// </summary>
-    public static float OpeningAt(float along) => RunRadius[RunAt(along)] + ArchCentre;
-
-    /// <summary>The depth (metres from the door plane) where run <paramref name="run"/> begins (0 = the outermost).</summary>
     public static float RunStart(int run) => RunFrom[run];
 
-    /// <summary>The depth where run <paramref name="run"/> ends: the wall face for the outermost, else where the one before begins.</summary>
+    /// <summary>The depth where run <paramref name="run"/> ends below the springing: the wall face for the outermost, else where the one before begins.</summary>
     public static float RunEnd(int run) => run == 0 ? HalfDepth : RunFrom[run - 1];
+
+    /// <summary>The depth where run <paramref name="run"/> begins above the springing, in the arch.</summary>
+    public static float ArchStart(int run) => ArchFrom[run];
+
+    /// <summary>The depth where run <paramref name="run"/> ends above the springing, in the arch.</summary>
+    public static float ArchEnd(int run) => run == 0 ? HalfDepth : ArchFrom[run - 1];
 
     /// <summary>The radius of the arch of run <paramref name="run"/>.</summary>
     public static float RunArchRadius(int run) => RunRadius[run];
@@ -139,15 +158,16 @@ public static class BossPortalShape
         return false;
     }
 
-    // Inside the doorway: open under the arch of the run at that depth - below the springing as wide as the run's opening.
+    // Inside the doorway: below the springing as wide as the opening of the jamb's run at that depth, above it under the
+    // arch of the run at that depth - the arches stand further back than the jambs (issue #1342).
     private static bool IsOpen(float across, float along, float up)
     {
-        var radius = RunRadius[RunAt(along)];
         if (up < Spring)
         {
-            return across < radius + ArchCentre;
+            return across < RunRadius[RunAt(along, RunFrom)] + ArchCentre;
         }
 
+        var radius = RunRadius[RunAt(along, ArchFrom)];
         var fromCentre = new Vector2(across - ArchCentre, up - Spring);
         return fromCentre.LengthSquared() < radius * radius;
     }
@@ -171,26 +191,30 @@ public static class BossPortalShape
         across >= block.AcrossFrom && across <= block.AcrossTo && along >= block.AlongFrom && along <= block.AlongTo
         && up >= block.Bottom && up <= block.Top;
 
-    // The run at a depth: the outermost whose start lies below it; where two meet (and at the door plane), the inner one.
-    private static int RunAt(float along)
+    // The run at a depth, by the depths the runs begin at (starts): the outermost whose start lies below it; where two
+    // meet (and at the door plane), the inner one.
+    private static int RunAt(float along, ReadOnlySpan<float> starts)
     {
-        for (var run = 0; run < RunFrom.Length - 1; run++)
+        for (var run = 0; run < starts.Length - 1; run++)
         {
-            if (along > RunFrom[run])
+            if (along > starts[run])
             {
                 return run;
             }
         }
 
-        return RunFrom.Length - 1;
+        return starts.Length - 1;
     }
 
-    private static PortalBlock Run(int run) =>
-        new(RunRadius[run] + ArchCentre, HalfWidth, RunFrom[run], run == 0 ? HalfDepth : RunFrom[run - 1], 0f, Height);
+    private static PortalBlock Jamb(int run) =>
+        new(RunRadius[run] + ArchCentre, HalfWidth, RunStart(run), RunEnd(run), 0f, Spring);
+
+    private static PortalBlock Arch(int run) =>
+        new(RunRadius[run] + ArchCentre, HalfWidth, ArchStart(run), ArchEnd(run), Spring, Height);
 }
 
 /// <summary>
-/// The stone portal of a boss door (issue #598): the jambs left and right of the opening, the plinths and buttresses in
+/// The stone portal of a boss door (issue #598): the jambs left and right of the opening, the buttresses in
 /// front of the walls (<see cref="BossPortalShape"/>). Its middle lies at (<paramref name="X"/>, <paramref name="Z"/>) on
 /// the floor at <paramref name="Floor"/> - the middle of the two door cells - and the passage runs along Z
 /// (<paramref name="PassesAlongZ"/>, a door in a north or south wall) or along X. Like a column it is part of the level:
@@ -228,7 +252,7 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
     public Stones Footprint(float from, float to) => new(this, Pick.InTheWay, from, to);
 
     /// <summary>
-    /// Pushes a body out of its stone - the jambs beside the opening, the plinths and buttresses in front of the walls -
+    /// Pushes a body out of its stone - the jambs beside the opening, the buttresses in front of the walls -
     /// like walls, with sliding, block by block (issue #598). A block whose top is at most a step above the feet does not
     /// stop it, nor does one above its head (the same rule as for boxes).
     /// </summary>
@@ -252,7 +276,7 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
 
     /// <summary>
     /// The blocks (as in <see cref="Footprint"/>) whose bottom lies at least at <paramref name="height"/>: what a rising
-    /// body can bump its head against - the impost above the plinth (issue #635).
+    /// body can bump its head against, as the cover plate of a buttress (issue #635).
     /// </summary>
     public Stones Bottoms(float height) => new(this, Pick.BottomFrom, height, height);
 
@@ -276,7 +300,7 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
 
     /// <summary>
     /// True if <paramref name="point"/> (any height) lies on the ground plan of a block that stands on the floor or
-    /// reaches down below the springing - where nobody walks: the jambs, plinths and buttresses.
+    /// reaches down below the springing - where nobody walks: the jambs and the buttresses.
     /// </summary>
     public bool StandsOn(Vector2 point)
     {
@@ -314,7 +338,7 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
     /// <summary>
     /// Where across the passage (world X for a passage along Z, else world Z) a body of <paramref name="radius"/> comes
     /// to stand that the shutting door pushes out of its doorway, just past the wall face: inside the opening at the door
-    /// plane. Plinth and buttress stand out of the wall into the room beside the opening - a body pushed out next to them
+    /// plane. The buttresses stand out of the wall into the room beside the opening - a body pushed out next to them
     /// would stand in their stone. A body as wide as the opening or wider goes to its middle.
     /// </summary>
     public float PushedAcross(float across, float radius)
@@ -325,9 +349,9 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
     }
 
     /// <summary>
-    /// The outward direction of the stone between a free point and a blocked point right next to it: the face of a jamb,
-    /// block or plinth the line went through, or the underside of an arch. Null if <paramref name="blocked"/> is no stone
-    /// of this portal.
+    /// The outward direction of the stone between a free point and a blocked point right next to it: the face of a jamb
+    /// or block the line went through, the underside of an arch, or the ledge on a jamb (up). Null if
+    /// <paramref name="blocked"/> is no stone of this portal.
     /// </summary>
     public Vector3? SideNormal(Vector3 free, Vector3 blocked)
     {
@@ -337,10 +361,12 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
         }
 
         // The underside of an arch only if the stone lies above or beside the free point at its own depth: a ray along
-        // the passage through a wider run's arch hits the upright face of the next narrower run (issue #628).
+        // the passage through a wider run's arch hits the upright face of the next narrower run (issue #628). Nor if the
+        // stone lies below the springing: a ray down through the arch comes down on the ledge the jamb leaves before it
+        // (issue #1342).
         var (across, along) = Local(free.X, free.Z);
         var atFreeDepth = PassesAlongZ ? blocked with { Z = free.Z } : blocked with { X = free.X };
-        if (MathF.Abs(along) <= BossPortalShape.HalfDepth && Contains(atFreeDepth)
+        if (MathF.Abs(along) <= BossPortalShape.HalfDepth && blocked.Y - Floor >= BossPortalShape.Spring && Contains(atFreeDepth)
             && BossPortalShape.ArchNormal(MathF.Abs(across), free.Y - Floor) is { } arch)
         {
             var outward = arch.X * MathF.Sign(across);

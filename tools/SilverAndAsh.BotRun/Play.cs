@@ -153,12 +153,12 @@ internal sealed class Play(GameWorld world, Report report, string context)
 
     /// <summary>
     /// The heights <see cref="InPortalStone"/> tests at lie at most this far apart: four fifths of the thinnest block of
-    /// the portal (<see cref="BossPortalShape.Blocks"/>, now the impost: 0.125 m), so none slips between two of them.
+    /// the portal (<see cref="BossPortalShape.Blocks"/>, now the cover plate: 0.15 m), so none slips between two of them.
     /// </summary>
     public static float PortalStoneStep { get; } = BossPortalShape.Blocks.Min(block => block.Top - block.Bottom) * 0.8f;
 
-    // The bottom and top of a body are tested this far inside it: a body standing on a plinth or touching the underside
-    // of an impost is not in the stone.
+    // The bottom and top of a body are tested this far inside it: a body lying on a cover plate or touching the underside
+    // of one is not in the stone.
     private const float PortalStoneInset = 0.01f;
 
     /// <summary>

@@ -25,11 +25,20 @@ public class BossPortalTests
     [InlineData(1.61f, 0.99f, 1f, true)]
     [InlineData(1.19f, 0.5f, 1f, false)]   // the second run from inside: 1.2 m
     [InlineData(1.21f, 0.5f, 1f, true)]
-    [InlineData(1.5f, 1.1f, 0.4f, true)]   // the plinth before the wall face, 0.5 m high ...
-    [InlineData(1.5f, 1.1f, 0.6f, false)]  // ... above it free (the buttress begins at 1.72 m)
-    [InlineData(1.8f, 1.2f, 2f, true)]     // the buttress
-    [InlineData(1.5f, 1.2f, 0.2f, false)]  // beyond the plinth
+    [InlineData(1.5f, 1.1f, 0.4f, false)]  // before the wall face: the model has no plinth any more (#1335), so neither
+    [InlineData(1.5f, 1.1f, 0.6f, false)]  // has the stone (#1342) - free from the floor (the buttress begins at 1.72 m)
+    [InlineData(1.8f, 1.2f, 2f, true)]     // the buttress ...
+    [InlineData(1.8f, 1.2f, 0.1f, true)]   // ... down to the floor, where the plinth was (#1342)
+    [InlineData(1.5f, 1.2f, 0.2f, false)]
+    [InlineData(1.5f, 1.1f, 3.1f, false)]  // below the springing: no impost any more either
     [InlineData(2.01f, 0f, 1f, false)]     // beside the portal: the wall, not its stone
+    [InlineData(1.5f, 0.55f, 3.15f, true)] // the jamb's second run begins 0.6 m from the door plane, its third 0.35 m ...
+    [InlineData(1.5f, 0.55f, 3.25f, false)] // ... but above the springing (3.2 m) the arches stand further back:
+    [InlineData(1.5f, 0.45f, 3.25f, true)]  // 0.5 m, 0.3 m and 0.095 m (arch_depths in the model script, #1335)
+    [InlineData(1.3f, 0.35f, 3.25f, false)]
+    [InlineData(1.3f, 0.25f, 3.25f, true)]
+    [InlineData(1.1f, 0.15f, 3.25f, false)]
+    [InlineData(1.1f, 0.05f, 3.25f, true)]
     public void The_stone_has_the_measure_of_the_model(float across, float along, float up, bool stone)
     {
         Assert.Equal(stone, BossPortalShape.IsStone(across, along, up));
@@ -39,10 +48,11 @@ public class BossPortalTests
     [Fact]
     public void A_ray_up_under_the_arch_hits_its_underside_with_the_normal_towards_the_arch_centre()
     {
-        // 0.9 m from the middle, 0.2 m from the door plane: the innermost run, radius 2.5 m about (-1.5 m, 3.2 m).
+        // 0.9 m from the middle, 0.05 m from the door plane: the innermost run, radius 2.5 m about (-1.5 m, 3.2 m). Its
+        // arch is only 0.095 m deep since issue #1335, not 0.35 m like its jamb (issue #1342).
         var level = OpenLevel().WithPortals([Portal]);
 
-        var hit = Raycast.AgainstLevel(level, new Vector3(6.9f, 1f, 3.2f), Vector3.UnitY, 10f);
+        var hit = Raycast.AgainstLevel(level, new Vector3(6.9f, 1f, 3.05f), Vector3.UnitY, 10f);
 
         Assert.NotNull(hit);
         var rise = MathF.Sqrt((2.5f * 2.5f) - (2.4f * 2.4f));
@@ -53,17 +63,17 @@ public class BossPortalTests
     }
 
     [Theory]
-    [InlineData(1.5f, 3.3f, 1f)]    // through the outermost run's arch onto the face of the second run (0.85 m deep)
-    [InlineData(1.3f, 3.5f, 1f)]    // through two runs onto the face of the third (0.6 m)
-    [InlineData(1f, 4f, 1f)]        // through three runs onto the face of the innermost (0.35 m)
-    [InlineData(-1.3f, 3.5f, 1f)]   // the other side of the passage
-    [InlineData(1.3f, 3.5f, -1f)]   // from behind the door
+    [InlineData(1.5f, 3.3f, 1f, 0.5f)]    // through the outermost run's arch onto the face of the second run
+    [InlineData(1.3f, 3.5f, 1f, 0.3f)]    // through two runs onto the face of the third
+    [InlineData(1f, 4f, 1f, 0.095f)]      // through three runs onto the face of the innermost
+    [InlineData(-1.3f, 3.5f, 1f, 0.3f)]   // the other side of the passage
+    [InlineData(1.3f, 3.5f, -1f, 0.3f)]   // from behind the door
     public void A_ray_along_the_passage_above_the_springing_hits_the_face_of_a_run_with_the_normal_back_along_the_passage(
-        float across, float up, float face)
+        float across, float up, float face, float depth)
     {
         // Above the springing the runs step inwards like the stairs of a pulpit: a ray along the passage into the doorway
         // goes through the arch of the wider runs and hits the upright face of a narrower one - no underside of an arch
-        // (issue #628).
+        // (issue #628). The arches stand further back than the jambs below them; the ray hits at their depth (#1342).
         var level = OpenLevel().WithPortals([Portal]);
         var origin = new Vector3(Portal.X + across, up, Portal.Z + (face * 2f));
         Assert.False(LineOfSight.IsInsideGeometry(level, origin));
@@ -73,6 +83,7 @@ public class BossPortalTests
         Assert.NotNull(hit);
         Assert.True(Portal.Contains(hit.Value.Point - new Vector3(0f, 0f, face * 0.01f)), $"{hit.Value.Point} is not before the stone.");
         Assert.Equal(new Vector3(0f, 0f, face), hit.Value.Normal);
+        Assert.Equal(Portal.Z + (face * depth), hit.Value.Point.Z, 0.002f);
     }
 
     [Fact]
@@ -122,27 +133,28 @@ public class BossPortalTests
     [InlineData(-0.05f, true)]
     [InlineData(-0.005f, true)]
     [InlineData(0.01f, false)]
-    public void A_body_mostly_beside_the_plinth_stands_on_it_while_it_overlaps_it(float clear, bool onIt)
+    public void A_body_mostly_beside_the_cover_plate_stands_on_it_while_it_overlaps_it(float clear, bool onIt)
     {
-        // The plinth reaches out to the side of the box around the portal's stone (2 m beside the middle). A player
+        // The cover plate reaches out to the side of the box around the portal's stone (2 m beside the middle). A player
         // standing on its outer edge has his middle nearly a radius beside that box - 5 cm of him still on the stone, he
         // stays on it, tick by tick; also with only 5 mm on it, so the filter's bound is held to the millimetres, not to
         // 5 cm (issue #653). With his middle 1 cm more than a radius off he is beside it and falls to the floor.
         // The filter of CharacterCollision.MoveVertically (issue #642) must not drop the portal while a body reaches it.
-        var level = OpenLevel().WithPortals([Portal]);
-        var plinth = BossPortalShape.Blocks[BossPortalShape.Runs];
+        // (Until issue #1342 he stood on the plinth, which the model no longer has: the plate has the same outer edge.)
+        var level = OpenLevel(ceiling: 8f).WithPortals([Portal]);
+        var plate = BossPortalShape.CoverPlate;
         var radius = BodySizes.Player.Radius;
-        var at = new Vector3(Portal.X + plinth.AcrossTo + radius + clear, plinth.Top, Portal.Z + ((plinth.AlongFrom + plinth.AlongTo) / 2f));
+        var at = new Vector3(Portal.X + plate.AcrossTo + radius + clear, plate.Top, Portal.Z + ((plate.AlongFrom + plate.AlongTo) / 2f));
         var velocity = Vector3.Zero;
         var gravity = Balance.Default.Player.Gravity;
 
-        for (var tick = 0; tick < SimulationClock.TicksPerSecond; tick++)
+        for (var tick = 0; tick < 3 * SimulationClock.TicksPerSecond; tick++)
         {
             (at, velocity, _) = CharacterCollision.MoveVertically(
                 level, at, velocity, radius, BodySizes.Player.Height, gravity, SimulationClock.SecondsPerTick);
         }
 
-        Assert.Equal(onIt ? plinth.Top : 0f, at.Y);
+        Assert.Equal(onIt ? plate.Top : 0f, at.Y);
     }
 
     [Fact]
@@ -155,7 +167,7 @@ public class BossPortalTests
         // (Raycast.StepAt, BossPortal.IsNear with its margin, issue #642); from just at the box a long step would
         // land past the corner. From origins a tenth to a fifth of a metre outside, so the long steps fall differently.
         var level = OpenLevel().WithPortals([Portal]);
-        var buttress = BossPortalShape.Blocks.Single(block => block.Bottom == 0.5f && block.Top > BossPortalShape.Spring);
+        var buttress = BossPortalShape.Buttress;
         Assert.Equal(BossPortalShape.HalfWidth, buttress.AcrossTo);
         var corner = new Vector3(Portal.X + buttress.AcrossTo, 2f, Portal.Z + buttress.AlongTo);
         var entry = corner - new Vector3(0f, 0f, 0.01f);
@@ -223,11 +235,11 @@ public class BossPortalTests
     [Fact]
     public void A_body_pushed_out_of_the_doorway_never_stands_in_the_stone()
     {
-        // The shutting door puts a body just past the wall face (OnThreshold). Beside the opening the plinth stands out
+        // The shutting door puts a body just past the wall face (OnThreshold). Beside the opening the buttress stands out
         // of that wall: across, the body goes into the opening (PushedAcross). Clamped only to the door's two cells it
-        // would stand in the plinth.
+        // would stand in the buttress (until issue #1342 also in the plinth before it, which the model no longer has).
         var level = OpenLevel().WithPortals([Portal]);
-        var intoThePlinth = 0;
+        var intoTheButtress = 0;
         foreach (var radius in Radii)
         {
             var z = Portal.Z + BossPortalShape.HalfDepth + radius + 0.01f;
@@ -237,11 +249,11 @@ public class BossPortalTests
                 Assert.False(CharacterCollision.Overlaps(level, new Vector3(x, 0f, z), radius), $"radius {radius}, across {across}");
 
                 var inTheCells = Math.Clamp(Portal.X + across, Portal.X - BossPortalShape.HalfWidth + radius, Portal.X + BossPortalShape.HalfWidth - radius);
-                intoThePlinth += CharacterCollision.Overlaps(level, new Vector3(inTheCells, 0f, z), radius) ? 1 : 0;
+                intoTheButtress += CharacterCollision.Overlaps(level, new Vector3(inTheCells, 0f, z), radius) ? 1 : 0;
             }
         }
 
-        Assert.True(intoThePlinth > 0);
+        Assert.True(intoTheButtress > 0);
         Assert.Equal(Portal.X, Portal.PushedAcross(Portal.X + 1.5f, 1.2f));
     }
 
@@ -254,15 +266,13 @@ public class BossPortalTests
         // The model in its own measure: x across, y up, z along (portal_front before the door plane, portal_back behind).
         // Only the pinnacles on the cover plates (above 5.45 m) are left out of the stone.
         var vertices = Vertices(RepositoryFiles.Find($"assets/models/{file}"));
-        var pinnacles = BossPortalShape.Blocks[^1].Top + 0.001f;
-        var bottomOfButtress = BossPortalShape.Blocks[^2].Bottom;
+        var pinnacles = BossPortalShape.CoverPlate.Top + 0.001f;
         Assert.NotEmpty(vertices);
 
+        // Every vertex as it is: the buttress block begins at the floor like the model's (issue #1342), no detour needed.
         foreach (var vertex in vertices.Where(vertex => vertex.Y <= pinnacles))
         {
-            // The buttress foot (below its 0.5 m collision block, where the plinth was) lies over the buttress above it.
-            var probe = vertex.Y < bottomOfButtress && MathF.Abs(vertex.X) > 1.7f ? vertex with { Y = bottomOfButtress } : vertex;
-            Assert.True(OnTheStone(probe), $"{file}: {vertex} lies off the stone.");
+            Assert.True(OnTheStone(vertex), $"{file}: {vertex} lies off the stone.");
         }
 
         foreach (var corner in Corners())
@@ -294,9 +304,8 @@ public class BossPortalTests
         }
 
         // The edges where the stone meets the passage and the room: of every run its face at the floor and at the
-        // springing, of the buttress and its cover plate their eight corners - in front of the door plane and behind it.
-        // The model has no plinth and no impost (#1335) and its buttress runs straight to the floor: those two blocks
-        // have no corners in the model, and the buttress begins at the floor (0 m), not at the top of the plinth.
+        // springing, there also of its arch, which stands further back than the jamb (#1335, #1342), of the buttress and
+        // its cover plate their eight corners - in front of the door plane and behind it.
         static IEnumerable<Vector3> Corners()
         {
             foreach (var face in new[] { 1f, -1f })
@@ -309,13 +318,18 @@ public class BossPortalTests
                         yield return new Vector3(opening, 0f, face * along);
                         yield return new Vector3(opening, BossPortalShape.Spring, face * along);
                     }
+
+                    foreach (var along in new[] { BossPortalShape.ArchStart(run), BossPortalShape.ArchEnd(run) })
+                    {
+                        yield return new Vector3(opening, BossPortalShape.Spring, face * along);
+                    }
                 }
 
-                foreach (var block in BossPortalShape.Blocks.Skip(BossPortalShape.Runs + 2))
+                foreach (var block in new[] { BossPortalShape.Buttress, BossPortalShape.CoverPlate })
                 {
                     foreach (var across in new[] { block.AcrossFrom, block.AcrossTo })
                     {
-                        foreach (var up in new[] { block.Bottom == 0.5f ? 0f : block.Bottom, block.Top })
+                        foreach (var up in new[] { block.Bottom, block.Top })
                         {
                             yield return new Vector3(across, up, face * block.AlongTo);
                         }
@@ -325,10 +339,10 @@ public class BossPortalTests
         }
     }
 
-    private static Level OpenLevel()
+    private static Level OpenLevel(float ceiling = BossPortalShape.Height)
     {
         var level = LevelParser.Parse("P.....\n......\n......\n......");
-        var high = Cell.Floor with { CeilingHeight = BossPortalShape.Height };
+        var high = Cell.Floor with { CeilingHeight = ceiling };
         return level.WithCells(Enumerable.Range(0, 6).SelectMany(x => Enumerable.Range(0, 4).Select(z => (x, z, high))));
     }
 

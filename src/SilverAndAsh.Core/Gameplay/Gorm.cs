@@ -625,7 +625,7 @@ public sealed partial class Gorm : IEnemy
     private bool InAStandingColumn(Level level, float x, float z) =>
         StandingColumns(level).Any(column => Vector2.Distance(column.Centre, new Vector2(x, z)) < Column.Radius);
 
-    // Nor into the stone of a boss door's portal: it stands in the open door cells, but its jambs, plinth and
+    // Nor into the stone of a boss door's portal: it stands in the open door cells, but its jambs and
     // buttresses are no floor (issue #627).
     private static bool InPortalStone(Level level, float x, float z) =>
         level.Portals.Any(portal => portal.Covers(new Vector2(x, z), 0f));

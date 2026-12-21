@@ -354,7 +354,7 @@ public sealed class Bat : IEnemy
     }
 
     /// <summary>
-    /// One tick of rising after a dive, up to its circling height. Stone of a boss portal overhead (the impost) ends the
+    /// One tick of rising after a dive, up to its circling height. Stone of a boss portal overhead ends the
     /// climb early: it circles on from where it is and climbs once it is clear of the stone (issue #627). A chill
     /// (issue #508) slows the climb; the dive before it is an attack and keeps its speed.
     /// </summary>
@@ -373,7 +373,7 @@ public sealed class Bat : IEnemy
     /// <summary>
     /// Climbs or sinks to <paramref name="height"/> (the bottom of its body) - unless its body would reach into stone
     /// there: the walls only stop it on the ground plane at its present height (<see cref="CharacterCollision.Move"/>),
-    /// so a bat beside a boss portal would rise into the impost that juts out above it (issue #627). Then it keeps its
+    /// so a bat beside a boss portal could rise into stone that juts out above it (issue #627). Then it keeps its
     /// height for this tick. False if it was held. A column or a wall it is pressed against does not hold it: they
     /// stand in its way at every height alike (issue #635).
     /// </summary>
