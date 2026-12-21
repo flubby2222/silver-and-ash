@@ -27,3 +27,7 @@ Bildfolgen: `herz.mp4` (12 Bilder, 10 B/s, Puls als Doppelschlag), `egel.mp4` (1
 Stiefel und Parierschild neu, je A/B: `tools/models/gegenstaende4.py`, Render `tools/rendern4.sh` mit `ansichten4.json`, Blatt `blatt-runde4.png`.
 Vorbilder (nur angesehen, Texte und Museumsbeschreibungen): Cavalier-/Jack-Stiefel des 17. Jh. (Eimerstulpe, eckige Spitze, Block-Absatz, Sporn), Buckler und Tartschen des 15./16. Jh. (Eisenreif, Buckel, Messingnieten).
 Runde 5: Stiefel B als Paar in zwei Fassungen (B1 hintereinander versetzt, B2 nach aussen gedreht): tools/models/gegenstaende5.py, tools/rendern5.sh, blatt-runde5.png.
+
+## Runde 6: Aschenherz nach Anatomie (Variante)
+
+`tools/models/gegenstaende6.py` baut `AshenHeartAnat` als neue Form (Kammerfurchen, Vorhoefe mit Herzohren, Aorta mit Bogen, Lungenarterie, Hohlvenen, Glutadern als Herzkranzgefaesse). Das angenommene Herz bleibt unveraendert. Blatt: `blatt-herz-anatomie.png` (bisher oben, korrigiert unten; schraeg, von vorn, in der Karte; erzeugt mit `tools/models/herz_blatt.py`, Sichten in `ansichten6.json`). Kartenbild und Bodenmodell werden erst getauscht, wenn der Mensch die Variante annimmt.

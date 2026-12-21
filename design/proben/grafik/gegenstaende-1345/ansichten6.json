@@ -1,0 +1,88 @@
+[
+ {
+  "name": "alt_k",
+  "modell": "ashen_heart",
+  "ansicht": "front",
+  "hell": 0.5,
+  "reihen": [
+   "Stein",
+   "Blutrot",
+   "Messing/Gold"
+  ],
+  "spreizen": null,
+  "el": 15
+ },
+ {
+  "name": "alt_v",
+  "modell": "ashen_heart",
+  "ansicht": "frei",
+  "az": 90,
+  "el": 6,
+  "rand": 3,
+  "hell": 0.5,
+  "reihen": [
+   "Stein",
+   "Blutrot",
+   "Messing/Gold"
+  ],
+  "spreizen": null
+ },
+ {
+  "name": "alt_s",
+  "modell": "ashen_heart",
+  "ansicht": "frei",
+  "az": 50,
+  "el": 14,
+  "rand": 3,
+  "hell": 0.5,
+  "reihen": [
+   "Stein",
+   "Blutrot",
+   "Messing/Gold"
+  ],
+  "spreizen": null
+ },
+ {
+  "name": "neu_k",
+  "modell": "ashen_heart_anat",
+  "ansicht": "front",
+  "hell": 0.5,
+  "reihen": [
+   "Stein",
+   "Blutrot",
+   "Messing/Gold"
+  ],
+  "spreizen": null,
+  "el": 15
+ },
+ {
+  "name": "neu_v",
+  "modell": "ashen_heart_anat",
+  "ansicht": "frei",
+  "az": 90,
+  "el": 6,
+  "rand": 3,
+  "hell": 0.5,
+  "reihen": [
+   "Stein",
+   "Blutrot",
+   "Messing/Gold"
+  ],
+  "spreizen": null
+ },
+ {
+  "name": "neu_s",
+  "modell": "ashen_heart_anat",
+  "ansicht": "frei",
+  "az": 50,
+  "el": 14,
+  "rand": 3,
+  "hell": 0.5,
+  "reihen": [
+   "Stein",
+   "Blutrot",
+   "Messing/Gold"
+  ],
+  "spreizen": null
+ }
+]
