@@ -133,6 +133,114 @@ public class CryptWardenSwingTests
         Assert.True(reach < Values.HitReach, $"The lantern ({reach:0.00} m) is expected to stay short of the hit area ({Values.HitReach} m).");
     }
 
+    [Fact]
+    public void After_the_fatal_blow_the_film_still_runs_to_the_end_of_the_recovery()
+    {
+        // Issue #1331 (review): when the blow kills, the picture used to jump from the blow (tick 60) to rest (tick 0).
+        var world = Hall();
+        var warden = world.CryptWardens[0];
+        var film = new List<float>();
+        var states = new List<CryptWardenState>();
+        var fatal = -1;
+        for (var tick = 0; tick < 3000 && (fatal < 0 || film.Count < fatal + RecoverTicks + 2); tick++)
+        {
+            world.Tick(PlayerInput.None);
+            film.Add(CryptWardenSwing.TickOf(warden));
+            states.Add(warden.State);
+            if (fatal < 0 && world.Player.IsDead)
+            {
+                fatal = film.Count - 1;
+            }
+        }
+
+        Assert.True(fatal > 0, "The standing player should have died of the blows.");
+        for (var k = 0; k < RecoverTicks; k++)
+        {
+            Assert.Equal(CryptWardenSwing.HitTick + k, film[fatal + k], 3);
+            Assert.Equal(CryptWardenState.Recovering, states[fatal + k]);
+        }
+
+        // Only then it lets go of the dead player.
+        Assert.Equal(0f, film[fatal + RecoverTicks]);
+    }
+
+    [Fact]
+    public void A_player_who_dies_during_the_wind_up_gets_no_blow_and_the_warden_does_not_hang()
+    {
+        var world = Hall();
+        var warden = world.CryptWardens[0];
+        for (var tick = 0; tick < 600 && !world.Events.Any(e => e is CryptWardenWindUp); tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        world.Player.TakeDamage(world.Player.MaxHealth, []);
+        var struck = false;
+        for (var tick = 0; tick < 400; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            struck |= world.Events.Any(e => e is CryptWardenStruck);
+        }
+
+        Assert.False(struck);
+        Assert.Equal(CryptWardenState.Lurking, warden.State);
+        Assert.Equal(0f, CryptWardenSwing.TickOf(warden));
+    }
+
+    [Fact]
+    public void The_warden_walks_up_to_its_attack_reach_and_the_blow_lands_there()
+    {
+        // Issue #1331: the hit area follows the picture. It must really get as close as its attack reach, whatever the ring and its body say.
+        var world = new GameWorld(
+            LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 20).Select(row => row == 4 ? "...P..." : "......."))).WithEnemies([], [], null, [(3, 8)]),
+            0,
+            Balance.Default);
+        var warden = world.CryptWardens[0];
+        for (var tick = 0; tick < 3000 && !world.Events.Any(e => e is CryptWardenWindUp); tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        var distance = TestKit.FlatDistance(warden.Position, world.Player.Position);
+        Assert.True(world.Events.Any(e => e is CryptWardenWindUp), "It should have started its blow.");
+        Assert.InRange(distance, Values.AttackReach - 0.1f, Values.AttackReach);
+        Assert.True(distance < Values.HitReach);
+
+        var hit = false;
+        for (var tick = 0; tick < WindUpTicks + 2; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            hit |= world.Events.Any(e => e is CryptWardenStruck { Hit: true });
+        }
+
+        Assert.True(hit);
+    }
+
+    [Theory]
+    [InlineData(40f)]
+    [InlineData(59f)]
+    [InlineData(67f)]
+    public void The_key_poses_of_astras_curves_stay_as_drawn(float tick)
+    {
+        // Reference values from astra.py (the reviewer found the pose equal to it within 1e-6 m): the middle of each moving part.
+        var frames = Frames(tick);
+        var names = CryptWardenLook.Parts.Select(part => part.Name).ToList();
+        var actual = new[] { "head", "forearm_l", "hand_r", "lantern", "shin_r" }
+            .Select(name => frames[names.IndexOf(name)].Translation).ToArray();
+        var expected = Reference[tick];
+        for (var i = 0; i < expected.Length; i++)
+        {
+            Assert.True(Vector3.Distance(expected[i], actual[i]) < 0.002f, $"Part {i} at tick {tick}: {actual[i]} instead of {expected[i]}.");
+        }
+    }
+
+    private static readonly Dictionary<float, Vector3[]> Reference = new()
+    {
+        [40f] = [new(0.4615f, 1.7839f, 0.0076f), new(0.0225f, 1.4003f, 0.6957f), new(1.2850f, 1.3237f, -0.0871f), new(1.9111f, 1.7454f, -0.2697f), new(0.3666f, 0.4859f, 0.1151f)],
+        [59f] = [new(-0.1505f, 1.7896f, 0.5204f), new(-0.8904f, 1.1921f, 0.1542f), new(0.5114f, 1.2599f, 1.1538f), new(0.4301f, 1.7286f, 1.7678f), new(0.2500f, 0.4297f, 0.2406f)],
+        [67f] = [new(-0.6703f, 1.6604f, 0.3330f), new(-0.7665f, 1.1965f, -0.5724f), new(-0.5711f, 1.2599f, 1.2602f), new(-1.3426f, 1.3465f, 1.2817f), new(0.1898f, 0.3833f, 0.2821f)],
+    };
+
     private static Dictionary<int, Vector3> Scene()
     {
         var parts = GlbScene.Read(File.ReadAllBytes(CryptWardenLookTests.Model(CryptWardenLook.FileName)));

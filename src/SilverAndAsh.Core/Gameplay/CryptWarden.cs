@@ -237,7 +237,8 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
             return;
         }
 
-        if (_target is { IsDead: true })
+        // A recovery that has begun runs to its end first (issue #1331: the film of the blow must not jump to rest on the fatal hit).
+        if (_target is { IsDead: true } && State != CryptWardenState.Recovering)
         {
             State = CryptWardenState.Lurking;
             _target = null;

@@ -102,6 +102,24 @@ public class CryptWardenLookTests
     }
 
     [Fact]
+    public void The_pose_changes_where_the_pole_is()
+    {
+        // Raised for the blow when it announces: the pole's middle is higher than propped up at rest.
+        static float Middle(float tick)
+        {
+            var bytes = File.ReadAllBytes(Model(CryptWardenLook.FileName));
+            var scene = GlbScene.Read(bytes);
+            var pivots = CryptWardenLook.Parts.Select(part => scene.Single(p => p.Name == part.Name).Pivot).ToList();
+            var frames = new Matrix4x4[pivots.Count];
+            CryptWardenSwing.Pose(tick, pivots, frames);
+            var pole = CryptWardenLook.Parts.ToList().FindIndex(part => part.Name == "pole");
+            return GlbVertices.Read(bytes)["pole"].Average(corner => Vector3.Transform(corner, frames[pole]).Y);
+        }
+
+        Assert.True(Middle(CryptWardenLook.SwingTickOf(CryptWardenStance.Announce)) > Middle(CryptWardenLook.SwingTickOf(CryptWardenStance.Rest)) + 0.2f);
+    }
+
+    [Fact]
     public void Blood_red_is_only_in_the_eye_and_only_in_the_announce_picture()
     {
         var blood = BloodRed();
