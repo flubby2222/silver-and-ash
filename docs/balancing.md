@@ -182,7 +182,7 @@ Die Armbrust räumt im Bot gleich viele Räume (der Bot schießt nur einmal je N
 
 **Gegenprobe:** Beim Probelauf mit Nachladen 2,5 s wurden vier Tests rot (Haltung der Armbrust, „langsamer als jede andere Fernwaffe“, Länge der Nachlade-Datei, `photo-scenes.txt`); deshalb bleibt die Zeit bei 3 s. `balance.json` und `Balance.Default` wurden gemeinsam geändert (Test `The_shipped_file_holds_exactly_the_standard_values` grün); die Tests rechnen mit `Balance.Default`.
 
-**Vorläufig bis zum Spieltest.** Offen sind die Urteile zu Armbrust, Starkem Ghul und Peitsche (Zeilen 47–49 in `docs/spieltest-liste.md`).
+**Vorläufig bis zum Spieltest.** Offen sind die Urteile zu Armbrust, Starkem Ghul und Peitsche (Zeilen 48–50 in `docs/spieltest-liste.md`).
 
 ### Zwischenschritt – 20.12.2026 (#1306, eine Kistenart: Inhalt nach Ort und Schloss, vorläufig)
 
