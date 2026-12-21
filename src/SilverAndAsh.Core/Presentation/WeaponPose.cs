@@ -170,7 +170,7 @@ public static class WeaponPose
     public static Vector3 PistolGripShoulder { get; } = new(0.736877f, -0.341709f, -0.752088f);
 
     /// <summary>Where the pistol's grip rests (camera space).</summary>
-    public static Vector3 PistolGrip { get; } = new(0.134565f, -0.075f, 0.263f);
+    public static Vector3 PistolGrip { get; } = new(0.134565f, -0.075f, 0.255f);
 
     /// <summary>Where the blade's grip rests (camera space).</summary>
     public static Vector3 BladeGrip { get; } = new(-0.11f, -0.095f, 0.19f);
