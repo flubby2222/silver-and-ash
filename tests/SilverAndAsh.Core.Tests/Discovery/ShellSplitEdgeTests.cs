@@ -216,16 +216,28 @@ public class ShellSplitEdgeTests
     private static Vector3[] Strip() => Enumerable.Range(0, 27)
         .SelectMany(i => new[] { new Vector3(i, 0f, 0f), new Vector3(i + 1f, 0f, 0f), new Vector3(i, 1f + (i % 3), 0f) }).ToArray();
 
+    // The first seed triangle is drawn from the hash, which differs a little between platforms; the fixed cuts below only hold where it
+    // cannot tip over to the next triangle, so that is checked first (a platform where it could would fail here and not silently).
+    private static void AssertFirstSeedIsSafe(int seed, int triangles)
+    {
+        var place = ChestReveal.Hash(0, seed) * triangles;
+
+        Assert.InRange(place - MathF.Floor(place), 0.05f, 0.95f);
+    }
+
     [Fact]
     public void A_strip_of_triangles_is_cut_into_runs_of_neighbours_the_same_way_every_time()
     {
+        AssertFirstSeedIsSafe(0, 27);
+        AssertFirstSeedIsSafe(1, 27);
         Assert.Equal([1, 1, 5, 5, 5, 3, 3, 3, 6, 6, 6, 6, 2, 2, 2, 7, 7, 7, 4, 4, 4, 8, 8, 8, 0, 0, 0], ShellSplit.Assign(Strip(), 0));
-        Assert.Equal([1, 1, 8, 8, 3, 3, 3, 7, 7, 7, 2, 2, 2, 2, 4, 4, 4, 4, 6, 6, 6, 0, 0, 0, 0, 5, 5], ShellSplit.Assign(Strip(), 5));
+        Assert.Equal([1, 1, 7, 7, 5, 5, 5, 2, 2, 2, 8, 8, 8, 4, 4, 4, 0, 0, 0, 0, 6, 6, 6, 6, 3, 3, 3], ShellSplit.Assign(Strip(), 1));
     }
 
     [Fact]
     public void Triangles_on_one_spot_are_shared_out_the_same_way_as_in_the_first_version_when_every_group_but_one_is_empty()
     {
+        AssertFirstSeedIsSafe(3, 12);
         var corners = Enumerable.Repeat(new[] { A, B, C }, 12).SelectMany(triangle => triangle).ToArray();
 
         Assert.Equal("0,1,2,3,4,5,7,8,6,6,6,6", string.Join(",", ShellSplit.Assign(corners, 3)));

@@ -134,34 +134,47 @@ public class ChestShatterFlightTests
         Assert.True(right.X > left.X);
     }
 
+    // The flight is pinned by its formula, fed with the very same hash numbers the code draws: the hash (a sine times 43758) differs in the
+    // last digits from one platform to the other, so fixed result numbers would not hold everywhere, but the way the numbers are used does.
     [Theory]
-    [InlineData(7, 3, 20f, 0.10854213f, 0.16333482f, -0.016809221f, 0.8065755f)]
-    [InlineData(7, 3, 45f, 0.24421978f, 0.26750335f, -0.037820745f, 1.8147948f)]
-    [InlineData(123, 8, 20f, 0.16386002f, 0.1560783f, -0.056191143f, -0.3859375f)]
-    [InlineData(123, 8, 45f, 0.36868507f, 0.25117618f, -0.12643006f, -0.8683593f)]
-    [InlineData(0, 0, 20f, 0.14323293f, 0.11169661f, -0.091175586f, -0.27760416f)]
-    [InlineData(0, 0, 45f, 0.3222741f, 0.15131736f, -0.20514506f, -0.62460935f)]
-    public void A_chest_always_throws_its_fragments_the_same_way_these_are_the_poses_seen_in_the_first_version(
-        int seed, int index, float age, float x, float y, float z, float spin)
+    [InlineData(7, 3, 20f)]
+    [InlineData(7, 3, 45f)]
+    [InlineData(123, 8, 20f)]
+    [InlineData(123, 8, 45f)]
+    [InlineData(0, 0, 20f)]
+    [InlineData(0, 0, 45f)]
+    public void A_fragment_flies_by_the_formula_of_its_hash_numbers(int seed, int index, float age)
     {
-        var pose = ChestShatter.Pose(seed, index, age, new Vector3(0.3f, 0.1f, -0.2f));
+        var away = new Vector3(0.3f, 0.1f, -0.2f);
+        float H(int offset) => ChestReveal.Hash(index + offset, seed);
+        var jitter = new Vector3((H(0) * 2f) - 1f, H(20), (H(80) * 2f) - 1f);
+        var direction = Vector3.Normalize((Vector3.Normalize(away) * 0.8f) + (jitter * 0.4f) + new Vector3(0f, 0.3f, 0f));
+        var speed = 0.8f * (0.7f + (0.6f * H(40)));
+        var seconds = age / 60f;
+        var falling = seconds - 0.3f;
+        var expected = (direction * speed * seconds) - new Vector3(0f, 0.5f * falling * falling, 0f);
 
-        Assert.Equal(x, pose.Offset.X, 0.0001f);
-        Assert.Equal(y, pose.Offset.Y, 0.0001f);
-        Assert.Equal(z, pose.Offset.Z, 0.0001f);
-        Assert.Equal(spin, pose.Spin, 0.0001f);
+        var pose = ChestShatter.Pose(seed, index, age, away);
+
+        Assert.Equal(expected.X, pose.Offset.X, 0.00001f);
+        Assert.Equal(expected.Y, pose.Offset.Y, 0.00001f);
+        Assert.Equal(expected.Z, pose.Offset.Z, 0.00001f);
+        Assert.Equal(2.6f * ((H(60) * 2f) - 1f) * seconds, pose.Spin, 0.00001f);
     }
 
     [Theory]
-    [InlineData(7, 3, 0.14410824f, -0.6158376f, -0.7745818f)]
-    [InlineData(123, 8, -0.20554698f, 0.8153363f, 0.5412737f)]
-    [InlineData(0, 0, 0.43836328f, -0.059776813f, 0.89680785f)]
-    public void The_spin_axes_of_the_first_version_stay_the_same(int seed, int index, float x, float y, float z)
+    [InlineData(7, 3)]
+    [InlineData(123, 8)]
+    [InlineData(0, 0)]
+    public void The_spin_axis_is_the_normalised_vector_of_three_hash_numbers(int seed, int index)
     {
+        var expected = Vector3.Normalize(new Vector3(
+            ChestReveal.Hash(index + 100, seed) - 0.5f, ChestReveal.Hash(index + 120, seed) - 0.5f, ChestReveal.Hash(index + 140, seed) - 0.5f));
+
         var axis = ChestShatter.SpinAxis(seed, index);
 
-        Assert.Equal(x, axis.X, 0.0001f);
-        Assert.Equal(y, axis.Y, 0.0001f);
-        Assert.Equal(z, axis.Z, 0.0001f);
+        Assert.Equal(expected.X, axis.X, 0.00001f);
+        Assert.Equal(expected.Y, axis.Y, 0.00001f);
+        Assert.Equal(expected.Z, axis.Z, 0.00001f);
     }
 }

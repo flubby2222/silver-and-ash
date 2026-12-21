@@ -418,6 +418,28 @@ public sealed class PieceDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void A_burst_and_a_new_carried_piece_in_the_same_look_are_both_written()
+    {
+        var world = TwoChests(out var rifle, out var rosary);
+        // The rosary is known from an earlier run, so exactly one chest piece (the rifle) is new at the burst.
+        Assert.True(DiscoveredPiecesFile.Save(new DiscoveredPieces([DiscoveredPieces.NameOf(rosary)]), FilePath));
+        var discovery = PieceDiscovery.FromFile(FilePath);
+        discovery.Observe(world);
+        for (var tick = 0; tick < 400 && !(world.EquipmentDrops.Count == 2 && world.EquipmentDrops.All(drop => drop.IsRevealing && drop.RevealElapsed >= ChestRevealTiming.BurstTick(drop.Piece.Tier))); tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        world.Player.Take(ItemKind.HuntersBoots);
+        discovery.Observe(world);
+
+        Assert.Single(discovery.Unlocks);
+        var text = File.ReadAllText(FilePath);
+        Assert.Contains(DiscoveredPieces.NameOf(rifle), text);
+        Assert.Contains(DiscoveredPieces.NameOf(Equipment.Of(ItemKind.HuntersBoots)), text);
+    }
+
+    [Fact]
     public void The_list_is_asked_about_a_piece_and_a_missing_piece_is_refused()
     {
         Assert.Throws<ArgumentNullException>(() => DiscoveredPieces.NameOf(null!));
