@@ -48,6 +48,10 @@ TABELLE = [
     dict(name="IronFlask", modell="iron_flask", ansicht="seite", drehung=60),
     dict(name="SilverRosary", modell="silver_rosary", ansicht="front"),
     dict(name="QuickdrawHolster", modell="quickdraw_holster", ansicht="seite", hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
+    dict(name="BladeParry", modell="blade_parry", ansicht="front"),
+    dict(name="HuntersEye", modell="hunters_eye", ansicht="front"),
+    dict(name="Leech", modell="leech", ansicht="front", hell=.42, reihen=["Holz", "Blutrot", "Haut/Knochen"]),
+    dict(name="AshenHeart", modell="ashen_heart", ansicht="front"),
 ]
 INK = (16, 11, 20)
 

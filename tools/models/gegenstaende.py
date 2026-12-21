@@ -21,7 +21,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bpy  # noqa: E402
-from psx import V, Part, rects_from_pixels, save_image, export_material, export_glb, to_game  # noqa: E402
+from psx import V, G, Part, rects_from_pixels, save_image, export_material, export_glb, to_game  # noqa: E402
 from beute_modelle import (painter, ramp, make_atlas, grid_rects, frustum, circle, TEX, PAL, flat, extent)  # noqa: E402
 
 BRASS = ramp("Messing/Gold", [1, 2, 3, 4, 6])
@@ -262,13 +262,181 @@ def build_holster(tilt=0, name="holster"):
     return [p]
 
 
+# --- Schub 2 -------------------------------------------------------------------------------------------------------
+# Alle vier in der Vorderansicht (x rechts, y oben), flach in z, Einzelheiten auf beiden Seiten (z = +-).
+
+def rz(deg, cx, cy):
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return lambda q: V(cx + (q.x - cx) * c - (q.y - cy) * s, cy + (q.x - cx) * s + (q.y - cy) * c, q.z)
+
+
+def xy(z, pts):
+    return [(x, y, z) for x, y in pts]
+
+
+def both(fn):
+    """Einzelheit vorn und hinten (z = -1, +1), damit sie in jeder Blickrichtung sichtbar ist."""
+    for sg in (-1, 1):
+        fn(sg)
+
+
+# --- 5. Klingen-Parade: breite Parierklinge mit Fangzinken ---------------------------------------------------------
+
+def parry_atlas():
+    names = ["blade", "fuller", "guard", "grip", "gem", "pommel"]
+    rects = grid_rects(names)
+    p = {"blade": painter(STEEL, base=.62, top=.28, foot=.15, light=.25),
+         "fuller": painter(IRON, base=.45, top=.2, foot=.0, light=.1),
+         "guard": painter(ramp("Eisen", [0, 1, 2, 3, 4]), base=.6, top=.28, foot=.2, light=.22, frame=(.08, 0)),
+         "grip": painter(GRIP, base=.45, top=.25, foot=.2, light=.2, stripes=(5, .14)),
+         "gem": painter(BLOOD, base=.6, top=.3, foot=.1, light=.3),
+         "pommel": painter(BRASS, base=.6, top=.25, foot=.2, light=.2)}
+    return rects, make_atlas(rects, p)
+
+
+def build_parry():
+    p = Part("parry", (0, 0, 0), rects_from_pixels(parry_atlas()[0], TEX))
+    t = .012
+    blade = [(-.034, .0), (.034, .0), (.038, .17), (.0, .30), (-.038, .17)]            # breite Klinge mit Spitze
+    p.prism(xy(-t, blade), (0, 0, 2 * t), "blade")
+    both(lambda sg: p.box((-.007, .02, .0 + sg * t), (.007, .22, sg * (t + .004)) if sg > 0 else (.007, .22, sg * t), "fuller") if False else None)
+    p.box((-.007, .03, t), (.007, .2, t + .004), "fuller")                              # Hohlkehle, beide Seiten
+    p.box((-.007, .03, -t - .004), (.007, .2, -t), "fuller")
+    p.box((-.115, -.018, -.016), (.115, .006, .016), "guard")                             # breite Parierstange
+    for sx in (-1, 1):                                                                   # Fangzinken: zwei Zacken je Seite
+        x0 = sx * .1
+        p.box((min(x0, x0 + sx * .024), .004, -.012), (max(x0, x0 + sx * .024), .105, .012), "guard")
+    p.box((-.012, -.012, .016), (.012, .0, .021), "gem")                                 # Blutstein im Griffstueck, beide Seiten
+    p.box((-.012, -.012, -.021), (.012, .0, -.016), "gem")
+    p.box((-.017, -.115, -.017), (.017, -.016, .017), "grip")                           # Griff
+    p.prism(xy(-.02, [(-.026, -.115), (.026, -.115), (.03, -.14), (0, -.158), (-.03, -.14)]), (0, 0, .04), "pommel")
+    moved_all = rz(52, 0, .05)
+    for v in p.bm.verts:
+        g = to_game(v.co)
+        v.co = G(moved_all(V(g.x, g.y, g.z)))
+    return [p]
+
+
+# --- 6. Jaegerauge: Auge in Messingfassung mit Visierstrichen --------------------------------------------------------
+
+def eye_atlas():
+    names = ["ring", "ball", "iris", "pupil", "tick", "lid"]
+    rects = grid_rects(names)
+    p = {"ring": painter(BRASS, base=.6, top=.25, foot=.2, light=.2, frame=(.07, 1)),
+         "ball": painter(ramp("Haut/Knochen", [2, 3, 4, 5, 6]), base=.6, top=.25, foot=.2, light=.2),
+         "iris": painter(ramp("Violett", [1, 2, 3, 4, 5]), base=.55, top=.3, foot=.15, light=.25, frame=(.1, 0)),
+         "pupil": painter(ramp("Eisen", [0, 0, 1]), base=.3, top=.1, foot=.0, light=.0),
+         "tick": painter(BRASS, base=.7, top=.2, foot=.1, light=.2),
+         "lid": painter(DARKLEATHER, base=.5, top=.25, foot=.2, light=.2)}
+    return rects, make_atlas(rects, p)
+
+
+def build_eye():
+    p = Part("eye", (0, 0, 0), rects_from_pixels(eye_atlas()[0], TEX))
+    lens = lambda sx, sy: [(-.13 * sx, 0), (-.07 * sx, .06 * sy), (.07 * sx, .06 * sy), (.13 * sx, 0), (.07 * sx, -.06 * sy), (-.07 * sx, -.06 * sy)]
+    p.prism(xy(-.02, [(x * 1.0, y * 1.25) for x, y in lens(1, 1)]), (0, 0, .04), "ring")   # Messingfassung
+    p.prism(xy(-.024, lens(.88, .8)), (0, 0, .048), "ball")                                  # Augapfel
+    for sg in (-1, 1):
+        z0 = .026 if sg > 0 else -.034
+        p.prism(xy(z0, [(.048 * math.cos(math.radians(22.5 + 45 * k)), .048 * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]), (0, 0, .008), "iris")
+        z1 = .034 if sg > 0 else -.042
+        p.prism(xy(z1, [(.022 * math.cos(math.radians(22.5 + 45 * k)), .022 * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]), (0, 0, .008), "pupil")
+    for sx, sy, w, h in ((0, 1, .01, .05), (0, -1, .01, .05)):                              # Visierstriche oben und unten
+        y0 = sy * .078
+        p.box((-w, min(y0, y0 + sy * h), -.014), (w, max(y0, y0 + sy * h), .014), "tick")
+    for sx in (-1, 1):
+        x0 = sx * .15
+        p.box((min(x0, x0 + sx * .05), -.01, -.014), (max(x0, x0 + sx * .05), .01, .014), "tick")
+    return [p]
+
+
+# --- 7. Blutegel: gekruemmter, geringelter Koerper, Maul mit Zaehnen ---------------------------------------------------
+
+def leech_atlas():
+    names = ["body", "band", "belly", "tooth", "mouth"]
+    rects = grid_rects(names)
+    p = {"body": painter(ramp("Holz", [0, 1, 1, 2, 3]), base=.5, top=.3, foot=.2, light=.22),
+         "band": painter(ramp("Blutrot", [1, 2, 3, 3, 4]), base=.6, top=.3, foot=.15, light=.25),
+         "belly": painter(ramp("Blutrot", [0, 0, 1, 2]), base=.5, top=.2, foot=.1, light=.1),
+         "tooth": painter(ramp("Haut/Knochen", [3, 4, 5, 6, 7]), base=.7, top=.2, foot=.1, light=.2),
+         "mouth": painter(ramp("Blutrot", [0, 0, 1]), base=.4, top=.1, foot=.0, light=.0)}
+    return rects, make_atlas(rects, p)
+
+
+def build_leech():
+    p = Part("leech", (0, 0, 0), rects_from_pixels(leech_atlas()[0], TEX))
+    n, R, cy = 11, .115, .13
+    pts = []
+    for k in range(n):                                                      # Halbkreis nach unten, Kopf hebt sich links
+        a = math.radians(200 + 140 * k / (n - 1) + 0)
+        pts.append((R * 1.15 * math.cos(a), cy + R * .95 * math.sin(a)))
+    for k, (x, y) in enumerate(pts):
+        u = k / (n - 1)
+        r = .024 + .02 * math.sin(math.pi * (u * .9 + .08))
+        rect = "band" if k % 2 else "body"
+        frustum(p, x, y - r * .9, 0, r * .85, y, r * 1.15, 6, rect, 22.5)
+        frustum(p, x, y + r * .9, 0, r * .85, y, r * 1.15, 6, rect, 22.5)
+    hx, hy = pts[0]
+    tx, ty = pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]
+    l = math.hypot(tx, ty)
+    tx, ty = tx / l, ty / l
+    mx, my = hx + tx * .03, hy + ty * .03
+    nx, ny = -ty, tx
+    p.prism(xy(-.012, [(mx + nx * .026 * c + tx * .0, my + ny * .026 * c) for c in (-1, -.5, .5, 1)] +
+              [(mx + tx * .022 + nx * .015 * c, my + ty * .022 + ny * .015 * c) for c in (1, -1)]), (0, 0, .024), "mouth") if False else None
+    frustum(p, mx, my - .02, 0, .02, my + .02, .02, 8, "mouth", 22.5)                         # dunkler Mund
+    for j in range(5):                                                                        # Zaehne im Fächer nach vorn
+        ang = math.radians(-70 + 35 * j)
+        dx, dy = tx * math.cos(ang) - ty * math.sin(ang), tx * math.sin(ang) + ty * math.cos(ang)
+        p.spike((mx + dx * .012, my + dy * .012, 0), (mx + dx * .05, my + dy * .05, 0), .006, "tooth", 4)
+    return [p]
+
+
+# --- 8. Aschenherz: rissiges graues Herz mit glimmendem Kern ---------------------------------------------------------
+
+def heart_atlas():
+    names = ["ash", "ashlit", "crack", "ember"]
+    rects = grid_rects(names)
+    p = {"ash": painter(ramp("Stein", [1, 2, 3, 4, 5, 6]), base=.5, top=.3, foot=.25, light=.22),
+         "ashlit": painter(ramp("Stein", [3, 4, 5, 6, 7, 8]), base=.55, top=.3, foot=.2, light=.2),
+         "crack": painter(ramp("Blutrot", [3, 5, 6, 7]), base=.7, top=.1, foot=.0, light=.0),
+         "ember": painter(ramp("Messing/Gold", [2, 3, 4, 5, 6]), base=.7, top=.2, foot=.1, light=.2)}
+    return rects, make_atlas(rects, p)
+
+
+def build_heart():
+    p = Part("heart", (0, 0, 0), rects_from_pixels(heart_atlas()[0], TEX))
+    def oct_(cx, cy, r):
+        return [(cx + r * math.cos(math.radians(22.5 + 45 * k)), cy + r * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
+    for s, z0, rect in ((1.0, -.03, "ash"), (.8, -.037, "ashlit")):
+        h = .06 if rect == "ash" else .074
+        p.prism(xy(z0, oct_(-.05 * s, .06 * s, .06 * s)), (0, 0, h), rect)                # linker Lappen
+        p.prism(xy(z0, oct_(.05 * s, .06 * s, .06 * s)), (0, 0, h), rect)                 # rechter Lappen
+        p.prism(xy(z0, [(-.108 * s, .04 * s), (.108 * s, .04 * s), (.0, -.1 * s)]), (0, 0, h), rect)  # Spitze
+    paths = [[(0, .1), (-.02, .065), (.016, .03), (-.014, -.01), (.01, -.05), (0, -.085)],
+             [(.016, .03), (.05, .045), (.068, .075)], [(-.014, -.01), (-.05, .0), (-.075, .03)]]
+    for zo in (.037, -.045):
+        for path in paths:
+            for (x0, y0), (x1, y1) in zip(path, path[1:]):
+                dx, dy = x1 - x0, y1 - y0
+                l = math.hypot(dx, dy)
+                nx, ny = -dy / l * .0045, dx / l * .0045
+                p.prism(xy(zo, [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]), (0, 0, .008), "crack")
+        p.box((-.012, .0, zo), (.012, .026, zo + .008), "ember")                              # Glut im Riss
+    return [p]
+
+
 BUILD = {
     "HuntersBoots": (build_boots, boots_atlas),
     "IronFlask": (build_flask, flask_atlas),
     "SilverRosary": (build_rosary, rosary_atlas),
     "QuickdrawHolster": (build_holster, holster_atlas),
+    "BladeParry": (build_parry, parry_atlas),
+    "HuntersEye": (build_eye, eye_atlas),
+    "Leech": (build_leech, leech_atlas),
+    "AshenHeart": (build_heart, heart_atlas),
 }
-ANSICHT = {"HuntersBoots": "seite", "IronFlask": "seite", "SilverRosary": "front", "QuickdrawHolster": "seite"}
+ANSICHT = {"HuntersBoots": "seite", "IronFlask": "seite", "SilverRosary": "front", "QuickdrawHolster": "seite", "BladeParry": "front", "HuntersEye": "front", "Leech": "front", "AshenHeart": "front"}
 
 
 def datei(name):
