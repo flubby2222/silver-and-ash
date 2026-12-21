@@ -44,15 +44,15 @@ TABELLE = [
     dict(name="Whip", modell="whip_rest", ansicht="oben"),
     dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5),
     dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20),
-    # Gegenstaende (ItemKind), Issue #1345 Teil 2; Modelle erzeugt tools/models/gegenstaende.py
-    dict(name="HuntersBoots", modell="hunters_boots", ansicht="frei", az=40, el=14, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
-    dict(name="IronFlask", modell="iron_flask", ansicht="seite", drehung=60),
-    dict(name="SilverRosary", modell="silver_rosary", ansicht="front"),
-    dict(name="QuickdrawHolster", modell="quickdraw_holster", ansicht="seite", hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
-    dict(name="BladeParry", modell="blade_parry", ansicht="front"),
-    dict(name="HuntersEye", modell="hunters_eye", ansicht="front"),
-    dict(name="Leech", modell="leech", ansicht="front", hell=.6, spreizen=None, reihen=["Holz", "Blutrot"]),
-    dict(name="AshenHeart", modell="ashen_heart", ansicht="front"),
+    # Gegenstaende (ItemKind), Issue #1345 Teil 2: Modelle assets/models/item_*.glb (Bau: tools/models/gegenstaende_bauen.sh), Sichten = die angenommenen
+    dict(name="HuntersBoots", modell="item_hunters_boots", ansicht="frei", az=-18, el=12, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
+    dict(name="IronFlask", modell="item_iron_flask", ansicht="seite", drehung=60),
+    dict(name="SilverRosary", modell="item_silver_rosary", ansicht="front"),
+    dict(name="QuickdrawHolster", modell="item_quickdraw_holster", ansicht="frei", az=0, el=0, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"], drehung=55),
+    dict(name="BladeParry", modell="item_parry_shield", ansicht="frei", az=85, el=10, hell=.5, spreizen=None, reihen=["Eisen", "Holz", "Messing/Gold"]),
+    dict(name="HuntersEye", modell="item_hunters_eye", ansicht="front"),
+    dict(name="Leech", modell="item_leech", ansicht="front", hell=.5, spreizen=None, reihen=["Stein", "Blutrot", "Haut/Knochen"]),
+    dict(name="AshenHeart", modell="item_ashen_heart", ansicht="front", hell=.5, spreizen=None, reihen=["Stein", "Blutrot", "Messing/Gold"], drehung=35),
 ]
 INK = (16, 11, 20)
 

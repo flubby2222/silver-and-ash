@@ -320,7 +320,7 @@ def build_leech():
         a = math.radians(a0 + (a1 - a0) * u)
         t = (math.sin(a), -math.cos(a))                                      # Laufrichtung Kopf -> Schwanz
         nx, ny = -t[1], t[0]
-        d = .018 * math.sin(2 * math.pi * 1.0 * u - ph) * math.sin(math.pi * u) ** .7
+        d = .011 * math.sin(2 * math.pi * 1.0 * u - ph) * math.sin(math.pi * u) ** .7
         c = ((R) * math.cos(a) + nx * d, cy + R * math.sin(a) + ny * d)
         w = u * u * (3 - 2 * u)
         r = (.015 + .029 * w * (1 - .3 * u ** 6) + .004 * math.sin(math.pi * u)) * (1 + .09 * math.sin(2 * math.pi * 2 * u - ph))
