@@ -51,7 +51,8 @@ public sealed record Balance
         Damage = 45,
         ChargeTime = 1f,
         Range = 6f,
-        Angle = 50f,
+        Angle = 26f,
+        ConeStartBehind = 2f,
         KnockbackTime = 0.3f,
         PullTo = 1.5f,
     };
@@ -100,7 +101,7 @@ public sealed record Balance
     /// </summary>
     public RangedBalance StakeCrossbow { get; init; } = new()
     {
-        Damage = 100,
+        Damage = 180,
         HeadshotMultiplier = 2f,
         Range = 60f,
         Cooldown = 0.5f,
@@ -631,7 +632,7 @@ public sealed record VariantBalance
     public float MaxChance { get; init; } = 0.4f;
 
     /// <summary>Its health is the kind's health times this.</summary>
-    public float HealthFactor { get; init; } = 2f;
+    public float HealthFactor { get; init; } = 2.5f;
 
     /// <summary>Its blow does the kind's damage times this (rounded to whole points).</summary>
     public float DamageFactor { get; init; } = 1.25f;
@@ -1623,10 +1624,10 @@ public sealed record CryptWardenBalance
     public float Speed { get; init; } = 1.6f;
 
     /// <summary>It starts its blow when a player is this close (centre to centre, flat), in metres.</summary>
-    public float AttackReach { get; init; } = 3f;
+    public float AttackReach { get; init; } = 2.1f;
 
     /// <summary>The blow hits a player up to this far away (centre to centre, flat), in metres - a wide sweep with the pole.</summary>
-    public float HitReach { get; init; } = 3.4f;
+    public float HitReach { get; init; } = 2.5f;
 
     /// <summary>The blow hits a player at most this many degrees to the side of where it faced when it started drawing back: a wide arc.</summary>
     public float SwingHalfAngle { get; init; } = 100f;

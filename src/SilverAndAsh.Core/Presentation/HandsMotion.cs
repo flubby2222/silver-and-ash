@@ -87,6 +87,9 @@ public sealed class HandsMotion
     /// <summary>How far the reload motion is (see <see cref="ReloadMotion.Progress"/>).</summary>
     public float ReloadProgress => _reload.Progress;
 
+    /// <summary>How far the wait after the last shot has run (issue #1146): 0 = just shot, 1 = ready (see <see cref="Cooldown.RemainingFraction"/>), as of the last <see cref="Step"/>.</summary>
+    public float WaitProgress { get; private set; } = 1f;
+
     /// <summary>How strongly the reload motion is shown (see <see cref="ReloadMotion.Weight"/>).</summary>
     public float ReloadWeight => _reload.Weight;
 
@@ -175,6 +178,7 @@ public sealed class HandsMotion
         Magazine = magazine;
         _reload.Step(Ranged, magazine is { IsReloading: true }, magazine.ReloadProgress, frameSeconds);
         _knifeThrow.Step(Ranged, frameSeconds);
+        WaitProgress = player.Ranged.Cooldown.IsReady ? 1f : 1f - player.Ranged.Cooldown.RemainingFraction;
 
         // Bob only while walking on the ground; fades in and out instead of switching on and off.
         var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.WalkSpeed, 0f, 1f) : 0f;

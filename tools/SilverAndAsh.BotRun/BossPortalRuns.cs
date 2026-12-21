@@ -144,32 +144,32 @@ internal static class DoorSlam
 
     // Walking bodies step as the player does (BodySizes.Player.StepHeight); a bat flies over any floor
     // (BodySizes.Bat.StepHeight). Standing and Running: places played per side of the middle at least - about three
-    // quarters of what seeds 1..6 play today (issue #647: standing player 16, ghoul 14, bat 21, Gorm 3; running player
-    // 9, ghoul 9, bat 17 on each side - the ghoul 13 until issue #676, when 5 places a side, 1.0 to 1.4 m beside the
-    // middle, turned out to be walked in after the knock (net 4 fewer); they are counted on their own since issue #688, see
-    // RunningCase.NotCarried), so a grid half as fine is a finding. Gorm does not run in: he has no knockback,
+    // quarters of what seeds 1..6 play today (standing player 21, ghoul 20, bat 21, Gorm 6; running player, ghoul and bat
+    // 17 on each side), so a grid half as fine is a finding. Walking bodies played fewer until issue #1342: a plinth that
+    // the model no longer has stood before the jambs and stopped them; the bat flew over it and always had its 17. A body
+    // that gets in only after its knock is over is counted on its own (issue #688, RunningCase.NotCarried): 5 a side for
+    // the ghoul while the plinth stood, none since. Gorm does not run in: he has no knockback,
     // and his own steps would make the run-up depend on the tick it starts (a gap, issue #647).
     // The stronger ghoul (issue #851) is wider and taller than the ordinary one: its own body, played only where a world
     // has one (a seed may have none, so no minimum of places), with the ordinary ghoul played by the ordinary ones.
-    // Measured with bodyFactor 1.3 (seeds 1..8): 6 places a side, 1.0 to 1.4 m beside the middle, are walked in after the
-    // knock (the ordinary ghoul 5: the wider body is stopped by the stepped jamb one step earlier).
+    // Measured with bodyFactor 1.3 (seeds 1..6): standing 16, running 17 places a side, none walked in after the knock.
     // A property, not a field: the measure comes from the balancing the run is played with (Play.Balance).
     private static Body[] Bodies =>
     [
-        new("player", new(BodySizes.Player.Radius, BodySizes.Player.Height, BodySizes.Player.StepHeight, Flies: false), 12,
-            _ => null, new(7, 0, (_, _) => null, RunInPlayer, _ => true, CarriedFor: null)),
-        new("ghoul", new(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, BodySizes.Player.StepHeight, Flies: false), 10,
+        new("player", new(BodySizes.Player.Radius, BodySizes.Player.Height, BodySizes.Player.StepHeight, Flies: false), 16,
+            _ => null, new(13, 0, (_, _) => null, RunInPlayer, _ => true, CarriedFor: null)),
+        new("ghoul", new(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, BodySizes.Player.StepHeight, Flies: false), 15,
             world => world.Ghouls.FirstOrDefault(ghoul => !ghoul.IsDead && !ghoul.IsVariant),
-            new(7, 5, (play, report) => PortalSite.WakeInArena(play, play.World.Ghouls.Where(ghoul => !ghoul.IsDead && !ghoul.IsVariant), "ghoul", report), KnockIn, IsKnocked, KnockTicks)),
+            new(13, 0, (play, report) => PortalSite.WakeInArena(play, play.World.Ghouls.Where(ghoul => !ghoul.IsDead && !ghoul.IsVariant), "ghoul", report), KnockIn, IsKnocked, KnockTicks)),
         new("strong ghoul", StrongGhoulShape(), 0,
             world => world.Ghouls.FirstOrDefault(ghoul => !ghoul.IsDead && ghoul.IsVariant),
-            new(0, 6, (play, report) => play.World.Ghouls.Any(ghoul => !ghoul.IsDead && ghoul.IsVariant)
+            new(0, 0, (play, report) => play.World.Ghouls.Any(ghoul => !ghoul.IsDead && ghoul.IsVariant)
                 ? PortalSite.WakeInArena(play, play.World.Ghouls.Where(ghoul => !ghoul.IsDead && ghoul.IsVariant), "strong ghoul", report)
                 : null, KnockIn, IsKnocked, KnockTicks)),
         new("bat", new(BodySizes.Bat.Radius, BodySizes.Bat.Height, BodySizes.Bat.StepHeight, Flies: true), 15,
             world => world.Bats.FirstOrDefault(bat => !bat.IsDead),
             new(13, 0, (play, report) => PortalSite.WakeInArena(play, play.World.Bats.Where(bat => !bat.IsDead), "bat", report), KnockIn, IsKnocked, KnockTicks)),
-        new("Gorm", new(BodySizes.Gorm.Radius, BodySizes.Gorm.Height, BodySizes.Player.StepHeight, Flies: false), 2,
+        new("Gorm", new(BodySizes.Gorm.Radius, BodySizes.Gorm.Height, BodySizes.Player.StepHeight, Flies: false), 4,
             world => world.Gorm, Running: null),
     ];
 
@@ -195,7 +195,7 @@ internal static class DoorSlam
 
         // Where the push leaves a body depends on how far beside the middle it stands (the depth it gets from the door,
         // GameWorld.OnThreshold): so every 5 cm across, from one free depth there. Free places beside the middle are
-        // few and narrow - the stepped jambs (PR #623: 0.8 m beside the middle, only 0.65 m deep in the outer reveal).
+        // few and narrow - the stepped jambs (1.05 m beside the middle the player fits only into the outer reveal).
         foreach (var body in Bodies)
         {
             var places = report.Tally($"{ctx} {body.Name}", $"{body.Name}: no free place at this distance from the middle", body.Standing);
@@ -491,9 +491,9 @@ internal static class DoorSlam
     // How a body runs into the doorway: the places it plays per side of the middle at least, how the figure that plays it
     // is woken (null: the player), how it is let go (walking in, knocked in) and whether that still carries it at the
     // slam (the player walks under full input to the end; a knocked body only while its knock lasts, issue #676). Besides:
-    // how many places per side of the middle it reaches only after its knock (measured, issue #688: the ghoul 5 a side,
-    // 1.0 to 1.4 m beside the middle, where the stepped jamb stops the knock) and how many ticks a knock carries it (null:
-    // to the end).
+    // how many places per side of the middle it reaches only after its knock (measured, issue #688: none since the plinth
+    // beside the opening is gone, issue #1342 - it stopped the ghoul at 5 a side) and how many ticks a knock carries it
+    // (null: to the end).
     private sealed record RunningCase(
         int Places,
         int NotCarried,
@@ -506,8 +506,9 @@ internal static class DoorSlam
 /// <summary>
 /// Mode "bat": a bat at the boss portal (issues #598, #627). The bot wakes a bat in its arena and opens the boss door.
 /// Then it knocks the bat with a charged club blow in eight directions from every free place round the portal, lets it
-/// fly round a player standing in front of the portal and in its doorway, and kills bats above each plinth, whose corpses
-/// fall onto it. No bat - alive or dead - may end up in the stone.
+/// fly round a player standing in front of the portal and in its doorway, and kills bats beside each buttress, whose
+/// corpses fall to the floor, and above its cover plate, whose corpses fall onto it. No bat - alive or dead - may end up
+/// in the stone.
 /// </summary>
 internal static class PortalBat
 {
@@ -552,7 +553,7 @@ internal static class PortalBat
     }
 
     // A charged club blow (the farthest knock) from every free place round the portal at hover height, in eight
-    // directions: at the jambs, the buttresses, the plinths' edges and through the opening. Seeds 1..6 play 36 places on
+    // directions: at the jambs, the buttresses, their edges and through the opening. Seeds 1..6 play 36 places on
     // each side of the middle (issue #647): fewer than three quarters of it is a finding.
     private static void Knocks(Play play, Bat bat, PortalSite site, Report report)
     {
@@ -604,13 +605,15 @@ internal static class PortalBat
         }
     }
 
-    // A bat killed above a plinth (its body reaching over it) falls onto it and lies there until it is gone. Each in a
-    // fresh world (a sleeping bat falls as well, Bat.Tick).
+    // A bat killed at hover height at the wall, beside a buttress, falls to the floor - there is no plinth any more
+    // (issue #1342) - and one killed above a cover plate (its body reaching over it) falls onto that; each lies there
+    // until it is gone. Each in a fresh world (a sleeping bat falls as well, Bat.Tick).
     private static void Corpses(GameWorld start, string ctx, Report report)
     {
-        // Only 4 places per seed lie free over a plinth, 2 on each side of the middle (seeds 1..6, issue #647): one left
-        // on a side is already a finding.
-        var places = report.Tally($"{ctx} corpse", "corpses: places not over a plinth or in stone", 2);
+        // Only 4 places per seed lie free beside a buttress, 2 on each side of the middle, and as many over a cover
+        // plate (seeds 1..6): one left on a side is already a finding.
+        var beside = report.Tally($"{ctx} corpse beside", "corpses beside a buttress: places in stone or wall", 2);
+        var above = report.Tally($"{ctx} corpse above", "corpses above a cover plate: places in stone or wall", 2);
         foreach (var side in new[] { -1f, 1f })
         {
             foreach (var face in new[] { -1f, 1f })
@@ -619,28 +622,32 @@ internal static class PortalBat
                 {
                     foreach (var along in PortalSite.Steps(1.15f, 1.45f, 0.15f))
                     {
-                        report.Try($"{ctx} corpse", () => Corpse(start, ctx, report, side * across, face * along, places));
+                        report.Try($"{ctx} corpse", () => Corpse(start, ctx, report, side * across, face * along, onThePlate: false, beside));
                     }
                 }
+
+                report.Try($"{ctx} corpse", () => Corpse(start, ctx, report, side * 1.7f, face * 1.4f, onThePlate: true, above));
             }
         }
 
-        places.Verify();
+        beside.Verify();
+        above.Verify();
     }
 
-    private static void Corpse(GameWorld start, string ctx, Report report, float across, float along, Report.Places places)
+    private static void Corpse(
+        GameWorld start, string ctx, Report report, float across, float along, bool onThePlate, Report.Places places)
     {
         var world = start.Restarted();
-        var where = $"{ctx} corpse {PortalSite.Where(across, along)}";
+        var where = $"{ctx} corpse {(onThePlate ? "above the cover plate " : "")}{PortalSite.Where(across, along)}";
         var play = new Play(world, report, where);
         if (PortalSite.Find(world, report, where) is not { } site || world.Bats.FirstOrDefault(bat => !bat.IsDead) is not { } bat)
         {
             return;
         }
 
-        var at = Bat.HoverPosition(world.Level, site.At(across, along));
-        var overPlinth = Play.InPortalStone(world.Level, new CylinderBody(site.At(across, along, 0.2f), BodySizes.Bat.Radius, 0.1f));
-        if (!overPlinth || !IsFree(world.Level, at))
+        var plate = BossPortalShape.CoverPlate;
+        var at = onThePlate ? site.At(across, along, plate.Top + 0.1f) : Bat.HoverPosition(world.Level, site.At(across, along));
+        if (!IsFree(world.Level, at))
         {
             places.Skipped();
             return;
@@ -649,7 +656,9 @@ internal static class PortalBat
         Play.PlaceEnemyAt(bat, at);
         bat.TakeDamage(1_000_000, []);
         play.Ticks(120, PlayerInput.None);
-        report.Count(bat.Position.Y >= site.Portal.Floor + 0.45f ? "corpses: lying on a plinth" : "corpses: lying on the floor");
+        report.Count(onThePlate ? "corpses: over a cover plate" : "corpses: beside a buttress");
+        var lies = site.Portal.Floor + (onThePlate ? plate.Top : 0f);
+        report.Check(MathF.Abs(bat.Position.Y - lies) > 0.01f, $"{where}: the corpse lies at {bat.Position}, not at height {lies}");
         report.Check(!play.TicksUntil(1200, PlayerInput.None, () => bat.IsGone), $"{where}: corpse not gone after 22 s, at {bat.Position}");
         places.Played(across);
     }

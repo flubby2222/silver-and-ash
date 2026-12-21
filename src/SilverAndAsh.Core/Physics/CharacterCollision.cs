@@ -434,8 +434,8 @@ public static class CharacterCollision
     }
 
     /// <summary>
-    /// The highest top of boss portal stone under the circle that is not above its feet by more than a step - the plinth
-    /// a dead bat or a dropped piece falls onto (issue #627), the same rule as for boxes. Minus infinity if there is none.
+    /// The highest top of boss portal stone under the circle that is not above its feet by more than a step - a ledge
+    /// or cover plate a body in the air comes down on (issue #627), the same rule as for boxes. Minus infinity if there is none.
     /// </summary>
     private static float PortalStoneUnder(Level level, Vector3 position, float radius, float stepHeight)
     {
@@ -461,8 +461,8 @@ public static class CharacterCollision
     }
 
     /// <summary>
-    /// The lowest bottom of boss portal stone over the circle that is not below its head - a ceiling, like the
-    /// impost above the plinth (issue #635): a body jumping under it bumps its head and stops rising instead of being
+    /// The lowest bottom of boss portal stone over the circle that is not below its head - a ceiling, like
+    /// the cover plate of a buttress (issue #635): a body jumping under it bumps its head and stops rising instead of being
     /// pushed aside by <see cref="Move"/> once its head is in the stone. Plus infinity if there is none. A head touching
     /// the bottom (to rounding) still counts, so the stone stays a ceiling for a body that is held right below it.
     /// </summary>

@@ -219,6 +219,13 @@ public sealed record ChestUnlocked(int ChestId, int PlayerId) : GameEvent;
 public sealed record ChestOpened(int ChestId, int PlayerId) : GameEvent;
 
 /// <summary>
+/// The lid of chest <paramref name="ChestId"/> is wide open and the reveal of its contents begins (issue #1340): a piece of
+/// <paramref name="Tier"/> comes out, revealed by that many strikes (<see cref="ChestRevealTiming"/>). Comes in the tick of
+/// <see cref="EquipmentDropped"/>; a chest that gives no piece raises none. The sound of the reveal starts with it.
+/// </summary>
+public sealed record ChestRevealStarted(int ChestId, ItemTier Tier) : GameEvent;
+
+/// <summary>
 /// Player <paramref name="PlayerId"/> used Sirius' Relief - a throw into the well; it is spent now (issue #438). Every
 /// throw is heard (<see cref="Audio.SoundKind.WellThrow"/>, issue #815), lucky or not.
 /// </summary>

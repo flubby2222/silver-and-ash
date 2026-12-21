@@ -69,6 +69,8 @@ public class KindForTableTests
         yield return ("GhoulNoticed", new GhoulNoticed(1, 0));
         yield return ("DoorOpened", new DoorOpened(1));
         yield return ("ChestOpened", new ChestOpened(1, 0));
+        yield return ("ChestRevealStarted Common", new ChestRevealStarted(1, ItemTier.Common));
+        yield return ("ChestRevealStarted Vampiric", new ChestRevealStarted(1, ItemTier.Vampiric));
         yield return ("SilverTaken", new SilverTaken(1, 0, 5));
         yield return ("KeyTaken", new KeyTaken(1, 0));
         yield return ("PlayerJumped", new PlayerJumped(0));
@@ -276,6 +278,8 @@ public class KindForTableTests
         GhoulNoticed => GhoulNoticed
         DoorOpened => DoorOpened
         ChestOpened => ChestOpened
+        ChestRevealStarted Common => ChestRevealCommon
+        ChestRevealStarted Vampiric => ChestRevealVampiric
         SilverTaken => SilverTaken
         KeyTaken => KeyTaken
         PlayerJumped => Jump

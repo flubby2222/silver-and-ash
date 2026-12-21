@@ -1036,6 +1036,30 @@ def symmetrie_ruhe(rig, V):
                 ecke_max_cm=round(float(nn.max()) * 100, 2))
 
 
+def spiegel_abweichung(fig):
+    """Spiegelbild-Pruefung der Modellhaelften (Issue #1134): coat_l gegen coat_r an x = 0, Ecke fuer Ecke (Ecke i links gegen Ecke i
+    rechts, die Reihenfolge ist beim Spiegeln erhalten, siehe mantel_spiegeln.py). Gibt dict(ecken_gleich, max_mm, mittel_mm) zurueck;
+    bei verschiedener Eckenzahl (Modell mit freihaendig gebauter linker Haelfte) ist ecken_gleich False und max_mm unendlich."""
+    if fig.symmetrie != "alt":
+        raise SystemExit("spiegel_abweichung prueft die Datei, wie sie geschrieben ist: Figur mit symmetrie='alt' laden (hier: '%s'); sonst wird das intern erzeugte Spiegelbild geprueft." % fig.symmetrie)
+    l, r = fig.verts["coat_l"], fig.verts["coat_r"]
+    if len(l) != len(r):
+        return dict(ecken_gleich=False, max_mm=float("inf"), mittel_mm=float("inf"))
+    d = np.linalg.norm(l - r * np.array([-1.0, 1.0, 1.0]), axis=1) * 1000
+    return dict(ecken_gleich=True, max_mm=round(float(d.max()), 4), mittel_mm=round(float(d.mean()), 4))
+
+
+def spiegel_folge(fig, folge):
+    """Wie weit die simulierte linke Haelfte vom Spiegelbild der rechten abweicht (Ecke fuer Ecke, alle Bilder): dict(mittel_mm, p95_mm, max_mm).
+    Die Umgebung ist nicht spiegelgleich (Hand, Scheide, Bein-Takt, Wind je Bahn), also eine Kennzahl, kein harter Grenzwert."""
+    f = np.asarray(folge, float)
+    if f.shape[1] != 2 * fig.n_l:                      # verschiedene Eckenzahl: keine Ecke-fuer-Ecke-Entsprechung
+        return dict(mittel_mm=float("inf"), p95_mm=float("inf"), max_mm=float("inf"))
+    l, r = f[:, :fig.n_l], f[:, fig.n_l:]
+    d = np.linalg.norm(l - r * np.array([-1.0, 1.0, 1.0]), axis=2) * 1000
+    return dict(mittel_mm=round(float(d.mean()), 2), p95_mm=round(float(np.percentile(d, 95)), 2), max_mm=round(float(d.max()), 2))
+
+
 # --- Harter Durchdringungs-Check (durchdringung_check.py) -----------------------------------------------------------------------
 RUHE_AUSNAHME = ("arm_l", "hand_l", "cuff_-1", "ruffle_-1_0", "ruffle_-1_1", "belt", "buckle")   # Modellbestand in Ruhe: Hand im Mantel, Guertel darueber; Beine und Stiefel nie
 
@@ -1064,3 +1088,51 @@ def durchdringung_pruefen(fig, res, folge, name="", bild_ordner="", toleranz=0.0
     tr, bl, sek = dc.pruefe(fig.verts, fig.tris, lambda i: bewegung_rahmen(fig, res, folge, i), res["n"], ("coat_l", "coat_r"),
                             ruhe=ruhe, ruhe_ausnahme=RUHE_AUSNAHME, ausnahme_ab_y=RAND_BEIN_BIS, toleranz=toleranz, jeden=jeden, bild_ordner=bild_ordner, name=name)
     return dc.bericht(tr, bl, sek, res["n"], name) if ausgabe else bool(tr)
+
+
+def form_pruefen(fig, name="form", bild_ordner="", toleranz=0.002, ausgabe=True):
+    """Harter Durchdringungs-Check der AUSGANGSFORM (Modell in Ruhelage, ohne Simulation; Issue #1134). Die Szenarien-Pruefung sieht nur
+    simulierte Bilder, in denen die Grenzen (Kapseln, Beinprofil) den Stoff schon aus dem Bein geschoben haben; die Form im glb und
+    damit das Bild des Modells pruefen sie nicht. Ausnahmen wie sonst nur fuer den Modellbestand (Hand, Manschette, Guertel; RUHE_AUSNAHME
+    gilt hier als Zielliste, aber ohne Ruhe-Ausnahme je Dreieck: es wird jeder Treffer gezaehlt, ausser die Ziele in RUHE_AUSNAHME).
+    Gibt True zurueck, wenn ROT."""
+    import durchdringung_check as dc
+    v = np.concatenate([fig.verts["coat_l"], fig.verts["coat_r"]])[None]
+    rahmen = bewegung_rahmen(fig, ruhe_res(), v, 0)
+    tr, bl, sek = dc.pruefe(fig.verts, fig.tris, lambda i: rahmen, 1, ("coat_l", "coat_r"), ausser=RUHE_AUSNAHME, toleranz=toleranz,
+                            bild_ordner=bild_ordner, name=name)
+    # Der Mantel liegt am Koerper an (Kragen/Guertel, im Original-Modell ebenso: 11+2 Dreiecke, 0 mm tief): nur dieses Anliegen
+    # (ABSTAND gegen body) zaehlt hier nicht; Ueberlapp und Eindringen in den Koerper schon.
+    anliegen = [t for t in tr if t["art"] == "ABSTAND" and t["gegen"] == "body"]
+    tr = [t for t in tr if t not in anliegen]
+    bl = sorted({t["bild"] for t in tr})
+    if anliegen:
+        print("DURCHDRINGUNG %s anliegen am Koerper (Modellbestand, nicht gezaehlt): %s" % (name, {t["teil"]: t["anzahl"] for t in anliegen}))
+    return dc.bericht(tr, bl, sek, 1, name) if ausgabe else bool(tr)
+
+
+def naehte_zu(fig, grenze_mm=0.01, ausgabe=True):
+    """Naehte zu (Issue #1134): Ecken, die im reinen Spiegelbild von coat_r am selben Ort lagen (UV-/Normalen-Naht), muessen in coat_l
+    noch zusammenliegen (Grenze in mm). Nur sinnvoll, wenn coat_l aus dem Spiegelbild entstand (gleiche Eckenzahl und Reihenfolge).
+    Gibt die Zahl der aufgerissenen Orte zurueck (inf, wenn nicht vergleichbar)."""
+    if fig.symmetrie != "alt":
+        raise SystemExit("naehte_zu prueft die Datei, wie sie geschrieben ist: Figur mit symmetrie='alt' laden (hier: '%s'); sonst wird das intern erzeugte Spiegelbild geprueft." % fig.symmetrie)
+    l, r = fig.verts["coat_l"], fig.verts["coat_r"]
+    if len(l) != len(r):
+        if ausgabe:
+            print("NAEHTE (%s) nicht vergleichbar: coat_l %d Ecken, coat_r %d" % ("coat_l", len(l), len(r)))
+        return float("inf")
+    spiegel = np.asarray(r, float) * np.array([-1.0, 1.0, 1.0])
+    _, inv = np.unique(np.round(spiegel, 5), axis=0, return_inverse=True)
+    inv = inv.ravel()
+    orte = np.nonzero(np.bincount(inv) > 1)[0]
+    auf, groesst = 0, 0.0
+    for o in orte:
+        p = np.asarray(l, float)[inv == o]
+        w = np.linalg.norm(p - p[0], axis=1).max() * 1000
+        groesst = max(groesst, w)
+        auf += w > grenze_mm
+    if ausgabe:
+        print("NAEHTE coat_l: %d Orte mit mehreren Ecken, aufgerissen (> %.3f mm) %d, groesster Spalt %.2f mm -> %s"
+              % (len(orte), grenze_mm, auf, groesst, "NAEHTE_ZU" if auf == 0 else "NAEHTE_AUF"))
+    return int(auf)
