@@ -35,6 +35,7 @@ ap.add_argument("--nur-symmetrie", action="store_true", help="nur die Symmetrie 
 ap.add_argument("--grenze-bahn-cm", type=float, default=1.0)
 ap.add_argument("--grenze-bahn-grad", type=float, default=2.0)
 ap.add_argument("--grenze-ecke-cm", type=float, default=1.5)
+ap.add_argument("--grenze-spiegel-mm", type=float, default=0.01, help="Spiegelbild-Pruefung der Modellhaelften (Issue #1134): groesste Abweichung einer Ecke")
 ap.add_argument("--cache", default="", help="Ordner fuer die gerechneten Mantelfolgen (gemeinsam mit mantel_film.py)")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 param = ml.param_lesen(a.param)
@@ -51,7 +52,13 @@ if a.nur_symmetrie:
     ok = g["bahn_cm"] <= a.grenze_bahn_cm and g["bahn_grad"] <= a.grenze_bahn_grad and s["ecke_max_cm"] <= a.grenze_ecke_cm
     print("GRENZEN bahn<=%.1fcm bahn<=%.1fgrad ecke<=%.1fcm" % (a.grenze_bahn_cm, a.grenze_bahn_grad, a.grenze_ecke_cm))
     print("ERGEBNIS", "symmetrisch" if ok else "asymmetrisch")
-    sys.exit(0)
+    sp = ml.spiegel_abweichung(fig)
+    sf = ml.spiegel_folge(fig, folge)
+    gut = sp["ecken_gleich"] and sp["max_mm"] <= a.grenze_spiegel_mm
+    print("SPIEGEL (%s) Modell Ecke fuer Ecke  max_mm=%s mittel_mm=%s gleiche_eckenzahl=%s  Grenze %.3f mm" % (a.symmetrie, sp["max_mm"], sp["mittel_mm"], sp["ecken_gleich"], a.grenze_spiegel_mm))
+    print("SPIEGEL (%s) Ruhe-Simulation (Kennzahl, kein Grenzwert)  mittel_mm=%s p95_mm=%s max_mm=%s" % (a.symmetrie, sf["mittel_mm"], sf["p95_mm"], sf["max_mm"]))
+    print("ERGEBNIS_SPIEGEL", "spiegelgleich" if gut else "NICHT_SPIEGELGLEICH")
+    sys.exit(0 if gut else 1)
 alle = {}
 print('RUHE-DREIECKE DES MODELLS (nicht gezaehlt)', {g: len(s) for g, s in ausn.items()})
 fail = False

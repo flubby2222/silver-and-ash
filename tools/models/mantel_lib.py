@@ -1036,6 +1036,28 @@ def symmetrie_ruhe(rig, V):
                 ecke_max_cm=round(float(nn.max()) * 100, 2))
 
 
+def spiegel_abweichung(fig):
+    """Spiegelbild-Pruefung der Modellhaelften (Issue #1134): coat_l gegen coat_r an x = 0, Ecke fuer Ecke (Ecke i links gegen Ecke i
+    rechts, die Reihenfolge ist beim Spiegeln erhalten, siehe mantel_spiegeln.py). Gibt dict(ecken_gleich, max_mm, mittel_mm) zurueck;
+    bei verschiedener Eckenzahl (Modell mit freihaendig gebauter linker Haelfte) ist ecken_gleich False und max_mm unendlich."""
+    l, r = fig.verts["coat_l"], fig.verts["coat_r"]
+    if len(l) != len(r):
+        return dict(ecken_gleich=False, max_mm=float("inf"), mittel_mm=float("inf"))
+    d = np.linalg.norm(l - r * np.array([-1.0, 1.0, 1.0]), axis=1) * 1000
+    return dict(ecken_gleich=True, max_mm=round(float(d.max()), 4), mittel_mm=round(float(d.mean()), 4))
+
+
+def spiegel_folge(fig, folge):
+    """Wie weit die simulierte linke Haelfte vom Spiegelbild der rechten abweicht (Ecke fuer Ecke, alle Bilder): dict(mittel_mm, p95_mm, max_mm).
+    Die Umgebung ist nicht spiegelgleich (Hand, Scheide, Bein-Takt, Wind je Bahn), also eine Kennzahl, kein harter Grenzwert."""
+    f = np.asarray(folge, float)
+    if f.shape[1] != 2 * fig.n_l:                      # verschiedene Eckenzahl: keine Ecke-fuer-Ecke-Entsprechung
+        return dict(mittel_mm=float("inf"), p95_mm=float("inf"), max_mm=float("inf"))
+    l, r = f[:, :fig.n_l], f[:, fig.n_l:]
+    d = np.linalg.norm(l - r * np.array([-1.0, 1.0, 1.0]), axis=2) * 1000
+    return dict(mittel_mm=round(float(d.mean()), 2), p95_mm=round(float(np.percentile(d, 95)), 2), max_mm=round(float(d.max()), 2))
+
+
 # --- Harter Durchdringungs-Check (durchdringung_check.py) -----------------------------------------------------------------------
 RUHE_AUSNAHME = ("arm_l", "hand_l", "cuff_-1", "ruffle_-1_0", "ruffle_-1_1", "belt", "buckle")   # Modellbestand in Ruhe: Hand im Mantel, Guertel darueber; Beine und Stiefel nie
 

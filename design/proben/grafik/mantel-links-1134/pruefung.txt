@@ -1,0 +1,13 @@
+# Pruefungen Issue #1134 (2026-12-21)
+## Spiegelgleichheit (mantel_pruefen --nur-symmetrie --symmetrie alt)
+-- gespiegelte Kopie:
+SPIEGEL (alt) Modell Ecke fuer Ecke  max_mm=0.0 mittel_mm=0.0  -> ERGEBNIS_SPIEGEL spiegelgleich
+-- Gegenprobe, coat_l um 10 mm verschoben:
+SPIEGEL (alt) Modell Ecke fuer Ecke  max_mm=10.0 mittel_mm=10.0 gleiche_eckenzahl=True  Grenze 0.010 mm
+SPIEGEL (alt) Ruhe-Simulation (Kennzahl, kein Grenzwert)  mittel_mm=11.7 p95_mm=24.8 max_mm=79.23
+ERGEBNIS_SPIEGEL NICHT_SPIEGELGLEICH
+-- Gegenprobe, Original-hunter.glb (freihaendige linke Haelfte):
+SPIEGEL (alt) ... max_mm=inf gleiche_eckenzahl=False -> NICHT_SPIEGELGLEICH
+## Bitgleich main gegen Branch (mantel_bitvergleich.py)
+## Durchdringung (mantel_pruefen, harter Check bewegt coat_l,coat_r) auf der gespiegelten Kopie
+lauf: coat_l/leg_hose ABSTAND (2 Bilder), coat_l/boot_l UEBERLAPP (1 Bild); gleiche 3 Treffer wie runde-28/ruhe_lauf_pruefung.txt auf main
