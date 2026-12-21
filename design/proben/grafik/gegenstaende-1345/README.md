@@ -15,3 +15,9 @@ und des MFA Boston zu Reitstiefeln des 18. Jahrhunderts sowie Beschreibungen von
   Druckknopf sichert den Rahmen hinter der Hülle. Die Pistole (Form wie im Spiel) liegt waagerecht, der Griff zeigt nach hinten
   und ragt heraus. Die Hülle hat eine Naht und einen dunklen Mundsaum; die Mündung steckt in der Hülle.
 - **Eisenflasche:** Blutstropfen entfernt; Kratzer, matte Dellen und helle Schrammen (`abnutzen()`), Form unverändert.
+
+## Runde 3 (nur zum Ansehen, nichts gespeichert)
+
+Von null neu: `tools/models/gegenstaende3.py` (Stiefel, Holster, Parierschild, Aschenherz, Egel), Bildfolgen `tools/bildfolge3.sh`, Umrissvergleich `tools/models/silhouetten.py`, Render `tools/rendern3.sh` mit `ansichten3.json`.
+Vorbilder (nur angesehen): hoher Reitstiefel (Eimerstulpe, Absatz mit Gewoelbe, Zehenaufschwung, Schnallenriemen), Pistolen-Lederhuelle (Haube ueber dem Rahmen, schmaler Laufkoecher, Griff ragt oben heraus), Buckler (Eisenreif, Buckel mit Dorn, Nieten), anatomisches Herz (Kammern, Vorhof, Aortenbogen, Lungenarterie, Hohlvene, Herzkranzgefaesse).
+Bildfolgen: `herz.mp4` (12 Bilder, 10 B/s, Puls als Doppelschlag), `egel.mp4` (12 Bilder, 6 B/s, langsames Wellen); Einzelbilder unter `folge/`.

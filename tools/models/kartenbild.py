@@ -14,6 +14,7 @@ Je Stueck ein Tabelleneintrag (TABELLE unten oder --tabelle JSON mit derselben F
   spreizen Kontrast: Helligkeit der Deckung wird auf den Bereich [unten, oben] gestreckt (Vorgabe 1: aus)
   drehung  Drehung des Bildes in der Bildebene in Grad (gegen den Uhrzeiger), damit lange Stuecke das breite Fenster fuellen
   ohne     Namensanfaenge von Teilen, die nicht ins Bild gehoeren (Muendungsfeuer, Hand, Aermel)
+  rahmen   Liste weiterer Modellnamen, deren Ausmasse den Bildausschnitt mitbestimmen (Bildfolgen ohne Wackeln)
   rand     Rand in Bildpunkten (1x), den das Stueck zum Fensterrand frei laesst
 
 Ablauf: Workbench-Render (ohne Glaettung) mit festem Licht -> Kasten-Mittel auf Fenstergroesse -> Deckung ab halber Abdeckung
@@ -132,6 +133,14 @@ def render_stueck(sc, cam, e, W, H, ss, modelle, tmp):
     bpy.context.view_layer.update()
     pts = np.array([tuple(o.matrix_world @ v.co) for o in sichtbar for v in o.data.vertices], np.float64)
     r, u, look = basis(e["ansicht"], e.get("drehung", 0), e.get("az", 0), e.get("el", 0))
+    for fremd in e.get("rahmen", []):      # Bildausschnitt aus mehreren Modellen (Bildfolgen ruhig, ohne Wackeln)
+        vor = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(modelle, fremd + ".glb"))
+        nn = [o for o in bpy.data.objects if o not in vor]
+        bpy.context.view_layer.update()
+        pts = np.vstack([pts] + [np.array([tuple(o.matrix_world @ v.co) for v in o.data.vertices], np.float64) for o in nn if o.type == "MESH"])
+        for o in nn:
+            bpy.data.objects.remove(o, do_unlink=True)
     x, y = pts @ np.array(r), pts @ np.array(u)
     rand = e.get("rand", 3) * ss / ss  # in Bildpunkten (1x) der Fenstergroesse
     px = W - 2 * rand * W / W  # nutzbare Breite in Bildpunkten
