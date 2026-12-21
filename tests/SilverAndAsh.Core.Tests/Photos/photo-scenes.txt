@@ -256,6 +256,7 @@ equipment-common | ticks 1 menu None ----- | Hunter's Boots (Common) lying in th
 equipment-rare | ticks 1 menu None ----- | Silver Rosary (Rare) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-epic | ticks 1 menu None ----- | Hunter's Eye (Epic) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-vampiric | ticks 1 menu None ----- | Leech (Vampiric) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+menu-levelup-equipment | ticks 1 menu LevelUp ----- | The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.
 equipment-taken-epic | ticks 45 menu None ---I- | Hunter's Eye (Epic) just taken with F: its card on the left, framed in purple (issues #317, #1305).
 equipment-taken-vampiric | ticks 15 menu None ---I- | The Leech (Vampiric) just taken with F: its card and the short blood-red glow from the edges (issue #317).
 course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).

@@ -98,12 +98,15 @@ internal sealed class ScreenPainter
 
         hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
         DrawFrameRate(debugInfo);
+        // The card and the key hint only where no window lies over the picture (issue #1311); the flash of a Vampiric
+        // find is drawn anyway.
+        var hintsShown = WorldHintRules.MayShow(frozen, state.BoonOpen, session.Player.Menu.IsOpen, travelWindow.IsOpen);
         if (!frozen)
         {
-            session.EquipmentCard.Draw(session.GameWorld.Balance.Items);
+            session.EquipmentCard.Draw(hud, session.GameWorld, session.Player, picture.Width, picture.Height, hintsShown);
         }
 
-        if (!state.BoonOpen && !session.Player.Menu.IsOpen && !travelWindow.IsOpen && !frozen)
+        if (hintsShown)
         {
             // The travel hint only where F offers nothing, so the two never share the line.
             var target = session.GameWorld.InteractionTarget(session.Player);
