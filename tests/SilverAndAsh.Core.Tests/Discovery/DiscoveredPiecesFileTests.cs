@@ -1,0 +1,143 @@
+using SilverAndAsh.Core.Discovery;
+using SilverAndAsh.Core.Gameplay;
+
+namespace SilverAndAsh.Core.Tests.Discovery;
+
+/// <summary>
+/// Issue #1312: the list of discovered pieces next to <c>settings.json</c>. Every test works in its own temporary folder, never in
+/// the real <c>LocalApplicationData</c> one.
+/// </summary>
+public sealed class DiscoveredPiecesFileTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"discovered-{Guid.NewGuid():N}");
+
+    private string FilePath => Path.Combine(_folder, "discovered.json");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+    }
+
+    private static readonly Equipment Blade = Equipment.Of(WeaponKind.SilverBlade);
+
+    [Fact]
+    public void Without_a_file_the_list_is_empty()
+    {
+        var pieces = DiscoveredPiecesFile.Load(FilePath);
+
+        Assert.Equal(0, pieces.Count);
+        Assert.False(pieces.Contains(Blade));
+    }
+
+    [Fact]
+    public void A_saved_list_is_read_back_and_the_folder_is_made()
+    {
+        var pieces = new DiscoveredPieces();
+        pieces.Add(Blade);
+
+        Assert.True(DiscoveredPiecesFile.Save(pieces, FilePath));
+
+        Assert.True(DiscoveredPiecesFile.Load(FilePath).Contains(Blade));
+        Assert.False(DiscoveredPiecesFile.Load(FilePath).Contains(Equipment.Of(WeaponKind.Rifle)));
+    }
+
+    [Fact]
+    public void Every_piece_has_its_own_stable_name_and_one_that_does_not_depend_on_a_number()
+    {
+        var names = Equipment.All.Select(DiscoveredPieces.NameOf).ToList();
+
+        Assert.Equal(names.Count, names.Distinct().Count());
+        Assert.Equal("Weapon.SilverBlade", DiscoveredPieces.NameOf(Blade));
+        Assert.All(names, name => Assert.DoesNotMatch(@"\d", name));
+        Assert.Equal(Equipment.All.Count, DiscoveredPieces.All().Count);
+    }
+
+    [Theory]
+    [InlineData("this is no json")]
+    [InlineData("")]
+    [InlineData("[1, 2, 3]")]
+    [InlineData("""{ "pieces": "Weapon.SilverBlade" }""")]
+    [InlineData("""{ "pieces": { "a": 1 } }""")]
+    [InlineData("""{ "version": 1 }""")]
+    public void A_broken_file_gives_an_empty_list_and_does_not_throw(string text)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, text);
+
+        Assert.Equal(0, DiscoveredPiecesFile.Load(FilePath).Count);
+    }
+
+    [Fact]
+    public void An_entry_that_is_no_text_is_skipped_and_the_others_are_kept()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, """{ "pieces": [ 7, null, "Weapon.SilverBlade", {"a":1}, "", true ] }""");
+
+        var pieces = DiscoveredPiecesFile.Load(FilePath);
+
+        Assert.Equal(1, pieces.Count);
+        Assert.True(pieces.Contains(Blade));
+    }
+
+    [Fact]
+    public void A_name_this_version_does_not_know_is_kept_and_written_back()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, """{ "pieces": [ "Weapon.FutureCannon", "Weapon.SilverBlade" ] }""");
+
+        var pieces = DiscoveredPiecesFile.Load(FilePath);
+        pieces.Add(Equipment.Of(WeaponKind.Rifle));
+        Assert.True(DiscoveredPiecesFile.Save(pieces, FilePath));
+
+        var again = DiscoveredPiecesFile.Load(FilePath);
+        Assert.Contains("Weapon.FutureCannon", again.Names);
+        Assert.True(again.Contains(Blade));
+        Assert.True(again.Contains(Equipment.Of(WeaponKind.Rifle)));
+        Assert.False(again.Contains(Equipment.Of(WeaponKind.Pistol)));
+    }
+
+    [Fact]
+    public void A_failed_write_gives_false_and_leaves_the_good_file_as_it_was()
+    {
+        var good = new DiscoveredPieces();
+        good.Add(Blade);
+        Assert.True(DiscoveredPiecesFile.Save(good, FilePath));
+        var before = File.ReadAllText(FilePath);
+
+        // The place the new content is written to first is blocked: a folder of that name.
+        Directory.CreateDirectory(FilePath + ".tmp");
+        var more = DiscoveredPiecesFile.Load(FilePath);
+        more.Add(Equipment.Of(WeaponKind.Rifle));
+
+        Assert.False(DiscoveredPiecesFile.Save(more, FilePath));
+        Assert.Equal(before, File.ReadAllText(FilePath));
+        Assert.Equal(1, DiscoveredPiecesFile.Load(FilePath).Count);
+
+        // Counter-test: with the block gone the same call works.
+        Directory.Delete(FilePath + ".tmp");
+        Assert.True(DiscoveredPiecesFile.Save(more, FilePath));
+        Assert.Equal(2, DiscoveredPiecesFile.Load(FilePath).Count);
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_made_gives_false()
+    {
+        Directory.CreateDirectory(_folder);
+        var blocker = Path.Combine(_folder, "blocker");
+        File.WriteAllText(blocker, "a file where a folder should be");
+
+        Assert.False(DiscoveredPiecesFile.Save(new DiscoveredPieces(), Path.Combine(blocker, "discovered.json")));
+    }
+
+    [Fact]
+    public void A_good_write_leaves_no_second_file_behind()
+    {
+        Assert.True(DiscoveredPiecesFile.Save(new DiscoveredPieces(["Weapon.SilverBlade"]), FilePath));
+        Assert.True(DiscoveredPiecesFile.Save(new DiscoveredPieces(["Weapon.SilverBlade", "Weapon.Rifle"]), FilePath));
+
+        Assert.Equal([FilePath], Directory.GetFiles(_folder));
+    }
+}

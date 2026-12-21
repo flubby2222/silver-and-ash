@@ -1,6 +1,7 @@
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Discovery;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Photos;
@@ -157,7 +158,11 @@ internal sealed class GameStart : IDisposable
         // The whole simulation (level, player, enemies) and its views live in the RunSession. "Start" on the title screen
         // begins a run with a new seed (unless --seed is given), so every run looks different; it goes into the log, so a
         // strange run can be repeated. Until then this world only stands in.
-        Session = new RunSession(newWorld(seed ?? Random.Shared.Next(), Balance), log, hud, runLogPath);
+        // The pieces this machine has found (issue #1312) sit next to settings.json. Photos, clips and bots never touch the file.
+        var discovery = photos is null
+            ? PieceDiscovery.FromFile(Path.Combine(Path.GetDirectoryName(settingsPath)!, "discovered.json"))
+            : PieceDiscovery.AllFound();
+        Session = new RunSession(newWorld(seed ?? Random.Shared.Next(), Balance), log, hud, runLogPath, discovery);
         screenEffectsView = new ScreenEffectsView();
         var input = new RaylibInput();
 

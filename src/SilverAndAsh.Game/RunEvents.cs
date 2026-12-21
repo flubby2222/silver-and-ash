@@ -52,6 +52,13 @@ internal sealed class RunEvents
             hud?.OnEvent(gameEvent, session.Player.Id);
         }
 
+        // The first find of a piece (issue #1312): its filter bursts into splinters; the sound is played by the tick loop.
+        session.Discovery.Observe(session.GameWorld);
+        foreach (var unlock in session.Discovery.Unlocks)
+        {
+            session.ShardView.Start(unlock, session.GameWorld.Ticks);
+        }
+
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
         session.ScreenEffects.Tick(session.Player);
 
