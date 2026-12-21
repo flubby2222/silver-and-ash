@@ -34,3 +34,13 @@ bt={k:bvh(objs[k]) for k in ("fittings","stock","barrel")}
 c=objs["cock"]
 ds={k:min((bt[k].find_nearest(c.matrix_world@v.co)[3]) for v in c.data.vertices) for k in bt}
 print("DUMP cock loc", tuple(c.location), "min dist to", {k:round(d,5) for k,d in ds.items()})
+import numpy as _np
+fo=objs["fittings"]; fv=_np.array([[v.co.x,v.co.z,-v.co.y] for v in fo.data.vertices])
+cv=_np.array([[(c.matrix_world@v.co).x,(c.matrix_world@v.co).z,-(c.matrix_world@v.co).y] for v in c.data.vertices])
+print("DUMP cock world lo",cv.min(0).round(4),"hi",cv.max(0).round(4))
+d=_np.linalg.norm(cv[:,None]-fv[None],axis=2); i,j=_np.unravel_index(d.argmin(),d.shape)
+print("DUMP nearest verts cock",cv[i].round(4),"fit",fv[j].round(4),"d",d.min().round(4))
+sv=_np.array([[v.co.x,v.co.z,-v.co.y] for v in objs["stock"].data.vertices])
+for z in (0.01,0.02,0.03):
+    s=sv[abs(sv[:,2]-z)<0.003]; print("DUMP stock z",z,"y max",s[:,1].max().round(4),"x",s[:,0].min().round(4),s[:,0].max().round(4))
+    s=fv[abs(fv[:,2]-z)<0.003]; print("DUMP fit z",z,"y max",s[:,1].max().round(4),"x",s[:,0].min().round(4),s[:,0].max().round(4))

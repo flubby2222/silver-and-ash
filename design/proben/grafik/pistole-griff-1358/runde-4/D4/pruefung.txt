@@ -1,0 +1,8 @@
+Schulter (0.25, -0.2, -0.9) Handachse (Entwurf) [0.08, 0.082, 0.993] Winkel zur Griffachse oben 58.8
+Anlegen ('daumen_ruhig Schub', [np.float64(0.0), np.float64(0.0), np.float64(0.0)], 'Abstand', [0.0097, 0.0045, 0.0144])
+Anlegen ('mittel', (0.0, 12.0, 90.0, 67.4))
+Anlegen ('ring', (1.0, 58.0, 77.5, 51.4))
+Anlegen ('klein', (3.0, 48.0, 65.0, 43.4))
+zeige (-28.0, 0.0, 10.0, 8.0) Rest 0.06 Schwimmhaut mm 0.0
+Handflaechen 285 Dreiecke Hand 484 Drehpunkt (Entwurf) [-0.0323, -0.0488, -0.1532]
+Dreiecke Modell {'stock': 368, 'barrel': 112, 'fittings': 684, 'cock': 126} Hand-Teile {'arm_cuff': 580, 'arm_forearm': 96}
