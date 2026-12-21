@@ -43,6 +43,11 @@ TABELLE = [
     dict(name="Whip", modell="whip_rest", ansicht="oben"),
     dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5),
     dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20),
+    # Gegenstaende (ItemKind), Issue #1345 Teil 2; Modelle erzeugt tools/models/gegenstaende.py
+    dict(name="HuntersBoots", modell="hunters_boots", ansicht="frei", az=40, el=14, hell=.6),
+    dict(name="IronFlask", modell="iron_flask", ansicht="seite", drehung=60),
+    dict(name="SilverRosary", modell="silver_rosary", ansicht="front"),
+    dict(name="QuickdrawHolster", modell="quickdraw_holster", ansicht="frei", az=8, el=6, hell=.6),
 ]
 INK = (16, 11, 20)
 
@@ -194,6 +199,9 @@ def main():
     tmp = tempfile.mkdtemp(prefix="kartenbild")
     for e in tabelle:
         if nur and e["name"] not in nur:
+            continue
+        if not os.path.exists(os.path.join(A.modelle, e["modell"] + ".glb")):
+            print("kartenbild", e["name"], "uebersprungen: Modell fehlt:", e["modell"])
             continue
         e = dict(e); e["rand"] = e.get("rand", 3) * A.faktor
         roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
