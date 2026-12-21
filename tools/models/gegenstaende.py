@@ -353,42 +353,54 @@ def build_eye():
 # --- 7. Blutegel: gekruemmter, geringelter Koerper, Maul mit Zaehnen ---------------------------------------------------
 
 def leech_atlas():
-    names = ["body", "band", "belly", "tooth", "mouth"]
+    names = ["body", "belly", "tooth", "mouth"]
     rects = grid_rects(names)
-    p = {"body": painter(ramp("Holz", [0, 1, 1, 2, 3]), base=.5, top=.3, foot=.2, light=.22),
-         "band": painter(ramp("Blutrot", [1, 2, 3, 3, 4]), base=.6, top=.3, foot=.15, light=.25),
-         "belly": painter(ramp("Blutrot", [0, 0, 1, 2]), base=.5, top=.2, foot=.1, light=.1),
+    soft = painter(ramp("Blutrot", [0, 1, 1, 2]), base=.45, top=.2, foot=.1, light=.1)
+    HOLZ = ramp("Holz", [0, 1])
+
+    def body(U, V_):                                                            # Segmentlinien quer zur Laenge, sonst glatt
+        idx = np.where((np.floor(V_ * 16) % 2) == 0, 0, 1)
+        belly = (U > .35) & (U < .65)                                           # Unterseite etwas heller
+        return HOLZ[idx]
+
+    p = {"body": body, "belly": soft,
          "tooth": painter(ramp("Haut/Knochen", [3, 4, 5, 6, 7]), base=.7, top=.2, foot=.1, light=.2),
          "mouth": painter(ramp("Blutrot", [0, 0, 1]), base=.4, top=.1, foot=.0, light=.0)}
     return rects, make_atlas(rects, p)
 
 
 def build_leech():
+    """Eingerollter Bogen wie das HUD-Zeichen (Vorderansicht, offen nach rechts unten), vorn schmal, hinten dick."""
     p = Part("leech", (0, 0, 0), rects_from_pixels(leech_atlas()[0], TEX))
-    n, R, cy = 11, .115, .13
-    pts = []
-    for k in range(n):                                                      # Halbkreis nach unten, Kopf hebt sich links
-        a = math.radians(200 + 140 * k / (n - 1) + 0)
-        pts.append((R * 1.15 * math.cos(a), cy + R * .95 * math.sin(a)))
-    for k, (x, y) in enumerate(pts):
+    n, m, R, cy = 15, 8, .095, .105
+    a0, a1 = 235.0, -40.0                                                   # Kopf oben links, Schwanz unten rechts
+    rings, cs, ts = [], [], []
+    for k in range(n):
         u = k / (n - 1)
-        r = .024 + .02 * math.sin(math.pi * (u * .9 + .08))
-        rect = "band" if k % 2 else "body"
-        frustum(p, x, y - r * .9, 0, r * .85, y, r * 1.15, 6, rect, 22.5)
-        frustum(p, x, y + r * .9, 0, r * .85, y, r * 1.15, 6, rect, 22.5)
-    hx, hy = pts[0]
-    tx, ty = pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]
-    l = math.hypot(tx, ty)
-    tx, ty = tx / l, ty / l
-    mx, my = hx + tx * .03, hy + ty * .03
+        a = math.radians(a0 + (a1 - a0) * u)
+        c = (R * math.cos(a), cy + R * math.sin(a))
+        t = (math.sin(a) * (1 if a1 < a0 else -1), -math.cos(a) * (1 if a1 < a0 else -1))   # Laufrichtung (Kopf -> Schwanz)
+        nx, ny = -t[1], t[0]
+        w = u * u * (3 - 2 * u)
+        r = .014 + .03 * w * (1 - .35 * u ** 6) + .004 * math.sin(math.pi * u)
+        ring = []
+        for q in range(m):
+            f = 2 * math.pi * q / m + math.radians(22.5)
+            ring.append(V(c[0] + r * math.cos(f) * nx, c[1] + r * math.cos(f) * ny, r * .92 * math.sin(f)))
+        rings.append(ring)
+        cs.append((c, r)); ts.append(t)
+    p.loft(rings, "body", cap_start=False, cap_end=True)
+    (hx, hy), hr = cs[0]
+    tx, ty = -ts[0][0], -ts[0][1]                                           # nach vorn, ueber den Kopf hinaus
     nx, ny = -ty, tx
-    p.prism(xy(-.012, [(mx + nx * .026 * c + tx * .0, my + ny * .026 * c) for c in (-1, -.5, .5, 1)] +
-              [(mx + tx * .022 + nx * .015 * c, my + ty * .022 + ny * .015 * c) for c in (1, -1)]), (0, 0, .024), "mouth") if False else None
-    frustum(p, mx, my - .02, 0, .02, my + .02, .02, 8, "mouth", 22.5)                         # dunkler Mund
-    for j in range(5):                                                                        # Zaehne im Fächer nach vorn
-        ang = math.radians(-70 + 35 * j)
-        dx, dy = tx * math.cos(ang) - ty * math.sin(ang), tx * math.sin(ang) + ty * math.cos(ang)
-        p.spike((mx + dx * .012, my + dy * .012, 0), (mx + dx * .05, my + dy * .05, 0), .006, "tooth", 4)
+    def ring_at(d, r):
+        return [V(hx + tx * d + r * math.cos(f) * nx, hy + ty * d + r * math.cos(f) * ny, r * math.sin(f))
+                for f in (2 * math.pi * q / m + math.radians(22.5) for q in range(m))]
+    p.loft([ring_at(0, hr * 1.1), ring_at(.012, hr * 1.2), ring_at(.02, hr * .9)], "mouth", cap_start=True, cap_end=True)  # rundes Saugmaul
+    for q in range(m):                                                      # Zahnkranz am Mundrand
+        f = 2 * math.pi * q / m
+        bx, by, bz = hx + tx * .012 + hr * 1.1 * math.cos(f) * nx, hy + ty * .012 + hr * 1.1 * math.cos(f) * ny, hr * 1.1 * math.sin(f)
+        p.spike((bx, by, bz), (bx + tx * .022, by + ty * .022, bz), .004, "tooth", 4)
     return [p]
 
 
