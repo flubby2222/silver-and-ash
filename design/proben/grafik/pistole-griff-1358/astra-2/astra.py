@@ -61,6 +61,13 @@ def build():
     cuff, fore = NS["build_hand_parts"]()
     mouth = np.array([30., -33., -56.])
     axis = unit([.52, -.39, -1.])
+    # Die Hand rückt nach rechts. Gegenversatz im Modell hält den Ärmel
+    # in Ruhe genau an seiner bisherigen Position im Kameraraum.
+    grip = Vector((.134565, -.075, .263))
+    roll = Matrix.Rotation(math.radians(15), 3, 'Z')
+    delta = roll.inverted() @ (Vector((.113, -.075, .271)) - grip)
+    shift = np.array(delta) / .0018
+    mouth += shift
     start = G(point(mouth))
     old = G(C(*arm._k_cuff_path("pistol")[0]))
     direction = G(point(axis)).normalized()
@@ -72,8 +79,7 @@ def build():
     rot = G(V(*arm.k_parameters("pistol")["rest_axis"])).rotation_difference(direction)
     for v in fore.bm.verts:
         v.co = rot @ v.co
-    grip = Vector((.084, -.064, .268))
-    shoulder = grip + Matrix.Rotation(math.radians(15), 3, 'Z') @ (
+    shoulder = grip + roll @ (
         Vector(mouth)*.0018 + Vector(axis)*1.1)
     print("AST Schulter", tuple(round(x, 6) for x in shoulder))
     sleeve = cuff.build(coll, cloth, smooth=True)
@@ -106,7 +112,7 @@ def build():
     wrist = []
     # Fächer vom schmalen Handgelenk zu den vier Fingergrundgelenken.
     sweep("Hand", [(*mouth,13,11),(*(mouth-axis*8),15,12),
-                   (22,-26,-41,18,12),(17,-22,-35,22,10),(16,-23,-26,23,8),
+                   (21,-26,-40,17,11),(17,-22,-35,22,10),(16,-23,-26,23,8),
                    (17,-24,-17,21,7.5),(17,-21,-9,14,5.5)], sides=16)
     sweep("Ballen", [(15,-24,-48,10,9),(3,-16,-41,13,11),(-2,-11,-32,12,10),
                      (-6,-7,-24,9,8),(-9,-7,-19,7,6)])
@@ -210,6 +216,8 @@ def build():
     collisions = [(i,j) for i,j in surface.overlap(surface)
                   if i<j and set(joined.faces[i].verts).isdisjoint(joined.faces[j].verts)]
     print("AST Selbstschnitte", len(collisions))
+    for i,j in collisions[:3]:
+        print("AST Kollision",xyz2(joined.faces[i].calc_center_median()),xyz2(joined.faces[j].calc_center_median()))
     assert not collisions
     assert all(e.is_contiguous for e in joined.edges) and joined.calc_volume(signed=True)>0
     assert len(bmesh.ops.find_doubles(joined,verts=list(joined.verts),dist=1e-8)["targetmap"])==0

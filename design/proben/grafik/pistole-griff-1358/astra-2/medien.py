@@ -14,7 +14,8 @@ def label(text, x, y=10, size=32, color="white"):
 inputs = ["-i", out.parent/"astra/vergleich.png"]
 for name in ("rest-blade-pistol", "pistol-recoil", "hud-reload-mid"):
     inputs.extend(["-i", photos/name/(name+".png")])
-titles = [label("Runde 2", 10)]
+(out/"FINAL.png").write_bytes((photos/"rest-blade-pistol/rest-blade-pistol.png").read_bytes())
+titles = [label("Runde 2  /  FINAL", 10, size=28)]
 for name, x in zip(("Ruhe", "Schuss", "Nachladen"), (300, 870, 1440)):
     titles.append(label(name, x, size=30, color="yellow"))
 sheet = (

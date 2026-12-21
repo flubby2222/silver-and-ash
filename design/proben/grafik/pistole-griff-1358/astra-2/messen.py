@@ -50,11 +50,15 @@ def angle(a,b):
     return math.degrees(math.acos(min(1,dot/math.hypot(*a)/math.hypot(*b))))
 
 pivot,vertices,_ = hand["arm_forearm"]
+# Gegenversatz des Ärmels im Dateisystem mit gespiegelter x-Achse.
+r = math.radians(15)
+shift = (.021565*math.cos(r), .021565*math.sin(r), .008)
+mouth = tuple(x+y for x,y in zip((-.054,-.0594,-.1008),shift))
 direction = (-.52,-.39,-1)
 end = max(vertices,key=lambda p: math.hypot(*p))
 print("Unterarm zur Handachse in Ruhe (Grad)", angle(direction,end))
 print("Manschette zur Handachse (Grad)", angle(direction,
-      [a-b for a,b in zip(pivot,(-.054,-.0594,-.1008))]))
+      [a-b for a,b in zip(pivot,mouth)]))
 
 # Waffe und Manschette mit Hand sind starr. Das bewegliche Rohr prüfen die Core-Tests.
 def points(parts):
@@ -65,7 +69,7 @@ def depth(p, kick, env, click):
     roll = math.radians(15-25*env)
     lift = math.radians(14*kick+40*env)
     up = -x*math.sin(roll)+y*math.cos(roll)
-    return (.268-.035*kick-.020*env-click+z*math.cos(lift)-up*math.sin(lift))*.5
+    return (.263-.035*kick-.020*env-click+z*math.cos(lift)-up*math.sin(lift))*.5
 
 def poses():
     for i in range(101):
@@ -86,8 +90,8 @@ def orientation(p, kick, env):
             z*math.cos(a)-up*math.sin(a))
 
 def joint(kick, env, click, tap):
-    offset = (.084+.01*env, -.064+.012*kick+click-tap, .268-.035*kick-.02*env-click)
-    shoulder = (.707877,-.330709,-.755088)
+    offset = (.134565+.01*env, -.075+.012*kick+click-tap, .263-.035*kick-.02*env-click)
+    shoulder = (.736877,-.341709,-.752088)
     axis = [s-t-v for s,t,v in zip(shoulder,offset,orientation(pivot,kick,env))]
     return angle(orientation(direction,kick,env),axis)
 
@@ -98,7 +102,7 @@ print("Drehung am Ärmelgelenk (Grad)", "Ruhe", joint(0,0,0,0),
 # Innerhalb des Bilds gilt z >= x / tan(horizontaler halber Öffnungswinkel).
 def lower_bound(ps):
     halfwidth = math.tan(math.radians(35))*16/9
-    return min((.084+.01*e-x*math.cos(r)-y*math.sin(r))*.5/halfwidth
+    return min((.134565+.01*e-x*math.cos(r)-y*math.sin(r))*.5/halfwidth
                for _,e,_ in poses() for r in [math.radians(15-25*e)] for x,y,z in ps)
 
 cuff_faces = tris(hand["arm_cuff"])
@@ -132,13 +136,33 @@ previous = out.parent/"astra"
 assert (out/"pistol.glb").read_bytes() == (previous/"pistol.glb").read_bytes()
 assert fabric == pixels(previous/"pistol_hand.glb")
 original = read(previous/"pistol_hand.glb")
-assert triangles(hand["arm_forearm"]) == triangles(original["arm_forearm"])
+def check_shift(a,b):
+    assert len(a)==len(b)
+    error = max(math.dist(p,tuple(x+y for x,y in zip(q,shift)))
+                for t,u in zip(a,b) for p,q in zip(t,u))
+    print("Abweichung Arm in Ruhe (mm)",error*1000)
+    assert error < 1e-6
+
+check_shift(tris(hand["arm_forearm"]),tris(original["arm_forearm"]))
 old = tris(original["arm_cuff"])
-assert old[:96] == cuff_faces[:96]
+check_shift(cuff_faces[:96],old[:96])
 parts = sorted(components(cuff_faces[96:]),key=len)
 prior = sorted(components(old[96:]),key=len)
 print("Teilnetze vorher/nachher",list(map(len,prior)),list(map(len,parts)))
-for part in parts[:-1]:
+# Der Ballen weicht der Manschette nur entlang der Unterarmachse aus.
+def vertices_of(part):
+    return {p for face in part for p in face}
+
+before = vertices_of(prior[0])
+after = vertices_of(parts[0])
+assert len(before) == len(after) == 52
+moves = []
+for p in after - before:
+    q = max(before - after, key=lambda v: angle([x-y for x,y in zip(p,v)],direction))
+    moves.append(math.dist(q,p))
+    assert angle([x-y for x,y in zip(p,q)], direction) > 179.99
+print("Ballen",len(moves),"Punkte versetzt, maximal (mm)",max(moves)*1000)
+for part in parts[1:-1]:
     assert sorted(part) in [sorted(t) for t in prior]
 back = parts[-1]
 edges = Counter((a,b) for t in back for a,b in zip(t,t[1:]+t[:1]))
@@ -162,7 +186,7 @@ def barrel_angles(grip):
         result.append(round(math.degrees(math.atan2(y1-y0,x0-x1)),1))
     return result
 
-for grip in ((.095,-.08,.18),(.106,-.026,.265),(.084,-.064,.268)):
+for grip in ((.095,-.08,.18),(.106,-.026,.265),(.134565,-.075,.263)):
     print("Neigung der Laufachse",grip,barrel_angles(grip))
 
 # Heller Rüschensaum im Vergleichsblatt. Nur die zusammenhängende Fläche
@@ -195,7 +219,7 @@ width = data[0]
 rgba = als_rgba(*data)
 seeds = [[(370,291),(375,302),(410,290)],
          [(470,238),(495,262),(457,309)],
-         [(442,278),(459,302),None]]
+         [(503,292),(515,311),None]]
 for i,row in enumerate(seeds):
     for j,seed in enumerate(row):
         if seed:
@@ -206,8 +230,8 @@ for i,row in enumerate(seeds):
 def reload_projection(p):
     x,y,z = orientation(p,0,1)
     f = 240/math.tan(math.radians(35))
-    return (427+f*(x+.094)/(z+.248),240-f*(y-.064)/(z+.248))
+    return (427+f*(x+.144565)/(z+.243),240-f*(y-.075)/(z+.243))
 
 rim_points = {p for face in cuff_faces[:96] for p in face}
-projection = [reload_projection(p) for p in rim_points if orientation(p,0,1)[2]+.248>.01]
+projection = [reload_projection(p) for p in rim_points if orientation(p,0,1)[2]+.243>.01]
 print("Projektion", min(x for x,y in projection)/8.54,min(y for x,y in projection)/4.8)
