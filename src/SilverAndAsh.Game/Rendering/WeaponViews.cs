@@ -166,7 +166,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             // The blade thrusts (issue #977): its pose follows the table of the thrust by the raw swing, and its sleeve stays on the grip.
             var thrust = WeaponPose.Thrusts(_hands.Melee);
             var pose = thrust ? BladeThrust.Pose(_hands.Swing) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
-            var grip = thrust ? BladeThrust.Placed(pose, modelMotion) : pose * modelMotion;
+            var grip = thrust ? BladeThrust.Placed(pose, HandsMotion.ModelMotion(_hands.Soft)) * _camera : pose * modelMotion;
             var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
             if (models.TryGetStrike(_hands.Melee, out var strike))
             {
