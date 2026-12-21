@@ -122,6 +122,54 @@ public sealed class PieceDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public void A_weapon_taken_from_the_floor_into_the_bag_counts_as_found()
+    {
+        var world = FloorWorld(weapon: WeaponKind.Rifle);
+        for (var slot = 0; slot < Player.RangedSlotCount; slot++)
+        {
+            if (world.Player.RangedSlots[slot] is null)
+            {
+                world.Player.Equip(slot, WeaponKind.Blunderbuss);
+            }
+        }
+
+        var discovery = PieceDiscovery.InMemory();
+        world.Tick(TakeIt);
+        discovery.Observe(world);
+
+        Assert.Equal(WeaponKind.Rifle, world.Player.Bag[0]);
+        Assert.True(discovery.IsDiscovered(Equipment.Of(WeaponKind.Rifle)));
+        Assert.Empty(discovery.Unlocks);
+    }
+
+    [Fact]
+    public void An_item_taken_from_the_floor_counts_as_found()
+    {
+        var world = FloorWorld(item: ItemKind.Leech);
+        var discovery = PieceDiscovery.InMemory();
+        Assert.False(discovery.IsDiscovered(Equipment.Of(ItemKind.Leech)));
+
+        world.Tick(TakeIt);
+        discovery.Observe(world);
+
+        Assert.Equal([ItemKind.Leech], world.Player.Items);
+        Assert.True(discovery.IsDiscovered(Equipment.Of(ItemKind.Leech)));
+        Assert.Empty(discovery.Unlocks);
+    }
+
+    [Fact]
+    public void A_piece_that_is_not_taken_from_the_floor_stays_unfound()
+    {
+        var world = FloorWorld(weapon: WeaponKind.Rifle);
+        var discovery = PieceDiscovery.InMemory();
+
+        world.Tick(PlayerInput.None);
+        discovery.Observe(world);
+
+        Assert.False(discovery.IsDiscovered(Equipment.Of(WeaponKind.Rifle)));
+    }
+
+    [Fact]
     public void A_piece_that_is_found_by_another_route_before_the_burst_has_no_unlock_in_the_chest()
     {
         var world = Chest();
@@ -211,6 +259,23 @@ public sealed class PieceDiscoveryTests : IDisposable
         }
 
         throw new InvalidOperationException("The piece never could be taken.");
+    }
+
+    private static readonly PlayerInput TakeIt = PlayerInput.None with { Interact = true };
+
+    // A small room whose floor holds one piece at the player's feet; the player looks down at it (as EquipmentPickupTests do).
+    private static GameWorld FloorWorld(WeaponKind? weapon = null, ItemKind? item = null)
+    {
+        var level = LevelParser.Parse("...\n.P.\n...\n...\n...");
+        var feet = level.CellCenter(1, 1);
+        var world = new GameWorld(level, 1)
+        {
+            Showroom = new ShowroomExhibits(null, [], [],
+                weapon is { } kind ? [new ExhibitWeapon(kind, feet)] : [],
+                item is { } found ? [new ExhibitItem(found, feet)] : []),
+        };
+        world.Player.Look(PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
+        return world;
     }
 
     private static string Snapshot(GameWorld world) =>
