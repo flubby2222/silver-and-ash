@@ -1,0 +1,122 @@
+[
+{
+"name": "HuntersBootsA",
+"modell": "hunters_boots_a",
+"az": 0,
+"el": 5,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "HuntersBootsA_s",
+"modell": "hunters_boots_a",
+"az": -20,
+"el": 10,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "HuntersBootsB",
+"modell": "hunters_boots_b",
+"az": 0,
+"el": 5,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "HuntersBootsB_s",
+"modell": "hunters_boots_b",
+"az": -20,
+"el": 10,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Holz",
+"Eisen"
+],
+"spreizen": [
+30,
+150
+]
+},
+{
+"name": "ParryShieldA",
+"modell": "parry_shield_a",
+"az": 85,
+"el": 10,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Eisen",
+"Holz",
+"Messing/Gold"
+],
+"spreizen": null
+},
+{
+"name": "ParryShieldA_s",
+"modell": "parry_shield_a",
+"az": 65,
+"el": 10,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Eisen",
+"Holz",
+"Messing/Gold"
+],
+"spreizen": null
+},
+{
+"name": "ParryShieldB",
+"modell": "parry_shield_b",
+"az": 85,
+"el": 10,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Eisen",
+"Holz",
+"Messing/Gold"
+],
+"spreizen": null
+},
+{
+"name": "ParryShieldB_s",
+"modell": "parry_shield_b",
+"az": 65,
+"el": 10,
+"ansicht": "frei",
+"hell": 0.5,
+"reihen": [
+"Eisen",
+"Holz",
+"Messing/Gold"
+],
+"spreizen": null
+}
+]
