@@ -60,7 +60,7 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
-    /// Blade Parry (issue #196): a swing of <paramref name="attacker"/>, who carries the item, shatters every blood bolt
+    /// Parry Shield (issue #196): a swing of <paramref name="attacker"/>, who carries the item, shatters every blood bolt
     /// in its weapon's cone - as it would hit a body there (<see cref="MeleeStrike"/>; the ball counts as a body as tall
     /// and wide as itself). A shattered bolt does no more damage; it is gone at the end of this tick's
     /// <see cref="MoveProjectiles"/>. Without the item a swing passes through bolts as before.

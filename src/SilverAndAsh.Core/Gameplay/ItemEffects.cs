@@ -52,7 +52,7 @@ public static class ItemEffects
             : ticks;
     }
 
-    /// <summary>Blade Parry (issue #196): true if a melee swing of this player shatters the blood bolts in its cone.</summary>
+    /// <summary>Parry Shield (issue #196): true if a melee swing of this player shatters the blood bolts in its cone.</summary>
     public static bool ShattersBolts(IReadOnlyCollection<ItemKind> items)
     {
         ArgumentNullException.ThrowIfNull(items);

@@ -42,7 +42,7 @@ Quelle der Tabelle: `Weapons.Info` (Name, Hand, Güte) und die Abschnitte der Wa
 - Hunting Axe: `balance:huntersAxe.damage`, `balance:huntersAxe.angle`.
 - Whip: `balance:whip.range`, `balance:whip.angle`, `balance:whip.pullTo`; zieht Ghule und Fledermäuse bis `pullTo` Meter vor den Spieler heran, ein schon näherer Gegner bleibt stehen (`PullIn`).
 
-Das Item Blade Parry zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.ShatterBolts`; es hat keinen eigenen Wert, Kommentar in [balance.json](../../assets/balance.json)). Sie hat nichts mit dem geplanten Parade-Zustand zu tun (siehe [Trefferzustände](trefferzustaende.md)).
+Das Item Parry Shield zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.ShatterBolts`; es hat keinen eigenen Wert, Kommentar in [balance.json](../../assets/balance.json)). Sie hat nichts mit dem geplanten Parade-Zustand zu tun (siehe [Trefferzustände](trefferzustaende.md)).
 
 ## Fernkampf (ist so)
 
