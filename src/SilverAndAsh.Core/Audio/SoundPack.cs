@@ -104,6 +104,15 @@ public sealed class SoundPack
         [SoundKind.EquipmentTaken] = ["p1-aufheben-ausruestung.wav"],
         [SoundKind.VampiricEquipmentTaken] = ["p1-aufheben-ausruestung.wav"],
 
+        // Issue #1340: the reveal of a chest's contents, version B2 (and F3 for the first find) of the listening test of issue
+        // #1310 (tools/audio/kistenklang.py). One file per tier from the lid being open; each tier plays the lower ones through.
+        [SoundKind.ChestRevealCommon] = ["kiste-enthuellung-1-common.wav"],
+        [SoundKind.ChestRevealRare] = ["kiste-enthuellung-2-rare.wav"],
+        [SoundKind.ChestRevealEpic] = ["kiste-enthuellung-3-epic.wav"],
+        [SoundKind.ChestRevealLegendary] = ["kiste-enthuellung-4-legendary.wav"],
+        [SoundKind.ChestRevealVampiric] = ["kiste-enthuellung-5-vampiric.wav"],
+        [SoundKind.PieceUnlocked] = ["kiste-freigeschaltet.wav"],
+
         // Issue #1333: set J-b of the listening test of issue #1262 (tools/audio/levelaufstieg.py): the level up's run, and
         // after it the skill point's answer. Several level ups in one tick play each once, like every other set.
         [SoundKind.LevelUp] = ["levelaufstieg.wav"],

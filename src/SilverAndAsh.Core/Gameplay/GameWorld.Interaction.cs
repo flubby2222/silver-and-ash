@@ -149,6 +149,11 @@ public sealed partial class GameWorld
         var piece = chosen ?? LootPool.Draw(chest.Plan.Tier, item: kind, exact: kind is not null, highestTier: chest.Plan.HighestTier);
         var drop = DropEquipment(piece, 0, chest.Position + new Vector3(0f, ChestRevealTiming.HoverHeight, 0f));
         drop?.BeginReveal(chest.Id, ChestRevealTiming.TotalTicks(drop.Piece.Tier));
+
+        if (drop is not null)
+        {
+            _events.Add(new ChestRevealStarted(chest.Id, drop.Piece.Tier) { Place = chest.Position });
+        }
     }
 
     /// <summary>
