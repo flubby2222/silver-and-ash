@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// </summary>
 public static class ChestRevealTiming
 {
-    /// <summary>The tick (counted from the open lid) of the first strike; half a second more than in round 3 of the trial.</summary>
+    /// <summary>The tick (counted from the open lid) of the first strike; half a second more than in round 4 of the trial.</summary>
     public const int FirstStrike = 50;
 
     /// <summary>Ticks between two strikes.</summary>

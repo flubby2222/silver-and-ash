@@ -114,6 +114,7 @@ internal static class ChestRevealView
                 var width = (0.07f + (0.008f * count)) * amount * widthFactor * 1.1f;
                 var origin = new Vector3(side * (0.04f + (0.03f * rank)), PlaneTop + 0.012f, RayDepth - (0.01f * rank));
                 DrawRay(yaw, origin, angle, length, width, colour);
+                DrawEmber(yaw, origin, width, colour);
             }
         }
 
@@ -129,7 +130,8 @@ internal static class ChestRevealView
         for (var row = 0; row < rows; row++)
         {
             var fraction = row / (float)Math.Max(rows, 1);
-            var density = 1f - (0.8f * fraction * fraction);
+            // The foot fades in so the ray does not end in a hard edge on the contents.
+            var density = (1f - (0.8f * fraction * fraction)) * ChestReveal.RayFootDensity((row + 0.5f) / Math.Max(rows, 1));
             for (var column = 0; column < columns; column++)
             {
                 var u = columns == 1 ? 0f : ((column / (float)(columns - 1)) * 2f) - 1f;
@@ -143,6 +145,26 @@ internal static class ChestRevealView
                 var paint = core ? Mix(colour, 0.55f) : colour;
                 var centre = origin + (along * ((row + 0.5f) * Cell)) + (across * (u * width * 0.5f));
                 Cell2(yaw, centre, paint);
+            }
+        }
+    }
+
+    // The glow of a ray's foot on the contents, in the ray colour: two dithered rows lying flat on the plane.
+    private static void DrawEmber(Matrix4x4 yaw, Vector3 origin, float width, Color colour)
+    {
+        var columns = Math.Max(2, (int)(width * 1.6f / Cell));
+        for (var row = 0; row < 2; row++)
+        {
+            for (var column = 0; column < columns; column++)
+            {
+                var u = (((column + 0.5f) / columns) * 2f) - 1f;
+                var thin = (row == 0 ? 1f : 0.5f) * (1f - (0.6f * MathF.Abs(u)));
+                if (thin * 16f <= Bayer[row & 3, column & 3])
+                {
+                    continue;
+                }
+
+                Cell2(yaw, origin + new Vector3(u * width * 0.8f, (row - 0.5f) * Cell, 0f), colour);
             }
         }
     }

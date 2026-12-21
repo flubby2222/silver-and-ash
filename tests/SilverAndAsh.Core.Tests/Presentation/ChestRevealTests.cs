@@ -78,4 +78,19 @@ public class ChestRevealTests
             Assert.All(shown, index => Assert.InRange(index, 0, all.Count - 1));
         }
     }
+
+    [Fact]
+    public void A_ray_has_no_density_at_its_foot_and_is_full_from_the_end_of_the_foot_on()
+    {
+        Assert.Equal(0f, ChestReveal.RayFootDensity(0f));
+        Assert.Equal(1f, ChestReveal.RayFootDensity(ChestReveal.RayFootShare));
+        Assert.Equal(1f, ChestReveal.RayFootDensity(0.7f));
+        var previous = -1f;
+        for (var step = 0; step <= 16; step++)
+        {
+            var density = ChestReveal.RayFootDensity(ChestReveal.RayFootShare * step / 16f);
+            Assert.True(density > previous || step == 0 && density == 0f, "the foot fades in steadily");
+            previous = density;
+        }
+    }
 }

@@ -65,7 +65,7 @@ public class ChestTests
     }
 
     [Fact]
-    public void F_opens_the_chest_and_its_contents_jump_out_towards_the_player()
+    public void F_opens_the_chest_and_its_contents_hover_above_it_for_the_reveal()
     {
         var world = World(Plan());
         StandBeforeChest(world);

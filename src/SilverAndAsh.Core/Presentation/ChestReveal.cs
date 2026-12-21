@@ -38,6 +38,16 @@ public static class ChestReveal
     /// <summary>Ticks in which the rays of a stage fade out before the next strike (they start <see cref="Hold"/> ticks before it).</summary>
     public const int RayFade = 6;
 
+    /// <summary>The share of a ray's length, from its foot, over which it fades in (the cut edge where it meets the contents is hidden).</summary>
+    public const float RayFootShare = 0.16f;
+
+    /// <summary>How steeply the foot of a ray fades in (the density grows with this power of the way through the foot).</summary>
+    public const float RayFootExponent = 1.5f;
+
+    /// <summary>The density of a ray at <paramref name="fraction"/> of its length (0 at the foot, 1 at the tip): 0 at the foot, full from <see cref="RayFootShare"/> on.</summary>
+    public static float RayFootDensity(float fraction) =>
+        fraction >= RayFootShare ? 1f : MathF.Pow(Math.Max(fraction, 0f) / RayFootShare, RayFootExponent);
+
     /// <summary>Ticks the piece itself stands in the flash spot at the end of the flashing.</summary>
     public const int PieceStands = 14;
 
