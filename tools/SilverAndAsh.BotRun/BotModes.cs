@@ -10,7 +10,7 @@ internal static class BotModes
         new("death", "die in a sealed arena and in the boss fight, restart, walk in again", DeathAndRestart.Run),
         new("boss", "run to the boss (antechamber, teleporters, boss door), win, climb the stairs", BossRun.Run),
         new("slam", "the boss door slams shut with a body in its doorway (player, ghoul, bat, Gorm): nobody in the stone", DoorSlam.Run),
-        new("bat", "a bat at the boss portal: knocked at the stone, flying round a player there, falling dead onto a plinth", PortalBat.Run),
+        new("bat", "a bat at the boss portal: knocked at the stone, flying round a player there, falling dead beside and onto a buttress", PortalBat.Run),
         new("stuck", "stand still in every arena and the boss room: no enemy that hunts a player may hang without attacking", stuck.Run, stuck.PrintLongest),
         new("knives", "the throwing knives from the start and from the middle of every room, all round, level, up and down: stuck limit, range, no knife in the stone", KnifeThrows.Run),
         new("seeds", "build every level twice: failures, generator tries, same level for the same seed", SeedProbe.Run, SeedProbe.PrintAttemptNote),
