@@ -279,7 +279,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             return;
         }
 
-        if (_hands.Ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } knife, PistolHand: { } knifeHand })
+        if (_hands.Ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } knife, KnifeSleeve: { } knifeHand })
         {
             DrawKnivesModel(knife, knifeHand);
             return;

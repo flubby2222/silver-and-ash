@@ -46,6 +46,9 @@ internal sealed class WeaponModels : IDisposable
     /// <summary>The throwing knife in the hand, cut off behind the cuff (issue #821); null together with <see cref="Knife"/> if either is missing.</summary>
     public TexturedModel? KnifeHand { get; private set; }
 
+    /// <summary>The sleeve of the throwing knives (the old pistol hand, kept for them, #1358); set together with <see cref="KnifeHand"/>.</summary>
+    public TexturedModel? KnifeSleeve { get; private set; }
+
     /// <summary>The whole throwing knife, for the flight and for what it sticks in (issue #821).</summary>
     public TexturedModel? Knife { get; private set; }
 
@@ -161,21 +164,25 @@ internal sealed class WeaponModels : IDisposable
     {
         var hand = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.HandFile), ThrowingKnivesPose.Parts, log);
         var whole = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.KnifeFile), ThrowingKnivesPose.Parts, log);
-        if (hand is not null && whole is not null)
+        var sleeve = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.SleeveFile), WeaponPose.HandParts, log);
+        if (hand is not null && whole is not null && sleeve is not null)
         {
             KnifeHand = hand;
+            KnifeSleeve = sleeve;
             Knife = whole;
         }
         else
         {
             hand?.Dispose();
             whole?.Dispose();
+            sleeve?.Dispose();
         }
     }
 
     public void Dispose()
     {
         KnifeHand?.Dispose();
+        KnifeSleeve?.Dispose();
         Knife?.Dispose();
         foreach (var model in _long.Values)
         {
