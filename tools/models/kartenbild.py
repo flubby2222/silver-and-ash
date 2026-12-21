@@ -47,7 +47,8 @@ TABELLE = [
     dict(name="HuntersBoots", modell="hunters_boots", ansicht="frei", az=40, el=14, hell=.6),
     dict(name="IronFlask", modell="iron_flask", ansicht="seite", drehung=60),
     dict(name="SilverRosary", modell="silver_rosary", ansicht="front"),
-    dict(name="QuickdrawHolster", modell="quickdraw_holster", ansicht="frei", az=8, el=6, hell=.6),
+    dict(name="QuickdrawHolster", modell="quickdraw_holster", ansicht="seite", hell=.6),
+    dict(name="QuickdrawHolsterB", modell="quickdraw_holster_b", ansicht="seite", hell=.6),
 ]
 INK = (16, 11, 20)
 

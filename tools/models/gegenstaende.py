@@ -30,7 +30,7 @@ STEEL = ramp("Eisen", [1, 2, 4, 5, 6])
 SILVER = ramp("Eisen", [2, 3, 5, 6, 7])
 LEATHER = ramp("Holz", [0, 1, 2, 3, 4, 5])
 DARKLEATHER = ramp("Holz", [0, 1, 1, 2, 3])
-GRIP = ramp("Holz", [1, 2, 3, 4, 5, 6])
+GRIP = ramp("Holz", [0, 0, 1, 2, 3])
 BLOOD = ramp("Blutrot", [1, 2, 3, 4, 5])
 
 
@@ -204,29 +204,43 @@ def holster_atlas():
     rects = grid_rects(names)
     p = {"belt": painter(DARKLEATHER, base=.6, top=.2, foot=.1, light=.2, frame=(.07, 0)),
          "pouch": painter(LEATHER, base=.5, top=.25, foot=.2, light=.2, frame=(.06, 1)),
-         "grip": painter(GRIP, base=.55, top=.25, foot=.2, light=.2, stripes=(6, .12)),
+         "grip": painter(GRIP, base=.45, top=.25, foot=.2, light=.2, stripes=(6, .12)),
          "brass": painter(BRASS, base=.62, top=.25, foot=.2, light=.2),
          "iron": painter(IRON, base=.6, top=.25, foot=.2, light=.2),
          "strap": painter(DARKLEATHER, base=.6, top=.2, foot=.1, light=.2, frame=(.1, 2))}
     return rects, make_atlas(rects, p)
 
 
-def build_holster():
-    """Hueftholster, Seitenansicht (+z rechts): kurzes Guertelstueck, breite Ledertasche darunter, Pistolengriff ragt oben nach hinten."""
-    p = Part("holster", (0, 0, 0), rects_from_pixels(holster_atlas()[0], TEX))
+def holster_stueck(p, tilt):
+    """Pistole (Form wie assets/models/pistol: langer Lauf, nach hinten abfallender Griff) in Lederhuelle, Lauf nach +z.
+    tilt: Grad, mit denen Pistole samt Huelle um den Aufhaenger gekippt wird (negativ = Muendung nach unten)."""
     pl = lambda x, pts: [(x, y, z) for z, y in pts]
-    p.box((-.012, -.034, -.11), (.022, .022, .11), "belt")                        # Guertelstueck
-    p.box((-.017, -.028, .06), (-.012, .016, .095), "brass")                      # Schnalle
-    body = [(-.07, -.03), (.075, -.03), (.095, -.1), (.07, -.16), (-.02, -.175), (-.075, -.15), (-.09, -.09)]
-    p.prism(pl(-.03, body), (.06, 0, 0), "pouch")                                # Tasche
-    inner = [(z * .78, (y + .09) * .78 - .09) for z, y in body]
-    p.prism(pl(-.036, inner), (.008, 0, 0), "strap")                             # Beschlagplatte vorn
-    p.box((-.036, -.172, -.03), (.03, -.152, .05), "iron")                       # Ortband unten
-    grip = [(-.075, -.03), (-.14, .1), (-.08, .115), (-.03, -.005)]
-    p.prism(pl(-.016, grip), (.032, 0, 0), "grip")                               # Griff, ragt oben nach hinten heraus
-    p.box((-.022, .098, -.152), (.018, .122, -.074), "brass")                    # Griffkappe
-    p.box((-.012, -.02, -.04), (.0, .075, .04), "iron")                          # Hahn / Verschluss oben
-    p.box((-.04, -.115, .035), (-.034, -.082, .07), "brass")                     # Druckknopf
+    before = set(p.bm.verts)
+    p.box((-.011, -.011, .0), (.011, .011, .19), "iron")                                   # Lauf (steckt in der Huelle)
+    grip = [(.03, .03), (-.03, .032), (-.075, .02), (-.108, -.02), (-.104, -.082), (-.078, -.086), (-.046, -.03), (.03, -.012)]
+    p.prism(pl(-.012, grip), (.024, 0, 0), "grip")                                         # Schaft mit Griff
+    p.box((-.014, -.092, -.11), (.014, -.076, -.072), "brass")                             # Griffkappe
+    p.box((-.006, .03, -.058), (.006, .062, -.03), "iron")                                 # Hahn
+    p.box((-.006, -.03, -.02), (.006, -.018, .02), "iron")                                 # Abzugsbuegel
+    sheath = [(-.012, .036), (.2, .03), (.22, .0), (.2, -.03), (-.012, -.034)]
+    p.prism(pl(-.02, sheath), (.04, 0, 0), "pouch")                                        # Huelle folgt Lauf und Rahmen
+    p.prism(pl(-.024, [(-.012, .036), (.03, .035), (.03, -.033), (-.012, -.034)]), (.004, 0, 0), "belt")  # Mundstueck, dunkler
+    p.box((-.024, -.034, .2), (.02, .034, .23), "iron")                                    # Ortband
+    p.box((-.024, -.006, .09), (-.02, .006, .12), "brass")                                 # Niete
+    moved(p, before, lambda q: rot_x(q, tilt, .0, .0))
+
+
+def build_holster(tilt=0, name="holster"):
+    """Guertelholster, Seitenansicht (+z rechts): Pistole liegt in Lederhuelle am Guertel (oben), Griff ragt nach hinten heraus."""
+    p = Part(name, (0, 0, 0), rects_from_pixels(holster_atlas()[0], TEX))
+    p.box((-.014, .1, -.12), (.024, .15, .25), "belt")                                     # Guertel
+    p.box((-.019, .106, .2), (-.014, .144, .235), "brass")                                 # Schnalle
+    if tilt == 0:
+        for z in (.02, .16):                                                               # zwei Schlaufen
+            p.box((-.026, .036, z - .014), (.032, .106, z + .014), "strap")
+    else:
+        p.box((-.026, .0, -.03), (.032, .106, -.002), "strap")                             # eine Schlaufe zur drehenden Huelle
+    holster_stueck(p, tilt)
     return [p]
 
 
@@ -235,6 +249,7 @@ BUILD = {
     "IronFlask": (build_flask, flask_atlas),
     "SilverRosary": (build_rosary, rosary_atlas),
     "QuickdrawHolster": (build_holster, holster_atlas),
+    "QuickdrawHolsterB": (lambda: build_holster(-40, "holsterb"), holster_atlas),
 }
 ANSICHT = {"HuntersBoots": "seite", "IronFlask": "seite", "SilverRosary": "front", "QuickdrawHolster": "seite"}
 
