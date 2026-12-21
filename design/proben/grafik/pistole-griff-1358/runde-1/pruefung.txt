@@ -1,0 +1,16 @@
+B barrel: Dreiecke vor z=0.04: alt 88, neu 88, gleich: True
+B cock: Dreiecke vor z=0.04: alt 0, neu 0, gleich: True
+B stock: Dreiecke vor z=0.04: alt 40, neu 40, gleich: True
+B fittings: Dreiecke vor z=0.04: alt 46, neu 46, gleich: True
+C barrel: Dreiecke vor z=0.04: alt 88, neu 88, gleich: True
+C cock: Dreiecke vor z=0.04: alt 0, neu 0, gleich: True
+C stock: Dreiecke vor z=0.04: alt 40, neu 40, gleich: True
+C fittings: Dreiecke vor z=0.04: alt 46, neu 46, gleich: True
+D barrel: Dreiecke vor z=0.04: alt 88, neu 88, gleich: True
+D cock: Dreiecke vor z=0.04: alt 0, neu 0, gleich: True
+D stock: Dreiecke vor z=0.04: alt 40, neu 40, gleich: True
+D fittings: Dreiecke vor z=0.04: alt 46, neu 46, gleich: True
+A Dreiecke gesamt: stock 144, barrel 112, fittings 214, cock 114 = 584 (ohne Muendungsfeuer und Aermel)
+B Dreiecke gesamt: stock 368, barrel 112, fittings 242, cock 114 = 836 (ohne Muendungsfeuer und Aermel)
+C Dreiecke gesamt: stock 336, barrel 112, fittings 242, cock 114 = 804 (ohne Muendungsfeuer und Aermel)
+D Dreiecke gesamt: stock 368, barrel 112, fittings 242, cock 114 = 836 (ohne Muendungsfeuer und Aermel)
