@@ -740,6 +740,18 @@ public static class PhotoScenes
                 Ticks = 900,
                 StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.WindingUp, WindUpProgress: >= 0.5f },
             }),
+        new("crypt-warden-swing-hit", "A crypt warden of the level in the tick its blow lands, 4 m away in a bare hall: the lantern swung wide, the eye gone out (issue #1331).",
+            studio => new PhotoSetup(studio.ArenaCryptWarden(4))
+            {
+                Ticks = 900,
+                StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.Recovering, RecoverProgress: 0f },
+            }),
+        new("crypt-warden-swing-recovery", "A crypt warden of the level in the recovery after its blow, 4 m away in a bare hall: halfway back into the guard, the lantern still out wide (issue #1331).",
+            studio => new PhotoSetup(studio.ArenaCryptWarden(4))
+            {
+                Ticks = 900,
+                StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.Recovering, RecoverProgress: >= 0.3f },
+            }),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",

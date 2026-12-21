@@ -346,8 +346,8 @@ label ShowroomLabel { Text = Gorm, Position = (83.0000, 3.8000, 53.0000) }
 label ShowroomLabel { Text = Hunter, Position = (89.0000, 2.2800, 13.0000) }
 label ShowroomLabel { Text = Crossbow skeleton (rest), Position = (89.0000, 2.3600, 33.0000) }
 label ShowroomLabel { Text = Crossbow skeleton (announce), Position = (89.0000, 2.3600, 53.0000) }
-label ShowroomLabel { Text = Crypt warden (rest), Position = (95.0000, 3.0200, 13.0000) }
-label ShowroomLabel { Text = Crypt warden (announce), Position = (95.0000, 3.0200, 33.0000) }
+label ShowroomLabel { Text = Crypt warden (rest), Position = (95.0000, 2.9600, 13.0000) }
+label ShowroomLabel { Text = Crypt warden (announce), Position = (95.0000, 2.9600, 33.0000) }
 label ShowroomLabel { Text = Silver Blade (Common), Position = (95.0000, 0.9000, 53.0000) }
 label ShowroomLabel { Text = Club (Common), Position = (101.0000, 0.9000, 13.0000) }
 label ShowroomLabel { Text = Pistol (Common), Position = (101.0000, 0.9000, 33.0000) }
