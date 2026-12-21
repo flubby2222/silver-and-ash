@@ -47,3 +47,16 @@ lauf 264 Bilder 0 Treffer GRUEN (vorher 3 Bilder mit Treffer: 2x ABSTAND leg_hos
 Offen/ehrlich: im Bild bleiben an der Oberschenkelvorderseite duenne dunkle Schlitze (Dreiecke kantenparallel, vermutlich innere Lage, die weiter
 ausweicht als die aeussere); Glaetten der Richtung half nicht (verworfen). Wind (Bahnen-Phase) bleibt nicht spiegelgleich; nur die Ruhelage.
 Bilder: mantel_alt_neu.png (oben Original, unten ausgewichen), oberschenkel_vorher_nachher.png (oben reines Spiegelbild, unten ausgewichen).
+
+=== Runde 3 (Ursache der Schlitze: aufgerissene Naehte) ===
+Ursache: 834 Ecken liegen auf 462 Orten, 236 Orte sind mehrfach belegt (UV-/Normalen-Naht); mantel_ausweichen.py rechnete je Eckennummer, die Nahtecken
+wanderten auseinander (bis 22,3 mm). Jetzt: Ecken am selben Ort (5 Stellen) zu einem Knoten, Nachbarn/Bedarf/Glaettung/Richtung je Knoten (Richtung
+zusaetzlich zwischen Nachbarknoten geglaettet, --glaetten-richtung), Ergebnis auf alle Ecken des Ortes. UV, Normalen, Dreiecke bleiben.
+Dreieckspruefung im Skript: umgeklappt 0, Normale hoechstens 29,4 Grad gedreht, Flaeche 0,58 bis 1,30 des Eingangs.
+Neuer Check "Naehte zu" (mantel_lib.naehte_zu, in mantel_pruefen --nur-form, Grenze 0,01 mm):
+  Gegenprobe vorheriger Stand (Runde 2): NAEHTE_AUF, 179 von 236 Orten aufgerissen (> 0,01 mm; 139 bei Grenze 1 mm), groesster Spalt 22,30 mm
+  jetziger Stand: NAEHTE_ZU, 0 aufgerissen, groesster Spalt 0,00 mm.
+Abweichung vom reinen Spiegelbild (Modell Ecke fuer Ecke): groesste 33,22 mm, mittel 3,75 mm (643 von 834 Ecken bewegt, dort mittel 4,87 mm).
+coat_r, leg_hose, boot_l, boot_r, body im glb Byte fuer Byte gleich dem Original.
+Form-Check GRUEN; harter Check mit Simulation (--symmetrie alt): ruhe 180 Bilder 0 Treffer, wind_mittel 240 Bilder 0, lauf 264 Bilder 0 (vorher 3), drehung 264 Bilder 0.
+Bilder: Schlitze im Zoom weg; der abstehende dunkle Zipfel am vorderen Rand ist in der Naht zur Oeffnung nicht mehr zu sehen.

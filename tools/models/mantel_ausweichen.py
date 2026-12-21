@@ -54,8 +54,24 @@ def _tiefe(bvh, ziel_v, pts, umkreis=0.15, nah=0.06):
     return innen, wie_weit, richt, abst
 
 
-def ausweichen(v, ziele, abstand=0.006, radius=0.08, glaetten=3, bis_y=1.05, laeufe=10, tris=None):
-    """v: Ecken (n,3) des Mantels, tris (m,3); ziele: Liste (Ecken, Dreiecke). Gibt die verschobenen Ecken zurueck."""
+def _knoten(v, stellen=5):
+    """Ecken am selben Ort (UV-/Normalen-Naht) zu einem Knoten: (Knotenpunkte, Knoten je Ecke)."""
+    schluessel = np.round(np.asarray(v, float), stellen)
+    _, erste, inv = np.unique(schluessel, axis=0, return_index=True, return_inverse=True)
+    return np.asarray(v, float)[erste], inv.ravel()
+
+
+def ausweichen(v, ziele, abstand=0.006, radius=0.08, glaetten=3, bis_y=1.05, laeufe=10, tris=None, glaetten_richtung=3):
+    """v: Ecken (n,3) des Mantels, tris (m,3); ziele: Liste (Ecken, Dreiecke). Gibt die verschobenen Ecken zurueck.
+    Gerechnet wird je KNOTEN (Ecken am selben Ort verschweisst), das Ergebnis geht auf alle Ecken des Ortes: Nahtecken bleiben zusammen."""
+    kv, inv = _knoten(v)
+    kt = inv[np.asarray(tris)]
+    kt = kt[(kt[:, 0] != kt[:, 1]) & (kt[:, 1] != kt[:, 2]) & (kt[:, 0] != kt[:, 2])]
+    neu = _ausweichen_knoten(kv, ziele, abstand, radius, glaetten, bis_y, laeufe, kt, glaetten_richtung)
+    return np.asarray(v, float) + (neu - kv)[inv]
+
+
+def _ausweichen_knoten(v, ziele, abstand, radius, glaetten, bis_y, laeufe, tris, glaetten_richtung):
     v0 = np.asarray(v, float)
     v = v0.copy()
     bvhs = [(dc._bvh(zv, zt), zv) for zv, zt in ziele]
@@ -97,6 +113,9 @@ def ausweichen(v, ziele, abstand=0.006, radius=0.08, glaetten=3, bis_y=1.05, lae
         for _g in range(glaetten):
             mit = np.array([(s_neu[i] + sum(s_neu[j] for j in nb[i])) / (1 + len(nb[i])) for i in range(len(v))])
             s_neu = np.maximum(mit, s)
+        for _g in range(glaetten_richtung):     # Richtung zwischen Nachbarknoten glaetten, nur wo verschoben wird
+            mit = np.array([(d_neu[i] + sum(d_neu[j] for j in nb[i])) / (1 + len(nb[i])) for i in range(len(v))])
+            d_neu = np.where((s_neu > 1e-9)[:, None], mit, d_neu)
         L = np.linalg.norm(d_neu, axis=1)
         d_neu[L > 1e-9] /= L[L > 1e-9, None]
         v = v + s_neu[:, None] * d_neu
@@ -124,6 +143,14 @@ def main():
         z = ms.teil_daten(j, b, n)
         ziele.append((np.array(z["pos"], float), np.array(z["idx"], int).reshape(-1, 3)))
     v1 = ausweichen(v0, ziele, a.abstand, a.radius, a.glaetten, a.bis_y, a.lauf, tris)
+    flaeche = lambda w: np.linalg.norm(np.cross(w[tris[:, 1]] - w[tris[:, 0]], w[tris[:, 2]] - w[tris[:, 0]]), axis=1) / 2
+    n0 = np.cross(v0[tris[:, 1]] - v0[tris[:, 0]], v0[tris[:, 2]] - v0[tris[:, 0]])
+    n1 = np.cross(v1[tris[:, 1]] - v1[tris[:, 0]], v1[tris[:, 2]] - v1[tris[:, 0]])
+    ok = (np.linalg.norm(n0, axis=1) > 1e-12)
+    drehung = (n0 * n1).sum(axis=1)[ok] / (np.linalg.norm(n0, axis=1) * np.linalg.norm(n1, axis=1) + 1e-30)[ok]
+    verh = (flaeche(v1)[ok] / flaeche(v0)[ok])
+    print("AUSWEICHEN Dreiecke: umgeklappt (Normale > 90 Grad gedreht) %d, Normale max gedreht %.1f Grad, Flaeche kleinste %.2f groesste %.2f des Eingangs"
+          % (int((drehung < 0).sum()), float(np.degrees(np.arccos(np.clip(drehung.min(), -1, 1)))), verh.min(), verh.max()))
     dd = np.linalg.norm(v1 - v0, axis=1) * 1000
     bew = dd > 0.01
     print("AUSWEICHEN %s: %d von %d Ecken verschoben; Abweichung vom Eingang gesamt max %.2f mm mittel %.3f mm; nur verschobene max %.2f mm mittel %.2f mm"

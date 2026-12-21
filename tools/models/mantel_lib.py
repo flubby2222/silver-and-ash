@@ -1107,3 +1107,28 @@ def form_pruefen(fig, name="form", bild_ordner="", toleranz=0.002, ausgabe=True)
     if anliegen:
         print("DURCHDRINGUNG %s anliegen am Koerper (Modellbestand, nicht gezaehlt): %s" % (name, {t["teil"]: t["anzahl"] for t in anliegen}))
     return dc.bericht(tr, bl, sek, 1, name) if ausgabe else bool(tr)
+
+
+def naehte_zu(fig, grenze_mm=0.01, ausgabe=True):
+    """Naehte zu (Issue #1134): Ecken, die im reinen Spiegelbild von coat_r am selben Ort lagen (UV-/Normalen-Naht), muessen in coat_l
+    noch zusammenliegen (Grenze in mm). Nur sinnvoll, wenn coat_l aus dem Spiegelbild entstand (gleiche Eckenzahl und Reihenfolge).
+    Gibt die Zahl der aufgerissenen Orte zurueck (inf, wenn nicht vergleichbar)."""
+    l, r = fig.verts["coat_l"], fig.verts["coat_r"]
+    if len(l) != len(r):
+        if ausgabe:
+            print("NAEHTE (%s) nicht vergleichbar: coat_l %d Ecken, coat_r %d" % ("coat_l", len(l), len(r)))
+        return float("inf")
+    spiegel = np.asarray(r, float) * np.array([-1.0, 1.0, 1.0])
+    _, inv = np.unique(np.round(spiegel, 5), axis=0, return_inverse=True)
+    inv = inv.ravel()
+    orte = np.nonzero(np.bincount(inv) > 1)[0]
+    auf, groesst = 0, 0.0
+    for o in orte:
+        p = np.asarray(l, float)[inv == o]
+        w = np.linalg.norm(p - p[0], axis=1).max() * 1000
+        groesst = max(groesst, w)
+        auf += w > grenze_mm
+    if ausgabe:
+        print("NAEHTE coat_l: %d Orte mit mehreren Ecken, aufgerissen (> %.3f mm) %d, groesster Spalt %.2f mm -> %s"
+              % (len(orte), grenze_mm, auf, groesst, "NAEHTE_ZU" if auf == 0 else "NAEHTE_AUF"))
+    return int(auf)

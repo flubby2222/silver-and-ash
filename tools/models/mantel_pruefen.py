@@ -44,8 +44,9 @@ param = ml.param_lesen(a.param)
 fig = ml.Figur(os.path.abspath(a.glb), a.symmetrie)
 rig, ausn = ml.rig_bauen(fig, param)
 form_rot = ml.form_pruefen(fig, "form_" + a.symmetrie, a.check_bilder)
+naehte_auf = ml.naehte_zu(fig)
 if a.nur_form:
-    sys.exit(1 if form_rot else 0)
+    sys.exit(1 if (form_rot or naehte_auf) else 0)
 if a.nur_symmetrie:
     res = ml.simuliere(rig, ml.szenario("ruhe"), grenzen=True)
     folge = ml.folge_cache(fig, rig, res, ausn, a.cache, ml.cache_name("ruhe", param, False, a.symmetrie))
