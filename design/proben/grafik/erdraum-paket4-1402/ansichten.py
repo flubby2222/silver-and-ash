@@ -26,7 +26,8 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import bauen as B  # noqa: E402
 import holzverbau as HV  # noqa: E402
-from psx import (V, G, FOG_COLOR, MATS, pass_material, setup_render, camera, aim, render_passes, compose,  # noqa: E402
+import erdraum as E  # noqa: E402  (tools/textures, von holzverbau in den Suchpfad gelegt)
+from psx import (V, G, FOG_COLOR, MATS, pass_material, set_pass, setup_render, camera, aim, render_passes, compose,  # noqa: E402
                  save_png, write_light)
 
 OUT = os.path.join(HERE, "ansichten")
@@ -57,13 +58,104 @@ def spiel(p):
     return np.clip(np.floor(np.clip(col, 0, 1) * 31 + thr), 0, 31) / 31 * 255
 
 
-def rendern(cam, sicht, auge, ziel, fov=70.0, size=(854, 480), modus="spiel"):
+def rendern(cam, sicht, auge, ziel, fov=70.0, size=(854, 480), modus="spiel", feucht=False):
     setup_render(*size)
     cam.data.type = "PERSP"
     cam.data.angle = math.radians(fov)
     aim(cam, G(V(*auge)), G(V(*ziel)))
     p = render_passes("erd", sicht)
+    if feucht:
+        naessen(p, weltlage())
     return spiel(p) if modus == "spiel" else compose(p, "ansicht")
+
+
+# =================================================================================================================================
+# Feuchte Flecken: eine Schicht an der WELTPOSITION ueber den Kacheln (so wie es ein Shader koennte, level.fs hat fragPosition)
+# =================================================================================================================================
+def weltlage():
+    """Vierter Durchgang: Weltposition der Erdflaechen (+ 100, damit nichts negativ wird); Modelle und Stein liefern 0."""
+    set_pass("pos")
+    scene = bpy.context.scene
+    path = os.path.join(tempfile.gettempdir(), "erd_pos.exr")
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    img = bpy.data.images.load(path, check_existing=False)
+    w, h = img.size
+    a = np.array(img.pixels[:]).reshape(h, w, 4)[..., :3]
+    bpy.data.images.remove(img)
+    return a
+
+
+def rauschen3(q, seed):
+    """Wertrauschen 0..1 an beliebigen Punkten (..., 3); im Shader dieselbe Rechnung mit einem Hash."""
+    i = np.floor(q).astype(np.int64)
+    f = q - i
+    f = f * f * (3 - 2 * f)
+
+    def ecke(dx, dy, dz):
+        h = ((i[..., 0] + dx) * 374761393 + (i[..., 1] + dy) * 668265263 + (i[..., 2] + dz) * 2246822519 + seed * 3266489917)
+        h &= 0xffffffff
+        h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff
+        return (h >> 16) / 65535.0
+
+    x = [ecke(0, j, k) * (1 - f[..., 0]) + ecke(1, j, k) * f[..., 0] for k in (0, 1) for j in (0, 1)]
+    y0 = x[0] * (1 - f[..., 1]) + x[1] * f[..., 1]
+    y1 = x[2] * (1 - f[..., 1]) + x[3] * f[..., 1]
+    return y0 * (1 - f[..., 2]) + y1 * f[..., 2]
+
+
+def feuchte(x, y, z):
+    """Wie nass eine Stelle ist (etwa 0..1): grosse Flecken, an Waenden in die Laenge gezogen (Sickerwasser laeuft ab),
+    mehr unter der Decke (kommt vom Kirchhof darueber) und am Boden (sammelt sich)."""
+    q = np.stack([x * 0.8, y * 0.62, z * 0.8], -1)
+    n = 0.62 * rauschen3(q, 5) + 0.26 * rauschen3(q * 2.7, 6) + 0.12 * rauschen3(q * 7.0, 7)
+    unten = np.clip((0.6 - y) / 0.6, 0, 1) * (y > 0.01)
+    return n + 0.12 * unten
+
+
+def rinnen(x, y, z):
+    """Ablaufspuren an den Waenden (0..1): Wasser kommt von oben, jede Spur ist verschieden lang und laeuft unten aus."""
+    u = x + z                                                  # an einer Wand ist eine der beiden fest
+    wackel = (rauschen3(np.stack([u * 0.0, y * 2.5, u * 0.0], -1), 11) - 0.5) * 0.12
+    spur = rauschen3(np.stack([(u + wackel) * 2.1, u * 0.0, (x - z) * 0.03], -1), 9)
+    lang = 0.3 + 3.6 * rauschen3(np.stack([u * 1.3, u * 0.0, u * 0.0], -1), 10)
+    ende = np.clip((y - (H - lang)) / 0.7, 0, 1)               # unteres Ende franst aus
+    nass = np.clip((spur - 0.74 + 0.10 * np.clip((y - (H - 1.0)), 0, 1)) / 0.07, 0, 1) * ende   # oben breiter
+    return nass * ((y > 0.01) & (y < H - 0.01))
+
+
+def naessen(p, lage):
+    """Feuchte Erdpixel um Stufen der Erd-Reihe dunkler (bleibt in der Rampe), der Rand als Punktmuster. Gerastert wird im
+    Raster von 2 x 2 Texeln der Flaeche (1/32 m), damit die Punkte an der Wand haften (Regel 33)."""
+    da = lage[..., 0] > 50
+    w = lage - 100                                             # Blender-Achsen (x, -vorn, oben)
+    x, y, z = w[..., 0], w[..., 2], -w[..., 1]
+    s = 32.0
+    liegend = (np.abs(y) < 0.005) | (np.abs(y - H) < 0.005) | (np.abs(y - 2.9) < 0.005)
+    iu = np.floor(np.where(liegend, x, x + z) * s + 0.001).astype(np.int64)
+    iv = np.floor(np.where(liegend, z, y) * s + 0.001).astype(np.int64)
+    mx = np.where(liegend, (iu + 0.5) / s, x)
+    my = np.where(liegend, y, (iv + 0.5) / s)
+    mz = np.where(liegend, (iv + 0.5) / s, z)
+    n = feuchte(mx, my, mz)
+    ramp = np.array(HV.ERDE, float)
+    base = p["base"][..., :3] * 255
+    d = ((base[..., None, :] - ramp) ** 2).sum(-1)
+    stufe = d.argmin(-1)
+    erde = da & (d.min(-1) < 9)
+    punkt = BAYER[iv % 4, iu % 4] / 16.0                       # 0..1 je 2-Texel-Feld
+    saum = np.clip((n - 0.555) / 0.05, 0, 1)                   # 0 trocken .. 1 nass
+    an_wand = ~liegend
+    saum = np.maximum(saum, rinnen(mx, my, mz) * an_wand)
+    nass = erde & (saum > punkt)
+    kern = erde & (n > 0.66)
+    neu = np.clip(stufe - 2 * nass - 1 * kern, 0, len(ramp) - 1)
+    # Glanz: nur in den tiefsten Lachen am Boden, sehr vereinzelt (an Waenden sah er wie Schnee aus)
+    zufall = (iu * 374761393 + iv * 668265263) & 0xffffffff
+    zufall = (((zufall ^ (zufall >> 13)) * 1274126177) & 0xffffffff) >> 16
+    glanz = erde & liegend & (my < 0.05) & (n > 0.70) & (zufall % 97 == 0)
+    neu = np.where(glanz, np.clip(stufe + 2, 0, len(ramp) - 1), neu)
+    p["base"][..., :3] = np.where(erde[..., None], ramp[neu] / 255.0, p["base"][..., :3])
 
 
 def ortho(cam, sicht, richtung, mitte, hoehe, size, grund=None):
@@ -133,10 +225,24 @@ def bild(pfad):
     return img
 
 
-def material(img):
-    if img.name not in _mat_cache:
-        _mat_cache[img.name] = pass_material("pm_" + img.name, img)
-    return _mat_cache[img.name]
+def material(img, raum=False):
+    """raum: Erdflaeche des Raums - nur sie liefert im Lage-Durchgang ihre Weltposition (und kann feucht werden)."""
+    schluessel = (img.name, raum)
+    if schluessel not in _mat_cache:
+        mat = pass_material(f"pm_{int(raum)}_{img.name}", img)
+        nt, _, outs = MATS[mat.name]
+        if raum:
+            geo = nt.nodes.new("ShaderNodeNewGeometry")
+            plus = nt.nodes.new("ShaderNodeVectorMath")
+            plus.inputs[1].default_value = (100.0, 100.0, 100.0)
+            nt.links.new(geo.outputs["Position"], plus.inputs[0])
+            outs["pos"] = plus.outputs["Vector"]
+        else:
+            schwarz = nt.nodes.new("ShaderNodeRGB")
+            schwarz.outputs[0].default_value = (0.0, 0.0, 0.0, 1.0)
+            outs["pos"] = schwarz.outputs[0]
+        _mat_cache[schluessel] = mat
+    return _mat_cache[schluessel]
 
 
 def modell(pfad):
@@ -176,7 +282,7 @@ def setzen(vorlage, pos, yaw=0.0):
     return out
 
 
-def flaeche(name, ecken, normale, uvs, img):
+def flaeche(name, ecken, normale, uvs, img, raum=False):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
     pts = [Vector(G(V(*p))) for p in ecken]
@@ -192,7 +298,7 @@ def flaeche(name, ecken, normale, uvs, img):
     bm.free()
     obj = bpy.data.objects.new(name, mesh)
     obj["smooth"] = False
-    obj.data.materials.append(material(img))
+    obj.data.materials.append(material(img, raum))
     bpy.context.scene.collection.objects.link(obj)
     write_light(obj)
     return obj
@@ -205,22 +311,8 @@ def streuung(i, j, w=0):
     return h >> 16
 
 
-class Akzent(list):
-    """Kachelsatz mit ruhiger Grundkachel an Stelle 0 und Akzentkacheln dahinter."""
-
-
-def akzentwahl(i, j, w, zahl=4):
-    """Grundkachel, ausser an wenigen Stellen: je 3 x 3 Kacheln hoechstens ein Akzent oder ein Paar nebeneinander."""
-    h = streuung(i // 3, j // 3, w + 101)
-    if h % 100 >= 70:
-        return 0
-    x, y = (h >> 7) % 3, (h >> 9) % 3
-    k = 1 + (h >> 11) % (zahl - 1)
-    if (i % 3, j % 3) == (x, y):
-        return k
-    if (h >> 13) % 3 == 0 and (i % 3, j % 3) == ((x + 1) % 3, y):
-        return 1 + k % (zahl - 1)
-    return 0
+class Erde(list):
+    """Erd-Kacheln einer Flaeche (4 m). Das Spiel waehlt je Raum eine Variante; der Nachbau nimmt die erste."""
 
 
 def ebene(name, achse, wert, a0, a1, b0, b1, normale, bilder, kachel=1.0):
@@ -241,8 +333,13 @@ def ebene(name, achse, wert, a0, a1, b0, b1, normale, bilder, kachel=1.0):
                     ecken = [(a, b, wert) for a, b in q]
                 else:
                     ecken = [(a, wert, b) for a, b in q]
-                uvs = [(a - i, b - j) for a, b in q]
-                out.append(flaeche(f"{name}_{i}_{j}", ecken, normale, uvs, bilder[akzentwahl(i, j, int(wert * 4)) if isinstance(bilder, Akzent) else streuung(i, j, int(wert * 4)) % len(bilder)]))
+                if isinstance(bilder, Erde):                    # eine Variante je Raum, Kachel 4 m ueber die Weltlage
+                    uvs = [(a / E.METER, b / E.METER) for a, b in q]
+                    img = bilder[0]
+                else:
+                    uvs = [(a - i, b - j) for a, b in q]
+                    img = bilder[streuung(i, j, int(wert * 4)) % len(bilder)]
+                out.append(flaeche(f"{name}_{i}_{j}", ecken, normale, uvs, img, isinstance(bilder, Erde)))
             j += 1
         i += 1
     return out
@@ -251,7 +348,7 @@ def ebene(name, achse, wert, a0, a1, b0, b1, normale, bilder, kachel=1.0):
 def erdraum(vorlagen, vorne=True):
     """Der Nachbau: Geheimraum 10 x 6 m, Tuerzelle, gemauerter Gang davor. vorne=False: ohne Tuerwand, Zelle und Gang
     (Blick von aussen aus 10 m auf den ganzen Raum)."""
-    wand, boden, decke = (Akzent(bild(os.path.join(TEX, f"erde_{n}_{v}.png")) for v in "abcd") for n in ("wall", "floor", "ceiling"))
+    wand, boden, decke = (Erde(bild(os.path.join(TEX, f"erde_{n}_{v}.png")) for v in "abcd") for n in ("wall", "floor", "ceiling"))
     atex = os.path.join(ROOT, "assets", "textures")
     st_wand = [bild(os.path.join(atex, f"catacomb_wall{v}.png")) for v in ("", "_b", "_c", "_d")]
     st_boden = [bild(os.path.join(atex, f"catacomb_floor{v}.png")) for v in ("", "_b")]
@@ -359,13 +456,13 @@ def spielbilder(cam):
                              ("ecke_spiel.png", (0.9, 1.6, 0.9), (7.0, 1.3, 4.6)),
                              ("nah_joch_spiel.png", (2.9, 1.6, 2.6), (3.8, 1.9, 6.0)),
                              ("decke_spiel.png", (5.0, 1.6, 0.6), (5.0, 3.4, 3.6))):
-        speichern(rendern(cam, szene, auge, ziel), name, LABEL)
+        speichern(rendern(cam, szene, auge, ziel, feucht=True), name, LABEL)
     for o in szene:
         o.hide_render = True
     ganz = erdraum(v, vorne=False) + szene[-len(beute_liste):]
     for o in ganz:
         o.hide_render = False
-    speichern(rendern(cam, ganz, (5.0, 1.6, -4.0), (5.0, 1.6, 6.0)), "raum_10m.png",
+    speichern(rendern(cam, ganz, (5.0, 1.6, -4.0), (5.0, 1.6, 6.0), feucht=True), "raum_10m.png",
               LABEL.split(";")[0] + "; 10 m zur Rueckwand, Tuerwand ausgeblendet.")
     return szene
 
@@ -444,20 +541,19 @@ def modellblaetter(cam):
             o.hide_render = True
     save_png(sheet[::-1], os.path.join(OUT, "blatt_teile.png"))
 
-    # Texturblatt: je Flaeche vier Varianten vierfach, daneben ein gemischtes Feld wie im Raum (zweifach)
-    sheet = np.zeros((60 + 3 * 290, 4 * 264 + 6 * 128 + 36, 3)) + NEBEL
-    text(sheet, "Erd-Kacheln 64 x 64 (1 m): Grundkachel a und Akzente b-d vierfach, rechts gelegt wie im Raum (zweifach)", 12, 8, 24, bold=True)
+    # Texturblatt: je Flaeche vier Varianten (1 Texel = 1 Bildpunkt), darunter Variante a 2 x 2 gelegt (Nahtprobe)
+    sheet = np.zeros((60 + 3 * 292 + 540, 4 * 264 + 12, 3)) + NEBEL
+    text(sheet, "Erd-Kacheln 512 x 512 = 8 x 8 m, halbe Groesse: Wand, Boden, Decke a-d", 12, 8, 24, bold=True)
     for r, n in enumerate(("wall", "floor", "ceiling")):
-        ts = [HV._bild_laden(os.path.join(TEX, f"erde_{n}_{v}.png")) for v in "abcd"]
-        y0 = 60 + r * 290
-        for k, t in enumerate(ts):
-            text(sheet, f"erde_{n}_{'abcd'[k]}", 12 + k * 264, y0, 17)
-            blit(sheet, np.repeat(np.repeat(t, 4, 0), 4, 1), 12 + k * 264, y0 + 24)
-        feld = np.vstack([np.hstack([ts[akzentwahl(i, j, r)] for i in range(6)]) for j in range(2)])
-        blit(sheet, np.repeat(np.repeat(feld, 2, 0), 2, 1), 24 + 4 * 264, y0 + 24)
-    text(sheet, "Erd-Reihe (Vorschlag), Stufe 0 bis 9:", 1070, 8, 20)
+        for k, v in enumerate("abcd"):
+            text(sheet, f"erde_{n}_{v}", 12 + k * 264, 44 + r * 292, 17)
+            blit(sheet, HV._bild_laden(os.path.join(TEX, f"erde_{n}_{v}.png"))[::2, ::2], 12 + k * 264, 70 + r * 292)
+    y0 = 60 + 3 * 292
+    text(sheet, "erde_wall_a 1:1 (Ausschnitt 8 x 4 m)", 12, y0, 17)
+    blit(sheet, HV._bild_laden(os.path.join(TEX, "erde_wall_a.png"))[:256], 12, y0 + 30)
+    text(sheet, "Erd-Reihe (Vorschlag), Stufe 0 bis 11", 540, y0, 17)
     for i, f in enumerate(HV.ERDE):
-        sheet[12:44, 1420 + i * 40:1420 + i * 40 + 38] = f
+        sheet[y0 + 30:y0 + 70, 540 + i * 42:540 + i * 42 + 40] = f
     save_png(sheet[::-1], os.path.join(OUT, "blatt_texturen.png"))
 
 
