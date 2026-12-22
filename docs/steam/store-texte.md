@@ -44,7 +44,7 @@ Melee and ranged sit on their own buttons, so you never have to put one away to 
 
 ### Keep moving
 
-Jumping, dashing and dodging run on stamina, and so do charged strikes. Enemies show their attacks before they land. Read them, get out of the way, and hit back.
+Jumping, dashing and dodging run on stamina, and so do charged strikes. Most attacks announce themselves before they land. Read them, get out of the way, and hit back.
 
 ### A new layout every run
 
@@ -87,7 +87,7 @@ Die Demo enthält nach [ADR 0013](../entscheidungen/0013-steam-fahrplan-demo-und
 
 | Aussage | Beleg |
 |---|---|
-| Ego-Sicht, Action-Roguelike | [ADR 0010](../entscheidungen/0010-ps1-stil-texturen-first-person-neustart.md), ADR 0004 |
+| Ego-Sicht, Action-Roguelike | [ADR 0001](../entscheidungen/0001-projektgrundlagen.md) |
 | Gothic, PS1-nah, Low-Poly | ADR 0010, `docs/design/art-bible.md` |
 | Katakomben | ADR 0011, `src/SilverAndAsh.Core/Gameplay/LevelZero.cs` |
 | Start mit Klinge und Pistole | `src/SilverAndAsh.Core/Gameplay/Player.cs` |
@@ -97,7 +97,7 @@ Die Demo enthält nach [ADR 0013](../entscheidungen/0013-steam-fahrplan-demo-und
 | Kopftreffer | #1016 („zusätzlich zum Kopftreffer“), `Core/Gameplay/Damage.cs` |
 | Nachladen, Abbruch durch Ausweichen | `Core/Gameplay/Magazine.cs`, #1025 |
 | Sprung, Dash, Ausweichen | `CHANGELOG.md` (#994, #1025), `Core/Gameplay/Player.Steps.cs` |
-| Angekündigte Angriffe | `docs/design/kampf-pfeiler.md`, `CHANGELOG.md` (Gorm, Ghul, Gruftwächter) |
+| Die meisten Angriffe werden angekündigt (Ausnahme: Gorms spätere Sturmläufe in Phase 2 starten ohne Ausholen) | `docs/design/kampf-pfeiler.md`, `CHANGELOG.md` (Gorm, Ghul, Gruftwächter), `gorm.chargeRepeatWindUp` in `assets/balance.json` |
 | Neuer Aufbau je Durchlauf aus handgebauten Räumen | `Core/World/LevelGenerator.cs`, `assets/rooms/` |
 | Fallgitter schließen Kampfräume | `CHANGELOG.md` (Fallgitter), `Core/World/GratePlacement.cs` |
 | Verschlossene Schatzräume, Schlüssel | `Core/World/RoomKind.cs`, `CHANGELOG.md` (Schlüssel) |
