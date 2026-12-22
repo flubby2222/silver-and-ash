@@ -221,7 +221,10 @@ public sealed class MenuLayout
     /// <summary>The row of the clip recorder (issue #1038): On or Off as text.</summary>
     public const int ClipRecorderRow = 6;
 
-    private static readonly int[] SettingsRowCentres = [76, 120, 164, 208, 252, 296, 340, 388, 436];
+    // Nine rows in the panel as approved with eight: a pitch of 40, so the rows and their cursor are lower than on the
+    // other screens (32 instead of CursorHeight) and keep 8 units of air (issue #1038).
+    private const int SettingsRowHeight = 32;
+    private static readonly int[] SettingsRowCentres = [82, 122, 162, 202, 242, 282, 322, 362, 402];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -308,7 +311,7 @@ public sealed class MenuLayout
         var picture = new Builder(this);
         var dx = canvas.OffsetX;
         var dy = canvas.OffsetY;
-        var panel = new MenuRect(200 + dx, 50 + dy, 454, 408);
+        var panel = new MenuRect(200 + dx, 56 + dy, 454, 378);
         picture.Panels.Add(new MenuPanel(panel, Gable: true));
         picture.Centred("Settings", panel.CentreX, panel.Y - 47, 3, MenuTextColor.Main);
 
@@ -325,7 +328,7 @@ public sealed class MenuLayout
         for (var i = 0; i < SettingsRowCentres.Length; i++)
         {
             var centreY = SettingsRowCentres[i] + dy;
-            var row = new MenuRect(214 + dx, centreY - (CursorHeight / 2), 426, CursorHeight);
+            var row = new MenuRect(214 + dx, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
             var isSelected = i == selected;
             picture.Rows.Add(row);
             if (isSelected)
@@ -358,7 +361,7 @@ public sealed class MenuLayout
             }
         }
 
-        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, panel.Bottom + 14, 1, MenuTextColor.Quiet);
+        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, panel.Bottom + 12, 1, MenuTextColor.Quiet);
         return picture.Build();
     }
 

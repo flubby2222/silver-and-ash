@@ -570,6 +570,19 @@ public class MenuLayoutTests
     }
 
     [Fact]
+    public void The_settings_hint_stays_off_the_hud_at_720p()
+    {
+        // The HUD stays visible behind the menu; the line under the settings panel must not lie on its bottom bar.
+        var canvas = MenuCanvas.For(1280, 720);
+        var hud = HudLayout.Arrange(BusyHud(), null, new HudCanvas(canvas.Width, canvas.Height));
+        var hint = Layout.Bounds(Assert.Single(Layout.Settings(canvas, 0, new GameSettings()).Texts,
+            text => text.Text.StartsWith("Left/Right", StringComparison.Ordinal)));
+
+        Assert.All(hud.Parts, part => Assert.False(hint.Overlaps(ToMenu(HudLayout.Bounds(part))), $"the hint lies on {part.Name}"));
+        Assert.All(hud.Texts, text => Assert.False(hint.Overlaps(ToMenu(HudLayout.Bounds(text))), $"the hint lies on '{text.Text}'"));
+    }
+
+    [Fact]
     public void The_frame_of_values_holds_the_widest_lines_and_its_texts_keep_apart()
     {
         foreach (var sheet in new[] { WidestSheet(), Layout.Sheet(SheetLines(8), []) })
