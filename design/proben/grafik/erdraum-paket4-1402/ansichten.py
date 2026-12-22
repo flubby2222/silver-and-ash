@@ -312,10 +312,19 @@ def streuung(i, j, w=0):
 
 
 class Erde(list):
-    """Erd-Kacheln einer Flaeche (4 m). Das Spiel waehlt je Raum eine Variante; der Nachbau nimmt die erste."""
+    """Erd-Kacheln einer Flaeche (8 m; Waende quer 6,4 m, siehe WAND_S). Das Spiel waehlt je Raum eine Variante; der Nachbau nimmt die erste."""
 
 
-def ebene(name, achse, wert, a0, a1, b0, b1, normale, bilder, kachel=1.0):
+# Wandabwicklung: s = Weg in Metern rund um den Raum, je Wandseite eine Zeile; an allen Ecken (auch an der Tuerzelle) ohne Sprung.
+# Der Umfang ist 32 m. Mit 8 m je Kachel quer waeren gegenueberliegende Waende gleich (halber Umfang = 2 ganze Kacheln); darum
+# liegen quer 5 statt 4 Kacheln im Umfang (6,4 m je Kachel, 80 statt 64 Texel/m): gegenueber ist um eine halbe Kachel versetzt.
+# Am Kachelbild selbst aendert das nichts; die Hoehe bleibt 8 m. Gespiegelte Waende an der Ecke ergaben Schmetterlingsmuster.
+WAND_WEITE = 6.4
+WAND_S = {"hinten": lambda x: 10 - x, "x0": lambda z: 16 - z, "tuer": lambda x: 16 + x, "x10": lambda z: 26 + z,
+          "zelle_x4": lambda z: 20 - z, "zelle_x6": lambda z: 22 + z}
+
+
+def ebene(name, achse, wert, a0, a1, b0, b1, normale, bilder, kachel=1.0, seite=None):
     """Ebene Flaeche in 1-m-Kacheln (UV = Welt in Metern). achse: 'x' (a = z, b = y), 'z' (a = x, b = y), 'y' (a = x, b = z).
     bilder: Liste von Varianten, je Kachel per fester Streuung gewaehlt."""
     out = []
@@ -333,8 +342,11 @@ def ebene(name, achse, wert, a0, a1, b0, b1, normale, bilder, kachel=1.0):
                     ecken = [(a, b, wert) for a, b in q]
                 else:
                     ecken = [(a, wert, b) for a, b in q]
-                if isinstance(bilder, Erde):                    # eine Variante je Raum, Kachel 4 m ueber die Weltlage
-                    uvs = [(a / E.METER, b / E.METER) for a, b in q]
+                if isinstance(bilder, Erde):                    # eine Variante je Raum, ueber die Weltlage gelegt
+                    if seite:
+                        uvs = [(WAND_S[seite](a) / WAND_WEITE, b / E.METER) for a, b in q]
+                    else:
+                        uvs = [(a / E.METER, b / E.METER) for a, b in q]
                     img = bilder[0]
                 else:
                     uvs = [(a - i, b - j) for a, b in q]
@@ -357,20 +369,20 @@ def erdraum(vorlagen, vorne=True):
     # Erdraum x 0..10, z 0..6
     o += ebene("boden", "y", 0.0, 0, 10, 0, 6, (0, 1, 0), boden)
     o += ebene("decke", "y", H, 0, 10, 0, 6, (0, -1, 0), decke)
-    o += ebene("w_hinten", "z", 6.0, 0, 10, 0, H, (0, 0, -1), wand)
-    o += ebene("w_x0", "x", 0.0, 0, 6, 0, H, (1, 0, 0), wand)
-    o += ebene("w_x10", "x", 10.0, 0, 6, 0, H, (-1, 0, 0), wand)
+    o += ebene("w_hinten", "z", 6.0, 0, 10, 0, H, (0, 0, -1), wand, seite="hinten")
+    o += ebene("w_x0", "x", 0.0, 0, 6, 0, H, (1, 0, 0), wand, seite="x0")
+    o += ebene("w_x10", "x", 10.0, 0, 6, 0, H, (-1, 0, 0), wand, seite="x10")
     raum = list(o)
-    o += ebene("w_tuer_l", "z", 0.0, 0, 4, 0, H, (0, 0, 1), wand)
-    o += ebene("w_tuer_r", "z", 0.0, 6, 10, 0, H, (0, 0, 1), wand)
-    o += ebene("w_tuer_o", "z", 0.0, 4, 6, 2.86, H, (0, 0, 1), wand)
+    o += ebene("w_tuer_l", "z", 0.0, 0, 4, 0, H, (0, 0, 1), wand, seite="tuer")
+    o += ebene("w_tuer_r", "z", 0.0, 6, 10, 0, H, (0, 0, 1), wand, seite="tuer")
+    o += ebene("w_tuer_o", "z", 0.0, 4, 6, 2.86, H, (0, 0, 1), wand, seite="tuer")
     # Tuerzelle z -2..0: hinten (zum Gang) Stein, ab dem Durchbruch bei z = -1 Erde
     o += ebene("t_boden_e", "y", 0.0, 4, 6, -1, 0, (0, 1, 0), boden)
     o += ebene("t_boden_s", "y", 0.0, 4, 6, -2, -1, (0, 1, 0), st_boden)
     o += ebene("t_decke_e", "y", 2.90, 4, 6, -1, 0, (0, -1, 0), decke)
     o += ebene("t_decke_s", "y", 3.5, 4, 6, -2, -1, (0, -1, 0), st_decke)
     for x, n in ((4.0, 1), (6.0, -1)):
-        o += ebene(f"t_wand_e{n}", "x", x, -1, 0, 0, 2.9, (n, 0, 0), wand)
+        o += ebene(f"t_wand_e{n}", "x", x, -1, 0, 0, 2.9, (n, 0, 0), wand, seite="zelle_x4" if x == 4.0 else "zelle_x6")
         o += ebene(f"t_wand_s{n}", "x", x, -2, -1, 0, 3.5, (n, 0, 0), st_wand)
     o += ebene("t_sturz", "z", -1.0, 4, 6, 2.9, 3.5, (0, 0, -1), st_wand)
     o += ebene("t_fuge", "z", -1.0, 4, 6, 2.9, 3.0, (0, 0, 1), st_wand)
@@ -455,7 +467,9 @@ def spielbilder(cam):
                              ("uebergang_stein_erde_spiel.png", (5.55, 1.6, -4.3), (4.75, 1.35, 0.5)),
                              ("ecke_spiel.png", (0.9, 1.6, 0.9), (7.0, 1.3, 4.6)),
                              ("nah_joch_spiel.png", (2.9, 1.6, 2.6), (3.8, 1.9, 6.0)),
-                             ("decke_spiel.png", (5.0, 1.6, 0.6), (5.0, 3.4, 3.6))):
+                             ("decke_spiel.png", (5.0, 1.6, 0.6), (5.0, 3.4, 3.6)),
+                             ("eckprobe_hinten_x0.png", (2.3, 1.6, 3.9), (0.0, 1.5, 6.0)),       # Ecken: kein Sprung
+                             ("eckprobe_hinten_x10.png", (7.7, 1.6, 3.9), (10.0, 1.5, 6.0))):
         speichern(rendern(cam, szene, auge, ziel, feucht=True), name, LABEL)
     for o in szene:
         o.hide_render = True
