@@ -33,6 +33,15 @@ BAYER = np.array([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]).reshape
 GEWICHT = np.array([0.299, 0.587, 0.114])
 FEUCHT, SCHMUTZ = 1, 2
 FUGE_BIS = 7
+# Laeufer und Russ: 1 = Stand der Runde 3, 2 = kraeftiger, damit man beides aus 10 m erkennt (Runde 4)
+STAERKE = {
+    1: dict(lauf_weit=1.0, lauf_grenzen=(0.0, 0.45), lauf_schmal=0.65, pfuetze=(0.0, 0.55), nass_oben=(0.1,),
+            russ_fuss=0.10, russ_breit=0.30, russ_hoch=2.6, russ_grenzen=(0.0, 0.3, 0.6), russ_oben=(0.0,),
+            russ_radius=0.9),
+    2: dict(lauf_weit=1.45, lauf_grenzen=(-0.05, 0.25, 0.55), lauf_schmal=0.5, pfuetze=(0.0, 0.3, 0.6),
+            nass_oben=(0.0, 0.45), russ_fuss=0.16, russ_breit=0.34, russ_hoch=3.8, russ_grenzen=(-0.05, 0.18, 0.38, 0.62),
+            russ_oben=(0.0, 0.45), russ_radius=1.3),
+}
 
 
 def _toene(reihe):
@@ -90,10 +99,12 @@ def weltflecken(p, schwelle):
     return _stufen(m, schwelle, (0.57, 0.70), 0.022)
 
 
-def gesetzt(p, schwelle, art, nr, raum, laeufe=(), russe=()):
+def gesetzt(p, schwelle, art, nr, raum, laeufe=(), russe=(), staerke=1):
     """B: (Stufen dunkler, Art 0/1/2).  art: 0 Wand, 1 Boden, 2 Decke; nr: Wand 0..3 (links, hinten, rechts, vorn).
 
-    raum = (Breite, Tiefe, Hoehe). laeufe: (wand, u, Laenge, Breite); russe: (wand, u, Hoehe); u Meter vom Wandanfang."""
+    raum = (Breite, Tiefe, Hoehe). laeufe: (wand, u, Laenge, Breite); russe: (wand, u, Hoehe); u Meter vom Wandanfang.
+    staerke: Schluessel in STAERKE; wirkt nur auf Laeufer und Russ."""
+    s = STAERKE[staerke]
     breite, tiefe, hoch = raum
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     links, rechts, hinten, vorn = x + breite / 2, breite / 2 - x, tiefe - y, y
@@ -125,24 +136,24 @@ def gesetzt(p, schwelle, art, nr, raum, laeufe=(), russe=()):
     for wnr, u, laenge, weit in laeufe:
         tief = hoch - z
         schlinger = (rauschen(p, 0.45, 31) - 0.5) * 0.22
-        halb = weit / 2 * np.clip(1.0 - 0.65 * tief / laenge, 0.0, 1.0)
+        halb = weit * s["lauf_weit"] / 2 * np.clip(1.0 - s["lauf_schmal"] * tief / laenge, 0.0, 1.0)
         kern = 1 - np.abs(laengs - u + schlinger) / np.maximum(halb, 1e-3)
         ende = np.clip((laenge - tief) / 0.35, -1.0, 1.0)
         v = np.minimum(kern, ende) + fein * 0.8
-        lege(wand & (nr == wnr), _stufen(v, schwelle, (0.0, 0.45), 0.3), FEUCHT)
+        lege(wand & (nr == wnr), _stufen(v, schwelle, s["lauf_grenzen"], 0.3), FEUCHT)
         sx, sy = _wandpunkt(wnr, u, breite, tiefe)
         d = np.hypot(x - sx, y - sy)
-        lege(boden, _stufen(1 - d / (weit * 1.1) + fein * 0.9, schwelle, (0.0, 0.55), 0.35), FEUCHT)
-        lege(decke, _stufen(1 - d / (weit * 1.2) + fein * 0.9, schwelle, (0.1,), 0.35), FEUCHT)
+        lege(boden, _stufen(1 - d / (weit * s["lauf_weit"] * 1.1) + fein * 0.9, schwelle, s["pfuetze"], 0.35), FEUCHT)
+        lege(decke, _stufen(1 - d / (weit * s["lauf_weit"] * 1.2) + fein * 0.9, schwelle, s["nass_oben"], 0.35), FEUCHT)
     # Russ ueber Fackeln: Faecher nach oben
     for wnr, u, fz in russe:
         dz = z - fz
-        halb = 0.10 + 0.30 * np.clip(dz, 0.0, None)
-        v = 1 - np.abs(laengs - u) / halb - np.clip(dz, 0.0, None) / 2.6 + fein * 0.9
-        lege(wand & (nr == wnr) & (dz > 0.0), _stufen(v, schwelle, (0.0, 0.3, 0.6), 0.3), SCHMUTZ)
+        halb = s["russ_fuss"] + s["russ_breit"] * np.clip(dz, 0.0, None)
+        v = 1 - np.abs(laengs - u) / halb - np.clip(dz, 0.0, None) / s["russ_hoch"] + fein * 0.9
+        lege(wand & (nr == wnr) & (dz > 0.0), _stufen(v, schwelle, s["russ_grenzen"], 0.3), SCHMUTZ)
         sx, sy = _wandpunkt(wnr, u, breite, tiefe)
         d = np.hypot(x - sx, y - sy)
-        lege(decke, _stufen(1 - d / 0.9 + fein * 0.6, schwelle, (0.0,), 0.4), SCHMUTZ)
+        lege(decke, _stufen(1 - d / s["russ_radius"] + fein * 0.6, schwelle, s["russ_oben"], 0.4), SCHMUTZ)
     return stufe, was
 
 
@@ -151,13 +162,13 @@ def _wandpunkt(wnr, u, breite, tiefe):
     return ((-breite / 2, u), (-breite / 2 + u, tiefe), (breite / 2, tiefe - u), (breite / 2 - u, 0.0))[wnr]
 
 
-def anwenden(farbe, p, art, nr, raum, teile="AB", toenung="0", laeufe=(), russe=()):
+def anwenden(farbe, p, art, nr, raum, teile="AB", toenung="0", laeufe=(), russe=(), staerke=1):
     """farbe: n x 3 Texturfarben (Reihe Stein). Liefert die Farben mit Schicht."""
     mitte, schwelle = texel(p)
     index = np.abs(farbe[:, None, :] - STEIN[None, :, :]).sum(axis=2).argmin(axis=1)
     stufe, was = np.zeros(len(farbe), int), np.zeros(len(farbe), int)
     if "B" in teile:
-        stufe, was = gesetzt(mitte, schwelle, art, nr, raum, laeufe, russe)
+        stufe, was = gesetzt(mitte, schwelle, art, nr, raum, laeufe, russe, staerke)
     if "A" in teile:
         welt = weltflecken(mitte, schwelle)
         stufe = np.minimum(np.maximum(stufe, welt) + ((stufe > 0) & (welt > 0)), 3)

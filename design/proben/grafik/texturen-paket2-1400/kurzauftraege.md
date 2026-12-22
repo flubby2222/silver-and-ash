@@ -1,29 +1,33 @@
-# Kurzaufträge für die Akzente (#1400, Runde 3)
+# Kurzaufträge für die Akzente (#1400, Runde 4)
 
-Akzente liegen nie flächig: einzeln oder zu zweit, mitten in ihrer Grundkachel.
+Akzente liegen nie flächig: je Raum einzeln, an einer Stelle mit Grund, in ihrer Grundkachel. Seit Runde 4 sind sie zwei Kacheln groß (Urteil: „Akzente vergrößern“); das Moos ist gestrichen (in Steinfarben liest es sich als Ruß).
 
-## Knochen (`catacomb_floor_i_bones_a`, `_b`; Grundkachel Pflaster `floor_i`)
-- Was: Das Pflaster ist eingesunken, in der Erde liegen Schädel, Langknochen (a) und ein Brustkorb (b).
-- Wo: Boden am Wandfuß und in toten Ecken, nicht auf dem Laufweg in der Raummitte.
+## Gebeine (`catacomb_floor_i_bones_2x2`, 2 x 2 m; Grundkachel Pflaster `floor_i`)
+- Was: Das Pflaster ist eingebrochen, in der Erde liegen Knochen kreuz und quer, halb verschüttet, ein Schädel; einzelne sind aufs Pflaster verschleppt.
+- Wo: In einer toten Ecke am Wandfuß, nicht auf dem Laufweg.
 - Wer: Das Pflaster legte die Bruderschaft über ältere Gräber; niemand hat die Stelle je geflickt.
-- Alter: Jahrhunderte; Knochen gebleicht und lose, Kanten der Steine abgebrochen. Stimmung: Hier liegt mehr darunter.
+- Alter: Jahrhunderte; Kanten der Steine abgebrochen. Stimmung: Hier liegt mehr darunter.
 
-## Moos (`catacomb_wall_f_moss_a`, `_b`; Grundkachel feuchte Wand `wall_f`)
-- Was: Flache Polster, die vom Boden hochwachsen und den Lagerfugen folgen.
-- Wo: Unterster Meter der Wand, unter den Laufspuren; nie über Kopfhöhe.
-- Wer: Niemand, das Wasser; die Wand wird seit Langem nicht mehr gepflegt.
-- Alter: Jahrzehnte, dick am Fuß, dünn nach oben. Stimmung: kalt, nass, verlassen.
+## Kalkfahne (`catacomb_wall_f_sinter_1x2`, 1 x 2 m; Grundkachel feuchte Wand `wall_f`)
+- Was: Flacher, heller Kalk in drei Zungen aus einer Fuge, Fugen scheinen durch, ringsum nasser Stein, unten eine Kruste.
+- Wo: Unter einer undichten Stelle, am besten unter einem Wasserlauf der zweiten Schicht.
+- Wer: Niemand, das Wasser. Alter: Jahrzehnte. Stimmung: Es tropft noch.
 
-## Grabplatte (`catacomb_floor_i_grave`; Grundkachel Pflaster `floor_i`)
-- Was: Eine einzelne Platte, 0,5 x 0,9 m, mit abgetretenem Kreuz und unlesbarer Zeile.
-- Wo: Boden vor einer Wand oder in der Mittelachse einer Kapelle, immer allein.
-- Wer: Ein Steinmetz der Bruderschaft für einen der Ihren; seitdem läuft man darüber.
-- Alter: sehr alt, Relief halb weg, ein Riss quer. Stimmung: still, ein Name, den keiner mehr kennt.
+## Salzausblühung (`catacomb_wall_f_salt_2x1`, 2 x 1 m; Grundkachel `wall_f`)
+- Was: Dunkler, feuchter Sockel, darüber eine zackige helle Salzlinie, Salz in den Fugen, Krümel am Boden.
+- Wo: Wandfuß nahe einer feuchten Ecke oder neben den Gebeinen.
+- Wer: Niemand, aufsteigende Feuchte. Alter: Jahre. Stimmung: Die Mauer zieht Wasser.
 
-## Zugemauerter Bogen (`catacomb_wall_f_arch`; Grundkachel `wall_f`)
-- Was: Rundbogen einer Grabnische (älter als die Gotik), mit rohem Bruchstein zugesetzt, ein Stein fehlt.
-- Wo: Am Wandfuß, höchstens einmal je Raum, gern am Ende einer Blickachse.
-- Wer: Die Nische hauten die ersten Bestatter; zugemauert hat sie später jemand in Eile.
+## Grabplatte (`catacomb_floor_i_grave_1x2`, 1 x 2 m; Grundkachel Pflaster `floor_i`)
+- Was: Grab in Körpergröße; die Platte mit Kreuz und unlesbarer Schrift ist zur Seite geschoben, links klafft ein Spalt.
+- Wo: In der Mittelachse vor einer Wand, immer allein.
+- Wer: Ein Steinmetz der Bruderschaft für einen der Ihren; jemand hat es seither geöffnet.
+- Alter: sehr alt, gesprungen. Stimmung: Ist da noch jemand drin?
+
+## Zugemauerter Durchgang (`catacomb_wall_f_arch_2x2`, 2 x 2 m; Grundkachel `wall_f`)
+- Was: Rundbogen mit Keilsteinen, Kämpfern und Schwelle, die Öffnung (1,2 m breit, 1,7 m hoch) mit Bruchstein zugesetzt, ein Loch.
+- Wo: Rückwand am Ende einer Blickachse, höchstens einmal je Raum.
+- Wer: Der Durchgang führte zu den ersten Gräbern; zugemauert hat ihn später jemand in Eile.
 - Alter: Bogen verwittert, Füllung jünger und unsauber. Stimmung: Etwas sollte nicht heraus.
 - Rundbogen statt Spitzbogen: Spitzbögen gehören laut Art-Bible nur Rahmen, Deckenbogen und Nische, nie der Wandfläche.
 

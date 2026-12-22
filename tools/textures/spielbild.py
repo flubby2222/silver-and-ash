@@ -5,15 +5,17 @@ Aufruf (aus dem Repository-Wurzelverzeichnis, mit jedem Python mit numpy, z. B. 
         --ansicht w=a.png,b.png b=c.png d=e.png [raum=8x12x4] [kamera=0,0.5,0] [feld=2] [titel=TEXT]
         [wandfeld=pfad,wand,u0,u1;...] [bodenfeld=pfad,x0,t0,x1,t1;...]
         [wandakzent=pfad,wand,u[,z];...] [bodenakzent=pfad,x,tiefe;...]
-        [flecken=A|B|AB] [toenung=0|punkt|fuge] [lauf=wand,u,laenge,breite;...] [fackel=wand,u,z;...]
+        [flecken=A|B|AB] [staerke=1|2] [toenung=0|punkt|fuge] [lauf=wand,u,laenge,breite;...] [fackel=wand,u,z;...]
         [--ansicht ...]
 
 Je --ansicht ein Raum (Breite x Tiefe x Hoehe in Metern), 854 x 480, Blickwinkel 70 Grad senkrecht, Augenhoehe 1,6 m.
 w/b/d nennen die Texturen fuer Wand, Boden, Decke: eine Textur belegt die ganze Flaeche (so teilt das Spiel die
 Varianten je Raum zu), mehrere wechseln in Feldern von 'feld' Metern (nur zum Vergleichen). kamera = x, Tiefe,
 Drehung in Grad. Waende: 0 links, 1 hinten, 2 rechts, 3 vorn; u = Meter vom Wandanfang, im Raum stehend nach rechts.
-wandfeld/bodenfeld legen eine andere Sorte auf einen Bereich (zweiter Raum, Pilaster, Schwelle), die Akzente eine
-einzelne 1-m-Kachel darueber. flecken/lauf/fackel: die zweite Schicht aus fleckenschicht.py (Fackeln sind Platzhalter).
+wandfeld/bodenfeld legen eine andere Sorte auf einen Bereich (zweiter Raum, Pilaster, Schwelle), die Akzente ein
+einzelnes Stueck darueber: 64 Pixel = 1 m, ein 128 x 128 grosses belegt also 2 x 2 m (u/x und z/tiefe nennen die
+linke untere Ecke, auf ganze Meter abgerundet). flecken/lauf/fackel: die zweite Schicht aus fleckenschicht.py
+(Fackeln sind Platzhalter).
 
 Nachgebildet nach assets/shaders/level.fs und LookSettings: Texel ungefiltert, Helligkeit je Flaechenrichtung,
 Laternenlicht, Nebel und 15-Bit-Farbe mit 4x4-Punktmuster. Es fehlen Figuren, Effekte und Anzeigen.
@@ -61,13 +63,18 @@ def strahlen(kamera, raum):
     return p, art, np.where(welche < 4, welche, 0), tt * np.linalg.norm(r, axis=1)
 
 
-def texel(pfad, u, v, speicher):
-    """Ungefilterter Texel an (u, v) in Metern, v nach oben; die Textur wiederholt sich je Meter."""
+def lade(pfad, speicher):
     if pfad not in speicher:
         speicher[pfad] = kachelblatt.lesen(pfad).astype(int)
-    a = speicher[pfad]
+    return speicher[pfad]
+
+
+def texel(pfad, u, v, speicher, dichte=None):
+    """Ungefilterter Texel an (u, v) in Metern, v nach oben. Ohne dichte wiederholt sich die Textur je Meter,
+    mit dichte (Pixel je Meter) so oft, wie ihre Groesse es ergibt."""
+    a = lade(pfad, speicher)
     h, w = a.shape[:2]
-    return a[h - 1 - np.floor(v * h).astype(int) % h, np.floor(u * w).astype(int) % w]
+    return a[h - 1 - np.floor(v * (dichte or h)).astype(int) % h, np.floor(u * (dichte or w)).astype(int) % w]
 
 
 def liste(a, schluessel):
@@ -87,9 +94,13 @@ def albedo(a, p, art, nr, raum):
     aus = np.zeros((len(x), 3), int)
     speicher = {}
 
-    def male(maske, pfad):
+    def male(maske, pfad, links=0.0, unten=0.0, dichte=None):
         if maske.any():
-            aus[maske] = texel(pfad, u[maske], v[maske], speicher)
+            aus[maske] = texel(pfad, u[maske] - links, v[maske] - unten, speicher, dichte)
+
+    def masse(pfad):
+        h, w = lade(pfad, speicher).shape[:2]
+        return w / 64, h / 64
 
     fx, fy, fu = (np.floor(w / feld + 1e-6).astype(int) for w in (x, y, welt_u))
     for k, pfad in enumerate(wand):
@@ -108,10 +119,13 @@ def albedo(a, p, art, nr, raum):
         w = int(w)
         links = math.floor(anfang[w] + float(um) + 1e-6)
         z0 = float(hoehe[0]) if hoehe else 0.0
-        male((art == 0) & (nr == w) & (welt_u >= links) & (welt_u < links + 1) & (z >= z0) & (z < z0 + 1), pfad)
+        br, ho = masse(pfad)
+        male((art == 0) & (nr == w) & (welt_u >= links) & (welt_u < links + br) & (z >= z0) & (z < z0 + ho), pfad,
+             links, z0, 64)
     for pfad, xa, ya in liste(a, "bodenakzent"):
         xa, ya = math.floor(float(xa)), math.floor(float(ya))
-        male((art == 1) & (x >= xa) & (x < xa + 1) & (y >= ya) & (y < ya + 1), pfad)
+        br, ho = masse(pfad)
+        male((art == 1) & (x >= xa) & (x < xa + br) & (y >= ya) & (y < ya + ho), pfad, xa, ya, 64)
     return aus
 
 
@@ -141,7 +155,7 @@ def rendern(a):
     if a.get("flecken"):
         laeufe = [(int(w), float(u), float(l), float(b)) for w, u, l, b in liste(a, "lauf")]
         farbe = fleckenschicht.anwenden(farbe, p, art, nr, raum, a["flecken"], a.get("toenung", "0"), laeufe,
-                                        stellen if "B" in a["flecken"] else ())
+                                        stellen if "B" in a["flecken"] else (), int(a.get("staerke", 1)))
     leuchtet = fackeln(farbe, p, art, nr, raum, stellen)
     hell = np.where(art == 0, np.array(WAND_HELL)[nr], np.where(art == 1, BODEN_HELL, DECKE_HELL))
     laterne = 1.0 - (1.0 - LATERNE_MIN) * np.clip(abstand / NEBEL_BIS, 0.0, 1.0)
