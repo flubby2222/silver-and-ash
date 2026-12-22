@@ -94,10 +94,12 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
-    /// True when no enemy of the level is alive, hidden or asleep ones included (issue #978): players walk faster then.
-    /// A world that never had an enemy (hand-made test halls, the start hall alone) does not count: there nobody was cleared. Read from the world's own enemies each tick, never kept in a static.
+    /// True when no enemy is there (issue #978, "no enemy spawned"): every one is dead or still hidden, sunk in the floor
+    /// or ceiling of a room nobody has sealed yet. One that comes out ends it, and so does Gorm, who is never hidden. A
+    /// world that never had an enemy (hand-made test halls) does not count: there nobody was cleared. Read from the
+    /// world's own enemies each tick, never kept in a static.
     /// </summary>
-    private bool NoEnemyAlive() => Enemies.Any() && Enemies.All(enemy => enemy.IsDead);
+    private bool NoEnemyAlive() => Enemies.Any() && Enemies.All(enemy => enemy.IsDead || enemy.IsHidden);
 
     /// <summary>What <paramref name="player"/> does to the world around them: interact, travel, enter rooms, unlock teleporters.</summary>
     private void UseTheWorld(Player player, PlayerInput input)
