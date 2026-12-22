@@ -1,6 +1,7 @@
 """Waffe und Hand zu einer Datei fuer das Rundum-Blatt zusammenstellen (Waffenraum, Stiel aufrecht, Ursprung am Griff).
 
-  blender -b -t 2 --python design/proben/grafik/axthand-keule-peitsche-1379/kombi.py -- <ausgabeordner>
+  blender -b -t 2 --python design/proben/grafik/axthand-keule-peitsche-1379/kombi.py -- <ausgabeordner> [endung]
+endung = "_r2" nimmt die Dateien der zweiten Runde.
 Schreibt klinge.glb und keule_heute.glb (beide aus dem Spiel), keule_faust.glb und peitsche_faust.glb (Probe). Nur die
 Manschette (arm_cuff), nicht der Unterarm, damit der Ausschnitt an der Hand bleibt.
 """
@@ -52,7 +53,8 @@ def neu():
 
 
 def main():
-    aus = sys.argv[sys.argv.index("--") + 1]
+    rest = sys.argv[sys.argv.index("--") + 1:]
+    aus, endung = rest[0], rest[1] if len(rest) > 1 else ""
     os.makedirs(aus, exist_ok=True)
     neu()
     laden(modell("blade_fist.glb"))
@@ -65,7 +67,7 @@ def main():
     for art, wname, name in (("club", "club.glb", "keule_faust.glb"), ("whip", "whip_rest.glb", "peitsche_faust.glb")):
         neu()
         laden(modell(wname), massstab=NH.datei_werte(art)[2])
-        laden(os.path.join(HIER, "%s_faust.glb" % art), nur="arm_cuff")
+        laden(os.path.join(HIER, "%s_faust%s.glb" % (art, endung)), nur="arm_cuff")
         datei(os.path.join(aus, name))
 
 

@@ -7,12 +7,14 @@ der ganzen Einheit wandert um eine kleine starre Verschiebung D (aus lage_suchen
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
   blender -b -t 2 --python design/proben/grafik/axthand-keule-peitsche-1379/faust.py -- <club|whip> <ausgabeordner>
-      [--neigung 25] [--phi 0] [--griff 0.0] [--lage <datei.json:nummer>] [--gerade] [--entwurf]
+      [--neigung 25] [--phi 0] [--griff 0.0] [--lage <datei.json:nummer>] [--gerade | --schulter] [--axt] [--entwurf]
   --neigung  Winkel des Stiels gegen die Querachse der Hand (Grad); 90 - neigung = Winkel Stiel zu Handschuhschaft
   --phi      Drehung des Arms um die Waffenachse (Grad); 0 = so nah wie moeglich an der heutigen Armrichtung
   --griff    Mitte der Faust auf der Waffenachse (Meter Waffenraum nach Massstab; 0 = Ursprung der Waffe)
-  --lage     neigung, phi, griff und eine Verschiebung D der Ruhehaltung aus lage_suchen.py
+  --lage     neigung, phi, griff und eine Verschiebung D der Ruhehaltung aus lage_suchen.py (Runde 2: lage_suchen_r2.py)
   --gerade   Unterarm um das Gelenk gerade in die Manschette drehen (sonst bleibt er wie in club_hand.glb)
+  --schulter Unterarm in Ruhe zur Schulter drehen (Runde 2); in den Schlagphasen fuehrt ihn ForearmTurn wie heute
+  --axt      Daumenbahn und Stielneigung der angenommenen Axt-Faust (auch ueber "axt" in der Lage-Datei)
   --entwurf  Daumen mit wenig Versuchen (schnell, nur zum Waehlen)
 Ergebnis: <waffe>_faust.glb (Teile arm_cuff und arm_forearm, Ersatz fuer club_hand.glb), <waffe>_faust.png,
 haltung_<waffe>.json; Messwerte auf der Konsole (Zeilen mit MESS).
@@ -46,6 +48,11 @@ STUFEN = (0.34, 0.48, 0.62, 0.78, 0.94, 1.10, 1.28, 1.50)
 RAMP_RECT = (0, 64, 64, 96)                        # im neuen Bild: Platz fuer die Handschuh-Rampen (y von unten)
 LICHT_KAMERA = np.array((-0.35, 0.80, -0.50))      # Licht von oben vorn (Kameraraum)
 WAFFEN = {"club": ("club.glb", "club"), "whip": ("whip_rest.glb", "handle")}
+# Runde 2: Daumen der angenommenen Axt-Faust (Runde 14, #1064), CMC, MCP, IP, Kuppe in natuerlichen Handachsen (m), um einen
+# Stiel mit 9,4 mm Radius; das Netz endet am IP-Gelenk (DAUMEN_GLIEDER = 2).
+DAUMEN_AXT = np.array(((24.2, 20.8, 13.5), (53.3, 43.4, 48.1), (52.1, 62.8, 79.4), (47.4, 93.3, 75.8))) / 1000
+R_AXT = 0.0094
+NEIG_AXT, HOCH_AXT = 15.0, 0.002                    # Runde 2: Stiel wie bei der Axt, Handgelenk kurz
 
 
 def modelle(n):
@@ -133,7 +140,7 @@ def aermelachsen():
     return a_c, mund, pivot, f_datei
 
 
-def lage(art, neigung, phi, griff):
+def lage(art, neigung, phi, griff, axt=False):
     """Aermel und Hand zur Waffe. Kamera, Ruhe: Hand- und Manschettenachse f (eine Gerade, 0 Grad Knick) im Winkel
     90 - neigung zur Waffenachse w, um w gedreht um phi (0 = so nah wie moeglich an der heutigen Armrichtung).
     Liefert Handrahmen (im Aermelraum), Griffpunkt, Stielrichtung, X (Aermel -> Waffenraum) und die Kennwerte."""
@@ -150,11 +157,14 @@ def lage(art, neigung, phi, griff):
     # Hand im Aermelraum: Achse a_c, Stiel im Winkel theta dazu (Seite beliebig, die Drehung holt ihn nach w)
     T = n_(np.cross(a_c, (0.0, 1.0, 0.0)))
     zl = np.cross(a_c, T)
-    W = mund + a_c * (STULPE + HOCH)
+    W = mund + a_c * (STULPE + (HOCH_AXT if axt else HOCH))
     welt = skaliert(HB.rahmen(W / S, a_c, zl, spiegeln=True), K_HAND)
     o2 = welt(GRIFF_LOKAL)                               # natuerliche Meter; Aermeldatei = * S
     d = n_(welt.R[:, 0] * math.copysign(1.0, welt.R[:, 0] @ T) * math.cos(math.radians(neigung))
            + welt.R[:, 1] * math.sin(math.radians(neigung)))
+    if axt:                                              # Runde 2: Stiel wie bei der Axt-Faust, Kopf auf der Daumenseite
+        h_ = np.array((math.cos(math.radians(neigung)), math.sin(math.radians(neigung)), 0.0))
+        d = n_(welt(GRIFF_LOKAL + h_ * 0.01) - welt(GRIFF_LOKAL))
     A = np.array((a_c, n_(d - a_c * (d @ a_c)), np.cross(a_c, n_(d - a_c * (d @ a_c)))))
     wq = n_(w - f * (w @ f))
     B = np.array((f, wq, -np.cross(f, wq)))  # Kamera ist gespiegelt
@@ -168,6 +178,41 @@ def lage(art, neigung, phi, griff):
           "unterarm_gegen_heute_grad", round(f_px, 1), "unterarm_kamera", np.round(f, 2).tolist(),
           "det", round(float(np.linalg.det(X[:3, :3])), 3))
     return welt, o2, d, X, a_c, mund, pivot, f_datei, f
+
+
+def pelz_deckel(cuff, neu, pivot, a_c, uv_name):
+    """Pelzfutter am Mund der Manschette: Der Deckel ist von vorn dunkelblau und verdeckt den weissen Kragen. Sein aeusseres
+    Drittel bekommt den Pelzstreifen des Kragens (dieselben Pixel), innen bleibt die dunkle Oeffnung. neu: Bild, y von unten."""
+    me = cuff.data
+    P = ecken(cuff)
+    vorn = []
+    for p in me.polygons:
+        Q = P[list(p.vertices)]
+        if ((Q - pivot) @ a_c).mean() > 0.13 and float(n_(np.cross(Q[1] - Q[0], Q[2] - Q[0])) @ a_c) > 0.55:
+            vorn += list(p.vertices)
+    mitte = max(set(vorn), key=vorn.count)
+    deckel = [p for p in me.polygons if mitte in p.vertices]
+    assert len(deckel) == 12, len(deckel)
+    e1 = n_(np.cross(a_c, (0.0, 1.0, 0.0)))
+    e2 = np.cross(a_c, e1)
+    dunkel = neu[1, 96].copy()
+    pelz = neu[40:48, 64:128].copy()
+    neu[84:112, 0:64] = dunkel
+    neu[98:100, 0:64] = pelz.reshape(-1, 3)[np.argmin(pelz.reshape(-1, 3).sum(1))]
+    neu[100:108, 0:64] = pelz
+    neu[108:112, 0:64] = pelz[-1:]
+    layer = me.uv_layers[uv_name]
+    for p in deckel:
+        li = list(p.loop_indices)
+        v = [me.loops[i].vertex_index for i in li]
+        w = {j: math.atan2(float((P[j] - P[mitte]) @ e2), float((P[j] - P[mitte]) @ e1)) % (2 * math.pi) for j in v if j != mitte}
+        if max(w.values()) - min(w.values()) > math.pi:
+            w = {j: x + 2 * math.pi if x < math.pi else x for j, x in w.items()}
+        um = sum(w.values()) / len(w)
+        for i, j in zip(li, v):
+            u = (um if j == mitte else w[j]) / (2 * math.pi) * 48
+            layer.data[i].uv = (u / 128, (86.0 if j == mitte else 107.6) / 128)
+    print("MESS pelzfutter_deckelflaechen", len(deckel))
 
 
 def baken(ob, vorher, X):
@@ -224,6 +269,22 @@ def kamera_zu_waffe(art, D):
     return BG @ np.asarray(D, float) @ np.linalg.inv(BG)
 
 
+def daumen_axt(H, dl, r_griff):
+    """Daumenbahn der angenommenen Axt-Faust: gleiche Gelenkpunkte um denselben Griff, die Gelenke hinter dem Sattelgelenk
+    um den Radiusunterschied (Keule 10,4 mm statt 9,4) radial nach aussen geschoben."""
+    o, pts = GRIFF_LOKAL, DAUMEN_AXT.copy()
+    plus = (r_griff - R_AXT) / K_HAND
+    for i in (1, 2, 3):
+        rel = pts[i] - o
+        q = rel - dl * (rel @ dl)
+        pts[i] = pts[i] + n_(q) * plus
+    pol = n_((o - pts[2]) - dl * ((o - pts[2]) @ dl))
+    H = dict(H)
+    H["daumen_bahn"] = (pts, pol)
+    knick = [math.degrees(math.acos(float(np.clip(n_(pts[i + 1] - pts[i]) @ n_(pts[i + 2] - pts[i + 1]), -1, 1)))) for i in (0, 1)]
+    return H, "axt knick_grad %s" % [round(k) for k in knick]
+
+
 def messen(art, waffe, cuff, fore, ob_h, ob_b, a_w, mund_w, D_w):
     """Alles im Waffenraum (Dateimass). Waffe, Faust und Arm sind eine starre Einheit (0 Grad Knick in jeder Phase)."""
     W, Ma, Un = netz_von(waffe), netz_von(cuff), netz_von(fore)
@@ -250,14 +311,16 @@ def main():
         return float(a[a.index(n) + 1]) if n in a else v
 
     neigung, phi, griff = opt("--neigung", 25.0), opt("--phi", 0.0), opt("--griff", 0.0)
+    axt = "--axt" in a
     D = np.eye(4)
     if "--lage" in a:                                    # Datei:Nummer mit neig, phi, griff und D (Kameraraum)
         datei, nr = a[a.index("--lage") + 1].rsplit(":", 1)
         e = json.load(open(datei))[int(nr)]
         neigung, phi, griff, D = e["neig"], e["phi"], e["griff"], np.array(e["D"])
+        axt = axt or e.get("axt", False)
     D_w = kamera_zu_waffe(art, D)
     os.makedirs(out, exist_ok=True)
-    welt, o2, d, X, a_c, mund, pivot, f_datei, f_cam = lage(art, neigung, phi, griff)
+    welt, o2, d, X, a_c, mund, pivot, f_datei, f_cam = lage(art, neigung, phi, griff, axt)
     Mw = np.linalg.inv(X)                                # Waffenraum -> Aermeldatei
     skala = NH.datei_werte(art)[2]
 
@@ -279,8 +342,11 @@ def main():
     H = HB.anlegen(HB.haltung("faust"), abst, welt, finger=("zeige", "mittel", "ring", "klein"), luft=0.0015, fassung=FASSUNG)
     ol, dl = welt.zurueck(o2), n_(welt.zurueck(o2 + d) - welt.zurueck(o2))
     entwurf = "--entwurf" in a
-    H, rep = DS.daumen_um_stiel(H, ol, dl, r_griff / K_HAND, cam=ol + np.array((0.0, 0.0, 1.0)), laenge_max=1.15, kamera_gewicht=0.01,
-                                cmc_max=0.010, versuche=24 if entwurf else 160, seed=7, umfang_ziel=130)
+    if axt:
+        H, rep = daumen_axt(H, dl, r_griff)
+    else:
+        H, rep = DS.daumen_um_stiel(H, ol, dl, r_griff / K_HAND, cam=ol + np.array((0.0, 0.0, 1.0)), laenge_max=1.15,
+                                    kamera_gewicht=0.01, cmc_max=0.010, versuche=24 if entwurf else 160, seed=7, umfang_ziel=130)
     print("MESS daumen", rep)
     for nm in ("zeige", "mittel", "ring", "klein"):
         pts, _ = HB.finger_kette(nm, H)
@@ -372,6 +438,8 @@ def main():
         for k, fk in enumerate(STUFEN):
             xa, xb = x0 + k * (x1 - x0) // len(STUFEN), x0 + (k + 1) * (x1 - x0) // len(STUFEN)
             neu[y0 + 1 + 5 * zeile: y0 + 6 + 5 * zeile, xa:xb] = np.clip(GLOVE * fk * faktor, 0, 255).round()
+    assert (w, h) == (128, 128), (w, h)
+    pelz_deckel(cuff, neu, pivot, a_c, uv_name)
     print("MESS farben_neues_bild", len({tuple(p) for p in np.round(neu.reshape(-1, 3))}),
           "davon_aermel", len({tuple(p) for p in np.round(arr[behalten])}))
     png = os.path.join(out, "%s_faust.png" % art)
@@ -408,6 +476,12 @@ def main():
     waffe = None
     # Unterarm wie in club_hand.glb (oder mit --gerade um das Gelenk in die Manschettenachse gedreht), dann alles backen
     R_g = rot_zwischen(f_datei, a_c) if "--gerade" in a else np.eye(3)
+    if "--schulter" in a:      # in Ruhe zeigt der Unterarm zur Schulter; danach fuehrt ihn das Spiel (ForearmTurn) wie heute
+        M_r = X @ D_w @ NH.biegung() @ NH.griff_heute(art)
+        so = n_(NH.vektor("BladeShoulder") - (np.append(pivot, 1.0) @ M_r)[:3])
+        ellbogen = n_(NH.richtung(np.linalg.inv(M_r), so))           # Gelenk -> Ellbogen in den Achsen von club_hand
+        R_g = rot_zwischen(-f_datei, ellbogen)
+        print("MESS handgelenk_knick_grad", round(math.degrees(math.acos(float(np.clip((f_datei @ R_g) @ a_c, -1, 1))))))
     baken(fore, lambda P: (P - pivot) @ R_g + pivot, X)
     for ob in (cuff, ob_h, ob_b):
         baken(ob, lambda P: P, X)

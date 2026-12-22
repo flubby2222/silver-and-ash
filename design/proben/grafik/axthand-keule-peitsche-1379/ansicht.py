@@ -1,7 +1,7 @@
 """Ich-Sicht in Blender mit den Kamera- und Haltungswerten aus dem Code (KEINE Spielbilder, Issue #1379).
 
   blender -b -t 2 --python design/proben/grafik/axthand-keule-peitsche-1379/ansicht.py -- <auftraege.json>
-auftraege.json: Liste aus {"art": "club"|"whip", "aermel": "heute" | <Ordner mit <art>_faust.glb und haltung_<art>.json>,
+auftraege.json: Liste aus {"art": "club"|"whip", "aermel": "heute" | <Ordner mit <art>_faust.glb und haltung_<art>.json>, "starr": false,
 "progress": 1.0, "wind": 0.0, "bild": <png>, "gross": 1}. Kamera im Auge, senkrecht 70 Grad, 854 x 480, gespiegelt wie das
 Spiel, Workbench flach mit Textur ohne Filterung, Nebelfarbe als Hintergrund, Fadenkreuz in der Mitte.
 """
@@ -98,13 +98,15 @@ def szene(auftrag):
         h = json.load(open(os.path.join(ordner, "haltung_%s.json" % art)))
         D_w = np.array(h["ruhe_versatz_waffenraum"])
         G = D_w @ NH.biegung(progress, wind) @ NH.griff_heute(art, progress, wind)
-        T = np.eye(4)                                    # Arm, Faust und Waffe als starre Einheit (0 Grad in jeder Phase)
+        # Faust und Manschette starr an der Waffe (0 Grad); der Unterarm dreht wie heute zur Schulter (ForearmTurn)
+        ruhe = D_w @ NH.biegung() @ NH.griff_heute(art)
+        T = np.eye(4) if auftrag.get("starr") else NH.unterarm(G, ruhe, h["pivot"])
     stellen(arm["arm_cuff"], G)
     stellen(arm["arm_forearm"], T @ G)
     waffe_stellen(art, progress, wind, D_w)
 
 
-def rendern(pfad, gross):
+def rendern(pfad, gross, nebel=None):
     sc = bpy.context.scene
     cam = bpy.data.cameras.new("k")
     ob = bpy.data.objects.new("k", cam)
@@ -132,7 +134,7 @@ def rendern(pfad, gross):
     w, h = img.size
     a = np.array(img.pixels[:]).reshape(h, w, 4)[:, ::-1]        # wie das Spiel: waagerecht gespiegelt
     al = a[..., 3:4]
-    a = np.concatenate([a[..., :3] * al + np.array(NEBEL) / 255.0 * (1 - al), np.ones((h, w, 1))], axis=2)
+    a = np.concatenate([a[..., :3] * al + np.array(nebel or NEBEL) / 255.0 * (1 - al), np.ones((h, w, 1))], axis=2)
     cx, cy, g = w // 2, h // 2, gross
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         for r in range(3 * g, 9 * g):
@@ -148,8 +150,9 @@ def rendern(pfad, gross):
 def main():
     for auftrag in json.load(open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8")):
         szene(auftrag)
-        rendern(auftrag["bild"], auftrag.get("gross", 1))
+        rendern(auftrag["bild"], auftrag.get("gross", 1), auftrag.get("nebel"))
         print("BILD", auftrag["bild"])
 
 
-main()
+if __name__ == "__main__":
+    main()
