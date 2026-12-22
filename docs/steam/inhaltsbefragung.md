@@ -13,11 +13,13 @@ Die **Inhaltsbefragung** (Content Survey) ist Steams Fragebogen zum Inhalt eines
 - [ ] **Wortlaut der KI-Offenlegung** (Abschnitt 3). Er weicht an zwei Stellen vom Urteil in #960 ab, weil zwei Sätze daraus so nicht stimmen:
   - „nichts heruntergeladen“: Eine Klangdatei im Build enthält eine bearbeitete Aufnahme aus einem CC0-Paket (CC0 = gemeinfrei gestellt).
   - „keine fremden Werke als Vorlage eingespeist“: Eine KI hat fremde Fotos als Vorlage **angesehen**.
+  - Zum Mitwissen bei dieser Entscheidung: Für das HUD (die Anzeige im Bild) wurden auch Bildschirmfotos fremder Spiele angesehen (Einzelheiten in Abschnitt 3).
 - [ ] **Die CC0-Datei entfernen?** Vorschlag: ja, vor dem ersten eingereichten Build (eigenes Issue). `assets/audio/ambiente-katakomben.ogg` wird nach heutigem Code nicht abgespielt, aber mitgeliefert. Danach gilt Variante B.
 
 **Selbst tun:**
 
 - [ ] Dieses Dokument bestätigen (Lesebestätigung), erst dann wird der PR gemergt.
+- [ ] Wird [#1267](https://github.com/flubby2222/silver-and-ash/issues/1267) („Mehr Blut und Gore“) umgesetzt, die Blut-Antworten neu prüfen lassen und in Steamworks nachziehen.
 - [ ] In Steamworks alle drei Teile der Befragung ausfüllen und absenden, **bevor** Shopseite und Build zur Prüfung gehen. Sie muss auch zum Inhalt der Demo passen.
 - [ ] **Keine USK-Einstufung eintragen**, auch keine aus IARC (Abschnitt 5).
 - [ ] Nach dem Absenden prüfen, ob das Spiel (und die Demo) auf der [Prüfliste für Deutschland](https://partner.steamgames.com/healthcheck/missingratingforgermany/) (Login) als „ohne Einstufung“ steht.
@@ -36,9 +38,9 @@ Aus diesem Teil erzeugt Steam Einstufungen für mehrere Länder. Fragen: nicht e
 | Falls gefragt nach | Antwort | Grundlage |
 |---|---|---|
 | Gewalt | ja, Kampf gegen Untote und Monster mit Schuss-, Hieb- und Stichwaffen, aus der Ego-Sicht | Abschnitt 4 |
-| Blut | ja, wenig: gemaltes Blut am Endgegner in Phase 2; keine spritzenden Blutpartikel bei Treffern | Abschnitt 4 |
+| Blut | ja, wenig: gemaltes Blut am Endgegner in Phase 2, Blut im Heilfläschchen, dunkle Flecken an seiner Keule; keine spritzenden Blutpartikel bei Treffern an Gegnern | Abschnitt 4 |
 | Zerstückelung, Folter, Gewalt gegen Zivilisten | nein | im Code und in den Assets nichts dergleichen gefunden |
-| Horror, düstere Themen | ja: Katakomben, Schädel in Wandnischen, ausgemergelte Untote | `assets/models/` |
+| Horror, düstere Themen | ja: Katakomben, Schädel über der Tür zum Bossraum, ausgemergelte Untote | `DoorView.cs`, `assets/models/` |
 | Sexuelle Inhalte, sexuelle Nacktheit | nein. Gorm hat einen freien Oberkörper, Ghule tragen Lumpen | Modelle und Texturen |
 | Vulgäre Sprache | nein | Stichprobe in den Spieltexten |
 | Drogen, Alkohol, Tabak | nein | Stichprobe in den Spieltexten |
@@ -96,14 +98,14 @@ Zum Mitlesen auf Deutsch: Der Inhalt ist KI-erzeugt. KI schrieb Code und Spielte
 | Inhalt KI-erzeugt, Code und Texte von KI | [CLAUDE.md](../../CLAUDE.md) (Rollen), [ADR 0009](../entscheidungen/0009-leitung-designer-auto-merge.md); überwiegend Claude, seit Dezember 2026 für einzelne Stücke auch ein zweites KI-Modell („Astra“, #1201). Anbieter nennt der Text nicht |
 | Modelle, Texturen, Animationen, Oberfläche, Klang, Musik, Shop-Grafik per Skript | [`assets/HERKUNFT.md`](../../assets/HERKUNFT.md) nennt je Datei das Skript; Key-Art: [ADR 0012](../entscheidungen/0012-store-auftritt-key-art.md) (KI-Bildgenerator abgelehnt), `store/steam/` |
 | Mensch gibt Richtung vor, begutachtet, veröffentlicht | [`docs/design/abnahmen.md`](../design/abnahmen.md); Releases löst nur der Mensch aus (CLAUDE.md) |
-| Nichts kopiert oder nachgezeichnet | Vermerke „nur angesehen … nichts nachgezeichnet“ in `design/proben/grafik/gegenstaende-1345/README.md` und `design/proben/steam/schrift-4/merkmale.md`; Geometrie entsteht aus Zahlen in den Skripten |
+| Nichts kopiert oder nachgezeichnet | Vermerke „nur angesehen … nichts nachgezeichnet“ in `design/proben/grafik/gegenstaende-1345/README.md` und `design/proben/steam/schrift-4/merkmale.md`; „Nichts 1:1 übernehmen“ in `docs/design/grundlagen-hud.md`; Geometrie entsteht aus Zahlen in den Skripten |
 | CC0-Aufnahmen in einer Datei | `assets/HERKUNFT.md`, Ausnahme vom 2026-11-17: Kenney „Impact Sounds“, CC0 1.0, nur `ambiente-katakomben.ogg` |
 | Keine KI beim Spielen | kein Netzwerk-Code in `src/` |
 
 ### Bewusst nicht behauptet
 
 - **„Jede Abnahme stammt von einem Menschen“:** Code wird nach Prüfung durch KI-Sitzungen automatisch gemergt, und manche Bildfragen entscheidet die KI-Leitung vorläufig. Darum nur „reviews art and sound, and decides what is released“.
-- **„Keine fremden Werke als Vorlage“:** Stimmt nicht. Für die Hand an der Pistole (#1358) hat das zweite KI-Modell sieben fremde Fotos aus dem (nicht veröffentlichten) Ordner `references/` angesehen (`design/proben/grafik/pistole-griff-1358/astra/pruefung_astra.md`). Für Pistole, Gegenstände und Schriftzug wurden öffentliche Museums- und Wikimedia-Bilder oder -Texte angesehen. Als Stimmung nennt CLAUDE.md bekannte Werke; Welt, Figuren und Namen sind eigene. Ob weitere Bilder aus `references/` benutzt wurden, ist nicht geprüft.
+- **„Keine fremden Werke als Vorlage“:** Stimmt nicht. Für die Hand an der Pistole (#1358) hat das zweite KI-Modell sieben fremde Fotos aus dem (nicht veröffentlichten) Ordner `references/` angesehen (`design/proben/grafik/pistole-griff-1358/astra/pruefung_astra.md`). Für Pistole, Gegenstände und Schriftzug wurden öffentliche Museums- und Wikimedia-Bilder oder -Texte angesehen. Für das HUD wurden Bildschirmfotos fremder Spiele aus Wikipedia-Artikeln angesehen (Quake, Blood, Diablo, Castlevania, Bloodborne) und daraus Gestaltungsmuster abgeleitet; laut `docs/design/grundlagen-hud.md` wurde nichts heruntergeladen oder abgelegt und soll nichts 1:1 übernommen werden. Als Stimmung nennt CLAUDE.md bekannte Werke; Welt, Figuren und Namen sind eigene. Ob weitere Bilder aus `references/` benutzt wurden, ist nicht geprüft.
 
 ## 4. Gewalt und Blut: was wirklich zu sehen ist
 
@@ -112,9 +114,10 @@ Geprüft am Code und an den Texturen, nicht durch einen ganzen Spieldurchlauf.
 | Was | Zu sehen | Beleg |
 |---|---|---|
 | Gegner | Ghul und starker Ghul (ausgemergelte, kriechende Menschengestalt), Fledermaus, Gruftwächter, Endgegner Gorm. Das Armbrust-Skelett steht nur als Ausstellungsstück da und kämpft nicht | `assets/models/`, `ShowroomExhibits.cs` |
-| Treffer an Gegnern | Zucken und kurzes Aufblitzen, bei Kopf- oder kritischem Treffer blutrot. Keine Blutpartikel, keine Wunden | `GhoulViews.cs` |
+| Treffer an Gegnern | je nach Gegner: Ghul zuckt und blitzt auf, bei Kopf- oder kritischem Treffer blutrot; Gorm blitzt auf, bei kritischem Treffer rot; die Fledermaus blitzt immer weiß; der Gruftwächter zeigt keine Trefferreaktion. Bei keinem Blutpartikel oder Wunden | `GhoulViews.cs`, `ModelGormView.cs`, `BatViews.cs`, `CryptWardenViews.cs` |
 | Treffer an Wänden | Funken, Staub, Splitter, Einschusslöcher | `BulletStrikeView.cs` |
 | **Gemaltes Blut** | Gorm, Phase 2: Blutläufe und Wunden an Kopf und Rumpf. Phase 2 beginnt, nachdem Gorm etwa ein Drittel seines Lebens verloren hat, mit dem Höhepunkt der Bossmusik | `gorm_body_phase2.png`, `tools/models/gorm_base.py` (`blood_streaks`), `gorm_heads.py`, `balance.json` (`tensionHealth`) |
+| Weiteres gemaltes Blut | Blut im Glas des Heilfläschchens; dunkle, fast schwarze Flecken an Gorms Keule in beiden Phasen | `tools/models/beute_modelle.py`, `tools/models/gorm_base.py` (Kommentar „altes Blut braun“) |
 | Tod eines Gegners | Ghul sackt zusammen und kippt auf die Seite, Körper nach 2 s weg; Fledermaus trudelt herab; Gruftwächter verschwindet sofort; Gorm fällt auf den Rücken und bleibt liegen | `GhoulViews.cs`, `BatViews.cs`, `CryptWardenViews.cs`, `ModelGormView.cs`, `balance.json` (`corpseTime`) |
 | Schaden und Tod der Spielfigur | roter Bildrand bei wenig Leben; beim Tod wird das Bild dunkelrot, dann „YOU DIED“. Kein Körper | `ScreenEffectsView.cs`, `DamageFeedback.cs` |
 | Blut als Motiv | *Blood Vial* (Heilfläschchen mit rotem Inhalt), „Blutgeschoss“ der Fledermaus (leuchtende rote Kugel mit kurzem Spritzer), Seltenheitsstufe *Vampiric* in Blutrot, Blutmond in der Shop-Grafik | `PickupView.cs`, `ProjectileView.cs`, `store/steam/` |
@@ -124,7 +127,7 @@ Geprüft am Code und an den Texturen, nicht durch einen ganzen Spieldurchlauf.
 Hinweis für die Prüfperson bei Steam (Stand heute; vor dem Einreichen an den Demo-Build anpassen, denn ob die Demo Gorm enthält, ist laut ADR 0013 offen):
 
 ```text
-The only painted blood is on the boss Gorm, in the second phase of the fight, which starts after he has lost about a third of his health. Regular enemies show no blood or dismemberment when hit or killed.
+The only painted blood on a character is on the boss Gorm, in the second phase of the fight, which starts after he has lost about a third of his health. His club has dark stains, and the healing item is a glass vial of blood. Regular enemies show no blood or dismemberment when hit or killed.
 ```
 
 ## 5. Altersfreigabe in Deutschland
@@ -142,7 +145,7 @@ Quelle: [Content Survey – Germany](https://partner.steamgames.com/doc/gettings
 2. Ergebnis auf der [Prüfliste](https://partner.steamgames.com/healthcheck/missingratingforgermany/) ansehen.
 3. **Kein USK-Feld ausfüllen.** Nur eintragen, wenn das USK-Team selbst genau diese Fassung geprüft hat; eine Einstufung aus IARC (dem automatischen Fragebogen anderer Stores) darf laut Steam nicht eingetragen werden. Die USK nennt Steam als nicht an IARC angeschlossen ([Jahresstatistik 2025](https://usk.de/usk-jahresstatistik-2025-usk-alterskennzeichen-auf-nahezu-allen-grossen-plattformen/)).
 
-Ein klassisches USK-Verfahren ist für den Steam-Verkauf nach diesen Seiten nicht nötig. Es ist kostenpflichtig ([Kostenordnung](https://usk.de/fuer-unternehmen/kostenordnung/), gültig ab 01.01.2025; gelesen wurde der Betrag 1.500 EUR, welcher Fall genau gemeint ist und welche weiteren Sätze gelten, vor einem Antrag nachsehen).
+Ein klassisches USK-Verfahren ist für den Steam-Verkauf nach diesen Seiten nicht nötig. Es ist kostenpflichtig ([Kostenordnung](https://usk.de/fuer-unternehmen/kostenordnung/), gültig ab 01.01.2025; 1.500 EUR für das Regelverfahren im großen Prüfgremium: Vollversion, 20 Werktage, je Plattform, zuzüglich Umsatzsteuer).
 
 ### Folgen, wenn nichts eingetragen ist
 
