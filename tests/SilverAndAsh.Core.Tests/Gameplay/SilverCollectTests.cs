@@ -21,6 +21,8 @@ public class SilverCollectTests
     // Every ghoul drops exactly 2 silver; nothing else drops.
     private static readonly Balance TwoSilverPerGhoul = Balance.Default with
     {
+        // Issue #978: the walk to the chest keeps its timing - the faster pace of a cleared level is not what is tested here.
+        Player = Balance.Default.Player with { EmptyLevelSpeedFactor = 1f },
         Drops = Balance.Default.Drops with { GhoulChance = 0f, BatChance = 0f },
         Silver = Balance.Default.Silver with { GhoulChance = 1f, GhoulMin = 2, GhoulMax = 2 },
         Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f },

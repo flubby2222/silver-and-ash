@@ -79,6 +79,7 @@ public static class BalanceFile
     {
         ["player.maxSpeed"] = 0.5,
         ["coat.crossStretch"] = 1,               // neighbouring lanes of the coat may part at least as far as at rest (issue #1135)
+        ["player.emptyLevelSpeedFactor"] = 0.5,
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,

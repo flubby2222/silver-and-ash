@@ -13,6 +13,7 @@
   "player": {
     "maxHealth": 100,
     "maxSpeed": 6,                      // m/s walking
+    "emptyLevelSpeedFactor": 1.5,       // walking speed times this while no enemy is alive in the level (1 = no change)
     "accelerationTime": 0.1,            // s from standing to full speed
     "airControl": 0.7,                  // 0 = no steering in the air, 1 = full
     "airSpeedMultiplier": 1.15,         // top speed in the air, times maxSpeed
