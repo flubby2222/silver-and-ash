@@ -146,6 +146,37 @@ public class CoatSwayTests(HunterCoat coat) : IClassFixture<HunterCoat>
     }
 
     [Fact]
+    public void While_the_hunter_stands_no_corner_jumps_out_of_its_glide()
+    {
+        // Every tick of two loops where the hunter has kept its place and its way for two ticks: the coat swings out or
+        // glides to rest. A corner pushed off a leg may move more in one tick than in the one before, on 28db4954 up to
+        // 27 mm. Pushed out by only some of the support points on it (f58413c6), corners jumped 40 mm, and back.
+        const double MostJump = 0.03;
+        var sway = coat.AtLoopStart();
+        var length = ShowroomHunterCycle.Length(HunterCoat.Player);
+        var (twoBefore, before) = (coat.CornersOf(sway), coat.CornersOf(sway));
+        var jumps = new List<string>();
+        for (var t = 1; t <= 2 * length; t++)
+        {
+            HunterCoat.Run(sway, t - 1, t);
+            var corners = coat.CornersOf(sway);
+            var (was, now) = (ShowroomHunterCycle.Pose(t - 2, HunterCoat.Hunter, HunterCoat.Player), ShowroomHunterCycle.Pose(t, HunterCoat.Hunter, HunterCoat.Player));
+            for (var c = 0; t >= 2 && was.Position == now.Position && was.Yaw == now.Yaw && c < corners.Length; c++)
+            {
+                var (step, stepBefore) = (Vector3.Distance(corners[c], before[c]), Vector3.Distance(before[c], twoBefore[c]));
+                if (step > MostJump && step > 3 * stepBefore)
+                {
+                    jumps.Add($"tick {t}: corner {c} {step * 1000:F1} mm after {stepBefore * 1000:F1} mm");
+                }
+            }
+
+            (twoBefore, before) = (before, corners);
+        }
+
+        Assert.Empty(jumps);
+    }
+
+    [Fact]
     public void The_same_ticks_give_the_same_coat()
     {
         var first = coat.AtLoopStart();

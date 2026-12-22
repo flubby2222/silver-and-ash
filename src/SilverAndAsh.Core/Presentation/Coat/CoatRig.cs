@@ -54,8 +54,9 @@ public sealed class CoatRig
         SinCone = [.. levels.Select(l => Math.Sin(l.ConeDegrees * Math.PI / 180.0))];
         CornerLimits = [.. Corners.Select(Limits)];
         Free = [.. Corners.Select(c => Freedom(c, shape.Holding, values))];
-        (SupportCorner, SupportWeight) = SupportPoints(Triangles);
+        (SupportCorner, SupportWeight, SupportSpread) = SupportPoints(Triangles);
         SupportLimits = [.. Enumerable.Range(0, SupportCount).Select(s => Limits(Support(Corners, s)))];
+        (CornerShare, CornerSupportStart, CornerSupport) = SupportsOfCorners(SupportCorner, SupportSpread, Corners.Length);
         _near = NearParts([.. CornerLimits, .. SupportLimits]);
         _nearAny = _near.Aggregate(Bounds.Union);
         Hanging = [.. Corners];
@@ -119,10 +120,25 @@ public sealed class CoatRig
 
     internal double[] SupportWeight { get; }
 
-    /// <summary>How many support points the triangles have together (an edge's middle belongs to both its triangles).</summary>
+    /// <summary>
+    /// How much of a support point's push goes onto each of its corners: its weight, twice for the middle of an edge two
+    /// triangles share (each triangle has a middle there, both at the same place).
+    /// </summary>
+    internal double[] SupportSpread { get; }
+
+    /// <summary>How many support points the triangles have together (a shared edge has one middle).</summary>
     internal int SupportCount => SupportWeight.Length / 3;
 
     internal CornerLimits[] SupportLimits { get; }
+
+    /// <summary>The weights of all support points on each corner together: what is spread onto a corner is divided by it.</summary>
+    internal double[] CornerShare { get; }
+
+    /// <summary>Where the support points of each corner start in <see cref="CornerSupport"/> (one more than corners).</summary>
+    internal int[] CornerSupportStart { get; }
+
+    /// <summary>The support points that weigh on each corner, corner after corner.</summary>
+    internal int[] CornerSupport { get; }
 
     /// <summary>The rig of <paramref name="shape"/> with <paramref name="values"/>.</summary>
     public static CoatRig Build(CoatShape shape, CoatBalance values) => new(shape, values);
@@ -333,33 +349,72 @@ public sealed class CoatRig
         return Math.Min(Math.Min(sheath, belt), Math.Clamp(near / values.HandBlend, 0.0, 1.0));
     }
 
+    // For every corner: the weights of the support points on it together, and the support points that weigh on it.
+    private static (double[] Share, int[] Start, int[] Support) SupportsOfCorners(int[] corner, double[] weight, int cornerCount)
+    {
+        var share = new double[cornerCount];
+        var of = Enumerable.Range(0, cornerCount).Select(_ => new List<int>()).ToArray();
+        for (var i = 0; i < corner.Length; i++)
+        {
+            share[corner[i]] += weight[i];
+            if (weight[i] > 0.0)
+            {
+                of[corner[i]].Add(i / 3);
+            }
+        }
+
+        var start = new int[cornerCount + 1];
+        for (var c = 0; c < cornerCount; c++)
+        {
+            start[c + 1] = start[c] + of[c].Count;
+        }
+
+        return (share, start, [.. of.SelectMany(supports => supports)]);
+    }
+
     // The centre and the three edge middles of every triangle: the triangles span over legs and sheath between their
-    // corners. An edge shared by two triangles has one middle, tested once. Three corners and weights per support point
-    // (an edge middle: its two corners at one half each and the first again at nothing).
-    private static (int[] Corner, double[] Weight) SupportPoints(IReadOnlyList<int> triangles)
+    // corners. Three corners and weights per support point (an edge middle: its two corners at one half each and the first
+    // again at nothing). An edge shared by two triangles has one middle, tested once, but it pushes its corners for both
+    // triangles: pushing them only once, the corners at the legs weighed less, and the coat cut the legs at tick 221 of the
+    // showroom's loop.
+    private static (int[] Corner, double[] Weight, double[] Spread) SupportPoints(IReadOnlyList<int> triangles)
     {
         var corner = new List<int>();
         var weight = new List<double>();
-        var edges = new HashSet<(int, int)>();
+        var spread = new List<double>();
+        var edges = new Dictionary<(int, int), int>();
         for (var t = 0; t < triangles.Count; t += 3)
         {
             var (a, b, c) = (triangles[t], triangles[t + 1], triangles[t + 2]);
-            corner.AddRange([a, b, c]);
-            weight.AddRange([1 / 3.0, 1 / 3.0, 1 / 3.0]);
+            Add([a, b, c], [1 / 3.0, 1 / 3.0, 1 / 3.0]);
             Edge(a, b);
             Edge(b, c);
             Edge(c, a);
         }
 
-        return ([.. corner], [.. weight]);
+        return ([.. corner], [.. weight], [.. spread]);
+
+        void Add(int[] corners, double[] weights)
+        {
+            corner.AddRange(corners);
+            weight.AddRange(weights);
+            spread.AddRange(weights);
+        }
 
         void Edge(int a, int b)
         {
-            if (edges.Add((Math.Min(a, b), Math.Max(a, b))))
+            if (edges.TryGetValue((Math.Min(a, b), Math.Max(a, b)), out var s))
             {
-                corner.AddRange([a, b, a]);
-                weight.AddRange([0.5, 0.5, 0.0]);
+                for (var j = 0; j < 3; j++)
+                {
+                    spread[(3 * s) + j] += weight[(3 * s) + j];
+                }
+
+                return;
             }
+
+            edges[(Math.Min(a, b), Math.Max(a, b))] = corner.Count / 3;
+            Add([a, b, a], [0.5, 0.5, 0.0]);
         }
     }
 }
