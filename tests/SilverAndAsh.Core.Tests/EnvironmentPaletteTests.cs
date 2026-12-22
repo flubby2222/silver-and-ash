@@ -60,7 +60,7 @@ public class EnvironmentPaletteTests
         "bat", "blade", "club", "ghoul", "ghoul_strong", "hunters_axe", "long_weapons", "pistol", "shock_wave", "stake_crossbow", "throwing_knife", "well_of_sirius", "whip",
         "chest",
         "munition_d", "phiole_a", "schluessel_a", "silber_a",
-        "crossbow_skeleton_announce", "crossbow_skeleton_rest", "crypt_warden_announce", "crypt_warden_rest", "warden_r6", "warden_r6_announce",
+        "crossbow_skeleton_announce", "crossbow_skeleton_rest", "warden_r6", "warden_r6_announce",
         "gorm_body", "gorm_body_phase2", "gorm_limbs", "teleporter_locked", "teleporter_unlocked",
     ];
 
