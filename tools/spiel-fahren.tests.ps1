@@ -51,6 +51,10 @@ if ($m -eq 'differ') { $text += "$stamp [INFO ] token $(Get-Random)`n" }
 # like the game's rotation: only the newest three logs stay
 @(Get-ChildItem -LiteralPath (Join-Path $d 'logs') -Filter 'game-*.log' | Sort-Object Name | Select-Object -SkipLast 3) | Remove-Item -Force
 if ($env:SA_DUMMY_ARGS) { Add-Content -LiteralPath $env:SA_DUMMY_ARGS -Value ($args -join '|') }
+if ($m -eq 'link') {
+    New-Item -ItemType Directory -Path (Join-Path $d 'recordings'), (Join-Path $d 'ziel') -Force | Out-Null
+    New-Item -ItemType Junction -Path (Join-Path $d 'recordings\link') -Target (Join-Path $d 'ziel') | Out-Null
+}
 if ($m -eq 'sabotage') { Remove-Item -LiteralPath (Join-Path $env:SA_DUMMY_SICHERUNG 'logs') -Recurse -Force }
 if ($m -eq 'hang') { Start-Sleep -Seconds 120 }
 if ($m -eq 'crash') { throw 'simulated crash' }
@@ -62,12 +66,14 @@ $ps = (Get-Command powershell.exe).Source
 $vor = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $dummy)
 $env:SA_DUMMY_DATEN = $daten
 $tool = Join-Path $PSScriptRoot 'spiel-fahren.ps1'
+# A name no process has: a game the human runs during the tests must not stop the drives against the dummy.
+$spielName = 'sa-no-such-game'
 
 function Run-Tool([string]$modus, [int]$limit, [string[]]$extra = @(), [string]$name = 'a') {
     $env:SA_DUMMY_MODUS = $modus
     $env:SA_DUMMY_NAME = $name
     $argumente = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tool, '-Exe', $ps, '-Skript', $fahrt, '-Datenordner', $daten,
-        '-Ausgabe', $ausgabe, '-Zeitlimit', "$limit", '-VorArgumente', ($vor -join '|'), '-Versteckt') + $extra
+        '-Ausgabe', $ausgabe, '-Zeitlimit', "$limit", '-Spielprozess', $spielName, '-VorArgumente', ($vor -join '|'), '-Versteckt') + $extra
     $p = Start-Process -FilePath $ps -ArgumentList (($argumente | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ') `
         -Wait -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $root 'out.txt') -RedirectStandardError (Join-Path $root 'err.txt')
     [pscustomobject]@{ Exit = $p.ExitCode; Text = (Get-Content -LiteralPath (Join-Path $root 'out.txt') -Raw) }
@@ -351,6 +357,60 @@ try {
     Check 'links: the plain recording still moves, the linked old one stays as it was' (-not (Test-Path -LiteralPath (Join-Path $d 'recordings\neu')) -and (Test-Path -LiteralPath (Join-Path $ab 'neu\frame-000.png')) -and (Get-Stand (Join-Path $d 'recordings\alt')) -eq $alt)
     [IO.Directory]::Delete($link)
     if (Test-Path -LiteralPath $innen) { [IO.Directory]::Delete($innen) }
+
+    # Only what was copied is removed: a file that came later stays, and so does its folder.
+    $d = Join-Path $root 'u8\neu'
+    New-Datei (Join-Path $d 'frame-000.png') 'copied'
+    New-Datei (Join-Path $d 'unter\frame-001.png') 'copied too'
+    $kopiert = @((Get-FahrtInhalt $d).Keys)
+    New-Datei (Join-Path $d 'frame-002.png') 'came later'
+    $threw = $false
+    try { Remove-FahrtKopiert $d $kopiert } catch { $threw = $true }
+    Check 'delete: only copied files go, the later one and its folder stay' ($threw -and -not (Test-Path -LiteralPath (Join-Path $d 'frame-000.png')) -and
+        -not (Test-Path -LiteralPath (Join-Path $d 'unter')) -and [IO.File]::ReadAllText((Join-Path $d 'frame-002.png')) -eq 'came later')
+
+    # A recording that is written while the move runs (the human's F9 during a drive) stays whole; later it moves.
+    $d = Join-Path $root 'u9'; $ab = Join-Path $root 'u9ab'
+    New-Item -ItemType Directory -Path $d | Out-Null
+    $davor = Get-FahrtAufnahmen $d
+    $neu = Join-Path $d 'recordings\neu'
+    New-Item -ItemType Directory -Path $neu -Force | Out-Null
+    $schreiber = [PowerShell]::Create()
+    $null = $schreiber.AddScript({ param($o) foreach ($i in 0..29) { [IO.File]::WriteAllBytes((Join-Path $o ('frame-{0:d3}.png' -f $i)), (New-Object byte[] 1000)); Start-Sleep -Milliseconds 150 } }).AddArgument($neu)
+    $schreibt = $schreiber.BeginInvoke()
+    for ($i = 0; $i -lt 200 -and -not (Test-Path -LiteralPath (Join-Path $neu 'frame-000.png')); $i++) { Start-Sleep -Milliseconds 20 }
+    $ok = Move-FahrtAufnahmen $d $ab $davor
+    $null = $schreiber.EndInvoke($schreibt)
+    $fehler = $schreiber.Streams.Error.Count
+    $schreiber.Dispose()
+    Check 'writing during the move: result false, the writer is not disturbed' ($ok -eq $false -and $fehler -eq 0)
+    Check 'writing during the move: all 30 frames are still in the data folder' (@(Get-ChildItem -LiteralPath $neu -ErrorAction SilentlyContinue).Count -eq 30)
+    $ok = Move-FahrtAufnahmen $d $ab $davor
+    Check 'writing done: all 30 frames move' ($ok -eq $true -and @(Get-ChildItem -LiteralPath (Join-Path $ab 'neu') -ErrorAction SilentlyContinue).Count -eq 30 -and -not (Test-Path -LiteralPath $neu))
+
+    # --- A running game: no drive, nothing changed (issue #1389). This test process stands in for the game.
+    Check 'the game is looked for under its process name' ($script:FahrtSpielprozess -eq 'SilverAndAsh.Game')
+    Check 'the query finds a running process and none of an unknown name' (@(Get-FahrtSpiele 'powershell').Count -ge 1 -and @(Get-FahrtSpiele 'sa-no-such-game').Count -eq 0)
+    $daten0 = $daten; $ausgabe0 = $ausgabe
+    $daten = Join-Path $root 'd-laeuft'; $ausgabe = Join-Path $root 'a-laeuft'
+    $env:SA_DUMMY_DATEN = $daten
+    New-Datei (Join-Path $daten 'discovered.json') 'my pieces'
+    $alles = Get-Stand $daten
+    $spielName = 'powershell'
+    $r = Run-Tool 'ok' 60
+    $spielName = 'sa-no-such-game'
+    Check 'a game is running: exit 6 and a clear message' ($r.Exit -eq 6 -and $r.Text -match 'already running \(process id \d+' -and $r.Text -match 'Nothing was started')
+    Check 'a game is running: nothing started, nothing changed' ($r.Text -notmatch 'exit code:' -and (Get-Stand $daten) -eq $alles -and -not (Test-Path -LiteralPath $ausgabe))
+
+    # --- The whole tool: a recording that cannot be moved ends with exit 5, although the data files are restored.
+    $daten = Join-Path $root 'd-link'; $ausgabe = Join-Path $root 'a-link'
+    $env:SA_DUMMY_DATEN = $daten
+    New-Item -ItemType Directory -Path $daten | Out-Null
+    $r = Run-Tool 'link' 60
+    Check 'recording cannot be moved: exit 5, data files restored all the same' ($r.Exit -eq 5 -and $r.Text -match 'recordings moved out of the data folder: NO' -and
+        $r.Text -match 'restored byte for byte: yes' -and (Test-Path -LiteralPath (Join-Path $daten 'recordings\link')))
+    if (Test-Path -LiteralPath (Join-Path $daten 'recordings\link')) { [IO.Directory]::Delete((Join-Path $daten 'recordings\link')) }
+    $daten = $daten0; $ausgabe = $ausgabe0; $env:SA_DUMMY_DATEN = $daten
 
     # --- The whole tool: discovered.json and recordings after a normal end, an error code, a crash, a time limit (abort).
     $daten0 = $daten; $ausgabe0 = $ausgabe

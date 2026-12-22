@@ -13,7 +13,8 @@
   Ausnahmecodes: 0 = Spiel mit Code 0 beendet (und im Vergleich gleiche Logs); 1 = falsche Parameter; 2 = Zeitlimit;
   3 = Spiel mit Fehlercode beendet; 4 = Vergleich: die normalisierten Logs unterscheiden sich; 5 = der Datenordner ist nach dem
   Zurueckspielen nicht Byte fuer Byte wie vorher (die Sicherung bleibt liegen, ihr Ort steht in der Ausgabe) oder eine neue
-  Aufnahme liess sich nicht aus recordings\ verschieben (sie bleibt dort, ihr Pfad steht in der Ausgabe).
+  Aufnahme liess sich nicht aus recordings\ verschieben (sie bleibt dort, ihr Pfad steht in der Ausgabe); 6 = es laeuft schon
+  ein Spiel: nichts wurde gestartet oder veraendert (das Zurueckspielen wuerde zuruecksetzen, was dort erspielt wird).
 .PARAMETER Exe
   Das Spiel (SilverAndAsh.Game.exe, Debug-Fassung); im Vergleich die neue.
 .PARAMETER Skript
@@ -26,6 +27,8 @@
   Ordner mit settings.json, runs.log, discovered.json, logs\ und recordings\ (Standard: %LOCALAPPDATA%\SilverAndAsh). Tests geben einen eigenen Ordner an.
 .PARAMETER Ausgabe
   Ordner fuer Sicherung, die normalisierten Logs und neue Aufnahmen (Standard: ein neuer Ordner unter tmp-fahrten\ im Repository, von Git ignoriert, nie im Temp-Ordner auf C:).
+.PARAMETER Spielprozess
+  Prozessname, nach dem vor der Fahrt gesucht wird (Standard: SilverAndAsh.Game; nur Tests geben einen anderen an).
 .PARAMETER VorArgumente
   Argumente vor --input-script, mit | getrennt (nur fuer Tests mit einem Ersatzprogramm).
 .PARAMETER Versteckt
@@ -46,6 +49,7 @@ param(
     [string]$Datenordner = '',
     [string]$Ausgabe = '',
     [string]$VorArgumente = '',
+    [string]$Spielprozess = '',
     [string[]]$Weitere = @(),
     [switch]$Versteckt
 )
@@ -63,6 +67,15 @@ if (-not (Test-Path -LiteralPath $Skript -PathType Leaf)) { Write-Host "Input sc
 if ($Zeitlimit -lt 1) { Write-Host 'Zeitlimit must be at least 1 second.'; exit 1 }
 
 if (Test-FahrtUnter $Ausgabe $Datenordner) { Write-Host "Ausgabe must not lie inside the data folder: $Ausgabe"; exit 1 }
+
+# A running game is the human's: a drive would reset what is earned there meanwhile. It is never stopped from here.
+if (-not $Spielprozess) { $Spielprozess = $script:FahrtSpielprozess }
+$laufend = @(Get-FahrtSpiele $Spielprozess)
+if ($laufend.Count) {
+    Write-Host "$Spielprozess is already running (process id $(@($laufend | ForEach-Object { $_.Id }) -join ', ')). Nothing was started or changed."
+    Write-Host 'Close the game first: a drive restores the data folder and would reset what is earned there meanwhile.'
+    exit 6
+}
 
 $Skript = (Resolve-Path -LiteralPath $Skript).Path
 $sicherung = Join-Path $Ausgabe 'sicherung'
