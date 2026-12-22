@@ -1,10 +1,12 @@
 """Silberklinge des Jaegers mit Hand
 
 Erzeuger fuer das Spiel (Uebergabe aus dem Probestueck klinge, Branch claude/design-probe-ghul-45a8c4).
-Erzeugt nur Modell und Textur nach assets/models/, keine Probebilder; die Bilder entstehen im Probestueck-Skript.
+Erzeugt nur Modell und Textur, keine Probebilder; die Bilder entstehen im Probestueck-Skript.
 
 Drei Dateien: blade.glb (Parierstange und Klinge fuer die Hand, die Klinge 25 Grad hochgestellt), blade_hand.glb (Hand
 und Aermel) und blade_whole.glb (die ganze, gerade Waffe fuer HUD, Inventar und Beute, Issue #841).
+blade.glb laedt das Spiel nicht mehr (Issue #1376): Sie geht ins Archiv design/archiv/modelle/, der Rest nach
+assets/models/.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/blade.py
@@ -29,10 +31,13 @@ from psx import (V, G, Part, tube, rects_from_pixels, vnoise, blob, mix, paint_a
                  export_material, stone_textures, build_room, pass_material, write_light, pose,
                  setup_render, camera, aim, render_passes, compose, save_png)
 
-# Modelle und Texturen landen in assets/models (vom Skript in tools/models aus zwei Ebenen hoch).
+# Modelle und Texturen des Spiels landen in assets/models (vom Skript in tools/models aus zwei Ebenen hoch).
 import arm as _arm  # noqa: E402
 OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                        "assets", "models")
+# Die Klinge fuer die alte Hand ist archiviert: ausserhalb von assets/, damit sie nicht ausgeliefert wird.
+ARCHIVE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                           "design", "archiv", "modelle")
 TEX = 128
 
 SILVER = np.array((206, 210, 222), float)
@@ -180,6 +185,7 @@ def hand_matrix(t=0.0, wind=0.0):
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT_DIR, exist_ok=True)
+    os.makedirs(ARCHIVE_DIR, exist_ok=True)
     tex = paint_atlas(RECTS, PAINTERS, TEX, colors=32, seed=9)
     image = save_image("blade", tex, os.path.join(OUT_DIR, "blade.png"))
     coll = bpy.data.collections.new("Klinge")
@@ -189,7 +195,7 @@ def main():
     hands = [part.build(coll, mat, smooth=True) for part in build_hand_parts()]
     pose([sword] + hands, {}, root=Matrix.Scale(SCALE, 4))
     bake_scale([sword] + hands)
-    export_glb([sword], os.path.join(OUT_DIR, "blade.glb"))
+    export_glb([sword], os.path.join(ARCHIVE_DIR, "blade.glb"))
     export_glb(hands, os.path.join(OUT_DIR, "blade_hand.glb"))
     report_parts("blade", [sword] + hands)
     export_whole()

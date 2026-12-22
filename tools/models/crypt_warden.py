@@ -21,7 +21,8 @@ Aufruf (aus dem Repository-Wurzelverzeichnis, ohne Argumente), danach die Pruefs
     python tools/models/checksums.py
 Umgebungsvariable CRYPT_WARDEN_OUT leitet die Ausgabe in einen anderen Ordner (fuer den Vergleich zweier Laeufe).
 
-Ausgabe: assets/models/crypt_warden_rest.glb|png (Ruhe: Stab aufgestuetzt, Auge matt) und crypt_warden_announce.glb|png
+Archiviert (Issue #1376): Im Spiel steht warden_r6.glb.
+Ausgabe: design/archiv/modelle/crypt_warden_rest.glb|png (Ruhe: Stab aufgestuetzt, Auge matt) und crypt_warden_announce.glb|png
 (Ankuendigung: Oberkoerper verwunden, Stab zum Schlag erhoben, Auge blutrot). Beide .glb haben dieselben neun starren
 Teile: "leg_l", "leg_r", "torso", "head", "eyes", "arm_l", "arm_r", "gear", "pole".
 Koordinaten: Spiel-Achsen (x seitlich, y oben, z vorn = Blickrichtung der Figur), Meter, Ursprung zwischen den Fuessen.
@@ -38,7 +39,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-OUT = os.environ.get("CRYPT_WARDEN_OUT") or os.path.join(ROOT, "assets", "models")
+OUT = os.environ.get("CRYPT_WARDEN_OUT") or os.path.join(ROOT, "design", "archiv", "modelle")
 sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 from mathutils import Matrix  # noqa: E402
