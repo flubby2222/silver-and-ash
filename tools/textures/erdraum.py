@@ -135,14 +135,9 @@ def wurzeln_setzen(v, rng, starts, breite, laenge, hell):
         v[kern & (q > 0.55)] = h - 1.2
 
 
-# Die vier Varianten einer Flaeche teilen am Kachelrand Grundrauschen und Schichten; alles Eigene bleibt innen. So passt jede
-# Variante nahtlos an jede andere (im Spiel wird je Kachel gewaehlt), und das 1-m-Raster faellt weniger auf.
-def innen():
-    """Fenster 0 am Kachelrand, 1 in der Mitte: damit darf jede Variante ihr eigenes Rauschen tragen."""
-    abstand_rand = np.minimum(np.minimum(X, N - X), np.minimum(Y, N - Y))
-    return np.clip((abstand_rand - 1) / 14.0, 0, 1)
-
-
+# a ist die ruhige Grundkachel (nur flaches Grundrauschen, traegt die Flaeche), b bis d sind Akzentkacheln: dieselbe Grundlage
+# plus EIN Ereignis (Wurzel, Steingruppe, Ausbruch), das innerhalb der Kachel bleibt. So passt jede an jede, und kein Zeichen
+# wiederholt sich im 1-m-Raster. Wer die Kacheln legt, nimmt a und streut die Akzente einzeln oder in kleinen Gruppen.
 def spatenstiche(v, rng, zahl, rand):
     """Kurze schraege Kerben vom Spaten."""
     for _ in range(zahl):
@@ -153,51 +148,53 @@ def spatenstiche(v, rng, zahl, rand):
         v[hell & ~kern] += 0.7
 
 
+def grund(seed, mitte=5.0, je=4, tupfer=0.7):
+    """Ruhige Grundflaeche: eine Stufe, darauf kleine, gleichmaessig verteilte Tupfer eine Stufe dunkler (verwackeltes Raster).
+    Grosses Rauschen ergab erkennbare Flecken, die sich im 1-m-Raster wiederholten."""
+    rng = np.random.default_rng(seed)
+    v = np.full((N, N), mitte)
+    wx = (rauschen(16, seed + 1, False) - 0.5) * 4.0
+    wy = (rauschen(16, seed + 2, False) - 0.5) * 4.0
+    feld = N / je
+    for i in range(je):
+        for j in range(je):
+            cx, cy = (i + 0.5 + rng.uniform(-0.35, 0.35)) * feld, (j + 0.5 + rng.uniform(-0.35, 0.35)) * feld
+            rx = rng.uniform(2.0, 4.2)
+            if rng.random() > tupfer:
+                continue
+            dx, dy = abstand(cx, cy)
+            v[((dx + wx) / rx) ** 2 + ((dy + wy) / (rx * 0.65)) ** 2 < 1] = mitte - 1
+    return v
+
+
 def wand(variante):
-    k = "abcd".index(variante)
-    rng = np.random.default_rng(1502 + 7 * k)
-    v = 4.7 + (rauschen(4, 11) - 0.5) * 1.1 + (rauschen(8, 12) - 0.5) * 0.8 + (rauschen(16, 13) - 0.5) * 0.6
-    v += innen() * ((rauschen(4, 20 + k) - 0.5) * 1.1 + (rauschen(8, 30 + k) - 0.5) * 0.7)
-    # Schichten: flache, wellige Baender, damit die Wand gewachsen wirkt
-    welle = (rauschen(4, 14) - 0.5) * 9.0
-    for mitte, dicke, hub in ((15, 4.0, -0.45), (43, 7.0, 0.3)):
-        dy = (Y + welle - mitte + N / 2) % N - N / 2
-        v[np.abs(dy) < dicke / 2] += hub
-        v[(dy >= dicke / 2) & (dy < dicke / 2 + 2)] -= hub * 0.5
-    if variante == "a":
-        nest(v, rng, 1, 3.0, 4.5, rand=14)
-        kiesel(v, rng, 3, 2.0, 3.2, 1.1, 1.3, rand=9)
-        spatenstiche(v, rng, 1, 14)
-    elif variante == "b":
-        kiesel(v, rng, 1, 3.6, 4.4, 1.0, 1.3, rand=16)
-        kiesel(v, rng, 2, 1.5, 2.4, 1.0, 1.1, rand=8)
-        wurzeln_setzen(v, rng, [((28, 18), math.pi / 2 + 0.2)], 0.9, 18, 5.2)
+    rng = np.random.default_rng(1502 + 7 * "abcd".index(variante))
+    v = grund(1511)
+    if variante == "b":
+        wurzeln_setzen(v, rng, [((28, 14), math.pi / 2 + 0.2)], 1.0, 24, 5.3)
     elif variante == "c":
-        kiesel(v, rng, 5, 1.4, 2.8, 1.0, 1.2, rand=7)
-    else:
-        nest(v, rng, 1, 2.5, 3.5, rand=16)
-        spatenstiche(v, rng, 2, 14)
+        kiesel(v, rng, 1, 4.0, 4.6, 1.1, 1.4, rand=18)
+        kiesel(v, rng, 2, 1.8, 2.6, 1.1, 1.2, rand=16)
+    elif variante == "d":
+        nest(v, rng, 1, 4.0, 5.0, rand=18)
+        spatenstiche(v, rng, 2, 16)
     return v
 
 
 def boden(variante):
-    k = "abcd".index(variante)
-    rng = np.random.default_rng(1503 + 9 * k)
-    v = 4.6 + (rauschen(4, 51) - 0.5) * 1.1 + (rauschen(8, 52) - 0.5) * 0.6 + (rauschen(16, 53) - 0.5) * 0.5
-    v += innen() * ((rauschen(4, 60 + k) - 0.5) * 1.0 + (rauschen(8, 66 + k) - 0.5) * 0.5)
-    # glattgetretene Flecken (heller) und Trittmulden (dunkler Grund, unten ein heller Rand)
-    v[rauschen(4, 54) > 0.62] += 0.5
-    for _ in range((1, 2, 0, 1)[k]):
-        cx, cy = mitte_in(rng, 14)
-        dx, dy = abstand(cx, cy)
-        a = rng.uniform(-0.6, 0.6)
-        u, w = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
-        d = (u / 4.0) ** 2 + (w / 6.5) ** 2
-        v[d < 1] -= 0.7
-        v[(d < 1.5) & (d >= 1) & (w > 0)] += 0.6
-    kiesel(v, rng, (3, 2, 5, 1)[k], 1.3, 2.8, 1.1, 1.0, 0.8, rand=7)
-    if variante == "a":                                        # Trockenriss, sparsam: nur eine Variante
-        x, y = mitte_in(rng, 20)
+    rng = np.random.default_rng(1503 + 9 * "abcd".index(variante))
+    v = grund(1551, tupfer=0.6)
+    if variante == "b":                                        # zwei Trittmulden: dunkler Grund, unten ein heller Rand
+        for cx, cy, a in ((24, 22, 0.35), (41, 42, -0.2)):
+            dx, dy = abstand(cx, cy)
+            u, w = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
+            d = (u / 4.0) ** 2 + (w / 6.5) ** 2
+            v[d < 1] = 4.0
+            v[(d < 1.5) & (d >= 1) & (w > 0)] += 0.6
+    elif variante == "c":
+        kiesel(v, rng, 4, 1.4, 2.8, 1.1, 1.1, 0.8, rand=16)
+    elif variante == "d":                                      # Trockenriss
+        x, y = mitte_in(rng, 24)
         pts = [(x, y)]
         a = rng.uniform(0, 6.28)
         for _ in range(3):
@@ -206,22 +203,20 @@ def boden(variante):
             pts.append((x, y))
         kern, _ = linie(pts, [1.0, 0.9, 0.7, 0.5])
         v[kern] -= 1.2
+        kiesel(v, rng, 1, 1.6, 2.2, 1.0, 1.0, 0.8, rand=14)
     return v
 
 
 def decke(variante):
-    k = "abcd".index(variante)
-    rng = np.random.default_rng(1504 + 13 * k)
-    v = 4.7 + (rauschen(4, 71) - 0.5) * 1.4 + (rauschen(8, 72) - 0.5) * 1.1 + (rauschen(16, 73) - 0.5) * 0.7
-    v += innen() * ((rauschen(4, 80 + k) - 0.5) * 1.1 + (rauschen(8, 86 + k) - 0.5) * 0.8)
-    nest(v, rng, (2, 1, 3, 1)[k], 2.5, 4.5, rand=11)
-    kiesel(v, rng, (2, 2, 4, 3)[k], 1.5, 3.0, 1.1, 1.4, rand=9)
-    if variante == "a":
-        wurzeln_setzen(v, rng, [((14, 16), 0.45), ((48, 40), 2.5)], 1.0, 18, 5.7)
-    elif variante == "b":
-        wurzeln_setzen(v, rng, [((18, 42), -0.6)], 0.9, 20, 5.6)
+    rng = np.random.default_rng(1504 + 13 * "abcd".index(variante))
+    v = grund(1571, tupfer=0.75)
+    if variante == "b":
+        wurzeln_setzen(v, rng, [((16, 20), 0.45)], 1.0, 20, 5.7)
+    elif variante == "c":
+        wurzeln_setzen(v, rng, [((46, 40), 2.5)], 0.9, 20, 5.6)
     elif variante == "d":
-        wurzeln_setzen(v, rng, [((44, 18), 2.1)], 0.8, 16, 5.6)
+        nest(v, rng, 1, 3.0, 4.5, rand=16)
+        kiesel(v, rng, 2, 1.6, 2.8, 1.1, 1.3, rand=14)
     return v
 
 
@@ -231,7 +226,7 @@ def farbe(v):
 
 
 def alle():
-    """{Dateiname ohne Endung: Bild (64 x 64 x 3, Zeile 0 oben)}; je Flaeche vier Varianten wie bei catacomb_wall."""
+    """{Dateiname ohne Endung: Bild (64 x 64 x 3, Zeile 0 oben)}; je Flaeche die Grundkachel a und die Akzente b bis d."""
     flaechen = (("wall", wand), ("floor", boden), ("ceiling", decke))
     return {f"erde_{n}_{v}": farbe(fn(v)) for n, fn in flaechen for v in "abcd"}
 

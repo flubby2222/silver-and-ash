@@ -135,6 +135,18 @@ class Bau:
                                              + math.sin(2 * math.pi * k / ecken + 0.6) * hoch) for k in range(ecken)])
         return self.prisma(name, punkte, reihen, art)
 
+    def platte(self, name, mitte, rx, rz, hoehe=0.04, ecken=5, art="mauer"):
+        """Flaches, unregelmaessiges Bruchstueck am Boden (Unterkante knapp im Boden)."""
+        cx, cy, cz = mitte
+        winkel = [2 * math.pi * (k + 0.6 * (self.rng.random() - 0.5)) / ecken for k in range(ecken)]
+        j = [1 + 0.6 * (self.rng.random() - 0.5) for _ in range(ecken)]
+        reihen, zentren = [], []
+        for y, faktor in ((-0.01, 1.0), (hoehe, 0.86)):
+            reihen.append([v3(cx + math.cos(w) * rx * f * faktor, cy + y, cz + math.sin(w) * rz * f * faktor)
+                           for w, f in zip(winkel, j)])
+            zentren.append(v3(cx, cy + y, cz))
+        return self.prisma(name, zentren, reihen, art)
+
     def haufen(self, name, mitte, rx, rz, hoehe, ecken=10, art="erde"):
         """Kleiner Schuettkegel: drei Ringe, Grundflaeche geschlossen; Unterkante leicht im Boden."""
         cx, cy, cz = mitte
@@ -513,10 +525,9 @@ def erdhaufen(seed=11):
     b.haufen("neben", (0.62, 0, 0.14), 0.30, 0.22, 0.14, ecken=8)
     b.haufen("neben2", (-0.55, 0, 0.12), 0.26, 0.18, 0.10, ecken=7)
     rng = np.random.default_rng(seed)
-    for i in range(5):
-        x, z, r = rng.uniform(-0.7, 0.85), rng.uniform(0.2, 0.55), rng.uniform(0.045, 0.09)
-        b.balken(f"brocken{i}", (x, -0.01, z), (x + rng.uniform(-0.02, 0.02), r * 1.2, z), r * 2, r * 1.8, art="stein"
-                 if i % 2 == 0 else "erde", fase=r * 0.55, ringe=2, stoer=r * 0.25, oben=(0, 0, 1))
+    for i in range(5):                                          # unregelmaessige Brocken (stehende Kantstuecke lasen sich wie Huelsen)
+        x, z, r = rng.uniform(-0.7, 0.85), rng.uniform(0.24, 0.55), rng.uniform(0.045, 0.09)
+        b.haufen(f"brocken{i}", (x, 0, z), r * 1.25, r * 0.95, r * 1.1, ecken=5, art="stein" if i % 2 == 0 else "erde")
     return b
 
 
@@ -590,4 +601,8 @@ def bruchkante(weite=1.75, hoehe=3.0, seed=17):
     for i, (x, z, s) in enumerate(((-0.72, -0.34, 0.22), (-0.55, -0.56, 0.12), (0.68, -0.42, 0.26), (0.5, 0.36, 0.14),
                                   (-0.66, 0.34, 0.13))):
         klotz(f"schutt{i}", (x, s * 0.34, z), (s * 1.3, s * 0.72, s), 0.4)
+    # Bodenfuge zum Erdraum (+z): Plattenreste der durchbrochenen Mauer greifen ungleich weit in die Erde, keine gerade Kante
+    for i, (x, z, rx, rz) in enumerate(((-0.72, 0.1, 0.2, 0.24), (-0.36, 0.03, 0.22, 0.14), (0.02, 0.14, 0.17, 0.26),
+                                        (0.36, 0.02, 0.23, 0.13), (0.7, 0.09, 0.2, 0.2), (0.2, 0.46, 0.09, 0.08))):
+        b.platte(f"platte{i}", (x, 0, z), rx, rz, 0.03 + 0.012 * (i % 2))
     return b
