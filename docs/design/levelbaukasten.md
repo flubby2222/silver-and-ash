@@ -4,7 +4,7 @@ Issue #1010. Stand 2026-12-22. **Vorläufig, bis der Mensch es gelesen und best�
 
 ## Kurzfassung
 
-Ein Raum ist eine begehbare Fläche, in die wir Sperren stellen, kein gezeichneter Weg. Jeder Kampfraum bekommt genau eine von vier Layout-Arten (symmetrisch, konzentrisch, Knoten, Feld) und ein eigenes Konzept in einem Satz. Die ganze Fläche soll im Spiel sein: Jede Ecke braucht einen Grund, hinzugehen. Eine Ja/Nein-Prüfliste beurteilt jede Vorlage. Von den vier heutigen Kampfräumen besteht nach unserer Einschätzung keiner alle Fragen.
+Ein Raum ist eine begehbare Fläche, in die wir Sperren stellen, kein gezeichneter Weg. Jeder Kampfraum bekommt genau eine von vier Layout-Arten (symmetrisch, konzentrisch, Knoten, Feld) und ein eigenes Konzept in einem Satz. Die ganze Fläche soll im Spiel sein: Jede Ecke braucht einen Grund, hinzugehen. Eine Ja/Nein-Prüfliste beurteilt jede Vorlage, und nach unserer Einschätzung besteht keiner der vier heutigen Kampfräume alle Fragen. Zum Mitbestätigen schlagen wir für #1011 vor: Räume ohne Kampf tragen die Layout-Art „keine“, und „nie zweimal dieselbe Art nacheinander“ meint Räume, die direkt oder über Gänge verbunden sind.
 
 **Quelle:** Aubrey Serr, „Designing Radically Non-Linear Single Player Levels“, [GDC-Vortrag](https://www.youtube.com/watch?v=CTBor4rhnQs) (27:40). Gelesen sind die automatischen englischen Untertitel; Folien und Bilder sind nicht angesehen. Alle Skizzen hier sind unsere eigenen. Der Vortrag handelt von ganzen Karten, die viel größer sind als unsere Räume: Die Übertragung auf den Raum ist unsere.
 
@@ -23,6 +23,7 @@ Die Skizzen nutzen die Zeichen des [Level-Formats](../level-format.md) (`#` Sper
 #............#
 #....#..#....#
 #.C..#..#....#
+#............#
 #............#
 #....#..#....#
 #....#..#..C.#
@@ -64,6 +65,7 @@ Die Skizzen nutzen die Zeichen des [Level-Formats](../level-format.md) (`#` Sper
 #.....#......#
 +............#
 #.....#......#
+#.....#......#
 ##########+###
 ```
 
@@ -81,6 +83,7 @@ Die Skizzen nutzen die Zeichen des [Level-Formats](../level-format.md) (`#` Sper
 #.....##.....#
 #............#
 #..#......#..#
+#............#
 #............#
 #######+######
 ```
@@ -112,13 +115,13 @@ Zum Zufall sagt Serr in der Fragerunde (23:20): sparsam einsetzen, ein wenig dav
 
 ## Prüfliste
 
-Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Die Spalte „Woher“ sagt, ob der Vortrag den Fehler nennt (15:12–16:43) oder wir ihn ergänzen.
+Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Räume ohne Kampf brauchen nur die Fragen 3 und 8, Gänge werden nicht geprüft. Die Spalte „Woher“ sagt, ob der Vortrag den Fehler nennt (15:12–16:43) oder wir ihn ergänzen.
 
 | Nr. | Frage an die Raumvorlage | Fehler bei Nein | Woher |
 | --- | --- | --- | --- |
 | 1 | Führt aus jedem Bereich mehr als ein Weg, ohne einzigen Engpass? | zu linear | Vortrag |
 | 2 | Kann man um mindestens eine Sperre im Kreis laufen? | zu linear | Wir |
-| 3 | Ist die Layout-Art erkennbar und das Konzept in einem Satz gesagt? | keine Struktur | Vortrag |
+| 3 | Ist die Layout-Art erkennbar (ohne Kampf: „keine“) und das Konzept in einem Satz gesagt? | keine Struktur | Vortrag |
 | 4 | Unterscheiden sich die Bereiche in Gefahr oder Nutzen? | zu gleichförmig, immer dasselbe Vorgehen | Vortrag |
 | 5 | Gibt es mindestens zwei sinnvolle Vorgehensweisen? | nur eine Lösung vorgegeben | Vortrag |
 | 6 | Sieht man, warum etwas passiert (woher Gegner kommen, was sich ändert)? | Zufall ohne sichtbare Ursache | Vortrag |
@@ -140,11 +143,11 @@ Frage 6 beurteilt nicht die Vorlage allein: Ein Gegner, der sichtbar aus dem Bod
 | `combat/t-crossing` | symmetrisch (Ansatz) | 3, 8 | Umlauf um den Block im Stamm; die Balkenenden sind ohne Tür leer. |
 | `boss/great-hall` | symmetrisch | 4 | Sechs gleiche Säulen. Dass Gorm sie zerschlägt, gibt als einziger Raum schon eine Art Konzept. |
 
-Räume ohne Kampf brauchen nur die Fragen 3 und 8: `secret/nook`, `treasure/vault` und `treasure/crypt` sind fast gleiche leere Rechtecke mit Truhen (3). `treasure/alcoves` (Truhen in Nischen) und `secret/shrine` (Blockkranz um die Truhe) haben eine eigene Form. `start/crypt-gate` und die eingebaute Vorhalle sind mit Absicht leer. Die drei Gänge (`corridor/straight`, `bend`, `zigzag`) sind reine Wege und bekommen keine Layout-Art.
+Räume ohne Kampf brauchen nur die Fragen 3 und 8: `secret/nook`, `treasure/vault` und `treasure/crypt` sind fast gleiche leere Rechtecke mit Truhen (3). `treasure/alcoves` (Truhen in Nischen) und `secret/shrine` (Blockkranz um die Truhe) haben eine eigene Form. `start/crypt-gate` und der eingebaute Vorraum sind mit Absicht leer. Die drei Gänge (`corridor/straight`, `bend`, `zigzag`) sind reine Wege und bekommen keine Layout-Art.
 
 ## Was die Folge-Issues übernehmen
 
 - **#1011 (Layout-Art und Konzept als Daten):** die vier Arten, der Konzept-Satz, die Prüfliste als Abnahme je Vorlage. Vorschlag: Räume ohne Kampf tragen die Art „keine“; „nie zweimal nacheinander“ meint Räume, die direkt oder über Gänge verbunden sind. Mit nur vier Kampfvorlagen braucht diese Regel bald mehr Vorlagen je Art (#215).
 - **#1012 (von Hand gesetzte Punkte, Auswahl per Seed):** Die Punkte setzen das Konzept um (Falle in der Mitte, Beute hinten im Feld) und aktivieren tote Arme. Der Seed wählt nur aus. Die Abstandsregel aus dem Issue-Kommentar bleibt.
 - **#1013 (mehrere Wege):** Fragen 1 und 2 im Raum, Schleifen auf der Ebene. Schatz-, Geheim- und Bossraum haben laut [ADR 0005](../entscheidungen/0005-ebenen-raeume-durchlauf.md) absichtlich nur einen Zugang und zählen nicht mit. Heute versucht der Generator höchstens zwei Schleifen, garantiert aber keine.
-- **#1014 (Risiko mit der Tiefe, Rückweg als Atempause):** Vortrag (19:45): In einem Beispiel ist jedes Teilstück schwerer als das vorige, das lohnt das Absuchen, und der Rückweg ist eine Pause. Heute wachsen Gegner-Budget, Anteil der Fledermäuse und Truhen-Güte schon mit dem Abstand zum Start (`balance.json`), geräumte Räume bleiben offen. Offen ist vor allem, dass man das Risiko **sieht**, und die Kurve im Balance-Report.
+- **#1014 (Risiko mit der Tiefe, Rückweg als Atempause):** Vortrag (19:45): In einem Beispiel ist jedes Teilstück schwerer als das vorige, das lohnt das Absuchen, und der Rückweg ist eine Pause. Heute wachsen Gegner-Budget und Anteil der Fledermäuse schon mit dem Abstand zum Start (`balance.json`), geräumte Räume bleiben offen. Die Truhen-Güte wächst nicht mit: Sie hängt nur von Raumart und Schloss ab. Offen ist vor allem, dass man das Risiko **sieht**, und die Kurve im Balance-Report.
