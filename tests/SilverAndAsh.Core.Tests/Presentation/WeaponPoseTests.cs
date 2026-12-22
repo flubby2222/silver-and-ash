@@ -122,7 +122,8 @@ public class WeaponPoseTests
     {
         foreach (var pose in BladePoses(lastSwing: 1f))
         {
-            AssertWithinReach("blade.glb", pose, _ => Matrix4x4.Identity);
+            // blade.glb is archived (#1376); the whole blade has the same 152 triangles, straight instead of set up.
+            AssertWithinReach("blade_whole.glb", pose, _ => Matrix4x4.Identity);
         }
     }
 
