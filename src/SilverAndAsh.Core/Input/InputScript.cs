@@ -57,7 +57,7 @@ public sealed class InputScript
     public static IReadOnlyList<string> KeyNames { get; } =
     [
         "Escape", "Enter", "KpEnter", "Space", "Tab", "Up", "Down", "Left", "Right", "LeftShift", "LeftAlt", "RightAlt",
-        "W", "A", "S", "D", "F", "G", "X", "R", "T", "N", "K", "L", "F5",
+        "W", "A", "S", "D", "F", "G", "X", "R", "T", "N", "K", "L", "F5", "F9",
         "One", "Two", "Three", "Four", "Kp1", "Kp2", "Kp3", "Kp4",
     ];
 

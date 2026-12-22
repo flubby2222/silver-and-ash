@@ -7,7 +7,7 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The settings (issue #349), from the title screen and from the Esc menu: mouse sensitivity, three volumes, camera shake, the health bars over
-/// the enemies and window or full screen. Left/Right change a value, the mouse drags a slider (issue #426); every change counts at once.
+/// the enemies, the clip recorder and window or full screen. Left/Right change a value, the mouse drags a slider (issue #426); every change counts at once.
 /// What a value means and where it may go is decided by <see cref="GameSettings"/>.
 /// </summary>
 internal static class SettingsMenu
@@ -18,8 +18,9 @@ internal static class SettingsMenu
     public const int Ambience = 3;
     public const int Shake = 4;
     public const int HealthBars = 5;
-    public const int Display = 6;
-    public const int Back = 7;
+    public const int ClipRecorder = 6;
+    public const int Display = 7;
+    public const int Back = 8;
 
     private static readonly Color Shade = new(0, 0, 0, 160);
 
@@ -36,8 +37,8 @@ internal static class SettingsMenu
         var canvas = MenuArt.Canvas;
         var picture = MenuArt.Layout.Settings(canvas, menu.Selected, settings);
         var chosen = menu.Update(picture.Rows, canvas, out var step);
-        // Enter or a click swaps window and full screen or switches the health bars; on the slider rows Left/Right nudge the value.
-        changed = step == 0 && chosen != Display && chosen != HealthBars ? settings : menu.Selected switch
+        // Enter or a click swaps window and full screen or switches the health bars or the clip recorder; on the slider rows Left/Right nudge the value.
+        changed = step == 0 && chosen is not (Display or HealthBars or ClipRecorder) ? settings : menu.Selected switch
         {
             Sensitivity => settings.ChangedSensitivity(step),
             Master => settings.ChangedMasterVolume(step),
@@ -45,6 +46,7 @@ internal static class SettingsMenu
             Ambience => settings.ChangedAmbienceVolume(step),
             Shake => settings.ChangedCameraShake(step),
             HealthBars => settings with { EnemyHealthBars = !settings.EnemyHealthBars },
+            ClipRecorder => settings with { RecordClips = !settings.RecordClips },
             Display => settings with { FullScreen = !settings.FullScreen },
             _ => settings,
         };
