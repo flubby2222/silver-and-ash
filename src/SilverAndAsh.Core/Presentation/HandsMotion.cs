@@ -181,7 +181,7 @@ public sealed class HandsMotion
         WaitProgress = player.Ranged.Cooldown.IsReady ? 1f : 1f - player.Ranged.Cooldown.RemainingFraction;
 
         // Bob only while walking on the ground; fades in and out instead of switching on and off.
-        var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.WalkSpeed, 0f, 1f) : 0f;
+        var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.CurrentWalkSpeed, 0f, 1f) : 0f;
         _bobStrength += (walking - _bobStrength) * MathF.Min(1f, frameSeconds * 8f);
         _bobPhase += player.HorizontalSpeed * frameSeconds * BobCyclesPerMetre * 2f * MathF.PI;
 

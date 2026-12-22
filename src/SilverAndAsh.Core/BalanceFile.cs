@@ -77,6 +77,7 @@ public static class BalanceFile
     private static readonly Dictionary<string, double> Minimum = new(StringComparer.OrdinalIgnoreCase)
     {
         ["player.maxSpeed"] = 0.5,
+        ["player.emptyLevelSpeedFactor"] = 0.5,
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,

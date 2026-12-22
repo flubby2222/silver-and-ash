@@ -82,6 +82,7 @@ public sealed partial class GameWorld
     private void MovePlayer(Player player, PlayerInput input)
     {
         var sealedIn = SealedRoomOf(player);
+        player.SetLevelIsEmpty(NoEnemyAlive());
         player.Tick(input);
         _events.AddRange(player.Events);
         KeepInSealedRoom(player, sealedIn);
@@ -91,6 +92,12 @@ public sealed partial class GameWorld
             _equipmentDrops.Add(new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged));
         }
     }
+
+    /// <summary>
+    /// True when no enemy of the level is alive, hidden or asleep ones included (issue #978): players walk faster then.
+    /// A world that never had an enemy (hand-made test halls, the start hall alone) does not count: there nobody was cleared. Read from the world's own enemies each tick, never kept in a static.
+    /// </summary>
+    private bool NoEnemyAlive() => Enemies.Any() && Enemies.All(enemy => enemy.IsDead);
 
     /// <summary>What <paramref name="player"/> does to the world around them: interact, travel, enter rooms, unlock teleporters.</summary>
     private void UseTheWorld(Player player, PlayerInput input)

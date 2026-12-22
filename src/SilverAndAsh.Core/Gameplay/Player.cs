@@ -401,6 +401,21 @@ public sealed partial class Player
     /// <summary>Top walking speed on the ground in m/s - faster with Hunter's Boots (issue #195). Also for drawing, e.g. how much the weapons bob.</summary>
     public float WalkSpeed => _player.MaxSpeed * ItemEffects.SpeedFactor(_items, _balance.Items);
 
+    /// <summary>
+    /// True while no enemy is alive in the level (issue #978): the world tells every player before their tick, so the
+    /// rule is the world's and each player of a co-op world gets it (decision record 0003). False until told.
+    /// </summary>
+    public bool LevelIsEmpty { get; private set; }
+
+    internal void SetLevelIsEmpty(bool empty) => LevelIsEmpty = empty;
+
+    /// <summary>
+    /// The walking speed the player is aiming for right now: <see cref="WalkSpeed"/>, times the empty-level factor while
+    /// <see cref="LevelIsEmpty"/> (issue #978). For drawing, what the weapons' bobbing is measured against; the character
+    /// sheet keeps showing <see cref="WalkSpeed"/>, which does not jump back and forth.
+    /// </summary>
+    public float CurrentWalkSpeed => WalkSpeed * (LevelIsEmpty ? _player.EmptyLevelSpeedFactor : 1f);
+
     /// <summary>True at 0 health: the player can no longer move, look around or attack.</summary>
     public bool IsDead => Health == 0;
 
@@ -1311,7 +1326,7 @@ public sealed partial class Player
     private float TopSpeed(bool grounded)
     {
         var air = grounded || IsExhausted ? 1f : _player.AirSpeedMultiplier;
-        return WalkSpeed * air * SpeedFactor;
+        return CurrentWalkSpeed * air * SpeedFactor;
     }
 
     // 1 normally, e.g. 1.2 with the perfect jump bonus or 0.8 when exhausted.

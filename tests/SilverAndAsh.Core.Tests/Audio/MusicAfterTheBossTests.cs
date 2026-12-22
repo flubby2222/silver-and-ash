@@ -27,7 +27,8 @@ public class MusicAfterTheBossTests
 
     private static readonly Balance Tough = Balance.Default with
     {
-        Player = Balance.Default.Player with { MaxHealth = 1_000_000 },
+        // Issue #978: the walk after the fight keeps its timing - the faster pace of an empty level is not what is tested here.
+        Player = Balance.Default.Player with { MaxHealth = 1_000_000, EmptyLevelSpeedFactor = 1f },
     };
 
     [Fact]
