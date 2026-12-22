@@ -5,6 +5,12 @@ internal readonly record struct Point3d(double X, double Y, double Z)
 {
     public static Point3d Zero => default;
 
+    /// <summary>The smaller of each coordinate.</summary>
+    public static Point3d Min(Point3d a, Point3d b) => new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Min(a.Z, b.Z));
+
+    /// <summary>The larger of each coordinate.</summary>
+    public static Point3d Max(Point3d a, Point3d b) => new(Math.Max(a.X, b.X), Math.Max(a.Y, b.Y), Math.Max(a.Z, b.Z));
+
     public double Length => Math.Sqrt((X * X) + (Y * Y) + (Z * Z));
 
     public static Point3d operator +(Point3d a, Point3d b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);

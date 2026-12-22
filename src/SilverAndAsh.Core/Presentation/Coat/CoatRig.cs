@@ -24,6 +24,13 @@ public sealed class CoatRig
 
     private const double Push = 1e-7;
 
+    private readonly Box _sheath = CoatBody.Sheath;
+    private readonly Box _hand = CoatBody.Hand;
+
+    // Boxes of left leg, right leg, hips, back, left arm, sheath and hand (in the order PushOut asks them), and of all.
+    private readonly Bounds[] _near;
+    private readonly Bounds _nearAny;
+
     private static readonly double[] LevelHeights = [1.03, 0.86, 0.68, 0.52, 0.36];
 
     private CoatRig(CoatShape shape, CoatBalance values)
@@ -47,11 +54,12 @@ public sealed class CoatRig
         SinCone = [.. levels.Select(l => Math.Sin(l.ConeDegrees * Math.PI / 180.0))];
         CornerLimits = [.. Corners.Select(Limits)];
         Free = [.. Corners.Select(c => Freedom(c, shape.Holding, values))];
-        (SupportCorner, SupportWeight, CornerShare) = SupportPoints(Triangles, Corners.Length);
-        SupportLimits = [.. Enumerable.Range(0, SupportWeight.Length / 3).Select(s => Limits(Support(Corners, s)))];
-        (CornerTriangleStart, CornerTriangle) = TrianglesOfCorners(Triangles, Corners.Length);
+        (SupportCorner, SupportWeight) = SupportPoints(Triangles);
+        SupportLimits = [.. Enumerable.Range(0, SupportCount).Select(s => Limits(Support(Corners, s)))];
+        _near = NearParts([.. CornerLimits, .. SupportLimits]);
+        _nearAny = _near.Aggregate(Bounds.Union);
         Hanging = [.. Corners];
-        CoatLimits.PushCornersOut(this, Hanging, new CornerScratch(Corners.Length, Triangles.Count / 3, SupportWeight.Length / 3));
+        CoatLimits.PushCornersOut(this, Hanging, new CornerScratch(Corners.Length, SupportCount));
     }
 
     /// <summary>Three corner numbers per triangle (both halves, left first).</summary>
@@ -111,18 +119,10 @@ public sealed class CoatRig
 
     internal double[] SupportWeight { get; }
 
-    internal double[] CornerShare { get; }
+    /// <summary>How many support points the triangles have together (an edge's middle belongs to both its triangles).</summary>
+    internal int SupportCount => SupportWeight.Length / 3;
 
     internal CornerLimits[] SupportLimits { get; }
-
-    /// <summary>Where the triangles of each corner start in <see cref="CornerTriangle"/> (one more than corners).</summary>
-    internal int[] CornerTriangleStart { get; }
-
-    /// <summary>The triangles of every corner, corner after corner; triangle t has the support points 4t to 4t + 3.</summary>
-    internal int[] CornerTriangle { get; }
-
-    /// <summary>Support points per triangle: the centre and the three edge middles.</summary>
-    internal const int SupportsPerTriangle = 4;
 
     /// <summary>The rig of <paramref name="shape"/> with <paramref name="values"/>.</summary>
     public static CoatRig Build(CoatShape shape, CoatBalance values) => new(shape, values);
@@ -139,19 +139,30 @@ public sealed class CoatRig
     /// </summary>
     internal Point3d PushOut(Point3d p, in CornerLimits limits)
     {
-        p = PushOutOfLeg(0, p, limits.Left);
-        p = PushOutOfLeg(1, p, limits.Right);
-        p = Capsules[6].PushOut(p, limits.Hips);
-        p = Capsules[7].PushOut(p, limits.Back);
-        p = Capsules[9].PushOut(p, limits.Arm);
-        p = CoatBody.Sheath.PushOut(p, limits.Sheath);
-        return CoatBody.Hand.PushOut(p, limits.Hand);
+        // A part is only asked when p lies in its box: outside it the part would leave p where it is.
+        if (!_nearAny.Holds(p))
+        {
+            return p;
+        }
+
+        p = _near[0].Holds(p) ? PushOutOfLeg(0, p, limits.Left) : p;
+        p = _near[1].Holds(p) ? PushOutOfLeg(1, p, limits.Right) : p;
+        p = _near[2].Holds(p) ? Capsules[6].PushOut(p, limits.Hips) : p;
+        p = _near[3].Holds(p) ? Capsules[7].PushOut(p, limits.Back) : p;
+        p = _near[4].Holds(p) ? Capsules[9].PushOut(p, limits.Arm) : p;
+        p = _near[5].Holds(p) ? _sheath.PushOut(p, limits.Sheath) : p;
+        return _near[6].Holds(p) ? _hand.PushOut(p, limits.Hand) : p;
     }
 
     /// <summary>The support point <paramref name="s"/> (centre or edge middle of a triangle) of <paramref name="corners"/>.</summary>
-    internal Point3d Support(ReadOnlySpan<Point3d> corners, int s) =>
-        (corners[SupportCorner[3 * s]] * SupportWeight[3 * s]) + (corners[SupportCorner[(3 * s) + 1]] * SupportWeight[(3 * s) + 1])
-        + (corners[SupportCorner[(3 * s) + 2]] * SupportWeight[(3 * s) + 2]);
+    internal Point3d Support(Point3d[] corners, int s)
+    {
+        // Written out coordinate by coordinate: called thousands of times a frame, also in Debug builds.
+        var i = 3 * s;
+        var (a, b, c) = (corners[SupportCorner[i]], corners[SupportCorner[i + 1]], corners[SupportCorner[i + 2]]);
+        var (wa, wb, wc) = (SupportWeight[i], SupportWeight[i + 1], SupportWeight[i + 2]);
+        return new Point3d((a.X * wa) + (b.X * wb) + (c.X * wc), (a.Y * wa) + (b.Y * wb) + (c.Y * wc), (a.Z * wa) + (b.Z * wb) + (c.Z * wc));
+    }
 
     private Point3d PushOutOfLeg(int side, Point3d p, LegLimit limit) =>
         limit.Tested ? Legs[side].PushOut(p, limit.Margin, limit.WayX, limit.WayZ) : p;
@@ -282,6 +293,18 @@ public sealed class CoatRig
             LegLimitAt(Legs[0], p, margin), LegLimitAt(Legs[1], p, margin));
     }
 
+    // The box of each part in PushOut, wide enough for the largest limit any corner or support point has for it.
+    private Bounds[] NearParts(CornerLimits[] limits) =>
+    [
+        Legs[0].Near(limits.Max(l => l.Left.Margin)),
+        Legs[1].Near(limits.Max(l => l.Right.Margin)),
+        Capsules[6].Near(limits.Max(l => l.Hips)),
+        Capsules[7].Near(limits.Max(l => l.Back)),
+        Capsules[9].Near(limits.Max(l => l.Arm)),
+        _sheath.Near(limits.Max(l => l.Sheath)),
+        _hand.Near(limits.Max(l => l.Hand)),
+    ];
+
     private static LegLimit LegLimitAt(LegProfile leg, Point3d p, double margin)
     {
         var (dx, dz, r) = leg.Around(p);
@@ -310,51 +333,34 @@ public sealed class CoatRig
         return Math.Min(Math.Min(sheath, belt), Math.Clamp(near / values.HandBlend, 0.0, 1.0));
     }
 
-    // The centre and the three edge middles of every triangle: the triangles span over legs and sheath between their corners.
-    private static (int[] Corner, double[] Weight, double[] Share) SupportPoints(IReadOnlyList<int> triangles, int cornerCount)
+    // The centre and the three edge middles of every triangle: the triangles span over legs and sheath between their
+    // corners. An edge shared by two triangles has one middle, tested once. Three corners and weights per support point
+    // (an edge middle: its two corners at one half each and the first again at nothing).
+    private static (int[] Corner, double[] Weight) SupportPoints(IReadOnlyList<int> triangles)
     {
-        double[][] mix = [[1 / 3.0, 1 / 3.0, 1 / 3.0], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]];
-        var corner = new int[triangles.Count / 3 * mix.Length * 3];
-        var weight = new double[corner.Length];
-        var share = new double[cornerCount];
-        var i = 0;
+        var corner = new List<int>();
+        var weight = new List<double>();
+        var edges = new HashSet<(int, int)>();
         for (var t = 0; t < triangles.Count; t += 3)
         {
-            foreach (var m in mix)
+            var (a, b, c) = (triangles[t], triangles[t + 1], triangles[t + 2]);
+            corner.AddRange([a, b, c]);
+            weight.AddRange([1 / 3.0, 1 / 3.0, 1 / 3.0]);
+            Edge(a, b);
+            Edge(b, c);
+            Edge(c, a);
+        }
+
+        return ([.. corner], [.. weight]);
+
+        void Edge(int a, int b)
+        {
+            if (edges.Add((Math.Min(a, b), Math.Max(a, b))))
             {
-                for (var j = 0; j < 3; j++, i++)
-                {
-                    corner[i] = triangles[t + j];
-                    weight[i] = m[j];
-                    share[corner[i]] += m[j];
-                }
+                corner.AddRange([a, b, a]);
+                weight.AddRange([0.5, 0.5, 0.0]);
             }
         }
-
-        return (corner, weight, share);
-    }
-
-    private static (int[] Start, int[] Triangle) TrianglesOfCorners(IReadOnlyList<int> triangles, int cornerCount)
-    {
-        var start = new int[cornerCount + 1];
-        foreach (var c in triangles)
-        {
-            start[c + 1]++;
-        }
-
-        for (var c = 0; c < cornerCount; c++)
-        {
-            start[c + 1] += start[c];
-        }
-
-        var at = start[..^1];
-        var triangle = new int[triangles.Count];
-        for (var i = 0; i < triangles.Count; i++)
-        {
-            triangle[at[triangles[i]]++] = i / 3;
-        }
-
-        return (start, triangle);
     }
 }
 

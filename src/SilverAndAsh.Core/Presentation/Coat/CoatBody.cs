@@ -15,6 +15,9 @@ internal readonly record struct Capsule(Point3d A, Point3d B, double Radius)
     /// <summary>Distance of <paramref name="p"/> from the segment.</summary>
     public double Distance(Point3d p) => (p - Closest(p)).Length;
 
+    /// <summary>The box outside of which no point is closer to the axis than <paramref name="need"/>.</summary>
+    public Bounds Near(double need) => Bounds.Around(Point3d.Min(A, B), Point3d.Max(A, B), need);
+
     /// <summary>The closest a point may come to the axis: never closer than at rest, else <paramref name="margin"/> off the surface.</summary>
     public double Need(Point3d rest, double margin) => Radius + Math.Min(margin, Distance(rest) - Radius);
 
@@ -39,6 +42,9 @@ internal readonly record struct Box(Point3d Low, Point3d High)
     private Point3d Centre => (Low + High) / 2;
 
     private Point3d Half => (High - Low) / 2;
+
+    /// <summary>The box outside of which no point is closer to this box than <paramref name="need"/>.</summary>
+    public Bounds Near(double need) => Bounds.Around(Low, High, need);
 
     /// <summary>Signed distance from the box: negative inside.</summary>
     public double Distance(Point3d p)
@@ -139,3 +145,26 @@ internal static class CoatBody
 
 /// <summary>Hip, knee and ankle of one leg.</summary>
 internal readonly record struct Joints(Point3d Hip, Point3d Knee, Point3d Ankle);
+
+/// <summary>
+/// An axis-aligned box around a part of the body: outside it the part pushes nothing (issue #1135). A few comparisons
+/// spare the coat's corners and support points the exact test of parts they are far from.
+/// </summary>
+internal readonly record struct Bounds(double LowX, double LowY, double LowZ, double HighX, double HighY, double HighZ)
+{
+    /// <summary>The box from <paramref name="low"/> to <paramref name="high"/>, widened by <paramref name="by"/> (never narrowed).</summary>
+    public static Bounds Around(Point3d low, Point3d high, double by)
+    {
+        var w = Math.Max(by, 0.0);
+        return new Bounds(low.X - w, low.Y - w, low.Z - w, high.X + w, high.Y + w, high.Z + w);
+    }
+
+    /// <summary>The smallest box holding both.</summary>
+    public static Bounds Union(Bounds a, Bounds b) => new(
+        Math.Min(a.LowX, b.LowX), Math.Min(a.LowY, b.LowY), Math.Min(a.LowZ, b.LowZ),
+        Math.Max(a.HighX, b.HighX), Math.Max(a.HighY, b.HighY), Math.Max(a.HighZ, b.HighZ));
+
+    /// <summary>Whether <paramref name="p"/> lies in the box (its faces included).</summary>
+    public bool Holds(Point3d p) =>
+        p.X >= LowX && p.X <= HighX && p.Y >= LowY && p.Y <= HighY && p.Z >= LowZ && p.Z <= HighZ;
+}

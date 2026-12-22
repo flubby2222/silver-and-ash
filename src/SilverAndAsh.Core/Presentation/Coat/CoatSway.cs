@@ -43,7 +43,7 @@ public sealed class CoatSway
     {
         _rig = rig;
         _corners = new Point3d[rig.CornerCount];
-        _scratch = new CornerScratch(rig.CornerCount, rig.Triangles.Count / 3, rig.SupportWeight.Length / 3);
+        _scratch = new CornerScratch(rig.CornerCount, rig.SupportCount);
         Reset(Vector3.Zero, 0f);
     }
 

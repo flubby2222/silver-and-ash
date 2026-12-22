@@ -37,8 +37,9 @@ internal static class CoatLimits
 
     /// <summary>
     /// Pushes the corners and the support points of the triangles out of legs and body, at most the corner passes of the
-    /// values; what a support point is pushed is spread back onto its triangle's corners. Each pass looks again only at the
-    /// corners that moved and at the triangles they belong to: the rest lie where the last pass left them.
+    /// values; what a support point is pushed is spread back onto its corners. After the first pass, each pass looks again
+    /// only at the corners spread onto and at the support points that moved in the pass before: the rest lie where the
+    /// last pass left them.
     /// </summary>
     public static void PushCornersOut(CoatRig rig, Point3d[] corners, CornerScratch scratch)
     {
@@ -46,7 +47,7 @@ internal static class CoatLimits
         for (var pass = 0; pass < rig.Values.CornerPasses; pass++)
         {
             PushMarked(rig, corners, scratch);
-            if (!PushSupport(rig, corners, scratch))
+            if (!PushSupport(rig, corners, scratch, pass == 0))
             {
                 return;
             }
@@ -59,14 +60,16 @@ internal static class CoatLimits
                     var i = (3 * s) + j;
                     var c = rig.SupportCorner[i];
                     scratch.Spread[c] += scratch.Support[s] * rig.SupportWeight[i];
+                    scratch.Share[c] += rig.SupportWeight[i];
                     scratch.Mark(c);
                 }
             }
 
             foreach (var c in scratch.Marked)
             {
-                corners[c] += scratch.Spread[c] / Math.Max(rig.CornerShare[c], 1e-9);
+                corners[c] += scratch.Spread[c] / Math.Max(scratch.Share[c], 1e-9);
                 scratch.Spread[c] = Point3d.Zero;
+                scratch.Share[c] = 0.0;
             }
         }
 
@@ -118,31 +121,36 @@ internal static class CoatLimits
         }
     }
 
-    // Writes how far each support point of the marked corners' triangles had to be pushed; false when none moved.
-    private static bool PushSupport(CoatRig rig, Point3d[] corners, CornerScratch scratch)
-    {
-        scratch.MovedSupports.Clear();
-        scratch.NextRound();
-        foreach (var c in scratch.Marked)
-        {
-            for (var k = rig.CornerTriangleStart[c]; k < rig.CornerTriangleStart[c + 1]; k++)
-            {
-                var t = rig.CornerTriangle[k];
-                if (!scratch.Visit(t))
-                {
-                    continue;
-                }
+    // A support point pushed less than this (half a millimetre) counts as resting: spreading it would only make the corners
+    // and the support points push one another back and forth by fractions of a millimetre, pass after pass.
+    internal const double MoveTolerance = 5e-4;
 
-                for (var s = t * CoatRig.SupportsPerTriangle; s < (t + 1) * CoatRig.SupportsPerTriangle; s++)
-                {
-                    var at = rig.Support(corners, s);
-                    var d = rig.PushOut(at, rig.SupportLimits[s]) - at;
-                    if (d.MaxAbs > 1e-9)
-                    {
-                        scratch.Support[s] = d;
-                        scratch.MovedSupports.Add(s);
-                    }
-                }
+    // Writes how far each support point to look at had to be pushed: in the first pass all, then those that moved in the
+    // pass before. False when none moved.
+    private static bool PushSupport(CoatRig rig, Point3d[] corners, CornerScratch scratch, bool first)
+    {
+        scratch.Ask.Clear();
+        if (first)
+        {
+            for (var s = 0; s < rig.SupportCount; s++)
+            {
+                scratch.Ask.Add(s);
+            }
+        }
+        else
+        {
+            scratch.Ask.AddRange(scratch.MovedSupports);
+        }
+
+        scratch.MovedSupports.Clear();
+        foreach (var s in scratch.Ask)
+        {
+            var at = rig.Support(corners, s);
+            var d = rig.PushOut(at, rig.SupportLimits[s]) - at;
+            if (d.MaxAbs > MoveTolerance)
+            {
+                scratch.Support[s] = d;
+                scratch.MovedSupports.Add(s);
             }
         }
 
@@ -151,19 +159,21 @@ internal static class CoatLimits
 }
 
 /// <summary>Working memory of <see cref="CoatLimits.PushCornersOut"/>: one per coat, so nothing is allocated per frame.</summary>
-internal sealed class CornerScratch(int corners, int triangles, int supports)
+internal sealed class CornerScratch(int corners, int supports)
 {
     private readonly bool[] _marked = new bool[corners];
-    private readonly int[] _visited = new int[triangles];
-    private int _round;
 
     public Point3d[] Support { get; } = new Point3d[supports];
 
     public Point3d[] Spread { get; } = new Point3d[corners];
 
+    public double[] Share { get; } = new double[corners];
+
     public List<int> Marked { get; } = new(corners);
 
     public List<int> MovedSupports { get; } = new(supports);
+
+    public List<int> Ask { get; } = new(supports);
 
     /// <summary>Marks all corners for the first pass.</summary>
     public void Begin(int count)
@@ -192,19 +202,5 @@ internal sealed class CornerScratch(int corners, int triangles, int supports)
             _marked[corner] = true;
             Marked.Add(corner);
         }
-    }
-
-    public void NextRound() => _round++;
-
-    /// <summary>True the first time <paramref name="triangle"/> is asked for in this round.</summary>
-    public bool Visit(int triangle)
-    {
-        if (_visited[triangle] == _round)
-        {
-            return false;
-        }
-
-        _visited[triangle] = _round;
-        return true;
     }
 }

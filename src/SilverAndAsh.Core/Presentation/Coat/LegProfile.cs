@@ -18,10 +18,22 @@ internal sealed class LegProfile
     private readonly Joints _joints;
     private readonly double[,] _table;
     private readonly int _bands;
+    private readonly double[] _bandWidest;
+    private readonly double _kneeX;
+    private readonly double _kneeY;
+    private readonly double _kneeZ;
+    private readonly double _upperX;
+    private readonly double _upperZ;
+    private readonly double _lowerX;
+    private readonly double _lowerZ;
 
     public LegProfile(IEnumerable<Vector3> mesh, Joints joints)
     {
         _joints = joints;
+        var (hip, knee, ankle) = (joints.Hip, joints.Knee, joints.Ankle);
+        (_kneeX, _kneeY, _kneeZ) = (knee.X, knee.Y, knee.Z);
+        (_upperX, _upperZ) = ((hip.X - knee.X) / (hip.Y - knee.Y), (hip.Z - knee.Z) / (hip.Y - knee.Y));
+        (_lowerX, _lowerZ) = ((ankle.X - knee.X) / (ankle.Y - knee.Y), (ankle.Z - knee.Z) / (ankle.Y - knee.Y));
         _bands = (int)Math.Round((High - Low) / Band);
         var table = new double[_bands, Angles];
         Fill(table, double.NaN);
@@ -38,10 +50,26 @@ internal sealed class LegProfile
         FillGaps(table);
         _table = Widen(table);
         Widest = _table.Cast<double>().Max();
+        _bandWidest = [.. Enumerable.Range(0, _bands).Select(b => Enumerable.Range(0, Angles).Max(a => _table[b, a]))];
     }
 
     /// <summary>The widest reach of the profile.</summary>
     public double Widest { get; }
+
+    /// <summary>
+    /// The box outside of which <see cref="PushOut"/> moves nothing for any margin up to <paramref name="margin"/>: the
+    /// profile's heights, and around the axis (straight from knee to hip and to ankle) as far as it reaches.
+    /// </summary>
+    public Bounds Near(double margin)
+    {
+        var reach = Math.Min(Reach, Widest + Math.Max(margin, 0.0));
+        var (lowX, lowZ) = Axis(Low);
+        var (kneeX, kneeZ) = Axis(_joints.Knee.Y);
+        var (highX, highZ) = Axis(High);
+        return new Bounds(
+            Math.Min(lowX, Math.Min(kneeX, highX)) - reach, Low, Math.Min(lowZ, Math.Min(kneeZ, highZ)) - reach,
+            Math.Max(lowX, Math.Max(kneeX, highX)) + reach, High, Math.Max(lowZ, Math.Max(kneeZ, highZ)) + reach);
+    }
 
     /// <summary>Where the profile has something to say about <paramref name="p"/>: its height lies in the profile.</summary>
     public static bool Covers(Point3d p) => p.Y >= Low && p.Y < High;
@@ -71,12 +99,13 @@ internal sealed class LegProfile
         }
 
         var (dx, dz, r) = Around(p);
-        if (r >= Reach || r >= Widest + margin)
+        var band = Math.Clamp(BandOf(p.Y), 0, _bands - 1);
+        if (r >= Reach || r >= _bandWidest[band] + margin)
         {
             return p;
         }
 
-        var need = ReachAt(p.Y, dx, dz) + margin;
+        var need = _table[band, AngleOf(dx, dz)] + margin;
         if (r >= need)
         {
             return p;
@@ -92,12 +121,11 @@ internal sealed class LegProfile
         return p with { X = cx + (ux * need), Z = cz + (uz * need) };
     }
 
+    // The axis at height y: straight from the knee up to the hip and down to the ankle (slopes worked out once).
     private (double X, double Z) Axis(double y)
     {
-        var (hip, knee, ankle) = (_joints.Hip, _joints.Knee, _joints.Ankle);
-        var to = y >= knee.Y ? hip : ankle;
-        var t = (y - knee.Y) / (to.Y - knee.Y);
-        return (knee.X + (t * (to.X - knee.X)), knee.Z + (t * (to.Z - knee.Z)));
+        var up = y - _kneeY;
+        return up >= 0 ? (_kneeX + (up * _upperX), _kneeZ + (up * _upperZ)) : (_kneeX + (up * _lowerX), _kneeZ + (up * _lowerZ));
     }
 
     private static int BandOf(double y) => (int)((y - Low) / Band);
