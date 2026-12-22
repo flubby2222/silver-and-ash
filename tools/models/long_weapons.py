@@ -8,7 +8,7 @@ Erzeuger fuer das Spiel (Issue #859). Zwei Waffen, je eine Datei, zwei Knoten, T
 
 Knoten: "gun" (alles Starre, Ursprung am Griff = Drehpunkt in der Hand) und "cock" (der Hahn, eigener Drehpunkt). Spitze
 des Laufs +z, Schloss auf der Seite x < 0 im Skript. Massstab 1,8 eingebacken wie bei allen Waffen in der Hand, flach
-schattiert, rundum geschlossen. Kein eigener Aermel: das Spiel nimmt den der Pistole (pistol_hand.glb, Regel 30 der
+schattiert, rundum geschlossen. Kein eigener Aermel: das Spiel nimmt die alte Pistolenhand (old_pistol_hand.glb, seit #1358; vorher pistol_hand.glb, Regel 30 der
 Art Bible: die Faust ist die Stulpe).
 
 Das Skript fasst die Skripte der abgenommenen Probe zusammen (Zweig feat/gewehr-donnerbuechse-probe-839, Commit 4854d328:

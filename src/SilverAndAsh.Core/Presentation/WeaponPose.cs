@@ -34,6 +34,9 @@ public static class WeaponPose
     /// <summary>The forearm of a sleeve: a long straight tube, its pivot at the back end of the cuff (issue #265).</summary>
     public const string Forearm = "arm_forearm";
 
+    /// <summary>The sleeve of the throwing knives, the crossbow, the rifle and the blunderbuss: the pistol's old hand, kept for them when the pistol got a new one (#1358). Its forearm points at <see cref="PistolShoulder"/> at rest.</summary>
+    public const string OldHandFile = "old_pistol_hand.glb";
+
     /// <summary>The pistol is rolled this far around its barrel, its top towards the middle of the picture (degrees).</summary>
     public const float PistolRollDegrees = 15f;
 
@@ -166,7 +169,7 @@ public static class WeaponPose
     /// <summary>Where the shoulder of the pistol's arm is: the mirror image of <see cref="BladeShoulder"/>.</summary>
     public static Vector3 PistolShoulder { get; } = new(0.40f, -0.65f, -0.20f);
 
-    /// <summary>The shoulder only the pistol's forearm points at (trial, #1358): the arm comes from low right behind, straight into the hand on the grip.</summary>
+    /// <summary>The shoulder only the pistol's forearm points at (#1358): the arm comes from low right behind, straight into the hand on the grip.</summary>
     public static Vector3 PistolGripShoulder { get; } = new(0.736877f, -0.341709f, -0.752088f);
 
     /// <summary>Where the pistol's grip rests (camera space).</summary>

@@ -24,8 +24,8 @@ public static class ThrowingKnivesPose
     /// <summary>The whole knife, for the flight and for what it sticks in.</summary>
     public const string KnifeFile = "throwing_knife.glb";
 
-    /// <summary>The sleeve the knives stand in: the old pistol hand, kept for the knives (#1358), two parts (<see cref="WeaponPose.HandParts"/>).</summary>
-    public const string SleeveFile = "throwing_knives_hand.glb";
+    /// <summary>The sleeve the knives stand in: the old pistol hand, kept for them (#1358), two parts (<see cref="WeaponPose.HandParts"/>).</summary>
+    public const string SleeveFile = WeaponPose.OldHandFile;
 
     /// <summary>The one part of both files; its origin is the base of the blade, the tip points to +z.</summary>
     public const string Knife = "knife";

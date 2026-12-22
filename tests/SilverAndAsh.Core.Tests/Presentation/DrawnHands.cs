@@ -32,7 +32,7 @@ internal sealed class DrawnHands
         var magazine = hands.Magazine;
         var progress = hands.ReloadProgress;
         var weight = hands.ReloadWeight;
-        var sleeve = Load("pistol_hand.glb", WeaponPose.HandParts);
+        var sleeve = Load(hands.Ranged == WeaponKind.Pistol ? "pistol_hand.glb" : WeaponPose.OldHandFile, WeaponPose.HandParts);
         switch (hands.Ranged)
         {
             case WeaponKind.StakeCrossbow:
@@ -86,7 +86,7 @@ internal sealed class DrawnHands
                 pistol.Turns[2] = Rig.Lift(WeaponPose.ReloadCockDegrees(progress, weight, kick));
                 pistol.Rig.Pose(pistol.Turns, grip, pistol.Frames);
 
-                // Stock, barrel, hammer and fittings; the model's own flash (part 4) is not drawn (issue #853).
+                // Stock, barrel, hammer and fittings; the model has no flash part (issue #1358).
                 var weapon = 0f;
                 for (var part = 0; part < 4; part++)
                 {

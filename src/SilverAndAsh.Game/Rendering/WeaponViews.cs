@@ -273,19 +273,19 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     {
         // Recoil: kicked back and up at once, then easing back into place.
         var kick = _hands.Kick;
-        if (_hands.Ranged == WeaponKind.StakeCrossbow && models is { CrossbowLoaded: { } loaded, CrossbowRelaxed: { } relaxed, PistolHand: { } crossbowHand })
+        if (_hands.Ranged == WeaponKind.StakeCrossbow && models is { CrossbowLoaded: { } loaded, CrossbowRelaxed: { } relaxed, OldHand: { } crossbowHand })
         {
             DrawCrossbowModel(loaded, relaxed, crossbowHand, kick);
             return;
         }
 
-        if (_hands.Ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } knife, KnifeSleeve: { } knifeHand })
+        if (_hands.Ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } knife, OldHand: { } knifeHand })
         {
             DrawKnivesModel(knife, knifeHand);
             return;
         }
 
-        if (models is { PistolHand: { } longHand } && models.LongWeapons.TryGetValue(_hands.Ranged, out var longWeapon))
+        if (models is { OldHand: { } longHand } && models.LongWeapons.TryGetValue(_hands.Ranged, out var longWeapon))
         {
             DrawLongWeaponModel(longWeapon, longHand);
             return;
@@ -446,11 +446,11 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         DrawSleeve(hand, grip, WeaponPose.PistolForearm(kick, _hands.ReloadProgress, _hands.ReloadWeight, hand.Rig.Pivots[1]));
 
         // The muzzle blast (issue #853): the flash cone and the cloud of smoke, drawn flat over everything, pale cold after a
-        // consecrated shot. The model's own flash part (4) is no longer drawn.
+        // consecrated shot. The model has no flash part any more (#1358).
         DrawMuzzleBlast(_pistolFrames[1], PistolMuzzle);
     }
 
-    // Where the pistol's barrel ends in its own model space (the flash part of the model starts there).
+    // Where the pistol's barrel ends in its own model space (where the muzzle blast starts).
     private static readonly Vector3 PistolMuzzle = new(0f, 0.0126f, 0.2855f);
 
     // The muzzle blast drawn as flat, hard squares and one polygon in the plane of the picture through the muzzle, painted

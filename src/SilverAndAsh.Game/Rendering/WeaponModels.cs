@@ -40,14 +40,14 @@ internal sealed class WeaponModels : IDisposable
 
     public TexturedModel? PistolHand { get; }
 
+    /// <summary>The old pistol hand (<see cref="WeaponPose.OldHandFile"/>) for the crossbow, the long weapons and the knives; null if the file is missing.</summary>
+    public TexturedModel? OldHand { get; private set; }
+
     /// <summary>The models of the rifle and the blunderbuss (issue #859), by weapon; a weapon whose file is missing has none (the boxes then).</summary>
     public IReadOnlyDictionary<WeaponKind, TexturedModel> LongWeapons => _long;
 
     /// <summary>The throwing knife in the hand, cut off behind the cuff (issue #821); null together with <see cref="Knife"/> if either is missing.</summary>
     public TexturedModel? KnifeHand { get; private set; }
-
-    /// <summary>The sleeve of the throwing knives (the old pistol hand, kept for them, #1358); set together with <see cref="KnifeHand"/>.</summary>
-    public TexturedModel? KnifeSleeve { get; private set; }
 
     /// <summary>The whole throwing knife, for the flight and for what it sticks in (issue #821).</summary>
     public TexturedModel? Knife { get; private set; }
@@ -95,6 +95,7 @@ internal sealed class WeaponModels : IDisposable
             TexturedModel.TryLoad(Path.Combine(directory, "pistol.glb"), WeaponPose.PistolParts, log),
             TexturedModel.TryLoad(Path.Combine(directory, "pistol_hand.glb"), WeaponPose.HandParts, log));
 
+        models.OldHand = TexturedModel.TryLoad(Path.Combine(directory, WeaponPose.OldHandFile), WeaponPose.HandParts, log);
         models.LoadCrossbow(directory, log);
         models.LoadKnives(directory, log);
         models.LoadLongWeapons(directory, log);
@@ -164,25 +165,22 @@ internal sealed class WeaponModels : IDisposable
     {
         var hand = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.HandFile), ThrowingKnivesPose.Parts, log);
         var whole = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.KnifeFile), ThrowingKnivesPose.Parts, log);
-        var sleeve = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.SleeveFile), WeaponPose.HandParts, log);
-        if (hand is not null && whole is not null && sleeve is not null)
+        if (hand is not null && whole is not null)
         {
             KnifeHand = hand;
-            KnifeSleeve = sleeve;
             Knife = whole;
         }
         else
         {
             hand?.Dispose();
             whole?.Dispose();
-            sleeve?.Dispose();
         }
     }
 
     public void Dispose()
     {
         KnifeHand?.Dispose();
-        KnifeSleeve?.Dispose();
+        OldHand?.Dispose();
         Knife?.Dispose();
         foreach (var model in _long.Values)
         {
