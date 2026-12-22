@@ -319,6 +319,7 @@ class Erde(list):
 # Der Umfang ist 32 m. Mit 8 m je Kachel quer waeren gegenueberliegende Waende gleich (halber Umfang = 2 ganze Kacheln); darum
 # liegen quer 5 statt 4 Kacheln im Umfang (6,4 m je Kachel, 80 statt 64 Texel/m): gegenueber ist um eine halbe Kachel versetzt.
 # Am Kachelbild selbst aendert das nichts; die Hoehe bleibt 8 m. Gespiegelte Waende an der Ecke ergaben Schmetterlingsmuster.
+# Versatz und 6,4 m quer sind ein vorlaeufiger Vorschlag der Leitung, noch kein Urteil; entschieden wird am Spielbild in #1416.
 WAND_WEITE = 6.4
 WAND_S = {"hinten": lambda x: 10 - x, "x0": lambda z: 16 - z, "tuer": lambda x: 16 + x, "x10": lambda z: 26 + z,
           "zelle_x4": lambda z: 20 - z, "zelle_x6": lambda z: 22 + z}
@@ -555,7 +556,7 @@ def modellblaetter(cam):
             o.hide_render = True
     save_png(sheet[::-1], os.path.join(OUT, "blatt_teile.png"))
 
-    # Texturblatt: je Flaeche vier Varianten (1 Texel = 1 Bildpunkt), darunter Variante a 2 x 2 gelegt (Nahtprobe)
+    # Texturblatt: je Flaeche vier Varianten (1 Texel = 1 Bildpunkt), darunter ein 1:1-Ausschnitt der Wandvariante a
     sheet = np.zeros((60 + 3 * 292 + 540, 4 * 264 + 12, 3)) + NEBEL
     text(sheet, "Erd-Kacheln 512 x 512 = 8 x 8 m, halbe Groesse: Wand, Boden, Decke a-d", 12, 8, 24, bold=True)
     for r, n in enumerate(("wall", "floor", "ceiling")):

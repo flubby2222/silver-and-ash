@@ -1,6 +1,8 @@
 """Erdraum-Texturen (Issue #1402): Erdwand mit Schichten, festgetretener Erdboden, rohe Erddecke.
-Je Kachel 512 x 512 Texel = 8 x 8 m (64 px/m wie alle Flaechen); im Spiel braucht das nur TileSize 8. So wiederholt sich in
-einem Raum von 10 x 6 x 6 m nichts Erkennbares (mit 4 m kam jede Wurzel dreimal auf derselben Wand vor).
+Je Kachel 512 x 512 Texel = 8 x 8 m (64 px/m wie alle Flaechen; Boden und Decke brauchen im Spiel TileSize 8). Mit 4 m kam
+jede Wurzel dreimal auf derselben Wand vor. Die Waende liegen im Probestueck vorlaeufig quer auf 6,4 m mit Versatz je Wand
+(WAND_S in ansichten.py; das kann das Spiel noch nicht). Dabei wiederholt sich auf der 10 m breiten Rueckwand ein 3,6 m
+breiter Streifen samt Wurzel (mit 8 m: 2 m); entschieden wird am Spielbild in #1416.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     blender -b -t 2 --python tools/textures/erdraum.py -- <Ausgabeordner>
@@ -279,7 +281,7 @@ def wand(variante):
             cx = fx + neigung * t + rng.uniform(-24, 34)
             stein(v, rng, cx % N, cy % N, rng.uniform(2.5, 5.0), float(rng.choice([6.0, 7.0, 8.0])), stoer)
 
-    # Gegraben: zwei Bahnen Spatenstiche, von oben schraeg nach unten
+    # Gegraben: sieben Gruppen Spatenstiche, steil von oben nach unten
     for k in range(7):
         cx, cy = (73 * k + rng.uniform(-30, 30)) % N, (219 * k + rng.uniform(-40, 40)) % N
         spatenbahn(v, rng, cx, cy, 1.15 + 0.6 * (k % 2) + rng.uniform(-0.2, 0.2), int(rng.integers(4, 8)),
@@ -332,7 +334,7 @@ def boden(variante):
         cx, cy = rng.uniform(0, N, 2)
         stein(v, rng, cx, cy, rng.uniform(2.2, 5.0), float(rng.choice([7.0, 8.0, 9.0])), stoer, 0.8)
 
-    # Zwei Fussspuren: Sohle und Absatz abwechselnd links und rechts
+    # Drei Fussspuren: Sohle und Absatz abwechselnd links und rechts
     for _ in range(3):
         x, y, a = rng.uniform(0, N), rng.uniform(0, N), rng.uniform(0, 6.28)
         for i in range(7):
