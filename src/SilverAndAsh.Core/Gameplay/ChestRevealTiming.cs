@@ -27,4 +27,10 @@ public static class ChestRevealTiming
 
     /// <summary>Ticks after the lid is open until the piece of <paramref name="tier"/> can be taken.</summary>
     public static int TotalTicks(ItemTier tier) => StrikeTick(StrikeCount(tier)) + SettleTicks;
+
+    /// <summary>How many ticks before the end of the reveal the black filter of a piece found for the first time bursts (issue #1312).</summary>
+    public const int BurstBeforeEnd = 10;
+
+    /// <summary>The tick the filter of a new piece of <paramref name="tier"/> bursts: shortly before the piece hovers, so taking it is never later than without the filter.</summary>
+    public static int BurstTick(ItemTier tier) => TotalTicks(tier) - BurstBeforeEnd;
 }

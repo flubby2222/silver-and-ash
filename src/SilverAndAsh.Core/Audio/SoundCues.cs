@@ -71,7 +71,7 @@ public enum SoundKind
 
     /// <summary>
     /// A piece is found for the first time, over all runs: the sound of "unlocked" (F3 of the listening test of issue #1310, 1.4 s,
-    /// not metallic). Ready in the pack, but no event asks for it yet: the saving of discovered pieces (issue #1312) does not exist.
+    /// not metallic). Played by the game, not by an event: the first find of a piece (issue #1312, <see cref="Discovery.PieceDiscovery"/>).
     /// </summary>
     PieceUnlocked,
 

@@ -55,6 +55,9 @@ internal sealed class TexturedModel : IDisposable
     /// </summary>
     public bool Hidden { get; set; }
 
+    /// <summary>The corners (relative to the pivot) and the triangles (three indices each) of part <paramref name="index"/>, to cut a shell from (issue #1312).</summary>
+    public (IReadOnlyList<Vector3> Positions, IReadOnlyList<ushort> Indices) Geometry(int index) => (_parts[index].Positions, _parts[index].Indices);
+
     /// <summary>Number of triangles of all parts.</summary>
     public int TriangleCount => _parts.Sum(part => part.Indices.Length / 3);
 

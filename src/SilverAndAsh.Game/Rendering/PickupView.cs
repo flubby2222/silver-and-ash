@@ -155,20 +155,27 @@ internal sealed class PickupView
     /// <paramref name="scale"/> times its size, lit up by <paramref name="flash"/> (a step of <see cref="LootShimmer"/>) in
     /// <paramref name="tier"/>'s colour. The chest reveal draws its flashing models and the rising piece with it (issue #1339).
     /// Call between BeginFigures and EndFigures; it leaves the glow at <paramref name="flash"/>.
+    /// <paramref name="silhouette"/> (issue #1312): a piece not found yet is drawn as a black silhouette, in no colour of its own.
     /// </summary>
     public void DrawLyingPiece(
-        Equipment piece, Vector3 bottom, float turn, float scale, float flash, Color tier, LevelShader shader, LootModels models)
+        Equipment piece, Vector3 bottom, float turn, float scale, float flash, Color tier, LevelShader shader, LootModels models,
+        bool silhouette = false)
     {
-        shader.SetGlow(flash);
+        shader.SetGlow(silhouette ? 0f : flash);
         var turned = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn);
         if (models.TryGet(piece, out var model))
         {
-            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), tier, piece.Tier, flash, shader);
+            if (silhouette)
+            {
+                DrawOutline(model, scale, turn, bottom, shader);
+            }
+
+            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), silhouette ? SilhouetteColour : tier, piece.Tier, silhouette ? SilhouetteFlash : flash, shader, silhouette);
             return;
         }
 
         var place = turned * Matrix4x4.CreateTranslation(bottom + new Vector3(0f, LootShimmer.BoxHeight * scale, 0f));
-        ShadedBox.Draw(place, BoxOf(piece), Blend(Black, tier, LootShimmer.BoxBrightness(flash)));
+        ShadedBox.Draw(place, BoxOf(piece), silhouette ? SilhouetteColour : Blend(Black, tier, LootShimmer.BoxBrightness(flash)));
     }
 
     /// <summary>
@@ -194,6 +201,14 @@ internal sealed class PickupView
     }
 
     private static readonly Color Black = new(0, 0, 0, 255);
+
+    // A piece found for the first time shows as a silhouette (issue #1312): the model blended almost wholly into this dark colour.
+    private static readonly Color SilhouetteColour = new(12, 12, 18, 255);
+    private const float SilhouetteFlash = 0f;
+    private const float SilhouetteAmount = 0.94f;
+    private static readonly Color OutlineColour = new(205, 205, 222, 255);
+    private const float OutlineGrowth = 1.06f;
+    private const float OutlinePivot = 0.12f;
     private static readonly Vector3 MeleeBar = new(WeaponLoot.MeleeLength, 0.05f, 0.08f);
     private static readonly Vector3 RangedBar = new(0.55f, 0.09f, 0.12f);
     private static readonly Vector3 ItemBox = new(0.16f, 0.16f, 0.16f);
@@ -207,16 +222,29 @@ internal sealed class PickupView
     private readonly Dictionary<int, (Vector3 At, IReadOnlyList<GlowDisc> Discs)> _glows = [];
     private Level? _glowLevel;
 
-    private static Vector3 BoxOf(Equipment piece) => piece.Weapon switch
+    internal static Vector3 BoxOf(Equipment piece) => piece.Weapon switch
     {
         { } kind when Weapons.Info(kind).Hand == WeaponHand.Melee => MeleeBar,
         not null => RangedBar,
         _ => ItemBox,
     };
 
+    // The thin pale outline of a black silhouette (issue #1312, the probe of #1309): the model once more, a little larger, pale, with
+    // only its inside faces drawn, so that it shows as a rim behind the black one.
+    private void DrawOutline(LootModel model, float scale, float turn, Vector3 bottom, LevelShader shader)
+    {
+        var grown = Matrix4x4.CreateTranslation(0f, -OutlinePivot, 0f) * Matrix4x4.CreateScale(scale * OutlineGrowth)
+            * Matrix4x4.CreateTranslation(0f, OutlinePivot * scale, 0f) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(bottom);
+        Rlgl.SetCullFace(0);
+        shader.SetGlow(1f);
+        DrawModel(model, grown, OutlineColour, ItemTier.Common, 1f, shader, true, 1f);
+        shader.SetGlow(0f);
+        Rlgl.SetCullFace(1);
+    }
+
     // A weapon lying as its own model (issue #841; the throwing knives are three copies of one knife, form a2 of the
     // trial piece #819), its surface blended toward the colour of the tier with the flash.
-    private void DrawModel(LootModel model, Matrix4x4 place, Color tier, ItemTier tierOf, float flash, LevelShader shader)
+    private void DrawModel(LootModel model, Matrix4x4 place, Color tier, ItemTier tierOf, float flash, LevelShader shader, bool silhouette = false, float silhouetteAmount = SilhouetteAmount)
     {
         var count = model.Model.Rig.Count;
         if (_modelFrames.Length < count)
@@ -225,7 +253,7 @@ internal sealed class PickupView
             _modelFrames = new Matrix4x4[count];
         }
 
-        shader.SetFlash(tier, LootShimmer.FlashAmount(flash, tierOf));
+        shader.SetFlash(tier, silhouette ? silhouetteAmount : LootShimmer.FlashAmount(flash, tierOf));
         foreach (var frame in model.Frames)
         {
             model.Model.Rig.Pose(_modelTurns.AsSpan(0, count), frame * place, _modelFrames.AsSpan(0, count));

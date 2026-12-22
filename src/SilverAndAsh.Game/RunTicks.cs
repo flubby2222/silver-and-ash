@@ -34,6 +34,15 @@ internal sealed class RunTicks
         this.soundPacks = soundPacks;
     }
 
+    // The accepted sound of a first find (issue #1312), once per new piece, not from an event: the list is the player's, not the world's.
+    private void PlayUnlock()
+    {
+        for (var count = 0; count < session.Discovery.Unlocks.Count; count++)
+        {
+            sounds.Play(session.SoundCues.For(SoundKind.PieceUnlocked, soundPacks.Current));
+        }
+    }
+
     /// <summary>Runs the ticks of this frame and opens the end screen if the run is over.</summary>
     public void Step()
     {
@@ -50,6 +59,7 @@ internal sealed class RunTicks
             // Heard by this player (issue #491): from the side it comes from, quieter with distance; far-off wing
             // beats stay silent (issue #297). On the world's clock: a paused tick moves no sound plan (issue #776).
             sounds.Play(session.SoundCues.For(session.GameWorld, soundPacks.Current, SoundListener.Of(session.Player)));
+            PlayUnlock();
         }
 
         // While the world stands still, a charge sound stands still with it, so its thump still falls on the full
