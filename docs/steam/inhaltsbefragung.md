@@ -40,7 +40,7 @@ Aus diesem Teil erzeugt Steam Einstufungen für mehrere Länder. Fragen: nicht e
 | Gewalt | ja, Kampf gegen Untote und Monster mit Schuss-, Hieb- und Stichwaffen, aus der Ego-Sicht | Abschnitt 4 |
 | Blut | ja, wenig: gemaltes Blut am Endgegner in Phase 2, Blut im Heilfläschchen, dunkle Flecken an seiner Keule; keine spritzenden Blutpartikel bei Treffern an Gegnern | Abschnitt 4 |
 | Zerstückelung, Folter, Gewalt gegen Zivilisten | nein | im Code und in den Assets nichts dergleichen gefunden |
-| Horror, düstere Themen | ja: Katakomben, Schädel über der Tür zum Bossraum, ausgemergelte Untote | `DoorView.cs`, `assets/models/` |
+| Horror, düstere Themen | ja: Katakomben, ausgemergelte Untote | `assets/models/` |
 | Sexuelle Inhalte, sexuelle Nacktheit | nein. Gorm hat einen freien Oberkörper, Ghule tragen Lumpen | Modelle und Texturen |
 | Vulgäre Sprache | nein | Stichprobe in den Spieltexten |
 | Drogen, Alkohol, Tabak | nein | Stichprobe in den Spieltexten |
@@ -120,7 +120,7 @@ Geprüft am Code und an den Texturen, nicht durch einen ganzen Spieldurchlauf.
 | Weiteres gemaltes Blut | Blut im Glas des Heilfläschchens; dunkle, fast schwarze Flecken an Gorms Keule in beiden Phasen | `tools/models/beute_modelle.py`, `tools/models/gorm_base.py` (Kommentar „altes Blut braun“) |
 | Tod eines Gegners | Ghul sackt zusammen und kippt auf die Seite, Körper nach 2 s weg; Fledermaus trudelt herab; Gruftwächter verschwindet sofort; Gorm fällt auf den Rücken und bleibt liegen | `GhoulViews.cs`, `BatViews.cs`, `CryptWardenViews.cs`, `ModelGormView.cs`, `balance.json` (`corpseTime`) |
 | Schaden und Tod der Spielfigur | roter Bildrand bei wenig Leben; beim Tod wird das Bild dunkelrot, dann „YOU DIED“. Kein Körper | `ScreenEffectsView.cs`, `DamageFeedback.cs` |
-| Blut als Motiv | *Blood Vial* (Heilfläschchen mit rotem Inhalt), „Blutgeschoss“ der Fledermaus (leuchtende rote Kugel mit kurzem Spritzer), Seltenheitsstufe *Vampiric* in Blutrot, Blutmond in der Shop-Grafik | `PickupView.cs`, `ProjectileView.cs`, `store/steam/` |
+| Blut als Motiv | *Blood Vial* (Heilfläschchen mit rotem Inhalt), „Blutgeschoss“ der Fledermaus (leuchtende rote Kugel mit kurzem Spritzer), Seltenheitsstufe *Vampiric* in Blutrot, Blutmond in der Shop-Grafik | `PickupLook.cs` (`phiole_a.glb`), `ProjectileView.cs`, `store/steam/` |
 | Geräusche | Treffer ins Fleisch, Sterbelaute der Gegner | `assets/audio/` |
 | Einstellungen dazu | **keine** Option für Blut oder Gewalt. Nur „Camera shake“ und „Enemy health bars“ betreffen die Kampfdarstellung | `MenuLayout.cs` |
 
