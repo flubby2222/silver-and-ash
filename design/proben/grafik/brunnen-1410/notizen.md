@@ -4,9 +4,12 @@
 
 - **Runde 1**, der Mensch, wörtlich: „Der Hundebrunnen gefällt mir vom design her. Allerdings passt der hund mir nicht
   thematisch. Die spitze des quellsteins sehe ich da“
-- **Runde 2** (dieser Stand): Aufbau, Maße, Stern und beide Zustände bleiben. Oben sitzt die Spitze des Quellsteins (Entwurf B)
+- **Runde 2**: Aufbau, Maße, Stern und beide Zustände bleiben. Oben sitzt die Spitze des Quellsteins (Entwurf B)
   statt des Hundes. Dass auch die vier Hundeköpfe entfallen, ist eine Annahme der Leitung; an ihrer Stelle sitzen
-  gotische Ausgüsse ohne Tier und Gesicht. Urteil steht aus.
+  gotische Ausgüsse ohne Tier und Gesicht. Gefragt war: so übernehmen oder Wasserstrahlen und Münzen nachbessern.
+  Der Mensch, wörtlich: „Nachbessern“
+- **Runde 3** (dieser Stand): Form, Spitze, Ausgüsse und Stein unverändert. Die Strahlen sind breiter und tiefer, die Münzen
+  liegen in Gruppen unter dem Wasser. Urteil steht aus.
 
 ## Kurzauftrag
 
@@ -48,21 +51,31 @@ und nimmt zusätzlich Sims und Spitze aus B.
 
 ## Maße und Prüfwerte
 
-| | im Spiel | Runde 1 | Runde 2 |
-|---|---:|---:|---:|
-| Dreiecke bereit/verbraucht | 372/264 | 996/756 | 992/662 |
-| Höhe | 2,30 m | 2,30 m | 2,30 m |
-| Sockelradius | 0,98 m | 0,97 m | 0,97 m |
-| Pixel mit sichtbarem Unterschied der Zustände, 4 m | 1550 | 2548 | 2633 |
-| dasselbe, 10 m | 100 | 238 | 236 |
+| | im Spiel | Runde 1 | Runde 2 | Runde 3 |
+|---|---:|---:|---:|---:|
+| Dreiecke bereit/verbraucht | 372/264 | 996/756 | 992/662 | 978/662 |
+| Höhe | 2,30 m | 2,30 m | 2,30 m | 2,30 m |
+| Sockelradius | 0,98 m | 0,97 m | 0,97 m | 0,97 m |
+| Pixel mit sichtbarem Unterschied der Zustände, 4 m | 1550 | 2548 | 2633 | 2794 |
+| dasselbe, 10 m | 100 | 238 | 236 | 281 |
 
 Sichtbar heißt: mindestens 20 von 255 Stufen in einem Farbkanal, gemessen an `vorher_nachher.png` (Runde 1) und
-`runde1_runde2.png` (Runde 2).
+`runde1_runde2.png` (Runde 2); für Runde 3 zählt `ansichten.py` selbst und kommt für Runde 2 auf dieselben Werte.
 
 - `check_closed.py`: beide Dateien geschlossen, 0 offene Kanten.
-- `textur_pruefen.py`: 128 x 256, 26 Farben, alle aus der Palette (gemessen vor dem Verkleinern, das Skript liest keine Palettenbilder).
-- `texeldichte.py`: Stein im Median 62 px/m, Fälle 67 px/m, Wasserflächen 45 bis 47 px/m, einzelne Münzen bis 134 px/m.
+- `textur_pruefen.py`: 128 x 256, 31 Farben, alle aus der Palette (gemessen vor dem Verkleinern, das Skript liest keine Palettenbilder).
+- `texeldichte.py`: Stein im Median 62 px/m, Fälle 63 px/m, Wasserflächen 45 bis 47 px/m, Münzgruppen 80 px/m.
 - Zwei Läufe ergeben bytegleiche Dateien (`textur.png` ist danach verlustfrei verkleinert).
+- Der verbrauchte Zustand sieht aus 2 m Bildpunkt für Bildpunkt aus wie in Runde 2.
+
+## Münzen unter Wasser: warum gemalt
+
+`WellOfSiriusView` zeichnet alle Teile im festen Durchgang, dort setzt `level.fs` die Deckkraft auf 1. Einen halbdurchsichtigen
+Durchgang gibt es (`LevelShader.BeginSeeThrough`, genutzt für Staub und Flugspuren), er muss aber nach allem Festen laufen.
+Echtes Durchscheinen bräuchte also eine Änderung an `WellOfSiriusView` und `WorldPainter`. Deshalb sind die Münzen gemalt:
+Vier Ausschnitte des Wasserspiegels tragen ein feineres Bild mit demselben Wasser, fahlen Münzen, dünnem Schatten und Wellen
+darüber. Sie gehören zum Teil `falls`, weil ihre vier Bilder wie dort 16 Pixel auseinander liegen. Es blinkt je Bild ein Teil der Münzen.
+Der Beuteton Orange (Legendary) kommt nicht vor.
 
 ## Schattierung
 
@@ -81,17 +94,19 @@ der Schalenlippe und machte dort dunkle Flecken.
 ## Noch schwach, noch offen
 
 - Das Wasser im Becken besteht aus zwei um 180 Grad gedrehten Hälften, die Wiederholung bleibt also. Seine Texel sind gröber als am Stein.
-- Die seitlichen Strahlen sind im Profil dünn und aus 4 bis 10 m schmaler als der vordere.
-- Die Münzen liegen auf Höhe des Wasserspiegels, weil das Wasser undurchsichtig ist; aus der Nähe wirken sie, als schwämmen sie.
-  Aus 4 m sind sie kaum zu sehen. Im verbrauchten Zustand fehlen sie.
+- Die Münzen sind gemalt: Beim Vorbeigehen verschieben sie sich nicht gegen das Wasser. Ganz nah sind ihre Ränder gezackt,
+  und die gerade blinkenden Münzen wirken näher an der Oberfläche als die übrigen.
+- Aus 4 m sind die Münzen nur einzelne goldene Bildpunkte, im Kneif-Test aus 4 m verschwinden sie.
+- Gegenüberliegende Münzgruppen sind gleich.
 - Die Dreieckszahl liegt knapp unter dem Richtwert von 1000.
 - Nicht geprüft: echtes Spielbild mit Laterne und Spiellicht, Laufzeitverhalten, Zusammenspiel mit dem Benutzen-Hinweis.
   Die Spielbilder hier sind in Blender nachgebaut.
 
 ## Neu bauen
 
-Ohne Angabe entsteht Runde 2. `BRUNNEN_FASSUNG=hund` baut die Hunde-Fassung aus Runde 1 als `brunnen_*_hund.glb`.
-`ansichten.py` braucht beide.
+Ohne Angabe entsteht Runde 3. `BRUNNEN_FASSUNG=hund` baut die Hunde-Fassung aus Runde 1 als `brunnen_*_hund.glb`.
+`ansichten.py`
+vergleicht mit `brunnen_*_runde2.glb`, das sind die Modelle aus Commit 46761a1e.
 
     blender --background -t 2 --python design/proben/grafik/brunnen-1410/brunnen.py
     blender --background -t 2 --python design/proben/grafik/brunnen-1410/ansichten.py

@@ -254,22 +254,20 @@ def muenze(part, grad, r, y, gross, dreh, uv_mitte, uv_radius, uv_rand):
 
 
 def strahl_bahn(part, grad, bahn, rect):
-    """Wasser entlang einer Bahn [(Radius, Hoehe, halbe Breite, Tiefe)]: rautenfoermiger Querschnitt senkrecht zur Bahn.
-    rect: UV-Rechteck, u quer ueber die Vorderseite, v einmal ueber die ganze Laenge (oben = Anfang)."""
+    """Wasser entlang einer Bahn [(Radius, Hoehe, halbe Breite, Tiefe nach aussen, Tiefe nach innen, Anteil)]: rautenfoermiger
+    Querschnitt senkrecht zur Bahn. rect: UV-Rechteck, u quer ueber die Vorderseite, v einmal ueber die ganze Laenge (oben =
+    Anfang), je Punkt nach seinem Anteil (0 bis 1)."""
     o, q = richtung(grad)
     u0, v0, u1, v1 = rect
-    laenge = [0.0]
-    for a, b in zip(bahn, bahn[1:]):
-        laenge.append(laenge[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
     rr, vs = [], []
-    for i, (r, y, w, t) in enumerate(bahn):
+    for i, (r, y, w, t, hinten, anteil) in enumerate(bahn):
         a, b = bahn[max(0, i - 1)], bahn[min(len(bahn) - 1, i + 1)]
         dr, dy = b[0] - a[0], b[1] - a[1]
         l = math.hypot(dr, dy)
         n = o * (-dy / l) + V(0, dr / l, 0)                                  # nach aussen und oben
         c = o * r + V(0, y, 0)
-        rr.append([c - q * w, c + n * t, c + q * w, c - n * 0.010])
-        vs.append(v1 + (v0 - v1) * laenge[i] / laenge[-1])
+        rr.append([c - q * w, c + n * t, c + q * w, c - n * hinten])
+        vs.append(v1 + (v0 - v1) * anteil)
     um = (u0, (u0 + u1) / 2, u1, (u0 + u1) / 2)
     uvs, polys = [], []
     for i in range(len(rr) - 1):
@@ -282,6 +280,12 @@ def strahl_bahn(part, grad, bahn, rect):
         uvs.append([(um[k], vs[i]) for k in range(4)])
     lauf = iter(uvs)
     return koerper(part, polys, lambda ps: next(lauf))
+
+
+def wasser_flicken(part, ecken, tief, uv):
+    """Flaches Vieleck knapp ueber dem Wasserspiegel, darunter spitz zulaufend (steckt unsichtbar im Wasserkoerper)."""
+    mitte = sum(ecken, V(0, 0, 0)) / len(ecken) - V(0, tief, 0)
+    return koerper(part, [ecken] + [[a, b, mitte] for a, b in zip(ecken, ecken[1:] + ecken[:1])], uv)
 
 
 def wasser_kegel(part, r, y, y_tief, uv, n=8, rot=22.5, halbe=True):

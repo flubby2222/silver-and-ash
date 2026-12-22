@@ -1,9 +1,11 @@
-"""Bilder zum Probestueck Brunnen (Issue #1410), Runde 2: Vergleich mit Runde 1, Kneif-Test, Ansichten, Schattierung, Massstab, Bewegung.
+"""Bilder zum Probestueck Brunnen (Issue #1410), Runde 3: Vergleich mit Runde 2, Strahl im Profil, Becken von
+oben, Kneif-Test, Ansichten, Schattierung, Massstab, Bewegung.
 
 Aufruf (Wurzelverzeichnis, TEMP auf einen eigenen Ordner):
     blender --background -t 2 --python design/proben/grafik/brunnen-1410/ansichten.py -- <ausgabeordner>
 Zeigt die fertigen Dateien brunnen_bereit.glb und brunnen_verbraucht.glb aus diesem Ordner, nicht einen neuen Bau
-(Ausnahme: das Vergleichsbild ohne Schattierung). Runde 1 sind die Dateien brunnen_*_hund.glb (BRUNNEN_FASSUNG=hund).
+(Ausnahme: das Vergleichsbild ohne Schattierung). Runde 2 sind die Dateien brunnen_*_runde2.glb (gebaut mit
+brunnen.py aus Commit 46761a1e).
 """
 
 import os
@@ -23,7 +25,7 @@ from brunnen_formen import ROOT, neue_szene  # noqa: E402
 
 AUS = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else os.path.join(HERE, "ansichten")
 NEU = {True: os.path.join(HERE, "brunnen_bereit.glb"), False: os.path.join(HERE, "brunnen_verbraucht.glb")}
-RUNDE1 = {n: p.replace(".glb", "_hund.glb") for n, p in NEU.items()}
+RUNDE2 = {n: p.replace(".glb", "_runde2.glb") for n, p in NEU.items()}
 ASSETS = os.path.join(ROOT, "assets", "models")
 os.makedirs(AUS, exist_ok=True)
 
@@ -57,28 +59,50 @@ def verschieben(objs, k):
                 d.uv[0] += schritt * k
 
 
-# ---------------------------------------------------------------- Runde 1 / Runde 2 und Kneif-Test
-spalten = [("Runde 1, bereit", RUNDE1[True]), ("Runde 2, bereit", NEU[True]), ("Runde 1, verbraucht", RUNDE1[False]),
-           ("Runde 2, verbraucht", NEU[False])]
-reihen, kn = [[], [], []], [[], [], []]
+# ---------------------------------------------------------------- Runde 2 / Runde 3 und Kneif-Test
+spalten = [("Runde 2, bereit", RUNDE2[True]), ("Runde 3, bereit", NEU[True]), ("Runde 2, verbraucht", RUNDE2[False]),
+           ("Runde 3, verbraucht", NEU[False])]
+blicke = (("nah (1,3 m)", dict(abstand=1.3, winkel=45, ziel=(0, 0.75, 0))), ("2 m", dict(abstand=2, winkel=20)),
+          ("4 m", dict(abstand=4, winkel=20)), ("10 m", dict(abstand=10, winkel=8)))
+reihen, kn, bilder = [[] for _ in range(5)], [[], []], {}
 for titel, pfad in spalten:
     objs = szene(pfad)
     print("DREIECKE", titel, zahl_dreiecke(objs))
-    for i, (d, w) in enumerate(((2, 20), (4, 20), (10, 8))):
-        voll = spielbild(d, w)
-        if titel == "Runde 2, bereit" and i == 0:
-            speichern(voll, ziel("spiel_2m"))
-        if titel == "Runde 2, bereit" and i == 1:
-            speichern(voll, ziel("spiel_4m"))
-        k = kneif(voll)
-        if d == 10:
-            aus = [gross(b[150:390, 322:532], 2) for b in (voll, k)]
-        else:
-            aus = [b[:, 217:637] for b in (voll, k)]
-        reihen[i].append(text(aus[0], "%s, %d m%s" % (titel, d, " (2x)" if d == 10 else ""), 0, 0))
-        kn[i].append(text(aus[1], "%s, %d m" % (titel, d), 0, 0))
-blatt(reihen, ziel("runde1_runde2"))
-blatt(kn, ziel("kneiftest_runde2"))
+    for i, (n, blick) in enumerate(blicke):
+        voll = bilder[(titel, i)] = spielbild(**blick)
+        if titel == "Runde 3, bereit" and i in (1, 2):
+            speichern(voll, ziel("spiel_%dm" % (2 * i)))
+        if i < 3:
+            reihen[i].append(text(voll[:, 217:637], "%s, %s" % (titel, n), 0, 0))
+        if i == 2:
+            reihen[3].append(text(gross(voll[200:400, 322:532], 2), "%s, 4 m, Ausschnitt 2x" % titel, 0, 0))
+        if i in (1, 2):
+            kn[i - 1].append(text(kneif(voll)[:, 217:637], "%s, %s" % (titel, n), 0, 0))
+blatt(reihen[:4], ziel("runde2_runde3"))
+blatt(kn, ziel("kneiftest_runde3"))
+for r in (2, 3):
+    for i in (2, 3):
+        d = np.abs(bilder[("Runde %d, bereit" % r, i)] - bilder[("Runde %d, verbraucht" % r, i)])
+        print("SICHTBAR bereit gegen verbraucht, Runde %d, %s: %d Pixel" % (r, blicke[i][0], (d.max(-1) >= 20).sum()))
+d = np.abs(bilder[("Runde 2, verbraucht", 1)] - bilder[("Runde 3, verbraucht", 1)])
+print("STEIN verbraucht 2 m, groesste Abweichung Runde 2 zu 3:", d.max())
+
+# ---------------------------------------------------------------- Strahl im Profil und Becken von oben
+profil, oben = [[], []], [[], []]
+for r, pfad in ((2, RUNDE2[True]), (3, NEU[True])):
+    objs = szene(pfad)
+    profil[0].append(text(freies_bild(objs, 0, 700, 560, ortho=1.45, ziel=1.03, hoehe=1.6, hell=1.0), "Runde %d, Strahlen links und rechts im Profil" % r, 0, 0))
+    profil[1].append(text(freies_bild(objs, 35, 700, 560, ortho=1.45, ziel=0.98, hoehe=3.2, hell=1.0), "Runde %d, schraeg" % r, 0, 0))
+    ohne = [o for o in objs if o.name.split(".")[0] not in ("body", "column")]
+    oben[0].append(text(freies_bild(objs, 50, 700, 560, ortho=1.35, ziel=0.70, hoehe=11, hell=1.0), "Runde %d, Becken von oben" % r, 0, 0))
+    oben[1].append(text(freies_bild(ohne, 50, 700, 560, ortho=1.45, ziel=0.75, hoehe=11, hell=1.0), "Runde %d, nur das Wasser" % r, 0, 0))
+blatt(profil, ziel("strahl_profil"))
+blatt(oben, ziel("becken_oben"))
+objs, lauf = szene(NEU[True]), []
+for k in range(4):
+    lauf.append(text(freies_bild(objs, 50, 480, 400, ortho=0.62, ziel=0.42, hoehe=11, hell=1.0), "Muenzen am Grund, Bild %d von 4" % (k + 1), 0, 0))
+    verschieben(objs, 1)
+blatt([lauf], ziel("muenzen_bewegung"))
 
 # ---------------------------------------------------------------- vier Ansichten, Einzelheiten, Bewegung
 z = []

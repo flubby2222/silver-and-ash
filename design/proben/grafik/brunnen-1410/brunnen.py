@@ -1,7 +1,7 @@
 """Probestueck Brunnen "Sirius' Relief", Ueberarbeitung (Issue #1410), Schritt 2: der ausgearbeitete Brunnen.
 
 Zwei Fassungen, waehlbar ueber die Umgebungsvariable BRUNNEN_FASSUNG:
-    spitze (Vorgabe, Runde 2): Quellstein-Spitze ueber der Schale, vier gotische Speier, freies Wasserbild, verstreute Muenzen
+    spitze (Vorgabe, Runde 3): Quellstein-Spitze ueber der Schale, vier gotische Speier, breite Strahlen, Muenzen am Grund
     hund   (Runde 1, vom Menschen thematisch abgelehnt): sitzender Hund, vier Hundekoepfe, gespiegeltes Wasserbild
 
 Geometrie aus brunnen_formen.py, eine Textur 128 x 256 (Richtwert 64 Pixel je Meter, nur Farben der Hauptpalette), die
@@ -20,7 +20,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from brunnen_formen import (G, RAMPS, V, Part, figur_hund, helm, kopf_ausguss, lathe, muenze, neue_szene, richtung, speier,  # noqa: E402
-                            strahl, strahl_bahn, wasser_kegel)
+                            strahl, strahl_bahn, wasser_flicken, wasser_kegel)
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
@@ -48,8 +48,10 @@ KOPF_R, KOPF_Y, KOPF_S = 0.27, 1.21, 1.25
 HUND_Y, HUND_H = 1.63, 0.724
 HUND_S = HUND_H / 0.67
 HELM = [(0.166, 0.118, 1.73), (0.148, 0.104, 1.90), (0, 0, 2.30)]      # halbe Breite, halbe Hauptseite, Hoehe
-BAHN = [(0.386, 1.302, 0.040, 0.014), (0.480, 1.289, 0.044, 0.014), (0.553, 1.268, 0.056, 0.018), (0.570, 1.190, 0.064, 0.026),
-        (0.574, 0.850, 0.084, 0.030), (0.572, 0.745, 0.125, 0.036)]     # Rinne, Kante, Fall, Fuss
+BAHN = [(0.386, 1.302, 0.040, 0.014, 0.010, 0), (0.480, 1.289, 0.044, 0.014, 0.010, 0.15), (0.553, 1.268, 0.056, 0.018, 0.012, 0.27),
+        (0.566, 1.190, 0.070, 0.032, 0.028, 0.38), (0.555, 0.850, 0.088, 0.046, 0.054, 0.80),
+        (0.550, 0.796, 0.108, 0.052, 0.068, 0.86), (0.545, 0.742, 0.165, 0.062, 0.110, 1)]     # Rinne, Kante, Fall, Schaumfuss
+AUFSCHLAG = 0.525                     # Radius, um den der Schaum im Becken liegt
 if not HUND:                                                             # Sims der Spitze statt des Podests
     PFEILER[-3:] = [(0.255, 1.575, "platte_unten"), (0.255, 1.655, "platte"), (0.200, 1.725, "sims_fase"), (0, 1.725, "platte_oben")]
 
@@ -63,11 +65,14 @@ GRUND = (96, 52, 32, 40)
 DUNKEL = (126, 128)                   # ein dunkler Texel fuer unsichtbare Unterseiten
 if not HUND:                          # hoeheres Wasserfeld: das halbe Becken in einem Stueck statt eines Achtels
     WASSER, FALL = (0, 0, 32, 64), (0, 64, 16, 92)
-    FIGUR = (64, 64, 92, 92)          # Speier
+    FIGUR = (49, 196, 77, 224)        # Speier
     SPALTEN = {"becken0": (0, 92, 48), "becken1": (48, 92, 48), "pfeiler0": (77, 190, 26), "pfeiler1": (103, 188, 25)}
     GRUND = (96, 92, 32, 40)
     DUNKEL = (126, 168)
-MUENZ_FELD = (96, 66)
+MUENZ_FELD = (100, 160)
+GRUPPEN = {"gross": (64, 64, 16, 28), "klein": (0, 234, 16, 22)}       # Muenzen unter Wasser: Bild 0; Bilder 1 bis 3 je 16 px weiter rechts
+GRUPPEN_D = 80.0                      # Pixel je Meter in diesen Feldern
+GRUPPEN_ORT = {"gross": (0.395, -0.165), "klein": (0.165, 0.395)}      # Mitte im halben Becken (m): nach aussen, laengs
 HELM_FELD = {0: (0, 190, 16), 1: (16, 190, 8), 2: (24, 190, 16), 3: (40, 190, 8)}      # Haupt- und Fasenseite, zwei Varianten
 
 TAGS, FELD = [], {}                   # Flaechenname -> Nummer; (Name, Variante) -> (x, y, Breite, Laenge) in Pixeln
@@ -104,7 +109,7 @@ def bandlagen():
         FELD[(name, 0)] = (x, y, b, l)
         y += l
     if not HUND:                      # passt nicht mehr in die Saeulenspalte, sonst laege sie auf der Schalenlippe
-        FELD[("platte_oben", 0)] = (50, 240, 26, FELD[("platte_oben", 0)][3])
+        FELD[("platte_oben", 0)] = (98, 138, 26, FELD[("platte_oben", 0)][3])
     felder = sorted(FELD.items()) if not HUND else []      # Fassung hund bleibt, wie sie in Runde 1 abgegeben wurde
     for i, (n0, (x0, y0, b0, l0)) in enumerate(felder):
         for n1, (x1, y1, b1, l1) in felder[i + 1:]:
@@ -155,20 +160,34 @@ def lathe_mit_tags(part, profil, varianten):
 # ---------------------------------------------------------------- Modell
 
 # Winkel, Radius, halbe Breite, Drehung: frei verstreut, abseits der Aufschlaege; dann die zwei auf dem Beckenrand
-MUENZEN_WASSER = ((36, 0.47, 0.033, 10), (47, 0.40, 0.029, 40), (68, 0.50, 0.031, 25), (133, 0.42, 0.033, 50), (208, 0.49, 0.030, 5),
-                  (236, 0.45, 0.033, 33), (322, 0.38, 0.031, 18))
 MUENZEN_RAND = ((56, 0.715, 0.033, 20), (205, 0.700, 0.031, 47))
 
 
 def muenzen_legen(coll, mat):
+    """Die zwei trockenen Muenzen auf dem Beckenrand. Die im Wasser sind gemalt (malen_gruppe)."""
     p = Part("muenzen", (0, 0, 0), {})
     fx, fy = MUENZ_FELD
-    for y, lagen in ((SPIEGEL, MUENZEN_WASSER), (0.81, MUENZEN_RAND)):
-        for grad, rad, gross, dreh in lagen:
-            muenze(p, grad, rad, y, gross, dreh, ((fx + 4) / W, (fy + 4) / H), (3.9 / W, 3.9 / H), ((fx + 5.5) / W, (fy + 0.5) / H))
+    for grad, rad, gross, dreh in MUENZEN_RAND:
+        muenze(p, grad, rad, 0.81, gross, dreh, ((fx + 4) / W, (fy + 4) / H), (3.9 / W, 3.9 / H), ((fx + 5.5) / W, (fy + 0.5) / H))
     ob = p.build(coll, mat, smooth=False)
     ob.data.uv_layers.active.name = "UVMap"
     return ob
+
+
+def gruppen_legen(part):
+    """Muenzgruppen unter Wasser: Ausschnitte des Wasserspiegels mit feinerem Bild, je Gruppe zweimal (gegenueber gedreht).
+    Sie gehoeren zu falls, weil ihre Bilder wie dort 16 px auseinander liegen."""
+    laengs, aussen = richtung(22.5)
+    for name, (x, y, b, h) in GRUPPEN.items():
+        ma, ml = GRUPPEN_ORT[name]
+        for s in (1, -1):
+            ecken, uvs = [], []
+            for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                a, l = ma + (i - 0.5) * b / GRUPPEN_D, ml + (j - 0.5) * h / GRUPPEN_D
+                ecken.append((aussen * a + laengs * l) * s + V(0, SPIEGEL + 0.003, 0))
+                uvs.append(((x + 0.02 + i * (b - 0.04)) / W, (y + 0.02 + j * (h - 0.04)) / H))
+            lauf = iter([uvs] + [[uvs[k], uvs[(k + 1) % 4], uvs[k]] for k in range(4)])
+            wasser_flicken(part, ecken, 0.02, lambda ps: next(lauf))
 
 
 def sektor_uv(massstab=1.0):
@@ -306,6 +325,8 @@ def modell(coll, mat, nass=True):
                 strahl(f, 90 * k, 0.48, 1.138, SPIEGEL - 0.01, 0.175, rect, weit=0.055, fuss=1.5, tiefe=0.05)
             else:
                 strahl_bahn(f, 90 * k, BAHN, rect)
+        if not HUND:
+            gruppen_legen(f)
         def schleier(tag, ecken, k):                         # Quelle unter dem Podest: Schleier rundum in die Schale
             a = math.radians(22.5) + 2 * math.pi * (k + 0.5) / 8
             quer = V(math.cos(a), 0, -math.sin(a))
@@ -647,7 +668,7 @@ MUENZE = """
 
 def malen_wasser_frei(k):
     """Bild k des halben Beckens: ruhige, unregelmaessige Wellen (Hoehenlinien eines Rauschens wandern), Unruhe und Schaum nur
-    um die zwei Aufschlaege. Die Muenzen sind eigene kleine Koerper (muenzen_legen)."""
+    um die zwei Aufschlaege. Liefert die Stufen der Reihe Stoff."""
     x0, y0, x1, y1 = WASSER
     X, Y = np.meshgrid(np.arange(x1 - x0) + 0.5, np.arange(y1 - y0) + 0.5)
     aussen, laengs = X / (x1 - x0) * HALB_U, (Y / (y1 - y0) * 2 - 1) * HALB_V
@@ -657,7 +678,8 @@ def malen_wasser_frei(k):
         return (rauschen(a, f, seed, 2) + rauschen(-a, f, seed, 2)).reshape(X.shape) / 2
     d = np.full(X.shape, 9.0)
     for w in (90 - 22.5, 180 - 22.5):                                    # Aufschlaege der Strahlen in dieser Haelfte
-        d = np.minimum(d, np.hypot(aussen - BAHN[-1][0] * math.sin(math.radians(w)), laengs - BAHN[-1][0] * math.cos(math.radians(w))))
+        c, t = math.cos(math.radians(w)), math.sin(math.radians(w))
+        d = np.minimum(d, np.hypot(aussen * t + laengs * c - AUFSCHLAG, (aussen * c - laengs * t) * 0.78))
     mitte = np.hypot(aussen, laengs)
     phase = rau(3.2, SEED + 60) * 3.5 + k / 4
     welle = np.sin(2 * math.pi * phase)
@@ -665,11 +687,49 @@ def malen_wasser_frei(k):
     s += 0.5 * np.sin(2 * math.pi * (d / 0.11 - k / 4 + rau(6.0, SEED + 61) * 1.2)) * np.clip(1.25 - d / 0.24, 0, 1)
     s -= 1.0 * (mitte < 0.22) + 0.5 * (mitte < 0.29)                     # Schatten am Pfeiler
     st = np.clip(np.round(s), 2, 6).astype(int)
-    img = np.array(RAMPS["Stoff"], float)[st]
     rng = np.random.default_rng(SEED + 70 + k)
-    schaum = d + (np.repeat(np.repeat(rng.random((32, 16)), 2, 0), 2, 1) - 0.5) * 0.07
-    img[schaum < 0.125] = RAMPS["Stoff"][6]
-    img[schaum < 0.080] = RAMPS["Stoff"][7]
+    schaum = d + (np.repeat(np.repeat(rng.random((32, 16)), 2, 0), 2, 1) - 0.5) * 0.06
+    st[schaum < 0.150] = 6
+    st[schaum < 0.112] = 7
+    return st
+
+
+# Muenzen am Grund: linke obere Ecke im Feld; spaetere liegen oben. Feste Form statt Formel, damit sie rund bleibt
+LAGEN = {"gross": ((2, 1), (7, 4), (9, 12), (1, 9), (5, 13), (8, 20), (1, 19)),
+         "klein": ((8, 1), (3, 4), (8, 11), (1, 12), (4, 15))}
+MUENZ_FORM = ("..333..", ".32223.", "3224222", "3242221", "3222221", ".22221.", "..111..")
+
+
+def malen_gruppe(name, k):
+    """Bild k einer Muenzgruppe am Beckengrund: darunter das Wasserbild an derselben Stelle (nahtlos), dann Schatten und
+    Muenzen in fahlem Gold (das Blau nimmt ihm die Saettigung). Sie liegen still, helle Wellen laufen darueber hinweg."""
+    _, _, b, h = GRUPPEN[name]
+    ma, ml = GRUPPEN_ORT[name]
+    x0, y0, x1, y1 = WASSER
+    grob = malen_wasser_frei(k)
+    X, Y = np.meshgrid(np.arange(b) + 0.5, np.arange(h) + 0.5)
+    a, l = ma + (X - b / 2) / GRUPPEN_D, ml + (Y - h / 2) / GRUPPEN_D
+    ix = np.floor(0.3 + a / HALB_U * (x1 - x0 - 0.6)).astype(int)
+    iy = np.floor(0.3 + (l / HALB_V + 1) / 2 * (y1 - y0 - 0.6)).astype(int)
+    wasser = grob[iy, ix]
+    img = np.array(RAMPS["Stoff"], float)[wasser]
+    stoff, holz, gold = (np.array(RAMPS[n], float) for n in ("Stoff", "Holz", "Messing/Gold"))
+    unter = np.zeros(X.shape, bool)
+    form = np.array([[0 if c == "." else int(c) for c in z] for z in MUENZ_FORM])
+    for i, (mx, my) in enumerate(LAGEN[name]):
+        blinkt = (i + k) % 4 == 0                                        # Schimmer: jede Muenze blinkt in einem der vier Bilder
+        t = i % 2                                                        # jede zweite liegt tiefer im Dunkel
+        ton = {1: holz[3], 2: holz[4 + t], 3: gold[6] if blinkt else holz[5 + 2 * t], 4: holz[3 + t]}
+        for y, x in np.argwhere(form > 0):                               # duenner Schatten dicht an der Muenze: sie liegt auf
+            if my + y + 1 < h and mx + x + 1 < b:
+                img[my + y + 1, mx + x + 1] = stoff[2]
+                unter[my + y + 1, mx + x + 1] = True
+        for y, x in np.argwhere(form > 0):
+            img[my + y, mx + x] = gold[5] if blinkt and form[y, x] == 2 and x + y < 8 else ton[form[y, x]]
+            unter[my + y, mx + x] = True
+    kamm = (l * 7.0 + 0.30 * np.sin(a * 19) + k / 4) % 1.0 < 0.10        # helle Wellenlinien liegen ueber den Muenzen
+    rand = (X > 1) & (X < b - 1) & (Y > 1) & (Y < h - 1)
+    img[kamm & rand & (unter | (wasser < 5))] = stoff[5]
     return img
 
 
@@ -714,10 +774,14 @@ def textur(objs, mit_schatten=True, werte=None):
     img[~belegt & (img.sum(-1) == 0)] = RAMPS["Stein"][1]
     for k in range(4):
         x0, y0, x1, y1 = WASSER
-        img[y0:y1, x0 + 32 * k:x1 + 32 * k] = (malen_wasser if HUND else malen_wasser_frei)(k)
+        img[y0:y1, x0 + 32 * k:x1 + 32 * k] = malen_wasser(k) if HUND else np.array(RAMPS["Stoff"], float)[malen_wasser_frei(k)]
         x0, y0, x1, y1 = FALL
         img[y0:y1, x0 + 16 * k:x1 + 16 * k] = malen_fall(k)
     if not HUND:
+        for name, (x, y, b, h) in GRUPPEN.items():
+            assert not belegt[y:y + h, x:x + 4 * b].any(), "Muenzgruppe %s liegt auf Stein" % name
+            for k in range(4):
+                img[y:y + h, x + b * k:x + b * (k + 1)] = malen_gruppe(name, k)
         gold = np.array(RAMPS["Messing/Gold"], float)
         x, y = MUENZ_FELD
         img[y - 1:y + 9, x - 1:x + 9] = gold[2]
@@ -734,7 +798,7 @@ def bauen(coll, nass=True, mit_schatten=True, pfad=None):
     P, N, T = rastern(stein)
     ao, sch = verdeckung(stein, P, N, T)
     img = textur(objs, mit_schatten, (P, N, T, ao, sch))
-    if nass and not HUND:                                                # Muenzen liegen nur im vollen Brunnen
+    if nass and not HUND:                                                # Muenzen nur im vollen Brunnen
         objs[1] = verbinden(objs[1], [muenzen_legen(coll, leer)])
     bild = psx.save_image("well_of_sirius", img, pfad or os.path.join(os.environ.get("TEMP", "."), "brunnen_textur.png"))
     mat = psx.export_material("well_of_sirius", bild)
