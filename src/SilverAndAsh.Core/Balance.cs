@@ -1136,6 +1136,12 @@ public sealed record PlayerBalance
     /// <summary>Top walking speed in metres per second.</summary>
     public float MaxSpeed { get; init; } = 6f;
 
+    /// <summary>
+    /// Walking speed as a multiple of <see cref="MaxSpeed"/> while no enemy is alive in the level (issue #978) -
+    /// faster through cleared rooms. 1 = no change.
+    /// </summary>
+    public float EmptyLevelSpeedFactor { get; init; } = 1.5f;
+
     /// <summary>Time in seconds to go from standing to top speed (and from top speed to standing).</summary>
     public float AccelerationTime { get; init; } = 0.1f;
 

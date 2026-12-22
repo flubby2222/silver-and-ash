@@ -8,6 +8,7 @@ Gelesen wurde vor allem [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.
 
 - Lauftempo `balance:player.maxSpeed`, in `balance:player.accelerationTime` Sekunden vom Stand auf volle Geschwindigkeit. Das Hunter's-Boots-Item erhöht das Lauftempo (`Player.WalkSpeed`, Wert `balance:items.huntersBootsSpeed`).
 - In der Luft gilt als Höchsttempo `balance:player.airSpeedMultiplier` mal Lauftempo, gelenkt wird mit `balance:player.airControl` ([Player.TopSpeed](../../src/SilverAndAsh.Core/Gameplay/Player.cs)). Wer erschöpft ist (siehe unten), bekommt diesen Luftbonus nicht.
+- Ist in der Ebene kein Gegner da (alle tot oder noch versteckt), gilt als Lauftempo `balance:player.maxSpeed` mal `balance:player.emptyLevelSpeedFactor` (`Player.CurrentWalkSpeed`); der Charakterbogen zeigt weiter das Grundtempo.
 - Sprunghöhe und -dauer: `balance:player.jumpHeight`, `balance:player.jumpDuration`; die Schwerkraft folgt daraus (Kommentar in der Datei). Ein Sprung braucht eine frische Taste und festen Boden unter den Füßen und läuft nicht während Dash oder Ausweichen (`Player.TryJump`).
 - **Landen:** Die Augen sinken kurz ab (`balance:player.landingDipPerSpeed`, `balance:player.landingDipMax`, `balance:player.landingDipDuration`) und der Blick kippt leicht (`balance:player.landingTiltPerMetre`). Das ist nur Darstellung.
 

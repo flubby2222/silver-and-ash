@@ -111,6 +111,9 @@ public sealed class HandsMotion
     /// <summary>The trembling of a fully charged melee weapon (metres to the side), 0 otherwise.</summary>
     public float Tremble => FullyCharged ? MathF.Sin(Time * 45f) * 0.0012f : 0f;
 
+    /// <summary>How strongly the hands bob, 0 to 1: the share of the player's current walking speed they are going at.</summary>
+    public float BobStrength => _bobStrength;
+
     /// <summary>
     /// All soft movements together, applied to both hands in camera space (x = right, y = up, z = forward): the tilt of the
     /// landing dip, then the bob - a small figure eight, side to side once, up and down twice per cycle - and the trailing.
@@ -181,7 +184,7 @@ public sealed class HandsMotion
         WaitProgress = player.Ranged.Cooldown.IsReady ? 1f : 1f - player.Ranged.Cooldown.RemainingFraction;
 
         // Bob only while walking on the ground; fades in and out instead of switching on and off.
-        var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.WalkSpeed, 0f, 1f) : 0f;
+        var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.CurrentWalkSpeed, 0f, 1f) : 0f;
         _bobStrength += (walking - _bobStrength) * MathF.Min(1f, frameSeconds * 8f);
         _bobPhase += player.HorizontalSpeed * frameSeconds * BobCyclesPerMetre * 2f * MathF.PI;
 
