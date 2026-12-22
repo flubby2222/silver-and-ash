@@ -6,7 +6,7 @@ Issue #1010. Stand 2026-12-22. Die Entscheidungen hat der Mensch am 22.12. im Gr
 
 - Maßstab jedes Kampfraums ist die **Kombo aus Nah- und Fernkampf**.
 - Räume bauen wir von Hand, der Zufall wählt nur aus. Nie zweimal dasselbe Konzept nacheinander.
-- Kampfraum: ruhige Eingangszone, mindestens zwei Türplätze, 6 × 6 m freie Fläche. Jede Ebene hat einen Rundweg.
+- Kampfraum: je Tür eine ruhige Eingangszone, mindestens zwei Türplätze, 6 × 6 m freie Fläche. Jede Ebene hat einen Rundweg.
 - Höhen: Kampfräume 6 m, Nebenräume 3,5 bis 4,5 m, zwei Ebenen 8 m. Hinauf nur über Treppen.
 - Props stehen in Zonen, alles ergibt statisch Sinn, jeder Raum wird zuerst ohne Props gespielt.
 - Zuerst kommen **Der Ring**, **Zwei Kammern** und die **Halle mit Empore**.
@@ -26,7 +26,8 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 - Jede normale Gegnerart kann in jedem Kampfraum vorkommen, im Rahmen der Balancing-Regeln. Bosse stehen nur in Bossräumen.
 - Räume entstehen von Hand. Dasselbe Konzept kommt nie zweimal nacheinander; Gänge zählen dabei nicht.
 - Start-, Schatz- und Geheimräume haben kein Kampfkonzept.
-- Ein Kampfraum hat eine ruhige Eingangszone, mindestens zwei Türplätze und eine freie Fläche von 6 × 6 m. Alle Gegner erscheinen auf einmal und verteilt.
+- Ein Kampfraum hat mindestens zwei Türplätze, je Tür eine ruhige Eingangszone und eine freie Fläche von 6 × 6 m. Alle Gegner erscheinen auf einmal und verteilt.
+- Kein Gegner-Punkt liegt näher am Rand einer Eingangszone als die größte Strecke, die ein Spieler in der Auftauchzeit zurücklegt, plus 3 m (#1012, noch nicht gebaut). Ist ein Raum dafür zu klein, steht das in der Vorlage, und dort gilt die Laufzeit-Regel aus #987.
 - Jede Ebene hat mindestens einen Rundweg.
 
 ### Höhen, Statik, Props, Licht
@@ -58,7 +59,7 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 | Rundweg | höchstens 2 zusätzliche Verbindungen je Ebene, keine garantiert | #1013 |
 | Höhe | Gang 3,5 m, jeder andere Raum 6 m; das Format kennt Podeste und Gruben, keine Vorlage nutzt sie | je Vorlage (#1405) |
 | Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe (#1406), Wegsuche (#1407) |
-| Sperren | Wandzellen; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
+| Sperren | Wandzellen, Brunnen, stehende Kisten; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
 | Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
 | Kisten | in Schatz- und Geheimräumen, in 15 % der Kampfräume | Licht dafür (#1409) |
 | Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409) |
@@ -114,7 +115,7 @@ Drei Regeln aus dem Vortrag bleiben:
 
 ## Prüfliste je Vorlage
 
-Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume beantworten alle, Start-, Schatz- und Geheimräume nur 8 und 11. Gänge werden nicht geprüft. „Vortrag“ heißt: Er nennt den Fehler selbst (15:12–16:43).
+Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume beantworten alle, Start-, Schatz- und Geheimräume nur 8 und 11. Der Bossraum beantwortet 1 bis 9, 11 und 12 (unser Vorschlag): 10 passt nicht zu seinem einzigen Zugang, 13 vergleicht Kampfräume. Gänge werden nicht geprüft. „Vortrag“ heißt: Er nennt den Fehler selbst (15:12–16:43).
 
 | Nr. | Frage | Fehler bei Nein | Woher |
 | --- | --- | --- | --- |
@@ -125,9 +126,9 @@ Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume b
 | 5 | Gibt es mindestens zwei sinnvolle Vorgehensweisen? | nur eine Lösung | Vortrag |
 | 6 | Sieht man, warum etwas passiert (woher Gegner kommen)? | Zufall ohne sichtbare Ursache | Vortrag |
 | 7 | Kann man sich aus Bedrängnis herausarbeiten? | man fühlt sich hilflos | Vortrag |
-| 8 | Hat jeder Bereich außer der Eingangszone einen Grund, hinzugehen? | Raum wirkt leer | Wir |
+| 8 | Hat jeder Bereich außer Eingangszonen und Startraum einen Grund, hinzugehen? | Raum wirkt leer | Wir |
 | 9 | Gibt es Sichtschutz **und** freie Schusslinie? | eine Waffenart ist nutzlos | Wir |
-| 10 | Ruhige Eingangszone, zwei Türplätze, 6 × 6 m frei? | kein Einstieg, kein Platz | Grilling |
+| 10 | Ruhige Eingangszone je Tür, zwei Türplätze, 6 × 6 m frei? | kein Einstieg, kein Platz | Grilling |
 | 11 | Liegt jede Last sichtbar auf Säule, Balken oder Wand, ohne Holzboden oder -decke in den Katakomben? | unglaubwürdig | Grilling |
 | 12 | Ist der Raum ohne Props gespielt? | Props verdecken Schwächen | Grilling |
 | 13 | Schlägt im Bot-Vergleich die Kombo jede Waffe allein? | Kombo lohnt nicht | Grilling |
@@ -141,7 +142,7 @@ Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume b
 | `combat/l-hall` | keine klare (am nächsten Feld) | 1, 2, 3, 7, 8 | unten links ein toter Arm; keine freistehende Sperre |
 | `combat/niches` | Knoten mit nur zwei Teilen | 1, 3, 7, 8 | die Hälften hängen an einem einzigen 2-m-Durchlass |
 | `combat/pillars` | symmetrisch | 3, 4 | vier gleiche Blöcke: viele Wege, keiner anders |
-| `combat/t-crossing` | symmetrisch (Ansatz) | 3, 8 | Umlauf um den Block; Balkenenden ohne Tür sind leer |
+| `combat/t-crossing` | symmetrisch (Ansatz) | 3, 8 | Umlauf um den Block; Balkenenden mit ungenutztem Türplatz sind leer |
 | `boss/great-hall` | symmetrisch | 4 | sechs gleiche Säulen; dass Gorm sie zerschlägt, ist schon eine Art Konzept |
 
 Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein freies Feld von 6 × 6 m; eine Eingangszone ist noch nicht festgelegt. Der Bossraum hat absichtlich nur einen Zugang ([ADR 0005](../entscheidungen/0005-ebenen-raeume-durchlauf.md)).
@@ -158,7 +159,6 @@ Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein fre
 
 ## Offene Punkte
 
-- **#1011** verlangt noch, dass nicht zweimal dieselbe *Layout-Art* nacheinander kommt. Entschieden ist *dasselbe Konzept*; das Abnahmekriterium ist anzupassen.
 - **„Nacheinander“** ist nicht festgelegt. Vorschlag: Räume, die direkt oder über Gänge verbunden sind.
 - **Layout-Art ohne Kampf:** #1011 verlangt sie für jede Vorlage. Vorschlag: „keine“.
 - **Eingangszone:** Ihre Größe ist noch nicht festgelegt.
