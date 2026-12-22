@@ -95,11 +95,21 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// True when no enemy is there (issue #978, "no enemy spawned"): every one is dead or still hidden, sunk in the floor
-    /// or ceiling of a room nobody has sealed yet. One that comes out ends it, and so does Gorm, who is never hidden. A
+    /// or ceiling of a room nobody has sealed yet. One that comes out ends it, and so does Gorm once his fight has begun
+    /// (issue #1372, see <see cref="IsWaitingForTheFight"/>). A
     /// world that never had an enemy (hand-made test halls) does not count: there nobody was cleared. Read from the
     /// world's own enemies each tick, never kept in a static.
     /// </summary>
-    private bool NoEnemyAlive() => Enemies.Any() && Enemies.All(enemy => enemy.IsDead || enemy.IsHidden);
+    private bool NoEnemyAlive() =>
+        Enemies.Any() && Enemies.All(enemy => enemy.IsDead || enemy.IsHidden || IsWaitingForTheFight(enemy));
+
+    /// <summary>
+    /// Gorm is never hidden, but he sleeps (<see cref="IsAsleep"/>) until a player enters his arena with the whole body or
+    /// hits him - the moment his fight begins. Until then he does not count as an enemy for the walking pace (issue #1372).
+    /// The same trigger that wakes him, no new one; a world rule read from the world's own state, so it holds for any
+    /// player (online co-op, decision record 0003).
+    /// </summary>
+    private bool IsWaitingForTheFight(IEnemy enemy) => ReferenceEquals(enemy, _gorm) && _asleep.Contains(enemy.Id);
 
     /// <summary>What <paramref name="player"/> does to the world around them: interact, travel, enter rooms, unlock teleporters.</summary>
     private void UseTheWorld(Player player, PlayerInput input)
