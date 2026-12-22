@@ -57,6 +57,19 @@ public sealed partial class GameWorld
         }
 
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
+        RecordForCombo(struck, swing.Weapon, attacker);
+    }
+
+    // Issue #1016: which targets a player hit with which hand, and when.
+    private readonly WeaponCombo _combo;
+
+    // Once after a whole swing, shot or knife - so every pellet of one shot gets the same answer from the combo.
+    private void RecordForCombo(StruckTargets struck, WeaponKind weapon, Player attacker)
+    {
+        foreach (var target in struck.Targets)
+        {
+            _combo.Record(target.Id, attacker.Id, Weapons.ForDamage(weapon), Ticks);
+        }
     }
 
     /// <summary>
@@ -273,6 +286,7 @@ public sealed partial class GameWorld
             TargetStatus = (target as IEnemy)?.Status,
             AttackerItems = attacker.Items,
             TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
+            Combo = _combo.Completes(target.Id, attacker.Id, hit.Weapon, Ticks),
         });
         var wasAlive = target.IsHittable;
         var eventsBefore = _events.Count;

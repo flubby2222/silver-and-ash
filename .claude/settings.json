@@ -97,6 +97,12 @@
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-shell.ps1\"",
             "timeout": 60,
             "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/schluessel-check.ps1\"",
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
