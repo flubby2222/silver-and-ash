@@ -7,6 +7,7 @@ using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Audio;
 using SilverAndAsh.Game.Audio.Mixer;
 using SilverAndAsh.Game.Input;
+using SilverAndAsh.Game.Recording;
 using SilverAndAsh.Game.Rendering;
 
 namespace SilverAndAsh.Game;
@@ -34,6 +35,7 @@ internal sealed class GameLoop
     private readonly SoundPlayer sounds;
     private readonly SoundPackSwitch soundPacks;
     private readonly RunTicks ticks;
+    private readonly ClipRecording clips;
     private bool scriptEndLogged;
 #if DEBUG
     private float reloadedNoticeSeconds;
@@ -59,6 +61,7 @@ internal sealed class GameLoop
         this.sounds = start.Sounds;
         this.soundPacks = start.SoundPacks;
         this.ticks = start.Ticks;
+        this.clips = start.Clips;
     }
 
     /// <summary>
@@ -198,6 +201,9 @@ internal sealed class GameLoop
 
         ticks.Step();
 
+        // F9: the last seconds are handed over (issue #1038).
+        clips.HandOverWhenAsked();
+
 #if DEBUG
         // Test key: F5 reads the balancing file again and starts the level with its values.
         if (Controls.IsKeyPressed(KeyboardKey.F5))
@@ -221,6 +227,9 @@ internal sealed class GameLoop
         Raylib.BeginDrawing();
         screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
         SoundPackNotice.Draw(soundPacks);
+
+        // The finished picture goes into the recording (issue #1038), as long as the world moves.
+        clips.AfterDrawing(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime());
         Raylib.EndDrawing();
     }
 }

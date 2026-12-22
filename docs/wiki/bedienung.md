@@ -23,6 +23,7 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | Alt + Eingabe | Vollbild |
 | N | Ton stumm |
 | K | Klangpaket wechseln |
+| F9 | die letzten 5 Sekunden Spiel als Einzelbilder (PNG) nach `%LOCALAPPDATA%\SilverAndAsh\recordings` schreiben; abschaltbar in den Einstellungen („Clip recorder“) |
 | L | Beschriftungen (nur im Schauraum und auf der Prüfstrecke) |
 | F5 | Balancing neu laden, nur in der Debug-Version |
 
@@ -30,7 +31,7 @@ Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüs
 
 ## Einstellungen (ist so)
 
-Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) hat Mausempfindlichkeit, drei Lautstärken (gesamt, Effekte, Umgebung), Anzeige (Fenster oder Vollbild) und Zurück. Von wo man es erreicht: Titelbild und Esc-Menü (nach dem Tester-Bericht; nicht selbst gelesen).
+Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) hat Mausempfindlichkeit, drei Lautstärken (gesamt, Effekte, Umgebung), die Aufnahme der letzten Sekunden („Clip recorder“, an oder aus), Anzeige (Fenster oder Vollbild) und Zurück. Von wo man es erreicht: Titelbild und Esc-Menü (nach dem Tester-Bericht; nicht selbst gelesen).
 
 ## Startparameter (ist so)
 

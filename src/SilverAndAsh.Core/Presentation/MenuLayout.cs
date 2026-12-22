@@ -144,7 +144,8 @@ public sealed class MenuLayout
 
     /// <summary>The labels of the settings rows.</summary>
     public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars", "Display", "Back"];
+        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
+            "Clip recorder (F9)", "Display", "Back"];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -217,7 +218,10 @@ public sealed class MenuLayout
     /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
     public const int HealthBarsRow = 5;
 
-    private static readonly int[] SettingsRowCentres = [84, 128, 172, 216, 260, 304, 352, 400];
+    /// <summary>The row of the clip recorder (issue #1038): On or Off as text.</summary>
+    public const int ClipRecorderRow = 6;
+
+    private static readonly int[] SettingsRowCentres = [76, 120, 164, 208, 252, 296, 340, 388, 436];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -295,7 +299,7 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars (On or Off), window or full screen, and
+    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars and the clip recorder (On or Off), window or full screen, and
     /// "Back" - in a wide panel under the heading, the hint below.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
@@ -304,7 +308,7 @@ public sealed class MenuLayout
         var picture = new Builder(this);
         var dx = canvas.OffsetX;
         var dy = canvas.OffsetY;
-        var panel = new MenuRect(200 + dx, 56 + dy, 454, 378);
+        var panel = new MenuRect(200 + dx, 50 + dy, 454, 408);
         picture.Panels.Add(new MenuPanel(panel, Gable: true));
         picture.Centred("Settings", panel.CentreX, panel.Y - 47, 3, MenuTextColor.Main);
 
@@ -344,13 +348,17 @@ public sealed class MenuLayout
             {
                 AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
             }
+            else if (i == ClipRecorderRow)
+            {
+                AddSwitchRow(picture, dx, centreY, settings.RecordClips);
+            }
             else
             {
                 AddDisplayRow(picture, dx, centreY, settings.FullScreen);
             }
         }
 
-        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, panel.Bottom + 12, 1, MenuTextColor.Quiet);
+        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, panel.Bottom + 14, 1, MenuTextColor.Quiet);
         return picture.Build();
     }
 

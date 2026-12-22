@@ -8,6 +8,7 @@ using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Audio;
 using SilverAndAsh.Game.Input;
+using SilverAndAsh.Game.Recording;
 using SilverAndAsh.Game.Rendering;
 using static SilverAndAsh.Game.HostSupport;
 
@@ -59,6 +60,9 @@ internal sealed class GameStart : IDisposable
     public SoundPlayer Sounds => sounds!;
 
     public SoundPackSwitch SoundPacks { get; private set; } = null!;
+
+    /// <summary>The recording of the last seconds (issue #1038), F9.</summary>
+    public ClipRecording Clips { get; private set; } = null!;
 
     public RunTicks Ticks { get; private set; } = null!;
 
@@ -150,6 +154,9 @@ internal sealed class GameStart : IDisposable
         }
 
         settings = settings with { FullScreen = FullScreenToggle.IsFullScreen };
+
+        // Recordings (issue #1038) stay on this machine, next to the photos: %LOCALAPPDATA%\SilverAndAsh\recordings.
+        Clips = new ClipRecording(Path.Combine(Path.GetDirectoryName(settingsPath)!, "recordings"), log);
 
         // One line per finished run, also local: %LOCALAPPDATA%\SilverAndAsh\runs.log.
         var runLogPath = Path.Combine(
@@ -243,6 +250,7 @@ internal sealed class GameStart : IDisposable
     {
         Exception? first = null;
         foreach (var step in (Action[])[
+            () => Clips?.Dispose(),
             () => sounds?.Dispose(),
             () => WorldPainter?.Dispose(),
             () => assets?.Dispose(),
