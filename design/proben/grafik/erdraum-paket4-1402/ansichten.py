@@ -205,6 +205,24 @@ def streuung(i, j, w=0):
     return h >> 16
 
 
+class Akzent(list):
+    """Kachelsatz mit ruhiger Grundkachel an Stelle 0 und Akzentkacheln dahinter."""
+
+
+def akzentwahl(i, j, w, zahl=4):
+    """Grundkachel, ausser an wenigen Stellen: je 3 x 3 Kacheln hoechstens ein Akzent oder ein Paar nebeneinander."""
+    h = streuung(i // 3, j // 3, w + 101)
+    if h % 100 >= 70:
+        return 0
+    x, y = (h >> 7) % 3, (h >> 9) % 3
+    k = 1 + (h >> 11) % (zahl - 1)
+    if (i % 3, j % 3) == (x, y):
+        return k
+    if (h >> 13) % 3 == 0 and (i % 3, j % 3) == ((x + 1) % 3, y):
+        return 1 + k % (zahl - 1)
+    return 0
+
+
 def ebene(name, achse, wert, a0, a1, b0, b1, normale, bilder, kachel=1.0):
     """Ebene Flaeche in 1-m-Kacheln (UV = Welt in Metern). achse: 'x' (a = z, b = y), 'z' (a = x, b = y), 'y' (a = x, b = z).
     bilder: Liste von Varianten, je Kachel per fester Streuung gewaehlt."""
@@ -224,17 +242,16 @@ def ebene(name, achse, wert, a0, a1, b0, b1, normale, bilder, kachel=1.0):
                 else:
                     ecken = [(a, wert, b) for a, b in q]
                 uvs = [(a - i, b - j) for a, b in q]
-                out.append(flaeche(f"{name}_{i}_{j}", ecken, normale, uvs, bilder[streuung(i, j, int(wert * 4)) % len(bilder)]))
+                out.append(flaeche(f"{name}_{i}_{j}", ecken, normale, uvs, bilder[akzentwahl(i, j, int(wert * 4)) if isinstance(bilder, Akzent) else streuung(i, j, int(wert * 4)) % len(bilder)]))
             j += 1
         i += 1
     return out
 
 
-def erdraum(vorlagen):
-    """Der Nachbau: Geheimraum 10 x 6 m, Tuerzelle, gemauerter Gang davor. Liefert alle Objekte."""
-    wand = [bild(os.path.join(TEX, f"erde_wall_{v}.png")) for v in "abcd"]
-    boden = [bild(os.path.join(TEX, f"erde_floor_{v}.png")) for v in "abcd"]
-    decke = [bild(os.path.join(TEX, f"erde_ceiling_{v}.png")) for v in "abcd"]
+def erdraum(vorlagen, vorne=True):
+    """Der Nachbau: Geheimraum 10 x 6 m, Tuerzelle, gemauerter Gang davor. vorne=False: ohne Tuerwand, Zelle und Gang
+    (Blick von aussen aus 10 m auf den ganzen Raum)."""
+    wand, boden, decke = (Akzent(bild(os.path.join(TEX, f"erde_{n}_{v}.png")) for v in "abcd") for n in ("wall", "floor", "ceiling"))
     atex = os.path.join(ROOT, "assets", "textures")
     st_wand = [bild(os.path.join(atex, f"catacomb_wall{v}.png")) for v in ("", "_b", "_c", "_d")]
     st_boden = [bild(os.path.join(atex, f"catacomb_floor{v}.png")) for v in ("", "_b")]
@@ -244,11 +261,12 @@ def erdraum(vorlagen):
     o += ebene("boden", "y", 0.0, 0, 10, 0, 6, (0, 1, 0), boden)
     o += ebene("decke", "y", H, 0, 10, 0, 6, (0, -1, 0), decke)
     o += ebene("w_hinten", "z", 6.0, 0, 10, 0, H, (0, 0, -1), wand)
+    o += ebene("w_x0", "x", 0.0, 0, 6, 0, H, (1, 0, 0), wand)
+    o += ebene("w_x10", "x", 10.0, 0, 6, 0, H, (-1, 0, 0), wand)
+    raum = list(o)
     o += ebene("w_tuer_l", "z", 0.0, 0, 4, 0, H, (0, 0, 1), wand)
     o += ebene("w_tuer_r", "z", 0.0, 6, 10, 0, H, (0, 0, 1), wand)
     o += ebene("w_tuer_o", "z", 0.0, 4, 6, 2.86, H, (0, 0, 1), wand)
-    o += ebene("w_x0", "x", 0.0, 0, 6, 0, H, (1, 0, 0), wand)
-    o += ebene("w_x10", "x", 10.0, 0, 6, 0, H, (-1, 0, 0), wand)
     # Tuerzelle z -2..0: hinten (zum Gang) Stein, ab dem Durchbruch bei z = -1 Erde
     o += ebene("t_boden_e", "y", 0.0, 4, 6, -1, 0, (0, 1, 0), boden)
     o += ebene("t_boden_s", "y", 0.0, 4, 6, -2, -1, (0, 1, 0), st_boden)
@@ -267,6 +285,10 @@ def erdraum(vorlagen):
     o += ebene("g_end_l", "z", -2.0, 3, 4, 0, 3.5, (0, 0, -1), st_wand)
     o += ebene("g_end_r", "z", -2.0, 6, 7, 0, 3.5, (0, 0, -1), st_wand)
     o += ebene("g_ruecken", "z", -9.0, 3, 7, 0, 3.5, (0, 0, 1), st_wand)
+    if not vorne:
+        for ob in o[len(raum):]:
+            ob.hide_render = True
+        o = raum
 
     # Holzverbau
     for x in JOCHE:
@@ -274,10 +296,11 @@ def erdraum(vorlagen):
     for n, (a, b) in enumerate(zip(JOCHE[:-1], JOCHE[1:])):
         o += setzen(vorlagen[f"decke_{n}"], (a, 0, 0))
         o += setzen(vorlagen[f"wand_{n}"], (b, 0, 6.0), 180)
-        if n != 2:                                            # im Feld der Tuer keine Bretter an der Tuerwand
+        if n != 2 and vorne:                                  # im Feld der Tuer keine Bretter an der Tuerwand
             o += setzen(vorlagen[f"wand_{n}"], (a, 0, 0))
-    o += setzen(vorlagen["tuerstock"], (5.0, 0, -0.14))
-    o += setzen(vorlagen["bruchkante"], (5.0, 0, -1.0))
+    if vorne:
+        o += setzen(vorlagen["tuerstock"], (5.0, 0, -0.14))
+        o += setzen(vorlagen["bruchkante"], (5.0, 0, -1.0))
     for pos, yaw in (((0.75, 0, 0.05), 0), ((9.1, 0, 5.95), 180), ((0.05, 0, 3.6), 90), ((9.95, 0, 2.3), -90),
                      ((2.9, 0, 5.95), 180)):
         o += setzen(vorlagen["erdhaufen"], pos, yaw)
@@ -329,13 +352,21 @@ LABEL = "Kein Spielbild - Nachbau in Blender (Probestueck #1402); das echte Spie
 
 def spielbilder(cam):
     v = vorlagen_laden()
-    szene = erdraum(v) + beute()
+    beute_liste = beute()
+    szene = erdraum(v) + beute_liste
     for name, auge, ziel in (("abnahme_erdraum_spiel.png", (5.0, 1.6, 0.05), (5.0, 1.15, 4.0)),
                              ("uebergang_stein_erde_spiel.png", (5.55, 1.6, -4.3), (4.75, 1.35, 0.5)),
                              ("ecke_spiel.png", (0.9, 1.6, 0.9), (7.0, 1.3, 4.6)),
                              ("nah_joch_spiel.png", (2.9, 1.6, 2.6), (3.8, 1.9, 6.0)),
                              ("decke_spiel.png", (5.0, 1.6, 0.6), (5.0, 3.4, 3.6))):
         speichern(rendern(cam, szene, auge, ziel), name, LABEL)
+    for o in szene:
+        o.hide_render = True
+    ganz = erdraum(v, vorne=False) + szene[-len(beute_liste):]
+    for o in ganz:
+        o.hide_render = False
+    speichern(rendern(cam, ganz, (5.0, 1.6, -4.0), (5.0, 1.6, 6.0)), "raum_10m.png",
+              LABEL.split(";")[0] + "; 10 m zur Rueckwand, Tuerwand ausgeblendet.")
     return szene
 
 
@@ -415,14 +446,14 @@ def modellblaetter(cam):
 
     # Texturblatt: je Flaeche vier Varianten vierfach, daneben ein gemischtes Feld wie im Raum (zweifach)
     sheet = np.zeros((60 + 3 * 290, 4 * 264 + 6 * 128 + 36, 3)) + NEBEL
-    text(sheet, "Erd-Kacheln 64 x 64 (1 m): vier Varianten vierfach, rechts gemischt 6 x 2 (zweifach)", 12, 8, 24, bold=True)
+    text(sheet, "Erd-Kacheln 64 x 64 (1 m): Grundkachel a und Akzente b-d vierfach, rechts gelegt wie im Raum (zweifach)", 12, 8, 24, bold=True)
     for r, n in enumerate(("wall", "floor", "ceiling")):
         ts = [HV._bild_laden(os.path.join(TEX, f"erde_{n}_{v}.png")) for v in "abcd"]
         y0 = 60 + r * 290
         for k, t in enumerate(ts):
             text(sheet, f"erde_{n}_{'abcd'[k]}", 12 + k * 264, y0, 17)
             blit(sheet, np.repeat(np.repeat(t, 4, 0), 4, 1), 12 + k * 264, y0 + 24)
-        feld = np.vstack([np.hstack([ts[streuung(i, j) % 4] for i in range(6)]) for j in range(2)])
+        feld = np.vstack([np.hstack([ts[akzentwahl(i, j, r)] for i in range(6)]) for j in range(2)])
         blit(sheet, np.repeat(np.repeat(feld, 2, 0), 2, 1), 24 + 4 * 264, y0 + 24)
     text(sheet, "Erd-Reihe (Vorschlag), Stufe 0 bis 9:", 1070, 8, 20)
     for i, f in enumerate(HV.ERDE):
