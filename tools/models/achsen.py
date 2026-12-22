@@ -9,8 +9,8 @@ dieses Skript haelt fest, dass sie und alle anderen Waffen ohne Hand gerade blei
 Je .glb: Das Netz wird in zusammenhaengende Teile zerlegt (Ecken gleicher Lage zusammengelegt). Fuer jedes Teil wird
 die Hauptachse bestimmt (die Richtung seiner groessten Ausdehnung). Die Tabelle WAFFEN nennt je Datei zwei Teile ueber
 einen Punkt in ihrer Naehe; der Winkel zwischen ihren Hauptachsen darf hoechstens TOLERANZ Grad vom erwarteten Winkel
-abweichen. Erwartet ist 0 (gerade), ausser bei blade.glb: Das ist die Datei fuer die Hand, dort sind 25 Grad die
-abgenommene Haltung - die Zeile haelt fest, dass der Knick dort Absicht ist und nirgends sonst.
+abweichen. Erwartet ist 0 (gerade). Die Datei mit dem Knick fuer die alte Hand (blade.glb) ist seit Issue #1376
+archiviert und steht nicht mehr in der Tabelle.
 
 Eine allgemeine Regel ohne Tabelle geht nicht: Der Griff der Pistole steht zu Recht schraeg, der Bogen der Armbrust
 quer, die Parierstange quer zur Klinge.
@@ -42,7 +42,6 @@ LAENGLICH = 1.8         # ein Teil hat nur dann eine Achse, wenn es so viel laen
 # Punkte im Raum der Datei (x, y oben, z vorn), in Metern. Neue Waffe ohne Hand: eine Zeile hier.
 WAFFEN = {
     "blade_whole.glb": ("Klinge", (0.0, 0.0, 0.155), "Griff", (0.0, 0.0, -0.038), 0.0),
-    "blade.glb": ("Klinge", (0.0, 0.064, 0.142), "Griff", (0.0, 0.0, -0.038), 25.0),       # mit Hand: Haltung
     "club.glb": ("Kopf", (0.0, 0.0, 0.180), "Stiel", (0.0, 0.0, 0.052), 0.0),
     "hunters_axe.glb": ("Dorn", (0.0, 0.0, 0.386), "Stiel", (0.0, 0.0, 0.074), 0.0),
     "pistol.glb": ("Lauf", (0.0, 0.013, 0.156), "Schaft", (0.0, -0.009, 0.142), 0.0),
@@ -218,8 +217,7 @@ def pruefe(name, rows):
             return False, "%s: Teil '%s' nicht gefunden (kein laengliches Teil nahe dem Punkt der Tabelle)" % (name, wer)
     ist = winkel(a[3], b[3])
     gut = abs(ist - soll) <= TOLERANZ
-    absicht = "" if soll == 0.0 else " (Haltung in der Hand, Absicht)"
-    return gut, "%-28s %s zu %s: %5.1f Grad, erwartet %4.1f%s" % (name, name_a, name_b, ist, soll, absicht)
+    return gut, "%-28s %s zu %s: %5.1f Grad, erwartet %4.1f" % (name, name_a, name_b, ist, soll)
 
 
 def main(argv):

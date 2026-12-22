@@ -505,7 +505,8 @@ def draw_hud(cv, ammo_loaded=5, ammo_reserve=24, models=False):
         act = (i == 1)
         cv.frame(x, 480 - G - 30, 38, 30, "rect", ring=2.8, cham=2.6, tint=BRASS if act else None)
         if models and nm in ("blade", "pistol"):
-            cv.model(nm, x + 19, 480 - G - 15, 32.0, 24.0, 1.0 if act else 0.8)
+            datei = "blade_whole" if nm == "blade" else nm  # blade.glb ist archiviert (#1376)
+            cv.model(datei, x + 19, 480 - G - 15, 32.0, 24.0, 1.0 if act else 0.8)
         else:  # kein Modell im Repository: Platzhalter bleibt das heutige Zeichen
             cv.icon(nm, x + 19, 480 - G - 15, 10.5, BONE if act else BONE2, BONE3 if act else (130, 136, 126))
     # grosse Munitionszahl mittig ueber den Waffenfeldern: geladen gross, Vorrat klein
