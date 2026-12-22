@@ -197,6 +197,26 @@ def entflecken(s, geschuetzt=None, runden=2):
     return s
 
 
+def weichzeichnen(F, mittel, dunkel=0.75, hell=0.65, kern=0.2):
+    """Kontrast um mittel stauchen (Dunkles und Helles getrennt) und mit [kern, 1-2*kern, kern] je Richtung periodisch
+    verwischen: weiche Fugen und Kanten wie bei den aus vierfacher Groesse heruntergerechneten Texturen des Bestands."""
+    d = F - mittel
+    G = mittel + np.where(d < 0, d * dunkel, d * hell)
+    for achse in (0, 1):
+        G = (1 - 2 * kern) * G + kern * (np.roll(G, 1, achse) + np.roll(G, -1, achse))
+    return G
+
+
+def fugenabstand(labels, bis=8):
+    """Je Pixel der Abstand (in Schritten waagerecht/senkrecht) zur naechsten Fuge (labels < 0), hoechstens bis."""
+    nah = labels < 0
+    out = np.where(nah, 0, bis)
+    for i in range(1, bis):
+        nah = nah | versatz(nah, -1, 0) | versatz(nah, 1, 0) | versatz(nah, 0, -1) | versatz(nah, 0, 1)
+        out = np.where(nah & (out == bis), i, out)
+    return out
+
+
 def stufenbild(F, mittel, unten=1, oben=14, geschuetzt=None):
     """F auf ganze Stufen runden, so verschoben, dass der Mittelwert mittel ist, Einzelpixel entfernt."""
     off = mittel - F.mean()

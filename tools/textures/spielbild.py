@@ -3,7 +3,7 @@
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     blender -b -t 2 --factory-startup --python tools/textures/spielbild.py -- --out bild.png [--spalten 2]
         --ansicht w=a.png,b.png b=c.png d=e.png [raum=8x12x4] [kamera=0,0.5,0] [feld=2] [titel=TEXT]
-        [--ansicht ...]
+        [wandakzent=pfad,wand,u[,z];...] [bodenakzent=pfad,x,tiefe;...] [--ansicht ...]
 
 Je --ansicht ein Raum (Breite x Tiefe x Hoehe in Metern), 854 x 480, Blickwinkel 70 Grad senkrecht, Augenhoehe 1,6 m.
 w/b/d nennen die Texturen fuer Wand, Boden, Decke: eine Textur belegt die ganze Flaeche (so teilt das Spiel die
@@ -128,6 +128,33 @@ def raum(a):
             viereck([(xa, ya, hoch), (xa, yb, hoch), (xb, yb, hoch), (xb, ya, hoch)],
                     [(-xa, ya), (-xa, yb), (-xb, yb), (-xb, ya)],
                     material(decke[(i + j) % len(decke)], DECKE_HELL, speicher))
+    for eintrag in filter(None, a.get("wandakzent", "").split(";")):
+        wandakzent(eintrag, waende, hoch, speicher)
+    for eintrag in filter(None, a.get("bodenakzent", "").split(";")):
+        bodenakzent(eintrag, speicher)
+
+
+def wandakzent(eintrag, waende, hoch, speicher):
+    """pfad,wand,u[,z]: eine einzelne 1-m-Kachel auf Wand 0..3 (links, hinten, rechts, vorn), u Meter vom Wandanfang,
+    z Meter ueber dem Boden; liegt 3 mm vor der Wand, Kachelraster wie die Wand."""
+    pfad, wand, u, *z = eintrag.split(",")
+    (sx, sy), (rx, ry), _, hell, _ = waende[int(wand)]
+    u0 = sx * rx + sy * ry
+    p = math.floor(u0 + float(u) + 1e-6)
+    z0 = float(z[0]) if z else 0.0
+    nx, ny = ry * 0.003, -rx * 0.003                             # Normale in den Raum
+    pa = (sx + rx * (p - u0) + nx, sy + ry * (p - u0) + ny)
+    pb = (pa[0] + rx, pa[1] + ry)
+    viereck([(*pa, z0), (*pb, z0), (*pb, z0 + 1), (*pa, z0 + 1)], [(p, z0), (p + 1, z0), (p + 1, z0 + 1), (p, z0 + 1)],
+            material(pfad, hell, speicher))
+
+
+def bodenakzent(eintrag, speicher):
+    """pfad,x,tiefe: eine einzelne 1-m-Kachel auf dem Boden (linke vordere Ecke)."""
+    pfad, x, y = eintrag.split(",")
+    x, y = math.floor(float(x)), math.floor(float(y))
+    viereck([(x, y, 0.003), (x + 1, y, 0.003), (x + 1, y + 1, 0.003), (x, y + 1, 0.003)],
+            [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)], material(pfad, BODEN_HELL, speicher))
 
 
 def rendern(a, zwischen):
