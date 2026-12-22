@@ -44,7 +44,9 @@ Die eigenen Wörter des Projekts, je einmal festgelegt. Wer in Issues, Pull Requ
 | **Fassung** | Eine von mehreren Varianten eines Probestücks (a, b, c …), aus denen gewählt wird. |
 | **Hörprobe** | Klänge, die der Mensch anhört und beurteilt. Pflicht vor der ersten Integration jeder neuen Geräusch-Kategorie – die Leitung kann nicht hören. |
 | **Layout-Art** | Grundform eines Raums: symmetrisch, konzentrisch, Knoten oder Feld ([levelbaukasten.md](design/levelbaukasten.md)). |
-| **Sperre** | Alles, was in einer begehbaren Fläche wirklich blockiert (Wandzelle, Säule). Deko ohne Kollision ist keine. |
+| **Sperre** | Alles, was in einer begehbaren Fläche wirklich blockiert (Wandzelle, Säule, großer Prop). Deko ohne Kollision ist keine. |
+| **Konzept** | Ein Satz je Raumvorlage, was den Raum spielerisch besonders macht, etwa ein Rundweg um einen Block („Der Ring“). |
+| **Prop-Zone** | Von Hand gesetzter Platz für einen Gegenstand: Deckungszonen sind immer gefüllt, Zierzonen dürfen leer bleiben. |
 | **Urteil** | Die Entscheidung über ein Probestück. Über Bild urteilt die Leitung, über Ton nur der Mensch. |
 | **Vorläufig** | Kennzeichnung für ein Urteil der Leitung, das der Mensch im nächsten Spieltest bestätigt oder ändert. |
 | **Einbau** | Der Schritt, in dem ein abgenommenes Probestück ins Spiel kommt – ein eigenes Issue nach der Probe. |
