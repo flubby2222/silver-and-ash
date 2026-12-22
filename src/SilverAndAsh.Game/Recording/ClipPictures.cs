@@ -11,7 +11,8 @@ internal static unsafe class ClipPictures
     /// <summary>The PNG file of an RGBA picture, rows from top to bottom; null if Raylib cannot make one.</summary>
     public static byte[]? Png(byte[] pixels, int width, int height)
     {
-        ReadOnlySpan<byte> type = ".png\0"u8;
+        // The file type as C wants it, ending in a zero.
+        ReadOnlySpan<byte> type = [(byte)'.', (byte)'p', (byte)'n', (byte)'g', 0];
         fixed (byte* data = pixels)
         fixed (byte* fileType = type)
         {
