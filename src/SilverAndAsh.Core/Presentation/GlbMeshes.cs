@@ -32,8 +32,9 @@ public static class GlbMeshes
         {
             return Meshes(json.RootElement, file[(20 + jsonLength + 8)..], parts);
         }
-        catch (Exception exception) when (exception is KeyNotFoundException or InvalidOperationException
-            or IndexOutOfRangeException or ArgumentOutOfRangeException or FormatException)
+        // What GlbScene.Read does not look at: the triangles' accessor (only that there is one) - a number out of the list
+        // (IndexOutOfRange), no number (InvalidOperation) or no whole number (Format).
+        catch (Exception exception) when (exception is IndexOutOfRangeException or InvalidOperationException or FormatException)
         {
             throw new InvalidDataException($"The .glb description is broken: {exception.Message}", exception);
         }

@@ -551,6 +551,22 @@ public class GlbSceneTests
         Assert.StartsWith("The .glb description is broken: ", refused.Message, StringComparison.Ordinal);
     }
 
+    // GlbScene.Read only asks whether a part has triangles; what their accessor is, only the mesh reader sees.
+    [Theory]
+    [InlineData("\"one\"", typeof(InvalidOperationException))]
+    [InlineData("1.5", typeof(FormatException))]
+    public void Meshes_whose_triangles_name_no_whole_accessor_number_are_refused(string accessor, Type thrown)
+    {
+        var root = JsonNode.Parse(TwoParts)!;
+        root["meshes"]![1]!["primitives"]![0]!["indices"] = JsonNode.Parse(accessor);
+        var glb = Glb(root.ToJsonString());
+        _ = GlbScene.Read(glb);
+
+        var refused = Assert.Throws<InvalidDataException>(() => GlbMeshes.Read(glb));
+        Assert.StartsWith("The .glb description is broken: ", refused.Message, StringComparison.Ordinal);
+        Assert.IsType(thrown, refused.InnerException);
+    }
+
     // The refusal of the two-part file after the given change to its description, when the change breaks the
     // description itself (a value missing or of the wrong kind) rather than the data it points to.
     private static InvalidDataException BrokenDescription(Action<JsonNode> edit)
