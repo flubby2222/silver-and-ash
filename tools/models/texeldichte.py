@@ -192,8 +192,9 @@ def make_png(w, h):
             + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
-def make_glb(path, quads, size, scale=1.0):
-    """quads: [(Breite m, Hoehe m, u0, v0, u1, v1)] in der Ebene, eine Textur size=(W, H)."""
+def make_glb(path, quads, size, scale=1.0, parent=None):
+    """quads: [(Breite m, Hoehe m, u0, v0, u1, v1)] in der Ebene, eine Textur size=(W, H); parent = Massstab eines
+    Elternknotens ueber dem Mesh-Knoten."""
     pos, uv, idx = [], [], []
     x = 0.0
     for wm, hm, u0, v0, u1, v1 in quads:
@@ -217,6 +218,8 @@ def make_glb(path, quads, size, scale=1.0):
                         {"bufferView": 1, "componentType": 5126, "count": len(uv), "type": "VEC2"},
                         {"bufferView": 2, "componentType": 5123, "count": len(idx), "type": "SCALAR"}],
           "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
+    if parent is not None:
+        js["nodes"] = [{"children": [1], "scale": [parent] * 3}, js["nodes"][0]]
     text = json.dumps(js).encode()
     text += b" " * (-len(text) % 4)
     with open(path, "wb") as f:
@@ -226,29 +229,35 @@ def make_glb(path, quads, size, scale=1.0):
 
 
 def selbsttest():
+    eins = [(1, 1, 0, 0, 1, 1)]
+    # (Text, Vierecke, Textur, Knoten-Massstab, Eltern-Massstab, Zeichen-Massstab, Median, einfarbig, Flaeche m^2)
     cases = [
-        ("1 x 1 m auf 64 x 64", [(1, 1, 0, 0, 1, 1)], (64, 64), 1.0, 1.0, 64, 0.0),
-        ("2 x 1 m auf 128 x 64 (Breite und Hoehe getrennt)", [(2, 1, 0, 0, 1, 1)], (128, 64), 1.0, 1.0, 64, 0.0),
-        ("1 x 1 m, halbe Textur 256", [(1, 1, 0, 0, .5, .5)], (256, 256), 1.0, 1.0, 128, 0.0),
-        ("3 x 3 m gekachelt (UV 0..3) auf 64", [(3, 3, 0, 0, 3, 3)], (64, 64), 1.0, 1.0, 64, 0.0),
-        ("Knoten-Massstab 2", [(1, 1, 0, 0, 1, 1)], (64, 64), 2.0, 1.0, 32, 0.0),
-        ("Zeichen-Massstab 2", [(1, 1, 0, 0, 1, 1)], (64, 64), 1.0, 2.0, 32, 0.0),
-        ("UV zusammengeklappt", [(1, 1, .5, .5, .5, .5)], (64, 64), 1.0, 1.0, None, 1.0),
+        ("1 x 1 m auf 64 x 64", eins, (64, 64), 1.0, None, 1.0, 64, 0.0, 1),
+        ("2 x 1 m auf 128 x 64 (Breite und Hoehe getrennt)", [(2, 1, 0, 0, 1, 1)], (128, 64), 1.0, None, 1.0, 64, 0.0, 2),
+        ("1 x 1 m, halbe Textur 256", [(1, 1, 0, 0, .5, .5)], (256, 256), 1.0, None, 1.0, 128, 0.0, 1),
+        ("3 x 3 m gekachelt (UV 0..3) auf 64", [(3, 3, 0, 0, 3, 3)], (64, 64), 1.0, None, 1.0, 64, 0.0, 9),
+        ("Knoten-Massstab 2", eins, (64, 64), 2.0, None, 1.0, 32, 0.0, 4),
+        ("Elternknoten mit Massstab 2", eins, (64, 64), 1.0, 2.0, 1.0, 32, 0.0, 4),
+        ("Zeichen-Massstab 2: Flaeche waechst im Quadrat", eins, (64, 64), 1.0, None, 2.0, 32, 0.0, 4),
+        ("UV zusammengeklappt", [(1, 1, .5, .5, .5, .5)], (64, 64), 1.0, None, 1.0, None, 1.0, 1),
         ("grosse Flaeche 32 px/m, 20 winzige 1280 px/m: Median nach Flaeche",
-         [(2, 2, 0, 0, 1, 1)] + [(.05, .05, 0, 0, 1, 1)] * 20, (64, 64), 1.0, 1.0, 32, 0.0),
+         [(2, 2, 0, 0, 1, 1)] + [(.05, .05, 0, 0, 1, 1)] * 20, (64, 64), 1.0, None, 1.0, 32, 0.0, 4.05),
+        ("1 m^2 mit 32, 2 m^2 mit 64, 1 m^2 mit 128 px/m: Median, nicht P10, P90 oder Mittel",
+         [(1, 1, 0, 0, .25, .25), (2, 1, 0, 0, 1, .5), (1, 1, 0, 0, 1, 1)], (128, 128), 1.0, None, 1.0, 64, 0.0, 4),
     ]
     bad = 0
     with tempfile.TemporaryDirectory() as folder:
-        for i, (text, quads, size, node_scale, draw, want, want_flat) in enumerate(cases):
+        for i, (text, quads, size, node_scale, parent, draw, want, want_flat, want_area) in enumerate(cases):
             path = os.path.join(folder, "fall%d.glb" % i)
-            make_glb(path, quads, size, node_scale)
+            make_glb(path, quads, size, node_scale, parent)
             r = measure(triangles(path), draw)
             got = r["median"]
             ok = ((got is None and want is None) or (got is not None and want is not None and abs(got - want) < 0.01))
-            ok = ok and abs(r["einfarbig"] - want_flat) < 1e-6
+            ok = ok and abs(r["einfarbig"] - want_flat) < 1e-6 and abs(r["flaeche"] - want_area) < 1e-5
             bad += not ok
-            print("%s  %s: Median %s (soll %s), einfarbig %.0f %%" % ("ok    " if ok else "FALSCH", text, got and round(got, 2),
-                                                                  want, 100 * r["einfarbig"]))
+            print("%s  %s: Median %s (soll %s), Flaeche %.4g m^2 (soll %g), einfarbig %.0f %%" % (
+                "ok    " if ok else "FALSCH", text, got and round(got, 2), want, r["flaeche"], want_area,
+                100 * r["einfarbig"]))
     print("%d von %d Faellen falsch" % (bad, len(cases)))
     return 1 if bad else 0
 
