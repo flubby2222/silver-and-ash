@@ -2,10 +2,14 @@
 #
 #   powershell -NoProfile -File tools\pruefordner-aufraeumen.ps1 -Root <folder> [-DryRun] [-Repo owner/name]
 #
-# Only direct subfolders of -Root are looked at. The pull request number is the first run of digits in the folder name:
-# 3 to 5 digits, no leading zero, only letters, '-' and '_' before it, no second run of 3 or more digits and no date
-# (tester-1365b, rev1359-neu). Doubt means keep: unknown number, failing gh or git, uncommitted changes, commits that
-# no remote has, a locked or unregistered working copy. There is no --force. Links are removed, never followed.
+# Only direct subfolders of -Root are looked at, and only those named like a tester or reviewer folder: tester-, te,
+# rev, rv, wt-rev or review directly before the pull request number (3 to 5 digits), then at most one short suffix
+# (tester-1365b, rev1374r2, rev1359-neu). Every other name stays, agent copies (agent-<hex>) among them.
+# Doubt means keep: failing gh or git, uncommitted changes, commits that no remote has, a bare repository, a locked or
+# unregistered working copy. There is no --force. Links are removed, never followed.
+# IGNORED FILES ARE DELETED with the folder (build output, logs, StrykerOutput/); the output says how many.
+# If a folder with a working copy cannot be removed completely, <name>.loeschen-abgebrochen stays in -Root and later
+# runs keep that folder: git may already have dropped its '.git', so the rest could not be checked again.
 # Exit 0 = done, 1 = bad -Root, 2 = at least one folder could not be removed completely.
 # Test: tools\pruefordner-aufraeumen.tests.ps1
 # Keep this file ASCII-only (Windows PowerShell 5.1); umlauts come from [char] codes.
@@ -41,16 +45,13 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
     return @{ Code = $code; Out = $out; Err = $err.Trim() }
 }
 
-# Returns @{ Number; Reason }: Number is $null when the name does not name exactly one pull request.
+# Returns @{ Number; Reason }: Number is $null unless the name is that of a tester or reviewer folder. A looser rule
+# would read agent copies like agent-a322bc43bf40f76e8 as pull request 322.
 function Get-PrNumber([string]$name) {
-    if ($name -match '\d{4}-\d{2}-\d{2}') { return @{ Number = $null; Reason = 'Datum im Namen' } }
-    $long = @([regex]::Matches($name, '[0-9]+') | Where-Object { $_.Length -ge 3 })
-    if ($long.Count -eq 0) { return @{ Number = $null; Reason = 'keine PR-Nummer im Namen' } }
-    if ($long.Count -gt 1) { return @{ Number = $null; Reason = 'mehrere Nummern im Namen' } }
-    if ($name -notmatch '^[A-Za-z_-]*([1-9][0-9]{2,4})(?![0-9])') {
-        return @{ Number = $null; Reason = "Nummer im Namen nicht eindeutig eine PR-Nummer" }
+    if ($name -match '^(?:tester|te|wt-rev|review|rev|rv)-?([1-9][0-9]{2,4})(?:[a-z][0-9]?|[-_][a-z]{1,8}[0-9]?)?$') {
+        return @{ Number = $Matches[1]; Reason = $null }
     }
-    return @{ Number = $Matches[1]; Reason = $null }
+    return @{ Number = $null; Reason = "kein Pr${ue}fordner-Name (tester-, te, rev, rv, wt-rev, review + PR-Nummer)" }
 }
 
 # Returns @{ Done; Reason }: Done only for MERGED or CLOSED, everything else keeps the folder.
@@ -64,14 +65,20 @@ function Get-PrState([string]$number) {
     return @{ Done = $false; Reason = "PR #$number ist $state" }
 }
 
-# Walks a folder without following links: size, links and every '.git' entry.
+# Walks a folder without following links: size, links, every '.git' entry and every bare repository.
 function Get-Scan([string]$path) {
-    $scan = @{ Bytes = [long]0; Links = New-Object System.Collections.ArrayList; Git = New-Object System.Collections.ArrayList }
+    $scan = @{ Bytes = [long]0; Links = New-Object System.Collections.ArrayList; Git = New-Object System.Collections.ArrayList; Bare = New-Object System.Collections.ArrayList }
     $todo = New-Object System.Collections.Stack
     $todo.Push($path)
     while ($todo.Count -gt 0) {
         $dir = $todo.Pop()
-        foreach ($entry in (New-Object IO.DirectoryInfo $dir).GetFileSystemInfos()) {
+        $entries = @((New-Object IO.DirectoryInfo $dir).GetFileSystemInfos())
+        # A git folder not called '.git' (git clone --bare): HEAD, objects/ and refs/. Folders below '.git' do not count.
+        $isFolder = @{}
+        foreach ($entry in $entries) { $isFolder[$entry.Name] = $entry -is [IO.DirectoryInfo] }
+        if ($isFolder.ContainsKey('HEAD') -and -not $isFolder['HEAD'] -and $isFolder['objects'] -and $isFolder['refs'] -and
+            $dir.Substring($path.Length) -notmatch '\\\.git(\\|$)') { [void]$scan.Bare.Add($dir) }
+        foreach ($entry in $entries) {
             $isLink = [bool]($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)
             $isDir = $entry -is [IO.DirectoryInfo]
             if ($entry.Name -eq '.git') { [void]$scan.Git.Add(@{ Dir = $dir; IsDir = $isDir; IsLink = $isLink }) }
@@ -83,7 +90,8 @@ function Get-Scan([string]$path) {
     return $scan
 }
 
-# Checks one working copy inside the folder $folder. Returns @{ Reason } to keep, else @{ Dir; Common; Linked }.
+# Checks one working copy inside the folder $folder. Returns @{ Reason } to keep, else
+# @{ Dir; Common; Linked; Ignored }, Ignored being the number of ignored files that go with it.
 function Test-Checkout($entry, [string]$folder) {
     $dir = Get-NormalPath $entry.Dir
     if ($entry.IsLink) { return @{ Reason = '.git ist eine Verkn' + $ue + 'pfung' } }
@@ -98,6 +106,10 @@ function Test-Checkout($entry, [string]$folder) {
     if ($status.Code -ne 0) { return @{ Reason = "git status fehlgeschlagen ($($status.Err))" } }
     if ($status.Err -match 'could not|denied|too long') { return @{ Reason = "git status unvollst${ae}ndig ($($status.Err))" } }
     if (@($status.Out | Where-Object { $_.Trim() }).Count -gt 0) { return @{ Reason = "nicht committete $([char]0xC4)nderungen" } }
+
+    $others = Invoke-Tool 'git' ($git + @('ls-files', '--others', '--ignored', '--exclude-standard'))
+    if ($others.Code -ne 0) { return @{ Reason = "git ls-files fehlgeschlagen ($($others.Err))" } }
+    $ignored = @($others.Out | Where-Object { $_ }).Count
 
     # A clone ('.git' folder) loses all its branches and stashes, a linked working copy only its HEAD.
     $refs = @('HEAD')
@@ -123,12 +135,12 @@ function Test-Checkout($entry, [string]$folder) {
     if ($entry.IsDir) {
         $outside = @($copies | Where-Object { -not (Test-Inside $_.Path $folder) })
         if ($outside.Count -gt 0) { return @{ Reason = "Klon mit Arbeitskopie au$([char]0xDF)erhalb des Ordners" } }
-        return @{ Dir = $dir; Common = $commonDir; Linked = $false }
+        return @{ Dir = $dir; Common = $commonDir; Linked = $false; Ignored = $ignored }
     }
     $own = @($copies | Where-Object { $_.Path -eq $dir })
     if ($own.Count -ne 1) { return @{ Reason = 'Arbeitskopie ist nicht registriert' } }
     if ($own[0].Locked) { return @{ Reason = 'Arbeitskopie ist gesperrt (git worktree lock)' } }
-    return @{ Dir = $dir; Common = $commonDir; Linked = $true }
+    return @{ Dir = $dir; Common = $commonDir; Linked = $true; Ignored = $ignored }
 }
 
 # Removes the link itself, never what it points to.
@@ -199,6 +211,11 @@ try {
         if ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) { $keep + "Verkn${ue}pfung, nicht verfolgt"; continue }
         $pr = Get-PrNumber $name
         if (-not $pr.Number) { $keep + $pr.Reason; continue }
+        $marker = "$rootPath\$name.loeschen-abgebrochen"
+        if ([IO.File]::Exists($marker)) {
+            $keep + "fr${ue}heres L${oe}schen abgebrochen: Rest ansehen, dann $name.loeschen-abgebrochen entfernen"
+            continue
+        }
         if (-not $states.ContainsKey($pr.Number)) { $states[$pr.Number] = Get-PrState $pr.Number }
         $state = $states[$pr.Number]
         if (-not $state.Done) { $keep + $state.Reason; continue }
@@ -209,7 +226,9 @@ try {
             $scan = Get-Scan $path
             $checkouts = @()
             $why = $null
+            if ($scan.Bare.Count -gt 0) { $why = "$($scan.Bare[0].Substring($rootPath.Length + 1)): Bare-Repository" }
             foreach ($entry in $scan.Git) {
+                if ($why) { break }
                 $checkout = Test-Checkout $entry $path
                 if ($checkout.Reason) {
                     $where = (Get-NormalPath $entry.Dir).Substring($rootPath.Length + 1)
@@ -224,20 +243,30 @@ try {
         }
         if ($why) { $keep + "$($state.Reason), $why"; continue }
 
+        $note = $state.Reason
+        $count = 0
+        foreach ($checkout in $checkouts) { $count += $checkout.Ignored }
+        if ($count -eq 1) { $note += ', samt 1 ignorierter Datei' }
+        elseif ($count -gt 1) { $note += ", samt $count ignorierter Dateien" }
+
         if ($DryRun) {
-            "w${ue}rde l${oe}schen  $name  $($state.Reason)"
+            "w${ue}rde l${oe}schen  $name  $note"
             $freed += $scan.Bytes
             continue
         }
-        try { $message = Remove-CheckFolder $path $scan $checkouts }
+        try {
+            if ($checkouts.Count -gt 0) { [IO.File]::WriteAllText($marker, "Unvollstaendig geloescht: $path") }
+            $message = Remove-CheckFolder $path $scan $checkouts
+        }
         catch { $message = $_.Exception.Message }
+        if (-not [IO.Directory]::Exists($path)) { try { [IO.File]::Delete($marker) } catch { } }
         $left = [long]0
         if ([IO.Directory]::Exists($path)) {
             try { $left = (Get-Scan $path).Bytes } catch { $left = $scan.Bytes }
         }
         $freed += [Math]::Max([long]0, $scan.Bytes - $left)
         if ($message) { "Fehler    $name  nicht vollst${ae}ndig gel${oe}scht: $message"; $failed++ }
-        else { "gel${oe}scht  $name  $($state.Reason)" }
+        else { "gel${oe}scht  $name  $note" }
     }
 } finally {
     foreach ($name in $gitVariables) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
