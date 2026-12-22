@@ -54,3 +54,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-ueberschneidung.ps1
 ```
 
 Mit `-Dateien` (Pfade oder Muster mit `*`, Groß/Klein zählt) zeigt es zusätzlich, welche offenen PRs diese geplanten Pfade anfassen. Die Leitung prüft so ein neues Issue vor der Vergabe. `-Repo` wählt ein anderes Repository (Vorgabe `flubby2222/silver-and-ash`). Prüfskript mit festen Eingaben, ohne Netz: `tools/pr-ueberschneidung.tests.ps1`.
+
+## Board nachziehen
+
+`tools/board.py` zieht das Kanban-Board (GitHub-Projekt 1) nach (Issue #308). Ohne Schalter ist es eine **Vorschau**: Es liest nur und listet, was es ändern würde. Geschrieben wird erst mit `--anwenden`.
+
+```
+python tools/board.py
+python tools/board.py --anwenden
+python tools/board.py --setze 1389 "In Arbeit"
+python tools/board.py --setze 1389 "In Arbeit" --anwenden
+```
+
+| Fall | Ergebnis |
+| --- | --- |
+| Issue geschlossen, PR gemergt oder geschlossen | *Fertig* |
+| offener PR schließt das Issue (auch aus *In Arbeit*) | *Review* |
+| offener PR ohne Issue | *Review*, fehlt die Karte, wird sie angelegt |
+| offenes Issue fehlt auf dem Board | *Backlog* (eine neue Karte hat noch keinen Termin) |
+| Karte ohne Spalte | je nach Datum *Backlog*, *Termin Anfangen* oder *Deadline Beachten* |
+| *Termin Anfangen* und der Zeitraum hat begonnen (*Beginn*, sonst *Fällig*) | *Deadline Beachten* |
+
+*In Arbeit* bleibt sonst unberührt: Diese Spalte setzt die Leitung mit `--setze`. Das Skript ändert nie ein Datum und löscht oder archiviert nie eine Karte. Nur **gemeldet**, nicht verschoben, werden: *Review* ohne offenen PR (etwa Probestücke, die auf ein Urteil warten), ein offenes Issue in *Fertig*, eine Karte im *Backlog* mit Termin und eine in *Termin Anfangen* ohne Termin. Ein PR gilt nur dann als „schließt das Issue“, wenn GitHub die Verknüpfung kennt (`Closes #<nr>` in einem PR gegen `main`); ein gestapelter PR gegen einen anderen Branch zählt als PR ohne Issue.
+
+Liest `gh` eine Liste nur zum Teil (Obergrenze 5000 Einträge), bricht das Skript ab, statt weiterzurechnen (Exitcode 2). Scheitert ein einzelnes Schreiben, laufen die übrigen weiter (Exitcode 1). Prüfskript ohne Netz: `python tools/board.tests.py`.
