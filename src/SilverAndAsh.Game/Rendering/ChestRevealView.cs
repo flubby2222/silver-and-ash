@@ -1,5 +1,6 @@
 using System.Numerics;
 using Raylib_cs;
+using SilverAndAsh.Core.Discovery;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 
@@ -30,7 +31,7 @@ internal static class ChestRevealView
 
     public static void Draw(
         PickupView pickups, IReadOnlyList<EquipmentDrop> drops, IReadOnlyList<Chest> chests, float alpha, double seconds,
-        LevelShader shader, LootModels models)
+        LevelShader shader, LootModels models, PieceDiscovery discovery, ChestShardView shards)
     {
         foreach (var drop in drops)
         {
@@ -45,11 +46,13 @@ internal static class ChestRevealView
                 continue;
             }
 
-            DrawOne(pickups, drop, chest, alpha, seconds, shader, models);
+            DrawOne(pickups, drop, chest, alpha, seconds, shader, models, discovery, shards);
         }
     }
 
-    private static void DrawOne(PickupView pickups, EquipmentDrop drop, Chest chest, float alpha, double seconds, LevelShader shader, LootModels models)
+    private static void DrawOne(
+        PickupView pickups, EquipmentDrop drop, Chest chest, float alpha, double seconds, LevelShader shader, LootModels models,
+        PieceDiscovery discovery, ChestShardView shards)
     {
         var tier = drop.Piece.Tier;
         var tick = drop.RevealElapsed;
@@ -67,8 +70,8 @@ internal static class ChestRevealView
         }
 
         DrawSparks(yaw, tier, tick, time);
-        DrawFlash(pickups, drop, chest, tick, seconds, shader, models);
-        DrawRising(pickups, drop, chest, tick, alpha, seconds, shader, models);
+        DrawFlash(pickups, drop, chest, tick, seconds, shader, models, discovery);
+        DrawRising(pickups, drop, chest, tick, alpha, seconds, shader, models, discovery, shards);
         shader.SetGlow(0f);
     }
 
@@ -239,7 +242,7 @@ internal static class ChestRevealView
     }
 
     // The models of the possible pieces, one after another at a fixed spot in front of the chest.
-    private static void DrawFlash(PickupView pickups, EquipmentDrop drop, Chest chest, int tick, double seconds, LevelShader shader, LootModels models)
+    private static void DrawFlash(PickupView pickups, EquipmentDrop drop, Chest chest, int tick, double seconds, LevelShader shader, LootModels models, PieceDiscovery discovery)
     {
         var all = Equipment.All;
         var pieceIndex = IndexOf(all, drop.Piece);
@@ -260,7 +263,8 @@ internal static class ChestRevealView
         var bottom = chest.Position + (forward * FlashFront) + new Vector3(0f, FlashHeight - 0.2f, 0f);
         var turn = tick * (7f * MathF.PI / 180f);
         var tierColour = TierColours.Of(all[shown].Tier, (float)seconds);
-        pickups.DrawLyingPiece(all[shown], bottom, turn, ChestReveal.FlashScale(since), 1f, tierColour, shader, models);
+        pickups.DrawLyingPiece(all[shown], bottom, turn, ChestReveal.FlashScale(since), 1f, tierColour, shader, models,
+            silhouette: !discovery.IsDiscovered(all[shown]));
         shader.SetGlow(1f);
     }
 
@@ -278,7 +282,8 @@ internal static class ChestRevealView
     }
 
     // From the last strike on, the piece rises out of the plane up to its hover height and turns into its normal turn.
-    private static void DrawRising(PickupView pickups, EquipmentDrop drop, Chest chest, int tick, float alpha, double seconds, LevelShader shader, LootModels models)
+    private static void DrawRising(PickupView pickups, EquipmentDrop drop, Chest chest, int tick, float alpha, double seconds, LevelShader shader, LootModels models,
+        PieceDiscovery discovery, ChestShardView shards)
     {
         var tier = drop.Piece.Tier;
         if (!ChestReveal.PieceShown(tier, tick))
@@ -291,8 +296,57 @@ internal static class ChestRevealView
         var bob = LootShimmer.BobOf(seconds, drop.Id) * progress;
         var turn = LootShimmer.TurnOf(seconds, drop.Id) + (MathF.PI / 180f * ChestReveal.RiseTurnLeft(tier, tick));
         var flash = LootShimmer.FlashLevel(seconds, drop.Id);
+        var black = !discovery.IsDiscovered(drop.Piece);
         var tierColour = TierColours.Of(tier, (float)seconds);
-        pickups.DrawLyingPiece(drop.Piece, chest.Position + new Vector3(0f, height + bob, 0f), turn, ChestReveal.RiseScale(tier, tick), flash, tierColour, shader, models);
+        pickups.DrawLyingPiece(drop.Piece, chest.Position + new Vector3(0f, height + bob, 0f), turn, ChestReveal.RiseScale(tier, tick), flash, tierColour, shader, models,
+            silhouette: black);
         shader.SetGlow(1f);
+        if (black)
+        {
+            var bottom = chest.Position + new Vector3(0f, height + bob, 0f);
+            var scale = ChestReveal.RiseScale(tier, tick);
+            shards.Remember(chest.Id, bottom, turn, scale);
+            DrawCracks(shards.ShellOf(drop.Piece, models), new ChestShardView.Standing(bottom, turn, scale).Place, tier, tick, tick + alpha, drop.Id);
+        }
     }
+
+    // The cracks of the black filter (issue #1312, round 3): the borders of the nine fragments lying on the surface of the piece, lit
+    // up from the middle outwards over the last ticks before the burst, pale at first and in the colour of the tier at the end,
+    // flickering a little. They sit on the model and turn with it, so they end where the piece ends.
+    private static void DrawCracks(PieceShell shell, Matrix4x4 place, ItemTier tier, int tick, float time, int seed)
+    {
+        var amount = ChestShatter.CrackAmount(tier, tick);
+        if (amount <= 0f)
+        {
+            return;
+        }
+
+        var stage = Colour(ChestReveal.StageColour(Math.Max(ChestReveal.StrikeCount(tier), 1)));
+        var colour = amount > 0.5f ? stage : Mix(stage, 0.8f);
+        var reach = shell.Edges.Where(IsSeam).Select(edge => Vector3.Distance((edge.From + edge.To) / 2f, shell.Middle)).DefaultIfEmpty(0f).Max();
+        var flicker = (int)(time / 2f);
+        Rlgl.SetLineWidth(2f);
+        Rlgl.Begin(DrawMode.Lines);
+        Rlgl.Color4ub(colour.R, colour.G, colour.B, colour.A);
+        var number = 0;
+        foreach (var edge in shell.Edges.Where(IsSeam))
+        {
+            number++;
+            var away = Vector3.Distance((edge.From + edge.To) / 2f, shell.Middle) / Math.Max(reach, 0.0001f);
+            if (away > amount || ChestReveal.Hash(number + 60, seed + flicker) < 0.15f)
+            {
+                continue;
+            }
+
+            var from = Vector3.Transform(edge.From, place);
+            var to = Vector3.Transform(edge.To, place);
+            Rlgl.Vertex3f(from.X, from.Y, from.Z);
+            Rlgl.Vertex3f(to.X, to.Y, to.Z);
+        }
+
+        Rlgl.End();
+        Rlgl.SetLineWidth(1f);
+    }
+
+    private static bool IsSeam(ShellEdge edge) => edge.GroupA >= 0 && edge.GroupB >= 0;
 }

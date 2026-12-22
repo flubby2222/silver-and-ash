@@ -13,6 +13,12 @@ chest-reveal-rare | ticks 1 menu None ----- | A chest 2.4 m away at the second s
 chest-reveal-epic | ticks 1 menu None ----- | A chest 2.4 m away at the third strike of an Epic piece: the purple rays, the piece coming up (issue #1339).
 chest-reveal-vampiric | ticks 1 menu None ----- | A chest 2.4 m away at the fifth strike of a Vampiric piece: the red rays, ten of them, the piece coming up (issue #1339).
 chest-reveal-flashing | ticks 1 menu None ----- | A chest 2.4 m away early in the reveal of an Epic piece: the models of the possible pieces flash one after another above the open chest (issue #1339).
+chest-first-find-flashing | ticks 1 menu None ----- | A chest 2.4 m away early in the reveal of an Epic piece found for the first time: the models that flash above the open chest are black (issue #1312).
+chest-first-find-black | ticks 1 menu None ----- | A chest 2.4 m away shortly before the burst of an Epic piece found for the first time: the piece is rising black, the cracks light up (issue #1312).
+chest-first-find-splinters | ticks 38 menu None ----- | A chest 2.4 m away 35 ticks after the burst of an Epic piece found for the first time: the nine splinters of the filter in flight, the piece in its colour (issue #1312).
+chest-first-find-done | ticks 70 menu None ----- | A chest 2.4 m away 67 ticks after the burst of an Epic piece found for the first time: the splinters are gone, the piece hovers ready to take (issue #1312).
+chest-first-find-weapon-splinters | ticks 38 menu None ----- | A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).
+chest-first-find-axe-splinters | ticks 18 menu None ----- | A chest 2.4 m away 15 ticks after the burst of an Epic weapon without a lying model (the hunting axe) found for the first time: the shell is the cut box (issue #1312).
 well-ready | ticks 1 menu None ----- | Sirius' Relief 4 m away, ready: water in its three bowls.
 well-spent | ticks 1 menu None ----- | Sirius' Relief 4 m away, spent: dry.
 well-hint | ticks 1 menu None ----- | Sirius' Relief 2 m away, within reach: the hint [F] Use Sirius' Relief (issue #716).

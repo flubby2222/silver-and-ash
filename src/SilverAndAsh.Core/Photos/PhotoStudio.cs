@@ -525,13 +525,17 @@ public sealed class PhotoStudio
         return world;
     }
 
+    private static bool HasLyingModel(Equipment piece) =>
+        (piece.Weapon is { } kind && WeaponLoot.WithModel.Contains(kind)) || (piece.Item is { } item && ItemLoot.WithModel.Contains(item));
+
     /// <summary>
     /// A bare hall with one unlocked chest 2.4 m in front of the player, its front towards them, in the middle of the reveal
     /// of its contents (issue #1339, <see cref="ChestReveal"/>): <paramref name="tick"/> ticks after the lid was open. It holds
-    /// a piece of <paramref name="tier"/> - one that lies as a model if the tier has one - so its reveal is that of the tier.
+    /// <paramref name="piece"/> if one is named, otherwise a piece of <paramref name="tier"/> that lies as a model (a weapon or an
+    /// item with one; before issue #1312 only weapons counted, so Epic got an axe as a plain bar) - so its reveal is that of the tier.
     /// The world has run tick by tick up to there.
     /// </summary>
-    public GameWorld ChestRevealing(ItemTier tier, int tick)
+    public GameWorld ChestRevealing(ItemTier tier, int tick, Equipment? piece = null)
     {
         const int Width = 9;
         const int Depth = 8;
@@ -552,9 +556,8 @@ public sealed class PhotoStudio
         var player = world.Player;
         player.PlaceAt(new Vector3((Width / 2 + 0.5f) * Level.CellSize, 0f, (ChestRow + 0.5f) * Level.CellSize - 2.4f));
         var chest = world.Chests[0];
-        var models = WeaponLoot.WithModel.ToHashSet();
-        world.FillChest(chest, Equipment.All.Where(piece => piece.Tier == tier)
-            .OrderByDescending(piece => piece.Weapon is { } kind && models.Contains(kind)).First());
+        world.FillChest(chest, piece ?? Equipment.All.Where(candidate => candidate.Tier == tier)
+            .OrderByDescending(HasLyingModel).First());
         chest.Open(player.Position);
         for (var ticks = 0; ticks < Chest.TotalOpeningTicks(false) + tick; ticks++)
         {

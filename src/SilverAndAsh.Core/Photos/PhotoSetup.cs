@@ -52,6 +52,12 @@ public sealed record PhotoSetup(GameWorld World)
     public bool HidesMeleeWeapon { get; init; }
 
     /// <summary>
+    /// True for a picture of a first find (issue #1312): the game starts the scene with an empty list of discovered pieces, so a
+    /// chest shows its piece black and breaks the filter into splinters. False: every piece counts as found, nothing is new.
+    /// </summary>
+    public bool FirstFind { get; init; }
+
+    /// <summary>
     /// Runs the ticks of this scene on <see cref="World"/>; <paramref name="afterTick"/> is called after each one (the
     /// game reads the events there). Returns how many ticks ran.
     /// </summary>

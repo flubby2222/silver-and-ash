@@ -61,6 +61,11 @@ public static class PhotoScenes
     /// <summary>The scene called <paramref name="name"/>, or null.</summary>
     public static PhotoScene? Find(string name) => All.FirstOrDefault(scene => scene.Name == name);
 
+    // An Epic chest 2.4 m away built <paramref name="tick"/> ticks into its reveal, then run for <paramref name="ticks"/> more (the
+    // game looks at the burst while they run); the list of found pieces starts empty.
+    private static PhotoSetup FirstFind(PhotoStudio studio, int tick, int ticks, Equipment? piece = null) =>
+        new(studio.ChestRevealing(piece?.Tier ?? ItemTier.Epic, tick, piece)) { FirstFind = true, Ticks = ticks };
+
     // The rooms of level 0: the start room and one room of every kind.
     private static PhotoScene[] RoomScenes() =>
     [
@@ -99,6 +104,18 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, ChestReveal.StrikeTick(5) + 30))),
         new("chest-reveal-flashing", "A chest 2.4 m away early in the reveal of an Epic piece: the models of the possible pieces flash one after another above the open chest (issue #1339).",
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 30))),
+        new("chest-first-find-flashing", "A chest 2.4 m away early in the reveal of an Epic piece found for the first time: the models that flash above the open chest are black (issue #1312).",
+            studio => FirstFind(studio, 30, 1)),
+        new("chest-first-find-black", "A chest 2.4 m away shortly before the burst of an Epic piece found for the first time: the piece is rising black, the cracks light up (issue #1312).",
+            studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 2, 1)),
+        new("chest-first-find-splinters", "A chest 2.4 m away 35 ticks after the burst of an Epic piece found for the first time: the nine splinters of the filter in flight, the piece in its colour (issue #1312).",
+            studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 38)),
+        new("chest-first-find-done", "A chest 2.4 m away 67 ticks after the burst of an Epic piece found for the first time: the splinters are gone, the piece hovers ready to take (issue #1312).",
+            studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 70)),
+        new("chest-first-find-weapon-splinters", "A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).",
+            studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Rare) - 3, 38, Equipment.Of(WeaponKind.Rifle))),
+        new("chest-first-find-axe-splinters", "A chest 2.4 m away 15 ticks after the burst of an Epic weapon without a lying model (the hunting axe) found for the first time: the shell is the cut box (issue #1312).",
+            studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 18, Equipment.Of(WeaponKind.HuntersAxe))),
         new("well-ready", "Sirius' Relief 4 m away, ready: water in its three bowls.",
             studio => new PhotoSetup(studio.Well(spent: false))),
         new("well-spent", "Sirius' Relief 4 m away, spent: dry.",

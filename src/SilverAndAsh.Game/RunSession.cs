@@ -2,6 +2,7 @@ using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Course;
+using SilverAndAsh.Core.Discovery;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Photos;
@@ -34,8 +35,9 @@ internal sealed class RunSession
     /// The first world stands in until "Start" on the title screen begins a run; the views are made for it as the
     /// game made them before they lived here, in the same order.
     /// </summary>
-    public RunSession(GameWorld firstWorld, FileLog? log, HudView? hud, string runLogPath)
+    public RunSession(GameWorld firstWorld, FileLog? log, HudView? hud, string runLogPath, PieceDiscovery discovery)
     {
+        Discovery = discovery;
         _log = log;
         _hud = hud;
         _runLogPath = runLogPath;
@@ -58,6 +60,7 @@ internal sealed class RunSession
         ProjectileView = new ProjectileView();
         PickupView = new PickupView();
         ImpactMarks = new ImpactMarks();
+        ShardView = new ChestShardView();   // the splinters of a first find (issue #1312)
         StrikeView = new BulletStrikeView();   // the spark strike of a bullet in stone (issue #858)
         WallBreakView = new WallBreakView();
         ColumnLooks = new ColumnLooks();
@@ -106,6 +109,14 @@ internal sealed class RunSession
     public PickupView PickupView { get; private set; }
 
     public ImpactMarks ImpactMarks { get; private set; }
+
+    public ChestShardView ShardView { get; private set; }
+
+    /// <summary>
+    /// Which pieces this machine has found (issue #1312). Not part of StartFresh: the list belongs to the player, not to a run, and
+    /// stays through every restart. A photo scene sets its own.
+    /// </summary>
+    public PieceDiscovery Discovery { get; private set; }
 
     public BulletStrikeView StrikeView { get; private set; }
 
@@ -242,6 +253,7 @@ internal sealed class RunSession
         ThrownKnifeView = NewThrownKnifeView();
         PickupView = new PickupView();
         ImpactMarks = new ImpactMarks();
+        ShardView = new ChestShardView();   // the splinters of a first find (issue #1312)
         StrikeView = new BulletStrikeView();
         WallBreakView = new WallBreakView();
         ColumnLooks = new ColumnLooks();
@@ -282,6 +294,7 @@ internal sealed class RunSession
     public void StartScene(PhotoSetup setup)
     {
         StartFresh(setup.World);
+        Discovery = setup.FirstFind ? PieceDiscovery.InMemory() : PieceDiscovery.AllFound();
         ShotBodiesShown = setup.ShowsShotBodies;
         OnlyTheWorldShown = setup.ShowsOnlyTheWorld;
         HideMeleeWeapons(setup.HidesMeleeWeapon);
