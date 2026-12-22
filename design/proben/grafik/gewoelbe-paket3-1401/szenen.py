@@ -40,18 +40,19 @@ def halle6():
 
 def gelaender_oben(art, mitte=True):
     """Bruestung auf z = -2 mit Endpfosten: Oeffnungen an den zwei Treppen und eine 2 m breite zum Herunterspringen."""
-    out = [("gelaender_%s_1" % art, (x, 3, -2), 0) for x in (-5.5, -2.5, -1.5, 1.5, 2.5, 5.5)]
+    out = [("gelaender_%s_1" % art, (x, 3, -2), 0) for x in (-3.5, -2.5, -1.5, 1.5, 2.5, 3.5)]
     return out + [("endpfosten_%s" % art, (x, 3, -2), 0) for x in (-1, 1)]
 
 
-def treppen(art_treppe, art, orte=(-4, 4), z=0):
-    """Gerade Treppen von z + 2 (Boden) nach z - 2 (3 m hoch), je zwei Wangen mit Gelaender und Pfosten."""
+def treppen(art_treppe, art, orte=(-5, 5), z=0):
+    """Gerade Treppen von z + 2 (Boden) nach z - 2 (3 m hoch), buendig an der Seitenwand: 2 m breit, also genau ein Rasterfeld.
+    Gelaender und Pfosten nur auf der Wange zum Raum; die andere liegt an der Wand."""
     out = []
     for m in orte:
         out.append(("treppe_" + art_treppe, (m, 0, z), 0))
-        for s in (-0.875, 0.875):
-            out += [("gelaender_%s_treppe" % art, (m + s, 0, z + 1.84375), 90), ("treppenpfosten_" + art, (m + s, 0.5625, z + 1.84375), 0),
-                    ("treppenpfosten_" + art, (m + s, 3.1875, z - 2), 0)]
+        x = m - 0.875 if m > 0 else m + 0.875
+        out += [("gelaender_%s_treppe" % art, (x, 0, z + 1.84375), 90), ("treppenpfosten_" + art, (x, 0.5625, z + 1.84375), 0),
+                ("treppenpfosten_" + art, (x, 3.1875, z - 2), 0)]
     return out
 
 
@@ -81,9 +82,8 @@ def laufgang8(empore="stein_kragstein", gelaender="stein", treppe="stein"):
     out = gewoelbe(5) + [("saeule_rund_5", (x, 0, z), 0) for x in (-2, 2) for z in (-2, 2)]
     out += [("halbsaeule_5", (x, 0, z), w) for x, z, w in _wandstellen()]
     out += [("empore_" + empore, (x, 0, -6), 0) for x in (-4, 0, 4)]
-    out += [("gelaender_%s_2" % gelaender, (x, 3, -4), 0) for x in (-5, -3, 1)]
-    out += [("gelaender_%s_1" % gelaender, (x, 3, -4), 0) for x in (2.5, 5.5)]
-    return (out + [("endpfosten_" + gelaender, (x, 3, -4), 0) for x in (-4, -2, 0, 2)] + treppen(treppe, gelaender, (4,), -2))
+    out += [("gelaender_%s_2" % gelaender, (x, 3, -4), 0) for x in (-5, -3, 1, 3)]
+    return (out + [("endpfosten_" + gelaender, (x, 3, -4), 0) for x in (-4, -2, 0, 2)] + treppen(treppe, gelaender, (5,), -2))
 
 
 # Welche Teile Last abgeben: (Teil, y-Band des Fusses im Teil, moegliche Traeger). Prueft anschluss_pruefen.py.
@@ -107,8 +107,11 @@ TIEFE = [
     ("saeule_", "empore_holz", 0.44), ("halbsaeule", "empore", 0.28),              # Balken und Platte laufen bis zur Saeulenachse
     ("saeule_", "gelaender", 0.44), ("halbsaeule", "gelaender", 0.28),             # Handlauf ebenso
     ("gelaender", "endpfosten", 0.19), ("gelaender", "treppenpfosten", 0.19),
+    ("treppe_", "halbsaeule", 0.30), ("treppe_", "trommel_halb", 0.18),    # die Treppe ist um die Wandsaeule herumgebaut, dahinter bleibt nichts offen
     ("treppe_", "gelaender", 0.13), ("treppe_", "treppenpfosten", 0.16),           # in die Wange eingelassen
 ]
-WEGE = {"raum8": [((m, 2.6), (m, -3.5), 3.0) for m in (-4, 4)], "laufgang8": [((4, 0.6), (4, -5.5), 3.0)]}
+# Mitte zwischen Gelaender und Wandsaeule
+WEGE = {"raum8": [((m, 2.6), (m, -3.5), 3.0) for m in (-4.85, 4.85)], "laufgang8": [((4.85, 0.6), (4.85, -5.5), 3.0)]}
+ANWAND = ("treppe_",)                               # stehen buendig an der Aussenwand (Urteil zu Runde 1: rund 1 m Streifen)
 GEGENPROBE = [("saeule_rund_5", (0.4, 0, 0)), ("gurtbogen_4", (0, 0.1, 0)), ("gewoelbefeld_4", (0, 0.05, 0)), ("treppe", (0, 0, 0.12)),
-              ("treppe", (0, 0.3, 0)), ("empore", (0, 0.1, 0)), ("gelaender", (0, 0.1, 0))]
+              ("treppe", (0, 0.3, 0)), ("treppe_", (0.4, 0, 0)), ("treppe_", (1, 0, 0)), ("halbsaeule_5", (0.6, 0, 0)), ("empore", (0, 0.1, 0)), ("gelaender", (0, 0.1, 0))]

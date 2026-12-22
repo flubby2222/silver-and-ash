@@ -43,9 +43,11 @@ def reihen():
 
 
 REIHEN = reihen()
-# Treibholz: Reihe der angenommenen Truhe H2 (#1307, Urteil "Ne, wir nehmen h2"); steht erst mit ihrem Einbau in der Palette.
-REIHEN.setdefault("Treibholz", [(44, 36, 34), (70, 58, 50), (98, 82, 66), (126, 106, 84), (150, 128, 100),
-                                (168, 147, 117), (190, 170, 140), (208, 192, 166)])
+# Zwei Reihen, die im Spiel schon angenommen sind, aber nicht in der Hauptpalette stehen (EnvironmentPaletteTests):
+# Holz der Tuerfluegel (Farbregel 7, hier ohne die Zwischentoene) und das neutrale Eisen K2 des Fallgitters. Im Raum verglichen
+# (#1401, Runde 2): Reihe Holz wird im Laternenlicht rot, Altholz oliv, Reihe Eisen neben dem rosigen Stein blau.
+REIHEN["Tür Holz"] = [(16, 12, 16), (36, 30, 32), (65, 54, 45), (84, 70, 58), (101, 84, 69)]
+REIHEN["Gitter Eisen"] = [(32, 32, 33), (62, 62, 63), (104, 104, 106), (148, 148, 151)]
 
 
 def boden_stufen(datei="catacomb_floor.png"):
@@ -96,23 +98,25 @@ def mauer(U, V, dichte, basis, lage=0.25, laenge=0.75, fuge=-5, samen=1, versatz
     return np.where((fv < 1) | (fu < 1), np.where(offen > 0.12, basis + fuge, basis - 2), s)
 
 
-def bretter(U, V, dichte, basis, breite=0.25, laenge=2.0, samen=3, naegel=0.0, unruhe=0.14, dunkel=0.2):
-    """Holz: U laeuft mit der Faser. Lange Strähnen von 1 Stufe, dunkle Brettfugen, Stoesse versetzt."""
+def bretter(U, V, dichte, basis, breite=0.25, laenge=2.0, samen=3, naegel=0.0, unruhe=0.05, hell=0.12, fuge=1):
+    """Holz: U laeuft mit der Faser. Einzelne Bretter eine Stufe heller, wenige lange Straehnen eine Stufe dunkler; keine
+    hellen Striche (sie machen das Holz unruhig, Urteil zu #1401). Fugen und Nagelkoepfe dunkler, Stoesse versetzt."""
     brett = np.floor(V / breite + 1e-6)
     x = (U + zufall(brett, samen=samen) * laenge) / laenge if laenge else 0 * U
     stoss = np.floor(x)
     ton = zufall(brett, stoss, samen=samen + 1)
     pv = np.floor(V * dichte / 2)                                            # Straehnen zwei Texel breit (Regel 33)
-    a = zufall(pv, np.floor((U + zufall(pv, samen=samen + 2)) * dichte / 26), stoss, samen=samen + 3)
-    s = basis + np.where(ton < dunkel, -1, 0) + np.where(a < unruhe, -1, np.where(a > 1 - unruhe / 2, 1, 0))
+    a = zufall(pv, np.floor((U + zufall(pv, samen=samen + 2)) * dichte / 40), stoss, samen=samen + 3)
+    grund = basis + np.where(ton < hell, 1, 0)
+    s = grund + np.where(a < unruhe, -1, 0)
     fv = (V / breite - brett) * breite * dichte
-    s = np.where(fv < 1, basis - 3, s)
+    s = np.where(fv < 1, basis - fuge, s)
     if laenge:
-        s = np.where((x - stoss) * laenge * dichte < 1, basis - 3, s)
+        s = np.where((x - stoss) * laenge * dichte < 1, basis - fuge, s)
     if naegel:
         fu = np.abs((U / naegel + 0.5) % 1 - 0.5) * naegel * dichte
         s = np.where((fu < 1.01) & (np.abs(fv - breite * dichte / 2) > breite * dichte * 0.2)
-                     & (np.abs(fv - breite * dichte / 2) < breite * dichte * 0.2 + 2), 0, s)
+                     & (np.abs(fv - breite * dichte / 2) < breite * dichte * 0.2 + 2), grund - 1, s)
     return s
 
 
@@ -159,11 +163,13 @@ ARTEN = {
                                                                    versatz=False)),
     "tritt": ("Stein", 2, 14, 4.0, 2, lambda U, V, P, N, d: tritt(U, V, P, d)),
     "boden": ("Stein", 1, 14, 4.0, 2, m_boden),
-    "holz": ("Treibholz", 0, 5, 2.4, 1, lambda U, V, P, N, d: bretter(U, V, d, 2, breite=9.0, laenge=0, samen=71)),
-    "diele": ("Treibholz", 0, 5, 2.4, 1, lambda U, V, P, N, d: bretter(U, V, d, 2, breite=0.25, laenge=2.0, samen=81, unruhe=0.05, dunkel=0.12,
-                                                                       naegel=0.5)),
-    "hirn": ("Treibholz", 0, 5, 2.0, 1, lambda U, V, P, N, d: 1 + flecken(U, V, d, 91)),
-    "eisen": ("Eisen", 0, 3, 1.0, 0, lambda U, V, P, N, d: 1 + (flecken(U, V, d, 95) > 0) + 2 * (N[..., 1] > 0.6)),
+    "holz": ("Tür Holz", 0, 4, 1.3, 1, lambda U, V, P, N, d: bretter(U, V, d, 2, breite=9.0, laenge=0, samen=71, hell=0)),
+    # ohne Lichtkante: sie wuerde an jeder Modulfuge eine helle Linie quer durch den Belag ziehen
+    "diele": ("Tür Holz", 0, 4, 1.3, 0, lambda U, V, P, N, d: bretter(U, V, d, 2, breite=0.25, laenge=2.0, samen=81, unruhe=0.04, naegel=1.0)),
+    "hirn": ("Tür Holz", 0, 4, 1.3, 1, lambda U, V, P, N, d: 0 * U + 1),
+    # Vorderseite dunkel, Ober- und Schmalseiten eine Stufe heller: so steht der Stab vor dunklem und vor hellem Grund.
+    # Helle Kanten je Texel loesen duenne Staebe vor hellem Stein auf (verglichen in #1401, Runde 2).
+    "eisen": ("Gitter Eisen", 0, 3, 1.0, 0, lambda U, V, P, N, d: 1 + ((N[..., 1] > 0.6) | (np.abs(N[..., 0]) > 0.7))),
     "stern": ("Stein", 2, 14, 3.0, 2, lambda U, V, P, N, d: stern(P, d)),
     "verdeckt": ("Stein", 2, 2, 0.0, 0, lambda U, V, P, N, d: 0 * U + 2),
 }

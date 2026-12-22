@@ -10,12 +10,15 @@ Aufruf:
     halbe_breite(szene)   halbe Raumbreite: was darueber hinausragt, steckt in der Aussenwand
     GEGENPROBE [(Modellanfang, Verschiebung)]
     WEGE       {Szenenanfang: [((x, z) von, (x, z) bis, Endhoehe)]}
+    ANWAND     (Modellanfang, ...), freiwillig: Teile, die buendig an der Aussenwand stehen
 Pruefungen, alle an den ausgegebenen .glb gemessen (Zahlen in Metern):
     AUFLAGER   jede Ecke der Fussflaeche liegt auf einem Traeger: Abstand der Traegeroberkante zur Ecke hoechstens 5 mm Luft
     TRAGWEG    jeder einzelne Koerper haengt ueber Beruehrungen (hoechstens 2 mm Luft) mit Boden (y = 0) oder Aussenwand zusammen
     TIEFE      wie tief Punkte des einen Teils im anderen stecken
     FLIMMERN   zwei sichtbare Flaechen verschiedener Teile liegen uebereinander in einer Ebene
-    WEG        Hoehe alle 2 cm entlang der Linie: keine Stufe hoeher als 0,26 und kein Loch; darueber 2,0 frei
+    WEG        Hoehe alle 2 cm entlang der Linie: keine Stufe hoeher als 0,26 und kein Loch; darueber 2,0 frei; quer zur Linie
+               mindestens 1,0 m Platz (Spieler 0,7 m), gemessen 0,4 und 1,0 m ueber dem Tritt
+    SPALT      zwischen einem Teil aus ANWAND und der naechsten Aussenwand bleibt kein Streifen schmaler als 1,5 m
 `=modell` statt einer Szene misst den DURCHBLICK eines Gelaenders (Anteil freier Strahlen, auch fuer 8 cm dicke Geschosse).
 Ende: ERGEBNIS in Ordnung | n Fehler (Exit-Code 1). --gegenprobe verschiebt nacheinander Teile und erwartet dafuer Fehler.
 """
@@ -32,6 +35,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 LUFT, STUFE, KOPF, TIEFE_SONST = 0.005, 0.26, 2.0, 0.07
+QUER, SPALT = 1.0, 1.5
 
 
 def lade_glb(pfad):
@@ -317,6 +321,14 @@ def pruefe(modul, szene, teile):
     f = flimmern(teile, aussen)
     fehler += f
     zeilen.append("Flimmern: %d sichtbare Flaechenpaare in einer Ebene" % len(f))
+    # Spalt zur Wand
+    for t in teile:
+        if not t.name.startswith(tuple(getattr(modul, "ANWAND", ())) or ("?",)):
+            continue
+        s = min(aussen + t.lo[0], aussen - t.hi[0], aussen + t.lo[2], aussen - t.hi[2])
+        zeilen.append("Wandabstand: %s %.3f" % (t, s))
+        if LUFT < s < SPALT:
+            fehler.append("SPALT %s: Streifen von %.3f m zur Wand" % (t, s))
     # Wege
     alles = baum(np.concatenate([t.alle for t in teile]))
     for anfang, wege in modul.WEGE.items():
@@ -324,7 +336,8 @@ def pruefe(modul, szene, teile):
             continue
         for (x0, z0), (x1, z1), ende in wege:
             k = int(math.hypot(x1 - x0, z1 - z0) / 0.02)
-            y, hoch, kopf = 0.0, 0.0, 9.0
+            y, hoch, kopf, quer = 0.0, 0.0, 9.0, 9.0
+            r = Vector((z1 - z0, 0, x0 - x1)).normalized()
             for i in range(k + 1):
                 x, z = x0 + (x1 - x0) * i / k + 0.0013, z0 + (z1 - z0) * i / k + 0.0017
                 ort = alles.ray_cast(Vector((x, y + 1.0, z)), Vector((0, -1, 0)), y + 1.0)[0]
@@ -336,11 +349,18 @@ def pruefe(modul, szene, teile):
                 y = neu
                 d = alles.ray_cast(Vector((x, y + 0.05, z)), Vector((0, 1, 0)))[3]
                 kopf = min(kopf, 9.0 if d is None else d + 0.05)
+                for h in (0.4, 1.0):
+                    p = Vector((x, y + h, z))
+                    wand = [min([(aussen - abs(p[a])) if v[a] * p[a] > 0 else aussen + abs(p[a]) for a in (0, 2) if abs(v[a]) > 0.5]) for v in (r, -r)]
+                    frei = [alles.ray_cast(p, v)[3] for v in (r, -r)]
+                    quer = min(quer, sum(w if f is None else min(w, f) for w, f in zip(wand, frei)))
             if abs(y - ende) > 0.01:
                 fehler.append("WEG endet auf %.3f statt %.3f" % (y, ende))
             if kopf < KOPF:
                 fehler.append("WEG nur %.2f Kopfhoehe" % kopf)
-            zeilen.append("Weg (%g, %g) nach (%g, %g): Ende %.3f, groesste Stufe %.3f, Kopfhoehe %.2f" % (x0, z0, x1, z1, y, hoch, kopf))
+            if quer < QUER:
+                fehler.append("WEG nur %.2f m breit" % quer)
+            zeilen.append("Weg (%g, %g) nach (%g, %g): Ende %.3f, groesste Stufe %.3f, Kopfhoehe %.2f, Breite %.2f" % (x0, z0, x1, z1, y, hoch, kopf, quer))
     return fehler, zeilen
 
 

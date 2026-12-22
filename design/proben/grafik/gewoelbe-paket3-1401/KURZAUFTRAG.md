@@ -21,9 +21,9 @@ Vorschlag des Grafikdesigners, keine festgelegte Geschichte. Daran messe ich jed
 ## Treppe und Geländer
 
 - **Was:** gerade Treppe mit zwölf Stufen; Brüstung als Maßwerk aus Stein oder als Gitter aus Eisen.
-- **Wo:** an den Kanten und Aufgängen der Empore. Wo die Brüstung endet, steht ein Pfosten: Dort darf man springen.
+- **Wo:** an den Kanten und Aufgängen der Empore; die Treppe liegt an der Seitenwand. Wo die Brüstung endet, steht ein Pfosten: Dort darf man springen.
 - **Wer:** Stein vom Bau, Eisen später vom Schlossschmied eingesetzt. Benutzt von Wachen, jede Nacht auf demselben Weg.
-- **Zustand:** Stufen in der Mitte blank getreten, am Rand stumpf; Eisen fast schwarz.
+- **Zustand:** Stufen in der Mitte blank getreten, am Rand stumpf; Eisen dunkelgrau, an den Oberkanten blank gegriffen.
 - **Stimmung:** offen genug zum Durchschießen, zu hoch zum Hinübersteigen.
 
 ## Steinempore
@@ -39,5 +39,5 @@ Vorschlag des Grafikdesigners, keine festgelegte Geschichte. Daran messe ich jed
 - **Was:** Bohlen auf Deckenbalken, getragen von Unterzug (A), Ständern (B) oder Streben (C).
 - **Wo:** nachträglich in dieselben Hallen gestellt, die Balken liegen auf Kragsteinen und Säulen des Steinbaus.
 - **Wer:** Zimmerleute, Generationen später, als niemand mehr in Stein bauen konnte oder wollte.
-- **Zustand:** nachgedunkelt und trocken, einzelne Bohlen ersetzt. Alles trägt noch, nichts hängt durch.
+- **Zustand:** nachgedunkelt wie die Türen, einzelne Bohlen ersetzt und noch etwas heller. Alles trägt noch, nichts hängt durch.
 - **Stimmung:** ein Behelf, der geblieben ist. Wärmer als der Stein, aber nicht gemütlich.

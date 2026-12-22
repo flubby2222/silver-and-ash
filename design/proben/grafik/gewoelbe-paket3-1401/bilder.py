@@ -4,6 +4,7 @@
 Aufruf wie modelle_bauen.py: ... --python bilder.py -- <Zielordner> <Bild> [<Bild> ...]; ohne Bild werden alle gebaut.
 """
 
+import importlib.util
 import math
 import os
 import sys
@@ -267,6 +268,60 @@ def gelaender_im_licht():
         for ort, ziel, wo in (((0.3, 1.6, 3.4), (-1.6, 3.0, -4), "von unten"), ((0.6, 4.6, -5.0), (-3.2, 3.2, -1.6), "von der Empore")):
             f.append(_klein(szenen.raum8(emp, art, tr), 8, ort, ziel, "Geländer %s, %s" % ("Stein" if art == "stein" else "Eisen", wo)))
     return tafel(f, 2)
+
+
+def _grund(ordner, zeile):
+    """Eisengelaender quer vor der Wand: links dunkler Grund (Kachel der Decke), rechts heller Quader, Kamera 4 m und 9 m."""
+    out = []
+    for weit in (4.0, 9.0):
+        leer()
+        boden(12)
+        z = -1.0
+        flaeche("catacomb_ceiling.png", (-9, 0, z), (0, 0, z), (0, 5, z), (-9, 5, z), [(-9, 0), (0, 0), (0, 5), (-9, 5)])
+        flaeche("catacomb_wall_b.png", (0, 0, z), (9, 0, z), (9, 5, z), (0, 5, z), [(0, 0), (9, 0), (9, 5), (0, 5)])
+        for x in (-2, 0, 2):
+            stelle("gelaender_eisen_1", (x - 0.5, 0, 0), 0, ordner)
+            stelle("gelaender_eisen_1", (x + 0.5, 0, 0), 0, ordner)
+        for x in (-3, -1, 1, 3):
+            stelle("endpfosten_eisen", (x, 0, 0), 0, ordner)
+        out.append(foto((0.4, 1.6, weit), (0, 0.8, 0), (640, 360), winkel=70 if weit < 5 else 40))
+    return leiste(np.concatenate(out, axis=1), zeile)
+
+
+@bild
+def eisen_vor_grund():
+    """Vorher und nachher vor dunklem und hellem Grund."""
+    return np.concatenate([_grund(os.path.join(os.environ["VORHER"], "modelle"), "Vorher (Runde 1): 4 m, 9 m mit engerem Blickwinkel"), _grund(MODELLE, "Nachher (Runde 2)")], axis=0)
+
+
+@bild
+def holz_vorher_nachher():
+    """Gleiche Kamera, Runde 1 oben, Runde 2 unten. VORHER = Kopie von szenen.py und modelle/ aus Commit 6a3dbca0."""
+    alt = importlib.util.spec_from_file_location("szenen_alt", os.path.join(os.environ["VORHER"], "szenen.py"))
+    modul = importlib.util.module_from_spec(alt)
+    alt.loader.exec_module(modul)
+    f = []
+    for sz, ordner, t in ((modul, os.path.join(os.environ["VORHER"], "modelle"), "Vorher (Runde 1)"), (szenen, MODELLE, "Nachher (Runde 2)")):
+        for ort, ziel, wo in (((0.3, 1.6, 3.4), (-1.6, 3.0, -4), "von unten"), ((0.6, 4.6, -5.0), (-3.2, 3.2, -1.6), "von der Empore")):
+            leer()
+            raum(8)
+            szene(sz.raum8("holz_unterzug", "eisen", "holz"), ordner)
+            f.append(leiste(foto(ort, ziel), "%s: Holz A mit Eisengeländer, %s" % (t, wo)))
+    return tafel(f, 2)
+
+
+@bild
+def treppe_an_der_wand():
+    """Buendig an der Seitenwand, um die Wandsaeulen herumgebaut: schraeg, von vorn und von oben."""
+    f = []
+    for t, wahl in (("Stein", ("stein_gewoelbe", "stein", "stein")), ("Holz", ("holz_unterzug", "eisen", "holz"))):
+        leer()
+        raum(8)
+        szene(szenen.raum8(*wahl))
+        for ort, ziel, wo in (((1.0, 1.6, 0.9), (5.6, 1.7, 0.1), "vom Raum"), ((4.8, 1.6, 4.6), (4.9, 1.7, -2), "vor dem Antritt"),
+                              ((4.6, 4.6, -4.6), (5.2, 2.0, 1.5), "von der Empore")):
+            f.append(leiste(foto(ort, ziel, (640, 360)), "Treppe %s, %s" % (t, wo)))
+    return tafel(f, 3)
 
 
 ALT = [("column_intact", BESTAND), ("wall_pillar_room_a", BESTAND), ("ceiling_arch_a", BESTAND), ("stairs_spiral_a", BESTAND), ("portcullis", BESTAND)]

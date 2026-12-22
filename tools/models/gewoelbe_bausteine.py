@@ -539,12 +539,12 @@ def gelaender_eisen(knoten, name):
     for i, (a, b) in enumerate(joche):
         m = (a + b) / 2
         if i:
-            _stab(st, (a, H(a) - EIN, 0), (a, H(a) + 0.95, 0), 0.03125, "hauptstab")
-        _stab(st, (m, H(m) + 0.12, 0), (m, H(m) + 0.95, 0), 0.0234375, "stab")
+            _stab(st, (a, H(a) - EIN, 0), (a, H(a) + 0.95, 0), 0.0390625, "hauptstab")
+        _stab(st, (m, H(m) + 0.12, 0), (m, H(m) + 0.95, 0), 0.03125, "stab")
         for s in (a, b):
             k = s + (m - s) * 0.32
-            _stab(st, (s, H(s) + 0.60, 0), (k, H(k) + 0.755, 0), 0.0201, "lanzette_u")
-            _stab(st, (k - (m - s) * 0.03, H(k) + 0.745, 0), (m, H(m) + 0.88, 0), 0.0201, "lanzette_o")
+            _stab(st, (s, H(s) + 0.60, 0), (k, H(k) + 0.755, 0), 0.0234375, "lanzette_u")
+            _stab(st, (k - (m - s) * 0.03, H(k) + 0.745, 0), (m, H(m) + 0.88, 0), 0.0234375, "lanzette_o")
     return st
 
 

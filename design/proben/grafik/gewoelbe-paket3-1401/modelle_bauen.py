@@ -2,7 +2,8 @@
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     "D:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b -t 2 --python design/proben/grafik/gewoelbe-paket3-1401/modelle_bauen.py -- [Namen ...]
-Ohne Namen alle. `--ohne` backt ohne Schattierung (nur fuer das Vergleichsblatt, Ordner als naechstes Wort).
+Ohne Namen alle. `--ohne` backt ohne Schattierung (nur fuer das Vergleichsblatt, Ordner als naechstes Wort),
+`--nach <Ordner>` schreibt woandershin (Farbproben).
 Formen: tools/models/gewoelbe_bausteine.py, Atlas und Schattierung: tools/models/bauteil_kit.py. Nichts davon ist im Spiel.
 """
 
@@ -53,6 +54,10 @@ def main():
     if "--ohne" in argv:
         i = argv.index("--ohne")
         ordner, schatten = os.path.abspath(argv[i + 1]), False
+        del argv[i:i + 2]
+    if "--nach" in argv:
+        i = argv.index("--nach")
+        ordner = os.path.abspath(argv[i + 1])
         del argv[i:i + 2]
     os.makedirs(ordner, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
