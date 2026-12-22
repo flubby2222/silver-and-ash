@@ -1,6 +1,6 @@
 # Levelbaukasten: die Raum-Regeln
 
-Issue #1010. Stand 2026-12-22. Die Entscheidungen hat der Mensch am 22.12. im Grilling (Befragung zum Plan) bestätigt: „Ja, so bauen“. **Das Dokument selbst wartet noch auf die Lesebestätigung.**
+Issue #1010. Stand 2026-12-22. Die Entscheidungen hat der Mensch am 22.12. im Grilling (Befragung zum Plan) bestätigt: „Ja, so bauen“. Das Dokument selbst und drei Vorschläge daraus hat er am 22.12. bestätigt: „Passt, mergen“ ([#1011](https://github.com/flubby2222/silver-and-ash/issues/1011)).
 
 ## Kurzfassung
 
@@ -24,8 +24,8 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 4. Wie bewegen sich die Gegner, samt den Flugbahnen ihrer Projektile?
 
 - Jede normale Gegnerart kann in jedem Kampfraum vorkommen, im Rahmen der Balancing-Regeln. Bosse stehen nur in Bossräumen.
-- Räume entstehen von Hand. Dasselbe Konzept kommt nie zweimal nacheinander; Gänge zählen dabei nicht.
-- Start-, Schatz- und Geheimräume haben kein Kampfkonzept.
+- Räume entstehen von Hand. Dasselbe Konzept kommt nie zweimal nacheinander: Zwei Kampfräume, die direkt oder über Gänge verbunden sind, bekommen nie dasselbe.
+- Start-, Schatz- und Geheimräume haben kein Kampfkonzept und keine Layout-Art (Wert „keine“). Das geht dem Abnahmekriterium von #1011 vor, soweit es für jede Vorlage eine Layout-Art verlangt.
 - Ein Kampfraum hat mindestens zwei Türplätze, je Tür eine ruhige Eingangszone und eine freie Fläche von 6 × 6 m. Alle Gegner erscheinen auf einmal und verteilt.
 - Kein Gegner-Punkt liegt näher am Rand einer Eingangszone als die größte Strecke, die ein Spieler in der Auftauchzeit zurücklegt, plus 3 m (#1012, noch nicht gebaut). Ist ein Raum dafür zu klein, steht das in der Vorlage, und dort gilt die Laufzeit-Regel aus #987.
 - Jede Ebene hat mindestens einen Rundweg.
@@ -115,7 +115,7 @@ Drei Regeln aus dem Vortrag bleiben:
 
 ## Prüfliste je Vorlage
 
-Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume beantworten alle, Start-, Schatz- und Geheimräume nur 8 und 11. Der Bossraum beantwortet 1 bis 9, 11 und 12 (unser Vorschlag): 10 passt nicht zu seinem einzigen Zugang, 13 vergleicht Kampfräume. Gänge werden nicht geprüft. „Vortrag“ heißt: Er nennt den Fehler selbst (15:12–16:43).
+Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume beantworten alle, Start-, Schatz- und Geheimräume nur 8 und 11. Der Bossraum beantwortet 1 bis 9, 11 und 12 (vom Menschen am 22.12. bestätigt): 10 passt nicht zu seinem einzigen Zugang, 13 vergleicht Kampfräume. Gänge werden nicht geprüft. „Vortrag“ heißt: Er nennt den Fehler selbst (15:12–16:43).
 
 | Nr. | Frage | Fehler bei Nein | Woher |
 | --- | --- | --- | --- |
@@ -159,6 +159,4 @@ Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein fre
 
 ## Offene Punkte
 
-- **„Nacheinander“** ist nicht festgelegt. Vorschlag: Räume, die direkt oder über Gänge verbunden sind.
-- **Layout-Art ohne Kampf:** #1011 verlangt sie für jede Vorlage. Vorschlag: „keine“.
-- **Eingangszone:** Ihre Größe ist noch nicht festgelegt.
+- **Eingangszone:** Ihre Größe ist noch nicht festgelegt; sie wird beim Bau der ersten Räume geklärt (#1012, #1408).
