@@ -1,0 +1,12 @@
+DATEI D:/Game/.claude/worktrees/agent-a6f80de9dcbb28d5f/design/proben/grafik/pistole-griff-1358/runde-1/D/pistol.glb
+PRUEF FEHLER    Laufspitze zum Holz: 1.96 mm-Einheiten (Grenze 0.4)
+PRUEF FEHLER    Bauteil fittings#2 (32 Punkte, z -0.004..0.032, y -0.005..0.004, x -0.013..-0.012): Abstand zum Rest 1.15
+PRUEF FEHLER    Bauteil fittings#4 (30 Punkte, z -0.002..0.032, y -0.005..0.006, x 0.012..0.013): Abstand zum Rest 0.96
+PRUEF FEHLER    Seitenplatte #2 (x -12.2): weiteste Ecke 6.13 von der Holzflaeche (Grenze 2.5)
+PRUEF FEHLER    Seitenplatte #4 (x +12.2): weiteste Ecke 7.42 von der Holzflaeche (Grenze 2.5)
+PRUEF GESAMT FEHLER
+DATEI D:/Game/.claude/worktrees/agent-a6f80de9dcbb28d5f/design/proben/grafik/pistole-griff-1358/runde-2/D2/pistol.glb
+PRUEF BESTANDEN Laufspitze zum Holz: 0.19 mm-Einheiten (Grenze 0.4)
+PRUEF BESTANDEN Seitenplatte #1 (x -9.1): weiteste Ecke 2.39 von der Holzflaeche (Grenze 2.5)
+PRUEF BESTANDEN Seitenplatte #3 (x +9.1): weiteste Ecke 2.39 von der Holzflaeche (Grenze 2.5)
+PRUEF GESAMT BESTANDEN

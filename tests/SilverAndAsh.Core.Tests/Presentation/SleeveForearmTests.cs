@@ -38,7 +38,7 @@ public class SleeveForearmTests
         var forearm = Forearm(file);
         var (turn, rest, shoulder) = file.StartsWith("blade", StringComparison.Ordinal)
             ? (WeaponPose.BladeForearm(0f, 0f, 0f, forearm.Pivot), WeaponPose.Blade(0f, 0f, 0f), WeaponPose.BladeShoulder)
-            : (WeaponPose.PistolForearm(0f, forearm.Pivot), WeaponPose.Pistol(0f), WeaponPose.PistolShoulder);
+            : (WeaponPose.PistolForearm(0f, forearm.Pivot), WeaponPose.Pistol(0f), WeaponPose.PistolGripShoulder);
 
         AssertNearlyIdentity(turn);
 
@@ -135,7 +135,7 @@ public class SleeveForearmTests
             var pose = WeaponPose.Pistol(kick);
             var turn = WeaponPose.PistolForearm(kick, forearm.Pivot);
             var name = $"pistol, kick {kick:0.00}";
-            AssertPointsAtShoulder(forearm, pose, turn, WeaponPose.PistolShoulder, name);
+            AssertPointsAtShoulder(forearm, pose, turn, WeaponPose.PistolGripShoulder, name);
             AssertEndOutsideThePicture(forearm, pose, turn, name);
             AssertNotInTheMiddle(forearm, pose, turn, name);
             AssertNotCutOpenWithinThePicture(forearm, pose, turn, name);

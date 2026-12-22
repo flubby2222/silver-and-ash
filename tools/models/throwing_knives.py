@@ -11,7 +11,7 @@ Erzeuger fuer das Spiel (Issue #821). Ein Messer, zwei Dateien:
 Aufbau: ein Knoten "knife", Ursprung am Klingenansatz, im Skript Spitze +z, Klinge breit in y, duenn in x (in der Datei
 nach dem Export: Spitze -Y in Blender-Achsen). Massstab 1,8 eingebacken wie bei allen Waffen in der Hand, Textur
 128 x 128 ohne Filterung (13 Farben der Hauptpalette), flach schattiert, rundum geschlossen. Kein Aermel: das Spiel
-nimmt den Aermel der Pistole (pistol_hand.glb).
+nimmt den Aermel der alten Pistolenhand (old_pistol_hand.glb, #1358).
 
 Das Skript fasst die drei Skripte der abgenommenen Probe zusammen (Zweig chore/throwing-knives-grafikprobe-204, Commit
 af3eb20c: runde-2/messer3.py mit messer_gemeinsam.py, die kurzen Bandenden aus runde-4/messer3b.py, der Schnitt aus

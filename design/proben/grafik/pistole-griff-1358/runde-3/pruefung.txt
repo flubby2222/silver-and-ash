@@ -1,0 +1,6 @@
+D3 barrel ganz: gleich wie Runde 2: True
+D3 cock ganz: gleich wie Runde 2: True
+D3 stock ganz: gleich wie Runde 2: True
+D3 fittings vor z=0.04: Runde 2 46, Runde 3 46, gleich: True
+D2 Dreiecke: stock 368, barrel 112, fittings 420, cock 114 = 1014 (ohne Muendungsfeuer und Aermel)
+D3 Dreiecke: stock 368, barrel 112, fittings 684, cock 114 = 1278 (ohne Muendungsfeuer und Aermel)

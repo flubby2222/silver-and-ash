@@ -188,7 +188,7 @@ public class LongWeaponRealMotionTests(ITestOutputHelper output)
             worst = Math.Max(worst, part.Corners.Max(corner => Vector3.Transform(corner, frame).Length()));
         }
 
-        WeaponPoseTests.AssertWithinReach("pistol_hand.glb", LongWeaponPose.Hand(kind, kick, reload) * soft, _ => Matrix4x4.Identity);
+        WeaponPoseTests.AssertWithinReach(WeaponPose.OldHandFile, LongWeaponPose.Hand(kind, kick, reload) * soft, _ => Matrix4x4.Identity);
         return worst;
     }
 }

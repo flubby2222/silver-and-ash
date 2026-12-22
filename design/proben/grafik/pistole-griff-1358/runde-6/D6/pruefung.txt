@@ -1,0 +1,11 @@
+Handgelenk [-0.0011, -0.0276, -0.0559] Handmitte [0.0, -0.0164, -0.0282] Handachse [0.037, 0.375, 0.926] Winkel zur Griffachse 41.5 Mund vor hinterstem Ring mm 22.0
+Abstand Hand gegen Griff, Buegel, Beschlaege, Hahn: min mm 0.35 Ecken unter 0: 0 von 336
+  Teil Ruecken min mm 0.35
+  Teil daumen min mm 1.54
+  Teil klein min mm 0.5
+  Teil mittel min mm 0.5
+  Teil ring min mm 0.5
+  Teil zeige min mm 1.88
+Gegenprobe (Finger 6 mm hinein): min mm -5.4 Ecken unter 0: 49
+Schulter (0.25, -0.45, -0.9) Grip (0.095, -0.03, 0.18) Handflaechen 374 Dreiecke Hand 648
+Dreiecke Modell {'stock': 368, 'barrel': 112, 'fittings': 684, 'cock': 126} Hand-Teile {'arm_cuff': 744, 'arm_forearm': 96}
