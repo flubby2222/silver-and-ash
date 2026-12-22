@@ -1,6 +1,7 @@
 # Tests for spiel-fahren.lib.ps1 and spiel-fahren.ps1 (issue #1194). No game window: a small dummy program (a PowerShell
-# script) stands in for the game and simulates a normal end, an error code, a crash and a hang. It changes settings.json and
-# runs.log of a data folder under tmp-fahrten\ in the repository (never the real one) and writes a log with time, path, seed and version.
+# script) stands in for the game and simulates a normal end, an error code, a crash and a hang. It changes settings.json,
+# runs.log and discovered.json of a data folder under tmp-fahrten\ in the repository (never the real one), adds a recording
+# and writes a log with time, path, seed and version.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/spiel-fahren.tests.ps1
 #
@@ -28,10 +29,18 @@ $dummy = Join-Path $root 'dummy.ps1'
 @'
 $m = $env:SA_DUMMY_MODUS
 $d = $env:SA_DUMMY_DATEN
+# like the game: logs\ is made if it is missing
+New-Item -ItemType Directory -Path (Join-Path $d 'logs') -Force | Out-Null
 if ($env:SA_DUMMY_SEEN -and (Test-Path -LiteralPath (Join-Path $d 'settings.json'))) { Add-Content -LiteralPath $env:SA_DUMMY_SEEN -Value (Get-FileHash -LiteralPath (Join-Path $d 'settings.json')).Hash }
 # a different byte sequence each time, also a changed settings file and a runs.log that grows
 [IO.File]::WriteAllBytes((Join-Path $d 'settings.json'), [byte[]](1, 2, 3, (Get-Random -Maximum 255)))
 [IO.File]::AppendAllText((Join-Path $d 'runs.log'), "run $(Get-Random)`n")
+if ($env:SA_DUMMY_SEEN) { Add-Content -LiteralPath ($env:SA_DUMMY_SEEN + '.discovered') -Value ([string](Get-Content -LiteralPath (Join-Path $d 'discovered.json') -Raw -ErrorAction SilentlyContinue)).Trim() }
+[IO.File]::WriteAllText((Join-Path $d 'discovered.json'), "found $(Get-Random)")
+# like F9 in the game: a new folder of pictures under recordings\
+$aufnahme = Join-Path $d ('recordings\' + (Get-Date).ToString('yyyyMMdd-HHmmss-fff') + '-' + (Get-Random))
+New-Item -ItemType Directory -Path $aufnahme -Force | Out-Null
+[IO.File]::WriteAllBytes((Join-Path $aufnahme 'frame-000.png'), [byte[]](137, 80, 78, 71))
 $stamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff zzz')
 $logName = 'game-' + (Get-Date).ToString('yyyy-MM-dd_HH-mm-ss-fff') + '.log'
 $text = "$stamp [INFO ] Silver & Ash 0.0.0-dev+746645b39280b8142c7e9057662c8cca1f8b245c started (.NET 10.0.15).`n" +
@@ -198,7 +207,7 @@ try {
     $env:SA_DUMMY_DATEN = $daten
     $vorherK = Get-FahrtPruefsummen $daten
     $r = Run-Tool 'ok' 60 @('-ExeAlt', $ps) 'klammer'
-    Check 'brackets: exit 0 and restored' ($r.Exit -eq 0 -and $r.Text -match 'byte for byte: yes' -and (Test-FahrtGleich $vorherK (Get-FahrtPruefsummen $daten)) -and $vorherK.Count -eq 6)
+    Check 'brackets: exit 0 and restored' ($r.Exit -eq 0 -and $r.Text -match 'byte for byte: yes' -and (Test-FahrtGleich $vorherK (Get-FahrtPruefsummen $daten)) -and $vorherK.Count -eq 7)
     Check 'brackets: backup is complete' (Test-FahrtGleich $vorherK (Get-FahrtPruefsummen (Join-Path $ausgabe 'sicherung')))
     $r = Run-Tool 'hang' 3
     Check 'brackets: time limit, restored' ($r.Exit -eq 2 -and (Test-FahrtGleich $vorherK (Get-FahrtPruefsummen $daten)))
@@ -237,6 +246,160 @@ try {
     $g = @(Get-Gegeben @())
     Check 'single run: no seed added' ($g.Count -eq 1 -and $g[0] -match '--input-script' -and $g[0] -notmatch 'seed')
     Remove-Item Env:\SA_DUMMY_ARGS
+
+    # --- discovered.json and recordings (issue #1389). Everything on a data folder of its own.
+    # Every file below a folder with hash and time: for "nothing that was there before changed".
+    function Get-Stand([string]$ordner) {
+        @(Get-ChildItem -LiteralPath $ordner -Recurse -Force | Sort-Object FullName | ForEach-Object {
+            $hash = if ($_.PSIsContainer) { 'folder' } else { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + ' ' + $_.LastWriteTimeUtc.Ticks }
+            $_.FullName.Substring($ordner.Length) + ' ' + $hash
+        }) -join "`n"
+    }
+    function New-Datei([string]$pfad, [string]$inhalt) {
+        New-Item -ItemType Directory -Path (Split-Path -Parent $pfad) -Force | Out-Null
+        [IO.File]::WriteAllText($pfad, $inhalt)
+    }
+
+    $d = Join-Path $root 'u1'
+    New-Datei (Join-Path $d 'discovered.json') 'mine'
+    $davor = Get-FahrtPruefsummen $d
+    Save-FahrtDaten $d (Join-Path $root 'u1s')
+    [IO.File]::WriteAllText((Join-Path $d 'discovered.json'), 'more pieces')
+    Restore-FahrtDaten $d (Join-Path $root 'u1s') $davor
+    Check 'discovered.json comes back byte for byte' ([IO.File]::ReadAllText((Join-Path $d 'discovered.json')) -eq 'mine')
+    Remove-Item -LiteralPath (Join-Path $d 'discovered.json')
+    $davor = Get-FahrtPruefsummen $d
+    Save-FahrtDaten $d (Join-Path $root 'u1s')
+    New-Datei (Join-Path $d 'discovered.json') 'new list'
+    Restore-FahrtDaten $d (Join-Path $root 'u1s') $davor
+    Check 'discovered.json that did not exist before does not exist afterwards' (-not (Test-Path -LiteralPath (Join-Path $d 'discovered.json')))
+
+    # recordings\ did not exist: the drive's recording moves out, the folder goes again.
+    $d = Join-Path $root 'u2'; $ab = Join-Path $root 'u2ab'
+    New-Item -ItemType Directory -Path $d | Out-Null
+    $davor = Get-FahrtAufnahmen $d
+    Check 'no recordings folder, nothing to move: true' ((Move-FahrtAufnahmen $d $ab $davor) -eq $true)
+    New-Datei (Join-Path $d 'recordings\neu[1]\frame-000.png') 'a'
+    New-Datei (Join-Path $d 'recordings\neu[1]\unter\versteckt.png') 'b'
+    (Get-Item -LiteralPath (Join-Path $d 'recordings\neu[1]\unter\versteckt.png')).Attributes = 'Hidden'
+    $inhalt = Get-Stand (Join-Path $d 'recordings\neu[1]')
+    $ok = Move-FahrtAufnahmen $d $ab $davor
+    Check 'new folder is moved with hidden and nested files, same bytes and times' ($ok -eq $true -and (Get-Stand (Join-Path $ab 'neu[1]')) -eq $inhalt)
+    Check 'recordings folder the drive created is removed again' (-not (Test-Path -LiteralPath (Join-Path $d 'recordings')))
+
+    # recordings\ with old content: untouched, also in a second drive that reuses a name already in the output.
+    $d = Join-Path $root 'u3'; $ab = Join-Path $root 'u3ab'
+    New-Datei (Join-Path $d 'recordings\alt\frame-000.png') 'old picture'
+    New-Datei (Join-Path $d 'recordings\alt.gif') 'old gif'
+    $alles = Get-Stand (Join-Path $d 'recordings')
+    $davor = Get-FahrtAufnahmen $d
+    New-Datei (Join-Path $d 'recordings\neu\frame-000.png') 'first'
+    New-Datei (Join-Path $d 'recordings\neu.gif') 'first gif'
+    $eins = Move-FahrtAufnahmen $d $ab $davor
+    Check 'old recordings stay as they were, new folder and new file are gone' ($eins -eq $true -and (Get-Stand (Join-Path $d 'recordings')) -eq $alles)
+    Check 'old recordings are not copied to the output' (-not (Test-Path -LiteralPath (Join-Path $ab 'alt')) -and -not (Test-Path -LiteralPath (Join-Path $ab 'alt.gif')))
+    New-Datei (Join-Path $d 'recordings\neu\frame-000.png') 'second'
+    New-Datei (Join-Path $d 'recordings\neu.gif') 'second gif'
+    $zwei = Move-FahrtAufnahmen $d $ab $davor
+    Check 'second drive: nothing at the target is overwritten' ($zwei -eq $true -and [IO.File]::ReadAllText((Join-Path $ab 'neu\frame-000.png')) -eq 'first' -and
+        [IO.File]::ReadAllText((Join-Path $ab 'neu-2\frame-000.png')) -eq 'second' -and [IO.File]::ReadAllText((Join-Path $ab 'neu.gif')) -eq 'first gif' -and [IO.File]::ReadAllText((Join-Path $ab 'neu-2.gif')) -eq 'second gif')
+    Check 'second drive: old recordings still as they were' ((Get-Stand (Join-Path $d 'recordings')) -eq $alles)
+
+    # An empty recordings folder that was there before stays.
+    $d = Join-Path $root 'u4'
+    New-Item -ItemType Directory -Path (Join-Path $d 'recordings') | Out-Null
+    $davor = Get-FahrtAufnahmen $d
+    New-Datei (Join-Path $d 'recordings\neu\frame-000.png') 'x'
+    $null = Move-FahrtAufnahmen $d (Join-Path $root 'u4ab') $davor
+    Check 'an empty recordings folder from before stays' (Test-Path -LiteralPath (Join-Path $d 'recordings') -PathType Container)
+
+    # Abort: a file that cannot be read stays where it is, the others still move, the result is false.
+    $d = Join-Path $root 'u5'; $ab = Join-Path $root 'u5ab'
+    New-Item -ItemType Directory -Path $d | Out-Null
+    $davor = Get-FahrtAufnahmen $d
+    New-Datei (Join-Path $d 'recordings\a-gesperrt\frame-000.png') 'locked'
+    New-Datei (Join-Path $d 'recordings\b-frei\frame-000.png') 'free'
+    $sperre = [IO.File]::Open((Join-Path $d 'recordings\a-gesperrt\frame-000.png'), 'Open', 'Read', 'None')
+    try { $ok = Move-FahrtAufnahmen $d $ab $davor } finally { $sperre.Close() }
+    Check 'locked recording: stays in the data folder, result false' ($ok -eq $false -and [IO.File]::ReadAllText((Join-Path $d 'recordings\a-gesperrt\frame-000.png')) -eq 'locked')
+    Check 'locked recording: the other one is moved all the same' ((Test-Path -LiteralPath (Join-Path $ab 'b-frei\frame-000.png')) -and -not (Test-Path -LiteralPath (Join-Path $d 'recordings\b-frei')))
+
+    # A copy that differs deletes nothing (the copy function is replaced by a broken one for this case).
+    $d = Join-Path $root 'u6'
+    New-Item -ItemType Directory -Path $d | Out-Null
+    $davor = Get-FahrtAufnahmen $d
+    New-Datei (Join-Path $d 'recordings\neu\frame-000.png') 'whole'
+    function Copy-FahrtOrdner([string]$Von, [string]$Nach) { New-Datei (Join-Path $Nach 'frame-000.png') 'half' }
+    $ok = Move-FahrtAufnahmen $d (Join-Path $root 'u6ab') $davor
+    . (Join-Path $PSScriptRoot 'spiel-fahren.lib.ps1')
+    Check 'broken copy: result false, the recording is not deleted' ($ok -eq $false -and [IO.File]::ReadAllText((Join-Path $d 'recordings\neu\frame-000.png')) -eq 'whole')
+
+    # Links: a new junction, and a new folder that holds one, stay as they are; what they point to is not touched.
+    $d = Join-Path $root 'u7'; $ab = Join-Path $root 'u7ab'
+    New-Datei (Join-Path $d 'recordings\alt\frame-000.png') 'old'
+    $alt = Get-Stand (Join-Path $d 'recordings\alt')
+    $davor = Get-FahrtAufnahmen $d
+    $link = Join-Path $d 'recordings\link'
+    New-Item -ItemType Junction -Path $link -Target (Join-Path $d 'recordings\alt') | Out-Null
+    New-Datei (Join-Path $d 'recordings\neu\frame-000.png') 'new'
+    New-Datei (Join-Path $d 'recordings\mit-link\frame-000.png') 'own'
+    $innen = Join-Path $d 'recordings\mit-link\innen'
+    New-Item -ItemType Junction -Path $innen -Target (Join-Path $d 'recordings\alt') | Out-Null
+    $ok = Move-FahrtAufnahmen $d $ab $davor
+    Check 'a new link stays and the result says so' ($ok -eq $false -and (Test-Path -LiteralPath $link))
+    Check 'a folder holding a link stays whole and is not copied' ([IO.File]::ReadAllText((Join-Path $d 'recordings\mit-link\frame-000.png')) -eq 'own' -and (Test-Path -LiteralPath $innen) -and -not (Test-Path -LiteralPath (Join-Path $ab 'mit-link')))
+    Check 'links: the plain recording still moves, the linked old one stays as it was' (-not (Test-Path -LiteralPath (Join-Path $d 'recordings\neu')) -and (Test-Path -LiteralPath (Join-Path $ab 'neu\frame-000.png')) -and (Get-Stand (Join-Path $d 'recordings\alt')) -eq $alt)
+    [IO.Directory]::Delete($link)
+    if (Test-Path -LiteralPath $innen) { [IO.Directory]::Delete($innen) }
+
+    # --- The whole tool: discovered.json and recordings after a normal end, an error code, a crash, a time limit (abort).
+    $daten0 = $daten; $ausgabe0 = $ausgabe
+    $daten = Join-Path $root 'd1389'
+    $env:SA_DUMMY_DATEN = $daten
+    New-Datei (Join-Path $daten 'discovered.json') 'my pieces'
+    New-Datei (Join-Path $daten 'recordings\20200101-000000-000\frame-000.png') 'my recording'
+    $alt = Get-Stand (Join-Path $daten 'recordings')
+    foreach ($fall in @(@('ok', 60, 0), @('fail', 60, 3), @('crash', 60, 3), @('hang', 4, 2))) {
+        $modus = $fall[0]
+        $ausgabe = Join-Path $root "a-$modus"
+        $r = Run-Tool $modus $fall[1]
+        $neu = @(Get-ChildItem -LiteralPath (Join-Path $ausgabe 'recordings\neu') -ErrorAction SilentlyContinue)
+        Check "${modus}: exit $($fall[2]), discovered.json back" ($r.Exit -eq $fall[2] -and [IO.File]::ReadAllText((Join-Path $daten 'discovered.json')) -eq 'my pieces')
+        Check "${modus}: the drive's recording is in the output folder" ($neu.Count -eq 1 -and (Test-Path -LiteralPath (Join-Path $neu[0].FullName 'frame-000.png')) -and $r.Text -match 'recordings moved out of the data folder: yes')
+        Check "${modus}: old recordings untouched, nothing new left" ((Get-Stand (Join-Path $daten 'recordings')) -eq $alt)
+    }
+
+    # Two drives of a comparison: both start with the same discovered.json, one recording each in the output.
+    $ausgabe = Join-Path $root 'a-zwei'
+    $seen = Join-Path $root 'seen-d.txt'
+    $env:SA_DUMMY_SEEN = $seen
+    $r = Run-Tool 'ok' 60 @('-ExeAlt', $ps)
+    Remove-Item Env:SA_DUMMY_SEEN
+    $gesehen = @(Get-Content -LiteralPath "$seen.discovered")
+    Check 'two drives: the second starts with the same discovered.json' ($gesehen.Count -eq 2 -and $gesehen[0] -eq 'my pieces' -and $gesehen[1] -eq 'my pieces')
+    Check 'two drives: one recording each in the output, old ones untouched' (@(Get-ChildItem -LiteralPath (Join-Path $ausgabe 'recordings\alt')).Count -eq 1 -and
+        @(Get-ChildItem -LiteralPath (Join-Path $ausgabe 'recordings\neu')).Count -eq 1 -and (Get-Stand (Join-Path $daten 'recordings')) -eq $alt)
+
+    # A data folder without discovered.json and recordings\: two tool calls in a row, afterwards neither exists.
+    $daten = Join-Path $root 'd1389-leer'
+    $env:SA_DUMMY_DATEN = $daten
+    New-Item -ItemType Directory -Path $daten | Out-Null
+    $ausgabe = Join-Path $root 'a-leer'
+    $r1 = Run-Tool 'ok' 60
+    $r2 = Run-Tool 'ok' 60
+    Check 'empty data folder, two calls: no discovered.json and no recordings folder left' ($r1.Exit -eq 0 -and $r2.Exit -eq 0 -and
+        -not (Test-Path -LiteralPath (Join-Path $daten 'discovered.json')) -and -not (Test-Path -LiteralPath (Join-Path $daten 'recordings')))
+    Check 'empty data folder, two calls: both recordings are kept' (@(Get-ChildItem -LiteralPath (Join-Path $ausgabe 'recordings\neu')).Count -eq 2)
+
+    # Abort by a restore that fails (the dummy destroys the backup): the recording still leaves the data folder.
+    $ausgabe = Join-Path $root 'a-kaputt'
+    $env:SA_DUMMY_SICHERUNG = Join-Path $ausgabe 'sicherung'
+    New-Item -ItemType Directory -Path (Join-Path $daten 'logs') -Force | Out-Null
+    $r = Run-Tool 'sabotage' 60
+    Remove-Item Env:SA_DUMMY_SICHERUNG
+    Check 'failed restore: exit 5, the recording is moved all the same' ($r.Exit -eq 5 -and -not (Test-Path -LiteralPath (Join-Path $daten 'recordings')) -and
+        @(Get-ChildItem -LiteralPath (Join-Path $ausgabe 'recordings\neu')).Count -eq 1)
+    $daten = $daten0; $ausgabe = $ausgabe0; $env:SA_DUMMY_DATEN = $daten
 
     # --- Wrong parameters stop before anything is started.
     $env:SA_DUMMY_MODUS = 'ok'
