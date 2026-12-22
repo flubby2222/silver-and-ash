@@ -1,0 +1,164 @@
+# Levelbaukasten: die Raum-Regeln
+
+Issue #1010. Stand 2026-12-22. Die Entscheidungen hat der Mensch am 22.12. im Grilling (Befragung zum Plan) bestätigt: „Ja, so bauen“. **Das Dokument selbst wartet noch auf die Lesebestätigung.**
+
+## Kurzfassung
+
+- Maßstab jedes Kampfraums ist die **Kombo aus Nah- und Fernkampf**.
+- Räume bauen wir von Hand, der Zufall wählt nur aus. Nie zweimal dasselbe Konzept nacheinander.
+- Kampfraum: je Tür eine ruhige Eingangszone, mindestens zwei Türplätze, 6 × 6 m freie Fläche. Jede Ebene hat einen Rundweg.
+- Höhen: Kampfräume 6 m, Nebenräume 3,5 bis 4,5 m, zwei Ebenen 8 m. Hinauf nur über Treppen.
+- Props stehen in Zonen, alles ergibt statisch Sinn, jeder Raum wird zuerst ohne Props gespielt.
+- Zuerst kommen **Der Ring**, **Zwei Kammern** und die **Halle mit Empore**.
+- Vieles davon gibt es noch nicht: Unten steht getrennt, was es heute gibt und was mit welchem Issue kommt.
+
+## Die Entscheidungen
+
+### Spielfluss und Konzept
+
+Für jeden Kampfraum werden vier Fragen beantwortet:
+
+1. Wo ist er betretbar?
+2. Wohin verlässt man ihn?
+3. Wie bewegt man sich darin?
+4. Wie bewegen sich die Gegner, samt den Flugbahnen ihrer Projektile?
+
+- Jede normale Gegnerart kann in jedem Kampfraum vorkommen, im Rahmen der Balancing-Regeln. Bosse stehen nur in Bossräumen.
+- Räume entstehen von Hand. Dasselbe Konzept kommt nie zweimal nacheinander; Gänge zählen dabei nicht.
+- Start-, Schatz- und Geheimräume haben kein Kampfkonzept.
+- Ein Kampfraum hat mindestens zwei Türplätze, je Tür eine ruhige Eingangszone und eine freie Fläche von 6 × 6 m. Alle Gegner erscheinen auf einmal und verteilt.
+- Kein Gegner-Punkt liegt näher am Rand einer Eingangszone als die größte Strecke, die ein Spieler in der Auftauchzeit zurücklegt, plus 3 m (#1012, noch nicht gebaut). Ist ein Raum dafür zu klein, steht das in der Vorlage, und dort gilt die Laufzeit-Regel aus #987.
+- Jede Ebene hat mindestens einen Rundweg.
+
+### Höhen, Statik, Props, Licht
+
+- **Höhen:** Kampfräume 6 m, Nebenräume 3,5 bis 4,5 m. Räume mit zwei Ebenen 8 m: 2,75 m frei unter der Empore, Platte 0,25 m, 5 m darüber.
+- **Treppen und Geländer:** Hinauf geht es nur über Treppen. Geländer halten auf, wer läuft, aber keine Schüsse. In der Demo gibt es keine Gruben.
+- **Statik:** Alles muss statisch Sinn ergeben. Keine Holzböden und Holzdecken in den Katakomben; Holzemporen und die Balken im Erdraum sind erlaubt. Gewölbefelder sind 4 × 4 oder 8 × 8 m, Säulen stehen nur an Feldecken.
+- **Prop-Zonen:** klein, 2 × 2 m oder 2 × 4 m, ausgerichtet an Wand, Ecke oder frei. Deckungszonen sind immer gefüllt, Zierzonen dürfen leer bleiben.
+- **Zerbrechen:** Holz und Ton zerbrechen durch Nah- und Fernkampf, Stein nie. Danach ist der Weg frei, selten liegt etwas Silber darin. Gegner zerstören vorerst nichts.
+- **Ohne Props zuerst:** Jeder Raum muss ohne Props spielbar sein und wird so zuerst gespielt.
+- **Licht und Kisten:** Das Licht passt zuerst zum Dungeon. Kisten stehen nur an besonderen Orten; dort wird die Beleuchtung eigens abgestimmt.
+
+### Umfang
+
+- Die ersten Konzepte: **Der Ring** (Block in der Mitte, Rundweg), **Zwei Kammern** (zwei Durchgänge), **Halle mit Empore** (zwei Treppen, darunter begehbar).
+- Demo: 20 Vorlagen, davon 8 Kampfräume, 3 davon mit Höhen. 1.0: rund 25.
+- Ein Coop-Set für vier kommt erst, wenn der Solo-Mix stimmt, mit übertragbaren Elementen.
+
+## Heute und kommt
+
+| Thema | Gibt es heute | Kommt mit |
+| --- | --- | --- |
+| Vorlagen | 14 Textdateien, davon 4 Kampfräume; der Generator wählt per Seed, dreht und spiegelt | mehr Räume (#1408, #215) |
+| Konzept und Layout-Art | keine Daten; dieselbe Vorlage kann zweimal nacheinander kommen | #1011 |
+| Gegner | alle in einer Welle, auf zufälligen freien Zellen; mindestens 4 m von Türen, 3 m von Spielern, 2,5 m voneinander | von Hand gesetzte Punkte (#1012) |
+| Gegnerarten | Ghule und Fledermäuse (höchstens 3 je Raum); der Gruftwächter (Elite, nicht „normal“) nur kurz vor dem Boss | |
+| Nahkampf | keine Grenze gleichzeitiger Angreifer | höchstens zwei je Spieler, von hinten seltener (#1403) |
+| Kombo-Nachweis | Kombo-Bonus im Spiel; der Kampf-Bot führt nur eine Waffe | #1404 |
+| Rundweg | höchstens 2 zusätzliche Verbindungen je Ebene, keine garantiert | #1013 |
+| Höhe | Gang 3,5 m, jeder andere Raum 6 m; das Format kennt Podeste und Gruben, keine Vorlage nutzt sie | je Vorlage (#1405) |
+| Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe (#1406), Wegsuche (#1407) |
+| Sperren | Wandzellen, Brunnen, stehende Kisten; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
+| Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
+| Kisten | in Schatz- und Geheimräumen, in 15 % der Kampfräume | Licht dafür (#1409) |
+| Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409) |
+
+## Die vier Layout-Arten
+
+Quelle: Aubrey Serr, „Designing Radically Non-Linear Single Player Levels“, [GDC-Vortrag](https://www.youtube.com/watch?v=CTBor4rhnQs) (27:40). Gelesen sind nur die automatischen englischen Untertitel; Folien und Bilder sind nicht angesehen. Der Vortrag handelt von ganzen Karten: Die Übertragung auf einzelne Räume und alle Skizzen sind unsere.
+
+Die Zeichen sind die des [Level-Formats](../level-format.md) (`#` Sperre, `.` Boden, `+` Tür, `C` Truhe, 1 Zeichen = 2 × 2 m). Es sind Prinzipbilder, keine fertigen Vorlagen.
+
+```
+Symmetrisch         Konzentrisch
+
+######+#######      ######+#######
+#............#      #............#
+#....#..#....#      #............#
+#.C..#..#....#      #..###..###..#
+#............#      #..#......#..#
+#............#      +.....C......+
+#....#..#....#      #..#......#..#
+#....#..#..C.#      #..###..###..#
+#............#      #............#
+#######+######      ######+#######
+
+Knoten              Feld
+
+##+###########      ##############
+#....#...#...#      #..C.........#
+#............+      #..##....##..#
+#....#...#...#      #............#
+##.####.####.#      #.....##.....#
+#.....#......#      #............#
++............#      +..#......#..#
+#.....#......#      #............#
+#.....#......#      #............#
+##########+###      #######+######
+```
+
+| Art | Idee (Vortrag, 10:00–11:40) | Im Schloss (unsere Ableitung) | Kampf (unsere Ableitung) |
+| --- | --- | --- | --- |
+| Symmetrisch | ruhige Mittellinie, Wahl links oder rechts, zurück zur Mitte | Kapellenschiff, Thronhalle | Mitte für Fernschüsse, Trennwände für kurze Abstände |
+| Konzentrisch | außen sicherer, innen das Ziel | Innenhof, Brunnenraum | außen ausdünnen, innen die Klinge |
+| Knoten | kleine Lichtungen, vielfach verbunden | Gruft, Kerker | Schuss durch den Durchgang, Klinge in der Kammer |
+| Feld | große Fläche, Risiko nimmt zu | Friedhof, lange Halle | vorstoßen und zum Eingang zurückziehen |
+
+**Zu den ersten Konzepten (unsere Einschätzung):** Der Ring ist am ehesten konzentrisch, Zwei Kammern ein Knoten; die Halle legt ihre Art beim Bau fest.
+
+Drei Regeln aus dem Vortrag bleiben:
+
+- **Fläche plus Sperren statt Pfade** (00:47–01:33): erst das Rechteck füllen, dann Sperren hineinstellen.
+- **Ein eigenes Konzept je Raum** (11:40–13:40): Konzept und Layout stützen sich.
+- **Die ganze Fläche im Spiel** (03:50–05:19): Jeder Arm und jede Ecke braucht Gegner, Beute, Deckung oder eine Abkürzung. Die Eingangszone ist ausgenommen: Ruhe ist ihr Zweck.
+
+## Prüfliste je Vorlage
+
+Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume beantworten alle, Start-, Schatz- und Geheimräume nur 8 und 11. Der Bossraum beantwortet 1 bis 9, 11 und 12 (unser Vorschlag): 10 passt nicht zu seinem einzigen Zugang, 13 vergleicht Kampfräume. Gänge werden nicht geprüft. „Vortrag“ heißt: Er nennt den Fehler selbst (15:12–16:43).
+
+| Nr. | Frage | Fehler bei Nein | Woher |
+| --- | --- | --- | --- |
+| 1 | Führt aus jedem Bereich mehr als ein Weg, ohne einzigen Engpass? | zu linear | Vortrag |
+| 2 | Kann man um mindestens eine Sperre im Kreis laufen? | zu linear | Wir |
+| 3 | Ist die Layout-Art erkennbar und das Konzept in einem Satz gesagt? | keine Struktur | Vortrag |
+| 4 | Unterscheiden sich die Bereiche in Gefahr oder Nutzen? | zu gleichförmig | Vortrag |
+| 5 | Gibt es mindestens zwei sinnvolle Vorgehensweisen? | nur eine Lösung | Vortrag |
+| 6 | Sieht man, warum etwas passiert (woher Gegner kommen)? | Zufall ohne sichtbare Ursache | Vortrag |
+| 7 | Kann man sich aus Bedrängnis herausarbeiten? | man fühlt sich hilflos | Vortrag |
+| 8 | Hat jeder Bereich außer Eingangszonen und Startraum einen Grund, hinzugehen? | Raum wirkt leer | Wir |
+| 9 | Gibt es Sichtschutz **und** freie Schusslinie? | eine Waffenart ist nutzlos | Wir |
+| 10 | Ruhige Eingangszone je Tür, zwei Türplätze, 6 × 6 m frei? | kein Einstieg, kein Platz | Grilling |
+| 11 | Liegt jede Last sichtbar auf Säule, Balken oder Wand, ohne Holzboden oder -decke in den Katakomben? | unglaubwürdig | Grilling |
+| 12 | Ist der Raum ohne Props gespielt? | Props verdecken Schwächen | Grilling |
+| 13 | Schlägt im Bot-Vergleich die Kombo jede Waffe allein? | Kombo lohnt nicht | Grilling |
+
+## Die heutigen Raumvorlagen
+
+**Unsere Einschätzung aus den Textrastern, nicht im Spiel nachgeprüft.** Die Nummern sind die verletzten Fragen aus 1 bis 9.
+
+| Vorlage | Am ehesten | Verletzt | Warum |
+| --- | --- | --- | --- |
+| `combat/l-hall` | keine klare (am nächsten Feld) | 1, 2, 3, 7, 8 | unten links ein toter Arm; keine freistehende Sperre |
+| `combat/niches` | Knoten mit nur zwei Teilen | 1, 3, 7, 8 | die Hälften hängen an einem einzigen 2-m-Durchlass |
+| `combat/pillars` | symmetrisch | 3, 4 | vier gleiche Blöcke: viele Wege, keiner anders |
+| `combat/t-crossing` | symmetrisch (Ansatz) | 3, 8 | Umlauf um den Block; Balkenenden mit ungenutztem Türplatz sind leer |
+| `boss/great-hall` | symmetrisch | 4 | sechs gleiche Säulen; dass Gorm sie zerschlägt, ist schon eine Art Konzept |
+
+Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein freies Feld von 6 × 6 m; eine Eingangszone ist noch nicht festgelegt. Der Bossraum hat absichtlich nur einen Zugang ([ADR 0005](../entscheidungen/0005-ebenen-raeume-durchlauf.md)).
+
+## Reihenfolge
+
+1. Proben: Props, Texturen, Gewölbe und Emporen, Erdraum (#1399 bis #1402).
+2. Nach dem 27.12.: Nahkampf-Regeln (#1403) und Bot (#1404); dazu Raumhöhen (#1405) und #1011 bis #1013.
+3. Ring und Zwei Kammern ohne Props, **der Mensch spielt sie** (#1408, erster PR).
+4. Platte (#1406), Wegsuche (#1407), dann die Halle (#1408, zweiter PR).
+5. Raumlicht (#1409), Props und Kacheln.
+6. Die übrigen Räume.
+7. Zuletzt #1014: Das Risiko steigt lesbar mit der Tiefe, der Rückweg ist eine Pause. Heute wachsen Gegner-Budget und Anteil der Fledermäuse schon mit dem Abstand zum Start, die Truhen-Güte nicht (nur Raumart und Schloss).
+
+## Offene Punkte
+
+- **„Nacheinander“** ist nicht festgelegt. Vorschlag: Räume, die direkt oder über Gänge verbunden sind.
+- **Layout-Art ohne Kampf:** #1011 verlangt sie für jede Vorlage. Vorschlag: „keine“.
+- **Eingangszone:** Ihre Größe ist noch nicht festgelegt.

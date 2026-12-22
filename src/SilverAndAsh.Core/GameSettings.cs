@@ -19,6 +19,18 @@ public sealed record GameSettings
     /// <summary>How much one click on "-" or "+" changes a volume (10 %). Volumes run from 0 (silent) to 1 (full).</summary>
     public const float VolumeStep = 0.1f;
 
+    /// <summary>Smallest height in pixels of the recorded pictures (issue #1038).</summary>
+    public const int MinClipHeight = 180;
+
+    /// <summary>Largest height in pixels of the recorded pictures: the height of the game's own picture.</summary>
+    public const int MaxClipHeight = 480;
+
+    /// <summary>Fewest recorded pictures per second.</summary>
+    public const int MinClipFramesPerSecond = 5;
+
+    /// <summary>Most recorded pictures per second.</summary>
+    public const int MaxClipFramesPerSecond = 30;
+
     public static GameSettings Default { get; } = new();
 
     /// <summary>
@@ -47,6 +59,18 @@ public sealed record GameSettings
     /// theirs, the boss never does (his bar is in the HUD). Only the picture uses it. An old file without the entry means on.
     /// </summary>
     public bool EnemyHealthBars { get; init; } = true;
+
+    /// <summary>
+    /// True: the game keeps the last five seconds of play as small pictures, and F9 hands them over (issue #1038). An old
+    /// file without the entry means on.
+    /// </summary>
+    public bool RecordClips { get; init; } = true;
+
+    /// <summary>Height in pixels of the recorded pictures; the width follows the window's shape. Only in the settings file.</summary>
+    public int ClipHeight { get; init; } = 360;
+
+    /// <summary>Recorded pictures per second. Only in the settings file.</summary>
+    public int ClipFramesPerSecond { get; init; } = 15;
 
     /// <summary>True: borderless full screen in the desktop's resolution; false: a window.</summary>
     public bool FullScreen { get; init; }
@@ -82,6 +106,8 @@ public sealed record GameSettings
         EffectsVolume = Clamped(EffectsVolume, 0f, 1f),
         AmbienceVolume = Clamped(AmbienceVolume, 0f, 1f),
         CameraShake = Clamped(CameraShake, 0f, 1f),
+        ClipHeight = Math.Clamp(ClipHeight, MinClipHeight, MaxClipHeight),
+        ClipFramesPerSecond = Math.Clamp(ClipFramesPerSecond, MinClipFramesPerSecond, MaxClipFramesPerSecond),
     };
 
     private static float Clamped(float value, float min, float max) =>

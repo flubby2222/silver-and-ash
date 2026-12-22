@@ -344,7 +344,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 8)]
+    [InlineData("settings", 9)]
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -431,14 +431,30 @@ public class MenuLayoutTests
     public void The_enemy_health_bars_row_shows_on_or_off_without_a_slider_or_a_small_cursor(bool on, string shown)
     {
         var picture = Layout.Settings(MenuCanvas.For(854, 480), MenuLayout.HealthBarsRow, new GameSettings { EnemyHealthBars = on });
-        var label = picture.Texts.Single(t => t.Text == "Enemy health bars");
-        var value = picture.Texts.Single(t => t.Text == shown);
-
-        Assert.Equal(label.Top, value.Top);
-        Assert.Equal(MenuTextColor.Selected, label.Color);
+        // Since issue #1038 there is a second On/Off row (the clip recorder), so only this row's texts are looked at.
+        var row = picture.Rows[MenuLayout.HealthBarsRow];
+        var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
+        Assert.Equal(["Enemy health bars", shown], texts.Select(t => t.Text));
+        Assert.Equal(texts[0].Top, texts[1].Top);
+        Assert.Equal(MenuTextColor.Selected, texts[0].Color);
         Assert.Equal(5, picture.Sliders.Count);
         Assert.Single(picture.Cursors, cursor => cursor.Small);
-        Assert.DoesNotContain(picture.Texts, t => t.Text == (on ? "Off" : "On"));
+    }
+
+    [Theory]
+    [InlineData(true, "On")]
+    [InlineData(false, "Off")]
+    public void The_clip_recorder_row_shows_on_or_off(bool on, string shown)
+    {
+        var picture = Layout.Settings(MenuCanvas.For(854, 480), MenuLayout.ClipRecorderRow, new GameSettings { RecordClips = on });
+        var row = picture.Rows[MenuLayout.ClipRecorderRow];
+        var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
+
+        // The label names the key (issue #1038).
+        Assert.Equal(["Clip recorder (F9)", shown], texts.Select(t => t.Text));
+        Assert.Equal(texts[0].Top, texts[1].Top);
+        Assert.Equal(MenuTextColor.Selected, texts[0].Color);
+        Assert.Equal(5, picture.Sliders.Count);
     }
 
     [Theory]
@@ -551,6 +567,19 @@ public class MenuLayoutTests
             $"the frame of values starts less than the spacing under '{hint.Text}'");
         Assert.All(hud.Parts, part => Assert.False(frame.Overlaps(ToMenu(HudLayout.Bounds(part))), $"the frame of values covers {part.Name}"));
         Assert.All(hud.Texts, text => Assert.False(frame.Overlaps(ToMenu(HudLayout.Bounds(text))), $"the frame of values covers '{text.Text}'"));
+    }
+
+    [Fact]
+    public void The_settings_hint_stays_off_the_hud_at_720p()
+    {
+        // The HUD stays visible behind the menu; the line under the settings panel must not lie on its bottom bar.
+        var canvas = MenuCanvas.For(1280, 720);
+        var hud = HudLayout.Arrange(BusyHud(), null, new HudCanvas(canvas.Width, canvas.Height));
+        var hint = Layout.Bounds(Assert.Single(Layout.Settings(canvas, 0, new GameSettings()).Texts,
+            text => text.Text.StartsWith("Left/Right", StringComparison.Ordinal)));
+
+        Assert.All(hud.Parts, part => Assert.False(hint.Overlaps(ToMenu(HudLayout.Bounds(part))), $"the hint lies on {part.Name}"));
+        Assert.All(hud.Texts, text => Assert.False(hint.Overlaps(ToMenu(HudLayout.Bounds(text))), $"the hint lies on '{text.Text}'"));
     }
 
     [Fact]
