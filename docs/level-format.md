@@ -206,13 +206,13 @@ Jede Tür des Generators wird im Spiel zu einer echten Tür ([`Door.cs`](../src/
 
 Kisten setzt [`ChestPlacement`](../src/SilverAndAsh.Core/World/ChestPlacement.cs) nach den Gegnern auf die Kistenplätze `C` (ADR 0006):
 
-- Etwa **jeder 4. Kampfraum** bekommt eine Kiste (`chests.combatRoomChance`). Sie **steigt aus dem Boden, wenn der Raum geräumt ist**.
-- **Secret Rooms** bekommen **eine** stehende Kiste nach `secretShare`: Guard's 35 %, King's 50 %, Vampire's 15 %. Es gibt keine Beggar's, aber auch keine sichere Vampire's.
-- **Schatzräume** bekommen `chests.treasureChestsMin` … `treasureChestsMax` Kisten (Standard 1–2), die von Anfang an stehen. Die Stufe folgt `treasureShare` bzw. hinter dem Schloss `lockedTreasureShare` – dort ist es besser.
-- **Stufe:** Beggar's, Guard's, King's oder Vampire's Chest. Im nächsten Kampfraum gelten die `combatShareNear`-Anteile, im entferntesten die `combatShareFar`-Anteile, dazwischen gleitend. Weiter hinten wird es also etwas besser.
-- **Verschluss und Inhalt** (seit #1304 nur noch ein Ausrüstungsstück oder nichts; Silber und Blutfläschchen kommen von Gegnern) werden je Stufe gleich beim Bauen der Ebene gewürfelt: **gleicher Seed = gleiche Kisten**, egal wie man spielt.
+- Etwa **jeder 7. Kampfraum** (15 %, `chests.combatRoomChance`) bekommt eine Kiste. Sie **steigt aus dem Boden, wenn der Raum geräumt ist**.
+- **Schatzräume** bekommen `chests.treasureChestsMin` … `treasureChestsMax` Kisten (Standard 1), **Secret Rooms** **eine**; sie stehen von Anfang an.
+- **Stufe des Inhalts:** Common, Rare, Epic, Legendary (noch leer) oder Vampiric. Es gibt nur eine Art Kiste (seit #1306): Jede würfelt erst, ob sie verschlossen ist (`lockedChance`), dann die Stufe nach den Anteilen ihrer **Raumart** und ihres **Schlosses** (`open` / `locked` unter `chests.combat`, `treasure`, `secret`). Vampiric gibt es nur aus verschlossenen Kisten. Der Abstand zum Start spielt keine Rolle.
+- Höchstens `chests.goodChestsMax` Kisten (3) je Ebene liegen über Common; überzählige werden zu Common, die Kiste im Secret Room nie.
+- **Verschluss und Inhalt** (seit #1304 nur noch ein Ausrüstungsstück oder nichts, Chance je Stufe unter `chests.equipmentChance`; Silber und Blutfläschchen kommen von Gegnern) werden gleich beim Bauen der Ebene gewürfelt: **gleicher Seed = gleiche Kisten**, egal wie man spielt.
 - **Öffnen** mit F (aus der Nähe auf die Kiste schauen). Eine verschlossene Kiste braucht einen Schlüssel. Der Inhalt springt zum Spieler heraus und wird durch Drüberlaufen aufgenommen; die offene Kiste bleibt leer stehen.
-- Alle Werte stehen in `balance.json` unter `chests`, pro Stufe ein eigener Block.
+- Alle Werte stehen in `balance.json` unter `chests`, pro Raumart ein eigener Block.
 
 ## Arenen und Schwierigkeit
 
