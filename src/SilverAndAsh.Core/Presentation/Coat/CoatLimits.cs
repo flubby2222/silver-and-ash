@@ -7,11 +7,8 @@ namespace SilverAndAsh.Core.Presentation.Coat;
 /// </summary>
 internal static class CoatLimits
 {
-    /// <summary>
-    /// All passes of the link limits over <paramref name="points"/> (lane * 5 + level, body frame); without
-    /// <paramref name="body"/> the links keep length, cone and neighbours but may enter legs and body.
-    /// </summary>
-    public static void Apply(CoatRig rig, Point3d[] points, bool body = true)
+    /// <summary>All passes of the link limits over <paramref name="points"/> (lane * 5 + level, body frame).</summary>
+    public static void Apply(CoatRig rig, Point3d[] points)
     {
         for (var pass = 0; pass < rig.Values.Passes; pass++)
         {
@@ -28,7 +25,7 @@ internal static class CoatLimits
                 Neighbours(rig.Values, points, pair);
             }
 
-            for (var p = 0; body && p < CoatRig.Points; p++)
+            for (var p = 0; p < CoatRig.Points; p++)
             {
                 if (p % CoatRig.PerLane != 0)
                 {

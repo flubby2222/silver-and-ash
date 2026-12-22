@@ -1841,6 +1841,12 @@ public sealed record CoatBalance
 
     /// <summary>Passes that push the corners and triangles of the coat out of the body.</summary>
     public int CornerPasses { get; init; } = 12;
+
+    /// <summary>
+    /// Share of the way back to its rest place a link glides in every tick once the hunter stands and the coat has stopped
+    /// swinging (the corners still pushed out of legs and body): links caught round a thigh would otherwise stay there.
+    /// </summary>
+    public float Settle { get; init; } = 0.1f;
 }
 
 /// <summary>One link of every lane of the coat (issue #1135).</summary>

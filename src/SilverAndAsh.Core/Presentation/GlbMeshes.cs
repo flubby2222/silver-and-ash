@@ -28,15 +28,33 @@ public static class GlbMeshes
         var parts = GlbScene.Read(file);
         var jsonLength = (int)BinaryPrimitives.ReadUInt32LittleEndian(file[12..]);
         using var json = JsonDocument.Parse(Encoding.UTF8.GetString(file.Slice(20, jsonLength)));
-        var root = json.RootElement;
-        var binary = file[(20 + jsonLength + 8)..];
-        var meshes = new Dictionary<string, GlbMesh>();
-        var nodes = root.GetProperty("nodes");
-        for (var n = 0; n < nodes.GetArrayLength(); n++)
+        try
         {
-            var primitive = root.GetProperty("meshes")[nodes[n].GetProperty("mesh").GetInt32()].GetProperty("primitives")[0];
-            var corners = Corners(root, binary, primitive.GetProperty("attributes").GetProperty("POSITION").GetInt32(), parts[n].Pivot);
-            meshes[parts[n].Name] = new GlbMesh(corners, Indices(root, binary, primitive.GetProperty("indices").GetInt32(), corners.Length));
+            return Meshes(json.RootElement, file[(20 + jsonLength + 8)..], parts);
+        }
+        catch (Exception exception) when (exception is KeyNotFoundException or InvalidOperationException
+            or IndexOutOfRangeException or ArgumentOutOfRangeException or FormatException)
+        {
+            throw new InvalidDataException($"The .glb description is broken: {exception.Message}", exception);
+        }
+    }
+
+    // Nodes without a mesh (a camera, an empty) are no part: the parts follow the nodes with a mesh, in file order.
+    private static Dictionary<string, GlbMesh> Meshes(JsonElement root, ReadOnlySpan<byte> binary, IReadOnlyList<GlbPart> parts)
+    {
+        var meshes = new Dictionary<string, GlbMesh>();
+        var part = 0;
+        foreach (var node in root.GetProperty("nodes").EnumerateArray())
+        {
+            if (!node.TryGetProperty("mesh", out var mesh))
+            {
+                continue;
+            }
+
+            var primitive = root.GetProperty("meshes")[mesh.GetInt32()].GetProperty("primitives")[0];
+            var corners = Corners(root, binary, primitive.GetProperty("attributes").GetProperty("POSITION").GetInt32(), parts[part].Pivot);
+            meshes[parts[part].Name] = new GlbMesh(corners, Indices(root, binary, primitive.GetProperty("indices").GetInt32(), corners.Length));
+            part++;
         }
 
         return meshes;

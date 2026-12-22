@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.Presentation.Coat;
 using SilverAndAsh.Core.Showroom;
 
@@ -99,18 +100,48 @@ public class CoatSwayTests(HunterCoat coat) : IClassFixture<HunterCoat>
     [Fact]
     public void Over_a_whole_loop_the_coat_never_passes_through_the_legs()
     {
+        // Every tick of two loops: the second starts with the coat still swinging from the first.
+        var sway = coat.AtLoopStart();
+        var length = ShowroomHunterCycle.Length(HunterCoat.Player);
+        var cuts = new List<string>();
+        for (var t = 1; t <= 2 * length; t++)
+        {
+            HunterCoat.Run(sway, t - 1, t);
+            if (coat.LegCuts(coat.CornersOf(sway)) is var count and > 0)
+            {
+                cuts.Add($"tick {t}: {count} triangles");
+            }
+        }
+
+        Assert.Empty(cuts);
+    }
+
+    [Fact]
+    public void Over_a_whole_loop_the_coat_cuts_no_other_part_more_than_where_it_hangs()
+    {
+        // Body, arms, hands, sheath, belt and the rest of the model: some already touch the coat where it hangs (the belt
+        // holds it, the left cuff and hand lie on it), none may cut more of it while it swings. The belt alone may cut one
+        // triangle more: the coat is held tight under it, and in the first turn one triangle at its edge rises through.
+        var others = coat.Parts.Where(part => !part.Key.StartsWith("coat", StringComparison.Ordinal) && !coat.Legs.Contains(part.Value)).ToArray();
+        var hanging = coat.Rig.Hanging.Select(c => c.ToVector3()).ToArray();
+        var allowed = others.ToDictionary(part => part.Key, part => Cuts(hanging, part.Value) + (part.Key == "belt" ? 1 : 0));
         var sway = coat.AtLoopStart();
         var length = ShowroomHunterCycle.Length(HunterCoat.Player);
         var cuts = new List<string>();
         for (var t = 1; t <= length; t++)
         {
             HunterCoat.Run(sway, t - 1, t);
-            if (t % 3 == 0 && coat.LegCuts(coat.CornersOf(sway)) is var count and > 0)
+            var corners = coat.CornersOf(sway);
+            foreach (var (name, part) in others)
             {
-                cuts.Add($"tick {t}: {count} triangles");
+                if (Cuts(corners, part) is var count && count > allowed[name])
+                {
+                    cuts.Add($"tick {t}: {name} {count} triangles, hanging {allowed[name]}");
+                }
             }
         }
 
+        Assert.NotEmpty(others);
         Assert.Empty(cuts);
     }
 
@@ -143,6 +174,9 @@ public class CoatSwayTests(HunterCoat coat) : IClassFixture<HunterCoat>
 
         Assert.Throws<ArgumentException>(() => sway.Corners(new Vector3[coat.Rig.CornerCount - 1]));
     }
+
+    // How many coat triangles cut a triangle of the part.
+    private int Cuts(Vector3[] corners, GlbMesh part) => HandZone.Cutting(corners, coat.Rig.Triangles, [part]).Count();
 
     // How far each lane's lowest link hangs from its rest, in the hunter's frame.
     private Point3d[] HemShifts(CoatSway sway) =>

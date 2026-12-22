@@ -134,8 +134,9 @@ Neuer Abschnitt `coat` in `balance.json`: die Werte des schwingenden Mantels, ü
 | `pointMargin`, `cornerMargin` | Abstand der Glieder und der Ecken zu Beinen und Körper (m) | 0,03, 0,04 |
 | `sheathBlend`, `handBlend`, `beltBlend` | wie weit Scheide, Hand und Gürtel den Mantel halten | 0,05, 0,14, 0,12 |
 | `passes`, `cornerPasses` | Durchgänge je Tick für Glieder und Ecken | 8, 12 |
+| `settle` | Anteil des Wegs zur Ruhelage, den ein Glied je Tick gleitet, sobald der Mantel im Stand nicht mehr schwingt | 0,1 |
 
-Abweichung von der Probe: Steht der Jäger still, prüfen die Glieder Beine und Körper nicht (die Ecken weiter schon). Sonst blieb ein Glied nach dem Gehen bis 4,8 cm zwischen Oberschenkel und Arm hängen, weil seine Ruhelage enger liegt als seine Abstände.
+Abweichung von der Probe: Steht der Jäger still und bewegt sich kein Glied mehr als 1/6000 m je Tick, gleiten die Glieder um `settle` je Tick zurück in ihre Ruhelage und bleiben dort, bis er wieder geht. Ohne das blieb ein Glied nach dem Gehen bis 4,8 cm zwischen Oberschenkel und Arm hängen, weil seine Ruhelage enger liegt als seine Abstände. Die frühere Lösung (im Stand prüfen die Glieder Beine und Körper nicht) ließ den Mantel im Stand den rechten Stiefel schneiden (Review zu #1374).
 
 ### Zwischenschritt – 21.12.2026 (#1046 Armbrust, #1043 Starker Ghul, #1044 Peitsche; vorläufig bis zum Spieltest)
 

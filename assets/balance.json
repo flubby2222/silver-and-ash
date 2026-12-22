@@ -594,6 +594,7 @@
     "handBlend": 0.14,                  // m from the left hand until the coat is free
     "beltBlend": 0.12,                  // m below the belt until the coat is free
     "passes": 8,                        // passes of the link limits per tick
-    "cornerPasses": 12                  // passes pushing the coat's corners out of the body per tick
+    "cornerPasses": 12,                 // passes pushing the coat's corners out of the body per tick
+    "settle": 0.1                       // share of the way back a link glides per tick once the coat stopped swinging
   }
 }

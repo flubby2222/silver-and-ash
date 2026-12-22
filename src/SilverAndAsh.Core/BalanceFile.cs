@@ -184,6 +184,7 @@ public static class BalanceFile
         ["coat.crossStiffness"] = 1,
         ["coat.passes"] = 50,
         ["coat.cornerPasses"] = 50,
+        ["coat.settle"] = 1,                    // a link glides at most the whole way back in one tick
     };
 
     /// <summary>Values that must stay below a limit (a penalty of 100 % would mean standing still).</summary>

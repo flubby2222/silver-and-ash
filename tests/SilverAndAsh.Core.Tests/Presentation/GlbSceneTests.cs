@@ -527,6 +527,30 @@ public class GlbSceneTests
         Assert.IsType<FormatException>(refused.InnerException);
     }
 
+    [Fact]
+    public void The_meshes_skip_nodes_without_mesh_and_belong_to_their_parts()
+    {
+        var meshes = GlbMeshes.Read(Glb(TwoParts));
+
+        Assert.Equal(["head", "jaw"], meshes.Keys.Order());
+        Assert.Equal((86, 432), (meshes["head"].Corners.Count, meshes["head"].Triangles.Count));
+        Assert.Equal((33, 108), (meshes["jaw"].Corners.Count, meshes["jaw"].Triangles.Count));
+        Assert.Equal(new Vector3(0, 0.68f, 0.24f), meshes["head"].Corners[0]);
+    }
+
+    [Theory]
+    [InlineData(99)]
+    [InlineData(-1)]
+    public void Meshes_whose_triangles_name_a_missing_accessor_are_refused(int accessor)
+    {
+        var root = JsonNode.Parse(TwoParts)!;
+        root["meshes"]![1]!["primitives"]![0]!["indices"] = accessor;
+        var glb = Glb(root.ToJsonString());
+
+        var refused = Assert.Throws<InvalidDataException>(() => GlbMeshes.Read(glb));
+        Assert.StartsWith("The .glb description is broken: ", refused.Message, StringComparison.Ordinal);
+    }
+
     // The refusal of the two-part file after the given change to its description, when the change breaks the
     // description itself (a value missing or of the wrong kind) rather than the data it points to.
     private static InvalidDataException BrokenDescription(Action<JsonNode> edit)
