@@ -1,14 +1,17 @@
-"""Erdraum-Texturen (Issue #1402): Erdwand, festgetretener Erdboden, Decke mit Wurzeln, je 64 x 64 (64 px/m, 1 m je Kachel).
+"""Erdraum-Texturen (Issue #1402): Erdwand mit Schichten, festgetretener Erdboden, rohe Erddecke.
+Je Kachel 512 x 512 Texel = 8 x 8 m (64 px/m wie alle Flaechen); im Spiel braucht das nur TileSize 8. So wiederholt sich in
+einem Raum von 10 x 6 x 6 m nichts Erkennbares (mit 4 m kam jede Wurzel dreimal auf derselben Wand vor).
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     blender -b -t 2 --python tools/textures/erdraum.py -- <Ausgabeordner>
 
-Schreibt erde_wall_a/b.png, erde_floor_a/b.png, erde_ceiling_a/b.png. Alles per Skript mit festem Seed, nichts heruntergeladen.
+Schreibt erde_wall_a..d.png, erde_floor_a..d.png, erde_ceiling_a..d.png. Alles per Skript mit festem Seed, nichts
+heruntergeladen. Jede Variante ist eine ganze Kachel fuer sich (das Spiel nimmt je Raum und Flaeche eine).
 
 Farbreihe ERDE (Vorschlag, noch nicht in hauptpalette.json): matte Braun-Grau-Stufen, wenig Saettigung, unten kuehl wie der
-Nebel, oben lehmig-grau. Kein Rot, keine Beutestufen-Farbe, klar abgesetzt vom roetlichen Holz und vom violettgrauen Stein.
-Gemalt wird ein Stufenwert (0..9) im Raum der Kachel (periodisch, damit sie nahtlos aneinanderliegt), dann hart auf die
-Stufe gerundet - kein Dithering in der Textur.
+Nebel, oben lehmig-grau; 10 und 11 sind die fahlen Toene fuer Wurzeln und helle Steine. Kein Rot, keine Beutestufen-Farbe.
+Gemalt wird ein Stufenwert (0..11) im Raum der Kachel (periodisch, damit sie nahtlos aneinanderliegt), dann hart auf die
+Stufe gerundet - kein Dithering in der Textur, keine Einzeltexel (Regel 33).
 """
 import math
 import os
@@ -16,217 +19,396 @@ import sys
 
 import numpy as np
 
-# Stufe 0 (dunkel) .. 9 (hell)
-ERDE = [(18, 12, 17), (28, 21, 22), (38, 29, 27), (48, 38, 32), (58, 47, 38),
-        (69, 57, 45), (81, 68, 53), (93, 80, 62), (107, 93, 73), (123, 109, 87)]
-N = 64
+# Stufe 0 (dunkel) .. 11 (fahl)
+ERDE = [(22, 15, 20), (34, 26, 25), (47, 36, 33), (60, 48, 40), (73, 59, 47), (87, 72, 56),
+        (102, 86, 67), (118, 101, 78), (135, 117, 92), (154, 137, 109), (176, 159, 126), (199, 184, 151)]
+N = 512                                                    # Texel je Kachel
+METER = 8.0                                                # Kachelweite (TileSize)
+K = N // 256                                               # Zellen je Kante der Rauschfelder wachsen mit der Kachel
 Y, X = np.mgrid[0:N, 0:N].astype(float)
 
 
-def rauschen(zellen, seed, verzerrt=True):
-    """Periodisches Wertrauschen 0..1 auf N x N mit zellen x zellen Gitterzellen. verzerrt: die Stelle wird mit einem
-    zweiten Rauschen um ein paar Texel verschoben, sonst bleiben bei wenigen Zellen eckige Flecken stehen."""
-    rng = np.random.default_rng(seed)
-    g = rng.random((zellen, zellen))
-    ox = oy = 0.0
-    if verzerrt:
-        ox = (rauschen(8, seed + 901, False) - 0.5) * 9.0
-        oy = (rauschen(8, seed + 902, False) - 0.5) * 9.0
-    u, v = (X + ox) * zellen / N, (Y + oy) * zellen / N
-    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
-    fu, fv = u - i, v - j
-    fu, fv = fu * fu * (3 - 2 * fu), fv * fv * (3 - 2 * fv)
-    a = g[j % zellen, i % zellen]
-    b = g[j % zellen, (i + 1) % zellen]
-    c = g[(j + 1) % zellen, i % zellen]
-    d = g[(j + 1) % zellen, (i + 1) % zellen]
-    return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv
+def _raster(zx, zy, seed):
+    """Periodisches Wertrauschen 0..1 mit zx x zy Gitterzellen auf der ganzen Kachel."""
+    zx, zy = zx * K, zy * K
+    g = np.random.default_rng(seed).random((zy, zx))
+
+    def an(x, y):
+        u, v = x * zx / N, y * zy / N
+        i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+        fu, fv = u - i, v - j
+        fu, fv = fu * fu * (3 - 2 * fu), fv * fv * (3 - 2 * fv)
+        a, b = g[j % zy, i % zx], g[j % zy, (i + 1) % zx]
+        c, d = g[(j + 1) % zy, i % zx], g[(j + 1) % zy, (i + 1) % zx]
+        return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv
+    return an
+
+
+def rauschen(zx, seed, zy=None, x=X, y=Y):
+    return _raster(zx, zy or zx, seed)(x, y)
+
+
+def verzerrung(seed, weit, zellen=12):
+    """Zwei Felder -weit..weit, um die eine Form verschoben wird, damit sie nicht wie mit dem Zirkel gezogen aussieht."""
+    return ((rauschen(zellen, seed) - 0.5) * 2 * weit, (rauschen(zellen, seed + 1) - 0.5) * 2 * weit)
 
 
 def abstand(cx, cy):
     """Kuerzester Abstand (dx, dy) jedes Texels zu (cx, cy) ueber die Kachelnaht hinweg."""
-    dx = (X - cx + N / 2) % N - N / 2
-    dy = (Y - cy + N / 2) % N - N / 2
-    return dx, dy
+    return (X + 0.5 - cx + N / 2) % N - N / 2, (Y + 0.5 - cy + N / 2) % N - N / 2
 
 
-def mitte_in(rng, rand):
-    """Zufaellige Stelle mit Abstand 'rand' zu den Kachelraendern (0: ueberall, auch ueber die Naht hinweg)."""
-    return rng.uniform(rand, N - rand, 2)
+def ellipse(cx, cy, rx, ry, winkel=0.0, stoer=None):
+    """Normierter Abstand (< 1 innen) zu einer gedrehten Ellipse; stoer: (dx, dy)-Verzerrung in Texeln."""
+    weit = int(max(rx, ry) + 12)                            # nur das Fenster um die Ellipse rechnen
+    spalten = np.arange(int(cx) - weit, int(cx) + weit + 1)
+    zeilen = np.arange(int(cy) - weit, int(cy) + weit + 1)
+    feld = np.ix_(zeilen % N, spalten % N)
+    dx, dy = np.meshgrid(spalten + 0.5 - cx, zeilen + 0.5 - cy)
+    if stoer is not None:
+        dx, dy = dx + stoer[0][feld], dy + stoer[1][feld]
+    c, s = math.cos(winkel), math.sin(winkel)
+    u, w = dx * c + dy * s, -dx * s + dy * c
+    out = np.full((N, N), 99.0)
+    out[feld] = np.sqrt((u / rx) ** 2 + (w / ry) ** 2)
+    return out
 
 
-def kiesel(v, rng, zahl, rmin, rmax, heben, schatten, flach=0.75, rand=0.0):
-    """Eingebettete Steine: Ellipsen mit heller Oberkante und dunklem Schatten darunter (Licht von oben, Zeile 0 = oben)."""
+def schieben(m, dx, dy):
+    """Maske um (dx, dy) Texel verschoben (mit Umbruch an der Naht)."""
+    return np.roll(np.roll(m, dy, 0), dx, 1)
+
+
+def krumen(v, rng, zahl, rmin, rmax, deltas, flach=0.7, wo=None, stoer=None):
+    """Kleine Flecken um eine Stufe heller oder dunkler: die Erde kruemelt, statt glatt zu sein."""
+    stoer = stoer or verzerrung(int(rng.integers(1 << 30)), 2.5, 32)
     for _ in range(zahl):
-        cx, cy = mitte_in(rng, rand)
+        cx, cy = rng.uniform(0, N, 2)
         r = rng.uniform(rmin, rmax)
-        dx, dy = abstand(cx, cy)
-        d = np.sqrt(dx ** 2 + (dy / flach) ** 2)
-        unter = np.sqrt(dx ** 2 + ((dy - 1.6) / flach) ** 2)
-        v[(unter < r) & (d >= r)] -= schatten
-        kern = d < r
-        v[kern] += heben
-        v[kern & (dy < -r * flach * 0.35)] += 0.9
-        v[kern & (dy > r * flach * 0.45)] -= 0.9
+        m = ellipse(cx, cy, r, r * flach, rng.uniform(-0.4, 0.4), stoer) < 1
+        if wo is not None:
+            m &= wo
+        v[m] += deltas[int(rng.integers(len(deltas)))]
 
 
-def nest(v, rng, zahl, rmin, rmax, rand=0.0):
-    """Ausbrueche: dunkle Mulde, unterer Rand faengt das Licht."""
-    for _ in range(zahl):
-        cx, cy = mitte_in(rng, rand)
-        r = rng.uniform(rmin, rmax)
-        dx, dy = abstand(cx, cy)
-        stoer = (rauschen(16, int(rng.integers(1e6))) - 0.5) * 2.0
-        d = np.sqrt(dx ** 2 + (dy / 0.7) ** 2) + stoer
-        innen = d < r
-        v[innen] -= 1.1
-        v[innen & (dy < -r * 0.25)] -= 0.5
-        saum = (d >= r) & (d < r + 1.6) & (dy > r * 0.3)
-        v[saum] += 1.2
+def stein(v, rng, cx, cy, r, ton, stoer, flach=0.72, licht=(0, -1)):
+    """Ein eingeschlossener Stein: unregelmaessiger Umriss, Licht von oben, Schlagschatten darunter."""
+    winkel = rng.uniform(-0.5, 0.5)
+    k = min(1.0, r / 9.0)                                   # kleine Steine weniger verzerren, sonst zerfallen sie
+    s = (stoer[0] * k, stoer[1] * k)
+    kern = ellipse(cx, cy, r, r * flach, winkel, s) < 1
+    tief = max(2, int(round(r * 0.35)))
+    schatten = (schieben(kern, 1, tief) | schieben(kern, 0, max(1, tief - 1))) & ~kern
+    v[schatten] = np.minimum(v[schatten] - 2.0, 3.0)
+    v[kern] = ton
+    innen = ellipse(cx + licht[0] * r * 0.25, cy + licht[1] * r * 0.4, r * 0.95, r * flach * 0.7, winkel, s) < 1
+    v[kern & ~innen] = ton - 2.0                            # Unterseite
+    kante = kern & ~schieben(kern, 0, 2)
+    v[kante] = ton + 1.0                                    # Oberkante faengt das Licht
+    if r >= 9:                                              # grosse Steine: eine Bruchflaeche
+        teil = kern & (ellipse(cx + r * 0.45, cy + r * 0.1, r * 0.7, r * 0.55, winkel + 0.6, s) < 1)
+        v[teil] -= 1.0
 
 
 def linie(punkte, breiten):
-    """Masken einer Polylinie mit Breite je Punkt, ueber die Naht hinweg. Liefert (Kern, Abstand/Breite)."""
-    q = np.full((N, N), np.inf)
+    """Maske einer Polylinie mit Breite (Halbmesser) je Punkt, ueber die Naht hinweg."""
+    q = np.zeros((N, N), bool)
     for (x0, y0), (x1, y1), w0, w1 in zip(punkte[:-1], punkte[1:], breiten[:-1], breiten[1:]):
-        for kx in (-N, 0, N):
-            for ky in (-N, 0, N):
-                px, py = X + 0.5 - x0 - kx, Y + 0.5 - y0 - ky
-                ex, ey = x1 - x0, y1 - y0
-                t = np.clip((px * ex + py * ey) / max(ex * ex + ey * ey, 1e-9), 0, 1)
-                d = np.hypot(px - t * ex, py - t * ey)
-                w = w0 + (w1 - w0) * t
-                q = np.minimum(q, d / np.maximum(w, 0.3))
-    return q <= 1.0, q
+        dx, dy = abstand(x0, y0)
+        ex, ey = x1 - x0, y1 - y0
+        t = np.clip((dx * ex + dy * ey) / max(ex * ex + ey * ey, 1e-9), 0, 1)
+        q |= np.hypot(dx - t * ex, dy - t * ey) <= w0 + (w1 - w0) * t
+    return q
 
 
-def wurzel(v, rng, start, winkel, laenge, breite, hell, tiefe=0, masken=None):
-    """Eine Wurzel als knickende, sich verzweigende Polylinie; Schatten unten rechts, Lichtkante oben."""
-    pts = [start]
-    a = winkel
+def strang(rng, start, winkel, laenge, breite, zug=None, schritt=7.0):
+    """Punkte und Breiten einer knickenden Wurzel; zug: Winkel, zu dem sie zurueckdraengt (unten im Bild = pi/2)."""
+    pts, a = [start], winkel
     x, y = start
-    schritt = 6.0
-    for _ in range(int(laenge / schritt)):
-        a += rng.uniform(-0.55, 0.55)
-        x += math.cos(a) * schritt
-        y += math.sin(a) * schritt
+    n = max(2, int(laenge / schritt))
+    for _ in range(n):
+        a += rng.uniform(-0.6, 0.6)
+        if zug is not None:
+            a += (zug - a) * 0.3
+        x, y = x + math.cos(a) * schritt, y + math.sin(a) * schritt
         pts.append((x, y))
-    n = len(pts)
-    ws = [breite * (1 - 0.65 * i / max(n - 1, 1)) for i in range(n)]
-    kern, q = linie(pts, ws)
-    schatten, _ = linie([(px + 1.5, py + 2.0) for px, py in pts], ws)
-    masken.append((kern, q, schatten, hell))
-    if tiefe < 2:
-        for i in range(1, n - 1):
-            if rng.random() < 0.45:
-                seite = 1 if rng.random() < 0.5 else -1
-                wurzel(v, rng, pts[i], a + seite * rng.uniform(0.7, 1.4), laenge * 0.45, ws[i] * 0.65, hell - 0.6,
-                       tiefe + 1, masken)
+    return pts, [breite - (breite - 0.7) * i / n for i in range(n + 1)]
 
 
-def wurzeln_setzen(v, rng, starts, breite, laenge, hell):
-    masken = []
-    for start, winkel in starts:
-        wurzel(v, rng, start, winkel, laenge, breite, hell, 0, masken)
-    for kern, q, schatten, h in masken:
-        v[schatten & ~kern] = np.minimum(v[schatten & ~kern], 2.4)
-    for kern, q, schatten, h in masken:
-        v[kern] = h
-        v[kern & (q > 0.55)] = h - 1.2
+def wurzelwerk(v, rng, start, winkel, laenge, breite, zug=None, ton=10.0):
+    """Helle Wurzel mit Seitentrieben: Schatten unten rechts, helle Oberseite."""
+    haupt = strang(rng, start, winkel, laenge, breite, zug)
+    teile = [(haupt, ton)]
+    pts, ws = haupt
+    for i in range(1, len(pts) - 1):
+        if rng.random() < 0.55:
+            a = math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0])
+            seite = 1 if rng.random() < 0.5 else -1
+            teile.append((strang(rng, pts[i], a + seite * rng.uniform(0.7, 1.3), laenge * rng.uniform(0.2, 0.45),
+                                 max(1.0, ws[i] * 0.6), zug, 6.0), ton - 1.0))
+    masken = [(linie(p, w), ton) for (p, w), ton in teile]
+    alles = np.zeros((N, N), bool)
+    for m, _ in masken:
+        alles |= m
+    schatten = (schieben(alles, 2, 3) | schieben(alles, 1, 2)) & ~alles
+    v[schatten] = np.minimum(v[schatten] - 2.0, 2.5)
+    for m, ton in masken:
+        v[m] = ton
+        v[m & ~schieben(m, 0, 1)] = ton + 1.0               # Oberseite
+        v[m & ~schieben(m, 0, -2)] = ton - 1.6              # Unterseite
 
 
-# a ist die ruhige Grundkachel (nur flaches Grundrauschen, traegt die Flaeche), b bis d sind Akzentkacheln: dieselbe Grundlage
-# plus EIN Ereignis (Wurzel, Steingruppe, Ausbruch), das innerhalb der Kachel bleibt. So passt jede an jede, und kein Zeichen
-# wiederholt sich im 1-m-Raster. Wer die Kacheln legt, nimmt a und streut die Akzente einzeln oder in kleinen Gruppen.
-def spatenstiche(v, rng, zahl, rand):
-    """Kurze schraege Kerben vom Spaten."""
-    for _ in range(zahl):
-        cx, cy = mitte_in(rng, rand)
-        kern, _ = linie([(cx - 2, cy - 3), (cx + 3, cy + 4)], [1.1, 0.7])
-        hell, _ = linie([(cx, cy - 3), (cx + 5, cy + 4)], [0.9, 0.6])
-        v[kern] -= 0.9
-        v[hell & ~kern] += 0.7
+def spatenbahn(v, rng, cx, cy, winkel, zahl, laenge):
+    """Eine Gruppe paralleler Spatenstiche: dunkle Kerbe, daneben die helle, glatt abgestochene Flanke."""
+    qx, qy = -math.sin(winkel), math.cos(winkel)
+    for i in range(zahl):
+        o = (i - (zahl - 1) / 2) * 11 + rng.uniform(-3, 3)
+        vor = rng.uniform(-7, 7)
+        x, y = cx + qx * o + math.cos(winkel) * vor, cy + qy * o + math.sin(winkel) * vor
+        h = laenge * rng.uniform(0.7, 1.15) / 2
+        bogen = rng.uniform(2.0, 4.5)
+        pts = [(x - math.cos(winkel) * h, y - math.sin(winkel) * h), (x + qx * bogen, y + qy * bogen),
+               (x + math.cos(winkel) * h, y + math.sin(winkel) * h)]
+        kerbe = linie(pts, [0.8, 1.6, 0.8])
+        flanke = schieben(kerbe, 3, 0) & ~kerbe
+        v[kerbe] -= 2.0
+        v[flanke] += 1.3
 
 
-def grund(seed, mitte=5.0, je=4, tupfer=0.7):
-    """Ruhige Grundflaeche: eine Stufe, darauf kleine, gleichmaessig verteilte Tupfer eine Stufe dunkler (verwackeltes Raster).
-    Grosses Rauschen ergab erkennbare Flecken, die sich im 1-m-Raster wiederholten."""
-    rng = np.random.default_rng(seed)
-    v = np.full((N, N), mitte)
-    wx = (rauschen(16, seed + 1, False) - 0.5) * 4.0
-    wy = (rauschen(16, seed + 2, False) - 0.5) * 4.0
-    feld = N / je
-    for i in range(je):
-        for j in range(je):
-            cx, cy = (i + 0.5 + rng.uniform(-0.35, 0.35)) * feld, (j + 0.5 + rng.uniform(-0.35, 0.35)) * feld
-            rx = rng.uniform(2.0, 4.2)
-            if rng.random() > tupfer:
-                continue
-            dx, dy = abstand(cx, cy)
-            v[((dx + wx) / rx) ** 2 + ((dy + wy) / (rx * 0.65)) ** 2 < 1] = mitte - 1
-    return v
+def entflecken(s):
+    """Einzelne Texel (kein Nachbar gleicher Stufe) an die Umgebung angleichen: keine Koernung unter 2 x 2 (Regel 33)."""
+    for _ in range(2):
+        nach = np.stack([np.roll(s, 1, 0), np.roll(s, -1, 0), np.roll(s, 1, 1), np.roll(s, -1, 1)])
+        allein = ~(nach == s[None]).any(0)
+        s[allein] = np.median(nach[:, allein], 0).round().astype(int)
+    return s
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Wand: Schichten, Kiesband, abgesackte Stelle, Spatenstiche, Wurzeln
+# ---------------------------------------------------------------------------------------------------------------------
+# (Art, Dicke in Texeln von oben nach unten, Stufe); zusammen 256
+SCHICHTEN = (("humus", 20, 3.0), ("lehm", 38, 6.0), ("sand", 14, 8.0), ("kies", 34, 5.0), ("lehm", 46, 7.0),
+             ("feucht", 18, 4.0), ("lehm", 46, 6.0), ("mergel", 14, 9.0), ("lehm", 26, 5.0))
 
 
 def wand(variante):
-    rng = np.random.default_rng(1502 + 7 * "abcd".index(variante))
-    v = grund(1511)
-    if variante == "b":
-        wurzeln_setzen(v, rng, [((28, 14), math.pi / 2 + 0.2)], 1.0, 24, 5.3)
-    elif variante == "c":
-        kiesel(v, rng, 1, 4.0, 4.6, 1.1, 1.4, rand=18)
-        kiesel(v, rng, 2, 1.8, 2.6, 1.1, 1.2, rand=16)
-    elif variante == "d":
-        nest(v, rng, 1, 4.0, 5.0, rand=18)
-        spatenstiche(v, rng, 2, 16)
+    nr = "abcd".index(variante)
+    rng = np.random.default_rng(1610 + 31 * nr)
+    # Zwei verschiedene Folgen uebereinander: auch nach oben wiederholt sich nichts (Raum 6 m, Kachel 8 m)
+    erste, zweite = (0, 1, 2, 3, 4, 5, 6, 7, 8), (4, 7, 3, 1, 5, 6, 2, 8, 0)
+    if nr % 2:
+        erste, zweite = zweite, erste
+    reihe = [SCHICHTEN[i] for i in erste + zweite]
+    dicken = np.array([d for _, d, _ in reihe], float) * rng.uniform(0.65, 1.35, len(reihe))
+    oben = np.cumsum(np.concatenate([[0.0], dicken[:-1] * (N / dicken.sum())])) + rng.uniform(0, N)
+
+    # Zwei abgesackte Stellen: rechts einer schraegen Bruchfuge haengen die Schichten tiefer
+    rauh = rauschen(24, 1700 + nr)
+    stellen = []
+    sack = np.zeros((N, N))
+    for k in range(2):
+        fx, fy = 60 + 256 * k + rng.uniform(0, 160), rng.uniform(0, N)
+        dy = (Y - fy + N / 2) % N - N / 2
+        rechts = (X - (fx + (0.45 if k == 0 else -0.35) * dy + (rauh - 0.5) * 9) + N / 2) % N - N / 2
+        hoehe = np.clip((75 - np.abs(dy)) / 30, 0, 1)
+        sack += np.where(rechts >= 0, np.clip(1 - rechts / 90, 0, 1), 0) * hoehe * 24
+        stellen.append((fx, fy, 0.45 if k == 0 else -0.35, rechts, hoehe))
+
+    # Schichtgrenzen: jede fuer sich wellig (periodisch in x), so keilen duenne Schichten auch einmal aus
+    wx, wy = verzerrung(1620 + nr, 3.0, 24)
+    yy = (Y + wy - sack - oben[0]) % N
+    grenzen = []
+    for k in range(len(reihe)):
+        welle = ((rauschen(3, 1630 + nr * 30 + k, 1, X + wx, Y * 0) - 0.5) * 24
+                 + (rauschen(9, 1830 + nr * 30 + k, 1, X + wx, Y * 0) - 0.5) * 9)
+        grenzen.append(oben[k] - oben[0] + welle)
+    grenzen = np.maximum.accumulate(np.stack(grenzen), 0)
+    lage = ((yy[None] >= grenzen).sum(0) - 1) % len(reihe)
+    v = np.array([t for _, _, t in reihe])[lage]
+    art = np.array([a for a, _, _ in reihe])[lage]
+
+    # Kruemel in allen Schichten, grobe Brocken im Lehm
+    stoer = verzerrung(1640 + nr, 3.0, 32)
+    krumen(v, rng, 1040, 3.0, 7.0, (-1.0, -1.0, 1.0), 0.55, stoer=stoer)
+    krumen(v, rng, 104, 9.0, 17.0, (-1.0, 1.0), 0.4, art == "lehm", stoer)
+
+    # Kanten der Schichten: unter einem helleren Band liegt sein Schatten, die Oberkante faengt das Licht
+    ober = np.array([t for _, _, t in reihe])
+    grund = ober[lage]
+    steigt = grund - np.roll(grund, 3, 0)                    # > 0: hier beginnt eine hellere Schicht
+    v[(steigt > 0.5)] += 1.0
+    v[(steigt < -0.5)] -= 1.8
+
+    # Eingeschlossene Steine: viele im Kiesband (in Nestern), wenige verstreut, ein Findling
+    stoer = verzerrung(1650 + nr, 3.0, 20)
+    frei = []
+
+    def setze(r, ton, wo=None):
+        for _ in range(60):
+            cx, cy = rng.uniform(0, N, 2)
+            if wo is not None and not wo[int(cy), int(cx)]:
+                continue
+            if all(math.hypot((cx - a + N / 2) % N - N / 2, (cy - b + N / 2) % N - N / 2) > r + c + 3 for a, b, c in frei):
+                frei.append((cx, cy, r))
+                stein(v, rng, cx, cy, r, ton, stoer)
+                return
+
+    for _ in range(6):                                      # Findlinge: 40 bis 90 cm
+        setze(rng.uniform(17, 29), float(rng.choice([8.0, 9.0])))
+    for _ in range(9):
+        setze(rng.uniform(9, 13), float(rng.choice([7.0, 8.0, 9.0])), art == "kies")
+    for _ in range(14):                                     # Nester: ein Stein, darum ein paar kleine
+        setze(rng.uniform(5.5, 9), float(rng.choice([8.0, 9.0])), art == "kies")
+        if frei:
+            ax, ay, ar = frei[-1]
+            for _ in range(int(rng.integers(2, 5))):
+                a, d = rng.uniform(0, 6.28), ar + rng.uniform(5, 12)
+                stein(v, rng, (ax + math.cos(a) * d) % N, (ay + 0.6 * math.sin(a) * d) % N, rng.uniform(2.5, 4.0),
+                      float(rng.choice([7.0, 9.0, 10.0])), stoer)
+    for _ in range(46):
+        setze(rng.uniform(3.0, 7.0), float(rng.choice([8.0, 9.0])))
+
+    # Bruchfugen der abgesackten Stellen und was an ihnen herausgerieselt ist
+    for fx, fy, neigung, rechts, hoehe in stellen:
+        v[(np.abs(rechts) < 2.2 * hoehe) & (hoehe > 0.05)] = 1.5
+        v[(rechts >= 2.2) & (rechts < 5.5) & (hoehe > 0.3)] += 1.3
+        for i in range(18):
+            t = rng.uniform(34, 76)
+            cy = fy + t + rng.uniform(-9, 9)
+            cx = fx + neigung * t + rng.uniform(-24, 34)
+            stein(v, rng, cx % N, cy % N, rng.uniform(2.5, 5.0), float(rng.choice([6.0, 7.0, 8.0])), stoer)
+
+    # Gegraben: zwei Bahnen Spatenstiche, von oben schraeg nach unten
+    for k in range(7):
+        cx, cy = (73 * k + rng.uniform(-30, 30)) % N, (219 * k + rng.uniform(-40, 40)) % N
+        spatenbahn(v, rng, cx, cy, 1.15 + 0.6 * (k % 2) + rng.uniform(-0.2, 0.2), int(rng.integers(4, 8)),
+                   rng.uniform(22, 36))
+
+    # Wurzeln: treten aus einem flachen Spalt unter einem Erdueberhang aus und ziehen schraeg nach unten. Ein rundes
+    # dunkles Loch sah aus 10 m mit der Wurzel darunter wie eine Gestalt mit Kopf aus.
+    def spalt(cx, cy, rx):
+        kante = ellipse(cx, cy - 1, rx, 3.0, rng.uniform(-0.2, 0.2), stoer) < 1
+        v[kante] = 2.5
+        v[schieben(kante, 0, -3) & ~kante] += 0.6
+
+    for k in range(2):                                      # zwei grosse Wurzeln vom Kirchhof herab, bis 3 m lang
+        cx = (130 + 256 * k + rng.uniform(-50, 50)) % N
+        cy = rng.uniform(0, N)
+        schraeg = math.pi / 2 + (1 if k == 0 else -1) * rng.uniform(0.85, 1.05)   # klar schraeg, nie wie eine Gestalt
+        spalt(cx, cy, 16.0)
+        wurzelwerk(v, rng, (cx, cy), schraeg + rng.uniform(-0.2, 0.2), rng.uniform(150, 200), rng.uniform(3.4, 4.2),
+                   schraeg, 9.0)
+    for k in range(8):
+        cx = (40 + 64 * k + rng.uniform(-24, 24)) % N
+        cy = (37 + 197 * k + rng.uniform(-40, 40)) % N
+        schraeg = math.pi / 2 + rng.uniform(-0.6, 0.6)
+        spalt(cx, cy, 10.0)
+        wurzelwerk(v, rng, (cx, cy), schraeg + rng.uniform(-0.6, 0.6), rng.uniform(34, 120), rng.uniform(2.0, 3.4), schraeg)
     return v
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Boden: festgetreten, Aushub-Kruemel, Kiesel, eine Fussspur, Spatenschuerfe
+# ---------------------------------------------------------------------------------------------------------------------
 def boden(variante):
-    rng = np.random.default_rng(1503 + 9 * "abcd".index(variante))
-    v = grund(1551, tupfer=0.6)
-    if variante == "b":                                        # zwei Trittmulden: dunkler Grund, unten ein heller Rand
-        for cx, cy, a in ((24, 22, 0.35), (41, 42, -0.2)):
-            dx, dy = abstand(cx, cy)
-            u, w = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
-            d = (u / 4.0) ** 2 + (w / 6.5) ** 2
-            v[d < 1] = 4.0
-            v[(d < 1.5) & (d >= 1) & (w > 0)] += 0.6
-    elif variante == "c":
-        kiesel(v, rng, 4, 1.4, 2.8, 1.1, 1.1, 0.8, rand=16)
-    elif variante == "d":                                      # Trockenriss
-        x, y = mitte_in(rng, 24)
-        pts = [(x, y)]
-        a = rng.uniform(0, 6.28)
-        for _ in range(3):
-            a += rng.uniform(-0.8, 0.8)
-            x, y = x + math.cos(a) * 5, y + math.sin(a) * 5
-            pts.append((x, y))
-        kern, _ = linie(pts, [1.0, 0.9, 0.7, 0.5])
-        v[kern] -= 1.2
-        kiesel(v, rng, 1, 1.6, 2.2, 1.0, 1.0, 0.8, rand=14)
+    nr = "abcd".index(variante)
+    rng = np.random.default_rng(1810 + 37 * nr)
+    wx, wy = verzerrung(1820 + nr, 14.0, 10)
+    v = np.full((N, N), 5.0)
+    grob = rauschen(5, 1830 + nr, x=X + wx, y=Y + wy)
+    v[grob > 0.62] = 6.0
+    v[grob < 0.36] = 4.0
+    stoer = verzerrung(1840 + nr, 3.0, 32)
+    krumen(v, rng, 820, 2.5, 6.0, (-1.0, -1.0, 1.0), 0.75, stoer=stoer)
+
+    stoer = verzerrung(1850 + nr, 2.5, 20)
+    for _ in range(18):                                     # lockerer Aushub: Haeufchen aus Broeckchen
+        hx, hy = rng.uniform(0, N, 2)
+        for _ in range(int(rng.integers(9, 18))):
+            cx, cy = hx + rng.normal(0, 14), hy + rng.normal(0, 11)
+            stein(v, rng, cx % N, cy % N, rng.uniform(2.2, 4.2), float(rng.choice([6.0, 7.0])), stoer, 0.8)
+    for _ in range(120):                                    # Kiesel, einzeln
+        cx, cy = rng.uniform(0, N, 2)
+        stein(v, rng, cx, cy, rng.uniform(2.2, 5.0), float(rng.choice([7.0, 8.0, 9.0])), stoer, 0.8)
+
+    # Zwei Fussspuren: Sohle und Absatz abwechselnd links und rechts
+    for _ in range(3):
+        x, y, a = rng.uniform(0, N), rng.uniform(0, N), rng.uniform(0, 6.28)
+        for i in range(7):
+            a += rng.uniform(-0.25, 0.25)
+            x, y = x + math.cos(a) * 30, y + math.sin(a) * 30
+            seite = 8 if i % 2 else -8
+            px, py = x - math.sin(a) * seite, y + math.cos(a) * seite
+            sohle = ellipse(px % N, py % N, 10.0, 6.0, a, stoer) < 1
+            absatz = ellipse((px - math.cos(a) * 11) % N, (py - math.sin(a) * 11) % N, 4.0, 5.5, a, stoer) < 1
+            tritt = sohle | absatz
+            v[tritt] = 3.0
+            v[tritt & ~schieben(tritt, 0, 3)] = 2.0          # Kante im Schatten
+            v[schieben(tritt, 0, 2) & ~tritt] += 1.6         # aufgeworfener Rand im Licht
+
+    for _ in range(8):
+        cx, cy = rng.uniform(0, N, 2)
+        spatenbahn(v, rng, cx, cy, rng.uniform(0, 3.14), 4, 24)
     return v
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Decke: roh abgestochen, Brocken mit Fugen, heraushaengende Steine, feine Wurzeln
+# ---------------------------------------------------------------------------------------------------------------------
+def schollen(seed, zahl):
+    """Periodische Voronoi-Zellen (verzerrt): (Zellnummer je Texel)."""
+    rng = np.random.default_rng(seed)
+    wx, wy = verzerrung(seed + 5, 7.0, 20)
+    d = np.full((N, N), np.inf)
+    nummer = np.zeros((N, N), int)
+    for i, (cx, cy) in enumerate(rng.uniform(0, N, (zahl, 2))):
+        dx, dy = abstand(cx, cy)
+        r = np.hypot(dx + wx, (dy + wy) * 1.2)
+        nummer[r < d] = i
+        d = np.minimum(d, r)
+    return nummer
 
 
 def decke(variante):
-    rng = np.random.default_rng(1504 + 13 * "abcd".index(variante))
-    v = grund(1571, tupfer=0.75)
-    if variante == "b":
-        wurzeln_setzen(v, rng, [((16, 20), 0.45)], 1.0, 20, 5.7)
-    elif variante == "c":
-        wurzeln_setzen(v, rng, [((46, 40), 2.5)], 0.9, 20, 5.6)
-    elif variante == "d":
-        nest(v, rng, 1, 3.0, 4.5, rand=16)
-        kiesel(v, rng, 2, 1.6, 2.8, 1.1, 1.3, rand=14)
+    nr = "abcd".index(variante)
+    rng = np.random.default_rng(1910 + 41 * nr)
+    zahl = 176
+    z = schollen(1920 + nr, zahl)
+    v = rng.choice([6.0, 7.0, 7.0, 8.0], zahl)[z]
+    stoer = verzerrung(1930 + nr, 3.0, 32)
+    krumen(v, rng, 960, 2.5, 7.0, (-1.0, -1.0, 1.0), 0.7, stoer=stoer)
+    # Risse entlang eines Teils der Schollenraender: dunkle Fuge, darunter die helle Bruchkante
+    offen = rauschen(9, 1940 + nr) > 0.62                  # nur wenige: viele Risse lasen sich wie trockener Schlamm
+    riss = ((z != np.roll(z, 2, 0)) | (z != np.roll(z, 2, 1))) & offen
+    v[schieben(riss, 2, 2) & ~riss] += 1.2
+    v[riss] = 4.0
+
+    stoer = verzerrung(1950 + nr, 3.0, 20)
+    for _ in range(150):                                    # haengende Erdbrocken: Relief ohne eigene Farbe
+        cx, cy = rng.uniform(0, N, 2)
+        stein(v, rng, cx, cy, rng.uniform(4.0, 10.0), float(rng.choice([7.0, 8.0])), stoer, 0.75)
+    for i in range(56):
+        cx, cy = rng.uniform(0, N, 2)
+        stein(v, rng, cx, cy, rng.uniform(9.0, 13.0) if i < 8 else rng.uniform(3.0, 7.0),
+              float(rng.choice([9.0, 9.0, 10.0])), stoer, 0.8)
+
+    for k in range(14):                                     # Wurzelbueschel: mehrere duenne Faeden aus einer Stelle
+        cx = (40 + 128 * (k % 4) + rng.uniform(-55, 55)) % N
+        cy = (60 + 140 * (k // 4) + rng.uniform(-55, 55)) % N
+        a = rng.uniform(0, 6.28)
+        for j in range(int(rng.integers(2, 4))):
+            wurzelwerk(v, rng, (cx, cy), a + j * 2.2 + rng.uniform(-0.4, 0.4), rng.uniform(34, 70), rng.uniform(2.4, 3.4))
     return v
 
 
 def farbe(v):
     stufen = np.clip(np.round(v), 0, len(ERDE) - 1).astype(int)
-    return np.array(ERDE, float)[stufen]
+    return np.array(ERDE, float)[entflecken(stufen)]
 
 
 def alle():
-    """{Dateiname ohne Endung: Bild (64 x 64 x 3, Zeile 0 oben)}; je Flaeche die Grundkachel a und die Akzente b bis d."""
+    """{Dateiname ohne Endung: Bild (N x N x 3, Zeile 0 oben)}; je Flaeche vier Varianten a bis d."""
     flaechen = (("wall", wand), ("floor", boden), ("ceiling", decke))
     return {f"erde_{n}_{v}": farbe(fn(v)) for n, fn in flaechen for v in "abcd"}
 

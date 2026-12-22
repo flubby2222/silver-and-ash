@@ -11,6 +11,7 @@ Koordinaten in Spiel-Achsen (x seitlich, y oben, z vorn, Meter). Wird aus Blende
 """
 import math
 import os
+import sys
 
 import numpy as np
 
@@ -20,9 +21,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PALETTE = os.path.join(ROOT, "assets", "palette", "hauptpalette.json")
 WAND_A = os.path.join(ROOT, "assets", "textures", "catacomb_wall.png")
 
-# Erd-Reihe wie tools/textures/erdraum.py (Vorschlag, Stufe 0 dunkel .. 9 hell)
-ERDE = [(18, 12, 17), (28, 21, 22), (38, 29, 27), (48, 38, 32), (58, 47, 38),
-        (69, 57, 45), (81, 68, 53), (93, 80, 62), (107, 93, 73), (123, 109, 87)]
+sys.path.insert(0, os.path.join(ROOT, "tools", "textures"))
+from erdraum import ERDE                                    # noqa: E402  Erd-Reihe (Vorschlag), Stufe 0 dunkel .. 11 fahl
 
 
 def v3(x, y, z):
@@ -366,15 +366,15 @@ def malen(bau, dichte=64.0, verdecker=(), schattierung=True, bvh_weite=0.3):
             v = d.astype(float) + 0.8 * oben + 0.6 * fase - dunkel
             farbe = _stufen(stein, v, tuple(range(1, 12)))
         elif art == "erde":
-            v = 4.6 + 1.3 * R(P[:, 0] * 8 + P[:, 1] * 5, P[:, 2] * 8 + P[:, 1] * 6, saat % 13, 2) + 1.1 * oben
+            v = 5.6 + 1.3 * R(P[:, 0] * 8 + P[:, 1] * 5, P[:, 2] * 8 + P[:, 1] * 6, saat % 13, 2) + 1.1 * oben
             kies = R(P[:, 0] * 17 + P[:, 1] * 9, P[:, 2] * 17 + P[:, 1] * 11, saat % 19 + 1)
             v += 2.0 * (kies > 0.55) - 1.4 * (kies < -0.6)
             v -= 1.6 * TB.verlauf(P[:, 1], 0.09, 0.0)
             farbe = _stufen(ERDE, v - dunkel, tuple(range(1, 9)))
         elif art == "wurzel":
-            v = 4.2 + 1.0 * R(s * 60, a * 3, saat % 23) - 1.8 * (R(s * 90, a * 5, saat % 29) > 0.4)
-            v += 0.8 * oben - 0.9 * (n[1] < -0.5)
-            farbe = _stufen(ERDE, v - (dunkel * 0.6 if not np.isscalar(dunkel) else 0), tuple(range(1, 10)))
+            v = 9.0 + 0.8 * R(s * 60, a * 3, saat % 23) - 1.8 * (R(s * 90, a * 5, saat % 29) > 0.4)
+            v += 0.9 * oben                                   # fahl: Wurzeln heben sich von der Erde ab, auch von unten
+            farbe = _stufen(ERDE, v - (dunkel * 0.3 if not np.isscalar(dunkel) else 0), tuple(range(5, 12)))
         else:
             raise ValueError(art)
         bild[y0:y0 + h, x0:x0 + w] = farbe.reshape(h, w, 3)
