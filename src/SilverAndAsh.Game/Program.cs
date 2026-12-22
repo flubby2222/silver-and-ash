@@ -281,7 +281,7 @@ static void RunGame(
         new PhotoRunner(
             photos, start.Balance, log, look, session, worldPainter, screenPainter, start.Picture, start.LevelShader,
             menus.TitleMenu, menus.EscMenuView, menus.SettingsMenuView, menus.QuitMenu, frame.TravelWindow, displayVersion, menus.Settings,
-            readEvents: () => events.Read(), updateViews: events.UpdateViews).Run();
+            readEvents: () => events.Read(), updateViews: events.UpdateViews, start.Clips).Run();
         return;
     }
 

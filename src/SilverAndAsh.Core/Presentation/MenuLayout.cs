@@ -144,7 +144,8 @@ public sealed class MenuLayout
 
     /// <summary>The labels of the settings rows.</summary>
     public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars", "Display", "Back"];
+        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
+            "Clip recorder (F9)", "Display", "Back"];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -217,7 +218,13 @@ public sealed class MenuLayout
     /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
     public const int HealthBarsRow = 5;
 
-    private static readonly int[] SettingsRowCentres = [84, 128, 172, 216, 260, 304, 352, 400];
+    /// <summary>The row of the clip recorder (issue #1038): On or Off as text.</summary>
+    public const int ClipRecorderRow = 6;
+
+    // Nine rows in the panel as approved with eight: a pitch of 40, so the rows and their cursor are lower than on the
+    // other screens (32 instead of CursorHeight) and keep 8 units of air (issue #1038).
+    private const int SettingsRowHeight = 32;
+    private static readonly int[] SettingsRowCentres = [82, 122, 162, 202, 242, 282, 322, 362, 402];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -295,7 +302,7 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars (On or Off), window or full screen, and
+    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars and the clip recorder (On or Off), window or full screen, and
     /// "Back" - in a wide panel under the heading, the hint below.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
@@ -321,7 +328,7 @@ public sealed class MenuLayout
         for (var i = 0; i < SettingsRowCentres.Length; i++)
         {
             var centreY = SettingsRowCentres[i] + dy;
-            var row = new MenuRect(214 + dx, centreY - (CursorHeight / 2), 426, CursorHeight);
+            var row = new MenuRect(214 + dx, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
             var isSelected = i == selected;
             picture.Rows.Add(row);
             if (isSelected)
@@ -343,6 +350,10 @@ public sealed class MenuLayout
             else if (i == HealthBarsRow)
             {
                 AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
+            }
+            else if (i == ClipRecorderRow)
+            {
+                AddSwitchRow(picture, dx, centreY, settings.RecordClips);
             }
             else
             {
