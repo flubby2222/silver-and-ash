@@ -59,6 +59,8 @@ Mit `-Dateien` (Pfade oder Muster mit `*`, Groß/Klein zählt) zeigt es zusätzl
 
 `tools/board.py` zieht das Kanban-Board (GitHub-Projekt 1) nach (Issue #308). Ohne Schalter ist es eine **Vorschau**: Es liest nur und listet, was es ändern würde. Geschrieben wird erst mit `--anwenden`.
 
+**Voraussetzungen:** Python 3 und eine angemeldete GitHub CLI (`gh`) mit dem Scope `project`; fehlt er, holt `gh auth refresh -s project` ihn nach. Ausgeführt wird das Skript von der Leitung nach einem Merge. **Verbrauch:** Das Skript holt mit eigenen GraphQL-Abfragen nur die Felder, die es braucht, und nennt die Kosten in jedem Lauf; bei rund 900 Karten waren es 14 Punkte je Lauf und 2 Punkte für `--setze` (Kontingent: 5000 je Stunde für alle Sitzungen zusammen). `gh project item-list` kostet für dasselbe Board rund 900 Punkte.
+
 ```
 python tools/board.py
 python tools/board.py --anwenden

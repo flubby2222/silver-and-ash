@@ -8,10 +8,12 @@ Aufruf: python tools/board.tests.py
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
 import board as b  # noqa: E402
@@ -113,46 +115,165 @@ class RegelTests(unittest.TestCase):
         self.assertEqual([], b.plane(list(nachher.values()), inhalte, offene_prs, HEUTE)[0])
 
 
-def eintrag(nummer, spalte, typ="Issue", repo=b.REPO, **felder):
-    inhalt = {"type": typ, "number": nummer, "repository": repo, "title": f"Titel {nummer}"}
-    return {"id": f"item{nummer}", "status": spalte, "content": inhalt, **felder}
+def eintrag(nummer, spalte, typ="Issue", repo=b.REPO, stand="OPEN", beginn=None, faellig=None):
+    """Eine Karte, wie FRAGE_KARTEN sie liefert."""
+    inhalt = {"__typename": typ, "number": nummer, "title": f"Titel {nummer}", "repository": {"nameWithOwner": repo}}
+    inhalt["prState" if typ == "PullRequest" else "state"] = stand
+    return {"id": f"item{nummer}", "status": {"name": spalte} if spalte else None,
+            "beginn": {"date": beginn} if beginn else None, "faellig": {"date": faellig} if faellig else None,
+            "content": inhalt}
+
+
+def offener_pr(nummer, *schliesst, repo=b.REPO):
+    refs = [{"number": n, "repository": {"nameWithOwner": repo}} for n in schliesst]
+    return {"number": nummer, "title": f"Titel {nummer}",
+            "closingIssuesReferences": {"totalCount": len(refs), "nodes": refs}}
+
+
+def feldliste():
+    optionen = [{"name": s, "id": f"opt {s}"} for s in b.SPALTEN]
+    return {"fields": [{"name": "Status", "id": "feld", "options": optionen},
+                       {"name": "Beginn", "id": "beginn"}, {"name": "Fällig", "id": "faellig"}]}
+
+
+FRAGEN = {b.FRAGE_PROJEKT: "projekt", b.FRAGE_ISSUES: "issues", b.FRAGE_PRS: "prs", b.FRAGE_KARTEN: "board",
+          b.FRAGE_EINE: "eine"}
+
+
+def variablen(argumente):
+    """Die Variablen eines `gh api graphql`-Aufrufs, ohne die Abfrage selbst."""
+    paare = [(argumente[i], argumente[i + 1].split("=", 1)) for i in range(2, len(argumente), 2)]
+    return {name: (schalter, wert) for schalter, (name, wert) in paare if name != "query"}
+
+
+class GhAttrappe:
+    """Board: #1 geschlossen in Backlog; #2 offen und fehlt; PR #8 offen ohne Issue und fehlt."""
+
+    def __init__(self, scheitert_bei=None, board=None, issues=None, prs=None, je_seite=100, gesamt=None, eine=None):
+        self.aufrufe = []
+        self.scheitert_bei = scheitert_bei
+        self.listen = {"board": [eintrag(1, b.BACKLOG, stand="CLOSED")] if board is None else board,
+                       "issues": [{"number": 2, "title": "Titel 2"}] if issues is None else issues,
+                       "prs": [offener_pr(8)] if prs is None else prs}
+        self.je_seite = je_seite
+        self.gesamt = gesamt or {}  # Liste -> totalCount, wenn er von der Laenge abweicht
+        self.eine = eine
+
+    def __call__(self, argumente):
+        self.aufrufe.append(argumente)
+        befehl = tuple(argumente[:2])
+        if befehl == ("project", "item-edit"):
+            if self.scheitert_bei in argumente:
+                raise b.Abbruch("kaputt")
+            return ""
+        if befehl == ("project", "item-add"):
+            return json.dumps({"id": "neu " + argumente[argumente.index("--url") + 1].rsplit("/", 2)[1]})
+        if befehl == ("api", "graphql"):
+            return json.dumps({"data": {"rateLimit": {"cost": 1}, **self.antwort(argumente)}})
+        raise AssertionError(f"unerwarteter Aufruf: {argumente}")
+
+    def antwort(self, argumente):
+        art = FRAGEN[argumente[3].removeprefix("query=")]
+        if art == "projekt":
+            projekt = {"id": "projekt", "fields": {"nodes": feldliste()["fields"]}}
+            return {"user": {"projectV2": projekt}}
+        if art == "eine":
+            return {"repository": {"issueOrPullRequest": self.eine or self.einzeln(variablen(argumente)["nr"][1])}}
+        ab = int(variablen(argumente).get("cursor", ("", "0"))[1])
+        bis = ab + self.je_seite
+        liste = self.listen[art]
+        seite = {"totalCount": self.gesamt.get(art, len(liste)), "nodes": liste[ab:bis],
+                 "pageInfo": {"hasNextPage": bis < len(liste), "endCursor": str(bis)}}
+        if art == "board":
+            return {"user": {"projectV2": {"seite": seite}}}
+        return {"repository": {"seite": seite}}
+
+    def einzeln(self, nummer):
+        """#1 hat seine Karte im Backlog, #1389 ist ein PR ohne Karte."""
+        if nummer == "1389":
+            return {"__typename": "PullRequest", "title": "Neu", "projectItems": {"nodes": []}}
+        karte_ = eintrag(1, b.BACKLOG)
+        return {"__typename": "Issue", "title": "Titel 1",
+                "projectItems": {"nodes": [{**karte_, "project": {"id": "projekt"}}]}}
+
+    def gefragt(self):
+        return [FRAGEN[a[3].removeprefix("query=")] for a in self.aufrufe if a[:2] == ["api", "graphql"]]
+
+    def schreibend(self):
+        return [a for a in self.aufrufe if a[:2] in (["project", "item-add"], ["project", "item-edit"])]
+
+    def bearbeitet(self):
+        """(Item-ID, Options-ID) je item-edit."""
+        return [(a[a.index("--id") + 1], a[a.index("--single-select-option-id") + 1])
+                for a in self.aufrufe if a[:2] == ["project", "item-edit"]]
+
+
+def stand(gh):
+    return b.lies_stand(b.Leser(gh))
 
 
 class AuswertungTests(unittest.TestCase):
     def test_dates_and_column_are_read_and_foreign_cards_skipped(self):
-        antwort = {"totalCount": 3, "items": [
-            eintrag(1, b.TERMIN, beginn="2026-12-01", fällig="2026-12-30"),
+        karten, inhalte = b.karten_aus([
+            eintrag(1, b.TERMIN, beginn="2026-12-01", faellig="2026-12-30"),
             eintrag(2, b.BACKLOG, repo="jemand/anders"),
-            {"id": "x", "status": b.BACKLOG, "content": {"type": "DraftIssue", "title": "Entwurf"}},
-        ]}
-        self.assertEqual([b.Karte(1, "item1", b.TERMIN, "Titel 1", date(2026, 12, 1), date(2026, 12, 30))],
-                         b.karten_aus(antwort))
+            {"id": "x", "status": {"name": b.BACKLOG}, "content": {"__typename": "DraftIssue", "title": "Entwurf"}},
+            {"id": "y", "status": None, "content": None},
+        ])
+        self.assertEqual([b.Karte(1, "item1", b.TERMIN, "Titel 1", date(2026, 12, 1), date(2026, 12, 30))], karten)
+        self.assertEqual([1], list(inhalte))
 
-    def test_a_truncated_board_list_is_an_abort(self):
-        with self.assertRaisesRegex(b.Abbruch, "nur 1 von 2"):
-            b.karten_aus({"totalCount": 2, "items": [eintrag(1, b.BACKLOG)]})
-
-    def test_a_list_at_the_limit_is_an_abort(self):
-        liste = [{"number": 1, "state": "OPEN"}, {"number": 2, "state": "OPEN"}]
-        with self.assertRaises(b.Abbruch):
-            b.inhalte_aus(liste, [], limit=2)
-        with self.assertRaises(b.Abbruch):
-            b.inhalte_aus([], liste, limit=2)
-        with self.assertRaises(b.Abbruch):
-            b.offene_prs_aus(liste, limit=2)
-        self.assertEqual(2, len(b.inhalte_aus(liste, [], limit=3)))
-
-    def test_merged_and_closed_count_as_not_open(self):
-        inhalte = b.inhalte_aus([{"number": 1, "state": "CLOSED"}],
-                                [{"number": 2, "state": "MERGED"}, {"number": 3, "state": "OPEN"}])
-        self.assertEqual([False, False, True], [inhalte[n].offen for n in (1, 2, 3)])
+    def test_merged_and_closed_cards_count_as_not_open(self):
+        _, inhalte = b.karten_aus([eintrag(1, None, stand="CLOSED"),
+                                   eintrag(2, None, typ="PullRequest", stand="MERGED"),
+                                   eintrag(3, None, typ="PullRequest"), eintrag(4, None)])
+        self.assertEqual([False, False, True, True], [inhalte[n].offen for n in (1, 2, 3, 4)])
+        self.assertEqual([False, True, True, False], [inhalte[n].ist_pr for n in (1, 2, 3, 4)])
 
     def test_only_issues_of_this_repository_count_as_closed_by_a_pr(self):
-        def ref(nummer, name):
-            return {"number": nummer, "repository": {"name": name, "owner": {"login": "flubby2222"}}}
+        pr_ = offener_pr(9, 1)
+        pr_["closingIssuesReferences"]["nodes"].append({"number": 2, "repository": {"nameWithOwner": "x/anderes"}})
+        pr_["closingIssuesReferences"]["totalCount"] = 2
+        self.assertEqual({9: {1}}, b.offene_prs_aus([pr_]))
 
-        antwort = [{"number": 9, "closingIssuesReferences": [ref(1, "silver-and-ash"), ref(2, "anderes")]}]
-        self.assertEqual({9: {1}}, b.offene_prs_aus(antwort))
+    def test_a_truncated_list_of_closed_issues_of_a_pr_is_an_abort(self):
+        pr_ = offener_pr(9, 1)
+        pr_["closingIssuesReferences"]["totalCount"] = 2
+        with self.assertRaisesRegex(b.Abbruch, "nur 1 von 2"):
+            b.offene_prs_aus([pr_])
+
+    def test_every_list_is_read_over_all_pages(self):
+        gh = GhAttrappe(board=[eintrag(n, b.BACKLOG) for n in (1, 2, 3)],
+                        issues=[{"number": n, "title": ""} for n in (1, 2, 3, 4, 5)],
+                        prs=[offener_pr(n) for n in (7, 8, 9)], je_seite=2)
+        leser = b.Leser(gh)
+        karten, inhalte, offene_prs = b.lies_stand(leser)
+        self.assertEqual([1, 2, 3], [k.nummer for k in karten])
+        self.assertEqual({1, 2, 3, 4, 5, 7, 8, 9}, set(inhalte))
+        self.assertEqual({7, 8, 9}, set(offene_prs))
+        self.assertEqual(["issues"] * 3 + ["prs"] * 2 + ["board"] * 2, gh.gefragt())
+        self.assertEqual(7, leser.punkte)
+        self.assertEqual(("-f", "2"), variablen(gh.aufrufe[1])["cursor"])
+
+    def test_every_truncated_list_is_an_abort(self):
+        for liste in ("board", "issues", "prs"):
+            with self.subTest(liste), self.assertRaisesRegex(b.Abbruch, "nur 1 von 2"):
+                stand(GhAttrappe(gesamt={liste: 2}))
+
+    def test_a_list_beyond_the_limit_is_an_abort(self):
+        with mock.patch.object(b, "LIMIT", 2), self.assertRaisesRegex(b.Abbruch, "nur 2 von 3"):
+            stand(GhAttrappe(issues=[{"number": n, "title": ""} for n in (1, 2, 3)], je_seite=2))
+
+    def test_the_cards_are_read_after_the_open_issues_and_prs(self):
+        # Sonst gaelte eine Karte, die dazwischen angelegt wurde, als fehlend und bekaeme eine neue Spalte.
+        gh = GhAttrappe()
+        stand(gh)
+        self.assertEqual(["issues", "prs", "board"], gh.gefragt())
+
+    def test_the_list_queries_ask_for_open_ones_only(self):
+        # Die Attrappe filtert nicht; ohne diesen Filter kaemen geschlossene Issues neu aufs Board.
+        self.assertIn("issues(states: OPEN", b.FRAGE_ISSUES)
+        self.assertIn("pullRequests(states: OPEN", b.FRAGE_PRS)
 
     def test_a_missing_column_is_an_abort(self):
         antwort = feldliste()
@@ -167,52 +288,71 @@ class AuswertungTests(unittest.TestCase):
             b.statusfeld_aus(antwort)
 
 
-def feldliste():
-    optionen = [{"name": s, "id": f"opt {s}"} for s in b.SPALTEN]
-    return {"fields": [{"name": "Status", "id": "feld", "options": optionen},
-                       {"name": "Beginn", "id": "beginn"}, {"name": "Fällig", "id": "faellig"}]}
+def prozess(code=0, stdout="", stderr=""):
+    return subprocess.CompletedProcess([], code, stdout, stderr)
 
 
-class GhAttrappe:
-    """Board: #1 geschlossen in Backlog; #2 offen und fehlt; PR #8 offen ohne Issue und fehlt."""
+class GhAufrufTests(unittest.TestCase):
+    """Der echte rufe_gh; ersetzt ist nur subprocess.run."""
 
-    def __init__(self, scheitert_bei=None, board=None):
-        self.aufrufe = []
-        self.scheitert_bei = scheitert_bei
-        self.board = board or {"totalCount": 1, "items": [eintrag(1, b.BACKLOG)]}
+    def test_a_successful_call_returns_the_output(self):
+        with mock.patch.object(b.subprocess, "run", return_value=prozess(stdout="ja")) as run:
+            self.assertEqual("ja", b.rufe_gh(["api", "graphql"]))
+        self.assertEqual(["gh", "api", "graphql"], run.call_args.args[0])
+        self.assertEqual("utf-8", run.call_args.kwargs["encoding"])
 
-    def __call__(self, argumente):
-        self.aufrufe.append(argumente)
-        befehl = tuple(argumente[:2])
-        if befehl == ("project", "item-edit"):
-            if self.scheitert_bei in argumente:
-                raise b.Abbruch("kaputt")
-            return ""
-        if befehl == ("project", "item-add"):
-            return json.dumps({"id": "neu " + argumente[argumente.index("--url") + 1].rsplit("/", 2)[1]})
-        if befehl == ("project", "field-list"):
-            return json.dumps(feldliste())
-        if befehl == ("project", "item-list"):
-            return json.dumps(self.board)
-        if befehl == ("project", "view"):
-            return json.dumps({"id": "projekt"})
-        if befehl == ("issue", "list"):
-            return json.dumps([{"number": 1, "state": "CLOSED"}, {"number": 2, "state": "OPEN"}])
-        if befehl == ("pr", "list"):
-            if "open" in argumente:
-                return json.dumps([{"number": 8, "closingIssuesReferences": []}])
-            return json.dumps([{"number": 8, "state": "OPEN"}])
-        if argumente[0] == "api":
-            return json.dumps({"title": "Neu", "pull_request": {}})
-        raise AssertionError(f"unerwarteter Aufruf: {argumente}")
+    def test_a_failed_call_is_an_abort_with_the_message_of_gh(self):
+        with mock.patch.object(b.subprocess, "run", return_value=prozess(1, "halb", "missing scope\n")):
+            with self.assertRaisesRegex(b.Abbruch, "gh api graphql: missing scope"):
+                b.rufe_gh(["api", "graphql"])
 
-    def schreibend(self):
-        return [a for a in self.aufrufe if a[:2] in (["project", "item-add"], ["project", "item-edit"])]
+    def test_a_missing_or_hanging_gh_is_an_abort(self):
+        for fehler in (FileNotFoundError("gh fehlt"), subprocess.TimeoutExpired("gh", 600)):
+            with self.subTest(fehler=type(fehler).__name__):
+                with mock.patch.object(b.subprocess, "run", side_effect=fehler):
+                    with self.assertRaises(b.Abbruch):
+                        b.rufe_gh(["api", "graphql"])
 
-    def bearbeitet(self):
-        """(Item-ID, Options-ID) je item-edit."""
-        return [(a[a.index("--id") + 1], a[a.index("--single-select-option-id") + 1])
-                for a in self.aufrufe if a[:2] == ["project", "item-edit"]]
+    def test_a_failing_gh_write_is_not_reported_as_written(self):
+        attrappe = GhAttrappe()
+
+        def run(befehl, **_):
+            if befehl[1:3] == ["project", "item-edit"]:
+                return prozess(1, stderr="keine Rechte")
+            return prozess(stdout=attrappe(befehl[1:]))
+
+        with mock.patch.object(b.subprocess, "run", side_effect=run):
+            code, ausgabe = lauf(b.rufe_gh, "--anwenden")
+        self.assertEqual(1, code)
+        self.assertNotIn("  geschrieben:", ausgabe)
+        self.assertEqual(3, ausgabe.count("GESCHEITERT"))
+        self.assertIn("keine Rechte", ausgabe)
+
+    def test_an_unreadable_or_incomplete_answer_is_an_abort_without_writing(self):
+        antworten = {"kein JSON": "<html>", "Fehlerliste": json.dumps({"data": {"x": 1}, "errors": ["nein"]}),
+                     "ohne Daten": json.dumps({"message": "Bad credentials"})}
+        for name, text in antworten.items():
+            with self.subTest(name):
+                aufrufe = []
+                code, ausgabe = lauf(lambda a, t=text: aufrufe.append(a) or t, "--anwenden")
+                self.assertEqual(2, code)
+                self.assertIn("Abbruch: ", ausgabe)
+                self.assertEqual(1, len(aufrufe))
+
+    def test_a_read_error_at_any_step_stops_before_writing(self):
+        for stelle in ("projekt", "issues", "prs", "board"):
+            with self.subTest(stelle):
+                attrappe = GhAttrappe()
+
+                def gh(argumente, stelle=stelle, attrappe=attrappe):
+                    if argumente[:2] == ["api", "graphql"] and FRAGEN[argumente[3][6:]] == stelle:
+                        raise b.Abbruch("Netz weg")
+                    return attrappe(argumente)
+
+                code, ausgabe = lauf(gh, "--anwenden")
+                self.assertEqual(2, code)
+                self.assertEqual([], attrappe.schreibend())
+                self.assertIn("Netz weg", ausgabe)
 
 
 def lauf(gh, *argumente):
@@ -261,11 +401,34 @@ class BefehlTests(unittest.TestCase):
         self.assertIn("GESCHEITERT: #1", ausgabe)
 
     def test_a_truncated_board_stops_before_writing(self):
-        gh = GhAttrappe(board={"totalCount": 2, "items": [eintrag(1, b.BACKLOG)]})
+        gh = GhAttrappe(gesamt={"board": 2})
         code, ausgabe = lauf(gh, "--anwenden")
         self.assertEqual(2, code)
         self.assertEqual([], gh.schreibend())
         self.assertIn("Abbruch", ausgabe)
+
+    def test_the_write_calls_carry_exactly_these_arguments(self):
+        gh = GhAttrappe(board=[], prs=[])
+        lauf(gh, "--anwenden")
+        self.assertEqual(
+            [["project", "item-add", "1", "--owner", "flubby2222",
+              "--url", "https://github.com/flubby2222/silver-and-ash/issues/2", "--format", "json"],
+             ["project", "item-edit", "--id", "neu issues", "--project-id", "projekt", "--field-id", "feld",
+              "--single-select-option-id", "opt Backlog"]],
+            gh.schreibend())
+
+    def test_setze_reads_only_the_one_item_and_not_the_board(self):
+        gh = GhAttrappe()
+        lauf(gh, "--setze", "1", "In Arbeit")
+        self.assertEqual(["projekt", "eine"], gh.gefragt())
+        self.assertEqual(("-F", "1"), variablen(gh.aufrufe[1])["nr"])
+
+    def test_setze_takes_the_card_of_this_project(self):
+        fremd = {**eintrag(1, b.ARBEIT), "id": "fremd", "project": {"id": "anderes"}}
+        eigen = {**eintrag(1, b.BACKLOG), "project": {"id": "projekt"}}
+        gh = GhAttrappe(eine={"__typename": "Issue", "title": "T", "projectItems": {"nodes": [fremd, eigen]}})
+        lauf(gh, "--setze", "1", "In Arbeit", "--anwenden")
+        self.assertEqual([("item1", "opt In Arbeit")], gh.bearbeitet())
 
     def test_setze_is_a_preview_without_anwenden(self):
         gh = GhAttrappe()

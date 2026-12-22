@@ -7,6 +7,7 @@ Aufruf:
   python tools/board.py --setze 1389 "In Arbeit" --anwenden    eine Karte setzen
 
 Ohne --anwenden liest das Skript nur. Es aendert nie ein Datum und loescht nie eine Karte.
+Gelesen wird mit eigenen, schmalen GraphQL-Abfragen (`gh project item-list` kostet rund 100 Punkte je Seite).
 Exitcode 0: fertig; 1: mindestens ein Schreiben gescheitert; 2: Abbruch, nichts geschrieben.
 Die Regeln stehen in docs/changelog-und-listen.md, Abschnitt "Board nachziehen".
 """
@@ -168,65 +169,47 @@ def plane(karten: list[Karte], inhalte: dict[int, Inhalt], offene_prs: dict[int,
 
 # ---------------------------------------------------------------- Antworten von gh auswerten (ohne gh)
 
-def pruefe_vollstaendig(was: str, anzahl: int, gesamt: int | None, limit: int) -> None:
-    abgeschnitten = anzahl < gesamt if gesamt is not None else anzahl >= limit
-    if abgeschnitten:
-        von = f" von {gesamt}" if gesamt is not None else ""
-        raise Abbruch(f"{was}: nur {anzahl}{von} Eintraege gelesen (Limit {limit}). "
-                      "LIMIT in tools/board.py erhoehen.")
+def pruefe_vollstaendig(was: str, anzahl: int, gesamt: int) -> None:
+    if anzahl < gesamt:
+        raise Abbruch(f"{was}: nur {anzahl} von {gesamt} Eintraegen gelesen (Limit {LIMIT}).")
 
 
-def _datum(eintrag: dict, feld: str) -> date | None:
-    for name, wert in eintrag.items():
-        if name.lower() == feld.lower() and wert:
-            return date.fromisoformat(wert)
-    return None
+def _dieses_repo(knoten: dict) -> bool:
+    return str((knoten.get("repository") or {}).get("nameWithOwner", "")).lower() == REPO.lower()
 
 
-def karten_aus(antwort: dict, limit: int = LIMIT) -> list[Karte]:
-    """Aus `gh project item-list`. Entwuerfe und Karten fremder Repositorys bleiben unberuehrt."""
-    eintraege = antwort["items"]
-    pruefe_vollstaendig("Board", len(eintraege), antwort.get("totalCount"), limit)
-    karten = []
-    for eintrag in eintraege:
-        inhalt = eintrag.get("content") or {}
-        if inhalt.get("type") not in ("Issue", "PullRequest"):
+def _datum(wert: dict | None) -> date | None:
+    return date.fromisoformat(wert["date"]) if wert and wert.get("date") else None
+
+
+def karten_aus(knoten: list[dict]) -> tuple[list[Karte], dict[int, Inhalt]]:
+    """Karten und der Stand ihres Inhalts. Entwuerfe und fremde Repositorys bleiben unberuehrt."""
+    karten, inhalte = [], {}
+    for k in knoten:
+        inhalt = k.get("content") or {}
+        if inhalt.get("__typename") not in ("Issue", "PullRequest") or not _dieses_repo(inhalt):
             continue
-        if str(inhalt.get("repository", "")).lower() != REPO.lower():
-            continue
-        karten.append(Karte(inhalt["number"], eintrag["id"], eintrag.get("status") or None,
-                            inhalt.get("title", ""), _datum(eintrag, FELD_BEGINN), _datum(eintrag, FELD_FAELLIG)))
-    return karten
+        nummer, ist_pr = inhalt["number"], inhalt["__typename"] == "PullRequest"
+        karten.append(Karte(nummer, k["id"], (k.get("status") or {}).get("name"), inhalt.get("title", ""),
+                            _datum(k.get("beginn")), _datum(k.get("faellig"))))
+        stand = inhalt["prState"] if ist_pr else inhalt["state"]
+        inhalte[nummer] = Inhalt(nummer, ist_pr, stand == "OPEN", inhalt.get("title", ""))
+    return karten, inhalte
 
 
-def inhalte_aus(issues: list[dict], prs: list[dict], limit: int = LIMIT) -> dict[int, Inhalt]:
-    """Aus `gh issue list` und `gh pr list`, je mit --state all."""
-    inhalte = {}
-    for was, liste, ist_pr in (("Issues", issues, False), ("Pull Requests", prs, True)):
-        pruefe_vollstaendig(was, len(liste), None, limit)
-        for e in liste:
-            inhalte[e["number"]] = Inhalt(e["number"], ist_pr, e["state"] == "OPEN", e.get("title", ""))
-    return inhalte
-
-
-def offene_prs_aus(prs: list[dict], limit: int = LIMIT) -> dict[int, set[int]]:
-    """Aus `gh pr list --state open --json number,closingIssuesReferences`."""
-    pruefe_vollstaendig("Offene Pull Requests", len(prs), None, limit)
+def offene_prs_aus(knoten: list[dict]) -> dict[int, set[int]]:
+    """PR-Nummer -> Nummern der Issues dieses Repositorys, die er schliesst."""
     ergebnis = {}
-    for pr in prs:
-        issues = set()
-        for ref in pr.get("closingIssuesReferences") or []:
-            repo = ref.get("repository") or {}
-            name = f"{(repo.get('owner') or {}).get('login', '')}/{repo.get('name', '')}"
-            if name.lower() == REPO.lower():
-                issues.add(ref["number"])
-        ergebnis[pr["number"]] = issues
+    for pr in knoten:
+        refs = pr["closingIssuesReferences"]
+        pruefe_vollstaendig(f"Issues zu PR #{pr['number']}", len(refs["nodes"]), refs["totalCount"])
+        ergebnis[pr["number"]] = {r["number"] for r in refs["nodes"] if _dieses_repo(r)}
     return ergebnis
 
 
 def statusfeld_aus(antwort: dict) -> tuple[str, dict[str, str]]:
-    """(ID des Statusfelds, Spaltenname -> Options-ID) aus `gh project field-list`."""
-    felder = {f["name"]: f for f in antwort["fields"]}
+    """(ID des Statusfelds, Spaltenname -> Options-ID) aus den Feldern des Projekts."""
+    felder = {f["name"]: f for f in antwort["fields"] if f}
     fehlt = [n for n in (STATUSFELD, FELD_BEGINN, FELD_FAELLIG) if n not in felder]
     if fehlt:
         raise Abbruch("Diese Felder fehlen im Projekt: " + ", ".join(fehlt))
@@ -235,6 +218,85 @@ def statusfeld_aus(antwort: dict) -> tuple[str, dict[str, str]]:
     if fehlt:
         raise Abbruch("Diese Spalten fehlen im Statusfeld: " + ", ".join(fehlt))
     return felder[STATUSFELD]["id"], optionen
+
+
+# ---------------------------------------------------------------- Abfragen
+# Je Seite nur, was die Regeln brauchen. Issue und PR haben verschiedene state-Typen, daher prState.
+
+_WERTE = f'''
+status: fieldValueByName(name: "{STATUSFELD}") {{ ... on ProjectV2ItemFieldSingleSelectValue {{ name }} }}
+beginn: fieldValueByName(name: "{FELD_BEGINN}") {{ ... on ProjectV2ItemFieldDateValue {{ date }} }}
+faellig: fieldValueByName(name: "{FELD_FAELLIG}") {{ ... on ProjectV2ItemFieldDateValue {{ date }} }}
+'''
+
+FRAGE_PROJEKT = '''
+query($login: String!, $nr: Int!) {
+  rateLimit { cost }
+  user(login: $login) { projectV2(number: $nr) {
+    id
+    fields(first: 50) { nodes {
+      ... on ProjectV2FieldCommon { id name }
+      ... on ProjectV2SingleSelectField { options { id name } }
+    } }
+  } }
+}'''
+
+FRAGE_KARTEN = '''
+query($login: String!, $nr: Int!, $cursor: String) {
+  rateLimit { cost }
+  user(login: $login) { projectV2(number: $nr) {
+    seite: items(first: 100, after: $cursor) {
+      totalCount
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        id
+        ''' + _WERTE + '''
+        content {
+          __typename
+          ... on Issue { number title state repository { nameWithOwner } }
+          ... on PullRequest { number title prState: state repository { nameWithOwner } }
+        }
+      }
+    }
+  } }
+}'''
+
+FRAGE_ISSUES = '''
+query($owner: String!, $repo: String!, $cursor: String) {
+  rateLimit { cost }
+  repository(owner: $owner, name: $repo) {
+    seite: issues(states: OPEN, first: 100, after: $cursor) {
+      totalCount
+      pageInfo { hasNextPage endCursor }
+      nodes { number title }
+    }
+  }
+}'''
+
+FRAGE_PRS = '''
+query($owner: String!, $repo: String!, $cursor: String) {
+  rateLimit { cost }
+  repository(owner: $owner, name: $repo) {
+    seite: pullRequests(states: OPEN, first: 100, after: $cursor) {
+      totalCount
+      pageInfo { hasNextPage endCursor }
+      nodes { number title closingIssuesReferences(first: 50) { totalCount nodes { number repository { nameWithOwner } } } }
+    }
+  }
+}'''
+
+_KARTEN_DES_INHALTS = '''projectItems(first: 20) { nodes { id project { id }
+''' + _WERTE + '''} }'''
+
+FRAGE_EINE = '''
+query($owner: String!, $repo: String!, $nr: Int!) {
+  rateLimit { cost }
+  repository(owner: $owner, name: $repo) { issueOrPullRequest(number: $nr) {
+    __typename
+    ... on Issue { title ''' + _KARTEN_DES_INHALTS + ''' }
+    ... on PullRequest { title ''' + _KARTEN_DES_INHALTS + ''' }
+  } }
+}'''
 
 
 # ---------------------------------------------------------------- gh
@@ -257,29 +319,63 @@ def _json(gh, argumente: list[str]):
         raise Abbruch(f"gh {' '.join(argumente[:2])}: keine lesbare JSON-Antwort") from fehler
 
 
-def lies_karten(gh) -> list[Karte]:
-    return karten_aus(_json(gh, ["project", "item-list", PROJEKT, "--owner", BESITZER,
-                                 "--limit", str(LIMIT), "--format", "json"]))
+class Leser:
+    """Liest per `gh api graphql` und zaehlt die Punkte, die GitHub dafuer berechnet."""
+
+    def __init__(self, gh):
+        self.gh = gh
+        self.punkte = 0
+
+    def frage(self, abfrage: str, **variablen) -> dict:
+        argumente = ["api", "graphql", "-f", f"query={abfrage}"]
+        for name, wert in variablen.items():
+            # -F macht aus der Zahl eine GraphQL-Int, -f laesst Text Text.
+            argumente += ["-F" if isinstance(wert, int) else "-f", f"{name}={wert}"]
+        antwort = _json(self.gh, argumente)
+        daten = antwort.get("data")
+        if antwort.get("errors") or not daten:
+            raise Abbruch(f"GraphQL: {antwort.get('errors') or 'keine Daten'}")
+        self.punkte += daten["rateLimit"]["cost"]
+        return daten
+
+    def alle(self, was: str, abfrage: str, wurzel, **variablen) -> list[dict]:
+        """Alle Seiten der Liste `seite` unter wurzel(daten)."""
+        knoten: list[dict] = []
+        cursor = None
+        while True:
+            weiter = {"cursor": cursor} if cursor else {}
+            seite = wurzel(self.frage(abfrage, **variablen, **weiter))["seite"]
+            knoten += seite["nodes"]
+            cursor = seite["pageInfo"]["endCursor"]
+            if not seite["pageInfo"]["hasNextPage"] or not seite["nodes"] or len(knoten) >= LIMIT:
+                break
+        pruefe_vollstaendig(was, len(knoten), seite["totalCount"])
+        return knoten
 
 
-def lies_statusfeld(gh) -> tuple[str, dict[str, str]]:
-    return statusfeld_aus(_json(gh, ["project", "field-list", PROJEKT, "--owner", BESITZER,
-                                     "--limit", "100", "--format", "json"]))
+def lies_projekt(leser: Leser) -> tuple[str, str, dict[str, str]]:
+    """(Projekt-ID, ID des Statusfelds, Optionen)."""
+    projekt = leser.frage(FRAGE_PROJEKT, login=BESITZER, nr=int(PROJEKT))["user"]["projectV2"]
+    feld_id, optionen = statusfeld_aus({"fields": projekt["fields"]["nodes"]})
+    return projekt["id"], feld_id, optionen
 
 
-def lies_stand(gh) -> tuple[dict[int, Inhalt], dict[int, set[int]]]:
-    gemeinsam = ["--repo", REPO, "--limit", str(LIMIT), "--json"]
-    issues = _json(gh, ["issue", "list", "--state", "all", *gemeinsam, "number,state,title"])
-    prs = _json(gh, ["pr", "list", "--state", "all", *gemeinsam, "number,state,title"])
-    offen = _json(gh, ["pr", "list", "--state", "open", *gemeinsam, "number,closingIssuesReferences"])
-    return inhalte_aus(issues, prs), offene_prs_aus(offen)
+def lies_stand(leser: Leser) -> tuple[list[Karte], dict[int, Inhalt], dict[int, set[int]]]:
+    """Erst die offenen Issues und PRs, dann die Karten: Was dazwischen auf das Board kommt, gilt nicht
+    als fehlend. Fuer Karten zaehlt der Stand, den die Karte selbst mitbringt."""
+    repo = {"owner": BESITZER, "repo": REPO.split("/")[1]}
+    issues = leser.alle("Offene Issues", FRAGE_ISSUES, lambda d: d["repository"], **repo)
+    prs = leser.alle("Offene Pull Requests", FRAGE_PRS, lambda d: d["repository"], **repo)
+    karten, der_karten = karten_aus(leser.alle("Board", FRAGE_KARTEN, lambda d: d["user"]["projectV2"],
+                                               login=BESITZER, nr=int(PROJEKT)))
+    inhalte = {i["number"]: Inhalt(i["number"], False, True, i["title"]) for i in issues}
+    inhalte |= {p["number"]: Inhalt(p["number"], True, True, p["title"]) for p in prs}
+    inhalte |= der_karten
+    return karten, inhalte, offene_prs_aus(prs)
 
 
-def schreibe(gh, aenderungen: list[Aenderung], feld_id: str, optionen: dict[str, str]) -> int:
+def schreibe(gh, aenderungen: list[Aenderung], projekt_id: str, feld_id: str, optionen: dict[str, str]) -> int:
     """Schreibt die Aenderungen einzeln; Rueckgabe: Zahl der gescheiterten."""
-    if not aenderungen:
-        return 0
-    projekt_id = _json(gh, ["project", "view", PROJEKT, "--owner", BESITZER, "--format", "json"])["id"]
     gescheitert = 0
     for a in aenderungen:
         try:
@@ -305,14 +401,18 @@ def zeile(a: Aenderung) -> str:
     return f"  #{a.nummer:<5} {von:<17} -> {a.nach:<17} {a.grund} | {a.titel[:60]}"
 
 
-def plane_einzeln(gh, nummer: int, spalte: str) -> list[Aenderung]:
-    karte = next((k for k in lies_karten(gh) if k.nummer == nummer), None)
-    if karte is not None:
-        if karte.spalte == spalte:
-            return []
-        return [Aenderung(nummer, karte.titel, karte.spalte, spalte, "--setze", karte.item_id)]
-    inhalt = _json(gh, ["api", f"repos/{REPO}/issues/{nummer}"])
-    return [Aenderung(nummer, inhalt.get("title", ""), None, spalte, "--setze", None, "pull_request" in inhalt)]
+def plane_einzeln(leser: Leser, projekt_id: str, nummer: int, spalte: str) -> list[Aenderung]:
+    """Liest nur das eine Issue oder den einen PR mit seinen Karten, nicht das Board."""
+    inhalt = leser.frage(FRAGE_EINE, owner=BESITZER, repo=REPO.split("/")[1], nr=nummer)
+    inhalt = inhalt["repository"]["issueOrPullRequest"]
+    if inhalt is None:
+        raise Abbruch(f"#{nummer} gibt es nicht.")
+    karte = next((k for k in inhalt["projectItems"]["nodes"] if k["project"]["id"] == projekt_id), None)
+    von = (karte.get("status") or {}).get("name") if karte else None
+    if von == spalte:
+        return []
+    return [Aenderung(nummer, inhalt.get("title", ""), von, spalte, "--setze", karte["id"] if karte else None,
+                      inhalt["__typename"] == "PullRequest")]
 
 
 def main(argv: list[str] | None = None, gh=rufe_gh, heute: date | None = None) -> int:
@@ -332,19 +432,20 @@ def main(argv: list[str] | None = None, gh=rufe_gh, heute: date | None = None) -
         if spalte is None:
             parser.error(f"unbekannte Spalte '{name}'; es gibt: {', '.join(SPALTEN)}")
 
+    leser = Leser(gh)
     try:
-        feld_id, optionen = lies_statusfeld(gh)
+        projekt_id, feld_id, optionen = lies_projekt(leser)
         meldungen: list[Meldung] = []
         if nummer is not None:
-            aenderungen = plane_einzeln(gh, nummer, spalte)
+            aenderungen = plane_einzeln(leser, projekt_id, nummer, spalte)
             if not aenderungen:
                 print(f"#{nummer} steht schon in {spalte}.")
         else:
-            # Erst die Karten, dann die Staende: so ist jede gelesene Karte in den Listen schon enthalten.
-            karten = lies_karten(gh)
-            inhalte, offene_prs = lies_stand(gh)
+            karten, inhalte, offene_prs = lies_stand(leser)
             aenderungen, meldungen = plane(karten, inhalte, offene_prs, heute or date.today())
-            print(f"Gelesen: {len(karten)} Karten, {len(offene_prs)} offene PRs.")
+            termine = sum(1 for k in karten if k.beginn or k.faellig)
+            print(f"Gelesen: {len(karten)} Karten ({termine} mit Termin), {len(offene_prs)} offene PRs.")
+        print(f"GraphQL-Kosten des Lesens: {leser.punkte} Punkte.")
 
         kopf = "Aenderungen" if args.anwenden else "Geplante Aenderungen"
         print(f"{kopf}: {len(aenderungen)}")
@@ -358,7 +459,7 @@ def main(argv: list[str] | None = None, gh=rufe_gh, heute: date | None = None) -
         if not args.anwenden:
             print("Vorschau: nichts geschrieben. Schreiben mit --anwenden.")
             return 0
-        gescheitert = schreibe(gh, aenderungen, feld_id, optionen)
+        gescheitert = schreibe(gh, aenderungen, projekt_id, feld_id, optionen)
         if gescheitert:
             print(f"{gescheitert} von {len(aenderungen)} Aenderungen sind gescheitert.")
         return 1 if gescheitert else 0
