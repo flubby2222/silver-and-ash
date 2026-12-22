@@ -1,9 +1,9 @@
-"""Bilder zum Probestueck Brunnen (Issue #1410): vorher/nachher, Kneif-Test, Ansichten, Schattierung, Massstab, Bewegung.
+"""Bilder zum Probestueck Brunnen (Issue #1410), Runde 2: Vergleich mit Runde 1, Kneif-Test, Ansichten, Schattierung, Massstab, Bewegung.
 
 Aufruf (Wurzelverzeichnis, TEMP auf einen eigenen Ordner):
     blender --background -t 2 --python design/proben/grafik/brunnen-1410/ansichten.py -- <ausgabeordner>
 Zeigt die fertigen Dateien brunnen_bereit.glb und brunnen_verbraucht.glb aus diesem Ordner, nicht einen neuen Bau
-(Ausnahme: das Vergleichsbild ohne Schattierung).
+(Ausnahme: das Vergleichsbild ohne Schattierung). Runde 1 sind die Dateien brunnen_*_hund.glb (BRUNNEN_FASSUNG=hund).
 """
 
 import os
@@ -17,12 +17,13 @@ import brunnen as B  # noqa: E402
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 import psx  # noqa: E402
-from brunnen_bilder import (ALT, alt_laden, blatt, freies_bild, mit_material, speichern, spielbild, text,  # noqa: E402
+from brunnen_bilder import (alt_laden, blatt, freies_bild, mit_material, speichern, spielbild, text,  # noqa: E402
                             zahl_dreiecke)
 from brunnen_formen import ROOT, neue_szene  # noqa: E402
 
 AUS = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else os.path.join(HERE, "ansichten")
 NEU = {True: os.path.join(HERE, "brunnen_bereit.glb"), False: os.path.join(HERE, "brunnen_verbraucht.glb")}
+RUNDE1 = {n: p.replace(".glb", "_hund.glb") for n, p in NEU.items()}
 ASSETS = os.path.join(ROOT, "assets", "models")
 os.makedirs(AUS, exist_ok=True)
 
@@ -56,18 +57,18 @@ def verschieben(objs, k):
                 d.uv[0] += schritt * k
 
 
-# ---------------------------------------------------------------- vorher / nachher und Kneif-Test
-spalten = [("vorher, bereit", ALT[True]), ("nachher, bereit", NEU[True]), ("vorher, verbraucht", ALT[False]),
-           ("nachher, verbraucht", NEU[False])]
+# ---------------------------------------------------------------- Runde 1 / Runde 2 und Kneif-Test
+spalten = [("Runde 1, bereit", RUNDE1[True]), ("Runde 2, bereit", NEU[True]), ("Runde 1, verbraucht", RUNDE1[False]),
+           ("Runde 2, verbraucht", NEU[False])]
 reihen, kn = [[], [], []], [[], [], []]
 for titel, pfad in spalten:
     objs = szene(pfad)
     print("DREIECKE", titel, zahl_dreiecke(objs))
     for i, (d, w) in enumerate(((2, 20), (4, 20), (10, 8))):
         voll = spielbild(d, w)
-        if titel == "nachher, bereit" and i == 0:
+        if titel == "Runde 2, bereit" and i == 0:
             speichern(voll, ziel("spiel_2m"))
-        if titel == "nachher, bereit" and i == 1:
+        if titel == "Runde 2, bereit" and i == 1:
             speichern(voll, ziel("spiel_4m"))
         k = kneif(voll)
         if d == 10:
@@ -76,8 +77,8 @@ for titel, pfad in spalten:
             aus = [b[:, 217:637] for b in (voll, k)]
         reihen[i].append(text(aus[0], "%s, %d m%s" % (titel, d, " (2x)" if d == 10 else ""), 0, 0))
         kn[i].append(text(aus[1], "%s, %d m" % (titel, d), 0, 0))
-blatt(reihen, ziel("vorher_nachher"))
-blatt(kn, ziel("kneiftest"))
+blatt(reihen, ziel("runde1_runde2"))
+blatt(kn, ziel("kneiftest_runde2"))
 
 # ---------------------------------------------------------------- vier Ansichten, Einzelheiten, Bewegung
 z = []
@@ -88,10 +89,14 @@ for nass in (True, False):
               for w, h, n in ((0, 1.9, "vorn"), (90, 1.9, "Seite"), (180, 1.9, "hinten"), (35, 5.0, "schraeg oben"))])
     if nass:
         det = [text(freies_bild(objs, w, 440, 440, ortho=o, ziel=t, hoehe=h), n, 0, 0) for w, h, t, o, n in (
-            (50, 2.4, 1.98, 0.85, "Hund mit Halsband"), (22, 1.5, 1.12, 0.95, "Hundekopf als Ausguss"),
-            (0, 1.0, 0.45, 1.15, "Becken mit Hundsstern"), (45, 6.0, 0.95, 1.35, "Wasser mit Muenzen"))]
+            (25, 2.4, 1.92, 0.95, "Spitze auf dem Sims"), (28, 2.2, 1.22, 0.70, "Speier mit Wasserstrahl"),
+            (0, 1.0, 0.45, 1.15, "Becken mit Hundsstern"), (45, 6.0, 0.80, 1.35, "Wasser mit Muenzen"))]
+        nah = [text(freies_bild(objs, w, 700, 700, ortho=o, ziel=t, hoehe=h), n, 0, 0) for w, h, t, o, n in (
+            (25, 2.4, 1.92, 0.90, "Spitze"), (62, 2.0, 1.22, 0.52, "Speier von der Seite"),
+            (12, 2.6, 1.22, 0.52, "Speier von vorn"), (45, 5.0, 0.76, 0.95, "Wasser mit Muenzen"))]
 z.insert(1, det)
 blatt(z, ziel("ansichten"))
+blatt([nah[:2], nah[2:]], ziel("nahbilder"))
 
 tmp = os.path.join(psx.TMP, "film")
 os.makedirs(tmp, exist_ok=True)

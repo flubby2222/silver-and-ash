@@ -1,4 +1,8 @@
-"""Probestueck Brunnen "Sirius' Relief", Ueberarbeitung (Issue #1410), Schritt 2: Entwurf A "Vier Hunde" ausgearbeitet.
+"""Probestueck Brunnen "Sirius' Relief", Ueberarbeitung (Issue #1410), Schritt 2: der ausgearbeitete Brunnen.
+
+Zwei Fassungen, waehlbar ueber die Umgebungsvariable BRUNNEN_FASSUNG:
+    spitze (Vorgabe, Runde 2): Quellstein-Spitze ueber der Schale, vier gotische Speier, freies Wasserbild, verstreute Muenzen
+    hund   (Runde 1, vom Menschen thematisch abgelehnt): sitzender Hund, vier Hundekoepfe, gespiegeltes Wasserbild
 
 Geometrie aus brunnen_formen.py, eine Textur 128 x 256 (Richtwert 64 Pixel je Meter, nur Farben der Hauptpalette), die
 Schattierung je Texel aus dem Modell gerechnet und in Palettenstufen gemalt. Das Wasser haelt sich an das Schema des
@@ -6,7 +10,7 @@ Spiels (WellOfSiriusLook): Wasserflaechen ruecken je Bild um 1/4, Faelle um 1/8 
 
 Aufruf (Wurzelverzeichnis, TEMP auf einen eigenen Ordner):
     blender --background -t 2 --python design/proben/grafik/brunnen-1410/brunnen.py -- <ausgabeordner>
-Schreibt brunnen_bereit.glb, brunnen_verbraucht.glb und textur.png. Die Bilder macht ansichten.py.
+Schreibt brunnen_bereit.glb, brunnen_verbraucht.glb und textur.png (Fassung hund: mit dem Zusatz _hund). Die Bilder macht ansichten.py.
 """
 
 import math
@@ -15,8 +19,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from brunnen_formen import (G, RAMPS, V, Part, figur_hund, kopf_ausguss, lathe, neue_szene, richtung, strahl,  # noqa: E402
-                            wasser_kegel)
+from brunnen_formen import (G, RAMPS, V, Part, figur_hund, helm, kopf_ausguss, lathe, muenze, neue_szene, richtung, speier,  # noqa: E402
+                            strahl, strahl_bahn, wasser_kegel)
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
@@ -26,6 +30,9 @@ from mathutils import Vector  # noqa: E402
 
 W, H, D = 128, 256, 64.0              # Atlas und Pixel je Meter
 SEED = 1410
+FASSUNG = os.environ.get("BRUNNEN_FASSUNG", "spitze")
+assert FASSUNG in ("spitze", "hund"), FASSUNG
+HUND = FASSUNG == "hund"
 
 # ---------------------------------------------------------------- Masse (Spiel-Achsen, Meter)
 
@@ -40,6 +47,11 @@ SPIEGEL, SPIEGEL_SCHALE = 0.755, 1.325
 KOPF_R, KOPF_Y, KOPF_S = 0.27, 1.21, 1.25
 HUND_Y, HUND_H = 1.63, 0.724
 HUND_S = HUND_H / 0.67
+HELM = [(0.166, 0.118, 1.73), (0.148, 0.104, 1.90), (0, 0, 2.30)]      # halbe Breite, halbe Hauptseite, Hoehe
+BAHN = [(0.386, 1.302, 0.040, 0.014), (0.480, 1.289, 0.044, 0.014), (0.553, 1.268, 0.056, 0.018), (0.570, 1.190, 0.064, 0.026),
+        (0.574, 0.850, 0.084, 0.030), (0.572, 0.745, 0.125, 0.036)]     # Rinne, Kante, Fall, Fuss
+if not HUND:                                                             # Sims der Spitze statt des Podests
+    PFEILER[-3:] = [(0.255, 1.575, "platte_unten"), (0.255, 1.655, "platte"), (0.200, 1.725, "sims_fase"), (0, 1.725, "platte_oben")]
 
 # ---------------------------------------------------------------- Aufteilung des Atlas (Pixel, y von unten)
 
@@ -49,6 +61,14 @@ FIGUR = (0, 148, 76, 224)             # Quadrat fuer Hund und Hundekopf (Blender
 SPALTEN = {"becken0": (0, 52, 48), "becken1": (48, 52, 48), "pfeiler0": (77, 148, 26), "pfeiler1": (103, 148, 25)}
 GRUND = (96, 52, 32, 40)
 DUNKEL = (126, 128)                   # ein dunkler Texel fuer unsichtbare Unterseiten
+if not HUND:                          # hoeheres Wasserfeld: das halbe Becken in einem Stueck statt eines Achtels
+    WASSER, FALL = (0, 0, 32, 64), (0, 64, 16, 92)
+    FIGUR = (64, 64, 92, 92)          # Speier
+    SPALTEN = {"becken0": (0, 92, 48), "becken1": (48, 92, 48), "pfeiler0": (77, 190, 26), "pfeiler1": (103, 188, 25)}
+    GRUND = (96, 92, 32, 40)
+    DUNKEL = (126, 168)
+MUENZ_FELD = (96, 66)
+HELM_FELD = {0: (0, 190, 16), 1: (16, 190, 8), 2: (24, 190, 16), 3: (40, 190, 8)}      # Haupt- und Fasenseite, zwei Varianten
 
 TAGS, FELD = [], {}                   # Flaechenname -> Nummer; (Name, Variante) -> (x, y, Breite, Laenge) in Pixeln
 
@@ -83,6 +103,13 @@ def bandlagen():
             x, y, b = SPALTEN["pfeiler1"]
         FELD[(name, 0)] = (x, y, b, l)
         y += l
+    if not HUND:                      # passt nicht mehr in die Saeulenspalte, sonst laege sie auf der Schalenlippe
+        FELD[("platte_oben", 0)] = (50, 240, 26, FELD[("platte_oben", 0)][3])
+    felder = sorted(FELD.items()) if not HUND else []      # Fassung hund bleibt, wie sie in Runde 1 abgegeben wurde
+    for i, (n0, (x0, y0, b0, l0)) in enumerate(felder):
+        for n1, (x1, y1, b1, l1) in felder[i + 1:]:
+            frei = x0 + b0 <= x1 or x1 + b1 <= x0 or y0 + l0 <= y1 + 1e-6 or y1 + l1 <= y0 + 1e-6
+            assert frei, "Felder ueberlappen: %s %s" % (n0, n1)
 
 
 bandlagen()
@@ -127,6 +154,23 @@ def lathe_mit_tags(part, profil, varianten):
 
 # ---------------------------------------------------------------- Modell
 
+# Winkel, Radius, halbe Breite, Drehung: frei verstreut, abseits der Aufschlaege; dann die zwei auf dem Beckenrand
+MUENZEN_WASSER = ((36, 0.47, 0.033, 10), (47, 0.40, 0.029, 40), (68, 0.50, 0.031, 25), (133, 0.42, 0.033, 50), (208, 0.49, 0.030, 5),
+                  (236, 0.45, 0.033, 33), (322, 0.38, 0.031, 18))
+MUENZEN_RAND = ((56, 0.715, 0.033, 20), (205, 0.700, 0.031, 47))
+
+
+def muenzen_legen(coll, mat):
+    p = Part("muenzen", (0, 0, 0), {})
+    fx, fy = MUENZ_FELD
+    for y, lagen in ((SPIEGEL, MUENZEN_WASSER), (0.81, MUENZEN_RAND)):
+        for grad, rad, gross, dreh in lagen:
+            muenze(p, grad, rad, y, gross, dreh, ((fx + 4) / W, (fy + 4) / H), (3.9 / W, 3.9 / H), ((fx + 5.5) / W, (fy + 0.5) / H))
+    ob = p.build(coll, mat, smooth=False)
+    ob.data.uv_layers.active.name = "UVMap"
+    return ob
+
+
 def sektor_uv(massstab=1.0):
     """Wasserspiegel: jeder Achtelsektor (Strahlachse bis Diagonale) zeigt dasselbe Feld, gespiegelt: u nach aussen, v quer."""
     x0, y0, x1, y1 = WASSER
@@ -142,11 +186,42 @@ def sektor_uv(massstab=1.0):
     return uv
 
 
+def halb_uv(ecken):
+    """Wasserspiegel in zwei Haelften (Schnitt durch zwei Ecken des Achtecks): v entlang des Schnitts, u nach aussen. Die zweite
+    Haelfte ist die erste um 180 Grad gedreht, nicht gespiegelt; das Wasserbild ist am Schnitt punktsymmetrisch, also nahtlos."""
+    x0, y0, x1, y1 = WASSER
+    m = sum(ecken, V(0, 0, 0)) / len(ecken)
+    laengs, aussen = richtung(22.5)
+    if m.dot(aussen) < 0:
+        laengs, aussen = -laengs, -aussen
+    return [((x0 + 0.3 + max(0.0, p.dot(aussen)) / HALB_U * (x1 - x0 - 0.6)) / W,
+             (y0 + 0.3 + (p.dot(laengs) / HALB_V + 1) / 2 * (y1 - y0 - 0.6)) / H) for p in ecken]
+
+
+HALB_U, HALB_V = 0.665, 0.665                                            # Reichweite des Wasserfelds (m) nach aussen und laengs
+
+
+def helm_uv(ecken, stufe, seite):
+    """Spitze: Haupt- und Fasenseiten senkrecht abgewickelt, gegenueberliegende Seiten teilen sich ein Feld."""
+    if stufe is None:
+        return [((DUNKEL[0] + 0.5) / W, (DUNKEL[1] + 0.5) / H)] * len(ecken)
+    x, y, b = HELM_FELD[seite % 4]
+    quer = richtung(45 * seite)[1]
+    return [((x + b / 2 + 0.5 + p.dot(quer) * D) / W, (y + (p.y - HELM[0][2]) * D * 1.03) / H) for p in ecken]
+
+
 def figur_abwickeln(coll, mat):
-    """Hund und ein Hundekopf: automatische Abwicklung in das Quadrat FIGUR. Liefert zwei Objekte."""
+    """Hund und ein Hundekopf oder ein Speier: automatische Abwicklung in das Quadrat FIGUR. Der Ausguss kommt zuletzt."""
     eins = {"x": (0, 0, 1, 1)}
     teile = []
-    for name in ("hund", "ausguss"):
+    if not HUND:
+        p = Part("ausguss", (0, 0, 0), eins)
+        p.bm.faces.layers.int.new("tag")                     # vor den Flaechen: eine neue Ebene macht sie ungueltig
+        a, b = speier(p, 0, "x", "x")
+        tags_setzen(p, a, "speier")
+        tags_setzen(p, b, "loch")
+        teile.append(p.build(coll, mat, smooth=False))
+    for name in ("hund", "ausguss") if HUND else ():
         p = Part(name, (0, 0, 0), eins)
         nr = {}
         if name == "hund":
@@ -199,7 +274,15 @@ def modell(coll, mat, nass=True):
     objs = [body.build(coll, mat, smooth=False), col.build(coll, mat, smooth=False)]
     for o in objs:
         o.data.uv_layers.active.name = "UVMap"
-    hund, kopf = figur_abwickeln(coll, mat)
+    *rest, kopf = figur_abwickeln(coll, mat)
+    if not HUND:
+        h = Part("helm", (0, 0, 0), {})
+        h.bm.faces.layers.int.new("tag")
+        flaechen = helm(h, HELM, helm_uv)
+        tags_setzen(h, flaechen[:1], "boden")
+        tags_setzen(h, flaechen[1:], "spitze")
+        rest = [h.build(coll, mat, smooth=False)]
+        rest[0].data.uv_layers.active.name = "UVMap"
     koepfe = [kopf]
     for k in (1, 2, 3):
         c = kopf.copy()
@@ -211,15 +294,18 @@ def modell(coll, mat, nass=True):
     for c in koepfe:
         c.data.transform(c.matrix_world)
         c.matrix_world.identity()
-    objs[1] = verbinden(objs[1], [hund] + koepfe)
+    objs[1] = verbinden(objs[1], rest + koepfe)
     if nass:
         wb, w1, f = Part("water_basin", (0, 0, 0), {}), Part("water_bowl1", (0, 0, 0), {}), Part("falls", (0, 0, 0), {})
-        wasser_kegel(wb, 0.66, SPIEGEL, 0.45, sektor_uv())
-        wasser_kegel(w1, 0.342, SPIEGEL_SCHALE, 1.285, sektor_uv(1.0))
+        wasser_kegel(wb, 0.66, SPIEGEL, 0.45, sektor_uv() if HUND else halb_uv, halbe=HUND)
+        wasser_kegel(w1, 0.342, SPIEGEL_SCHALE, 1.285, sektor_uv(1.0) if HUND else halb_uv, halbe=HUND)
         x0, y0, x1, y1 = FALL
+        rect = ((x0 + 0.2) / W, (y0 + 0.2) / H, (x1 - 0.2) / W, (y1 - 0.2) / H)
         for k in range(4):
-            strahl(f, 90 * k, 0.48, 1.138, SPIEGEL - 0.01, 0.175, ((x0 + 0.2) / W, (y0 + 0.2) / H, (x1 - 0.2) / W, (y1 - 0.2) / H),
-                   weit=0.055, fuss=1.5, tiefe=0.05)
+            if HUND:
+                strahl(f, 90 * k, 0.48, 1.138, SPIEGEL - 0.01, 0.175, rect, weit=0.055, fuss=1.5, tiefe=0.05)
+            else:
+                strahl_bahn(f, 90 * k, BAHN, rect)
         def schleier(tag, ecken, k):                         # Quelle unter dem Podest: Schleier rundum in die Schale
             a = math.radians(22.5) + 2 * math.pi * (k + 0.5) / 8
             quer = V(math.cos(a), 0, -math.sin(a))
@@ -346,6 +432,7 @@ def malen_stein(P, N, T):
              "rand_oben": 10.2, "innen": 7.4, "grund": 4.6, "fuss": 8.0, "fuss_oben": 9.0, "schaft": 8.6, "schale_bauch": 8.8,
              "schale_lippe": 9.2, "schale_rand": 10.0, "schale_oben": 11.0, "schale_innen": 6.5, "schale_grund": 5.5, "hals": 8.8,
              "platte_unten": 8.6, "platte": 10.0, "platte_oben": 9.6, "ausguss": 10.4, "hund_rumpf": 10.6, "hund_kopf": 11.0,
+             "speier": 10.0, "loch": 1.6, "spitze": 10.4, "sims_fase": 11.0,
              "hund_ohr": 10.6, "hund_lauf": 10.8, "hund_keule": 10.8, "boden": 2.0}
     S = np.zeros((H, W))
     for name, g in grund.items():
@@ -426,7 +513,7 @@ def malen_stein(P, N, T):
     auf("schale_bauch", 0, pfeifen)
 
     def lippe(a, X, Y, l):
-        return np.where(Y == 0, a - 2.4, a)
+        return np.where(Y == 0, a - 2.4, a) if HUND else np.maximum(a, 8.4) - 1.0 * (Y == 0)
     auf("schale_lippe", 0, lippe)
 
     def kanne(a, X, Y, l):                                               # eine Hohlkehle je Seite des Schafts
@@ -439,7 +526,38 @@ def malen_stein(P, N, T):
     netz = rauschen(P[s].reshape(-1, 3), 7.0, SEED + 5).reshape(h, b)
     S[s] = np.where(np.abs(netz - 0.5) < 0.045, 2.0, S[s] + 1.0 * (np.abs(netz - 0.5) < 0.12))
 
-    # Hund und Ausguesse: Augen, Nase, Halsband mit Stern, Maulspalt - ueber den Ort am Modell
+    (malen_hund if HUND else malen_spitze)(S, P, N, T, scharte)
+    return S
+
+
+def malen_spitze(S, P, N, T, scharte):
+    """Quellstein-Spitze: Grate als helle Kanten, Spuren von Regen; Speier: nasse Rinne, dunkles Loch, helle Lippe."""
+    sp = T == TAGS.index("spitze")
+    for seite, (x, y, b) in HELM_FELD.items():
+        hoch = slice(y, y + int(round((HELM[-1][2] - HELM[0][2]) * D * 1.03)))
+        s = (hoch, slice(x, x + b))
+        X, Y = np.meshgrid(np.arange(b) - b / 2, np.arange(hoch.stop - hoch.start) + 0.5)
+        hoehe = HELM[0][2] + Y / D / 1.03
+        halb = [c if seite % 2 == 0 else (a - c) / math.sqrt(2) for a, c, _ in HELM]
+        w = np.interp(hoehe, [z[2] for z in HELM], halb) * D
+        m = sp[s]
+        if seite % 2 == 0:
+            S[s] += m * (np.abs(X) > w - 1.2) * np.where(scharte[s] > 0.62, -1.2, 1.5)
+            S[s] += m * ((np.abs(hoehe - HELM[1][2]) < 0.009) * 1.8 - (hoehe < HELM[1][2] - 0.009) * 1.0)      # Knick: helle Kante, Trommel darunter dunkler
+        else:
+            S[s] -= m * 2.2                                              # Fasen dunkler: die Kanten lesen sich aus der Ferne
+        S[s] -= m * (hoehe < HELM[0][2] + 0.03) * 1.6                    # Fuge ueber dem Sims
+    aus = T == TAGS.index("speier")
+    gx, gy, gz = np.abs(P[..., 0]), P[..., 2], np.abs(P[..., 1])
+    laengs, quer = np.maximum(gx, gz), np.minimum(gx, gz)
+    S[aus & (N[..., 2] > 0.8) & (gy < 1.29) & (quer < 0.055)] = 5.0                       # Rinnengrund, nass
+    S[aus & (N[..., 2] > 0.8) & (gy > 1.30)] += 1.6                      # Oberkante der Wangen
+    S[aus & (laengs > 0.515) & (N[..., 2] < 0.8) & (quer > 0.03)] += 1.0        # Stirn
+    S[aus & (quer < 0.012) & (N[..., 2] < 0)] += 1.8                      # Kielgrat
+
+
+def malen_hund(S, P, N, T, scharte):
+    """Hund und Hundekoepfe: Augen, Nase, Halsband, Maulspalt - ueber den Ort am Modell."""
     gx, gy, gz = P[..., 0], P[..., 2], -P[..., 1]                        # Spiel-Achsen
     hk = T == TAGS.index("hund_kopf")
     ax, up = np.array((0, math.sin(math.radians(16)), math.cos(math.radians(16)))), np.array((0, math.cos(math.radians(16)), -math.sin(math.radians(16))))
@@ -463,7 +581,6 @@ def malen_stein(P, N, T):
     S[aus & (np.hypot(tl - 0.122, hoch - 0.055) < 0.017) & (quer > 0.02)] = 2.0                    # Augen
     S[aus & (tl > 0.238) & (hoch > 0.004)] = 4.5                                                   # Nase
     S[aus & (hoch < -0.02) & (N[..., 2] > 0.3) & (tl > 0.0)] = 3.0                                  # Rachen (Oberseite Unterkiefer)
-    return S
 
 
 def moos_maske(P, N, T, ao):
@@ -516,6 +633,46 @@ def malen_wasser(k):
     return img
 
 
+MUENZE = """
+..2222..
+.223333.
+22334433
+22344333
+23343334
+23333344
+.333344.
+..4444..
+""".split()                                                              # Muenze: 2 hell .. 4 dunkel, Licht von links oben, flache Praegung
+
+
+def malen_wasser_frei(k):
+    """Bild k des halben Beckens: ruhige, unregelmaessige Wellen (Hoehenlinien eines Rauschens wandern), Unruhe und Schaum nur
+    um die zwei Aufschlaege. Die Muenzen sind eigene kleine Koerper (muenzen_legen)."""
+    x0, y0, x1, y1 = WASSER
+    X, Y = np.meshgrid(np.arange(x1 - x0) + 0.5, np.arange(y1 - y0) + 0.5)
+    aussen, laengs = X / (x1 - x0) * HALB_U, (Y / (y1 - y0) * 2 - 1) * HALB_V
+
+    def rau(f, seed):                                                    # punktsymmetrisch: am Schnitt der Haelften nahtlos
+        a = np.stack([aussen, laengs, np.zeros_like(aussen)], -1).reshape(-1, 3)
+        return (rauschen(a, f, seed, 2) + rauschen(-a, f, seed, 2)).reshape(X.shape) / 2
+    d = np.full(X.shape, 9.0)
+    for w in (90 - 22.5, 180 - 22.5):                                    # Aufschlaege der Strahlen in dieser Haelfte
+        d = np.minimum(d, np.hypot(aussen - BAHN[-1][0] * math.sin(math.radians(w)), laengs - BAHN[-1][0] * math.cos(math.radians(w))))
+    mitte = np.hypot(aussen, laengs)
+    phase = rau(3.2, SEED + 60) * 3.5 + k / 4
+    welle = np.sin(2 * math.pi * phase)
+    s = 4.05 + 0.62 * welle + 1.3 * np.clip(1 - d / 0.30, 0, 1)
+    s += 0.5 * np.sin(2 * math.pi * (d / 0.11 - k / 4 + rau(6.0, SEED + 61) * 1.2)) * np.clip(1.25 - d / 0.24, 0, 1)
+    s -= 1.0 * (mitte < 0.22) + 0.5 * (mitte < 0.29)                     # Schatten am Pfeiler
+    st = np.clip(np.round(s), 2, 6).astype(int)
+    img = np.array(RAMPS["Stoff"], float)[st]
+    rng = np.random.default_rng(SEED + 70 + k)
+    schaum = d + (np.repeat(np.repeat(rng.random((32, 16)), 2, 0), 2, 1) - 0.5) * 0.07
+    img[schaum < 0.125] = RAMPS["Stoff"][6]
+    img[schaum < 0.080] = RAMPS["Stoff"][7]
+    return img
+
+
 def malen_fall(k):
     """Bild k des Strahls: Straehnen laufen je Bild 7 Pixel nach unten (Periode 28), oben geschlossen, unten Schaum."""
     x0, y0, x1, y1 = FALL
@@ -557,9 +714,14 @@ def textur(objs, mit_schatten=True, werte=None):
     img[~belegt & (img.sum(-1) == 0)] = RAMPS["Stein"][1]
     for k in range(4):
         x0, y0, x1, y1 = WASSER
-        img[y0:y1, x0 + 32 * k:x1 + 32 * k] = malen_wasser(k)
+        img[y0:y1, x0 + 32 * k:x1 + 32 * k] = (malen_wasser if HUND else malen_wasser_frei)(k)
         x0, y0, x1, y1 = FALL
         img[y0:y1, x0 + 16 * k:x1 + 16 * k] = malen_fall(k)
+    if not HUND:
+        gold = np.array(RAMPS["Messing/Gold"], float)
+        x, y = MUENZ_FELD
+        img[y - 1:y + 9, x - 1:x + 9] = gold[2]
+        img[y:y + 8, x:x + 8] = gold[np.array([[7 - int(c) if c != "." else 2 for c in z] for z in MUENZE[::-1]])]
     img[DUNKEL[1] - 1:DUNKEL[1] + 2, DUNKEL[0] - 1:DUNKEL[0] + 2] = RAMPS["Stein"][1]
     return img
 
@@ -572,6 +734,8 @@ def bauen(coll, nass=True, mit_schatten=True, pfad=None):
     P, N, T = rastern(stein)
     ao, sch = verdeckung(stein, P, N, T)
     img = textur(objs, mit_schatten, (P, N, T, ao, sch))
+    if nass and not HUND:                                                # Muenzen liegen nur im vollen Brunnen
+        objs[1] = verbinden(objs[1], [muenzen_legen(coll, leer)])
     bild = psx.save_image("well_of_sirius", img, pfad or os.path.join(os.environ.get("TEMP", "."), "brunnen_textur.png"))
     mat = psx.export_material("well_of_sirius", bild)
     for o in objs:
@@ -587,9 +751,10 @@ def bauen(coll, nass=True, mit_schatten=True, pfad=None):
 def main():
     aus = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else HERE
     os.makedirs(aus, exist_ok=True)
+    zusatz = "_hund" if HUND else ""
     for nass, name in ((True, "bereit"), (False, "verbraucht")):
-        objs, _ = bauen(neue_szene(), nass, True, os.path.join(aus, "textur.png"))
-        psx.export_glb(objs, os.path.join(aus, "brunnen_%s.glb" % name))
+        objs, _ = bauen(neue_szene(), nass, True, os.path.join(aus, "textur%s.png" % zusatz))
+        psx.export_glb(objs, os.path.join(aus, "brunnen_%s%s.glb" % (name, zusatz)))
         for o in objs:
             k = [psx.to_game(v.co) for v in o.data.vertices]
             print("TEIL %-11s %-11s %4d Dreiecke  y %.2f bis %.2f  r %.3f" % (

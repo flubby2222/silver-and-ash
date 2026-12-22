@@ -1,4 +1,4 @@
-"""Bauteile des ueberarbeiteten Brunnens (Issue #1410): Drehkoerper, Hund, Hundekopf als Ausguss, Wasserstrahl, Wasserflaeche.
+"""Bauteile des ueberarbeiteten Brunnens (Issue #1410): Drehkoerper, Spitze, Speier, Hund, Hundekopf, Wasserstrahl, Wasserflaeche.
 
 Spiel-Achsen: x seitlich, y oben, z vorn, Meter. Winkel 0 zeigt nach vorn (+z), 90 nach +x. Jede Bauteil-Funktion legt
 geschlossene Koerper in ein psx.Part. UVs: Rechteckname (wie psx) oder eine Funktion (tag, Ecken) -> UV-Liste.
@@ -197,6 +197,91 @@ def strahl(part, grad, r0, y0, y1, breite, rect, weit=0.10, glieder=4, fuss=1.75
     for i in (0, glieder):
         neu.append(part._face([vert(p) for p in rr[i]], [(um[k], vs[i]) for k in range(4)]))
     bmesh.ops.recalc_face_normals(part.bm, faces=neu)
+
+
+def speier(part, grad, uv, uv_loch):
+    """Gotischer Speier ohne Figur: offene Rinne am Schalenrand, unten ein Kiel, vorn aufgeweitet; dahinter ein Spitzbogen-Loch
+    im Rand, aus dem das Wasser kommt. uv(ecken) -> UV-Liste, uv_loch ebenso. Liefert (Flaechen des Speiers, Flaechen des Lochs)."""
+    o, q = richtung(grad)
+
+    def ring(w, wi, oben, mitte, kiel, grund):
+        """Neun Ecken; oben, mitte, kiel, grund: (Radius, Hoehe)."""
+        def p(x, rh):
+            return q * x + o * rh[0] + V(0, rh[1], 0)
+        return [p(-w, oben), p(-w, mitte), p(0, kiel), p(w, mitte), p(w, oben), p(wi, oben), p(wi * 0.75, grund), p(-wi * 0.75, grund), p(-wi, oben)]
+
+    rr = [ring(*r) for r in SPEIER]
+    polys = [[a[k], a[(k + 1) % 9], b[(k + 1) % 9], b[k]] for a, b in zip(rr, rr[1:]) for k in range(9)]
+    for r in (rr[0], rr[-1]):
+        polys += [[r[0], r[1], r[7], r[8]], [r[4], r[5], r[6], r[3]], [r[1], r[2], r[3], r[6], r[7]]]
+    a = koerper(part, polys, uv)
+    vorn, tief = 0.394, o * 0.36 + V(0, 1.31, 0)
+    bogen = [q * x + o * vorn + V(0, y, 0) for x, y in ((-0.044, 1.275), (0.044, 1.275), (0.044, 1.318), (0, 1.352), (-0.044, 1.318))]
+    b = koerper(part, [bogen] + [[bogen[i], bogen[(i + 1) % 5], tief] for i in range(5)], uv_loch)
+    return a, b
+
+
+SPEIER = [(0.082, 0.052, (0.37, 1.338), (0.35, 1.250), (0.28, 1.140), (0.37, 1.284)),       # halbe Breite, halbe Rinne, dann
+          (0.064, 0.046, (0.455, 1.318), (0.460, 1.244), (0.430, 1.182), (0.455, 1.270)),   # (Radius, Hoehe) von Oberkante,
+          (0.086, 0.060, (0.528, 1.306), (0.545, 1.244), (0.515, 1.190), (0.552, 1.254))]   # Seitenknick, Kiel, Rinnengrund
+
+
+def helm(part, stufen, uv):
+    """Facettierte Spitze: Quadrat mit gefasten Ecken, stufen [(halbe Breite, halbe Breite der Hauptseite, Hoehe)], zuletzt der
+    Pol (0, 0, Hoehe). uv(ecken, stufe, seite) mit Seite 0 bis 7 (gerade = Hauptseite, Winkel 45 * seite)."""
+    def ecken(a, c, y):
+        return [V(x, y, z) for x, z in ((-c, a), (c, a), (a, c), (a, -c), (c, -a), (-c, -a), (-a, -c), (-a, c))]
+    rr = [ecken(*s) for s in stufen[:-1]]
+    pol = V(0, stufen[-1][2], 0)
+    polys, wo = [list(reversed(rr[0]))], [(None, 0)]
+    for i, r in enumerate(rr):
+        for k in range(8):
+            k2 = (k + 1) % 8
+            polys.append([r[k], r[k2], pol] if i == len(rr) - 1 else [r[k], r[k2], rr[i + 1][k2], rr[i + 1][k]])
+            wo.append((i, k))
+    lauf = iter(wo)
+    return koerper(part, polys, lambda ps: uv(ps, *next(lauf)))
+
+
+def muenze(part, grad, r, y, gross, dreh, uv_mitte, uv_radius, uv_rand):
+    """Liegende Muenze: Sechseck, 8 mm ueber dem Untergrund, darunter spitz zulaufend (steckt unsichtbar im Untergrund).
+    uv_mitte/uv_radius (u, v): Ausschnitt der Praegung, uv_rand: dunkler Texel fuer die Kante."""
+    m = richtung(grad)[0] * r + V(0, y, 0)
+    e = [m + eck(gross, 0.008, k, 6, dreh) for k in range(6)]
+    oben = [(uv_mitte[0] + uv_radius[0] * math.sin(math.pi * k / 3), uv_mitte[1] + uv_radius[1] * math.cos(math.pi * k / 3)) for k in range(6)]
+    lauf = iter([oben] + [[uv_rand] * 3] * 6)
+    return koerper(part, [e] + [[e[k], e[(k + 1) % 6], m - V(0, 0.02, 0)] for k in range(6)], lambda ps: next(lauf))
+
+
+def strahl_bahn(part, grad, bahn, rect):
+    """Wasser entlang einer Bahn [(Radius, Hoehe, halbe Breite, Tiefe)]: rautenfoermiger Querschnitt senkrecht zur Bahn.
+    rect: UV-Rechteck, u quer ueber die Vorderseite, v einmal ueber die ganze Laenge (oben = Anfang)."""
+    o, q = richtung(grad)
+    u0, v0, u1, v1 = rect
+    laenge = [0.0]
+    for a, b in zip(bahn, bahn[1:]):
+        laenge.append(laenge[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    rr, vs = [], []
+    for i, (r, y, w, t) in enumerate(bahn):
+        a, b = bahn[max(0, i - 1)], bahn[min(len(bahn) - 1, i + 1)]
+        dr, dy = b[0] - a[0], b[1] - a[1]
+        l = math.hypot(dr, dy)
+        n = o * (-dy / l) + V(0, dr / l, 0)                                  # nach aussen und oben
+        c = o * r + V(0, y, 0)
+        rr.append([c - q * w, c + n * t, c + q * w, c - n * 0.010])
+        vs.append(v1 + (v0 - v1) * laenge[i] / laenge[-1])
+    um = (u0, (u0 + u1) / 2, u1, (u0 + u1) / 2)
+    uvs, polys = [], []
+    for i in range(len(rr) - 1):
+        for k in range(4):
+            k2 = (k + 1) % 4
+            polys.append([rr[i][k], rr[i][k2], rr[i + 1][k2], rr[i + 1][k]])
+            uvs.append([(um[k], vs[i]), (um[k2], vs[i]), (um[k2], vs[i + 1]), (um[k], vs[i + 1])])
+    for i in (0, len(rr) - 1):
+        polys.append(rr[i])
+        uvs.append([(um[k], vs[i]) for k in range(4)])
+    lauf = iter(uvs)
+    return koerper(part, polys, lambda ps: next(lauf))
 
 
 def wasser_kegel(part, r, y, y_tief, uv, n=8, rot=22.5, halbe=True):
