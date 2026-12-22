@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.Tests.Logging;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
 
@@ -175,5 +177,48 @@ public class ClipRecorderTests
         Assert.Equal(0, recorder.Count);
         Assert.Null(recorder.Format);
         Assert.Null(recorder.Take());
+    }
+
+    // Stands in for a graphics driver without one of the OpenGL functions.
+    private sealed class UnsupportedCamera : IClipCamera
+    {
+        public int Asked { get; private set; }
+
+        public void Shoot(int width, int height)
+        {
+            Asked++;
+            throw new NotSupportedException("OpenGL has no glBlitFramebuffer.");
+        }
+
+        public void Fetch(Span<byte> target) => throw new InvalidOperationException("Nothing was ordered.");
+    }
+
+    [Fact]
+    public void A_driver_that_cannot_take_pictures_costs_the_recording_only_and_it_is_said_once()
+    {
+        using var folder = new TemporaryDirectory();
+        var unsupported = new UnsupportedCamera();
+        string file;
+        using (var log = FileLog.Start(folder.Path))
+        {
+            var recorder = new ClipRecorder(unsupported, log);
+            for (var i = 0; i < 40; i++)
+            {
+                recorder.Frame(run, Format, At60);
+            }
+
+            // Neither a new run nor a new window shape tries again.
+            recorder.Frame(new object(), new ClipFormat(8, 2, 15), At60);
+
+            Assert.Equal(1, unsupported.Asked);
+            Assert.Equal(0, recorder.Count);
+            Assert.Null(recorder.Format);
+            Assert.Null(recorder.Take());
+            file = log.FilePath;
+        }
+
+        var lines = File.ReadAllLines(file);
+        Assert.Single(lines, line => line.Contains("[ERROR] Clip: the recording is off"));
+        Assert.Contains(lines, line => line.Contains("OpenGL has no glBlitFramebuffer."));
     }
 }

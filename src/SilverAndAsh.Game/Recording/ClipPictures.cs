@@ -1,39 +1,39 @@
 using Raylib_cs;
-using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Game.Recording;
 
 /// <summary>
-/// Writes a recording as single PNG pictures, frame-000.png being the oldest (issue #1038). It stands in until the GIF
-/// writer of issue #1039 takes its place. Runs beside the game: only work for the processor, nothing for the graphics card.
+/// Turns one picture of a recording into the bytes of a PNG file (issue #1038); the files themselves are written by
+/// <see cref="Core.Presentation.ClipPictureFiles"/>. Only work for the processor, nothing for the graphics card.
 /// </summary>
 internal static unsafe class ClipPictures
 {
-    public static void Write(ClipSnapshot clip, string folder)
+    /// <summary>The PNG file of an RGBA picture, rows from top to bottom; null if Raylib cannot make one.</summary>
+    public static byte[]? Png(byte[] pixels, int width, int height)
     {
-        Directory.CreateDirectory(folder);
-        var (width, height, _) = clip.Format;
-        for (var index = 0; index < clip.Frames.Count; index++)
+        ReadOnlySpan<byte> type = ".png\0"u8;
+        fixed (byte* data = pixels)
+        fixed (byte* fileType = type)
         {
-            var frame = clip.Frames[index];
-
-            // The screen's alpha means nothing; a picture with it would be see-through in places.
-            for (var alpha = ClipFormat.BytesPerPixel - 1; alpha < frame.Length; alpha += ClipFormat.BytesPerPixel)
+            var image = new Image
             {
-                frame[alpha] = byte.MaxValue;
+                Data = data, Width = width, Height = height, Mipmaps = 1, Format = PixelFormat.UncompressedR8G8B8A8,
+            };
+            var size = 0;
+            var file = Raylib.ExportImageToMemory(image, (sbyte*)fileType, &size);
+            if (file is null)
+            {
+                return null;
             }
 
-            var path = Path.Combine(folder, $"frame-{index:000}.png");
-            fixed (byte* data = frame)
+            // The memory is Raylib's: copy it, then give it back.
+            try
             {
-                var image = new Image
-                {
-                    Data = data, Width = width, Height = height, Mipmaps = 1, Format = PixelFormat.UncompressedR8G8B8A8,
-                };
-                if (!Raylib.ExportImage(image, path))
-                {
-                    throw new IOException($"Could not write '{path}'.");
-                }
+                return new ReadOnlySpan<byte>(file, size).ToArray();
+            }
+            finally
+            {
+                Raylib.MemFree(file);
             }
         }
     }

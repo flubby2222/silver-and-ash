@@ -1,3 +1,5 @@
+using SilverAndAsh.Core.Logging;
+
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
@@ -6,7 +8,10 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 public interface IClipCamera
 {
-    /// <summary>Orders a picture of the screen as drawn right now, scaled to this size. It replaces one not fetched.</summary>
+    /// <summary>
+    /// Orders a picture of the screen as drawn right now, scaled to this size. It replaces one not fetched. A camera that
+    /// cannot work at all on this machine throws <see cref="NotSupportedException"/>.
+    /// </summary>
     void Shoot(int width, int height);
 
     /// <summary>Writes the ordered picture into <paramref name="target"/> (RGBA, rows from top to bottom).</summary>
@@ -17,7 +22,7 @@ public interface IClipCamera
 /// Keeps the last <see cref="ClipFormat.Seconds"/> seconds of play (issue #1038): when a picture is due, and what goes into
 /// the <see cref="ClipBuffer"/>. Presentation only; the simulation never sees it.
 /// </summary>
-public sealed class ClipRecorder(IClipCamera camera)
+public sealed class ClipRecorder(IClipCamera camera, FileLog? log = null)
 {
     // Sums of frame times end a hair short of the interval; without this a picture would come a frame late.
     private const float Tolerance = 0.001f;
@@ -26,6 +31,7 @@ public sealed class ClipRecorder(IClipCamera camera)
     private object? run;
     private float waited;
     private bool ordered;
+    private bool unsupported;
 
     /// <summary>How many pictures are kept (an ordered one not yet fetched does not count).</summary>
     public int Count => buffer?.Count ?? 0;
@@ -41,6 +47,11 @@ public sealed class ClipRecorder(IClipCamera camera)
     public void Frame(object playing, ClipFormat format, float frameSeconds)
     {
         ArgumentNullException.ThrowIfNull(playing);
+        if (unsupported)
+        {
+            return;
+        }
+
         var interval = 1f / format.FramesPerSecond;
         if (buffer is null || buffer.Format != format)
         {
@@ -61,7 +72,11 @@ public sealed class ClipRecorder(IClipCamera camera)
         }
 
         Collect();
-        camera.Shoot(format.Width, format.Height);
+        if (!TryShoot(format))
+        {
+            return;
+        }
+
         ordered = true;
 
         // What is over counts towards the next picture; after a long stall there is no catching up.
@@ -81,6 +96,23 @@ public sealed class ClipRecorder(IClipCamera camera)
         buffer = null;
         run = null;
         ordered = false;
+    }
+
+    // A driver without what the camera needs costs the recording, never the game: off for good, said once.
+    private bool TryShoot(ClipFormat format)
+    {
+        try
+        {
+            camera.Shoot(format.Width, format.Height);
+            return true;
+        }
+        catch (NotSupportedException exception)
+        {
+            unsupported = true;
+            Stop();
+            log?.Error("Clip: the recording is off, this graphics driver cannot take its pictures.", exception);
+            return false;
+        }
     }
 
     // The first picture of a fresh recording is due at once, and the wait counts from it.

@@ -26,7 +26,7 @@ internal sealed class ClipRecording : IDisposable
     {
         this.folder = folder;
         this.log = log;
-        recorder = new ClipRecorder(camera);
+        recorder = new ClipRecorder(camera, log);
     }
 
     /// <summary>The memory a full recording in its present shape takes; 0 while there is none.</summary>
@@ -73,7 +73,7 @@ internal sealed class ClipRecording : IDisposable
         }
 
         var target = Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture));
-        writing = Task.Run(() => Write(clip, target));
+        writing = Task.Run(() => ClipPictureFiles.Write(clip, target, ClipPictures.Png, log));
     }
 
     /// <summary>Waits for a recording still being written, then lets the card's memory go.</summary>
@@ -81,20 +81,5 @@ internal sealed class ClipRecording : IDisposable
     {
         writing.Wait();
         camera.Dispose();
-    }
-
-    // A full disk or a locked folder costs the recording, never the game.
-    private void Write(ClipSnapshot clip, string target)
-    {
-        try
-        {
-            ClipPictures.Write(clip, target);
-            log?.Info($"Clip: {clip.Frames.Count} pictures of {clip.Format.Width} x {clip.Format.Height}, "
-                + $"{clip.Format.FramesPerSecond} per second, in '{target}'.");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            log?.Error($"Clip: could not write the pictures into '{target}'.", exception);
-        }
     }
 }

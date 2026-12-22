@@ -127,7 +127,7 @@ internal sealed unsafe class ScreenCamera : IClipCamera, IDisposable
         fixed (sbyte* start = ascii)
         {
             var address = Rlgl.GetProcAddress(start);
-            return address is not null ? address : throw new InvalidOperationException($"OpenGL has no {name}.");
+            return address is not null ? address : throw new NotSupportedException($"OpenGL has no {name}.");
         }
     }
 }
