@@ -9,7 +9,7 @@ stake_crossbow_loaded.glb ist die gespannte Waffe (Bogenspitzen nach hinten gebo
 armbrust-a-eisen.glb. stake_crossbow_relaxed.glb ist die entspannte: Bogen fast gerade, Sehne gerade zwischen den Spitzen vor dem
 Schaft. Die Knoten sind in beiden Dateien dieselben und gleich aufgebaut (die Teile des Spiels stehen in StakeCrossbowPose.Parts).
 Rundum geschlossen (jede Kante gehoert zu genau zwei Flaechen, vor dem Schreiben geprueft), keine Hand: das Spiel nimmt den
-Aermel der Pistole (pistol_hand.glb), wie die Probe ihn fuer die Ich-Sicht dazugestellt hat.
+Aermel der alten Pistolenhand (old_pistol_hand.glb, seit #1358; vorher pistol_hand.glb), wie die Probe ihn fuer die Ich-Sicht dazugestellt hat.
 
 Masstab: die Probe backt 1,8 x 0,72 = 1,3 ein; das ist fuer eine so breite Waffe zu gross (Regel fuer breite Waffen in der Art Bible,
 Abschnitt "Breite Waffen in der Ich-Sicht"). Die Spieldateien backen 1,8 x SHRINK (0,42), siehe SHRINK unten. Formen, Farben und Textur sind

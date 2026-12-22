@@ -1,0 +1,16 @@
+DATEI D:/Game/.claude/worktrees/agent-a6f80de9dcbb28d5f/design/proben/grafik/pistole-griff-1358/runde-2/D2/pistol.glb
+PRUEF BESTANDEN Laufspitze zum Holz: 0.19 mm-Einheiten (Grenze 0.4)
+PRUEF FEHLER    Seitenplatte #1: Rand liegt im Holz, groesster Abstand 2.34 (Grenze 0.05)
+PRUEF FEHLER    Seitenplatte #1 (x -9.1): weiteste Ecke 2.39 von der Holzflaeche (Grenze 0.5)
+PRUEF BESTANDEN Seitenplatte #3: Rand liegt im Holz, groesster Abstand 0.00 (Grenze 0.05)
+PRUEF FEHLER    Seitenplatte #3 (x +9.1): weiteste Ecke 2.39 von der Holzflaeche (Grenze 0.5)
+PRUEF FEHLER    Kappe #0: Kragenrand liegt im Holz, groesster Abstand 0.93 (Grenze 0.05)
+PRUEF GESAMT FEHLER
+DATEI D:/Game/.claude/worktrees/agent-a6f80de9dcbb28d5f/design/proben/grafik/pistole-griff-1358/runde-3/D3/pistol.glb
+PRUEF BESTANDEN Laufspitze zum Holz: 0.19 mm-Einheiten (Grenze 0.4)
+PRUEF BESTANDEN Seitenplatte #1: Rand liegt im Holz, groesster Abstand 0.00 (Grenze 0.05)
+PRUEF BESTANDEN Seitenplatte #1 (x -9.7): weiteste Ecke 0.44 von der Holzflaeche (Grenze 0.5)
+PRUEF BESTANDEN Seitenplatte #2: Rand liegt im Holz, groesster Abstand 0.00 (Grenze 0.05)
+PRUEF BESTANDEN Seitenplatte #2 (x +9.7): weiteste Ecke 0.44 von der Holzflaeche (Grenze 0.5)
+PRUEF BESTANDEN Kappe #0: Kragenrand liegt im Holz, groesster Abstand 0.00 (Grenze 0.05)
+PRUEF GESAMT BESTANDEN

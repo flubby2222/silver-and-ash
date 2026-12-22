@@ -40,6 +40,9 @@ internal sealed class WeaponModels : IDisposable
 
     public TexturedModel? PistolHand { get; }
 
+    /// <summary>The old pistol hand (<see cref="WeaponPose.OldHandFile"/>) for the crossbow, the long weapons and the knives; null if the file is missing.</summary>
+    public TexturedModel? OldHand { get; private set; }
+
     /// <summary>The models of the rifle and the blunderbuss (issue #859), by weapon; a weapon whose file is missing has none (the boxes then).</summary>
     public IReadOnlyDictionary<WeaponKind, TexturedModel> LongWeapons => _long;
 
@@ -92,6 +95,7 @@ internal sealed class WeaponModels : IDisposable
             TexturedModel.TryLoad(Path.Combine(directory, "pistol.glb"), WeaponPose.PistolParts, log),
             TexturedModel.TryLoad(Path.Combine(directory, "pistol_hand.glb"), WeaponPose.HandParts, log));
 
+        models.OldHand = TexturedModel.TryLoad(Path.Combine(directory, WeaponPose.OldHandFile), WeaponPose.HandParts, log);
         models.LoadCrossbow(directory, log);
         models.LoadKnives(directory, log);
         models.LoadLongWeapons(directory, log);
@@ -176,6 +180,7 @@ internal sealed class WeaponModels : IDisposable
     public void Dispose()
     {
         KnifeHand?.Dispose();
+        OldHand?.Dispose();
         Knife?.Dispose();
         foreach (var model in _long.Values)
         {
