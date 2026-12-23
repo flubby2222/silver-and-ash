@@ -26,7 +26,7 @@ Für das Spiel gelten die Namen aus `docs/glossar.md`.
 
 ## Ergebnis
 
-- Ein Protokoll im Repository: `docs/qualitaet/architektur-<datum>.md` mit höchstens zehn Befunden. Form und Grenzen stehen in `docs/qualitaet/README.md`, Abschnitt *Architektur-Durchsicht*.
+- Ein Protokoll im Repository: `docs/qualitaet/architektur-<datum>.md` mit höchstens zehn Befunden. Suchliste, Form und Grenzen stehen in `docs/qualitaet/README.md`, Abschnitt *Architektur-Durchsicht*; die Suchliste gilt quer über `Core` und `Game`, nicht nur in den Schwerpunkten.
 - Dazu für den Menschen ein Bildbericht mit höchstens fünf Kandidaten und einer Top-Empfehlung, außerhalb des Repositorys.
 - Der CRAP-Bericht für `Core` (`python tools/crap-report.py`) als zweite Quelle.
 - Nach dem Urteil des Menschen: Aufräum-Issues.
@@ -35,11 +35,12 @@ Für das Spiel gelten die Namen aus `docs/glossar.md`.
 
 ### 1. Eingrenzen
 
-Ein Umbau lohnt sich dort, wo sich der Code weiter ändern wird. Deshalb zuerst die Schwerpunkte bestimmen:
+Ein Umbau lohnt sich dort, wo sich der Code weiter ändern wird. Deshalb zuerst die Schwerpunkte bestimmen. Der *Zeitraum* ist am Meilenstein-Ende der Meilenstein, bei einer Kalender-Runde die Zeit seit dem letzten Protokoll:
 
-- `git log --oneline --name-only` über den Meilenstein: Welche Dateien kommen immer wieder vor?
+- `git log --oneline --name-only` über den Zeitraum: Welche Dateien kommen immer wieder vor?
 - CRAP-Bericht: Welche Methoden sind zugleich verzweigt und schwach getestet?
-- Befunde der Reviews im Meilenstein, die sich wiederholt haben.
+- Befunde der Reviews im Zeitraum, die sich wiederholt haben.
+- Das vorige Protokoll `docs/qualitaet/architektur-<datum>.md`: Wie steht es um die früheren Befunde?
 
 Dann die ADRs in `docs/entscheidungen/` lesen, die den Bereich betreffen. Was dort entschieden ist, wird nicht neu aufgerollt.
 
@@ -56,9 +57,11 @@ Den Code der Schwerpunkte lesen und notieren, wo es hakt:
 - Wo greift eine Klasse an der Schnittstelle vorbei in eine eng verzahnte andere, sodass eine Änderung auf der einen Seite die andere bricht (undichte Naht; *Naht* = die Stelle, an der zwei Module aneinanderstoßen)?
 - Wo wurde eine reine Funktion (gleiche Eingabe, gleiches Ergebnis, keine Nebenwirkung) nur zum Testen herausgezogen, während die Fehler im Aufruf stecken, den kein Test prüft?
 
-Jeder Kandidat braucht einen Beleg: Datei, Stelle, und ein Fall aus dem Meilenstein, in dem es Zeit gekostet hat. Ohne Beleg kein Kandidat.
+Jeder Kandidat braucht einen Beleg: Datei, Stelle, und ein Fall aus dem Zeitraum, in dem es Zeit gekostet hat. Ohne Beleg kein Kandidat.
 
 ### 3. Bildbericht
+
+Zuerst das Protokoll nach `docs/qualitaet/README.md` schreiben, dann den Bildbericht.
 
 Eine einzelne HTML-Datei ohne Skripte oder Stile von fremden Servern, im Arbeitsordner außerhalb des Repositorys. Je Kandidat eine Karte:
 
