@@ -139,6 +139,10 @@ def iron(seed, ramp=None, rust=True, bands=True):
             r = N(h, w, 5, 4, seed + 4)
             col = np.where(((r > 0.74) & (V_ > 0.1) & (V_ < 0.9))[..., None], np.where((r > 0.84)[..., None], HOLZ[3], HOLZ[2]), col)
         if bands:
+            # #1378: Diese gestrichelten Endbaender sind der Zebrastreifen am Schloss des Gewehrs (hinteres Laufende,
+            # 4-Pixel-Takt rund um den Lauf), ebenso die Streifen an den Wippenspitzen der Armbrust und den Ringen der
+            # Donnerbuechse. Geprueft: mit bands=False sind sie weg (design/proben/grafik/waffenstellen-1378/
+            # gewehr-zebra-ursache.png). Hier nicht geaendert: Gewehr und Donnerbuechse werden neu gemacht.
             band = (V_ < 0.055) | (V_ > 0.945)
             col = np.where((band & (((U * 16) % 1.0) < 0.5))[..., None], EIS[6], col)
         return col
