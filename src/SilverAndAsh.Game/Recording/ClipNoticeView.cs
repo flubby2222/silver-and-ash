@@ -25,8 +25,14 @@ internal static class ClipNoticeView
         }
 
         var alpha = MathF.Min(1f, saving.NoticeSecondsLeft / FadeOutSeconds);
-        Line(saving.Headline, top, ClipNoticeLayout.HeadlineSize, alpha);
-        Line(saving.Detail, top + ClipNoticeLayout.HeadlineSize + ClipNoticeLayout.LineGap, ClipNoticeLayout.DetailSize, alpha);
+        Draw(saving.Headline, saving.Detail, alpha, top);
+    }
+
+    /// <summary>The two lines of the notice, starting on line <paramref name="top"/> of the window.</summary>
+    public static void Draw(string headline, string detail, float alpha, int top)
+    {
+        Line(headline, top, ClipNoticeLayout.HeadlineSize, alpha);
+        Line(detail, top + ClipNoticeLayout.HeadlineSize + ClipNoticeLayout.LineGap, ClipNoticeLayout.DetailSize, alpha);
     }
 
     private static void Line(string text, int y, int fontSize, float alpha)
