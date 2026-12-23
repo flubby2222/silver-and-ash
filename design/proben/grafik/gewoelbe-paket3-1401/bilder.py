@@ -401,6 +401,20 @@ def treppenanschluss_holz():
                   [("vom Raum", (1.9, 1.6, 0.6), (4.2, 2.3, -2.0)), ("von unten schräg", (2.2, 1.4, -3.4), (4.1, 2.5, -1.7)), ("von der Empore", (3.0, 4.6, -4.6), (4.4, 3.2, -1.7))])
 
 
+def _alter_fuss(liste):
+    """Aufstellung wie bis Commit 4aada2cd: kurzer Pfosten neben der Holzwange (Tester-Befund B1)."""
+    return [(n[:-5], (o[0], 0.5625, o[2]), g) if n.endswith("_lang") else (n, o, g) for n, o, g in liste]
+
+
+@bild
+def pfostenfuss_vorher_nachher():
+    """Unterer Gelaenderpfosten der Holztreppe: vorher 9,4 cm Luft, nachher auf der Antrittsstufe."""
+    neu = szenen.raum8(*HOLZ)
+    return reihen([("Vorher", _alter_fuss(neu), MODELLE), ("Nachher", neu, MODELLE)],
+                  [("tief, von der Seite, 1,3 m", (2.9, 0.29, 1.85), (4.2, 0.45, 1.85), 45), ("schräg von vorn, 1,5 m", (3.2, 0.75, 2.95), (4.15, 0.45, 1.85), 45),
+                   ("Augenhöhe, 3 m", (2.0, 1.6, 3.6), (4.6, 0.8, 1.0), 60)])
+
+
 @bild
 def kneiftest():
     """Aus 10 m auf ein Achtel verkleinert: gross und klein. Die Holzflaeche darf kein Muster zeigen."""

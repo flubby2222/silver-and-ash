@@ -17,6 +17,15 @@ Erzeugt mit `modelle_bauen.py` (Blender 5.3, Aufruf im Kopf des Skripts, etwa 3 
 3. **Die Säule am Treppenkopf** ragt bis 0,375 m vor die Mauerflucht und braucht dort einen Festkörper.
 4. **Blender-Nachbau statt Spielbild:** Fackeln, Effekte und HUD fehlen in allen Bildern, Flimmern in Bewegung ist ungeprüft.
 5. **Durchschuss (#1406):** Freier Anteil siehe *Schüsse*; die Kollision dafür gibt es noch nicht.
+6. **Lichte Höhe unter den Emporen:** Das Issue nennt 2,75 m frei, das hält keine Empore überall ein. 2,75 m ist die Unterseite der Platte; Rippen, Balken und Konsolen hängen tiefer. Gebaut ist nichts daran, zu entscheiden sind Kollision und Kamera (Augenhöhe 1,6 m, Sprung). Gemessen an den Modellen ohne Säulen daneben (`anschluss_pruefen.py` mit `~raum8:empore,gurtbogen_empore` und den anderen Szenen), in Metern:
+
+| Empore | überwiegend frei | niedrigste Stellen |
+|---|---|---|
+| Stein A (Gewölbe) | **2,25 bis 2,75:** drei Viertel der Fläche 2,50 bis 2,75, ein Fünftel 2,25 bis 2,50; im Quadrat von 2 m um die Feldmitte mindestens 2,45 | 1,97 am Bogenanfang neben den Säulen, 6 % der Fläche unter 2,25. Praktisch nirgends mehr als 2,75 |
+| Stein B (Kragsteine) | 2,75 zwischen den Kragsteinen | 2,00 an den Kragsteinen, dicht an der Wand |
+| Holz A (Unterzug) | 2,94 unter den Dielen, 2,75 unter den Deckenbalken | **2,44 unter dem Unterzug**, 2,00 an seinen Konsolen |
+| Holz B (Ständer) | wie Holz A | 2,50 unter dem Unterzug, 2,31 unter dem Sattelholz; Kopfbänder setzen am Ständer auf 1,72 an. Die Ständer stehen frei im Raum |
+| Holz C (Streben) | 2,94 unter den Dielen, 2,75 unter den Deckenbalken | 2,50 unter den Kragbalken; die Streben steigen von 1,56 an der Wand auf 2,53 in 1,6 m Abstand, ihr Kragstein beginnt auf 1,00 |
 
 ## Fassungen
 
@@ -38,9 +47,15 @@ Endhöhe 6 m im Kampfraum (Säule 3 m, Gewölbe 3 m), 8 m in der Halle mit Empor
 | Treppenkopf B | `treppenkopf_gesims_l`, `_r` | 52 | Gesims und Kragstein statt Säule |
 | Geländer Stein (**Empfehlung**) | `gelaender_stein_1`, `_2`, `_treppe` | 140, 244, 428 | Kante und Aufgang |
 | Geländer Eisen | `gelaender_eisen_1`, `_2`, `_treppe` | 164, 308, 544 | zur Holzempore |
-| Endstücke | `endpfosten_*`, `treppenpfosten_*` | Stein 36, Eisen 64, Holz 32 | wo das Geländer endet oder abbiegt |
+| Endstücke | `endpfosten_*`, `treppenpfosten_*` | Stein 36, Eisen 64, Holz 32 | wo das Geländer endet oder abbiegt; unten an der Holztreppe die Fassungen `treppenpfosten_stein_lang` und `_eisen_lang`, siehe *Nachtrag* |
 
 **Warum diese Empfehlungen:** Säule A setzt die vorhandene Rundsäule fort. Steinempore A zeigt ihr Tragwerk schon von der Tür aus. Holzempore A lässt den Platz darunter zum Kämpfen frei. Das Steingeländer gehört zum Bau; das Eisen gehört zur später eingebauten Holzempore.
+
+## Nachtrag zu Runde 3: unterer Pfosten der Holztreppe
+
+Der Tester fand, dass der untere Eisenpfosten an der Holztreppe nichts trug: Er ragte über das Ende der Wange hinaus, 9,4 cm über der Antrittsstufe (`pfostenfuss_vorher_nachher.png`). Mit Steingeländer war es derselbe Fehler, bis 34 cm Luft. Jetzt gehören zur Holztreppe eigene untere Pfosten: `treppenpfosten_eisen_lang` steht auf der Antrittsstufe (y 0,25), `treppenpfosten_stein_lang` auf dem Boden (y 0). An der Steintreppe bleiben `treppenpfosten_eisen` und `_stein` in der Mauerwange. Welcher Pfosten wohin gehört, steht in `szenen.py`, Tabelle `UNTEN`. `anschluss_pruefen.py` prüft das mit der Regel `STEHT`: Die Fußfläche muss zum größten Teil aufliegen, und zwar rings um die Mitte.
+
+An der Holzempore A mit Steintreppe steht die Säule am Treppenkopf 1/64 m näher an der Wand als sonst (x ±3,953 statt ±3,9375), sonst flimmert ihr Block an der Seite eines Deckenbalkens. Der Unterzug läuft dort in ihr Kapitell wie an den Raumsäulen.
 
 ## Runde 3
 
@@ -69,9 +84,25 @@ Nachgebessert sind Holz, Eisen und der obere Anschluss der Treppen. Dafür haben
 
 ## Prüfungen
 
-- `tools/models/anschluss_pruefen.py` mit `szenen.py`: 10 Aufstellungen ohne Fehler. 9 davon lassen sich mit den Modellen hier prüfen; die zehnte (`raum8+stein_gewoelbe+stein+stein+saeule_rund+gesims`) braucht den Treppenkopf B, der erst gebaut werden muss (siehe *Nachbauen*). Die Gegenprobe verschiebt 110-mal ein Teil. Der volle Lauf übersah 6 davon: Dem Eisengeländer fehlte eine Auflagerregel (1), am Treppenkopf der Steintreppe trägt der Gurtbogen dieselbe Ecke mit (5). Mit den neuen Regeln `AUFLAGER` für Eisen und `HAELT` und zwei größeren Verschiebungen am Treppenkopf schlagen auch diese 6 an; nachgeprüft wurden dafür nur Treppenkopf und Geländer in allen Aufstellungen, nicht noch einmal alle 110.
+- `tools/models/anschluss_pruefen.py` mit `szenen.py`: 10 Aufstellungen ohne Fehler (Aufruf unter *Nachbauen*). Die letzte braucht den Treppenkopf B, der erst gebaut werden muss.
+
+  | Aufstellung | Was darin steht |
+  |---|---|
+  | `raum6` | Kampfraum 6 m, Säule A |
+  | `halle6` | Halle 16 × 16 m mit einer Mittelsäule, große Felder |
+  | `raum8` | Steinempore A, Steintreppe, Steingeländer |
+  | `raum8+stein_gewoelbe+eisen+stein` | dieselbe mit Eisengeländer |
+  | `raum8+stein_gewoelbe+stein+stein+saeule_buendel` | dieselbe mit Säule B |
+  | `raum8+stein_gewoelbe+stein+stein+saeule_rund+gesims` | dieselbe mit Treppenkopf B |
+  | `raum8+holz_unterzug+eisen+holz` | Holzempore A, Eisengeländer, Holztreppe |
+  | `raum8+holz_staender+eisen+holz` | Holzempore B, Eisengeländer, Holztreppe |
+  | `laufgang8` | Steinempore B, Steintreppe, Steingeländer |
+  | `laufgang8+holz_streben+eisen+holz` | Holzempore C, Eisengeländer, Holztreppe |
+
+  Seit dem Nachtrag auch ohne Fehler: `raum8+holz_unterzug` (die „Mischung“ in `varianten_emporen.png`), `raum8+holz_unterzug+eisen+stein`, `raum8+holz_unterzug+stein+holz`, `raum8+holz_staender+stein+holz`, `laufgang8+holz_streben+eisen+stein`. Mischungen, die nicht passen, stehen unter *Bekannte Schwächen*.
+- **Gegenprobe:** In Runde 3 wurde 110-mal ein Teil verschoben. Der volle Lauf übersah 6 davon: Dem Eisengeländer fehlte eine Auflagerregel (1), am Treppenkopf der Steintreppe trägt der Gurtbogen dieselbe Ecke mit (5). Mit den neuen Regeln `AUFLAGER` für Eisen und `HAELT` und zwei größeren Verschiebungen am Treppenkopf schlagen auch diese 6 an; nachgeprüft wurden dafür nur Treppenkopf und Geländer in allen Aufstellungen, nicht noch einmal alle 110.
 - Neu in Runde 3 prüft das Werkzeug den **Treppenkopf**: letzte Stufe bündig mit dem Emporenboden, keine Fuge zur Platte, unter der freien Plattenecke liegt eine Stütze an, der Handlauf der Treppe endet so hoch, wie er auf der Empore weiterläuft.
-- `check_closed.py`: 38 von 38 Modellen geschlossen (36 davon liegen hier), 0 offene Kanten.
+- `check_closed.py`: 40 von 40 Modellen geschlossen (38 davon liegen hier), 0 offene Kanten.
 - `texeldichte.py`: Median 64 bis 69 Texel je Meter bei allen Modellen. `textur_pruefen.py`: Alle 16 in Runde 3 neu gebauten Teile höchstens 19 Farben. Steinteile zu 100 % in der Palette, bei Holz und Eisen nur die unter *Runde 3* genannten Abweichungen.
 - Kneif-Test (`kneiftest.png` auf dem Arbeits-Branch, auf ein Achtel gemittelt): Treppe, Kopfpfosten, Emporenkante und Säulen bleiben erkennbar, das Holz zeigt kein Muster.
 
@@ -80,6 +111,7 @@ Nachgebessert sind Holz, Eisen und der obere Anschluss der Treppen. Dafür haben
 - **Runde 3, dazu das Urteil „abgenommen“:** `holzprobe.png` (Runde 2, maßvoll, detailliert), `treppenanschluss.png` (Runde 2, A, B), `eisen_farben.png` (Runde 2 und drei Farbfassungen), `uebersicht.png`.
 - **Abnahmebilder des Issues:** `abnahme_raum6.png` (Raum 6 m), `abnahme_raum8.png` (Raum 8 m mit Empore).
 - **Varianten aus Runde 1, heutiger Stand:** `varianten_saeulen.png`, `varianten_emporen.png`.
+- **Nachtrag:** `pfostenfuss_vorher_nachher.png`.
 - **Belege:** `vergleich_bestand.png` (neben Modellen aus dem Spiel), `schattierung.png` (ohne und mit gebackener Schattierung, Regel 33).
 
 ## Nachbauen
@@ -91,6 +123,7 @@ blender -b -t 2 --python P/modelle_bauen.py                                     
 blender -b -t 2 --python P/modelle_bauen.py -- treppenkopf_gesims_l treppenkopf_gesims_r           Treppenkopf B dazu
 blender -b -t 2 --python P/modelle_bauen.py -- --stand runde2 --nach <Ordner>/modelle              Modelle der Runde 2 (oder runde1)
 blender -b -t 2 --python P/bilder.py -- <Ausgabeordner> [Bildnamen]
+blender -b -t 2 --python-exit-code 1 --python tools/models/anschluss_pruefen.py -- P/szenen.py P/modelle <Aufstellung> [...]
 ```
 
 `modelle_bauen.py` ohne Namen baut auch Treppenkopf B. Ohne ihn fehlen `bilder.py` die Bilder `uebersicht`, `treppenanschluss` und `ansichten_treppen` und `anschluss_pruefen.py` die Aufstellung mit `+gesims`. Die Vergleichsbilder brauchen Umgebungsvariablen: `VORHER` (Ordner mit `runde2/szenen.py` und den Modellen der Runde 2 unter `modelle/`), `MASSVOLL` (Holzteile mit `kit.HOLZ[0] = "massvoll"`), `EISEN` (Unterordner je Farbfassung), `OHNE` (aus `modelle_bauen.py -- --ohne <Ordner> <Namen>`).
@@ -103,5 +136,6 @@ blender -b -t 2 --python P/bilder.py -- <Ausgabeordner> [Bildnamen]
 - **Dielenspalte:** Aus der Nähe laufen einzelne Spalten in gemalte Fugen über, dort sieht man kurze Stufen.
 - **Feld 8 × 8:** Der Raum verschwindet hinten im Dunkel, das Gewölbe wirkt dort leer. Das hängt am Raumlicht (#1409).
 - **Emporenkante** ragt 0,25 m über die Rasterlinie. Der Festkörper aus #1406 müsste das mittragen, sonst steht man am Rand auf Luft.
-- **Kopfhöhe** unter der Steinempore A: in der Feldmitte über 2 m, direkt an den Säulen niedriger.
+- **Mischungen, die so nicht passen** (kein Bild zeigt sie; vor dem Einbau anpassen oder vermeiden): Holzempore B (Ständer) mit Steintreppe, dort flimmert die Säule am Treppenkopf mit dem Unterzug. Steinempore A mit Holztreppe, dort steckt der Kopf der Treppe bis 27 cm in der Trommel und bis 12 cm im Gurtbogen. Holzempore C (Streben) mit Steingeländer, dort liegt an den Pfosten je eine Ecke der Fußfläche nicht auf den Dielen auf.
+- **Lichte Höhe unter den Emporen** unter 2,75 m: Maße unter *Vor dem Einbau zu entscheiden*, Punkt 6.
 - **Holzboden:** auf Holz-Emporen als Ausnahme erlaubt (`docs/design/levelbaukasten.md`).

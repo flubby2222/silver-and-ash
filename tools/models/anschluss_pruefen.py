@@ -16,9 +16,12 @@ Aufruf:
                ist die raumseitige Kante des Laufs auf der Plattenkante, der Lauf liegt bei x * innen > 0 davon und kommt von +z
     FUGE       [(Modellanfang, erlaubte Spaltbreite im Boden)]        sonst LUFT
     STUETZE    [(Modellanfang, (Abstaende hinter der Kante, in denen die Ecke gestuetzt sein muss))]   sonst (0.04, 0.09)
+    STEHT      [(Modellanfang, (Anfaenge moeglicher Traeger,), Mindestanteil)], freiwillig: Pfosten, die etwas ueberstehen duerfen
     HAELT      [(Modellanfang, (Anfaenge dessen, was es selbst beruehren muss,))], freiwillig: Stuetzen, neben denen noch etwas traegt
 Pruefungen, alle an den ausgegebenen .glb gemessen (Zahlen in Metern):
     AUFLAGER   jede Ecke der Fussflaeche liegt auf einem Traeger: Abstand der Traegeroberkante zur Ecke hoechstens 5 mm Luft
+    STEHT      der angegebene Anteil der untersten Flaeche liegt auf Traeger oder Boden oder steckt darin, und zwar rings um die Mitte.
+               TRAGWEG allein genuegt nicht: Ein Pfosten, der eine Wange nur seitlich streift, haengt sonst unbemerkt in der Luft
     TRAGWEG    jeder einzelne Koerper haengt ueber Beruehrungen (hoechstens 2 mm Luft) mit Boden (y = 0) oder Aussenwand zusammen
     TIEFE      wie tief Punkte des einen Teils im anderen stecken
     FLIMMERN   zwei sichtbare Flaechen verschiedener Teile liegen uebereinander in einer Ebene
@@ -28,6 +31,7 @@ Pruefungen, alle an den ausgegebenen .glb gemessen (Zahlen in Metern):
     SPALT      zwischen einem Teil aus ANWAND und der naechsten Aussenwand bleibt kein Streifen schmaler als 1,5 m
     KOPF       Boden laeuft von der letzten Stufe auf die Ebene ohne Spalt und Versatz; unter der freien Plattenecke liegt eine Stuetze
                an; der Handlauf der Treppe endet so hoch, wie der auf der Ebene weiterlaeuft
+`~szene:Modellanfang[,Modellanfang...]` misst die LICHTE HOEHE unter diesen Teilen (Raster 5 cm, ohne Saeulen und Treppen daneben).
 `=modell` statt einer Szene misst den DURCHBLICK eines Gelaenders (Anteil freier Strahlen, auch fuer 8 cm dicke Geschosse).
 Ende: ERGEBNIS in Ordnung | n Fehler (Exit-Code 1). --gegenprobe verschiebt nacheinander Teile und erwartet dafuer Fehler;
 mit Modellanfaengen nur diese (jede Gegenprobe rechnet die ganze Szene neu, rund 30 s).
@@ -269,6 +273,14 @@ def durchblick(t, breite=0.03):
     return frei.mean(), dick.mean()
 
 
+def lichte_hoehe(teile, namen, aussen, schritt=0.05):
+    """Freie Hoehe ueber dem Boden unter den genannten Teilen, je Rasterpunkt im Raum."""
+    b = baum(np.concatenate([t.alle for t in teile if t.name.startswith(namen)]))
+    X = np.arange(-aussen + schritt / 2 + 0.0007, aussen, schritt)
+    h = [b.ray_cast(Vector((x, 0.0, z)), Vector((0, 1, 0)))[3] for x in X for z in X + 0.0011]
+    return np.array([q for q in h if q is not None])
+
+
 def _von_oben(b, x, y, z, weit=9.0):
     ort = b.ray_cast(Vector((x, y, z)), Vector((0, -1, 0)), weit)[0]
     return -9.0 if ort is None else ort[1]
@@ -313,6 +325,26 @@ def treppenkopf(modul, szene, teile, platte=0.25):
     return fehler, zeilen
 
 
+def aufstand(t, traeger, n=15):
+    """Raster ueber die unterste Flaeche von t: wo liegt sie auf Boden oder Traeger oder steckt darin? Dazu die groesste Luft darunter."""
+    fuss = t.alle.reshape(-1, 3)
+    fuss = fuss[fuss[:, 1] < t.lo[1] + 1e-3]
+    lo, hi = fuss.min(0), fuss.max(0)
+    auf, luft = np.zeros((n, n), bool), 0.0
+    for i in range(n):
+        for j in range(n):
+            p = Vector((lo[0] + (hi[0] - lo[0]) * (i + 0.5) / n + 0.0003, lo[1], lo[2] + (hi[2] - lo[2]) * (j + 0.5) / n + 0.0004))
+            tief = 0.0                                                    # Oberkante des naechsten Traegers, mindestens der Boden
+            for q in traeger:
+                for b in q.baeume:
+                    if innen(b, p):
+                        tief = p[1]
+                    tief = max(tief, _von_oben(b, p[0], p[1] + 1e-4, p[2]))
+            auf[i, j] = p[1] - tief <= LUFT
+            luft = max(luft, p[1] - tief)
+    return auf, luft
+
+
 def pruefe(modul, szene, teile):
     aussen = modul.halbe_breite(szene)
     fehler, zeilen = [], []
@@ -343,6 +375,17 @@ def pruefe(modul, szene, teile):
                 else:
                     schlimmste = max(schlimmste, best)
     zeilen.append("Auflager: %d Fussecken, groesste Luft %.4f" % (n, schlimmste))
+    for name, traeger, anteil in getattr(modul, "STEHT", ()):
+        for t in teile:
+            if not t.name.startswith(name):
+                continue
+            auf, luft = aufstand(t, [q for q in teile if q is not t and q.name.startswith(tuple(traeger))])
+            h = auf.shape[0] // 2                          # traegt es vor, hinter, links und rechts der Mitte, kippt der Pfosten nicht
+            mitte = auf[:h].any() and auf[h + 1:].any() and auf[:, :h].any() and auf[:, h + 1:].any()
+            zeilen.append("Steht: %s zu %.0f %% auf" % (t, 100 * auf.mean()))
+            if auf.mean() < anteil or not mitte:
+                fehler.append("STEHT %s: nur %.0f %% des Fusses liegen auf (verlangt %.0f %%%s), darunter bis zu %.3f Luft"
+                              % (t, 100 * auf.mean(), 100 * anteil, "" if mitte else ", nur auf einer Seite der Mitte", luft))
     # Tragweg: jeder einzelne Koerper (Balken, Stufe, Pfosten) zaehlt fuer sich
     ganze, teile = teile, [q for t in teile for q in t.einzeln()]
     fest = {i for i, t in enumerate(teile) if t.lo[1] < 0.002 or max(-t.lo[0], t.hi[0], -t.lo[2], t.hi[2]) > aussen + 0.02}
@@ -439,9 +482,16 @@ def main():
         if szene.startswith("="):
             print("DURCHBLICK %-24s frei %.0f %%, fuer 8 cm Geschoss %.0f %%" % (szene[1:], *(100 * q for q in durchblick(Teil(szene[1:], (0, 0, 0), 0, argv[1])))))
             continue
+        hoehe = szene.startswith("~")
+        szene, _, namen = szene.lstrip("~").partition(":")
         f = szene.split("+")
         liste = getattr(modul, f[0])(*f[1:])
         teile = [Teil(n, o, g, argv[1]) for n, o, g in liste]
+        if hoehe:
+            h = lichte_hoehe(teile, tuple(namen.split(",")), modul.halbe_breite(szene))
+            print("LICHTE HOEHE %s unter %s: %.2f bis %.2f, Mitte der Werte %.2f; %s" % (szene, namen, h.min(), h.max(), np.median(h), ", ".join(
+                "%.0f %% unter %.2f" % (100 * (h < g - 1e-3).mean(), g) for g in (2.0, 2.25, 2.5, 2.75))))
+            continue
         fehler, zeilen = pruefe(modul, szene, teile)
         print("SZENE", szene)
         for z in zeilen:

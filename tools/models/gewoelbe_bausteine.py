@@ -619,23 +619,26 @@ def gelaender_eisen(knoten, name):
     return st
 
 
-SCHUERZE = 0.21875                           # Treppenpfosten reichen so tief unter ihren Nullpunkt, in die schraege Wange
+SCHUERZE = 0.21875                           # Pfosten der Steintreppe reichen so tief unter ihren Nullpunkt, in die schraege Wange
+# Neben der schlanken Wange der Holztreppe tragen nur Stufe und Boden: Hoehe des Pfosten-Nullpunkts (0,5625) darueber
+AUF_ANTRITT, AUF_BODEN = 0.3125, 0.5625
 
 
-def pfosten_stein(tief=EIN, name="endpfosten_stein"):
+def pfosten_stein(tief=EIN, name="endpfosten_stein", hub=0.0):
+    """hub: so hoch liegt der Nullpunkt des Gelaenders ueber dem Ursprung; der Fuss reicht immer `tief` unter den Ursprung."""
     st = Stueck(name)
-    st.ringe([[(a * r, y, b * r) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, r in
+    st.ringe([[(a * r, y + (hub if y > 0 else 0), b * r) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, r in
               ((-tief, 0.1875), (1.0, 0.1875), (1.0, 0.21875), (1.0625, 0.21875), (1.25, 0.03125))], "glatt", teile=4, umfang=2, insel="pfosten",
              deckel=("verdeckt", "glatt"))
     return st
 
 
-def pfosten_eisen(tief=EIN, name="endpfosten_eisen"):
+def pfosten_eisen(tief=EIN, name="endpfosten_eisen", hub=0.0):
     st = Stueck(name)
     q = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    st.ringe([[(a * r, y, b * r) for a, b in q] for y, r in ((-tief, 0.109375), (0.0625, 0.109375), (0.125, 0.046875))], "eisenfuss", teile=4, insel="fuss",
+    st.ringe([[(a * r, y + (hub if y > 0 else 0), b * r) for a, b in q] for y, r in ((-tief, 0.109375), (0.0625, 0.109375), (0.125, 0.046875))], "eisenfuss", teile=4, insel="fuss",
              deckel=("verdeckt", "eisenfuss"))
-    st.ringe([[(a * r, y, b * r) for a, b in q] for y, r in ((0.0625, 0.046875), (1.03, 0.046875), (1.0625, 0.078125), (1.09375, 0.046875), (1.125, 0.0625),
+    st.ringe([[(a * r, y + hub, b * r) for a, b in q] for y, r in ((0.0625, 0.046875), (1.03, 0.046875), (1.0625, 0.078125), (1.09375, 0.046875), (1.125, 0.0625),
                                                               (1.3125, 0.015625))], "eisen", teile=4, insel="schaft", deckel=("verdeckt", "eisen"))
     return st
 
@@ -660,6 +663,8 @@ def alle():
         "endpfosten_stein": (pfosten_stein, False), "endpfosten_eisen": (pfosten_eisen, False),
         "treppenpfosten_stein": (lambda: pfosten_stein(SCHUERZE, "treppenpfosten_stein"), False),
         "treppenpfosten_eisen": (lambda: pfosten_eisen(SCHUERZE, "treppenpfosten_eisen"), False),
+        "treppenpfosten_stein_lang": (lambda: pfosten_stein(0.0, "treppenpfosten_stein_lang", AUF_BODEN), True),
+        "treppenpfosten_eisen_lang": (lambda: pfosten_eisen(EIN, "treppenpfosten_eisen_lang", AUF_ANTRITT), False),
         "gelaender_stein_treppe": (lambda: gelaender_stein(TREPPENLAUF, "gelaender_stein_treppe", tief=0.15625, bank=0.15625), False),
         "gelaender_eisen_treppe": (lambda: gelaender_eisen(TREPPENLAUF, "gelaender_eisen_treppe"), False),
     }
