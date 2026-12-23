@@ -34,6 +34,7 @@ globals().update({k: v for k, v in _ns.items() if not k.startswith("__")})
 
 import numpy as np  # noqa: E402,F811
 import schaedel_bausteine as sb  # noqa: E402
+from psx import G  # noqa: E402
 from mathutils import Matrix  # noqa: E402,F811
 
 OUT = os.environ.get("SKELETT_OUT") or os.path.join(MYDIR, "modelle")
@@ -49,6 +50,13 @@ def bn(p, pts, rad, rect="bone", sides=5, ref=(0, 1, 0)):
     c = [V(*q) for q in pts]
     sh = [(r, r, r) if np.isscalar(r) else r for r in rad]
     p.loft(tube(c, sh, sides, ref_up=V(*ref)), rect)
+    # Die Kappe von loft ragt ein Viertel des letzten Ringabstands hinaus: Lange Knochen endeten dadurch als Dorn, das
+    # Wadenbein stach durch den Fuss in den Boden (Runde 2). Die beiden Pole (zuletzt angelegt) ruecken heran.
+    if rect.startswith("bone"):
+        p.bm.verts.ensure_lookup_table()
+        for pole, end, inner in ((-2, 0, 1), (-1, -1, -2)):
+            seg = c[end] - c[inner]
+            p.bm.verts[pole].co = G(c[end] + seg.normalized() * min(seg.length * 0.25, max(sh[end]) * 0.4) - p.pivot)
 
 
 def ball(p, c, r, rect="bone", sides=5):
@@ -189,7 +197,7 @@ def leg_anat(p, B, s, ankle, yaw):
     A = V(*ankle)
     Tr = H + V(s * 0.050, -0.040, 0.0)
     ball(p, tuple(H), 0.027)                                                                        # Oberschenkelkopf
-    bn(p, [H, H + V(s * 0.028, -0.022, 0)], [0.016, 0.017], "bone", 4)                              # Schenkelhals
+    bn(p, [H, Tr + V(-s * 0.004, -0.012, 0)], [0.016, 0.018], "bone", 4)                              # Schenkelhals
     mid = (Tr + Kn) * 0.5
     bn(p, [Tr, mid, Kn], [(0.024, 0.021, 0.021), (0.018, 0.017, 0.017), (0.025, 0.022, 0.022)], "bone", 5, ref=(0, 0, 1))
     ball(p, tuple(Kn + V(s * 0.012, 0.0, 0)), 0.034, "bone_dark")                                   # Kniegelenk
@@ -198,6 +206,7 @@ def leg_anat(p, B, s, ankle, yaw):
     bn(p, [Kn + V(0, -0.02, 0), tm, A + V(0, 0.01, 0)], [(0.025, 0.02, 0.02), (0.018, 0.017, 0.017), (0.022, 0.019, 0.019)], "bone", 5, ref=(0, 0, 1))
     bn(p, [Kn + V(s * 0.030, -0.045, -0.012), A + V(s * 0.030, 0.0, -0.012)], [0.010, 0.011], "bone_dark", 4)
     p.spike(tuple(A + V(s * 0.010, 0.0, -0.012)), tuple(A + V(s * 0.046, -0.004, -0.012)), 0.017, "bone_dark")   # Knoechel
+    ball(p, tuple(A + V(s * 0.006, -0.020, -0.004)), 0.031, "bone_dark")                             # Sprungbein: traegt das Schienbein auf dem Fuss
     f = V(math.sin(yaw), 0, math.cos(yaw))
     sd = V(math.cos(yaw), 0, -math.sin(yaw))
     g = A + V(0, -0.058, 0)
