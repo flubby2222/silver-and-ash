@@ -86,6 +86,9 @@ internal sealed partial class BreakPropView
                 var from = new Vector3(left ? -0.37f : 0.37f, 0.756f, -0.2925f + (0.195f * i));
                 AddAligned(row[i], from, Vector3.UnitX, Vector3.UnitY, delay: left ? 3 - i : 5 + (3 - i), ticks: left ? 18 : 16,
                     arc: left ? 0f : 0.07f, turns: 0, seed: 300 + i + (left ? 0 : 4), bulge: 0f);
+
+                // It starts where the two blows before left it: listing, the front boards already sagging at the crack.
+                PoseLastStart((from.Z > 0f ? Sag(left, WornOut) : Matrix4x4.Identity) * List(WornOut));
             }
         }
 
@@ -100,14 +103,26 @@ internal sealed partial class BreakPropView
         // The right trestle topples as one piece: the turn is read off its cross bar, which is the same box on both.
         var barNow = fallen.Single(f => MathF.Abs(f.Centre.X - 0.46f) < 0.08f);
         var barWas = old.Single(f => f.Centre.X is > 0.5f and < 0.6f && MathF.Abs(f.Centre.Y - 0.24f) < 0.02f);
-        _movers.Add(Mover.ToRest(fallen, TurnFrom(barNow, barWas), barNow.Centre, barWas.Centre, delay: 3, ticks: 22));
+        var splay = Splay(WornOut);
+        var trestle = Mover.ToRest(fallen, TurnFrom(barNow, barWas), barNow.Centre, barWas.Centre, delay: 3, ticks: 22);
+        _movers.Add(trestle with { From = Vector3.Transform(trestle.From, splay), FromTurn = Turned(trestle.FromTurn, splay) });
 
         // The left one stays: foot and bar never move, the legs are snapped, its head beam drops onto the stumps.
         foreach (var part in leftSide)
         {
             if (part.Centre.Y > 0.38f && Extent(part).Z > 0.6f)
             {
-                AddRigid(part, old.Single(f => f.Centre.X < -0.5f && f.Centre.Y > 0.65f), delay: 6, ticks: 14, arc: 0f, turns: 0, seed: 310, bulge: 0f);
+                var headWas = old.Single(f => f.Centre.X < -0.5f && f.Centre.Y > 0.65f).Transformed(List(WornOut));
+                AddRigid(part, headWas, delay: 6, ticks: 14, arc: 0f, turns: 0, seed: 310, bulge: 0f);
+            }
+            else if (WornOut.Leg > 0f && part.Centre.Z > 0f && Extent(part).Y > 0.15f)
+            {
+                // The stump of the buckled leg straightens back as the knee lets go.
+                var kink = Kink(false, WornOut);
+                var (low, high) = Bounds([part]);
+                var pivot = (low + high) / 2f;
+                _movers.Add(new Mover([part], Turned(Quaternion.Identity, kink), Vector3.Transform(pivot, kink), Quaternion.Identity, pivot,
+                    pivot, Delay: 2, Ticks: 10, Until: int.MaxValue, Hidden: false));
             }
             else
             {
@@ -122,14 +137,15 @@ internal sealed partial class BreakPropView
             var split = top + ((0.67f - top) * 0.5f);
             foreach (var part in new[] { leg.Clip(p => p.Y - top).Clip(p => split - p.Y), leg.Clip(p => p.Y - split) })
             {
-                Scatter(part, direction, melee, index++, speed: 1.9f, lift: 1.1f, spin: 9f, bounce: 0.25f, vanish: 34, spread: 10);
+                var thrown = leg.Centre.Z > 0f && WornOut.Leg > 0f ? part.Transformed(Kink(part.Centre.Y > 0.36f, WornOut)) : part;
+                Scatter(thrown, direction, melee, index++, speed: 1.9f, lift: 1.1f, spin: 9f, bounce: 0.25f, vanish: 34, spread: 10);
             }
         }
 
         var looseKey = old.Single(f => f.Centre.X < -0.6f && Extent(f).X < 0.06f);
         Scatter(looseKey, direction, melee, index++, speed: 2.2f, lift: 1.4f, spin: 12f, bounce: 0.3f, vanish: 30, spread: 8);
 
-        AddRigid(beam, old.Single(f => Extent(f).X > 1.2f), delay: 1, ticks: 20, arc: 0f, turns: 0, seed: 311, bulge: 0f);
+        AddRigid(beam, old.Single(f => Extent(f).X > 1.2f).Transformed(Slipped(WornOut)), delay: 1, ticks: 20, arc: 0f, turns: 0, seed: 311, bulge: 0f);
         AddRigid(wedge, old.Single(f => f.Centre.X > 0.6f && Extent(f).X < 0.06f), delay: 2, ticks: 24, arc: 0.3f, turns: 1, seed: 312, bulge: 0f);
 
         BuildClutter(direction, melee);
@@ -156,12 +172,13 @@ internal sealed partial class BreakPropView
             if (was is not null && thing.Triangles != 44)
             {
                 pool.Remove(was);
-                AddRigid(thing, was, delay, ticks: 22, arc: 0.12f, turns: i % 3 == 0 ? 1 : 0, seed, bulge: 0f);
+                AddRigid(thing, was.Transformed(ClutterPose(was, WornOut)), delay, ticks: 22, arc: 0.12f, turns: i % 3 == 0 ? 1 : 0, seed, bulge: 0f);
             }
             else
             {
                 // Bottom, disc and shards of the jug start where the whole jug stood.
-                Add(thing, jug.Centre + new Vector3(0f, (i % 3 - 1) * 0.05f, 0f), Quaternion.Identity, delay: 3, ticks: 20, arc: 0.16f,
+                var jugWas = Vector3.Transform(jug.Centre, ClutterPose(jug, WornOut));
+                Add(thing, jugWas + new Vector3(0f, (i % 3 - 1) * 0.05f, 0f), Quaternion.Identity, delay: 3, ticks: 20, arc: 0.16f,
                     turns: thing.Triangles == 44 ? 1 : 0, seed, bulge: 0f);
             }
 
@@ -171,7 +188,8 @@ internal sealed partial class BreakPropView
         var index = 370;
         foreach (var gone in pool)
         {
-            Scatter(gone, direction, melee, index++, speed: 1.6f, lift: 1.5f, spin: 10f, bounce: 0.2f, vanish: 26, spread: 8);
+            Scatter(gone.Transformed(ClutterPose(gone, WornOut)), direction, melee, index++, speed: 1.6f, lift: 1.5f, spin: 10f, bounce: 0.2f,
+                vanish: 26, spread: 8);
         }
     }
 
@@ -239,18 +257,9 @@ internal sealed partial class BreakPropView
         Away(direction, melee, new Vector3(0f, 0.55f, 0f), first: 470);
     }
 
-    // When the top crate hits, and when the second crate gives up.
-    private const int TopLands = 15;
-    private const int SideGives = 22;
-
-    // Crate stack, one after the other: the big crate buckles, the top one drops into it and bursts, then the side one goes.
-    private void BuildCrates(Vector3 direction, bool melee)
-    {
-        BuildBigCrate(direction, melee);
-        BuildTopCrate(direction, melee);
-        BuildSideCrate(direction, melee);
-        Away(direction, melee, new Vector3(0f, 0.6f, 0f), first: 590);
-    }
+    // Ticks until the walls of the big crate are down, and until the side crate gives up.
+    private const int Crush = 9;
+    private const int Gives = 5;
 
     private void BuildBigCrate(Vector3 direction, bool melee)
     {
@@ -264,12 +273,12 @@ internal sealed partial class BreakPropView
             if (was is not null && Mismatch(was, part) < 0.06f)
             {
                 pool.Remove(was);
-                _blends.Add(new Blend(was, part, Delay: 0, Ticks: TopLands));
+                _blends.Add(new Blend(was, part, Delay: 0, Ticks: Crush));
             }
             else if (part.Centre.Y > 0.4f && Extent(part).Z > 0.1f)
             {
                 // A board of the lid, breaking in.
-                AddAligned(part, new Vector3(-0.42f, 0.69f, part.Centre.Z), Vector3.UnitX, Vector3.UnitY, delay: TopLands - 2, ticks: 9,
+                AddAligned(part, new Vector3(-0.42f, 0.69f, part.Centre.Z), Vector3.UnitX, Vector3.UnitY, delay: Crush - 2, ticks: 9,
                     arc: 0f, turns: 0, seed: index++, bulge: 0f);
             }
             else
@@ -298,7 +307,7 @@ internal sealed partial class BreakPropView
                 {
                     var side = i == 0 ? 1f : -1f;
                     Scatter(gone.Clip(p => side * (p.Z - (p.X * 0.3f) - 0.1f)), direction, melee, index++, speed: 0.9f, lift: 1.4f, spin: 8f,
-                        bounce: 0.2f, vanish: 32, spread: 8, delay: TopLands - 3);
+                        bounce: 0.2f, vanish: 32, spread: 8, delay: Crush - 3);
                 }
             }
         }
@@ -307,58 +316,13 @@ internal sealed partial class BreakPropView
         Dust(direction, 10, new Vector3(-0.36f, 0.08f, 0.36f), Wood, 0.038f, first: 540);
     }
 
-    private void BuildTopCrate(Vector3 direction, bool melee)
-    {
-        var whole = _intact!["crate_3"];
-        var centre = whole.Centre;
-        var lean = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -0.36f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.2f);
-        var landed = new Vector3(centre.X + 0.08f, 0.66f, centre.Z + 0.03f) + (direction * 0.06f);
-        _movers.Add(new Mover([whole], Quaternion.Identity, centre, lean, landed, centre, Delay: 0, Ticks: TopLands, Until: TopLands, Hidden: false));
-
-        var fallen = Matrix4x4.CreateTranslation(-centre) * Matrix4x4.CreateFromQuaternion(lean) * Matrix4x4.CreateTranslation(landed);
-        foreach (var part in _broken!["crate_3"].Components())
-        {
-            Add(part, landed + new Vector3(part.Centre.X < centre.X ? -0.1f : 0.1f, 0.05f, 0.1f), lean, delay: TopLands, ticks: 15,
-                arc: 0.14f, turns: 0, seed: 550 + part.Triangles, bulge: 0f, hidden: true);
-        }
-
-        var index = 560;
-        foreach (var piece in whole.Components())
-        {
-            var size = Extent(piece);
-
-            // Thin walls break into two planks, slats and posts fly whole.
-            var wide = size.X * size.Y * size.Z < 0.02f && MathF.Max(size.X, MathF.Max(size.Y, size.Z)) > 0.3f && piece.Centre.Y is > 0.8f and < 1.05f;
-            var at = piece.Centre.Y;
-            var parts = wide ? new[] { piece.Clip(p => p.Y - at - (p.X * 0.3f) - 0.12f), piece.Clip(p => at + (p.X * 0.3f) + 0.12f - p.Y) } : [piece];
-            foreach (var part in parts.Where(part => part.Triangles > 0))
-            {
-                // Not every plank is thrown: a few read as a burst, all of them as a haystack.
-                if (index % 3 == 2)
-                {
-                    index++;
-                    continue;
-                }
-
-                var flying = part.Transformed(fallen);
-                var radial = Vector3.Normalize((flying.Centre - landed) with { Y = 0f } + new Vector3(0.001f, 0f, 0f));
-                var velocity = (radial * Between(index, 1, 0.5f, 1.5f)) + (direction * Between(index, 2, 0.4f, 1.6f))
-                    + new Vector3(0f, Between(index, 3, 0.2f, 2.0f), 0f);
-                AddFly(flying, velocity, spin: 10f, bounce: 0.25f, vanish: 20, seed: index++, delay: TopLands, hidden: true);
-            }
-        }
-
-        Splinters(direction, melee, count: 18, landed, first: 620, delay: TopLands);
-        Dust(direction, 14, new Vector3(-0.3f, 0.6f, 0.2f), Wood, 0.045f, delay: TopLands, first: 650);
-    }
-
     private void BuildSideCrate(Vector3 direction, bool melee)
     {
         var whole = _intact!["crate_2"];
         var centre = whole.Centre;
         var sway = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -0.09f);
         _movers.Add(new Mover([whole], Quaternion.Identity, centre, sway, centre + new Vector3(0.025f, -0.02f, 0f), centre,
-            Delay: TopLands, Ticks: SideGives - TopLands, Until: SideGives, Hidden: false));
+            Delay: 0, Ticks: Gives, Until: Gives, Hidden: false));
 
         var parts = _broken!["crate_2"].Components();
         var wall = parts.Where(p => p.Triangles is 20 or 12 && p.Centre.Z < 0f).ToList();
@@ -368,7 +332,7 @@ internal sealed partial class BreakPropView
         // The back wall survives as one piece; before the collapse it stood square at the back.
         var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -0.5f);
         _movers.Add(new Mover(wall, turned, new Vector3(0.34f, middle.Y + 0.05f, -0.21f), Quaternion.Identity, middle, middle,
-            Delay: SideGives, Ticks: 13, Until: int.MaxValue, Hidden: true));
+            Delay: Gives, Ticks: 13, Until: int.MaxValue, Hidden: true));
 
         var i = 0;
         foreach (var part in parts.Where(p => !wall.Contains(p)))
@@ -380,7 +344,7 @@ internal sealed partial class BreakPropView
                 28 => new Vector3(0.34f, 0.3f, 0.29f),
                 _ => new Vector3(0.55f, 0.28f, 0.29f),
             };
-            Add(part, from, Quaternion.Identity, delay: SideGives + (i % 3), ticks: 12 + (i * 2), arc: 0.08f, turns: 0, seed: 580 + i, bulge: 0f,
+            Add(part, from, Quaternion.Identity, delay: Gives + (i % 3), ticks: 12 + (i * 2), arc: 0.08f, turns: 0, seed: 580 + i, bulge: 0f,
                 hidden: true);
             i++;
         }
@@ -398,11 +362,11 @@ internal sealed partial class BreakPropView
             var radial = Vector3.Normalize((piece.Centre - centre) with { Y = 0f } + new Vector3(0.001f, 0f, 0f));
             var velocity = (radial * Between(index, 1, 0.3f, 1.2f)) + (direction * Between(index, 2, 0.3f, 1.2f))
                 + new Vector3(0f, Between(index, 3, 0f, 1.1f), 0f);
-            AddFly(piece, velocity, spin: 6f, bounce: 0.2f, vanish: 20, seed: index++, delay: SideGives, hidden: true);
+            AddFly(piece, velocity, spin: 6f, bounce: 0.2f, vanish: 20, seed: index++, delay: Gives, hidden: true);
         }
 
-        Splinters(direction, melee, count: 14, new Vector3(0.34f, 0.32f, 0.2f), first: 730, delay: SideGives);
-        Dust(direction, 14, new Vector3(0.34f, 0.1f, 0.2f), Wood, 0.045f, delay: SideGives + 3, first: 760);
+        Splinters(direction, melee, count: 14, new Vector3(0.34f, 0.32f, 0.2f), first: 730, delay: Gives);
+        Dust(direction, 14, new Vector3(0.34f, 0.1f, 0.2f), Wood, 0.045f, delay: Gives + 3, first: 760);
     }
 
     // Wood splinters at a place, for the props of this issue.

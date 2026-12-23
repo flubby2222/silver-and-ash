@@ -44,46 +44,64 @@ internal sealed partial class BreakPropView
     private readonly List<Bit> _bits = [];
     private Dictionary<string, Shape>? _intact;
     private Dictionary<string, Shape>? _broken;
+    private readonly CrateStack? _stack;
     private long? _hit;
     private Vector3 _direction;
     private bool _built;
     private Matrix4x4 _world;
+    private LevelShader? _shader;
+    private (Color Colour, float Amount) _flash;
 
     public BreakPropView(BreakConfig config, Vector3 position)
     {
         _config = config;
         _prop = config.Prop;
         _position = position;
+        if (_prop == "kistenstapel" && !config.Reference)
+        {
+            _stack = new CrateStack(config, position);
+        }
     }
 
     // Flying crumbs stay at least two pixels of the 480 lines high picture, or they are only noise.
     private float Smallest => 2f * _config.Metres / 342.8f;
 
     // Ticks the whole prop holds under the blow before it parts: heavier things hold longer.
-    private int Burst => _prop switch { "fass" => 2, "urne" => 1, "eimer" => 2, "stuhl" => 3, "kistenstapel" => 5, _ => 4 };
+    private int Burst => _prop switch { "fass" => 2, "urne" => 1, "eimer" => 2, "stuhl" => 3, _ => 4 };
 
     // The first three props are accepted as they are; the new ones show fresh wood where they were cut open.
     private bool FreshInside => _prop is not ("fass" or "urne" or "kuerbis");
 
-    /// <summary>Starts the break on the player's swing or shot - the probe's only trigger, not a rule.</summary>
+    /// <summary>A swing or a shot of the player - the probe's only trigger, not a rule.</summary>
     public void OnEvent(GameEvent gameEvent, long ticks)
     {
-        if (_hit is not null || _config.Reference)
+        if (_config.Reference)
         {
             return;
         }
 
-        var (delay, direction) = gameEvent switch
+        var (delay, direction, origin, aim) = gameEvent switch
         {
             // The blade sweeps from the left hand across to the right; the player looks along +z, so right is -x.
-            MeleeSwung swing => (MeleeDelay, Flat(swing.Direction) * 0.7f - new Vector3(0.75f, 0f, 0f)),
-            ShotFired shot => (ShotDelay, Flat(shot.Direction)),
-            _ => (-1, Vector3.Zero),
+            MeleeSwung swing => (MeleeDelay, Flat(swing.Direction) * 0.7f - new Vector3(0.75f, 0f, 0f), swing.Origin, swing.Direction),
+            ShotFired shot => (ShotDelay, Flat(shot.Direction), shot.Origin, shot.Direction),
+            _ => (-1, Vector3.Zero, Vector3.Zero, Vector3.Zero),
         };
-        if (delay >= 0)
+        if (delay < 0)
         {
-            _hit = ticks + delay;
-            _direction = direction;
+            return;
+        }
+
+        // The blow in the prop's own space: from the eyes along the aim.
+        var eye = Local(origin - _position) with { Y = origin.Y - _position.Y };
+        var along = Local(aim) with { Y = aim.Y };
+        if (_stack is not null)
+        {
+            _stack.Strike(ticks + delay, direction, eye, along);
+        }
+        else
+        {
+            Take(ticks + delay, direction, eye, along);
         }
     }
 
@@ -93,6 +111,7 @@ internal sealed partial class BreakPropView
         _intact ??= ProbeModels.Load($"props-paket1-1399/modell/{_prop}.glb");
         _broken ??= ProbeModels.Load(BrokenPath(_prop));
         var world = _world = Matrix4x4.CreateRotationY(Yaw) * Matrix4x4.CreateTranslation(_position);
+        _shader = shader;
         if (_config.Reference)
         {
             foreach (var shape in _broken.Values)
@@ -103,17 +122,37 @@ internal sealed partial class BreakPropView
             return;
         }
 
+        if (_stack is not null)
+        {
+            _stack.Draw(ticks, world, shader);
+            return;
+        }
+
         var age = _hit is { } hit ? ticks - hit : -1;
-        if (age < 0)
+        if (age >= 0)
+        {
+            DrawBreak(age, world, world, shader);
+            DrawBlowBits(ticks, world);
+        }
+        else if (_blows.Count > 0 && Hits > 1)
+        {
+            DrawDamaged(ticks, world, shader);
+        }
+        else
         {
             foreach (var shape in _intact.Values)
             {
                 DrawShape(shape, world);
             }
-
-            return;
         }
+    }
 
+    // From the blow on. What stays is drawn in `rest` (the same as `world` unless the whole rubble sits on something),
+    // what flies always over the floor of the world.
+    private void DrawBreak(long age, Matrix4x4 world, Matrix4x4 rest, LevelShader shader)
+    {
+        _world = rest;
+        _shader = shader;
         Build();
         var local = Local(_direction);
         if (age < Burst)
@@ -126,7 +165,7 @@ internal sealed partial class BreakPropView
         var t = age - Burst;
         foreach (var still in _still)
         {
-            DrawShape(still.Shape, world);
+            DrawShape(still.Shape, rest);
         }
 
         foreach (var morph in _morphs)
@@ -140,20 +179,12 @@ internal sealed partial class BreakPropView
             if (glinting)
             {
                 shader.SetFlash(Break, 0.45f);
-            }
-
-            if (glinting)
-            {
-                DrawShape(morph.Shape, morph.Pose((int)t) * world, darkest: 0.9f);
+                DrawShape(morph.Shape, morph.Pose((int)t) * rest, darkest: 0.9f);
+                shader.SetFlash(Break, 0f);
             }
             else
             {
-                DrawShape(morph.Shape, morph.Pose((int)t) * world);
-            }
-
-            if (glinting)
-            {
-                shader.SetFlash(Break, 0f);
+                DrawShape(morph.Shape, morph.Pose((int)t) * rest);
             }
         }
 
@@ -245,20 +276,43 @@ internal sealed partial class BreakPropView
                 "eimer" => (0.17f, 0.05f),
                 "stuhl" => (0.13f, 0.04f),
                 "tisch" => (0.04f, 0.035f),
-                "kistenstapel" => (0.045f, 0.035f),
+                "kiste" => (0.07f, 0.03f),
                 _ => (0.07f, 0.025f),
             };
             struck = Matrix4x4.CreateFromAxisAngle(axis, tilt * (age + 1f) / Burst) * Matrix4x4.CreateTranslation(direction * shove);
+            if (_crate is not null)
+            {
+                // A single crate tips about its own foot, not about the middle of the stack.
+                struck = Matrix4x4.CreateTranslation(-_foot) * struck * Matrix4x4.CreateTranslation(_foot);
+            }
             flash = _prop == "urne" ? new Color(178, 165, 142, 255) : new Color(157, 143, 114, 255);
         }
 
-        shader.SetFlash(flash, age == 0 ? 0.55f : 0.3f);
-        foreach (var shape in _intact!.Values)
+        Flash(flash, age == 0 ? 0.55f : 0.3f);
+        if (_crate is not null)
         {
-            DrawShape(shape, struck * world);
+            DrawShape(_intact![_crate], struck * world);
+        }
+        else if (Hits > 1)
+        {
+            DrawWorn(WornOut, struck * world);
+        }
+        else
+        {
+            foreach (var shape in _intact!.Values)
+            {
+                DrawShape(shape, struck * world);
+            }
         }
 
-        shader.SetFlash(flash, 0f);
+        Flash(flash, 0f);
+    }
+
+    // A flash that the open ends of a cut part can put back after they have drawn their own.
+    private void Flash(Color colour, float amount)
+    {
+        _flash = (colour, amount);
+        _shader!.SetFlash(colour, amount);
     }
 
     // The colour of fresh broken wood, clay and rind.
@@ -327,8 +381,8 @@ internal sealed partial class BreakPropView
             case "stuhl":
                 BuildChair(direction, side);
                 break;
-            case "kistenstapel":
-                BuildCrates(direction, side);
+            case "kiste":
+                BuildCrate(direction, side);
                 break;
             default:
                 throw new InvalidOperationException("No break for " + _prop);
@@ -339,7 +393,7 @@ internal sealed partial class BreakPropView
             + _movers.Where(m => m.Until == int.MaxValue).Sum(m => m.Shapes.Sum(s => s.Triangles)) + _blends.Sum(b => b.To.Triangles);
         var moving = _morphs.Count + _movers.Where(m => m.Until == int.MaxValue).Sum(m => m.Shapes.Count) + _blends.Count;
         var last = _morphs.Select(m => m.End).Concat(_movers.Where(m => m.Until == int.MaxValue).Select(m => m.End))
-            .Concat(_blends.Select(b => b.End)).Concat(_flies.Select(f => f.Gone)).Concat(_bits.Select(b => b.Start - Burst + (int)b.Life)).Max();
+            .Concat(_blends.Select(b => b.End)).Concat(_flies.Where(f => f.Gone < 100000).Select(f => f.Gone)).Concat(_bits.Select(b => b.Start - Burst + (int)b.Life)).Max();
         var bits = _bits.Sum(b => b.Triangles);
         Console.WriteLine($"probe {_prop} {(side ? "melee" : "shot")} {_config.Metres} m: still {_still.Count} pieces, moved {moving}, "
             + $"cut and flying {_flies.Count} ({cut} tris), bits {_bits.Count} ({bits} tris), final {kept} tris, last tick {Burst + last}");
