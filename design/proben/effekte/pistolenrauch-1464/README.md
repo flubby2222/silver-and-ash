@@ -28,7 +28,7 @@ Fläche der Zone:
 |---|---|---|---|
 | Tisch 2 m | 38 (8 %) | 15 (8 %) | 15 (7 %) |
 | Ghul 2 m (Kopf und Balken) | 36 (39 %) | 15 (17 %) | 1 (2 %) |
-| Ghul 6 m (Kopf und Balken) | 25 (32 %) | 0 (2 %) | 0 (0 %) |
+| Ghul 6 m (Kopf und Balken) | 25 (32 %) | 1 (3 %) | 0 (0 %) |
 
 - **Fast alles ist Mündungsrauch.** Der Treffer-Effekt ändert nur am Tisch etwas, 3 bis 4 Ticks lang (Licht des
   Einschlags, Splitter); beim Ghul nichts (das Aufblitzen der Figur verdeckt nichts und zählt nicht).
