@@ -8,6 +8,10 @@ Neu gegenueber assets/models/crossbow_skeleton_*.glb (tools/models/crossbow_skel
   Spielbein, keine T-Pose. Die Armbrust (Fassung F), die Textur-Malerei und die Palette stammen unveraendert aus dem
   alten Skript; es wird mit exec geladen (ohne den Aufruf von main()).
 
+Runde 2 (Urteil des Menschen: "Mit dem Kiefer des Skeletts stimmt etwas nicht"): Schaedel und Unterkiefer neu aus
+  tools/models/schaedel_bausteine.py. Der Mund oeffnet sich als Drehung um das Kiefergelenk (POSES: "mund" in Grad).
+  Hals und Lende laufen als durchgehende Wirbelkette, die Schulterplatte sitzt auf dem Gelenk.
+
 Aufruf:
   "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python <dieses Skript>
 Ausgabe nach modelle/: <variante>_<haltung>.glb und .png. Varianten: wache (A), gebeugt (B). Haltungen: rest, announce.
@@ -29,6 +33,7 @@ exec(compile(_src[:-len("main()")], ALT, "exec"), _ns)
 globals().update({k: v for k, v in _ns.items() if not k.startswith("__")})
 
 import numpy as np  # noqa: E402,F811
+import schaedel_bausteine as sb  # noqa: E402
 from mathutils import Matrix  # noqa: E402,F811
 
 OUT = os.environ.get("SKELETT_OUT") or os.path.join(MYDIR, "modelle")
@@ -97,7 +102,8 @@ class Body:
 
 
 def spine_bones(p, B):
-    for dy in LUMBAR + THORACIC + CERVICAL:
+    sb.wirbelkette(p, [B.spine(dy) for dy in (0.02, 0.075, 0.13, 0.185, 0.24, 0.29)], 0.030, 0.018, dorn=0.040)      # Lende
+    for dy in THORACIC:
         a, b = B.spine(dy - 0.012), B.spine(dy + 0.012)
         r = 0.027 if dy < 0.25 else (0.024 if dy < 0.6 else 0.019)
         bn(p, [a, b], [(r, r * 0.9, r * 0.9)] * 2, "bone_dark", 4, ref=(0, 0, 1))
@@ -260,20 +266,140 @@ def grip_hands(p, X):
     bn(p, [X.p((-0.030, -0.040, 0.305)), X.p((-0.030, 0.000, 0.325)), X.p((-0.020, 0.030, 0.350))], [0.011, 0.0095, 0.0075], "bone", 4)
 
 
-def skull_anat(p, c, T, drop):
-    skull(p, c, 1.05, T)
-    jaw(p, c, 1.05, T, drop)
-    y = c.y - 0.082 * 1.05 - drop
-    for s in (1, -1):
-        p.spike(T(c + V(s * 0.05, -0.03, 0.055)), T(c + V(s * 0.095, -0.045, 0.065)), 0.018, "bone")
-        bn(p, [T(V(s * 0.056, y, c.z - 0.02)), T(V(s * 0.061, c.y - 0.055, c.z - 0.026)), T(V(s * 0.064, c.y - 0.020, c.z - 0.032))],
-           [0.011, 0.010, 0.010], "jaw", 4)                                                         # aufsteigender Unterkieferast
+# --- Kopf (Runde 2: neuer Schaedel, siehe tools/models/schaedel_bausteine.py) ---------------------------------------
+
+# Felder im Atlas: die alten Felder "jaw" und "rust" sind in diesem Modell sonst unbenutzt.
+KOPF_PX = {"kiefer_r": (32, 20, 64, 40), "kiefer_l": (32, 0, 64, 20), "oberkiefer": (64, 16, 96, 40), "rachen": (64, 0, 96, 16)}
+UV.update(rects_from_pixels(KOPF_PX, 128))
+
+
+def m_hirnschaedel(angry):
+    def paint(U, V_):
+        h, w = U.shape
+        n = vnoise(h, w, 4, 5, 13)
+        A = np.abs(U - 0.5)
+        col = pick(n, (0.32,), (HK[5], HK[6]))
+        col[V_ > 0.60 + 0.5 * A] = HK[6]
+        rand = A + 0.10 * (n - 0.5)
+        col[(V_ > 0.72 + 0.9 * rand)] = HK[7]                                       # Licht auf der Stirn, laeuft seitlich aus
+        col[(rand > 0.40) & (V_ < 0.86)] = HK[5]                                    # Hinterkopf
+        col[(A > 0.33) & (V_ < 0.30 + 0.10 * n)] = HK[4]
+        grube = ((A - 0.285 - 0.10 * (V_ - 0.4)) / 0.055) ** 2 + ((V_ - 0.40) / 0.17) ** 2 + 0.5 * (n - 0.5)
+        col[grube < 1.3] = HK[5]
+        col[grube < 0.8] = HK[4]                                                     # Schlaefengrube
+        col[(grube < 0.35) & (V_ < 0.40)] = HK[3]
+        col[V_ < 0.17] = HK[3]                                                      # Schaedelbasis, Schatten unter dem Jochbogen
+        col[V_ < 0.06] = HK[2]
+        col[(A < 0.21) & (V_ > 0.475) & (V_ < 0.56)] = HK[7]                         # Lichtkante auf dem Brauenwulst
+        col[(A < 0.05) & (V_ > 0.44) & (V_ < 0.53)] = HK[5]                          # Kerbe ueber der Nasenwurzel
+        riss = np.abs((V_ - 0.56) - 1.9 * (U - 0.60) - 0.02 * np.sign(np.sin(V_ * 40))) < 0.030
+        col[riss & (V_ > 0.55) & (V_ < 0.90)] = HK[3]                                # Riss ueber einem Auge
+        for sgn in (-1, 1):
+            du = (U - 0.5) * sgn                                                     # nach aussen positiv
+            dv = V_ - 0.325 - sgn * 0.010 + 0.45 * (du - 0.135)                       # aussen tiefer: muede, nicht boese-grinsend
+            r = np.abs((du - 0.132) / 0.088) ** 2.6 + np.abs(dv / 0.140) ** 2.6
+            col[r < 1.55] = HK[4]
+            col[r < 1.0] = EI[0]
+            pup = (np.abs(du - 0.125) < 0.030) & (np.abs(V_ - 0.325) < 0.045)
+            if angry:
+                col[pup] = BR[5]
+                col[(np.abs(du - 0.125) < 0.016) & (np.abs(V_ - 0.325) < 0.045)] = BR[6]
+            else:
+                col[(np.abs(du - 0.125) < 0.016) & (np.abs(V_ - 0.315) < 0.024)] = HK[2]   # truebe, tote Augenpunkte
+        return col
+    return paint
+
+
+ZAHN = 32     # Texel ueber die Breite eines Kieferfelds
+
+
+def m_oberkiefer(U, V_):
+    h, w = U.shape
+    A = np.abs(U - 0.5)
+    x = np.floor(U * w).astype(int)
+    y = np.floor(V_ * h).astype(int)                                                 # 24 Zeilen, je 8 je Ring
+    col = np.zeros((h, w, 3)) + HK[6]
+    col[(A > 0.30)] = HK[5]
+    col[(A > 0.40)] = HK[3]                                                         # Wange faellt nach hinten in den Schatten
+    col[(y >= 8) & (y < 13) & (A > 0.17) & (A < 0.33)] = HK[4]                       # hohle Wange neben der Nase
+    # Nasenoeffnung: Birne, unten breiter, mit Steg
+    halb = np.where(y < 13, 0, np.where(y < 16, 4, np.where(y < 19, 3, np.where(y < 22, 2, 0))))
+    d = np.abs(x - 15.5)
+    col[d < halb] = EI[0]
+    col[(d < 1) & (y >= 13) & (y < 15)] = HK[4]                                      # Nasendorn
+    col[(y >= 11) & (y < 13) & (d < 5)] = HK[7]                                      # Lichtkante unter der Nase
+    # Zahnreihe: ungleich breite Zaehne, zwei Zeilen Wurzelschatten, eine Luecke
+    grenze = {1, 4, 7, 10, 13, 16, 19, 21, 24, 27, 30}
+    zahn = y < 7
+    col[zahn] = HK[7]
+    col[zahn & (A > 0.33)] = HK[5]
+    col[(y >= 6) & (y < 8)] = HK[4]
+    for g in grenze:
+        col[(x == g) & (y < 7)] = HK[2]
+    col[(x > 19) & (x < 21) & (y < 6)] = EI[0]
+    col[(x > 10) & (x < 13) & (y < 2)] = HK[2]                                       # abgebrochener Schneidezahn
+    col[(y < 1)] = np.where((col[y < 1] == HK[7]).all(-1)[:, None], HK[5], col[y < 1])
+    return col
+
+
+def m_kiefer(links):
+    """u: Gelenk 0 -> Kinn 1; v: 0..0.7 aussen, darueber Oberkante und Innenseite."""
+    def paint(U, V_):
+        h, w = U.shape
+        x, y = np.floor(U * w).astype(int), np.floor(V_ * h).astype(int)             # 32 x 20
+        n = vnoise(h, w, 3, 5, 71 + links)
+        col = pick(n, (0.35,), (HK[5], HK[6]))
+        col[y < 4] = HK[4]                                                           # Unterkante im Schatten
+        col[(U < 0.24)] = HK[4]                                                      # Ast liegt im Schatten des Jochbogens
+        col[(U < 0.10)] = HK[3]
+        col[(U > 0.24) & (U < 0.36) & (y > 1) & (y < 7)] = HK[6]                               # Kieferwinkel faengt Licht
+        col[(U > 0.80) & (y > 2) & (y < 7)] = HK[7]                                  # Kinn faengt Licht
+        col[(U > 0.55) & (U < 0.80) & (y > 4) & (y < 8)] = HK[5]
+        zahn = (U > 0.67) & (y >= 9) & (y < 14)                                       # nur so weit wie die obere Reihe: kein Grinsen
+        col[zahn] = HK[6]
+        col[zahn & (U < 0.80)] = HK[5]                                               # Backenzaehne dunkler: die Ecken der Reihe leuchten nicht hoch
+        col[zahn & (y == 13)] = HK[4]                                                # Schatten der oberen Zahnreihe
+        for g in ((19, 22, 24, 27, 30) if not links else (19, 22, 25, 29)):
+            col[(x == g) & (y >= 9) & (y < 14)] = HK[2]
+        if links:
+            col[(x > 22) & (x < 25) & (y >= 9) & (y < 16)] = EI[0]                   # fehlender Zahn
+        col[(U > 0.67) & (y == 8)] = HK[4]
+        col[(U > 0.36) & (U <= 0.67) & (y >= 10) & (y < 14)] = HK[4]                 # Kieferkoerper hinter der Zahnreihe, im Schatten
+        col[(y >= 14) & (y < 16)] = HK[5]                                            # Kauflaeche
+        col[y >= 16] = HK[2]                                                         # Innenseite dunkel
+        return col
+    return paint
+
+
+_alt_atlas = make_atlas
+
+
+def make_atlas(angry):
+    a = _alt_atlas(angry)
+    felder = dict(KOPF_PX, skull=RECTS_PX["skull"])
+    maler = {"skull": m_hirnschaedel(angry), "oberkiefer": m_oberkiefer, "kiefer_r": m_kiefer(0), "kiefer_l": m_kiefer(1),
+             "rachen": lambda U, _v: np.zeros(U.shape + (3,)) + HK[1]}
+    for name, (x0, y0, x1, y1) in felder.items():
+        pw, ph = x1 - x0, y1 - y0
+        U, V_ = np.meshgrid((np.arange(pw) + 0.5) / pw, (np.arange(ph) + 0.5) / ph)
+        a[y0:y1, x0:x1] = maler[name](U, V_)
+    return a
+
+
+def skull_anat(p, c, T, grad):
+    """grad: Oeffnung des Mundes in Grad um das Kiefergelenk."""
+    W = lambda q: T(c + V(*q) * 1.05)                                                # noqa: E731
+    sb.hirnschaedel(p, W)
+    sb.oberkiefer(p, W, "oberkiefer", "rachen")
+    sb.jochbogen(p, W)
+    sb.unterkiefer(p, W, grad, "kiefer_r", "kiefer_l", schief=0.003)
+    return W
 
 
 def equipment_anat(K, rag, B, S):
     P = B.P
-    # Bandelier: rechte Schulter, ueber die Brust, zur linken Huefte
-    band = [B.C((0.115, 0.018, 0.030)), B.C((0.082, -0.050, D_RIB[0] + 0.030)), B.C((0.020, -0.150, D_RIB[3] + 0.018)),
+    # Bandelier: rechte Schulter, ueber die Brust, zur linken Huefte; beginnt am Koecher (Runde 2: endete frei)
+    band = [B.C((0.075, -0.045, -0.085)), B.C((0.100, 0.012, -0.050)), B.C((0.115, 0.020, 0.020)), B.C((0.082, -0.050, D_RIB[0] + 0.030)), B.C((0.020, -0.150, D_RIB[3] + 0.018)),
             B.C((-0.075, -0.255, D_RIB[5] + 0.010)), B.C((-0.150, -0.345, D_RIB[7] * 0.5 + 0.015)), P + V(-0.170, 0.030, 0.010)]
     bn(K, band, [(0.021, 0.009, 0.009)] * len(band), "leather", 4, ref=(0, 0, 1))
     # Koecher hinten rechts
@@ -282,12 +408,12 @@ def equipment_anat(K, rag, B, S):
     for dx, dz in ((-0.022, 0.0), (0.020, 0.018), (0.028, -0.020)):
         base = qb + V(dx, 0.0, dz)
         K.spike(tuple(base), tuple(base + V(dx * 0.5, 0.15, dz * 0.5)), 0.012, "wood")
-    # Schulterplatte links
-    c = S[-1] + V(-0.030, 0.000, 0.0)
-    rings = [[c + V(0.120 * math.sin(2 * math.pi * k / 6), -0.050, 0.110 * math.cos(2 * math.pi * k / 6)) for k in range(6)],
-             [c + V(0.118 * math.sin(2 * math.pi * k / 6), 0.0, 0.108 * math.cos(2 * math.pi * k / 6)) for k in range(6)],
-             [c + V(0.085 * math.sin(2 * math.pi * k / 6), 0.045, 0.078 * math.cos(2 * math.pi * k / 6)) for k in range(6)],
-             [c + V(0.040 * math.sin(2 * math.pi * k / 6), 0.068, 0.038 * math.cos(2 * math.pi * k / 6)) for k in range(6)]]
+    # Schulterplatte links: Oberarmkopf und Schluesselbeinende stecken darin, nach aussen geneigt (Runde 2: kleiner, sass daneben)
+    c = S[-1] + V(-0.014, 0.004, 0.0)
+    neig = math.radians(20)
+    rings = [[c + V(q.x * math.cos(neig) - y * math.sin(neig), q.x * math.sin(neig) + y * math.cos(neig), q.z)
+              for q in (V(rx_ * math.sin(math.pi * k / 3), 0, rz_ * math.cos(math.pi * k / 3)) for k in range(6))]
+             for y, rx_, rz_ in ((-0.046, 0.094, 0.088), (0.0, 0.092, 0.086), (0.038, 0.066, 0.062), (0.056, 0.030, 0.029))]
     K.loft(rings, "iron")
     # Guertel: liegt auf den Darmbeinkaemmen, Strick mit Knoten rechts
     ring = []
@@ -307,17 +433,17 @@ def equipment_anat(K, rag, B, S):
 # --- Haltungen --------------------------------------------------------------------------------------------------------
 
 POSES = {
-    "wache_rest": dict(pelvis=(0.0, 0.925, 0.0), kyph=0.5, lean=0.05, sway=0.018, nod=0.12, dx=0.0, drop=0.0,
+    "wache_rest": dict(pelvis=(0.0, 0.925, 0.0), kyph=0.5, lean=0.05, sway=0.018, nod=0.12, dx=0.0, mund=0,
                        feet=((-0.125, 0.0), (0.150, 0.125)), foot_yaw=(0.10, -0.22), rwr=(0.19, 1.19, 0.12),
                        pitch=-0.18, yaw=-0.55, announce=False, lh=None, rpole=(1.0, -0.6, -0.4), lpole=(-1.0, -0.6, -0.3)),
-    "wache_announce": dict(pelvis=(0.0, 0.905, 0.0), kyph=0.35, lean=0.10, sway=0.02, nod=0.30, dx=0.040, drop=0.03,
+    "wache_announce": dict(pelvis=(0.0, 0.905, 0.0), kyph=0.35, lean=0.10, sway=0.02, nod=0.30, dx=0.040, mund=19,
                            feet=((-0.150, -0.050), (0.150, 0.160)), foot_yaw=(0.18, -0.20), rwr=(0.140, 1.420, 0.300),
                            pitch=0.03, yaw=-0.03, announce=True, lh=None, rpole=(1.0, -0.9, -0.3), lpole=(-1.0, -0.8, -0.1)),
-    "gebeugt_rest": dict(pelvis=(0.0, 0.860, 0.010), kyph=1.7, lean=0.17, sway=-0.025, nod=0.42, dx=0.010, drop=0.01,
+    "gebeugt_rest": dict(pelvis=(0.0, 0.860, 0.010), kyph=1.7, lean=0.17, sway=-0.025, nod=0.42, dx=0.010, mund=4,
                          feet=((-0.130, -0.030), (0.140, 0.140)), foot_yaw=(0.12, -0.25), rwr=(0.240, 0.890, 0.050),
                          pitch=-1.25, yaw=0.0, announce=False, lh=(-0.230, 0.820, 0.060), rpole=(1.0, -0.4, -0.5),
                          lpole=(-1.0, -0.5, -0.4)),
-    "gebeugt_announce": dict(pelvis=(0.0, 0.850, 0.020), kyph=1.5, lean=0.22, sway=0.0, nod=0.50, dx=0.045, drop=0.04,
+    "gebeugt_announce": dict(pelvis=(0.0, 0.850, 0.020), kyph=1.5, lean=0.22, sway=0.0, nod=0.50, dx=0.045, mund=22,
                              feet=((-0.150, -0.060), (0.160, 0.170)), foot_yaw=(0.20, -0.25), rwr=(0.140, 1.300, 0.320),
                              pitch=0.0, yaw=-0.03, announce=True, lh=None, rpole=(1.0, -0.9, -0.2), lpole=(-1.0, -0.8, 0.0)),
 }
@@ -369,7 +495,11 @@ def build(key, report=None):
     nk = B.spine(0.735)
     c = nk + V(0, 0.092, 0.036)
     T = head_xf(c, cfg["nod"], cfg["dx"])
-    skull_anat(body, c, T, cfg["drop"])
+    W = skull_anat(body, c, T, cfg["mund"])
+    # Hals: vom obersten Rippenwirbel bis in die Schaedelbasis; der Kopf sitzt dadurch immer auf der Saeule
+    basis = W((0, -0.040, -0.030))
+    unten = B.spine(0.575)
+    sb.wirbelkette(body, [unten, B.spine(0.625), B.spine(0.675), (B.spine(0.715) + basis) * 0.5, basis], 0.020, 0.012, dorn=0.026)
     tri("schaedel")
     crossbow(gear, string, X, cfg["announce"])
     equipment_anat(kit, rag, B, S)

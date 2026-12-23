@@ -52,6 +52,7 @@ ap.add_argument("--vergleich", default="")
 ap.add_argument("--spalten", type=int, default=4)
 ap.add_argument("--tiefe", type=float, default=0.0)
 ap.add_argument("--ohne", default="")
+ap.add_argument("--licht", type=float, default=1.0)   # Faktor auf alle Lampen; helle Knochen brennen bei 1.0 aus (0.4)
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out = os.path.abspath(args.out)
 args.glb = os.path.abspath(args.glb)
@@ -131,7 +132,7 @@ rig.location = ctr
 
 def light(name, kind, energy, loc, size=3):
     d = bpy.data.lights.new(name, kind)
-    d.energy = energy
+    d.energy = energy * args.licht
     if kind == "AREA":
         d.size = size
     o = bpy.data.objects.new(name, d)
@@ -167,6 +168,7 @@ for gi, grp in enumerate(groups):
     for az, el in views:
         rig.rotation_euler = (0, 0, math.radians(az))
         e = math.radians(el)
+        fl.hide_render = el < 0                          # von unten verdeckte der Boden sonst das Modell
         cam.location = Vector((0, -8 * math.cos(e), 8 * math.sin(e)))
         cam.rotation_euler = (math.radians(90) - e, 0, 0)
         bpy.context.view_layer.update()
