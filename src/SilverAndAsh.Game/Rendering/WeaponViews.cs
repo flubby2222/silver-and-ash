@@ -82,6 +82,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     private readonly Matrix4x4[] _pistolFrames = new Matrix4x4[WeaponPose.PistolParts.Count];
     private readonly Matrix4x4[] _oneTurn = [Matrix4x4.Identity];
     private readonly Matrix4x4[] _oneFrame = new Matrix4x4[1];
+    private readonly Matrix4x4[] _probeFrames = new Matrix4x4[9];   // PROBE issue #1103
     private readonly Matrix4x4[] _sleeveTurns = [Matrix4x4.Identity, Matrix4x4.Identity];
     private readonly Matrix4x4[] _sleeveFrames = new Matrix4x4[WeaponPose.HandParts.Count];
     private readonly Matrix4x4[] _longTurns = [Matrix4x4.Identity, Matrix4x4.Identity];
@@ -145,6 +146,23 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         var world = WeaponDepthPass.Begin();
         DrawBlade(motion, modelMotion);
         DrawPistol(motion, modelMotion);
+        // PROBE issue #1103: the drawn matrices of this picture, the camera taken back out.
+        if (AxeSwingProbe.Logs && _hands.Melee == WeaponKind.HuntersAxe && Matrix4x4.Invert(_camera, out var back))
+        {
+            _probeFrames[3] = _pistolFrames[0];
+            _probeFrames[4] = _pistolFrames[1];
+            _probeFrames[5] = _pistolFrames[2];
+            _probeFrames[6] = _pistolFrames[3];
+            _probeFrames[7] = _sleeveFrames[0];
+            _probeFrames[8] = _sleeveFrames[1];
+            for (var i = 0; i < _probeFrames.Length; i++)
+            {
+                _probeFrames[i] *= back;
+            }
+
+            AxeSwingProbe.Log(_hands.Swing, _hands.WindUp, _probeFrames);
+        }
+
         WeaponDepthPass.End(world);
         DrawLash();
     }
@@ -161,6 +179,18 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         if (models is not null && models.TryGetMelee(_hands.Melee, out var blade, out var bladeHand))
         {
+            // PROBE issue #1103, not for main.
+            if (AxeSwingProbe.Active && _hands.Melee == WeaponKind.HuntersAxe)
+            {
+                var (sleeve, turn) = AxeSwingProbe.Sleeve(_hands.Swing, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]);
+                DrawOnePart(blade, AxeSwingProbe.Weapon(sleeve) * modelMotion);
+                DrawSleeve(bladeHand, sleeve * modelMotion, turn);
+                _probeFrames[0] = _oneFrame[0];
+                _probeFrames[1] = _sleeveFrames[0];
+                _probeFrames[2] = _sleeveFrames[1];
+                return;
+            }
+
             // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786), the axe's sleeve
             // turns with its bend (issue #1097).
             // The blade thrusts (issue #977): its pose follows the table of the thrust by the raw swing, and its sleeve stays on the grip.
