@@ -1,26 +1,36 @@
-# Test for tools/pruefordner-aufraeumen.ps1. Everything happens in a throwaway folder under %TEMP%; gh is always a
-# dummy, so no network and no real pull request is involved.
+# Test for tools/pruefordner-aufraeumen.ps1 and tools/leere-temp-ordner.ps1. Everything happens in a throwaway folder
+# under %TEMP%; gh is always a dummy, so no network and no real pull request is involved. Both scripts only ever get
+# folders inside that throwaway folder (-Root, -TempPfad).
 #   Part A: dummies for gh and git (merged, open, no number; name rules, aborted removal).
 #   Part B: real git on invented repositories (dirty, unpushed, locked, bare, links, aborted removal, -Root checks).
+#   Part C: single pictures, free space warning, empty folders of dotnet.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pruefordner-aufraeumen.tests.ps1
 #
-# -Skript points to another copy of the script (counter-check: break a check in the copy, a case must turn red).
+# -Skript and -Leere point to other copies of the scripts (counter-check: break a check in the copy, a case must turn
+# red); ordner-loeschen.lib.ps1 has to lie next to the copy.
 # Exit 0 = all cases pass. Keep this file ASCII-only.
-param([string]$Skript)
+param([string]$Skript, [string]$Leere)
 $ErrorActionPreference = 'Stop'
 if (-not $Skript) { $Skript = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'pruefordner-aufraeumen.ps1' }
 $Skript = (Resolve-Path -LiteralPath $Skript).ProviderPath
+if (-not $Leere) { $Leere = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'leere-temp-ordner.ps1' }
+$Leere = (Resolve-Path -LiteralPath $Leere).ProviderPath
 $work = Join-Path ([IO.Path]::GetFullPath([IO.Path]::GetTempPath())) ('pa-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $script:failed = 0
 $script:text = ''
 function Check([string]$name, [bool]$ok) { if ($ok) { "ok   $name" } else { "FAIL $name"; $script:failed++ } }
 function Line([string]$pattern) { [regex]::IsMatch($script:text, "(?m)^$pattern") }
-function Invoke-Script([string[]]$arguments) {
+function Invoke-File([string]$file, [string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
-    $out = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $Skript @arguments 2>&1 | ForEach-Object { "$_" })
+    $out = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $file @arguments 2>&1 | ForEach-Object { "$_" })
     $script:code = $LASTEXITCODE
     $script:text = $out -join "`n"
+}
+# Without -SchwelleGB no warning: a full drive on this machine must not send a case through the real temp folder.
+function Invoke-Script([string[]]$arguments) {
+    if ($arguments -notcontains '-SchwelleGB') { $arguments += '-SchwelleGB', '0' }
+    Invoke-File $Skript $arguments
 }
 function New-Folder([string]$path) { [void][IO.Directory]::CreateDirectory($path) }
 function New-File([string]$path, [string]$value = 'x') { New-Folder (Split-Path -Parent $path); [IO.File]::WriteAllText($path, $value) }
@@ -66,6 +76,7 @@ $variables = 'PATH', 'FAKE_LOG', 'FAKE_STATES', 'FAKE_COMMON', 'FAKE_MAIN', 'FAK
 $saved = @{}
 foreach ($v in $variables) { $saved[$v] = [Environment]::GetEnvironmentVariable($v) }
 $drive = $null
+$drive2 = $null
 $held = $null
 try {
     # ---------- Part A: dummies for gh and git ----------
@@ -123,13 +134,15 @@ try {
 
     # Names that must not count as a check folder; every number in them is "merged".
     $names = 'frame-0001', 'shots2', '2026-12-22', 'rev101-2026-12-22', 'tester-101-202', 'v2-tester-101', 'a3f101c',
-        'run20261222', '909', 'fotos1345', 'foto-1080', 't1343', 'scratch-1370', 'agent-a322bc43bf40f76e8',
-        'agent-ac2569a9cf18d1d33', 'tester-101-weitere-runde', 'rev101xyz', 'prev-101'
-    $checkNames = 'tester-707b', 'rev808-neu2', 'te-710', 'rv711', 'wt-rev712', 'review-713', 'rev714d', 'tester-715r2'
+        'run20261222', '909', 'foto-1080', 't1343', 'scratch-1370', 'agent-a322bc43bf40f76e8',
+        'agent-ac2569a9cf18d1d33', 'tester-101-weitere-runde', 'rev101xyz', 'prev-101',
+        'c-1384', 'p-1146', 'x1384', 'cr1384', 'c99', 'foto1345', 'pc1146', 'r1374-weitere-runde'
+    $checkNames = 'tester-707b', 'rev808-neu2', 'te-710', 'rv711', 'wt-rev712', 'review-713', 'rev714d', 'tester-715r2',
+        'c1384', 'p1146', 'r1374g', 'fotos1345'
     $root = Join-Path $a 'names'
     foreach ($n in $names + $checkNames) { New-File (Join-Path $root "$n\a.txt") }
     $numbers = '1', '2', '101', '202', '322', '909', '1080', '1343', '1345', '1370', '2026', '2569', '20261222',
-        '707', '808', '710', '711', '712', '713', '714', '715'
+        '707', '808', '710', '711', '712', '713', '714', '715', '99', '1146', '1374', '1384'
     $env:FAKE_STATES = ($numbers | ForEach-Object { "$_=MERGED" }) -join ';'
     Invoke-Script @('-Root', $root, '-Repo', 'someone/else')
     foreach ($n in $names) { Check "name '$n': stays" ((Test-Path "$root\$n\a.txt") -and (Line "behalten\s+$n\s")) }
@@ -289,6 +302,163 @@ try {
         Invoke-Script @('-Root', "$drive\", '-DryRun')
         Check 'root: drive root refused' ($script:code -eq 1 -and $script:text -match 'Laufwerks-Stamm')
     } else { 'skip root: drive root (no free drive letter for subst)' }
+
+    # ---------- Part C: single pictures (real git, gh still a dummy), free space, empty folders ----------
+    $c = Join-Path $work 'c'
+    $root = Join-Path $c 'tmp\root'; $outside = Join-Path $c 'outside'
+    function New-Pictures([string]$folder, [int]$count, [string]$name = 'frame-') {
+        New-Folder $folder
+        1..$count | ForEach-Object { New-File (Join-Path $folder ('{0}{1:0000}.png' -f $name, $_)) 'picture' }
+    }
+    # Last write three days ago, links left out.
+    function Set-Old([string]$path) {
+        $past = (Get-Date).AddDays(-3)
+        foreach ($entry in (New-Object IO.DirectoryInfo $path).GetFileSystemInfos()) {
+            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint -or $entry.Name -eq '.git') { continue }
+            if ($entry -is [IO.DirectoryInfo]) { Set-Old $entry.FullName } else { $entry.LastWriteTime = $past }
+        }
+        [IO.Directory]::SetCreationTime($path, $past)
+        [IO.Directory]::SetLastWriteTime($path, $past)
+    }
+    function Count-Pictures([string]$folder) {
+        if (-not (Test-Path -LiteralPath $folder)) { return 0 }  # a missing folder turns its case red, not the whole run
+        @(Get-ChildItem -LiteralPath $folder -Filter '*.png' -File).Count
+    }
+
+    New-Pictures "$root\film" 12
+    New-File "$root\film\film.mp4" 'movie'
+    New-File "$root\film\titel.png" 'single'
+    New-Pictures "$root\nur-bilder" 12
+    New-Pictures "$root\wenig" 9
+    New-Pictures "$root\rev116\frames" 12
+    New-Pictures "$root\neue-datei" 12
+    New-Pictures "$outside\linked" 12
+    New-Junction "$root\film\link" "$outside\linked"
+    $ErrorActionPreference = 'Continue'
+    & git init -q -b main "$root\repo" 2>&1 | Out-Null
+    New-File "$root\repo\.gitignore" "ignored/`n"
+    New-Pictures "$root\repo\tracked" 12
+    & git -C "$root\repo" add -A 2>&1 | Out-Null
+    & git -C "$root\repo" @id commit -q -m pictures 2>&1 | Out-Null
+    $ErrorActionPreference = 'Stop'
+    New-Pictures "$root\repo\ignored\film" 12
+    New-Pictures "$root\repo\untracked" 12
+    Set-Old $root
+    Set-Old $outside
+    New-File "$root\neue-datei\gerade.txt"
+    New-Pictures "$root\frisch" 12
+
+    Invoke-Script @('-Root', $root, '-MindestBilder', '10')
+    Check 'pictures, no switch: exit 0' ($script:code -eq 0)
+    Check 'pictures, no switch: reported with number' (Line 'Einzelbilder\s+film\s+12 Einzelbilder.*nur gemeldet')
+    Check 'pictures, no switch: nothing deleted' ((Count-Pictures "$root\film") -eq 13 -and (Count-Pictures "$root\nur-bilder") -eq 12)
+    Check 'pictures, no switch: below the minimum not reported' (-not (Line 'Einzelbilder\s+wenig\s'))
+
+    Invoke-Script @('-Root', $root, '-MindestBilder', '10', '-Einzelbilder', '-DryRun')
+    Check 'pictures, dry run: listed' (Line 'w.rde l.schen\s+film\s+12 Einzelbilder')
+    Check 'pictures, dry run: nothing deleted' ((Count-Pictures "$root\film") -eq 13 -and (Count-Pictures "$root\nur-bilder") -eq 12)
+
+    Invoke-Script @('-Root', $root, '-MindestBilder', '10', '-Einzelbilder')
+    Check 'pictures: exit 0' ($script:code -eq 0)
+    Check 'pictures: old ones deleted' ((-not (Test-Path "$root\film\frame-0001.png")) -and (Line 'gel.scht\s+film\s+12 Einzelbilder'))
+    Check 'pictures: other files and the folder stay' ((Test-Path "$root\film\film.mp4") -and (Test-Path "$root\film\titel.png"))
+    Check 'pictures: emptied folder goes' (-not (Test-Path "$root\nur-bilder"))
+    Check 'pictures: fresh folder stays with the switch' ((Count-Pictures "$root\frisch") -eq 12 -and (Line 'Einzelbilder\s+frisch\s.*bleiben: zu frisch'))
+    Check 'pictures: one fresh file keeps the folder' ((Count-Pictures "$root\neue-datei") -eq 12 -and (Line 'Einzelbilder\s+neue-datei\s.*zu frisch'))
+    Check 'pictures: folder of an open PR keeps them' ((Count-Pictures "$root\rev116\frames") -eq 12 -and (Line 'Einzelbilder\s+rev116\\frames\s.*Pr.fordner'))
+    Check 'pictures: link not followed' ((Count-Pictures "$outside\linked") -eq 12 -and -not (Line 'Einzelbilder\s+film\\link'))
+    Check 'pictures: ignored by git deleted' (-not (Test-Path "$root\repo\ignored\film\frame-0001.png"))
+    Check 'pictures: tracked by git stays' ((Count-Pictures "$root\repo\tracked") -eq 12 -and (Line 'Einzelbilder\s+repo\\tracked\s.*nicht ignoriert'))
+    Check 'pictures: not ignored in a working copy stays' ((Count-Pictures "$root\repo\untracked") -eq 12 -and (Line 'Einzelbilder\s+repo\\untracked\s.*nicht ignoriert'))
+
+    # The root itself may hold pictures: they go, the root stays.
+    New-Pictures "$c\tmp\flach" 12
+    Set-Old "$c\tmp\flach"
+    Invoke-Script @('-Root', "$c\tmp\flach", '-MindestBilder', '10', '-Einzelbilder')
+    Check 'pictures: -Root itself is never removed' ((Test-Path "$c\tmp\flach") -and (Count-Pictures "$c\tmp\flach") -eq 0)
+
+    # Default minimum: 50.
+    New-Pictures "$c\tmp\grenze\neunundvierzig" 49
+    New-Pictures "$c\tmp\grenze\fuenfzig" 50
+    Invoke-Script @('-Root', "$c\tmp\grenze")
+    Check 'pictures: 50 are reported by default, 49 are not' ((Line 'Einzelbilder\s+fuenfzig\s') -and -not (Line 'Einzelbilder\s+neunundvierzig\s'))
+    Invoke-Script @('-Root', "$c\tmp\grenze", '-RuheStunden', '0', '-Einzelbilder')
+    Check 'pictures: -RuheStunden 0 refused, nothing deleted' ($script:code -ne 0 -and (Count-Pictures "$c\tmp\grenze\fuenfzig") -eq 50)
+
+    # Outside tmp, Temp and scratchpad: a drive letter hides the temp folder in the path.
+    $letter2 = 'S', 'R', 'Q', 'P', 'O', 'N', 'M' | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
+    if ($letter2) {
+        New-Pictures "$c\anderswo\wurzel\fotos-urlaub" 12 'IMG_'
+        Set-Old "$c\anderswo"
+        $drive2 = "${letter2}:"
+        & subst $drive2 "$c\anderswo"
+        Invoke-Script @('-Root', "$drive2\wurzel", '-MindestBilder', '10', '-Einzelbilder')
+        Check 'pictures: outside tmp and Temp they stay with the switch' ((Count-Pictures "$c\anderswo\wurzel\fotos-urlaub") -eq 12 -and (Line 'Einzelbilder\s+fotos-urlaub\s.*au.erhalb von tmp'))
+    } else { 'skip pictures: outside tmp (no free drive letter for subst)' }
+
+    # Free space: the threshold decides, the biggest folders of -TempPfad are named.
+    $temp = Join-Path $c 'tempdir'
+    New-File "$temp\klein\a.bin" ('x' * 100KB)
+    New-File "$temp\gross\unten\a.bin" ('x' * 3MB)
+    New-Folder "$c\leerewurzel"
+    Invoke-Script @('-Root', "$c\leerewurzel", '-SchwelleGB', '1000000', '-TempPfad', $temp)
+    Check 'space: below the threshold warns' (Line 'WARNUNG: auf C:\\ sind nur [0-9.]+ GB frei \(Schwelle 1000000 GB\)')
+    Check 'space: biggest folder first' ($script:text -match '(?s)3\.0 MB\s+gross.*0\.1 MB\s+klein')
+    Invoke-Script @('-Root', "$c\leerewurzel", '-SchwelleGB', '0', '-TempPfad', $temp)
+    Check 'space: above the threshold no warning' ($script:code -eq 0 -and -not (Line 'WARNUNG'))
+
+    # Empty folders of dotnet. The link gets its own old time (a normal call would date its target).
+    Add-Type -Namespace Probe -Name Link -MemberDefinition @'
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+[DllImport("kernel32.dll", SetLastError = true)]
+static extern bool SetFileTime(Microsoft.Win32.SafeHandles.SafeFileHandle handle, ref long created, IntPtr accessed, ref long written);
+public static bool Date(string path, DateTime time) {
+    long t = time.ToFileTime();
+    using (var h = CreateFileW(path, 0x100, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) { return SetFileTime(h, ref t, IntPtr.Zero, ref t); }
+}
+'@
+    $e = Join-Path $c 'leer'
+    $old = 'ab12cd34.x5z', '0z442h5z.ugi'
+    $foreign = 'scoped_dir12_34', 'blender_a1', 'ABCDEFGH.IJK', 'abcdefgh.ijkl', 'abcdefg.ijk', 'x-ab12cd34.x5z'
+    foreach ($n in $old + $foreign) { New-Folder "$e\$n" }
+    New-File "$e\voll0000.abc\datei.txt"
+    New-Folder "$e\voll0001.abc\unterordner"
+    New-File "$e\datei000.abc"
+    New-Folder "$c\ziel"
+    New-Junction "$e\link0000.abc" "$c\ziel"
+    Set-Old $e
+    Set-Old "$c\ziel"
+    Check 'empty folders: the link could be dated' ([Probe.Link]::Date("$e\link0000.abc", (Get-Date).AddDays(-3)))
+    New-Folder "$e\frisch00.abc"
+    $all = @(Get-ChildItem -LiteralPath $e -Force).Count
+
+    Invoke-File $Leere @('-TempPfad', $e)
+    Check 'empty folders, no switch: counts the two' ($script:code -eq 0 -and (Line 'Leere Ordner von dotnet.*: 2$'))
+    Check 'empty folders, no switch: nothing deleted' (@(Get-ChildItem -LiteralPath $e -Force).Count -eq $all)
+    Check 'empty folders: no path in the output' (-not $script:text.Contains($work))
+    Invoke-File $Leere @('-TempPfad', $e, '-Loeschen')
+    Check 'empty folders: exit 0, two removed' ($script:code -eq 0 -and (Line 'gel.scht: 2, nicht l.schbar: 0'))
+    Check 'empty folders: old random names gone' (-not (@($old | Where-Object { Test-Path "$e\$_" }).Count))
+    Check 'empty folders: fresh one stays' (Test-Path "$e\frisch00.abc")
+    Check 'empty folders: folders with content stay' ((Test-Path "$e\voll0000.abc\datei.txt") -and (Test-Path "$e\voll0001.abc\unterordner"))
+    foreach ($n in $foreign) { Check "empty folders: foreign '$n' stays" ([IO.Directory]::Exists("$e\$n")) }
+    Check 'empty folders: file and link stay' ((Test-Path "$e\datei000.abc") -and [IO.Directory]::Exists("$e\link0000.abc") -and (Test-Path "$c\ziel"))
+    Invoke-File $Leere @('-TempPfad', (Join-Path $c 'fehlt'), '-Loeschen')
+    Check 'empty folders: missing folder refused' ($script:code -eq 1)
+
+    # The shared delete call refuses everything that is not strictly below its parent.
+    . (Join-Path (Split-Path -Parent $Skript) 'ordner-loeschen.lib.ps1')
+    New-File "$c\eltern\kind\a.txt"
+    New-File "$c\eltern-nachbar\a.txt"
+    foreach ($case in @(@('', "$c\eltern"), @("$c\eltern\kind", ''), @("$c\eltern", "$c\eltern"),
+            @("$c\eltern-nachbar", "$c\eltern"), @("$c\eltern\kind\..\..\eltern-nachbar", "$c\eltern"))) {
+        $threw = $false
+        try { Remove-OwnFolder $case[0] $case[1] | Out-Null } catch { $threw = $true }
+        Check "delete refused: '$($case[0])' under '$($case[1])'" ($threw -and (Test-Path "$c\eltern\kind\a.txt") -and (Test-Path "$c\eltern-nachbar\a.txt"))
+    }
+    New-Junction "$c\eltern\kind\raus" "$c\eltern-nachbar"
+    Check 'delete: own folder goes, link target stays' (($null -eq (Remove-OwnFolder "$c\eltern\kind" "$c\eltern")) -and (-not (Test-Path "$c\eltern\kind")) -and (Test-Path "$c\eltern-nachbar\a.txt"))
 }
 catch {
     "FAIL test aborted: $($_.Exception.Message) ($($_.InvocationInfo.ScriptLineNumber))"
@@ -297,6 +467,7 @@ catch {
 finally {
     if ($held) { $held.Close() }
     if ($drive) { & subst $drive /D }
+    if ($drive2) { & subst $drive2 /D }
     foreach ($v in $variables) { [Environment]::SetEnvironmentVariable($v, $saved[$v]) }
     # rmdir /s removes junctions without following them.
     if (Test-Path -LiteralPath $work) { & $env:ComSpec /c rmdir /s /q $work }

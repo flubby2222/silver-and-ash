@@ -36,7 +36,6 @@ sys.path.insert(0, os.path.join(GRAFIK, "hud-vorlagen"))
 import hud_blaetter as HB  # noqa: E402  (Abstandsfunktionen und Zeichen der abgenommenen Vorlage)
 
 FONT = SCHRIFT.font_a()
-TMP = tempfile.mkdtemp(prefix="hudhoch")
 
 # ---------------------------------------------------------------- Farben (sRGB 0..255 wie die Palette)
 BONE = (216, 210, 192); BONE2 = (195, 192, 164); BONE3 = (140, 148, 115)
@@ -173,6 +172,18 @@ MODEL_DIR = os.path.join(REPO, "assets", "models")
 MODEL_VIEW = dict(cy=-0.09, cz=0.0, scale=0.54)  # feste Kamera fuer alle Modelle (Einheiten der Modelldatei)
 
 
+def _render_rgba(path):
+    """Rendert nach path und liest das Bild zurueck: RGBA, Zeilen von oben."""
+    SC.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(path)
+    im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"
+    w, h = im.size
+    a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a)
+    bpy.data.images.remove(im)
+    return a.reshape(h, w, 4)[::-1].copy()
+
+
 def render_model(name, W, H, ss=2):
     """Modell aus assets/models in fester Seitenansicht (Kamera schraeg von links oben, Waffe zeigt nach rechts), gleiches Licht fuer alle.
     Rueckgabe RGBA (H*ss, W*ss, 4) in sRGB-Naeherung, Zeilen von oben."""
@@ -195,20 +206,13 @@ def render_model(name, W, H, ss=2):
     CAM.data.clip_start = 0.1; CAM.data.clip_end = 20.0
     # Bildausschnitt: Breite fest MODEL_VIEW["scale"], Hoehe nach Seitenverhaeltnis
     SC.render.resolution_x = W * ss; SC.render.resolution_y = H * ss; SC.render.resolution_percentage = 100
-    path = os.path.join(TMP, "m.png")
-    SC.render.filepath = path
-    bpy.ops.render.render(write_still=True)
+    with tempfile.TemporaryDirectory(prefix="hudhoch") as tmp:   # je Bild, auch bei einem Abbruch wieder weg (#1442)
+        a = _render_rgba(os.path.join(tmp, "m.png"))
     for o in new:
         bpy.data.objects.remove(o)
     for l, r in old:
         l.rotation_euler = r
     CAM.location, CAM.rotation_euler, CAM.data.ortho_scale = old_cam
-    im = bpy.data.images.load(path)
-    im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"
-    w, hh = im.size
-    a = np.empty(w * hh * 4, np.float32); im.pixels.foreach_get(a)
-    bpy.data.images.remove(im)
-    a = a.reshape(hh, w, 4)[::-1].copy()
     _model_cache[key] = a
     return a
 
@@ -271,16 +275,9 @@ def render_metal(kind, W, H, ring, cham, studs, smooth, gem):
     CAM.location = (Wc / 2, -Hc / 2, 60.0); CAM.rotation_euler = (0, 0, 0)
     CAM.data.ortho_scale = float(max(Wc, Hc)); CAM.data.clip_start = 1.0; CAM.data.clip_end = 200.0
     SC.render.resolution_x = Wc * 2; SC.render.resolution_y = Hc * 2; SC.render.resolution_percentage = 100
-    path = os.path.join(TMP, "r.png")
-    SC.render.filepath = path
-    bpy.ops.render.render(write_still=True)
+    with tempfile.TemporaryDirectory(prefix="hudhoch") as tmp:
+        a = _render_rgba(os.path.join(tmp, "r.png"))
     bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
-    im = bpy.data.images.load(path)
-    im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"
-    w, hh = im.size
-    a = np.empty(w * hh * 4, np.float32); im.pixels.foreach_get(a)
-    bpy.data.images.remove(im)
-    a = a.reshape(hh, w, 4)[::-1].copy()
     _metal_cache[key] = (a, pad)
     return a, pad
 

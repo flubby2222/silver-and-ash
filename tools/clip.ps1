@@ -5,10 +5,10 @@
 .DESCRIPTION
     The game writes frame-0000.png, frame-0001.png ... into one folder per motion scene. This script makes an MP4
     (or a GIF) out of them, next to the folder: <folder>.mp4 or <folder>.gif, "-half" with -Half.
-    The pictures and clips stay outside the repository - never commit them. See docs/foto-skript.md.
+    Never commit pictures or clips; sessions keep them below tmp\ in their worktree. See docs/foto-skript.md.
 
 .PARAMETER Folder
-    The folder of one motion scene, e.g. "$env:LOCALAPPDATA\SilverAndAsh\clips\blade-charge".
+    The folder of one motion scene, e.g. "tmp\clips\lauf-1\blade-charge".
 
 .PARAMETER Fps
     Pictures per second at real speed. Default 30: the game films every second tick of 60 (--clip list shows it).
@@ -24,7 +24,7 @@
     For everyone who can look at pictures but not play a video - a Claude session, a review, a PR comment.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\SilverAndAsh\clips\blade-charge" -Half
+    powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "tmp\clips\lauf-1\blade-charge" -Half
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Folder,

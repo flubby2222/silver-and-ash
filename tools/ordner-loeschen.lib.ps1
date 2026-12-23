@@ -1,0 +1,52 @@
+# Careful deleting, shared by tools/stryker.ps1, tools/pruefordner-aufraeumen.ps1 and tools/leere-temp-ordner.ps1
+# (issue #1442). Keep this file ASCII-only.
+# Tests: tools/pruefordner-aufraeumen.tests.ps1, tools/stryker.tests.ps1
+
+# Full path with backslashes and without one at the end.
+function Get-NormalPath([string]$path) { [IO.Path]::GetFullPath($path.Replace('/', '\')).TrimEnd('\') }
+
+# $path is $folder or lies below it.
+function Test-Inside([string]$path, [string]$folder) {
+    ($path -eq $folder) -or $path.StartsWith($folder + '\', [StringComparison]::OrdinalIgnoreCase)
+}
+
+# Removes the link itself, never what it points to.
+function Remove-Link($entry) {
+    if ($entry -is [IO.DirectoryInfo]) { [IO.Directory]::Delete($entry.FullName, $false) }
+    else { [IO.File]::Delete($entry.FullName) }
+}
+
+# Own recursion: Remove-Item -Recurse in Windows PowerShell 5.1 can follow junctions.
+function Remove-Tree([string]$path) {
+    $folder = New-Object IO.DirectoryInfo $path
+    foreach ($entry in $folder.GetFileSystemInfos()) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { Remove-Link $entry }
+        elseif ($entry -is [IO.DirectoryInfo]) { Remove-Tree $entry.FullName }
+        else { $entry.Attributes = [IO.FileAttributes]::Normal; $entry.Delete() }
+    }
+    $folder.Attributes = [IO.FileAttributes]::Directory
+    $folder.Delete()
+}
+
+# Removes a folder that this run created itself. $path must lie strictly below $parent; anything else, an empty
+# value among them, throws before a single file is touched. A link is removed as a link. A process that still has a
+# file open gets $Tries seconds. Returns $null on success (also if there is nothing), else what went wrong.
+function Remove-OwnFolder([string]$path, [string]$parent, [int]$Tries = 10) {
+    if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($parent)) { throw 'Remove-OwnFolder: leerer Pfad, nichts geloescht.' }
+    $full = Get-NormalPath $path
+    $root = Get-NormalPath $parent
+    if ($full -eq $root -or -not (Test-Inside $full $root)) { throw "Remove-OwnFolder: '$full' liegt nicht unter '$root', nichts geloescht." }
+    $message = $null
+    for ($i = 1; $i -le $Tries; $i++) {
+        if (-not [IO.Directory]::Exists($full)) { return $null }
+        try {
+            $info = New-Object IO.DirectoryInfo $full
+            if ($info.Attributes -band [IO.FileAttributes]::ReparsePoint) { Remove-Link $info } else { Remove-Tree $full }
+            return $null
+        } catch {
+            $message = $_.Exception.Message
+            if ($i -lt $Tries) { Start-Sleep -Seconds 1 }
+        }
+    }
+    return $message
+}
