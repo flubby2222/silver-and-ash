@@ -30,7 +30,7 @@ Stand 2026-12-23. Ausgangspunkt ist das angenommene Modell `warden_r6`; Teilenam
 | | alt | neu |
 |---|---|---|
 | Dreiecke | 2 884 | 2 992 |
-| Farben | 30 | 29 |
+| Farben | 30 | 30 |
 | Textur | 128 × 128 | 128 × 128 |
 
 ## Dateien
