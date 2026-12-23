@@ -1,0 +1,174 @@
+[
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "sarkophag_zu",
+  "masse": [
+   2.22,
+   1.42,
+   1.06
+  ],
+  "unten": 0.0,
+  "dreiecke": 244,
+  "knoten": {
+   "base": 168,
+   "lid": 76
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "sarkophag_offen",
+  "masse": [
+   2.97,
+   1.19,
+   2.3
+  ],
+  "unten": -0.017,
+  "dreiecke": 612,
+  "knoten": {
+   "base": 252,
+   "remains": 256,
+   "lid_rest": 28,
+   "lid_fallen": 16,
+   "rubble": 60
+  },
+  "farben": 26
+ },
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "altar",
+  "masse": [
+   2.24,
+   2.6,
+   1.18
+  ],
+  "unten": 0.0,
+  "dreiecke": 556,
+  "knoten": {
+   "dais": 24,
+   "mensa": 112,
+   "retable": 140,
+   "cross": 36,
+   "candles": 208,
+   "book": 36
+  },
+  "farben": 32
+ },
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 58.3358,
+  "name": "sargstapel",
+  "masse": [
+   2.54,
+   1.93,
+   1.4
+  ],
+  "unten": -0.031,
+  "dreiecke": 424,
+  "knoten": {
+   "bearers": 24,
+   "coffin_1": 100,
+   "coffin_2": 100,
+   "coffin_3": 100,
+   "coffin_4": 100
+  },
+  "farben": 18
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kohlebecken",
+  "masse": [
+   0.86,
+   1.19,
+   0.9
+  ],
+  "unten": -0.011,
+  "dreiecke": 654,
+  "knoten": {
+   "stand": 222,
+   "bowl": 240,
+   "coals": 192
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "statue",
+  "masse": [
+   0.79,
+   2.27,
+   0.81
+  ],
+  "unten": 0.0,
+  "dreiecke": 466,
+  "knoten": {
+   "plinth": 36,
+   "figure": 430
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "knochenhaufen",
+  "masse": [
+   1.56,
+   0.54,
+   1.05
+  ],
+  "unten": -0.002,
+  "dreiecke": 906,
+  "knoten": {
+   "mound": 64,
+   "bones": 518,
+   "skulls": 324
+  },
+  "farben": 16
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "schaedelgruppe",
+  "masse": [
+   0.71,
+   0.5,
+   0.49
+  ],
+  "unten": -0.008,
+  "dreiecke": 508,
+  "knoten": {
+   "bones": 56,
+   "skulls": 452
+  },
+  "farben": 13
+ }
+]

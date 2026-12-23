@@ -528,12 +528,32 @@ def palette_laden(pfad):
     return TB.palette_laden(pfad)
 
 
-def bauen(netz, name, palette, maler, ordner, ppm=64.0, schattiert=True, boden=True, exportieren=True, schmutz=0.11):
+def farben_begrenzen(bild, hoechstens):
+    """Legt die entbehrlichsten Farben auf eine aehnliche vorhandene (wenige Pixel, kleiner Abstand), bis es passt."""
+    farben, wo, anzahl = np.unique(bild.reshape(-1, bild.shape[-1]), axis=0, return_inverse=True, return_counts=True)
+    ziel, anzahl = np.arange(len(farben)), anzahl.astype(float)
+    bleiben = list(range(len(farben)))
+    while len(bleiben) > hoechstens:
+        f = farben[bleiben, :3].astype(float)
+        d = ((f[:, None, :] - f[None, :, :]) ** 2).sum(2)
+        np.fill_diagonal(d, np.inf)
+        kosten = d.min(1) * anzahl[bleiben]
+        i = int(np.argmin(kosten))
+        weg, neu = bleiben[i], bleiben[int(np.argmin(d[i]))]
+        ziel[ziel == weg] = neu
+        anzahl[neu] += anzahl[weg]
+        bleiben.pop(i)
+    return farben[ziel][wo.reshape(-1)].reshape(bild.shape)
+
+
+def bauen(netz, name, palette, maler, ordner, ppm=64.0, schattiert=True, boden=True, exportieren=True, schmutz=0.11, max_farben=None):
     """Baut die Objekte in eine neue Sammlung, malt den Atlas, schreibt <name>.png und <name>.glb. Liefert Kennzahlen."""
     sammlung = bpy.data.collections.new(name)
     bpy.context.scene.collection.children.link(sammlung)
     paare, normalen = netz_objekte(netz, sammlung)
     bild, uv, zahlen = malen(netz, maler, palette, normalen, ppm, schattiert, boden, schmutz)
+    if max_farben:
+        bild = farben_begrenzen(bild, max_farben)
     os.makedirs(ordner, exist_ok=True)
     png = os.path.join(ordner, name + ".png")
     img = TB.bild_speichern(bild, png, name)
