@@ -78,4 +78,5 @@ def main():
         print("FILM", aus, "ticks", len(folge))
 
 
-main()
+if __name__ == "__main__":
+    main()

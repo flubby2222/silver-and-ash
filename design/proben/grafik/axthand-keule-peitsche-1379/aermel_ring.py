@@ -33,6 +33,55 @@ PROFIL = (
     (0.034, 0.044, 1.0, "k"),      # Boden
 )
 ZACKEN = {7: 0.91, 8: 0.87, 9: 0.91}   # Ring -> Radius jeder zweiten Ecke (Pelzbueschel)
+ENDE = LAENGE                      # Bogenlaenge bis zum Drehpunkt, an dem der Unterarm ansetzt
+GRENZE = (4, 6, 3, 7, 5, 4, 6, 3, 5, 7, 4)   # Pelz: Reihe (0..7), ab der die helle Spitze beginnt, je Bildspalte
+SCHATTEN = 0.70                    # Pelz auf der Schattenseite: Faktor
+ZUM_AUGE = None                    # Runde 5: statt zur Schulter biegt der Aermel im Treffer auf das Auge zu (Gewicht)
+BOGEN_ENDE = LAENGE - GERADE_HINTEN  # Bogenlaenge, ab der die Mittellinie gerade in Richtung e laeuft
+NACH_UNTEN = 0.0                   # dazu: Gewicht nach unten im Bild (die Schulter liegt unter dem Auge)
+
+
+def gestreckt():
+    """Runde 5: Der Aermel bleibt wie bei der angenommenen Axt ein Stueck. Hinter dem Bogen laeuft das Tuch gerade und
+    dicker werdend weiter
+    (Weite wie der Unterarm der Axt, hinten rund das 1,9-Fache der Muendung). Der Drehpunkt liegt erst bei ENDE und damit
+    ausserhalb des Bildes, der Unterarm ist dort nur noch ein Stummel (unterarm_stummel). Was das Spiel dort dreht (ForearmTurn), sieht man nicht: kein Knick, keine Naht.
+    Pelzring schmaler, kleiner und mit den Tonanteilen des Axt-Pelzes (meist der mittlere Ton)."""
+    global PROFIL, ZACKEN, ENDE, GRENZE, SCHATTEN, ZUM_AUGE, NACH_UNTEN, BOGEN_ENDE
+    ZUM_AUGE, NACH_UNTEN, BOGEN_ENDE = 0.88, 0.52, 0.29
+    ENDE = 0.56
+    PROFIL = (
+        (ENDE + 0.030, 0.034, 1.5, "t"),
+        (ENDE, 0.104, 2.0, "t"),
+        (0.470, 0.096, 7.0, "t"),
+        (0.385, 0.084, 13.0, "t"),
+        (0.300, 0.072, 19.0, "t"),
+        (LAENGE, 0.064, 24.0, "t"),
+        (0.160, 0.058, 27.0, "t"),
+        (0.115, 0.055, 30.0, "t"),
+        (0.070, 0.055, 35.0, "t"),
+        (0.024, 0.055, 39.5, "t"),
+        (0.024, 0.060, 40.5, "p"),     # Rueckkante des Wulstes
+        (0.005, 0.061, 45.0, "p"),
+        (-0.005, 0.055, 47.5, "p"),    # Scheitel
+        (0.000, 0.049, 42.0, "p"),     # Innenlippe
+        (0.007, 0.047, 1.0, "k"),
+        (0.030, 0.043, 1.0, "k"),
+    )
+    ZACKEN = {11: 0.93, 12: 0.89, 13: 0.93}
+    GRENZE = (6, 8, 5, 8, 7, 6, 8, 5, 7, 8, 6)
+    SCHATTEN = 0.80
+
+
+def unterarm_stummel(fore, pivot_alt):
+    """Unterarm auf einen kurzen, duennen Stummel um seinen Drehpunkt verkleinern (geschlossen bleibt er): Er liegt im
+    Ende des langen Aermels, ausserhalb des Bildes. Vor dem Versetzen an den neuen Drehpunkt aufrufen (Datei-Achsen)."""
+    for v in fore.data.vertices:
+        p = fore.matrix_world @ v.co
+        q = (np.array((p.x, p.z, -p.y)) - pivot_alt) * 0.04
+        z = q + pivot_alt
+        v.co = fore.matrix_world.inverted() @ type(p)((z[0], -z[2], z[1]))
+    fore.data.update()
 
 
 def n_(v):
@@ -56,7 +105,7 @@ def mittellinie(mund, a_c, e, s):
     hinten = -n_(a_c)
 
     def richtung(x):
-        return n_(slerp(hinten, n_(e), weich((x - GERADE_VORN) / (LAENGE - GERADE_HINTEN - GERADE_VORN))))
+        return n_(slerp(hinten, n_(e), weich((x - GERADE_VORN) / (BOGEN_ENDE - GERADE_VORN))))
 
     if s <= GERADE_VORN:
         return mund + hinten * s, hinten
@@ -84,7 +133,7 @@ def netz(mund, a_c, quer, e, drehen):
             idx.append(len(V))
             V.append(p + ru * rr * math.cos(w) + rv * rr * ENGE * math.sin(w))
         ringe.append(idx)
-    pivot, _ = mittellinie(mund, a_c, e, LAENGE)
+    pivot, _ = mittellinie(mund, a_c, e, ENDE)
     mitte_h = len(V)
     V.append(pivot)
     mitte_v = len(V)
@@ -128,7 +177,7 @@ def pelz_malen(neu):
     alt = neu[40:48, 64:128].reshape(-1, neu.shape[-1])
     farben = np.unique(alt, axis=0)
     dunkel, mittel, hell = farben[np.argsort(farben[:, :3].sum(1))][-3:]
-    grenze = (4, 6, 3, 7, 5, 4, 6, 3, 5, 7, 4)          # Reihe, ab der die helle Spitze beginnt
+    grenze = GRENZE
     for x in range(64):
         g = grenze[x % len(grenze)]
         for y in range(8):
@@ -136,7 +185,7 @@ def pelz_malen(neu):
             if y < 3 and x % 5 == 3 or y == 0 and x % 3 == 1:
                 f = dunkel
             neu[84 + y, x] = f
-            neu[104 + y, x] = np.clip(f * 0.70, 0, 255).round()
+            neu[104 + y, x] = np.clip(f * SCHATTEN, 0, 255).round()
 
 
 def objekt(alt, mund, a_c, quer, e, drehen, uv_name, licht):

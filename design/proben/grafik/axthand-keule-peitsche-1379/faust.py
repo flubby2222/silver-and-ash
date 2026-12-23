@@ -15,6 +15,7 @@ Aufruf (aus dem Repository-Wurzelverzeichnis):
   --gerade   Unterarm um das Gelenk gerade in die Manschette drehen (sonst bleibt er wie in club_hand.glb)
   --schulter Unterarm in Ruhe zur Schulter drehen (Runde 2); in den Schlagphasen fuehrt ihn ForearmTurn wie heute
   --ring     Manschette als Pelzring ums Handgelenk (aermel_ring.py)
+  --gestreckt  mit --ring, Runde 5: Aermel ein Stueck bis ausserhalb des Bildes, schmaler Ring
   --kippen, --runter   Ruhelage nachstellen (Grad, Meter)
   --axt      Daumenbahn und Stielneigung der angenommenen Axt-Faust (auch ueber "axt" in der Lage-Datei)
   --entwurf  Daumen mit wenig Versuchen (schnell, nur zum Waehlen)
@@ -473,6 +474,8 @@ def main():
     # Handschuhschaft als Bruecke in den Manschettenmund
     z_ = a_c
     ende = welt(np.array((0.0, -STULPE, 0.0)))
+    if "--gestreckt" in a:
+        AR.gestreckt()
     ring = "--ring" in a                                 # Runde 4: Handschuhschaft bis auf den Boden der Kehle
     start = mund / S - a_c * 0.020 if ring else mund / S + a_c * 0.0006
     hw, ht = 0.034 * K_HAND, 0.026 * K_HAND
@@ -496,6 +499,15 @@ def main():
             so = n_(NH.vektor("BladeShoulder") - (np.append(pivot_ring, 1.0) @ M_r)[:3])
             e = n_(NH.richtung(np.linalg.inv(M_r), so))
             pivot_ring = AR.mittellinie(mund, a_c, e, AR.LAENGE)[0]
+        if "--zum-auge" in a:
+            AR.ZUM_AUGE = float(a[a.index("--zum-auge") + 1])
+        if AR.ZUM_AUGE is not None:                      # im Treffer: auf dem Bild gerade weiter, in der Tiefe zum Auge
+            M_t = X @ D_w @ NH.biegung(1.0, 0.0) @ NH.griff_heute(art, 0.40, 0.0)
+            vom_mund = (np.append(mund, 1.0) @ M_t)[:3]
+            if "--nach-unten" in a:
+                AR.NACH_UNTEN = float(a[a.index("--nach-unten") + 1])
+            d = n_(n_(NH.richtung(M_t, -a_c)) - AR.ZUM_AUGE * n_(vom_mund) - np.array((0.0, AR.NACH_UNTEN, 0.0)))
+            e = n_(NH.richtung(np.linalg.inv(M_t), d))
         cuff, pivot_ring, boden = AR.objekt(cuff, mund, a_c, welt.R[:, 2], e, rot_zwischen, uv_name, licht_a)
         print("MESS manschette_bogen_grad", round(math.degrees(math.acos(float(np.clip(-a_c @ e, -1, 1))))),
               "drehpunkt_verschoben_mm", round(float(np.linalg.norm(pivot_ring - pivot)) * 1000, 1))
@@ -584,7 +596,10 @@ def main():
     # Unterarm wie in club_hand.glb (oder mit --gerade um das Gelenk in die Manschettenachse gedreht), dann alles backen
     R_g = rot_zwischen(f_datei, a_c) if "--gerade" in a else np.eye(3)
     if ring:                                             # Unterarm setzt den Bogen der Manschette fort: in Ruhe kein Knick
-        AR.unterarm_anfang(fore, pivot, -f_datei)
+        if "--gestreckt" in a:
+            AR.unterarm_stummel(fore, pivot)
+        else:
+            AR.unterarm_anfang(fore, pivot, -f_datei)
         R_g = rot_zwischen(-f_datei, e)
     elif "--schulter" in a:    # in Ruhe zeigt der Unterarm zur Schulter; danach fuehrt ihn das Spiel (ForearmTurn) wie heute
         M_r = X @ D_w @ NH.biegung() @ NH.griff_heute(art)
