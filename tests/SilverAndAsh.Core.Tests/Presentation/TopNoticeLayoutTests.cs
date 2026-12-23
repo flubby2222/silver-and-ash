@@ -30,17 +30,23 @@ public sealed class TopNoticeLayoutTests : IDisposable
 
     private static readonly MenuLayout Menu = MenuLayout.For(Font, Hud);
 
-    // Over these the notices move to the upper edge: the Esc menu and the end screen.
-    private static readonly string[] OverMenuScreens = ["pause", "quit", "settings", "end"];
-
-    // Accepted overlaps, "screen:line": the windows a player opens in the run, and the title of the settings page.
-    private const string Sheets = "inventory:gif inventory:name inventory:path map:gif map:name map:path";
-
-    private const string Travels = "travel:gif travel:name travel:path";
-
     private readonly TemporaryDirectory folder = new();
 
     private readonly record struct Notices(string? Headline, string? Detail, string? Name);
+
+    // What can lie under a notice: a writing, or a box, button or picture without one in this rectangle.
+    private readonly record struct Under(string What, bool IsText, MenuRect Rect);
+
+    // What the game knows about a screen, which decides where the notices go (ClipNoticeLayout).
+    private readonly record struct Situation(bool MenuOpen, bool SettingsPage, bool RunOver);
+
+    private static Situation SituationOf(string screen) => screen switch
+    {
+        "pause" or "quit" => new Situation(MenuOpen: true, SettingsPage: false, RunOver: false),
+        "settings" => new Situation(MenuOpen: true, SettingsPage: true, RunOver: false),
+        "end" => new Situation(MenuOpen: false, SettingsPage: false, RunOver: true),
+        _ => new Situation(MenuOpen: false, SettingsPage: false, RunOver: false),
+    };
 
     public static TheoryData<int, int> Windows => new()
     {
@@ -59,11 +65,11 @@ public sealed class TopNoticeLayoutTests : IDisposable
         {
             foreach (var screen in new[] { "pause", "quit", "end" })
             {
-                foreach (var (name, rect) in Placed(notices, width, height, overMenu: true))
+                foreach (var (name, rect) in Placed(notices, width, height, SituationOf(screen)))
                 {
-                    foreach (var (what, under) in screens[screen])
+                    foreach (var thing in screens[screen])
                     {
-                        Assert.False(rect.Overlaps(under), $"{name} {rect} lies on '{what}' of the screen '{screen}' {under}");
+                        Assert.False(rect.Overlaps(thing.Rect), $"{name} {rect} lies on '{thing.What}' of the screen '{screen}' {thing.Rect}");
                     }
                 }
             }
@@ -72,34 +78,88 @@ public sealed class TopNoticeLayoutTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Windows))]
+    public void No_notice_covers_the_heading_of_the_settings_page(int width, int height)
+    {
+        var heading = Assert.Single(Screens(width, height)["settings"], thing => thing is { What: "Settings", IsText: true });
+
+        foreach (var notices in Play())
+        {
+            foreach (var (name, rect) in Placed(notices, width, height, SituationOf("settings")))
+            {
+                Assert.False(rect.Overlaps(heading.Rect), $"{name} {rect} lies on the heading 'Settings' {heading.Rect}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, false, false, false)]
+    [InlineData(true, false, false, true, true)] // Paused, Quit?
+    [InlineData(true, true, false, false, true)] // Settings: the notice after F9 keeps its line under the heading.
+    [InlineData(false, false, true, true, true)] // The end screen.
+    [InlineData(false, true, false, false, false)] // A closed menu that was left on its settings page.
+    public void The_screen_decides_which_notice_goes_to_the_upper_edge(
+        bool menuOpen, bool settingsPage, bool runOver, bool clipNotice, bool soundPack)
+    {
+        Assert.Equal(clipNotice, ClipNoticeLayout.ClipNoticeOverMenu(menuOpen, settingsPage, runOver));
+        Assert.Equal(soundPack, ClipNoticeLayout.SoundPackOverMenu(menuOpen, runOver));
+    }
+
+    [Theory]
+    [MemberData(nameof(Windows))]
     public void The_two_notices_never_cover_each_other(int width, int height)
     {
-        foreach (var overMenu in new[] { false, true })
+        foreach (var screen in new[] { "hud", "pause", "settings", "end" })
         {
             foreach (var notices in Play())
             {
-                var placed = Placed(notices, width, height, overMenu);
+                var placed = Placed(notices, width, height, SituationOf(screen));
                 foreach (var (name, rect) in placed.Where(line => line.Name == "name"))
                 {
                     foreach (var (other, under) in placed.Where(line => line.Name != "name"))
                     {
-                        Assert.False(rect.Overlaps(under), $"{name} {rect} lies on {other} {under}, over a menu: {overMenu}");
+                        Assert.False(rect.Overlaps(under), $"{name} {rect} lies on {other} {under} on the screen '{screen}'");
                     }
                 }
             }
         }
     }
 
-    // Everything else that a notice covers, written down: what the window sizes leave no room for. A notice that moves, or a
-    // layout that grows into one, changes these lists. "path" is the second line of the notice after F9; "hud" and "end"
-    // never appear.
+    // Everything else that a notice covers, written down as "screen:line/kind": what the window sizes leave no room for. A
+    // notice that moves, or a layout that grows into one, changes these lists. "path" is the second line of the notice after
+    // F9, "text" a writing and "area" a box, button or picture; "hud", "pause", "quit" and "end" never appear.
     [Theory]
-    [InlineData(640, 360, "boons:name boons:path " + Sheets + " settings:gif settings:path " + Travels)]
-    [InlineData(854, 480, "boons:name " + Sheets + " settings:gif settings:path " + Travels)]
-    [InlineData(1280, 720, Sheets + " settings:gif settings:path " + Travels)]
-    [InlineData(1920, 1080, Sheets + " settings:gif settings:path " + Travels)]
-    [InlineData(2560, 1440, Sheets + " settings:path " + Travels)]
-    [InlineData(3440, 1440, Sheets + " settings:path " + Travels)]
+    [InlineData(640, 360,
+        "boons:name/area boons:name/text boons:path/area boons:path/text "
+        + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
+        + "map:gif/text map:name/area map:name/text map:path/area map:path/text "
+        + "settings:gif/area settings:gif/text settings:path/area settings:path/text "
+        + "travel:gif/area travel:gif/text travel:name/area travel:name/text travel:path/area travel:path/text")]
+    [InlineData(854, 480,
+        "boons:name/area "
+        + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
+        + "map:gif/area map:gif/text map:name/area map:name/text map:path/area map:path/text "
+        + "settings:gif/area settings:path/area settings:path/text "
+        + "travel:gif/area travel:name/area travel:name/text travel:path/area travel:path/text")]
+    [InlineData(1280, 720,
+        "inventory:gif/area inventory:name/area inventory:path/area "
+        + "map:gif/area map:gif/text map:name/area map:name/text map:path/text "
+        + "settings:gif/area settings:path/area settings:path/text "
+        + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
+    [InlineData(1920, 1080,
+        "inventory:gif/area inventory:name/area inventory:path/area "
+        + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
+        + "settings:gif/area settings:path/area "
+        + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
+    [InlineData(2560, 1440,
+        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
+        + "settings:gif/area settings:path/area "
+        + "travel:gif/area travel:name/area travel:path/area")]
+    [InlineData(3440, 1440,
+        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
+        + "settings:gif/area settings:path/area "
+        + "travel:gif/area travel:name/area travel:path/area")]
     public void What_the_notices_still_cover_is_written_down(int width, int height, string covered)
     {
         var screens = Screens(width, height);
@@ -108,11 +168,11 @@ public sealed class TopNoticeLayoutTests : IDisposable
         {
             foreach (var (screen, things) in screens)
             {
-                foreach (var (name, rect) in Placed(notices, width, height, OverMenuScreens.Contains(screen)))
+                foreach (var (name, rect) in Placed(notices, width, height, SituationOf(screen)))
                 {
-                    if (things.Any(thing => rect.Overlaps(thing.Rect)))
+                    foreach (var thing in things.Where(thing => rect.Overlaps(thing.Rect)))
                     {
-                        found.Add($"{screen}:{name}");
+                        found.Add($"{screen}:{name}/{(thing.IsText ? "text" : "area")}");
                     }
                 }
             }
@@ -180,8 +240,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
     }
 
     // The lines of the notices in the window, as ClipNoticeView and SoundPackNotice draw them.
-    private static List<(string Name, MenuRect Rect)> Placed(Notices notices, int width, int height, bool overMenu)
+    private static List<(string Name, MenuRect Rect)> Placed(Notices notices, int width, int height, Situation screen)
     {
+        var clipOverMenu = ClipNoticeLayout.ClipNoticeOverMenu(screen.MenuOpen, screen.SettingsPage, screen.RunOver);
+        var packOverMenu = ClipNoticeLayout.SoundPackOverMenu(screen.MenuOpen, screen.RunOver);
         var pictureWidth = PictureWidth.For(width, height, CameraFrame.PictureHeight);
         var placed = new List<(string, MenuRect)>();
 
@@ -197,7 +259,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
         var clip = notices.Headline is not null;
         if (clip)
         {
-            var top = ClipNoticeLayout.Top(Hud, pictureWidth, CameraFrame.PictureHeight, width, height, overMenu);
+            var top = ClipNoticeLayout.Top(Hud, pictureWidth, CameraFrame.PictureHeight, width, height, clipOverMenu);
             var headline = notices.Headline!;
             placed.Add(("gif", Line(headline, ClipNoticeLayout.HeadlineSize, Centred(headline, ClipNoticeLayout.HeadlineSize), top)));
             if (notices.Detail is { Length: > 0 } detail)
@@ -210,9 +272,9 @@ public sealed class TopNoticeLayoutTests : IDisposable
         if (notices.Name is { } name)
         {
             var top = ClipNoticeLayout.SoundPackTop(
-                Hud, pictureWidth, CameraFrame.PictureHeight, width, height, clip, overMenu);
+                Hud, pictureWidth, CameraFrame.PictureHeight, width, height, clip, packOverMenu);
             var nameWidth = Font.Width(name, PixelFont.ScaleFor(ClipNoticeLayout.HeadlineSize));
-            var left = ClipNoticeLayout.SoundPackLeft(width, nameWidth, overMenu);
+            var left = ClipNoticeLayout.SoundPackLeft(width, nameWidth, packOverMenu);
             placed.Add(("name", Line(name, ClipNoticeLayout.HeadlineSize, left, top)));
         }
 
@@ -220,7 +282,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
     }
 
     // What can lie under a notice, per screen, in window pixels.
-    private static SortedDictionary<string, List<(string What, MenuRect Rect)>> Screens(int width, int height)
+    private static SortedDictionary<string, List<Under>> Screens(int width, int height)
     {
         var canvas = MenuCanvas.For(width, height);
         var world = new GameWorld(LevelParser.Parse("P"), balance: Balance.Default);
@@ -230,31 +292,38 @@ public sealed class TopNoticeLayoutTests : IDisposable
         MenuRect InWindow(MenuRect rect) => new(
             canvas.Screen.X + (rect.X * canvas.Scale), canvas.ToWindowY(rect.Y), rect.Width * canvas.Scale, rect.Height * canvas.Scale);
 
-        List<(string, MenuRect)> Page(MenuPicture picture, params (string What, MenuRect Rect)[] more)
+        Under Writing(MenuText text) => new(text.Text, true, InWindow(Menu.Bounds(text)));
+
+        Under Box(string what, MenuRect rect) => new(what, false, InWindow(rect));
+
+        List<Under> Page(MenuPicture picture, params Under[] more)
         {
-            var things = new List<(string, MenuRect)>();
+            var things = new List<Under>();
             foreach (var panel in picture.Panels)
             {
-                things.Add(("panel", InWindow(panel.Rect)));
+                things.Add(Box("panel", panel.Rect));
                 if (panel.Gable)
                 {
-                    things.Add(("gable", InWindow(Parts.Gable(panel.Rect).Target)));
+                    things.Add(Box("gable", Parts.Gable(panel.Rect).Target));
                 }
             }
 
-            things.AddRange(picture.Tabs.Select(tab => ("tab", InWindow(Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target))));
-            things.AddRange(picture.Texts.Select(text => (text.Text, InWindow(Menu.Bounds(text)))));
-            things.AddRange(more.Select(thing => (thing.What, InWindow(thing.Rect))));
+            things.AddRange(picture.Tabs.Select(tab => Box("tab", Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target)));
+            things.AddRange(picture.Rows.Select(row => Box("row", row)));
+            things.AddRange(picture.Texts.Select(Writing));
+            things.AddRange(more);
             return things;
         }
 
-        return new SortedDictionary<string, List<(string, MenuRect)>>(StringComparer.Ordinal)
+        Under[] Values(params Under[] more) => [Box("sheet", sheet.Frame), .. sheet.Texts.Select(Writing), .. more];
+
+        return new SortedDictionary<string, List<Under>>(StringComparer.Ordinal)
         {
             ["boons"] = Boons(InWindow, canvas),
             ["end"] = EndScreen(width, height),
             ["hud"] = BossFight(width, height),
-            ["inventory"] = Page(Menu.Equipment(canvas, Player.InventorySlotCount).Frame, ("sheet", sheet.Frame)),
-            ["map"] = Page(map.Frame, ("sheet", sheet.Frame), ("map", map.MapArea)),
+            ["inventory"] = Page(Menu.Equipment(canvas, Player.InventorySlotCount).Frame, Values()),
+            ["map"] = Page(map.Frame, Values(Box("map", map.MapArea))),
             ["pause"] = Page(Menu.Pause(canvas, 0)),
             ["quit"] = Page(Menu.Quit(canvas, 0)),
             ["settings"] = Page(Menu.Settings(canvas, 0, new GameSettings())),
@@ -263,7 +332,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
     }
 
     // The HUD in the fight against the boss, with a message about a pickup.
-    private static List<(string, MenuRect)> BossFight(int width, int height)
+    private static List<Under> BossFight(int width, int height)
     {
         var pictureWidth = PictureWidth.For(width, height, CameraFrame.PictureHeight);
         var design = HudCanvas.For(pictureWidth);
@@ -290,26 +359,39 @@ public sealed class TopNoticeLayoutTests : IDisposable
             ConsecratedSecondsLeft: 0f);
         var picture = Hud.Arrange(readout, "Picked up Hunter's Eye", design);
 
-        MenuRect InWindow(string what, HudRect rect) =>
+        MenuRect InWindow(HudRect rect) =>
             new(screen.X + (rect.X * zoom), screen.Y + (rect.Y * zoom), rect.Width * zoom, rect.Height * zoom);
 
         return
         [
-            .. picture.Parts.Select(part => (part.Name, InWindow(part.Name, Hud.Bounds(part)))),
-            .. picture.Texts.Select(text => (text.Text, InWindow(text.Text, Hud.Bounds(text)))),
+            .. picture.Parts.Select(part => new Under(part.Name, false, InWindow(Hud.Bounds(part)))),
+            .. picture.Texts.Select(text => new Under(text.Text, true, InWindow(Hud.Bounds(text)))),
         ];
     }
 
-    private static List<(string, MenuRect)> Boons(Func<MenuRect, MenuRect> inWindow, MenuCanvas canvas)
+    private static List<Under> Boons(Func<MenuRect, MenuRect> inWindow, MenuCanvas canvas)
     {
         var world = new GameWorld(LevelParser.Parse("P"), balance: Balance.Default);
         world.Player.AddExperience(world.Player.ExperienceToNextLevel, []);
         var page = new LevelUpLayout(Font.Width, Font.CapHeight).Build(canvas, LevelUpContent.Of(world, world.Player), null);
+
+        Under Writing(LevelUpText text) => new(text.Text, true, inWindow(new MenuRect(
+            text.X, text.Top, Font.Width(text.Text, text.Scale) + 1, (Font.CapHeight * text.Scale) + 1)));
+
+        LevelUpText[] writings =
+        [
+            page.Title, page.FromLevel, page.ToLevel, page.PanelTitle, page.Footer, page.Hint,
+            .. page.Cards.SelectMany(card => new[] { card.Key, card.Name, card.Effect, card.Count }),
+            .. page.Rows.SelectMany(row => new[] { row.Label, row.Before }),
+            .. page.Rows.Where(row => row.After is not null).Select(row => row.After!.Value),
+        ];
+
         return
         [
-            ("header", inWindow(page.Header)),
-            ("panel", inWindow(page.Panel)),
-            .. page.Cards.Select(card => ("card", inWindow(card.Rect))),
+            new("header", false, inWindow(page.Header)),
+            new("panel", false, inWindow(page.Panel)),
+            .. page.Cards.Select(card => new Under("card", false, inWindow(card.Rect))),
+            .. writings.Select(Writing),
         ];
     }
 
@@ -323,18 +405,18 @@ public sealed class TopNoticeLayoutTests : IDisposable
     }
 
     // Both headings and the numbers of the run; the buttons stand under the numbers.
-    private static List<(string, MenuRect)> EndScreen(int width, int height)
+    private static List<Under> EndScreen(int width, int height)
     {
         var scale = PixelFont.ScaleFor(EndScreenLayout.TitleSize);
         var things = new[] { "YOU DIED", "VICTORY" }
-            .Select(title => (title, new MenuRect(
+            .Select(title => new Under(title, true, new MenuRect(
                 (width - Font.Width(title, scale)) / 2,
                 EndScreenLayout.Heading(height) + Font.TopOffset(EndScreenLayout.TitleSize),
                 Font.Width(title, scale),
                 Font.CapHeight * scale)))
             .ToList();
         const int mostLines = 11;
-        things.Add(("numbers", new MenuRect(
+        things.Add(new Under("numbers", true, new MenuRect(
             (width / 2) - EndScreenLayout.HalfColumns,
             EndScreenLayout.StatsTop(height),
             2 * EndScreenLayout.HalfColumns,

@@ -4,7 +4,8 @@ namespace SilverAndAsh.Core.Presentation;
 /// Where the notices at the top of the screen start: the one after F9 (issue #1039) and the name of the sound pack after K
 /// (issue #1425), both under the boss frame of the HUD. The HUD grows with the window while the notices keep their size in
 /// window pixels, so the line comes from the layout of the HUD. Over the Esc menu and the end screen they move to the upper
-/// edge of the window instead (issue #1428). Pure arithmetic - the Game project draws the text.
+/// edge of the window instead (issue #1428; which notice on which page: <see cref="ClipNoticeOverMenu"/> and
+/// <see cref="SoundPackOverMenu"/>). Pure arithmetic - the Game project draws the text.
 /// </summary>
 public static class ClipNoticeLayout
 {
@@ -12,8 +13,8 @@ public static class ClipNoticeLayout
     public const int LeastTop = 48;
 
     /// <summary>
-    /// The line of the window both notices start on over the Esc menu and the end screen: above "Paused" and "YOU DIED",
-    /// which stand where the boss frame would push the notices. The HUD lies under the shade there anyway.
+    /// The line of the window a notice starts on where it moves to the upper edge: above "Paused" and "YOU DIED", which
+    /// stand where the boss frame would push the notices. The HUD lies under the shade there anyway.
     /// </summary>
     public const int OverMenuTop = 2;
 
@@ -33,11 +34,24 @@ public static class ClipNoticeLayout
     public const int Height = HeadlineSize + LineGap + DetailSize;
 
     /// <summary>
+    /// Whether the notice after F9 goes to the upper edge: over the end screen and over the Esc menu, but not over its
+    /// settings page (<paramref name="settingsPage"/>). There the heading "Settings" stands at the upper edge, and the line
+    /// under the boss frame falls on the panel, clear of the heading.
+    /// </summary>
+    public static bool ClipNoticeOverMenu(bool menuOpen, bool settingsPage, bool runOver) =>
+        runOver || (menuOpen && !settingsPage);
+
+    /// <summary>
+    /// Whether the name of the sound pack goes to the upper left corner: over the end screen and every page of the Esc menu,
+    /// the corner is free on all of them.
+    /// </summary>
+    public static bool SoundPackOverMenu(bool menuOpen, bool runOver) => menuOpen || runOver;
+
+    /// <summary>
     /// The line of a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/> the notice starts on, with the
     /// picture <paramref name="pictureWidth"/> x <paramref name="pictureHeight"/> placed as the HUD places it: one spacing of
     /// the HUD under the boss frame, in a fight or not, so the notice does not move with the fight.
-    /// <see cref="LeastTop"/> without a HUD, and <see cref="OverMenuTop"/> over the Esc menu or the end screen
-    /// (<paramref name="overMenu"/>).
+    /// <see cref="LeastTop"/> without a HUD, and <see cref="OverMenuTop"/> at the upper edge (<paramref name="overMenu"/>).
     /// </summary>
     public static int Top(
         HudLayout? hud, int pictureWidth, int pictureHeight, int windowWidth, int windowHeight, bool overMenu = false)
@@ -61,7 +75,7 @@ public static class ClipNoticeLayout
     /// <summary>
     /// The line the name of the sound pack starts on: the line of <see cref="Top"/>, and under the notice after F9 while
     /// that one shows (<paramref name="clipNoticeShown"/>), so neither covers the other. Over the Esc menu or the end screen
-    /// there is no room under it: the name stays on the line of <see cref="Top"/>, in the corner (<see cref="SoundPackLeft"/>).
+    /// (<paramref name="overMenu"/>) the name stays on the upper line, in the corner (<see cref="SoundPackLeft"/>).
     /// </summary>
     public static int SoundPackTop(
         HudLayout? hud, int pictureWidth, int pictureHeight, int windowWidth, int windowHeight, bool clipNoticeShown,
