@@ -368,7 +368,8 @@ class Texel:
 
 def _raster(netz, felder, info, lage_, W, H, normalen):
     n = W * H
-    d = {k: np.zeros(n) for k in ("x", "y", "z", "nx", "ny", "nz", "u", "v", "u0", "u1", "v0", "v1", "daten")}
+    d = {k: np.zeros(n) for k in ("x", "y", "z", "nx", "ny", "nz", "u", "v", "u0", "u1", "v0", "v1", "daten",
+                                  "mx", "my", "mz")}                  # m*: Ort, an dem gemalt wird (siehe "mal")
     tag = np.full(n, "", dtype=object)
     fest = {}
     belegt = np.zeros(n, bool)
@@ -418,6 +419,9 @@ def _raster(netz, felder, info, lage_, W, H, normalen):
                 uvw = Wb @ np.array([f["uv"][k] for k in idx])
                 for c, col in zip("xyz", P.T):
                     d[c][j] = col
+                M = Wb @ np.array([tuple(f.get("mal", f["pts"])[k]) for k in idx])
+                for c, col in zip("xyz", M.T):
+                    d["m" + c][j] = col
                 d["u"][j], d["v"][j] = uvw[:, 0], uvw[:, 1]
                 d["nx"][j], d["ny"][j], d["nz"][j] = nrm
                 d["u0"][j], d["u1"][j], d["v0"][j], d["v1"][j] = min(fu), max(fu), min(fv), max(fv)
@@ -431,6 +435,7 @@ def _raster(netz, felder, info, lage_, W, H, normalen):
                 if not belegt[j]:
                     P = np.mean(np.array([tuple(p) for p in f["pts"]]), 0)
                     d["x"][j], d["y"][j], d["z"][j] = P
+                    d["mx"][j], d["my"][j], d["mz"][j] = np.mean(np.array([tuple(p) for p in f.get("mal", f["pts"])]), 0)
                     d["u"][j], d["v"][j] = np.mean(np.array(f["uv"]), 0)
                     d["nx"][j], d["ny"][j], d["nz"][j] = nrm
                     d["u0"][j], d["u1"][j], d["v0"][j], d["v1"][j] = min(fu), max(fu), min(fv), max(fv)
@@ -477,7 +482,7 @@ def schattierung(P, N, netz, boden=True, strahlen=32, weite=0.16):
     return ao, sch
 
 
-def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True):
+def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True, schmutz=0.11):
     """Liefert (rgb H x W x 3 mit Zeile 0 unten, uv je Flaeche in 0..1, Kennzahlen)."""
     felder, info, lage_, W, H, p = atlas_legen(netz, ppm)
     d, tag, belegt, fest, uvpx = _raster(netz, felder, info, lage_, W, H, normalen)
@@ -489,9 +494,10 @@ def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True)
     rgb = np.zeros((H * W, 3))
     stufen = np.zeros(H * W)
     reihen = np.full(H * W, "", dtype=object)
+    dm = dict(d, x=d["mx"], y=d["my"], z=d["mz"])                       # Maler sehen den Malraum, Licht und AO die Welt
     for t in sorted(set(tag[ids])):
         tid = ids[tag[ids] == t]
-        tx = Texel(tid, d)
+        tx = Texel(tid, dm)
         maler[t](tx)
         reihen[tid] = tx.reihe
         stufen[tid] = tx.stufe
@@ -503,7 +509,7 @@ def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True)
         s -= 0.9 * sch
         if boden:
             Q = P[ids]
-            s -= (0.5 + 0.7 * np.clip(TB.rauschen3(Q + 3.1, 14.0, 5), 0, 1)) * TB.verlauf(Q[:, 1], 0.11, 0.0)
+            s -= (0.5 + 0.7 * np.clip(TB.rauschen3(Q + 3.1, 14.0, 5), 0, 1)) * TB.verlauf(Q[:, 1], schmutz, 0.0)
         stufen[ids] = s
     for j in ids:
         ramp = palette[reihen[j]]
@@ -522,12 +528,12 @@ def palette_laden(pfad):
     return TB.palette_laden(pfad)
 
 
-def bauen(netz, name, palette, maler, ordner, ppm=64.0, schattiert=True, boden=True, exportieren=True):
+def bauen(netz, name, palette, maler, ordner, ppm=64.0, schattiert=True, boden=True, exportieren=True, schmutz=0.11):
     """Baut die Objekte in eine neue Sammlung, malt den Atlas, schreibt <name>.png und <name>.glb. Liefert Kennzahlen."""
     sammlung = bpy.data.collections.new(name)
     bpy.context.scene.collection.children.link(sammlung)
     paare, normalen = netz_objekte(netz, sammlung)
-    bild, uv, zahlen = malen(netz, maler, palette, normalen, ppm, schattiert, boden)
+    bild, uv, zahlen = malen(netz, maler, palette, normalen, ppm, schattiert, boden, schmutz)
     os.makedirs(ordner, exist_ok=True)
     png = os.path.join(ordner, name + ".png")
     img = TB.bild_speichern(bild, png, name)
