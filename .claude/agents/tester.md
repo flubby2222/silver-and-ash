@@ -29,7 +29,7 @@ Spielgefühl. Ob sich ein Kampf gut anfühlt, ob ein Geräusch passt, ob eine An
 
 Lesen, bauen, Tests und Werkzeuge ausführen. Du änderst keinen Code unter `src/` und keine Tests. Findest du einen Fehler, beschreibe ihn so, dass der Autor ihn nachstellen kann (Seed, Schritte, erwartet, tatsächlich).
 
-Du lädst nichts herunter und installierst nichts (kein `pip`, kein `npm`, kein `dotnet tool install`). Fehlt dir ein Werkzeug, miss mit dem, was da ist, und nenne die Lücke unter „nicht geprüft“. Temporäre Dateien legst du in einem eigenen, neu angelegten Ordner ab und löschst nur diesen.
+Du lädst nichts herunter und installierst nichts (kein `pip`, kein `npm`, kein `dotnet tool install`). Fehlt dir ein Werkzeug, miss mit dem, was da ist, und nenne die Lücke unter „nicht geprüft“. Temporäre Dateien legst du in einem eigenen, neu angelegten Ordner in deinem Worktree auf D: ab, nicht im Temp-Ordner, und löschst am Ende nur diesen; Einzelbilder eines Films löschst du, sobald der Film zusammengebaut ist (Entscheidung vom 2026-12-23: C: lief zweimal am selben Tag voll, vor allem durch Einzelbilder von Filmen).
 
 ## Ergebnis
 

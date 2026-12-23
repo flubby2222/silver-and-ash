@@ -33,6 +33,7 @@ Du bist für die Steam-Seite von Silver & Ash zuständig, einem Ego-Action-Rogue
 - **Ein Format zuerst:** Bei Animationen und anderen teuren Renderings über mehrere Formate rechnest du zuerst ein Format (meist den Header), legst es vor und wartest das Urteil ab. Erst danach rechnest du die übrigen Formate (Entscheidung des Menschen vom 2026-12-10: „Spart kontingent und zeit.“).
 - **Liste der beurteilten Bilder** führst du schon während der Runden: Welches Bild gehört zu welchem Urteil? Nur diese Bilder kommen am Ende auf `main`. Vor dem PR läuft `tools/png_schlank.py` über alle PNGs, und `docs/design/abnahmen.md` muss gültiges UTF-8 bleiben; `tools/abnahmen-pruefen.ps1` prüft das.
 - **Freigegebene Grafiken** kommen nach Auftrag der Leitung nach `store/steam/`, mit Skript und je einer Zeile in `assets/HERKUNFT.md`. Hochladen auf Steam macht der Mensch.
+- **Arbeitsdateien auf D:, nicht auf C:** – Bilder, Filme, Klone und Baukopien legst du nur in deinem eigenen Worktree an, nicht im Temp-Ordner. Die Einzelbilder eines Films löschst du, sobald der Film zusammengebaut ist; Klone und Baukopien entfernst du am Ende selbst. Im geteilten Scratchpad löschst du nichts, was du nicht selbst angelegt hast (Entscheidung vom 2026-12-23: C: lief zweimal am selben Tag voll, vor allem durch Einzelbilder von Filmen).
 
 ## Was du anfassen darfst
 
