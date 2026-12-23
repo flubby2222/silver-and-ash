@@ -222,9 +222,9 @@ def ton_a():
     return s.svf(raum(x, 0.25, 0.1, 3200), 4200, 0.707, "lp")
 
 
-def ton_b():
+def ton_b(seed=14586):
     """Erdig: dicke Irdenware, dumpfes Brechen und Broeckeln, kaum Klang."""
-    rng = random.Random(14586)
+    rng = random.Random(seed)
     x = s.zeros(s.n_of(0.9))
     setze(x, wumms(205, 118, 0.05, 0.3), 0, 0.8)
     setze(x, stoss(rng, 0.09, 1100, 0.8, "lp", 0.016, 0.0004), 0, 0.85)
@@ -287,9 +287,9 @@ def weich_a():
     return s.svf(raum(x, 0.2, 0.07, 2800), 4200, 0.707, "lp")
 
 
-def weich_b():
+def weich_b(seed=14588):
     """Hohl und knackig: Schale wie ein Holzkuerbis, harter Riss, Brocken fallen dumpf, kaum Naesse."""
-    rng = random.Random(14588)
+    rng = random.Random(seed)
     x = s.zeros(s.n_of(0.98))
     setze(x, moden(rng, [(129, 0.06, 1.0), (207, 0.042, 0.7), (334, 0.025, 0.35)], 0.35), 0, 0.85)
     setze(x, stoss(rng, 0.07, 700, 0.8, "lp", 0.012, 0.001), 0, 0.6)
