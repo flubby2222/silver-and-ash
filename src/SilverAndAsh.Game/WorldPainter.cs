@@ -152,6 +152,12 @@ internal sealed class WorldPainter : IDisposable
             session.DummyView.Draw(dummy);
         }
 
+        // Probe of issue #1264, NOT FOR MAIN: a dying ghoul has to know the walls.
+        if (session.GhoulView is ModelGhoulView ghouls)
+        {
+            ghouls.Room = session.GameWorld.Level;
+        }
+
         // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
         foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
         {

@@ -274,7 +274,14 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private static readonly GhoulDeathTable DeathTable = ReadDeaths();
     private readonly GhoulDeathChoice _choice = new(0);
     private readonly Dictionary<int, Matrix4x4[]> _lastAlive = [];
-    private readonly Dictionary<int, (GhoulDeathPlay Fall, float Ticks)> _falls = [];
+    private readonly Dictionary<int, (GhoulDeathPlay Fall, GhoulDeathWay? Way, float Ticks)> _falls = [];
+
+    // "nein" shows the falls as they were before round 4: through the walls, and without the gliding out.
+    private static readonly bool WithWay = Environment.GetEnvironmentVariable("SILVER_GHUL_WAND") != "nein";
+    private readonly Dictionary<int, Vector3> _lastStep = [];
+
+    /// <summary>The level the ghouls are in.</summary>
+    public SilverAndAsh.Core.World.Level? Room { get; set; }
 
     private static GhoulDeathTable ReadDeaths()
     {
@@ -297,13 +304,15 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         {
             Matrix4x4.Invert(place, out var back);
             _lastAlive[ghoul.Id] = [.. _frames.Select(frame => frame * back)];
+            _lastStep[ghoul.Id] = ghoul.Velocity / 60f;
             return;
         }
 
         if (!_falls.TryGetValue(ghoul.Id, out var run))
         {
             var style = Enum.TryParse<GhoulDeathStyle>(DeathStyle, out var asked) ? asked : _choice.Next();
-            run = (new GhoulDeathPlay(DeathTable, style, strong, last), 0f);
+            var fall = new GhoulDeathPlay(DeathTable, style, strong, last);
+            run = (fall, WithWay && Room is not null ? new GhoulDeathWay(Room, fall, place, _lastStep[ghoul.Id]) : null, 0f);
         }
 
         run.Ticks += state.Seconds * 60f;
@@ -322,6 +331,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             run.Fall.Frames(_frames);
         }
 
+        place *= Matrix4x4.CreateTranslation(run.Way?.At(run.Fall.Ticks) ?? Vector3.Zero);
         for (var i = 0; i < _frames.Length; i++)
         {
             _frames[i] *= place;
