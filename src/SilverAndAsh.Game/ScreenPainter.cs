@@ -84,7 +84,8 @@ internal sealed class ScreenPainter
     }
 
     // Apart from DrawScreen: after the recording took its picture, so the notice is not in the GIF (issue #1039).
-    // Over the Esc menu and the end screen the notices at the top make room for the headings (#1428).
+    // The notices at the top make room for the headings of the Esc menu and the end screen (#1428); ClipNoticeLayout says
+    // which one moves on which of them.
     public void DrawClipNotice(ScreenState state, ClipSaving saving) =>
         ClipNoticeView.Draw(saving, ClipNoticeLayout.Top(
             hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
