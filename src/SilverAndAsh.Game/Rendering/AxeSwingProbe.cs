@@ -16,17 +16,18 @@ internal static class AxeSwingProbe
 {
     /// <summary>
     /// A pose as a move away from the pose of #1064: degrees about the elbow (pitch, roll, yaw), metres, scale about the
-    /// eye, and the twist of the forearm: degrees about the haft of the resting axe (pronation). The twist keeps the haft
-    /// where it is and turns cuff and wrist round it.
+    /// eye, the twist: degrees about the haft of the resting axe (pronation), and the bend of the wrist (flex, side):
+    /// degrees the cuff with its sleeve turns against the fist. The grip itself never changes.
     /// </summary>
-    internal readonly record struct Key(float Pitch, float Roll, float Yaw, float X, float Y, float Z, float Scale, float Twist = 0f)
+    internal readonly record struct Key(
+        float Pitch, float Roll, float Yaw, float X, float Y, float Z, float Scale, float Twist = 0f, float Flex = 0f, float Side = 0f)
     {
         public static Key None => new(0f, 0f, 0f, 0f, 0f, 0f, 1f);
 
         public static Key Lerp(Key a, Key b, float t) => new(
             float.Lerp(a.Pitch, b.Pitch, t), float.Lerp(a.Roll, b.Roll, t), float.Lerp(a.Yaw, b.Yaw, t),
             float.Lerp(a.X, b.X, t), float.Lerp(a.Y, b.Y, t), float.Lerp(a.Z, b.Z, t), float.Lerp(a.Scale, b.Scale, t),
-            float.Lerp(a.Twist, b.Twist, t));
+            float.Lerp(a.Twist, b.Twist, t), float.Lerp(a.Flex, b.Flex, t), float.Lerp(a.Side, b.Side, t));
     }
 
     private static readonly string? ModelFile = Environment.GetEnvironmentVariable("AXT_MODELL");
@@ -50,16 +51,19 @@ internal static class AxeSwingProbe
 
     private static readonly Vector3 Elbow = new(-0.24f, -0.14f, 0.05f);
 
-    // The poses of round 2 (see the delivery folder, runde2/skripte, for how they were found: head position and haft
-    // angle on screen as targets, the edge leading, the cuff and the fist above the HUD bar, the forearm rising from the
-    // lower left, clear of the pistol, within reach). "rest" raises the accepted grip of #1064 into the first-person rules of the art bible.
+    // The poses of round 3 (see the delivery folder, runde3/skripte, for how they were found: size and place of the axe
+    // head at the hit, the forearm no flatter than about 25 degrees, the edge leading, clear of the pistol, within
+    // reach). "rest", "cock" and "wind" are those of round 2 (the accepted grip of #1064, straight wrist); the wrist
+    // bends only into the strike and the bite, so the head can sit big and low while the forearm stays up.
     private static readonly Dictionary<string, Key> Keys = ReadKeys(new()
     {
         ["rest"] = new(0f, 13f, 0f, 0f, 0.04f, 0f, 1f),
         ["cock"] = new(-2.271f, 37.069f, 12.527f, -0.014f, 0.046f, 0.014f, 1.003f, 4.663f),
         ["wind"] = new(-9.73f, 50.995f, 14.768f, -0.021f, 0.014f, 0.007f, 0.995f, 1.901f),
-        ["hit"] = new(-22.465f, -22.161f, -13.742f, 0.091f, -0.071f, 0.083f, 0.977f, 20.598f),
-        ["chit"] = new(-20.697f, -25.484f, -8.377f, 0.058f, -0.058f, 0.068f, 0.989f, 12.777f),
+        ["hit"] = new(-33.09f, -38.145f, 36.819f, -0.045f, -0.114f, 0.167f, 0.883f, 2.012f, 22.567f, 21.069f),
+        ["chit"] = new(-31.408f, -41.999f, 41.355f, -0.069f, -0.101f, 0.174f, 0.969f, -2.465f, 27.664f, 21.663f),
+        ["bite"] = new(-36.09f, -42.145f, 36.819f, -0.053f, -0.122f, 0.167f, 0.883f, 2.012f, 26.567f, 21.069f),
+        ["cbite"] = new(-34.408f, -45.999f, 41.355f, -0.069f, -0.109f, 0.174f, 0.969f, -2.465f, 31.664f, 21.663f),
     });
 
     private static float _lastSwing = 1f;
@@ -71,6 +75,7 @@ internal static class AxeSwingProbe
     // The haft of the resting axe in camera space (file (0,0,0) and (0,0,0.28)): the twist turns round this line.
     private static readonly Vector3 HaftFoot = OnHaft(0f);
     private static readonly Vector3 HaftAxis = Vector3.Normalize(OnHaft(0.28f) - OnHaft(0f));
+    private static Matrix4x4 _unit = Matrix4x4.Identity;
     private static int _picture;
 
     /// <summary>The sleeve's pose (file -> camera space, unshrunk) and the turn of its forearm in this picture.</summary>
@@ -84,12 +89,22 @@ internal static class AxeSwingProbe
             return (pose, WeaponPose.ForearmTurn(pose, rest, forearmPivot, WeaponPose.BladeShoulder));
         }
 
-        var unit = WeaponPose.Blade(0f, 0f, tremble) * Matrix4x4.CreateTranslation(Shift) * Motion(Step(swing, windUp));
-        return (unit, Matrix4x4.Identity);
+        var key = Step(swing, windUp);
+        _unit = WeaponPose.Blade(0f, 0f, tremble) * Matrix4x4.CreateTranslation(Shift) * Motion(key);
+        return (Wrist(key) * _unit, Matrix4x4.Identity);
     }
 
-    /// <summary>The axe with the fist, from its file into camera space: rigid on the sleeve.</summary>
-    public static Matrix4x4 Weapon(Matrix4x4 sleeve) => FistInSleeve * sleeve;
+    /// <summary>The axe with the fist, from its file into camera space. Today's swing carries it on the sleeve.</summary>
+    public static Matrix4x4 Weapon(Matrix4x4 sleeve) => FistInSleeve * (Today ? sleeve : _unit);
+
+    // The wrist, in the cuff's file: a little inside its mouth, so that no gap opens between cuff and glove.
+    private static readonly Vector3 Joint = new(0f, 0f, -0.015f);
+
+    private static Matrix4x4 Wrist(Key k) =>
+        Matrix4x4.CreateTranslation(-Joint) *
+        Matrix4x4.CreateRotationX(k.Flex * MathF.PI / 180f) *
+        Matrix4x4.CreateRotationY(k.Side * MathF.PI / 180f) *
+        Matrix4x4.CreateTranslation(Joint);
 
     private static Vector3 OnHaft(float z) => Vector3.Transform(
         new Vector3(0f, 0f, z), FistInSleeve * WeaponPose.Blade(0f, 0f, 0f) * Matrix4x4.CreateTranslation(Shift));
@@ -150,12 +165,7 @@ internal static class AxeSwingProbe
         // A charged swing gathers a little further back than it was held: the last heave before it falls.
         var cocked = Key.Lerp(Keys["cock"], Key.Lerp(Keys["rest"], wind, 1.1f), charged);
         var hit = Key.Lerp(Keys["hit"], Keys["chit"], charged);
-        var bite = hit with
-        {
-            Pitch = hit.Pitch + float.Lerp(7f, 5f, charged),
-            Roll = hit.Roll - float.Lerp(12f, 15f, charged),
-            Y = hit.Y - float.Lerp(0.008f, 0.003f, charged),
-        };
+        var bite = Key.Lerp(Keys["bite"], Keys["cbite"], charged);
         var held = bite with { Pitch = bite.Pitch + 1.5f, Y = bite.Y - 0.004f };
         var past = Key.Lerp(Keys["rest"], Keys["cock"], float.Lerp(0.22f, 0.3f, charged));
 
@@ -199,7 +209,8 @@ internal static class AxeSwingProbe
         {
             var parts = entry.Split('=');
             var v = parts[1].Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
-            keys[parts[0]] = new Key(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v.Length > 7 ? v[7] : 0f);
+            keys[parts[0]] = new Key(
+                v[0], v[1], v[2], v[3], v[4], v[5], v[6], v.Length > 7 ? v[7] : 0f, v.Length > 9 ? v[8] : 0f, v.Length > 9 ? v[9] : 0f);
         }
 
         return keys;
