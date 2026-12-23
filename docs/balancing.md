@@ -122,6 +122,26 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 23.12.2026 (#1269, Musik hinter dem Levelaufstieg-Fenster, vorläufig)
+
+**Anlass:** Issue #1269 und das Urteil des Menschen vom 20.12.2026: „Ja, sie soll auch etwas dumpfer werden.“ Nur Ton, keine Kampfwerte. **Vorläufig, Urteil des Menschen offen.**
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `music.boonWindowVolume` | – | 0,5 | „Etwa halbe Lautstärke“. Faktor auf die Musik, höchstens 1; die Einstellung des Spielers kommt dazu |
+| `music.boonWindowCutoffHz` | – | 500 Hz | Tiefpass (12 dB je Oktave). Die Stücke sind dunkel: bei 1200 Hz änderte sich an der Katakomben-Musik fast nichts. Erlaubt 100 bis 20000 |
+| `music.boonWindowFadeSeconds` | – | 0,4 s | Weicher Übergang in beide Richtungen. Erlaubt 0,05 bis 5 |
+
+**Gemessen am erzeugten Signal** (offline, nichts abgespielt; Mitschnitt aus #1254 mit dem Fenster an mehreren Stellen: `dotnet run -c Release --project tools/SilverAndAsh.MusicRender -- --out x.wav --marks x.txt --catacombs-s 14 --boon 4-11,48-56,62-62.2,62.4-62.6,96-104`; mit `--boon-volume` und `--boon-cutoff` lassen sich andere Werte probieren). Höhen = Anteil über 1 kHz; jeweils gegen dieselbe Stelle ohne Fenster:
+
+| Stelle | Pegel davor / während / danach | Höhen davor / während / danach |
+|---|---|---|
+| Katakomben (4–11 s) | 0 / −6,6 / 0 dB | 0 / −7,9 / 0 dB |
+| Boss, Percussion (48–56 s) | 0 / −6,6 / 0 dB | 0 / −15,9 / 0 dB |
+| Boss, Drop (96–104 s) | 0 / −6,6 / 0 dB | 0 / −16,1 / 0 dB |
+
+Der größte Schritt von Sample zu Sample ist in keinem Übergang größer als ohne Fenster (auch bei Öffnen und Schließen im Abstand von 0,2 s). Die Katakomben-Musik hat schon von sich aus wenig Höhen; dort fällt das Dumpfe deshalb schwächer aus als im Bosskampf.
+
 ### Zwischenschritt – 22.12.2026 (#1135, Mantel des Jägers, nur Darstellung)
 
 Neuer Abschnitt `coat` in `balance.json`: die Werte des schwingenden Mantels, übernommen aus der angenommenen Probe (#1074, `tools/models/mantel_lib.py`). Keine Spielregel hängt daran; nichts im Balance-Report ändert sich.

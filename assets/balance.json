@@ -471,7 +471,10 @@
     "leadTicks": 14,                    // the lead V: a change begins at the first bar boundary at least this far ahead
     "combatAfterTicks": 360,            // ticks without a sign of a fight until it is over (provisional: 6 s)
     "tensionHealth": 0.67,              // at this share of Gorm's health the riser of the boss music begins; its drop brings his phase 2 (issues #1226, #1229, #1251; provisional)
-    "bossVolume": 1.99                  // volume of the boss music, 1 = level of its file; 1.99 is about +6 dB (1.41 until #1251), at most 2 (issues #1229, #1251; provisional)
+    "bossVolume": 1.99,                 // volume of the boss music, 1 = level of its file; 1.99 is about +6 dB (1.41 until #1251), at most 2 (issues #1229, #1251; provisional)
+    "boonWindowVolume": 0.5,            // music behind the level-up window: 0.5 = half as loud, at most 1 (issue #1269; provisional)
+    "boonWindowCutoffHz": 500,          // ... and duller: low-pass above this pitch, 100 to 20000 Hz (provisional)
+    "boonWindowFadeSeconds": 0.4        // ... softly: seconds into that state and back, 0.05 to 5 (provisional)
   },
 
   "bloodVial": {
