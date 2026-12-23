@@ -7,7 +7,7 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// What both pages of the menu share (issues #348, #390): the two tabs "[Tab] Map" and "[G] Equipment" at the same place
-/// on both pages (<see cref="MenuLayout.TabTarget"/>), and the frame of values on the left. Pure presentation - which page
+/// on both pages (<see cref="MenuLayout.TabTarget"/>), and the frame of values at the right. Pure presentation - which page
 /// is open decides Core (<see cref="PlayerMenu"/>); a click on a tab goes to Core as input.
 /// </summary>
 internal static class MenuTabs
@@ -27,7 +27,7 @@ internal static class MenuTabs
     /// <summary>Draws the frame of values of <paramref name="player"/> - the same on both pages.</summary>
     public static void DrawSheet(GameWorld world, Player player)
     {
-        var sheet = MenuArt.Layout.Sheet(CharacterSheet.Stats(world, player), CharacterSheet.Boons(player, world.Balance.Boons));
+        var sheet = MenuArt.Layout.Sheet(MenuArt.Canvas, CharacterSheet.Stats(world, player), CharacterSheet.Boons(player, world.Balance.Boons));
         MenuArt.DrawSheet(sheet, MenuArt.Canvas);
     }
 }

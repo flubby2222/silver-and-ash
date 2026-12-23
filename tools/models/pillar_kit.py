@@ -242,10 +242,11 @@ def edge_report(part):
 
 # --- Quellen ---------------------------------------------------------------------------------------------------------
 
-def write_sources(path, script, what):
-    """SHA-256 und Groesse jeder gelesenen Wand-Textur (wie door_frame_sources.sha256)."""
+def write_sources(path, script, what, names=None):
+    """SHA-256 und Groesse jeder gelesenen Wand-Textur (wie door_frame_sources.sha256). Ohne `names` sind das alle
+    Wand-Texturen; wer nur einen Teil liest, nennt ihn."""
     lines = [f"# sha256 size name - the wall textures {script} built the {what} from"]
-    for name in sorted(WALL_FILES.values()):
+    for name in sorted(names or WALL_FILES.values()):
         with open(os.path.join(TEXTURES, name), "rb") as f:
             data = f.read()
         lines.append(f"{hashlib.sha256(data).hexdigest()} {len(data)} {name}")
