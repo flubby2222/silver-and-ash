@@ -40,8 +40,8 @@ internal static partial class TestKit
 
     /// <summary>
     /// Opens the boss door of a <see cref="GormHallWorld"/> and walks in until the boss room seals (at most three seconds).
-    /// It stops in the tick the room seals and fails if it never does. How fast it walks (full input) and the limit of three
-    /// seconds are arbitrary: no test may depend on them.
+    /// It walks at full speed, stops in the tick the room seals and fails if it never does. The limit of three seconds is
+    /// arbitrary: no test may depend on it.
     /// </summary>
     public static void EnterGormHall(GameWorld world)
     {

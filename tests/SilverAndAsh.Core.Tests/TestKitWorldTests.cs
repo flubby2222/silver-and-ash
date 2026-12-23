@@ -65,6 +65,19 @@ public class TestKitWorldTests
         Assert.Contains(world.Events, e => e is RoomSealed { RoomIndex: 1 });
     }
 
+    /// <summary>Where Gorm and the player stand later depends on how fast the walk in was.</summary>
+    [Fact]
+    public void Entering_walks_in_at_full_speed()
+    {
+        var world = GormHallWorld();
+
+        EnterGormHall(world);
+
+        // Gorm still sleeps on the way in, so no awake enemy is left: the empty level's pace applies (issue #1372).
+        var pace = Balance.Default.Player.MaxSpeed * Balance.Default.Player.EmptyLevelSpeedFactor;
+        Assert.Equal(pace, world.Player.HorizontalSpeed, 0.001f);
+    }
+
     [Fact]
     public void Entering_fails_when_the_boss_room_never_seals()
     {
