@@ -14,14 +14,19 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal static class AxeSwingProbe
 {
-    /// <summary>A pose as a move away from rest: degrees about the elbow (pitch, roll, yaw), metres, scale about the eye.</summary>
-    internal readonly record struct Key(float Pitch, float Roll, float Yaw, float X, float Y, float Z, float Scale)
+    /// <summary>
+    /// A pose as a move away from the pose of #1064: degrees about the elbow (pitch, roll, yaw), metres, scale about the
+    /// eye, and the twist of the forearm: degrees about the haft of the resting axe (pronation). The twist keeps the haft
+    /// where it is and turns cuff and wrist round it.
+    /// </summary>
+    internal readonly record struct Key(float Pitch, float Roll, float Yaw, float X, float Y, float Z, float Scale, float Twist = 0f)
     {
-        public static Key Rest => new(0f, 0f, 0f, 0f, 0f, 0f, 1f);
+        public static Key None => new(0f, 0f, 0f, 0f, 0f, 0f, 1f);
 
         public static Key Lerp(Key a, Key b, float t) => new(
             float.Lerp(a.Pitch, b.Pitch, t), float.Lerp(a.Roll, b.Roll, t), float.Lerp(a.Yaw, b.Yaw, t),
-            float.Lerp(a.X, b.X, t), float.Lerp(a.Y, b.Y, t), float.Lerp(a.Z, b.Z, t), float.Lerp(a.Scale, b.Scale, t));
+            float.Lerp(a.X, b.X, t), float.Lerp(a.Y, b.Y, t), float.Lerp(a.Z, b.Z, t), float.Lerp(a.Scale, b.Scale, t),
+            float.Lerp(a.Twist, b.Twist, t));
     }
 
     private static readonly string? ModelFile = Environment.GetEnvironmentVariable("AXT_MODELL");
@@ -45,21 +50,27 @@ internal static class AxeSwingProbe
 
     private static readonly Vector3 Elbow = new(-0.24f, -0.14f, 0.05f);
 
-    // The poses (see the delivery folder, skripte/suche.py, for how they were found: head position and haft angle on
-    // screen as targets, the flat of the blade as large as at rest, clear of the pistol, within reach).
+    // The poses of round 2 (see the delivery folder, runde2/skripte, for how they were found: head position and haft
+    // angle on screen as targets, the edge leading, the cuff and the fist above the HUD bar, the forearm rising from the
+    // lower left, clear of the pistol, within reach). "rest" raises the accepted grip of #1064 into the first-person rules of the art bible.
     private static readonly Dictionary<string, Key> Keys = ReadKeys(new()
     {
-        ["cock"] = new(-5.135f, 28.98f, 6.169f, 0.028f, 0.003f, 0.014f, 1f),
-        ["wind"] = new(-11.246f, 52.086f, 12.277f, 0.02f, -0.009f, -0.003f, 1f),
-        ["hit"] = new(11.364f, -32.013f, 13.967f, -0.05f, 0.08f, 0.028f, 0.999f),
-        ["chit"] = new(8.37f, -46.874f, 6.999f, -0.046f, 0.098f, -0.032f, 0.998f),
+        ["rest"] = new(0f, 13f, 0f, 0f, 0.04f, 0f, 1f),
+        ["cock"] = new(-2.271f, 37.069f, 12.527f, -0.014f, 0.046f, 0.014f, 1.003f, 4.663f),
+        ["wind"] = new(-9.73f, 50.995f, 14.768f, -0.021f, 0.014f, 0.007f, 0.995f, 1.901f),
+        ["hit"] = new(-22.465f, -22.161f, -13.742f, 0.091f, -0.071f, 0.083f, 0.977f, 20.598f),
+        ["chit"] = new(-20.697f, -25.484f, -8.377f, 0.058f, -0.058f, 0.068f, 0.989f, 12.777f),
     });
 
     private static float _lastSwing = 1f;
     private static float _lastWindUp;
     private static float _latch;
-    private static Key _last = Key.Rest;
-    private static Key _from = Key.Rest;
+    private static Key _last = Keys["rest"];
+    private static Key _from = Keys["rest"];
+
+    // The haft of the resting axe in camera space (file (0,0,0) and (0,0,0.28)): the twist turns round this line.
+    private static readonly Vector3 HaftFoot = OnHaft(0f);
+    private static readonly Vector3 HaftAxis = Vector3.Normalize(OnHaft(0.28f) - OnHaft(0f));
     private static int _picture;
 
     /// <summary>The sleeve's pose (file -> camera space, unshrunk) and the turn of its forearm in this picture.</summary>
@@ -80,10 +91,16 @@ internal static class AxeSwingProbe
     /// <summary>The axe with the fist, from its file into camera space: rigid on the sleeve.</summary>
     public static Matrix4x4 Weapon(Matrix4x4 sleeve) => FistInSleeve * sleeve;
 
+    private static Vector3 OnHaft(float z) => Vector3.Transform(
+        new Vector3(0f, 0f, z), FistInSleeve * WeaponPose.Blade(0f, 0f, 0f) * Matrix4x4.CreateTranslation(Shift));
+
     private static Matrix4x4 Motion(Key k)
     {
         const float Deg = MathF.PI / 180f;
-        return Matrix4x4.CreateTranslation(-Elbow) *
+        return Matrix4x4.CreateTranslation(-HaftFoot) *
+            Matrix4x4.CreateFromAxisAngle(HaftAxis, k.Twist * Deg) *
+            Matrix4x4.CreateTranslation(HaftFoot) *
+            Matrix4x4.CreateTranslation(-Elbow) *
             Matrix4x4.CreateRotationZ(k.Roll * Deg) *
             Matrix4x4.CreateRotationX(k.Pitch * Deg) *
             Matrix4x4.CreateRotationY(k.Yaw * Deg) *
@@ -122,7 +139,7 @@ internal static class AxeSwingProbe
         _lastSwing = swing;
         _lastWindUp = windUp;
 
-        var rest = Key.Lerp(Key.Rest, Keys["wind"], windUp);
+        var rest = Key.Lerp(Keys["rest"], Keys["wind"], windUp);
         if (swing >= 1f)
         {
             return _last = rest;
@@ -131,16 +148,16 @@ internal static class AxeSwingProbe
         var charged = Smooth((_latch - 0.3f) / 0.6f);
         var wind = Keys["wind"];
         // A charged swing gathers a little further back than it was held: the last heave before it falls.
-        var cocked = Key.Lerp(Keys["cock"], Key.Lerp(Key.Rest, wind, 1.1f), charged);
+        var cocked = Key.Lerp(Keys["cock"], Key.Lerp(Keys["rest"], wind, 1.1f), charged);
         var hit = Key.Lerp(Keys["hit"], Keys["chit"], charged);
         var bite = hit with
         {
             Pitch = hit.Pitch + float.Lerp(7f, 5f, charged),
-            Roll = hit.Roll - float.Lerp(6f, 9f, charged),
-            Y = hit.Y - float.Lerp(0.012f, 0.006f, charged),
+            Roll = hit.Roll - float.Lerp(12f, 15f, charged),
+            Y = hit.Y - float.Lerp(0.008f, 0.003f, charged),
         };
         var held = bite with { Pitch = bite.Pitch + 1.5f, Y = bite.Y - 0.004f };
-        var past = Key.Lerp(Key.Rest, Keys["cock"], float.Lerp(0.22f, 0.3f, charged));
+        var past = Key.Lerp(Keys["rest"], Keys["cock"], float.Lerp(0.22f, 0.3f, charged));
 
         Key key;
         if (swing < CockEnd)
@@ -182,7 +199,7 @@ internal static class AxeSwingProbe
         {
             var parts = entry.Split('=');
             var v = parts[1].Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
-            keys[parts[0]] = new Key(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
+            keys[parts[0]] = new Key(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v.Length > 7 ? v[7] : 0f);
         }
 
         return keys;
