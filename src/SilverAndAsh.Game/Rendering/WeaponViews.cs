@@ -168,16 +168,19 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             var pose = thrust ? BladeThrust.Drawn(_hands.Swing, _hands.WindUp, tremble) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
             var grip = thrust ? BladeThrust.Placed(pose, HandsMotion.ModelMotion(_hands.Soft)) * _camera : pose * modelMotion;
             var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
+            // The club and the whip with the closed fist stand off from the eye at rest (issue #1379, see DrawFistSleeve).
+            var fist = _hands.Melee is WeaponKind.Club or WeaponKind.Whip;
+            var placed = fist ? pose * FistStandOff(t) : pose;
             if (models.TryGetStrike(_hands.Melee, out var strike))
             {
-                DrawWhip(blade, strike, bend * pose, motion, modelMotion, t);
+                DrawWhip(blade, strike, bend * placed, motion, modelMotion, t);
             }
             else
             {
-                DrawOnePart(blade, bend * grip);
+                DrawOnePart(blade, bend * (fist ? placed * modelMotion : grip));
             }
 
-            if (_hands.Melee is WeaponKind.Club or WeaponKind.Whip)
+            if (fist)
             {
                 DrawFistSleeve(bladeHand, t, tremble, modelMotion);
                 return;
@@ -214,17 +217,45 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             new Vector3(0.016f, 0.005f, 0.15f), Silver);
     }
 
-    // Experiment of issue #1379: the fist holds the haft, so its sleeve turns with the weapon's bend (like the axe's,
-    // issue #1097); the forearm is measured from the bent rest pose, in which it points at the shoulder. The weapon
-    // itself is drawn exactly as before.
+    // Issue #1379 round 7, the club and the whip with the closed fist. Where weapon and hand rest (camera space, metres) and how much
+    // the whole is drawn towards the eye there (no change of the picture, keeps the whip within the reach). At the hit: how far weapon and
+    // hand are raised, so the cuff stays in the picture, the roll of the fist about the haft, and how far the forearm turns at most
+    // against the hand (today's hand: 47 degrees).
+    private static readonly Vector3 FistStandOffAtRest = new(-0.004f, -0.010f, 0.075f);
+    private const float FistStandOffShrink = 0.075f;
+    private const float FistHitLift = 0.03f;
+    private const float FistRollDegrees = -20f;
+    private const float FistForearmDegrees = 47f;
+
+    // Probe of issue #1379: the sleeve of the closed fist, bent with the club head like the weapon, the forearm turned towards the shoulder.
+    // Round 7: into the blow the fist rolls about the haft, so the butt comes free of the cuff, and the forearm bends no further against the
+    // hand than FistForearmDegrees. Drawing only: the pose of the weapon at the hit, its timing and its reach stay.
     private void DrawFistSleeve(TexturedModel sleeve, float t, float tremble, Matrix4x4 modelMotion)
     {
         var files = WeaponPose.MeleeModel(_hands.Melee)!;
+        var blow = Math.Clamp(t, 0f, 1f);
         Matrix4x4 Bent(float swing, float windUp, float shake) =>
             WeaponPose.ClubBend(swing, windUp) * WeaponPose.RestTurn(files, swing) * WeaponPose.MeleeGrip(_hands.Melee, swing, windUp, shake);
+        var now = Matrix4x4.CreateRotationZ(Deg(FistRollDegrees) * blow) * Bent(t, _hands.WindUp, tremble);
+        var turn = WeaponPose.ForearmTurn(now, Bent(0f, 0f, 0f), sleeve.Rig.Pivots[1], WeaponPose.BladeShoulder);
+        DrawSleeve(sleeve, now * FistStandOff(t) * modelMotion, AtMost(turn, Deg(FistForearmDegrees)));
+    }
 
-        var now = Bent(t, _hands.WindUp, tremble);
-        DrawSleeve(sleeve, now * modelMotion, WeaponPose.ForearmTurn(now, Bent(0f, 0f, 0f), sleeve.Rig.Pivots[1], WeaponPose.BladeShoulder));
+    // Where the fist and its weapon are drawn against the pose of Core: standing off from the eye at rest and in the wind-up, raised at
+    // the hit.
+    private static Matrix4x4 FistStandOff(float t)
+    {
+        var blow = Math.Clamp(t, 0f, 1f);
+        var shift = Vector3.Lerp(FistStandOffAtRest, new Vector3(0f, FistHitLift, 0f), blow);
+        return Matrix4x4.CreateTranslation(shift) * Matrix4x4.CreateScale(1f - (FistStandOffShrink * (1f - blow)));
+    }
+
+    // The same turn, cut short at the given angle.
+    private static Matrix4x4 AtMost(Matrix4x4 turn, float radians)
+    {
+        var q = Quaternion.CreateFromRotationMatrix(turn);
+        var angle = 2f * MathF.Acos(Math.Clamp(MathF.Abs(q.W), 0f, 1f));
+        return angle <= radians ? turn : Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Quaternion.Identity, q, radians / angle));
     }
 
     // The whip (issue #786): the rest file with its loop, whirling while charging, drawn whole with the weapons (the loop
