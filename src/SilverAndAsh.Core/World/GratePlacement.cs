@@ -20,7 +20,7 @@ public static class GratePlacement
     {
         ArgumentNullException.ThrowIfNull(door);
         ArgumentNullException.ThrowIfNull(rooms);
-        if (door.Kind is not (DoorKind.Normal or DoorKind.Locked))
+        if (door.Kind is not (DoorKind.Normal or DoorKind.Locked or DoorKind.Iron))
         {
             return false;
         }

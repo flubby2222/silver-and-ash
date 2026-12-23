@@ -79,7 +79,7 @@ internal sealed class DoorView : IDisposable
     }
 
     /// <summary>
-    /// Loads one model per kind from <paramref name="directory"/> (<see cref="DoorPose.FileName"/>), and the cracked
+    /// Loads one model per model kind (<see cref="DoorPose.ModelKind"/>) from <paramref name="directory"/>, and the cracked
     /// wall and the door frame of every wall variant (<see cref="CrackedWallLook.FileName"/>,
     /// <see cref="DoorFrameLook.FileName"/>). A missing or broken one: a warning in the log
     /// and the fallback for it. Needs the window.
@@ -87,7 +87,8 @@ internal sealed class DoorView : IDisposable
     public static DoorView Load(string directory, FileLog? log)
     {
         var models = new Dictionary<DoorKind, TexturedModel>();
-        foreach (var kind in Enum.GetValues<DoorKind>())
+        var modelKinds = Enum.GetValues<DoorKind>().Select(DoorPose.ModelKind).Distinct().ToList();
+        foreach (var kind in modelKinds)
         {
             var path = Path.Combine(directory, DoorPose.FileName(kind));
             if (TexturedModel.TryLoad(path, DoorPose.Parts(kind), log) is { } model)
@@ -107,7 +108,7 @@ internal sealed class DoorView : IDisposable
         }
 
         var doorFrames = WallVariantModels<DoorKind>.Load(
-            directory, Enum.GetValues<DoorKind>().Where(DoorFrameLook.HasFrame), DoorFrameLook.FileName, _ => DoorFrameLook.Parts, log);
+            directory, modelKinds.Where(DoorFrameLook.HasFrame), DoorFrameLook.FileName, _ => DoorFrameLook.Parts, log);
         return new DoorView(models, crackedWalls, doorFrames);
     }
 
@@ -159,7 +160,7 @@ internal sealed class DoorView : IDisposable
             {
                 DrawCrackedWall(door, turn, centre, size.Y, depth, surfaces, textures);
             }
-            else if (_models.TryGetValue(door.Kind, out var model)
+            else if (_models.TryGetValue(DoorPose.ModelKind(door.Kind), out var model)
                 && DoorFrameLook.Fits(door.Kind, door.Cells.Count)
                 && Frames(door, surfaces, textures) is ({ } front, { } back))
             {
@@ -220,7 +221,7 @@ internal sealed class DoorView : IDisposable
         return (Frame(door.Kind, textures.Resolve(SurfaceKind.Wall, front)), Frame(door.Kind, textures.Resolve(SurfaceKind.Wall, back)));
     }
 
-    private TexturedModel? Frame(DoorKind kind, TextureVariant wanted) => _doorFrames.Pick(kind, wanted);
+    private TexturedModel? Frame(DoorKind kind, TextureVariant wanted) => _doorFrames.Pick(DoorPose.ModelKind(kind), wanted);
 
     // Nothing of the frame moves: both faces stand where they are in their files.
     private void DrawFrame(TexturedModel front, TexturedModel back, Matrix4x4 place)
@@ -314,7 +315,7 @@ internal sealed class DoorView : IDisposable
         model.Rig.Pose(turns, place, frames);
         for (var i = 0; i < parts.Count; i++)
         {
-            if (parts[i].Name == DoorPose.Lock && !DoorPose.ShowsLock(door.IsOpen))
+            if (parts[i].Name == DoorPose.Lock && !DoorPose.ShowsLock(door.Kind, door.IsOpen))
             {
                 continue;
             }
@@ -336,8 +337,12 @@ internal sealed class DoorView : IDisposable
             case DoorKind.Boss:
                 DrawBossDoor(place, width, height, depth, seconds);
                 break;
+            case DoorKind.Iron:
+                DrawIronDoor(place, width, height, depth);
+                break;
             case DoorKind.Locked:
-                DrawLockedDoor(place, width, height, depth);
+                DrawIronDoor(place, width, height, depth);
+                DrawPadlock(place, height, depth);
                 break;
             default:
                 DrawWoodenDoor(place, width, height, depth);
@@ -396,8 +401,8 @@ internal sealed class DoorView : IDisposable
         }
     }
 
-    // Dark iron with rows of rivets, and a brass padlock at hand height on both faces.
-    private static void DrawLockedDoor(Matrix4x4 place, float width, float height, float depth)
+    // Dark iron with rows of rivets.
+    private static void DrawIronDoor(Matrix4x4 place, float width, float height, float depth)
     {
         ShadedBox.Draw(place, new Vector3(width, height, depth), DarkIron);
         foreach (var y in new[] { -0.4f, 0f, 0.4f })
@@ -408,7 +413,11 @@ internal sealed class DoorView : IDisposable
                 ShadedBox.Draw(Matrix4x4.CreateTranslation(x, y * height, 0f) * place, new Vector3(0.07f, 0.07f, depth + 0.04f), Rivet);
             }
         }
+    }
 
+    // A brass padlock at hand height on both faces.
+    private static void DrawPadlock(Matrix4x4 place, float height, float depth)
+    {
         // At hand height (1.1 m above the floor), below the eyes - so it does not fill the view close up.
         var lockY = 1.1f - height / 2f;
         ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, lockY, 0f) * place, new Vector3(0.26f, 0.24f, depth + 0.14f), Brass);        // body

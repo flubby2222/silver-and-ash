@@ -143,6 +143,7 @@ public static class PhotoScenes
     [
         .. DoorScenes(DoorKind.Normal, "wooden double door"),
         .. DoorScenes(DoorKind.Locked, "locked door"),
+        .. DoorScenes(DoorKind.Iron, "padlockless iron door"),
         .. DoorScenes(DoorKind.Boss, "boss door"),
         new("door-cracked", "A cracked wall 6 m away in a bare hall: only its fine cracks give it away (issue #245).",
             studio => new PhotoSetup(studio.DoorHall(DoorKind.Cracked))),
