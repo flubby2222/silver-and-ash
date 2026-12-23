@@ -151,3 +151,19 @@ def schaedel(basis=3.5):
 def hoehle(t):
     """Augenhoehle: sehr dunkles Braun (nicht Schwarz, sonst wirkt sie wie ein Loch durch den Kopf)."""
     t.setzen(None, "Altholz", 1.0)
+
+
+def kleinschaedel(basis=2.9):
+    """Gesicht fuer prop_formen.kleinschaedel: dunkle Augenhoehlen, Nasenkeil, Zahnreihe."""
+    def maler(t):
+        s = knochenstoff(t, basis)
+        vorn = t.z > 0.028
+        augen = vorn & (((np.abs(t.x) - 0.036) / 0.021) ** 2 + ((t.y - 0.108) / 0.022) ** 2 < 1.0)
+        t.setzen(augen, "Altholz", 0.5)
+        nase = vorn & (t.y > 0.056) & (t.y < 0.086) & (np.abs(t.x) < (0.090 - t.y) * 0.45)
+        t.setzen(nase, "Altholz", 0.8)
+        zaehne = vorn & (t.y > 0.010) & (t.y < 0.044) & (np.abs(t.x) < 0.040)
+        t.setzen(zaehne, "Wachsleinen", 4.0)
+        t.setzen(zaehne & ((np.abs(t.y - 0.027) < 0.6 * PX) | (np.mod(t.x, 3 * PX) < 0.9 * PX)), "Altholz", 1.5)
+        t.setzen((np.abs(t.x) > 0.062) & (t.y > 0.06) & (t.y < 0.11) & (t.z > -0.03) & (t.z < 0.04), "Wachsleinen", s - 1.4)
+    return maler

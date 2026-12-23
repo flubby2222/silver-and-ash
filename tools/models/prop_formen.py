@@ -161,3 +161,16 @@ def schaedel(n, m, tag="knochen", hoehle="hoehle", daten=0, massstab=1.0, kiefer
                        [(-0.050, 0.033, -0.016), (-0.036, 0.033, 0.068), (0.036, 0.033, 0.068), (0.050, 0.033, -0.016)]]
         loft(n, unterkiefer, tag, "kiefer", m=mm, daten=daten)
     lokal(n, ab, mm)
+
+
+def kleinschaedel(n, m, tag="kleinkopf", daten=0, massstab=1.0):
+    """Sparschaedel fuer Haufen und Beiwerk (54 Dreiecke): Augen, Nase und Zaehne sind gemalt
+    (prop_maler.kleinschaedel). Ursprung unter dem Kinn, Gesicht +z."""
+    ab = len(n.flaechen)
+    mm = m @ Matrix.Scale(massstab, 4)
+    ringe = [[(0.0, y, zv), (s, y, zv * 0.86), (rx, y, 0.0), (rx * 0.62, y, -zh), (-rx * 0.62, y, -zh), (-rx, y, 0.0),
+              (-s, y, zv * 0.86)]
+             for y, s, rx, zv, zh in ((0.0, 0.036, 0.044, 0.066, 0.030), (0.072, 0.058, 0.070, 0.078, 0.062),
+                                      (0.140, 0.060, 0.084, 0.082, 0.090), (0.188, 0.036, 0.056, 0.050, 0.064))]
+    loft(n, ringe, tag, "kleinkopf", m=mm, daten=daten, spitze=(0.0, 0.212, -0.012))
+    lokal(n, ab, mm)
