@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Hilfsstarter zu Issue #1445, nicht Teil der Solution: startet das unveraenderte Spiel mit eigenen Foto- und Filmszenen. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\..\src\SilverAndAsh.Game\SilverAndAsh.Game.csproj" />
+  </ItemGroup>
+</Project>
