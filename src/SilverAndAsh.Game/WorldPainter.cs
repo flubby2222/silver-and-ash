@@ -112,7 +112,7 @@ internal sealed class WorldPainter : IDisposable
 
         // And the light of a bullet's strike in stone (issue #858).
         var (strikeAt, strikeStrength) = session.StrikeView.Light();
-        levelShader.SetStrikeLight(strikeAt, strikeStrength);
+        levelShader.SetStrikeLight(strikeAt, Probe.SmokeProbe.Hit ? strikeStrength : 0f);   // PROBE (issue #1464)
 
         // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
         picture.FitToWindow(look.RenderHeight);
@@ -153,7 +153,7 @@ internal sealed class WorldPainter : IDisposable
         }
 
         // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
-        foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
+        foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden && Probe.SmokeProbe.Target))   // PROBE (issue #1464)
         {
             session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition));
         }
@@ -185,6 +185,7 @@ internal sealed class WorldPainter : IDisposable
         session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
         ChestRevealView.Draw(session.PickupView, session.GameWorld.EquipmentDrops, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
         session.ShardView.Draw(session.GameWorld.Ticks, alpha, levelShader, lootModels);
+        session.BreakView?.Draw(session.GameWorld.Ticks, levelShader);   // PROBE (issue #1449)
 
         session.ImpactMarks.Draw();
         session.WallBreakView.Draw(doorView, levelShader, session.GameWorld.Ticks);
@@ -196,7 +197,10 @@ internal sealed class WorldPainter : IDisposable
         // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is
         // drawn before the weapons, whose pass has a depth of its own. The strikes come first: their holes write depth, the
         // smoke does not, so smoke standing in front of a hole covers it.
-        session.StrikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
+        if (Probe.SmokeProbe.Hit)   // PROBE (issue #1464)
+        {
+            session.StrikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
+        }
         session.WeaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
 
         // Last: the weapons in the hands, in front of everything else - not in the test display, where they would

@@ -555,7 +555,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         Rlgl.DisableDepthMask();
         foreach (var cloud in _smoke.Clouds)
         {
-            var count = cloud.Squares(squares);
+            var count = !Probe.SmokeProbe.Smoke ? 0 : Probe.SmokeProbe.Active ? Probe.SmokeProbe.Squares(cloud, squares) : cloud.Squares(squares);   // PROBE (issue #1464)
             for (var index = 0; index < count; index++)
             {
                 var square = squares[index];
