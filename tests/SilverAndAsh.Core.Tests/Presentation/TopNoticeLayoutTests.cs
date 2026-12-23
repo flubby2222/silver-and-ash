@@ -53,6 +53,8 @@ public sealed class TopNoticeLayoutTests : IDisposable
         { 640, 360 }, { 854, 480 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 },
         // 4:3, where the notice after F9 lay on "Settings" (issue #1436).
         { 640, 480 }, { 800, 600 }, { 1024, 768 },
+        // 3:2 and 16:10, between 4:3 and 16:9 (review of #1437).
+        { 704, 480 }, { 900, 600 }, { 960, 640 }, { 1024, 680 }, { 1080, 720 }, { 1440, 960 }, { 1280, 800 },
     };
 
     public void Dispose() => folder.Dispose();
@@ -118,9 +120,81 @@ public sealed class TopNoticeLayoutTests : IDisposable
         { 640, 360 }, { 854, 480 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 1280, 1024 },
     };
 
-    private static int SettingsNoticeTop(int width, int height) => ClipNoticeLayout.ClipNoticeTop(
-        Hud, PictureWidth.For(width, height, CameraFrame.PictureHeight), CameraFrame.PictureHeight, width, height,
-        menuOpen: true, settingsPage: true, runOver: false, Menu.SettingsHeading(MenuCanvas.For(width, height)));
+    private static int SettingsNoticeTop(
+        int width, int height, bool menuOpen = true, bool settingsPage = true, bool runOver = false)
+    {
+        var canvas = MenuCanvas.For(width, height);
+        return ClipNoticeLayout.ClipNoticeTop(
+            Hud, PictureWidth.For(width, height, CameraFrame.PictureHeight), CameraFrame.PictureHeight, width, height,
+            menuOpen, settingsPage, runOver, Menu.SettingsHeading(canvas), Menu.SettingsFirstRow(canvas));
+    }
+
+    // Where there is no room over the heading, the notice moves right under it and ends over "Mouse sensitivity".
+    [Theory]
+    [InlineData(1080, 720, 63)]
+    [InlineData(1200, 800, 70)]
+    public void On_the_settings_page_of_a_3_to_2_window_without_room_above_the_notice_stands_under_the_heading(
+        int width, int height, int top) =>
+        Assert.Equal(top, SettingsNoticeTop(width, height));
+
+    // Only the open settings page of a running game moves the notice: a closed menu left on that page keeps the line under
+    // the boss frame, and the end screen keeps the upper edge (review of #1437).
+    [Theory]
+    [InlineData(800, 600, false, false, 48)]
+    [InlineData(640, 480, true, true, 2)]
+    [InlineData(1280, 800, true, true, 2)]
+    public void Without_an_open_menu_or_after_the_run_the_heading_moves_nothing(
+        int width, int height, bool menuOpen, bool runOver, int top) =>
+        Assert.Equal(top, SettingsNoticeTop(width, height, menuOpen, settingsPage: true, runOver));
+
+    // Every window narrower than 16:9 in steps of 4 pixels. The heading is free - except in a small window with room
+    // neither over nor under it, where the notice keeps the line it had. Such a window is narrower than 964 and lower than
+    // 666 pixels. A notice that moved under the heading ends over the first row.
+    [Fact]
+    public void In_every_narrower_window_the_notice_misses_the_heading_where_there_is_room_for_it()
+    {
+        var withoutRoom = 0;
+        for (var width = 320; width <= 2560; width += 4)
+        {
+            for (var height = 240; height <= 1440 && height * 16 > width * 9; height += 4)
+            {
+                var canvas = MenuCanvas.For(width, height);
+                var heading = Menu.SettingsHeading(canvas);
+                var row = Menu.SettingsFirstRow(canvas);
+                var under = ClipNoticeLayout.Top(
+                    Hud, PictureWidth.For(width, height, CameraFrame.PictureHeight), CameraFrame.PictureHeight, width, height);
+                var top = SettingsNoticeTop(width, height);
+                var size = $"{width}x{height}";
+                var onHeading = top + ClipNoticeLayout.LettersTop < heading.Bottom
+                    && top + ClipNoticeLayout.LettersBottom > heading.Y;
+
+                Assert.True(top + ClipNoticeLayout.LettersTop >= 0, $"{size}: the letters leave the window");
+                if (onHeading)
+                {
+                    withoutRoom++;
+                    Assert.True(top == under, $"{size}: the notice moved onto the heading");
+                    Assert.True(width < 964 && height < 666, $"{size}: the notice covers the heading");
+                }
+                else if (top > under)
+                {
+                    Assert.True(top + ClipNoticeLayout.LettersBottom <= row.Y, $"{size}: the notice lies on the first row");
+                }
+            }
+        }
+
+        Assert.True(withoutRoom > 0, "no window without room: the exception above can go");
+    }
+
+    // The two constants of the layout are those of the font.
+    [Fact]
+    public void The_letters_of_the_notice_after_F9_lie_where_the_font_puts_them()
+    {
+        var detail = ClipNoticeLayout.HeadlineSize + ClipNoticeLayout.LineGap + Font.TopOffset(ClipNoticeLayout.DetailSize);
+        var cap = Font.CapHeight * PixelFont.ScaleFor(ClipNoticeLayout.DetailSize);
+
+        Assert.Equal(ClipNoticeLayout.LettersTop, Font.TopOffset(ClipNoticeLayout.HeadlineSize));
+        Assert.Equal(ClipNoticeLayout.LettersBottom, detail + cap + Shadow);
+    }
 
     [Theory]
     [InlineData(false, false, false, false, false)]
@@ -304,9 +378,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
         var clip = notices.Headline is not null;
         if (clip)
         {
+            var canvas = MenuCanvas.For(width, height);
             var top = ClipNoticeLayout.ClipNoticeTop(
                 Hud, pictureWidth, CameraFrame.PictureHeight, width, height, screen.MenuOpen, screen.SettingsPage,
-                screen.RunOver, Menu.SettingsHeading(MenuCanvas.For(width, height)));
+                screen.RunOver, Menu.SettingsHeading(canvas), Menu.SettingsFirstRow(canvas));
             var headline = notices.Headline!;
             placed.Add(("gif", Line(headline, ClipNoticeLayout.HeadlineSize, Centred(headline, ClipNoticeLayout.HeadlineSize), top)));
             if (notices.Detail is { Length: > 0 } detail)

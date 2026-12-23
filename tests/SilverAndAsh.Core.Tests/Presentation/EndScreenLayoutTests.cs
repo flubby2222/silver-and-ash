@@ -42,6 +42,10 @@ public class EndScreenLayoutTests
     [InlineData(800, 600, 8, 75, 175, 32, 461)] // Without the lines on Gorm there is room.
     [InlineData(800, 600, MostLines, 60, 144, 28, 468)]
     [InlineData(640, 480, MostLines, 48, 132, 18, 346)]
+    [InlineData(900, 600, MostLines, 60, 144, 28, 468)] // 3:2
+    [InlineData(960, 640, MostLines, 64, 148, 31, 505)]
+    [InlineData(1080, 720, MostLines, 90, 190, 32, 572)]
+    [InlineData(1280, 800, MostLines, 100, 200, 32, 582)] // 16:10
     public void A_narrower_window_closes_the_end_screen_up_only_where_it_does_not_fit(
         int width, int height, int lines, int heading, int statsTop, int lineHeight, int newRun)
     {
@@ -54,11 +58,14 @@ public class EndScreenLayoutTests
         Assert.Equal(newRun + 64, place.Buttons[1].Y);
     }
 
-    // 4:3 and 5:4, every height from 480 up: both buttons inside the window, under the last number, and nothing on anything.
+    // 4:3, 5:4, 3:2 and 16:10, every height from 480 up: both buttons inside the window, under the last number, and nothing
+    // on anything.
     [Theory]
     [InlineData(4, 3)]
     [InlineData(5, 4)]
-    public void In_a_4_to_3_window_both_buttons_are_inside_it_and_clear_of_the_numbers(int wide, int high)
+    [InlineData(3, 2)]
+    [InlineData(16, 10)]
+    public void In_a_window_narrower_than_16_to_9_both_buttons_are_inside_it_and_clear_of_the_numbers(int wide, int high)
     {
         for (var height = 480; height <= 1440; height++)
         {
