@@ -31,6 +31,12 @@ uniform float muzzleReach;     // metres: where the light of the shot has died a
 uniform vec4 strikeLight;      // the light of a bullet strike in stone (issue #858): xyz where, w how strong (0: none; BulletStrike.LightStrengthAt)
 uniform float strikeReach;     // metres: where the light of the strike has died away (BulletStrike.LightReach)
 
+// PROBE, NOT FOR MAIN (issue #1419, round 2): fixed warm lights (candles). Without them (candleCount 0) nothing changes.
+uniform vec4 candleLight[16];  // xyz where, w how strong
+uniform int candleCount;
+uniform float candleReach;     // metres: where the light has died away
+uniform float candleWrap;      // 0..1: how little the facing of a surface counts (the candle's own wax and stand)
+
 // Picture variants (issue #234, decision record 0010). Variant 1 - the game as it is - has both switched off.
 uniform int quantize;          // 1: rasterise the colour to 5 bits per channel with the dot pattern
 uniform int patternFade;       // 1: no fog - pixels are left out after the dot pattern between fadeStart and fadeEnd
@@ -83,6 +89,25 @@ vec3 strikeGlow(vec3 colour)
     float left = clamp(1.0 - distance(fragPosition, strikeLight.xyz) / strikeReach, 0.0, 1.0);
     float fall = floor(left * left * 8.0 + 0.5) / 8.0;
     return colour * strikeLight.w * fall * vec3(1.0, 0.794, 0.299);
+}
+
+// The warm light of candles: a share of the surface's own colour in the gold of Messing 5, falling off smoothly (the
+// 15-bit pattern breaks it up - no stepped rings). Only surfaces that face the light get it, so it does not shine
+// through to the back of a wall. The normal comes from the screen: it always points towards the camera.
+vec3 candleGlow(vec3 colour)
+{
+    vec3 normal = normalize(cross(dFdx(fragPosition), dFdy(fragPosition)));
+    float sum = 0.0;
+    for (int i = 0; i < candleCount; i++)
+    {
+        vec3 toLight = candleLight[i].xyz - fragPosition;
+        float d = max(length(toLight), 0.001);
+        float left = clamp(1.0 - d / candleReach, 0.0, 1.0);
+        float facing = mix(smoothstep(-0.02, 0.45, dot(normal, toLight / d)), 1.0, candleWrap);
+        sum += candleLight[i].w * left * left * (3.0 - 2.0 * left) * facing;     // wide, soft foot: the floor gets its share
+    }
+
+    return colour * min(sum, 1.2) * vec3(1.0, 0.794, 0.299);
 }
 
 void main()
@@ -148,6 +173,11 @@ void main()
 
     vec3 lit = surface * colDiffuse.rgb * lantern;
     vec3 color = mix(lit, fogColor, fog);
+    if (candleCount > 0)
+    {
+        color += candleGlow(surface * colDiffuse.rgb) * (1.0 - fog);
+    }
+
     if (muzzleLight.w > 0.0)
     {
         color += muzzleGlow(surface * colDiffuse.rgb) * (1.0 - fog);

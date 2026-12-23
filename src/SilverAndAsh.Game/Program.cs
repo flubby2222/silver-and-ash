@@ -282,6 +282,15 @@ static void RunGame(
     var screenPainter = start.ScreenPainter;
     var events = start.Events;
 
+#if DEBUG
+    // PROBE, NOT FOR MAIN (issue #1419, round 2): candle light, only in a hidden window.
+    if (photos is { Hidden: true } && SilverAndAsh.Game.Probe.CandleLightProbe.Requested)
+    {
+        SilverAndAsh.Game.Probe.CandleLightProbe.Run(start, look, photos.Folder);
+        return;
+    }
+#endif
+
     // Photo, clip, bench and smoke mode (--photo, --clip, --bench, --smoke): the scenes are taken, then the game ends.
     if (photos is not null)
     {

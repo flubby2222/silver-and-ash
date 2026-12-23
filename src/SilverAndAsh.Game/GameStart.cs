@@ -50,6 +50,9 @@ internal sealed class GameStart : IDisposable
 
     public LevelShader LevelShader => levelShader!;
 
+    /// <summary>PROBE, NOT FOR MAIN (issue #1419): the level textures for the candle light probe.</summary>
+    public LevelTextures Textures => assets!.Textures;
+
     public WorldPainter WorldPainter { get; private set; } = null!;
 
     public ScreenPainter ScreenPainter { get; private set; } = null!;
