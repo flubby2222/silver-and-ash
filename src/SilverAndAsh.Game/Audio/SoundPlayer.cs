@@ -320,6 +320,22 @@ internal sealed class SoundPlayer : IDisposable
     {
         _mixer.Music = music;
         _adapter.Music = music;
+        if (_musicStream is not null)
+        {
+            _musicStream.Engine.Muffle.Music = music;
+        }
+    }
+
+    /// <summary>
+    /// Quietens and dulls the music - and nothing else - or lets it come back (issue #1269, see
+    /// <see cref="MusicMuffle"/>). Call before <see cref="Update"/>, so a piece starting in that frame begins that way.
+    /// </summary>
+    public void MuffleMusic(bool muffled)
+    {
+        if (_musicStream is not null)
+        {
+            _musicStream.Engine.Muffle.Wanted = muffled;
+        }
     }
 
     /// <summary>
