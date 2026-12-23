@@ -599,6 +599,8 @@ def funken(puffer, kam, m_welt, tick):
 
 
 def kamera(sicht, z_ghul):
+    if sicht == "seite_weit":                    # Konter: der ganze Flug (3 m) und die erhobenen Arme im Bild
+        return Z.Kamera((2.6, 1.25, z_ghul + 1.5), (0.0, 0.75, z_ghul + 1.5))
     if sicht == "seite":
         return Z.Kamera((2.5, 1.05, z_ghul + 0.45), (0.0, 0.45, z_ghul + 0.45))
     return Z.Kamera((0.0, 1.6, 0.0), (0.0, 1.6 - 10 * math.tan(math.radians(10)), 10.0))
@@ -608,8 +610,8 @@ _GANG = {}
 
 
 def leinwand(sicht, z_ghul):
-    s = "seite" if sicht == "seite" else "spieler"
-    schluessel = (s, z_ghul if s == "seite" else 0)
+    s = sicht if sicht.startswith("seite") else "spieler"
+    schluessel = (s, z_ghul if s != "spieler" else 0)
     kam = kamera(s, z_ghul)
     if schluessel not in _GANG:
         _GANG[schluessel] = Z.gang(kam)
@@ -644,7 +646,7 @@ def lage_im_film(fassung, n, szene, t):
             eingang = ausholen(1.0)
         else:
             if t < 0:
-                return kriech(phase_bei(t, PHASE0)), t * tempo, 0.0, False, None, False
+                return kriech(phase_bei(t, PHASE0)), -t * tempo, 0.0, False, None, False
             eingang = kriech(PHASE0)
         if t >= dauer:
             w = weich((t - dauer) / 8)
@@ -661,7 +663,7 @@ def lage_im_film(fassung, n, szene, t):
     if t < 0:
         if szene == "konter":
             return ausholen(min((t + VORLAUF) / (VORLAUF - 4), 1)), 0.0, 0.0, True, None, False
-        return kriech(phase_bei(t, PHASE0)), t * tempo, 0.0, False, None, False
+        return kriech(phase_bei(t, PHASE0)), -t * tempo, 0.0, False, None, False
     if t > b.ende:
         if szene == "treffer":
             return kriech(phase_bei(t - n, PHASE0)), -(t - n) * tempo, blitz, False, None, False
@@ -733,7 +735,10 @@ def film_fassung(f):
         for n, szene, titel in ABSCHNITTE:
             ort = 3.0 if szene == "treffer" else 2.3
             for t in bereich(n, szene):
-                img, _ = szenenbild(f, n, szene, t, sicht, ort if sicht == "spieler" else 3.0)
+                if sicht == "spieler":
+                    img, _ = szenenbild(f, n, szene, t, sicht, ort)
+                else:
+                    img, _ = szenenbild(f, n, szene, t, "seite_weit" if szene == "konter" else "seite", ort if szene == "konter" else 3.0)
                 Z.text(img, f"{TITEL[f]} - {titel}", 12, 10)
                 Z.text(img, f"TICK {t:3d}", 12, 34, farbe=(200, 190, 120) if 0 <= t <= n else (130, 130, 130))
                 film.bild(img)
@@ -744,18 +749,26 @@ def film_vergleich():
     b, h = 426, 340
     film = Film("vergleich_stun_a_b.mp4", b * 3, h * 2)
     # 0,25 s Taumeln gegen 0,5 s Stun, dreimal hintereinander, das dritte Mal in halber Geschwindigkeit
+    fertig = {}
     for tempo in (1, 1, 2):
         for t in range(-VORLAUF, 30 + NACHLAUF):
+            if t in fertig:
+                for _ in range(tempo):
+                    tafel = fertig[t].copy()
+                    Z.text(tafel, "3 M (2-FACH)" + ("  HALBES TEMPO" if tempo == 2 else ""), 8, h + 8)
+                    film.bild(tafel)
+                continue
             tafel = np.zeros((h * 2, b * 3, 3), np.uint8)
             for i, f in enumerate(("stun", "a", "b")):
-                for j, (z_ort, breite, hoehe, k) in enumerate(((10.0, 142, 113, 3), (3.0, 213, 170, 2))):
+                for j, (z_ort, breite, hoehe, k) in enumerate(((10.0, 142, 114, 3), (3.0, 213, 170, 2))):
                     img, kam = szenenbild(f, N_MITTE, "treffer", t, "spieler", z_ort)
                     teil = ausschnitt(img, kam, (0, 0.62, z_ort), breite, hoehe, k)
-                    tafel[j * h:(j + 1) * h, i * b:(i + 1) * b] = teil
+                    tafel[j * h:(j + 1) * h, i * b:(i + 1) * b] = teil[:h, :b]
                 Z.text(tafel, TITEL[f], i * b + 8, 8)
             Z.text(tafel, "10 M (3-FACH)", 8, 30)
-            Z.text(tafel, "3 M (2-FACH)" + ("  HALBES TEMPO" if tempo == 2 else ""), 8, h + 8)
             tafel[:, [b, 2 * b]] = (70, 70, 70)
+            fertig[t] = tafel.copy()
+            Z.text(tafel, "3 M (2-FACH)" + ("  HALBES TEMPO" if tempo == 2 else ""), 8, h + 8)
             for _ in range(tempo):
                 film.bild(tafel)
     film.ende()
@@ -795,14 +808,12 @@ def blatt():
                     teil = ausschnitt(img, kam, (0, 0.6, z_ort), 80, 67, 3)[:h, :b]
                 else:
                     versatz = bewegung(f, N_MITTE, szene).schub(t) if szene == "konter" else 0.0
-                    if sicht == "seite":
-                        mitte = (0, 0.55, z_ort + versatz * 0.3 + 0.2) if szene == "treffer" else (0, 0.55, z_ort + min(versatz, 1.2))
-                        k2 = kamera("seite", z_ort)
-                        teil = ausschnitt(img, k2, mitte, b, h, 1) if szene == "treffer" else None
-                        if teil is None:                 # Konter: Figur fliegt 3 m, der Ausschnitt geht mit
-                            teil = ausschnitt(img, k2, (0, 0.55, z_ort + versatz), b, h, 1)
-                    else:
-                        teil = ausschnitt(img, kam, (0, 0.55, z_ort), b // 1, h, 1)
+                    if sicht == "spieler":
+                        teil = ausschnitt(img, kam, (0, 0.55, z_ort), b, h, 1)
+                    elif szene == "treffer":
+                        teil = ausschnitt(img, kam, (0, 0.55, z_ort + 0.2), b, h, 1)
+                    else:                                # Konter: Figur fliegt 3 m, der Ausschnitt geht mit
+                        teil = ausschnitt(img, kam, (0, 1.0, z_ort + versatz), b, 300, 1)
                 if grau:
                     teil = np.repeat((teil @ np.array([0.299, 0.587, 0.114]))[:, :, None], 3, 2).astype(np.uint8)
                 teil = teil.copy()
@@ -951,6 +962,27 @@ def messung():
         for n in (N_KURZ, N_MITTE, N_LANG):
             zeile(f"{f.upper()} Konter 15+{n} Ticks",
                   schlimmste([zusammen(messen_ghul(Bewegung(f, n, s=s, szene="konter"))) for s in (-1, 1)]))
+    z += ["", "## Phasen, Drehpunkte, Winkel", "",
+          "| Phase | Ticks bei 12 / 15 / 18 | Verlauf |", "|---|---|---|",
+          "| Schlag | 0-2 / 0-2 / 0-2 | abgebremst (in 3 Ticks in die Lage, beginnt im Trefferbild) |",
+          "| Nachsacken A bzw. Nachfedern B | 3-6 / 3-8 / 3-9 | Sinus, A 10 % tiefer, B 8 % zurueck |",
+          "| Rueckweg | 7-12 / 9-15 / 10-18 | weich an- und abschwellend, bei N genau Ausgangshaltung |",
+          "| Kopf und Kiefer | 2 Ticks spaeter | enden ebenfalls bei N |",
+          "| Konter: Flug | 0-14 (unabhaengig von N) | 3 m gleichmaessig (Spielwert), Knie angezogen, Landung im Kriechsitz |",
+          "| Konter: Trefferlage | Aufbau ab Tick 10 | danach wie oben, N Ticks ab der Landung (Tick 14) |", "",
+          "Drehpunkte sind die des Modells (Schulter, Ellbogen, Huefte, Knie, Kopf, Kiefer) und der Rumpf. Zuschlag auf die "
+          "Ausgangshaltung in der vollen Lage (Nicken/Gieren/Rollen in Grad, Versatz seitlich/hoch/nach hinten in m), s = getroffene Seite:", "",
+          "| | Rumpfversatz | Rumpf | Kopf | Kiefer | Standfuss und Haende |", "|---|---|---|---|---|---|",
+          "| A | s*0.07 / -0.07 / -0.06 | -10 / -s*8 / -s*26 | -24 / s*24 / -s*20 | -36 | Stuetzhand (-s) 9 cm hoch nach aussen auf x = 0.44 |",
+          "| B | -s*0.07 / 0.03 / -0.09 | 12 / s*36 / s*14 | 8 / s*34 / s*18 | -30 | getroffene Hand (s) fliegt nach aussen auf x = 0.80, 42 cm hoch |", "",
+          "Arme und Beine loest eine Rueckwaertsrechnung (IK) auf die Auflagepunkte: Was traegt, bleibt stehen.", "",
+          "## Fuer den spaeteren Einbau (offen, nicht Teil dieser Probe)", "",
+          "- Das Spiel muss Kriechphase und Gewicht waehrend des Taumelns festhalten, sonst passt der Ausgang nicht zum Eingang.",
+          "- `GhoulPose` kennt je Glied zwei Winkel; die Arme brauchen zusaetzlich Abspreizen und Schwenken "
+          "(Reihenfolge Ry(Schwenken) * Rx(-Heben) * Rz(Abspreizen)). Winkel vorab je Tick backen oder die IK nach `Core` holen.",
+          "- Taumeln ersetzt das Zucken (FlinchPitch/FlinchBack); der weisse Treffer-Blitz bleibt.",
+          "- Konter (#1087): Nach dem Rueckstoss muss der Ghul noch N Ticks stehen, sonst bleibt fuer Landung und Fangen keine Zeit.",
+          "- Armbrust-Skelett: Das Modell auf main hat keine Gelenke und steht schon in Ruhe 2,5 cm ueber dem Boden."]
     z += ["", "Gegenprobe (absichtlich kaputt: Haende schieben ueber den Boden, Rumpf 22 cm tiefer, ein Knie nach hinten durchgeknickt, "
           "Schnappen in einem Tick). Die Messung muss hier ausschlagen:", "",
           "| Ghul | Gleiten mm | IK-Rest mm | tiefste Ecke cm | Sprung gesamt Grad | Sprung ab Tick 1 Grad | Eckenweg cm | Beugung falsch | Ecken im Rumpf/Kopf |",
