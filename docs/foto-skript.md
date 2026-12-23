@@ -25,10 +25,31 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
   - Blickwinkel (70° senkrecht), Höhe des 3D-Bilds (480 Zeilen) und Startfenster (1280 × 720) stehen an einer Stelle, `CameraFrame` in Core (Issue #736); Spiel und Tests der Fotos rechnen damit.
 - `--window <breite>x<höhe>` – andere Fenstergröße, z. B. `--window 2240x960` für 21:9. Das 3D-Bild behält 480 Zeilen, seine Breite folgt der Form des Fensters (21:9 → 1120, 16:10 → 768, 4:3 → 640; #350). Das Fenster muss ganz auf den Bildschirm passen, sonst ist das Fensterbild abgeschnitten. **Schärfer wird das 3D-Bild dadurch nicht:** `--window` vergrößert nur das Fensterbild (`-screen.png`); das 3D-Bild bleibt bei 480 Zeilen, nur seine Breite folgt der Form (gemessen: `--window 1600x600` gibt `-screen.png` 1600 × 600 und das 3D-Bild 1280 × 480). Für mehr Bildpunkte im 3D-Bild gibt es keinen Schalter.
 - `--speed <faktor>` – nur beim Spielen (nicht für Fotos): lässt das Spiel um diesen Faktor schneller laufen, erlaubt sind 0,5 bis 2 mit Punkt als Dezimalzeichen, z. B. `dotnet run --project src/SilverAndAsh.Game -- --speed 1.25` (Issue #1032, Spieltest-Versuch). Das Fenster rechnet dann je echter Sekunde mehr Ticks (bei 1,25 sind es 75 statt 60); ein Tick bleibt gleich lang, `Core` und `assets/balance.json` bleiben unberührt. Bilder, Effekte und Animationen laufen im selben Faktor mit, der Klang behält seine Tonhöhe. Nur in der Debug-Fassung; ohne den Schalter läuft alles wie bisher.
-- Für einen Durchlauf öffnet sich kurz ein Fenster; es schließt sich von selbst. `all` dauert wenige Sekunden.
+- Für einen Durchlauf öffnet sich kurz ein Fenster; es schließt sich von selbst. `all` dauert wenige Sekunden. Mit `--hidden` erscheint keines (siehe unten).
 - Die FPS-Anzeige und die Debug-Anzeige (Geschwindigkeit, Abklingzeiten) fehlen auf den Fotos – sie würden nur Zufallswerte zeigen.
 
 **Nur in der Debug-Version** (`dotnet run`), wie `--give`. Die Release-Version für Spieler bricht mit einer Meldung ab, wenn jemand `--photo` angibt; sie schreibt keine Dateien.
+
+## Verborgen laufen (`--hidden`)
+
+Für Prüfläufe an einem Rechner, an dem jemand arbeitet (Issue #1434). `--hidden` geht nur zusammen mit `--photo`, `--clip` oder `--bench`, sonst bricht der Start mit einer Meldung ab:
+
+```
+dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m --hidden --window 854x480 --out D:\fotos\verborgen-1
+```
+
+```
+dotnet run --project src/SilverAndAsh.Game -- --clip blade-quick --hidden --out D:\clips\verborgen-1
+```
+
+```
+dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
+```
+
+- **Kein Fenster:** Es wird schon beim Öffnen versteckt und nie gezeigt. **Kein Ton:** Foto-, Clip- und Bench-Läufe öffnen ohnehin kein Audiogerät.
+- **Der Datenordner `%LOCALAPPDATA%\SilverAndAsh` bleibt unberührt:** `settings.json`, `runs.log` und Aufnahmen werden dort weder gelesen noch geschrieben (stattdessen gilt `%TEMP%\SilverAndAsh-tools\hidden-data`), das Log geht wie bei jedem Foto-Lauf nach `%TEMP%`. Deshalb verlangen `--photo` und `--clip` mit `--hidden` ein `--out`.
+- **Standard-Einstellungen:** Deine `settings.json` zählt nicht. Auf Fotos wirkt davon nur die Einstellung für die Lebensbalken der Gegner: Wer sie abgeschaltet hat, bekommt ohne `--hidden` Bilder ohne Balken, mit `--hidden` Bilder mit Balken.
+- **Bildzeiten** aus verborgenen und sichtbaren Läufen nicht miteinander vergleichen: Ob sie gleich sind, ist nicht gemessen.
 
 ## Szenen
 
