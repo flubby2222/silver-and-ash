@@ -113,6 +113,9 @@ internal sealed class RunSession
 
     public ChestShardView ShardView { get; private set; }
 
+    /// <summary>PROBE, not for main (issue #1449): the breaking prop of a film scene, else null.</summary>
+    internal Probe.BreakPropView? BreakView { get; private set; }
+
     /// <summary>
     /// Which pieces this machine has found (issue #1312). Not part of StartFresh: the list belongs to the player, not to a run, and
     /// stays through every restart. A photo scene sets its own.
@@ -299,6 +302,7 @@ internal sealed class RunSession
     public void StartScene(PhotoSetup setup)
     {
         StartFresh(setup.World);
+        BreakView = Probe.BreakProbe.ViewFor(setup.World);
         Discovery = setup.FirstFind ? PieceDiscovery.InMemory() : PieceDiscovery.AllFound();
         ShotBodiesShown = setup.ShowsShotBodies;
         OnlyTheWorldShown = setup.ShowsOnlyTheWorld;

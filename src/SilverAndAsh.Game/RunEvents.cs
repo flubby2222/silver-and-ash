@@ -40,6 +40,7 @@ internal sealed class RunEvents
             session.ThrownKnifeView.OnEvent(gameEvent);
             session.ImpactMarks.OnEvent(gameEvent);
             session.StrikeView.OnEvent(gameEvent);
+            session.BreakView?.OnEvent(gameEvent, session.GameWorld.Ticks);
             session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
             session.WeaponView.OnEvent(gameEvent);

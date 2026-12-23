@@ -191,6 +191,11 @@ using (log)
                 var folder = Path.GetFullPath(options.PhotoFolder ?? Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "clips"));
                 IReadOnlyList<MotionScene> clips = clip == LaunchOptions.AllPhotos ? MotionScenes.All : [MotionScenes.Find(clip)!];
+                if (SilverAndAsh.Game.Probe.BreakProbe.Active)
+                {
+                    clips = SilverAndAsh.Game.Probe.BreakProbe.Scenes();   // PROBE, not for main (issue #1449)
+                }
+
                 photos = new PhotoRequest(
                     [], folder, RoomTemplateParser.LoadAll(Path.Combine(AppContext.BaseDirectory, "assets", "rooms")), Compare: false)
                 {
