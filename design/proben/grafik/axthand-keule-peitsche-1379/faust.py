@@ -14,6 +14,8 @@ Aufruf (aus dem Repository-Wurzelverzeichnis):
   --lage     neigung, phi, griff und eine Verschiebung D der Ruhehaltung aus lage_suchen.py (Runde 2: lage_suchen_r2.py)
   --gerade   Unterarm um das Gelenk gerade in die Manschette drehen (sonst bleibt er wie in club_hand.glb)
   --schulter Unterarm in Ruhe zur Schulter drehen (Runde 2); in den Schlagphasen fuehrt ihn ForearmTurn wie heute
+  --ring     Manschette als Pelzring ums Handgelenk (aermel_ring.py)
+  --kippen, --runter   Ruhelage nachstellen (Grad, Meter)
   --axt      Daumenbahn und Stielneigung der angenommenen Axt-Faust (auch ueber "axt" in der Lage-Datei)
   --entwurf  Daumen mit wenig Versuchen (schnell, nur zum Waehlen)
   --daumen   Runde 3: Daumenbahn mit drei Gliedern aus daumen_r3.py (datei daumen_r3_<art>.json)
@@ -40,6 +42,8 @@ import hand_bausteine as HB         # noqa: E402
 import daumen_stiel as DS           # noqa: E402
 import ausruestung_bausteine as AB  # noqa: E402
 import textur_bausteine as TB       # noqa: E402
+sys.path.insert(0, HIER)
+import aermel_ring as AR            # noqa: E402
 
 HB.DAUMEN_GLIEDER = 2               # wie die abgenommene Axt-Faust (Runde 14)
 S = 1.8                             # Massstab, in Aermel- und Waffendateien eingebacken
@@ -348,7 +352,7 @@ def label_ablegen(pfad, teile, ob_h, ob_b, cuff, fore, deckel, neu, uv_name):
     print("MESS label", pfad)
 
 
-def messen(art, waffe, cuff, fore, ob_h, ob_b, a_w, mund_w, D_w):
+def messen(art, waffe, cuff, fore, ob_h, ob_b, a_w, mund_w, D_w, boden=None):
     """Alles im Waffenraum (Dateimass). Waffe, Faust und Arm sind eine starre Einheit (0 Grad Knick in jeder Phase)."""
     W, Ma, Un = netz_von(waffe), netz_von(cuff), netz_von(fore)
     Fa = zusammen(netz_von(ob_h), netz_von(ob_b))
@@ -358,7 +362,11 @@ def messen(art, waffe, cuff, fore, ob_h, ob_b, a_w, mund_w, D_w):
         print("MESS phase", name, "naechster_punkt_zum_auge_m", round(float(nah), 3))
     print("MESS schnitte_waffe_gegen_aermel", schnitte(W, zusammen(Ma, Un)))
     # Regel 30: die Hand geht durch den Deckel in den Mund; alles andere der Manschette bleibt unberuehrt
-    innen = ohne_deckel(Ma, mund_w, a_w, 0.004 * S)
+    if boden is None:
+        innen = ohne_deckel(Ma, mund_w, a_w, 0.004 * S)
+    else:                                                # Ring (Runde 4): nur der Boden der Kehle zaehlt als Deckel
+        cuff.data.calc_loop_triangles()
+        innen = (Ma[0], [f for f, t in zip(Ma[1], cuff.data.loop_triangles) if t.polygon_index not in boden])
     print("MESS schnitte_faust_gegen_manschette_ohne_deckel", schnitte(Fa, innen), "mit_deckel", schnitte(Fa, Ma),
           "faust_gegen_unterarm", schnitte(Fa, Un), "dreiecke_ohne_deckel", len(innen[1]), "von", len(Ma[1]))
     zurueck = (Fa[0] - 0.04 * S * a_w, Fa[1])
@@ -381,6 +389,22 @@ def main():
         e = json.load(open(datei))[int(nr)]
         neigung, phi, griff, D = e["neig"], e["phi"], e["griff"], np.array(e["D"])
         axt = axt or e.get("axt", False)
+    if "--runter" in a:                                  # Runde 4: ganze Haltung tiefer (Meter im Kameraraum)
+        D = D.copy()
+        D[3, 1] -= float(a[a.index("--runter") + 1])
+    if "--kippen" in a:                                  # Runde 4: Stiel um den Griffpunkt nach vorn kippen (Grad):
+        k = math.radians(float(a[a.index("--kippen") + 1]))   # Kopf naeher ans Auge, Knauf weiter weg, Griffhoehe gleich
+        BG = NH.biegung() @ NH.griff_heute(art)
+        q = (np.append(NH.punkt(BG, (0, 0, griff)), 1.0) @ D)[:3]
+        w_z = lambda M: float((np.append(NH.punkt(BG, (0, 0, griff + 0.1)), 1.0) @ D @ M)[2])
+        dreh = []
+        for k_ in (k, -k):
+            R = np.eye(4)
+            R[1:3, 1:3] = ((math.cos(k_), math.sin(k_)), (-math.sin(k_), math.cos(k_)))
+            hin, her = np.eye(4), np.eye(4)
+            hin[3, :3], her[3, :3] = -q, q
+            dreh.append(hin @ R @ her)
+        D = D @ min(dreh, key=w_z)
     D_w = kamera_zu_waffe(art, D)
     os.makedirs(out, exist_ok=True)
     welt, o2, d, X, a_c, mund, pivot, f_datei, f_cam = lage(art, neigung, phi, griff, axt)
@@ -449,7 +473,8 @@ def main():
     # Handschuhschaft als Bruecke in den Manschettenmund
     z_ = a_c
     ende = welt(np.array((0.0, -STULPE, 0.0)))
-    start = mund / S + a_c * 0.0006
+    ring = "--ring" in a                                 # Runde 4: Handschuhschaft bis auf den Boden der Kehle
+    start = mund / S - a_c * 0.020 if ring else mund / S + a_c * 0.0006
     hw, ht = 0.034 * K_HAND, 0.026 * K_HAND
     ringe = []
     for cc, hw_, ht_ in ((start, hw * 1.05, ht * 1.05), ((start + ende) / 2, hw * 1.03, ht * 1.03), (ende, hw, ht)):
@@ -463,6 +488,17 @@ def main():
     cuff, fore = arm["arm_cuff"], arm["arm_forearm"]
     uv_name = cuff.data.uv_layers[0].name
     waffe = laden(modelle(wname))[teil]
+    boden, pivot_ring = None, pivot
+    if ring:
+        M_r = X @ D_w @ NH.biegung() @ NH.griff_heute(art)
+        licht_a = n_(NH.richtung(np.linalg.inv(M_r), LICHT_KAMERA))
+        for _ in range(3):                               # Bogen und Drehpunkt haengen voneinander ab
+            so = n_(NH.vektor("BladeShoulder") - (np.append(pivot_ring, 1.0) @ M_r)[:3])
+            e = n_(NH.richtung(np.linalg.inv(M_r), so))
+            pivot_ring = AR.mittellinie(mund, a_c, e, AR.LAENGE)[0]
+        cuff, pivot_ring, boden = AR.objekt(cuff, mund, a_c, welt.R[:, 2], e, rot_zwischen, uv_name, licht_a)
+        print("MESS manschette_bogen_grad", round(math.degrees(math.acos(float(np.clip(-a_c @ e, -1, 1))))),
+              "drehpunkt_verschoben_mm", round(float(np.linalg.norm(pivot_ring - pivot)) * 1000, 1))
     from mathutils import Matrix
     C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
     M_ws = np.diag((skala, skala, skala, 1.0)) @ Mw
@@ -506,7 +542,11 @@ def main():
             xa, xb = x0 + k * (x1 - x0) // len(STUFEN), x0 + (k + 1) * (x1 - x0) // len(STUFEN)
             neu[y0 + 1 + 5 * zeile: y0 + 6 + 5 * zeile, xa:xb] = np.clip(GLOVE * fk * faktor, 0, 255).round()
     assert (w, h) == (128, 128), (w, h)
-    deckel = pelz_deckel(cuff, neu, pivot, a_c, uv_name, voll="--deckel-voll" in a)
+    if ring:
+        AR.pelz_malen(neu)
+        deckel = boden
+    else:
+        deckel = pelz_deckel(cuff, neu, pivot, a_c, uv_name, voll="--deckel-voll" in a)
     print("MESS farben_neues_bild", len({tuple(p) for p in np.round(neu.reshape(-1, 3))}),
           "davon_aermel", len({tuple(p) for p in np.round(arr[behalten])}))
     png = os.path.join(out, "%s_faust.png" % art)
@@ -543,7 +583,10 @@ def main():
     waffe = None
     # Unterarm wie in club_hand.glb (oder mit --gerade um das Gelenk in die Manschettenachse gedreht), dann alles backen
     R_g = rot_zwischen(f_datei, a_c) if "--gerade" in a else np.eye(3)
-    if "--schulter" in a:      # in Ruhe zeigt der Unterarm zur Schulter; danach fuehrt ihn das Spiel (ForearmTurn) wie heute
+    if ring:                                             # Unterarm setzt den Bogen der Manschette fort: in Ruhe kein Knick
+        AR.unterarm_anfang(fore, pivot, -f_datei)
+        R_g = rot_zwischen(-f_datei, e)
+    elif "--schulter" in a:    # in Ruhe zeigt der Unterarm zur Schulter; danach fuehrt ihn das Spiel (ForearmTurn) wie heute
         M_r = X @ D_w @ NH.biegung() @ NH.griff_heute(art)
         so = n_(NH.vektor("BladeShoulder") - (np.append(pivot, 1.0) @ M_r)[:3])
         ellbogen = n_(NH.richtung(np.linalg.inv(M_r), so))           # Gelenk -> Ellbogen in den Achsen von club_hand
@@ -551,17 +594,17 @@ def main():
         print("MESS handgelenk_knick_grad", round(math.degrees(math.acos(float(np.clip((f_datei @ R_g) @ a_c, -1, 1))))))
     if "--label" in a:
         label_ablegen(a[a.index("--label") + 1], teile, ob_h, ob_b, cuff, fore, deckel, neu, uv_name)
-    baken(fore, lambda P: (P - pivot) @ R_g + pivot, X)
+    baken(fore, lambda P: (P - pivot) @ R_g + pivot_ring, X)
     for ob in (cuff, ob_h, ob_b):
         baken(ob, lambda P: P, X)
-    pivot_neu = (np.append(pivot, 1.0) @ X)[:3]
+    pivot_neu = (np.append(pivot_ring, 1.0) @ X)[:3]
     mund_w = (np.append(mund, 1.0) @ X)[:3]
     vor = set(bpy.data.objects)
     waffe2 = laden(modelle(wname))[teil]
     baken(waffe2, lambda P: P * skala, np.eye(4))
     a_w = n_(NH.richtung(X, a_c))
     bpy.context.view_layer.update()
-    messen(art, waffe2, cuff, fore, ob_h, ob_b, a_w, mund_w, D_w)
+    messen(art, waffe2, cuff, fore, ob_h, ob_b, a_w, mund_w, D_w, boden)
     for o in set(bpy.data.objects) - vor:
         bpy.data.objects.remove(o)
     ursprung(fore, pivot_neu)

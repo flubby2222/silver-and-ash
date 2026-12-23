@@ -45,7 +45,7 @@ def modell(n):
     return os.path.join(ROOT, "assets", "models", n)
 
 
-def waffe_stellen(art, progress, wind, D_w):
+def waffe_stellen(art, progress, wind, D_w, ordner=None):
     M = np.diag([NH.datei_werte(art)[2]] * 3 + [1.0]) @ D_w @ NH.biegung(progress, wind) @ NH.griff_heute(art, progress, wind)
     if art == "club":
         for o in laden(modell("club.glb")).values():
@@ -53,7 +53,9 @@ def waffe_stellen(art, progress, wind, D_w):
             stellen(o, M)
         return
     schlag = progress < 1 and NH.schlagkurve(progress) >= NH.zahl("StrikeFrom", NH._PEITSCHE)
-    teile = laden(modell("whip_strike.glb" if schlag else "whip_rest.glb"))
+    datei = "whip_strike.glb" if schlag else "whip_rest.glb"
+    eigen = os.path.join(ordner, datei) if ordner else None       # Probe-Kopie im Ordner (knauf.py) geht vor
+    teile = laden(eigen if eigen and os.path.exists(eigen) else modell(datei))
     bpy.context.view_layer.update()
     namen = ["handle"] + ["seg%02d" % i for i in range(1, 15)]
     lagen = {n: np.array(teile[n].matrix_local.translation) for n in namen if n in teile}
@@ -130,7 +132,7 @@ def szene(auftrag):
         T = np.eye(4) if auftrag.get("starr") else NH.unterarm(G, ruhe, h["pivot"])
     stellen(arm["arm_cuff"], G)
     stellen(arm["arm_forearm"], T @ G)
-    waffe_stellen(art, progress, wind, D_w)
+    waffe_stellen(art, progress, wind, D_w, None if auftrag["aermel"] == "heute" else auftrag["aermel"])
 
 
 def rendern(pfad, gross, nebel=None):

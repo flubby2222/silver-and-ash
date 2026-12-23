@@ -66,7 +66,8 @@ def main():
     datei(os.path.join(aus, "keule_heute.glb"))
     for art, wname, name in (("club", "club.glb", "keule_faust.glb"), ("whip", "whip_rest.glb", "peitsche_faust.glb")):
         neu()
-        laden(modell(wname), massstab=NH.datei_werte(art)[2])
+        eigen = os.path.join(HIER, "%s%s.glb" % (wname[:-4], endung))     # Probe-Variante der Waffe (knauf.py)
+        laden(eigen if os.path.exists(eigen) else modell(wname), massstab=NH.datei_werte(art)[2])
         laden(os.path.join(HIER, "%s_faust%s.glb" % (art, endung)), nur="arm_cuff")
         datei(os.path.join(aus, name))
 
