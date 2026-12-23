@@ -174,20 +174,21 @@ def _rot_z(d):
 
 def lege_wie_spiel(objs, spitze_rechts=True, roll=0.0, tilt=35.0, laenge=0.8, tiefster=0.12):
     """Setzt HOME der Teile so, wie das Spiel eine Waffe als Beute legt (WeaponLoot.Frames): Datei mit Spitze +z nach
-    rechts (+x) drehen (spitze_rechts), um roll rollen, um tilt anheben, auf laenge (laengste Seite) skalieren, auf die
-    Senkrechte durch den Ursprung mitten stellen und bis tiefster (m) anheben. Liefert den Massstab."""
+    rechts (+x) drehen (spitze_rechts), um roll rollen, auf die Mitte des Kastens setzen, um tilt anheben, so skalieren,
+    dass die laengste Seite VOR dem Anheben laenge misst, und bis tiefster (m) anheben. Gerechnet mit den echten Ecken,
+    wie im Spiel (TexturedModel.RestCorners), nicht mit dem Kasten. Liefert den Massstab."""
     pre = (_rot_x(roll) @ _rot_y(90.0)) if spitze_rechts else _rot_x(roll)
     m = _rot_z(tilt) @ pre
     pts = []
     for o in objs:
-        for c in o.bound_box:
-            p = o.matrix_world @ V(*c)
-            pts.append(m @ np.array([p.x, p.z, -p.y]))
+        for v in o.data.vertices:
+            p = o.matrix_world @ v.co
+            pts.append(pre @ np.array([p.x, p.z, -p.y]))
     pts = np.array(pts)
     lo, hi = pts.min(axis=0), pts.max(axis=0)
     scale = laenge / float((hi - lo).max())
-    centre = (lo + hi) / 2
-    low = ((pts[:, 1] - centre[1]) * scale).min()
+    centre = _rot_z(tilt) @ ((lo + hi) / 2)
+    low = float(((pts @ _rot_z(tilt).T)[:, 1] - centre[1]).min()) * scale
     t = np.array([-centre[0] * scale, -centre[1] * scale + (tiefster - low), -centre[2] * scale])
     full = np.eye(4)
     full[:3, :3] = m * scale

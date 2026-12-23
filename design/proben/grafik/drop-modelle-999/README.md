@@ -45,3 +45,60 @@ nur zum Rendern (bis PR #1328 auf main ist).
 
 Empfehlung: alle drei als Satz uebernehmen; bei Abnahme zuerst die Peitsche nachschaerfen (kleinere Flechtung,
 Schwanz laenger).
+
+# Runde 2 (Ordner `runde2/`)
+
+Urteil des Menschen zu Runde 1: „Peitsche nachbessern“. Neu sind die Peitsche in zwei Lagen (A und B) und die Axt nach
+der angenommenen Jagdaxt A mit Haken (#1448, Commit a885a415). Die Keule ist unverändert (`modelle/club_drop.glb`).
+
+Was an der Peitsche aus Runde 1 außer dem Geflecht schwach war: zwei saubere, voneinander getrennte Ringe statt einer
+Schnur, die aus dem Griff kommt; überall gleich dick; ein kurzer Dorn statt einer Spitze; goldgelb wie Hanfseil statt
+dunkles Leder; Messingknauf und Eisenzwinge, die es an der Spielpeitsche nicht gibt; sie steht wie eine Scheibe, ohne
+Gewicht.
+
+| Modell | Dreiecke | Textur | Farben | Maße x / y / z (m, Datei) | Maßstab im Spiel |
+|---|---|---|---|---|---|
+| `axe_drop` | 488 | 64 x 64 | 12 | 0,119 / 0,533 / 0,826 | 0,97 |
+| `whip_drop_a` | 884 | 128 x 128 | 11 | 0,588 / 0,515 / 0,637 | 1,26 |
+| `whip_drop_b` | 1084 | 128 x 128 | 11 | 0,538 / 0,524 / 0,541 | 1,48 |
+
+- **Peitsche A:** flach ausgebreitete, lockere Schlaufen, der Griff liegt schräg obenauf, die Spitze läuft nach vorn aus.
+- **Peitsche B:** der Griff steht steiler, eine Schlaufe hängt über ihm, der Umriss ist höher und größer.
+- **Beide:** eine durchgehende Schnur (A 2,99 m, B 3,44 m), Radius von 40 mm am Griff auf 12,5 mm vor der Spitze,
+  Silberspitze, Silberzwinge und dunkles Leder wie `whip_rest.glb`. Die Lage ist gerechnet (`fallen`: Punktkette mit
+  Dicke, Gewicht, Reibung); Schlaufen dringen höchstens 0,5 mm ineinander. Das Geflecht sind zwei Bahnen, deren Stränge
+  unter 45 Grad gegeneinander laufen.
+- **Axt:** Aufbau der Jagdaxt A (Bartblatt, Haken, Federn am Stiel, Lederwicklung, Kreuzmarke). Kräftiger für 5 m:
+  Stiel und Stärke 38 %, Kopf 10 %, Haken 12 % größer.
+
+**Prüfungen:** `textur_pruefen.py` OK (nur Hauptpalette), `check_closed.py` 0 offene Kanten, `achsen.py` Axt Stiel und
+Griff 0 Grad (bei den Peitschen nicht sinnvoll, die Schnur hat keine Achse), `dreiecke_zaehlen.py` wie in der Tabelle,
+zweiter Lauf gleich (`glb_vergleichen.py`).
+
+**Abweichungen, die man kennen muss**
+
+- Die Peitschen liegen über dem Ziel von 600 Dreiecken (Grenze 1500): Rund 3 m gebogene Schnur bekommen sonst Knicke.
+- 128 x 128 statt 64 x 64 nur bei der Peitsche: Jedes Stück Schnur hat eigene Texel, sonst ließen sich weder das
+  Geflecht noch die Schatten unter den aufliegenden Schlaufen einbacken.
+- Holz 3 und Eisen 4 sind benutzt (Runde 1 ließ sie aus): Seit #1305 sind das nur noch Kistenfarben, Jagdaxt A und
+  Spielpeitsche haben sie auch.
+- `blatt.lege_wie_spiel` ist berichtigt: Das Spiel misst die Länge vor dem Anheben und an den echten Ecken. Die Maßstäbe
+  in der Tabelle von Runde 1 sind nach der alten Rechnung und zu klein.
+
+**Bilder:** `runde2/spiel.png` (Spielersicht 854 x 480 aus 3 m und 5 m, dazu ein Ausschnitt), `runde2/nah.png` (Peitsche
+Runde 1, A, B; Axt Runde 1, neu, Vorlage; schräg oben und von der Seite).
+**Skripte:** `runde2/drop_modelle_r2.py` (Modelle), `runde2/blaetter_r2.py` (Bilder).
+
+**Empfehlung: Peitsche A.** Sie liegt locker und schwer am Boden, und Griff, Rolle und Spitze bleiben getrennt lesbar.
+Beute dreht sich im Spiel; aus 5 m in acht Drehungen gerendert, zeigt A in den meisten Richtungen den Griff, während er
+bei B oft hinter dem Bogen der Schnur verschwindet und das Stück dann wie ein aufgerichteter Haken aussieht.
+
+**Ehrlich: was noch schwach ist**
+
+- Aus 5 m sieht man das Geflecht nur noch als Streifen; die Peitsche erkennt man dort an Griff, Zwinge und Spitze. Ohne
+  sichtbaren Griff (A genau von hinten) liest sie sich als Seil.
+- A ist flacher und wirkt aus 5 m kleiner als B. Der Griff schwebt schräg über der Rolle, statt ganz aufzuliegen.
+- B: Die Schlaufe verdeckt den Griff, und die Schnur steigt frei auf, bevor sie fällt.
+- Wo sich die Schnur eng biegt, sieht man von Nahem Kanten und verzogene Texel.
+- Die Axt ist von der Schmalseite weiterhin dünn; dem Holzende fehlt der Eisenkeil der Vorlage.
+- Nicht im Spiel geprüft: Schimmer, Drehung und Raumlicht. Für den Einbau braucht `WeaponLoot` noch die Einträge.
