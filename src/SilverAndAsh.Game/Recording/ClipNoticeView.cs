@@ -5,8 +5,10 @@ using SilverAndAsh.Game.Rendering;
 namespace SilverAndAsh.Game.Recording;
 
 /// <summary>
-/// What became of the recording after F9, at the top of the screen under the boss frame of the HUD, fading out, with the
-/// path of the GIF (issue #1039). Drawn after the recording took its picture, so the notice is not in the GIF.
+/// What became of the recording after F9, at the top of the screen, fading out, with the path of the GIF (issue #1039):
+/// under the boss frame of the HUD, and at the upper edge of the window where that line would fall on a heading of the Esc
+/// menu or the end screen (issue #1428, <see cref="ClipNoticeLayout.ClipNoticeOverMenu"/>). Drawn after the recording took
+/// its picture, so the notice is not in the GIF.
 /// </summary>
 internal static class ClipNoticeView
 {
