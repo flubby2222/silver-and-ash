@@ -51,33 +51,31 @@ def film(name, reihen, langsam):
     ffmpeg(eingaben, ";".join(ketten), f"{ziel}/{name}.mp4", "-map", "[aus]", "-c:v", "libx264", "-crf", "21", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart")
 
 
-NAH = "crop=560:420:147:30"
-SEITE = "crop=480:360:187:60,scale=560:420"
-FERN = "crop=280:210:287:110,scale=560:420:flags=neighbor"
-for fassung in ("A", "B"):
-    reihen = [
-        [(fassung, "kriechen-2m", f"{fassung}  aus dem Kriechen, 2 m", NAH), (fassung, "kriechen-seite", "von der Seite", SEITE)],
-        [(fassung, "ausholen-2m", f"{fassung}  aus dem Ausholen", NAH), (fassung, "ausholen-seite", "von der Seite", SEITE)],
-        [(fassung, "stark-2m", f"{fassung}  starker Ghul, 2 m", NAH), (fassung, "stark-seite", "von der Seite", SEITE)],
-        [(fassung, "kriechen-6m", f"{fassung}  aus 6 m (Ausschnitt vergroessert)", FERN), (fassung, "stark-ausholen-seite", "starker Ghul aus dem Ausholen", SEITE)],
-    ]
-    film(f"{fassung}_echtzeit", reihen, False)
-    film(f"{fassung}_zeitlupe", reihen, True)
-
 ENG = "crop=420:420:217:60,scale=480:480"
 ENGSEITE = "crop=360:360:247:60,scale=480:480"
-vergleich = [
-    [(f, s, f"{f}  {w}", c) for f in ("Astra", "A", "B")]
-    for s, w, c in (("kriechen-2m", "Kriechen, 2 m", ENG), ("kriechen-seite", "Kriechen, Seite", ENGSEITE),
-                    ("ausholen-2m", "Ausholen", ENG), ("ausholen-seite", "Ausholen, Seite", ENGSEITE))
-]
-film("vergleich_astra_a_b", vergleich, False)
-film("vergleich_astra_a_b_zeitlupe", vergleich, True)
+FERN = "crop=210:210:322:110,scale=480:480:flags=neighbor"
+
+
+def vergleich(name, fassungen, szenen):
+    reihen = [[(f, s, f"{f}  {w}", c) for f in fassungen] for s, w, c in szenen]
+    film(name, reihen, False)
+    film(f"{name}_zeitlupe", reihen, True)
+
+
+KRIECHEN_AUSHOLEN = (("kriechen-2m", "Kriechen, 2 m", ENG), ("kriechen-seite", "Kriechen, Seite", ENGSEITE),
+                     ("ausholen-2m", "Ausholen", ENG), ("ausholen-seite", "Ausholen, Seite", ENGSEITE))
+vergleich("vergleich_astra_a_b", ("Astra", "A", "B"), KRIECHEN_AUSHOLEN)
+vergleich("vergleich_stark_und_6m", ("Astra", "A", "B"), (
+    ("stark-2m", "stark, 2 m", ENG), ("stark-seite", "stark, Seite", ENGSEITE),
+    ("stark-ausholen-seite", "stark, Ausholen", ENGSEITE), ("kriechen-6m", "6 m (vergroessert)", FERN)))
+if os.path.isdir(f"{clips}/Astra-Runde-1-kriechen-2m"):
+    vergleich("astra_runde1_runde2", ("Astra-Runde-1", "Astra"), KRIECHEN_AUSHOLEN)
 
 # Phasenblatt: je Reihe eine Fassung und Sicht, je Spalte ein Tick nach dem Tod.
 ticks = [1, 8, 14, 20, 26, 34, 90]
 eingaben, ketten, reihen = [], [], []
-zeilen = [(f, s, w, c) for f in ("Astra", "A", "B") for s, w, c in (("kriechen-2m", "Spieler", "crop=300:260:277:160"), ("kriechen-seite", "Seite", "crop=300:260:277:120"))]
+zeilen = [(f, s, w, c) for f in ("Astra", "A", "B") for s, w, c in (
+    ("kriechen-2m", "Spieler", "crop=300:260:277:160"), ("kriechen-seite", "Seite", "crop=300:260:277:120"), ("ausholen-seite", "Ausholen", "crop=300:260:277:120"))]
 for r, (fassung, szene, worte, schnitt) in enumerate(zeilen):
     muster, tod = bilder(fassung, szene)
     for t in ticks:

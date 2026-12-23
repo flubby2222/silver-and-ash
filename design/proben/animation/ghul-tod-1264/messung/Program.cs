@@ -1,5 +1,13 @@
 // Misst die Todesfassungen des Ghuls (#1264) je Tick und malt auf Wunsch eine Vorschau.
-//   dotnet run --project design/proben/animation/ghul-tod-1264/messung -- [--nur A|B] [--blatt <Ordner> [--nur-blatt]] [--astra] [--gegenprobe] [--csv <Datei>]
+//   dotnet run -c Release --project design/proben/animation/ghul-tod-1264/messung -- [Optionen]
+//   ohne Option          misst den Loeser: alle Fassungen, beide Ghule, 8 Starthaltungen; Rueckgabewert = Zahl der Laeufe mit Befund
+//   --nur A|B|Astra      nur eine Fassung;  --start <Namen mit Komma>  nur diese Haltungen (auch Schluessel k0..k44)
+//   --astra              dazu Astras Bildfolge aus Runde 1;  --gegenprobe  dazu sechs verdorbene Bildfolgen, alle muessen Befund haben
+//   --tabelle <Datei>    rechnet die Tabelle vor (mit --roh <Datei>: Bildfolgen behalten und wiederverwenden)
+//   --abspielen <Datei>  misst die Tabelle statt des Loesers;  dazu --abweichung  Abstand der Tabelle zum Loeser
+//   --dazwischen         statt der 8 Starthaltungen 44, die zwischen den Schluesseln der Tabelle liegen
+//   --auswahl            prueft, wie oft welcher Tod kommt
+//   --csv <Datei>        Werte je Tick;  --blatt <Ordner> [--nur-blatt]  Vorschaubilder
 // Aufruf aus dem Repository-Wurzelverzeichnis. Laengen in den Massen des Modells (starker Ghul im Spiel mal 1,3).
 using System.Globalization;
 using System.Numerics;
@@ -7,7 +15,8 @@ using SilverAndAsh.Core.Presentation;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string? Wert(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
-var zeiten = new List<double>();
+var (zeiten, bildZeiten) = (new List<double>(), new List<double>());
+StreamWriter? csv = null;
 var modelle = new[] { Modell.Lade("assets/models/ghoul.glb"), Modell.Lade("assets/models/ghoul_strong.glb") };
 var faelle = new List<(string Name, GhoulMotion Motion)>
 {
@@ -15,18 +24,47 @@ var faelle = new List<(string Name, GhoulMotion Motion)>
     ("kriechen-2", new(0, 0, MathF.PI, 1)), ("kriechen-3", new(0, 0, 3 * MathF.PI / 2, 1)),
     ("ausholen-halb", new(.5f, 0, 0, 0)), ("ausholen", new(1, 0, 0, 0)), ("schlag", new(0, 1, 0, 0)),
 };
-var csv = Wert("--csv") is { } c ? new StreamWriter(c) : null;
+faelle.AddRange(Schluessel().Select((m, i) => ($"k{i}", m)).Where(f => (Wert("--start") ?? "").Split(',').Contains(f.Item1)));
+if (args.Contains("--dazwischen")) faelle = [.. Dazwischen().Select((m, i) => ($"zwischen-{i}", m))];
+if (Wert("--start") is { } nurStart) faelle.RemoveAll(f => !nurStart.Split(',').Contains(f.Name));
+
+// Tabellen: --tabelle <Datei> rechnet sie mit dem Loeser vor (mit --roh <Datei> bleiben die Bildfolgen liegen, ein zweiter Lauf
+// rechnet dann nicht neu), --abspielen <Datei> misst die Tabelle statt des Loesers. Schluessel mit Befund bleiben draussen.
+if (Wert("--tabelle") is { } neu)
+{
+    var schluessel = Schluessel();
+    var saetze = (from stil in Enum.GetValues<GhoulDeathStyle>() from stark in new[] { false, true } select (stil, stark)).ToArray();
+    var folgen = Wert("--roh") is { } roh && File.Exists(roh) ? LiesRoh(roh) : (from satz in saetze from x in schluessel select (satz, x)).ToArray()
+        .AsParallel().AsOrdered().WithDegreeOfParallelism(9).Select(y => Geloest(y.satz.stil, y.satz.stark, y.x, modelle[y.satz.stark ? 1 : 0])).ToArray();
+    if (Wert("--roh") is { } ziel && !File.Exists(ziel)) SchreibRoh(ziel, folgen);
+    var tafel = new GhoulDeathTable();
+    for (var k = 0; k < saetze.Length; k++)
+    {
+        var (stil, stark) = saetze[k];
+        var gut = folgen.Skip(k * schluessel.Length).Take(schluessel.Length)
+            .Where((b, i) => !Miss($"{stil} {(stark ? "stark " : "normal")} Schluessel {i,-2}", b, modelle[stark ? 1 : 0], "", "", "")).ToArray();
+        Console.WriteLine($"== {stil} {(stark ? "stark" : "normal")}: {gut.Length} von {schluessel.Length} Schluesseln ohne Befund");
+        tafel.Add(stil, stark, gut.Select(b => (Func<int, Matrix4x4[]>)(t => b[t])));
+    }
+    using (var datei = File.Create(neu)) tafel.Write(datei);
+    Console.WriteLine($"{neu}: {new FileInfo(neu).Length / 1000f:0} kB");
+    return 0;
+}
+
+var tabelle = Wert("--abspielen") is { } alt ? GhoulDeathTable.Read(new MemoryStream(File.ReadAllBytes(alt))) : null;
+if (args.Contains("--auswahl")) return Auswahl();
+if (args.Contains("--abweichung")) return Abweichung();
+
+csv = Wert("--csv") is { } c ? new StreamWriter(c) : null;
 csv?.WriteLine("fassung,modell,start,tick,tiefster_mm," + string.Join(",", new[] { "arm_nx", "arm_px", "bein_nx", "bein_px" }.SelectMany(x => new[] { "scharnier", "beugung", "spreizung", "drehung" }.Select(y => $"{x}_{y}"))) + ",hals,rutsch_arm_nx,rutsch_arm_px,rutsch_bein_nx,rutsch_bein_px,schritt_mm,durchdringung");
 
-var plaene = Enum.GetValues<GhoulDeathStyle>().ToDictionary(x => x, GhoulDeathPlan.Of);
-Console.WriteLine("fassung modell start | Boden-mm | Ellbogen Knie | Schulter Beugung Spreizung Drehung | Huefte Beugung Spreizung Drehung | Hals | Rutsch-Summe Hand/Fuss | Schritt erster max Ruck | Spalt | Ruhe ab | Durchdringung Start/max/Ende | Befund");
+Console.WriteLine("fassung modell start | Boden-mm | Ellbogen Knie | Schulter Beugung Spreizung Drehung | Huefte Beugung Spreizung Drehung | Hals | Rutsch-Summe Hand/Fuss | Schritt erster max Ruck | Spalt | Schwebt Spitze Ruhe ab | Durchdringung Start/max/Ende | Befund");
 var schlecht = 0;
 var stile = Enum.GetValues<GhoulDeathStyle>().Where(x => Wert("--nur") is not { } n || n == x.ToString()).ToArray();
-foreach (var stil in args.Contains("--nur-blatt") ? [] : stile)
-    for (var starkIdx = 0; starkIdx < 2; starkIdx++)
-        foreach (var (name, motion) in faelle)
+var alle = (from stil in args.Contains("--nur-blatt") ? [] : stile from starkIdx in new[] { 0, 1 } from fall in faelle select (stil, starkIdx, fall.Name, fall.Motion)).ToArray();
+var laeufe = alle.AsParallel().AsOrdered().WithDegreeOfParallelism(6).Select(x => Lauf(x.stil, x.starkIdx == 1, x.Motion, modelle[x.starkIdx])).ToArray();
+foreach (var ((stil, starkIdx, name, motion), bilder) in alle.Zip(laeufe))
         {
-            var bilder = Lauf(stil, starkIdx == 1, motion, modelle[starkIdx]);
             schlecht += Miss($"{stil} {(starkIdx == 1 ? "stark " : "normal")} {name,-13}", bilder, modelle[starkIdx], stil.ToString(), starkIdx == 1 ? "stark" : "normal", name) ? 1 : 0;
         }
 
@@ -34,7 +72,7 @@ if (args.Contains("--astra"))
 {
     // Astras Bildfolge auf demselben Modell; danach steht sie still.
     var folge = Enumerable.Range(0, GhoulDeathFall.RestTicks + 1).Select(t => { var f = new Matrix4x4[GhoulPose.Parts.Count]; GhoulDeathAstra.Frames(t, f); return f; }).ToList();
-    Miss($"Astra normal {"ruhe",-13}", folge, modelle[0], "Astra", "normal", "ruhe");
+    Miss($"Astra Runde 1 {"ruhe",-12}", folge, modelle[0], "Astra-Runde-1", "normal", "ruhe");
 }
 
 if (args.Contains("--gegenprobe"))
@@ -49,11 +87,14 @@ if (args.Contains("--gegenprobe"))
         Miss($"{was,-28}", f, m, "gegenprobe", "normal", was);
     }
     Probe("Koerper 2 cm tiefer", (f, t) => { for (var i = 0; i < f.Length; i++) f[i].M42 -= t > 30 ? .02f : 0; });
+    Probe("Koerper 10 cm hoeher", (f, t) => { for (var i = 0; i < f.Length; i++) f[i].M42 += t > 30 ? .1f : 0; });
     Probe("alles gleitet 3 mm je Tick", (f, t) => { for (var i = 0; i < f.Length; i++) f[i].M43 += .003f * t; });
     Probe("Knie 60 Grad ueberstreckt", (f, t) => { if (t > 40) f[8] = Rig.Lift(150) * Matrix4x4.CreateTranslation(m.Pivots[8] - m.Pivots[7]) * f[7]; });
     Probe("Ellbogen seitlich verdreht", (f, t) => { if (t > 40) f[4] = Matrix4x4.CreateRotationZ(.7f) * f[4]; });
     Probe("Sprung um 10 cm in Tick 20", (f, t) => { for (var i = 0; i < f.Length; i++) f[i].M41 += t >= 20 ? .1f : 0; });
-    Probe("Unterarm im Rumpf", (f, t) => { if (t > 40) { var d = f[0].Translation - f[4].Translation; f[4].Translation += d + new Vector3(0, .1f, .1f); } });
+    // Mitte des Unterarms in die Mitte des Rumpfs, damit er sicher durch dessen Haut sticht.
+    Vector3 Mitte(Matrix4x4[] f, int i) => Vector3.Transform(m.Ecken[i].Aggregate(Vector3.Add) / m.Ecken[i].Length, f[i]);
+    Probe("Unterarm im Rumpf", (f, t) => { if (t > 40) f[4].Translation += Mitte(f, 0) - Mitte(f, 4); });
 }
 
 csv?.Dispose();
@@ -78,25 +119,122 @@ if (Wert("--blatt") is { } ordner)
 }
 
 if (zeiten.Count > 0)
-    Console.WriteLine($"\nRechenzeit je Tod (einmal beim Sterben): im Mittel {zeiten.Average():0.0} s, hoechstens {zeiten.Max():0.0} s");
+    Console.WriteLine($"\nRechenzeit je Tod (einmal beim Sterben): im Mittel {zeiten.Average() * 1000:0.00} ms, hoechstens {zeiten.Max() * 1000:0.00} ms");
+if (bildZeiten.Count > 0)
+    Console.WriteLine($"Rechenzeit je Bild beim Abspielen: im Mittel {bildZeiten.Average() * 1000:0.000} ms");
 
 return schlecht;
 
-List<Matrix4x4[]> Lauf(GhoulDeathStyle stil, bool stark, GhoulMotion motion, Modell m)
+List<Matrix4x4[]> Lauf(GhoulDeathStyle stil, bool stark, GhoulMotion motion, Modell m) =>
+    tabelle is null ? Geloest(stil, stark, motion, m) : Abgespielt(stil, stark, motion, m);
+
+List<Matrix4x4[]> Geloest(GhoulDeathStyle stil, bool stark, GhoulMotion motion, Modell m)
 {
     var start = Haltung(motion, m);
     var uhr = System.Diagnostics.Stopwatch.StartNew();
-    var fall = new GhoulDeathFall(plaene[stil], stark, start, stark ? 1.3f : 1f);
-    zeiten.Add(uhr.Elapsed.TotalSeconds);
+    var fall = new GhoulDeathFall(GhoulDeathPlan.Of(stil), stark, start, stark ? 1.3f : 1f);
+    lock (zeiten) zeiten.Add(uhr.Elapsed.TotalSeconds);
+    return Bilder(start, f => { fall.Step(); fall.Frames(f); });
+}
+
+List<Matrix4x4[]> Abgespielt(GhoulDeathStyle stil, bool stark, GhoulMotion motion, Modell m)
+{
+    var start = Haltung(motion, m);
+    var uhr = System.Diagnostics.Stopwatch.StartNew();
+    var fall = new GhoulDeathPlay(tabelle!, stil, stark, start);
+    lock (zeiten) zeiten.Add(uhr.Elapsed.TotalSeconds);
+    uhr.Restart();
+    var bilder = Bilder(start, f => { fall.Step(); fall.Frames(f); });
+    lock (zeiten) bildZeiten.Add(uhr.Elapsed.TotalSeconds / (bilder.Count - 1));
+    return bilder;
+}
+
+static List<Matrix4x4[]> Bilder(Matrix4x4[] start, Action<Matrix4x4[]> weiter)
+{
     var bilder = new List<Matrix4x4[]> { start };
     for (var t = 0; t < GhoulDeathFall.RestTicks + 6; t++)
     {
-        fall.Step();
         var f = new Matrix4x4[start.Length];
-        fall.Frames(f);
+        weiter(f);
         bilder.Add(f);
     }
     return bilder;
+}
+
+static void SchreibRoh(string pfad, List<Matrix4x4[]>[] folgen)
+{
+    using var w = new BinaryWriter(File.Create(pfad));
+    w.Write(folgen.Length);
+    foreach (var f in folgen)
+    {
+        w.Write(f.Count);
+        foreach (var m in f.SelectMany(x => x)) w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes([m]));
+    }
+}
+
+static List<Matrix4x4[]>[] LiesRoh(string pfad)
+{
+    using var r = new BinaryReader(File.OpenRead(pfad));
+    return [.. Enumerable.Range(0, r.ReadInt32()).Select(_ => Enumerable.Range(0, r.ReadInt32()).Select(_ =>
+        System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Matrix4x4>(r.ReadBytes(11 * 64)).ToArray()).ToList())];
+}
+
+// Die Starthaltungen der Tabelle: Kriechen voll und halb, Ruhe, Ausholen und Schlag in Stufen.
+static GhoulMotion[] Schluessel() =>
+[
+    .. Enumerable.Range(0, 24).Select(i => new GhoulMotion(0, 0, i * MathF.Tau / 24, 1)),
+    .. Enumerable.Range(0, 12).Select(i => new GhoulMotion(0, 0, (i + .5f) * MathF.Tau / 12, .5f)),
+    new(0, 0, 0, 0),
+    .. new[] { .2f, .4f, .6f, .8f, 1f }.Select(x => new GhoulMotion(x, 0, 0, 0)),
+    .. new[] { 1f, .7f, .4f }.Select(x => new GhoulMotion(0, x, 0, 0)),
+];
+
+// Haltungen, die zwischen den Schluesseln liegen; sie kommen in der Tabelle nicht vor.
+static GhoulMotion[] Dazwischen() =>
+[
+    .. Enumerable.Range(0, 24).Select(i => new GhoulMotion(0, 0, (i + .5f) * MathF.Tau / 24, 1)),
+    .. Enumerable.Range(0, 12).Select(i => new GhoulMotion(0, 0, (i + .25f) * MathF.Tau / 12, .75f)),
+    .. new[] { .1f, .3f, .5f, .7f, .9f }.Select(x => new GhoulMotion(x, 0, 0, 0)),
+    .. new[] { .85f, .55f, .2f }.Select(x => new GhoulMotion(0, x, 0, 0)),
+];
+
+// Wie weit die Tabelle vom Loeser weg ist, wenn die Haltung zwischen den Schluesseln liegt (groesster und mittlerer Abstand der Ecken).
+int Abweichung()
+{
+    Console.WriteLine("fassung modell haltung | Abstand der Ecken zum Loeser in mm: Mittel, groesster in Tick 1-12, groesster danach");
+    GhoulMotion[] haltungen = [new(0, 0, 0, 0), new(0, 0, MathF.Tau / 4, 1), new(0, 0, MathF.Tau * 5.5f / 24, 1), new(0, 0, MathF.Tau * 17.4f / 24, 1), new(0, 0, 2f, .75f), new(.5f, 0, 0, 0), new(.9f, 0, 0, 0), new(0, .85f, 0, 0)];
+    foreach (var x in from stil in Enum.GetValues<GhoulDeathStyle>() from stark in new[] { false, true } select (stil, stark))
+    {
+        var m = modelle[x.stark ? 1 : 0];
+        foreach (var zeile in haltungen.AsParallel().AsOrdered().WithDegreeOfParallelism(6).Select(h =>
+        {
+            var (a, b) = (Geloest(x.stil, x.stark, h, m), Abgespielt(x.stil, x.stark, h, m));
+            var je = a.Zip(b).Select(z => Enumerable.Range(0, z.First.Length).SelectMany(i => m.Ecken[i].Select(p => Vector3.Distance(Vector3.Transform(p, z.First[i]), Vector3.Transform(p, z.Second[i])) * 1000f)).ToArray()).ToArray();
+            return $"{x.stil,-5} {(x.stark ? "stark " : "normal")} ausholen {h.WindUp:0.0} schlag {h.Lunge:0.00} phase {h.CrawlPhase * 180 / MathF.PI,3:0} kriechen {h.Crawl:0.00} | {je.SelectMany(q => q).Average(),4:0} {je[1..13].Max(q => q.Max()),4:0} {je[13..].Max(q => q.Max()),4:0}";
+        }))
+            Console.WriteLine(zeile);
+    }
+    return 0;
+}
+
+// Zieht viele Tode: nie dreimal derselbe, alle gleich oft, gleicher Seed gleiche Folge.
+int Auswahl()
+{
+    var (falsch, zahl) = (0, new int[3]);
+    for (var seed = 0; seed < 2000; seed++)
+    {
+        var (a, b) = (new GhoulDeathChoice(seed), new GhoulDeathChoice(seed));
+        var folge = Enumerable.Range(0, 60).Select(_ => a.Next()).ToArray();
+        falsch += folge.SequenceEqual(Enumerable.Range(0, 60).Select(_ => b.Next())) ? 0 : 1;
+        falsch += Enumerable.Range(2, 58).Count(i => folge[i] == folge[i - 1] && folge[i] == folge[i - 2]);
+        foreach (var stil in folge) zahl[(int)stil]++;
+        if (seed < 3) Console.WriteLine($"Seed {seed}: {string.Join(" ", folge.Take(20))}");
+    }
+    Console.WriteLine($"120000 Tode: A {zahl[0] / 1200f:0.0} %, B {zahl[1] / 1200f:0.0} %, Astra {zahl[2] / 1200f:0.0} %; Verstoesse (dreimal derselbe oder andere Folge bei gleichem Seed): {falsch}");
+    var frei = new Random(1);
+    var ohne = Enumerable.Range(0, 120000).Select(_ => frei.Next(3)).ToArray();
+    Console.WriteLine($"Gegenprobe ohne die Regel: {Enumerable.Range(2, 119998).Count(i => ohne[i] == ohne[i - 1] && ohne[i] == ohne[i - 2])} mal dreimal derselbe");
+    return falsch;
 }
 
 // Die Haltung, wie GhoulViews sie zeichnet (ohne Zucken, Groesse, Blickrichtung und Ort).
@@ -140,7 +278,7 @@ bool Miss(string titel, List<Matrix4x4[]> bilder, Modell m, string fassung, stri
             var weiteste = Enumerable.Range(0, f.Length).MaxBy(i => Weg(i));
             schritt = Weg(weiteste);
             maxSchritt = Math.Max(maxSchritt, schritt);
-            if (t == 1) ersterSchritt = schritt;
+            if (t == 1) w.Nimm("anfang", ersterSchritt = schritt, 15, t, GhoulPose.Parts[weiteste].Name, 0);
             // Aus dem Stand darf ein Teil schnell werden, aber nicht springen: Zuwachs je Tick. Ein Aufschlag darf bremsen.
             w.Nimm("ruck", schritt - letzterSchritt, 45, t, GhoulPose.Parts[weiteste].Name, 0);
             letzterSchritt = schritt;
@@ -178,9 +316,44 @@ bool Miss(string titel, List<Matrix4x4[]> bilder, Modell m, string fassung, stri
             return min == float.MaxValue ? 0 : min;
         }
     }
+    var spitze = 0f;
+    // Wer tot liegt, haelt nichts mehr in der Luft: Kopf, Rumpf, Haende und Fuesse liegen am Ende auf dem Boden oder auf einem anderen Teil
+    // (Hand und Fuss: was weiter als 25 cm vom Ellbogen oder Knie weg ist).
+    foreach (var i in new[] { 0, 1, 4, 6, 8, 10 })
+    {
+        var ecken = Enumerable.Range(0, m.Ecken[i].Length).Where(k => i < 2 || m.Ecken[i][k].LengthSquared() >= .0625f);
+        w.Nimm("schwebt", ecken.Min(k => Luft(punkte[^1], m, i, punkte[^1][i][k])) * 1000f, 20, bilder.Count - 1, GhoulPose.Parts[i].Name, 0);
+        // Ohne Grenze, nur ausgewiesen: das ferne Drittel von Hand und Fuss allein. Liegt die Ferse auf, steht die Fussspitze noch hoch.
+        if (i > 1)
+        {
+            var spitzen = m.Ecken[i].Select((v, k) => (Weit: v.Length(), k)).OrderByDescending(x => x.Weit).Take(m.Ecken[i].Length / 3);
+            spitze = MathF.Max(spitze, spitzen.Min(x => Luft(punkte[^1], m, i, punkte[^1][i][x.k])) * 1000f);
+        }
+    }
     var befund = w.Befund() + (durch > startDurch + 12 ? $" DURCHDRINGUNG({wo})" : "");
-    Console.WriteLine($"{titel} | {w["tief"],4:0.0} | {w.B("ellbogen")} {w.B("knie")} | {w.B("schulter")} {w.B("armab")} {w.B("armdreh")} | {w.B("huefte")} {w.B("beinab")} {w.B("beindreh")} | {w["hals"],2:0} | {Math.Max(summe[0], summe[1]),3:0}/{Math.Max(summe[2], summe[3]),3:0} | {ersterSchritt,3:0} {maxSchritt,3:0} {w["ruck"],3:0} | {w["spalt"],3:0.0} | {ruheAb,2} | {startDurch}/{maxDurch}/{durch} | {(befund == "" ? "ok" : befund)}");
+    Console.WriteLine($"{titel} | {w["tief"],4:0.0} | {w.B("ellbogen")} {w.B("knie")} | {w.B("schulter")} {w.B("armab")} {w.B("armdreh")} | {w.B("huefte")} {w.B("beinab")} {w.B("beindreh")} | {w["hals"],2:0} | {Math.Max(summe[0], summe[1]),3:0}/{Math.Max(summe[2], summe[3]),3:0} | {ersterSchritt,3:0} {maxSchritt,3:0} {w["ruck"],3:0} | {w["spalt"],3:0.0} | {w["schwebt"],3:0} {spitze,3:0} {ruheAb,2} | {startDurch}/{maxDurch}/{durch} | {(befund == "" ? "ok" : befund)}");
     return befund != "";
+}
+
+// Wie weit es von einem Punkt des Teils nach unten bis zum Boden oder zur naechsten Flaeche eines anderen Teils ist (der Kiefer gehoert zum Kopf).
+float Luft(Vector3[][] p, Modell m, int teil, Vector3 von)
+{
+    var hoch = 0f;
+    for (var a = 0; a < p.Length; a++)
+    {
+        if (a == teil || (teil, a) is (1, 2)) continue;
+        for (var i = 0; i < m.Dreiecke[a].Length; i += 3)
+        {
+            var (u, v, w) = (p[a][m.Dreiecke[a][i]], p[a][m.Dreiecke[a][i + 1]], p[a][m.Dreiecke[a][i + 2]]);
+            var flaeche = ((v.X - u.X) * (w.Z - u.Z)) - ((w.X - u.X) * (v.Z - u.Z));
+            if (MathF.Abs(flaeche) < 1e-9f) continue;
+            var s = (((von.X - u.X) * (w.Z - u.Z)) - ((w.X - u.X) * (von.Z - u.Z))) / flaeche;
+            var t = (((v.X - u.X) * (von.Z - u.Z)) - ((von.X - u.X) * (v.Z - u.Z))) / flaeche;
+            var y = u.Y + (s * (v.Y - u.Y)) + (t * (w.Y - u.Y));
+            if (s >= 0 && t >= 0 && s + t <= 1 && y <= von.Y + .003f) hoch = MathF.Max(hoch, y);
+        }
+    }
+    return von.Y - hoch;
 }
 
 // Zahl der Dreieckspaare aus Teilen, die nicht am selben Gelenk haengen und sich trotzdem schneiden.

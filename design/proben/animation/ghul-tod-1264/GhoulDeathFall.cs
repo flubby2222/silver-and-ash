@@ -18,6 +18,9 @@ public sealed class GhoulDeathFall
     // What the pose at death brings along (a gap at the hip, a foot slightly in the floor) closes over so many ticks.
     private const float CloseTicks = 14f;
 
+    // Nothing starts at full speed: over so many ticks the fall gets going, whatever its keys say.
+    private const float StartTicks = 4f;
+
     // Corners of a forearm or shin farther from the elbow or knee than this (squared) belong to the hand or foot.
     private const float Far = 0.06f;
 
@@ -25,8 +28,13 @@ public sealed class GhoulDeathFall
     private const float HeadGives = 5f;
 
     // The search for the way of an elbow or knee: how many directions around the line from shoulder to hand.
+    private const int Finalists = 10;
     private const int Coarse = 24;
-    private const int Fine = 60;
+    private const int Fine = 120;
+
+    // How fast a limb may swing around that line, in degrees a tick, and how much faster it may get from tick to tick at the start.
+    private const float SwingMost = 12f;
+    private const float SwingGains = 1.2f;
 
     // Upper and lower part of the limbs in the order of GhoulDeathPlan.Limbs.
     private static readonly (int Upper, int Lower)[] Limbs = [(3, 4), (5, 6), (7, 8), (9, 10)];
@@ -123,7 +131,7 @@ public sealed class GhoulDeathFall
         {
             if (i > 0)
             {
-                Trunk(i * _pace);
+                Trunk(Time(i));
                 _course[i] = (_turns[0], _places[0]);
             }
         }
@@ -134,7 +142,8 @@ public sealed class GhoulDeathFall
         {
             if (i > 0)
             {
-                Head(i, Enumerable.Range(1, RestTicks).Max(k => lifts[k] - (HeadGives * Math.Abs(k - i))));
+                var gives = Enumerable.Range(1, RestTicks).Max(k => lifts[k] - (HeadGives * Math.Abs(k - i)));
+                Head(i, float.Lerp(lifts[i], gives, Smooth(i / 12f)));
             }
 
             for (var part = 0; part < _turns.Length; part++)
@@ -176,6 +185,13 @@ public sealed class GhoulDeathFall
             Degrees(MathF.Atan2(-m.M21, m.M11)));
     }
 
+    // The time of the plan in a tick: a larger body falls slower, and every fall starts from standstill.
+    private float Time(int tick)
+    {
+        var time = tick * _pace;
+        return time < StartTicks ? time * time / (2f * StartTicks) : time - (StartTicks / 2f);
+    }
+
     // The trunk hangs over the floor with its chest and its hips as high as the plan says, measured at its lowest corners.
     private void Trunk(float tick)
     {
@@ -201,7 +217,7 @@ public sealed class GhoulDeathFall
     private float HeadLift(int tick)
     {
         (_turns[0], _places[0]) = _course[tick];
-        var aim = HeadAim(tick * _pace);
+        var aim = HeadAim(Time(tick));
         var place = Anchor(1, 0);
         var jaw = _pivots[2] - _pivots[1];
         var (best, most) = (aim.X, float.MinValue);
@@ -220,7 +236,7 @@ public sealed class GhoulDeathFall
     private void Head(int tick, float lift)
     {
         (_turns[0], _places[0]) = _course[tick];
-        var time = tick * _pace;
+        var time = Time(tick);
         _places[1] = Anchor(1, 0);
         _turns[1] = Quaternion.Normalize(_turns[0] * TurnOf(HeadAim(time) with { X = lift }));
         _places[2] = Anchor(2, 1);
@@ -260,6 +276,9 @@ public sealed class GhoulDeathFall
             Extra = Quaternion.Normalize(Quaternion.Conjugate(TurnOf(new(angles.X, 0f, 0f))) * hinge),
             Slip = Vector3.Transform(place - _places[upper], Quaternion.Conjugate(_turns[upper])) - (_pivots[lower] - _pivots[upper]),
             Turn = _turns[upper],
+            Sunk = MathF.Max(0f, -MathF.Min(
+                _points[upper].Min(p => Vector3.Transform(p, _turns[upper]).Y) + _places[upper].Y,
+                _points[lower].Where(p => p.LengthSquared() < Far).Min(p => Vector3.Transform(p, turn).Y) + place.Y)),
         };
     }
 
@@ -271,34 +290,95 @@ public sealed class GhoulDeathFall
         var aloft = limb.Spot.Y > 0.03f;
         if (aloft || plan.LetsGo)
         {
-            foreach (var (early, later) in new[] { (0f, 0f), (0f, 4f), (-4f, 0f), (-4f, 4f), (-8f, 6f), (4f, 0f), (7f, -3f) })
+            // From the air it may also come down much sooner: a long flight over a trunk that tips away crosses the chest.
+            foreach (var (early, later) in aloft ? new[] { (0f, 0f), (0f, 4f), (0f, 10f), (0f, -4f), (0f, -8f), (0f, -13f), (0f, -18f) } : new[] { (0f, 0f), (0f, 4f), (-4f, 0f), (-4f, 4f), (-8f, 6f), (-12f, 10f), (4f, 0f), (4f, 5f), (7f, -3f) })
             {
                 var leaves = aloft ? 0f : MathF.Max(0.5f, plan.From - early);
-                ways.AddRange(Spots(index, plan.Spot, plan.To + later).Select(g => new Way(leaves, plan.To + later, MathF.Max(plan.Arch, 0.02f), g.Spot, g.Corner, g.Cost + (30f * MathF.Abs(early)))));
+                var lands = MathF.Max(leaves + 10f, plan.To + later);
+                foreach (var higher in aloft ? new[] { 0f } : [0f, 0.05f, 0.1f])
+                {
+                    foreach (var shorter in aloft ? new[] { 0f } : [0f, 0.35f])
+                    {
+                        ways.AddRange(Spots(index, Vector3.Lerp(plan.Spot, limb.Spot, shorter), lands).Select(g => new Way(leaves, lands, MathF.Max(plan.Arch, 0.02f) + higher, g.Spot, g.Corner, g.Cost + (30f * MathF.Abs(early)) + (1500f * higher) + (600f * shorter))));
+                    }
+                }
             }
         }
-        else
+
+        if (!aloft && (index >= 2 || !plan.LetsGo))
         {
-            ways.Add(new(float.MaxValue, float.MaxValue, 0f, limb.Spot with { Y = 0f }, limb.Corner, 0f));
-            foreach (var leaves in new[] { 1f, 4f, 8f, 12f, 16f, 20f, 25f })
+            ways.Add(new(float.MaxValue, float.MaxValue, 0f, limb.Spot with { Y = 0f }, limb.Corner, plan.LetsGo ? 300f : 0f));
+            foreach (var leaves in new[] { 1f, 4f, 7f, 10f, 13f, 16f, 20f, 25f })
             {
-                foreach (var takes in new[] { 8f, 12f })
+                foreach (var takes in new[] { 8f, 12f, 16f })
                 {
                     ways.AddRange(Spots(index, Vector3.Lerp(limb.Spot, plan.Spot, 0.5f), leaves + takes).Select(g => new Way(leaves, leaves + takes, 0.035f, g.Spot, g.Corner, g.Cost + 300f)));
                 }
             }
         }
 
-        var best = ways.MinBy(w => w.Cost + Swing(index, w, 4, Coarse).Cost)!;
-        var angles = Swing(index, best, 2, Fine).Angles;
-        Smoothen(index, best, angles);
-        Settle(index, best, angles);
+        // The search is coarse; the best few ways are worked out to the end and judged by what one would see.
+        var least = float.MaxValue;
+        var (upper, lower) = Limbs[index];
+        var kept = new (Matrix4x4 Upper, Matrix4x4 Lower)[RestTicks + 1];
+        foreach (var way in ways.OrderBy(w => w.Cost + Swing(index, w, 4, Coarse).Cost).Take(Finalists))
+        {
+            var angles = Swing(index, way, 2, Fine).Angles;
+            Smoothen(index, way, angles);
+            Settle(index, way, angles);
+            var cost = way.Cost + Seen(index, way, angles);
+            if (cost < least)
+            {
+                least = cost;
+                for (var t = 1; t <= RestTicks; t++)
+                {
+                    kept[t] = (_frames[t, upper], _frames[t, lower]);
+                }
+            }
+        }
+
+        for (var t = 1; t <= RestTicks; t++)
+        {
+            (_frames[t, upper], _frames[t, lower]) = kept[t];
+        }
+    }
+
+    // What a finished course costs: its poses, a hand or foot that slides on the floor, and a part that suddenly gets faster.
+    private float Seen(int index, Way way, float[] angles)
+    {
+        var arms = Course(index, way, 1);
+        var (upper, lower) = Limbs[index];
+        var total = 0f;
+        var (before, step) = (Ends(0), 0f);
+        for (var t = 1; t <= RestTicks; t++)
+        {
+            var now = Ends(t);
+            var (slide, far) = (float.MaxValue, 0f);
+            for (var i = 0; i < now.Length; i++)
+            {
+                var way_ = Vector3.Distance(now[i], before[i]) * 1000f;
+                far = MathF.Max(far, way_);
+                if (i >= _points[upper].Length && now[i].Y < 0.002f && before[i].Y < 0.002f)
+                {
+                    slide = MathF.Min(slide, way_);
+                }
+            }
+
+            slide = slide == float.MaxValue ? 0f : MathF.Max(0f, slide - 1f);
+            var jerk = MathF.Max(0f, far - step - 25f);
+            total += Cost(index, t, arms[t], angles[t], Path(index, way, t).Floor) + MathF.Min(slide * slide * 20f, slide * 300f) + (jerk * jerk * 8f);
+            (before, step) = (now, far);
+        }
+
+        return total;
+
+        Vector3[] Ends(int t) => [.. _points[upper].Select(p => Vector3.Transform(p, _frames[t, upper])), .. _points[lower].Select(p => Vector3.Transform(p, _frames[t, lower]))];
     }
 
     // The best few places to come down at near the wished one, one for each corner of the hand or foot.
     private List<(Vector3 Spot, int Corner, float Cost)> Spots(int index, Vector3 wish, float lands)
     {
-        var landing = Math.Min(RestTicks, (int)MathF.Ceiling(lands / _pace));
+        var landing = Math.Min(RestTicks, (int)MathF.Ceiling((lands + (StartTicks / 2f)) / _pace));
         var spots = Enumerable.Range(0, 81).Select(i => new Vector3(((i % 9) - 4) * 0.07f, 0f, ((i / 9) - 4) * 0.07f)).OrderBy(p => p.LengthSquared()).ToArray();
         var found = new List<(Vector3 Spot, int Corner, float Cost)>();
         foreach (var corner in _corners[index])
@@ -345,7 +425,7 @@ public sealed class GhoulDeathFall
     {
         var limb = _limbs[index];
         var points = _points[Limbs[index].Lower];
-        var time = tick * _pace;
+        var time = Time(tick);
         var close = 1f - Smooth(time / CloseTicks);
         if (time <= way.Leaves)
         {
@@ -359,9 +439,11 @@ public sealed class GhoulDeathFall
 
         var u = (time - way.Leaves) / (way.Lands - way.Leaves);
         var from = limb.Spot.Y * (way.Leaves > 0f ? close : 1f);
-        var height = (from * (1f - Smooth(u))) + (way.Arch * 4f * u * (1f - u));
-        var spot = Vector3.Lerp(limb.Spot, way.Goal, Smooth(u)) with { Y = height };
-        var end = Vector3.Lerp(points[limb.Corner], points[way.Corner], Smooth(u));
+        var height = (from * (1f - Smooth(4f * u))) + (way.Arch * 4f * u * (1f - u));
+        // Off the floor first, then away: otherwise it would scrape along.
+        var on = way.Leaves > 0f ? Smooth((u - 0.15f) / 0.85f) : Smooth(u);
+        var spot = Vector3.Lerp(limb.Spot, way.Goal, on) with { Y = height };
+        var end = Vector3.Lerp(points[limb.Corner], points[way.Corner], on);
         if (way.Leaves == 0f)
         {
             // From the air it swings down around the shoulder instead of taking the straight way, which would tear the arm.
@@ -377,7 +459,7 @@ public sealed class GhoulDeathFall
             return spot.Y < clear ? (spot with { Y = clear }, end, clear, null) : (spot, end, clear, bend);
         }
 
-        return (spot, end, MathF.Min(height, way.Arch * 4f * u * (1f - u)), null);
+        return (spot, end, MathF.Min(0.02f, MathF.Min(height, way.Arch * 4f * u * (1f - u))), null);
     }
 
     // The limb in every `stride`th tick, fixed but for the turn around the line from shoulder to hand. That line's own turning is
@@ -409,7 +491,6 @@ public sealed class GhoulDeathFall
     {
         var arms = Course(index, way, stride);
         var step = 360f / directions;
-        var reach = Math.Max(1, (int)(14f * stride / step));
         var cost = new float[directions];
         Array.Fill(cost, 1e9f);
         cost[0] = 0f;
@@ -418,6 +499,7 @@ public sealed class GhoulDeathFall
         {
             var next = new float[directions];
             var floor = Path(index, way, i * stride).Floor;
+            var reach = Math.Max(1, (int)(SwingLimit(i * stride) * stride / step));
             for (var d = 0; d < directions; d++)
             {
                 var least = float.MaxValue;
@@ -456,6 +538,8 @@ public sealed class GhoulDeathFall
         return (total, angles);
     }
 
+    private static float SwingLimit(int tick) => MathF.Min(SwingMost, SwingGains * tick);
+
     // The steps of the search become one smooth swing: each tick moves to where it costs least between its neighbours.
     private void Smoothen(int index, Way way, float[] angles)
     {
@@ -469,6 +553,11 @@ public sealed class GhoulDeathFall
                 var now = Total(angles[t]);
                 foreach (var angle in new[] { angles[t] - width, angles[t] + width })
                 {
+                    if (MathF.Abs(angle - angles[t - 1]) > Radians(SwingLimit(t)))
+                    {
+                        continue;
+                    }
+
                     var cost = Total(angle);
                     if (cost < now)
                     {
@@ -489,32 +578,75 @@ public sealed class GhoulDeathFall
         }
     }
 
-    // Puts the limb into the frames. No corner of the hand or foot is ever below the floor.
+    // Puts the limb into the frames. No corner of the hand or foot is ever below the floor. A hand that rolls from one corner onto
+    // another turns around the one it then stands on: whatever would slide moves the hand back, until it is through the air.
     private void Settle(int index, Way way, float[] angles)
     {
         var (upper, lower) = Limbs[index];
         var arms = Course(index, way, 1);
+        var rolled = Vector3.Zero;
         for (var t = 1; t <= RestTicks; t++)
         {
-            var (spot, end, floor, _) = Path(index, way, t);
-            var arm = arms[t];
-            for (var round = 0; ; round++)
+            var path = Path(index, way, t);
+            var time = Time(t);
+            var flies = time > way.Leaves && time < way.Lands;
+            rolled = time >= way.Lands && Time(t - 1) < way.Lands ? Vector3.Zero : rolled;
+            var before = flies ? rolled * (1f - Smooth((time - way.Leaves) / (way.Lands - way.Leaves))) : rolled;
+
+            var side = Vector3.Transform(Upright(arms[t].Reach, Vector3.UnitX), arms[t].Straight);
+            Place(before);
+            for (var round = 0; round < 3; round++)
             {
-                var turn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(arm.Way, angles[t]) * arm.Straight);
-                var hand = Quaternion.Normalize(turn * arm.Hinge);
-                var elbow = arm.Anchor + Vector3.Transform(arm.Bone, turn);
-                Keep(t, upper, turn, arm.Anchor);
-                Keep(t, lower, hand, elbow);
-                var low = _corners[index].Min(k => Vector3.Transform(_points[lower][k], hand).Y) + elbow.Y - floor;
-                if (round == 5 || low > -0.0003f)
+                var slide = Slide(t);
+                if (slide.LengthSquared() < 1e-8f)
                 {
                     break;
                 }
 
-                spot.Y -= low;
-                var side = Vector3.Transform(Upright(arm.Reach, Vector3.UnitX), arm.Straight);
-                arm = Bones(index, t, spot, end, side);
+                before -= slide;
+                Place(before);
             }
+
+            rolled = flies ? rolled : before;
+
+            void Place(Vector3 off)
+            {
+                var spot = path.Spot + off;
+                var arm = off == Vector3.Zero ? arms[t] : Bones(index, t, spot, path.End, side, path.Bend);
+                for (var round = 0; ; round++)
+                {
+                    var turn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(arm.Way, angles[t]) * arm.Straight);
+                    var hand = Quaternion.Normalize(turn * arm.Hinge);
+                    var elbow = arm.Anchor + Vector3.Transform(arm.Bone, turn);
+                    Keep(t, upper, turn, arm.Anchor);
+                    Keep(t, lower, hand, elbow);
+                    var low = _corners[index].Min(k => Vector3.Transform(_points[lower][k], hand).Y) + elbow.Y - path.Floor;
+                    if (round == 5 || low > -0.0003f)
+                    {
+                        break;
+                    }
+
+                    spot.Y -= low;
+                    arm = Bones(index, t, spot, path.End, side);
+                }
+            }
+        }
+
+        // How far the hand or foot slides over the floor from the last tick to this one: the way of the corner that moves least.
+        Vector3 Slide(int t)
+        {
+            var (least, most) = (Vector3.Zero, float.MaxValue);
+            foreach (var k in _corners[index])
+            {
+                var (then, now) = (Vector3.Transform(_points[lower][k], _frames[t - 1, lower]), Vector3.Transform(_points[lower][k], _frames[t, lower]));
+                var way_ = (now - then) with { Y = 0f };
+                if (then.Y < 0.002f && now.Y < 0.002f && way_.LengthSquared() < most)
+                {
+                    (least, most) = (way_, way_.LengthSquared());
+                }
+            }
+
+            return least;
         }
     }
 
@@ -522,7 +654,7 @@ public sealed class GhoulDeathFall
     private Vector3 Joint(int index, int tick)
     {
         var (turn, place) = _course[tick];
-        return place + Vector3.Transform(_pivots[Limbs[index].Upper] - _pivots[0] + (_limbs[index].Gap * (1f - Smooth(tick * _pace / CloseTicks))), turn);
+        return place + Vector3.Transform(_pivots[Limbs[index].Upper] - _pivots[0] + (_limbs[index].Gap * (1f - Smooth(Time(tick) / CloseTicks))), turn);
     }
 
     // How far elbow or knee is bent when the hand or foot is that far from shoulder or hip.
@@ -544,18 +676,18 @@ public sealed class GhoulDeathFall
     private Vector3 Reach(int index, int tick, Vector3 end, float bend)
     {
         var (upper, lower) = Limbs[index];
-        return _pivots[lower] - _pivots[upper] + (_limbs[index].Slip * (1f - Smooth(tick * _pace / CloseTicks))) + Vector3.Transform(end, Hinge(index, tick, bend));
+        return _pivots[lower] - _pivots[upper] + (_limbs[index].Slip * (1f - Smooth(Time(tick) / CloseTicks))) + Vector3.Transform(end, Hinge(index, tick, bend));
     }
 
     private Quaternion Hinge(int index, int tick, float bend) =>
-        Quaternion.Normalize(TurnOf(new(bend, 0f, 0f)) * Quaternion.Slerp(Quaternion.Identity, _limbs[index].Extra, 1f - Smooth(tick * _pace / CloseTicks)));
+        Quaternion.Normalize(TurnOf(new(bend, 0f, 0f)) * Quaternion.Slerp(Quaternion.Identity, _limbs[index].Extra, 1f - Smooth(Time(tick) / CloseTicks)));
 
     // The triangle of the two bones between the shoulder (or hip) and the hand (or foot).
     private Arm Bones(int index, int tick, Vector3 spot, Vector3 end, Vector3 side, float? bend = null)
     {
         var (upper, lower) = Limbs[index];
         var limb = _limbs[index];
-        var close = 1f - Smooth(tick * _pace / CloseTicks);
+        var close = 1f - Smooth(Time(tick) / CloseTicks);
         var anchor = Joint(index, tick);
         var way = spot - anchor;
         var length = MathF.Max(way.Length(), 1e-4f);
@@ -569,20 +701,21 @@ public sealed class GhoulDeathFall
     // What a pose of the limb costs: pain first, then its weight, then the wish of the plan.
     private float Cost(int index, int tick, Arm arm, float angle, float floor)
     {
-        var limp = Smooth(((tick * _pace) - 4f) / 16f);
+        var limp = Smooth((Time(tick) - 4f) / 16f);
         var turn = Quaternion.CreateFromAxisAngle(arm.Way, angle) * arm.Straight;
         var bone = Vector3.Transform(arm.Bone, turn);
         var out_ = Upright(arm.Way, bone);
         var wish = Upright(arm.Way, _plan.Limbs[index].Bend);
         var off = Degrees(MathF.Acos(Math.Clamp(Vector3.Dot(out_, wish), -1f, 1f)));
         // What the pose at death already hurts may ease off, it does not have to jump away.
-        var ease = Smooth(tick * _pace / 10f);
-        return (Hurt(index, tick, arm, turn, floor) * ease) + (arm.Miss * arm.Miss * 1e7f)
+        var ease = Smooth(Time(tick) / 14f);
+        var (joints, contact) = Hurt(index, tick, arm, turn, floor);
+        return (joints * ease) + contact + (arm.Miss * arm.Miss * 1e7f)
             + (off * off * 0.012f * limp) + (MathF.Max(0f, arm.Anchor.Y + bone.Y) * 300f * limp);
     }
 
-    // How badly a pose of the limb hurts: joints beyond their range, bones in the floor, in the body or in another limb. 0 = fine.
-    private float Hurt(int index, int tick, Arm arm, Quaternion turn, float floor)
+    // How badly a pose of the limb hurts. Joints: beyond their range, or in the body or another limb. Floor: bones in the floor. 0 = fine.
+    private (float Joints, float Floor) Hurt(int index, int tick, Arm arm, Quaternion turn, float floor)
     {
         var (upper, lower) = Limbs[index];
         var trunk = _course[tick];
@@ -598,15 +731,19 @@ public sealed class GhoulDeathFall
 
         var elbow = arm.Anchor + Vector3.Transform(arm.Bone, turn);
         var hand = Quaternion.Normalize(turn * arm.Hinge);
+        // What already is in the floor at death may stay in it while the gap closes, nothing else may go there, not even at the start.
+        var sunk = _limbs[index].Sunk * (1f - Smooth(Time(tick) / CloseTicks));
+        var under = 0f;
         foreach (var point in _points[upper])
         {
-            hurt += InFloor(arm.Anchor.Y + Vector3.Transform(point, turn).Y);
+            under += InFloor(sunk + arm.Anchor.Y + Vector3.Transform(point, turn).Y);
         }
 
         foreach (var point in _points[lower])
         {
             var place = elbow + Vector3.Transform(point, hand);
-            hurt += InFloor(place.Y - (point.LengthSquared() < Far ? Math.Clamp(floor, 0f, 0.008f) : floor)) + InTrunk(trunk, place);
+            under += InFloor(place.Y + (point.LengthSquared() < Far ? sunk - Math.Clamp(floor, 0f, 0.008f) : -floor));
+            hurt += InTrunk(trunk, place);
         }
 
         hurt += InTrunk(trunk, elbow) + InTrunk(trunk, Vector3.Lerp(arm.Anchor, elbow, 0.7f));
@@ -626,7 +763,7 @@ public sealed class GhoulDeathFall
                 + Near(Gap(elbow, wrist, a, b), 0.07f) + Near(Gap(elbow, wrist, b, c), 0.065f);
         }
 
-        return hurt;
+        return (hurt, under);
 
         static float Near(float gap, float most) => gap < most ? (most - gap) * (most - gap) * 2e5f : 0f;
         static float Over(float value, float most) => value > most ? (value - most) * (value - most) * 10f : 0f;
@@ -668,7 +805,7 @@ public sealed class GhoulDeathFall
         var middle = (girth.Under + girth.Over) / 2f;
         var (x, y) = (p.X / (girth.Side + 0.025f), (h - middle) / (((girth.Under - girth.Over) / 2f) + 0.025f));
         var r = MathF.Sqrt((x * x) + (y * y));
-        return r < 1f ? (1f - r) * (1f - r) * 1200f : 0f;
+        return r < 1f ? (1f - r) * (1f - r) * 4000f : 0f;
     }
 
     // The trunk in slices from the hips to the neck: half its width, how far it reaches to the belly and to the back.
@@ -781,5 +918,7 @@ public sealed class GhoulDeathFall
         public required Vector3 Slip { get; init; }
 
         public required Quaternion Turn { get; init; }
+
+        public required float Sunk { get; init; }
     }
 }

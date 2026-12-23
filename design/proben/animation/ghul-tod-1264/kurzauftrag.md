@@ -27,11 +27,35 @@ Beide Fassungen beginnen in genau der Haltung, in der der Ghul stirbt, und lasse
 Der Rumpf folgt einer festen Bahn. Hände und Füße stehen, bis sie loslassen, und liegen, sobald sie ankommen. Für Ellbogen und Knie
 sucht `GhoulDeathFall.cs` einmal beim Tod unter allen Wegen den, der die Gelenke am wenigsten quält und nichts durchdringt.
 
+## Runde 2: alle drei Tode
+
+Urteil des Menschen: alle drei kommen ins Spiel.
+
+- **Astra, zusammengesackt:** Bleibt spiegelgleich (Arme und Beine geben zusammen nach, der Kopf hängt), beginnt jetzt aber in der
+  Haltung des Treffers, hat keine Pause mehr und liegt am Ende auf Brust und Becken statt als Brücke.
+- **A und B** beginnen weicher. In B lässt der obere Arm früh los und fliegt hoch, statt über Hals und Brust zu streifen.
+  Der Kopf liegt am Ende auf dem Arm; vorher schwebte er 5 bis 7 cm darüber.
+- **Tabelle statt Löser:** Der Löser braucht viele Sekunden je Tod. `ghoul_deaths.bin` hält deshalb fertige Stürze für bis zu 45
+  Starthaltungen je Fassung und Ghul. Gespielt wird der ähnlichste Sturz; der Rest des Unterschieds klingt in 12 Ticks aus, und eine
+  Hand oder ein Fuß am Boden behält ihren eigenen Platz, bis sie loslässt.
+
+**Offen:** Der Körper bleibt beim Tod stehen, sein Schwung geht nicht in den Fall über. Bei A und Astra (und manchem B) liegt die
+Ferse auf, die Fußspitze steht 5 bis 6 cm hoch. In einzelnen Haltungen streift ein Arm im Fall durch den Körper (am Ende nie).
+
+### Wann welcher Tod kommt
+
+1. **Vorläufig Zufall** mit eigenem Zufallsstrom aus dem Seed des Laufs, alle gleich oft, nie dreimal derselbe nacheinander
+   (`GhoulDeathChoice.cs`; im Einbau ein Eintrag `DeathLooks` in `SeedStreams`).
+2. **Später nach der Lage gewichten**, die Regel gegen die Wiederholung bleibt: stirbt er im Ausholen oder Schlag, eher A (der Griff
+   geht weiter); bei schwerem oder seitlichem Treffer eher B; sonst Astra.
+
 ## Dateien
 
-- `GhoulDeathPlan.cs`: Zeiten, Bahnen und Ziele beider Fassungen. Hier wird gestimmt.
+- `GhoulDeathPlan.cs`: Zeiten, Bahnen und Ziele der drei Fassungen. Hier wird gestimmt.
 - `GhoulDeathFall.cs`: der Löser. `GhoulDeathBody.cs`: Umriss der Körperteile, erzeugt von `koerperdaten.py`.
-- `GhoulDeathAstra.cs`: Astras Fassung als Bildfolge für den Vergleich, erzeugt von `astra_export.py`.
-- `GhoulDeathScenes.cs`: Clip-Szenen. Fassung über `SILVER_GHUL_TOD` = `A`, `B`, `Astra` oder `heute`.
+- `GhoulDeathTable.cs`: die vorberechneten Stürze, Lesen, Schreiben und Abspielen. `GhoulDeathChoice.cs`: welcher Tod kommt.
+- `runde2/`: Tabelle, Filme, Phasenblatt und Messung der zweiten Runde.
+- `GhoulDeathAstra.cs`: Astras Fassung aus Runde 1 als Bildfolge für den Vergleich, erzeugt von `astra_export.py`.
+- `GhoulDeathScenes.cs`: Clip-Szenen. Fassung über `SILVER_GHUL_TOD` = `A`, `B`, `Astra`, `Wahl`, `Astra-Runde-1` oder `heute`.
 - `messung/`: misst jeden Tick unabhängig vom Löser; `--gegenprobe` zeigt, dass die Messung anschlägt. Ergebnis: `messung.txt`.
 - `clips.sh`, `filme.py`: nehmen die Clips verborgen auf und schneiden Filme und Phasenblatt.

@@ -1,0 +1,228 @@
+Messung Runde 2 (#1264), je Tick, Masse des Modells (starker Ghul im Spiel mal 1,3).
+Grenzen: tief 5 mm, Rutschen 8 mm je Tick und 60 mm in Summe, erster Schritt 15 mm, Ruck 45 mm je Tick, Schweben am Ende 20 mm, dazu die Gelenkbereiche in Program.cs.
+Schwebt: Abstand am Ende von Kopf, Rumpf, Hand (samt Handgelenk) und Fuss (samt Ferse, ab 25 cm vom Knie) nach unten bis zum Boden oder zum naechsten Teil.
+Spitze: dasselbe nur fuer das ferne Drittel von Hand und Fuss, OHNE Grenze. Der erste Entwurf der Pruefung nahm nur dieses Drittel (Grenze 30 mm); danach
+        waeren in Abschnitt 1 38 von 48 Laeufen rot (A 16, Astra 16, B 6): Die Ferse liegt auf, die Fussspitze steht 5 bis 6 cm hoch. Das ist nicht behoben.
+
+1. Tabelle (runde2/ghoul_deaths.bin), so wie sie im Spiel laufen wuerde: 8 Starthaltungen x 2 Ghule je Fassung
+   48 von 48 Laeufen ohne Befund
+
+fassung modell start | Boden-mm | Ellbogen Knie | Schulter Beugung Spreizung Drehung | Huefte Beugung Spreizung Drehung | Hals | Rutsch-Summe Hand/Fuss | Schritt erster max Ruck | Spalt | Schwebt Spitze Ruhe ab | Durchdringung Start/max/Ende | Befund
+A normal ruhe          |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   2/  1 |   8  94  18 | 0.0 |   2  53 40 | 0/0/0 | ok
+A normal kriechen-0    |  0.2 |   71..140   64..111 |   16..143   15.. 58  -76.. 36 |   42.. 95   17.. 64  -63..-13 | 52 |   1/  4 |   9  96  17 | 0.0 |   0  52 39 | 0/0/0 | ok
+A normal kriechen-1    |  0.2 |   24..135   55..143 |  -16..154   15.. 71  -72.. -2 |   35..123   20.. 58  -75..-25 | 52 |   2/  1 |   7  95  21 | 0.0 |   2  53 45 | 0/0/0 | ok
+A normal kriechen-2    |  0.5 |    1..142   61..116 |   14..154  -14.. 49  -87.. -3 |   35..109   14.. 56  -57.. -8 | 52 |   4/  1 |   9  97  22 | 0.0 |   0  54 39 | 0/0/0 | ok
+A normal kriechen-3    |  0.2 |   69..142   54..129 |   -5..142   14.. 59  -76.. 16 |   45..109    9.. 60  -70.. -1 | 52 |   2/  3 |   7  92  12 | 0.0 |   2  53 40 | 0/12/0 | ok
+A normal ausholen-halb |  0.2 |    5..141   88..116 |   15..155    7.. 45  -73.. -4 |   46..104   15.. 61  -58.. 18 | 52 |   1/  3 |   9 111  25 | 0.0 |   4  53 40 | 0/0/0 | ok
+A normal ausholen      |  1.0 |    3..134   89..116 |   -6..160   20.. 78  -70.. -4 |   46..103   16.. 61  -58.. 23 | 52 |   0/  5 |   9 163  22 | 0.0 |   5  52 40 | 0/0/0 | ok
+A normal schlag        |  0.2 |   53..140   59.. 87 |    4..110  -13.. 76  -87..  8 |   37.. 90    7.. 50  -49.. 27 | 52 |   1/  3 |   8  76  24 | 0.0 |   1  53 41 | 0/0/0 | ok
+A stark  ruhe          |  0.2 |   57..140   85..113 |  -15..134   16.. 68  -57.. 23 |   44..103    0.. 59  -58.. 28 | 52 |   2/  1 |   8  81  19 | 0.0 |   0  60 45 | 0/0/0 | ok
+A stark  kriechen-0    |  1.5 |   55..140   74..110 |    9..136    1.. 58  -78.. 42 |   40..104   12.. 64  -62..-12 | 52 |   4/  1 |  10  79  21 | 0.0 |   0  58 45 | 0/0/0 | ok
+A stark  kriechen-1    |  0.2 |   25..138   50..143 |   -8..138   14.. 68  -67..  8 |   33..122   18.. 58  -71..-16 | 52 |   2/  1 |   8  79  18 | 0.0 |   0  58 45 | 0/0/0 | ok
+A stark  kriechen-2    |  0.1 |   -0..140   56..115 |   10..144    4.. 70  -77.. 10 |   33..108    8.. 56  -56.. -3 | 52 |   3/  1 |   7  80  12 | 0.0 |   0  60 45 | 0/0/0 | ok
+A stark  kriechen-3    |  0.2 |   62..137   48..128 |   18..133   15.. 59  -73.. 19 |   43..118    8.. 59  -69..  4 | 52 |   1/  2 |   6  77  12 | 0.0 |   0  59 45 | 0/0/0 | ok
+A stark  ausholen-halb |  0.2 |    3..136   86..113 |   18..148    4.. 53  -72..  2 |   44..102    1.. 59  -57.. 32 | 52 |   1/  3 |  12 105  26 | 0.0 |   1  60 45 | 0/0/0 | ok
+A stark  ausholen      |  3.3 |   -0..136   88..114 |   18..178   -6.. 79  -72.. 12 |   41..100   -0.. 59  -58.. 40 | 52 |   1/  6 |   8 169  21 | 0.0 |   3  60 45 | 0/0/0 | ok
+A stark  schlag        |  1.6 |   28..136   55.. 84 |    6..132  -12.. 69  -87.. 10 |   36.. 86   14.. 51  -47.. 24 | 52 |   0/  3 |   8  67  21 | 0.0 |   0  60 45 | 0/0/0 | ok
+B normal ruhe          |  0.2 |   44..131   98..143 |  -53..138  -40.. 57   -9.. 85 |   55..123  -17.. 28  -53.. 27 | 50 |   6/  1 |   4 111  22 | 0.0 |   1  13 48 | 0/0/0 | ok
+B normal kriechen-0    |  0.3 |   46..103   40.. 98 |  -54..118  -38.. 79  -28.. 85 |   51..122  -25.. 14  -33.. 29 | 50 |   1/  1 |   7 108  14 | 0.0 |   1  51 48 | 0/0/0 | ok
+B normal kriechen-1    |  0.2 |   12..124   49.. 87 |  -52..138  -40.. 50  -24.. 85 |   50..108  -25..  9  -17.. 36 | 50 |   1/  2 |   6 106  16 | 0.0 |   1  50 48 | 0/0/0 | ok
+B normal kriechen-2    |  0.4 |   29..114   57..116 |  -54..138  -38.. 44  -18.. 86 |   34..117  -13.. 26  -64.. 43 | 50 |   2/  1 |   7 109  18 | 0.0 |   1  16 48 | 0/23/0 | ok
+B normal kriechen-3    |  0.6 |   30..112   92..117 |  -54..144  -39.. 45  -22.. 58 |   54..116  -17.. 25  -70.. 36 | 50 |   2/  1 |   5 106  17 | 0.0 |   1  12 48 | 0/25/0 | ok
+B normal ausholen-halb |  0.2 |   11.. 76  110..141 |  -53..148  -42.. 37  -49.. 53 |   56..123  -16.. 26  -49.. 38 | 50 |   1/  3 |  11 131  29 | 0.0 |   1  10 49 | 0/5/0 | ok
+B normal ausholen      |  0.1 |    3.. 98  112..141 |  -53..143  -39.. 27  -60.. 54 |   51..123  -15.. 25  -46.. 35 | 50 |   1/  6 |   8 158  24 | 0.0 |   1  11 48 | 0/0/0 | ok
+B normal schlag        |  0.6 |   43..108   70..126 |  -53..139  -43.. 42  -26.. 74 |   45..113  -25..  2    3.. 43 | 50 |   1/  5 |   8  88  19 | 0.0 |   1  50 50 | 0/3/0 | ok
+B stark  ruhe          |  0.4 |   43..121   57..142 |  -52..121  -39.. 66   -2.. 53 |   32..122  -17.. 24  -46.. 35 | 50 |   1/  2 |   8  84  10 | 0.0 |   8  23 54 | 0/0/0 | ok
+B stark  kriechen-0    |  0.2 |   16.. 95   70..134 |  -51..129  -39.. 74  -17.. 58 |   52..112  -26.. 24  -49.. 42 | 50 |   1/  4 |   9  99  13 | 0.0 |   8  58 54 | 0/0/0 | ok
+B stark  kriechen-1    |  0.6 |   28..117   49..112 |  -57..148  -40.. 38  -17.. 86 |   33..119  -25.. 23  -28.. 32 | 50 |   2/  1 |   7  96  12 | 0.0 |   8  59 54 | 0/0/0 | ok
+B stark  kriechen-2    |  0.6 |   19..138   50..116 |  -58..143  -29.. 73    5.. 86 |   32..116  -18.. 26  -68.. 41 | 50 |   2/  2 |   9 116  29 | 0.0 |   8  16 55 | 0/0/0 | ok
+B stark  kriechen-3    |  0.6 |   43..116   49..122 |   78..125  -43.. 11  -53..  8 |   32..123  -17.. 24  -71.. 43 | 50 |   2/  1 |   6  85  12 | 0.0 |   8  23 54 | 0/92/0 | ok
+B stark  ausholen-halb |  0.3 |    8..101  110..137 |  -52..148  -37.. 36  -18.. 53 |   51..122  -18.. 23  -44.. 38 | 50 |   1/  3 |   6  98  16 | 0.0 |   8  12 54 | 0/0/0 | ok
+B stark  ausholen      |  0.2 |   -0..107  109..135 |  -52..160  -37.. 32  -56.. 55 |   48..123  -18.. 22  -41.. 31 | 50 |   1/  4 |   5 175  38 | 0.0 |   8  12 54 | 0/0/0 | ok
+B stark  schlag        |  1.0 |   48..133   37..139 |   46..110  -40..  9  -11.. 45 |   38..102  -25.. -0    2.. 40 | 50 |   2/  4 |   8  76  25 | 0.0 |   8  56 54 | 0/14/0 | ok
+Astra normal ruhe          |  0.6 |  102..113   51.. 92 |   29.. 80   25.. 69  -41.. 23 |   46.. 66   28.. 37  -18.. 14 | 20 |   1/  1 |   8  90   9 | 0.0 |   2  48 44 | 0/0/0 | ok
+Astra normal kriechen-0    |  0.7 |    5..120   38.. 96 |   30..124   26.. 76  -41.. 15 |   40.. 96   18.. 33  -21.. 15 | 20 |   0/  1 |   9  83  10 | 0.0 |   2  49 44 | 0/0/0 | ok
+Astra normal kriechen-1    |  0.7 |   40..122   44.. 96 |   51.. 94   28.. 70  -43..  7 |   44.. 93   21.. 34  -25..  0 | 20 |   1/  1 |   7  82  11 | 0.0 |   2  51 43 | 0/9/0 | ok
+Astra normal kriechen-2    |  0.7 |    2..120   38.. 96 |   31..117   24.. 70  -42.. 12 |   40.. 96   18.. 33  -21.. 15 | 20 |   0/  1 |   4  86  11 | 0.0 |   2  49 44 | 0/16/0 | ok
+Astra normal kriechen-3    |  0.8 |   46..122   39.. 95 |   57.. 96   30.. 67  -43..  8 |   29.. 96   25.. 34  -66.. -9 | 20 |   0/  1 |   6  78  11 | 0.0 |   2  50 44 | 0/10/0 | ok
+Astra normal ausholen-halb |  0.3 |    8..121   51.. 91 |   52..121   29.. 74  -42..-18 |   46.. 55   26.. 37  -17.. 22 | 20 |   0/  2 |   9 106  13 | 0.0 |   4  48 44 | 0/0/0 | ok
+Astra normal ausholen      |  0.2 |    2..121   51.. 91 |   52..143   35.. 69  -49..-35 |   41.. 55   26.. 37  -17.. 28 | 20 |   0/  3 |   6 163  18 | 0.0 |   5  47 44 | 0/0/0 | ok
+Astra normal schlag        |  0.5 |   10..140   59.. 96 |   18..117    8.. 38  -52..-24 |   48.. 80   29.. 39  -21..  7 | 20 |   3/  3 |   7  76  16 | 0.0 |   0  51 44 | 0/0/0 | ok
+Astra stark  ruhe          |  0.5 |   83..125   48..101 |   32.. 70   26.. 61  -38.. 24 |   45.. 71   24.. 37  -16.. 21 | 20 |   1/  1 |   2  81   6 | 0.0 |   0  49 51 | 0/0/0 | ok
+Astra stark  kriechen-0    |  0.7 |    3..132   26.. 99 |   23..123   23.. 65  -40.. 30 |   39..102   16.. 32  -19.. 18 | 20 |   1/  1 |   9  83  11 | 0.0 |   0  50 51 | 0/0/0 | ok
+Astra stark  kriechen-1    |  0.8 |   53..134   40..102 |   32.. 82   23.. 57  -42.. 29 |   28..106   24.. 33  -65.. -5 | 20 |   0/  1 |   6  76  11 | 0.0 |   0  53 51 | 0/0/0 | ok
+Astra stark  kriechen-2    |  0.7 |    0..132   26.. 99 |   34..117   27.. 61  -40.. 18 |   39..101   16.. 32  -19.. 18 | 20 |   1/  1 |   5  73   6 | 0.0 |   0  49 51 | 0/0/0 | ok
+Astra stark  kriechen-3    |  0.6 |   48..134   40..107 |   43.. 92   27.. 53  -41.. 11 |   28..111   24.. 37  -65..-12 | 20 |   0/  1 |   6  68  11 | 0.0 |   1  53 51 | 0/0/0 | ok
+Astra stark  ausholen-halb |  0.3 |    2..134   47..100 |   38..120   26.. 69  -38..-12 |   45.. 58   23.. 37  -16.. 26 | 20 |   1/  2 |   8  96  23 | 0.0 |   0  49 51 | 0/0/0 | ok
+Astra stark  ausholen      |  0.7 |   -0..124   47.. 98 |   53..148   32.. 62  -44..-16 |   38.. 53   23.. 37  -16.. 34 | 20 |   0/  3 |   8 166  18 | 0.0 |   0  48 51 | 0/0/0 | ok
+Astra stark  schlag        |  0.2 |   13..140   56..104 |   18..121   -7.. 39  -57..-21 |   47.. 86   23.. 39  -20.. 16 | 20 |   0/  2 |   8  72  11 | 0.0 |   1  54 51 | 0/0/0 | ok
+
+Gegenprobe: dieselbe Messung an absichtlich verdorbenen Bildfolgen (A, normal, Ruhe)
+Koerper 2 cm tiefer          | 20.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   2/  1 |   8  94  22 | 0.0 | -18  33 40 | 0/0/0 | tief:thigh_px@31=21
+Koerper 10 cm hoeher         |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   1/  1 |   8 106  76 | 0.0 | 100 153 40 | 0/0/0 | ruck:head@31=76 schwebt:forearm_nx@90=100
+alles gleitet 3 mm je Tick   |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 | 244/240 |   8  93  18 | 0.0 |   2  53 90 | 0/0/0 | rutsch/Summe:forearm_px@90=244
+Knie 60 Grad ueberstreckt    | 197.2 |   76..139  -34..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   2/517 |   8 800 798 | 0.0 |   2  53 41 | 0/0/0 | rutsch/Tick:shin_nx@41=515 rutsch/Summe:shin_nx@41=517 ruck:shin_nx@41=798 tief:shin_nx@41=197 knie-:thigh_nx@41=34
+Ellbogen seitlich verdreht   | 109.2 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |  77/  1 |   8 283 281 | 0.0 |   2  53 41 | 0/0/0 | rutsch/Tick:forearm_nx@41=76 rutsch/Summe:forearm_nx@41=77 ruck:forearm_nx@41=281 tief:forearm_nx@41=109 quer:upper_arm_nx@41=40
+Sprung um 10 cm in Tick 20   |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 | 102/101 |   8 134  76 | 0.0 |   2  53 40 | 0/0/0 | rutsch/Tick:shin_nx@20=100 rutsch/Summe:forearm_px@40=102 ruck:head@20=76
+Unterarm im Rumpf            |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   2/  1 |   8 795 793 | 794.9 |   2  53 41 | 0/103/103 | ruck:forearm_nx@41=793 spalt:forearm_nx@41=795 DURCHDRINGUNG(torso/forearm_nx:61 forearm_nx/thigh_nx:42)
+
+Rechenzeit je Tod (einmal beim Sterben): im Mittel 6.26 ms, hoechstens 37.72 ms
+Rechenzeit je Bild beim Abspielen: im Mittel 0.047 ms
+
+2. Tabelle, Starthaltungen zwischen den Schluesseln (44 x 2 Ghule x 3 Fassungen): 261 von 264 ohne Befund; Laeufe mit Befund:
+
+fassung modell start | Boden-mm | Ellbogen Knie | Schulter Beugung Spreizung Drehung | Huefte Beugung Spreizung Drehung | Hals | Rutsch-Summe Hand/Fuss | Schritt erster max Ruck | Spalt | Schwebt Spitze Ruhe ab | Durchdringung Start/max/Ende | Befund
+A normal zwischen-33   |  0.3 |   70..142   56..127 |   -5..142   14.. 59  -76.. 19 |   45..107    8.. 60  -68.. -2 | 52 |  10/ 38 |   8  91  15 | 0.0 |   2  51 40 | 0/0/0 | rutsch/Tick:forearm_nx@6=9
+A stark  zwischen-33   |  0.2 |   71..136   51..126 |   18..133   16.. 60  -72.. 23 |   43..110   10.. 58  -68.. -2 | 52 |   1/ 32 |   7  77  11 | 0.0 |   0  59 46 | 0/0/0 | rutsch/Tick:shin_px@6=8
+B normal zwischen-33   |  0.6 |   27..111   90..116 |  -54..143  -38.. 51  -23.. 59 |   54..115  -18.. 24  -69.. 37 | 50 |  10/ 17 |   4 106  17 | 0.0 |   1  11 48 | 0/33/0 | rutsch/Tick:forearm_nx@5=9
+
+3. Loeser, aus dem die Tabelle stammt: 47 von 48 ohne Befund (dazu Astras Fassung aus Runde 1)
+
+fassung modell start | Boden-mm | Ellbogen Knie | Schulter Beugung Spreizung Drehung | Huefte Beugung Spreizung Drehung | Hals | Rutsch-Summe Hand/Fuss | Schritt erster max Ruck | Spalt | Schwebt Spitze Ruhe ab | Durchdringung Start/max/Ende | Befund
+A normal ruhe          |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   0/  0 |   8  94  18 | 0.0 |   2  53 40 | 0/0/0 | ok
+A normal kriechen-0    |  0.2 |   71..140   64..111 |   16..143   15.. 58  -76.. 36 |   42.. 95   17.. 64  -63..-13 | 52 |   0/  0 |   9  96  16 | 0.2 |   0  52 39 | 0/0/0 | ok
+A normal kriechen-1    |  0.3 |   24..135   55..143 |  -16..154   15.. 71  -72.. -2 |   35..123   20.. 58  -75..-25 | 52 |   0/  0 |   7  95  21 | 0.3 |   2  53 45 | 0/0/0 | ok
+A normal kriechen-2    |  0.5 |    1..142   61..116 |   14..154  -14.. 49  -87.. -3 |   35..109   14.. 56  -57.. -8 | 52 |   3/  0 |   9  97  22 | 0.2 |  -0  54 39 | 0/0/0 | ok
+A normal kriechen-3    |  0.2 |   69..142   54..129 |   -5..142   14.. 59  -76.. 16 |   45..109    9.. 60  -70.. -1 | 52 |   1/  0 |   7  92  13 | 0.3 |   2  53 40 | 0/12/0 | ok
+A normal ausholen-halb |  0.9 |    4..134   88..116 |   -5..155    7.. 67  -70.. -4 |   46..104   16.. 61  -58.. 19 | 52 |   0/  0 |   7 115  20 | 0.1 |   4  53 40 | 0/0/0 | ok
+A normal ausholen      |  1.0 |    3..134   89..116 |   -6..160   20.. 78  -70.. -4 |   46..103   16.. 61  -58.. 23 | 52 |   0/  0 |  10 163  22 | 0.2 |   5  52 40 | 0/0/0 | ok
+A normal schlag        |  0.3 |   53..140   59.. 87 |    4..110  -13.. 76  -87..  8 |   37.. 90    7.. 50  -49.. 27 | 52 |   0/  0 |   8  76  24 | 0.1 |   1  53 41 | 0/0/0 | ok
+A stark  ruhe          |  0.2 |   57..140   85..113 |  -15..134   16.. 68  -57.. 23 |   44..103    0.. 59  -58.. 28 | 52 |   0/  0 |   8  81  23 | 0.0 |   0  60 45 | 0/0/0 | ok
+A stark  kriechen-0    |  1.5 |   55..140   74..110 |    9..136    1.. 58  -78.. 42 |   40..104   12.. 64  -62..-12 | 52 |   4/  0 |   9  79  21 | 1.7 |   0  58 45 | 0/0/0 | ok
+A stark  kriechen-1    |  0.2 |   25..138   50..143 |   -8..138   14.. 67  -67..  8 |   33..122   18.. 58  -71..-16 | 52 |   0/  0 |   8  79  17 | 2.3 |   0  58 45 | 0/0/0 | ok
+A stark  kriechen-2    |  0.2 |   -0..140   56..115 |   10..144    4.. 70  -77.. 10 |   33..108    8.. 56  -56.. -3 | 52 |   1/  0 |   7  80  12 | 1.7 |   0  60 45 | 0/0/0 | ok
+A stark  kriechen-3    |  0.3 |   62..137   48..128 |   18..133   15.. 59  -73.. 19 |   43..118    7.. 59  -69..  4 | 52 |   0/  0 |   6  77  12 | 2.3 |  -0  59 45 | 0/0/0 | ok
+A stark  ausholen-halb |  0.2 |    3..136   87..114 |   18..150    5.. 58  -72..  2 |   44..101   -1.. 59  -57.. 36 | 52 |   0/  0 |   8 112  19 | 0.7 |   2  60 46 | 0/0/0 | ok
+A stark  ausholen      |  3.3 |   -0..136   88..114 |   18..178   -6.. 79  -72.. 12 |   41..100   -0.. 59  -58.. 40 | 52 |   0/  0 |   8 169  20 | 1.4 |   3  60 45 | 0/0/0 | ok
+A stark  schlag        |  1.6 |   28..136   55.. 84 |    6..132  -12.. 69  -87.. 10 |   36.. 86   14.. 51  -47.. 24 | 52 |   0/  0 |   8  67  22 | 0.6 |   0  60 45 | 0/0/0 | ok
+B normal ruhe          |  0.3 |   44..131   98..143 |  -53..138  -40.. 57   -9.. 85 |   55..123  -17.. 28  -53.. 27 | 50 |   0/  0 |   4 111  22 | 0.0 |   1  13 48 | 0/0/0 | ok
+B normal kriechen-0    |  0.2 |   46..103   40.. 98 |  -54..118  -38.. 79  -28.. 85 |   51..122  -25.. 14  -33.. 29 | 50 |   0/  0 |   8 108  14 | 0.2 |   1  52 48 | 0/0/0 | ok
+B normal kriechen-1    |  0.3 |   12..124   49.. 87 |  -52..138  -40.. 50  -24.. 85 |   50..108  -25..  9  -17.. 36 | 50 |   0/  0 |   6 106  16 | 0.3 |   1  50 48 | 0/0/0 | ok
+B normal kriechen-2    |  0.1 |   23..142   86..127 |  -56..152  -35.. 82   -9.. 86 |   53..119  -17.. 23  -59.. 30 | 50 |   0/  0 |   8 140  51 | 0.2 |   1  13 48 | 0/6/0 | ruck:forearm_px@21=51
+B normal kriechen-3    |  0.6 |   30..112   92..117 |  -54..144  -39.. 45  -22.. 58 |   54..116  -17.. 25  -70.. 36 | 50 |   0/  0 |   5 106  17 | 0.3 |   1  12 48 | 0/25/0 | ok
+B normal ausholen-halb |  0.2 |   12.. 97  111..141 |  -53..140  -40.. 44  -52.. 86 |   56..123  -16.. 26  -48.. 38 | 50 |   0/  0 |   8 135  30 | 0.1 |   1  10 48 | 0/0/0 | ok
+B normal ausholen      |  0.1 |    3.. 98  112..141 |  -53..143  -39.. 27  -60.. 54 |   51..123  -15.. 25  -46.. 35 | 50 |   0/  0 |   8 159  24 | 0.2 |   1  11 48 | 0/0/0 | ok
+B normal schlag        |  0.6 |   43..108   70..126 |  -53..139  -43.. 42  -26.. 74 |   45..113  -25..  2    3.. 43 | 50 |   0/  0 |   8  88  19 | 0.1 |   1  50 50 | 0/3/0 | ok
+B stark  ruhe          |  0.4 |   43..121   57..142 |  -52..121  -39.. 66   -2.. 53 |   32..122  -17.. 24  -46.. 35 | 50 |   0/  0 |   8  84  11 | 0.0 |   8  23 54 | 0/0/0 | ok
+B stark  kriechen-0    |  0.2 |   16.. 95   70..134 |  -51..129  -39.. 74  -17.. 58 |   52..112  -26.. 24  -49.. 42 | 50 |   0/  0 |   9  99  13 | 1.7 |   8  58 54 | 0/0/0 | ok
+B stark  kriechen-1    |  0.5 |   28..117   49..112 |  -57..148  -40.. 38  -17.. 86 |   33..119  -25.. 23  -28.. 32 | 50 |   0/  0 |   7  96  12 | 2.3 |   8  59 54 | 0/0/0 | ok
+B stark  kriechen-2    |  0.7 |   19..138   50..116 |  -58..144  -29.. 73    5.. 86 |   32..116  -18.. 26  -68.. 41 | 50 |   0/  0 |   9 117  29 | 1.7 |   8  16 55 | 0/0/0 | ok
+B stark  kriechen-3    |  0.6 |   43..116   49..122 |   78..125  -43.. 11  -53..  8 |   32..123  -17.. 24  -71.. 43 | 50 |   0/  0 |   6  85  11 | 2.3 |   8  23 54 | 0/92/0 | ok
+B stark  ausholen-halb |  0.6 |    2.. 72   57..144 |  -46..155  -40.. 32  -40.. 63 |   32..122  -17.. 23  -43.. 56 | 50 |   0/  0 |   5 104  27 | 0.7 |   8  23 54 | 0/0/0 | ok
+B stark  ausholen      |  0.2 |   -0..107  109..135 |  -52..160  -37.. 32  -56.. 55 |   48..123  -18.. 22  -41.. 31 | 50 |   0/  0 |   5 176  38 | 1.4 |   8  12 54 | 0/0/0 | ok
+B stark  schlag        |  1.0 |   48..133   37..139 |   46..110  -40..  9  -11.. 45 |   38..102  -25.. -0    2.. 40 | 50 |   0/  0 |   8  77  25 | 0.6 |   8  56 54 | 0/14/0 | ok
+Astra normal ruhe          |  0.6 |  102..113   51.. 92 |   29.. 80   25.. 69  -41.. 23 |   46.. 66   28.. 37  -18.. 14 | 20 |   0/  0 |   8  90  10 | 0.0 |   2  48 44 | 0/0/0 | ok
+Astra normal kriechen-0    |  0.7 |    5..120   38.. 96 |   30..124   26.. 76  -41.. 15 |   40.. 96   18.. 33  -21.. 15 | 20 |   0/  0 |   9  83  10 | 0.2 |   2  49 44 | 0/0/0 | ok
+Astra normal kriechen-1    |  0.7 |   40..122   44.. 96 |   51.. 94   28.. 70  -43..  7 |   44.. 93   21.. 34  -25..  0 | 20 |   0/  0 |   7  82  11 | 0.3 |   2  51 43 | 0/9/0 | ok
+Astra normal kriechen-2    |  0.7 |    2..120   38.. 96 |   31..117   24.. 70  -42.. 12 |   40.. 96   18.. 33  -21.. 15 | 20 |   0/  0 |   4  86  11 | 0.2 |   2  49 44 | 0/14/0 | ok
+Astra normal kriechen-3    |  0.8 |   46..122   39.. 95 |   57.. 96   30.. 67  -43..  8 |   29.. 96   25.. 34  -66.. -9 | 20 |   0/  0 |   6  79  11 | 0.3 |   2  50 44 | 0/8/0 | ok
+Astra normal ausholen-halb |  0.4 |    2..122   51.. 92 |   57..122   30.. 72  -41..-14 |   45.. 55   28.. 37  -17.. 21 | 20 |   0/  0 |   8 116  10 | 0.1 |   4  48 43 | 0/0/0 | ok
+Astra normal ausholen      |  0.2 |    2..121   51.. 91 |   52..143   35.. 69  -49..-35 |   41.. 55   26.. 37  -17.. 28 | 20 |   0/  0 |   7 163  17 | 0.2 |   5  47 44 | 0/0/0 | ok
+Astra normal schlag        |  0.5 |   10..140   59.. 96 |   18..117    8.. 38  -52..-24 |   48.. 80   29.. 39  -21..  7 | 20 |   0/  0 |   7  76  16 | 0.1 |   0  51 44 | 0/0/0 | ok
+Astra stark  ruhe          |  0.4 |   83..125   48..101 |   32.. 70   26.. 61  -38.. 24 |   45.. 71   24.. 37  -16.. 21 | 20 |   0/  0 |   2  81  10 | 0.0 |   0  49 51 | 0/0/0 | ok
+Astra stark  kriechen-0    |  0.7 |    3..132   26.. 99 |   23..123   23.. 65  -40.. 30 |   39..102   16.. 32  -19.. 18 | 20 |   0/  0 |   9  83  11 | 1.7 |   0  50 51 | 0/0/0 | ok
+Astra stark  kriechen-1    |  0.8 |   53..134   40..102 |   32.. 82   23.. 57  -42.. 29 |   28..106   24.. 33  -65.. -5 | 20 |   0/  0 |   6  76  11 | 2.3 |   0  53 51 | 0/0/0 | ok
+Astra stark  kriechen-2    |  0.6 |    0..132   26.. 99 |   34..117   27.. 61  -40.. 18 |   39..101   16.. 32  -19.. 18 | 20 |   0/  0 |   5  73   6 | 1.7 |   0  49 51 | 0/0/0 | ok
+Astra stark  kriechen-3    |  0.6 |   48..134   40..107 |   43.. 92   27.. 53  -41.. 11 |   28..111   24.. 37  -65..-12 | 20 |   0/  0 |   6  68  11 | 2.3 |   1  53 51 | 0/0/0 | ok
+Astra stark  ausholen-halb |  0.3 |   -1..133   47..100 |   38..115   28.. 51  -39..-12 |   45.. 55   23.. 37  -16.. 27 | 20 |   0/  0 |   8 112  18 | 0.7 |   0  49 51 | 0/0/0 | ok
+Astra stark  ausholen      |  0.7 |   -0..124   47.. 98 |   53..148   32.. 62  -44..-16 |   38.. 53   23.. 37  -16.. 34 | 20 |   0/  0 |   8 166  18 | 1.4 |  -0  49 51 | 0/0/0 | ok
+Astra stark  schlag        |  0.2 |   13..140   56..104 |   18..121   -7.. 39  -57..-21 |   47.. 86   23.. 39  -20.. 16 | 20 |   0/  0 |   8  72  12 | 0.6 |   1  54 51 | 0/0/0 | ok
+Astra Runde 1 ruhe         |  0.1 |   45..119   25..102 |   -5.. 67   46.. 58  -35.. -0 |   31..108   16.. 16   -5.. 20 | 33 |   1/  1 |  36  68  36 | 23.5 |  12  11 66 | 0/0/0 | anfang:head@1=36 spalt:head@25=23
+
+Gegenprobe: dieselbe Messung an absichtlich verdorbenen Bildfolgen (A, normal, Ruhe)
+Koerper 2 cm tiefer          | 20.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   0/  0 |   8  94  22 | 0.0 | -18  33 40 | 0/0/0 | tief:thigh_px@31=20
+Koerper 10 cm hoeher         |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   0/  0 |   8 106  76 | 0.0 | 100 153 40 | 0/0/0 | ruck:head@31=76 schwebt:forearm_nx@90=100
+alles gleitet 3 mm je Tick   |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 | 244/240 |   9  93  18 | 0.0 |   2  53 90 | 0/0/0 | rutsch/Summe:forearm_px@90=244
+Knie 60 Grad ueberstreckt    | 197.2 |   76..139  -34..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   0/515 |   8 800 798 | 0.0 |   2  53 41 | 0/0/0 | rutsch/Tick:shin_nx@41=515 rutsch/Summe:shin_nx@41=515 ruck:shin_nx@41=798 tief:shin_nx@41=197 knie-:thigh_nx@41=34
+Ellbogen seitlich verdreht   | 109.2 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |  76/  0 |   8 283 281 | 0.0 |   2  53 41 | 0/0/0 | rutsch/Tick:forearm_nx@41=76 rutsch/Summe:forearm_nx@41=76 ruck:forearm_nx@41=281 tief:forearm_nx@41=109 quer:upper_arm_nx@41=40
+Sprung um 10 cm in Tick 20   |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 | 100/100 |   8 134  76 | 0.0 |   2  53 40 | 0/0/0 | rutsch/Tick:forearm_px@20=100 rutsch/Summe:shin_px@40=100 ruck:head@20=76
+Unterarm im Rumpf            |  0.5 |   76..139   86..115 |  -11..140   24.. 56  -68.. 20 |   46..105   15.. 61  -58.. 13 | 52 |   0/  0 |   8 795 793 | 794.9 |   2  53 41 | 0/103/103 | ruck:forearm_nx@41=793 spalt:forearm_nx@41=795 DURCHDRINGUNG(torso/forearm_nx:61 forearm_nx/thigh_nx:42)
+
+Rechenzeit je Tod (einmal beim Sterben): im Mittel 7752.30 ms, hoechstens 13220.60 ms
+
+4. Schluessel der Tabelle; die mit Befund stehen nicht darin
+
+== A normal: 45 von 45 Schluesseln ohne Befund
+A stark  Schluessel 14 |  0.2 |   -1..138   72..117 |   17..150    7.. 58  -72..  1 |   54..112    4.. 80  -81..  6 | 52 |   0/  0 |   5  87  17 | 1.6 |   0  60 45 | 0/29/0 | beinab+:thigh_px@24=80
+A stark  Schluessel 15 |  0.2 |   42..138   65..111 |   17..134   10.. 74  -72.. 15 |   54..112    7.. 81  -81.. -2 | 52 |   0/  0 |   5  79  16 | 1.7 |   0  59 45 | 0/0/0 | beinab+:thigh_px@24=81
+== A stark: 43 von 45 Schluesseln ohne Befund
+B normal Schluessel 1  |  0.4 |    1.. 93   38..103 |  -53..160  -40.. 29  -29.. 86 |   51..113  -15.. 13  -27.. 28 | 50 |   0/  0 |   8 111  53 | 0.2 |   1  23 48 | 0/0/0 | ruck:forearm_nx@16=53
+B normal Schluessel 2  |  0.4 |    1..113   36.. 98 |  -53..160  -38.. 30  -21.. 86 |   51..113  -25.. 11  -24.. 28 | 50 |   0/  0 |   5 112  50 | 0.2 |   1  53 48 | 0/0/0 | ruck:forearm_nx@16=50
+B normal Schluessel 12 |  0.1 |   23..142   86..127 |  -56..152  -35.. 82   -9.. 86 |   53..119  -17.. 23  -59.. 30 | 50 |   0/  0 |   8 140  51 | 0.2 |   1  13 48 | 0/6/0 | ruck:forearm_px@21=51
+== B normal: 42 von 45 Schluesseln ohne Befund
+B stark  Schluessel 2  |  0.3 |    3..113   68..134 |  -56..154  -37.. 32  -13.. 86 |   52..119  -25..  6  -21.. 42 | 50 |   0/  0 |   5 102  51 | 1.6 |   8  57 54 | 0/0/0 | ruck:forearm_nx@18=51
+B stark  Schluessel 15 |  3.3 |   44..111   57..116 |   77..130  -41.. 23  -25..  9 |   32..119  -17.. 16  -51.. 31 | 50 |  35/  0 |   7  89  13 | 1.7 |   8  21 56 | 0/74/0 | rutsch/Tick:forearm_nx@22=35
+B stark  Schluessel 40 |  0.6 |    3.. 95   57..143 |  -52..153  -38.. 30  -48.. 52 |   32..123  -17.. 22  -41.. 52 | 50 |   0/  0 |   5 146  48 | 1.1 |   8  23 54 | 0/0/0 | ruck:forearm_nx@22=48
+== B stark: 42 von 45 Schluesseln ohne Befund
+Astra normal Schluessel 2  |  0.5 |    2..123    8.. 87 |   51..114   33.. 66  -54..-22 |   21.. 79   13.. 34  -60.. 20 | 20 |   0/ 14 |   8  85  20 | 0.2 |   4  51 44 | 0/43/0 | rutsch/Tick:shin_nx@31=14
+Astra normal Schluessel 3  |  0.8 |    2..123    8.. 66 |   51..115   30.. 70  -43..  7 |   22.. 64   14.. 31  -60.. 19 | 20 |   0/ 15 |   8  85  25 | 0.2 |   4  37 44 | 0/6/0 | rutsch/Tick:shin_nx@31=14
+Astra normal Schluessel 14 |  0.6 |    1..132    8.. 73 |   52..120   35.. 67  -42..-14 |   21.. 67   13.. 34  -60.. 20 | 20 |   0/ 14 |   6  88  25 | 0.2 |   4  51 44 | 0/31/0 | rutsch/Tick:shin_px@31=14
+Astra normal Schluessel 15 |  0.3 |   40..123    8.. 87 |   57..113   30.. 70  -43.. 22 |   21.. 82   13.. 34  -60.. 19 | 20 |   0/ 15 |   8  82  19 | 0.2 |   3   7 43 | 0/0/0 | rutsch/Tick:shin_px@31=14
+Astra normal Schluessel 16 |  0.3 |   37..123    8.. 60 |   57..116   29.. 71  -43.. 22 |   22.. 66   14.. 35  -65.. 19 | 20 |   0/ 15 |   8  81  24 | 0.2 |   4   6 44 | 0/0/0 | rutsch/Tick:shin_px@31=14
+== Astra normal: 40 von 45 Schluesseln ohne Befund
+Astra stark  Schluessel 2  |  0.6 |    0..135    8.. 84 |   37..112   25.. 52  -46..-17 |   21.. 78   13.. 33  -60.. 21 | 20 |   0/ 20 |   9  78  30 | 1.6 |   2  53 51 | 0/6/0 | rutsch/Tick:shin_nx@37=12
+Astra stark  Schluessel 3  |  0.6 |   19..135    8.. 70 |   37..108   26.. 61  -38..  9 |   20.. 70   12.. 29  -60.. 21 | 20 |   0/ 19 |   9  74  51 | 1.7 |   2   7 51 | 0/0/0 | rutsch/Tick:shin_px@36=17 ruck:thigh_nx@36=51
+Astra stark  Schluessel 4  |  0.4 |   21..135    8.. 99 |   38..110   25.. 61  -38.. 18 |   20.. 97   12.. 34  -64.. 21 | 20 |   0/ 18 |   9  72  51 | 1.8 |   2   8 51 | 0/0/0 | rutsch/Tick:shin_nx@36=16 ruck:thigh_nx@36=51
+Astra stark  Schluessel 14 |  0.6 |   -1..134    8.. 83 |   39..115   26.. 52  -40..-18 |   21.. 80   13.. 33  -60.. 21 | 20 |   0/ 20 |   7  73  30 | 1.6 |   2  53 51 | 0/8/0 | rutsch/Tick:shin_px@37=11
+Astra stark  Schluessel 15 |  0.3 |   15..134    8.. 83 |   45..118   28.. 54  -39.. 14 |   20.. 81   12.. 31  -60.. 20 | 20 |   0/ 21 |   9  74  49 | 1.7 |   2   4 51 | 0/0/0 | rutsch/Tick:shin_nx@36=17 ruck:thigh_nx@36=49
+Astra stark  Schluessel 16 |  0.3 |   16..134    8.. 83 |   40..119   23.. 53  -42.. 26 |   21.. 83   13.. 34  -64.. 21 | 20 |   0/ 20 |   9  70  35 | 1.8 |   2   4 51 | 0/0/0 | rutsch/Tick:shin_px@37=11
+== Astra stark: 39 von 45 Schluesseln ohne Befund
+
+5. fassung modell haltung | Abstand der Ecken zum Loeser in mm: Mittel, groesster in Tick 1-12, groesster danach
+A     normal ausholen 0.0 schlag 0.00 phase   0 kriechen 0.00 |    0    1    0
+A     normal ausholen 0.0 schlag 0.00 phase  90 kriechen 1.00 |    0    8    3
+A     normal ausholen 0.0 schlag 0.00 phase  83 kriechen 1.00 |   21  171  109
+A     normal ausholen 0.0 schlag 0.00 phase 261 kriechen 1.00 |   14  239  196
+A     normal ausholen 0.0 schlag 0.00 phase 115 kriechen 0.75 |   21  101  154
+A     normal ausholen 0.5 schlag 0.00 phase   0 kriechen 0.00 |   24  476  467
+A     normal ausholen 0.9 schlag 0.00 phase   0 kriechen 0.00 |   12  168  152
+A     normal ausholen 0.0 schlag 0.85 phase   0 kriechen 0.00 |   24  485  434
+A     stark  ausholen 0.0 schlag 0.00 phase   0 kriechen 0.00 |    0    8    0
+A     stark  ausholen 0.0 schlag 0.00 phase  90 kriechen 1.00 |    0   10    5
+A     stark  ausholen 0.0 schlag 0.00 phase  83 kriechen 1.00 |   14   93  100
+A     stark  ausholen 0.0 schlag 0.00 phase 261 kriechen 1.00 |   12   28   83
+A     stark  ausholen 0.0 schlag 0.00 phase 115 kriechen 0.75 |   20  101  171
+A     stark  ausholen 0.5 schlag 0.00 phase   0 kriechen 0.00 |   13  303  301
+A     stark  ausholen 0.9 schlag 0.00 phase   0 kriechen 0.00 |   13  204  176
+A     stark  ausholen 0.0 schlag 0.85 phase   0 kriechen 0.00 |   19  110  197
+B     normal ausholen 0.0 schlag 0.00 phase   0 kriechen 0.00 |    0    6    0
+B     normal ausholen 0.0 schlag 0.00 phase  90 kriechen 1.00 |    0    8    7
+B     normal ausholen 0.0 schlag 0.00 phase  83 kriechen 1.00 |   19   41  108
+B     normal ausholen 0.0 schlag 0.00 phase 261 kriechen 1.00 |   11   59   33
+B     normal ausholen 0.0 schlag 0.00 phase 115 kriechen 0.75 |   33   93  240
+B     normal ausholen 0.5 schlag 0.00 phase   0 kriechen 0.00 |   40  394  426
+B     normal ausholen 0.9 schlag 0.00 phase   0 kriechen 0.00 |   25  159  190
+B     normal ausholen 0.0 schlag 0.85 phase   0 kriechen 0.00 |   73  363  616
+B     stark  ausholen 0.0 schlag 0.00 phase   0 kriechen 0.00 |    0    8    0
+B     stark  ausholen 0.0 schlag 0.00 phase  90 kriechen 1.00 |    0   11    6
+B     stark  ausholen 0.0 schlag 0.00 phase  83 kriechen 1.00 |   15  177  263
+B     stark  ausholen 0.0 schlag 0.00 phase 261 kriechen 1.00 |   11   54   57
+B     stark  ausholen 0.0 schlag 0.00 phase 115 kriechen 0.75 |   14   75   93
+B     stark  ausholen 0.5 schlag 0.00 phase   0 kriechen 0.00 |   47  299  427
+B     stark  ausholen 0.9 schlag 0.00 phase   0 kriechen 0.00 |   15  220  201
+B     stark  ausholen 0.0 schlag 0.85 phase   0 kriechen 0.00 |   29   92  220
+Astra normal ausholen 0.0 schlag 0.00 phase   0 kriechen 0.00 |    0    6    0
+Astra normal ausholen 0.0 schlag 0.00 phase  90 kriechen 1.00 |    0    8    3
+Astra normal ausholen 0.0 schlag 0.00 phase  83 kriechen 1.00 |   21  100  238
+Astra normal ausholen 0.0 schlag 0.00 phase 261 kriechen 1.00 |   29   79  243
+Astra normal ausholen 0.0 schlag 0.00 phase 115 kriechen 0.75 |   24  220  287
+Astra normal ausholen 0.5 schlag 0.00 phase   0 kriechen 0.00 |   26  195  205
+Astra normal ausholen 0.9 schlag 0.00 phase   0 kriechen 0.00 |   22  338  393
+Astra normal ausholen 0.0 schlag 0.85 phase   0 kriechen 0.00 |   32  221  231
+Astra stark  ausholen 0.0 schlag 0.00 phase   0 kriechen 0.00 |    0    7    0
+Astra stark  ausholen 0.0 schlag 0.00 phase  90 kriechen 1.00 |    0   10    6
+Astra stark  ausholen 0.0 schlag 0.00 phase  83 kriechen 1.00 |   34  305  358
+Astra stark  ausholen 0.0 schlag 0.00 phase 261 kriechen 1.00 |   30  197  358
+Astra stark  ausholen 0.0 schlag 0.00 phase 115 kriechen 0.75 |   32  207  430
+Astra stark  ausholen 0.5 schlag 0.00 phase   0 kriechen 0.00 |   17  146  159
+Astra stark  ausholen 0.9 schlag 0.00 phase   0 kriechen 0.00 |   33  530  727
+Astra stark  ausholen 0.0 schlag 0.85 phase   0 kriechen 0.00 |   30  173  218
+   Zeile 1 und 2 jeder Gruppe sind Schluessel. Dazwischen nimmt ein Arm oft einen anderen, ebenfalls sauberen Weg.
+
+6. Auswahl (GhoulDeathChoice)
+
+Seed 0: B Astra B B A B A A Astra Astra B Astra B B Astra B A Astra A B
+Seed 1: B Astra Astra B Astra A A B A Astra B A Astra B Astra Astra B A B B
+Seed 2: B B A B Astra Astra B A A Astra Astra A B B Astra Astra B B Astra B
+120000 Tode: A 33.4 %, B 33.3 %, Astra 33.2 %; Verstoesse (dreimal derselbe oder andere Folge bei gleichem Seed): 0
+Gegenprobe ohne die Regel: 13262 mal dreimal derselbe

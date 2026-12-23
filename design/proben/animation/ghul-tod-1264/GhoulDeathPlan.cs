@@ -10,6 +10,9 @@ public enum GhoulDeathStyle
 
     /// <summary>Knocked off its feet: one side folds, the ghoul tips over it and lies on its flank, drawn together.</summary>
     B,
+
+    /// <summary>Astra's version (rounds 1 and 2 of the issue): rears its head, then slumps straight ahead over its feet, both arms spread.</summary>
+    Astra,
 }
 
 /// <summary>How a value gets to the next key: like falling (ever faster), like a push that dies away, or softly.</summary>
@@ -85,7 +88,8 @@ public sealed class GhoulDeathPlan
     public static GhoulDeathPlan Of(GhoulDeathStyle style) => style switch
     {
         GhoulDeathStyle.A => LastReach,
-        _ => Tipped,
+        GhoulDeathStyle.B => Tipped,
+        _ => Slumped,
     };
 
     private static GhoulDeathPlan LastReach => new()
@@ -112,21 +116,44 @@ public sealed class GhoulDeathPlan
     private static GhoulDeathPlan Tipped => new()
     {
         Chest = new((5, 0.98f, Ease.Fade), (19, 0f, Ease.Fall), (22, 0.05f, Ease.Fade), (25, 0f, Ease.Fall)),
-        Hips = new((8, 0.98f, Ease.Soft), (25, 0f, Ease.Fall), (28, 0.05f, Ease.Fade), (31, 0f, Ease.Fall)),
+        Hips = new((9, 1.14f, Ease.Soft), (26, 0f, Ease.Fall), (28, 0.05f, Ease.Fade), (31, 0f, Ease.Fall)),
         Yaw = new((25, 12f, Ease.Soft)),
         Roll = new((25, 80f, Ease.Fall), (31, 86f, Ease.Fade), (46, 74f, Ease.Soft)),
         Side = new((25, -0.16f, Ease.Fall), (32, -0.18f, Ease.Fade)),
         Ahead = new((25, 0.02f, Ease.Soft)),
-        HeadLift = new((12, -6f, Ease.Soft), (30, -24f, Ease.Soft)),
+        HeadLift = new((12, -6f, Ease.Soft), (30, -10f, Ease.Soft)),
         HeadYaw = new((14, 20f, Ease.Soft), (32, -50f, Ease.Fall)),
-        HeadRoll = new((14, 14f, Ease.Fade), (27, -14f, Ease.Fall), (32, -8f, Ease.Fade), (36, -14f, Ease.Fall)),
+        HeadRoll = new((14, 14f, Ease.Fade), (27, -32f, Ease.Fall), (32, -26f, Ease.Fade), (36, -32f, Ease.Fall)),
         Jaw = new((8, -26f, Ease.Fade), (32, -12f, Ease.Soft)),
         Limbs =
         [
             new(new(-0.2f, -0.4f, 1f), 16f, new(-0.12f, 0f, 0.85f), 3f, 17f, 0.03f, true),
-            new(new(1f, -0.6f, 0.1f), 30f, new(0.3f, 0f, 0.55f), 12f, 33f, 0.05f, true),
+            new(new(1f, -0.6f, 0.1f), 30f, new(0.3f, 0f, 0.55f), 6f, 32f, 0.2f, true),
             new(new(1f, -0.2f, 0.4f), 22f, new(-0.12f, 0f, -0.74f), 5f, 20f, 0.04f, true),
             new(new(0.6f, -0.5f, 1f), 30f, new(0.24f, 0f, -0.46f), 0f, 16f, 0f, false),
+        ],
+    };
+
+    // Timing, way ahead, head and where hands and feet end up are read from Astra's frames (GhoulDeathAstra), without the 14 ticks
+    // it stands still there; both sides are the same.
+    private static GhoulDeathPlan Slumped => new()
+    {
+        Chest = new((9, 1f, Ease.Soft), (25, 0.045f, Ease.Fall), (28, 0.07f, Ease.Fade), (31, 0.045f, Ease.Fall)),
+        Hips = new((9, 1.02f, Ease.Soft), (26, 0f, Ease.Fall), (29, 0.03f, Ease.Fade), (32, 0f, Ease.Fall)),
+        Yaw = new((14, 0f, Ease.Soft)),
+        Roll = new((14, 0f, Ease.Soft)),
+        Side = new((14, 0f, Ease.Soft)),
+        Ahead = new((25, 0.57f, Ease.Soft), (32, 0.62f, Ease.Fade)),
+        HeadLift = new((7, 21f, Ease.Soft), (13, 14f, Ease.Soft), (27, -22f, Ease.Soft), (42, -33f, Ease.Fall)),
+        HeadYaw = new((14, 0f, Ease.Soft), (42, 20f, Ease.Soft)),
+        HeadRoll = new((14, 0f, Ease.Soft)),
+        Jaw = new((6, -36f, Ease.Soft), (14, -34f, Ease.Soft), (42, -16f, Ease.Soft)),
+        Limbs =
+        [
+            new(new(-1f, 0.1f, -0.9f), 22f, new(-0.5f, 0f, 1.12f), 3f, 21f, 0.05f, true),
+            new(new(1f, 0.1f, -0.9f), 22f, new(0.5f, 0f, 1.12f), 3f, 21f, 0.05f, true),
+            new(new(-0.8f, -0.6f, 0f), 26f, new(-0.22f, 0f, -0.4f), 0f, 14f, 0f, false),
+            new(new(0.8f, -0.6f, 0f), 26f, new(0.22f, 0f, -0.4f), 0f, 14f, 0f, false),
         ],
     };
 }
