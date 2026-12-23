@@ -174,3 +174,125 @@ def kleinschaedel(n, m, tag="kleinkopf", daten=0, massstab=1.0):
                                       (0.140, 0.060, 0.084, 0.082, 0.090), (0.188, 0.036, 0.056, 0.050, 0.064))]
     loft(n, ringe, tag, "kleinkopf", m=mm, daten=daten, spitze=(0.0, 0.212, -0.012))
     lokal(n, ab, mm)
+
+
+# ====================================================================================================== Eisenketten
+# Ab Props Paket 3 (#1473). Glieder gleicher Groesse und Ausrichtung teilen sich ihre Felder (kongruente Flaechen):
+# eine Kette kostet so nur wenige Texel.
+
+def basis(p, xa, ya):
+    """Lage aus Ursprung und Achsen: xa = Richtung der oertlichen x-Achse, ya = der y-Achse (z = x cross y)."""
+    xa, ya = Vector(xa).normalized(), Vector(ya).normalized()
+    za = xa.cross(ya).normalized()
+    ya = za.cross(xa)
+    return Matrix(((xa.x, ya.x, za.x, p[0]), (xa.y, ya.y, za.y, p[1]), (xa.z, ya.z, za.z, p[2]), (0, 0, 0, 1)))
+
+
+def _umriss(L, W, ecken):
+    if ecken == 4:
+        return [(W / 2, -L / 2), (W / 2, L / 2), (-W / 2, L / 2), (-W / 2, -L / 2)]
+    c = L / 2 - W * 0.38
+    return [(W / 2, -c), (W / 2, c), (0.0, L / 2), (-W / 2, c), (-W / 2, -c), (0.0, -L / 2)]
+
+
+def glied(n, m, L, W, s, tag, feld, ecken=6, daten=0):
+    """Ein Kettenglied als geschlossener Rahmen in der oertlichen xy-Ebene (laengs y, breit x, Drahtstaerke s).
+    ecken 6: Glied von vorn (spitz gerundet, 48 Dreiecke); 4: Glied von der Kante (32 Dreiecke)."""
+    k = n.neu()
+    aussen = _umriss(L, W, ecken)
+    innen = _umriss(L - 2 * s, W - 2 * s, ecken)
+    h = s / 2
+    N = len(aussen)
+    u = 0.0
+    for i in range(N):
+        j = (i + 1) % N
+        O0, O1, I0, I1 = aussen[i], aussen[j], innen[i], innen[j]
+        ds = math.hypot(O1[0] - O0[0], O1[1] - O0[1])
+        flaechen = (("v", [(O0, h), (O1, h), (I1, h), (I0, h)], (0.0, s)),
+                    ("h", [(I0, -h), (I1, -h), (O1, -h), (O0, -h)], (0.0, s)),
+                    ("a", [(O0, -h), (O1, -h), (O1, h), (O0, h)], (0.0, s)),
+                    ("i", [(I0, h), (I1, h), (I1, -h), (I0, -h)], (0.0, s)))
+        for name, ecke, (v0, v1) in flaechen:
+            pts = [m @ Vector((x, y, z)) for (x, y), z in ecke]
+            uv = [(u, v0), (u + ds, v0), (u + ds, v1), (u, v1)]
+            n.flaeche(k, pts, tag, "%s_g%d_%d%s" % (feld, ecken, i, name), uv, daten)
+        u += ds
+
+
+def teilung(L, s):
+    """Abstand von Glied zu Glied, damit sie ineinander haengen."""
+    return L - 2 * s * 0.85
+
+
+def kette_hang(n, x, y_oben, z, anzahl, L, W, s, tag, feld, daten=0, zuerst=0):
+    """Kette, die von y_oben senkrecht durchhaengt; Glieder abwechselnd von vorn und von der Kante.
+    Liefert die Unterkante."""
+    y = y_oben - L / 2
+    for i in range(anzahl):
+        quer = (i + zuerst) % 2
+        xa = (0, 0, 1) if quer else (1, 0, 0)
+        glied(n, basis((x, y, z), xa, (0, 1, 0)), L, W, s, tag, "%s%d" % (feld, quer), 4 if quer else 6, daten)
+        y -= teilung(L, s)
+    return y_oben - (L + (anzahl - 1) * teilung(L, s))
+
+
+def kette_boden(n, punkte, L, W, s, tag, feld, daten=0, y=0.0):
+    """Kette, die auf dem Boden liegt: Glieder entlang des Linienzugs [(x, z)], abwechselnd flach und stehend.
+    Liefert [(x, z, richtung)] der beiden Enden."""
+    pts = [Vector((px, 0.0, pz)) for px, pz in punkte]
+    wege = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        wege.append(wege[-1] + (b - a).length)
+
+    def bei(t):
+        for i in range(len(pts) - 1):
+            if t <= wege[i + 1] or i == len(pts) - 2:
+                k = (t - wege[i]) / max(wege[i + 1] - wege[i], 1e-6)
+                return pts[i].lerp(pts[i + 1], k), (pts[i + 1] - pts[i]).normalized()
+
+    anzahl = max(1, int((wege[-1] - L) / teilung(L, s)) + 1)
+    for i in range(anzahl):
+        p, d = bei(L / 2 + i * teilung(L, s))
+        quer = Vector((-d.z, 0.0, d.x))
+        if i % 2:
+            glied(n, basis((p.x, y + W / 2, p.z), (0, 1, 0), d), L, W, s, tag, "%s1" % feld, 4, daten)
+        else:
+            glied(n, basis((p.x, y + s / 2, p.z), quer, d), L, W, s, tag, "%s0" % feld, 6, daten)
+    a, da = bei(0.0)
+    b, db = bei(wege[-1])
+    return (a, da), (b, db)
+
+
+def manschette(n, m, r, hoehe, dicke, oeffnung, tag, feld, seg=7, daten=0):
+    """Offene Fessel: Band in der oertlichen xy-Ebene (Innenradius r, Bandhoehe entlang z), Oeffnung (Grad) bei -y,
+    an den Enden je eine Lasche fuer das Schloss."""
+    k = n.neu()
+    a0, a1 = math.radians(-90 + oeffnung / 2), math.radians(270 - oeffnung / 2)
+    R, h = r + dicke, hoehe / 2
+    winkel = [a0 + (a1 - a0) * i / seg for i in range(seg + 1)]
+
+    def p(a, rad, z):
+        return m @ Vector((rad * math.cos(a), rad * math.sin(a), z))
+
+    u = 0.0
+    for i, (w0, w1) in enumerate(zip(winkel, winkel[1:])):
+        du = (w1 - w0) * R
+        for name, pts, v in (("a", [p(w0, R, -h), p(w1, R, -h), p(w1, R, h), p(w0, R, h)], hoehe),
+                             ("i", [p(w0, r, h), p(w1, r, h), p(w1, r, -h), p(w0, r, -h)], hoehe),
+                             ("v", [p(w0, R, h), p(w1, R, h), p(w1, r, h), p(w0, r, h)], dicke),
+                             ("h", [p(w0, r, -h), p(w1, r, -h), p(w1, R, -h), p(w0, R, -h)], dicke)):
+            n.flaeche(k, pts, tag, "%s_m%d%s" % (feld, i, name), [(u, 0), (u + du, 0), (u + du, v), (u, v)], daten)
+        u += du
+    for name, a in (("e0", a0), ("e1", a1)):
+        pts = [p(a, r, -h), p(a, R, -h), p(a, R, h), p(a, r, h)]
+        n.flaeche(k, pts, tag, "%s_m%s" % (feld, name), [(0, 0), (dicke, 0), (dicke, hoehe), (0, hoehe)], daten)
+    for i, a in enumerate((a0, a1)):
+        mitte = Vector((math.cos(a) * (R + dicke * 0.45), math.sin(a) * (R + dicke * 0.45), 0.0))
+        n.quader((dicke * 1.5, dicke * 1.1, hoehe * 0.85), m @ Matrix.Translation(mitte) @ Matrix.Rotation(a, 4, "Z"),
+                 tag, "%s_lasche%d" % (feld, i), teilfeld=True)
+
+
+def eisenring(n, m, R, s, tag, feld, seg=8, daten=0):
+    """Ring in der oertlichen xy-Ebene (Radius R bis Drahtmitte, quadratischer Draht s)."""
+    q = [(R - s / 2, -s / 2), (R + s / 2, -s / 2), (R + s / 2, s / 2), (R - s / 2, s / 2)]
+    n.ring(q, seg, m @ Matrix.Rotation(math.radians(90), 4, "X"), tag, neu(feld), daten=daten)
