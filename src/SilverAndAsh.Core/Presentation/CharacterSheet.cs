@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Presentation;
 public readonly record struct SheetLine(string Label, string Value);
 
 /// <summary>
-/// The lines on the left of the map page (issue #347): a player's values and the boons they chose. Everything is read
+/// The lines of the frame of values at the right of the map page (issues #347, #1261): a player's values and the boons they chose. Everything is read
 /// from the game state - the damage through the world's own damage rules - so the page shows what really happens.
 /// Pure text - the Game project draws it.
 /// </summary>

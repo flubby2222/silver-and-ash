@@ -109,8 +109,8 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `hud-boss-life-235` | das HUD im Bosskampf mit 235 höchsten HP, dem Höchstwert eines Durchlaufs: der längste Lebensbalken neben Gorms Balken (Issue #973) |
 | `hud-skillpoints` | das HUD mit dem ersten Skillpunkt: Platzhalter-Text „1 skill point“ rechts neben dem Erfahrungsbalken, alle Boons gewählt (Issue #502) |
 | `inventory` | die Menüseite „Equipment“ (G) mit voller Tasche, oben die beiden Reiter (Issue #348) |
-| `map` | die Menüseite „Map“ (Tab) früh im Durchlauf: links Werte und fünf gewählte Boons, rechts die Karte (Issues #347, #348) |
-| `map-skillpoint` | die Menüseite „Map“ (Tab), während ein Bonus wartet: oben links der gelbe Hinweis „[X] to level up“ über der Werte-Tafel (Issue #387) |
+| `map` | die Menüseite „Map“ (Tab) früh im Durchlauf: rechts Werte und fünf gewählte Boons, links davon die Karte (Issues #347, #348, #1261) |
+| `map-skillpoint` | die Menüseite „Map“ (Tab), während ein Bonus wartet: oben links der gelbe Hinweis „[X] to level up“, die Werte-Tafel rechts deckt ihn nicht (Issues #387, #1261) |
 | `chests-4m` | fünf Kisten nebeneinander aus 4 m, abwechselnd verschlossen und unverschlossen, eine davon offen (Issues #249, #1306) |
 | `door-normal`, `door-locked`, `door-boss` | die Tür dieser Art geschlossen in einer leeren Halle aus 6 m (Issue #245) |
 | `door-normal-half`, `door-locked-half`, `door-boss-half` | dieselbe Tür halb aufgeschwungen (Fortschritt 0,5, im Bild geglättet) |

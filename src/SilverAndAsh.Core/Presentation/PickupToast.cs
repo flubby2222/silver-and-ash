@@ -3,8 +3,8 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The text of the pickup toast above the bottom left of the HUD (issue #369), e.g. "Picked up Hunter's Eye": for
-/// equipment, consumables and keys a player takes. Silver has none - its number in the HUD changes anyway.
+/// The text of the pickup toast above the bottom left of the HUD (issue #369; at the right while a menu page is open,
+/// issue #1261), e.g. "Picked up Hunter's Eye": for equipment, consumables and keys a player takes. Silver has none - its number in the HUD changes anyway.
 /// </summary>
 public static class PickupToast
 {
