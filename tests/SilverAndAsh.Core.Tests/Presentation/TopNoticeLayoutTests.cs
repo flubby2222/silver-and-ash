@@ -153,35 +153,40 @@ public sealed class TopNoticeLayoutTests : IDisposable
     [Fact]
     public void In_every_narrower_window_the_notice_misses_the_heading_where_there_is_room_for_it()
     {
+        var narrower =
+            from width in Enumerable.Range(0, 561).Select(step => 320 + (step * 4))
+            from height in Enumerable.Range(0, 301).Select(step => 240 + (step * 4))
+            where height * 16 > width * 9
+            select (width, height);
+        var windows = 0;
         var withoutRoom = 0;
-        for (var width = 320; width <= 2560; width += 4)
+        foreach (var (width, height) in narrower)
         {
-            for (var height = 240; height <= 1440 && height * 16 > width * 9; height += 4)
-            {
-                var canvas = MenuCanvas.For(width, height);
-                var heading = Menu.SettingsHeading(canvas);
-                var row = Menu.SettingsFirstRow(canvas);
-                var under = ClipNoticeLayout.Top(
-                    Hud, PictureWidth.For(width, height, CameraFrame.PictureHeight), CameraFrame.PictureHeight, width, height);
-                var top = SettingsNoticeTop(width, height);
-                var size = $"{width}x{height}";
-                var onHeading = top + ClipNoticeLayout.LettersTop < heading.Bottom
-                    && top + ClipNoticeLayout.LettersBottom > heading.Y;
+            windows++;
+            var canvas = MenuCanvas.For(width, height);
+            var heading = Menu.SettingsHeading(canvas);
+            var row = Menu.SettingsFirstRow(canvas);
+            var under = ClipNoticeLayout.Top(
+                Hud, PictureWidth.For(width, height, CameraFrame.PictureHeight), CameraFrame.PictureHeight, width, height);
+            var top = SettingsNoticeTop(width, height);
+            var size = $"{width}x{height}";
+            var onHeading = top + ClipNoticeLayout.LettersTop < heading.Bottom
+                && top + ClipNoticeLayout.LettersBottom > heading.Y;
 
-                Assert.True(top + ClipNoticeLayout.LettersTop >= 0, $"{size}: the letters leave the window");
-                if (onHeading)
-                {
-                    withoutRoom++;
-                    Assert.True(top == under, $"{size}: the notice moved onto the heading");
-                    Assert.True(width < 964 && height < 666, $"{size}: the notice covers the heading");
-                }
-                else if (top > under)
-                {
-                    Assert.True(top + ClipNoticeLayout.LettersBottom <= row.Y, $"{size}: the notice lies on the first row");
-                }
+            Assert.True(top + ClipNoticeLayout.LettersTop >= 0, $"{size}: the letters leave the window");
+            if (onHeading)
+            {
+                withoutRoom++;
+                Assert.True(top == under, $"{size}: the notice moved onto the heading");
+                Assert.True(width < 964 && height < 666, $"{size}: the notice covers the heading");
+            }
+            else if (top > under)
+            {
+                Assert.True(top + ClipNoticeLayout.LettersBottom <= row.Y, $"{size}: the notice lies on the first row");
             }
         }
 
+        Assert.Equal(88427, windows);
         Assert.True(withoutRoom > 0, "no window without room: the exception above can go");
     }
 
