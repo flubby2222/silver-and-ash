@@ -649,6 +649,43 @@ public class MenuLayoutTests
             Assert.False(rect.Overlaps(thing.Rect), $"the page {rect} covers '{thing.What}' {thing.Rect}")));
     }
 
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_pickup_message_stays_off_an_open_page_and_off_the_rest_of_the_hud(int windowWidth, int windowHeight)
+    {
+        // Issue #1261: the pages moved to the left, over the corner the toast keeps. With a page open every message the
+        // game can show stands elsewhere - clear of both pages, the frame of values and all of the HUD, lower half too.
+        var canvas = MenuCanvas.For(windowWidth, windowHeight);
+        var hudCanvas = new HudCanvas(canvas.Width, canvas.Height);
+        var readout = BusyHud() with { MaxLife = 400, SkillPoints = 9, Boss = null, IsMenuPageOpen = true };
+        var bare = HudLayout.Arrange(readout, null, hudCanvas);
+        var others = bare.Parts.Where(part => part.Name != "crosshair").Select(part => (What: part.Name, Rect: ToMenu(HudLayout.Bounds(part))))
+            .Concat(bare.Texts.Select(text => (What: text.Text, Rect: ToMenu(HudLayout.Bounds(text)))))
+            .ToList();
+        var map = Layout.Map(canvas);
+        var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
+        var pages = new List<MenuRect> { map.MapArea, equipment.Frame.Panels.Single().Rect, WidestSheet(canvas).Frame };
+        pages.AddRange(map.Frame.Tabs.Concat(equipment.Frame.Tabs).Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
+        pages.AddRange(map.Frame.Texts.Concat(equipment.Frame.Texts).Select(Layout.Bounds));
+
+        Assert.All(PickupToast.AllTexts(), toast =>
+        {
+            var hud = HudLayout.Arrange(readout, toast, hudCanvas);
+            var message = hud.Parts.Except(bare.Parts).Select(part => ToMenu(HudLayout.Bounds(part)))
+                .Concat(hud.Texts.Except(bare.Texts).Select(text => ToMenu(HudLayout.Bounds(text))))
+                .ToList();
+
+            Assert.Equal(3, message.Count); // the frame, the eye and the words
+            Assert.All(message, rect =>
+            {
+                Assert.True(canvas.Bounds.Encloses(rect), $"'{toast}' {rect} leaves the canvas");
+                Assert.All(pages, page => Assert.False(page.Overlaps(rect), $"'{toast}' {rect} lies on the page {page}"));
+                Assert.All(others, thing =>
+                    Assert.False(thing.Rect.Overlaps(rect), $"'{toast}' {rect} lies on '{thing.What}' {thing.Rect}"));
+            });
+        });
+    }
+
     [Fact]
     public void The_settings_hint_stays_off_the_hud_at_720p()
     {

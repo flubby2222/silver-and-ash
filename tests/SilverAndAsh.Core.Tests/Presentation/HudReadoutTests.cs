@@ -31,6 +31,24 @@ public class HudReadoutTests
         Assert.Equal(world.Player.Keys, readout.Keys);
     }
 
+    [Theory]
+    [InlineData(MenuKey.Map)]
+    [InlineData(MenuKey.Equipment)]
+    public void The_readout_says_while_a_menu_page_is_open(MenuKey key)
+    {
+        // Issue #1261: the pickup toast stands elsewhere meanwhile.
+        var world = PlainWorld();
+        var press = PlayerInput.None with { PressMenu = key };
+        Assert.False(HudReadout.Of(world, world.Player).IsMenuPageOpen);
+
+        world.Tick(press);
+        world.Tick(PlayerInput.None);
+        Assert.True(HudReadout.Of(world, world.Player).IsMenuPageOpen);
+
+        world.Tick(press);
+        Assert.False(HudReadout.Of(world, world.Player).IsMenuPageOpen);
+    }
+
     [Fact]
     public void The_weapons_are_the_melee_hand_first_then_every_ranged_place_with_its_rounds()
     {
