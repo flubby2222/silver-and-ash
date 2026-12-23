@@ -262,8 +262,11 @@ internal sealed class HangingEnemies
         var first = play.Events.Count;
         Stand(play, report, place, where, room, seen, tick =>
         {
-            seen.Walked += Play.Distance(play.World.Player.Position, spot) > 1f ? 1 : 0;
-            return Moving(play, spot, tick);
+            var input = Moving(play, spot, tick);
+
+            // Away from his spot only counts while he is told to walk: a dodge or a push alone moves him too.
+            seen.Walked += input.Move != Vector2.Zero && Play.Distance(play.World.Player.Position, spot) > 1f ? 1 : 0;
+            return input;
         });
         seen.Jumps += play.Events.Skip(first).OfType<PlayerJumped>().Count();
         seen.Dodges += play.Events.Skip(first).OfType<PlayerDodged>().Count();
