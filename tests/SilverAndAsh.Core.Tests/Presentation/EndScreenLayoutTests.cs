@@ -82,4 +82,43 @@ public class EndScreenLayoutTests
             Assert.True(place.StatsTop > place.Heading + HeadingLetters, $"{size}: the numbers run into the heading");
         }
     }
+
+    // Issue #1438: a maximised window on a small screen is wider than 16:9 and too low for the screen as it was. The
+    // heading moves up and the gaps close; the numbers keep their distance. From 681 rows on nothing has to move.
+    [Theory]
+    [InlineData(1280, 646, 64, 148, 516)]
+    [InlineData(1280, 657, 65, 149, 517)]
+    [InlineData(1280, 680, 68, 152, 520)]
+    [InlineData(1280, 681, 85, 185, 567)]
+    public void A_wide_window_that_is_a_little_too_low_closes_the_gaps_and_keeps_the_lines(
+        int width, int height, int heading, int statsTop, int newRun)
+    {
+        var place = EndScreenLayout.For(width, height, MostLines);
+
+        Assert.Equal(heading, place.Heading);
+        Assert.Equal(statsTop, place.StatsTop);
+        Assert.Equal(32, place.LineHeight);
+        Assert.Equal(
+            [new MenuRect(450, newRun, 380, 50), new MenuRect(450, newRun + 64, 380, 50)],
+            place.Buttons);
+    }
+
+    // 16:9 and 21:9, every height from 646 up: both buttons inside the window, under the last number.
+    [Theory]
+    [InlineData(16, 9)]
+    [InlineData(21, 9)]
+    public void In_a_wide_window_from_646_rows_on_both_buttons_are_inside_it(int wide, int high)
+    {
+        for (var height = 646; height <= 1440; height++)
+        {
+            var width = ((height * wide) + high - 1) / high;
+            var place = EndScreenLayout.For(width, height, MostLines);
+            var window = new MenuRect(0, 0, width, height);
+            var size = $"{width}x{height}";
+
+            Assert.True(window.Encloses(place.Buttons[0]) && window.Encloses(place.Buttons[1]), $"{size}: a button leaves the window");
+            Assert.True(place.Buttons[0].Y >= place.StatsTop + (MostLines * place.LineHeight), $"{size}: a button lies on the numbers");
+            Assert.True(place.StatsTop > place.Heading + HeadingLetters, $"{size}: the numbers run into the heading");
+        }
+    }
 }
