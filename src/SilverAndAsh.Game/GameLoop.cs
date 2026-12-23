@@ -230,7 +230,7 @@ internal sealed class GameLoop
 
         // The finished picture goes into the recording (issue #1038), as long as the world moves.
         clips.AfterDrawing(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime());
-        ClipNoticeView.Draw(clips.Saving);
+        screenPainter.DrawClipNotice(clips.Saving);
         Raylib.EndDrawing();
     }
 }
