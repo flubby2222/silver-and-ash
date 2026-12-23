@@ -59,7 +59,8 @@ public static class PhotoScenes
             .Select(name => All.First(scene => scene.Name == name)).ToList();
 
     /// <summary>The scene called <paramref name="name"/>, or null.</summary>
-    public static PhotoScene? Find(string name) => All.FirstOrDefault(scene => scene.Name == name);
+    public static PhotoScene? Find(string name) =>
+        All.Concat(SteamScreenshotScenes.All).FirstOrDefault(scene => scene.Name == name);
 
     // An Epic chest 2.4 m away built <paramref name="tick"/> ticks into its reveal, then run for <paramref name="ticks"/> more (the
     // game looks at the burst while they run); the list of found pieces starts empty.

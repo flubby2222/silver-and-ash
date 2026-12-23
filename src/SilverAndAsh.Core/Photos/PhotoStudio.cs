@@ -37,6 +37,9 @@ public sealed class PhotoStudio
     /// <summary>The balancing values of every world built here.</summary>
     public Balance Balance { get; }
 
+    // For the Steam screenshot scenes (issue #957, branch only): the level itself, without a world.
+    internal GeneratedLevel GeneratedFor(int seed) => _levelZero.Build(seed, Balance);
+
     /// <summary>A run of level 0 as it begins: start room, level name, standard weapons.</summary>
     public GameWorld StartRun() => _levelZero.NewRun(Seed, Balance);
 
