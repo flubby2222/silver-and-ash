@@ -84,15 +84,25 @@ internal sealed class ScreenPainter
     }
 
     // Apart from DrawScreen: after the recording took its picture, so the notice is not in the GIF (issue #1039).
-    public void DrawClipNotice(ClipSaving saving) =>
+    // The notices at the top make room for the headings of the Esc menu and the end screen (#1428); ClipNoticeLayout says
+    // which one moves on which of them.
+    public void DrawClipNotice(ScreenState state, ClipSaving saving) =>
         ClipNoticeView.Draw(saving, ClipNoticeLayout.Top(
-            hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight()));
+            hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
+            ClipNoticeLayout.ClipNoticeOverMenu(
+                state.MenuOpen, state.MenuPage == MenuPage.Settings, runOver: session.EndSummary is not null)));
 
     // The name of the sound pack in the run, under the boss frame and out of the way of the notice after F9 (issue #1425).
-    public void DrawSoundPackNotice(SoundPackSwitch packs, ClipSaving saving) =>
-        SoundPackNotice.Draw(packs, ClipNoticeLayout.SoundPackTop(
-            hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
-            clipNoticeShown: saving.NoticeSecondsLeft > 0f));
+    public void DrawSoundPackNotice(ScreenState state, SoundPackSwitch packs, ClipSaving saving)
+    {
+        var overMenu = ClipNoticeLayout.SoundPackOverMenu(state.MenuOpen, runOver: session.EndSummary is not null);
+        SoundPackNotice.Draw(
+            packs,
+            ClipNoticeLayout.SoundPackTop(
+                hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
+                clipNoticeShown: saving.NoticeSecondsLeft > 0f, overMenu),
+            overMenu);
+    }
 
     // The whole screen at once, for the photos; the game draws the two parts itself, with the recording between them or
     // after them (ClipFrameOrder, issue #1040).
