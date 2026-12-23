@@ -107,6 +107,9 @@ for r, pfad in ((2, RUNDE2[True]), (3, NEU[True])):
     oben[1].append(text(freies_bild(ohne, 50, 700, 560, ortho=1.45, ziel=0.75, hoehe=11, hell=1.0), "Runde %d, nur das Wasser" % r, 0, 0))
 blatt(profil, ziel("strahl_profil"), fuss=FUSS)
 blatt(oben, ziel("becken_oben"), fuss=FUSS)
+# Pflichtbild nach Regel 38: genau von der Seite, ganzes Spielbild in 854 x 480, unvergroessert
+szene(NEU[True])
+blatt([[text(spielbild(d, 0), "Runde 3, bereit, genau von der Seite, %d m" % d, 0, 0)] for d in (2, 4)], ziel("strahl_seite_spielbild"))
 objs, lauf = szene(NEU[True]), []
 for k in range(4):
     lauf.append(text(freies_bild(objs, 50, 480, 400, ortho=0.62, ziel=0.42, hoehe=11, hell=1.0), "Muenzen am Grund, Bild %d von 4" % (k + 1), 0, 0))

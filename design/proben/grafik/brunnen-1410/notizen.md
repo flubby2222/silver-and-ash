@@ -106,6 +106,10 @@ der Schalenlippe und machte dort dunkle Flecken.
   und die gerade blinkenden Münzen wirken näher an der Oberfläche als die übrigen.
 - Aus 4 m sind die Münzen nur einzelne goldene Bildpunkte, im Kneif-Test aus 4 m verschwinden sie.
 - Aus 10 m bleibt vom Wasser im Kneif-Test nur ein schwacher blauer Schimmer; im Spielmodell ist dort fast nichts zu sehen.
+- Genau von der Seite in Spielauflösung (`strahl_seite_spielbild.png`, 854 x 480, 2 und 4 m): Die beiden seitlichen Strahlen sind aus 2 m
+  klar als Wasser zu lesen, mit Bogen, Streifen und Schaumfuß. Aus 4 m sind sie nur etwa 4 bis 8 Bildpunkte breit, aber noch als Wasser erkennbar.
+- Nach dem Urteil vom 23.12.2026 entstanden und dem Menschen dabei nicht vorgelegt: `strahl_seite_spielbild.png`, `vorher_nachher.png` (heutige
+  Fassung), `kneiftest_vorher_nachher.png` und die 10-m-Zeile in `kneiftest_runde3.png`. Modell und Textur sind seitdem unverändert.
 - Gegenüberliegende Münzgruppen sind gleich.
 - Die Dreieckszahl liegt knapp unter dem Richtwert von 1000.
 - Nicht geprüft: echtes Spielbild mit Laterne und Spiellicht, Laufzeitverhalten, Zusammenspiel mit dem Benutzen-Hinweis.
