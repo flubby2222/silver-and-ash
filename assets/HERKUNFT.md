@@ -4,8 +4,8 @@ Alles unter `assets/` ist per Skript erzeugt, nichts heruntergeladen (`CLAUDE.md
 
 | Datei | Skript | Datum |
 |---|---|---|
-| `models/ghoul.glb`, `models/ghoul.png` | `tools/models/ghoul.py` (mit `tools/models/psx.py`) | 2026-11-16 |
-| `models/ghoul_strong.glb`, `models/ghoul_strong.png` | `tools/models/ghoul_strong.py` (mit `tools/models/psx.py`; Fassung C der Probe #333: Buckel mit Knochenkamm, breitere Schultern; Aufruf ohne `--faktor`, das Spiel skaliert mit `variants.ghoul.sizeFactor`; Issue #851) | 2026-11-30 |
+| `models/ghoul.glb`, `models/ghoul.png` | `tools/models/ghoul.py` (mit `tools/models/ghul_bau.py` und `tools/models/psx.py`; liest `palette/hauptpalette.json`; überholte Fassung aus der Probe #248, Runde 2, Issue #1456) | 2026-12-23 |
+| `models/ghoul_strong.glb`, `models/ghoul_strong.png` | `tools/models/ghoul_strong.py` (mit `tools/models/ghul_bau.py` und `tools/models/psx.py`; dieselbe Anatomie, dazu Buckel mit Knochenkamm, Fassung C aus #333 und #851; überholt in der Probe #248, Runde 2, Issue #1456; entsteht in der Größe des normalen Ghuls, das Spiel skaliert mit `variants.ghoul.sizeFactor`) | 2026-12-23 |
 | `models/chest.glb`, `models/chest.png` | `tools/models/kiste_h2.py` (mit `tools/models/kiste_neutral.py` Fassung r5 und `tools/models/psx.py`) – Treibholz H2, Beschläge A1, hohl, innen rohes Holz; Schloss in `lock`/`padlock`/`hasp` geteilt, dunkles Eisen (Issue #1338, Probe #1307, Entriegeln #1336) | 2026-12-20 |
 | `models/pistol.glb`, `models/pistol_hand.glb`, `models/pistol.png` | `tools/models/pistol.py` (mit `tools/models/arm.py` und `tools/models/psx.py`; seit Issue #416 Lauf und Mündungsring rundum geschlossen, `pistol_hand.glb` und `pistol.png` unverändert; Prüfung `tools/models/check_closed.py`) | 2026-11-25 |
 | `models/blade_hand.glb`, `models/blade.png` | `tools/models/blade.py` (mit `tools/models/arm.py` und `tools/models/psx.py`; seit Issue #637 Griff und Knauf kürzer, ganz in der Manschette; `blade_hand.glb` und `blade.png` unverändert; die Klinge dazu, `blade.glb`, liegt seit #1376 im Archiv, siehe unten) | 2026-11-24 |
@@ -101,6 +101,7 @@ Modelle mit Blender 5.3 ohne Oberfläche; das Skript schreibt nach `assets/model
 
 ```
 "D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/ghoul.py
+"D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/ghoul_strong.py
 "D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/kiste_h2.py -- assets/models
 "D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/pistol.py
 "D:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/models/blade.py
@@ -229,7 +230,7 @@ python tools/audio/messerklang.py
 python tools/models/checksums.py
 ```
 
-Am 2026-11-16 geprüft: `ghoul.glb` und `ghoul.png` kommen byte-gleich zur eingecheckten Fassung heraus. Wie das Spiel die Modelle lädt, steht in [`docs/modelle.md`](../docs/modelle.md).
+Am 2026-12-23 geprüft: `ghoul.glb`, `ghoul.png`, `ghoul_strong.glb` und `ghoul_strong.png` kommen aus `tools/models/ghoul.py` und `tools/models/ghoul_strong.py` Byte für Byte gleich zur abgenommenen Probe (#248, Runde 2) heraus. Wie das Spiel die Modelle lädt, steht in [`docs/modelle.md`](../docs/modelle.md).
 
 Am 2026-11-16 geprüft: `catacomb_wall.png`, `catacomb_floor.png` und `catacomb_ceiling.png` kommen byte-gleich zur eingecheckten Fassung heraus (SHA-256 vor und nach dem Lauf verglichen).
 

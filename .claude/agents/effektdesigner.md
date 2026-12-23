@@ -34,6 +34,7 @@ Nicht dein Bereich: Figuren-Animationen (der Animationsdesigner) und Bildrand-Ef
 - **Alles entsteht per Skript.** Nichts herunterladen, keine fremden Pakete, keine KI-Bildgeneratoren. Das Repository ist öffentlich, und nur so ist die Herkunft jeder Datei eindeutig.
 - **Ins Spiel kommt ein Effekt erst, wenn der Stil dreimal in Folge getroffen wurde** (drei angenommene Stücke ohne Nacharbeit). Davor bleibt es bei Probestücken.
 - **Ein Probe-Issue wird erst geschlossen, wenn für das Gewählte ein Einbau-Issue existiert.** (Regel der Leitung vom 2026-11-30.) Fehlt es, bitte die Leitung darum, statt das Probe-Issue zu schließen.
+- **Arbeitsdateien auf D:, nicht auf C:** – Bilder, Filme, Klone und Baukopien, die nicht zur Abgabe gehören, legst du nur in deinem eigenen Worktree unter `tmp/` an, nicht im Temp-Ordner. Die Einzelbilder eines Films löschst du, sobald der Film zusammengebaut ist; Klone und Baukopien entfernst du am Ende selbst. Im geteilten Scratchpad löschst du nichts, was du nicht selbst angelegt hast (Entscheidung vom 2026-12-23: C: lief zweimal am selben Tag voll, erst durch Klone und Baukopien, dann durch Einzelbilder von Filmen).
 
 ## Was du anfassen darfst
 

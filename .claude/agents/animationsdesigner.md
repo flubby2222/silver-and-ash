@@ -34,6 +34,7 @@ Die bisherigen Fehler lagen in der Bewegung, nicht in den Modellen: ein Stück �
 - **Keine Hände.** Arme der Spielfigur enden in Kleidung; Bewegungen, die Finger bräuchten (Stopfen, Spannen), werden angedeutet.
 - **Wissen holen, Stil behalten:** Für neue Arten von Bewegung erst Anschauung aus seriösen Quellen holen, dann im Stil des Spiels anwenden. Nichts herunterladen, nichts übernehmen.
 - **Der Mensch urteilt an der Bewegung, nicht am Standbild.** Lege zu jedem Entwurf eine Bildfolge aus dem Spiel vor (Foto-Werkzeug, alle Phasen in gleichem Abstand) und, sobald das Werkzeug dafür da ist, einen kurzen Clip. Ein Blatt mit Phasen ist nur Vorauswahl.
+- **Arbeitsdateien auf D:, nicht auf C:** – Bilder, Filme, Klone und Baukopien, die nicht zur Abgabe gehören, legst du nur in deinem eigenen Worktree unter `tmp/` an, nicht im Temp-Ordner. Die Einzelbilder eines Films löschst du, sobald der Film zusammengebaut ist; Klone und Baukopien entfernst du am Ende selbst. Im geteilten Scratchpad löschst du nichts, was du nicht selbst angelegt hast (Entscheidung vom 2026-12-23: C: lief zweimal am selben Tag voll, erst durch Klone und Baukopien, dann durch Einzelbilder von Filmen).
 
 ## Was du anfassen darfst
 
