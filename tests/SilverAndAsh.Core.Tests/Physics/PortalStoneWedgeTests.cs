@@ -22,7 +22,7 @@ public class PortalStoneWedgeTests
 
     [Theory]
     [InlineData(0f, 6f)]       // on the floor: wedged between the innermost runs of the two jambs
-    [InlineData(3.3f, 7.6f)]   // in the air: he steps onto the ledges on the jambs and is wedged between the arches behind them
+    [InlineData(3.3f, 7.4f)]   // falling: at the jambs its feet are 0.2 m below the ledges on them - it steps up and is wedged between the arches
     public void A_body_wider_than_the_opening_stops_wedged_between_both_sides_and_never_in_the_stone(float startY, float startZ)
     {
         Assert.True(Radius > BossPortalShape.OpeningHalfWidth, "It would fit through - the test would prove nothing.");
