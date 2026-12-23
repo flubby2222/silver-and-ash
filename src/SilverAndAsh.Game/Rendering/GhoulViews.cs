@@ -236,6 +236,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             Matrix4x4.CreateTranslation(shownPosition);
 
         model.Rig.Pose(_turns, figure, _frames);
+        PoseDeath(ghoul, state, model, strong, shownPosition);
 
         // A hit flashes over the tint of a status (the frost of Grave Chill, issue #775).
         var (colour, amount) = state.Flash > 0f
@@ -263,6 +264,58 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             {
                 ShadedBox.DrawGlowing(eye * toHead, eyeSize, glow);
             }
+        }
+    }
+
+    // Probe of issue #1264, NOT FOR MAIN: the death by weight (A, B) or Astra's version, chosen by an environment variable.
+    // Alive, the pose as drawn is remembered in the figure's own space; the fall starts from it.
+    private static readonly string DeathStyle = Environment.GetEnvironmentVariable("SILVER_GHUL_TOD") ?? "A";
+    private readonly Dictionary<int, Matrix4x4[]> _lastAlive = [];
+    private readonly Dictionary<int, (GhoulDeathFall Fall, float Ticks)> _falls = [];
+
+    private void PoseDeath(Ghoul ghoul, GhoulAnimation state, TexturedModel model, bool strong, Vector3 shownPosition)
+    {
+        state.IsDead |= ghoul.IsDead; // the clips kill without an event
+        if (DeathStyle == "heute")
+        {
+            return;
+        }
+
+        var place = Matrix4x4.CreateScale(ghoul.SizeScale) *
+            Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
+            Matrix4x4.CreateTranslation(shownPosition);
+        if (!state.IsDead || !_lastAlive.TryGetValue(ghoul.Id, out var last))
+        {
+            Matrix4x4.Invert(place, out var back);
+            _lastAlive[ghoul.Id] = [.. _frames.Select(frame => frame * back)];
+            return;
+        }
+
+        if (!_falls.TryGetValue(ghoul.Id, out var run))
+        {
+            var plan = GhoulDeathPlan.Of(DeathStyle == "B" ? GhoulDeathStyle.B : GhoulDeathStyle.A);
+            run = (new GhoulDeathFall(plan, strong, last, ghoul.SizeScale), 0f);
+        }
+
+        run.Ticks += state.Seconds * 60f;
+        while (run.Fall.Ticks < GhoulDeathFall.RestTicks && run.Fall.Ticks < MathF.Round(run.Ticks))
+        {
+            run.Fall.Step();
+        }
+
+        _falls[ghoul.Id] = run;
+        if (DeathStyle == "Astra")
+        {
+            GhoulDeathAstra.Frames((int)MathF.Round(run.Ticks), _frames);
+        }
+        else
+        {
+            run.Fall.Frames(_frames);
+        }
+
+        for (var i = 0; i < _frames.Length; i++)
+        {
+            _frames[i] *= place;
         }
     }
 
