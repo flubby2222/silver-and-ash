@@ -100,7 +100,7 @@ Nachgebessert sind Holz, Eisen und der obere Anschluss der Treppen. Dafür haben
   | `laufgang8+holz_streben+eisen+holz` | Holzempore C, Eisengeländer, Holztreppe |
 
   Seit dem Nachtrag auch ohne Fehler: `raum8+holz_unterzug` (die „Mischung“ in `varianten_emporen.png`), `raum8+holz_unterzug+eisen+stein`, `raum8+holz_unterzug+stein+holz`, `raum8+holz_staender+stein+holz`, `laufgang8+holz_streben+eisen+stein`. Mischungen, die nicht passen, stehen unter *Bekannte Schwächen*.
-- **Gegenprobe:** In Runde 3 wurde 110-mal ein Teil verschoben. Der volle Lauf übersah 6 davon: Dem Eisengeländer fehlte eine Auflagerregel (1), am Treppenkopf der Steintreppe trägt der Gurtbogen dieselbe Ecke mit (5). Mit den neuen Regeln `AUFLAGER` für Eisen und `HAELT` und zwei größeren Verschiebungen am Treppenkopf schlagen auch diese 6 an; nachgeprüft wurden dafür nur Treppenkopf und Geländer in allen Aufstellungen, nicht noch einmal alle 110.
+- **Gegenprobe:** In Runde 3 wurde 110-mal ein Teil verschoben. Der volle Lauf übersah 6 davon: Dem Eisengeländer fehlte eine Auflagerregel (1), am Treppenkopf der Steintreppe trägt der Gurtbogen dieselbe Ecke mit (5). Mit den neuen Regeln `AUFLAGER` für Eisen und `HAELT` und zwei größeren Verschiebungen am Treppenkopf schlagen auch diese 6 an; nachgeprüft wurden dafür nur Treppenkopf und Geländer in allen Aufstellungen, nicht noch einmal alle 110. Mit dem Nachtrag kamen 6 Verschiebungen an den Treppenpfosten dazu (vier Aufstellungen), alle erkannt.
 - Neu in Runde 3 prüft das Werkzeug den **Treppenkopf**: letzte Stufe bündig mit dem Emporenboden, keine Fuge zur Platte, unter der freien Plattenecke liegt eine Stütze an, der Handlauf der Treppe endet so hoch, wie er auf der Empore weiterläuft.
 - `check_closed.py`: 40 von 40 Modellen geschlossen (38 davon liegen hier), 0 offene Kanten.
 - `texeldichte.py`: Median 64 bis 69 Texel je Meter bei allen Modellen. `textur_pruefen.py`: Alle 16 in Runde 3 neu gebauten Teile höchstens 19 Farben. Steinteile zu 100 % in der Palette, bei Holz und Eisen nur die unter *Runde 3* genannten Abweichungen.
@@ -110,7 +110,7 @@ Nachgebessert sind Holz, Eisen und der obere Anschluss der Treppen. Dafür haben
 
 - **Runde 3, dazu das Urteil „abgenommen“:** `holzprobe.png` (Runde 2, maßvoll, detailliert), `treppenanschluss.png` (Runde 2, A, B), `eisen_farben.png` (Runde 2 und drei Farbfassungen), `uebersicht.png`.
 - **Abnahmebilder des Issues:** `abnahme_raum6.png` (Raum 6 m), `abnahme_raum8.png` (Raum 8 m mit Empore).
-- **Varianten aus Runde 1, heutiger Stand:** `varianten_saeulen.png`, `varianten_emporen.png`.
+- **Varianten aus Runde 1, heutiger Stand:** `varianten_saeulen.png`, `varianten_emporen.png`. Im zweiten hat sich mit dem Nachtrag nur die Säule am Treppenkopf der „Mischung“ um 1,6 cm verschoben.
 - **Nachtrag:** `pfostenfuss_vorher_nachher.png`.
 - **Belege:** `vergleich_bestand.png` (neben Modellen aus dem Spiel), `schattierung.png` (ohne und mit gebackener Schattierung, Regel 33).
 
