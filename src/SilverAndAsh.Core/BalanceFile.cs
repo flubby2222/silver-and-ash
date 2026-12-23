@@ -84,6 +84,8 @@ public static class BalanceFile
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,
         ["combo.damageMultiplier"] = 1,   // the second hit of a combo never does less (issue #1016)
+        ["music.boonWindowCutoffHz"] = 100,       // below that the music is all but gone (issue #1269)
+        ["music.boonWindowFadeSeconds"] = 0.05,   // a shorter fade is heard as a click (issue #1269)
     };
 
     /// <summary>
@@ -143,6 +145,9 @@ public static class BalanceFile
         ["gorm.chargeSpeed"] = 30,       // half a metre a tick: he never runs through a player's body between two ticks (issue #1231)
         ["music.tensionHealth"] = 1,   // a share of Gorm's health (issue #1207)
         ["music.bossVolume"] = 2,      // 6 dB above the file; its peak of -7.4 dBFS then stays below 0 (issue #1229)
+        ["music.boonWindowVolume"] = 1,            // the window never turns the music up (issue #1269)
+        ["music.boonWindowCutoffHz"] = 20000,      // about the top of hearing (issue #1269)
+        ["music.boonWindowFadeSeconds"] = 5,       // longer and the window is closed before the music got there (issue #1269)
         ["gorm.equipmentVampiricChance"] = 1,
         ["hearing.maxPan"] = 1,
         ["well.luckChance"] = 1,

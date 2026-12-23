@@ -262,7 +262,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
     [Theory]
     [InlineData(640, 360,
         "boons:name/area boons:name/text boons:path/area boons:path/text "
-        + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
+        + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
         + "map:gif/text map:name/area map:name/text map:path/area map:path/text "
         + "settings:gif/area settings:gif/text settings:path/area settings:path/text "
         + "travel:gif/area travel:gif/text travel:name/area travel:name/text travel:path/area travel:path/text")]
@@ -273,13 +273,13 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "settings:gif/area settings:path/area settings:path/text "
         + "travel:gif/area travel:name/area travel:name/text travel:path/area travel:path/text")]
     [InlineData(1280, 720,
-        "inventory:gif/area inventory:name/area inventory:path/area "
-        + "map:gif/area map:gif/text map:name/area map:name/text map:path/text "
+        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        + "map:gif/area map:gif/text map:name/area map:path/text "
         + "settings:gif/area settings:path/area settings:path/text "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(1920, 1080,
-        "inventory:gif/area inventory:name/area inventory:path/area "
-        + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
+        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        + "map:gif/area map:name/area map:name/text map:path/area "
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(2560, 1440,
@@ -288,7 +288,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area")]
     [InlineData(3440, 1440,
-        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        "inventory:gif/area inventory:gif/text inventory:name/area inventory:path/area "
         + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area")]
@@ -435,7 +435,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
     {
         var canvas = MenuCanvas.For(width, height);
         var world = new GameWorld(LevelParser.Parse("P"), balance: Balance.Default);
-        var sheet = Menu.Sheet(CharacterSheet.Stats(world, world.Player), CharacterSheet.Boons(world.Player, world.Balance.Boons));
+        var sheet = Menu.Sheet(canvas, CharacterSheet.Stats(world, world.Player), CharacterSheet.Boons(world.Player, world.Balance.Boons));
         var map = Menu.Map(canvas);
 
         MenuRect InWindow(MenuRect rect) => new(
