@@ -83,16 +83,22 @@ internal sealed class ScreenPainter
         }
     }
 
+    // The Esc menu or the end screen lies over the picture: the notices at the top make room for their headings (#1428).
+    private bool OverMenu(ScreenState state) => state.MenuOpen || session.EndSummary is not null;
+
     // Apart from DrawScreen: after the recording took its picture, so the notice is not in the GIF (issue #1039).
-    public void DrawClipNotice(ClipSaving saving) =>
+    public void DrawClipNotice(ScreenState state, ClipSaving saving) =>
         ClipNoticeView.Draw(saving, ClipNoticeLayout.Top(
-            hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight()));
+            hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), OverMenu(state)));
 
     // The name of the sound pack in the run, under the boss frame and out of the way of the notice after F9 (issue #1425).
-    public void DrawSoundPackNotice(SoundPackSwitch packs, ClipSaving saving) =>
-        SoundPackNotice.Draw(packs, ClipNoticeLayout.SoundPackTop(
-            hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
-            clipNoticeShown: saving.NoticeSecondsLeft > 0f));
+    public void DrawSoundPackNotice(ScreenState state, SoundPackSwitch packs, ClipSaving saving) =>
+        SoundPackNotice.Draw(
+            packs,
+            ClipNoticeLayout.SoundPackTop(
+                hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
+                clipNoticeShown: saving.NoticeSecondsLeft > 0f, OverMenu(state)),
+            OverMenu(state));
 
     // The whole screen at once, for the photos; the game draws the two parts itself, with the recording between them or
     // after them (ClipFrameOrder, issue #1040).
