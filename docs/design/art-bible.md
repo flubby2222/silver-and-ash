@@ -375,7 +375,7 @@ Das ist eine Annäherung an das Spiel, kein Ersatz. Sobald das Spiel Modelle lad
 ## Abnahme
 
 - Die Leitung nimmt jedes Probestück an oder lehnt es mit Begründung ab. Jede Ablehnung wird unten zur Regel.
-- **Ins Spiel** kommt ein Stück erst, wenn **drei Stücke in Folge ohne Nacharbeit** angenommen wurden. Stand: für Modelle und Bilder am 2026-11-19 erreicht (#447, #435 und #436, je in Runde 1 angenommen, siehe [abnahmen.md](abnahmen.md)); für Effekte siehe unten.
+- **Ins Spiel** kommt ein Stück erst, wenn **drei Stücke in Folge ohne Nacharbeit** angenommen wurden. Stand für Modelle und Bilder: gilt als erreicht. Das ist eine Einschätzung der Leitung vom 2026-12-23, keine belegte Folge: Am nächsten kommen #333, #540 (Fallbewegung) und #282 vom 2026-11-20 und 2026-11-21, je in Runde 1 gewählt; dazwischen wurde aber eine Holzfarbe für die Türen verworfen (#543). Für Effekte siehe unten; für Audio gilt die Hörprobe je Geräusch-Kategorie.
 - Das Urteil des Menschen geht vor und wird ebenfalls zur Regel.
 
 ## Effekte
