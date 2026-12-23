@@ -94,6 +94,6 @@ Die eigenen Wörter des Projekts, je einmal festgelegt. Wer in Issues, Pull Requ
 | **Balance-Report** | Die Auswertung mit Vorher/Nachher, die eine Balancing-Runde belegt. |
 | **Bot-Durchlauf** | Ein Durchlauf, in dem ein Programm statt eines Menschen spielt; liefert Zahlen für Tester und Balancing. |
 | **CRAP-Bericht** | Bericht je Meilenstein, der zeigt, wo `Core` riskant zu ändern ist ([qualitaet/](qualitaet/)). Eine Landkarte, keine Schranke. |
-| **Architektur-Durchsicht** | Blick einer frischen Sitzung auf Doppelungen und Abweichungen von den ADRs, am Ende eines Meilensteins. |
+| **Architektur-Durchsicht** | Blick einer frischen Sitzung auf Doppelungen und Abweichungen von den ADRs, am Ende eines Meilensteins und in jeder großen QC-Runde nach Kalender. |
 | **ADR** | *Architecture Decision Record*: kurzes Protokoll einer Entscheidung, in [entscheidungen/](entscheidungen/). |
 | **Meilenstein** | Ein Arbeitsabschnitt bis zu einem Release; endet mit Retro, CRAP-Bericht und Architektur-Durchsicht. |
