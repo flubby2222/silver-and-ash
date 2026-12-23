@@ -4,7 +4,7 @@ Ein System in Metern, Raster 2 x 2 m je Zelle (Level.CellSize):
   * Die Grube ist 1,0 m tief, wie das Zeichen '_' im Level-Format (LevelParser.PitFloorHeight = -1).
   * Jedes Stueck hat seinen Ursprung auf der Grubensohle; der Levelboden liegt darum bei y = 1,0.
   * `grube_rand` ist ein 2 m langes Stueck Kante (Grube auf der +z-Seite), `grube_ecke` die aeussere Ecke (Grube nach
-    -x und +z), `grube_boden_*` eine Zellenflaeche mit Stacheln, `bruecke_*_4` eine Bruecke ueber zwei Grubenzellen.
+    -x und +z), `grube_boden_*` eine Zellenflaeche mit Stacheln (`_leer`: unter Bruecken), `bruecke_*_4` eine Bruecke ueber zwei Grubenzellen.
 Achsen wie im Spiel (x seitlich, y oben, z vorn). Wird importiert, erzeugt selbst nichts.
 """
 
@@ -16,7 +16,7 @@ import bauteil_kit as kit
 from bauteil_kit import Stueck, mauer, v3
 
 TIEF = 1.0                      # Grubentiefe
-OBEN = 1.03125                  # Oberkante der Randsteine: 3 cm ueber dem Boden, damit nichts flimmert
+OBEN = 1.0625                   # Oberkante der Randsteine: 6 cm ueber dem Boden - als Kante sichtbar, noch begehbar
 UNTER = 0.875                   # Unterkante der Randsteine und des Brueckenbelags
 NASE = -0.0625                  # so weit hinter der Kante steht die Grubenwand (Schattenfuge unter dem Randstein)
 HINTEN = -0.3125                # so weit reichen Wand und Randstein in die Nachbarzelle
@@ -25,19 +25,31 @@ HINTEN = -0.3125                # so weit reichen Wand und Randstein in die Nach
 # --- Farben und Arten (Ergaenzung zum Bausatz) --------------------------------------------------------------------------
 
 R = kit.REIHEN
-# Rost: eine Helligkeitsrampe vom Eisen-Schatten ueber Rost zum blanken Metall (Spitzen), damit die Verdeckung stimmig bleibt
-R["Rostspiess"] = [R["Stein"][0], (36, 27, 29), (52, 35, 30), (66, 44, 33), (80, 54, 38), (96, 76, 68), (124, 110, 106),
-                   (156, 144, 140)]
-# Angespitztes Holz: dunkle Rinde bis frische helle Schnittflaeche, entsaettigt (die Reihe Holz wird im Laternenlicht rot)
-R["Spitzholz"] = [(16, 12, 16), (37, 29, 32), (66, 52, 45), (101, 81, 69), (129, 107, 87), (157, 136, 111), (184, 165, 136)]
-# Knochen: dunkle Stufen der Reihe Stein, helle der Reihe Haut/Knochen
-R["Knochen"] = [R["Stein"][0], R["Stein"][3], R["Stein"][8], R["Haut/Knochen"][4], R["Haut/Knochen"][5], R["Haut/Knochen"][6]]
+# Farben aus der Hauptpalette und den beiden in #1401 angenommenen Reihen "Tür Holz" (Tuerfluegel, Farbregel 7) und
+# "Eisen mitte" (Schmiedeeisen der Gelaender). Neu sind nur die zwei Schnittholz-Toene HELLHOLZ (vor einem Einbau in die
+# Palette aufzunehmen).
+# Spiess: Schaft wie das Eisen der Gelaender. Die angeschliffene Spitze glaenzt auf zwei Seiten in den hellen, kuehlen Stufen
+# Silber (klein, mit Zweck: Gefahr); die rosigen Stein-Stufen lasen sich wie Knochen, das Eisen 6 blau wie Eis.
+def silber(c):
+    """Silber wie im HUD (Art Bible, "Silber"): Stufe der Reihe Eisen, zu 80 % nach Grau entsaettigt."""
+    grau = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+    return tuple(int(round(0.2 * k + 0.8 * grau)) for k in c)
+
+
+R["Spiess"] = R["Eisen mitte"][:6] + [silber(R["Eisen"][5]), silber(R["Eisen"][6])]
+# Pfahl: dunkle Rinde aus dem Tuerholz, die frische Schnittflaeche oben blass und entsaettigt. Die hellen Stufen der Reihe
+# Holz sahen im Licht golden aus, also wie Beute.
+HELLHOLZ = [(129, 107, 87), (157, 136, 111)]
+R["Spitzholz"] = R["Tür Holz"][:6] + HELLHOLZ
+# Knochen: Stufen der Reihe Stein, nur das Licht aus der Reihe Haut/Knochen (deren mittlere Stufen sind gruen wie die
+# Beutestufe Common; Knochen liegen im Dreck und leuchten nicht)
+R["Knochen"] = [R["Stein"][0], R["Stein"][3], R["Stein"][8], R["Stein"][11], R["Stein"][14], R["Haut/Knochen"][6]]
 
 
 def _wand(U, V, P, N, d):
     """Grubenwand: Mauerwerk wie im Level, nach unten dunkler (der Blick liest die Tiefe an der Helligkeit)."""
-    s = mauer(U, V, d, 9, lage=0.25, laenge=0.5, samen=11)
-    return s - np.round(np.clip((0.875 - P[..., 1]) / 0.875, 0, 1) * 3)
+    s = mauer(U, V, d, 7, lage=0.25, laenge=0.5, samen=11)
+    return s - np.round(np.clip((0.875 - P[..., 1]) / 0.875, 0, 1) * 4)
 
 
 def _sohle(U, V, P, N, d):
@@ -47,19 +59,17 @@ def _sohle(U, V, P, N, d):
     return t - 5 - (dreck > 0.72) - (dreck > 0.9)
 
 
-def _rost(U, V, P, N, d):
-    """Rostiges Eisen: fleckiger Rost, oben heller; die Spitzen (ab 0,66 m) sind blank gerieben."""
-    fleck = kit.zufall(np.floor(U * d / 4), np.floor(V * d / 5), samen=51)
-    s = 3 + (fleck > 0.6).astype(int) - (fleck < 0.18).astype(int)
-    kante = (np.abs(N[..., 0]) > 0.5) | (N[..., 1] > 0.5)
-    s = s + kante
-    blank = P[..., 1] > 0.66
-    return np.where(blank, np.where(kit.zufall(np.floor(U * d / 3), np.floor(V * d / 3), samen=53) > 0.8, 5, 6 + kante), s)
+def _schaft(U, V, P, N, d):
+    """Spiess-Schaft: dunkles Eisen, die zum Licht gedrehten Seiten eine Stufe heller, unten Rost."""
+    fleck = kit.zufall(np.floor(U * d / 4), np.floor(V * d / 6), samen=51)
+    s = 3 + (np.abs(N[..., 0]) > 0.5).astype(int)
+    return np.where((P[..., 1] < 0.3) & (fleck > 0.55), 2, s)
 
 
-def _schiene(U, V, P, N, d):
-    fleck = kit.zufall(np.floor(U * d / 6), np.floor(V * d / 3), samen=55)
-    return 3 + (N[..., 1] > 0.5) * 1 + (fleck > 0.75) - (fleck < 0.2)
+def _klinge(U, V, P, N, d):
+    """Angeschliffene Spitze: zwei Seiten blank und kuehl, zwei dunkel - der harte Sprung liest sich als Metall."""
+    hell = (N[..., 0] > 0.0) == (N[..., 2] > 0.0)
+    return np.where(hell, 7 - (P[..., 1] < 0.7).astype(int), 5)
 
 
 def _rinde(U, V, P, N, d):
@@ -71,12 +81,12 @@ def _rinde(U, V, P, N, d):
 def _spitz(U, V, P, N, d):
     """Frisch angespitzt: helle Schnittflaechen, die oberste Spitze dunkler (feuergehaertet)."""
     f = kit.zufall(np.floor(U * d / 2), np.floor(V * d / 7), samen=63)
-    return 5 + (f > 0.7).astype(int) - (f < 0.22).astype(int)
+    return 5 + (f > 0.55).astype(int) + (P[..., 1] > 0.82).astype(int) - (f < 0.2).astype(int)
 
 
 def _knochen(U, V, P, N, d):
     f = kit.zufall(np.floor(U * d / 3), np.floor(V * d / 3), samen=67)
-    return 4 + (f > 0.75).astype(int) - (f < 0.2).astype(int)
+    return 3 + (f > 0.75).astype(int) - (f < 0.2).astype(int)
 
 
 def _keil(grund, samen):
@@ -88,15 +98,20 @@ def _keil(grund, samen):
 kit.ARTEN.update({
     "grubenwand": ("Stein", 1, 13, 4.0, 2, _wand),
     "sohle": ("Stein", 1, 9, 3.0, 0, _sohle),
-    "rand": ("Stein", 2, 14, 4.0, 3, lambda U, V, P, N, d: mauer(U, V, d, 11, lage=9, laenge=0.5, fuge=-7, samen=12,
+    "rand": ("Stein", 2, 14, 4.0, 3, lambda U, V, P, N, d: mauer(U, V, d, 13, lage=9, laenge=0.5, fuge=-8, samen=12,
                                                                 versatz=False)),
+    # Aussenkante des Randsteins (6 cm ueber dem Boden): hell, sie ist aus flachem Blickwinkel die Linie, die den Rand zeigt
+    "kante": ("Stein", 11, 14, 0.5, 0, lambda U, V, P, N, d: mauer(U, V, d, 14, lage=9, laenge=0.5, fuge=-3, samen=14,
+                                                                   versatz=False)),
     "keil_h": ("Stein", 2, 14, 4.0, 3, _keil(11, 71)),
     "keil_d": ("Stein", 2, 14, 4.0, 3, _keil(9, 73)),
-    "rost": ("Rostspiess", 1, 7, 2.0, 0, _rost),
-    "schiene": ("Rostspiess", 1, 5, 2.5, 1, _schiene),
+    "schaft": ("Spiess", 1, 5, 1.6, 0, _schaft),
+    "klinge": ("Spiess", 4, 7, 0.6, 1, _klinge),
     "rinde": ("Spitzholz", 1, 4, 2.0, 0, _rinde, 1),
-    "spitz": ("Spitzholz", 2, 6, 1.6, 0, _spitz, 2),
+    "spitz": ("Spitzholz", 3, 7, 1.2, 0, _spitz, 3),
     "knochen": ("Knochen", 1, 5, 2.6, 1, _knochen),
+    # Stirnseite der Bohlen: ruhig und dunkel; Jahresringe auf 6 x 16 Pixeln lasen sich als Schnitzfries
+    "brettende": ("Tür Holz", 0, 3, 1.0, 1, lambda U, V, P, N, d: 2 + 0 * U),
     "loch": ("Knochen", 0, 1, 0.0, 0, lambda U, V, P, N, d: 0 * U + 1),
 })
 
@@ -172,7 +187,7 @@ def kegel(st, ringe, spitze, arten, insel, boden="verdeckt"):
 def _randstein(st, x0, x1, insel):
     """Ein Deckstein der Kante, zur Grube angefast."""
     quer_prisma(st, [(HINTEN, UNTER), (0.0, UNTER), (0.0, OBEN - 0.03125), (-0.03125, OBEN), (HINTEN, OBEN)], x0, x1,
-                "rand", seiten=["rand", "rand", "rand", "rand", "verdeckt"], deckel="rand", insel=insel)
+                "rand", seiten=["rand", "rand", "rand", "rand", "kante"], deckel="rand", insel=insel)
 
 
 def randreihe(st, von=-1.0, bis=1.0, laenge=0.5):
@@ -199,10 +214,16 @@ def sockelreihe(st, von=-1.0, bis=1.0, z=NASE):
         x += b
 
 
+def _sohlstreifen(st, x0, x1, z0, z1):
+    """Sohle zwischen der Zellenkante und der zurueckgesetzten Wand, damit dort kein Schlitz ins Leere bleibt."""
+    st.quader((x0, -0.0625, z0), (x1, 0.0, z1), "verdeckt", oben="sohle")
+
+
 def grube_rand():
     st = Stueck("grube_rand")
     st.naht += [(0, -1.0), (0, 1.0)]
-    wandflaeche(st, -1.0, 1.0, HINTEN, NASE)
+    wandflaeche(st, -1.0, 1.0, HINTEN + 1 / 64, NASE)          # Rueckseite nicht in der Ebene des Randsteins
+    _sohlstreifen(st, -1.0, 1.0, NASE, 0.0)
     randreihe(st)
     sockelreihe(st)
     return st
@@ -212,9 +233,11 @@ def grube_ecke():
     """Aeussere Ecke einer rechteckigen Grube: Eckstein samt Mauer, Grube nach -x und +z."""
     st = Stueck("grube_ecke")
     _randstein(st, 1 / 128, -HINTEN, "eck")
-    wandflaeche(st, 0.0, -HINTEN, HINTEN, NASE, insel="eckwand")
-    kasten(st, ((-NASE - HINTEN) / 2, (UNTER + 1 / 32) / 2, NASE / 2 - 1 / 128),
-           ((-HINTEN + NASE) / 2, (UNTER + 1 / 32) / 2, -NASE / 2 + 1 / 128), "grubenwand", insel="eckfuss")
+    wandflaeche(st, 0.0, -HINTEN - 1 / 64, HINTEN + 1 / 64, NASE, insel="eckwand")
+    x0, x1 = -NASE, -HINTEN - 1 / 32                # keine der Stirnflaechen liegt mit einer anderen in einer Ebene
+    kasten(st, ((x0 + x1) / 2, (UNTER + 1 / 32) / 2, NASE / 2 - 1 / 64),
+           ((x1 - x0) / 2, (UNTER + 1 / 32) / 2, -NASE / 2 + 1 / 128), "grubenwand", insel="eckfuss")
+    _sohlstreifen(st, 0.0, -NASE, NASE, 0.0)
     return st
 
 
@@ -228,26 +251,25 @@ def _zufall(i, k):
 
 
 def grube_boden_eisen():
-    """Fassung A: vier Eisenschienen mit je fuenf rostigen Spiessen."""
+    """Fassung A: Schmiedeeisen. Fuenf Flacheisen mit je fuenf vierkantigen Spiessen im geraden Raster - gebaut, nicht
+    gewachsen (Gegenstueck zu den schiefen Pfaehlen). Die Vierkante stehen ueber Eck, so zeigt jeder Spiess eine helle und
+    eine dunkle Seite; die lange angeschliffene Spitze bleibt auch 9 m entfernt ein heller Strich."""
     st = Stueck("grube_boden_eisen")
     _sohlplatte(st)
-    for r, z in enumerate((-0.75, -0.25, 0.25, 0.75)):
-        kasten(st, (0, 0.03, z), (0.95, 0.03, 0.05), "schiene", insel="schiene")
-        for x in (-0.95 + 1 / 32, 0.95 - 1 / 32):
-            kasten(st, (x, 0.04, z), (0.05, 0.045, 0.08), "schiene", insel="klammer")
-        for k, x in enumerate((-0.8, -0.4, 0.0, 0.4, 0.8)):
-            h = 0.84 + 0.09 * _zufall(r, k)
+    for r in range(5):
+        z = -0.8 + 0.4 * r
+        kasten(st, (0, 0.012, z), (0.95, 0.012, 0.04), "eisen", insel="band", weg=(2,))
+        for k in range(5):
+            x = -0.8 + 0.4 * k
+            h = 0.90 + 0.07 * _zufall(r, k)
             wurf = _zufall(r + 7, k + 3)
-            schief = v3(((wurf - 0.5) * 0.09 if wurf > 0.8 or wurf < 0.2 else 0.0, 0, (_zufall(k, r) - 0.5) * 0.04))
-            p = v3((x + (_zufall(k + 11, r) - 0.5) * 0.04, 0, z))
-            breit_x = (r + k) % 2 == 0                      # Blattspitzen abwechselnd quer, so zeigt jede Blickrichtung welche
-
-            def q(y, rx, rz):
+            schief = v3(((wurf - 0.5) * 0.07 if wurf > 0.8 or wurf < 0.2 else 0.0, 0, (_zufall(k, r) - 0.5) * 0.03))
+            p = v3((x, 0, z))
+            def q(y, rr):
                 c = p + schief * (y / h) ** 2
-                return ring((c[0], y, c[2]), rx, 4, rz=rz)
-            blatt = (0.085, 0.032) if breit_x else (0.032, 0.085)
-            ringe = [q(0.04, 0.055, 0.055), q(0.60, 0.036, 0.036), q(0.71, *blatt)]
-            kegel(st, ringe, p + schief + (0, h, 0), ["rost", "rost", "rost"], ("spiess", (r + k) % 2))
+                return ring((c[0], y, c[2]), rr, 4)
+            kegel(st, [q(0.02, 0.052), q(0.62, 0.042)], p + schief + (0, h, 0), ["schaft", "klinge"],
+                  ("spiess", (r + k) % 2))
     return st
 
 
@@ -289,8 +311,7 @@ def _rippen(st, ort, dreh):
     for i, z in enumerate((-0.17, -0.06, 0.05, 0.16)):
         gr = 1.0 - 0.12 * abs(i - 1.5)
         for s in ((-1, 1) if i != 3 else (1,)):
-            pts = [(0, 0.04, z), (0.11 * s * gr, 0.14 * gr, z), (0.19 * s * gr, 0.10 * gr, z + 0.01),
-                   (0.21 * s * gr, 0.02, z + 0.02)]
+            pts = [(0, 0.04, z), (0.16 * s * gr, 0.14 * gr, z), (0.21 * s * gr, 0.02, z + 0.02)]
             for a, b in zip(pts, pts[1:]):
                 t = v3(b) - v3(a)
                 t /= np.linalg.norm(t)
@@ -320,7 +341,7 @@ def _pfaehle(name, knochen):
                 continue
             x = -0.72 + 0.48 * i + (_zufall(i, k + 20) - 0.5) * 0.26
             z = -0.72 + 0.48 * k + (_zufall(i + 20, k) - 0.5) * 0.26
-            h = 0.66 + 0.28 * _zufall(i + 40, k)
+            h = 0.74 + 0.22 * _zufall(i + 40, k)
             neig = math.radians(4 + 14 * _zufall(i, k + 40))
             rad = 0.062 + 0.02 * _zufall(i + 60, k)
             _pfahl(st, (x, 0, z), h, neig, 2 * math.pi * _zufall(i, k + 60), rad, ("pfahl", n % 4))
@@ -348,16 +369,29 @@ def grube_boden_pfaehle_ohne():
     return _pfaehle("grube_boden_pfaehle_ohne", False)
 
 
+def grube_boden_leer():
+    """Zellenflaeche ohne Stacheln, fuer die Zellen unter einer Bruecke: Die Stacheln (bis 0,97 m) staeken sonst durch Bogen und
+    Sprengwerk, und unter dem Deck (lichte Hoehe 0,87 m) kommt kein Spieler durch. Etwas Schutt und ein Knochen."""
+    st = Stueck("grube_boden_leer")
+    _sohlplatte(st)
+    for x, z, b, h, t, dreh in ((-0.55, -0.35, 0.13, 0.07, 0.1, 25), (-0.3, -0.5, 0.07, 0.04, 0.06, -40),
+                                (0.45, 0.5, 0.17, 0.08, 0.11, 70), (0.62, 0.24, 0.06, 0.035, 0.07, 10)):
+        kasten(st, (x, h - 0.008, z), (b, h, t), "grubenwand", rot_y(dreh), insel="schutt%d" % (b > 0.1))
+    _knochen_lang(st, (0.1, 0.03, -0.1), (0.42, 0.035, -0.28))
+    return st
+
+
 # --- Bruecken -----------------------------------------------------------------------------------------------------------
 
 def _widerlager(st, ende, sill_von):
     """Mauer unter dem Bruckenende (buendig mit der Grubenwand der Nachbarzellen) und der Schwellstein obenauf.
     ende = +1 oder -1 (z = +-2)."""
-    a, b = sorted((ende * (2.0 - NASE), ende * (2.0 - HINTEN)))
+    a, b = sorted((ende * (2.0 - NASE), ende * (2.0 - HINTEN - 1 / 64)))
     pts = [(a, 0.0), (b, 0.0), (b, UNTER + 1 / 32), (a, UNTER + 1 / 32)]
     seiten = ["verdeckt", "verdeckt", "verdeckt", "verdeckt"]
     seiten[1 if ende < 0 else 3] = "grubenwand"                 # die Seite zur Grube
     quer_prisma(st, pts, -1.0, 1.0, "grubenwand", seiten=seiten, insel="widerlager")
+    _sohlstreifen(st, -1.0, 1.0, *sorted((ende * 2.0, ende * (2.0 - NASE))))
     s0, s1 = sorted((ende * sill_von, ende * (2.0 - HINTEN)))
     for i in range(4):
         x = -1.0 + 0.5 * i
@@ -373,7 +407,7 @@ def _keilstein(st, cy, r, aussen, t0, t1, x, art, insel):
     dick = aussen - r
     st.koerper()
     st.f([p(-x, t0, r), p(x, t0, r), p(x, t1, r), p(-x, t1, r)], art, uv=[(0, 0), (2 * x, 0), (2 * x, w), (0, w)],
-         insel=(insel, "unten"), dichte=0.6)
+         insel=(insel, "unten"), dichte=1.0)
     st.f([p(-x, t0, aussen), p(x, t0, aussen), p(x, t1, aussen), p(-x, t1, aussen)], art,
          uv=[(0, 0), (2 * x, 0), (2 * x, w), (0, w)], insel=(insel, "oben"), dichte=0.35)
     for t in (t0, t1):
@@ -396,7 +430,7 @@ def bruecke_stein():
     for e in (-1, 1):
         _widerlager(st, e, 2.0)
         z0, z1 = sorted((e * (a - 0.0625), e * (2.0 - NASE + 1 / 16)))
-        kasten(st, (0, 0.09, (z0 + z1) / 2), (1.0, 0.09, (z1 - z0) / 2), "rand", insel="kaempfer", weg=(2,))
+        kasten(st, (0, 0.09, (z0 + z1) / 2), (1.0 - 1 / 128, 0.09, (z1 - z0) / 2), "rand", insel="kaempfer", weg=(2,))
         st.naht += [(2, e * 2.3125)]
     n = 13
     for i in range(n):
@@ -404,7 +438,7 @@ def bruecke_stein():
         t1 = -tmax + 2 * tmax * (i + 1) / n - 0.0035
         mitte = i == n // 2
         aussen = r + dicke + (0.03 if mitte else 0.0)
-        _keilstein(st, cy, r, aussen, t0, t1, 1.0 + (1 / 32 if mitte else 0.0), "keil_h" if i % 2 else "keil_d",
+        _keilstein(st, cy, r, aussen, t0, t1, 1.0 + (1 / 64 if mitte else 0.0), "keil_h" if i % 2 else "keil_d",
                    "schluss" if mitte else ("keil", i % 2))
     # Zwickel: zwischen Bogenruecken und Belag, 1/16 hinter den Keilsteinen
     aussen = r + dicke - 0.02
@@ -451,7 +485,8 @@ def bruecke_holz():
         hub = (_zufall(i, 90) - 0.5) * 0.012
         links = -1.0 - (_zufall(i, 91) - 0.5) * 0.07
         rechts = 1.0 + (_zufall(i, 92) - 0.5) * 0.07
-        balken(st, (links, 0.982 + hub, z), (rechts, 0.982 + hub, z), 0.25 - 1 / 64, 0.09375, "holz", insel=("bohle", i % 4))
+        balken(st, (links, 0.982 + hub, z), (rechts, 0.982 + hub, z), 0.25 - 1 / 64, 0.09375, "holz", ende="brettende",
+               insel=("bohle", i % 4))
     for s in (-1, 1):
         balken(st, (s * 0.875, 1.09, -1.875), (s * 0.875, 1.09, 1.875), 0.125, 0.125, "holz", insel=("rand", 0))
         for i in range(8):
@@ -462,4 +497,4 @@ def bruecke_holz():
 def alle():
     return {f.__name__ if f.__name__ not in ("bruecke_stein", "bruecke_holz") else f.__name__ + "_4": f
             for f in (grube_rand, grube_ecke, grube_boden_eisen, grube_boden_pfaehle, grube_boden_pfaehle_ohne,
-                      bruecke_stein, bruecke_holz)}
+                      grube_boden_leer, bruecke_stein, bruecke_holz)}
