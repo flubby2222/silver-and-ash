@@ -61,6 +61,9 @@ public enum SeedStream
 
     /// <summary>Which chests must give a weapon and which an item (<c>LootPlan.Guarantee</c>).</summary>
     ChestKinds,
+
+    /// <summary>Which death a ghoul dies (<c>GhoulDeathChoice</c>; picture only, no rule of the game).</summary>
+    DeathLooks,
 }
 
 /// <summary>
@@ -93,6 +96,7 @@ public static class SeedStreams
         SeedStream.Sound => seed ^ 0x50554E44,
         SeedStream.NextRun => (seed * 7307) ^ 0x2E87_0B1,
         SeedStream.ChestKinds => (seed * 2377) ^ 0x4B1D_5C3,
+        SeedStream.DeathLooks => (seed * 7351) ^ 0x0DEA_D126,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

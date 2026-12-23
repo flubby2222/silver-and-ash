@@ -1,6 +1,6 @@
 """Schreibt oder prüft die Prüfsummen-Listen: Größe und SHA-256 jeder Datei, die das Spiel aus assets/ lädt.
 
-- assets/models/models.sha256: jede .glb und .png in assets/models/
+- assets/models/models.sha256: jede .glb, .png und .bin (Tode des Ghuls, Issue #1480) in assets/models/
 - assets/textures/textures.sha256: jede .png in assets/textures/ (Level-Texturen, Issue #233)
 - assets/audio/audio.sha256: jede .wav und .ogg in assets/audio/ (Geräusche, Issue #267)
 
@@ -28,7 +28,7 @@ import sys
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets")
 LISTS = [
-    ("models", "models.sha256", (".glb", ".png"), "a model"),
+    ("models", "models.sha256", (".glb", ".png", ".bin"), "a model"),
     ("textures", "textures.sha256", (".png",), "a level texture"),
     ("audio", "audio.sha256", (".wav", ".ogg"), "a sound"),
 ]
