@@ -177,6 +177,12 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
                 DrawOnePart(blade, bend * grip);
             }
 
+            if (_hands.Melee is WeaponKind.Club or WeaponKind.Whip)
+            {
+                DrawFistSleeve(bladeHand, t, tremble, modelMotion);
+                return;
+            }
+
             DrawSleeve(bladeHand, thrust ? grip : WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
             return;
         }
@@ -206,6 +212,19 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         ShadedBox.Draw(
             Matrix4x4.CreateRotationX(Deg(-25f)) * Matrix4x4.CreateTranslation(0f, 0.035f, 0.08f) * hand,
             new Vector3(0.016f, 0.005f, 0.15f), Silver);
+    }
+
+    // Experiment of issue #1379: the fist holds the haft, so its sleeve turns with the weapon's bend (like the axe's,
+    // issue #1097); the forearm is measured from the bent rest pose, in which it points at the shoulder. The weapon
+    // itself is drawn exactly as before.
+    private void DrawFistSleeve(TexturedModel sleeve, float t, float tremble, Matrix4x4 modelMotion)
+    {
+        var files = WeaponPose.MeleeModel(_hands.Melee)!;
+        Matrix4x4 Bent(float swing, float windUp, float shake) =>
+            WeaponPose.ClubBend(swing, windUp) * WeaponPose.RestTurn(files, swing) * WeaponPose.MeleeGrip(_hands.Melee, swing, windUp, shake);
+
+        var now = Bent(t, _hands.WindUp, tremble);
+        DrawSleeve(sleeve, now * modelMotion, WeaponPose.ForearmTurn(now, Bent(0f, 0f, 0f), sleeve.Rig.Pivots[1], WeaponPose.BladeShoulder));
     }
 
     // The whip (issue #786): the rest file with its loop, whirling while charging, drawn whole with the weapons (the loop

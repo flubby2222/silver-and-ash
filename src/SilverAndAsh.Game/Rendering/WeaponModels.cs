@@ -107,7 +107,7 @@ internal sealed class WeaponModels : IDisposable
             }
 
             var weapon = TexturedModel.TryLoad(Path.Combine(directory, files.Weapon), files.Parts, log);
-            var hand = TexturedModel.TryLoad(Path.Combine(directory, files.Hand), WeaponPose.HandParts, log);
+            var hand = TexturedModel.TryLoad(Path.Combine(directory, FistHand(kind) ?? files.Hand), WeaponPose.HandParts, log);
             var strike = files.StrikeWeapon is { } strikeFile
                 ? TexturedModel.TryLoad(Path.Combine(directory, strikeFile), files.Parts, log)
                 : null;
@@ -129,6 +129,15 @@ internal sealed class WeaponModels : IDisposable
 
         return models;
     }
+
+    // Experiment of issue #1379: the club and the whip with the axe's closed fist on their haft. On integration this
+    // belongs into the table of WeaponPose (the hand file of the entry and SleeveFollowsBend).
+    private static string? FistHand(WeaponKind kind) => kind switch
+    {
+        WeaponKind.Club => "club_faust_hand.glb",
+        WeaponKind.Whip => "whip_faust_hand.glb",
+        _ => null,
+    };
 
     // The stake crossbow's two files: both or neither, so it never shows a bow without its string (the boxes then).
     private void LoadCrossbow(string directory, FileLog? log)
