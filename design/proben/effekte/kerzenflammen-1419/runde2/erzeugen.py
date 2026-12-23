@@ -66,6 +66,9 @@ def lieferungen():
     doppelt = "scale=iw*2:ih*2:flags=neighbor"
     for ansicht, staerke in (("3m", "dezent"), ("3m", "kraeftig"), ("10m", "kraeftig")):
         mp4(folge(ansicht, staerke), f"[0]{doppelt}", f"kerzen-{ansicht}-{staerke}.mp4")
+    # Das angenommene Ergebnis: kraeftig, ohne die Leuchtpunkte.
+    for ansicht in ("3m", "10m"):
+        mp4(folge(ansicht, "kraeftig-ohne-schein"), f"[0]{doppelt}", f"angenommen-{ansicht}.mp4")
 
     eingaben = [a for s in STAERKEN for a in folge("3m", s)]
     mp4(eingaben, nebeneinander(STAERKEN, "crop=284:320:285:90") + f",{doppelt}", "kerzen-3m-vergleich.mp4")

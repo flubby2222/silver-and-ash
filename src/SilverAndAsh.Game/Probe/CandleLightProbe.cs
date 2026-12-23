@@ -123,7 +123,7 @@ internal static class CandleLightProbe
             var camera = new Camera3D(at + new Vector3(0f, 1.6f, view.Distance), at + new Vector3(0f, view.Target, 0f), Vector3.UnitY, FovY, CameraProjection.Perspective);
             foreach (var variant in variants)
             {
-                var still = variant.Name.EndsWith("ohne-schein", StringComparison.Ordinal);
+                var still = variant.Name == "dezent-ohne-schein";
                 var target = Path.Combine(folder, $"{view.Name}-{variant.Name}");
                 Directory.CreateDirectory(target);
                 var factors = new List<float>();
