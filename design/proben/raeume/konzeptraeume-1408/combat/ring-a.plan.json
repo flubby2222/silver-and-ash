@@ -1,0 +1,5 @@
+{
+ "titel": "Der Ring A: Umgang um den Grabblock",
+ "satz": "In der Halle schießt du, in der Galerie schlägst du, der Umgang verbindet beides.",
+ "felder": [[1, 1, 4, 4], [5, 1, 4, 4], [9, 1, 4, 4], [13, 1, 4, 4], [1, 5, 4, 4], [13, 5, 4, 4], [1, 9, 4, 2], [5, 9, 4, 2], [9, 9, 4, 2], [13, 9, 4, 2]]
+}

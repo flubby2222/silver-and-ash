@@ -1,0 +1,5 @@
+{
+ "titel": "Zwei Kammern A: Pfeilerkammer",
+ "satz": "Halte einen Durchgang, aber behalte den zweiten im Rücken.",
+ "felder": [[1, 1, 4, 4], [5, 1, 4, 4], [9, 1, 4, 4], [3, 5, 2, 2], [9, 5, 2, 2], [1, 7, 4, 4], [5, 7, 4, 4], [9, 7, 4, 4], [1, 11, 4, 4], [5, 11, 4, 4], [9, 11, 4, 4]]
+}
