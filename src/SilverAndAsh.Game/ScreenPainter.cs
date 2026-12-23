@@ -86,11 +86,28 @@ internal sealed class ScreenPainter
     // Apart from DrawScreen: after the recording took its picture, so the notice is not in the GIF (issue #1039).
     // The notices at the top make room for the headings of the Esc menu and the end screen (#1428); ClipNoticeLayout says
     // which one moves on which of them.
-    public void DrawClipNotice(ScreenState state, ClipSaving saving) =>
-        ClipNoticeView.Draw(saving, ClipNoticeLayout.Top(
-            hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
-            ClipNoticeLayout.ClipNoticeOverMenu(
-                state.MenuOpen, state.MenuPage == MenuPage.Settings, runOver: session.EndSummary is not null)));
+    public void DrawClipNotice(ScreenState state, ClipSaving saving)
+    {
+        if (saving.NoticeSecondsLeft > 0f)
+        {
+            ClipNoticeView.Draw(saving, ClipNoticeTop(state));
+        }
+    }
+
+    // The same notice with the lines given, for a photo (issue #1436).
+    public void DrawClipNotice(ScreenState state, string headline, string detail) =>
+        ClipNoticeView.Draw(headline, detail, alpha: 1f, ClipNoticeTop(state));
+
+    private int ClipNoticeTop(ScreenState state)
+    {
+        var width = Raylib.GetScreenWidth();
+        var height = Raylib.GetScreenHeight();
+        var canvas = MenuCanvas.For(width, height);
+        return ClipNoticeLayout.ClipNoticeTop(
+            hud?.Layout, picture.Width, picture.Height, width, height,
+            state.MenuOpen, state.MenuPage == MenuPage.Settings, runOver: session.EndSummary is not null,
+            MenuArt.Layout.SettingsHeading(canvas), MenuArt.Layout.SettingsFirstRow(canvas));
+    }
 
     // The name of the sound pack in the run, under the boss frame and out of the way of the notice after F9 (issue #1425).
     public void DrawSoundPackNotice(ScreenState state, SoundPackSwitch packs, ClipSaving saving)

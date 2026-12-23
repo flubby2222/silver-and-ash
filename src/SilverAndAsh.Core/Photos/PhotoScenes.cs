@@ -724,8 +724,23 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Pause }),
         new("menu-settings", "The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Settings }),
+        new("menu-settings-gif", "The settings with the notice after F9 (issue #1436).",
+            studio => new PhotoSetup(studio.StartRun())
+            {
+                Menu = PhotoMenu.Settings,
+                ClipNotice = ("GIF saved", @"%LOCALAPPDATA%\SilverAndAsh\recordings\clip-20261223-120000.gif"),
+            }),
         new("menu-quit", "The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Quit }),
+        new("menu-end", "The end screen of a lost run with every line, the fight against Gorm too (issue #1436).",
+            studio => new PhotoSetup(studio.StartRun())
+            {
+                Menu = PhotoMenu.End,
+                EndSummary = new RunSummary(
+                    Seed: 1234567890, RunOutcome.Lost, Seconds: 754f, GhoulsKilled: 31, BatsKilled: 12, DamageDealt: 4210,
+                    DamageTaken: 180, Level: 6, RoomsCleared: 8, ArenaRooms: 9, Silver: 240, GormSlain: false,
+                    GormFightSeconds: 83f),
+            }),
     ];
 
     // The figures of the showroom close up (shot bodies, poses) and the model probe.

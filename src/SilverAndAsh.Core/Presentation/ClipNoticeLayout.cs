@@ -34,12 +34,53 @@ public static class ClipNoticeLayout
     public const int Height = HeadlineSize + LineGap + DetailSize;
 
     /// <summary>
+    /// From the line the notice starts on to the first line of its letters: the pixel font centres its capitals in the line
+    /// (<see cref="PixelFont.TopOffset"/>; held against the font by a test).
+    /// </summary>
+    public const int LettersTop = 4;
+
+    /// <summary>From there to the line under the letters of the path, their shadow included.</summary>
+    public const int LettersBottom = 47;
+
+    /// <summary>
     /// Whether the notice after F9 goes to the upper edge: over the end screen and over the Esc menu, but not over its
     /// settings page (<paramref name="settingsPage"/>). There the heading "Settings" stands at the upper edge, and the line
-    /// under the boss frame falls on the panel, clear of the heading.
+    /// under the boss frame falls on the panel. Where its letters would cover the heading after all,
+    /// <see cref="ClipNoticeTop"/> moves it.
     /// </summary>
     public static bool ClipNoticeOverMenu(bool menuOpen, bool settingsPage, bool runOver) =>
         runOver || (menuOpen && !settingsPage);
+
+    /// <summary>
+    /// The line of the window the notice after F9 starts on: <see cref="Top"/>, at the upper edge where
+    /// <see cref="ClipNoticeOverMenu"/> says so. On the settings page it keeps its line under the boss frame unless its
+    /// letters would cover the heading <paramref name="settingsHeading"/> there, as in a window narrower than 16:9
+    /// (issue #1436). Then it stands above the heading if its letters fit there inside the window, else right under the
+    /// heading if they end over <paramref name="firstSettingsRow"/>. Small windows have room for neither; there it keeps
+    /// its line, on the heading.
+    /// </summary>
+    public static int ClipNoticeTop(
+        HudLayout? hud, int pictureWidth, int pictureHeight, int windowWidth, int windowHeight,
+        bool menuOpen, bool settingsPage, bool runOver, MenuRect settingsHeading, MenuRect firstSettingsRow)
+    {
+        var overMenu = ClipNoticeOverMenu(menuOpen, settingsPage, runOver);
+        var top = Top(hud, pictureWidth, pictureHeight, windowWidth, windowHeight, overMenu);
+        var covers = menuOpen && settingsPage && !runOver
+            && top + LettersTop < settingsHeading.Bottom && top + LettersBottom > settingsHeading.Y;
+        if (!covers)
+        {
+            return top;
+        }
+
+        var above = Math.Min(OverMenuTop, (int)MathF.Floor(settingsHeading.Y) - LettersBottom);
+        if (above >= -LettersTop)
+        {
+            return above;
+        }
+
+        var under = (int)MathF.Ceiling(settingsHeading.Bottom) - LettersTop;
+        return under + LettersBottom <= firstSettingsRow.Y ? under : top;
+    }
 
     /// <summary>
     /// Whether the name of the sound pack goes to the upper left corner: over the end screen and every page of the Esc menu,

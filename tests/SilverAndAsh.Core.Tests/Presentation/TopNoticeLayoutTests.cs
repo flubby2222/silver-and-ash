@@ -51,6 +51,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
     public static TheoryData<int, int> Windows => new()
     {
         { 640, 360 }, { 854, 480 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 },
+        // 4:3, where the notice after F9 lay on "Settings" (issue #1436).
+        { 640, 480 }, { 800, 600 }, { 1024, 768 },
+        // 3:2 and 16:10, between 4:3 and 16:9 (review of #1437).
+        { 704, 480 }, { 900, 600 }, { 960, 640 }, { 1024, 680 }, { 1080, 720 }, { 1440, 960 }, { 1280, 800 },
     };
 
     public void Dispose() => folder.Dispose();
@@ -89,6 +93,112 @@ public sealed class TopNoticeLayoutTests : IDisposable
                 Assert.False(rect.Overlaps(heading.Rect), $"{name} {rect} lies on the heading 'Settings' {heading.Rect}");
             }
         }
+    }
+
+    // Issue #1436: in the wide windows, and in a 5:4 one with the heading low enough, the notice keeps the line it had.
+    [Theory]
+    [MemberData(nameof(WindowsWithRoomOverTheSettings))]
+    public void On_the_settings_page_the_notice_after_F9_keeps_its_line_where_it_misses_the_heading(int width, int height)
+    {
+        var pictureWidth = PictureWidth.For(width, height, CameraFrame.PictureHeight);
+
+        Assert.Equal(
+            ClipNoticeLayout.Top(Hud, pictureWidth, CameraFrame.PictureHeight, width, height),
+            SettingsNoticeTop(width, height));
+    }
+
+    [Theory]
+    [InlineData(640, 480, 0)]
+    [InlineData(800, 600, 2)]
+    [InlineData(1024, 768, 2)]
+    public void On_the_settings_page_of_a_4_to_3_window_the_notice_after_F9_stands_above_the_heading(
+        int width, int height, int top) =>
+        Assert.Equal(top, SettingsNoticeTop(width, height));
+
+    public static TheoryData<int, int> WindowsWithRoomOverTheSettings => new()
+    {
+        { 640, 360 }, { 854, 480 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 1280, 1024 },
+    };
+
+    private static int SettingsNoticeTop(
+        int width, int height, bool menuOpen = true, bool settingsPage = true, bool runOver = false)
+    {
+        var canvas = MenuCanvas.For(width, height);
+        return ClipNoticeLayout.ClipNoticeTop(
+            Hud, PictureWidth.For(width, height, CameraFrame.PictureHeight), CameraFrame.PictureHeight, width, height,
+            menuOpen, settingsPage, runOver, Menu.SettingsHeading(canvas), Menu.SettingsFirstRow(canvas));
+    }
+
+    // Where there is no room over the heading, the notice moves right under it and ends over "Mouse sensitivity".
+    [Theory]
+    [InlineData(1080, 720, 63)]
+    [InlineData(1200, 800, 70)]
+    public void On_the_settings_page_of_a_3_to_2_window_without_room_above_the_notice_stands_under_the_heading(
+        int width, int height, int top) =>
+        Assert.Equal(top, SettingsNoticeTop(width, height));
+
+    // Only the open settings page of a running game moves the notice: a closed menu left on that page keeps the line under
+    // the boss frame, and the end screen keeps the upper edge (review of #1437).
+    [Theory]
+    [InlineData(800, 600, false, false, 48)]
+    [InlineData(640, 480, true, true, 2)]
+    [InlineData(1280, 800, true, true, 2)]
+    public void Without_an_open_menu_or_after_the_run_the_heading_moves_nothing(
+        int width, int height, bool menuOpen, bool runOver, int top) =>
+        Assert.Equal(top, SettingsNoticeTop(width, height, menuOpen, settingsPage: true, runOver));
+
+    // Every window narrower than 16:9 in steps of 4 pixels. The heading is free - except in a small window with room
+    // neither over nor under it, where the notice keeps the line it had. Such a window is narrower than 964 and lower than
+    // 666 pixels. A notice that moved under the heading ends over the first row.
+    [Fact]
+    public void In_every_narrower_window_the_notice_misses_the_heading_where_there_is_room_for_it()
+    {
+        var narrower =
+            from width in Enumerable.Range(0, 561).Select(step => 320 + (step * 4))
+            from height in Enumerable.Range(0, 301).Select(step => 240 + (step * 4))
+            where height * 16 > width * 9
+            select (width, height);
+        var windows = 0;
+        var withoutRoom = 0;
+        foreach (var (width, height) in narrower)
+        {
+            windows++;
+            var canvas = MenuCanvas.For(width, height);
+            var heading = Menu.SettingsHeading(canvas);
+            var row = Menu.SettingsFirstRow(canvas);
+            var under = ClipNoticeLayout.Top(
+                Hud, PictureWidth.For(width, height, CameraFrame.PictureHeight), CameraFrame.PictureHeight, width, height);
+            var top = SettingsNoticeTop(width, height);
+            var size = $"{width}x{height}";
+            var onHeading = top + ClipNoticeLayout.LettersTop < heading.Bottom
+                && top + ClipNoticeLayout.LettersBottom > heading.Y;
+
+            Assert.True(top + ClipNoticeLayout.LettersTop >= 0, $"{size}: the letters leave the window");
+            if (onHeading)
+            {
+                withoutRoom++;
+                Assert.True(top == under, $"{size}: the notice moved onto the heading");
+                Assert.True(width < 964 && height < 666, $"{size}: the notice covers the heading");
+            }
+            else if (top > under)
+            {
+                Assert.True(top + ClipNoticeLayout.LettersBottom <= row.Y, $"{size}: the notice lies on the first row");
+            }
+        }
+
+        Assert.Equal(88427, windows);
+        Assert.True(withoutRoom > 0, "no window without room: the exception above can go");
+    }
+
+    // The two constants of the layout are those of the font.
+    [Fact]
+    public void The_letters_of_the_notice_after_F9_lie_where_the_font_puts_them()
+    {
+        var detail = ClipNoticeLayout.HeadlineSize + ClipNoticeLayout.LineGap + Font.TopOffset(ClipNoticeLayout.DetailSize);
+        var cap = Font.CapHeight * PixelFont.ScaleFor(ClipNoticeLayout.DetailSize);
+
+        Assert.Equal(ClipNoticeLayout.LettersTop, Font.TopOffset(ClipNoticeLayout.HeadlineSize));
+        Assert.Equal(ClipNoticeLayout.LettersBottom, detail + cap + Shadow);
     }
 
     [Theory]
@@ -160,6 +270,21 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area")]
+    [InlineData(640, 480,
+        "boons:name/area "
+        + "hud:path/text "
+        + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
+        + "map:gif/area map:gif/text map:name/area map:name/text map:path/area map:path/text "
+        + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
+    [InlineData(800, 600,
+        "hud:path/text "
+        + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
+        + "map:gif/area map:name/area map:name/text map:path/area map:path/text "
+        + "travel:name/area travel:path/area")]
+    [InlineData(1024, 768,
+        "inventory:gif/area inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
+        + "map:gif/area map:name/area map:name/text map:path/area map:path/text "
+        + "travel:name/area travel:path/area")]
     public void What_the_notices_still_cover_is_written_down(int width, int height, string covered)
     {
         var screens = Screens(width, height);
@@ -242,7 +367,6 @@ public sealed class TopNoticeLayoutTests : IDisposable
     // The lines of the notices in the window, as ClipNoticeView and SoundPackNotice draw them.
     private static List<(string Name, MenuRect Rect)> Placed(Notices notices, int width, int height, Situation screen)
     {
-        var clipOverMenu = ClipNoticeLayout.ClipNoticeOverMenu(screen.MenuOpen, screen.SettingsPage, screen.RunOver);
         var packOverMenu = ClipNoticeLayout.SoundPackOverMenu(screen.MenuOpen, screen.RunOver);
         var pictureWidth = PictureWidth.For(width, height, CameraFrame.PictureHeight);
         var placed = new List<(string, MenuRect)>();
@@ -259,7 +383,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
         var clip = notices.Headline is not null;
         if (clip)
         {
-            var top = ClipNoticeLayout.Top(Hud, pictureWidth, CameraFrame.PictureHeight, width, height, clipOverMenu);
+            var canvas = MenuCanvas.For(width, height);
+            var top = ClipNoticeLayout.ClipNoticeTop(
+                Hud, pictureWidth, CameraFrame.PictureHeight, width, height, screen.MenuOpen, screen.SettingsPage,
+                screen.RunOver, Menu.SettingsHeading(canvas), Menu.SettingsFirstRow(canvas));
             var headline = notices.Headline!;
             placed.Add(("gif", Line(headline, ClipNoticeLayout.HeadlineSize, Centred(headline, ClipNoticeLayout.HeadlineSize), top)));
             if (notices.Detail is { Length: > 0 } detail)
@@ -404,23 +531,25 @@ public sealed class TopNoticeLayoutTests : IDisposable
             canvas, [new TravelChoice(teleporters[0], TravelState.Here)], null, []);
     }
 
-    // Both headings and the numbers of the run; the buttons stand under the numbers.
+    // Both headings, the numbers of the run and the two buttons under them.
     private static List<Under> EndScreen(int width, int height)
     {
+        const int mostLines = 11;
+        var place = EndScreenLayout.For(width, height, mostLines);
         var scale = PixelFont.ScaleFor(EndScreenLayout.TitleSize);
         var things = new[] { "YOU DIED", "VICTORY" }
             .Select(title => new Under(title, true, new MenuRect(
                 (width - Font.Width(title, scale)) / 2,
-                EndScreenLayout.Heading(height) + Font.TopOffset(EndScreenLayout.TitleSize),
+                place.Heading + Font.TopOffset(EndScreenLayout.TitleSize),
                 Font.Width(title, scale),
                 Font.CapHeight * scale)))
             .ToList();
-        const int mostLines = 11;
         things.Add(new Under("numbers", true, new MenuRect(
             (width / 2) - EndScreenLayout.HalfColumns,
-            EndScreenLayout.StatsTop(height),
+            place.StatsTop,
             2 * EndScreenLayout.HalfColumns,
-            mostLines * EndScreenLayout.LineHeight)));
+            mostLines * place.LineHeight)));
+        things.AddRange(place.Buttons.Select(button => new Under("button", false, button)));
         return things;
     }
 
