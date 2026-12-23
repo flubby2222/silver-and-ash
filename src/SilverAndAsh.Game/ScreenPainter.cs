@@ -1,5 +1,6 @@
 using Raylib_cs;
 using SilverAndAsh.Core;
+using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Recording;
@@ -86,6 +87,12 @@ internal sealed class ScreenPainter
     public void DrawClipNotice(ClipSaving saving) =>
         ClipNoticeView.Draw(saving, ClipNoticeLayout.Top(
             hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight()));
+
+    // The name of the sound pack in the run, under the boss frame and out of the way of the notice after F9 (issue #1425).
+    public void DrawSoundPackNotice(SoundPackSwitch packs, ClipSaving saving) =>
+        SoundPackNotice.Draw(packs, ClipNoticeLayout.SoundPackTop(
+            hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
+            clipNoticeShown: saving.NoticeSecondsLeft > 0f));
 
     // debugInfo: the frame rate and the test display, both only in the debug version (issue #340) - not in photos.
     public void DrawScreen(ScreenState state, float frameSeconds, bool frozen, bool debugInfo)

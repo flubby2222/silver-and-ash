@@ -10,9 +10,6 @@ namespace SilverAndAsh.Game.Recording;
 /// </summary>
 internal static class ClipNoticeView
 {
-    private const int HeadlineSize = 22;
-    private const int DetailSize = 20;
-    private const int LineGap = 6;
     private const float FadeOutSeconds = 0.5f;
     private static readonly Color Text = new(214, 204, 180, 255);
     private static readonly Color Shadow = new(0, 0, 0, 200);
@@ -26,8 +23,8 @@ internal static class ClipNoticeView
         }
 
         var alpha = MathF.Min(1f, saving.NoticeSecondsLeft / FadeOutSeconds);
-        Line(saving.Headline, top, HeadlineSize, alpha);
-        Line(saving.Detail, top + HeadlineSize + LineGap, DetailSize, alpha);
+        Line(saving.Headline, top, ClipNoticeLayout.HeadlineSize, alpha);
+        Line(saving.Detail, top + ClipNoticeLayout.HeadlineSize + ClipNoticeLayout.LineGap, ClipNoticeLayout.DetailSize, alpha);
     }
 
     private static void Line(string text, int y, int fontSize, float alpha)
