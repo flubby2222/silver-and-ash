@@ -84,8 +84,11 @@ internal sealed class GifReading
         }
     }
 
-    /// <summary>The LZW image data at <paramref name="at"/>, which must give exactly <paramref name="count"/> pixels.</summary>
-    public static byte[] Decompress(byte[] file, ref int at, int count, out int clearCodes)
+    /// <summary>
+    /// The LZW image data at <paramref name="at"/>, which must give exactly <paramref name="count"/> pixels.
+    /// <paramref name="codesAtClear"/> gets how many codes the table held at each clear code.
+    /// </summary>
+    public static byte[] Decompress(byte[] file, ref int at, int count, out int clearCodes, List<int>? codesAtClear = null)
     {
         int minimum = file[at++];
         Require(minimum is >= 2 and <= 8, "bad minimum code size");
@@ -112,6 +115,7 @@ internal sealed class GifReading
             if (code == clear)
             {
                 clearCodes++;
+                codesAtClear?.Add(table.Count);
                 table.Clear();
                 for (var colour = 0; colour < clear; colour++)
                 {

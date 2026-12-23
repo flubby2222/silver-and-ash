@@ -1,3 +1,4 @@
+using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.Tests.Logging;
 
@@ -20,6 +21,7 @@ public sealed class ClipSavingTests : IDisposable
     private readonly List<(ClipSnapshot Clip, string Path, int Thread)> written = [];
 
     private bool writeSucceeds = true;
+    private bool writeThrows;
 
     private sealed class Camera : IClipCamera
     {
@@ -37,13 +39,13 @@ public sealed class ClipSavingTests : IDisposable
         folder.Dispose();
     }
 
-    private ClipSaving Saving(string? localAppData = null) => new(
-        recorder, Path.Combine(folder.Path, "recordings"), localAppData ?? folder.Path, log: null,
+    private ClipSaving Saving(FileLog? log = null) => new(
+        recorder, Path.Combine(folder.Path, "recordings"), folder.Path, log,
         write: (clip, path) =>
         {
             written.Add((clip, path, Environment.CurrentManagedThreadId));
             gate.Wait(TimeSpan.FromSeconds(30));
-            return writeSucceeds;
+            return writeThrows ? throw new IOException("There is not enough space on the disk.") : writeSucceeds;
         },
         now: () => Now);
 
@@ -117,6 +119,55 @@ public sealed class ClipSavingTests : IDisposable
 
         Assert.Equal("GIF could not be saved", saving.Headline);
         Assert.Equal("See the log file.", saving.Detail);
+    }
+
+    // An exception that leaves the thread of the writer ends the game (review of PR #1422).
+    [Fact]
+    public void A_write_that_throws_is_said_and_the_next_recording_works()
+    {
+        string file;
+        using (var log = FileLog.Start(Path.Combine(folder.Path, "logs")))
+        {
+            file = log.FilePath;
+            var saving = Saving(log);
+            writeThrows = true;
+            Draw(20);
+            saving.Update(asked: true, At60);
+
+            Complete(saving);
+
+            Assert.Equal("GIF could not be saved", saving.Headline);
+            Assert.Equal("See the log file.", saving.Detail);
+            writeThrows = false;
+            Draw(20);
+            saving.Update(asked: true, At60);
+            Complete(saving);
+            Assert.Equal("GIF saved", saving.Headline);
+            Assert.Equal(2, written.Count);
+        }
+
+        Assert.Contains("[ERROR] Clip: could not write", File.ReadAllText(file));
+    }
+
+    // The log lies on the same full disk: neither thread may die of a line it cannot write.
+    [Fact]
+    public void A_log_that_takes_no_line_does_not_end_the_game()
+    {
+        var disk = new FullLogDisk();
+        using var log = FileLog.Start(Path.Combine(folder.Path, "logs"), time: disk);
+        disk.Full = true;
+        var saving = Saving(log);
+        writeThrows = true;
+
+        saving.Update(asked: true, At60);
+        Assert.Equal("Nothing recorded", saving.Headline);
+        Draw(20);
+        saving.Update(asked: true, At60);
+        saving.Update(asked: true, At60);
+        Assert.Equal("Still saving the last GIF", saving.Headline);
+        Complete(saving);
+
+        Assert.Equal("GIF could not be saved", saving.Headline);
     }
 
     [Fact]

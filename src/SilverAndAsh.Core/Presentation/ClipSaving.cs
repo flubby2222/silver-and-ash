@@ -75,14 +75,14 @@ public sealed class ClipSaving
     {
         if (writer is not null)
         {
-            log?.Info("Clip: the last recording is still being written.");
+            ClipFiles.Tell(() => log?.Info("Clip: the last recording is still being written."));
             Say("Still saving the last GIF");
             return;
         }
 
         if (recorder.Take() is not { } clip)
         {
-            log?.Info("Clip: nothing recorded.");
+            ClipFiles.Tell(() => log?.Info("Clip: nothing recorded."));
             Say("Nothing recorded");
             return;
         }
@@ -94,9 +94,23 @@ public sealed class ClipSaving
 
         // A thread of its own, below the game's: the pictures of play come first. Not a background thread, so the
         // process does not end in the middle of a file.
-        writer = new Thread(() => written = write(clip, target)) { Name = "GIF writer", Priority = ThreadPriority.BelowNormal };
+        writer = new Thread(() => written = TryWrite(clip, target)) { Name = "GIF writer", Priority = ThreadPriority.BelowNormal };
         writer.Start();
         Say("Saving GIF...");
+    }
+
+    // Runs on the thread of the writer. Nothing may leave it: an exception there would end the game.
+    private bool TryWrite(ClipSnapshot clip, string target)
+    {
+        try
+        {
+            return write(clip, target);
+        }
+        catch (Exception exception)
+        {
+            ClipFiles.Tell(() => log?.Error($"Clip: could not write '{target}'.", exception));
+            return false;
+        }
     }
 
     private void Collect()

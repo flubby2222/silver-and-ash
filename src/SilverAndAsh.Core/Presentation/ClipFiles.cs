@@ -47,8 +47,8 @@ public static class ClipFiles
 
     /// <summary>
     /// Writes <paramref name="clip"/> as the GIF <paramref name="path"/> and then removes old recordings beside it. A full
-    /// disk or a locked folder costs the recording, never the game: the log says why, and nothing half written stays. The
-    /// file gets its name only once it is whole. <paramref name="create"/> makes the new file (tests stand in a full disk).
+    /// disk or a locked folder costs the recording, never the game: the log says why (if it still takes a line), and
+    /// nothing half written stays. The file gets its name only once it is whole. <paramref name="create"/> makes the new file (tests stand in a full disk).
     /// </summary>
     /// <returns>Whether the GIF is there.</returns>
     public static bool Save(ClipSnapshot clip, string path, FileLog? log, Func<string, Stream>? create = null)
@@ -72,18 +72,19 @@ public static class ClipFiles
 
             File.Move(part, path);
             var (width, height, framesPerSecond) = clip.Format;
-            log?.Info(
-                $"Clip: {clip.Frames.Count} pictures of {width} x {height}, {framesPerSecond} per second, {bytes} bytes, in '{path}'.");
+            Tell(() => log?.Info(
+                $"Clip: {clip.Frames.Count} pictures of {width} x {height}, {framesPerSecond} per second, {bytes} bytes, in '{path}'."));
         }
         catch (Exception exception)
         {
             // Whatever it is: this runs beside the game, and the game must go on.
-            log?.Error($"Clip: could not write '{path}'.", exception);
+            // First the half file, then the line in the log: on a full disk that makes room for it.
             if (made)
             {
                 TryDelete(part, File.Delete);
             }
 
+            Tell(() => log?.Error($"Clip: could not write '{path}'.", exception));
             return false;
         }
 
@@ -109,7 +110,7 @@ public static class ClipFiles
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            log?.Warning($"Clip: could not look for old recordings in '{folder}'.", exception);
+            Tell(() => log?.Warning($"Clip: could not look for old recordings in '{folder}'.", exception));
             return [];
         }
 
@@ -124,10 +125,24 @@ public static class ClipFiles
         var deleted = outdated.Where(file => TryDelete(file, delete)).ToList();
         if (deleted.Count > 0)
         {
-            log?.Info($"Clip: removed {deleted.Count} old files from '{folder}'; the newest {filesToKeep} recordings stay.");
+            Tell(() => log?.Info($"Clip: removed {deleted.Count} old files from '{folder}'; the newest {filesToKeep} recordings stay."));
         }
 
         return deleted;
+    }
+
+    // A line in the log about the recording. The log lies on the same disk as the GIF: when that is full, the line fails
+    // as well, and that must not cost more than the line.
+    internal static void Tell(Action line)
+    {
+        try
+        {
+            line();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Nowhere left to say it.
+        }
     }
 
     private static bool IsOwnUnfinished(string path)

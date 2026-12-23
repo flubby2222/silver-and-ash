@@ -87,6 +87,7 @@ public class GifWriterTests
         Assert.Equal(500, gif.Frames.Sum(frame => frame.Delay));
     }
 
+    // Exactly as long as the colours differ by four steps or more in a channel.
     [Fact]
     public void Up_to_256_colours_come_out_exactly()
     {
@@ -165,6 +166,23 @@ public class GifWriterTests
         var back = GifReading.Decompress(file.ToArray(), ref at, noise.Length, out var clearCodes);
         Assert.Equal(noise, back);
         Assert.True(clearCodes > 20, $"{clearCodes} clear codes");
+    }
+
+    // 4 095 codes, not 4 096: some decoders cannot take a completely full table.
+    [Fact]
+    public void The_table_starts_again_before_it_is_completely_full()
+    {
+        var noise = new byte[20_000];
+        new Random(5).NextBytes(noise);
+        using var file = new MemoryStream();
+
+        new GifLzw().Write(noise, file);
+
+        var at = 0;
+        var codesAtClear = new List<int>();
+        GifReading.Decompress(file.ToArray(), ref at, noise.Length, out _, codesAtClear);
+        Assert.True(codesAtClear.Count > 2, $"{codesAtClear.Count} clear codes");
+        Assert.All(codesAtClear.Skip(1), codes => Assert.Equal(4095, codes));
     }
 
     [Fact]

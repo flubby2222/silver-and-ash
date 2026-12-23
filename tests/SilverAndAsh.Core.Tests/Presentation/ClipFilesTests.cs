@@ -112,6 +112,42 @@ public sealed class ClipFilesTests : IDisposable
         Assert.DoesNotContain("[INFO ]", said);
     }
 
+    // The log lies on the same disk (review of PR #1422). The half file goes first: that makes room for the line.
+    [Fact]
+    public void On_a_full_disk_the_half_file_goes_before_the_line_in_the_log()
+    {
+        var target = Path.Combine(folder.Path, "clip", Name(1));
+        var disk = new FullLogDisk();
+        var halfFileAtTheLine = new List<bool>();
+        disk.Asked = () => halfFileAtTheLine.Add(File.Exists(target + ".part"));
+        using var log = FileLog.Start(Path.Combine(folder.Path, "logs"), time: disk);
+        disk.Full = true;
+
+        var saved = ClipFiles.Save(Clip(3), target, log, FullDisk.At);
+
+        Assert.False(saved);
+        Assert.Empty(Directory.GetFiles(Path.Combine(folder.Path, "clip")));
+        Assert.Equal([false], halfFileAtTheLine);
+    }
+
+    [Fact]
+    public void A_GIF_that_is_whole_counts_as_saved_even_if_the_log_takes_no_line()
+    {
+        for (var day = 1; day <= 25; day++)
+        {
+            folder.CreateFile(Name(day));
+        }
+
+        var disk = new FullLogDisk();
+        using var log = FileLog.Start(Path.Combine(folder.Path, "logs"), time: disk);
+        disk.Full = true;
+
+        var saved = ClipFiles.Save(Clip(1), Path.Combine(folder.Path, Name(26)), log);
+
+        Assert.True(saved);
+        Assert.Equal(Enumerable.Range(7, 20).Select(Name), folder.FileNames());
+    }
+
     [Fact]
     public void A_folder_that_cannot_be_made_costs_the_recording_only()
     {
