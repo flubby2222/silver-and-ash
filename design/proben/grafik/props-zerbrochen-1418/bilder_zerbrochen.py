@@ -1,10 +1,12 @@
 """Beurteilungsbilder zu den zerbrochenen Props (#1418). Kein Spielbild: Blender-Nachbau (Werkzeuge aus
 props-paket1-1399/bilder.py).
 
-Aufruf: blender --background --python bilder_zerbrochen.py [-- --nur uebersicht,abnahme,...]     Ziel: blaetter/
+Aufruf: blender --background --python bilder_zerbrochen.py [-- --runde 2] [--nur uebersicht,abnahme,...]  Ziel: blaetter/
 Braucht modell/ hier (zerbrochen.py) und ../props-paket1-1399/modell. TEMP/TMP auf einen freien Ordner setzen.
 Blaetter: uebersicht, abnahme (heil und zerbrochen im Raum, 854 x 480), paare_2m, paare_10m, kneif, ansicht_<stueck>,
 texturen, bestand.
+Mit --runde 2 (braucht auch modell_r2/) heissen die Blaetter r2_<blatt>, jede Aufschrift nennt die Runde, die
+Uebersicht zeigt heil | Runde 1 | Runde 2 und paare_10m volle Spielbilder mit vergroessertem Ausschnitt.
 """
 import math
 import os
@@ -29,14 +31,34 @@ MODELL_HEIL = os.path.join(HEIL, "modell")
 FLACH = os.path.join(B.TMP, "flach")
 NAMEN = B.NAMEN
 TITEL_STAND = "Blender-Nachbau, kein Spielbild"
+RUNDE = 1
+
+
+def blatt(name):
+    return name if RUNDE == 1 else "r%d_%s" % (RUNDE, name)
+
+
+def von_runde(name):
+    """Ordner des zerbrochenen Modells in der gewaehlten Runde: was sich nicht geaendert hat, kommt aus Runde 1."""
+    return Z.ordner_von(2) if RUNDE == 2 and name in Z.RUNDE_2 else MODELL
+
+
+def stand(name, was="zerbrochen"):
+    if RUNDE == 1:
+        return was
+    return "%s, Runde 2%s" % (was, "" if name in Z.RUNDE_2 else " (Form unveraendert seit Runde 1)")
+
+
+def marke(text_):
+    return text_ if RUNDE == 1 else text_ + " (Runde 2)"
 
 
 def heil(name, x=0.0, z=0.0, gier=0.0):
     return B.laden(os.path.join(MODELL_HEIL, name + ".glb"), x, z, gier)
 
 
-def kaputt(name, x=0.0, z=0.0, gier=0.0, ordner=MODELL):
-    return B.laden(os.path.join(ordner, name + "_zerbrochen.glb"), x, z, gier)
+def kaputt(name, x=0.0, z=0.0, gier=0.0, ordner=None):
+    return B.laden(os.path.join(ordner or von_runde(name), name + "_zerbrochen.glb"), x, z, gier)
 
 
 def masse(netze):
@@ -81,6 +103,23 @@ def uebersicht():
     B.speichern(B.titel(img, "#1418: je Paar links heil, rechts zerbrochen - gleiche Kamera, ohne Nebel", 19), "uebersicht")
 
 
+def uebersicht_r2():
+    zeilen = []
+    for name in Z.STUECKE:
+        hm = heil_masse(name)
+        strich = None
+        a = B.titel(blick(lambda: heil(name), hm, 32, 30), marke("%s heil" % NAMEN[name]))
+        b = B.titel(blick(lambda: kaputt(name, ordner=MODELL), hm, 32, 30), "Runde 1")
+        neu = "Runde 2" if name in Z.RUNDE_2 else "Runde 2: unveraendert"
+        c = B.titel(blick(lambda: kaputt(name), hm, 32, 30), neu)
+        strich = np.full((a.shape[0], 2, 3), 90.0)
+        zeilen.append(np.concatenate([a, strich, b, strich, c], 1))
+    img = B.raster([[z] for z in zeilen], 10, (24, 24, 24))
+    img = np.concatenate([np.full((34, img.shape[1], 3), 24.0), img], 0)
+    B.speichern(B.titel(img, "#1418 Runde 2: heil | Runde 1 | Runde 2 - gleiche Kamera, ohne Nebel", 19),
+                "r2_uebersicht")
+
+
 def raum():
     B.szene((3.5, 4.5, -7.0, 3.25), ende=-3.25)
 
@@ -98,10 +137,10 @@ def raumbild(lader):
 
 def abnahme():
     a, b = raumbild(heil), raumbild(kaputt)
-    B.speichern(b, "abnahme_spielaufloesung")
+    B.speichern(b, blatt("abnahme_spielaufloesung"))
     gross = [np.repeat(np.repeat(i, 2, 0), 2, 1) for i in (a, b)]
-    B.speichern(B.raster([[B.titel(gross[0], "heil, 854 x 480 (x2) - " + TITEL_STAND, 18)],
-                          [B.titel(gross[1], "zerbrochen, gleiche Stellen und Kamera", 18)]]), "abnahme")
+    B.speichern(B.raster([[B.titel(gross[0], marke("heil, 854 x 480 (x2) - " + TITEL_STAND), 18)],
+                          [B.titel(gross[1], marke("zerbrochen, gleiche Stellen und Kamera"), 18)]]), blatt("abnahme"))
 
 
 def spielpaar(name, dist, hm):
@@ -115,16 +154,26 @@ def spielpaar(name, dist, hm):
     return bilder
 
 
+def einsatz(img):
+    img = img.copy()
+    teil = np.repeat(np.repeat(img[215:305, 367:487], 3, 0), 3, 1)          # 120 x 90, verdeckt das Stueck nicht
+    h, w = teil.shape[:2]
+    img[-h - 6:-6, -w - 6:-6] = teil
+    return img
+
+
 def paare(dist, blattname):
     zeilen = []
     for name in Z.STUECKE:
         hm = heil_masse(name)
         a, b = spielpaar(name, dist, hm)
-        if dist > 5:                                        # Ausschnitt um das Stueck, dreifach vergroessert
+        if dist > 5 and RUNDE == 1:                         # Ausschnitt um das Stueck, dreifach vergroessert
             a, b = [np.repeat(np.repeat(i[195:315, 337:517], 3, 0), 3, 1) for i in (a, b)]
-        zeilen.append([B.titel(a, "%s heil, %d m - %s" % (NAMEN[name], dist, TITEL_STAND)),
-                       B.titel(b, "zerbrochen")])
-    B.speichern(B.raster(zeilen), blattname)
+        elif dist > 5:                                      # volles Spielbild, unten rechts der Ausschnitt x3
+            a, b = [einsatz(i) for i in (a, b)]
+        zeilen.append([B.titel(a, marke("%s heil, %d m - %s" % (NAMEN[name], dist, TITEL_STAND))),
+                       B.titel(b, stand(name))])
+    B.speichern(B.raster(zeilen), blatt(blattname))
 
 
 def kneif():
@@ -135,26 +184,26 @@ def kneif():
         return np.repeat(np.repeat(k_, k, 0), k, 1)
 
     a, b = raumbild(heil), raumbild(kaputt)
-    zeilen = [[B.titel(klein(a), "heil, 1/8"), B.titel(klein(b), "zerbrochen, 1/8")]]
+    zeilen = [[B.titel(klein(a), marke("heil, 1/8")), B.titel(klein(b), marke("zerbrochen, 1/8"))]]
     for name in Z.STUECKE:
         hm = heil_masse(name)
         x, y = spielpaar(name, 2.0, hm)
-        zeilen.append([B.titel(klein(x[110:450, 190:664]), "%s heil, 2 m, 1/8" % NAMEN[name]),
-                       B.titel(klein(y[110:450, 190:664]), "zerbrochen")])
-    B.speichern(B.raster(zeilen), "kneif")
+        zeilen.append([B.titel(klein(x[110:450, 190:664]), marke("%s heil, 2 m, 1/8" % NAMEN[name])),
+                       B.titel(klein(y[110:450, 190:664]), stand(name))])
+    B.speichern(B.raster(zeilen), blatt("kneif"))
 
 
 def ansichten(name):
     hm = heil_masse(name)
     g = (330, 280)
-    oben = [B.titel(blick(lambda: kaputt(name), hm, az, hoch, g), t)
+    oben = [B.titel(blick(lambda: kaputt(name), hm, az, hoch, g), marke(t))
             for az, hoch, t in ((0, 16, "%s zerbrochen: vorn" % NAMEN[name]), (90, 16, "Seite"), (180, 16, "hinten"),
                                 (35, 38, "schraeg oben"))]
-    unten = [B.titel(blick(lambda: kaputt(name, ordner=FLACH), hm, 35, 30, g), "ohne gebackene Schattierung"),
-             B.titel(blick(lambda: kaputt(name), hm, 35, 30, g), "mit Schattierung"),
-             B.titel(blick(lambda: kaputt(name), hm, 0, 89, g), "von oben (Zone)"),
-             B.titel(blick(lambda: heil(name), hm, 0, 89, g), "heil von oben")]
-    B.speichern(B.raster([oben, unten]), "ansicht_" + name)
+    unten = [B.titel(blick(lambda: kaputt(name, ordner=FLACH), hm, 35, 30, g), marke("ohne gebackene Schattierung")),
+             B.titel(blick(lambda: kaputt(name), hm, 35, 30, g), marke("mit Schattierung")),
+             B.titel(blick(lambda: kaputt(name), hm, 0, 89, g), marke("von oben (Zone)")),
+             B.titel(blick(lambda: heil(name), hm, 0, 89, g), marke("heil von oben"))]
+    B.speichern(B.raster([oben, unten]), blatt("ansicht_" + name))
 
 
 def texturen():
@@ -185,15 +234,18 @@ def bestand():
     B.szene()
     stellen()
     hell = B.aufnahme((0.45, 2.3, 7.4), (0.45, 0.45, 0.0), 30, (1600, 560), "hell", grund=(46, 40, 52))
-    hell = B.titel(hell, "Bestand: Truhe (links) und Brunnen (rechts) - dazwischen zerbrochen: Kisten, Fass, Tisch, Urne", 17)
+    hell = B.titel(hell, marke("Bestand: Truhe und Brunnen (aussen) - zerbrochen: Kisten, Fass, Tisch, Urne"), 17)
     B.szene((4.5, 4.5, -8.0, 2.5), ende=-2.5)
     stellen()
     spiel = B.aufnahme((0.45, 1.6, 4.0), (0.45, 0.4, 0.0), 70, (854, 480), "spiel")
-    B.speichern(B.raster([[hell], [B.titel(spiel, "dasselbe unter Spielbedingungen (4 m) - kein Spielbild")]]), "bestand")
+    B.speichern(B.raster([[hell], [B.titel(spiel, marke("dasselbe unter Spielbedingungen (4 m) - kein Spielbild"))]]),
+                blatt("bestand"))
 
 
 def main():
+    global RUNDE
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    RUNDE = int(argv[argv.index("--runde") + 1]) if "--runde" in argv else 1
     nur = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else None
     os.makedirs(B.ZIEL, exist_ok=True)
     os.makedirs(B.TMP, exist_ok=True)
@@ -202,13 +254,14 @@ def main():
     def dran(n):
         return nur is None or n in nur
 
-    ans = [n for n in Z.STUECKE if nur is None or "ansichten" in nur or "ansicht_" + n in nur]
+    ans = [n for n in Z.STUECKE if (nur is None or "ansichten" in nur or "ansicht_" + n in nur)
+           and (RUNDE == 1 or n in Z.RUNDE_2)]
     if ans:
         for name in ans:                                          # Vergleichsstand ohne gebackene Schattierung
             B.szene()
-            Z.bauen(name, FLACH, schattiert=False)
+            Z.bauen(name, FLACH, schattiert=False, runde=RUNDE)
     if dran("uebersicht"):
-        uebersicht()
+        uebersicht() if RUNDE == 1 else uebersicht_r2()
     if dran("abnahme"):
         abnahme()
     if dran("paare_2m"):
@@ -219,7 +272,7 @@ def main():
         kneif()
     for name in ans:
         ansichten(name)
-    if dran("texturen"):
+    if dran("texturen") and RUNDE == 1:
         B.szene()
         texturen()
     if dran("bestand"):

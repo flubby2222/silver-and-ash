@@ -1,6 +1,8 @@
 """Zerbrochene Zustaende zu Props Paket 1 (Issue #1418): Fass, Kuerbis, Kistenstapel, Tisch, Stuhl, Eimer, Urne.
 
-Aufruf: blender --background --python zerbrochen.py [-- --ordner ZIEL --flach --nur fass,urne]
+Aufruf: blender --background --python zerbrochen.py [-- --runde 2 --ordner ZIEL --flach --nur fass,urne]
+Runde 2 baut Kuerbis, Kistenstapel, Stuhl und Urne neu (Funktionen *_2) nach modell_r2/; Fass, Tisch und Eimer
+gelten aus Runde 1. Ohne --runde entsteht Runde 1 unveraendert.
 Schreibt je Stueck <name>_zerbrochen.glb/.png nach modell/ und kennzahlen.json. Gleiche Knotennamen und Drehpunkte wie
 beim heilen Stueck (props-paket1-1399/props.py), gleiche Palette, gleiche Maler. Koordinaten wie im Spiel.
 
@@ -147,37 +149,37 @@ def rippe(grad):
     return f(k) + (f(k + 1) - f(k)) * max(0.0, x - k)
 
 
-def fleisch(t):
+def fleisch(t, kern_farbe=4.0):
     s = np.full(t.n, 4.2)
     n = t.rauschen(17.0, 31)
     s += 0.8 * (n > 0.28) - 1.2 * (n < -0.26)
     s -= 1.6 * (t.y < 0.05)
     t.setzen(None, "Kuerbis", s)
     kern = t.rauschen(30.0, 41) > 0.5
-    t.setzen(kern, "Wachsleinen", 4.0)
+    t.setzen(kern, "Wachsleinen", kern_farbe)
 
 
-def mus(t):
+def mus(t, kern_farbe=4.0):
     s = np.full(t.n, 2.6)
     n = t.rauschen(22.0, 33)
     s += 1.2 * (n > 0.25) - 1.0 * (n < -0.25)
     t.setzen(None, "Kuerbis", s)
-    t.setzen(t.rauschen(31.0, 43) > 0.42, "Wachsleinen", 4.0)
+    t.setzen(t.rauschen(31.0, 43) > 0.42, "Wachsleinen", kern_farbe)
 
 
 K_SCHNITT = flach("Wachsleinen", 2)                  # mattes Fruchtfleisch an der Bruchkante: heller als die Haut, leuchtet nicht
 
 
-def scherbe_k(n, grad0, spalten, y0, y1, feld, seed, schritt=18.0, hub=0.03):
+def scherbe_k(n, grad0, spalten, y0, y1, feld, seed, schritt=18.0, hub=0.03, schnitt=K_SCHNITT):
     winkel = [grad0 + schritt * j for j in range(spalten + 1)]
     unten = jitter(seed, [y0] * len(winkel), hub)
     oben = jitter(seed + 50, [y1] * len(winkel), hub * 0.6)
     oben[0] = oben[-1] = y1 - 0.06                                           # Spitze in der Mitte: Scherbe, kein Kasten
     a, i, uv = BB.mantel(lambda y: P.r_bei(K_RINGE, y), winkel, unten, oben, 0.034, (0.0, 0.5, 1.0), rippe, 0.27)
-    BB.schale(n, a, i, "haut", feld, feld + "i", K_SCHNITT, uv, tag_i="fleisch", glatt=False)
+    BB.schale(n, a, i, "haut", feld, feld + "i", schnitt, uv, tag_i="fleisch", glatt=False)
 
 
-def kuerbis():
+def kuerbis(schnitt=K_SCHNITT):
     n, maler = neu("kuerbis")
     maler.update({"fleisch": fleisch, "mus": mus})
     n.gruppe("body")
@@ -189,20 +191,20 @@ def kuerbis():
     oben = jitter(9, basis, 0.028)
     v = teil(n)
     a, i, uv = BB.mantel(eng, winkel, 0.0, oben, 0.036, (0.0, 0.3, 0.65, 1.0), rippe, 0.27)
-    BB.schale(n, a, i, "haut", "haut", "innen", K_SCHNITT, uv, rundum=True, tag_i="fleisch")
+    BB.schale(n, a, i, "haut", "haut", "innen", schnitt, uv, rundum=True, tag_i="fleisch")
     n.drehkoerper([(0.0, 0.004), (0.104, 0.004), (0.104, 0.032), (0.0, 0.038)], 10, lage(), "fleisch", "grund")
     n.drehkoerper([(0.0, 0.03), (0.10, 0.035), (0.062, 0.07), (0.0, 0.085)], 8, lage(-0.012, 0, -0.015), "mus", "mus",
                   r_ref=0.12)
     BB.bewegen(n, v, Matrix.Translation((-0.02, 0, -0.045)))
 
     v = teil(n)                                                             # grosse Spalte, Fleisch nach oben
-    scherbe_k(n, 54, 3, 0.10, 0.35, "s1", 21)
+    scherbe_k(n, 54, 3, 0.10, 0.35, "s1", 21, schnitt=schnitt)
     BB.legen(n, v, x=0.12, z=0.17, nick=-94, gier=28)
     v = teil(n)                                                             # Spalte, Haut nach oben
-    scherbe_k(n, 126, 3, 0.11, 0.35, "s2", 27)
+    scherbe_k(n, 126, 3, 0.11, 0.35, "s2", 27, schnitt=schnitt)
     BB.legen(n, v, x=-0.15, z=0.15, nick=82, gier=-36)
     v = teil(n)                                                             # kleine Spalte, seitlich
-    scherbe_k(n, -18, 2, 0.14, 0.33, "s3", 33)
+    scherbe_k(n, -18, 2, 0.14, 0.33, "s3", 33, schnitt=schnitt)
     BB.legen(n, v, x=0.21, z=-0.02, nick=-90, gier=100)
 
     # Deckel mit Stiel: liegt gekippt hinten rechts
@@ -572,11 +574,11 @@ U_RINGE = [(0.062, 0.072), (0.14, 0.142), (0.29, 0.19), (0.39, 0.178), (0.462, 0
            (0.535, 0.082), (0.556, 0.11)]
 
 
-def scherbe_u(n, winkel, unten, oben, feld, tag="bauch", rundum=False, reihen=(0.0, 0.5, 1.0)):
+def scherbe_u(n, winkel, unten, oben, feld, tag="bauch", rundum=False, reihen=(0.0, 0.5, 1.0), kante=None):
     halb = math.radians(18)
     facette = lambda g: math.cos(halb) / math.cos(math.radians((g + 108.0) % 36.0) - halb)
     a, i, uv = BB.mantel(lambda y: P.r_bei(U_RINGE, y), winkel, unten, oben, 0.018, reihen, facette, 0.19, -108.0)
-    BB.schale(n, a, i, tag, feld, feld + "i", flach("Ton", 5), uv, rundum=rundum, tag_i="innen")
+    BB.schale(n, a, i, tag, feld, feld + "i", kante or flach("Ton", 5), uv, rundum=rundum, tag_i="innen")
 
 
 def urne():
@@ -628,13 +630,224 @@ def urne():
     return n, maler
 
 
+# =============================================================================================================== Runde 2
+# Auftrag der Leitung: weniger und groessere Teile, Stuhl und Urne muessen aus 2 m als solche zu erkennen sein.
+# Fass, Eimer und Tisch bleiben wie in Runde 1; vom Kuerbis aendert sich nur die Farbe der Bruchkante.
+K_SCHNITT_2 = flach("Kuerbis", 5)
+K_KERN_2 = 1.0
+
+
+def kuerbis_2():
+    """Wie Runde 1, aber ohne weissen Saum: Bruchkante in Fruchtfleisch, die Kerne eine Stufe Leinen statt Weiss."""
+    netz, maler = kuerbis(K_SCHNITT_2)
+    maler["fleisch"] = lambda t: fleisch(t, K_KERN_2)
+    maler["mus"] = lambda t: mus(t, K_KERN_2)
+    return netz, maler
+
+
+def stuhl_2():
+    """Vorn eingesackt: Hinterbeine und linkes Vorderbein kurz abgebrochen, rechtes Vorderbein mit halbem Brett weg.
+    Lehne und Sitz bleiben ganz zusammen und kippen als ein Stueck nach vorn."""
+    n, maler = neu("stuhl")
+    maler["rahmen"] = P.holz(3.3, brett=0.8, strich=0.9, kante="v", fuge=0.8)
+    maler["pfosten"] = maler["rahmen"]
+    rueck = lage(0, 0.45, -0.18, nick=-7)
+    y_h, y_fl = 0.14, 0.30                                                  # Bruchhoehe hinten und vorn links
+
+    def stumpf(x, z, unten, breit, feld, daten, seed, zacke=0.05):
+        """Beinrest unter dem Sitz: oben glatt, unten gesplittert."""
+        lang = 0.43 - unten
+        BB.brett(n, BB.enden(lang, breit, seed, 2, zacke, 0.0), breit,
+                 Matrix(((0, 1, 0, x), (1, 0, 0, unten + lang / 2), (0, 0, -1, z), (0, 0, 0, 1))),
+                 "pfosten", feld, daten, links=True, rechts=False, unten=feld + "_r")
+
+    v0 = teil(n)
+    n.gruppe("legs")
+    for sx in (-1, 1):
+        stumpf(sx * 0.2, -0.18, y_h, 0.056, "bh%d" % sx, 5 + sx, 700 + sx)
+        n.quader((0.026, 0.06, 0.318), lage(sx * 0.2, 0.397, 0.005), "rahmen", "zs", maser="z", daten=6,
+                 teilfeld=False)
+    stumpf(-0.2, 0.19, y_fl, 0.056, "bv", 3, 710)
+    n.quader((0.348, 0.058, 0.025), lage(0, 0.396, 0.19), "rahmen", "zv", daten=8)
+    n.quader((0.348, 0.058, 0.025), lage(0, 0.396, -0.18), "rahmen", "zh", daten=9)
+
+    n.gruppe("seat", (0, 0.45, 0))
+    for i, (z, ab, roll) in enumerate(((-0.152, 0.0, 0), (0.0, 0.017, -5))):      # das zweite Brett ist abgesackt
+        n.quader((0.462, 0.045, 0.149), lage(0, 0.4475 - ab, z + 0.012, roll=roll), "sitz", "sitz%d" % i, daten=i,
+                 ersatz=("Altholz", 1))
+
+    n.gruppe("back", (0, 0.45, -0.18))
+    knauf = [(0.0, 0.64), (0.02, 0.645), (0.038, 0.675), (0.0, 0.735)]
+    for sx in (-1, 1):
+        n.quader((0.055, 0.645, 0.054), rueck @ lage(sx * 0.2, 0.3225, 0), "rahmen", "rp", maser="y", daten=12,
+                 teilfeld=False)
+    n.drehkoerper(knauf, 4, rueck @ lage(-0.2, 0, 0), "knauf", "knauf", start=45.0, r_ref=0.04)
+    ecke = lage(-0.175, 0.54, 0) @ lage(roll=-13) @ lage(0.175, -0.54, 0)     # Giebel: rechts aus dem Holm gesprungen
+    n.prisma([(-0.175, 0.505), (0.175, 0.505), (0.175, 0.575), (0.0, 0.675), (-0.175, 0.575)], 0.036, rueck @ ecke,
+             "giebel", "giebel", seiten=("Altholz", 5), rueck=None)
+    n.quader((0.346, 0.055, 0.03), rueck @ lage(0, 0.17, 0), "rahmen", "rr", daten=13)
+    BB.brett(n, BB.enden(0.17, 0.096, 735, 3, 0.0, 0.09), 0.022,               # Latz: nur der Fuss steht noch
+             rueck @ Matrix(((0, 1, 0, 0), (1, 0, 0, 0.275), (0, 0, -1, 0), (0, 0, 0, 1))), "brettv", "latz", 14,
+             unten="latz_r")
+
+    # Ganzes Oberteil kippt um die Bruchstelle der Hinterbeine nach vorn, bis der linke Vorderstumpf aufsetzt
+    winkel = math.degrees(math.atan2(y_fl - y_h, 0.37))
+    dreh = lage(0, y_h, -0.18) @ lage(nick=winkel) @ lage(0, -y_h, 0.18)
+    BB.bewegen(n, v0, lage(gier=-1) @ dreh)
+    BB.aufsetzen(n, v0)
+
+    n.gruppe("legs")                                                        # die abgebrochenen Teile, unter der
+    v = teil(n)                                                             # gekippten Lehne hindurch gelegt (hoch)
+    BB.brett(n, BB.enden(0.34, 0.056, 720, 2, 0.0, 0.06), 0.056, lage(0, 0.4, 0), "rahmen", "bv2", 4)
+    BB.legen(n, v, x=0.19, z=0.03, gier=82, hoch=0.1)
+    v = teil(n)
+    BB.brett(n, BB.enden(0.17, 0.056, 725, 2, 0.0, 0.05), 0.056, lage(0, 0.4, 0), "rahmen", "bh2", 7)
+    BB.legen(n, v, x=-0.12, z=0.22, gier=14, hoch=0.1)
+
+    n.gruppe("seat", (0, 0.45, 0))
+    v = teil(n)                                                             # das abgebrochene vordere Sitzbrett
+    BB.brett(n, BB.enden(0.40, 0.140, 730, 4, 0.08, 0.0), 0.045, lage(0, 0.4475, 0), "sitz", "sitz2", 2,
+             links=True, rechts=False)
+    BB.legen(n, v, x=0.03, z=0.17, gier=-9, hoch=0.1)
+    n.gruppe("back", (0, 0.45, -0.18))
+    v = teil(n)                                                             # der rechte Knauf
+    n.drehkoerper(knauf, 4, lage(), "knauf", "knauf", start=45.0, r_ref=0.04)
+    BB.legen(n, v, x=0.13, z=-0.21, nick=80, gier=30, hoch=0.1)
+    return n, maler
+
+
+U2_WINKEL = [-108.0 + 18.0 * j for j in range(20)]                          # ganzer Ring, Spalte 11 = vorn
+U2_OBEN = [0.37, 0.39, 0.35, 0.38, 0.34, 0.31,            # -108..-18: hinten
+           0.26, 0.20, 0.17, 0.22, 0.36, 0.40,            # 0..90: vorn rechts die Bresche
+           0.385, 0.40, 0.42, 0.50, 0.555, 0.55,          # 108..198: links hoch, traegt den Henkel
+           0.46, 0.39]
+
+
+def urne_2():
+    """Fuss mit grossem Bauchstueck steht: Fries ringsum, offen, links ragt der Halsrest mit Henkel auf. Drei
+    gewoelbte Scherben und der Deckel liegen unter dem Bauch."""
+    n, maler = neu("urne")
+
+    def innen(t):
+        s = np.full(t.n, 1.6)
+        r = t.rauschen(19.0, 25)
+        s += 0.9 * (r > 0.3) - 0.9 * (r < -0.3)
+        t.setzen(None, "Ton", s)
+
+    maler["innen"] = innen
+    n.gruppe("body")
+    n.drehkoerper([(0.0, 0.0), (0.108, 0.0), (0.10, 0.035), (0.072, 0.064), (0.0, 0.068)], 10, lage(), "bauch", "fuss",
+                  start=-108.0, r_ref=0.19)
+    scherbe_u(n, U2_WINKEL, 0.062, U2_OBEN, "bauch", rundum=True, reihen=(0.0, 0.3, 0.6, 0.82, 1.0),
+              kante=flach("Ton", 4))
+    n.rohr([(-0.11, 0.445, 0), (-0.188, 0.462, 0), (-0.19, 0.522, 0), (-0.068, 0.54, 0)], 0.017, 5, "henkel",
+           "henkel")
+
+    def scherbe(winkel, unten, oben, feld, **lege):
+        v = teil(n)
+        scherbe_u(n, winkel, unten, oben, feld, kante=flach("Ton", 4))
+        BB.legen(n, v, hoch=0.05, **lege)
+
+    scherbe([54, 72, 90, 108], [0.22, 0.19, 0.18, 0.23], [0.39, 0.43, 0.41, 0.37], "gross",     # Woelbung oben
+            x=0.10, z=0.11, nick=-90, gier=34)
+    scherbe([-54, -36, -18], [0.16, 0.13, 0.19], [0.36, 0.40, 0.33], "klein", x=0.13, z=-0.09, nick=90, gier=-50)
+    scherbe([180, 198, 216], [0.17, 0.14, 0.18], [0.34, 0.37, 0.31], "links", x=-0.13, z=0.11, nick=90, gier=40)
+
+    n.gruppe("lid", (0, 0.555, 0))                                          # Deckel: vorn auf der Kante
+    v = teil(n)
+    deckel = [(0.0, 0.552), (0.102, 0.553), (0.092, 0.575), (0.035, 0.602), (0.02, 0.612), (0.034, 0.632),
+              (0.0, 0.652)]
+    n.drehkoerper(deckel, 10, lage(), "deckel", "deckel", start=-108.0, r_ref=0.10)
+    BB.legen(n, v, x=-0.02, z=0.13, roll=18, nick=62, hoch=0.09)
+    return n, maler
+
+
+def kistenstapel_2():
+    """Die grosse Kiste steht eingedrueckt, mit Loch in der Vorderwand; von den beiden anderen liegen wenige grosse
+    Bretter, zwei Eckleisten und das Seil."""
+    n, maler = neu("kistenstapel")
+    for name, basis in (("b", 3.6), ("c", 3.2)):
+        maler["brett" + name] = P.holz(basis, brett=1.3, strich=0.9, achse="u", kante="v", fuge=1.5)
+        maler["latte" + name] = P.holz(basis + 1.0, brett=0.6, strich=0.8, achse="u", kante="v", fuge=1.6,
+                                       naegel=True)
+    A, B, C = 0.70, 0.56, 0.46
+    xa, h = -0.36, A / 2
+
+    n.gruppe("crate_1", (-0.36, 0.0, 0.0))
+    v = teil(n)
+    P.kiste(n, A, lage(xa, 0, 0), "a", "A", 10)
+    weg = []
+    for f in n.flaechen[v:]:
+        m = sum(f["pts"], Vector()) / len(f["pts"])
+        vorderwand = f["tag"] == "wandA" and min(p.z for p in f["pts"]) > h - 0.04       # nicht die Seitenenden
+        deckel = f["tag"] == "wandAd"
+        strebe = f["feld"][1].startswith("latteAs") and m.z > h - 0.05
+        if vorderwand or deckel or strebe:
+            weg.append(f)
+    n.flaechen[v:] = [f for f in n.flaechen[v:] if f not in weg]
+    for i, (hh, x) in enumerate(((0.43, -0.195), (0.20, 0.0), (0.33, 0.195))):      # Vorderwand: aufgebrochen
+        BB.brett(n, BB.enden(hh, 0.19, 800 + i, 3, 0.0, 0.10), 0.02, stehend(xa + x, h - 0.028, hh), "wandA",
+                 "vor%d" % i, 20 + i)
+    for i, (lang, z, roll) in enumerate(((0.44, -0.20, -8), (0.33, -0.02, -27))):   # Deckel: eingebrochen
+        BB.brett(n, BB.enden(lang, 0.17, 810 + i, 3, 0.0, 0.09), 0.02,
+                 lage(xa - h + lang / 2 + 0.04, A - 0.06 - 0.09 * i, z, roll=roll), "wandAd", "dk%d" % i, 30 + i)
+    maler["vor"] = maler["wandA"]
+
+    def eindruecken(p):
+        u, w, t = (p.x - xa) / h, p.z / h, min(1.0, max(0.0, p.y / A))
+        hoch = 0.80 - 0.13 * u - 0.11 * w                                    # vorn rechts am tiefsten
+        return Vector((p.x + 0.075 * t * t * max(0.0, 1 - w * 0.3), p.y * hoch, p.z))
+
+    BB.verformen(n, v, eindruecken)
+    BB.einpassen(n, v)
+
+    n.gruppe("crate_2", (0.34, 0.0, 0.03))
+    xb = 0.34
+
+    def brett_lose(lang, breit, feld, tag, daten, seed, links=0.0, dicke=0.022, **lege):
+        v = teil(n)
+        BB.brett(n, BB.enden(lang, breit, seed, 3, links, 0.09), dicke, lage(0, 1.0, 0), tag, feld, daten,
+                 links=links > 0)
+        BB.legen(n, v, **lege)
+
+    def leiste(lang, feld, tag, daten, seed, **lege):
+        v = teil(n)
+        BB.brett(n, BB.enden(lang, 0.07, seed, 2, 0.0, 0.06), 0.07, lage(0, 1.0, 0), tag, feld, daten)
+        BB.legen(n, v, **lege)
+
+    v = tafel(n, B, [0.42, 0.33, 0.24], "b", "bh", 41, 300, pfosten_h=(0.48, 0.0), strebe=False)    # eine Wand
+    BB.bewegen(n, v, lage(0.29, 0.02, -0.13, gier=30) @ lage(nick=-9))                                 # steht schief
+    BB.aufsetzen(n, v)
+    brett_lose(0.50, 0.17, "b2", "brettb", 42, 822, x=0.36, z=-0.04, gier=-16)
+    brett_lose(0.46, 0.16, "b3", "brettb", 44, 824, x=0.34, z=0.14, gier=4, roll=14)
+    leiste(0.50, "lb1", "latteb", 46, 826, x=0.27, z=0.05, gier=62)
+    v = teil(n)                                                             # Seilbund
+    n.ring([(0.092, -0.009), (0.122, 0.032), (0.152, -0.009)], 8, lage(), "seil", "seil")
+    BB.legen(n, v, x=0.42, z=0.19, roll=-6)
+
+    n.gruppe("crate_3", (-0.38, A, -0.03))
+    brett_lose(0.45, 0.19, "c1", "brettc", 30, 830, x=0.07, z=0.20, gier=-58)
+    leiste(0.44, "lc1", "lattec", 34, 832, x=-0.40, z=0.04, gier=24, hoch=1.5)
+    return n, maler
+
+
 STUECKE = {"fass": fass, "kuerbis": kuerbis, "kistenstapel": kistenstapel, "tisch": tisch, "stuhl": stuhl,
            "eimer": eimer, "urne": urne}
+RUNDE_2 = {"kuerbis": kuerbis_2, "kistenstapel": kistenstapel_2, "stuhl": stuhl_2, "urne": urne_2}
 
 
-def bauen(name, ordner, schattiert=True, exportieren=True):
+def stuecke(runde):
+    """Name -> Bauplan der Runde. Runde 2 enthaelt alle sieben; was sich nicht aendert, kommt aus Runde 1."""
+    return dict(STUECKE, **RUNDE_2) if runde == 2 else STUECKE
+
+
+def ordner_von(runde):
+    return os.path.join(HIER, "modell" if runde == 1 else "modell_r%d" % runde)
+
+
+def bauen(name, ordner, schattiert=True, exportieren=True, runde=1):
     """Baut ein zerbrochenes Stueck."""
-    netz, maler = STUECKE[name]()
+    netz, maler = stuecke(runde)[name]()
     ueber = BB.ausserhalb(netz)
     if ueber > 0.0005:
         print("WARNUNG %s ragt %.3f m aus der Zone" % (name, ueber))
@@ -644,12 +857,14 @@ def bauen(name, ordner, schattiert=True, exportieren=True):
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    ordner = argv[argv.index("--ordner") + 1] if "--ordner" in argv else os.path.join(HIER, "modell")
-    nur = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else list(STUECKE)
+    runde = int(argv[argv.index("--runde") + 1]) if "--runde" in argv else 1
+    ordner = argv[argv.index("--ordner") + 1] if "--ordner" in argv else ordner_von(runde)
+    geaendert = list(STUECKE) if runde == 1 else [name for name in STUECKE if name in RUNDE_2]
+    nur = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else geaendert
     bpy.ops.wm.read_factory_settings(use_empty=True)
     liste = []
     for name in nur:
-        z = bauen(name, ordner, schattiert="--flach" not in argv)
+        z = bauen(name, ordner, schattiert="--flach" not in argv, runde=runde)
         print("MODELL %s masse=%s unten=%s dreiecke=%d atlas=%s ppm=%.1f farben=%d knoten=%s" % (
             z["name"], z["masse"], z["unten"], z["dreiecke"], z["atlas"], z["ppm"], z["farben"], z["knoten"]))
         liste.append(z)

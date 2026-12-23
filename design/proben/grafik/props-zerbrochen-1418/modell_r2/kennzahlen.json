@@ -1,0 +1,84 @@
+[
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kuerbis_zerbrochen",
+  "masse": [
+   0.52,
+   0.4,
+   0.55
+  ],
+  "unten": 0.0,
+  "dreiecke": 696,
+  "knoten": {
+   "body": 632,
+   "stem": 64
+  },
+  "farben": 17
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kistenstapel_zerbrochen",
+  "masse": [
+   1.3,
+   0.73,
+   0.7
+  ],
+  "unten": 0.0,
+  "dreiecke": 680,
+  "knoten": {
+   "crate_1": 416,
+   "crate_2": 216,
+   "crate_3": 48
+  },
+  "farben": 17
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "stuhl_zerbrochen",
+  "masse": [
+   0.48,
+   1.03,
+   0.52
+  ],
+  "unten": 0.0,
+  "dreiecke": 320,
+  "knoten": {
+   "legs": 148,
+   "seat": 60,
+   "back": 112
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "urne_zerbrochen",
+  "masse": [
+   0.4,
+   0.56,
+   0.36
+  ],
+  "unten": 0.0,
+  "dreiecke": 704,
+  "knoten": {
+   "body": 604,
+   "lid": 100
+  },
+  "farben": 12
+ }
+]

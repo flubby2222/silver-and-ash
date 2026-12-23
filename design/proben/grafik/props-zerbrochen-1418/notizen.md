@@ -43,6 +43,26 @@ Die Dreiecke liegen über dem Richtwert für Requisiten (100 bis 400, seit 2026-
 - Kürbis: Die Bruchkante ist gedämpft, wirkt im Raum aber noch blass; die Palette hat kein helles Orange.
 - Aus 10 m trägt nur die Höhe (heil hoch, zerbrochen flach); Eimer und Urne sind dort, heil wie kaputt, kaum zu sehen.
 
+## Runde 2 (Auftrag der Leitung, vor dem ersten Urteil des Menschen)
+
+Fass, Tisch und Eimer unverändert. Die Modelle der Runde 2 liegen in `modell_r2/`, die Blätter heißen `blaetter/r2_*.png`; Runde 1 bleibt vollständig erhalten.
+
+| Stück | Änderung | Maße B × H × T (m) | Dreiecke R1 → R2 |
+|---|---|---|---|
+| Kürbis | Bruchkante in Fruchtfleisch (Akzent Stufe 5), Kerne nicht mehr fast weiß | 0,52 × 0,40 × 0,55 | 696 → 696 |
+| Kistenstapel | eine eingedrückte Kiste mit Loch, dazu wenige Bretter, Leisten und das Seil | 1,30 × 0,73 × 0,70 | 1304 → 680 |
+| Stuhl | Lehne und Sitz ganz, als ein Stück nach vorn eingesackt; Beine gebrochen | 0,48 × 1,03 × 0,52 | 296 → 320 |
+| Urne | Fuß und großer Bauch mit Fries und Henkel, drei gewölbte Scherben, Deckel | 0,40 × 0,56 × 0,36 | 560 → 704 |
+
+Eigenes Urteil: In allen vier Stücken ist Runde 2 besser als Runde 1 und meine Empfehlung, weil aus 2 m wieder zu sehen ist, was es war. Schwächen:
+
+- Stuhl: Die Neigung nach vorn sieht man von vorn kaum; aus 10 m steht fast ein heiler, niedrigerer Stuhl. Liegen kann er in der Grundfläche von 0,48 × 0,53 m nicht.
+- Urne: liest sich eher als gesprungener Krug; die Scherben sind klein und liegen halb unter dem Bauch.
+- Kistenstapel: Das Eindrücken ist schwach, die Kiste wirkt stellenweise wie ein offener Rahmen; die beiden anderen Kisten gehen fast unter.
+- Kürbis: ohne weißen Saum hat der Bruch aus 2 m weniger Kontrast und trägt vor allem über den Umriss.
+
+Nachbauen: beide Skripte mit `-- --runde 2`, `truemmer_pruefen.py` mit `--kaputt modell_r2`.
+
 ## Offene Deutung
 
 „Ragt nicht aus der Zone“ ist streng ausgelegt: Die Trümmer bleiben in der Grundfläche des heilen Stücks. Sollen Scherben weiter fliegen dürfen, ist das eine Entscheidung über die Kollision.

@@ -117,6 +117,14 @@ def bewegen(n, von, matrix):
         f["pts"] = [matrix @ p for p in f["pts"]]
 
 
+def verformen(n, von, fn):
+    """Punkte ab von durch fn(p) ersetzen (eingedrueckt, geschert). Der alte Ort bleibt als Malraum erhalten."""
+    for f in n.flaechen[von:]:
+        if "mal" not in f:
+            f["mal"] = [p.copy() for p in f["pts"]]
+        f["pts"] = [fn(p) for p in f["pts"]]
+
+
 def _punkte(flaechen):
     return [p for f in flaechen for p in f["pts"]]
 
