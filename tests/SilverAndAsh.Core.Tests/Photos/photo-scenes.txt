@@ -195,6 +195,8 @@ crypt-warden-rest-4m | ticks 1 menu None ----- | The showroom's crypt warden at 
 crypt-warden-announce-4m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 4 m in front of it: pole raised, eye red (issue #530).
 crypt-warden-announce-2m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 2 m in front of it - the red eye up close (issue #530).
 showroom-hunter | ticks 1 menu None ----- | The showroom's hunter 5.5 m in front of him with the ghoul on his left and Gorm on his right, moved next to him for the picture: size, texel size and colours side by side (issue #948).
+showroom-hunter-walk | ticks 147 menu None ----- | The showroom's hunter halfway along its walk to its right, seen from 3.5 m before its path: the coat's hem lags behind (issue #1135).
+showroom-hunter-turn | ticks 211 menu None ----- | The showroom's hunter halfway through turning round at the end of its walk, seen from 3.5 m before its path: the coat swings out (issue #1135).
 crypt-warden-enemy-4m | ticks 1 menu None ----- | A crypt warden of the level (not the showroom's) 4 m away in a bare hall, at rest: it has just noticed nobody yet (issue #335).
 crypt-warden-enemy-windup | ticks 900 menu None ----S | A crypt warden of the level drawing back for its wide blow, halfway through the wind-up (issue #335).
 crypt-warden-swing-hit | ticks 900 menu None ----S | A crypt warden of the level in the tick its blow lands, 4 m away in a bare hall: the lantern swung wide, the eye gone out (issue #1331).
