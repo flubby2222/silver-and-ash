@@ -899,6 +899,8 @@ public sealed class PhotoStudio
     /// Turns <paramref name="player"/> to look at <paramref name="point"/> - through the normal look input (as if the
     /// mouse had moved exactly so far).
     /// </summary>
+    internal GeneratedLevel GeneratedFor(int seed) => _levelZero.Build(seed, Balance);
+
     public static void Face(Player player, Vector3 point)
     {
         ArgumentNullException.ThrowIfNull(player);

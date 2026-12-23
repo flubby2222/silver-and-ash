@@ -369,7 +369,7 @@ internal sealed class PhotoRunner
                 {
                     worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
                     Raylib.BeginDrawing();
-                    screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
+                    DrawPhotoScreen(setup);
                     Rlgl.DrawRenderBatchActive();
                     var screen = Raylib.LoadImageFromScreen();
                     Raylib.ExportImage(screen, Path.Combine(clipFolder, $"frame-{frames++:0000}.png"));

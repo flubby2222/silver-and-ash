@@ -254,7 +254,7 @@ public static class MotionScenes
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
-    public static MotionScene? Find(string name) => All.FirstOrDefault(scene => scene.Name == name);
+    public static MotionScene? Find(string name) => All.Concat(SteamTrailerScenes.All).FirstOrDefault(scene => scene.Name == name);
 
     // Gorm's hammer blow and its shock wave (issue #299) in a hall as high as his boss room: Gorm left to fight until
     // he has nearly wound up a hammer blow, then the player put `metres` away from him (behind him if the hall has room
