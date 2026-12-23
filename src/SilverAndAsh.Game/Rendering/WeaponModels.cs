@@ -52,6 +52,9 @@ internal sealed class WeaponModels : IDisposable
     /// <summary>The whole throwing knife, for the flight and for what it sticks in (issue #821).</summary>
     public TexturedModel? Knife { get; private set; }
 
+    /// <summary>Probe of issue #1379: the closed fist on the haft of the club and the whip.</summary>
+    public TexturedModel? Fist { get; private set; }
+
     /// <summary>The model and sleeve of melee weapon <paramref name="kind"/>, or false for the placeholder boxes.</summary>
     public bool TryGetMelee(WeaponKind kind, out TexturedModel weapon, out TexturedModel hand)
     {
@@ -96,6 +99,7 @@ internal sealed class WeaponModels : IDisposable
             TexturedModel.TryLoad(Path.Combine(directory, "pistol_hand.glb"), WeaponPose.HandParts, log));
 
         models.OldHand = TexturedModel.TryLoad(Path.Combine(directory, WeaponPose.OldHandFile), WeaponPose.HandParts, log);
+        models.Fist = TexturedModel.TryLoad(Path.Combine(directory, AxeHoldProbe.FistFile), AxeHoldProbe.FistParts, log);
         models.LoadCrossbow(directory, log);
         models.LoadKnives(directory, log);
         models.LoadLongWeapons(directory, log);
@@ -107,7 +111,7 @@ internal sealed class WeaponModels : IDisposable
             }
 
             var weapon = TexturedModel.TryLoad(Path.Combine(directory, files.Weapon), files.Parts, log);
-            var hand = TexturedModel.TryLoad(Path.Combine(directory, FistHand(kind) ?? files.Hand), WeaponPose.HandParts, log);
+            var hand = TexturedModel.TryLoad(Path.Combine(directory, files.Hand), WeaponPose.HandParts, log);
             var strike = files.StrikeWeapon is { } strikeFile
                 ? TexturedModel.TryLoad(Path.Combine(directory, strikeFile), files.Parts, log)
                 : null;
@@ -129,15 +133,6 @@ internal sealed class WeaponModels : IDisposable
 
         return models;
     }
-
-    // Experiment of issue #1379: the club and the whip with the axe's closed fist on their haft. On integration this
-    // belongs into the table of WeaponPose (the hand file of the entry and SleeveFollowsBend).
-    private static string? FistHand(WeaponKind kind) => kind switch
-    {
-        WeaponKind.Club => "club_faust_hand.glb",
-        WeaponKind.Whip => "whip_faust_hand.glb",
-        _ => null,
-    };
 
     // The stake crossbow's two files: both or neither, so it never shows a bow without its string (the boxes then).
     private void LoadCrossbow(string directory, FileLog? log)
@@ -189,6 +184,7 @@ internal sealed class WeaponModels : IDisposable
     public void Dispose()
     {
         KnifeHand?.Dispose();
+        Fist?.Dispose();
         OldHand?.Dispose();
         Knife?.Dispose();
         foreach (var model in _long.Values)

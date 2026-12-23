@@ -92,6 +92,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     private readonly Matrix4x4[] _whipTurns = new Matrix4x4[WhipPose.Parts.Count];
     private readonly Matrix4x4[] _whipFrames = new Matrix4x4[WhipPose.Parts.Count];
     private readonly Matrix4x4[] _lashFrames = new Matrix4x4[WhipPose.Parts.Count];
+    private readonly WhipChargeProbe _whipProbe = new();   // probe of issue #1379/#983
     private TexturedModel? _lash;   // the whip whose lash is still to be drawn in the world's depth
     private Matrix4x4 _loopMotion;  // the movements for the whip's loop at rest: shrunk a little more (WhipPose.LoopNearer)
 
@@ -115,6 +116,8 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     {
         // The hands' clock holds on a melee hit (issue #1019); flash, blast and smoke are effects and go on.
         _hands.Step(handsSeconds, player);
+        var charge = player.MeleeCharge;
+        _whipProbe.Step(handsSeconds, _hands.Swing, _hands.WindUp, charge.IsCharging, charge.Fraction);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _blast.Step(frameSeconds);
         _smoke.Step(frameSeconds);
@@ -168,22 +171,37 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             var pose = thrust ? BladeThrust.Drawn(_hands.Swing, _hands.WindUp, tremble) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
             var grip = thrust ? BladeThrust.Placed(pose, HandsMotion.ModelMotion(_hands.Soft)) * _camera : pose * modelMotion;
             var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
-            // The club and the whip with the closed fist stand off from the eye at rest (issue #1379, see DrawFistSleeve).
-            var fist = _hands.Melee is WeaponKind.Club or WeaponKind.Whip;
-            var placed = fist ? pose * FistStandOff(t) : pose;
+            // Probe of issue #1379: the club and the whip like the axe with the closed fist.
+            if (_hands.Melee is WeaponKind.Club or WeaponKind.Whip)
+            {
+                var sleeve = AxeHoldProbe.Sleeve(t, _hands.WindUp, tremble);
+                var held = AxeHoldProbe.Haft(WeaponPose.MeleeModel(_hands.Melee)!.Scale) * sleeve;
+                if (models.TryGetStrike(_hands.Melee, out var lash))
+                {
+                    DrawWhip(blade, lash, held, motion, modelMotion, t);
+                }
+                else
+                {
+                    DrawOnePart(blade, held * modelMotion);
+                }
+
+                var turn = WeaponPose.ForearmTurn(sleeve, AxeHoldProbe.Sleeve(0f, 0f, 0f), bladeHand.Rig.Pivots[1], WeaponPose.BladeShoulder);
+                DrawSleeve(bladeHand, sleeve * modelMotion, turn);
+                if (models.Fist is { } fist)
+                {
+                    DrawOnePart(fist, AxeHoldProbe.AxeFistInSleeve * sleeve * modelMotion);
+                }
+
+                return;
+            }
+
             if (models.TryGetStrike(_hands.Melee, out var strike))
             {
-                DrawWhip(blade, strike, bend * placed, motion, modelMotion, t);
+                DrawWhip(blade, strike, bend * pose, motion, modelMotion, t);
             }
             else
             {
-                DrawOnePart(blade, bend * (fist ? placed * modelMotion : grip));
-            }
-
-            if (fist)
-            {
-                DrawFistSleeve(bladeHand, t, tremble, modelMotion);
-                return;
+                DrawOnePart(blade, bend * grip);
             }
 
             DrawSleeve(bladeHand, thrust ? grip : WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
@@ -217,72 +235,81 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             new Vector3(0.016f, 0.005f, 0.15f), Silver);
     }
 
-    // Issue #1379 round 7, the club and the whip with the closed fist. Where weapon and hand rest (camera space, metres) and how much
-    // the whole is drawn towards the eye there (no change of the picture, keeps the whip within the reach). At the hit: how far weapon and
-    // hand are raised, so the cuff stays in the picture, the roll of the fist about the haft, and how far the forearm turns at most
-    // against the hand (today's hand: 47 degrees).
-    private static readonly Vector3 FistStandOffAtRest = new(-0.004f, -0.010f, 0.075f);
-    private const float FistStandOffShrink = 0.075f;
-    private const float FistHitLift = 0.03f;
-    private const float FistRollDegrees = -20f;
-    private const float FistForearmDegrees = 47f;
-
-    // Probe of issue #1379: the sleeve of the closed fist, bent with the club head like the weapon, the forearm turned towards the shoulder.
-    // Round 7: into the blow the fist rolls about the haft, so the butt comes free of the cuff, and the forearm bends no further against the
-    // hand than FistForearmDegrees. Drawing only: the pose of the weapon at the hit, its timing and its reach stay.
-    private void DrawFistSleeve(TexturedModel sleeve, float t, float tremble, Matrix4x4 modelMotion)
-    {
-        var files = WeaponPose.MeleeModel(_hands.Melee)!;
-        var blow = Math.Clamp(t, 0f, 1f);
-        Matrix4x4 Bent(float swing, float windUp, float shake) =>
-            WeaponPose.ClubBend(swing, windUp) * WeaponPose.RestTurn(files, swing) * WeaponPose.MeleeGrip(_hands.Melee, swing, windUp, shake);
-        var now = Matrix4x4.CreateRotationZ(Deg(FistRollDegrees) * blow) * Bent(t, _hands.WindUp, tremble);
-        var turn = WeaponPose.ForearmTurn(now, Bent(0f, 0f, 0f), sleeve.Rig.Pivots[1], WeaponPose.BladeShoulder);
-        DrawSleeve(sleeve, now * FistStandOff(t) * modelMotion, AtMost(turn, Deg(FistForearmDegrees)));
-    }
-
-    // Where the fist and its weapon are drawn against the pose of Core: standing off from the eye at rest and in the wind-up, raised at
-    // the hit.
-    private static Matrix4x4 FistStandOff(float t)
-    {
-        var blow = Math.Clamp(t, 0f, 1f);
-        var shift = Vector3.Lerp(FistStandOffAtRest, new Vector3(0f, FistHitLift, 0f), blow);
-        return Matrix4x4.CreateTranslation(shift) * Matrix4x4.CreateScale(1f - (FistStandOffShrink * (1f - blow)));
-    }
-
-    // The same turn, cut short at the given angle.
-    private static Matrix4x4 AtMost(Matrix4x4 turn, float radians)
-    {
-        var q = Quaternion.CreateFromRotationMatrix(turn);
-        var angle = 2f * MathF.Acos(Math.Clamp(MathF.Abs(q.W), 0f, 1f));
-        return angle <= radians ? turn : Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Quaternion.Identity, q, radians / angle));
-    }
-
     // The whip (issue #786): the rest file with its loop, whirling while charging, drawn whole with the weapons (the loop
     // a little nearer, WhipPose.LoopNearer); or the strike file while a swing is out, its lash rolling out. Then only the
     // handle is drawn with the weapons: the lash reaches metres into the world, so it is posed unshrunk (the same
     // picture) and drawn after the weapons' depth, in the world's (DrawLash).
     private void DrawWhip(TexturedModel rest, TexturedModel strike, Matrix4x4 pose, Matrix4x4 motion, Matrix4x4 modelMotion, float t)
     {
-        if (!WhipPose.ShowsStrike(_hands.Swing, t))
+        // Probe of issue #1379: the charge of issue #983. The loop and the lash turn as with the in-game handle, moved to the
+        // tip of the handle now held like the axe's haft.
+        var reference = WhipChargeProbe.LoopReference(t, _hands.WindUp, _hands.Tremble);
+        if (_hands.Swing >= 1f)
         {
-            WhipPose.RestTurns(_hands.Whirl, _whipTurns);
+            _whipProbe.RestTurns(_whipTurns);
             rest.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
             rest.DrawPart(0, _whipFrames[0]);
-            rest.Rig.Pose(_whipTurns, pose * _loopMotion, _lashFrames);
-            for (var part = 1; part < _lashFrames.Length; part++)
-            {
-                rest.DrawPart(part, _lashFrames[part]);
-            }
-
+            DrawLoop(rest, pose * _loopMotion, reference * _loopMotion);
             return;
         }
 
-        WhipPose.LashTurns(_hands.Swing, _whipTurns);
+        var aim = _whipProbe.LashTurns(_hands.Swing, _whipTurns);
         strike.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
         strike.DrawPart(0, _whipFrames[0]);
-        strike.Rig.Pose(_whipTurns, pose * motion, _lashFrames);
+        if (_hands.Swing < 0.08f)
+        {
+            // The small coil right after the release: drawn with the weapons, as the loop at rest.
+            DrawLoop(strike, pose * _loopMotion, reference * _loopMotion);
+            return;
+        }
+
+        MoveLash(strike, pose * motion, reference * motion, aim);
         _lash = strike;
+    }
+
+    // Every part of the lash after the handle: posed on the reference handle, then moved so it starts at the drawn handle
+    // and, stretched out, still ends at the same point.
+    private const float LoopHangDegrees = -80f;
+
+    private void MoveLash(TexturedModel whip, Matrix4x4 handle, Matrix4x4 reference, float aim)
+    {
+        whip.Rig.Pose(_whipTurns, handle, _whipFrames);
+        var root = _whipFrames[1].Translation;   // frames are pivot-relative
+        whip.Rig.Pose(_whipTurns, reference, _lashFrames);
+        var from = _lashFrames[1].Translation;
+        var last = _lashFrames.Length - 1;
+        var tip = _lashFrames[last].Translation;
+        var move = Matrix4x4.CreateTranslation(root - from);
+        var have = tip - from;
+        var want = tip - root;
+        var turn = Matrix4x4.Identity;
+        var axis = Vector3.Cross(have, want);
+        if (aim > 0f && axis.LengthSquared() > 1e-10f)
+        {
+            var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(have), Vector3.Normalize(want)), -1f, 1f));
+            turn = Matrix4x4.CreateTranslation(-root) *
+                Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(axis), angle * aim) *
+                Matrix4x4.CreateTranslation(root);
+        }
+
+        // Charged, the handle is raised out of the picture: the loop swings round the tip into the view.
+        var hang = LoopHangDegrees * _hands.WindUp * (1f - aim) * MathF.PI / 180f;
+        var round = Matrix4x4.CreateTranslation(-root) *
+            Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, _camera)), hang) *
+            Matrix4x4.CreateTranslation(root);
+        for (var part = 1; part < _lashFrames.Length; part++)
+        {
+            _lashFrames[part] = _lashFrames[part] * move * turn * round;
+        }
+    }
+
+    private void DrawLoop(TexturedModel whip, Matrix4x4 handle, Matrix4x4 reference)
+    {
+        MoveLash(whip, handle, reference, 0f);
+        for (var part = 1; part < _lashFrames.Length; part++)
+        {
+            whip.DrawPart(part, _lashFrames[part]);
+        }
     }
 
     // The whip's lash, in the world's depth: walls in front of it hide it.
