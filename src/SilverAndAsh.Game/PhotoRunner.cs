@@ -171,7 +171,7 @@ internal sealed class PhotoRunner
         TimeWriting(scene);
 
         // Let the recording go, so the next scene starts as this one did.
-        clips.AfterDrawing(settings with { RecordClips = false }, session.GameWorld, playing: false, 0f);
+        clips.Record(settings with { RecordClips = false }, session.GameWorld, playing: false, 0f);
         GC.Collect();
     }
 
@@ -224,12 +224,17 @@ internal sealed class PhotoRunner
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
         Raylib.BeginDrawing();
-        screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
-        if (recording is not null)
-        {
-            clips.AfterDrawing(recording, session.GameWorld, playing: true, SimulationClock.SecondsPerTick);
-        }
-
+        ClipFrameOrder.Draw(
+            recording?.ClipWithoutHud == true,
+            screenPainter.DrawPicture,
+            drawHud: () => screenPainter.DrawHud(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false),
+            takePicture: () =>
+            {
+                if (recording is not null)
+                {
+                    clips.Record(recording, session.GameWorld, playing: true, SimulationClock.SecondsPerTick);
+                }
+            });
         Raylib.EndDrawing();
         return System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
