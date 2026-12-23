@@ -187,6 +187,12 @@ public sealed class HudLayout
     /// </summary>
     public int TopLeftBottom => LevelHintTop() + _font.CapHeight + 1;
 
+    /// <summary>
+    /// The line of the canvas the boss frame ends on, ornament and all: the same on every canvas, in a boss fight or not.
+    /// The notice after F9 starts under it (<see cref="ClipNoticeLayout"/>).
+    /// </summary>
+    public int BossBottom => Spacing - _parts["frame_boss"].Body.Y + _parts["frame_boss"].Height;
+
     /// <summary>The rectangle a placed part covers.</summary>
     public HudRect Bounds(HudPlacedPart part) => new(part.X, part.Y, part.Width, _parts[part.Name].Height);
 

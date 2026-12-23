@@ -260,7 +260,10 @@ internal sealed class GameStart : IDisposable
             () => hud?.Dispose(),
             PixelText.Unload,
             MenuArt.Unload,
-            Raylib.CloseWindow])
+            Raylib.CloseWindow,
+
+            // Last, with the window gone: a GIF that is still being written is finished (issue #1039).
+            () => Clips?.FinishWriting()])
         {
             try
             {
