@@ -26,7 +26,8 @@ Für das Spiel gelten die Namen aus `docs/glossar.md`.
 
 ## Ergebnis
 
-- Ein Bildbericht mit höchstens fünf Kandidaten und einer Top-Empfehlung, außerhalb des Repositorys.
+- Ein Protokoll im Repository: `docs/qualitaet/architektur-<datum>.md` mit höchstens zehn Befunden. Form und Grenzen stehen in `docs/qualitaet/README.md`, Abschnitt *Architektur-Durchsicht*.
+- Dazu für den Menschen ein Bildbericht mit höchstens fünf Kandidaten und einer Top-Empfehlung, außerhalb des Repositorys.
 - Der CRAP-Bericht für `Core` (`python tools/crap-report.py`) als zweite Quelle.
 - Nach dem Urteil des Menschen: Aufräum-Issues.
 
