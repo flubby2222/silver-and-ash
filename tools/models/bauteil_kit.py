@@ -43,11 +43,24 @@ def reihen():
 
 
 REIHEN = reihen()
-# Zwei Reihen, die im Spiel schon angenommen sind, aber nicht in der Hauptpalette stehen (EnvironmentPaletteTests):
-# Holz der Tuerfluegel (Farbregel 7, hier ohne die Zwischentoene) und das neutrale Eisen K2 des Fallgitters. Im Raum verglichen
-# (#1401, Runde 2): Reihe Holz wird im Laternenlicht rot, Altholz oliv, Reihe Eisen neben dem rosigen Stein blau.
-REIHEN["Tür Holz"] = [(16, 12, 16), (36, 30, 32), (65, 54, 45), (84, 70, 58), (101, 84, 69)]
-REIHEN["Gitter Eisen"] = [(32, 32, 33), (62, 62, 63), (104, 104, 106), (148, 148, 151)]
+# Reihen, die im Spiel schon angenommen sind, aber nicht in der Hauptpalette stehen (EnvironmentPaletteTests): Holz der
+# Tuerfluegel (Farbregel 7) samt seinen Zwischentoenen, aus denen die Maserung entsteht, und das neutrale Eisen K2 des
+# Fallgitters. Im Raum verglichen (#1401): Reihe Holz wird im Laternenlicht rot, Altholz oliv, Reihe Eisen neben dem Stein blau.
+# Das Holz der Tuer liegt hier zwei bis drei Werte tiefer im Gruen (Runde 3): grosse Holzflaechen wirkten neben dem rosigen
+# Stein sonst gelblich. Weiter ins Rote (72, 46, 32) war zu viel.
+REIHEN["Tür Holz"] = [(16, 12, 16), (37, 29, 32), (66, 52, 45), (84, 67, 58), (93, 74, 64), (101, 81, 69), (110, 89, 76)]
+# Drei Farbfassungen fuer Schmiedeeisen, je sechs Stufen und zwei Roststufen (Schalter: EISEN[0]). Verglichen in #1401, Runde 3;
+# das neutrale Gitter Eisen (Fallgitter K2) aus Runde 2 wirkte neben dem rosigen Stein gruenlich.
+#   stein      dunkle Stufen der Hauptreihe Stein: ganz in der Palette, sieht aber aus wie duenner Stein
+#   rusteisen  Reihe Rusteisen der Prop-Palette (#1399): neben dem Stein gelblich
+#   mitte      sechs Zwischentoene genau zwischen den beiden: neutral bis leicht warm (Empfehlung, Abweichung von der Palette)
+ROST = [(49, 32, 26), (72, 46, 32)]
+_STEIN = [(16, 11, 20), (38, 34, 40), (52, 46, 54), (71, 61, 66), (95, 81, 88), (123, 105, 113)]
+_RUSTEISEN = [(20, 19, 22), (34, 32, 35), (50, 47, 49), (69, 64, 63), (92, 85, 80), (119, 111, 102)]
+REIHEN["Eisen stein"] = _STEIN + ROST
+REIHEN["Eisen rusteisen"] = _RUSTEISEN + ROST
+REIHEN["Eisen mitte"] = [tuple((x + y) // 2 for x, y in zip(p, q)) for p, q in zip(_STEIN, _RUSTEISEN)] + ROST
+EISEN = ["mitte"]
 
 
 def boden_stufen(datei="catacomb_floor.png"):
@@ -98,26 +111,119 @@ def mauer(U, V, dichte, basis, lage=0.25, laenge=0.75, fuge=-5, samen=1, versatz
     return np.where((fv < 1) | (fu < 1), np.where(offen > 0.12, basis + fuge, basis - 2), s)
 
 
-def bretter(U, V, dichte, basis, breite=0.25, laenge=2.0, samen=3, naegel=0.0, unruhe=0.05, hell=0.12, fuge=1):
-    """Holz: U laeuft mit der Faser. Einzelne Bretter eine Stufe heller, wenige lange Straehnen eine Stufe dunkler; keine
-    hellen Striche (sie machen das Holz unruhig, Urteil zu #1401). Fugen und Nagelkoepfe dunkler, Stoesse versetzt."""
-    brett = np.floor(V / breite + 1e-6)
-    x = (U + zufall(brett, samen=samen) * laenge) / laenge if laenge else 0 * U
-    stoss = np.floor(x)
-    ton = zufall(brett, stoss, samen=samen + 1)
-    pv = np.floor(V * dichte / 2)                                            # Straehnen zwei Texel breit (Regel 33)
-    a = zufall(pv, np.floor((U + zufall(pv, samen=samen + 2)) * dichte / 40), stoss, samen=samen + 3)
-    grund = basis + np.where(ton < hell, 1, 0)
-    s = grund + np.where(a < unruhe, -1, 0)
-    fv = (V / breite - brett) * breite * dichte
-    s = np.where(fv < 1, basis - fuge, s)
+def welle(x, y, *zellen, samen=0):
+    """Weiches Rauschen -1..1 ueber dem Einheitsgitter; zellen = weitere ganze Zahlen (Brett), die den Verlauf trennen."""
+    i, j = np.floor(x), np.floor(y)
+    a, b = x - i, y - j
+    a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b)
+    z = lambda k, l: zufall(i + k, j + l, *zellen, samen=samen)                                       # noqa: E731
+    return 2 * ((z(0, 0) * (1 - a) + z(1, 0) * a) * (1 - b) + (z(0, 1) * (1 - a) + z(1, 1) * a) * b) - 1
+
+
+# Zwei Fassungen der Holzmalerei (#1401, Runde 3). maser: Hub der Maserung in Stufen, aeste: Anteil der 0,9-m-Abschnitte mit Ast,
+# risse: Anteil der Brettenden mit Riss, ton: Unterschied zwischen den Brettern, kante: Anteil heller, abgenutzter Kanten.
+HOLZFASSUNGEN = {
+    "massvoll": dict(maser=1.0, aeste=0.22, risse=0.30, ton=0.55, kante=0.35, tief=-1),
+    "detailliert": dict(maser=1.75, aeste=0.50, risse=0.70, ton=0.8, kante=0.6, tief=-2),
+}
+HOLZ = ["detailliert"]
+
+
+def maser(U, V, d, grund, breite=99.0, laenge=0, samen=3, naegel=0.0, runden=1, dichte=1.0):
+    """Gemaltes Holz in nahen Stufen: U laeuft mit der Faser. Jedes Brett hat eigene Maserung, die um seine Aeste herumlaeuft,
+    Risse von den Enden her, eine helle abgenutzte Kante, eine Schattenkante an der Fuge und auf Wunsch Naegel ueber den Balken.
+    laenge: Bretter gestossen (sonst ein Balken von Rand zu Rand der Insel); runden: nach so vielen Brettern wiederholt es sich."""
+    q = HOLZFASSUNGEN[HOLZ[0]]
+    reihe = np.floor(V / breite + 1e-6)
     if laenge:
-        s = np.where((x - stoss) * laenge * dichte < 1, basis - fuge, s)
+        x = (U + np.round(zufall(reihe, samen=samen) * laenge * 8) / 8) / laenge
+        stoss = np.floor(x + 1e-6)
+        fu, lang = (x - stoss) * laenge * d, laenge * d
+        stoss = stoss % runden
+        fv, hoch = (V / breite - reihe) * breite * d, breite * d
+    else:
+        stoss = 0 * U
+        reihe = 0 * U + np.floor(V.min() * 100)
+        fu, lang = (U - U.min()) * d, (U.max() - U.min()) * d
+        fv, hoch = (V - V.min()) * d, (V.max() - V.min()) * d
+    fu, fv = np.floor(fu + 1e-4) + 0.5, np.floor(fv + 1e-4) + 0.5
+    b = (reihe, stoss)
+    # Aeste: je Abschnitt hoechstens einer; die Fasern weichen ihm aus
+    ab = 56.0
+    zelle = np.floor(fu / ab)
+    da = zufall(zelle, *b, samen=samen + 21) < q["aeste"]
+    ku = (zelle + 0.35 + 0.3 * zufall(zelle, *b, samen=samen + 22)) * ab
+    kv = hoch * (0.25 + 0.5 * zufall(zelle, *b, samen=samen + 23))
+    gross = 1.1 + 1.1 * zufall(zelle, *b, samen=samen + 24)
+    du, dv = fu - ku, fv - kv
+    aus = np.where(da, (gross + 1.2) * np.exp(-(du / (7 + 3 * gross)) ** 2) * np.exp(-np.abs(dv) / 7), 0)
+    h = dv - np.sign(dv) * np.minimum(np.abs(dv), aus) + kv + 2.2 * welle(fu / 44, 0 * fu, *b, samen=samen + 25)
+    # Fasern: Linien gleicher Hoehe h, in langen Stuecken staerker und schwaecher
+    m = 0.62 * welle(h / 1.9, fu / 90, *b, samen=samen + 26) + 0.55 * welle(h / 3.6, fu / 34, *b, samen=samen + 27)
+    s = grund + (zufall(*b, samen=samen + 28) * 2 - 1) * q["ton"] + q["maser"] * dichte * m * 1.25
+    s = np.clip(np.round(s), max(2, grund + q["tief"]), grund + 2)
+    r = np.hypot(du / 1.5, dv)
+    s = np.where(da & (r < gross + 1), grund, s)
+    s = np.where(da & (r < gross), 2, s)
+    s = np.where(da & (r < gross - 1.2), 1, s)
+    # Kanten: oben abgenutzt und heller, unten Schatten der Fuge
+    if laenge:
+        s = np.where((fv > 1) & (fv < 2) & (zufall(np.floor(fu / 9), *b, samen=samen + 29) < q["kante"]), s + 1, s)
+        s = np.where(fv > hoch - 1, s - 1, s)
+    # Risse von den Enden her
+    for ende, e in ((fu, 0), (lang - fu, 1)):
+        w = 5 + 20 * zufall(*b, samen=samen + 30 + e) ** 2
+        rv = hoch * (0.2 + 0.6 * zufall(*b, samen=samen + 32 + e)) + np.round(0.9 * welle(fu / 16, 0 * fu, *b, samen=samen + 34))
+        hier = (zufall(*b, samen=samen + 36 + e) < q["risse"]) & (ende < w)
+        s = np.where(hier & (np.abs(fv - rv) < 0.51), np.where(ende < 0.45 * w, 1, 2), s)
+        s = np.where(hier & (fv - rv >= 0.51) & (fv - rv < 1.51), s + 1, s)
     if naegel:
-        fu = np.abs((U / naegel + 0.5) % 1 - 0.5) * naegel * dichte
-        s = np.where((fu < 1.01) & (np.abs(fv - breite * dichte / 2) > breite * dichte * 0.2)
-                     & (np.abs(fv - breite * dichte / 2) < breite * dichte * 0.2 + 2), grund - 1, s)
+        nu = np.floor((U / naegel % 1 - 0.5) * naegel * d + 1e-4)                   # Balken in der Mitte jedes Abschnitts
+        for k, ort in enumerate((0.24, 0.76)):
+            nv = np.floor(fv) - np.floor(hoch * ort)
+            n = nu - np.round(1.4 * zufall(np.floor(U / naegel), *b, samen=samen + 38 + k))     # von Hand gesetzt, nicht auf Schnur
+            s = np.where((np.abs(n) < 2) & (np.abs(nv) < 1) | (n == 0) & (nv == 1), np.minimum(s, grund - 1), s)
+            s = np.where((n == 0) & (nv == 0), 1, s)
+    if laenge:
+        s = np.where(fv < 1, 1, s)
+        s = np.where(fu < 1, 1, s)
+        s = np.where((fu > 1) & (fu < 2) & (fv > 1), np.maximum(s - 1, 2), s)
     return s
+
+
+def eisen(U, V, N, d, stab=False):
+    """Geschmiedetes Eisen: Hammerschlaege als flache Felder, Ober- und Schmalseiten eine Stufe heller. stab: U laeuft am Stab
+    entlang; dann liegt auf einer Laengskante ein durchgehendes Licht und auf der anderen Schatten. So steht der Stab auch 9 m
+    entfernt vor dunklem wie vor hellem Grund, ohne dass er leuchtet."""
+    seite = (N[..., 1] > 0.6) | (np.abs(N[..., 0]) > 0.7)
+    s = np.where(seite, 4, 3)
+    if not stab:
+        return s + (zufall(np.floor(U * d / 6), np.floor(V * d / 4), samen=95) > 0.8) - (zufall(np.floor(U * d / 5), np.floor(V * d / 4), samen=96) > 0.86)
+    v = np.floor((V - V.min()) * d + 1e-4) - RAND
+    n = np.floor((V.max() - V.min()) * d + 1e-4) + 1 - 2 * RAND
+    u = np.floor((U - U.min()) * d + 1e-4)
+    schlag = zufall(np.floor((u + 2 * v) / 6), np.floor(v / 3), int(n), samen=97)
+    s = s + (schlag > 0.82) - (schlag < 0.14)
+    s = np.where(v < 2, np.where(zufall(np.floor(u / 7), int(n), samen=98) < 0.85, 5, 4), s)
+    return np.where(v >= n - 1, 2, s)
+
+
+def stirnholz(U, V, d, grund, samen=5):
+    """Balkenkopf: Jahresringe um ein Mark neben der Mitte, ein Trockenriss vom Mark zum Rand."""
+    u, v = np.floor((U - U.min()) * d) + 0.5, np.floor((V - V.min()) * d) + 0.5
+    b, t = u.max() + 0.5, v.max() + 0.5
+    mu, mv = b * 0.4, t * 0.42
+    r = np.hypot(u - mu, v - mv) + 0.5 * welle(u / 5, v / 5, samen=samen)
+    s = grund + np.where((r / 2.6) % 1 < 0.42, -1, np.where((r / 5.2) % 1 > 0.7, 1, 0))
+    w = np.arctan2(v - mv, u - mu)
+    s = np.where((np.abs(w - 0.7) * r < 0.6) & (r > 1), 2, s)
+    return np.where(r < 1.1, 1, np.maximum(s, 2))
+
+
+def laufspur(P, d, halb):
+    """+1 in der ausgetretenen Mitte (|x| < halb), mit ausgefranstem Rand."""
+    x = np.abs(P[..., 0]) + 0.14 * (zufall(np.floor(P[..., 0] * d / 8), np.floor(P[..., 2] * d / 2), samen=63) - 0.5)
+    return np.where(x < halb, 1, np.where(x > halb + 0.22, -1, 0))
 
 
 BODEN = {}
@@ -163,13 +269,19 @@ ARTEN = {
                                                                    versatz=False)),
     "tritt": ("Stein", 2, 14, 4.0, 2, lambda U, V, P, N, d: tritt(U, V, P, d)),
     "boden": ("Stein", 1, 14, 4.0, 2, m_boden),
-    "holz": ("Tür Holz", 0, 4, 1.3, 1, lambda U, V, P, N, d: bretter(U, V, d, 2, breite=9.0, laenge=0, samen=71, hell=0)),
-    # ohne Lichtkante: sie wuerde an jeder Modulfuge eine helle Linie quer durch den Belag ziehen
-    "diele": ("Tür Holz", 0, 4, 1.3, 0, lambda U, V, P, N, d: bretter(U, V, d, 2, breite=0.25, laenge=2.0, samen=81, unruhe=0.04, naegel=1.0)),
-    "hirn": ("Tür Holz", 0, 4, 1.3, 1, lambda U, V, P, N, d: 0 * U + 1),
-    # Vorderseite dunkel, Ober- und Schmalseiten eine Stufe heller: so steht der Stab vor dunklem und vor hellem Grund.
-    # Helle Kanten je Texel loesen duenne Staebe vor hellem Stein auf (verglichen in #1401, Runde 2).
-    "eisen": ("Gitter Eisen", 0, 3, 1.0, 0, lambda U, V, P, N, d: 1 + ((N[..., 1] > 0.6) | (np.abs(N[..., 0]) > 0.7))),
+    # Holz. Letzter Wert: so tief dunkelt der Schatten hoechstens; nur gemalte Fugen, Risse und Naegel sind dunkler. Sonst
+    # verschwinden Balkenunterseiten und Wangen im Raumlicht (Urteil zu Runde 2).
+    "holz": ("Tür Holz", 0, 6, 1.4, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=71), 2),
+    "wange": ("Tür Holz", 0, 6, 1.6, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=171, dichte=1.1), 2),
+    "stufe": ("Tür Holz", 0, 6, 1.6, 1, lambda U, V, P, N, d: maser(U, V, d, 4, samen=271, dichte=0.8) + laufspur(P, d, 0.32) * (N[..., 1] > 0.6), 2),
+    # Belag ohne Lichtkante: sie wuerde an jeder Modulfuge eine helle Linie quer durch den Boden ziehen
+    "diele": ("Tür Holz", 0, 6, 1.3, 0, lambda U, V, P, N, d: maser(U, V, d, 4, breite=0.25, laenge=2.0, samen=81, naegel=0.5, runden=2), 2),
+    "diele_u": ("Tür Holz", 0, 6, 1.6, 0, lambda U, V, P, N, d: maser(U, V, d, 4, breite=0.25, laenge=2.0, samen=91, dichte=0.8), 2),
+    "fuge": ("Tür Holz", 0, 2, 0.6, 0, lambda U, V, P, N, d: 0 * U + 1),
+    "hirn": ("Tür Holz", 0, 6, 1.3, 1, lambda U, V, P, N, d: stirnholz(U, V, d, 3), 2),
+    "eisen": ("Eisen", 1, 5, 1.4, 1, lambda U, V, P, N, d: eisen(U, V, N, d)),
+    "eisenstab": ("Eisen", 1, 5, 1.4, 0, lambda U, V, P, N, d: eisen(U, V, N, d, True)),
+    "eisenfuss": ("Eisen", 2, 5, 1.0, 1, lambda U, V, P, N, d: eisen(U, V, N, d)),   # grosse Flaeche nah am Auge: weder schwarz noch Rostflecken
     "stern": ("Stein", 2, 14, 3.0, 2, lambda U, V, P, N, d: stern(P, d)),
     "verdeckt": ("Stein", 2, 2, 0.0, 0, lambda U, V, P, N, d: 0 * U + 2),
 }
@@ -249,7 +361,9 @@ class Stueck:
         self.f(p, art, uv=[(u - mu, v - mv) for u, v in uv], insel=insel, dichte=dichte)
         self.flaechen[-1]["off"] = (mu, mv + 0.07 * len(self.flaechen))
 
-    def quader(self, lo, hi, art, deckel=None, insel=None, dichte=1.0, faser=None, oben=None, unten=None):
+    def quader(self, lo, hi, art, deckel=None, insel=None, dichte=1.0, faser=None, oben=None, unten=None, zu=()):
+        """zu: nur mit faser, Seiten ohne Platz im Atlas. Faser in z: 0 unten, 1 +x, 2 oben, 3 -x; in x: 0 hinten, 1 oben, 2 vorn, 3 unten;
+        in y: 0 hinten, 1 +x, 2 vorn, 3 -x."""
         x0, y0, z0 = lo
         x1, y1, z1 = hi
         if faser is not None:
@@ -264,7 +378,8 @@ class Stueck:
                 ecke.append(q)
             w = np.zeros(3)
             w[ax] = hi[ax] - lo[ax]
-            return self.prisma(ecke, w, art, deckel or "hirn", insel, dichte, faser=faser)
+            return self.prisma(ecke, w, art, deckel or "hirn", insel, dichte, faser=faser,
+                               seiten=["verdeckt" if i in zu else art for i in range(4)] if zu else None)
         self.koerper()
         e = lambda *i: None if insel is None else (insel,) + i                                       # noqa: E731
         for n, z in enumerate((z0, z1)):
@@ -495,11 +610,15 @@ def backen(st, umfeld=(), boden=False, schattierung=True, dichte=DICHTE, schmutz
         if schattierung and k != "verdeckt":
             ao = _verdeckung(F["P"], F["N"], bvh, kugel)
         for art in sorted(set(F["art"].ravel())):
-            reihe, lo, hi, amp, kante, muster = ARTEN[art]
+            reihe, lo, hi, amp, kante, muster = ARTEN[art][:6]
             hier = F["art"] == art
             s = np.asarray(muster(U, V, F["P"], F["N"], d), float)
+            roh, holz = s, len(ARTEN[art]) > 6
             if schattierung and amp:
                 wolke = zufall(np.floor(U * d / 2), np.floor(V * d / 2), samen=7) - 0.5
+                if holz:                                       # Schatten laufen mit der Faser aus, statt in Bloecken zu springen
+                    ao = _laengs_weich(ao, 6)
+                    wolke = zufall(np.floor(U * d / 11 + V * d * 0.37), np.floor(V * d), samen=7) - 0.5
                 s = s - np.round(ao * amp + 0.35 * wolke * (ao > 0.12))
                 if boden:
                     y = F["P"][..., 1]
@@ -513,8 +632,18 @@ def backen(st, umfeld=(), boden=False, schattierung=True, dichte=DICHTE, schmutz
                         nah = ab < 1.3 / d
                         plus = kante if oben > -0.3 else kante - 1
                         luecke = zufall(np.floor(U * d / 5), np.floor(V * d / 5), samen=17) > 0.10
+                        if holz:                               # abgenutzte Kante: eine Stufe ueber der Maserung, in langen Stuecken
+                            luecke = zufall(np.floor(U * d / 14), np.floor(V * d / 14), samen=17) < 0.7
+                            s = np.where(nah & (ao < 0.4) & luecke, np.maximum(s, np.round(roh) + plus), s)
+                            continue
                         s = np.where(nah & (ao < 0.55) & luecke, np.maximum(s, np.round(np.median(s[hier]) + plus - 2 * ao)), s)
+            if holz:
+                s = np.maximum(s, np.minimum(roh, ARTEN[art][6]))
             s = np.clip(np.round(s), lo, hi).astype(int)
+            if reihe == "Eisen":                               # Rost nur in den Verbindungen, wo Wasser stehen bleibt
+                reihe += " " + EISEN[0]
+                rost = zufall(np.floor(U * d / 4), np.floor(V * d / 3), samen=19)
+                s = np.where((art != "eisenfuss") & (ao > 0.42) & (rost < 0.26), np.where((rost < 0.05) & (ao < 0.6), 7, 6), s)
             x, y = platz[k]
             bild[y:y + t, x:x + b][hier] = farben[reihe][s][hier]
     uv = []
@@ -524,6 +653,12 @@ def backen(st, umfeld=(), boden=False, schattierung=True, dichte=DICHTE, schmutz
         uv.append([((u * dd[k] - ecke[k][0] + RAND + x) / w, (v * dd[k] - ecke[k][1] + RAND + y) / h) for u, v in f["uv"]])
     bericht = dict(atlas=(w, h), farben=len({tuple(c) for c in bild.reshape(-1, 3).astype(int)}))
     return bild, uv, netze, bericht
+
+
+def _laengs_weich(a, n):
+    """Gleitendes Mittel ueber 2n + 1 Texel in Faserrichtung (u), am Rand fortgesetzt."""
+    q = np.cumsum(np.pad(a, ((0, 0), (n + 1, n)), mode="edge"), axis=1)
+    return (q[:, 2 * n + 1:] - q[:, :-2 * n - 1]) / (2 * n + 1)
 
 
 def _verdeckung(P, N, bvh, kugel):

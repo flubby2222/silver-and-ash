@@ -2,6 +2,8 @@
 15 Bit und 4x4-Punktmuster wie im Spiel (tools/models/psx.py), aber ohne Fackeln, Effekte und HUD.
 
 Aufruf wie modelle_bauen.py: ... --python bilder.py -- <Zielordner> <Bild> [<Bild> ...]; ohne Bild werden alle gebaut.
+Vergleichsbilder brauchen Ordner aus Umgebungsvariablen: VORHER (szenen.py und modelle/ der Vorrunde, Commit e692e1ed),
+MASSVOLL (Holzteile mit kit.HOLZ[0] = "massvoll"), EISEN (Unterordner stein, rusteisen, mitte: gebaut mit kit.EISEN[0]), OHNE.
 """
 
 import importlib.util
@@ -123,8 +125,28 @@ def foto(ort, ziel, groesse=(854, 480), art="spiel", winkel=70, ortho=None, hell
 
 
 def szene(liste, ordner=MODELLE):
+    """Teile aufstellen; was der Ordner nicht enthaelt, kommt aus modelle/."""
     for name, ort, grad in liste:
-        stelle(name, ort, grad, ordner)
+        stelle(name, ort, grad, ordner if os.path.exists(os.path.join(ordner, name + ".glb")) else MODELLE)
+
+
+def vorher():
+    """(szenen.py, Modellordner) der Vorrunde."""
+    alt = importlib.util.spec_from_file_location("szenen_alt", os.path.join(os.environ["VORHER"], "szenen.py"))
+    modul = importlib.util.module_from_spec(alt)
+    alt.loader.exec_module(modul)
+    return modul, os.path.join(os.environ["VORHER"], "modelle")
+
+
+def reihen(fassungen, kameras, groesse=(640, 360)):
+    """Je Fassung (Text, Szenenliste, Ordner) eine Zeile, je Kamera (Text, Ort, Ziel[, Blickwinkel]) eine Spalte."""
+    f = []
+    for t, liste, ordner in fassungen:
+        leer()
+        raum(8)
+        szene(liste, ordner)
+        f += [leiste(foto(k[1], k[2], groesse, winkel=k[3] if len(k) > 3 else 70), "%s: %s" % (t, k[0])) for k in kameras]
+    return tafel(f, len(kameras))
 
 
 def mit_text(bild, zeile):
@@ -291,22 +313,106 @@ def _grund(ordner, zeile):
 @bild
 def eisen_vor_grund():
     """Vorher und nachher vor dunklem und hellem Grund."""
-    return np.concatenate([_grund(os.path.join(os.environ["VORHER"], "modelle"), "Vorher (Runde 1): 4 m, 9 m mit engerem Blickwinkel"), _grund(MODELLE, "Nachher (Runde 2)")], axis=0)
+    return np.concatenate([_grund(vorher()[1], "Runde 2: 4 m, 9 m mit engerem Blickwinkel"), _grund(MODELLE, "Runde 3")], axis=0)
+
+
+FASSUNGEN = (("stein", "A Stufen der Reihe Stein"), ("rusteisen", "B Rusteisen (Props)"), ("mitte", "C Mitte aus A und B (Empfehlung)"))
+
+
+@bild
+def eisen_farben():
+    """Drei Farbfassungen im selben Raumlicht, dazu Runde 2."""
+    alt, ordner = vorher()
+    wahl = ("holz_unterzug", "eisen", "stein")
+    f = [("Runde 2", alt.raum8(*wahl), ordner)] + [(t, szenen.raum8(*wahl), os.path.join(os.environ["EISEN"], k)) for k, t in FASSUNGEN]
+    return reihen(f, [("3 m", (3.0, 4.6, -4.4), (0.6, 3.4, -1.9)), ("von unten, 8 m", (-0.6, 1.6, 5.6), (2.2, 3.1, -2.0), 45), ("Treppe, 2 bis 3 m", (2.9, 1.6, 1.2), (4.5, 2.7, -1.3))])
+
+
+@bild
+def eisen_farben_grund():
+    return np.concatenate([_grund(os.path.join(os.environ["EISEN"], k), t + ": 4 m und 9 m, vor dunklem und hellem Grund") for k, t in FASSUNGEN], axis=0)
+
+
+HOLZ = ("holz_unterzug", "eisen", "holz")
+
+
+@bild
+def holzprobe():
+    """Diele, Balken mit Stirnholz und Treppe: Runde 2, massvoll, detailliert."""
+    alt, ordner = vorher()
+    f = [("Runde 2", alt.raum8(*HOLZ), ordner), ("Maßvoll", szenen.raum8(*HOLZ), os.environ["MASSVOLL"]), ("Detailliert (Empfehlung)", szenen.raum8(*HOLZ), MODELLE)]
+    return reihen(f, [("Dielen, 1 bis 3 m", (0.6, 4.6, -4.6), (-0.9, 3.0, -3.2)), ("Balken, 2 m", (-0.4, 1.6, -1.0), (-1.6, 2.8, -3.0)),
+                      ("Treppe, 2 m", (3.0, 1.6, 1.4), (4.6, 1.3, 0.2)), ("Raum, 4 bis 8 m", (0.3, 1.6, 3.4), (-1.6, 3.0, -4))], (560, 400))
+
+
+@bild
+def holz_neben_bestand():
+    """Dasselbe Licht: angenommenes Holz aus dem Spiel neben dem neuen."""
+    leer()
+    boden()
+    stelle("door_normal", (-2.2, 0, -0.6), 0, BESTAND)
+    stelle("chest", (-0.4, 0, 0.0), 25, BESTAND)
+    stelle("treppe_holz", (2.0, 0, -1.6), 55)
+    return foto((0.0, 1.6, 3.4), (0.1, 0.9, 0), hell=1.0)
 
 
 @bild
 def holz_vorher_nachher():
-    """Gleiche Kamera, Runde 1 oben, Runde 2 unten. VORHER = Kopie von szenen.py und modelle/ aus Commit 6a3dbca0."""
-    alt = importlib.util.spec_from_file_location("szenen_alt", os.path.join(os.environ["VORHER"], "szenen.py"))
-    modul = importlib.util.module_from_spec(alt)
-    alt.loader.exec_module(modul)
+    alt, ordner = vorher()
+    return reihen([("Runde 2", alt.raum8(*HOLZ), ordner), ("Runde 3", szenen.raum8(*HOLZ), MODELLE)],
+                  [("Holz A, von unten", (0.3, 1.6, 3.4), (-1.6, 3.0, -4)), ("von der Empore", (0.6, 4.6, -5.0), (-3.2, 3.2, -1.6))], (854, 480))
+
+
+@bild
+def holzboden_von_unten():
+    """Der Boden soll duenn wirken: Dielenunterseiten und Spalte ueber den Balken."""
+    alt, ordner = vorher()
+    return reihen([("Runde 2", alt.raum8(*HOLZ), ordner), ("Runde 3", szenen.raum8(*HOLZ), MODELLE)],
+                  [("Boden von unten, 1,4 m", (-0.2, 1.6, -3.2), (-1.0, 2.95, -4.2)), ("schräg, 2 bis 5 m", (1.6, 1.6, -5.2), (-2.4, 2.9, -2.6))], (854, 480))
+
+
+@bild
+def durch_die_treppe():
+    """Gegner (Armbrust-Skelett aus dem Spiel als Platzhalter) hinter der offenen Holztreppe, 4 m entfernt."""
+    alt, ordner = vorher()
     f = []
-    for sz, ordner, t in ((modul, os.path.join(os.environ["VORHER"], "modelle"), "Vorher (Runde 1)"), (szenen, MODELLE, "Nachher (Runde 2)")):
-        for ort, ziel, wo in (((0.3, 1.6, 3.4), (-1.6, 3.0, -4), "von unten"), ((0.6, 4.6, -5.0), (-3.2, 3.2, -1.6), "von der Empore")):
+    for t, sz, o in (("Runde 2", alt, ordner), ("Runde 3", szenen, MODELLE)):
+        for ort, ziel, wo in (((4.95, 1.6, -1.1), (5.0, 0, 2.9), "von hinten"), ((4.9, 1.6, 3.4), (5.0, 0, -0.6), "von vorn"), ((2.4, 1.6, 0.2), (5.9, 0, -0.9), "von der Seite")):
             leer()
             raum(8)
-            szene(sz.raum8("holz_unterzug", "eisen", "holz"), ordner)
-            f.append(leiste(foto(ort, ziel), "%s: Holz A mit Eisengeländer, %s" % (t, wo)))
+            szene(sz.raum8(*HOLZ), o)
+            stelle("crossbow_skeleton_rest", ziel if wo != "von der Seite" else (5.2, 0, -1.0), 0, BESTAND)
+            f.append(leiste(foto(ort, (ziel[0], 1.3, ziel[2]), (640, 360)), "%s: Skelett hinter der Holztreppe, 4 m, %s" % (t, wo)))
+    return tafel(f, 3)
+
+
+@bild
+def treppenanschluss():
+    """Oberer Anschluss der Steintreppe: Runde 2, A mit Saeule, B mit umlaufendem Gesims."""
+    alt, ordner = vorher()
+    return reihen([("Runde 2", alt.raum8(), ordner), ("A Säule (Empfehlung)", szenen.raum8(), MODELLE), ("B Gesims und Kragstein", szenen.raum8(kopf="gesims"), MODELLE)],
+                  [("vom Raum", (1.9, 1.6, 0.6), (4.2, 2.3, -2.0)), ("von unten schräg", (2.2, 1.4, -3.4), (4.1, 2.5, -1.7)), ("von der Empore", (3.0, 4.6, -4.6), (4.4, 3.2, -1.7))])
+
+
+@bild
+def treppenanschluss_holz():
+    alt, ordner = vorher()
+    return reihen([("Runde 2", alt.raum8(*HOLZ), ordner), ("Runde 3, durchlaufender Kopfpfosten", szenen.raum8(*HOLZ), MODELLE)],
+                  [("vom Raum", (1.9, 1.6, 0.6), (4.2, 2.3, -2.0)), ("von unten schräg", (2.2, 1.4, -3.4), (4.1, 2.5, -1.7)), ("von der Empore", (3.0, 4.6, -4.6), (4.4, 3.2, -1.7))])
+
+
+@bild
+def kneiftest():
+    """Aus 10 m auf ein Achtel verkleinert: gross und klein. Die Holzflaeche darf kein Muster zeigen."""
+    alt, ordner = vorher()
+    f = []
+    for t, l, o in (("Runde 2", alt.raum8(*HOLZ), ordner), ("Runde 3", szenen.raum8(*HOLZ), MODELLE)):
+        leer()
+        raum(8)
+        szene(l, o)
+        b = np.asarray(foto((-4.6, 1.6, 5.2), (0.6, 2.8, -3.0)), float)[..., :3]
+        k = b.reshape(60, 8, -1, 8, 3).mean((1, 3)) if b.shape[1] % 8 == 0 else b[:, :848].reshape(60, 8, 106, 8, 3).mean((1, 3))
+        f += [leiste(b[:, :848], t), leiste(np.repeat(np.repeat(k, 8, 0), 8, 1), t + ", auf ein Achtel gemittelt")]
     return tafel(f, 2)
 
 
@@ -365,9 +471,10 @@ def vergleich_bestand():
 
 
 UEBERSICHT = ["gewoelbefeld_4", "gewoelbefeld_8", "gurtbogen_4", "gurtbogen_8", "saeule_rund_3", "saeule_buendel_3", "halbsaeule_3", "trommel",
-              "empore_stein_gewoelbe", "gurtbogen_empore", "empore_stein_kragstein", "treppe_stein", "empore_holz_unterzug", "empore_holz_staender",
+              "empore_stein_gewoelbe", "gurtbogen_empore", "empore_stein_kragstein", "treppe_stein", "treppenkopf_saeule_r", "treppenkopf_gesims_r",
+              "empore_holz_unterzug", "empore_holz_staender",
               "empore_holz_streben", "treppe_holz", "gelaender_stein_2", "gelaender_stein_treppe", "endpfosten_stein", "treppenpfosten_stein",
-              "gelaender_eisen_2", "gelaender_eisen_treppe", "endpfosten_eisen", "treppenpfosten_eisen"]
+              "gelaender_eisen_2", "gelaender_eisen_treppe", "endpfosten_eisen", "treppenpfosten_eisen", "treppenpfosten_holz"]
 
 
 @bild
@@ -388,7 +495,7 @@ BILDER["ansichten_gewoelbe"] = _gruppe("gewoelbefeld_4", "gewoelbefeld_8", "gurt
 BILDER["ansichten_saeulen"] = _gruppe("saeule_rund_3", "saeule_buendel_3", "halbsaeule_3", "trommel")
 BILDER["ansichten_emporen_stein"] = _gruppe("empore_stein_gewoelbe", "gurtbogen_empore", "empore_stein_kragstein")
 BILDER["ansichten_emporen_holz"] = _gruppe("empore_holz_unterzug", "empore_holz_staender", "empore_holz_streben")
-BILDER["ansichten_treppen"] = _gruppe("treppe_stein", "treppe_holz")
+BILDER["ansichten_treppen"] = _gruppe("treppe_stein", "treppenkopf_saeule_r", "treppenkopf_gesims_r", "treppe_holz", "treppenpfosten_holz")
 BILDER["ansichten_gelaender_stein"] = _gruppe("gelaender_stein_2", "gelaender_stein_treppe", "endpfosten_stein", "treppenpfosten_stein")
 BILDER["ansichten_gelaender_eisen"] = _gruppe("gelaender_eisen_2", "gelaender_eisen_treppe", "endpfosten_eisen", "treppenpfosten_eisen")
 

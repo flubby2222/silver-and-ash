@@ -21,9 +21,9 @@ Vorschlag des Grafikdesigners, keine festgelegte Geschichte. Daran messe ich jed
 ## Treppe und Geländer
 
 - **Was:** gerade Treppe mit zwölf Stufen; Brüstung als Maßwerk aus Stein oder als Gitter aus Eisen.
-- **Wo:** an den Kanten und Aufgängen der Empore; die Treppe liegt an der Seitenwand. Wo die Brüstung endet, steht ein Pfosten: Dort darf man springen.
+- **Wo:** an den Kanten und Aufgängen der Empore; die Treppe liegt an der Seitenwand. Wo die Brüstung endet, steht ein Pfosten: Dort darf man springen. Oben trägt eine kleine Säule die Ecke, an der Treppe und Empore zusammentreffen.
 - **Wer:** Stein vom Bau, Eisen später vom Schlossschmied eingesetzt. Benutzt von Wachen, jede Nacht auf demselben Weg.
-- **Zustand:** Stufen in der Mitte blank getreten, am Rand stumpf; Eisen dunkelgrau, an den Oberkanten blank gegriffen.
+- **Zustand:** Stufen in der Mitte blank getreten, am Rand stumpf; Eisen dunkelgrau und eher warm, an den Kanten blank gegriffen, Rost nur in den Verbindungen.
 - **Stimmung:** offen genug zum Durchschießen, zu hoch zum Hinübersteigen.
 
 ## Steinempore
@@ -36,8 +36,8 @@ Vorschlag des Grafikdesigners, keine festgelegte Geschichte. Daran messe ich jed
 
 ## Holzempore
 
-- **Was:** Bohlen auf Deckenbalken, getragen von Unterzug (A), Ständern (B) oder Streben (C).
+- **Was:** dünne Bohlen auf Deckenbalken, getragen von Unterzug (A), Ständern (B) oder Streben (C); dazu eine offene Treppe ohne Setzstufen.
 - **Wo:** nachträglich in dieselben Hallen gestellt, die Balken liegen auf Kragsteinen und Säulen des Steinbaus.
 - **Wer:** Zimmerleute, Generationen später, als niemand mehr in Stein bauen konnte oder wollte.
-- **Zustand:** nachgedunkelt wie die Türen, einzelne Bohlen ersetzt und noch etwas heller. Alles trägt noch, nichts hängt durch.
-- **Stimmung:** ein Behelf, der geblieben ist. Wärmer als der Stein, aber nicht gemütlich.
+- **Zustand:** nachgedunkelt wie die Türen, einzelne Bohlen ersetzt und noch etwas heller. Maserung, Äste und Risse sind aus der Nähe zu lesen, in der Laufspur ist es blanker. Alles trägt noch, nichts hängt durch.
+- **Stimmung:** ein Behelf, der geblieben ist. Wärmer als der Stein, aber nicht gemütlich. Durch Spalten und Stufen sieht man, wer darunter steht, und trifft ihn auch.

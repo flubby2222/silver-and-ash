@@ -44,19 +44,26 @@ def gelaender_oben(art, mitte=True):
     return out + [("endpfosten_%s" % art, (x, 3, -2), 0) for x in (-1, 1)]
 
 
-def treppen(art_treppe, art, orte=(-5, 5), z=0):
+def treppen(art_treppe, art, orte=(-5, 5), z=0, kopf="saeule"):
     """Gerade Treppen von z + 2 (Boden) nach z - 2 (3 m hoch), buendig an der Seitenwand: 2 m breit, also genau ein Rasterfeld.
-    Gelaender und Pfosten nur auf der Wange zum Raum; die andere liegt an der Wand."""
+    Gelaender und Pfosten nur auf der Wange zum Raum; die andere liegt an der Wand. Oben steht der Pfosten der Steintreppe auf dem
+    Treppenkopf (kopf: saeule oder gesims), der Holzpfosten laeuft von unten durch; beide etwas vom Lauf abgerueckt."""
     out = []
     for m in orte:
+        s = 1 if m > 0 else -1
         out.append(("treppe_" + art_treppe, (m, 0, z), 0))
-        x = m - 0.875 if m > 0 else m + 0.875
-        out += [("gelaender_%s_treppe" % art, (x, 0, z + 1.84375), 90), ("treppenpfosten_" + art, (x, 0.5625, z + 1.84375), 0),
-                ("treppenpfosten_" + art, (x, 3.1875, z - 2), 0)]
+        x, k = m - 0.875 * s, m - (0.953125 if art_treppe == "holz" else 0.96875) * s
+        out += [("gelaender_%s_treppe" % art, (x, 0, z + 1.84375), 90), ("treppenpfosten_" + art, (x, 0.5625, z + 1.84375), 0)]
+        if art_treppe == "holz":
+            out.append(("treppenpfosten_holz", (k, 3, z - 2), 0))
+        else:
+            out.append(("endpfosten_" + art, (k, 3, z - 2), 0))
+            ort = (m - 1.0625 * s, 0, z - 1.875) if kopf == "saeule" else (m - 0.9375 * s, 0, z - 2)
+            out.append(("treppenkopf_%s_%s" % (kopf, "r" if s > 0 else "l"), ort, 0))
     return out
 
 
-def raum8(empore="stein_gewoelbe", gelaender="stein", treppe="stein", saeule="saeule_rund"):
+def raum8(empore="stein_gewoelbe", gelaender="stein", treppe="stein", saeule="saeule_rund", kopf="saeule"):
     out = gewoelbe(5)
     gestapelt = empore == "stein_gewoelbe"
     for x in (-2, 2):
@@ -74,16 +81,16 @@ def raum8(empore="stein_gewoelbe", gelaender="stein", treppe="stein", saeule="sa
     if gestapelt:
         out += [("gurtbogen_empore", (x, 2, z), 0) for x in (-4, 0, 4) for z in (-6, -2)]
         out += [("gurtbogen_empore", (x, 2, -4), 90) for x in (-6, -2, 2, 6)]
-    return out + gelaender_oben(gelaender) + treppen(treppe, gelaender)
+    return out + gelaender_oben(gelaender) + treppen(treppe, gelaender, kopf=kopf)
 
 
-def laufgang8(empore="stein_kragstein", gelaender="stein", treppe="stein"):
+def laufgang8(empore="stein_kragstein", gelaender="stein", treppe="stein", kopf="saeule"):
     """8-m-Raum mit 2 m tiefem Laufgang an der Rueckwand, dort ohne Saeulen darunter."""
     out = gewoelbe(5) + [("saeule_rund_5", (x, 0, z), 0) for x in (-2, 2) for z in (-2, 2)]
     out += [("halbsaeule_5", (x, 0, z), w) for x, z, w in _wandstellen()]
     out += [("empore_" + empore, (x, 0, -6), 0) for x in (-4, 0, 4)]
     out += [("gelaender_%s_2" % gelaender, (x, 3, -4), 0) for x in (-5, -3, 1, 3)]
-    return (out + [("endpfosten_" + gelaender, (x, 3, -4), 0) for x in (-4, -2, 0, 2)] + treppen(treppe, gelaender, (5,), -2))
+    return (out + [("endpfosten_" + gelaender, (x, 3, -4), 0) for x in (-4, -2, 0, 2)] + treppen(treppe, gelaender, (5,), -2, kopf))
 
 
 # Welche Teile Last abgeben: (Teil, y-Band des Fusses im Teil, moegliche Traeger). Prueft anschluss_pruefen.py.
@@ -97,6 +104,8 @@ AUFLAGER = [
     ("trommel", (-0.04, -0.03), ("saeule", "halbsaeule")),
     ("gelaender_stein_1", (-0.05, -0.04), ("empore",)),
     ("gelaender_stein_2", (-0.05, -0.04), ("empore",)),
+    ("gelaender_eisen_1", (-0.04, -0.03), ("empore",)),
+    ("gelaender_eisen_2", (-0.04, -0.03), ("empore",)),
     ("endpfosten", (-0.04, -0.03), ("empore",)),
 ]
 
@@ -107,11 +116,21 @@ TIEFE = [
     ("saeule_", "empore_holz", 0.44), ("halbsaeule", "empore", 0.28),              # Balken und Platte laufen bis zur Saeulenachse
     ("saeule_", "gelaender", 0.44), ("halbsaeule", "gelaender", 0.28),             # Handlauf ebenso
     ("gelaender", "endpfosten", 0.19), ("gelaender", "treppenpfosten", 0.19),
-    ("treppe_", "halbsaeule", 0.30), ("treppe_", "trommel_halb", 0.18),    # die Treppe ist um die Wandsaeule herumgebaut, dahinter bleibt nichts offen
-    ("treppe_", "gelaender", 0.13), ("treppe_", "treppenpfosten", 0.16),           # in die Wange eingelassen
+    ("treppe_", "halbsaeule", 0.31), ("treppe_", "trommel_halb", 0.18),    # die Treppe ist um die Wandsaeule herumgebaut, dahinter bleibt nichts offen
+    ("treppe_holz", "halbsaeule", 0.33), ("treppe_holz", "empore_holz", 0.14),     # Kopfpfosten und Wange im Randbalken
+    ("treppenkopf_", "empore", 0.14), ("treppenkopf_", "gurtbogen_empore", 0.20), ("treppenkopf_", "treppe_stein", 0.16),
+    ("gelaender_stein_treppe", "empore", 0.15), ("gelaender_stein_treppe", "treppenkopf_", 0.13),      # Sohlbank laeuft in den Kaempferblock
+    ("treppe_", "gelaender", 0.13), ("treppe_", "treppenpfosten", 0.17),           # in die Wange eingelassen
 ]
 # Mitte zwischen Gelaender und Wandsaeule
 WEGE = {"raum8": [((m, 2.6), (m, -3.5), 3.0) for m in (-4.85, 4.85)], "laufgang8": [((4.85, 0.6), (4.85, -5.5), 3.0)]}
+TREPPENKOPF = {"raum8": [((4 * i, -1.75), i, 3.0) for i in (-1, 1)], "laufgang8": [((4, -3.75), 1, 3.0)]}
+FUGE = [("empore_holz", 0.03125)]                   # Dielenspalt
+STUETZE = [("empore_holz", (0.2, 0.3))]             # der Kopfpfosten steht unter dem Randbalken auf der Rasterlinie, die Dielen kragen 0,25 vor
+HAELT = [("treppenkopf_", ("empore",))]           # in raum8 traegt der Gurtbogen dieselbe Ecke mit, KOPF allein merkt eine zu kurze Saeule dort nicht
 ANWAND = ("treppe_",)                               # stehen buendig an der Aussenwand (Urteil zu Runde 1: rund 1 m Streifen)
+# Kaempferblock und Kragstein stecken 0,23 m in der Platte und reichen 0,3 m hinter die Ecke: Erst wenn sie weiter wegruecken, traegt nichts mehr
 GEGENPROBE = [("saeule_rund_5", (0.4, 0, 0)), ("gurtbogen_4", (0, 0.1, 0)), ("gewoelbefeld_4", (0, 0.05, 0)), ("treppe", (0, 0, 0.12)),
-              ("treppe", (0, 0.3, 0)), ("treppe_", (0.4, 0, 0)), ("treppe_", (1, 0, 0)), ("halbsaeule_5", (0.6, 0, 0)), ("empore", (0, 0.1, 0)), ("gelaender", (0, 0.1, 0))]
+              ("treppe", (0, 0.3, 0)), ("treppe_", (0.4, 0, 0)), ("treppe_", (1, 0, 0)), ("halbsaeule_5", (0.6, 0, 0)), ("empore", (0, 0.1, 0)), ("gelaender", (0, 0.1, 0)),
+              ("treppenkopf_saeule", (0, -0.3, 0)), ("treppenkopf_gesims", (0, 0, 0.6)), ("gelaender_stein_treppe", (0, 0.03, 0)), ("gelaender_eisen_treppe", (0, 0.03, 0)),
+              ("treppe_", (0, 0, 0.05)), ("treppe_", (0, -0.01, 0))]

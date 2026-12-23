@@ -317,25 +317,37 @@ def empore_kragstein():
     return st
 
 
+SPALT = 0.03125                              # offener Spalt zwischen den Dielen
+
+
 def _belag(st, z0, z1, laengs, unten=2.9375):
-    """Bohlen 1/16 m stark als vier gleiche Tafeln. laengs: Faser in x (True) oder z."""
-    zm = (z0 + z1) / 2
-    st.naht = st.naht + [(0, 0.0), (2, zm)]
-    for x in (-2, 0):
-        for a, b in ((z0, zm), (zm, z1)):
-            st.koerper()
-            P = lambda y: [(x, y, a), (x + 2, y, a), (x + 2, y, b), (x, y, b)]                       # noqa: E731
-            uv = [(p[0] - x, p[2] - a) if laengs else (p[2] - a, p[0] - x) for p in P(0)]
-            st.f(P(3.0), "diele", uv=uv, insel="belag_o")
-            st.f(P(unten), "diele", uv=[(u + 2.25, v) for u, v in uv], insel="belag_u")
-            for i in range(4):
-                j = (i + 1) % 4
-                st.f([P(unten)[i], P(unten)[j], P(3.0)[j], P(3.0)[i]], "holz", insel=("belag_kante", i % 2))
+    """Dielen 1/16 m stark, 1/4 m breit, mit 3 cm offenem Spalt: von unten faellt Licht durch, man sieht, dass der Boden duenn ist.
+    Aus der Ferne schliesst sich der Spalt von selbst, weil die Diele doppelt so stark wie der Spalt breit ist (kein Flimmern).
+    laengs: Faser in x (True) oder z. Sechs gemalte Oberseiten und vier Unterseiten, gemischt und gewendet."""
+    A, B = ((z0, z1), (-2, 2)) if laengs else ((-2, 2), (z0, z1))
+    n = int((A[1] - A[0]) / 0.25)
+    lage = lambda a, y, b: (b, y, a) if laengs else (a, y, b)                                         # noqa: E731
+    for i in sorted(range(n), key=lambda i: abs(i - n // 2)):                # aus der Feldmitte backen, nicht am Wandschatten
+        a1 = A[1] - 0.25 * i - (0 if laengs else SPALT / 2)
+        a0 = A[0] if laengs and i == n - 1 else A[1] - 0.25 * (i + 1) + SPALT / (1 if laengs else 2)
+        o, u, wende = i * 5 % 6, i * 3 % 4, i // 6 % 2
+        r = [(a0, B[0]), (a1, B[0]), (a1, B[1]), (a0, B[1])]
+        L = B[1] - B[0]
+        uv = [(L - (b - B[0]) if wende else b - B[0], a1 - a) for a, b in r]
+        st.koerper()
+        st.f([lage(a, 3.0, b) for a, b in r], "diele", uv=[(x, 0.25 * o + SPALT + min(y, 0.21875)) for x, y in uv], insel=("belag_o", o))
+        st.f([lage(a, unten, b) for a, b in r], "diele_u", uv=[(x, 0.25 * u + SPALT + min(y, 0.21875)) for x, y in uv], insel=("belag_u", u))
+        for k in range(4):
+            (aa, ba), (ab, bb) = r[k], r[(k + 1) % 4]
+            vorn = laengs and i == 0 and k == 1
+            art, insel = ("holz", "stirnbrett") if vorn else (("hirn", "dielenkopf") if k in (0, 2) else ("fuge", "fuge"))
+            st.f([lage(aa, unten, ba), lage(ab, unten, bb), lage(ab, 3.0, bb), lage(aa, 3.0, ba)], art, insel=insel,
+                 uv=[(0, 0), (L if k % 2 else a1 - a0, 0), (L if k % 2 else a1 - a0, S), (0, S)])
 
 
 def _wandlager(st, hinten=-2.0):
     """Streichbalken an der Wand auf zwei Kragsteinen."""
-    st.quader((-2, 2.5, hinten - S), (2, 2.75 + EIN, hinten + 0.1875), "holz", faser=(1, 0, 0), insel="streichbalken")
+    st.quader((-2, 2.5, hinten - S), (2, 2.75 + EIN, hinten + 0.1875), "holz", faser=(1, 0, 0), insel="streichbalken", zu=(0, 1))
     for x in (-1, 1):
         _laengs(st, [(hinten - 0.125, 2.125), (hinten + 0.125, 2.125), (hinten + 0.3125, 2.375), (hinten + 0.3125, 2.5 + EIN), (hinten - 0.125, 2.5 + EIN)],
                 x - 0.125, x + 0.125, "glatt", "wandkonsole")
@@ -344,7 +356,7 @@ def _wandlager(st, hinten=-2.0):
 def _balkenlage(st):
     for i in range(8):
         x = -1.75 + 0.5 * i
-        st.quader((x - S, 2.75, -2 - S), (x + S, 2.9375 + S / 4, 2.1875), "holz", faser=(0, 0, 1), insel="balken")
+        st.quader((x - S, 2.75, -2 - S), (x + S, 2.9375 + S / 4, 2.1875), "holz", faser=(0, 0, 1), insel=("balken", i % 3 % 2), zu=(2,))
 
 
 def empore_staender():
@@ -354,7 +366,7 @@ def empore_staender():
     _belag(st, -2 - S, 2.25, True)
     _balkenlage(st)
     _wandlager(st)
-    st.quader((-2, 2.5, 1.875), (2, 2.75 + EIN, 2.125), "holz", faser=(1, 0, 0), insel="unterzug")
+    st.quader((-2, 2.5, 1.875), (2, 2.75 + EIN, 2.125), "holz", faser=(1, 0, 0), insel="unterzug", zu=(1,))
     for x in (-1, 1):
         st.ringe([[(x + a * r, y, 2 + b * r) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, r in
                   ((0, 0.21875), (0.25, 0.21875), (0.3125, 0.15625))], "glatt", deckel=("verdeckt", "glatt"), teile=4, insel="fuss")
@@ -373,8 +385,8 @@ def empore_streben():
     st = Stueck("empore_holz_streben")
     st.naht = NAHT
     _belag(st, -S, 2.25, False)
-    for z in (0.25, 0.75, 1.25, 1.75, 2.125):
-        st.quader((-2, 2.75, z - S), (2, 2.9375 + S / 4, z + S), "holz", faser=(1, 0, 0), insel="balken")
+    for i, z in enumerate((0.25, 0.75, 1.25, 1.75, 2.125)):
+        st.quader((-2, 2.75, z - S), (2, 2.9375 + S / 4, z + S), "holz", faser=(1, 0, 0), insel=("balken", i % 3 % 2), zu=(1,))
     for x in (-1, 1):
         st.quader((x - 0.125, 2.5, -0.125), (x + 0.125, 2.75 + EIN, 2.0), "holz", faser=(0, 0, 1), insel="kragbalken")
         st.quader((x - 0.09375, 1.5 - EIN, -S), (x + 0.09375, 2.5 + EIN, 0.1875), "holz", faser=(0, 1, 0), insel="wandstiel")
@@ -392,7 +404,7 @@ def empore_unterzug():
     _belag(st, -2 - S, 2.25, True)
     _balkenlage(st)
     _wandlager(st)
-    st.quader((-2, 2.4375, 1.84375), (2, 2.75 + EIN, 2.15625), "holz", faser=(1, 0, 0), insel="unterzug")
+    st.quader((-2, 2.4375, 1.84375), (2, 2.75 + EIN, 2.15625), "holz", faser=(1, 0, 0), insel="unterzug", zu=(1,))
     for s in (-1, 1):
         P = [(1.65, 2.0), (1.5, 2.0), (1.125, 2.25), (1.125, 2.4375 + EIN), (1.65, 2.4375 + EIN)]
         st.prisma([(s * x, y, 1.859375) for x, y in P], (0, 0, 0.28125), "glatt", insel="konsole")
@@ -402,6 +414,7 @@ def empore_unterzug():
 # --- Gerade Treppe (Fuss bei z = 2, oben bei z = -1,75 an der Emporenkante, 12 Steigungen zu 0,25, lichte Breite 1,5) ----------
 
 STUFEN, STEIGUNG, AUFTRITT = 12, 0.25, 0.3125
+WANGE_OBEN = 2 - (3.0 - 0.375) / (STEIGUNG / AUFTRITT)        # z = -1,28: hier erreicht die Wange die Hoehe der Empore
 
 
 def _stufe(i):
@@ -428,8 +441,8 @@ def treppe_stein():
              insel=(insel, k) if insel in ("auftritt", "setzstufe") else insel)
     for x in (-b, b):
         st.f([(x, y, z) for z, y in P], "verdeckt")
-    zk = 2 - (3.0 - STEIGUNG) / (STEIGUNG / AUFTRITT)
-    W = [(-1.75, 0), (2.0, 0), (2.0, 0.375), (zk, 3.125), (-1.75, 3.125)]
+    # Die Wange endet buendig mit dem Emporenboden: Sohlbank und Handlauf laufen ohne Versatz auf der Empore weiter
+    W = [(-1.75, 0), (2.0, 0), (2.0, 0.375), (WANGE_OBEN, 3.0), (-1.75, 3.0)]
     arten = ["verdeckt", "quader", "platte", "platte", "quader"]
     for s in (-1, 1):
         st.koerper()
@@ -442,23 +455,81 @@ def treppe_stein():
     return st
 
 
+KOPF_X, KOPF_Z = 0.953125, -2.0                 # Achse der Stuetze am Treppenkopf: Abstand von der Laufmitte, Rasterlinie der Empore
+
+
 def treppe_holz():
-    """Leichte Treppe zur Holzempore: zwei Wangenbalken auf einer Antrittsstufe aus Stein, Bohlen dazwischen, oben an der
-    Emporenkante angelegt (Wangen laufen bis unter den Unterzug)."""
+    """Offene Treppe zur Holzempore, durch die man hindurchsieht: zwei schlanke Wangen, Trittbohlen ohne Setzstufen, nichts
+    darunter. Unten stehen die Wangen auf einer Antrittsstufe aus Stein, oben sind sie an zwei Pfosten geblattet, die vom Boden
+    bis in den Randbalken der Empore reichen und ihn mittragen. Ueber dem Boden geht der Pfosten in treppenpfosten_holz weiter."""
     st = Stueck("treppe_holz")
     st.quader((-1.0, 0, 2 - AUFTRITT - 0.25), (1.0, 0.25, 2.0), "glatt", oben="platte", unten="verdeckt", insel="antritt")
     m = STEIGUNG / AUFTRITT
+    o = lambda z: 0.375 + m * (2 - z)                                        # Oberkante 1/8 ueber der Stufenvorderkante  # noqa: E731
+    z0, z1, hoch, u = 1.75, KOPF_Z + 0.03125, 0.46875, 0.25 - EIN
+    P = [(z0, u), (z0, o(z0)), (WANGE_OBEN, 3.0), (-1.75, 3.0), (-1.75, 2.953125), (z1, 2.953125), (z1, 3.0 - hoch), (WANGE_OBEN, 3.0 - hoch), (2 - (u + hoch - 0.375) / m, u)]
     for s in (-1, 1):
-        # Wangenbalken: Oberkante 1/8 ueber der Stufenvorderkante
-        o = lambda z: 0.375 + m * (2 - z)                                                             # noqa: E731
-        z0, z1 = 1.75, -1.75
-        P = [(z0, 0.25 - EIN), (z0, o(z0)), (-1.4375, 3.125), (z1, 3.125), (z1, 2.6), (1.36, 0.25 - EIN)]
-        x0, x1 = sorted((s * 0.75, s * 0.9375))
-        st.prisma([(x0, y, z) for z, y in P], (x1 - x0, 0, 0), "holz", insel="wange", faser=(0, m, -1))
+        st.prisma([(s * 0.875 - S, y, z) for z, y in P], (2 * S, 0, 0), "wange", insel="wange", faser=(0, m, -1))
+        x = s * KOPF_X
+        st.quader((x - 0.15625, 0, KOPF_Z - 0.15625), (x + 0.15625, 0.25, KOPF_Z + 0.15625), "glatt", unten="verdeckt", insel="pfostenfuss")
+        st.quader((x - 0.09375, 0.25 - EIN, KOPF_Z - 0.09375), (x + 0.09375, 2.765625, KOPF_Z + 0.09375), "holz", faser=(0, 1, 0), insel="kopfpfosten",
+                  oben="verdeckt", unten="verdeckt")
     for i in range(1, STUFEN):
         z, y = _stufe(i)
-        st.quader((-0.75 - EIN, y - S, z - AUFTRITT - (0.03 if i < STUFEN - 1 else 0)), (0.75 + EIN, y, z), "holz", faser=(1, 0, 0),
-                  insel="stufe" if i < STUFEN - 1 else "stufe_oben")
+        st.quader((-0.8125 - EIN, y - S, z - (AUFTRITT - SPALT if i < STUFEN - 1 else AUFTRITT)), (0.8125 + EIN, y, z), "stufe", faser=(1, 0, 0),
+                  insel=("stufe", i % 4) if i < STUFEN - 1 else "stufe_oben")
+    return st
+
+
+def treppenpfosten_holz():
+    """Setzt den Kopfpfosten der Holztreppe ueber dem Emporenboden (y = 0) als Gelaenderpfosten fort."""
+    st = Stueck("treppenpfosten_holz")
+    q, h = ((-1, -1), (1, -1), (1, 1), (-1, 1)), 0.09375
+    st.quader((-h, -0.03125, -h), (h, 1.1875, h), "holz", faser=(0, 1, 0), insel="pfosten", unten="verdeckt")
+    st.ringe([[(a * r, y, b * r) for a, b in q] for y, r in ((1.17, 0.125), (1.21875, 0.125), (1.28125, 0.0625))], "eisen", teile=4, insel="haube",
+             deckel=("eisen", "eisen"))
+    return st
+
+
+# --- Oberer Anschluss der Steintreppe an die Empore (Urteil zu Runde 2) ------------------------------------------------------------
+
+def treppenkopf_saeule(seite=1):
+    """A: Rundsaeule an der freien Ecke, halb vor der Treppenmauer, Fuss und Kapitell wie die Raumsaeulen (5/8 so stark). Die Mauer
+    laeuft in sie hinein, ihr Kaempferblock nimmt Platte, Gesims und Wange auf; darauf steht der Gelaenderpfosten.
+    Ursprung am Boden, Achse der Saeule; der Pfosten steht 1/8 weiter innen und hinten (-z). seite: 1 = Lauf liegt bei +x."""
+    st = Stueck("treppenkopf_saeule_" + ("r" if seite > 0 else "l"))
+    k = 0.625
+    unten = [(y * k, r * k) for y, r in profil(3.0) if y <= 0.5]
+    oben = [(2.75 - (3.0 - y) * k, r * k) for y, r in profil(3.0) if y >= 2.5]
+    prof = unten + oben
+    art = ["trommel" if a[0] == unten[-1][0] else "glatt" for a in prof[:-1]]
+    w = [(i + 0.5) * math.pi / 4 for i in range(8)]
+    st.ringe([[(r * math.cos(i), y, r * math.sin(i)) for i in w] for y, r in prof], art, umfang=2, v=_wege(prof))
+    # Block mit dem Gesimsprofil der Empore (1/64 unter dem Boden); innen und hinten endet er in Wange, Platte und Pfosten
+    B = [(2.75 - EIN, 0.25), (2.8125, 0.25), (2.875, 0.3125), (2.984375, 0.3125)]
+    st.ringe([[(seite * (x if x > 0 else -r), y, z if z < 0 else r) for x, z in ((-1, 1), (0.21875, 1), (0.21875, -0.25), (-1, -0.25))] for y, r in B],
+             "glatt", insel="block", umfang=2, deckel=("glatt", "glatt"))
+    return st
+
+
+def treppenkopf_gesims(seite=1):
+    """B: ohne Stuetze. Ursprung am Boden, 15/16 neben der Laufmitte auf der Rasterlinie der Empore. Das Gesims der Empore biegt um die Ecke und laeuft auf der Wange weiter, bis es in deren Schraege endet;
+    unter der Platte kragt das Mauerwerk der Treppe in zwei Stufen aus und nimmt sie auf. seite: 1 = Lauf liegt bei +x."""
+    st = Stueck("treppenkopf_gesims_" + ("r" if seite > 0 else "l"))
+    a = -0.0625                                                              # Aussenseite der Wange
+    schraege = lambda y: 4 - (y - 0.375) / 0.8                                # Oberkante der Wange, z ab Rasterlinie  # noqa: E731
+    R = [(a + EIN, 2.75), (a - 0.046875, 2.75), (a - 0.046875, 2.8125), (a - 0.078125, 2.875), (a - 0.078125, 2.984375), (a + EIN, 2.984375)]
+    v, h = [(seite * x, y, schraege(y) - EIN) for x, y in R], [(seite * x, y, -0.125) for x, y in R]
+    st.koerper()
+    for i in range(6):
+        j = (i + 1) % 6
+        st.f([h[i], h[j], v[j], v[i]], "platte", insel=("band", i))
+    st.f(h, "glatt", insel="bandende")
+    st.f(v, "glatt", insel="bandende")
+    x0, x1 = sorted((seite * (a - 0.015625), seite * (a + 0.234375)))
+    # Auskragung unter der Platte, in Verlaengerung der Wange
+    st.prisma([(x0, y, z) for z, y in ((0.25 + EIN, 2.0), (0.125, 2.0), (0.0, 2.125), (0.0, 2.375), (-0.1875, 2.375), (-0.3125, 2.5), (-0.3125, 2.75 + EIN),
+                                       (0.25 - EIN, 2.75 + EIN), (0.25 + EIN, 2.7))], (x1 - x0, 0, 0), "glatt", insel="kragstein", deckel="quader")
     return st
 
 
@@ -526,7 +597,7 @@ def _stab(st, a, b, halb, insel, quer=(0, 0, 1)):
     e = (b - a) / math.dist(a, b)
     s = v3((e[1] * q[2] - e[2] * q[1], e[2] * q[0] - e[0] * q[2], e[0] * q[1] - e[1] * q[0]))
     P = [a + s * i * halb + q * j * halb for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    st.prisma(P, b - a, "eisen", deckel="eisen", insel=insel)
+    st.prisma(P, b - a, "eisenstab", deckel="eisen", insel=insel, faser=b - a)
 
 
 def gelaender_eisen(knoten, name):
@@ -539,8 +610,8 @@ def gelaender_eisen(knoten, name):
     for i, (a, b) in enumerate(joche):
         m = (a + b) / 2
         if i:
-            _stab(st, (a, H(a) - EIN, 0), (a, H(a) + 0.95, 0), 0.0390625, "hauptstab")
-        _stab(st, (m, H(m) + 0.12, 0), (m, H(m) + 0.95, 0), 0.03125, "stab")
+            _stab(st, (a, H(a) - EIN, 0), (a, H(a) + 0.95, 0), 0.046875, ("hauptstab", i % 2))
+        _stab(st, (m, H(m) + 0.12, 0), (m, H(m) + 0.95, 0), 0.0390625, ("stab", i % 2))
         for s in (a, b):
             k = s + (m - s) * 0.32
             _stab(st, (s, H(s) + 0.60, 0), (k, H(k) + 0.755, 0), 0.0234375, "lanzette_u")
@@ -562,8 +633,8 @@ def pfosten_stein(tief=EIN, name="endpfosten_stein"):
 def pfosten_eisen(tief=EIN, name="endpfosten_eisen"):
     st = Stueck(name)
     q = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    st.ringe([[(a * r, y, b * r) for a, b in q] for y, r in ((-tief, 0.109375), (0.0625, 0.109375), (0.125, 0.046875))], "eisen", teile=4, insel="fuss",
-             deckel=("verdeckt", "eisen"))
+    st.ringe([[(a * r, y, b * r) for a, b in q] for y, r in ((-tief, 0.109375), (0.0625, 0.109375), (0.125, 0.046875))], "eisenfuss", teile=4, insel="fuss",
+             deckel=("verdeckt", "eisenfuss"))
     st.ringe([[(a * r, y, b * r) for a, b in q] for y, r in ((0.0625, 0.046875), (1.03, 0.046875), (1.0625, 0.078125), (1.09375, 0.046875), (1.125, 0.0625),
                                                               (1.3125, 0.015625))], "eisen", teile=4, insel="schaft", deckel=("verdeckt", "eisen"))
     return st
@@ -571,7 +642,7 @@ def pfosten_eisen(tief=EIN, name="endpfosten_eisen"):
 
 EBEN = {1: [(-0.5, 0), (0.5, 0)], 2: [(-1, 0), (1, 0)]}
 # Treppengelaender: x laeuft vom unteren Pfosten (z = 1,84375) zur Rasterlinie der Empore (z = -2), Hoehen ueber dem Boden
-TREPPENLAUF = [(0.0, 0.5), (3.28125, 3.125), (3.84375, 3.125)]
+TREPPENLAUF = [(0.0, 0.5), (1.84375 - WANGE_OBEN, 3.0), (3.828125, 3.0)]
 
 
 def alle():
@@ -584,6 +655,8 @@ def alle():
         "empore_holz_streben": (empore_streben, False), "empore_holz_unterzug": (empore_unterzug, False),
         "trommel": (trommel, False), "trommel_halb": (lambda: trommel(halb=True), False),
         "treppe_stein": (treppe_stein, True), "treppe_holz": (treppe_holz, True),
+        "treppenkopf_saeule_r": (treppenkopf_saeule, True), "treppenkopf_gesims_r": (treppenkopf_gesims, False),
+        "treppenkopf_gesims_l": (lambda: treppenkopf_gesims(-1), False), "treppenpfosten_holz": (treppenpfosten_holz, False), "treppenkopf_saeule_l": (lambda: treppenkopf_saeule(-1), True),
         "endpfosten_stein": (pfosten_stein, False), "endpfosten_eisen": (pfosten_eisen, False),
         "treppenpfosten_stein": (lambda: pfosten_stein(SCHUERZE, "treppenpfosten_stein"), False),
         "treppenpfosten_eisen": (lambda: pfosten_eisen(SCHUERZE, "treppenpfosten_eisen"), False),

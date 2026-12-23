@@ -2,7 +2,8 @@
 tief ineinander, sind Laufwege begehbar?
 
 Aufruf:
-    blender -b -t 2 --python tools/models/anschluss_pruefen.py -- <szenen.py> <modellordner> <szene[+wert+wert]> [...] [--gegenprobe]
+    blender -b -t 2 --python tools/models/anschluss_pruefen.py -- <szenen.py> <modellordner> <szene[+wert+wert]> [...]
+            [--gegenprobe | --gegenprobe=<Modellanfang,...>]
 
 `szenen.py` liefert je Szene eine Liste (Modell, (x, y, z), Drehung um y in Grad) und die Tabellen
     AUFLAGER   [(Modellanfang, (y_von, y_bis) des Fusses im Teil, (Anfaenge moeglicher Traeger,))]
@@ -11,6 +12,11 @@ Aufruf:
     GEGENPROBE [(Modellanfang, Verschiebung)]
     WEGE       {Szenenanfang: [((x, z) von, (x, z) bis, Endhoehe)]}
     ANWAND     (Modellanfang, ...), freiwillig: Teile, die buendig an der Aussenwand stehen
+    TREPPENKOPF {Szenenanfang: [((x, z) freie Ecke, innen, Hoehe)]}, freiwillig: wo ein Treppenlauf an eine Ebene stoesst. Die Ecke
+               ist die raumseitige Kante des Laufs auf der Plattenkante, der Lauf liegt bei x * innen > 0 davon und kommt von +z
+    FUGE       [(Modellanfang, erlaubte Spaltbreite im Boden)]        sonst LUFT
+    STUETZE    [(Modellanfang, (Abstaende hinter der Kante, in denen die Ecke gestuetzt sein muss))]   sonst (0.04, 0.09)
+    HAELT      [(Modellanfang, (Anfaenge dessen, was es selbst beruehren muss,))], freiwillig: Stuetzen, neben denen noch etwas traegt
 Pruefungen, alle an den ausgegebenen .glb gemessen (Zahlen in Metern):
     AUFLAGER   jede Ecke der Fussflaeche liegt auf einem Traeger: Abstand der Traegeroberkante zur Ecke hoechstens 5 mm Luft
     TRAGWEG    jeder einzelne Koerper haengt ueber Beruehrungen (hoechstens 2 mm Luft) mit Boden (y = 0) oder Aussenwand zusammen
@@ -18,9 +24,13 @@ Pruefungen, alle an den ausgegebenen .glb gemessen (Zahlen in Metern):
     FLIMMERN   zwei sichtbare Flaechen verschiedener Teile liegen uebereinander in einer Ebene
     WEG        Hoehe alle 2 cm entlang der Linie: keine Stufe hoeher als 0,26 und kein Loch; darueber 2,0 frei; quer zur Linie
                mindestens 1,0 m Platz (Spieler 0,7 m), gemessen 0,4 und 1,0 m ueber dem Tritt
+    HAELT      eine Stuetze beruehrt die Last selbst, auch wenn ein Nachbar dieselbe Stelle mittraegt
     SPALT      zwischen einem Teil aus ANWAND und der naechsten Aussenwand bleibt kein Streifen schmaler als 1,5 m
+    KOPF       Boden laeuft von der letzten Stufe auf die Ebene ohne Spalt und Versatz; unter der freien Plattenecke liegt eine Stuetze
+               an; der Handlauf der Treppe endet so hoch, wie der auf der Ebene weiterlaeuft
 `=modell` statt einer Szene misst den DURCHBLICK eines Gelaenders (Anteil freier Strahlen, auch fuer 8 cm dicke Geschosse).
-Ende: ERGEBNIS in Ordnung | n Fehler (Exit-Code 1). --gegenprobe verschiebt nacheinander Teile und erwartet dafuer Fehler.
+Ende: ERGEBNIS in Ordnung | n Fehler (Exit-Code 1). --gegenprobe verschiebt nacheinander Teile und erwartet dafuer Fehler;
+mit Modellanfaengen nur diese (jede Gegenprobe rechnet die ganze Szene neu, rund 30 s).
 """
 
 import importlib.util
@@ -34,7 +44,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-LUFT, STUFE, KOPF, TIEFE_SONST = 0.005, 0.26, 2.0, 0.07
+LUFT, STUFE, KOPF, TIEFE_SONST, FUSS = 0.005, 0.26, 2.0, 0.07, 0.04
 QUER, SPALT = 1.0, 1.5
 
 
@@ -243,7 +253,7 @@ def flimmern(teile, aussen, eben=0.0015, klein=0.002):
                 continue
             k = tuple(sorted((int(wer[i]), int(wer[j]))))
             out[k] = (out.get(k, (0, None))[0] + flaeche, ort)
-    return [("FLIMMERN %s und %s: %.3f m2 in einer Ebene bei (%.2f, %.2f, %.2f)" % (teile[a], teile[b], f, *o)) for (a, b), (f, o) in out.items()]
+    return [("FLIMMERN %s und %s: %.3f m2 in einer Ebene bei (%.3f, %.3f, %.3f)" % (teile[a], teile[b], f, *o)) for (a, b), (f, o) in out.items()]
 
 
 def durchblick(t, breite=0.03):
@@ -257,6 +267,50 @@ def durchblick(t, breite=0.03):
     for a, c in ((k, 0), (-k, 0), (0, k), (0, -k)):
         dick &= np.roll(np.roll(frei, a, 1), c, 0)
     return frei.mean(), dick.mean()
+
+
+def _von_oben(b, x, y, z, weit=9.0):
+    ort = b.ray_cast(Vector((x, y, z)), Vector((0, -1, 0)), weit)[0]
+    return -9.0 if ort is None else ort[1]
+
+
+def treppenkopf(modul, szene, teile, platte=0.25):
+    """Oberer Anschluss eines Treppenlaufs an eine Ebene."""
+    alles = baum(np.concatenate([t.alle for t in teile]))
+    fuge = max([g for n, g in getattr(modul, "FUGE", ()) if any(t.name.startswith(n) for t in teile)] or [LUFT])
+    hinten = next((d for n, d in getattr(modul, "STUETZE", ()) if any(t.name.startswith(n) for t in teile)), (0.04, 0.09))
+    fehler, zeilen = [], []
+    for anfang, koepfe in getattr(modul, "TREPPENKOPF", {}).items():
+        for (x, z), innen_, hoch in koepfe if szene.startswith(anfang) else ():
+            wo, schritt = "KOPF (%.2f, %.2f)" % (x, z), 0.0025
+            offen = versatz = 0.0
+            for dx in (0.4, 0.8, 1.2):
+                tief = flach = 0.0                        # laufende Laenge mit Loch und mit kleinem Versatz
+                for i in range(int(0.7 / schritt)):
+                    d = abs(_von_oben(alles, x + innen_ * dx, hoch + 0.5, z + 0.25 - i * schritt + 0.0007) - hoch)
+                    tief = tief + schritt if d > 0.1 else 0.0
+                    flach = flach + schritt if d > 0.002 else 0.0
+                    offen, versatz = max(offen, tief), max(versatz, d if d <= 0.1 and flach > fuge + schritt else 0.0)
+            # knapp innerhalb der Plattenecke von ihrer Unterseite nach unten auf die Stuetze
+            luft = 0.0
+            for dx in (0.04, 0.12):
+                for dz in hinten:
+                    p = Vector((x + innen_ * dx, hoch - platte - 0.001, z - dz))
+                    if not any(innen(b, p) for t in teile for b in t.baeume):
+                        luft = max(luft, p[1] - _von_oben(alles, *p))
+            m = x + innen_ * 0.125                       # Achse des Treppengelaenders
+            laeufe = [_von_oben(alles, m, hoch + 1.6, z + 0.12), _von_oben(alles, m - innen_ * 0.4, hoch + 1.6, z - 0.25)]
+            zeilen.append("Treppenkopf (%g, %g): Spalt im Boden %.4f, Versatz %.4f, Luft unter der freien Ecke %.3f, Handlauf %.3f und %.3f"
+                          % (x, z, offen, versatz, luft, *laeufe))
+            if offen > fuge + schritt:
+                fehler.append("%s: Spalt von %.3f im Boden" % (wo, offen))
+            if versatz > 0.002:
+                fehler.append("%s: Stufe von %.3f zwischen Treppe und Ebene" % (wo, versatz))
+            if luft > LUFT:
+                fehler.append("%s: freie Plattenecke ohne Stuetze, %.3f Luft" % (wo, luft))
+            if abs(laeufe[0] - laeufe[1]) > 0.002 or laeufe[0] < hoch + 0.8:
+                fehler.append("%s: Handlauf springt von %.3f auf %.3f" % (wo, *laeufe))
+    return fehler, zeilen
 
 
 def pruefe(modul, szene, teile):
@@ -304,6 +358,10 @@ def pruefe(modul, szene, teile):
     fehler += ["TRAGWEG %s: Koerper um (%.2f, %.2f, %.2f) haengt an nichts" % (teile[i], *((teile[i].lo + teile[i].hi) / 2)) for i in sorted(offen)]
     zeilen.append("Tragweg: %d Koerper aus %d Teilen, %d auf Boden oder in der Wand, %d ueber Nachbarn" % (len(teile), len(ganze), len(fest), paare))
     teile = ganze
+    for name, last in getattr(modul, "HAELT", ()):
+        for t in teile:
+            if t.name.startswith(name) and not any(beruehrt(t, q) for q in teile if q is not t and q.name.startswith(tuple(last))):
+                fehler.append("HAELT %s: beruehrt nichts von %s" % (t, "/".join(last)))
     # Tiefe
     groesste = (0.0, "")
     for i, a in enumerate(teile):
@@ -321,6 +379,9 @@ def pruefe(modul, szene, teile):
     f = flimmern(teile, aussen)
     fehler += f
     zeilen.append("Flimmern: %d sichtbare Flaechenpaare in einer Ebene" % len(f))
+    f, z = treppenkopf(modul, szene, teile)
+    fehler += f
+    zeilen += z
     # Spalt zur Wand
     for t in teile:
         if not t.name.startswith(tuple(getattr(modul, "ANWAND", ())) or ("?",)):
@@ -340,8 +401,8 @@ def pruefe(modul, szene, teile):
             r = Vector((z1 - z0, 0, x0 - x1)).normalized()
             for i in range(k + 1):
                 x, z = x0 + (x1 - x0) * i / k + 0.0013, z0 + (z1 - z0) * i / k + 0.0017
-                ort = alles.ray_cast(Vector((x, y + 1.0, z)), Vector((0, -1, 0)), y + 1.0)[0]
-                neu = ort[1] if ort is not None else 0.0
+                # ein Fuss ueberbrueckt schmale Spalte zwischen Dielen und Trittbohlen
+                neu = max(0.0, *(_von_oben(alles, x + a * r[2], y + 1.0, z - a * r[0], y + 1.0) for a in (-FUSS, 0, FUSS)))
                 hoch = max(hoch, abs(neu - y))
                 if abs(neu - y) > STUFE:
                     fehler.append("WEG (%.2f, %.2f): Hoehe springt von %.3f auf %.3f" % (x, z, y, neu))
@@ -366,8 +427,10 @@ def pruefe(modul, szene, teile):
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
-    gegen = "--gegenprobe" in argv
-    argv = [a for a in argv if a != "--gegenprobe"]
+    sys.stdout.reconfigure(line_buffering=True)            # Laeufe mit Gegenprobe dauern lange, Zwischenstand sofort zeigen
+    nur = [a.partition("=")[2] for a in argv if a.startswith("--gegenprobe")]
+    gegen = bool(nur)
+    argv = [a for a in argv if not a.startswith("--gegenprobe")]
     spec = importlib.util.spec_from_file_location("szenen", argv[0])
     modul = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modul)
@@ -388,6 +451,8 @@ def main():
         schlecht += len(fehler)
         if gegen:
             for name, um in modul.GEGENPROBE:
+                if nur[0] and not name.startswith(tuple(nur[0].split(","))):
+                    continue
                 i = next((i for i, e in enumerate(liste) if e[0].startswith(name)), None)
                 if i is None:
                     continue
