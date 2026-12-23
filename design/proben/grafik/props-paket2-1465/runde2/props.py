@@ -267,16 +267,15 @@ def kohlebecken():
         a = t.rauschen(13.0, 9)
         s = np.where(mitte < 0.14, 5.4, np.where(mitte < 0.30, 4.2, 3.2))
         t.setzen(None, "Messing", s)
-        asche = t.rauschen(9.0, 6) > 0.12                                # tote Kruste in Inseln ...
-        t.setzen(asche & (mitte > 0.10), "Rusteisen", 0.8 + 0.8 * (a > 0.2))
+        asche = t.rauschen(9.0, 6) > 0.05                                # tote Kruste in Inseln ...
+        t.setzen(asche & (mitte > 0.07), "Rusteisen", 0.8 + 0.8 * (a > 0.2))
         t.setzen(np.abs(a) < 0.11, "Messing", 6.1)                       # ... dazwischen die hellen Adern
 
     def brocken(t):
         # oben schwarze Kruste, an den Flanken und unten durchgegluet; harter Sprung statt Mitteltoene
         t.setzen(None, "Rusteisen", np.clip(0.8 + 1.4 * t.ny + 0.6 * t.nx + 0.4 * t.nz, 0.3, 2.6))
-        t.setzen(t.ny < 0.25, "Messing", 4.6)
+        t.setzen((t.ny < 0.25) & (t.rauschen(11.0, 7) < -0.04), "Messing", 4.6)   # nur Flecken gluehen, sonst Goldhaufen
         t.setzen(t.ny < -0.2, "Messing", 6.0)
-        t.setzen((t.ny < 0.25) & (t.ny >= -0.2) & (t.rauschen(11.0, 7) > 0.28), "Rusteisen", 0.8)
         t.setzen(np.abs(t.rauschen(12.0, 19)) < 0.06, "Messing", 6.0)    # Risse
 
     maler = {"eisen": M.eisen(2.2, rost=0.3, glanz=True), "schale": schale_maler,

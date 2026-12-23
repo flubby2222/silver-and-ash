@@ -19,7 +19,7 @@ im selben Blickwinkel (`vergleich_*.png`) und alle acht aus 9 m (`neun_meter*.pn
 | Sarkophag offen | dieselben Töne; Gebeine innen als Schädel und Knochen mit weniger Dreiecken | 612 → 510 |
 | Altar | dieselben Töne an Tisch und Aufsatz; Leuchter mit weniger Seiten | 556 → 484 |
 | Sargstapel | verdeckte Griffflächen weg | 424 → 400 |
-| Kohlebecken | dickere Beine, weiterer Kronenrand, flaches Glutbett mit losen Brocken; dunkle Kruste, helle Adern (Messing) | 654 → 398 |
+| Kohlebecken | dickere Beine, weiterer Kronenrand, flaches Glutbett mit losen Brocken; dunkle Kohlebrocken mit Glutflecken, helles Glutbett mit dunkler Asche (Messing) | 654 → 398 |
 | Trauernde | Kopf tief geneigt, Hand hell vor der dunklen Kapuzenöffnung, Gesicht im Schatten, Falten und Saum | 466 → 414 |
 | Knochenhaufen | kleiner Kern, mehr echte Knochen und Schädel darüber | 906 → 882 |
 | Schädelgruppe | unverändert | 508 → 508 |
@@ -55,5 +55,6 @@ der Schale, Gewandsaum auf dem Sockel). Särge untereinander frei. Die Fingerspi
 
 - Aus 9 m bleiben Kohlebecken, Schädelgruppe und Knochenhaufen klein; die Glut ist ohne Licht nur ein gelber Fleck.
 - Die Hand der Trauernden vor dem Gesicht erkennt man aus 9 m nur als hellen Zug, der Kopf und das Gewand tragen die Gestalt.
-- Die Glut ohne Flamme liest aus der Nähe auch wie Gold; erst Licht und Flamme (#1409) entscheiden das.
+- Die Glut ist Messing (Rot ist reserviert). Dunkle Brocken nehmen ihr den Gold-Eindruck weitgehend, das helle Bett kann ohne Flamme
+  und Licht (#1409) aus der Nähe aber noch an Gold erinnern.
 - Kein Bild aus dem Spiel.
