@@ -8,4 +8,4 @@ S="${SCHLOSS_GLB:-$D/modelle/schloss_g.glb}"
 V="$1"; A="${2:-breit,lib,hero}"; B="${3:-3840}"; N="${4:-48}"; O="${5:-$D/$V}"
 if [ $# -gt 5 ]; then shift 5; else set --; fi
 "$BL" --background --python "$D/szene.py" -- --variante "$V" --ansichten "$A" \
-  --breite "$B" --samples "$N" --aus "$O" --jaeger "$J" --schloss "$S" "$@" 2>&1 | grep -E "Fertig|BAUMPRUEFUNG|Error|Traceback|File |Reference|rror"
+  --breite "$B" --samples "$N" --aus "$O" --jaeger "$J" --schloss "$S" "$@" 2>&1 | grep -E "Fertig|BAUMPRUEFUNG|HANDMASKE|SCHOSS|Error|Traceback|File |Reference|rror"

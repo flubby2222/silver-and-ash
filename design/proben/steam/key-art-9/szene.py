@@ -1035,6 +1035,20 @@ def import_glb(pfad):
     return meshes
 
 
+def tausche_schoss(teile, pfad):
+    """coat_l der Teile durch coat_l aus <pfad> ersetzen (gleiche Haltung, anderer Schnitt des Schosses)."""
+    fremd = import_glb(pfad)
+    neu = [o for o in fremd if o.name.split(".")[0] == "coat_l"]
+    alt = [o for o in teile if o.name.split(".")[0] == "coat_l"]
+    if len(neu) != 1 or len(alt) != 1:
+        raise SystemExit("--schoss: coat_l fehlt oder ist doppelt")
+    rest = [o for o in teile if o not in alt]
+    for o in [o for o in fremd if o not in neu] + alt:
+        bpy.data.objects.remove(o)
+    print("SCHOSS coat_l aus", os.path.basename(pfad), flush=True)
+    return rest + neu
+
+
 def jaeger_silhouette(parts, P):
     """Mantel weniger blau-satt (Saettigung/Helligkeit gesenkt) und ein rot-orangenes Kantenlicht (Fresnel-Emission)."""
     for o in parts:
@@ -1362,6 +1376,9 @@ def runde9_bild(img, P, ansicht, vname, Wpx, Hpx, dirs, md, hm, mcover, alpha, T
         if P.get("licht_beine"):                       # ab der Mitte des Jaegers nach unten auf licht_beine abschwaechen
             t = np.clip((np.arange(hm.shape[0], dtype=np.float32) - (ys.min() + 0.5 * (ys.max() - ys.min()))) / (0.5 * (ys.max() - ys.min())), 0, 1)
             st = st * (1 - t * (1 - P["licht_beine"] / P["licht"]))[:, None]
+        if "hand" in masks:                            # Runde 10: an der haengenden Hand schwaecher, sonst leuchtet jeder Finger als Roehre
+            h_ = np.clip(bh.gaussian_blur(masks["hand"][..., None], Wpx / 500.0)[..., 0] * 2.5, 0, 1)
+            st = st * (1 - (1 - P["hand_saum"]) * h_)
         img, _ = nb.lichtsaum(img, hm, (mx - hc[0], my - hc[1]), st, lin((255, 92, 48)), Wpx / 300.0)
     if P["strahl"] > 0:
         hell = np.clip(mcover * 1.0, 0, 1)
@@ -1445,6 +1462,15 @@ def render_ansicht(scene, cam, P, ansicht, Wpx, Hpx, tmp, out_dir, nah, md, body
         print("BAUMPRUEFUNG", ansicht, "Baumanteil %.1f %%" % (100.0 * (mb > 0.02).mean()),
               "Ueberdeckung Schloss (Gebaeude)", int((schloss & baum).sum()), "kleinster Abstand %.1f %% der Breite" % (100 * min(luecken)) if luecken else "kein Zeilenpaar", flush=True)
         masks["baum"] = mb
+    if P.get("hand_saum", 1.0) != 1.0:
+        # Maske der haengenden Hand, so wie sie zu sehen ist (alles andere als Holdout)
+        for o in scene.objects:
+            if o.type == "MESH" and o.name.split(".")[0] != "hand_l":
+                o.is_holdout = True
+        masks["hand"] = render_to_array(os.path.join(tmp, "hand.exr"), Wpx, Hpx)[..., 3]
+        for o in scene.objects:
+            o.is_holdout = False
+        print("HANDMASKE Bildpunkte", int((masks["hand"] > 0.5).sum()), flush=True)
     if pfuetze is not None:
         # Pfuetze: alles andere als Holdout, so verdeckt der Jaeger sie richtig
         for o in scene.objects:
@@ -1556,7 +1582,7 @@ def render_ansicht(scene, cam, P, ansicht, Wpx, Hpx, tmp, out_dir, nah, md, body
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    a = dict(kreuze=-1, spiegeln=-1, sterne=-1.0, kontrast=-1.0, variante="t1", ansichten="breit", breite=3840, samples=32, aus=None, schloss="", jaeger="")
+    a = dict(kreuze=-1, spiegeln=-1, sterne=-1.0, kontrast=-1.0, variante="t1", ansichten="breit", breite=3840, samples=32, aus=None, schloss="", jaeger="", schoss="")
     i = 0
     while i < len(argv):
         k = argv[i].lstrip("-")
@@ -1623,6 +1649,8 @@ def main():
         for o in [o for o in hunter_parts if o.name.startswith("hat_")]:
             bpy.data.objects.remove(o)
         hunter_parts = [o for o in hunter_parts if not o.name.startswith("hat_")]
+    if args["schoss"]:                       # Runde 10, Fassung B: linker Mantelschoss aus einem anderen Modellstand (nur diese Szene)
+        hunter_parts = tausche_schoss(hunter_parts, args["schoss"])
     for o in hunter_parts:
         o.data.transform(rot_z(180))
     hunter = bpy.data.objects.new("JaegerGruppe", None)
@@ -1723,6 +1751,10 @@ def main():
 # Runde 9q: Fledermaeuse etwa 6 % der Bildbreite nach links und 5 % der Bildhoehe nach oben (Wunsch des Menschen); sonst wie 9g (mit Asche) und 9h (ohne Asche)
 VARIANTEN["n9q"] = {**VARIANTEN["n9g"], "name": "Runde 9q", "fled_dx": 0.06, "fled_dy": 0.05}
 VARIANTEN["n9qh"] = {**VARIANTEN["n9h"], "name": "Runde 9q (ohne Asche)", "fled_dx": 0.06, "fled_dy": 0.05}
+
+
+# Runde 10 (Issue #1447): ueberholter Jaeger (#1411), Komposition wie 9q; nur an der haengenden Hand ist der Lichtsaum schwaecher
+VARIANTEN["n10"] = {**VARIANTEN["n9q"], "name": "Runde 10", "hand_saum": 0.25}
 
 
 if __name__ == "__main__":

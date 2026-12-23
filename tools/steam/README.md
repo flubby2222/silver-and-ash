@@ -93,4 +93,5 @@ Format und Größengrenze beim Hochladen in Steamworks prüfen.
 | `streifen.py` | Vorher-Nachher-Streifen aus Animationen (je Video eine Zeile, je Zeitpunkt eine Spalte) |
 | `anteile.py` | Bildanteil von Jäger, Schloss, Mond aus der Maske |
 | `ausschnitt.py`, `raster.py`, `bildhilfe.py` | Nahansicht, Pixel-Raster, gemeinsame Bildhilfen (PNG lesen und schreiben, skalieren) |
+| `ausschnitt_reihe.py` | Derselbe Ausschnitt aus mehreren Bildern vergrößert nebeneinander (Alt-Neu von Details, je Kasten eine Zeile) |
 | `../models/mantel_bitvergleich.py` | Gegenprobe für Änderungen an `mantel_lib.py`: alte und neue Fassung mit Standardwerten Szenario für Szenario bitgenau vergleichen |
