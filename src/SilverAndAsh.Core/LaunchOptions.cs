@@ -58,12 +58,17 @@ namespace SilverAndAsh.Core;
 /// <see cref="Input.InputScript"/>) - for test drives that must not bother the person at the computer. Only in the debug version.
 /// Null: the real keyboard and mouse.
 /// </param>
+/// <param name="Hidden">
+/// <c>--hidden</c>: take the photos, film the clips or run the bench with a window that is never shown, without sound and
+/// without the player's data folder (issue #1434, see <see cref="DataFolder"/>) - for test runs on a computer somebody is
+/// working at. Only with <c>--photo</c>, <c>--clip</c> or <c>--bench</c>, and only in the debug version.
+/// </param>
 public sealed partial record LaunchOptions(
     string LevelName, int? Seed = null, IReadOnlyList<Gameplay.Equipment>? Give = null, string? Photo = null, string? PhotoFolder = null,
     int? Look = null, string? Bench = null, string? Clip = null, bool Showroom = false, WindowSize? Window = null,
     RoomOptions? Room = null, bool Course = false,
     IReadOnlyDictionary<Gameplay.WeaponKind, Gameplay.StatusKind>? GiveEffects = null,
-    float? Speed = null, string? InputScriptPath = null)
+    float? Speed = null, string? InputScriptPath = null, bool Hidden = false)
 {
     /// <summary>Slowest game speed <c>--speed</c> accepts.</summary>
     public const float SlowestSpeed = 0.5f;
@@ -131,7 +136,7 @@ public sealed partial record LaunchOptions(
 
         var options = new LaunchOptions(state.LevelName, state.Seed, state.Give, state.Photo, state.PhotoFolder, state.Look, state.Bench,
             state.Clip, state.Showroom, state.Window, room, course, state.GiveEffects.Count > 0 ? state.GiveEffects : null, state.Speed,
-            state.InputScriptPath);
+            state.InputScriptPath, state.Hidden);
         RoomOptions.Check(options);
         CourseOptions.Check(options);
         return options;
@@ -166,6 +171,8 @@ public sealed partial record LaunchOptions(
 
         public string? InputScriptPath { get; set; }
 
+        public bool Hidden { get; set; }
+
         public bool LevelOrSeed { get; set; }
     }
 
@@ -190,6 +197,7 @@ public sealed partial record LaunchOptions(
         new("--bench", "--bench <scene>", 1, ReadBench),
         new("--clip", "--clip <scene>", 1, ReadClip),
         new("--out", "--out <folder>", 1, ReadOut),
+        new("--hidden", "--hidden", 0, ReadHidden),
         new("--look", "--look <1-4>", 1, ReadLook),
         new("--showroom", "--showroom", 0, ReadShowroom),
         new("--course", "--course", 0, null),
@@ -211,6 +219,10 @@ public sealed partial record LaunchOptions(
     [
         new(state => state.PhotoFolder is not null && state.Photo is null && state.Clip is null,
             "'--out' only goes with '--photo' or '--clip'."),
+        new(state => state.Hidden && state.Photo is null && state.Clip is null && state.Bench is null,
+            "'--hidden' only goes with '--photo', '--clip' or '--bench'."),
+        new(state => state.Hidden && state.PhotoFolder is null && (TakesPictures(state.Photo) || TakesPictures(state.Clip)),
+            "'--hidden' needs '--out <folder>' - without it the pictures would go into the player's data folder."),
         new(state => state.Clip is not null && (state.Photo is not null || state.Bench is not null),
             "'--clip' cannot be combined with '--photo' or '--bench' - one after the other."),
         new(state => state.Bench is not null && state.Photo is not null,
@@ -222,6 +234,9 @@ public sealed partial record LaunchOptions(
         new(state => state.Look is not null && state.Photo == ComparePhotos,
             $"'--photo {ComparePhotos}' takes every picture variant; leave out '--look'."),
     ];
+
+    /// <summary>True if this value of <c>--photo</c> or <c>--clip</c> saves pictures: given, and not only the list.</summary>
+    private static bool TakesPictures(string? scene) => scene is not (null or ListPhotos);
 
     private static string PhotoSceneNames() => string.Join(", ", Photos.PhotoScenes.All.Select(scene => scene.Name));
 
@@ -338,6 +353,8 @@ public sealed partial record LaunchOptions(
     }
 
     private static void ReadShowroom(ParseState state, string? unused) => state.Showroom = true;
+
+    private static void ReadHidden(ParseState state, string? unused) => state.Hidden = true;
 
     private static void ReadWindow(ParseState state, string? text) => state.Window = ParseWindowSize(text);
 
