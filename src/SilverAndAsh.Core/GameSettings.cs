@@ -66,6 +66,16 @@ public sealed record GameSettings
     /// </summary>
     public bool RecordClips { get; init; } = true;
 
+    /// <summary>
+    /// True: the recording leaves out the HUD, the windows and the messages (issue #1040); the screen keeps showing them.
+    /// Only counts while <see cref="RecordClips"/> is on. An old file without the entry means off.
+    /// </summary>
+    public bool ClipWithoutHud { get; init; }
+
+    /// <summary>What the two entries above make of the recorder: the value of its row in the settings.</summary>
+    public ClipRecorderChoice ClipChoice =>
+        !RecordClips ? ClipRecorderChoice.Off : ClipWithoutHud ? ClipRecorderChoice.NoHud : ClipRecorderChoice.On;
+
     /// <summary>Height in pixels of the recorded pictures; the width follows the window's shape. Only in the settings file.</summary>
     public int ClipHeight { get; init; } = 360;
 
@@ -96,6 +106,16 @@ public sealed record GameSettings
         (this with { CameraShake = CameraShake + steps * VolumeStep }).InRange();
 
     /// <summary>
+    /// The settings with the clip recorder one value further: Off, On, No HUD and round again. A negative
+    /// <paramref name="step"/> goes the other way; 0 (Enter or a click) goes forward.
+    /// </summary>
+    public GameSettings ChangedClipRecorder(int step)
+    {
+        var next = (ClipRecorderChoice)(((int)ClipChoice + (step < 0 ? 2 : 1)) % 3);
+        return this with { RecordClips = next != ClipRecorderChoice.Off, ClipWithoutHud = next == ClipRecorderChoice.NoHud };
+    }
+
+    /// <summary>
     /// These settings with every value brought into its allowed range. Rounded to two decimals, so 1.0 + 0.1 + 0.1
     /// shows as 1.20 and not as 1.2000001.
     /// </summary>
@@ -112,4 +132,17 @@ public sealed record GameSettings
 
     private static float Clamped(float value, float min, float max) =>
         Math.Clamp(MathF.Round(value * 100f) / 100f, min, max);
+}
+
+/// <summary>The three values of the clip recorder's row in the settings (issue #1040), in the order Right steps through.</summary>
+public enum ClipRecorderChoice
+{
+    /// <summary>Nothing is recorded.</summary>
+    Off,
+
+    /// <summary>Recorded as the screen shows it.</summary>
+    On,
+
+    /// <summary>Recorded without the HUD, the windows and the messages.</summary>
+    NoHud,
 }

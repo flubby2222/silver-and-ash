@@ -47,8 +47,18 @@ internal sealed class DamageFeedback
         }
     }
 
-    /// <summary>Draws the heal number and the death screen. Call after the 3D picture, before the HUD.</summary>
-    public void Draw()
+    /// <summary>The red of the death screen, part of the picture. Call after the 3D picture, before the HUD.</summary>
+    public void DrawDeathFade()
+    {
+        if (_deathFade > 0f)
+        {
+            // Only the red: "YOU DIED" with the numbers of the run follows on the end screen.
+            Raylib.DrawRectangle(0, 0, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), new Color(90, 0, 8, (int)(170 * _deathFade)));
+        }
+    }
+
+    /// <summary>The number of a heal beside the health bar, part of the HUD.</summary>
+    public void DrawHealNumber()
     {
         var height = Raylib.GetScreenHeight();
 
@@ -58,12 +68,6 @@ internal sealed class DamageFeedback
             var text = $"+{_healAmount}";
             var rise = (int)(18 * (1f - _heal));
             PixelText.Draw(text, 250, height - 70 - rise, 24, new Color(235, 205, 120, (int)(255 * MathF.Min(1f, _heal * 2f))));
-        }
-
-        if (_deathFade > 0f)
-        {
-            // Only the red: "YOU DIED" with the numbers of the run follows on the end screen.
-            Raylib.DrawRectangle(0, 0, Raylib.GetScreenWidth(), height, new Color(90, 0, 8, (int)(170 * _deathFade)));
         }
     }
 }
