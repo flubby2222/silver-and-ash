@@ -30,6 +30,6 @@ Auftrag des Menschen (2026-12-23): „Ja, pass die Hand an. Pass auch die andere
 - **Pistolenhand:** neu am Griff aufgebaut, Zeigefinger am Abzug, drei Finger um den Griff, Daumen auf der Gegenseite. Keine Schnitte mit der Pistole, kleinster Abstand 1,3 mm.
 - **Herabhängende Hand:** aus denselben Bausteinen und in denselben Handschuhfarben (`tools/models/schlauchhand.py`).
 - **`atlas_lage.npz`:** Lage aller übrigen Teile im Atlas, einmal aus dem Modell der Runde 1 (Commit 953769f1) ausgelesen. Der Packer richtet sich auch nach Hand und Pistole; ohne die Datei würden Gesicht und Kleidung beim Tausch neu abgetastet.
-- **Offen:** Daumen und Daumenballen der Pistolenhand drücken durch die Rüsche, die Fingerkuppen sind aus der Nähe kantig, an den Fingerwurzeln der linken Hand sitzen kleine dunkle Kerben.
+- **Offen:** Daumen und Daumenballen der Pistolenhand drücken bis 3,5 mm durch die Rüsche (Runde 1: bis 20,7 mm). Zwischen Rüschenrand und Griff sind dort 4,5 bis 9 mm Platz, der Daumen ist rund 14 mm dick; frei wird die Stelle nur, wenn die angenommene Rüsche dort nachgibt. Außerdem: die Fingerkuppen sind aus der Nähe kantig, an den Fingerwurzeln der linken Hand sitzen kleine dunkle Kerben.
 
 Die Bilder der Runde 2 heißen `vergleich/r2_*.png` (oben Runde 1, unten Runde 2); die übrigen zeigen Runde 1.
