@@ -52,6 +52,8 @@ Den Code der Schwerpunkte lesen und notieren, wo es hakt:
 - Wo steht dieselbe Logik doppelt?
 - Wo weicht der Code von einem ADR ab (Raylib in `Core`, veränderlicher `static`-Zustand, „der Spieler“ statt „ein Spieler“, Balancing-Zahl im Code)?
 - Was lässt sich nur schwer tickweise testen?
+- Wo greift eine Klasse an der Schnittstelle vorbei in eine eng verzahnte andere, sodass eine Änderung auf der einen Seite die andere bricht (undichte Naht; *Naht* = die Stelle, an der zwei Module aneinanderstoßen)?
+- Wo wurde eine reine Funktion (gleiche Eingabe, gleiches Ergebnis, keine Nebenwirkung) nur zum Testen herausgezogen, während die Fehler im Aufruf stecken, den kein Test prüft?
 
 Jeder Kandidat braucht einen Beleg: Datei, Stelle, und ein Fall aus dem Meilenstein, in dem es Zeit gekostet hat. Ohne Beleg kein Kandidat.
 
