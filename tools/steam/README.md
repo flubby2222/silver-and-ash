@@ -74,6 +74,12 @@ Format und Größengrenze beim Hochladen in Steamworks prüfen.
 | `platzhalter_logo.py` | Einfacher Schriftzug aus Linienzügen für frühe Proben |
 | `schild_messen.py`, `schrift_kontrast.py` | Messen: Neigung und Symmetrie des Schilds, Kontrast des Schriftzugs (WCAG) |
 
+## Screenshots
+
+| Datei | Wozu |
+|---|---|
+| `screenshots.py` | Spielbilder für die Shopseite: nimmt je `name=szene` eine Fotoszene verborgen in 1920 × 1080 mit HUD auf (braucht den Debug-Build; Issue #957) |
+
 ## Animation
 
 | Datei | Wozu |

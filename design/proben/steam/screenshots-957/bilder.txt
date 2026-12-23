@@ -1,0 +1,10 @@
+# Bild=Fotoszene. 01-06 ist die Empfehlung in dieser Reihenfolge, 07-08 sind Reserve.
+# Aufruf: python tools/steam/screenshots.py design/proben/steam/screenshots-957 --liste design/proben/steam/screenshots-957/bilder.txt
+01-kampf-klinge-pistole=steam-combo
+02-boss-gorm-kette=steam-gorm-swing
+03-beute-truhe=steam-treasure
+04-kampf-horde-gewehr=steam-horde
+05-raum-bossportal=steam-boss-door
+06-hud-stufenaufstieg=steam-levelup
+07-raum-brunnen=well-ready
+08-boss-gorm-hammer=steam-gorm-hammer
