@@ -8,14 +8,23 @@ andere ist Pixel für Pixel das Bild der abgenommenen Probe. Das Augenfeld liegt
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     python tools/models/warden_r6_auge.py [Quelle.png [Ziel.png]]
 danach `python tools/models/checksums.py`.
+
+Schreibt das Skript die Datei des Spiels, notiert es SHA-256 und Groesse der Quelle in
+tools/models/warden_r6_auge_sources.sha256; ein Test vergleicht das mit assets/models/models.sha256 und schlaegt fehl,
+wenn sich warden_r6.png geaendert hat und das Bild mit dem roten Auge nicht neu erzeugt ist.
 """
 
+import hashlib
 import os
 import struct
 import sys
 import zlib
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(TOOLS, "..", "..")
+SOURCE = os.path.join(ROOT, "assets", "models", "warden_r6.png")
+TARGET = os.path.join(ROOT, "assets", "models", "warden_r6_announce.png")
+SOURCES = os.path.join(TOOLS, "warden_r6_auge_sources.sha256")
 FIELD = (96, 32, 128, 64)  # x0, y0, x1, y1 (Zeilen von oben)
 # Dunkelstufen des Augenfelds in warden_r6.png -> Blutrot 150 / 200 / 225 der Hauptpalette.
 RED = {(45, 40, 47): (150, 20, 30), (52, 46, 54): (200, 30, 40), (61, 52, 56): (225, 58, 48)}
@@ -79,7 +88,22 @@ def main(source, target):
     print(f"{target}: {changed} Pixel im Augenfeld rot")
 
 
-if __name__ == "__main__":
-    src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "models", "warden_r6.png")
-    dst = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets", "models", "warden_r6_announce.png")
+def write_sources(source):
+    """SHA-256 und Groesse des gelesenen Bilds (wie stairs_sources.sha256)."""
+    with open(source, "rb") as f:
+        data = f.read()
+    with open(SOURCES, "w", encoding="ascii", newline="\n") as f:
+        f.write("# sha256 size name - the picture tools/models/warden_r6_auge.py built warden_r6_announce.png from\n"
+                f"{hashlib.sha256(data).hexdigest()} {len(data)} {os.path.basename(source)}\n")
+
+
+def run(args):
+    src = args[0] if len(args) > 0 else SOURCE
+    dst = args[1] if len(args) > 1 else TARGET
     main(src, dst)
+    if os.path.abspath(dst) == os.path.abspath(TARGET):  # ein Probelauf in eine andere Datei aendert die Notiz nicht
+        write_sources(src)
+
+
+if __name__ == "__main__":
+    run(sys.argv[1:])
