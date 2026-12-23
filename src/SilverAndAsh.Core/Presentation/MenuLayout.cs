@@ -218,8 +218,11 @@ public sealed class MenuLayout
     /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
     public const int HealthBarsRow = 5;
 
-    /// <summary>The row of the clip recorder (issue #1038): On or Off as text.</summary>
+    /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
     public const int ClipRecorderRow = 6;
+
+    // By ClipRecorderChoice.
+    private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
 
     // Nine rows in the panel as approved with eight: a pitch of 40, so the rows and their cursor are lower than on the
     // other screens (32 instead of CursorHeight) and keep 8 units of air (issue #1038).
@@ -353,7 +356,7 @@ public sealed class MenuLayout
             }
             else if (i == ClipRecorderRow)
             {
-                AddSwitchRow(picture, dx, centreY, settings.RecordClips);
+                AddValueRow(picture, dx, centreY, ClipRecorderValues[(int)settings.ClipChoice]);
             }
             else
             {
@@ -373,11 +376,11 @@ public sealed class MenuLayout
     }
 
     // A row that switches something on or off (issue #1279): the state as text on the right, no slider, no small cursor.
-    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on)
-    {
-        var value = on ? "On" : "Off";
+    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on) =>
+        AddValueRow(picture, dx, centreY, on ? "On" : "Off");
+
+    private void AddValueRow(Builder picture, int dx, int centreY, string value) =>
         picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
-    }
 
     // Display: both choices side by side, the one in use gold in the small cursor.
     private void AddDisplayRow(Builder picture, int dx, int centreY, bool fullScreen)

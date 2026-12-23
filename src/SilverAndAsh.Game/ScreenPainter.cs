@@ -94,14 +94,32 @@ internal sealed class ScreenPainter
             hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
             clipNoticeShown: saving.NoticeSecondsLeft > 0f));
 
-    // debugInfo: the frame rate and the test display, both only in the debug version (issue #340) - not in photos.
+    // The whole screen at once, for the photos; the game draws the two parts itself, with the recording between them or
+    // after them (ClipFrameOrder, issue #1040).
     public void DrawScreen(ScreenState state, float frameSeconds, bool frozen, bool debugInfo)
+    {
+        DrawPicture();
+        DrawHud(state, frameSeconds, frozen, debugInfo);
+    }
+
+    // What a recording without the HUD keeps: the 3D picture with the weapon in the hand, and the red of dying over it.
+    public void DrawPicture()
     {
         Raylib.ClearBackground(LookSettings.BarColor);
         picture.DrawToScreen();
         if (session.EndSummary is null)
         {
-            session.DamageFeedback.Draw();
+            session.DamageFeedback.DrawDeathFade();
+        }
+    }
+
+    // Everything that lies on the picture: HUD, windows, messages and menus.
+    // debugInfo: the frame rate and the test display, both only in the debug version (issue #340) - not in photos.
+    public void DrawHud(ScreenState state, float frameSeconds, bool frozen, bool debugInfo)
+    {
+        if (session.EndSummary is null)
+        {
+            session.DamageFeedback.DrawHealNumber();
         }
 
         if (session.ShowroomLabelsShown && session.EndSummary is null && !frozen && session.LabelsOf(session.GameWorld) is { } labels)

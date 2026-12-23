@@ -35,10 +35,10 @@ internal sealed class ClipRecording : IDisposable
     public long MemoryBytes => recorder.Format?.TotalBytes ?? 0;
 
     /// <summary>
-    /// Once per drawn frame of the run, between drawing and Raylib.EndDrawing. While the world stands still (menu, end
-    /// screen) nothing is added, so the recording keeps the last seconds of play.
+    /// Once per drawn frame of the run, at the moment <see cref="ClipFrameOrder"/> gives. While the world stands still
+    /// (menu, end screen) nothing is added, so the recording keeps the last seconds of play.
     /// </summary>
-    public void AfterDrawing(GameSettings settings, object run, bool playing, float frameSeconds)
+    public void Record(GameSettings settings, object run, bool playing, float frameSeconds)
     {
         if (!settings.RecordClips)
         {
@@ -47,6 +47,8 @@ internal sealed class ClipRecording : IDisposable
             return;
         }
 
+        // Also while paused: the old pictures go the moment the setting changes (issue #1040).
+        recorder.LeaveOutHud(settings.ClipWithoutHud);
         if (playing && ClipFormat.For(
                 Raylib.GetRenderWidth(), Raylib.GetRenderHeight(), settings.ClipHeight, settings.ClipFramesPerSecond) is { } format)
         {
