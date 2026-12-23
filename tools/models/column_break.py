@@ -28,6 +28,10 @@ python tools/models/check_closed.py:
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/column_break.py
 Die Probebilder des Probestuecks (Modi ansichten|blatt|anim, nach -- angehaengt) landen in einem Temp-Ordner.
 Zwei Laeufe liefern gleiche Dateien (feste Samen).
+
+Die Koernung der Saeule stammt aus der Wand-Textur assets/textures/catacomb_wall.png. Ein Lauf, der die Modelle schreibt,
+notiert sie in tools/models/column_break_sources.sha256; ein Test vergleicht das mit assets/textures/textures.sha256 und
+schlaegt fehl, bis dieses Skript neu gelaufen ist.
 """
 
 import math
@@ -39,6 +43,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import column_base as B  # noqa: E402
+from pillar_kit import write_sources  # noqa: E402
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix  # noqa: E402
@@ -51,6 +56,7 @@ MODE = ARGS[0] if ARGS else "modelle"
 QUICK = "quick" in ARGS
 OUT = os.environ.get("S594_OUT", os.path.join(B.TMP, "bilder"))
 MODELS = B.MODELS
+SOURCES = os.path.join(HERE, "column_break_sources.sha256")
 TABLE = os.path.join(B.ROOT, "src", "SilverAndAsh.Core", "Presentation", "ColumnFallTable.cs")
 FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
 
@@ -1259,6 +1265,7 @@ def main():
     if MODE in ("alles", "modelle"):
         export_models()
         write_table(export_falling())
+        write_sources(SOURCES, "tools/models/column_break.py", "breaking column", [B.WALL_FILES["a"]])
     os.makedirs(OUT, exist_ok=True)
     if MODE in ("alles", "ansichten"):
         for s in range(4):
