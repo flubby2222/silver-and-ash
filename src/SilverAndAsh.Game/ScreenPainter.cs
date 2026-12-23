@@ -176,7 +176,7 @@ internal sealed class ScreenPainter
         }
 
         session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, frameSeconds);
-        if (!frozen)
+        if (LevelNameBanner.MayShow(frozen, state.BoonOpen, session.Player.Menu.IsOpen, travelWindow.IsOpen))
         {
             LevelBanner.Draw(session.GameWorld.LevelName, session.LevelNameSeconds);
         }
