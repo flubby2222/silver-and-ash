@@ -106,7 +106,7 @@ Bauen: `blender -b --python design/proben/grafik/stachelgruben-1467/runde2/model
    Tiefe schlechter.
 4. Die abgeschlagene Ecke (Fassung a) liest sich aus der Nähe eher wie ein aufgemalter Zacken als wie fehlender Stein.
 5. Keine Innenecke (L-förmige Gruben), nur eine Brückengröße (4 m).
-6. Im Spiel ungeprüft: Schadenstakt, Gegner an der Kante, Licht, Bildrate (Halle rund 8000 Dreiecke).
+6. Im Spiel ungeprüft: Schadenstakt, Gegner an der Kante, Licht, Bildrate (die Halle der Bilder hat rund 10 200 Dreiecke).
 
 **Besser als in Runde 1:** Tiefe und Ausdauer mit der echten Physik gerechnet statt geschätzt, Mauern über die Zellgrenze
 gemauert statt gekachelt. **Als Nächstes:** die Grube aus 9 m lesbar machen (hellere Kante zur Grube hin oder ein Schimmer
