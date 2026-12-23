@@ -17,6 +17,10 @@ public static class SettingsFile
     private const string CameraShakeName = "cameraShake";
     private const string FullScreenName = "fullScreen";
     private const string EnemyHealthBarsName = "enemyHealthBars";
+    private const string RecordClipsName = "recordClips";
+    private const string ClipWithoutHudName = "clipWithoutHud";
+    private const string ClipHeightName = "clipHeight";
+    private const string ClipFramesPerSecondName = "clipFramesPerSecond";
 
     /// <summary>The settings in the file at <paramref name="path"/>, or the standard settings if there are none.</summary>
     public static GameSettings Load(string path)
@@ -68,6 +72,19 @@ public static class SettingsFile
         var value = entry.Value;
         bool Is(string name) => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase);
 
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var whole))
+        {
+            if (Is(ClipHeightName))
+            {
+                return settings with { ClipHeight = whole };
+            }
+
+            if (Is(ClipFramesPerSecondName))
+            {
+                return settings with { ClipFramesPerSecond = whole };
+            }
+        }
+
         if (value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out var number))
         {
             return Is(MouseSensitivityName) ? settings with { MouseSensitivity = number }
@@ -85,6 +102,8 @@ public static class SettingsFile
 
         return Is(FullScreenName) ? settings with { FullScreen = value.GetBoolean() }
             : Is(EnemyHealthBarsName) ? settings with { EnemyHealthBars = value.GetBoolean() }
+            : Is(RecordClipsName) ? settings with { RecordClips = value.GetBoolean() }
+            : Is(ClipWithoutHudName) ? settings with { ClipWithoutHud = value.GetBoolean() }
             : settings;
     }
 
@@ -100,6 +119,10 @@ public static class SettingsFile
             writer.WriteNumber(AmbienceVolumeName, Math.Round((decimal)settings.AmbienceVolume, 2));
             writer.WriteNumber(CameraShakeName, Math.Round((decimal)settings.CameraShake, 2));
             writer.WriteBoolean(EnemyHealthBarsName, settings.EnemyHealthBars);
+            writer.WriteBoolean(RecordClipsName, settings.RecordClips);
+            writer.WriteBoolean(ClipWithoutHudName, settings.ClipWithoutHud);
+            writer.WriteNumber(ClipHeightName, settings.ClipHeight);
+            writer.WriteNumber(ClipFramesPerSecondName, settings.ClipFramesPerSecond);
             writer.WriteBoolean(FullScreenName, settings.FullScreen);
             writer.WriteEndObject();
         }

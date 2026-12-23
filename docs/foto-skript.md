@@ -25,10 +25,31 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
   - Blickwinkel (70° senkrecht), Höhe des 3D-Bilds (480 Zeilen) und Startfenster (1280 × 720) stehen an einer Stelle, `CameraFrame` in Core (Issue #736); Spiel und Tests der Fotos rechnen damit.
 - `--window <breite>x<höhe>` – andere Fenstergröße, z. B. `--window 2240x960` für 21:9. Das 3D-Bild behält 480 Zeilen, seine Breite folgt der Form des Fensters (21:9 → 1120, 16:10 → 768, 4:3 → 640; #350). Das Fenster muss ganz auf den Bildschirm passen, sonst ist das Fensterbild abgeschnitten. **Schärfer wird das 3D-Bild dadurch nicht:** `--window` vergrößert nur das Fensterbild (`-screen.png`); das 3D-Bild bleibt bei 480 Zeilen, nur seine Breite folgt der Form (gemessen: `--window 1600x600` gibt `-screen.png` 1600 × 600 und das 3D-Bild 1280 × 480). Für mehr Bildpunkte im 3D-Bild gibt es keinen Schalter.
 - `--speed <faktor>` – nur beim Spielen (nicht für Fotos): lässt das Spiel um diesen Faktor schneller laufen, erlaubt sind 0,5 bis 2 mit Punkt als Dezimalzeichen, z. B. `dotnet run --project src/SilverAndAsh.Game -- --speed 1.25` (Issue #1032, Spieltest-Versuch). Das Fenster rechnet dann je echter Sekunde mehr Ticks (bei 1,25 sind es 75 statt 60); ein Tick bleibt gleich lang, `Core` und `assets/balance.json` bleiben unberührt. Bilder, Effekte und Animationen laufen im selben Faktor mit, der Klang behält seine Tonhöhe. Nur in der Debug-Fassung; ohne den Schalter läuft alles wie bisher.
-- Für einen Durchlauf öffnet sich kurz ein Fenster; es schließt sich von selbst. `all` dauert wenige Sekunden.
+- Für einen Durchlauf öffnet sich kurz ein Fenster; es schließt sich von selbst. `all` dauert wenige Sekunden. Mit `--hidden` erscheint keines (siehe unten).
 - Die FPS-Anzeige und die Debug-Anzeige (Geschwindigkeit, Abklingzeiten) fehlen auf den Fotos – sie würden nur Zufallswerte zeigen.
 
 **Nur in der Debug-Version** (`dotnet run`), wie `--give`. Die Release-Version für Spieler bricht mit einer Meldung ab, wenn jemand `--photo` angibt; sie schreibt keine Dateien.
+
+## Verborgen laufen (`--hidden`)
+
+Für Prüfläufe an einem Rechner, an dem jemand arbeitet (Issue #1434). `--hidden` geht nur zusammen mit `--photo`, `--clip` oder `--bench`, sonst bricht der Start mit einer Meldung ab:
+
+```
+dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m --hidden --window 854x480 --out D:\fotos\verborgen-1
+```
+
+```
+dotnet run --project src/SilverAndAsh.Game -- --clip blade-quick --hidden --out D:\clips\verborgen-1
+```
+
+```
+dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
+```
+
+- **Kein Fenster:** Es wird schon beim Öffnen versteckt und nie gezeigt. **Kein Ton:** Foto-, Clip- und Bench-Läufe öffnen ohnehin kein Audiogerät.
+- **Der Datenordner `%LOCALAPPDATA%\SilverAndAsh` bleibt unberührt:** `settings.json`, `runs.log` und Aufnahmen werden dort weder gelesen noch geschrieben (stattdessen gilt `%TEMP%\SilverAndAsh-tools\hidden-data`), das Log geht wie bei jedem Foto-Lauf nach `%TEMP%`. Deshalb verlangen `--photo` und `--clip` mit `--hidden` ein `--out`.
+- **Standard-Einstellungen:** Deine `settings.json` zählt nicht. Auf Fotos wirkt davon die Einstellung für die Lebensbalken der Gegner: Wer sie abgeschaltet hat, bekommt ohne `--hidden` Bilder ohne Balken, mit `--hidden` Bilder mit Balken. Die Szenen `menu-settings` und `menu-settings-gif` zeigen außerdem die eingestellten Werte (nur die Zeile „Display“ richtet sich nach dem Fenster).
+- **Bildzeiten** aus verborgenen und sichtbaren Läufen nicht miteinander vergleichen: Ob sie gleich sind, ist nicht gemessen.
 
 ## Szenen
 
@@ -108,6 +129,8 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 | `door-level-barred` | eine offene Tür des ersten Kampfraums (wie die, durch die man kam) von innen aus 2–3 Zellen Abstand: Der Raum hat beim Betreten versiegelt, das Bild entsteht, sobald das Fallgitter ganz unten ist. Zeigt das Gitter im Level, ohne Modell den Platzhalter (Issue #558) |
 | `door-level-barred-shut` | dasselbe mit einer geschlossenen Tür des Kampfraums: Ist das Gitter vor den Flügeln zu sehen? (Issue #572) |
 | `menu-title`, `menu-pause`, `menu-settings` | das Titelbild, das Esc-Menü und die Einstellungen (aus dem Esc-Menü) über dem Startraum, gezeichnet wie im Spiel (Issue #349) |
+| `menu-settings-gif` | die Einstellungen mit der GIF-Meldung (F9) darüber bzw. darunter, an derselben Stelle wie im Spiel (Issue #1436) |
+| `menu-end` | der Endbildschirm eines verlorenen Laufs mit allen Statistikzeilen, auch denen zum Kampf gegen Gorm (Issue #1436); mit `--window 800x600` für 4:3 |
 | `teleporter-locked-3m`, `teleporter-unlocked-3m`, `teleporter-locked-10m`, `teleporter-unlocked-10m` | ein Teleporter gesperrt bzw. freigeschaltet in einer leeren Halle aus 3 m bzw. 10 m, Blick auf den Kristall (Issue #480) |
 | `teleporter-hint` | Ebene 0, alle Teleporter freigeschaltet, man steht auf dem im Startraum: „[T] Travel“ unter dem Fadenkreuz |
 | `well-hint` | der Brunnen „Sirius' Relief“ aus 2 m in einer leeren Halle, in Reichweite: „[F] Use Sirius' Relief“ unter dem Fadenkreuz (Issue #716) |
@@ -291,7 +314,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench room-combat
 
 - Die Szene wird aufgebaut wie beim Foto. Die Simulation steht danach still.
 - Gezeichnet wird ohne VSync und ohne Bildraten-Grenze: zuerst 100 Bilder zum Aufwärmen, dann 1 000 gemessene. Jedes Bild entsteht vollständig wie im Spiel, also Welt und dann Bildschirm mit HUD.
-- Am Ende stehen auf der Konsole und im Log die mittlere Bildzeit (mit fps), der Median und das 99. Perzentil in Millisekunden. Danach schließt sich das Fenster, der Exit-Code ist 0.
+- Am Ende stehen auf der Konsole und im Log die mittlere Bildzeit (mit fps), der Median, das 99. Perzentil und das langsamste Bild in Millisekunden. Jede Szene wird dreimal gemessen: ohne und mit der Aufnahme der letzten 5 Sekunden (Zeile „…, recording“, mit dem Speicher der Bilder und dem Zuwachs des Prozesses; die Aufnahme nimmt ihre Bilder wie bei 60 Bildern je Sekunde, also jedes vierte, Issue #1038) und während diese Aufnahme als GIF geschrieben wird (Zeile „…, writing the GIF“: Dauer der Übergabe auf dem Hauptthread, Schreibdauer, Bildzeiten in dieser Zeit und Pfad; das GIF landet in `%TEMP%\SilverAndAsh-tools\bench-recordings`, nie im Ordner des Spielers, Issue #1039). Danach schließt sich das Fenster, der Exit-Code ist 0.
 - Die Auswertung steht in [`FrameTimeStatistics`](../src/SilverAndAsh.Core/Diagnostics/FrameTimeStatistics.cs) im Core. Das 99. Perzentil ermittelt sie nach dem Nearest-Rank-Verfahren und testet es.
 - Wie `--photo` geht `--bench` nur in der Debug-Version. Die Zahlen gelten also für den Debug-Build und sind nur untereinander vergleichbar, nicht mit der Release-Version.
 

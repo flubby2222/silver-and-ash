@@ -210,6 +210,13 @@ using (log)
             log?.Info($"Bench mode: scene '{bench}', {PhotoRequest.WarmUpFrames} frames to warm up, {PhotoRequest.MeasuredFrames} measured.");
         }
 
+        // Test option: --hidden (issue #1434) - the photos, clips or bench above with a window that is never shown.
+        if (options.Hidden && photos is not null)
+        {
+            photos = photos with { Hidden = true };
+            log?.Info("Hidden window: nothing on screen, no sound, the player's data folder is left alone.");
+        }
+
         // Test option: --smoke draws every photo scene once in a hidden window and fails if one throws or a picture is a
         // single colour (issue #329, docs/foto-skript.md). Only in the debug version, like --photo.
         if (smoke)
@@ -281,7 +288,7 @@ static void RunGame(
         new PhotoRunner(
             photos, start.Balance, log, look, session, worldPainter, screenPainter, start.Picture, start.LevelShader,
             menus.TitleMenu, menus.EscMenuView, menus.SettingsMenuView, menus.QuitMenu, frame.TravelWindow, displayVersion, menus.Settings,
-            readEvents: () => events.Read(), updateViews: events.UpdateViews).Run();
+            readEvents: () => events.Read(), updateViews: events.UpdateViews, start.Clips).Run();
         return;
     }
 

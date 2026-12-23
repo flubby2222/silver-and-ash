@@ -7,6 +7,7 @@ using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Audio;
 using SilverAndAsh.Game.Audio.Mixer;
 using SilverAndAsh.Game.Input;
+using SilverAndAsh.Game.Recording;
 using SilverAndAsh.Game.Rendering;
 
 namespace SilverAndAsh.Game;
@@ -34,6 +35,7 @@ internal sealed class GameLoop
     private readonly SoundPlayer sounds;
     private readonly SoundPackSwitch soundPacks;
     private readonly RunTicks ticks;
+    private readonly ClipRecording clips;
     private bool scriptEndLogged;
 #if DEBUG
     private float reloadedNoticeSeconds;
@@ -59,6 +61,7 @@ internal sealed class GameLoop
         this.sounds = start.Sounds;
         this.soundPacks = start.SoundPacks;
         this.ticks = start.Ticks;
+        this.clips = start.Clips;
     }
 
     /// <summary>
@@ -180,7 +183,7 @@ internal sealed class GameLoop
             screenPainter.DrawMenuPage(Screen(), onTitle: true);
         }
 
-        SoundPackNotice.Draw(soundPacks);
+        SoundPackNotice.Draw(soundPacks, SoundPackNotice.TitleTop);
         Raylib.EndDrawing();
     }
 
@@ -197,6 +200,9 @@ internal sealed class GameLoop
         frame.Collect(escClosedOverlay);
 
         ticks.Step();
+
+        // F9: the last seconds are handed over (issue #1038).
+        clips.HandOverWhenAsked();
 
 #if DEBUG
         // Test key: F5 reads the balancing file again and starts the level with its values.
@@ -219,8 +225,19 @@ internal sealed class GameLoop
 
         // 3b. ... which is scaled up onto the screen, the HUD on top.
         Raylib.BeginDrawing();
-        screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
-        SoundPackNotice.Draw(soundPacks);
+
+        // The picture goes into the recording (issue #1038) as long as the world moves: with everything on it, or before the
+        // HUD if the settings say so (issue #1040).
+        ClipFrameOrder.Draw(
+            menus.Settings.ClipWithoutHud,
+            screenPainter.DrawPicture,
+            drawHud: () =>
+            {
+                screenPainter.DrawHud(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
+                screenPainter.DrawSoundPackNotice(Screen(), soundPacks, clips.Saving);
+            },
+            takePicture: () => clips.Record(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime()));
+        screenPainter.DrawClipNotice(Screen(), clips.Saving);
         Raylib.EndDrawing();
     }
 }

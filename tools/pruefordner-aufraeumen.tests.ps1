@@ -1,0 +1,306 @@
+# Test for tools/pruefordner-aufraeumen.ps1. Everything happens in a throwaway folder under %TEMP%; gh is always a
+# dummy, so no network and no real pull request is involved.
+#   Part A: dummies for gh and git (merged, open, no number; name rules, aborted removal).
+#   Part B: real git on invented repositories (dirty, unpushed, locked, bare, links, aborted removal, -Root checks).
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\pruefordner-aufraeumen.tests.ps1
+#
+# -Skript points to another copy of the script (counter-check: break a check in the copy, a case must turn red).
+# Exit 0 = all cases pass. Keep this file ASCII-only.
+param([string]$Skript)
+$ErrorActionPreference = 'Stop'
+if (-not $Skript) { $Skript = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'pruefordner-aufraeumen.ps1' }
+$Skript = (Resolve-Path -LiteralPath $Skript).ProviderPath
+$work = Join-Path ([IO.Path]::GetFullPath([IO.Path]::GetTempPath())) ('pa-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$script:failed = 0
+$script:text = ''
+function Check([string]$name, [bool]$ok) { if ($ok) { "ok   $name" } else { "FAIL $name"; $script:failed++ } }
+function Line([string]$pattern) { [regex]::IsMatch($script:text, "(?m)^$pattern") }
+function Invoke-Script([string[]]$arguments) {
+    $ErrorActionPreference = 'Continue'
+    $out = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $Skript @arguments 2>&1 | ForEach-Object { "$_" })
+    $script:code = $LASTEXITCODE
+    $script:text = $out -join "`n"
+}
+function New-Folder([string]$path) { [void][IO.Directory]::CreateDirectory($path) }
+function New-File([string]$path, [string]$value = 'x') { New-Folder (Split-Path -Parent $path); [IO.File]::WriteAllText($path, $value) }
+# %ComSpec%: another 'cmd' earlier in PATH (msys2) must not be picked up.
+function New-Junction([string]$link, [string]$target) { & $env:ComSpec /c mklink /J $link $target | Out-Null }
+
+function New-Dummy([string]$bin, [string]$name, [string]$body) {
+    New-File (Join-Path $bin "$name-fake.ps1") $body
+    New-File (Join-Path $bin "$name.cmd") "@powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0$name-fake.ps1`" %*`r`n"
+}
+$ghFake = @'
+Add-Content -LiteralPath $env:FAKE_LOG -Value ('gh ' + ($args -join ' '))
+$n = "$($args[2])"
+$state = $null
+foreach ($pair in $env:FAKE_STATES -split ';') { $kv = $pair -split '='; if ($kv[0] -eq $n) { $state = $kv[1] } }
+if (-not $state) { [Console]::Error.WriteLine("GraphQL: Could not resolve to a PullRequest with the number of $n."); exit 1 }
+if ($state -eq 'GARBAGE') { 'no json'; exit 0 }
+if ($state -eq 'OTHER') { '{"number":1,"state":"MERGED"}'; exit 0 }
+'{"number":' + $n + ',"state":"' + $state + '"}'
+exit 0
+'@
+$gitFake = @'
+Add-Content -LiteralPath $env:FAKE_LOG -Value ('git ' + ($args -join ' '))
+$line = $args -join ' '
+if ($line -like '*rev-parse --show-toplevel*') { $args[1].Replace('\', '/') }
+elseif ($line -like '*rev-list*') { '0' }
+elseif ($line -like '*rev-parse --git-common-dir*') { $env:FAKE_COMMON }
+elseif ($line -like '*worktree list*') { "worktree $env:FAKE_MAIN"; foreach ($copy in $env:FAKE_COPY -split ';') { ''; "worktree $copy" } }
+elseif ($line -like '*worktree remove*') {
+    $dir = $args[$args.Count - 1]
+    if ($env:FAKE_FAIL_REMOVE) {
+        # Like git with a file held open: '.git' is already gone, the rest stays.
+        [IO.File]::Delete((Join-Path $dir '.git'))
+        [Console]::Error.WriteLine("error: failed to delete '$dir'"); exit 1
+    }
+    [IO.Directory]::Delete($dir, $true)
+}
+exit 0
+'@
+
+$oldPath = $env:PATH
+$variables = 'PATH', 'FAKE_LOG', 'FAKE_STATES', 'FAKE_COMMON', 'FAKE_MAIN', 'FAKE_COPY', 'FAKE_FAIL_REMOVE', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', 'GIT_DIR'
+$saved = @{}
+foreach ($v in $variables) { $saved[$v] = [Environment]::GetEnvironmentVariable($v) }
+$drive = $null
+$held = $null
+try {
+    # ---------- Part A: dummies for gh and git ----------
+    $a = Join-Path $work 'a'; $root = Join-Path $a 'root'; $bin = Join-Path $a 'bin'
+    New-Dummy $bin 'gh' $ghFake
+    New-Dummy $bin 'git' $gitFake
+    $env:PATH = "$bin;$oldPath"
+    $env:FAKE_LOG = Join-Path $a 'calls.log'
+    $env:FAKE_STATES = '101=MERGED;202=OPEN;303=CLOSED;505=GARBAGE;606=OTHER'
+    $env:FAKE_COMMON = Join-Path $a 'common'
+    $env:FAKE_MAIN = Join-Path $a 'main'
+    $env:FAKE_COPY = (Join-Path $root 'tester-101\wt') + ';' + (Join-Path $root 'rev202-neu\wt')
+    New-Folder $env:FAKE_COMMON
+    New-File (Join-Path $root 'tester-101\wt\.git') 'gitdir: dummy'
+    New-File (Join-Path $root 'tester-101\big.bin') ('x' * 2MB)
+    New-File (Join-Path $root 'rev202-neu\wt\.git') 'gitdir: dummy'
+    New-File (Join-Path $root 'rev202-neu\result.txt')
+    New-File (Join-Path $root 'notizen\a.txt')
+    New-File (Join-Path $root 'rev-303\a.txt')
+    foreach ($n in 'tester-404', 'tester-505', 'tester-606') { New-File (Join-Path $root "$n\a.txt") }
+    New-File (Join-Path $root 'file-101.txt')
+
+    Invoke-Script @('-Root', $root, '-DryRun')
+    Check 'dry run: exit 0' ($script:code -eq 0)
+    Check 'dry run: merged folder listed' (Line 'w.rde l.schen\s+tester-101\s+PR #101 MERGED')
+    Check 'dry run: nothing deleted' ((Test-Path "$root\tester-101\big.bin") -and (Test-Path "$root\rev-303\a.txt"))
+    Check 'dry run: no worktree remove or prune' (-not (Select-String -LiteralPath $env:FAKE_LOG -Pattern 'worktree (remove|prune)' -Quiet))
+    Check 'dry run: says how much would be freed' (Line 'Probelauf.*Frei w.rden: 2\.0 MB')
+
+    [IO.File]::Delete($env:FAKE_LOG)
+    Invoke-Script @('-Root', $root)
+    $calls = @(Get-Content -LiteralPath $env:FAKE_LOG)
+    Check 'run: exit 0' ($script:code -eq 0)
+    Check 'merged: folder deleted' (-not (Test-Path "$root\tester-101"))
+    Check 'merged: line says deleted and why' (Line 'gel.scht\s+tester-101\s+PR #101 MERGED')
+    $remove = -1; $prune = -1
+    for ($i = 0; $i -lt $calls.Count; $i++) {
+        if ($calls[$i] -like '*worktree remove*tester-101\wt') { $remove = $i }
+        if ($calls[$i] -like '*worktree prune') { $prune = $i }
+    }
+    Check 'merged: worktree remove, then prune' ($remove -ge 0 -and $prune -gt $remove)
+    Check 'closed: folder deleted' ((-not (Test-Path "$root\rev-303")) -and (Line 'gel.scht\s+rev-303\s+PR #303 CLOSED'))
+    Check 'open: folder and files stay' ((Test-Path "$root\rev202-neu\result.txt") -and (Test-Path "$root\rev202-neu\wt\.git"))
+    Check 'open: reported as kept' (Line 'behalten\s+rev202-neu\s+PR #202 ist OPEN')
+    Check 'open: git is never asked' (-not ($calls -like 'git *rev202*'))
+    Check 'no number: folder stays, reported' ((Test-Path "$root\notizen\a.txt") -and (Line 'behalten\s+notizen\s+kein Pr.fordner-Name'))
+    Check 'no number: gh asked only for the numbered folders' (@($calls -like 'gh *').Count -eq 6)
+    Check 'unknown number: stays' ((Test-Path "$root\tester-404\a.txt") -and (Line 'behalten\s+tester-404\s+PR #404: gh fehlgeschlagen'))
+    Check 'unreadable answer: stays' ((Test-Path "$root\tester-505\a.txt") -and (Line 'behalten\s+tester-505\s+PR #505: Antwort'))
+    Check 'answer for another number: stays' ((Test-Path "$root\tester-606\a.txt") -and (Line 'behalten\s+tester-606\s+PR #606: Antwort'))
+    Check 'gh gets the default repository' ([bool]($calls -like 'gh pr view 101 --repo flubby2222/silver-and-ash --json number,state'))
+    Check 'no --force anywhere' (-not ($calls -like '*--force*'))
+    Check 'files directly in -Root are left alone' (Test-Path "$root\file-101.txt")
+    Check 'freed megabytes at the end' (Line 'Frei geworden: 2\.0 MB')
+
+    # Names that must not count as a check folder; every number in them is "merged".
+    $names = 'frame-0001', 'shots2', '2026-12-22', 'rev101-2026-12-22', 'tester-101-202', 'v2-tester-101', 'a3f101c',
+        'run20261222', '909', 'fotos1345', 'foto-1080', 't1343', 'scratch-1370', 'agent-a322bc43bf40f76e8',
+        'agent-ac2569a9cf18d1d33', 'tester-101-weitere-runde', 'rev101xyz', 'prev-101'
+    $checkNames = 'tester-707b', 'rev808-neu2', 'te-710', 'rv711', 'wt-rev712', 'review-713', 'rev714d', 'tester-715r2'
+    $root = Join-Path $a 'names'
+    foreach ($n in $names + $checkNames) { New-File (Join-Path $root "$n\a.txt") }
+    $numbers = '1', '2', '101', '202', '322', '909', '1080', '1343', '1345', '1370', '2026', '2569', '20261222',
+        '707', '808', '710', '711', '712', '713', '714', '715'
+    $env:FAKE_STATES = ($numbers | ForEach-Object { "$_=MERGED" }) -join ';'
+    Invoke-Script @('-Root', $root, '-Repo', 'someone/else')
+    foreach ($n in $names) { Check "name '$n': stays" ((Test-Path "$root\$n\a.txt") -and (Line "behalten\s+$n\s")) }
+    foreach ($n in $checkNames) { Check "name '$n': recognised" (-not (Test-Path "$root\$n")) }
+    Check '-Repo reaches gh' ([bool](@(Get-Content -LiteralPath $env:FAKE_LOG) -like 'gh pr view 707 --repo someone/else *'))
+
+    # Agent working copies are called agent-a<16 hex>: none of them may yield a number, so gh is never asked.
+    $random = New-Object Random 1375
+    $root = Join-Path $a 'agents'
+    $agents = @(1..500 | ForEach-Object { 'agent-a' + (-join (1..16 | ForEach-Object { '{0:x}' -f $random.Next(16) })) })
+    foreach ($n in $agents) { New-Folder (Join-Path $root $n) }
+    Check 'agents: the sample holds names with a number right after the letters' (@($agents -match '^agent-a[1-9][0-9]{2,4}[a-f]').Count -ge 5)
+    [IO.File]::Delete($env:FAKE_LOG)
+    Invoke-Script @('-Root', $root)
+    Check 'agents: gh is never asked' (-not (Test-Path -LiteralPath $env:FAKE_LOG))
+    Check 'agents: all 500 stay' (@(Get-ChildItem -LiteralPath $root -Directory).Count -eq $agents.Count)
+
+    # A removal that stops half way: the next run must not delete the rest unchecked.
+    $root = Join-Path $a 'abort'
+    New-File (Join-Path $root 'tester-101\wt\.git') 'gitdir: dummy'
+    New-File (Join-Path $root 'tester-101\wt\rest.txt')
+    $env:FAKE_STATES = '101=MERGED'
+    $env:FAKE_COPY = Join-Path $root 'tester-101\wt'
+    $env:FAKE_FAIL_REMOVE = '1'
+    Invoke-Script @('-Root', $root)
+    Check 'abort: exit 2, reported' ($script:code -eq 2 -and (Line 'Fehler\s+tester-101\s.*worktree remove fehlgeschlagen'))
+    $env:FAKE_FAIL_REMOVE = $null
+    Invoke-Script @('-Root', $root)
+    Check 'abort: second run keeps the rest' ((Test-Path "$root\tester-101\wt\rest.txt") -and (Line 'behalten\s+tester-101\s.*abgebrochen'))
+    [IO.File]::Delete("$root\tester-101.loeschen-abgebrochen")
+    Invoke-Script @('-Root', $root)
+    Check 'abort: without the marker the folder goes' (-not (Test-Path "$root\tester-101"))
+
+    # ---------- Part B: real git, gh still a dummy ----------
+    $b = Join-Path $work 'b'; $bin = Join-Path $b 'bin'
+    New-Dummy $bin 'gh' $ghFake
+    $env:PATH = "$bin;$oldPath"
+    $env:FAKE_LOG = Join-Path $b 'calls.log'
+    $env:FAKE_STATES = ((101..115 + 117..119 | ForEach-Object { "$_=MERGED" }) -join ';') + ';116=OPEN'
+    New-File (Join-Path $b 'gitconfig') ''
+    $env:GIT_CONFIG_GLOBAL = Join-Path $b 'gitconfig'
+    $env:GIT_CONFIG_NOSYSTEM = '1'
+    $root = Join-Path $b 'root'; $main = Join-Path $b 'main'; $origin = Join-Path $b 'origin.git'; $outside = Join-Path $b 'outside'
+    New-Folder $root
+    New-File (Join-Path $outside 'precious.txt')
+    $id = @('-c', 'user.name=test', '-c', 'user.email=test@example.invalid')
+    $ErrorActionPreference = 'Continue'
+    & git init -q --bare -b main $origin 2>&1 | Out-Null
+    & git init -q -b main $main 2>&1 | Out-Null
+    New-File (Join-Path $main '.gitignore') "ignored/`n"
+    New-File (Join-Path $main 'a.txt') "one`n"
+    & git -C $main add -A 2>&1 | Out-Null
+    & git -C $main @id commit -q -m one 2>&1 | Out-Null
+    & git -C $main remote add origin $origin 2>&1 | Out-Null
+    & git -C $main push -q origin main 2>&1 | Out-Null
+    function Add-Copy([string]$path) { $ErrorActionPreference = 'Continue'; & git -C $main worktree add -q --detach $path origin/main 2>&1 | Out-Null }
+    function Add-Clone([string]$path) { $ErrorActionPreference = 'Continue'; & git clone -q $origin $path 2>&1 | Out-Null }
+
+    Add-Copy "$root\rev-101"
+    Add-Copy "$root\tester-102\wt"
+    New-Folder "$root\tester-102\wt\ignored"
+    New-Junction "$root\tester-102\wt\ignored\link" $outside
+    Add-Copy "$root\tester-103\wt"
+    New-File "$root\tester-103\wt\new.txt"
+    Add-Copy "$root\tester-104\wt"
+    New-File "$root\tester-104\wt\a.txt" "changed`n"
+    Add-Copy "$root\tester-105\wt"
+    & git -C "$root\tester-105\wt" @id commit -q --allow-empty -m local 2>&1 | Out-Null
+    Add-Copy "$root\tester-106\wt"
+    & git -C $main worktree lock "$root\tester-106\wt" 2>&1 | Out-Null
+    Add-Copy "$root\tester-107\a"
+    Add-Copy "$root\tester-107\b"
+    New-File "$root\tester-107\b\new.txt"
+    New-File "$root\tester-108\ro.txt"
+    (Get-Item -LiteralPath "$root\tester-108\ro.txt").IsReadOnly = $true
+    New-Junction "$root\tester-108\link" $outside
+    New-Junction "$root\tester-109" $outside
+    Add-Clone "$root\tester-110\klon"
+    & git -C "$root\tester-110\klon" checkout -q -b side 2>&1 | Out-Null
+    & git -C "$root\tester-110\klon" @id commit -q --allow-empty -m side 2>&1 | Out-Null
+    & git -C "$root\tester-110\klon" checkout -q main 2>&1 | Out-Null
+    Add-Clone "$root\tester-111\klon"
+    New-File "$root\tester-111\klon\ignored\one.log"
+    New-File "$root\tester-111\klon\ignored\two.log"
+    # Git folders below '.git' (submodules) are not bare repositories of their own.
+    New-File "$root\tester-111\klon\.git\modules\sub\HEAD"
+    New-Folder "$root\tester-111\klon\.git\modules\sub\objects"
+    New-Folder "$root\tester-111\klon\.git\modules\sub\refs"
+    Add-Clone "$root\tester-112\klon"
+    & git -C "$root\tester-112\klon" worktree add -q --detach (Join-Path $b 'elsewhere') 2>&1 | Out-Null
+    New-File "$root\tester-113\wt\.git" "gitdir: $b\nowhere`n"
+    Add-Copy "$root\tester-114\wt"
+    New-Folder "$root\tester-114\wt\ignored\broken\.git"
+    Add-Copy "$b\source"
+    New-Folder "$root\tester-115\copy"
+    foreach ($f in '.git', '.gitignore', 'a.txt') { [IO.File]::Copy("$b\source\$f", "$root\tester-115\copy\$f") }
+    Add-Copy "$root\tester-116\wt"
+    & git clone -q --bare $origin "$root\tester-118\bare" 2>&1 | Out-Null
+    $tree = & git -C "$root\tester-118\bare" rev-parse 'HEAD^{tree}'
+    $local = & git -C "$root\tester-118\bare" @id commit-tree $tree -p HEAD -m local
+    & git -C "$root\tester-118\bare" branch neu $local 2>&1 | Out-Null
+    & git clone -q --bare $origin "$root\tester-119" 2>&1 | Out-Null
+    $ErrorActionPreference = 'Stop'
+
+    $env:GIT_DIR = Join-Path $main '.git'
+    Invoke-Script @('-Root', $root)
+    $env:GIT_DIR = $null
+    $copies = @(& git -C $main worktree list --porcelain) -join "`n"
+    function Listed([string]$relative) { $copies.Contains('worktree ' + "$root\$relative".Replace('\', '/') + "`n") }
+    Check 'real: exit 0' ($script:code -eq 0)
+    Check 'real: folder that is a working copy: deleted, deregistered' ((-not (Test-Path "$root\rev-101")) -and -not (Listed 'rev-101'))
+    Check 'real: clean copy inside: deleted, deregistered' ((-not (Test-Path "$root\tester-102")) -and -not (Listed 'tester-102\wt'))
+    Check 'real: untracked file: stays' ((Test-Path "$root\tester-103\wt\new.txt") -and (Listed 'tester-103\wt') -and (Line 'behalten\s+tester-103\s.*nicht committete'))
+    Check 'real: modified file: stays' ((Test-Path "$root\tester-104\wt\a.txt") -and (Listed 'tester-104\wt') -and (Line 'behalten\s+tester-104\s.*nicht committete'))
+    Check 'real: unpushed commit: stays' ((Listed 'tester-105\wt') -and (Line 'behalten\s+tester-105\s.*1 nicht gepushte Commits'))
+    Check 'real: locked copy: stays' ((Listed 'tester-106\wt') -and (Line 'behalten\s+tester-106\s.*gesperrt'))
+    Check 'real: one dirty copy keeps the clean one too' ((Listed 'tester-107\a') -and (Listed 'tester-107\b') -and (Test-Path "$root\tester-107\a\a.txt"))
+    Check 'real: plain folder with read-only file and junction: deleted' (-not (Test-Path "$root\tester-108"))
+    Check 'real: junction as folder: stays' ((Test-Path "$root\tester-109") -and (Line 'behalten\s+tester-109\s+Verkn.pfung'))
+    Check 'real: junction targets untouched' (Test-Path "$outside\precious.txt")
+    Check 'real: clone with unpushed side branch: stays' ((Test-Path "$root\tester-110\klon\a.txt") -and (Line 'behalten\s+tester-110\s.*nicht gepushte'))
+    Check 'real: clean clone: deleted' (-not (Test-Path "$root\tester-111"))
+    Check 'real: ignored files are named' (Line 'gel.scht\s+tester-111\s+PR #111 MERGED, samt 2 ignorierter Dateien')
+    Check 'real: bare clone with a local commit: stays' (((& git -C "$root\tester-118\bare" cat-file -t neu) -eq 'commit') -and (Line 'behalten\s+tester-118\s.*tester-118\\bare: Bare-Repository'))
+    Check 'real: folder that is a bare repository: stays' ((Test-Path "$root\tester-119\HEAD") -and (Line 'behalten\s+tester-119\s.*Bare-Repository'))
+    Check 'real: no marker left behind' (@(Get-ChildItem -LiteralPath $root -Filter '*.loeschen-abgebrochen').Count -eq 0)
+    Check 'real: clone with a copy elsewhere: stays' ((Test-Path "$root\tester-112\klon\a.txt") -and (Line 'behalten\s+tester-112\s.*Klon mit Arbeitskopie'))
+    Check 'real: broken .git: stays' ((Test-Path "$root\tester-113\wt\.git") -and (Line 'behalten\s+tester-113\s.*rev-parse fehlgeschlagen'))
+    Check 'real: empty .git below a copy: stays' ((Listed 'tester-114\wt') -and (Line 'behalten\s+tester-114\s.*andere Arbeitskopie'))
+    Check 'real: open PR with a clean copy: stays' ((Test-Path "$root\tester-116\wt\a.txt") -and (Listed 'tester-116\wt') -and (Line 'behalten\s+tester-116\s+PR #116 ist OPEN'))
+    Check 'real: unregistered copy: stays' ((Test-Path "$root\tester-115\copy\a.txt") -and (Line 'behalten\s+tester-115\s.*nicht registriert'))
+
+    # Real git and a file held open: 'git worktree remove' stops half way.
+    $abort = Join-Path $b 'abort'
+    $ErrorActionPreference = 'Continue'
+    Add-Copy "$abort\tester-117\wt"
+    $ErrorActionPreference = 'Stop'
+    New-File "$abort\tester-117\wt\ignored\held.log"
+    $held = [IO.File]::Open("$abort\tester-117\wt\ignored\held.log", 'Open', 'Read', 'None')
+    Invoke-Script @('-Root', $abort)
+    Check 'real abort: exit 2, reported' ($script:code -eq 2 -and (Line 'Fehler\s+tester-117\s'))
+    $held.Close(); $held = $null
+    Invoke-Script @('-Root', $abort)
+    Check 'real abort: second run keeps the rest' ((Test-Path "$abort\tester-117\wt\ignored\held.log") -and (Line 'behalten\s+tester-117\s.*abgebrochen'))
+
+    # -Root checks. Every call is a dry run: even a broken check cannot delete anything.
+    Invoke-Script @('-Root', (Join-Path $b 'missing'), '-DryRun')
+    Check 'root: missing folder refused' ($script:code -eq 1 -and $script:text -match 'kein vorhandener Ordner')
+    Invoke-Script @('-Root', (Join-Path $outside 'precious.txt'), '-DryRun')
+    Check 'root: a file refused' ($script:code -eq 1)
+    Invoke-Script @('-Root', "$root\tester-109", '-DryRun')
+    Check 'root: a junction refused' ($script:code -eq 1 -and $script:text -match 'ist eine Verkn')
+    $letter = 'Z', 'Y', 'X', 'W', 'V', 'U', 'T' | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
+    if ($letter) {
+        $drive = "${letter}:"
+        & subst $drive $outside
+        Invoke-Script @('-Root', "$drive\", '-DryRun')
+        Check 'root: drive root refused' ($script:code -eq 1 -and $script:text -match 'Laufwerks-Stamm')
+    } else { 'skip root: drive root (no free drive letter for subst)' }
+}
+catch {
+    "FAIL test aborted: $($_.Exception.Message) ($($_.InvocationInfo.ScriptLineNumber))"
+    $script:failed++
+}
+finally {
+    if ($held) { $held.Close() }
+    if ($drive) { & subst $drive /D }
+    foreach ($v in $variables) { [Environment]::SetEnvironmentVariable($v, $saved[$v]) }
+    # rmdir /s removes junctions without following them.
+    if (Test-Path -LiteralPath $work) { & $env:ComSpec /c rmdir /s /q $work }
+}
+if ($script:failed) { "$($script:failed) case(s) failed"; exit 1 }
+'all cases passed'
+exit 0

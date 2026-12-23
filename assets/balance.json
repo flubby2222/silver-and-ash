@@ -166,6 +166,11 @@
     "ricochets": 2                      // times a knife glances off stone before the next stone keeps it (0 = never); a target always stops it
   },
 
+  "combo": {                            // both hands on one target: the second hit is critical (issue #1016, provisional)
+    "window": 1.5,                      // s after a hit in which a hit of the other hand (melee <-> ranged) counts
+    "damageMultiplier": 2               // the second hit does 200 % (on top of a headshot); 1 = no bonus
+  },
+
   "dummy": {
     "maxHealth": 100,
     "downTime": 3                       // s lying on the ground
@@ -577,5 +582,25 @@
       "heavy": { "radians": 0.01, "seconds": 0.2 }
     },
     "heavyDamage": 40                   // a hit that takes at least this much health counts as heavy
+  },
+
+  "coat": {                             // the hunter's coat swinging with walking and turning, picture only (issue #1135; values of the probe #1074)
+    "upper": { "frequency": 9, "coneDegrees": 55 },     // link under the belt: rad/s back to rest, degrees it may lean from rest
+    "thigh": { "frequency": 7.5, "coneDegrees": 65 },
+    "knee": { "frequency": 6, "coneDegrees": 75 },
+    "hem": { "frequency": 5, "coneDegrees": 85 },       // the hem swings slowest and furthest
+    "damping": 0.45,                    // share of the critical damping: one or two swings back
+    "airDrag": 2.4,                     // 1/s against the speed through the air
+    "crossStretch": 1.35,               // neighbouring lanes: at most this factor of their rest distance apart ...
+    "crossSquash": 0.6,                 // ... at least this factor; below 1
+    "crossStiffness": 0.1,              // share pulled back to the rest distance per pass; at most 1
+    "pointMargin": 0.03,                // m a link keeps from legs and body
+    "cornerMargin": 0.04,               // m a corner of the coat keeps from legs and body
+    "sheathBlend": 0.05,                // m from the sheath until the coat is free
+    "handBlend": 0.14,                  // m from the left hand until the coat is free
+    "beltBlend": 0.12,                  // m below the belt until the coat is free
+    "passes": 8,                        // passes of the link limits per tick
+    "cornerPasses": 12,                 // passes pushing the coat's corners out of the body per tick
+    "settle": 0.1                       // share of the way back a link glides per tick once the coat stopped swinging
   }
 }

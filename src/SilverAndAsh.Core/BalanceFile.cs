@@ -67,6 +67,7 @@ public static class BalanceFile
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
+        "coat.airDrag", "coat.crossStiffness", "coat.pointMargin", "coat.cornerMargin",   // no air, loose neighbours, no gap (issue #1135)
     };
 
     /// <summary>
@@ -77,10 +78,12 @@ public static class BalanceFile
     private static readonly Dictionary<string, double> Minimum = new(StringComparer.OrdinalIgnoreCase)
     {
         ["player.maxSpeed"] = 0.5,
+        ["coat.crossStretch"] = 1,               // neighbouring lanes of the coat may part at least as far as at rest (issue #1135)
         ["player.emptyLevelSpeedFactor"] = 0.5,
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,
+        ["combo.damageMultiplier"] = 1,   // the second hit of a combo never does less (issue #1016)
     };
 
     /// <summary>
@@ -101,6 +104,8 @@ public static class BalanceFile
         ["stakeCrossbow.spread"] = 90,
         ["throwingKnives.spread"] = 90,
         ["throwingKnives.pierce"] = 0,   // a knife sticks in the first thing it hits (issue #204)
+        ["combo.window"] = 10,           // longer than a fight with one enemy: no combo any more (issue #1016)
+        ["combo.damageMultiplier"] = 5,
         ["ghoul.attackHalfAngle"] = 180,
         ["drops.ghoulChance"] = 1,
         ["drops.batChance"] = 1,
@@ -169,6 +174,21 @@ public static class BalanceFile
         ["hitShake.dealt.heavy.seconds"] = 2,
         ["hitShake.taken.light.seconds"] = 2,
         ["hitShake.taken.heavy.seconds"] = 2,
+        // The coat (issue #1135) is stepped 60 times a second: faster springs or more air would overshoot in one tick.
+        ["coat.upper.frequency"] = 30,
+        ["coat.thigh.frequency"] = 30,
+        ["coat.knee.frequency"] = 30,
+        ["coat.hem.frequency"] = 30,
+        ["coat.upper.coneDegrees"] = 180,
+        ["coat.thigh.coneDegrees"] = 180,
+        ["coat.knee.coneDegrees"] = 180,
+        ["coat.hem.coneDegrees"] = 180,
+        ["coat.damping"] = 2,
+        ["coat.airDrag"] = 30,
+        ["coat.crossStiffness"] = 1,
+        ["coat.passes"] = 50,
+        ["coat.cornerPasses"] = 50,
+        ["coat.settle"] = 1,                    // a link glides at most the whole way back in one tick
     };
 
     /// <summary>Values that must stay below a limit (a penalty of 100 % would mean standing still).</summary>
@@ -177,6 +197,7 @@ public static class BalanceFile
         ["player.exhaustedJumpSpeedPenalty"] = 1,
         ["statusEffects.graveChill.slow"] = 1,   // a chill of 100 % would freeze the enemy (issue #508)
         ["items.quickdrawHolsterReload"] = 1,    // a reload 100 % shorter would take no time at all (issue #195)
+        ["coat.crossSquash"] = 1,                // neighbouring lanes of the coat may come closer than at rest, not further (issue #1135)
     };
 
     /// <summary>Pairs where the first may not be above the second.</summary>

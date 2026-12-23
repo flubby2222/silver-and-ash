@@ -2,8 +2,9 @@
 .SYNOPSIS
   Fuehrt eine Spielfahrt per Eingabe-Skript aus (--input-script, Issue #1194): ohne Tastatur und Maus des Menschen.
 .DESCRIPTION
-  Sichert settings.json, runs.log und den Ordner logs\ aus dem Datenordner, startet die exe mit dem Eingabe-Skript, wartet mit Zeitlimit,
-  stellt sie Byte fuer Byte wieder her (auch bei Absturz, Zeitlimit oder Strg+C; was es vorher nicht gab, verschwindet wieder) und gibt Exit-Code und
+  Sichert settings.json, runs.log, discovered.json und den Ordner logs\ aus dem Datenordner, startet die exe mit dem Eingabe-Skript, wartet mit Zeitlimit,
+  stellt sie Byte fuer Byte wieder her (auch bei Absturz, Zeitlimit oder Strg+C; was es vorher nicht gab, verschwindet wieder), verschiebt, was
+  waehrend der Fahrt neu unter recordings\ entstanden ist, nach <Ausgabe>\recordings\ (Vorhandenes bleibt unberuehrt) und gibt Exit-Code und
   das normalisierte Log aus (Zeit, Pfade, Seed, Version, Dauern sind ersetzt). Mit -ExeAlt laeuft dieselbe Fahrt auch mit
   der alten exe, und die beiden normalisierten Logs werden verglichen (Vergleichsmodus alt gegen neu).
   Die exe muss eine Debug-Fassung sein (--input-script gibt es nur dort). Das Fenster oeffnet sich, ohne den Vordergrund
@@ -11,7 +12,9 @@
   Beendet das Zeitlimit den Lauf, wird nur der selbst gestartete Prozess (nach Prozessnummer) beendet.
   Ausnahmecodes: 0 = Spiel mit Code 0 beendet (und im Vergleich gleiche Logs); 1 = falsche Parameter; 2 = Zeitlimit;
   3 = Spiel mit Fehlercode beendet; 4 = Vergleich: die normalisierten Logs unterscheiden sich; 5 = der Datenordner ist nach dem
-  Zurueckspielen nicht Byte fuer Byte wie vorher (die Sicherung bleibt liegen, ihr Ort steht in der Ausgabe).
+  Zurueckspielen nicht Byte fuer Byte wie vorher (die Sicherung bleibt liegen, ihr Ort steht in der Ausgabe) oder eine neue
+  Aufnahme liess sich nicht aus recordings\ verschieben (sie bleibt dort, ihr Pfad steht in der Ausgabe); 6 = es laeuft schon
+  ein Spiel: nichts wurde gestartet oder veraendert (das Zurueckspielen wuerde zuruecksetzen, was dort erspielt wird).
 .PARAMETER Exe
   Das Spiel (SilverAndAsh.Game.exe, Debug-Fassung); im Vergleich die neue.
 .PARAMETER Skript
@@ -21,9 +24,11 @@
 .PARAMETER Zeitlimit
   Sekunden bis zum Abbruch je Lauf (Standard 120).
 .PARAMETER Datenordner
-  Ordner mit settings.json, runs.log und logs\ (Standard: %LOCALAPPDATA%\SilverAndAsh). Tests geben einen eigenen Ordner an.
+  Ordner mit settings.json, runs.log, discovered.json, logs\ und recordings\ (Standard: %LOCALAPPDATA%\SilverAndAsh). Tests geben einen eigenen Ordner an.
 .PARAMETER Ausgabe
-  Ordner fuer Sicherung und die normalisierten Logs (Standard: ein neuer Ordner unter tmp-fahrten\ im Repository, von Git ignoriert, nie im Temp-Ordner auf C:).
+  Ordner fuer Sicherung, die normalisierten Logs und neue Aufnahmen (Standard: ein neuer Ordner unter tmp-fahrten\ im Repository, von Git ignoriert, nie im Temp-Ordner auf C:).
+.PARAMETER Spielprozess
+  Prozessname, nach dem vor der Fahrt gesucht wird (Standard: SilverAndAsh.Game; nur Tests geben einen anderen an).
 .PARAMETER VorArgumente
   Argumente vor --input-script, mit | getrennt (nur fuer Tests mit einem Ersatzprogramm).
 .PARAMETER Versteckt
@@ -44,6 +49,7 @@ param(
     [string]$Datenordner = '',
     [string]$Ausgabe = '',
     [string]$VorArgumente = '',
+    [string]$Spielprozess = '',
     [string[]]$Weitere = @(),
     [switch]$Versteckt
 )
@@ -62,11 +68,21 @@ if ($Zeitlimit -lt 1) { Write-Host 'Zeitlimit must be at least 1 second.'; exit 
 
 if (Test-FahrtUnter $Ausgabe $Datenordner) { Write-Host "Ausgabe must not lie inside the data folder: $Ausgabe"; exit 1 }
 
+# A running game is the human's: a drive would reset what is earned there meanwhile. It is never stopped from here.
+if (-not $Spielprozess) { $Spielprozess = $script:FahrtSpielprozess }
+$laufend = @(Get-FahrtSpiele $Spielprozess)
+if ($laufend.Count) {
+    Write-Host "$Spielprozess is already running (process id $(@($laufend | ForEach-Object { $_.Id }) -join ', ')). Nothing was started or changed."
+    Write-Host 'Close the game first: a drive restores the data folder and would reset what is earned there meanwhile.'
+    exit 6
+}
+
 $Skript = (Resolve-Path -LiteralPath $Skript).Path
 $sicherung = Join-Path $Ausgabe 'sicherung'
 New-Item -ItemType Directory -Path $Ausgabe -Force | Out-Null
 $vorher = Get-FahrtPruefsummen $Datenordner
 Save-FahrtDaten $Datenordner $sicherung
+$aufnahmen = Get-FahrtAufnahmen $Datenordner
 
 function Start-EineFahrt([string]$Programm, [string]$Name) {
     $vor = @($VorArgumente -split '\|' | Where-Object { $_ })
@@ -81,7 +97,9 @@ function Start-EineFahrt([string]$Programm, [string]$Name) {
         if ($logDatei) { [IO.File]::Copy($logDatei.FullName, (Join-Path $Ausgabe ($Name + '.log')), $true) }  # raw, next to the normalised one
         if ($logDatei) { $zeilen = @(ConvertTo-NormalisiertesLog (Get-Content -LiteralPath $logDatei.FullName -Encoding UTF8)) }
     } finally {
-        # Whatever happened to the process: the files and logs\ come back as they were.
+        # Whatever happened to the process: new recordings leave the data folder, the files and logs\ come back as they were.
+        # Move first: it never throws, the restore may.
+        $null = Move-FahrtAufnahmen $Datenordner (Join-Path $Ausgabe ('recordings\' + $Name)) $aufnahmen
         Restore-FahrtDaten $Datenordner $sicherung $vorher
     }
     $normal = Join-Path $Ausgabe ($Name + '.normalisiert.log')
@@ -117,6 +135,10 @@ try {
     Write-Host "Error: $($_.Exception.Message)"
     if ($ergebnis -eq 0) { $ergebnis = 1 }
 } finally {
+    # What a drive could not move gets a second try.
+    $verschoben = Move-FahrtAufnahmen $Datenordner (Join-Path $Ausgabe 'recordings\spaet') $aufnahmen
+    Write-Host ("New recordings moved out of the data folder: {0}" -f $(if ($verschoben) { 'yes' } else { 'NO' }))
+    if (-not $verschoben) { $ergebnis = 5 }
     $gleich = $false
     try {
         Restore-FahrtDaten $Datenordner $sicherung $vorher

@@ -5,8 +5,8 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The parts of the weapon models in the hands (assets/models/pistol.glb, blade.glb and the hands pistol_hand.glb,
-/// blade_hand.glb, issue #249) and where they are held: in camera space, x = right, y = up, z = forward (metres), the
+/// The parts of the weapon models in the hands (assets/models/pistol.glb, blade_fist.glb and the hands pistol_hand.glb,
+/// blade_fist_hand.glb, issue #249) and where they are held: in camera space, x = right, y = up, z = forward (metres), the
 /// same space and the same movements as the placeholder boxes.
 /// <para>
 /// In the files the origin is the grip, the barrel or blade points to +z, and +x is the weapon's <em>left</em> side (a

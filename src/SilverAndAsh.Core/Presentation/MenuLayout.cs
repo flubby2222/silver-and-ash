@@ -144,7 +144,8 @@ public sealed class MenuLayout
 
     /// <summary>The labels of the settings rows.</summary>
     public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars", "Display", "Back"];
+        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
+            "Clip recorder (F9)", "Display", "Back"];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -217,7 +218,16 @@ public sealed class MenuLayout
     /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
     public const int HealthBarsRow = 5;
 
-    private static readonly int[] SettingsRowCentres = [84, 128, 172, 216, 260, 304, 352, 400];
+    /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
+    public const int ClipRecorderRow = 6;
+
+    // By ClipRecorderChoice.
+    private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
+
+    // Nine rows in the panel as approved with eight: a pitch of 40, so the rows and their cursor are lower than on the
+    // other screens (32 instead of CursorHeight) and keep 8 units of air (issue #1038).
+    private const int SettingsRowHeight = 32;
+    private static readonly int[] SettingsRowCentres = [82, 122, 162, 202, 242, 282, 322, 362, 402];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -253,6 +263,23 @@ public sealed class MenuLayout
     /// <summary>The rectangle a text covers, with its shadow one pixel below and right.</summary>
     public MenuRect Bounds(MenuText text) =>
         new(text.X, text.Top, _width(text.Text, text.Scale) + 1, (_capHeight * text.Scale) + 1);
+
+    /// <summary>
+    /// Where the heading of the settings page lies in the window of <paramref name="canvas"/>, in window pixels: the notice
+    /// after F9 keeps clear of it (<see cref="ClipNoticeLayout.ClipNoticeTop"/>, issue #1436).
+    /// </summary>
+    public MenuRect SettingsHeading(MenuCanvas canvas) => InWindow(
+        canvas, Bounds(Settings(canvas, 0, new GameSettings()).Texts.First(text => text.Text == "Settings")));
+
+    /// <summary>
+    /// Where the first row of the settings page ("Mouse sensitivity", with its cursor) lies in the window of
+    /// <paramref name="canvas"/>, in window pixels: the notice after F9 ends over it where it moves under the heading.
+    /// </summary>
+    public MenuRect SettingsFirstRow(MenuCanvas canvas) => InWindow(canvas, Settings(canvas, 0, new GameSettings()).Rows[0]);
+
+    private static MenuRect InWindow(MenuCanvas canvas, MenuRect rect) => new(
+        canvas.Screen.X + (rect.X * canvas.Scale), canvas.ToWindowY(rect.Y),
+        rect.Width * canvas.Scale, rect.Height * canvas.Scale);
 
     /// <summary>The title screen: the game's name, a narrow panel with three entries, the version at the bottom right.</summary>
     public MenuPicture Title(MenuCanvas canvas, int selected, string version)
@@ -295,7 +322,7 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars (On or Off), window or full screen, and
+    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars and the clip recorder (On or Off), window or full screen, and
     /// "Back" - in a wide panel under the heading, the hint below.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
@@ -321,7 +348,7 @@ public sealed class MenuLayout
         for (var i = 0; i < SettingsRowCentres.Length; i++)
         {
             var centreY = SettingsRowCentres[i] + dy;
-            var row = new MenuRect(214 + dx, centreY - (CursorHeight / 2), 426, CursorHeight);
+            var row = new MenuRect(214 + dx, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
             var isSelected = i == selected;
             picture.Rows.Add(row);
             if (isSelected)
@@ -344,6 +371,10 @@ public sealed class MenuLayout
             {
                 AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
             }
+            else if (i == ClipRecorderRow)
+            {
+                AddValueRow(picture, dx, centreY, ClipRecorderValues[(int)settings.ClipChoice]);
+            }
             else
             {
                 AddDisplayRow(picture, dx, centreY, settings.FullScreen);
@@ -362,11 +393,11 @@ public sealed class MenuLayout
     }
 
     // A row that switches something on or off (issue #1279): the state as text on the right, no slider, no small cursor.
-    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on)
-    {
-        var value = on ? "On" : "Off";
+    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on) =>
+        AddValueRow(picture, dx, centreY, on ? "On" : "Off");
+
+    private void AddValueRow(Builder picture, int dx, int centreY, string value) =>
         picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
-    }
 
     // Display: both choices side by side, the one in use gold in the small cursor.
     private void AddDisplayRow(Builder picture, int dx, int centreY, bool fullScreen)

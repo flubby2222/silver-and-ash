@@ -1,12 +1,14 @@
-# Repository auf privat stellen – Vorbereitung für den 29.12.2026
+# Repository auf privat stellen – Vorbereitung für den 27.12.2026
 
 Zu Issue [#1055](https://github.com/flubby2222/silver-and-ash/issues/1055), Entscheidung des Menschen vom 2026-12-08 in [#968](https://github.com/flubby2222/silver-and-ash/issues/968) („Direkt umstellen“). Die Umstellung, den Tarif und alle Einstellungen macht nur der Mensch. Diese Seite ist die Schritt-Liste dafür und die Entscheidungsvorlage zum Merge-Ablauf.
 
-**Stand der Recherche: 2026-12-19.** Das Repository gehört einem persönlichen Konto (Typ *User*), keiner Organisation. Zu jeder Aussage steht die Quelle; **„nicht belegt“** heißt: auf keiner gelesenen GitHub-Seite zu finden, vor dem 29.12. selbst prüfen oder bei GitHub nachsehen.
+**Termin:** Umstellung am **27.12.2026**, Vorbereitung bis 26.12. (verlegt am 21.12., Kommentare in #968 und #1055).
+
+**Stand der Recherche: 2026-12-19**, Verfügbarkeit von Rulesets, geschützten Branches und Auto-Merge nachgelesen am 2026-12-22. Das Repository gehört einem persönlichen Konto (Typ *User*), keiner Organisation. Zu jeder Aussage steht die Quelle; **„nicht belegt“** heißt: auf keiner gelesenen GitHub-Seite zu finden, vor dem 27.12. selbst prüfen oder bei GitHub nachsehen.
 
 ## Kurzfassung
 
-1. **Der Merge-Ablauf hängt an einem Ruleset** (`main schützen`, Pflicht-Status `Build und Tests`, `review`, `tester`, Auto-Merge). Ob ein Ruleset auf einem *privaten* Repository eines persönlichen Kontos mit **GitHub Pro** greift, sagt keine gelesene Seite eindeutig: „Protected branches“ stehen bei Pro für private Repositories, die Seite zu Rulesets nennt nur Team und Enterprise. **Das muss vor dem 29.12. geklärt werden** (Schritt V2 prüft es ohne Risiko).
+1. **Der Merge-Ablauf hängt an einem Ruleset** (`main schützen`, Pflicht-Status `Build und Tests`, `review`, `tester`, Auto-Merge). Laut GitHubs Verfügbarkeits-Notizen gibt es Rulesets, geschützte Branches und Auto-Merge auf privaten Repositories ab **GitHub Pro**, auf Free nicht (gelesen am 2026-12-22; der Fließtext der Rulesets-Seite nennt nur Team und Enterprise). **Praktisch bewiesen ist es erst mit Probe-PR und Negativversuch nach dem Wechsel** (Schritt 7).
 2. **Secret-Scanning und Push-Schutz fallen bei einem privaten Repository eines persönlichen Kontos weg**, auch mit Pro. Sie gibt es privat nur mit GitHub Secret Protection auf Team oder Enterprise. Ersatz: lokaler Hook (siehe unten).
 3. **Actions kosten ab dann Geld:** Bei dem Tempo der letzten 11 Tage rund **7 400 Linux-Minuten im Monat ≈ 44 USD** brutto, abzüglich 18 USD Freibetrag bei Pro ≈ **26 USD**, bei Free (12 USD) ≈ 32 USD. Ohne Budget kann das unbemerkt wachsen: Budget mit „Stop usage“ anlegen (Schritt 2).
 
@@ -21,9 +23,9 @@ Zu Issue [#1055](https://github.com/flubby2222/silver-and-ash/issues/1055), Ents
 | Dependabot | Dependency-Graph und Alarme bleiben, eigene Regeln brauchen Code Security | Sicherheits-Updates sind heute schon aus | Visibility |
 | Secret-Scanning, Push-Schutz | privat, persönliches Konto: nur Enterprise Cloud mit Enterprise Managed Users; sonst Secret Protection auf Team/Enterprise. Öffentlich kostenlos | **heute an** (gelesen 2026-12-19); fällt weg | [About secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning). Ob der Schalter nach dem Wechsel von selbst ausgeht: nicht belegt |
 | Geschützte Branches | Pro und Team führen „Protected branches“ unter „Advanced tools in private repositories“; bei Free steht es nicht | betrifft `main` | [Pläne](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) |
-| Rulesets („Repository rules“) | Preisseite: Free nur öffentlich, Team enthalten; Pro dort nicht aufgeführt. Rulesets-Seite: „for customers on GitHub Team and GitHub Enterprise“ | **unser Schutz von `main` ist ein Ruleset** (kein klassischer Branch-Schutz; `branches/main/protection` liefert 404). Ob Pro reicht: **nicht belegt** | [Preise](https://github.com/pricing), [About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) |
-| Ausnahmen für Admins im Ruleset | „Actors may only be added to bypass lists when the repository belongs to an organization“ | unser Ruleset hat eine Ausnahme für die Rolle *Admin* (nur per Pull Request); ob sie auf einem persönlichen Konto weiter wirkt: nicht belegt | [About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) |
-| Auto-Merge | Die Seite nennt weder Tarif noch Sichtbarkeit; der Knopf erscheint nur an PRs, die nicht sofort gemergt werden können (z. B. wegen Pflicht-Status) | geht nur sinnvoll, solange die Pflicht-Status erzwungen werden. Verfügbarkeit auf privat/Free: nicht belegt | [Auto-Merge](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository) |
+| Rulesets („Repository rules“) | Preisseite: Free nur öffentlich, Team enthalten; Pro dort nicht aufgeführt. Rulesets-Seite im Fließtext: „for customers on GitHub Team and GitHub Enterprise“. Die Verfügbarkeits-Notiz derselben Seite: öffentlich mit Free; öffentlich **und privat mit Pro**, Team, Enterprise Cloud (gelesen 2026-12-22) | **unser Schutz von `main` ist ein Ruleset** (kein klassischer Branch-Schutz; `branches/main/protection` liefert 404). Pro reicht laut Notiz; Beweis erst mit Schritt 7 | [Preise](https://github.com/pricing), [About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets), [Notiz](https://github.com/github/docs/blob/main/data/reusables/gated-features/repo-rules.md) |
+| Ausnahmen für Admins im Ruleset | „Actors may only be added to bypass lists when the repository belongs to an organization“ | unser Ruleset hat eine Ausnahme für die Rolle *Admin* (nur per Pull Request); ob sie auf einem persönlichen Konto weiter wirkt: nicht belegt. Der zitierte Satz steht auf der Seite zum klassischen Branch-Schutz; die Rulesets-Seite nennt Ausnahmen für Rollen wie *repository administrator* ohne diese Einschränkung (gelesen 2026-12-22) | [About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches), [About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) |
+| Auto-Merge | Verfügbarkeits-Notiz: öffentlich mit Free; öffentlich und privat mit Pro, Team, Enterprise (gelesen 2026-12-22). Der Knopf erscheint nur an PRs, die nicht sofort gemergt werden können (z. B. wegen Pflicht-Status) | auf privat mit Pro vorhanden, mit Free nicht; sinnvoll nur, solange die Pflicht-Status erzwungen werden | [Auto-Merge](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository), [Notiz](https://github.com/github/docs/blob/main/data/reusables/gated-features/auto-merge.md) |
 | Projects (Board) | Preisseite: Projects bei Free privat enthalten | Das Board ist schon privat (`public: false`) | [Preise](https://github.com/pricing) |
 | Wiki | bei Pro/Team privat, bei Free nicht aufgeführt | `has_wiki` ist an, die Doku liegt aber in `docs/` | [Pläne](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) |
 | Release-Downloads, Issue-Links | öffentliche Links gehen danach nur noch mit Anmeldung. Die Visibility-Seite sagt dazu nichts (nicht belegt); folgt aber daraus, dass das Repository nicht mehr öffentlich lesbar ist | 16 Releases; Links in Vault und Issues auf `github.com/flubby2222/...` führen für Fremde ins Leere | – |
@@ -52,10 +54,10 @@ Heute: Das Ruleset verlangt `Build und Tests` (CI), `review`, `tester`, mit aktu
 
 | Weg | Was geht danach | Kosten | Risiko / Haken |
 |---|---|---|---|
-| **A. GitHub Pro behalten, Ruleset weiter nutzen** | wahrscheinlich alles wie heute (Ruleset, Pflicht-Status, Auto-Merge) – **nicht belegt**, siehe Schritt V2 | Pro: Monatspreis steht auf keiner gelesenen Seite (nicht belegt; unter github.com/settings/billing/plans nachsehen) plus Actions über dem Freibetrag (≈ 26 USD, siehe oben) | Secret-Scanning weg; Admin-Ausnahme im Ruleset evtl. wirkungslos (dann kann der Mensch Leitplanken-PRs nicht an den Status vorbei mergen, braucht sie aber auch nicht, wenn die Status grün sind) |
+| **A. GitHub Pro behalten, Ruleset weiter nutzen** | alles wie heute (Ruleset, Pflicht-Status, Auto-Merge) laut GitHubs Verfügbarkeits-Notizen; Beweis erst mit Schritt 7 | Pro: Monatspreis steht auf keiner gelesenen Seite (nicht belegt; unter github.com/settings/billing/plans nachsehen) plus Actions über dem Freibetrag (≈ 26 USD, siehe oben) | Secret-Scanning weg; Admin-Ausnahme im Ruleset evtl. wirkungslos (dann kann der Mensch Leitplanken-PRs nicht an den Status vorbei mergen, braucht sie aber auch nicht, wenn die Status grün sind) |
 | **B. Pro, aber klassischer Branch-Schutz statt Ruleset** | Falls das Ruleset auf Pro nicht greift: „Protected branches“ sind für Pro belegt. Pflicht-Status und Auto-Merge dann dort einstellen | wie A | Einstellungen selbst neu anlegen (nur der Mensch); Feinheiten des klassischen Schutzes nicht geprüft |
 | **C. Free, kein Schutz, Merge per Skript** | Pflicht-Status nicht erzwingbar, Auto-Merge fehlt. Ersatz: ein Skript, das nur mergt (`gh pr merge --merge`), wenn `statuses` `Build und Tests`, `review`, `tester` auf Erfolg stehen. Das Skript ist Arbeitsregel, keine technische Sperre; ADR 0009 sagt schon, dass „Autor gibt nicht frei“ keine technische Sperre ist | nur Actions (≈ 32 USD, weniger mit weniger CI) | Ein Fehler der Leitung oder ein Handgriff kann an `main` vorbei pushen; `main`-Löschen und Force-Push wären technisch möglich. Wiki weg. Als einzige Variante ohne Monatsgebühr, mit eigenem Runner sogar ≈ 0 |
-| **D. Organisation mit Team-Tarif** | Rulesets, Admin-Ausnahmen, Secret Protection (Zusatz) belegt für Team | Team 4 USD je Nutzer und Monat (Preisseite), dazu Actions (Freibetrag 18 USD) und ggf. Secret Protection (Preis nicht gelesen) | Repository muss in die Organisation verschoben werden: neue Adresse, `gh`-Aufrufe, Board (Projekt gehört dem Konto), Hooks und Skripte mit `flubby2222/silver-and-ash` müssen angepasst werden. Größter Aufwand, am 29.12. kaum zu schaffen |
+| **D. Organisation mit Team-Tarif** | Rulesets, Admin-Ausnahmen, Secret Protection (Zusatz) belegt für Team | Team 4 USD je Nutzer und Monat (Preisseite), dazu Actions (Freibetrag 18 USD) und ggf. Secret Protection (Preis nicht gelesen) | Repository muss in die Organisation verschoben werden: neue Adresse, `gh`-Aufrufe, Board (Projekt gehört dem Konto), Hooks und Skripte mit `flubby2222/silver-and-ash` müssen angepasst werden. Größter Aufwand, am 27.12. kaum zu schaffen |
 | **E. Erst später privat** | Nichts ändert sich | 0 | Entscheidung vom 2026-12-08 verschiebt sich; die Frist zur Steamworks-Anmeldung am 2027-01-04 ist laut Mensch der Anlass |
 
 **Empfehlung der Leitung:** Greift das Ruleset auf Pro privat, ist **A** der geringste Eingriff. Wenn nicht, **B**. **C** nur, wenn der Mensch bewusst auf technischen Schutz verzichten will. Das ist eine Empfehlung, keine Entscheidung.
@@ -64,45 +66,47 @@ Heute: Das Ruleset verlangt `Build und Tests` (CI), `review`, `tester`, mit aktu
 
 Befehle in Windows PowerShell 5.1, im Ordner `D:\Game`. `gh` ist angemeldet; alle `gh api`-Befehle unten **lesen nur**.
 
-### Vorher (bis 28.12.)
+Die Schritte sind für die Wege A und B (Pro) geschrieben. Bei **C** entfallen die Schritte 1, 4 und 5, das Merge-Skript (gibt es noch nicht) müsste vor dem Wechsel gebaut und geprüft sein, und Schritt 7 prüft das Skript statt Auto-Merge. **D** braucht eine eigene Schritt-Liste, bei **E** entfällt alles.
 
-**V1. Entscheiden:** Weg A–E von oben. Dazu klären: Was kostet Pro heute (github.com/settings/billing/plans)? Zahlungsdaten nur dort eingeben, nie im Chat.
+### Vorher (bis 26.12.)
 
-**V2. Ob das Ruleset auf Pro greift:** Das lässt sich laut gelesener Doku nicht vorab klären. Einzig sicherer Beweis ist der Probe-PR mit Negativversuch (Schritt 7) nach dem Wechsel. Wer vorher Gewissheit will, legt ein leeres privates Test-Repository an und probiert dort Pro mit einem Ruleset; Konto, Repository und Tarif sind Sache des Menschen.
+**V1. Entscheiden:** Weg A–E von oben. Den Empfang dieser Liste im Chat bestätigen (Abnahmekriterium 1 von #1055). Dazu klären: Was kostet Pro heute (github.com/settings/billing/plans)? Zahlungsdaten nur dort eingeben, nie im Chat.
+
+**V2. Ob das Ruleset auf Pro greift:** Laut GitHubs Verfügbarkeits-Notiz ja (siehe oben). Am eigenen Repository beweisen lässt es sich vorab nicht; der Beweis ist der Probe-PR mit Negativversuch (Schritt 7) nach dem Wechsel. Wer vorher Gewissheit will, legt ein leeres privates Test-Repository an und probiert dort Pro mit einem Ruleset; Konto, Repository und Tarif sind Sache des Menschen.
 
 **V3. Sicherung:** Der Rückweg stützt sich auf eine Kopie der Regeln.
 ```powershell
-# Sicherung inklusive Rulesets (liest GitHub nur)
-powershell -File tools\datensicherung.ps1   # Standardziel G:\Backup-SilverAndAsh, anderes Laufwerk mit -Ziel
+# Sicherung inklusive Rulesets (liest GitHub nur); ohne -ExecutionPolicy Bypass lädt Windows PowerShell das Skript hier nicht
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\datensicherung.ps1   # Standardziel G:\Backup-SilverAndAsh, anderes Laufwerk mit -Ziel
 # oder nur das Ruleset einzeln:
-gh api repos/flubby2222/silver-and-ash/rulesets/26977656 | Out-File -Encoding utf8 ruleset-main-2026-12-19.json
+gh api repos/flubby2222/silver-and-ash/rulesets/26977656 | Out-File -Encoding utf8 ruleset-main-2026-12-26.json
 ```
 Prüfung: Die Datei enthält `"Build und Tests"`, `"review"`, `"tester"`. (Die Skripte sind hier nicht ausgeführt worden.)
 
 **V4. Ruhiger Zustand:** keine offenen PRs (`gh pr list --repo flubby2222/silver-and-ash --state open`), keine Code-Sitzung läuft. Das CI-Spar-Issue [#1054](https://github.com/flubby2222/silver-and-ash/issues/1054) ist seit 2026-12-08 geschlossen (Abnahmekriterium 2 von #1055 erfüllt).
 
-**V5. Ersatz für Secret-Scanning:** Leitung macht daraus ein Issue (lokaler Hook, der vor dem Push nach Schlüsselmustern sucht; Hooks liegen unter `.claude/hooks/`, also Leitplanken-PR). Wichtig: Alles, was bis heute öffentlich war, ist schon gelesen worden. Ein einmal veröffentlichtes Geheimnis wird durch „privat“ nicht sicher; es müsste widerrufen werden. Bisher ist nichts bekannt.
+**V5. Ersatz für Secret-Scanning:** Leitung macht daraus ein Issue (lokaler Hook, der vor dem Push nach Schlüsselmustern sucht; Hooks liegen unter `.claude/hooks/`, also Leitplanken-PR); am 2026-12-22 war noch keines angelegt. Ist der Hook bis zum Wechsel nicht gemergt, prüft ab Schritt 3 nichts mehr auf Geheimnisse; dann entscheidet der Mensch, ob er das so lange hinnimmt. Wichtig: Alles, was bis heute öffentlich war, ist schon gelesen worden. Ein einmal veröffentlichtes Geheimnis wird durch „privat“ nicht sicher; es müsste widerrufen werden. Bisher ist nichts bekannt.
 
 **V6. Stellen im Repository, die „öffentlich“ voraussetzen:** nach der Umstellung ändern, jeweils eigener PR.
 
 | Stelle | Text heute | Art des PR |
 |---|---|---|
-| `CLAUDE.md`, Abschnitt *Umgebung* | „Repository … ist öffentlich.“ | Leitplanken-PR (nur der Mensch merged) |
+| `CLAUDE.md`, Abschnitte *Umgebung* und *Design* | „Repository … ist öffentlich.“, „das öffentliche Repository vergisst nichts“ | Leitplanken-PR (nur der Mensch merged) |
 | `.claude/agents/effektdesigner.md` | „Das Repository ist öffentlich, und nur so ist die Herkunft … eindeutig“ | Leitplanken-PR |
-| `.claude/agents/grafikdesigner.md` | ähnlich (Zeile 24) | Leitplanken-PR |
+| `.claude/agents/grafikdesigner.md` | ähnlich (Zeile 25) | Leitplanken-PR |
 | `docs/entscheidungen/0009-…md` (Zeile 65), `0013-…md` (offener Punkt „öffentliches Repository bei einem Kaufspiel“) | Hintergrund | Leitplanken-PR; ggf. neuer ADR statt Änderung |
 | `README.md` Zeile 55, `LICENSE` Zeile 3 | „Der Code ist öffentlich einsehbar …“, „publicly visible“ | normaler PR (rechtlicher Text: der Mensch entscheidet die Fassung) |
 | Vault `D:\Obsidian\Gamedev` und Issues | Links auf `github.com/flubby2222/…` | gehen nur noch angemeldet; nichts zu ändern |
 
-### Am 29.12.2026
+### Am 27.12.2026
 
 **1. Tarif:** github.com/settings/billing/plans → **Pro** wählen und bezahlen (nur der Mensch). Prüfung: in den Kontoeinstellungen steht der neue Tarif.
 Rückweg: im selben Menü zurück auf Free; geschützte Branches/Rulesets privat hören dann auf zu greifen (nicht belegt, wie sich das Ruleset verhält).
 
-**2. Budget für Actions:** github.com/settings/billing → *Budgets and alerts* → *New budget* → *Product-level budget* → **Actions** → Betrag eintragen (Vorschlag: 40 USD) → **„Stop usage when budget limit is reached“** → *Receive budget threshold alerts* → *Create budget* (Quelle: [Budgets einrichten](https://docs.github.com/en/billing/how-tos/set-up-budgets); Menüpfad laut Seite, nicht selbst durchgeklickt). Ohne den Haken gibt es nur eine E-Mail, kein Stopp. Ein Budget zählt erst ab Anlage.
+**2. Budget für Actions:** github.com/settings/billing → *Budgets and alerts* → *New budget* → *Product-level budget* → **Actions** → Betrag eintragen (Vorschlag: 40 USD) → **„Stop usage when budget limit is reached“** → *Receive budget threshold alerts* → *Create budget* (Quelle: [Budgets einrichten](https://docs.github.com/en/billing/how-tos/set-up-budgets); Menüpfad laut Seite, nicht selbst durchgeklickt). Ohne den Haken gibt es nur eine E-Mail, kein Stopp. Ein Budget zählt erst ab Anlage. Folge von „Stop usage“: Ist das Budget erreicht, läuft keine CI mehr, und weil `Build und Tests` Pflicht ist, merged dann nichts, bis das Budget erhöht wird oder der neue Abrechnungsmonat beginnt.
 Prüfung: Das Budget steht in der Liste. Rückweg: Budget löschen oder ändern.
 
-**3. Auf privat stellen:** Repository → *Settings* → *General* → ganz unten *Danger Zone* → *Change repository visibility* → *Make private* → Name des Repositories eintippen. Die genaue Beschriftung hat sich nicht prüfen lassen.
+**3. Auf privat stellen:** Direkt davor V4 noch einmal prüfen (seit dem 26.12. kann ein PR dazugekommen sein). Dann: Repository → *Settings* → *General* → ganz unten *Danger Zone* → *Change repository visibility* → *Make private* → Name des Repositories eintippen. Die genaue Beschriftung hat sich nicht prüfen lassen.
 Prüfung:
 ```powershell
 gh api repos/flubby2222/silver-and-ash --jq '{private,visibility,allow_auto_merge}'
@@ -125,7 +129,7 @@ Fehlt das Ruleset, steht es auf `disabled`, oder zeigt *Settings → Rules* eine
 gh api repos/flubby2222/silver-and-ash --jq .security_and_analysis
 ```
 
-**7. Probe-PR durch den ganzen Ablauf** (Abnahmekriterium 3 von #1055). Damit der Probe-PR **kein Leitplanken-PR** ist und die Prüfung der Klasse *niedrig* bekommt, ändert er nur eine Doku-Datei: im Abschnitt *Protokoll der Umstellung* unten die Zeile für den Probe-PR ausfüllen.
+**7. Probe-PR durch den ganzen Ablauf** (Abnahmekriterium 3 von #1055). Damit der Probe-PR **kein Leitplanken-PR** ist und die Prüfung der Klasse *niedrig* bekommt, ändert er nur eine Doku-Datei: im Abschnitt *Protokoll der Umstellung* unten die Zeilen der erledigten Schritte ausfüllen und bei „Probe-PR“ das Datum eintragen.
 ```powershell
 git -C D:/Game fetch origin
 git -C D:/Game worktree add -b docs/probe-pr-privat D:/Game/.claude/worktrees/docs-probe origin/main
@@ -140,14 +144,14 @@ Die Leitung startet Reviewer und Tester für diesen PR (Klasse *niedrig*: eine S
 gh pr checks <Nr> --repo flubby2222/silver-and-ash
 gh pr view <Nr> --repo flubby2222/silver-and-ash --json state,mergeStateStatus,autoMergeRequest,mergedAt
 ```
-Bestanden, wenn: (a) der Knopf für Auto-Merge verfügbar ist, (b) der PR **nicht** vor `review` und `tester` merged, (c) er danach von selbst gemergt wird, (d) `mergedAt` gesetzt ist. Zusätzlich ein **Negativversuch**: einen weiteren Doku-PR ohne `review`-Status öffnen und prüfen, dass `mergeStateStatus` `BLOCKED` bleibt – nur das beweist, dass die Pflicht-Status erzwungen werden. Danach `git pull` und `tools/pr-nachziehen.ps1`.
+Bestanden, wenn: (a) der Knopf für Auto-Merge verfügbar ist, (b) der PR **nicht** vor `review` und `tester` merged, (c) er danach von selbst gemergt wird, (d) `mergedAt` gesetzt ist. Zusätzlich ein **Negativversuch**: einen weiteren Doku-PR ohne `review`-Status öffnen und, **sobald `Build und Tests` grün ist** (vorher ist er ohnehin `BLOCKED`), prüfen, dass `mergeStateStatus` `BLOCKED` bleibt – nur das beweist, dass die Pflicht-Status erzwungen werden. Für diesen PR kein `gh pr merge`; danach ohne Merge schließen (`gh pr close <Nr2> --repo flubby2222/silver-and-ash`). Danach `git pull` und `tools/pr-nachziehen.ps1`.
 Rückweg bei Fehlschlag: Weg B oder C aus der Vorlage; dem Menschen melden (Abweichung ist laut #1055 zulässig, wenn gemeldet).
 
-**8. Aufräumen:** Folge-Issues für V5 und V6 anlegen lassen, Karte im Board bewegen, Ergebnis in #1055 eintragen; Issue schließen nach Bestätigung des Menschen.
+**8. Aufräumen:** Folge-Issues für V6 (und für V5, falls noch keines besteht) anlegen lassen, Karte im Board bewegen, Ergebnis von Probe-PR und Negativversuch in #1055 eintragen (das Protokoll unten trägt der nächste Doku-PR nach); Issue schließen nach Bestätigung des Menschen.
 
 ## Protokoll der Umstellung
 
-Vom Menschen oder der Leitung am 29.12. auszufüllen.
+Vom Menschen oder der Leitung am 27.12. auszufüllen.
 
 | Datum | Schritt | Ergebnis |
 |---|---|---|
@@ -170,5 +174,6 @@ Vom Menschen oder der Leitung am 29.12. auszufüllen.
 - Geschützte Branches: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
 - Auto-Merge: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository
 - Secret-Scanning: https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning
+- Verfügbarkeits-Notizen aus GitHubs Doku-Quelltext (gelesen am 2026-12-22): https://github.com/github/docs/tree/main/data/reusables/gated-features (`repo-rules.md`, `auto-merge.md`, `protected-branches.md`)
 
-**Nicht belegt:** Monatspreis von Pro; Rulesets und Admin-Ausnahmen auf Pro für ein privates Repository eines persönlichen Kontos; Auto-Merge auf privat und Free; Verhalten bestehender Artefakte und des Secret-Scanning-Schalters beim Wechsel; Preis von Secret Protection; genaue Beschriftungen der Knöpfe in der Oberfläche.
+**Nicht belegt:** Monatspreis von Pro; Admin-Ausnahmen im Ruleset für ein privates Repository eines persönlichen Kontos; Verhalten bestehender Artefakte und des Secret-Scanning-Schalters beim Wechsel; Preis von Secret Protection; genaue Beschriftungen der Knöpfe in der Oberfläche.
