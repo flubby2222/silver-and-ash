@@ -1,6 +1,7 @@
 # Probestück: Kerzenflammen auf dem Kerzenständer (#1419)
 
-Stand: Urteil offen. Alle Bilder sind ein **Nachbau in Blender** (Raum, Kamera, Nebel und 15-Bit-Punktmuster wie bei den
+Stand: Bewegung angenommen (23.12.2026), Licht gewünscht; Größe nicht gewählt, B gilt vorläufig.
+Licht und Schein: [runde2/](runde2/README.md). Für Runde 1 gilt: Alle Bilder sind ein **Nachbau in Blender** (Raum, Kamera, Nebel und 15-Bit-Punktmuster wie bei den
 angenommenen Bildern zu #1399), **kein Spielbild**. Das Kerzenlicht an Wachs, Wand und Boden gehört zu #1409 und fehlt hier.
 
 ## Kurzauftrag

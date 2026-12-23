@@ -1,0 +1,40 @@
+3m Wand neben den Kerzen: ohne Licht Helligkeit 79.4 von 255, Rot/Blau 1.09
+3m Wand neben den Kerzen: dezent 107.7 (+36 %), Rot/Blau 1.39, Schwankung 105.7..109.2 (3.2 % Spitze-Spitze), groesster Sprung je Bild 1.2 %
+3m Wand neben den Kerzen: kraeftig 129.6 (+63 %), Rot/Blau 1.58, Schwankung 126.0..132.1 (4.7 % Spitze-Spitze), groesster Sprung je Bild 1.8 %
+3m Boden vor der Wand: ohne Licht Helligkeit 59.5 von 255, Rot/Blau 1.08
+3m Boden vor der Wand: dezent 76.1 (+28 %), Rot/Blau 1.32, Schwankung 74.9..76.9 (2.6 % Spitze-Spitze), groesster Sprung je Bild 1.1 %
+3m Boden vor der Wand: kraeftig 89.2 (+50 %), Rot/Blau 1.49, Schwankung 87.2..90.6 (3.8 % Spitze-Spitze), groesster Sprung je Bild 1.5 %
+3m Wand am Bildrand: ohne Licht Helligkeit 66.7 von 255, Rot/Blau 1.08
+3m Wand am Bildrand: dezent 66.7 (+0 %), Rot/Blau 1.08, Schwankung 66.7..66.7 (0.0 % Spitze-Spitze), groesster Sprung je Bild 0.0 %
+3m Wand am Bildrand: kraeftig 66.7 (+0 %), Rot/Blau 1.08, Schwankung 66.7..66.7 (0.0 % Spitze-Spitze), groesster Sprung je Bild 0.0 %
+3m Naht (kraeftig): Bild 120 nach 1 aendert rund 1631 Pixel, Nachbarbilder sonst im Mittel 5046, hoechstens 25536
+10m Wand neben den Kerzen: ohne Licht Helligkeit 34.4 von 255, Rot/Blau 1.07
+10m Wand neben den Kerzen: dezent 45.2 (+31 %), Rot/Blau 1.33, Schwankung 44.4..45.8 (3.0 % Spitze-Spitze), groesster Sprung je Bild 1.1 %
+10m Wand neben den Kerzen: kraeftig 53.7 (+56 %), Rot/Blau 1.51, Schwankung 52.4..54.7 (4.3 % Spitze-Spitze), groesster Sprung je Bild 1.5 %
+10m Boden vor der Wand: ohne Licht Helligkeit 33.9 von 255, Rot/Blau 1.07
+10m Boden vor der Wand: dezent 41.0 (+21 %), Rot/Blau 1.25, Schwankung 40.5..41.3 (1.8 % Spitze-Spitze), groesster Sprung je Bild 0.6 %
+10m Boden vor der Wand: kraeftig 46.5 (+37 %), Rot/Blau 1.37, Schwankung 45.6..47.1 (3.3 % Spitze-Spitze), groesster Sprung je Bild 1.1 %
+10m Wand am Bildrand: ohne Licht Helligkeit 73.5 von 255, Rot/Blau 1.08
+10m Wand am Bildrand: dezent 73.5 (+0 %), Rot/Blau 1.08, Schwankung 73.5..73.5 (0.0 % Spitze-Spitze), groesster Sprung je Bild 0.0 %
+10m Wand am Bildrand: kraeftig 73.5 (+0 %), Rot/Blau 1.08, Schwankung 73.5..73.5 (0.0 % Spitze-Spitze), groesster Sprung je Bild 0.0 %
+10m Naht (kraeftig): Bild 120 nach 1 aendert rund 75 Pixel, Nachbarbilder sonst im Mittel 212, hoechstens 1053
+3m Flammen (Bild 0, ohne Licht, gelbe Flecken): 7 x 12 px, 7 x 11 px, 7 x 11 px
+10m Flammen (Bild 0, ohne Licht, gelbe Flecken): 3 x 4 px, 3 x 4 px, 3 x 4 px
+
+Ausgabe der Probe (Lichtfaktor = Flackern, Zeit je Bild = Median aus fuenf Runden):
+PROBE stand loaded: True
+PROBE 3m ohne: light factor 0.000..0.000, mean picture luma 68.98..68.99 of 255 (mean 68.99)
+PROBE 3m dezent: light factor 0.923..1.047, mean picture luma 75.19..76.01 of 255 (mean 75.67)
+PROBE 3m kraeftig: light factor 0.923..1.047, mean picture luma 80.01..81.49 of 255 (mean 80.88)
+PROBE 3m dezent-ohne-schein: light factor 1.020..1.020, mean picture luma 75.83..75.83 of 255 (mean 75.83)
+PROBE 3m kraeftig-ohne-schein: light factor 1.020..1.020, mean picture luma 81.17..81.17 of 255 (mean 81.17)
+PROBE 10m ohne: light factor 0.000..0.000, mean picture luma 45.26..45.26 of 255 (mean 45.26)
+PROBE 10m dezent: light factor 0.923..1.047, mean picture luma 45.51..45.55 of 255 (mean 45.53)
+PROBE 10m kraeftig: light factor 0.923..1.047, mean picture luma 45.71..45.77 of 255 (mean 45.75)
+PROBE 10m dezent-ohne-schein: light factor 1.020..1.020, mean picture luma 45.54..45.54 of 255 (mean 45.54)
+PROBE 10m kraeftig-ohne-schein: light factor 1.020..1.020, mean picture luma 45.76..45.76 of 255 (mean 45.76)
+PROBE time 0 lights at 2560 x 1440: 0.550 ms per picture (0.520..0.738)
+PROBE time 1 lights at 2560 x 1440: 0.604 ms per picture (0.478..0.715)
+PROBE time 4 lights at 2560 x 1440: 0.564 ms per picture (0.486..0.690)
+PROBE time 8 lights at 2560 x 1440: 0.573 ms per picture (0.529..0.597)
+PROBE time 16 lights at 2560 x 1440: 0.635 ms per picture (0.571..0.690)
