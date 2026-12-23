@@ -95,6 +95,28 @@ public sealed class TopNoticeLayoutTests : IDisposable
         }
     }
 
+    // Issue #1461: the low wide windows in which the end screen closes up, its heading higher than before.
+    [Theory]
+    [InlineData(813, 457)]
+    [InlineData(960, 540)]
+    [InlineData(1280, 600)]
+    [InlineData(1147, 645)]
+    public void No_notice_covers_the_closed_up_end_screen_of_a_low_wide_window(int width, int height)
+    {
+        var end = Screens(width, height)["end"];
+
+        foreach (var notices in Play())
+        {
+            foreach (var (name, rect) in Placed(notices, width, height, SituationOf("end")))
+            {
+                foreach (var thing in end)
+                {
+                    Assert.False(rect.Overlaps(thing.Rect), $"{name} {rect} lies on '{thing.What}' {thing.Rect}");
+                }
+            }
+        }
+    }
+
     // Issue #1436: in the wide windows, and in a 5:4 one with the heading low enough, the notice keeps the line it had.
     [Theory]
     [MemberData(nameof(WindowsWithRoomOverTheSettings))]
