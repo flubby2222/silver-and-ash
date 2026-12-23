@@ -618,6 +618,7 @@ def main():
     waffe2 = laden(modelle(wname))[teil]
     baken(waffe2, lambda P: P * skala, np.eye(4))
     a_w = n_(NH.richtung(X, a_c))
+    print("MESS achse_manschette_waffenraum", [round(float(v), 5) for v in a_w], "mund", [round(float(v), 5) for v in mund_w])
     bpy.context.view_layer.update()
     messen(art, waffe2, cuff, fore, ob_h, ob_b, a_w, mund_w, D_w, boden)
     for o in set(bpy.data.objects) - vor:
