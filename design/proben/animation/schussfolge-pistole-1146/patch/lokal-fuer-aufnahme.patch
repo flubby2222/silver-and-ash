@@ -1,0 +1,254 @@
+diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+index 42446a61..0bc77179 100644
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -26,6 +26,7 @@ public static class MotionScenes
+     /// <summary>All clips, in the order <c>--clip all</c> takes them.</summary>
+     public static IReadOnlyList<MotionScene> All { get; } =
+     [
++        ..PistolProbeScenes.All(),
+         new("blade-charge", "The silver blade held until fully charged, trembling a while, let go: the full swing and back to rest.",
+             studio =>
+             {
+diff --git a/src/SilverAndAsh.Core/Photos/PistolProbeScenes.cs b/src/SilverAndAsh.Core/Photos/PistolProbeScenes.cs
+new file mode 100644
+index 00000000..305469e0
+--- /dev/null
++++ b/src/SilverAndAsh.Core/Photos/PistolProbeScenes.cs
+@@ -0,0 +1,79 @@
++using SilverAndAsh.Core.Gameplay;
++using SilverAndAsh.Core.Input;
++
++namespace SilverAndAsh.Core.Photos;
++
++// PROBE (issue #1146, pistol), local only: the clips of the motion between two shots. One picture per tick.
++internal static class PistolProbeScenes
++{
++    private const int Rest = 12;
++
++    public static MotionScene[] All() =>
++    [
++        Scene("sf-pistole-folge", "folge"),
++        Scene("sf-pistole-abbruch", "abbruch"),
++        Scene("sf-pistole-puffer", "puffer"),
++        Scene("sf-pistole-letzter", "letzter"),
++    ];
++
++    private static MotionScene Scene(string name, string kind) =>
++        new(name, "probe 1146 pistol " + kind, studio => Build(studio, kind), 1);
++
++    private static PhotoSetup Build(PhotoStudio studio, string kind)
++    {
++        var world = studio.Arena('D', 10);
++        world.Player.Equip(0, WeaponKind.Pistol);
++        world.Player.Equip(1, WeaponKind.Rifle);
++        world.Tick(PlayerInput.None with { SelectSlot = 0 });
++        var n = SimulationClock.SecondsToTicks(studio.Balance.Pistol.Cooldown);
++        var reload = SimulationClock.SecondsToTicks(studio.Balance.Pistol.ReloadTime);
++
++        int[] shots;
++        (int At, int Slot)[] selects = [];
++        int ticks;
++        switch (kind)
++        {
++            case "folge":
++                // Two shots as fast as the weapon allows, then a third.
++                shots = [Rest, Rest + n, Rest + (2 * n)];
++                ticks = Rest + (3 * n) + 24;
++                break;
++            case "abbruch":
++                // away at 18 ticks of the wait (the hand is turned, the hammer half way), back 30 ticks later: from the start
++                selects = [(Rest + 18, 1), (Rest + 48, 0)];
++                shots = [Rest, Rest + 48 + n + 2];
++                ticks = Rest + 48 + n + 2 + 24;
++                break;
++            case "puffer":
++                // away with 6 ticks left (inside the last fifth), back 20 ticks later: ready at once
++                selects = [(Rest + n - 6, 1), (Rest + n + 14, 0)];
++                shots = [Rest, Rest + n + 20];
++                ticks = Rest + n + 20 + n + 10;
++                break;
++            default:
++                // the last round of the magazine; a press 20 ticks later (empty) starts the reload part way through the wait
++                for (var pre = 0; pre < world.Player.Ranged.Magazine.Size - 1; pre++)
++                {
++                    world.Tick(PlayerInput.None with { Shoot = true });
++                    for (var t = 0; t < n + 4; t++)
++                    {
++                        world.Tick(PlayerInput.None);
++                    }
++                }
++
++                shots = [Rest, Rest + 20];
++                ticks = Rest + 20 + reload + 24;
++                break;
++        }
++
++        return new PhotoSetup(world)
++        {
++            Ticks = ticks,
++            Input = tick => PlayerInput.None with
++            {
++                Shoot = Array.IndexOf(shots, tick) >= 0,
++                SelectSlot = selects.Where(s => s.At == tick).Select(s => (int?)s.Slot).FirstOrDefault(),
++            },
++        };
++    }
++}
+diff --git a/src/SilverAndAsh.Game/Rendering/PistolProbe.cs b/src/SilverAndAsh.Game/Rendering/PistolProbe.cs
+new file mode 100644
+index 00000000..225e2541
+--- /dev/null
++++ b/src/SilverAndAsh.Game/Rendering/PistolProbe.cs
+@@ -0,0 +1,109 @@
++using System.Globalization;
++using System.Numerics;
++using SilverAndAsh.Core.Presentation;
++
++namespace SilverAndAsh.Game.Rendering;
++
++// PROBE (issue #1146, pistol), local only: the motion between two shots as a table, one row per tick of the wait, read from the
++// CSV named by SF_PISTOLE (twist, pitch, pull, y, x, hammer). SF_LOG names a file that gets one line per drawn frame: what the
++// picture really draws, for measuring.
++internal static class PistolProbe
++{
++    private static float[][]? _rows;
++    private static bool _loaded;
++    private static int _frame = -1;
++
++    // Counts the pictures, drawn pistol or not, so that the log tells where the pistol was put away.
++    public static void Step() => _frame++;
++
++    private static float[][]? Rows()
++    {
++        if (!_loaded)
++        {
++            _loaded = true;
++            var path = Environment.GetEnvironmentVariable("SF_PISTOLE");
++            if (!string.IsNullOrEmpty(path))
++            {
++                _rows = File.ReadAllLines(path)
++                    .Where(line => line.Length > 0 && !line.StartsWith('#'))
++                    .Select(line => line.Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray())
++                    .ToArray();
++            }
++        }
++
++        return _rows;
++    }
++
++    private static float[] Sample(float progress)
++    {
++        var rows = Rows();
++        if (rows is null)
++        {
++            return [0f, 0f, 0f, 0f, 0f, 0f];
++        }
++
++        var at = Math.Clamp(progress, 0f, 1f) * (rows.Length - 1);
++        var i = Math.Min((int)MathF.Floor(at), rows.Length - 2);
++        var u = at - i;
++        var result = new float[rows[i].Length];
++        for (var c = 0; c < result.Length; c++)
++        {
++            result[c] = rows[i][c] + ((rows[i + 1][c] - rows[i][c]) * u);
++        }
++
++        return result;
++    }
++
++    // The gap motion, in camera space, added on top of the pose: a turn about the forearm's axis (through the forearm's pivot,
++    // so the forearm does not have to turn), a flick of the muzzle about the grip, a pull towards the shoulder.
++    public static Matrix4x4 Gap(float progress, float weight, Vector3 forearmPivot)
++    {
++        var v = Sample(progress);
++        var w = Math.Clamp(weight, 0f, 1f);
++        var pivot = Vector3.Transform(forearmPivot, WeaponPose.Pistol(0f));
++        var toShoulder = Vector3.Normalize(WeaponPose.PistolGripShoulder - pivot);
++        var turn = Matrix4x4.CreateTranslation(-pivot) *
++            Matrix4x4.CreateFromAxisAngle(-toShoulder, Rad(v[0] * w)) *
++            Matrix4x4.CreateTranslation(pivot);
++        var flick = Matrix4x4.CreateTranslation(-WeaponPose.PistolGrip) *
++            Matrix4x4.CreateRotationX(Rad(-v[1] * w)) *
++            Matrix4x4.CreateTranslation(WeaponPose.PistolGrip);
++        return turn * flick * Matrix4x4.CreateTranslation((toShoulder * v[2] * w) + (new Vector3(v[4], v[3], 0f) * w));
++    }
++
++    // The hammer: the more fallen of what the game shows already (kick, reload) and what the table holds.
++    public static float Hammer(float degrees, float progress) =>
++        Rows() is null ? degrees : MathF.Min(degrees, WeaponPose.CockFallDegrees * Sample(progress)[5]);
++
++    public static void Log(Matrix4x4 camera, float progress, float kick, float reload, float reloadWeight, float hammer, Matrix4x4 pose, Matrix4x4 rest,
++        ReadOnlySpan<Matrix4x4> pistol, ReadOnlySpan<Matrix4x4> sleeve, Vector3 forearmPivot)
++    {
++        var path = Environment.GetEnvironmentVariable("SF_LOG");
++        if (string.IsNullOrEmpty(path))
++        {
++            return;
++        }
++
++        var turn = WeaponPose.ForearmTurn(pose, rest, forearmPivot, WeaponPose.PistolGripShoulder);
++        var knick = MathF.Acos(Math.Clamp((turn.M11 + turn.M22 + turn.M33 - 1f) / 2f, -1f, 1f)) * 180f / MathF.PI;
++        // Frames in camera space (x right, y up, z forward), still shrunk towards the eye like the picture.
++        Matrix4x4.Invert(camera, out var toCamera);
++        var values = new List<float> { _frame, progress, kick, reload, reloadWeight, hammer, knick };
++        foreach (var m in pistol)
++        {
++            Add(values, m * toCamera);
++        }
++
++        foreach (var m in sleeve)
++        {
++            Add(values, m * toCamera);
++        }
++
++        File.AppendAllText(path, string.Join(',', values.Select(x => x.ToString("R", CultureInfo.InvariantCulture))) + "\n");
++    }
++
++    private static void Add(List<float> values, Matrix4x4 m) =>
++        values.AddRange([m.M11, m.M12, m.M13, m.M21, m.M22, m.M23, m.M31, m.M32, m.M33, m.M41, m.M42, m.M43]);
++
++    private static float Rad(float degrees) => degrees * MathF.PI / 180f;
++}
+diff --git a/src/SilverAndAsh.Game/Rendering/WeaponViews.cs b/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
+index f17cb70a..bcb08a6d 100644
+--- a/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
++++ b/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
+@@ -115,6 +115,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
+     {
+         // The hands' clock holds on a melee hit (issue #1019); flash, blast and smoke are effects and go on.
+         _hands.Step(handsSeconds, player);
++        PistolProbe.Step();
+         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
+         _blast.Step(frameSeconds);
+         _smoke.Step(frameSeconds);
+@@ -293,7 +294,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
+ 
+         if (_hands.Ranged == WeaponKind.Pistol && models is { Pistol: { } pistol, PistolHand: { } pistolHand })
+         {
+-            DrawPistolModel(pistol, pistolHand, WeaponPose.Pistol(kick, _hands.ReloadProgress, _hands.ReloadWeight) * modelMotion, kick);
++            DrawPistolModel(pistol, pistolHand, WeaponPose.Pistol(kick, _hands.ReloadProgress, _hands.ReloadWeight) * PistolProbe.Gap(_hands.WaitProgress, 1f - _hands.ReloadWeight, pistolHand.Rig.Pivots[1]) * modelMotion, kick);
+             return;
+         }
+ 
+@@ -425,7 +426,8 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
+             _pistolTurns[p] = Matrix4x4.Identity;
+         }
+ 
+-        _pistolTurns[2] = Rig.Lift(WeaponPose.ReloadCockDegrees(_hands.ReloadProgress, _hands.ReloadWeight, kick));
++        var cockDegrees = PistolProbe.Hammer(WeaponPose.ReloadCockDegrees(_hands.ReloadProgress, _hands.ReloadWeight, kick), _hands.WaitProgress);
++        _pistolTurns[2] = Rig.Lift(cockDegrees);
+         pistol.Rig.Pose(_pistolTurns, grip, _pistolFrames);
+ 
+         pistol.DrawPart(0, _pistolFrames[0]);
+@@ -443,7 +445,9 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
+ 
+         pistol.DrawPart(2, _pistolFrames[2]);
+         pistol.DrawPart(3, _pistolFrames[3]);
+-        DrawSleeve(hand, grip, WeaponPose.PistolForearm(kick, _hands.ReloadProgress, _hands.ReloadWeight, hand.Rig.Pivots[1]));
++        var pose = WeaponPose.Pistol(kick, _hands.ReloadProgress, _hands.ReloadWeight) * PistolProbe.Gap(_hands.WaitProgress, 1f - _hands.ReloadWeight, hand.Rig.Pivots[1]);
++        DrawSleeve(hand, grip, WeaponPose.ForearmTurn(pose, WeaponPose.Pistol(0f), hand.Rig.Pivots[1], WeaponPose.PistolGripShoulder));
++        PistolProbe.Log(_camera, _hands.WaitProgress, kick, _hands.ReloadProgress, _hands.ReloadWeight, cockDegrees, pose, WeaponPose.Pistol(0f), _pistolFrames, _sleeveFrames, hand.Rig.Pivots[1]);
+ 
+         // The muzzle blast (issue #853): the flash cone and the cloud of smoke, drawn flat over everything, pale cold after a
+         // consecrated shot. The model has no flash part any more (#1358).
