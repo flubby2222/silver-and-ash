@@ -8,7 +8,10 @@ Laedt runde-27-mantel-schatten/jaeger27_mantel_schatten.py ohne dessen Hauptaufr
 - weiss: Ruesschen und Jabot: Lagen klar getrennt, Falten als Kanten.
 - haende: beide Haende neu (tools/models/schlauchhand.py), die rechte am Griff der Reiterpistole aus assets/models/pistol.glb.
 
-Aufruf:  JAEGER_AUFL=128 blender --background --python jaeger_1411.py     (Umgebung wie Runde 27, dazu:)
+Aufruf:  JAEGER_AUFL=128 JAEGER_AUS=<tmp>/a.glb JAEGER_ATLAS=<tmp>/atlas blender --background --python jaeger_1411.py
+  ACHTUNG: JAEGER_AUS und JAEGER_ATLAS immer setzen. Ohne JAEGER_AUS ueberschreibt schon dieser erste Schritt das eingecheckte,
+  angenommene jaeger_1411.glb mit seinem Zwischenstand; ohne JAEGER_ATLAS landet der Atlas als texturatlas_1411* in diesem Ordner.
+  Uebrige Umgebung wie Runde 27, dazu die Schalter JAEGER_1411 und JAEGER_SCHATTIERUNG (unten).
   Danach wie in #1134: tools/models/mantel_spiegeln.py <aus.glb> <sp.glb>, dann tools/models/mantel_ausweichen.py -- <sp.glb>
   <fertig.glb>. jaeger_1411.glb ist das Ergebnis dieser drei Schritte. JAEGER_AUFL=128,1024 baut die Key-Art-Fassung mit.
   JAEGER_1411=hals,...   nur diese Teile ersetzen ("" = Ausgangsfassung, Vorgabe: alle)
