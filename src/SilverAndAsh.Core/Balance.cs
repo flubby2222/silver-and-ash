@@ -1079,6 +1079,24 @@ public sealed record MusicBalance
     /// factor may go above 1; <c>music.bossVolume</c> may be 2 at most (6 dB, peak still -1.4 dBFS before the master volume).
     /// </summary>
     public float BossVolume { get; init; } = 1.99f;
+
+    /// <summary>
+    /// The volume of the music while the level-up window is open, 1 = as loud as without it (issue #1269); at most 1.
+    /// The low-pass takes a little more away. Provisional: 0.5.
+    /// </summary>
+    public float BoonWindowVolume { get; init; } = 0.5f;
+
+    /// <summary>
+    /// The cutoff of the low-pass that dulls the music while the level-up window is open, in hertz (issue #1269).
+    /// Provisional: 500 - the pieces are dark, a higher cutoff is hardly heard on them.
+    /// </summary>
+    public float BoonWindowCutoffHz { get; init; } = 500f;
+
+    /// <summary>
+    /// Seconds the music takes into the muffled state when the level-up window opens, and back when it closes
+    /// (issue #1269). Provisional: 0.4.
+    /// </summary>
+    public float BoonWindowFadeSeconds { get; init; } = 0.4f;
 }
 
 /// <summary>
