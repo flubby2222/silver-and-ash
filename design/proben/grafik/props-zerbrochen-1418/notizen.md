@@ -1,0 +1,67 @@
+# Props zerbrochen (#1418): Probestück, noch nicht beurteilt
+
+Sieben zerbrochene Zustände zu den angenommenen Props aus #1399; der Kerzenständer bleibt heil. Alles außerhalb des Spiels. **Alle Raumbilder sind ein Nachbau in Blender** (Katakomben-Texturen, 854 × 480, ohne Filterung, Nebel, 15-Bit-Punktmuster) und kein Spielbild.
+
+## Kurzauftrag
+
+1. Was: die Reste von Fass, Kürbis, Kistenstapel, Tisch, Stuhl, Eimer und Urne nach einem Schlag oder Schuss.
+2. Wo: an derselben Stelle wie das heile Stück, in seiner Grundfläche.
+3. Wer: dieselben Stücke; zerschlagen von einem Jäger (vorläufig nicht von Gegnern).
+4. Alter: alt wie vorher; nur die Bruchkanten sind frisch und heller.
+5. Stimmung: verwüstet und verlassen, der Weg ist frei, die Form bleibt erkennbar (was war das).
+6. Dazu (nur gedacht, nicht gebaut): Teile fliegen und bleiben liegen, Staub, Holzkrachen oder Tonklirren.
+
+## Aufbau
+
+- Ein gemeinsames Muster: **hinten steht ein gezackter Rest, vorn ist offen** (Fass, Eimer, Urne). So bleibt der Umriss lesbar, ohne dass etwas im Weg steht.
+- Holz bricht in Fasern (gezackte Enden, helle Splitterkante), Ton in Scherben mit heller Bruchkante, der Kürbis in Schale, drei Keile und Deckelkappe.
+- Urne und Kürbis haben neu geschnittene Netze, die übrigen sind aus Teilen des heilen Aufbaus neu gelegt.
+- Die Teile fallen im Skript: senkrecht bis zur ersten Berührung, dann so lange kippen, wie der Schwerpunkt sinkt. Reihenfolge zählt, was zuerst liegt, trägt das Spätere.
+- Knoten und Drehpunkte heißen und liegen wie beim heilen Stück (P10).
+- `tools/models/prop_bausteine.py` hat dafür einen Malraum bekommen (`f["mal"]`): Bewegte Teile behalten die Maserung des heilen Stücks. Die heilen Props bauen damit weiter bitgleich.
+
+## Zahlen
+
+| Stück | Maße B × H × T (m) | heil H | Dreiecke (heil) | Textur | Farben |
+|---|---|---|---|---|---|
+| Fass | 0,67 × 0,60 × 0,63 | 0,96 | 1060 (576) | 256 × 128 | 16 |
+| Kürbis | 0,52 × 0,40 × 0,55 | 0,51 | 696 (304) | 128 × 128 | 20 |
+| Kistenstapel | 1,36 × 0,62 × 0,70 | 1,16 | 1304 (1000) | 256 × 128 | 18 |
+| Tisch | 1,50 × 0,56 × 0,77 | 1,02 | 916 (604) | 256 × 128 | 31 |
+| Stuhl | 0,48 × 0,40 × 0,53 | 1,18 | 296 (264) | 64 × 64 | 14 |
+| Eimer | 0,41 × 0,29 × 0,37 | 0,44 | 1090 (378) | 128 × 64 | 17 |
+| Urne | 0,39 × 0,28 × 0,36 | 0,65 | 560 (372) | 128 × 64 | 12 |
+
+Die Dreiecke liegen über dem Richtwert für Requisiten (100 bis 400, seit 2026-12-10 kein hartes Maß). Splitter beim Fallen kämen im Spiel dazu.
+
+## Eigenes Urteil
+
+- Gut: Fass, Eimer, Tisch, Kürbis (aus der Nähe und aus 2 m).
+- Schwächstes Stück: der Stuhl. Nur Giebel und Kreuz sagen, was es war; aus 2 m ein kleiner Haufen Leisten.
+- Die Urne verliert ihr Schmuckband fast ganz und liest sich aus 2 m als Stachelbüschel.
+- Der Kistenstapel ist unruhig; weniger, dafür größere Bretter wären der nächste Versuch.
+- Kürbis: Die Bruchkante ist gedämpft, wirkt im Raum aber noch blass; die Palette hat kein helles Orange.
+- Aus 10 m trägt nur die Höhe (heil hoch, zerbrochen flach); Eimer und Urne sind dort, heil wie kaputt, kaum zu sehen.
+
+## Offene Deutung
+
+„Ragt nicht aus der Zone“ ist streng ausgelegt: Die Trümmer bleiben in der Grundfläche des heilen Stücks. Sollen Scherben weiter fliegen dürfen, ist das eine Entscheidung über die Kollision.
+
+## Nachbauen und prüfen
+
+    blender --background --python zerbrochen.py          # modell/*.glb, *.png, kennzahlen.json
+    blender --background --python bilder_zerbrochen.py   # blaetter/*.png
+    blender --background --python ../../../../tools/models/truemmer_pruefen.py -- --heil ../props-paket1-1399/modell --kaputt modell --gegenprobe
+
+`truemmer_pruefen.py` misst je Stück: kein Punkt außerhalb der Hülle des heilen Stücks, keiner unter dem Boden, jedes Teil liegt auf oder berührt ein aufliegendes. Die Gegenprobe hebt, schiebt und versenkt im Speicher je ein Teil und verlangt, dass die passende Prüfung anschlägt. Anlehnen an die Seite eines Teils zählt als Berührung.
+
+## Bruchbewegung, Splitter, Klang (Notiz für später, nicht gebaut)
+
+- Bewegung: 8 bis 12 Ticks vom heilen zum zerbrochenen Modell, dazwischen 4 bis 8 einfache Splitter mit Schwerkraft, die liegen bleiben oder verschwinden; kein Zwischenmodell nötig.
+- Holz: kurzes Krachen (Fass dumpf und hohl, Stuhl und Tisch trocken), etwas Staub. Ton: helles Klirren, Scherben rieseln nach. Kürbis: weiches, nasses Platzen.
+- Silber liegt selten obenauf in der offenen Vorderseite.
+
+## Was nicht geprüft ist
+
+- Nichts davon lief im Spiel: weder Licht und Nebel dort noch Kollision oder der Wechsel der Modelle.
+- Durchdringungen zwischen den Trümmern sind nicht gemessen (in einem Haufen liegen Teile bewusst ineinander).
