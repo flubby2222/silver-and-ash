@@ -278,7 +278,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
 
     private static GhoulDeathTable ReadDeaths()
     {
-        using var file = File.OpenRead("design/proben/animation/ghul-tod-1264/runde2/ghoul_deaths.bin");
+        using var file = File.OpenRead("design/proben/animation/ghul-tod-1264/runde3/ghoul_deaths.bin");
         return GhoulDeathTable.Read(file);
     }
 
