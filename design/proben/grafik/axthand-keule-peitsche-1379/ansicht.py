@@ -80,10 +80,37 @@ def waffe_stellen(art, progress, wind, D_w):
         o.matrix_world = zu_blender(rahmen @ M_heute @ V @ S @ Z)
 
 
+def axt_stellen(auftrag):
+    """Angenommene Axt-Faust (Runde 14, #1064) zum Vergleich: die Einheit aus Faust und Axt ist starr ("huelle_starr") und
+    folgt der Griffhaltung der Axt aus dem Probe-Branch. auftrag: aermel = Ordner mit axt_faust_final.glb und haltung.json,
+    modul = dessen Ordner tools/models mit axt_haltung.py."""
+    sys.path.insert(0, auftrag["modul"])
+    import axt_haltung as AH
+    progress, wind = auftrag.get("progress", 1.0), auftrag.get("wind", 0.0)
+    swing = 0.0 if progress >= 1.0 and wind == 0.0 else NH.schlagkurve(progress)
+    h = json.load(open(os.path.join(auftrag["aermel"], "haltung.json")))
+    G = AH.griff(swing, wind)
+    arm = laden(modell("club_hand.glb"))                        # Aermel des Jaegers
+    bpy.context.view_layer.update()
+    for o in arm.values():
+        stellen(o, G)
+    for o in laden(os.path.join(auftrag["aermel"], "axt_faust_final.glb")).values():   # Faust samt Axt, ein Netz
+        bpy.context.view_layer.update()
+        stellen(o, np.array(h["axt_im_aermel"]) @ G)
+
+
+_BIEGUNG = NH.biegung
+
+
 def szene(auftrag):
+    # "halten": Vorschlag fuer die Schlagbewegung (nicht im Spiel) - die Ruhebiegung der Keule bleibt im Schlag stehen
+    NH.biegung = (lambda progress=1.0, wind=0.0: _BIEGUNG(1.0, wind)) if auftrag.get("halten") else _BIEGUNG
     bpy.ops.wm.read_factory_settings(use_empty=True)
     art, progress, wind = auftrag["art"], auftrag.get("progress", 1.0), auftrag.get("wind", 0.0)
     D_w = np.eye(4)
+    if art == "axt":
+        axt_stellen(auftrag)
+        return
     if auftrag["aermel"] == "heute":
         arm = laden(modell("club_hand.glb"))
         bpy.context.view_layer.update()

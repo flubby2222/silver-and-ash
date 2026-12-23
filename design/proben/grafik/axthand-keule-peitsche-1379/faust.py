@@ -16,6 +16,9 @@ Aufruf (aus dem Repository-Wurzelverzeichnis):
   --schulter Unterarm in Ruhe zur Schulter drehen (Runde 2); in den Schlagphasen fuehrt ihn ForearmTurn wie heute
   --axt      Daumenbahn und Stielneigung der angenommenen Axt-Faust (auch ueber "axt" in der Lage-Datei)
   --entwurf  Daumen mit wenig Versuchen (schnell, nur zum Waehlen)
+  --daumen   Runde 3: Daumenbahn mit drei Gliedern aus daumen_r3.py (datei daumen_r3_<art>.json)
+  --deckel-voll  Runde 3: der ganze Deckel am Mund bekommt das Pelzfutter (keine dunkle Oeffnung)
+  --label    Netze und Dreiecksmarken fuer das Messen und die Lagensuche als .npz ablegen
 Ergebnis: <waffe>_faust.glb (Teile arm_cuff und arm_forearm, Ersatz fuer club_hand.glb), <waffe>_faust.png,
 haltung_<waffe>.json; Messwerte auf der Konsole (Zeilen mit MESS).
 """
@@ -180,19 +183,26 @@ def lage(art, neigung, phi, griff, axt=False):
     return welt, o2, d, X, a_c, mund, pivot, f_datei, f
 
 
-def pelz_deckel(cuff, neu, pivot, a_c, uv_name):
-    """Pelzfutter am Mund der Manschette: Der Deckel ist von vorn dunkelblau und verdeckt den weissen Kragen. Sein aeusseres
-    Drittel bekommt den Pelzstreifen des Kragens (dieselben Pixel), innen bleibt die dunkle Oeffnung. neu: Bild, y von unten."""
-    me = cuff.data
+def mundfaecher(cuff, pivot, a_c):
+    """Deckel im Mund der Manschette: Mittelecke und die zwoelf Flaechen um sie."""
     P = ecken(cuff)
     vorn = []
-    for p in me.polygons:
+    for p in cuff.data.polygons:
         Q = P[list(p.vertices)]
         if ((Q - pivot) @ a_c).mean() > 0.13 and float(n_(np.cross(Q[1] - Q[0], Q[2] - Q[0])) @ a_c) > 0.55:
             vorn += list(p.vertices)
     mitte = max(set(vorn), key=vorn.count)
-    deckel = [p for p in me.polygons if mitte in p.vertices]
+    deckel = [p for p in cuff.data.polygons if mitte in p.vertices]
     assert len(deckel) == 12, len(deckel)
+    return mitte, deckel
+
+
+def pelz_deckel(cuff, neu, pivot, a_c, uv_name, voll=False):
+    """Pelzfutter am Mund der Manschette: Der Deckel ist von vorn dunkelblau und verdeckt den weissen Kragen. Sein aeusseres
+    Drittel bekommt den Pelzstreifen des Kragens (dieselben Pixel), innen bleibt die dunkle Oeffnung. neu: Bild, y von unten."""
+    me = cuff.data
+    P = ecken(cuff)
+    mitte, deckel = mundfaecher(cuff, pivot, a_c)
     e1 = n_(np.cross(a_c, (0.0, 1.0, 0.0)))
     e2 = np.cross(a_c, e1)
     dunkel = neu[1, 96].copy()
@@ -201,6 +211,12 @@ def pelz_deckel(cuff, neu, pivot, a_c, uv_name):
     neu[98:100, 0:64] = pelz.reshape(-1, 3)[np.argmin(pelz.reshape(-1, 3).sum(1))]
     neu[100:108, 0:64] = pelz
     neu[108:112, 0:64] = pelz[-1:]
+    if voll:                                             # ganzer Deckel Pelz mit gezackten Bueschen: keine Oeffnung, kein Muster
+        farben = np.unique(pelz.reshape(-1, pelz.shape[-1]), axis=0)
+        mittel, hell = farben[np.argsort(farben[:, :3].sum(1))][-2:]
+        neu[84:112, 0:64] = hell
+        for spalte in range(64):                         # Buesche 4 Texel breit, unterschiedlich tief zur Mitte hin schattiert
+            neu[84:96 + (3, 5, 2, 4, 6, 3)[(spalte // 4) % 6], spalte] = mittel
     layer = me.uv_layers[uv_name]
     for p in deckel:
         li = list(p.loop_indices)
@@ -211,8 +227,9 @@ def pelz_deckel(cuff, neu, pivot, a_c, uv_name):
         um = sum(w.values()) / len(w)
         for i, j in zip(li, v):
             u = (um if j == mitte else w[j]) / (2 * math.pi) * 48
-            layer.data[i].uv = (u / 128, (86.0 if j == mitte else 107.6) / 128)
-    print("MESS pelzfutter_deckelflaechen", len(deckel))
+            layer.data[i].uv = (u / 128, ((91.0 if voll else 86.0) if j == mitte else 107.6) / 128)
+    print("MESS pelzfutter_deckelflaechen", len(deckel), "voll", voll)
+    return {p.index for p in deckel}
 
 
 def baken(ob, vorher, X):
@@ -285,6 +302,52 @@ def daumen_axt(H, dl, r_griff):
     return H, "axt knick_grad %s" % [round(k) for k in knick]
 
 
+def daumen_neu(H, datei, dl):
+    """Runde 3: Daumenbahn mit drei Gliedern aus daumen_r3.py (natuerliche Handachsen), Polster zum Stiel."""
+    pts = np.array(json.load(open(datei))["punkte"])
+    HB.DAUMEN_GLIEDER = 3
+    mitte = (pts[1] + pts[2]) / 2
+    pol = n_((GRIFF_LOKAL + dl * ((mitte - GRIFF_LOKAL) @ dl)) - mitte)
+    H = dict(H)
+    H["daumen_bahn"] = (pts, pol)
+    u = [n_(pts[i + 1] - pts[i]) for i in range(3)]
+    knick = [math.degrees(math.acos(float(np.clip(u[i] @ u[i + 1], -1, 1)))) for i in (0, 1)]
+    return H, "r3 knick_grad %s" % [round(k) for k in knick]
+
+
+def label_ablegen(pfad, teile, ob_h, ob_b, cuff, fore, deckel, neu, uv_name):
+    """Netze in Aermel-Koordinaten samt Dreiecksmarken fuer das Messen und die Lagensuche (messbild.py):
+    0 Handteller/Schwimmhaut, 1..4 Finger (Zeige bis klein), 5 Daumen, 6 Stulpe, 7 Bruecke, 8 Aermel, 9 Kragen, 10 Deckel,
+    11 Oberarm."""
+    d = {}
+    lab_v = np.zeros(len(ob_h.data.vertices), int)
+    for k, (v0, v1) in enumerate(teile):
+        lab_v[v0:v1] = k                                  # 0 Teller, 1..4 Finger, 5 Daumen, 6 Stulpe
+    for name, ob in (("h", ob_h), ("b", ob_b), ("c", cuff), ("f", fore)):
+        me = ob.data
+        me.calc_loop_triangles()
+        d["V" + name] = ecken(ob)
+        T = np.array([t.vertices[:] for t in me.loop_triangles])
+        d["T" + name] = T
+        if name == "h":
+            L = lab_v[T].max(1)
+        elif name == "c":
+            L = np.full(len(T), 8)
+            uv = me.uv_layers[uv_name].data
+            for i, t in enumerate(me.loop_triangles):
+                m = np.mean([uv[li].uv[:] for li in t.loops], 0)
+                farbe = neu[int(m[1] * neu.shape[0]) % neu.shape[0], int(m[0] * neu.shape[1]) % neu.shape[1]]
+                if t.polygon_index in deckel:
+                    L[i] = 10
+                elif farbe @ (0.3, 0.6, 0.1) > 120:
+                    L[i] = 9
+        else:
+            L = np.full(len(T), 7 if name == "b" else 11)
+        d["L" + name] = L
+    np.savez(pfad, **d)
+    print("MESS label", pfad)
+
+
 def messen(art, waffe, cuff, fore, ob_h, ob_b, a_w, mund_w, D_w):
     """Alles im Waffenraum (Dateimass). Waffe, Faust und Arm sind eine starre Einheit (0 Grad Knick in jeder Phase)."""
     W, Ma, Un = netz_von(waffe), netz_von(cuff), netz_von(fore)
@@ -342,7 +405,11 @@ def main():
     H = HB.anlegen(HB.haltung("faust"), abst, welt, finger=("zeige", "mittel", "ring", "klein"), luft=0.0015, fassung=FASSUNG)
     ol, dl = welt.zurueck(o2), n_(welt.zurueck(o2 + d) - welt.zurueck(o2))
     entwurf = "--entwurf" in a
-    if axt:
+    if "--daumen" in a:                                  # Runde 3: geplante Bahn (daumen_r3.py), drei Glieder
+        H, rep = daumen_neu(H, a[a.index("--daumen") + 1], dl)
+        H, schub = HB.schwimmhaut_frei(H, welt, abst, luft=0.001)
+        rep += " schwimmhaut_schub_mm %.1f" % (schub * 1000)
+    elif axt:
         H, rep = daumen_axt(H, dl, r_griff)
     else:
         H, rep = DS.daumen_um_stiel(H, ol, dl, r_griff / K_HAND, cam=ol + np.array((0.0, 0.0, 1.0)), laenge_max=1.15,
@@ -366,7 +433,8 @@ def main():
     HB._schlauch = orig
     Vh = welt(np.array(n.v))
     # Punkte im Griff auf die Oberflaeche druecken (die Hand liegt am Griff an, wie bei der Axt)
-    frei = 0.0004
+    frei = np.full(len(Vh), 0.0004)
+    frei[teile[5][0]:teile[5][1]] = 0.0011                # Daumen: seine Kanten queren die Ecken des achtkantigen Stiels
     rel = Vh - o2
     t = rel @ d
     q = rel - np.outer(t, d)
@@ -389,9 +457,6 @@ def main():
         vk = n_(np.cross(z_, uk))
         ringe.append(np.array([cc + uk * hw_ * np.cos(2 * np.pi * (i + 0.5) / 8) + vk * ht_ * np.sin(2 * np.pi * (i + 0.5) / 8)
                                for i in range(8)]))
-    br = HB.Netz()
-    HB._schlauch(br, ringe, None, boden=True, deckel=True)
-
     # Blender: Aermel laden, Waffe in den Aermel-Raum stellen (nur fuer die Verschattung), Faust bauen
     bpy.ops.wm.read_factory_settings(use_empty=True)
     arm = laden(modelle("club_hand.glb"))
@@ -403,6 +468,8 @@ def main():
     M_ws = np.diag((skala, skala, skala, 1.0)) @ Mw
     waffe.parent = None
     waffe.matrix_world = C @ Matrix(M_ws.T.tolist()) @ C.inverted() @ waffe.matrix_world
+    br = HB.Netz()
+    HB._schlauch(br, ringe, None, boden=True, deckel=True)
     n_hand, n_br = HB.Netz(), HB.Netz()
     n_hand.v, n_hand.f = [tuple(p) for p in Vh * S], n.f
     n_br.v, n_br.f = [tuple(p) for p in np.array(br.v) * S], br.f
@@ -439,7 +506,7 @@ def main():
             xa, xb = x0 + k * (x1 - x0) // len(STUFEN), x0 + (k + 1) * (x1 - x0) // len(STUFEN)
             neu[y0 + 1 + 5 * zeile: y0 + 6 + 5 * zeile, xa:xb] = np.clip(GLOVE * fk * faktor, 0, 255).round()
     assert (w, h) == (128, 128), (w, h)
-    pelz_deckel(cuff, neu, pivot, a_c, uv_name)
+    deckel = pelz_deckel(cuff, neu, pivot, a_c, uv_name, voll="--deckel-voll" in a)
     print("MESS farben_neues_bild", len({tuple(p) for p in np.round(neu.reshape(-1, 3))}),
           "davon_aermel", len({tuple(p) for p in np.round(arr[behalten])}))
     png = os.path.join(out, "%s_faust.png" % art)
@@ -482,6 +549,8 @@ def main():
         ellbogen = n_(NH.richtung(np.linalg.inv(M_r), so))           # Gelenk -> Ellbogen in den Achsen von club_hand
         R_g = rot_zwischen(-f_datei, ellbogen)
         print("MESS handgelenk_knick_grad", round(math.degrees(math.acos(float(np.clip((f_datei @ R_g) @ a_c, -1, 1))))))
+    if "--label" in a:
+        label_ablegen(a[a.index("--label") + 1], teile, ob_h, ob_b, cuff, fore, deckel, neu, uv_name)
     baken(fore, lambda P: (P - pivot) @ R_g + pivot, X)
     for ob in (cuff, ob_h, ob_b):
         baken(ob, lambda P: P, X)

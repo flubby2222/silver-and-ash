@@ -80,4 +80,5 @@ def main():
     print("FERTIG", HIER)
 
 
-main()
+if __name__ == "__main__":
+    main()
