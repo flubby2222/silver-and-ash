@@ -208,6 +208,7 @@ public static class MotionScenes
         new("column-breaking", "The breaking column of the showroom from 6 m: it stands at Z2, breaks, falls apart in its dust and lies as Z3 (issue #601).",
             BeforeBreakingColumn, FrameEvery: 3),
         ThrowingKnivesScenes.Ricochet(),
+        ThrowingKnivesScenes.ThreeAndReload(),
         .. LootShimmerScenes.Clips(),
         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),

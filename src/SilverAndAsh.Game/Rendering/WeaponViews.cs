@@ -377,6 +377,12 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     private void DrawKnivesModel(TexturedModel knife, TexturedModel hand)
     {
         var magazine = _hands.Magazine;
+        if (models?.KnifeThrow is { } probe)
+        {
+            probe.Draw(magazine.Rounds, magazine.Size, magazine.IsReloading, _hands.ReloadProgress, _hands.ReloadWeight, _hands.WaitProgress, _hands.KnifeThrowTick, _modelMotion);
+            return;
+        }
+
         var move = ShotGapMotion.OnTop(ThrowingKnivesPose.Motion(_hands.KnifeThrowTick, _hands.ReloadProgress, _hands.ReloadWeight), _hands.WaitProgress, 1f - _hands.ReloadWeight);
         var rounds = ThrowingKnivesPose.ShownRounds(magazine.Rounds, magazine.Size, magazine.IsReloading, magazine.ReloadProgress);
         for (var index = 0; index < ThrowingKnivesPose.Count; index++)

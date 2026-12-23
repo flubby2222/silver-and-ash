@@ -160,6 +160,9 @@ internal sealed class WeaponModels : IDisposable
         }
     }
 
+    /// <summary>PROBE, not for main (issue #1452).</summary>
+    public KnifeThrowProbe? KnifeThrow { get; private set; }
+
     // The throwing knives' two files: both or neither, so the knife that leaves the hand is the one that flies.
     private void LoadKnives(string directory, FileLog? log)
     {
@@ -169,6 +172,7 @@ internal sealed class WeaponModels : IDisposable
         {
             KnifeHand = hand;
             Knife = whole;
+            KnifeThrow = KnifeThrowProbe.TryLoad(directory, log);
         }
         else
         {
@@ -179,6 +183,7 @@ internal sealed class WeaponModels : IDisposable
 
     public void Dispose()
     {
+        KnifeThrow?.Dispose();
         KnifeHand?.Dispose();
         OldHand?.Dispose();
         Knife?.Dispose();

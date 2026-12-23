@@ -230,6 +230,22 @@ internal static class ThrowingKnivesScenes
         };
     }
 
+    /// <summary>PROBE, not for main (issue #1452): three throws and the reload, a picture after every tick.</summary>
+    public static MotionScene ThreeAndReload() =>
+        new("knives-three-and-reload", "Three throwing knives thrown one after the other, then the reload (issue #1452).",
+            studio =>
+            {
+                var world = KnivesInHand(studio.Arena('D', DummyMetres));
+                var every = ThrowEvery(world);
+                var reloadAt = 30 + (3 * every);
+                return new PhotoSetup(world)
+                {
+                    Ticks = reloadAt + SimulationClock.SecondsToTicks(world.Balance.ThrowingKnives.ReloadTime) + 40,
+                    Input = tick => PlayerInput.None with { Shoot = tick >= 30 && tick < reloadAt && (tick - 30) % every == 0, Reload = tick == reloadAt },
+                };
+            },
+            FrameEvery: 1);
+
     // Ticks from one throw to the next: the weapon's cooldown and two ticks of room.
     private static int ThrowEvery(GameWorld world) => SimulationClock.SecondsToTicks(world.Balance.ThrowingKnives.Cooldown) + 2;
 
