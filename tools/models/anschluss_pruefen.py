@@ -2,7 +2,7 @@
 tief ineinander, sind Laufwege begehbar?
 
 Aufruf:
-    blender -b -t 2 --python tools/models/anschluss_pruefen.py -- <szenen.py> <modellordner> <szene[+wert+wert]> [...]
+    blender -b -t 2 --python-exit-code 1 --python tools/models/anschluss_pruefen.py -- <szenen.py> <modellordner> <szene[+wert+wert]> [...]
             [--gegenprobe | --gegenprobe=<Modellanfang,...>]
 
 `szenen.py` liefert je Szene eine Liste (Modell, (x, y, z), Drehung um y in Grad) und die Tabellen

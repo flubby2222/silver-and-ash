@@ -4,11 +4,11 @@ Erzeugt mit `modelle_bauen.py` (Blender 5.3, Aufruf im Kopf des Skripts, etwa 3 
 
 **Alle Bilder in `ansichten/` sind in Blender nachgestellt, keine Spielbilder.** Augenhöhe 1,6 m, 854 × 480, vorhandene Katakomben-Texturen ungefiltert, Laterne, Nebel, Farbtiefe und Punktmuster wie im Spiel (`psx.compose`), aber ohne Fackeln, Effekte und HUD. Echte Spielbilder gibt es erst mit dem Einbau. Wofür jedes Teil gedacht ist, steht in [KURZAUFTRAG.md](KURZAUFTRAG.md).
 
-**Stand: angenommen (2026-12-23, Runde 3).** Der Mensch: „Der Holzboden ist abgenommen“ und „Alle weiteren Treppenbauteile auch“; Gewölbe, Säulen, Stein-Emporen und Steingeländer waren seit Runde 1 angenommen. Alle Urteile stehen in `docs/design/abnahmen.md`.
+**Stand: Runde 3, Urteil vom 2026-12-23.** Der Mensch: „Der Holzboden ist abgenommen“ und „Alle weiteren Treppenbauteile auch“. Das Tragwerk der Holz-Emporen (Unterzug, Balken, Ständer, Streben) und das Eisen nennt er nicht eigens. Gewölbe, Säulen, Stein-Emporen und Steingeländer waren seit Runde 1 angenommen. Alle Urteile stehen in `docs/design/abnahmen.md`.
 
 **Vorläufig, Auswahl der Leitung:** Eine Variante hat der Mensch nicht genannt. In den Modellen hier stecken Holz *detailliert*, Steintreppe mit Säule (Treppenkopf A) und Eisen C. Die anderen bleiben als Schalter in den Bausteinen: `kit.HOLZ[0] = "massvoll"`, `kit.EISEN[0]` auf `"stein"` oder `"rusteisen"`, Treppenkopf B als `treppenkopf_gesims_l` und `_r` in `gb.alle()`.
 
-**Was hier liegt:** die angenommenen Modelle, die Skripte aller Runden (`runde1/`, `runde2/`, dort ist nur der Pfad zum Wurzelverzeichnis angepasst; Runde 3 in `tools/models/`) und die Bilder, auf die sich die Urteile beziehen. Alle übrigen Ansichten und die Modelle von Treppenkopf B liegen auf dem Arbeits-Branch `chore/gewoelbe-paket3-1401` (Runde 1: Commit 6a3dbca0, Runde 2: e692e1ed, Runde 3: 522955cd).
+**Was hier liegt:** die Modelle aus Runde 3 in der vorläufigen Auswahl, die Skripte aller Runden (`runde1/`, `runde2/`, dort ist nur der Pfad zum Wurzelverzeichnis angepasst; Runde 3 in `tools/models/`) und die Bilder, auf die sich die Urteile beziehen. Alle übrigen Ansichten und die Modelle von Treppenkopf B liegen auf dem Arbeits-Branch `chore/gewoelbe-paket3-1401` (Runde 1: Commit 6a3dbca0, Runde 2: e692e1ed, Runde 3: 522955cd).
 
 ## Vor dem Einbau zu entscheiden
 
@@ -69,7 +69,7 @@ Nachgebessert sind Holz, Eisen und der obere Anschluss der Treppen. Dafür haben
 
 ## Prüfungen
 
-- `tools/models/anschluss_pruefen.py` mit `szenen.py`: 10 Aufstellungen ohne Fehler. Die Gegenprobe verschiebt 110-mal ein Teil. Der volle Lauf übersah 6 davon: Dem Eisengeländer fehlte eine Auflagerregel (1), am Treppenkopf der Steintreppe trägt der Gurtbogen dieselbe Ecke mit (5). Mit den neuen Regeln `AUFLAGER` für Eisen und `HAELT` und zwei größeren Verschiebungen am Treppenkopf schlagen auch diese 6 an; nachgeprüft wurden dafür nur Treppenkopf und Geländer in allen Aufstellungen, nicht noch einmal alle 110.
+- `tools/models/anschluss_pruefen.py` mit `szenen.py`: 10 Aufstellungen ohne Fehler. 9 davon lassen sich mit den Modellen hier prüfen; die zehnte (`raum8+stein_gewoelbe+stein+stein+saeule_rund+gesims`) braucht den Treppenkopf B, der erst gebaut werden muss (siehe *Nachbauen*). Die Gegenprobe verschiebt 110-mal ein Teil. Der volle Lauf übersah 6 davon: Dem Eisengeländer fehlte eine Auflagerregel (1), am Treppenkopf der Steintreppe trägt der Gurtbogen dieselbe Ecke mit (5). Mit den neuen Regeln `AUFLAGER` für Eisen und `HAELT` und zwei größeren Verschiebungen am Treppenkopf schlagen auch diese 6 an; nachgeprüft wurden dafür nur Treppenkopf und Geländer in allen Aufstellungen, nicht noch einmal alle 110.
 - Neu in Runde 3 prüft das Werkzeug den **Treppenkopf**: letzte Stufe bündig mit dem Emporenboden, keine Fuge zur Platte, unter der freien Plattenecke liegt eine Stütze an, der Handlauf der Treppe endet so hoch, wie er auf der Empore weiterläuft.
 - `check_closed.py`: 38 von 38 Modellen geschlossen (36 davon liegen hier), 0 offene Kanten.
 - `texeldichte.py`: Median 64 bis 69 Texel je Meter bei allen Modellen. `textur_pruefen.py`: Alle 16 in Runde 3 neu gebauten Teile höchstens 19 Farben. Steinteile zu 100 % in der Palette, bei Holz und Eisen nur die unter *Runde 3* genannten Abweichungen.
