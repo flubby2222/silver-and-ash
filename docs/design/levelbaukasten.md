@@ -34,9 +34,15 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 
 - **Höhen:** Kampfräume 6 m, Nebenräume 3,5 bis 4,5 m. Räume mit zwei Ebenen 8 m: 2,75 m frei unter der Empore, Platte 0,25 m, 5 m darüber.
 - **Treppen und Geländer:** Hinauf geht es nur über Treppen. Geländer halten auf, wer läuft, aber keine Schüsse. In der Demo gibt es keine Gruben.
+- **Schüsse durch Holz** (der Mensch am 23.12., [#1406](https://github.com/flubby2222/silver-and-ash/issues/1406), noch nicht gebaut): „Durch die Holztreppe sollte man schießen können“ und „Durch holzboden ebenfalls“. Platte und Treppe brauchen dafür ein Material (Holz oder Stein) im Level-Format.
+  - **Holztreppe:** hält auf, wer läuft, aber keine Schüsse und Projektile, von allen Seiten, auch von unten durch die Stufen.
+  - **Holzboden einer Empore:** Schüsse und Projektile gehen hindurch, von oben und von unten; Körper trägt und stoppt er weiter.
+  - **Stein:** Steintreppe und Stein-Empore stoppen Schüsse und Projektile; die Stein-Empore stoppt auch die Sichtlinie.
+  - Vorläufig (Leitung), Holztreppe: Das gilt für Spieler und Gegner, die Gegner sehen hindurch, und die ganze Treppe ist durchlässig, nicht nur die Lücken zwischen den Stufen. Sie ist unzerstörbar, sonst wäre die Empore nicht mehr erreichbar.
+  - Vorläufig (Leitung), Holzboden: Gegner sehen und zielen nicht hindurch, weil der Spieler sie dort auch kaum sieht.
 - **Statik:** Alles muss statisch Sinn ergeben. Keine Holzböden und Holzdecken in den Katakomben; Holzemporen und die Balken im Erdraum sind erlaubt. Gewölbefelder sind 4 × 4 oder 8 × 8 m, Säulen stehen nur an Feldecken.
 - **Prop-Zonen:** klein, 2 × 2 m oder 2 × 4 m, ausgerichtet an Wand, Ecke oder frei. Deckungszonen sind immer gefüllt, Zierzonen dürfen leer bleiben.
-- **Zerbrechen:** Holz und Ton zerbrechen durch Nah- und Fernkampf, Stein nie. Danach ist der Weg frei, selten liegt etwas Silber darin. Gegner zerstören vorerst nichts.
+- **Zerbrechen:** Holz und Ton zerbrechen durch Nah- und Fernkampf, Stein nie (Ausnahme, vorläufig: die Holztreppe zur Empore). Danach ist der Weg frei, selten liegt etwas Silber darin. Gegner zerstören vorerst nichts.
 - **Ohne Props zuerst:** Jeder Raum muss ohne Props spielbar sein und wird so zuerst gespielt.
 - **Licht und Kisten:** Das Licht passt zuerst zum Dungeon. Kisten stehen nur an besonderen Orten; dort wird die Beleuchtung eigens abgestimmt.
 
@@ -58,7 +64,7 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 | Kombo-Nachweis | Kombo-Bonus im Spiel; der Kampf-Bot führt nur eine Waffe | #1404 |
 | Rundweg | höchstens 2 zusätzliche Verbindungen je Ebene, keine garantiert | #1013 |
 | Höhe | Gang 3,5 m, jeder andere Raum 6 m; das Format kennt Podeste und Gruben, keine Vorlage nutzt sie | je Vorlage (#1405) |
-| Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe (#1406), Wegsuche (#1407) |
+| Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe mit Material Holz oder Stein (#1406), Wegsuche (#1407) |
 | Sperren | Wandzellen, Brunnen, stehende Kisten; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
 | Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
 | Kisten | in Schatz- und Geheimräumen, in 15 % der Kampfräume | Licht dafür (#1409) |
