@@ -71,7 +71,7 @@ spalten = [("Runde 2, bereit", RUNDE2[True]), ("Runde 3, bereit", NEU[True]), ("
            ("Runde 3, verbraucht", NEU[False])]
 blicke = (("nah (1,3 m)", dict(abstand=1.3, winkel=45, ziel=(0, 0.75, 0))), ("2 m", dict(abstand=2, winkel=20)),
           ("4 m", dict(abstand=4, winkel=20)), ("10 m", dict(abstand=10, winkel=8)))
-reihen, kn, bilder = [[] for _ in range(5)], [[], []], {}
+reihen, kn, bilder = [[] for _ in range(5)], [[], [], []], {}
 for titel, pfad in spalten:
     objs = szene(pfad)
     print("DREIECKE", titel, zahl_dreiecke(objs))
@@ -85,6 +85,8 @@ for titel, pfad in spalten:
             reihen[3].append(text(gross(voll[200:400, 322:532], 2), "%s, 4 m, Ausschnitt 2x" % titel, 0, 0))
         if i in (1, 2):
             kn[i - 1].append(text(kneif(voll)[:, 217:637], "%s, %s" % (titel, n), 0, 0))
+        if i == 3:
+            kn[2].append(text(gross(kneif(voll)[150:390, 322:532], 2), "%s, %s (2x)" % (titel, n), 0, 0))
 blatt(reihen[:4], ziel("runde2_runde3"), fuss=FUSS)
 blatt(kn, ziel("kneiftest_runde3"), fuss=FUSS)
 for r in (2, 3):

@@ -64,8 +64,11 @@ und nimmt zusätzlich Sims und Spitze aus B.
 | Pixel mit sichtbarem Unterschied der Zustände, 4 m | 1550 | 2548 | 2633 | 2794 |
 | dasselbe, 10 m | 100 | 238 | 236 | 281 |
 
-Sichtbar heißt: mindestens 20 von 255 Stufen in einem Farbkanal, gemessen an `vorher_nachher.png` (Runde 1) und
-`runde1_runde2.png` (Runde 2); für Runde 3 zählt `ansichten.py` selbst und kommt für Runde 2 auf dieselben Werte.
+Sichtbar heißt: mindestens 20 von 255 Stufen in einem Farbkanal, gezählt an Spielbildern mit gleicher Kamera:
+Spielmodell und Runde 3 mit `vergleich.py`, Runde 2 mit `ansichten.py`, Runde 1 mit den Bildern dieser Runde.
+`vorher_nachher.png` und `kneiftest_vorher_nachher.png` zeigen das heutige Spielmodell gegen das angenommene Stück (Runde 3) aus
+2, 4 und 10 m. Das ältere `vorher_nachher.png` mit dem Hundebrunnen (Runde 1) liegt nur auf dem Arbeits-Branch
+`chore/brunnen-ueberarbeitung-1410`.
 
 - `check_closed.py`: beide Dateien geschlossen, 0 offene Kanten.
 - `textur_pruefen.py`: 128 x 256, 31 Farben, alle aus der Palette (gemessen vor dem Verkleinern, das Skript liest keine Palettenbilder).
@@ -92,7 +95,7 @@ der Schalenlippe und machte dort dunkle Flecken.
 ## Für den Einbau
 
 - Teile wie bisher `body`, `column`, `water_basin`, `water_bowl1`, `falls`; **`water_bowl2` entfällt** (zwei Stufen statt drei).
-  Anzupassen wären `WellOfSiriusLook.cs` und das Wort „dreistufig“ im Glossar.
+  Anzupassen wären `WellOfSiriusLook.cs`, „three-tier“ im Kommentar von `WellOfSirius.cs` und das Wort „dreistufig“ im Glossar.
 - Wasser läuft mit den Werten des Spiels: 4 Bilder, 0,15 s, Verschiebung 0,25 (Becken) und 0,125 (Fälle).
 - Höhe und Kollisionsradius (2,3 m und 0,95 m) können bleiben.
 
@@ -102,6 +105,7 @@ der Schalenlippe und machte dort dunkle Flecken.
 - Die Münzen sind gemalt: Beim Vorbeigehen verschieben sie sich nicht gegen das Wasser. Ganz nah sind ihre Ränder gezackt,
   und die gerade blinkenden Münzen wirken näher an der Oberfläche als die übrigen.
 - Aus 4 m sind die Münzen nur einzelne goldene Bildpunkte, im Kneif-Test aus 4 m verschwinden sie.
+- Aus 10 m bleibt vom Wasser im Kneif-Test nur ein schwacher blauer Schimmer; im Spielmodell ist dort fast nichts zu sehen.
 - Gegenüberliegende Münzgruppen sind gleich.
 - Die Dreieckszahl liegt knapp unter dem Richtwert von 1000.
 - Nicht geprüft: echtes Spielbild mit Laterne und Spiellicht, Laufzeitverhalten, Zusammenspiel mit dem Benutzen-Hinweis.
@@ -113,8 +117,10 @@ Ohne Angabe entsteht Runde 3. `BRUNNEN_FASSUNG=hund` baut die Hunde-Fassung mit 
 `runde1/` und `runde2/` enthalten die Skripte dieser Runden (Commits eb54a78c und 46761a1e), geändert sind nur Pfade und die
 Fußzeile der Bilder; sie bauen die damaligen Modelle bytegleich nach. `ansichten.py` baut Runde 2 für den Vergleich selbst.
 Es legt neben den Bildern hier auch Einzelbilder und `bewegung.mp4` ab, deshalb am besten einen eigenen Ordner angeben.
-„Vorher“ und „alter Brunnen“ laden den Brunnen aus `assets/models`; nach dem Einbau (#1423) zeigen sie dort den neuen.
+„im Spiel“, „vorher“ und „alter Brunnen“ laden den Brunnen aus `assets/models`; nach dem Einbau (#1423) zeigen sie dort den neuen.
+`vergleich.py` nimmt deshalb auch zwei beliebige Stände als Dateien an (Aufruf im Kopf des Skripts).
 
     blender --background -t 2 --python design/proben/grafik/brunnen-1410/brunnen.py
     blender --background -t 2 --python design/proben/grafik/brunnen-1410/ansichten.py -- <ausgabeordner>
+    blender --background -t 2 --python design/proben/grafik/brunnen-1410/vergleich.py -- <ausgabeordner>
     blender --background -t 2 --python design/proben/grafik/brunnen-1410/entwuerfe.py -- <ausgabeordner>
