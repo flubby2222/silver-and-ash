@@ -1,6 +1,6 @@
 ---
 name: architektur-durchsicht
-description: Architektur-Durchsicht am Ende eines Meilensteins – sucht Stellen, an denen der Code schwer zu ändern oder zu testen ist, und legt sie als kurzen Bildbericht mit Top-Empfehlung vor.
+description: Architektur-Durchsicht am Ende eines Meilensteins und in jeder großen QC-Runde nach Kalender – sucht Stellen, an denen der Code schwer zu ändern oder zu testen ist, und legt sie als kurzen Bildbericht mit Top-Empfehlung vor.
 disable-model-invocation: true
 ---
 
@@ -22,7 +22,7 @@ Für das Spiel gelten die Namen aus `docs/glossar.md`.
 ## Eingabe
 
 - Optional eine Richtung als Argument (Modul, Bereich, Ärgernis). Dann nur dort suchen.
-- Sonst: der Stand von `main` am Ende des Meilensteins.
+- Sonst: der Stand von `main` am Ende des Meilensteins und in jeder großen QC-Runde nach Kalender.
 
 ## Ergebnis
 
