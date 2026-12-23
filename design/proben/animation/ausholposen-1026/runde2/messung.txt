@@ -1,0 +1,50 @@
+Messung Probe #1026 Runde 2 (messen.py, Core-Ablauf aus lauf.json)
+
+---- Ghul, Hieb und Erholung ----
+== ghoul.glb: Ruhe tiefster Punkt -12 mm, Arm-Kanten durch Rumpf/Gegenarm in Ruhe 0
+heute ghul_bleibt  groesster Sprung je Tick 184.5 cm (Tick 155 r=0 Recovering); in der Erholung 184.5 cm
+                   tiefster Punkt   -12 mm (Tick 137 r=-1 shin_nx); Arm-Kanten durch Koerper hoechstens 0 ()
+heute ghul_weicht  groesster Sprung je Tick 184.5 cm (Tick 155 r=0 Recovering); in der Erholung 184.5 cm
+                   tiefster Punkt   -30 mm (Tick 195 r=40 shin_nx); Arm-Kanten durch Koerper hoechstens 0 ()
+neu   ghul_bleibt  groesster Sprung je Tick  57.0 cm (Tick 154 r=-1 WindingUp); in der Erholung  54.5 cm
+                   tiefster Punkt   -18 mm (Tick 157 r=2 shin_nx); Arm-Kanten durch Koerper hoechstens 0 ()
+neu   ghul_weicht  groesster Sprung je Tick  57.0 cm (Tick 154 r=-1 WindingUp); in der Erholung  54.5 cm
+                   tiefster Punkt   -30 mm (Tick 195 r=40 shin_nx); Arm-Kanten durch Koerper hoechstens 0 ()
+Hand nx: Wandern vom Aufschlag bis zum Abheben (r 0..27) 1.8 cm; Zehen nx ganze Erholung 0.0 cm
+Hand px: Wandern vom Aufschlag bis zum Abheben (r 0..23) 0.5 cm; Zehen px ganze Erholung 0.0 cm
+Kopfmitte in der Erholung (Hoehe/vorn/seitlich in m; * = ausserhalb der Kopfzone):
+  r0:0.73/0.46/+0.00*  r1:0.68/0.46/+0.00*  r2:0.67/0.46/+0.00*  r3:0.66/0.46/+0.00*  r4:0.68/0.45/+0.01*  r5:0.71/0.42/+0.01
+  r6:0.74/0.40/+0.01  r7:0.75/0.38/+0.01  r8:0.75/0.39/+0.01  r9:0.73/0.39/+0.01  r10:0.72/0.38/+0.01  r11:0.71/0.38/+0.01
+  r12:0.72/0.38/+0.01  r13:0.74/0.36/+0.01  r14:0.76/0.34/+0.01  r15:0.77/0.33/+0.01  r16:0.76/0.34/+0.00  r17:0.74/0.35/-0.00
+  r18:0.72/0.37/-0.01  r19:0.70/0.38/-0.01  r20:0.71/0.37/-0.01  r21:0.73/0.36/-0.01  r22:0.74/0.35/-0.01  r23:0.75/0.34/-0.01
+  r24:0.75/0.34/-0.01  r25:0.76/0.33/-0.00  r26:0.77/0.32/-0.00  r27:0.77/0.31/-0.00  r28:0.79/0.31/-0.00  r29:0.82/0.31/-0.00
+  r30:0.85/0.31/-0.00  r31:0.86/0.31/+0.00  r32:0.85/0.31/+0.00  r33:0.84/0.32/+0.00  r34:0.83/0.33/+0.00  r35:0.82/0.34/+0.00
+  r36:0.81/0.34/+0.00
+== ghoul_strong.glb: Ruhe tiefster Punkt -12 mm, Arm-Kanten durch Rumpf/Gegenarm in Ruhe 0
+heute ghul_bleibt  groesster Sprung je Tick 200.0 cm (Tick 155 r=0 Recovering); in der Erholung 200.0 cm
+                   tiefster Punkt   -12 mm (Tick 137 r=-1 shin_nx); Arm-Kanten durch Koerper hoechstens 0 ()
+heute ghul_weicht  groesster Sprung je Tick 200.0 cm (Tick 155 r=0 Recovering); in der Erholung 200.0 cm
+                   tiefster Punkt   -30 mm (Tick 195 r=40 shin_nx); Arm-Kanten durch Koerper hoechstens 0 ()
+neu   ghul_bleibt  groesster Sprung je Tick  61.6 cm (Tick 155 r=0 Recovering); in der Erholung  61.6 cm
+                   tiefster Punkt   -19 mm (Tick 157 r=2 shin_nx); Arm-Kanten durch Koerper hoechstens 0 ()
+neu   ghul_weicht  groesster Sprung je Tick  61.6 cm (Tick 155 r=0 Recovering); in der Erholung  61.6 cm
+                   tiefster Punkt   -30 mm (Tick 195 r=40 shin_nx); Arm-Kanten durch Koerper hoechstens 0 ()
+
+---- Fledermaus, Speien ----
+Echter Ablauf Speien: Ankuendigung Tick 71, Schuss Tick 95 (24 Ticks)
+Messung ueber 8 Phasen des Fluegelschlags (im Spiel beliebig), Ticks 0..36:
+heute groesster Sprung je Tick  42.5 cm; Fluegelkanten durch Rumpf hoechstens 36; Fluegel durch Fluegel 0; Naht klafft hoechstens 1.9 cm
+a     groesster Sprung je Tick 122.2 cm; Fluegelkanten durch Rumpf hoechstens 36; Fluegel durch Fluegel 0; Naht klafft hoechstens 2.8 cm
+b     groesster Sprung je Tick  87.9 cm; Fluegelkanten durch Rumpf hoechstens 36; Fluegel durch Fluegel 0; Naht klafft hoechstens 1.9 cm
+Umriss aus Spielersicht (Auge 1,6 m, Fledermaus 2,4 m). Breite x Hoehe in Pixeln; Zahl dahinter: groesste
+Uebereinstimmung mit irgendeiner Phase des normalen Schlags (IoU; kleiner = leichter als Ankuendigung lesbar):
+  4.0 m heute t0 114x35 1.00 | t3 82x56 0.84 | t6 100x49 0.91 | t9 110x37 0.86 | t15 96x50 1.00 | t23 100x48 0.85
+  4.0 m a     t0 114x35 1.00 | t3 92x52 0.81 | t6 64x52 0.38 | t9 60x50 0.35 | t15 66x52 0.43 | t23 68x44 0.36
+  4.0 m b     t0 114x35 1.00 | t3 80x54 0.58 | t6 57x63 0.25 | t9 48x65 0.23 | t15 54x65 0.26 | t23 49x63 0.26
+  7.5 m heute t0 62x17 1.00 | t3 46x30 0.80 | t6 50x27 0.93 | t9 58x18 0.82 | t15 48x26 1.00 | t23 52x25 0.87
+  7.5 m a     t0 62x17 1.00 | t3 50x27 0.78 | t6 36x31 0.34 | t9 34x29 0.31 | t15 38x30 0.40 | t23 36x28 0.32
+  7.5 m b     t0 62x17 1.00 | t3 44x30 0.54 | t6 30x32 0.26 | t9 26x33 0.24 | t15 27x34 0.26 | t23 25x33 0.27
+  9.0 m heute t0 50x15 1.00 | t3 36x24 0.82 | t6 40x20 0.90 | t9 48x16 0.81 | t15 38x22 1.00 | t23 44x19 0.84
+  9.0 m a     t0 50x15 1.00 | t3 38x23 0.77 | t6 30x24 0.35 | t9 28x23 0.31 | t15 31x25 0.40 | t23 31x23 0.32
+  9.0 m b     t0 50x15 1.00 | t3 36x24 0.55 | t6 26x26 0.25 | t9 22x27 0.23 | t15 23x28 0.26 | t23 22x26 0.26
+

@@ -1,0 +1,118 @@
+// Aufruf: in einen Ordner mit einer Konsolen-csproj (net10.0, ProjectReference auf src/SilverAndAsh.Core von origin/main)
+// als Program.cs legen, bauen (-c Release) und starten: dotnet harness.dll <lauf.json>. Liegt als .cs.txt hier, damit kein
+// Build des Spiels sie mitnimmt.
+// Drives the real Core (origin/main) tick by tick and writes what the drawing would see (#1026 round 2, probe only).
+using System.Numerics;
+using System.Text.Json;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+
+var ziel = args[0];
+var alles = new Dictionary<string, object>
+{
+    ["ghul_bleibt"] = Ghul(weicht: false),
+    ["ghul_weicht"] = Ghul(weicht: true),
+    ["speien"] = Speien(),
+};
+File.WriteAllText(ziel, JsonSerializer.Serialize(alles));
+
+static Level Gang() => LevelParser.Parse(
+    "#######\n#..P..#\n#.....#\n#.....#\n#.....#\n#.....#\n#.....#\n#..G..#\n#######");
+
+static Level FledermausGang() => LevelParser.Parse(
+    "#######\n#..P..#\n#.....#\n#.....#\n#.....#\n#.....#\n#.....#\n#..B..#\n#######");
+
+static List<object> Ghul(bool weicht)
+{
+    var world = new GameWorld(Gang(), seed: 1);
+    var ghoul = world.Ghouls[0];
+    var player = world.Player;
+    var out_ = new List<object>();
+    var lunge = 0f;
+    var phase = 0f;
+    var crawl = 0f;
+    var struck = -1;
+    const float dt = 1f / 60f;
+    var turns = new Matrix4x4[GhoulPose.Parts.Count];
+    for (var t = 0; t < 420; t++)
+    {
+        var move = Vector2.Zero;
+        // After the blow the player steps back for half a second (only in the "weicht" run).
+        if (weicht && struck >= 0 && t > struck + 12 && t <= struck + 60)
+        {
+            move = new Vector2(1f, 0f);
+        }
+
+        world.Tick(new PlayerInput(move, Vector2.Zero, false));
+        var events = world.Events.Select(e => e.GetType().Name).Where(n => n.StartsWith("Ghoul")).ToList();
+        if (events.Contains("GhoulStruck"))
+        {
+            lunge = 1f;
+            if (struck < 0) struck = t;
+        }
+
+        lunge = MathF.Max(0f, lunge - dt / 0.2f);
+        (phase, crawl) = GhoulGait.Advance(phase, crawl, GhoulGait.SpeedOf(ghoul.Velocity), dt);
+        var motion = new GhoulMotion(ghoul.WindUpProgress, lunge, phase, crawl);
+        var degrees = new float[GhoulPose.Parts.Count];
+        GhoulPose.Angles(motion, degrees);
+        var sway = GhoulPose.Sway(motion);
+        var motionNew = motion with { WindUp = MathF.Min(1f, ghoul.WindUpProgress * 30f / 25f) };
+        var degreesNew = new float[GhoulPose.Parts.Count];
+        GhoulPose.Angles(motionNew, degreesNew);
+        var swayNew = GhoulPose.Sway(motionNew);
+        out_.Add(new
+        {
+            t,
+            state = ghoul.State.ToString(),
+            windUp = ghoul.WindUpProgress,
+            lunge,
+            crawl,
+            phase,
+            events,
+            gx = ghoul.Position.X,
+            gz = ghoul.Position.Z,
+            fx = ghoul.Facing.X,
+            fz = ghoul.Facing.Z,
+            px = player.Position.X,
+            pz = player.Position.Z,
+            hp = player.Health,
+            degrees,
+            degreesNew,
+            swayNew = new[] { swayNew.RootLift, swayNew.RootYaw, swayNew.TorsoYaw, swayNew.TorsoRoll, swayNew.HeadYaw, swayNew.HeadRoll },
+            sway = new[] { sway.RootLift, sway.RootYaw, sway.TorsoYaw, sway.TorsoRoll, sway.HeadYaw, sway.HeadRoll },
+        });
+    }
+
+    return out_;
+}
+
+static List<object> Speien()
+{
+    var world = new GameWorld(FledermausGang(), seed: 3);
+    var bat = world.Bats[0];
+    var player = world.Player;
+    var out_ = new List<object>();
+    for (var t = 0; t < 240; t++)
+    {
+        world.Tick(PlayerInput.None);
+        var events = world.Events.Select(e => e.GetType().Name).Where(n => n.StartsWith("Bat")).ToList();
+        out_.Add(new
+        {
+            t,
+            state = bat.State.ToString(),
+            spit = bat.SpitWindUpProgress,
+            events,
+            bx = bat.ShownPosition.X,
+            by = bat.ShownPosition.Y,
+            bz = bat.ShownPosition.Z,
+            px = player.Position.X,
+            py = player.EyePosition.Y,
+            pz = player.Position.Z,
+        });
+    }
+
+    return out_;
+}
