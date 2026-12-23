@@ -5,7 +5,8 @@ namespace SilverAndAsh.Core.Presentation;
 /// move in the file, one atlas of 128 x 128 and the pistol's own picture. The figure stands with its origin on the
 /// floor, looking along +Z. For now only the showroom shows it, as a standing exhibit to check the look against the
 /// game; the model has about 14 400 triangles, far above the budget of a normal figure (art bible), and is not
-/// reduced yet. Only the look: a hunter in the game's rules (movement, hits) is not part of it.
+/// reduced yet. Only the look: a hunter in the game's rules (movement, hits) is not part of it. Its coat swings
+/// (issue #1135, <see cref="Coat.CoatSway"/>) while it goes round its loop (<see cref="Showroom.ShowroomHunterCycle"/>).
 /// </summary>
 public static class HunterLook
 {
