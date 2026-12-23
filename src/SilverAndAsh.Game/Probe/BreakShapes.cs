@@ -28,6 +28,9 @@ internal sealed record Shape(List<Corner> Corners, Texture2D Texture)
 
     public Shape Relative(Vector3 centre) => this with { Corners = [.. Corners.Select(c => c with { P = c.P - centre })] };
 
+    public Shape Transformed(Matrix4x4 m) =>
+        this with { Corners = [.. Corners.Select(c => c with { P = Vector3.Transform(c.P, m), N = Vector3.TransformNormal(c.N, m) })] };
+
     /// <summary>Keeps what lies where <paramref name="side"/> (affine in the position) is not negative.</summary>
     public Shape Clip(Func<Vector3, float> side)
     {

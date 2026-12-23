@@ -19,7 +19,9 @@ internal static class BreakProbe
     public const int Rest = 12;
 
     // Ticks filmed after the attack.
-    private const int After = 84;
+    private const int After = 96;
+
+    private static readonly string[] Props = ["fass", "urne", "kuerbis", "eimer", "tisch", "stuhl", "kistenstapel"];
 
     private static readonly ConditionalWeakTable<GameWorld, BreakConfig> Configs = [];
 
@@ -28,7 +30,11 @@ internal static class BreakProbe
     public static IReadOnlyList<MotionScene> Scenes()
     {
         var scenes = new List<MotionScene>();
-        foreach (var prop in new[] { "fass", "urne", "kuerbis" })
+
+        // The variable may name the props to film ("eimer,tisch"); anything else films all.
+        var wanted = (Environment.GetEnvironmentVariable("SILVER_BREAK_PROBE") ?? "").Split(',');
+        var props = Props.Where(wanted.Contains).ToArray();
+        foreach (var prop in props.Length > 0 ? props : Props)
         {
             scenes.Add(Scene($"{prop}-melee-2m", new BreakConfig(prop, 2f, Melee: true)));
             scenes.Add(Scene($"{prop}-shot-2m", new BreakConfig(prop, 2f, Melee: false)));
@@ -95,5 +101,14 @@ internal static class BreakProbe
 /// <summary>One scene: which prop, how far, hit by the blade or a shot; <paramref name="Reference"/>: broken from the start.</summary>
 internal sealed record BreakConfig(string Prop, float Metres, bool Melee, bool Reference = false)
 {
-    public float LookHeight => Prop switch { "fass" => 0.5f, "urne" => 0.32f, _ => 0.24f };
+    public float LookHeight => Prop switch
+    {
+        "fass" => 0.5f,
+        "urne" => 0.32f,
+        "eimer" => 0.2f,
+        "tisch" => 0.34f,
+        "stuhl" => 0.36f,
+        "kistenstapel" => 0.46f,
+        _ => 0.24f,
+    };
 }

@@ -12,7 +12,7 @@ namespace SilverAndAsh.Game.Probe;
 /// from where they sat on the whole one; at rest their transform is exactly none. What the broken model does not keep is
 /// cut from the whole model, flies and shrinks away.
 /// </summary>
-internal sealed class BreakPropView
+internal sealed partial class BreakPropView
 {
     private const float Gravity = 9.81f;
     private const float Tick = 1f / 60f;
@@ -47,6 +47,7 @@ internal sealed class BreakPropView
     private long? _hit;
     private Vector3 _direction;
     private bool _built;
+    private Matrix4x4 _world;
 
     public BreakPropView(BreakConfig config, Vector3 position)
     {
@@ -58,7 +59,11 @@ internal sealed class BreakPropView
     // Flying crumbs stay at least two pixels of the 480 lines high picture, or they are only noise.
     private float Smallest => 2f * _config.Metres / 342.8f;
 
-    private int Burst => _prop switch { "fass" => 2, "urne" => 1, _ => 4 };
+    // Ticks the whole prop holds under the blow before it parts: heavier things hold longer.
+    private int Burst => _prop switch { "fass" => 2, "urne" => 1, "eimer" => 2, "stuhl" => 3, "kistenstapel" => 5, _ => 4 };
+
+    // The first three props are accepted as they are; the new ones show fresh wood where they were cut open.
+    private bool FreshInside => _prop is not ("fass" or "urne" or "kuerbis");
 
     /// <summary>Starts the break on the player's swing or shot - the probe's only trigger, not a rule.</summary>
     public void OnEvent(GameEvent gameEvent, long ticks)
@@ -87,7 +92,7 @@ internal sealed class BreakPropView
     {
         _intact ??= ProbeModels.Load($"props-paket1-1399/modell/{_prop}.glb");
         _broken ??= ProbeModels.Load(BrokenPath(_prop));
-        var world = Matrix4x4.CreateRotationY(Yaw) * Matrix4x4.CreateTranslation(_position);
+        var world = _world = Matrix4x4.CreateRotationY(Yaw) * Matrix4x4.CreateTranslation(_position);
         if (_config.Reference)
         {
             foreach (var shape in _broken.Values)
@@ -126,8 +131,33 @@ internal sealed class BreakPropView
 
         foreach (var morph in _morphs)
         {
-            DrawShape(morph.Shape, morph.Pose((int)t) * world);
+            if (morph.Hidden && t < morph.Delay)
+            {
+                continue;
+            }
+
+            var glinting = morph.Glint && t < morph.End;
+            if (glinting)
+            {
+                shader.SetFlash(Break, 0.45f);
+            }
+
+            if (glinting)
+            {
+                DrawShape(morph.Shape, morph.Pose((int)t) * world, darkest: 0.9f);
+            }
+            else
+            {
+                DrawShape(morph.Shape, morph.Pose((int)t) * world);
+            }
+
+            if (glinting)
+            {
+                shader.SetFlash(Break, 0f);
+            }
         }
+
+        DrawMovers((int)t);
 
         // Cut pieces are open where they were cut: draw both sides.
         Rlgl.DrawRenderBatchActive();
@@ -135,24 +165,47 @@ internal sealed class BreakPropView
 
         // The first ticks of a flying piece are bright, so the burst reads at once; after that they never sink into the floor.
         var glint = MathF.Max(0.17f, 0.4f - (0.05f * t));
-        shader.SetFlash(Break, glint);
-        foreach (var fly in _flies)
+        if (FreshInside)
         {
-            if (fly.Pose((int)t) is { } pose)
-            {
-                DrawShape(fly.Shape, pose * world, darkest: 0.72f);
-            }
+            // The inner side of a cut piece is what one looks at through its open end: pale, freshly split wood.
+            Rlgl.DrawRenderBatchActive();
+            Rlgl.EnableBackfaceCulling();
+            Rlgl.SetCullFace(0);
+            shader.SetFlash(Break, 0.7f);
+            DrawFlies((int)t, world, darkest: 0.85f);
+            shader.SetFlash(Break, 0f);
+            Rlgl.DrawRenderBatchActive();
+            Rlgl.SetCullFace(1);
         }
 
+        shader.SetFlash(Break, glint);
+        DrawFlies((int)t, world, darkest: FreshInside ? 0.85f : 0.72f);
         shader.SetFlash(Break, 0f);
+        if (FreshInside)
+        {
+            Rlgl.DrawRenderBatchActive();
+            Rlgl.DisableBackfaceCulling();
+        }
 
         DrawBits(age, world);
         Rlgl.DrawRenderBatchActive();
         Rlgl.EnableBackfaceCulling();
     }
 
-    private static string BrokenPath(string prop) => prop == "fass"
-        ? "props-zerbrochen-1418/modell/fass_zerbrochen.glb"
+    private void DrawFlies(int t, Matrix4x4 world, float darkest)
+    {
+        foreach (var fly in _flies)
+        {
+            if (fly.Pose(t) is { } pose)
+            {
+                DrawShape(fly.Shape, pose * world, darkest);
+            }
+        }
+    }
+
+    // The props of the first round live in modell/, those redone in the second in modell_r2/.
+    private static string BrokenPath(string prop) => prop is "fass" or "eimer" or "tisch"
+        ? $"props-zerbrochen-1418/modell/{prop}_zerbrochen.glb"
         : $"props-zerbrochen-1418/modell_r2/{prop}_zerbrochen.glb";
 
     private static Vector3 Flat(Vector3 v) => Vector3.Normalize(v with { Y = 0f });
@@ -186,9 +239,17 @@ internal sealed class BreakPropView
         else
         {
             var axis = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, direction));
-            var tilt = _prop == "fass" ? 0.11f : 0.07f;
-            struck = Matrix4x4.CreateFromAxisAngle(axis, tilt * (age + 1f) / Burst) * Matrix4x4.CreateTranslation(direction * 0.025f);
-            flash = _prop == "fass" ? new Color(157, 143, 114, 255) : new Color(178, 165, 142, 255);
+            var (tilt, shove) = _prop switch
+            {
+                "fass" => (0.11f, 0.025f),
+                "eimer" => (0.17f, 0.05f),
+                "stuhl" => (0.13f, 0.04f),
+                "tisch" => (0.04f, 0.035f),
+                "kistenstapel" => (0.045f, 0.035f),
+                _ => (0.07f, 0.025f),
+            };
+            struck = Matrix4x4.CreateFromAxisAngle(axis, tilt * (age + 1f) / Burst) * Matrix4x4.CreateTranslation(direction * shove);
+            flash = _prop == "urne" ? new Color(178, 165, 142, 255) : new Color(157, 143, 114, 255);
         }
 
         shader.SetFlash(flash, age == 0 ? 0.55f : 0.3f);
@@ -203,9 +264,9 @@ internal sealed class BreakPropView
     // The colour of fresh broken wood, clay and rind.
     private Color Break => _prop switch
     {
-        "fass" => Wood[2],
         "urne" => ClayDust[2],
-        _ => Pulp[2],
+        "kuerbis" => Pulp[2],
+        _ => Wood[2],
     };
 
     private void DrawShape(Shape shape, Matrix4x4 frame, float darkest = 0f)
@@ -254,17 +315,34 @@ internal sealed class BreakPropView
             case "urne":
                 BuildUrn(direction, side);
                 break;
-            default:
+            case "kuerbis":
                 BuildPumpkin(direction, side);
                 break;
+            case "eimer":
+                BuildBucket(direction, side);
+                break;
+            case "tisch":
+                BuildTable(direction, side);
+                break;
+            case "stuhl":
+                BuildChair(direction, side);
+                break;
+            case "kistenstapel":
+                BuildCrates(direction, side);
+                break;
+            default:
+                throw new InvalidOperationException("No break for " + _prop);
         }
 
         var cut = _flies.Sum(f => f.Shape.Triangles);
-        var kept = _still.Sum(s => s.Shape.Triangles) + _morphs.Sum(m => m.Shape.Triangles);
+        var kept = _still.Sum(s => s.Shape.Triangles) + _morphs.Sum(m => m.Shape.Triangles)
+            + _movers.Where(m => m.Until == int.MaxValue).Sum(m => m.Shapes.Sum(s => s.Triangles)) + _blends.Sum(b => b.To.Triangles);
+        var moving = _morphs.Count + _movers.Where(m => m.Until == int.MaxValue).Sum(m => m.Shapes.Count) + _blends.Count;
+        var last = _morphs.Select(m => m.End).Concat(_movers.Where(m => m.Until == int.MaxValue).Select(m => m.End))
+            .Concat(_blends.Select(b => b.End)).Concat(_flies.Select(f => f.Gone)).Concat(_bits.Select(b => b.Start - Burst + (int)b.Life)).Max();
         var bits = _bits.Sum(b => b.Triangles);
-        Console.WriteLine($"probe {_prop} {(side ? "melee" : "shot")} {_config.Metres} m: still {_still.Count} pieces, moved {_morphs.Count}, "
-            + $"cut and flying {_flies.Count} ({cut} tris), bits {_bits.Count} ({bits} tris), final {kept} tris, "
-            + $"last tick {Burst + Math.Max(_morphs.Max(m => m.End), Math.Max(_flies.Max(f => f.Gone), _bits.Max(b => (int)b.Life)))}");
+        Console.WriteLine($"probe {_prop} {(side ? "melee" : "shot")} {_config.Metres} m: still {_still.Count} pieces, moved {moving}, "
+            + $"cut and flying {_flies.Count} ({cut} tris), bits {_bits.Count} ({bits} tris), final {kept} tris, last tick {Burst + last}");
     }
 
     // Wood: the front staves break in two and are flung out, two broken lengths topple forward, the hoops spring off.
@@ -442,7 +520,7 @@ internal sealed class BreakPropView
     }
 
     // A piece of the broken model that keeps its shape from the whole one (same corners in the same order).
-    private void AddRigid(Shape broken, Shape whole, int delay, int ticks, float arc, int turns, int seed)
+    private void AddRigid(Shape broken, Shape whole, int delay, int ticks, float arc, int turns, int seed, float bulge = 0.16f)
     {
         var start = Quaternion.Identity;
         if (broken.Corners.Count == whole.Corners.Count)
@@ -452,23 +530,31 @@ internal sealed class BreakPropView
                 : Matrix4x4.Identity);
         }
 
-        Add(broken, whole.Centre, start, delay, ticks, arc, turns, seed);
+        Add(broken, whole.Centre, start, delay, ticks, arc, turns, seed, bulge);
     }
 
     // A broken length or shard that stood upright on the surface at this angle, its thin side outwards.
     private void AddUpright(Shape broken, float degrees, float radius, float height, int delay, int ticks, float arc, int turns, int seed)
     {
-        var (major, _, minor) = broken.Axes();
         var radial = Radial(degrees);
+        AddAligned(broken, (radial * radius) + new Vector3(0f, height, 0f), Vector3.UnitY, radial, delay, ticks, arc, turns, seed);
+    }
+
+    // Starts a piece at `from` with its thin side along `thinTo` and, if given, its long side along `longTo`.
+    private void AddAligned(Shape broken, Vector3 from, Vector3? longTo, Vector3 thinTo, int delay, int ticks, float arc, int turns, int seed,
+        float bulge = 0.16f, bool glint = false)
+    {
+        var (major, _, minor) = broken.Axes();
+        var target = longTo ?? Vector3.Normalize(Vector3.Cross(thinTo, MathF.Abs(thinTo.Y) > 0.9f ? Vector3.UnitX : Vector3.UnitY));
         var best = Quaternion.Identity;
         var bestW = -1f;
         foreach (var up in new[] { major, -major })
         {
             foreach (var thin in new[] { minor, -minor })
             {
-                var from = Rows(up, Vector3.Cross(thin, up), thin);
-                var to = Rows(Vector3.UnitY, Vector3.Cross(radial, Vector3.UnitY), radial);
-                var turn = Quaternion.CreateFromRotationMatrix(Matrix4x4.Transpose(from) * to);
+                var now = Rows(up, Vector3.Cross(thin, up), thin);
+                var to = Rows(target, Vector3.Cross(thinTo, target), thinTo);
+                var turn = Quaternion.CreateFromRotationMatrix(Matrix4x4.Transpose(now) * to);
                 if (MathF.Abs(turn.W) > bestW)
                 {
                     best = turn;
@@ -477,7 +563,11 @@ internal sealed class BreakPropView
             }
         }
 
-        Add(broken, (radial * radius) + new Vector3(0f, height, 0f), best, delay, ticks, arc, turns, seed);
+        Add(broken, from, best, delay, ticks, arc, turns, seed, bulge);
+        if (glint)
+        {
+            _morphs[^1] = _morphs[^1] with { Glint = true };
+        }
     }
 
     // A round part (lid, hoop, cap) that lay level before the hit.
@@ -508,26 +598,29 @@ internal sealed class BreakPropView
         _morphs.Add(new Morph(broken.Relative(centre), centre, from, start, delay, ticks, 0f, Vector3.UnitY, 0, Squash: true, Vector3.Zero));
     }
 
-    private void Add(Shape broken, Vector3 start, Quaternion turn, int delay, int ticks, float arc, int turns, int seed)
+    private void Add(Shape broken, Vector3 start, Quaternion turn, int delay, int ticks, float arc, int turns, int seed,
+        float bulge = 0.16f, bool hidden = false)
     {
         var centre = broken.Centre;
         var axis = Vector3.Normalize(new Vector3(Between(seed, 2, -1f, 1f), 0.2f, Between(seed, 3, -1f, 1f)));
         var outward = start with { Y = 0f };
-        outward = outward.LengthSquared() > 1e-3f ? Vector3.Normalize(outward) * 0.16f : Vector3.Zero;
-        _morphs.Add(new Morph(broken.Relative(centre), centre, start, turn, delay, ticks, arc, axis, turns, Squash: false, outward));
+        outward = outward.LengthSquared() > 1e-3f ? Vector3.Normalize(outward) * bulge : Vector3.Zero;
+        _morphs.Add(new Morph(broken.Relative(centre), centre, start, turn, delay, ticks, arc, axis, turns, Squash: false, outward, hidden));
     }
 
-    private void AddFly(Shape part, Vector3 velocity, float spin, float bounce, int vanish, int seed, Vector3 pop = default)
+    private void AddFly(Shape part, Vector3 velocity, float spin, float bounce, int vanish, int seed, Vector3 pop = default,
+        int delay = 0, bool hidden = false)
     {
         var centre = part.Centre;
         var axis = Vector3.Normalize(new Vector3(Between(seed, 4, -1f, 1f), Between(seed, 5, -0.5f, 0.5f), Between(seed, 6, -1f, 1f)));
         var relative = part.Relative(centre);
         _flies.Add(new Fly(relative, centre + pop, velocity, axis, spin * Between(seed, 7, 0.6f, 1.3f), relative.Axes().Thin, bounce,
-            vanish + (int)Between(seed, 8, 0f, 14f)));
+            vanish + (int)Between(seed, 8, 0f, 14f), delay, hidden, centre));
     }
 
     // A cut piece flung off: with the blow, out from the middle, a little up.
-    private void Scatter(Shape part, Vector3 direction, bool melee, int index, float speed, float lift, float spin, float bounce, int vanish, int spread)
+    private void Scatter(Shape part, Vector3 direction, bool melee, int index, float speed, float lift, float spin, float bounce, int vanish, int spread,
+        int delay = 0)
     {
         var centre = part.Centre;
         var radial = centre with { Y = 0f };
@@ -539,7 +632,7 @@ internal sealed class BreakPropView
         var against = MathF.Max(0f, -Vector3.Dot(radial, direction));
         var velocity = ((direction * along) + (radial * out_ * (1f - (0.5f * against)))) * speed * Between(index, 2, 0.6f, 1.25f);
         velocity.Y = lift * Between(index, 3, 0.1f, 1.2f) * (0.4f + centre.Y);
-        AddFly(part, velocity, spin, bounce, vanish - (spread / 2), index, radial * (melee ? 0.05f : 0.07f));
+        AddFly(part, velocity, spin, bounce, vanish - (spread / 2), index, radial * (melee ? 0.05f : 0.07f), delay);
     }
 
     private void Slivers(Vector3 direction, bool melee, int count, Vector3 origin)
@@ -568,14 +661,14 @@ internal sealed class BreakPropView
         }
     }
 
-    private void Dust(Vector3 direction, int count, Vector3 origin, Color[] colours, float size)
+    private void Dust(Vector3 direction, int count, Vector3 origin, Color[] colours, float size, int delay = 0, int first = 0)
     {
-        for (var i = 0; i < count; i++)
+        for (var i = first; i < first + count; i++)
         {
             var fan = new Vector3(Between(i, 30, -1f, 1f), Between(i, 31, -0.3f, 0.9f), Between(i, 32, -1f, 1f));
             var velocity = (direction * Between(i, 33, 0.2f, 0.9f)) + (fan * 0.9f);
             var start = origin + (fan * 0.08f);
-            _bits.Add(new Bit(BitKind.Dust, Burst, start, velocity, colours[i % colours.Length],
+            _bits.Add(new Bit(BitKind.Dust, Burst + delay, start, velocity, colours[i % colours.Length],
                 MathF.Max(size * Between(i, 34, 0.6f, 1.3f), Smallest), 0f, Between(i, 35, 20f, 40f), i));
         }
     }
@@ -630,7 +723,8 @@ internal sealed class BreakPropView
 
     // A piece of the broken model on its way from its place on the whole one.
     private sealed record Morph(
-        Shape Shape, Vector3 To, Vector3 From, Quaternion Turn, int Delay, int Ticks, float Arc, Vector3 Axis, int Turns, bool Squash, Vector3 Bulge)
+        Shape Shape, Vector3 To, Vector3 From, Quaternion Turn, int Delay, int Ticks, float Arc, Vector3 Axis, int Turns, bool Squash, Vector3 Bulge,
+        bool Hidden = false, bool Glint = false)
     {
         // Ticks after the burst at which it lies exactly as the broken model has it.
         public int End => Delay + Ticks + 6;
@@ -675,7 +769,8 @@ internal sealed class BreakPropView
 
     // A cut piece: thrown, spinning, lands flat and shrinks away.
     private sealed record Fly(
-        Shape Shape, Vector3 From, Vector3 Velocity, Vector3 Axis, float Spin, Vector3 Thin, float Bounce, int VanishAt)
+        Shape Shape, Vector3 From, Vector3 Velocity, Vector3 Axis, float Spin, Vector3 Thin, float Bounce, int VanishAt, int Delay, bool Hidden,
+        Vector3 Home)
     {
         private const int Shrink = 8;
         private const float Drag = 4f;
@@ -683,10 +778,17 @@ internal sealed class BreakPropView
         // Seconds of full speed that a slowed piece has covered after `time`.
         private static float Covered(float time) => (1f - MathF.Exp(-Drag * time)) / Drag;
 
-        public int Gone => VanishAt + Shrink;
+        public int Gone => Delay + VanishAt + Shrink;
 
         public Matrix4x4? Pose(int t)
         {
+            // Before its turn comes a piece is still part of the prop (or drawn by the group it falls with).
+            if (t < Delay)
+            {
+                return Hidden ? null : Matrix4x4.CreateTranslation(Home);
+            }
+
+            t -= Delay;
             var scale = 1f - Math.Clamp((t - VanishAt) / (float)Shrink, 0f, 1f);
             if (scale <= 0f)
             {
