@@ -56,4 +56,15 @@ public class ChestPoseTests
         Assert.Equal(-1f, minus.Z, Tolerance);
         Assert.Equal(0f, minus.X, Tolerance);
     }
+
+    [Theory]
+    [InlineData(ChestFront.PlusX, 1f)]
+    [InlineData(ChestFront.MinusX, -1f)]
+    public void The_turn_brings_the_front_sideways_too(ChestFront plan, float x)
+    {
+        var turned = Vector3.Transform(new Vector3(0f, 0f, 1f), Matrix4x4.CreateRotationY(ChestPose.Yaw(plan)));
+
+        Assert.Equal(x, turned.X, Tolerance);
+        Assert.Equal(0f, turned.Z, Tolerance);
+    }
 }
