@@ -92,7 +92,9 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     private readonly Matrix4x4[] _whipTurns = new Matrix4x4[WhipPose.Parts.Count];
     private readonly Matrix4x4[] _whipFrames = new Matrix4x4[WhipPose.Parts.Count];
     private readonly Matrix4x4[] _lashFrames = new Matrix4x4[WhipPose.Parts.Count];
-    private readonly WhipChargeProbe _whipProbe = new();   // probe of issue #1379/#983
+    private readonly Vector3[] _keptLoop = new Vector3[WhipPose.Parts.Count];
+    private readonly WhipChargeProbe _whipProbe = new();
+    private readonly SwingProbe _swingProbe = new();   // probe of issue #1379/#983
     private TexturedModel? _lash;   // the whip whose lash is still to be drawn in the world's depth
     private Matrix4x4 _loopMotion;  // the movements for the whip's loop at rest: shrunk a little more (WhipPose.LoopNearer)
 
@@ -118,6 +120,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         _hands.Step(handsSeconds, player);
         var charge = player.MeleeCharge;
         _whipProbe.Step(handsSeconds, _hands.Swing, _hands.WindUp, charge.IsCharging, charge.Fraction);
+        _swingProbe.Step(_hands.Swing, _hands.WindUp);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _blast.Step(frameSeconds);
         _smoke.Step(frameSeconds);
@@ -174,25 +177,27 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             // Probe of issue #1379: the club and the whip like the axe with the closed fist.
             if (_hands.Melee is WeaponKind.Club or WeaponKind.Whip)
             {
-                var sleeve = AxeHoldProbe.Sleeve(t, _hands.WindUp, tremble);
-                var held = AxeHoldProbe.Haft(WeaponPose.MeleeModel(_hands.Melee)!.Scale) * sleeve;
-                if (models.TryGetStrike(_hands.Melee, out var lash))
-                {
-                    DrawWhip(blade, lash, held, motion, modelMotion, t);
-                }
-                else
-                {
-                    DrawOnePart(blade, held * modelMotion);
-                }
+            // Round 9: a motion of its own per weapon, out of the rest pose of round 8 (SwingProbe).
+            var rest = AxeHoldProbe.Sleeve(0f, 0f, tremble);
+            var key = _swingProbe.Pose(_hands.Melee, _hands.Swing, _hands.WindUp);
+            var sleeve = rest * SwingProbe.Motion(key);
+            var held = AxeHoldProbe.Haft(WeaponPose.MeleeModel(_hands.Melee)!.Scale) * sleeve;
+            if (models.TryGetStrike(_hands.Melee, out var lash))
+            {
+                DrawWhip(blade, lash, held, motion, modelMotion, t);
+            }
+            else
+            {
+                DrawOnePart(blade, held * modelMotion);
+            }
+            var turn = Matrix4x4.Identity;
+            DrawSleeve(bladeHand, sleeve * modelMotion, turn);
+            if (models.Fist is { } fist)
+            {
+                DrawOnePart(fist, AxeHoldProbe.AxeFistInSleeve * sleeve * modelMotion);
+            }
 
-                var turn = WeaponPose.ForearmTurn(sleeve, AxeHoldProbe.Sleeve(0f, 0f, 0f), bladeHand.Rig.Pivots[1], WeaponPose.BladeShoulder);
-                DrawSleeve(bladeHand, sleeve * modelMotion, turn);
-                if (models.Fist is { } fist)
-                {
-                    DrawOnePart(fist, AxeHoldProbe.AxeFistInSleeve * sleeve * modelMotion);
-                }
-
-                return;
+            return;
             }
 
             if (models.TryGetStrike(_hands.Melee, out var strike))
@@ -249,27 +254,48 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             _whipProbe.RestTurns(_whipTurns);
             rest.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
             rest.DrawPart(0, _whipFrames[0]);
-            DrawLoop(rest, pose * _loopMotion, reference * _loopMotion);
+            DrawLoop(rest, pose * _loopMotion, reference * _loopMotion, 0f, 1f);
+            KeepLoop();
             return;
+        }
+
+        var inCoil = _hands.Swing < LoopLeaves || _hands.Swing >= LoopReturns;
+        if (_hands.Swing >= LoopReturns)
+        {
+            // Where the coil at rest will be, so the lash can close into it without a jump.
+            _whipProbe.RestTurns(_whipTurns);
+            MoveLash(rest, pose * _loopMotion, reference * _loopMotion, 0f);
+            KeepLoop();
         }
 
         var aim = _whipProbe.LashTurns(_hands.Swing, _whipTurns);
         strike.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
         strike.DrawPart(0, _whipFrames[0]);
-        if (_hands.Swing < 0.08f)
+
+        // The strike file is drawn small in the coil, its links a thread there: kept as stout as the coil at rest.
+        var drawn = Vector3.TransformNormal(Vector3.UnitX, _whipTurns[1]).Length();
+        var stout = Math.Clamp(0.36f / drawn, 1f, 2.4f);
+        if (inCoil)
         {
-            // The small coil right after the release: drawn with the weapons, as the loop at rest.
-            DrawLoop(strike, pose * _loopMotion, reference * _loopMotion);
+            // Right after the release and at the end: drawn with the weapons, as the loop at rest, opening out of the
+            // loop as it was last drawn and closing into the loop at rest.
+            var kept = _hands.Swing < LoopLeaves
+                ? 1f - Ease(_hands.Swing / LoopLeaves)
+                : Ease((_hands.Swing - LoopReturns) / (1f - LoopReturns));
+            DrawLoop(strike, pose * _loopMotion, reference * _loopMotion, kept, stout);
             return;
         }
 
         MoveLash(strike, pose * motion, reference * motion, aim);
+        Thicken(stout);
+        ShapeLash(_hands.Swing);
         _lash = strike;
     }
 
     // Every part of the lash after the handle: posed on the reference handle, then moved so it starts at the drawn handle
     // and, stretched out, still ends at the same point.
-    private const float LoopHangDegrees = -80f;
+    private const float LoopReach = 0.27f;
+    private const float LoopHangDegrees = -45f;
 
     private void MoveLash(TexturedModel whip, Matrix4x4 handle, Matrix4x4 reference, float aim)
     {
@@ -303,12 +329,194 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         }
     }
 
-    private void DrawLoop(TexturedModel whip, Matrix4x4 handle, Matrix4x4 reference)
+    // Round 9: a lash running straight ahead is seen end-on, as a stub. While it strikes, its links are laid along a
+    // curve: a loop that rides forward from the handle to the target, a flick at the crack, then it drops and is drawn
+    // back into the coil.
+    // Where the thrown lash goes, as picture slopes (x/z, y/z) and depth: out of the handle tip, up and over to the
+    // right and down onto the target beside the crosshair. Straight ahead it would be seen end-on, as a blob.
+    private static readonly (float U, float V, float Z)[] LashPath =
+    [
+        (0.08f, 0.49f, 1.2f), (0.43f, 0.43f, 2.2f), (0.35f, 0.14f, 3.4f), (0.054f, -0.03f, 4.8f),
+    ];
+
+    private void ShapeLash(float progress)
     {
-        MoveLash(whip, handle, reference, 0f);
+        var weight = Ease((progress - LoopLeaves) / 0.12f) * (1f - Ease((progress - 0.56f) / 0.34f));
+        if (weight <= 0f || !Matrix4x4.Invert(_camera, out var toCamera))
+        {
+            return;
+        }
+
+        var last = _lashFrames.Length - 1;
+        // The loop runs from the handle to the tip and is there when the blow lands.
+        var front = 0.2f + (0.8f * Ease((progress - 0.14f) / (WeaponPose.HoldEnd - 0.14f)));
+        var crack = MathF.Sin(MathF.PI * Math.Clamp((progress - 0.40f) / 0.09f, 0f, 1f));
+        var sag = Ease((progress - 0.43f) / 0.25f);
+        Span<Vector3> old = stackalloc Vector3[_lashFrames.Length];
+        Span<Vector3> moved = stackalloc Vector3[_lashFrames.Length];
+        for (var part = 1; part <= last; part++)
+        {
+            old[part] = _lashFrames[part].Translation;
+        }
+
+        var root = Vector3.Transform(old[1], toCamera);
+        moved[1] = old[1];
+        for (var part = 2; part <= last; part++)
+        {
+            var along = (part - 1) / (float)(last - 1);
+            var run = along <= front ? along : front - (0.8f * (along - front));
+            var point = OnPath(root, run);
+            var depth = point.Z;
+            if (along > front)
+            {
+                // The part still coming trails back above the part already laid out.
+                var lift = depth * Ease((along - front) / 0.15f);
+                point.X += 0.07f * lift;
+                point.Y += 0.12f * lift;
+            }
+
+            var end = Ease((along - 0.7f) / 0.3f);
+            point.Y += depth * ((0.13f * crack * end) - (sag * ((0.16f * along) + (0.20f * along * (1f - along)))));
+            point.X -= depth * 0.05f * crack * MathF.Sin(MathF.PI * along);
+            moved[part] = Vector3.Lerp(old[part], Vector3.Transform(point, _camera), weight);
+        }
+
+        Span<float> thick = stackalloc float[_lashFrames.Length];
+        for (var part = 1; part <= last; part++)
+        {
+            // Far off, the model's own links are a thread: drawn thicker the further they are.
+            var far = Math.Clamp((Vector3.Transform(moved[part], toCamera).Z - 1.2f) / 2.5f, 0f, 1f);
+            thick[part] = 1f + ((part == last ? 0.6f : 1.8f) * far * weight);
+        }
+
+        LayAlong(old, moved, thick);
+    }
+
+    // The links moved to new places (world), each turned and stretched to reach the next one.
+    private void LayAlong(ReadOnlySpan<Vector3> old, ReadOnlySpan<Vector3> moved, ReadOnlySpan<float> thick)
+    {
+        var last = _lashFrames.Length - 1;
+        for (var part = 1; part <= last; part++)
+        {
+            var a = part < last ? part : part - 1;
+            var have = old[a + 1] - old[a];
+            var want = moved[a + 1] - moved[a];
+            var turn = Matrix4x4.Identity;
+            var axis = Vector3.Cross(have, want);
+            if (axis.LengthSquared() > 1e-12f)
+            {
+                var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(have), Vector3.Normalize(want)), -1f, 1f));
+                turn = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(axis), angle);
+            }
+
+            var stretch = have.LengthSquared() > 1e-12f ? want.Length() / have.Length() : 1f;
+            _lashFrames[part] = Matrix4x4.CreateScale(thick[part], thick[part], stretch) * _lashFrames[part] *
+                Matrix4x4.CreateTranslation(-old[part]) * turn * Matrix4x4.CreateTranslation(moved[part]);
+        }
+    }
+
+    private void Thicken(float stout)
+    {
+        var last = _lashFrames.Length - 1;
+        for (var part = 1; part <= last; part++)
+        {
+            var by = part == last ? 1f + ((stout - 1f) * 0.4f) : stout;
+            _lashFrames[part] = Matrix4x4.CreateScale(by, by, 1f) * _lashFrames[part];
+        }
+    }
+
+    // A point (camera space) on the curve from the handle tip through LashPath, run from 0 to 1.
+    private static Vector3 OnPath(Vector3 root, float run)
+    {
+        Vector3 At(int i)
+        {
+            if (i <= 0)
+            {
+                return root;
+            }
+
+            var (u, v, z) = LashPath[Math.Min(i, LashPath.Length) - 1];
+            return new Vector3(u * z, v * z, z);
+        }
+
+        var t = Math.Clamp(run, 0f, 1f) * LashPath.Length;
+        var k = Math.Min((int)t, LashPath.Length - 1);
+        var x = t - k;
+        Vector3 p0 = At(k - 1), p1 = At(k), p2 = At(k + 1), p3 = At(Math.Min(k + 2, LashPath.Length));
+        return 0.5f * ((2f * p1) + ((p2 - p0) * x) + (((2f * p0) - (5f * p1) + (4f * p2) - p3) * x * x) +
+            (((3f * p1) - p0 - (3f * p2) + p3) * x * x * x));
+    }
+
+    private static float Ease(float u)
+    {
+        u = Math.Clamp(u, 0f, 1f);
+        return u * u * (3f - (2f * u));
+    }
+
+    // Swing progress at which the lash leaves the coil for the world, and at which it is back in it.
+    private const float LoopLeaves = 0.12f;
+    private const float LoopReturns = 0.9f;
+
+    // Where the loop's links are as last drawn at rest or charging, in camera space.
+    private void KeepLoop()
+    {
+        if (!Matrix4x4.Invert(_camera, out var toCamera))
+        {
+            return;
+        }
+
         for (var part = 1; part < _lashFrames.Length; part++)
         {
-            whip.DrawPart(part, _lashFrames[part]);
+            _keptLoop[part] = Vector3.Transform(_lashFrames[part].Translation, toCamera);
+        }
+    }
+
+    private void DrawLoop(TexturedModel whip, Matrix4x4 handle, Matrix4x4 reference, float kept, float stout)
+    {
+        MoveLash(whip, handle, reference, 0f);
+        Thicken(stout);
+        if (kept > 0f)
+        {
+            Span<Vector3> old = stackalloc Vector3[_lashFrames.Length];
+            Span<Vector3> moved = stackalloc Vector3[_lashFrames.Length];
+            Span<float> thick = stackalloc float[_lashFrames.Length];
+            for (var part = 1; part < _lashFrames.Length; part++)
+            {
+                old[part] = _lashFrames[part].Translation;
+                moved[part] = Vector3.Lerp(old[part], Vector3.Transform(_keptLoop[part], _camera), kept);
+                thick[part] = 1f;
+            }
+
+            LayAlong(old, moved, thick);
+        }
+
+        // Drawn tight, the loop swings its dagger nearer than the handle: shrunk, so it does not loom before the eye.
+        if (Matrix4x4.Invert(_camera, out var toCamera))
+        {
+            var near = Vector3.Transform(_lashFrames[^1].Translation, toCamera).Z;
+            _lashFrames[^1] = Matrix4x4.CreateScale(Math.Clamp(1f - ((0.2f - near) * 6f), 0.5f, 1f)) * _lashFrames[^1];
+        }
+
+        DrawInReach(whip);
+    }
+
+    // The loop keeps within the weapons' reach (rule W11): a link farther out is scaled with all the others towards
+    // the eye, which leaves the picture as it is.
+    private void DrawInReach(TexturedModel whip)
+    {
+        var eye = _camera.Translation;
+        var far = 0f;
+        for (var part = 1; part < _lashFrames.Length; part++)
+        {
+            far = MathF.Max(far, Vector3.Distance(_lashFrames[part].Translation, eye));
+        }
+
+        var shrink = far > LoopReach
+            ? Matrix4x4.CreateTranslation(-eye) * Matrix4x4.CreateScale(LoopReach / far) * Matrix4x4.CreateTranslation(eye)
+            : Matrix4x4.Identity;
+        for (var part = 1; part < _lashFrames.Length; part++)
+        {
+            whip.DrawPart(part, _lashFrames[part] * shrink);
         }
     }
 

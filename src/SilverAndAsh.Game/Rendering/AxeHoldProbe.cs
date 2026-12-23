@@ -43,7 +43,7 @@ internal sealed class WhipChargeProbe
 
     private const float SpinMax = 1.4f;       // B: turns per second at full charge
     private const float TightDeg = 14f;       // A: extra curl per joint at full charge (degrees)
-    private const float SwayDeg = 22f;        // A: pendulum swing (degrees)
+    private const float SwayDeg = 13f;        // A: pendulum swing (degrees)
     private const float LiftAdj = -24f;       // the loop hangs as if the handle were less steep while charging
     private const float YawAdj = 14f;
     private const float RestScale = 0.156f;
