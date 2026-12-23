@@ -1,6 +1,8 @@
 """Schneidet aus den Clips von clips.sh die Filme und das Phasenblatt (braucht ffmpeg im PATH).
 
 Aufruf: python filme.py <Ordner von clips.sh> <Zielordner>
+        python filme.py --wand <Ordner> <Zielordner>   (Runde 4, Tod an der Wand vorher|nachher: im Ordner liegen nein/ und ja/, je ein
+                                                       Durchlauf von clips.sh mit SILVER_GHUL_WAND=nein und SILVER_GHUL_WAND=ja)
 Jeder Clip endet 116 Ticks nach dem Tod; daran werden alle Fassungen auf den Tick genau ausgerichtet.
 """
 import os
@@ -10,7 +12,7 @@ import sys
 NACH = 116
 VOR = 24
 SCHRIFT = r"fontfile='C\:/Windows/Fonts/arial.ttf'"
-clips, ziel = sys.argv[1], sys.argv[2]
+clips, ziel = sys.argv[-2], sys.argv[-1]
 
 
 def bilder(fassung, szene):
@@ -50,6 +52,31 @@ def film(name, reihen, langsam):
     ketten.append("".join(stuecke) + f"concat=n={len(stuecke)}:v=1:a=0,{zeit}[aus]")
     ffmpeg(eingaben, ";".join(ketten), f"{ziel}/{name}.mp4", "-map", "[aus]", "-c:v", "libx264", "-crf", "21", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart")
 
+
+def wand():
+    """Je Szene vorher|nachher, erst in Echtzeit (90 Ticks ab dem Tod), dann die ersten 45 Ticks viermal langsamer."""
+    eingaben, ketten, stuecke = [], [], []
+    for fassung, szene, worte in (
+            ("Astra", "wand-schraeg", "schräg zur Wand"), ("A", "wand-schraeg", "schräg zur Wand"), ("B", "wand-schraeg", "schräg zur Wand"),
+            ("A", "wand-vor", "Kopf zur Wand"), ("B", "wand-ausholen", "Ausholen"), ("Astra", "wand-stark", "starker Ghul"), ("Astra", "anlaufen", "frei, beim Anlaufen")):
+        for dauer, zeit, tempo in ((90, "null", ""), (45, "setpts=4*PTS,fps=60", ", 4x langsamer")):
+            felder = []
+            for lage, wort in (("nein", "vorher"), ("ja", "nachher")):
+                muster, tod = bilder(f"{lage}/{fassung}", szene)
+                n = len(eingaben)
+                eingaben.append(["-framerate", "60", "-start_number", str(tod), "-i", muster])
+                schnitt = "crop=560:400:147:60,scale=672:480"
+                ketten.append(f"[{n}:v]trim=end_frame={dauer},setpts=PTS-STARTPTS,{zeit},{schnitt},{text(f'{wort}   {fassung}, {worte}{tempo}')},setsar=1[f{n}]")
+                felder.append(f"[f{n}]")
+            ketten.append("".join(felder) + f"hstack=inputs=2[r{len(stuecke)}]")
+            stuecke.append(f"[r{len(stuecke)}]")
+    ketten.append("".join(stuecke) + f"concat=n={len(stuecke)}:v=1:a=0[aus]")
+    ffmpeg(eingaben, ";".join(ketten), f"{ziel}/tod_an_der_wand.mp4", "-map", "[aus]", "-c:v", "libx264", "-crf", "22", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart")
+
+
+if sys.argv[1] == "--wand":
+    wand()
+    sys.exit()
 
 ENG = "crop=420:420:217:60,scale=480:480"
 ENGSEITE = "crop=360:360:247:60,scale=480:480"

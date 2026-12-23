@@ -7,6 +7,10 @@
 //                        dazu --nur A|B|Astra: nur diese Fassung neu rechnen)
 //   --abspielen <Datei>  misst die Tabelle statt des Loesers;  dazu --abweichung  Abstand der Tabelle zum Loeser
 //   --dazwischen         statt der 8 Starthaltungen 44, die zwischen den Schluesseln der Tabelle liegen
+//   --daneben            54 weitere Zwischenhaltungen (Runde 4): Gegenprobe zu --dazwischen, an ihnen wurde nichts eingestellt
+//   --echt <von..bis>    echte Laeufe mit dem Kampf-Bot (Seeds): wo Ghule wirklich sterben und wie tief sie dabei im Stein liegen
+//   --stufe              Tod vor und auf einer Stufe von 0,25 m
+//   --wand <Orte>        Tod dicht am Stein (nur mit --abspielen): wand,ecke,aussenecke,saeule;  --lang  dazu die schlimmsten Laeufe
 //   --auswahl            prueft, wie oft welcher Tod kommt
 //   --csv <Datei>        Werte je Tick;  --blatt <Ordner> [--nur-blatt]  Vorschaubilder
 // Aufruf aus dem Repository-Wurzelverzeichnis. Laengen in den Massen des Modells (starker Ghul im Spiel mal 1,3).
@@ -26,6 +30,7 @@ var faelle = new List<(string Name, GhoulMotion Motion)>
     ("ausholen-halb", new(.5f, 0, 0, 0)), ("ausholen", new(1, 0, 0, 0)), ("schlag", new(0, 1, 0, 0)),
 };
 faelle.AddRange(Schluessel().Select((m, i) => ($"k{i}", m)).Where(f => (Wert("--start") ?? "").Split(',').Contains(f.Item1)));
+if (args.Contains("--daneben")) faelle = [.. Daneben().Select((m, i) => ($"daneben-{i}", m))];
 if (args.Contains("--dazwischen")) faelle = [.. Dazwischen().Select((m, i) => ($"zwischen-{i}", m))];
 if (Wert("--start") is { } nurStart) faelle.RemoveAll(f => !nurStart.Split(',').Contains(f.Name));
 
@@ -56,6 +61,13 @@ if (Wert("--tabelle") is { } neu)
 
 var tabelle = Wert("--abspielen") is { } alt ? GhoulDeathTable.Read(new MemoryStream(File.ReadAllBytes(alt))) : null;
 if (args.Contains("--auswahl")) return Auswahl();
+if (Wert("--echt") is { } seeds)
+{
+    var grenzen = seeds.Split("..").Select(int.Parse).ToArray();
+    return Echt.Bericht(tabelle!, modelle, Haltung, grenzen[0], grenzen[^1]);
+}
+if (args.Contains("--stufe")) return Wand.Stufe(tabelle!, modelle, [.. faelle.Select(f => (f.Name, modelle.Select(m => Haltung(f.Motion, m)).ToArray()))]);
+if (Wert("--wand") is { } orte) return Wand.Alles(tabelle!, modelle, [.. faelle.Select(f => (f.Name, modelle.Select(m => Haltung(f.Motion, m)).ToArray()))], orte.Split(','), args.Contains("--lang"));
 if (args.Contains("--abweichung")) return Abweichung();
 
 csv = Wert("--csv") is { } c ? new StreamWriter(c) : null;
@@ -199,6 +211,16 @@ static GhoulMotion[] Dazwischen() =>
     .. Enumerable.Range(0, 12).Select(i => new GhoulMotion(0, 0, (i + .25f) * MathF.Tau / 12, .75f)),
     .. new[] { .1f, .3f, .5f, .7f, .9f }.Select(x => new GhoulMotion(x, 0, 0, 0)),
     .. new[] { .85f, .55f, .2f }.Select(x => new GhoulMotion(0, x, 0, 0)),
+];
+
+// Weitere Haltungen zwischen den Schluesseln, mit anderen Phasen und Gewichten des Kriechens.
+static GhoulMotion[] Daneben() =>
+[
+    .. Enumerable.Range(0, 24).Select(i => new GhoulMotion(0, 0, (i + .25f) * MathF.Tau / 24, 1)),
+    .. Enumerable.Range(0, 12).Select(i => new GhoulMotion(0, 0, (i + .6f) * MathF.Tau / 12, .85f)),
+    .. Enumerable.Range(0, 12).Select(i => new GhoulMotion(0, 0, (i + .4f) * MathF.Tau / 12, .3f)),
+    .. new[] { .15f, .45f, .75f }.Select(x => new GhoulMotion(x, 0, 0, 0)),
+    .. new[] { .95f, .6f, .1f }.Select(x => new GhoulMotion(0, x, 0, 0)),
 ];
 
 // Wie weit die Tabelle vom Loeser weg ist, wenn die Haltung zwischen den Schluesseln liegt (groesster und mittlerer Abstand der Ecken).

@@ -7,4 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../../../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Der Kampf-Bot fuer echte Tode (Echt.cs) -->
+    <Compile Include="../../../../../tools/SilverAndAsh.BotRun/Fight*.cs;../../../../../tools/SilverAndAsh.BotRun/Play.cs;../../../../../tools/SilverAndAsh.BotRun/Report.cs" Link="Bot/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

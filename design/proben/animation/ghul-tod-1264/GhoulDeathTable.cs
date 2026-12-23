@@ -20,6 +20,7 @@ public sealed class GhoulDeathTable
     private const float TurnStep = 0.70710678f / short.MaxValue;
 
     private readonly Dictionary<(GhoulDeathStyle Style, bool Strong), Sample[][]> _falls = [];
+    private readonly Dictionary<(GhoulDeathStyle Style, bool Strong), Vector2[]> _footprints = [];
 
     /// <summary>Part 1 to 10 hang on these; all are joined to the trunk, also the thighs.</summary>
     internal static readonly int[] Parents = [-1, 0, 1, 0, 3, 0, 5, 0, 7, 0, 9];
@@ -62,6 +63,20 @@ public sealed class GhoulDeathTable
                 WriteSample(writer, sample);
             }
         }
+    }
+
+    /// <summary>
+    /// The ground a fall needs from the moment it has to be out of the walls, as corners seen from above in the figure's space: per
+    /// direction the farthest point, on average over all keys. For the choice of a death (<see cref="GhoulDeathChoice"/>).
+    /// </summary>
+    public IReadOnlyList<Vector2> Footprint(GhoulDeathStyle style, bool strong)
+    {
+        if (!_footprints.TryGetValue((style, strong), out var corners))
+        {
+            _footprints[(style, strong)] = corners = GhoulDeathRoom.Footprint(Falls(style, strong), strong);
+        }
+
+        return corners;
     }
 
     internal Sample[][] Falls(GhoulDeathStyle style, bool strong) => _falls[(style, strong)];
@@ -162,6 +177,7 @@ public sealed class GhoulDeathPlay
         ArgumentNullException.ThrowIfNull(table);
         _pivots = strong ? GhoulDeathBody.StrongPivots : GhoulDeathBody.OrdinaryPivots;
         var points = strong ? GhoulDeathBody.StrongPoints : GhoulDeathBody.OrdinaryPoints;
+        Points = points;
         var falls = table.Falls(style, strong);
         var from = start.ToArray();
         var (key, least) = (0, float.MaxValue);
@@ -200,22 +216,28 @@ public sealed class GhoulDeathPlay
     public void Step() => Ticks = Math.Min(GhoulDeathFall.RestTicks, Ticks + 1);
 
     /// <summary>The frames of all parts in the figure's space, in the order of <see cref="GhoulPose.Parts"/>.</summary>
-    public void Frames(Span<Matrix4x4> frames)
+    public void Frames(Span<Matrix4x4> frames) => FramesAt(Ticks, frames);
+
+    /// <summary>The hull corners of each part, relative to its pivot.</summary>
+    internal Vector3[][] Points { get; }
+
+    /// <summary>The frames <paramref name="ticks"/> ticks after death.</summary>
+    internal void FramesAt(int ticks, Span<Matrix4x4> frames)
     {
-        var at = MathF.Min((float)Ticks / GhoulDeathTable.Stride, GhoulDeathTable.Samples - 1);
+        var at = MathF.Min((float)ticks / GhoulDeathTable.Stride, GhoulDeathTable.Samples - 1);
         var index = Math.Min((int)at, GhoulDeathTable.Samples - 2);
         var u = at - index;
-        var left = 1f - Smooth(Ticks / FadeTicks);
+        var left = 1f - Smooth(ticks / FadeTicks);
         Span<Quaternion> turns = stackalloc Quaternion[11];
         for (var i = 0; i < turns.Length; i++)
         {
             turns[i] = Quaternion.Normalize(Turn(i, index, u) * Quaternion.Slerp(Quaternion.Identity, _turnOff[i], left));
         }
 
-        Hang(turns, Place(index, u) + _shift + (_placeOff[0] * left), left, frames);
+        Hang(_pivots, _placeOff, turns, Place(index, u) + _shift + (_placeOff[0] * left), left, frames);
         for (var i = 0; i < _limbs.Length; i++)
         {
-            Stand(_limbs[i], 4 + (2 * i), index, u, left, frames);
+            Stand(_limbs[i], 4 + (2 * i), ticks, index, u, left, frames);
         }
     }
 
@@ -247,7 +269,7 @@ public sealed class GhoulDeathPlay
     }
 
     // Hangs the parts on each other; what the joints had at death that they do not have in the model closes.
-    private void Hang(ReadOnlySpan<Quaternion> turns, Vector3 trunk, float left, Span<Matrix4x4> frames)
+    private static void Hang(Vector3[] pivots, Vector3[] placeOff, ReadOnlySpan<Quaternion> turns, Vector3 trunk, float left, Span<Matrix4x4> frames)
     {
         Span<Quaternion> world = stackalloc Quaternion[11];
         for (var i = 0; i < world.Length; i++)
@@ -255,25 +277,28 @@ public sealed class GhoulDeathPlay
             var parent = GhoulDeathTable.Parents[i];
             world[i] = Quaternion.Normalize(parent < 0 ? turns[i] : world[parent] * turns[i]);
             frames[i] = Matrix4x4.CreateFromQuaternion(world[i]);
-            frames[i].Translation = parent < 0 ? trunk : frames[parent].Translation + Vector3.Transform(_pivots[i] - _pivots[parent] + (_placeOff[i] * left), world[parent]);
+            frames[i].Translation = parent < 0 ? trunk : frames[parent].Translation + Vector3.Transform(pivots[i] - pivots[parent] + (placeOff[i] * left), world[parent]);
         }
     }
 
     // Brings the hand or foot to where it is in the table, or to its own spot as long as it stands there: elbow or knee bends until
     // it is as far away as it has to be, then the whole limb turns around shoulder or hip. Nothing of it goes into the floor. In the
     // air it swings freely.
-    private void Stand(Limb limb, int lower, int index, float u, float left, Span<Matrix4x4> frames)
+    private void Stand(Limb limb, int lower, int ticks, int index, float u, float left, Span<Matrix4x4> frames)
     {
         var (end, goal) = Sole(limb.Points, _poses[index][lower], _poses[index + 1][lower], u);
-        var way = Math.Clamp((Ticks - limb.Leaves) / MathF.Max(1f, limb.Lands - limb.Leaves), 0f, 1f);
+        var high = goal.Y;
+        var way = Math.Clamp((ticks - limb.Leaves) / MathF.Max(1f, limb.Lands - limb.Leaves), 0f, 1f);
         goal += _shift + (new Vector3(limb.Off.X, 0f, limb.Off.Z) * (1f - Smooth(1.5f * way))) + new Vector3(0f, limb.Off.Y * left, 0f);
         goal = Vector3.Lerp(goal, Vector3.Transform(end, frames[lower]), Smooth(2f * MathF.Min(limb.Leaves > 0f ? way : 1f, 1f - way)));
-        var floor = MathF.Min(0f, limb.Low) * left;
+
+        // On its way through the air a foot stays as high as the table has it: it must not brush along the floor.
+        var floor = MathF.Max(MathF.Min(0f, limb.Low) * left, limb.Side == 0f ? float.MinValue : high * Smooth(2f * MathF.Min(way, 1f - way)));
         var (hinge, turn) = (Quaternion.CreateFromRotationMatrix(frames[lower]), Quaternion.CreateFromRotationMatrix(frames[lower - 1]));
         var (anchor, elbow) = (frames[lower - 1].Translation, frames[lower].Translation);
         for (var round = 0; round < 6; round++)
         {
-            hinge = Bent(hinge, elbow - anchor, end, (goal - anchor).Length());
+            hinge = Bent(hinge, elbow - anchor, end, (goal - anchor).Length(), limb.Side);
             var swing = Between(Vector3.Normalize(elbow + Vector3.Transform(end, hinge) - anchor), Vector3.Normalize(goal - anchor));
             (turn, hinge) = (Quaternion.Normalize(swing * turn), Quaternion.Normalize(swing * hinge));
             elbow = anchor + Vector3.Transform(elbow - anchor, swing);
@@ -295,18 +320,30 @@ public sealed class GhoulDeathPlay
         (frames[lower - 1].Translation, frames[lower].Translation) = (anchor, elbow);
     }
 
-    // Turns forearm or shin on its hinge until the end is so far from shoulder or hip, or as far as it reaches; it stays bent to the
-    // side it is bent to.
-    private static Quaternion Bent(Quaternion hinge, Vector3 bone, Vector3 end, float reach)
+    // Turns forearm or shin on its hinge until the end is so far from shoulder or hip, or as far as it reaches. A knee
+    // bends to its own side only: the one it is on at the moment says nothing when it is almost stretched. An elbow stays on the
+    // side it is on (side 0). What already reaches exactly there stays as it is.
+    private static Quaternion Bent(Quaternion hinge, Vector3 bone, Vector3 end, float reach, float side)
     {
         var axis = Vector3.Transform(Vector3.UnitX, hinge);
         var arm = Vector3.Transform(end, hinge);
+        if (MathF.Abs((bone + arm).Length() - reach) < 0.0005f)
+        {
+            return hinge;
+        }
+
         var along = axis * Vector3.Dot(axis, arm);
-        var (a, b) = (Vector3.Dot(bone, arm - along), Vector3.Dot(bone, Vector3.Cross(axis, arm)));
-        var (most, stretched) = (MathF.Sqrt((a * a) + (b * b)), MathF.Atan2(b, a));
+        var (most, stretched) = Stretch(axis, bone, arm);
         var wish = (((reach * reach) - bone.LengthSquared() - arm.LengthSquared()) / 2f) - Vector3.Dot(bone, along);
         var bent = MathF.Acos(Math.Clamp(wish / MathF.Max(most, 1e-6f), -1f, 1f));
-        return Quaternion.Normalize(Quaternion.CreateFromAxisAngle(axis, stretched + (stretched > 0f ? -bent : bent)) * hinge);
+        return Quaternion.Normalize(Quaternion.CreateFromAxisAngle(axis, stretched - ((side == 0f ? MathF.Sign(stretched) : side) * bent)) * hinge);
+    }
+
+    // How far the end gets from shoulder or hip on this hinge at most, and the turn to there.
+    private static (float Most, float Turn) Stretch(Vector3 axis, Vector3 bone, Vector3 arm)
+    {
+        var (a, b) = (Vector3.Dot(bone, arm - (axis * Vector3.Dot(axis, arm))), Vector3.Dot(bone, Vector3.Cross(axis, arm)));
+        return (MathF.Sqrt((a * a) + (b * b)), MathF.Atan2(b, a));
     }
 
     // The point of the hand or foot that carries it (in between when it rolls from one corner onto another), and where the table has it.
@@ -351,13 +388,19 @@ public sealed class GhoulDeathPlay
         }
 
         var (end, goal) = Sole(far, _poses[0][lower], _poses[0][lower], 0f);
-        return new(far, Vector3.Transform(end, start[lower]) - goal - _shift, far.Min(p => Vector3.Transform(p, start[lower]).Y), leaves * (float)GhoulDeathTable.Stride, lands * (float)GhoulDeathTable.Stride);
+        // The side the knee bends to: the one of the pose in which it is bent most.
+        var turns = _poses.Select(pose => Stretch(Vector3.TransformNormal(Vector3.UnitX, pose[lower]), pose[lower].Translation - pose[lower - 1].Translation, Vector3.TransformNormal(far[0], pose[lower])).Turn);
+        var side = lower < 8 ? 0f : turns.MaxBy(MathF.Abs) < 0f ? -1f : 1f;
+        return new(far, side, Vector3.Transform(end, start[lower]) - goal - _shift, far.Min(p => Vector3.Transform(p, start[lower]).Y), leaves * (float)GhoulDeathTable.Stride, lands * (float)GhoulDeathTable.Stride);
     }
 
-    private Matrix4x4[] Pose(GhoulDeathTable.Sample sample)
+    private Matrix4x4[] Pose(GhoulDeathTable.Sample sample) => Pose(sample, _pivots);
+
+    /// <summary>The frames of all parts in a sample as it stands in the table.</summary>
+    internal static Matrix4x4[] Pose(GhoulDeathTable.Sample sample, Vector3[] pivots)
     {
         var frames = new Matrix4x4[11];
-        Hang(sample.Turns, sample.Place, 0f, frames);
+        Hang(pivots, new Vector3[11], sample.Turns, sample.Place, 0f, frames);
         return frames;
     }
 
@@ -401,6 +444,6 @@ public sealed class GhoulDeathPlay
         return x * x * (3f - (2f * x));
     }
 
-    // One hand or foot: its corners, how far from the table it was at death, its lowest corner then, and its way through the air.
-    private sealed record Limb(Vector3[] Points, Vector3 Off, float Low, float Leaves, float Lands);
+    // One hand or foot: its corners, the side a knee bends to (0 for an elbow), how far from the table it was at death, its lowest corner then, and its way through the air.
+    private sealed record Limb(Vector3[] Points, float Side, Vector3 Off, float Low, float Leaves, float Lands);
 }
