@@ -1,5 +1,5 @@
 # Removes the check folders of tester and reviewer sessions once their pull request is merged or closed (issue #1375),
-# reports folders full of numbered single pictures and warns when the drive runs full (issue #1442).
+# with -Einzelbilder also folders full of numbered single pictures, and warns when the drive runs full (issue #1442).
 #
 #   powershell -NoProfile -File tools\pruefordner-aufraeumen.ps1 -Root <folder> [-DryRun] [-Repo owner/name]
 #       [-Einzelbilder] [-MindestBilder 50] [-RuheStunden 24] [-SchwelleGB 20] [-Laufwerk C] [-TempPfad <folder>]
@@ -9,11 +9,13 @@
 # number (3 to 5 digits), then at most one short suffix (tester-1365b, rev1374r2, rev1359-neu, c1384, r1374g). Every
 # other name stays, agent copies (agent-<hex>) among them.
 #
-# SINGLE PICTURES: every folder below -Root (links not followed) with at least -MindestBilder numbered pictures of the
-# same name (frame-0001.png ...) is reported. Only -Einzelbilder deletes, and only those pictures, never other files.
+# SINGLE PICTURES: only with -Einzelbilder, because the search can take minutes. Every folder below -Root (links not
+# followed) with at least -MindestBilder numbered pictures of the same name (frame-0001.png ...) is looked at; only
+# those pictures are deleted, never other files. -Einzelbilder -DryRun lists them and deletes nothing.
 # A folder stays if anything in it was written in the last -RuheStunden hours, if no part of its path is called tmp,
 # temp or scratchpad, or if it lies in a check folder (that one goes as a whole or not at all). Inside a git working
-# copy only pictures that git ignores are deleted.
+# copy only pictures that git ignores are deleted, and none if that copy is locked. What was written after the search
+# stays too: each folder is read again right before its pictures go, and each picture right before its own turn.
 #
 # FREE SPACE: with less than -SchwelleGB GB free on drive -Laufwerk the run warns and names the five largest folders
 # directly under -TempPfad (default: the temp folder of this process).
@@ -215,6 +217,14 @@ function Select-Disposable([string]$folder, $files) {
     if ($seen.Code -ne 0 -or $seen.Out.Count -ne 1 -or (Get-NormalPath $seen.Out[0]) -ne (Get-NormalPath $top.FullName)) {
         return @{ Files = @(); Reason = 'git sieht hier eine andere Arbeitskopie' }
     }
+    # 'git worktree lock' leaves a file 'locked' in the copy's own git directory.
+    $own = Invoke-Tool 'git' ($git + @('rev-parse', '--git-dir'))
+    if ($own.Code -ne 0 -or $own.Out.Count -ne 1) { return @{ Files = @(); Reason = "git rev-parse fehlgeschlagen ($($own.Err))" } }
+    $gitDir = $own.Out[0].Replace('/', '\')
+    if (-not [IO.Path]::IsPathRooted($gitDir)) { $gitDir = Join-Path $folder $gitDir }
+    if (Test-Path -LiteralPath (Join-Path $gitDir 'locked')) {
+        return @{ Files = @(); Reason = 'Arbeitskopie ist gesperrt (git worktree lock)' }
+    }
     $list = Invoke-Tool 'git' ($git + @('ls-files', '--others', '--ignored', '--exclude-standard', '--', '.'))
     if ($list.Code -ne 0) { return @{ Files = @(); Reason = "git ls-files fehlgeschlagen ($($list.Err))" } }
     $ignored = @{}
@@ -233,6 +243,38 @@ function Get-PictureBlocker([string]$folder, [string]$rootPath, [datetime]$newes
     if ($newest -gt (Get-Date).AddHours(-$RuheStunden)) { return "zu frisch (in den letzten $RuheStunden h ge${ae}ndert)" }
     if (($folder + '\') -notmatch '\\(tmp|temp|scratchpad)\\') { return "au$([char]0xDF)erhalb von tmp, Temp und scratchpad" }
     return $null
+}
+
+# Latest write to a folder or to a file directly in it, read now.
+function Get-NewestWrite([string]$path) {
+    $folder = New-Object IO.DirectoryInfo $path
+    $newest = $folder.LastWriteTime
+    foreach ($file in $folder.GetFiles()) { if ($file.LastWriteTime -gt $newest) { $newest = $file.LastWriteTime } }
+    return $newest
+}
+
+# Deletes the pictures of one folder. The search may be minutes old, so the folder is read again right before the
+# first deletion and each picture right before its own; at the first fresh write nothing more goes.
+# Returns @{ Count; Bytes; Fresh; Error }.
+function Remove-Pictures([string]$path, $files) {
+    $limit = (Get-Date).AddHours(-$RuheStunden)
+    $result = @{ Count = 0; Bytes = [long]0; Fresh = $false; Error = $null }
+    try { $result.Fresh = (Get-NewestWrite $path) -gt $limit }
+    catch { $result.Error = $_.Exception.Message; return $result }
+    if ($result.Fresh) { return $result }
+    foreach ($file in $files) {
+        try {
+            $file.Refresh()
+            if (-not $file.Exists) { continue }
+            if ($file.LastWriteTime -gt $limit) { $result.Fresh = $true; break }
+            $length = $file.Length
+            $file.Attributes = [IO.FileAttributes]::Normal
+            $file.Delete()
+            $result.Count++
+            $result.Bytes += $length
+        } catch { $result.Error = $_.Exception.Message }
+    }
+    return $result
 }
 
 # Size of a folder without following links; what cannot be read counts as nothing.
@@ -270,11 +312,14 @@ function Write-SpaceWarning {
 }
 
 # --- the root: an existing folder, not a drive or share, not a link ---
+# Blanks only would mean the current folder.
 $rootPath = $null
-try {
-    $resolved = Resolve-Path -LiteralPath $Root
-    if ($resolved.Provider.Name -eq 'FileSystem') { $rootPath = Get-NormalPath $resolved.ProviderPath }
-} catch { $rootPath = $null }
+if (-not [string]::IsNullOrWhiteSpace($Root)) {
+    try {
+        $resolved = Resolve-Path -LiteralPath $Root
+        if ($resolved.Provider.Name -eq 'FileSystem') { $rootPath = Get-NormalPath $resolved.ProviderPath }
+    } catch { $rootPath = $null }
+}
 $problem = $null
 if (-not $rootPath -or -not [IO.Directory]::Exists($rootPath + '\')) { $problem = 'ist kein vorhandener Ordner' }
 elseif ($rootPath.StartsWith('\\')) { $problem = 'ist ein Netzwerkpfad' }
@@ -358,7 +403,9 @@ try {
         else { "gel${oe}scht  $name  $note" }
     }
 
-    foreach ($pictures in @(Find-PictureFolders $rootPath | Sort-Object { $_.Path })) {
+    $found = @()
+    if ($Einzelbilder) { $found = @(Find-PictureFolders $rootPath | Sort-Object { $_.Path }) }
+    foreach ($pictures in $found) {
         $path = $pictures.Path.TrimEnd('\')
         $shown = '.'
         if ($path.Length -gt $rootPath.Length) { $shown = $path.Substring($rootPath.Length + 1) }
@@ -373,18 +420,16 @@ try {
         foreach ($file in $files) { $bytes += $file.Length }
         $what = "$($files.Count) Einzelbilder, $(Format-Megabytes $bytes)"
         if ($why) { "Einzelbilder  $shown  $what, bleiben: $why"; continue }
-        if (-not $Einzelbilder) { "Einzelbilder  $shown  $what, nur gemeldet (-Einzelbilder l${oe}scht sie)"; continue }
         if ($DryRun) { "w${ue}rde l${oe}schen  $shown  $what"; $freed += $bytes; continue }
-        $message = $null
-        foreach ($file in $files) {
-            $length = $file.Length
-            try {
-                $file.Attributes = [IO.FileAttributes]::Normal
-                $file.Delete()
-                $freed += $length
-            } catch { $message = $_.Exception.Message }
+        $done = Remove-Pictures $path $files
+        $freed += $done.Bytes
+        if ($done.Error) { "Fehler    $shown  nicht alle Einzelbilder gel${oe}scht: $($done.Error)"; $failed++; continue }
+        if ($done.Fresh) {
+            $partly = ''
+            if ($done.Count -gt 0) { $partly = ", $($done.Count) davon schon gel${oe}scht" }
+            "Einzelbilder  $shown  $what, bleiben: zu frisch (seit der Suche ge${ae}ndert$partly)"
+            continue
         }
-        if ($message) { "Fehler    $shown  nicht alle Einzelbilder gel${oe}scht: $message"; $failed++; continue }
         # The folder goes too if the pictures were all it held; the call is not recursive.
         if ($path -ne $rootPath -and @([IO.Directory]::GetFileSystemEntries($path)).Count -eq 0) {
             try { [IO.Directory]::Delete($path, $false) } catch { }

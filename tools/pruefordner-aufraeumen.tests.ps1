@@ -306,6 +306,16 @@ try {
     # ---------- Part C: single pictures (real git, gh still a dummy), free space, empty folders ----------
     $c = Join-Path $work 'c'
     $root = Join-Path $c 'tmp\root'; $outside = Join-Path $c 'outside'
+    # TEMP inside a locked working copy (agent sessions): every picture would be kept. A repository of its own around
+    # them, which ignores everything, stands in between then.
+    New-Folder $c
+    $ErrorActionPreference = 'Continue'
+    $around = & git -C $c rev-parse --git-dir 2>$null
+    if ($around -and (Test-Path -LiteralPath (Join-Path $around 'locked'))) {
+        & git init -q -b main $c 2>&1 | Out-Null
+        [IO.File]::AppendAllText((Join-Path $c '.git\info\exclude'), "`n*`n")
+    }
+    $ErrorActionPreference = 'Stop'
     function New-Pictures([string]$folder, [int]$count, [string]$name = 'frame-') {
         New-Folder $folder
         1..$count | ForEach-Object { New-File (Join-Path $folder ('{0}{1:0000}.png' -f $name, $_)) 'picture' }
@@ -343,19 +353,30 @@ try {
     $ErrorActionPreference = 'Stop'
     New-Pictures "$root\repo\ignored\film" 12
     New-Pictures "$root\repo\untracked" 12
+    # Two more working copies of the same repository, one of them locked.
+    $ErrorActionPreference = 'Continue'
+    & git -C "$root\repo" worktree add -q --detach "$root\gesperrt" 2>&1 | Out-Null
+    & git -C "$root\repo" worktree add -q --detach "$root\offen" 2>&1 | Out-Null
+    & git -C "$root\repo" worktree lock "$root\gesperrt" 2>&1 | Out-Null
+    $ErrorActionPreference = 'Stop'
+    New-Pictures "$root\gesperrt\ignored\film" 12
+    New-Pictures "$root\offen\ignored\film" 12
+    New-Pictures "$root\nur-ordner" 12
     Set-Old $root
     Set-Old $outside
     New-File "$root\neue-datei\gerade.txt"
     New-Pictures "$root\frisch" 12
+    [IO.Directory]::SetLastWriteTime("$root\nur-ordner", (Get-Date))
 
     Invoke-Script @('-Root', $root, '-MindestBilder', '10')
     Check 'pictures, no switch: exit 0' ($script:code -eq 0)
-    Check 'pictures, no switch: reported with number' (Line 'Einzelbilder\s+film\s+12 Einzelbilder.*nur gemeldet')
+    Check 'pictures, no switch: nothing searched' (-not (Line 'Einzelbilder\s'))
     Check 'pictures, no switch: nothing deleted' ((Count-Pictures "$root\film") -eq 13 -and (Count-Pictures "$root\nur-bilder") -eq 12)
-    Check 'pictures, no switch: below the minimum not reported' (-not (Line 'Einzelbilder\s+wenig\s'))
 
     Invoke-Script @('-Root', $root, '-MindestBilder', '10', '-Einzelbilder', '-DryRun')
-    Check 'pictures, dry run: listed' (Line 'w.rde l.schen\s+film\s+12 Einzelbilder')
+    Check 'pictures, dry run: listed with number' (Line 'w.rde l.schen\s+film\s+12 Einzelbilder')
+    Check 'pictures, dry run: below the minimum not listed' (-not (Line '(Einzelbilder|w.rde l.schen)\s+wenig\s'))
+    Check 'pictures, dry run: a freshly changed folder with old pictures is not offered' (Line 'Einzelbilder\s+nur-ordner\s.*zu frisch \(in den letzten')
     Check 'pictures, dry run: nothing deleted' ((Count-Pictures "$root\film") -eq 13 -and (Count-Pictures "$root\nur-bilder") -eq 12)
 
     Invoke-Script @('-Root', $root, '-MindestBilder', '10', '-Einzelbilder')
@@ -370,6 +391,8 @@ try {
     Check 'pictures: ignored by git deleted' (-not (Test-Path "$root\repo\ignored\film\frame-0001.png"))
     Check 'pictures: tracked by git stays' ((Count-Pictures "$root\repo\tracked") -eq 12 -and (Line 'Einzelbilder\s+repo\\tracked\s.*nicht ignoriert'))
     Check 'pictures: not ignored in a working copy stays' ((Count-Pictures "$root\repo\untracked") -eq 12 -and (Line 'Einzelbilder\s+repo\\untracked\s.*nicht ignoriert'))
+    Check 'pictures: a locked working copy keeps them' ((Count-Pictures "$root\gesperrt\ignored\film") -eq 12 -and (Line 'Einzelbilder\s+gesperrt\\ignored\\film\s.*gesperrt \(git worktree lock\)'))
+    Check 'pictures: the unlocked working copy next to it does not' (-not (Test-Path "$root\offen\ignored\film\frame-0001.png"))
 
     # The root itself may hold pictures: they go, the root stays.
     New-Pictures "$c\tmp\flach" 12
@@ -380,10 +403,63 @@ try {
     # Default minimum: 50.
     New-Pictures "$c\tmp\grenze\neunundvierzig" 49
     New-Pictures "$c\tmp\grenze\fuenfzig" 50
-    Invoke-Script @('-Root', "$c\tmp\grenze")
-    Check 'pictures: 50 are reported by default, 49 are not' ((Line 'Einzelbilder\s+fuenfzig\s') -and -not (Line 'Einzelbilder\s+neunundvierzig\s'))
+    Set-Old "$c\tmp\grenze"
+    Invoke-Script @('-Root', "$c\tmp\grenze", '-Einzelbilder', '-DryRun')
+    Check 'pictures: 50 are listed by default, 49 are not' ((Line 'w.rde l.schen\s+fuenfzig\s') -and -not (Line '(Einzelbilder|w.rde l.schen)\s+neunundvierzig\s'))
     Invoke-Script @('-Root', "$c\tmp\grenze", '-RuheStunden', '0', '-Einzelbilder')
     Check 'pictures: -RuheStunden 0 refused, nothing deleted' ($script:code -ne 0 -and (Count-Pictures "$c\tmp\grenze\fuenfzig") -eq 50)
+
+    # Written after the search: a 'git' that changes later folders while the script looks at the first one.
+    $late = "$c\tmp\spaet"
+    $ErrorActionPreference = 'Continue'
+    & git init -q -b main "$late\a-kopie" 2>&1 | Out-Null
+    $ErrorActionPreference = 'Stop'
+    New-File "$late\a-kopie\.gitignore" "ignored/`n"
+    New-Pictures "$late\a-kopie\ignored\film" 12
+    foreach ($n in 'b-ueberschrieben', 'c-neue-datei', 'd-nur-ordner') { New-Pictures "$late\$n" 12 }
+    Set-Old $late
+    $realGit = @(Get-Command git -CommandType Application)[0].Source
+    New-Dummy "$c\spaet-bin" 'git' @'
+if (($args -join ' ') -like '*ls-files*') {
+    [IO.File]::WriteAllText("$env:LATE_ROOT\b-ueberschrieben\frame-0007.png", 'new')
+    [IO.File]::WriteAllText("$env:LATE_ROOT\c-neue-datei\log.txt", 'new')
+    [IO.Directory]::SetLastWriteTime("$env:LATE_ROOT\d-nur-ordner", (Get-Date))
+}
+& $env:REAL_GIT @args
+exit $LASTEXITCODE
+'@
+    $pathBefore = $env:PATH
+    $env:PATH = "$c\spaet-bin;$pathBefore"; $env:LATE_ROOT = $late; $env:REAL_GIT = $realGit
+    Invoke-Script @('-Root', $late, '-MindestBilder', '10', '-Einzelbilder')
+    $env:PATH = $pathBefore; $env:LATE_ROOT = $null; $env:REAL_GIT = $null
+    Check 'written after the search: exit 0, the first folder goes' ($script:code -eq 0 -and -not (Test-Path "$late\a-kopie\ignored\film"))
+    foreach ($n in 'b-ueberschrieben', 'c-neue-datei', 'd-nur-ordner') {
+        Check "written after the search: $n keeps all pictures" ((Count-Pictures "$late\$n") -eq 12 -and (Line "Einzelbilder\s+$n\s.*seit der Suche"))
+    }
+
+    # A picture written while its folder is being emptied: the folder check is made to see nothing, so only the look
+    # at the single picture is left.
+    $ast = [Management.Automation.Language.Parser]::ParseFile($Skript, [ref]$null, [ref]$null)
+    $function = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Remove-Pictures' }, $true)
+    New-Pictures "$c\tmp\einzeln" 3
+    Set-Old "$c\tmp\einzeln"
+    $single = & {
+        param($definition, $folder)
+        . ([scriptblock]::Create($definition))
+        function Get-NewestWrite([string]$path) { return (Get-Date).AddDays(-3) }
+        $RuheStunden = 24
+        $files = @((New-Object IO.DirectoryInfo $folder).GetFiles() | Sort-Object Name)
+        [IO.File]::WriteAllText($files[1].FullName, 'new')
+        Remove-Pictures $folder $files
+    } $function.Extent.Text "$c\tmp\einzeln"
+    Check 'a picture written just before its turn stays, and the rest with it' ($single.Fresh -and $single.Count -eq 1 -and (Count-Pictures "$c\tmp\einzeln") -eq 2)
+
+    # Blanks as -Root would mean the current folder.
+    New-File "$c\leerzeichen\rev101\a.txt"
+    Push-Location "$c\leerzeichen"
+    Invoke-Script @('-Root', '  ')
+    Pop-Location
+    Check 'root: blanks refused' ($script:code -eq 1 -and (Test-Path "$c\leerzeichen\rev101\a.txt"))
 
     # Outside tmp, Temp and scratchpad: a drive letter hides the temp folder in the path.
     $letter2 = 'S', 'R', 'Q', 'P', 'O', 'N', 'M' | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
@@ -431,6 +507,9 @@ public static bool Date(string path, DateTime time) {
     Set-Old "$c\ziel"
     Check 'empty folders: the link could be dated' ([Probe.Link]::Date("$e\link0000.abc", (Get-Date).AddDays(-3)))
     New-Folder "$e\frisch00.abc"
+    # Made just now, with an old write time (as after unpacking or copying).
+    New-Folder "$e\kopie000.abc"
+    [IO.Directory]::SetLastWriteTime("$e\kopie000.abc", (Get-Date).AddDays(-3))
     $all = @(Get-ChildItem -LiteralPath $e -Force).Count
 
     Invoke-File $Leere @('-TempPfad', $e)
@@ -441,6 +520,7 @@ public static bool Date(string path, DateTime time) {
     Check 'empty folders: exit 0, two removed' ($script:code -eq 0 -and (Line 'gel.scht: 2, nicht l.schbar: 0'))
     Check 'empty folders: old random names gone' (-not (@($old | Where-Object { Test-Path "$e\$_" }).Count))
     Check 'empty folders: fresh one stays' (Test-Path "$e\frisch00.abc")
+    Check 'empty folders: newly created with an old write time stays' (Test-Path "$e\kopie000.abc")
     Check 'empty folders: folders with content stay' ((Test-Path "$e\voll0000.abc\datei.txt") -and (Test-Path "$e\voll0001.abc\unterordner"))
     foreach ($n in $foreign) { Check "empty folders: foreign '$n' stays" ([IO.Directory]::Exists("$e\$n")) }
     Check 'empty folders: file and link stay' ((Test-Path "$e\datei000.abc") -and [IO.Directory]::Exists("$e\link0000.abc") -and (Test-Path "$c\ziel"))
@@ -457,6 +537,16 @@ public static bool Date(string path, DateTime time) {
         try { Remove-OwnFolder $case[0] $case[1] | Out-Null } catch { $threw = $true }
         Check "delete refused: '$($case[0])' under '$($case[1])'" ($threw -and (Test-Path "$c\eltern\kind\a.txt") -and (Test-Path "$c\eltern-nachbar\a.txt"))
     }
+    # Relative paths, with the process standing where they would hit.
+    $folderBefore = [Environment]::CurrentDirectory
+    [Environment]::CurrentDirectory = $c
+    foreach ($case in @(@('eltern\kind', "$c\eltern"), @("$c\eltern\kind", '.'))) {
+        $threw = $false
+        try { Remove-OwnFolder $case[0] $case[1] | Out-Null } catch { $threw = $true }
+        Check "delete refused: relative '$($case[0])' under '$($case[1])'" ($threw -and (Test-Path "$c\eltern\kind\a.txt"))
+        New-File "$c\eltern\kind\a.txt"
+    }
+    [Environment]::CurrentDirectory = $folderBefore
     New-Junction "$c\eltern\kind\raus" "$c\eltern-nachbar"
     Check 'delete: own folder goes, link target stays' (($null -eq (Remove-OwnFolder "$c\eltern\kind" "$c\eltern")) -and (-not (Test-Path "$c\eltern\kind")) -and (Test-Path "$c\eltern-nachbar\a.txt"))
 }

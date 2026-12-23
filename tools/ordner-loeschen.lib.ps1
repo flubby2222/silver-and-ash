@@ -28,11 +28,15 @@ function Remove-Tree([string]$path) {
     $folder.Delete()
 }
 
-# Removes a folder that this run created itself. $path must lie strictly below $parent; anything else, an empty
-# value among them, throws before a single file is touched. A link is removed as a link. A process that still has a
+# Removes a folder that this run created itself. $path must lie strictly below $parent; anything else, an empty or a
+# relative value among them, throws before a single file is touched. A link is removed as a link. A process that still has a
 # file open gets $Tries seconds. Returns $null on success (also if there is nothing), else what went wrong.
 function Remove-OwnFolder([string]$path, [string]$parent, [int]$Tries = 10) {
     if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($parent)) { throw 'Remove-OwnFolder: leerer Pfad, nichts geloescht.' }
+    # A relative path would count from the folder of the process, which is not the one the shell shows.
+    foreach ($value in $path, $parent) {
+        if ($value -notmatch '^([A-Za-z]:[\\/]|[\\/]{2})') { throw "Remove-OwnFolder: '$value' ist kein voller Pfad, nichts geloescht." }
+    }
     $full = Get-NormalPath $path
     $root = Get-NormalPath $parent
     if ($full -eq $root -or -not (Test-Inside $full $root)) { throw "Remove-OwnFolder: '$full' liegt nicht unter '$root', nichts geloescht." }
