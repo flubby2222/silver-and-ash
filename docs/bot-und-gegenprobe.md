@@ -29,12 +29,12 @@ Aufbau: `<modus> [--seeds VON..BIS] [--repo ORDNER]`. Ohne `--seeds` laufen die 
 | `boss` | Der ganze Weg: Vorraum, Boss-Tor-Teleporter freischalten und hin- und herreisen, Bosstür mit F öffnen, Bossraum versiegelt, die Bosstür sperrt spätestens ab `doors.bossShutTick`, Gorm besiegen, Treppe hinauf, gewonnen. | etwa 5 s |
 | `slam` | Die Bosstür schlägt zu, während ein Körper in ihrem Durchgang steht (#629): nacheinander ein Spieler, ein Ghul, eine Fledermaus und Gorm, jeweils an jeder Stelle quer zum Durchgang alle 5 cm. Die Tiefe längs des Durchgangs ist die erste freie Stelle; wo der Körper nirgends frei steht, zählt der Bot die Stelle als übersprungen. Der Körper wird jeden Tick neu an seinen Platz gestellt, bis die Tür sperrt; danach darf er nicht im Stein des Portals stecken. Dass er im Tick des Zuschlagens wirklich in der Türbox stand, prüft der Bot daran, wohin die Tür ihn geschoben hat: genau Radius + `GameWorld.ThresholdGap` (1 cm) hinter ihre Box (`GameWorld.OnThreshold`), sonst ein Befund „not in the doorway at the slam“ (#647). **Mit Schwung** (#647): Spieler, Ghul und Fledermaus starten alle 10 cm quer zum Durchgang eine Körperbreite (zweimal ihr Radius aus `BodySizes`) vor der Türbox; der Spieler läuft los, Ghul und Fledermaus (vorher in ihrer Arena geweckt) fliegt ein aufgeladener Keulenschlag hinein. Ein Probelauf misst, wann der Körper im Durchgang ist und wann die Tür sperrt; der echte Lauf lässt ihn so spät los, dass er im Tick des Zuschlagens im Durchgang ist. **Der Schlag muss ihn tragen** (#676): Wache Ghule und Fledermäuse laufen auch von selbst in den Durchgang. Erreicht ein Körper den Durchgang im Probelauf erst, wenn sein Rückstoß vorbei ist (der Stein des Gewändes hat ihn aufgehalten, oder der Stoß ist kürzer als der Anlauf), zählt die Stelle als übersprungen, und zwar in einer eigenen Zeile „not carried into the doorway, it walked in after its knock (skipped)“ mit gemessener Zahl (#688): seit #1342 keine bei allen Körpern (bis dahin genau 5 je Seite beim Ghul, ±1,0 bis ±1,4 m: Dort hielt ihn der Sockel auf, den das Modell nicht mehr hat). Jede Abweichung ist ein Befund („the reason skips other places than measured“); so fällt eine Kollision auf, die geschlagene Körper einmal zu früh stoppt. Ist der Rückstoß im echten Lauf beim Zuschlagen vorbei, ist das ein Befund („not carried into the doorway“). Die Prüfung „getragen“ prüft sich im Probelauf selbst: Im Tick des Loslassens muss sie wahr sein, nach dem Ende des Stoßes (`club.knockbackTime`) falsch – sonst „still carried … - the check of the run cannot tell a knock from walking in“. Für die Fledermaus ist sie die einzige Wache. Der Anlauf hängt am Körper, nicht an der Keule: Ein Anlauf, der mit dem Rückstoß schrumpft, ließe einen zu kurzen Stoß nie auffallen. Wird `club.chargedKnockback` kleiner als eine Körperbreite (heute 0,6 bis 0,8 m) oder wirkt der Rückstoß nicht mehr, fallen die Plätze unter die Untergrenze. Für eine solche Probe `club.knockback` mitsenken: Liegt `chargedKnockback` darunter, nimmt der Lader beide Standardwerte, und der Bot endet mit Exit-Code `3`. Gorm läuft nicht mit Schwung hinein (kein Rückstoß, und seine eigenen Schritte hingen vom Starttick ab) – eine bekannte Lücke. | etwa 1,5 min |
 | `bat` | Eine wache Fledermaus am Bossportal (#627, #629): an jeder freien Stelle eines Rasters vor und hinter dem Portal in acht Richtungen weggeschlagen; um einen Spieler herum geflogen, der an vier Stellen im Portal steht; tot neben jedem Strebepfeiler auf den Boden und von oben auf jede Deckplatte fallen gelassen, bis sie verschwunden ist (#1342). | etwa 25 s |
-| `stuck` | In jeder Arena und im Bossraum still stehen, erst an der Tür, dann in der Raummitte: kein Gegner (Ghul, Fledermaus, Gorm), der einen Spieler jagt, darf länger als das Doppelte seiner längsten erlaubten Pause aus der Balance hängen, ohne sich zu bewegen oder anzugreifen (#591, siehe [Hängende Gegner](#hängende-gegner-stuck)). Findet nur Gegner, die hängen, während der Spieler stillsteht. | etwa 1 min; 40 Seeds etwa 6 min |
+| `stuck` | In jeder Arena und im Bossraum erst an der Tür und in der Raummitte still stehen, dann sich dort bewegen (laufen, springen, ausweichen): kein Gegner (Ghul, Fledermaus, Gorm), der einen Spieler jagt, darf länger als das Doppelte seiner längsten erlaubten Pause aus der Balance kein neues Gelände erreichen, ohne anzugreifen (#591, #670, siehe [Hängende Gegner](#hängende-gegner-stuck)). | etwa 3 min; 40 Seeds etwa 15 min |
 | `seeds` | Baut jede Ebene zweimal und vergleicht sie (gleicher Seed muss gleiche Ebene geben) und zählt, wie viele Versuche der Generator brauchte. | etwa 3 s; 1 000 Seeds etwa 100 s |
 | `knives` | Ein Spieler mit den Wurfmessern steht am Start und in der Mitte jedes Raums, dreht sich einmal im Kreis und wirft Hand um Hand, waagrecht, nach unten und nach oben, und lädt dazwischen nach (#816, #821, #822). Nach jedem Tick gilt: nie stecken mehr Messer, als `stuckMax` aus der Balance erlaubt; kein Messer fliegt im Stein oder länger, als seine Reichweite trägt; ein Messer in einem Gegner steckt in einem, der getroffen werden kann; kein Messer prallt öfter ab, als `knifeFlight.ricochets` erlaubt, jeder Abpraller zählt um eins weiter, und der Zähler am Messer stimmt mit den gemeldeten Abprallern überein (#822); die Hand hält nie mehr Messer, als sie fasst. Am Ende ist jedes geworfene Messer gelandet oder ausgeflogen. | wenige Sekunden |
 | `prints` | Je Seed eine Zeile mit einem Fingerabdruck der Räume, wie der Generator sie legt (`rooms`: ohne Gegner, Kisten und Brunnen), eine mit dem der fertigen Ebene (`level`) und einer mit dem ihrer Beute (`loot`: das Spiel des Beute-Berichts, alle Kisten geöffnet, alle Räume geräumt, danach jedes liegende Stück mit Nummer, Art, Menge und Ort). Gedacht für Umbauten ohne Verhaltensänderung (#484): auf `main` und auf dem Branch mit denselben Seeds laufen lassen und die Ausgaben vergleichen (`fc`); jede abweichende Zeile nennt den Seed. Prüft selbst nichts, findet also keinen Fehler. | wenige Sekunden; 1 000 Seeds etwa 85 s |
 | `fight` | Ein **sterblicher** Spieler mit einer echten Waffe kämpft sich vom Start bis zu Gorm (#803, siehe [Kampf-Bot](#kampf-bot-fight)). Nicht in `all`. Mit `--weapon blade\|pistol\|axe\|whip\|crossbow\|all` (Standard `all`). | etwa 1 min für Seeds 1..6 und alle fünf Waffen |
-| `all` | alle neun nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 6 min |
+| `all` | alle neun nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 8 min |
 
 Nebenbei prüft der Bot nach **jedem Tick**, dass weder ein Spieler noch ein Gegner (Ghul, Fledermaus, Gorm) in einer geschlossenen Tür oder im Stein eines Bossportals steckt und kein Spieler in einer festen Zelle. Für den Stein prüft er bei jedem Körper die Achse und 24 Punkte 5 mm innerhalb seines Rands (für jeden Körper gleich, auch für Gorm), in Höhen von den Füßen bis zum Kopf (`BossPortal.Contains`); ein Körper, der den Stein nur berührt, ist kein Befund. Der Abstand der Höhen folgt aus `BossPortalShape.Blocks`: vier Fünftel des dünnsten Blocks (heute die Deckplatte, 0,15 m, also 0,12 m). `slam` und `bat` prüfen zu Beginn selbst, dass für keine ihrer Körperhöhen ein Block zwischen zwei Messhöhen durchrutscht („the stone check misses the block …“, #647) – bekommt das Portal einen dünneren Block, rücken die Höhen von selbst enger. Auch eine tote Fledermaus zählt, solange sie noch fällt oder liegt.
 
@@ -136,11 +136,17 @@ Nicht gelesen werden innere Zeitgeber der Gegner, Zufallswerte und die Lage von 
 
 ### Hängende Gegner (`stuck`)
 
-Der Modus `stuck` (Issue #591) sucht Gegner, die einen Spieler jagen, aber weder zu ihm kommen noch angreifen – etwa weil sie an einer Säule, Kiste oder Stufe festhängen. Der Bot betritt jede Arena (versiegelt) und den Bossraum und steht dort still: erst an der Tür, dann in der Mitte des Raums. Er schlägt und schießt nicht, damit die Gegner frei handeln.
+Der Modus `stuck` (Issue #591, geschärft in #670) sucht Gegner, die einen Spieler jagen, aber weder zu ihm kommen noch angreifen – etwa weil sie an einer Säule, Kiste oder Stufe festhängen. Der Bot betritt jede Arena (versiegelt) und den Bossraum und bleibt dort in drei Abschnitten: still an der Tür, still in der Mitte des Raums, dann von der Mitte aus in Bewegung. Er schlägt und schießt nicht, damit die Gegner frei handeln.
 
-**Grenze:** Der Modus findet nur Gegner, die hängen, während der Spieler stillsteht. Wer nur hängen bleibt, wenn ein Spieler läuft, springt oder ausweicht (etwa beim Umweg um eine Säule hinter einem fliehenden Spieler), fällt hier nicht auf.
+**Der bewegte Spieler** (#670): Er läuft ein kleines Quadrat (je Seite 30 Ticks), springt zu Beginn der zweiten und weicht zu Beginn der vierten Seite aus; ist er mehr als 3 m vom Ausgangspunkt weg, läuft er zurück. Kein Zufall: Gleicher Seed, gleicher Weg.
 
-**Wann ein Gegner hängt:** Er lebt, ist treffbar, schläft nicht und jagt (Ghul und Fledermaus nicht mehr lauernd und nicht im Rückstoß; Gorm immer). Er sieht einen lebenden Spieler nach seiner eigenen Sichtregel oder steht mit ihm im selben Raum. Und er bleibt `N` Ticks lang (flach gemessen) innerhalb seines eigenen Körperradius und löst keines seiner Angriffsereignisse aus. Jeder Befund nennt Seed, Raum, Ticks, Gegner mit Nummer, Zustand, Ort mit Zelle, den Abstand zum Spieler und zum nächsten Gegner.
+**Grenzen:**
+
+- Der bewegte Spieler bleibt nahe an seinem Platz. Wer erst hängt, wenn ein Spieler weit flieht, etwa beim Umweg um eine Säule quer durch den Raum, fällt hier nicht auf.
+- Pendeln: Gemessen wird neues Gelände. Ein Gegner, der zwischen Orten hin und her läuft, die er schon kennt, hängt. Wandert aber die Mitte seines Pendelns oder wächst der Ausschlag (mehr als ein Körperradius über alles Bisherige hinaus), zählt jeder solche Schritt als Fortschritt, und die Messung beginnt neu.
+- Gruftwächter beobachtet der Modus nicht. Er kennt sie nur als Gegner, hinter dem ein Ghul warten darf.
+
+**Wann ein Gegner hängt:** Er lebt, ist treffbar, schläft nicht und jagt (Ghul und Fledermaus nicht mehr lauernd und nicht im Rückstoß; Gorm immer). Er sieht einen lebenden Spieler nach seiner eigenen Sichtregel oder steht mit ihm im selben Raum. Und er erreicht `N` Ticks lang kein neues Gelände (flach gemessen: jeder Ort liegt höchstens einen eigenen Körperradius von einem Ort entfernt, an dem er seit dem letzten Angriff schon war) und löst keines seiner Angriffsereignisse aus (#670; davor zählte nur die Entfernung zum letzten Ankerpunkt, wer einen Meter hin und her lief, fiel nicht auf). Jeder Befund nennt Seed, Raum, Ticks, Gegner mit Nummer, Zustand, Ort mit Zelle, den Abstand zum Spieler und zum nächsten Gegner.
 
 **Die Schwelle `N` kommt aus der Balance:** das Doppelte der längsten Pause, in der ein Gegner zu Recht stillsteht. Ändert jemand die Werte in `assets/balance.json`, wandert die Schwelle mit.
 
@@ -148,21 +154,23 @@ Der Modus `stuck` (Issue #591) sucht Gegner, die einen Spieler jagen, aber weder
 |---|---|---|
 | Ghul | `WindUpTime` + `RecoverTime` + `RepathTime` | 192 Ticks |
 | Fledermaus | `SpitInterval` + `SpitWindUpTime` + `ScreechTime` + `CircleHeightMax` / `ClimbSpeed` + `RepathTime` | 472 Ticks |
-| Gorm | `HammerWindUp` + `ShockwaveRadius` / `ShockwaveSpeed` + `StuckTime` + `PauseTime` + `RoarTime` + `RepathTime` | 900 Ticks |
+| Gorm | `HammerWindUp` + `ShockwaveRadius` / `ShockwaveSpeed` + `StuckTime` + `PauseTime` + `RoarTime` + `RepathTime` | 960 Ticks |
 
-**Anstehende Ghule:** Ghule drängen sich vor einem stillstehenden Spieler; wer hinter einem anderen wartet, hängt nicht. Steht ein Ghul bei Erreichen der Schwelle an einen anderen Gegner gedrückt, zählt der Bot das als „pressed against another enemy (not counted as hanging)“ und fängt neu an zu messen. Fledermaus und Gorm haben keine solche Ausnahme.
+**Anstehende Ghule:** Ghule drängen sich vor einem Spieler; wer hinter einem anderen wartet, hängt nicht. Steht ein Ghul bei Erreichen der Schwelle an einen anderen lebenden Gegner (Ghul, Fledermaus, Gorm oder Gruftwächter) gedrückt, gilt das nur dann als Warten, wenn dieser andere im selben Fenster selbst angegriffen hat oder näher am Spieler steht (#670, `HangingEnemies.Justifies`). Dann zählt der Bot „pressed against another enemy (not counted as hanging)“ und misst neu. Bleiben zwei Ghule an derselben Kante hängen, meldet er den vorderen; der hintere wartet auf ihn. Fledermaus und Gorm haben keine solche Ausnahme.
 
-**Untergrenzen:** Wird in einem Seed kein jagender Ghul oder kein Gorm beobachtet, oder über alle Seeds keine Fledermaus, ist das ein Befund – sonst könnte der Modus unbemerkt nichts mehr prüfen.
+**Untergrenzen:** Wird in einem Seed kein jagender Ghul oder kein Gorm beobachtet, oder über alle Seeds keine Fledermaus, ist das ein Befund – sonst könnte der Modus unbemerkt nichts mehr prüfen. Dasselbe gilt, wenn der bewegte Spieler in einem Seed nie von seinem Platz wegkommt, nie springt oder nie ausweicht.
 
-**Längster Stillstand** (#699): Am Ende steht je Gegnerart, wie viele beobachtet wurden und wie lange der längste Stillstand ohne Angriff unter der Schwelle war – mit Gegner und Nummer, Seed und Ort (Raum, an der Tür oder in der Mitte), der Schwelle und wie viele Ticks bis zu ihr fehlten. Liegt eine Gegnerart knapp darunter, lässt sich der Fall so ohne Suchen mit genau diesem Seed nachspielen:
+**Längster Stillstand** (#699): Am Ende steht je Gegnerart, wie viele beobachtet wurden und wie lange der längste Stillstand ohne Angriff unter der Schwelle war – mit Gegner und Nummer, Seed und Ort (Raum, an der Tür, in der Mitte oder in der Mitte in Bewegung), der Schwelle und wie viele Ticks bis zu ihr fehlten. Liegt eine Gegnerart knapp darunter, lässt sich der Fall so ohne Suchen mit genau diesem Seed nachspielen:
 
 ```
-stuck: ghoul: 3078 watched, longest still without an attack 188 ticks (ghoul 33, seed 11, room 12 in the middle), hangs from 192 ticks (4 short)
+stuck: ghoul: 2653 watched, longest still without an attack 185 ticks (ghoul 39, seed 6, room 15 in the middle), hangs from 192 ticks (7 short)
 ```
 
-Gleich lange Stillstände nennen den ersten, also den kleinsten Seed des Laufs. Ticks, in denen ein Ghul an einen anderen Gegner gedrückt steht (siehe oben), zählen hier nicht mit; ein Ghul, der sich erst kurz vor dem Ende seines Stillstands vom Nachbarn löst, aber schon. So einer ist der Ghul von Seed 11: Mit der Schwelle auf 182, 144 oder 96 Ticks herabgesetzt stand er beim Erreichen gedrückt und wurde kein Befund (#699). Ausgewertet wird in `LongestStillSpells` (`src/SilverAndAsh.Core/Diagnostics/`), getestet in `LongestStillSpellsTests`.
+Gleich lange Stillstände nennen den ersten, also den kleinsten Seed des Laufs. Ticks, in denen ein Ghul im obigen Sinn hinter einem Gegner wartet, zählen hier nicht mit; ein Ghul, der sich erst kurz vor dem Ende seines Stillstands vom Nachbarn löst, aber schon. So einer war beim Stand von #699 der Ghul von Seed 11: Mit der Schwelle auf 182, 144 oder 96 Ticks herabgesetzt stand er beim Erreichen gedrückt und wurde kein Befund (#699). Ausgewertet wird in `LongestStillSpells` (`src/SilverAndAsh.Core/Diagnostics/`), getestet in `LongestStillSpellsTests`.
 
-**Dauer:** etwa 8 bis 10 Sekunden je Seed (40 Seeds etwa 6 min).
+**Die Ghul-Schwelle ist knapp:** In den Seeds 1..40 liegt der längste Stillstand eines Ghuls unter der Schwelle bei 185 Ticks, 7 unter den 192. Eine Änderung an Ghul oder Level kann daraus einen Befund machen; dann zuerst den genannten Seed nachspielen und den Ort ansehen, nicht `Margin` erhöhen.
+
+**Dauer:** etwa 25 Sekunden je Seed (40 Seeds etwa 15 min; mit zwei Läufen über je 20 Seeds nebeneinander etwa 8 min).
 
 Gegenproben (Issue #591; nach jeder neu bauen):
 
@@ -171,8 +179,25 @@ Gegenproben (Issue #591; nach jeder neu bauen):
 | Ghul kriecht nicht (`Ghoul.cs`: `Move(level, Facing * _ghoul.Speed, …)` → `Vector3.Zero`) | `stuck --seeds 1` | gefangen |
 | Fledermaus kreist, spuckt und stößt nicht (`Bat.cs`, Zustand `Circling`) | `stuck --seeds 1..3` | gefangen |
 | Gorm greift nie an (`Gorm.cs`: `ChooseAttack(…) ?? ChaseThrow(…)` → `null`) | `stuck --seeds 1` | gefangen |
-| Bot beobachtet nie einen jagenden Gegner (`HangingEnemies.cs`) | `stuck --seeds 1` | gefangen (Untergrenzen) |
+| Bot beobachtet nie einen jagenden Gegner (`HangingEnemies.cs`, `Observe`: `var hunting = …` → `false`) | `stuck --seeds 1` | gefangen (Untergrenzen: kein Ghul, kein Gorm, keine Fledermaus) |
 | Schwelle herabgesetzt (`HangingEnemies.cs`: `Margin` 2 → 0,3, beim Ghul 29 statt 192 Ticks, bei Gorm 135 statt 900; #699) | `stuck --seeds 11` | gefangen (45 Befunde, jeder mit „seed 11“) |
+| Bewegter Spieler steht still (`Moving` gibt immer `PlayerInput.None` zurück; #670) | `stuck --seeds 1` | gefangen (nie gesprungen, nie ausgewichen) |
+| Gruftwächter zählen nicht als Gegner (`Everyone` ohne `world.CryptWardens`; #670) | `stuck --seeds 1` | gefangen: Ghul 37 in Raum 11 gilt wieder als hängend (siehe unten) |
+
+Gegenproben zu #670 an den Tests (`dotnet test tests/SilverAndAsh.Core.Tests --filter "FullyQualifiedName~HangingEnemies"`, 12 Tests; Änderungen in `HangingEnemies.cs`):
+
+| Änderung | Rote Tests |
+|---|---|
+| `Justifies` → `true` (alte Regel: jede Berührung entschuldigt) | 4, darunter `TwoGhoulsCaughtAtOneEdge_…` |
+| `Justifies` nur `otherAttacked >= since` | 2, darunter `TwoGhoulsCaughtAtOneEdge_…` |
+| `Justifies` nur `otherDistance < ownDistance` | 1 (`Justifies`: ferner, hat angegriffen) |
+| `Justifies` → `false` (keine Ausnahme) | 5, darunter beide `…_Queues` |
+| `Watch.Walk` misst nur zum letzten Ort (alte Regel) | `AnEnemyGoingToAndFro_Hangs` |
+| `Watch.Walk` setzt `Since` bei neuem Ort nicht | `AnEnemyThatKeepsReachingNewGround_DoesNotHang` |
+| `Everyone` ohne `world.CryptWardens` | `AGhoulBehindACryptWardenThatStrikes_Queues` |
+| `Moving` gibt immer `PlayerInput.None` zurück | `WithAMovingPlayer_…`, `TheMovingPlayer_…` |
+
+**Ghul 37, Seed 1, Raum 11** (vor #670 als Befund gemeldet): kein Hänger im Spiel. Er stand hinter einem Gruftwächter an, der den Spieler angriff; der Modus kannte die Wächter nicht. Gegner weichen einander auf dem Weg nicht aus (`Core`), deshalb läuft ein Ghul genau von hinten gegen den Vordermann, bis der sich bewegt.
 
 ### Warum Reflection
 

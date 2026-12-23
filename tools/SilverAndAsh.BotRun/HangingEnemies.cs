@@ -11,12 +11,14 @@ namespace SilverAndAsh.BotRun;
 
 /// <summary>
 /// Mode "stuck": enemies that hang (issue #591). In every combat room the bot walks in until the arena seals, then
-/// stands still (it cannot die) first where it came in, then in the middle of the room; in the boss room the same with
-/// Gorm. Meanwhile it watches every enemy. One hangs if it is awake and hunting, sees a living player by its own rule
-/// (or is in the same room with him), and for <see cref="Kind.Ticks"/> ticks in a row moves less than its own body
-/// radius (flat) from where it was and starts no attack. The number of ticks comes from the balancing: the longest
-/// pause a healthy one of its kind takes standing still between two attacks, twice over. One instance is one run over all
-/// its seeds (no static state).
+/// stands still (it cannot die) first where it came in, then in the middle of the room, and then moves about there
+/// (<see cref="Moving"/>: walking, jumping, dodging, the same way every run); in the boss room the same with Gorm.
+/// Meanwhile it watches every enemy. One hangs if it is awake and hunting, sees a living player by its own rule (or is in
+/// the same room with him), and for <see cref="Kind.Ticks"/> ticks in a row starts no attack and reaches no new ground:
+/// it stays within its own body radius (flat) of places it has been since its last attack - so one going to and fro
+/// hangs as well as one standing. The number of ticks comes from the balancing: the longest pause a healthy one of its
+/// kind takes standing still between two attacks, twice over. One instance is one run over all its seeds (no static
+/// state).
 /// </summary>
 internal sealed class HangingEnemies
 {
@@ -25,6 +27,15 @@ internal sealed class HangingEnemies
 
     /// <summary>How many times the longest threshold of the room the bot stands at each place.</summary>
     private const int StandFor = 2;
+
+    /// <summary>The moving player: ticks he walks one way before he turns to the next of the four.</summary>
+    private const int StepTicks = 30;
+
+    /// <summary>The moving player: farther from where he started than this (m), he walks back.</summary>
+    private const float Leash = 3f;
+
+    /// <summary>Forward, right, back, left (by where he looks): a square, jumping into the second side and dodging into the fourth.</summary>
+    private static readonly Vector2[] Steps = [new(0f, 1f), new(1f, 0f), new(0f, -1f), new(-1f, 0f)];
 
     // Over all seeds of the run, per kind: how many were watched, and the longest still spell without an attack that
     // stayed below the threshold, with its seed and enemy - printed once at the end, so a threshold far too generous
@@ -37,7 +48,8 @@ internal sealed class HangingEnemies
     /// standing still between two attacks (seconds, from the balancing), its enemies in a world, whether it hunts
     /// (awake, not lurking, not flung away by a blow), whether it sees a player by its own rule, its state for the
     /// finding, and which of its events are an attack (the id of the enemy that attacked, else null). One that
-    /// <paramref name="Queues"/> may wait pressed against another enemy (ghouls walk up to a player one behind the other).
+    /// <paramref name="Queues"/> may wait pressed against another enemy that attacks or is nearer to the player (ghouls
+    /// walk up to a player one behind the other, see <see cref="Justifies"/>).
     /// </summary>
     private sealed record Kind(
         string Name,
@@ -123,22 +135,27 @@ internal sealed class HangingEnemies
     public void Run(LevelZero zero, int seed, Report report)
     {
         var probe = zero.NewRun(seed, Play.Balance);
-        var watched = new Dictionary<string, int>();
+        var seen = new Seen();
         foreach (var room in probe.Rooms.Where(room => room.Kind == RoomKind.Combat))
         {
-            report.Try($"seed {seed} room {room.Index}", () => InArena(zero, seed, room.Index, report, watched));
+            report.Try($"seed {seed} room {room.Index}", () => InArena(zero, seed, room.Index, report, seen));
         }
 
-        report.Try($"seed {seed} boss room", () => InBossRoom(zero, seed, report, watched));
+        report.Try($"seed {seed} boss room", () => InBossRoom(zero, seed, report, seen));
 
         // A mode that watches nobody must fail loudly, not end with "0 finding(s)" (PR #641): every level has ghouls
         // and Gorm. Bats are not in every level; they are checked over the whole run (PrintLongest).
         foreach (var kind in new[] { "ghoul", "Gorm" })
         {
-            report.Check(watched.GetValueOrDefault(kind) == 0, $"seed {seed} stuck: no {kind} watched while it hunted a player - the mode checks (almost) nothing");
+            report.Check(seen.Watched.GetValueOrDefault(kind) == 0, $"seed {seed} stuck: no {kind} watched while it hunted a player - the mode checks (almost) nothing");
         }
 
-        foreach (var (kind, count) in watched)
+        // The same for the moving player: if he no longer walks, jumps or dodges, that half of the mode checks nothing.
+        report.Check(seen.Walked == 0, $"seed {seed} stuck: the moving player never walked away from where he started");
+        report.Check(seen.Jumps == 0, $"seed {seed} stuck: the moving player never jumped");
+        report.Check(seen.Dodges == 0, $"seed {seed} stuck: the moving player never dodged");
+
+        foreach (var (kind, count) in seen.Watched)
         {
             _watched[kind] = _watched.GetValueOrDefault(kind) + count;
         }
@@ -156,8 +173,8 @@ internal sealed class HangingEnemies
         }
     }
 
-    /// <summary>Walks into the combat room until it seals, then stands where it came in and in the middle.</summary>
-    private void InArena(LevelZero zero, int seed, int roomIndex, Report report, Dictionary<string, int> watched)
+    /// <summary>Walks into the combat room until it seals, then stands where it came in and in the middle, then moves there.</summary>
+    private void InArena(LevelZero zero, int seed, int roomIndex, Report report, Seen seen)
     {
         var world = zero.NewRun(seed, Play.Balance);
         var room = world.Rooms[roomIndex];
@@ -181,13 +198,14 @@ internal sealed class HangingEnemies
 
         report.Count("arenas played");
         var place = new Place(seed, $"room {roomIndex}");
-        Stand(play, report, place, "at the door", room, watched);
+        Stand(play, report, place, "at the door", room, seen, _ => PlayerInput.None);
         play.PlaceAt(Middle(world, room));
-        Stand(play, report, place, "in the middle", room, watched);
+        Stand(play, report, place, "in the middle", room, seen, _ => PlayerInput.None);
+        StandMoving(play, report, place, "in the middle, moving", room, seen);
     }
 
-    /// <summary>Opens the boss door, walks in until the fight starts, then stands where it came in and in the middle.</summary>
-    private void InBossRoom(LevelZero zero, int seed, Report report, Dictionary<string, int> watched)
+    /// <summary>Opens the boss door, walks in until the fight starts, then stands and moves as in an arena.</summary>
+    private void InBossRoom(LevelZero zero, int seed, Report report, Seen seen)
     {
         var world = zero.NewRun(seed, Play.Balance);
         var play = new Play(world, report, $"seed {seed} boss room");
@@ -199,9 +217,10 @@ internal sealed class HangingEnemies
 
         report.Count("boss rooms played");
         var place = new Place(seed, "boss room");
-        Stand(play, report, place, "at the boss door", site.Boss, watched);
+        Stand(play, report, place, "at the boss door", site.Boss, seen, _ => PlayerInput.None);
         play.PlaceAt(Middle(world, site.Boss));
-        Stand(play, report, place, "in the middle", site.Boss, watched);
+        Stand(play, report, place, "in the middle", site.Boss, seen, _ => PlayerInput.None);
+        StandMoving(play, report, place, "in the middle, moving", site.Boss, seen);
     }
 
     /// <summary>The floor cell of <paramref name="room"/> nearest its middle.</summary>
@@ -218,10 +237,43 @@ internal sealed class HangingEnemies
     }
 
     /// <summary>
-    /// Stands still for <see cref="StandFor"/> times the longest threshold of the enemies there and watches every one of
-    /// them, tick by tick.
+    /// The input of the moving player in <paramref name="tick"/> of his stay round <paramref name="spot"/>: round a
+    /// square (<see cref="Steps"/>), with a jump and a dodge in every round; too far away, he walks back. No chance in
+    /// it: the same world gives the same way.
     /// </summary>
-    private void Stand(Play play, Report report, Place place, string where, RoomState room, Dictionary<string, int> watched)
+    internal static PlayerInput Moving(Play play, Vector3 spot, int tick)
+    {
+        var step = tick / StepTicks % Steps.Length;
+        var starts = tick % StepTicks == 0;
+        var move = Steps[step];
+        if (Play.Distance(play.World.Player.Position, spot) > Leash)
+        {
+            play.Face(spot);
+            move = Play.Forward.Move;
+        }
+
+        return PlayerInput.None with { Move = move, Jump = starts && step == 1, Dash = starts && step == 3 };
+    }
+
+    /// <summary>Like <see cref="Stand"/>, but the player moves about (<see cref="Moving"/>) round where he is now.</summary>
+    internal void StandMoving(Play play, Report report, Place place, string where, RoomState room, Seen seen)
+    {
+        var spot = play.World.Player.Position;
+        var first = play.Events.Count;
+        Stand(play, report, place, where, room, seen, tick =>
+        {
+            seen.Walked += Play.Distance(play.World.Player.Position, spot) > 1f ? 1 : 0;
+            return Moving(play, spot, tick);
+        });
+        seen.Jumps += play.Events.Skip(first).OfType<PlayerJumped>().Count();
+        seen.Dodges += play.Events.Skip(first).OfType<PlayerDodged>().Count();
+    }
+
+    /// <summary>
+    /// Plays <see cref="StandFor"/> times the longest threshold of the enemies there, with the player's input from
+    /// <paramref name="input"/> (by the tick of the stay), and watches every one of them, tick by tick.
+    /// </summary>
+    internal void Stand(Play play, Report report, Place place, string where, RoomState room, Seen seen, Func<int, PlayerInput> input)
     {
         var world = play.World;
         var watches = Kinds.SelectMany(kind => kind.All(world).Where(enemy => !IsDead(enemy)).Select(enemy => new Watch(kind, enemy, kind.Ticks(world.Balance)))).ToList();
@@ -233,6 +285,7 @@ internal sealed class HangingEnemies
         }
 
         var ticks = StandFor * inRoom.Max(watch => watch.Threshold);
+        var lastAttack = new Dictionary<int, long>();
         var spot = place with { Name = $"{place.Name} {where}" };
         foreach (var watch in watches)
         {
@@ -241,39 +294,45 @@ internal sealed class HangingEnemies
 
         for (var i = 0; i < ticks; i++)
         {
-            play.Tick(PlayerInput.None);
-            var attacked = world.Events.Select(ev => Kinds.Select(kind => kind.Attacked(ev)).FirstOrDefault(id => id is not null)).OfType<int>().ToHashSet();
+            play.Tick(input(i));
+            foreach (var id in world.Events.Select(Attacker).OfType<int>())
+            {
+                lastAttack[id] = world.Ticks;
+            }
+
             foreach (var watch in watches)
             {
-                Observe(play, report, spot, where, watch, attacked);
+                Observe(play, report, spot, where, watch, lastAttack);
             }
         }
 
         foreach (var watch in watches.Where(watch => watch.WasWatched))
         {
-            watched[watch.Kind.Name] = watched.GetValueOrDefault(watch.Kind.Name) + 1;
+            seen.Watched[watch.Kind.Name] = seen.Watched.GetValueOrDefault(watch.Kind.Name) + 1;
         }
     }
 
-    private void Observe(Play play, Report report, Place place, string where, Watch watch, HashSet<int> attacked)
+    private void Observe(Play play, Report report, Place place, string where, Watch watch, Dictionary<int, long> lastAttack)
     {
         var world = play.World;
         var enemy = watch.Enemy;
         var at = enemy.Body.Position;
         var hunting = enemy.IsHittable && !world.IsAsleep(enemy) && watch.Kind.Hunts(enemy);
         var prey = hunting ? world.Players.FirstOrDefault(player => !player.IsDead && (watch.Kind.Sees(world, enemy, player) || SameRoom(world, at, player.Position))) : null;
-        if (prey is null || attacked.Contains(enemy.Id) || Play.Distance(at, watch.Anchor) > watch.Kind.Radius)
+        if (prey is null || lastAttack.GetValueOrDefault(enemy.Id, -1) == world.Ticks)
         {
             watch.Restart(world);
             return;
         }
 
+        watch.Walk(world);
         watch.WasWatched = true;
         var spell = new StillSpell(watch.Kind.Name, place.Seed, place.Name, enemy.Id, (int)(world.Ticks - watch.Since), watch.Threshold);
         var still = spell.Ticks;
+        var queues = watch.Kind.Queues && Queued(world, enemy, prey, watch.Since, lastAttack);
         if (!spell.Hangs)
         {
-            if (!watch.Kind.Queues || !Crowded(world, enemy))
+            if (!queues)
             {
                 _longest.Record(spell);
             }
@@ -281,9 +340,10 @@ internal sealed class HangingEnemies
             return;
         }
 
-        // A ghoul queuing behind another one that strikes, pressed against it, waits its turn; it does not hang. Counted,
-        // so a level where that happens a lot still shows. A bat flies round the others, Gorm is alone.
-        if (watch.Kind.Queues && Crowded(world, enemy))
+        // A ghoul queuing behind an enemy that strikes, or one nearer to the player, pressed against it, waits its turn; it
+        // does not hang. Counted, so a level where that happens a lot still shows. A bat flies round the others, Gorm is
+        // alone.
+        if (queues)
         {
             report.Count($"{watch.Kind.Name}: stood {watch.Threshold} ticks pressed against another enemy (not counted as hanging)");
             watch.Restart(world);
@@ -294,9 +354,9 @@ internal sealed class HangingEnemies
         {
             watch.Reported = true;
             var cell = Play.Cell(at);
-            var others = Kinds.SelectMany(kind => kind.All(world)).Where(other => other != enemy && !IsDead(other)).Select(other => Play.Distance(other.Body.Position, at)).DefaultIfEmpty(float.PositiveInfinity).Min();
+            var others = Everyone(world).Where(other => other != enemy && !IsDead(other)).Select(other => Play.Distance(other.Body.Position, at)).DefaultIfEmpty(float.PositiveInfinity).Min();
             report.Finding(string.Create(CultureInfo.InvariantCulture,
-                $"{play.Context} ({where}): {watch.Kind.Name} {enemy.Id} hangs from tick {watch.Since} to {world.Ticks}: moved less than {watch.Kind.Radius:0.00} m for {still} ticks without an attack, state {watch.Kind.State(enemy)}, at ({at.X:0.00}, {at.Y:0.00}, {at.Z:0.00}) cell {cell.X},{cell.Z}, player at ({prey.Position.X:0.00}, {prey.Position.Z:0.00}) {Play.Distance(prey.Position, at):0.00} m away, {(float.IsInfinity(others) ? "no other enemy" : "next enemy " + others.ToString("0.00", CultureInfo.InvariantCulture) + " m away")}"));
+                $"{play.Context} ({where}): {watch.Kind.Name} {enemy.Id} hangs from tick {watch.Since} to {world.Ticks}: no new ground (within {watch.Kind.Radius:0.00} m of where it had been) for {still} ticks without an attack, state {watch.Kind.State(enemy)}, at ({at.X:0.00}, {at.Y:0.00}, {at.Z:0.00}) cell {cell.X},{cell.Z}, player at ({prey.Position.X:0.00}, {prey.Position.Z:0.00}) {Play.Distance(prey.Position, at):0.00} m away, {(float.IsInfinity(others) ? "no other enemy" : "next enemy " + others.ToString("0.00", CultureInfo.InvariantCulture) + " m away")}"));
         }
     }
 
@@ -304,19 +364,44 @@ internal sealed class HangingEnemies
     {
         Ghoul ghoul => ghoul.IsDead,
         Bat bat => bat.IsDead,
+        CryptWarden warden => warden.IsDead,
         Gorm gorm => gorm.IsDead,
         _ => !enemy.IsHittable,
     };
 
-    // Its body touches that of another living enemy (with 5 cm to spare; a bat flying over a ghoul does not touch it).
-    private static bool Crowded(GameWorld world, ITarget enemy)
+    // Every enemy of the world, also the crypt wardens: they are not watched, but a ghoul may queue behind one.
+    private static IEnumerable<ITarget> Everyone(GameWorld world) => Kinds.SelectMany(kind => kind.All(world)).Concat(world.CryptWardens);
+
+    // The id of the enemy whose attack the event is, else null.
+    private static int? Attacker(GameEvent ev) => ev switch
+    {
+        CryptWardenWindUp w => w.WardenId,
+        CryptWardenStruck s => s.WardenId,
+        CryptWardenRingWindUp w => w.WardenId,
+        CryptWardenRingReleased r => r.WardenId,
+        _ => Kinds.Select(kind => kind.Attacked(ev)).FirstOrDefault(id => id is not null),
+    };
+
+    // It waits its turn behind one of the enemies its body touches (with 5 cm to spare; a bat flying over a ghoul does
+    // not touch it) that gives it a reason to (<see cref="Justifies"/>).
+    private static bool Queued(GameWorld world, ITarget enemy, Player prey, long since, Dictionary<int, long> lastAttack)
     {
         var body = enemy.Body;
-        return Kinds.SelectMany(kind => kind.All(world)).Any(other => other != enemy && !IsDead(other)
+        var own = Play.Distance(body.Position, prey.Position);
+        return Everyone(world).Any(other => other != enemy && !IsDead(other)
             && Play.Distance(other.Body.Position, body.Position) < body.Radius + other.Body.Radius + 0.05f
             && other.Body.Position.Y < body.Position.Y + body.Height
-            && body.Position.Y < other.Body.Position.Y + other.Body.Height);
+            && body.Position.Y < other.Body.Position.Y + other.Body.Height
+            && Justifies(own, Play.Distance(other.Body.Position, prey.Position), lastAttack.TryGetValue(other.Id, out var at) ? at : null, since));
     }
+
+    /// <summary>
+    /// Whether the touched enemy is a reason to wait: it attacked itself since the waiting one reached new ground or
+    /// attacked (<paramref name="since"/>), or it is nearer to the player. Two ghouls caught at one edge of which neither
+    /// strikes are no queue: the one in front has nobody to wait for.
+    /// </summary>
+    internal static bool Justifies(float ownDistance, float otherDistance, long? otherAttacked, long since) =>
+        otherAttacked >= since || otherDistance < ownDistance;
 
     // Both in the same room (by the cells under their feet).
     private static bool SameRoom(GameWorld world, Vector3 a, Vector3 b)
@@ -326,9 +411,22 @@ internal sealed class HangingEnemies
     }
 
     /// <summary>Where the bot stands: the seed and the place, e.g. "room 4" or, while it stands, "room 4 at the door".</summary>
-    private readonly record struct Place(int Seed, string Name);
+    internal readonly record struct Place(int Seed, string Name);
 
-    /// <summary>One enemy being watched: where and since which world tick it has stood still without an attack.</summary>
+    /// <summary>What one seed has seen: the enemies watched per kind, and what the moving player did.</summary>
+    internal sealed class Seen
+    {
+        public Dictionary<string, int> Watched { get; } = [];
+
+        /// <summary>Ticks in which the moving player was more than a metre from where he started.</summary>
+        public int Walked { get; set; }
+
+        public int Jumps { get; set; }
+
+        public int Dodges { get; set; }
+    }
+
+    /// <summary>One enemy being watched: the ground it has been on, and since which world tick it has reached no new one.</summary>
     private sealed class Watch(Kind kind, ITarget enemy, int threshold)
     {
         public Kind Kind => kind;
@@ -337,7 +435,8 @@ internal sealed class HangingEnemies
 
         public int Threshold => threshold;
 
-        public Vector3 Anchor { get; private set; }
+        // Places it has been since the last restart, each more than its radius from all the others.
+        private readonly List<Vector3> _ground = [];
 
         public long Since { get; private set; }
 
@@ -347,8 +446,20 @@ internal sealed class HangingEnemies
 
         public void Restart(GameWorld world)
         {
-            Anchor = enemy.Body.Position;
+            _ground.Clear();
+            _ground.Add(enemy.Body.Position);
             Since = world.Ticks;
+        }
+
+        /// <summary>Takes in where it is now: more than its radius from everywhere it has been, it starts anew.</summary>
+        public void Walk(GameWorld world)
+        {
+            var at = enemy.Body.Position;
+            if (_ground.TrueForAll(place => Play.Distance(at, place) > kind.Radius))
+            {
+                _ground.Add(at);
+                Since = world.Ticks;
+            }
         }
     }
 }
