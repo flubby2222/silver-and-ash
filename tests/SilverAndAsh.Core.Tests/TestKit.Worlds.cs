@@ -22,7 +22,8 @@ internal static partial class TestKit
     /// <summary>
     /// The world of <see cref="GormHallMap"/> (or of <paramref name="level"/>, laid out the same way) with its two rooms and
     /// the boss door between them. <paramref name="inHall"/> picks the cells of the hall's rectangle that belong to the boss
-    /// room (all of them by default).
+    /// room (all of them by default). What tests rely on is held by <c>TestKitWorldTests</c>. The default seed is arbitrary:
+    /// no test may depend on it - one that needs a certain seed passes it.
     /// </summary>
     public static GameWorld GormHallWorld(
         Level? level = null, int seed = 1, Balance? balance = null, Func<(int X, int Z), bool>? inHall = null)
@@ -39,6 +40,8 @@ internal static partial class TestKit
 
     /// <summary>
     /// Opens the boss door of a <see cref="GormHallWorld"/> and walks in until the boss room seals (at most three seconds).
+    /// It stops in the tick the room seals and fails if it never does. How fast it walks (full input) and the limit of three
+    /// seconds are arbitrary: no test may depend on them.
     /// </summary>
     public static void EnterGormHall(GameWorld world)
     {

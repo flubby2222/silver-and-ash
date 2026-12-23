@@ -288,7 +288,7 @@ public class BatBehaviourTests
     public void After_the_dive_it_rises_and_circles_again()
     {
         // A tough player: this is about the flight, and a dead player would leave the bat lurking.
-        var world = new GameWorld(BigRoom, balance: Balance.Default with { Player = Balance.Default.Player with { MaxHealth = 100_000 } });
+        var world = new GameWorld(BigRoom, balance: Tough);
         var bat = world.Bats[0];
         RunUntil(world, PlayerInput.None, e => e is BatScreeched, 7 * Second);
         RunUntil(world, PlayerInput.None, e => e is BatBit, 2 * Second);
