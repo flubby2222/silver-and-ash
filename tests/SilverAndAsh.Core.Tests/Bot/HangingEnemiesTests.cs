@@ -103,6 +103,27 @@ public class HangingEnemiesTests
     }
 
     [Fact]
+    public void AGhoulBehindACryptWardenThatOnlyStands_Hangs()
+    {
+        var hall = HallWith(ghouls: 1, wardens: 1);
+        var ghoul = hall.World.Ghouls[0];
+        var warden = hall.World.CryptWardens[0];
+
+        // Both held, the warden awake but too far for its blow (2.1 m) and its ring (5 m), the ghoul against its back.
+        hall.Stand(_ =>
+        {
+            Play.PlaceEnemyAt(warden, hall.At(6f));
+            Play.PlaceEnemyAt(ghoul, Behind(hall, warden, ghoul));
+            return PlayerInput.None;
+        });
+
+        // The mode does not watch wardens: were its place in front enough, neither of the two would ever be reported.
+        Assert.Equal(CryptWardenState.Advancing, warden.State);
+        Assert.DoesNotContain(hall.Play.Events, ev => ev is CryptWardenWindUp or CryptWardenRingWindUp);
+        Assert.Equal(1, hall.Report.Findings);
+    }
+
+    [Fact]
     public void AnEnemyGoingToAndFro_Hangs()
     {
         var hall = HallWith(ghouls: 1);

@@ -48,8 +48,8 @@ internal sealed class HangingEnemies
     /// standing still between two attacks (seconds, from the balancing), its enemies in a world, whether it hunts
     /// (awake, not lurking, not flung away by a blow), whether it sees a player by its own rule, its state for the
     /// finding, and which of its events are an attack (the id of the enemy that attacked, else null). One that
-    /// <paramref name="Queues"/> may wait pressed against another enemy that attacks or is nearer to the player (ghouls
-    /// walk up to a player one behind the other, see <see cref="Justifies"/>).
+    /// <paramref name="Queues"/> may wait pressed against another enemy that attacks, or against a watched one that is
+    /// nearer to the player (ghouls walk up to a player one behind the other, see <see cref="Justifies"/>).
     /// </summary>
     private sealed record Kind(
         string Name,
@@ -340,7 +340,7 @@ internal sealed class HangingEnemies
             return;
         }
 
-        // A ghoul queuing behind an enemy that strikes, or one nearer to the player, pressed against it, waits its turn; it
+        // A ghoul pressed against an enemy that strikes, or a watched one nearer to the player, waits its turn; it
         // does not hang. Counted, so a level where that happens a lot still shows. A bat flies round the others, Gorm is
         // alone.
         if (queues)
@@ -392,13 +392,19 @@ internal sealed class HangingEnemies
             && Play.Distance(other.Body.Position, body.Position) < body.Radius + other.Body.Radius + 0.05f
             && other.Body.Position.Y < body.Position.Y + body.Height
             && body.Position.Y < other.Body.Position.Y + other.Body.Height
-            && Justifies(own, Play.Distance(other.Body.Position, prey.Position), lastAttack.TryGetValue(other.Id, out var at) ? at : null, since));
+            && Justifies(own, Nearness(other, prey), lastAttack.TryGetValue(other.Id, out var at) ? at : null, since));
     }
+
+    // How far the touched enemy is from the player, as a reason to wait. Standing nearer counts only for an enemy the
+    // mode watches itself: if that one hangs too, it is reported. A crypt warden is not watched - were its place enough,
+    // a warden and a ghoul behind it could both hang unreported. It is a reason only once it has attacked.
+    private static float Nearness(ITarget other, Player prey) =>
+        other is CryptWarden ? float.PositiveInfinity : Play.Distance(other.Body.Position, prey.Position);
 
     /// <summary>
     /// Whether the touched enemy is a reason to wait: it attacked itself since the waiting one reached new ground or
-    /// attacked (<paramref name="since"/>), or it is nearer to the player. Two ghouls caught at one edge of which neither
-    /// strikes are no queue: the one in front has nobody to wait for.
+    /// attacked (<paramref name="since"/>), or it is nearer to the player (<see cref="Nearness"/>). Two ghouls caught at
+    /// one edge of which neither strikes are no queue: the one in front has nobody to wait for.
     /// </summary>
     internal static bool Justifies(float ownDistance, float otherDistance, long? otherAttacked, long since) =>
         otherAttacked >= since || otherDistance < ownDistance;

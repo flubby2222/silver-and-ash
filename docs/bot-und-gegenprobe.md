@@ -144,7 +144,7 @@ Der Modus `stuck` (Issue #591, geschärft in #670) sucht Gegner, die einen Spiel
 
 - Der bewegte Spieler bleibt nahe an seinem Platz. Wer erst hängt, wenn ein Spieler weit flieht, etwa beim Umweg um eine Säule quer durch den Raum, fällt hier nicht auf.
 - Pendeln: Gemessen wird neues Gelände. Ein Gegner, der zwischen Orten hin und her läuft, die er schon kennt, hängt. Wandert aber die Mitte seines Pendelns oder wächst der Ausschlag (mehr als ein Körperradius über alles Bisherige hinaus), zählt jeder solche Schritt als Fortschritt, und die Messung beginnt neu.
-- Gruftwächter beobachtet der Modus nicht. Er kennt sie nur als Gegner, hinter dem ein Ghul warten darf.
+- Gruftwächter beobachtet der Modus nicht; ein hängender Wächter wird nicht gemeldet. Er kennt sie nur als Gegner, hinter dem ein Ghul warten darf, wenn der Wächter im Fenster angegriffen hat.
 
 **Wann ein Gegner hängt:** Er lebt, ist treffbar, schläft nicht und jagt (Ghul und Fledermaus nicht mehr lauernd und nicht im Rückstoß; Gorm immer). Er sieht einen lebenden Spieler nach seiner eigenen Sichtregel oder steht mit ihm im selben Raum. Und er erreicht `N` Ticks lang kein neues Gelände (flach gemessen: jeder Ort liegt höchstens einen eigenen Körperradius von einem Ort entfernt, an dem er seit dem letzten Angriff schon war) und löst keines seiner Angriffsereignisse aus (#670; davor zählte nur die Entfernung zum letzten Ankerpunkt, wer einen Meter hin und her lief, fiel nicht auf). Jeder Befund nennt Seed, Raum, Ticks, Gegner mit Nummer, Zustand, Ort mit Zelle, den Abstand zum Spieler und zum nächsten Gegner.
 
@@ -156,7 +156,7 @@ Der Modus `stuck` (Issue #591, geschärft in #670) sucht Gegner, die einen Spiel
 | Fledermaus | `SpitInterval` + `SpitWindUpTime` + `ScreechTime` + `CircleHeightMax` / `ClimbSpeed` + `RepathTime` | 472 Ticks |
 | Gorm | `HammerWindUp` + `ShockwaveRadius` / `ShockwaveSpeed` + `StuckTime` + `PauseTime` + `RoarTime` + `RepathTime` | 960 Ticks |
 
-**Anstehende Ghule:** Ghule drängen sich vor einem Spieler; wer hinter einem anderen wartet, hängt nicht. Steht ein Ghul bei Erreichen der Schwelle an einen anderen lebenden Gegner (Ghul, Fledermaus, Gorm oder Gruftwächter) gedrückt, gilt das nur dann als Warten, wenn dieser andere im selben Fenster selbst angegriffen hat oder näher am Spieler steht (#670, `HangingEnemies.Justifies`). Dann zählt der Bot „pressed against another enemy (not counted as hanging)“ und misst neu. Bleiben zwei Ghule an derselben Kante hängen, meldet er den vorderen; der hintere wartet auf ihn. Fledermaus und Gorm haben keine solche Ausnahme.
+**Anstehende Ghule:** Ghule drängen sich vor einem Spieler; wer hinter einem anderen wartet, hängt nicht. Steht ein Ghul bei Erreichen der Schwelle an einen anderen lebenden Gegner (Ghul, Fledermaus, Gorm oder Gruftwächter) gedrückt, gilt das nur dann als Warten, wenn dieser andere im selben Fenster selbst angegriffen hat oder näher am Spieler steht (#670, `HangingEnemies.Justifies`). „Näher am Spieler“ zählt nur bei Gegnern, die der Modus selbst beobachtet (Ghul, Fledermaus, Gorm): Hängt der Vordermann, wird er gemeldet. Ein Gruftwächter zählt erst, wenn er angegriffen hat; sonst blieben ein hängender Wächter und der Ghul hinter ihm beide ungemeldet. Dann zählt der Bot „pressed against another enemy (not counted as hanging)“ und misst neu. Bleiben zwei Ghule an derselben Kante hängen, meldet er den vorderen; der hintere wartet auf ihn. Fledermaus und Gorm haben keine solche Ausnahme.
 
 **Untergrenzen:** Wird in einem Seed kein jagender Ghul oder kein Gorm beobachtet, oder über alle Seeds keine Fledermaus, ist das ein Befund – sonst könnte der Modus unbemerkt nichts mehr prüfen. Dasselbe gilt, wenn der bewegte Spieler in einem Seed nie von seinem Platz wegkommt, nie springt oder nie ausweicht.
 
@@ -180,21 +180,22 @@ Gegenproben (Issue #591; nach jeder neu bauen):
 | Fledermaus kreist, spuckt und stößt nicht (`Bat.cs`, Zustand `Circling`) | `stuck --seeds 1..3` | gefangen |
 | Gorm greift nie an (`Gorm.cs`: `ChooseAttack(…) ?? ChaseThrow(…)` → `null`) | `stuck --seeds 1` | gefangen |
 | Bot beobachtet nie einen jagenden Gegner (`HangingEnemies.cs`, `Observe`: `var hunting = …` → `false`) | `stuck --seeds 1` | gefangen (Untergrenzen: kein Ghul, kein Gorm, keine Fledermaus) |
-| Schwelle herabgesetzt (`HangingEnemies.cs`: `Margin` 2 → 0,3, beim Ghul 29 statt 192 Ticks, bei Gorm 135 statt 900; #699) | `stuck --seeds 11` | gefangen (45 Befunde, jeder mit „seed 11“) |
+| Schwelle herabgesetzt (`HangingEnemies.cs`: `Margin` 2 → 0,3, beim Ghul 29 statt 192 Ticks, bei Gorm 144 statt 960; #699) | `stuck --seeds 11` | gefangen (80 Befunde, jeder mit „seed 11“) |
 | Bewegter Spieler steht still (`Moving` gibt immer `PlayerInput.None` zurück; #670) | `stuck --seeds 1` | gefangen (nie gesprungen, nie ausgewichen) |
 | Gruftwächter zählen nicht als Gegner (`Everyone` ohne `world.CryptWardens`; #670) | `stuck --seeds 1` | gefangen: Ghul 37 in Raum 11 gilt wieder als hängend (siehe unten) |
 
-Gegenproben zu #670 an den Tests (`dotnet test tests/SilverAndAsh.Core.Tests --filter "FullyQualifiedName~HangingEnemies"`, 12 Tests; Änderungen in `HangingEnemies.cs`):
+Gegenproben zu #670 an den Tests (`dotnet test tests/SilverAndAsh.Core.Tests --filter "FullyQualifiedName~HangingEnemies"`, 13 Tests; Änderungen in `HangingEnemies.cs`):
 
 | Änderung | Rote Tests |
 |---|---|
-| `Justifies` → `true` (alte Regel: jede Berührung entschuldigt) | 4, darunter `TwoGhoulsCaughtAtOneEdge_…` |
+| `Justifies` → `true` (alte Regel: jede Berührung entschuldigt) | 5, darunter `TwoGhoulsCaughtAtOneEdge_…` |
 | `Justifies` nur `otherAttacked >= since` | 2, darunter `TwoGhoulsCaughtAtOneEdge_…` |
-| `Justifies` nur `otherDistance < ownDistance` | 1 (`Justifies`: ferner, hat angegriffen) |
+| `Justifies` nur `otherDistance < ownDistance` | 2 (`Justifies`: ferner, hat angegriffen; `AGhoulBehindACryptWardenThatStrikes_Queues`) |
 | `Justifies` → `false` (keine Ausnahme) | 5, darunter beide `…_Queues` |
 | `Watch.Walk` misst nur zum letzten Ort (alte Regel) | `AnEnemyGoingToAndFro_Hangs` |
 | `Watch.Walk` setzt `Since` bei neuem Ort nicht | `AnEnemyThatKeepsReachingNewGround_DoesNotHang` |
 | `Everyone` ohne `world.CryptWardens` | `AGhoulBehindACryptWardenThatStrikes_Queues` |
+| `Nearness`: auch der Gruftwächter entschuldigt durch seine Nähe | `AGhoulBehindACryptWardenThatOnlyStands_Hangs` |
 | `Moving` gibt immer `PlayerInput.None` zurück | `WithAMovingPlayer_…`, `TheMovingPlayer_…` |
 
 **Ghul 37, Seed 1, Raum 11** (vor #670 als Befund gemeldet): kein Hänger im Spiel. Er stand hinter einem Gruftwächter an, der den Spieler angriff; der Modus kannte die Wächter nicht. Gegner weichen einander auf dem Weg nicht aus (`Core`), deshalb läuft ein Ghul genau von hinten gegen den Vordermann, bis der sich bewegt.
