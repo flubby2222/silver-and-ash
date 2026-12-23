@@ -209,12 +209,15 @@ def leather(seed, ramp=None, thread=True):
     return paint
 
 
-def cord(seed):
+def cord():
+    """Sehne der Armbrust: nur quer zur Sehne schattiert, entlang gleichmaessig. Die Sehne ist im Spiel 2 bis 4 Pixel dick;
+    jeder Wechsel entlang (die Windungen der ersten Fassung) liest sich dort als gestrichelte Linie (#1378).
+    Stab mit 4 Seiten (rod): u < 0,5 sind die oberen Flaechen (Licht von oben), u >= 0,5 die unteren; an beiden Enden
+    eine Stufe dunkler (Verdeckung an Wippenspitze und Nocke)."""
     def paint(U, V_):
-        h, w = U.shape
-        turn = (V_ * 9 + U) % 1.0
-        f = np.where(turn < 0.20, 0.0, 0.35 + 0.5 * np.sin((turn - 0.20) / 0.80 * math.pi) + 0.15 * (N(h, w, 6, 6, seed) - 0.5))
-        return step(np.stack([HOLZ[1], HOLZ[2], HOLZ[3], HOLZ[4], HOLZ[5]]), np.clip(f, 0, 0.99))
+        i = np.where(U < 0.5, 6, 4)
+        i = i - ((V_ < 0.07) | (V_ > 0.93)).astype(int)
+        return HOLZ[i]
     return paint
 
 
@@ -347,7 +350,7 @@ def long_painters():
 
 def cross_painters():
     return {"iron": iron(21), "dark": dark(23), "silver": silver(27), "gold": brass(29),
-            "wood": wood(HOLZ[1:7], 211, knots=2), "grip": leather(31), "bone": bone(33), "stake": stake(35), "cord": cord(37)}
+            "wood": wood(HOLZ[1:7], 211, knots=2), "grip": leather(31), "bone": bone(33), "stake": stake(35), "cord": cord()}
 
 
 def knife_painters():

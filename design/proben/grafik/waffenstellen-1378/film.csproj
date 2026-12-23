@@ -1,0 +1,13 @@
+<!-- Nur Bildwerkzeug, NICHT fuer main. Bauen aus einem Ordner ausserhalb von design/ (sonst landen bin/obj hier):
+     dotnet build film.csproj -p:CoreDll=<Pfad zu SilverAndAsh.Core.dll> -o <Ordner> -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Film</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SilverAndAsh.Core" HintPath="$(CoreDll)" Private="false" />
+  </ItemGroup>
+</Project>
