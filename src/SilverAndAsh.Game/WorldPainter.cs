@@ -81,6 +81,32 @@ internal sealed class WorldPainter : IDisposable
     // A deep wall niche without its model leaves no hole in the wall face (issue #553).
     private Level LevelToDraw() => wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures);
 
+    // PROBE #982: SA_CAM="yaw,distance,height,targetHeight" - a camera that stands still beside Gorm (yaw 0: in front).
+    private static readonly string? ProbeSpec = Environment.GetEnvironmentVariable("SA_CAM");
+    private object? _probeWorld;
+    private Vector3 _probeAt;
+    private Vector3 _probeTarget;
+
+    private void ProbeCamera(ref Camera3D camera)
+    {
+        if (ProbeSpec is null || session.GameWorld.Gorm is not { } gorm)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(_probeWorld, session.GameWorld))
+        {
+            var v = ProbeSpec.Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var yaw = MathF.Atan2(gorm.Facing.X, gorm.Facing.Z) + (v[0] * MathF.PI / 180f);
+            _probeAt = gorm.Position + new Vector3(MathF.Sin(yaw) * v[1], v[2], MathF.Cos(yaw) * v[1]);
+            _probeTarget = gorm.Position + new Vector3(0f, v[3], 0f);
+            _probeWorld = session.GameWorld;
+        }
+
+        camera.Position = _probeAt;
+        camera.Target = _probeTarget;
+    }
+
     // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
     public void Draw(float alpha, float frameSeconds, LookVariant look)
     {
@@ -101,6 +127,8 @@ internal sealed class WorldPainter : IDisposable
             FovY = LookSettings.FieldOfViewDegrees,
             Projection = CameraProjection.Perspective,
         };
+        ProbeCamera(ref camera);
+        eye = camera.Position;
         session.LastCamera = camera;
 
         levelShader.SetCameraPosition(eye);

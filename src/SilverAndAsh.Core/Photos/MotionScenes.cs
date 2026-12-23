@@ -251,6 +251,10 @@ public static class MotionScenes
                 world.Ghouls[0].Status.Apply(StatusKind.Leech, PhotoScenes.LeechPhotoTicks, world.Player.Id);
                 return new PhotoSetup(world) { Ticks = PhotoScenes.LeechPhotoTicks + 3 };
             }),
+        Strike("p-hammer", GormAttack.Hammer, 8, jump: false),
+        Strike("p-hammer-stuck", GormAttack.Hammer, 8, jump: true),
+        Strike("p-swing", GormAttack.Swing, 8, jump: false),
+        Strike("p-throw", GormAttack.Throw, 12, jump: false),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
@@ -275,6 +279,81 @@ public static class MotionScenes
                 PhotoStudio.Face(world.Player, gorm.Position + new Vector3(0f, 1.5f, 0f));
                 return new PhotoSetup(world) { Ticks = 120 };
             });
+
+    // PROBE #982: one attack of Gorm from shortly before its wind-up until he walks again. The camera is set by SA_CAM;
+    // the player only has to make the attack end as wanted: jumping the wave (stuck club), out of the chain's and the
+    // hook's way once the wind-up has begun or the aim is locked.
+    private static MotionScene Strike(string name, GormAttack attack, int metres, bool jump) =>
+        new MotionScene(name, $"PROBE #982: Gorm {attack}.",
+            studio =>
+            {
+                var dry = studio.Arena('T', metres, RoomTemplate.RoomCeilingHeight);
+                var lead = 0;
+                while (lead < 6000 && !(dry.Gorm is { State: GormState.WindingUp } && dry.Gorm.Attack == attack))
+                {
+                    dry.Tick(PlayerInput.None);
+                    lead++;
+                }
+
+                var world = studio.Arena('T', metres, RoomTemplate.RoomCeilingHeight);
+                for (var tick = 0; tick < lead - 12; tick++)
+                {
+                    world.Tick(PlayerInput.None);
+                }
+
+                // Once the throw's aim is locked the player steps aside, so the hook misses (once: a player who keeps moving
+                // behind him would make him turn every tick).
+                var stepped = new HashSet<GameWorld>();
+                void StepAside(GameWorld w)
+                {
+                    var g = w.Gorm!;
+                    if (attack == GormAttack.Throw && g.State == GormState.WindingUp && g.HookAim is not null && stepped.Add(w))
+                    {
+                        w.Player.PlaceAt(w.Player.Position + new Vector3(3.5f, 0f, 0f));
+                    }
+                }
+
+                void Step(GameWorld w, Func<PlayerInput> input)
+                {
+                    StepAside(w);
+                    w.Tick(input());
+                }
+
+                PlayerInput Input(GameWorld w) =>
+                    jump && w.Gorm!.Shockwave is { } wave
+                    && Vector3.Distance(wave.Origin, w.Player.Position) - wave.Radius is > 0f and < 1.6f
+                        ? PlayerInput.None with { Jump = true }
+                        : PlayerInput.None;
+
+                // Count the ticks on the dry world until he walks again.
+                var ticks = 0;
+                var begun = false;
+                var count = studio.Arena('T', metres, RoomTemplate.RoomCeilingHeight);
+                for (var tick = 0; tick < lead - 12; tick++)
+                {
+                    count.Tick(PlayerInput.None);
+                }
+
+                while (ticks < 900 && !(begun && count.Gorm!.State == GormState.Walking))
+                {
+                    begun |= count.Gorm!.Attack == attack;
+                    Step(count, () => Input(count));
+                    ticks++;
+                }
+
+                return new PhotoSetup(world)
+                {
+                    Ticks = ticks + 12,
+                    ShowsOnlyTheWorld = true,
+                    Input = _ => Input(world),
+                    StopWhen = w =>
+                    {
+                        StepAside(w);
+                        return false;
+                    },
+                };
+            }) with
+        { FrameEvery = 1 };
 
     // The showroom's breaking column (issue #601) from 6 m, from inside the hall north of the line it falls along (the
     // passage in the south has a lower ceiling that would cut off its top), past the hall's middle column; in full
