@@ -375,7 +375,7 @@ Das ist eine Annäherung an das Spiel, kein Ersatz. Sobald das Spiel Modelle lad
 ## Abnahme
 
 - Die Leitung nimmt jedes Probestück an oder lehnt es mit Begründung ab. Jede Ablehnung wird unten zur Regel.
-- **Ins Spiel** kommt ein Stück erst, wenn **drei Stücke in Folge ohne Nacharbeit** angenommen wurden. Stand: noch keines.
+- **Ins Spiel** kommt ein Stück erst, wenn **drei Stücke in Folge ohne Nacharbeit** angenommen wurden. Stand: für Modelle und Bilder am 2026-11-19 erreicht (#447, #435 und #436, je in Runde 1 angenommen, siehe [abnahmen.md](abnahmen.md)); für Effekte siehe unten.
 - Das Urteil des Menschen geht vor und wird ebenfalls zur Regel.
 
 ## Effekte
