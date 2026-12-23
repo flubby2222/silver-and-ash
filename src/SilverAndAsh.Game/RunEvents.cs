@@ -33,6 +33,7 @@ internal sealed class RunEvents
         {
             session.DummyView.OnEvent(gameEvent, session.Player.Position);
             session.GhoulView.OnEvent(gameEvent);
+            session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
             session.ProjectileView.OnEvent(gameEvent);
@@ -76,6 +77,7 @@ internal sealed class RunEvents
         session.HitStop.Step(frameSeconds);
         session.HitShake.Step(frameSeconds);
         session.GhoulView.Update(session.HitStop);
+        session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);
         session.ProjectileView.Update(frameSeconds);
         session.PickupView.Update(frameSeconds);

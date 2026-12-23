@@ -84,7 +84,7 @@ internal sealed class RunAssets : IDisposable
             CrossbowSkeleton = Own(CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
             // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
-            CryptWarden = Own(CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+            CryptWarden = Own(CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log, levelShader));
 
             // The hunter as a whole figure (issue #948) - for now only the showroom's exhibit; without its model boxes.
             Hunter = Own(HunterViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
