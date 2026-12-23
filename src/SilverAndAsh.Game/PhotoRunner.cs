@@ -253,6 +253,7 @@ internal sealed class PhotoRunner
     private (PhotoSetup Setup, int Ticks) PlayScene(PhotoStudio studio, PhotoScene scene)
     {
         var setup = scene.Build(studio);
+        session.EndSummary = null;   // the end screen of the scene before (issue #1436)
         session.StartScene(setup);
 
         // The scene "gorm-phase2" builds the roar by hand and so loses its event (issue #1240): start the effect from the state.
@@ -264,6 +265,7 @@ internal sealed class PhotoRunner
         }
 
         var ticks = setup.Run(afterTick: AfterTick);
+        session.EndSummary = setup.EndSummary;   // as in the game: the run is over once its last tick has run (issue #1436)
         Raylib.SetMousePosition(0, 0);
         return (setup, ticks);
     }
@@ -326,9 +328,14 @@ internal sealed class PhotoRunner
                 travelWindow.Open(session.GameWorld.TravelChoices(session.GameWorld.Player));
             }
 
-            var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel or PhotoMenu.LevelUp);
+            var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel or PhotoMenu.LevelUp or PhotoMenu.End);
             var boonOpen = setup.Menu == PhotoMenu.LevelUp;
-            screenPainter.DrawScreen(Screen(menuOpen, menuPage, boonOpen, setup.BoonPointed), SimulationClock.SecondsPerTick, frozen: menuOpen, debugInfo: false);
+            var frozen = menuOpen || setup.EndSummary is not null;
+            screenPainter.DrawScreen(Screen(menuOpen, menuPage, boonOpen, setup.BoonPointed), SimulationClock.SecondsPerTick, frozen, debugInfo: false);
+            if (setup.ClipNotice is var (headline, detail))
+            {
+                screenPainter.DrawClipNotice(Screen(menuOpen, menuPage), headline, detail);
+            }
         }
 
         travelWindow.Close();

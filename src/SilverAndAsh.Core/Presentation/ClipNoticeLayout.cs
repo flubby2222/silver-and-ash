@@ -36,10 +36,28 @@ public static class ClipNoticeLayout
     /// <summary>
     /// Whether the notice after F9 goes to the upper edge: over the end screen and over the Esc menu, but not over its
     /// settings page (<paramref name="settingsPage"/>). There the heading "Settings" stands at the upper edge, and the line
-    /// under the boss frame falls on the panel, clear of the heading.
+    /// under the boss frame falls on the panel. Where it would cover the heading after all, <see cref="ClipNoticeTop"/>
+    /// moves it.
     /// </summary>
     public static bool ClipNoticeOverMenu(bool menuOpen, bool settingsPage, bool runOver) =>
         runOver || (menuOpen && !settingsPage);
+
+    /// <summary>
+    /// The line of the window the notice after F9 starts on: <see cref="Top"/>, at the upper edge where
+    /// <see cref="ClipNoticeOverMenu"/> says so. On the settings page it keeps its line under the boss frame unless it would
+    /// cover the heading <paramref name="settingsHeading"/> there, as in a 4:3 window (issue #1436): then it stands above
+    /// the heading, never lower than <see cref="OverMenuTop"/> and never above the window.
+    /// </summary>
+    public static int ClipNoticeTop(
+        HudLayout? hud, int pictureWidth, int pictureHeight, int windowWidth, int windowHeight,
+        bool menuOpen, bool settingsPage, bool runOver, MenuRect settingsHeading)
+    {
+        var overMenu = ClipNoticeOverMenu(menuOpen, settingsPage, runOver);
+        var top = Top(hud, pictureWidth, pictureHeight, windowWidth, windowHeight, overMenu);
+        var covers = menuOpen && settingsPage && !runOver
+            && top < settingsHeading.Bottom && top + Height > settingsHeading.Y;
+        return covers ? Math.Clamp((int)settingsHeading.Y - Height, 0, OverMenuTop) : top;
+    }
 
     /// <summary>
     /// Whether the name of the sound pack goes to the upper left corner: over the end screen and every page of the Esc menu,

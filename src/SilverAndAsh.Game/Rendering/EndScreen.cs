@@ -21,32 +21,30 @@ internal static class EndScreen
     private static readonly Color Label = new(160, 156, 166, 255);
     private static readonly Color Value = new(225, 222, 230, 255);
 
-    private static int Heading => EndScreenLayout.Heading(Raylib.GetScreenHeight());
-
-    private static int StatsTop => EndScreenLayout.StatsTop(Raylib.GetScreenHeight());
-
-    private static int MenuTop(RunSummary summary) => EndScreenLayout.MenuTop(Raylib.GetScreenHeight(), Lines(summary).Count);
+    private static EndScreenPlacement Place(RunSummary summary) =>
+        EndScreenLayout.For(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), Lines(summary).Count);
 
     /// <summary>The chosen button this frame (<see cref="NewRun"/>, <see cref="Title"/>) or -1.</summary>
-    public static int Update(MenuView menu, RunSummary summary) => menu.Update(Items, MenuTop(summary), out _);
+    public static int Update(MenuView menu, RunSummary summary) => menu.Update(Place(summary).Buttons, out _);
 
     public static void Draw(MenuView menu, RunSummary summary)
     {
         Raylib.DrawRectangle(0, 0, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), Shade);
         var won = summary.Outcome == RunOutcome.Won;
-        MenuView.DrawTitle(won ? "VICTORY" : "YOU DIED", Heading, EndScreenLayout.TitleSize, won ? Victory : Died);
+        var place = Place(summary);
+        MenuView.DrawTitle(won ? "VICTORY" : "YOU DIED", place.Heading, EndScreenLayout.TitleSize, won ? Victory : Died);
 
         var centre = Raylib.GetScreenWidth() / 2;
-        var y = StatsTop;
+        var y = place.StatsTop;
         foreach (var (label, value) in Lines(summary))
         {
             PixelText.Draw(label, centre - EndScreenLayout.HalfColumns, y, EndScreenLayout.FontSize, Label);
             var right = centre + EndScreenLayout.HalfColumns;
             PixelText.Draw(value, right - PixelText.Measure(value, EndScreenLayout.FontSize), y, EndScreenLayout.FontSize, Value);
-            y += EndScreenLayout.LineHeight;
+            y += place.LineHeight;
         }
 
-        menu.Draw(Items, MenuTop(summary));
+        menu.Draw(Items, place.Buttons);
     }
 
     private static List<(string Label, string Value)> Lines(RunSummary summary)

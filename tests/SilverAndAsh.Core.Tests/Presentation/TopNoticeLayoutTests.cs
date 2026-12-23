@@ -51,6 +51,8 @@ public sealed class TopNoticeLayoutTests : IDisposable
     public static TheoryData<int, int> Windows => new()
     {
         { 640, 360 }, { 854, 480 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 },
+        // 4:3, where the notice after F9 lay on "Settings" (issue #1436).
+        { 640, 480 }, { 800, 600 }, { 1024, 768 },
     };
 
     public void Dispose() => folder.Dispose();
@@ -90,6 +92,35 @@ public sealed class TopNoticeLayoutTests : IDisposable
             }
         }
     }
+
+    // Issue #1436: in the wide windows, and in a 5:4 one with the heading low enough, the notice keeps the line it had.
+    [Theory]
+    [MemberData(nameof(WindowsWithRoomOverTheSettings))]
+    public void On_the_settings_page_the_notice_after_F9_keeps_its_line_where_it_misses_the_heading(int width, int height)
+    {
+        var pictureWidth = PictureWidth.For(width, height, CameraFrame.PictureHeight);
+
+        Assert.Equal(
+            ClipNoticeLayout.Top(Hud, pictureWidth, CameraFrame.PictureHeight, width, height),
+            SettingsNoticeTop(width, height));
+    }
+
+    [Theory]
+    [InlineData(640, 480, 0)]
+    [InlineData(800, 600, 2)]
+    [InlineData(1024, 768, 2)]
+    public void On_the_settings_page_of_a_4_to_3_window_the_notice_after_F9_stands_above_the_heading(
+        int width, int height, int top) =>
+        Assert.Equal(top, SettingsNoticeTop(width, height));
+
+    public static TheoryData<int, int> WindowsWithRoomOverTheSettings => new()
+    {
+        { 640, 360 }, { 854, 480 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 1280, 1024 },
+    };
+
+    private static int SettingsNoticeTop(int width, int height) => ClipNoticeLayout.ClipNoticeTop(
+        Hud, PictureWidth.For(width, height, CameraFrame.PictureHeight), CameraFrame.PictureHeight, width, height,
+        menuOpen: true, settingsPage: true, runOver: false, Menu.SettingsHeading(MenuCanvas.For(width, height)));
 
     [Theory]
     [InlineData(false, false, false, false, false)]
@@ -160,6 +191,21 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area")]
+    [InlineData(640, 480,
+        "boons:name/area "
+        + "hud:path/text "
+        + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
+        + "map:gif/area map:gif/text map:name/area map:name/text map:path/area map:path/text "
+        + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
+    [InlineData(800, 600,
+        "hud:path/text "
+        + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
+        + "map:gif/area map:name/area map:name/text map:path/area map:path/text "
+        + "travel:name/area travel:path/area")]
+    [InlineData(1024, 768,
+        "inventory:gif/area inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
+        + "map:gif/area map:name/area map:name/text map:path/area map:path/text "
+        + "travel:name/area travel:path/area")]
     public void What_the_notices_still_cover_is_written_down(int width, int height, string covered)
     {
         var screens = Screens(width, height);
@@ -242,7 +288,6 @@ public sealed class TopNoticeLayoutTests : IDisposable
     // The lines of the notices in the window, as ClipNoticeView and SoundPackNotice draw them.
     private static List<(string Name, MenuRect Rect)> Placed(Notices notices, int width, int height, Situation screen)
     {
-        var clipOverMenu = ClipNoticeLayout.ClipNoticeOverMenu(screen.MenuOpen, screen.SettingsPage, screen.RunOver);
         var packOverMenu = ClipNoticeLayout.SoundPackOverMenu(screen.MenuOpen, screen.RunOver);
         var pictureWidth = PictureWidth.For(width, height, CameraFrame.PictureHeight);
         var placed = new List<(string, MenuRect)>();
@@ -259,7 +304,9 @@ public sealed class TopNoticeLayoutTests : IDisposable
         var clip = notices.Headline is not null;
         if (clip)
         {
-            var top = ClipNoticeLayout.Top(Hud, pictureWidth, CameraFrame.PictureHeight, width, height, clipOverMenu);
+            var top = ClipNoticeLayout.ClipNoticeTop(
+                Hud, pictureWidth, CameraFrame.PictureHeight, width, height, screen.MenuOpen, screen.SettingsPage,
+                screen.RunOver, Menu.SettingsHeading(MenuCanvas.For(width, height)));
             var headline = notices.Headline!;
             placed.Add(("gif", Line(headline, ClipNoticeLayout.HeadlineSize, Centred(headline, ClipNoticeLayout.HeadlineSize), top)));
             if (notices.Detail is { Length: > 0 } detail)
@@ -404,23 +451,25 @@ public sealed class TopNoticeLayoutTests : IDisposable
             canvas, [new TravelChoice(teleporters[0], TravelState.Here)], null, []);
     }
 
-    // Both headings and the numbers of the run; the buttons stand under the numbers.
+    // Both headings, the numbers of the run and the two buttons under them.
     private static List<Under> EndScreen(int width, int height)
     {
+        const int mostLines = 11;
+        var place = EndScreenLayout.For(width, height, mostLines);
         var scale = PixelFont.ScaleFor(EndScreenLayout.TitleSize);
         var things = new[] { "YOU DIED", "VICTORY" }
             .Select(title => new Under(title, true, new MenuRect(
                 (width - Font.Width(title, scale)) / 2,
-                EndScreenLayout.Heading(height) + Font.TopOffset(EndScreenLayout.TitleSize),
+                place.Heading + Font.TopOffset(EndScreenLayout.TitleSize),
                 Font.Width(title, scale),
                 Font.CapHeight * scale)))
             .ToList();
-        const int mostLines = 11;
         things.Add(new Under("numbers", true, new MenuRect(
             (width / 2) - EndScreenLayout.HalfColumns,
-            EndScreenLayout.StatsTop(height),
+            place.StatsTop,
             2 * EndScreenLayout.HalfColumns,
-            mostLines * EndScreenLayout.LineHeight)));
+            mostLines * place.LineHeight)));
+        things.AddRange(place.Buttons.Select(button => new Under("button", false, button)));
         return things;
     }
 
