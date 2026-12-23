@@ -243,28 +243,89 @@ public class ChestPlacementTests
         Assert.Same(level.Doors, placed.Doors);
     }
 
-    [Fact]
-    public void Every_chest_looks_with_its_front_towards_the_middle_of_its_room()
+    /// <summary>The step each front takes from the cell of its chest.</summary>
+    private static readonly IReadOnlyDictionary<ChestFront, (int X, int Z)> Steps = new Dictionary<ChestFront, (int X, int Z)>
     {
+        [ChestFront.PlusZ] = (0, 1),
+        [ChestFront.MinusZ] = (0, -1),
+        [ChestFront.PlusX] = (1, 0),
+        [ChestFront.MinusX] = (-1, 0),
+    };
+
+    /// <summary>
+    /// The doors of <paramref name="room"/> with the shortest walk from the start to them that does not cross the room
+    /// itself - usually one; a loop can give two ways in that are equally long.
+    /// </summary>
+    private static List<(int X, int Z)> NearestWaysIn(GeneratedLevel level, PlacedRoom room)
+    {
+        var floor = room.FloorCells.ToHashSet();
+        var start = (X: level.Level.PlayerStartX, Z: level.Level.PlayerStartZ);
+        var walked = new Dictionary<(int X, int Z), int> { [start] = 0 };
+        var open = new Queue<(int X, int Z)>([start]);
+        while (open.TryDequeue(out var cell))
+        {
+            foreach (var (x, z) in Steps.Values)
+            {
+                var next = (X: cell.X + x, Z: cell.Z + z);
+                if (!level.Level[next.X, next.Z].IsSolid && !floor.Contains(next) && walked.TryAdd(next, walked[cell] + 1))
+                {
+                    open.Enqueue(next);
+                }
+            }
+        }
+
+        var doors = level.Doors.Where(door => door.Joins(room.Index)).SelectMany(door => door.Cells).Where(walked.ContainsKey).ToList();
+        Assert.NotEmpty(doors);
+        return doors.Where(door => walked[door] == doors.Min(other => walked[other])).ToList();
+    }
+
+    [Fact]
+    public void Every_chest_looks_with_its_front_towards_the_entrance_of_its_room_or_shows_why_not()
+    {
+        // Issue #990, over the 150 seeds of Levels.
         var all = Levels.Value.Select(level => ChestPlacement.Place(level, InEveryRoom))
             .SelectMany(level => level.Chests!.Select(chest => (level, chest)))
             .ToList();
 
         Assert.NotEmpty(all);
+        var turnedAside = 0;
         foreach (var (level, chest) in all)
         {
-            var room = level.Rooms[chest.Room];
-            var middle = room.Z + (room.Depth / 2f);
-            var centre = chest.Z + 0.5f;
+            bool Walled(ChestFront front) => level.Level[chest.X + Steps[front].X, chest.Z + Steps[front].Z].IsSolid;
+            List<ChestFront> BetterTowards((int X, int Z) entrance)
+            {
+                int Towards(ChestFront front) => (Steps[front].X * (entrance.X - chest.X)) + (Steps[front].Z * (entrance.Z - chest.Z));
+                return Enum.GetValues<ChestFront>().Where(front => Towards(front) > Towards(chest.Front)).ToList();
+            }
 
-            // On the middle row either way would do; it looks towards +Z there.
-            var expected = centre <= middle ? ChestFront.PlusZ : ChestFront.MinusZ;
-            Assert.Equal(expected, chest.Front);
+            // It never opens against a wall, and whatever points better to the entrance has a wall right in front.
+            Assert.False(Walled(chest.Front), $"Seed {level.Seed}: the chest at ({chest.X}, {chest.Z}) opens against a wall.");
+            var ways = NearestWaysIn(level, level.Rooms[chest.Room]).Select(BetterTowards).ToList();
+            Assert.True(
+                ways.Any(better => better.All(Walled)),
+                $"Seed {level.Seed}: the chest at ({chest.X}, {chest.Z}) looks {chest.Front}, although a direction nearer the entrance is free.");
+            turnedAside += ways.All(better => better.Count > 0) ? 1 : 0;
         }
 
-        // Both ways come up: the front is not simply always the same.
-        Assert.Contains(all, pair => pair.chest.Front == ChestFront.PlusZ);
-        Assert.Contains(all, pair => pair.chest.Front == ChestFront.MinusZ);
+        // All four ways come up, and some chests had to turn aside from a wall: both halves of the rule were put to work.
+        Assert.All(Enum.GetValues<ChestFront>(), front => Assert.Contains(all, pair => pair.chest.Front == front));
+        Assert.True(turnedAside > 0, "No chest had a wall where the entrance lies - the fallback proved nothing.");
+    }
+
+    [Fact]
+    public void Where_the_entrance_lies_changes_only_the_fronts()
+    {
+        var turned = 0;
+        foreach (var level in Levels.Value)
+        {
+            var with = ChestPlacement.Place(level, InEveryRoom).Chests!;
+            var without = ChestPlacement.Place(level with { Doors = [] }, InEveryRoom).Chests!;
+
+            Assert.Equal(without.Select(chest => chest with { Front = default }), with.Select(chest => chest with { Front = default }));
+            turned += with.Zip(without).Count(pair => pair.First.Front != pair.Second.Front);
+        }
+
+        Assert.True(turned > 0, "No front followed the doors - the comparison proved nothing.");
     }
 
     [Fact]
