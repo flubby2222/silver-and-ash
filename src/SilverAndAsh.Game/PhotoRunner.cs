@@ -154,8 +154,9 @@ internal sealed class PhotoRunner
         }
     }
 
-    // The simulation stands still; every frame is drawn in full, as in the game: world, then screen. Measured twice, without
-    // and with the clip recorder (issue #1038), which takes its pictures as in a game at 60 frames per second.
+    // The simulation stands still; every frame is drawn in full, as in the game: world, then screen. Measured three times:
+    // without and with the clip recorder (issue #1038), which takes its pictures as in a game at 60 frames per second, and
+    // while its recording is written as a GIF (issue #1039).
     private void MeasureFrames(PhotoScene scene, int ticks)
     {
         var size = $"{Raylib.GetScreenWidth()} x {Raylib.GetScreenHeight()}";
@@ -167,6 +168,7 @@ internal sealed class PhotoRunner
         process.Refresh();
         Report($"{scene.Name}, recording", string.Create(CultureInfo.InvariantCulture,
             $"{statistics}; pictures {clips.MemoryBytes / 1e6:0.0} MB, process +{(process.PrivateMemorySize64 - before) / 1e6:0.0} MB"));
+        TimeWriting(scene);
 
         // Let the recording go, so the next scene starts as this one did.
         clips.AfterDrawing(settings with { RecordClips = false }, session.GameWorld, playing: false, 0f);
@@ -184,24 +186,56 @@ internal sealed class PhotoRunner
         var times = new List<double>(PhotoRequest.MeasuredFrames);
         for (var frame = 0; frame < PhotoRequest.WarmUpFrames + PhotoRequest.MeasuredFrames; frame++)
         {
-            var start = System.Diagnostics.Stopwatch.GetTimestamp();
-            worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
-            Raylib.BeginDrawing();
-            screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
-            if (recording is not null)
-            {
-                clips.AfterDrawing(recording, session.GameWorld, playing: true, SimulationClock.SecondsPerTick);
-            }
-
-            Raylib.EndDrawing();
+            var time = TimeFrame(recording);
             if (frame >= PhotoRequest.WarmUpFrames)
             {
-                times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                times.Add(time);
             }
         }
 
-        return string.Create(CultureInfo.InvariantCulture, $"{FrameTimeStatistics.From(times)}, slowest {times.Max():0.000} ms");
+        return Summary(times);
     }
+
+    // F9 on the full ring, into a folder below the temporary one - never beside the player's recordings. Frames are timed
+    // as long as the GIF is being written; the pictures go on being taken, as in the game.
+    private void TimeWriting(PhotoScene scene)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "SilverAndAsh-tools", "bench-recordings");
+        var saving = new ClipSaving(clips.Recorder, folder, localAppData: string.Empty, log);
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        saving.Update(asked: true, 0f);
+        var handOver = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+
+        var times = new List<double>();
+        while (saving.Writing)
+        {
+            times.Add(TimeFrame(settings with { RecordClips = true }));
+        }
+
+        var seconds = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
+        saving.Finish();
+        var frames = times.Count > 0 ? Summary(times) : "no frame drawn";
+        Report($"{scene.Name}, writing the GIF", string.Create(CultureInfo.InvariantCulture,
+            $"hand-over {handOver:0.000} ms, written after {seconds:0.00} s; {times.Count} frames meanwhile: {frames}; {saving.Target}"));
+    }
+
+    private double TimeFrame(GameSettings? recording)
+    {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
+        Raylib.BeginDrawing();
+        screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
+        if (recording is not null)
+        {
+            clips.AfterDrawing(recording, session.GameWorld, playing: true, SimulationClock.SecondsPerTick);
+        }
+
+        Raylib.EndDrawing();
+        return System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+
+    private static string Summary(List<double> times) =>
+        string.Create(CultureInfo.InvariantCulture, $"{FrameTimeStatistics.From(times)}, slowest {times.Max():0.000} ms");
 
     // What the screen painter needs from the menu variables of the game loop: in photo mode the menus are closed, and a
     // photo of a menu sets the open page for one picture only.

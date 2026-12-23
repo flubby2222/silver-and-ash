@@ -907,6 +907,34 @@ public class HudLayoutTests
         Assert.Equal(Body(tight, "frame_life").Right + HudLayout.Spacing, Body(tight, "frame_boss").X);
     }
 
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    [InlineData(2560, 1440)]
+    public void The_notice_after_F9_starts_right_under_the_boss_frame_issue_1039(int windowWidth, int windowHeight)
+    {
+        var pictureWidth = PictureWidth.For(windowWidth, windowHeight, CameraFrame.PictureHeight);
+        var canvas = HudCanvas.For(pictureWidth);
+        var fight = Arrange(Calm() with { Boss = new HudBoss(Gorm.Name, 0.5f) }, canvas: canvas);
+        var frame = Layout.Bounds(Single(fight, "frame_boss"));
+
+        // Placed in the window as the HUD is drawn: the canvas over the letterboxed picture.
+        var screen = Letterbox.Fit(pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight);
+        var zoom = screen.Width / canvas.Width;
+        var frameEnd = screen.Y + (frame.Bottom * zoom);
+        var top = ClipNoticeLayout.Top(Layout, pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight);
+
+        Assert.InRange((float)top, frameEnd, frameEnd + (HudLayout.Spacing * zoom) + 1f);
+    }
+
+    [Fact]
+    public void The_notice_after_F9_never_starts_above_the_name_of_the_sound_pack_issue_1039()
+    {
+        // Without a HUD there is no boss frame, and in a tiny window the frame ends above that line.
+        Assert.Equal(ClipNoticeLayout.LeastTop, ClipNoticeLayout.Top(null, 854, 480, 2560, 1440));
+        Assert.Equal(ClipNoticeLayout.LeastTop, ClipNoticeLayout.Top(Layout, 854, 480, 640, 360));
+    }
+
     [Fact]
     public void The_life_bar_never_grows_past_its_longest_length_issue_973()
     {

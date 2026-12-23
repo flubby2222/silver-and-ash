@@ -60,8 +60,32 @@ public sealed class ClipBuffer
     }
 
     /// <summary>
+    /// Memory of pictures that were taken away and are no longer needed fills places that have none, so the ring does not
+    /// allocate it anew (issue #1039). What finds no place, or does not have the size of a picture, is left alone.
+    /// </summary>
+    public void GiveBack(IReadOnlyList<byte[]> pictures)
+    {
+        ArgumentNullException.ThrowIfNull(pictures);
+        var place = 0;
+        foreach (var picture in pictures.Where(picture => picture.Length == Format.BytesPerFrame))
+        {
+            while (place < places.Length && places[place] is not null)
+            {
+                place++;
+            }
+
+            if (place == places.Length)
+            {
+                return;
+            }
+
+            places[place] = picture;
+        }
+    }
+
+    /// <summary>
     /// Gives the kept pictures away, oldest first, without copying them, and starts empty. The ring gets new memory for
-    /// those places, one per picture as it is written again.
+    /// those places, one per picture as it is written again, unless it is given back (<see cref="GiveBack"/>).
     /// </summary>
     public ClipSnapshot Take()
     {
