@@ -489,3 +489,6 @@ references/
 
 # Ausgabe der Fahrten (tools/spiel-fahren.ps1) und ihrer Pruefung
 tmp-fahrten/
+
+# Arbeitsdateien der Sitzungen im eigenen Worktree (CLAUDE.md: Arbeitsdateien auf D:)
+tmp/
