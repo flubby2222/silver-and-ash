@@ -75,10 +75,11 @@ Beide hat der Mensch am 2026-11-18 freigegeben:
 
 ## Architektur-Durchsicht
 
-Zu jeder QC-Runde (Ende eines Meilensteins) liest eine **frische Sitzung** `SilverAndAsh.Core` und `SilverAndAsh.Game` quer und schreibt `docs/qualitaet/architektur-<datum>.md` (Issue #328). Sie ergänzt den CRAP-Bericht: Der zeigt große und schlecht getestete Methoden, die Durchsicht zeigt, ob zwei Stellen dasselbe verschieden lösen oder ob eine Regel verletzt wird.
+Zu jeder großen QC-Runde (Ende eines Meilensteins und nach Kalender) liest eine **frische Sitzung** `SilverAndAsh.Core` und `SilverAndAsh.Game` quer und schreibt `docs/qualitaet/architektur-<datum>.md` (Issue #328). Sie ergänzt den CRAP-Bericht: Der zeigt große und schlecht getestete Methoden, die Durchsicht zeigt, ob zwei Stellen dasselbe verschieden lösen oder ob eine Regel verletzt wird.
 
+- **Ablauf:** Er steht in [`.claude/skills/architektur-durchsicht/SKILL.md`](../../.claude/skills/architektur-durchsicht/SKILL.md). Geliefert wird beides: die Befundliste hier als Protokoll und dazu für den Menschen ein Bildbericht mit höchstens fünf Kandidaten außerhalb des Repositorys.
 - **Gesucht wird nach:** Abweichungen von den ADRs und den Architektur-Regeln in `CLAUDE.md` (Raylib in `Core`, Spielregeln in `Game`, veränderlicher `static`-Zustand, Zufall ohne Seed, „der Spieler“ statt „ein Spieler“, Zustandsänderung am Tick vorbei, Balancing-Zahlen im Code, Klang und Effekte nicht über Ereignisse), Doppelungen und großen Methoden, an die Fälle angehängt werden.
-- **Form:** höchstens zehn Befunde, wichtigste zuerst, jeder mit Datei:Zeile, einem Satz Beleg und Einstufung (Fehler, Risiko für Coop, Aufräumen); dazu der Stand der früheren Befunde und was unauffällig war.
+- **Form des Protokolls:** höchstens zehn Befunde, wichtigste zuerst, jeder mit Datei:Zeile, einem Satz Beleg und Einstufung (Fehler, Risiko für Coop, Aufräumen); dazu der Stand der früheren Befunde und was unauffällig war.
 - **Grenzen:** Die Sitzung ändert keinen Code und legt keine Issues an, sie schlägt nur welche vor. Was nicht am Code nachgeprüft ist, steht nicht im Bericht. Sie ist wie der CRAP-Bericht keine Schranke für einzelne PRs.
 
 ## Abnahme-Protokoll vor dem Release

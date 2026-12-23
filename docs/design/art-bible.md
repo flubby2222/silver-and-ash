@@ -375,7 +375,7 @@ Das ist eine Annäherung an das Spiel, kein Ersatz. Sobald das Spiel Modelle lad
 ## Abnahme
 
 - Die Leitung nimmt jedes Probestück an oder lehnt es mit Begründung ab. Jede Ablehnung wird unten zur Regel.
-- **Ins Spiel** kommt ein Stück erst, wenn **drei Stücke in Folge ohne Nacharbeit** angenommen wurden. Stand: noch keines.
+- **Ins Spiel** kommt ein Stück erst, wenn **drei Stücke in Folge ohne Nacharbeit** angenommen wurden. Stand für Modelle und Bilder: gilt als erreicht. Das ist eine Einschätzung der Leitung vom 2026-12-23, keine belegte Folge. Für Effekte siehe unten; für Audio gilt die Hörprobe je Geräusch-Kategorie.
 - Das Urteil des Menschen geht vor und wird ebenfalls zur Regel.
 
 ## Effekte
