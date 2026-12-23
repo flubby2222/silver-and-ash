@@ -183,7 +183,7 @@ internal sealed class GameLoop
             screenPainter.DrawMenuPage(Screen(), onTitle: true);
         }
 
-        SoundPackNotice.Draw(soundPacks);
+        SoundPackNotice.Draw(soundPacks, SoundPackNotice.TitleTop);
         Raylib.EndDrawing();
     }
 
@@ -226,7 +226,7 @@ internal sealed class GameLoop
         // 3b. ... which is scaled up onto the screen, the HUD on top.
         Raylib.BeginDrawing();
         screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
-        SoundPackNotice.Draw(soundPacks);
+        screenPainter.DrawSoundPackNotice(soundPacks, clips.Saving);
 
         // The finished picture goes into the recording (issue #1038), as long as the world moves.
         clips.AfterDrawing(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime());
