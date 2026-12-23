@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AssemblyName>Nah</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SilverAndAsh.Core" HintPath="$(CoreDll)" Private="false" />
+  </ItemGroup>
+</Project>
