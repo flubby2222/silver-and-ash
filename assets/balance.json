@@ -166,6 +166,11 @@
     "ricochets": 2                      // times a knife glances off stone before the next stone keeps it (0 = never); a target always stops it
   },
 
+  "combo": {                            // both hands on one target: the second hit is critical (issue #1016, provisional)
+    "window": 1.5,                      // s after a hit in which a hit of the other hand (melee <-> ranged) counts
+    "damageMultiplier": 2               // the second hit does 200 % (on top of a headshot); 1 = no bonus
+  },
+
   "dummy": {
     "maxHealth": 100,
     "downTime": 3                       // s lying on the ground

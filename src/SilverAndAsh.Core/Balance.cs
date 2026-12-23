@@ -227,6 +227,9 @@ public sealed record Balance
     /// <summary>Status effects that enemies carry for a while (issue #504).</summary>
     public StatusEffectsBalance StatusEffects { get; init; } = new();
 
+    /// <summary>The bonus for hitting one target with both hands in quick succession (issue #1016).</summary>
+    public ComboBalance Combo { get; init; } = new();
+
     /// <summary>Skills: how a player earns the points to learn them (issue #502).</summary>
     public SkillsBalance Skills { get; init; } = new();
 
@@ -277,6 +280,19 @@ public sealed record ItemsBalance
 
     /// <summary>Ashen Heart: the health a player goes on with instead of dying (never above the player's maximum).</summary>
     public int AshenHeartHealth { get; init; } = 30;
+}
+
+/// <summary>
+/// The combo of both hands (issue #1016, provisional until the playtest): a player's second hit on a target within
+/// <see cref="Window"/> - melee after ranged or ranged after melee - is critical (<see cref="Gameplay.ComboBonus"/>).
+/// </summary>
+public sealed record ComboBalance
+{
+    /// <summary>Seconds after a hit in which a hit of the other hand on the same target completes the combo.</summary>
+    public float Window { get; init; } = 1.5f;
+
+    /// <summary>What the second hit is multiplied by (2 = double damage; 1 = no bonus, not critical).</summary>
+    public float DamageMultiplier { get; init; } = 2f;
 }
 
 /// <summary>

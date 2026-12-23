@@ -7,7 +7,7 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 ## Ablauf
 
 1. **Umfang prüfen.** Gehört das Stück zu 1.0 (ADR 0008, 0011)? Sonst ein Issue mit Label `später`.
-2. **Ein Design-Issue und ein Code-Issue, getrennt.** Zuerst entstehen Modell und Bewegung als Probestück außerhalb des Spiels, dann urteilt der Mensch, erst danach folgt der Einbau. Jedes Urteil trägt die Leitung in [abnahmen.md](abnahmen.md) ein.
+2. **Ein Design-Issue und ein Code-Issue, getrennt.** Vor dem Probestück wird der [Kurzauftrag](kurzauftrag.md) ausgefüllt. Zuerst entstehen Modell und Bewegung als Probestück außerhalb des Spiels, dann urteilt der Mensch, erst danach folgt der Einbau. Jedes Urteil trägt die Leitung in [abnahmen.md](abnahmen.md) ein.
 3. **Bewegungen und Effekte als Film vorlegen** (mp4), nie nur als Standbild. Daneben liegt das Blatt mit Einzelbildern.
 4. **Vor dem Vorlegen selbst prüfen:** vergrößert ansehen und ehrlich beschreiben, was noch von der Vorlage abweicht.
 

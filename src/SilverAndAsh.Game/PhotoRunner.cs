@@ -6,6 +6,7 @@ using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Recording;
 using SilverAndAsh.Game.Rendering;
 
 namespace SilverAndAsh.Game;
@@ -35,6 +36,7 @@ internal sealed class PhotoRunner
     private readonly GameSettings settings;
     private readonly Action readEvents;
     private readonly Action<float> updateViews;
+    private readonly ClipRecording clips;
     private LookVariant look;
 
     public PhotoRunner(
@@ -55,7 +57,8 @@ internal sealed class PhotoRunner
         string displayVersion,
         GameSettings settings,
         Action readEvents,
-        Action<float> updateViews)
+        Action<float> updateViews,
+        ClipRecording clips)
     {
         this.photos = photos;
         this.balance = balance;
@@ -76,6 +79,7 @@ internal sealed class PhotoRunner
         session.EnemyHealthBars = settings.EnemyHealthBars;   // a photo shows the bars as the player's settings say (issue #1315)
         this.readEvents = readEvents;
         this.updateViews = updateViews;
+        this.clips = clips;
     }
 
     // Photo mode (--photo, issue #224): every scene is built in Core, ticked like the game ticks, drawn with the
@@ -150,8 +154,32 @@ internal sealed class PhotoRunner
         }
     }
 
-    // The simulation stands still; every frame is drawn in full, as in the game: world, then screen.
+    // The simulation stands still; every frame is drawn in full, as in the game: world, then screen. Measured twice, without
+    // and with the clip recorder (issue #1038), which takes its pictures as in a game at 60 frames per second.
     private void MeasureFrames(PhotoScene scene, int ticks)
+    {
+        var size = $"{Raylib.GetScreenWidth()} x {Raylib.GetScreenHeight()}";
+        Report($"{scene.Name}", $"after {ticks} ticks, {size}: {TimeFrames(recording: null)}");
+
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        var before = process.PrivateMemorySize64;
+        var statistics = TimeFrames(recording: settings with { RecordClips = true });
+        process.Refresh();
+        Report($"{scene.Name}, recording", string.Create(CultureInfo.InvariantCulture,
+            $"{statistics}; pictures {clips.MemoryBytes / 1e6:0.0} MB, process +{(process.PrivateMemorySize64 - before) / 1e6:0.0} MB"));
+
+        // Let the recording go, so the next scene starts as this one did.
+        clips.AfterDrawing(settings with { RecordClips = false }, session.GameWorld, playing: false, 0f);
+        GC.Collect();
+    }
+
+    private void Report(string name, string text)
+    {
+        log?.Info($"Bench '{name}' {text}");
+        Console.WriteLine($"{name}: {text}");
+    }
+
+    private string TimeFrames(GameSettings? recording)
     {
         var times = new List<double>(PhotoRequest.MeasuredFrames);
         for (var frame = 0; frame < PhotoRequest.WarmUpFrames + PhotoRequest.MeasuredFrames; frame++)
@@ -160,6 +188,11 @@ internal sealed class PhotoRunner
             worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
             Raylib.BeginDrawing();
             screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
+            if (recording is not null)
+            {
+                clips.AfterDrawing(recording, session.GameWorld, playing: true, SimulationClock.SecondsPerTick);
+            }
+
             Raylib.EndDrawing();
             if (frame >= PhotoRequest.WarmUpFrames)
             {
@@ -167,9 +200,7 @@ internal sealed class PhotoRunner
             }
         }
 
-        var statistics = FrameTimeStatistics.From(times);
-        log?.Info($"Bench '{scene.Name}' after {ticks} ticks, {Raylib.GetScreenWidth()} x {Raylib.GetScreenHeight()}: {statistics}");
-        Console.WriteLine($"{scene.Name}: {statistics}");
+        return string.Create(CultureInfo.InvariantCulture, $"{FrameTimeStatistics.From(times)}, slowest {times.Max():0.000} ms");
     }
 
     // What the screen painter needs from the menu variables of the game loop: in photo mode the menus are closed, and a

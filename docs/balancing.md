@@ -1268,3 +1268,18 @@ Der Trefferbereich folgt dem Bild: Der Hieb trifft, wenn die Laterne den Körper
 | `attackReach` | 3 | 2,1 | 0,4 m unter `hitReach`, wie beim Ghul: Der Spieler kann noch einen Schritt zurück, der Wächter holt nur aus, wenn der Schlag sitzen würde |
 
 Der Wächter läuft bis `attackReach` heran (Test `The_warden_walks_up_to_its_attack_reach_and_the_blow_lands_there`); `ringTriggerRange` (5 m) und sein Körperradius (0,5 m, zusammen 0,85 m) stehen dem nicht im Weg.
+
+## Combo beider Hände (#1016, vorläufig)
+
+Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernkampf) und innerhalb des Fensters mit der anderen, ist der zweite Treffer kritisch. Er verbraucht die Markierung. Werte unter `combo`, Startwerte bis zum Spieltest.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `window` | 1,5 | Sekunden vom ersten zum zweiten Treffer (90 Ticks; der letzte zählt noch) |
+| `damageMultiplier` | 2 | Faktor des zweiten Treffers, zusätzlich zu Kopftreffer, Aufladen, Markierung und Deckung; 1 = kein Bonus |
+
+**Fenster 1,5 s:** Nahkampf und Fernkampf haben eigene Tasten und eigene Abklingzeiten, die zweite Hand ist also in der Regel sofort bereit. Selbst wenn sie gerade erst benutzt wurde, liegen alle Abklingzeiten darunter (Klinge 0,4 s, Pistole und Peitsche 0,7 s, Axt 0,8 s, Messer 1 s, Büchse 1,4 s), und ein voll aufgeladener Schlag passt hinein (Klinge 1 s, Axt 1,2 s). Nur eine leere Waffe mit langem Nachladen (Donnerbüchse 1,8 s, Armbrust 3 s) schafft es nicht.
+
+**Faktor 2:** Einen allgemeinen Schaden für „kritisch“ gab es nicht, nur die Kopftreffer-Faktoren je Waffe – der Nahkampf hat keinen, die Donnerbüchse 1. 2 ist der kleinste Kopftreffer-Faktor, den eine Waffe hat (Armbrust, Messer). Damit fällt ein Ghul (100) nach zwei gemischten Treffern statt nach drei (Pistole 35 + Klinge 80 = 115; mit 1,5 wären es 95).
+
+**Wirkung:** Wer jeden Treffer abwechselt, verdoppelt jeden zweiten – bis zu 50 % mehr Schaden. Spitzenwerte: Pistole in den Kopf 210, voll geladene Axt 320, Armbrust in den Kopf 720 (bei Gorm 540). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).

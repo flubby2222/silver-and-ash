@@ -83,6 +83,7 @@ public static class BalanceFile
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,
+        ["combo.damageMultiplier"] = 1,   // the second hit of a combo never does less (issue #1016)
     };
 
     /// <summary>
@@ -103,6 +104,8 @@ public static class BalanceFile
         ["stakeCrossbow.spread"] = 90,
         ["throwingKnives.spread"] = 90,
         ["throwingKnives.pierce"] = 0,   // a knife sticks in the first thing it hits (issue #204)
+        ["combo.window"] = 10,           // longer than a fight with one enemy: no combo any more (issue #1016)
+        ["combo.damageMultiplier"] = 5,
         ["ghoul.attackHalfAngle"] = 180,
         ["drops.ghoulChance"] = 1,
         ["drops.batChance"] = 1,

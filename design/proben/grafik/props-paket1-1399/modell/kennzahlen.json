@@ -1,0 +1,167 @@
+[
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "fass",
+  "masse": [
+   0.72,
+   0.96,
+   0.68
+  ],
+  "unten": 0.0,
+  "dreiecke": 576,
+  "knoten": {
+   "staves": 300,
+   "lid": 36,
+   "hoops": 240
+  },
+  "farben": 17
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 62.08,
+  "name": "kuerbis",
+  "masse": [
+   0.58,
+   0.51,
+   0.55
+  ],
+  "unten": 0.0,
+  "dreiecke": 304,
+  "knoten": {
+   "body": 240,
+   "stem": 64
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kistenstapel",
+  "masse": [
+   1.36,
+   1.16,
+   0.7
+  ],
+  "unten": 0.0,
+  "dreiecke": 1000,
+  "knoten": {
+   "crate_1": 288,
+   "crate_2": 412,
+   "crate_3": 300
+  },
+  "farben": 18
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "tisch",
+  "masse": [
+   1.5,
+   1.02,
+   0.77
+  ],
+  "unten": 0.0,
+  "dreiecke": 604,
+  "knoten": {
+   "top": 48,
+   "frame": 156,
+   "clutter": 400
+  },
+  "farben": 30
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "stuhl",
+  "masse": [
+   0.48,
+   1.18,
+   0.53
+  ],
+  "unten": 0.0,
+  "dreiecke": 264,
+  "knoten": {
+   "seat": 36,
+   "legs": 132,
+   "back": 96
+  },
+  "farben": 14
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "eimer",
+  "masse": [
+   0.43,
+   0.44,
+   0.39
+  ],
+  "unten": 0.0,
+  "dreiecke": 378,
+  "knoten": {
+   "staves": 172,
+   "hoops": 120,
+   "handle": 86
+  },
+  "farben": 14
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "urne",
+  "masse": [
+   0.4,
+   0.65,
+   0.36
+  ],
+  "unten": 0.0,
+  "dreiecke": 372,
+  "knoten": {
+   "body": 272,
+   "lid": 100
+  },
+  "farben": 10
+ },
+ {
+  "atlas": [
+   64,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "kerzenstaender",
+  "masse": [
+   0.48,
+   1.06,
+   0.42
+  ],
+  "unten": 0.0,
+  "dreiecke": 366,
+  "knoten": {
+   "stand": 252,
+   "candles": 114
+  },
+  "farben": 15
+ }
+]
