@@ -413,7 +413,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
     {
         var canvas = MenuCanvas.For(width, height);
         var world = new GameWorld(LevelParser.Parse("P"), balance: Balance.Default);
-        var sheet = Menu.Sheet(CharacterSheet.Stats(world, world.Player), CharacterSheet.Boons(world.Player, world.Balance.Boons));
+        var sheet = Menu.Sheet(canvas, CharacterSheet.Stats(world, world.Player), CharacterSheet.Boons(world.Player, world.Balance.Boons));
         var map = Menu.Map(canvas);
 
         MenuRect InWindow(MenuRect rect) => new(

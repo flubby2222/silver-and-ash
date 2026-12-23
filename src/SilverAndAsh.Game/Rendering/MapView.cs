@@ -8,8 +8,8 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The map page of the menu (issues #347, #348, #390), opened and closed with Tab, G or a click on the other tab turns to
-/// the equipment page: on the left the player's values and chosen boons in the see-through frame both pages share
-/// (<see cref="MenuTabs.DrawSheet"/>), on the right the discovered rooms from above, the doors of those rooms
+/// the equipment page: at the right the player's values and chosen boons in the see-through frame both pages share
+/// (<see cref="MenuTabs.DrawSheet"/>, issue #1261), left of it the discovered rooms from above, the doors of those rooms
 /// (coloured by state, a padlock on a locked one, a skull on the boss door), the unopened chests there (in their tier's
 /// colour, a padlock if locked), blood vials left behind and an arrow for the player's position and view
 /// direction. North is up (the first row of the level). It is see-through, so the game can be played with it open -
@@ -38,7 +38,7 @@ internal static class MapView
     private static readonly Color VialRim = new(40, 8, 12, 255);
     private static readonly Color Hint = new(150, 150, 160, 255);
 
-    /// <summary>Draws the page: values and boons on the left, the map on the right.</summary>
+    /// <summary>Draws the page: values and boons at the right, the map left of them.</summary>
     public static void Draw(GameWorld world, Player player, float seconds)
     {
         MenuArt.Shade(Shade);
