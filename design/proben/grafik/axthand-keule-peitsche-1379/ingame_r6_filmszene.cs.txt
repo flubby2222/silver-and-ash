@@ -1,0 +1,46 @@
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
+
+namespace SilverAndAsh.Game;
+
+// Temporary experiment for issue #1379 (not committed): films a melee swing of a photo scene, one picture per tick.
+// SA_FILM="<photo scene>:quick|charged" together with --clip <any motion scene>.
+internal static class ExperimentFilm
+{
+    public static MotionScene Scene(string spec)
+    {
+        var parts = spec.Split(':');
+        var photo = PhotoScenes.Find(parts[0]) ?? throw new ArgumentException(parts[0]);
+        var charged = parts[1] == "charged";
+        return new MotionScene(
+            $"{parts[0]}-{parts[1]}",
+            "experiment",
+            studio =>
+            {
+                var setup = photo.Build(studio);
+                var world = setup.World;
+                var full = -1;
+                return setup with
+                {
+                    Ticks = charged ? 160 : 80,
+                    StopWhen = null,
+                    Input = tick =>
+                    {
+                        if (!charged)
+                        {
+                            return PlayerInput.None with { Melee = tick == 20 };
+                        }
+
+                        if (full < 0 && world.Player.MeleeCharge is { IsCharging: true, Fraction: >= 1f })
+                        {
+                            full = tick;
+                            Console.WriteLine($"full at tick {tick}");
+                        }
+
+                        return PlayerInput.None with { Melee = tick >= 10 && (full < 0 || tick < full + 20) };
+                    },
+                };
+            },
+            FrameEvery: 1);
+    }
+}
