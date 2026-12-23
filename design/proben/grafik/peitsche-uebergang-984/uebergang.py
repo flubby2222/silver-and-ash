@@ -32,9 +32,10 @@ SEITEN = 8
 SCHLAG = 1.45                                        # Dicke der Schlag-Datei gegen die Ruhe (wie bisher)
 
 # Im Spiel (Runde 9 von #1379, gemessen, siehe messwerte.md) haengt das Seil nicht unter dem Winkel der Datei (38 Grad) am
-# Griff, sondern in Ruhe unter 63 Grad, voll geladen unter 95, und immer zur selben Seite. Der Hals neigt sich darum in beiden
-# Dateien schon in diese Richtung, und Glied 1 der Ruhe setzt genau in der Neigung des Halses an.
-HALS_NEIGUNG = 36.0                                  # Grad gegen die Griffachse
+# Griff, sondern in Ruhe unter 63 Grad, voll geladen unter 95, und immer zur selben Seite. Der Seilansatz neigt sich darum in
+# beiden Dateien schon in diese Richtung, und Glied 1 der Ruhe setzt genau in der Neigung des Halses an.
+HALS_NEIGUNG = 26.0                                  # Grad gegen die Griffachse; ab etwa 30 wird W4 knapp (achsen.py)
+HALS_MITTE = 0.5                                     # so weit ist der Ring unter dem Seilansatz schon geneigt (0 = gerade)
 HALS_SEITE = -173.0                                  # Grad um die Griffachse (0 = +x, 90 = +y)
 # Lage von Glied 1 im System des Griffs in der Ruhehaltung des Spiels (Zeilen = Bilder der Datei-Achsen x, y, z)
 RUHE_IM_SPIEL = ((0.37693766, -0.9057249, 0.1938565), (0.8238153, 0.42349747, 0.3768001), (-0.42337495, 0.017671825, 0.90578216))
@@ -152,9 +153,10 @@ def griff(part, ende, ref):
     rod(part, fr, [0.126, 0.134, 0.152, 0.170], [0.0150, 0.0165, 0.0165, 0.0140], "silver", 8)
     a, b = V(0, 0, 0.166), V(0, 0, p["HANDLE_TOP"])
     rings, vs = [], []
-    for s, r in ((0.0, 0.0134), (0.28, 0.0146), (0.62, 0.0166), (1.0, R_HALS)):
-        c, t = hermite(a, b, V(0, 0, 1), ende, s)
-        rings.append(ring(c, t, ref, r, SEITEN))
+    # Der Lederkopf sitzt gerade auf dem Griff (Art Bible W4, achsen.py); erst am Seilansatz stellen sich die Ringe schraeg.
+    for s, r, schraeg in ((0.0, 0.0134, 0.0), (0.28, 0.0146, 0.0), (0.62, 0.0166, HALS_MITTE), (1.0, R_HALS, 1.0)):
+        t = (V(0, 0, 1) * (1 - schraeg) + ende * schraeg).normalized()
+        rings.append(ring(a.lerp(b, s), t, ref, r, SEITEN))
         vs.append(s)
     c45 = math.cos(math.radians(45))
     rings.append(ring(b + ende * (R_HALS * KUGEL * c45), ende, ref, R_HALS * KUGEL * c45, SEITEN))
