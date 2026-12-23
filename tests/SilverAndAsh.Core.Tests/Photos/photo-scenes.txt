@@ -180,8 +180,8 @@ hud-hit | ticks 1200 menu None ----S | A ghoul's blow has just landed: the pictu
 hud-lowlife | ticks 48 menu None ----- | Little life left: the dark red edge at the height of its slow pulse (issue #370).
 hud-skillpoint-glow | ticks 1200 menu None ---IS | A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).
 inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every place of the bag taken (issue #348).
-map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the left, the map on the right (issues #347, #348).
-map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" above the values (issue #387).
+map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
+map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
 menu-title | ticks 1 menu Title ----- | The title screen: Start, Settings, Quit (issue #349).
 menu-pause | ticks 1 menu Pause ----- | The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).
 menu-settings | ticks 1 menu Settings ----- | The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).
