@@ -19,5 +19,17 @@ Gesicht oberhalb der Mundwinkel, Augen, Haare, Hut, Stiefel, Mantelform (`coat_l
 | 3 | Rumpf und Pelerine sind gefleckt wie Tarnstoff. Mantel und Weste sind nicht zu unterscheiden. | gesetzte Formen: Weste, Aufschlag, Nähte und Schatten als ruhige Flächen |
 | 4 | Der rechte Ärmel ist glatt mit Flecken, der Ellbogen spitz. | Ellbogen gerundet, Falten in der Armbeuge gemalt |
 | 5 | Rüschen und Jabot haben zufällige weiße und blaue Flecken. | Lagen getrennt, Falten als Kanten |
-| 6 | Die herabhängende Hand ist klein und klumpig. | offen |
+| 6 | Die herabhängende Hand ist klein und klumpig. | Runde 2: neu gebaut, etwas größer, Finger einzeln und leicht gekrümmt, Daumen abgesetzt |
 | 7 | Am Mantelsaum sieht man die Texel als Stufen. | offen, der Mantel ist angenommen |
+
+## Runde 2: Hände und Pistole
+
+Auftrag des Menschen (2026-12-23): „Ja, pass die Hand an. Pass auch die andere hand an und tausch das alte Pistolenmodell gegen das neue aus.“
+
+- **Pistole:** `assets/models/pistol.glb` (#1358), unverändert und im Maßstab des Spiels.
+- **Pistolenhand:** neu am Griff aufgebaut, Zeigefinger am Abzug, drei Finger um den Griff, Daumen auf der Gegenseite. Keine Schnitte mit der Pistole, kleinster Abstand 1,3 mm.
+- **Herabhängende Hand:** aus denselben Bausteinen und in denselben Handschuhfarben (`tools/models/schlauchhand.py`).
+- **`atlas_lage.npz`:** Lage aller übrigen Teile im Atlas, einmal aus dem Modell der Runde 1 (Commit 953769f1) ausgelesen. Der Packer richtet sich auch nach Hand und Pistole; ohne die Datei würden Gesicht und Kleidung beim Tausch neu abgetastet.
+- **Offen:** Daumen und Daumenballen der Pistolenhand drücken durch die Rüsche, die Fingerkuppen sind aus der Nähe kantig, an den Fingerwurzeln der linken Hand sitzen kleine dunkle Kerben.
+
+Die Bilder der Runde 2 heißen `vergleich/r2_*.png` (oben Runde 1, unten Runde 2); die übrigen zeigen Runde 1.

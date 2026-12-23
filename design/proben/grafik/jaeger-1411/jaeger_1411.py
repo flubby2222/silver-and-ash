@@ -6,6 +6,7 @@ Laedt runde-27-mantel-schatten/jaeger27_mantel_schatten.py ohne dessen Hauptaufr
 - stoff: Bemalung von Rumpf, Aermeln, Aufschlaegen, Kragen und Pelerine im Spielatlas: gesetzte Formen statt Schattenflecken.
 - ellbogen: Spitze am rechten Ellbogen gerundet.
 - weiss: Ruesschen und Jabot: Lagen klar getrennt, Falten als Kanten.
+- haende: beide Haende neu (tools/models/schlauchhand.py), die rechte am Griff der Reiterpistole aus assets/models/pistol.glb.
 
 Aufruf:  JAEGER_AUFL=128 blender --background --python jaeger_1411.py     (Umgebung wie Runde 27, dazu:)
   Danach wie in #1134: tools/models/mantel_spiegeln.py <aus.glb> <sp.glb>, dann tools/models/mantel_ausweichen.py -- <sp.glb>
@@ -15,21 +16,25 @@ Aufruf:  JAEGER_AUFL=128 blender --background --python jaeger_1411.py     (Umgeb
 """
 import math
 import os
-import subprocess
 import sys
 import tempfile
 import types
 
+import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "models"))
 import gesicht_bausteine as GB  # noqa: E402
 import hals_bausteine as HAB  # noqa: E402
+import schlauchhand as SH  # noqa: E402
+import textur_bausteine as TB  # noqa: E402
 
-TEILE = [t for t in os.environ.get("JAEGER_1411", "hals,binde,stoff,weiss,ellbogen").split(",") if t]
+TEILE = [t for t in os.environ.get("JAEGER_1411", "hals,binde,stoff,weiss,ellbogen,haende").split(",") if t]
 os.environ.setdefault("JAEGER_AUS", os.path.join(HERE, "jaeger_1411.glb"))
 os.environ.setdefault("JAEGER_ATLAS", os.path.join(HERE, "texturatlas_1411"))
 os.environ.setdefault("JAEGER_UV", os.path.join(tempfile.gettempdir(), "uv_1411.png"))
@@ -52,28 +57,6 @@ J14, J18 = J27.J14, J27.J18
 J9, J11, J12, J16 = J14.J9, J14.J11, J14.J12, J18.J16
 R = J16.R
 G23 = J26.J25.J24.J23.G23
-
-# Die Spielpistole ist seit #1358 eine andere. hunter.glb traegt noch die von Commit f6aa6e80; mit der neuen wuerden Hand und
-# Pistole in diesem Vergleich mitwandern. Die alte Datei kommt aus der Git-Geschichte.
-PISTOLE_STAND = "f6aa6e80"
-_IMPORT = J9.pistol_objects
-
-
-def pistol_objects_alt(wrist, aim):
-    ziel = tempfile.mkdtemp(prefix="pistole_")
-    os.makedirs(os.path.join(ziel, "assets", "models"))
-    daten = subprocess.run(["git", "-C", ROOT, "show", PISTOLE_STAND + ":assets/models/pistol.glb"], check=True,
-                           capture_output=True).stdout
-    with open(os.path.join(ziel, "assets", "models", "pistol.glb"), "wb") as f:
-        f.write(daten)
-    alt, J9.ROOT = J9.ROOT, ziel
-    try:
-        return _IMPORT(wrist, aim)
-    finally:
-        J9.ROOT = alt
-
-
-J9.pistol_objects = pistol_objects_alt
 
 # ---------------------------------------------------------------------------------------------------------------------------
 # 1) Hals und Kinn
@@ -329,12 +312,160 @@ def tausche_ellbogen(fig):
     print("ELLBOGEN1411 Ecken %d, bewegt bis %.1f mm" % ((d < 0.07).sum(), 1000 * np.linalg.norm(G - alt, axis=1).max()))
 
 
+# ---------------------------------------------------------------------------------------------------------------------------
+# 4) Haende. Ein Texel waere auf der Hand 2 cm gross. Statt dessen bekommt jede Flaeche eine von fuenf Stufen des
+#    Handschuhleders; die Stufen liegen in freien Feldern des Atlas.
+# ---------------------------------------------------------------------------------------------------------------------------
+LEDER = [(38, 34, 40), (45, 40, 47), (52, 46, 54), (61, 52, 56), (71, 61, 66)]      # Farben, die schon im Atlas stehen
+LEDER_FELD = []                                          # linke untere Ecke je Stufe, siehe lederfelder()
+HAND_LICHT = {"hand_r": (0.35, 0.85, 0.35), "hand_l": (-0.55, 0.75, 0.35)}
+
+
+def _hand_setzen(ob, netz, P, baum):
+    """Neues Netz in das alte Objekt, Aussenseite pruefen, Stufe je Flaeche als UV auf ein Lederfeld."""
+    me = bpy.data.meshes.new(ob.name)
+    me.from_pydata([(x, -z, y) for x, y, z in P], [], netz["f"])
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    lay = me.uv_layers.new(name=ob.data.uv_layers.active.name)
+    me.materials.append(ob.data.materials[0])
+    N = np.array([(p.normal.x, p.normal.z, -p.normal.y) for p in me.polygons])
+    if os.environ.get("JAEGER_SCHATTIERUNG", "an") == "an":
+        halb, ao = TB._halbkugel(40), []
+        for p in me.polygons:
+            n = np.array(p.normal)
+            t = SH._n(np.cross(n, (1.0, 0, 0) if abs(n[0]) < 0.9 else (0, 1.0, 0)))
+            b = np.cross(n, t)
+            o = p.center + p.normal * 0.0015
+            tr = [baum(ob, me).ray_cast(o, Vector(h[0] * t + h[1] * b + h[2] * n), AO_WEITE)[3] for h in halb]
+            ao.append(np.mean([0.0 if d is None else 1 - d / AO_WEITE for d in tr]))
+        st = SH.stufen(netz, P, np.array(ao), N, HAND_LICHT[ob.name])
+    else:
+        st = np.full(len(N), 2)
+    for p in me.polygons:
+        x, y = LEDER_FELD[st[p.index]]
+        p.use_smooth = GLATT
+        for k, li in enumerate(p.loop_indices):
+            a = 2 * math.pi * k / len(p.loop_indices)
+            lay.data[li].uv = ((x + 1.5 + 0.9 * math.cos(a)) / 128.0, (y + 1.5 + 0.9 * math.sin(a)) / 128.0)
+    ob.data = me
+    print("HAENDE1411 %s Dreiecke %d, Stufen %s" % (ob.name, sum(len(f) - 2 for f in netz["f"]), np.bincount(st, minlength=5).tolist()))
+
+
+GLATT = True
+AO_WEITE = 0.032
+HAND_L_ABGESPREIZT = 8.0                                 # Grad vom Koerper weg: sonst stecken die Fingerspitzen im Mantelschoss
+HAND_L_TIEFER = 0.022                                    # entlang des Unterarms: der Handruecken schaut unter den Rueschen hervor
+
+
+def tausche_haende(fig):
+    pm = J18.GLOBAL["pistolen_karte"]
+    alle = list(bpy.data.objects)
+    pist = [o for o in alle if o.type == "MESH" and o.name in J16.PISTOLE]
+    ob = {o.name: o for o in fig if o.name in ("hand_r", "hand_l")}
+
+    def in_pistole(p):                                   # Spielwelt -> Achsen der pistol.glb
+        q = (np.array((p[0], -p[2], p[1])) - pm.Wb) @ pm.R + pm.WL
+        return np.array((q[0], q[2], -q[1]))
+    cache = {}
+
+    def baum(o, me):
+        """Strahlenbaum aus der neuen Hand, der Pistole und den Ruesschen."""
+        if o.name not in cache:
+            V, F = [tuple(v.co) for v in me.vertices], [tuple(p.vertices) for p in me.polygons]
+            for x in pist + [f for f in fig if f.name.startswith("ruffle_")]:
+                n = len(V)
+                V += [tuple(x.matrix_world @ v.co) for v in x.data.vertices]
+                F += [tuple(n + i for i in p.vertices) for p in x.data.polygons]
+            cache[o.name] = BVHTree.FromPolygons(V, F)
+        return cache[o.name]
+    # rechts: im Rahmen der Pistole gebaut, vor den Griff geschoben
+    netz = SH.pistolenhand(in_pistole(np.asarray(J11.POSE["wr_r"])), in_pistole(np.asarray(J11.POSE["el_r"])))
+    P = pm(np.stack([netz["v"][:, 0], -netz["v"][:, 2], netz["v"][:, 1]], -1))
+    abstand = J26.J25.J24.J23.J22.J21.HB.abstand_aus_objekten(pist)
+    unten = pm(np.array([(0.0, 0.0, -1.0)]))[0] - pm(np.array([(0.0, 0.0, 0.0)]))[0]        # der Mittelfinger weicht unter den Buegel aus
+    Q = SH.entschneiden(netz, SH.freischieben(netz, P, abstand), pist, {"fittings": unten})
+    d = abstand(Q)
+    print("HAENDE1411 rechts verschoben bis %.1f mm, kleinster Abstand %.2f mm" % (1000 * np.linalg.norm(Q - P, axis=1).max(), 1000 * d.min()))
+    for t in ("Daumen", "Zeige", "Mittel", "Ring", "Klein", "Hand", "Ballen"):
+        i = sorted({e for f, n in zip(netz["f"], netz["teil"]) if n == t for e in f})
+        print("  %-7s naechster Punkt %.1f mm" % (t, 1000 * d[i].min()))
+    _hand_setzen(ob["hand_r"], netz, Q, baum)
+    # links: Rahmen der alten Hand
+    netz = SH.haengende_hand()
+    F, w = J11.free_hand_frame(), math.radians(HAND_L_ABGESPREIZT)
+    F = np.stack([F[:, 0], F[:, 1] * math.cos(w) - F[:, 2] * math.sin(w), F[:, 2] * math.cos(w) + F[:, 1] * math.sin(w)], -1)
+    _hand_setzen(ob["hand_l"], netz, (netz["v"] + (0, HAND_L_TIEFER, 0)) @ F.T + J11.WR_L, baum)
+
+
+_MALEN = J16.malen
+
+
+def malen_1411(fig, info, res):
+    rgb = _MALEN(fig, info, res)
+    if "haende" in TEILE:
+        s = res // 128
+        for (x, y), farbe in zip(LEDER_FELD, LEDER):
+            rgb[y * s:(y + 3) * s, x * s:(x + 3) * s] = farbe
+    return rgb
+
+
+J16.malen = malen_1411
 ELLBOGEN = 3
-TAUSCH = {"ellbogen": tausche_ellbogen, "hals": tausche_kopf, "binde": tausche_binde, "stoff": lambda fig: None, "weiss": tausche_weiss}
+TAUSCH = {"ellbogen": tausche_ellbogen, "hals": tausche_kopf, "binde": tausche_binde, "stoff": lambda fig: None, "weiss": tausche_weiss,
+          "haende": tausche_haende}
+
+
+# Atlaslage der angenommenen Runde 1. Das Packen haengt von der Form der alten Pistolenhand ab und die von der Pistole: Mit der
+# Reiterpistole laegen alle Inseln anders, und die angenommene Kleidung bekaeme neue Texel.
+LAGE = np.load(os.path.join(HERE, "atlas_lage.npz"))
+
+
+def lage_setzen(fig):
+    for o in fig:
+        if o.name in LAGE.files:
+            o.data.uv_layers.active.data.foreach_set("uv", LAGE[o.name])
+
+
+def lederfelder(fig):
+    """Freie Felder von 3 x 3 Texeln fuer die Stufen des Handschuhleders (kein Dreieck eines anderen Teils beruehrt sie)."""
+    voll = np.zeros((130, 130), bool)
+    voll[0], voll[-1], voll[:, 0], voll[:, -1] = True, True, True, True
+    for o in fig:
+        if o.name.startswith("hand_"):
+            continue
+        o.data.calc_loop_triangles()
+        uv = np.array([l.uv[:] for l in o.data.uv_layers.active.data]) * 128
+        for t in o.data.loop_triangles:
+            q = uv[list(t.loops)]
+            lo, hi = np.floor(q.min(0)).astype(int), np.ceil(q.max(0)).astype(int)
+            if (q[1] - q[0])[0] * (q[2] - q[0])[1] - (q[1] - q[0])[1] * (q[2] - q[0])[0] < 0:
+                q = q[::-1]
+            for y in range(max(lo[1], 0), min(hi[1], 128)):
+                for x in range(max(lo[0], 0), min(hi[0], 128)):
+                    e = np.roll(q, -1, 0) - q
+                    c = np.array((x + 0.5, y + 0.5)) - q
+                    if np.all(e[:, 0] * c[:, 1] - e[:, 1] * c[:, 0] >= -0.75 * np.linalg.norm(e, axis=1)):
+                        voll[y + 1, x + 1] = True
+    felder = []
+    for y in range(128, 2, -1):
+        for x in range(1, 127):
+            if len(felder) < len(LEDER) and not voll[y - 2:y + 1, x:x + 3].any():
+                felder.append((x - 1, y - 3))
+                voll[y - 2:y + 1, x:x + 3] = True
+    assert len(felder) == len(LEDER), "kein freier Platz im Atlas"
+    return felder
 
 
 def erfassen_1411(fig):
     _UVS(fig)
+    lage_setzen(fig)
+    LEDER_FELD[:] = lederfelder(fig)
+    print("LEDER1411 Felder", LEDER_FELD)
     for t in TEILE:
         TAUSCH[t](fig)
     return _ERFASSEN(fig)
