@@ -10,8 +10,8 @@ public sealed record EndScreenPlacement(int Heading, int StatsTop, int LineHeigh
 /// <summary>
 /// Where the end screen writes, in window pixels: its letters keep their size in every window. The Game project draws it;
 /// it lies here so the notices at the top can be checked against it (issue #1428). In a window that is too low for it, the
-/// screen closes up: the heading moves up and the gaps close (issue #1438), and in a window narrower than 16:9 the numbers
-/// stand closer together too (issue #1436).
+/// screen closes up: the heading moves up and the gaps close (issue #1438), and the numbers stand closer together if that
+/// is still needed (issues #1436 and #1461).
 /// </summary>
 public static class EndScreenLayout
 {
@@ -55,8 +55,8 @@ public static class EndScreenLayout
     /// <summary>
     /// The end screen with <paramref name="lines"/> lines of numbers in a window <paramref name="windowWidth"/> x
     /// <paramref name="windowHeight"/>. Wherever the buttons end inside the window, it stands as it always did; otherwise
-    /// it closes up. At 16:9 and wider it does so only if the numbers keep their distance; a window too low even for that
-    /// keeps the screen as it was.
+    /// it closes up. At 16:9 and wider a window too low even for the closed up screen (under 457 rows with 11 lines) keeps
+    /// the screen as it was.
     /// </summary>
     public static EndScreenPlacement For(int windowWidth, int windowHeight, int lines)
     {
@@ -69,7 +69,7 @@ public static class EndScreenLayout
 
         var closedUp = ClosedUp(windowWidth, windowHeight, lines);
         var wide = windowWidth * 9 >= windowHeight * 16;
-        return !wide || closedUp.LineHeight == LineHeight ? closedUp : roomy;
+        return !wide || closedUp.Buttons[^1].Bottom <= windowHeight ? closedUp : roomy;
     }
 
     // The heading higher, the gaps smaller, the numbers as close together as the window asks for, every line still there.
