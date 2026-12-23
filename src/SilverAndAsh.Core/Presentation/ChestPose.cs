@@ -38,7 +38,13 @@ public static class ChestPose
     /// The turn of the whole chest around the vertical axis (radians, for <c>Matrix4x4.CreateRotationY</c>) so that its
     /// front looks the way <paramref name="front"/> says (issue #209).
     /// </summary>
-    public static float Yaw(ChestFront front) => front == ChestFront.MinusZ ? MathF.PI : 0f;
+    public static float Yaw(ChestFront front) => front switch
+    {
+        ChestFront.MinusZ => MathF.PI,
+        ChestFront.PlusX => MathF.PI / 2f,
+        ChestFront.MinusX => -MathF.PI / 2f,
+        _ => 0f,
+    };
 
     /// <summary>How far the lid is lifted (degrees): closed 0, open <see cref="OpenLidDegrees"/>.</summary>
     public static float LidDegrees(bool isOpen) => isOpen ? OpenLidDegrees : 0f;
