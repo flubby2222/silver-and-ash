@@ -708,6 +708,17 @@ public static class PhotoScenes
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
+        new("inventory-items", "The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-items-scrolled", "Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryScroll = Enum.GetValues<ItemKind>().Length,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
         new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).",
             studio => new PhotoSetup(WithBoons(studio.StartRun()))
             {
@@ -1596,6 +1607,18 @@ public static class PhotoScenes
     {
         ItemKind[] items = [ItemKind.HuntersBoots, ItemKind.SilverRosary, ItemKind.QuickdrawHolster, ItemKind.BladeParry, ItemKind.Leech, ItemKind.AshenHeart];
         foreach (var item in items)
+        {
+            world.Player.Take(item);
+        }
+
+        return world;
+    }
+
+    // Every item, some of them more than once (issue #976) - a run finds each only once, --give can give more.
+    private static GameWorld ManyItems(GameWorld world)
+    {
+        ItemKind[] again = [ItemKind.IronFlask, ItemKind.Leech, ItemKind.IronFlask];
+        foreach (var item in Enum.GetValues<ItemKind>().Concat(again))
         {
             world.Player.Take(item);
         }
