@@ -18,6 +18,7 @@ public static class SettingsFile
     private const string FullScreenName = "fullScreen";
     private const string EnemyHealthBarsName = "enemyHealthBars";
     private const string RecordClipsName = "recordClips";
+    private const string ClipWithoutHudName = "clipWithoutHud";
     private const string ClipHeightName = "clipHeight";
     private const string ClipFramesPerSecondName = "clipFramesPerSecond";
 
@@ -102,6 +103,7 @@ public static class SettingsFile
         return Is(FullScreenName) ? settings with { FullScreen = value.GetBoolean() }
             : Is(EnemyHealthBarsName) ? settings with { EnemyHealthBars = value.GetBoolean() }
             : Is(RecordClipsName) ? settings with { RecordClips = value.GetBoolean() }
+            : Is(ClipWithoutHudName) ? settings with { ClipWithoutHud = value.GetBoolean() }
             : settings;
     }
 
@@ -118,6 +120,7 @@ public static class SettingsFile
             writer.WriteNumber(CameraShakeName, Math.Round((decimal)settings.CameraShake, 2));
             writer.WriteBoolean(EnemyHealthBarsName, settings.EnemyHealthBars);
             writer.WriteBoolean(RecordClipsName, settings.RecordClips);
+            writer.WriteBoolean(ClipWithoutHudName, settings.ClipWithoutHud);
             writer.WriteNumber(ClipHeightName, settings.ClipHeight);
             writer.WriteNumber(ClipFramesPerSecondName, settings.ClipFramesPerSecond);
             writer.WriteBoolean(FullScreenName, settings.FullScreen);
