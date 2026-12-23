@@ -131,6 +131,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 80 | Der Ebenenname scheint nicht mehr durch Inventar, Karte, Teleporter-Auswahl und Level-up-Fenster | #1444 | Neuen Durchlauf starten und sofort G oder Tab drücken | Ist der Schriftzug weg, solange das Fenster offen ist, und kommt er beim schnellen Schließen wieder? | offen | |
 | 81 | Niedrige breite Fenster: Auf dem Endbildschirm sind bei 646 bis 680 Pixeln Fensterhöhe alle Zeilen und beide Knöpfe ganz sichtbar; darunter wird noch abgeschnitten (#1461) (vorläufig). | #1438 | Spiel, Fenster maximieren oder auf etwa 650 Pixel Höhe ziehen, sterben und den Lauf beenden | Sind beide Knöpfe ganz zu sehen und anklickbar? | offen | |
 | 82 | Endbildschirm: Auch bei 457 bis 645 Pixeln Fensterhöhe (etwa 854×480, 960×540, 1280×600) sind alle Zeilen und beide Knöpfe ganz sichtbar; die Statistikzeilen stehen dort enger (vorläufig). | #1461 | Spiel, Fenster auf etwa 960×540 und 854×480 ziehen, sterben und beide Knöpfe mit der Maus anklicken | Sind beide Knöpfe ganz zu sehen und anklickbar, und lassen sich die engen Zeilen noch gut lesen? | offen | |
+| 84 | Die Musik wird leiser und dumpfer, solange das Levelaufstieg-Fenster offen ist, und kommt beim Schließen weich zurück (vorläufig) | #1269 | Nach einem Levelaufstieg X drücken und wieder schließen, auch zweimal schnell hintereinander; einmal im Bosskampf | Ist der Unterschied richtig (leise und dumpf genug, nicht zu viel), und knackt oder springt nichts? | offen | |
 
 ### Ohne Frage (nichts zu spielen)
 
