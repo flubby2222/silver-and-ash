@@ -51,8 +51,10 @@ def palette():
 
 # --- Formen ---------------------------------------------------------------------------------------------------------
 
-def loft(part, rings, rect, us=None, vs=None, poles=(0.01, 0.01)):
+def loft(part, rings, rect, us=None, vs=None, poles=(0.01, 0.01), an=None):
     """Ringe verbinden, Kappen mit eigenem Ueberstand (Meter) statt des Viertels aus psx.Part.loft (Dorn-Falle).
+    Kappe None = ebenes Vieleck (zwei Dreiecke weniger, fuer Enden, die im Nachbarteil stecken); False = offen, dort setzt der
+    naechste Loft mit an=<Eckenring> an (kein doppeltes Ende, keine Naht). Rueckgabe: der letzte Eckenring.
     us: u je Ecke (0..1, eins mehr als Ecken) fuer mehr Textur im Gesicht; vs: v je Ring, sonst nach Laenge."""
     u0, v0, u1, v1 = part.rects[rect]
     n = len(rings[0])
@@ -65,7 +67,7 @@ def loft(part, rings, rect, us=None, vs=None, poles=(0.01, 0.01)):
     us = us or [k / n for k in range(n + 1)]
     inset = 0.5 / TEX                                   # halber Texel: kein Ausbluten in das Nachbarfeld
     uv = lambda k, i: (u0 + inset + (u1 - u0 - 2 * inset) * us[k], v0 + inset + (v1 - v0 - 2 * inset) * vs[i])
-    vert = [[part.bm.verts.new(G(p - part.pivot)) for p in ring] for ring in rings]
+    vert = [an if an and not i else [part.bm.verts.new(G(p - part.pivot)) for p in ring] for i, ring in enumerate(rings)]
     faces = []
     for i in range(len(rings) - 1):
         for k in range(n):
@@ -73,13 +75,18 @@ def loft(part, rings, rect, us=None, vs=None, poles=(0.01, 0.01)):
             faces.append(part._face((vert[i][k], vert[i][q], vert[i + 1][q], vert[i + 1][k]),
                                     (uv(k, i), uv(k + 1, i), uv(k + 1, i + 1), uv(k, i + 1))))
     for idx, inner, out in ((0, 1, poles[0]), (len(rings) - 1, len(rings) - 2, poles[1])):
+        if out is False:
+            continue
+        if out is None:
+            faces.append(part._face(vert[idx], [uv(k, idx) for k in range(n)]))
+            continue
         axis = (mids[idx] - mids[inner]).normalized()
         pole = part.bm.verts.new(G(mids[idx] + axis * out - part.pivot))
         for k in range(n):
             a, b = uv(k, idx), uv(k + 1, idx)
             faces.append(part._face((vert[idx][k], vert[idx][(k + 1) % n], pole), (a, b, ((a[0] + b[0]) / 2, a[1]))))
-    psx.bmesh.ops.recalc_face_normals(part.bm, faces=faces)
-    return faces
+    psx.bmesh.ops.recalc_face_normals(part.bm, faces=list(part.bm.faces) if an else faces)
+    return vert[-1]
 
 
 def spiegelring(half, place):
@@ -160,7 +167,7 @@ class Bau:
         self.jaw = V(0, 0.7606, 0.3228) if k else V(0, 0.76, 0.33)
         self.hs = 0.92 if k else 1.0
         self.hip, self.knee = V(0.10, 0.44, -0.22), V(0.22, 0.07, -0.04)
-        self.parts = []
+        self.parts, self.dornen = [], []
 
     def wuchs(self, p):
         """Der starke Ghul: Schulterguertel breiter, Buckel ueber den Schulterblaettern (Fassung C, angenommen)."""
@@ -180,36 +187,27 @@ class Bau:
         # Brustkorb, Schulterblaetter; Punkt 4 ist das Schulterblatt / der Rueckenstrecker, Punkt 5 der Dornfortsatz.
         R = [
             (0.430, -0.325, 50, [(0, -.040), (.040, -.036), (.062, -.004), (.050, .026), (.022, .034), (0, .030)]),
-            (0.462, -0.265, 38, [(0, -.066), (.058, -.056), (.104, -.010), (.092, .040), (.040, .060), (0, .058)]),
-            (0.503, -0.180, 27, [(0, -.062), (.056, -.052), (.106, .000), (.092, .046), (.034, .066), (0, .074)]),
+            (0.462, -0.265, 38, [(0, -.072), (.066, -.066), (.128, -.014), (.112, .040), (.040, .060), (0, .058)]),
+            (0.503, -0.180, 27, [(0, -.066), (.062, -.062), (.124, -.004), (.104, .046), (.034, .066), (0, .074)]),
             (0.553, -0.095, 26, [(0, -.040), (.042, -.036), (.076, -.006), (.070, .040), (.030, .066), (0, .080)]),
             (0.593, -0.015, 23, [(0, -.074), (.060, -.082), (.112, -.022), (.102, .044), (.036, .078), (0, .092)]),
-            (0.627, 0.070, 20, [(0, -.108), (.074, -.098), (.140, -.024), (.128, .052), (.052, .094), (0, .098)]),
-            (0.654, 0.145, 16, [(0, -.100), (.082, -.086), (.156, -.012), (.150, .050), (.068, .094), (0, .088)]),
-            (0.680, 0.212, 26, [(0, -.066), (.070, -.054), (.132, .002), (.116, .036), (.048, .056), (0, .056)]),
+            (0.627, 0.070, 20, [(0, -.108), (.074, -.098), (.150, -.024), (.140, .052), (.052, .094), (0, .098)]),
+            (0.654, 0.145, 16, [(0, -.100), (.082, -.086), (.182, -.012), (.176, .046), (.068, .094), (0, .088)]),
+            (0.680, 0.212, 26, [(0, -.066), (.070, -.054), (.164, .000), (.146, .036), (.048, .056), (0, .056)]),
         ]
         rings = []
         for y, z, deg, half in R:
             a = math.radians(deg)
             up = V(0, math.cos(a), -math.sin(a))
             rings.append(spiegelring(half, lambda x, d, c=V(0, y, z), up=up: self.wuchs(c + V(x, 0, 0) + up * d)))
-        loft(part, rings, "torso", poles=(0.012, 0.02))
-        # Schulterblaetter: flache Keile, die beim Aufstuetzen durch die Haut druecken (asymmetrisch: eines hoeher).
-        if not self.strong:                                            # beim starken deckt sie der Buckel
-            for s, lift in ((1, 0.010), (-1, 0.0)):
-                pts = [V(s * .056, .668, -.030), V(s * .062, .738 + lift, .062), V(s * .066, .736 + lift, .165),
-                       V(s * .150, .706 + lift, .170), V(s * .100, .640, .080)]
-                a, b, c, d, e = pts
-                part.convex([[a, b, d], [b, c, d], [a, b, e], [b, c, e], [c, d, e], [d, a, e]], "blade")
+        loft(part, rings, "torso", poles=(None, 0.02))
         # Leinentuch: hinten breit und zerfetzt, vorn ein schmaler Streifen; der Bund ist auf den Rumpf gemalt.
         hinten = [(V(-.100, .468, -.262), V(-.118, .335, -.268)), (V(-.042, .478, -.352), V(-.066, .252, -.372)),
                   (V(.044, .478, -.350), V(.030, .316, -.384)),
                   (V(.100, .468, -.262), V(.104, .236, -.300))]
         tuch(part, hinten, 0.008)
-        vorn = [(V(-.052, .416, -.215), V(-.044, .300, -.200)), (V(.004, .404, -.198), V(-.006, .232, -.186)),
-                (V(.056, .416, -.215), V(.050, .318, -.202))]
-        if not self.strong:
-            tuch(part, vorn, 0.008)
+        vorn = [(V(-.066, .424, -.222), V(-.050, .296, -.196)), (V(.066, .424, -.222), V(.034, .238, -.190))]
+        tuch(part, vorn, 0.008)
         if self.strong:
             self.kamm(part)
         self.parts.append(part)
@@ -224,15 +222,16 @@ class Bau:
         return pts[-1][1]
 
     def kamm(self, part):
-        """Sieben Dornfortsaetze, die die Haut durchstossen: Klingen laengs des Rueckens, ungleich lang, zwei abgebrochen."""
-        hoehe = [.070, .105, .150, .180, .190, .165, .110]
-        zs = [-.232, -.166, -.100, -.034, .032, .096, .152]
-        for i, (h, z) in enumerate(zip(hoehe, zs)):
-            b = self.wuchs(V(0, self.ruecken(z) - 0.022, z))
-            sway = (.006, -.012, .016, -.024, .020, -.004, .012)[i]      # abwechselnd nach links und rechts: auch von vorn zu sehen
-            if i in (2, 5):
-                h *= 0.66
-            dorn(part, b + V(sway * .25, 0, 0), b + V(sway, h + .022, -h * .45), .038, .025, "bone", 4)
+        """Zehn gebrochene Fortsaetze, die durch den Buckel stossen: hohe Mittelreihe, daneben versetzt Rippenkoepfe, die nach aussen
+        kippen. Von vorn steht so ein gezackter Bogen ueber den Schultern, nicht ein einzelner Stachel. Dreiseitig, breite Seite nach vorn."""
+        # (z, x am Fuss, Hoehe, Neigung nach aussen, halbe Breite); links und rechts nie gleich hoch und nie gleich weit vorn
+        for z, x, h, aus, b in ((-.225, .004, .070, .006, .022), (-.150, -.008, .105, -.014, .026), (-.070, .008, .160, .018, .030),
+                                (.012, -.006, .205, -.022, .042), (.100, .010, .135, .020, .036),
+                                (.030, .088, .165, .080, .046), (.075, -.100, .180, -.092, .050), (-.050, -.070, .125, -.055, .036),
+                                (.125, .112, .105, .080, .042), (-.095, .062, .085, .042, .030)):
+            fuss = self.wuchs(V(x / 1.2, self.ruecken(z) - .10 * abs(x) - (.020 if abs(x) < .02 else .034), z))
+            self.dornen.append((fuss.x, fuss.z))
+            dorn(part, fuss, fuss + V(aus, h + .02, -h * .38), .030, b, "bone", 3)
 
     def head(self):
         part = Part("head", self.neck, UV, parent="torso")
@@ -269,7 +268,7 @@ class Bau:
              (V(0, .712, .228) + base, V(0, .72, -.69), [(0, -.048), (.040, -.026), (.048, .012), (0, .036)]),
              (V(0, .772, .292) + base, V(0, .80, -.60), [(0, -.036), (.036, -.018), (.044, .016), (0, .034)])]
         k = 1.12 if self.strong else 1.0
-        loft(part, [spiegelring([(x * k, d * k) for x, d in half], lambda x, d, c=c, u=u: c + V(x, 0, 0) + u * d) for c, u, half in H], "neck")
+        loft(part, [spiegelring([(x * k, d * k) for x, d in half], lambda x, d, c=c, u=u: c + V(x, 0, 0) + u * d) for c, u, half in H], "neck", poles=(None, None))
         if not self.strong:                                          # der starke Ghul ist kahl: Kopf bleibt frei vor dem Kamm
             for x, h, f, dx, dl in ((-.058, .040, -.030, -.012, .120), (-.026, .064, -.078, -.012, .135),
                                     (.050, .044, -.058, .012, .085)):
@@ -301,23 +300,27 @@ class Bau:
         out = V(1, 0.25, 0)
         up = Part(f"upper_arm_{n}", P(S), UV, parent="torso")
         d = E - S
-        pts = [S - d * .12 + V(-.030, .014, 0), S + d * .08, S + d * .42, S + d * .76, S + d * 1.0]
-        rad = [(.034, .036, .032, .036), (.060, .056, .050, .054), (.032, .046, .034, .042), (.027, .031, .028, .030),
-               (.034, .030, .036, .044)]
-        loft(up, glied(pts, [tuple(r * k for r in q) for q in rad], 6, out, s), "upper_arm", poles=(.008, .006))
+        # Schulter und Ellbogen sind Kugeln um den Drehpunkt: gedreht decken sie dieselbe Stelle, es klafft nichts.
+        L = d.length
+        pts = [S - d * (.036 * k / L), S + d * (.022 * k / L), S + d * .42, S + d * .76, E - d * (.010 * k / L)]
+        rad = [(.048, .046, .044, .046), (.058, .057, .053, .057), (.032, .046, .034, .042), (.028, .032, .029, .033),
+               (.037, .036, .037, .040)]
+        loft(up, glied(pts, [tuple(r * k for r in q) for q in rad], 6, out, s), "upper_arm", poles=(.022 * k, .026 * k))
         fo = Part(f"forearm_{n}", P(E), UV, parent=up.name)
         d = W - E
-        pts = [E - d * .05, E + d * .08, E + d * .30, E + d * .72, W]
-        rad = [(.022, .020, .026, .034), (.030, .028, .036, .040), (.043, .036, .047, .036), (.024, .021, .025, .021),
+        L = d.length
+        pts = [E - d * (.016 * k / L), E + d * (.024 * k / L), E + d * .30, E + d * .72, W]
+        rad = [(.030, .029, .031, .034), (.035, .033, .037, .039), (.043, .036, .047, .036), (.024, .021, .025, .021),
                (.029, .022, .030, .022)]
-        loft(fo, glied(pts, [tuple(r * k for r in q) for q in rad], 6, out, s), "forearm", poles=(.006, .004))
+        ende = glied(pts, [tuple(r * k for r in q) for q in rad], 6, out, s)[-1]
+        ring = loft(fo, glied(pts, [tuple(r * k for r in q) for q in rad], 6, out, s), "forearm", poles=(None, False))
         # Hand: flacher Mittelhandkasten, Finger mit angehobenem Mittelgelenk, lange Naegel im Boden.
         h = 1.16 if self.strong else 1.0
-        rings = []
-        for dz, dy, w, th in ((-.012, .004, .026, .020), (.040, -.010, .036, .020), (.078, -.020, .040, .015)):
+        rings = [ende]                                               # die Hand waechst aus dem letzten Ring des Unterarms
+        for dz, dy, w, th in ((.040, -.010, .036, .020), (.078, -.020, .040, .015)):
             c = W + V(0, dy * h, dz * h)
-            rings.append([P(c + V(x * w * h, y * th * h, 0)) for x, y in ((0, -1), (.9, -.7), (1, .35), (0, 1), (-1, .35), (-.9, -.7))])
-        loft(fo, rings, "hand", poles=(.004, .004))
+            rings.append([P(c + V(x * w * h, y * th * h, 0)) for x, y in ((-1, .1), (-.75, -.9), (.75, -.9), (1, .1), (.5, 1), (-.5, 1))])
+        loft(fo, rings, "hand", poles=(False, None), an=ring)
         for x0, x1, dz1, ly in ((-.031, -.054, .096, .030), (-.011, -.016, .114, .038), (.011, .020, .108, .036), (.031, .058, .082, .028)):
             a = W + V(x0 * h, -.022 * h, .066 * h)
             m = W + V((x0 + (x1 - x0) * .45) * h, -.022 * h + ly * h * .55, (.078 + dz1 * .42) * h)
@@ -337,14 +340,14 @@ class Bau:
             rings.append([P(c + (sd * math.sin(w) + u * -math.cos(w)) * r * q) for w in (0, 2.0944, 4.18879)])
         u0, v0, u1, v1 = part.rects["finger"]
         vert = [[part.bm.verts.new(G(p - part.pivot)) for p in ring] for ring in rings]
-        pole, back = part.bm.verts.new(G(P(t) - part.pivot)), part.bm.verts.new(G(P(a) - part.pivot))
+        pole = part.bm.verts.new(G(P(t) - part.pivot))
         uv = lambda k, v: (u0 + .004 + (u1 - u0 - .008) * k / 3, v0 + .004 + (v1 - v0 - .008) * v)
         faces = []
         for k in range(3):
             q = (k + 1) % 3
             faces.append(part._face((vert[0][k], vert[0][q], vert[1][q], vert[1][k]), (uv(k, 0), uv(k + 1, 0), uv(k + 1, .42), uv(k, .42))))
             faces.append(part._face((vert[1][k], vert[1][q], pole), (uv(k, .42), uv(k + 1, .42), uv(k + .5, 1))))
-            faces.append(part._face((vert[0][q], vert[0][k], back), (uv(k + 1, 0), uv(k, 0), uv(k + .5, 0))))
+        faces.append(part._face(list(reversed(vert[0])), [uv(k, 0) for k in (2, 1, 0)]))
         psx.bmesh.ops.recalc_face_normals(part.bm, faces=faces)
 
     def bein(self, s):
@@ -355,23 +358,30 @@ class Bau:
         out = V(1, 0, -0.4)
         th = Part(f"thigh_{n}", P(H), UV)
         d = K - H
-        pts = [H - d * .08, H + d * .12, H + d * .46, H + d * .84, K + d * .03]
-        rad = [(.040, .042, .036, .046), (.054, .060, .050, .062), (.042, .056, .042, .046), (.029, .034, .030, .028),
+        L = d.length
+        pts = [H - d * (.034 * k / L), H + d * (.026 * k / L), H + d * .46, H + d * .84, K + d * .03]
+        rad = [(.046, .048, .044, .050), (.056, .060, .054, .062), (.042, .056, .042, .046), (.029, .034, .030, .028),
                (.036, .044, .037, .030)]
-        loft(th, glied(pts, [tuple(r * k for r in q) for q in rad], 6, out, s), "thigh", poles=(.008, .004))
+        loft(th, glied(pts, [tuple(r * k for r in q) for q in rad], 6, out, s), "thigh", poles=(.020 * k, None))
         A = V(.202, .125, -.352)
         sh = Part(f"shin_{n}", P(K), UV, parent=th.name)
         d = A - K
-        pts = [K - d * .06, K + d * .12, K + d * .38, A]
-        rad = [(.026, .028, .026, .024), (.034, .032, .036, .034), (.036, .026, .038, .048), (.024, .022, .024, .024)]
-        loft(sh, glied(pts, [tuple(r * k for r in q) for q in rad], 5, V(1, 0, 0), s), "shin", poles=(.006, .004))
-        # Fuss auf den Zehen: Ferse oben hinten, Sohle nach hinten, Ballen am Boden, Zehen nach vorn umgelegt.
+        pts = [K - d * .02, K + d * .38, A + d * .10]
+        rad = [(.031, .031, .033, .031), (.036, .026, .038, .048), (.024, .022, .024, .024)]
+        loft(sh, glied(pts, [tuple(r * k for r in q) for q in rad], 5, V(1, 0, 0), s), "shin", poles=(None, None))
+        # Fuss auf den Zehen: runde Ferse oben hinten, eingezogenes Gewoelbe, breiter Ballen am Boden, vier gespreizte Krallenzehen.
+        f = 1.10 if self.strong else 1.0
         rings = []
-        for (y0, z0), (y1, z1), w in (((.176, -.378), (.160, -.342), .017), ((.128, -.420), (.134, -.334), .027),
-                                      ((.004, -.452), (.036, -.402), .041), ((-.012, -.415), (.012, -.372), .044)):
-            lo, hi = V(.204, y0, z0), V(.204, y1, z1)
-            rings.append([P(lo + (hi - lo) * t + V(x * w, 0, 0)) for x, t in ((0, 0), (.85, .1), (1, .7), (0, 1), (-1, .7), (-.85, .1))])
-        loft(sh, rings, "foot", poles=(.004, .022))
+        # dx: das Gewoelbe weicht innen zurueck, der Grosszehenballen steht innen vor - daran erkennt man den Fuss auch von hinten
+        for (y0, z0), (y1, z1), w, dx in (((.146, -.440), (.118, -.338), .026, .002), ((.084, -.420), (.088, -.360), .021, .009),
+                                          ((.024, -.454), (.056, -.380), .044, -.004), ((-.010, -.438), (.004, -.386), .036, -.004)):
+            lo, hi = V(.204 + dx * f, y0, z0), V(.204 + dx * f, y1, z1)
+            rings.append([P(lo + (hi - lo) * t + V(x * w * f, 0, 0)) for x, t in ((0, 0), (.80, .20), (.92, .72), (0, 1), (-.92, .72), (-.80, .20))])
+        loft(sh, rings, "foot", vs=[0, .34, .78, 1], poles=(.022, None))
+        for x0, x1, vor, r in ((-.030, -.064, .104, .0160), (-.009, -.016, .104, .0130), (.012, .030, .090, .0125), (.031, .078, .062, .0120)):
+            a = V(.204 + x0 * f, .010, -.408)
+            m = V(.204 + (x0 + (x1 - x0) * .5) * f, .030, -.408 + vor * .45 * f)
+            self.finger(sh, a, m, V(.204 + x1 * f, -.012, -.408 + vor * f), r * f, P)
         self.parts += [th, sh]
 
 
@@ -475,7 +485,19 @@ def male(bau, objs, schattiert=True):
         m = np.zeros((TEX, TEX), bool)
         m[y0:y1, x0:x1] = True
         F[name] = m
+    n3 = rauschen(pos, 11, 23)                                            # grosse Totenflecken, scharf berandet
     haut = 4.55 + (n1 - 0.5) * 0.9
+    haut = haut - .9 * (n3 > .64) - .6 * (n3 > .76)
+    if bau.strong:                                                        # hell oben, dunkel unten: die Masse trennt sich von Wand und Boden
+        haut = haut + .95 - .7 * (n3 > .64) + .55 * stufe(.25, .75, nor[..., 1]) - .5 * stufe(.2, .7, -nor[..., 1])
+
+    def gelenk(v, punkt, r0, r1, ton=5.6 if bau.strong else 5.0):
+        """Rund um einen Drehpunkt derselbe Ton auf beiden Teilen: dreht sich das Glied, bleibt keine Farbkante stehen."""
+        d = np.linalg.norm(pos - np.array(punkt[:]), axis=-1)
+        w = 1 - stufe(r0, r1, d)
+        return v * (1 - w) + ton * w
+
+    gk = 1.28 if bau.strong else 1.0
 
     # Rumpf: Rippen, Dornfortsaetze, Schulterblattkante, Brustbein, Schluesselbein, Rippenbogen, Riss in der Flanke
     m = F["torso"]
@@ -503,10 +525,24 @@ def male(bau, objs, schattiert=True):
     offen = (riss + (n2 - 0.5) * 0.9 < 1.0) & m & (X < 0)
     rand = (riss + (n2 - 0.5) * 0.9 < 1.6) & m & (X < 0) & ~offen
     v = np.where(rand, v - 1.3, v)
+    oben = nor[..., 1] > -.05
+    for i, (dx, dz) in enumerate(bau.dornen):                             # die Haut reisst um jeden Fortsatz: dunkler Kranz, von dort Adern
+        r, w = np.hypot(X - dx, Z - dz), np.arctan2(X - dx, Z - dz)
+        v = np.where(oben & (r < .031 + .008 * np.sin(w * 3 + i)), 2.3, v)
+        strahl = np.abs(np.angle(np.exp(1j * (w * 1.0 - 1.9 * np.sign(dx) + 9 * (r - .05)))))
+        v = v - 1.6 * oben * (r > .04) * (r < .115) * (strahl * r < .0075)
+    for s in (1, -1):                                                     # Brustadern vom Hals zur Achsel, links und rechts verschieden
+        a, b, c = V(.035, 0, .235), V(.088 * k, 0, .165 + .02 * s), V(.120 * k, 0, .095)
+        for p0, p1 in ((a, b), (b, c), (b, V(.075 * k, 0, .085 - .02 * s))):
+            ab = np.array([p1.x - p0.x, p1.z - p0.z])
+            q = np.stack([X * s - p0.x, Z - p0.z], -1)
+            tt = np.clip(q @ ab / (ab @ ab), 0, 1)
+            v = v - 1.5 * (nor[..., 1] < .1) * (np.linalg.norm(q - tt[..., None] * ab, axis=-1) < .0050)
+    v = gelenk(v, bau.shoulder, .050 * gk, .085 * gk)
     v = np.where(offen, np.where(rippe > 0.05, 6.4, 0.4), v)
     wert[m] = v[m]
     # Leinentuch um die Huefte, der Bund ein gedrehter Strick
-    kante = -0.205 + 0.016 * np.sin(X * 60) + 0.010 * np.sin(X * 143 + 1)
+    kante = -0.178 + 0.016 * np.sin(X * 60) + 0.010 * np.sin(X * 143 + 1)
     tuchm = m & (Z < kante)
     reihe[tuchm] = STOFF
     falte = np.cos(2 * np.pi * (X * 13 + Y * 5) + 3 * n1)
@@ -583,31 +619,56 @@ def male(bau, objs, schattiert=True):
         t = d @ ab / (ab @ ab)
         quer = d - t[..., None] * ab
         return F[name], t, quer
+    def rund(qv, a, b):
+        """Winkel um die Gliedachse: 0 aussen, +90 Grad vorn/oben."""
+        ax = (b - a).normalized()
+        o = (V(1, .25, 0) - ax * V(1, .25, 0).dot(ax)).normalized()
+        f = o.cross(ax).normalized()
+        f = f if f.z > 0 else -f
+        return np.arctan2(qv @ np.array(f[:]), qv @ np.array(o[:]))
+    def zweig(v, t, w, zuege, tiefe=1.5):
+        """Adern in Gliedkoordinaten: zuege = [(t0, t1, w0, w1, Schwung)]; ein Texel breit, verzweigt."""
+        for t0, t1, w0, w1, schwung in zuege:
+            s = np.clip((t - t0) / (t1 - t0), 0, 1)
+            soll = w0 + (w1 - w0) * s + schwung * np.sin(s * 7)
+            v = v - tiefe * (t > min(t0, t1)) * (t < max(t0, t1)) * (np.abs(np.angle(np.exp(1j * (w - soll)))) < .115)
+        return v
     m, t, qv = laengs("upper_arm", bau.shoulder, bau.elbow)
-    schatt_ell = schatt * (1 - .75 * stufe(.78, .94, t))                                 # am Ellbogen kein Verdeckungsring zwischen den Teilen
-    v = haut + schatt_ell + 0.70
-    v = v + (t < .18) * .35 - linie(t - .20 - np.abs(qv[..., 2]) * -3.4 - .16, .035) * 1.4 * (qv[..., 0] > -.01)      # Deltamuskel laeuft spitz aus
-    v = v - linie(qv[..., 2] - .004, .008) * (t > .30) * (t < .86) * (qv[..., 0] > 0) * 1.3    # Furche Bizeps/Trizeps
-    v = v - linie(t - .90 - qv[..., 0] * 1.6, .030) * 1.1 * (np.abs(qv[..., 0]) < .020) * (qv[..., 2] > .004) + (t > .90) * (qv[..., 2] < .004) * .9     # kurze Falte vorn, Knochen hinten
-    wert[m] = v[m]
+    w = rund(qv, bau.shoulder, bau.elbow)
+    v = haut + schatt * (1 - .75 * stufe(.78, .94, t)) + 0.70
+    v = v - linie(t - .30 - .10 * np.cos(w), .035) * 1.5 * (np.abs(w) < 2.2)                  # Deltamuskel laeuft spitz aus
+    v = v - linie(w - .25, .20) * (t > .38) * (t < .86) * 1.4 - linie(w + 2.6, .20) * (t > .30) * (t < .8) * 1.2     # Bizeps/Trizeps
+    v = zweig(v, t, w, [(.34, .90, 1.5, 1.0, .16), (.58, .40, 1.25, .62, 0)])
+    v = gelenk(v, bau.shoulder, .050 * gk, .085 * gk)
+    v = zweig(v, t, w, [(-.02, .46, .9, 1.35, .22), (.16, .36, 1.12, .35, 0), (.02, .30, -.5, -.9, .15)], 1.2)      # Adern ueber dem Schulterkopf
+    wert[m] = gelenk(v, bau.elbow, .040 * gk, .066 * gk)[m]
     m, t, qv = laengs("forearm", bau.elbow, bau.wrist)
-    schatt_ell = schatt * (1 - .75 * (1 - stufe(.04, .20, t)))
-    v = haut + schatt_ell + 0.75
-    v = v + (t < .10) * (qv[..., 1] < .0) * .6
-    v = v - linie(qv[..., 0] - .008 + t * .02, .0075) * (t > .14) * (t < .78) * 1.35 + linie(qv[..., 0] + .010, .006) * (t > .55) * (t < .97) * .8
-    v = v + linie(t - .95, .05) * (qv[..., 0] > .008) * 1.2 - linie(t - .80, .12) * (qv[..., 1] < 0) * .9     # Ellenknoechel, Sehnen
-    wert[m] = v[m]
+    w = rund(qv, bau.elbow, bau.wrist)
+    v = haut + schatt * (1 - .75 * (1 - stufe(.04, .20, t))) + 0.75
+    v = v - linie(w - .3, .20) * (t > .16) * (t < .70) * 1.35 - linie(w + 1.5, .20) * (t > .16) * (t < .60) * 1.2            # Speiche/Elle
+    v = zweig(v, t, w, [(.92, .22, 1.9, 1.1, .18), (.62, .34, 1.45, 2.2, 0)])
+    for w0 in (.9, 1.6):                                                                       # Strecksehnen zum Handruecken
+        v = v + linie(w - w0, .20) * (t > .74) * 1.0
+    v = v + linie(t - .95, .05) * (np.abs(w) < .7) * 1.2
+    wert[m] = gelenk(v, bau.elbow, .040 * gk, .066 * gk)[m]
+    A = V(.202, .125, -.352)
     m, t, qv = laengs("thigh", bau.hip, bau.knee)
-    v = haut + schatt - 0.35
-    v = v - linie(qv[..., 0] - .012 + .03 * t, .008) * (t > .18) * (t < .82) * 1.2
-    v = v + (t > .88) * (qv[..., 2] > .0) * 1.1 - linie(t - .82, .07) * 1.3 * (qv[..., 2] < .01)
-    v = v - 1.1 * stufe(.90, 1.02, t) * (n2 > .45)                                       # Knie schleifen im Dreck
-    wert[m] = v[m]
-    m, t, qv = laengs("shin", bau.knee, V(.202, .125, -.352))
-    v = haut + schatt - 0.50
+    w = rund(qv, bau.hip, bau.knee)
+    v = haut + schatt * (1 - .6 * stufe(.80, .95, t)) - 0.25
+    v = v - linie(w - .35, .17) * (t > .30) * (t < .82) * 1.3 - linie(w - 2.4, .17) * (t > .30) * (t < .78) * 1.2
+    v = zweig(v, t, w, [(.86, .30, -.5, .1, .20), (.60, .36, -.35, -1.0, 0)])
+    v = v + (np.abs(w + 1.0) < .22) * (t > .74) * (t < .98) * 1.0                                 # Sehne an der Kniekehle
+    wert[m] = gelenk(v, bau.knee, .036, .060, 4.6)[m]
+    m2 = m & (t < .20 + .05 * np.sin(w * 3 + .8) + .035 * np.sin(w * 7))                       # zerrissener Rand des Hueftleinens laeuft ueber den Schenkelkopf
+    reihe[m2] = STOFF
+    wert[m2] = (2.6 + .75 * np.cos(w * 5 + 3 * n1) + schatt * .4)[m2]
+    rand = m & ~m2 & (t < .235 + .05 * np.sin(w * 3 + .8) + .035 * np.sin(w * 7))
+    wert[rand] -= 1.4
+    m, t, qv = laengs("shin", bau.knee, A)
+    v = haut + schatt - 0.40
     v = v + linie(qv[..., 0], .008) * (qv[..., 1] < 0) * .9 - linie(qv[..., 0] - .012, .007) * (t > .15) * (t < .8) * 1.1
-    v = v + (t < .06) * .6 - 1.0 * stufe(.55, 1.0, t) * (n1 > .42)
-    wert[m] = v[m]
+    v = v + linie(qv[..., 0], .010) * (qv[..., 1] > 0) * (t > .55) * 1.3 - linie(np.abs(qv[..., 0]) - .016, .006) * (qv[..., 1] > 0) * (t > .5) * 1.4   # Achillessehne
+    wert[m] = gelenk(v, bau.knee, .036, .060, 4.6)[m]
 
     # Haende: Sehnen, Knoechel; Naegel dunkel, Horn
     m = F["hand"]
@@ -637,11 +698,13 @@ def male(bau, objs, schattiert=True):
     v = np.where((b > .64) & (b <= .70), 1.4, v)
     wert[m] = v[m]
     m, a, b = feld("foot")
-    v = haut + schatt * .8 - .25
-    zehe = np.cos(2 * np.pi * (X - .204) / .0175)
-    v = np.where((b > .74), np.where(zehe < -.35, 1.2, v + .7), v)
-    v = np.where((b > .93) & (zehe > -.35), 2.0, v)
-    v = v + linie(b - .08, .08) * .6
+    sohle = nor[..., 2] < -.25
+    v = haut + schatt * .7 + .10
+    ballen = ((X - .204) / .040) ** 2 + ((Y - .016) / .024) ** 2
+    v = np.where(sohle, 3.6 + 1.9 * (((X - .206) / .020) ** 2 + ((Y - .150) / .034) ** 2 < 1) + 1.8 * (ballen < 1) - 1.6 * (Y < .000) - 1.2 * linie(ballen - 1.35, .4) - .8 * linie(X - .218, .008) * (Y > .05) * (Y < .11), v)
+    v = v + ~sohle * (Y > .128) * .9
+    for x0 in (-.024, -.004, .016):                                                            # Strecksehnen zu den Zehen
+        v = v + ~sohle * linie(X - .204 - x0 * (1.3 - Y * 6), .006) * (Y < .10) * 1.2
     wert[m] = v[m]
     m, a, b = feld("rags")
     reihe[m] = STOFF
@@ -662,11 +725,9 @@ def male(bau, objs, schattiert=True):
         reihe[maske] = HAAR
         wert[maske] = np.clip(hell + schatt * .6, 1, 4)[maske]
     m, t, qv = laengs("thigh", bau.hip, bau.knee)
-    kruste(m & (t > .90) & (nor[..., 1] < .05) & (n1 > .55), 3.0)
+    kruste(m & (t > .92) & (nor[..., 1] < -.1) & (n1 > .55), 3.0)
     m, t, qv = laengs("shin", bau.knee, V(.202, .125, -.352))
-    kruste(m & (n1 + (t - .75) * .9 > .70), 3.2)
-    m, a, b = feld("foot")
-    kruste(m & (b < .72) & (n1 + .25 * (nor[..., 1] < -.2) > .60), 3.0)
+    kruste(m & (nor[..., 1] < -.1) & (t > .10) & (n1 > .58), 3.0)
     kruste(F["jaw"] & (kf > .02) & (kh < -.1045) & (kh > -.128 + .020 * np.sin(kx * 330 + 1)) & (kx < .018), 2.6)   # laeuft ueber die Lippe
 
     # Runden auf Stufen, Einzelpixel ausserhalb von Kopf, Kiefer und Haenden glaetten
