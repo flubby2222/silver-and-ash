@@ -141,6 +141,7 @@ Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spi
 | Waffenhaltungs-Check und Richtlinien für die Ich-Sicht | #1067, #1077 | Werkzeug und Doku |
 | `--give` bricht in der Release-Version mit Meldung ab | #1177 | Startoption für Entwickler; im Spiel ändert sich nichts |
 | Datensicherung: Abbruch bei Ziel in der Quelle, strengere Bereinigung | #1184 | Werkzeug außerhalb des Spiels |
+| Startoption `--hidden`: Fotos, Clips und Bildzeit ohne sichtbares Fenster, ohne Zugriff auf den Datenordner des Spielers | #1434 | Werkzeug; im Spiel ändert sich nichts |
 
 ## Erledigt
 
