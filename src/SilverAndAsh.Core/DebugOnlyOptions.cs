@@ -19,6 +19,7 @@ public static class DebugOnlyOptions
         new("--bench", (options, _) => options.Bench is not null),
         new("--photo", (options, _) => options.Photo is not null),
         new("--clip", (options, _) => options.Clip is not null),
+        new("--hidden", (options, _) => options.Hidden),
         new("--look", (options, _) => options.Look is not null),
         new("--window", (options, _) => options.Window is not null),
         new("--speed", (options, _) => options.Speed is not null),

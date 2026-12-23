@@ -161,4 +161,29 @@ public class ClipBufferTests
     {
         Assert.Null(ClipFormat.For(screenWidth, screenHeight, 360, 15));
     }
+
+    // Issue #1039: pictures that were written serve the ring again instead of new memory.
+    [Fact]
+    public void Pictures_given_back_fill_the_free_places()
+    {
+        var buffer = new ClipBuffer(Small);
+        for (byte picture = 1; picture <= 5; picture++)
+        {
+            Put(buffer, picture);
+        }
+
+        var taken = buffer.Take().Frames;
+        Put(buffer, 6);   // one place already has new memory
+
+        buffer.GiveBack([new byte[3], .. taken]);
+
+        for (byte picture = 7; picture <= 10; picture++)
+        {
+            Put(buffer, picture);
+        }
+
+        // The four free places were filled by the first four pictures given back; the one of the wrong size was not used.
+        Assert.Equal([7, 8, 9, 10, 5], taken.Select(picture => (int)picture[0]));
+        Assert.Equal([6, 7, 8, 9, 10], FirstBytes(buffer));
+    }
 }

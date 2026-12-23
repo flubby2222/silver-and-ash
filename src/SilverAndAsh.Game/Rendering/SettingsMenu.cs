@@ -37,7 +37,8 @@ internal static class SettingsMenu
         var canvas = MenuArt.Canvas;
         var picture = MenuArt.Layout.Settings(canvas, menu.Selected, settings);
         var chosen = menu.Update(picture.Rows, canvas, out var step);
-        // Enter or a click swaps window and full screen or switches the health bars or the clip recorder; on the slider rows Left/Right nudge the value.
+        // Enter or a click swaps window and full screen, switches the health bars or moves the clip recorder on to its next
+        // value; on the slider rows Left/Right nudge the value.
         changed = step == 0 && chosen is not (Display or HealthBars or ClipRecorder) ? settings : menu.Selected switch
         {
             Sensitivity => settings.ChangedSensitivity(step),
@@ -46,7 +47,7 @@ internal static class SettingsMenu
             Ambience => settings.ChangedAmbienceVolume(step),
             Shake => settings.ChangedCameraShake(step),
             HealthBars => settings with { EnemyHealthBars = !settings.EnemyHealthBars },
-            ClipRecorder => settings with { RecordClips = !settings.RecordClips },
+            ClipRecorder => settings.ChangedClipRecorder(step),
             Display => settings with { FullScreen = !settings.FullScreen },
             _ => settings,
         };

@@ -12,11 +12,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal sealed class MenuView
 {
-    private const int ButtonWidth = 380;
     private const int FontSize = 26;
-
-    private readonly int _buttonHeight;
-    private readonly int _gap;
 
     private static readonly Color Panel = new(24, 20, 24, 230);
     private static readonly Color Border = new(90, 84, 92, 255);
@@ -25,19 +21,6 @@ internal sealed class MenuView
 
     private Vector2 _lastMouse = new(float.NaN, float.NaN);
     private int? _held;
-
-    /// <summary>
-    /// A menu with buttons <paramref name="buttonHeight"/> pixels high, <paramref name="gap"/> pixels apart - lower
-    /// for menus with many rows (the settings), so they still fit into a window 480 pixels high.
-    /// </summary>
-    public MenuView(int buttonHeight = 50, int gap = 14)
-    {
-        _buttonHeight = buttonHeight;
-        _gap = gap;
-    }
-
-    /// <summary>The height of <paramref name="count"/> buttons from the top of the first to the bottom of the last.</summary>
-    public int Height(int count) => count * (_buttonHeight + _gap) - _gap;
 
     /// <summary>The button the keyboard (or the mouse pointer) is on.</summary>
     public int Selected { get; private set; }
@@ -70,12 +53,12 @@ internal sealed class MenuView
     }
 
     /// <summary>
-    /// Reads mouse and keyboard for buttons <paramref name="items"/> starting at height <paramref name="top"/>.
-    /// Returns the button that was chosen this frame (-1 for none). <paramref name="step"/> is -1 / +1 when the
-    /// selected button was nudged left or right with the arrow keys - for value rows.
+    /// Reads mouse and keyboard for the buttons <paramref name="buttons"/>, in window pixels. Returns the button that was
+    /// chosen this frame (-1 for none). <paramref name="step"/> is -1 / +1 when the selected button was nudged left or right
+    /// with the arrow keys - for value rows.
     /// </summary>
-    public int Update(IReadOnlyList<string> items, int top, out int step) =>
-        Update(items.Select((_, i) => ButtonRect(i, top)).ToArray(), out step);
+    public int Update(IReadOnlyList<MenuRect> buttons, out int step) =>
+        Update(buttons.Select(Target).ToArray(), out step);
 
     /// <summary>
     /// As above, for the entries <paramref name="rows"/> of a menu laid out on <paramref name="canvas"/>
@@ -148,24 +131,18 @@ internal sealed class MenuView
         return enter || Controls.IsKeyPressed(KeyboardKey.Space) ? Selected : -1;
     }
 
-    /// <summary>Draws the buttons; rows in <paramref name="valueRows"/> get small arrows left and right.</summary>
-    public void Draw(IReadOnlyList<string> items, int top, params int[] valueRows)
+    /// <summary>Draws the buttons <paramref name="items"/> on the rectangles the mouse is tested against.</summary>
+    public void Draw(IReadOnlyList<string> items, IReadOnlyList<MenuRect> buttons)
     {
         for (var i = 0; i < items.Count; i++)
         {
-            var rect = ButtonRect(i, top);
+            var rect = Target(buttons[i]);
             Raylib.DrawRectangleRec(rect, Panel);
             Raylib.DrawRectangleLinesEx(rect, i == Selected ? 3f : 1f, i == Selected ? Highlight : Border);
 
             var width = PixelText.Measure(items[i], FontSize);
-            var textY = (int)(rect.Y + (_buttonHeight - FontSize) / 2f);
+            var textY = (int)(rect.Y + (rect.Height - FontSize) / 2f);
             PixelText.Draw(items[i], (int)(rect.X + (rect.Width - width) / 2f), textY, FontSize, i == Selected ? Highlight : Text);
-
-            if (valueRows.Contains(i))
-            {
-                PixelText.Draw("<", (int)rect.X + 16, textY, FontSize, Text);
-                PixelText.Draw(">", (int)(rect.X + rect.Width) - 30, textY, FontSize, Text);
-            }
         }
     }
 
@@ -176,6 +153,5 @@ internal sealed class MenuView
         PixelText.Draw(text, (Raylib.GetScreenWidth() - width) / 2, y, fontSize, color);
     }
 
-    private Rectangle ButtonRect(int index, int top) => new(
-        (Raylib.GetScreenWidth() - ButtonWidth) / 2f, top + index * (_buttonHeight + _gap), ButtonWidth, _buttonHeight);
+    private static Rectangle Target(MenuRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
 }

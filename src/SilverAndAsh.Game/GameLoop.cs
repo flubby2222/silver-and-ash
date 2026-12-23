@@ -183,7 +183,7 @@ internal sealed class GameLoop
             screenPainter.DrawMenuPage(Screen(), onTitle: true);
         }
 
-        SoundPackNotice.Draw(soundPacks);
+        SoundPackNotice.Draw(soundPacks, SoundPackNotice.TitleTop);
         Raylib.EndDrawing();
     }
 
@@ -225,11 +225,19 @@ internal sealed class GameLoop
 
         // 3b. ... which is scaled up onto the screen, the HUD on top.
         Raylib.BeginDrawing();
-        screenPainter.DrawScreen(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
-        SoundPackNotice.Draw(soundPacks);
 
-        // The finished picture goes into the recording (issue #1038), as long as the world moves.
-        clips.AfterDrawing(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime());
+        // The picture goes into the recording (issue #1038) as long as the world moves: with everything on it, or before the
+        // HUD if the settings say so (issue #1040).
+        ClipFrameOrder.Draw(
+            menus.Settings.ClipWithoutHud,
+            screenPainter.DrawPicture,
+            drawHud: () =>
+            {
+                screenPainter.DrawHud(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
+                screenPainter.DrawSoundPackNotice(Screen(), soundPacks, clips.Saving);
+            },
+            takePicture: () => clips.Record(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime()));
+        screenPainter.DrawClipNotice(Screen(), clips.Saving);
         Raylib.EndDrawing();
     }
 }

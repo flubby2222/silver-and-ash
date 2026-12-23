@@ -34,9 +34,6 @@ internal interface IGhoulView
 /// </summary>
 internal sealed class GhoulAnimations(bool tableGait = true)
 {
-    private const float FlashSeconds = 0.15f;
-    private const float CriticalFlashSeconds = 0.35f;
-    private const float FlinchSeconds = 0.2f;
     private const float CollapseSeconds = 0.4f;
     private const float LungeSeconds = 0.2f;
     private const float PlaceholderCyclesPerMetre = 0.9f;
@@ -54,10 +51,7 @@ internal sealed class GhoulAnimations(bool tableGait = true)
         switch (gameEvent)
         {
             case GhoulHit { Kind: DamageKind.Strike } hit:
-                var state = StateOf(hit.GhoulId);
-                state.Flash = 1f;
-                state.FlashIsCritical = hit.Critical;
-                state.Flinch = 1f;
+                StateOf(hit.GhoulId).Reaction = HitReaction.Struck(hit.Critical);
                 break;
             case GhoulDied died:
                 StateOf(died.GhoulId).IsDead = true;
@@ -76,9 +70,7 @@ internal sealed class GhoulAnimations(bool tableGait = true)
             var seconds = hold.SecondsFor(id);
             state.Seconds = seconds;
             state.Lunge = MathF.Max(0f, state.Lunge - seconds / LungeSeconds);
-            var flashSeconds = state.FlashIsCritical ? CriticalFlashSeconds : FlashSeconds;
-            state.Flash = MathF.Max(0f, state.Flash - seconds / flashSeconds);
-            state.Flinch = MathF.Max(0f, state.Flinch - seconds / FlinchSeconds);
+            state.Reaction = state.Reaction.After(seconds);
             if (state.IsDead)
             {
                 state.Collapse = MathF.Min(1f, state.Collapse + seconds / CollapseSeconds);
@@ -129,13 +121,11 @@ internal sealed class GhoulAnimation
     /// <summary>The seconds of the last frame that count for this ghoul (0 while a hit holds it, issue #1019).</summary>
     public float Seconds { get; set; }
 
+    /// <summary>The flash and jerk of the last hit (<see cref="HitReaction"/>, shared with the crypt warden).</summary>
+    public HitReaction Reaction { get; set; }
+
     /// <summary>1 right after a hit, falling to 0.</summary>
-    public float Flash { get; set; }
-
-    public bool FlashIsCritical { get; set; }
-
-    /// <summary>1 right after a hit, falling to 0 faster.</summary>
-    public float Flinch { get; set; }
+    public float Flash => Reaction.Flash;
 
     public bool IsDead { get; set; }
 
@@ -152,7 +142,7 @@ internal sealed class GhoulAnimation
     public float Crawl { get; set; }
 
     /// <summary>The flash colour of the last hit.</summary>
-    public Color FlashColor => FlashIsCritical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
+    public Color FlashColor => Reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
 
     /// <summary>
     /// The colour the eyes of <paramref name="ghoul"/> glow in, or null when they do not glow: while it announces a
@@ -169,7 +159,7 @@ internal sealed class GhoulAnimation
     };
 
     /// <summary>The flinch eased: a fast jerk, a soft return.</summary>
-    public float EasedFlinch => Flinch * Flinch;
+    public float EasedFlinch => Reaction.EasedFlinch;
 
     /// <summary>The collapse eased: falls fast, settles softly.</summary>
     public float EasedCollapse => 1f - (1f - Collapse) * (1f - Collapse);
@@ -237,10 +227,10 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var figure =
             Matrix4x4.CreateRotationY(Deg(sway.RootYaw)) *
             Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f) *
-            Matrix4x4.CreateRotationX(Deg(-12f * flinch)) *
+            Matrix4x4.CreateRotationX(Deg(HitReaction.FlinchPitchDegrees * flinch)) *
             Matrix4x4.CreateTranslation(0f, 0f, 0.25f * state.Lunge) *
             Matrix4x4.CreateRotationZ(Deg(75f * collapse)) *
-            Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -0.06f * flinch) *
+            Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -HitReaction.FlinchBack * flinch) *
             Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
             Matrix4x4.CreateTranslation(shownPosition);
@@ -364,10 +354,10 @@ internal sealed class PlaceholderGhoulView : IGhoulView
         var flinch = state.EasedFlinch;
         var collapse = state.EasedCollapse;
         var body =
-            Matrix4x4.CreateRotationX(Deg(-12f * flinch - 22f * windUp + 14f * lunge)) *
+            Matrix4x4.CreateRotationX(Deg(HitReaction.FlinchPitchDegrees * flinch - 22f * windUp + 14f * lunge)) *
             Matrix4x4.CreateTranslation(0f, 0f, 0.25f * lunge) *
             Matrix4x4.CreateRotationZ(Deg(75f * collapse)) *
-            Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -0.06f * flinch) *
+            Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -HitReaction.FlinchBack * flinch) *
             Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(shownPosition);

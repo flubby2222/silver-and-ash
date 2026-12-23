@@ -32,6 +32,7 @@ public sealed class ClipRecorder(IClipCamera camera, FileLog? log = null)
     private float waited;
     private bool ordered;
     private bool unsupported;
+    private bool withoutHud;
 
     /// <summary>How many pictures are kept (an ordered one not yet fetched does not count).</summary>
     public int Count => buffer?.Count ?? 0;
@@ -40,7 +41,7 @@ public sealed class ClipRecorder(IClipCamera camera, FileLog? log = null)
     public ClipFormat? Format => buffer?.Format;
 
     /// <summary>
-    /// Once per drawn frame of play, after drawing. A new <paramref name="playing"/> run starts the recording afresh, and
+    /// Once per drawn frame of play, at the moment <see cref="ClipFrameOrder"/> gives. A new <paramref name="playing"/> run starts the recording afresh, and
     /// so does a new <paramref name="format"/> (the window changed its shape). <paramref name="frameSeconds"/> is the real
     /// time the frame stood for. Frames that are not passed in (menu, end screen) leave the recording as it is.
     /// </summary>
@@ -83,11 +84,37 @@ public sealed class ClipRecorder(IClipCamera camera, FileLog? log = null)
         waited = waited >= 2 * interval ? 0f : waited - interval;
     }
 
+    /// <summary>
+    /// Whether the pictures are taken without the HUD (issue #1040). A change forgets what is kept, and the picture just
+    /// ordered, so that no recording is partly with and partly without it.
+    /// </summary>
+    public void LeaveOutHud(bool leaveOut)
+    {
+        if (leaveOut == withoutHud)
+        {
+            return;
+        }
+
+        withoutHud = leaveOut;
+        buffer?.Clear();
+        Restart();
+    }
+
     /// <summary>Hands over the recording, oldest picture first, and starts afresh; null if there is nothing.</summary>
     public ClipSnapshot? Take()
     {
         Collect();
         return buffer is null || buffer.Count == 0 ? null : buffer.Take();
+    }
+
+    /// <summary>The pictures of <paramref name="clip"/> are done with: their memory serves the recording again.</summary>
+    public void GiveBack(ClipSnapshot clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        if (buffer?.Format == clip.Format)
+        {
+            buffer.GiveBack(clip.Frames);
+        }
     }
 
     /// <summary>The recording is switched off: forgets everything and lets the memory go.</summary>

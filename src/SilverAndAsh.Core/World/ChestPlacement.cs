@@ -8,8 +8,8 @@ namespace SilverAndAsh.Core.World;
 /// gets one, on one of its chest places; it rises from the floor once the room is cleared. There is one kind of chest
 /// (issue #1306): each rolls first whether it is locked, then the tier of its contents by the shares of its room's kind
 /// and its lock (<see cref="ChestPlaceBalance"/>) - never above <see cref="ChestPlan.HighestTier"/>. Everything is rolled
-/// at once, so the same seed always gives the same chests. Each looks with its front towards the middle of its room
-/// (issue #209).
+/// at once, so the same seed always gives the same chests. Each looks with its front towards the entrance of its room
+/// where there is room in front of it (<see cref="ChestFacing"/>, issue #990).
 /// </summary>
 public static class ChestPlacement
 {
@@ -63,7 +63,7 @@ public static class ChestPlacement
             plans.Add(Roll(chests, x, z, room, risesWhenCleared: false, random));
         }
 
-        return generated with { Chests = CapGoodChests(generated, chests, plans) };
+        return generated with { Chests = ChestFacing.Turn(generated, CapGoodChests(generated, chests, plans)) };
     }
 
     /// <summary>
@@ -101,19 +101,7 @@ public static class ChestPlacement
         var values = chests.Of(room.Kind);
         var isLocked = random.NextDouble() < values.LockedChance;
         var tier = PickTier(values.Shares(isLocked), ChestPlan.HighestTierFor(isLocked), random);
-        return new ChestPlan(x, z, room.Index, tier, isLocked, risesWhenCleared, FrontFor(room, z));
-    }
-
-    /// <summary>
-    /// The front of a chest in row <paramref name="z"/> of <paramref name="room"/>: towards the middle of the room along
-    /// Z (issue #209). On the middle row itself it looks towards +Z. Worked out from the place alone - no random number,
-    /// so the other rolls of the level stay as they were.
-    /// </summary>
-    internal static ChestFront FrontFor(PlacedRoom room, int z)
-    {
-        // In half cells, so the middle of a room with an even depth lies between two rows: 2 * (middle - centre of the cell).
-        var towardsMiddle = (2 * room.Z) + room.Depth - ((2 * z) + 1);
-        return towardsMiddle >= 0 ? ChestFront.PlusZ : ChestFront.MinusZ;
+        return new ChestPlan(x, z, room.Index, tier, isLocked, risesWhenCleared);
     }
 
     /// <summary>
