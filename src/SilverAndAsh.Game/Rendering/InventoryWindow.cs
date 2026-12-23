@@ -8,7 +8,7 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The equipment page of the menu (G, decision record 0008, issues #193, #348, #390), Tab or a click on the map tab turns
-/// to the map page: the frame of values on the left, the weapons in hand on top (melee and the three ranged places), the
+/// to the map page: the frame of values at the right, the weapons in hand on top (melee and the three ranged places), the
 /// six places of the bag below, the items under them. The game goes on behind it; only G or Esc
 /// close it, neither moving nor a hit (issue #346). A left click equips, a right click drops - every frame is in the colour of the weapon's
 /// tier. It only reads and shows - the click goes to Core as input (<see cref="Core.Input.PlayerInput.InventoryClick"/>).

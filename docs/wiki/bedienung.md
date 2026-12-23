@@ -23,6 +23,7 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | Alt + Eingabe | Vollbild |
 | N | Ton stumm |
 | K | Klangpaket wechseln |
+| F9 | die letzten 5 Sekunden Spiel als GIF nach `%LOCALAPPDATA%\SilverAndAsh\recordings` schreiben (die 20 neuesten bleiben; gelöscht werden nur Dateien mit dem Namen `clip-<Zeit>.gif`); abschaltbar in den Einstellungen („Clip recorder“) |
 | L | Beschriftungen (nur im Schauraum und auf der Prüfstrecke) |
 | F5 | Balancing neu laden, nur in der Debug-Version |
 
@@ -30,7 +31,7 @@ Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüs
 
 ## Einstellungen (ist so)
 
-Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) hat Mausempfindlichkeit, drei Lautstärken (gesamt, Effekte, Umgebung), Anzeige (Fenster oder Vollbild) und Zurück. Von wo man es erreicht: Titelbild und Esc-Menü (nach dem Tester-Bericht; nicht selbst gelesen).
+Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) hat Mausempfindlichkeit, drei Lautstärken (gesamt, Effekte, Umgebung), die Aufnahme der letzten Sekunden („Clip recorder (F9)“: Off, On oder No HUD, ab Werk On; mit „No HUD“ fehlt im GIF das HUD), Anzeige (Fenster oder Vollbild) und Zurück. Von wo man es erreicht: Titelbild und Esc-Menü (nach dem Tester-Bericht; nicht selbst gelesen).
 
 ## Startparameter (ist so)
 
@@ -49,6 +50,7 @@ Aufruf: `dotnet run --project src/SilverAndAsh.Game -- <Optionen>`. Ein unbekann
 | `--showroom`, `--look <1-4>` | Schauraum (`--look` nur damit) |
 | `--course` | Prüfstrecke ([pruefstrecke.md](../pruefstrecke.md)) |
 | `--photo`, `--clip`, `--bench`, `--out` | Bildschirmfotos, Clips, Messläufe ([foto-skript.md](../foto-skript.md)); `--out` nur mit `--photo` oder `--clip` |
+| `--hidden` | verborgen: kein Fenster, kein Ton, der Datenordner des Spielers bleibt unberührt; nur mit `--photo`, `--clip` oder `--bench`, bei `--photo` und `--clip` nur mit `--out` ([foto-skript.md](../foto-skript.md)) |
 | `--smoke` | Rauchtest, nur allein |
 
-Einschränkungen: In der Release-Version brechen `--smoke`, `--showroom`, `--course`, `--bench`, `--photo`, `--clip`, `--look`, `--window`, `--speed`, `--give` und `--input-script` mit der Meldung ab, sie gingen nur in der Debug-Version (`dotnet run`); die Release-Version startet dann nicht. Die genauen Wertebereiche und Kombinationsverbote jeder Option sind nur für die oben genannten gelesen; der Rest: ungeprüft.
+Einschränkungen: In der Release-Version brechen `--smoke`, `--showroom`, `--course`, `--bench`, `--photo`, `--clip`, `--hidden`, `--look`, `--window`, `--speed`, `--give` und `--input-script` mit der Meldung ab, sie gingen nur in der Debug-Version (`dotnet run`); die Release-Version startet dann nicht. Die genauen Wertebereiche und Kombinationsverbote jeder Option sind nur für die oben genannten gelesen; der Rest: ungeprüft.

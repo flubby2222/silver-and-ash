@@ -239,6 +239,9 @@ public sealed record Balance
     /// <summary>How the camera shakes with the class of a hit (issue #1021). Only the picture uses it.</summary>
     public HitShakeBalance HitShake { get; init; } = new();
 
+    /// <summary>How the hunter's coat swings when its wearer walks and turns (issue #1135). Only the picture uses it.</summary>
+    public CoatBalance Coat { get; init; } = new();
+
     /// <summary>Seconds between the death of all players and the restart of the level.</summary>
     public float RestartDelay { get; init; } = 2f;
 
@@ -1076,6 +1079,24 @@ public sealed record MusicBalance
     /// factor may go above 1; <c>music.bossVolume</c> may be 2 at most (6 dB, peak still -1.4 dBFS before the master volume).
     /// </summary>
     public float BossVolume { get; init; } = 1.99f;
+
+    /// <summary>
+    /// The volume of the music while the level-up window is open, 1 = as loud as without it (issue #1269); at most 1.
+    /// The low-pass takes a little more away. Provisional: 0.5.
+    /// </summary>
+    public float BoonWindowVolume { get; init; } = 0.5f;
+
+    /// <summary>
+    /// The cutoff of the low-pass that dulls the music while the level-up window is open, in hertz (issue #1269).
+    /// Provisional: 500 - the pieces are dark, a higher cutoff is hardly heard on them.
+    /// </summary>
+    public float BoonWindowCutoffHz { get; init; } = 500f;
+
+    /// <summary>
+    /// Seconds the music takes into the muffled state when the level-up window opens, and back when it closes
+    /// (issue #1269). Provisional: 0.4.
+    /// </summary>
+    public float BoonWindowFadeSeconds { get; init; } = 0.4f;
 }
 
 /// <summary>
@@ -1803,4 +1824,77 @@ public sealed record BloodBoltBalance
 
     /// <summary>Seconds until it disappears if it hits nothing.</summary>
     public float LifeTime { get; init; } = 5f;
+}
+
+/// <summary>
+/// The coat of the hunter (issue #1135, <see cref="Presentation.CoatSway"/>): twelve lanes around the hips, each a chain of
+/// four links hanging from the belt. Every link is pulled back to where it hangs at rest by a damped spring and slowed by
+/// the air; a link may lean away from its rest direction only up to its cone. Values of the probe from issue #1074
+/// (<c>tools/models/mantel_lib.py</c>), accepted there for rest, wind and turning. Only the picture uses them.
+/// </summary>
+public sealed record CoatBalance
+{
+    /// <summary>The upper link, just under the belt (rest height 0.86 m).</summary>
+    public CoatLinkBalance Upper { get; init; } = new() { Frequency = 9f, ConeDegrees = 55f };
+
+    /// <summary>The link over the thigh (0.68 m).</summary>
+    public CoatLinkBalance Thigh { get; init; } = new() { Frequency = 7.5f, ConeDegrees = 65f };
+
+    /// <summary>The link over the knee (0.52 m).</summary>
+    public CoatLinkBalance Knee { get; init; } = new() { Frequency = 6f, ConeDegrees = 75f };
+
+    /// <summary>The hem (0.36 m).</summary>
+    public CoatLinkBalance Hem { get; init; } = new() { Frequency = 5f, ConeDegrees = 85f };
+
+    /// <summary>Damping of the spring as a share of the critical one: 0.45 gives one or two swings back, no fluttering silk.</summary>
+    public float Damping { get; init; } = 0.45f;
+
+    /// <summary>Air resistance in 1/s against the speed of a link through the still air (more where the cloth faces the motion).</summary>
+    public float AirDrag { get; init; } = 2.4f;
+
+    /// <summary>Two neighbouring lanes stretch apart at most this much (factor of their rest distance).</summary>
+    public float CrossStretch { get; init; } = 1.35f;
+
+    /// <summary>... and come together at most this close (factor of their rest distance).</summary>
+    public float CrossSquash { get; init; } = 0.6f;
+
+    /// <summary>Share by which two neighbouring lanes are pulled back toward their rest distance in every pass.</summary>
+    public float CrossStiffness { get; init; } = 0.1f;
+
+    /// <summary>Metres a link point keeps from the legs, hips, back, sheath and arm (never closer than at rest).</summary>
+    public float PointMargin { get; init; } = 0.03f;
+
+    /// <summary>Metres a corner of the coat keeps from the legs, hips, back, arm, sheath and hand (never closer than at rest).</summary>
+    public float CornerMargin { get; init; } = 0.04f;
+
+    /// <summary>Metres from the sheath at which the coat is fully free: it lies under the sheath and stays there.</summary>
+    public float SheathBlend { get; init; } = 0.05f;
+
+    /// <summary>The same for the left hand with its cuff and ruffles, which rests in the coat.</summary>
+    public float HandBlend { get; init; } = 0.14f;
+
+    /// <summary>Metres below the belt over which the coat gets free: the belt holds it tight.</summary>
+    public float BeltBlend { get; init; } = 0.12f;
+
+    /// <summary>Passes of the links' limits (length, cone, neighbours, body) in every tick.</summary>
+    public int Passes { get; init; } = 8;
+
+    /// <summary>Passes that push the corners and triangles of the coat out of the body.</summary>
+    public int CornerPasses { get; init; } = 12;
+
+    /// <summary>
+    /// Share of the way back to its rest place a link glides in every tick once the hunter stands and the coat has stopped
+    /// swinging (the corners still pushed out of legs and body): links caught round a thigh would otherwise stay there.
+    /// </summary>
+    public float Settle { get; init; } = 0.1f;
+}
+
+/// <summary>One link of every lane of the coat (issue #1135).</summary>
+public sealed record CoatLinkBalance
+{
+    /// <summary>How fast the link swings back to its rest place, in radians per second (9 is a swing of 0.7 s).</summary>
+    public float Frequency { get; init; }
+
+    /// <summary>Degrees the link may lean away from its rest direction.</summary>
+    public float ConeDegrees { get; init; }
 }

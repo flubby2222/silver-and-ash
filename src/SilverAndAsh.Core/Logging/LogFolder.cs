@@ -14,7 +14,7 @@ public static class LogFolder
     /// The options that make a start a tool run and not a round. A table: a new one is one more entry (the option itself
     /// is parsed by <see cref="LaunchOptions"/> and <see cref="SmokeCheck"/>).
     /// </summary>
-    private static readonly string[] ToolOptions = ["--photo", "--clip", "--bench", SmokeCheck.Option];
+    private static readonly string[] ToolOptions = ["--photo", "--clip", "--bench", "--hidden", SmokeCheck.Option];
 
     /// <summary>The log folder of the real rounds below <paramref name="localAppData"/>: <c>SilverAndAsh\logs</c>.</summary>
     public static string RoundFolder(string localAppData) => Path.Combine(localAppData, "SilverAndAsh", "logs");

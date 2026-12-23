@@ -69,6 +69,7 @@ internal sealed class RunSession
         NewWeaponView = () => new WeaponView(Player.Id);
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        WardenReactions = new CryptWardenReactions();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
@@ -129,6 +130,9 @@ internal sealed class RunSession
     public IWeaponView WeaponView { get; set; }
 
     public HitStop HitStop { get; private set; }
+
+    /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
+    public CryptWardenReactions WardenReactions { get; private set; }
 
     /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
     public HitShake HitShake { get; private set; }
@@ -259,6 +263,7 @@ internal sealed class RunSession
         ColumnLooks = new ColumnLooks();
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        WardenReactions = new CryptWardenReactions();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();

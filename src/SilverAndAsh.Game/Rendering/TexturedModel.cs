@@ -183,7 +183,28 @@ internal sealed class TexturedModel : IDisposable
     /// <paramref name="alternate"/>: index of a picture given to <see cref="TryLoad"/> as an alternate, drawn instead of
     /// the part's own texture (null: its own). <paramref name="uvOffset"/> moves its texture coordinates (flowing water).
     /// <paramref name="unlit"/>: every side at full brightness, no shading by direction (a glowing crystal, issue #480).
-    public void DrawPart(int index, Matrix4x4 frame, float tint = 1f, int? alternate = null, Vector2 uvOffset = default, bool unlit = false)
+    public void DrawPart(int index, Matrix4x4 frame, float tint = 1f, int? alternate = null, Vector2 uvOffset = default, bool unlit = false) =>
+        DrawPart(index, frame, _parts[index].Positions, tint, alternate, uvOffset, unlit);
+
+    /// <summary>
+    /// Draws one part with its corners moved to <paramref name="positions"/> (relative to the pivot, in the order and number
+    /// of the file) - a part that bends, like the hunter's coat (issue #1135). The normals stay those of the file.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="positions"/> has not as many corners as the part.</exception>
+    public void DrawBent(int index, Matrix4x4 frame, ReadOnlySpan<Vector3> positions)
+    {
+        if (positions.Length != _parts[index].Positions.Length)
+        {
+            throw new ArgumentException($"Part {index} has {_parts[index].Positions.Length} corners, not {positions.Length}.", nameof(positions));
+        }
+
+        DrawPart(index, frame, positions, 1f, null, default, false);
+    }
+
+    /// <summary>How many corners part <paramref name="index"/> has in the file.</summary>
+    public int CornerCount(int index) => _parts[index].Positions.Length;
+
+    private void DrawPart(int index, Matrix4x4 frame, ReadOnlySpan<Vector3> positions, float tint, int? alternate, Vector2 uvOffset, bool unlit)
     {
         if (Hidden)
         {
@@ -195,7 +216,7 @@ internal sealed class TexturedModel : IDisposable
         // Each corner once (corners are shared by several triangles): position and brightness in the world.
         for (var i = 0; i < part.Positions.Length; i++)
         {
-            _worldCorners[i] = Vector3.Transform(part.Positions[i], frame);
+            _worldCorners[i] = Vector3.Transform(positions[i], frame);
             var brightness = unlit ? 1f : SmoothShading.Brightness(Vector3.TransformNormal(part.Normals[i], frame), Facing) * tint;
             var level = (byte)Math.Clamp(MathF.Round(brightness * 255f), 0f, 255f);
             _cornerColors[i] = new Color(level, level, level, (byte)255);

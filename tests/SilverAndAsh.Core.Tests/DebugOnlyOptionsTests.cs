@@ -54,7 +54,7 @@ public class DebugOnlyOptionsTests
     public void The_table_names_every_option_the_wiki_calls_debug_only()
     {
         Assert.Equal(
-            ["--smoke", "--showroom", "--course", "--bench", "--photo", "--clip", "--look", "--window", "--speed", "--give", "--input-script"],
+            ["--smoke", "--showroom", "--course", "--bench", "--photo", "--clip", "--hidden", "--look", "--window", "--speed", "--give", "--input-script"],
             DebugOnlyOptions.Names);
     }
 

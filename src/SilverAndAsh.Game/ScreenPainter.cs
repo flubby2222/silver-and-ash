@@ -1,7 +1,9 @@
 using Raylib_cs;
 using SilverAndAsh.Core;
+using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Recording;
 using SilverAndAsh.Game.Rendering;
 using static SilverAndAsh.Game.HostSupport;
 
@@ -81,14 +83,70 @@ internal sealed class ScreenPainter
         }
     }
 
-    // debugInfo: the frame rate and the test display, both only in the debug version (issue #340) - not in photos.
+    // Apart from DrawScreen: after the recording took its picture, so the notice is not in the GIF (issue #1039).
+    // The notices at the top make room for the headings of the Esc menu and the end screen (#1428); ClipNoticeLayout says
+    // which one moves on which of them.
+    public void DrawClipNotice(ScreenState state, ClipSaving saving)
+    {
+        if (saving.NoticeSecondsLeft > 0f)
+        {
+            ClipNoticeView.Draw(saving, ClipNoticeTop(state));
+        }
+    }
+
+    // The same notice with the lines given, for a photo (issue #1436).
+    public void DrawClipNotice(ScreenState state, string headline, string detail) =>
+        ClipNoticeView.Draw(headline, detail, alpha: 1f, ClipNoticeTop(state));
+
+    private int ClipNoticeTop(ScreenState state)
+    {
+        var width = Raylib.GetScreenWidth();
+        var height = Raylib.GetScreenHeight();
+        var canvas = MenuCanvas.For(width, height);
+        return ClipNoticeLayout.ClipNoticeTop(
+            hud?.Layout, picture.Width, picture.Height, width, height,
+            state.MenuOpen, state.MenuPage == MenuPage.Settings, runOver: session.EndSummary is not null,
+            MenuArt.Layout.SettingsHeading(canvas), MenuArt.Layout.SettingsFirstRow(canvas));
+    }
+
+    // The name of the sound pack in the run, under the boss frame and out of the way of the notice after F9 (issue #1425).
+    public void DrawSoundPackNotice(ScreenState state, SoundPackSwitch packs, ClipSaving saving)
+    {
+        var overMenu = ClipNoticeLayout.SoundPackOverMenu(state.MenuOpen, runOver: session.EndSummary is not null);
+        SoundPackNotice.Draw(
+            packs,
+            ClipNoticeLayout.SoundPackTop(
+                hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
+                clipNoticeShown: saving.NoticeSecondsLeft > 0f, overMenu),
+            overMenu);
+    }
+
+    // The whole screen at once, for the photos; the game draws the two parts itself, with the recording between them or
+    // after them (ClipFrameOrder, issue #1040).
     public void DrawScreen(ScreenState state, float frameSeconds, bool frozen, bool debugInfo)
+    {
+        DrawPicture();
+        DrawHud(state, frameSeconds, frozen, debugInfo);
+    }
+
+    // What a recording without the HUD keeps: the 3D picture with the weapon in the hand, and the red of dying over it.
+    public void DrawPicture()
     {
         Raylib.ClearBackground(LookSettings.BarColor);
         picture.DrawToScreen();
         if (session.EndSummary is null)
         {
-            session.DamageFeedback.Draw();
+            session.DamageFeedback.DrawDeathFade();
+        }
+    }
+
+    // Everything that lies on the picture: HUD, windows, messages and menus.
+    // debugInfo: the frame rate and the test display, both only in the debug version (issue #340) - not in photos.
+    public void DrawHud(ScreenState state, float frameSeconds, bool frozen, bool debugInfo)
+    {
+        if (session.EndSummary is null)
+        {
+            session.DamageFeedback.DrawHealNumber();
         }
 
         if (session.ShowroomLabelsShown && session.EndSummary is null && !frozen && session.LabelsOf(session.GameWorld) is { } labels)
@@ -118,7 +176,7 @@ internal sealed class ScreenPainter
         }
 
         session.LevelNameSeconds = LevelNameBanner.After(session.LevelNameSeconds, frameSeconds);
-        if (!frozen)
+        if (LevelNameBanner.MayShow(frozen, state.BoonOpen, session.Player.Menu.IsOpen, travelWindow.IsOpen))
         {
             LevelBanner.Draw(session.GameWorld.LevelName, session.LevelNameSeconds);
         }

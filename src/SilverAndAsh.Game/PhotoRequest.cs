@@ -18,6 +18,12 @@ internal sealed record PhotoRequest(
     /// </summary>
     public bool Smoke { get; init; }
 
+    /// <summary>
+    /// <c>--hidden</c> (issue #1434): the window is never shown, and the run keeps out of the player's data folder
+    /// (see <see cref="SilverAndAsh.Core.DataFolder"/>).
+    /// </summary>
+    public bool Hidden { get; init; }
+
     /// <summary>Frames drawn before measuring (shaders, textures and caches settle).</summary>
     public const int WarmUpFrames = 100;
 

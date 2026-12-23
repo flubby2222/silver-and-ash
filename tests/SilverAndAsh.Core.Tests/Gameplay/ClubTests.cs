@@ -192,6 +192,8 @@ public class ClubTests
         var gorm = world.Gorm!;
         RunTicks(world, PlayerInput.None, Second, () => FlatDistance(gorm.Position, world.Player.Position) < 2.5f);
         var before = FlatDistance(gorm.Position, world.Player.Position);
+        // The run broke off in the first tick he was near enough (at most one step closer), not after the whole second.
+        Assert.InRange(before, 2.5f - (noAttacks.Gorm.Speed / Second) - 0.001f, 2.5f);
 
         Swing(world, FullCharge + 2);
         Run(world, PlayerInput.None, KnockTicks);

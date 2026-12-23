@@ -1,0 +1,147 @@
+[
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "fass_zerbrochen",
+  "masse": [
+   0.67,
+   0.6,
+   0.63
+  ],
+  "unten": -0.0,
+  "dreiecke": 1060,
+  "knoten": {
+   "staves": 740,
+   "hoops": 232,
+   "lid": 88
+  },
+  "farben": 16
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kuerbis_zerbrochen",
+  "masse": [
+   0.52,
+   0.4,
+   0.55
+  ],
+  "unten": 0.0,
+  "dreiecke": 696,
+  "knoten": {
+   "body": 632,
+   "stem": 64
+  },
+  "farben": 20
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kistenstapel_zerbrochen",
+  "masse": [
+   1.36,
+   0.62,
+   0.7
+  ],
+  "unten": 0.0,
+  "dreiecke": 1304,
+  "knoten": {
+   "crate_1": 416,
+   "crate_2": 516,
+   "crate_3": 372
+  },
+  "farben": 18
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "tisch_zerbrochen",
+  "masse": [
+   1.5,
+   0.56,
+   0.77
+  ],
+  "unten": -0.0,
+  "dreiecke": 916,
+  "knoten": {
+   "frame": 176,
+   "top": 288,
+   "clutter": 452
+  },
+  "farben": 31
+ },
+ {
+  "atlas": [
+   64,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "stuhl_zerbrochen",
+  "masse": [
+   0.48,
+   0.4,
+   0.53
+  ],
+  "unten": -0.0,
+  "dreiecke": 296,
+  "knoten": {
+   "legs": 116,
+   "back": 128,
+   "seat": 52
+  },
+  "farben": 14
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "eimer_zerbrochen",
+  "masse": [
+   0.41,
+   0.29,
+   0.37
+  ],
+  "unten": 0.0,
+  "dreiecke": 1090,
+  "knoten": {
+   "hoops": 208,
+   "staves": 796,
+   "handle": 86
+  },
+  "farben": 17
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "urne_zerbrochen",
+  "masse": [
+   0.39,
+   0.28,
+   0.36
+  ],
+  "unten": -0.0,
+  "dreiecke": 560,
+  "knoten": {
+   "body": 460,
+   "lid": 100
+  },
+  "farben": 12
+ }
+]

@@ -127,8 +127,8 @@ public readonly record struct MenuCanvas(int Width, int Height, ScreenRect Scree
 
 /// <summary>
 /// Where the menus draw what (issue #371): the approved design "C2 Slim" (art bible, section "Menus"), 854 x 480, kept
-/// in the middle of the canvas - except the map and equipment pages (issue #390), which stand right of the frame of
-/// values at the HUD's top left corner, with their tabs at the same place on both. Pure arithmetic - the Game project draws the result with the parts of
+/// in the middle of the canvas - except the map and equipment pages (issue #390), which stand left of the frame of
+/// values at the right edge of the canvas (issue #1261), with their tabs at the same place on both. Pure arithmetic - the Game project draws the result with the parts of
 /// <see cref="MenuParts"/>. Texts are measured with the width function given, so the layout works with any font.
 /// </summary>
 public sealed class MenuLayout
@@ -144,7 +144,8 @@ public sealed class MenuLayout
 
     /// <summary>The labels of the settings rows.</summary>
     public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars", "Display", "Back"];
+        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
+            "Clip recorder (F9)", "Display", "Back"];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -158,14 +159,14 @@ public sealed class MenuLayout
     /// <summary>The note while the pointer is on the only ranged weapon left.</summary>
     public const string LastWeaponText = "Your last ranged weapon stays";
 
-    /// <summary>Left edge of the frame of values on both pages (issue #390), near the HUD's level frame.</summary>
-    public const int SheetLeft = 8;
+    /// <summary>Space between the frame of values and the canvas's right edge (issue #1261), and to the top without a HUD.</summary>
+    public const int SheetMargin = 8;
 
     /// <summary>
     /// Top of the frame of values: <see cref="HudLayout.Spacing"/> under the HUD's top left group - level, experience,
     /// waiting boons and the yellow hint to level up (<see cref="SheetTopUnder"/>, issue #387) - so the hint stays
     /// readable with a menu open. The HUD keeps that group at the top left on every canvas, so the frame does not move
-    /// with the menus' middle.
+    /// with the menus' middle. Since issue #1261 the frame stands at the right and keeps this top line.
     /// </summary>
     public int SheetTop { get; }
 
@@ -205,8 +206,14 @@ public sealed class MenuLayout
     private const int PagePanelTop = 62;
     private const int PagePanelHeight = 390;
     private const int PageMargin = 12;
+    private const int PageMinWidth = (BoxColumns * BoxWidth) + ((BoxColumns - 1) * BoxGap) + (2 * EquipmentPadding);
     private const int SheetGap = 6;
     private const int SheetPadding = 8;
+
+    // What the pages keep clear of at the HUD's top left (tested against the HUD): the column right of the yellow hint
+    // to level up and, on a canvas too narrow to stand beside it, the line under the hint (SheetTopUnder of the HUD).
+    private const int HudColumnRight = 88;
+    private const int HudColumnBottom = 101;
     private const int SheetLinePitch = 11;
     private const int SettingsValueRight = 622;
 
@@ -217,7 +224,16 @@ public sealed class MenuLayout
     /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
     public const int HealthBarsRow = 5;
 
-    private static readonly int[] SettingsRowCentres = [84, 128, 172, 216, 260, 304, 352, 400];
+    /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
+    public const int ClipRecorderRow = 6;
+
+    // By ClipRecorderChoice.
+    private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
+
+    // Nine rows in the panel as approved with eight: a pitch of 40, so the rows and their cursor are lower than on the
+    // other screens (32 instead of CursorHeight) and keep 8 units of air (issue #1038).
+    private const int SettingsRowHeight = 32;
+    private static readonly int[] SettingsRowCentres = [82, 122, 162, 202, 242, 282, 322, 362, 402];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -253,6 +269,23 @@ public sealed class MenuLayout
     /// <summary>The rectangle a text covers, with its shadow one pixel below and right.</summary>
     public MenuRect Bounds(MenuText text) =>
         new(text.X, text.Top, _width(text.Text, text.Scale) + 1, (_capHeight * text.Scale) + 1);
+
+    /// <summary>
+    /// Where the heading of the settings page lies in the window of <paramref name="canvas"/>, in window pixels: the notice
+    /// after F9 keeps clear of it (<see cref="ClipNoticeLayout.ClipNoticeTop"/>, issue #1436).
+    /// </summary>
+    public MenuRect SettingsHeading(MenuCanvas canvas) => InWindow(
+        canvas, Bounds(Settings(canvas, 0, new GameSettings()).Texts.First(text => text.Text == "Settings")));
+
+    /// <summary>
+    /// Where the first row of the settings page ("Mouse sensitivity", with its cursor) lies in the window of
+    /// <paramref name="canvas"/>, in window pixels: the notice after F9 ends over it where it moves under the heading.
+    /// </summary>
+    public MenuRect SettingsFirstRow(MenuCanvas canvas) => InWindow(canvas, Settings(canvas, 0, new GameSettings()).Rows[0]);
+
+    private static MenuRect InWindow(MenuCanvas canvas, MenuRect rect) => new(
+        canvas.Screen.X + (rect.X * canvas.Scale), canvas.ToWindowY(rect.Y),
+        rect.Width * canvas.Scale, rect.Height * canvas.Scale);
 
     /// <summary>The title screen: the game's name, a narrow panel with three entries, the version at the bottom right.</summary>
     public MenuPicture Title(MenuCanvas canvas, int selected, string version)
@@ -295,7 +328,7 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars (On or Off), window or full screen, and
+    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars and the clip recorder (On or Off), window or full screen, and
     /// "Back" - in a wide panel under the heading, the hint below.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
@@ -321,7 +354,7 @@ public sealed class MenuLayout
         for (var i = 0; i < SettingsRowCentres.Length; i++)
         {
             var centreY = SettingsRowCentres[i] + dy;
-            var row = new MenuRect(214 + dx, centreY - (CursorHeight / 2), 426, CursorHeight);
+            var row = new MenuRect(214 + dx, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
             var isSelected = i == selected;
             picture.Rows.Add(row);
             if (isSelected)
@@ -344,6 +377,10 @@ public sealed class MenuLayout
             {
                 AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
             }
+            else if (i == ClipRecorderRow)
+            {
+                AddValueRow(picture, dx, centreY, ClipRecorderValues[(int)settings.ClipChoice]);
+            }
             else
             {
                 AddDisplayRow(picture, dx, centreY, settings.FullScreen);
@@ -362,11 +399,11 @@ public sealed class MenuLayout
     }
 
     // A row that switches something on or off (issue #1279): the state as text on the right, no slider, no small cursor.
-    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on)
-    {
-        var value = on ? "On" : "Off";
+    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on) =>
+        AddValueRow(picture, dx, centreY, on ? "On" : "Off");
+
+    private void AddValueRow(Builder picture, int dx, int centreY, string value) =>
         picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
-    }
 
     // Display: both choices side by side, the one in use gold in the small cursor.
     private void AddDisplayRow(Builder picture, int dx, int centreY, bool fullScreen)
@@ -383,15 +420,24 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The panel of the equipment page (issue #390): right of the frame of values, as wide as the design's (774) where the
-    /// canvas has room, never closer than 12 px to its right edge; the tabs of both pages stand over its left end.
+    /// The panel of the equipment page (issue #390): left of the frame of values (issue #1261), as wide as the design's (774)
+    /// where the canvas has room, its right edge 6 px from the frame. It stands right of the HUD's top left group; on a
+    /// canvas too narrow for that it reaches further left and starts under the group instead, so it is lower. The tabs of
+    /// both pages stand over its right end.
     /// </summary>
     public static MenuRect PagePanel(MenuCanvas canvas)
     {
-        const int left = SheetLeft + SheetWidth + SheetGap;
-        var room = canvas.Width - PageMargin - left;
-        var width = Math.Min(PagePanelWidth, room);
-        return new MenuRect(left + ((room - width) / 2), PagePanelTop + canvas.OffsetY, width, PagePanelHeight);
+        var right = canvas.Width - SheetMargin - SheetWidth - SheetGap;
+        var left = Math.Max(PageMargin, Math.Min(HudColumnRight, right - PageMinWidth));
+        var width = Math.Min(PagePanelWidth, right - left);
+        var top = PagePanelTop + canvas.OffsetY;
+        var bottom = top + PagePanelHeight;
+        if (left < HudColumnRight)
+        {
+            top = Math.Max(top, HudColumnBottom);
+        }
+
+        return new MenuRect(left + ((right - left - width) / 2), top, width, bottom - top);
     }
 
     /// <summary>
@@ -401,8 +447,11 @@ public sealed class MenuLayout
     public static MenuRect TabTarget(MenuCanvas canvas, int index)
     {
         var panel = PagePanel(canvas);
-        return TabOutline(index, open: true, panel.X, panel.Y - TabsAbovePanel);
+        return TabOutline(index, open: true, TabsLeft(panel), panel.Y - TabsAbovePanel);
     }
+
+    // The row of the two tabs ends where the page panel ends (issue #1261): the HUD's top left group stays free.
+    private static float TabsLeft(MenuRect panel) => panel.Right - (TabShapes[^1].Right - TabShapes[0].X);
 
     /// <summary>The tab under the canvas point <paramref name="point"/> as the key of its click, or null.</summary>
     public static MenuKey? TabAt(MenuCanvas canvas, Vector2 point)
@@ -420,14 +469,14 @@ public sealed class MenuLayout
 
     /// <summary>
     /// The map page: the tabs where the equipment page has them, the hint under them, and the area for the map below -
-    /// right of the frame of values.
+    /// left of the frame of values.
     /// </summary>
     public MapPage Map(MenuCanvas canvas)
     {
         var picture = new Builder(this);
         var panel = PagePanel(canvas);
         var tabsTop = panel.Y - TabsAbovePanel;
-        Tabs(picture, PlayerMenuPage.Map, panel.X, tabsTop);
+        Tabs(picture, PlayerMenuPage.Map, TabsLeft(panel), tabsTop);
         var hintTop = tabsTop + TabShapes[0].Height + 8;
         picture.Centred(MapHint, panel.CentreX, hintTop, 2, MenuTextColor.Quiet);
         var area = MenuRect.FromEdges(panel.X, hintTop + (2 * _capHeight) + 12, panel.Right, panel.Bottom - 22);
@@ -435,15 +484,17 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The frame of values on both pages (issue #390): "HUNTER" over the values, "BOONS" over the chosen boons, names
-    /// left, values in a second column - small, as the HUD writes, in a frame without a ground.
+    /// The frame of values on both pages (issue #390), at the right edge of <paramref name="canvas"/> (issue #1261):
+    /// "HUNTER" over the values, "BOONS" over the chosen boons, names left, values in a second column - small, as the HUD
+    /// writes, in a frame without a ground.
     /// </summary>
-    public ValuesSheet Sheet(IReadOnlyList<SheetLine> stats, IReadOnlyList<SheetLine> boons)
+    public ValuesSheet Sheet(MenuCanvas canvas, IReadOnlyList<SheetLine> stats, IReadOnlyList<SheetLine> boons)
     {
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(boons);
         var texts = new List<MenuText>();
-        var left = SheetLeft + SheetPadding;
+        var frameLeft = canvas.Width - SheetMargin - SheetWidth;
+        var left = frameLeft + SheetPadding;
         var labelWidth = stats.Concat(boons).Select(line => _width(line.Label, 1)).DefaultIfEmpty(0).Max();
         var valueX = left + labelWidth + SheetPadding;
         var y = SheetTop + SheetPadding;
@@ -476,12 +527,12 @@ public sealed class MenuLayout
 
         Lines(boons);
         var bottom = y - SheetLinePitch + _capHeight + 1 + SheetPadding;
-        return new ValuesSheet(new MenuRect(SheetLeft, SheetTop, SheetWidth, bottom - SheetTop), texts);
+        return new ValuesSheet(new MenuRect(frameLeft, SheetTop, SheetWidth, bottom - SheetTop), texts);
     }
 
     /// <summary>
-    /// The equipment page with <paramref name="bagUsed"/> places of the bag taken (issue #390): the panel right of the
-    /// frame of values (<see cref="PagePanel"/>), the tabs over its left end; the hands on top, the bag below, the items
+    /// The equipment page with <paramref name="bagUsed"/> places of the bag taken (issue #390): the panel left of the
+    /// frame of values (<see cref="PagePanel"/>), the tabs over its right end; the hands on top, the bag below, the items
     /// under a line, the help at the bottom.
     /// </summary>
     public EquipmentPage Equipment(MenuCanvas canvas, int bagUsed)
@@ -489,7 +540,7 @@ public sealed class MenuLayout
         var picture = new Builder(this);
         var panel = PagePanel(canvas);
         picture.Panels.Add(new MenuPanel(panel, Gable: false));
-        Tabs(picture, PlayerMenuPage.Equipment, panel.X, panel.Y - TabsAbovePanel);
+        Tabs(picture, PlayerMenuPage.Equipment, TabsLeft(panel), panel.Y - TabsAbovePanel);
 
         const int gridWidth = (BoxColumns * BoxWidth) + ((BoxColumns - 1) * BoxGap);
         var left = panel.X + MathF.Floor((panel.Width - gridWidth) / 2f);
