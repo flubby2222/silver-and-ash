@@ -32,17 +32,17 @@ def ffmpeg(eingaben, filter_, ausgabe, *rest):
 
 def film(name, reihen, langsam):
     """reihen: je Abschnitt eine Liste (Fassung, Szene, Beschriftung, Ausschnitt); Felder einer Reihe laufen nebeneinander."""
-    vor, dauer = (4, 64) if langsam else (VOR, VOR + NACH + 1)
+    vor, dauer = (12, 72) if langsam else (VOR, VOR + NACH + 1)
     eingaben, ketten, stuecke = [], [], []
     for r, reihe in enumerate(reihen):
         felder = []
         for f, (fassung, szene, worte, schnitt) in enumerate(reihe):
             muster, tod = bilder(fassung, szene)
-            # Von der Seite steht der Spieler erst ab dem Tod; davor haelt der Film das Bild des Todes an.
+            # Von der Seite steht der Spieler erst ab dem Tod; dieser Abschnitt beginnt mit dem Tod.
             still = vor if "seite" in szene else 0
             n = len(eingaben)
             eingaben.append(["-framerate", "60", "-start_number", str(tod + 1 if still else tod - vor), "-i", muster])
-            ketten.append(f"[{n}:v]trim=end_frame={dauer - still},tpad=start={still}:start_mode=clone,{schnitt},{text(worte)},setsar=1[f{r}_{f}]")
+            ketten.append(f"[{n}:v]trim=end_frame={dauer - still},setpts=PTS-STARTPTS,{schnitt},{text(worte)},setsar=1[f{r}_{f}]")
             felder.append(f"[f{r}_{f}]")
         ketten.append("".join(felder) + (f"hstack=inputs={len(felder)}" if len(felder) > 1 else "null") + f"[r{r}]")
         stuecke.append(f"[r{r}]")
@@ -65,9 +65,10 @@ def vergleich(name, fassungen, szenen):
 KRIECHEN_AUSHOLEN = (("kriechen-2m", "Kriechen, 2 m", ENG), ("kriechen-seite", "Kriechen, Seite", ENGSEITE),
                      ("ausholen-2m", "Ausholen", ENG), ("ausholen-seite", "Ausholen, Seite", ENGSEITE))
 vergleich("vergleich_astra_a_b", ("Astra", "A", "B"), KRIECHEN_AUSHOLEN)
-vergleich("vergleich_stark_und_6m", ("Astra", "A", "B"), (
-    ("stark-2m", "stark, 2 m", ENG), ("stark-seite", "stark, Seite", ENGSEITE),
-    ("stark-ausholen-seite", "stark, Ausholen", ENGSEITE), ("kriechen-6m", "6 m (vergroessert)", FERN)))
+if os.path.isdir(f"{clips}/Astra-stark-2m"):
+    vergleich("vergleich_stark_und_6m", ("Astra", "A", "B"), (
+        ("stark-2m", "stark, 2 m", ENG), ("stark-seite", "stark, Seite", ENGSEITE),
+        ("stark-ausholen-seite", "stark, Ausholen", ENGSEITE), ("kriechen-6m", "6 m (vergroessert)", FERN)))
 if os.path.isdir(f"{clips}/Astra-Runde-1-kriechen-2m"):
     vergleich("astra_runde1_runde2", ("Astra-Runde-1", "Astra"), KRIECHEN_AUSHOLEN)
 

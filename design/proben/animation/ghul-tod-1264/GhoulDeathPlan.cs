@@ -127,10 +127,10 @@ public sealed class GhoulDeathPlan
         Jaw = new((8, -26f, Ease.Fade), (32, -12f, Ease.Soft)),
         Limbs =
         [
-            new(new(-0.2f, -0.4f, 1f), 16f, new(-0.12f, 0f, 0.85f), 3f, 17f, 0.03f, true),
-            new(new(1f, -0.6f, 0.1f), 30f, new(0.3f, 0f, 0.55f), 6f, 32f, 0.2f, true),
-            new(new(1f, -0.2f, 0.4f), 22f, new(-0.12f, 0f, -0.74f), 5f, 20f, 0.04f, true),
-            new(new(0.6f, -0.5f, 1f), 30f, new(0.24f, 0f, -0.46f), 0f, 16f, 0f, false),
+            new(new(-0.2f, -0.4f, 1f), 16f, new(-0.18f, 0f, 0.92f), 3f, 17f, 0.03f, true),
+            new(new(1f, -0.6f, 0.1f), 30f, new(0.34f, 0f, 0.55f), 3f, 32f, 0.16f, true),
+            new(new(1f, -0.2f, 0.4f), 22f, new(-0.22f, 0f, -0.78f), 5f, 20f, 0.04f, true),
+            new(new(0.6f, -0.5f, 1f), 30f, new(0.3f, 0f, -0.42f), 0f, 16f, 0f, false),
         ],
     };
 

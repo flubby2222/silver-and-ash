@@ -21,6 +21,9 @@ public sealed class GhoulDeathFall
     // Nothing starts at full speed: over so many ticks the fall gets going, whatever its keys say.
     private const float StartTicks = 4f;
 
+    /// <summary>What a crawling ghoul still has of its speed dies away over so many ticks.</summary>
+    public const float GlideTicks = 8f;
+
     // Corners of a forearm or shin farther from the elbow or knee than this (squared) belong to the hand or foot.
     private const float Far = 0.06f;
 
@@ -47,8 +50,11 @@ public sealed class GhoulDeathFall
     private readonly Vector3[] _pivots;
     private readonly Vector3[][] _points;
     private readonly float _pace;
+    private readonly float _speed;
+    private readonly float _ownWay;
     private readonly Vector3 _along;
     private readonly int[][] _corners;
+    private readonly int[][] _tips;
     private readonly Vector3[] _front;
     private readonly Vector3[] _rear;
     private readonly (Vector3 Place, float Radius)[] _shoulder;
@@ -60,6 +66,7 @@ public sealed class GhoulDeathFall
     private readonly Limb[] _limbs = new Limb[4];
     private readonly List<int> _done = [];
     private readonly Vector3 _skull;
+    private readonly Vector3 _chin;
 
     private readonly Vector3 _startPlace;
     private readonly float _startYaw;
@@ -79,13 +86,18 @@ public sealed class GhoulDeathFall
     /// <param name="strong">Whether this is the body of the stronger ghoul.</param>
     /// <param name="start">The frames of the parts as last shown, in the figure's space (before size, facing and place).</param>
     /// <param name="scale">The size of the figure: a larger body falls slower.</param>
-    public GhoulDeathFall(GhoulDeathPlan plan, bool strong, ReadOnlySpan<Matrix4x4> start, float scale)
+    /// <param name="speed">How far the body moved ahead in the last tick before death: it does not stop dead but glides out.</param>
+    public GhoulDeathFall(GhoulDeathPlan plan, bool strong, ReadOnlySpan<Matrix4x4> start, float scale, float speed = 0f)
     {
         ArgumentNullException.ThrowIfNull(plan);
         _plan = plan;
         _pivots = strong ? GhoulDeathBody.StrongPivots : GhoulDeathBody.OrdinaryPivots;
         _points = strong ? GhoulDeathBody.StrongPoints : GhoulDeathBody.OrdinaryPoints;
         _pace = 1f / MathF.Sqrt(scale);
+        _speed = speed;
+        // The way ahead that the plan has anyway takes the glide in, but at least half of the plan's own way stays.
+        var planned = plan.Ahead.At(RestTicks, 0f);
+        _ownWay = Math.Clamp((planned - Glide(RestTicks)) / planned, 0.5f, 1f);
         for (var i = 0; i < _turns.Length; i++)
         {
             _turns[i] = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(start[i]));
@@ -99,6 +111,7 @@ public sealed class GhoulDeathFall
         _front = [.. _points[0].Where(p => Vector3.Dot(p, _along) > middle), .. _points[1].Where(p => p.LengthSquared() < 0.008f).Select(p => p + _pivots[1] - _pivots[0])];
         _rear = [.. _points[0].Where(p => Vector3.Dot(p, _along) <= middle)];
         _corners = [.. Limbs.Select(l => Enumerable.Range(0, _points[l.Lower].Length).Where(k => _points[l.Lower][k].LengthSquared() >= Far).OrderByDescending(k => _points[l.Lower][k].LengthSquared()).ToArray())];
+        _tips = [.. Limbs.Select((l, i) => _corners[i].Take(_points[l.Lower].Length / 3).ToArray())];
         _shoulder = [.. new[] { 3, 5 }.Select(i => Ball(i))];
         _hip = [.. new[] { 7, 9 }.Select(i => Ball(i))];
         _length = _front.Average(p => Vector3.Dot(p, _along)) - _rear.Average(p => Vector3.Dot(p, _along));
@@ -119,6 +132,7 @@ public sealed class GhoulDeathFall
         _startHead = AnglesOf(Quaternion.Conjugate(_turns[0]) * _turns[1]);
         _startJaw = AnglesOf(Quaternion.Conjugate(_turns[1]) * _turns[2]);
         _skull = (_points[1].Aggregate(Vector3.Min) + _points[1].Aggregate(Vector3.Max)) / 2f;
+        _chin = (_points[2].Aggregate(Vector3.Min) + _points[2].Aggregate(Vector3.Max)) / 2f;
         for (var i = 0; i < 4; i++)
         {
             _limbs[i] = NewLimb(i);
@@ -131,7 +145,7 @@ public sealed class GhoulDeathFall
         {
             if (i > 0)
             {
-                Trunk(Time(i));
+                Trunk(Time(i), Glide(i));
                 _course[i] = (_turns[0], _places[0]);
             }
         }
@@ -192,8 +206,15 @@ public sealed class GhoulDeathFall
         return time < StartTicks ? time * time / (2f * StartTicks) : time - (StartTicks / 2f);
     }
 
+    // How far the body has glided on after so many ticks: at first as fast as it crawled, then ever slower.
+    private float Glide(int tick)
+    {
+        var left = 1f - Math.Clamp(tick / GlideTicks, 0f, 1f);
+        return _speed * GlideTicks / 3f * (1f - (left * left * left));
+    }
+
     // The trunk hangs over the floor with its chest and its hips as high as the plan says, measured at its lowest corners.
-    private void Trunk(float tick)
+    private void Trunk(float tick, float glide)
     {
         var yaw = _plan.Yaw.At(tick, _startYaw);
         var roll = _plan.Roll.At(tick, _startRoll);
@@ -210,7 +231,7 @@ public sealed class GhoulDeathFall
 
         _turns[0] = TrunkTurn(yaw, _rise, roll);
         _height += MathF.Max(0f, -(MathF.Min(Lowest(_front, _shoulder, _turns[0]), Lowest(_rear, _hip, _turns[0])) + _height));
-        _places[0] = new(_startPlace.X + _plan.Side.At(tick, 0f), _height, _startPlace.Z + _plan.Ahead.At(tick, 0f));
+        _places[0] = new(_startPlace.X + _plan.Side.At(tick, 0f), _height, _startPlace.Z + (_ownWay * _plan.Ahead.At(tick, 0f)) + glide);
     }
 
     // The neck gives way later than the trunk; the floor stops the head, and the jaw. How far it is lifted in that tick at least.
@@ -711,7 +732,22 @@ public sealed class GhoulDeathFall
         var ease = Smooth(Time(tick) / 14f);
         var (joints, contact) = Hurt(index, tick, arm, turn, floor);
         return (joints * ease) + contact + (arm.Miss * arm.Miss * 1e7f)
+            + (index < 2 ? 0f : TipsUp(index, arm, turn, floor) * limp)
             + (off * off * 0.012f * limp) + (MathF.Max(0f, arm.Anchor.Y + bone.Y) * 300f * limp);
+    }
+
+    // A dead foot does not stand on its heel: what it costs when its toes are off the floor (or off the way through the air).
+    private float TipsUp(int index, Arm arm, Quaternion turn, float floor)
+    {
+        var hand = Quaternion.Normalize(turn * arm.Hinge);
+        var low = float.MaxValue;
+        foreach (var k in _tips[index])
+        {
+            low = MathF.Min(low, Vector3.Transform(_points[Limbs[index].Lower][k], hand).Y);
+        }
+
+        low = MathF.Max(0f, low + arm.Anchor.Y + Vector3.Transform(arm.Bone, turn).Y - floor - 0.004f);
+        return low * low * 8e5f;
     }
 
     // How badly a pose of the limb hurts. Joints: beyond their range, or in the body or another limb. Floor: bones in the floor. 0 = fine.
@@ -754,13 +790,14 @@ public sealed class GhoulDeathFall
         }
 
         var skull = Vector3.Transform(_skull, _frames[tick, 1]);
-        hurt += Near(Gap(arm.Anchor, elbow, skull, skull), 0.13f) + Near(Gap(elbow, wrist, skull, skull), 0.13f);
+        var chin = Vector3.Transform(_chin, _frames[tick, 2]);
+        hurt += Near(Gap(arm.Anchor, elbow, skull, chin), 0.13f) + Near(Gap(elbow, wrist, skull, chin), 0.13f);
         foreach (var other in _done)
         {
             var (u, l) = Limbs[other];
             var (a, b, c) = (_frames[tick, u].Translation, _frames[tick, l].Translation, Vector3.Transform(_points[l][_corners[other][0]], _frames[tick, l]));
             hurt += Near(Gap(Vector3.Lerp(arm.Anchor, elbow, 0.3f), elbow, a, b), 0.075f) + Near(Gap(Vector3.Lerp(arm.Anchor, elbow, 0.3f), elbow, b, c), 0.07f)
-                + Near(Gap(elbow, wrist, a, b), 0.07f) + Near(Gap(elbow, wrist, b, c), 0.065f);
+                + Near(Gap(elbow, wrist, a, b), 0.07f) + Near(Gap(elbow, wrist, b, c), index >= 2 && other >= 2 ? 0.1f : 0.065f);
         }
 
         return (hurt, under);
