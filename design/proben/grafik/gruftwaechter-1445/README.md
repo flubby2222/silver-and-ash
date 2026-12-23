@@ -32,6 +32,8 @@ Stand 2026-12-23. Ausgangspunkt ist das angenommene Modell `warden_r6`; Teilenam
 | Dreiecke | 2 884 | 2 992 |
 | Farben | 30 | 30 |
 | Textur | 128 × 128 | 128 × 128 |
+| Schnitt Griffhand–Stab (Dreieckspaare) | 14 | 59, innen im Griff |
+| Schnitt Schenkel–Schoß (Dreieckspaare) | 0 | 51, an der Innenseite des Schoßes; beim Schlag tritt der Schenkel seitlich heraus |
 
 ## Dateien
 
