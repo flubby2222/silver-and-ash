@@ -90,6 +90,16 @@ public sealed class ClipRecorder(IClipCamera camera, FileLog? log = null)
         return buffer is null || buffer.Count == 0 ? null : buffer.Take();
     }
 
+    /// <summary>The pictures of <paramref name="clip"/> are done with: their memory serves the recording again.</summary>
+    public void GiveBack(ClipSnapshot clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        if (buffer?.Format == clip.Format)
+        {
+            buffer.GiveBack(clip.Frames);
+        }
+    }
+
     /// <summary>The recording is switched off: forgets everything and lets the memory go.</summary>
     public void Stop()
     {

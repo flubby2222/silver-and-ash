@@ -1,4 +1,3 @@
-using System.Globalization;
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Logging;
@@ -9,25 +8,28 @@ namespace SilverAndAsh.Game.Recording;
 
 /// <summary>
 /// The recording of the last seconds in the running game (issue #1038): follows the settings, keeps the pictures of play and
-/// hands them over at F9. <see cref="ClipRecorder"/> in Core decides what is kept.
+/// hands them over at F9. <see cref="ClipRecorder"/> in Core decides what is kept, <see cref="ClipSaving"/> writes the GIF
+/// (issue #1039).
 /// </summary>
 internal sealed class ClipRecording : IDisposable
 {
     /// <summary>The key that hands the recording over.</summary>
     public const KeyboardKey Key = KeyboardKey.F9;
 
-    private readonly FileLog? log;
-    private readonly string folder;
     private readonly ScreenCamera camera = new();
     private readonly ClipRecorder recorder;
-    private Task writing = Task.CompletedTask;
 
     public ClipRecording(string folder, FileLog? log)
     {
-        this.folder = folder;
-        this.log = log;
         recorder = new ClipRecorder(camera, log);
+        Saving = new ClipSaving(recorder, folder, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), log);
     }
+
+    /// <summary>What F9 does, and the notice about it.</summary>
+    public ClipSaving Saving { get; }
+
+    /// <summary>For the bench (--bench), which writes its GIF into a folder of its own.</summary>
+    public ClipRecorder Recorder => recorder;
 
     /// <summary>The memory a full recording in its present shape takes; 0 while there is none.</summary>
     public long MemoryBytes => recorder.Format?.TotalBytes ?? 0;
@@ -52,34 +54,15 @@ internal sealed class ClipRecording : IDisposable
         }
     }
 
-    /// <summary>F9: the recording is written beside the game.</summary>
-    public void HandOverWhenAsked()
-    {
-        if (!Controls.IsKeyPressed(Key))
-        {
-            return;
-        }
+    /// <summary>Once per frame of the run: F9 writes the recording as a GIF beside the game.</summary>
+    public void HandOverWhenAsked() => Saving.Update(Controls.IsKeyPressed(Key), Raylib.GetFrameTime());
 
-        if (!writing.IsCompleted)
-        {
-            log?.Info("Clip: the last recording is still being written.");
-            return;
-        }
+    /// <summary>Lets the card's memory go; the window must still be open. A GIF still being written goes on.</summary>
+    public void Dispose() => camera.Dispose();
 
-        if (recorder.Take() is not { } clip)
-        {
-            log?.Info("Clip: nothing recorded.");
-            return;
-        }
-
-        var target = Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture));
-        writing = Task.Run(() => ClipPictureFiles.Write(clip, target, ClipPictures.Png, log));
-    }
-
-    /// <summary>Waits for a recording still being written, then lets the card's memory go.</summary>
-    public void Dispose()
-    {
-        writing.Wait();
-        camera.Dispose();
-    }
+    /// <summary>
+    /// Waits for a GIF still being written. The game calls this after its window is closed, so quitting right after F9
+    /// shows no frozen window (issue #1039).
+    /// </summary>
+    public void FinishWriting() => Saving.Finish();
 }
