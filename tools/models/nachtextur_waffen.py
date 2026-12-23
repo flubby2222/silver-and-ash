@@ -123,8 +123,9 @@ def wood(ramp, seed, knots=2, inlay=False, worn=0.80):
     return paint
 
 
-def iron(seed, ramp=None, rust=True, bands=True):
-    """Braeuniertes Eisen: wolkig, Pocken, Rostflecken (warmes Holzbraun), helle Kanten, Silberband am Ende."""
+def iron(seed, ramp=None, rust=True, bands=True, dashed=True):
+    """Braeuniertes Eisen: wolkig, Pocken, Rostflecken (warmes Holzbraun), helle Kanten, Silberband am Ende
+    (dashed=False: statt des gestrichelten Bands eine schlichte helle Kante)."""
     ramp = EIS[1:6] if ramp is None else ramp
 
     def paint(U, V_):
@@ -142,9 +143,13 @@ def iron(seed, ramp=None, rust=True, bands=True):
             # #1378: Diese gestrichelten Endbaender sind der Zebrastreifen am Schloss des Gewehrs (hinteres Laufende,
             # 4-Pixel-Takt rund um den Lauf), ebenso die Streifen an den Wippenspitzen der Armbrust und den Ringen der
             # Donnerbuechse. Geprueft: mit bands=False sind sie weg (design/proben/grafik/waffenstellen-1378/
-            # gewehr-zebra-ursache.png). Hier nicht geaendert: Gewehr und Donnerbuechse werden neu gemacht.
+            # gewehr-zebra-ursache.png). Die Armbrust nutzt deshalb dashed=False; Gewehr und Donnerbuechse
+            # bleiben, wie sie sind (werden neu gemacht).
             band = (V_ < 0.055) | (V_ > 0.945)
-            col = np.where((band & (((U * 16) % 1.0) < 0.5))[..., None], EIS[6], col)
+            if dashed:
+                col = np.where((band & (((U * 16) % 1.0) < 0.5))[..., None], EIS[6], col)
+            else:
+                col = np.where(band[..., None], EIS[5], col)
         return col
     return paint
 
@@ -353,7 +358,7 @@ def long_painters():
 
 
 def cross_painters():
-    return {"iron": iron(21), "dark": dark(23), "silver": silver(27), "gold": brass(29),
+    return {"iron": iron(21, dashed=False), "dark": dark(23), "silver": silver(27), "gold": brass(29),
             "wood": wood(HOLZ[1:7], 211, knots=2), "grip": leather(31), "bone": bone(33), "stake": stake(35), "cord": cord()}
 
 
