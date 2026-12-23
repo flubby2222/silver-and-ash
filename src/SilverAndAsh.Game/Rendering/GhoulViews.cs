@@ -236,7 +236,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             Matrix4x4.CreateTranslation(shownPosition);
 
         model.Rig.Pose(_turns, figure, _frames);
-        PoseDeath(ghoul, state, model, strong, shownPosition);
+        PoseDeath(ghoul, state, strong, shownPosition);
 
         // A hit flashes over the tint of a status (the frost of Grave Chill, issue #775).
         var (colour, amount) = state.Flash > 0f
@@ -267,13 +267,22 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         }
     }
 
-    // Probe of issue #1264, NOT FOR MAIN: the death by weight (A, B) or Astra's version, chosen by an environment variable.
+    // Probe of issue #1264, NOT FOR MAIN: the death from the table, chosen by an environment variable: A, B, Astra, or "Wahl" for the
+    // chance that never takes one three times in a row. "Astra-Runde-1" is Astra's first version, "heute" what the game does today.
     // Alive, the pose as drawn is remembered in the figure's own space; the fall starts from it.
-    private static readonly string DeathStyle = Environment.GetEnvironmentVariable("SILVER_GHUL_TOD") ?? "A";
+    private static readonly string DeathStyle = Environment.GetEnvironmentVariable("SILVER_GHUL_TOD") ?? "Wahl";
+    private static readonly GhoulDeathTable DeathTable = ReadDeaths();
+    private readonly GhoulDeathChoice _choice = new(0);
     private readonly Dictionary<int, Matrix4x4[]> _lastAlive = [];
-    private readonly Dictionary<int, (GhoulDeathFall Fall, float Ticks)> _falls = [];
+    private readonly Dictionary<int, (GhoulDeathPlay Fall, float Ticks)> _falls = [];
 
-    private void PoseDeath(Ghoul ghoul, GhoulAnimation state, TexturedModel model, bool strong, Vector3 shownPosition)
+    private static GhoulDeathTable ReadDeaths()
+    {
+        using var file = File.OpenRead("design/proben/animation/ghul-tod-1264/runde2/ghoul_deaths.bin");
+        return GhoulDeathTable.Read(file);
+    }
+
+    private void PoseDeath(Ghoul ghoul, GhoulAnimation state, bool strong, Vector3 shownPosition)
     {
         state.IsDead |= ghoul.IsDead; // the clips kill without an event
         if (DeathStyle == "heute")
@@ -293,8 +302,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
 
         if (!_falls.TryGetValue(ghoul.Id, out var run))
         {
-            var plan = GhoulDeathPlan.Of(DeathStyle == "B" ? GhoulDeathStyle.B : GhoulDeathStyle.A);
-            run = (new GhoulDeathFall(plan, strong, last, ghoul.SizeScale), 0f);
+            var style = Enum.TryParse<GhoulDeathStyle>(DeathStyle, out var asked) ? asked : _choice.Next();
+            run = (new GhoulDeathPlay(DeathTable, style, strong, last), 0f);
         }
 
         run.Ticks += state.Seconds * 60f;
@@ -304,7 +313,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         }
 
         _falls[ghoul.Id] = run;
-        if (DeathStyle == "Astra")
+        if (DeathStyle == "Astra-Runde-1")
         {
             GhoulDeathAstra.Frames((int)MathF.Round(run.Ticks), _frames);
         }
