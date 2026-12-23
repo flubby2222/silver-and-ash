@@ -1,3 +1,5 @@
+using SilverAndAsh.Core;
+using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Game.Audio.Mixer;
 
 /// <summary>Adds up a plan into samples with <see cref="MixRenderer"/> - the code the game's mixer runs - and writes WAV files.</summary>
@@ -25,6 +27,30 @@ internal static class Renderer
         }
 
         return samples;
+    }
+}
+
+/// <summary>The level-up window over a rendered recording (issue #1269): <see cref="MusicMuffle"/>, the code the game runs.</summary>
+internal static class Boon
+{
+    /// <summary>A copy of <paramref name="samples"/> with the window open in each of the <paramref name="spans"/> (seconds).</summary>
+    public static float[] Apply(float[] samples, IReadOnlyList<(double From, double To)> spans, MusicBalance music)
+    {
+        var muffle = new MusicMuffle(Renderer.SampleRate) { Music = music };
+        var result = (float[])samples.Clone();
+        var frames = result.Length / 2;
+        var edges = spans.SelectMany(s => new[] { s.From, s.To })
+            .Select(seconds => (int)Math.Min(seconds * Renderer.SampleRate, frames)).Append(frames).Order().ToList();
+        var at = 0;
+        foreach (var edge in edges)
+        {
+            var middle = (at + edge) / 2.0 / Renderer.SampleRate;
+            muffle.Wanted = spans.Any(s => middle >= s.From && middle < s.To);
+            muffle.Process(result.AsSpan(at * 2, (edge - at) * 2));
+            at = edge;
+        }
+
+        return result;
     }
 }
 

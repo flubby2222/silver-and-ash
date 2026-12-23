@@ -27,6 +27,7 @@ public class MenuLayoutTests
     public static TheoryData<int, int> Windows => new()
     {
         { 854, 480 }, { 1280, 800 }, { 2240, 960 }, { 3840, 1080 }, { 1024, 768 }, { 1280, 1024 }, { 1920, 1080 }, { 600, 900 },
+        { 800, 600 }, { 1280, 720 },
     };
 
     private static IEnumerable<WeaponKind> AllWeapons => Enum.GetValues<WeaponKind>();
@@ -313,11 +314,23 @@ public class MenuLayoutTests
 
         var shiftX = (actual.CentreX - (canvas.Width / 2f)) - (expected.CentreX - (design.Width / 2f));
         var shiftY = (actual.CentreY - canvas.OffsetY) - (expected.CentreY - design.OffsetY);
-        Assert.True(MathF.Abs(shiftY) <= 1.5f, $"{screen} sits {shiftY} px off the middle upright ({actual} on {canvas.Width} x {canvas.Height})");
-        if (screen is "map" or "equipment")
+        var page = screen is "map" or "equipment";
+        if (page && windowWidth == 1280 && windowHeight == 800)
         {
-            // Since issue #390 both pages leave the frame of values free on the left (it keeps to the HUD's top left
-            // corner): sideways they fill the room right of it - tested in The_pages_stand_right_of_the_frame_of_values.
+            // Issue #1261, "Bewusst geänderte Regeln": on 16:10 the pages begin under the hint "[X] to level up" (#387)
+            // instead of in the middle. The tabs and the map's hint move down by 39 px; the equipment panel keeps its
+            // bottom edge, so the middle of that page moves by half as much.
+            Assert.Equal(screen == "map" ? 39f : 19.5f, shiftY, 1.5f);
+        }
+        else
+        {
+            Assert.True(MathF.Abs(shiftY) <= 1.5f, $"{screen} sits {shiftY} px off the middle upright ({actual} on {canvas.Width} x {canvas.Height})");
+        }
+
+        if (page)
+        {
+            // Since issue #390 both pages leave the frame of values free (since #1261 it stands at the right edge):
+            // sideways they fill the room left of it - tested in The_pages_stand_left_of_the_frame_of_values.
             return;
         }
 
@@ -344,7 +357,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 8)]
+    [InlineData("settings", 9)]
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -431,14 +444,55 @@ public class MenuLayoutTests
     public void The_enemy_health_bars_row_shows_on_or_off_without_a_slider_or_a_small_cursor(bool on, string shown)
     {
         var picture = Layout.Settings(MenuCanvas.For(854, 480), MenuLayout.HealthBarsRow, new GameSettings { EnemyHealthBars = on });
-        var label = picture.Texts.Single(t => t.Text == "Enemy health bars");
-        var value = picture.Texts.Single(t => t.Text == shown);
-
-        Assert.Equal(label.Top, value.Top);
-        Assert.Equal(MenuTextColor.Selected, label.Color);
+        // Since issue #1038 there is a second On/Off row (the clip recorder), so only this row's texts are looked at.
+        var row = picture.Rows[MenuLayout.HealthBarsRow];
+        var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
+        Assert.Equal(["Enemy health bars", shown], texts.Select(t => t.Text));
+        Assert.Equal(texts[0].Top, texts[1].Top);
+        Assert.Equal(MenuTextColor.Selected, texts[0].Color);
         Assert.Equal(5, picture.Sliders.Count);
         Assert.Single(picture.Cursors, cursor => cursor.Small);
-        Assert.DoesNotContain(picture.Texts, t => t.Text == (on ? "Off" : "On"));
+    }
+
+    [Theory]
+    [InlineData(true, "On")]
+    [InlineData(false, "Off")]
+    public void The_clip_recorder_row_shows_on_or_off(bool on, string shown)
+    {
+        var picture = Layout.Settings(MenuCanvas.For(854, 480), MenuLayout.ClipRecorderRow, new GameSettings { RecordClips = on });
+        var row = picture.Rows[MenuLayout.ClipRecorderRow];
+        var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
+
+        // The label names the key (issue #1038).
+        Assert.Equal(["Clip recorder (F9)", shown], texts.Select(t => t.Text));
+        Assert.Equal(texts[0].Top, texts[1].Top);
+        Assert.Equal(MenuTextColor.Selected, texts[0].Color);
+        Assert.Equal(5, picture.Sliders.Count);
+    }
+
+    // Issue #1040: the third value of the same row. The row is lit and not, on the windows 640 x 360 and 854 x 480 and on the
+    // narrowest and the widest screen.
+    [Theory]
+    [InlineData(640, 360)]
+    [InlineData(854, 480)]
+    [InlineData(600, 900)]
+    [InlineData(3840, 1080)]
+    public void The_clip_recorder_value_without_hud_fits_beside_its_label(int windowWidth, int windowHeight)
+    {
+        var canvas = MenuCanvas.For(windowWidth, windowHeight);
+        var settings = new GameSettings { ClipWithoutHud = true };
+        foreach (var selected in new[] { MenuLayout.ClipRecorderRow, 0 })
+        {
+            var picture = Layout.Settings(canvas, selected, settings);
+            var row = picture.Rows[MenuLayout.ClipRecorderRow];
+            var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
+
+            Assert.Equal(["Clip recorder (F9)", "No HUD"], texts.Select(t => t.Text));
+            var label = Layout.Bounds(texts[0]);
+            var value = Layout.Bounds(texts[1]);
+            Assert.True(value.X - label.Right >= 8, $"only {value.X - label.Right} px between label and value");
+            Assert.True(value.Right <= row.Right, $"the value ends {value.Right - row.Right} px past its row");
+        }
     }
 
     [Theory]
@@ -539,7 +593,7 @@ public class MenuLayoutTests
         // either - with everything shown at its widest.
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var hud = HudLayout.Arrange(BusyHud(), "Picked up Hunter's Eye", new HudCanvas(canvas.Width, canvas.Height));
-        var frame = WidestSheet().Frame;
+        var frame = WidestSheet(canvas).Frame;
         string[] zone = ["frame_level", "frame_xp", "xp_empty", "xp_full", "frame_skill_0", "frame_skill_1", "icon_skillpoint"];
 
         var zoneParts = hud.Parts.Where(part => zone.Contains(part.Name)).ToList();
@@ -553,10 +607,103 @@ public class MenuLayoutTests
         Assert.All(hud.Texts, text => Assert.False(frame.Overlaps(ToMenu(HudLayout.Bounds(text))), $"the frame of values covers '{text.Text}'"));
     }
 
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_frame_of_values_stands_at_the_right_edge(int windowWidth, int windowHeight)
+    {
+        // Issue #1261.
+        var canvas = MenuCanvas.For(windowWidth, windowHeight);
+        var frame = WidestSheet(canvas).Frame;
+
+        Assert.Equal(canvas.Width - MenuLayout.SheetMargin, frame.Right);
+        Assert.True(canvas.Bounds.Encloses(frame));
+        Assert.True(Layout.Map(canvas).MapArea.Right <= frame.X - 4, "the map stands left of the frame of values");
+        Assert.True(Layout.Equipment(canvas, Player.InventorySlotCount).Frame.Panels.Single().Rect.Right <= frame.X - 4,
+            "the equipment panel stands left of the frame of values");
+    }
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_pages_stay_off_the_top_of_the_hud(int windowWidth, int windowHeight)
+    {
+        // Issue #1261: with the frame of values gone from the left, the pages may reach there - but not onto the level,
+        // the life and experience bars, the waiting boon, the hint to level up (#387) or the silver and keys. The boss
+        // frame at the top middle and the bottom HUD lie behind the menu pages.
+        var canvas = MenuCanvas.For(windowWidth, windowHeight);
+        var readout = BusyHud() with { MaxLife = 400, SkillPoints = 9, Boss = null };
+        var hud = HudLayout.Arrange(readout, null, new HudCanvas(canvas.Width, canvas.Height));
+        var top = hud.Parts.Select(part => (What: part.Name, Rect: ToMenu(HudLayout.Bounds(part))))
+            .Concat(hud.Texts.Select(text => (What: text.Text, Rect: ToMenu(HudLayout.Bounds(text)))))
+            .Where(thing => thing.Rect.Y < canvas.Height / 2f && thing.What != "crosshair")
+            .ToList();
+        var map = Layout.Map(canvas);
+        var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
+        var pages = new List<MenuRect> { map.MapArea, equipment.Frame.Panels.Single().Rect };
+        pages.AddRange(map.Frame.Tabs.Concat(equipment.Frame.Tabs).Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
+        pages.AddRange(map.Frame.Texts.Concat(equipment.Frame.Texts).Select(Layout.Bounds));
+
+        Assert.Contains(top, thing => thing.What == "icon_skillpoint");
+        Assert.Contains(top, thing => thing.What == HudLayout.LevelUpHint);
+        Assert.All(pages, rect => Assert.True(canvas.Bounds.Encloses(rect), $"{rect} leaves the canvas"));
+        Assert.All(top, thing => Assert.All(pages, rect =>
+            Assert.False(rect.Overlaps(thing.Rect), $"the page {rect} covers '{thing.What}' {thing.Rect}")));
+    }
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_pickup_message_stays_off_an_open_page_and_off_the_rest_of_the_hud(int windowWidth, int windowHeight)
+    {
+        // Issue #1261: the pages moved to the left, over the corner the toast keeps. With a page open every message the
+        // game can show stands elsewhere - clear of both pages, the frame of values and all of the HUD, lower half too.
+        var canvas = MenuCanvas.For(windowWidth, windowHeight);
+        var hudCanvas = new HudCanvas(canvas.Width, canvas.Height);
+        var readout = BusyHud() with { MaxLife = 400, SkillPoints = 9, Boss = null, IsMenuPageOpen = true };
+        var bare = HudLayout.Arrange(readout, null, hudCanvas);
+        var others = bare.Parts.Where(part => part.Name != "crosshair").Select(part => (What: part.Name, Rect: ToMenu(HudLayout.Bounds(part))))
+            .Concat(bare.Texts.Select(text => (What: text.Text, Rect: ToMenu(HudLayout.Bounds(text)))))
+            .ToList();
+        var map = Layout.Map(canvas);
+        var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
+        var pages = new List<MenuRect> { map.MapArea, equipment.Frame.Panels.Single().Rect, WidestSheet(canvas).Frame };
+        pages.AddRange(map.Frame.Tabs.Concat(equipment.Frame.Tabs).Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
+        pages.AddRange(map.Frame.Texts.Concat(equipment.Frame.Texts).Select(Layout.Bounds));
+
+        Assert.All(PickupToast.AllTexts(), toast =>
+        {
+            var hud = HudLayout.Arrange(readout, toast, hudCanvas);
+            var message = hud.Parts.Except(bare.Parts).Select(part => ToMenu(HudLayout.Bounds(part)))
+                .Concat(hud.Texts.Except(bare.Texts).Select(text => ToMenu(HudLayout.Bounds(text))))
+                .ToList();
+
+            Assert.Equal(3, message.Count); // the frame, the eye and the words
+            Assert.All(message, rect =>
+            {
+                Assert.True(canvas.Bounds.Encloses(rect), $"'{toast}' {rect} leaves the canvas");
+                Assert.All(pages, page => Assert.False(page.Overlaps(rect), $"'{toast}' {rect} lies on the page {page}"));
+                Assert.All(others, thing =>
+                    Assert.False(thing.Rect.Overlaps(rect), $"'{toast}' {rect} lies on '{thing.What}' {thing.Rect}"));
+            });
+        });
+    }
+
+    [Fact]
+    public void The_settings_hint_stays_off_the_hud_at_720p()
+    {
+        // The HUD stays visible behind the menu; the line under the settings panel must not lie on its bottom bar.
+        var canvas = MenuCanvas.For(1280, 720);
+        var hud = HudLayout.Arrange(BusyHud(), null, new HudCanvas(canvas.Width, canvas.Height));
+        var hint = Layout.Bounds(Assert.Single(Layout.Settings(canvas, 0, new GameSettings()).Texts,
+            text => text.Text.StartsWith("Left/Right", StringComparison.Ordinal)));
+
+        Assert.All(hud.Parts, part => Assert.False(hint.Overlaps(ToMenu(HudLayout.Bounds(part))), $"the hint lies on {part.Name}"));
+        Assert.All(hud.Texts, text => Assert.False(hint.Overlaps(ToMenu(HudLayout.Bounds(text))), $"the hint lies on '{text.Text}'"));
+    }
+
     [Fact]
     public void The_frame_of_values_holds_the_widest_lines_and_its_texts_keep_apart()
     {
-        foreach (var sheet in new[] { WidestSheet(), Layout.Sheet(SheetLines(8), []) })
+        var canvas = MenuCanvas.For(854, 480);
+        foreach (var sheet in new[] { WidestSheet(canvas), Layout.Sheet(canvas, SheetLines(8), []) })
         {
             var bounds = sheet.Texts.Select(Layout.Bounds).ToArray();
             Assert.All(bounds, text => Assert.True(Inset(sheet.Frame, 2).Encloses(text), $"{text} leaves the frame {sheet.Frame}"));
@@ -566,14 +713,15 @@ public class MenuLayoutTests
             }
         }
 
-        Assert.Contains(Layout.Sheet(SheetLines(8), []).Texts, text => text.Text == "No boons yet");
+        Assert.Contains(Layout.Sheet(canvas, SheetLines(8), []).Texts, text => text.Text == "No boons yet");
     }
 
     [Fact]
     public void The_frame_of_values_holds_a_real_players_lines()
     {
         var world = new GameWorld(LevelParser.Parse("P"));
-        var sheet = Layout.Sheet(CharacterSheet.Stats(world, world.Player), CharacterSheet.Boons(world.Player, world.Balance.Boons));
+        var canvas = MenuCanvas.For(854, 480);
+        var sheet = Layout.Sheet(canvas, CharacterSheet.Stats(world, world.Player), CharacterSheet.Boons(world.Player, world.Balance.Boons));
 
         Assert.Equal(MenuLayout.SheetWidth, sheet.Frame.Width);
         Assert.All(sheet.Texts, text => Assert.True(sheet.Frame.Encloses(Layout.Bounds(text)), $"'{text.Text}' leaves the frame"));
@@ -582,17 +730,20 @@ public class MenuLayoutTests
 
     [Theory]
     [MemberData(nameof(Windows))]
-    public void The_pages_stand_right_of_the_frame_of_values(int windowWidth, int windowHeight)
+    public void The_pages_stand_left_of_the_frame_of_values(int windowWidth, int windowHeight)
     {
+        // Issue #1261, "Bewusst geänderte Regeln": the pages used to stand right of the values, now they stand left of
+        // them, and the frame of values stands at the right edge.
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
-        var frame = WidestSheet().Frame;
+        var frame = WidestSheet(canvas).Frame;
         var map = Layout.Map(canvas);
         var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
         var taken = new List<MenuRect> { map.MapArea, equipment.Frame.Panels.Single().Rect };
         taken.AddRange(map.Frame.Tabs.Concat(equipment.Frame.Tabs).Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
         taken.AddRange(map.Frame.Texts.Concat(equipment.Frame.Texts).Select(Layout.Bounds));
 
-        Assert.All(taken, rect => Assert.True(rect.X >= frame.Right + 4, $"{rect} runs into the frame of values {frame}"));
+        Assert.All(taken, rect => Assert.True(rect.Right <= frame.X - 4, $"{rect} runs into the frame of values {frame}"));
+        Assert.All(taken, rect => Assert.True(canvas.Bounds.Encloses(rect), $"{rect} leaves the canvas"));
         Assert.True(canvas.Bounds.Encloses(frame));
     }
 
@@ -894,7 +1045,7 @@ public class MenuLayoutTests
         ConsecratedSecondsLeft: 12.5f);
 
     // The values at their widest and every boon chosen nine times - the test of room for the frame of values.
-    private static ValuesSheet WidestSheet()
+    private static ValuesSheet WidestSheet(MenuCanvas canvas)
     {
         IReadOnlyList<SheetLine> stats =
         [
@@ -910,7 +1061,7 @@ public class MenuLayoutTests
         var boons = Enum.GetValues<Boon>()
             .Select(boon => new SheetLine($"{BoonTexts.Name(boon)} x9", $"{BoonTexts.Amount(boon, Balance.Default.Boons, 9)} {BoonTexts.What(boon)}"))
             .ToList();
-        return Layout.Sheet(stats, boons);
+        return Layout.Sheet(canvas, stats, boons);
     }
 
     private static IReadOnlyList<SheetLine> SheetLines(int count) =>

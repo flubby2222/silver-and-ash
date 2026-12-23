@@ -708,12 +708,12 @@ public static class PhotoScenes
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the left, the map on the right (issues #347, #348).",
+        new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).",
             studio => new PhotoSetup(WithBoons(studio.StartRun()))
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
             }),
-        new("map-skillpoint", "The map page of the menu (Tab) while a boon waits: the yellow \"[X] to level up\" above the values (issue #387).",
+        new("map-skillpoint", "The map page of the menu (Tab) while a boon waits: the yellow \"[X] to level up\" clear of the menu page (issues #387, #1261).",
             studio => new PhotoSetup(LevelUp(Equipped(studio.StartRun())))
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
@@ -724,8 +724,23 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Pause }),
         new("menu-settings", "The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Settings }),
+        new("menu-settings-gif", "The settings with the notice after F9 (issue #1436).",
+            studio => new PhotoSetup(studio.StartRun())
+            {
+                Menu = PhotoMenu.Settings,
+                ClipNotice = ("GIF saved", @"%LOCALAPPDATA%\SilverAndAsh\recordings\clip-20261223-120000.gif"),
+            }),
         new("menu-quit", "The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Quit }),
+        new("menu-end", "The end screen of a lost run with every line, the fight against Gorm too (issue #1436).",
+            studio => new PhotoSetup(studio.StartRun())
+            {
+                Menu = PhotoMenu.End,
+                EndSummary = new RunSummary(
+                    Seed: 1234567890, RunOutcome.Lost, Seconds: 754f, GhoulsKilled: 31, BatsKilled: 12, DamageDealt: 4210,
+                    DamageTaken: 180, Level: 6, RoomsCleared: 8, ArenaRooms: 9, Silver: 240, GormSlain: false,
+                    GormFightSeconds: 83f),
+            }),
     ];
 
     // The figures of the showroom close up (shot bodies, poses) and the model probe.
@@ -749,6 +764,10 @@ public static class PhotoScenes
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Announce, 2f))),
         new("showroom-hunter", "The showroom's hunter 5.5 m in front of him with the ghoul on his left and Gorm on his right, moved next to him for the picture: size, texel size and colours side by side (issue #948).",
             studio => new PhotoSetup(BesideTheHunter(studio, 5.5f))),
+        new("showroom-hunter-walk", "The showroom's hunter halfway along its walk to its right, seen from 3.5 m before its path: the coat's hem lags behind (issue #1135).",
+            studio => new PhotoSetup(BeforeTheHuntersPath(studio)) { Ticks = ShowroomHunterCycle.StandTicks + ShowroomHunterCycle.TurnTicks + 12 }),
+        new("showroom-hunter-turn", "The showroom's hunter halfway through turning round at the end of its walk, seen from 3.5 m before its path: the coat swings out (issue #1135).",
+            studio => new PhotoSetup(BeforeTheHuntersPath(studio)) { Ticks = HuntersHalfTurn(studio) }),
         new("crypt-warden-enemy-4m", "A crypt warden of the level (not the showroom's) 4 m away in a bare hall, at rest: it has just noticed nobody yet (issue #335).",
             studio => new PhotoSetup(studio.ArenaCryptWarden(4)) { Ticks = 1 }),
         new("crypt-warden-enemy-windup", "A crypt warden of the level drawing back for its wide blow, halfway through the wind-up (issue #335).",
@@ -768,6 +787,20 @@ public static class PhotoScenes
             {
                 Ticks = 900,
                 StopWhen = world => world.CryptWardens[0] is { State: CryptWardenState.Recovering, RecoverProgress: >= 0.3f },
+            }),
+        new("crypt-warden-enemy-hit", "A crypt warden of the level just hit by a shot, 4 m away in a bare hall: it flashes and jerks back (issue #1398).",
+            studio => new PhotoSetup(studio.ArenaCryptWarden(4))
+            {
+                Ticks = 60,
+                Input = tick => PlayerInput.None with { Shoot = tick == 0 },
+                StopWhen = TicksAfter<CryptWardenHit>(1),
+            }),
+        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).",
+            studio => new PhotoSetup(studio.ArenaCryptWarden(2))
+            {
+                Ticks = 120,
+                Input = tick => PlayerInput.None with { Shoot = tick == 0, Melee = tick == 1 },
+                StopWhen = world => world.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
             }),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
@@ -1229,6 +1262,25 @@ public static class PhotoScenes
         world.Player.PlaceAt(hunter.Position + (hunter.Facing * distance));
         PhotoStudio.Face(world.Player, hunter.Position + new Vector3(0f, HunterLook.Height * 0.55f, 0f));
         return world;
+    }
+
+    // The showroom with a player 3.5 m before the middle of the hunter's walk, looking at it at hip height (issue #1135).
+    private static GameWorld BeforeTheHuntersPath(PhotoStudio studio)
+    {
+        var world = BeforeEquipment(studio, piece => piece is HunterPiece);
+        var hunter = world.Showroom!.Hunters[0];
+        var right = new Vector3(hunter.Facing.Z, 0f, -hunter.Facing.X);
+        var middle = hunter.Position + (right * (ShowroomHunterCycle.WalkMetres / 2f));
+        world.Player.PlaceAt(middle + (hunter.Facing * 3.5f));
+        PhotoStudio.Face(world.Player, middle + new Vector3(0f, HunterLook.Height * 0.45f, 0f));
+        return world;
+    }
+
+    // Ticks until the hunter is halfway through turning round: stand, quarter turn, walk, pause, half the half turn.
+    private static int HuntersHalfTurn(PhotoStudio studio)
+    {
+        var walk = (ShowroomHunterCycle.Length(studio.Balance.Player) - ShowroomHunterCycle.StandTicks - (3 * ShowroomHunterCycle.TurnTicks) - (2 * ShowroomHunterCycle.PauseTicks)) / 2;
+        return ShowroomHunterCycle.StandTicks + ShowroomHunterCycle.TurnTicks + walk + ShowroomHunterCycle.PauseTicks + (ShowroomHunterCycle.TurnTicks / 2);
     }
 
     // Closed, half open and fully open, 6 m away in a bare hall (issue #245).

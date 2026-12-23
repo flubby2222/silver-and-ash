@@ -180,12 +180,14 @@ hud-hit | ticks 1200 menu None ----S | A ghoul's blow has just landed: the pictu
 hud-lowlife | ticks 48 menu None ----- | Little life left: the dark red edge at the height of its slow pulse (issue #370).
 hud-skillpoint-glow | ticks 1200 menu None ---IS | A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).
 inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every place of the bag taken (issue #348).
-map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the left, the map on the right (issues #347, #348).
-map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" above the values (issue #387).
+map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
+map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
 menu-title | ticks 1 menu Title ----- | The title screen: Start, Settings, Quit (issue #349).
 menu-pause | ticks 1 menu Pause ----- | The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).
 menu-settings | ticks 1 menu Settings ----- | The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).
+menu-settings-gif | ticks 1 menu Settings ----- | The settings with the notice after F9 (issue #1436).
 menu-quit | ticks 1 menu Quit ----- | The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).
+menu-end | ticks 1 menu End ----- | The end screen of a lost run with every line, the fight against Gorm too (issue #1436).
 ghoul-shotbody-front | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m in front, with what a shot can hit drawn over it as wires (issue #433).
 ghoul-shotbody-side | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m to its side, with what a shot can hit drawn over it as wires (issue #433).
 crossbow-skeleton-rest-4m | ticks 1 menu None ----- | The showroom's crossbow skeleton at rest, 4 m in front of it: crossbow lowered, eyes dark (issue #497).
@@ -195,10 +197,14 @@ crypt-warden-rest-4m | ticks 1 menu None ----- | The showroom's crypt warden at 
 crypt-warden-announce-4m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 4 m in front of it: pole raised, eye red (issue #530).
 crypt-warden-announce-2m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 2 m in front of it - the red eye up close (issue #530).
 showroom-hunter | ticks 1 menu None ----- | The showroom's hunter 5.5 m in front of him with the ghoul on his left and Gorm on his right, moved next to him for the picture: size, texel size and colours side by side (issue #948).
+showroom-hunter-walk | ticks 147 menu None ----- | The showroom's hunter halfway along its walk to its right, seen from 3.5 m before its path: the coat's hem lags behind (issue #1135).
+showroom-hunter-turn | ticks 211 menu None ----- | The showroom's hunter halfway through turning round at the end of its walk, seen from 3.5 m before its path: the coat swings out (issue #1135).
 crypt-warden-enemy-4m | ticks 1 menu None ----- | A crypt warden of the level (not the showroom's) 4 m away in a bare hall, at rest: it has just noticed nobody yet (issue #335).
 crypt-warden-enemy-windup | ticks 900 menu None ----S | A crypt warden of the level drawing back for its wide blow, halfway through the wind-up (issue #335).
 crypt-warden-swing-hit | ticks 900 menu None ----S | A crypt warden of the level in the tick its blow lands, 4 m away in a bare hall: the lantern swung wide, the eye gone out (issue #1331).
 crypt-warden-swing-recovery | ticks 900 menu None ----S | A crypt warden of the level in the recovery after its blow, 4 m away in a bare hall: halfway back into the guard, the lantern still out wide (issue #1331).
+crypt-warden-enemy-hit | ticks 60 menu None ---IS | A crypt warden of the level just hit by a shot, 4 m away in a bare hall: it flashes and jerks back (issue #1398).
+crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).
 model-probe-4m | ticks 1 menu None P---- | One target on a bare floor, 4 m away - stands in for a model under game conditions.
 model-probe-10m | ticks 1 menu None P---- | One target on a bare floor, 10 m away - stands in for a model under game conditions.
 showroom-a-corridor | ticks 1 menu None ----- | The showroom, wall variant A: the corridor (3.5 m) with its doors and cracked wall.

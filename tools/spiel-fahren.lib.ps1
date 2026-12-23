@@ -1,9 +1,18 @@
-# Logic for tools/spiel-fahren.ps1 (issue #1194): back up and restore the game's data files byte for byte, run an exe with
-# a time limit, normalise a log. No game window is needed to test it: tools/spiel-fahren.tests.ps1 uses a dummy program.
+# Logic for tools/spiel-fahren.ps1 (issue #1194): back up and restore the game's data files byte for byte, move new
+# recordings out of the data folder, run an exe with a time limit, normalise a log. No game window is needed to test it:
+# tools/spiel-fahren.tests.ps1 uses a dummy program.
 # Keep this file ASCII-only.
 
 # The files a drive may change and that must come back as they were. Names in the data folder.
-$script:FahrtDateien = @('settings.json', 'runs.log')
+$script:FahrtDateien = @('settings.json', 'runs.log', 'discovered.json')
+
+# The process name of the game: while one runs, no drive starts.
+$script:FahrtSpielprozess = 'SilverAndAsh.Game'
+
+# The running processes of that name. Only looks, never touches them.
+function Get-FahrtSpiele([string]$Name) {
+    @(Get-Process -Name $Name -ErrorAction SilentlyContinue)
+}
 
 function Get-FahrtDatenordner {
     Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SilverAndAsh'
@@ -26,7 +35,7 @@ function Test-FahrtUnter([string]$Pfad, [string]$Ordner) {
     $p.StartsWith($o, [StringComparison]::OrdinalIgnoreCase)
 }
 
-# Copies settings.json, runs.log and the folder logs\ to <Sicherung>. A file or folder that does not exist is noted by a
+# Copies the files above and the folder logs\ to <Sicherung>. A file or folder that does not exist is noted by a
 # marker file "<name>.fehlt", so that the restore deletes what the drive created. The copy is checked against the original
 # by checksums; if it is not complete, this throws before the drive starts.
 function Save-FahrtDaten([string]$Daten, [string]$Sicherung) {
@@ -114,6 +123,114 @@ function Test-FahrtGleich($Vorher, $Nachher) {
         if ($Vorher[$name] -ne $Nachher[$name]) { $gleich = $false; Write-Host "WARNING: $name differs from before the drive." }
     }
     $gleich
+}
+
+# Recordings (issue #1389) are not backed up and restored: a drive only adds to recordings\, and whatever it adds is moved
+# to the output folder. This notes what is there before the drive, so that nothing of it is ever moved or deleted.
+function Get-FahrtAufnahmen([string]$Daten) {
+    $ordner = Join-Path $Daten 'recordings'
+    $namen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $da = [IO.Directory]::Exists($ordner)
+    if ($da) { foreach ($e in [IO.Directory]::GetFileSystemEntries($ordner)) { $null = $namen.Add([IO.Path]::GetFileName($e)) } }
+    [pscustomobject]@{ OrdnerDa = $da; Namen = $namen }
+}
+
+# SHA-256 of a file (key ".") or of every file of a folder, hidden ones included (key: path inside the folder).
+function Get-FahrtInhalt([string]$Pfad) {
+    $summen = [ordered]@{}
+    if ([IO.Directory]::Exists($Pfad)) {
+        foreach ($datei in @([IO.Directory]::GetFiles($Pfad, '*', [IO.SearchOption]::AllDirectories) | Sort-Object)) {
+            $summen[$datei.Substring($Pfad.TrimEnd('\').Length + 1)] = (Get-FileHash -LiteralPath $datei -Algorithm SHA256 -ErrorAction Stop).Hash
+        }
+    } else {
+        $summen['.'] = (Get-FileHash -LiteralPath $Pfad -Algorithm SHA256 -ErrorAction Stop).Hash
+    }
+    $summen
+}
+
+# $true if $Pfad or anything inside it is a link (junction, symbolic link). Links are not followed.
+function Test-FahrtLink([string]$Pfad) {
+    if ([IO.File]::GetAttributes($Pfad) -band [IO.FileAttributes]::ReparsePoint) { return $true }
+    if ([IO.Directory]::Exists($Pfad)) {
+        foreach ($eintrag in [IO.Directory]::GetFileSystemEntries($Pfad)) { if (Test-FahrtLink $eintrag) { return $true } }
+    }
+    $false
+}
+
+# Everything in <Pfad> with its size (folders: "-") as one text: if it is the same a moment later, nobody is writing.
+function Get-FahrtGroessen([string]$Pfad) {
+    if (-not [IO.Directory]::Exists($Pfad)) { return [string](New-Object IO.FileInfo $Pfad).Length }
+    $zeilen = foreach ($e in [IO.Directory]::GetFileSystemEntries($Pfad, '*', [IO.SearchOption]::AllDirectories)) {
+        if ([IO.Directory]::Exists($e)) { "$e|-" } else { "$e|" + (New-Object IO.FileInfo $e).Length }
+    }
+    (@($zeilen) | Sort-Object) -join "`n"
+}
+
+# Removes from <Quelle> only what was copied and compared (<Dateien>: the keys of Get-FahrtInhalt), then the empty
+# folders. Never -recursive: a file that appeared meanwhile stays, and so does its folder (this then throws).
+function Remove-FahrtKopiert([string]$Quelle, $Dateien) {
+    if (-not [IO.Directory]::Exists($Quelle)) { [IO.File]::Delete($Quelle); return }
+    foreach ($datei in $Dateien) { [IO.File]::Delete((Join-Path $Quelle $datei)) }
+    foreach ($ordner in @([IO.Directory]::GetDirectories($Quelle, '*', [IO.SearchOption]::AllDirectories) | Sort-Object Length -Descending)) {
+        [IO.Directory]::Delete($ordner)
+    }
+    [IO.Directory]::Delete($Quelle)
+}
+
+# Moves every folder (and file) of recordings\ that is not in <Vorher> (Get-FahrtAufnahmen) to <Ziel>. Copy, compare, only then
+# delete: the output folder is usually on another drive, where a plain move of a folder fails. Nothing at the target is
+# overwritten (a taken name gets -2, -3, ...). A link (junction), or a folder that holds one, stays where it is as a whole.
+# Only what rests is moved: file list and sizes must stay the same for <RuheMs>. A recording that is still being written
+# (the human pressed F9 while a drive ran) stays. If the drive created recordings\ itself and it is empty afterwards, it
+# goes too. Never throws; returns $false if something new is still in recordings\.
+function Move-FahrtAufnahmen([string]$Daten, [string]$Ziel, $Vorher, [int]$RuheMs = 2000) {
+    $alles = $true
+    try {
+        $ordner = Join-Path $Daten 'recordings'
+        if (-not [IO.Directory]::Exists($ordner)) { return $true }
+        $stand = [ordered]@{}
+        foreach ($quelle in [IO.Directory]::GetFileSystemEntries($ordner)) {
+            if ($Vorher.Namen.Contains([IO.Path]::GetFileName($quelle))) { continue }
+            try {
+                if (Test-FahrtLink $quelle) { throw 'it is or holds a link, not a recording' }
+                $stand[$quelle] = Get-FahrtGroessen $quelle
+            } catch {
+                Write-Host "WARNING: new recording stays in the data folder: $quelle ($($_.Exception.Message))"
+                $alles = $false
+            }
+        }
+        if ($stand.Count) { Start-Sleep -Milliseconds $RuheMs }
+        foreach ($quelle in @($stand.Keys)) {
+            $name = [IO.Path]::GetFileName($quelle)
+            try {
+                if ((Get-FahrtGroessen $quelle) -cne $stand[$quelle]) { throw 'it is still being written' }
+                [IO.Directory]::CreateDirectory($Ziel) | Out-Null
+                $ablage = Join-Path $Ziel $name
+                for ($i = 2; Test-Path -LiteralPath $ablage; $i++) {
+                    $ablage = Join-Path $Ziel ([IO.Path]::GetFileNameWithoutExtension($name) + "-$i" + [IO.Path]::GetExtension($name))
+                }
+                $istOrdner = [IO.Directory]::Exists($quelle)
+                if ($istOrdner) { Copy-FahrtOrdner $quelle $ablage } else { [IO.File]::Copy($quelle, $ablage) }
+                $inhalt = Get-FahrtInhalt $quelle
+                if (-not (Test-FahrtGleich $inhalt (Get-FahrtInhalt $ablage))) { throw "the copy in '$ablage' differs" }
+                Remove-FahrtKopiert $quelle @($inhalt.Keys)
+                Write-Host "New recording moved to: $ablage"
+            } catch {
+                Write-Host "WARNING: new recording stays in the data folder: $quelle ($($_.Exception.Message))"
+                $alles = $false
+            }
+        }
+        # Something that appeared while the others were moved is still there: that is not a success either.
+        foreach ($rest in [IO.Directory]::GetFileSystemEntries($ordner)) {
+            if (-not $Vorher.Namen.Contains([IO.Path]::GetFileName($rest))) { $alles = $false }
+        }
+        # Without -recursive: only an empty folder can be removed this way.
+        if (-not $Vorher.OrdnerDa -and [IO.Directory]::GetFileSystemEntries($ordner).Length -eq 0) { [IO.Directory]::Delete($ordner) }
+    } catch {
+        Write-Host "WARNING: could not move the new recordings: $($_.Exception.Message)"
+        $alles = $false
+    }
+    $alles
 }
 
 # Makes two logs of the same drive comparable: time, paths, seed, version and process numbers are replaced.

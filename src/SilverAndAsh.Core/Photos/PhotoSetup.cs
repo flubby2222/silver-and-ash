@@ -22,6 +22,15 @@ public sealed record PhotoSetup(GameWorld World)
     /// <summary>Which menu the picture shows over the scene (issue #349) - a matter of the screen, not of the world.</summary>
     public PhotoMenu Menu { get; init; }
 
+    /// <summary>With <see cref="PhotoMenu.End"/>: the numbers the end screen shows (issue #1436).</summary>
+    public RunSummary? EndSummary { get; init; }
+
+    /// <summary>
+    /// A notice after F9 the picture shows, two lines as <c>ClipSaving</c> words them, so its place over the menu can be
+    /// looked at (issue #1436); null: none. A photo records nothing.
+    /// </summary>
+    public (string Headline, string Detail)? ClipNotice { get; init; }
+
     /// <summary>
     /// With <see cref="PhotoMenu.LevelUp"/>: the card of the offer the window points at (a photo has no mouse); null: none.
     /// </summary>
@@ -113,7 +122,8 @@ public sealed record PhotoSetup(GameWorld World)
 
 /// <summary>
 /// A menu a photo shows (issue #349): none, the title screen, the pause menu, the settings opened from it or the
-/// question before quitting (issue #371), the destination choice of the teleporters over the game (issue #480) or the level up window (issue #1326).
+/// question before quitting (issue #371), the destination choice of the teleporters over the game (issue #480), the level up window
+/// (issue #1326) or the end screen of a run (issue #1436).
 /// </summary>
 public enum PhotoMenu
 {
@@ -124,4 +134,5 @@ public enum PhotoMenu
     Quit,
     Travel,
     LevelUp,
+    End,
 }

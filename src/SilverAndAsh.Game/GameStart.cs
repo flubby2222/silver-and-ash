@@ -8,6 +8,7 @@ using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Audio;
 using SilverAndAsh.Game.Input;
+using SilverAndAsh.Game.Recording;
 using SilverAndAsh.Game.Rendering;
 using static SilverAndAsh.Game.HostSupport;
 
@@ -60,6 +61,9 @@ internal sealed class GameStart : IDisposable
 
     public SoundPackSwitch SoundPacks { get; private set; } = null!;
 
+    /// <summary>The recording of the last seconds (issue #1038), F9.</summary>
+    public ClipRecording Clips { get; private set; } = null!;
+
     public RunTicks Ticks { get; private set; } = null!;
 
     /// <summary>
@@ -79,9 +83,11 @@ internal sealed class GameStart : IDisposable
             Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
         }
 
+        // --hidden (issue #1434): the flag is set before InitWindow, so the window is not on screen for a single moment.
         Raylib.SetConfigFlags(photos switch
         {
             { Smoke: true } => ConfigFlags.HiddenWindow,
+            { Hidden: true } => ConfigFlags.HiddenWindow | ConfigFlags.ResizableWindow,
             { Bench: true } => ConfigFlags.ResizableWindow,
             // A window for an input script (issue #1194) opens without asking for the focus where the system lets it.
             _ => ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow | (Controls.Scripted ? ConfigFlags.UnfocusedWindow : 0),
@@ -141,8 +147,10 @@ internal sealed class GameStart : IDisposable
 
         // The player's own settings (sensitivity, volumes, full screen; issue #349), kept locally:
         // %LOCALAPPDATA%\SilverAndAsh\settings.json. Photos, the bench and --window keep the window as it is.
-        var settingsPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "settings.json");
+        // A hidden run (--hidden, issue #1434) keeps its files elsewhere: the settings, runs.log and recordings below.
+        var dataFolder = DataFolder.For(
+            photos?.Hidden == true, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetTempPath());
+        var settingsPath = Path.Combine(dataFolder, "settings.json");
         var settings = SettingsFile.Load(settingsPath);
         if (photos is null && window is null && FullScreenToggle.Set(settings.FullScreen))
         {
@@ -151,16 +159,18 @@ internal sealed class GameStart : IDisposable
 
         settings = settings with { FullScreen = FullScreenToggle.IsFullScreen };
 
+        // Recordings (issue #1038) stay on this machine, next to the photos: %LOCALAPPDATA%\SilverAndAsh\recordings.
+        Clips = new ClipRecording(Path.Combine(dataFolder, "recordings"), log);
+
         // One line per finished run, also local: %LOCALAPPDATA%\SilverAndAsh\runs.log.
-        var runLogPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilverAndAsh", "runs.log");
+        var runLogPath = Path.Combine(dataFolder, "runs.log");
 
         // The whole simulation (level, player, enemies) and its views live in the RunSession. "Start" on the title screen
         // begins a run with a new seed (unless --seed is given), so every run looks different; it goes into the log, so a
         // strange run can be repeated. Until then this world only stands in.
         // The pieces this machine has found (issue #1312) sit next to settings.json. Photos, clips and bots never touch the file.
         var discovery = photos is null
-            ? PieceDiscovery.FromFile(Path.Combine(Path.GetDirectoryName(settingsPath)!, "discovered.json"))
+            ? PieceDiscovery.FromFile(Path.Combine(dataFolder, "discovered.json"))
             : PieceDiscovery.AllFound();
         Session = new RunSession(newWorld(seed ?? Random.Shared.Next(), Balance), log, hud, runLogPath, discovery);
         screenEffectsView = new ScreenEffectsView();
@@ -243,6 +253,7 @@ internal sealed class GameStart : IDisposable
     {
         Exception? first = null;
         foreach (var step in (Action[])[
+            () => Clips?.Dispose(),
             () => sounds?.Dispose(),
             () => WorldPainter?.Dispose(),
             () => assets?.Dispose(),
@@ -252,7 +263,10 @@ internal sealed class GameStart : IDisposable
             () => hud?.Dispose(),
             PixelText.Unload,
             MenuArt.Unload,
-            Raylib.CloseWindow])
+            Raylib.CloseWindow,
+
+            // Last, with the window gone: a GIF that is still being written is finished (issue #1039).
+            () => Clips?.FinishWriting()])
         {
             try
             {

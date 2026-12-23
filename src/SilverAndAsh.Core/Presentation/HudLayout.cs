@@ -187,6 +187,12 @@ public sealed class HudLayout
     /// </summary>
     public int TopLeftBottom => LevelHintTop() + _font.CapHeight + 1;
 
+    /// <summary>
+    /// The line of the canvas the boss frame ends on, ornament and all: the same on every canvas, in a boss fight or not.
+    /// The notice after F9 starts under it (<see cref="ClipNoticeLayout"/>).
+    /// </summary>
+    public int BossBottom => Spacing - _parts["frame_boss"].Body.Y + _parts["frame_boss"].Height;
+
     /// <summary>The rectangle a placed part covers.</summary>
     public HudRect Bounds(HudPlacedPart part) => new(part.X, part.Y, part.Width, _parts[part.Name].Height);
 
@@ -207,7 +213,7 @@ public sealed class HudLayout
 
     /// <summary>
     /// The HUD for <paramref name="readout"/> on <paramref name="canvas"/>, with the pickup toast
-    /// <paramref name="toast"/> above the bottom left (none while null).
+    /// <paramref name="toast"/> above the bottom left - at the right while a menu page is open (none while null).
     /// </summary>
     /// <param name="turning">
     /// The weapons the game can draw as their turning model (issue #838): they get a <see cref="HudPlacedModel"/>
@@ -236,7 +242,7 @@ public sealed class HudLayout
         ArrangeCurrency(picture, readout, canvas);
         if (toast is not null)
         {
-            ArrangeToast(picture, toast, canvas);
+            ArrangeToast(picture, toast, ToastCorner(readout.IsMenuPageOpen, canvas));
         }
 
         return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils, Models = picture.Models };
@@ -631,12 +637,31 @@ public sealed class HudLayout
             keysScale, HudTextColor.Main);
     }
 
-    // Above the bottom left, clear of the item frames' ornament: the gold toast of what was just picked up.
-    private void ArrangeToast(Builder picture, string toast, HudCanvas canvas)
+    // Where the toast's frame has its top left corner: above the bottom left, clear of the item frames' ornament. An
+    // open menu page lies over that corner (issue #1261); the toast then stands at the right, beside the page, above the
+    // highest line the weapon column reaches - so it does not move when the rounds or the consecrated time come and go.
+    private (int X, int Y) ToastCorner(bool isMenuPageOpen, HudCanvas canvas)
     {
         var body = _parts["frame_toast"].Body;
-        var itemOrnamentTop = BottomBodyTop(canvas) - _parts["frame_item_0"].Body.Y;
-        var ground = picture.Frame("frame_toast", Spacing, itemOrnamentTop - Spacing - body.Height).Inset(Rim);
+        if (!isMenuPageOpen)
+        {
+            var itemOrnamentTop = BottomBodyTop(canvas) - _parts["frame_item_0"].Body.Y;
+            return (Spacing, itemOrnamentTop - Spacing - body.Height);
+        }
+
+        return (canvas.Width - Spacing - body.Width, WeaponColumnTop(canvas) - Spacing - body.Height);
+    }
+
+    // The top of what can stand above the weapon row: the large rounds above its ornament, the consecrated time above
+    // them.
+    private int WeaponColumnTop(HudCanvas canvas) =>
+        BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing
+        - TextSize("0", PixelFont.NumberScale).Height - Spacing - TextSize("0", 1).Height;
+
+    // The gold toast of what was just picked up.
+    private void ArrangeToast(Builder picture, string toast, (int X, int Y) corner)
+    {
+        var ground = picture.Frame("frame_toast", corner.X, corner.Y).Inset(Rim);
         var eye = _parts["icon_toast_eye"];
         var text = TextSize(toast, 1);
         var x = Spread(ground.X, ground.Width, [eye.Width + SignGap + text.Width])[0];
