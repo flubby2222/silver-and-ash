@@ -457,6 +457,31 @@ public class MenuLayoutTests
         Assert.Equal(5, picture.Sliders.Count);
     }
 
+    // Issue #1040: the third value of the same row. The row is lit and not, on the windows 640 x 360 and 854 x 480 and on the
+    // narrowest and the widest screen.
+    [Theory]
+    [InlineData(640, 360)]
+    [InlineData(854, 480)]
+    [InlineData(600, 900)]
+    [InlineData(3840, 1080)]
+    public void The_clip_recorder_value_without_hud_fits_beside_its_label(int windowWidth, int windowHeight)
+    {
+        var canvas = MenuCanvas.For(windowWidth, windowHeight);
+        var settings = new GameSettings { ClipWithoutHud = true };
+        foreach (var selected in new[] { MenuLayout.ClipRecorderRow, 0 })
+        {
+            var picture = Layout.Settings(canvas, selected, settings);
+            var row = picture.Rows[MenuLayout.ClipRecorderRow];
+            var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
+
+            Assert.Equal(["Clip recorder (F9)", "No HUD"], texts.Select(t => t.Text));
+            var label = Layout.Bounds(texts[0]);
+            var value = Layout.Bounds(texts[1]);
+            Assert.True(value.X - label.Right >= 8, $"only {value.X - label.Right} px between label and value");
+            Assert.True(value.Right <= row.Right, $"the value ends {value.Right - row.Right} px past its row");
+        }
+    }
+
     [Theory]
     [InlineData(0.2f, 0f)]
     [InlineData(1f, 0.8f / 2.8f)]

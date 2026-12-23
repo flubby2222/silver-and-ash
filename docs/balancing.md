@@ -122,6 +122,22 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 22.12.2026 (#1135, Mantel des Jägers, nur Darstellung)
+
+Neuer Abschnitt `coat` in `balance.json`: die Werte des schwingenden Mantels, übernommen aus der angenommenen Probe (#1074, `tools/models/mantel_lib.py`). Keine Spielregel hängt daran; nichts im Balance-Report ändert sich.
+
+| Wert | Bedeutung | Wert |
+|---|---|---|
+| `upper`, `thigh`, `knee`, `hem` | Federfrequenz (rad/s) und Kegel (Grad) je Glied von oben nach unten | 9/55, 7,5/65, 6/75, 5/85 |
+| `damping`, `airDrag` | Dämpfung und Luftwiderstand | 0,45, 2,4 |
+| `crossStretch`, `crossSquash`, `crossStiffness` | wie weit Nachbarbahnen auseinander und zusammen dürfen, wie fest sie ziehen | 1,35, 0,6, 0,1 |
+| `pointMargin`, `cornerMargin` | Abstand der Glieder und der Ecken zu Beinen und Körper (m) | 0,03, 0,04 |
+| `sheathBlend`, `handBlend`, `beltBlend` | wie weit Scheide, Hand und Gürtel den Mantel halten | 0,05, 0,14, 0,12 |
+| `passes`, `cornerPasses` | Durchgänge je Tick für Glieder und Ecken | 8, 12 |
+| `settle` | Anteil des Wegs zur Ruhelage, den ein Glied je Tick gleitet, sobald der Mantel im Stand nicht mehr schwingt | 0,1 |
+
+Abweichung von der Probe: Steht der Jäger still und bewegt sich kein Glied mehr als 1/6000 m je Tick, gleiten die Glieder um `settle` je Tick zurück in ihre Ruhelage und bleiben dort, bis er wieder geht. Ohne das blieb ein Glied nach dem Gehen bis 4,8 cm zwischen Oberschenkel und Arm hängen, weil seine Ruhelage enger liegt als seine Abstände. Die frühere Lösung (im Stand prüfen die Glieder Beine und Körper nicht) ließ den Mantel im Stand den rechten Stiefel schneiden (Review zu #1374).
+
 ### Zwischenschritt – 21.12.2026 (#1046 Armbrust, #1043 Starker Ghul, #1044 Peitsche; vorläufig bis zum Spieltest)
 
 **Anlass:** Drei Beobachtungen des Menschen vom 08.12. („Armbrust ist viel zu schwach“, „Großer Ghoule zu schwach (2 headshots)“, „Peitsche ist gegenwärtig sehr stark“). Seither kamen fünf Stufenfarben, Beute von Gegnern und die Wartezeit nur in der Hand (#1146); die Messung rechnet mit dem heutigen Stand von `main`. Pistole, Klinge und Gruftwächter bleiben (Urteile des Menschen).

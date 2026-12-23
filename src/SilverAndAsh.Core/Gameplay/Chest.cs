@@ -16,13 +16,13 @@ public sealed class Chest : IInteractable
     /// <summary>Seconds a chest takes to rise from the floor.</summary>
     public const float RiseSeconds = 1f;
 
-    /// <summary>Width of the chest (along X), in metres.</summary>
+    /// <summary>Width of the chest, from side to side of its front, in metres.</summary>
     public const float Width = 1f;
 
     /// <summary>Height of the closed chest, in metres.</summary>
     public const float Height = 0.7f;
 
-    /// <summary>Depth of the chest (along Z), in metres.</summary>
+    /// <summary>Depth of the chest, from front to back, in metres.</summary>
     public const float Depth = 0.7f;
 
     /// <summary>Ticks a locked chest unlatches (hasp, lock) after F before its lid moves (issue #1338; the motion is in Presentation/ChestOpening).</summary>
@@ -85,15 +85,20 @@ public sealed class Chest : IInteractable
     /// <summary>Offered while it stands (fully risen) and is not open yet.</summary>
     public bool CanInteract => RiseFraction >= 1f && !IsOpen;
 
-    public Vector3 BoxMin => Position - new Vector3(Width / 2f, 0f, Depth / 2f);
+    public Vector3 BoxMin => Position - HalfBase;
 
-    public Vector3 BoxMax => Position + new Vector3(Width / 2f, Height, Depth / 2f);
+    public Vector3 BoxMax => Position + HalfBase + new Vector3(0f, Height, 0f);
+
+    // Half its footprint along X and Z: a chest that looks along X has width and depth the other way round.
+    private Vector3 HalfBase => Plan.Front is ChestFront.PlusX or ChestFront.MinusX
+        ? new(Depth / 2f, 0f, Width / 2f)
+        : new(Width / 2f, 0f, Depth / 2f);
 
     /// <summary>
     /// Its solid body for players: as high as it has risen (nothing while still in the floor), so a chest rising under
     /// someone lifts them instead of pushing them away.
     /// </summary>
-    public BoxBody Body => new(BoxMin, Position + new Vector3(Width / 2f, Height * RiseFraction, Depth / 2f));
+    public BoxBody Body => new(BoxMin, Position + HalfBase + new Vector3(0f, Height * RiseFraction, 0f));
 
     /// <summary>
     /// The same for enemies, as a round body around it - they slide round it like round each other. Their way-finding
