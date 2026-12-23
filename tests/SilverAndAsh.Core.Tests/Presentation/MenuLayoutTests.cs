@@ -314,11 +314,23 @@ public class MenuLayoutTests
 
         var shiftX = (actual.CentreX - (canvas.Width / 2f)) - (expected.CentreX - (design.Width / 2f));
         var shiftY = (actual.CentreY - canvas.OffsetY) - (expected.CentreY - design.OffsetY);
-        Assert.True(MathF.Abs(shiftY) <= 1.5f, $"{screen} sits {shiftY} px off the middle upright ({actual} on {canvas.Width} x {canvas.Height})");
-        if (screen is "map" or "equipment")
+        var page = screen is "map" or "equipment";
+        if (page && windowWidth == 1280 && windowHeight == 800)
         {
-            // Since issue #390 both pages leave the frame of values free on the left (it keeps to the HUD's top left
-            // corner): sideways they fill the room right of it - tested in The_pages_stand_right_of_the_frame_of_values.
+            // Issue #1261, "Bewusst geänderte Regeln": on 16:10 the pages begin under the hint "[X] to level up" (#387)
+            // instead of in the middle. The tabs and the map's hint move down by 39 px; the equipment panel keeps its
+            // bottom edge, so the middle of that page moves by half as much.
+            Assert.Equal(screen == "map" ? 39f : 19.5f, shiftY, 1.5f);
+        }
+        else
+        {
+            Assert.True(MathF.Abs(shiftY) <= 1.5f, $"{screen} sits {shiftY} px off the middle upright ({actual} on {canvas.Width} x {canvas.Height})");
+        }
+
+        if (page)
+        {
+            // Since issue #390 both pages leave the frame of values free (since #1261 it stands at the right edge):
+            // sideways they fill the room left of it - tested in The_pages_stand_left_of_the_frame_of_values.
             return;
         }
 
@@ -681,8 +693,10 @@ public class MenuLayoutTests
 
     [Theory]
     [MemberData(nameof(Windows))]
-    public void The_pages_stand_right_of_the_frame_of_values(int windowWidth, int windowHeight)
+    public void The_pages_stand_left_of_the_frame_of_values(int windowWidth, int windowHeight)
     {
+        // Issue #1261, "Bewusst geänderte Regeln": the pages used to stand right of the values, now they stand left of
+        // them, and the frame of values stands at the right edge.
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var frame = WidestSheet(canvas).Frame;
         var map = Layout.Map(canvas);
@@ -691,7 +705,8 @@ public class MenuLayoutTests
         taken.AddRange(map.Frame.Tabs.Concat(equipment.Frame.Tabs).Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
         taken.AddRange(map.Frame.Texts.Concat(equipment.Frame.Texts).Select(Layout.Bounds));
 
-        Assert.All(taken, rect => Assert.True(rect.X >= frame.Right + 4, $"{rect} runs into the frame of values {frame}"));
+        Assert.All(taken, rect => Assert.True(rect.Right <= frame.X - 4, $"{rect} runs into the frame of values {frame}"));
+        Assert.All(taken, rect => Assert.True(canvas.Bounds.Encloses(rect), $"{rect} leaves the canvas"));
         Assert.True(canvas.Bounds.Encloses(frame));
     }
 
