@@ -1,6 +1,7 @@
 using System.Globalization;
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -13,9 +14,6 @@ internal static class EndScreen
     public const int NewRun = 0;
     public const int Title = 1;
 
-    private const int LineHeight = 32;
-    private const int FontSize = 24;
-
     private static readonly string[] Items = ["New run", "Title"];
     private static readonly Color Shade = new(0, 0, 0, 190);
     private static readonly Color Died = new(190, 36, 44, 255);
@@ -23,11 +21,11 @@ internal static class EndScreen
     private static readonly Color Label = new(160, 156, 166, 255);
     private static readonly Color Value = new(225, 222, 230, 255);
 
-    private static int Heading => Raylib.GetScreenHeight() / 8;
+    private static int Heading => EndScreenLayout.Heading(Raylib.GetScreenHeight());
 
-    private static int StatsTop => Heading + 100;
+    private static int StatsTop => EndScreenLayout.StatsTop(Raylib.GetScreenHeight());
 
-    private static int MenuTop(RunSummary summary) => StatsTop + Lines(summary).Count * LineHeight + 30;
+    private static int MenuTop(RunSummary summary) => EndScreenLayout.MenuTop(Raylib.GetScreenHeight(), Lines(summary).Count);
 
     /// <summary>The chosen button this frame (<see cref="NewRun"/>, <see cref="Title"/>) or -1.</summary>
     public static int Update(MenuView menu, RunSummary summary) => menu.Update(Items, MenuTop(summary), out _);
@@ -36,15 +34,16 @@ internal static class EndScreen
     {
         Raylib.DrawRectangle(0, 0, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), Shade);
         var won = summary.Outcome == RunOutcome.Won;
-        MenuView.DrawTitle(won ? "VICTORY" : "YOU DIED", Heading, 72, won ? Victory : Died);
+        MenuView.DrawTitle(won ? "VICTORY" : "YOU DIED", Heading, EndScreenLayout.TitleSize, won ? Victory : Died);
 
         var centre = Raylib.GetScreenWidth() / 2;
         var y = StatsTop;
         foreach (var (label, value) in Lines(summary))
         {
-            PixelText.Draw(label, centre - 200, y, FontSize, Label);
-            PixelText.Draw(value, centre + 200 - PixelText.Measure(value, FontSize), y, FontSize, Value);
-            y += LineHeight;
+            PixelText.Draw(label, centre - EndScreenLayout.HalfColumns, y, EndScreenLayout.FontSize, Label);
+            var right = centre + EndScreenLayout.HalfColumns;
+            PixelText.Draw(value, right - PixelText.Measure(value, EndScreenLayout.FontSize), y, EndScreenLayout.FontSize, Value);
+            y += EndScreenLayout.LineHeight;
         }
 
         menu.Draw(Items, MenuTop(summary));

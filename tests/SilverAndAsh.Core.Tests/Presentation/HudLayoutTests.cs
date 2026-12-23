@@ -961,7 +961,7 @@ public class HudLayoutTests
     }
 
     [Fact]
-    public void The_notice_after_F9_never_starts_above_the_name_of_the_sound_pack_issue_1039()
+    public void The_notice_after_F9_never_starts_above_line_48_issue_1039()
     {
         // Without a HUD there is no boss frame, and in a tiny window the frame ends above that line.
         Assert.Equal(ClipNoticeLayout.LeastTop, ClipNoticeLayout.Top(null, 854, 480, 2560, 1440));

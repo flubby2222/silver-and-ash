@@ -234,10 +234,10 @@ internal sealed class GameLoop
             drawHud: () =>
             {
                 screenPainter.DrawHud(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
-                screenPainter.DrawSoundPackNotice(soundPacks, clips.Saving);
+                screenPainter.DrawSoundPackNotice(Screen(), soundPacks, clips.Saving);
             },
             takePicture: () => clips.Record(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime()));
-        screenPainter.DrawClipNotice(clips.Saving);
+        screenPainter.DrawClipNotice(Screen(), clips.Saving);
         Raylib.EndDrawing();
     }
 }
