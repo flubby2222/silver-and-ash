@@ -8,7 +8,7 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// How a crossbow skeleton is drawn (issue #497, see <see cref="CrossbowSkeletonLook"/>) - swappable like the other
-/// figures: the model of its pose, or boxes without the files. Pure presentation; where it stands and in which pose
+/// figures: the model, or boxes without its files. Pure presentation; where it stands and in which pose
 /// decides Core.
 /// </summary>
 internal interface ICrossbowSkeletonView : IDisposable
@@ -24,21 +24,15 @@ internal static class CrossbowSkeletonViews
     private const float BoundingRadius = 1.3f;
 
     /// <summary>
-    /// Both models from <paramref name="directory"/>, or the placeholder if one of them is missing or broken (a warning
-    /// in the log). Needs the window.
+    /// The model from <paramref name="directory"/> with the picture of the red eyes, or the placeholder if one of the
+    /// files is missing or broken (a warning in the log). Needs the window.
     /// </summary>
     public static ICrossbowSkeletonView Load(string directory, FileLog? log)
     {
-        var rest = TexturedModel.TryLoad(Path.Combine(directory, CrossbowSkeletonLook.FileName(CrossbowSkeletonStance.Rest)), CrossbowSkeletonLook.Parts, log);
-        var announce = TexturedModel.TryLoad(Path.Combine(directory, CrossbowSkeletonLook.FileName(CrossbowSkeletonStance.Announce)), CrossbowSkeletonLook.Parts, log);
-        if (rest is not null && announce is not null)
-        {
-            return new ModelCrossbowSkeletonView(rest, announce);
-        }
-
-        rest?.Dispose();
-        announce?.Dispose();
-        return new PlaceholderCrossbowSkeletonView();
+        var model = TexturedModel.TryLoad(
+            Path.Combine(directory, CrossbowSkeletonLook.FileName), CrossbowSkeletonLook.Parts, log,
+            [CrossbowSkeletonLook.PictureFile(CrossbowSkeletonStance.Announce)]);
+        return model is null ? new PlaceholderCrossbowSkeletonView() : new ModelCrossbowSkeletonView(model);
     }
 
     /// <summary>Draws every skeleton of <paramref name="skeletons"/> that <paramref name="view"/> may see. Call between BeginFigures and EndFigures.</summary>
@@ -54,28 +48,28 @@ internal static class CrossbowSkeletonViews
     }
 }
 
-/// <summary>The models: one per pose, nothing moves in the files. The red eyes are in the announce model's picture.</summary>
-internal sealed class ModelCrossbowSkeletonView(TexturedModel rest, TexturedModel announce) : ICrossbowSkeletonView
+/// <summary>The model in the pose of <see cref="CrossbowSkeletonLook.Pose"/>; while it announces, the skull wears the picture with the red eyes.</summary>
+internal sealed class ModelCrossbowSkeletonView(TexturedModel model) : ICrossbowSkeletonView
 {
+    private static readonly int SkullIndex = CrossbowSkeletonLook.Parts.ToList().FindIndex(part => part.Name == CrossbowSkeletonLook.Skull);
+
     private readonly Matrix4x4[] _turns = new Matrix4x4[CrossbowSkeletonLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[CrossbowSkeletonLook.Parts.Count];
 
     public void Draw(CrossbowSkeletonStance stance, Vector3 position, Vector3 facing)
     {
-        var model = stance == CrossbowSkeletonStance.Announce ? announce : rest;
-        _turns.AsSpan().Fill(Matrix4x4.Identity);
+        CrossbowSkeletonLook.Pose(stance, _turns);
         model.Rig.Pose(_turns, ModelPlacement.Place(position, facing), _frames);
-        model.Draw(_frames);
+        for (var part = 0; part < _frames.Length; part++)
+        {
+            model.DrawPart(part, _frames[part], alternate: part == SkullIndex && stance == CrossbowSkeletonStance.Announce ? 0 : null);
+        }
     }
 
-    public void Dispose()
-    {
-        rest.Dispose();
-        announce.Dispose();
-    }
+    public void Dispose() => model.Dispose();
 }
 
-/// <summary>Boxes in place of the models: bones, a crossbow lowered or raised, red eyes only while announcing.</summary>
+/// <summary>Boxes in place of the model: bones, a crossbow lowered or raised, red eyes only while announcing.</summary>
 internal sealed class PlaceholderCrossbowSkeletonView : ICrossbowSkeletonView
 {
     private static readonly Color Bone = new(196, 186, 160, 255);
