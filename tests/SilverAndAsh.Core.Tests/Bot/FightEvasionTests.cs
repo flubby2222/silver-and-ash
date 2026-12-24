@@ -215,6 +215,20 @@ public class FightEvasionTests
         Assert.True(choice.Value.Safe);
     }
 
+    // A dodge that would already get clear this early is still held back: with a wall behind the bot no walk lasts until
+    // the lead time, so only the window keeps the dodge for later.
+    [Fact]
+    public void GormsWarnedCharge_WithAWallBehind_IsNotDodgedBeforeTheWindow()
+    {
+        var charge = Charge(3f, 0.2f);
+        var view = View(charge, free: direction => direction.Y < -0.1f ? 0.3f : 5f);
+
+        var choice = FightEvasion.Choose(view);
+
+        Assert.Equal(EvadeKind.Walk, choice!.Value.Kind);
+        Assert.True(choice.Value.Safe);
+    }
+
     private static ChargeDanger Charge(float metres, float inSeconds) =>
         new(new Vector2(0f, metres), -Vector2.UnitY, 16f, 30f * MathF.PI / 180f, 1.6f, inSeconds, 1.5f);
 
