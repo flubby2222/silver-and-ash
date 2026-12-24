@@ -106,14 +106,14 @@
   "ppm": 64.0,
   "name": "karren_angeschlagen",
   "masse": [
-   1.36,
-   1.58,
+   1.32,
+   0.99,
    2.62
   ],
   "unten": -0.0,
-  "dreiecke": 1048,
+  "dreiecke": 1052,
   "knoten": {
-   "body": 1048
+   "body": 1052
   },
   "farben": 23
  },
@@ -144,14 +144,14 @@
   "ppm": 64.0,
   "name": "regal_angeschlagen",
   "masse": [
-   1.54,
+   1.51,
    2.45,
    0.47
   ],
   "unten": 0.0,
-  "dreiecke": 812,
+  "dreiecke": 880,
   "knoten": {
-   "body": 812
+   "body": 880
   },
   "farben": 32
  },
@@ -160,19 +160,19 @@
    256,
    256
   ],
-  "ppm": 62.08,
+  "ppm": 64.0,
   "name": "regal_zerbrochen",
   "masse": [
    1.54,
-   1.98,
+   1.1,
    0.47
   ],
   "unten": 0.0,
-  "dreiecke": 486,
+  "dreiecke": 492,
   "knoten": {
-   "body": 486
+   "body": 492
   },
-  "farben": 28
+  "farben": 31
  },
  {
   "atlas": [

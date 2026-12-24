@@ -491,29 +491,122 @@ RAD_L, RAD_R_, NABE_L, NABE_R = tuple(range(1, 10)), tuple(range(11, 20)), 10, 2
 BODEN = (22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37)
 
 
+def raumvolumen(flaechen):
+    return sum(f["pts"][0].dot(f["pts"][i].cross(f["pts"][i + 1]))
+               for f in flaechen for i in range(1, len(f["pts"]) - 1)) / 6
+
+
+def bogen(n, a0, a1, seg, tag="rad", feld="felge", daten=0):
+    """Felgenstueck im Raum des Rades (Achse y) von a0 bis a1 Grad, beide Enden frisch gebrochen."""
+    v = anfang(n)
+    profil = ((0.40, -0.045), (0.50, -0.045), (0.50, 0.045), (0.40, 0.045))
+    winkel = [math.radians(a0 + (a1 - a0) * j / seg) for j in range(seg + 1)]
+    F.loft(n, [[(r * math.cos(a), y, r * math.sin(a)) for r, y in profil] for a in winkel], tag, feld, daten=daten,
+           unten_flach=BRUCH, oben_flach=BRUCH)
+    if raumvolumen(n.flaechen[v:]) < 0:
+        for f in n.flaechen[v:]:
+            f["pts"] = f["pts"][::-1]
+            if f.get("uv"):
+                f["uv"] = f["uv"][::-1]
+    return v
+
+
+def speiche(n, von, nach, m=None):
+    """Speiche von Punkt von nach Punkt nach (Weltraum des Netzes), das Ende bei nach ist eine Bruchkante."""
+    von, nach = Vector(von), Vector(nach)
+    d = nach - von
+    q = d.to_track_quat("X", "Z").to_matrix().to_4x4()
+    v = anfang(n)
+    n.quader((d.length, 0.056, 0.068), Matrix.Translation((von + nach) / 2) @ q, "rad", "speiche", maser="x")
+    f = n.flaechen[v + 1]                                              # Reihenfolge -x, +x: die Stirn bei nach
+    f["feld"] = flach(*BRUCH)
+    return v
+
+
+def lokal_setzen(n, v, m):
+    """Am Ursprung gebaute Teile mit der Lage m hinstellen; bemalt wird im Raum des Teils."""
+    for f in n.flaechen[v:]:
+        f["mal"] = [p.copy() for p in f["pts"]]
+        f["pts"] = [m @ p for p in f["pts"]]
+
+
+NEIGUNG = 14.0                                                          # so weit sackt die rechte Seite ab
+
+
 def karren_angeschlagen():
+    """Das rechte Rad ist unten weggebrochen: der Karren steht sichtbar schief auf dem linken Rad und den
+    Speichenstuempfen, die rechte Deichsel ist abgebrochen und liegt mit dem Felgenstueck davor."""
     heil, maler = karren_netz()
     n = leer(heil)
     t = koerper(heil)
     knoten(n, "body")
-    holen(n, t, *RAD_L, NABE_L, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 36, 38, 39, 40, 41, 42, 43, 45, 46)
-    v = holen(n, t, *RAD_R_, NABE_R)                                   # rechtes Rad steht schief
-    BB.bewegen(n, v, um((0.56, 0.5, -0.28), "z", 9) @ um((0.56, 0.5, -0.28), "y", 12))
-    BB.aufsetzen(n, v)
-    for z0, z1, y1, seed, feld in ((-0.94, -0.52, 0.90, 3, "bruch_h"), (0.12, 0.60, 0.84, 5, "bruch_v")):
-        m = lage(0.425, (0.66 + y1) / 2, (z0 + z1) / 2, gier=-90) @ Matrix.Rotation(math.radians(90), 4, "X")
-        brettstueck(n, z1 - z0, y1 - 0.66, 0.05, seed, m, "wand", feld, daten=seed, links=z0 > -0.9, rechts=z1 < 0.55,
-                    zacke=0.12)
-    holen(n, t, 33, 35)
-    v = holen(n, t, 34)                                                # mittlere Runge gebrochen: Stumpf und Stueck
-    BB.verformen(n, v, lambda p: Vector((p.x, min(p.y, 0.70), p.z)))
-    v = holen(n, t, 37)                                                # Stirnbrett haengt
-    BB.bewegen(n, v, um((-0.40, 0.66, 0.575), "z", -11) @ um((0.0, 0.66, 0.575), "x", 16))
+    holen(n, t, *RAD_L, NABE_L)
+    nach_rad = anfang(n)
+    holen(n, t, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 37)
+    for nr, weg in ((41, (0.12, 0.0, 0.0)), (42, (0.05, 0.0, 0.04)), (43, (0.10, -0.01, 0.0))):   # Saecke verrutscht
+        v = holen(n, t, nr)
+        BB.bewegen(n, v, Matrix.Translation(weg))
+    v = holen(n, t, 34)                                                # mittlere Runge rechts abgeknickt
+    BB.verformen(n, v, lambda p: Vector((p.x, min(p.y, 0.72), p.z)))
+    bruchflaechen(n, v, lambda p: p.y > 0.715)
+    links_deichsel = anfang(n)
+    holen(n, t, 38)
+    nach_deichsel = anfang(n)
+    # rechtes Rad: oberer Bogen mit fuenf Speichen und halber Nabe; lose auf der Achse, steht fast lotrecht
+    m_rad = lage(0.56, 0.5, -0.28, roll=90)
+    loses = um((0.56, 0.5, -0.28), "z", NEIGUNG)
+    v_rad = anfang(n)
+    bogen(n, -108, 108, 7)
+    lokal_setzen(n, v_rad, m_rad)
+    holen(n, t, 12, 13, 14, 18, 19)                                    # Speichen bei 12, 57, 102, 282, 327 Grad
+    v = holen(n, t, NABE_R)
+    BB.verformen(n, v, lambda p: Vector((min(p.x, 0.56 + 0.07), p.y, p.z)))
+    BB.bewegen(n, v_rad, loses)
+    # Stumpf der rechten Deichsel, Ende gesplittert
     v = anfang(n)
-    brettstueck(n, 0.62, 0.20, 0.04, 8, lage(), "wand", "liegt", daten=8)
-    auflegen(n, v, 0.52, 0.98, gier=86)
-    v = holen(n, t, 44)                                                # ein Sack ist herausgefallen
-    auflegen(n, v, -0.47, 0.62, gier=12, roll=84, hoch=0.45)
+    a, b = Vector((0.34, 0.585, 0.45)), Vector((0.33, 0.566, 0.84))
+    q = (b - a).to_track_quat("X", "Z").to_matrix().to_4x4()
+    brettstueck(n, (b - a).length, 0.09, 0.08, 81, Matrix.Translation((a + b) / 2) @ q, "balken", "stumpf", daten=81,
+                links=False, zacke=0.12)
+
+    # alles kippt um die Standflaeche des linken Rades
+    T = um((-0.56, 0.0, 0.0), "z", -NEIGUNG)
+    BB.bewegen(n, 0, T)
+    lo = min(p.y for f in n.flaechen[:nach_rad] for p in f["pts"])
+    BB.bewegen(n, 0, Matrix.Translation((0, -lo, 0)))
+    dx = min(0.0, n.zone[1] - max(p.x for f in n.flaechen for p in f["pts"]))
+    BB.bewegen(n, 0, Matrix.Translation((dx, 0, 0)))
+    T = Matrix.Translation((dx, -lo, 0)) @ T
+    for f in n.flaechen[links_deichsel:nach_deichsel]:
+        f["pts"] = [Vector((p.x, max(p.y, 0.0), p.z)) for p in f["pts"]]
+
+    # Speichenstuempfe: der mittlere reicht bis auf den Boden, darauf liegt die rechte Seite
+    mitte = T @ Vector((0.56, 0.5, -0.28))
+    dreh = (T @ loses @ m_rad).to_3x3()
+    for grad, lang in ((147, 0.17), (192, None), (237, 0.14)):
+        a = math.radians(grad)
+        d = (dreh @ Vector((math.cos(a), 0.0, math.sin(a)))).normalized()
+        L = lang if lang is not None else (mitte.y - 0.012) / -d.y
+        speiche(n, mitte + d * 0.05, mitte + d * L)
+
+    # am Boden: herausgebrochenes Felgenstueck mit zwei Speichenresten, Deichsel, Querholz, ein Sack
+    v = bogen(n, 128, 232, 4, feld="felge_los", daten=1)
+    for grad, innen in ((150, 0.22), (205, 0.17)):
+        a = math.radians(grad)
+        d = Vector((math.cos(a), 0.0, math.sin(a)))
+        speiche(n, d * 0.42 - Vector((0, 0.017, 0)), d * innen - Vector((0, 0.017, 0)))
+    auflegen(n, v, 0.20, 1.02, gier=108)
+    v = anfang(n)
+    brettstueck(n, 0.80, 0.09, 0.075, 82, lage(), "balken", "deich_los", daten=82, zacke=0.12, rechts=False)
+    auflegen(n, v, 0.50, 1.28, gier=-74, roll=0)
+    v = anfang(n)
+    brettstueck(n, 0.44, 0.06, 0.05, 83, lage(), "balken", "holm_los", daten=83, zacke=0.09)
+    auflegen(n, v, 0.02, 1.50, gier=22)
+    v = holen(n, t, 44)
+    auflegen(n, v, 0.34, 0.36, gier=12, roll=84, hoch=0.3)
+    v = holen(n, t, 45, 46)                                            # der Spaten ist von der Ladung gerutscht
+    BB.bewegen(n, v, um((0.20, 0.67, 0.42), "x", 90))
+    auflegen(n, v, -0.30, 0.90, gier=-12, hoch=0.5)
     return n, maler, P4.PALETTE
 
 
@@ -594,79 +687,99 @@ def buch_liegt(n, farbe, breit, hoch, tief, x, z, gier=0.0, daten=0, roll=90.0, 
     auflegen(n, v, x, z, gier=gier, roll=roll, nick=nick, hoch=1.5)
 
 
+SCHERE, ENGER = 0.07, 0.875                                            # verzogenes Regal: Neigung, Breite
+
+
+def verzogen(p):
+    return Vector((p.x * ENGER + SCHERE * (p.y - 1.2), p.y, p.z))
+
+
 def regal_angeschlagen():
+    """Der zweite Boden ist in der Mitte durchgebrochen und haengt als V auf den Boden darunter, sein Inhalt ist in
+    den Knick gerutscht. Darueber klafft die Luecke bis durch die Rueckwand, das Gestell steht schief."""
     heil, maler = regal_netz()
     n = leer(heil)
     t = koerper(heil)
     knoten(n, "body")
-    holen(n, t, 1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, *range(17, 25), 25, 26, 34, 35, 37, 38)
-    regal_rueckbretter(n, ((2.04, 2.04), (2.04, 2.04), (1.92, 1.62), None, (1.40, 1.55), (2.04, 2.04), (2.04, 2.04),
-                           (2.04, 2.04)))
-    # Fachboden 2: links ausgerissen, haengt schief
-    v = holen(n, t, 7)
-    BB.bewegen(n, v, um((0.69, 1.16, 0.0), "z", 17))
-    v = holen(n, t, 33)
-    BB.bewegen(n, v, um((0.69, 1.16, 0.0), "z", 17) @ lage(0.02, 0.0, 0.0))
+    holen(n, t, 1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 25, 26, 34, 35, 37, 38)
+    regal_rueckbretter(n, ((2.04, 2.04), (2.04, 2.04), (0.92, 0.80), (0.66, 0.60), (0.64, 0.86), (1.20, 1.02),
+                           (2.04, 2.04), (2.04, 2.04)))
+    for i, (tief, tief2) in ((2, (1.78, 1.94)), (3, (1.96, 1.80)), (4, (1.84, 1.90)), (5, (1.76, 1.72))):
+        x0, x1 = -0.69 + i * 0.1725 + 0.004, -0.69 + (i + 1) * 0.1725 - 0.004     # oben haengen die Reste am Deckel
+        klotz(n, [(x0, -0.23), (x1, -0.23), (x1, -0.20), (x0, -0.20)], [tief, tief2, tief2, tief], 2.04, "rueck",
+              "oben%d" % i, daten=i, unten=BRUCH)
+    brett_zwischen(n, -0.69, 1.185, -0.02, 0.755, 0.01, 0.44, 0.05, 91, "brett", "v_l", False, True, zacke=0.11)
+    brett_zwischen(n, 0.69, 1.185, 0.07, 0.775, 0.01, 0.44, 0.05, 92, "brett", "v_r", False, True, zacke=0.11)
+    for i, (farbe, breit, hoch, x, gier) in enumerate((("einb_c", 0.085, 0.33, -0.36, 20), ("einb_a", 0.075, 0.38, -0.12, -68),
+                                                       ("einb_b", 0.065, 0.34, 0.14, 40))):
+        v = anfang(n)
+        P4.buch(n, -breit / 2, breit / 2, 0.0, hoch, -0.11, 0.11, farbe, daten=50 + i, feld="buch%d" % (50 + i))
+        auflegen(n, v, x, 0.08, gier=gier, roll=90, hoch=0.75)
+    # der Inhalt liegt im Knick
+    for nr, x, z, gier, roll in ((28, -0.20, 0.00, 80, 0), (29, 0.18, 0.02, 100, 0), (30, 0.04, -0.08, 55, 0),
+                                 (33, -0.14, 0.10, 35, 80), (31, 0.02, 0.06, 118, 0)):
+        v = holen(n, t, nr)
+        auflegen(n, v, x, z, gier=gier, roll=roll, hoch=1.35)
     v = holen(n, t, 27)
-    BB.bewegen(n, v, um((0.69, 1.16, 0.0), "z", 17) @ lage(-0.05, 0.005, 0.0))
-    for i, (dx, grad) in enumerate(((0.07, -62), (-0.12, -14), (0.0, -34), (0.10, -80))):
-        v = holen(n, t, 28 + i)
-        BB.bewegen(n, v, um((0.69, 1.16, 0.0), "z", 17) @ lage(dx - 0.42 if i < 2 else dx - 0.30, -0.0, 0.02))
-    v = holen(n, t, 4)                                                 # Knauf rechts liegt vor dem Regal
+    BB.bewegen(n, v, Matrix.Translation(-BB.mitte(n, v)))
+    auflegen(n, v, -0.06, 0.13, gier=-24, roll=16, hoch=1.35)
+    BB.verformen(n, 0, verzogen)
+    v = holen(n, t, 4)                                                 # der rechte Knauf ist abgefallen
     auflegen(n, v, 0.56, 0.18, gier=30, roll=90, hoch=0.3)
-    buch_liegt(n, "einb_b", 0.07, 0.30, 0.22, -0.50, 0.12, gier=70, daten=40)
+    buch_liegt(n, "einb_b", 0.07, 0.30, 0.22, -0.56, 0.12, gier=70, daten=40)
     return n, maler, P4.PALETTE
 
 
 def regal_zerbrochen():
+    """Zusammengebrochen: das Gestell ist nur noch zwei Stuempfe, Boeden, Deckel und die obere Wange liegen flach
+    uebereinander, der Giebel lehnt davor, Buecher und der Schaedel sind darueber verstreut."""
     heil, maler = regal_netz()
     n = leer(heil)
     t = koerper(heil)
     knoten(n, "body")
     holen(n, t, 5, 10)                                                 # unterster Boden und Fussblende bleiben
-    regal_bruch_wange(n, -0.77, -0.69, 0.72, 0, "wl")
-    v = anfang(n)                                                      # rechte Wange steht hoch, nach innen geneigt
-    regal_bruch_wange(n, 0.69, 0.77, 1.56, 1, "wr")
-    BB.bewegen(n, v, um((0.69, 0.0, 0.0), "z", 6))
-    BB.aufsetzen(n, v)
-    regal_rueckbretter(n, ((0.66, 0.42), (0.36, 0.55), (0.30, 0.22), (0.46, 0.60), (0.82, 0.55), (0.78, 1.10),
-                           (1.25, 1.02), (1.30, 1.52)))
-    # Fachboden 1 haengt rechts noch, links abgerissen; Fachboden 2 liegt darunter schraeg
+    v = holen(n, t, 15, 16)                                            # die Kiste liegt mitten darunter und traegt
+    BB.bewegen(n, v, Matrix.Translation((-0.44, 0.0, 0.0)))
+    regal_bruch_wange(n, -0.77, -0.69, 0.70, 0, "wl")                 # zwei Stuempfe: hier stand das Regal
+    regal_bruch_wange(n, 0.69, 0.77, 0.34, 1, "wr")
+    regal_rueckbretter(n, ((0.60, 0.44), (0.30, 0.38), None, None, None, None, None, (0.30, 0.22)))
+
+    def buch_hin(i, farbe, breit, hoch, x, z, gier, h=0.9):
+        v = anfang(n)
+        P4.buch(n, -breit / 2, breit / 2, 0.0, hoch, -0.11, 0.11, farbe, daten=40 + i, feld="buch%d" % (40 + i))
+        auflegen(n, v, x, z, gier=gier, roll=90, hoch=h)
+
+    v = holen(n, t, 14)                                                # der kleine Krug liegt auf der Seite
+    auflegen(n, v, -0.42, 0.04, gier=20, roll=96, hoch=0.6)
+    buch_hin(0, "einb_a", 0.085, 0.40, 0.42, 0.04, 66)                 # was zuunterst liegt
+    buch_hin(1, "einb_c", 0.095, 0.42, -0.08, 0.02, -30)
+    # Boeden, obere Wange, Deckel: flach uebereinander, alles zwischen den Stuempfen
+    for x, z, lang, gier, roll, seed, feld in ((0.02, -0.11, 1.22, 2, 0, 71, "boden1"),
+                                               (-0.08, 0.11, 1.30, -1, -30, 72, "boden2")):   # einer haengt schraeg
+        v = anfang(n)
+        brettstueck(n, lang, 0.19, 0.05, seed, lage(), "brett", feld, daten=seed % 4, zacke=0.12)
+        auflegen(n, v, x, z, gier=gier, roll=roll, hoch=0.9)
+    v = anfang(n)                                                      # obere Haelfte der rechten Wange samt Knauf
+    F.strang(n, [(-0.22, 1.20), (0.22, 1.34), (0.22, 2.06), (0.0, 2.32), (-0.22, 2.06)], 0.69, 0.77, "wange", "kopf",
+             daten=1)
+    holen(n, t, 4)
+    auflegen(n, v, -0.02, -0.01, gier=0, roll=90, hoch=0.8)
     v = anfang(n)
-    brettstueck(n, 0.72, 0.42, 0.05, 71, lage(0.34, 0.50, 0.01, roll=24), "brett", "boden1", daten=1, rechts=False,
-                zacke=0.12)
-    BB.aufsetzen(n, v, 0.30)
-    v = anfang(n)
-    brettstueck(n, 0.66, 0.40, 0.05, 72, lage(), "brett", "boden2", daten=2, zacke=0.12)
-    auflegen(n, v, -0.34, 0.02, roll=-20, hoch=0.9, ruhen=False)
-    # was im Regal stand
+    brettstueck(n, 0.70, 0.34, 0.06, 73, lage(), "brett", "deckel_los", daten=1, zacke=0.13)
+    auflegen(n, v, 0.20, -0.04, gier=-5, hoch=0.9)
+    v = holen(n, t, 12)                                                # der Giebel liegt obenauf, Loecher nach vorn
+    BB.bewegen(n, v, Matrix.Translation(-BB.mitte(n, v)))
+    auflegen(n, v, 0.10, 0.08, gier=-5, nick=-36, roll=4, hoch=1.0, ruhen=False)
     for i, (farbe, breit, hoch, x, z, gier) in enumerate((
-            ("einb_a", 0.085, 0.40, -0.45, 0.12, 80), ("einb_c", 0.095, 0.42, 0.30, 0.13, -75),
-            ("einb_b", 0.075, 0.36, 0.26, 0.09, 20), ("einb_a", 0.065, 0.34, -0.12, 0.14, 45),
-            ("einb_c", 0.085, 0.33, 0.04, 0.02, -20))):
-        buch_liegt(n, farbe, breit, hoch, 0.23, x, z, gier=gier, daten=40 + i)
-    F.kleinschaedel(n, lage(0.0, 0.0, 0.0), massstab=1.25, daten=3)
-    v = anfang(n) - 0
-    v = next(i for i, f in enumerate(n.flaechen) if f["tag"] == "kleinkopf")
-    BB.bewegen(n, v, lage(0.55, 0.0, 0.11, gier=-28, roll=14))
-    BB.aufsetzen(n, v)
-    a, i, uv = BB.mantel(lambda y: 0.19 - abs(y - 0.11) * 0.55, [j * 45 - 90 for j in range(8)], 0.0,
-                         [0.22, 0.12, 0.19, 0.11, 0.16, 0.24, 0.14, 0.21], 0.025, (0.0, 0.5, 1.0), None, 0.19,
-                         -90.0)
-    v = anfang(n)
-    BB.schale(n, a, i, "krug", "kb_a", "kb_i", flach("Ton", 5), uv, rundum=True)
-    for f in n.flaechen[v:]:
-        if f["feld"] == ("feld", "kb_i"):
-            f["feld"] = flach("Ton", 1)
-    BB.bewegen(n, v, lage(-0.52, 0.0, 0.02))
-    BB.einpassen(n, v)
-    # Oberteil: Deckbrett, Giebel und linke Wangenspitze sind in einem Stueck heruntergekommen
-    v = anfang(n)
-    holen(n, t, 9, 12)
-    F.strang(n, [(-0.23, 1.62), (0.23, 1.74), (0.23, 2.06), (0.0, 2.32), (-0.23, 2.06)], -0.77, -0.69, "wange", "kopf",
-             daten=0)
-    holen(n, t, 2)
-    auflegen(n, v, -0.02, 0.0, roll=32, hoch=2.2, ruhen=False)
+            ("einb_b", 0.075, 0.36, -0.40, 0.07, 24), ("einb_a", 0.065, 0.34, 0.52, 0.11, 48),
+            ("einb_c", 0.085, 0.33, -0.56, -0.08, -40), ("einb_b", 0.070, 0.30, 0.34, -0.08, -22))):
+        buch_hin(2 + i, farbe, breit, hoch, x, z, gier)
+    for nr, x, z, gier in ((28, -0.34, -0.12, 60), (31, 0.56, -0.06, 130)):
+        v = holen(n, t, nr)
+        auflegen(n, v, x, z, gier=gier, hoch=1.0)
+    v = holen(n, t, 27)
+    BB.bewegen(n, v, Matrix.Translation(-BB.mitte(n, v)))
+    auflegen(n, v, -0.30, 0.09, gier=-28, roll=14, hoch=1.0)
     return n, maler, P4.PALETTE
 
 

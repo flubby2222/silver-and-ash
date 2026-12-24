@@ -2,6 +2,7 @@
 Nebel und 15-Bit-Punktmuster, 854 x 480.
 
 Aufruf: blender --background --python-exit-code 1 --python bilder.py [-- --nur uebersicht,paare,ansichten,raum,bestand]
+        und fuer den Vergleich mit Runde 1: -- --nur runde2 --r1 ORDNER
 Braucht modell/ (zerbrochen.py). Ziel: blaetter/. TEMP/TMP auf einen freien Ordner setzen.
 """
 import math
@@ -148,11 +149,47 @@ def bestand():
                 "bestand")
 
 
+def runde2(r1):
+    """Die drei nachgebesserten Zustaende neben Runde 1 (runde2.png) und im Raum aus 3 m und 6 m (runde2_raum.png).
+    r1: Ordner mit den Modellen aus Runde 1 (git show 07bcdd59:design/proben/grafik/zerbrochen-1533/modell/<name>.glb)."""
+    leer = np.full((280, 380, 3), (22, 18, 26), float)
+
+    def zelle(ordner, datei, text, d, m, gier, ziel):
+        oben = R.titel(hell(ordner, datei, 30, 24, d, m, (380, 280)), text, 15)
+        unten = spiel(ordner, datei, gier, ziel, 2.6)[70:430, 237:617]
+        return np.concatenate((oben, unten), 0)
+
+    for_zeile = []
+    for kurz, spalten, gier, ziel in (
+            ("karren", ((P4, "karren", "heil"), (r1, "karren_angeschlagen", "angeschlagen, Runde 1"),
+                        (NEU, "karren_angeschlagen", "angeschlagen, Runde 2"), None,
+                        (NEU, "karren_zerbrochen", "zerbrochen (unveraendert)")), 38, 0.55),
+            ("regal", ((P4, "regal", "heil"), (r1, "regal_angeschlagen", "angeschlagen, Runde 1"),
+                       (NEU, "regal_angeschlagen", "angeschlagen, Runde 2"),
+                       (r1, "regal_zerbrochen", "zerbrochen, Runde 1"),
+                       (NEU, "regal_zerbrochen", "zerbrochen, Runde 2")), 12, 0.9)):
+        d, m = MASSE[kurz]
+        for_zeile.append([np.full((640, 380, 3), (22, 18, 26), float) if sp is None else
+                          zelle(sp[0], sp[1], "%s %s" % (kurz.capitalize(), sp[2]), d, m, gier, ziel)
+                          for sp in spalten])
+    R.speichern(R.raster(for_zeile), BLATT, "runde2")
+
+    zimmer([(NEU, "karren_angeschlagen", -2.1, 0.0, 30), (NEU, "regal_angeschlagen", 0.0, -0.3, 0),
+            (NEU, "regal_zerbrochen", 2.0, 0.0, -12)])
+    bilder = [R.titel(R.aufnahme((0.0, 1.6, dist), (0.0, 0.8, 0.0), FOV, (854, 480)),
+                      "%d m, 854 x 480: Karren angeschlagen, Regal angeschlagen, Regal zerbrochen (Nachbau)" % dist, 16)
+              for dist in (3.0, 6.0)]
+    R.speichern(R.raster([[bilder[0]], [bilder[1]]]), BLATT, "runde2_raum")
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     wahl = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else ["uebersicht", "paare", "ansichten", "raum",
                                                                              "bestand"]
     R.einrichten(TMP)
+    if "runde2" in wahl:
+        runde2(os.path.abspath(argv[argv.index("--r1") + 1]))
+        wahl = [w for w in wahl if w != "runde2"]
     for w in wahl:
         {"uebersicht": uebersicht, "paare": paare, "ansichten": ansichten, "raum": raum, "bestand": bestand}[w]()
     shutil.rmtree(TMP, ignore_errors=True)

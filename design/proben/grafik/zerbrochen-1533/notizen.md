@@ -1,6 +1,9 @@
 # Zerbrochene Zustände zu den Props-Paketen 2, 3 und 4 (#1533)
 
-Probestück außerhalb des Spiels, noch nicht beurteilt. `zerbrochen.py` baut die Modelle aus den heilen Netzen der
+Probestück außerhalb des Spiels. Urteil zu Runde 1 (24.12.2026, „Nach Empfehlung“): angenommen sind Sarg und
+Sargstapel, Strohbett, Teller mit Krug, Betbank in beiden Stufen und der zerbrochene Karren; diese Modelle sind seit
+Runde 1 unverändert. Runde 2 (noch nicht beurteilt) ersetzt `karren_angeschlagen`, `regal_angeschlagen` und
+`regal_zerbrochen`. `zerbrochen.py` baut die Modelle aus den heilen Netzen der
 Pakete (gleiche Maler, gleiche Palette, gleiche Knotennamen und Drehpunkte), `bilder.py` die Blätter. Die Ordner
 `props-paket2-1465`, `props-paket3-1473` und `props-paket4-1516` auf diesem Branch sind Kopien der Vorlagen.
 
@@ -52,34 +55,52 @@ der Stapel ein Stück bleibt. Der Stapel führt schon die Knoten `coffin_1` bis 
 | sargstapel_zerbrochen | 970 |
 | strohbett_zerbrochen | 672 |
 | teller_zerbrochen | 432 |
-| karren_angeschlagen | 1048 |
+| karren_angeschlagen | 1052 (Runde 1: 1048) |
 | karren_zerbrochen | 1044 |
-| regal_angeschlagen | 812 |
-| regal_zerbrochen | 486 |
+| regal_angeschlagen | 880 (Runde 1: 812) |
+| regal_zerbrochen | 492 (Runde 1: 486) |
 | betbank_angeschlagen | 436 |
 | betbank_zerbrochen | 444 |
 
+## Runde 2
+
+- **Karren angeschlagen:** Das rechte Rad ist unten weggebrochen. Der Karren kippt 14 Grad um die Standfläche des
+  linken Rades und liegt rechts auf den Speichenstümpfen; rechte Deichsel abgebrochen, Felgenstück, Spaten und ein
+  Sack liegen davor.
+- **Regal angeschlagen:** Der zweite Boden ist mittig durchgebrochen und hängt als V, Schädel, Rollen und Bücher
+  liegen im Knick. Darüber fehlt die Rückwand, das Gestell ist um 4 Grad verzogen (dafür 12 Prozent schmaler, damit
+  es in der Zone des heilen Stücks bleibt).
+- **Regal zerbrochen:** zwei Stümpfe der Wangen, Böden, obere Wange und Deckel übereinander, ein Brett schräg auf der
+  Kiste, Giebel mit den Löchern obenauf, Bücher und Schädel verstreut.
+
 ## Prüfungen
 
-- `truemmer_pruefen.py` (Zone, Boden, Auflage): alle zehn Zustände OK, Vergleich gegen die heilen Stücke. In der
-  Gegenprobe wird beim Regal das angehobene Teil nicht als schwebend gemeldet (das große Oberteil berührt auch
-  angehoben noch die hohe Wange).
-- `check_closed.py`: keine offenen Kanten.
-- `textur_pruefen.py`: keine Farbe außerhalb der Palette des jeweiligen Pakets.
+- `truemmer_pruefen.py`, neu mit „Stütze“: Die Berührungspunkte müssen den Schwerpunkt von oben umschließen (bis
+  0,12 m Auskragung), und wer den Boden nicht berührt und nicht hängt, hat höchstens 0,30 m Luft unter dem
+  Schwerpunkt. Ein gemeinsam bewegtes oder verzogenes Gefüge zählt als ein Körper. Die drei neuen Zustände sind OK.
+  Die Gegenprobe (Teil nur mit dem Ende aufgelegt) schlägt am Regal an, ebenso meldet die Prüfung das Oberteil des
+  Regals aus Runde 1 (0,28 m neben der Auflage).
+- Dieselbe Prüfung meldet an angenommenen, nicht geänderten Modellen: `sarg_zerbrochen` (Deckel schwebt an einem Ende
+  über dem Kasten), `sargstapel_zerbrochen` (ein Deckel überbrückt 0,38 m), `karren_zerbrochen` (ein Teil 0,23 m neben
+  der Auflage, ein Brett 0,60 m über dem Boden), `betbank_zerbrochen` (0,30 m, knapp über der Grenze),
+  `betbank_angeschlagen` (Holm zwischen den Wangen, vermutlich gewollt genagelt; die Prüfung kennt keine Nägel).
+- `check_closed.py`: keine offenen Kanten. `textur_pruefen.py`: keine Farbe außerhalb der Palette.
 
 ## Blätter
 
-`blaetter/uebersicht.png` (alle Stände je Stück), `paar_*.png` (2 m und 9 m nebeneinander), `ansicht_*.png` (vorn,
-Seite, hinten, schräg oben), `raum.png` und `raum_zerbrochen_854x480.png` (Spielauflösung), `bestand.png` (neben den
-angenommenen Trümmern aus #1418). Alle Bilder sind Blender-Nachbauten, keine Spielbilder.
+`blaetter/runde2.png` (heil, Runde 1 und Runde 2 nebeneinander), `runde2_raum.png` (3 m und 6 m), `uebersicht.png`,
+`paar_*.png` (2 m und 9 m), `ansicht_*.png` (vorn, Seite, hinten, schräg oben), `raum.png` und
+`raum_zerbrochen_854x480.png`, `bestand.png` (neben den angenommenen Trümmern aus #1418). Alle Bilder sind
+Blender-Nachbauten, keine Spielbilder. Für `runde2.png` braucht `bilder.py` die Modelle aus Runde 1 (Commit
+07bcdd59).
 
 ## Bekannte Schwächen
 
 - Auf 9 m versinken alle Stücke im Nebel; dort unterscheidet fast nur der Umriss.
-- Teller mit Krug ist klein: auf 9 m bleiben zwei helle Flecken, Krughals und Henkel sind nur aus der Nähe zu lesen.
-- Karren und Regal angeschlagen unterscheiden sich auf 9 m nur wenig von heil (Sack und Brett, schiefer Boden); beim
-  Karren liegt das schiefe Rad vom Betrachter oft verdeckt.
-- Regal zerbrochen liest eher als eingestürztes Gerüst als als Haufen; das schräge Oberteil liegt nur an zwei Kanten auf.
+- Teller mit Krug ist klein: auf 9 m bleiben zwei helle Flecken.
+- Karren angeschlagen: Die Schieflage ist von vorn und hinten deutlich, von der Radseite kaum; dort erzählt nur das
+  unten offene Rad den Bruch.
+- Regal zerbrochen: Der Haufen ist geordneter als echter Bruch, weil er in der Tiefe von 0,47 m bleiben muss.
 - Fast alle Zustände liegen über dem Richtwert von 400 Dreiecken, weil die Teile des heilen Stücks weiterverwendet
   werden.
 
