@@ -76,6 +76,27 @@ public class FightEvasionTests
     }
 
     [Fact]
+    public void ABlowNoJumpGetsOver_IsNotJumped()
+    {
+        // In the air the bot is a little faster, which alone would carry it out: not worth a jump.
+        var choice = FightEvasion.Choose(View(Circle(0f, 0f, 1.77f, 0.3f), canDodge: false));
+
+        Assert.Equal(EvadeKind.Walk, choice!.Value.Kind);
+    }
+
+    [Fact]
+    public void ARetreat_KeepsOutOfTheCorner()
+    {
+        var foe = new Foe(new Vector2(0f, 2f), 0.4f, null);
+
+        var right = FightRetreat.Choose(Vector2.Zero, [foe], _ => true, openness: spot => spot.X > 0.1f ? 8f : 3f);
+        var left = FightRetreat.Choose(Vector2.Zero, [foe], _ => true, openness: spot => spot.X < -0.1f ? 8f : 3f);
+
+        Assert.True(right!.Value.X > 0.1f, $"{right}");
+        Assert.True(left!.Value.X < -0.1f, $"{left}");
+    }
+
+    [Fact]
     public void AWave_IsJumpedOver_NotDodged()
     {
         var wave = new WaveDanger(new Vector2(0f, 6f), 5.2f, 8f, 12f, 0.4f);

@@ -127,6 +127,40 @@ public class FightMovesTests
         Assert.DoesNotContain(play.Events.OfType<CryptWardenStruck>(), each => each.Hit);
     }
 
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.Pistol)]
+    public void TheBot_GoesRoundItsTarget_InsteadOfStanding(WeaponKind weapon)
+    {
+        var still = Sturdy with { Ghoul = Sturdy.Ghoul with { Speed = 0f, HitReach = 0.1f, AttackReach = 0.1f } };
+        var (world, play) = Hall(Kind.Ghoul, still, 3);
+        var bot = new FightBot(play, weapon, still);
+        var ghoul = world.Ghouls.Single();
+        var turned = 0f;
+        var before = Bearing(ghoul.Position, world.Player.Position);
+
+        for (var tick = 0; tick < 600; tick++)
+        {
+            play.Tick(bot.Next());
+            var now = Bearing(ghoul.Position, world.Player.Position);
+            turned += MathF.Abs(MathF.IEEERemainder(now - before, MathF.Tau));
+            before = now;
+        }
+
+        Assert.True(turned > MathF.Tau, $"went {turned:0.0} radians round in 10 s");
+    }
+
+    private static float Bearing(Vector3 centre, Vector3 point) => MathF.Atan2(point.X - centre.X, point.Z - centre.Z);
+
+    [Fact]
+    public void TheCryptWardensHits_AreNamedAsTheLastDamage()
+    {
+        Assert.Equal("warden (swing)", DamageSource.Of([new PlayerHit(0, 40), new CryptWardenStruck(1, true)]));
+        Assert.Equal("warden (ring)", DamageSource.Of([new PlayerHit(0, 25), new CryptWardenRingReleased(1, 1, 0)]));
+        Assert.Equal("Gorm (charge)", DamageSource.Of([new PlayerHit(0, 30), new GormChargeHit(1, 0)]));
+        Assert.Equal("unknown", DamageSource.Of([new PlayerHit(0, 25), new CryptWardenRingReleased(1, 0, 1)]));
+    }
+
     [Fact]
     public void TheCryptWardenInSight_IsATarget()
     {
