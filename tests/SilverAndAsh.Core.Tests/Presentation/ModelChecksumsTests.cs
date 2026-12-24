@@ -68,11 +68,13 @@ public sealed class ModelChecksumsTests : IDisposable
     [Fact]
     public void The_checked_in_list_matches_every_checked_in_model_file()
     {
-        // Renewing a model without renewing the list (tools/models/checksums.py) would leave the placeholder in the game.
+        // Renewing a model without renewing the list (tools/models/checksums.py) would leave the placeholder in the game,
+        // renewing the table of the ghoul's deaths (.bin, issue #1480) the old death.
         var folder = RepositoryFiles.Find("assets/models");
         var list = ModelChecksums.Parse(File.ReadAllText(Path.Combine(folder, ModelChecksums.FileName)));
         var files = Directory.GetFiles(folder)
-            .Where(path => path.EndsWith(".glb", StringComparison.Ordinal) || path.EndsWith(".png", StringComparison.Ordinal))
+            .Where(path => path.EndsWith(".glb", StringComparison.Ordinal) || path.EndsWith(".png", StringComparison.Ordinal)
+                || path.EndsWith(".bin", StringComparison.Ordinal))
             .ToList();
 
         Assert.Equal(files.Select(Path.GetFileName).Order(), list.Names.Order());

@@ -3,6 +3,7 @@ using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -18,8 +19,11 @@ internal interface IGhoulView
     /// <summary>Advances the animations by the real time of the last frame (<see cref="HitStop.SecondsFor"/>); the ghouls <paramref name="hold"/> holds (issue #1019) get none of it.</summary>
     void Update(HitStop hold);
 
-    /// <summary>Draws one ghoul at <paramref name="shownPosition"/> (nothing once its body is gone). Call between BeginMode3D and EndMode3D.</summary>
-    void Draw(Ghoul ghoul, Vector3 shownPosition);
+    /// <summary>
+    /// Draws one ghoul at <paramref name="shownPosition"/> in <paramref name="level"/>, whose walls its falling body keeps out of (nothing
+    /// once its body is gone). Call between BeginMode3D and EndMode3D.
+    /// </summary>
+    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level);
 
     /// <summary>
     /// The crawling of the ghoul <paramref name="ghoulId"/> as this view draws it (phase and weight), or null when the view does not
@@ -169,11 +173,11 @@ internal sealed class GhoulAnimation
 /// The ghoul as the grafikdesigner modelled it (assets/models/ghoul.glb): a gaunt human crawling on all fours, its
 /// parts turned by code (<see cref="GhoulPose"/>). Crawling, the arms reach forward in turn and the legs push; winding
 /// up, it rears up around the hip, lifts its arms and opens its jaw wide (the warning to step away); the blow throws
-/// the torso and arms forward. It flashes when hit (blood red for a headshot), flinches back, and at death it sinks
-/// and rolls onto its side - the same movements as the placeholder. While it winds up, two small boxes in its eye
-/// sockets glow blood red (issue #447); they turn with the head.
+/// the torso and arms forward. It flashes when hit (blood red for a headshot) and flinches back. It dies one of three deaths
+/// (<see cref="GhoulDeaths"/>, issue #1480); without their table it sinks and rolls onto its side as the placeholder does.
+/// While it winds up, two small boxes in its eye sockets glow blood red (issue #447); they turn with the head.
 /// </summary>
-internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader shader, TexturedModel? strongModel = null) : IGhoulView
+internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader shader, TexturedModel? strongModel, GhoulDeaths deaths) : IGhoulView
 {
     // The eye sockets, as tools/models/ghul_bau.py builds the head: centre (0, 0.81, 0.34), tilted up 14 degrees and
     // rolled 10 degrees to the side; the sockets are the dents of the ring 0.005 below the centre, 0.032 to each side.
@@ -194,17 +198,22 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private readonly Matrix4x4[] _frames = new Matrix4x4[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _shifted = new Matrix4x4[GhoulPose.Parts.Count];
 
-    public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
+    public void OnEvent(GameEvent gameEvent)
+    {
+        _animations.OnEvent(gameEvent);
+        deaths.OnEvent(gameEvent);
+    }
 
     public void Update(HitStop hold) => _animations.Update(hold);
 
     public GhoulMotion? GaitOf(int ghoulId) => _animations.GaitOf(ghoulId);
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         if (ghoul.IsGone)
         {
+            deaths.Forget(ghoul.Id);
             return;
         }
 
@@ -221,9 +230,13 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var sway = GhoulPose.Sway(motion);
 
         // The whole figure, as the placeholder: the blow carries it forward; a hit jerks it back and up a little;
-        // at death it sinks and rolls onto its side. Then turned to where it faces and put where it is.
+        // dead without a fall of its own it sinks and rolls onto its side. Then turned to where it faces and put where it is.
         var flinch = state.EasedFlinch;
         var collapse = state.EasedCollapse;
+        var place =
+            Matrix4x4.CreateScale(ghoul.SizeScale) *
+            Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
+            Matrix4x4.CreateTranslation(shownPosition);
         var figure =
             Matrix4x4.CreateRotationY(Deg(sway.RootYaw)) *
             Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f) *
@@ -231,11 +244,17 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             Matrix4x4.CreateTranslation(0f, 0f, 0.25f * state.Lunge) *
             Matrix4x4.CreateRotationZ(Deg(75f * collapse)) *
             Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -HitReaction.FlinchBack * flinch) *
-            Matrix4x4.CreateScale(ghoul.SizeScale) *
-            Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
-            Matrix4x4.CreateTranslation(shownPosition);
+            place;
 
-        model.Rig.Pose(_turns, figure, _frames);
+        if (!ghoul.IsDead)
+        {
+            model.Rig.Pose(_turns, figure, _frames);
+            deaths.Alive(ghoul, place, _frames);
+        }
+        else if (!deaths.Pose(ghoul, strong, level, place, state.Seconds, _frames))
+        {
+            model.Rig.Pose(_turns, figure, _frames);
+        }
 
         // A hit flashes over the tint of a status (the frost of Grave Chill, issue #775).
         var (colour, amount) = state.Flash > 0f
@@ -332,7 +351,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
 
     public GhoulMotion? GaitOf(int ghoulId) => null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         if (ghoul.IsGone)

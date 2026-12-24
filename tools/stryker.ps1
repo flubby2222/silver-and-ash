@@ -8,6 +8,10 @@
   Anfuehrungszeichen, Backslash am Ende, Steuerzeichen oder einem fuehrenden Minus werden
   abgelehnt (sonst koennten sie eigene Stryker-Optionen einschleusen), und ein gesetzter
   STRYKER_DASHBOARD_API_KEY wird fuer diesen Lauf entfernt.
+  TEMP und TMP zeigen waehrend des Laufs auf einen eigenen Ordner tmp/stryker-<8 Zeichen> im
+  Repository (Stryker legt dort je Lauf rund 33 MB an, Issue #1442). Das Skript entfernt ihn am
+  Ende, auch nach einem Fehler oder Strg+C; der Bericht in StrykerOutput/ bleibt. Wird der
+  Prozess hart beendet, bleibt der Ordner unter tmp/ liegen, nie in %TEMP%.
 .PARAMETER Mutate
   Teillauf: ein oder mehrere Glob-Muster fuer Core-Dateien, z. B. "**/Physics/**"
   oder "**/Door.cs". Mehrere mit Komma. Ohne Angabe: ganz Core.
@@ -40,6 +44,7 @@ function Assert-SafeValue([string]$Name, [string]$Value) {
 }
 
 . (Join-Path $PSScriptRoot 'stryker.lib.ps1')
+. (Join-Path $PSScriptRoot 'ordner-loeschen.lib.ps1')
 
 # Mit "powershell -File" kommt eine Liste als ein Text mit Kommas an; deshalb hier teilen.
 $patterns = @($Mutate | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
@@ -105,6 +110,15 @@ if ($Trocken) { Write-Host ('dotnet ' + ($strykerArgs -join ' ')); exit 0 }
 # Nie ein Dashboard-Schluessel aus der Umgebung (gilt nur fuer diesen Prozess).
 Remove-Item Env:STRYKER_DASHBOARD_API_KEY -ErrorAction SilentlyContinue
 
+# Eigener Temp-Ordner je Lauf, mit ihm alles, was Stryker, VSTest und dotnet dort anlegen. Die drei
+# letzten Variablen verhindern Build-Server, die nach dem Lauf weiterleben: Sie haetten diesen Ordner
+# als TEMP geerbt, und andere Sitzungen benutzen sie mit.
+$tempBase = Join-Path $repo 'tmp'
+$runTemp = Join-Path $tempBase ('stryker-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$runVariables = 'TEMP', 'TMP', 'TMPDIR', 'MSBUILDDISABLENODEREUSE', 'UseSharedCompilation', 'DOTNET_CLI_USE_MSBUILD_SERVER'
+$saved = @{}
+foreach ($name in $runVariables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
+
 # Stryker ordnet Treffer dem Test zu, der gerade laeuft; Dauerlauf-Tests, die ihre Laeufe nebeneinander
 # starten (SharedRuns, Issue #1161), rechnen darum unter Stryker nacheinander. Die Testprozesse erben diese
 # Variable (gemessen mit Stryker.NET 5.2: Vorlauf, Abdeckungslauf und Mutantenlaeufe).
@@ -112,6 +126,11 @@ $env:SILVERANDASH_SEQUENTIAL_RUNS = '1'
 
 Push-Location $repo
 try {
+    New-Item -ItemType Directory -Path $runTemp -Force | Out-Null
+    $env:TEMP = $env:TMP = $env:TMPDIR = $runTemp
+    $env:MSBUILDDISABLENODEREUSE = '1'
+    $env:UseSharedCompilation = 'false'
+    $env:DOTNET_CLI_USE_MSBUILD_SERVER = '0'
     dotnet tool restore
     if ($LASTEXITCODE -ne 0) { throw "dotnet tool restore ist fehlgeschlagen (Exit-Code $LASTEXITCODE), Meldung siehe oben." }
 
@@ -141,5 +160,10 @@ try {
 }
 finally {
     Pop-Location
+    foreach ($name in $runVariables) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+    if (Test-Path -LiteralPath $runTemp) {
+        $problem = Remove-OwnFolder $runTemp $tempBase
+        if ($problem) { Write-Host "WARNUNG: Der Temp-Ordner dieses Laufs liess sich nicht ganz entfernen: $runTemp ($problem)" }
+    }
 }
 exit $code

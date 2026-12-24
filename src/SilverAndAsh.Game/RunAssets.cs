@@ -41,7 +41,11 @@ internal sealed class RunAssets : IDisposable
                 Path.Combine(AppContext.BaseDirectory, "assets", "models", "ghoul_strong.glb"), GhoulPose.Parts, log));
             if (ghoulModel is not null)
             {
-                session.NewGhoulView = () => new ModelGhoulView(ghoulModel, levelShader, strongGhoulModel);
+                // The three deaths of the ghouls (issue #1480); without their table they roll onto their side as before.
+                var ghoulDeaths = GhoulDeathTable.TryLoad(
+                    Path.Combine(AppContext.BaseDirectory, "assets", "models", GhoulDeathTable.FileName), log);
+                session.NewGhoulView = () => new ModelGhoulView(
+                    ghoulModel, levelShader, strongGhoulModel, new GhoulDeaths(ghoulDeaths, session.GameWorld.Seed));
                 session.GhoulView = session.NewGhoulView();
             }
 

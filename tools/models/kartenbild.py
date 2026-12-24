@@ -212,18 +212,18 @@ def main():
     pal = palette(A.palette)
     os.makedirs(A.out, exist_ok=True)
     sc, cam = szene(W, H)
-    tmp = tempfile.mkdtemp(prefix="kartenbild")
-    for e in tabelle:
-        if nur and e["name"] not in nur:
-            continue
-        if not os.path.exists(os.path.join(A.modelle, e["modell"] + ".glb")):
-            print("kartenbild", e["name"], "uebersprungen: Modell fehlt:", e["modell"])
-            continue
-        e = dict(e); e["rand"] = e.get("rand", 3) * A.faktor
-        roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
-        bild = verkleinern(roh, A.ss, palette(A.palette, e["reihen"]) if "reihen" in e else pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
-        png_schreiben(os.path.join(A.out, e["name"] + ".png"), bild)
-        print("kartenbild", e["name"], bild.shape[1], "x", bild.shape[0], "Farben", len({tuple(p) for p in bild.reshape(-1, 4)}))
+    with tempfile.TemporaryDirectory(prefix="kartenbild") as tmp:   # verschwindet auch bei einem Abbruch (#1442)
+        for e in tabelle:
+            if nur and e["name"] not in nur:
+                continue
+            if not os.path.exists(os.path.join(A.modelle, e["modell"] + ".glb")):
+                print("kartenbild", e["name"], "uebersprungen: Modell fehlt:", e["modell"])
+                continue
+            e = dict(e); e["rand"] = e.get("rand", 3) * A.faktor
+            roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
+            bild = verkleinern(roh, A.ss, palette(A.palette, e["reihen"]) if "reihen" in e else pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
+            png_schreiben(os.path.join(A.out, e["name"] + ".png"), bild)
+            print("kartenbild", e["name"], bild.shape[1], "x", bild.shape[0], "Farben", len({tuple(p) for p in bild.reshape(-1, 4)}))
 
 
 main()
