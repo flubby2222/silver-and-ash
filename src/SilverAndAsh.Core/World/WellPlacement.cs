@@ -9,7 +9,7 @@ namespace SilverAndAsh.Core.World;
 /// seed always gives the same well. The midway teleporter comes after it and keeps clear of it (issue #979).
 /// <para>
 /// The roll is made over the cells that leave the middle of the start room open (where its teleporter stood until issue
-/// #979). So a seed keeps its well unless the teleporter beside the exit now stands in its way; then the well moves to
+/// #979). So a seed keeps its well unless the teleporter in the corner by the exit now stands in its way; then the well moves to
 /// the nearest free cell of the same room, or - if that room has none left - on to the next free cell of the list.
 /// </para>
 /// </summary>

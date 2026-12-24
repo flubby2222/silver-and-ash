@@ -5,7 +5,7 @@ namespace SilverAndAsh.Core.World;
 /// <summary>The kind of special place a teleporter stands at (issue #436). More come with new room kinds (merchant).</summary>
 public enum TeleporterSite
 {
-    /// <summary>In the start room, where every run begins: left of its exit (issue #979).</summary>
+    /// <summary>In the start room, where every run begins: in the corner right of its exit (issue #979).</summary>
     Start,
 
     /// <summary>In the room in front of the boss door, just before the boss fight - the antechamber (issue #565).</summary>
@@ -26,9 +26,8 @@ public sealed record TeleporterPlan(int X, int Z, int Room, TeleporterSite Site)
 {
     /// <summary>
     /// Where its show side looks on the ground plane (X = east, Y = south, i.e. level Z), as a unit vector - or zero for
-    /// "not turned" (the show side looks along +Z, as in the model file). Turned are the start teleporter, away from the
-    /// wall of the exit into the room (issue #979), and the boss-gate teleporter in the antechamber, towards the middle of
-    /// the room (issue #565).
+    /// "not turned" (the show side looks along +Z, as in the model file). Turned are the start teleporter (issue #979) and
+    /// the boss-gate teleporter in the antechamber (issue #565), both from their corner towards the middle of the room.
     /// </summary>
     public Vector2 Facing { get; init; }
 

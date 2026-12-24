@@ -70,11 +70,9 @@ public class TeleporterPlacementTests
                 Assert.DoesNotContain(cell, room.ChestSlots ?? []);
                 Assert.True(Steps(cell, start) >= 2, $"seed {level.Seed}: teleporter at {cell} next to the start {start}");
 
-                // The start teleporter stands beside its exit on purpose (issue #979, TeleporterSpotsTests); the others keep clear.
-                var clear = teleporter.Site == TeleporterSite.Start ? 1 : 2;
                 Assert.All(
                     level.Doors.Where(door => door.RoomA == room.Index || door.RoomB == room.Index),
-                    door => Assert.True(Steps(cell, (door.X, door.Z)) >= clear, $"seed {level.Seed}: teleporter at {cell} next to door ({door.X}, {door.Z})"));
+                    door => Assert.True(Steps(cell, (door.X, door.Z)) >= 2, $"seed {level.Seed}: teleporter at {cell} next to door ({door.X}, {door.Z})"));
             });
         });
     }

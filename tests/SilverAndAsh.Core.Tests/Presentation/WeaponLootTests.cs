@@ -15,6 +15,9 @@ public class WeaponLootTests
 
     public static TheoryData<WeaponKind> WithModel => [.. WeaponLoot.WithModel];
 
+    // The weapons with a loot file of their own (issue #999); every other one takes the model of its picture.
+    private static readonly WeaponKind[] OwnFile = [WeaponKind.Club, WeaponKind.HuntersAxe, WeaponKind.Whip];
+
     // Every corner of the shown parts of the weapon's real file, in the file's own space.
     private static List<Vector3> CornersOf(WeaponKind kind)
     {
@@ -40,16 +43,20 @@ public class WeaponLootTests
         var model = WeaponLoot.ModelOf(kind);
 
         Assert.NotNull(model);
-        Assert.Same(WeaponPicture.ModelOf(kind), model);
+        Assert.Equal(OwnFile.Contains(kind), !ReferenceEquals(WeaponPicture.ModelOf(kind), model));
         Assert.NotNull(WeaponLoot.LieOf(kind));
         Assert.Equal(model.Copies.Count, WeaponLoot.Frames(kind, CornersOf(kind)).Count);
     }
 
     [Fact]
-    public void The_silver_blade_the_rifle_the_blunderbuss_and_the_throwing_knives_lie_as_models_every_other_weapon_as_a_bar()
+    public void Every_weapon_lies_as_its_own_model_but_the_pistol_and_the_stake_crossbow_which_lie_as_bars()
     {
-        Assert.Equal([WeaponKind.SilverBlade, WeaponKind.Rifle, WeaponKind.Blunderbuss, WeaponKind.ThrowingKnives], WeaponLoot.WithModel.Order());
-        foreach (var kind in Enum.GetValues<WeaponKind>().Except(WeaponLoot.WithModel))
+        // Naming the bars: a new weapon without a loot model fails here until it gets one or is named.
+        WeaponKind[] bars = [WeaponKind.Pistol, WeaponKind.StakeCrossbow];
+
+        Assert.Equal(Enum.GetValues<WeaponKind>().Except(bars), WeaponLoot.WithModel.Order());
+        Assert.Equal(WeaponLoot.WithModel.Count(), WeaponLoot.WithModel.Select(kind => WeaponLoot.ModelOf(kind)!.File).Distinct().Count());
+        foreach (var kind in bars)
         {
             Assert.Null(WeaponLoot.ModelOf(kind));
             Assert.Null(WeaponLoot.LieOf(kind));
@@ -106,7 +113,10 @@ public class WeaponLootTests
     [Theory]
     [InlineData(WeaponKind.Rifle, WeaponLoot.RifleLength)]
     [InlineData(WeaponKind.Blunderbuss, WeaponLoot.BlunderbussLength)]
-    public void A_lying_long_weapon_has_its_length_and_stays_clear_of_the_floor_at_every_tick(WeaponKind kind, float length)
+    [InlineData(WeaponKind.Club, WeaponLoot.MeleeLength)]
+    [InlineData(WeaponKind.HuntersAxe, WeaponLoot.MeleeLength)]
+    [InlineData(WeaponKind.Whip, WeaponLoot.MeleeLength)]
+    public void A_lying_weapon_has_its_length_and_stays_clear_of_the_floor_at_every_tick(WeaponKind kind, float length)
     {
         var piece = Lying(kind);
         // The length is the longest side of the box round the laid piece before its tip is lifted (a bulky gun's
@@ -130,6 +140,40 @@ public class WeaponLootTests
         Assert.Equal(length, longest, 0.01f);
         Assert.Equal(WeaponLoot.Lowest - LootShimmer.Bob, lowestEver, 0.002f);
         Assert.True(lowestEver > LootShimmer.GlowLiftOf(LootShimmer.GlowLiftSteps - 1), $"{kind} dips to {lowestEver} m, into the glow on the floor");
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.Club, "club_drop.glb", "club_drop")]
+    [InlineData(WeaponKind.HuntersAxe, "axe_drop.glb", "axe_drop")]
+    [InlineData(WeaponKind.Whip, "whip_drop.glb", "whip_drop_b")]
+    public void A_melee_weapon_lies_as_its_own_loot_file_with_the_tip_lifted_round_its_middle(WeaponKind kind, string file, string part)
+    {
+        var model = WeaponLoot.ModelOf(kind)!;
+        var parts = GlbScene.Read(File.ReadAllBytes(RepositoryFiles.Find("assets/models/" + file))).Select(found => found.Name);
+        var corners = CornersOf(kind);
+        var frame = Assert.Single(WeaponLoot.Frames(kind, corners));
+        var copy = Assert.Single(model.Copies);
+        var turned = corners.Select(corner => Vector3.Transform(corner, copy)).ToList();
+
+        // The middle of the box round the turned file - the point the piece turns round, lifted by the tilt after.
+        Assert.True(Matrix4x4.Invert(copy, out var back));
+        var middle = Vector3.Transform(Vector3.Transform((turned.Aggregate(Vector3.Min) + turned.Aggregate(Vector3.Max)) / 2f, back), frame);
+
+        // The file's axis (+z, grip to tip) in the piece: to the side and up by the tilt of the pictures, not rolled.
+        var axis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, frame));
+        var up = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, frame));
+        var (sin, cos) = MathF.SinCos(WeaponPicture.TiltDegrees * MathF.PI / 180f);
+
+        Assert.Equal(file, model.File);
+        Assert.Equal([part], model.Parts.Select(shown => shown.Name));
+        Assert.Empty(model.Hidden);
+        Assert.Contains(part, parts);
+        Assert.Equal(cos, axis.X, 4);
+        Assert.Equal(sin, axis.Y, 4);
+        Assert.Equal(-sin, up.X, 4);
+        Assert.Equal(cos, up.Y, 4);
+        Assert.Equal(0f, middle.X, 4);
+        Assert.Equal(0f, middle.Z, 4);
     }
 
     [Fact]

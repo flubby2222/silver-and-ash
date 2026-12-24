@@ -31,7 +31,7 @@ Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine riss
 
 ## Gitter-Reise (Teleporter) (ist so)
 
-- Jede Ebene hat drei Teleporter: im Startraum links neben dem Ausgang, vor der Bosstür und in der Mitte, im Raum mit dem längsten Weg zu den beiden anderen ([Level-Format](../level-format.md), [TeleporterPlacement.cs](../../src/SilverAndAsh.Core/World/TeleporterPlacement.cs)).
+- Jede Ebene hat drei Teleporter: im Startraum in der Ecke rechts vom Ausgang, vor der Bosstür und in der Mitte, im Raum mit dem längsten Weg zu den beiden anderen ([Level-Format](../level-format.md), [TeleporterPlacement.cs](../../src/SilverAndAsh.Core/World/TeleporterPlacement.cs)).
 - Ein Teleporter wird freigeschaltet (`Teleporter.IsUnlocked`, wie: ungeprüft). Steht ein Spieler mit den Füßen darauf (`balance:teleporters.radius`, `balance:teleporters.height`), zeigt `TravelChoices` alle freigeschalteten Teleporter mit Zustand: `Here` (dieser), `Ready` (Reise möglich), `Sealed` (liegt in einem versiegelten Raum).
 - Die Reise (`Teleport`, Eingabe `TeleportTo`) geschieht nur von einem freigeschalteten Teleporter zu einem anderen freigeschalteten, bereiten; nicht, wenn der Spieler im selben Tick schlägt oder schießt, und nicht in oder aus einem versiegelten Raum. Alles andere tut nichts. Im Spiel wählt man das Ziel mit T ([Bedienung](bedienung.md)).
 

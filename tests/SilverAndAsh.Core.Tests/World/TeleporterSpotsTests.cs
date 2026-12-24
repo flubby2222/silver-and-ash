@@ -1,11 +1,12 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.World;
 
 /// <summary>
-/// The fixed places of the teleporters (issue #979): in the start room directly left of the exit, and midway in the room
+/// The fixed places of the teleporters (issue #979): in the start room in the corner right of the exit, and midway in the room
 /// farthest, by walking, from the other two.
 /// </summary>
 public class TeleporterSpotsTests
@@ -37,54 +38,156 @@ public class TeleporterSpotsTests
         return (front, (outX, outZ), ((int)MathF.Round(right.X), (int)MathF.Round(right.Z)));
     }
 
-    // The cell "left" cells left of the exit and "back" cells back into the room.
-    private static (int X, int Z) Beside(GeneratedLevel level, int left, int back)
+    // How many cells right of the exit a cell lies (negative: left of it).
+    private static int RightOfExit(GeneratedLevel level, (int X, int Z) cell)
     {
-        var (front, way, right) = Exit(level);
-        return (front.X - (right.X * left) - (way.X * back), front.Z - (right.Z * left) - (way.Z * back));
+        var (front, _, right) = Exit(level);
+        return ((cell.X - front.X) * right.X) + ((cell.Z - front.Z) * right.Z);
+    }
+
+    // The corner of the start room on the right (side 1) or left (side -1) of the exit: walked along the exit's wall.
+    private static (int X, int Z) Corner(GeneratedLevel level, int side = 1)
+    {
+        var room = StartRoom(level);
+        var (front, _, right) = Exit(level);
+        var cell = front;
+        while (room.FloorCells.Contains((cell.X + (right.X * side), cell.Z + (right.Z * side))))
+        {
+            cell = (cell.X + (right.X * side), cell.Z + (right.Z * side));
+        }
+
+        return cell;
+    }
+
+    // From the corner right of the exit: "inward" cells towards the exit and "back" cells back into the room.
+    private static (int X, int Z) FromCorner(GeneratedLevel level, int inward, int back)
+    {
+        var (_, way, right) = Exit(level);
+        var corner = Corner(level);
+        return (corner.X - (right.X * inward) - (way.X * back), corner.Z - (right.Z * inward) - (way.Z * back));
+    }
+
+    // Straight ahead of the exit at the far wall: a start of a player that is in the way of no cell tried here.
+    private static (int X, int Z) FarFromTheExit(GeneratedLevel level)
+    {
+        var room = StartRoom(level);
+        var (front, way, _) = Exit(level);
+        var cell = front;
+        while (room.FloorCells.Contains((cell.X - way.X, cell.Z - way.Z)))
+        {
+            cell = (cell.X - way.X, cell.Z - way.Z);
+        }
+
+        return cell;
     }
 
     [Fact]
-    public void The_start_teleporter_stands_directly_left_of_the_exit_and_looks_into_the_room()
+    public void The_start_teleporter_stands_in_the_corner_right_of_the_exit_and_looks_into_the_room()
     {
         var sides = new HashSet<(int X, int Z)>();
         Assert.All(Levels.Value, level =>
         {
-            var (_, way, _) = Exit(level);
+            var room = StartRoom(level);
+            var (_, way, right) = Exit(level);
             sides.Add(way);
             var start = At(level, TeleporterSite.Start);
+            var what = $"seed {level.Seed}: ({start.X}, {start.Z}), exit leads {way}";
 
-            Assert.True(Beside(level, 1, 0) == (start.X, start.Z), $"seed {level.Seed}: ({start.X}, {start.Z}), exit leads {way}");
-            Assert.Equal(new Vector2(-way.X, -way.Z), start.Facing);
+            // Right of the exit, with the wall of the exit ahead of it and the side wall to its right: the corner.
+            Assert.True(RightOfExit(level, (start.X, start.Z)) > 0, what);
+            Assert.True(room.FloorCells.Contains((start.X, start.Z)), what);
+            Assert.False(room.FloorCells.Contains((start.X + way.X, start.Z + way.Z)), what);
+            Assert.False(room.FloorCells.Contains((start.X + right.X, start.Z + right.Z)), what);
+
+            // Its show side looks into the room, away from both walls.
+            Assert.True(Vector2.Dot(start.Facing, new Vector2(way.X, way.Z)) < -0.5f, what);
+            Assert.True(Vector2.Dot(start.Facing, new Vector2(right.X, right.Z)) < -0.5f, what);
+            Assert.Equal(1f, start.Facing.Length(), 3);
         });
 
-        // The exits of the seeds lead all four ways, so "left" is checked in every direction.
+        // The exits of the seeds lead all four ways, so "right" is checked in every direction.
         Assert.Equal(4, sides.Count);
     }
 
-    // Beside the exit in this order; a cell is blocked by a chest place. -1 means to the right of the exit. The player
-    // starts at the far wall here, so only the order decides (in the built level the start takes some of these cells).
-    [Theory]
-    [InlineData("", 1, 0)]
-    [InlineData("1,0", 2, 0)]
-    [InlineData("1,0 2,0 3,0", 1, 1)]
-    [InlineData("1,0 2,0 3,0 1,1", 2, 1)]
-    [InlineData("1,0 2,0 3,0 1,1 2,1", 1, 2)]
-    [InlineData("1,0 2,0 3,0 1,1 2,1 1,2", -1, 0)]
-    [InlineData("1,0 2,0 3,0 1,1 2,1 1,2 -1,0", -2, 0)]
-    public void A_blocked_cell_beside_the_exit_passes_the_teleporter_on_in_a_fixed_order(string blocked, int left, int back)
+    [Fact]
+    public void The_corner_leaves_the_exit_and_the_start_of_a_player_free_and_holds_nothing_else()
     {
-        Assert.All(Levels.Value.Take(20), level =>
+        Assert.All(Levels.Value, level =>
+        {
+            var room = StartRoom(level);
+            var start = At(level, TeleporterSite.Start);
+            var cell = (start.X, start.Z);
+            var exit = level.Doors.Single(door => door.Joins(room.Index));
+            var what = $"seed {level.Seed}: ({start.X}, {start.Z})";
+
+            Assert.All(exit.Cells, door => Assert.True(Steps(cell, door) >= 2, what));
+            Assert.True(Steps(cell, (level.Level.PlayerStartX, level.Level.PlayerStartZ)) >= 2, what);
+            Assert.False(level.Level[start.X, start.Z].IsSolid, what);
+            Assert.DoesNotContain(cell, room.ChestSlots ?? []);
+            Assert.All(level.Chests!, chest => Assert.True(Steps(cell, (chest.X, chest.Z)) >= 2, what));
+            Assert.True(level.Well is null || Steps(cell, (level.Well.X, level.Well.Z)) >= 2, what);
+        });
+    }
+
+    // Walked through the real tick, not set there: nothing stands in the way, and on it the player can use it.
+    [Fact]
+    public void A_player_walks_from_the_start_into_the_corner_and_can_use_the_teleporter()
+    {
+        Assert.All(Enumerable.Range(0, 120), seed =>
+        {
+            var world = Catacombs.NewRun(seed, Balance.Default);
+            var teleporter = world.Teleporters.Single(t => t.Plan.Site == TeleporterSite.Start);
+            Assert.False(teleporter.IsUnlocked, $"seed {seed}: unlocked before the first step");
+
+            for (var tick = 0; tick < 600 && !teleporter.IsUnlocked; tick++)
+            {
+                var way = teleporter.Position - world.Player.Position;
+                var ground = Vector3.Normalize(new Vector3(way.X, 0f, way.Z));
+                var view = world.Player.View;
+                var move = new Vector2(Vector3.Dot(ground, view.FlatRight), Vector3.Dot(ground, view.FlatForward));
+                world.Tick(PlayerInput.None with { Move = move });
+            }
+
+            Assert.True(teleporter.IsUnlocked, $"seed {seed}: the walk never reached the teleporter");
+            Assert.Same(teleporter, world.TeleporterUnder(world.Player));
+            Assert.Contains(world.TravelChoices(world.Player), choice => ReferenceEquals(choice.Teleporter, teleporter));
+        });
+    }
+
+    // Cells counted from the corner (see FromCorner); a cell is blocked by a chest place.
+    [Theory]
+    [InlineData("", 0, 0)]
+    [InlineData("0,0", 1, 0)]
+    [InlineData("0,0 1,0", 0, 1)]
+    [InlineData("0,0 1,0 0,1", 1, 1)]
+    public void A_blocked_corner_passes_the_teleporter_on_to_the_nearest_free_cell_right_of_the_exit(
+        string blocked, int inward, int back)
+    {
+        Assert.All(Levels.Value.Take(40), level =>
         {
             var taken = blocked.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Select(pair => pair.Split(',').Select(int.Parse).ToArray())
-                .Select(pair => Beside(level, pair[0], pair[1]))
+                .Select(pair => FromCorner(level, pair[0], pair[1]))
                 .ToList();
 
-            var placed = PlaceWithChestPlaces(StartingAt(level, Beside(level, 0, 5)), taken);
+            var placed = PlaceWithChestPlaces(StartingAt(level, FarFromTheExit(level)), taken);
 
             var start = At(placed, TeleporterSite.Start);
-            Assert.Equal(Beside(level, left, back), (start.X, start.Z));
+            Assert.Equal(FromCorner(level, inward, back), (start.X, start.Z));
+        });
+    }
+
+    [Fact]
+    public void Without_a_free_cell_right_of_the_exit_the_start_teleporter_takes_the_corner_on_the_left()
+    {
+        Assert.All(Levels.Value.Take(40), level =>
+        {
+            var rightOfExit = StartRoom(level).FloorCells.Where(cell => RightOfExit(level, cell) > 0).ToList();
+
+            var placed = PlaceWithChestPlaces(StartingAt(level, FarFromTheExit(level)), rightOfExit);
+
+            var start = At(placed, TeleporterSite.Start);
+            Assert.Equal(Corner(level, side: -1), (start.X, start.Z));
         });
     }
 
@@ -93,13 +196,9 @@ public class TeleporterSpotsTests
     {
         var level = Levels.Value[0];
         var room = StartRoom(level);
-        var (front, way, right) = Exit(level);
 
-        // Every cell of the three rows along the exit's wall that is not straight ahead of the door.
-        var beside = room.FloorCells
-            .Where(cell => Math.Abs(((cell.X - front.X) * way.X) + ((cell.Z - front.Z) * way.Z)) <= 2)
-            .Where(cell => ((cell.X - front.X) * right.X) + ((cell.Z - front.Z) * right.Z) != 0)
-            .ToList();
+        // Every cell that is not straight ahead of the door.
+        var beside = room.FloorCells.Where(cell => RightOfExit(level, cell) != 0).ToList();
 
         var start = At(PlaceWithChestPlaces(level, beside), TeleporterSite.Start);
 
@@ -109,30 +208,27 @@ public class TeleporterSpotsTests
     }
 
     [Fact]
-    public void Another_door_or_the_start_of_a_player_beside_the_cell_passes_the_teleporter_on()
+    public void Another_door_or_the_start_of_a_player_beside_the_corner_passes_the_teleporter_on()
     {
         var level = Levels.Value[0];
         var room = StartRoom(level);
-        var left = Beside(level, 1, 0);
+        var corner = Corner(level);
         var (_, way, right) = Exit(level);
 
-        // A second door of the room in the side wall, next to the cell left of the exit.
-        var wall = Beside(level, 1, 0);
-        while (room.FloorCells.Contains(wall))
-        {
-            wall = (wall.X - right.X, wall.Z - right.Z);
-        }
-
+        // A second door of the room in the side wall, next to the corner.
+        var wall = (X: corner.X + right.X, Z: corner.Z + right.Z);
         var second = new LevelDoor(wall.X, wall.Z, room.Index, room.Index, RoomSide.North);
         var besideDoor = At(TeleporterPlacement.Place(level with { Doors = [.. level.Doors, second], Teleporters = null }), TeleporterSite.Start);
 
         Assert.True(Steps((besideDoor.X, besideDoor.Z), (second.X, second.Z)) >= 2, $"({besideDoor.X}, {besideDoor.Z}), door {wall}, exit {way}");
+        Assert.True(RightOfExit(level, (besideDoor.X, besideDoor.Z)) > 0);
 
-        // A player starts on the cell left of the exit.
-        var started = StartingAt(level, left) with { Teleporters = null };
+        // A player starts in the corner.
+        var started = StartingAt(level, corner) with { Teleporters = null };
         var besideStart = At(TeleporterPlacement.Place(started), TeleporterSite.Start);
 
-        Assert.True(Steps((besideStart.X, besideStart.Z), left) >= 2, $"({besideStart.X}, {besideStart.Z}), start {left}");
+        Assert.True(Steps((besideStart.X, besideStart.Z), corner) >= 2, $"({besideStart.X}, {besideStart.Z}), start {corner}");
+        Assert.True(RightOfExit(level, (besideStart.X, besideStart.Z)) > 0);
     }
 
     private static GeneratedLevel StartingAt(GeneratedLevel level, (int X, int Z) start)
