@@ -1,0 +1,90 @@
+STATS {"a": {"anteil_texel_ab_messing4": [0.101, 0.183]}, "b": {"anteil_texel_ab_messing4": [0.207, 0.302]}, "texel": {"glutbett_und_brocken": 2311, "schlitze_und_schale": 577, "davon_vorher_ab_messing5": 2862, "messing_texel": 3634}}
+PROBE size 2m a flame texel 17 mm, height of 15 texels: 24.6..41.0 px
+PROBE size 2m a flame texel 17 mm, width of 9 texels: 14.8..24.6 px
+PROBE size 2m a flame texel 18 mm, height of 15 texels: 29.1..48.5 px
+PROBE size 2m a flame texel 18 mm, width of 9 texels: 17.5..29.1 px
+PROBE size 2m a flame texel 20 mm, height of 15 texels: 30.6..50.9 px
+PROBE size 2m a flame texel 20 mm, width of 9 texels: 18.3..30.6 px
+PROBE size 2m a smoke puff a: 0.0..33.2 px
+PROBE size 2m a spark height a: 2.0..4.8 px
+PROBE size 2m a spark width a: 2.0..2.3 px
+PROBE size 2m b flame texel 15 mm, height of 15 texels: 25.5..42.5 px
+PROBE size 2m b flame texel 15 mm, width of 9 texels: 15.3..25.5 px
+PROBE size 2m b flame texel 20 mm, height of 15 texels: 42.0..57.8 px
+PROBE size 2m b flame texel 20 mm, width of 9 texels: 25.2..34.7 px
+PROBE size 2m b flame texel 22 mm, height of 15 texels: 51.0..62.4 px
+PROBE size 2m b flame texel 22 mm, width of 9 texels: 30.6..37.4 px
+PROBE size 2m b flame texel 25 mm, height of 15 texels: 46.6..64.1 px
+PROBE size 2m b flame texel 25 mm, width of 9 texels: 28.0..38.5 px
+PROBE size 2m b flame texel 33 mm, height of 15 texels: 74.2..90.7 px
+PROBE size 2m b flame texel 33 mm, width of 9 texels: 44.5..54.4 px
+PROBE size 2m b smoke puff b: 0.0..46.4 px
+PROBE size 2m b spark height b: 2.0..5.4 px
+PROBE size 2m b spark width b: 2.0..2.9 px
+PROBE size 8m a flame texel 17 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m a flame texel 17 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m a flame texel 18 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m a flame texel 18 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m a flame texel 20 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m a flame texel 20 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m a smoke puff a: 0.0..7.0 px
+PROBE size 8m a spark height a: 2.0..4.0 px
+PROBE size 8m a spark width a: 2.0..2.0 px
+PROBE size 8m b flame texel 15 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m b flame texel 15 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m b flame texel 20 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m b flame texel 20 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m b flame texel 22 mm, height of 15 texels: 15.0..15.6 px
+PROBE size 8m b flame texel 22 mm, width of 9 texels: 9.0..9.4 px
+PROBE size 8m b flame texel 25 mm, height of 15 texels: 15.0..17.3 px
+PROBE size 8m b flame texel 25 mm, width of 9 texels: 9.0..10.4 px
+PROBE size 8m b flame texel 33 mm, height of 15 texels: 19.0..23.2 px
+PROBE size 8m b flame texel 33 mm, width of 9 texels: 11.4..13.9 px
+PROBE size 8m b smoke puff b: 0.0..9.0 px
+PROBE size 8m b spark height b: 2.0..4.0 px
+PROBE size 8m b spark width b: 2.0..2.0 px
+PROBE size nah a flame texel 17 mm, height of 15 texels: 38.5..64.1 px
+PROBE size nah a flame texel 17 mm, width of 9 texels: 23.1..38.5 px
+PROBE size nah a flame texel 18 mm, height of 15 texels: 46.3..77.1 px
+PROBE size nah a flame texel 18 mm, width of 9 texels: 27.8..46.3 px
+PROBE size nah a flame texel 20 mm, height of 15 texels: 50.4..84.0 px
+PROBE size nah a flame texel 20 mm, width of 9 texels: 30.2..50.4 px
+PROBE size nah a smoke puff a: 0.0..75.5 px
+PROBE size nah a spark height a: 3.2..8.5 px
+PROBE size nah a spark width a: 3.1..4.3 px
+PROBE size nah b flame texel 15 mm, height of 15 texels: 42.1..70.2 px
+PROBE size nah b flame texel 15 mm, width of 9 texels: 25.3..42.1 px
+PROBE size nah b flame texel 20 mm, height of 15 texels: 71.5..98.4 px
+PROBE size nah b flame texel 20 mm, width of 9 texels: 42.9..59.0 px
+PROBE size nah b flame texel 22 mm, height of 15 texels: 77.0..94.1 px
+PROBE size nah b flame texel 22 mm, width of 9 texels: 46.2..56.4 px
+PROBE size nah b flame texel 25 mm, height of 15 texels: 73.5..101.1 px
+PROBE size nah b flame texel 25 mm, width of 9 texels: 44.1..60.6 px
+PROBE size nah b flame texel 33 mm, height of 15 texels: 117.0..143.0 px
+PROBE size nah b flame texel 33 mm, width of 9 texels: 70.2..85.8 px
+PROBE size nah b smoke puff b: 0.0..128.7 px
+PROBE size nah b spark height b: 3.1..9.6 px
+PROBE size nah b spark width b: 3.1..5.5 px
+PROBE effect triangles 2m ohne: up to 242 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles 2m a: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles 2m b: up to 1018 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles 8m ohne: up to 58 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles 8m a: up to 534 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles 8m b: up to 840 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles nah ohne: up to 242 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles nah a: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles nah b: up to 1018 per picture (flames, sparks, smoke, candle flames)
+PROBE triangles brazier 398
+PROBE time 1 brazier without effect at 2560 x 1440: 4.881 ms per picture (4.300..13.367)
+PROBE time 1 brazier a at 2560 x 1440: 6.257 ms per picture (4.178..10.404)
+PROBE time 1 brazier b at 2560 x 1440: 4.434 ms per picture (4.273..10.393)
+PROBE time 4 braziers without effect at 2560 x 1440: 5.422 ms per picture (4.446..6.967)
+PROBE time 4 braziers b at 2560 x 1440: 7.022 ms per picture (5.429..8.792)
+BILD helles_gold_2m_ohne {"min": 658, "mittel": 665, "max": 673, "stillstehend": 658}
+BILD helles_gold_2m_a {"min": 384, "mittel": 515, "max": 589, "stillstehend": 0}
+BILD helles_gold_2m_b {"min": 2330, "mittel": 2669, "max": 3220, "stillstehend": 475}
+BILD boden_helligkeit_ohne {"min": 87.4, "mittel": 89.2, "max": 90.3}
+BILD boden_helligkeit_a {"min": 95.5, "mittel": 97.8, "max": 100.2}
+BILD boden_helligkeit_b {"min": 104.0, "mittel": 106.9, "max": 112.7}
+BILD lichtfaktor_a {"min": 0.893, "max": 1.108}
+BILD lichtfaktor_b {"min": 0.752, "max": 1.233}
