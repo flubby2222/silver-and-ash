@@ -60,8 +60,27 @@ internal sealed class ModelCrossbowSkeletonView(TexturedModel rest, TexturedMode
     private readonly Matrix4x4[] _turns = new Matrix4x4[CrossbowSkeletonLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[CrossbowSkeletonLook.Parts.Count];
 
+    // PROBE #1264, NOT FOR MAIN: the exhibit dies 30 ticks after it is first drawn (the clip shoots at that tick).
+    private readonly TodProbe? _tod = TodProbe.FromEnvironment("SILVER_TOD_SKELETT");
+    private long? _first;
+
     public void Draw(CrossbowSkeletonStance stance, Vector3 position, Vector3 facing)
     {
+        _first ??= TodProbe.WorldTick;
+        var since = TodProbe.WorldTick - _first.Value - 30;
+        if (_tod is not null && since >= 0 && stance == CrossbowSkeletonStance.Rest)
+        {
+            var bodies = new Matrix4x4[_tod.Bodies];
+            _tod.Frames((int)since, bodies);
+            var place = ModelPlacement.Place(position, facing);
+            for (var p = 0; p < CrossbowSkeletonLook.Parts.Count; p++)
+            {
+                rest.DrawSkinned(p, bodies, _tod.BodyOfCorner(CrossbowSkeletonLook.Parts[p].Name), place);
+            }
+
+            return;
+        }
+
         var model = stance == CrossbowSkeletonStance.Announce ? announce : rest;
         _turns.AsSpan().Fill(Matrix4x4.Identity);
         model.Rig.Pose(_turns, ModelPlacement.Place(position, facing), _frames);

@@ -58,12 +58,19 @@ internal static class CryptWardenEnemyViews
     /// </summary>
     public static void DrawEnemies(this ICryptWardenView figure, IReadOnlyList<CryptWarden> wardens, CryptWardenReactions reactions, ViewCone view)
     {
+        // PROBE #1264, NOT FOR MAIN: dead wardens stay and fall by the table until they are gone.
+        foreach (var warden in wardens.Where(warden => warden.IsDead && !warden.IsGone && !warden.Emergence.IsHidden))
+        {
+            (figure as ModelCryptWardenView)?.DrawDead(warden, reactions.Of(warden.Id));
+        }
+
         foreach (var warden in wardens.Where(warden => !warden.IsDead && !warden.Emergence.IsHidden))
         {
             var shown = warden.ShownPosition;
             if (view.MaySee(shown + new Vector3(0f, CryptWardenLook.Height / 2f, 0f), CryptWardenLook.BoundingRadius))
             {
                 figure.Draw(CryptWardenSwing.TickOf(warden), warden.IsAnnouncingBlow, shown, warden.Facing, reactions.Of(warden.Id));
+                (figure as ModelCryptWardenView)?.Remember(warden);
             }
         }
     }
@@ -111,6 +118,57 @@ internal sealed class ModelCryptWardenView(TexturedModel model, LevelShader shad
         if (redEye)
         {
             model.DrawPart(EyesIndex, _frames[EyesIndex], alternate: 0);
+        }
+    }
+
+    // PROBE #1264, NOT FOR MAIN.
+    private readonly TodProbe? _tod = TodProbe.FromEnvironment("SILVER_TOD_WAECHTER");
+    private readonly Dictionary<int, Matrix4x4[]> _lastAlive = [];
+    private readonly Dictionary<int, long> _diedAt = [];
+
+    public void Remember(CryptWarden warden)
+    {
+        if (_tod is null)
+        {
+            return;
+        }
+
+        var frames = new Matrix4x4[_posed.Length];
+        CryptWardenSwing.Pose(CryptWardenSwing.TickOf(warden), _pivots, frames);
+        _lastAlive[warden.Id] = frames;
+    }
+
+    public void DrawDead(CryptWarden warden, HitReaction reaction)
+    {
+        if (_tod is null)
+        {
+            return;
+        }
+
+        if (!_diedAt.TryGetValue(warden.Id, out var died))
+        {
+            _diedAt[warden.Id] = died = TodProbe.WorldTick;
+        }
+
+        var since = (int)(TodProbe.WorldTick - died);
+        var bodies = new Matrix4x4[_tod.Bodies];
+        _tod.Frames(since, bodies);
+        var place = ModelPlacement.Place(warden.ShownPosition, warden.Facing);
+        // As the ghoul: from the pose last shown alive, the difference fades over 12 ticks.
+        var u = Math.Clamp(since / 12f, 0f, 1f);
+        var keep = 1f - (u * u * (3f - (2f * u)));
+        for (var i = 0; i < _frames.Length; i++)
+        {
+            var frame = Matrix4x4.CreateTranslation(_pivots[i]) * bodies[i];
+            if (keep > 0f && _lastAlive.TryGetValue(warden.Id, out var alive)
+                && Matrix4x4.Decompose(alive[i], out _, out var fromTurn, out var fromPlace)
+                && Matrix4x4.Decompose(frame, out _, out var toTurn, out var toPlace))
+            {
+                frame = Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(toTurn, fromTurn, keep))
+                    * Matrix4x4.CreateTranslation(Vector3.Lerp(toPlace, fromPlace, keep));
+            }
+
+            model.DrawPart(i, frame * place);
         }
     }
 
