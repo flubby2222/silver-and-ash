@@ -19,7 +19,7 @@ Jeder Tod ist für den Spieler erklärbar. Gegner kündigen ihre Angriffe sichtb
 
 Ein Treffer ist zu sehen, zu hören und am Gegner abzulesen.
 
-- Taumeln (kurz, nur durch aufgeladene Schläge) und Stun (deutlich länger, durch Waffeneffekte) sind klar zu unterscheiden; Treffer-Effekte, kurzes Anhalten beim Einschlag (nur in der Darstellung), Trefferklang je Waffe.
+- Taumeln (kurz, durch aufgeladene Schläge oder einen Boon, #1595) und Stun (deutlich länger, durch Waffeneffekte) sind klar zu unterscheiden; Treffer-Effekte, kurzes Anhalten beim Einschlag (nur in der Darstellung), Trefferklang je Waffe.
 - Gilt in beide Richtungen: Auch Schaden an einem Spieler ist deutlich zu sehen und zu hören; die Steuerung behält er dabei (siehe [trefferzustaende.md](trefferzustaende.md)).
 
 ## 3 Klinge und Schusswaffe greifen ineinander
