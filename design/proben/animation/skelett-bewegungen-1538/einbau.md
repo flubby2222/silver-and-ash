@@ -4,7 +4,7 @@ Stand: Probe. Die Bewegungen stehen in `bewegung.py` (Haltungen je Tick), die Ze
 
 ## Empfehlung
 
-**A „Knochensprung“.** Von vorn sieht man sofort, dass er nicht schießen kann: Die Armbrust fliegt am gestreckten Arm zur Seite, die Beine sind angezogen. Nach der Landung taumelt er 18 Ticks; dort holt man ihn ein. B „Flucht“ liest sich aus der Entfernung als „läuft weg“, aber die Armbrust bleibt vor dem Bauch und von vorn (beim Zurückweichen auf den Spieler zu, in der Ecke) ist der Unterschied zum Stehen kleiner.
+**A „Knochensprung“.** Von vorn sieht man sofort, dass er nicht schießen kann: Die Armbrust fliegt am gestreckten Arm zur Seite, die Beine sind angezogen. Nach der Landung taumelt er 18 Ticks; dort holt man ihn ein. B „Flucht“ liest sich nah als „läuft weg“, aber die Armbrust bleibt vor dem Bauch, und bei einem Skelett sind Rücken und Front auf Abstand kaum zu unterscheiden: Man liest nicht sicher, ob er wegläuft oder gleich anlegt.
 
 ## Knochen und Namen
 
