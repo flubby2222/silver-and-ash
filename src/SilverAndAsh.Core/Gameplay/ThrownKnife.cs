@@ -140,6 +140,9 @@ public sealed class StuckKnife
 /// </summary>
 internal sealed class ThrownKnives
 {
+    // How far behind the point a knife meets a target the zone may lie (metres): more than through the widest body.
+    private const float ZoneDepth = 3f;
+
     private readonly List<ThrownKnife> _flying = [];
     private readonly List<StuckKnife> _stuck = [];
     private int _nextId;
@@ -288,7 +291,7 @@ internal sealed class ThrownKnives
             var origin = knife.Position;
             var stone = Raycast.AgainstLevel(level, origin, knife.Direction, stretch);
             var free = stone?.Distance ?? stretch;
-            if (StrikeFirst(knife, free, targets, strike) is { } inTarget)
+            if (StrikeFirst(knife, level, free, targets, strike) is { } inTarget)
             {
                 return (inTarget, null);
             }
@@ -314,7 +317,8 @@ internal sealed class ThrownKnives
 
     // Every target on the next `free` metres of the knife's line, nearest first: the first whose hit counts keeps the
     // knife - it is returned as it sticks there. Null if none does.
-    private static StuckKnife? StrikeFirst(ThrownKnife knife, float free, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike)
+    private static StuckKnife? StrikeFirst(
+        ThrownKnife knife, Level level, float free, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike)
     {
         var origin = knife.Position;
         foreach (var (target, distance) in targets.Where(candidate => candidate.IsHittable)
@@ -325,7 +329,8 @@ internal sealed class ThrownKnives
             .ToList())
         {
             var point = origin + knife.Direction * distance;
-            if (strike(knife, target, target.ZoneAt(point)))
+            var clear = Raycast.AgainstLevel(level, point, knife.Direction, ZoneDepth)?.Distance ?? ZoneDepth;
+            if (strike(knife, target, target.ZoneAlong(point, knife.Direction, clear)))
             {
                 knife.Position = point;
                 return new StuckKnife(knife.Id, knife.Weapon, target, point, knife.Direction);

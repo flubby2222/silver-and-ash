@@ -22,9 +22,6 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
 
     private const float FlashSeconds = 0.12f;
 
-    // Turns of the whirled chain while he winds up the swing; it ends where the sweep begins (his left).
-    private const float WhirlTurns = 2f;
-
     // At rest the chain hangs from his fist to the floor and lies there this far (metres), out and forward.
     private const float DragLength = 1.1f;
 
@@ -50,7 +47,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     private static readonly HashSet<int> Phase2Parts =
         [GormPose.IndexOf(GormPose.Torso), GormPose.IndexOf(GormPose.Head), GormPose.IndexOf(GormPose.Jaw)];
 
-    private readonly GormJoint[] _joints = new GormJoint[GormPose.Parts.Count];
+    private readonly GormAnimator _animator = new();
     private readonly Matrix4x4[] _turns = new Matrix4x4[GormPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[GormPose.Parts.Count];
     private readonly Matrix4x4[] _shifted = new Matrix4x4[GormPose.Parts.Count];
@@ -85,6 +82,14 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         }
     }
 
+    public void Tick(Gorm? gorm)
+    {
+        if (gorm is not null)
+        {
+            _animator.Tick(gorm);
+        }
+    }
+
     public void Update(Gorm? gorm, float frameSeconds)
     {
         if (_dead || gorm is { IsDead: true })
@@ -108,21 +113,20 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         var pace = gorm.State == GormState.Charging ? _walkPace : speed;
         _walkPace = gorm.State == GormState.Charging ? _walkPace : speed;
         _stridePhase += pace * frameSeconds * 1.6f * MathF.PI;
-        var motion = GormMotion.Of(gorm, _stridePhase, MathF.Min(1f, speed));
+        var motion = _animator.Timed(GormMotion.Of(gorm, _stridePhase, MathF.Min(1f, speed)));
         if (dead)
         {
-            motion = motion with { State = GormState.Recovering, Attack = null, SwingAngle = null, Stride = 0f };
+            motion = GormAnimator.Dead(motion);
         }
 
         var fall = GormCorpse.Eased(_fall);
+        var lift = _animator.Turns(model.Rig, motion, _turns);
         var figure =
             Matrix4x4.CreateRotationX(-GormCorpse.FallAngle * fall) *
-            Matrix4x4.CreateTranslation(0f, (GormCorpse.Lift * fall) + GormPose.FigureLift(model.Rig, motion), 0f) *
+            Matrix4x4.CreateTranslation(0f, (GormCorpse.Lift * fall) + lift, 0f) *
             Matrix4x4.CreateRotationY(MathF.Atan2(gorm.Facing.X, gorm.Facing.Z)) *
             Matrix4x4.CreateTranslation(gorm.Position);
 
-        GormPose.Joints(motion, _joints);
-        GormPose.Turns(_joints, _turns);
         model.Rig.Pose(_turns, figure, _frames);
 
         // A hit flash tints everything and wins over the glow of the club and the hook. Without one the tint of a status
@@ -197,14 +201,13 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             GormChain.Lay(fist, GormChain.HookEye(end, along), _links);
             hook = GormChain.HookAt(end, along, Vector3.UnitY);
         }
-        else if (!dead && motion is { State: GormState.WindingUp, Attack: GormAttack.Swing, Progress: >= GormPose.SwingArmRaised })
+        else if (!dead && GormStrikes.WhirlAngle(motion) is { } whirled)
         {
-            // Arm raised: whirled above his head, as long as the swing will reach; two turns, ending at his left where
-            // the sweep begins. (While he raises the arm the chain still hangs, as at rest.)
-            var whirl = (motion.Progress - GormPose.SwingArmRaised) / (1f - GormPose.SwingArmRaised);
-            var angle = (-MathF.PI / 2f) - ((1f - whirl) * WhirlTurns * 2f * MathF.PI);
+            // Arm raised: whirled above his head, as long as the swing will reach, ending at his left where the sweep
+            // begins; in the last ticks the arm (GormStrikes) draws it down to the height it sweeps at. (While he raises
+            // the arm the chain still hangs, as at rest.)
             var right = new Vector3(-gorm.Facing.Z, 0f, gorm.Facing.X);
-            var direction = (gorm.Facing * MathF.Cos(angle)) + (right * MathF.Sin(angle));
+            var direction = (gorm.Facing * MathF.Cos(whirled)) + (right * MathF.Sin(whirled));
             var end = GormChain.WhirlEnd(gorm.Position, fist, direction, gorm.SwingArea.Reach);
             var along = Vector3.Normalize(end - fist);
             GormChain.Lay(fist, GormChain.HookEye(end, along), _links);

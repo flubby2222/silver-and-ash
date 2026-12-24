@@ -216,7 +216,7 @@ public sealed partial class GameWorld
             .OrderBy(hit => hit.Distance)
             .ToList())
         {
-            var zone = target.ZoneAt(origin + direction * distance!.Value);
+            var zone = target.ZoneAlong(origin + direction * distance!.Value, direction, reach - distance.Value);
             if (Damage(target, new Hit(weapon, zone, values.Damage), attacker, kills, out var dealt))
             {
                 struck.Add(target, dealt);
