@@ -117,14 +117,15 @@ public sealed class EnemyTremble(TrembleBalance balance)
             return Vector3.Zero;
         }
 
+        // Decided in the first frame after the hit, as the hit reaction decides whether it takes it - also while a swing is
+        // still on its way.
+        state.Shoves ??= !reacts;
         var length = StepOf(state.Heavy).Ticks;
         if (state.Lead > 0f || state.Ticks <= 0f || state.Ticks >= length)
         {
             return Vector3.Zero;
         }
 
-        // Decided in the first frame it shows, when the hit reaction decides whether it takes the hit.
-        state.Shoves ??= !reacts;
         var forward = Vector3.Normalize(facing with { Y = 0f });
         var side = new Vector3(-forward.Z, 0f, forward.X);
         var shove = state.Shoves.Value ? ShoveShare(state.Ticks) : 0f;
