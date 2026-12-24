@@ -73,8 +73,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 87 | Die Fledermaus kündigt das Speien an: Sie wickelt sich in ihre Flügel und reißt sie mit dem Schuss auf (vorläufig). | #1482 | Spiel, Fledermäuse aus 5 bis 10 m speien lassen, auch währenddessen treffen, betäuben und töten | Erkennst du rechtzeitig, dass sie speit, und passt das Aufreißen zum Schuss, auch wenn sie direkt danach kreischt und herabstürzt (etwa jeder vierte Schuss)? | offen | |
 | 88 | Ghule sterben auf drei Arten: Sie sacken zusammen, greifen ein letztes Mal nach vorn oder werden weggeschlagen (vorläufig). | #1480 | Spiel, mehrere Ghule erlegen, auch dicht an einer Wand, dazu einen starken | Fallen sie auf drei verschiedene Arten, wirkt der Übergang aus der Bewegung flüssig, und bleibt der Körper aus der Wand heraus? | offen | |
 | 89 | Hieb des Ghuls: Die Arme schlagen in dem Moment auf den Boden, in dem der Schaden fällt. Danach liegt er 0,6 s offen und stemmt sich zurück. | #1481 | Spiel, beide Ghule zuschlagen lassen und ausweichen; auch mitten im Schlag betäuben und töten | Siehst du, wann der Hieb trifft und wann du gefahrlos zurückschlagen kannst, und bleibt die Bewegung bei Betäubung und Tod ohne Sprung? | offen | |
-| 95 | Flammen und Reif sitzen am starken Ghul auf dem Körper; vorher standen die Flammen als zwei Säulen neben ihm. | #1502 | Spiel, starken Ghul mit Cleansing Flame und mit Grave Chill treffen und zuschlagen lassen | Sitzen Flammen und Reif beim Ausholen, Zuschlagen und Erholen auf dem Körper? Stört dich, dass die Flammen an den Unterarmen beim Niederschlagen kurz daneben sitzen? | offen | |
-| 97 | Stirbt ein Ghul am Bosstor, liegt seine Leiche neben dem Stein statt darin. | #1501 | Spiel, Ghule in der offenen Toröffnung und dicht vor den Pfeilern des Tors erlegen | Liegt der Körper ganz außerhalb des Steins, und rutscht er dorthin, ohne dass es wie ein Sprung aussieht? | offen | |
+| 95 | Flammen und Reif sitzen am starken Ghul auf dem Körper; vorher standen die Flammen als zwei Säulen neben ihm. | #1502 | `dotnet run --project src/SilverAndAsh.Game -- --give rifle:flame --give club:chill` (Gewehr mit Flame, Keule mit Chill): starken Ghul mit beiden treffen und zuschlagen lassen | Sitzen Flammen und Reif beim Ausholen, Zuschlagen und Erholen auf dem Körper? Stört dich, dass die Flammen an den Unterarmen beim Niederschlagen kurz daneben sitzen? | offen | |
 
 **Neu aus dem Spieltest vom 2026-12-19** (keine Zeile der Liste, eigene Issues): „Gorms hitbox stimmt nicht, nachdem er die schockwelle ausgelöst hat (sitzt in der hocke) - ist von der seite invincible“ → #1249; „kann man über gorms kettenschwung springen? - Sollte man.“ → #1252. Zu den übrigen offenen Zeilen gab es an diesem Tag kein Urteil; sie bleiben offen.
 
@@ -161,6 +160,7 @@ Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spi
 | Datensicherung: Abbruch bei Ziel in der Quelle, strengere Bereinigung | #1184 | Werkzeug außerhalb des Spiels |
 | Startoption `--hidden`: Fotos, Clips und Bildzeit ohne sichtbares Fenster, ohne Zugriff auf den Datenordner des Spielers | #1434 | Werkzeug; im Spiel ändert sich nichts |
 | Werkzeuge räumen ihre Temp-Ordner selbst weg; `tools/leere-temp-ordner.ps1` zählt die leeren | #1442 | Werkzeug; im Spiel ändert sich nichts |
+| Leiche eines Ghuls am Bosstor liegt neben dem Stein statt darin | #1501 | Im heutigen Spiel nicht erreichbar: Am Bosstor stehen keine Ghule. Vorsorge für die Props (#1007) |
 
 ## Erledigt
 
