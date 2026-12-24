@@ -110,7 +110,7 @@ internal sealed class DyingGhoul
     /// <summary>All corners of a part with these frames.</summary>
     public Vector3[] CornersAt(int part, Matrix4x4 frame) => [.. Corners[part].Select(corner => Vector3.Transform(corner, frame))];
 
-    /// <summary>How deep the body is in walls, columns or stairs, in millimetres, at its corners and half way along its edges.</summary>
+    /// <summary>How deep the body is in walls, columns, stairs or the stone of a boss portal, in millimetres, at its corners and half way along its edges.</summary>
     public float DepthInStone(Level level, ReadOnlySpan<Matrix4x4> toWorld)
     {
         var deepest = 0f;
@@ -128,7 +128,51 @@ internal sealed class DyingGhoul
         return deepest * 1000f;
     }
 
-    private static float Depth(Level level, Vector3 point)
+    private static float Depth(Level level, Vector3 point) => MathF.Max(DepthInWallOrRound(level, point), DepthInPortal(level, point));
+
+    // In the stone of a portal: the shortest flat way - tried in 16 directions, 5 mm by 5 mm - to where is neither its stone
+    // nor a wall. A point over its stone or between it is not in it.
+    private static float DepthInPortal(Level level, Vector3 point)
+    {
+        const float Step = 0.005f;
+        if (!IsPortalStone(level, point))
+        {
+            return 0f;
+        }
+
+        var least = 3f;
+        for (var turn = 0; turn < 16; turn++)
+        {
+            var direction = new Vector3(MathF.Cos(turn * MathF.Tau / 16f), 0f, MathF.Sin(turn * MathF.Tau / 16f));
+            for (var way = Step; way < least; way += Step)
+            {
+                var at = point + (direction * way);
+                var (x, z) = Level.ToGrid(at.X, at.Z);
+                if (!level[x, z].IsSolid && !IsPortalStone(level, at))
+                {
+                    least = way;
+                    break;
+                }
+            }
+        }
+
+        return least;
+    }
+
+    private static bool IsPortalStone(Level level, Vector3 point)
+    {
+        for (var i = 0; i < level.Portals.Count; i++)
+        {
+            if (level.Portals[i].Contains(point))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static float DepthInWallOrRound(Level level, Vector3 point)
     {
         var flat = new Vector2(point.X, point.Z);
         var round = MathF.Max(
