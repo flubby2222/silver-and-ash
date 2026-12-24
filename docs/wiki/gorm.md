@@ -8,7 +8,7 @@ Gelesen wurden [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), [Gorm.Ch
 
 Gorm weiß immer, wo die Spieler sind; er hat keine Sichtweite und zielt auf den nächsten lebenden Spieler (`EnemySteering.NearestLiving`). Zustände: `Walking`, `WindingUp`, `Slamming`, `Throwing`, `Swinging`, `Charging`, `Stuck`, `Recovering`, `Roaring`.
 
-- **Gehen:** auf das Ziel zu mit `balance:gorm.speed`, bis `balance:gorm.stopDistance`. Betäubung hält ihn nur kurz auf (siehe [Trefferzustände](trefferzustaende.md): `balance:statusEffects.stun.gormStaggerSeconds`, danach Immunität `.gormImmuneSeconds`); sie wirkt nur während des Gehens, ein Ausholen, ein Angriff und eine Pause laufen weiter. Grabeskälte macht ihn langsamer.
+- **Gehen:** auf das Ziel zu mit `balance:gorm.speed`, bis `balance:gorm.stopDistance`. Betäubung und Grabeskälte machen nur dieses Gehen langsamer (siehe [Trefferzustände](trefferzustaende.md): `balance:statusEffects.stun.gormSlow`, `balance:statusEffects.graveChill.gormSlow`; zugleich gilt die stärkere); er bleibt davon nie stehen, ein Ausholen, ein Angriff und eine Pause laufen gleich schnell.
 - **Auswahl des Angriffs** (`ChooseAttack`): Im Nahbereich (`balance:gorm.nearRange`) Hammer oder Kettenschwung, zufällig, nie derselbe wie zuletzt. Im Fernbereich (`balance:gorm.farRange`) der Haken, wenn er nicht der letzte war und freie Linie zum Ziel besteht. Wer lange verfolgt wird, ohne dass ein Angriff kam, bekommt trotzdem einen Haken (`balance:gorm.chaseThrowTime`, Warnung `chaseWarnTime`; `ChaseThrow`).
 - **Pause:** Nach jedem Angriff `balance:gorm.pauseTime`.
 
@@ -32,7 +32,7 @@ Fällt seine Gesundheit auf `balance:music.tensionHealth` (Anteil der maximalen)
 
 Seine Antwort auf Abstand. Er kommt, wenn seit dem letzten Lauf `balance:gorm.chargeCooldown` vergangen ist, das Ziel in Sicht und höchstens `balance:gorm.chargeRange` entfernt ist und weiter als `balance:gorm.chargeMinDistance` steht. Der erste nach dem Brüllen kommt auch aus der Nähe und warnt `balance:gorm.chargeWindUp` (in Phase 2 nicht verkürzt). Spätere warnen nur `balance:gorm.chargeRepeatWindUp` (Stand: 0, er rennt also aus dem Gehen los).
 
-- **Lauf:** mit `balance:gorm.chargeSpeed`; er dreht höchstens `balance:gorm.chargeTurnRate` Grad je Sekunde mit. Ein Schritt oder Dash zur Seite lässt ihn vorbeilaufen. Grabeskälte bremst ihn dabei nicht, Betäubung bricht den Lauf nicht ab.
+- **Lauf:** mit `balance:gorm.chargeSpeed`; er dreht höchstens `balance:gorm.chargeTurnRate` Grad je Sekunde mit. Ein Schritt oder Dash zur Seite lässt ihn vorbeilaufen. Grabeskälte und Betäubung bremsen ihn dabei nicht und brechen den Lauf nicht ab.
 - **Säulen:** Er läuft durch sie hindurch, jede berührte Säule bricht sofort.
 - **Ende auf einem Spieler:** Schaden `balance:gorm.chargeDamage` und ein Stoß von ihm weg (`balance:gorm.chargeKnockback` in `.chargeKnockbackTime`). Getroffen wird vorn mit dem Körper und auf der Keulenseite auch mit den Armen (`balance:gorm.chargeClubReach`).
 - **Ende an Wand oder Hindernis:** Eine kleine Druckwelle läuft von ihm aus, bis `balance:gorm.chargeCrashRadius`, mit Tempo, Schaden und Höhe der Hammerwelle; eine stehende Säule deckt.

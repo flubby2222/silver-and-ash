@@ -8,7 +8,7 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 
 | Zustand | Im Spiel? | Auslöser | Wirkt auf |
 | --- | --- | --- | --- |
-| Stun (Betäubung) | ja | zufälliger Waffeneffekt | Ghul, Fledermaus, Gruftwächter; Gorm nur als kurzes Taumeln |
+| Stun (Betäubung) | ja | zufälliger Waffeneffekt | Ghul, Fledermaus, Gruftwächter; Gorm wird nur langsamer |
 | Zurückschleudern | ja | Keule (Aufladung zählt) | Ghul, Fledermaus, Ghul-Variante; nicht Gorm, nicht Gruftwächter |
 | Heranziehen | ja | Peitsche | wie Zurückschleudern (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
@@ -23,23 +23,23 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 - Stun ist ein Statuseffekt (`StatusKind.Stun`) und einer von fünf Effekten, die eine gefundene Waffe tragen kann: [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs) (Liste `Choosable`). Die Startwaffen tragen nie einen Effekt.
 - Anteil der gefundenen Waffen mit Effekt: `balance:statusEffects.weaponShare` (Stand: 0.3). Die Chance je Treffer hängt von der Güte der Waffe ab: `balance:statusEffects.weaponHitChance.common`, `.rare`, `.epic`, `.legendary`, `.vampiric` (Stand: 0.1, 0.15, 0.2, 0.225 vorläufig, 0.25). Beide Würfe laufen mit eigenen Zufallsströmen aus dem Seed der Welt (`WeaponEffects.RollFind`, `RollHit`).
 - Ein Nahkampfschlag ruft zuerst Schaden, dann Zurückschleudern und Heranziehen auf, danach würfelt er den Waffeneffekt für jeden getroffenen, noch lebenden Gegner einzeln (`SetOffWeaponEffect`, `SetOffForEachHit`; trifft ein Schwung drei Ghule, wird dreimal gewürfelt; bei mehreren Treffern auf denselben Gegner, etwa Schrot, wird je Treffer gewürfelt und der Effekt höchstens einmal gesetzt; `Leech` würfelt auch für getötete Gegner): `StrikeWithMelee` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs).
-- Dauer: `balance:statusEffects.stun.seconds` (Stand: 0.5 s, höchstens 5). Trifft Stun einen Gegner, der schon betäubt ist, bleibt die längere der beiden Restzeiten ([StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)); sie addiert sich nicht.
+- Dauer: `balance:statusEffects.stun.seconds` (Stand: 1.5 s, vorläufig, höchstens 5). Trifft Stun einen Gegner, der schon betäubt ist, bleibt die längere der beiden Restzeiten ([StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)); sie addiert sich nicht.
 - Betäubte Gegner stehen still und greifen nicht an:
   - Ghul: ein Ausholen wird abgebrochen (`BeStunned`), der Ghul läuft danach wieder los: [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs).
   - Fledermaus: Spucken, Kreischen und Sturzflug werden abgebrochen: [Bat.cs](../../src/SilverAndAsh.Core/Gameplay/Bat.cs).
   - Gruftwächter: ein Ausholen wird abgebrochen: [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs).
-- Ob Stun auch tote Gegner, den Egel-Effekt (`Leech`) oder Immune trifft, regelt `ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs): tote Gegner, `Leech` und eine Dauer von 0 (Gorm in der Immunität nach dem Taumeln) bekommen keinen Effekt.
+- Ob Stun auch tote Gegner, den Egel-Effekt (`Leech`) oder Immune trifft, regelt `ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs): tote Gegner und `Leech` bekommen keinen Effekt. Eine Schonzeit nach einem Stun gibt es bei keinem Gegner: Ein neuer Treffer setzt die Zeit neu (Messung je Waffe in [docs/balancing.md](../balancing.md), Schonzeit: Issue #1088).
 - Darstellung: drei Funken in Plus-Form über dem Gegner ([StunLook.cs](../../src/SilverAndAsh.Core/Presentation/StunLook.cs), gezeichnet in [StatusView.cs](../../src/SilverAndAsh.Game/Rendering/StatusView.cs)).
 
-### Gorm: kurzes Taumeln statt Stun
+### Gorm: langsamer statt stehen
 
-Gorm reagiert auf Stun anders ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs), `StatusTicksOn` ruft `Stun.LandOnGorm`; [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs)):
+Gorm bleibt vom Stun nicht stehen (Issue #1594; [GormPace.cs](../../src/SilverAndAsh.Core/Gameplay/GormPace.cs), aufgerufen in `Walk` von [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)):
 
-- Er bleibt nur `balance:statusEffects.stun.gormStaggerSeconds` stehen (Stand: 0.2 s) und beginnt in der Zeit keinen neuen Angriff; ein schon begonnenes Ausholen, ein Angriff und eine Pause laufen weiter, als wäre nichts geschehen (`WalkUnlessStaggering` in [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
-- Danach ist er `balance:statusEffects.stun.gormImmuneSeconds` lang immun gegen neue Betäubung (Stand: 5 s).
-- Er hat kein Zurückschleudern (`Knockback => null` in [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
+- Er geht für die Dauer des Stuns um `balance:statusEffects.stun.gormSlow` langsamer (Stand: 20 %). Ausholen, Angriffe, Pausen und der Sturmangriff bleiben gleich schnell.
+- Grabeskälte bremst ihn um `balance:statusEffects.graveChill.gormSlow` (Stand: 20 %). Beides zugleich addiert sich nicht, die stärkere Verlangsamung gilt.
+- Er hat keine Schonzeit gegen neue Betäubung und kein Zurückschleudern (`Knockback => null` in [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 
-Das ist das einzige Taumeln im Spiel. Ein Taumeln als eigener Zustand für alle Gegner gibt es noch nicht.
+Ein Taumeln gibt es zurzeit bei keinem Gegner; es ist geplant (Issue #1086).
 
 ### Zurückschleudern
 
@@ -84,11 +84,11 @@ Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonder
 
 Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Es ist **nichts davon im Code nachweisbar** (kein Treffer für ein Taumeln durch Aufladung, keinen Konter, keinen Wandschaden in `src/`).
 
-- **Taumeln durch Aufladung** (Issue #1086): Die Chance ist die Aufladung des Schlags (0 % ohne, 100 % voll, linear), gewürfelt mit dem Seed im Spielzustand. Gleiche Regel für Klinge, Keule, Axt und Peitsche; Fernwaffen lösen kein Taumeln aus. Der Gegner steht kurz (vorläufig 0,3 s, Gorm 0,2 s). Danach gilt eine Schonzeit ohne neues Taumeln: 1,5 s für normale Gegner, 5 s für Gorm; in der Schonzeit gibt es auch keinen Konter. "Schonzeit" ist der geplante Begriff; was Gorm heute hat, heißt im Code Immunität (`gormImmuneSeconds`).
+- **Taumeln durch Aufladung** (Issue #1086): Die Chance ist die Aufladung des Schlags (0 % ohne, 100 % voll, linear), gewürfelt mit dem Seed im Spielzustand. Gleiche Regel für Klinge, Keule, Axt und Peitsche; Fernwaffen lösen kein Taumeln aus. Der Gegner steht kurz (vorläufig 0,3 s, Gorm 0,2 s). Danach gilt eine Schonzeit ohne neues Taumeln: 1,5 s für normale Gegner, 5 s für Gorm; in der Schonzeit gibt es auch keinen Konter. "Schonzeit" ist der geplante Begriff; heute hat kein Gegner eine (Gorms frühere Werte sind mit Issue #1594 entfallen, #1086 legt eigene an).
 - **Konter** (Issue #1087, ersetzt die Parade aus Issue #1085): Wer einen Gegner beim Ausholen (rote Augen) ins Taumeln bringt, bricht den Angriff ab und schleudert ihn zurück. Strecke: ein eigener Wert für alle Nahkampfwaffen, vorläufig 3 m beim Ghul; die Gegner-Faktoren gelten; bei der voll aufgeladenen Keule gilt der größere der beiden Werte. Schwere Gegner fliegen verkürzt (vorläufig ein Viertel; Deutung der Leitung, vom Menschen mit "Stimmt so" bestätigt). Gorm taumelt nur, sein Angriff läuft weiter. Zurückschleudern allein bricht keinen Angriff ab.
-- **Gegnerklassen laut Plan**: leicht (Ghul, Fledermaus): Taumeln, Stun, Zurückschleudern, Konter. Schwer (Gruftwächter, großer Ghul, Armbrust-Skelett): Taumeln, Stun, Konter, verkürztes Zurückschleudern. Boss (Gorm): Taumeln; der Stun verlangsamt ihn nur (#1594).
+- **Gegnerklassen laut Plan**: leicht (Ghul, Fledermaus): Taumeln, Stun, Zurückschleudern, Konter. Schwer (Gruftwächter, großer Ghul, Armbrust-Skelett): Taumeln, Stun, Konter, verkürztes Zurückschleudern. Boss (Gorm): Taumeln; der Stun verlangsamt ihn nur (seit #1594 im Spiel).
 - **Wandschaden und Mitreißen** (Issue #1035): fester kleiner Schaden beim Aufprall auf Wand oder Säule; trifft der Gegner einen anderen, nehmen beide Schaden, ohne Kettenreaktion.
-- **Stun bleibt** als Statuseffekt mit dem zufälligen Waffeneffekt, wird aber länger (1,5 s) und verlangsamt Gorm künftig nur, statt ihn anzuhalten (Issue #1594, beschlossen am 2026-12-24).
+- **Stun bleibt** als Statuseffekt mit dem zufälligen Waffeneffekt; seit Issue #1594 dauert er 1,5 s und verlangsamt Gorm nur, statt ihn anzuhalten.
 - **Nicht aus der Combo:** Abwechselnde Treffer lösen kein Taumeln aus. Ein Boon soll die Chance erhöhen (Issue #1595).
 - **Reihenfolge laut Plan**: #1086, #1087, #1089 (Bild für das Taumeln), #1035, #1088 (Werte prüfen), danach ein Video.
 
