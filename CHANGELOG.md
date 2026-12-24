@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Die Platte C: wird geprüft und bleibt freier (#1596, #1563, Werkzeug):** `tools/platte-pruefen.ps1` meldet freien Platz und größte Verursacher; unter 10 GB sperrt ein Hook schwere Befehle und neue Agenten. Bash-Befehle und unsere Werkzeuge legen Temp-Dateien in `tmp/` des Arbeitsordners ab, `leere-temp-ordner.ps1` entfernt auch alte Protokolle von dotnet. Ursachen und Aufräumen: `docs/platte-c.md`.
+
 ### Geändert
 - **Jagdaxt: neues Modell, echte Hand, neuer Hieb (#1541, #1448, #1064, #1103):** Die Hunting Axe ist jetzt die überholte Fassung „A mit Haken“ und steckt in einer geschlossenen Faust. Der Hieb spaltet von oben nach vorn: Trifft er, bleibt die Axt kurz stecken und wird losgehebelt; geht er ins Leere, läuft sie durch. Aufleuchten, Trefferton, Lebensbalken und Umfallen kommen erst, wenn die Schneide ankommt (gut 8 Ticks nach dem Klick), nur bei der Axt: Auch ein getöteter Gegner steht so lange mit seinem Balken da, eine Fledermaus hängt so lange in der Luft. Nur Gorm fällt noch sofort (#1558). Schaden, Reichweite und Trefferzeit in den Regeln sind unverändert. Kartenbild und HUD-Zeichen zeigen das neue Modell.
 
