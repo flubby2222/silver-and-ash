@@ -58,7 +58,9 @@ internal static class FightEvasion
         // Nothing walks clear: the way that is hit latest.
         var latest = walks.Max(each => each.Hit!.Value);
         var wait = Best(view, walks.Where(each => each.Hit!.Value >= latest - 0.001f))!.Value;
-        if (latest > LeadTime)
+        // Also while all that is about to hit cannot be paid off yet (a charge that has not set off).
+        if (latest > LeadTime
+            || view.Dangers.Where(each => each.HitAt(wait.Motion) <= LeadTime).All(each => each.TooEarlyToPay))
         {
             return new(wait.Direction, EvadeKind.Walk, true);
         }

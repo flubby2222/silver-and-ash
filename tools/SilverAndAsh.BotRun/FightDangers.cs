@@ -25,6 +25,9 @@ internal abstract record Danger
 
     /// <summary>True when being off the ground can help: a jump is only worth its stamina then.</summary>
     public virtual bool IsJumpable => false;
+
+    /// <summary>True while a jump or a dodge paid for now would be wasted: the bot goes on walking and pays later.</summary>
+    public virtual bool TooEarlyToPay => false;
 }
 
 /// <summary>
@@ -172,19 +175,30 @@ internal sealed record FlyerDanger(
 }
 
 /// <summary>
-/// Gorm's charge: from <paramref name="Position"/> along <paramref name="Facing"/>, turning after the body by at most
-/// <paramref name="TurnRate"/> (radians per second). His body hits, and ahead of his shoulders on his left side his club
-/// arm (<paramref name="ClubReach"/> beside his line). It starts in <paramref name="In"/> seconds.
+/// Gorm's charge from <paramref name="Position"/>. It starts in <paramref name="In"/> seconds: until then he turns with
+/// the body, so he sets off towards where it is then. A run already going (<paramref name="In"/> 0) heads along
+/// <paramref name="Facing"/>. While he runs he turns after the body by at most <paramref name="TurnRate"/> (radians per
+/// second). His body hits, and ahead of his shoulders on his left side his club arm (<paramref name="ClubReach"/> beside
+/// his line).
 /// </summary>
 internal sealed record ChargeDanger(
     Vector2 Position, Vector2 Facing, float Speed, float TurnRate, float ClubReach, float In, float For) : Danger
 {
     private const float ContactMargin = 0.1f;
 
+    /// <summary>
+    /// How long before he sets off the bot may dodge at the earliest (seconds). He turns with the body until then, so of
+    /// a dodge started earlier only what is left after that takes it out of his way.
+    /// </summary>
+    public const float StepWindow = 0.15f;
+
+    public override bool TooEarlyToPay => In > StepWindow;
+
     public override float? HitAt(FightMotion motion)
     {
         var position = Position;
-        var facing = Facing;
+        var aim = In > 0f ? motion.At(In).Position - Position : Vector2.Zero;
+        var facing = aim.LengthSquared() > 1e-4f ? Vector2.Normalize(aim) : Facing;
         var end = MathF.Min(Horizon, In + For);
         for (var t = In + Step; t <= end; t += Step)
         {

@@ -182,7 +182,7 @@ public class FightEvasionTests
     [Fact]
     public void GormsCharge_IsSteppedOutOf()
     {
-        var charge = new ChargeDanger(new Vector2(0f, 8f), -Vector2.UnitY, 16f, 30f * MathF.PI / 180f, 1.6f, 0.5f, 1.5f);
+        var charge = new ChargeDanger(new Vector2(0f, 8f), -Vector2.UnitY, 16f, 30f * MathF.PI / 180f, 1.6f, 0.1f, 1.5f);
         Assert.NotNull(charge.HitAt(new FightMotion(Mover, Vector2.Zero, Vector2.Zero, 0f, EvadeKind.Walk)));
 
         var choice = FightEvasion.Choose(View(charge));
@@ -190,6 +190,33 @@ public class FightEvasionTests
         Assert.True(choice!.Value.Safe);
         Assert.Null(charge.HitAt(Motion(choice.Value)));
     }
+
+    // Review of PR #1549: until he sets off he turns with the body, so a step taken and ended before that does not count.
+    [Fact]
+    public void GormsWarnedCharge_AimsWhereTheBodyIs_WhenHeSetsOff()
+    {
+        var warned = Charge(8f, 0.5f);
+        var step = new FightMotion(Mover, Vector2.Zero, Vector2.UnitX, 3f, EvadeKind.Walk);
+
+        Assert.NotNull(warned.HitAt(step));
+        Assert.Null(Charge(8f, 0f).HitAt(step));
+    }
+
+    // Close up the dodge is paid for only when he is about to set off; before that the bot walks.
+    [Theory]
+    [InlineData(0.24f, false)]
+    [InlineData(0.12f, true)]
+    public void GormsWarnedCharge_IsDodged_NotBeforeHeIsAboutToSetOff(float inSeconds, bool dodges)
+    {
+        var choice = FightEvasion.Choose(View(Charge(3f, inSeconds)));
+
+        Assert.Equal(dodges ? EvadeKind.Dodge : EvadeKind.Walk, choice!.Value.Kind);
+        Assert.Equal(!dodges, inSeconds > ChargeDanger.StepWindow);
+        Assert.True(choice.Value.Safe);
+    }
+
+    private static ChargeDanger Charge(float metres, float inSeconds) =>
+        new(new Vector2(0f, metres), -Vector2.UnitY, 16f, 30f * MathF.PI / 180f, 1.6f, inSeconds, 1.5f);
 
     [Fact]
     public void OfTwoWaysOut_TheOpenOne_NotTheCorner_IsTaken()

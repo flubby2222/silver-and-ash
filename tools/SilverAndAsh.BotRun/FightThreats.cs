@@ -27,7 +27,7 @@ internal sealed class FightThreats(GameWorld world, Balance balance)
 
         foreach (var bolt in world.Projectiles.Where(each => Sees(player, each.Position)))
         {
-            dangers.Add(Bolt(player, bolt));
+            dangers.Add(Bolt(Floor(player), bolt));
         }
 
         if (world.Gorm is { IsDead: false } gorm)
@@ -83,7 +83,7 @@ internal sealed class FightThreats(GameWorld world, Balance balance)
         if (warden.IsAnnouncingRing)
         {
             var ring = new StrikeZone(Flat(warden.Position), warden.RingRadius, Vector2.UnitY, -1f);
-            var clear = warden.Position.Y + values.RingHeight - player.Position.Y + 0.1f;
+            var clear = warden.Position.Y + values.RingHeight - Floor(player) + 0.1f;
             dangers.Add(new BlowDanger(ring, (1f - warden.RingProgress) * values.RingWindUpTime, clear));
         }
     }
@@ -112,7 +112,7 @@ internal sealed class FightThreats(GameWorld world, Balance balance)
         var velocity = way / length * balance.Bat.DiveSpeed;
         var wait = bat.State == BatState.Screeching ? (1f - bat.ScreechProgress) * balance.Bat.ScreechTime : 0f;
         dangers.Add(new FlyerDanger(
-            Flat(bat.Centre), bat.Centre.Y - player.Position.Y, Flat(velocity), velocity.Y, BodySizes.Bat.Radius, wait, length / balance.Bat.DiveSpeed));
+            Flat(bat.Centre), bat.Centre.Y - Floor(player), Flat(velocity), velocity.Y, BodySizes.Bat.Radius, wait, length / balance.Bat.DiveSpeed));
     }
 
     private void AddGorm(Gorm gorm, Player player, List<Danger> dangers)
@@ -124,7 +124,7 @@ internal sealed class FightThreats(GameWorld world, Balance balance)
 
         if (gorm.State == GormState.WindingUp && gorm.Attack == GormAttack.Swing)
         {
-            var wait = (1f - gorm.StateProgress) * Quicker(gorm, balance.Gorm.SwingWindUp);
+            var wait = (1f - gorm.StateProgress) * gorm.StateSeconds;
             dangers.Add(Sweep(gorm, -balance.Gorm.SwingArc * MathF.PI / 360f, wait));
         }
 
@@ -155,8 +155,8 @@ internal sealed class FightThreats(GameWorld world, Balance balance)
             return;
         }
 
-        // The warning before the run: only the first one has one (chargeRepeatWindUp is 0), and it is not shortened.
-        var wait = running ? 0f : (1f - gorm.StateProgress) * values.ChargeWindUp;
+        // What is left of the warning before the run, however long this one is.
+        var wait = running ? 0f : (1f - gorm.StateProgress) * gorm.StateSeconds;
         dangers.Add(new ChargeDanger(
             Flat(gorm.Position), Flat(gorm.Facing), values.ChargeSpeed, values.ChargeTurnRate * MathF.PI / 180f,
             values.ChargeClubReach, wait, values.ChargeRunLength / values.ChargeSpeed));
@@ -173,7 +173,7 @@ internal sealed class FightThreats(GameWorld world, Balance balance)
             var direction = way.LengthSquared() > 0.01f ? Vector2.Normalize(way) : Flat(gorm.Facing);
             var left = (balance.Gorm.FarRange + 3f - way.Length()) / balance.Gorm.HookSpeed;
             dangers.Add(new FlyerDanger(
-                Flat(hook), hook.Y - player.Position.Y, direction * balance.Gorm.HookSpeed, 0f, Gorm.HookRadius, 0f, left));
+                Flat(hook), hook.Y - Floor(player), direction * balance.Gorm.HookSpeed, 0f, Gorm.HookRadius, 0f, left));
         }
 
         foreach (var stone in gorm.Stones.Where(each => Sees(player, each.At + new Vector3(0f, 0.1f, 0f))))
@@ -192,8 +192,20 @@ internal sealed class FightThreats(GameWorld world, Balance balance)
         }
     }
 
-    private static FlyerDanger Bolt(Player player, Projectile bolt) => new(
-        Flat(bolt.Position), bolt.Position.Y - player.Position.Y, Flat(bolt.Velocity), bolt.Velocity.Y, bolt.Radius, 0f,
+    // Heights of dangers count from the floor under the player, as those of a way do - also while it is in the air.
+    private float Floor(Player player)
+    {
+        if (player.IsGrounded)
+        {
+            return player.Position.Y;
+        }
+
+        var (x, z) = Play.Cell(player.Position);
+        return world.Level.CellCenter(x, z).Y;
+    }
+
+    private static FlyerDanger Bolt(float floor, Projectile bolt) => new(
+        Flat(bolt.Position), bolt.Position.Y - floor, Flat(bolt.Velocity), bolt.Velocity.Y, bolt.Radius, 0f,
         bolt.TicksLeft * SimulationClock.SecondsPerTick);
 
     // In his second phase (after the roar) he warns and swings faster.

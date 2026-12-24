@@ -34,6 +34,7 @@ internal sealed partial class FightBot
     private readonly FightMover _mover;
     private int _side = 1;
     private Vector2? _lastEvasion;
+    private Vector2 _dodgeWay;
     private bool _mayDodge;
     private bool _pressedJump;
     private bool _pressedDash;
@@ -88,14 +89,21 @@ internal sealed partial class FightBot
         var dashed = _pressedDash;
         _pressedJump = false;
         _pressedDash = false;
+        if (player.IsDodging)
+        {
+            // A dodge goes where the player walks: the walk keys stay on the way it was started for.
+            return input with { Move = ToMove(player, _dodgeWay) };
+        }
+
         var dangers = _threats.Read(player, _memory.Seen);
-        if (dangers.Count == 0 || player.IsDodging || player.IsDead)
+        if (dangers.Count == 0 || player.IsDead)
         {
             _lastEvasion = null;
             return input;
         }
 
-        var choice = FightEvasion.Choose(ViewFor(player, input, dangers));
+        var view = ViewFor(player, input, dangers);
+        var choice = FightEvasion.Choose(view);
         _lastEvasion = choice?.Direction;
         if (choice is not { } evasion)
         {
@@ -108,14 +116,21 @@ internal sealed partial class FightBot
         if (!evasion.Safe && _mayDodge && canDodge)
         {
             _pressedDash = true;
-            return input with { Dash = true };
+            _dodgeWay = DodgeWay(view.Intent, evasion.Direction, Flat(player.View.FlatForward));
+            return input with { Move = ToMove(player, _dodgeWay), Dash = true };
         }
 
         // A button held from the tick before does nothing: it has to be pressed anew.
         _pressedJump = evasion.Kind == EvadeKind.Jump && !jumped;
         _pressedDash = evasion.Kind == EvadeKind.Dodge && !dashed;
+        _dodgeWay = evasion.Direction;
         return input with { Move = ToMove(player, evasion.Direction), Jump = _pressedJump, Dash = _pressedDash };
     }
+
+    // A dodge without a walking direction would go forward, at the enemy: it goes the way the bot wanted, else the best
+    // way found, else back.
+    internal static Vector2 DodgeWay(Vector2 intent, Vector2 found, Vector2 forward) =>
+        intent != Vector2.Zero ? intent : found != Vector2.Zero ? found : -forward;
 
     private EvasionView ViewFor(Player player, PlayerInput input, IReadOnlyList<Danger> dangers)
     {
@@ -127,7 +142,7 @@ internal sealed partial class FightBot
         var free = new Dictionary<Vector2, float>(); // Each way is asked for walk, jump and dodge: worked out once.
         return new EvasionView(
             _mover, Flat(player.Position), intent, dangers,
-            direction => free.TryGetValue(direction, out var known) ? known : free[direction] = FreeDistance(player, direction),
+            direction => free.TryGetValue(direction, out var known) ? known : free[direction] = FreeDistance(player, direction, foes),
             end => Openness(player, end), foes, _lastEvasion,
             player.IsGrounded && player.Stamina.CanPayFor(1), CanDodge(player),
             feet, player.IsGrounded ? 0f : player.Velocity.Y, Flat(player.Velocity));
@@ -142,13 +157,15 @@ internal sealed partial class FightBot
         return _world.Level.CellCenter(x, z).Y;
     }
 
-    // How far the ground is free in a direction: as far as the last of the steps that can be walked straight.
-    private float FreeDistance(Player player, Vector2 direction)
+    // How far the way is free in a direction: as far as the last of the steps that can be walked straight and does not
+    // lead into a body - nobody walks through an enemy.
+    private float FreeDistance(Player player, Vector2 direction, IReadOnlyList<Foe> foes)
     {
         var free = 0f;
         foreach (var step in FreeSteps)
         {
-            if (!IsFree(player, Flat(player.Position) + (direction * step)))
+            var here = Flat(player.Position);
+            if (!IsFree(player, here + (direction * step)) || foes.Any(foe => RunsInto(here, direction, step, foe)))
             {
                 break;
             }
@@ -157,6 +174,13 @@ internal sealed partial class FightBot
         }
 
         return free;
+    }
+
+    internal static bool RunsInto(Vector2 here, Vector2 direction, float distance, Foe foe)
+    {
+        var towards = Vector2.Dot(foe.Position - here, direction);
+        return towards > 0f
+            && Vector2.Distance(here + (direction * MathF.Min(distance, towards)), foe.Position) < foe.Radius + BodySizes.Player.Radius;
     }
 
     // How many of the ways round a spot are open: 8 in the middle of a hall, fewer at a wall, fewest in a corner. Only
