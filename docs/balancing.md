@@ -124,7 +124,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 
 ### Runde 6 – 24.12.2026 (vor Release 0.14.0, Issue #1515, kein Wert geändert)
 
-**Anlass:** Balancing-Runde vor dem Release, Stand `main` 4b7e3f92, verglichen mit dem Tag `v0.13.0`. Neu seit 0.13.0, soweit es die Zahlen berührt: Gruftwächter, Gorms Sturmangriff, Combo beider Hände, neue Beute-Regeln (Kisten, Schlüssel, Silber, Fläschchen), Wucht je Gegner und Lauftempo ×1,5 in leeren Ebenen. **In dieser Runde ist kein Wert geändert.**
+**Anlass:** Balancing-Runde vor dem Release, Stand `main` 4b7e3f92, verglichen mit dem Tag `v0.13.0`. Neu seit 0.13.0, soweit es die Zahlen berührt: Gruftwächter, Gorms Sturmangriff, Combo beider Hände, neue Beute-Regeln (Kisten, Schlüssel, Silber, Fläschchen), Wucht je Gegner und Lauftempo ×1,5 in leeren Ebenen. **In dieser Runde ist kein Wert geändert.** Nach der Runde, am selben Tag, hat der Mensch den Combo-Faktor von 2 auf 1,5 gesetzt; die Messungen gelten weiter, weil keine die Combo erfasst.
 
 #### Werte seit 0.13.0 (`assets/balance.json`)
 
@@ -1413,4 +1413,4 @@ Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernk
 
 **Faktor 1,5 (Entscheidung vom 24.12.2026, nach dem Film zur Anzeige):** Der Mensch wörtlich: „Die doppelkombo sollte 1,5x damage machen.“ Vorher war es 2, der kleinste Kopftreffer-Faktor, den eine Waffe hat (Armbrust, Messer). Folge: Ein Ghul (100) fällt nach zwei gemischten Körpertreffern nicht mehr (Pistole 35 + Klinge 60 = 95, umgekehrt 40 + 53 = 93), er braucht drei.
 
-**Wirkung:** Wer jeden Treffer abwechselt, verstärkt jeden zweiten – bis zu 25 % mehr Schaden. Spitzenwerte: Pistole in den Kopf 158, voll geladene Axt 240, Armbrust in den Kopf 540 (bei Gorm 405). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).
+**Wirkung:** Wer jeden Treffer abwechselt, verstärkt jeden zweiten. Bei gleich starken Waffen sind das 25 % mehr Schaden, bei ungleichen mehr, wenn die stärkere Hand den zweiten Treffer setzt, aber immer unter 50 % (Pistole, dann Klinge: 27 %; Klinge, dann Armbrust: 41 % am Körper, 45 % in den Kopf, 47 % in den Kopf mit Hunter's Eye). Spitzenwerte: Pistole in den Kopf 158, voll geladene Axt 240, Armbrust in den Kopf 540 (bei Gorm 405). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).
