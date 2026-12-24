@@ -251,6 +251,8 @@ public static class MotionScenes
                 world.Ghouls[0].Status.Apply(StatusKind.Leech, PhotoScenes.LeechPhotoTicks, world.Player.Id);
                 return new PhotoSetup(world) { Ticks = PhotoScenes.LeechPhotoTicks + 3 };
             }),
+        BatSpitClip("bat-spit-5m", 5),
+        BatSpitClip("bat-spit-8m", 8),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
@@ -259,6 +261,39 @@ public static class MotionScenes
     // Gorm's hammer blow and its shock wave (issue #299) in a hall as high as his boss room: Gorm left to fight until
     // he has nearly wound up a hammer blow, then the player put `metres` away from him (behind him if the hall has room
     // there, otherwise in front), looking at him. The clip shows the blow and the wave running out over the floor.
+    // The warning before a bat spits and the shot (issue #1482), one picture per tick. The bat is held where it
+    // appeared, so its figure can be compared from tick to tick; the clip begins Rest ticks before the warning.
+    private static MotionScene BatSpitClip(string name, int metres) =>
+        new(name, $"A bat {metres} m away wraps itself in its wings before it spits, rips them open with the shot and beats on; the bolt flies at the player (issue #1482).",
+            studio =>
+            {
+                // A hall is cut in whole cells: the player then steps to the asked distance.
+                var world = studio.Arena('B', metres + (metres % (int)Level.CellSize));
+                var bat = world.Bats[0];
+                var place = bat.Position;
+                var back = world.Player.Position - place with { Y = world.Player.Position.Y };
+                world.Player.PlaceAt((place with { Y = world.Player.Position.Y }) + (Vector3.Normalize(back) * metres));
+                PhotoStudio.Face(world.Player, place + new Vector3(0f, BodySizes.Bat.Height / 2f, 0f));
+                var warning = SimulationClock.SecondsToTicks(studio.Balance.Bat.SpitWindUpTime);
+                var quiet = SimulationClock.SecondsToTicks(studio.Balance.Bat.SpitInterval) - warning - Rest;
+                for (var tick = 0; tick < quiet; tick++)
+                {
+                    ((IEnemy)bat).PlaceAt(place);
+                    world.Tick(PlayerInput.None);
+                }
+
+                return new PhotoSetup(world)
+                {
+                    Ticks = Rest + warning + 40,
+                    Input = _ =>
+                    {
+                        ((IEnemy)bat).PlaceAt(place);
+                        return PlayerInput.None;
+                    },
+                };
+            },
+            FrameEvery: 1);
+
     private static MotionScene Slam(string name, int metres, TextureVariant floor, string what) =>
         new(name, $"Gorm's hammer blow and the shock wave over the floor, {what} ({metres} m away).",
             studio =>
