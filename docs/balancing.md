@@ -576,6 +576,26 @@ Schlösser in Schatzräumen je Lauf: Min 1, Median 2, Max 5. Der Wert „vorher�
 - Das Silber ist nicht angeglichen; das entscheidet die Balancing-Runde.
 - Eine Ebene ohne Kiste außerhalb der Geheimräume und ohne Gorm kann die Garantie nicht halten; das kommt in Ebene 0 nicht vor.
 
+### Sicherer Schlüssel für versprochene Beute – 24.12.2026 (Issue #1490, vorläufig)
+
+**Anlass:** Die Mindest-Beute (#1042) konnte in einer verschlossenen Kiste außerhalb der Schatzräume liegen, ohne sicheren Schlüssel dafür (Seeds 356 und 664).
+
+**Wie gebaut:** `LootPlan.GuaranteedKeys` zählt neben den Schlössern der Schatzräume jede verschlossene Kiste außerhalb davon, die versprochene Beute hält (`LootPlan.GuaranteedLootLocks`). Kein Balancing-Wert geändert, kein Zufallsstrom verschoben: Die Kampfräume für die ersten Schlüssel bleiben dieselben, die zusätzlichen kommen in die nächsten der gemischten Reihenfolge.
+
+**Gewählt statt „unverschlossene Kisten bevorzugen“:** Das Bevorzugen hätte über die Seeds 1..1000 an keiner Ebene etwas geändert. Außerhalb der Geheimräume geben nie mehr als zwei Kisten Ausrüstung (11 Ebenen keine, 145 eine, 844 zwei), beide werden für die zwei versprochenen Stücke gebraucht.
+
+**Vorher/Nachher** (Seeds 1..1000, Beute-Bericht):
+
+| Maß | Vorher | Nachher |
+|---|---|---|
+| Sichere Schlüssel je Lauf (Mittel) | 1,85 | 2,03 |
+| Schlüssel je Lauf (Min–Max, Mittel) | 0–12, 4,29 | 0–12, 4,46 |
+| Schlüssel je Schloss (Mittel Schlüssel / Mittel Schlösser, 2,81 je Lauf) | 1,53 | 1,59 |
+| Ebenen mit zusätzlichem sicherem Schlüssel | – | 171 (10 davon mit zwei); in 161 steigt die Schlüsselzahl, sonst lag dort schon ein gewürfelter |
+| Stücke Ausrüstung, Silber, Stufen | | unverändert |
+
+Der Balance-Report (1000 Ebenen) ist gleich: Er rechnet nur die Schlüssel aus Zufall.
+
 ### Weniger und seltenere gute Kisten – 10.12.2026 (Issue #975, vorläufig)
 
 **Anlass:** Zwei Urteile des Menschen. Erstens: „Alle Kisten sollten (solange pool vorhanden) items/Waffen dropen, bis auf die Beggars Chest“. Zweitens, nachdem die erste Fassung die Beute je Lauf auf Ø 5,8 Stücke gehoben hatte: „Weniger Kisten spawns und Gute kisten spawnen seltener“, „so angepasst, dass das target erreicht wird“. Das Ziel ist der Korridor aus #974: 2 bis 4 Stücke je Ebene, Kisten und Gorm zusammen. **Alle neuen Werte sind vorläufig** (bis zur Balancing-Runde vor dem Release).

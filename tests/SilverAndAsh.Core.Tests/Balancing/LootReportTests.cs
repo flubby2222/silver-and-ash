@@ -1,5 +1,6 @@
 using SilverAndAsh.Core.Balancing;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Tests.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Balancing;
@@ -81,8 +82,9 @@ public class LootReportTests
             var enemies = world.Enemies.Where(enemy => !ReferenceEquals(enemy, world.Gorm)).ToList();
             var certain = enemies.Count(enemy => enemy is not Ghoul ghoul || ghoul.KeyChance >= 1f);
             Assert.InRange(run.BySource[LootReport.Enemies].Keys, certain, enemies.Count);
-            // Rooms without a chance of their own still leave the sure keys of issue #974.
-            Assert.Equal(run.TreasureLocks, run.BySource[LootReport.ClearedRooms].Keys);
+            // Rooms without a chance of their own still leave the sure keys of issues #974 and #1490.
+            var promised = GuaranteedLootKeyTests.LockedPromisedChests(new LevelZero(Templates).Build(run.Seed, enemyKeys), enemyKeys);
+            Assert.Equal(run.TreasureLocks + promised, run.BySource[LootReport.ClearedRooms].Keys);
         }
 
         foreach (var run in LootReport.Run(Templates, roomKeys, 1, 6))
@@ -94,8 +96,11 @@ public class LootReportTests
             Assert.InRange(run.BySource[LootReport.ClearedRooms].Keys, 1, rooms);
         }
 
-        // Without any chance, the cleared rooms leave just the sure keys: one per lock in the treasure rooms (issue #974).
-        Assert.All(LootReport.Run(Templates, never, 1, 6), run => Assert.Equal(run.TreasureLocks, run.BySource[LootReport.ClearedRooms].Keys));
+        // Without any chance, the cleared rooms leave just the sure keys: one per lock in the treasure rooms (issue #974)
+        // and one per locked chest outside them with promised loot (issue #1490).
+        Assert.All(LootReport.Run(Templates, never, 1, 6), run => Assert.Equal(
+            run.TreasureLocks + GuaranteedLootKeyTests.LockedPromisedChests(new LevelZero(Templates).Build(run.Seed, never), never),
+            run.BySource[LootReport.ClearedRooms].Keys));
         Assert.Contains(LootReport.Run(Templates, never, 1, 6), run => run.TreasureLocks > 0);
     }
 
