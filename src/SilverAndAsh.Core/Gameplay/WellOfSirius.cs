@@ -5,7 +5,8 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// Sirius' Relief (issue #438, named so since #716; the code still says well): a three-tier fountain in the middle of its cell. Nobody walks through it - players,
+/// Sirius' Relief (issue #438, named so since #716; the code still says well): an eight-sided stone basin with
+/// one bowl on a pillar and a spire, in the middle of its cell. Nobody walks through it - players,
 /// ghouls and Gorm bump into a circle of <see cref="WellBalance.CollisionRadius"/>, and ghouls and Gorm plan their way
 /// round its cell as round a standing chest (they still see past it; bats fly over it). It is
 /// ready until a player uses it with F, then it is spent and stays dry.
@@ -24,7 +25,7 @@ public sealed class WellOfSirius : IInteractable
     /// <summary>Name shown in the game.</summary>
     public const string Name = "Sirius' Relief";
 
-    /// <summary>Height of the well with its top bowl, in metres (from the model).</summary>
+    /// <summary>Height of the well with its spire, in metres (from the model).</summary>
     public const float Height = 2.3f;
 
     internal WellOfSirius(WellPlan plan, Level level, WellBalance balance)

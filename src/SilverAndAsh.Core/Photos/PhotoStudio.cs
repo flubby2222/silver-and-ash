@@ -600,15 +600,15 @@ public sealed class PhotoStudio
     public GameWorld Well(bool spent, int cells = 2)
     {
         const int Width = 9;
-        const int Depth = 8;
         const int PlayerRow = 2;
         var wellRow = PlayerRow + cells;
+        var depth = Math.Max(8, wellRow + 3);
         var text = new StringBuilder();
-        for (var z = 0; z < Depth; z++)
+        for (var z = 0; z < depth; z++)
         {
             for (var x = 0; x < Width; x++)
             {
-                var wall = x == 0 || z == 0 || x == Width - 1 || z == Depth - 1;
+                var wall = x == 0 || z == 0 || x == Width - 1 || z == depth - 1;
                 text.Append(wall ? '#' : x == Width / 2 && z == PlayerRow ? 'P' : '.');
             }
 
