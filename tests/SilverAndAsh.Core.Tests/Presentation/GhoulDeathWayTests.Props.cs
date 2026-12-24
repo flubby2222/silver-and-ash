@@ -11,8 +11,8 @@ public partial class GhoulDeathWayTests
     private const float PropMost = 55f;
 
     // No body slides further than 1.2 m to be free. The stronger ghoul finds no quite free place that near between these
-    // three in a few falls; what stays in one then, measured at most 179 mm (8 of its 192 falls over PropMost).
-    private const float StrongPropMost = 190f;
+    // three in a few falls; what stays in one then, measured at most 101 mm (11 of its 192 falls over PropMost).
+    private const float StrongPropMost = 110f;
 
     // The most a death may ask the solids around it, whatever the code allows itself: the search and the one look before it.
     private const int MostAsked = 550_000;
@@ -125,16 +125,22 @@ public partial class GhoulDeathWayTests
     }
 
     // The push out of the wall alone would take the feet through a thin prop behind them: they go round it. The only point
-    // of the body is apart from the feet, so what the feet can meet is looked for round them too.
-    [Fact]
-    public void Nor_does_the_push_out_of_the_wall_lead_the_feet_through_a_prop()
+    // of the body is apart from the feet, so what the feet can meet is looked for round them too. The same where no place is
+    // quite free, because a second point is stuck in a long prop.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Nor_does_the_push_out_of_the_wall_lead_the_feet_through_a_prop(bool stuck)
     {
         var wall = (Size - 1) * Level.CellSize;
         LowProp prop = new(Middle, wall - 0.85f, 0.25f, 0.5f, 0.1f);
         var feet = new Vector3(Middle, 0f, wall - 0.5f);
-        Vector3[] points = [new(Middle, 0.2f, wall + 0.6f)];
+        LowProp large = new(Middle + 6f, wall - 0.5f, 3f, 0.5f, 2f);
+        Vector3[] points = stuck
+            ? [new(Middle, 0.2f, wall + 0.6f), new(Middle + 5f, 0.2f, wall - 0.5f)]
+            : [new(Middle, 0.2f, wall + 0.6f)];
 
-        var way = GhoulDeathRoom.WayOut(With([prop]), feet, points);
+        var way = GhoulDeathRoom.WayOut(With([prop, large]), feet, points);
 
         Assert.True(points[0].Z + way.Y <= wall + 0.001f, "Still in the wall.");
         var move = new Vector3(way.X, 0f, way.Y);
@@ -175,6 +181,26 @@ public partial class GhoulDeathWayTests
         var move = new Vector3(way.X, 0f, way.Y);
         Assert.All(points[..3], point => Assert.Equal(0f, small.Depth(point + move)));
         Assert.True(large.Depth(points[3] + move) > 100f, "No place is quite free - otherwise this test shows nothing.");
+    }
+
+    // Fewer points would stay in if the body slid on into the wall: that is no bargain.
+    [Fact]
+    public void Where_no_place_is_quite_free_no_point_is_put_into_a_wall_for_it()
+    {
+        var wall = (Size - 1) * Level.CellSize;
+        LowProp bench = new(Middle, wall - 0.9f, 3f, 0.5f, 0.25f);
+        LowProp large = new(Middle + 6f, wall - 0.5f, 3f, 0.5f, 2f);
+        var feet = new Vector3(Middle, 0f, wall - 0.4f);
+        Vector3[] points =
+        [
+            new(Middle - 0.1f, 0.2f, wall - 0.7f), new(Middle, 0.2f, wall - 0.7f), new(Middle + 0.1f, 0.2f, wall - 0.7f),
+            new(Middle, 0.2f, wall - 0.02f), new(Middle + 5f, 0.2f, wall - 0.5f),
+        ];
+        Assert.All(points[..3], point => Assert.True(bench.Depth(point) > 0f));
+
+        var way = GhoulDeathRoom.WayOut(With([bench, large]), feet, points);
+
+        Assert.All(points, point => Assert.True(point.Z + way.Y <= wall + 0.001f, $"In the wall at {point.Z + way.Y}."));
     }
 
     // The empty hall with props standing in it.

@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// Finds a place for a dying ghoul clear of the solids <see cref="GhoulDeathRoom"/> does not push it out of (issue #1501):
 /// the stone of a boss portal, a prop. Where there is stone on both sides, pushing out of one leads into the other - so places
 /// on rings round the fall are tried instead, the nearest first; where none is quite free, the one with the fewest points in
-/// stone is taken. It asks a solid only <see cref="ILevelSolid.Contains"/> and
+/// stone and none in a wall is taken. It asks a solid only <see cref="ILevelSolid.Contains"/> and
 /// only the solids within reach, and the search has a cap: it runs in the tick a ghoul dies. No randomness, no static state.
 /// </summary>
 internal static class GhoulDeathPlace
@@ -29,7 +29,7 @@ internal static class GhoulDeathPlace
     private const float FirstLook = 0.08f;
 
     // Where no place is quite free, the points in stone are counted by one per cube of this size.
-    private const float CountedPer = 0.16f;
+    private const float CountedPer = 0.2f;
 
     /// <summary>
     /// The search gives up after it has asked solids this often, however many are near: a few milliseconds. A boss portal
@@ -40,7 +40,7 @@ internal static class GhoulDeathPlace
     /// <summary>
     /// <paramref name="pushed"/> if, moved by it, none of <paramref name="points"/> lies in such a solid and the feet pass
     /// through none. Else the shortest way that frees all of them of walls and solids and leads the feet through none. If there
-    /// is none, the way that leaves the fewest of them in stone, <paramref name="pushed"/> among equals.
+    /// is none, the way that leaves the fewest of them in stone and none in a wall, <paramref name="pushed"/> among equals.
     /// </summary>
     public static Vector2 Clear(Level level, Vector3 feet, IReadOnlyList<Vector3> points, Vector2 pushed)
     {
@@ -67,10 +67,10 @@ internal static class GhoulDeathPlace
         return Nearest(level, near, feet, points, ref asks) ?? LeastInStone(level, near, feet, points, pushed, ref asks);
     }
 
-    // The places tried, the nearest first.
-    private static IEnumerable<Vector2> Places()
+    // The places tried, the nearest first, on every ring or on every so manyth one.
+    private static IEnumerable<Vector2> Places(int every)
     {
-        for (var ring = 1; ring <= Rings; ring++)
+        for (var ring = every; ring <= Rings; ring += every)
         {
             for (var place = 0; place < PlacesOnRing; place++)
             {
@@ -80,14 +80,18 @@ internal static class GhoulDeathPlace
         }
     }
 
-    // No place is quite free: the one that leaves the fewest points in stone, pushed unless another one leaves fewer. It asks
-    // what the search has left.
+    // No place is quite free, and less care is enough - every second ring: the one that leaves the fewest points in stone, pushed unless another one leaves fewer or pushed
+    // takes the feet through a solid. The walls are not part of the bargain: no other way than pushed leaves a point in one.
+    // It asks what the search has left.
     private static Vector2 LeastInStone(
         Level level, ILevelSolid[] near, Vector3 feet, IReadOnlyList<Vector3> points, Vector2 pushed, ref int asks)
     {
         var few = OnePerCube(points, CountedPer);
-        var (best, fewest) = (pushed, InStone(level, near, few, pushed, int.MaxValue, ref asks));
-        foreach (var way in Places())
+        var fewest = LeadsFree(level, near, feet, pushed, ref asks)
+            ? InStone(level, near, few, pushed, int.MaxValue, ref asks)
+            : int.MaxValue;
+        var best = pushed;
+        foreach (var way in Places(every: 2))
         {
             if (!LeadsFree(level, near, feet, way, ref asks))
             {
@@ -102,13 +106,27 @@ internal static class GhoulDeathPlace
                 break;
             }
 
-            if (count < fewest)
+            if (count < fewest && !InWall(level, points, way))
             {
                 (best, fewest) = (way, count);
             }
         }
 
         return best;
+    }
+
+    private static bool InWall(Level level, IReadOnlyList<Vector3> points, Vector2 way)
+    {
+        for (var i = 0; i < points.Count; i++)
+        {
+            var (x, z) = Level.ToGrid(points[i].X + way.X, points[i].Z + way.Y);
+            if (level[x, z].IsSolid)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // How many of the points are in stone when all are moved by way, counted up to enough.
@@ -153,7 +171,7 @@ internal static class GhoulDeathPlace
     {
         // A few points rule out most places; a point that rules one out is asked first from then on.
         var few = OnePerCube(points, FirstLook);
-        foreach (var way in Places())
+        foreach (var way in Places(every: 1))
         {
             var blocked = FirstInStone(level, near, few, way, ref asks);
             if (asks <= 0)
