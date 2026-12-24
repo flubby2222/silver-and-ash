@@ -23,6 +23,19 @@ public class DoorPoseTests
     }
 
     [Fact]
+    public void The_iron_door_without_padlock_is_the_locked_door_with_the_lock_left_out()
+    {
+        // Issue #1009: no model of its own - the same file, rig and swing as the locked door, but never a padlock.
+        Assert.Equal(DoorPose.FileName(DoorKind.Locked), DoorPose.FileName(DoorKind.Iron));
+        Assert.Equal(DoorPose.Parts(DoorKind.Locked), DoorPose.Parts(DoorKind.Iron));
+        Assert.Equal(DoorPose.OpenDegrees(DoorKind.Locked), DoorPose.OpenDegrees(DoorKind.Iron));
+        Assert.False(DoorPose.ShowsLock(DoorKind.Iron, isOpen: false));
+        Assert.False(DoorPose.ShowsLock(DoorKind.Iron, isOpen: true));
+        Assert.True(DoorPose.ShowsLock(DoorKind.Locked, isOpen: false));
+        Assert.False(DoorPose.ShowsLock(DoorKind.Locked, isOpen: true));
+    }
+
+    [Fact]
     public void Wooden_and_boss_doors_are_two_leaves_and_nothing_that_stands_still()
     {
         foreach (var kind in new[] { DoorKind.Normal, DoorKind.Boss })

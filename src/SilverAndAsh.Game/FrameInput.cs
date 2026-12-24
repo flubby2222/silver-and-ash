@@ -50,6 +50,9 @@ internal sealed class FrameInput
         this.menus = menus;
     }
 
+    /// <summary>The first line in view of the item list on the equipment page (issue #976); back to the top once it closes.</summary>
+    public int InventoryScroll { get; private set; }
+
     /// <summary>The window to choose a level-up bonus is open (X).</summary>
     public bool BoonOpen { get; private set; }
 
@@ -142,6 +145,11 @@ internal sealed class FrameInput
         if (inventoryOpen && !Frozen)
         {
             inventoryClick ??= InventoryWindow.Pick(inventoryOpenSeconds);
+            InventoryScroll = InventoryWindow.Scroll(session.GameWorld, session.Player, InventoryScroll);
+        }
+        else if (!inventoryOpen)
+        {
+            InventoryScroll = 0;
         }
     }
 

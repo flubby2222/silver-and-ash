@@ -21,24 +21,31 @@ public static class DoorPose
     /// <summary>The leaves of a wooden or boss door, fully open (degrees).</summary>
     public const float DoubleDoorOpenDegrees = 90f;
 
-    /// <summary>The leaf of a locked door, fully open (degrees): a little less, the heavy leaf stops short of the wall.</summary>
+    /// <summary>The leaf of an iron door, fully open (degrees): a little less, the heavy leaf stops short of the wall.</summary>
     public const float LockedOpenDegrees = 80f;
 
     private static readonly RigPart[] DoubleDoor = [new(LeafA, null), new(LeafB, null)];
     private static readonly RigPart[] LockedDoor = [new(Leaf, null), new(Lock, Leaf)];
     private static readonly RigPart[] CrackedWall = [new(Cracks, null)];
 
+    /// <summary>
+    /// The kind whose model and frame a door of <paramref name="kind"/> is drawn with: the iron door without padlock
+    /// (issue #1009) is the locked door with its padlock left out (<see cref="ShowsLock(DoorKind, bool)"/>); every other
+    /// kind has its own.
+    /// </summary>
+    public static DoorKind ModelKind(DoorKind kind) => kind == DoorKind.Iron ? DoorKind.Locked : kind;
+
     /// <summary>The file of <paramref name="kind"/>: door_normal.glb, door_locked.glb, door_boss.glb, door_cracked.glb.</summary>
-    public static string FileName(DoorKind kind) => $"door_{kind.ToString().ToLowerInvariant()}.glb";
+    public static string FileName(DoorKind kind) => $"door_{ModelKind(kind).ToString().ToLowerInvariant()}.glb";
 
     /// <summary>
-    /// The parts in the order of the rig. Wooden and boss doors: leaf_a, leaf_b. Locked door: the leaf, and the lock
+    /// The parts in the order of the rig. Wooden and boss doors: leaf_a, leaf_b. Iron doors: the leaf, and the lock
     /// hanging on it (it swings with it). Cracked wall: only its cracks - the wall itself is the level's.
     /// </summary>
     public static IReadOnlyList<RigPart> Parts(DoorKind kind) => kind switch
     {
         DoorKind.Normal or DoorKind.Boss => DoubleDoor,
-        DoorKind.Locked => LockedDoor,
+        DoorKind.Locked or DoorKind.Iron => LockedDoor,
         DoorKind.Cracked => CrackedWall,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
@@ -47,7 +54,7 @@ public static class DoorPose
     public static float OpenDegrees(DoorKind kind) => kind switch
     {
         DoorKind.Normal or DoorKind.Boss => DoubleDoorOpenDegrees,
-        DoorKind.Locked => LockedOpenDegrees,
+        DoorKind.Locked or DoorKind.Iron => LockedOpenDegrees,
         DoorKind.Cracked => 0f,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
@@ -97,4 +104,7 @@ public static class DoorPose
 
     /// <summary>The lock of a locked door shows only while the door is closed - unlocking uses it up.</summary>
     public static bool ShowsLock(bool isOpen) => !isOpen;
+
+    /// <summary>Whether a door of <paramref name="kind"/> shows the padlock: only a locked one, while it is closed.</summary>
+    public static bool ShowsLock(DoorKind kind, bool isOpen) => kind == DoorKind.Locked && ShowsLock(isOpen);
 }

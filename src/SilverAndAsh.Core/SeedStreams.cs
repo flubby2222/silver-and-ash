@@ -61,6 +61,9 @@ public enum SeedStream
 
     /// <summary>Which chests must give a weapon and which an item (<c>LootPlan.Guarantee</c>).</summary>
     ChestKinds,
+
+    /// <summary>Which iron doors of the treasure rooms have a padlock (<c>LevelGenerator</c>).</summary>
+    DoorLocks,
 }
 
 /// <summary>
@@ -93,6 +96,7 @@ public static class SeedStreams
         SeedStream.Sound => seed ^ 0x50554E44,
         SeedStream.NextRun => (seed * 7307) ^ 0x2E87_0B1,
         SeedStream.ChestKinds => (seed * 2377) ^ 0x4B1D_5C3,
+        SeedStream.DoorLocks => (seed * 9173) ^ 0x1D0C_4E7,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

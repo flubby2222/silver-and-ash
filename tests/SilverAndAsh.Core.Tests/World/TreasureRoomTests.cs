@@ -44,31 +44,28 @@ public class TreasureRoomTests
     }
 
     [Fact]
-    public void Every_level_has_one_ordinary_and_one_locked_treasure_room_each_with_a_single_door()
+    public void Every_level_has_two_treasure_rooms_each_with_a_single_iron_door()
     {
         Assert.All(ManyLevels.Value, level =>
         {
             var treasures = Treasures(level);
 
             Assert.Equal(2, treasures.Count);
-            Assert.All(treasures, room => Assert.Single(DoorsOf(level, room)));
-            Assert.Single(treasures, room => IsLocked(level, room));
+            Assert.All(treasures, room => Assert.True(Assert.Single(DoorsOf(level, room)).Kind is DoorKind.Iron or DoorKind.Locked));
         });
     }
 
     [Fact]
-    public void The_locked_door_is_the_only_lock_and_leads_into_the_treasure_room()
+    public void Every_lock_leads_into_a_treasure_room()
     {
-        Assert.All(ManyLevels.Value, level =>
-        {
-            var locked = Assert.Single(level.Doors, door => door.Kind == DoorKind.Locked);
+        var locks = ManyLevels.Value.SelectMany(level => level.Doors.Where(door => door.Kind == DoorKind.Locked).Select(door => level.Rooms[door.RoomB])).ToList();
 
-            Assert.Equal(RoomKind.Treasure, level.Rooms[locked.RoomB].Kind);
-        });
+        Assert.NotEmpty(locks);
+        Assert.All(locks, room => Assert.Equal(RoomKind.Treasure, room.Kind));
     }
 
     [Fact]
-    public void The_boss_is_reached_without_a_key_and_only_the_locked_treasure_room_needs_one()
+    public void The_boss_is_reached_without_a_key_and_only_the_locked_treasure_rooms_need_one()
     {
         Assert.All(ManyLevels.Value, level =>
         {
@@ -87,9 +84,8 @@ public class TreasureRoomTests
                 }
             }
 
-            var behindLock = level.Rooms.Where(room => !reached.Contains(room.Index)).ToList();
-            var lockedTreasure = Assert.Single(behindLock);
-            Assert.Equal(RoomKind.Treasure, lockedTreasure.Kind);
+            var behindLock = level.Rooms.Where(room => !reached.Contains(room.Index)).Select(room => room.Index);
+            Assert.Equal(Treasures(level).Where(room => IsLocked(level, room)).Select(room => room.Index), behindLock);
         });
     }
 
@@ -129,7 +125,8 @@ public class TreasureRoomTests
     [InlineData(0, 2)]
     public void The_number_of_treasure_rooms_comes_from_the_layout(int ordinary, int locked)
     {
-        var layout = Layout with { TreasureRooms = ordinary, LockedTreasureRooms = locked };
+        // Every case is all without or all with a padlock, so the chance 0 or 1 gives exactly these numbers.
+        var layout = Layout with { TreasureRooms = ordinary + locked, TreasureDoorLockedChance = locked > 0 ? 1f : 0f };
 
         foreach (var seed in Enumerable.Range(0, 20))
         {
@@ -146,7 +143,7 @@ public class TreasureRoomTests
         var level = LevelGenerator.Generate(Rooms.Where(room => room.Kind != RoomKind.Treasure).ToList(), 5, Layout);
 
         Assert.Empty(Treasures(level));
-        Assert.DoesNotContain(level.Doors, door => door.Kind == DoorKind.Locked);
+        Assert.DoesNotContain(level.Doors, door => door.Kind is DoorKind.Locked or DoorKind.Iron);
     }
 
     // ---- Chests in treasure rooms -----------------------------------------------------------------------------------
