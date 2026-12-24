@@ -29,6 +29,11 @@ public sealed class GhoulPosture
 
     private GhoulPosture(float[] values) => _values = values;
 
+    // PROBE (issue #1022, not for main): the hit reaction changes single values of a pose.
+    internal float[] CopyValues() => (float[])_values.Clone();
+
+    internal static GhoulPosture FromValues(float[] values) => new(values);
+
     /// <summary>The upper arm on the left turned away from the body, degrees.</summary>
     public float SpreadLeft => _values[SpreadLeftAt];
 

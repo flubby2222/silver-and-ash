@@ -1,5 +1,6 @@
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Rendering;
 
@@ -33,6 +34,16 @@ internal sealed class RunEvents
         {
             session.DummyView.OnEvent(gameEvent, session.Player.Position);
             session.GhoulView.OnEvent(gameEvent);
+            if (gameEvent is TargetHitBy probeHit)
+            {
+                // PROBE (issue #1022, not for main): who hit, and when the weapon gets there.
+                var lead = HitStopSettings.IsMelee(probeHit.Weapon)
+                    ? HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick)
+                    : 0f;
+                (session.GhoulView as ModelGhoulView)?.OnHit(probeHit, session.Player.Position, lead);
+                (session.BatView as ModelBatView)?.OnHit(probeHit, session.Player.Position, lead);
+            }
+
             session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);

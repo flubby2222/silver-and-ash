@@ -48,6 +48,22 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
     private readonly Matrix4x4[] _shifted = new Matrix4x4[BatPose.Parts.Count];
     private float _time;
 
+    // PROBE (issue #1022, not for main): the hit reaction, chosen with SILVERANDASH_RECOIL=a|b. SILVERANDASH_HITFROM=side|back
+    // pretends the attacker stands to the side of the bat or behind it (a second player: alone, the bat always faces the player).
+    private readonly RecoilVariant _recoilVariant = ProbeRecoil.Variant;
+    private readonly float _hitFrom = ProbeRecoil.HitFromRadians;
+    private readonly Dictionary<int, (HitRecoil Recoil, RecoilTurn Turn)> _recoils = [];
+    private readonly List<(int Id, Vector3 Attacker, float Lead)> _pendingHits = [];
+    private float _frameTicks;
+
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float secondsToImpact)
+    {
+        if (_recoilVariant != RecoilVariant.Today && hit.Weapon != Weapon.CleansingFlame)
+        {
+            _pendingHits.Add((hit.TargetId, attacker, secondsToImpact));
+        }
+    }
+
     public void OnEvent(GameEvent gameEvent)
     {
         _motion.OnEvent(gameEvent);
@@ -67,6 +83,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
     public void Update(float frameSeconds)
     {
         _time += frameSeconds;
+        _frameTicks = frameSeconds * SimulationClock.TicksPerSecond;
         foreach (var state in _states.Values)
         {
             state.Flash = MathF.Max(0f, state.Flash - frameSeconds / FlashSeconds);
@@ -94,9 +111,49 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         var posture = _motion.Posture(bat, _time);
         var tumble = state.IsDead ? MathF.Min(state.Tumble, 160f) : 0f;
         var shiver = bat.State == BatState.Screeching && !state.IsDead ? MathF.Sin(_time * 90f) * 0.025f : 0f;
+        // PROBE (#1022): the reaction only while it flies free; the warnings (screech, spit) and the dive stay as they are.
+        if (!_recoils.TryGetValue(bat.Id, out var reaction))
+        {
+            _recoils[bat.Id] = reaction = (new HitRecoil(), new RecoilTurn());
+        }
+
+        var free = !state.IsDead && stance == BatStance.Hovering && bat.SpitWindUpProgress <= 0f;
+        reaction.Recoil.Step(_frameTicks);
+        foreach (var pending in _pendingHits.Where(pending => pending.Id == bat.Id))
+        {
+            var away = (bat.Position - pending.Attacker) with { Y = 0f };
+            if (free && away.LengthSquared() > 0.0001f)
+            {
+                away = Vector3.Transform(Vector3.Normalize(away), Matrix4x4.CreateRotationY(_hitFrom));
+                reaction.Recoil.Hit(away, pending.Lead * SimulationClock.TicksPerSecond, _recoilVariant);
+                reaction.Turn.Start(yaw, MathF.Atan2(-away.X, -away.Z));
+            }
+        }
+
+        _pendingHits.RemoveAll(pending => pending.Id == bat.Id);
+        if (!free)
+        {
+            reaction.Recoil.Cancel();
+            reaction.Turn.Cancel();
+        }
+
+        yaw = reaction.Turn.Show(yaw, _frameTicks);
+        var roll = 0f;
+        var move = Vector3.Zero;
+        var recoiling = _recoilVariant != RecoilVariant.Today && reaction.Recoil.Active(_recoilVariant);
+        if (recoiling)
+        {
+            var away = reaction.Recoil.Away;
+            var own = new Vector3(
+                (away.X * MathF.Cos(yaw)) - (away.Z * MathF.Sin(yaw)), 0f, (away.X * MathF.Sin(yaw)) + (away.Z * MathF.Cos(yaw)));
+            var hurt = BatRecoilPose.Pose(posture.Angles, reaction.Recoil, _recoilVariant, own, _turns);
+            (roll, move) = (hurt.RollDegrees, hurt.Move);
+        }
+
         var figure =
+            Matrix4x4.CreateRotationZ(Deg(roll)) *
             Matrix4x4.CreateRotationX(Deg(tumble)) *
-            Matrix4x4.CreateTranslation(shiver + posture.Side, BodySizes.Bat.Height / 2f + posture.Rise, posture.Forward) *
+            Matrix4x4.CreateTranslation(shiver + posture.Side + move.X, BodySizes.Bat.Height / 2f + posture.Rise + move.Y, posture.Forward + move.Z) *
             Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(bat.ShownPosition);
 
@@ -108,7 +165,11 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
             angles = angles with { InnerUp = angles.InnerUp + tremble, OuterUp = angles.OuterUp + tremble };
         }
 
-        BatPose.Turns(angles, _turns);
+        if (!recoiling)
+        {
+            BatPose.Turns(angles, _turns);
+        }
+
         model.Rig.Pose(_turns, figure, _frames);
 
         // Before a spit it glows up red - the warning, a tint in code (the model has no red). A hit flash wins; the

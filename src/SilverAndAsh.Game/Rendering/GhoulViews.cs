@@ -200,6 +200,19 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private readonly Matrix4x4[] _frames = new Matrix4x4[GhoulPose.Parts.Count];
     private readonly Matrix4x4[] _shifted = new Matrix4x4[GhoulPose.Parts.Count];
 
+    // PROBE (issue #1022, not for main): the hit reaction, chosen with SILVERANDASH_RECOIL=a|b.
+    private readonly RecoilVariant _recoilVariant = ProbeRecoil.Variant;
+    private readonly Dictionary<int, (HitRecoil Recoil, RecoilTurn Turn)> _recoils = [];
+    private readonly List<(int Id, Vector3 Attacker, float Lead)> _pendingHits = [];
+
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float secondsToImpact)
+    {
+        if (_recoilVariant != RecoilVariant.Today && hit.Weapon != Weapon.CleansingFlame)
+        {
+            _pendingHits.Add((hit.TargetId, attacker, secondsToImpact));
+        }
+    }
+
     public void OnEvent(GameEvent gameEvent)
     {
         _animations.OnEvent(gameEvent);
@@ -231,15 +244,54 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         // The parts: crawling, winding up, the blow and the rest after it (GhoulStrikes, tested in Core).
         var motion = new GhoulMotion(ghoul.WindUpProgress, 0f, state.CrawlPhase, state.Crawl);
         var posture = _strikes.Show(ghoul, motion, state.Seconds);
+        // PROBE (#1022): the reaction only while it lurks or crawls; wind-up, rest and death stay as accepted.
+        if (!_recoils.TryGetValue(ghoul.Id, out var reaction))
+        {
+            _recoils[ghoul.Id] = reaction = (new HitRecoil(), new RecoilTurn());
+        }
+
+        var worldYaw = MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z);
+        var ticks = state.Seconds * SimulationClock.TicksPerSecond;
+        var free = !ghoul.IsDead && ghoul.State is GhoulState.Lurking or GhoulState.Chasing;
+        reaction.Recoil.Step(ticks);
+        foreach (var pending in _pendingHits.Where(pending => pending.Id == ghoul.Id))
+        {
+            var away = (ghoul.Position - pending.Attacker) with { Y = 0f };
+            if (free && away.LengthSquared() > 0.0001f)
+            {
+                away = Vector3.Normalize(away);
+                reaction.Recoil.Hit(away, pending.Lead * SimulationClock.TicksPerSecond, _recoilVariant);
+                if (!Stun.Holds(ghoul.Status))
+                {
+                    reaction.Turn.Start(reaction.Turn.Seen ? reaction.Turn.Shown : worldYaw, MathF.Atan2(-away.X, -away.Z));
+                }
+            }
+        }
+
+        _pendingHits.RemoveAll(pending => pending.Id == ghoul.Id);
+        if (!free)
+        {
+            reaction.Recoil.Cancel();
+            reaction.Turn.Cancel();
+        }
+
+        var yaw = reaction.Turn.Show(worldYaw, ticks);
         posture.Turns(_turns);
 
         // The whole figure: the pose carries it forward, a hit jerks it back and up a little; dead without a fall of its
         // own it sinks and rolls onto its side. Then turned to where it faces and put where it is.
         var place =
             Matrix4x4.CreateScale(ghoul.SizeScale) *
-            Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
+            Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(shownPosition);
-        var figure = posture.Figure(state.EasedFlinch, state.EasedCollapse) * place;
+        var figure = posture.Figure(_recoilVariant != RecoilVariant.Today && free ? 0f : state.EasedFlinch, state.EasedCollapse) * place;
+        if (_recoilVariant != RecoilVariant.Today && free && (reaction.Recoil.Active(_recoilVariant) || reaction.Turn.Turning))
+        {
+            var away = reaction.Recoil.Away;
+            var own = new Vector3(
+                (away.X * MathF.Cos(yaw)) - (away.Z * MathF.Sin(yaw)), 0f, (away.X * MathF.Sin(yaw)) + (away.Z * MathF.Cos(yaw)));
+            figure = GhoulRecoilPose.Pose(posture, reaction.Recoil, _recoilVariant, own, reaction.Turn.Hop, _turns, out _) * place;
+        }
 
         if (!ghoul.IsDead)
         {
