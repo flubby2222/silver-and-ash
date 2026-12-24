@@ -1,7 +1,9 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 using Xunit.Abstractions;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -68,6 +70,38 @@ public class GormHeadTests(ITestOutputHelper output)
         output.WriteLine(FormattableString.Invariant($"{ticks} ticks, the farthest apart: {worst:0.000} m"));
         Assert.True(ticks > 600, $"Only {ticks} ticks of attacks.");
         Assert.Empty(misses);
+    }
+
+    // The charge is no attack that takes his head off the top of his body - neither while he winds it up and runs, nor in
+    // the rest after it. A real charge of a real Gorm in phase 2 at one player far ahead.
+    [Fact]
+    public void In_and_after_the_charge_he_has_only_his_round_body()
+    {
+        var values = Tough with { Gorm = Tough.Gorm with { NearRange = 0f, FarRange = 0f } };
+        var rows = Enumerable.Range(0, 25).Select(z => new string(Enumerable.Range(0, 15).Select(x => (x, z) == (7, 3) ? 'P' : '.').ToArray()));
+        var level = LevelParser.Parse(string.Join('\n', rows));
+        var player = new Player(level, new Random(0), balance: values);
+        var far = new Vector3(0f, 0f, values.Gorm.ChargeMinDistance + 4f);
+        var gorm = new Gorm(9, player.Position + far, new Random(1), -Vector3.UnitZ, values);
+        var events = new List<GameEvent>();
+        gorm.TakeDamage((gorm.MaxHealth / 2) + 1, events);
+        gorm.BeginPhase2(events);
+        var seen = new HashSet<GormState>();
+
+        for (var tick = 0; tick < 20 * SimulationClock.TicksPerSecond && !seen.Contains(GormState.Recovering); tick++)
+        {
+            player.Tick(PlayerInput.None);
+            gorm.Act(level, [player], [player.Body], events);
+            if (gorm.Attack == GormAttack.Charge)
+            {
+                seen.Add(gorm.State);
+                Assert.False(GormHeadTrack.Handles(gorm.Attack, gorm.State), $"{gorm.State} of the charge.");
+                Assert.Single(gorm.ShotBodies);
+            }
+        }
+
+        Assert.Contains(GormState.Charging, seen);
+        Assert.Contains(GormState.Recovering, seen);
     }
 
     // The measurement of the check of pull request #1525: rays from a player's eyes at the drawn head, from the front
