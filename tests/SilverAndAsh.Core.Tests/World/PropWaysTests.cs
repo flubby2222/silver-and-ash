@@ -44,6 +44,21 @@ public class PropWaysTests
         }
     }
 
+    public static TheoryData<string, bool> KindsAndHeights
+    {
+        get
+        {
+            var data = new TheoryData<string, bool>();
+            foreach (var kind in PropLibrary.Kinds)
+            {
+                data.Add(kind.Name, false);
+                data.Add(kind.Name, true);
+            }
+
+            return data;
+        }
+    }
+
     [Theory]
     [MemberData(nameof(SetsAndRooms))]
     public void A_ghoul_gets_round_it_up_to_the_player_and_never_into_it(char symbol, string room) =>
@@ -71,12 +86,13 @@ public class PropWaysTests
     }
 
     [Theory]
-    [MemberData(nameof(PropLibraryTests.Names), MemberType = typeof(PropLibraryTests))]
-    public void It_reaches_a_player_leaning_against_the_far_side_of_the_prop(string name)
+    [MemberData(nameof(KindsAndHeights))]
+    public void It_hits_a_player_leaning_against_the_far_side_of_the_prop(string name, bool asHighAsAMan)
     {
-        // In the prop's own cell: the grid leads straight at it, only the detour gets round it. It hides the player, so
-        // the ghoul cannot simply strike over it.
-        var prop = new Prop(AsHighAsAMan(PropLibraryTests.Kind(name)), 5f, 5f);
+        // In the prop's own cell: the grid leads straight at it, only the detour gets round it. Over a low one the ghoul
+        // strikes; one that hides the player - a chair already does - it has to go round.
+        var kind = PropLibraryTests.Kind(name);
+        var prop = new Prop(asHighAsAMan ? AsHighAsAMan(kind) : kind, 5f, 5f);
         var level = LevelParser.Parse("#####\n#.G.#\n#...#\n#.P.#\n#...#\n#####").WithProps([prop]);
         var world = new GameWorld(level, balance: Tough);
         world.Player.PlaceAt(new Vector3(5f, 0f, prop.Ground.Max.Y + BodySizes.Player.Radius));
@@ -109,6 +125,18 @@ public class PropWaysTests
 
         Assert.True(Arrives(gorm, () => gorm.Gorm!.Position, BodySizes.Gorm.Radius, BodySizes.Gorm.Height, calm.Gorm.StopDistance + 0.5f), $"Gorm stuck at {gorm.Gorm!.Position}");
         Assert.True(Arrives(warden, () => warden.CryptWardens[0].Position, BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, 2.2f), $"the warden stuck at {warden.CryptWardens[0].Position}");
+    }
+
+    [Fact]
+    public void A_warden_hits_a_player_behind_a_prop_as_high_as_a_man()
+    {
+        var level = LevelParser.Parse("#####\n#...#\n#...#\n#.P.#\n#...#\n#####").WithProps([new Prop(AsHighAsAMan(PropLibrary.Table), 5f, 5f)]);
+        var world = new GameWorld(level.WithEnemies([], [], [], [(2, 1)]), balance: Tough);
+        world.Player.PlaceAt(new Vector3(5f, 0f, 5.385f + BodySizes.Player.Radius));
+        world.CryptWardens[0].TakeDamage(1, []);
+
+        Assert.True(RunUntil(world, PlayerInput.None, 15 * Second, w => w.Events.Any(e => e is CryptWardenStruck { Hit: true })),
+            $"stuck at {world.CryptWardens[0].Position}, the player at {world.Player.Position}");
     }
 
     [Fact]
@@ -182,7 +210,7 @@ public class PropWaysTests
         Assert.True(MathF.Abs(heading.X - 5f) > 1f, $"it heads for the gap: {heading}");
     }
 
-    private static PropKind AsHighAsAMan(PropKind kind) => kind with { Body = kind.Body with { Height = 2f } };
+    private static PropKind AsHighAsAMan(PropKind kind) => kind with { Body = kind.Body with { Height = 2.4f } };
 
     private static void AssertGhoulArrives(Level level, string where)
     {
@@ -191,7 +219,7 @@ public class PropWaysTests
             $"{where}: stuck at {world.Ghouls[0].Position}, the player at {world.Player.Position}");
     }
 
-    // True if the enemy winds up a blow - or comes as near as asked - within eight seconds, never standing in a solid.
+    // True if a blow of the enemy lands - or comes as near as asked - within eight seconds, never standing in a solid.
     private static bool Arrives(GameWorld world, Func<Vector3> position, float radius, float height, float near)
     {
         foreach (var enemy in world.Enemies.ToList())
@@ -203,7 +231,7 @@ public class PropWaysTests
         {
             world.Tick(PlayerInput.None);
             Assert.False(CharacterCollision.Overlaps(world.Level, position(), radius, height), $"Tick {tick}: at {position()} it is inside a prop.");
-            if (world.Events.Any(e => e is GhoulWindUp) || FlatDistance(position(), world.Player.Position) <= near)
+            if (world.Events.Any(e => e is GhoulStruck { Hit: true }) || FlatDistance(position(), world.Player.Position) <= near)
             {
                 return true;
             }

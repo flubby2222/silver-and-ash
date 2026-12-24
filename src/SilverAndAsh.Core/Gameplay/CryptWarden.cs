@@ -292,7 +292,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
             return;
         }
 
-        if (!InReach(target, _values.AttackReach))
+        if (!InReach(target, _values.AttackReach) || _steering.MustGoRoundTo(level, Position, Eye, target))
         {
             Walk(level, target, obstacles);
             return;
@@ -350,9 +350,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     }
 
     private bool CanSee(Level level, Player player) =>
-        EnemySteering.CanSee(
-            level, Position, Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f), player, _values.SightRange,
-            SightMeasure.AlongTheFloor);
+        EnemySteering.CanSee(level, Position, Eye, player, _values.SightRange, SightMeasure.AlongTheFloor);
+
+    private Vector3 Eye => Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f);
 
     private bool InReach(Player player, float reach) =>
         EnemySteering.FlatDistance(Position, player.Position) <= reach

@@ -173,6 +173,32 @@ internal sealed class EnemySteering
     public Vector3 PastSolids(Level level, Vector3 position, Vector3 point) =>
         ColumnDetour.Around(level, position, BoxDetour.Around(level, position, point, _radius, _height, _stepHeight), _radius);
 
+    /// <summary>
+    /// True if a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>, issue #1007) hides <paramref name="player"/>
+    /// from its <paramref name="eye"/>: a blow from here would only hit the prop, so it walks on instead of drawing back
+    /// for one - else nobody behind a chair could ever be hit. Walls, columns and the staircase do not count.
+    /// </summary>
+    public bool MustGoRoundTo(Level level, Vector3 position, Vector3 eye, Player player)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(player);
+        var steps = Math.Max(1, (int)MathF.Ceiling(Vector3.Distance(eye, player.EyePosition) / LineOfSight.StepLength));
+        for (var step = 1; step <= steps; step++)
+        {
+            var point = Vector3.Lerp(eye, player.EyePosition, (float)step / steps);
+            var solids = level.SolidsAt(point.X, point.Z);
+            for (var i = 0; i < solids.Count; i++)
+            {
+                if (solids[i].HidesAt(point) && solids[i].WayRoundBox(position.Y, _height, _stepHeight) is not null)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
     public void ForgetWay() => _waypoints.Clear();
 

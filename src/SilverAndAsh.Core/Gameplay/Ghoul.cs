@@ -323,7 +323,7 @@ public sealed class Ghoul : IEnemy
         switch (State)
         {
             case GhoulState.Chasing:
-                if (InReach(target))
+                if (InReach(target) && !_steering.MustGoRoundTo(level, Position, Eye, target))
                 {
                     // Commit to a direction: the blow goes where it faces now. Stepping aside or away helps.
                     FaceTowards(target.Position);
@@ -389,9 +389,9 @@ public sealed class Ghoul : IEnemy
     /// nothing in between (from eye to eye).
     /// </summary>
     private bool CanSee(Level level, Player player) =>
-        EnemySteering.CanSee(
-            level, Position, Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight * _body, 0f), player, _ghoul.SightRange,
-            SightMeasure.AlongTheFloor);
+        EnemySteering.CanSee(level, Position, Eye, player, _ghoul.SightRange, SightMeasure.AlongTheFloor);
+
+    private Vector3 Eye => Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight * _body, 0f);
 
     /// <summary>Close enough to start a blow.</summary>
     private bool InReach(Player player) => IsWithin(player, _attackReach);
