@@ -607,8 +607,7 @@ public sealed partial class Gorm : IEnemy
                 var z = target.Position.Z + (MathF.Sin(angle) * distance);
                 // Outside the level counts as wall (see Level's indexer).
                 var cell = Level.ToGrid(x, z);
-                if (level[cell.X, cell.Z].IsSolid || _arena?.Contains(cell) == false || InAStandingColumn(level, x, z)
-                    || InPortalStone(level, x, z))
+                if (level[cell.X, cell.Z].IsSolid || _arena?.Contains(cell) == false || InAStandingSolid(level, x, z))
                 {
                     continue;
                 }
@@ -621,14 +620,11 @@ public sealed partial class Gorm : IEnemy
         }
     }
 
-    // A stone never falls into a standing column - the column stands on open floor, but its round is no floor (issue #608).
-    private bool InAStandingColumn(Level level, float x, float z) =>
-        StandingColumns(level).Any(column => Vector2.Distance(column.Centre, new Vector2(x, z)) < Column.Radius);
-
-    // Nor into the stone of a boss door's portal: it stands in the open door cells, but its jambs and
-    // buttresses are no floor (issue #627).
-    private static bool InPortalStone(Level level, float x, float z) =>
-        level.Portals.Any(portal => portal.Covers(new Vector2(x, z), 0f));
+    // A stone never falls into a solid of the level: a standing column (issue #608) or the stone of a boss door's portal
+    // (issue #627) stands on open cells, but its ground plan is no floor. A column that has broken is none any more.
+    private bool InAStandingSolid(Level level, float x, float z) =>
+        level.Solids.Any(solid => !(solid is Column column && _wear?.IsBroken(column) == true)
+            && solid.Covers(new Vector2(x, z), 0f, 0f));
 
     // Issue #509: a stun only makes him stagger - while it lasts he stands and starts no attack. It reaches him only
     // here, while he walks: a wind-up, an attack and a pause go on as if nothing had happened.

@@ -20,11 +20,12 @@ public static class CharacterCollision
     private const float MaxStepFraction = 0.5f;
 
     /// <summary>How often overlaps are resolved per step. Corners need more than one pass.</summary>
-    private const int ResolveIterations = 8;
+    internal const int ResolveIterations = 8;
 
     /// <summary>
-    /// One pass over columns, standing bodies and boxes, as before issue #694: a second pass could push a body again and
-    /// change where it ends up.
+    /// One pass over the standing bodies, the boxes and the solids of the level, as before issue #694: a second pass could
+    /// push a body again and change where it ends up. A solid that needs more than one for itself makes them itself (the
+    /// stepped jambs of a <see cref="BossPortal"/>).
     /// </summary>
     private const int SinglePass = 1;
 
@@ -32,7 +33,7 @@ public static class CharacterCollision
     private const int MaxSteps = 1000;
 
     /// <summary>Distances below this are treated as zero (avoids dividing by zero).</summary>
-    private const float Epsilon = 1e-5f;
+    internal const float Epsilon = 1e-5f;
 
     /// <summary>
     /// True if <paramref name="cell"/> stops a character whose feet are at <paramref name="feetY"/>:
@@ -81,11 +82,7 @@ public static class CharacterCollision
             // Bodies and boxes first, walls last: walls always win, so nobody is ever pushed into a wall.
             (position, velocity) = ResolveSolidOverlaps(bodies, position, velocity, radius, height, stepHeight, SinglePass);
             (position, velocity) = ResolveSolidOverlaps(boxes, position, velocity, radius, height, stepHeight, SinglePass);
-            (position, velocity) = ResolveSolidOverlaps(level.Columns, position, velocity, radius, height, stepHeight, SinglePass);
-            (position, velocity) = ResolveSolidOverlaps(level.Stairs, position, velocity, radius, height, stepHeight, SinglePass);
-
-            // The jambs are stepped: in an inner corner the circle touches two blocks, so more than one pass.
-            (position, velocity) = ResolveSolidOverlaps(level.Portals, position, velocity, radius, height, stepHeight, ResolveIterations);
+            (position, velocity) = ResolveSolidOverlaps(level.Solids, position, velocity, radius, height, stepHeight, SinglePass);
             (position, velocity) = ResolveOverlaps(level, position, velocity, radius, height, stepHeight);
         }
 
@@ -116,8 +113,13 @@ public static class CharacterCollision
             }
         }
 
-        floor = MathF.Max(floor, PortalStoneUnder(level, position, radius, stepHeight));
-        ceiling = MathF.Min(ceiling, PortalStoneOver(level, position, radius, height));
+        // The solids of the level the same way: a ledge a body in the air comes down on (issue #627), a cover plate it
+        // bumps its head against (issue #635).
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            floor = MathF.Max(floor, level.Solids[i].TopUnder(position, radius, stepHeight));
+            ceiling = MathF.Min(ceiling, level.Solids[i].BottomOver(position, radius, height));
+        }
 
         // Move with the AVERAGE speed of this tick (start speed and end speed, halved).
         // Moving with only the start or only the end speed would make every jump slightly too high or too low;
@@ -175,28 +177,15 @@ public static class CharacterCollision
         return (floor, ceiling);
     }
 
-    /// <summary>True if a circle at <paramref name="position"/> overlaps any blocking cell, column or staircase.</summary>
+    /// <summary>True if a circle at <paramref name="position"/> overlaps any blocking cell or solid of the level.</summary>
     public static bool Overlaps(
         Level level, Vector3 position, float radius,
         float height = BodySizes.Player.Height, float stepHeight = BodySizes.Player.StepHeight)
     {
         ArgumentNullException.ThrowIfNull(level);
-        foreach (var column in level.Columns)
+        for (var i = 0; i < level.Solids.Count; i++)
         {
-            if (Column.Radius + radius - Vector2.Distance(new Vector2(position.X, position.Z), column.Centre) > Epsilon)
-            {
-                return true;
-            }
-        }
-
-        if (OverlapsStairs(level, position, radius))
-        {
-            return true;
-        }
-
-        foreach (var (min, max) in PortalStoneInTheWay(level, position, height, stepHeight))
-        {
-            if (RectanglePenetration(position, radius, min.X, min.Y, max.X, max.Y, out _) > Epsilon)
+            if (level.Solids[i].Overlaps(position, radius, height, stepHeight))
             {
                 return true;
             }
@@ -214,32 +203,20 @@ public static class CharacterCollision
         return false;
     }
 
-    // A staircase (issue #1001) stops a body at every height, as a column does.
-    private static bool OverlapsStairs(Level level, Vector3 position, float radius)
-    {
-        foreach (var stairs in level.Stairs)
-        {
-            if (StairsBody.Radius + radius - Vector2.Distance(new Vector2(position.X, position.Z), stairs.Centre) > Epsilon)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /// <summary>
     /// True if a circle at <paramref name="position"/> reaches into something that stops it only at some heights:
-    /// stone of a boss portal, or a cell whose floor or ceiling leaves no room for it there. Columns and solid walls
-    /// stop a body at every height alike - <see cref="Move"/> keeps it out of them - so they do not count here: a
-    /// flier pressed against a column may still climb or sink beside it (issue #635).
+    /// a solid like the stone of a boss portal, or a cell whose floor or ceiling leaves no room for it there. Columns
+    /// (<see cref="ILevelSolid.StopsAtEveryHeight"/>) and solid walls stop a body at every height alike -
+    /// <see cref="Move"/> keeps it out of them - so they do not count here: a flier pressed against a column may still
+    /// climb or sink beside it (issue #635).
     /// </summary>
     public static bool BlockedAtHeight(Level level, Vector3 position, float radius, float height, float stepHeight)
     {
         ArgumentNullException.ThrowIfNull(level);
-        foreach (var (min, max) in PortalStoneInTheWay(level, position, height, stepHeight))
+        for (var i = 0; i < level.Solids.Count; i++)
         {
-            if (RectanglePenetration(position, radius, min.X, min.Y, max.X, max.Y, out _) > Epsilon)
+            var solid = level.Solids[i];
+            if (!solid.StopsAtEveryHeight && solid.Overlaps(position, radius, height, stepHeight))
             {
                 return true;
             }
@@ -307,10 +284,10 @@ public static class CharacterCollision
     }
 
     /// <summary>
-    /// Pushes the character out of <paramref name="solids"/> (issue #694: standing bodies, boxes, the level's columns, the
-    /// stone of the boss portals - each decides itself at which heights it is in the way) and removes the "into the solid"
-    /// part of the velocity - the same sliding as along walls. Solid by solid in list order, in up to
-    /// <paramref name="passes"/> passes; it stops after the first pass that pushed nothing.
+    /// Pushes the character out of <paramref name="solids"/> (issue #694: standing bodies, boxes, the solids of the level -
+    /// each decides itself at which heights it is in the way) and removes the "into the solid" part of the velocity - the
+    /// same sliding as along walls. Solid by solid in list order, in up to <paramref name="passes"/> passes; it stops after
+    /// the first pass that pushed nothing.
     /// </summary>
     internal static (Vector3 Position, Vector3 Velocity) ResolveSolidOverlaps<TSolid>(
         IReadOnlyList<TSolid>? solids, Vector3 position, Vector3 velocity, float radius, float height, float stepHeight, int passes)
@@ -387,131 +364,6 @@ public static class CharacterCollision
         }
     }
 
-    /// <summary>
-    /// The heights (world) between which a body standing at <paramref name="position"/> meets portal stone: from a step
-    /// above its feet to its head (a head that only touches a block's bottom does not meet it: there the block is a ceiling).
-    /// </summary>
-    internal static (float From, float To) StoneInTheWayHeights(Vector3 position, float height, float stepHeight) =>
-        (position.Y + StepOntoStone(stepHeight), position.Y + height - HeadTouch);
-
-    // The ground plans of the portal blocks a body standing at position.Y meets (see StoneInTheWayHeights).
-    private static StoneInTheWay PortalStoneInTheWay(Level level, Vector3 position, float height, float stepHeight)
-    {
-        var (from, to) = StoneInTheWayHeights(position, height, stepHeight);
-        return new(level.Portals, from, to);
-    }
-
-    /// <summary>
-    /// The walk of <see cref="PortalStoneInTheWay"/>: portal by portal (by index), the blocks of each its
-    /// <see cref="BossPortal.Footprint"/> picks. A struct that is its own enumerator, without LINQ: <see cref="Move"/>
-    /// asks for it every tick, and a lambda with its enumerators would make new objects each time (issue #653).
-    /// </summary>
-    private struct StoneInTheWay(IReadOnlyList<BossPortal> portals, float from, float to)
-    {
-        private int _portal = -1;
-        private BossPortal.Stones _stones;
-
-        public readonly PortalStone Current => _stones.Current;
-
-        public readonly StoneInTheWay GetEnumerator() => this;
-
-        public bool MoveNext()
-        {
-            while (_portal < 0 || !_stones.MoveNext())
-            {
-                if (_portal >= portals.Count - 1)
-                {
-                    _portal = portals.Count;
-                    return false;
-                }
-
-                _portal++;
-                _stones = portals[_portal].Footprint(from, to);
-            }
-
-            return true;
-        }
-    }
-
-    /// <summary>
-    /// The highest top of boss portal stone under the circle that is not above its feet by more than a step - a ledge
-    /// or cover plate a body in the air comes down on (issue #627), the same rule as for boxes. Minus infinity if there is none.
-    /// </summary>
-    private static float PortalStoneUnder(Level level, Vector3 position, float radius, float stepHeight)
-    {
-        var top = float.NegativeInfinity;
-        for (var i = 0; i < level.Portals.Count; i++)
-        {
-            var portal = level.Portals[i];
-            if (!Reaches(portal, position, radius))
-            {
-                continue;
-            }
-
-            foreach (var stone in portal.Tops(position.Y + stepHeight))
-            {
-                if (RectanglePenetration(position, radius, stone.Min.X, stone.Min.Y, stone.Max.X, stone.Max.Y, out _) > Epsilon)
-                {
-                    top = MathF.Max(top, stone.Top);
-                }
-            }
-        }
-
-        return top;
-    }
-
-    /// <summary>
-    /// The lowest bottom of boss portal stone over the circle that is not below its head - a ceiling, like
-    /// the cover plate of a buttress (issue #635): a body jumping under it bumps its head and stops rising instead of being
-    /// pushed aside by <see cref="Move"/> once its head is in the stone. Plus infinity if there is none. A head touching
-    /// the bottom (to rounding) still counts, so the stone stays a ceiling for a body that is held right below it.
-    /// </summary>
-    private static float PortalStoneOver(Level level, Vector3 position, float radius, float height)
-    {
-        var bottom = float.PositiveInfinity;
-        for (var i = 0; i < level.Portals.Count; i++)
-        {
-            var portal = level.Portals[i];
-            if (!Reaches(portal, position, radius))
-            {
-                continue;
-            }
-
-            foreach (var stone in portal.Bottoms(position.Y + height - HeadTouch))
-            {
-                if (RectanglePenetration(position, radius, stone.Min.X, stone.Min.Y, stone.Max.X, stone.Max.Y, out _) > Epsilon)
-                {
-                    bottom = MathF.Min(bottom, stone.Bottom);
-                }
-            }
-        }
-
-        return bottom;
-    }
-
-    /// <summary>
-    /// True if the circle can overlap the ground plan of any block of <paramref name="portal"/>: its middle lies at most
-    /// a radius from the box around all of its stone (on the ground plane; the height does not matter here). A body
-    /// further off meets none of its blocks, so <see cref="MoveVertically"/> does not go through them all every tick
-    /// (issue #642).
-    /// </summary>
-    private static bool Reaches(BossPortal portal, Vector3 position, float radius) =>
-        portal.IsNear(position with { Y = portal.Floor }, radius);
-
-    /// <summary>
-    /// How far (metres) a head may reach past the bottom of the portal's stone and still only touch it: the rounding of
-    /// "ceiling minus height plus height". Within it the stone is a ceiling (<see cref="PortalStoneOver"/>), not in the
-    /// way (<see cref="PortalStoneInTheWay"/>).
-    /// </summary>
-    private const float HeadTouch = 1e-4f;
-
-    /// <summary>
-    /// How high a body steps up onto the portal's stone. A walking body climbs a block up to its step height. A flying
-    /// body (unbounded step: it passes any floor height, see <c>Bat</c>) does not climb stone - it flies over the
-    /// floors, but meets every block from its feet up, so a bat in the passage still bumps into the jambs.
-    /// </summary>
-    private static float StepOntoStone(float stepHeight) => float.IsPositiveInfinity(stepHeight) ? 0f : stepHeight;
-
     private static float BoxPenetration(Vector3 position, float radius, BoxBody box, out Vector2 normal) =>
         RectanglePenetration(position, radius, box.Min.X, box.Min.Z, box.Max.X, box.Max.Z, out normal);
 
@@ -526,8 +378,8 @@ public static class CharacterCollision
         return RectanglePenetration(position, radius, minX, minZ, minX + Level.CellSize, minZ + Level.CellSize, out normal);
     }
 
-    // The same for any rectangle on the ground plane.
-    private static float RectanglePenetration(
+    /// <summary>The same for any rectangle on the ground plane.</summary>
+    internal static float RectanglePenetration(
         Vector3 position, float radius, float minX, float minZ, float maxX, float maxZ, out Vector2 normal)
     {
         var centre = new Vector2(position.X, position.Z);
