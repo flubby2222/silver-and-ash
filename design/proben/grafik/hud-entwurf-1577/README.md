@@ -9,7 +9,7 @@ Bilder auf echten Spielbildern, kein Einbau. Beide Fassungen folgen Richtung A �
 | **Inventar** (`inventar_a_*`, `inventar_b_*`) | „Schrein“: ganzes Fenster, das gewählte Stück groß in der Mitte | „Gürtel“: eine Reihe am unteren Rand, der Kampf darüber bleibt sichtbar |
 | **Pause** (`pause_a_*`, `pause_b_*`) | schmale Tafel als Spitzbogen in der Mitte | hohes Seitenfenster links mit den Lebensscheiben |
 
-Die Prozentwerte schließen den Platz der gewählten Minimap C (#992, #1463) und die Meldungen ein. Dazu: `schnellwechsel_*`, `blatt_lebensbalken.png` (75/100, 20/100, 177/235), `blatt_gegnerbalken.png` (oben heute, unten neu) und ein Film der vollen Drehung (5,2 s, `drehung_inventar_b.mp4`; liegt nicht im Repository, Aufruf unten).
+Die Prozentwerte schließen den Platz der gewählten Minimap C (#992, #1463) und die Meldungen ein. Dazu: `schnellwechsel_*`, `blatt_lebensbalken.png` (75/100, 20/100, 177/235), `blatt_gegnerbalken.png` (oben heute, unten neu) und ein Film der vollen Drehung (5,2 s, `drehung_inventar_b.mp4`; liegt nur in der Vorlage, Aufruf unten).
 
 **Empfehlung: HUD A, Inventar B, Pause A.** Die Lanze gehört sichtbar zur Familie der Elite-Balken und lässt die Bildmitte unten frei; der Gürtel beantwortet als einziger die Gefahr im Kampf. HUD B und Inventar B vertragen sich nicht: Beide wollen den unteren Rand.
 
@@ -57,7 +57,7 @@ Reihenfolge: 1, 2, dann 3, dann 6, dann 7.
 
 ## Schwächen
 
-- Bei der Drehung stehen flache Stücke (Axt, Schild, Auge, Blutegel) kurz auf der Kante und sind dann kaum zu erkennen; im Film zu sehen. Abhilfe beim Einbau: hin und her schwenken statt ganz herum.
+- Bei der Drehung stehen flache Stücke (Axt, Schild, Auge, Blutegel) kurz auf der Kante und sind dann kaum zu erkennen; im Film zu sehen. Abhilfe beim Einbau: hin und her schwenken statt ganz herum. Im Film drehen alle Stücke fast im Gleichtakt; im Spiel hat jedes Feld seine eigene Phase (Regel 32).
 - Der Rosenkranz ist in 854 x 480 dünn, der Blutegel dunkel; der Entwurf hellt ihn auf.
 - Im Gürtel sind die Schaltflächen bei 854 x 480 nur 45 Einheiten breit, und mehr als acht verschiedene Gegenstände brauchen Blättern.
 - Die Karte des Gürtels verdeckt einen Gegner links der Mitte; sie steht nie über dem Fadenkreuz.
