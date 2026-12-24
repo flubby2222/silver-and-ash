@@ -31,6 +31,14 @@ internal interface IEnemy : ITarget
     /// </summary>
     bool ComesOutThisTick { get; }
 
+    /// <summary>
+    /// True if it is after <paramref name="player"/>: it has seen them, or it was hit and has not chosen a target yet
+    /// (a blow that knocks it back or stuns it does not let it look around). It stays so until that player dies. Whether
+    /// it still sleeps the world knows (<see cref="GameWorld.IsAsleep"/>). No travel from the map while somebody is
+    /// after you (issue #980).
+    /// </summary>
+    bool HasNoticed(Player player);
+
     /// <summary>The status effects it carries (issue #504); the world counts them down every tick.</summary>
     StatusEffects Status { get; }
 

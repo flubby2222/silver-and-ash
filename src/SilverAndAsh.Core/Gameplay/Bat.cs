@@ -196,6 +196,8 @@ public sealed class Bat : IEnemy
 
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
 
+    bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
+
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
     bool IEnemy.IsOut => Emergence.IsPresent;

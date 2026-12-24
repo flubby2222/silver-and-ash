@@ -59,6 +59,9 @@ public sealed partial class Player
     /// <summary>True while the menu shows the equipment page (G) - the inventory of decision record 0008.</summary>
     public bool IsInventoryOpen => Menu.Page == PlayerMenuPage.Equipment;
 
+    /// <summary>Closes the menu for the player: a journey from the map takes them away from it (issue #980).</summary>
+    internal void CloseMenu() => Menu = PlayerMenu.Closed;
+
     /// <summary>
     /// Puts <paramref name="kind"/> (a ranged one ready and full) into the first free place of the <see cref="Bag"/>.
     /// Returns false (and keeps nothing) if all places are taken - loot (#194) then leaves the weapon lying

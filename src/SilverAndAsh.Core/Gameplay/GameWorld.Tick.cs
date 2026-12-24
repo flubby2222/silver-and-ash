@@ -120,6 +120,7 @@ public sealed partial class GameWorld
         }
 
         Teleport(player, input.TeleportTo);
+        TravelFromMap(player, input.TeleportTo is null ? input.TravelFromMapTo : null);
         EnterRooms(player);
         UnlockTeleporters(player);
     }

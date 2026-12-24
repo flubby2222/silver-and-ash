@@ -1,0 +1,369 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+// Issue #980: travel to an unlocked teleporter from the map, driven through the real tick with Balance.Default.
+public class MapTravelTests
+{
+    private static readonly PlayerInput Forward = new(new Vector2(0f, 1f), Vector2.Zero, false);
+    private static readonly PlayerInput PressF = PlayerInput.None with { Interact = true };
+    private static readonly PlayerInput OpenMap = PlayerInput.None with { PressMenu = MenuKey.Map };
+
+    private static PlayerInput To(int teleporter) => PlayerInput.None with { TravelFromMapTo = teleporter };
+
+    private static Vector2 Ground(Vector3 position) => new(position.X, position.Z);
+
+    // A hall without rooms. Teleporter 0 stands on the player's start, 1 further south, 2 aside in a corner.
+    private const string Hall = "#####\n#.P.#\n#...#\n#...#\n#...#\n#...#\n#...#\n#...#\n#...#\n#####";
+
+    private static readonly TeleporterPlan[] HallTeleporters =
+    [
+        new(2, 1, 0, TeleporterSite.Start),
+        new(2, 5, 0, TeleporterSite.Start),
+        new(1, 8, 0, TeleporterSite.Start),
+    ];
+
+    private static GameWorld HallWorld() => new(LevelParser.Parse(Hall), 1, Balance.Default, teleporters: HallTeleporters);
+
+    // Teleporters 0 and 1 unlocked by walking, the player a good way past 1 and on no teleporter; 2 still locked.
+    private static GameWorld PastTheTeleporters()
+    {
+        var world = HallWorld();
+        Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);
+        Run(world, Forward, 120, () => world.TeleporterUnder(world.Player) is null);
+        Run(world, PlayerInput.None, 30);   // coming to a halt
+        Assert.True(world.Teleporters[0].IsUnlocked && world.Teleporters[1].IsUnlocked);
+        Assert.False(world.Teleporters[2].IsUnlocked);
+        Assert.Null(world.TeleporterUnder(world.Player));
+        return world;
+    }
+
+    // Two equal worlds get the same tick, once with the request and once without: a refused request must leave the
+    // world exactly as no request would.
+    private static void AssertRefused(Func<GameWorld> arrange, int target)
+    {
+        var asked = arrange();
+        var notAsked = arrange();
+
+        asked.Tick(To(target));
+        notAsked.Tick(PlayerInput.None);
+
+        Assert.DoesNotContain(asked.Events, e => e is PlayerTeleported or PlayerArrived);
+        Assert.Equal(notAsked.Player.Position, asked.Player.Position);
+        Assert.Equal(notAsked.Player.Menu, asked.Player.Menu);
+        Assert.Equal(notAsked.Events, asked.Events);
+    }
+
+    private static void AssertTravels(GameWorld world, int target)
+    {
+        world.Tick(To(target));
+
+        Assert.Single(world.Events.OfType<PlayerTeleported>());
+        Assert.Equal(Ground(world.Teleporters[target].Position), Ground(world.Player.Position));
+    }
+
+    [Fact]
+    public void From_anywhere_the_map_carries_a_player_to_an_unlocked_teleporter_with_the_events_of_a_journey()
+    {
+        var world = PastTheTeleporters();
+        world.Tick(OpenMap);
+        var from = world.Player.Position;
+        Assert.Equal(MapTravelBlock.None, world.MapTravelBlockOf(world.Player));
+
+        world.Tick(To(0));
+
+        var to = world.Teleporters[0].Position;
+        Assert.Equal(Ground(to), Ground(world.Player.Position));
+        Assert.Equal(new PlayerTeleported(world.Player.Id, null, 0, from, to), Assert.Single(world.Events.OfType<PlayerTeleported>()));
+        Assert.Equal(from, world.Events.OfType<PlayerTeleported>().Single().Place);
+        var arrived = Assert.Single(world.Events.OfType<PlayerArrived>());
+        Assert.Equal((world.Player.Id, 0, (Vector3?)to), (arrived.PlayerId, arrived.TeleporterId, arrived.Place));
+        Assert.False(world.Player.Menu.IsOpen, "the map stayed open after the journey");
+    }
+
+    [Fact]
+    public void From_a_teleporter_the_map_names_it_as_the_one_left_and_does_not_offer_it()
+    {
+        var world = HallWorld();
+        Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);
+        Assert.Equal(
+            [new TravelChoice(world.Teleporters[0], TravelState.Ready), new TravelChoice(world.Teleporters[1], TravelState.Here)],
+            world.MapTravelChoices(world.Player));
+
+        world.Tick(To(0));
+
+        Assert.Equal(1, Assert.Single(world.Events.OfType<PlayerTeleported>()).FromId);
+    }
+
+    [Theory]
+    [InlineData(2)]   // not unlocked
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void A_locked_or_unknown_teleporter_is_refused_and_the_map_stays_open(int target)
+    {
+        static GameWorld MapOpen()
+        {
+            var world = PastTheTeleporters();
+            world.Tick(OpenMap);
+            return world;
+        }
+
+        AssertRefused(MapOpen, target);
+    }
+
+    [Fact]
+    public void The_map_lists_unlocked_teleporters_only()
+    {
+        var world = PastTheTeleporters();
+
+        Assert.Equal([0, 1], world.MapTravelChoices(world.Player).Select(choice => choice.Teleporter.Id));
+    }
+
+    [Fact]
+    public void With_only_the_teleporter_under_the_feet_there_is_nowhere_to_go()
+    {
+        var world = HallWorld();
+        world.Tick(PlayerInput.None);
+
+        Assert.Equal(MapTravelBlock.NoDestination, world.MapTravelBlockOf(world.Player));
+        AssertRefused(() =>
+        {
+            var again = HallWorld();
+            again.Tick(PlayerInput.None);
+            return again;
+        }, 0);
+    }
+
+    [Fact]
+    public void A_dead_player_cannot_travel_from_the_map()
+    {
+        static GameWorld Dead()
+        {
+            var world = PastTheTeleporters();
+            world.Player.TakeDamage(10_000, []);
+            return world;
+        }
+
+        var dead = Dead();
+        Assert.Equal(MapTravelBlock.Dead, dead.MapTravelBlockOf(dead.Player));
+        AssertRefused(Dead, 0);
+    }
+
+    // A long hall with a ghoul at its far end, or walled off from the rest of it. The teleporter stands on the start;
+    // the player walks two cells south, off it.
+    private const string SeenHall = "#####\n#.P.#\n#...#\n#...#\n#...#\n#.G.#\n#####";
+    private const string WalledHall = "#####\n#.P.#\n#...#\n#...#\n#####\n#.G.#\n#####";
+
+    private static GameWorld WithGhoul(string map)
+    {
+        TeleporterPlan[] teleporters = [new(2, 1, 0, TeleporterSite.Start)];
+        var world = new GameWorld(LevelParser.Parse(map), 1, Balance.Default, teleporters: teleporters);
+        world.Tick(PlayerInput.None);   // unlocks the teleporter under the start
+        Run(world, Forward, 120, () => world.TeleporterUnder(world.Player) is null);
+        Assert.True(world.Teleporters[0].IsUnlocked);
+        Assert.Null(world.TeleporterUnder(world.Player));
+        return world;
+    }
+
+    [Fact]
+    public void An_enemy_that_has_seen_the_player_holds_them_until_it_is_dead()
+    {
+        var seen = WithGhoul(SeenHall);
+        Assert.Contains(seen.Ghouls[0].State, new[] { GhoulState.Chasing, GhoulState.WindingUp });
+        Assert.Equal(MapTravelBlock.Hunted, seen.MapTravelBlockOf(seen.Player));
+        AssertRefused(() => WithGhoul(SeenHall), 0);
+
+        seen.Ghouls[0].TakeDamage(10_000, []);
+
+        Assert.Equal(MapTravelBlock.None, seen.MapTravelBlockOf(seen.Player));
+        AssertTravels(seen, 0);
+    }
+
+    [Fact]
+    public void An_enemy_that_has_not_seen_the_player_does_not_hold_them()
+    {
+        var world = WithGhoul(WalledHall);
+        Assert.Equal(GhoulState.Lurking, world.Ghouls[0].State);
+
+        Assert.Equal(MapTravelBlock.None, world.MapTravelBlockOf(world.Player));
+        AssertTravels(world, 0);
+    }
+
+    [Fact]
+    public void An_enemy_that_was_hit_is_after_the_player_before_it_has_looked_for_them()
+    {
+        static GameWorld Hit()
+        {
+            var world = WithGhoul(WalledHall);
+            world.Ghouls[0].TakeDamage(1, []);
+            return world;
+        }
+
+        var world = Hit();
+        Assert.Equal(GhoulState.Lurking, world.Ghouls[0].State);
+        Assert.Equal(MapTravelBlock.Hunted, world.MapTravelBlockOf(world.Player));
+        AssertRefused(Hit, 0);
+    }
+
+    // An antechamber with a teleporter, the boss door, and Gorm's room beyond it.
+    private const string BossMap = "#.P..#\n##..##\n#....#\n#....#\n#....#\n#....#\n#....#\n#....#\n#....#\n#...T#";
+
+    private static List<(int X, int Z)> Rows(int from, int to, int width) =>
+        Enumerable.Range(from, to - from + 1).SelectMany(z => Enumerable.Range(1, width).Select(x => (x, z))).ToList();
+
+    // Teleporter 0 in the antechamber (on the start), teleporter 1 in the corner of it.
+    private static GameWorld BeforeGorm()
+    {
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Antechamber, "antechamber", 0, 0, 6, 1, 0, Rows(0, 0, 4), [], []),
+            new(1, RoomKind.Boss, "boss", 0, 2, 6, 8, 1, Rows(2, 9, 4), [(4, 9)], []),
+        ];
+        LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South, DoorKind.Boss) { MoreCells = [(3, 1)] }];
+        TeleporterPlan[] teleporters = [new(2, 0, 0, TeleporterSite.BossGate), new(4, 0, 0, TeleporterSite.BossGate)];
+        var world = new GameWorld(LevelParser.Parse(BossMap), 1, Balance.Default, doors, rooms, teleporters: teleporters);
+        world.Tick(PlayerInput.None);
+        world.Teleporters[1].Unlock();
+        Assert.True(world.Teleporters[0].IsUnlocked);
+        return world;
+    }
+
+    [Fact]
+    public void A_sleeping_boss_does_not_hold_the_player_a_woken_one_does()
+    {
+        var world = BeforeGorm();
+        Assert.NotNull(world.Gorm);
+        Assert.True(world.IsAsleep(world.Gorm!));
+        Assert.Equal(MapTravelBlock.None, world.MapTravelBlockOf(world.Player));
+
+        static GameWorld Woken()
+        {
+            var woken = BeforeGorm();
+            Run(woken, PressF, 1);
+            Run(woken, Forward, 240, () => woken.Rooms[1].IsSealed);
+            Assert.True(woken.Rooms[1].IsSealed);
+            Assert.False(woken.IsAsleep(woken.Gorm!));
+            return woken;
+        }
+
+        var sealedIn = Woken();
+        Assert.Equal(MapTravelBlock.SealedRoom, sealedIn.MapTravelBlockOf(sealedIn.Player));
+        AssertRefused(Woken, 1);
+    }
+
+    // As in TeleporterTests: start room, door, a combat room with one ghoul, door, corridor. Teleporter 0 on the start,
+    // teleporter 1 inside the combat room.
+    private const string Arena = "#.P.#\n##.##\n#...#\n#...#\n#.G.#\n#...#\n##.##\n#...#\n#...#";
+
+    // The player walked into the combat room, which sealed in this tick: its ghoul is still coming out.
+    private static GameWorld JustSealedIn()
+    {
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "start", 0, 0, 5, 1, 0, Rows(0, 0, 3), [], []),
+            new(1, RoomKind.Combat, "middle", 0, 2, 5, 4, 1, Rows(2, 5, 3), [(2, 4)], []),
+            new(2, RoomKind.Corridor, "corridor", 0, 7, 5, 2, 2, Rows(7, 8, 3), [], []),
+        ];
+        LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South)];
+        TeleporterPlan[] teleporters = [new(2, 0, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate)];
+        var world = new GameWorld(LevelParser.Parse(Arena), 1, Balance.Default, doors, rooms, teleporters: teleporters);
+        Run(world, PressF, 1);
+        Run(world, Forward, 240, () => world.Rooms[1].IsSealed);
+        Assert.True(world.Rooms[1].IsSealed);
+        Assert.True(world.Teleporters[0].IsUnlocked);
+        return world;
+    }
+
+    [Fact]
+    public void Out_of_a_sealed_room_the_map_carries_nobody_even_before_an_enemy_has_seen_them()
+    {
+        var world = JustSealedIn();
+        Assert.Equal(GhoulState.Lurking, world.Ghouls[0].State);
+        Assert.Equal(MapTravelBlock.SealedRoom, world.MapTravelBlockOf(world.Player));
+        AssertRefused(JustSealedIn, 0);
+
+        // Counter-check: the same place works once the room is cleared.
+        world.Ghouls[0].TakeDamage(10_000, []);
+        Run(world, PlayerInput.None, 60, () => !world.Rooms[1].IsSealed);
+        Assert.False(world.Rooms[1].IsSealed);
+        AssertTravels(world, 0);
+    }
+
+    // A combat room without doors: walked in it seals, walked out again the fight behind goes on (co-op seals a
+    // destination the same way).
+    private const string OpenArena = "#####\n#.P.#\n#...#\n#...#\n#...#\n#...#\n#...#\n#.G.#\n#####";
+
+    [Fact]
+    public void A_destination_in_a_sealed_room_is_shown_as_sealed_on_the_map()
+    {
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "start", 0, 1, 5, 2, 0, Rows(1, 2, 3), [], []),
+            new(1, RoomKind.Combat, "middle", 0, 3, 5, 5, 1, Rows(3, 7, 3), [(2, 7)], []),
+        ];
+        TeleporterPlan[] teleporters = [new(2, 1, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate)];
+        var world = new GameWorld(LevelParser.Parse(OpenArena), 1, Balance.Default, [], rooms, teleporters: teleporters);
+        Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);
+        Run(world, Forward with { Move = new Vector2(0f, -1f) }, 240, () => world.TeleporterUnder(world.Player) is not null);
+        Assert.True(world.Rooms[1].IsSealed);
+
+        var choice = world.MapTravelChoices(world.Player).Single(entry => entry.Teleporter.Id == 1);
+        Assert.Equal(TravelState.Sealed, choice.State);
+        world.Tick(To(1));
+        Assert.DoesNotContain(world.Events, e => e is PlayerTeleported);
+    }
+
+    [Fact]
+    public void An_attack_in_the_travel_tick_happens_here_and_the_journey_is_refused()
+    {
+        var asked = PastTheTeleporters();
+        var notAsked = PastTheTeleporters();
+
+        asked.Tick(To(0) with { Shoot = true });
+        notAsked.Tick(PlayerInput.None with { Shoot = true });
+
+        Assert.Contains(asked.Events, e => e is ShotFired);
+        Assert.DoesNotContain(asked.Events, e => e is PlayerTeleported);
+        Assert.Equal(notAsked.Events, asked.Events);
+    }
+
+    [Fact]
+    public void Both_ways_of_travelling_in_one_tick_make_one_journey()
+    {
+        var world = HallWorld();
+        Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);
+
+        world.Tick(To(1) with { TeleportTo = 0 });
+
+        Assert.Equal(0, Assert.Single(world.Events.OfType<PlayerTeleported>()).ToId);
+    }
+
+    [Fact]
+    public void The_same_inputs_give_the_same_journey_tick_for_tick()
+    {
+        static List<(Vector3 Position, GameEvent[] Events)> Play()
+        {
+            var world = HallWorld();
+            var steps = new List<(Vector3, GameEvent[])>();
+            for (var tick = 0; tick < 200; tick++)
+            {
+                var input = tick < 90 ? Forward : tick == 100 ? OpenMap : tick == 110 ? To(0) : PlayerInput.None;
+                world.Tick(input);
+                steps.Add((world.Player.Position, [.. world.Events]));
+            }
+
+            Assert.Contains(steps, step => step.Item2.Any(e => e is PlayerTeleported));
+            return steps;
+        }
+
+        var first = Play();
+        var second = Play();
+
+        Assert.Equal(first.Select(step => step.Position), second.Select(step => step.Position));
+        Assert.Equal(first.SelectMany(step => step.Events), second.SelectMany(step => step.Events));
+    }
+}
