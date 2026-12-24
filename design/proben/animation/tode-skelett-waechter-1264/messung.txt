@@ -1,0 +1,61 @@
+== skelett A (91 Ticks)
+  tief           0.7 mm (fuss_l, Tick 35)   Grenze 5
+  Tick 0         8.8 mm Abstand zur Ruhehaltung der Datei
+  Rutschen       7.0 mm je Tick (schaedel, Tick 55), Summe hoechstens 46 mm (brust), ab Tick 54   Grenze 8 / 60
+              im ganzen Fall 34 mm je Tick (becken), Summe 58 mm (schaedel): lose Teile, ohne Grenze
+  Ruck          98.8 mm je Tick in der Luft   Grenze 45; darueber: brust 99 (Tick 39, 1x), schulterstueck 97 (Tick 37, 1x), hand_r 96 (Tick 28, 1x), unterarm_l 91 (Tick 34, 1x), unterarm_r 79 (Tick 30, 1x), kiefer 78 (Tick 45, 3x) und 9 weitere
+  Aufschlag     88.5 mm (unterarm_l, Tick 34): Stoss am Boden, ohne Grenze
+  schwebt     kein Teil am Ende ohne Auflage (20 mm)
+  Durchdring. am Ende 3 Paare mehr als 12 mm tiefer als am Start (verbundene Teile ausgenommen): brust in oberschenkel_r 21 mm, brust in schienbein_r 21 mm, armbrust in koecher 13 mm
+  Platz       nach vorn 1.15 m, hinten 0.33 m, seitlich 0.96 m; Hoehe am Ende 0.29 m; ruhig ab Tick 83
+  Kamera      Auge 1,6 m hoch in d Metern vor der Figur, kleinster Abstand eines Eckpunkts: d 1.5: 0.48 m (Tick 0), d 2.0: 0.97 m (Tick 0), d 2.5: 1.46 m (Tick 0)
+  rot: durchdringung, ruck
+  Gegenproben an skelett A:
+    2 cm tiefer                    -> tief: rot (gut)
+    10 cm hoeher                   -> schwebt: rot (gut)
+    gleitet 3 mm je Tick           -> rutschen: rot (gut)
+    10 cm Sprung bei Tick 20       -> ruck: rot (gut)
+    Unterarm im Rumpf              -> durchdringung: rot (gut)
+== skelett B (91 Ticks)
+  tief           0.4 mm (lappen_l, Tick 59)   Grenze 5
+  Tick 0         8.8 mm Abstand zur Ruhehaltung der Datei
+  Rutschen      10.6 mm je Tick (schienbein_l, Tick 61), Summe hoechstens 38 mm (schienbein_l), ab Tick 54   Grenze 8 / 60
+              im ganzen Fall 25 mm je Tick (oberarm_r), Summe 46 mm (schienbein_l): lose Teile, ohne Grenze
+  Ruck         132.3 mm je Tick in der Luft   Grenze 45; darueber: oberarm_l 132 (Tick 39, 1x), brust 112 (Tick 34, 1x), schaedel 98 (Tick 49, 2x), koecher 89 (Tick 38, 2x), unterarm_l 88 (Tick 39, 1x), oberarm_r 84 (Tick 39, 1x) und 11 weitere
+  Aufschlag    129.4 mm (oberarm_l, Tick 39): Stoss am Boden, ohne Grenze
+  schwebt     kein Teil am Ende ohne Auflage (20 mm)
+  Durchdring. am Ende 3 Paare mehr als 12 mm tiefer als am Start (verbundene Teile ausgenommen): lappen_l in fuss_l 18 mm, lappen_r in schienbein_r 16 mm, fuss_l in armbrust 12 mm
+  Platz       nach vorn 1.05 m, hinten 1.82 m, seitlich 1.01 m; Hoehe am Ende 0.27 m; ruhig ab Tick 83
+  Kamera      Auge 1,6 m hoch in d Metern vor der Figur, kleinster Abstand eines Eckpunkts: d 1.5: 0.48 m (Tick 0), d 2.0: 0.97 m (Tick 0), d 2.5: 1.46 m (Tick 0)
+  rot: durchdringung, ruck, rutschen
+== waechter A (101 Ticks)
+  tief           3.8 mm (shin_r, Tick 68)   Grenze 5
+  Tick 0         0.0 mm Abstand zur Ruhehaltung der Datei
+  Rutschen       2.1 mm je Tick (hand_r, Tick 73), Summe hoechstens 14 mm (pole), ab Tick 0   Grenze 8 / 60
+  Ruck          71.1 mm je Tick in der Luft   Grenze 45; darueber: upper_arm_l 71 (Tick 65, 8x), head 67 (Tick 32, 3x), forearm_r 62 (Tick 35, 4x), eyes 60 (Tick 35, 3x), forearm_l 60 (Tick 73, 2x), hand_l 58 (Tick 32, 3x) und 4 weitere
+  Aufschlag     48.0 mm (hand_l, Tick 73): Stoss am Boden, ohne Grenze
+  schwebt     kein Teil am Ende ohne Auflage (20 mm)
+  Durchdring. am Ende 4 Paare mehr als 12 mm tiefer als am Start (verbundene Teile ausgenommen): tabard in thigh_l 33 mm, tabard in thigh_r 21 mm, thigh_r in tabard 16 mm, thigh_l in tabard 14 mm
+  Gelenke     Knie l bis 144 Grad, Knie r bis 144 Grad, Ellbogen l bis 120 Grad, Ellbogen r bis 123 Grad; Luecke hoechstens 0 mm; Beugerichtung richtig
+  Platz       nach vorn 2.21 m, hinten 0.53 m, seitlich 3.06 m; Hoehe am Ende 0.85 m; ruhig ab Tick 84
+  Kamera      Auge 1,6 m hoch in d Metern vor der Figur, kleinster Abstand eines Eckpunkts: d 1.5: 0.08 m (Tick 55), d 2.0: 0.39 m (Tick 59), d 2.5: 0.76 m (Tick 60)
+  rot: durchdringung, ruck
+  Gegenproben an waechter A:
+    2 cm tiefer                    -> tief: rot (gut)
+    10 cm hoeher                   -> schwebt: rot (gut)
+    gleitet 3 mm je Tick           -> rutschen: rot (gut)
+    10 cm Sprung bei Tick 20       -> ruck: rot (gut)
+    Unterarm im Rumpf              -> durchdringung: rot (gut)
+    Knie 70 Grad verkehrt herum    -> gelenk: rot (gut)
+== waechter B (101 Ticks)
+  tief           0.0 mm (tabard, Tick 71)   Grenze 5
+  Tick 0         0.0 mm Abstand zur Ruhehaltung der Datei
+  Rutschen       0.3 mm je Tick (foot_l, Tick 23), Summe hoechstens 1 mm (foot_l), ab Tick 0   Grenze 8 / 60
+  Ruck          63.1 mm je Tick in der Luft   Grenze 45; darueber: forearm_r 63 (Tick 30, 1x), upper_arm_l 60 (Tick 21, 4x), hand_l 60 (Tick 10, 3x), forearm_l 59 (Tick 21, 5x), head 55 (Tick 34, 2x), hand_r 55 (Tick 30, 1x) und 1 weitere
+  Aufschlag      6.3 mm (foot_l, Tick 16): Stoss am Boden, ohne Grenze
+  schwebt     kein Teil am Ende ohne Auflage (20 mm)
+  Durchdring. am Ende 7 Paare mehr als 12 mm tiefer als am Start (verbundene Teile ausgenommen): tabard in thigh_r 66 mm, tabard in thigh_l 51 mm, foot_l in tabard 19 mm, tabard in foot_l 18 mm, shin_l in tabard 16 mm, thigh_r in tabard 16 mm
+  Gelenke     Knie l bis 146 Grad, Knie r bis 142 Grad, Ellbogen l bis 99 Grad, Ellbogen r bis 124 Grad; Luecke hoechstens 0 mm; Beugerichtung richtig
+  Platz       nach vorn 1.54 m, hinten 0.53 m, seitlich 1.06 m; Hoehe am Ende 2.37 m; ruhig ab Tick 90
+  Kamera      Auge 1,6 m hoch in d Metern vor der Figur, kleinster Abstand eines Eckpunkts: d 1.5: 0.20 m (Tick 37), d 2.0: 0.69 m (Tick 37), d 2.5: 1.15 m (Tick 29)
+  rot: durchdringung, ruck
