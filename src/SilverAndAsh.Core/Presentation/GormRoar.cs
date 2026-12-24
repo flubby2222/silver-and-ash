@@ -84,6 +84,9 @@ public static class GormRoar
         new(-0.02f, -0.577f, -0.082f), new(-0.02f, -0.536f, -0.289f), new(-0.02f, -0.569f, 0.217f), new(-0.161f, -0.587f, 0.153f), new(0.121f, -0.587f, 0.153f), new(-0.02f, -0.419f, -0.308f), new(-0.008f, -0.17f, -0.282f), new(-0.002f, -0.03f, 0.222f),
     ];
 
+    /// <summary>The sole points of the boot on his club side (see <see cref="GormStrikes"/>, which places his feet).</summary>
+    internal static ImmutableArray<Vector3> SoleCorners => SoleClubSide;
+
     private static readonly ImmutableArray<Section> Sections =
     [
         new(CrouchWeight, Run.Smooth, Crouch),
