@@ -214,7 +214,8 @@ public static class LevelGenerator
                     template.GhoulSlots.Select(ToLevelCell).ToList(),
                     template.BatSlots.Select(ToLevelCell).ToList(),
                     template.ChestSlots.Select(ToLevelCell).ToList(),
-                    template.BossSlots.Select(ToLevelCell).ToList()));
+                    template.BossSlots.Select(ToLevelCell).ToList(),
+                    template.PropSlots.Select(slot => slot with { X = slot.X + offsetX - minX, Z = slot.Z + offsetZ - minZ }).ToList()));
             }
 
             var doors = _doors.Select(door => door with

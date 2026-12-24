@@ -462,6 +462,7 @@
     "silverChance": 0.1,                // a broken prop had silver inside in 10 % of cases (0 = never; provisional)
     "silverMin": 1,                     // ... 1 to 3 silver (provisional)
     "silverMax": 3,
+    "smallChance": 0.6,                // a place for a small prop (bucket, urn, pumpkin) is taken in 60 % of runs; large ones stand in every run (provisional)
     "fallDelay": 0.07,                  // s from breaking the lower crate until the upper one falls
     "fallTime": 0.52,                   // s it is in the air: then it stands again (and can be broken)
     "fallDistance": 0.8                 // m it flies to the side of the blow, as far as there is room (provisional)

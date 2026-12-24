@@ -57,7 +57,7 @@ public static class EnemyPlacement
             var doors = DoorClearance.OfRoom(room, generated.Doors);
             var free = PlacementMath.Shuffled(room.FloorCells, random)
                 .Where(cell => DoorClearance.Keeps(cell, doors, difficulty))
-                .Where(cell => !bosses.Contains(cell))
+                .Where(cell => !bosses.Contains(cell) && !room.HasPropPlace(cell))
                 .ToList();
             var placed = new List<((int X, int Z) Cell, Kind Kind)>();
 
@@ -92,7 +92,9 @@ public static class EnemyPlacement
             // A combat room is never empty: one enemy even without budget or free place (then on the least bad cell).
             if (room.Kind == RoomKind.Combat && placed.Count == 0)
             {
-                var cell = free.Count > 0 ? free[0] : DoorClearance.LeastBad(room.FloorCells, doors, difficulty);
+                var cell = free.Count > 0
+                    ? free[0]
+                    : DoorClearance.LeastBad(room.FloorCells.Where(floor => !room.HasPropPlace(floor)), doors, difficulty);
                 placed.Add((cell, ghoulWeight > 0f || batWeight <= 0f || difficulty.MaxBatsPerRoom <= 0 ? Kind.Ghoul : Kind.Bat));
             }
 

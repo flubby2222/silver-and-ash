@@ -1,5 +1,8 @@
 namespace SilverAndAsh.Core.World;
 
+/// <summary>A place for a prop in a room (issue #1443): the cell and the symbol of what stands there (<see cref="PropLibrary.Sets"/>).</summary>
+public readonly record struct PropSlot(int X, int Z, char Symbol);
+
 /// <summary>
 /// A hand-built room read from a file in assets/rooms/. The level generator picks templates with the
 /// world's seed, turns or mirrors them and joins them at their door slots. Immutable: turning or
@@ -21,7 +24,8 @@ public sealed class RoomTemplate
         IReadOnlyList<(int X, int Z)> batSlots,
         IReadOnlyList<(int X, int Z)> chestSlots,
         (int X, int Z)? playerStart,
-        IReadOnlyList<(int X, int Z)>? bossSlots = null)
+        IReadOnlyList<(int X, int Z)>? bossSlots = null,
+        IReadOnlyList<PropSlot>? propSlots = null)
     {
         Name = name;
         Kind = kind;
@@ -31,6 +35,7 @@ public sealed class RoomTemplate
         BatSlots = batSlots;
         ChestSlots = chestSlots;
         BossSlots = bossSlots ?? [];
+        PropSlots = propSlots ?? [];
         PlayerStart = playerStart;
     }
 
@@ -62,6 +67,9 @@ public sealed class RoomTemplate
 
     /// <summary>The boss's place ('T'); only the boss room has one.</summary>
     public IReadOnlyList<(int X, int Z)> BossSlots { get; }
+
+    /// <summary>The places for props, set by hand (issue #1443); none in the boss room.</summary>
+    public IReadOnlyList<PropSlot> PropSlots { get; }
 
     /// <summary>The player start ('P'); only the start room has one.</summary>
     public (int X, int Z)? PlayerStart { get; }
@@ -140,6 +148,11 @@ public sealed class RoomTemplate
             BatSlots.Select(Move).ToList(),
             ChestSlots.Select(Move).ToList(),
             PlayerStart is { } start ? Move(start) : null,
-            BossSlots.Select(Move).ToList());
+            BossSlots.Select(Move).ToList(),
+            PropSlots.Select(slot =>
+            {
+                var (newX, newZ) = move(slot.X, slot.Z);
+                return slot with { X = newX, Z = newZ };
+            }).ToList());
     }
 }

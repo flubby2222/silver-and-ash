@@ -45,7 +45,8 @@ public static class WellPlacement
         foreach (var room in generated.Rooms.Where(IsQuiet))
         {
             var floor = room.FloorCells.ToHashSet();
-            var blocked = chests.Concat((room.ChestSlots ?? []).Concat([start])).Concat(teleporters).ToHashSet();
+            var blocked = chests.Concat((room.ChestSlots ?? []).Concat([start])).Concat(teleporters)
+                .Concat((room.PropSlots ?? []).Select(slot => (slot.X, slot.Z))).ToHashSet();
             foreach (var (x, z) in room.FloorCells.OrderBy(cell => cell.Z).ThenBy(cell => cell.X))
             {
                 if (Block(x, z).All(floor.Contains) && !Block(x, z).Any(blocked.Contains))

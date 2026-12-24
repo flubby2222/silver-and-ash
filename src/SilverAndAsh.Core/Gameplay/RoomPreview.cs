@@ -110,11 +110,12 @@ public sealed class RoomPreview
 
         var room = new PlacedRoom(
             0, Template.Kind, Template.Name, Ring, Ring, Template.Width, Template.Depth, DistanceFromStart: 0, floor,
-            Moved(Template.GhoulSlots), Moved(Template.BatSlots), Moved(Template.ChestSlots), Moved(Template.BossSlots));
+            Moved(Template.GhoulSlots), Moved(Template.BatSlots), Moved(Template.ChestSlots), Moved(Template.BossSlots),
+            Template.PropSlots.Select(slot => slot with { X = slot.X + Ring, Z = slot.Z + Ring }).ToList());
         var level = new Level(cells, Entrance.X, Entrance.Z);
         var generated = BossRoomColumns.Place(new GeneratedLevel(seed, level, [room], []), balance.Columns);
         var populated = WithEnemies ? EnemyPlacement.Populate(generated, balance.Difficulty) : generated;
-        return ChestPlacement.Place(populated, balance.Chests);
+        return PropScatter.Place(ChestPlacement.Place(populated, balance.Chests), balance.Props);
     }
 
     /// <summary>

@@ -92,7 +92,7 @@ public static class TeleporterPlacement
             .ToList();
         var chestPlaces = (room.ChestSlots ?? []).ToHashSet();
         var allowed = room.FloorCells
-            .Where(cell => !chestPlaces.Contains(cell) && keepAway.All(other => Steps(cell, other) >= 2))
+            .Where(cell => !chestPlaces.Contains(cell) && !room.HasPropPlace(cell) && keepAway.All(other => Steps(cell, other) >= 2))
             .ToList();
         var candidates = allowed.Count > 0 ? allowed : room.FloorCells.ToList();
         return candidates

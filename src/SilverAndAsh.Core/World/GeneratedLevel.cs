@@ -34,6 +34,7 @@ public sealed record WellPlan(int X, int Z, int Room);
 /// <param name="BatSlots">Places above which a bat may hover.</param>
 /// <param name="ChestSlots">Places where a chest may stand ('C'); none if not given.</param>
 /// <param name="BossSlots">The boss's place ('T'), only in the boss room; none if not given.</param>
+/// <param name="PropSlots">The places for props (issue #1443, <see cref="PropScatter"/>); none if not given.</param>
 public sealed record PlacedRoom(
     int Index,
     RoomKind Kind,
@@ -47,7 +48,12 @@ public sealed record PlacedRoom(
     IReadOnlyList<(int X, int Z)> GhoulSlots,
     IReadOnlyList<(int X, int Z)> BatSlots,
     IReadOnlyList<(int X, int Z)>? ChestSlots = null,
-    IReadOnlyList<(int X, int Z)>? BossSlots = null);
+    IReadOnlyList<(int X, int Z)>? BossSlots = null,
+    IReadOnlyList<PropSlot>? PropSlots = null)
+{
+    /// <summary>True if the cell has a place for a prop, taken or not: nothing else is put there.</summary>
+    public bool HasPropPlace((int X, int Z) cell) => PropSlots?.Any(slot => (slot.X, slot.Z) == cell) == true;
+}
 
 /// <summary>A door between two rooms of a generated level.</summary>
 /// <param name="X">Column of the door cell.</param>

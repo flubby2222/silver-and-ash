@@ -224,6 +224,7 @@ Keine Differenz liegt über zwei Standardfehlern. Die Zahlen aus Runde 5 (Seeds 
 | `props.silverMin`, `.silverMax` | 1, 3 | so viel Silber liegt dann darin (wie ein Ghul) |
 | `props.fallDelay`, `.fallTime` | 0,07 s, 0,52 s | wann die obere Kiste fällt und wie lange sie in der Luft ist (die abgenommene Bewegung) |
 | `props.fallDistance` | 0,8 m | so weit fliegt sie zur Seite des Hiebs, wenn dort Platz ist |
+| `props.smallChance` | 0,6 | so oft ist ein Platz für ein kleines Prop (Eimer, Urne, Kürbis) besetzt; die großen stehen in jedem Lauf |
 
 **Vorläufig festgelegt:** Silberfund (Anteil und Menge) und Flugweite. Die fallende Kiste macht keinen Schaden und ist erst nach der Landung wieder zu treffen. Ein Hieb trifft jedes Prop in seinem Kegel, von aufeinander stehenden aber nur das angezielte.
 

@@ -5,6 +5,8 @@ namespace SilverAndAsh.Core.World;
 /// <summary>
 /// Reads room templates. The symbols are those of the level format (see <see cref="LevelParser"/>) plus:
 /// <list type="bullet">
+///   <item>a small letter – floor with a place for a prop (<see cref="PropLibrary.Sets"/>, not in the boss room): a large
+///   one stands there in every run, a small one in some (<see cref="PropScatter"/>).</item>
 ///   <item><c>+</c> – door slot: a place on the outer wall where the generator may put a door.
 ///   Must sit on a side (not in a corner) with floor right behind it - in rooms (not corridors) also to the
 ///   left and right of that cell, so a door never sits flush with a side wall. Unused slots stay walls.</item>
@@ -19,7 +21,8 @@ namespace SilverAndAsh.Core.World;
 /// </summary>
 public static class RoomTemplateParser
 {
-    private const string AllowedSymbols = "'#', ' ', '.', '+', 'P', '1', '2', '3', '_', 'G', 'B', 'C', 'T'";
+    private static readonly string AllowedSymbols = string.Join(
+        ", ", "# .+P123_GBCT".Concat(PropLibrary.Sets.Select(set => set.Symbol)).Select(symbol => $"'{symbol}'"));
 
     /// <summary>
     /// Reads every template below <paramref name="directory"/>. Each sub-folder names the kind of room
@@ -77,7 +80,7 @@ public static class RoomTemplateParser
         CheckFloorIsConnected(scan.Cells, name);
 
         return new RoomTemplate(
-            name, kind, scan.Cells, doorSlots, scan.GhoulSlots, scan.BatSlots, scan.ChestSlots, scan.PlayerStart, scan.BossSlots);
+            name, kind, scan.Cells, doorSlots, scan.GhoulSlots, scan.BatSlots, scan.ChestSlots, scan.PlayerStart, scan.BossSlots, scan.PropSlots);
     }
 
     // The lines of the text without the blank ones at the end.
@@ -120,6 +123,7 @@ public static class RoomTemplateParser
         {
             'D' => null,
             'C' => Cell.DefaultFloorHeight,
+            _ when PropLibrary.SetFor(symbol) is not null => Cell.DefaultFloorHeight,
             _ => LevelParser.FloorHeightOf(symbol),
         };
 
@@ -138,7 +142,20 @@ public static class RoomTemplateParser
             ['C'] = ReadChestPlace,
             ['T'] = ReadBossPlace,
             ['P'] = ReadPlayerStart,
-        }.ToImmutableDictionary();
+        }
+        .Concat(PropLibrary.Sets.Select(set => KeyValuePair.Create(set.Symbol, PropPlaceReader(set.Symbol))))
+        .ToImmutableDictionary();
+
+    private static Action<RoomScan, int, int> PropPlaceReader(char symbol) => (scan, x, z) =>
+    {
+        // Gorm needs the room of his fight: no prop in it.
+        if (scan.Kind == RoomKind.Boss)
+        {
+            throw Error(scan.Name, x, z, $"The boss room has no props - no '{symbol}' (column {x + 1}).");
+        }
+
+        scan.PropSlots.Add(new PropSlot(x, z, symbol));
+    };
 
     private static void ReadDoorSlot(RoomScan scan, int x, int z) => scan.DoorCells.Add((x, z));
 
@@ -361,6 +378,8 @@ public static class RoomTemplateParser
         public List<(int X, int Z)> ChestSlots { get; } = [];
 
         public List<(int X, int Z)> BossSlots { get; } = [];
+
+        public List<PropSlot> PropSlots { get; } = [];
 
         public (int X, int Z)? PlayerStart { get; set; }
     }

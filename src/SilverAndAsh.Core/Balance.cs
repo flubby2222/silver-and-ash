@@ -1019,6 +1019,12 @@ public sealed record PropsBalance
 
     /// <summary>Metres a falling prop flies to the side of the blow, as far as there is room. Provisional.</summary>
     public float FallDistance { get; init; } = 0.8f;
+
+    /// <summary>
+    /// How often a place for a small prop (bucket, urn, pumpkin) is taken in a run (0 to 1); the large ones stand in every
+    /// run. Provisional.
+    /// </summary>
+    public float SmallChance { get; init; } = 0.6f;
 }
 
 /// <summary>Hits until a prop breaks (issue #1443), one value for every kind that breaks.</summary>
