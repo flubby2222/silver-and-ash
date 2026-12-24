@@ -18,10 +18,10 @@ public readonly record struct LootLie(float? Length, float Lowest);
 /// The weapons that lie on the floor as their own model instead of a bar (issues #825, #841, #999): one entry per weapon
 /// says how its model lies. Which file, which parts and how the file is laid and lifted comes from the weapon's small
 /// picture (<see cref="WeaponPicture.ModelOf"/>) - loot is the same piece, only in the world and at a length in metres.
-/// Where the file of the hand is no good on the floor (the club, the axe and the whip), the weapon has a loot file of its
-/// own, laid and lifted like every other (<see cref="ModelOf"/>).
-/// It turns, bobs and lights up like every piece of loot (<see cref="LootShimmer"/>). A weapon without an entry keeps
-/// its bar. Every number of the look stands here; the game only draws what this class works out.
+/// Where the file of the hand is no good on the floor (the club, the axe, the whip, the thin pistol and the flat bow of
+/// the stake crossbow), the weapon has a loot file of its own, laid and lifted like every other (<see cref="ModelOf"/>).
+/// It turns, bobs and lights up like every piece of loot (<see cref="LootShimmer"/>). Every weapon has an entry; one
+/// without would show as a bar. Every number of the look stands here; the game only draws what this class works out.
 /// <para>
 /// The piece's space: the origin is the point on the floor below the piece, y is up; the piece turns round the upright
 /// through the origin.
@@ -37,6 +37,15 @@ public static class WeaponLoot
 
     /// <summary>The blunderbuss lying as loot is this long, in metres: shorter than the rifle, so the two are told apart by their length too.</summary>
     public const float BlunderbussLength = 0.55f;
+
+    /// <summary>The pistol lying as loot is this long, in metres: the shortest of the firearms, so it reads as the small one.</summary>
+    public const float PistolLength = 0.5f;
+
+    /// <summary>
+    /// The longest side of the stake crossbow lying as loot, in metres. Its bow is wider than the piece is long, so it
+    /// is measured across the tilted bow as much as along the stock.
+    /// </summary>
+    public const float CrossbowLength = 0.65f;
 
     /// <summary>
     /// The lowest point of a lying model floats this high above the floor, in metres (without the bobbing): three
@@ -54,6 +63,8 @@ public static class WeaponLoot
             [WeaponKind.Club] = new(MeleeLength, Lowest),
             [WeaponKind.HuntersAxe] = new(MeleeLength, Lowest),
             [WeaponKind.Whip] = new(MeleeLength, Lowest),
+            [WeaponKind.Pistol] = new(PistolLength, Lowest),
+            [WeaponKind.StakeCrossbow] = new(CrossbowLength, Lowest),
         }.ToImmutableDictionary();
 
     // The loot files of issue #999 (tools/models/drop_waffen.py): one part each, named as in the trial piece. They have
@@ -64,6 +75,8 @@ public static class WeaponLoot
             [WeaponKind.Club] = Own("club_drop.glb", "club_drop"),
             [WeaponKind.HuntersAxe] = Own("axe_drop.glb", "axe_drop"),
             [WeaponKind.Whip] = Own("whip_drop.glb", "whip_drop_b"),
+            [WeaponKind.Pistol] = Own("pistol_drop.glb", "pistol_drop"),
+            [WeaponKind.StakeCrossbow] = Own("crossbow_drop.glb", "crossbow_drop"),
         }.ToImmutableDictionary();
 
     /// <summary>The weapons that lie as their model.</summary>
