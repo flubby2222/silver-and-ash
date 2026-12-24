@@ -269,11 +269,14 @@ class Film:
         sich dort deutlich etwas aendert (ab 35 % der groessten Aenderung; 0 = Bild und Ereignis fallen zusammen).
         """
         roh = _ffmpeg("-v", "error", "-i", str(self.ziel), "-ac", "1", "-ar", str(SR), "-f", "s16le", "-").stdout
+        # Verglichen werden die Spruenge von Wert zu Wert (hebt den Anschlag hervor): bei lang klingenden Toenen traf der
+        # Vergleich der Werte selbst sonst eine spaetere Schwingung.
         spur = [v / 32768 for v in array("h", roh)]
+        spur = [b - a for a, b in zip(spur, spur[1:])]
         erg = []
         for name, start, x, bildnr in self.neue[:hoechstens]:
             naechster = min((s for _, s, _, _ in self.neue if s > start), default=start + 2205)
-            stueck = x[:max(441, min(2205, naechster - start))]
+            stueck = [b - a for a, b in zip(x, x[1:max(441, min(2205, naechster - start)) + 1])]
             beste, wo = -1e9, 0
             for d in range(-1764, 1765, 8):
                 a = start + d

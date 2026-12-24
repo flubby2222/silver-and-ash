@@ -142,7 +142,7 @@ internal static class Scenes
     // One blade swing kills a ghoul whose experience fills the bar: level up, then the skill point, as the game times them.
     private static PhotoSetup LevelUpScene(PhotoStudio studio)
     {
-        var world = studio.ArenaStrongGhoul(3);
+        var world = studio.ArenaStrongGhoul(4);
         var player = world.Player;
         var ghoul = world.Ghouls[0];
         var toPlayer = Vector3.Normalize(player.Position - ghoul.Position);
