@@ -47,9 +47,8 @@ public static class ComboMarkShape
     private const float ArcHalfThickness = 1.3f;
     private const float StrokeStart = 6f;
     private const float StrokeLength = 13f;
-    private const float StrokeShortest = 2f;
-    private const float StrokeHalfAtDot = 1.7f;
-    private const float StrokeHalfAtEnd = 0.55f;
+    private const float StrokeShortest = 3f;
+    private const float StrokeHalfThickness = 1.5f;
     private const float OnsetPush = 3f;
 
     /// <summary>The side of a cell in screen pixels at <paramref name="scale"/> screen pixels per HUD unit.</summary>
@@ -123,12 +122,8 @@ public static class ComboMarkShape
         return MathF.Abs(MathF.Sqrt((x * x) + (y * y)) - ArcRadius) <= half;
     }
 
-    // A wedge, broad at the dot and pointed outwards; its outer end comes back towards the dot.
-    private static bool InStroke(float x, float y, float share)
-    {
-        var length = MathF.Max(StrokeShortest, StrokeLength * share);
-        var along = (x - StrokeStart) / length;
-        return along is >= 0f and <= 1f
-            && MathF.Abs(y) <= StrokeHalfAtDot + ((StrokeHalfAtEnd - StrokeHalfAtDot) * along);
-    }
+    // A bar of one thickness (a taper showed as steps in the pixels); its outer end comes back towards the dot.
+    private static bool InStroke(float x, float y, float share) =>
+        x >= StrokeStart && x <= StrokeStart + MathF.Max(StrokeShortest, StrokeLength * share)
+        && MathF.Abs(y) <= StrokeHalfThickness;
 }
