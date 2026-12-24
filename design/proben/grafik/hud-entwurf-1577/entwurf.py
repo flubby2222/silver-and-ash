@@ -126,7 +126,22 @@ def karte(f):
     h, w = b.shape[:2]
     H, W = int(h * f.s), int(w * f.s)
     b = b[np.minimum((np.arange(H) / f.s).astype(int), h - 1)][:, np.minimum((np.arange(W) / f.s).astype(int), w - 1)]
-    f.bild(b, 6 + 62, 480 - 6 - 62)
+    mx, my = 6 + 62, 480 - 6 - 62
+    a, k = 62.5, 26
+    ring = [(mx - k, my - a), (mx + k, my - a), (mx + a, my - k), (mx + a, my + k), (mx + k, my + a), (mx - k, my + a), (mx - a, my + k), (mx - a, my - k)]
+    m, x0, y0 = f.maske(ring)
+    X, Y = int(round(mx * f.s)) - b.shape[1] // 2 - x0, int(round(my * f.s)) - b.shape[0] // 2 - y0
+    gross = np.zeros(m.shape + (3,), np.uint8) + np.array((18, 14, 24), np.uint8)
+    gy, gx = np.mgrid[0:m.shape[0], 0:m.shape[1]]
+    v = (gy >= Y) & (gy < Y + b.shape[0]) & (gx >= X) & (gx < X + b.shape[1])
+    gross[v] = b[gy[v] - Y, gx[v] - X, :3]
+    c = gross.astype(int)                                  # Ring und Nieten der Vorlage (graue Punkte am Rand) auf Kartengrund setzen
+    sauber = gross.copy()
+    sauber[m & ~f.schrumpfen(m, f.px(6)) & (c.max(2) - c.min(2) < 14) & (c.mean(2) > 40)] = (18, 14, 24)
+    f.setzen(m, x0, y0, sauber)
+    f.metall(ring, 2.8, grund=None)
+    nord = f.maske([(mx - 62.5 + 14.8 + 5.4 * np.cos(q), my - 62.5 + 94.6 + 5.4 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 17)[:-1]])
+    f.setzen(nord[0], nord[1], nord[2], gross[nord[2] - y0:, nord[1] - x0:][:nord[0].shape[0], :nord[0].shape[1]])
 
 
 def laenge(hoechst, l100=126, l235=208):
@@ -139,8 +154,10 @@ def leben_a(f, hp, hoechst, stufe, ep, x=6, y=6):
     L = laenge(hoechst)
     knapp = hp <= .25 * hoechst
     bx, by, bh = x + 38, y + 5, 19
-    innen = f.metall(lanze(bx, by, L + 20, bh, links=False, tief=13), 3)
     a, b = bx + 11, bx + L + 14
+    lang = L + 20 - 13                                     # gerade Kante bis zum Knick
+    mitten = [(a + (b - a) * q / hoechst - bx) / lang for q in range(50, int(hoechst), 100)]
+    innen = f.metall(lanze(bx, by, L + 20, bh, links=False, tief=13), 3, dazu=[(1, q) for q in mitten] + [(4, 1 - q) for q in mitten])
     f.glas(innen, hp / hoechst, "x", a, b, blei=8, saat=2, fuge=2)
     m, x0, y0 = innen
     ys = np.nonzero(m.any(1))[0]
@@ -149,8 +166,8 @@ def leben_a(f, hp, hoechst, stufe, ep, x=6, y=6):
         X = a + (b - a) * i * 25 / hoechst
         lang = i % 4 == 0
         voll = i * 25 < hp
-        f.fuellen(rechteck(X - .4, ob, max(1 / f.s, 1.3), hh * (1 if lang else .55)), TINTE if voll else (105, 91, 97))
-    f.niete(bx + L + 4.5, by + 1.5, 1.7); f.niete(bx + L + 4.5, by + bh - 1.5, 1.7)
+        ab = 2.2 if i % 4 == 2 else 0                      # unter der Niete beginnt der Strich erst nach ihrem Knoten
+        f.fuellen(rechteck(X - .4, ob + ab, max(1 / f.s, 1.3), hh * (1 if lang else .55) - ab), TINTE if voll else (105, 91, 97))
     # Erfahrung: duenne goldene Leiste, am Ende die Stufe in einer Raute
     ey, el = by + bh + 2, 92
     gold = f.metall(lanze(bx, ey, el, 8, links=False, rechts=False), 1.5)
@@ -159,12 +176,10 @@ def leben_a(f, hp, hoechst, stufe, ep, x=6, y=6):
     f.text(str(stufe), bx + el + .5, ey + .6, GOLD[7], 1, "m")
     # Schild
     w, h = 46, 50
-    form = [(x, y + 4), (x + w * .5, y), (x + w, y + 4), (x + w, y + h * .55), (x + w * .86, y + h * .78), (x + w * .5, y + h), (x + w * .14, y + h * .78), (x, y + h * .55)]
-    f.metall(form, 3.5, grund=BLUT[2] if knapp else GRUND, deck=1)
+    f.metall(schild(x, y, w, h), 3.5, grund=BLUT[2] if knapp else GRUND, deck=1)
     f.text(str(hp), x + w / 2 + .5, y + 10, HELL, 2, "m")
     f.fuellen(rechteck(x + 12, y + 28, w - 24, max(1 / f.s, .8)), SILBER[2])
     f.text(str(hoechst), x + w / 2 + .5, y + 32, ZWEIT, 1, "m")
-    f.niete(x + 5, y + 8); f.niete(x + w - 5, y + 8); f.niete(x + w / 2, y + h - 5)
 
 
 def ausdauer(f, y, breite, teile=5, voll=3.6, hoehe=11):
@@ -175,7 +190,6 @@ def ausdauer(f, y, breite, teile=5, voll=3.6, hoehe=11):
     for i in range(1, teile):
         X = a + (b - a) * i / teile
         f.metall(rechteck(X - 1.5, y + .8, 3, hoehe - 1.6), 1, grund=SILBER[2], deck=1)
-    f.niete(x + 9, y + 1, 1.5); f.niete(x + breite - 9, y + 1, 1.5)
 
 
 def beutel_a(f, silber, schluessel, dreh=(20, 28)):
@@ -186,15 +200,15 @@ def beutel_a(f, silber, schluessel, dreh=(20, 28)):
     f.text(str(silber), x + 40, y + 7, HELL, 2)
     stueck(f, "key", x + 82, y + h / 2, 20, 24, dreh[1])
     f.text(str(schluessel), x + 95, y + 7, HELL, 2)
-    f.niete(x + 12, y + 1.5, 1.7); f.niete(x + w - 12, y + 1.5, 1.7); f.niete(x + 12, y + h - 1.5, 1.7); f.niete(x + w - 12, y + h - 1.5, 1.7)
 
 
 def arkade(f, x, y, felder, w=40, h=42, gewaehlt=None, tasten=None, ziel=None, dreh=0):
     """Reihe von Spitzbogen-Nischen unter einem Sims. felder: Namen oder None."""
+    f.metall_reihe([bogen(x + i * (w - 2), y, w, h, 12) for i in range(len(felder))], 2.4,
+                   [GOLD if i in (gewaehlt, ziel) else SILBER for i in range(len(felder))], deck=.86)
     for i, n in enumerate(felder):
         X = x + i * (w - 2)
         an = i == gewaehlt
-        f.metall(bogen(X, y, w, h, 12), 2.4, GOLD if an or i == ziel else SILBER, deck=.86)
         if n:
             f.fuellen(rechteck(X + 5, y + h - 5, w - 10, 1.4), STUFE_TEXT[stufe_von(n)])
             stueck(f, n, X + w / 2, y + h / 2 + .5, w - 5, h - 13, 25 + dreh + i * 9, glanz=.18 if an else 0)
@@ -202,8 +216,6 @@ def arkade(f, x, y, felder, w=40, h=42, gewaehlt=None, tasten=None, ziel=None, d
             f.fuellen(raute(X + w / 2, y + h / 2 + 2, 2.4), SILBER[0])
         if tasten:
             f.text(tasten[i], X + 5, y + h - 14, GOLD[6] if an else ZWEIT)
-    for i in range(len(felder) + 1):
-        f.niete(x + 1 + i * (w - 2), y + h - 1.5, 1.8)
 
 
 def munition(f, xr, y, jetzt, rest):
@@ -253,12 +265,8 @@ def leben_b(f, hp, hoechst, stufe, ep):
     h, y = 34, 424
     B = n * (w - 2) + 2
     x = f.b / 2 - B / 2
-    for i in range(n):
-        X = x + i * (w - 2)
-        innen = f.metall(bogen(X, y, w, h, w * .72), 2.2)
+    for i, innen in enumerate(f.metall_reihe([bogen(x + i * (w - 2), y, w, h, w * .72) for i in range(n)], 2.2)):
         f.glas(innen, float(np.clip((hp - i * 25) / 25, 0, 1)), "y", blei=7, saat=i)
-    for i in range(n + 1):
-        f.niete(x + 1 + i * (w - 2), y + h - 1.5, 1.8)
     # Sockel: Ausdauer (Silber) ueber Erfahrung (Gold)
     ausdauer(f, y + h + 1, 236, hoehe=10)
     ex = f.b / 2 - 90
@@ -292,8 +300,6 @@ def waffen_b(f, dreh=0):
     for i in range(7):
         X = x + 18 + i * 10
         f.fuellen([(X, y + h - 16), (X + 2.5, y + h - 19), (X + 5, y + h - 16), (X + 5, y + h - 9), (X, y + h - 9)], GOLD[5] if i < 5 else SILBER[0])
-    for a, b in ((6, 6), (w - 6, 6), (6, h - 6), (w - 6, h - 6)):
-        f.niete(x + a, y + b, 1.9)
     for i, (n, t) in enumerate((("blade", ""), ("blunder", "2"), (None, "3"))):
         X = x + 17 + i * 35
         f.metall(raute(X, y - 19, 18), 2.2, deck=.86)
@@ -346,7 +352,7 @@ def reiter(f, y, an=1, x=None):
     for i, t in enumerate(("[Tab] Map", "[G] Equipment")):
         w = 104 if i == 0 else 124
         X = cx - 116 if i == 0 else cx - 8
-        f.metall([(X, y + 22), (X + 9, y), (X + w - 9, y), (X + w, y + 22)], 2.4, GOLD if i == an else SILBER, deck=.92)
+        f.metall(Form([(X, y + 22), (X + 9, y), (X + w - 9, y), (X + w, y + 22)], [(1, 0), (2, 0)], [1]), 2.4, GOLD if i == an else SILBER, deck=.92)
         f.text(t, X + w / 2, y + 8, GOLD[6] if i == an else ZWEIT, 1, "m")
 
 
@@ -358,8 +364,6 @@ def inv_a(f):
     x, y, w, h = 28, 66, f.b - 56, 380
     reiter(f, y - 21)
     f.metall(rechteck(x, y, w, h, 10), 3.4, deck=.8)
-    for a, b in ((8, 8), (w - 8, 8), (8, h - 8), (w - 8, h - 8), (272, 3), (w - 272, 3), (272, h - 3), (w - 272, h - 3)):
-        f.niete(x + a, y + b, 2.4)
     # links
     lx = x + 18
     f.text("In hand", lx, y + 14, HELL, 2)
@@ -386,8 +390,6 @@ def inv_a(f):
     fug = (((X + Y * .6) % 21) < 1.2) | (((X - Y * .6) % 21) < 1.2)
     f.setzen(m & fug, x0, y0, TINTE)
     stueck(f, "rifle", f.b / 2, my + 116, 190, 150, 25, korn=max(1, int(f.s)))
-    for a, b in ((8, 100), (mw - 8, 100), (8, 199), (mw - 8, 199)):
-        f.niete(mx + a, my + b, 2.4)
     ty = my + 216
     f.text("Rifle", f.b / 2, ty, STUFE_TEXT["Rare"], 3, "m")
     f.text("Rare - Ranged", f.b / 2, ty + 28, ZWEIT, 1, "m")
@@ -416,7 +418,8 @@ def inv_b(f, dreh=0):
     leben_a(f, 75, 100, 3, .62)
     beutel_a(f, 85, 2, (20 + dreh, 28 + dreh))
     abdunkeln(f, .82, y0, 480)
-    f.metall(rechteck(-8, y0 - 3, f.b + 16, 6), 2.6, grund=SILBER[2], deck=1)
+    f.metall(Form(rechteck(-8, y0 - 3, f.b + 16, 6), []), 2.6, grund=SILBER[2], deck=1,      # laeuft ueber den Bildrand: Ecken ohne Niete
+             dazu=[(0, (8 + q) / (f.b + 16)) for q in (8, f.b / 3, f.b * 2 / 3, f.b - 8)])
     w, h, y = 45, 58, y0 + 22
     gruppen = [("In hand", [("blade", "LMB", ""), ("pistol", "1", ""), ("blunder", "2", ""), (None, "3", "")]),
                ("Bag 3 / 6", [("axe", "1", ""), ("rifle", "2", ""), ("cross", "3", ""), (None, "4", ""), (None, "5", ""), (None, "6", "")]),
@@ -433,9 +436,7 @@ def inv_b(f, dreh=0):
                 ort[n] = x + w / 2
             x += w - 1
             i += 1
-        f.niete(x + 8, y0, 2.6)
         x += 16
-    f.niete(8, y0, 2.6); f.niete(f.b - 8, y0, 2.6)
     f.text("Press 1-6: swap     Right click: drop     [Tab] Map     [Esc] close", 14, 466, ZWEIT)
     f.text("Speed 7.3 m/s   Melee 40   Ranged 35", f.b - 14, 466, ZWEIT, 1, "r")
     # Karte zum Stueck
@@ -451,7 +452,6 @@ def inv_b(f, dreh=0):
         f.text(a, kx + 88, Y, ZWEIT); f.text(b, kx + 142, Y, HELL, 1, "r")
         f.text(c, kx + kw - 11, Y, (120, 192, 104) if gut else BLUT[6], 1, "r")
     f.text("[2] swap with Pistol", kx + kw / 2, ky + 103, GOLD[6], 1, "m")
-    f.niete(kx + 6, ky + kh - 6); f.niete(kx + kw - 6, ky + kh - 6)
     fadenkreuz(f, 0, 0)
 
 
@@ -459,7 +459,6 @@ def inv_b(f, dreh=0):
 def auswahl(f, t, x, y, an, breite=170):
     if an:
         f.metall(lanze(x - breite / 2, y - 9, breite, 32, tief=16), 2.6, GOLD, deck=.9)
-        f.niete(x - breite / 2 + 17, y - 7.5, 1.7, GOLD); f.niete(x + breite / 2 - 17, y - 7.5, 1.7, GOLD)
     f.text(t, x, y, GOLD[6] if an else HELL, 2, "m")
 
 
@@ -474,8 +473,6 @@ def pause_a(f):
     f.metall(bogen(x, y, w, h, 160), 4, deck=.8)
     k = f.metall(bogen(x + 98, y + 24, 54, 76, 44), 3, deck=1)
     f.glas(k, 1, "y", blei=9, reihe=NACHT)
-    for a, b in ((8, 166), (w - 8, 166), (8, h - 8), (w - 8, h - 8), (w / 2, h - 3)):
-        f.niete(x + a, y + b, 2.6)
     f.text("Paused", f.b / 2, y + 108, HELL, 3, "m")
     f.linie([(x + 34, y + 142), (x + w - 34, y + 142)], 3)
     for i, t in enumerate(("Resume", "Settings", "Back to title", "Quit")):
@@ -490,11 +487,9 @@ def pause_b(f):
     w = 236
     x, y = 30, 14
     f.metall(bogen(x, y, w, 452, 160), 4, deck=.8)
-    for i, (dx, dy, ww, hh) in enumerate(((50, 82, 35, 62), (84, 54, 35, 90), (118, 54, 35, 90), (152, 82, 35, 62))):
-        k = f.metall(bogen(x + dx, y + dy, ww, hh, 26), 2.6, deck=1)
+    scheiben = ((50, 82, 35, 62), (84, 54, 35, 90), (118, 54, 35, 90), (152, 82, 35, 62))
+    for i, k in enumerate(f.metall_reihe([bogen(x + dx, y + dy, ww, hh, 26) for dx, dy, ww, hh in scheiben], 2.6, deck=1)):
         f.glas(k, float(np.clip((75 - i * 25) / 25, 0, 1)), "y", blei=8, saat=i)
-    for a, b in ((8, 156), (w - 8, 156), (8, 444), (w - 8, 444)):
-        f.niete(x + a, y + b, 2.6)
     cx = x + w / 2
     f.text("Paused", cx, y + 160, HELL, 3, "m")
     f.linie([(x + 30, y + 194), (x + w - 30, y + 194)], 3)
@@ -534,6 +529,27 @@ def blatt_balken(aus):
     png_schreiben(os.path.join(aus, "blatt_gegnerbalken.png"), np.concatenate([zeile(alt), np.full((8, 3 * 52 * k, 3), 90, np.uint8), zeile(neu)], 0))
 
 
+STELLEN = [("Schild", "hud_a", 0, 0), ("Lebensbalken, Stufe", "hud_a", 240, 10), ("Geldfeld", "hud_a", 1720, 0), ("Ausdauer", "hud_a", 670, 950),
+           ("Waffenfelder", "hud_a", 1640, 950), ("Karte", "hud_a", 0, 780), ("Pause: Bogenansatz", "pause_b", 50, 290),
+           ("Pause: Lebensscheiben", "pause_b", 170, 145), ("Pause: Auswahl", "pause_b", 100, 480), ("Inventar: Ecke, Feld", "inventar_a", 55, 140),
+           ("Inventar: Fenster", "inventar_a", 700, 400), ("Inventar: Reiter", "inventar_a", 860, 90)]
+
+
+def blatt_nieten(alt, neu, aus, b=200, h=130, k=3):
+    """Vergleich der Nieten: je Stelle links Runde 1, rechts Runde 2, dreifach vergroessert aus den Bildern 1920 x 1080."""
+    B, H = b * k, h * k
+    f = Flaeche(np.full((480, 854, 3), (30, 26, 34), np.uint8), 1)
+    f.H, f.W = 40 + 6 * (H + 34), 4 * B + 70
+    f.a = np.full((f.H, f.W, 3), (30, 26, 34), np.uint8)
+    for i, (t, n, x, y) in enumerate(STELLEN):
+        X, Y = 10 + (i % 2) * (2 * B + 40), 40 + (i // 2) * (H + 34)
+        for j, o in enumerate((alt, neu)):
+            q = png_lesen(os.path.join(o, n + "_1920x1080.png"))[y:y + h, x:x + b, :3]
+            f.a[Y:Y + H, X + j * (B + 10):X + j * (B + 10) + B] = lupe(q, k)
+            f.text(("Runde 1: " if j == 0 else "Runde 2: ") + t, X + j * (B + 10), Y - 20, GOLD[6] if j else ZWEIT, 2)
+    f.speichern(os.path.join(aus, "blatt_nieten.png"))
+
+
 def film(ordner, name, bilder=130):
     """Eine volle Drehung (5,2 s bei 25 Bildern) als Einzelbilder; den Film baut ffmpeg (siehe README)."""
     os.makedirs(ordner, exist_ok=True)
@@ -551,6 +567,9 @@ if __name__ == "__main__":
     nur = a[a.index("--nur") + 1].split(",") if "--nur" in a else [n for n in BILDER if not n.startswith("hud_a_") and not n.startswith("hud_b_")]
     aus = a[a.index("--aus") + 1] if "--aus" in a else os.path.join(HIER, "ansichten")
     os.makedirs(aus, exist_ok=True)
+    if "--nietenblatt" in a:                               # Ordner mit den Bildern der Runde 1
+        blatt_nieten(a[a.index("--nietenblatt") + 1], aus, aus)
+        sys.exit()
     if "--film" in a:
         film(aus, nur[0])
         sys.exit()
@@ -561,4 +580,4 @@ if __name__ == "__main__":
             f = Flaeche(welt(), s)
             BILDER[n](f)
             f.speichern(os.path.join(aus, f"{n}_{f.W}x{f.H}.png"))
-            print(f"{n} {f.W}x{f.H} veraendert {f.verdeckung() * 100:.1f} %")
+            print(f"{n} {f.W}x{f.H} veraendert {f.verdeckung() * 100:.1f} %, {len(f.nieten)} Nieten", *f.nieten_pruefen(), sep="\n  ")
