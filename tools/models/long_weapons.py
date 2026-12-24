@@ -1,10 +1,10 @@
 """Gewehr und Donnerbuechse des Jaegers, abgenommene Entwuerfe aus dem Probestueck zu Issue #839
 
-Erzeuger fuer das Spiel (Issue #859). Zwei Waffen, je eine Datei, zwei Knoten, Textur 128 x 128 mit 18 Farben:
+Erzeuger fuer das Spiel (Issue #859, Textur Issue #1476). Zwei Waffen, je eine Datei, zwei Knoten, je eine Textur 128 x 128:
 
   rifle.glb        Gewehr b "Dornbuechse" mit Griff g2 "Schaftgriff" (Urteil des Menschen zu Runde 2)
   blunderbuss.glb  Donnerbuechse a "Glockenmaul" mit Griff g3 "Kolbenhals" (Urteil des Menschen zu Runde 2)
-  long_weapons.png das gemeinsame Bild (in den glb steckt es eingebettet; Bild und Material heissen wie in der Probe "gewehr_donner")
+  rifle.png, blunderbuss.png  die Bilder (in den glb stecken sie eingebettet; das Material heisst wie in der Probe "gewehr_donner")
 
 Knoten: "gun" (alles Starre, Ursprung am Griff = Drehpunkt in der Hand) und "cock" (der Hahn, eigener Drehpunkt). Spitze
 des Laufs +z, Schloss auf der Seite x < 0 im Skript. Massstab 1,8 eingebacken wie bei allen Waffen in der Hand, flach
@@ -13,14 +13,18 @@ Art Bible: die Faust ist die Stulpe).
 
 Das Skript fasst die Skripte der abgenommenen Probe zusammen (Zweig feat/gewehr-donnerbuechse-probe-839, Commit 4854d328:
 entwuerfe.py und runde-2/griffe.py; die Entwuerfe, die nicht abgenommen wurden, und die Griffe g1 sowie g2/g3 der jeweils
-anderen Waffe sind weggelassen). Es prueft vor dem Ablegen, dass beide Dateien und das Bild Byte fuer Byte den
-abgenommenen Dateien runde-2/gewehr-b-g2-schaftgriff.glb, runde-2/donner-a-g3-kolbenhals.glb und runde-2/gewehr-donner.png
-entsprechen (SHA-256 unten); weicht eine ab, bricht es ab und schreibt nichts nach assets/.
+anderen Waffe sind weggelassen).
+
+Zwei Schritte, beide geprueft (SHA-256 unten); weicht etwas ab, bricht es ab und schreibt nichts nach assets/:
+  1. Die Form, wie abgenommen: Byte fuer Byte runde-2/gewehr-b-g2-schaftgriff.glb, runde-2/donner-a-g3-kolbenhals.glb und
+     runde-2/gewehr-donner.png (noch mit dem ersten, gemeinsamen Bild).
+  2. Die angenommene Textur aus Issue #1378 (tools/models/langwaffen_textur.py: eigene Abwicklung und Bemalung je Waffe,
+     Dreiecke und Normalen unveraendert): Byte fuer Byte design/proben/grafik/langwaffen-textur-1378/.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis, TEMP und TMP auf einen Zwischenordner setzen):
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/long_weapons.py
 
-Schreibt assets/models/rifle.glb, assets/models/blunderbuss.glb und assets/models/long_weapons.png. Danach:
+Schreibt assets/models/rifle.glb, blunderbuss.glb, rifle.png und blunderbuss.png. Danach:
 python tools/models/checksums.py. Herkunft: alles per Skript, nichts heruntergeladen.
 """
 
@@ -44,17 +48,25 @@ _spec = importlib.util.spec_from_file_location(
 AG = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(AG)
 import bpy  # noqa: E402
+import langwaffen_textur  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 from psx import (V, Part, rects_from_pixels, vnoise, save_image, export_material, pose, bake_scale, export_glb)  # noqa: E402
 
 TEX = 128
 SCALE = 1.8
 
-# Die abgenommenen Dateien der Probe (runde-2/...), Datei name -> SHA-256.
+# Die Form: die abgenommenen Dateien der Probe #839 (runde-2/...), Datei name -> SHA-256.
 ACCEPTED = {
     "rifle.glb": "540e1df13d5d8e7703a309d311d01c0cfa90a5c84138ff3de826341e616fa3dd",
     "blunderbuss.glb": "f43edb8ed5b4bea2b645d94af22fbbd7fcd57c99f97663285dc8215fcab8276c",
     "gewehr-donner.png": "26750797a2e9937b465c4fabadfd24145afeefa1fd59b49c9bab44166bfa7ed8",
+}
+# Das Spiel: die angenommenen Dateien der Probe #1378 (design/proben/grafik/langwaffen-textur-1378/).
+PAINTED = {
+    "rifle.glb": "9d210539b65a8f2f43bad4a346fdc29a5662a46f887782a5625108fca08f5f24",
+    "rifle.png": "3191b5aa1e19e24858132a4cb09817c19e81d02f15dc3067ddbd0314ba081564",
+    "blunderbuss.glb": "a7abc1561f5f6b9a4a5b6b9d32b0ecb773a0c604bc28d7633c6440aacf8f766f",
+    "blunderbuss.png": "cbfe1da092b194e0000b5149a6cf64cd791ebb6a9a467074812238c2fcd01b7b",
 }
 sweep, beam, rod, disc_x, circle, step = AG.sweep, AG.beam, AG.rod, AG.disc_x, AG.circle, AG.step
 ROWS = AG._ROWS
@@ -391,11 +403,18 @@ def main():
     bad = [name for name, want in ACCEPTED.items() if sha256(os.path.join(WORK, name)) != want]
     if bad:
         raise SystemExit(f"ABBRUCH: weicht von der abgenommenen Probe ab: {', '.join(bad)} (nichts nach assets/ geschrieben)")
+    painted = os.path.join(WORK, "bemalt")
+    os.makedirs(painted)
+    for name in ("rifle", "blunderbuss"):
+        langwaffen_textur.bauen(name, painted, True, vorlage=WORK)
+    bad = [name for name, want in PAINTED.items() if sha256(os.path.join(painted, name)) != want]
+    if bad:
+        raise SystemExit(f"ABBRUCH: Textur weicht von der angenommenen Probe ab: {', '.join(bad)} (nichts nach assets/ geschrieben)")
     os.makedirs(OUT_DIR, exist_ok=True)
-    for src, dst in (("rifle.glb", "rifle.glb"), ("blunderbuss.glb", "blunderbuss.glb"), ("gewehr-donner.png", "long_weapons.png")):
-        shutil.copyfile(os.path.join(WORK, src), os.path.join(OUT_DIR, dst))
+    for name in PAINTED:
+        shutil.copyfile(os.path.join(painted, name), os.path.join(OUT_DIR, name))
     shutil.rmtree(WORK, ignore_errors=True)
-    print("OK: Byte fuer Byte wie die abgenommene Probe, geschrieben nach assets/models")
+    print("OK: Form und Textur Byte fuer Byte wie abgenommen, geschrieben nach assets/models")
 
 
 if __name__ == "__main__":

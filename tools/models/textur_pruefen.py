@@ -4,16 +4,20 @@ Reines Python (zlib), kein Blender, kein NumPy. Liest 8-Bit-PNGs mit RGB oder RG
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     python tools/models/textur_pruefen.py <bild.png> [--max-farben 32] [--groesse 128]
-           [--extra "58,36,40;98,64,60"] [--palette assets/palette/hauptpalette.json] [--alle]
+           [--extra "58,36,40;98,64,60"] [--palette assets/palette/hauptpalette.json] [--waffe] [--alle]
 
   --max-farben   hoechstens so viele verschiedene Farben (Art Bible: 32 je Figur); 0 = nicht pruefen
   --groesse      Breite und Hoehe muessen genau so gross sein; 0 = nicht pruefen
   --extra        zusaetzlich erlaubte Farben, die nicht in der Palette stehen (z. B. eine gemeldete Hautreihe);
                  sie werden im Bericht eigens gezaehlt, damit die Abweichung sichtbar bleibt
+  --waffe        die Textur gehoert zu einer Waffe: dann sind auch die Waffenreihen (WAFFENREIHEN unten) erlaubt
   --alle         jede Farbe mit Reihe und Stufe und Anteil auflisten
 
 Zusatzreihen (ZUSATZREIHEN unten) sind vom Menschen angenommene Reihen, die noch nicht in hauptpalette.json stehen
 (Art Bible, Abschnitt Palette). Sie gelten als erlaubt und werden im Bericht eigens gezaehlt.
+
+Waffenreihen (WAFFENREIHEN unten, Art Bible "Farben" Regel 10) sind mit dem Urteil zu Gewehr und Donnerbuechse (#1378) erlaubt,
+aber nur fuer Waffen: ohne --waffe bleiben ihre Farben fremd.
 
 Ausgabe: je Farbe die Palettenreihe und Stufe, dazu "OK" oder "FEHLER". Rueckgabewert 1, wenn eine Regel verletzt ist.
 """
@@ -81,6 +85,17 @@ ZUSATZREIHEN = {
 }
 
 
+# Fuer Waffen angenommen (2026-12-23, #1378), nicht in hauptpalette.json (Art Bible, Farben, Regel 10)
+WAFFENREIHEN = {
+    "Waffe Holz": [(46, 31, 22), (58, 39, 27), (67, 45, 30), (73, 49, 33), (81, 54, 37), (91, 61, 41), (106, 71, 49)],
+    "Waffe Stahl": [(33, 31, 36), (55, 52, 59), (69, 65, 71), (93, 90, 95), (111, 111, 117), (128, 128, 136), (168, 170, 181)],
+    "Waffe Silber": [(55, 52, 59), (93, 90, 95), (128, 128, 136), (150, 148, 151), (168, 170, 181), (193, 196, 209), (235, 233, 225)],
+    "Waffe Messing": [(38, 29, 22), (60, 45, 28), (83, 62, 36), (106, 80, 45), (129, 98, 56), (154, 120, 71), (194, 161, 106)],
+    "Waffe Feuerstein": [(110, 103, 92), (150, 148, 151), (175, 165, 146)],
+    "Waffe Schwarz": [(14, 12, 14)],
+}
+
+
 def palette_farben(pfad):
     d = json.load(open(pfad, encoding="utf-8"))
     farben = {}
@@ -91,9 +106,9 @@ def palette_farben(pfad):
     return farben
 
 
-def zusatz_farben(pal):
+def zusatz_farben(pal, reihen=ZUSATZREIHEN, art="Zusatzreihe"):
     """Farben der Zusatzreihen, die nicht schon in der Palette stehen -> 'Reihe Stufe'."""
-    return {tuple(f): "%s %d (Zusatzreihe)" % (n, i) for n, r in ZUSATZREIHEN.items() for i, f in enumerate(r)
+    return {tuple(f): "%s %d (%s)" % (n, i, art) for n, r in reihen.items() for i, f in enumerate(r)
             if tuple(f) not in pal}
 
 
@@ -104,11 +119,13 @@ def main(argv=None):
     ap.add_argument("--groesse", type=int, default=0)
     ap.add_argument("--extra", default="")
     ap.add_argument("--palette", default=os.path.join(ROOT, "assets", "palette", "hauptpalette.json"))
+    ap.add_argument("--waffe", action="store_true")
     ap.add_argument("--alle", action="store_true")
     a = ap.parse_args(argv)
     w, h, pixel = png_lesen(a.bild)
     pal = palette_farben(a.palette)
     zusatz = zusatz_farben(pal)
+    waffe = zusatz_farben(pal, WAFFENREIHEN, "Waffenreihe") if a.waffe else {}
     extra = {}
     for i, t in enumerate(x for x in a.extra.split(";") if x.strip()):
         extra[tuple(int(v) for v in t.split(","))] = "extra %d" % i
@@ -120,7 +137,7 @@ def main(argv=None):
         fehler.append("Groesse %d x %d statt %d x %d" % (w, h, a.groesse, a.groesse))
     if a.max_farben and len(zahl) > a.max_farben:
         fehler.append("%d Farben, erlaubt %d" % (len(zahl), a.max_farben))
-    fremd = [f for f in zahl if f not in pal and f not in zusatz and f not in extra]
+    fremd = [f for f in zahl if f not in pal and f not in zusatz and f not in waffe and f not in extra]
     if fremd:
         fehler.append("%d Farben ausserhalb der Palette: %s" % (len(fremd), ", ".join(str(f) for f in fremd[:8])))
     n_extra = sum(zahl[f] for f in zahl if f in extra and f not in pal)
@@ -128,10 +145,11 @@ def main(argv=None):
     print("%s: %d x %d, %d Farben, davon %d in der Palette, %d aus Zusatzreihen, %d Extra (%.1f %% der Texel), %d fremd"
           % (os.path.basename(a.bild), w, h, len(zahl), sum(1 for f in zahl if f in pal), n_zusatz,
              sum(1 for f in zahl if f in extra and f not in pal and f not in zusatz), 100.0 * n_extra / len(pixel),
-             len(fremd)))
+             len(fremd))
+          + (", %d aus Waffenreihen" % sum(1 for f in zahl if f in waffe) if a.waffe else ""))
     if a.alle:
         for f, n in sorted(zahl.items(), key=lambda kv: -kv[1]):
-            print("  %-16s %-20s %5.1f %%" % (f, pal.get(f) or zusatz.get(f) or extra.get(f) or "FREMD", 100.0 * n / len(pixel)))
+            print("  %-16s %-20s %5.1f %%" % (f, pal.get(f) or zusatz.get(f) or waffe.get(f) or extra.get(f) or "FREMD", 100.0 * n / len(pixel)))
     for t in fehler:
         print("FEHLER:", t)
     if not fehler:

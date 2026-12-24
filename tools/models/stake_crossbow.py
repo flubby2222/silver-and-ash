@@ -11,8 +11,12 @@ Schaft. Die Knoten sind in beiden Dateien dieselben und gleich aufgebaut (die Te
 Rundum geschlossen (jede Kante gehoert zu genau zwei Flaechen, vor dem Schreiben geprueft), keine Hand: das Spiel nimmt den
 Aermel der alten Pistolenhand (old_pistol_hand.glb, seit #1358; vorher pistol_hand.glb), wie die Probe ihn fuer die Ich-Sicht dazugestellt hat.
 
+Textur (Issue #1476): die angenommene Nachtexturierung aus Issue #1378 (Maler der Armbrust in tools/models/nachtextur_waffen.py,
+dieselben Atlas-Felder wie die Probe; Ecken und Texturkoordinaten bleiben). Das Skript prueft das Bild Byte fuer Byte gegen
+design/proben/grafik/waffenstellen-1378/stake_crossbow.png; weicht es ab, bricht es ab und schreibt nichts.
+
 Masstab: die Probe backt 1,8 x 0,72 = 1,3 ein; das ist fuer eine so breite Waffe zu gross (Regel fuer breite Waffen in der Art Bible,
-Abschnitt "Breite Waffen in der Ich-Sicht"). Die Spieldateien backen 1,8 x SHRINK (0,42), siehe SHRINK unten. Formen, Farben und Textur sind
+Abschnitt "Breite Waffen in der Ich-Sicht"). Die Spieldateien backen 1,8 x SHRINK (0,42), siehe SHRINK unten. Die Formen sind
 die der Probe (dieselben Bausteine aus design/proben/grafik/stake-crossbow-203/runde-1/armbrust_gemeinsam.py und armbrust_a.py).
 
 Das Skript laedt die Bausteine der Probe, baut zuerst Entwurf A genau wie die Probe und vergleicht das Ergebnis Byte fuer Byte mit
@@ -28,6 +32,7 @@ Herkunft: alles per Skript, nichts heruntergeladen.
 import hashlib
 import importlib.util
 import os
+import shutil
 import sys
 import tempfile
 
@@ -35,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PROBE = os.path.join(ROOT, "design", "proben", "grafik", "stake-crossbow-203", "runde-1")
 OUT_DIR = os.path.join(ROOT, "assets", "models")
+ACCEPTED_IMAGE = os.path.join(ROOT, "design", "proben", "grafik", "waffenstellen-1378", "stake_crossbow.png")
 NAME = "stake_crossbow"
 FILES = {True: "stake_crossbow_loaded.glb", False: "stake_crossbow_relaxed.glb"}
 
@@ -44,8 +50,8 @@ CRANK_PIVOT = (0.0, 0.035, -0.060)   # Achse der Walze (Skriptmass)
 sys.path.insert(0, PROBE)
 
 
-def load(name):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(PROBE, name + ".py"))
+def load(name, folder=PROBE):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(folder, name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -92,12 +98,19 @@ def build(g, a, loaded):
     return [body, crank, stake]
 
 
+def accepted_painters(g):
+    """Die angenommene Bemalung aus #1378: Atlas mit denselben Feldern wie die Probe."""
+    night = load("nachtextur_waffen", HERE)
+    assert night.CROSS_RECTS == g.RECTS
+    return night.make_atlas(night.CROSS_RECTS, night.cross_painters(), night.EIS[0])
+
+
 def export(g, parts, glb_path, image_path, shrink):
     bpy = g.bpy
     for part in parts:
         report = g.closed_report([part])
         assert report[0] == 0 and report[1] == 0 and report[2] == 0, (part.name, report)
-    tex = g.make_atlas(g.base_painters())
+    tex = accepted_painters(g)
     colors = len({tuple(c) for c in tex.reshape(-1, 3)})
     assert colors <= 32, colors
     image = g.save_image(NAME, tex, image_path)
@@ -133,10 +146,17 @@ def main():
         if sha256(probe_glb) != sha256(os.path.join(PROBE, "armbrust-a-eisen.glb")):
             raise SystemExit("FEHLER: A weicht von der abgenommenen Probe runde-1/armbrust-a-eisen.glb ab")
         print("A Byte-gleich zur abgenommenen Probe:", sha256(probe_glb))
-    os.makedirs(OUT_DIR, exist_ok=True)
-    for loaded in (True, False):
-        g.bpy.ops.wm.read_factory_settings(use_empty=True)
-        export(g, build(g, a, loaded), os.path.join(OUT_DIR, FILES[loaded]), os.path.join(OUT_DIR, NAME + ".png"), SHRINK)
+    with tempfile.TemporaryDirectory() as folder:
+        image = os.path.join(folder, NAME + ".png")
+        for loaded in (True, False):
+            g.bpy.ops.wm.read_factory_settings(use_empty=True)
+            export(g, build(g, a, loaded), os.path.join(folder, FILES[loaded]), image, SHRINK)
+        if sha256(image) != sha256(ACCEPTED_IMAGE):
+            raise SystemExit("FEHLER: Textur weicht von der angenommenen Probe #1378 ab (nichts nach assets/ geschrieben)")
+        os.makedirs(OUT_DIR, exist_ok=True)
+        for name in (*FILES.values(), NAME + ".png"):
+            shutil.copyfile(os.path.join(folder, name), os.path.join(OUT_DIR, name))
+    print("OK: geschrieben nach assets/models")
 
 
 if __name__ == "__main__":
