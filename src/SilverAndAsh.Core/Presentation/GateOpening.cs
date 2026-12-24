@@ -34,9 +34,13 @@ public static class GateOpening
     public const float JerkDrop = 0.018f;
     public const float SagDegrees = 0.45f;  // draft B: the weight comes to rest on the hinges
 
-    /// <summary>The hinge axis (vertical): by the jamb, behind the face that leads the swing - measured so that the pointed
-    /// top of the leaf stays clear of the arch (issue #1539, messung.txt).</summary>
-    public static readonly Vector3 Hinge = new(0.846f, 0.42f, -0.065f);
+    /// <summary>The hinge axis (vertical), the axis of the pintles of the model (issue #1547): at the outer edge of the leaf,
+    /// 2.5 cm behind its back face. The eyes turn on the pins and stay 2 mm clear of the jamb; the pointed top of the leaf
+    /// stays clear of the arch (messung.txt in design/proben/grafik/gittertuer-angeln-1547).</summary>
+    public static readonly Vector3 Hinge = new(0.835f, 0.42f, -0.07f);
+
+    /// <summary>The axis the probe of issue #1539 turned the old model about (kept for the before/after films).</summary>
+    public static readonly Vector3 OldHinge = new(0.846f, 0.42f, -0.065f);
 
     /// <summary>Middle of the padlock with its shackle, as it hangs.</summary>
     public static readonly Vector3 PadlockMiddle = new(-0.69f, 1.0945f, 0.13f);
