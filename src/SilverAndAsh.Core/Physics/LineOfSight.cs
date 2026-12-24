@@ -29,14 +29,29 @@ public static class LineOfSight
     }
 
     /// <summary>
-    /// True if <paramref name="point"/> is inside a wall, a column, the stone of a boss portal (issue #598) or a spiral
-    /// staircase (issue #1001), below the floor or above the ceiling.
+    /// True if <paramref name="point"/> is inside a wall or a solid of the level (<see cref="Level.Solids"/>: a column, the
+    /// stone of a boss portal, a spiral staircase), below the floor or above the ceiling.
     /// </summary>
     public static bool IsInsideGeometry(Level level, Vector3 point)
     {
         ArgumentNullException.ThrowIfNull(level);
         var cell = level.CellAt(point);
-        return cell.IsSolid || point.Y < cell.FloorHeight || point.Y > cell.CeilingHeight || level.ColumnAt(point) is not null
-            || level.PortalAt(point) is not null || level.StairsAt(point) is not null;
+        return cell.IsSolid || point.Y < cell.FloorHeight || point.Y > cell.CeilingHeight || IsInsideSolid(level, point);
+    }
+
+    // A plain loop over the list: every step of a ray asks here, and foreach over the interface would make a new
+    // enumerator each time (issue #642).
+    private static bool IsInsideSolid(Level level, Vector3 point)
+    {
+        var solids = level.Solids;
+        for (var i = 0; i < solids.Count; i++)
+        {
+            if (solids[i].Contains(point))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
