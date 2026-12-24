@@ -67,7 +67,7 @@ public class CleansingFlameTests
 
         var hits = Hits(world, 2 * FlameTicks);
 
-        var expected = (int)MathF.Round(Flame.DamagePerSecond * Flame.Seconds);   // 5/s for 2 s: 10
+        var expected = (int)MathF.Round(Flame.DamagePerSecond * Flame.Seconds);   // 10/s for 4 s: 40
         Assert.Equal(expected, hits.Sum(hit => hit.Hit.Damage));
         Assert.Equal(expected, before - ghoul.Health);
         Assert.Equal(expected, WholeFlame);
