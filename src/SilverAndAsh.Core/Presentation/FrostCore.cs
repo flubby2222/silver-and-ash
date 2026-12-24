@@ -49,22 +49,11 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
         ArgumentNullException.ThrowIfNull(enemy);
         return enemy switch
         {
-            Ghoul ghoul => Place(GhoulRods, enemy.ShownPosition, ghoul.Facing, GhoulBody.Of(MotionOf(ghoul, gait))),
+            Ghoul ghoul => Place(GhoulRods, enemy.ShownPosition, ghoul.Facing, GhoulBody.Of(ghoul, gait)),
             Bat => Place(BatRods, enemy.ShownPosition, Vector3.UnitZ),
             Gorm gorm => Place(GormRods, enemy.ShownPosition, gorm.Facing),
             _ => [Middle(enemy.ShownPosition, enemy.Body.Height, enemy.Body.Radius)],
         };
-    }
-
-    // The motion the picture poses a ghoul with: reared up for a blow, or crawling (phase and weight of the drawing, or none).
-    internal static GhoulMotion MotionOf(Ghoul ghoul, GhoulMotion? gait) =>
-        new(ghoul.WindUpProgress, 0f, gait?.CrawlPhase ?? 0f, gait?.Crawl ?? 0f);
-
-    // What turns and lifts the whole figure while it crawls (the part of the picture's figure matrix that is the pose, not the hit).
-    internal static Matrix4x4 GhoulFigure(GhoulMotion motion)
-    {
-        var sway = GhoulPose.Sway(motion);
-        return Matrix4x4.CreateRotationY(sway.RootYaw * MathF.PI / 180f) * Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f);
     }
 
     private static FrostCore[] Place(Rod[] rods, Vector3 feet, Vector3 facing, GhoulBody? body = null)
@@ -77,6 +66,6 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
             return feet + (forward * carried.Z) + (right * carried.X) + new Vector3(0f, carried.Y, 0f);
         }
 
-        return rods.Select(rod => new FrostCore(World(rod.Low, rod.Part), World(rod.High, rod.Part), rod.Radius)).ToArray();
+        return rods.Select(rod => new FrostCore(World(rod.Low, rod.Part), World(rod.High, rod.Part), rod.Radius * (body?.Size ?? 1f))).ToArray();
     }
 }

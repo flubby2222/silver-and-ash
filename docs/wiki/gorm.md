@@ -2,11 +2,11 @@
 
 Gorm, der Gekettete, ist der Boss von Ebene 0 ([ADR 0007](../entscheidungen/0007-boss-gorm-luft-dash.md)). Die Seite beschreibt seinen Kampf, wie er heute im Code abläuft. Werte stehen mit Schlüssel unter `balance:gorm` in [assets/balance.json](../../assets/balance.json), ohne Zahl.
 
-Gelesen wurde [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs) ganz bis auf Konstruktor und Eigenschaften (`Act`, `TakeDamage`, `Walk`, `ChooseAttack`, `Release`, `RunShockwave`, `SweepChain`, `FlyHook`, `LoosenStones`, `DropStones`). Stand der Prüfung 2026-12-14.
+Gelesen wurden [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), [Gorm.Charge.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Charge.cs) und [Gorm.CrashWave.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.CrashWave.cs). Stand der Prüfung 2026-12-14 (Grundkampf), 2026-12-24 (Phase 2, Sturmangriff, Trefferzonen).
 
 ## Verhalten im Überblick (ist so)
 
-Gorm weiß immer, wo die Spieler sind; er hat keine Sichtweite und zielt auf den nächsten lebenden Spieler (`EnemySteering.NearestLiving`). Zustände: `Walking`, `WindingUp`, `Slamming`, `Throwing`, `Swinging`, `Stuck`, `Recovering`, `Roaring`.
+Gorm weiß immer, wo die Spieler sind; er hat keine Sichtweite und zielt auf den nächsten lebenden Spieler (`EnemySteering.NearestLiving`). Zustände: `Walking`, `WindingUp`, `Slamming`, `Throwing`, `Swinging`, `Charging`, `Stuck`, `Recovering`, `Roaring`.
 
 - **Gehen:** auf das Ziel zu mit `balance:gorm.speed`, bis `balance:gorm.stopDistance`. Betäubung hält ihn nur kurz auf (siehe [Trefferzustände](trefferzustaende.md): `balance:statusEffects.stun.gormStaggerSeconds`, danach Immunität `.gormImmuneSeconds`); sie wirkt nur während des Gehens, ein Ausholen, ein Angriff und eine Pause laufen weiter. Grabeskälte macht ihn langsamer.
 - **Auswahl des Angriffs** (`ChooseAttack`): Im Nahbereich (`balance:gorm.nearRange`) Hammer oder Kettenschwung, zufällig, nie derselbe wie zuletzt. Im Fernbereich (`balance:gorm.farRange`) der Haken, wenn er nicht der letzte war und freie Linie zum Ziel besteht. Wer lange verfolgt wird, ohne dass ein Angriff kam, bekommt trotzdem einen Haken (`balance:gorm.chaseThrowTime`, Warnung `chaseWarnTime`; `ChaseThrow`).
@@ -14,7 +14,7 @@ Gorm weiß immer, wo die Spieler sind; er hat keine Sichtweite und zielt auf den
 
 ### Hammer
 
-Ausholen `balance:gorm.hammerWindUp`, dann läuft eine Druckwelle vom Einschlagpunkt nach außen (`shockwaveSpeed`, bis `shockwaveRadius`). Jeder lebende Spieler, den sie erreicht, wird einmal getroffen (`balance:gorm.hammerDamage`), es sei denn, er ist höher als `balance:gorm.shockwaveHeight` über dem Boden (Sprung) oder hinter einer stehenden Säule. Trifft sie niemanden, steckt die Keule fest (`Stuck`, `balance:gorm.stuckTime`): Alle Treffer auf ihn zählen dann mit `balance:gorm.stuckDamageMultiplier`. Hat sie jemanden getroffen, folgt die normale Pause. Die Welle beschädigt Säulen ([Level und Räume](level.md)).
+Ausholen `balance:gorm.hammerWindUp`, dann läuft eine Druckwelle vom Einschlagpunkt nach außen (`shockwaveSpeed`, bis `shockwaveRadius`). Jeder lebende Spieler, den sie erreicht, wird einmal getroffen (`balance:gorm.hammerDamage`), es sei denn, er ist höher als `balance:gorm.shockwaveHeight` über dem Boden (Sprung) oder hinter einer stehenden Säule. Trifft sie niemanden, steckt die Keule fest (`Stuck`, `balance:gorm.stuckTime`): Alle Treffer auf ihn zählen dann mit `balance:gorm.stuckDamageMultiplier`. Hat sie jemanden getroffen, folgt die normale Pause. Die Welle beschädigt Säulen, der Kettenschwung auch ([Level und Räume](level.md)).
 
 ### Kettenschwung
 
@@ -26,11 +26,23 @@ Ausholen `balance:gorm.throwWindUp`; in den letzten Momenten davor rastet das Zi
 
 ### Phase 2
 
-Fällt seine Gesundheit auf `balance:music.tensionHealth` (Anteil der maximalen), beginnt in der Bossmusik der Riser (16 s, Gorm kämpft weiter). In dem Tick, in dem danach der Drop beginnt, unterbricht er alles, was er tut, und brüllt (`balance:gorm.roarTime`), einmal. Danach laufen Gehen, Warnungen, Pausen und der Kettenschwung schneller (`balance:gorm.phase2SpeedUp`), und jeder Hammerschlag lockert Steine (`balance:gorm.stoneCount`) im Umkreis `stoneSpread` um das Ziel, nur auf freiem Boden seines Raums, nicht in Säulen oder Torsteinen. Jeder Stein zeigt seine Einschlagzone als grau-weißen Ring auf dem Boden (Radius `stoneRadius`), in dem sich eine Scheibe bis zum Rand füllt (`stoneWarning`, 1,5 s; Phase 2 verkürzt sie nicht); in den letzten 15 % flackert der Ring. Dann trifft der Stein jeden Spieler im Radius `stoneRadius` mit `balance:gorm.stoneDamage`.
+Fällt seine Gesundheit auf `balance:music.tensionHealth` (Anteil der maximalen), beginnt in der Bossmusik der Riser (16 s, Gorm kämpft weiter). In dem Tick, in dem danach der Drop beginnt, unterbricht er alles, was er tut, und brüllt (`balance:gorm.roarTime`), einmal. Danach kommt der Sturmangriff dazu (siehe unten). Gehen, die Warnungen vor Hammer, Schwung und Haken, die Pausen und der Kettenschwung laufen schneller (`balance:gorm.phase2SpeedUp`), und jeder Hammerschlag lockert Steine (`balance:gorm.stoneCount`) im Umkreis `stoneSpread` um das Ziel, nur auf freiem Boden seines Raums, nicht in Säulen oder Torsteinen. Jeder Stein zeigt seine Einschlagzone als grau-weißen Ring auf dem Boden (Radius `stoneRadius`), in dem sich eine Scheibe bis zum Rand füllt (`stoneWarning`, 1,5 s; Phase 2 verkürzt sie nicht); in den letzten 15 % flackert der Ring. Dann trifft der Stein jeden Spieler im Radius `stoneRadius` mit `balance:gorm.stoneDamage`.
+
+### Sturmangriff (nur Phase 2)
+
+Seine Antwort auf Abstand. Er kommt, wenn seit dem letzten Lauf `balance:gorm.chargeCooldown` vergangen ist, das Ziel in Sicht und höchstens `balance:gorm.chargeRange` entfernt ist und weiter als `balance:gorm.chargeMinDistance` steht. Der erste nach dem Brüllen kommt auch aus der Nähe und warnt `balance:gorm.chargeWindUp` (in Phase 2 nicht verkürzt). Spätere warnen nur `balance:gorm.chargeRepeatWindUp` (Stand: 0, er rennt also aus dem Gehen los).
+
+- **Lauf:** mit `balance:gorm.chargeSpeed`; er dreht höchstens `balance:gorm.chargeTurnRate` Grad je Sekunde mit. Ein Schritt oder Dash zur Seite lässt ihn vorbeilaufen. Grabeskälte bremst ihn dabei nicht, Betäubung bricht den Lauf nicht ab.
+- **Säulen:** Er läuft durch sie hindurch, jede berührte Säule bricht sofort.
+- **Ende auf einem Spieler:** Schaden `balance:gorm.chargeDamage` und ein Stoß von ihm weg (`balance:gorm.chargeKnockback` in `.chargeKnockbackTime`). Getroffen wird vorn mit dem Körper und auf der Keulenseite auch mit den Armen (`balance:gorm.chargeClubReach`).
+- **Ende an Wand oder Hindernis:** Eine kleine Druckwelle läuft von ihm aus, bis `balance:gorm.chargeCrashRadius`, mit Tempo, Schaden und Höhe der Hammerwelle; eine stehende Säule deckt.
+- **Ende ohne Treffer:** nach `balance:gorm.chargeRunLength`.
+
+Danach steht er in jedem Fall `balance:gorm.chargeRecoverTime` lang still (in Phase 2 nicht verkürzt).
 
 ### Trefferzonen und Schaden an Gorm
 
-Kopftreffer mit Fernkampfwaffen zählen mit `balance:gorm.headMultiplier` (siehe [Waffen](waffen.md)). Rückstoß gibt es nicht ([Trefferzustände](trefferzustaende.md)). Sein Leben: `balance:gorm.maxHealth`.
+Vorn oben sitzt sein Kopf. Während Hammer, Kettenschwung und Hakenwurf bewegt sich der Kopf mit der Haltung; dann zählt ein eigener Kopf-Körper dort, wo der Kopf gezeichnet ist, den auch Schüsse und Messer treffen ([Gorm.Head.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Head.cs), `AttackHead`; Stützwerte in [GormHeadTrack.cs](../../src/SilverAndAsh.Core/Gameplay/GormHeadTrack.cs)). Kopftreffer mit Fernkampfwaffen zählen mit `balance:gorm.headMultiplier` (siehe [Waffen](waffen.md)). Rückstoß gibt es nicht ([Trefferzustände](trefferzustaende.md)). Sein Leben: `balance:gorm.maxHealth`.
 
 ## Beute (ist so)
 
@@ -38,6 +50,7 @@ Stirbt Gorm, lässt er einmal fallen (`DropGormsLoot` in [GameWorld.Loot.cs](../
 
 ## Ungeprüft
 
-- Konstruktor, Körperformen und Trefferzonen von Gorm.
+- Körperformen von Gorm im Einzelnen ([BodySizes.cs](../../src/SilverAndAsh.Core/BodySizes.cs)).
+- Seine Angriffe im Bild (Haltungen und Effekte, etwa beim Brüllen).
 - Bossraum-Tür und -Einzug (`balance:doors.bossOpenTime` u. a.).
 - Wirkung der Schlagfolge im Verhältnis zu Ausweichen und Ducken in Zahlen.

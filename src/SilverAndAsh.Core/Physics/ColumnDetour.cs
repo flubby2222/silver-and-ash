@@ -4,9 +4,10 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Physics;
 
 /// <summary>
-/// The smallest way round a free-standing column (issue #539) for an enemy walking straight at a point. The grid search
-/// (<see cref="Pathfinder"/>) knows only cells; a column leaves its cell open, so an enemy heading straight through it
-/// would push against its middle and stand still. Instead it heads past the column's edge - on the side away from it, or
+/// The smallest way round a free-standing column (issue #539) - or any other solid of the level with a
+/// <see cref="ILevelSolid.WayRound"/>, "column" stands for them all here - for an enemy walking straight at a point.
+/// The grid search (<see cref="Pathfinder"/>) knows only cells; a column leaves its cell open, so an enemy heading straight
+/// through it would push against its middle and stand still. Instead it heads past the column's edge - on the side away from it, or
 /// always the same side if it stands exactly in line - until the way is clear. Proper way-finding round obstacles is
 /// issue #535.
 /// </summary>
@@ -34,7 +35,7 @@ public static class ColumnDetour
             return to;
         }
 
-        var reach = Column.Radius + bodyRadius + Margin;
+        var reach = Reach(column, bodyRadius);
         var toCentre = column.Centre - start;
         var distance = toCentre.Length();
         var towards = distance > Epsilon ? toCentre / distance : way / length;
@@ -57,8 +58,15 @@ public static class ColumnDetour
     {
         ArgumentNullException.ThrowIfNull(level);
         var flat = new Vector2(point.X, point.Z);
-        var reach = Column.Radius + bodyRadius + Margin;
-        return !level.Columns.Any(column => Vector2.DistanceSquared(flat, column.Centre) < reach * reach);
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            if (level.Solids[i].WayRound is { } column && IsWithin(Reach(column, bodyRadius), flat, column))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -76,13 +84,17 @@ public static class ColumnDetour
     }
 
     // The column nearest along the way whose widened circle the way runs into, ahead of the start; or null.
-    private static Column? NearestInTheWay(Level level, Vector2 start, Vector2 direction, float length, float bodyRadius)
+    private static GroundCircle? NearestInTheWay(Level level, Vector2 start, Vector2 direction, float length, float bodyRadius)
     {
-        var reach = Column.Radius + bodyRadius + Margin;
-        Column? nearest = null;
+        GroundCircle? nearest = null;
         var nearestAlong = float.MaxValue;
-        foreach (var column in level.Columns)
+        for (var i = 0; i < level.Solids.Count; i++)
         {
+            if (level.Solids[i].WayRound is not { } column)
+            {
+                continue;
+            }
+
             var along = Vector2.Dot(column.Centre - start, direction);
             if (along <= 0f)
             {
@@ -90,7 +102,7 @@ public static class ColumnDetour
             }
 
             var closest = start + (direction * MathF.Min(along, length));
-            if (Vector2.DistanceSquared(closest, column.Centre) < reach * reach && along < nearestAlong)
+            if (IsWithin(Reach(column, bodyRadius), closest, column) && along < nearestAlong)
             {
                 nearest = column;
                 nearestAlong = along;
@@ -99,6 +111,12 @@ public static class ColumnDetour
 
         return nearest;
     }
+
+    // How far from the column's middle a body goes round it.
+    private static float Reach(GroundCircle column, float bodyRadius) => column.Radius + bodyRadius + Margin;
+
+    private static bool IsWithin(float reach, Vector2 point, GroundCircle column) =>
+        Vector2.DistanceSquared(point, column.Centre) < reach * reach;
 
     private static float Cross(Vector2 a, Vector2 b) => (a.X * b.Y) - (a.Y * b.X);
 

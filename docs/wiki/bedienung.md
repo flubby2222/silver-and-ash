@@ -1,6 +1,6 @@
 # Bedienung und Startparameter
 
-Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `SilverAndAsh.Game` und `Core` ([Program.cs](../../src/SilverAndAsh.Game/Program.cs), [LaunchOptions.cs](../../src/SilverAndAsh.Core/LaunchOptions.cs)). Stand der Prüfung 2026-12-14; die Tastenbelegung ist im Code festgelegt, ein Menü zum Umbelegen wurde nicht gefunden (ungeprüft).
+Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `SilverAndAsh.Game` und `Core` ([Program.cs](../../src/SilverAndAsh.Game/Program.cs), [LaunchOptions.cs](../../src/SilverAndAsh.Core/LaunchOptions.cs)). Stand der Prüfung 2026-12-14 (Tasten, Startparameter), 2026-12-24 (Menüs und Einstellungen: [MenuLayout.cs](../../src/SilverAndAsh.Core/Presentation/MenuLayout.cs), [GameSettings.cs](../../src/SilverAndAsh.Core/GameSettings.cs)); die Tastenbelegung ist im Code festgelegt, ein Menü zum Umbelegen wurde nicht gefunden (ungeprüft).
 
 ## Tasten (ist so)
 
@@ -27,11 +27,23 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | L | Beschriftungen (nur im Schauraum und auf der Prüfstrecke) |
 | F5 | Balancing neu laden, nur in der Debug-Version |
 
-Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüstungsseite, Kartenseite, Reisefenster), gelten Gehen, Springen, Ausweichen, F und R weiter; es entfallen Umsehen, Maustasten, 1/2/3 und Mausrad (`Program.cs`: `keysWithFreeMouse`, [RaylibInput.Read](../../src/SilverAndAsh.Game/Input/RaylibInput.cs)). Gar keine Eingabe gibt es mit freier Maus ohne solches Fenster, im Esc-Menü und auf dem Endbildschirm (Letzteres nach dem Kommentar zu `frozen` in Program.cs: ungeprüft im Einzelnen). Was die Seiten im Einzelnen zeigen, steht bei [HUD](hud.md).
+Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüstungsseite, Kartenseite, Reisefenster), gelten Gehen, Springen, Ausweichen, F und R weiter; es entfallen Umsehen, Maustasten, 1/2/3 und Mausrad (`Program.cs`: `keysWithFreeMouse`, [RaylibInput.Read](../../src/SilverAndAsh.Game/Input/RaylibInput.cs)). Gar keine Eingabe gibt es mit freier Maus ohne solches Fenster, im Esc-Menü und auf dem Endbildschirm (Letzteres nach dem Kommentar zu `frozen` in Program.cs: ungeprüft im Einzelnen). Was die Seiten im Einzelnen zeigen, steht bei [HUD](hud.md). Auf der Ausrüstungsseite blättert das Mausrad durch die Gegenstände.
 
-## Einstellungen (ist so)
+## Menüs und Einstellungen (ist so)
 
-Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) hat Mausempfindlichkeit, drei Lautstärken (gesamt, Effekte, Umgebung), die Aufnahme der letzten Sekunden („Clip recorder (F9)“: Off, On oder No HUD, ab Werk On; mit „No HUD“ fehlt im GIF das HUD), Anzeige (Fenster oder Vollbild) und Zurück. Von wo man es erreicht: Titelbild und Esc-Menü (nach dem Tester-Bericht; nicht selbst gelesen).
+Das Titelbild hat „Start“, „Settings“ und „Quit“; das Pausenmenü (Esc) „Resume“, „Settings“, „Back to title“ und „Quit“. „Quit“ fragt nach, „Cancel“ steht oben.
+
+Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar:
+
+| Eintrag | Bedeutung |
+| --- | --- |
+| Mouse sensitivity | Mausempfindlichkeit |
+| Master volume, Effects volume, Ambience volume | Lautstärke gesamt, Effekte, Umgebung |
+| Camera shake | Stärke jedes Kamerawackelns, 0 bis 100 %, ab Werk 100 % ([Trefferzustände](trefferzustaende.md)) |
+| Enemy health bars | On oder Off, ab Werk On; schaltet nur die Balken der gewöhnlichen Gegner ([HUD](hud.md)) |
+| Clip recorder (F9) | Off, On oder No HUD, ab Werk On; mit „No HUD“ fehlt im GIF das HUD. Bildhöhe und Bildrate des GIF stehen als `clipHeight` und `clipFramesPerSecond` in `settings.json` ([SettingsFile.cs](../../src/SilverAndAsh.Core/SettingsFile.cs)) |
+| Display | Fenster oder Vollbild |
+| Back | zurück |
 
 ## Startparameter (ist so)
 

@@ -99,10 +99,10 @@ dotnet run --project src/SilverAndAsh.Game -- --room assets/rooms/combat/l-hall.
 Das **Foto vom Eingang** (nur Debug-Version, siehe [foto-skript.md](foto-skript.md)) zeigt das erste Bild im Türplatz und heißt nach der Vorlage, hier `room-combat-l-hall.png`:
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --room assets/rooms/combat/l-hall.txt --photo entrance --out D:\fotos\lauf-1
+dotnet run --project src/SilverAndAsh.Game -- --room assets/rooms/combat/l-hall.txt --photo entrance --out tmp\fotos\lauf-1
 ```
 
-Der Ordner von `--out` muss leer oder neu sein; für den nächsten Lauf also einen neuen Ordner außerhalb des Repositorys nehmen (`lauf-2` …).
+Der Ordner von `--out` muss leer oder neu sein; für den nächsten Lauf also einen neuen Ordner nehmen (`lauf-2` …), unter `tmp\` im eigenen Arbeitsordner, und nie committen.
 
 Die beiden `--` trennen die Optionen für `dotnet` von denen für das Spiel. Erlaubt sind Namen aus Kleinbuchstaben, Ziffern und `-`. `--level generated` ist dasselbe wie gar kein `--level`.
 
@@ -175,7 +175,7 @@ Der [`LevelGenerator`](../src/SilverAndAsh.Core/World/LevelGenerator.cs) setzt a
 3. **Schleifen** (höchstens `layout.maxLoops`): Der Generator sucht gezielt Stellen, an denen ein neuer Raum – oder ein Raum plus Gang, oder nur ein Gang – zwei freie Türplätze verbindet. So gibt es einen zweiten Weg herum. Zwei Räume, die schon verbunden sind (Tür oder Gang), werden nicht ein zweites Mal verbunden.
 4. **Vorraum und Bossraum** hinter einem der Räume, die am weitesten vom Start liegen (Issue #565). Der **Vorraum** ist immer gleich: 4 × 5 Zellen (8 × 10 m), 6 m hoch, ohne Gegner, ohne Truhe, ohne Brunnen, nie eine Arena. Sein **Eingang** sitzt mittig an einer langen Seite (5 Zellen), die **Bosstür** an der anstoßenden kurzen Seite (4 Zellen) auf dem mittleren Feld, das näher am Eingang liegt, und dem zweiten mittleren Feld daneben (zwei Zellen breit, Issue #566) – der Weg zum Boss knickt also einmal. Der Vorraum wird gedreht und gespiegelt, bis er passt; dafür wird keine Zufallszahl gezogen. Direkt dahinter (nie über einen Gang) liegt der **Bossraum**. Er ist damit **immer der entfernteste Raum** und hat **genau einen Eingang**. Passt hinter keinen der entferntesten Räume ein Vorraum samt Bossraum, scheitert der Versuch und der Generator beginnt neu (siehe unten); klappt das 50-mal nicht, bricht er mit `InvalidOperationException` ab.
 5. **Secret Rooms** (`layout.secretRooms`, Standard 1): direkt an einem **Kampfraum**, nie über einen Gang, näher am Start als der Boss. Ihr Zugang ist keine Tür, sondern eine **rissige Wand** (`DoorKind.Cracked`).
-6. **Schatzräume** zuletzt: `layout.treasureRooms` mit normaler Tür und `layout.lockedTreasureRooms` hinter einer **verschlossenen Tür** (Standard je 1). Sie sind **Sackgassen**, hängen **nie am Startraum** und liegen immer **näher am Start als der Boss**. Hinter einem Schloss liegt so nie etwas Wichtiges: Der Boss ist immer ohne Schlüssel erreichbar.
+6. **Schatzräume** zuletzt: `layout.treasureRooms` Stück (Standard 2), jeder hinter einer **Eisentür**. Ob sie verschlossen ist, würfelt der Seed nach dem Raumbau für jede Tür einzeln (`layout.treasureDoorLockedChance`, vorläufig 50 %, Issue #1009). Schatzräume sind **Sackgassen**, hängen **nie am Startraum** und liegen immer **näher am Start als der Boss**. Hinter einem Schloss liegt so nie etwas Wichtiges: Der Boss ist immer ohne Schlüssel erreichbar.
 
 Regeln, die immer gelten (und über viele Seeds getestet werden):
 
@@ -197,7 +197,7 @@ Jede Tür des Generators wird im Spiel zu einer echten Tür ([`Door.cs`](../src/
 
 - **Alle Türen starten geschlossen.** Eine geschlossene Tür füllt ihre Türzelle aus. Die Welt behandelt diese Zelle dann als Wand, deshalb blockiert sie Laufen, Sicht der Gegner, Schüsse, Blutgeschosse und die Wegsuche der Gegner, ganz ohne Sonderregeln.
 - **F** öffnet die Tür, auf die man schaut, aus höchstens 2 m (von den Augen bis zur Türfläche). Dafür erscheint der Hinweis „[F] Open“. Offen bleibt offen; ein neuer Durchlauf beginnt wieder mit geschlossenen Türen.
-- **Arten:** normal (Holz), Boss (die Tür zum Bossraum) und verschlossen (Eisen mit Vorhängeschloss: F öffnet sie nur mit Schlüssel und verbraucht einen).
+- **Arten:** normal (Holz), Boss (die Tür zum Bossraum), Eisen ohne Schloss (`DoorKind.Iron`, Tür eines Schatzraums, F öffnet sie) und verschlossen (`DoorKind.Locked`, Eisen mit Vorhängeschloss: F öffnet sie nur mit Schlüssel und verbraucht einen).
 - **Rissige Wand** (Zugang zum Secret Room): sieht aus wie Wand mit feinen Rissen und ist in jeder Hinsicht Wand. F wirkt nicht, die Arena vergittert sie nicht, und die Karte zeigt sie nicht. Nur ein **voll aufgeladener Klingenhieb** aus Klingenreichweite bricht sie auf; danach ist die Öffnung frei. Normale Hiebe und Schüsse tun nichts.
 - **Gitter:** Jede Tür kann zusätzlich **vergittert** sein (Arena, siehe unten). Dann blockiert sie, auch wenn sie offen ist, und F wirkt nicht.
 - F ist die **eine** Interaktionstaste. Alles, womit man interagieren kann, ist ein `IInteractable` (heute Türen und Kisten, später Personen).

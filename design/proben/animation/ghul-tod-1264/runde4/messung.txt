@@ -1,0 +1,596 @@
+Messung Runde 4 (#1264): Tod an der Wand, an Treppe und Stufe, Zwischenhaltungen. Laengen in mm in der Welt (starker Ghul schon mal 1,3), je Tick gemessen.
+Tabelle: runde3/ghoul_deaths.bin (unveraendert). "vorher" = Abspielen wie in Runde 3, "nachher" = mit GhoulDeathRoom/GhoulDeathWay und den zwei Fehlern im Abspieler behoben.
+
+ERGEBNIS
+1. Echte Laeufe (GameWorld.Tick, erzeugte Level, Kampf-Bot, Seeds 1 bis 20, 5 Waffen, 100 Laeufe): 1399 tote Ghule, 47 davon stark.
+   Ein Bot ist kein Mensch: Die Haeufigkeiten sind ein Anhaltspunkt.
+                                                   ueber 20 mm   ueber 100   ueber 300   hoechstens
+   lebend, im Augenblick des Todes im Stein                  5           0           0       78 mm
+   vorher, am Ende im Stein                         34 (2,4 %)          15           1      312 mm
+   nachher, am Ende im Stein                                 0           0           0        0 mm
+   nachher, waehrend des Falls (vor Tick 18)        16 (1,1 %)           0           0       80 mm
+   nur Fassung nach Platz waehlen, am Ende          22 (1,6 %)           3           0      164 mm
+   Verschiebung des Koerpers (Schub und Ausgleiten) 192 (13,7 %)       126           3      520 mm
+   Tempo-Sprung des Rumpfs im ersten Tick, vorher   149 (10,7 %)          0           0       81 mm
+   Tempo-Sprung des Rumpfs im ersten Tick, nachher   96 (6,9 %)           0           0       22 mm
+2. Gestelltes Raster (Abstand 0 bis 1 m, 8 Blickrichtungen, 8 oder 4 Starthaltungen, 3 Fassungen, 2 Ghule; 8064 Laeufe), jeweils der schlimmste Fall:
+   Schlag mit dem Laufkoerper direkt am Stein. Da stecken die Arme schon beim LEBENDEN Ghul bis 860 (stark 1249) im Stein.
+   Am Ende im Stein:   Wand, Innenecke, Saeule, Wendeltreppe   vorher bis 1246, nachher 0
+                       Aussenecke                             vorher bis 874,  nachher bis 14 (normal) und 67 (A stark; B stark 20, Astra 0)
+   Der Schub ist dabei hoechstens 2025 (Innenecke, Astra stark, Schlag; 168 je Tick), im echten Lauf nie ueber 520.
+   Ab 1 m Abstand braucht der normale Ghul an der Wand hoechstens 67, der starke bis 499.
+3. Stufe 0,25 m: Glieder stecken bei hoechstens 0,5 m Abstand 174 bis 253 tief in der Stufe. OFFEN, der Schub kennt keine Hoehen.
+   Kommt heute nicht vor: Der Boden liegt in allen Leveln der 100 Laeufe bei 0 m, und keine Raumvorlage in assets/rooms hat eine Stufe.
+4. Zwischenhaltungen (44 x 2 Ghule x 3 Fassungen): vorher 259 von 264 ohne Befund, nachher 263. Hauptlaeufe: 48 von 48, vorher wie nachher.
+   A normal 26, A stark 15     Ruck 152 und 78     Knie klappte im fast gestreckten Bein auf die falsche Seite. Behoben (GhoulDeathPlay.Bent).
+   Astra normal 26 und 32      Rutscher 52 und 53  Fuss strich im Flug ueber den Boden statt darueber. Behoben (GhoulDeathPlay.Stand).
+   A normal 29                 Tempo-Sprung 26     Kommt im Spiel vor, und staerker: Der Ghul laeuft sofort mit vollem Tempo, sein Kriechen
+                               (Grenze 15)         setzt ueber 10 Ticks ein. Stirbt er in dieser Zeit, faellt die Tabelle zu langsam an.
+                                                   Bis auf 22 gemildert (GhoulDeathWay: gleitet 9 Ticks aus); diese Reihe misst den Fall
+                                                   ohne das Ausgleiten und zeigt den Wert deshalb weiter rot.
+   Gegenprobe, 54 weitere Haltungen, an denen nichts eingestellt wurde (324 Laeufe): vorher 250, nachher 252 ohne Befund. Alle 72 roten sind
+   derselbe Tempo-Sprung (Kriechgewicht 0,3; 19 oder 25). Dazu A normal 42: Hand rutscht 15 je Tick (auch vorher), und NEU B stark 41: Fuss 9 (Grenze 8).
+5. Rechenzeit je Tod (Release, allein gemessen, 300 Tode): Abspieler anlegen Mitte 0,1, Weg Mitte 0,25, 99 % zusammen unter 1,4 ms; je Bild 0,005 ms; Tabelle laden 25 bis 31 ms.
+   In den Messreihen unten sind die Zeiten hoeher, weil der Rechner dabei voll ausgelastet war.
+6. Die Dateien in runde4/einbau/ (ohne Loeser) liefern mit derselben Tabelle bitgleich dieselben Bilder, Wege und Wahlen wie die Probe
+   (144 Tode je 85 Ticks und 2000 Wahlen, gleiche SHA-256).
+
+GRENZEN DER MESSUNG: Der Film ist gestellt (Ghul wird im Augenblick des Todes 5 cm vor die Wand gesetzt). Nicht geprueft: Portalsteine, Kisten, andere Leichen, Spieler.
+Waehrend Schub und Ausgleiten rutschen aufgesetzte Haende und Fuesse mit dem Koerper mit; die Rutschgrenze der Hauptlaeufe gilt nur ohne Verschiebung.
+
+=================== Echte Laeufe (--echt)
+
+316 tote Ghule aus 25 Laeufen (Seeds 1 bis 5, 5 Waffen), davon stark 11
+Boden in allen Leveln: 0 m
+lebend im Augenblick des Todes           ueber 20 mm:    1 ( 0.3 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    46 mm
+A ohne Schub, im Fall                    ueber 20 mm:   15 ( 4.7 %)  ueber 100:    8  ueber 300:    0  95 % bis    0  max   240 mm
+B ohne Schub, im Fall                    ueber 20 mm:    9 ( 2.8 %)  ueber 100:    2  ueber 300:    0  95 % bis    0  max   148 mm
+Astra ohne Schub, im Fall                ueber 20 mm:   16 ( 5.1 %)  ueber 100:    8  ueber 300:    1  95 % bis   20  max   350 mm
+Wahl frei, ohne Schub, im Fall           ueber 20 mm:   11 ( 3.5 %)  ueber 100:    5  ueber 300:    1  95 % bis    0  max   350 mm
+Wahl frei, ohne Schub, am Ende           ueber 20 mm:    7 ( 2.2 %)  ueber 100:    3  ueber 300:    1  95 % bis    0  max   312 mm
+Wahl nach Platz, ohne Schub, am Ende     ueber 20 mm:    6 ( 1.9 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    96 mm
+Wahl frei, mit Schub, im Fall            ueber 20 mm:    1 ( 0.3 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    80 mm
+Wahl frei, mit Schub, am Ende            ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     0 mm
+Wahl nach Platz, mit Schub, im Fall      ueber 20 mm:    2 ( 0.6 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    44 mm
+Wahl nach Platz, mit Schub, am Ende      ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     0 mm
+Verschiebung bei freier Wahl             ueber 20 mm:   42 (13.3 %)  ueber 100:   24  ueber 300:    1  95 % bis  180  max   520 mm
+Verschiebung bei Wahl nach Platz         ueber 20 mm:   42 (13.3 %)  ueber 100:   23  ueber 300:    1  95 % bis  177  max   344 mm
+gezogen frei: A 86, B 115, Astra 115; nach Platz: A 87, B 113, Astra 116
+Letzter lebender Tick: steht 179, geht 137; davon mit Kriechgewicht unter 0,95: 34
+Tempo-Sprung im ersten Tick, vorher      ueber 20 mm:   33 (10.4 %)  ueber 100:    0  ueber 300:    0  95 % bis   74  max    81 mm
+Tempo-Sprung im ersten Tick, nachher     ueber 20 mm:   17 ( 5.4 %)  ueber 100:    0  ueber 300:    0  95 % bis   21  max    22 mm
+  Sprung 81 mm: Seed 2 SilverBlade Ghul 3 B, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 21.293015, Crawl = 0.1 }
+  Sprung 81 mm: Seed 3 SilverBlade Ghul 8 B, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 40.49168, Crawl = 0.1 }
+  Sprung 81 mm: Seed 5 StakeCrossbow Ghul 1 A, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 0.34906587, Crawl = 0.1 }
+  Seed 5 Whip Ghul 1 normal Astra Ort 53.63/80.47 Blick 0.87/-0.49: lebend 46, Fall 44, Ende 0, Schub 344
+  Seed 2 SilverBlade Ghul 27 stark B Ort 47.50/23.15 Blick 0.06/1.00: lebend 0, Fall 29, Ende 0, Schub 90
+  Seed 3 Whip Ghul 8 normal Astra Ort 59.71/81.73 Blick 0.08/-1.00: lebend 0, Fall 19, Ende 0, Schub 59
+  Seed 5 Whip Ghul 11 normal A Ort 107.78/66.42 Blick 0.94/-0.34: lebend 0, Fall 14, Ende 0, Schub 155
+
+319 tote Ghule aus 25 Laeufen (Seeds 6 bis 10, 5 Waffen), davon stark 8
+Boden in allen Leveln: 0 m
+lebend im Augenblick des Todes           ueber 20 mm:    2 ( 0.6 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    78 mm
+A ohne Schub, im Fall                    ueber 20 mm:   11 ( 3.4 %)  ueber 100:    5  ueber 300:    0  95 % bis    0  max   202 mm
+B ohne Schub, im Fall                    ueber 20 mm:    5 ( 1.6 %)  ueber 100:    2  ueber 300:    0  95 % bis    0  max   297 mm
+Astra ohne Schub, im Fall                ueber 20 mm:    9 ( 2.8 %)  ueber 100:    5  ueber 300:    0  95 % bis    0  max   202 mm
+Wahl frei, ohne Schub, im Fall           ueber 20 mm:    9 ( 2.8 %)  ueber 100:    4  ueber 300:    0  95 % bis    0  max   202 mm
+Wahl frei, ohne Schub, am Ende           ueber 20 mm:    8 ( 2.5 %)  ueber 100:    3  ueber 300:    0  95 % bis    0  max   123 mm
+Wahl nach Platz, ohne Schub, am Ende     ueber 20 mm:    6 ( 1.9 %)  ueber 100:    2  ueber 300:    0  95 % bis    0  max   123 mm
+Wahl frei, mit Schub, im Fall            ueber 20 mm:    4 ( 1.3 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    75 mm
+Wahl frei, mit Schub, am Ende            ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     0 mm
+Wahl nach Platz, mit Schub, im Fall      ueber 20 mm:    3 ( 0.9 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    75 mm
+Wahl nach Platz, mit Schub, am Ende      ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     0 mm
+Verschiebung bei freier Wahl             ueber 20 mm:   44 (13.8 %)  ueber 100:   31  ueber 300:    0  95 % bis  182  max   205 mm
+Verschiebung bei Wahl nach Platz         ueber 20 mm:   43 (13.5 %)  ueber 100:   30  ueber 300:    0  95 % bis  182  max   205 mm
+gezogen frei: A 97, B 97, Astra 125; nach Platz: A 96, B 98, Astra 125
+Letzter lebender Tick: steht 191, geht 128; davon mit Kriechgewicht unter 0,95: 35
+Tempo-Sprung im ersten Tick, vorher      ueber 20 mm:   38 (11.9 %)  ueber 100:    0  ueber 300:    0  95 % bis   75  max    81 mm
+Tempo-Sprung im ersten Tick, nachher     ueber 20 mm:   26 ( 8.2 %)  ueber 100:    0  ueber 300:    0  95 % bis   21  max    22 mm
+  Sprung 81 mm: Seed 10 Pistol Ghul 6 Astra, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 6.2831845, Crawl = 0.1 }
+  Sprung 81 mm: Seed 8 StakeCrossbow Ghul 4 A, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 0.34906587, Crawl = 0.1 }
+  Sprung 81 mm: Seed 7 StakeCrossbow Ghul 6 B, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 0.34906587, Crawl = 0.1 }
+  Seed 8 Whip Ghul 4 normal A Ort 27.50/16.12 Blick -0.70/-0.71: lebend 14, Fall 75, Ende 0, Schub 195
+  Seed 8 HuntersAxe Ghul 15 normal Astra Ort 85.64/46.30 Blick -0.70/0.71: lebend 78, Fall 34, Ende 0, Schub 151
+  Seed 8 Whip Ghul 1 normal B Ort 40.39/15.59 Blick -0.94/0.34: lebend 32, Fall 30, Ende 0, Schub 205
+  Seed 6 SilverBlade Ghul 0 normal Astra Ort 48.43/119.03 Blick -0.99/-0.13: lebend 0, Fall 0, Ende 0, Schub 182
+
+379 tote Ghule aus 25 Laeufen (Seeds 11 bis 15, 5 Waffen), davon stark 11
+Boden in allen Leveln: 0 m
+lebend im Augenblick des Todes           ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     4 mm
+A ohne Schub, im Fall                    ueber 20 mm:   15 ( 4.0 %)  ueber 100:    6  ueber 300:    1  95 % bis    1  max   437 mm
+B ohne Schub, im Fall                    ueber 20 mm:    7 ( 1.8 %)  ueber 100:    2  ueber 300:    0  95 % bis    0  max   288 mm
+Astra ohne Schub, im Fall                ueber 20 mm:   25 ( 6.6 %)  ueber 100:   10  ueber 300:    1  95 % bis   41  max   311 mm
+Wahl frei, ohne Schub, im Fall           ueber 20 mm:   18 ( 4.7 %)  ueber 100:    8  ueber 300:    1  95 % bis   14  max   311 mm
+Wahl frei, ohne Schub, am Ende           ueber 20 mm:   13 ( 3.4 %)  ueber 100:    7  ueber 300:    0  95 % bis    0  max   296 mm
+Wahl nach Platz, ohne Schub, am Ende     ueber 20 mm:    7 ( 1.8 %)  ueber 100:    1  ueber 300:    0  95 % bis    0  max   164 mm
+Wahl frei, mit Schub, im Fall            ueber 20 mm:    6 ( 1.6 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    50 mm
+Wahl frei, mit Schub, am Ende            ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     0 mm
+Wahl nach Platz, mit Schub, im Fall      ueber 20 mm:    3 ( 0.8 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    50 mm
+Wahl nach Platz, mit Schub, am Ende      ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     0 mm
+Verschiebung bei freier Wahl             ueber 20 mm:   50 (13.2 %)  ueber 100:   33  ueber 300:    1  95 % bis  198  max   383 mm
+Verschiebung bei Wahl nach Platz         ueber 20 mm:   44 (11.6 %)  ueber 100:   27  ueber 300:    1  95 % bis  180  max   390 mm
+gezogen frei: A 148, B 110, Astra 121; nach Platz: A 146, B 117, Astra 116
+Letzter lebender Tick: steht 193, geht 186; davon mit Kriechgewicht unter 0,95: 39
+Tempo-Sprung im ersten Tick, vorher      ueber 20 mm:   32 ( 8.4 %)  ueber 100:    0  ueber 300:    0  95 % bis   74  max    81 mm
+Tempo-Sprung im ersten Tick, nachher     ueber 20 mm:   21 ( 5.5 %)  ueber 100:    0  ueber 300:    0  95 % bis   21  max    22 mm
+  Sprung 81 mm: Seed 11 StakeCrossbow Ghul 5 B, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 0.34906587, Crawl = 0.1 }
+  Sprung 81 mm: Seed 11 StakeCrossbow Ghul 8 A, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 0.34906587, Crawl = 0.1 }
+  Sprung 81 mm: Seed 11 StakeCrossbow Ghul 17 Astra, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 0.34906587, Crawl = 0.1 }
+  Seed 12 Whip Ghul 23 normal B Ort 119.89/143.57 Blick -0.53/0.85: lebend 0, Fall 50, Ende 0, Schub 83
+  Seed 12 HuntersAxe Ghul 38 normal A Ort 83.78/157.37 Blick -0.43/0.90: lebend 0, Fall 50, Ende 0, Schub 74
+  Seed 15 Whip Ghul 9 normal A Ort 122.50/36.26 Blick 0.03/-1.00: lebend 0, Fall 30, Ende 0, Schub 179
+  Seed 12 Whip Ghul 26 normal A Ort 126.01/156.41 Blick -0.95/-0.33: lebend 0, Fall 14, Ende 0, Schub 0
+
+385 tote Ghule aus 25 Laeufen (Seeds 16 bis 20, 5 Waffen), davon stark 17
+Boden in allen Leveln: 0 m
+lebend im Augenblick des Todes           ueber 20 mm:    2 ( 0.5 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    27 mm
+A ohne Schub, im Fall                    ueber 20 mm:   15 ( 3.9 %)  ueber 100:    4  ueber 300:    0  95 % bis    0  max   178 mm
+B ohne Schub, im Fall                    ueber 20 mm:    6 ( 1.6 %)  ueber 100:    2  ueber 300:    0  95 % bis    0  max   130 mm
+Astra ohne Schub, im Fall                ueber 20 mm:   14 ( 3.6 %)  ueber 100:    5  ueber 300:    0  95 % bis    0  max   256 mm
+Wahl frei, ohne Schub, im Fall           ueber 20 mm:   13 ( 3.4 %)  ueber 100:    3  ueber 300:    0  95 % bis    0  max   132 mm
+Wahl frei, ohne Schub, am Ende           ueber 20 mm:    6 ( 1.6 %)  ueber 100:    2  ueber 300:    0  95 % bis    0  max   116 mm
+Wahl nach Platz, ohne Schub, am Ende     ueber 20 mm:    3 ( 0.8 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    52 mm
+Wahl frei, mit Schub, im Fall            ueber 20 mm:    5 ( 1.3 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    50 mm
+Wahl frei, mit Schub, am Ende            ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     0 mm
+Wahl nach Platz, mit Schub, im Fall      ueber 20 mm:    5 ( 1.3 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max    50 mm
+Wahl nach Platz, mit Schub, am Ende      ueber 20 mm:    0 ( 0.0 %)  ueber 100:    0  ueber 300:    0  95 % bis    0  max     0 mm
+Verschiebung bei freier Wahl             ueber 20 mm:   56 (14.5 %)  ueber 100:   38  ueber 300:    1  95 % bis  199  max   399 mm
+Verschiebung bei Wahl nach Platz         ueber 20 mm:   55 (14.3 %)  ueber 100:   37  ueber 300:    1  95 % bis  199  max   399 mm
+gezogen frei: A 114, B 123, Astra 148; nach Platz: A 113, B 126, Astra 146
+Letzter lebender Tick: steht 212, geht 173; davon mit Kriechgewicht unter 0,95: 49
+Tempo-Sprung im ersten Tick, vorher      ueber 20 mm:   46 (11.9 %)  ueber 100:    0  ueber 300:    0  95 % bis   76  max    81 mm
+Tempo-Sprung im ersten Tick, nachher     ueber 20 mm:   32 ( 8.3 %)  ueber 100:    0  ueber 300:    0  95 % bis   22  max    22 mm
+  Sprung 81 mm: Seed 17 SilverBlade Ghul 1 B, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 55.92056, Crawl = 0.1 }
+  Sprung 81 mm: Seed 19 StakeCrossbow Ghul 13 A, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 0.3490659, Crawl = 0.1 }
+  Sprung 81 mm: Seed 17 StakeCrossbow Ghul 8 Astra, Schritt 83 mm, GhoulMotion { WindUp = 0, Lunge = 0, CrawlPhase = 0.34906587, Crawl = 0.1 }
+  Seed 18 HuntersAxe Ghul 47 normal B Ort 65.85/109.45 Blick -0.69/-0.73: lebend 0, Fall 50, Ende 0, Schub 54
+  Seed 20 Whip Ghul 2 normal Astra Ort 78.40/109.59 Blick -0.95/0.31: lebend 27, Fall 26, Ende 0, Schub 188
+  Seed 18 Whip Ghul 12 normal Astra Ort 58.07/102.43 Blick -0.67/-0.74: lebend 23, Fall 23, Ende 0, Schub 399
+  Seed 18 Whip Ghul 46 normal A Ort 61.60/109.93 Blick 0.55/-0.84: lebend 0, Fall 23, Ende 0, Schub 0
+
+=================== --wand wand
+2304 Laeufe; mm im Stein. lebend = Haltung im Augenblick des Todes; vorher = Runde 3, nachher = mit GhoulDeathRoom; Fall = groesster Wert in Tick 1 bis 65, Ende = in Ruhe; Kopf = nur Rumpf, Kopf, Kiefer
+fassung modell ort abstand | lebend | vorher Fall Ende Kopf | nachher Fall Ende Kopf | Schub Mittel max, je Tick max | Teil nachher
+A     normal wand       0.00 |  860 |  874  691  520 |  854    0  329 |  355  782  65 | forearm_nx@1 schlag 0
+A     normal wand       0.10 |  760 |  774  591  420 |  755    0  230 |  256  682  57 | forearm_nx@1 schlag 0
+A     normal wand       0.25 |  610 |  624  441  270 |  606    0   81 |  143  532  44 | forearm_nx@1 schlag 0
+A     normal wand       0.50 |  360 |  374  191   20 |  358    0    0 |   45  282  23 | forearm_nx@1 schlag 0
+A     normal wand       0.75 |  110 |  124    0    0 |  114    0    0 |    1   32   3 | forearm_nx@6 schlag 0
+A     normal wand       1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+A     stark  wand       0.00 | 1249 | 1290 1055  678 | 1238    0  406 |  527 1286 107 | forearm_nx@1 schlag 0
+A     stark  wand       0.10 | 1149 | 1190  955  578 | 1139    0  307 |  428 1186  98 | forearm_nx@1 schlag 0
+A     stark  wand       0.25 |  999 | 1040  805  428 |  990    0  158 |  290 1036  86 | forearm_nx@1 schlag 0
+A     stark  wand       0.50 |  749 |  790  555  178 |  742    0    0 |  156  786  65 | forearm_nx@1 schlag 0
+A     stark  wand       0.75 |  499 |  540  305    0 |  495    0    0 |   64  536  44 | forearm_nx@1 schlag 0
+A     stark  wand       1.00 |  249 |  290   55    0 |  247    0    0 |   12  286  24 | forearm_nx@1 schlag 0
+B     normal wand       0.00 |  860 |  905  818  404 |  853    0  328 |  333  913  76 | forearm_nx@1 schlag 0
+B     normal wand       0.10 |  760 |  805  718  304 |  753    0  229 |  245  813  68 | forearm_nx@1 schlag 0
+B     normal wand       0.25 |  610 |  655  568  154 |  605    0   80 |  147  663  55 | forearm_nx@1 schlag 0
+B     normal wand       0.50 |  360 |  405  318    0 |  357    0    0 |   36  413  34 | forearm_nx@1 schlag 0
+B     normal wand       0.75 |  110 |  155   68    0 |  109    0    0 |    3  163  14 | forearm_nx@1 schlag 0
+B     normal wand       1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+B     stark  wand       0.00 | 1249 | 1328 1165  499 | 1237    0  406 |  491 1334 111 | forearm_nx@1 schlag 0
+B     stark  wand       0.10 | 1149 | 1228 1065  399 | 1138    0  307 |  391 1234 102 | forearm_nx@1 schlag 0
+B     stark  wand       0.25 |  999 | 1078  915  249 |  990    0  158 |  271 1084  90 | forearm_nx@1 schlag 0
+B     stark  wand       0.50 |  749 |  828  665    0 |  742    0    0 |  125  834  69 | forearm_nx@1 schlag 0
+B     stark  wand       0.75 |  499 |  578  415    0 |  494    0    0 |   40  584  48 | forearm_nx@1 schlag 0
+B     stark  wand       1.00 |  249 |  328  165    0 |  246    0    0 |    8  334  28 | forearm_nx@1 schlag 0
+Astra normal wand       0.00 |  860 | 1068  974  976 |  851    0  326 |  402 1067  89 | forearm_nx@1 schlag 0
+Astra normal wand       0.10 |  760 |  968  874  876 |  752    0  227 |  327  967  80 | forearm_nx@1 schlag 0
+Astra normal wand       0.25 |  610 |  818  724  726 |  603    0   79 |  245  817  68 | forearm_nx@1 schlag 0
+Astra normal wand       0.50 |  360 |  568  474  476 |  355    0    0 |  149  567  47 | forearm_nx@1 schlag 0
+Astra normal wand       0.75 |  110 |  318  224  226 |  108    0    0 |   57  317  26 | forearm_nx@1 schlag 0
+Astra normal wand       1.00 |    0 |   68    0    0 |    6    0    0 |    2   67   6 | forearm_nx@15 schlag 0
+Astra stark  wand       0.00 | 1249 | 1500 1243 1246 | 1235    0  404 |  552 1499 124 | forearm_nx@1 schlag 0
+Astra stark  wand       0.10 | 1149 | 1400 1143 1146 | 1136    0  305 |  476 1399 116 | forearm_nx@1 schlag 0
+Astra stark  wand       0.25 |  999 | 1250  993  996 |  987    0  157 |  381 1249 104 | forearm_nx@1 schlag 0
+Astra stark  wand       0.50 |  749 | 1000  743  746 |  740    0    0 |  271  999  83 | forearm_nx@1 schlag 0
+Astra stark  wand       0.75 |  499 |  750  493  496 |  492    0    0 |  177  749  62 | forearm_nx@1 schlag 0
+Astra stark  wand       1.00 |  249 |  500  243  246 |  244    0    0 |   84  499  41 | forearm_nx@1 schlag 0
+
+nach Blickrichtung (0 = Kopf zum Stein, 180 = Fuesse zum Stein), Abstand 0 bis 0,25 m, Ort wand
+A     normal Winkel   0    |  860 |  874  691  520 |  854    0  329 |  588  782  65 | forearm_nx@1 schlag 0
+A     normal Winkel  45    |  692 |  708  543  281 |  684    0  138 |  479  680  56 | forearm_nx@1 schlag 45
+A     normal Winkel  90    |    0 |  189  189    0 |    0    0    0 |   75  199  17 | -
+A     normal Winkel 135    |  197 |  273  175    0 |  196    0    0 |   87  269  22 | shin_nx@1 kriechen-3 135
+A     normal Winkel 180    |  242 |  301  237    0 |  268    0    0 |  121  291  24 | shin_nx@5 kriechen-3 180
+A     normal Winkel 225    |  197 |  312  272    0 |  195    0    0 |  145  309  26 | shin_px@1 kriechen-1 225
+A     normal Winkel 270    |    0 |  258  115    0 |   80    0    0 |   88  267  22 | forearm_px@11 kriechen-1 270
+A     normal Winkel 315    |  665 |  756  507  295 |  659    0  141 |  429  766  64 | forearm_px@1 schlag 315
+A     stark  Winkel   0    | 1249 | 1290 1055  678 | 1238    0  406 |  926 1286 107 | forearm_nx@1 schlag 0
+A     stark  Winkel  45    | 1039 | 1037  727  360 | 1027    0  162 |  731 1035  86 | forearm_nx@1 schlag 45
+A     stark  Winkel  90    |   38 |  324  324    0 |   41    0    0 |  170  334  28 | forearm_nx@4 kriechen-0 90
+A     stark  Winkel 135    |  259 |  264  219    0 |  257    0    0 |   99  270  22 | shin_nx@1 kriechen-3 135
+A     stark  Winkel 180    |  315 |  383  326    0 |  316    0    0 |  206  393  33 | shin_nx@1 kriechen-3 180
+A     stark  Winkel 225    |  259 |  426  373    0 |  256    0    0 |  249  424  35 | shin_px@1 kriechen-1 225
+A     stark  Winkel 270    |   39 |  440  262    0 |   82    0    0 |  200  450  37 | forearm_px@11 kriechen-3 270
+A     stark  Winkel 315    | 1000 | 1117  804  388 |  990    0  165 |  740 1110  92 | forearm_px@1 schlag 315
+B     normal Winkel   0    |  860 |  905  818  404 |  853    0  328 |  612  913  76 | forearm_nx@1 schlag 0
+B     normal Winkel  45    |  692 |  690  541  253 |  684    0  139 |  380  679  56 | forearm_nx@1 schlag 45
+B     normal Winkel  90    |    0 |  135   29    0 |   73    0    0 |   10  139  12 | forearm_nx@11 kriechen-3 90
+B     normal Winkel 135    |  197 |  372  355   15 |  196    0    0 |  159  381  32 | shin_nx@1 kriechen-3 135
+B     normal Winkel 180    |  242 |  517  496   74 |  244    0    0 |  290  527  44 | shin_px@2 kriechen-1 180
+B     normal Winkel 225    |  197 |  210  190    0 |  196    0    0 |   73  210  17 | shin_px@1 kriechen-1 225
+B     normal Winkel 270    |    0 |  139   92    0 |   11    0    0 |   35  147  12 | forearm_px@13 ausholen 270
+B     normal Winkel 315    |  665 |  668  480  194 |  660    0  141 |  374  645  54 | forearm_px@1 schlag 315
+B     stark  Winkel   0    | 1249 | 1328 1165  499 | 1237    0  406 |  866 1334 111 | forearm_nx@1 schlag 0
+B     stark  Winkel  45    | 1039 | 1036  726  437 | 1027    0  163 |  597 1004  83 | forearm_nx@1 schlag 45
+B     stark  Winkel  90    |   38 |  157  149  157 |   45    0    0 |   69  167  14 | forearm_nx@3 kriechen-1 90
+B     stark  Winkel 135    |  259 |  461  443   19 |  256    0    0 |  280  471  39 | shin_nx@1 kriechen-3 135
+B     stark  Winkel 180    |  315 |  734  700   89 |  314    0    0 |  482  744  62 | shin_px@1 kriechen-1 180
+B     stark  Winkel 225    |  259 |  312  299    0 |  257    0    0 |  142  322  27 | shin_px@1 kriechen-1 225
+B     stark  Winkel 270    |   39 |  224  156    0 |   48    0    0 |   68  231  19 | forearm_px@6 kriechen-2 270
+B     stark  Winkel 315    | 1000 | 1002  741  234 |  992    0  167 |  573  889  74 | forearm_px@1 schlag 315
+Astra normal Winkel   0    |  860 | 1068  974  976 |  851    0  326 |  799 1067  89 | forearm_nx@1 schlag 0
+Astra normal Winkel  45    |  692 | 1045  862  577 |  683    0  135 |  789 1054  87 | forearm_nx@1 schlag 45
+Astra normal Winkel  90    |    0 |  333  170    0 |    0    0    0 |  110  343  28 | -
+Astra normal Winkel 135    |  197 |  201   47    0 |  197    0    0 |   16   82   7 | shin_nx@1 kriechen-3 135
+Astra normal Winkel 180    |  242 |  291    0    0 |  287    0    0 |    2   25   2 | shin_px@5 kriechen-1 180
+Astra normal Winkel 225    |  197 |  201   46    0 |  197    0    0 |   16   82   7 | shin_px@1 kriechen-1 225
+Astra normal Winkel 270    |    0 |  279  175    0 |   16    0    0 |  110  289  24 | forearm_px@14 kriechen-0 270
+Astra normal Winkel 315    |  665 | 1025  851  620 |  659    0  139 |  755 1035  86 | forearm_px@1 schlag 315
+Astra stark  Winkel   0    | 1249 | 1408 1243 1246 | 1235    0  404 | 1131 1406 117 | forearm_nx@1 schlag 0
+Astra stark  Winkel  45    | 1039 | 1500 1213  734 | 1027    0  159 | 1112 1499 124 | forearm_nx@1 schlag 45
+Astra stark  Winkel  90    |   38 |  510  310    0 |   35    0    0 |  206  514  43 | forearm_nx@1 kriechen-1 90
+Astra stark  Winkel 135    |  259 |  261   61    0 |  258    0    0 |   17  138  11 | shin_nx@1 kriechen-3 135
+Astra stark  Winkel 180    |  315 |  352   33    0 |  338    0    0 |    8   53   4 | shin_nx@6 kriechen-3 180
+Astra stark  Winkel 225    |  259 |  261   61    0 |  258    0    0 |   17  138  11 | shin_px@1 kriechen-1 225
+Astra stark  Winkel 270    |   39 |  432  283    0 |   37    0    0 |  189  439  36 | forearm_px@1 kriechen-3 270
+Astra stark  Winkel 315    | 1000 | 1354 1202  784 |  995    0  163 | 1077 1361 113 | forearm_px@1 schlag 315
+
+Wahl nach Platz (Seeds 0 bis 29, je erster Zug): mittlerer Schub in mm frei gezogen | nach Platz gezogen, Abstand 0 bis 0,25 m
+wand       normal |  273 |  193
+wand       stark  |  423 |  287
+Rechenzeit von GhoulDeathWay je Tod (einzeln): Mitte 0.33 ms, 99 % bis 3.27 ms
+
+=================== --wand ecke
+2304 Laeufe; mm im Stein. lebend = Haltung im Augenblick des Todes; vorher = Runde 3, nachher = mit GhoulDeathRoom; Fall = groesster Wert in Tick 1 bis 65, Ende = in Ruhe; Kopf = nur Rumpf, Kopf, Kiefer
+fassung modell ort abstand | lebend | vorher Fall Ende Kopf | nachher Fall Ende Kopf | Schub Mittel max, je Tick max | Teil nachher
+A     normal ecke       0.00 |  860 |  874  691  520 |  854    0  329 |  548 1024  85 | forearm_nx@1 schlag 45
+A     normal ecke       0.10 |  760 |  774  591  420 |  755    0  230 |  420  883  73 | forearm_nx@1 schlag 45
+A     normal ecke       0.25 |  610 |  624  441  270 |  606    0   81 |  258  672  56 | forearm_nx@1 schlag 45
+A     normal ecke       0.50 |  360 |  374  191   20 |  358    0    0 |   86  321  27 | forearm_nx@1 schlag 45
+A     normal ecke       0.75 |  110 |  124    0    0 |  114    0    0 |    2   32   3 | forearm_nx@6 schlag 45
+A     normal ecke       1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+A     stark  ecke       0.00 | 1249 | 1290 1055  678 | 1238    0  406 |  812 1513 126 | forearm_nx@1 schlag 45
+A     stark  ecke       0.10 | 1149 | 1190  955  578 | 1139    0  307 |  684 1372 114 | forearm_nx@1 schlag 45
+A     stark  ecke       0.25 |  999 | 1040  805  428 |  990    0  158 |  503 1160  96 | forearm_nx@1 schlag 45
+A     stark  ecke       0.50 |  749 |  790  555  178 |  742    0    0 |  287  807  67 | forearm_nx@1 schlag 45
+A     stark  ecke       0.75 |  499 |  540  305    0 |  495    0    0 |  122  536  44 | forearm_nx@1 schlag 45
+A     stark  ecke       1.00 |  249 |  290   55    0 |  247    0    0 |   24  286  24 | forearm_nx@1 schlag 45
+B     normal ecke       0.00 |  860 |  905  818  404 |  853    0  328 |  549  936  78 | forearm_nx@1 schlag 45
+B     normal ecke       0.10 |  760 |  805  718  304 |  753    0  229 |  430  813  68 | forearm_nx@1 schlag 45
+B     normal ecke       0.25 |  610 |  655  568  154 |  605    0   80 |  271  663  55 | forearm_nx@1 schlag 45
+B     normal ecke       0.50 |  360 |  405  318    0 |  357    0    0 |   71  413  34 | forearm_nx@1 schlag 45
+B     normal ecke       0.75 |  110 |  155   68    0 |  109    0    0 |    6  163  14 | forearm_nx@1 schlag 45
+B     normal ecke       1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+B     stark  ecke       0.00 | 1249 | 1328 1165  499 | 1237    0  406 |  781 1343 111 | forearm_nx@1 schlag 45
+B     stark  ecke       0.10 | 1149 | 1228 1065  399 | 1138    0  307 |  658 1235 102 | forearm_nx@1 schlag 45
+B     stark  ecke       0.25 |  999 | 1078  915  249 |  990    0  158 |  488 1084  90 | forearm_nx@1 schlag 45
+B     stark  ecke       0.50 |  749 |  828  665    0 |  742    0    0 |  237  834  69 | forearm_nx@1 schlag 45
+B     stark  ecke       0.75 |  499 |  578  415    0 |  494    0    0 |   78  584  48 | forearm_nx@1 schlag 45
+B     stark  ecke       1.00 |  249 |  328  165    0 |  246    0    0 |   16  334  28 | forearm_nx@1 schlag 45
+Astra normal ecke       0.00 |  860 | 1069  974  976 |  851    0  326 |  677 1477 123 | forearm_nx@1 schlag 45
+Astra normal ecke       0.10 |  760 |  968  874  876 |  752    0  227 |  570 1336 111 | forearm_nx@1 schlag 45
+Astra normal ecke       0.25 |  610 |  818  724  726 |  603    0   79 |  441 1124  93 | forearm_nx@1 schlag 45
+Astra normal ecke       0.50 |  360 |  568  474  476 |  355    0    0 |  270  770  64 | forearm_nx@1 schlag 45
+Astra normal ecke       0.75 |  110 |  318  224  226 |  108    0    0 |  103  417  35 | forearm_nx@1 schlag 45
+Astra normal ecke       1.00 |    0 |   68    0    0 |    6    0    0 |    4   67   6 | forearm_nx@15 schlag 45
+Astra stark  ecke       0.00 | 1249 | 1503 1243 1246 | 1235    0  404 |  929 2025 168 | forearm_nx@1 schlag 45
+Astra stark  ecke       0.10 | 1149 | 1400 1143 1146 | 1136    0  305 |  821 1884 156 | forearm_nx@1 schlag 45
+Astra stark  ecke       0.25 |  999 | 1250  993  996 |  987    0  157 |  677 1672 139 | forearm_nx@1 schlag 45
+Astra stark  ecke       0.50 |  749 | 1000  743  746 |  740    0    0 |  491 1319 109 | forearm_nx@1 schlag 45
+Astra stark  ecke       0.75 |  499 |  750  493  496 |  492    0    0 |  321  967  80 | forearm_nx@1 schlag 45
+Astra stark  ecke       1.00 |  249 |  500  243  246 |  244    0    0 |  153  616  51 | forearm_nx@1 schlag 45
+
+nach Blickrichtung (0 = Kopf zum Stein, 180 = Fuesse zum Stein), Abstand 0 bis 0,25 m, Ort wand
+
+Wahl nach Platz (Seeds 0 bis 29, je erster Zug): mittlerer Schub in mm frei gezogen | nach Platz gezogen, Abstand 0 bis 0,25 m
+ecke       normal |  463 |  354
+ecke       stark  |  706 |  539
+Rechenzeit von GhoulDeathWay je Tod (einzeln): Mitte 0.38 ms, 99 % bis 3.66 ms
+
+=================== --wand aussenecke
+1152 Laeufe; mm im Stein. lebend = Haltung im Augenblick des Todes; vorher = Runde 3, nachher = mit GhoulDeathRoom; Fall = groesster Wert in Tick 1 bis 65, Ende = in Ruhe; Kopf = nur Rumpf, Kopf, Kiefer
+fassung modell ort abstand | lebend | vorher Fall Ende Kopf | nachher Fall Ende Kopf | Schub Mittel max, je Tick max | Teil nachher
+A     normal aussenecke 0.00 |  460 |  471  376  362 |  459    8  232 |  151  443  37 | forearm_nx@1 schlag 0
+A     normal aussenecke 0.10 |  389 |  401  305  292 |  389    2  162 |   98  357  30 | forearm_nx@1 schlag 0
+A     normal aussenecke 0.25 |  283 |  295  199  186 |  284   14   56 |   50  245  20 | forearm_nx@1 schlag 0
+A     normal aussenecke 0.50 |  107 |  118   22    9 |  113    0    0 |    2   35   3 | forearm_nx@4 schlag 0
+A     normal aussenecke 0.75 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+A     normal aussenecke 1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+A     stark  aussenecke 0.00 |  654 |  709  516  473 |  652   67  287 |  259  787  65 | forearm_nx@1 schlag 0
+A     stark  aussenecke 0.10 |  583 |  638  445  402 |  582   67  216 |  200  714  59 | forearm_nx@1 schlag 0
+A     stark  aussenecke 0.25 |  477 |  532  339  296 |  477   67  111 |  133  557  46 | forearm_nx@1 schlag 0
+A     stark  aussenecke 0.50 |  301 |  355  163  119 |  302    0    0 |   52  355  29 | forearm_nx@1 schlag 0
+A     stark  aussenecke 0.75 |  124 |  178    0    0 |  126    0    0 |    6  178  15 | forearm_nx@2 schlag 0
+A     stark  aussenecke 1.00 |    0 |    2    0    0 |    2    0    0 |    0    0   0 | forearm_nx@14 schlag 0
+B     normal aussenecke 0.00 |  460 |  579  563  280 |  485    0  234 |  167  796  66 | forearm_nx@6 schlag 0
+B     normal aussenecke 0.10 |  389 |  508  493  209 |  414    0  163 |  117  725  60 | forearm_nx@6 schlag 0
+B     normal aussenecke 0.25 |  283 |  402  387  103 |  314    0   57 |   67  619  51 | forearm_nx@7 schlag 0
+B     normal aussenecke 0.50 |  107 |  225  210    0 |  108    0    0 |   28  324  27 | forearm_nx@1 schlag 0
+B     normal aussenecke 0.75 |    0 |   49   33    0 |    6    0    0 |    4  101   8 | forearm_nx@14 kriechen-2 0
+B     normal aussenecke 1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+B     stark  aussenecke 0.00 |  654 |  868  811  350 |  649    0  286 |  243 1041  86 | forearm_nx@1 schlag 0
+B     stark  aussenecke 0.10 |  583 |  797  740  280 |  579   20  216 |  190  970  81 | forearm_nx@1 schlag 0
+B     stark  aussenecke 0.25 |  477 |  691  634  174 |  475    0  110 |  108  790  66 | forearm_nx@1 schlag 0
+B     stark  aussenecke 0.50 |  301 |  514  458    0 |  300    0    0 |   45  554  46 | forearm_nx@1 schlag 0
+B     stark  aussenecke 0.75 |  124 |  338  281    0 |  125    0    0 |   23  375  31 | forearm_nx@1 schlag 0
+B     stark  aussenecke 1.00 |    0 |  161  104    0 |    0    0    0 |    8  199  16 | -
+Astra normal aussenecke 0.00 |  460 |  684  681  684 |  472    0  232 |  186 1104  92 | forearm_nx@6 schlag 0
+Astra normal aussenecke 0.10 |  389 |  613  611  613 |  401    0  162 |  144 1034  86 | forearm_nx@6 schlag 0
+Astra normal aussenecke 0.25 |  283 |  507  505  507 |  281    0   55 |   91  593  49 | forearm_nx@1 schlag 0
+Astra normal aussenecke 0.50 |  107 |  330  328  330 |  106    0    0 |   28  363  30 | forearm_nx@1 schlag 0
+Astra normal aussenecke 0.75 |    0 |  154  151  154 |    0    0    0 |    5  174  14 | -
+Astra normal aussenecke 1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+Astra stark  aussenecke 0.00 |  654 |  874  871  874 |  647    0  286 |  233 1064  88 | forearm_nx@1 schlag 0
+Astra stark  aussenecke 0.10 |  583 |  803  800  803 |  577    0  216 |  194  966  80 | forearm_nx@1 schlag 0
+Astra stark  aussenecke 0.25 |  477 |  697  694  697 |  472    0  111 |  150  821  68 | forearm_nx@1 schlag 0
+Astra stark  aussenecke 0.50 |  301 |  521  517  521 |  296    0    0 |   78  585  49 | forearm_nx@1 schlag 0
+Astra stark  aussenecke 0.75 |  124 |  344  340  344 |  121    0    0 |   28  368  31 | forearm_nx@1 schlag 0
+Astra stark  aussenecke 1.00 |    0 |  167  164  167 |    0    0    0 |    6  188  16 | -
+
+nach Blickrichtung (0 = Kopf zum Stein, 180 = Fuesse zum Stein), Abstand 0 bis 0,25 m, Ort wand
+
+Wahl nach Platz (Seeds 0 bis 29, je erster Zug): mittlerer Schub in mm frei gezogen | nach Platz gezogen, Abstand 0 bis 0,25 m
+aussenecke normal |  119 |   87
+aussenecke stark  |  190 |  124
+Rechenzeit von GhoulDeathWay je Tod (einzeln): Mitte 0.27 ms, 99 % bis 17.69 ms
+
+=================== --wand saeule
+1152 Laeufe; mm im Stein. lebend = Haltung im Augenblick des Todes; vorher = Runde 3, nachher = mit GhoulDeathRoom; Fall = groesster Wert in Tick 1 bis 65, Ende = in Ruhe; Kopf = nur Rumpf, Kopf, Kiefer
+fassung modell ort abstand | lebend | vorher Fall Ende Kopf | nachher Fall Ende Kopf | Schub Mittel max, je Tick max | Teil nachher
+A     normal saeule     0.00 |  368 |  499  495  499 |  385    0  329 |  269  705  58 | forearm_nx@2 kriechen-2 0
+A     normal saeule     0.10 |  326 |  419  416  419 |  368    0  230 |  187  605  50 | forearm_nx@2 kriechen-2 0
+A     normal saeule     0.25 |  326 |  337  336  270 |  330    0   82 |  102  455  38 | forearm_nx@3 schlag 0
+A     normal saeule     0.50 |  251 |  263  148   20 |  253    0    0 |   21  205  17 | forearm_nx@2 schlag 0
+A     normal saeule     0.75 |   52 |   62    0    0 |   62    0    0 |    0    0   0 | forearm_nx@6 schlag 0
+A     normal saeule     1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+A     stark  saeule     0.00 |  417 |  500  500  499 |  406    0  406 |  398 1188  99 | head@1 schlag 0
+A     stark  saeule     0.10 |  317 |  499  497  499 |  307    0  307 |  312 1088  90 | head@1 schlag 0
+A     stark  saeule     0.25 |  288 |  427  416  427 |  314    0  159 |  214  938  78 | forearm_nx@2 kriechen-2 0
+A     stark  saeule     0.50 |  224 |  300  299  178 |  277    0    0 |  109  688  57 | forearm_nx@4 kriechen-2 0
+A     stark  saeule     0.75 |  201 |  251  115    0 |  211    0    0 |   35  438  36 | forearm_nx@4 schlag 0
+A     stark  saeule     1.00 |   93 |  148    0    0 |   98    0    0 |    6  188  16 | forearm_nx@3 schlag 0
+B     normal saeule     0.00 |  368 |  436  436  398 |  417    0  328 |  271  891  74 | forearm_nx@6 kriechen-2 0
+B     normal saeule     0.10 |  326 |  493  487  298 |  396    0  229 |  199  791  66 | forearm_nx@5 kriechen-2 0
+B     normal saeule     0.25 |  326 |  494  476  148 |  330    0   80 |  110  641  53 | forearm_nx@3 schlag 0
+B     normal saeule     0.50 |  251 |  343  315    0 |  252    0    0 |   35  391  32 | forearm_nx@1 schlag 0
+B     normal saeule     0.75 |   52 |  124   66    0 |   52    0    0 |    5  141  12 | forearm_nx@1 schlag 0
+B     normal saeule     1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+B     stark  saeule     0.00 |  417 |  496  475  496 |  406    0  406 |  379 1312 109 | head@1 schlag 0
+B     stark  saeule     0.10 |  317 |  498  497  397 |  371    0  307 |  299 1212 101 | forearm_nx@8 kriechen-2 0
+B     stark  saeule     0.25 |  288 |  467  453  247 |  351    0  158 |  197 1062  88 | forearm_nx@7 kriechen-2 0
+B     stark  saeule     0.50 |  224 |  487  447    0 |  287    0    0 |   83  812  67 | forearm_nx@5 kriechen-2 0
+B     stark  saeule     0.75 |  201 |  484  413    0 |  208    0    0 |   35  562  47 | forearm_nx@3 schlag 0
+B     stark  saeule     1.00 |   93 |  282  164    0 |   95    0    0 |   12  312  26 | forearm_nx@1 schlag 0
+Astra normal saeule     0.00 |  368 |  500  491  500 |  385    0  327 |  272  986  82 | forearm_nx@2 kriechen-2 0
+Astra normal saeule     0.10 |  326 |  500  495  500 |  367    0  228 |  221  886  74 | forearm_nx@2 kriechen-2 0
+Astra normal saeule     0.25 |  326 |  500  497  500 |  326    0   79 |  165  736  61 | forearm_nx@2 schlag 0
+Astra normal saeule     0.50 |  251 |  470  465  470 |  249    0    0 |   71  486  40 | forearm_nx@1 schlag 0
+Astra normal saeule     0.75 |   52 |  225  221  225 |   50    0    0 |    8  236  20 | forearm_nx@1 schlag 0
+Astra normal saeule     1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+Astra stark  saeule     0.00 |  417 |  500  496  500 |  406    0  406 |  351 1255 104 | head@1 schlag 0
+Astra stark  saeule     0.10 |  317 |  500  499  500 |  307    0  307 |  296 1155  96 | forearm_px@1 kriechen-0 0
+Astra stark  saeule     0.25 |  288 |  500  498  500 |  314    0  158 |  239 1005  83 | forearm_nx@2 kriechen-2 0
+Astra stark  saeule     0.50 |  224 |  499  493  499 |  266    0    0 |  146  755  63 | forearm_nx@3 kriechen-2 0
+Astra stark  saeule     0.75 |  201 |  487  482  487 |  197    0    0 |   52  505  42 | forearm_nx@1 schlag 0
+Astra stark  saeule     1.00 |   93 |  244  239  244 |   89    0    0 |    8  255  21 | forearm_nx@1 schlag 0
+
+nach Blickrichtung (0 = Kopf zum Stein, 180 = Fuesse zum Stein), Abstand 0 bis 0,25 m, Ort wand
+
+Wahl nach Platz (Seeds 0 bis 29, je erster Zug): mittlerer Schub in mm frei gezogen | nach Platz gezogen, Abstand 0 bis 0,25 m
+saeule     normal |  200 |  134
+saeule     stark  |  298 |  300
+Rechenzeit von GhoulDeathWay je Tod (einzeln): Mitte 0.31 ms, 99 % bis 2.21 ms
+
+=================== --wand treppe
+1152 Laeufe; mm im Stein. lebend = Haltung im Augenblick des Todes; vorher = Runde 3, nachher = mit GhoulDeathRoom; Fall = groesster Wert in Tick 1 bis 65, Ende = in Ruhe; Kopf = nur Rumpf, Kopf, Kiefer
+fassung modell ort abstand | lebend | vorher Fall Ende Kopf | nachher Fall Ende Kopf | Schub Mittel max, je Tick max | Teil nachher
+A     normal treppe     0.00 |  796 |  807  660  520 |  792    0  329 |  296  751  62 | forearm_nx@1 schlag 0
+A     normal treppe     0.10 |  706 |  717  563  420 |  702    0  230 |  207  651  54 | forearm_nx@1 schlag 0
+A     normal treppe     0.25 |  566 |  579  417  270 |  564    0   81 |  118  501  42 | forearm_nx@1 schlag 0
+A     normal treppe     0.50 |  328 |  342  172   20 |  328    0    0 |   29  251  21 | forearm_nx@1 schlag 0
+A     normal treppe     0.75 |   86 |  100    0    0 |  100    0    0 |    0    0   0 | forearm_nx@7 schlag 0
+A     normal treppe     1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+A     stark  treppe     0.00 |  919 |  950  858  678 |  918    0  406 |  433 1246 103 | forearm_nx@1 schlag 0
+A     stark  treppe     0.10 |  888 |  944  770  578 |  892    0  307 |  338 1146  95 | forearm_nx@1 schlag 0
+A     stark  treppe     0.25 |  824 |  881  630  428 |  824    0  158 |  232  996  83 | forearm_nx@1 schlag 0
+A     stark  treppe     0.50 |  639 |  692  389  178 |  637    0    0 |  124  746  62 | forearm_nx@1 schlag 0
+A     stark  treppe     0.75 |  417 |  474  146    0 |  415    0    0 |   46  496  41 | forearm_nx@1 schlag 0
+A     stark  treppe     1.00 |  183 |  241    0    0 |  184    0    0 |    8  246  20 | forearm_nx@1 schlag 0
+B     normal treppe     0.00 |  796 |  870  816  401 |  791    0  328 |  298  903  75 | forearm_nx@1 schlag 0
+B     normal treppe     0.10 |  706 |  777  716  302 |  701    0  229 |  220  803  67 | forearm_nx@1 schlag 0
+B     normal treppe     0.25 |  566 |  634  567  152 |  562    0   80 |  129  653  54 | forearm_nx@1 schlag 0
+B     normal treppe     0.50 |  328 |  389  317    0 |  326    0    0 |   36  403  33 | forearm_nx@1 schlag 0
+B     normal treppe     0.75 |   86 |  142   68    0 |   85    0    0 |    6  153  13 | forearm_nx@1 schlag 0
+B     normal treppe     1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+B     stark  treppe     0.00 |  919 | 1193 1161  498 |  918    0  406 |  426 1322 110 | forearm_nx@1 schlag 0
+B     stark  treppe     0.10 |  888 | 1146 1064  398 |  891    0  307 |  342 1222 101 | forearm_nx@1 schlag 0
+B     stark  treppe     0.25 |  824 | 1022  914  248 |  823    0  158 |  232 1072  89 | forearm_nx@1 schlag 0
+B     stark  treppe     0.50 |  639 |  799  664    0 |  636    0    0 |  104  822  68 | forearm_nx@1 schlag 0
+B     stark  treppe     0.75 |  417 |  555  414    0 |  415    0    0 |   38  572  47 | forearm_nx@1 schlag 0
+B     stark  treppe     1.00 |  183 |  309  164    0 |  183    0    0 |   13  322  27 | forearm_nx@1 schlag 0
+Astra normal treppe     0.00 |  796 |  975  970  975 |  788    0  327 |  320  986  82 | forearm_nx@1 schlag 0
+Astra normal treppe     0.10 |  706 |  876  872  876 |  699    0  228 |  267  886  74 | forearm_nx@1 schlag 0
+Astra normal treppe     0.25 |  566 |  726  722  726 |  560    0   79 |  210  736  61 | forearm_nx@1 schlag 0
+Astra normal treppe     0.50 |  328 |  476  473  476 |  324    0    0 |  117  486  40 | forearm_nx@1 schlag 0
+Astra normal treppe     0.75 |   86 |  226  223  226 |   84    0    0 |   25  236  20 | forearm_nx@1 schlag 0
+Astra normal treppe     1.00 |    0 |    0    0    0 |    0    0    0 |    0    0   0 | -
+Astra stark  treppe     0.00 |  919 | 1199 1198 1199 |  914    0  406 |  433 1256 104 | forearm_nx@1 schlag 0
+Astra stark  treppe     0.10 |  888 | 1142 1133 1142 |  884    0  307 |  373 1156  96 | forearm_nx@1 schlag 0
+Astra stark  treppe     0.25 |  824 |  994  988  994 |  817    0  158 |  316 1006  83 | forearm_nx@1 schlag 0
+Astra stark  treppe     0.50 |  639 |  745  741  745 |  632    0    0 |  222  756  63 | forearm_nx@1 schlag 0
+Astra stark  treppe     0.75 |  417 |  495  492  495 |  411    0    0 |  128  506  42 | forearm_nx@1 schlag 0
+Astra stark  treppe     1.00 |  183 |  245  242  245 |  179    0    0 |   36  256  21 | forearm_nx@1 schlag 0
+
+nach Blickrichtung (0 = Kopf zum Stein, 180 = Fuesse zum Stein), Abstand 0 bis 0,25 m, Ort wand
+
+Wahl nach Platz (Seeds 0 bis 29, je erster Zug): mittlerer Schub in mm frei gezogen | nach Platz gezogen, Abstand 0 bis 0,25 m
+treppe     normal |  229 |  155
+treppe     stark  |  347 |  259
+Rechenzeit von GhoulDeathWay je Tod (einzeln): Mitte 0.32 ms, 99 % bis 2.06 ms
+
+=================== --stufe
+Stufe 0,25 m; Abstand = Luft zwischen Laufkoerper und Kante; unten = steckt in der Stufe (mm, im Fall / Ende), oben = Rumpf und Glieder ueber dem tieferen Boden (Anteil der Laeufe, in denen der Rumpf am Ende ganz ueber die Kante hinaus liegt)
+A     normal 0.00 | unten  250 /  250 | oben   0 %
+A     normal 0.25 | unten  250 /  250 | oben   0 %
+A     normal 0.50 | unten  198 /  174 | oben   0 %
+A     normal 1.00 | unten    0 /    0 | oben   0 %
+A     stark  0.00 | unten  265 /  253 | oben   0 %
+A     stark  0.25 | unten  254 /  253 | oben   0 %
+A     stark  0.50 | unten  250 /  250 | oben   0 %
+A     stark  1.00 | unten  132 /   47 | oben   0 %
+B     normal 0.00 | unten  250 /  250 | oben   0 %
+B     normal 0.25 | unten  250 /  250 | oben   0 %
+B     normal 0.50 | unten  250 /  243 | oben   0 %
+B     normal 1.00 | unten    0 /    0 | oben   0 %
+B     stark  0.00 | unten  265 /  250 | oben   0 %
+B     stark  0.25 | unten  250 /  250 | oben   0 %
+B     stark  0.50 | unten  250 /  250 | oben   0 %
+B     stark  1.00 | unten  171 /  139 | oben   0 %
+Astra normal 0.00 | unten  250 /  250 | oben   2 %
+Astra normal 0.25 | unten  250 /  250 | oben   0 %
+Astra normal 0.50 | unten  250 /  250 | oben   0 %
+Astra normal 1.00 | unten   68 /    0 | oben   0 %
+Astra stark  0.00 | unten  265 /  250 | oben   2 %
+Astra stark  0.25 | unten  251 /  250 | oben   0 %
+Astra stark  0.50 | unten  250 /  250 | oben   0 %
+Astra stark  1.00 | unten  211 /  204 | oben   0 %
+
+=================== Hauptlaeufe, 48 (Masse des Modells)
+fassung modell start | Boden-mm | Ellbogen Knie | Schulter Beugung Spreizung Drehung | Huefte Beugung Spreizung Drehung | Hals | Rutsch-Summe Hand/Fuss | Stopp Schritt max Ruck | Spalt | Schwebt Fuss Ruhe ab | Weg vor ab Tick 45 | Durchdringung Start/max/Ende | Befund
+A normal ruhe          |  0.2 |   76..139   72.. 99 |  -11..140   24.. 56  -68.. 20 |   32.. 83   23.. 60  -76..  2 | 52 |   2/  1 |   0  94  19 | 0.0 |   7   6 40 |  227   0 | 0/0/0 | ok
+A normal kriechen-0    |  0.2 |   86..135   37..101 |    7..135   -0.. 50  -83.. 50 |   42.. 89   14.. 71  -75.. -6 | 52 |   1/  4 |  10  97  18 | 0.0 |   6   0 42 |  317   0 | 0/27/0 (forearm_nx/thigh_nx:14 forearm_nx/shin_nx:13@4) | ok
+A normal kriechen-1    |  0.2 |   66..140    8..121 |    7..124   -3.. 58  -83.. 17 |   29..123   24.. 68  -79..-43 | 52 |   2/  1 |  10  95  25 | 0.0 |   2   0 40 |  317   0 | 0/0/0 | ok
+A normal kriechen-2    |  1.4 |   55..142   57..104 |  -18..102  -23.. 75  -89.. 12 |   25.. 96   16.. 68  -76..-12 | 52 |   9/  2 |  10 102  18 | 0.0 |   6   6 39 |  317   0 | 0/0/0 | ok
+A normal kriechen-3    |  0.1 |   85..138   35..114 |    7..134   -3.. 45  -83.. 30 |   32..107   13.. 67  -79.. -7 | 52 |   1/  3 |  10  92  37 | 0.0 |   7   0 40 |  317   0 | 0/0/0 | ok
+A normal ausholen-halb |  0.2 |    5..141   73.. 99 |   15..155    7.. 45  -73.. -4 |   32.. 82   24.. 60  -76..  7 | 52 |   1/  3 |   0 111  25 | 0.0 |   6   6 40 |  265   0 | 0/0/0 | ok
+A normal ausholen      |  1.0 |    3..134   71.. 99 |   -6..160   20.. 78  -70.. -4 |   32.. 81   28.. 60  -76..  8 | 52 |   0/  5 |   0 163  22 | 0.0 |   9   6 40 |  319   0 | 0/0/0 | ok
+A normal schlag        |  0.2 |   53..140   59.. 85 |    4..110  -13.. 76  -87..  8 |   27.. 77   21.. 55  -76..  4 | 52 |   1/  3 |   0  76  24 | 0.0 |   6   6 50 |  212   0 | 0/0/0 | ok
+A stark  ruhe          |  0.2 |   57..140   71..133 |  -15..134   16.. 68  -57.. 23 |   31.. 87   20.. 63  -76..-11 | 52 |   2/  2 |   0  81  20 | 0.0 |   7   7 45 |  229   0 | 0/0/0 | ok
+A stark  kriechen-0    |  1.0 |   60..140   53..101 |   10..137    3.. 56  -77.. 54 |   44.. 93   15.. 65  -78.. -3 | 52 |   1/  4 |   8  79  10 | 0.0 |   4   0 45 |  266   0 | 0/0/0 | ok
+A stark  kriechen-1    |  0.2 |   22..137   35..133 |   -7..127   13.. 65  -67.. 10 |   26..117    8.. 66  -76.. -7 | 52 |   2/  5 |   8  79  16 | 0.0 |   6   6 53 |  266   0 | 0/0/0 | ok
+A stark  kriechen-2    |  0.2 |    1..140   52..101 |  -18..142  -12.. 54  -87.. 17 |   28.. 93   15.. 66  -76.. -6 | 52 |   2/  2 |   8 108  23 | 0.0 |   7   7 45 |  266   0 | 0/0/0 | ok
+A stark  kriechen-3    |  0.2 |   75..135   19..121 |   11..125   -4.. 54  -84.. 26 |   36..114   12.. 69  -79..  4 | 52 |   2/  5 |   8  98  19 | 0.0 |   0   0 45 |  266   0 | 0/0/0 | ok
+A stark  ausholen-halb |  0.2 |    3..136   69..133 |   18..148    4.. 53  -72..  2 |   31.. 85   21.. 63  -76.. -6 | 52 |   1/  3 |   0 105  26 | 0.0 |   6   6 45 |  268   0 | 0/0/0 | ok
+A stark  ausholen      |  3.3 |   -0..136   66..132 |   18..178   -6.. 79  -72.. 12 |   31.. 83   24.. 63  -76..  2 | 52 |   1/  4 |   0 170  21 | 0.0 |  20   7 45 |  323   0 | 0/0/0 | ok
+A stark  schlag        |  1.6 |   28..136   55.. 83 |    6..132  -12.. 69  -87.. 10 |   26.. 75   16.. 54  -76.. 20 | 52 |   0/  3 |   0  67  21 | 0.0 |   7   7 45 |  213   0 | 0/0/0 | ok
+B normal ruhe          |  0.1 |   48..127   67..110 |  -54..116  -39.. 69  -17.. 85 |   46..124  -25.. 17  -33.. 73 | 50 |   2/  5 |   0 111  22 | 0.0 |   7   0 48 |   36   0 | 0/0/0 | ok
+B normal kriechen-0    |  0.4 |   39..120   58.. 98 |  -58..118  -27.. 85  -25.. 85 |   31..114  -16.. 28  -29.. 66 | 50 |   1/  2 |  10 111  14 | 0.0 |   8   7 48 |  225   0 | 0/0/0 | ok
+B normal kriechen-1    |  0.2 |   33..142   53.. 91 |  -53..135  -41.. 50  -40.. 85 |   49..109  -26.. 18  -28.. 81 | 50 |   2/  5 |  10 106  25 | 0.0 |   3   0 48 |  225   0 | 0/0/0 | ok
+B normal kriechen-2    |  0.2 |   26..142   55.. 89 |  -55..151  -32.. 70  -11.. 87 |   47..111  -25.. 12  -22.. 80 | 50 |   2/  2 |  10 110  26 | 0.0 |   1   0 50 |  225   0 | 0/0/0 | ok
+B normal kriechen-3    |  1.2 |   59..130   43..107 |  -59..133  -18.. 64  -11.. 86 |   48..112  -25.. 12  -55.. 82 | 50 |  18/  1 |  10 106  17 | 0.0 |   5   0 50 |  267   0 | 0/0/0 | ok
+B normal ausholen-halb |  0.2 |    9..101   75..126 |  -48..147  -37.. 36  -23.. 54 |   33..123  -25.. 17  -32.. 78 | 50 |   1/  4 |   0 131  24 | 0.0 |   7   0 49 |   74   0 | 0/0/0 | ok
+B normal ausholen      |  0.2 |    2..107   75..126 |  -48..125  -37.. 26  -60.. 54 |   28..122  -25.. 18  -32.. 76 | 50 |   1/  8 |   0 176  24 | 0.0 |   7   0 49 |  128   0 | 0/0/0 | ok
+B normal schlag        |  0.2 |   18.. 90   25..126 |  -54..142  -40.. 40  -27.. 86 |   29..116  -20.. 22  -32.. 77 | 50 |   1/  5 |   0 145  29 | 0.0 |   7   0 48 |   21   0 | 0/0/0 | ok
+B stark  ruhe          |  0.1 |   36..118   58..116 |  -55..140  -39.. 49  -12.. 86 |   36..122  -26.. 15  -29.. 81 | 50 |   2/  2 |   0  84  20 | 0.0 |   8   0 54 |   32   2 | 0/0/0 | ok
+B stark  kriechen-0    |  0.2 |   20..140   27..105 |   35..123  -44..  8  -14.. 31 |   46..117  -23.. 13  -30.. 77 | 50 |   1/  3 |   8  91  15 | 0.0 |  10  10 54 |  170   2 | 0/84/0 (head/forearm_nx:60 jaw/forearm_nx:24@24) | ok
+B stark  kriechen-1    |  0.2 |   25..140   44.. 88 |  -58..152  -29.. 32    8.. 86 |   58..105  -31.. 20  -18.. 77 | 50 |   2/  2 |   8  91  20 | 0.0 |   8   0 54 |  169   2 | 0/13/0 (thigh_nx/shin_px:6 shin_nx/shin_px:7@32) | ok
+B stark  kriechen-2    |  0.2 |   22..140   12.. 96 |  -60..142  -42.. 67  -44.. 86 |   25..115  -21..  9  -21.. 79 | 50 |   2/  1 |   8  95  17 | 0.0 |   8   0 57 |  170   2 | 0/0/0 | ok
+B stark  kriechen-3    |  1.2 |   59..139   28..113 |   55..116  -42..  9  -29.. 28 |   25..115  -25.. 19  -56.. 68 | 50 |   2/  1 |   8  85   9 | 0.0 |   8   0 54 |  169   2 | 0/78/0 (head/forearm_nx:54 jaw/forearm_nx:24@24) | ok
+B stark  ausholen-halb |  0.1 |    7.. 99   58..116 |  -51..149  -37.. 36  -20.. 56 |   30..123  -27.. 18  -27.. 79 | 50 |   1/  3 |   0  98  20 | 0.0 |   8   0 54 |   71   2 | 0/0/0 | ok
+B stark  ausholen      |  0.2 |   -0..104   58..113 |  -51..161  -37.. 31  -55.. 58 |   25..122  -29.. 15  -26.. 78 | 50 |   1/  4 |   0 174  36 | 0.0 |   8   0 54 |  126   2 | 0/0/0 | ok
+B stark  schlag        |  0.1 |   15..115   19..129 |  -50..146  -23.. 35  -11.. 64 |   21.. 98  -22.. 19  -20.. 78 | 50 |   1/  5 |   0 128  26 | 0.0 |   8   3 54 |   17   2 | 0/0/0 | ok
+Astra normal ruhe          |  0.3 |  102..113   64.. 97 |   29.. 80   25.. 69  -41.. 23 |   41.. 69   37.. 49  -57..-16 | 20 |   1/  1 |   0  90  23 | 0.0 |  11   1 44 |  637   0 | 0/0/0 | ok
+Astra normal kriechen-0    |  0.4 |   27..142   43.. 71 |   12.. 79   -3.. 63  -59.. 18 |   35.. 59   20.. 39  -60.. -4 | 20 |   1/  1 |  10  82   9 | 0.0 |   6   1 44 |  614   0 | 0/61/0 (forearm_nx/thigh_nx:42 forearm_nx/shin_nx:19@8) | ok
+Astra normal kriechen-1    |  0.3 |   47..122   19.. 90 |   47.. 87   26.. 67  -43.. 11 |   29.. 73   17.. 48  -61..-19 | 20 |   0/  4 |  10  98  25 | 0.0 |  11   0 43 |  614   0 | 0/0/0 | ok
+Astra normal kriechen-2    |  0.2 |    2..120   44.. 76 |   26..117   24.. 67  -42.. 18 |   35.. 73   20.. 39  -60.. -3 | 20 |   0/  1 |  10  86  12 | 0.0 |  11   1 44 |  615   0 | 0/33/0 (forearm_px/shin_px:33@8) | ok
+Astra normal kriechen-3    |  0.4 |   53..122   14.. 91 |   47.. 89   28.. 63  -43.. 13 |   29.. 75   15.. 48  -61..-20 | 20 |   0/  4 |  10  92  20 | 0.0 |   7   0 44 |  614   0 | 0/0/0 | ok
+Astra normal ausholen-halb |  0.2 |    7..121   64.. 96 |   52..121   29.. 74  -42..-18 |   40.. 61   37.. 49  -57.. -9 | 20 |   0/  2 |   0 106  19 | 0.0 |   9   1 44 |  675   0 | 0/0/0 | ok
+Astra normal ausholen      |  0.2 |    2..121   64.. 96 |   52..143   35.. 69  -49..-35 |   40.. 55   37.. 49  -56.. -1 | 20 |   0/  3 |   0 163  19 | 0.0 |   5   1 44 |  730   0 | 0/0/0 | ok
+Astra normal schlag        |  0.2 |   10..140   69..100 |   18..117    8.. 38  -52..-24 |   43.. 79   40.. 50  -57..-24 | 20 |   1/  3 |   0  76  21 | 0.0 |   0   0 44 |  622   0 | 0/0/0 | ok
+Astra stark  ruhe          |  0.2 |   83..125   83..110 |   32.. 70   26.. 61  -38.. 24 |   49.. 85   44.. 53  -58..-11 | 20 |   1/  1 |   0  81  21 | 0.0 |   7   0 51 |  638   0 | 0/0/0 | ok
+Astra stark  kriechen-0    |  0.2 |    2..132   26.. 96 |   21..117   21.. 52  -39.. 25 |   22.. 96   15.. 47  -61.. 15 | 20 |   1/  2 |   8  70   8 | 0.0 |   5   5 51 |  615   0 | 0/0/0 | ok
+Astra stark  kriechen-1    |  0.2 |   50..134   29.. 91 |   38.. 85   27.. 59  -39.. 18 |   28.. 82   21.. 48  -66..-19 | 20 |   1/  2 |   8  69   8 | 0.0 |   7   1 51 |  614   0 | 0/0/0 | ok
+Astra stark  kriechen-2    |  0.2 |    1..132   26.. 96 |   26..120   23.. 58  -42.. 20 |   22.. 96   15.. 47  -61.. 15 | 20 |   0/  2 |   8  71   6 | 0.0 |   8   5 51 |  615   0 | 0/0/0 | ok
+Astra stark  kriechen-3    |  0.2 |   59..134   26.. 91 |   45.. 80   27.. 54  -41.. 17 |   28.. 83   20.. 48  -66..-20 | 20 |   1/  2 |   8  69   9 | 0.0 |   4   1 51 |  614   0 | 0/0/0 | ok
+Astra stark  ausholen-halb |  0.2 |    2..134   83..110 |   38..120   26.. 69  -38..-12 |   49.. 75   44.. 54  -58.. -3 | 20 |   1/  3 |   0  96  23 | 0.0 |   7   0 51 |  677   0 | 0/0/0 | ok
+Astra stark  ausholen      |  0.7 |   -0..124   83..108 |   53..148   32.. 62  -44..-16 |   49.. 62   43.. 54  -57..  7 | 20 |   0/  3 |   0 166  20 | 0.0 |   7   0 51 |  733   0 | 0/0/0 | ok
+Astra stark  schlag        |  0.2 |    7..140   79..109 |   19..108   -6.. 37  -57..-24 |   47.. 90   45.. 53  -58..-17 | 20 |   1/  2 |   0  72  20 | 0.0 |   1   0 51 |  620   0 | 0/0/0 | ok
+
+Rechenzeit je Tod (einmal beim Sterben): im Mittel 7.88 ms, hoechstens 98.50 ms
+Rechenzeit je Bild beim Abspielen: im Mittel 0.087 ms
+
+=================== --dazwischen, nur Laeufe mit Befund, vorher
+A normal zwischen-26   |  0.2 |   63..140   33..136 |    6..124    1.. 56  -81.. 17 |   40..123   23.. 68  -78..-41 | 52 |  13/  1 |  11 210 152 | 0.0 |   5   5 39 |  338   0 | 0/0/0 | ruck:shin_px@7=152
+A normal zwischen-29   |  0.2 |   17..142   62.. 99 |   11..139   10.. 44  -76..  4 |   40.. 84   20.. 59  -78..-16 | 52 |   2/  1 |  26  96  17 | 0.0 |   2   2 41 |  219   0 | 0/0/0 | anfang:torso@1=26
+A stark  zwischen-15   |  0.2 |   65..136   -4.. 92 |   11..124   -5.. 54  -84.. 24 |   32.. 69    9.. 55  -80.. 15 | 52 |   1/  5 |   7 114  78 | 0.0 |   2   2 45 |  285   0 | 0/0/0 | ruck:shin_nx@16=78 knie-:thigh_nx@16=4
+Astra normal zwischen-26   |  0.3 |   54..123   21.. 90 |   41.. 80   25.. 67  -43.. 23 |   29.. 72   18.. 47  -61..-18 | 20 |  20/ 55 |  11  92  24 | 0.0 |  10   0 44 |  635   0 | 0/0/0 | rutsch/Tick:shin_px@7=52
+Astra normal zwischen-32   |  0.2 |   70..123   18.. 90 |   52.. 73   28.. 63  -43.. 12 |   29.. 74   17.. 47  -63..-20 | 20 |  10/ 55 |  11  92  24 | 0.0 |   7   0 43 |  636   0 | 0/0/0 | rutsch/Tick:shin_nx@7=53
+nachher
+A normal zwischen-29   |  0.2 |   17..142   62.. 99 |   11..139   10.. 44  -76..  4 |   40.. 84   20.. 59  -78..-16 | 52 |   2/  1 |  26  96  17 | 0.0 |   2   2 41 |  219   0 | 0/0/0 | anfang:torso@1=26
+
+=================== --daneben, nur Laeufe mit Befund, nachher
+A normal daneben-36    | anfang:torso@1=25
+A normal daneben-37    | anfang:torso@1=25
+A normal daneben-38    | anfang:torso@1=25
+A normal daneben-39    | anfang:torso@1=25
+A normal daneben-40    | anfang:torso@1=25
+A normal daneben-41    | anfang:torso@1=25
+A normal daneben-42    | anfang:torso@1=25 rutsch/Tick:forearm_px@4=15
+A normal daneben-43    | anfang:torso@1=25
+A normal daneben-44    | anfang:torso@1=25
+A normal daneben-45    | anfang:torso@1=25
+A normal daneben-46    | anfang:torso@1=25
+A normal daneben-47    | anfang:torso@1=25
+A stark  daneben-36    | anfang:torso@1=19
+A stark  daneben-37    | anfang:torso@1=19
+A stark  daneben-38    | anfang:torso@1=19
+A stark  daneben-39    | anfang:torso@1=19
+A stark  daneben-40    | anfang:torso@1=19
+A stark  daneben-41    | anfang:torso@1=19
+A stark  daneben-42    | anfang:torso@1=19
+A stark  daneben-43    | anfang:torso@1=19
+A stark  daneben-44    | anfang:torso@1=19
+A stark  daneben-45    | anfang:torso@1=19
+A stark  daneben-46    | anfang:torso@1=19
+A stark  daneben-47    | anfang:torso@1=19
+B normal daneben-36    | anfang:torso@1=25
+B normal daneben-37    | anfang:torso@1=25
+B normal daneben-38    | anfang:torso@1=25
+B normal daneben-39    | anfang:torso@1=25
+B normal daneben-40    | anfang:torso@1=25
+B normal daneben-41    | anfang:torso@1=25
+B normal daneben-42    | anfang:torso@1=25
+B normal daneben-43    | anfang:torso@1=25
+B normal daneben-44    | anfang:torso@1=25
+B normal daneben-45    | anfang:torso@1=25
+B normal daneben-46    | anfang:torso@1=25
+B normal daneben-47    | anfang:torso@1=25
+B stark  daneben-36    | anfang:torso@1=19
+B stark  daneben-37    | anfang:torso@1=19
+B stark  daneben-38    | anfang:torso@1=19
+B stark  daneben-39    | anfang:torso@1=19
+B stark  daneben-40    | anfang:torso@1=19
+B stark  daneben-41    | anfang:torso@1=19 rutsch/Tick:shin_nx@3=9
+B stark  daneben-42    | anfang:torso@1=19
+B stark  daneben-43    | anfang:torso@1=19
+B stark  daneben-44    | anfang:torso@1=19
+B stark  daneben-45    | anfang:torso@1=19
+B stark  daneben-46    | anfang:torso@1=19
+B stark  daneben-47    | anfang:torso@1=19
+Astra normal daneben-36    | anfang:torso@1=25
+Astra normal daneben-37    | anfang:torso@1=25
+Astra normal daneben-38    | anfang:torso@1=25
+Astra normal daneben-39    | anfang:torso@1=25
+Astra normal daneben-40    | anfang:torso@1=25
+Astra normal daneben-41    | anfang:torso@1=25
+Astra normal daneben-42    | anfang:torso@1=25
+Astra normal daneben-43    | anfang:torso@1=25
+Astra normal daneben-44    | anfang:torso@1=25
+Astra normal daneben-45    | anfang:torso@1=25
+Astra normal daneben-46    | anfang:torso@1=25
+Astra normal daneben-47    | anfang:torso@1=25
+Astra stark  daneben-36    | anfang:torso@1=19
+Astra stark  daneben-37    | anfang:torso@1=19
+Astra stark  daneben-38    | anfang:torso@1=19
+Astra stark  daneben-39    | anfang:torso@1=19
+Astra stark  daneben-40    | anfang:torso@1=19
+Astra stark  daneben-41    | anfang:torso@1=19
+Astra stark  daneben-42    | anfang:torso@1=19
+Astra stark  daneben-43    | anfang:torso@1=19
+Astra stark  daneben-44    | anfang:torso@1=19
+Astra stark  daneben-45    | anfang:torso@1=19
+Astra stark  daneben-46    | anfang:torso@1=19
+Astra stark  daneben-47    | anfang:torso@1=19

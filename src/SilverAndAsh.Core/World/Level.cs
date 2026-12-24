@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Physics;
 
 namespace SilverAndAsh.Core.World;
 
@@ -151,9 +152,7 @@ public sealed class Level
         return new Level(cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
         {
             WallCutouts = WallCutouts,
-            Columns = Columns,
-            Portals = Portals,
-            Stairs = Stairs,
+            Solids = Solids,
         };
     }
 
@@ -186,14 +185,105 @@ public sealed class Level
         return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
         {
             WallCutouts = list,
-            Columns = Columns,
-            Portals = Portals,
-            Stairs = Stairs,
+            Solids = Solids,
         };
     }
 
     /// <summary>
-    /// The free-standing columns (issue #539). Unlike <see cref="WallCutouts"/> they are solid: walking
+    /// Everything solid that stands in the level besides its walls (issue #694): the <see cref="Columns"/>, the
+    /// <see cref="Stairs"/>, the <see cref="Portals"/> and any other <see cref="ILevelSolid"/>. Walking, shots, sight, the
+    /// search for a free place and way-finding ask this list and no certain kind, so a new solid in it is known to them
+    /// all. A body is pushed out in this order; the portals are the last, right before the walls.
+    /// </summary>
+    internal IReadOnlyList<ILevelSolid> Solids
+    {
+        get => _solids;
+        private init
+        {
+            _solids = [.. value.OrderBy(PushOrder)];
+            Columns = [.. _solids.OfType<Column>()];
+            Portals = [.. _solids.OfType<BossPortal>()];
+            Stairs = [.. _solids.OfType<StairsBody>()];
+        }
+    }
+
+    private readonly List<ILevelSolid> _solids = [];
+
+    /// <summary>
+    /// A copy of this level with <paramref name="solids"/> as all of its <see cref="Solids"/> (cells, start, figures and
+    /// holes stay). To add one, pass the old ones with it; to take one away while the game runs, pass the others - a level
+    /// never changes itself.
+    /// </summary>
+    /// <exception cref="ArgumentException">If one is null, or a column, portal or staircase does not stand where one can.</exception>
+    internal Level WithSolids(IEnumerable<ILevelSolid> solids)
+    {
+        ArgumentNullException.ThrowIfNull(solids);
+        var list = solids.ToList();
+        foreach (var solid in list)
+        {
+            CheckPlace(solid, nameof(solids));
+        }
+
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = list,
+        };
+    }
+
+    private static int PushOrder(ILevelSolid solid) => solid switch
+    {
+        Column => 0,
+        StairsBody => 1,
+        BossPortal => 3,
+        _ => 2,
+    };
+
+    // This level with solids as its only ones of their kind; those of other kinds stay.
+    private Level WithKind<TSolid>(IEnumerable<TSolid> solids, string parameter)
+        where TSolid : ILevelSolid
+    {
+        ArgumentNullException.ThrowIfNull(solids, parameter);
+        var list = solids.Cast<ILevelSolid>().ToList();
+        foreach (var solid in list)
+        {
+            CheckPlace(solid, parameter);
+        }
+
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = [.. Solids.Where(solid => solid is not TSolid), .. list],
+        };
+    }
+
+    private void CheckPlace(ILevelSolid? solid, string parameter)
+    {
+        switch (solid)
+        {
+            case null:
+                throw new ArgumentException("A solid of the level must not be null.", parameter);
+            case Column column when !IsOnOpenCell(column.X, column.Z):
+                throw new ArgumentException($"The column at {column.X}/{column.Z} m does not stand on an open cell.", parameter);
+            case StairsBody stairs when !IsOnOpenCell(stairs.X, stairs.Z):
+                throw new ArgumentException($"The staircase at {stairs.X}/{stairs.Z} m does not stand on an open cell.", parameter);
+            case BossPortal portal when !IsInside(portal.X, portal.Z) || !float.IsFinite(portal.Floor):
+                throw new ArgumentException($"The portal at {portal.X}/{portal.Z} m does not lie inside the level.", parameter);
+        }
+    }
+
+    private bool IsOnOpenCell(float worldX, float worldZ) =>
+        IsInside(worldX, worldZ) && !CellAt(new Vector3(worldX, 0f, worldZ)).IsSolid;
+
+    // True if the point (worldX, worldZ) is finite and lies inside the level.
+    private bool IsInside(float worldX, float worldZ)
+    {
+        var (x, z) = ToGrid(worldX, worldZ);
+        return float.IsFinite(worldX) && float.IsFinite(worldZ) && IsInside(x, z);
+    }
+
+    /// <summary>
+    /// The free-standing columns (issue #539), those of <see cref="Solids"/>. Unlike <see cref="WallCutouts"/> they are solid: walking
     /// (<see cref="Physics.CharacterCollision"/>), sight and shots (<see cref="Physics.LineOfSight.IsInsideGeometry"/>)
     /// stop at them. The cells they stand on stay open - way-finding goes round them (<see cref="Physics.ColumnDetour"/>).
     /// </summary>
@@ -204,27 +294,7 @@ public sealed class Level
     /// checks that each stands on an open cell; whether it leaves enough room is <see cref="ColumnPlacement"/>'s rule.
     /// </summary>
     /// <exception cref="ArgumentException">If a column's middle is not a finite point on an open cell of the level.</exception>
-    public Level WithColumns(IEnumerable<Column> columns)
-    {
-        ArgumentNullException.ThrowIfNull(columns);
-        var list = columns.ToList();
-        foreach (var column in list)
-        {
-            var (x, z) = ToGrid(column.X, column.Z);
-            if (!float.IsFinite(column.X) || !float.IsFinite(column.Z) || !IsInside(x, z) || this[x, z].IsSolid)
-            {
-                throw new ArgumentException($"The column at {column.X}/{column.Z} m does not stand on an open cell.", nameof(columns));
-            }
-        }
-
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
-        {
-            WallCutouts = WallCutouts,
-            Columns = list,
-            Portals = Portals,
-            Stairs = Stairs,
-        };
-    }
+    public Level WithColumns(IEnumerable<Column> columns) => WithKind(columns, nameof(columns));
 
     /// <summary>The column whose circle holds <paramref name="point"/> (any height), or null.</summary>
     public Column? ColumnAt(Vector3 point)
@@ -241,87 +311,30 @@ public sealed class Level
     }
 
     /// <summary>
-    /// The stone portals of the boss doors (issue #598). Like <see cref="Columns"/> they are solid: walking, sight and
-    /// shots stop at their stone; the door cells they frame stay open, and way-finding leads through the middle of their
-    /// opening (<see cref="Pathfinder"/>).
+    /// The stone portals of the boss doors (issue #598), those of <see cref="Solids"/>. Like <see cref="Columns"/> they are
+    /// solid: walking, sight and shots stop at their stone; the door cells they frame stay open, and way-finding leads
+    /// through the middle of their opening (<see cref="Pathfinder"/>).
     /// </summary>
     public IReadOnlyList<BossPortal> Portals { get; private init; } = [];
 
     /// <summary>A copy of this level with <paramref name="portals"/> as its boss portals (cells, start, figures, holes and columns stay).</summary>
     /// <exception cref="ArgumentException">If a portal's middle is not a finite point inside the level.</exception>
-    public Level WithPortals(IEnumerable<BossPortal> portals)
-    {
-        ArgumentNullException.ThrowIfNull(portals);
-        var list = portals.ToList();
-        foreach (var portal in list)
-        {
-            var (x, z) = ToGrid(portal.X, portal.Z);
-            if (!float.IsFinite(portal.X) || !float.IsFinite(portal.Z) || !float.IsFinite(portal.Floor) || !IsInside(x, z))
-            {
-                throw new ArgumentException($"The portal at {portal.X}/{portal.Z} m does not lie inside the level.", nameof(portals));
-            }
-        }
-
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
-        {
-            WallCutouts = WallCutouts,
-            Columns = Columns,
-            Portals = list,
-            Stairs = Stairs,
-        };
-    }
-
-    /// <summary>The portal whose stone holds <paramref name="point"/>, or null.</summary>
-    public BossPortal? PortalAt(Vector3 point)
-    {
-        // A plain loop over the list: every step of a ray asks here, and foreach over the interface would make a new
-        // enumerator each time (issue #642).
-        for (var i = 0; i < Portals.Count; i++)
-        {
-            if (Portals[i].Contains(point))
-            {
-                return Portals[i];
-            }
-        }
-
-        return null;
-    }
+    public Level WithPortals(IEnumerable<BossPortal> portals) => WithKind(portals, nameof(portals));
 
     /// <summary>
-    /// The bodies of spiral staircases standing in the level (issue #1001: the one of the boss room, once it rises). Like
-    /// <see cref="Columns"/> they are solid - walking, sight and shots stop at them - but they are not part of the level's
-    /// picture: the staircase draws itself. The cells they stand on stay open.
+    /// The bodies of spiral staircases standing in the level (issue #1001: the one of the boss room, once it rises), those
+    /// of <see cref="Solids"/>. Like <see cref="Columns"/> they are solid - walking, sight and shots stop at them - but they
+    /// are not part of the level's picture: the staircase draws itself. The cells they stand on stay open.
     /// </summary>
     public IReadOnlyList<StairsBody> Stairs { get; private init; } = [];
 
     /// <summary>A copy of this level with <paramref name="stairs"/> as its staircases (cells, start, figures, holes, columns and portals stay).</summary>
     /// <exception cref="ArgumentException">If a staircase's middle is not a finite point on an open cell of the level.</exception>
-    public Level WithStairs(IEnumerable<StairsBody> stairs)
-    {
-        ArgumentNullException.ThrowIfNull(stairs);
-        var list = stairs.ToList();
-        foreach (var body in list)
-        {
-            var (x, z) = ToGrid(body.X, body.Z);
-            if (!float.IsFinite(body.X) || !float.IsFinite(body.Z) || !IsInside(x, z) || this[x, z].IsSolid)
-            {
-                throw new ArgumentException($"The staircase at {body.X}/{body.Z} m does not stand on an open cell.", nameof(stairs));
-            }
-        }
-
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
-        {
-            WallCutouts = WallCutouts,
-            Columns = Columns,
-            Portals = Portals,
-            Stairs = list,
-        };
-    }
+    public Level WithStairs(IEnumerable<StairsBody> stairs) => WithKind(stairs, nameof(stairs));
 
     /// <summary>The staircase whose circle holds <paramref name="point"/> (any height), or null.</summary>
     public StairsBody? StairsAt(Vector3 point)
     {
-        // A plain loop over the list, as in PortalAt: every step of a ray asks here.
         for (var i = 0; i < Stairs.Count; i++)
         {
             if (Stairs[i].Contains(point))
@@ -374,7 +387,7 @@ public sealed class Level
     public Level WithEnemies(
         IEnumerable<(int X, int Z)> ghoulCells, IEnumerable<(int X, int Z)> batCells, IEnumerable<(int X, int Z)>? bossCells = null,
         IEnumerable<(int X, int Z)>? wardenCells = null) =>
-        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells) { WallCutouts = WallCutouts, Columns = Columns, Portals = Portals, Stairs = Stairs };
+        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells) { WallCutouts = WallCutouts, Solids = Solids };
 
     /// <summary>True if (x, z) is a grid position inside the level.</summary>
     public bool IsInside(int x, int z) => x >= 0 && x < Width && z >= 0 && z < Depth;

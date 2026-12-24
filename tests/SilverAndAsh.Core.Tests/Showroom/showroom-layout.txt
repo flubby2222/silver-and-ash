@@ -45,9 +45,9 @@ level WallCutouts WallCutout { X = 60, Z = 28, Side = South, From = 0.0000, To =
 level Columns Column { X = 25.0000, Z = 71.0000, Centre = (25.0000, 71.0000) }
 level Columns Column { X = 35.0000, Z = 71.0000, Centre = (35.0000, 71.0000) }
 cells  0 ####################################################################
-cells  1 #########ccc#ccc#ccc###################ccc##RRRR####################
-cells  2 #########ccc#ccc#ccc###################ccc##RRRR####################
-cells  3 ##########c###c###c#####################c####RR#####################
+cells  1 #########ccc#ccc#ccc#ccc###############ccc##RRRR####################
+cells  2 #########ccc#ccc#ccc#ccc###############ccc##RRRR####################
+cells  3 ##########c###c###c###c#################c####RR#####################
 cells  4 #cccccccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells  5 #cccccccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells  6 #cccccccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
@@ -55,9 +55,9 @@ cells  7 #ccccccc############################RRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells  8 #ccccccc#cccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells  9 #ccc############################################################ccc#
 cells 10 #ccc############################################################ccc#
-cells 11 #ccc#####ccc#ccc#ccc###################ccc##RRRR################ccc#
-cells 12 #ccc#####ccc#ccc#ccc###################ccc##RRRR################ccc#
-cells 13 #ccc######c###c###c#####################c####RR#################ccc#
+cells 11 #ccc#####ccc#ccc#ccc#ccc###############ccc##RRRR################ccc#
+cells 12 #ccc#####ccc#ccc#ccc#ccc###############ccc##RRRR################ccc#
+cells 13 #ccc######c###c###c###c#################c####RR#################ccc#
 cells 14 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 15 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 16 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
@@ -65,9 +65,9 @@ cells 17 #ccc#ccc############################RRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 18 #ccc#ccc#cccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 19 #ccc#ccc############################################################
 cells 20 #ccc#ccc############################################################
-cells 21 #ccc#ccc#ccc#ccc#ccc###################ccc##RRRR####################
-cells 22 #ccc#ccc#ccc#ccc#ccc###################ccc##RRRR####################
-cells 23 #ccc#ccc##c###c###c#####################c####RR#####################
+cells 21 #ccc#ccc#ccc#ccc#ccc#ccc###############ccc##RRRR####################
+cells 22 #ccc#ccc#ccc#ccc#ccc#ccc###############ccc##RRRR####################
+cells 23 #ccc#ccc##c###c###c###c#################c####RR#####################
 cells 24 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 25 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 26 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
@@ -97,9 +97,9 @@ looks  7 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 looks  8 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 looks  9 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 looks 10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-looks 11 AAAAAAAAABBBABBBABBBAAAAAAAAAAAAAAAAAAABBBAABBBBAAAAAAAAAAAAAAAAAAAA
-looks 12 AAAAAAAAABBBABBBABBBAAAAAAAAAAAAAAAAAAABBBAABBBBAAAAAAAAAAAAAAAAAAAA
-looks 13 AAAAAAAAAABAAABAAABAAAAAAAAAAAAAAAAAAAAABAAAABBAAAAAAAAAAAAAAAAAAAAA
+looks 11 AAAAAAAAABBBABBBABBBABBBAAAAAAAAAAAAAAABBBAABBBBAAAAAAAAAAAAAAAAAAAA
+looks 12 AAAAAAAAABBBABBBABBBABBBAAAAAAAAAAAAAAABBBAABBBBAAAAAAAAAAAAAAAAAAAA
+looks 13 AAAAAAAAAABAAABAAABAAABAAAAAAAAAAAAAAAAABAAAABBAAAAAAAAAAAAAAAAAAAAA
 looks 14 AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
 looks 15 AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
 looks 16 AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
@@ -107,9 +107,9 @@ looks 17 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
 looks 18 AAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
 looks 19 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 looks 20 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-looks 21 AAAAAAAAACCCACCCACCCAAAAAAAAAAAAAAAAAAACCCAACCCCAAAAAAAAAAAAAAAAAAAA
-looks 22 AAAAAAAAACCCACCCACCCAAAAAAAAAAAAAAAAAAACCCAACCCCAAAAAAAAAAAAAAAAAAAA
-looks 23 AAAAAAAAAACAAACAAACAAAAAAAAAAAAAAAAAAAAACAAAACCAAAAAAAAAAAAAAAAAAAAA
+looks 21 AAAAAAAAACCCACCCACCCACCCAAAAAAAAAAAAAAACCCAACCCCAAAAAAAAAAAAAAAAAAAA
+looks 22 AAAAAAAAACCCACCCACCCACCCAAAAAAAAAAAAAAACCCAACCCCAAAAAAAAAAAAAAAAAAAA
+looks 23 AAAAAAAAAACAAACAAACAAACAAAAAAAAAAAAAAAAACAAAACCAAAAAAAAAAAAAAAAAAAAA
 looks 24 AAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAA
 looks 25 AAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAA
 looks 26 AAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAA
@@ -132,14 +132,17 @@ placed PlacedPiece { Piece = WallPiece { Label = Wooden door, Kind = Normal }, X
 placed PlacedPiece { Piece = WallPiece { Label = Locked door, Kind = Locked }, X = 14, Z = 3, Section = 0, Part = Corridor }
 placed PlacedPiece { Piece = WallPiece { Label = Boss door, Kind = Boss }, X = 45, Z = 3, Section = 0, Part = Room }
 placed PlacedPiece { Piece = WallPiece { Label = Cracked wall, Kind = Cracked }, X = 18, Z = 3, Section = 0, Part = Corridor }
+placed PlacedPiece { Piece = WallPiece { Label = Iron door, Kind = Iron }, X = 22, Z = 3, Section = 0, Part = Corridor }
 placed PlacedPiece { Piece = WallPiece { Label = Wooden door, Kind = Normal }, X = 10, Z = 13, Section = 1, Part = Corridor }
 placed PlacedPiece { Piece = WallPiece { Label = Locked door, Kind = Locked }, X = 14, Z = 13, Section = 1, Part = Corridor }
 placed PlacedPiece { Piece = WallPiece { Label = Boss door, Kind = Boss }, X = 45, Z = 13, Section = 1, Part = Room }
 placed PlacedPiece { Piece = WallPiece { Label = Cracked wall, Kind = Cracked }, X = 18, Z = 13, Section = 1, Part = Corridor }
+placed PlacedPiece { Piece = WallPiece { Label = Iron door, Kind = Iron }, X = 22, Z = 13, Section = 1, Part = Corridor }
 placed PlacedPiece { Piece = WallPiece { Label = Wooden door, Kind = Normal }, X = 10, Z = 23, Section = 2, Part = Corridor }
 placed PlacedPiece { Piece = WallPiece { Label = Locked door, Kind = Locked }, X = 14, Z = 23, Section = 2, Part = Corridor }
 placed PlacedPiece { Piece = WallPiece { Label = Boss door, Kind = Boss }, X = 45, Z = 23, Section = 2, Part = Room }
 placed PlacedPiece { Piece = WallPiece { Label = Cracked wall, Kind = Cracked }, X = 18, Z = 23, Section = 2, Part = Corridor }
+placed PlacedPiece { Piece = WallPiece { Label = Iron door, Kind = Iron }, X = 22, Z = 23, Section = 2, Part = Corridor }
 placed PlacedPiece { Piece = ChestPiece { Label = Chest, IsLocked = False }, X = 38, Z = 6, Section = 0, Part = Room }
 placed PlacedPiece { Piece = ChestPiece { Label = Locked chest, IsLocked = True }, X = 38, Z = 16, Section = 1, Part = Room }
 placed PlacedPiece { Piece = StairsPiece { Label = Spiral stairs }, X = 38, Z = 26, Section = 2, Part = Room }
@@ -171,14 +174,17 @@ door LevelDoor { X = 10, Z = 3, RoomA = 0, RoomB = 6, Side = North, Kind = Norma
 door LevelDoor { X = 14, Z = 3, RoomA = 0, RoomB = 7, Side = North, Kind = Locked, HasGrate = False, MoreCells = [], Cells = [(14, 3)] }
 door LevelDoor { X = 45, Z = 3, RoomA = 0, RoomB = 8, Side = North, Kind = Boss, HasGrate = False, MoreCells = [(46, 3)], Cells = [(45, 3), (46, 3)] }
 door LevelDoor { X = 18, Z = 3, RoomA = 0, RoomB = 9, Side = North, Kind = Cracked, HasGrate = False, MoreCells = [], Cells = [(18, 3)] }
-door LevelDoor { X = 10, Z = 13, RoomA = 2, RoomB = 10, Side = North, Kind = Normal, HasGrate = False, MoreCells = [], Cells = [(10, 13)] }
-door LevelDoor { X = 14, Z = 13, RoomA = 2, RoomB = 11, Side = North, Kind = Locked, HasGrate = False, MoreCells = [], Cells = [(14, 13)] }
-door LevelDoor { X = 45, Z = 13, RoomA = 2, RoomB = 12, Side = North, Kind = Boss, HasGrate = False, MoreCells = [(46, 13)], Cells = [(45, 13), (46, 13)] }
-door LevelDoor { X = 18, Z = 13, RoomA = 2, RoomB = 13, Side = North, Kind = Cracked, HasGrate = False, MoreCells = [], Cells = [(18, 13)] }
-door LevelDoor { X = 10, Z = 23, RoomA = 4, RoomB = 14, Side = North, Kind = Normal, HasGrate = False, MoreCells = [], Cells = [(10, 23)] }
-door LevelDoor { X = 14, Z = 23, RoomA = 4, RoomB = 15, Side = North, Kind = Locked, HasGrate = False, MoreCells = [], Cells = [(14, 23)] }
-door LevelDoor { X = 45, Z = 23, RoomA = 4, RoomB = 16, Side = North, Kind = Boss, HasGrate = False, MoreCells = [(46, 23)], Cells = [(45, 23), (46, 23)] }
-door LevelDoor { X = 18, Z = 23, RoomA = 4, RoomB = 17, Side = North, Kind = Cracked, HasGrate = False, MoreCells = [], Cells = [(18, 23)] }
+door LevelDoor { X = 22, Z = 3, RoomA = 0, RoomB = 10, Side = North, Kind = Iron, HasGrate = False, MoreCells = [], Cells = [(22, 3)] }
+door LevelDoor { X = 10, Z = 13, RoomA = 2, RoomB = 11, Side = North, Kind = Normal, HasGrate = False, MoreCells = [], Cells = [(10, 13)] }
+door LevelDoor { X = 14, Z = 13, RoomA = 2, RoomB = 12, Side = North, Kind = Locked, HasGrate = False, MoreCells = [], Cells = [(14, 13)] }
+door LevelDoor { X = 45, Z = 13, RoomA = 2, RoomB = 13, Side = North, Kind = Boss, HasGrate = False, MoreCells = [(46, 13)], Cells = [(45, 13), (46, 13)] }
+door LevelDoor { X = 18, Z = 13, RoomA = 2, RoomB = 14, Side = North, Kind = Cracked, HasGrate = False, MoreCells = [], Cells = [(18, 13)] }
+door LevelDoor { X = 22, Z = 13, RoomA = 2, RoomB = 15, Side = North, Kind = Iron, HasGrate = False, MoreCells = [], Cells = [(22, 13)] }
+door LevelDoor { X = 10, Z = 23, RoomA = 4, RoomB = 16, Side = North, Kind = Normal, HasGrate = False, MoreCells = [], Cells = [(10, 23)] }
+door LevelDoor { X = 14, Z = 23, RoomA = 4, RoomB = 17, Side = North, Kind = Locked, HasGrate = False, MoreCells = [], Cells = [(14, 23)] }
+door LevelDoor { X = 45, Z = 23, RoomA = 4, RoomB = 18, Side = North, Kind = Boss, HasGrate = False, MoreCells = [(46, 23)], Cells = [(45, 23), (46, 23)] }
+door LevelDoor { X = 18, Z = 23, RoomA = 4, RoomB = 19, Side = North, Kind = Cracked, HasGrate = False, MoreCells = [], Cells = [(18, 23)] }
+door LevelDoor { X = 22, Z = 23, RoomA = 4, RoomB = 20, Side = North, Kind = Iron, HasGrate = False, MoreCells = [], Cells = [(22, 23)] }
 chest ChestPlan { X = 38, Z = 6, Room = 1, Tier = Common, IsLocked = False, RisesWhenCleared = False, Front = PlusZ, HighestTier = Legendary }
 chest ChestPlan { X = 38, Z = 16, Room = 3, Tier = Common, IsLocked = True, RisesWhenCleared = False, Front = PlusZ, HighestTier = Vampiric }
 exhibit Stairs (77.0000, 0.0000, 53.0000)
@@ -208,6 +214,7 @@ exhibit CryptWardens ExhibitCryptWarden { Stance = Announce, Position = (95.0000
 exhibit Hunters ExhibitHunter { Position = (89.0000, 0.0000, 13.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = A, CeilingHeight = 3.5000, Position = (25.0000, 0.0000, 8.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = A, CeilingHeight = 3.5000, Position = (33.0000, 0.0000, 8.0000), Facing = (0.0000, 0.0000, 1.0000) }
+exhibit WallPillars ExhibitWallPillar { Variant = A, CeilingHeight = 3.5000, Position = (41.0000, 0.0000, 8.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = A, CeilingHeight = 6.0000, Position = (77.0000, 0.0000, 8.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = A, CeilingHeight = 6.0000, Position = (85.0000, 0.0000, 8.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = A, CeilingHeight = 6.0000, Position = (101.0000, 0.0000, 8.0000), Facing = (0.0000, 0.0000, 1.0000) }
@@ -216,6 +223,7 @@ exhibit WallPillars ExhibitWallPillar { Variant = A, CeilingHeight = 6.0000, Pos
 exhibit WallPillars ExhibitWallPillar { Variant = A, CeilingHeight = 6.0000, Position = (125.0000, 0.0000, 8.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = B, CeilingHeight = 3.5000, Position = (25.0000, 0.0000, 28.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = B, CeilingHeight = 3.5000, Position = (33.0000, 0.0000, 28.0000), Facing = (0.0000, 0.0000, 1.0000) }
+exhibit WallPillars ExhibitWallPillar { Variant = B, CeilingHeight = 3.5000, Position = (41.0000, 0.0000, 28.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = B, CeilingHeight = 6.0000, Position = (77.0000, 0.0000, 28.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = B, CeilingHeight = 6.0000, Position = (85.0000, 0.0000, 28.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = B, CeilingHeight = 6.0000, Position = (101.0000, 0.0000, 28.0000), Facing = (0.0000, 0.0000, 1.0000) }
@@ -224,6 +232,7 @@ exhibit WallPillars ExhibitWallPillar { Variant = B, CeilingHeight = 6.0000, Pos
 exhibit WallPillars ExhibitWallPillar { Variant = B, CeilingHeight = 6.0000, Position = (125.0000, 0.0000, 28.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = C, CeilingHeight = 3.5000, Position = (25.0000, 0.0000, 48.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = C, CeilingHeight = 3.5000, Position = (33.0000, 0.0000, 48.0000), Facing = (0.0000, 0.0000, 1.0000) }
+exhibit WallPillars ExhibitWallPillar { Variant = C, CeilingHeight = 3.5000, Position = (41.0000, 0.0000, 48.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = C, CeilingHeight = 6.0000, Position = (77.0000, 0.0000, 48.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = C, CeilingHeight = 6.0000, Position = (85.0000, 0.0000, 48.0000), Facing = (0.0000, 0.0000, 1.0000) }
 exhibit WallPillars ExhibitWallPillar { Variant = C, CeilingHeight = 6.0000, Position = (101.0000, 0.0000, 48.0000), Facing = (0.0000, 0.0000, 1.0000) }
@@ -329,14 +338,17 @@ label ShowroomLabel { Text = Wooden door, Position = (21.0000, 3.1000, 8.3000) }
 label ShowroomLabel { Text = Locked door, Position = (29.0000, 3.1000, 8.3000) }
 label ShowroomLabel { Text = Boss door, Position = (92.0000, 3.1000, 8.3000) }
 label ShowroomLabel { Text = Cracked wall, Position = (37.0000, 3.1000, 8.3000) }
+label ShowroomLabel { Text = Iron door, Position = (45.0000, 3.1000, 8.3000) }
 label ShowroomLabel { Text = Wooden door, Position = (21.0000, 3.1000, 28.3000) }
 label ShowroomLabel { Text = Locked door, Position = (29.0000, 3.1000, 28.3000) }
 label ShowroomLabel { Text = Boss door, Position = (92.0000, 3.1000, 28.3000) }
 label ShowroomLabel { Text = Cracked wall, Position = (37.0000, 3.1000, 28.3000) }
+label ShowroomLabel { Text = Iron door, Position = (45.0000, 3.1000, 28.3000) }
 label ShowroomLabel { Text = Wooden door, Position = (21.0000, 3.1000, 48.3000) }
 label ShowroomLabel { Text = Locked door, Position = (29.0000, 3.1000, 48.3000) }
 label ShowroomLabel { Text = Boss door, Position = (92.0000, 3.1000, 48.3000) }
 label ShowroomLabel { Text = Cracked wall, Position = (37.0000, 3.1000, 48.3000) }
+label ShowroomLabel { Text = Iron door, Position = (45.0000, 3.1000, 48.3000) }
 label ShowroomLabel { Text = Chest, Position = (77.0000, 1.2000, 13.0000) }
 label ShowroomLabel { Text = Locked chest, Position = (77.0000, 1.2000, 33.0000) }
 label ShowroomLabel { Text = Spiral stairs, Position = (77.0000, 5.6000, 53.0000) }

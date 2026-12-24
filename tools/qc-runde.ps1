@@ -1,5 +1,6 @@
 # Runs the light QC round (ADR 0014) in one go and writes the protocol docs/qualitaet/qc-<date>.md:
-# CRAP report, dotnet list package --vulnerable, abnahmen-pruefen.ps1, models/bestand.py, pr-ueberschneidung.ps1.
+# CRAP report, dotnet list package --vulnerable, abnahmen-pruefen.ps1, models/bestand.py, pr-ueberschneidung.ps1,
+# leere-temp-ordner.ps1 (counts only, deletes nothing).
 # Calls the existing tools, does not rebuild them. A failed step is marked as failed in the protocol,
 # the other steps still run. Nothing is uploaded; the CRAP step may run 'dotnet tool restore', which fetches
 # ReportGenerator from NuGet only if it is missing from the local cache (dotnet list package only queries NuGet).
@@ -99,6 +100,14 @@ $schritte = @(
             param($text, $code)
             if ($code -eq 1) { @{ Zusammenfassung = '**BEFUND:** Dateien in mehr als einem offenen PR, Liste unten.' } }
             else { @{ Zusammenfassung = 'Keine Datei in mehr als einem offenen PR.' } }
+        } }
+    @{ Id = 'temp'; Name = 'Leere Ordner im Temp-Ordner'
+        Datei = $ps; Kodierung = 'konsole'; Argumente = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'tools\leere-temp-ordner.ps1'))
+        Auswerten = {
+            param($text)
+            $m = [regex]::Match($text, 'Leere Ordner von dotnet.*: (\d+)')
+            if (-not $m.Success) { throw 'Ausgabezeile "Leere Ordner von dotnet ...: N" fehlt.' }
+            @{ Zusammenfassung = "$($m.Groups[1].Value) leere Ordner von dotnet im Temp-Ordner, 24 h und ~alter (nur gez~ahlt, nichts gel~oscht)." }
         } }
     @{ Id = 'crap'; Name = 'CRAP-Bericht'
         Datei = 'python'; Argumente = @('-X', 'utf8', (Join-Path $root 'tools\crap-report.py'), '--out', $crapDatei, '--date', $Datum); Zeit = $ZeitgrenzeCrap

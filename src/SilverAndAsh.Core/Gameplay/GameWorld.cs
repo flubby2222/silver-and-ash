@@ -153,7 +153,7 @@ public sealed partial class GameWorld
         // Issue #974: planned once for the run, each with a generator of its own, so no other roll moves.
         _chestsWithEquipment = LootPlan.ChestsGivingEquipment(seed, _chestPlan, _roomPlan, _gorm is not null, Balance);
         _lootGuarantee = LootPlan.Guarantee(seed, _chestPlan, _roomPlan, _chestsWithEquipment, Balance);
-        _guaranteedKeys = LootPlan.GuaranteedKeys(seed, _chestPlan, _roomPlan, _doorPlan);
+        _guaranteedKeys = LootPlan.GuaranteedKeys(seed, _chestPlan, _roomPlan, _doorPlan, _lootGuarantee);
 
         _teleporterPlan = teleporters ?? [];
         _teleporters = _teleporterPlan.Select((plan, index) => new Teleporter(index, plan, level)).ToList();

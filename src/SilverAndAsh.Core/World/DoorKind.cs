@@ -20,4 +20,10 @@ public enum DoorKind
     /// until then it is wall in every way and does not show on the map.
     /// </summary>
     Cracked,
+
+    /// <summary>
+    /// An iron door without a padlock: F opens it (issue #1009). Every treasure room has an iron door; the seed decides
+    /// whether it is this one or <see cref="Locked"/>.
+    /// </summary>
+    Iron,
 }

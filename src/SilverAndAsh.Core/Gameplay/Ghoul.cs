@@ -108,6 +108,12 @@ public sealed class Ghoul : IEnemy
     public float WindUpProgress => State == GhoulState.WindingUp ? 1f - (float)_stateTicksLeft / _windUpTicks : 0f;
 
     /// <summary>
+    /// How far the rest after a blow has come: 0 in the tick the blow lands, one step short of 1 in the last tick of the rest (then it chases
+    /// again). It stands still while a knockback or a stun holds the rest. 0 in every other state. For drawing.
+    /// </summary>
+    public float RecoverProgress => State == GhoulState.Recovering ? 1f - (float)_stateTicksLeft / _recoverTicks : 0f;
+
+    /// <summary>
     /// True while it announces a blow (issue #447): it is drawing back and alive. Its eyes glow red meanwhile. Taken from
     /// the wind-up itself (<see cref="GhoulBalance.WindUpTime"/>), no timing of its own.
     /// </summary>

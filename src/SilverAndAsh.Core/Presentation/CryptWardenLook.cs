@@ -13,7 +13,8 @@ public enum CryptWardenStance
 }
 
 /// <summary>
-/// The crypt warden (issue #1331, model "R6" of issue #1325, accepted 2026-12-20): one model, assets/models/warden_r6.glb,
+/// The crypt warden (issue #1331; model "R6" of issue #1325, overhauled in issue #1445, accepted 2026-12-23, built in by
+/// issue #1455): one model, assets/models/warden_r6.glb (made by tools/models/warden_r6.py),
 /// 18 parts with their pivots in the file (torso, head, eyes, tabard, both legs in three parts, both arms in three parts,
 /// the pole and the lantern on it). The figure stands with its origin on the floor, looking along +Z. Where the parts stand
 /// is <see cref="CryptWardenSwing"/>'s business (the accepted blow, issue #1026); the eye is red only while it draws back

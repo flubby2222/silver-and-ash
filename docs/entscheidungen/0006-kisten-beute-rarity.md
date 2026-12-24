@@ -30,6 +30,8 @@ Jedes Item und jede Waffe wird einer Stufe zugeordnet. Namen im Spiel englisch.
 | Schatzraum hinter verschlossener Tür | 1–2 | 15 % | 30 % | 45 % | 10 % |
 | Secret Room | 1 | – | 35 % | 50 % | 15 % |
 
+*(Die Zeilen „Normaler Schatzraum“ und „Schatzraum hinter verschlossener Tür“ sind überholt: Nachtrag 2026-12-24, #1009, unten.)*
+
 In Kampfräumen wird die Kiste etwas besser, je weiter der Raum vom Start entfernt ist. Auch im Secret Room entscheidet der Zufall – eine feste Vampire's Chest würde, einmal entdeckt, jeden Durchlauf übermächtig machen.
 
 ### Öffnen
@@ -82,3 +84,8 @@ Jede Chance, jede Spanne und jede Verteilung oben steht als Startwert in **`bala
 - **Positiv:** Feste Waffen-Stufen lassen Platz für Upgrades nach 1.0.
 - **Negativ:** Viele Tabellen und Chancen – ohne Anspielen und die Statistik aus `runs.log` sind die Startwerte nur geschätzt.
 - **Negativ:** In v0.9 hat Silber noch keinen Nutzen.
+
+## Nachtrag (2026-12-24, #1009, #1306): Die Tür entscheidet nicht über die Beute
+
+- **Eine verschlossene Tür bedeutet keine bessere Beute.** Die Tabelle „Wo welche Kiste steht“ unterscheidet noch Schatzräume mit normaler und mit verschlossener Tür. Seit #1306 gibt es nur noch eine Art Kiste, und die Stufe ihres Inhalts hängt an der **Raumart** und am **Schloss der Kiste**, nicht an der Tür (`chests.treasure` in `assets/balance.json`).
+- **Beide Schatzräume** haben seit #1009 eine Eisentür; ob sie verschlossen ist, würfelt der Seed je Tür. Wortlaut und Einzelheiten stehen im Nachtrag von [ADR 0005](0005-ebenen-raeume-durchlauf.md).

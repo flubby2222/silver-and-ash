@@ -12,7 +12,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal sealed class WellOfSiriusView : IDisposable
 {
-    // Farthest point of the model from its middle at half height: about 1.3 m (1.70 x 2.30 x 1.96 m). A little more.
+    // Farthest point of the model from its middle at half height: about 1.5 m (a floor corner, 0.97 m out, 2.30 m high). A little more.
     private const float BoundingRadius = 1.6f;
 
     private static readonly Color Stone = new(120, 114, 108, 255);

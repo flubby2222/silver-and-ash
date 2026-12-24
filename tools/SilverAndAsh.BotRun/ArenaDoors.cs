@@ -33,7 +33,7 @@ internal static class ArenaDoors
             }
 
             report.Count($"arena doors {door.Kind}{(door.HasGrate ? "+grate" : "")}");
-            report.Check(!door.HasGrate && door.Kind is DoorKind.Normal or DoorKind.Locked, $"seed {seed}: arena door {door.Id} has no grate");
+            report.Check(!door.HasGrate && door.Kind is DoorKind.Normal or DoorKind.Locked or DoorKind.Iron, $"seed {seed}: arena door {door.Id} has no grate");
             if (door.Kind == DoorKind.Cracked)
             {
                 continue;
