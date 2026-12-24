@@ -122,6 +122,45 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 24.12.2026 (#1594, Waffeneffekte deutlich stärker, vorläufig)
+
+**Anlass:** Spieltest: Die Effekte sind zu kurz und zu schwach, um sie zu merken („Stun sollte signifikant stärker sein. – Gilt für alle elementareffekte“). Betäubung hält Gorm nicht mehr an, sondern macht ihn langsamer.
+
+| Wert | vorher | nachher |
+|---|---|---|
+| `statusEffects.stun.seconds` | 0,5 s | **1,5 s** |
+| `statusEffects.stun.gormSlow` | – (Taumeln 0,2 s, danach 5 s immun) | **20 %** langsameres Gehen |
+| `statusEffects.cleansingFlame.seconds` / `.damagePerSecond` | 2 s / 5 (10 Schaden) | **4 s / 10** (40 Schaden) |
+| `statusEffects.graveChill.slow` / `.seconds` | 20 % / 2 s | **40 % / 4 s** |
+| `statusEffects.graveChill.gormSlow` | – (wie alle: 20 %) | **20 %** (eigener Wert) |
+| `statusEffects.marked.bonus` / `.seconds` | 12,5 % / 3 s | **25 % / 6 s** |
+| `statusEffects.leech.share` (Waffeneffekt; der Gegenstand `items.leech` bleibt) | 2,5 % | **5 %** |
+| `statusEffects.stun.gormStaggerSeconds`, `.gormImmuneSeconds` | 0,2 s / 5 s | entfallen; #1086 legt eigene Werte für Gorms Taumeln an |
+
+Alle Werte sind **vorläufig**. Die Chance je Treffer (10 bis 25 %) bleibt.
+
+**Messung der Betäubungszeit** (`dotnet run tools/stun-uptime.cs`, 10 min Dauerangriff je Zeile auf einen stehenden, unsterblichen Gegner, Seed 1; Zahlen: Anteil der Zeit betäubt):
+
+| Angriff auf den Ghul | heute (Chance der eigenen Seltenheit) | höchste Stufe (25 %) | längste Betäubung am Stück | mit 1,5 s Schonzeit |
+|---|---|---|---|---|
+| Keule, 2 m | 25 % | 50 % | 3,8 s | 18 % |
+| Jagdbeil, 2 m | 33 % | 38 % | 3,2 s | 23 % |
+| Peitsche, 2 m | 37 % | 43 % | 6,6 s | 21 % |
+| Gewehr, 8 m | 14 % | 23 % | 2,9 s | 12 % |
+| Donnerbüchse, 2 m / 4 m / 8 m | **63 %** / 43 % / 12 % | 73 % / 55 % / 19 % | 1,5 s | 36 % / 27 % / 10 % |
+| Armbrust, 8 m | 12 % | 12 % | 1,5 s | 13 % |
+| Wurfmesser, 8 m | 28 % | 28 % | 3,5 s | 22 % |
+| Peitsche und Donnerbüchse, 2 m | **76 %** | 86 % | **10,7 s** | 37 % |
+| Keule und Wurfmesser, 2 m | 43 % | 63 % | 5,5 s | 26 % |
+
+Beim Gruftwächter gelten dieselben Werte, nur die Donnerbüchse trifft ihn mit mehr Kugeln (2 m: 65 %, 4 m: 60 %, 8 m: 34 %). Die Donnerbüchse würfelt je Kugel: Ihre Betäubung reißt zwar nach 1,5 s ab, kommt aber fast mit jedem Schuss wieder. Zwei Waffen zusammen halten einen Gegner drei Viertel der Zeit fest.
+
+**Schonzeit (für #1088, hier nicht gebaut):** Eine Sperre von 0,5 bis 2 s nach dem Ende einer Betäubung hält jede einzelne Waffe bei höchstens 36 % (Donnerbüchse: jeder zweite Schuss betäubt nicht), zwei Waffen zusammen bei 36 bis 44 %; bei 1,5 s bleibt jede gemessene Zeile bei höchstens 37 %. 3 s drücken die höchsten Werte auf etwa 25 %. Vorschlag: 1,5 s wie die geplante Schonzeit des Taumelns.
+
+**Report und Bot-Läufe:** Der Balance-Report rechnet keine Statuseffekte ein, und kein Bot-Modus zählt sie; neu gemessen ist nur die Betäubungszeit.
+
+**Offen:** Ein Lauf im Spiel steht aus.
+
 ### Runde 6 – 24.12.2026 (vor Release 0.14.0, Issue #1515, kein Wert geändert)
 
 **Anlass:** Balancing-Runde vor dem Release, Stand `main` 4b7e3f92, verglichen mit dem Tag `v0.13.0`. Neu seit 0.13.0, soweit es die Zahlen berührt: Gruftwächter, Gorms Sturmangriff, Combo beider Hände, neue Beute-Regeln (Kisten, Schlüssel, Silber, Fläschchen), Wucht je Gegner und Lauftempo ×1,5 in leeren Ebenen. **In dieser Runde ist kein Wert geändert.** Nach der Runde, am selben Tag, hat der Mensch den Combo-Faktor von 2 auf 1,5 gesetzt; die Messungen gelten weiter, weil keine die Combo erfasst.
@@ -1048,6 +1087,8 @@ Der Wert muss größer als 0 sein; liegt er außerhalb, warnt der Lader und nimm
 | `statusEffects.stun.seconds` | – | 0,5 s (höchstens 5, **vorläufig**) | Wert aus dem Issue: lang genug, um einen Ghul aus dem Ausholen zu reißen, zu kurz, um einen Gegner wehrlos zu halten. |
 | `statusEffects.stun.gormStaggerSeconds` | – | 0,2 s (nie länger als `seconds`, **vorläufig**) | Wert aus dem Issue: Der Boss soll nur kurz stocken. Ist er länger als `seconds`, nimmt der Lader für beide die Standardwerte. |
 | `statusEffects.stun.gormImmuneSeconds` | – | 5 s (höchstens 60, **vorläufig**) | Wert aus dem Issue: Gorm lässt sich nicht im Dauertakt festhalten. Die Immunität beginnt schon mit dem Taumeln. |
+
+> Seit #1594 (24.12.2026) gibt es `gormStaggerSeconds` und `gormImmuneSeconds` nicht mehr, und Gorm taumelt nicht.
 
 Alle drei Werte müssen größer als 0 sein; liegt einer außerhalb, warnt der Lader und nimmt den Standardwert.
 
