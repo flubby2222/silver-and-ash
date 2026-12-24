@@ -85,7 +85,7 @@ internal static class LootShimmerScenes
         new("loot-shimmer-far", "The same loot 8 m away for one full turn (issue #825).",
             studio => new PhotoSetup(TierRow(studio, 8f)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),
         new("loot-shimmer-melee-turn", "The club, the hunting axe and the whip lying as loot 3 m away for one full turn: seen from every side (issue #999).",
-            studio => new PhotoSetup(MeleeRow(studio, 3f)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),
+            studio => new PhotoSetup(MeleeRow(studio, 3f, NearClipLook)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),
     ];
 
     // One full turn of a piece: two pulses of the floor glow, three flashes.
@@ -107,11 +107,11 @@ internal static class LootShimmerScenes
     ];
 
     // The three melee weapons of issue #999, a step apart.
-    private static GameWorld MeleeRow(PhotoStudio studio, float metres)
+    private static GameWorld MeleeRow(PhotoStudio studio, float metres, float lookHeight = 0.35f)
     {
         WeaponKind[] kinds = [WeaponKind.Club, WeaponKind.HuntersAxe, WeaponKind.Whip];
         var weapons = kinds.Select((kind, index) => new ExhibitWeapon(kind, new Vector3((index - 1) * 1.1f, 0f, 0f))).ToList();
-        return Hall(studio, metres, 0.35f, weapons, [], (_, _) => null);
+        return Hall(studio, metres, lookHeight, weapons, [], (_, _) => null);
     }
 
     private static GameWorld WeaponRow(PhotoStudio studio, float metres)
