@@ -55,6 +55,37 @@ public class SeedStreamsTests
     }
 
     [Fact]
+    public void A_new_stream_moves_none_of_the_others()
+    {
+        // The seeds of every stream there was before the ghoul's deaths (issue #1480), worked out by hand from the run seed 42:
+        // a new stream must not shift the enemies, the loot or the fights of a seed.
+        var before = new Dictionary<SeedStream, int>
+        {
+            [SeedStream.Level] = 42,
+            [SeedStream.Enemies] = 239964027,
+            [SeedStream.Chests] = 807789,
+            [SeedStream.WellPlace] = 18115,
+            [SeedStream.World] = 813048970,
+            [SeedStream.Silver] = 5330624,
+            [SeedStream.Shots] = 345905,
+            [SeedStream.WellGifts] = 5268583,
+            [SeedStream.Variants] = 8258737,
+            [SeedStream.Equipment] = 2124863506,
+            [SeedStream.ChestEquipment] = 1237967,
+            [SeedStream.Keys] = 1853157595,
+            [SeedStream.WeaponFinds] = 4004525,
+            [SeedStream.WeaponHits] = 3023233,
+            [SeedStream.Sound] = 1347767918,
+            [SeedStream.NextRun] = 49077887,
+            [SeedStream.ChestKinds] = 78663737,
+            [SeedStream.DoorLocks] = 30745621,
+        };
+
+        Assert.All(before, pair => Assert.Equal(pair.Value, SeedStreams.Of(pair.Key, 42)));
+        Assert.DoesNotContain(SeedStreams.Of(SeedStream.DeathLooks, 42), before.Values);
+    }
+
+    [Fact]
     public void An_unknown_stream_is_refused()
     {
         var error = Assert.Throws<ArgumentOutOfRangeException>(() => SeedStreams.Of((SeedStream)999, 1));
