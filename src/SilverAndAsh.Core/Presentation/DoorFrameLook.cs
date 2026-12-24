@@ -29,7 +29,7 @@ public static class DoorFrameLook
     public static IReadOnlyList<RigPart> Parts => AllParts;
 
     /// <summary>Whether a door of <paramref name="kind"/> stands in a stone frame: every kind but the cracked wall.</summary>
-    public static bool HasFrame(DoorKind kind) => kind is DoorKind.Normal or DoorKind.Locked or DoorKind.Boss;
+    public static bool HasFrame(DoorKind kind) => kind is DoorKind.Normal or DoorKind.Locked or DoorKind.Iron or DoorKind.Boss;
 
     /// <summary>
     /// How many cells side by side the model and frame of <paramref name="kind"/> fill: two for the boss portal (issue
@@ -63,7 +63,7 @@ public static class DoorFrameLook
             throw new ArgumentOutOfRangeException(nameof(variant), variant, null);
         }
 
-        return $"door_frame_{kind.ToString().ToLowerInvariant()}_{variant.ToString().ToLowerInvariant()}.glb";
+        return $"door_frame_{DoorPose.ModelKind(kind).ToString().ToLowerInvariant()}_{variant.ToString().ToLowerInvariant()}.glb";
     }
 
     /// <summary>
