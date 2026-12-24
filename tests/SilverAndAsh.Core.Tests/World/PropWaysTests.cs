@@ -204,6 +204,60 @@ public class PropWaysTests
         Assert.Empty(PropWays.CellsToClose(diagonal, [(1, 0)]));
     }
 
+    [Fact]
+    public void Where_no_way_led_over_a_cell_it_can_be_closed()
+    {
+        // A block too high to climb between two floors: from one side to the other nobody could go before either.
+        var block = LevelParser.Parse("P3.");
+        Assert.Null(Pathfinder.FindPath(block, (0, 0), (2, 0)));
+
+        Assert.Equal([(1, 0)], PropWays.CellsToClose(block, [(1, 0)]));
+    }
+
+    [Fact]
+    public void The_way_round_may_lead_diagonally_between_pits()
+    {
+        // Below the middle cell the way goes 1 - 2 - 2 over corners only, with a pit on each side of every step.
+        var level = LevelParser.Parse("P##\n112\n1_2\n_2_");
+        Assert.NotNull(Pathfinder.FindPath(level.WithCells([(1, 1, Cell.Wall)]), (0, 1), (2, 1)));
+
+        Assert.Equal([(1, 1)], PropWays.CellsToClose(level, [(1, 1)]));
+    }
+
+    [Theory]
+    [InlineData("P......\n.#####.\n.......", 6, 1, true)]     // a wall with two gaps, the other one six cells to the left ...
+    [InlineData("P......\n.#####.\n.......", 0, 1, true)]     // ... to the right
+    [InlineData("P.......\n.######.\n........", 7, 1, false)]  // seven are too far
+    [InlineData("P.......\n.######.\n........", 0, 1, false)]
+    [InlineData("P..\n.#.\n.#.\n.#.\n.#.\n.#.\n...", 1, 6, true)]          // the same upwards ...
+    [InlineData("...\n.#.\n.#.\n.#.\n.#.\n.#.\nP..", 1, 0, true)]          // ... and downwards
+    [InlineData("P..\n.#.\n.#.\n.#.\n.#.\n.#.\n.#.\n...", 1, 7, false)]
+    [InlineData("...\n.#.\n.#.\n.#.\n.#.\n.#.\n.#.\nP..", 1, 0, false)]
+    public void A_way_round_counts_up_to_six_cells_away(string map, int x, int z, bool isClosed) =>
+        Assert.Equal(isClosed ? [(x, z)] : [], PropWays.CellsToClose(LevelParser.Parse(map), [(x, z)]));
+
+    [Theory]
+    [InlineData(3.6f, 1, 2)]   // of the table's 1.5 m, 1.15 m lie in the left cell
+    [InlineData(4.4f, 2, 1)]   // ... in the right cell
+    public void Of_the_two_cells_of_a_prop_across_a_corridor_the_one_with_more_room_stays_open(float x, int closed, int open)
+    {
+        var level = LevelParser.Parse("####\n#P.#\n#..#\n#..#\n####").WithProps([new Prop(PropLibrary.Table, x, 5f)]);
+
+        Assert.Equal([(closed, 2), (open, 2)], PropWays.CellsWithProps(level));
+        Assert.Equal([(closed, 2)], PropWays.CellsToClose(level, PropWays.CellsWithProps(level)));
+    }
+
+    [Fact]
+    public void The_cell_of_two_small_props_has_less_room_than_that_of_a_larger_one()
+    {
+        // Two chairs cover 0.51 m² of the left cell, the large crate 0.49 m² of the right one.
+        var level = LevelParser.Parse("####\n#P.#\n#..#\n#..#\n####").WithProps(
+            [new Prop(PropLibrary.LargeCrate, 5f, 5f), new Prop(PropLibrary.Chair, 2.5f, 5f), new Prop(PropLibrary.Chair, 3.5f, 5f)]);
+
+        Assert.Equal([(1, 2), (2, 2)], PropWays.CellsWithProps(level));
+        Assert.Equal([(1, 2)], PropWays.CellsToClose(level, PropWays.CellsWithProps(level)));
+    }
+
     [Theory]
     [InlineData(".")]
     [InlineData(".123_")]
