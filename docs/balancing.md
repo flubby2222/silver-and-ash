@@ -122,6 +122,97 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Runde 6 – 24.12.2026 (vor Release 0.14.0, Issue #1515, kein Wert geändert)
+
+**Anlass:** Balancing-Runde vor dem Release, Stand `main` 4b7e3f92, verglichen mit dem Tag `v0.13.0`. Neu seit 0.13.0, soweit es die Zahlen berührt: Gruftwächter, Gorms Sturmangriff, Combo beider Hände, neue Beute-Regeln (Kisten, Schlüssel, Silber, Fläschchen), Wucht je Gegner und Lauftempo ×1,5 in leeren Ebenen. **In dieser Runde ist kein Wert geändert.**
+
+#### Werte seit 0.13.0 (`assets/balance.json`)
+
+| Wert | 0.13.0 → 0.14.0 | Issue | Warum |
+|---|---|---|---|
+| `blade.angle` | 90 → 60 | #977 | Stich statt Schwung |
+| `club.knockback` | 3 → 1,5 | #1023 | Wucht je Gegner |
+| `ghoul` / `bat` / `variants.ghoul.knockbackFactor` | neu 1 / 1,5 / 0,25 | #1023 | kleine fliegen weit, große kaum |
+| `whip.angle`, `.coneStartBehind` | 50 → 26, 0,6 → 2 | #1044 | Mensch: „sehr stark“ |
+| `stakeCrossbow.damage` | 100 → 180 | #1046 | Mensch: „viel zu schwach“ |
+| `variants.ghoul.healthFactor` | 2 → 2,5 | #1043 | Mensch: starker Ghul zu schwach |
+| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×2 | #1016 | zweiter Treffer der anderen Hand ist kritisch |
+| `player.attackBufferWindow` / `rangedPutAwayBuffer` / `reloadDashBuffer` | neu 0,2 s / 0,2 (Anteil der Wartezeit) / 0,75 s | #1024, #1146, #1281 | Eingabe vormerken; Wartezeit nur in der Hand; fast fertiges Nachladen bleibt |
+| `player.emptyLevelSpeedFactor` | neu 1,5 | #978 | Rückwege ohne Gegner |
+| `cryptWarden.*`, `experience.cryptWarden`, `difficulty.cryptWardenCost` / `…RoomsBeforeBoss` | neu (300 Leben, 40 Schaden, Lichtring; 60 EP; 8 / 2) | #940, #1331, #1332 | neuer Gegner |
+| `gorm.charge*` | neu (30 Schaden, ab 12 m, Pause 5 s) | #1231, #1239, #1250, #1253 | Antwort auf Abstandhalten |
+| `gorm.phase2Health` → `music.tensionHealth` | 0,5 → 0,67 | #1226, #1251 | Phase 2 kommt mit dem Drop; 75 % war dem Menschen „zu früh“ |
+| `gorm.roarTime`, `.stoneWarning` | 1,5 → 2,0 s, 1 → 1,5 s | #1241, #1045 | Animation; Einschlag besser lesbar |
+| `gorm.swingLow`, `.swingHigh` | 1,1 → 1,05, 1,6 → 1,2 m | #1252 | Kettenschwung überspringbar |
+| `columns.bossRoomRows`, `.bossRoomRowSpacing` | neu 3, 8 m | #1285 | sechs Säulen statt vier |
+| `keys.roomChance`, `.enemyChance`, `.cryptWardenChance` | 0,1 → 0,05, 0,01 → 0, neu 0,6 | #1304 | Entscheidung des Menschen: Beute von Gegnern |
+| `variants.ghoul.keyChance` | 0,25 → 0,2 | #1304 | wie oben |
+| `silver.cryptWarden*`, `drops.cryptWardenVials*`, `silver.flySpeed` / `collectDelay` | neu 3–9, 1–3, 12 / 0,5 | #1304, #1041 | Beute des Wächters; Silber fliegt zum Spieler |
+| `chests.*` | vier Arten mit Silber und Fläschchen → eine Art, Inhalt nach Ort und Schloss; `combatRoomChance` 0,25 → 0,15, `treasureChestsMax` 2 → 1, `goodChestsMax` neu 3 | #975, #1306, #1304 | Mensch: weniger Kisten; alle Kisten gleich |
+| `loot.piecesPerLevelMin/Max`, `guaranteedWeapons/Items` | neu 2/4, 1/1 | #974, #1042 | Mensch: „Lootdrops sind zu random“ |
+| `layout.treasureRooms` | 1 + 1 verschlossener → 2, je 50 % verschlossen | #1009 | Item-Räume |
+| `status.weaponHitChance` | Stufennamen neu, `legendary` neu 0,225 | #1305 | fünf Stufen |
+
+Dazu ohne Wirkung auf die Zahlen unten: `music.*` (#1229, #1251, #1269), `hitShake` (#1021), `coat` (#1135).
+
+#### Messungen
+
+**Balance-Report (500 Ebenen, Erwartungswerte, kein gespielter Lauf):**
+
+| Kennzahl | 0.13.0 | 0.14.0 |
+|---|---|---|
+| Kampfräume / Gegner | 13,0 / 96,78 | 13,0 / 96,0 |
+| davon starke Ghule | 9,01 | 8,87 |
+| Gegner-Leben mit Gorm | 12 768 | 13 125 |
+| Erfahrung / Stufe | 2668 / 9,33 | 2646 / 9,25 |
+| Silber | 323 | 96 |
+| Schlüssel / Schlösser | 4,53 / 3,62 | 2,47 / 2,82 |
+| Schlüssel je Schloss | 1,47 | 1,01 (0 bis 4,01) |
+| Kisten / Ausrüstung | 7,18 / 4,76 | 4,99 / 4,37 |
+| Heilung (mal Maximum) | 285 (2,85) | 222 (2,22) |
+| Zeit Gehen / Kämpfen / gesamt | 8,8 / 2,13 / 10,93 min | 8,8 / 2,19 / 10,99 min |
+
+**Der Report ist für 0.14.0 unvollständig:** Er rechnet ohne Gruftwächter, ohne die sicheren Schlüssel (#1490) und ohne Tempo ×1,5 (#978); Silber von Gorm fehlt in beiden Ständen. Die Zeilen *Schlüssel* und *Silber* sind deshalb zu niedrig.
+
+**Beute-Bericht (`SilverAndAsh.LootReport`, Seeds 1..1000, alles eingesammelt; gibt es erst seit 0.13.0, also ohne Vorher):** Schlüssel im Mittel 4,46 (0 bis 12; 1,89 von Gegnern, 2,57 aus geräumten Räumen), verschlossene Kisten 1,83, kein Lauf mit weniger Schlüsseln als Schlössern in den Schatzräumen. Silber 222 (97 Gegner, 125 Gorm). Blutfläschchen 8,87. Ausrüstung: 3 Stücke in 156, 4 Stücke in 844 Läufen.
+
+**Bot `fight`, Seeds 1..40, beide Stände mit demselben Seed-Satz** (Kampfverhalten des Bots seit 0.13.0 gleich; er zieht nicht, wählt keine Waffe, kennt Keule, Gewehr, Donnerbüchse und Messer nicht und **greift den Gruftwächter nicht an**). 0 Befunde, kein Sieg, Gorm erreicht: 5 von 200 Läufen vorher, 4 von 200 nachher.
+
+| Waffe | Median / Mittel Kampfräume 0.13.0 | 0.14.0 | Differenz je Seed (± Standardfehler) | Median Dauer |
+|---|---|---|---|---|
+| Silberklinge | 3,0 / 2,70 | 3,0 / 3,12 | +0,42 ± 0,29 | 59,6 → 58,8 s |
+| Pistole | 3,0 / 2,42 | 3,0 / 2,70 | +0,28 ± 0,25 | 55,2 → 58,6 s |
+| Jägeraxt | 3,0 / 3,27 | 3,0 / 2,88 | −0,40 ± 0,21 | 65,0 → 50,3 s |
+| Peitsche | 3,0 / 3,12 | 3,0 / 2,62 | −0,50 ± 0,26 | 64,8 → 51,4 s |
+| Pflockarmbrust | 2,0 / 2,30 | 2,0 / 2,25 | −0,05 ± 0,27 | 63,4 → 61,5 s |
+
+Keine Differenz liegt über zwei Standardfehlern. Die Zahlen aus Runde 5 (Seeds 1..20, Stand 01.12., teils nicht ausgewertet) sind nur grob vergleichbar; der Vergleich oben ersetzt sie.
+
+**Bot `all`, Seeds 1..6:** 0 Befunde, Exit 0.
+
+**`runs.log`** (nur gelesen, 100 Zeilen, letzter Eintrag 11.12. 21:08): seit 0.13.0 24 Läufe, 11 gewonnen (Median 11:44, 6:09 bis 13:45), 12 verloren (Median 2:43), 1 abgebrochen. **Alle stammen von Ständen vor #1304, #1043, #1046, #1016 und #978** und sagen über 0.14.0 nichts.
+
+#### Auffälligkeiten
+
+**Gemessen (Zählung über erzeugte Ebenen oder Bot):**
+1. **Der Gruftwächter kommt selten vor:** 169 von 1000 Ebenen haben einen (zusammen 217), 831 keinen. Er braucht einen Kampfraum höchstens zwei Schritte vor dem Bossraum, dort liegen meist Gang, Schatz- oder Geheimraum. Schon bei PR #942 vom Tester für „die nächste Balancing-Runde“ vermerkt. Seeds mit Wächter: 1 (zwei), 18, 37, 38, 42, 44, 63, 64. Steht als #1518.
+2. **Pflockarmbrust:** ausgeteilter Schaden des Bots +61 % (1606 → 2583), geräumte Räume unverändert.
+3. Axt und Peitsche enden beim Bot früher (etwa 14 s); Ursache nicht untersucht.
+
+**Gerechnet (Report, Beute-Bericht):**
+- **Weniger Heilung:** 285 → 222 (−22 %), weil Kisten keine Fläschchen mehr geben. Der Gruftwächter gleicht das nur in 17 % der Ebenen etwas aus.
+- **Weniger Silber:** ohne Gorm etwa −70 % (323 → 96), mit Gorm grob −50 %.
+- **Weniger Schlüssel, weniger Kisten:** Schlösser bleiben im Mittel gedeckt (4,46 gegen 2,81), einzelne Ebenen nicht.
+- **Zeit:** Der Report sieht keine Änderung; er kann Tempo ×1,5 nicht sehen.
+
+**Vermutet (nicht gemessen):** Ein echter Lauf ist durch #978 kürzer als die 11 min des Reports. Der Bosskampf ist durch den Sturmangriff schwerer, durch Combo und überspringbaren Kettenschwung leichter; welches überwiegt, zeigt kein Bot, weil keiner Gorm besiegt.
+
+#### Offen und vorläufig
+- **Alle geänderten Werte sind vorläufig**, soweit der Spieltest sie nicht bestätigt.
+- **Häufigkeit des Gruftwächters** (`difficulty.cryptWardenRoomsBeforeBoss`): steht als #1518. Vor dem Release 0.14.0 ändert die Leitung nichts (vorläufig); danach entscheidet das Urteil des Menschen, wie oft er kommen soll.
+- **Werkzeug-Lücken:** Report ohne Gruftwächter, sichere Schlüssel und Tempo; `fight` greift den Wächter nicht an und führt fünf Waffen nicht.
+- **Gorm, Items, Combo, Statuseffekte:** weder per Bot noch per Report gemessen.
+
 ### Zwischenschritt – 23.12.2026 (#1269, Musik hinter dem Levelaufstieg-Fenster, vorläufig)
 
 **Anlass:** Issue #1269 und das Urteil des Menschen vom 20.12.2026: „Ja, sie soll auch etwas dumpfer werden.“ Nur Ton, keine Kampfwerte. **Vorläufig, Urteil des Menschen offen.**
