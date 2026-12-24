@@ -73,20 +73,7 @@ Wirft das Spiel in einem Szenario eine Ausnahme, wird daraus ein Befund mit Szen
 
 ### PR gegen `main` vergleichen
 
-Weil die Zähler ohne Zeiten ausgegeben werden, lassen sich zwei Läufe direkt vergleichen. Den Stand von `main` holt man in einen zweiten Arbeitsordner (*Worktree*: ein weiterer ausgecheckter Stand desselben Repositorys):
-
-```
-git fetch origin
-git worktree add tmp/vergleich-main origin/main
-dotnet run --project tmp/vergleich-main/tools/SilverAndAsh.BotRun -c Release -- arena --repo tmp/vergleich-main > tmp/main.txt
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- arena > tmp/pr.txt
-git diff --no-index tmp/main.txt tmp/pr.txt
-git worktree remove tmp/vergleich-main
-```
-
-Der zweite Arbeitsordner und die beiden Ausgaben liegen unter `tmp/` im eigenen Arbeitsordner, nicht daneben und nicht in `%TEMP%` (Issue #1442); `tmp/` nie committen. Solange `main` das Werkzeug noch nicht hat, geht das erst nach dem Merge von #573.
-
-Ein Agent, der selbst schon in einem Worktree arbeitet, legt keinen zweiten an. Er holt den Stand von `main` für einzelne Dateien mit `git checkout origin/main -- <pfad>`, lässt den Modus laufen und holt seinen eigenen Stand mit `git checkout HEAD -- <pfad>` zurück.
+Dafür gibt es `tools/core_vergleich.py`, siehe [Alt gegen neu vergleichen](#alt-gegen-neu-vergleichen-toolscore_vergleichpy). Die Zähler stehen ohne Zeiten da, deshalb lassen sich zwei Läufe Zeichen für Zeichen vergleichen.
 
 ### Kampf-Bot (`fight`)
 
@@ -213,6 +200,60 @@ Der Bot ändert nichts am Spielcode. Zwei Dinge sind im Core aber `internal` und
 Ändert jemand diese Stellen im Core, bricht der Bot laut ab (Exit-Code `2`, Meldung „… is not in SilverAndAsh.Core any more“) statt still etwas anderes zu prüfen. Nur die Versuchszählung fällt weich aus: Dann fehlt die Verteilung, und auf der Fehlerausgabe steht ein Hinweis.
 
 Das Projekt steht in `SilverAndAsh.slnx`, damit die CI es gegen den aktuellen Core baut. Ins Spieler-Paket kommt es nicht, weil das Release nur `src/SilverAndAsh.Game` veröffentlicht.
+
+## Alt gegen neu vergleichen (`tools/core_vergleich.py`)
+
+Die Frage „Verhält sich das Spiel ohne die neue Funktion genauso wie vorher?“ beantwortet ein Aufruf aus dem Repository-Ordner (Issue #1496):
+
+```
+git fetch origin
+python tools/core_vergleich.py
+```
+
+Er vergleicht `origin/main` (*alt*) mit dem **Arbeitsstand** (*neu*: alles, was gerade auf der Platte liegt, auch Ungespeichertes). Beide Stände werden als Kopie unter `tmp/vergleich/` gebaut, also ohne zweiten Worktree, ohne die `bin`-Ordner des Repositorys anzufassen und ohne etwas nach `C:` zu schreiben (`TEMP` zeigt während des Laufs in den Arbeitsordner). Der Ordner wird am Ende entfernt, auch nach einem Fehler oder Strg+C. Wird das Werkzeug hart beendet, enden seine Prozesse mit, und der nächste Aufruf räumt den liegengebliebenen Ordner weg.
+
+**Ergebnis:**
+
+```
+gleich: 224 Laeufe (Modus x Seed: fight 6, prints 200, boss 6, death 6, knives 6)
+```
+
+```
+UNTERSCHIED in 2 von 27 Auftraegen; verglichen: 224 Laeufe (...)
+  fight seed 2, Zeile 1 (3 Zeilen verschieden):
+    alt: seed 2 Pistol: LOST after ...
+    neu: seed 2 Pistol: WON after ...
+Einzelheiten: ...\tmp\vergleich\bericht.txt
+```
+
+**Exit-Code:** `0` gleich, `1` Unterschied, `2` Fehler oder Abbruch ohne Aussage (Bau gescheitert, Bot endet mit einem anderen Code als 0 oder 1 oder ohne `SUMMARY`, Zeitgrenze, falscher Aufruf). Die Einzelheiten stehen in `tmp/vergleich/bericht.txt` (höchstens 200 KB, je Lauf des Werkzeugs neu).
+
+| Option | Wirkung |
+|---|---|
+| `--alt <commit>` | Vergleichsstand, Standard `origin/main`. `--alt merge-base` nimmt den gemeinsamen Stand mit `origin/main`: richtig, wenn `main` seit dem Abzweigen weitergegangen ist (das Werkzeug weist darauf hin). |
+| `--neu <commit>` | Statt des Arbeitsstands ein Commit, ohne Checkout. Einen PR prüfen: `git fetch origin pull/<nr>/head`, dann `--neu FETCH_HEAD --alt merge-base`. |
+| `--modi a,b` / `--modi alle` | Bot-Modi. Standard: `fight,prints,boss,death,knives` (Seeds 1..6, `prints` 1..200). Gemessen am 24.12.2026 bei 100 % CPU-Last: 46 s Bauen und gut 3 Minuten Laufen; auf freiem Rechner ist nach den Zeiten in der Tabelle oben etwa eine Minute Laufen zu erwarten (nicht gemessen). `alle` dauert ein Mehrfaches. |
+| `--seeds 1..20` | Seeds für alle gewählten Modi. |
+| `--waffe whip` | Nur diese Waffe im Modus `fight`. |
+| `--setze name=wert` | Ändert einen Wert der `balance.json` **nur in der Kopie des neuen Stands**, z. B. `--setze player.dashDistance=4` (mehrfach möglich). So fragt man „gleich wie vorher, wenn der neue Wert auf 0 steht?“, ohne eine Datei anzufassen. |
+| `--bot alt` / `--bot neu` | Beide Stände mit demselben Bot spielen. Standard: jeder mit seinem eigenen; ändert der PR den Bot, weist das Werkzeug darauf hin. |
+| `--prozesse 4` | Läufe nebeneinander (Standard höchstens 4). Gebaut wird immer mit `-m:2`. |
+| `--zeitlimit 900` | Sekunden je Lauf. |
+| `--repo <ordner>` | Anderer Arbeitsordner (Standard: der aktuelle). |
+
+**Was „gleich“ heißt:** Auf den gefahrenen Wegen gab es keinen Unterschied, nicht mehr. Der Bot spielt Ebene 0 einfach und immer gleich; was er nie erreicht (rissige Wände, seltene Gegenstände, ein Weg, den er nicht geht), ist damit nicht belegt. Trifft kein Modus die geänderte Stelle, braucht es eigene Fragen.
+
+### Eigene Fragen an beide `Core.dll` (`--frage`)
+
+Für Fragen, die der Bot nicht stellt (Lauf, Strahl, Sicht, Wegfindung …), schreibt man ein kleines C#-Programm. Das Werkzeug baut es zweimal, gegen die alte und die neue `Core.dll`, lässt beide laufen und vergleicht die Ausgabe Zeile für Zeile:
+
+```
+python tools/core_vergleich.py --frage tools/core_vergleich_beispiel.cs -- 1 50
+```
+
+Was hinter `--` steht, bekommt das Programm als Argumente. Vorlage mit den Regeln (Arbeitsverzeichnis ist der jeweilige Stand, keine Zeiten ausgeben, bei Millionen Fragen Prüfsummen je Seed): `tools/core_vergleich_beispiel.cs`. `--frage` nimmt auch einen Ordner mit mehreren `.cs`-Dateien. Das Programm darf auch lesen, was `Core` für sich behält (`internal`). Eigene Programme liegen unter `tmp/`; was wiederkehrt, kommt nach `tools/`. Fragt das Programm etwas, das es nur in einem der beiden Stände gibt, scheitert dessen Bau (Exit-Code `2`).
+
+**Prüfung des Werkzeugs:** `python tools/core_vergleich.tests.py`.
 
 ## Gegenprobe (`tools/gegenprobe.sh`)
 
