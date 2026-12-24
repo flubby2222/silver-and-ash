@@ -1,19 +1,23 @@
 # Gegner
 
-Die Gegner im Spiel, wie sie sich heute verhalten. Gorm hat eine eigene Seite: [Gorm](gorm.md). Werte stehen mit Schlüssel in [assets/balance.json](../../assets/balance.json), ohne Zahl; Trefferwirkungen in [Trefferzustände](trefferzustaende.md) und [Statuseffekte](statuseffekte.md).
+Die Gegner im Spiel, wie sie sich heute verhalten und wie sie aussehen. Gorm hat eine eigene Seite: [Gorm](gorm.md). Werte stehen mit Schlüssel in [assets/balance.json](../../assets/balance.json), ohne Zahl; Trefferwirkungen in [Trefferzustände](trefferzustaende.md) und [Statuseffekte](statuseffekte.md), die Lebensbalken im Einzelnen auf der Seite [HUD](hud.md).
 
-Gelesen wurden die Zustandsabläufe in [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs), [Bat.cs](../../src/SilverAndAsh.Core/Gameplay/Bat.cs) und [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs), [EnemyVariants.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyVariants.cs) und das Anlegen der Figuren in [WorldBuilder.cs](../../src/SilverAndAsh.Core/Gameplay/WorldBuilder.cs). Stand der Prüfung 2026-12-14.
+Gelesen wurden die Zustandsabläufe in [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs), [Bat.cs](../../src/SilverAndAsh.Core/Gameplay/Bat.cs), [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs) und [CryptWarden.Ring.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.Ring.cs), [EnemyVariants.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyVariants.cs), das Anlegen der Figuren in [WorldBuilder.cs](../../src/SilverAndAsh.Core/Gameplay/WorldBuilder.cs) und die genannten Darstellungs-Dateien. Stand der Prüfung 2026-12-14 (Verhalten), 2026-12-24 (Klassen, Ring, Darstellung).
 
 ## Gemeinsam (ist so)
 
 - Ein Gegner wartet (`Lurking`), bis er einen lebenden Spieler sieht oder getroffen wird; ein Treffer weckt ihn auch, wenn er den Angreifer nie gesehen hat (`_alerted`, gesetzt in `TakeDamage`). Sichtweite: `balance:ghoul.sightRange`, `balance:bat.sightRange`, `balance:cryptWarden.sightRange`. Ghul und Gruftwächter messen sie entlang des Bodens, brauchen aber freie Sicht ([EnemySteering.CanSee](../../src/SilverAndAsh.Core/Gameplay/EnemySteering.cs); die Messung selbst: ungeprüft).
-- Stirbt der angepeilte Spieler, kehrt der Gegner in den Wartezustand zurück.
+- Stirbt der angepeilte Spieler, kehrt der Gegner in den Wartezustand zurück (der Gruftwächter erst nach seiner Erholung).
 - Betäubt (Stun) stehen Ghul und Gruftwächter still; ein Ausholen wird abgebrochen. Bei der Fledermaus werden Kreischen und Sturzflug abgebrochen (siehe [Trefferzustände](trefferzustaende.md)). Grabeskälte (GraveChill) verlangsamt den Ghul und den Gruftwächter; bei der Fledermaus bremst sie nur Kreisen und Steigen, nicht den Sturzflug (siehe unten).
 - Rückstoß: Ghul, Fledermaus und Ghul-Variante haben einen Faktor (`balance:ghoul.knockbackFactor`, `balance:bat.knockbackFactor`, `balance:variants.ghoul.knockbackFactor`). Gruftwächter und Gorm haben keinen (`Knockback => null` in [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs), [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
-- Leichen bleiben `corpseTime` Sekunden liegen (`balance:ghoul.corpseTime`, `balance:bat.corpseTime`, `balance:cryptWarden.corpseTime`).
+- Leichen bleiben `corpseTime` Sekunden liegen (`balance:ghoul.corpseTime`, `balance:bat.corpseTime`, `balance:cryptWarden.corpseTime`). Der tote Gruftwächter wird im Bild aber sofort nicht mehr gezeichnet ([CryptWardenViews.cs](../../src/SilverAndAsh.Game/Rendering/CryptWardenViews.cs)).
 - Erfahrung beim Tod: `balance:experience.ghoul`, `.bat`, `.cryptWarden` (Näheres in [Beute und Boni](beute.md)).
 
-**Klassen leicht, schwer, Boss.** Eine Gewichtsklasse gibt es im Code **nicht**. Sie ist ein Vorschlag in [docs/design/trefferzustaende.md](../design/trefferzustaende.md) ("Vorschlag, nicht entschieden"). Heute unterscheidet nur der Rückstoß-Faktor (und `null` bei Gruftwächter und Gorm) die Gegner; "leicht" und "schwer" im Text von [docs/balancing.md](../balancing.md) heißt Faktor über oder unter 1.
+## Klassen (ist so)
+
+Jeder Gegner hat eine Klasse ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)): Ghul und Fledermaus `Normal`, Ghul-Variante `Elite`, Gruftwächter `ElitePlus`, Gorm `Boss`. Die Klasse bestimmt den **Lebensbalken** ([HUD](hud.md)), nicht den Kampf.
+
+Eine **Gewichtsklasse** (leicht, schwer) für Trefferwirkungen gibt es im Code nicht: Sie steht als Vorschlag in [docs/design/trefferzustaende.md](../design/trefferzustaende.md). Wie weit ein Gegner fliegt, entscheidet nur sein Rückstoß-Faktor; "leicht" und "schwer" im Text von [docs/balancing.md](../balancing.md) heißt Faktor über oder unter 1.
 
 ## Ghul (ist so)
 
@@ -21,6 +25,12 @@ Gelesen wurden die Zustandsabläufe in [Ghoul.cs](../../src/SilverAndAsh.Core/Ga
 - Der Schlag trifft, wenn der Spieler im Moment des Zuschlagens höchstens `balance:ghoul.hitReach` entfernt ist, in einem Winkel bis `balance:ghoul.attackHalfAngle` seitlich der Blickrichtung steht, in Sicht ist und auf etwa gleicher Höhe (weniger als Körperhöhe Höhenunterschied) steht. Schaden: `balance:ghoul.attackDamage`.
 - Geschwindigkeit `balance:ghoul.speed`, Leben `balance:ghoul.maxHealth`.
 - Zonen: Kopf oder Körper; der Kopf ist der Bereich vorn oben ([Ghoul.ZoneAt](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)).
+
+### Wie er aussieht (nur Darstellung)
+
+- **Kriechen:** Er läuft nicht aufrecht, sondern kriecht tief auf Händen und Zehen; die Hände bleiben stehen, solange sie tragen ([GhoulPose.cs](../../src/SilverAndAsh.Core/Presentation/GhoulPose.cs), [GhoulGait.cs](../../src/SilverAndAsh.Core/Presentation/GhoulGait.cs)).
+- **Hieb und Erholung:** Er hebt die Arme (oben nach etwa fünf Sechsteln des Ausholens), schlägt herunter und trifft den Boden in dem Tick, in dem der Schaden fällt; dann liegt er während der Ruhe offen und setzt die Hände wieder auf ([GhoulStrike.cs](../../src/SilverAndAsh.Core/Presentation/GhoulStrike.cs)). Bricht die Haltung ab (Betäubung, das Opfer stirbt), gleitet sie in die neue ([GhoulStrikes.cs](../../src/SilverAndAsh.Core/Presentation/GhoulStrikes.cs)).
+- **Drei Tode:** Er greift noch nach vorn und fällt auf den Bauch, oder er kippt auf die Seite, oder er richtet den Kopf auf und sackt nach vorn. Nie dreimal derselbe hintereinander ([GhoulDeathChoice.cs](../../src/SilverAndAsh.Core/Presentation/GhoulDeathChoice.cs), [GhoulDeathStyle.cs](../../src/SilverAndAsh.Core/Presentation/GhoulDeathStyle.cs)). Die Leiche wird im Bild von Wänden, Bosstor und Gegenständen weggeschoben, höchstens etwa 1,2 m ([GhoulDeathPlace.cs](../../src/SilverAndAsh.Core/Presentation/GhoulDeathPlace.cs)). Das gilt für die Modelle; ohne ihre Falltabelle sinkt der Platzhalter ([GhoulViews.cs](../../src/SilverAndAsh.Game/Rendering/GhoulViews.cs)).
 
 ### Ghul-Variante
 
@@ -31,13 +41,17 @@ Ein Teil der Ghule ist stärker: größer (`balance:variants.ghoul.sizeFactor`, 
 - Zustände: `Lurking`, `Circling`, `Screeching`, `Diving`, `Rising` ([Bat.cs](../../src/SilverAndAsh.Core/Gameplay/Bat.cs)).
 - Kreisen: um den Spieler auf einem eigenen Radius zwischen `balance:bat.circleRadiusMin` und `.circleRadiusMax`, Geschwindigkeit `circleSpeed`, höchstens `flySpeed`; die Richtung wechselt nach zufälliger Zeit (`turnRoundMin`..`turnRoundMax`) und wenn sie länger an einer Wand hängt; die Höhe schwankt zwischen `circleHeightMin` und `circleHeightMax` (`bobTime`). Ohne freie Linie zum Spieler folgt sie einem Pfad.
 - Spucken: Etwa alle `balance:bat.spitInterval` Sekunden schießt sie, solange sie den Spieler sieht, ein Blutgeschoss; vorher eine Warnung von `spitWindUpTime`. Gezielt wird `balance:bat.spitAimBelowEyes` unter die Augen des Spielers. Das Geschoss selbst: `balance:bloodBolt.speed`, `.damage`, `.radius`, `.lifeTime`. Wie es fliegt und trifft (`GameWorld`, Aufruf bei `BatSpat`): ungeprüft.
+- **Warnung im Bild:** Während der Warnung schlägt sie sich in ihre Flügel wie in einen Umhang (schmal und hoch), hebt darin den Kopf und reißt ihn mit dem Schuss weit auf. Bricht die Warnung ab (Betäubung, Tod, Kreischen oder Sturzflug), gleitet die Haltung in die neue ([BatCloakPose.cs](../../src/SilverAndAsh.Core/Presentation/BatCloakPose.cs), [BatMotion.cs](../../src/SilverAndAsh.Core/Presentation/BatMotion.cs)). Nur Darstellung.
 - Sturzflug: Alle `balance:bat.diveInterval` Sekunden (nicht gleichzeitig mit einem Spucken und nur, solange sie das Ziel sieht, `Bat.CanSee`) kreischt sie `screechTime` und fliegt dann mit `diveSpeed` auf die Stelle, an der der Spieler beim Kreischen stand (Mitte des Körpers; sie zielt nicht nach). Berührt sie unterwegs einen Spieler, beißt sie (`biteDamage`) und steigt; erreicht sie das Ziel oder stößt an Stein, steigt sie ohne Biss (`BatDiveMissed`). Steigen mit `climbSpeed`.
 - Grabeskälte bremst Kreisen und Steigen; der Sturzflug selbst wird nach dem gelesenen Code nicht gebremst (`Dive` benutzt `diveSpeed` ohne `GraveChill.Pace`).
 
 ## Gruftwächter (ist so)
 
 - Er geht nur voran (`Advancing`, Geschwindigkeit `balance:cryptWarden.speed`) und holt aus, sobald das Ziel höchstens `balance:cryptWarden.attackReach` entfernt ist (`WindingUp`, immer gleich lang: `windUpTime`); Schlag in einem weiten Bogen (`swingHalfAngle` seitlich, Reichweite `hitReach`, Schaden `swingDamage`), danach Ruhe `recoverTime`, die Zeit zum Zurückschlagen.
-- Schutz: Von vorn (innerhalb `frontHalfAngle` seitlich seiner Blickrichtung) kommt von einem Treffer nur der Anteil `balance:cryptWarden.frontDamageFactor` durch, mindestens 1 Punkt; von der Seite und von hinten der volle Schaden ([CryptWarden.DamageFactorFrom](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs), `GuardBonus` in [Damage.cs](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)).
+- **Lichtring (zweiter Angriff):** Er pflanzt seinen Stab auf, der Ring kündigt sich lange an (`balance:cryptWarden.ringWindUpTime`, immer gleich) und geht dann über den Radius `balance:cryptWarden.ringRadius` aus. Jeder lebende Spieler darin, den er sieht und der nicht höher als `balance:cryptWarden.ringHeight` über ihm ist (ein Sprung rettet), bekommt `balance:cryptWarden.ringDamage`. Jeder andere lebende, aufgetauchte Gegner darin, den er sieht, bekommt `balance:cryptWarden.ringHeal` Leben zurück, nie über das Höchste; Gorm nicht, er selbst auch nicht. Danach die gleiche Ruhe wie nach dem Schlag.
+- **Wann der Ring kommt:** Das Ziel ist höchstens `balance:cryptWarden.ringTriggerRange` entfernt, und seit dem letzten Ring (oder dem Aufwachen) sind `balance:cryptWarden.ringInterval` Sekunden vergangen; steht ein verletzter Gegner im Ring, reicht `balance:cryptWarden.ringIntervalHurtAllies`. Er hat Vorrang vor dem Schlag. Betäubung oder Tod während der Ankündigung heißt: kein Ring.
+- Schutz: Von vorn (innerhalb `frontHalfAngle` seitlich seiner Blickrichtung) kommt von einem Treffer nur der Anteil `balance:cryptWarden.frontDamageFactor` durch, mindestens 1 Punkt; von der Seite und von hinten der volle Schaden ([CryptWarden.DamageFactorFrom](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs), `GuardBonus` in [Damage.cs](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)). Er hat keine Kopfzone.
+- **Im Bild:** Beim Ausholen leuchtet das Auge rot, der Schlag ist ein seitlicher Schwung mit der Laterne ([CryptWardenSwing.cs](../../src/SilverAndAsh.Core/Presentation/CryptWardenSwing.cs)). Ein Waffentreffer lässt ihn kurz aufblitzen und zurückzucken, Brandschaden nicht ([CryptWardenReactions](../../src/SilverAndAsh.Core/Presentation/CryptWardenReactions.cs)). Der Ring ist noch ein **Platzhalter**: ein gestrichelter Kreis am Boden, der heller wird ([CryptWardenRingMarker.cs](../../src/SilverAndAsh.Game/Rendering/CryptWardenRingMarker.cs)).
 - Leben `balance:cryptWarden.maxHealth`. Er erscheint laut Kommentar in balance.json nur in den Räumen kurz vor Gorm (`balance:difficulty.cryptWardenRoomsBeforeBoss`; wie das Level das umsetzt: ungeprüft, siehe [Level und Räume](level.md)).
 
 ## Trainingspuppe
@@ -46,11 +60,12 @@ Ein Teil der Ghule ist stärker: größer (`balance:variants.ghoul.sizeFactor`, 
 
 ## Auftauchen und Zahl (ist so, teilweise)
 
-Gegner tauchen beim Betreten eines Kampfraums aus dem Boden (`Emergence`, `balance:difficulty.emergeTime`; siehe [Level und Räume](level.md)). Wie viele Gegner ein Raum bekommt, regelt ein Budget (`balance:difficulty.budgetNear`, `.budgetFar`, `.ghoulCost`, `.batCost`, `.cryptWardenCost`); die Rechnung dahinter wurde nicht gelesen (ungeprüft).
+Gegner tauchen beim Betreten eines Kampfraums aus dem Boden oder von der Decke (`Emergence`, `balance:difficulty.emergeTime`; siehe [Level und Räume](level.md)). Wer näher als `balance:difficulty.playerDistance` an einem Spieler auftauchen würde, taucht in einer anderen Zelle auf ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs)). Wie viele Gegner ein Raum bekommt, regelt ein Budget (`balance:difficulty.budgetNear`, `.budgetFar`, `.ghoulCost`, `.batCost`, `.cryptWardenCost`); die Rechnung dahinter wurde nicht gelesen (ungeprüft).
 
 ## Ungeprüft
 
-- Trefferzonen und Körperformen von Fledermaus und Gruftwächter (`ZoneAt`, `ShotBodies`).
+- Trefferzonen und Körperformen der Fledermaus (`ZoneAt`, `ShotBodies`).
 - Flug und Einschlag des Blutgeschosses.
 - Budget, Gewichte und Platzierung der Gegner im Raum.
 - Wegsuche ([EnemySteering](../../src/SilverAndAsh.Core/Gameplay/EnemySteering.cs)) im Einzelnen.
+- Sturz und Leiche der Fledermaus im Bild.
