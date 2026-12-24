@@ -1,0 +1,111 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Tests.Presentation;
+
+/// <summary>The hit reaction of the bat (issue #1022, variant A: the wings flip over like an umbrella).</summary>
+public class BatRecoilPoseTests
+{
+    private const float Tick = SimulationClock.SecondsPerTick;
+
+    private static readonly Level Hall = LevelParser.Parse(string.Join('\n',
+        "#######", "#..P..#", "#.....#", "#.....#", "#.....#", "#.....#", "#.....#", "#..B..#", "#######"));
+
+    private static readonly BatAngles Flying = BatPose.Posture(BatStance.Hovering, 1.3f).Angles;
+
+    [Fact]
+    public void In_the_tick_of_the_hit_the_wings_are_flipped_and_it_is_thrown_back()
+    {
+        var recoils = new HitRecoils(HitRecoilProfile.Bat);
+        recoils.Hit(1, Weapon.Pistol, new Vector3(0f, 0f, 3f), 0f);
+        var (turns, thrown) = Pose(Show(recoils));
+        var unhit = Unhit();
+
+        // The inner wing: up and back by far more than a tick of the wing beat.
+        var tip = new Vector3(0.4f, 0f, 0f);
+        Assert.Contains(Enumerable.Range(0, turns.Length), part => Vector3.Distance(
+            Vector3.Transform(tip, turns[part]), Vector3.Transform(tip, unhit[part])) > 0.15f);
+        Assert.InRange(thrown.Move.Z, -0.08f, -0.06f);
+        Assert.InRange(thrown.Move.Y, -0.05f, -0.03f);
+    }
+
+    [Fact]
+    public void It_goes_back_into_its_wing_beat_without_a_jump()
+    {
+        var recoils = new HitRecoils(HitRecoilProfile.Bat);
+        recoils.Hit(1, Weapon.Pistol, new Vector3(3f, 0f, 0f), 0f);
+        var (turns, thrown) = Pose(Show(recoils));
+        var tick = 1;
+        for (; tick < 40; tick++)
+        {
+            var frame = Show(recoils);
+            if (!frame.Active)
+            {
+                break;
+            }
+
+            var (next, nextThrown) = Pose(frame);
+            Assert.True(Farthest(turns, next) < 0.13f, $"Tick {tick}: {Farthest(turns, next)} m.");
+            Assert.InRange(MathF.Abs(nextThrown.RollDegrees - thrown.RollDegrees), 0f, 8f);
+            Assert.InRange(Vector3.Distance(nextThrown.Move, thrown.Move), 0f, 0.02f);
+            (turns, thrown) = (next, nextThrown);
+        }
+
+        Assert.InRange(tick, 14, 20);
+        Assert.True(Farthest(turns, Unhit()) < 0.05f, "It ends away from the wing beat.");
+    }
+
+    // Screeching, diving and spitting it announces or does something: no reaction then.
+    [Fact]
+    public void Only_while_it_hovers_does_it_react()
+    {
+        var balance = Balance.Default with { Player = Balance.Default.Player with { MaxHealth = 100_000 } };
+        var seen = new HashSet<string>();
+        for (var seed = 1; seed <= 6 && seen.Count < 4; seed++)
+        {
+            var world = new GameWorld(Hall, seed, balance);
+            var bat = world.Bats[0];
+            for (var tick = 0; tick < 1800; tick++)
+            {
+                world.Tick(PlayerInput.None);
+                var doing = bat.State == BatState.Screeching ? "screeching"
+                    : bat.State == BatState.Diving ? "diving"
+                    : bat.SpitWindUpProgress > 0f ? "spitting"
+                    : "hovering";
+                seen.Add(doing);
+                Assert.Equal(doing == "hovering", BatRecoilPose.Reacts(bat));
+            }
+
+            bat.TakeDamage(10_000, []);
+            Assert.False(BatRecoilPose.Reacts(bat));
+        }
+
+        Assert.Equal(["diving", "hovering", "screeching", "spitting"], seen.Order());
+    }
+
+    private static RecoilFrame Show(HitRecoils recoils) =>
+        recoils.Show(1, Vector3.Zero, 0f, Tick, free: true, canTurn: true, dead: false);
+
+    private static (Matrix4x4[] Turns, BatRecoil Recoil) Pose(RecoilFrame frame)
+    {
+        var turns = new Matrix4x4[BatPose.Parts.Count];
+        var recoil = BatRecoilPose.Pose(Flying, frame, turns);
+        return (turns, recoil);
+    }
+
+    private static Matrix4x4[] Unhit()
+    {
+        var turns = new Matrix4x4[BatPose.Parts.Count];
+        BatPose.Turns(Flying, turns);
+        return turns;
+    }
+
+    private static float Farthest(Matrix4x4[] from, Matrix4x4[] to)
+    {
+        var tip = new Vector3(0.4f, 0f, 0f);
+        return Enumerable.Range(0, from.Length).Max(part => Vector3.Distance(Vector3.Transform(tip, from[part]), Vector3.Transform(tip, to[part])));
+    }
+}

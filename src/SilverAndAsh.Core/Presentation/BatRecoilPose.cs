@@ -1,0 +1,45 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+
+namespace SilverAndAsh.Core.Presentation;
+
+/// <summary>What the hit reaction adds to the bat's figure: rolled about its long axis (degrees) and moved in its own space.</summary>
+public readonly record struct BatRecoil(float RollDegrees, Vector3 Move);
+
+/// <summary>
+/// The hit reaction of the bat (issue #1022, variant A of the probe: the wings flip over like an umbrella in a gust, the nose
+/// comes up) on top of the angles it has anyway - the wing beat goes on underneath. Its times are <see cref="HitRecoilProfile.Bat"/>.
+/// </summary>
+public static class BatRecoilPose
+{
+    private const float Roll = -25f;
+    private const float KickRoll = 18f;
+    private const float KickInnerUp = 20f;
+    private const float KickHead = 15f;
+    private const float Push = 0.07f;
+    private const float Drop = 0.04f;
+    private const float KickDrop = 0.03f;
+
+    private static readonly BatAngles Umbrella = new(35f, 25f, -35f, 55f, -60f, 15f, 10f);
+
+    /// <summary>Whether <paramref name="bat"/> reacts to a hit now: not while it screeches, dives or spits.</summary>
+    public static bool Reacts(Bat bat)
+    {
+        ArgumentNullException.ThrowIfNull(bat);
+        return !bat.IsDead && BatMotion.StanceOf(bat) == BatStance.Hovering && bat.SpitWindUpProgress <= 0f;
+    }
+
+    /// <summary>
+    /// Writes the turns of the parts for the posture's <paramref name="angles"/> thrown by the hit of <paramref name="frame"/>
+    /// and returns how the figure is rolled and moved.
+    /// </summary>
+    public static BatRecoil Pose(BatAngles angles, in RecoilFrame frame, Span<Matrix4x4> turns)
+    {
+        var (body, head, kick, side) = (frame.Body, frame.Head, frame.Kick, frame.Side);
+        var p = frame.Push.LengthSquared() > 1e-8f ? Vector3.Normalize(frame.Push) : -Vector3.UnitZ;
+        var thrown = BatAngles.Blend(angles, Umbrella, body) with { Head = float.Lerp(angles.Head, Umbrella.Head, head) };
+        BatPose.Turns(thrown with { InnerUp = thrown.InnerUp + (kick * KickInnerUp), Head = thrown.Head + (kick * KickHead) }, turns);
+        var move = (p * (Push * body)) + new Vector3(0f, -(Drop * body) - (KickDrop * kick), 0f);
+        return new BatRecoil((Roll * p.X * body) + (KickRoll * side * kick), move);
+    }
+}

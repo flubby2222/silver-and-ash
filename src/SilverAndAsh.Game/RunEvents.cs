@@ -1,5 +1,6 @@
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Rendering;
 
@@ -24,6 +25,23 @@ internal sealed class RunEvents
     /// <summary>Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.</summary>
     public RunMusic Music { get; } = new();
 
+    // The body of a hit enemy reacts (issue #1022), turned to the player who hit it - whoever that is. After the event of the
+    // hit itself, which both views hear first (TargetHitBy follows it in the same tick).
+    private void ShowRecoil(GameEvent gameEvent)
+    {
+        if (gameEvent is not TargetHitBy hit
+            || session.GameWorld.Players.FirstOrDefault(player => player.Id == hit.PlayerId) is not { } attacker)
+        {
+            return;
+        }
+
+        var lead = HitStopSettings.IsMelee(hit.Weapon)
+            ? HitStop.SecondsToImpact(attacker.Melee, attacker.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick)
+            : 0f;
+        session.GhoulView.OnHit(hit, attacker.Position, lead);
+        session.BatView.OnHit(hit, attacker.Position, lead);
+    }
+
     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world
     // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
     public void Read(bool worldWentOn = true)
@@ -33,6 +51,7 @@ internal sealed class RunEvents
         {
             session.DummyView.OnEvent(gameEvent, session.Player.Position);
             session.GhoulView.OnEvent(gameEvent);
+            ShowRecoil(gameEvent);
             session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
