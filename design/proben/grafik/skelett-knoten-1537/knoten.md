@@ -8,7 +8,7 @@ Verbindlich für #1537 (Modell), #1538 (Bewegungen) und #1264 (Tod). Achsen wie 
 | 1 | `brust` | `becken` | 0, 0.985, −0.030 | Kreuzbein: Fuß der Wirbelsäule; mit Rippen, Schlüsselbein, Schulterblatt, Bandelier |
 | 2 | `hals` | `brust` | 0, 1.490, −0.045 | Halsansatz |
 | 3 | `schaedel` | `hals` | 0, 1.7022, 0.0477 | Schädelbasis (oberes Ende des Halses) |
-| 4 | `kiefer` | `schaedel` | 0, 1.7211, 0.0708 | Kiefergelenk |
+| 4 | `kiefer` | `schaedel` | 0, 1.7169, 0.0708 | Kiefergelenk |
 | 5 | `oberarm_r` | `brust` | −0.210, 1.500, 0.030 | Schulter |
 | 6 | `unterarm_r` | `oberarm_r` | −0.1872, 1.3101, 0.2345 | Ellbogen |
 | 7 | `hand_r` | `unterarm_r` | −0.0110, 1.3050, 0.4520 | Handgelenk; **vordere Hand am Schaft** |
