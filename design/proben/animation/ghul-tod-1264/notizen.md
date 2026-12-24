@@ -31,5 +31,7 @@ Im letzten lebenden Bild steht ein Fuß bis 12 mm im Boden. Die Probe hob ihn im
 ## Offen
 
 - **Stufen:** Der Weg aus dem Stein kennt keine Bodenhöhen; an einer Stufe von 0,25 m steckten Glieder bis 253 mm darin. Heute hat keine Raumvorlage eine Stufe.
-- **Portalsteine, Kisten, andere Leichen und Spieler** kennt er auch nicht.
+- **Portalsteine, Kisten, andere Leichen und Spieler** kennt er auch nicht. Stirbt ein Ghul vor einer Kiste, kann der Kopf darin versinken.
 - **Vorspringende Ecke:** bis 67 mm Rest, wenn die Ecke zwischen zwei Hüllpunkte fällt.
+- **Starker Ghul quer im 2 m breiten Gang oder in der Tür:** Sein Körper passt dort nicht hinein, der Weg aus dem Stein kann das nicht lösen. Gestellt steckt er am Ende bis 82 cm im Stein; bei einer Verfolgung um Ecken kommt es selten vor, höchstens 18 cm. Die 67 mm oben gelten dafür nicht.
+- **Beute:** Sie schwebt weiter am Todesort. Der Schlüssel des starken Ghuls ist bei Tod B etwa 2 s lang fast verdeckt, bis die Leiche verschwindet; aufheben lässt er sich trotzdem.
