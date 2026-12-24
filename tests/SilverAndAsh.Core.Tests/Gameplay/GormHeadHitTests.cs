@@ -15,10 +15,15 @@ public class GormHeadHitTests
 {
     private static readonly int Second = SimulationClock.TicksPerSecond;
 
-    private static GameWorld WorldWithGormAboutToStrike()
+    private static GameWorld WorldWithGormAboutToStrike(WeaponKind? weapon = null)
     {
         var world = GormHallWorld(balance: Tough);
         EnterGormHall(world);
+        if (weapon is { } kind)
+        {
+            world.Player.Equip(0, kind);
+        }
+
         Assert.True(
             RunUntil(world, PlayerInput.None, 60 * Second, w => w.Gorm is { State: GormState.WindingUp, Attack: GormAttack.Hammer, StateProgress: >= 0.6f }),
             "Gorm never wound up his hammer.");
@@ -79,20 +84,15 @@ public class GormHeadHitTests
         Assert.True(atHead > atBody, $"{weapon}: {atHead} at the head, {atBody} at the body.");
     }
 
-    // The damage of the first hit of one shot of `weapon` from 4 m in front of him at `target`.
+    // The damage of the first hit of one shot of `weapon` from 3 m in front of him at `target`, fired while his head is
+    // still far back.
     private static int DamageAimingAt(WeaponKind weapon, Func<Gorm, Vector3> target)
     {
-        var world = WorldWithGormAboutToStrike();
+        var world = WorldWithGormAboutToStrike(weapon);
         var gorm = world.Gorm!;
         var player = world.Player;
-        player.Equip(0, weapon);
-        for (var tick = 0; tick < Second / 4; tick++)
-        {
-            world.Tick(PlayerInput.None);
-        }
-
         var point = target(gorm);
-        player.PlaceAt((point + (gorm.Facing * 4f)) with { Y = gorm.Position.Y });
+        player.PlaceAt((point + (gorm.Facing * 3f)) with { Y = gorm.Position.Y });
         var aim = point - player.EyePosition;
         var yaw = MathF.Atan2(aim.X, aim.Z);
         var pitch = MathF.Asin(aim.Y / aim.Length());
