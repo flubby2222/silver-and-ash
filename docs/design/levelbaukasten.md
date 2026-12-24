@@ -8,7 +8,8 @@ Issue #1010. Stand 2026-12-22. Die Entscheidungen hat der Mensch am 22.12. im Gr
 - Räume bauen wir von Hand, der Zufall wählt nur aus. Nie zweimal dasselbe Konzept nacheinander.
 - Kampfraum: je Tür eine ruhige Eingangszone, mindestens zwei Türplätze, 6 × 6 m freie Fläche. Jede Ebene hat einen Rundweg.
 - Höhen: Kampfräume 6 m, Nebenräume 3,5 bis 4,5 m, zwei Ebenen 8 m. Hinauf nur über Treppen.
-- Props stehen in Zonen, alles ergibt statisch Sinn, jeder Raum wird zuerst ohne Props gespielt.
+- Große Props stehen fest in der Raumvorlage, die kleinen in Zonen; alles ergibt statisch Sinn, jeder Raum wird zuerst ohne Props gespielt.
+- Jedes Licht im Raum hat eine sichtbare Quelle.
 - Zuerst kommen **Der Ring**, **Zwei Kammern** und die **Halle mit Empore**.
 - Vieles davon gibt es noch nicht: Unten steht getrennt, was es heute gibt und was mit welchem Issue kommt.
 
@@ -41,10 +42,22 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
   - Vorläufig (Leitung), Holztreppe: Das gilt für Spieler und Gegner, die Gegner sehen hindurch, und die ganze Treppe ist durchlässig, nicht nur die Lücken zwischen den Stufen. Sie ist unzerstörbar, sonst wäre die Empore nicht mehr erreichbar.
   - Vorläufig (Leitung), Holzboden: Gegner sehen und zielen nicht hindurch, weil der Spieler sie dort auch kaum sieht.
 - **Statik:** Alles muss statisch Sinn ergeben. Keine Holzböden und Holzdecken in den Katakomben; Holzemporen und die Balken im Erdraum sind erlaubt. Gewölbefelder sind 4 × 4 oder 8 × 8 m, Säulen stehen nur an Feldecken.
+- **Große Props stehen fest** (der Mensch am 24.12.2026, [#1012](https://github.com/flubby2222/silver-and-ash/issues/1012)): „Die Props sollten glaube ich doch nicht random in den Räumen spawnen“, dann „Zumindest die großen nicht“. Sie stehen in der Raumvorlage und werden nicht per Zufall verteilt; beim Drehen und Spiegeln des Raums wandern sie mit. Das ersetzt für sie Punkt 6 des Prop-Grillings vom 17.11.2026 ([#214](https://github.com/flubby2222/silver-and-ash/issues/214)).
+  - Vorläufig (Leitung): Groß ist, was den Weg versperrt oder Deckung gibt (etwa Sarg, Sarkophag, Altar, Statue, Strohbett, Käfig, Karren, Regal, Betbank, Kamin, Kohlebecken, Tisch, Kisten- und Fassstapel, Fass). Kleines (etwa Eimer, Urne, Krug, Kürbis, Bücherstapel, Kerzen, Knochen, Spinnweben) darf je Lauf wechseln, aber nur auf von Hand gesetzten Plätzen; der Seed entscheidet. Abwechslung bei den großen Stücken kommt aus mehreren Vorlagen.
 - **Prop-Zonen:** klein, 2 × 2 m oder 2 × 4 m, ausgerichtet an Wand, Ecke oder frei. Deckungszonen sind immer gefüllt, Zierzonen dürfen leer bleiben.
 - **Zerbrechen:** Holz und Ton zerbrechen durch Nah- und Fernkampf, Stein nie (Ausnahme, vorläufig: die Holztreppe zur Empore). Danach ist der Weg frei, selten liegt etwas Silber darin. Gegner zerstören vorerst nichts.
 - **Ohne Props zuerst:** Jeder Raum muss ohne Props spielbar sein und wird so zuerst gespielt.
 - **Licht und Kisten:** Das Licht passt zuerst zum Dungeon. Kisten stehen nur an besonderen Orten; dort wird die Beleuchtung eigens abgestimmt.
+- **Licht hat immer eine Quelle** (der Mensch am 24.12.2026, [#1409](https://github.com/flubby2222/silver-and-ash/issues/1409)): „Licht sollte immer auch eine Quelle haben.“
+  - Auslegung der Leitung: Jede feste Lichtquelle gehört zu einem sichtbaren Stück (Fackel, Kerze, Kohlebecken, Kamin), und das Licht sitzt an dessen Flamme. Kein Licht ohne Modell, auch nicht am Kistenplatz. Geht die Flamme aus oder zerbricht das Stück, geht das Licht aus. Ausnahme ist die Laterne des Jägers: Er trägt sie, sie ist in der Ich-Sicht nicht zu sehen.
+
+### Vorschläge, noch nicht einzeln bestätigt
+
+Drei Leitsätze für alle Räume, aus einem vom Menschen genannten Video zum Leveldesign. **Sie sind ein Vorschlag, keine Regel:** Am 24.12.2026 wurden sie nur zusammen mit der Frage nach den Raum-Konzepten vorgelegt ([#1408](https://github.com/flubby2222/silver-and-ash/issues/1408)), nicht einzeln bestätigt.
+
+- Feuerschein zeigt den Ausgang.
+- Gesperrtes sieht immer gleich aus.
+- Das Ziel ist von jeder Tür aus sichtbar.
 
 ### Umfang
 
@@ -68,7 +81,7 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 | Sperren | Wandzellen, Brunnen, stehende Kisten; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
 | Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
 | Kisten | in Schatz- und Geheimräumen, in 15 % der Kampfräume | Licht dafür (#1409) |
-| Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409) |
+| Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409), jede an einem sichtbaren Stück |
 
 ## Die vier Layout-Arten
 
