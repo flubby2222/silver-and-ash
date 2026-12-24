@@ -115,10 +115,16 @@ public static class CharacterCollision
 
         // The solids of the level the same way: a ledge a body in the air comes down on (issue #627), a cover plate it
         // bumps its head against (issue #635).
-        for (var i = 0; i < level.Solids.Count; i++)
+        // Only those of the cells the circle touches (issue #1443): everything that lies on the floor falls every tick, and a
+        // level holds more than a hundred props. One solid may be asked twice, which changes nothing.
+        foreach (var (x, z) in CellsAround(position, radius))
         {
-            floor = MathF.Max(floor, level.Solids[i].TopUnder(position, radius, stepHeight));
-            ceiling = MathF.Min(ceiling, level.Solids[i].BottomOver(position, radius, height));
+            var solids = level.SolidsInCell(x, z);
+            for (var i = 0; i < solids.Count; i++)
+            {
+                floor = MathF.Max(floor, solids[i].TopUnder(position, radius, stepHeight));
+                ceiling = MathF.Min(ceiling, solids[i].BottomOver(position, radius, height));
+            }
         }
 
         // Move with the AVERAGE speed of this tick (start speed and end speed, halved).
