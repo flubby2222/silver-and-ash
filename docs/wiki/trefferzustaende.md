@@ -80,6 +80,21 @@ Jeder Treffer, den ein Spieler landet (`TargetHitBy`, auch Fernwaffen) oder erle
 
 Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonders stört. Die Einstellung „Camera shake“ (0 bis 100 %, `cameraShake` in `settings.json`) skaliert das Wackeln der Treffer, das Beben von Gorms Brüllen und das Beben, wenn ein fallender Stein aufschlägt oder eine rissige Wand bricht ([CameraShake.cs](../../src/SilverAndAsh.Core/Presentation/CameraShake.cs), [GroundQuake.cs](../../src/SilverAndAsh.Core/Presentation/GroundQuake.cs)); bei 0 steht die Kamera still. Gedreht wird nur die Blickrichtung beim Zeichnen: Zielen, Trefferprüfung und Simulation kennen das Wackeln nicht. Das Ruckeln der Kamera bei einem erlittenen Treffer in `DamageFeedback` (feste 0,035 rad) ist dafür weggefallen.
 
+### Nur Darstellung: Zittern der großen Gegner
+
+Gorm und der starke Ghul beben bei jedem Waffentreffer (`TargetHitBy`, die ganze Figur springt kurz zur Seite und klingt ab, am Anfang dazu ein kleiner Ruck nach hinten): [EnemyTremble.cs](../../src/SilverAndAsh.Core/Presentation/EnemyTremble.cs) (Issue #1529, Werte vorläufig). Position und Trefferkörper bleiben, wo sie sind. Lebensbalken, Statuszeichen, Flammen und Reif auf dem Gegner wandern mit, die Frostscheibe am Boden nicht ([TrembleOverlays.cs](../../src/SilverAndAsh.Core/Presentation/TrembleOverlays.cs)). Die Werte stehen in `balance.json` unter `tremble` (Dauer in Ticks, Ausschlag zur Seite in Metern; 0 schaltet ab):
+
+| Treffer | Dauer | starker Ghul | Gorm |
+|---|---|---|---|
+| leicht | 14 Ticks | 7 cm | 9 cm |
+| schwer (Keule, Jagdaxt, voll aufgeladen, Gewehr) | 22 Ticks | 13 cm | 17 cm |
+
+- Die Pulse der Reinigenden Flamme lösen kein Zittern aus; ein brennender Gegner zittert also nicht dauernd.
+- Schnelle Treffer flackern nicht: ein leichtes Zittern beginnt frühestens nach 12 Ticks neu, ein schwerer Treffer unterbricht ein leichtes sofort und läuft immer aus.
+- Ein Nahkampftreffer zittert erst, wenn die Waffe angekommen ist. Das Zittern läuft während des Hit-Stops weiter.
+- Zusammen mit der Treffer-Reaktion des Ghuls (#1022): Die Reaktion dreht und beugt die Figur, das Zittern verschiebt sie nur. Wo die Reaktion den Treffer annimmt (lauern, verfolgen), entfällt der Ruck nach hinten, damit sich die beiden Stöße nicht addieren. Das alte Zucken entfällt beim starken Ghul.
+- Der gewöhnliche Ghul, die Fledermaus und der Gruftwächter zittern nicht.
+
 ## Geplant, nicht im Spiel
 
 Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Es ist **nichts davon im Code nachweisbar** (kein Treffer für ein Taumeln durch Aufladung, keinen Konter, keinen Wandschaden in `src/`).

@@ -28,6 +28,7 @@ internal sealed class HitReactionPlay
     private readonly HitStop _hold;
     private readonly GhoulStrikes _strikes = new();
     private readonly HitRecoils _recoils;
+    private readonly EnemyTremble _tremble = new(Balance.Default.Tremble);
     private HitReaction _reaction;
     private (float Phase, float Crawl) _gait;
 
@@ -66,6 +67,9 @@ internal sealed class HitReactionPlay
     public float Flinch => _reaction.EasedFlinch;
 
     public float Flash => _reaction.Flash;
+
+    /// <summary>How far the whole figure is moved by its tremble (issue #1529); zero for the ordinary ghoul.</summary>
+    public Vector3 Shake { get; private set; }
 
     /// <summary>What the view hands to the flames and the frost on its body.</summary>
     public GhoulMotion Gait { get; private set; }
@@ -115,6 +119,7 @@ internal sealed class HitReactionPlay
         }
 
         _recoils.Hit(Ghoul.Id, weapon, attacker, leadSeconds);
+        _tremble.OnEvent(new TargetHitBy(Ghoul.Id, World.Player.Id, weapon), leadSeconds);
         Draw();
     }
 
@@ -153,6 +158,7 @@ internal sealed class HitReactionPlay
         {
             var lead = HitStopSettings.IsMelee(by.Weapon) ? HitStop.SecondsToImpact(player.Melee, cooldown) : 0f;
             _recoils.Hit(by.TargetId, by.Weapon, player.Position, lead);
+            _tremble.OnEvent(by, lead);
         }
     }
 
@@ -167,6 +173,13 @@ internal sealed class HitReactionPlay
         Recoil = _recoils.Show(
             Ghoul.Id, Ghoul.Position, WorldYaw, seconds, GhoulRecoilPose.Reacts(Ghoul), !Stun.Holds(Ghoul.Status), Ghoul.IsDead);
         if (Recoil.Took)
+        {
+            _reaction = _reaction with { Flinch = 0f };
+        }
+
+        _tremble.Step(SimulationClock.SecondsPerTick);
+        Shake = _tremble.Show(Ghoul, Recoil.Yaw);
+        if (_tremble.Trembles(Ghoul))
         {
             _reaction = _reaction with { Flinch = 0f };
         }

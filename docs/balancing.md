@@ -153,7 +153,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `layout.treasureRooms` | 1 + 1 verschlossener → 2, je 50 % verschlossen | #1009 | Item-Räume |
 | `statusEffects.weaponHitChance` | Stufennamen neu, `legendary` neu 0,225 | #1305 | fünf Stufen |
 
-Dazu ohne Wirkung auf die Zahlen unten: `music.*` (#1229, #1251, #1269), `hitShake` (#1021), `coat` (#1135).
+Dazu ohne Wirkung auf die Zahlen unten: `music.*` (#1229, #1251, #1269), `hitShake` (#1021), `tremble` (#1529), `coat` (#1135).
 
 #### Messungen
 

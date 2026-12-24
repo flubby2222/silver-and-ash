@@ -239,6 +239,9 @@ public sealed record Balance
     /// <summary>How the camera shakes with the class of a hit (issue #1021). Only the picture uses it.</summary>
     public HitShakeBalance HitShake { get; init; } = new();
 
+    /// <summary>How the big enemies shake when a weapon hit lands (issue #1529). Only the picture uses it.</summary>
+    public TrembleBalance Tremble { get; init; } = new();
+
     /// <summary>How the hunter's coat swings when its wearer walks and turns (issue #1135). Only the picture uses it.</summary>
     public CoatBalance Coat { get; init; } = new();
 
@@ -338,6 +341,33 @@ public sealed record HitShakeStep
 
     /// <summary>Seconds until the shake has died down.</summary>
     public float Seconds { get; init; }
+}
+
+/// <summary>
+/// The shake of the big enemies, Gorm and the stronger ghoul, by a weapon hit (issue #1529, provisional until the playtest), for a
+/// light and a heavy hit (heavy: club, axe, a fully charged swing, the rifle). Only the picture uses it; position and hit
+/// bodies never move.
+/// </summary>
+public sealed record TrembleBalance
+{
+    /// <summary>A light hit.</summary>
+    public TrembleStep Light { get; init; } = new() { Ticks = 14, Ghoul = 0.07f, Gorm = 0.09f };
+
+    /// <summary>A heavy hit.</summary>
+    public TrembleStep Heavy { get; init; } = new() { Ticks = 22, Ghoul = 0.13f, Gorm = 0.17f };
+}
+
+/// <summary>How long and how far the big enemies shake for one class of hit (issue #1529).</summary>
+public sealed record TrembleStep
+{
+    /// <summary>Ticks of 1/60 s until the figure stands still again; 0 = no tremble.</summary>
+    public int Ticks { get; init; }
+
+    /// <summary>How far the stronger ghoul jumps to a side, in metres; 0 = it does not.</summary>
+    public float Ghoul { get; init; }
+
+    /// <summary>The same for Gorm.</summary>
+    public float Gorm { get; init; }
 }
 
 /// <summary>Skills (skills draft, section 1): a skill point every so many levels.</summary>
