@@ -137,7 +137,7 @@ internal sealed class EnemySteering
     /// <summary>
     /// The next point of the smoothed way of the grid search from <paramref name="position"/> to
     /// <paramref name="target"/> - searched again every few ticks, when the target changed its cell or the way ran out.
-    /// Waypoints it has reached (<see cref="WaypointReached"/>) and ones under a column or a prop are passed over. Null if there
+    /// Waypoints it has reached (<see cref="WaypointReached"/>) and ones under a column are passed over. Null if there
     /// is no way.
     /// </summary>
     public Vector3? NextWaypoint(Level ways, Level level, Vector3 position, Vector3 target)
@@ -157,24 +157,8 @@ internal sealed class EnemySteering
         }
 
         ColumnDetour.SkipUnreachable(_waypoints, level, _radius);
-        SkipThoseInProps(ways, level, position);
         return _waypoints.Count > 0 ? _waypoints[0] : null;
     }
-
-    // A waypoint in a prop (issue #1007) can never be reached: a cell's middle the body has no room at. It is passed over as
-    // soon as the next one is in plain view - not before: where the way bends, that one lies behind a wall, and the detour
-    // (PastSolids) leads round the prop until it comes into view.
-    private void SkipThoseInProps(Level ways, Level level, Vector3 position)
-    {
-        while (_waypoints.Count > 1 && !HasRoomAt(level, _waypoints[0], position.Y) && CanGoStraight(ways, position, _waypoints[1]))
-        {
-            _waypoints.RemoveAt(0);
-        }
-    }
-
-    // A flier passes the waypoint as high as it flies now, over the low props.
-    private bool HasRoomAt(Level level, Vector3 waypoint, float ownHeight) => BoxDetour.CanStandAt(
-        level, float.IsPositiveInfinity(_stepHeight) ? waypoint with { Y = ownHeight } : waypoint, _radius, _height, _stepHeight);
 
     /// <summary>
     /// Where to head from <paramref name="position"/> to get to <paramref name="point"/> past the solids of

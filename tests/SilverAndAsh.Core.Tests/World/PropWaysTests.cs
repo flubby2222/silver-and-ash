@@ -168,6 +168,19 @@ public class PropWaysTests
         Assert.Equal([(4, 1), (4, 2)], PropWays.CellsToClose(hall, [(4, 1), (4, 2), (4, 3)]));
         Assert.Empty(PropWays.CellsToClose(hall, [(0, 0)]));   // a wall already
 
+        // Three ways meet in a cell, two of them also behind it: closing it would cut off the third. The one beside it is no
+        // such place.
+        var junction = LevelParser.Parse("#####\n#P..#\n#...#\n##.##\n##.##\n#####");
+        Assert.Empty(PropWays.CellsToClose(junction, [(2, 3)]));
+        Assert.Empty(PropWays.CellsToClose(junction, [(2, 2)]));
+        Assert.Equal([(1, 2)], PropWays.CellsToClose(junction, [(1, 2)]));
+
+        // Over a platform there is a way round only if one can step onto it - and down again.
+        static Level WithPlatform(float height) => LevelParser.Parse("P..\n...")
+            .WithCells(Enumerable.Range(0, 3).Select(x => (x, 1, new Cell(false, height, height + 4f))));
+        Assert.Equal([(1, 0)], PropWays.CellsToClose(WithPlatform(BodySizes.Player.StepHeight), [(1, 0)]));
+        Assert.Empty(PropWays.CellsToClose(WithPlatform(BodySizes.Player.StepHeight + 0.1f), [(1, 0)]));
+
         // A ring of floor around a pit is a way round, the pit itself is none: nobody gets out of it.
         var pit = LevelParser.Parse("P..\n...\n___");
         Assert.Empty(PropWays.CellsToClose(LevelParser.Parse("P..\n___"), [(1, 0)]));
@@ -194,7 +207,6 @@ public class PropWaysTests
         Assert.Equal(new Vector3(5f, 0.78f, 5f), Around(new Vector3(5f, 0f, 1f), new Vector3(5f, 0.78f, 5f))); // standing on it
         Assert.Equal(goal with { Y = 2f }, BoxDetour.Around(level, new Vector3(5.2f, 2f, 1f), goal with { Y = 2f }, Body, 0.4f, float.PositiveInfinity)); // flying over it
         Assert.Throws<ArgumentNullException>(() => BoxDetour.Around(null!, goal, goal, Body, 1f, 0.4f));
-        Assert.Throws<ArgumentNullException>(() => BoxDetour.CanStandAt(null!, goal, Body, 1f, 0.4f));
     }
 
     [Fact]

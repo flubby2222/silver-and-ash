@@ -37,29 +37,8 @@ public static class BoxDetour
             return to;
         }
 
-        // Together with its neighbours first; if there is no way round them all, round it alone.
-        var together = WithNeighbours(body, nearest, start, goal);
-        var corner = FirstCorner(body, together, start, goal) ?? (together == nearest ? null : FirstCorner(body, nearest, start, goal));
+        var corner = FirstCorner(body, WithNeighbours(body, nearest, start, goal), start, goal);
         return corner is { } point ? new Vector3(point.X, to.Y, point.Y) : to;
-    }
-
-    /// <summary>
-    /// True if a body with its feet at <paramref name="feet"/> could stand there without touching a solid that has a
-    /// <see cref="ILevelSolid.WayRoundBox"/>, a graze aside.
-    /// </summary>
-    public static bool CanStandAt(Level level, Vector3 feet, float radius, float height, float stepHeight)
-    {
-        ArgumentNullException.ThrowIfNull(level);
-        var flat = new Vector2(feet.X, feet.Z);
-        for (var i = 0; i < level.Solids.Count; i++)
-        {
-            if (level.Solids[i].WayRoundBox(feet.Y, height, stepHeight) is { } box && box.Outside(flat) < radius - Graze)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     // The walking body: how big it is and what its feet stand on.

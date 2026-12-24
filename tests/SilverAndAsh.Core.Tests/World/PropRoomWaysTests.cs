@@ -18,6 +18,23 @@ public class PropRoomWaysTests
     // Without a prop the slowest of them, the warden, needs up to 18 seconds.
     private const int LongEnough = 25 * Second;
 
+    // A ghoul trembled at the edge of a cell with a prop: from one side its way led right, from the other left.
+    private const string TwoWays =
+        "##########\n#........#\n#..b.....#\n#ut.c....#\n#E...uP..#\n#.....u..#\n#......s.#\n#........#\n#........#\n##########";
+
+    // The way of the grid led through the cell of the pumpkin, the way round the props outside.
+    private const string PumpkinInTheRow =
+        "##########\n#........#\n#........#\n#........#\n#........#\n#........#\n#........#\n#E.u.....#\n#..pP....#\n##########";
+
+    // The player between three props that count as one rectangle for Gorm: it must not enclose them.
+    private const string PlayerInANook =
+        "##############\n#.k..........#\n#........t...#\n#..........e.#\n#....cu......#\n#...........c#\n#.......E....#\n#............#\n"
+        + "#.....s.k....#\n#.....k......#\n#....tPk.....#\n#......b.....#\n#.......c....#\n##############";
+
+    // The way round the bucket is longer than two cells: its cell must be closed all the same.
+    private const string LongWayRound =
+        "#########\n#.....c.#\n#.p...P.#\n#.....k.#\n#....uEe#\n#.......#\n#.......#\n#.......#\n#########";
+
     // E: the enemy, P: the player, X: a prop. A bend one cell wide is too narrow for Gorm.
     private static readonly Dictionary<string, (string Map, bool FitsGorm)> Rooms = new()
     {
@@ -130,6 +147,81 @@ public class PropRoomWaysTests
         Assert.True(TicksToTheHit(world, "ghoul") is not null, $"the ghoul is stuck at {Feet(world)}");
     }
 
+    [Theory]
+    [InlineData(TwoWays, "ghoul")]
+    [InlineData(TwoWays, "bat")]
+    [InlineData(TwoWays, "warden")]
+    [InlineData(TwoWays, "Gorm")]
+    [InlineData(PumpkinInTheRow, "ghoul")]
+    [InlineData(PumpkinInTheRow, "bat")]
+    [InlineData(PumpkinInTheRow, "warden")]
+    [InlineData(PumpkinInTheRow, "Gorm")]
+    [InlineData(PlayerInANook, "Gorm")]
+    [InlineData(LongWayRound, "Gorm")]
+    public void In_a_furnished_hall_it_comes_straight_through_without_turning_back_and_forth(string map, string enemy) =>
+        AssertComesThrough(map, enemy);
+
+    [Theory]
+    [InlineData("ghoul")]
+    [InlineData("bat")]
+    [InlineData("warden")]
+    [InlineData("Gorm")]
+    public void In_random_halls_every_enemy_comes_through(string enemy)
+    {
+        // 6 to 12 cells wide, 3 to 12 % of them with props, the same halls in every run.
+        for (var seed = 0; seed < 60; seed++)
+        {
+            AssertComesThrough(RandomHall(seed), enemy);
+        }
+    }
+
+    private static void AssertComesThrough(string map, string enemy)
+    {
+        var world = WorldWith(map, enemy);
+        var (at, heading, turns) = (Feet(world), Vector3.Zero, 0);
+        var ticks = TicksToTheHit(world, enemy, w =>
+        {
+            var step = (Feet(w) - at) with { Y = 0f };
+            at = Feet(w);
+            if (step.Length() > 0.001f)
+            {
+                turns += Vector3.Dot(Vector3.Normalize(step), heading) < -0.5f ? 1 : 0;
+                heading = Vector3.Normalize(step);
+            }
+        });
+
+        Assert.True(ticks is not null, $"the {enemy} is stuck at {at} after {turns} turns in\n{map}");
+
+        // A bat circles before it dives, and turns at the walls while it does - in an empty hall too.
+        Assert.True(enemy == "bat" || turns <= 4, $"the {enemy} turned round {turns} times in\n{map}");
+    }
+
+    private static string RandomHall(int seed)
+    {
+        var random = new Random(seed);
+        var size = 6 + random.Next(7);
+        var share = 0.03 + (random.NextDouble() * 0.09);
+        var symbols = PropLibrary.Sets.Select(set => set.Symbol).ToArray();
+        var rows = Enumerable.Range(0, size + 2)
+            .Select(z => Enumerable.Range(0, size + 2)
+                .Select(x => x == 0 || z == 0 || x > size || z > size ? '#'
+                    : random.NextDouble() < share ? symbols[random.Next(symbols.Length)] : '.')
+                .ToArray())
+            .ToArray();
+        (int X, int Z) Cell() => (1 + random.Next(size), 1 + random.Next(size));
+
+        var player = Cell();
+        var enemy = Cell();
+        while (enemy == player)
+        {
+            enemy = Cell();
+        }
+
+        rows[player.Z][player.X] = 'P';
+        rows[enemy.Z][enemy.X] = 'E';
+        return string.Join('\n', rows.Select(row => new string(row)));
+    }
+
     private static GameWorld WorldWith(string map, string enemy, params Prop[] props)
     {
         var at = map.IndexOf('E');
@@ -147,13 +239,17 @@ public class PropRoomWaysTests
     }
 
     // The ticks until the enemy first hits the player - Gorm: until he stands before them - or null if it never does.
-    private static long? TicksToTheHit(GameWorld world, string enemy)
+    private static long? TicksToTheHit(GameWorld world, string enemy, Action<GameWorld>? eachTick = null)
     {
         var health = world.Player.Health;
         var before = world.Ticks;
-        var arrived = RunUntil(world, PlayerInput.None, LongEnough, w => enemy == "Gorm"
-            ? FlatDistance(Feet(w), w.Player.Position) <= w.Balance.Gorm.StopDistance + 0.1f
-            : w.Player.Health < health);
+        var arrived = RunUntil(world, PlayerInput.None, LongEnough, w =>
+        {
+            eachTick?.Invoke(w);
+            return enemy == "Gorm"
+                ? FlatDistance(Feet(w), w.Player.Position) <= w.Balance.Gorm.StopDistance + 0.1f
+                : w.Player.Health < health;
+        });
         return arrived ? world.Ticks - before : null;
     }
 

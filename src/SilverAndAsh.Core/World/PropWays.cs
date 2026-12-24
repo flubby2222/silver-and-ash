@@ -10,9 +10,10 @@ namespace SilverAndAsh.Core.World;
 /// </summary>
 internal static class PropWays
 {
-    // How far round a cell a way past it is looked for, in cells. One is not enough: of a prop on the edge of two cells the
-    // second would stay open as soon as the first is closed, and the search would lead through it.
-    private const int Reach = 2;
+    // How far round a cell a way past it is looked for, in cells. Its eight neighbours are not enough: with other closed
+    // cells beside it the way round is longer, the cell would stay open, and the search would lead Gorm through a gap he
+    // does not fit into. The whole level would cost too much with hundreds of props.
+    private const int Reach = 6;
 
     private static readonly (int X, int Z)[] Straight = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
@@ -49,33 +50,51 @@ internal static class PropWays
         return [.. closed];
     }
 
-    // Every open neighbour of the cell must still be reached from the first one, over open cells close by.
+    // Every open neighbour of the cell must still be reached from the first one, over open cells close by. Asked for every
+    // cell with a prop in the tick in which a player steps into one, so without LINQ.
     private static bool CanWalkRound(Level level, HashSet<(int X, int Z)> closed, (int X, int Z) cell)
     {
-        IEnumerable<(int X, int Z)> OpenNextTo((int X, int Z) from) => Straight
-            .Select(step => (X: from.X + step.X, Z: from.Z + step.Z))
-            .Where(to => !closed.Contains(to) && CanStep(level, from, to));
+        bool IsOpen((int X, int Z) from, (int X, int Z) to) => !closed.Contains(to) && CanStep(level, from, to);
 
-        var neighbours = OpenNextTo(cell).ToList();
-        if (neighbours.Count < 2)
+        var left = new List<(int X, int Z)>(Straight.Length);
+        foreach (var (x, z) in Straight)
+        {
+            if (IsOpen(cell, (cell.X + x, cell.Z + z)))
+            {
+                left.Add((cell.X + x, cell.Z + z));
+            }
+        }
+
+        if (left.Count < 2)
         {
             return true;
         }
 
-        var reached = new HashSet<(int X, int Z)> { cell, neighbours[0] };
-        var ahead = new Queue<(int X, int Z)>([neighbours[0]]);
+        const int Width = (2 * Reach) + 1;
+        Span<bool> reached = stackalloc bool[Width * Width];
+        reached[(Reach * Width) + Reach] = true;   // the cell itself is no way
+        var ahead = new Queue<(int X, int Z)>();
+        ahead.Enqueue(left[0]);
         while (ahead.TryDequeue(out var from))
         {
-            foreach (var to in OpenNextTo(from))
+            if (left.Remove(from) && left.Count == 0)
             {
-                if (Math.Abs(to.X - cell.X) <= Reach && Math.Abs(to.Z - cell.Z) <= Reach && reached.Add(to))
+                return true;
+            }
+
+            foreach (var (x, z) in Straight)
+            {
+                var to = (X: from.X + x, Z: from.Z + z);
+                var (column, row) = (to.X - cell.X + Reach, to.Z - cell.Z + Reach);
+                if (column is >= 0 and < Width && row is >= 0 and < Width && !reached[(row * Width) + column] && IsOpen(from, to))
                 {
+                    reached[(row * Width) + column] = true;
                     ahead.Enqueue(to);
                 }
             }
         }
 
-        return neighbours.All(reached.Contains);
+        return false;
     }
 
     // How much of the cell the rectangle covers, in square metres.

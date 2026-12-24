@@ -219,6 +219,74 @@ public class PropTests
     }
 
     [Fact]
+    public void One_walks_past_a_round_one_where_the_corner_of_a_box_would_be()
+    {
+        // Diagonally past the barrel, 0.75 m from its middle: free for a body of 0.35 m beside a circle of 0.36 m - the
+        // corner of a box as wide would be in the way.
+        var diagonal = Vector2.Normalize(Vector2.One);
+        Vector3 EndOfTheWalk(params PropKind[] kinds)
+        {
+            var middle = new Vector2(5f, 5f);
+            var world = new GameWorld(Empty.WithProps(kinds.Select(kind => new Prop(kind, middle.X, middle.Y))));
+            var start = middle + (new Vector2(diagonal.X, -diagonal.Y) * 0.75f) - (diagonal * 1.5f);
+            world.Player.PlaceAt(new Vector3(start.X, 0f, start.Y));
+            RunTicks(world, PlayerInput.None with { Move = new Vector2(-1f, 1f) }, Second / 2);
+            return world.Player.Position;
+        }
+
+        var free = EndOfTheWalk();
+
+        Assert.True(free.X - 5f > 0.6f && free.Z - 5f > -0.4f, $"it did not get past the place of the barrel: {free}");
+        Assert.Equal(free, EndOfTheWalk(PropLibrary.Barrel));
+        Assert.NotEqual(free, EndOfTheWalk(AsABox(PropLibrary.Barrel)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_round_one_has_no_corners_to_stand_on_shoot_at_or_bump_against(bool asABox)
+    {
+        var barrel = asABox ? AsABox(PropLibrary.Barrel) : PropLibrary.Barrel;
+        var world = new GameWorld(Empty.WithProps([new Prop(barrel, 5f, 5f)]));
+        var level = world.Level;
+
+        // Over the corner of the box around it: one falls down beside a barrel, and stays on a box.
+        var corner = new Vector3(5.55f, barrel.Body.Height, 5.55f);
+        world.Player.PlaceAt(corner);
+        RunTicks(world, PlayerInput.None, Second);
+        Assert.Equal(asABox ? barrel.Body.Height : 0f, world.Player.Position.Y, 0.001f);
+
+        // A shot through that corner, and one from under it when it hangs.
+        var (from, to) = (new Vector3(4.4f, 0.5f, 6.25f), new Vector3(6.25f, 0.5f, 4.4f));
+        Assert.Equal(!asABox, LineOfSight.IsClearForShots(level, from, to));
+        var hanging = new Prop(barrel, 5f, 5f, foot: Height + 0.1f);
+        Assert.Equal(asABox ? Height + 0.1f : float.PositiveInfinity, hanging.BottomOver(corner with { Y = 0f }, Radius, Height));
+
+        // A shot at its side bounces off straight out of the circle - or out of the box's side.
+        var normal = level.Props[0].SideNormal(new Vector3(5.4f, 0.5f, 5.25f), new Vector3(5.28f, 0.5f, 5.17f));
+        var outwards = asABox ? Vector3.UnitX : Vector3.Normalize(new Vector3(0.4f, 0f, 0.25f));
+        Assert.True(Vector3.Distance(outwards, normal!.Value) < 0.001f, $"{normal}");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Gorms_hook_ends_at_one_that_stops_shots_only(bool stopsShots)
+    {
+        // He throws only with a free line from his hand down to the player's middle. The prop hangs just above that line, but
+        // in the level flight of the hook.
+        var level = LevelParser.Parse("#######\n#..T..#\n#.....#\n#.....#\n#.....#\n#.....#\n#..P..#\n#######")
+            .WithProps([new Prop(Tall with { BlocksShots = stopsShots, BlocksSight = false, Body = PropBody.Box(2f, 0.4f, 1f) }, 7f, 11.4f, foot: 1.4f)]);
+        var world = new GameWorld(level, balance: Tough);
+        world.Gorm!.TakeDamage(1, []);
+
+        Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is HookHit or HookStopped)), "He threw no hook.");
+
+        Assert.Equal(stopsShots, world.Events.Any(e => e is HookStopped));
+        Assert.True(!stopsShots || Assert.Single(world.Events.OfType<HookStopped>()).At.Z < 11.7f, "It ended behind the prop.");
+    }
+
+    [Fact]
     public void One_that_blocks_no_way_is_no_floor_and_no_ceiling_either()
     {
         var level = Empty.WithProps([new Prop(Tall with { BlocksWay = false }, 5f, 5f, foot: 0f)]);
@@ -322,6 +390,9 @@ public class PropTests
     }
 
     // Walks up to the prop, jumps, and lets go of the stick over its middle.
+    private static PropKind AsABox(PropKind kind) =>
+        kind with { Body = PropBody.Box(2f * kind.Body.HalfSize.X, 2f * kind.Body.HalfSize.Y, kind.Body.Height) };
+
     private static void JumpOnto(GameWorld world, Prop prop)
     {
         RunTicks(world, Forward, Second);

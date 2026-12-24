@@ -75,6 +75,12 @@ public class PropPlacementTests
         var down = Assert.Single(LevelParser.Parse("###\n#P#\n#p#\n#.#").Props);
 
         Assert.Equal(new Vector2(3f, 3f), beside.Centre);
+        Assert.Equal(new Vector2(3f, 3f), Assert.Single(LevelParser.Parse("####\n#p.P\n....\n####").Props).Centre);   // walls on two sides that meet
+        foreach (var oneWall in (string[])["###\n.p.\n.P.", ".P.\n.p.\n###", "#..\n#pP\n#..", "..#\nPp#\n..#"])
+        {
+            Assert.Equal(new Vector2(3f, 3f), Assert.Single(LevelParser.Parse(oneWall).Props).Centre);
+        }
+
         Assert.Equal(new Vector2(5f, 2f + Gap + PropLibrary.Pumpkin.Body.HalfSize.Y), along.Centre);
         Assert.Equal(new Vector2(2f + Gap + PropLibrary.Pumpkin.Body.HalfSize.X, 5f), down.Centre);
     }
