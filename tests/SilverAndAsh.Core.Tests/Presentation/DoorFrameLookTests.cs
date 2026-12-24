@@ -12,7 +12,8 @@ public class DoorFrameLookTests
 
     private const float Tolerance = 0.0001f;
 
-    private static readonly DoorKind[] FramedKinds = [DoorKind.Normal, DoorKind.Locked, DoorKind.Boss];
+    // The iron door without padlock (issue #1009) is drawn in the frame of the locked door.
+    private static readonly DoorKind[] FramedKinds = [DoorKind.Normal, DoorKind.Locked, DoorKind.Iron, DoorKind.Boss];
 
     // How far the stone of each frame stands out of the wall in front of the doorway. The plates of the door frames sit
     // flush in the wall plane (issue #715, art bible rule 26: nothing stands into an opening without a purpose); only the
@@ -21,6 +22,7 @@ public class DoorFrameLookTests
     {
         [DoorKind.Normal] = 0f,
         [DoorKind.Locked] = 0f,
+        [DoorKind.Iron] = 0f,
         [DoorKind.Boss] = 0.3f,
     };
     private static readonly IReadOnlyList<RoomTemplate> Rooms = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
