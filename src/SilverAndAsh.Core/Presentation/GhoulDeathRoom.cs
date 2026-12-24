@@ -38,7 +38,6 @@ public static class GhoulDeathRoom
         ArgumentNullException.ThrowIfNull(placeAt);
         var points = new List<Vector3>();
         var frames = new Matrix4x4[GhoulPose.Parts.Count];
-        var floor = placeAt(0).M42;
         for (var tick = FreeFrom; tick < GhoulDeathTable.Samples; tick += Every)
         {
             fall.FramesAt(tick, frames);
@@ -50,9 +49,6 @@ public static class GhoulDeathRoom
                 for (var i = 0; i < fall.Points[part].Length; i++)
                 {
                     var point = Vector3.Transform(fall.Points[part][i], toWorld);
-
-                    // A corner a little under the floor is in the stone as one on it.
-                    point.Y = MathF.Max(point.Y, floor);
                     points.Add(point);
 
                     // Also half way between two corners: a corner of the wall or a column can stick in between them.
@@ -66,21 +62,21 @@ public static class GhoulDeathRoom
             }
         }
 
-        var way = WayOut(level, new(placeAt(0).M41, placeAt(0).M43), points);
+        var way = WayOut(level, placeAt(0).Translation, points);
         return new(way.X, 0f, way.Y);
     }
 
     /// <summary>
     /// The flat way that brings all <paramref name="points"/> out of the walls and of every solid of the level
-    /// (<see cref="Level.Solids"/>), towards <paramref name="feet"/>. A point over a solid or in its opening is free. It is
-    /// pushed out of walls, columns and stairs; if a point then lies in another solid, <see cref="GhoulDeathPlace"/> looks
-    /// for a place.
+    /// (<see cref="Level.Solids"/>), towards <paramref name="feet"/> - where the ghoul stands, on its floor. A point over a
+    /// solid or in its opening is free. It is pushed out of walls, columns and stairs; if a point then lies in another solid,
+    /// or the feet would be pushed through one, <see cref="GhoulDeathPlace"/> looks for a place.
     /// </summary>
-    public static Vector2 WayOut(Level level, Vector2 feet, IReadOnlyList<Vector3> points)
+    public static Vector2 WayOut(Level level, Vector3 feet, IReadOnlyList<Vector3> points)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(points);
-        return GhoulDeathPlace.Clear(level, feet, points, Pushed(level, feet, points));
+        return GhoulDeathPlace.Clear(level, feet, points, Pushed(level, new(feet.X, feet.Z), points));
     }
 
     // The way the pushes out of walls, columns and stairs leave it, seen from above.

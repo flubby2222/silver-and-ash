@@ -7,56 +7,124 @@ namespace SilverAndAsh.Core.Presentation;
 /// <summary>
 /// Finds a place for a dying ghoul clear of the solids <see cref="GhoulDeathRoom"/> does not push it out of (issue #1501):
 /// the stone of a boss portal, a prop. Where there is stone on both sides, pushing out of one leads into the other - so places
-/// on rings round the fall are tried instead, the nearest first. It asks a solid only <see cref="ILevelSolid.Contains"/>,
-/// only the solids within reach, and only so often: it runs in the tick a ghoul dies. No randomness, no static state.
+/// on rings round the fall are tried instead, the nearest first; where none is quite free, the one with the fewest points in
+/// stone is taken. It asks a solid only <see cref="ILevelSolid.Contains"/> and
+/// only the solids within reach, and the search has a cap: it runs in the tick a ghoul dies. No randomness, no static state.
 /// </summary>
 internal static class GhoulDeathPlace
 {
-    // Rings this far apart (metres), so many at most - further than 2 m no body is moved - and so many places on each.
+    // Rings this far apart (metres), so many at most - the search moves no body further than 1.2 m: a corpse gliding away
+    // is worse to see than one that sticks in a crate - and so many places on each.
     private const float RingStep = 0.05f;
-    private const int Rings = 40;
+    private const int Rings = 24;
     private const int PlacesOnRing = 32;
 
-    // The feet are moved to such a place only if nothing is in their straight way, tried so often (metres).
+    // The feet are moved to such a place only if nothing is in their straight way, tried so often (metres) ...
     private const float FootStep = 0.1f;
+
+    // ... and this high above the floor: what stands on it need not count its lower face as inside.
+    private const float FootLift = 0.05f;
 
     // A first look is at one point of each cube of this width (metres) only.
     private const float FirstLook = 0.08f;
 
+    // Where no place is quite free, the points in stone are counted by one per cube of this size.
+    private const float CountedPer = 0.16f;
+
     /// <summary>
     /// The search gives up after it has asked solids this often, however many are near: a few milliseconds. A boss portal
-    /// alone takes a fifth of it at most.
+    /// alone takes well under half of it. Before the search, the points are looked through once for whether it is needed.
     /// </summary>
     internal const int MostAsks = 500_000;
 
     /// <summary>
-    /// <paramref name="pushed"/> if none of <paramref name="points"/>, moved by it, lies in such a solid. Else the shortest
-    /// way that frees all of them of walls and solids and leads the feet through none; <paramref name="pushed"/> if none is
-    /// found (<see cref="MostAsks"/>).
+    /// <paramref name="pushed"/> if, moved by it, none of <paramref name="points"/> lies in such a solid and the feet pass
+    /// through none. Else the shortest way that frees all of them of walls and solids and leads the feet through none. If there
+    /// is none, the way that leaves the fewest of them in stone, <paramref name="pushed"/> among equals.
     /// </summary>
-    public static Vector2 Clear(Level level, Vector2 feet, IReadOnlyList<Vector3> points, Vector2 pushed)
+    public static Vector2 Clear(Level level, Vector3 feet, IReadOnlyList<Vector3> points, Vector2 pushed)
     {
-        if (points.Count == 0)
-        {
-            return pushed;
-        }
-
-        var (min, max) = (points[0], points[0]);
-        for (var i = 1; i < points.Count; i++)
+        // The box round the body and its feet: what the fall and the way of the feet can meet lies within reach of it.
+        var (min, max) = (feet, feet);
+        for (var i = 0; i < points.Count; i++)
         {
             (min, max) = (Vector3.Min(min, points[i]), Vector3.Max(max, points[i]));
         }
 
         var middle = new Vector2(min.X + max.X, min.Z + max.Z) / 2f;
         var half = MathF.Max(max.X - min.X, max.Z - min.Z) / 2f;
-        var others = WithinReach(level, middle + pushed, half).Where(solid => solid is not (Column or StairsBody)).ToArray();
-        if (others.Length == 0 || FirstIn(others, points, pushed) < 0)
+
+        // Round the box where it is and where the push takes it.
+        var reach = half + (MathF.Max(MathF.Abs(pushed.X), MathF.Abs(pushed.Y)) / 2f);
+        var others = WithinReach(level, middle + (pushed / 2f), reach).Where(solid => solid is not (Column or StairsBody)).ToArray();
+        var asks = MostAsks;
+        if (others.Length == 0 || (FirstIn(others, points, pushed) < 0 && LeadsFree(level, others, feet, pushed, ref asks)))
         {
             return pushed;
         }
 
         var near = WithinReach(level, middle, half + (Rings * RingStep));
-        return Nearest(level, near, feet, min.Y, points) ?? pushed;
+        return Nearest(level, near, feet, points, ref asks) ?? LeastInStone(level, near, feet, points, pushed, ref asks);
+    }
+
+    // The places tried, the nearest first.
+    private static IEnumerable<Vector2> Places()
+    {
+        for (var ring = 1; ring <= Rings; ring++)
+        {
+            for (var place = 0; place < PlacesOnRing; place++)
+            {
+                var (sin, cos) = MathF.SinCos(place * MathF.Tau / PlacesOnRing);
+                yield return new Vector2(cos, sin) * (ring * RingStep);
+            }
+        }
+    }
+
+    // No place is quite free: the one that leaves the fewest points in stone, pushed unless another one leaves fewer. It asks
+    // what the search has left.
+    private static Vector2 LeastInStone(
+        Level level, ILevelSolid[] near, Vector3 feet, IReadOnlyList<Vector3> points, Vector2 pushed, ref int asks)
+    {
+        var few = OnePerCube(points, CountedPer);
+        var (best, fewest) = (pushed, InStone(level, near, few, pushed, int.MaxValue, ref asks));
+        foreach (var way in Places())
+        {
+            if (!LeadsFree(level, near, feet, way, ref asks))
+            {
+                continue;
+            }
+
+            var count = InStone(level, near, few, way, fewest, ref asks);
+
+            // Without asks left the count is not a whole one.
+            if (asks <= 0)
+            {
+                break;
+            }
+
+            if (count < fewest)
+            {
+                (best, fewest) = (way, count);
+            }
+        }
+
+        return best;
+    }
+
+    // How many of the points are in stone when all are moved by way, counted up to enough.
+    private static int InStone(
+        Level level, ILevelSolid[] near, List<Vector3> points, Vector2 way, int enough, ref int asks)
+    {
+        var (move, count) = (new Vector3(way.X, 0f, way.Y), 0);
+        for (var i = 0; i < points.Count && count < enough && asks > 0; i++)
+        {
+            if (IsStone(level, near, points[i] + move, ref asks))
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static ILevelSolid[] WithinReach(Level level, Vector2 middle, float half) =>
@@ -80,59 +148,54 @@ internal static class GhoulDeathPlace
         return -1;
     }
 
-    private static Vector2? Nearest(Level level, ILevelSolid[] near, Vector2 feet, float floor, IReadOnlyList<Vector3> points)
+    private static Vector2? Nearest(
+        Level level, ILevelSolid[] near, Vector3 feet, IReadOnlyList<Vector3> points, ref int asks)
     {
         // A few points rule out most places; a point that rules one out is asked first from then on.
-        var few = OnePerCube(points);
-        var asks = MostAsks;
-        for (var ring = 1; ring <= Rings; ring++)
+        var few = OnePerCube(points, FirstLook);
+        foreach (var way in Places())
         {
-            for (var place = 0; place < PlacesOnRing; place++)
+            var blocked = FirstInStone(level, near, few, way, ref asks);
+            if (asks <= 0)
             {
-                var (sin, cos) = MathF.SinCos(place * MathF.Tau / PlacesOnRing);
-                var way = new Vector2(cos, sin) * (ring * RingStep);
-                var blocked = FirstInStone(level, near, few, way, ref asks);
-                if (asks <= 0)
-                {
-                    return null;
-                }
-
-                if (blocked >= 0)
-                {
-                    (few[0], few[blocked]) = (few[blocked], few[0]);
-                    continue;
-                }
-
-                if (!LeadsFree(level, near, feet, floor, way, ref asks))
-                {
-                    continue;
-                }
-
-                var left = FirstInStone(level, near, points, way, ref asks);
-                if (left < 0)
-                {
-                    return way;
-                }
-
-                if (asks <= 0)
-                {
-                    return null;
-                }
-
-                few.Insert(0, points[left]);
+                break;
             }
+
+            if (blocked >= 0)
+            {
+                (few[0], few[blocked]) = (few[blocked], few[0]);
+                continue;
+            }
+
+            if (!LeadsFree(level, near, feet, way, ref asks))
+            {
+                continue;
+            }
+
+            var left = FirstInStone(level, near, points, way, ref asks);
+            if (left < 0)
+            {
+                return way;
+            }
+
+            if (asks <= 0)
+            {
+                break;
+            }
+
+            few.Insert(0, points[left]);
         }
 
         return null;
     }
 
-    private static List<Vector3> OnePerCube(IReadOnlyList<Vector3> points)
+    private static List<Vector3> OnePerCube(IReadOnlyList<Vector3> points, float size)
     {
         var cubes = new HashSet<(int, int, int)>();
         var few = new List<Vector3>();
         foreach (var point in points)
         {
-            var cube = point / FirstLook;
+            var cube = point / size;
             if (cubes.Add(((int)MathF.Floor(cube.X), (int)MathF.Floor(cube.Y), (int)MathF.Floor(cube.Z))))
             {
                 few.Add(point);
@@ -157,13 +220,13 @@ internal static class GhoulDeathPlace
         return -1;
     }
 
-    private static bool LeadsFree(Level level, ILevelSolid[] near, Vector2 feet, float floor, Vector2 way, ref int asks)
+    private static bool LeadsFree(Level level, ILevelSolid[] near, Vector3 feet, Vector2 way, ref int asks)
     {
+        var (from, move) = (feet + new Vector3(0f, FootLift, 0f), new Vector3(way.X, 0f, way.Y));
         var steps = (int)MathF.Ceiling(way.Length() / FootStep);
         for (var step = 1; step <= steps; step++)
         {
-            var at = feet + (way * ((float)step / steps));
-            if (IsStone(level, near, new(at.X, floor, at.Y), ref asks))
+            if (IsStone(level, near, from + (move * ((float)step / steps)), ref asks))
             {
                 return false;
             }

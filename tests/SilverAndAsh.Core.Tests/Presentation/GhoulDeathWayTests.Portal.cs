@@ -108,7 +108,6 @@ public partial class GhoulDeathWayTests
         var hall = new PortalHall(alongZ);
         var level = Opened(hall);
         var feet = hall.At(0f, -3f);
-        var feetOnGround = new Vector2(feet.X, feet.Z);
 
         // Between the jambs, under the middle of the arch, over the cover plate and over the doorway's ceiling.
         Vector3[] free =
@@ -118,7 +117,7 @@ public partial class GhoulDeathWayTests
             hall.At(0f, 0f) + new Vector3(0f, 4f, 0f),
             hall.At(-1.86f, -1.1f) + new Vector3(0f, 5.6f, 0f),
         ];
-        Assert.All(free, point => Assert.Equal(Vector2.Zero, GhoulDeathRoom.WayOut(level, feetOnGround, [point])));
+        Assert.All(free, point => Assert.Equal(Vector2.Zero, GhoulDeathRoom.WayOut(level, feet, [point])));
 
         // The same places on the ground plane lie in the stone lower down or beside: there the way leads out of it.
         Vector3[] stone =
@@ -129,7 +128,7 @@ public partial class GhoulDeathWayTests
         ];
         Assert.All(stone, point =>
         {
-            var way = GhoulDeathRoom.WayOut(level, feetOnGround, [point]);
+            var way = GhoulDeathRoom.WayOut(level, feet, [point]);
             var moved = point + new Vector3(way.X, 0f, way.Y);
 
             Assert.InRange(way.Length(), 0.05f, 0.4f);
