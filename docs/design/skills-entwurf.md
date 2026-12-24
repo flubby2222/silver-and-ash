@@ -15,7 +15,7 @@
 6. **Ausbau** ab dem dritten Punkt in **fester Reihenfolge je Skill** (I, II, III).
 7. **Synergie:** Tragen Waffe und Skill denselben Effekt, hält er **1,5-mal so lange** (Leech: 1,5-mal so stark).
 8. **Erneut ausgelöst** frischt die Dauer auf, stärker wird nichts. Verschiedene Effekte liegen gleichzeitig.
-9. **Bosse taumeln** bei Stun nur kurz und sind danach einige Sekunden immun.
+9. **Bosse taumeln** bei Stun nur kurz und sind danach einige Sekunden immun. *(Beschlossen am 2026-12-24, noch nicht im Spiel: Stun verlangsamt Gorm künftig nur noch, #1594.)*
 10. **Am Gegner:** farbiger Schimmer, ein Effekt passend zum Status, darüber die Restzeit als kleine Zahl. Kein Rot.
 11. **Altar** im eigenen Raum mit eigenem Teleporter. Kein Skill erhöht das maximale Leben.
 12. **Erfahrungskurve B, schon in 1.0:** jede Stufe kostet gleich viel (270), ab Stufe 10 das Doppelte, ab Stufe 20 das Vierfache (Abschnitt 7). Der erste Skillpunkt kommt nach etwa 29 statt 14 Kills.
@@ -79,6 +79,8 @@ Gemeinsam: Taste **Q** (neues Feld `UseSkill` in `PlayerInput`), Werte unter `sk
 **Anbindung im Code:** Bloodlust nach dem Muster der Geweihten Munition (`_consecratedTicksLeft` in `Player.cs`, Feuerrate über den Cooldown der Fernwaffe); Phantom Step über die vorhandene Dash-Bewegung (`player.dashDistance`, Wände wie bei `MoveThroughLevel`); Silver Volley über Schrot-Logik wie die Blunderbuss (`pellets`, `spread`, `pierce`); Holy Water als neues Objekt in `GameWorld` (Position, Radius, Restzeit in Ticks); alle Treffer laufen durch `GameWorld.Damage`, damit Kill und Erfahrung beim richtigen Spieler landen.
 
 ## 4. Statuseffekte
+
+> **Nachtrag 2026-12-24 (Issue #1594):** Nach dem Spieltest von 0.14.0 fand der Mensch die Effekte zu kurz („Stun sollte signifikant stärker sein. - Gilt für alle elementareffekte“). Beschlossen, vorläufig, noch nicht im Spiel: Stun 1,5 s; Cleansing Flame 10 Schaden/s für 4 s; Grave Chill 40 % für 4 s; Marked 25 % für 6 s; Leech 5 %; Chance je Treffer unverändert. Gorm: Stun verlangsamt ihn 20 % für 1,5 s statt Taumeln und Immunität, Grave Chill bleibt bei ihm 20 %, beides addiert sich nicht. Die Tabelle unten zeigt die Werte, die heute im Spiel sind.
 
 Startwerte = etwa die Hälfte des ersten Vorschlags (5 %, 1 s, 4 s, 40 %/4 s, 25 %/6 s). **Synergie** (Skill und eine ausgerüstete Waffe tragen denselben Effekt): jede Auslösung durch diesen Spieler hält 1,5-mal so lange (`statusEffects.synergyFactor`); Leech hat keine Dauer und wird 1,5-mal so stark.
 

@@ -1402,6 +1402,8 @@ Der Wächter läuft bis `attackReach` heran (Test `The_warden_walks_up_to_its_at
 
 ## Combo beider Hände (#1016, vorläufig)
 
+> **Überholt, sobald #1593 gemergt ist (2026-12-24):** Nach dem Spieltest beschlossen ist eine Combo aus abwechselnden Treffern, die mehr EP je Kill gibt und keinen Extraschaden. Bis dahin gelten die Werte unten.
+
 Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernkampf) und innerhalb des Fensters mit der anderen, ist der zweite Treffer kritisch. Er verbraucht die Markierung. Werte unter `combo`, Startwerte bis zum Spieltest.
 
 | Wert | Standard | Bedeutung |
