@@ -1,21 +1,30 @@
 # Removes the check folders of tester and reviewer sessions once their pull request is merged or closed (issue #1375),
-# with -Einzelbilder also folders full of numbered single pictures, and warns when the drive runs full (issue #1442).
+# reports or deletes folders full of numbered single pictures and warns when the drive runs full (issue #1442).
 #
 #   powershell -NoProfile -File tools\pruefordner-aufraeumen.ps1 -Root <folder> [-DryRun] [-Repo owner/name]
 #       [-Einzelbilder] [-MindestBilder 50] [-RuheStunden 24] [-SchwelleGB 20] [-Laufwerk C] [-TempPfad <folder>]
+#       [-ObenBis <folder>]
 #
 # Only direct subfolders of -Root are looked at, and only those named like a tester or reviewer folder: tester-, te,
 # rev, rv, wt-rev, review or fotos, or the single letter c, p or r (without a hyphen), directly before the pull request
 # number (3 to 5 digits), then at most one short suffix (tester-1365b, rev1374r2, rev1359-neu, c1384, r1374g). Every
 # other name stays, agent copies (agent-<hex>) among them.
+# IN DOUBT fotos, c, p and r are no check folder: they also start picture sizes and years. With them the number only
+# counts from 1100 on and if it is divisible by neither 10 nor 64 and is not 1900 to 2099 (p1080, r1200, fotos-2026
+# stay, their pictures too).
+# -Root must not be a check folder or lie in one: what is inside belongs to that pull request, open or not.
 #
-# SINGLE PICTURES: only with -Einzelbilder, because the search can take minutes. Every folder below -Root (links not
-# followed) with at least -MindestBilder numbered pictures of the same name (frame-0001.png ...) is looked at; only
-# those pictures are deleted, never other files. -Einzelbilder -DryRun lists them and deletes nothing.
+# SINGLE PICTURES: every folder below -Root (links not followed) with at least -MindestBilder numbered pictures of the
+# same name (frame-0001.png ...). -DryRun reports them, -Einzelbilder without -DryRun deletes those pictures, never
+# other files, -Einzelbilder -DryRun lists what would go. A run without both switches does not search (that can take
+# minutes) and names the command to report them.
 # A folder stays if anything in it was written in the last -RuheStunden hours, if no part of its path is called tmp,
 # temp or scratchpad, or if it lies in a check folder (that one goes as a whole or not at all). Inside a git working
-# copy only pictures that git ignores are deleted, and none if that copy is locked. What was written after the search
-# stays too: each folder is read again right before its pictures go, and each picture right before its own turn.
+# copy only pictures that git ignores are deleted, and none if that copy, or one further up, is locked. What was
+# written after the search stays too: each folder is read again right before its pictures go, and each picture right
+# before its own turn.
+# -ObenBis: the looks upwards (lock, check folder in the path of -Root) end below this folder. Only for the test,
+# whose temp folder may itself lie in a locked working copy or a check folder.
 #
 # FREE SPACE: with less than -SchwelleGB GB free on drive -Laufwerk the run warns and names the five largest folders
 # directly under -TempPfad (default: the temp folder of this process).
@@ -36,11 +45,13 @@ param(
     [ValidateRange(1, 100000)][int]$RuheStunden = 24,
     [ValidateRange(0, 1000000)][double]$SchwelleGB = 20,
     [ValidatePattern('^[A-Za-z]:?\\?$')][string]$Laufwerk = 'C',
-    [string]$TempPfad = ''
+    [string]$TempPfad = '',
+    [string]$ObenBis = ''
 )
 $ErrorActionPreference = 'Stop'
 $ae = [string][char]0xE4; $oe = [string][char]0xF6; $ue = [string][char]0xFC
 . (Join-Path $PSScriptRoot 'ordner-loeschen.lib.ps1')
+if ($ObenBis) { $ObenBis = Get-NormalPath $ObenBis }
 
 # Runs gh or git; stderr is kept apart so it never counts as output.
 function Invoke-Tool([string]$exe, [string[]]$arguments) {
@@ -63,8 +74,14 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
 # Returns @{ Number; Reason }: Number is $null unless the name is that of a tester or reviewer folder. A looser rule
 # would read agent copies like agent-a322bc43bf40f76e8 as pull request 322.
 function Get-PrNumber([string]$name) {
-    if ($name -match '^(?:(?:tester|te|wt-rev|review|rev|rv|fotos)-?|[cpr])([1-9][0-9]{2,4})(?:[a-z][0-9]?|[-_][a-z]{1,8}[0-9]?)?$') {
-        return @{ Number = $Matches[1]; Reason = $null }
+    if ($name -match '^(?:(?:tester|te|wt-rev|review|rev|rv)-?([1-9][0-9]{2,4})|(?:fotos-?|[cpr])([1-9][0-9]{2,4}))(?:[a-z][0-9]?|[-_][a-z]{1,8}[0-9]?)?$') {
+        if ($Matches[1]) { return @{ Number = $Matches[1]; Reason = $null } }
+        $short = [int]$Matches[2]
+        # fotos, c, p and r: no number that could be a picture size or a year.
+        if ($short -lt 1100 -or $short % 10 -eq 0 -or $short % 64 -eq 0 -or ($short -ge 1900 -and $short -le 2099)) {
+            return @{ Number = $null; Ambiguous = $true; Reason = "mehrdeutiger Name, $short kann auch Bildgr${oe}$([char]0xDF)e oder Jahr sein" }
+        }
+        return @{ Number = $Matches[2]; Reason = $null }
     }
     return @{ Number = $null; Reason = "kein Pr${ue}fordner-Name (tester-, te, rev, rv, wt-rev, review, fotos, c, p, r + PR-Nummer)" }
 }
@@ -207,6 +224,20 @@ function Find-PictureFolders([string]$start) {
     }
 }
 
+# 'git worktree lock' leaves a file 'locked' in the copy's own git directory. Every working copy from $dir upwards
+# counts: a clone or a second copy in the tmp of a locked one belongs to the same session. Returns why to keep, or $null.
+function Get-LockReason([IO.DirectoryInfo]$dir) {
+    for (; $dir -and $dir.FullName.TrimEnd('\') -ne $ObenBis; $dir = $dir.Parent) {
+        if (-not (Test-Path -LiteralPath (Join-Path $dir.FullName '.git'))) { continue }
+        $own = Invoke-Tool 'git' @('-C', $dir.FullName, '-c', 'core.longpaths=true', 'rev-parse', '--git-dir')
+        if ($own.Code -ne 0 -or $own.Out.Count -ne 1) { return "git rev-parse fehlgeschlagen ($($own.Err))" }
+        $gitDir = $own.Out[0].Replace('/', '\')
+        if (-not [IO.Path]::IsPathRooted($gitDir)) { $gitDir = Join-Path $dir.FullName $gitDir }
+        if (Test-Path -LiteralPath (Join-Path $gitDir 'locked')) { return 'Arbeitskopie ist gesperrt (git worktree lock)' }
+    }
+    return $null
+}
+
 # Outside a git working copy every picture may go, inside one only those git ignores. Returns @{ Files; Reason }.
 function Select-Disposable([string]$folder, $files) {
     $top = New-Object IO.DirectoryInfo $folder
@@ -217,14 +248,8 @@ function Select-Disposable([string]$folder, $files) {
     if ($seen.Code -ne 0 -or $seen.Out.Count -ne 1 -or (Get-NormalPath $seen.Out[0]) -ne (Get-NormalPath $top.FullName)) {
         return @{ Files = @(); Reason = 'git sieht hier eine andere Arbeitskopie' }
     }
-    # 'git worktree lock' leaves a file 'locked' in the copy's own git directory.
-    $own = Invoke-Tool 'git' ($git + @('rev-parse', '--git-dir'))
-    if ($own.Code -ne 0 -or $own.Out.Count -ne 1) { return @{ Files = @(); Reason = "git rev-parse fehlgeschlagen ($($own.Err))" } }
-    $gitDir = $own.Out[0].Replace('/', '\')
-    if (-not [IO.Path]::IsPathRooted($gitDir)) { $gitDir = Join-Path $folder $gitDir }
-    if (Test-Path -LiteralPath (Join-Path $gitDir 'locked')) {
-        return @{ Files = @(); Reason = 'Arbeitskopie ist gesperrt (git worktree lock)' }
-    }
+    $locked = Get-LockReason (New-Object IO.DirectoryInfo $folder)
+    if ($locked) { return @{ Files = @(); Reason = $locked } }
     $list = Invoke-Tool 'git' ($git + @('ls-files', '--others', '--ignored', '--exclude-standard', '--', '.'))
     if ($list.Code -ne 0) { return @{ Files = @(); Reason = "git ls-files fehlgeschlagen ($($list.Err))" } }
     $ignored = @{}
@@ -234,11 +259,22 @@ function Select-Disposable([string]$folder, $files) {
     return @{ Files = $keep; Reason = $null }
 }
 
+# The first part of $path (below -ObenBis) that is, or could be, a check folder; else $null.
+function Find-CheckPart([string]$path) {
+    if ($ObenBis -and (Test-Inside $path $ObenBis)) { $path = $path.Substring($ObenBis.Length) }
+    foreach ($part in $path.Split([char[]]'\', [StringSplitOptions]::RemoveEmptyEntries)) {
+        $pr = Get-PrNumber $part
+        if ($pr.Number -or $pr.Ambiguous) { return $part }
+    }
+    return $null
+}
+
 # Why the pictures of this folder stay, or $null.
 function Get-PictureBlocker([string]$folder, [string]$rootPath, [datetime]$newest) {
     if (-not (Test-Inside $folder $rootPath)) { return 'liegt nicht unter -Root' }
     foreach ($part in $folder.Substring($rootPath.Length).Split([char[]]'\', [StringSplitOptions]::RemoveEmptyEntries)) {
-        if ((Get-PrNumber $part).Number) { return "in einem Pr${ue}fordner ($part), geht nur als ganzer Ordner" }
+        $pr = Get-PrNumber $part
+        if ($pr.Number -or $pr.Ambiguous) { return "in einem (m${oe}glichen) Pr${ue}fordner ($part)" }
     }
     if ($newest -gt (Get-Date).AddHours(-$RuheStunden)) { return "zu frisch (in den letzten $RuheStunden h ge${ae}ndert)" }
     if (($folder + '\') -notmatch '\\(tmp|temp|scratchpad)\\') { return "au$([char]0xDF)erhalb von tmp, Temp und scratchpad" }
@@ -321,10 +357,11 @@ if (-not [string]::IsNullOrWhiteSpace($Root)) {
     } catch { $rootPath = $null }
 }
 $problem = $null
-if (-not $rootPath -or -not [IO.Directory]::Exists($rootPath + '\')) { $problem = 'ist kein vorhandener Ordner' }
-elseif ($rootPath.StartsWith('\\')) { $problem = 'ist ein Netzwerkpfad' }
+if ($Root -match '^[\\/]{2}' -or "$rootPath".StartsWith('\\')) { $problem = 'ist ein Netzwerkpfad' }
+elseif (-not $rootPath -or -not [IO.Directory]::Exists($rootPath + '\')) { $problem = 'ist kein vorhandener Ordner' }
 elseif ($rootPath -eq [IO.Path]::GetPathRoot($rootPath + '\').TrimEnd('\')) { $problem = 'ist ein Laufwerks-Stamm' }
 elseif ((New-Object IO.DirectoryInfo $rootPath).Attributes -band [IO.FileAttributes]::ReparsePoint) { $problem = "ist eine Verkn${ue}pfung" }
+elseif (Find-CheckPart $rootPath) { $problem = "ist ein Pr${ue}fordner oder liegt in einem ($(Find-CheckPart $rootPath)): den Ordner dar${ue}ber angeben" }
 if ($problem) { "Abbruch: -Root '$Root' $problem."; exit 1 }
 
 # GIT_DIR and friends (set inside hooks) would point every git call somewhere else.
@@ -404,7 +441,7 @@ try {
     }
 
     $found = @()
-    if ($Einzelbilder) { $found = @(Find-PictureFolders $rootPath | Sort-Object { $_.Path }) }
+    if ($Einzelbilder -or $DryRun) { $found = @(Find-PictureFolders $rootPath | Sort-Object { $_.Path }) }
     foreach ($pictures in $found) {
         $path = $pictures.Path.TrimEnd('\')
         $shown = '.'
@@ -420,6 +457,7 @@ try {
         foreach ($file in $files) { $bytes += $file.Length }
         $what = "$($files.Count) Einzelbilder, $(Format-Megabytes $bytes)"
         if ($why) { "Einzelbilder  $shown  $what, bleiben: $why"; continue }
+        if (-not $Einzelbilder) { "Einzelbilder  $shown  $what, nur gemeldet (-Einzelbilder ohne -DryRun l${oe}scht sie)"; continue }
         if ($DryRun) { "w${ue}rde l${oe}schen  $shown  $what"; $freed += $bytes; continue }
         $done = Remove-Pictures $path $files
         $freed += $done.Bytes
@@ -440,6 +478,9 @@ try {
     foreach ($name in $gitVariables) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
 }
 
+if (-not $Einzelbilder -and -not $DryRun) {
+    "Einzelbilder nicht gesucht. Melden: powershell -NoProfile -File `"$PSCommandPath`" -Root `"$rootPath`" -DryRun"
+}
 if ($DryRun) { "Probelauf, nichts gel${oe}scht. Frei w${ue}rden: $(Format-Megabytes $freed)" }
 else { "Frei geworden: $(Format-Megabytes $freed)" }
 Write-SpaceWarning

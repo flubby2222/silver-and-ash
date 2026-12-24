@@ -30,6 +30,8 @@ function Invoke-File([string]$file, [string[]]$arguments) {
 # Without -SchwelleGB no warning: a full drive on this machine must not send a case through the real temp folder.
 function Invoke-Script([string[]]$arguments) {
     if ($arguments -notcontains '-SchwelleGB') { $arguments += '-SchwelleGB', '0' }
+    # TEMP may lie in a locked working copy or a check folder (agent sessions): the script looks no further up.
+    $arguments += '-ObenBis', $work
     Invoke-File $Skript $arguments
 }
 function New-Folder([string]$path) { [void][IO.Directory]::CreateDirectory($path) }
@@ -56,6 +58,13 @@ $gitFake = @'
 Add-Content -LiteralPath $env:FAKE_LOG -Value ('git ' + ($args -join ' '))
 $line = $args -join ' '
 if ($line -like '*rev-parse --show-toplevel*') { $args[1].Replace('\', '/') }
+elseif ($line -like '*status --porcelain*') {
+    # The folder name says how 'git status' goes wrong.
+    if ($args[1] -like '*-fails*') { [Console]::Error.WriteLine('fatal: index file corrupt'); exit 128 }
+    if ($args[1] -like '*-couldnot*') { [Console]::Error.WriteLine("warning: could not open directory 'x/'") }
+    if ($args[1] -like '*-denied*') { [Console]::Error.WriteLine('error: x: Permission denied') }
+    if ($args[1] -like '*-toolong*') { [Console]::Error.WriteLine('warning: x: Filename too long') }
+}
 elseif ($line -like '*rev-list*') { '0' }
 elseif ($line -like '*rev-parse --git-common-dir*') { $env:FAKE_COMMON }
 elseif ($line -like '*worktree list*') { "worktree $env:FAKE_MAIN"; foreach ($copy in $env:FAKE_COPY -split ';') { ''; "worktree $copy" } }
@@ -136,13 +145,15 @@ try {
     $names = 'frame-0001', 'shots2', '2026-12-22', 'rev101-2026-12-22', 'tester-101-202', 'v2-tester-101', 'a3f101c',
         'run20261222', '909', 'foto-1080', 't1343', 'scratch-1370', 'agent-a322bc43bf40f76e8',
         'agent-ac2569a9cf18d1d33', 'tester-101-weitere-runde', 'rev101xyz', 'prev-101',
-        'c-1384', 'p-1146', 'x1384', 'cr1384', 'c99', 'foto1345', 'pc1146', 'r1374-weitere-runde'
+        'c-1384', 'p-1146', 'x1384', 'cr1384', 'c99', 'foto1345', 'pc1146', 'r1374-weitere-runde',
+        'p720', 'p1080', 'p1440', 'r1200', 'fotos720', 'fotos-1080', 'p1084', 'c1152', 'fotos-2026', 'c1350'
     $checkNames = 'tester-707b', 'rev808-neu2', 'te-710', 'rv711', 'wt-rev712', 'review-713', 'rev714d', 'tester-715r2',
-        'c1384', 'p1146', 'r1374g', 'fotos1345'
+        'c1384', 'p1146', 'r1374g', 'fotos1345', 'rev-1200', 'tester-1080'
     $root = Join-Path $a 'names'
     foreach ($n in $names + $checkNames) { New-File (Join-Path $root "$n\a.txt") }
     $numbers = '1', '2', '101', '202', '322', '909', '1080', '1343', '1345', '1370', '2026', '2569', '20261222',
-        '707', '808', '710', '711', '712', '713', '714', '715', '99', '1146', '1374', '1384'
+        '707', '808', '710', '711', '712', '713', '714', '715', '99', '1146', '1374', '1384', '720', '1084', '1152',
+        '1200', '1350', '1440'
     $env:FAKE_STATES = ($numbers | ForEach-Object { "$_=MERGED" }) -join ';'
     Invoke-Script @('-Root', $root, '-Repo', 'someone/else')
     foreach ($n in $names) { Check "name '$n': stays" ((Test-Path "$root\$n\a.txt") -and (Line "behalten\s+$n\s")) }
@@ -176,12 +187,24 @@ try {
     Invoke-Script @('-Root', $root)
     Check 'abort: without the marker the folder goes' (-not (Test-Path "$root\tester-101"))
 
+    # 'git status' fails or cannot see everything: the folder stays. The fifth one proves that the setup would delete.
+    $root = Join-Path $a 'status'
+    $kinds = 'fails', 'couldnot', 'denied', 'toolong', 'fine'
+    foreach ($k in $kinds) { New-File (Join-Path $root "tester-101-$k\wt\.git") 'gitdir: dummy' }
+    $env:FAKE_COPY = @($kinds | ForEach-Object { Join-Path $root "tester-101-$_\wt" }) -join ';'
+    Invoke-Script @('-Root', $root)
+    Check 'status: the control folder goes' (-not (Test-Path "$root\tester-101-fine"))
+    Check 'status: git status fails: stays' ((Test-Path "$root\tester-101-fails\wt\.git") -and (Line 'behalten\s+tester-101-fails\s.*git status fehlgeschlagen'))
+    foreach ($k in 'couldnot', 'denied', 'toolong') {
+        Check "status: git status incomplete ($k): stays" ((Test-Path "$root\tester-101-$k\wt\.git") -and (Line "behalten\s+tester-101-$k\s.*git status unvollst"))
+    }
+
     # ---------- Part B: real git, gh still a dummy ----------
     $b = Join-Path $work 'b'; $bin = Join-Path $b 'bin'
     New-Dummy $bin 'gh' $ghFake
     $env:PATH = "$bin;$oldPath"
     $env:FAKE_LOG = Join-Path $b 'calls.log'
-    $env:FAKE_STATES = ((101..115 + 117..119 | ForEach-Object { "$_=MERGED" }) -join ';') + ';116=OPEN'
+    $env:FAKE_STATES = ((101..115 + 117..121 | ForEach-Object { "$_=MERGED" }) -join ';') + ';116=OPEN'
     New-File (Join-Path $b 'gitconfig') ''
     $env:GIT_CONFIG_GLOBAL = Join-Path $b 'gitconfig'
     $env:GIT_CONFIG_NOSYSTEM = '1'
@@ -224,7 +247,13 @@ try {
     & git -C "$root\tester-110\klon" checkout -q -b side 2>&1 | Out-Null
     & git -C "$root\tester-110\klon" @id commit -q --allow-empty -m side 2>&1 | Out-Null
     & git -C "$root\tester-110\klon" checkout -q main 2>&1 | Out-Null
+    Add-Clone "$root\tester-120\klon"
+    New-File "$root\tester-120\klon\a.txt" "put away`n"
+    & git -C "$root\tester-120\klon" @id stash -q 2>&1 | Out-Null
     Add-Clone "$root\tester-111\klon"
+    Add-Clone "$root\tester-121\klon"
+    Move-Item -LiteralPath "$root\tester-121\klon\.git" -Destination "$b\klon121-git"
+    New-Junction "$root\tester-121\klon\.git" "$b\klon121-git"
     New-File "$root\tester-111\klon\ignored\one.log"
     New-File "$root\tester-111\klon\ignored\two.log"
     # Git folders below '.git' (submodules) are not bare repositories of their own.
@@ -264,6 +293,8 @@ try {
     Check 'real: junction as folder: stays' ((Test-Path "$root\tester-109") -and (Line 'behalten\s+tester-109\s+Verkn.pfung'))
     Check 'real: junction targets untouched' (Test-Path "$outside\precious.txt")
     Check 'real: clone with unpushed side branch: stays' ((Test-Path "$root\tester-110\klon\a.txt") -and (Line 'behalten\s+tester-110\s.*nicht gepushte'))
+    Check 'real: clone with only a stash: stays' ((Test-Path "$root\tester-120\klon\a.txt") -and (Line 'behalten\s+tester-120\s.*nicht gepushte'))
+    Check 'real: .git as a link: stays' ((Test-Path "$root\tester-121\klon\a.txt") -and (Line 'behalten\s+tester-121\s.*\.git ist eine Verkn'))
     Check 'real: clean clone: deleted' (-not (Test-Path "$root\tester-111"))
     Check 'real: ignored files are named' (Line 'gel.scht\s+tester-111\s+PR #111 MERGED, samt 2 ignorierter Dateien')
     Check 'real: bare clone with a local commit: stays' (((& git -C "$root\tester-118\bare" cat-file -t neu) -eq 'commit') -and (Line 'behalten\s+tester-118\s.*tester-118\\bare: Bare-Repository'))
@@ -289,6 +320,8 @@ try {
     Check 'real abort: second run keeps the rest' ((Test-Path "$abort\tester-117\wt\ignored\held.log") -and (Line 'behalten\s+tester-117\s.*abgebrochen'))
 
     # -Root checks. Every call is a dry run: even a broken check cannot delete anything.
+    Invoke-Script @('-Root', '\\nirgendwo.invalid\freigabe', '-DryRun')
+    Check 'root: a network path refused' ($script:code -eq 1 -and $script:text -match 'ist ein Netzwerkpfad')
     Invoke-Script @('-Root', (Join-Path $b 'missing'), '-DryRun')
     Check 'root: missing folder refused' ($script:code -eq 1 -and $script:text -match 'kein vorhandener Ordner')
     Invoke-Script @('-Root', (Join-Path $outside 'precious.txt'), '-DryRun')
@@ -306,16 +339,6 @@ try {
     # ---------- Part C: single pictures (real git, gh still a dummy), free space, empty folders ----------
     $c = Join-Path $work 'c'
     $root = Join-Path $c 'tmp\root'; $outside = Join-Path $c 'outside'
-    # TEMP inside a locked working copy (agent sessions): every picture would be kept. A repository of its own around
-    # them, which ignores everything, stands in between then.
-    New-Folder $c
-    $ErrorActionPreference = 'Continue'
-    $around = & git -C $c rev-parse --git-dir 2>$null
-    if ($around -and (Test-Path -LiteralPath (Join-Path $around 'locked'))) {
-        & git init -q -b main $c 2>&1 | Out-Null
-        [IO.File]::AppendAllText((Join-Path $c '.git\info\exclude'), "`n*`n")
-    }
-    $ErrorActionPreference = 'Stop'
     function New-Pictures([string]$folder, [int]$count, [string]$name = 'frame-') {
         New-Folder $folder
         1..$count | ForEach-Object { New-File (Join-Path $folder ('{0}{1:0000}.png' -f $name, $_)) 'picture' }
@@ -362,21 +385,44 @@ try {
     New-Pictures "$root\gesperrt\ignored\film" 12
     New-Pictures "$root\offen\ignored\film" 12
     New-Pictures "$root\nur-ordner" 12
+    # A clone and a second copy inside the locked one, and a folder with a broken '.git' inside a copy.
+    $ErrorActionPreference = 'Continue'
+    & git clone -q "$root\repo" "$root\gesperrt\ignored\klon" 2>&1 | Out-Null
+    & git -C "$root\repo" worktree add -q --detach "$root\gesperrt\ignored\vergleich" 2>&1 | Out-Null
+    $ErrorActionPreference = 'Stop'
+    New-Pictures "$root\gesperrt\ignored\klon\ignored\film" 12
+    New-Pictures "$root\gesperrt\ignored\vergleich\ignored\film" 12
+    New-Folder "$root\repo\ignored\kaputt\.git"
+    New-Pictures "$root\repo\ignored\kaputt" 12
+    New-Pictures "$root\p1080\frames" 12
     Set-Old $root
     Set-Old $outside
     New-File "$root\neue-datei\gerade.txt"
     New-Pictures "$root\frisch" 12
     [IO.Directory]::SetLastWriteTime("$root\nur-ordner", (Get-Date))
+    New-Pictures "$root\nur-bild" 12
+    Set-Old "$root\nur-bild"
+    [IO.File]::WriteAllText("$root\nur-bild\frame-0003.png", 'new')
+    [IO.Directory]::SetLastWriteTime("$root\nur-bild", (Get-Date).AddDays(-3))
 
     Invoke-Script @('-Root', $root, '-MindestBilder', '10')
     Check 'pictures, no switch: exit 0' ($script:code -eq 0)
-    Check 'pictures, no switch: nothing searched' (-not (Line 'Einzelbilder\s'))
+    Check 'pictures, no switch: nothing searched' (-not (Line 'Einzelbilder\s+\S+\s+\d+ Einzelbilder'))
+    Check 'pictures, no switch: names the command to report them' (Line 'Einzelbilder nicht gesucht\. Melden: .*pruefordner-aufraeumen\.ps1" -Root ".*\\tmp\\root" -DryRun$')
     Check 'pictures, no switch: nothing deleted' ((Count-Pictures "$root\film") -eq 13 -and (Count-Pictures "$root\nur-bilder") -eq 12)
+
+    Invoke-Script @('-Root', $root, '-MindestBilder', '10', '-DryRun')
+    Check 'pictures, -DryRun alone: reported with number' (Line 'Einzelbilder\s+film\s+12 Einzelbilder.*nur gemeldet')
+    Check 'pictures, -DryRun alone: nothing offered for deletion or deleted' (-not (Line 'w.rde l.schen\s+film\s') -and (Count-Pictures "$root\film") -eq 13 -and (Count-Pictures "$root\nur-bilder") -eq 12)
+    Check 'pictures, -DryRun alone: says why others stay' (Line 'Einzelbilder\s+frisch\s.*bleiben: zu frisch')
+    Check 'pictures, -DryRun alone: below the minimum not reported' (-not (Line 'Einzelbilder\s+wenig\s'))
+    Check 'pictures, -DryRun alone: no hint to search' (-not (Line 'Einzelbilder nicht gesucht'))
 
     Invoke-Script @('-Root', $root, '-MindestBilder', '10', '-Einzelbilder', '-DryRun')
     Check 'pictures, dry run: listed with number' (Line 'w.rde l.schen\s+film\s+12 Einzelbilder')
     Check 'pictures, dry run: below the minimum not listed' (-not (Line '(Einzelbilder|w.rde l.schen)\s+wenig\s'))
     Check 'pictures, dry run: a freshly changed folder with old pictures is not offered' (Line 'Einzelbilder\s+nur-ordner\s.*zu frisch \(in den letzten')
+    Check 'pictures, dry run: a freshly written picture in an old folder is not offered' (Line 'Einzelbilder\s+nur-bild\s.*zu frisch \(in den letzten')
     Check 'pictures, dry run: nothing deleted' ((Count-Pictures "$root\film") -eq 13 -and (Count-Pictures "$root\nur-bilder") -eq 12)
 
     Invoke-Script @('-Root', $root, '-MindestBilder', '10', '-Einzelbilder')
@@ -393,6 +439,25 @@ try {
     Check 'pictures: not ignored in a working copy stays' ((Count-Pictures "$root\repo\untracked") -eq 12 -and (Line 'Einzelbilder\s+repo\\untracked\s.*nicht ignoriert'))
     Check 'pictures: a locked working copy keeps them' ((Count-Pictures "$root\gesperrt\ignored\film") -eq 12 -and (Line 'Einzelbilder\s+gesperrt\\ignored\\film\s.*gesperrt \(git worktree lock\)'))
     Check 'pictures: the unlocked working copy next to it does not' (-not (Test-Path "$root\offen\ignored\film\frame-0001.png"))
+    foreach ($inside in 'klon', 'vergleich') {
+        Check "pictures: '$inside' inside the locked copy keeps them" ((Count-Pictures "$root\gesperrt\ignored\$inside\ignored\film") -eq 12 -and (Line "Einzelbilder\s+gesperrt\\ignored\\$inside\\ignored\\film\s.*gesperrt"))
+    }
+    Check 'pictures: a broken .git inside a copy keeps them' ((Count-Pictures "$root\repo\ignored\kaputt") -eq 12 -and (Line 'Einzelbilder\s+repo\\ignored\\kaputt\s.*andere Arbeitskopie'))
+    Check 'pictures: a folder that may be a check folder keeps them' ((Count-Pictures "$root\p1080\frames") -eq 12 -and (Line 'Einzelbilder\s+p1080\\frames\s.*Pr.fordner'))
+
+    # -Root below the locked copy, and without -ObenBis: the lock above -Root still counts.
+    Invoke-File $Skript @('-Root', "$root\gesperrt\ignored", '-MindestBilder', '10', '-Einzelbilder', '-SchwelleGB', '0')
+    if ($work -match '\\(?:(?:tester|te|wt-rev|review|rev|rv)-?|fotos-?|[cpr])[1-9][0-9]{2,4}') { 'skip lock above -Root: TEMP lies in a check folder' }
+    else { Check 'pictures: a lock above -Root keeps them' ((Count-Pictures "$root\gesperrt\ignored\klon\ignored\film") -eq 12 -and (Line 'Einzelbilder\s+klon\\ignored\\film\s.*gesperrt')) }
+
+    # A -Root that is, or lies in, a check folder (its pull request may be open) is refused.
+    foreach ($inside in 'r116', 'rev116\tief', 'p1080') {
+        New-Pictures "$c\tmp\selbst\$inside" 12
+        New-File "$c\tmp\selbst\$inside\tester-101\a.txt"
+        Set-Old "$c\tmp\selbst"
+        Invoke-Script @('-Root', "$c\tmp\selbst\$inside", '-MindestBilder', '10', '-Einzelbilder')
+        Check "root: '$inside' refused" ($script:code -eq 1 -and (Line 'Abbruch: .*Pr.fordner') -and (Count-Pictures "$c\tmp\selbst\$inside") -eq 12 -and (Test-Path "$c\tmp\selbst\$inside\tester-101\a.txt"))
+    }
 
     # The root itself may hold pictures: they go, the root stays.
     New-Pictures "$c\tmp\flach" 12
@@ -510,6 +575,9 @@ public static bool Date(string path, DateTime time) {
     # Made just now, with an old write time (as after unpacking or copying).
     New-Folder "$e\kopie000.abc"
     [IO.Directory]::SetLastWriteTime("$e\kopie000.abc", (Get-Date).AddDays(-3))
+    # Made long ago, written to just now.
+    New-Folder "$e\neu00000.abc"
+    [IO.Directory]::SetCreationTime("$e\neu00000.abc", (Get-Date).AddDays(-3))
     $all = @(Get-ChildItem -LiteralPath $e -Force).Count
 
     Invoke-File $Leere @('-TempPfad', $e)
@@ -521,11 +589,18 @@ public static bool Date(string path, DateTime time) {
     Check 'empty folders: old random names gone' (-not (@($old | Where-Object { Test-Path "$e\$_" }).Count))
     Check 'empty folders: fresh one stays' (Test-Path "$e\frisch00.abc")
     Check 'empty folders: newly created with an old write time stays' (Test-Path "$e\kopie000.abc")
+    Check 'empty folders: old one written just now stays' (Test-Path "$e\neu00000.abc")
     Check 'empty folders: folders with content stay' ((Test-Path "$e\voll0000.abc\datei.txt") -and (Test-Path "$e\voll0001.abc\unterordner"))
     foreach ($n in $foreign) { Check "empty folders: foreign '$n' stays" ([IO.Directory]::Exists("$e\$n")) }
     Check 'empty folders: file and link stay' ((Test-Path "$e\datei000.abc") -and [IO.Directory]::Exists("$e\link0000.abc") -and (Test-Path "$c\ziel"))
     Invoke-File $Leere @('-TempPfad', (Join-Path $c 'fehlt'), '-Loeschen')
     Check 'empty folders: missing folder refused' ($script:code -eq 1)
+    # The admin share of this drive, where the account may use it: a real network path to the dummy folder.
+    $share = '\\localhost\' + $e.Substring(0, 1) + '$' + $e.Substring(2)
+    if ([IO.Directory]::Exists($share)) {
+        Invoke-File $Leere @('-TempPfad', $share)
+        Check 'empty folders: network path refused' ($script:code -eq 1 -and $script:text -match 'Netzwerkpfad')
+    } else { 'skip empty folders: network path (no admin share)' }
 
     # The shared delete call refuses everything that is not strictly below its parent.
     . (Join-Path (Split-Path -Parent $Skript) 'ordner-loeschen.lib.ps1')
@@ -547,6 +622,12 @@ public static bool Date(string path, DateTime time) {
         New-File "$c\eltern\kind\a.txt"
     }
     [Environment]::CurrentDirectory = $folderBefore
+    # A link between parent and path leads elsewhere.
+    New-File "$c\eltern-nachbar\unter\b.txt"
+    New-Junction "$c\eltern\bruecke" "$c\eltern-nachbar"
+    $threw = $false
+    try { Remove-OwnFolder "$c\eltern\bruecke\unter" "$c\eltern" | Out-Null } catch { $threw = $true }
+    Check 'delete refused: link in the middle of the path' ($threw -and (Test-Path "$c\eltern-nachbar\unter\b.txt"))
     New-Junction "$c\eltern\kind\raus" "$c\eltern-nachbar"
     Check 'delete: own folder goes, link target stays' (($null -eq (Remove-OwnFolder "$c\eltern\kind" "$c\eltern")) -and (-not (Test-Path "$c\eltern\kind")) -and (Test-Path "$c\eltern-nachbar\a.txt"))
 }

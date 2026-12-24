@@ -29,7 +29,8 @@ function Remove-Tree([string]$path) {
 }
 
 # Removes a folder that this run created itself. $path must lie strictly below $parent; anything else, an empty or a
-# relative value among them, throws before a single file is touched. A link is removed as a link. A process that still has a
+# relative value among them, throws before a single file is touched, and so does a link between $parent and $path (it
+# leads elsewhere). A link as $path itself is removed as a link. A process that still has a
 # file open gets $Tries seconds. Returns $null on success (also if there is nothing), else what went wrong.
 function Remove-OwnFolder([string]$path, [string]$parent, [int]$Tries = 10) {
     if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($parent)) { throw 'Remove-OwnFolder: leerer Pfad, nichts geloescht.' }
@@ -40,6 +41,12 @@ function Remove-OwnFolder([string]$path, [string]$parent, [int]$Tries = 10) {
     $full = Get-NormalPath $path
     $root = Get-NormalPath $parent
     if ($full -eq $root -or -not (Test-Inside $full $root)) { throw "Remove-OwnFolder: '$full' liegt nicht unter '$root', nichts geloescht." }
+    for ($dir = [IO.Path]::GetDirectoryName($full); $dir -and $dir.TrimEnd('\') -ne $root; $dir = [IO.Path]::GetDirectoryName($dir)) {
+        $between = New-Object IO.DirectoryInfo $dir
+        if ($between.Exists -and ($between.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Remove-OwnFolder: '$dir' ist eine Verknuepfung, nichts geloescht."
+        }
+    }
     $message = $null
     for ($i = 1; $i -le $Tries; $i++) {
         if (-not [IO.Directory]::Exists($full)) { return $null }
