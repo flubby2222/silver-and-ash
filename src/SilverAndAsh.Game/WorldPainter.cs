@@ -141,7 +141,8 @@ internal sealed class WorldPainter : IDisposable
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
-        CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
+        cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
+        CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
@@ -183,8 +184,8 @@ internal sealed class WorldPainter : IDisposable
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
         session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
-        session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels);
-        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels);
+        session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels, session.WardenReactions);
+        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels, session.WardenReactions);
         session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
         ChestRevealView.Draw(session.PickupView, session.GameWorld.EquipmentDrops, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
         session.ShardView.Draw(session.GameWorld.Ticks, alpha, levelShader, lootModels);

@@ -25,6 +25,8 @@ uniform vec4 pattern;          // a dot pattern of two colours (issue #775, the 
 uniform vec4 patternAlt;       // the outline of an effect (issue #890): with a > 0 the dots of the pattern alternate between pattern.rgb
                                // and rgb here - a 1: diagonal stripes three pixels wide, a 2: a checker (OutlineLook.IsAlt; 0: none)
 uniform int patternPhase;      // how far the stripes have wandered (OutlineLook.PhaseAt)
+uniform float dissolve;        // falling apart (issue #1546, a dead body): the share of the pixels left out after the dot
+                               // pattern, 0 (none, the picture as without it) .. 1 (all)
 uniform int patternOnly;       // 1: only the dots of the pattern are drawn, the pixels between them left out (issue #825,
                                // the glow of loot on the floor); 0: between the dots the surface's own colour
 uniform vec4 muzzleLight;      // the light of a shot (issue #853): xyz where, w how strong (0: none; MuzzleBlast.LightStrength)
@@ -199,6 +201,12 @@ vec3 roomGlow(vec3 colour)
 
 void main()
 {
+    // What falls apart (issue #1546): these pixels show what lies behind.
+    if (dissolve > 0.0 && threshold() < dissolve)
+    {
+        discard;
+    }
+
     float distanceToCamera = distance(fragPosition, viewPos);
 
     // The surface: texture (white without one) blended toward the flash colour, times the shading brightness from the

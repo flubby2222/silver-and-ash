@@ -112,6 +112,8 @@ public class MotionSceneTests
             "ghoul-burn-2s", "gorm-burn-2s", // issue #889
             "ghoul-marked-3s", "ghoul-leech-1s", // issue #890
             "bat-spit-5m", "bat-spit-8m", // issue #1482
+            "crypt-warden-death", "crypt-warden-death-side", "crypt-warden-death-far", "crypt-warden-death-wall",
+            "crypt-warden-death-column", "crypt-warden-death-blow", "crypt-warden-death-ring", // issue #1546
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

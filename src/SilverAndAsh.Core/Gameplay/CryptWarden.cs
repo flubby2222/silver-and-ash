@@ -131,6 +131,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     /// <summary>The crypt warden is the stronger elite (issue #1315).</summary>
     public EnemyClass Class => EnemyClass.ElitePlus;
 
+    /// <summary>So many ticks its body lies after death before it is gone.</summary>
+    public int CorpseTicks => _corpseTicks;
+
     /// <summary>True when the dead body has disappeared - it is no longer drawn.</summary>
     public bool IsGone => IsDead && _corpseTicksLeft == 0;
 
