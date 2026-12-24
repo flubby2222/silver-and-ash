@@ -147,8 +147,8 @@ public sealed class GhoulDeathPlay
         goal += _shift + (new Vector3(limb.Off.X, 0f, limb.Off.Z) * (1f - Smooth(1.5f * way))) + new Vector3(0f, limb.Off.Y * left, 0f);
         goal = Vector3.Lerp(goal, Vector3.Transform(end, frames[lower]), Smooth(2f * MathF.Min(limb.Leaves > 0f ? way : 1f, 1f - way)));
 
-        // On its way through the air a foot stays as high as the table has it: it must not brush along the floor.
-        var floor = MathF.Max(MathF.Min(0f, limb.Low) * left, limb.Side == 0f ? float.MinValue : high * Smooth(2f * MathF.Min(way, 1f - way)));
+        // On its way through the air a foot stays as high as the table has it: it must not brush along the floor. One that stands comes out of the floor softly.
+        var floor = MathF.Max(MathF.Min(0f, limb.Low) * left, limb.Side == 0f || way is 0f or 1f ? float.MinValue : high * Smooth(2f * MathF.Min(way, 1f - way)));
         var (hinge, turn) = (Quaternion.CreateFromRotationMatrix(frames[lower]), Quaternion.CreateFromRotationMatrix(frames[lower - 1]));
         var (anchor, elbow) = (frames[lower - 1].Translation, frames[lower].Translation);
         for (var round = 0; round < 6; round++)

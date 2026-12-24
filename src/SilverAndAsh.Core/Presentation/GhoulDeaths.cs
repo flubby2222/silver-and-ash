@@ -92,6 +92,9 @@ public sealed class GhoulDeaths(GhoulDeathTable? table, int seed)
         _falls.Remove(ghoulId);
     }
 
+    /// <summary>The death this ghoul dies, or null while it lives.</summary>
+    internal GhoulDeathStyle? StyleOf(int ghoulId) => _styles.TryGetValue(ghoulId, out var style) ? style : null;
+
     // The way out of the walls is worked out for the place where the body ends up: a hit may still hold it a little beside it.
     private static Fall Begin(GhoulDeathTable table, GhoulDeathStyle style, bool strong, LastAlive last, Level level, Matrix4x4 end)
     {
