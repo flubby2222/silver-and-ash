@@ -1,0 +1,43 @@
+== waechter B Runde 1 (101 Ticks)
+  tief           0.0 mm (tabard, Tick 71)   Grenze 5
+  Tick 0         0.0 mm Abstand zur Ruhehaltung der Datei
+  Rutschen       0.3 mm je Tick (foot_l, Tick 23), Summe hoechstens 1 mm (foot_l), ab Tick 0   Grenze 8 / 60
+  Ruck          63.1 mm je Tick in der Luft   Grenze 45; darueber: forearm_r 63 (Tick 30, 1x), upper_arm_l 60 (Tick 21, 4x), hand_l 60 (Tick 10, 3x), forearm_l 59 (Tick 21, 5x), head 55 (Tick 34, 2x), hand_r 55 (Tick 30, 1x) und 1 weitere
+  Aufschlag      6.3 mm (foot_l, Tick 16): Stoss am Boden, ohne Grenze
+  schwebt     kein Teil am Ende ohne Auflage (20 mm)
+  Durchdring. am Ende 7 Paare mehr als 12 mm tiefer als am Start (verbundene Teile ausgenommen): tabard in thigh_r 66 mm, tabard in thigh_l 51 mm, foot_l in tabard 19 mm, tabard in foot_l 18 mm, shin_l in tabard 16 mm, thigh_r in tabard 16 mm
+  Gelenke     Knie l bis 146 Grad, Knie r bis 142 Grad, Ellbogen l bis 99 Grad, Ellbogen r bis 124 Grad; Luecke hoechstens 0 mm; Beugerichtung richtig
+  Platz       nach vorn 1.54 m, hinten 0.53 m, seitlich 1.06 m; Hoehe am Ende 2.37 m; ruhig ab Tick 90
+  Kamera      Auge 1,6 m hoch in d Metern vor der Figur, kleinster Abstand eines Eckpunkts: d 1.5: 0.20 m (Tick 37), d 2.0: 0.69 m (Tick 37), d 2.5: 1.15 m (Tick 29)
+  Rock/Oberschenkel: Eckpunkt im anderen Teil hoechstens 66 mm (Tick 100), am Start 0 mm, am Ende 66 mm
+  Kopf am Ende: Oberkante 1.35 m (Start 2.26), Gesicht 90 Grad vom Blick (6 m) weg
+  rot: durchdringung, ruck
+== waechter B neu (113 Ticks)
+  tief           4.1 mm (shin_r, Tick 99)   Grenze 5
+  Tick 0         0.0 mm Abstand zur Ruhehaltung der Datei
+  Rutschen       3.3 mm je Tick (shin_r, Tick 43), Summe hoechstens 44 mm (shin_r), ab Tick 0   Grenze 8 / 60
+  Ruck          34.2 mm je Tick in der Luft   Grenze 45; darueber: nichts
+  Aufschlag      6.3 mm (foot_l, Tick 16): Stoss am Boden, ohne Grenze
+  schwebt     kein Teil am Ende ohne Auflage (20 mm)
+  Durchdring. am Ende 7 Paare mehr als 12 mm tiefer als am Start (verbundene Teile ausgenommen): thigh_r in foot_r 37 mm, foot_r in thigh_r 27 mm, thigh_l in foot_l 25 mm, foot_r in tabard 16 mm, foot_l in thigh_l 14 mm, shin_l in tabard 14 mm
+  Gelenke     Knie l bis 151 Grad, Knie r bis 153 Grad, Ellbogen l bis 139 Grad, Ellbogen r bis 135 Grad; Luecke hoechstens 0 mm; Beugerichtung richtig
+  Platz       nach vorn 1.35 m, hinten 0.52 m, seitlich 1.11 m; Hoehe am Ende 2.42 m; ruhig ab Tick 103
+  Kamera      Auge 1,6 m hoch in d Metern vor der Figur, kleinster Abstand eines Eckpunkts: d 1.5: 0.27 m (Tick 39), d 2.0: 0.76 m (Tick 39), d 2.5: 1.26 m (Tick 39)
+  Rock/Oberschenkel: Eckpunkt im anderen Teil hoechstens 3 mm (Tick 20), am Start 0 mm, am Ende 0 mm
+  Kopf am Ende: Oberkante 1.56 m (Start 2.26), Gesicht 49 Grad vom Blick (6 m) weg
+  Beute ab Tick 38: kleinster Abstand Platzmitte zum Koerper (unter 0,5 m Hoehe) 0.37, 0.54, 0.42, 0.46, 0.46 m
+  rot: durchdringung
+  Gegenproben an B neu:
+    2 cm tiefer                    -> tief: rot (gut)
+    10 cm hoeher                   -> schwebt: rot (gut)
+    gleitet 3 mm je Tick           -> rutschen: rot (gut)
+    10 cm Sprung bei Tick 20       -> ruck: rot (gut)
+    Unterarm im Rumpf              -> durchdringung: rot (gut)
+    Knie 70 Grad verkehrt herum    -> gelenk: rot (gut)
+== Wand und Saeule (im Spiel gezaehlt, je Tick jede Ecke; 'unpushed' ist zugleich die Gegenprobe)
+  wand:
+    PROBE #1264: deepest corner in the stone: standing 167 mm; ticks 18-150 unpushed 297 mm, pushed 0 mm; ticks 0-17 pushed 167 mm
+    PROBE #1264: warden pushed out of the stone by 0,31 m
+  saeule:
+    PROBE #1264: deepest corner in the stone: standing 188 mm; ticks 18-150 unpushed 496 mm, pushed 0 mm; ticks 0-17 pushed 188 mm
+    PROBE #1264: warden pushed out of the stone by 0,54 m

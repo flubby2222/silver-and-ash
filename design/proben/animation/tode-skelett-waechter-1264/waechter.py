@@ -161,6 +161,12 @@ def stelle(w, h):
             pol = pol * (1 - misch) + platz / np.linalg.norm(platz) * misch
         fussdreh = dreh(*h["fuss_" + s])
         knie, ende = zweiglied(huefte, ziel, o, u, pol)
+        halt = h.get("knie_halt_" + s)
+        if halt is not None and halt[1] > 0:
+            # Runde 2: das aufliegende Knie bleibt liegen - bei fast ganz gefaltetem Bein springt die Loesung sonst.
+            knie = knie * (1 - halt[1]) + halt[0] * halt[1]
+            knie = huefte + (knie - huefte) / np.linalg.norm(knie - huefte) * o
+            ende = knie + (ziel - knie) / np.linalg.norm(ziel - knie) * u
         r1 = ausrichten(becken, p["shin_" + s] - p["thigh_" + s], knie - huefte)
         setze("thigh_" + s, r1, huefte)
         r2 = ausrichten(r1, p["foot_" + s] - p["shin_" + s], ende - knie)
@@ -170,7 +176,15 @@ def stelle(w, h):
     # Der Wappenrock ist starr: er nimmt die mittlere Drehung der Oberschenkel mit (die Beine bleiben darunter).
     mittel = g.slerp(g.q_aus_matrix(R[NR["thigh_l"]]), g.q_aus_matrix(R[NR["thigh_r"]]), 0.5)
     rock = g.matrix(g.slerp(g.q_aus_matrix(becken), mittel, 0.5))
-    setze("tabard", rock, am("tabard", "torso"))
+    ort_rock = am("tabard", "torso")
+    anteil = h.get("rock_huefte", 0.0)
+    if anteil:
+        # Runde 2: der Rock haengt an der Huefte und geht mit den Oberschenkeln - so schneidet er beim Knien nicht ein.
+        achse = (am_becken("thigh_l") + am_becken("thigh_r")) / 2
+        mit = g.matrix(mittel)
+        ort_rock = ort_rock * (1 - anteil) + (achse + mit @ (p["tabard"] - mitte)) * anteil
+        rock = g.matrix(g.slerp(g.q_aus_matrix(rock), mittel, anteil))
+    setze("tabard", rock, ort_rock)
 
     # Arme: Gelenkwinkel am Rumpf, darueber gemischt ein Faustziel (Welt), darueber der Griff am Stab.
     for s, vz in (("l", -1), ("r", 1)):
