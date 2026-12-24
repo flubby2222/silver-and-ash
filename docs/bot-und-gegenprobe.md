@@ -171,14 +171,14 @@ Nicht gelesen werden innere Zeitgeber der Gegner (nur der gezeigte Fortschritt e
 
 | Waffe | Kampfräume zusammen | Median | Siege (von 40) | Gorm erreicht | Schaden je geräumtem Raum |
 |---|---|---|---|---|---|
-| Silberklinge | 125 → 233 | 3 → 6 | 0 → 38 | 4 → 38 | 42,0 → 7,3 |
-| Pistole | 108 → 222 | 3 → 5 | 0 → 29 | 0 → 32 | 42,0 → 11,2 |
-| Jägeraxt | 115 → 234 | 3 → 6 | 0 → 38 | 1 → 38 | 41,6 → 5,8 |
-| Peitsche | 105 → 229 | 3 → 6 | 0 → 36 | 0 → 36 | 42,6 → 6,4 |
-| Pflockarmbrust | 90 → 220 | 2 → 5,5 | 0 → 32 | 0 → 34 | 48,6 → 10,4 |
-| **zusammen** | **543 → 1138** | | **0 → 173 (von 200)** | **5 → 178** | **43,1 → 8,2** |
+| Silberklinge | 125 → 237 | 3 → 6 | 0 → 40 | 4 → 40 | 42,0 → 1,9 |
+| Pistole | 108 → 235 | 3 → 6 | 0 → 39 | 0 → 39 | 42,0 → 4,1 |
+| Jägeraxt | 115 → 237 | 3 → 6 | 0 → 40 | 1 → 40 | 41,6 → 0,8 |
+| Peitsche | 105 → 236 | 3 → 6 | 0 → 39 | 0 → 39 | 42,6 → 2,0 |
+| Pflockarmbrust | 90 → 237 | 2 → 6 | 0 → 40 | 0 → 40 | 48,6 → 3,7 |
+| **zusammen** | **543 → 1182** | | **0 → 198 (von 200)** | **5 → 198** | **43,1 → 2,5** |
 
-Letzte Schadensquelle der nicht gewonnenen Läufe: vorher Ghul 114, Geschoss 78, unbekannt 3, Gorm 4, Fledermaus 1; nachher Ghul 18, Geschoss 4, Gorm 4, unbekannt 1. Die Dauer eines Laufs steigt mit (Median je Waffe 50–62 s → 144–215 s), weil er viel weiter kommt. Der eine „unbekannte“ Lauf der Messung (Seed 3, Pflockarmbrust) war Gorms Kettenschwung: `GormSwung` kommt erst am Ende des Schwungs, nicht im Tick des Treffers. Seitdem liest der Bot dafür Gorms sichtbare Haltung und nennt „Gorm (swing)“.
+Letzte Schadensquelle der nicht gewonnenen Läufe: vorher Ghul 114, Geschoss 78, unbekannt 3, Gorm 4, Fledermaus 1; nachher Geschoss 1 (Seed 11, Peitsche), Ghul 1 (Seed 17, Pistole). Von Gorms 196 angesagten Stürmen dieser Läufe trifft keiner. Die Dauer eines Laufs steigt mit (Median je Waffe 50–62 s → 151–222 s), weil er viel weiter kommt. Gorms Kettenschwung meldet `GormSwung` erst am Ende des Schwungs, nicht im Tick des Treffers; dafür liest der Bot Gorms sichtbare Haltung und nennt „Gorm (swing)“.
 
 ### Hängende Gegner (`stuck`)
 
