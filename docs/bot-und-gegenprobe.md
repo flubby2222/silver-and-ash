@@ -98,15 +98,44 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 
 
 **Ausgabe:** je Seed und Waffe eine Zeile (gewonnen oder verloren, Dauer in Spielzeit, Stufe, geräumte Kampfräume, Todesort mit Raum oder Gorm, wer den letzten Schaden verursacht hat, erlittener und ausgeteilter Schaden), am Ende je Waffe eine Zeile `WIN RATE`. Gleicher Seed und gleiche Waffe geben dieselbe Ausgabe. Ein Lauf endet nach spätestens 20 Minuten Spielzeit mit „TICK LIMIT“, oder nach 30 Sekunden ohne jede Veränderung (keine neue Zelle, kein Gegnerschaden, kein Raum, keine Tür) mit „STUCK (no progress)“. Beides ist kein Befund; ein Befund ist nur ein Fehler der Spiel-Regeln, den der Bot nebenbei findet (die Prüfungen nach jedem Tick laufen mit).
 
-**Eine untere Schranke, kein Maß für das Spiel:** Der Bot spielt einfach und immer gleich (`FightPolicy`, seit #805 mit `FightRetreat`): gehen oder zielen, angreifen, nachladen, heilen (unter der Hälfte des Lebens und mit einer Flasche in 25 m, solange kein Gegner in Schlagweite steht), den nächsten Gegner in Sicht bekämpfen (seit #809 nur, was er sieht), sonst zur zuletzt gesehenen Stelle gehen oder den Raum absuchen, sonst durch den nächsten Raum der Route zu Gorm. Er wechselt die Waffe nicht, besucht keine Nebenräume und wählt bei einem Stufenaufstieg immer die erste Gabe. Was er gewinnt oder verliert, sagt, was *dieser* Bot schafft; ein Mensch schafft mehr. Die Ausgabe nennt das selbst („NOTE … lower bound“).
+**Eine untere Schranke, kein Maß für das Spiel:** Der Bot spielt einfach und immer gleich (`FightPolicy`, seit #805 mit `FightRetreat`): gehen oder zielen, angreifen, nachladen, umkreisen und ausweichen (seit #1514), heilen (unter der Hälfte des Lebens und mit einer Flasche in 25 m, solange kein Gegner in Schlagweite steht), den nächsten Gegner in Sicht bekämpfen (seit #809 nur, was er sieht), sonst zur zuletzt gesehenen Stelle gehen oder den Raum absuchen, sonst durch den nächsten Raum der Route zu Gorm. Er wechselt die Waffe nicht, besucht keine Nebenräume und wählt bei einem Stufenaufstieg immer die erste Gabe. Was er gewinnt oder verliert, sagt, was *dieser* Bot schafft; ein Mensch schafft mehr. Die Ausgabe nennt das selbst („NOTE … lower bound“).
 
-**Abstand halten (#805):** Eine Nahkampfwaffe schlägt zu und tritt aus der Reichweite zurück, sobald ein Gegner einen Schlag ansagt (Ghul im Ausholen, Fledermaus im Kreischen) und näher als 3 m steht; ist Ausdauer für zwei Abschnitte da, löst er dabei zusätzlich den Ausweichschritt (`Dash` am Boden) aus. Eine Schusswaffe hält mindestens 4,5 m Abstand zum Ziel und schießt im Rückwärtsgehen; Nachladen läuft beim Zurückweichen weiter. Wohin er tritt, entscheidet `FightRetreat` aus 16 Richtungen: erst die, in der der Endpunkt keinem angekündigten Schlag mehr liegt (Zone aus Reichweite, Blickrichtung und Halbwinkel des Ghuls aus den Balancing-Werten), dann der größere Abstand zu den Körpern, dann die Richtung weg vom nächsten Gegner. Wege gegen eine Wand zählen nicht; ist keiner frei, kämpft er stehend.
+**Abstand halten (#805):** Eine Nahkampfwaffe tritt aus der Reichweite zurück, sobald ein Gegner einen Schlag ansagt (Ghul oder Gruftwächter im Ausholen, Fledermaus im Kreischen) und näher als 3 m steht. Eine Schusswaffe hält mindestens 4,5 m Abstand zum Ziel und schießt im Rückwärtsgehen; Nachladen läuft beim Zurückweichen weiter. Wohin er tritt, entscheidet `FightRetreat` aus 16 Richtungen: größerer Abstand zu den Körpern, weg vom nächsten Gegner und seit #1514 auch offenes Gelände statt Ecke. Wege gegen eine Wand zählen nicht; ist keiner frei, kämpft er stehend. Ob der Rückzug reicht oder mehr nötig ist, entscheidet danach das Ausweichen.
+
+**Umkreisen (#1514):** Kämpft oder lädt er mit einem Ziel in Sicht, geht er um das Ziel herum (`FightCircle`): mit der Nahwaffe knapp innerhalb der Angriffsweite, mit der Schusswaffe 6 m vom Körper des Ziels. Die Seite wechselt er, wo der Boden endet oder die andere Seite deutlich offener ist (Ecken), beim Gruftwächter in Richtung seines Rückens (von vorn nimmt er kaum Schaden).
+
+**Ausweichen (#1514):** `FightThreats` liest, was auf dem Bildschirm kommt, und macht daraus Gefahren (`FightDangers`); `FightEvasion` prüft für jede Art zu gehen, wann sie getroffen würde. Die Reihenfolge:
+
+1. Wird das, was er ohnehin tun will, nicht getroffen, ändert er nichts.
+2. Sonst geht oder steht er dort, wo nichts trifft – das kostet keine Ausdauer.
+3. Reicht Gehen nicht, wartet er, bis der Treffer höchstens 0,35 s entfernt ist, und bezahlt erst dann: ein Sprung (1 Abschnitt), nur gegen Schockwellen und den Lichtring, sonst ein Ausweichschritt (2 Abschnitte). Unter der Schwinge von Gorms Kette duckt er sich mit dem Ausweichschritt durch.
+4. Kommt nichts frei und will die Grundregel ausweichen, geht der Ausweichschritt in die Richtung des Rückzugs.
+
+Ausdauer geht damit nur ins Ausweichen, wenn Gehen nicht genügt: bei Ghulen reicht Gehen, der Schritt bleibt in Reserve. Unter gleich guten Wegen gewinnt der mit mehr offenem Boden (8 Richtungen), mehr Abstand zu Gegnern und zur Gefahr und näher an dem, was er wollte.
+
+| Angriff | Was der Bot sieht | Was er tut |
+|---|---|---|
+| Schlag des Ghuls (auch des großen) | Ausholen, Blickrichtung, Größe | aus der Zone gehen |
+| Sturzflug der Fledermaus | Kreischen; sie stürzt auf die Stelle, an der er beim Kreischen stand | zur Seite gehen |
+| Blutbolzen, Gorms Haken | das fliegende Ding | zur Seite gehen, sonst ducken |
+| Schlag des Gruftwächters | Ausholen, Blickrichtung | aus der Zone gehen, sonst Ausweichschritt |
+| Lichtring | Ankündigung und Fortschritt | hinausgehen oder springen |
+| Gorms Hammer und Aufprall | die Welle am Boden | weggehen, dann springen |
+| Gorms Kettenschwung | Ausholen, die Kette | ducken (Ausweichschritt) oder hinter die Kette |
+| Gorms Sturm | Ankündigung, sein Lauf | quer aus der Bahn, auch aus dem Keulenarm links |
+| Gorms fallende Steine | die Schatten am Boden | aus dem Kreis gehen |
+
+Seit #1514 sieht der Bot auch den **Gruftwächter** als Gegner (vorher griff er ihn nicht an und wich ihm nicht aus).
+
+**Grenzen:** Er reagiert ohne Reaktionszeit und kennt Reichweiten und Zeiten aus den Balancing-Werten genau – ein Mensch schätzt sie. Die Gefahren-Rechnung ist eine Näherung (kein Nachlauf beim Richtungswechsel außer einem kurzen Anlauf, gerader Flug der Geschosse). Ghule, die gleichzeitig ausholen, fangen ihn manchmal noch.
 
 **Was der Bot liest** (seit #809 nur, was ein Mensch am Bildschirm sieht – jede Größe einzeln):
 
 | Größe | Quelle im Bot | Sieht der Mensch sie? |
 |---|---|---|
-| Lage, Größe, Zustand der Gegner (Ghul im Ausholen, Blickrichtung, Fledermaus im Kreischen) | `FightMemory.Look` → `Seen` | Ja, aber nur für Gegner mit freier Sichtlinie von den Augen zur Körpermitte (`LineOfSight`). Das gilt für jeden Gegner, auch im selben Raum; außerhalb des Raums bis 12 m. |
+| Lage, Größe, Zustand der Gegner (Haltung und wie weit sie ist, Blickrichtung) | `FightMemory.Look` → `Seen`, `FightThreats` | Ja, aber nur für Gegner mit freier Sichtlinie von den Augen zur Körpermitte (`LineOfSight`). Das gilt für jeden Gegner, auch im selben Raum; außerhalb des Raums bis 12 m. |
+| Blutbolzen, Haken, Schatten fallender Steine (#1514) | `GameWorld.Projectiles`, `Gorm.Hook`, `Gorm.Stones` | Ja, mit freier Sichtlinie. |
+| Schockwelle und Aufprallwelle (#1514) | `Gorm.Shockwave`, `Gorm.CrashWave` | Ja, der Ring am Boden. |
 | Stelle, wo ein Gegner zuletzt stand | `FightMemory.LastSeenSpot` | Ja, der Mensch merkt sie sich. Der Bot vergisst sie, sobald er daneben steht (1 m) oder der Gegner tot ist. |
 | Schlüssel (Lage, Id) | `FightMemory.KnowsKey` | Nur mit freier Sichtlinie oder einmal gesehen. Core kennt kein `KnownKeys` wie `KnownBloodVials`; der Bot merkt sie sich selbst. |
 | Blutflaschen | `GameWorld.KnownBloodVials` | Ja: die Karte zeigt sie, sobald der Raum entdeckt ist. |
@@ -116,7 +145,7 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 
 | Raster der Zellen für freie Wege | `Pathfinder` | Grundriss ja; **Grenze:** der Wegfinder kennt auch Zellen jenseits der Sicht (eine Vereinfachung, die den Bot eher stärker macht). |
 | Ereignisse, Ticks | `DamageSource` u. a. | Nur Ausgabe (wer hat zuletzt getroffen), nie Eingabe der Entscheidung. |
 
-Nicht gelesen werden innere Zeitgeber der Gegner, Zufallswerte und die Lage von Gegnern, die der Bot nicht sieht. **Grenze der Sicht:** Sie ist eine reine Sichtlinie ohne Blickkegel; ein Gegner hinter dem Bot gilt als gesehen (ein Mensch dreht sich um oder hört ihn). Eine Flasche, zu der er 3 s lang nicht näher kommt, gibt er auf.
+Nicht gelesen werden innere Zeitgeber der Gegner (nur der gezeigte Fortschritt einer Haltung), Zufallswerte und die Lage von Gegnern, die der Bot nicht sieht. **Grenze der Sicht:** Sie ist eine reine Sichtlinie ohne Blickkegel; ein Gegner hinter dem Bot gilt als gesehen (ein Mensch dreht sich um oder hört ihn). Eine Flasche, zu der er 3 s lang nicht näher kommt, gibt er auf.
 
 **Gedächtnis und Suche (#809):** Der Zustand gehört dem Lauf (`FightMemory`, vom `FightBot` gehalten), nie einem `static`-Feld. Sieht der Bot keinen Gegner, geht er zur zuletzt gesehenen Stelle (`FightGoal.Approach`). Gibt es keine, und der Raum ist ein Kampf- oder Bossraum, der nicht geräumt ist, sucht er ihn (`FightGoal.Search`) nach einer festen Regel ab: erst die Mitte des Raums, dann die nächste Zelle, die er weder gesehen noch erreicht hat; alle 10 Ticks gelten die Zellen in Sicht (auf 0,9 m Höhe) als abgesucht, eine Zelle gilt als erreicht ab 1 m, nach 300 Ticks gibt er sie auf, unerreichbare Zellen zählt er als abgesucht, und sind alle abgesucht, fängt er von vorn an. Die Reihenfolge am Weg: Schlüssel in Reichweite, Suche, Route zu Gorm. Konstanten stehen oben in `FightMemory` (`SightRange`, `ArriveDistance`, `LookEvery`, `SearchPatience`, `LookHeight`); jede hat eine Gegenprobe (siehe PR #809). Die Stufe `Search` kennt `FightView.HasSearch`; `FightView.TargetDistance` ist ohne Ziel in Sicht der Abstand zur gemerkten Stelle.
 
@@ -126,7 +155,7 @@ Nicht gelesen werden innere Zeitgeber der Gegner, Zufallswerte und die Lage von 
 
 **Was gesetzt wird:** nichts außer der Start-Waffe. Sie kommt auf dem Weg von `--give` ins Spiel (`GiveOptions.GiveTo`); die beiden Start-Waffen (Silberklinge, Pistole) hat der Spieler schon. Kein erhöhtes Leben, kein Sonderschaden.
 
-**Was Core für den Bot nicht hergibt** (nicht gebaut, nur genannt): kein Ereignis, das bei einem Treffer die Quelle nennt (`PlayerHit` hat nur den Schaden, der Bot liest sie aus den Ereignissen desselben Ticks); keine Abfrage „wohin muss ich als Nächstes“ (der Bot sucht den Weg selbst über `Doors` und `Rooms`); keine Abfrage, ob ein Gegner den Spieler gerade treffen würde (darum weicht der Bot nicht aus); Hindernisse im Raum (Sockel, Kisten) kennt der Wegfinder nicht, darum das Ausweichen zur Seite.
+**Was Core für den Bot nicht hergibt** (nicht gebaut, nur genannt): kein Ereignis, das bei einem Treffer die Quelle nennt (`PlayerHit` hat nur den Schaden, der Bot liest sie aus den Ereignissen desselben Ticks); keine Abfrage „wohin muss ich als Nächstes“ (der Bot sucht den Weg selbst über `Doors` und `Rooms`); keine Abfrage, ob ein Gegner den Spieler gerade treffen würde (der Bot schätzt es seit #1514 selbst, `FightDangers`); Hindernisse im Raum (Sockel, Kisten) kennt der Wegfinder nicht, darum das Ausweichen zur Seite.
 
 **Warum Schusswaffen hingen (#807):** Alle 12 STUCK-Läufe aus den Seeds 1..40 (Pistole 4, Armbrust 8; Klinge, Axt und Peitsche keiner) hatten dieselbe Ursache, nicht Sockel oder Truhen: Ein lauernder Ghul stand 4,6 bis 4,9 m entfernt hinter genau einer Wandzelle im selben Raum (Raum 1, 2, 3, 8 oder 9). Der Bot sieht ihn dort nicht, hält ihn aber für das Ziel (`Visible` nimmt jeden Gegner im Raum). Eine Schusswaffe wich bei weniger als 4,5 m zurück, auch ohne Sicht; dort war der Abstand wieder über 4,5 m, das Ziel nicht in Sicht, also ging er hin, und so fort, bis die STUCK-Erkennung nach 30 s ohne Veränderung griff. Seitdem weicht eine Schusswaffe nur noch vor einem Ziel zurück, das sie sieht (`FightPolicy.ShouldStepBack` verlangt `TargetInSight`); ohne Sicht geht sie über den Wegfinder um die Wand herum, bis sie es sieht. Gelesen wird dafür nichts Neues: `TargetInSight` (Sichtlinie von den Augen zur Mitte des Ziels, `LineOfSight`) las der Bot schon für `Approach`. Die STUCK-Erkennung ist unverändert (30 s, `Progress`). Bleibt ein Ziel ohne Weg unerreichbar, hängt der Lauf weiter und endet als STUCK.
 
