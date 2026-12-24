@@ -15,6 +15,15 @@ internal static class FightCircle
     /// <summary>The other side must have this many more open directions to be worth turning round for.</summary>
     public const float TurnForOpenness = 2f;
 
+    /// <summary>
+    /// A way whose end lies this far behind a guarded target is kept: beyond 60 degrees from where it looks to the back
+    /// (the cosine of 120 degrees).
+    /// </summary>
+    private const float WellBehind = -0.5f;
+
+    /// <summary>Ways that differ less than this in how far in front of the target they lead count as alike.</summary>
+    private const float SameFront = 0.05f;
+
     /// <summary>The unit direction round <paramref name="target"/> on side <paramref name="side"/>, at <paramref name="preferred"/> metres.</summary>
     public static Vector2 Direction(Vector2 from, Vector2 target, float preferred, int side)
     {
@@ -27,7 +36,8 @@ internal static class FightCircle
 
     /// <summary>
     /// The side to go round on: <paramref name="current"/> as long as it leads over free ground and the other is not clearly
-    /// more open. With <paramref name="front"/> (where a guarded target looks) the side that leads away from its front wins.
+    /// more open. With <paramref name="front"/> (where a guarded target looks) the side that leads away from its front wins,
+    /// until it leads well behind the target; more open ground never turns it back towards the front.
     /// 0 when neither side is free.
     /// </summary>
     public static int Side(
@@ -42,9 +52,20 @@ internal static class FightCircle
             return here ? current : there ? -current : 0;
         }
 
-        if (front is { } facing && Frontness(Ahead(-current) - target, facing) < Frontness(Ahead(current) - target, facing) - 0.05f)
+        if (front is { } facing)
         {
-            return -current;
+            var mine = Frontness(Ahead(current) - target, facing);
+            var other = Frontness(Ahead(-current) - target, facing);
+            if (mine > WellBehind && other < mine - SameFront)
+            {
+                return -current;
+            }
+
+            // Otherwise the two rules would turn the side round in turn, tick by tick.
+            if (other > mine + SameFront)
+            {
+                return current;
+            }
         }
 
         return openness(Ahead(-current)) > openness(Ahead(current)) + TurnForOpenness ? -current : current;

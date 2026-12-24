@@ -295,4 +295,53 @@ public class FightEvasionTests
 
         Assert.Equal(-1, FightCircle.Side(1, Vector2.Zero, target, 2f, _ => true, _ => 8f, front));
     }
+
+    // Test of PR #1549: the way to the back is the narrower one. Openness must not turn the side round again, or the two
+    // rules take turns tick by tick and the bot stays where it is.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void RoundAGuardedTarget_TheSideStays_ThoughTheOtherIsMoreOpen(int first)
+    {
+        var from = new Vector2(0f, 3f);
+        var front = Vector2.Normalize(new Vector2(0.2f, 1f));
+        var side = first;
+
+        for (var call = 0; call < 6; call++)
+        {
+            side = FightCircle.Side(side, from, Vector2.Zero, 2f, _ => true, spot => spot.X > 0f ? 8f : 5f, front);
+
+            Assert.Equal(-1, side);
+        }
+    }
+
+    // Walked tick by tick, from in front to behind: there it sways, it does not turn round every other tick.
+    [Theory]
+    [InlineData(8f, 8f)] // alike open
+    [InlineData(8f, 5f)] // one side more open
+    public void RoundAGuardedTarget_BehindIt_TheSideDoesNotFlutter(float openRight, float openLeft)
+    {
+        var from = new Vector2(0.1f, 2.2f);
+        var side = 1;
+        var turns = new List<int>();
+
+        for (var tick = 0; tick < 300; tick++)
+        {
+            var next = FightCircle.Side(
+                side, from, Vector2.Zero, 2f, _ => true, spot => spot.X > 0f ? openRight : openLeft, Vector2.UnitY);
+            if (next != side)
+            {
+                turns.Add(tick);
+            }
+
+            side = next;
+            from += FightCircle.Direction(from, Vector2.Zero, 2f, side) * 0.1f;
+            if (tick > 100)
+            {
+                Assert.True(from.Y < 0f, $"tick {tick} at {from}");
+            }
+        }
+
+        Assert.All(turns.Zip(turns.Skip(1)), pair => Assert.True(pair.Second - pair.First >= 4, string.Join(",", turns)));
+    }
 }
