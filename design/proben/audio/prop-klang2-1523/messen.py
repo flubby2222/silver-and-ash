@@ -103,14 +103,14 @@ def zusatz(pfad):
     return {"x": x, "anstieg": anstieg, "bis20": bis20, "spaet": spaet, "fenster": fenster(x, sr), "ton": ton, "hz": hz}
 
 
-def blatt(namen, ordner, ziel):
+def blatt(namen, ordner, ziel, dauer=1.3):
     """Alle Spektrogramme in einem Bild (zwei Spalten), damit nur eine kleine Datei ins Repository kommt."""
     ordner.mkdir(parents=True, exist_ok=True)
     teile = []
     for i, n in enumerate(namen):
         (ordner / f"{i}.txt").write_text(n, encoding="utf-8")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-threads", "2", "-i", str(HERE / f"{n}.wav"), "-lavfi",
-                        "apad=whole_dur=1.3,showspectrumpic=s=480x150:legend=0:scale=log,format=rgb24,"
+                        f"apad=whole_dur={dauer},showspectrumpic=s=480x150:legend=0:scale=log,format=rgb24,"
                         f"drawtext=fontfile='C\\:/Windows/Fonts/arialbd.ttf':textfile={i}.txt:fontsize=16:"
                         "fontcolor=white:box=1:boxcolor=black@0.7:x=4:y=4", "-frames:v", "1", f"{i:02d}.png"],
                        check=True, cwd=ordner)
