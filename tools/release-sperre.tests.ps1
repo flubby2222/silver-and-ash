@@ -240,6 +240,63 @@ try {
         Check "hook blocks: $c" ($r.Code -eq 2)
     }
 
+    # --- Brackets and backticks: their content is a command of its own, and the command around them goes on --------
+    $grouped = @(
+        'gh issue list -q .number | xargs -I{} gh issue edit {} --remove-label spieltest',
+        'gh issue list -q .number | xargs -I{} gh issue edit {} --add-label release-ausnahme',
+        'gh issue edit $(cat nr.txt) --add-label release-ausnahme',
+        'gh issue edit `cat nr.txt` --add-label release-ausnahme',
+        'gh issue edit $(echo $(cat nr.txt)) --add-label release-ausnahme',
+        'gh issue edit $(cat `pwd`/nr.txt) --remove-label spieltest',
+        'gh issue edit 11 --add-label $(echo release-ausnahme)'
+    )
+    foreach ($c in $grouped) {
+        $r = Run-Hook $c
+        Check "hook blocks: $c" ($r.Code -eq 2)
+    }
+    foreach ($c in 'gh issue edit ($x.number) --remove-label spieltest',
+                   'gh issue edit $($x.number) --add-label release-ausnahme',
+                   'gh issue edit (Get-Content (Join-Path . nr.txt)) --add-label release-ausnahme',
+                   'gh issue edit 11 --add-label ("release-ausnahme")',
+                   'gh issue edit 11 --add-label @("bug", "release-ausnahme")') {
+        $r = Run-Hook $c 'PowerShell'
+        Check "hook blocks (PowerShell): $c" ($r.Code -eq 2)
+    }
+    foreach ($c in 'git -C $(pwd) tag v0.15.0', 'git -C `pwd` tag v0.15.0', 'git -C $(pwd)/repo tag v0.15.0',
+                   'git -C $(dirname $(pwd)) tag v0.15.0', 'git -C $(pwd) push origin v0.15.0',
+                   '{ git status; git tag v0.15.0; }') {
+        $r = Run-Hook $c
+        Check "hook blocks: $c" ($r.Code -eq 2 -and $r.Text -match '#11 ')
+    }
+    foreach ($c in 'git -C (Get-Location) tag v0.15.0', 'git -C (Split-Path (Get-Location)) tag v0.15.0',
+                   'git -C $(Get-Location) tag v0.15.0', 'if ($x) { git tag v0.15.0 }') {
+        $r = Run-Hook $c 'PowerShell'
+        Check "hook blocks (PowerShell): $c" ($r.Code -eq 2 -and $r.Text -match '#11 ')
+    }
+    $free = @(
+        'git commit -m "fix(hook): gh issue edit {} --add-label release-ausnahme `git tag v0.15.0`"',
+        'git commit -m ''gh issue edit $(cat nr.txt) --remove-label spieltest''',
+        'gh issue create -t "Hook (spieltest)" -b "gh issue edit {} --remove-label spieltest, release-ausnahme" -l bug',
+        'gh issue create --title "x" --body "git -C $(pwd) tag v0.15.0" --label spieltest',
+        "git commit -m `"`$(cat <<'EOF'`nfix: gh issue edit {} --add-label release-ausnahme (git tag v1)`nEOF`n)`"",
+        "gh issue create -t x --body `"`$(cat <<'EOF'`ngh issue edit (11) --add-label release-ausnahme`nEOF`n)`"",
+        'git tag > $(mktemp)',
+        'git tag > `mktemp`',
+        'for t in $(git tag); do git show $t; done',
+        'latest=$(git tag --sort=-v:refname | head -1); git log "$latest"..HEAD',
+        'git -C $(pwd) status',
+        'git show stash@{0}'
+    )
+    foreach ($c in $free) {
+        $r = Run-Hook $c
+        Check "hook lets through: $($c -replace '\r?\n', ' \n ')" ($r.Code -eq 0)
+    }
+    foreach ($c in '$t = @(git tag -l "v*")', 'if (git tag --list v0.15.0) { git log -1 }', 'git -C (Get-Location) status',
+                   'git push -u origin (git branch --show-current)', 'gh issue create -t x -b ("a " + "release-ausnahme")') {
+        $r = Run-Hook $c 'PowerShell'
+        Check "hook lets through (PowerShell): $c" ($r.Code -eq 0)
+    }
+
     # A generous limit: the parser once took minutes for a command with thousands of words.
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $r = Run-Hook ('git add ' + ('file.txt ' * 7000))

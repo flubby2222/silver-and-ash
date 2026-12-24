@@ -101,27 +101,31 @@ if ($sleeps -and $openLoop) {
 # a heredoc or a grep that only mentions a command is not that command, while "v1.2.3" in quotes still is a tag name.
 
 # Splits a command line into simple commands, each a list of words without their quotes. Heredocs, here-strings,
-# comments and redirections are dropped. $escape is the escape character of the shell as a regex.
+# comments and redirections are dropped. What stands in (), {} or backticks is split into commands of its own; the
+# command around it goes on, and there the whole group is one word ('gh issue edit $(...) --add-label x').
+# $escape is the escape character of the shell as a regex.
 function Split-Commands([string]$text, [string]$escape) {
     $text = [regex]::Replace($text, '(?s)(?<!<)<<(?!<)-?[ \t]*[''"]?(\w+)[''"]?([^\r\n]*)\r?\n(.*?\r?\n)?[ \t]*\1\b', '$2')
     $text = [regex]::Replace($text, '(?s)@''[ \t]*\r?\n.*?\r?\n''@|@"[ \t]*\r?\n.*?\r?\n"@', "''")
     $text = [regex]::Replace($text, $escape + '\r?\n', ' ')
-    $backtick = if ($escape -eq '`') { '' } else { '|`' }
+    $tick = if ($escape -eq '`') { '' } else { '|(?<tick>`)' }
     $part = '"[^"E]*(?:E.[^"E]*)*"|''[^'']*''|E.|\$\{[^}\r\n]*\}|\$|[^\s;|&(){}<>"''E`$]+'.Replace('E', $escape)
-    $token = '(?<comment>(?<![^\s;|&()])#[^\r\n]*)|(?<redirect>&>>?|\d*>>?&?|<+)|(?<end>\r?\n|[;|&(){}]' + $backtick +
-             ')|(?<word>(?:' + $part + ')+)|(?<other>[^ \t])'
+    $token = '(?<comment>(?<![^\s;|&()])#[^\r\n]*)|(?<redirect>&>>?|\d*>>?&?|<+)|(?<word>(?:' + $part + ')+)|' +
+             '(?<end>\r?\n|[;|&])|(?<open>[({])|(?<close>[)}])' + $tick + '|(?<other>[^ \t])'
 
     $commands = New-Object System.Collections.ArrayList
     $words = New-Object System.Collections.ArrayList
+    $groups = New-Object System.Collections.Stack
     $isTarget = $false
+    $wordEnd = -1    # where the last word of this command ended: what starts there belongs to it
+    $targetEnd = -1  # the same for the target of a redirection, which is dropped
     foreach ($m in [regex]::Matches($text, $token)) {
-        if ($m.Groups['redirect'].Success) { $isTarget = $true }
-        elseif ($m.Groups['end'].Success) {
-            if ($words.Count -gt 0) { [void]$commands.Add([string[]]$words.ToArray()); $words.Clear() }
-            $isTarget = $false
-        }
-        elseif ($m.Groups['word'].Success) {
-            if ($isTarget) { $isTarget = $false; continue }
+        if ($m.Groups['comment'].Success -or $m.Groups['other'].Success) { continue }
+        if ($m.Groups['redirect'].Success) { $isTarget = $true; continue }
+        $end = $m.Index + $m.Length
+
+        if ($m.Groups['word'].Success) {
+            if ($isTarget -or $m.Index -eq $targetEnd) { $isTarget = $false; $targetEnd = $end; continue }
             $word = ''
             foreach ($p in [regex]::Matches($m.Value, $part)) {
                 $v = $p.Value
@@ -129,10 +133,40 @@ function Split-Commands([string]$text, [string]$escape) {
                 elseif ($v -match ('^' + $escape + '[\s"''$`\\;|&(){}<>#]$')) { $v = $v.Substring(1) }
                 $word += $v
             }
-            [void]$words.Add($word)
+            if ($m.Index -eq $wordEnd) { $words[$words.Count - 1] += $word } else { [void]$words.Add($word) }
+            $wordEnd = $end
+            continue
+        }
+
+        $closes = $groups.Count -gt 0 -and $groups.Peek().Closer -eq $m.Value
+        if (-not $closes -and ($m.Groups['open'].Success -or $m.Groups['tick'].Success)) {
+            $closer = switch ($m.Value) { '(' { ')' } '{' { '}' } default { '`' } }
+            $groups.Push(@{ Closer = $closer; Words = $words; Start = $m.Index; Glued = ($m.Index -eq $wordEnd)
+                            Target = ($isTarget -or $m.Index -eq $targetEnd) })
+            $words = New-Object System.Collections.ArrayList
+            $isTarget = $false; $wordEnd = -1; $targetEnd = -1
+            continue
+        }
+
+        # The end of a simple command: a separator, the end of a group, or a bracket without partner ('case x in a)').
+        if ($words.Count -gt 0) { [void]$commands.Add([string[]]$words.ToArray()); $words.Clear() }
+        $isTarget = $false; $wordEnd = -1; $targetEnd = -1
+        if ($closes) {
+            $group = $groups.Pop()
+            $words = $group.Words
+            if ($group.Target) { $targetEnd = $end }
+            else {
+                $whole = $text.Substring($group.Start, $end - $group.Start)
+                if ($group.Glued) { $words[$words.Count - 1] += $whole } else { [void]$words.Add($whole) }
+                $wordEnd = $end
+            }
         }
     }
-    if ($words.Count -gt 0) { [void]$commands.Add([string[]]$words.ToArray()) }
+    while ($true) {
+        if ($words.Count -gt 0) { [void]$commands.Add([string[]]$words.ToArray()) }
+        if ($groups.Count -eq 0) { break }
+        $words = $groups.Pop().Words
+    }
     return , $commands
 }
 
