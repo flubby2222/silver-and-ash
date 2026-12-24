@@ -32,6 +32,9 @@ internal static class AxeSwingProbe
 
     private static readonly string? ModelFile = Environment.GetEnvironmentVariable("AXT_MODELL");
     private static readonly bool Today = Environment.GetEnvironmentVariable("AXT_SCHWUNG") == "heute";
+    // Round 4: any other name in AXT_SCHWUNG is a strike of the file AXT_HALTUNGEN.
+    private static AxeStrikeProbe? _strike;
+    private static readonly string? StrikeFile = Environment.GetEnvironmentVariable("AXT_HALTUNGEN");
     private static readonly string? LogFile = Environment.GetEnvironmentVariable("AXT_LOG");
 
     public static string? ModelPath => ModelFile;
@@ -87,6 +90,15 @@ internal static class AxeSwingProbe
             var pose = WeaponPose.Blade(t, windUp, tremble) * Matrix4x4.CreateTranslation(Shift);
             var rest = WeaponPose.Blade(0f, 0f, 0f) * Matrix4x4.CreateTranslation(Shift);
             return (pose, WeaponPose.ForearmTurn(pose, rest, forearmPivot, WeaponPose.BladeShoulder));
+        }
+
+        if (StrikeFile is not null)
+        {
+            _strike ??= new AxeStrikeProbe(
+                StrikeFile, Environment.GetEnvironmentVariable("AXT_SCHWUNG")!, WeaponPose.Blade(0f, 0f, 0f) * Matrix4x4.CreateTranslation(Shift));
+            var (unit, cuff, turn) = _strike.Draw(swing, windUp, tremble, forearmPivot);
+            _unit = unit;
+            return (cuff, turn);
         }
 
         var key = Step(swing, windUp);
