@@ -290,7 +290,7 @@ elseif ($link = Find-Link $rootPath) {
     if ($link -eq $rootPath) { $problem = "ist eine Verkn${ue}pfung" }
     else { $problem = "liegt hinter einer Verkn${ue}pfung ($link): den echten Pfad angeben" }
 }
-elseif ((New-Object IO.DriveInfo $rootPath.Substring(0, 1)).DriveType -eq 'Network') { $problem = 'liegt auf einem Netzlaufwerk: den echten Pfad angeben' }
+elseif ((Get-DriveKind $rootPath) -eq 'Network') { $problem = 'liegt auf einem Netzlaufwerk: den echten Pfad angeben' }
 elseif ($subst = Get-SubstReason $rootPath) { $problem = $subst }
 elseif (Find-CheckPart $rootPath) { $problem = "ist ein Pr${ue}fordner oder liegt in einem ($(Find-CheckPart $rootPath)): den Ordner dar${ue}ber angeben" }
 if ($problem) { "Abbruch: -Root '$Root' $problem."; exit 1 }

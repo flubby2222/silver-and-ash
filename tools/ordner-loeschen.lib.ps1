@@ -10,6 +10,9 @@ function Test-Inside([string]$path, [string]$folder) {
     ($path -eq $folder) -or $path.StartsWith($folder + '\', [StringComparison]::OrdinalIgnoreCase)
 }
 
+# The kind of the drive a full path with a letter lies on, as [IO.DriveType] names it ('Fixed', 'Network', ...).
+function Get-DriveKind([string]$path) { "$((New-Object IO.DriveInfo $path.Substring(0, 1)).DriveType)" }
+
 # Removes the link itself, never what it points to.
 function Remove-Link($entry) {
     if ($entry -is [IO.DirectoryInfo]) { [IO.Directory]::Delete($entry.FullName, $false) }

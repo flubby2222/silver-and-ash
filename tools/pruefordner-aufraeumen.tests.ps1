@@ -86,7 +86,6 @@ $variables = 'PATH', 'FAKE_LOG', 'FAKE_STATES', 'FAKE_COMMON', 'FAKE_MAIN', 'FAK
 $saved = @{}
 foreach ($v in $variables) { $saved[$v] = [Environment]::GetEnvironmentVariable($v) }
 $drive = $null
-$netDrive = $null
 $held = $null
 try {
     # ---------- Part A: dummies for gh and git ----------
@@ -430,21 +429,24 @@ try {
         Invoke-Script @('-Root', "$drive\tief")
         Check 'root: a subst drive refused' ($script:code -eq 1 -and $script:text -match 'subst-Laufwerk' -and (Test-Path "$ways\rev116\tief\tester-101\a.txt"))
     } else { 'skip root: subst drive (no free drive letter)' }
-    # A mapped network drive hides what lies above the share. The admin share of this drive, where the account may use it.
-    $netLetter = 'M', 'N', 'O', 'P', 'Q' | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
-    $share = '\\localhost\' + $ways.Substring(0, 1) + '$' + $ways.Substring(2)
-    if ($netLetter -and [IO.Directory]::Exists($share)) {
-        $ErrorActionPreference = 'Continue'
-        & "$env:SystemRoot\System32\net.exe" use "${netLetter}:" $share /persistent:no 2>&1 | Out-Null
-        $mapped = $LASTEXITCODE -eq 0
-        $ErrorActionPreference = 'Stop'
-    } else { $mapped = $false }
-    if ($mapped) {
-        $netDrive = "${netLetter}:"
-        New-File "$ways\frei\tief\tester-101\a.txt"
-        Invoke-Script @('-Root', "$netDrive\frei\tief")
-        Check 'root: a network drive refused' ($script:code -eq 1 -and $script:text -match 'liegt auf einem Netzlaufwerk' -and (Test-Path "$ways\frei\tief\tester-101\a.txt"))
-    } else { 'skip root: network drive (no free letter or no admin share)' }
+    # A mapped network drive hides what lies above the share. No real drive: a test changes no setting of the machine.
+    # The unchanged script runs from a folder whose library answers the question for the drive kind with a dummy.
+    $lib = Join-Path (Split-Path -Parent $Skript) 'ordner-loeschen.lib.ps1'
+    Check 'drive kind: the real query says Fixed for this drive' ((& { . $lib; Get-DriveKind $ways }) -eq 'Fixed')
+    New-File "$ways\frei\tief\tester-101\a.txt"
+    foreach ($kind in 'Network', 'Fixed') {
+        $copy = Join-Path $b "typ-$kind"
+        New-Folder $copy
+        Copy-Item -LiteralPath $Skript -Destination "$copy\pruefordner-aufraeumen.ps1"
+        $dummy = "`r`nfunction Get-DriveKind([string]`$path) { '$kind' }`r`n"
+        New-File "$copy\ordner-loeschen.lib.ps1" ([IO.File]::ReadAllText($lib) + $dummy)
+        Invoke-File "$copy\pruefordner-aufraeumen.ps1" @('-Root', "$ways\frei\tief", '-SchwelleGB', '0', '-ObenBis', $work)
+        if ($kind -eq 'Network') {
+            Check 'root: a network drive refused' ($script:code -eq 1 -and $script:text -match 'liegt auf einem Netzlaufwerk' -and (Test-Path "$ways\frei\tief\tester-101\a.txt"))
+        } else {
+            Check 'root: the same folder on a fixed drive is cleaned' ($script:code -eq 0 -and -not (Test-Path "$ways\frei\tief\tester-101"))
+        }
+    }
     New-Dummy "$b\subst-bin" 'subst' 'exit 1'
     $pathBefore = $env:PATH
     $env:PATH = "$b\subst-bin;$pathBefore"
@@ -659,11 +661,6 @@ catch {
 finally {
     if ($held) { $held.Close() }
     if ($drive) { & subst $drive /D }
-    if ($netDrive) {
-        $ErrorActionPreference = 'Continue'
-        & "$env:SystemRoot\System32\net.exe" use $netDrive /delete /y 2>&1 | Out-Null
-        $ErrorActionPreference = 'Stop'
-    }
     foreach ($v in $variables) { [Environment]::SetEnvironmentVariable($v, $saved[$v]) }
     # rmdir /s removes junctions without following them.
     if (Test-Path -LiteralPath $work) { & $env:ComSpec /c rmdir /s /q $work }
