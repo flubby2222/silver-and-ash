@@ -14,6 +14,9 @@ internal interface IBatView
     /// <summary>Reacts to something that happened in the simulation (hit, died).</summary>
     void OnEvent(GameEvent gameEvent);
 
+    /// <summary>Once per tick of the world, after its events (issue #1482).</summary>
+    void Tick(IReadOnlyList<Bat> bats);
+
     /// <summary>Advances the animations by the real time of the last frame.</summary>
     void Update(float frameSeconds);
 
@@ -27,18 +30,19 @@ internal interface IBatView
 /// <summary>
 /// The bat as the designer's model (assets/models/bat.glb, issue #249), with the movements of the placeholder: the wings
 /// beat, screeching it rears up with the wings high and shivers (the warning before a dive), diving it sweeps the wings
-/// back, it glows red before a spit, flashes when hit, and dead it folds its wings and tumbles while it falls.
+/// back, before a spit it wraps itself in its wings, glowing red, and rips them open with the shot (issue #1482), it
+/// flashes when hit, and dead it folds its wings and tumbles while it falls.
 /// </summary>
 internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IBatView
 {
     private const float FlashSeconds = 0.15f;
-    private const float WingBeatsPerSecond = 7f;
     private const float TumbleDegreesPerSecond = 540f;
 
     private static readonly Color FlashColor = new(255, 250, 235, 255);
     private static readonly Color GlowColor = new(255, 60, 50, 255);
 
     private readonly Dictionary<int, State> _states = [];
+    private readonly BatMotion _motion = new();
     private readonly Matrix4x4[] _turns = new Matrix4x4[BatPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[BatPose.Parts.Count];
     private readonly Matrix4x4[] _shifted = new Matrix4x4[BatPose.Parts.Count];
@@ -46,6 +50,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
 
     public void OnEvent(GameEvent gameEvent)
     {
+        _motion.OnEvent(gameEvent);
         switch (gameEvent)
         {
             case BatHit { Kind: DamageKind.Strike } hit:
@@ -56,6 +61,8 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
                 break;
         }
     }
+
+    public void Tick(IReadOnlyList<Bat> bats) => _motion.Tick(bats, _time);
 
     public void Update(float frameSeconds)
     {
@@ -83,20 +90,17 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         var yaw = toViewer.LengthSquared() > 0.0001f ? MathF.Atan2(toViewer.X, toViewer.Z) : 0f;
 
         // As the placeholder: a slight bob with the wing beat, the shiver while screeching, tumbling when dead.
-        var phase = _time * WingBeatsPerSecond * 2f * MathF.PI + bat.Id;
-        var stance = state.IsDead || bat.State == BatState.Diving ? BatStance.Diving
-            : bat.State == BatState.Screeching ? BatStance.Screeching
-            : BatStance.Hovering;
-        var bob = stance == BatStance.Hovering ? MathF.Sin(phase) * 0.04f : 0f;
+        var stance = BatMotion.StanceOf(bat);
+        var posture = _motion.Posture(bat, _time);
         var tumble = state.IsDead ? MathF.Min(state.Tumble, 160f) : 0f;
         var shiver = bat.State == BatState.Screeching && !state.IsDead ? MathF.Sin(_time * 90f) * 0.025f : 0f;
         var figure =
             Matrix4x4.CreateRotationX(Deg(tumble)) *
-            Matrix4x4.CreateTranslation(shiver, BodySizes.Bat.Height / 2f + bob, 0f) *
+            Matrix4x4.CreateTranslation(shiver + posture.Side, BodySizes.Bat.Height / 2f + posture.Rise, posture.Forward) *
             Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(bat.ShownPosition);
 
-        var angles = BatPose.Angles(stance, phase);
+        var angles = posture.Angles;
         if (stance == BatStance.Screeching)
         {
             // The wings tremble with the shiver.
@@ -182,6 +186,11 @@ internal sealed class PlaceholderBatView : IBatView
                 StateOf(died.BatId).IsDead = true;
                 break;
         }
+    }
+
+    // The boxes have no parts to wrap a cloak with.
+    public void Tick(IReadOnlyList<Bat> bats)
+    {
     }
 
     public void Update(float frameSeconds)
