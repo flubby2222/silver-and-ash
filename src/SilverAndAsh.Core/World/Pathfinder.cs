@@ -99,7 +99,8 @@ public static class Pathfinder
 
     /// <summary>
     /// True if a body of <paramref name="radius"/> can walk in a straight line from <paramref name="from"/> to
-    /// <paramref name="to"/>: no wall and no stone of a boss portal in the way and never a floor rising more than
+    /// <paramref name="to"/>: no wall and no solid that blocks it (<see cref="Physics.ILevelSolid.BlocksStraightWay"/>, the stone of a
+    /// boss portal) in the way and never a floor rising more than
     /// <paramref name="stepHeight"/>.
     /// </summary>
     public static bool CanWalkStraight(
@@ -123,7 +124,7 @@ public static class Pathfinder
             foreach (var corner in corners)
             {
                 var cell = level.CellAt(point + corner);
-                if (cell.IsSolid || cell.FloorHeight - floor > stepHeight || IsPortalStone(level, point + corner))
+                if (cell.IsSolid || cell.FloorHeight - floor > stepHeight || IsBlockedBySolid(level, point + corner))
                 {
                     return false;
                 }
@@ -135,12 +136,12 @@ public static class Pathfinder
         return true;
     }
 
-    // The ground plan of a boss portal's jambs and buttresses (issue #598): nobody walks there.
-    private static bool IsPortalStone(Level level, Vector3 point)
+    // Where a solid lets no straight way pass, like the jambs and buttresses of a boss portal (issue #598).
+    private static bool IsBlockedBySolid(Level level, Vector3 point)
     {
-        foreach (var portal in level.Portals)
+        for (var i = 0; i < level.Solids.Count; i++)
         {
-            if (portal.StandsOn(new Vector2(point.X, point.Z)))
+            if (level.Solids[i].BlocksStraightWay(new Vector2(point.X, point.Z)))
             {
                 return true;
             }

@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.World;
 /// </summary>
 /// <param name="X">World X of its middle, in metres.</param>
 /// <param name="Z">World Z of its middle, in metres.</param>
-public readonly record struct StairsBody(float X, float Z) : ISolid
+public readonly record struct StairsBody(float X, float Z) : ILevelSolid
 {
     /// <summary>Radius in metres of the circle it fills: the reach of the steps round the pole (tools/models/stairs.py).</summary>
     public const float Radius = 1.2f;
@@ -19,9 +19,28 @@ public readonly record struct StairsBody(float X, float Z) : ISolid
     /// <summary>Its middle on the ground plane (X, Z).</summary>
     public Vector2 Centre => new(X, Z);
 
+    private GroundCircle Circle => new(Centre, Radius);
+
+    /// <summary>None: the cell it stands on is a wall for the ways of the enemies (<c>GameWorld.EnemyPaths</c>).</summary>
+    GroundCircle? ILevelSolid.WayRound => null;
+
     /// <summary>True if <paramref name="point"/> lies inside its circle (any height).</summary>
-    public bool Contains(Vector3 point) =>
-        Vector2.DistanceSquared(new Vector2(point.X, point.Z), Centre) < Radius * Radius;
+    public bool Contains(Vector3 point) => Circle.Contains(point);
+
+    /// <summary>The direction from its middle out to <paramref name="free"/>.</summary>
+    public Vector3? SideNormal(Vector3 free, Vector3 blocked) => Circle.SideNormal(free, blocked);
+
+    /// <summary>True if a body reaches into it, at every height.</summary>
+    public bool Overlaps(Vector3 position, float radius, float height, float stepHeight) => Circle.Overlaps(position, radius);
+
+    /// <summary>True if the square around <paramref name="point"/> lies less than <paramref name="gap"/> from it.</summary>
+    public bool Covers(Vector2 point, float halfWidth, float gap) => Circle.Covers(point, halfWidth, gap);
+
+    /// <summary>
+    /// Never: the straight ways do not know it, only the wall in its cell does (<see cref="ILevelSolid.WayRound"/>). Its
+    /// steps reach a little beyond that cell.
+    /// </summary>
+    public bool BlocksStraightWay(Vector2 point) => false;
 
     /// <summary>Pushes a body out of the staircase and lets it slide round it, at every height.</summary>
     public bool PushOut(ref Vector3 position, ref Vector3 velocity, float radius, float height, float stepHeight) =>
