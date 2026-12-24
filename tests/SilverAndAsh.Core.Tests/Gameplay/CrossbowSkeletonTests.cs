@@ -496,6 +496,7 @@ public class CrossbowSkeletonTests
                 world.Tick(input);
                 var skeleton = world.CrossbowSkeletons[0];
                 trace.Append(CultureInfo.InvariantCulture, $"{tick} {skeleton.Position} {skeleton.Facing} {skeleton.State} {skeleton.Health} {world.Player.Health}");
+                trace.AppendJoin(' ', world.Projectiles.Select(bolt => bolt.Position.ToString("R", CultureInfo.InvariantCulture)));
                 trace.AppendJoin(' ', world.Events.Select(e => e.GetType().Name)).Append('\n');
             }
 
