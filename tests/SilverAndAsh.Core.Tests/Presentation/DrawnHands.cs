@@ -110,6 +110,11 @@ internal sealed class DrawnHands
         var files = WeaponPose.MeleeModel(hands.Melee) ?? throw new ArgumentException($"{hands.Melee} has no model.", nameof(hands));
         var t = WeaponPose.SwingCurve(hands.Swing);
         var tremble = hands.Tremble;
+        if (files.FistTurnDegrees is { } turnInFist)
+        {
+            return InFist(hands, files, turnInFist, models);
+        }
+
         var thrust = WeaponPose.Thrusts(hands.Melee);
         var pose = thrust ? BladeThrust.Drawn(hands.Swing, hands.WindUp, tremble) : WeaponPose.MeleeGrip(hands.Melee, t, hands.WindUp, tremble);
         var grip = thrust ? BladeThrust.Placed(pose, models) : pose * models;
@@ -145,7 +150,19 @@ internal sealed class DrawnHands
         }
 
         var sleeve = Load(files.Hand, WeaponPose.HandParts);
-        return new(weapon, Sleeve(sleeve, thrust ? grip : WeaponPose.MeleeSleeve(hands.Melee, t, hands.WindUp, tremble) * models, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+        return new(weapon, Sleeve(sleeve, grip, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+    }
+
+    // A weapon in the closed fist, as WeaponView.DrawInFist draws it; the fist counts as part of the weapon.
+    private Reach InFist(HandsMotion hands, MeleeModelFiles files, float turnInFist, Matrix4x4 models)
+    {
+        var sleeve = Load(files.Hand, WeaponPose.HandParts);
+        var arm = hands.Fist(sleeve.Rig.Pivots[1]);
+        var unit = arm.Unit * models;
+        var weapon = MathF.Max(
+            Load(files.Weapon, files.Parts).OnePart(FistGrip.WeaponInFist(turnInFist) * unit),
+            Load(FistGrip.HandFile, FistGrip.FistParts).OnePart(FistGrip.FistInSleeve * unit));
+        return new(weapon, Sleeve(sleeve, arm.Sleeve * models, arm.Forearm));
     }
 
     // A sleeve on the grip: the cuff rigidly, the forearm turned around its pivot towards the shoulder.
