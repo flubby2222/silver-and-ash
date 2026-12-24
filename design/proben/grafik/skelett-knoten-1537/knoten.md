@@ -66,7 +66,7 @@ Hals und Beine sind im alten Ansage-Modell etwas länger als in Ruhe (Oberschenk
 | `crossbow-skeleton-rest-4m` | 0 |
 | Ruhe, 2 m, fünf Richtungen / 10 m | 0 bis 19 / 0 |
 | `crossbow-skeleton-announce-4m` | 207 (0,05 %) |
-| `crossbow-skeleton-announce-2m` | 894 (0,22 %) |
+| `crossbow-skeleton-announce-2m` | 897 (0,22 %) |
 | Ansage, 2 m, fünf Richtungen / 10 m | 878 bis 1560 (höchstens 0,38 %) / 23 |
 
 ## Beweglichkeit und Schwächen
