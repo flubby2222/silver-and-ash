@@ -18,7 +18,7 @@ public static class MotionScenes
     private const int Rest = 12;
 
     // Ticks a clip of Gorm's death shows him alive before he is killed.
-    private const int DeathAt = 4;
+    private const int DeathAt = 0;
 
     // The smoke clips (issue #853): the player moves for this many ticks after the shot; a quarter turn is this many mouse pixels.
     private const int SmokeMoveTicks = 30;
@@ -304,7 +304,7 @@ public static class MotionScenes
             FrameEvery: 1);
 
     // Gorm's death (issue #1530): left to fight until `when` holds, then the player put 7 m to his left side (or 6 m
-    // before him) and Gorm killed after a few ticks.
+    // before him) and Gorm killed in the first tick: he has no tick left to turn after the player.
     private static MotionScene Death(string name, string what, Func<Gorm, bool> when, bool fromBefore = false) =>
         new(name, what,
             studio =>
