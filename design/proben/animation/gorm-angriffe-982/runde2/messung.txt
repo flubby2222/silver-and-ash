@@ -1,0 +1,120 @@
+Messung zur Probe #982, Runde 2. Tick für Tick im echten Ablauf (GameWorld), 60 Ticks = 1 s, Längen in Metern.
+Gemessen mit einem Nachbau der Darstellung ohne Fenster (mess/), gleiche Haltungen und Kettenlage wie ModelGormView.
+Sprung = größte Bewegung eines Drehpunkts, der Faust, des Keulenkopfs oder der Maske je Tick (wie Runde 1).
+Eindringen = größte Tiefe von Keule, Unterarmen oder Kettengliedern in Rumpf, Kopf oder Beinen (nur über 2 cm).
+Trefferkopf = Ticks in Slamming/Stuck, in denen die Maske im Kopfzylinder von Core liegt.
+Maske verdeckt = größter Anteil der Maske, den der Keulenarm während des Ausholens aus 4 m verdeckt.
+
+== p-hammer == (Ticks ab Beginn des Ausholens: WindingUp 0-47, Slamming 48-138, Recovering 139-210)
+heute   : Sprung 4.61 (Tick 48); Sohle -0.022 bis 0.039; Rutschen im Stand 0.397; Keule Höhe 0.31 bis 4.80; Trefferkopf 91/91 Ticks (größte Abweichung seitlich 0.00, Höhe 0.00); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 1 : Sprung 0.82 (Tick 48); Sohle -0.000 bis 0.090; Rutschen im Stand 0.011; Keule Höhe 0.09 bis 4.97; Trefferkopf 86/91 Ticks (größte Abweichung seitlich 0.20, Höhe 0.33); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 2 : Sprung 1.13 (Tick 223); Sohle -0.000 bis 0.090; Rutschen im Stand 0.004; Keule Höhe -0.02 bis 4.81; Trefferkopf 89/91 Ticks (größte Abweichung seitlich 0.28, Höhe 0.28); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+
+== p-hammer-stuck == (Ticks ab Beginn des Ausholens: WindingUp 0-47, Slamming 48-138, Stuck 139-258, Recovering 259-330)
+heute   : Sprung 4.61 (Tick 48); Sohle -0.022 bis 0.061; Rutschen im Stand 0.003; Keule Höhe 0.21 bis 4.80; Trefferkopf 211/211 Ticks (größte Abweichung seitlich 0.00, Höhe 0.00); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 1 : Sprung 0.82 (Tick 48); Sohle -0.000 bis 0.090; Rutschen im Stand 0.011; Keule Höhe 0.09 bis 4.97; Trefferkopf 206/211 Ticks (größte Abweichung seitlich 0.37, Höhe 0.33); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 2 : Sprung 1.13 (Tick 343); Sohle -0.000 bis 0.090; Rutschen im Stand 0.007; Keule Höhe -0.05 bis 4.81; Trefferkopf 207/211 Ticks (größte Abweichung seitlich 0.43, Höhe 0.28); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+
+== p-swing == (Ticks ab Beginn des Ausholens: WindingUp 0-35, Swinging 36-71, Recovering 72-143)
+heute   : Sprung 3.11 (Tick 36); Sohle -0.021 bis 0.033; Rutschen im Stand 0.120; Keule Höhe 0.03 bis 1.00; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: Kette>torso 0.07 (Tick 8, WindingUp); forearm_px>thigh_px 0.03 (Tick 36, Swinging); forearm_px>torso 0.02 (Tick 36, Swinging)
+Runde 1 : Sprung 1.07 (Tick 30); Sohle -0.000 bis 0.090; Rutschen im Stand 0.002; Keule Höhe 0.24 bis 2.92; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: Kette>head 0.02 (Tick 11, WindingUp)
+Runde 2 : Sprung 1.13 (Tick 11); Sohle -0.000 bis 0.090; Rutschen im Stand 0.004; Keule Höhe 0.19 bis 2.57; Maske verdeckt höchstens 32 % (1 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+
+== p-throw == (Ticks ab Beginn des Ausholens: WindingUp 0-29, Throwing 30-76, Recovering 77-148)
+heute   : Sprung 2.31 (Tick 30); Sohle -0.025 bis 0.023; Rutschen im Stand 0.160; Keule Höhe 0.06 bis 0.93; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 1 : Sprung 0.76 (Tick 26); Sohle -0.000 bis 0.090; Rutschen im Stand 0.011; Keule Höhe 0.10 bis 2.94; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 2 : Sprung 1.00 (Tick 7); Sohle -0.000 bis 0.090; Rutschen im Stand 0.009; Keule Höhe 0.05 bis 1.88; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+
+== p2-hammer == (Ticks ab Beginn des Ausholens: WindingUp 0-33, Slamming 34-124, Recovering 125-175)
+heute   : Sprung 4.58 (Tick 34); Sohle -0.025 bis 0.038; Rutschen im Stand 0.237; Keule Höhe 0.57 bis 4.78; Trefferkopf 91/91 Ticks (größte Abweichung seitlich 0.00, Höhe 0.00); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 1 : Sprung 1.13 (Tick 34); Sohle -0.000 bis 0.090; Rutschen im Stand 0.010; Keule Höhe 0.09 bis 4.97; Trefferkopf 86/91 Ticks (größte Abweichung seitlich 0.20, Höhe 0.33); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 2 : Sprung 1.55 (Tick 185); Sohle -0.000 bis 0.090; Rutschen im Stand 0.002; Keule Höhe -0.02 bis 4.80; Trefferkopf 89/91 Ticks (größte Abweichung seitlich 0.28, Höhe 0.28); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+
+== p2-hammer-stuck == (Ticks ab Beginn des Ausholens: WindingUp 0-33, Slamming 34-124, Stuck 125-244, Recovering 245-295)
+heute   : Sprung 4.58 (Tick 34); Sohle -0.025 bis 0.061; Rutschen im Stand 0.009; Keule Höhe 0.21 bis 4.78; Trefferkopf 211/211 Ticks (größte Abweichung seitlich 0.00, Höhe 0.00); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 1 : Sprung 1.13 (Tick 34); Sohle -0.000 bis 0.090; Rutschen im Stand 0.010; Keule Höhe 0.09 bis 4.97; Trefferkopf 206/211 Ticks (größte Abweichung seitlich 0.37, Höhe 0.33); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 2 : Sprung 1.55 (Tick 305); Sohle -0.000 bis 0.090; Rutschen im Stand 0.000; Keule Höhe -0.05 bis 4.80; Trefferkopf 207/211 Ticks (größte Abweichung seitlich 0.43, Höhe 0.28); Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+
+== p2-swing == (Ticks ab Beginn des Ausholens: WindingUp 0-25, Swinging 26-51, Recovering 52-102)
+heute   : Sprung 3.11 (Tick 26); Sohle -0.025 bis 0.033; Rutschen im Stand 0.043; Keule Höhe 0.03 bis 1.15; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: Kette>torso 0.27 (Tick 6, WindingUp); Kette>head 0.07 (Tick 6, WindingUp); Kette>shin_nx 0.04 (Tick 6, WindingUp); forearm_px>thigh_px 0.03 (Tick 26, Swinging); forearm_px>torso 0.02 (Tick 26, Swinging)
+Runde 1 : Sprung 1.07 (Tick 20); Sohle -0.000 bis 0.090; Rutschen im Stand 0.002; Keule Höhe 0.24 bis 2.92; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 2 : Sprung 1.55 (Tick 8); Sohle -0.000 bis 0.090; Rutschen im Stand 0.004; Keule Höhe 0.20 bis 2.49; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+
+== p2-throw == (Ticks ab Beginn des Ausholens: WindingUp 0-20, Throwing 21-108, Recovering 109-159)
+heute   : Sprung 2.31 (Tick 21); Sohle -0.025 bis 0.023; Rutschen im Stand 0.034; Keule Höhe 0.06 bis 1.15; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 1 : Sprung 1.03 (Tick 19); Sohle -0.000 bis 0.090; Rutschen im Stand 0.009; Keule Höhe 0.10 bis 2.94; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+Runde 2 : Sprung 1.32 (Tick 20); Sohle -0.000 bis 0.090; Rutschen im Stand 0.008; Keule Höhe 0.15 bis 1.88; Maske verdeckt höchstens 0 % (0 Ticks über 30 %)
+          Eindringen > 2 cm: keines
+
+== Deutbarkeit Phase 1 ==
+Unterschied zweier Silhouetten zum selben Tick = 1 - Schnitt/Vereinigung. 'ab Tick n' = ab da bleibt der
+Unterschied zu BEIDEN anderen Angriffen mindestens so groß (bis zum Ende des kürzesten Ausholens). Kleiner ist besser.
+-- 4 m, mit Kette und Haken --
+heute    [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 2/4/7 (Mittel 0.52, Ende 0.57) | Schwung: ab 3/nie/nie (Mittel 0.28, Ende 0.32) | Wurf: ab 3/nie/nie (Mittel 0.28, Ende 0.32)
+Runde 1  [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 3/3/4 (Mittel 0.56, Ende 0.69) | Schwung: ab 3/3/4 (Mittel 0.57, Ende 0.64) | Wurf: ab 2/3/4 (Mittel 0.57, Ende 0.64)
+Runde 2  [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 2/2/6 (Mittel 0.55, Ende 0.65) | Schwung: ab 1/2/3 (Mittel 0.57, Ende 0.63) | Wurf: ab 2/2/6 (Mittel 0.54, Ende 0.63)
+-- 4 m, nur Körper und Keule --
+heute    [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 3/5/7 (Mittel 0.49, Ende 0.54) | Schwung: ab 3/nie/nie (Mittel 0.21, Ende 0.22) | Wurf: ab 3/nie/nie (Mittel 0.21, Ende 0.22)
+Runde 1  [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 3/3/22 (Mittel 0.53, Ende 0.64) | Schwung: ab 3/3/22 (Mittel 0.54, Ende 0.56) | Wurf: ab 2/3/4 (Mittel 0.55, Ende 0.56)
+Runde 2  [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 2/2/20 (Mittel 0.52, Ende 0.67) | Schwung: ab 1/2/20 (Mittel 0.54, Ende 0.55) | Wurf: ab 2/2/7 (Mittel 0.51, Ende 0.55)
+-- 9 m, mit Kette und Haken --
+heute    [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 3/7/27 (Mittel 0.40, Ende 0.50) | Schwung: ab 4/22/nie (Mittel 0.36, Ende 0.44) | Wurf: ab 4/22/nie (Mittel 0.35, Ende 0.44)
+Runde 1  [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 2/4/25 (Mittel 0.50, Ende 0.63) | Schwung: ab 2/4/27 (Mittel 0.51, Ende 0.53) | Wurf: ab 2/3/27 (Mittel 0.51, Ende 0.53)
+Runde 2  [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 2/2/5 (Mittel 0.54, Ende 0.61) | Schwung: ab 1/2/26 (Mittel 0.54, Ende 0.53) | Wurf: ab 2/2/26 (Mittel 0.51, Ende 0.53)
+-- 9 m, nur Körper und Keule --
+heute    [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 4/9/nie (Mittel 0.36, Ende 0.47) | Schwung: ab 5/nie/nie (Mittel 0.22, Ende 0.25) | Wurf: ab 5/nie/nie (Mittel 0.22, Ende 0.25)
+Runde 1  [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 3/4/28 (Mittel 0.44, Ende 0.56) | Schwung: ab 3/4/nie (Mittel 0.43, Ende 0.38) | Wurf: ab 2/3/nie (Mittel 0.46, Ende 0.38)
+Runde 2  [Schwelle 0,20/0,35/0,50; 30 Ticks] Hammer: ab 2/2/19 (Mittel 0.50, Ende 0.62) | Schwung: ab 2/2/nie (Mittel 0.47, Ende 0.36) | Wurf: ab 2/2/nie (Mittel 0.46, Ende 0.36)
+Ausholpose steht: längste Folge von Ticks im Ausholen, deren Körper-Silhouette (9 m) um höchstens 0,15 von einer
+Haltung abweicht (Kette zählt nicht, sie läuft beim Wirbeln weiter). Größer ist besser.
+heute    Hammer: 20 Ticks (Tick 28-47 von 48) | Schwung: 31 Ticks (Tick 5-35 von 36) | Wurf: 0 Ticks (Tick 0--1 von 30)
+Runde 1  Hammer: 11 Ticks (Tick 31-41 von 48) | Schwung: 5 Ticks (Tick 22-26 von 36) | Wurf: 11 Ticks (Tick 11-21 von 30)
+Runde 2  Hammer: 14 Ticks (Tick 25-38 von 48) | Schwung: 4 Ticks (Tick 20-23 von 36) | Wurf: 12 Ticks (Tick 9-20 von 30)
+
+== Deutbarkeit Phase 2 ==
+Unterschied zweier Silhouetten zum selben Tick = 1 - Schnitt/Vereinigung. 'ab Tick n' = ab da bleibt der
+Unterschied zu BEIDEN anderen Angriffen mindestens so groß (bis zum Ende des kürzesten Ausholens). Kleiner ist besser.
+-- 4 m, mit Kette und Haken --
+heute    [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 1/2/4 (Mittel 0.53, Ende 0.56) | Schwung: ab 2/nie/nie (Mittel 0.27, Ende 0.29) | Wurf: ab 2/nie/nie (Mittel 0.27, Ende 0.29)
+Runde 1  [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 2/2/3 (Mittel 0.56, Ende 0.66) | Schwung: ab 2/2/3 (Mittel 0.56, Ende 0.65) | Wurf: ab 2/2/3 (Mittel 0.57, Ende 0.65)
+Runde 2  [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 1/2/12 (Mittel 0.53, Ende 0.69) | Schwung: ab 1/2/12 (Mittel 0.54, Ende 0.63) | Wurf: ab 1/2/4 (Mittel 0.53, Ende 0.63)
+-- 4 m, nur Körper und Keule --
+heute    [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 2/2/4 (Mittel 0.51, Ende 0.53) | Schwung: ab 3/nie/nie (Mittel 0.21, Ende 0.22) | Wurf: ab 3/nie/nie (Mittel 0.21, Ende 0.22)
+Runde 1  [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 2/2/15 (Mittel 0.53, Ende 0.60) | Schwung: ab 2/2/15 (Mittel 0.53, Ende 0.58) | Wurf: ab 2/2/3 (Mittel 0.54, Ende 0.58)
+Runde 2  [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 2/2/13 (Mittel 0.51, Ende 0.64) | Schwung: ab 2/2/19 (Mittel 0.51, Ende 0.56) | Wurf: ab 1/2/19 (Mittel 0.51, Ende 0.56)
+-- 9 m, mit Kette und Haken --
+heute    [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 2/4/nie (Mittel 0.41, Ende 0.49) | Schwung: ab 2/16/nie (Mittel 0.36, Ende 0.49) | Wurf: ab 2/16/nie (Mittel 0.35, Ende 0.49)
+Runde 1  [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 2/3/16 (Mittel 0.49, Ende 0.62) | Schwung: ab 2/3/16 (Mittel 0.51, Ende 0.53) | Wurf: ab 1/2/3 (Mittel 0.51, Ende 0.53)
+Runde 2  [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 1/2/4 (Mittel 0.53, Ende 0.64) | Schwung: ab 1/2/19 (Mittel 0.52, Ende 0.55) | Wurf: ab 1/2/19 (Mittel 0.51, Ende 0.55)
+-- 9 m, nur Körper und Keule --
+heute    [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 3/5/nie (Mittel 0.37, Ende 0.46) | Schwung: ab 3/nie/nie (Mittel 0.22, Ende 0.25) | Wurf: ab 3/nie/nie (Mittel 0.22, Ende 0.25)
+Runde 1  [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 2/3/nie (Mittel 0.43, Ende 0.50) | Schwung: ab 2/3/nie (Mittel 0.42, Ende 0.38) | Wurf: ab 2/2/nie (Mittel 0.46, Ende 0.38)
+Runde 2  [Schwelle 0,20/0,35/0,50; 21 Ticks] Hammer: ab 1/2/13 (Mittel 0.48, Ende 0.62) | Schwung: ab 1/2/nie (Mittel 0.44, Ende 0.40) | Wurf: ab 1/2/nie (Mittel 0.46, Ende 0.40)
+Ausholpose steht: längste Folge von Ticks im Ausholen, deren Körper-Silhouette (9 m) um höchstens 0,15 von einer
+Haltung abweicht (Kette zählt nicht, sie läuft beim Wirbeln weiter). Größer ist besser.
+heute    Hammer: 15 Ticks (Tick 19-33 von 34) | Schwung: 21 Ticks (Tick 5-25 von 26) | Wurf: 18 Ticks (Tick 3-20 von 21)
+Runde 1  Hammer: 8 Ticks (Tick 22-29 von 34) | Schwung: 4 Ticks (Tick 22-25 von 26) | Wurf: 8 Ticks (Tick 8-15 von 21)
+Runde 2  Hammer: 9 Ticks (Tick 19-27 von 34) | Schwung: 3 Ticks (Tick 11-13 von 26) | Wurf: 9 Ticks (Tick 7-15 von 21)
