@@ -125,8 +125,11 @@ public class TreasureDoorTests
                 opened.Add(door.Kind);
             }
 
+            // What is left: a key for every locked treasure chest, and one for every locked chest elsewhere that holds
+            // promised loot (issue #1490).
             var lockedChests = world.Chests.Count(chest => chest.Plan.IsLocked && treasure.Any(room => room.Index == chest.Plan.Room));
-            Assert.Equal(lockedChests, world.Player.Keys);
+            var promised = Gameplay.GuaranteedLootKeyTests.LockedPromisedChests(Zero.Build(seed, sureOnly), sureOnly);
+            Assert.Equal(lockedChests + promised, world.Player.Keys);
         }
 
         Assert.Contains(DoorKind.Iron, opened);

@@ -10,7 +10,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// the corridor <see cref="LootBalance.PiecesPerLevelMin"/> .. <see cref="LootBalance.PiecesPerLevelMax"/> - Gorm's
 /// piece counts in it.</item>
 /// <item>Which cleared combat rooms leave a key for sure: as many as there are locks in the treasure rooms (their
-/// locked doors and their locked chests). Secret rooms and keys from enemies stay chance.</item>
+/// locked doors and their locked chests), plus one for each locked chest outside them that holds guaranteed loot
+/// (issue #1490). Secret rooms and keys from enemies stay chance.</item>
 /// </list>
 /// Each plan rolls with a generator of its own, started from the world's seed (online co-op rule 3), so it shifts no
 /// other roll of the world.
@@ -130,14 +131,29 @@ public static class LootPlan
     }
 
     /// <summary>
+    /// Issue #1490: the locked chests outside treasure rooms that <paramref name="guarantee"/> names, so that the loot
+    /// promised to the level never lies behind a lock without a sure key. The treasure rooms' own locked chests are
+    /// already counted by <see cref="TreasureLocks"/>.
+    /// </summary>
+    public static int GuaranteedLootLocks(IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, LootGuarantee guarantee)
+    {
+        ArgumentNullException.ThrowIfNull(chests);
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(guarantee);
+        return guarantee.ChestKinds.Keys.Count(index => chests[index].IsLocked && !IsIn(rooms, chests[index].Room, RoomKind.Treasure));
+    }
+
+    /// <summary>
     /// How many keys each combat room (by its number) leaves for sure once it is cleared: together
-    /// <see cref="TreasureLocks"/>, one per room in an order of chance - two or more only if there are fewer combat rooms
-    /// than locks. Combat rooms never lie behind a lock, so these keys can always be reached. None without combat rooms.
+    /// <see cref="TreasureLocks"/> and, with a <paramref name="guarantee"/>, its <see cref="GuaranteedLootLocks"/>, one per
+    /// room in an order of chance - two or more only if there are fewer combat rooms than locks. Combat rooms never lie
+    /// behind a lock, so these keys can always be reached. None without combat rooms.
     /// </summary>
     public static IReadOnlyDictionary<int, int> GuaranteedKeys(
-        int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, IReadOnlyList<LevelDoor> doors)
+        int seed, IReadOnlyList<ChestPlan> chests, IReadOnlyList<PlacedRoom> rooms, IReadOnlyList<LevelDoor> doors,
+        LootGuarantee? guarantee = null)
     {
-        var locks = TreasureLocks(chests, rooms, doors);
+        var locks = TreasureLocks(chests, rooms, doors) + (guarantee is null ? 0 : GuaranteedLootLocks(chests, rooms, guarantee));
         var combat = rooms.Where(room => room.Kind == RoomKind.Combat).Select(room => room.Index).ToArray();
         var keys = new Dictionary<int, int>();
         if (locks == 0 || combat.Length == 0)
