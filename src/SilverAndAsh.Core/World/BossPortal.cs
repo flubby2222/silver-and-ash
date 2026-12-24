@@ -221,7 +221,7 @@ public static class BossPortalShape
 /// walking (<see cref="Physics.CharacterCollision"/>), sight and shots (<see cref="Physics.LineOfSight.IsInsideGeometry"/>)
 /// and way-finding (<see cref="Pathfinder"/>) stop at its stone, at every height; the door's cells stay open.
 /// </summary>
-public readonly record struct BossPortal(float X, float Z, float Floor, bool PassesAlongZ) : ISolid
+public readonly record struct BossPortal(float X, float Z, float Floor, bool PassesAlongZ) : ILevelSolid
 {
     /// <summary>The middle of the passage on the ground plane (X, Z).</summary>
     public Vector2 Middle => new(X, Z);
@@ -245,6 +245,9 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
             && up >= -margin && up <= BossPortalShape.Height + margin;
     }
 
+    /// <summary>Its arches have edges thinner than a ray's step (issue #628).</summary>
+    public bool HasThinEdgesNear(Vector3 point, float distance) => IsNear(point, distance);
+
     /// <summary>
     /// The blocks (each mirrored, as <see cref="PortalStone"/>) that stand in the way of a body from <paramref name="from"/>
     /// to <paramref name="to"/> (world heights).
@@ -254,19 +257,122 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
     /// <summary>
     /// Pushes a body out of its stone - the jambs beside the opening, the buttresses in front of the walls -
     /// like walls, with sliding, block by block (issue #598). A block whose top is at most a step above the feet does not
-    /// stop it, nor does one above its head (the same rule as for boxes).
+    /// stop it, nor does one above its head (the same rule as for boxes). The jambs are stepped and stand on both sides:
+    /// a body between them touches several blocks, so more than one pass.
     /// </summary>
     public bool PushOut(ref Vector3 position, ref Vector3 velocity, float radius, float height, float stepHeight)
     {
-        var pushedOut = false;
-        var (from, to) = CharacterCollision.StoneInTheWayHeights(position, height, stepHeight);
-        foreach (var (min, max) in Footprint(from, to))
+        var stones = InTheWay(position, height, stepHeight);
+        for (var pass = 0; pass < CharacterCollision.ResolveIterations; pass++)
         {
-            pushedOut |= CharacterCollision.PushOutOfRectangle(ref position, ref velocity, radius, min, max);
+            var pushedOut = false;
+            foreach (var (min, max) in stones)
+            {
+                pushedOut |= CharacterCollision.PushOutOfRectangle(ref position, ref velocity, radius, min, max);
+            }
+
+            if (!pushedOut)
+            {
+                return pass > 0;
+            }
         }
 
-        return pushedOut;
+        return true;
     }
+
+    /// <summary>True if a body reaches into the stone that <see cref="PushOut"/> pushes it out of.</summary>
+    public bool Overlaps(Vector3 position, float radius, float height, float stepHeight)
+    {
+        foreach (var stone in InTheWay(position, height, stepHeight))
+        {
+            if (Reaches(position, radius, stone))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>False: a body passes over a ledge and under a cover plate.</summary>
+    bool ILevelSolid.StopsAtEveryHeight => false;
+
+    /// <summary>None: the ways lead through the middle of its opening (<see cref="PassagePoint"/>).</summary>
+    GroundCircle? ILevelSolid.WayRound => null;
+
+    /// <summary>
+    /// The highest top of its stone under the circle that is not above the feet by more than a step - a ledge or cover
+    /// plate a body in the air comes down on (issue #627), the same rule as for boxes. Minus infinity if there is none.
+    /// </summary>
+    public float TopUnder(Vector3 position, float radius, float stepHeight)
+    {
+        var top = float.NegativeInfinity;
+        if (!CanReach(position, radius))
+        {
+            return top;
+        }
+
+        foreach (var stone in Tops(position.Y + stepHeight))
+        {
+            if (Reaches(position, radius, stone))
+            {
+                top = MathF.Max(top, stone.Top);
+            }
+        }
+
+        return top;
+    }
+
+    /// <summary>
+    /// The lowest bottom of its stone over the circle that is not below the head - a ceiling, like the cover plate of a
+    /// buttress (issue #635): a body jumping under it bumps its head and stops rising instead of being pushed aside by
+    /// <see cref="PushOut"/> once its head is in the stone. Plus infinity if there is none. A head touching the bottom
+    /// (to rounding) still counts, so the stone stays a ceiling for a body that is held right below it.
+    /// </summary>
+    public float BottomOver(Vector3 position, float radius, float height)
+    {
+        var bottom = float.PositiveInfinity;
+        if (!CanReach(position, radius))
+        {
+            return bottom;
+        }
+
+        foreach (var stone in Bottoms(position.Y + height - HeadTouch))
+        {
+            if (Reaches(position, radius, stone))
+            {
+                bottom = MathF.Min(bottom, stone.Bottom);
+            }
+        }
+
+        return bottom;
+    }
+
+    /// <summary>
+    /// How far (metres) a head may reach past the bottom of the stone and still only touch it: the rounding of "ceiling
+    /// minus height plus height". Within it the stone is a ceiling (<see cref="BottomOver"/>), not in the way
+    /// (<see cref="InTheWay"/>).
+    /// </summary>
+    private const float HeadTouch = 1e-4f;
+
+    // The blocks a body standing at position meets: from a step above its feet to its head (a head that only touches a
+    // block's bottom does not meet it: there the block is a ceiling).
+    private Stones InTheWay(Vector3 position, float height, float stepHeight) =>
+        Footprint(position.Y + StepOntoStone(stepHeight), position.Y + height - HeadTouch);
+
+    // How high a body steps up onto the stone. A walking body climbs a block up to its step height. A flying body
+    // (unbounded step: it passes any floor height, see Bat) does not climb stone - it flies over the floors, but meets
+    // every block from its feet up, so a bat in the passage still bumps into the jambs.
+    private static float StepOntoStone(float stepHeight) => float.IsPositiveInfinity(stepHeight) ? 0f : stepHeight;
+
+    private static bool Reaches(Vector3 position, float radius, PortalStone stone) =>
+        CharacterCollision.RectanglePenetration(position, radius, stone.Min.X, stone.Min.Y, stone.Max.X, stone.Max.Y, out _)
+            > CharacterCollision.Epsilon;
+
+    // True if the circle can overlap the ground plan of any block: its middle lies at most a radius from the box around
+    // all of the stone (on the ground plane; the height does not matter here). A body further off meets none of the
+    // blocks, so MoveVertically does not go through them all every tick (issue #642).
+    private bool CanReach(Vector3 position, float radius) => IsNear(position with { Y = Floor }, radius);
 
     /// <summary>
     /// The blocks (as in <see cref="Footprint"/>) whose top lies at most at <paramref name="height"/>: what a falling body
@@ -281,15 +387,16 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
     public Stones Bottoms(float height) => new(this, Pick.BottomFrom, height, height);
 
     /// <summary>
-    /// True if the square of half-width <paramref name="halfWidth"/> around <paramref name="point"/> (on the ground plane)
-    /// overlaps the ground plan of any block, at any height: no piece of loot lies there and no stone falls there - it
-    /// would lie in the stone or fall through it (issue #627).
+    /// True if the square of half-width <paramref name="halfWidth"/> around <paramref name="point"/> (on the ground plane),
+    /// widened by <paramref name="gap"/>, overlaps the ground plan of any block, at any height: no piece of loot lies there
+    /// and no stone falls there - it would lie in the stone or fall through it (issue #627).
     /// </summary>
-    public bool Covers(Vector2 point, float halfWidth)
+    public bool Covers(Vector2 point, float halfWidth, float gap = 0f)
     {
+        var reach = halfWidth + gap;
         foreach (var (min, max) in Footprint(float.NegativeInfinity, float.PositiveInfinity))
         {
-            if (point.X + halfWidth > min.X && point.X - halfWidth < max.X && point.Y + halfWidth > min.Y && point.Y - halfWidth < max.Y)
+            if (point.X + reach > min.X && point.X - reach < max.X && point.Y + reach > min.Y && point.Y - reach < max.Y)
             {
                 return true;
             }
@@ -314,6 +421,9 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
 
         return false;
     }
+
+    /// <summary>Where it stands on the floor (<see cref="StandsOn"/>) no way leads.</summary>
+    public bool BlocksStraightWay(Vector2 point) => StandsOn(point);
 
     /// <summary>
     /// True if the middle of cell (<paramref name="x"/>, <paramref name="z"/>) lies in the doorway this portal frames

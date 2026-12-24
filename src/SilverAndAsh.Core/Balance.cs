@@ -291,8 +291,8 @@ public sealed record ComboBalance
     /// <summary>Seconds after a hit in which a hit of the other hand on the same target completes the combo.</summary>
     public float Window { get; init; } = 1.5f;
 
-    /// <summary>What the second hit is multiplied by (2 = double damage; 1 = no bonus, not critical).</summary>
-    public float DamageMultiplier { get; init; } = 2f;
+    /// <summary>What the second hit is multiplied by (1.5 = half as much again; 1 = no bonus, not critical).</summary>
+    public float DamageMultiplier { get; init; } = 1.5f;
 }
 
 /// <summary>
@@ -862,11 +862,14 @@ public sealed record LayoutBalance
     /// <summary>Most loops (extra connections that make a second way round). 0 = the rooms form a tree.</summary>
     public int MaxLoops { get; init; } = 2;
 
-    /// <summary>Treasure rooms with an ordinary door, per level.</summary>
-    public int TreasureRooms { get; init; } = 1;
+    /// <summary>Treasure rooms per level, each behind an iron door.</summary>
+    public int TreasureRooms { get; init; } = 2;
 
-    /// <summary>Treasure rooms behind a locked door (it needs a key), per level.</summary>
-    public int LockedTreasureRooms { get; init; } = 1;
+    /// <summary>
+    /// Chance that the iron door of a treasure room is locked (it needs a key), rolled per door with the seed: 0 = never,
+    /// 1 = always (issue #1009). Provisional: 0.5.
+    /// </summary>
+    public float TreasureDoorLockedChance { get; init; } = 0.5f;
 
     /// <summary>Secret rooms per level, each behind a cracked wall of a combat room.</summary>
     public int SecretRooms { get; init; } = 1;
@@ -1108,7 +1111,7 @@ public sealed record DoorsBalance
     /// <summary>Wooden double door.</summary>
     public float NormalOpenTime { get; init; } = 0.9f;
 
-    /// <summary>Locked door (one heavy leaf).</summary>
+    /// <summary>Iron door, with or without padlock (one heavy leaf).</summary>
     public float LockedOpenTime { get; init; } = 1.3f;
 
     /// <summary>Boss door (two heavy iron leaves): 132 ticks, evenly (issue #566).</summary>
@@ -1130,7 +1133,7 @@ public sealed record DoorsBalance
     public float OpenTime(World.DoorKind kind) => kind switch
     {
         World.DoorKind.Normal => NormalOpenTime,
-        World.DoorKind.Locked => LockedOpenTime,
+        World.DoorKind.Locked or World.DoorKind.Iron => LockedOpenTime,
         World.DoorKind.Boss => BossOpenTime,
         World.DoorKind.Cracked => 0f,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),

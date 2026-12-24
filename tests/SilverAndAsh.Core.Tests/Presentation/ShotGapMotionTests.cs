@@ -84,11 +84,15 @@ public class ShotGapMotionTests
     {
         var reload = new LongReloadPose(new Vector3(0.01f, 0.02f, 0.03f), 1f, 2f, 3f);
 
-        foreach (var kind in new[] { WeaponKind.Pistol, WeaponKind.Blunderbuss, WeaponKind.StakeCrossbow })
+        foreach (var kind in new[] { WeaponKind.Blunderbuss, WeaponKind.StakeCrossbow })
         {
             Assert.False(ShotGapMotion.Has(kind));
             Assert.Equal(reload, ShotGapMotion.OnTop(reload, kind, 0.55f, 1f));
         }
+
+        // The pistol has its own motion (PistolShotGapTests), not one of the long weapons' hold.
+        Assert.Equal(reload, ShotGapMotion.OnTop(reload, WeaponKind.Pistol, 0.55f, 1f));
+        Assert.True(ShotGapMotion.Has(WeaponKind.Pistol));
 
         Assert.True(ShotGapMotion.Has(WeaponKind.Rifle));
         Assert.True(ShotGapMotion.Has(WeaponKind.ThrowingKnives));

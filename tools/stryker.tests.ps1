@@ -157,8 +157,9 @@ try {
     }
     Copy-Item (Join-Path $PSScriptRoot 'stryker.ps1') (Join-Path $tmp 'tools/stryker.ps1')
     Copy-Item (Join-Path $PSScriptRoot 'stryker.lib.ps1') (Join-Path $tmp 'tools/stryker.lib.ps1')
+    Copy-Item (Join-Path $PSScriptRoot 'ordner-loeschen.lib.ps1') (Join-Path $tmp 'tools/ordner-loeschen.lib.ps1')
     Write-Lf (Join-Path $tmp 'tests/SilverAndAsh.Core.Tests/keep.txt') 'x'
-    Write-Lf (Join-Path $tmp '.gitignore') "fake/`nStrykerOutput/`n"
+    Write-Lf (Join-Path $tmp '.gitignore') "fake/`nStrykerOutput/`ntmp/`n"
     $thing = Join-Path $tmp 'src/SilverAndAsh.Core/Gameplay/Thing.cs'
     $lines = 1..10 | ForEach-Object { "line$_;" }
     Write-Lf $thing (($lines -join "`n") + "`n")
@@ -186,8 +187,15 @@ try {
 
     # Fake dotnet: "tool restore" works; the Stryker call behaves as FAKE_MODE says.
     $fake = Join-Path $tmp 'fake'
-    [IO.File]::WriteAllText((Join-Path $fake 'dotnet.cmd'), "@echo off`r`nif /i `"%1`"==`"tool`" exit /b 0`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0fake-stryker.ps1`"`r`nexit /b %errorlevel%`r`n")
+    [IO.File]::WriteAllText((Join-Path $fake 'dotnet.cmd'), "@echo off`r`nif /i `"%1`"==`"tool`" exit /b %FAKE_RESTORE%0`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0fake-stryker.ps1`"`r`nexit /b %errorlevel%`r`n")
     Write-Lf (Join-Path $fake 'fake-stryker.ps1') @'
+# Like Stryker: something in the temp folder, among it a link that leads outside.
+if ($env:FAKE_SEEN) {
+    [IO.File]::WriteAllLines($env:FAKE_SEEN, [string[]]@($env:TEMP, $env:TMP, $env:MSBUILDDISABLENODEREUSE, $env:UseSharedCompilation, $env:DOTNET_CLI_USE_MSBUILD_SERVER))
+    New-Item -ItemType Directory -Force -Path (Join-Path $env:TEMP '.vstest\x') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $env:TEMP '.vstest\x\big.bin'), 'x')
+    & $env:ComSpec /c mklink /J (Join-Path $env:TEMP 'raus') $env:FAKE_OUTSIDE | Out-Null
+}
 if ($env:FAKE_MODE -eq 'fail') { Write-Host 'fake stryker: no tests match'; exit 1 }
 if ($env:FAKE_MODE -eq 'ok') {
     $m = [pscustomobject]@{ status = 'Killed' }
@@ -215,11 +223,47 @@ exit 0
     Write-Lf $stale $staleJson; $env:FAKE_MODE = 'ok'
     $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
     Check 'tmp repo: good run prints the table of this run only' ($t.Code -eq 0 -and $t.Text -match 'Fresh\.cs' -and $t.Text -notmatch 'Stale\.cs')
+
+    # --- The temp folder of a run (issue #1442): below tmp/, gone afterwards, whatever the end was.
+    $tempBase = Join-Path $tmp 'tmp'
+    $other = Join-Path $tempBase 'stryker-anderer'
+    $outside = Join-Path $tmp 'fake\outside'
+    New-Item -ItemType Directory -Path $other, $outside -Force | Out-Null
+    Write-Lf (Join-Path $other 'keep.txt') 'x'
+    Write-Lf (Join-Path $outside 'precious.txt') 'x'
+    $env:FAKE_SEEN = Join-Path $fake 'seen.txt'
+    $env:FAKE_OUTSIDE = $outside
+    foreach ($mode in 'ok', 'fail') {
+        if (Test-Path -LiteralPath $env:FAKE_SEEN) { Remove-Item -LiteralPath $env:FAKE_SEEN }
+        $env:FAKE_MODE = $mode
+        $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
+        $seen = @(Get-Content -LiteralPath $env:FAKE_SEEN)
+        Check "temp ($mode): Stryker gets a folder of its own below tmp/ as TEMP and TMP" ($seen[0] -like "*\tmp\stryker-????????" -and $seen[1] -eq $seen[0] -and $seen[0] -ne $other)
+        Check "temp ($mode): no build server survives the run" ($seen[2] -eq '1' -and $seen[3] -eq 'false' -and $seen[4] -eq '0')
+        Check "temp ($mode): the folder of the run is gone" (-not (Test-Path -LiteralPath $seen[0]))
+        Check "temp ($mode): other folders and link targets stay" ((Test-Path (Join-Path $other 'keep.txt')) -and (Test-Path (Join-Path $outside 'precious.txt')))
+    }
+    Check 'temp: the report stays' (Test-Path -LiteralPath $out)
+
+    $env:FAKE_RESTORE = '1'
+    $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
+    $env:FAKE_RESTORE = $null
+    Check 'temp: a run that dies before Stryker leaves no folder' ($t.Code -ne 0 -and @(Get-ChildItem -LiteralPath $tempBase -Directory).Count -eq 1)
+
+    $env:FAKE_MODE = 'ok'
+    $t = Invoke-TmpScript @('-Mutate', 'Thing.cs', '-Trocken')
+    Check 'temp: -Trocken creates nothing' (@(Get-ChildItem -LiteralPath $tempBase -Directory).Count -eq 1)
+
+    # Called inside a session (not with -File) the script gives TEMP and TMP back.
+    $before = "$env:TEMP|$env:TMP|$env:UseSharedCompilation|$env:MSBUILDDISABLENODEREUSE"
+    & (Join-Path $tmp 'tools/stryker.ps1') -Mutate 'Thing.cs' *> $null
+    Check 'temp: TEMP, TMP and the build variables are restored' ("$env:TEMP|$env:TMP|$env:UseSharedCompilation|$env:MSBUILDDISABLENODEREUSE" -eq $before)
 }
 finally {
     $env:PATH = $oldPath
-    Remove-Item Env:FAKE_MODE, Env:FAKE_OUT -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    Remove-Item Env:FAKE_MODE, Env:FAKE_OUT, Env:FAKE_SEEN, Env:FAKE_OUTSIDE, Env:FAKE_RESTORE, Env:SILVERANDASH_SEQUENTIAL_RUNS -ErrorAction SilentlyContinue
+    # rmdir /s removes junctions without following them.
+    if (Test-Path -LiteralPath $tmp) { & $env:ComSpec /c rmdir /s /q $tmp }
 }
 
 if ($script:failed -gt 0) { "$($script:failed) Pruefung(en) fehlgeschlagen."; exit 1 }

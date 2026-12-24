@@ -116,12 +116,18 @@ public static class PhotoScenes
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Rare) - 3, 38, Equipment.Of(WeaponKind.Rifle))),
         new("chest-first-find-axe-splinters", "A chest 2.4 m away 15 ticks after the burst of an Epic weapon without a lying model (the hunting axe) found for the first time: the shell is the cut box (issue #1312).",
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 18, Equipment.Of(WeaponKind.HuntersAxe))),
-        new("well-ready", "Sirius' Relief 4 m away, ready: water in its three bowls.",
+        new("well-ready", "Sirius' Relief 4 m away, ready: water in its basin and bowl, jets from the spouts.",
             studio => new PhotoSetup(studio.Well(spent: false))),
         new("well-spent", "Sirius' Relief 4 m away, spent: dry.",
             studio => new PhotoSetup(studio.Well(spent: true))),
         new("well-hint", "Sirius' Relief 2 m away, within reach: the hint [F] Use Sirius' Relief (issue #716).",
             studio => new PhotoSetup(studio.Well(spent: false, cells: 1))),
+        new("well-spent-2m", "Sirius' Relief 2 m away, spent: dry (issue #1423).",
+            studio => new PhotoSetup(studio.Well(spent: true, cells: 1))),
+        new("well-ready-10m", "Sirius' Relief 10 m away, ready (issue #1423).",
+            studio => new PhotoSetup(studio.Well(spent: false, cells: 5))),
+        new("well-spent-10m", "Sirius' Relief 10 m away, spent (issue #1423).",
+            studio => new PhotoSetup(studio.Well(spent: true, cells: 5))),
         new("teleporter-locked-3m", "A teleporter not found yet, 3 m away: dark crystal (issue #480).",
             studio => new PhotoSetup(studio.TeleporterHall(3f, unlocked: false))),
         new("teleporter-unlocked-3m", "A found teleporter 3 m away: its crystal shines by itself (issue #480).",
@@ -143,6 +149,7 @@ public static class PhotoScenes
     [
         .. DoorScenes(DoorKind.Normal, "wooden double door"),
         .. DoorScenes(DoorKind.Locked, "locked door"),
+        .. DoorScenes(DoorKind.Iron, "padlockless iron door"),
         .. DoorScenes(DoorKind.Boss, "boss door"),
         new("door-cracked", "A cracked wall 6 m away in a bare hall: only its fine cracks give it away (issue #245).",
             studio => new PhotoSetup(studio.DoorHall(DoorKind.Cracked))),
@@ -708,6 +715,17 @@ public static class PhotoScenes
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
+        new("inventory-items", "The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-items-scrolled", "Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryScroll = Enum.GetValues<ItemKind>().Length,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
         new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).",
             studio => new PhotoSetup(WithBoons(studio.StartRun()))
             {
@@ -715,6 +733,11 @@ public static class PhotoScenes
             }),
         new("map-skillpoint", "The map page of the menu (Tab) while a boon waits: the yellow \"[X] to level up\" clear of the menu page (issues #387, #1261).",
             studio => new PhotoSetup(LevelUp(Equipped(studio.StartRun())))
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
+            }),
+        new("map-doors", "The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).",
+            studio => new PhotoSetup(studio.MappedRun())
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
             }),
@@ -1596,6 +1619,18 @@ public static class PhotoScenes
     {
         ItemKind[] items = [ItemKind.HuntersBoots, ItemKind.SilverRosary, ItemKind.QuickdrawHolster, ItemKind.BladeParry, ItemKind.Leech, ItemKind.AshenHeart];
         foreach (var item in items)
+        {
+            world.Player.Take(item);
+        }
+
+        return world;
+    }
+
+    // Every item, some of them more than once (issue #976) - a run finds each only once, --give can give more.
+    private static GameWorld ManyItems(GameWorld world)
+    {
+        ItemKind[] again = [ItemKind.IronFlask, ItemKind.Leech, ItemKind.IronFlask];
+        foreach (var item in Enum.GetValues<ItemKind>().Concat(again))
         {
             world.Player.Take(item);
         }

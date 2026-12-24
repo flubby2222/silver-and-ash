@@ -109,7 +109,7 @@ internal static class FlamePlacement
         var feet = enemy.ShownPosition;
         return enemy switch
         {
-            Ghoul ghoul => Place(GhoulPerches, feet, ghoul.Facing, false, GhoulBody.Of(FrostCore.MotionOf(ghoul, gait))),
+            Ghoul ghoul => Place(GhoulPerches, feet, ghoul.Facing, false, GhoulBody.Of(ghoul, gait)),
             Bat => Place(BatPerches, feet, Vector3.UnitZ, true),
             Gorm gorm => Place(GormPerches, feet, gorm.Facing, false),
             _ => Place(GhoulPerches, feet, Vector3.UnitZ, false),

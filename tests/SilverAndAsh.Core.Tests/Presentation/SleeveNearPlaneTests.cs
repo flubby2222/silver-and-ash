@@ -83,6 +83,26 @@ public class SleeveNearPlaneTests
         }
     }
 
+    [Fact]
+    public void No_part_of_the_pistol_sleeve_comes_nearer_than_the_near_plane_between_two_shots()
+    {
+        // Issue #1146: the motion between the shots on every tick of the wait, on top of the recoil and while a reload
+        // blends it out, as the game draws it (ShotGapMotion.PistolInHand).
+        var pivot = ForearmPivot("pistol_hand.glb");
+        foreach (var wait in Fractions(ShotGapMotion.PistolTicks))
+        {
+            foreach (var kick in Fractions(10))
+            {
+                foreach (var weight in Fractions(4))
+                {
+                    var drawn = ShotGapMotion.PistolInHand(kick, weight, weight, wait, pivot);
+                    AssertBeyondTheNearPlane(
+                        "pistol_hand.glb", drawn.Pose, drawn.Forearm, $"wait {wait}, kick {kick}, reload and weight {weight}");
+                }
+            }
+        }
+    }
+
     private static IEnumerable<float> Fractions(int steps) => Enumerable.Range(0, steps + 1).Select(step => step / (float)steps);
 
     private static Vector3 ForearmPivot(string file) =>

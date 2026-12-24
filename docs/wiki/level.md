@@ -1,6 +1,6 @@
 # Level und Räume
 
-Wie ein Level aufgebaut ist und was darin passiert. Bewusst kurz: Gelesen wurden die Abschnitte in balance.json, [Teleporter.cs](../../src/SilverAndAsh.Core/Gameplay/Teleporter.cs), [TravelChoice.cs](../../src/SilverAndAsh.Core/Gameplay/TravelChoice.cs), [RoomState.cs](../../src/SilverAndAsh.Core/Gameplay/RoomState.cs) (Kopf), in [GameWorld.Teleporters.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Teleporters.cs) `TravelChoices`, `TravelStateOf`, `Teleport` und in [GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs) `ClearRooms`, `LiftGrates`, `ReportMotion`. Das Dateiformat der Level beschreibt [docs/level-format.md](../level-format.md). Stand der Prüfung 2026-12-14.
+Wie ein Level aufgebaut ist und was darin passiert. Bewusst kurz: Gelesen wurden die Abschnitte in balance.json, [Teleporter.cs](../../src/SilverAndAsh.Core/Gameplay/Teleporter.cs), [TravelChoice.cs](../../src/SilverAndAsh.Core/Gameplay/TravelChoice.cs), [RoomState.cs](../../src/SilverAndAsh.Core/Gameplay/RoomState.cs) (Kopf), in [GameWorld.Teleporters.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Teleporters.cs) `TravelChoices`, `TravelStateOf`, `Teleport` und in [GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs) `ClearRooms`, `LiftGrates`, `ReportMotion`. Das Dateiformat der Level beschreibt [docs/level-format.md](../level-format.md). Stand der Prüfung 2026-12-14, dazu 2026-12-24 die rissigen Wände, das Auftauchen, Treppe und Bosstor.
 
 ## Raster (ist so)
 
@@ -9,15 +9,25 @@ Ein Level ist ein Raster aus Zellen von 2 x 2 m mit je einer Boden- und einer De
 ## Der erzeugte Durchlauf (nach balance.json und level-format.md)
 
 - Standard ist ein erzeugtes Level aus Raum-Vorlagen, bei jedem Start mit neuem Seed (`--seed` für einen festen Grundriss, siehe [Bedienung](bedienung.md)).
-- Umfang (`balance:layout`): `combatRoomsMin` bis `combatRoomsMax` Kampfräume, `corridorChance` für Räume mit Gang statt gemeinsamer Wand, `maxLoops` zusätzliche Verbindungen, je `treasureRooms` und `lockedTreasureRooms` Schatzräume (der zweite hinter einem Schloss, braucht einen Schlüssel) und `secretRooms` geheime Räume hinter einer rissigen Wand eines Kampfraums.
+- Umfang (`balance:layout`): `combatRoomsMin` bis `combatRoomsMax` Kampfräume, `corridorChance` für Räume mit Gang statt gemeinsamer Wand, `maxLoops` zusätzliche Verbindungen, `treasureRooms` Schatzräume, jeder hinter einer Eisentür, die mit der Chance `balance:layout.treasureDoorLockedChance` verschlossen ist (vorläufig; dann braucht sie einen Schlüssel), und `secretRooms` geheime Räume hinter einer rissigen Wand eines Kampfraums.
 - Gegner je Kampfraum nach einem Punkte-Budget (`balance:difficulty`): nahe am Start `budgetNear`, am weitesten `budgetFar`, dazwischen gleichmäßig; Kosten und Gewichte je Art; Gruftwächter nur in den letzten `cryptWardenRoomsBeforeBoss` Schritten vor dem Bossraum. Die Auswahl im Code ist nicht gelesen: ungeprüft. Mehr bei den [Gegnern](gegner.md).
-- Der Bossraum hat Gorm ([Gorm](gorm.md)) und sechs Säulen in zwei Reihen entlang des Wegs von der Tür zu Gorm (`balance:columns.bossRoomPerSide`, `balance:columns.bossRoomSpacing`, `balance:columns.bossRoomRows`, `balance:columns.bossRoomRowSpacing`); Säulen brechen nach `balance:columns.hitsToBreak` Schlägen Gorms.
+- Der Bossraum hat Gorm ([Gorm](gorm.md)) und sechs Säulen in zwei Reihen entlang des Wegs von der Tür zu Gorm (`balance:columns.bossRoomPerSide`, `balance:columns.bossRoomSpacing`, `balance:columns.bossRoomRows`, `balance:columns.bossRoomRowSpacing`); Säulen brechen nach `balance:columns.hitsToBreak` Treffern von Gorms Hammerwelle oder Kettenschwung; sein Sturmangriff bricht sie sofort ([Gorm](gorm.md)).
 
 ## Kampfräume, Türen, Gitter (ist so, soweit gelesen)
 
 - Ein Kampfraum kann zur Arena werden: `RoomState.IsSealed` heißt, alle seine Türen sind versperrt, bis die Gegner tot sind. Beim Versiegeln kommen die Gegner aus Boden oder Decke (`balance:difficulty.emergeTime`).
 - Sind alle Gegner tot (und gibt es keine weitere Welle), wird der Raum geräumt (`ClearRooms`): die Gitter heben sich, ein Schlüssel kann in der Mitte liegen, Truhen steigen, und im Bossraum endet der Kampf und die Treppe fährt aus ([Beute](beute.md)). Das Versiegeln selbst (wann es auslöst) ist ungeprüft.
-- Türen (`balance:doors`): Holztüren, verschlossene Türen und die Bossraum-Tür haben eigene Öffnungszeiten; die Zeiten betreffen nach dem Kommentar nur das Bild, der Weg ist sofort frei. Die Bossraum-Tür schlägt zu (`bossCloseTicks`, `bossShutTick`). Gitter vor Arena-Türen (`balance:grates`): Fallzeit `fallTicks`, Hebezeit `liftTicks`, ein steigendes Gitter blockiert, bis es über `blockHeight` ist.
+- Ein Gegner, der näher als `balance:difficulty.playerDistance` an einem Spieler auftauchen würde, taucht in einer anderen Zelle auf ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs), `MoveAwayFromPlayers`).
+- Türen (`balance:doors`): Holztüren, Eisentüren (mit oder ohne Schloss) und die Bossraum-Tür haben eigene Öffnungszeiten; die Zeiten betreffen nach dem Kommentar nur das Bild, der Weg ist sofort frei. Die Bossraum-Tür schlägt zu (`bossCloseTicks`, `bossShutTick`). Gitter vor Arena-Türen (`balance:grates`): Fallzeit `fallTicks`, Hebezeit `liftTicks`, ein steigendes Gitter blockiert, bis es über `blockHeight` ist.
+
+## Rissige Wände (ist so)
+
+Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine rissige Wand ([Waffen](waffen.md)). Gehört die Wand zu einer Arena, in der noch Gegner leben, bröckelt sie nur und fällt erst, wenn der Raum geräumt ist; sonst fällt sie sofort ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs), `BreakWalls`, `CollapseWallsOf`). Dahinter liegt ein geheimer Raum.
+
+## Feste Hindernisse (ist so)
+
+- Die ausgefahrene Wendeltreppe ist massiv: Sie hält jede Figur, Sicht und Schüsse in jeder Höhe auf ([StairsBody.cs](../../src/SilverAndAsh.Core/World/StairsBody.cs)).
+- Auch der Stein des Bosstors ist fest ([BossPortal.cs](../../src/SilverAndAsh.Core/World/BossPortal.cs)).
 
 ## Gitter-Reise (Teleporter) (ist so)
 
@@ -30,4 +40,4 @@ Ein Level hat mit der Chance `balance:well.levelChance` einen Brunnen (vorläufi
 
 ## Ungeprüft
 
-Raumerzeugung ([WorldBuilder.cs](../../src/SilverAndAsh.Core/Gameplay/WorldBuilder.cs)), Auslöser des Versiegelns, Freischalten der Teleporter, Treppe ([Stairs.cs](../../src/SilverAndAsh.Core/Gameplay/Stairs.cs)), Karte, Geheimräume und rissige Wände ([ColumnWear.cs](../../src/SilverAndAsh.Core/Gameplay/ColumnWear.cs) für Säulen).
+Raumerzeugung ([WorldBuilder.cs](../../src/SilverAndAsh.Core/Gameplay/WorldBuilder.cs)), Auslöser des Versiegelns, Freischalten der Teleporter, das Ausfahren der Treppe ([Stairs.cs](../../src/SilverAndAsh.Core/Gameplay/Stairs.cs)), der Bau der geheimen Räume und der Verschleiß der Säulen ([ColumnWear.cs](../../src/SilverAndAsh.Core/Gameplay/ColumnWear.cs)). Die Karte steht auf der Seite [HUD](hud.md).

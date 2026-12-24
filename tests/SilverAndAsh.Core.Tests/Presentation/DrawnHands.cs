@@ -81,9 +81,10 @@ internal sealed class DrawnHands
 
             case WeaponKind.Pistol:
             {
-                var grip = WeaponPose.Pistol(kick, progress, weight) * models;
+                var inHand = ShotGapMotion.PistolInHand(kick, progress, weight, hands.WaitProgress, sleeve.Rig.Pivots[1]);
+                var grip = inHand.Pose * models;
                 var pistol = Load("pistol.glb", WeaponPose.PistolParts);
-                pistol.Turns[2] = Rig.Lift(WeaponPose.ReloadCockDegrees(progress, weight, kick));
+                pistol.Turns[2] = Rig.Lift(inHand.CockDegrees);
                 pistol.Rig.Pose(pistol.Turns, grip, pistol.Frames);
 
                 // Stock, barrel, hammer and fittings; the model has no flash part (issue #1358).
@@ -93,7 +94,7 @@ internal sealed class DrawnHands
                     weapon = MathF.Max(weapon, pistol.Corners(part));
                 }
 
-                return new(weapon, Sleeve(sleeve, grip, WeaponPose.PistolForearm(kick, progress, weight, sleeve.Rig.Pivots[1])));
+                return new(weapon, Sleeve(sleeve, grip, inHand.Forearm));
             }
 
             default:

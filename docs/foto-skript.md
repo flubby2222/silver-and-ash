@@ -5,11 +5,11 @@ Das Spiel kann sich selbst fotografieren: Es baut eine festgelegte **Szene** mit
 ## Aufruf
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m
+dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m --out tmp\fotos\ghoul-1
 ```
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --photo all --out D:\fotos\lauf-1
+dotnet run --project src/SilverAndAsh.Game -- --photo all --out tmp\fotos\lauf-1
 ```
 
 ```
@@ -17,7 +17,7 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 ```
 
 - `--photo <szene>` – eine Szene; `all` – alle nacheinander; `compare` – die Vergleichsszenen in allen Bild-Varianten (siehe unten); `list` – Namen und Beschreibung aller Szenen ausgeben (ohne Fenster).
-- `--out <ordner>` – wohin die Bilder kommen. Ohne `--out`: `%LOCALAPPDATA%\SilverAndAsh\photos`. **Nie ins Repository legen.** Der Ordner von `--out` muss **leer oder neu** sein (Issue #639); liegt schon etwas darin, bricht das Spiel vor dem ersten Bild mit Exit-Code `1` und der Meldung „The folder for the pictures is not empty: …“ ab (ohne den Vorsatz „Could not load the level“ anderer Startfehler, Issue #651) – sonst lägen Bilder eines früheren Laufs neben den neuen und würden versehentlich mit ihnen verglichen. Für jeden Lauf also einen neuen Ordner nehmen (`lauf-2`, `vergleich-2` …). Der Standardordner ohne `--out` wird nicht geprüft; dort überschreibt jede Szene nur ihre eigenen zwei Dateien. Clips (`--clip`) räumen ihre Einzelbilder weiter selbst weg (siehe unten). **Bekommt eine Option eine neue Bedingung** wie diese, gehören alle Beispiele der Option in der Doku in denselben PR (`git grep -n -e "--out" -- docs`); sonst führen alte Beispiele beim zweiten Lauf in den neuen Fehler (Issue #651).
+- `--out <ordner>` – wohin die Bilder kommen. Ohne `--out`: `%LOCALAPPDATA%\SilverAndAsh\photos` (auf C:). **Sitzungen geben immer `--out` an und schreiben in den eigenen Worktree unter `tmp\`** (Issue #1442), sonst bleiben die Bilder auf C: liegen; ein relativer Pfad wie `tmp\fotos\lauf-1` gilt ab dem Ordner, in dem der Befehl läuft. **Nie committen.** Der Ordner von `--out` muss **leer oder neu** sein (Issue #639); liegt schon etwas darin, bricht das Spiel vor dem ersten Bild mit Exit-Code `1` und der Meldung „The folder for the pictures is not empty: …“ ab (ohne den Vorsatz „Could not load the level“ anderer Startfehler, Issue #651) – sonst lägen Bilder eines früheren Laufs neben den neuen und würden versehentlich mit ihnen verglichen. Für jeden Lauf also einen neuen Ordner nehmen (`lauf-2`, `vergleich-2` …). Der Standardordner ohne `--out` wird nicht geprüft; dort überschreibt jede Szene nur ihre eigenen zwei Dateien. Clips (`--clip`) räumen ihre Einzelbilder weiter selbst weg (siehe unten). **Bekommt eine Option eine neue Bedingung** wie diese, gehören alle Beispiele der Option in der Doku in denselben PR (`git grep -n -e "--out" -- docs`); sonst führen alte Beispiele beim zweiten Lauf in den neuen Fehler (Issue #651).
 - **Log:** Foto-, Clip-, Bench- und Rauchtest-Läufe des Spiels (`--photo`, `--clip`, `--bench`, `--smoke`) schreiben ihr Log nach `%TEMP%\SilverAndAsh-tools\logs` (die zehn neuesten Dateien bleiben, wie sonst auch) und nicht in `%LOCALAPPDATA%\SilverAndAsh\logs`: Dort behält das Spiel nur die zehn neuesten Dateien, und jeder Foto-Lauf würde ein Log einer echten Spielrunde verdrängen (Issue #1295). Wer nach einem Foto-Lauf eine Meldung sucht, schaut dort nach. Die Wahl trifft `LogFolder` in `Core`. Alle anderen Starts (ohne Option, `--room`, `--showroom`, `--course`, `--level`, `--input-script`) loggen weiter in den echten Ordner.
 - Pro Szene entstehen zwei Dateien:
   - `<szene>.png` – das 3D-Bild in Spielauflösung (854 × 480), so wie es die Grafikkarte zeichnet, ohne HUD.
@@ -35,11 +35,11 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 Für Prüfläufe an einem Rechner, an dem jemand arbeitet (Issue #1434). `--hidden` geht nur zusammen mit `--photo`, `--clip` oder `--bench`, sonst bricht der Start mit einer Meldung ab:
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m --hidden --window 854x480 --out D:\fotos\verborgen-1
+dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m --hidden --window 854x480 --out tmp\fotos\verborgen-1
 ```
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --clip blade-quick --hidden --out D:\clips\verborgen-1
+dotnet run --project src/SilverAndAsh.Game -- --clip blade-quick --hidden --out tmp\clips\verborgen-1
 ```
 
 ```
@@ -109,13 +109,15 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `hud-boss-life-235` | das HUD im Bosskampf mit 235 höchsten HP, dem Höchstwert eines Durchlaufs: der längste Lebensbalken neben Gorms Balken (Issue #973) |
 | `hud-skillpoints` | das HUD mit dem ersten Skillpunkt: Platzhalter-Text „1 skill point“ rechts neben dem Erfahrungsbalken, alle Boons gewählt (Issue #502) |
 | `inventory` | die Menüseite „Equipment“ (G) mit voller Tasche, oben die beiden Reiter (Issue #348) |
+| `inventory-items`, `inventory-items-scrolled` | die Ausrüstungsseite mit allen Gegenständen, Eisenflasche dreimal und Egel zweimal (Issue #976); die zweite ist bis zum Ende geblättert – sichtbar nur, wo nicht alle Zeilen passen (etwa `--window 1280x800`) |
 | `map` | die Menüseite „Map“ (Tab) früh im Durchlauf: rechts Werte und fünf gewählte Boons, links davon die Karte (Issues #347, #348, #1261) |
 | `map-skillpoint` | die Menüseite „Map“ (Tab), während ein Bonus wartet: oben links der gelbe Hinweis „[X] to level up“, die Werte-Tafel rechts deckt ihn nicht (Issues #387, #1261) |
+| `map-doors` | die Menüseite „Map“ mit der ganzen Ebene entdeckt: Holztür, Eisentür (Nieten) und verschlossene Eisentür (Schloss) in einem Bild (Issue #1488) |
 | `chests-4m` | fünf Kisten nebeneinander aus 4 m, abwechselnd verschlossen und unverschlossen, eine davon offen (Issues #249, #1306) |
-| `door-normal`, `door-locked`, `door-boss` | die Tür dieser Art geschlossen in einer leeren Halle aus 6 m (Issue #245) |
-| `door-normal-half`, `door-locked-half`, `door-boss-half` | dieselbe Tür halb aufgeschwungen (Fortschritt 0,5, im Bild geglättet) |
-| `door-normal-open`, `door-locked-open`, `door-boss-open` | dieselbe Tür ganz offen |
-| `door-normal-10m`, `door-locked-10m`, `door-boss-10m` | dieselbe Tür geschlossen aus 10 m: Ist die Türart noch zu erkennen? |
+| `door-normal`, `door-locked`, `door-iron`, `door-boss` | die Tür dieser Art geschlossen in einer leeren Halle aus 6 m (Issue #245); `door-iron` ist die Eisentür ohne Schloss (Issue #1009) |
+| `door-normal-half`, `door-locked-half`, `door-iron-half`, `door-boss-half` | dieselbe Tür halb aufgeschwungen (Fortschritt 0,5, im Bild geglättet) |
+| `door-normal-open`, `door-locked-open`, `door-iron-open`, `door-boss-open` | dieselbe Tür ganz offen |
+| `door-normal-10m`, `door-locked-10m`, `door-iron-10m`, `door-boss-10m` | dieselbe Tür geschlossen aus 10 m: Ist die Türart noch zu erkennen? |
 | `door-cracked` | die rissige Wand zum Geheimraum, ungebrochen |
 | `cracked-wall-2m`, `cracked-wall-4m`, `cracked-wall-10m` | die erste rissige Wand der Ebene 0 (ab Seed 1), wie der Generator sie gesetzt hat, aus 2, 4 und 10 m von außen: sitzt die Platte ohne Naht in der Wand (Issue #246)? |
 | `cracked-wall-flat` | dieselbe Art Wand von 1 m vor der Fläche und 6 m daneben, also sehr flach (etwa 9°): flimmert die Platte? |
@@ -134,6 +136,8 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `teleporter-locked-3m`, `teleporter-unlocked-3m`, `teleporter-locked-10m`, `teleporter-unlocked-10m` | ein Teleporter gesperrt bzw. freigeschaltet in einer leeren Halle aus 3 m bzw. 10 m, Blick auf den Kristall (Issue #480) |
 | `teleporter-hint` | Ebene 0, alle Teleporter freigeschaltet, man steht auf dem im Startraum: „[T] Travel“ unter dem Fadenkreuz |
 | `well-hint` | der Brunnen „Sirius' Relief“ aus 2 m in einer leeren Halle, in Reichweite: „[F] Use Sirius' Relief“ unter dem Fadenkreuz (Issue #716) |
+| `well-ready`, `well-ready-10m` | der Brunnen bereit aus 4 und 10 m: Wasser in Becken und Schale, Strahlen aus den Speiern (die 2 m zeigt `well-hint`) |
+| `well-spent-2m`, `well-spent`, `well-spent-10m` | der Brunnen verbraucht und trocken aus 2, 4 und 10 m (Issue #1423) |
 | `menu-levelup` | das Levelaufstieg-Fenster (Issue #1326): drei Karten links, Werte-Tafel rechts, die mittlere Karte gezeigt mit ihrer Änderung (Level 0 → 1) |
 | `menu-levelup-late` | dasselbe spät im Lauf: Level 5 → 6 bringt einen Skillpunkt, frühere Boons verändern die Werte |
 | `menu-travel` | wie `teleporter-hint`, dazu die offene Zielwahl (T): Karte, gewähltes Ziel und Knopf „Travel“ |
@@ -168,7 +172,7 @@ dotnet run --project src/SilverAndAsh.Game -- --look 3
 ```
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --photo compare --out D:\fotos\vergleich-1
+dotnet run --project src/SilverAndAsh.Game -- --photo compare --out tmp\fotos\vergleich-1
 ```
 
 - `--look <1-4>` gilt fürs Spielen und für einzelne Fotos (`--photo ghoul-4m --look 4`).
@@ -210,11 +214,11 @@ Die Aufnahme [`photo-scenes.txt`](../tests/SilverAndAsh.Core.Tests/Photos/photo-
 Ein Foto zeigt einen Augenblick. Ob eine Bewegung stimmt – der Klingenschwung, das Hochreißen der Pistole, das Aufschwingen einer Tür –, sieht man erst im Ablauf. `--clip` filmt dafür eine **Bewegungs-Szene**: feste Eingaben je Tick, alle zwei Ticks ein Bild (30 Bilder pro Sekunde Spielzeit). Issue #286.
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --clip blade-charge
+dotnet run --project src/SilverAndAsh.Game -- --clip blade-charge --out tmp\clips\lauf-1
 ```
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --clip all
+dotnet run --project src/SilverAndAsh.Game -- --clip all --out tmp\clips\lauf-2
 ```
 
 ```
@@ -222,18 +226,18 @@ dotnet run --project src/SilverAndAsh.Game -- --clip list
 ```
 
 - `--clip <szene>` – eine Bewegungs-Szene; `all` – alle nacheinander; `list` – Namen, Bildrate und Beschreibung ausgeben (ohne Fenster).
-- Die Bilder landen in `%LOCALAPPDATA%\SilverAndAsh\clips\<szene>\frame-0000.png`, `frame-0001.png` … (mit `--out <ordner>` in `<ordner>\<szene>\`). Das erste Bild zeigt den Zustand vor dem ersten Tick. Alte Bilder im Szenen-Ordner werden vorher gelöscht.
+- Die Bilder landen in `%LOCALAPPDATA%\SilverAndAsh\clips\<szene>\frame-0000.png`, `frame-0001.png` … (mit `--out <ordner>` in `<ordner>\<szene>\`; Sitzungen nehmen immer `--out tmp\...` im eigenen Worktree). Das erste Bild zeigt den Zustand vor dem ersten Tick. Alte Bilder im Szenen-Ordner werden vorher gelöscht.
 - Gezeichnet wird wie beim Foto das ganze Fenster mit HUD (1280 × 720), mit demselben Code wie im Spiel.
 - Wie `--photo` nur in der Debug-Version; nicht mit `--photo` oder `--bench` kombinierbar.
 
 **Clip zusammensetzen** (braucht [ffmpeg](https://ffmpeg.org/) im PATH, z. B. per `winget install Gyan.FFmpeg`; fehlt es, sagt das Skript das):
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\SilverAndAsh\clips\blade-charge"
+powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-1\blade-charge
 ```
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\SilverAndAsh\clips\blade-quick" -Half -Gif
+powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-quick -Half -Gif
 ```
 
 - Ergebnis neben dem Ordner: `blade-charge.mp4`, mit `-Half` `…-half.mp4` (halbe Geschwindigkeit, für schnelle Bewegungen), mit `-Gif` ein GIF (640 px breit, öffnet sich überall).
@@ -280,6 +284,7 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\Silve
 | `knives-throw-running-ghoul` | ein Wurf auf einen Ghul, der auf den Spieler zuläuft, aus 3,5 m, jeden Tick ein Bild: Der Ghul läuft dem Messer entgegen, es trifft früher als bei einem stehenden Ziel und kommt ohne Schwenk zur Seite an. Für einen Film in Echtzeit `tools\clip.ps1 … -Fps 60` (Issue #842) |
 | `ghoul-burn-2s`, `gorm-burn-2s` | ein Ghul bzw. Gorm aus 8 m, von Cleansing Flame erfasst: das ganze Feuer (2 s = 120 Ticks) und drei Ticks danach, jeden zweiten Tick ein Bild; die Flammen schlagen in ihren fünf Bildern, die Funken steigen, mit dem letzten Tick sind Flammen und Tönung weg (Issue #889) |
 | `ghoul-marked-3s`, `ghoul-leech-1s` | ein Ghul aus 8 m, markiert (die ganze Markierung und drei Ticks danach), bzw. aus 4 m mit Leech (1,5 s und drei Ticks danach): die Streifen des Rings wandern, Perlen und Tropfen laufen; mit dem letzten Tick sind Ring und Tönung weg (Issue #890) |
+| `bat-spit-5m`, `bat-spit-8m` | eine Fledermaus aus 5 m bzw. 8 m, die an ihrem Platz gehalten wird: die Ankündigung des Speiens mit dem Umhang, das Aufreißen beim Schuss und der Weg zurück in den Flügelschlag, jeden Tick ein Bild (Echtzeit mit `tools\clip.ps1 … -Fps 60`); das Geschoss fliegt auf den Spieler zu (Issue #1482) |
 | `loot-shimmer-near`, `loot-shimmer-far` | Beute aller vier Stufen mit Ausrüstung und die Wurfmesser aus 3 m und aus 8 m über eine volle Drehung (5,2 s), alle drei Ticks ein Bild: Schweben, Aufleuchten in Stufen, pulsierender Bodenschein, aufsteigende Funken (Issue #825) |
 | `weapon-pictures-hud-turn`, `weapon-pictures-inventory-turn` | die Waffen-Bilder als drehende Modelle über eine volle Drehung (5,2 s), alle zwei Ticks ein Bild: die vier Waffenfelder des HUD (Silberklinge, Pistole, Pflockarmbrust, Wurfmesser) und die Ausrüstungsseite (G) mit allen neun Modellen. Mit `--window 854x480` aufnehmen; für einen Film in Echtzeit die Bilder mit 30 Bildern je Sekunde abspielen (Issue #838) |
 

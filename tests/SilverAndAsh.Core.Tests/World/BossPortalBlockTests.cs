@@ -137,6 +137,101 @@ public class BossPortalBlockTests
         Assert.True(gorm.Position.Z >= beyond, $"Gorm got from {start} only to {gorm.Position}");
     }
 
+    [Theory]
+    [InlineData("cover plate", 1.86f, 1.27f, true, 5.2f, true)]
+    [InlineData("below the cover plate, before the buttress", 1.86f, 1.27f, true, 3f, false)]
+    [InlineData("foot of the buttress", 1.86f, 1.21f, true, 0f, true)]
+    [InlineData("before the foot of the buttress", 1.86f, 1.27f, true, 0f, false)]
+    [InlineData("jamb", 0.85f, 0.45f, false, 2f, true)]
+    [InlineData("above the ledge of the jamb", 0.85f, 0.45f, false, 3.25f, false)]
+    public void A_flier_is_blocked_at_the_heights_of_the_stone_and_only_there(
+        string place, float across, float along, bool besideIt, float feet, bool blocked)
+    {
+        // Issue #694: unlike a column the portal does not stop a body at every height, so a bat learns here that it must
+        // climb or sink. `along` is the point of the bat nearest to the door plane where it is before the stone (besideIt),
+        // else its middle.
+        foreach (var (level, portal, sideways, ahead) in Places())
+        {
+            var at = At(portal, (sideways * across) + (ahead * (along + (besideIt ? BodySizes.Bat.Radius : 0f))), feet);
+
+            Assert.True(
+                CharacterCollision.BlockedAtHeight(level, at, BodySizes.Bat.Radius, BodySizes.Bat.Height, BodySizes.Bat.StepHeight) == blocked,
+                $"{place}: a bat at {at} is {(blocked ? "not " : "")}blocked");
+        }
+    }
+
+    [Theory]
+    [InlineData(0f, true)]    // jumps off the cover plate
+    [InlineData(0.8f, false)] // falls onto it
+    [InlineData(0.8f, true)]  // rises above it
+    public void The_stone_under_the_feet_is_no_ceiling(float above, bool jumps)
+    {
+        // Issue #694: over the cover plate a body moves tick by tick exactly as over a plain floor at the plate's height.
+        const float Ceiling = 10f;
+        var plate = BossPortalShape.CoverPlate;
+        var player = Balance.Default.Player;
+        var floorOfPlateHeight = Cell.Floor with { FloorHeight = plate.Top, CeilingHeight = Ceiling };
+        foreach (var (level, portal, sideways, ahead) in Places(Ceiling))
+        {
+            var plain = level.WithPortals([]).WithCells(
+                Enumerable.Range(0, 6).SelectMany(x => Enumerable.Range(0, 6).Select(z => (x, z, floorOfPlateHeight))));
+            // Near its front edge: further back the body would reach the arches too, whose top is another step up.
+            var overThePlate = (sideways * ((plate.AcrossFrom + plate.AcrossTo) / 2f)) + (ahead * (BossPortalShape.HalfDepth + BodySizes.Player.Radius + 0.02f));
+            var start = (Position: At(portal, overThePlate, plate.Top + above), Velocity: new Vector3(0f, jumps ? player.JumpSpeed : 0f, 0f), IsGrounded: false);
+            var (onStone, onFloor) = (start, start);
+            var highest = start.Position.Y;
+
+            for (var tick = 0; tick < 2 * SimulationClock.TicksPerSecond; tick++)
+            {
+                onStone = Fall(level, onStone.Position, onStone.Velocity);
+                onFloor = Fall(plain, onFloor.Position, onFloor.Velocity);
+
+                Assert.True(onStone == onFloor, $"tick {tick}: over the plate {onStone}, over a floor {onFloor}");
+                highest = MathF.Max(highest, onStone.Position.Y);
+            }
+
+            Assert.True(onStone.IsGrounded, $"never landed: {onStone}");
+            Assert.Equal(plate.Top, onStone.Position.Y);
+            Assert.Equal(jumps, highest > start.Position.Y + 0.5f);
+        }
+
+        (Vector3 Position, Vector3 Velocity, bool IsGrounded) Fall(Level level, Vector3 position, Vector3 velocity) =>
+            CharacterCollision.MoveVertically(
+                level, position, velocity, BodySizes.Player.Radius, BodySizes.Player.Height, player.Gravity, SimulationClock.SecondsPerTick);
+    }
+
+    [Theory]
+    [InlineData(0f, 0f)]       // a falling stone asks for its middle
+    [InlineData(0.1f, 0f)]     // a piece of loot for its square
+    [InlineData(0.04f, 0.06f)] // and with a gap round it
+    public void The_ground_plan_of_the_stone_is_covered_right_up_to_each_of_its_sides(float halfWidth, float gap)
+    {
+        // Issue #627: the cover plate reaches out furthest. Its outer side, its front and the side towards the passage,
+        // on all mirrored places and along both axes: so each block is asked from smaller and larger X and Z.
+        const float Hair = 0.005f;
+        var plate = BossPortalShape.CoverPlate;
+        var (acrossMiddle, alongMiddle) = ((plate.AcrossFrom + plate.AcrossTo) / 2f, (plate.AlongFrom + plate.AlongTo) / 2f);
+        var reach = halfWidth + gap;
+        foreach (var (_, portal, sideways, ahead) in Places())
+        {
+            AssertSide("outer side", hair => (sideways * (plate.AcrossTo + reach + hair)) + (ahead * alongMiddle));
+            AssertSide("front", hair => (sideways * acrossMiddle) + (ahead * (plate.AlongTo + reach + hair)));
+            AssertSide("side towards the passage", hair => (sideways * (plate.AcrossFrom - reach - hair)) + (ahead * alongMiddle));
+
+            void AssertSide(string side, Func<float, Vector3> beside)
+            {
+                Assert.True(Covers(beside(-Hair)), $"{side}, {sideways}, {ahead}: just inside it is free");
+                Assert.False(Covers(beside(Hair)), $"{side}, {sideways}, {ahead}: just outside it is covered");
+            }
+
+            bool Covers(Vector3 beside)
+            {
+                var at = At(portal, beside, 0f);
+                return portal.Covers(new Vector2(at.X, at.Z), halfWidth, gap);
+            }
+        }
+    }
+
     private static void AssertHit(string block, Level level, Vector3 from, Vector3 direction, float distance, Vector3 normal)
     {
         var hit = Raycast.AgainstLevel(level, from, direction, 4f);
@@ -171,9 +266,9 @@ public class BossPortalBlockTests
 
     // An open floor 12 x 12 m with the portal alone on it - no wall hides a wrong block - the passage along Z and along X,
     // and each of the four mirrored places: the directions out of the middle across the passage and out of the door plane.
-    private static IEnumerable<(Level Level, BossPortal Portal, Vector3 Sideways, Vector3 Ahead)> Places()
+    private static IEnumerable<(Level Level, BossPortal Portal, Vector3 Sideways, Vector3 Ahead)> Places(float ceiling = BossPortalShape.Height)
     {
-        var high = Cell.Floor with { CeilingHeight = BossPortalShape.Height };
+        var high = Cell.Floor with { CeilingHeight = ceiling };
         var open = LevelParser.Parse("P.....\n......\n......\n......\n......\n......")
             .WithCells(Enumerable.Range(0, 6).SelectMany(x => Enumerable.Range(0, 6).Select(z => (x, z, high))));
         foreach (var alongZ in new[] { true, false })

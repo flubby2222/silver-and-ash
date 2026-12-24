@@ -27,6 +27,38 @@ public class MotionSceneTests
         return names;
     }
 
+    [Theory]
+    [InlineData("bat-spit-5m", 5)]
+    [InlineData("bat-spit-8m", 8)]
+    public void The_bat_clips_show_one_warning_from_before_it_and_its_shot(string name, int metres)
+    {
+        // Issue #1482: the clip shows the bat at rest, the whole warning, the shot and the way back.
+        var scene = MotionScenes.All.Single(scene => scene.Name == name);
+        var setup = scene.Build(Studio());
+        var world = setup.World;
+        var bat = world.Bats.Single();
+        var away = Vector3.Distance(bat.Position with { Y = 0f }, world.Player.Position with { Y = 0f });
+        var warnings = new List<int>();
+        var shots = new List<int>();
+        var tick = 0;
+
+        setup.Film(scene.FrameEvery, _ => { }, afterTick: () =>
+        {
+            tick++;
+            warnings.AddRange(world.Events.OfType<BatSpitWindUp>().Select(_ => tick));
+            shots.AddRange(world.Events.OfType<BatSpat>().Select(_ => tick));
+        });
+
+        Assert.Equal(1, scene.FrameEvery);
+        Assert.Equal(metres, away, 0.5f);
+        var warned = Assert.Single(warnings);
+        var shot = Assert.Single(shots);
+        Assert.InRange(warned, 6, 18);
+        Assert.Equal(SimulationClock.SecondsToTicks(Balance.Default.Bat.SpitWindUpTime), shot - warned);
+        Assert.True(setup.Ticks >= shot + BatCloakPose.EndTick - BatCloakPose.ShotTick, "The clip ends before the bat is back in its beat.");
+        Assert.False(world.Player.IsDead);
+    }
+
     // What one picture depends on in the Core: the tick, the events the game read since the last picture (they drive
     // swing, recoil and sounds in the views) and the state of the player, the weapons, the targets, the doors and
     // Gorm's attack with its shock wave.
@@ -79,6 +111,7 @@ public class MotionSceneTests
             "knives-throw-running-ghoul", // issue #842
             "ghoul-burn-2s", "gorm-burn-2s", // issue #889
             "ghoul-marked-3s", "ghoul-leech-1s", // issue #890
+            "bat-spit-5m", "bat-spit-8m", // issue #1482
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

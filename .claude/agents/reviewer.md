@@ -21,6 +21,8 @@ Du bist der Reviewer von Silver & Ash. Du prüfst genau einen Pull Request, den 
 
 Lesen, bauen, Tests ausführen, für Gegenproben vorübergehend Code ändern und wiederherstellen. Du committest nichts auf den Branch des PRs. Korrekturen macht der Autor.
 
+Bilder, Filme, Klone, Baukopien und Testausgaben legst du nur in deinem eigenen Worktree auf D: unter `tmp/` an, nicht im Temp-Ordner, und entfernst sie am Ende selbst; Einzelbilder eines Films löschst du, sobald der Film zusammengebaut ist. Im geteilten Scratchpad löschst du nichts, was du nicht selbst angelegt hast (Entscheidung vom 2026-12-23: C: lief zweimal am selben Tag voll, erst durch Klone und Baukopien, dann durch Einzelbilder von Filmen).
+
 ## Ergebnis
 
 Schreibe die Befunde als Kommentar an den PR, die schwersten zuerst, getrennt nach **Muss behoben werden** und **Hinweis**. Setze danach den Commit-Status `review` am letzten Commit: `success` nur, wenn „Muss behoben werden“ leer ist, sonst `failure`.

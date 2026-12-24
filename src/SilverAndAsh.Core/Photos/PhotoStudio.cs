@@ -45,6 +45,31 @@ public sealed class PhotoStudio
         _levelZero.NewRun(Seed, Balance with { Player = Balance.Player with { MaxHealth = maxHealth } });
 
     /// <summary>
+    /// A run of level 0 with every room discovered, from the first seed whose level has a wooden door, an iron door and a
+    /// locked one: the map shows all three kinds at once (issue #1488).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">If no seed gives such a level.</exception>
+    public GameWorld MappedRun()
+    {
+        DoorKind[] wanted = [DoorKind.Normal, DoorKind.Iron, DoorKind.Locked];
+        for (var seed = Seed; seed < Seed + SeedsToTry; seed++)
+        {
+            var world = _levelZero.NewRun(seed, Balance);
+            if (wanted.All(kind => world.Doors.Any(door => door.Kind == kind)))
+            {
+                foreach (var room in world.Rooms)
+                {
+                    room.Discover();
+                }
+
+                return world;
+            }
+        }
+
+        throw new InvalidOperationException($"No level with the doors {string.Join(", ", wanted)} within {SeedsToTry} seeds.");
+    }
+
+    /// <summary>
     /// Level 0 with the player in a room of <paramref name="kind"/>: on the floor cell farthest from its middle that
     /// still sees the middle (past pillars and corners), looking there a little downwards, so the floor and what stands
     /// on it show. Arenas seal and wake up on entry, as in the game.
@@ -575,15 +600,15 @@ public sealed class PhotoStudio
     public GameWorld Well(bool spent, int cells = 2)
     {
         const int Width = 9;
-        const int Depth = 8;
         const int PlayerRow = 2;
         var wellRow = PlayerRow + cells;
+        var depth = Math.Max(8, wellRow + 3);
         var text = new StringBuilder();
-        for (var z = 0; z < Depth; z++)
+        for (var z = 0; z < depth; z++)
         {
             for (var x = 0; x < Width; x++)
             {
-                var wall = x == 0 || z == 0 || x == Width - 1 || z == Depth - 1;
+                var wall = x == 0 || z == 0 || x == Width - 1 || z == depth - 1;
                 text.Append(wall ? '#' : x == Width / 2 && z == PlayerRow ? 'P' : '.');
             }
 

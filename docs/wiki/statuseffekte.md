@@ -2,7 +2,7 @@
 
 Fünf Effekte kann eine gefundene Waffe tragen; vier liegen auf dem getroffenen Gegner, einer wirkt auf den Spieler. Betäubung (Stun) steht ausführlich in [Trefferzustände](trefferzustaende.md), hier nur die Stelle im Ablauf. Werte stehen unter `balance:statusEffects` in [assets/balance.json](../../assets/balance.json).
 
-Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs), [StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [CleansingFlame.cs](../../src/SilverAndAsh.Core/Gameplay/CleansingFlame.cs), [GraveChill.cs](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), [Leech.cs](../../src/SilverAndAsh.Core/Gameplay/Leech.cs), [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs) und in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) `SetOffWeaponEffect`, `SetOffForEachHit`, `SetOff`, `ApplyStatus`, `StatusTicksOn`, `BurnWithCleansingFlame`, `TickStatusEffects`. Stand der Prüfung 2026-12-14.
+Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs), [StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [CleansingFlame.cs](../../src/SilverAndAsh.Core/Gameplay/CleansingFlame.cs), [GraveChill.cs](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), [Leech.cs](../../src/SilverAndAsh.Core/Gameplay/Leech.cs), [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs) und in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) `SetOffWeaponEffect`, `SetOffForEachHit`, `SetOff`, `ApplyStatus`, `StatusTicksOn`, `BurnWithCleansingFlame`, `TickStatusEffects`. Stand der Prüfung 2026-12-14, die Darstellung 2026-12-24.
 
 ## Woher ein Effekt kommt (ist so)
 
@@ -24,7 +24,15 @@ Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEff
 
 Der Wert hinter Leech als **Item** ist ein anderer: `balance:items.leech.share`. Gleicher Name, getrennte Werte (`HealByLeechItem`, [Player.Items.cs](../../src/SilverAndAsh.Core/Gameplay/Player.Items.cs)).
 
-Ob ein Effekt auf einem Gegner bei dessen Tod endet oder wie er dargestellt wird (außer Stun, siehe [Trefferzustände](trefferzustaende.md)), wurde nicht gelesen.
+## Wie man sie sieht (ist so)
+
+Über einem lebenden Gegner mit Effekten stehen höchstens drei Zeilen mit der Restzeit ([EnemyStatusReadout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyStatusReadout.cs)). Am Körper hat jeder Effekt eine eigene Form ([StatusLooks.cs](../../src/SilverAndAsh.Core/Presentation/StatusLooks.cs), gezeichnet in [StatusView.cs](../../src/SilverAndAsh.Game/Rendering/StatusView.cs)):
+
+- Marked: ein Umriss um die Figur ([StatusOutlineView.cs](../../src/SilverAndAsh.Game/Rendering/StatusOutlineView.cs)).
+- Cleansing Flame: Flammen auf dem Körper, auch am größeren Ghul an seiner Größe ausgerichtet.
+- Grave Chill: Reif auf dem Körper und eine Frostscheibe am Boden.
+- Stun: Funken über dem Kopf.
+- Leech: keine Zeile, denn es liegt nicht auf dem Gegner (`ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) setzt es nie auf ihn).
 
 ## Geplant (nicht im Spiel)
 
@@ -32,6 +40,6 @@ Siehe [docs/design/trefferzustaende.md](../design/trefferzustaende.md); Einzelhe
 
 ## Ungeprüft
 
-- Darstellung von Marked, Flamme und Chill (Farben, Funken).
+- Farben und Bewegung der Effekte im Einzelnen.
 - Was mit laufenden Effekten beim Tod eines Gegners geschieht.
 - Gelesen für die Fledermaus: Chill bremst Kreisen und Steigen, nicht den Sturzflug (`Bat.Dive`).
