@@ -1,0 +1,101 @@
+[
+ {
+  "atlas": [
+   64,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "spinnweben",
+  "masse": [
+   1.26,
+   1.31,
+   1.26
+  ],
+  "unten": -1.321,
+  "dreiecke": 496,
+  "knoten": {
+   "web": 496
+  },
+  "farben": 3
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 62.08,
+  "name": "fassstapel_zerbrochen",
+  "masse": [
+   1.42,
+   0.66,
+   1.02
+  ],
+  "unten": 0.0,
+  "dreiecke": 876,
+  "knoten": {
+   "barrel_left": 572,
+   "barrel_right": 132,
+   "barrel_top": 156,
+   "chocks": 16
+  },
+  "farben": 18
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "tonkrug_zerbrochen",
+  "masse": [
+   0.88,
+   0.41,
+   0.65
+  ],
+  "unten": -0.0,
+  "dreiecke": 846,
+  "knoten": {
+   "body": 846
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "schutthaufen",
+  "masse": [
+   1.67,
+   0.95,
+   1.19
+  ],
+  "unten": -0.0,
+  "dreiecke": 358,
+  "knoten": {
+   "rubble": 358
+  },
+  "farben": 17
+ },
+ {
+  "name": "spinnweben_bild",
+  "masse": [
+   1.25,
+   1.25,
+   1.25
+  ],
+  "unten": -1.27,
+  "dreiecke": 6,
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 71.1,
+  "farben": 3,
+  "deckung_prozent": 17.4,
+  "knoten": {
+   "web": 6
+  }
+ }
+]
