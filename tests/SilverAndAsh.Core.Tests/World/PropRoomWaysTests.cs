@@ -78,6 +78,16 @@ public class PropRoomWaysTests
     }
 
     [Fact]
+    public void A_warden_takes_the_wider_side_of_a_table_before_a_passage()
+    {
+        // 1.43 m on the left, 1.07 m on the right: the cell the table covers less stays open for the search.
+        var table = new Prop(PropLibrary.Table, 6.18f, 5.94f);
+        var world = WorldWith("#######\n#..E..#\n#.....#\n##..###\n#.....#\n#..P..#\n#######", "warden", table);
+
+        Assert.True(TicksToTheHit(world, "warden") is not null, $"the warden is stuck at {Feet(world)}");
+    }
+
+    [Fact]
     public void A_bat_flies_over_a_low_prop_at_a_bend_as_if_it_was_not_there()
     {
         const string Bend = "#######\n#E....#\n#####.#\n#P....#\n#######";

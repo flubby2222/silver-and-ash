@@ -157,34 +157,24 @@ internal sealed class EnemySteering
         }
 
         ColumnDetour.SkipUnreachable(_waypoints, level, _radius);
-        StepOutOfProps(ways, level, position);
+        SkipThoseInProps(ways, level, position);
         return _waypoints.Count > 0 ? _waypoints[0] : null;
     }
 
-    // A waypoint in a prop (issue #1007) can never be reached: a cell's middle the body has no room at. If the one after it
-    // is in plain view, it heads for that one; otherwise the way bends here, and the waypoint moves to the nearest place
-    // beside the prop from which the next one is - dropping it would lead straight at the wall in between.
-    private void StepOutOfProps(Level ways, Level level, Vector3 position)
+    // A waypoint in a prop (issue #1007) can never be reached: a cell's middle the body has no room at. It is passed over as
+    // soon as the next one is in plain view - not before: where the way bends, that one lies behind a wall, and the detour
+    // (PastSolids) leads round the prop until it comes into view.
+    private void SkipThoseInProps(Level ways, Level level, Vector3 position)
     {
-        while (_waypoints.Count > 1)
+        while (_waypoints.Count > 1 && !HasRoomAt(level, _waypoints[0], position.Y) && CanGoStraight(ways, position, _waypoints[1]))
         {
-            // A flier passes the waypoint as high as it flies now, over the low props.
-            var waypoint = float.IsPositiveInfinity(_stepHeight) ? _waypoints[0] with { Y = position.Y } : _waypoints[0];
-            if (BoxDetour.CanStandAt(level, waypoint, _radius, _height, _stepHeight))
-            {
-                return;
-            }
-
-            if (!CanGoStraight(ways, position, _waypoints[1]))
-            {
-                _waypoints[0] = BoxDetour.PlaceBeside(
-                    level, waypoint, _radius, _height, _stepHeight, place => CanGoStraight(ways, place, _waypoints[1])) ?? waypoint;
-                return;
-            }
-
             _waypoints.RemoveAt(0);
         }
     }
+
+    // A flier passes the waypoint as high as it flies now, over the low props.
+    private bool HasRoomAt(Level level, Vector3 waypoint, float ownHeight) => BoxDetour.CanStandAt(
+        level, float.IsPositiveInfinity(_stepHeight) ? waypoint with { Y = ownHeight } : waypoint, _radius, _height, _stepHeight);
 
     /// <summary>
     /// Where to head from <paramref name="position"/> to get to <paramref name="point"/> past the solids of

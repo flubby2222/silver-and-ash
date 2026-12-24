@@ -62,48 +62,6 @@ public static class BoxDetour
         return true;
     }
 
-    /// <summary>
-    /// The place nearest to <paramref name="feet"/>, which lies in a solid that has a <see cref="ILevelSolid.WayRoundBox"/>
-    /// or too close to one, where the body has room beside those solids and that <paramref name="suits"/>: straight out of
-    /// a side or at a corner, <see cref="Margin"/> away. Null if there is none.
-    /// </summary>
-    public static Vector3? PlaceBeside(Level level, Vector3 feet, float radius, float height, float stepHeight, Predicate<Vector3> suits)
-    {
-        ArgumentNullException.ThrowIfNull(level);
-        ArgumentNullException.ThrowIfNull(suits);
-        var body = new Body(level, feet.Y, radius, height, stepHeight);
-        var flat = new Vector2(feet.X, feet.Z);
-        Vector3? nearest = null;
-        var shortest = float.MaxValue;
-        for (var i = 0; i < level.Solids.Count; i++)
-        {
-            if (body.InItsWay(i) is not { } box || box.Outside(flat) >= radius - Graze)
-            {
-                continue;
-            }
-
-            var reach = new Vector2(radius + Margin);
-            var (min, max) = (box.Min - reach, box.Max + reach);
-            ReadOnlySpan<Vector2> places =
-            [
-                new(min.X, flat.Y), new(max.X, flat.Y), new(flat.X, min.Y), new(flat.X, max.Y),
-                min, new(max.X, min.Y), max, new(min.X, max.Y),
-            ];
-            foreach (var place in places)
-            {
-                var distance = Vector2.Distance(flat, place);
-                var at = new Vector3(place.X, feet.Y, place.Y);
-                if (distance < shortest && body.HasRoomAt(place) && suits(at))
-                {
-                    nearest = at;
-                    shortest = distance;
-                }
-            }
-        }
-
-        return nearest;
-    }
-
     // The walking body: how big it is and what its feet stand on.
     private readonly record struct Body(Level Level, float Feet, float Radius, float Height, float StepHeight)
     {
