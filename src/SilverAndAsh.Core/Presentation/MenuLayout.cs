@@ -64,15 +64,26 @@ public readonly record struct WeaponBoxTexts(MenuText Key, MenuText Name, MenuTe
 }
 
 /// <summary>
+/// A line of the item list in view (issue #976): the name (the game draws it in the colour of <paramref name="Tier"/>)
+/// and the effect beside it.
+/// </summary>
+public readonly record struct ItemLine(MenuText Name, MenuText Effect, ItemTier Tier);
+
+/// <summary>
 /// The equipment page: its frame (panel, tabs, headings, help), the boxes of the hands (melee, then the three ranged
-/// places) and of the bag, the line between boxes and items, and where the note on the last ranged weapon goes.
+/// places) and of the bag, the line between boxes and items, and where the note on the last ranged weapon goes. Under
+/// the line the item list (issue #976): the lines in view (<paramref name="Items"/>), which of all lines the first of
+/// them is, and how many the page has room for.
 /// </summary>
 public sealed record EquipmentPage(
     MenuPicture Frame,
     IReadOnlyList<MenuRect> Hands,
     IReadOnlyList<MenuRect> Bag,
     MenuRect Divider,
-    MenuText LastWeaponNote);
+    MenuText LastWeaponNote,
+    IReadOnlyList<ItemLine> Items,
+    int FirstItem,
+    int ItemCapacity);
 
 /// <summary>
 /// The player's values and boons on both pages of the menu (issue #390): a see-through frame (no dark ground) under the
@@ -206,6 +217,10 @@ public sealed class MenuLayout
     private const int PagePanelTop = 62;
     private const int PagePanelHeight = 390;
     private const int PageMargin = 12;
+
+    // The item list under the boxes (issue #976): a small line each, the effect a gap right of the widest name.
+    private const int ItemLinePitch = 12;
+    private const int ItemEffectGap = 10;
     private const int PageMinWidth = (BoxColumns * BoxWidth) + ((BoxColumns - 1) * BoxGap) + (2 * EquipmentPadding);
     private const int SheetGap = 6;
     private const int SheetPadding = 8;
@@ -533,10 +548,19 @@ public sealed class MenuLayout
     /// <summary>
     /// The equipment page with <paramref name="bagUsed"/> places of the bag taken (issue #390): the panel left of the
     /// frame of values (<see cref="PagePanel"/>), the tabs over its right end; the hands on top, the bag below, the items
-    /// under a line, the help at the bottom.
+    /// under a line, the help at the bottom. The note on the last ranged weapon shares its line with the heading of the
+    /// items.
     /// </summary>
-    public EquipmentPage Equipment(MenuCanvas canvas, int bagUsed)
+    /// <param name="canvas">The canvas to lay out on.</param>
+    /// <param name="bagUsed">Places of the bag taken.</param>
+    /// <param name="items">The lines of the items carried (<see cref="InventoryItems.Rows"/>), none while null.</param>
+    /// <param name="firstItem">
+    /// The line asked to be the first in view; more lines than the page holds turn with the mouse wheel
+    /// (<see cref="InventoryItems.First"/>).
+    /// </param>
+    public EquipmentPage Equipment(MenuCanvas canvas, int bagUsed, IReadOnlyList<InventoryItemRow>? items = null, int firstItem = 0)
     {
+        var rows = items ?? [];
         var picture = new Builder(this);
         var panel = PagePanel(canvas);
         picture.Panels.Add(new MenuPanel(panel, Gable: false));
@@ -557,16 +581,45 @@ public sealed class MenuLayout
             (int)left, (int)bagTop - 20, 2, MenuTextColor.Quiet);
 
         var lastBox = bag[^1].Bottom;
+        var divider = new MenuRect(left, lastBox + 4, gridWidth, 1);
+        var itemsTop = (int)lastBox + 9;
         var note = new MenuText(LastWeaponText, (int)MathF.Round(left + (gridWidth / 2f) - (_width(LastWeaponText, 2) / 2f)),
-            (int)lastBox + 18, 2, MenuTextColor.Selected);
-        var divider = new MenuRect(left, lastBox + 42, gridWidth, 1);
-        var itemsTop = (int)divider.Y + 10;
+            itemsTop, 2, MenuTextColor.Selected);
         picture.Text("ITEMS", (int)left, itemsTop, 2, MenuTextColor.Quiet);
-        picture.Text("No items yet", (int)left, itemsTop + (2 * _capHeight) + 8, 2, MenuTextColor.Second);
 
         var helpScale = _width(EquipmentHelp, 2) <= panel.Width - (2 * EquipmentPadding) ? 2 : 1;
-        picture.Centred(EquipmentHelp, panel.CentreX, panel.Bottom - 22 - (_capHeight * helpScale / 2), helpScale, MenuTextColor.Quiet);
-        return new EquipmentPage(picture.Build(), hands, bag, divider, note);
+        var helpTop = panel.Bottom - 22 - (_capHeight * helpScale / 2);
+        picture.Centred(EquipmentHelp, panel.CentreX, helpTop, helpScale, MenuTextColor.Quiet);
+
+        var listTop = itemsTop + (2 * _capHeight) + 6;
+        var capacity = Math.Max(1, (((int)helpTop - 4 - listTop - (_capHeight + 1)) / ItemLinePitch) + 1);
+        var first = InventoryItems.First(firstItem, rows.Count, capacity);
+        var lines = ItemLines(rows, (int)left, listTop, first, capacity);
+        if (rows.Count == 0)
+        {
+            picture.Text("No items yet", (int)left, listTop, 2, MenuTextColor.Second);
+        }
+        else if (rows.Count > capacity)
+        {
+            // Not all in view: which ones are, and how to reach the others - at the right end of the heading's line.
+            var hint = string.Create(CultureInfo.InvariantCulture, $"Wheel: {first + 1}-{first + lines.Count} of {rows.Count}");
+            picture.Text(hint, (int)left + gridWidth - _width(hint, 1) - 1, itemsTop + _capHeight, 1, MenuTextColor.Quiet);
+        }
+
+        return new EquipmentPage(picture.Build(), hands, bag, divider, note, lines, first, capacity);
+    }
+
+    // The lines in view from line first on. The effects start in one column, right of the widest name of all lines, so
+    // nothing jumps while the list turns.
+    private IReadOnlyList<ItemLine> ItemLines(IReadOnlyList<InventoryItemRow> rows, int left, int top, int first, int capacity)
+    {
+        var effectLeft = left + rows.Select(row => _width(row.Label, 1)).DefaultIfEmpty(0).Max() + ItemEffectGap;
+        return rows.Skip(first).Take(capacity)
+            .Select((row, i) => new ItemLine(
+                new MenuText(row.Label, left, top + (i * ItemLinePitch), 1, MenuTextColor.Main),
+                new MenuText(row.Effect, effectLeft, top + (i * ItemLinePitch), 1, MenuTextColor.Second),
+                row.Tier))
+            .ToList();
     }
 
     /// <summary>

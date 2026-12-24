@@ -184,6 +184,8 @@ hud-hit | ticks 1200 menu None ----S | A ghoul's blow has just landed: the pictu
 hud-lowlife | ticks 48 menu None ----- | Little life left: the dark red edge at the height of its slow pulse (issue #370).
 hud-skillpoint-glow | ticks 1200 menu None ---IS | A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).
 inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every place of the bag taken (issue #348).
+inventory-items | ticks 1 menu None ---I- | The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).
+inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).
 map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
 map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
 menu-title | ticks 1 menu Title ----- | The title screen: Start, Settings, Quit (issue #349).
