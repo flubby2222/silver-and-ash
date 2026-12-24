@@ -136,6 +136,8 @@ internal sealed class WorldPainter : IDisposable
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
         teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
+        BewProbe.WorldTick = session.GameWorld.Ticks;   // PROBE #1538
+        crossbowSkeletonView.DrawProbe();   // PROBE #1538
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);

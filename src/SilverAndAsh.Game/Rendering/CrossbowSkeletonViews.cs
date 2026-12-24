@@ -41,6 +41,9 @@ internal static class CrossbowSkeletonViews
         return new PlaceholderCrossbowSkeletonView();
     }
 
+    /// <summary>PROBE #1538, NOT FOR MAIN.</summary>
+    public static void DrawProbe(this ICrossbowSkeletonView figure) => (figure as ModelCrossbowSkeletonView)?.DrawMoving();
+
     /// <summary>Draws every skeleton of <paramref name="skeletons"/> that <paramref name="view"/> may see. Call between BeginFigures and EndFigures.</summary>
     public static void Draw(this ICrossbowSkeletonView figure, IReadOnlyList<ExhibitCrossbowSkeleton> skeletons, ViewCone view)
     {
@@ -66,6 +69,21 @@ internal sealed class ModelCrossbowSkeletonView(TexturedModel rest, TexturedMode
         _turns.AsSpan().Fill(Matrix4x4.Identity);
         model.Rig.Pose(_turns, ModelPlacement.Place(position, facing), _frames);
         model.Draw(_frames);
+    }
+
+    // PROBE #1538, NOT FOR MAIN: the table of BewProbe, every bone with its own matrix.
+    public void DrawMoving()
+    {
+        if (BewProbe.Current is not { } probe)
+        {
+            return;
+        }
+
+        var bones = probe.Frames(BewProbe.WorldTick);
+        for (var p = 0; p < CrossbowSkeletonLook.Parts.Count; p++)
+        {
+            rest.DrawSkinned(p, bones, probe.BodyOfCorner(CrossbowSkeletonLook.Parts[p].Name), Matrix4x4.Identity);
+        }
     }
 
     public void Dispose()

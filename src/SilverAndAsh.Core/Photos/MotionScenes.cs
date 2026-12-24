@@ -253,6 +253,7 @@ public static class MotionScenes
             }),
         BatSpitClip("bat-spit-5m", 5),
         BatSpitClip("bat-spit-8m", 8),
+        .. BewScenes.All,   // PROBE #1538, NOT FOR MAIN
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>

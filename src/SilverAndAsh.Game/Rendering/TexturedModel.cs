@@ -201,6 +201,36 @@ internal sealed class TexturedModel : IDisposable
         DrawPart(index, frame, positions, 1f, null, default, false);
     }
 
+    /// <summary>PROBE #1538, NOT FOR MAIN: one part whose corners belong to different bodies (file coordinates -> world).</summary>
+    public void DrawSkinned(int index, ReadOnlySpan<Matrix4x4> bodies, ReadOnlySpan<byte> bodyOfCorner, Matrix4x4 place)
+    {
+        var part = _parts[index];
+        var pivot = Rig.Pivots[index];
+        for (var i = 0; i < part.Positions.Length; i++)
+        {
+            var frame = bodies[bodyOfCorner[i]] * place;
+            _worldCorners[i] = Vector3.Transform(part.Positions[i] + pivot, frame);
+            var level = (byte)Math.Clamp(MathF.Round(SmoothShading.Brightness(Vector3.TransformNormal(part.Normals[i], frame), Facing) * 255f), 0f, 255f);
+            _cornerColors[i] = new Color(level, level, level, (byte)255);
+        }
+
+        Rlgl.CheckRenderBatchLimit(part.Indices.Length);
+        Rlgl.SetTexture(part.Texture.Id);
+        Rlgl.Begin(DrawMode.Triangles);
+        foreach (var corner in part.Indices)
+        {
+            var color = _cornerColors[corner];
+            var uv = part.TexCoords[corner];
+            var world = _worldCorners[corner];
+            Rlgl.Color4ub(color.R, color.G, color.B, color.A);
+            Rlgl.TexCoord2f(uv.X, uv.Y);
+            Rlgl.Vertex3f(world.X, world.Y, world.Z);
+        }
+
+        Rlgl.End();
+        Rlgl.SetTexture(Rlgl.GetTextureIdDefault());
+    }
+
     /// <summary>How many corners part <paramref name="index"/> has in the file.</summary>
     public int CornerCount(int index) => _parts[index].Positions.Length;
 

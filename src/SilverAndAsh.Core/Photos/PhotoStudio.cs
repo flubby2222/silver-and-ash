@@ -419,6 +419,9 @@ public sealed class PhotoStudio
         throw new InvalidOperationException("No chance gives a stronger ghoul on the right and an ordinary one on the left with this seed.");
     }
 
+    /// <summary>PROBE #1538, NOT FOR MAIN: a bare hall from a map text.</summary>
+    public GameWorld ProbeHall(string text) => new(LevelParser.Parse(text), Seed, Balance) { Surfaces = SurfaceVariants.Plain };
+
     // Width of the bare hall of Arena and ArenaPair, in cells.
     private const int HallWidth = 9;
 
