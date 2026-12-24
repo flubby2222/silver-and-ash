@@ -54,6 +54,6 @@ Gemessen mit `tests/SilverAndAsh.Core.Tests/Presentation/GormStrikesTests.cs`, T
 - Größter Sprung je Tick (Meter), Phase 1 / Phase 2: Hammer 0,82 / 1,13, Schwung 1,06 / 1,08, Wurf 0,76 / 1,03. Vorher: 4,6 / 3,1 / 2,3.
 - Keule und Unterarme gehen nirgends mehr als 2 cm in den Körper.
 - In Phase 2 wirbelt die Kette mit 51 Grad je Tick (vorher 37; Phase 1: 30 statt 27), weil die letzten 9 Ticks des Ausholens dem Herunterziehen gehören und vom kürzeren Ausholen mehr wegnehmen.
-- Der gezeichnete Kopf sitzt in der Hocke nicht mehr genau dort, wo der Trefferkörper aus #1249 liegt (`BodySizes.Gorm.SlamHead*`, `StuckHead*`): im Festsitzen etwa 0,2 m weiter hinten und 0,1 m tiefer, beim Einschlag bis zu 0,33 m tiefer. `Core` ist unverändert.
+- Der Kopf-Trefferkörper folgt in allen drei Angriffen dem gezeichneten Kopf (#1534): Stützwerte in `src/SilverAndAsh.Core/Gameplay/GormHeadTrack.cs`, Tick für Tick an der Haltung festgehalten von `tests/SilverAndAsh.Core.Tests/Presentation/GormHeadTests.cs` (größter Abstand 7 cm). Wer eine dieser Haltungen ändert, misst die Stützwerte neu.
 
 Bildfolge aus dem Spiel: `einbau-phase1.png` (Probe über Spiel, dieselben Bilder wie im Phasenblatt), `einbau-phase2.png` (nur Spiel; die Probe hat Phase 2 nie gefilmt).

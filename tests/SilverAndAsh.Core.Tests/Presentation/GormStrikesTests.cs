@@ -137,20 +137,30 @@ public class GormStrikesTests
     public void While_the_club_sticks_the_middle_of_his_head_lies_in_the_head_Core_puts_there(bool phase2)
     {
         var head = Penetration.HeadMiddle;
-        var stuck = Run(GormAttack.Hammer, phase2, "stuck").Samples.Where(sample => sample.State == GormState.Stuck).ToList();
+        var stuckTicks = 0;
 
-        Assert.NotEmpty(stuck);
-        Assert.All(stuck, sample =>
+        GormStrikeRun.Record(GormAttack.Hammer, phase2, balance: NobodyHit, during: run =>
         {
-            var middle = sample.At(GormPose.Head, head);
+            var gorm = run.Gorm;
+            if (gorm.State != GormState.Stuck)
+            {
+                return;
+            }
+
+            stuckTicks++;
+            var middle = run.Samples[^1].At(GormPose.Head, head);
+
+            // Core's head in the figure's frame: it is drawn at the origin facing +Z.
+            var core = gorm.ShotBodies[1];
+            var offset = core.Position - gorm.Position;
+            var there = new Vector2(Vector3.Dot(offset, new Vector3(gorm.Facing.Z, 0f, -gorm.Facing.X)), Vector3.Dot(offset, gorm.Facing));
             Assert.True(
-                Vector2.Distance(new(middle.X, middle.Z), new(0f, BodySizes.Gorm.StuckHeadForward)) <= BodySizes.Gorm.CrouchHeadRadius,
-                $"Head {middle}: too far from {BodySizes.Gorm.StuckHeadForward} m in front.");
-            Assert.InRange(
-                middle.Y,
-                BodySizes.Gorm.StuckHeadMiddle - (BodySizes.Gorm.CrouchHeadHeight / 2f),
-                BodySizes.Gorm.StuckHeadMiddle + (BodySizes.Gorm.CrouchHeadHeight / 2f));
+                Vector2.Distance(new(middle.X, middle.Z), there) <= core.Radius,
+                $"Head {middle}: too far from Core's at {there}.");
+            Assert.InRange(middle.Y, offset.Y, offset.Y + core.Height);
         });
+
+        Assert.True(stuckTicks > 0, "The club never stuck.");
     }
 
     [Theory]
