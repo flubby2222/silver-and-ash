@@ -24,6 +24,7 @@ public partial class GhoulDeathsTests
     {
         private readonly HitStop _hold;
         private readonly Dictionary<int, (float Phase, float Crawl)> _gait = [];
+        private readonly GhoulStrikes _strikes = new();
 
         public Shown(string map, GhoulDeathTable? table, bool strong = false, int seed = Seed, IReadOnlyList<LevelDoor>? doors = null)
         {
@@ -101,7 +102,10 @@ public partial class GhoulDeathsTests
             var frames = new Matrix4x4[GhoulPose.Parts.Count];
             if (!ghoul.IsDead)
             {
-                frames = [.. DyingGhoul.Of(ghoul.IsVariant).Pose(new(ghoul.WindUpProgress, 0f, phase, crawl)).Select(frame => frame * place)];
+                var posture = _strikes.Show(ghoul, new GhoulMotion(ghoul.WindUpProgress, 0f, phase, crawl), seconds);
+                var turns = new Matrix4x4[GhoulPose.Parts.Count];
+                posture.Turns(turns);
+                new Rig(GhoulPose.Parts, DyingGhoul.Of(ghoul.IsVariant).Pivots).Pose(turns, posture.Figure(0f, 0f) * place, frames);
                 Deaths.Alive(ghoul, place, frames);
                 Frames[ghoul.Id] = frames;
             }

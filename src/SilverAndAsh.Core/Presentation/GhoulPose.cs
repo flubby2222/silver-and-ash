@@ -6,10 +6,14 @@ namespace SilverAndAsh.Core.Presentation;
 /// What a ghoul is doing at the moment, as far as its drawing needs it (all 0: resting).
 /// </summary>
 /// <param name="WindUp">How far it has wound up for a blow, 0..1 (Ghoul.WindUpProgress).</param>
-/// <param name="Lunge">The blow itself, 1 right when it strikes, falling back to 0.</param>
+/// <param name="Lunge">The old jerk of a blow, 1 right when it strikes: the game draws the blow by <see cref="GhoulStrike"/> (issue #1481) and leaves it 0; the falls of <see cref="GhoulDeathTable"/> were made with it.</param>
 /// <param name="CrawlPhase">Where in the crawling cycle it is, in radians (one cycle: 2 pi, one stride of <see cref="GhoulCrawlTable.StrideMetres"/>).</param>
 /// <param name="Crawl">How much it crawls, 0 (stands still) .. 1 (crawling): eased in and out by the drawing, the pose smooths it once more.</param>
-public readonly record struct GhoulMotion(float WindUp, float Lunge, float CrawlPhase, float Crawl);
+public readonly record struct GhoulMotion(float WindUp, float Lunge, float CrawlPhase, float Crawl)
+{
+    /// <summary>The pose as the picture last showed the ghoul (issue #1481), for what sits on its body; null when it was not drawn.</summary>
+    public GhoulPosture? Shown { get; init; }
+}
 
 /// <summary>
 /// What the crawling does to the figure as a whole and besides the lift of the parts: the hips are raised (it crawls on hands and
@@ -153,7 +157,7 @@ public static class GhoulPose
         turns[1] = Turn(sway.HeadRoll, sway.HeadYaw, turns[1]);
     }
 
-    private static Matrix4x4 Turn(float rollDegrees, float yawDegrees, Matrix4x4 lift) =>
+    internal static Matrix4x4 Turn(float rollDegrees, float yawDegrees, Matrix4x4 lift) =>
         Matrix4x4.CreateRotationZ(Radians(rollDegrees)) * Matrix4x4.CreateRotationY(Radians(yawDegrees)) * lift;
 
     private static float Radians(float degrees) => degrees * MathF.PI / 180f;
