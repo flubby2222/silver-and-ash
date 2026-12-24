@@ -82,6 +82,7 @@ internal sealed class RunEvents
     {
         session.DummyView.Update(frameSeconds);
         session.HitStop.Step(frameSeconds);
+        Rendering.AxeSwingProbe.Landed |= session.HitStop.IsHolding; // PROBE issue #1103, not for main.
         session.HitShake.Step(frameSeconds);
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);

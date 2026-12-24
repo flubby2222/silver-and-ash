@@ -48,6 +48,12 @@ internal static class AxeSwingProbe
     /// </summary>
     public static float HitDelaySeconds { get; } = Environment.GetEnvironmentVariable("AXT_LEUCHTEN") == "spaet" ? (8.4f / 60f) : 0f;
 
+    /// <summary>
+    /// Round 6: this swing has met something. The hold of the hit-stop begins exactly when the edge arrives (tick 8.4), so
+    /// the strike knows in time whether the axe sticks or runs on through the air; a new swing clears it.
+    /// </summary>
+    public static bool Landed { get; set; }
+
     public static bool Active => ModelFile is not null;
 
     public static bool Logs => LogFile is not null;

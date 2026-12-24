@@ -37,6 +37,8 @@ internal sealed class AxeStrikeProbe
     private readonly float[] _drawn;
     private readonly Step[] _quick;
     private readonly Step[] _charged;
+    private readonly Step[] _quickMiss;     // round 6: nothing holds the axe up ("leer_schnell", "leer_geladen")
+    private readonly Step[] _chargedMiss;
     private readonly Matrix4x4 _restSleeve;
     private float _lastSwing = 1f;
     private float _lastWindUp;
@@ -60,6 +62,8 @@ internal sealed class AxeStrikeProbe
         _drawn = Pose(strike.GetProperty("halten"));
         _quick = Steps(strike.GetProperty("schnell"));
         _charged = Steps(strike.GetProperty("geladen"));
+        _quickMiss = strike.TryGetProperty("leer_schnell", out var miss) ? Steps(miss) : _quick;
+        _chargedMiss = strike.TryGetProperty("leer_geladen", out miss) ? Steps(miss) : _charged;
     }
 
     /// <summary>The unit (sleeve file to camera, straight wrist), the sleeve with the bent wrist, and the turn of its long part.</summary>
@@ -119,6 +123,7 @@ internal sealed class AxeStrikeProbe
         {
             _latch = _lastWindUp;
             _from = _last;
+            AxeSwingProbe.Landed = false;
         }
 
         _lastSwing = swing;
@@ -131,10 +136,12 @@ internal sealed class AxeStrikeProbe
     {
         var before = _from;
         var begin = 0f;
-        for (var i = 0; i < _quick.Length; i++)
+        // Both ways are the same up to the hit (tick 8.4).
+        var (quick, full) = AxeSwingProbe.Landed ? (_quick, _charged) : (_quickMiss, _chargedMiss);
+        for (var i = 0; i < quick.Length; i++)
         {
-            var step = _quick[i];
-            var pose = Lerp(step.Pose, _charged[i].Pose, charged, charged);
+            var step = quick[i];
+            var pose = Lerp(step.Pose, full[i].Pose, charged, charged);
             if (tick < step.Until)
             {
                 var u = (tick - begin) / (step.Until - begin);
