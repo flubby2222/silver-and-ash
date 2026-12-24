@@ -39,7 +39,18 @@ internal static class CombatFeedbackScenes
     private const float QuarterTurnPixels = MathF.PI / 2f / ControlSettings.MouseSensitivity;
 
     // The hall: 9 by 9 cells, the player in its middle looking along +Z.
-    private const string Hall = "#########\n#.......#\n#.......#\n#.......#\n#...P...#\n#.......#\n#.......#\n#.......#\n#########";
+    private static readonly string[] Hall =
+    [
+        "#########",
+        "#.......#",
+        "#.......#",
+        "#.......#",
+        "#...P...#",
+        "#.......#",
+        "#.......#",
+        "#.......#",
+        "#########",
+    ];
 
     /// <summary>The two clips.</summary>
     public static MotionScene[] Clips() =>
@@ -113,16 +124,15 @@ internal static class CombatFeedbackScenes
         var count = groups.Sum(group => group.Spread.Length);
 
         // The ghouls are written into the last row of cells and then set where the scene wants them.
-        var rows = Hall.Split('\n');
-        var symbols = rows.Select(row => row.ToCharArray()).ToArray();
+        var symbols = Hall.Select(row => row.ToCharArray()).ToArray();
         for (var i = 0; i < count; i++)
         {
-            symbols[rows.Length - 2 - (i / 7)][1 + (i % 7)] = 'G';
+            symbols[Hall.Length - 2 - (i / 7)][1 + (i % 7)] = 'G';
         }
 
         // The warden has no symbol in a map: its cell is named, and it is moved to its distance like the ghouls.
         var level = LevelParser.Parse(string.Join('\n', symbols.Select(row => new string(row))))
-            .WithEnemies(Cells(symbols), [], null, warden is null ? [] : [(rows[0].Length / 2, 1)]);
+            .WithEnemies(Cells(symbols), [], null, warden is null ? [] : [(Hall[0].Length / 2, 1)]);
         var world = new GameWorld(level, PhotoStudio.Seed, still) { Surfaces = SurfaceVariants.Plain };
 
         var player = world.Player;
