@@ -33,9 +33,14 @@ internal static class CryptWardenRingMarker
         }
     }
 
-    // The dashes with light (0..1) of the brightness the announcement has reached.
+    // The dashes with light (0..1) of the brightness the announcement has reached; none of them where no light is left.
     private static void DrawRing(CryptWarden warden, float light)
     {
+        if (light <= 0f)
+        {
+            return;
+        }
+
         var color = GormFloorEffects.Blend(Faint, Bright, (0.3f + (0.7f * warden.RingProgress)) * light);
         for (var dash = 0; dash < Dashes; dash += 2)
         {
