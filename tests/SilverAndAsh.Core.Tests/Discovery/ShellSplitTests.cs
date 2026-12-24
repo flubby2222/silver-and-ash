@@ -91,6 +91,9 @@ public class ShellSplitTests
         var corners = ShellSplit.Prepare(Corners(file));
         var total = ShellSplit.Area(corners);
 
+        // The share the cut promises lies within the rule of this class.
+        Assert.True(ShellSplit.LargestShare <= MostOfTheSurface);
+
         foreach (var seed in Enumerable.Range(0, 25).Append(1312))
         {
             var groups = ShellSplit.Assign(corners, seed);
