@@ -52,12 +52,77 @@ internal static class CombatFeedbackScenes
         "#########",
     ];
 
-    /// <summary>The two clips.</summary>
+    /// <summary>The two clips and the segments of the probe of the combo sign.</summary>
     public static MotionScene[] Clips() =>
     [
         new("feedback-kills", "Two, three and five ghouls killed with one swing each, turning right in between: the message over the crosshair, the last with a level up at the same time (issues #1015, #1017).", Kills),
-        new("feedback-combo", "The combo of both hands five times in a row, blade then pistol and pistol then blade: the golden frame while the ghoul is ready, the flash on the hit (issue #1016).", Combo),
+        new("feedback-combo", "The combo of both hands five times in a row, blade then pistol and pistol then blade: the combo sign while the ghoul is ready, the flash on the hit (issue #1016).", Combo),
+        .. SignProbe(),
     ];
+
+    // Film segments for the choice between the two versions of the combo sign (issue #1016), one version per run
+    // (ComboSignView). They go when the choice is made.
+    private static MotionScene[] SignProbe() =>
+    [
+        new("combo-sign-3m", "Probe of the combo sign: a ghoul 3 m away, shot once.", studio => ShotOnce(studio, 3f)),
+        new("combo-sign-6m", "Probe of the combo sign: a ghoul 6 m away, shot once.", studio => ShotOnce(studio, 6f)),
+        new("combo-sign-9m", "Probe of the combo sign: a ghoul 9 m away, shot once.", studio => ShotOnce(studio, 9f)),
+        new("combo-sign-strong", "Probe of the combo sign: a stronger ghoul with its gem, blade then pistol, then pistol.",
+            studio => Strikes(Lone(studio, ComboDistance, studio.WithStrongGhouls()), 130, swing: 10, shots: [55, 82])),
+        new("combo-sign-status", "Probe of the combo sign: a ghoul under Grave Chill, blade then pistol.", Chilled),
+        new("combo-sign-gorm", "Probe of the combo sign: Gorm 6 m away, shot twice.", ShotGorm),
+        new("combo-sign-off", "Probe of the combo sign with the health bars switched off: blade then pistol, then pistol.",
+            studio => Strikes(Lone(studio, ComboDistance, studio.Balance), 120, swing: 10, shots: [55, 82]) with { HidesEnemyBars = true }),
+    ];
+
+    private static PhotoSetup ShotOnce(PhotoStudio studio, float metres) =>
+        Strikes(Lone(studio, metres, studio.Balance), 84, swing: null, shots: [12]);
+
+    private static PhotoSetup Chilled(PhotoStudio studio)
+    {
+        var world = Lone(studio, ComboDistance, studio.Balance);
+        world.ApplyStatus(world.Ghouls[0], StatusKind.GraveChill, world.Player);
+        return Strikes(world, 96, swing: 10, shots: [65]);
+    }
+
+    private static PhotoSetup ShotGorm(PhotoStudio studio)
+    {
+        var world = studio.BeforeGorm(6f);
+        return new PhotoSetup(world)
+        {
+            Ticks = 180,
+            Input = tick =>
+            {
+                var gorm = world.Gorm!.Body;
+                PhotoStudio.Face(world.Player, gorm.Position + new Vector3(0f, gorm.Height / 2f, 0f));
+                return PlayerInput.None with { Shoot = tick is 30 or 120 };
+            },
+        };
+    }
+
+    // The player stands, swings at tick `swing` (not at all for null) and shoots at the ticks `shots`.
+    private static PhotoSetup Strikes(GameWorld world, int ticks, int? swing, int[] shots) => new(world)
+    {
+        Ticks = ticks,
+        Input = tick => PlayerInput.None with { Melee = tick == swing, Shoot = shots.Contains(tick) },
+    };
+
+    // One ghoul that stands still `metres` straight ahead, the player aiming low on it.
+    private static GameWorld Lone(PhotoStudio studio, float metres, Balance balance)
+    {
+        var world = studio.Arena('G', 10, balance: Still(balance, 300));
+        var ghoul = world.Ghouls.Single();
+        Place(ghoul, world.Player, world.Player.View.YawRadians, metres);
+        PhotoStudio.Face(world.Player, ghoul.Body.Position + new Vector3(0f, ghoul.Body.Height * AimShare, 0f));
+        return world;
+    }
+
+    // The enemies of the clips stand still and do not strike.
+    private static Balance Still(Balance balance, int ghoulHealth) => balance with
+    {
+        Ghoul = balance.Ghoul with { MaxHealth = ghoulHealth, Speed = 0, AttackReach = 0.1f, HitReach = 0.1f, KnockbackFactor = 0 },
+        CryptWarden = balance.CryptWarden with { Speed = 0, AttackReach = 0.1f, HitReach = 0.1f },
+    };
 
     private static PhotoSetup Kills(PhotoStudio studio)
     {
@@ -116,11 +181,7 @@ internal static class CombatFeedbackScenes
     private static GameWorld GhoulsAround(
         Balance balance, int health, (float Yaw, float[] Spread)[] groups, float metres, float? warden = null)
     {
-        var still = balance with
-        {
-            Ghoul = balance.Ghoul with { MaxHealth = health, Speed = 0, AttackReach = 0.1f, HitReach = 0.1f, KnockbackFactor = 0 },
-            CryptWarden = balance.CryptWarden with { Speed = 0, AttackReach = 0.1f, HitReach = 0.1f },
-        };
+        var still = Still(balance, health);
         var count = groups.Sum(group => group.Spread.Length);
 
         // The ghouls are written into the last row of cells and then set where the scene wants them.

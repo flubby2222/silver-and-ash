@@ -247,6 +247,13 @@ internal sealed class PhotoRunner
     private ScreenState Screen(bool menuOpen, MenuPage menuPage, bool boonOpen = false, int? boonPointed = null, int inventoryScroll = 0) =>
         new(menuOpen, boonOpen, menuPage, settings, 0f, boonPointed, inventoryScroll);
 
+    // The session takes the scene's world; a scene may switch the health bars off whatever the settings say.
+    private void StartScene(PhotoSetup setup)
+    {
+        session.EnemyHealthBars = settings.EnemyHealthBars && !setup.HidesEnemyBars;
+        session.StartScene(setup);
+    }
+
     // Builds a photo scene and ticks it to its moment, one frame per tick: views and banners age exactly as in a
     // game running at 60 frames per second. Then the cursor goes into the corner, so no box of the inventory is
     // drawn as "under the mouse".
@@ -254,7 +261,7 @@ internal sealed class PhotoRunner
     {
         var setup = scene.Build(studio);
         session.EndSummary = null;   // the end screen of the scene before (issue #1436)
-        session.StartScene(setup);
+        StartScene(setup);
 
         // The scene "gorm-phase2" builds the roar by hand and so loses its event (issue #1240): start the effect from the state.
         session.StartRoarFromState();
@@ -348,7 +355,7 @@ internal sealed class PhotoRunner
         foreach (var clip in photos.Clips)
         {
             var setup = clip.Build(studio);
-            session.StartScene(setup);
+            StartScene(setup);
             session.StartRoarFromState();
             var clipFolder = Path.Combine(photos.Folder, clip.Name);
             Directory.CreateDirectory(clipFolder);

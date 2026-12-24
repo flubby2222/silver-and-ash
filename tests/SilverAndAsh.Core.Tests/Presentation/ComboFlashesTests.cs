@@ -57,37 +57,89 @@ public class ComboFlashesTests
     private static ComboLanded Combo(int player) => new(5, player, Weapon.Blade);
 }
 
-/// <summary>Issue #1016: the golden frame - on the bar of an enemy or of the boss that is ready for the other hand.</summary>
-public class ComboReadyBarTests
+/// <summary>
+/// Issue #1016: the combo sign - under the bar of an enemy that waits for the other hand, with the bars off as well, and
+/// under the boss's bar.
+/// </summary>
+public class ComboSignTests
 {
     private static readonly PlayerInput Melee = PlayerInput.None with { Melee = true };
 
+    private static readonly PlayerInput Shot = PlayerInput.None with { Shoot = true };
+
     private static readonly Balance Sturdy = Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000 } };
 
-    [Fact]
-    public void The_bar_of_a_ready_enemy_says_so_for_the_player_who_struck_it()
+    [Theory]
+    [InlineData(false, WeaponHand.Ranged)]
+    [InlineData(true, WeaponHand.Melee)]
+    public void A_struck_enemy_carries_the_sign_of_the_other_hand_for_that_player_until_the_window_ends(bool shoot, WeaponHand next)
     {
         var world = new GameWorld(LevelParser.Parse("P\nG"), 1, Sturdy);
         var ghoul = Assert.Single(world.Enemies);
-        Assert.False(Assert.Single(Bars(world, world.Player.Id)).ComboReady);
+        Assert.Empty(Signs(world, world.Player.Id));
 
-        world.Tick(Melee);
+        Face(world, ghoul.Body.Position + new Vector3(0f, ghoul.Body.Height / 2f, 0f));
+        world.Tick(shoot ? Shot : Melee);
         world.Tick(PlayerInput.None);
 
-        Assert.True(world.IsComboReady(ghoul.Id, world.Player.Id));
-        Assert.True(Assert.Single(Bars(world, world.Player.Id)).ComboReady);
-        Assert.False(Assert.Single(Bars(world, world.Player.Id + 1)).ComboReady);
-        Assert.False(Assert.Single(Bars(world, null)).ComboReady);
+        var sign = Assert.Single(Signs(world, world.Player.Id));
+        Assert.Equal((ghoul.Id, next), (sign.EnemyId, sign.NextHand));
+        Assert.Empty(Signs(world, world.Player.Id + 1));
+
+        for (var tick = 0; tick <= SimulationClock.SecondsToTicks(world.Balance.Combo.Window); tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.Empty(Signs(world, world.Player.Id));
     }
 
     [Fact]
-    public void The_boss_bar_says_it_too()
+    public void With_the_bars_off_the_sign_stands_where_it_stands_with_them()
+    {
+        var world = new GameWorld(LevelParser.Parse("P\nG"), 1, Sturdy);
+        world.Tick(Melee);
+        world.Tick(PlayerInput.None);
+
+        var bar = Assert.Single(EnemyLifeBarLayout.Of(world, world.Player.EyePosition, Vector3.UnitZ, true));
+        var sign = Assert.Single(Signs(world, world.Player.Id));
+
+        Assert.Empty(EnemyLifeBarLayout.Of(world, world.Player.EyePosition, Vector3.UnitZ, false));
+        Assert.Equal((bar.Anchor, bar.Distance, bar.Class), (sign.Anchor, sign.Distance, sign.Class));
+    }
+
+    [Theory]
+    [InlineData(EnemyClass.Normal, 3f)]
+    [InlineData(EnemyClass.Normal, 12f)]
+    [InlineData(EnemyClass.Elite, 3f)]
+    [InlineData(EnemyClass.Elite, 12f)]
+    [InlineData(EnemyClass.ElitePlus, 3f)]
+    [InlineData(EnemyClass.ElitePlus, 12f)]
+    public void The_sign_stands_under_the_bar_and_beside_the_gem(EnemyClass enemyClass, float distance)
+    {
+        const int centre = 400;
+        const int anchorRow = 200;
+        var bar = new EnemyLifeBar(1, enemyClass, 1f, Vector3.Zero, distance);
+        var barBottom = anchorRow - bar.BottomLiftPx;
+        // The gem, with the wings of an elite plus, reaches this far from the middle of the bar.
+        var gemReach = enemyClass == EnemyClass.ElitePlus ? bar.GemRadiusPx + 3 : bar.GemRadiusPx;
+
+        var (left, top) = ComboSignLayout.Place(
+            new ComboSign(1, enemyClass, Vector3.Zero, distance, WeaponHand.Melee), centre, anchorRow);
+
+        Assert.Equal(barBottom + 1, top);
+        Assert.True(left > centre + gemReach + 1, $"The sign at {left} covers the gem, which reaches {centre + gemReach}.");
+        Assert.InRange(left + ComboSignLayout.SizePx, centre - (bar.WidthPx / 2) + bar.WidthPx, centre + bar.WidthPx);
+    }
+
+    [Fact]
+    public void The_boss_has_his_sign_in_the_hud_and_none_over_his_head()
     {
         var balance = Balance.Default with { Gorm = Balance.Default.Gorm with { MaxHealth = 100_000 } };
         var world = GormHallWorld(balance: balance);
         EnterGormHall(world);
         var gorm = world.Gorm!;
-        Assert.False(HudReadout.Of(world, world.Player).Boss!.Value.ComboReady);
+        Assert.Null(HudReadout.Of(world, world.Player).Boss!.Value.ComboHand);
 
         // Face him and swing until a blow lands.
         for (var tick = 0; tick < 600 && !world.IsComboReady(gorm.Id, world.Player.Id); tick++)
@@ -96,11 +148,12 @@ public class ComboReadyBarTests
             world.Tick(tick % 2 == 0 ? Melee : PlayerInput.None);
         }
 
-        Assert.True(HudReadout.Of(world, world.Player).Boss!.Value.ComboReady);
+        Assert.Equal(WeaponHand.Ranged, HudReadout.Of(world, world.Player).Boss!.Value.ComboHand);
+        Assert.DoesNotContain(Signs(world, world.Player.Id), sign => sign.EnemyId == gorm.Id);
     }
 
     [Fact]
-    public void Only_a_ready_boss_has_a_glowing_frame_and_it_glows_around_its_body()
+    public void The_sign_of_the_boss_stands_under_the_middle_of_his_bar_and_clear_of_the_notice_below()
     {
         var layout = new HudLayout(
             HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json"))),
@@ -110,11 +163,16 @@ public class ComboReadyBarTests
         var canvas = new HudCanvas(854, 480);
 
         var plain = layout.Arrange(calm, null, canvas);
-        var ready = layout.Arrange(calm with { Boss = new HudBoss(Gorm.Name, 0.5f, ComboReady: true) }, null, canvas);
+        var ready = layout.Arrange(calm with { Boss = new HudBoss(Gorm.Name, 0.5f, WeaponHand.Melee) }, null, canvas);
 
-        Assert.Null(plain.ComboGlow);
-        var frame = Assert.Single(ready.Parts, part => part.Name == "frame_boss");
-        Assert.Equal(layout.BodyOf(frame), ready.ComboGlow);
+        Assert.Null(plain.ComboSign);
+        var sign = Assert.NotNull(ready.ComboSign);
+        var frame = layout.Bounds(Assert.Single(ready.Parts, part => part.Name == "frame_boss"));
+        Assert.Equal(WeaponHand.Melee, sign.NextHand);
+        var bar = layout.Bounds(Assert.Single(ready.Parts, part => part.Name == "boss_empty"));
+        Assert.True(sign.Area.Y >= bar.Bottom, $"The sign at {sign.Area.Y} covers the boss's bar, which ends at {bar.Bottom}.");
+        Assert.True(sign.Area.Y + sign.Area.Height <= layout.BossBottom + HudLayout.Spacing);
+        Assert.InRange(sign.Area.X + (sign.Area.Width / 2) - (frame.X + (frame.Width / 2)), -1, 1);
     }
 
     private static void Face(GameWorld world, Vector3 target)
@@ -129,6 +187,6 @@ public class ComboReadyBarTests
         });
     }
 
-    private static IReadOnlyList<EnemyLifeBar> Bars(GameWorld world, int? playerId) =>
-        EnemyLifeBarLayout.Of(world, world.Player.EyePosition, Vector3.UnitZ, true, null, playerId);
+    private static IReadOnlyList<ComboSign> Signs(GameWorld world, int playerId) =>
+        ComboSignLayout.Of(world, world.Player.EyePosition, Vector3.UnitZ, null, playerId);
 }

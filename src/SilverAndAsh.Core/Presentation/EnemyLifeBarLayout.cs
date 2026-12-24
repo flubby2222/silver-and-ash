@@ -8,9 +8,8 @@ namespace SilverAndAsh.Core.Presentation;
 /// One health bar over an enemy's head (issues #1279, #1315), read-only like <see cref="EnemyStatusReadout"/>: which enemy,
 /// its class, how much of its life is left, the point just above its head where the bar stands and how far the eye is from
 /// it. The measures in picture pixels come from <see cref="EnemyLifeBarLayout"/> and depend on the class and the distance.
-/// <paramref name="ComboReady"/>: the enemy waits for the hit of the other hand (issue #1016) - the frame glows gold.
 /// </summary>
-public sealed record EnemyLifeBar(int EnemyId, EnemyClass Class, float Share, Vector3 Anchor, float Distance, bool ComboReady = false)
+public sealed record EnemyLifeBar(int EnemyId, EnemyClass Class, float Share, Vector3 Anchor, float Distance)
 {
     /// <summary>Width of the bar in picture pixels at this distance.</summary>
     public int WidthPx => EnemyLifeBarLayout.WidthPx(Class, Distance);
@@ -124,39 +123,41 @@ public static class EnemyLifeBarLayout
     /// <summary>
     /// The same, with the bar standing as high above the head as the timers of the status effects do
     /// (<paramref name="timerLift"/>: enemy id to <see cref="EnemyStatusReadout.TimerLift"/> in metres), so it does not
-    /// cover the sparks of a stun or the flames. With <paramref name="comboPlayerId"/> the bars say which enemies are
-    /// ready for that player's combo of both hands (<see cref="GameWorld.IsComboReady"/>).
+    /// cover the sparks of a stun or the flames.
     /// </summary>
     public static IReadOnlyList<EnemyLifeBar> Of(
-        GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn, IReadOnlyDictionary<int, float>? timerLift,
-        int? comboPlayerId = null)
+        GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn, IReadOnlyDictionary<int, float>? timerLift)
     {
         ArgumentNullException.ThrowIfNull(world);
         var bars = new List<EnemyLifeBar>();
         foreach (var enemy in world.Enemies)
         {
-            if (enemy.IsDead || enemy.IsHidden || !ShowsBar(enemy.Class, ordinaryBarsOn))
-            {
-                continue;
-            }
-
-            var body = enemy.Body;
-            var head = enemy.ShotBodies.MaxBy(shot => shot.Position.Y + shot.Height);
-            var top = head.Position.Y + head.Height - body.Position.Y;
-            var lift = timerLift is not null && timerLift.TryGetValue(enemy.Id, out var metres) ? metres : 0f;
-            var anchor = enemy.ShownPosition + new Vector3(0f, top + HeadClearance + lift, 0f);
-            var distance = Vector3.Distance(eye, anchor);
-            if (distance > LimitMetres || Vector3.Dot(anchor - eye, forward) < 0.5f || !ShowroomLabelSight.Sees(world.Level, eye, anchor))
+            if (!ShowsBar(enemy.Class, ordinaryBarsOn)
+                || !TryAnchor(world, enemy, eye, forward, timerLift, out var anchor, out var distance))
             {
                 continue;
             }
 
             var share = enemy.MaxHealth > 0 ? Math.Clamp(enemy.Health / (float)enemy.MaxHealth, 0f, 1f) : 0f;
-            var ready = comboPlayerId is { } player && world.IsComboReady(enemy.Id, player);
-            bars.Add(new EnemyLifeBar(enemy.Id, enemy.Class, share, anchor, distance, ready));
+            bars.Add(new EnemyLifeBar(enemy.Id, enemy.Class, share, anchor, distance));
         }
 
         return bars.OrderByDescending(bar => bar.Distance).ThenBy(bar => bar.EnemyId).ToList();
+    }
+
+    // The point over the head of an enemy at which its bar - and its combo sign - stands, and how far the eye is from it.
+    // False for an enemy that is dead or not out, too far away, behind the camera or behind a wall.
+    internal static bool TryAnchor(
+        GameWorld world, IEnemy enemy, Vector3 eye, Vector3 forward, IReadOnlyDictionary<int, float>? timerLift,
+        out Vector3 anchor, out float distance)
+    {
+        var head = enemy.ShotBodies.MaxBy(shot => shot.Position.Y + shot.Height);
+        var top = head.Position.Y + head.Height - enemy.Body.Position.Y;
+        var lift = timerLift is not null && timerLift.TryGetValue(enemy.Id, out var metres) ? metres : 0f;
+        anchor = enemy.ShownPosition + new Vector3(0f, top + HeadClearance + lift, 0f);
+        distance = Vector3.Distance(eye, anchor);
+        return !enemy.IsDead && !enemy.IsHidden && distance <= LimitMetres && Vector3.Dot(anchor - eye, forward) >= 0.5f
+            && ShowroomLabelSight.Sees(world.Level, eye, anchor);
     }
 
     private static BarStyle StyleOf(EnemyClass enemyClass) =>

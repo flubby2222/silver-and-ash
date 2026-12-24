@@ -217,13 +217,19 @@ internal sealed class WorldPainter : IDisposable
         Raylib.EndMode3D();
 
         // The health bars over the enemies' heads (issues #1279, #1315), the timers above them.
+        var sight = Vector3.Normalize(camera.Target - camera.Position);
+        var statusLift = statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift);
         var lifeBars = EnemyLifeBarLayout.Of(
-            session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position), session.EnemyHealthBars,
-            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift), session.Player.Id);
+            session.GameWorld, camera.Position, sight, session.EnemyHealthBars, statusLift);
         EnemyLifeBarView.Draw(lifeBars, camera, picture.Width, picture.Height);
         StatusView.DrawTimers(
             statuses, session.GameWorld.Level, camera, picture.Width, picture.Height,
             lifeBars.ToDictionary(bar => bar.EnemyId, bar => bar.TimerLiftPx));
+
+        // The combo sign under the bar's place, with the bars off as well (issue #1016).
+        ComboSignView.Draw(
+            ComboSignLayout.Of(session.GameWorld, camera.Position, sight, statusLift, session.Player.Id),
+            camera, picture.Width, picture.Height);
 
         ComboFlashView.Draw(session.ComboFlashes.Current, camera, picture.Width, picture.Height);
 

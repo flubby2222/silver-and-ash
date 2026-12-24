@@ -56,9 +56,12 @@ internal sealed class WeaponCombo(ComboBalance values)
     }
 
     /// <summary>
-    /// Does the player hold an open mark on the target after <paramref name="tick"/>, so that a hit of the other hand in
-    /// the next tick would still complete the combo? What the golden frame of the life bar shows.
+    /// The hand the player's open mark on the target waits for after <paramref name="tick"/> - the other one than the
+    /// hand that made the mark -, if a hit of it in the next tick would still complete the combo; null without such a
+    /// mark. What the combo sign shows.
     /// </summary>
-    public bool IsReady(int targetId, int playerId, long tick) =>
-        _marks.TryGetValue((targetId, playerId), out var mark) && tick + 1 - mark.Tick <= _windowTicks;
+    public WeaponHand? WaitsFor(int targetId, int playerId, long tick) =>
+        _marks.TryGetValue((targetId, playerId), out var mark) && tick + 1 - mark.Tick <= _windowTicks
+            ? mark.Hand == WeaponHand.Melee ? WeaponHand.Ranged : WeaponHand.Melee
+            : null;
 }

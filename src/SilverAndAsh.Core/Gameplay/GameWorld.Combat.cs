@@ -85,9 +85,17 @@ public sealed partial class GameWorld
     /// <summary>
     /// Is target <paramref name="targetId"/> ready for player <paramref name="playerId"/> to complete the combo of both
     /// hands (issue #1016) - hit with one hand a moment ago, so a hit of the other one now would be critical? Changes
-    /// nothing; the frame of the life bar shows it.
+    /// nothing.
     /// </summary>
-    public bool IsComboReady(int targetId, int playerId) => ComboIsOn && _combo.IsReady(targetId, playerId, Ticks);
+    public bool IsComboReady(int targetId, int playerId) => ComboHand(targetId, playerId) is not null;
+
+    /// <summary>
+    /// The hand that would complete the combo on target <paramref name="targetId"/> for player
+    /// <paramref name="playerId"/> now; null while the target is not ready (<see cref="IsComboReady"/>). Changes nothing;
+    /// the combo sign shows it.
+    /// </summary>
+    public WeaponHand? ComboHand(int targetId, int playerId) =>
+        ComboIsOn ? _combo.WaitsFor(targetId, playerId, Ticks) : null;
 
     // Issue #1015: told once after the attack has struck, so a swing through three enemies says "three", not "two, three".
     private void ReportMultiKill(AttackKills kills, Player attacker)

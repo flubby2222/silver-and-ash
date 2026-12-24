@@ -68,7 +68,7 @@ Das Item Parry Shield zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.S
 
 Trifft ein Spieler ein Ziel mit der einen Hand (Nah- oder Fernkampf) und innerhalb von `balance:combo.window` Sekunden mit der anderen, macht der zweite Treffer mehr Schaden (Faktor `balance:combo.damageMultiplier`, zusätzlich zu Kopftreffer und Boni) und zählt als kritisch. Er verbraucht die Vormerkung: Für die nächste Kombo braucht es wieder erst einen Treffer. Gemerkt wird je Ziel und Spieler; alle Kugeln eines Schusses zählen als ein Treffer, die Flamme von Cleansing Flame zählt nicht ([WeaponCombo.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponCombo.cs), `ComboBonus` in [Damage.cs](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)).
 
-Zu sehen ist sie ohne Klang: Solange ein Gegner auf die andere Hand wartet, leuchtet der Rahmen seines Lebensbalkens blassgolden (bei Gorm der Rahmen des Bossbalkens), beim zweiten Treffer blitzt es an ihm auf ([ComboFlashes.cs](../../src/SilverAndAsh.Core/Presentation/ComboFlashes.cs)). Sind die Balken der Gegner abgeschaltet, fehlt der Rahmen; der Blitz bleibt.
+Zu sehen ist sie ohne Klang: Solange ein Gegner auf die andere Hand wartet, steht ein kleines blassgoldenes Zeichen unter seinem Lebensbalken, neben der Raute starker Gegner (bei Gorm unter dem Bossbalken); es zeigt die Hand, die jetzt dran ist, Klinge oder Kugel ([ComboSigns.cs](../../src/SilverAndAsh.Core/Presentation/ComboSigns.cs)). Sind die Balken der Gegner abgeschaltet, steht das Zeichen an derselben Stelle. Beim zweiten Treffer blitzt es am Gegner auf ([ComboFlashes.cs](../../src/SilverAndAsh.Core/Presentation/ComboFlashes.cs)).
 
 ## Schadensrechnung (ist so)
 

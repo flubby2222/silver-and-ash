@@ -188,9 +188,9 @@ internal sealed class HudView : IDisposable
             DrawWeaponTile(model.Kind, model.Place, model.Area);
         }
 
-        if (picture.ComboGlow is { } glow)
+        if (picture.ComboSign is { } sign)
         {
-            DrawGlow(glow);
+            ComboSignView.Draw(sign.NextHand, sign.Area.X, sign.Area.Y);
         }
 
         // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
@@ -237,19 +237,6 @@ internal sealed class HudView : IDisposable
             DrawCentred(HudTextLines.Of(HudText.LevelUpNotice, height), levelUp, PaleGold, 2);
         }
     }
-
-    // The golden frame around the boss's bar while he is ready for the combo of both hands (issue #1016): a bright line
-    // on the silver rim and two softer ones around it.
-    private static void DrawGlow(HudRect frame)
-    {
-        Outline(frame, 0, PaleGold);
-        Outline(frame, 1, PaleGold);
-        Outline(frame, 2, KillColor);
-        Outline(frame, 3, Raylib.Fade(KillColor, 0.5f));
-    }
-
-    private static void Outline(HudRect rect, int outwards, Color color) =>
-        Raylib.DrawRectangleLines(rect.X - outwards, rect.Y - outwards, rect.Width + (2 * outwards), rect.Height + (2 * outwards), color);
 
     public void Dispose()
     {

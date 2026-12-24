@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
 /// Issue #1016: what Core tells about the combo of both hands - the event of the second hit, and whether a target is
-/// ready for it (the golden frame). Played tick by tick with <see cref="Balance.Default"/>; only the dummy's health is
+/// ready for it (the combo sign). Played tick by tick with <see cref="Balance.Default"/>; only the dummy's health is
 /// raised.
 /// </summary>
 public class ComboFeedbackTests

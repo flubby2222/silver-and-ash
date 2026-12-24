@@ -28,10 +28,6 @@ internal static class EnemyLifeBarView
     private static readonly Color IronTop = new(73, 83, 112, 255);
     private static readonly Color Iron = new(38, 36, 56, 255);
     private static readonly Color Dark = new(20, 14, 24, 255);
-    // Pale gold, not the gold of loot: the frame of a bar that is ready for the other hand.
-    private static readonly Color ReadyRim = new(238, 228, 160, 255);
-    private static readonly Color HaloNear = new(227, 202, 111, 255);
-    private static readonly Color HaloFar = new(227, 202, 111, 130);
 
     /// <summary>
     /// Draws <paramref name="bars"/> in the order they come (the farthest first, so a nearer bar covers a farther one) over the
@@ -59,20 +55,13 @@ internal static class EnemyLifeBarView
         var core = elite ? Erode(inner) : inner;
         var (firstRow, firstColumn, lastColumn) = Extent(core);
         var filledTo = firstColumn + (int)MathF.Round((lastColumn - firstColumn + 1) * bar.Share);
-        if (bar.ComboReady)
-        {
-            DrawHalo(body, left, top);
-        }
-
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
             {
                 if (body[y, x])
                 {
-                    var colour = bar.ComboReady && !inner[y, x]
-                        ? ReadyRim
-                        : BodyColour(inner, core, x, y, elite, y - firstRow, x - firstColumn < filledTo - firstColumn);
+                    var colour = BodyColour(inner, core, x, y, elite, y - firstRow, x - firstColumn < filledTo - firstColumn);
                     Plot(left + x, top + y, colour);
                 }
             }
@@ -98,43 +87,6 @@ internal static class EnemyLifeBarView
 
             DrawGem(centre, gemY, radius, gem);
         }
-    }
-
-    // The golden glow around a bar whose enemy waits for the other hand (issue #1016): two rings around the body,
-    // the inner one bright, the outer one soft. The frame itself turns bright gold.
-    private static void DrawHalo(bool[,] body, int left, int top)
-    {
-        var rows = body.GetLength(0);
-        var columns = body.GetLength(1);
-        for (var y = -2; y < rows + 2; y++)
-        {
-            for (var x = -2; x < columns + 2; x++)
-            {
-                var distance = DistanceToBody(body, x, y);
-                if (distance is 1 or 2)
-                {
-                    Plot(left + x, top + y, distance == 1 ? HaloNear : HaloFar);
-                }
-            }
-        }
-    }
-
-    // How many pixels (also diagonally) the point is away from the body: 0 on it, 3 for anything farther than 2.
-    private static int DistanceToBody(bool[,] body, int x, int y)
-    {
-        var nearest = 3;
-        for (var row = Math.Max(0, y - 2); row <= Math.Min(body.GetLength(0) - 1, y + 2); row++)
-        {
-            for (var column = Math.Max(0, x - 2); column <= Math.Min(body.GetLength(1) - 1, x + 2); column++)
-            {
-                if (body[row, column])
-                {
-                    nearest = Math.Min(nearest, Math.Max(Math.Abs(row - y), Math.Abs(column - x)));
-                }
-            }
-        }
-
-        return nearest;
     }
 
     // The colour of one pixel of the body: the frame, or the fill and its empty part.

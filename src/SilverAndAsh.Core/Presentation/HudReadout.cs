@@ -14,7 +14,7 @@ public readonly record struct HudWeapon(WeaponKind? Kind, int? Rounds, bool IsRe
 /// The boss of a running boss fight: his name, how much of his health is left (0 to 1) and whether he is ready for the
 /// player's combo of both hands (issue #1016; the frame of his bar glows then).
 /// </summary>
-public readonly record struct HudBoss(string Name, float Health, bool ComboReady = false);
+public readonly record struct HudBoss(string Name, float Health, WeaponHand? ComboHand = null);
 
 /// <summary>
 /// Everything the HUD shows of one player (issue #369), read from the world in one go: fractions from 0 to 1 for the
@@ -78,7 +78,7 @@ public sealed record HudReadout(
         }
 
         var boss = world.IsBossFightOn && world.Gorm is { } gorm
-            ? new HudBoss(Gorm.Name, Fraction(gorm.Health, gorm.MaxHealth), world.IsComboReady(gorm.Id, player.Id))
+            ? new HudBoss(Gorm.Name, Fraction(gorm.Health, gorm.MaxHealth), world.ComboHand(gorm.Id, player.Id))
             : (HudBoss?)null;
 
         return new HudReadout(

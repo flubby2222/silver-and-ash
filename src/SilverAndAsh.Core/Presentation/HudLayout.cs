@@ -63,11 +63,13 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
 
     /// <summary>
-    /// The body of the frame that glows gold: the boss's while he is ready for the combo of both hands (issue #1016).
-    /// Null: nothing glows.
+    /// The combo sign under the boss's bar while he waits for the other hand (issue #1016). Null: no sign.
     /// </summary>
-    public HudRect? ComboGlow { get; init; }
+    public HudComboSign? ComboSign { get; init; }
 }
+
+/// <summary>The combo sign on the canvas: its place and the hand whose hit would be critical now.</summary>
+public readonly record struct HudComboSign(HudRect Area, WeaponHand NextHand);
 
 /// <summary>
 /// A weapon shown as its turning model (issue #838, <see cref="WeaponPicture"/>) on the ground of its field:
@@ -251,7 +253,7 @@ public sealed class HudLayout
             ArrangeToast(picture, toast, ToastCorner(readout.IsMenuPageOpen, canvas));
         }
 
-        return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils, Models = picture.Models, ComboGlow = picture.ComboGlow };
+        return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils, Models = picture.Models, ComboSign = picture.ComboSign };
     }
 
     /// <summary>
@@ -603,7 +605,13 @@ public sealed class HudLayout
         var body = _parts["frame_boss"].Body;
         var placed = picture.Frame("frame_boss", Math.Max((canvas.Width - body.Width) / 2, leftmost), Spacing);
         var ground = placed.Inset(Rim);
-        picture.ComboGlow = boss.ComboReady ? placed : null;
+        picture.ComboSign = boss.ComboHand is { } next
+            ? new HudComboSign(
+                // Under the boss's bar, over the lower rim of the frame: the line below the frame belongs to the notice after F9.
+                new HudRect(placed.X + ((placed.Width - ComboSignLayout.SizePx) / 2), placed.Y + placed.Height - Rim,
+                    ComboSignLayout.SizePx, ComboSignLayout.SizePx),
+                next)
+            : null;
         var bar = _parts["boss_empty"];
         var name = TextSize(boss.Name, 1);
         var rows = Spread(ground.Y, ground.Height, [name.Height, bar.Height]);
@@ -698,7 +706,7 @@ public sealed class HudLayout
 
         public List<HudPlacedModel> Models { get; } = [];
 
-        public HudRect? ComboGlow { get; set; }
+        public HudComboSign? ComboSign { get; set; }
 
         // The part with its top left corner at a place of the canvas.
         public HudPlacedPart Part(string name, int x, int y, int? width = null)
