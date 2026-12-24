@@ -6,6 +6,8 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
+
 ### Hinzugefügt
 - **Karte: Die Eisentür ohne Schloss hat ein eigenes Zeichen (#1488, vorläufig):** Auf der Karte (Tab) ist sie jetzt eine stahlblaue Platte mit vier dunklen Nieten; die Holztür bleibt ein schlichtes Quadrat, die verschlossene Eisentür behält das Vorhängeschloss. Die Türzeichen (Niete, Schloss, Schädel) wachsen außerdem mit dem Fenster mit (bei 1920×1080 gut doppelt so groß wie bisher). Offene Türen sehen aus wie vorher.
 - **Die Werkzeuge lassen den Temp-Ordner nicht mehr volllaufen (#1442, Werkzeug):** Stryker und die vier Blender-Skripte räumen ihre Temp-Ordner selbst weg. `tools/pruefordner-aufraeumen.ps1` erkennt mehr Prüfordner-Namen, meldet mit `-DryRun` Ordner mit Einzelbildern (es löscht sie nicht), entfernt Ordner mit Kurznamen wie `c1384` nur, wenn jede Datei darin in einer git-Arbeitskopie liegt und warnt bei wenig Platz auf C:; das neue `tools/leere-temp-ordner.ps1` zählt die leeren Ordner von `dotnet` und entfernt sie mit `-Loeschen`.
@@ -548,7 +550,8 @@ Das technische Grundgerüst: noch kein Spiel, aber alles, was ein Spiel braucht,
 - Automatische Prüfung (CI) jedes Pull Requests
 - Automatisches Windows-Paket bei jedem Versions-Tag
 
-[Unveröffentlicht]: https://github.com/flubby2222/silver-and-ash/compare/v0.13.0...HEAD
+[Unveröffentlicht]: https://github.com/flubby2222/silver-and-ash/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/flubby2222/silver-and-ash/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/flubby2222/silver-and-ash/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/flubby2222/silver-and-ash/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/flubby2222/silver-and-ash/compare/v0.11.0...v0.11.1
