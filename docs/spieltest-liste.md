@@ -96,7 +96,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 60 | Beute: Das Stück wird über der offenen Truhe enthüllt: erst blitzen mögliche Stücke auf, dann je Stufe ein bis fünf Schläge mit Strahlen in der Stufenfarbe; nehmen kann man es erst danach (vorläufig). Der Klang dazu steht in Zeile 47. | #1339, #1309 | Spiel, Kisten verschiedener Stufen öffnen; Clips `--clip chest-reveal-common-clip`, `chest-reveal-vampiric-clip` | Erkennst du die Stufe an Schlägen und Farben? Ist die Enthüllung zu lang, vor allem wenn Gegner in der Nähe sind? | offen | |
 | 77 | Kisten zeigen mit der Vorderseite zum Eingang des Raums, auch zur Seite; steht eine Wand davor, zur nächsten freien Seite. „Eingang“ ist die Tür mit dem kürzesten Weg vom Start (vorläufig). | #990 | Spiel, mehrere Räume mit Kisten, besonders Schatzräume mit Nischen; beim Hereinkommen auf die Kisten achten | Zeigen die Kisten dorthin, wo du sie erwartest? Ist „Tür vom Start her“ richtig, auch wenn du durch eine andere Tür kommst? | offen | |
 | 85 | Item-Räume: Beide haben eine Eisentür; verschlossen (Vorhängeschloss, braucht einen Schlüssel) ist jede nur mit 50 %, die andere öffnet mit F (Wert vorläufig). | #1009 | Spiel, mehrere Läufe; beide Schatzräume suchen (goldener Boden auf der Karte) | Liest man sofort, ob eine Eisentür offen oder verschlossen ist, und passt der Anteil verschlossener Türen (0,5)? | offen | |
-| 90 | Liegt die versprochene Waffe oder der versprochene Gegenstand einer Ebene in einer verschlossenen Kiste, lässt ein geräumter Kampfraum sicher einen Schlüssel dafür fallen (vorläufig). | #1490 | `dotnet run --project src/SilverAndAsh.Game -- --seed 356`, alle Kampfräume räumen, dann die verschlossene Kiste suchen | Hattest du einen Schlüssel, als du vor der Kiste standest, oder musstest du lange suchen? | offen | |
+| 90 | Liegt die versprochene Waffe oder der versprochene Gegenstand einer Ebene in einer verschlossenen Kiste, lässt ein geräumter Kampfraum sicher einen Schlüssel dafür fallen (vorläufig). | #1490 | `dotnet run --project src/SilverAndAsh.Game -- --seed 356`, alle Kampfräume räumen, dann zuerst die verschlossene Kiste in einem Kampfraum öffnen (die im Geheimraum braucht einen eigenen Schlüssel) | Hattest du einen Schlüssel, als du vor der Kiste im Kampfraum standest, oder musstest du lange suchen? | offen | |
 
 ### Ich-Sicht, HUD und Modelle
 
@@ -157,6 +157,7 @@ Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spi
 | `--give` bricht in der Release-Version mit Meldung ab | #1177 | Startoption für Entwickler; im Spiel ändert sich nichts |
 | Datensicherung: Abbruch bei Ziel in der Quelle, strengere Bereinigung | #1184 | Werkzeug außerhalb des Spiels |
 | Startoption `--hidden`: Fotos, Clips und Bildzeit ohne sichtbares Fenster, ohne Zugriff auf den Datenordner des Spielers | #1434 | Werkzeug; im Spiel ändert sich nichts |
+| Werkzeuge räumen ihre Temp-Ordner selbst weg; `tools/leere-temp-ordner.ps1` zählt die leeren | #1442 | Werkzeug; im Spiel ändert sich nichts |
 
 ## Erledigt
 
