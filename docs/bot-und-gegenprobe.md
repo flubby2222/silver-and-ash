@@ -163,6 +163,19 @@ Nicht gelesen werden innere Zeitgeber der Gegner (nur der gezeigte Fortschritt e
 
 **Messung #809** (Seeds 1..40, vorher → nachher; STUCK, TICK LIMIT und Siege waren vorher und nachher bei allen fünf Waffen 0): Median geräumter Kampfräume SilverBlade 3 → 3, Pistol 3 → 3, HuntersAxe 3,5 → 3, Whip 3,5 → 3, StakeCrossbow 3 → 2,5; Median der Dauer 60,5 → 64,5 s, 65,2 → 59,7 s, 68,2 → 63,4 s, 71,4 → 65,6 s, 83,3 → 65,0 s. Die Zahlen sind eine Messung, kein Ziel. Der Bot weiß jetzt weniger als zuvor (nichts über Gegner hinter Wänden) und kommt im Median gleich weit oder eine halbe Raumstufe kürzer; die Läufe enden weiter nur durch den Tod.
 
+**Messung #1514** (Seeds 1..40, alle fünf Waffen, vorher `main` bd02ddf0 → nachher; vorher und nachher 0 Befunde, 0 STUCK, 0 TICK LIMIT):
+
+| Waffe | Kampfräume zusammen | Median | Siege (von 40) | Gorm erreicht | Schaden je geräumtem Raum |
+|---|---|---|---|---|---|
+| Silberklinge | 125 → 233 | 3 → 6 | 0 → 38 | 4 → 38 | 42,0 → 7,3 |
+| Pistole | 108 → 222 | 3 → 5 | 0 → 29 | 0 → 32 | 42,0 → 11,2 |
+| Jägeraxt | 115 → 234 | 3 → 6 | 0 → 38 | 1 → 38 | 41,6 → 5,8 |
+| Peitsche | 105 → 229 | 3 → 6 | 0 → 36 | 0 → 36 | 42,6 → 6,4 |
+| Pflockarmbrust | 90 → 220 | 2 → 5,5 | 0 → 32 | 0 → 34 | 48,6 → 10,4 |
+| **zusammen** | **543 → 1138** | | **0 → 173 (von 200)** | **5 → 178** | **43,1 → 8,2** |
+
+Letzte Schadensquelle der nicht gewonnenen Läufe: vorher Ghul 114, Geschoss 78, unbekannt 3, Gorm 4, Fledermaus 1; nachher Ghul 18, Geschoss 4, Gorm 4, unbekannt 1. Die Dauer eines Laufs steigt mit (Median je Waffe 50–62 s → 144–215 s), weil er viel weiter kommt. „unbekannt“ kann unter anderem Gorms Kettenschwung sein: `GormSwung` kommt erst am Ende des Schwungs, nicht im Tick des Treffers.
+
 ### Hängende Gegner (`stuck`)
 
 Der Modus `stuck` (Issue #591, geschärft in #670) sucht Gegner, die einen Spieler jagen, aber weder zu ihm kommen noch angreifen – etwa weil sie an einer Säule, Kiste oder Stufe festhängen. Der Bot betritt jede Arena (versiegelt) und den Bossraum und bleibt dort in drei Abschnitten: still an der Tür, still in der Mitte des Raums, dann von der Mitte aus in Bewegung. Er schlägt und schießt nicht, damit die Gegner frei handeln.
