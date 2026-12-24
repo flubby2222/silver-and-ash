@@ -73,6 +73,7 @@ public static class ShowroomPieces
         new WallPiece("Locked door", DoorKind.Locked),
         new WallPiece("Boss door", DoorKind.Boss),
         new WallPiece("Cracked wall", DoorKind.Cracked),
+        new WallPiece("Iron door", DoorKind.Iron),
         new ChestPiece("Chest", IsLocked: false),
         new ChestPiece("Locked chest", IsLocked: true),
         new StairsPiece("Spiral stairs"),

@@ -187,7 +187,7 @@ public class LevelGeneratorTests
     }
 
     [Fact]
-    public void Boss_door_one_locked_treasure_door_one_cracked_secret_wall_and_all_others_normal()
+    public void Boss_door_iron_treasure_doors_one_cracked_secret_wall_and_all_others_normal()
     {
         Assert.All(ManyLevels.Value, generated =>
         {
@@ -200,9 +200,9 @@ public class LevelGeneratorTests
                 {
                     Assert.Equal(DoorKind.Boss, door.Kind);
                 }
-                else if (door.Kind == DoorKind.Locked)
+                else if (door.Kind is DoorKind.Locked or DoorKind.Iron)
                 {
-                    Assert.True(Is(door.RoomA, RoomKind.Treasure) || Is(door.RoomB, RoomKind.Treasure), $"Seed {generated.Seed}: a lock not at a treasure room.");
+                    Assert.True(Is(door.RoomA, RoomKind.Treasure) || Is(door.RoomB, RoomKind.Treasure), $"Seed {generated.Seed}: an iron door not at a treasure room.");
                 }
                 else if (door.Kind == DoorKind.Cracked)
                 {
@@ -213,7 +213,7 @@ public class LevelGeneratorTests
                     Assert.Equal(DoorKind.Normal, door.Kind);
                 }
             });
-            Assert.Single(generated.Doors, door => door.Kind == DoorKind.Locked);
+            Assert.Equal(2, generated.Doors.Count(door => door.Kind is DoorKind.Locked or DoorKind.Iron));
             Assert.Single(generated.Doors, door => door.Kind == DoorKind.Cracked);
         });
     }

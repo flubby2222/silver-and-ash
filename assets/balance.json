@@ -491,8 +491,8 @@
     "combatRoomsMax": 14,
     "corridorChance": 0.6,              // 60 % of rooms are reached through a corridor, the rest through a shared wall
     "maxLoops": 2,                      // at most 2 extra connections that make a second way round
-    "treasureRooms": 1,                 // treasure rooms per level with an ordinary door ...
-    "lockedTreasureRooms": 1,           // ... and behind a locked door (needs a key)
+    "treasureRooms": 2,                 // treasure rooms per level, each behind an iron door
+    "treasureDoorLockedChance": 0.5,    // per treasure door: locked (needs a key), rolled with the seed; provisional (#1009)
     "secretRooms": 1                    // secret rooms per level, behind a cracked wall of a combat room
   },
 

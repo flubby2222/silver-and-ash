@@ -97,7 +97,7 @@ public class PhotoSceneTests
         string[] wanted =
         [
             "start-room", "room-combat", "room-corridor", "room-treasure", "room-secret", "room-boss",
-            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "map", "map-skillpoint",
+            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-scrolled", "map", "map-skillpoint",
             "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
             "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "hud-reload", "hud-texts",
             "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-boss-life-235", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
@@ -107,6 +107,7 @@ public class PhotoSceneTests
             "door-normal", "door-normal-half", "door-normal-open", "door-locked", "door-locked-half", "door-locked-open",
             "door-boss", "door-boss-half", "door-boss-open", "door-cracked", "door-sideways-half", "door-level-seed1",
             "door-level-seed2-boss", "door-normal-open-below", "door-barred-open-below", "door-level-barred", "door-level-barred-shut", "door-normal-10m", "door-locked-10m", "door-boss-10m",
+            "door-iron", "door-iron-half", "door-iron-open", "door-iron-10m",
             "cracked-wall-2m", "cracked-wall-4m", "cracked-wall-10m", "cracked-wall-flat", "cracked-wall-a-4m",
             "cracked-wall-b-4m", "cracked-wall-c-4m", "cracked-wall-sideways-4m", "cracked-wall-secret-4m", "cracked-wall-break",
             "cracked-wall-break-dust", "cracked-wall-break-after",
@@ -1242,7 +1243,7 @@ public class PhotoSceneTests
     [Fact]
     public void The_10_m_door_scenes_stand_10_m_before_a_closed_door()
     {
-        foreach (var name in new[] { "door-normal-10m", "door-locked-10m", "door-boss-10m" })
+        foreach (var name in new[] { "door-normal-10m", "door-locked-10m", "door-iron-10m", "door-boss-10m" })
         {
             var world = Built(name).World;
             var door = world.Doors[0];

@@ -37,6 +37,10 @@ door-locked | ticks 1 menu None ----- | A locked door 6 m away in a bare hall, c
 door-locked-half | ticks 600 menu None ----S | A locked door 6 m away, opened by the player, halfway through its swing (issue #245).
 door-locked-open | ticks 600 menu None ----S | A locked door 6 m away, opened by the player and fully swung open (issue #245).
 door-locked-10m | ticks 1 menu None ----- | A locked door 10 m away in a bare hall, closed: can its kind still be told apart (issue #245)?
+door-iron | ticks 1 menu None ----- | A padlockless iron door 6 m away in a bare hall, closed (issue #245).
+door-iron-half | ticks 600 menu None ----S | A padlockless iron door 6 m away, opened by the player, halfway through its swing (issue #245).
+door-iron-open | ticks 600 menu None ----S | A padlockless iron door 6 m away, opened by the player and fully swung open (issue #245).
+door-iron-10m | ticks 1 menu None ----- | A padlockless iron door 10 m away in a bare hall, closed: can its kind still be told apart (issue #245)?
 door-boss | ticks 1 menu None ----- | A boss door 6 m away in a bare hall, closed (issue #245).
 door-boss-half | ticks 600 menu None ----S | A boss door 6 m away, opened by the player, halfway through its swing (issue #245).
 door-boss-open | ticks 600 menu None ----S | A boss door 6 m away, opened by the player and fully swung open (issue #245).
@@ -180,6 +184,8 @@ hud-hit | ticks 1200 menu None ----S | A ghoul's blow has just landed: the pictu
 hud-lowlife | ticks 48 menu None ----- | Little life left: the dark red edge at the height of its slow pulse (issue #370).
 hud-skillpoint-glow | ticks 1200 menu None ---IS | A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).
 inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every place of the bag taken (issue #348).
+inventory-items | ticks 1 menu None ---I- | The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).
+inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).
 map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
 map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
 menu-title | ticks 1 menu Title ----- | The title screen: Start, Settings, Quit (issue #349).
