@@ -14,9 +14,8 @@ namespace SilverAndAsh.Core.Photos;
 /// </summary>
 internal static class CryptWardenDeathScenes
 {
-    // The tick of the shot, and how many ticks are filmed from it on: a little longer than he lies.
+    // The tick of the shot. 240 ticks are filmed: in every clip a little longer than he lies.
     private const int Shot = 29;
-    private const int After = 165;
 
     public static IEnumerable<MotionScene> Clips() =>
     [
@@ -25,7 +24,7 @@ internal static class CryptWardenDeathScenes
         Death("crypt-warden-death-far", "8 m away", new(9f, 0f, 13f), new(9f, 0f, 5f)),
         Death("crypt-warden-death-wall", "close to a wall", new(2.55f, 0f, 11f), new(3.7f, 0f, 7.3f)),
         Death("crypt-warden-death-column", "where a column stands in the way of his staff", new(9f, 0f, 11f), new(10.8f, 0f, 7.5f), Extra.Column),
-        Death("crypt-warden-death-blow", "while he draws back for his blow", new(9f, 0f, 9f), new(9f, 0f, 6.5f), Extra.Blow),
+        Death("crypt-warden-death-blow", "while he draws back for his blow", new(9f, 0f, 8.4f), new(9f, 0f, 6.5f), Extra.Blow),
         Death("crypt-warden-death-ring", "while he announces the light ring, which flickers out", new(9f, 0f, 11f), new(9f, 0f, 6.5f), Extra.Ring),
     ];
 
@@ -48,8 +47,7 @@ internal static class CryptWardenDeathScenes
             var shot = int.MaxValue;
             return new PhotoSetup(world)
             {
-                Ticks = 400,
-                ShowsOnlyTheWorld = true,
+                Ticks = 240,
                 Input = tick =>
                 {
                     if (tick == 0)
@@ -80,7 +78,6 @@ internal static class CryptWardenDeathScenes
 
                     return PlayerInput.None with { Shoot = fire };
                 },
-                StopWhen = ran => warden.IsDead && ran.Ticks >= shot + After,
             };
         });
 
