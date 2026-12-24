@@ -136,6 +136,7 @@ internal sealed class WorldPainter : IDisposable
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
         teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
         TodProbe.WorldTick = session.GameWorld.Ticks;   // PROBE #1264
+        TodEffekte.Level = session.GameWorld.Level;     // PROBE #1264
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);

@@ -167,6 +167,13 @@ internal sealed class LevelShader : IDisposable
         Raylib.SetShaderValue(Shader, _flashLocation, value, ShaderUniformDataType.Vec4);
     }
 
+    // PROBE #1264, NOT FOR MAIN.
+    public void ProbeDissolve(float share)
+    {
+        Rlgl.DrawRenderBatchActive();
+        SetFloat("dissolve", Math.Clamp(share, 0f, 1f));
+    }
+
     /// <summary>
     /// Lets what is drawn next shine by itself (issue #480): the lantern never makes it darker than
     /// <paramref name="amount"/> (0..1, 0 = lit as usual); the fog still covers it far away.

@@ -31,7 +31,7 @@ internal sealed class TexturedModel : IDisposable
 
     private readonly Model _model;
     private readonly Part[] _parts;
-    private readonly Texture2D[] _alternates;
+    private Texture2D[] _alternates; // PROBE #1264: not readonly
     private readonly Vector3[] _worldCorners;
     private readonly Color[] _cornerColors;
 
@@ -200,6 +200,16 @@ internal sealed class TexturedModel : IDisposable
 
         DrawPart(index, frame, positions, 1f, null, default, false);
     }
+
+    /// <summary>PROBE #1264, NOT FOR MAIN: a further picture from any file (no checksum); returns its index.</summary>
+    public int ProbeAddPicture(string path)
+    {
+        _alternates = [.. _alternates, Raylib.LoadTexture(path)];
+        return _alternates.Length - 1;
+    }
+
+    /// <summary>PROBE #1264, NOT FOR MAIN: the corners of a part, relative to its pivot.</summary>
+    public IReadOnlyList<Vector3> ProbeCorners(int index) => _parts[index].Positions;
 
     /// <summary>PROBE #1264, NOT FOR MAIN: one part whose corners belong to different bodies (file coordinates -> world).</summary>
     public void DrawSkinned(int index, ReadOnlySpan<Matrix4x4> bodies, ReadOnlySpan<byte> bodyOfCorner, Matrix4x4 place)

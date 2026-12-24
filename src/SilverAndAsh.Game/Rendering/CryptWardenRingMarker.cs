@@ -15,11 +15,47 @@ internal static class CryptWardenRingMarker
     private static readonly Color Faint = new(70, 64, 48, 255);
     private static readonly Color Bright = new(235, 215, 150, 255);
 
+    // PROBE #1264, NOT FOR MAIN.
+    private static readonly Dictionary<int, (float Progress, long Died)> Announced = [];
+
+    private static bool Gutters(CryptWarden warden)
+    {
+        if (!warden.IsDead || TodEffekte.Folder is null || !Announced.TryGetValue(warden.Id, out var ring))
+        {
+            return false;
+        }
+
+        if (ring.Died < 0)
+        {
+            Announced[warden.Id] = ring with { Died = TodProbe.WorldTick };
+        }
+
+        return TodProbe.WorldTick - Announced[warden.Id].Died < 24;
+    }
+
     public static void Draw(IEnumerable<CryptWarden> wardens)
     {
-        foreach (var warden in wardens.Where(warden => warden.IsAnnouncingRing))
+        // PROBE #1264, NOT FOR MAIN: with the effects the ring of a dying warden gutters out instead of vanishing.
+        foreach (var warden in wardens.Where(warden => warden.IsAnnouncingRing || Gutters(warden)))
         {
-            var color = GormFloorEffects.Blend(Faint, Bright, 0.3f + (0.7f * warden.RingProgress));
+            var progress = warden.RingProgress;
+            var color = GormFloorEffects.Blend(Faint, Bright, 0.3f + (0.7f * progress));
+            if (warden.IsAnnouncingRing)
+            {
+                Announced[warden.Id] = (progress, -1);
+            }
+            else
+            {
+                var since = TodProbe.WorldTick - Announced[warden.Id].Died;
+                var left = since < 4 ? 0.8f : since is >= 8 and < 13 ? 0.45f : since is >= 17 and < 21 ? 0.2f : 0f;
+                if (left == 0f)
+                {
+                    continue;
+                }
+
+                color = GormFloorEffects.Blend(Faint, Bright, (0.3f + (0.7f * Announced[warden.Id].Progress)) * left);
+            }
+
             for (var dash = 0; dash < Dashes; dash += 2)
             {
                 var angle = (dash + 0.5f) * 2f * MathF.PI / Dashes;

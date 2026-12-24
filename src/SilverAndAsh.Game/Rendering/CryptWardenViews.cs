@@ -122,6 +122,9 @@ internal sealed class ModelCryptWardenView(TexturedModel model, LevelShader shad
     }
 
     // PROBE #1264, NOT FOR MAIN.
+    private readonly Dictionary<int, Vector3> _way = [];
+    private int _dim = -1;
+    private int _out = -1;
     private readonly TodProbe? _tod = TodProbe.FromEnvironment("SILVER_TOD_WAECHTER");
     private readonly Dictionary<int, Matrix4x4[]> _lastAlive = [];
     private readonly Dictionary<int, long> _diedAt = [];
@@ -145,15 +148,30 @@ internal sealed class ModelCryptWardenView(TexturedModel model, LevelShader shad
             return;
         }
 
+        var effects = TodEffekte.Folder;
         if (!_diedAt.TryGetValue(warden.Id, out var died))
         {
             _diedAt[warden.Id] = died = TodProbe.WorldTick;
+            if (effects is not null)
+            {
+                if (_dim < 0)
+                {
+                    _dim = model.ProbeAddPicture(Path.Combine(effects, "warden_r6_glimm.png"));
+                    _out = model.ProbeAddPicture(Path.Combine(effects, "warden_r6_aus.png"));
+                }
+
+                var way = WayOut(warden);
+                _way[warden.Id] = way;
+                Console.WriteLine($"PROBE #1264: warden pushed out of the stone by {way.Length():0.00} m");
+                TodEffekte.Deaths.Add((warden.Position, warden.Position + way, warden.Facing, died));
+            }
         }
 
         var since = (int)(TodProbe.WorldTick - died);
         var bodies = new Matrix4x4[_tod.Bodies];
         _tod.Frames(since, bodies);
-        var place = ModelPlacement.Place(warden.ShownPosition, warden.Facing);
+        var place = ModelPlacement.Place(warden.ShownPosition, warden.Facing)
+            * Matrix4x4.CreateTranslation(_way.GetValueOrDefault(warden.Id) * GhoulDeathRoom.Share(since));
         // As the ghoul: from the pose last shown alive, the difference fades over 12 ticks.
         var u = Math.Clamp(since / 12f, 0f, 1f);
         var keep = 1f - (u * u * (3f - (2f * u)));
@@ -168,8 +186,92 @@ internal sealed class ModelCryptWardenView(TexturedModel model, LevelShader shad
                     * Matrix4x4.CreateTranslation(Vector3.Lerp(toPlace, fromPlace, keep));
             }
 
-            model.DrawPart(i, frame * place);
+            var name = CryptWardenLook.Parts[i].Name;
+            var stage = effects is null ? 0 : i == EyesIndex ? TodEffekte.Eye(since) : name == "lantern" ? TodEffekte.Lamp(since) : 0;
+            if (effects is not null)
+            {
+                shader.ProbeDissolve(TodEffekte.Dissolve(since, name is "pole" or "lantern"));
+            }
+
+            model.DrawPart(i, frame * place, alternate: stage == 0 ? null : stage == 1 ? _dim : _out);
         }
+
+        shader.ProbeDissolve(0f);
+    }
+
+    private Vector3 WayOut(CryptWarden warden)
+    {
+        var place = ModelPlacement.Place(warden.ShownPosition, warden.Facing);
+        var bodies = new Matrix4x4[_tod!.Bodies];
+        var points = new List<Vector3>();
+        for (var tick = 16; tick <= 112; tick += 3)
+        {
+            _tod.Frames(tick, bodies);
+            for (var i = 0; i < _frames.Length; i++)
+            {
+                var toWorld = Matrix4x4.CreateTranslation(_pivots[i]) * bodies[i] * place;
+                var last = Vector3.Zero;
+                var corners = model.ProbeCorners(i);
+                for (var c = 0; c < corners.Count; c++)
+                {
+                    var point = Vector3.Transform(corners[c], toWorld);
+                    points.Add(point);
+                    if (c > 0)
+                    {
+                        points.Add((point + last) / 2f);
+                    }
+
+                    last = point;
+                }
+            }
+        }
+
+        var way = GhoulDeathRoom.WayOut(TodEffekte.Level!, place.Translation, points);
+        var push = new Vector3(way.X, 0f, way.Y);
+        Console.WriteLine($"PROBE #1264: deepest corner in the stone: standing {Deepest(warden, Vector3.Zero, 0, 0) * 1000f:0} mm; ticks 18-150 unpushed {Deepest(warden, Vector3.Zero, 18, 150) * 1000f:0} mm, pushed {Deepest(warden, push, 18, 150) * 1000f:0} mm; ticks 0-17 pushed {Deepest(warden, push, 0, 17) * 1000f:0} mm");
+        return push;
+    }
+
+    // The deepest any corner gets into a wall or a column: every tick of the fall, the push as it is drawn.
+    private float Deepest(CryptWarden warden, Vector3 push, int first, int last)
+    {
+        var level = TodEffekte.Level!;
+        var bodies = new Matrix4x4[_tod!.Bodies];
+        var deepest = 0f;
+        for (var tick = first; tick <= last; tick++)
+        {
+            _tod.Frames(tick, bodies);
+            var place = ModelPlacement.Place(warden.ShownPosition, warden.Facing) * Matrix4x4.CreateTranslation(push * GhoulDeathRoom.Share(tick));
+            for (var i = 0; i < _frames.Length; i++)
+            {
+                var toWorld = Matrix4x4.CreateTranslation(_pivots[i]) * bodies[i] * place;
+                foreach (var corner in model.ProbeCorners(i))
+                {
+                    var point = Vector3.Transform(corner, toWorld);
+                    var (x, z) = SilverAndAsh.Core.World.Level.ToGrid(point.X, point.Z);
+                    if (level[x, z].IsSolid)
+                    {
+                        const float size = SilverAndAsh.Core.World.Level.CellSize;
+                        var inX = point.X - (x * size);
+                        var inZ = point.Z - (z * size);
+                        var depth = float.MaxValue;
+                        if (!level[x - 1, z].IsSolid) { depth = Math.Min(depth, inX); }
+                        if (!level[x + 1, z].IsSolid) { depth = Math.Min(depth, size - inX); }
+                        if (!level[x, z - 1].IsSolid) { depth = Math.Min(depth, inZ); }
+                        if (!level[x, z + 1].IsSolid) { depth = Math.Min(depth, size - inZ); }
+                        deepest = Math.Max(deepest, depth == float.MaxValue ? size : depth);
+                    }
+
+                    foreach (var column in level.Columns)
+                    {
+                        var away = new Vector2(point.X - column.X, point.Z - column.Z).Length();
+                        deepest = Math.Max(deepest, SilverAndAsh.Core.World.Column.Radius - away);
+                    }
+                }
+            }
+        }
+
+        return deepest;
     }
 
     public void Dispose() => model.Dispose();

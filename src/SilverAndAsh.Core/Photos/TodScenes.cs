@@ -15,7 +15,7 @@ namespace SilverAndAsh.Core.Photos;
 public static class TodScenes
 {
     /// <summary>The ticks shown from the death on.</summary>
-    private const int After = 118;
+    private const int After = 162;
 
     /// <summary>Tick of the warden's death and of the shot at the skeleton.</summary>
     private const int Before = 30;
@@ -24,6 +24,10 @@ public static class TodScenes
     [
         Warden("tod-waechter-vorn", false),
         Warden("tod-waechter-seite", true),
+        Placed("tod-waechter-fern", new(9f, 0f, 13f), new(9f, 0f, 5f)),
+        Placed("tod-waechter-wand", new(2.55f, 0f, 11f), new(3.7f, 0f, 7.3f)),
+        Placed("tod-waechter-saeule", new(9f, 0f, 11f), new(10.8f, 0f, 7.5f), column: true),
+        Placed("tod-waechter-ring", new(9f, 0f, 11f), new(9f, 0f, 6.5f), ring: true),
         Skeleton("tod-skelett-vorn", false),
         Skeleton("tod-skelett-seite", true),
     ];
@@ -72,6 +76,62 @@ public static class TodScenes
                     return PlayerInput.None;
                 },
                 StopWhen = _ => tick >= Before + After,
+            };
+        },
+        FrameEvery: 1);
+
+    // Round 2: the warden at a chosen place in a bare hall of 9 by 10 cells (walls from x = 2 m and up to x = 16 m),
+    // seen from a chosen place. The column stands where his staff comes to stand. With the ring he dies while he announces it.
+    private static MotionScene Placed(string name, Vector3 stands, Vector3 from, bool column = false, bool ring = false) => new(
+        name,
+        "Probe #1264: a crypt warden dies.",
+        studio =>
+        {
+            var text = string.Join('\n', Enumerable.Range(0, 10).Select(z => new string(
+                [.. Enumerable.Range(0, 9).Select(x => x == 0 || z == 0 || x == 8 || z == 9 ? '#' : x == 4 && z == 2 ? 'P' : '.')])));
+            var level = LevelParser.Parse(text).WithEnemies([], [], null, [((int)(stands.X / Level.CellSize), (int)(stands.Z / Level.CellSize))]);
+            var ahead = Vector3.Normalize(from - stands);
+            if (column)
+            {
+                var side = new Vector3(ahead.Z, 0f, -ahead.X);   // the warden's staff side
+                var at = stands + (side * 0.95f) + (ahead * 1.05f);
+                level = level.WithColumns([new Column(at.X, at.Z)]);
+            }
+
+            var balance = ring
+                ? Balance.Default with { CryptWarden = Balance.Default.CryptWarden with { RingInterval = 0.1f, RingIntervalHurtAllies = 0.1f } }
+                : Balance.Default;
+            var world = new GameWorld(level, 1, balance) { Surfaces = SurfaceVariants.Plain };
+            var warden = world.CryptWardens[0];
+            var tick = 0;
+            var killAt = ring ? Before + 40 : Before;
+            return new PhotoSetup(world)
+            {
+                Ticks = 400,
+                ShowsOnlyTheWorld = true,
+                Input = _ =>
+                {
+                    tick++;
+                    if (tick == 1)
+                    {
+                        world.Player.PlaceAt(from);
+                        warden.PlaceAt(stands);
+                    }
+
+                    if (tick < killAt && !ring)
+                    {
+                        warden.PlaceAt(stands);
+                    }
+
+                    PhotoStudio.Face(world.Player, stands + new Vector3(0f, 0.9f, 0f));
+                    if (tick == killAt)
+                    {
+                        warden.TakeDamage(100000, []);
+                    }
+
+                    return PlayerInput.None;
+                },
+                StopWhen = _ => tick >= killAt + After,
             };
         },
         FrameEvery: 1);

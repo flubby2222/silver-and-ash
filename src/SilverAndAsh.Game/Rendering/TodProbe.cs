@@ -1,5 +1,9 @@
 using System.Numerics;
 
+using SilverAndAsh.Core.World;
+
+using SilverAndAsh.Core.Presentation;
+
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
@@ -7,6 +11,69 @@ namespace SilverAndAsh.Game.Rendering;
 /// file named by the environment variable. One transform per body and tick, applied to the corners as they stand in the
 /// model file; each corner of a part belongs to one body.
 /// </summary>
+internal static class TodEffekte
+{
+    /// <summary>The folder with the dark pictures; set = the effects of round 2 are shown.</summary>
+    public static string? Folder => Environment.GetEnvironmentVariable("SILVER_TOD_EFFEKTE") is { Length: > 0 } folder ? folder : null;
+
+    public static Level? Level { get; set; }
+
+    /// <summary>Where the loot fell (the warden's own place), where the body is drawn, its facing, the tick of the death.</summary>
+    public static List<(Vector3 Spot, Vector3 Feet, Vector3 Facing, long Died)> Deaths { get; } = [];
+
+    // Front left of the body as the player sees it, clear of the staff (figure space).
+    private static readonly Vector3[] Spots = [new(-1.25f, 0f, 0.8f), new(-1.3f, 0f, 0.55f), new(-1.15f, 0f, 1.45f), new(-1.35f, 0f, 1.1f), new(-1.0f, 0f, 0.45f)];
+
+    // Tick after the death at which the loot falls from his belt: he kneels (tick 32) and catches himself.
+    private const int Falls = 38;
+
+    /// <summary>False: not to be seen yet. Else <paramref name="bottom"/> is moved clear of the body.</summary>
+    public static bool Place(Vector3 spot, int id, ref Vector3 bottom)
+    {
+        foreach (var death in Deaths.Where(death => Vector3.DistanceSquared(death.Spot, spot) < 0.01f))
+        {
+            var since = TodProbe.WorldTick - death.Died;
+            if (since < Falls)
+            {
+                return false;
+            }
+
+            var place = ModelPlacement.Place(death.Feet, death.Facing);
+            var local = Spots[id % Spots.Length];
+            var target = Vector3.Transform(local, place);
+            var (x, z) = SilverAndAsh.Core.World.Level.ToGrid(target.X, target.Z);
+            if (Level is { } level && level[x, z].IsSolid)
+            {
+                target = Vector3.Transform(local with { X = -local.X }, place);
+            }
+
+            var u = Math.Clamp((since - Falls) / 14f, 0f, 1f);
+            bottom = Vector3.Lerp(Vector3.Transform(new Vector3(-0.4f, 0.45f, 0.45f), place), target, u) + new Vector3(0f, 0.8f * u * (1f - u), 0f);
+            return true;
+        }
+
+        return true;
+    }
+
+    /// <summary>The lantern's picture: 0 as it is, 1 glimmering, 2 out. It gutters after the last jerk (tick 94).</summary>
+    public static int Lamp(long since) => since switch
+    {
+        < 100 => 0,
+        < 104 => 1,
+        < 107 => 2,
+        < 110 => 0,
+        < 113 => 2,
+        < 117 => 1,
+        _ => 2,
+    };
+
+    /// <summary>The eye goes out last.</summary>
+    public static int Eye(long since) => since switch { < 100 => 0, < 117 => Lamp(since), < 121 => 1, _ => 2 };
+
+    /// <summary>The corpse thins out in the dot pattern before it is gone at tick 150: the body first, the staff last.</summary>
+    public static float Dissolve(long since, bool staff) => Math.Clamp((since - (staff ? 130f : 124f)) / 20f, 0f, 1f);
+}
+
 internal sealed class TodProbe
 {
     private readonly Vector3[] _origins;

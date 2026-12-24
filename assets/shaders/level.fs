@@ -39,6 +39,9 @@ uniform float fadeEnd;         // metres: every pixel is left out
 
 out vec4 finalColor;
 
+// PROBE #1264, NOT FOR MAIN: this share of the pixels is left out, after the pattern (a corpse thinning out).
+uniform float dissolve;
+
 // The 4 x 4 Bayer matrix, row by row (Dithering.BayerMatrix - a test compares the numbers).
 const int bayer[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 
@@ -88,6 +91,11 @@ vec3 strikeGlow(vec3 colour)
 void main()
 {
     float distanceToCamera = distance(fragPosition, viewPos);
+
+    if (dissolve > 0.0 && threshold() < dissolve)
+    {
+        discard;
+    }
 
     // The surface: texture (white without one) blended toward the flash colour, times the shading brightness from the
     // vertex colour. Without texture and flash this is exactly the vertex colour, so variant 1 stays bit for bit the same.

@@ -38,6 +38,11 @@ internal sealed class PickupView
         foreach (var pickup in pickups)
         {
             var bottom = Vector3.Lerp(pickup.PreviousPosition, pickup.Position, alpha);
+            if (!TodEffekte.Place(pickup.Position, pickup.Id + 2, ref bottom))
+            {
+                continue; // PROBE #1264, NOT FOR MAIN
+            }
+
             var phase = _time * 2.5f + pickup.Id;
             var hover = 0.12f + MathF.Sin(phase) * 0.04f;
             var place =
@@ -75,6 +80,11 @@ internal sealed class PickupView
         foreach (var piece in loot)
         {
             var bottom = Vector3.Lerp(piece.PreviousPosition, piece.Position, alpha);
+            if (!TodEffekte.Place(piece.Position, piece.Id, ref bottom))
+            {
+                continue; // PROBE #1264, NOT FOR MAIN: the warden has not let it fall yet.
+            }
+
             var look = PickupLook.PieceOf(piece.Kind);
             var glint = MathF.Max(0f, MathF.Sin(_time * 3f + piece.Id * 1.7f));
             if (models.TryGet(look, out var model))
