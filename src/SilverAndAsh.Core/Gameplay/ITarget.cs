@@ -28,6 +28,13 @@ public interface ITarget
     HitZone ZoneAt(Vector3 point);
 
     /// <summary>
+    /// The zone of a shot or knife that meets the target at <paramref name="point"/> and would fly on in
+    /// <paramref name="direction"/> (length 1), <paramref name="clear"/> metres before stone. Usually the point alone
+    /// says it; a target whose drawn head lies inside its round body looks further along (Gorm, issue #1534).
+    /// </summary>
+    HitZone ZoneAlong(Vector3 point, Vector3 direction, float clear) => ZoneAt(point);
+
+    /// <summary>
     /// Takes <paramref name="damage"/> and reports what happened into <paramref name="events"/>. Returns the damage its hit
     /// event reports (issue #510: what Leech takes its share of) - 0 if it ignored the hit.
     /// </summary>

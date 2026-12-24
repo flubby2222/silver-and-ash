@@ -57,11 +57,12 @@ internal sealed class RunEvents
             session.ShardView.Start(unlock, session.GameWorld.Ticks);
         }
 
-        // The bats' postures count in ticks (issue #1482): after the events, which name the shots; not while the world
-        // stands still.
+        // The bats' postures (issue #1482) and Gorm's blows (issue #1513) count in ticks: after the events, which name the
+        // shots; not while the world stands still.
         if (worldWentOn)
         {
             session.BatView.Tick(session.GameWorld.Bats);
+            session.GormView.Tick(session.GameWorld.Gorm);
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).

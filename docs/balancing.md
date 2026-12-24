@@ -136,7 +136,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `whip.angle`, `.coneStartBehind` | 50 → 26, 0,6 → 2 | #1044 | Mensch: „sehr stark“ |
 | `stakeCrossbow.damage` | 100 → 180 | #1046 | Mensch: „viel zu schwach“ |
 | `variants.ghoul.healthFactor` | 2 → 2,5 | #1043 | Mensch: starker Ghul zu schwach |
-| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×2 | #1016 | zweiter Treffer der anderen Hand ist kritisch |
+| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×1,5 (bis 24.12.2026 ×2) | #1016 | zweiter Treffer der anderen Hand ist kritisch |
 | `player.attackBufferWindow` / `rangedPutAwayBuffer` / `reloadDashBuffer` | neu 0,2 s / 0,2 (Anteil der Wartezeit) / 0,75 s | #1024, #1146, #1281 | Eingabe vormerken; Wartezeit nur in der Hand; fast fertiges Nachladen bleibt |
 | `player.emptyLevelSpeedFactor` | neu 1,5 | #978 | Rückwege ohne Gegner |
 | `cryptWarden.*`, `experience.cryptWarden`, `difficulty.cryptWardenCost` / `…RoomsBeforeBoss` | neu (300 Leben, 40 Schaden, Lichtring; 60 EP; 8 / 2) | #940, #1331, #1332 | neuer Gegner |
@@ -1407,10 +1407,10 @@ Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernk
 | Wert | Standard | Bedeutung |
 |---|---|---|
 | `window` | 1,5 | Sekunden vom ersten zum zweiten Treffer (90 Ticks; der letzte zählt noch) |
-| `damageMultiplier` | 2 | Faktor des zweiten Treffers, zusätzlich zu Kopftreffer, Aufladen, Markierung und Deckung; 1 = kein Bonus |
+| `damageMultiplier` | 1,5 | Faktor des zweiten Treffers, zusätzlich zu Kopftreffer, Aufladen, Markierung und Deckung; 1 = kein Bonus |
 
 **Fenster 1,5 s:** Nahkampf und Fernkampf haben eigene Tasten und eigene Abklingzeiten, die zweite Hand ist also in der Regel sofort bereit. Selbst wenn sie gerade erst benutzt wurde, liegen alle Abklingzeiten darunter (Klinge 0,4 s, Pistole und Peitsche 0,7 s, Axt 0,8 s, Messer 1 s, Büchse 1,4 s), und ein voll aufgeladener Schlag passt hinein (Klinge 1 s, Axt 1,2 s). Nur eine leere Waffe mit langem Nachladen (Donnerbüchse 1,8 s, Armbrust 3 s) schafft es nicht.
 
-**Faktor 2:** Einen allgemeinen Schaden für „kritisch“ gab es nicht, nur die Kopftreffer-Faktoren je Waffe – der Nahkampf hat keinen, die Donnerbüchse 1. 2 ist der kleinste Kopftreffer-Faktor, den eine Waffe hat (Armbrust, Messer). Damit fällt ein Ghul (100) nach zwei gemischten Treffern statt nach drei (Pistole 35 + Klinge 80 = 115; mit 1,5 wären es 95).
+**Faktor 1,5 (Entscheidung vom 24.12.2026, nach dem Film zur Anzeige):** Der Mensch wörtlich: „Die doppelkombo sollte 1,5x damage machen.“ Vorher war es 2, der kleinste Kopftreffer-Faktor, den eine Waffe hat (Armbrust, Messer). Folge: Ein Ghul (100) fällt nach zwei gemischten Körpertreffern nicht mehr (Pistole 35 + Klinge 60 = 95, umgekehrt 40 + 53 = 93), er braucht drei.
 
-**Wirkung:** Wer jeden Treffer abwechselt, verdoppelt jeden zweiten – bis zu 50 % mehr Schaden. Spitzenwerte: Pistole in den Kopf 210, voll geladene Axt 320, Armbrust in den Kopf 720 (bei Gorm 540). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).
+**Wirkung:** Wer jeden Treffer abwechselt, verstärkt jeden zweiten – bis zu 25 % mehr Schaden. Spitzenwerte: Pistole in den Kopf 158, voll geladene Axt 240, Armbrust in den Kopf 540 (bei Gorm 405). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).
