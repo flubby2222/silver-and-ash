@@ -112,7 +112,7 @@ public class PhotoSceneTests
             "cracked-wall-b-4m", "cracked-wall-c-4m", "cracked-wall-sideways-4m", "cracked-wall-secret-4m", "cracked-wall-break",
             "cracked-wall-break-dust", "cracked-wall-break-after",
             "showroom-a-corridor", "showroom-a-room", "showroom-b-corridor", "showroom-b-room", "showroom-c-corridor",
-            "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint",
+            "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint", "well-spent-2m", "well-ready-10m", "well-spent-10m",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
             "equipment-rifle", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",

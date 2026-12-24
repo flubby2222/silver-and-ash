@@ -1,16 +1,71 @@
-# HUD
+# HUD und Fenster
 
-Was die Anzeige am Rand dem Spieler sagt. Gelesen wurde nur der Datenträger [HudReadout.cs](../../src/SilverAndAsh.Core/Presentation/HudReadout.cs) in `Core`; die Zeichnung (Lage, Farben, Texte) in `SilverAndAsh.Game` wurde **nicht** gelesen. Stand der Prüfung 2026-12-14.
+Was die Anzeige im Bild zeigt: die Ecken des HUD, die Balken über den Gegnern, die Ausrüstungskarte, das Levelaufstieg-Fenster, Inventar und Karte. Werte stehen mit Schlüssel in [assets/balance.json](../../assets/balance.json); Maße und Zeiten ohne Schlüssel stehen fest im Code.
 
-## Was das HUD wissen kann (ist so)
+Gelesen wurden die Anordnung ([HudLayout.cs](../../src/SilverAndAsh.Core/Presentation/HudLayout.cs), [MenuLayout.cs](../../src/SilverAndAsh.Core/Presentation/MenuLayout.cs), [GearLayout.cs](../../src/SilverAndAsh.Core/Presentation/GearLayout.cs)), die Zeichnung im Game-Projekt ([ScreenPainter.cs](../../src/SilverAndAsh.Game/ScreenPainter.cs) und die Dateien unter `Rendering/`) und die Daten in `Core`. Stand der Prüfung 2026-12-24. Farben und Pixelmaße beschreibt die Seite nur, wo sie etwas bedeuten; im Bild nachgesehen wurde nicht.
 
-`HudReadout.Of` sammelt je Spieler:
+## Die Ecken des HUD (ist so)
 
-- Leben (Anteil und Höchstwert), Ausdauer (Anteil), Stufe, Erfahrung bis zur nächsten Stufe (Anteil), wartende Boni und Fertigkeitspunkte ([Beute und Boni](beute.md));
-- Silber und Schlüssel;
-- die Waffen: den Nahkampfplatz und die drei Fernkampfplätze, je mit Art, Patronen, Magazingröße, Nachladen (Fortschritt) und ob der Platz gewählt ist ([Waffen](waffen.md)); ob der Nahkampf gerade aufgeladen wird oder wartet;
-- die getragenen Gegenstände;
-- den Boss (Name und Lebensanteil), nur solange der Bosskampf läuft ([Gorm](gorm.md));
-- die Restzeit der geweihten Munition.
+Die Daten sammelt [HudReadout](../../src/SilverAndAsh.Core/Presentation/HudReadout.cs), die Plätze legt [HudLayout](../../src/SilverAndAsh.Core/Presentation/HudLayout.cs) fest, gezeichnet wird in [HudView.cs](../../src/SilverAndAsh.Game/Rendering/HudView.cs). Fehlen die HUD-Bilddateien, wird kein HUD gezeichnet.
 
-Wie das im Bild aussieht (Layout, Texte, Leisten): ungeprüft; siehe [HudLayout.cs](../../src/SilverAndAsh.Core/Presentation/HudLayout.cs) und die Zeichnung im Game-Projekt.
+- **Oben links:** Stufe im Rahmen, daneben der Lebensbalken über dem Erfahrungsbalken. Die Lebenszahl („75/100“) steht rechts im Balken; sie zeigt nie 0, solange der Spieler lebt. Alle 25 Lebenspunkte steht ein Strich, jeder vierte ist länger. Der Balken wird mit mehr Höchstleben länger, aber immer langsamer (logarithmisch) und nur bis zu einer Höchstlänge ([LifeBar.cs](../../src/SilverAndAsh.Core/Presentation/LifeBar.cs)). Daneben stehen offene Fertigkeitspunkte („1 skill point“) und, solange ein Bonus wartet, das Zeichen mit „[X] to level up“.
+- **Oben Mitte:** nur während des Bosskampfs Name und Lebensbalken von [Gorm](gorm.md); bei langem Lebensbalken rückt der Rahmen nach rechts.
+- **Oben rechts:** Silber und Schlüssel.
+- **Unten links:** je getragener Gegenstand ein Rahmen mit Zeichen, was nicht passt als „+N“. Darüber die Meldung beim Aufheben („Picked up …“) für Ausrüstung, Verbrauchsgegenstände und Schlüssel, nicht für Silber ([PickupToast.cs](../../src/SilverAndAsh.Core/Presentation/PickupToast.cs), 3 s). Ist eine Menüseite offen, rückt die Meldung nach rechts über die Waffen.
+- **Unten Mitte:** die Ausdauer in Segmenten, ohne Zahl ([Spieler](spieler.md)).
+- **Unten rechts:** vier Waffenrahmen (Nahkampf und drei Fernkampf), der gewählte hell, mit dem Bild der Waffe; beim Nachladen schrumpft ein Schleier über dem Rahmen. Darüber groß „Patronen / Magazin“ der gewählten Fernkampfwaffe: ausgeblendet, solange der Nahkampf auflädt oder wartet, grau beim Nachladen. Darüber die Restzeit der geweihten Munition („Consecrated …s“), die in den letzten 3 s blinkt ([HudView.cs](../../src/SilverAndAsh.Game/Rendering/HudView.cs)). Eine Anzeige für die Aufladung des Nahkampfs hat das HUD nicht; nur die Debug-Version schreibt Tempo, Aufladung und Wartezeiten als Testtext ins Bild ([HostSupport.cs](../../src/SilverAndAsh.Game/HostSupport.cs), `DrawDebugInfo`).
+- **Mitte:** das Fadenkreuz. Bei leerem Magazin steht darunter „Reload [R]“ ([AmmoHint.cs](../../src/SilverAndAsh.Core/Gameplay/AmmoHint.cs)).
+- Ist der Spieler tot, fehlen Waffen und Fadenkreuz.
+
+Außerhalb der Ecken:
+
+- Unter dem Fadenkreuz der Hinweis zum Ziel („[F] …“, auf einem Teleporter der Reisehinweis): [InteractionPrompt.cs](../../src/SilverAndAsh.Game/Rendering/InteractionPrompt.cs). Ein Ziel, das gerade nicht geht, steht gedämpft mit dem Grund („Inventory full“). Die Farbe folgt nie der Stufe der Beute ([InteractionPromptLook.cs](../../src/SilverAndAsh.Core/Presentation/InteractionPromptLook.cs)).
+- Beim Heilen steigt „+N“ auf und verblasst, **unten links** (feste Fensterposition in [DamageFeedback.cs](../../src/SilverAndAsh.Game/Rendering/DamageFeedback.cs)). Der Kommentar dort meint noch den Lebensbalken, der heute oben links steht.
+- Bei einem Treffer verdunkelt sich das Bild kurz, bei wenig Leben pulsiert ein dunkelroter Rand, ein neuer Fertigkeitspunkt gibt einen kurzen goldenen Schein ([ScreenEffects.cs](../../src/SilverAndAsh.Core/Presentation/ScreenEffects.cs)).
+- Beim Start eines Laufs steht der Name des Levels 3,5 s groß im Bild ([LevelNameBanner.cs](../../src/SilverAndAsh.Core/Presentation/LevelNameBanner.cs)), aber nie hinter einem Fenster; ebenso die Hinweise zum Ziel ([WorldHintRules.cs](../../src/SilverAndAsh.Core/Presentation/WorldHintRules.cs)).
+- Am Ende: „YOU DIED“ oder „VICTORY“ mit den Zahlen des Laufs (Zeit, erlegte Ghule und Fledermäuse, Schaden, Stufe, Silber, Seed, bei einem Lauf mit Kampfräumen auch geräumte Räume und Gorm) und den Knöpfen „New run“ und „Title“ ([EndScreen.cs](../../src/SilverAndAsh.Game/Rendering/EndScreen.cs)).
+
+## Balken und Zeichen über den Gegnern (ist so)
+
+**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
+
+| Klasse | Gegner | Balken |
+| --- | --- | --- |
+| Normal | Ghul, Fledermaus | schmaler Eisenrahmen; nur mit der Einstellung „Enemy health bars“ (ab Werk an, [Bedienung](bedienung.md)) |
+| Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein; immer |
+| ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein; immer |
+| Boss | Gorm | keiner über dem Kopf, sein Balken steht im HUD |
+
+**Statuseffekte:** Über dem Kopf höchstens drei Zeilen mit der Restzeit, am Körper die Form des Effekts; siehe [Statuseffekte](statuseffekte.md).
+
+## Ausrüstung ansehen: Karte und Werte (ist so)
+
+Schaut ein Spieler ein Ausrüstungsstück in Reichweite an, stehen links seine Karte und rechts die eigenen Werte ([GearFocus.cs](../../src/SilverAndAsh.Core/Presentation/GearFocus.cs), [GearView.cs](../../src/SilverAndAsh.Game/Rendering/GearView.cs)). Beides verschwindet beim Wegschauen.
+
+- **Karte** ([GearCards.cs](../../src/SilverAndAsh.Core/Presentation/GearCards.cs)): Rahmen in der Farbe der Stufe, ein Fenster mit dem Kartenbild des Stücks (ohne Bild das HUD-Zeichen, [CardPictureChoice.cs](../../src/SilverAndAsh.Core/Presentation/CardPictureChoice.cs)), Name, Zeile „Epic melee“ / „Rare ranged“ / „Vampiric item“, Werte (Nahkampf: Damage, Swing, Reach, Arc; Fernkampf: Damage, Shot, Magazine, Range), ein kurzer Text und unten „[F] Take“ oder der Grund, warum nicht. Der Schaden rechnet die eigenen Schadens-Boni ein.
+- **Werte** ([CharacterSheet.cs](../../src/SilverAndAsh.Core/Presentation/CharacterSheet.cs)): Level, Health, Stamina (in Segmenten), Stamina regen, Melee, Ranged, Speed, Experience; darunter die gewählten Boni.
+- Nach dem Aufheben bleibt die Karte 4,5 s ohne Wertetafel stehen und blendet aus ([EquipmentCard.cs](../../src/SilverAndAsh.Game/Rendering/EquipmentCard.cs)). Ein Vampiric-Fund gibt dazu einen kurzen blutroten Schein am Rand.
+- Liegt ein Fenster über dem Bild, sind Karte und Werte ausgeblendet.
+
+## Levelaufstieg-Fenster (ist so)
+
+X öffnet es, solange ein Bonus wartet, der Spieler lebt und kein anderes Fenster offen ist ([BoonWindowRules.cs](../../src/SilverAndAsh.Core/Presentation/BoonWindowRules.cs), [BoonWindow.cs](../../src/SilverAndAsh.Game/Rendering/BoonWindow.cs)). Die Welt läuft weiter.
+
+- **Links** die angebotenen Karten (`balance:boons.offered`) mit Taste, Zeichen, Name, Wirkung und wie oft schon gewählt.
+- **Rechts** die Werte; die Zeilen, die sich durch die Karte unter dem Zeiger ändern, stehen hervorgehoben als „vorher → nachher“. Darunter „New skill point“ oder „Next skill point: level N“ ([LevelUpSheet.cs](../../src/SilverAndAsh.Core/Presentation/LevelUpSheet.cs); Fertigkeitspunkte: `balance:skills.levelsPerPoint`).
+- Gewählt wird mit 1 bis 4 (auch Ziffernblock) oder per Klick (erst 0,25 s nach dem Öffnen). Wartet kein Bonus mehr oder stirbt der Spieler, schließt das Fenster.
+- Dahinter wird die Musik leiser und dumpfer (`balance:music.boonWindowVolume`, `.boonWindowCutoffHz`, `.boonWindowFadeSeconds`).
+
+## Inventar und Karte (ist so)
+
+Zwei Seiten mit Reitern: G öffnet die Ausrüstung, Tab die Karte; die Welt läuft weiter. Rechts steht auf beiden Seiten die Wertetafel („HUNTER“ und „BOONS“).
+
+**Ausrüstungsseite** ([InventoryWindow.cs](../../src/SilverAndAsh.Game/Rendering/InventoryWindow.cs), [MenuLayout.Equipment](../../src/SilverAndAsh.Core/Presentation/MenuLayout.cs)): oben „IN HAND“ (Nahkampfplatz und drei Fernkampfplätze), darunter die Tasche („BAG n / Plätze“), darunter „ITEMS“ mit Name (in der Farbe der Stufe) und Wirkung je Gegenstand; doppelte werden gezählt („x2“). Passen nicht alle, blättert das Mausrad ([InventoryItems.cs](../../src/SilverAndAsh.Core/Presentation/InventoryItems.cs)). Linksklick nimmt eine Waffe in die Hand, Rechtsklick wirft sie ab; die letzte Fernkampfwaffe bleibt („Your last ranged weapon stays“).
+
+**Kartenseite** ([MapView.cs](../../src/SilverAndAsh.Game/Rendering/MapView.cs)): die entdeckten Räume von oben, Norden oben, durchscheinend, mit Pfeil für Standort und Blick. Die Räume sind nach Art eingefärbt. Türen zeigen ihre Art am Zeichen, nicht nur an der Farbe ([MapDoorSigns.cs](../../src/SilverAndAsh.Core/Presentation/MapDoorSigns.cs)): Holztür schlichtes Quadrat, Eisentür Platte mit vier Nieten, verschlossene Tür Schloss, Bosstür Totenkopf (er bleibt auch bei offener Tür). Versperrte Türen sind grau, offene hell. Dazu ungeöffnete Truhen (mit Schloss, wenn verschlossen) und liegen gelassene Blutfläschchen. Ist noch nichts entdeckt, steht da „This level has no map.“
+
+## Ungeprüft
+
+- Reisefenster der Teleporter im Einzelnen ([TravelWindow.cs](../../src/SilverAndAsh.Game/Rendering/TravelWindow.cs); Tasten bei [Bedienung](bedienung.md)).
+- Titelbild, Pausenmenü und Einblendungen für GIF und Klangpaket im Einzelnen.
+- Wie das Bild bei sehr schmalen oder breiten Fenstern aussieht.

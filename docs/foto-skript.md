@@ -136,6 +136,8 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `teleporter-locked-3m`, `teleporter-unlocked-3m`, `teleporter-locked-10m`, `teleporter-unlocked-10m` | ein Teleporter gesperrt bzw. freigeschaltet in einer leeren Halle aus 3 m bzw. 10 m, Blick auf den Kristall (Issue #480) |
 | `teleporter-hint` | Ebene 0, alle Teleporter freigeschaltet, man steht auf dem im Startraum: „[T] Travel“ unter dem Fadenkreuz |
 | `well-hint` | der Brunnen „Sirius' Relief“ aus 2 m in einer leeren Halle, in Reichweite: „[F] Use Sirius' Relief“ unter dem Fadenkreuz (Issue #716) |
+| `well-ready`, `well-ready-10m` | der Brunnen bereit aus 4 und 10 m: Wasser in Becken und Schale, Strahlen aus den Speiern (die 2 m zeigt `well-hint`) |
+| `well-spent-2m`, `well-spent`, `well-spent-10m` | der Brunnen verbraucht und trocken aus 2, 4 und 10 m (Issue #1423) |
 | `menu-levelup` | das Levelaufstieg-Fenster (Issue #1326): drei Karten links, Werte-Tafel rechts, die mittlere Karte gezeigt mit ihrer Änderung (Level 0 → 1) |
 | `menu-levelup-late` | dasselbe spät im Lauf: Level 5 → 6 bringt einen Skillpunkt, frühere Boons verändern die Werte |
 | `menu-travel` | wie `teleporter-hint`, dazu die offene Zielwahl (T): Karte, gewähltes Ziel und Knopf „Travel“ |

@@ -2,7 +2,7 @@
 
 Welche Waffen es gibt, wie ein Schlag oder Schuss abläuft und was Aufladung bewirkt. Werte stehen mit Schlüssel in [assets/balance.json](../../assets/balance.json); die Zahl steht nicht auf der Seite. Was die Waffen an Zuständen auslösen (Betäubung, Zurückschleudern, Statuseffekte), steht in [Trefferzustände](trefferzustaende.md) und [Statuseffekte](statuseffekte.md); woher Waffen kommen, in [Beute und Boni](beute.md).
 
-Gelesen wurden [Weapons.cs](../../src/SilverAndAsh.Core/Gameplay/Weapons.cs), [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs) (`Attack`, `UseBlade`, `UseRanged`), [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) (`StrikeWithMelee`, `Damage`), [GameWorld.Ranged.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Ranged.cs) (`FireShot`, `FirePellet`), [Damage.cs](../../src/SilverAndAsh.Core/Gameplay/Damage.cs), [MeleeCharge.cs](../../src/SilverAndAsh.Core/Gameplay/MeleeCharge.cs), [MeleeStrike.cs](../../src/SilverAndAsh.Core/Gameplay/MeleeStrike.cs), [Magazine.cs](../../src/SilverAndAsh.Core/Gameplay/Magazine.cs) und [Cooldown.cs](../../src/SilverAndAsh.Core/Gameplay/Cooldown.cs). Stand der Prüfung 2026-12-14.
+Gelesen wurden [Weapons.cs](../../src/SilverAndAsh.Core/Gameplay/Weapons.cs), [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs) (`Attack`, `UseBlade`, `UseRanged`), [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) (`StrikeWithMelee`, `Damage`), [GameWorld.Ranged.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Ranged.cs) (`FireShot`, `FirePellet`), [Damage.cs](../../src/SilverAndAsh.Core/Gameplay/Damage.cs), [MeleeCharge.cs](../../src/SilverAndAsh.Core/Gameplay/MeleeCharge.cs), [MeleeStrike.cs](../../src/SilverAndAsh.Core/Gameplay/MeleeStrike.cs), [Magazine.cs](../../src/SilverAndAsh.Core/Gameplay/Magazine.cs) und [Cooldown.cs](../../src/SilverAndAsh.Core/Gameplay/Cooldown.cs). Stand der Prüfung 2026-12-14, dazu 2026-12-24 die Kombo ([WeaponCombo.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponCombo.cs)), der Trefferbereich und die rissige Wand.
 
 ## Überblick (ist so)
 
@@ -24,20 +24,20 @@ Quelle der Tabelle: `Weapons.Info` (Name, Hand, Güte) und die Abschnitte der Wa
 
 ## Nahkampf (ist so)
 
-**Ablauf.** Die Taste drücken beginnt die Aufladung, Loslassen schlägt zu ([Player.UseBlade](../../src/SilverAndAsh.Core/Gameplay/Player.cs)). Der Schlag geschieht also beim Loslassen, und erst dann beginnt die Wartezeit `cooldown` der Waffe. Ein Druck, der kurz vor Ende der Wartezeit kommt, wird gemerkt (`balance:player.attackBufferWindow`) und beginnt die nächste Aufladung, sobald es geht (`StartsMelee`). Beim Waffenwechsel wird ein gemerkter Druck verworfen (`EquipMelee`).
+**Ablauf.** Die Taste drücken beginnt die Aufladung, Loslassen schlägt zu ([Player.UseBlade](../../src/SilverAndAsh.Core/Gameplay/Player.cs)). Der Schlag geschieht also beim Loslassen, und erst dann beginnt die Wartezeit `cooldown` der Waffe. Ein Druck, der kurz vor Ende der Wartezeit kommt, wird gemerkt (`balance:player.attackBufferWindow`) und beginnt die nächste Aufladung, sobald es geht (`StartsMelee`). Beim Waffenwechsel wird ein gemerkter Druck verworfen (`EquipMelee`). Die Wartezeit läuft auch hier nur in der Hand: Wer eine Nahkampfwaffe wegtauscht und später zurücknimmt, findet den Rest vor, den sie beim Weglegen hatte.
 
-**Trefferbereich** ([MeleeStrike.Hits](../../src/SilverAndAsh.Core/Gameplay/MeleeStrike.cs)): ein Kegel vor den Augen mit `range` (gemessen bis zur Oberfläche des Körpers), `angle` (volle Breite) und der Spitze `coneStartBehind` hinter den Augen, also schon nah am Spieler breit. Er gilt nach oben und unten wie zur Seite. Hinter einer Wand trifft er nicht (Sichtlinie von den Augen zur Körperoberfläche). Alle Ziele im Kegel werden getroffen, nicht nur das nächste (`StrikeWithMelee`). Ein Nahkampfschlag trifft immer den ganzen Körper, es gibt keine Kopfzone und keinen Kopftreffer-Bonus.
+**Trefferbereich** ([MeleeStrike.Hits](../../src/SilverAndAsh.Core/Gameplay/MeleeStrike.cs)): ein Kegel vor den Augen mit `range` (gemessen bis zur Oberfläche des Körpers), `angle` (volle Breite) und der Spitze `coneStartBehind` hinter den Augen, also schon nah am Spieler breit. Er gilt nach oben und unten wie zur Seite. Was ganz hinter dem Rücken liegt (hinter der Ebene durch die Augen), trifft er nicht, auch hinter einer Wand nicht (Sichtlinie von den Augen zur Körperoberfläche). Alle Ziele im Kegel werden getroffen, nicht nur das nächste (`StrikeWithMelee`). Ein Nahkampfschlag trifft immer den ganzen Körper, es gibt keine Kopfzone und keinen Kopftreffer-Bonus.
 
 **Aufladung** ([MeleeCharge](../../src/SilverAndAsh.Core/Gameplay/MeleeCharge.cs)):
 
 - Sie wächst linear von 0 bis 1 in `chargeTime` Sekunden und kostet linear bis zu `chargeStaminaSegments` Segmente Ausdauer. Der Preis wird Tick für Tick bezahlt, aufgerundet; wer nicht mehr zahlen kann, behält die erreichte Aufladung ("stalled") und zahlt nichts mehr; sie hängt dann fest, bis die Taste losgelassen wird.
 - Der Schaden steigt linear mit der Aufladung auf `chargeMaxMultiplier`: Faktor `1 + Aufladung * (chargeMaxMultiplier - 1)` ([ChargeBonus](../../src/SilverAndAsh.Core/Gameplay/MeleeCharge.cs), je Nahkampfwaffe eine eigene Regel in `DamageRules.Standard`).
 - Die Aufladung bestimmt außerdem, wie weit zurückgeschleudert wird: `KnockbackAt(charge)` ist `knockback` plus Aufladung mal Differenz zu `chargedKnockback` (`GameWorld.KnockBack`), gilt für jede Nahkampfwaffe, hat aber heute nur bei der Keule Werte über 0 (`balance:club.knockback`, `balance:club.chargedKnockback`; die Peitsche hat dort 0). Die Peitsche schleudert nicht zurück, sondern zieht immer mit `pullTo`, aufgeladen oder nicht (`PullIn`).
-- Ein voll aufgeladener Schlag (Aufladung 1) mit irgendeiner Nahkampfwaffe bricht außerdem eine rissige Wand, auf die er gerichtet ist, innerhalb der Reichweite der Waffe (`BreakWalls`; die Schlaglinie muss frei sein, nicht durch Türen oder Stein daneben). Ungeladene Schläge und Schüsse lassen sie ganz. Was danach mit der Wand geschieht, steht auf der Seite [Level und Räume](level.md) (ungeprüft dort).
+- Ein voll aufgeladener Schlag (Aufladung 1) mit irgendeiner Nahkampfwaffe bricht außerdem eine rissige Wand, auf die er gerichtet ist, innerhalb der Reichweite der Waffe (`BreakWalls`; die Schlaglinie muss frei sein, nicht durch Türen oder Stein daneben). Ungeladene Schläge und Schüsse lassen sie ganz. Was danach mit der Wand geschieht, steht auf der Seite [Level und Räume](level.md).
 
 **Die Nahkampfwaffen im Einzelnen.** Jede hat einen eigenen Abschnitt in `balance.json` mit gleichem Schema (`cooldown`, `damage`, `chargeTime`, `chargeMaxMultiplier`, `chargeStaminaSegments`, `range`, `angle`, `coneStartBehind`, `knockback`, `chargedKnockback`, `knockbackTime`, `pullTo`); Unterschiede in der Wirkung kommen nur aus diesen Werten.
 
-- Silver Blade: `balance:blade.damage`, `balance:blade.cooldown`, `balance:blade.range`, `balance:blade.angle`.
+- Silver Blade: `balance:blade.damage`, `balance:blade.cooldown`, `balance:blade.range`, `balance:blade.angle`. Im Bild sticht sie nach vorn, statt zu schwingen ([BladeThrust.cs](../../src/SilverAndAsh.Core/Presentation/BladeThrust.cs)).
 - Club: `balance:club.damage`; Rückstoß siehe [Trefferzustände](trefferzustaende.md).
 - Hunting Axe: `balance:huntersAxe.damage`, `balance:huntersAxe.angle`.
 - Whip: `balance:whip.range`, `balance:whip.angle`, `balance:whip.pullTo`; zieht Ghule und Fledermäuse bis `pullTo` Meter vor den Spieler heran, ein schon näherer Gegner bleibt stehen (`PullIn`).
@@ -64,9 +64,13 @@ Das Item Parry Shield zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.S
 
 **Geweihte Munition** (Drop, siehe [Beute und Boni](beute.md)): Die Wartezeit der Fernkampfwaffe in der Hand wird kürzer (im Code für jede Fernkampfwaffe, `Player.UseRanged`) (`balance:consecratedAmmo.fireRateMultiplier`), der Schaden bleibt; sie wirkt `balance:consecratedAmmo.duration` Sekunden ab Aufnahme. Im Code: `Cooldown.TryUse(speed)` mit dem Faktor, solange der Spieler "consecrated" ist (`Player.UseRanged`). 
 
+## Kombo beider Hände (ist so)
+
+Trifft ein Spieler ein Ziel mit der einen Hand (Nah- oder Fernkampf) und innerhalb von `balance:combo.window` Sekunden mit der anderen, macht der zweite Treffer mehr Schaden (Faktor `balance:combo.damageMultiplier`, zusätzlich zu Kopftreffer und Boni) und zählt als kritisch. Er verbraucht die Vormerkung: Für die nächste Kombo braucht es wieder erst einen Treffer. Gemerkt wird je Ziel und Spieler; alle Kugeln eines Schusses zählen als ein Treffer, die Flamme von Cleansing Flame zählt nicht ([WeaponCombo.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponCombo.cs), `ComboBonus` in [Damage.cs](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)).
+
 ## Schadensrechnung (ist so)
 
-`DamageRules.Standard` multipliziert für jeden Treffer diese Regeln, in dieser Liste (Reihenfolge für das Ergebnis unerheblich, da alles Multiplikation ist): Kopftreffer-Bonus der Waffe oder Gorms Kopf, Aufladung (nur Nahkampf, je Waffe), Schadens-Boon (`balance:boons.damage` je gewähltem Boon, addiert: dreimal gewählt ist +15 %, nicht 1,05 hoch 3), Markiert (`balance:statusEffects.marked.bonus`), Hunter's Eye, und der Schutz des Gruftwächters von vorn (`balance:cryptWarden.frontDamageFactor`). Das Ergebnis wird gerundet (halbe Punkte nach oben) und ist, wenn überhaupt Schaden vorgesehen war, mindestens 1 ([DamageRules.Calculate](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)). Die Flamme des Statuseffekts Cleansing Flame läuft durch dieselbe Rechnung, ohne Kopf- und Aufladungsbonus und ohne den Schutz des Gruftwächters ([GameWorld.GuardAgainst](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
+`DamageRules.Standard` multipliziert für jeden Treffer diese Regeln, in dieser Liste (Reihenfolge für das Ergebnis unerheblich, da alles Multiplikation ist): Kopftreffer-Bonus der Waffe oder Gorms Kopf, Aufladung (nur Nahkampf, je Waffe), Kombo, Schadens-Boon (`balance:boons.damage` je gewähltem Boon, addiert: dreimal gewählt ist +15 %, nicht 1,05 hoch 3), Markiert (`balance:statusEffects.marked.bonus`), Hunter's Eye, und der Schutz des Gruftwächters von vorn (`balance:cryptWarden.frontDamageFactor`). Das Ergebnis wird gerundet (halbe Punkte nach oben) und ist, wenn überhaupt Schaden vorgesehen war, mindestens 1 ([DamageRules.Calculate](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)). Die Flamme des Statuseffekts Cleansing Flame läuft durch dieselbe Rechnung, ohne Kopf- und Aufladungsbonus und ohne den Schutz des Gruftwächters ([GameWorld.GuardAgainst](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
 
 ## Geplant (nicht im Spiel)
 
@@ -74,7 +78,7 @@ Aus [docs/design/trefferzustaende.md](../design/trefferzustaende.md): Taumeln du
 
 ## Ungeprüft
 
-- Wie die Waffen in der Ich-Sicht animiert und vertont sind (Schlagfolgen, Mündungsfeuer), wurde nicht gelesen.
+- Wie die Waffen in der Ich-Sicht im Einzelnen animiert und vertont sind (Schlagfolgen, Nachladen, Mündungsfeuer), wurde nicht gelesen.
 - Die Fernkampf-Wartezeit nach einem Wechsel (`Cooldown.PutAway`) wurde gelesen; ihr Verhalten im Zusammenspiel mit geweihter Munition nicht.
 - Ob Messer in Gegnern, die sterben, im Körper bleiben oder verschwinden (`StuckKnife` mit Ziel), wurde nicht verfolgt.
-- Dass Waffen-Aufladungs-Werte von Keule, Axt und Peitsche in `DamageRules` je eigene `ChargeBonus`-Regeln haben, ist gelesen; die Darstellung der Aufladung (Anzeige) steht, soweit gelesen, auf der Seite [HUD](hud.md).
+- Dass Waffen-Aufladungs-Werte von Keule, Axt und Peitsche in `DamageRules` je eigene `ChargeBonus`-Regeln haben, ist gelesen; eine Anzeige der Aufladung hat das HUD nicht ([HUD](hud.md)).
