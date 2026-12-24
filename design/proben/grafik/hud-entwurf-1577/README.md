@@ -4,12 +4,12 @@ Bilder auf echten Spielbildern, kein Einbau. Beide Fassungen folgen Richtung A �
 
 | | Fassung A | Fassung B |
 |---|---|---|
-| **HUD** (`bilder/hud_a_*`, `hud_b_*`) | „Lanze“: Wappenschild mit großer Zahl oben links, daraus die Lanze aus Blutglas; Waffen als Arkade | „Kirchenfenster“: unten in der Mitte je 25 Leben eine Scheibe; Waffe in der Hand groß, Patronen als Zeichen |
+| **HUD** (`ansichten/hud_a_*`, `hud_b_*`) | „Lanze“: Wappenschild mit großer Zahl oben links, daraus die Lanze aus Blutglas; Waffen als Arkade | „Kirchenfenster“: unten in der Mitte je 25 Leben eine Scheibe; Waffe in der Hand groß, Patronen als Zeichen |
 | **Verdeckt** (854 / 1920) | 8,4 % / 8,0 % | 8,6 % / 8,2 % |
 | **Inventar** (`inventar_a_*`, `inventar_b_*`) | „Schrein“: ganzes Fenster, das gewählte Stück groß in der Mitte | „Gürtel“: eine Reihe am unteren Rand, der Kampf darüber bleibt sichtbar |
 | **Pause** (`pause_a_*`, `pause_b_*`) | schmale Tafel als Spitzbogen in der Mitte | hohes Seitenfenster links mit den Lebensscheiben |
 
-Die Prozentwerte schließen den Platz der gewählten Minimap C (#992, #1463) und die Meldungen ein. Dazu: `schnellwechsel_*`, `blatt_lebensbalken.png` (75/100, 20/100, 177/235), `blatt_gegnerbalken.png` (oben heute, unten neu) und `drehung_inventar_b.mp4` (eine volle Drehung, 5,2 s).
+Die Prozentwerte schließen den Platz der gewählten Minimap C (#992, #1463) und die Meldungen ein. Dazu: `schnellwechsel_*`, `blatt_lebensbalken.png` (75/100, 20/100, 177/235), `blatt_gegnerbalken.png` (oben heute, unten neu) und ein Film der vollen Drehung (5,2 s, `drehung_inventar_b.mp4`; liegt nicht im Repository, Aufruf unten).
 
 **Empfehlung: HUD A, Inventar B, Pause A.** Die Lanze gehört sichtbar zur Familie der Elite-Balken und lässt die Bildmitte unten frei; der Gürtel beantwortet als einziger die Gefahr im Kampf. HUD B und Inventar B vertragen sich nicht: Beide wollen den unteren Rand.
 

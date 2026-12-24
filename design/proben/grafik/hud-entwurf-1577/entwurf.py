@@ -549,7 +549,7 @@ BILDER_DREH = {"inventar_b": lambda f, d: inv_b(f, d), "hud_a": lambda f, d: hud
 if __name__ == "__main__":
     a = sys.argv[1:]
     nur = a[a.index("--nur") + 1].split(",") if "--nur" in a else [n for n in BILDER if not n.startswith("hud_a_") and not n.startswith("hud_b_")]
-    aus = a[a.index("--aus") + 1] if "--aus" in a else os.path.join(HIER, "bilder")
+    aus = a[a.index("--aus") + 1] if "--aus" in a else os.path.join(HIER, "ansichten")
     os.makedirs(aus, exist_ok=True)
     if "--film" in a:
         film(aus, nur[0])
