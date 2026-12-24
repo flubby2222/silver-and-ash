@@ -24,6 +24,10 @@ Wenn sich an `ghoul.glb` oder `ghoul_strong.glb` ein Drehpunkt oder die Länge e
    `dotnet run -c Release --project design/proben/animation/ghul-tod-1264/messung -- --tabelle <Datei>` (rechnet alle 257 Starthaltungen, das dauert lange).
 2. Die Datei als `assets/models/ghoul_deaths.bin` übernehmen, hier `python design/proben/animation/ghul-tod-1264/koerperdaten.py` und `python tools/models/checksums.py` ausführen.
 
+## Abweichung vom Probe-Einbau
+
+Im letzten lebenden Bild steht ein Fuß bis 12 mm im Boden. Die Probe hob ihn im ersten Bild des Falls auf 0; der Oberschenkel sprang dabei um 3,5 bis 9,4 mm. Im Spiel kommt der Fuß über 12 Ticks heraus (`GhoulDeathPlay.Stand`). Die Fälle selbst sind unverändert.
+
 ## Offen
 
 - **Stufen:** Der Weg aus dem Stein kennt keine Bodenhöhen; an einer Stufe von 0,25 m steckten Glieder bis 253 mm darin. Heute hat keine Raumvorlage eine Stufe.
