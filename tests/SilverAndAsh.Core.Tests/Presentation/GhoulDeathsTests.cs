@@ -183,11 +183,18 @@ public class GhoulDeathsTests
         Assert.True(trunk < alive[0].Translation.Y - 0.05f, "Its trunk has come down.");
     }
 
-    [Fact]
-    public void Killed_at_a_wall_it_lies_outside_of_it()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Killed_at_a_wall_it_lies_outside_of_it(int seed)
     {
-        // In a corridor one cell wide: stone on both sides, whichever way it falls.
-        var shown = new Shown("#####\n#P#.#\n#.#.#\n#.#.#\n#G#.#\n#####", DyingGhoul.Table, strong: true);
+        // The ghoul crawls along the wall at x = 4 m, as close to it as its round body allows.
+        var shown = new Shown("#####\n#P#.#\n#.#.#\n#.#.#\n#G#.#\n#####", DyingGhoul.Table, strong: true, seed);
+        var beside = (2f * Level.CellSize) - (0.4f * shown.Ghoul.SizeScale) - 0.01f;
+        shown.Ghoul.PlaceAt(shown.Ghoul.Position with { X = beside });
+        shown.World.Player.PlaceAt(shown.World.Player.Position with { X = beside });
         shown.Fight();
         for (var tick = 0; tick < Lying; tick++)
         {
