@@ -9,7 +9,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// The way a dying ghoul is moved as a whole (issue #1480): out of walls, columns and stairs, and out of the speed it had.
 /// The depth in stone is measured with all corners of the models and the cells of the level, not with the code that is tested.
 /// </summary>
-public class GhoulDeathWayTests
+public partial class GhoulDeathWayTests
 {
     private const int Size = 11;
     private const float Middle = Size * Level.CellSize / 2f;
