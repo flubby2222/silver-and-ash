@@ -8,10 +8,11 @@ namespace SilverAndAsh.Core.World;
 /// and a corridor) joins two free door slots, so there is a second way round. Then the boss room, behind one of the
 /// rooms farthest from the start, so it is always the farthest room and has one entrance - always behind the built-in
 /// <see cref="Antechamber"/> (issue #565), which takes the place the boss room had before. Last the treasure rooms
-/// (<see cref="LayoutBalance.TreasureRooms"/>, <see cref="LayoutBalance.LockedTreasureRooms"/>): dead ends, never at the
-/// start room, never as far as the boss; a locked one gets a <see cref="DoorKind.Locked"/> door - so nothing important
-/// ever lies behind a lock. Before them the secret rooms (<see cref="LayoutBalance.SecretRooms"/>): each sits
-/// directly at a combat room, behind a <see cref="DoorKind.Cracked"/> wall.
+/// (<see cref="LayoutBalance.TreasureRooms"/>): dead ends, never at the start room, never as far as the boss, each behind
+/// an iron door (<see cref="DoorKind.Iron"/>), which the seed locks (<see cref="DoorKind.Locked"/>) with
+/// <see cref="LayoutBalance.TreasureDoorLockedChance"/> (issue #1009) - so nothing important ever lies behind a lock.
+/// Before them the secret rooms (<see cref="LayoutBalance.SecretRooms"/>): each sits directly at a combat room, behind
+/// a <see cref="DoorKind.Cracked"/> wall.
 /// <para>Same seed and same templates = same level. If a try gets stuck (no room fits anywhere), the generator
 /// starts again with the next random numbers of the same seed.</para>
 /// </summary>
@@ -64,6 +65,7 @@ public static class LevelGenerator
             var builder = new Builder(catalog, random, layout);
             if (builder.TryBuild())
             {
+                builder.LockTreasureDoors(SeedStreams.Start(SeedStream.DoorLocks, seed));
                 return builder.ToLevel(seed);
             }
         }
@@ -448,7 +450,7 @@ public static class LevelGenerator
         }
 
         // The only door of the room placed last - the one leading into it - becomes of 'kind' (a secret room's cracked
-        // wall, a locked treasure room's lock).
+        // wall, a treasure room's iron door).
         private void SetEntranceOfLastRoom(DoorKind kind)
         {
             var entrance = _doors.FindIndex(door => door.RoomB == _rooms.Count - 1);
@@ -465,15 +467,7 @@ public static class LevelGenerator
 
             for (var i = 0; i < layout.TreasureRooms; i++)
             {
-                if (!TryJoinTreasure(locked: false))
-                {
-                    return false;
-                }
-            }
-
-            for (var i = 0; i < layout.LockedTreasureRooms; i++)
-            {
-                if (!TryJoinTreasure(locked: true))
+                if (!TryJoinTreasure())
                 {
                     return false;
                 }
@@ -483,7 +477,7 @@ public static class LevelGenerator
         }
 
         // A dead end at a free slot of any room but the start room, closer to the start than the boss room.
-        private bool TryJoinTreasure(bool locked)
+        private bool TryJoinTreasure()
         {
             var distances = Distances();
             var boss = distances[_rooms.FindIndex(room => room.Variant.Kind == RoomKind.Boss)];
@@ -496,12 +490,28 @@ public static class LevelGenerator
                 (slot, steps) => distances[slot.Room] + steps < boss && (steps == 2 || layout.CorridorChance < 1f),
                 corridorFirst: () => UsesCorridors && random.NextDouble() < layout.CorridorChance,
                 (slot, useCorridor) => TryJoin(RoomKind.Treasure, slot, useCorridor));
-            if (joined && locked)
+            if (joined)
             {
-                SetEntranceOfLastRoom(DoorKind.Locked);
+                SetEntranceOfLastRoom(DoorKind.Iron);
             }
 
             return joined;
+        }
+
+        /// <summary>
+        /// One roll per iron door of a finished layout: with <see cref="LayoutBalance.TreasureDoorLockedChance"/> it gets
+        /// a padlock. The rolls come from <paramref name="locks"/>, not from the generator's numbers, so the chance never
+        /// moves a room.
+        /// </summary>
+        public void LockTreasureDoors(Random locks)
+        {
+            for (var index = 0; index < _doors.Count; index++)
+            {
+                if (_doors[index].Kind == DoorKind.Iron && locks.NextDouble() < layout.TreasureDoorLockedChance)
+                {
+                    _doors[index] = _doors[index] with { Kind = DoorKind.Locked };
+                }
+            }
         }
 
         private bool TryJoin(RoomKind kind, OpenSlot slot)

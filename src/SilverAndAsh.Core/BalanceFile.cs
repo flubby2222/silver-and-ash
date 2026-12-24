@@ -55,7 +55,7 @@ public static class BalanceFile
         "chests.combat.lockedChance", "chests.combat.open.common", "chests.combat.open.rare", "chests.combat.open.epic", "chests.combat.open.legendary", "chests.combat.open.vampiric", "chests.combat.locked.common", "chests.combat.locked.rare", "chests.combat.locked.epic", "chests.combat.locked.legendary", "chests.combat.locked.vampiric", "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
         "experience.ghoul", "experience.bat", "well.levelChance", "well.luckChance", "well.waterVolume",
         "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience",
-        "layout.corridorChance", "layout.maxLoops", "gorm.pauseTime", "gorm.stoneCount", "gorm.stoneDamage", "gorm.equipmentVampiricChance", "gorm.extraSilver", "layout.treasureRooms", "layout.lockedTreasureRooms", "layout.secretRooms",
+        "layout.corridorChance", "layout.maxLoops", "gorm.pauseTime", "gorm.stoneCount", "gorm.stoneDamage", "gorm.equipmentVampiricChance", "gorm.extraSilver", "layout.treasureRooms", "layout.treasureDoorLockedChance", "layout.secretRooms",
         "difficulty.budgetNear", "difficulty.budgetFar", "difficulty.budgetBoss",
         "difficulty.ghoulWeightNear", "difficulty.ghoulWeightFar", "difficulty.batWeightNear", "difficulty.batWeightFar",
         "difficulty.spacing", "columns.bossRoomPerSide", "columns.bossRoomRows",
@@ -140,6 +140,7 @@ public static class BalanceFile
         ["chests.equipmentChance.vampiric"] = 1,
         ["silver.batChance"] = 1,
         ["layout.corridorChance"] = 1,
+        ["layout.treasureDoorLockedChance"] = 1,
         ["gorm.swingArc"] = 360,
         ["gorm.chargeTurnRate"] = 360,   // at most a full turn a second - a player must be able to step out of his way (issue #1231)
         ["gorm.chargeSpeed"] = 30,       // half a metre a tick: he never runs through a player's body between two ticks (issue #1231)

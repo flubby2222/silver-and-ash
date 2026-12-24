@@ -37,6 +37,10 @@ door-locked | ticks 1 menu None ----- | A locked door 6 m away in a bare hall, c
 door-locked-half | ticks 600 menu None ----S | A locked door 6 m away, opened by the player, halfway through its swing (issue #245).
 door-locked-open | ticks 600 menu None ----S | A locked door 6 m away, opened by the player and fully swung open (issue #245).
 door-locked-10m | ticks 1 menu None ----- | A locked door 10 m away in a bare hall, closed: can its kind still be told apart (issue #245)?
+door-iron | ticks 1 menu None ----- | A padlockless iron door 6 m away in a bare hall, closed (issue #245).
+door-iron-half | ticks 600 menu None ----S | A padlockless iron door 6 m away, opened by the player, halfway through its swing (issue #245).
+door-iron-open | ticks 600 menu None ----S | A padlockless iron door 6 m away, opened by the player and fully swung open (issue #245).
+door-iron-10m | ticks 1 menu None ----- | A padlockless iron door 10 m away in a bare hall, closed: can its kind still be told apart (issue #245)?
 door-boss | ticks 1 menu None ----- | A boss door 6 m away in a bare hall, closed (issue #245).
 door-boss-half | ticks 600 menu None ----S | A boss door 6 m away, opened by the player, halfway through its swing (issue #245).
 door-boss-open | ticks 600 menu None ----S | A boss door 6 m away, opened by the player and fully swung open (issue #245).
