@@ -8,6 +8,7 @@ import cmath
 import math
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -53,11 +54,32 @@ LUFS -70 heisst: zu kurz fuer die Messung.
 - `film-2-waechter-ab.mp4`: Gruftwaechter A und B (nah, Seite, fern).
 - `film-3-mit-musik-und-waffen.mp4`: erst alle A, dann alle B, mit Katakomben-Musik und Klaengen des Jaegers.
 
+## Urteil zur ersten Hoerprobe (1520f4f8) und Runde 2
+
+Urteil des Menschen, 2026-12-24, woertlich: "Die sounds passen so. Spann und lauf sound koennen ruhig ein wenig
+leiser (9db)". Eine Fassung (A oder B) ist noch nicht genannt; die Leitung fragt nach.
+
+Runde 2: Ansage (A, B) und alle Schritte (A, B, je drei) genau 9 dB leiser (`SPANN_LAUF_DB` in `bauen.py`), sonst
+nichts geaendert. Schuss, Treffer, Herumfahren zur Flucht und beide Tode sind bytegleich. Film 1 und Film 3 neu
+gebaut, Film 2 unveraendert.
+
+Was die Zahlen zur Ansage sagen (Tabellen unten; ungehoert, ein Messwert ist kein Verdeckungsurteil):
+
+- Gegen die Musik liegt sie in Film 3 im Band 300-2000 Hz am Anfang darunter (A bis 0,2 s, B bis 0,3 s), ab etwa
+  der Haelfte darueber.
+- Faellt waehrend der Ansage ein Schuss oder Hieb, liegt sie dort 10 bis 29 dB darunter und ist vermutlich fuer 0,2
+  bis 0,4 s nicht zu hoeren; erst das letzte Stueck vor dem Schuss kommt wieder durch.
+- Der Film rechnet ohne Entfernung. Im Spiel (`hearing` in `assets/balance.json`) kommen bei 10 m etwa 4 dB, bei
+  15 m etwa 8 dB Daempfung dazu; dann liegt auch gegenueber der Musik die erste Haelfte darunter.
+- Die Schritte liegen jetzt 4,5 dB unter dem eigenen Schritt des Jaegers (`p1-schritt-l1`); ein Skelett, das man nicht
+  sieht, ist auf Entfernung womoeglich nicht mehr zu orten.
+
 ## Schwaechen
 
 - Ansage B hat oberhalb von 2 kHz fast nichts (Schwerpunkt 178 Hz) und kann auf kleinen Lautsprechern sehr leise sein.
-- Neben dem Schuss des Jaegers (`p1-schuss-1`) liegen die Skelett-Klaenge im Band 300-2000 Hz 4 bis 11 dB darunter;
-  gleichzeitig abgespielt sind sie teilweise verdeckt, auch die Ansage (A -4 dB, B -9 dB).
+- Neben dem Schuss des Jaegers (`p1-schuss-1`) liegen die Skelett-Klaenge im Band 300-2000 Hz deutlich darunter und
+  sind gleichzeitig abgespielt teilweise verdeckt; die Ansage seit Runde 2 mit A -13 dB und B -18 dB (lautestes
+  100-ms-Fenster). Siehe die Tabelle zur Ansage in Film 3.
 - Ansage A ist eine Stossfolge durch Resonanzen und kann als Knarren oder Quietschen gehoert werden.
 - Der Tod des Gruftwaechters dauert 2,2 bis 2,3 s und damit laenger als sonst bei Gegnern (unter 1,5 s); eine Datei
   traegt alle Zeitmarken, aendert sich die Bewegung, muss der Klang neu gebaut werden.
@@ -135,8 +157,84 @@ def abstand(klang, gegen):
     return " / ".join(f"{v:+.0f}" for v in aus)
 
 
+# ---------- Runde 2: Ansage und Schritte 9 dB leiser ----------
+RUNDE1 = "1520f4f8"  # Stand der ersten Hoerprobe
+SOLL_DB = -9.0
+
+
+def lies_runde1(name, arbeit):
+    pfad = arbeit / name
+    r = subprocess.run(["git", "-C", str(REPO), "show", f"{RUNDE1}:{(HERE / name).relative_to(REPO).as_posix()}"],
+                       capture_output=True, check=True).stdout
+    pfad.write_bytes(r)
+    return pfad
+
+
+def vergleich_runde1(dateien, arbeit):
+    """Je Datei: Pegel vorher und nachher; unveraenderte Dateien bytegleich, geaenderte nur ein Faktor."""
+    text = ["## Runde 2: Pegel vorher (1520f4f8) und nachher", "",
+            "Spitze / RMS / lautestes 100-ms-Fenster in dBFS. Rest = groesste Abweichung vom reinen Faktor -9 dB in "
+            "16-Bit-Stufen.", "",
+            "| Datei | vorher | nachher | Aenderung RMS dB | Rest | Ergebnis |", "|---|---|---|---|---|---|"]
+    for p in dateien:
+        alt_pfad = lies_runde1(p.name, arbeit)
+        alt, neu = dekodiere(alt_pfad), dekodiere(p)
+        werte = [f"{m.dbfs(max(map(abs, x))):.2f} / {m.dbfs(m.rms(x)):.2f} / {m.dbfs(fenster(x, 4410)):.2f}"
+                 for x in (alt, neu)]
+        delta = m.dbfs(m.rms(neu)) - m.dbfs(m.rms(alt))
+        if alt_pfad.read_bytes() == p.read_bytes():
+            rest, ergebnis = "-", "bytegleich"
+        else:
+            g = 10 ** (SOLL_DB / 20)
+            rest = f"{max(abs(n - a * g) for a, n in zip(alt, neu)) * 32768:.1f}"
+            ok = len(alt) == len(neu) and all(
+                abs(m.dbfs(f(neu)) - m.dbfs(f(alt)) - SOLL_DB) <= 0.2
+                for f in (lambda x: max(map(abs, x)), m.rms, lambda x: fenster(x, 4410)))
+            ergebnis = "-9 dB (+-0,2), gleiche Laenge" if ok else "ABWEICHUNG"
+        text.append(f"| `{p.name}` | {werte[0]} | {werte[1]} | {delta:+.2f} | {rest} | {ergebnis} |")
+    return text + [""]
+
+
+def ansage_in_film3(arbeit):
+    """Die vier Ansagen dort, wo sie in Film 3 liegen: Pegel im Band 300-2000 Hz je 100 ms minus Musik und minus
+    die gleichzeitig laufenden uebrigen Klaenge. Alles mit MasterVolume wie im Film."""
+    import film as F
+    teile, musik = F.film_3(F.Filme(Path("."), Path(".")))
+    laenge = round(sum(z.anzahl for z in teile) * 44100 / 60)
+    spur_musik = [v * F.MASTER for v in F.s.fade_edges(F.lies(musik)[8 * 44100:8 * 44100 + laenge], 200.0, 600.0)]
+    rest = [0.0] * laenge
+    ansagen, start = [], 0
+    for z in teile:
+        for tick, name, _ in z.klaenge:
+            i = round((start + tick) * 44100 / 60)
+            if name.startswith("ansage"):
+                ansagen.append((i, name, z.titel.split("  ")[1]))
+            else:
+                F.s.add_into(rest, F.ton(name), i, F.MASTER)
+        start += z.anzahl
+    bm, br = band(spur_musik, 300, 2000), band(rest, 300, 2000)
+
+    def je_fenster(x):
+        return [m.dbfs(max(m.rms(x[k * 4410:(k + 1) * 4410]), 1e-6)) for k in range(10)]
+
+    text = ["## Runde 2: Ansage in Film 3, Band 300-2000 Hz", "",
+            "Je 100 ms von Beginn der Ansage bis zum Schuss (10 Werte): Ansage minus Musik und minus Waffen/Gegner, "
+            "die gleichzeitig laufen (`-` = dort laeuft nichts). Negativ = leiser als der andere Klang.", "",
+            "| Ansage (Szene) | Stand | minus Musik dB | minus uebrige Klaenge dB |", "|---|---|---|---|"]
+    for i, name, szene in ansagen:
+        for stand, pfad in (("Runde 1", lies_runde1(f"{name}.wav", arbeit)), ("Runde 2", HERE / f"{name}.wav")):
+            x = [0.0] * laenge
+            F.s.add_into(x, dekodiere(pfad), i, F.MASTER)
+            a = je_fenster(band(x, 300, 2000)[i:i + 44100])
+            mu, an = je_fenster(bm[i:i + 44100]), je_fenster(br[i:i + 44100])
+            text.append(f"| `{name}` ({szene}) | {stand} | {' '.join(f'{p - q:+.0f}' for p, q in zip(a, mu))} | "
+                        f"{' '.join(f'{p - q:+.0f}' if q > -60 else '-' for p, q in zip(a, an))} |")
+    return text + [""]
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    (REPO / "tmp").mkdir(exist_ok=True)
     text = []
     dateien = [HERE / f.name for fam in FAMILIEN for f in sorted(HERE.glob(f"{fam}-[ab]*.wav"))]
     kopf = m.KOPF.rstrip("\n").split("\n")
@@ -173,6 +271,9 @@ def main():
         x = dekodiere(p)
         text.append(f"| `{p.name}` | {abstand(x, pistole)} | {abstand(x, hieb)} | {abstand(x, musik)} |")
     text.append("")
+    with tempfile.TemporaryDirectory(dir=REPO / "tmp") as arbeit:
+        text += vergleich_runde1(sorted(HERE.glob("*.wav")), Path(arbeit))
+        text += ansage_in_film3(Path(arbeit))
     (HERE / "messwerte.md").write_text(KOPFTEXT + "\n".join(text), encoding="utf-8", newline="\n")
     print("\n".join(text))
 

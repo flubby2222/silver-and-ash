@@ -477,7 +477,12 @@ def abschluss(x, ziel_db, spitze_db=-3.5):
         drive += 0.3
 
 
-# Name -> (Baufunktion ohne Argument, lautestes 100-ms-Fenster dBFS)
+# Urteil zur Hoerprobe #1553 (2026-12-24): "Spann und lauf sound koennen ruhig ein wenig leiser (9db)".
+# Gilt fuer die Ansage (Spannen) und die Schritte, nach dem Pegeln, also nur ein Faktor auf die fertige Datei.
+SPANN_LAUF_DB = -9.0
+SPANN_LAUF = ("ansage-", "schritt-")
+
+# Name -> (Baufunktion ohne Argument, lautestes 100-ms-Fenster dBFS vor SPANN_LAUF_DB)
 KLAENGE = {
     "ansage-a": (ansage_a, -15.0),
     "ansage-b": (ansage_b, -15.0),
@@ -506,6 +511,8 @@ def main():
             continue
         bau, ziel = KLAENGE[name]
         x = abschluss(bau(), ziel, -3.0 if name.startswith("ansage") else -3.5)
+        if name.startswith(SPANN_LAUF):
+            x = s.scale(x, s.lin(SPANN_LAUF_DB))
         pfad = HERE / f"{name}.wav"
         s.write_wav(pfad, [x])
         summen.append(f"{hashlib.sha256(pfad.read_bytes()).hexdigest()}  {name}.wav")
