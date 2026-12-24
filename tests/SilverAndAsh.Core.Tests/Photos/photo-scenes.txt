@@ -370,3 +370,9 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+lights-torches | ticks 1 menu None ----- | A room of 10 x 14 m with two pillars and six torches on its walls: warm pools, the pillars' shadows (issue #1409).
+lights-candles | ticks 1 menu None ----- | The same room with six candle stands on the floor along its walls instead of torches (issue #1409).
+lights-chests | ticks 1 menu None ----- | The chest place: three chests between two candle stands, a torch on the wall behind them (issue #1409).
+lights-wall-lit | ticks 1 menu None ----- | Two rooms with a wall between them and a torch 30 cm from it in the left one: seen from the lit room (issue #1409).
+lights-wall-dark | ticks 1 menu None ----- | The same two rooms seen from the other side of the wall: no light comes through (issue #1409).
+lights-crowd | ticks 1 menu None ----- | Sixty torches and fireplaces in one room, eight of them on every spot: the most the picture ever computes (issue #1409).
