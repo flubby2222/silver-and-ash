@@ -14,12 +14,13 @@ public static class GhoulEyes
 
     /// <summary>
     /// The step of the blood red ramp the eyes of <paramref name="ghoul"/> glow in right now, or null when they do not
-    /// glow: the wind-up split into equal thirds, one step each.
+    /// glow: the wind-up split into equal thirds, one step each. <paramref name="stillStands"/>: it is dead, but the blow that killed it has
+    /// not arrived in the picture (<see cref="HitStop.Stands"/>, issue #1541); its eyes glow on as they did.
     /// </summary>
-    public static int? GlowStep(Ghoul ghoul)
+    public static int? GlowStep(Ghoul ghoul, bool stillStands = false)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
-        if (!ghoul.IsAnnouncingBlow)
+        if (!ghoul.IsAnnouncingBlow && !(stillStands && ghoul.State == GhoulState.WindingUp))
         {
             return null;
         }

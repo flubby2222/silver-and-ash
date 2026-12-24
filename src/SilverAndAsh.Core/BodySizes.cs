@@ -64,8 +64,8 @@ public static class BodySizes
         public const float HeadWidth = 0.7f;
 
         /// <summary>
-        /// While he attacks with hammer, chain or hook his head leaves the top of his round body (issues #1249, #1534):
-        /// a shot body of this radius and height (metres; the drawn head of assets/models/gorm.glb) goes with it.
+        /// While he attacks with hammer, chain or hook or roars his head leaves the top of his round body (issues #1249,
+        /// #1534, #1548): a shot body of this radius and height (metres; the drawn head of assets/models/gorm.glb) goes with it.
         /// </summary>
         public const float AttackHeadRadius = 0.38f;
 

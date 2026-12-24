@@ -43,7 +43,7 @@ CATEGORIES = [
     (r"^shock_wave$", "keine Pruefliste (Effekt)"),
     (r"^(blade_whole|throwing_knife|club_drop|axe_drop|whip_drop)$", "Drop"),
     (r"^chest(_.*)?$", "Drop (Kiste)"),
-    (r"^(blade|blade_hand|club|club_hand|hunters_axe|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|throwing_knife_hand|"
+    (r"^(blade|blade_hand|club|club_hand|hunters_axe|melee_fist|fist_sleeve|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|throwing_knife_hand|"
      r"whip_.*|stake_crossbow_.*)$", "Waffe"),
     (r"^(ceiling_arch_.*|column_.*|cracked_wall_.*|door_.*|portcullis.*|stairs_spiral_.*|teleporter_.*|wall_niche_.*|"
      r"wall_pillar_.*|well_of_sirius_.*)$", "Prop"),
@@ -79,7 +79,7 @@ EXCEPTIONS = [
 # rule 27: portcullis, chests.
 PALETTE_EXCEPTIONS = [
     (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*|gorm|crypt_warden_.*|warden_r6)$", "Ausnahme Palettenregel 4 (Gegner)"),
-    (r"^(blade|blade_hand|blade_whole|club|club_hand|hunters_axe|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|"
+    (r"^(blade|blade_hand|blade_whole|club|club_hand|hunters_axe|melee_fist|fist_sleeve|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|"
      r"throwing_knife|throwing_knife_hand|whip_.*|stake_crossbow_.*)$", "Ausnahme Palettenregel 4 (Waffen)"),
     (r"^chest(_.*)?$", "Ausnahme Palettenregel 4 und Regel 27 (Kisten)"),
     (r"^door_(normal|locked|boss|cracked)$", "Ausnahme Palettenregel 7 (Tuerfluegel)"),
