@@ -7,15 +7,16 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The crossbow skeleton (issue #497, model "F flach" of issue #334) as tools/models/crossbow_skeleton.py builds it: one
+/// The crossbow skeleton (issue #497, model reworked in issue #1377) as tools/models/crossbow_skeleton.py builds it: one
 /// model per pose, five parts each, closed all round; red only in the eyes and only while it announces a shot.
 /// </summary>
 public class CrossbowSkeletonLookTests
 {
     private static readonly string[] PartNames = ["skelett", "armbrust", "ausruestung", "stoff", "sehne"];
 
-    // tools/models/crossbow_skeleton.py: MAX_TRIANGLES (the budget the approved probe uses up exactly).
-    private const int Triangles = 1650;
+    // tools/models/crossbow_skeleton.py: MAX_TRIANGLES (what the model approved in issue #1377 has, "Ja, übernehmen";
+    // the model of issue #497 before it had 1650).
+    private const int Triangles = 1286;
 
     // tools/models/crossbow_skeleton.py: RECTS_PX["skull"] = (0, 80, 64, 128) in the 128 x 128 picture, y counted from
     // the bottom (psx.rects_from_pixels). Rows of the PNG count from the top: rows 0 to 47.
@@ -54,14 +55,14 @@ public class CrossbowSkeletonLookTests
     {
         var corners = GlbVertices.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName(stance)))).Values.SelectMany(part => part).ToList();
 
-        // The feet: never below the floor, at most 3 cm above it (the approved model's lowest corner lies 2.5 cm up).
+        // The feet: never below the floor, at most 3 cm above it (the approved model's lowest corner lies 0.6 cm up).
         Assert.InRange(corners.Min(corner => corner.Y), 0f, 0.03f);
         Assert.Equal(CrossbowSkeletonLook.Height, corners.Max(corner => corner.Y), 0.05f);
     }
 
     [Theory]
     [MemberData(nameof(BothStances))]
-    public void Every_file_has_1650_triangles_and_every_part_is_closed_all_round(CrossbowSkeletonStance stance)
+    public void Every_file_has_the_approved_triangle_count_and_every_part_is_closed_all_round(CrossbowSkeletonStance stance)
     {
         var bytes = File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName(stance)));
         var triangles = TrianglesOf(bytes);
