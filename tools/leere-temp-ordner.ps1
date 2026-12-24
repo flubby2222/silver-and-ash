@@ -10,6 +10,7 @@
 #   - and neither created nor changed in the last -AlterStunden hours.
 # Every other folder stays. Without -Loeschen nothing is removed. The removal is not recursive, so a folder that got
 # content in the meantime stays. The output has numbers only, no paths: the QC round puts it into a public protocol.
+# Only a -TempPfad that the caller gave is repeated, in the suggested command.
 # Exit 0 = done, 1 = bad -TempPfad or -AlterStunden.
 # Test: tools\pruefordner-aufraeumen.tests.ps1
 # Keep this file ASCII-only.
@@ -45,5 +46,10 @@ foreach ($folder in (New-Object IO.DirectoryInfo $base).GetDirectories()) {
 
 "Leere Ordner von dotnet, $($AlterStunden) h und ${ae}lter: $found"
 if ($Loeschen) { "gel${oe}scht: $removed, nicht l${oe}schbar: $kept" }
-elseif ($found -gt 0) { "Nichts gel${oe}scht. Entfernen: powershell -NoProfile -ExecutionPolicy Bypass -File tools/leere-temp-ordner.ps1 -Loeschen" }
+elseif ($found -gt 0) {
+    $command = 'powershell -NoProfile -ExecutionPolicy Bypass -File tools/leere-temp-ordner.ps1 -Loeschen'
+    if ($PSBoundParameters.ContainsKey('TempPfad')) { $command += " -TempPfad `"$base`"" }
+    if ($PSBoundParameters.ContainsKey('AlterStunden')) { $command += " -AlterStunden $AlterStunden" }
+    "Nichts gel${oe}scht. Entfernen: $command"
+}
 exit 0

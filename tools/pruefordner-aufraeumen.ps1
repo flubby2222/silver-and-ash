@@ -8,10 +8,13 @@
 # rev, rv, wt-rev, review or fotos, or the single letter c, p or r (without a hyphen), directly before the pull request
 # number (3 to 5 digits), then at most one short suffix (tester-1365b, rev1374r2, rev1359-neu, c1384, r1374g). Every
 # other name stays, agent copies (agent-<hex>) among them.
-# SHORT NAMES (fotos, c, p, r) also start picture sizes and years (p1366, fotos-1366). Without a git working copy in
-# it such a folder is only reported with its size, never removed.
+# SHORT NAMES (fotos, c, p, r) also start picture sizes and years (p1366, fotos-1366). Such a folder goes only if it
+# holds a git working copy AND every file and link in it lies in one; else it is only reported, never removed.
+# Long names (tester-, te, rev, rv, wt-rev, review) go with everything in them; the output says how many files and
+# links lie outside the working copies.
 # -Root must not be a check folder or lie in one: what is inside belongs to that pull request, open or not. So that
-# this shows in the path, -Root must be the real one: no link anywhere in it, no subst drive.
+# this shows in the path, -Root must be the real one: no link anywhere in it, no subst or network drive.
+# Folders without a check folder name are only counted, in one line.
 # -ObenBis: the look upwards for a check folder in the path of -Root ends below this folder. Only for the test, whose
 # temp folder may itself lie in one.
 #
@@ -62,13 +65,13 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
     return @{ Code = $code; Out = $out; Err = $err.Trim() }
 }
 
-# Returns @{ Number; Short; Reason }: Number is $null unless the name is that of a tester or reviewer folder. A looser
+# Returns @{ Number; Short }: Number is $null unless the name is that of a tester or reviewer folder. A looser
 # rule would read agent copies like agent-a322bc43bf40f76e8 as pull request 322. Short: fotos, c, p or r.
 function Get-PrNumber([string]$name) {
     if ($name -match '^(?:(?:tester|te|wt-rev|review|rev|rv)-?|(fotos-?|[cpr]))([1-9][0-9]{2,4})(?:[a-z][0-9]?|[-_][a-z]{1,8}[0-9]?)?$') {
-        return @{ Number = $Matches[2]; Short = [bool]$Matches[1]; Reason = $null }
+        return @{ Number = $Matches[2]; Short = [bool]$Matches[1] }
     }
-    return @{ Number = $null; Reason = "kein Pr${ue}fordner-Name (tester-, te, rev, rv, wt-rev, review, fotos, c, p, r + PR-Nummer)" }
+    return @{ Number = $null }
 }
 
 # Returns @{ Done; Reason }: Done only for MERGED or CLOSED, everything else keeps the folder.
@@ -82,26 +85,31 @@ function Get-PrState([string]$number) {
     return @{ Done = $false; Reason = "PR #$number ist $state" }
 }
 
-# Walks a folder without following links: size, links, every '.git' entry and every bare repository.
+# Walks a folder without following links: size, links, every '.git' entry and every bare repository. Loose and
+# LooseBytes: the files and links that lie in no working copy, that is in no folder with a '.git' or below one.
 function Get-Scan([string]$path) {
-    $scan = @{ Bytes = [long]0; Links = New-Object System.Collections.ArrayList; Git = New-Object System.Collections.ArrayList; Bare = New-Object System.Collections.ArrayList }
+    $scan = @{ Bytes = [long]0; Loose = 0; LooseBytes = [long]0; Links = New-Object System.Collections.ArrayList; Git = New-Object System.Collections.ArrayList; Bare = New-Object System.Collections.ArrayList }
     $todo = New-Object System.Collections.Stack
-    $todo.Push($path)
+    $todo.Push(@($path, $false))
     while ($todo.Count -gt 0) {
-        $dir = $todo.Pop()
+        $dir, $inCopy = $todo.Pop()
         $entries = @((New-Object IO.DirectoryInfo $dir).GetFileSystemInfos())
         # A git folder not called '.git' (git clone --bare): HEAD, objects/ and refs/. Folders below '.git' do not count.
         $isFolder = @{}
         foreach ($entry in $entries) { $isFolder[$entry.Name] = $entry -is [IO.DirectoryInfo] }
         if ($isFolder.ContainsKey('HEAD') -and -not $isFolder['HEAD'] -and $isFolder['objects'] -and $isFolder['refs'] -and
             $dir.Substring($path.Length) -notmatch '\\\.git(\\|$)') { [void]$scan.Bare.Add($dir) }
+        if ($isFolder.ContainsKey('.git')) { $inCopy = $true }
         foreach ($entry in $entries) {
             $isLink = [bool]($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)
             $isDir = $entry -is [IO.DirectoryInfo]
             if ($entry.Name -eq '.git') { [void]$scan.Git.Add(@{ Dir = $dir; IsDir = $isDir; IsLink = $isLink }) }
-            if ($isLink) { [void]$scan.Links.Add($entry) }
-            elseif ($isDir) { $todo.Push($entry.FullName) }
-            else { $scan.Bytes += $entry.Length }
+            if ($isLink) { [void]$scan.Links.Add($entry); if (-not $inCopy) { $scan.Loose++ } }
+            elseif ($isDir) { $todo.Push(@($entry.FullName, $inCopy)) }
+            else {
+                $scan.Bytes += $entry.Length
+                if (-not $inCopy) { $scan.Loose++; $scan.LooseBytes += $entry.Length }
+            }
         }
     }
     return $scan
@@ -282,6 +290,7 @@ elseif ($link = Find-Link $rootPath) {
     if ($link -eq $rootPath) { $problem = "ist eine Verkn${ue}pfung" }
     else { $problem = "liegt hinter einer Verkn${ue}pfung ($link): den echten Pfad angeben" }
 }
+elseif ((New-Object IO.DriveInfo $rootPath.Substring(0, 1)).DriveType -eq 'Network') { $problem = 'liegt auf einem Netzlaufwerk: den echten Pfad angeben' }
 elseif ($subst = Get-SubstReason $rootPath) { $problem = $subst }
 elseif (Find-CheckPart $rootPath) { $problem = "ist ein Pr${ue}fordner oder liegt in einem ($(Find-CheckPart $rootPath)): den Ordner dar${ue}ber angeben" }
 if ($problem) { "Abbruch: -Root '$Root' $problem."; exit 1 }
@@ -296,6 +305,7 @@ foreach ($name in $gitVariables) {
 
 $freed = [long]0
 $failed = 0
+$foreign = 0
 $states = @{}
 try {
     foreach ($folder in @((New-Object IO.DirectoryInfo ($rootPath + '\')).GetDirectories() | Sort-Object Name)) {
@@ -303,7 +313,7 @@ try {
         $keep = "behalten  $name  "
         if ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) { $keep + "Verkn${ue}pfung, nicht verfolgt"; continue }
         $pr = Get-PrNumber $name
-        if (-not $pr.Number) { $keep + $pr.Reason; continue }
+        if (-not $pr.Number) { $foreign++; continue }
         $marker = "$rootPath\$name.loeschen-abgebrochen"
         if ([IO.File]::Exists($marker)) {
             $keep + "fr${ue}heres L${oe}schen abgebrochen: Rest ansehen, dann $name.loeschen-abgebrochen entfernen"
@@ -335,8 +345,15 @@ try {
             continue
         }
         if ($why) { $keep + "$($state.Reason), $why"; continue }
+        $files = 'lose Dateien'
+        if ($scan.Loose -eq 1) { $files = 'lose Datei' }
+        $loose = "$($scan.Loose) $files au$([char]0xDF)erhalb von Arbeitskopien, $(Format-Megabytes $scan.LooseBytes)"
         if ($pr.Short -and $checkouts.Count -eq 0) {
             $keep + "$($state.Reason), Kurzname ohne git: nur gemeldet ($(Format-Megabytes $scan.Bytes))"
+            continue
+        }
+        if ($pr.Short -and $scan.Loose -gt 0) {
+            $keep + "$($state.Reason), Kurzname mit losen Dateien: nur gemeldet ($loose)"
             continue
         }
 
@@ -345,6 +362,7 @@ try {
         foreach ($checkout in $checkouts) { $count += $checkout.Ignored }
         if ($count -eq 1) { $note += ', samt 1 ignorierter Datei' }
         elseif ($count -gt 1) { $note += ", samt $count ignorierter Dateien" }
+        if ($scan.Loose -gt 0) { $note += ", samt $loose" }
 
         if ($DryRun) {
             "w${ue}rde l${oe}schen  $name  $note"
@@ -364,6 +382,10 @@ try {
         $freed += [Math]::Max([long]0, $scan.Bytes - $left)
         if ($message) { "Fehler    $name  nicht vollst${ae}ndig gel${oe}scht: $message"; $failed++ }
         else { "gel${oe}scht  $name  $note" }
+    }
+
+    if ($foreign -gt 0) {
+        "behalten  $foreign Ordner ohne Pr${ue}fordner-Namen (tester-, te, rev, rv, wt-rev, review, fotos, c, p, r + PR-Nummer)"
     }
 
     # Reported only, never deleted. The search can take minutes, so only -DryRun does it.

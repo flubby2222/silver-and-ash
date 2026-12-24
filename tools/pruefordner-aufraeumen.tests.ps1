@@ -86,6 +86,7 @@ $variables = 'PATH', 'FAKE_LOG', 'FAKE_STATES', 'FAKE_COMMON', 'FAKE_MAIN', 'FAK
 $saved = @{}
 foreach ($v in $variables) { $saved[$v] = [Environment]::GetEnvironmentVariable($v) }
 $drive = $null
+$netDrive = $null
 $held = $null
 try {
     # ---------- Part A: dummies for gh and git ----------
@@ -131,7 +132,7 @@ try {
     Check 'open: folder and files stay' ((Test-Path "$root\rev202-neu\result.txt") -and (Test-Path "$root\rev202-neu\wt\.git"))
     Check 'open: reported as kept' (Line 'behalten\s+rev202-neu\s+PR #202 ist OPEN')
     Check 'open: git is never asked' (-not ($calls -like 'git *rev202*'))
-    Check 'no number: folder stays, reported' ((Test-Path "$root\notizen\a.txt") -and (Line 'behalten\s+notizen\s+kein Pr.fordner-Name'))
+    Check 'no number: folder stays, counted in one line' ((Test-Path "$root\notizen\a.txt") -and (Line 'behalten\s+1 Ordner ohne Pr.fordner-Namen') -and -not (Line '\S+\s+notizen\s'))
     Check 'no number: gh asked only for the numbered folders' (@($calls -like 'gh *').Count -eq 6)
     Check 'unknown number: stays' ((Test-Path "$root\tester-404\a.txt") -and (Line 'behalten\s+tester-404\s+PR #404: gh fehlgeschlagen'))
     Check 'unreadable answer: stays' ((Test-Path "$root\tester-505\a.txt") -and (Line 'behalten\s+tester-505\s+PR #505: Antwort'))
@@ -160,7 +161,8 @@ try {
         Check "short name '$n' without git, -DryRun: reported, not offered" ((Line "behalten\s+$n\s+PR #[0-9]+ MERGED, Kurzname ohne git: nur gemeldet \(0\.0 MB\)") -and -not (Line "w.rde l.schen\s+$n\s"))
     }
     Invoke-Script @('-Root', $root, '-Repo', 'someone/else')
-    foreach ($n in $names) { Check "name '$n': stays" ((Test-Path "$root\$n\a.txt") -and (Line "behalten\s+$n\s")) }
+    foreach ($n in $names) { Check "name '$n': stays, no line of its own" ((Test-Path "$root\$n\a.txt") -and -not (Line "\S+\s+$n\s")) }
+    Check 'names: the foreign folders are counted in one line' (Line "behalten\s+$($names.Count) Ordner ohne Pr.fordner-Namen")
     foreach ($n in $checkNames) { Check "name '$n': recognised" (-not (Test-Path "$root\$n")) }
     foreach ($n in $shortNames) {
         Check "short name '$n' without git: stays, reported" ((Test-Path "$root\$n\a.txt") -and (Line "behalten\s+$n\s.*Kurzname ohne git"))
@@ -177,6 +179,7 @@ try {
     Invoke-Script @('-Root', $root)
     Check 'agents: gh is never asked' (-not (Test-Path -LiteralPath $env:FAKE_LOG))
     Check 'agents: all 500 stay' (@(Get-ChildItem -LiteralPath $root -Directory).Count -eq $agents.Count)
+    Check 'agents: one line for all of them' ((Line "behalten\s+$($agents.Count) Ordner ohne") -and -not (Line '\S+\s+agent-a'))
 
     # A removal that stops half way: the next run must not delete the rest unchecked.
     $root = Join-Path $a 'abort'
@@ -211,7 +214,7 @@ try {
     New-Dummy $bin 'gh' $ghFake
     $env:PATH = "$bin;$oldPath"
     $env:FAKE_LOG = Join-Path $b 'calls.log'
-    $env:FAKE_STATES = ((101..115 + 117..121 + 1146, 1347, 1384, 1385 | ForEach-Object { "$_=MERGED" }) -join ';') + ';116=OPEN'
+    $env:FAKE_STATES = ((101..115 + 117..122 + 1146, 1347, 1384, 1385 + 1401..1408 | ForEach-Object { "$_=MERGED" }) -join ';') + ';116=OPEN'
     New-File (Join-Path $b 'gitconfig') ''
     $env:GIT_CONFIG_GLOBAL = Join-Path $b 'gitconfig'
     $env:GIT_CONFIG_NOSYSTEM = '1'
@@ -322,6 +325,50 @@ try {
     Check 'real: short name with a linked copy: removed, deregistered' ((-not (Test-Path "$root\r1347")) -and -not (Listed 'r1347\wt'))
     Check 'real: short name with unsaved work: stays' ((Test-Path "$root\c1385\new.txt") -and (Line 'behalten\s+c1385\s.*nicht committete'))
 
+    # Files next to working copies: nothing has checked them. Short names stay, long names go and say so.
+    $lose = Join-Path $b 'lose'
+    $ErrorActionPreference = 'Continue'
+    foreach ($n in 'p1401\klon', 'p1402\klon', 'p1403\klon', 'p1404\klon', 'p1406\a', 'p1406\b', 'p1407\a', 'p1407\b',
+            'p1408\klon', 'tester-122\klon') { Add-Clone "$lose\$n" }
+    Add-Copy "$lose\r1405\wt"
+    $ErrorActionPreference = 'Stop'
+    New-File "$lose\p1401\notizen.md"
+    New-File "$lose\p1402\bilder\bild-0001.png"
+    New-File "$lose\p1403\.cache\messung.txt"
+    New-File "$lose\p1404\versteckt.txt"
+    [IO.File]::SetAttributes("$lose\p1404\versteckt.txt", 'Hidden')
+    New-File "$lose\p1404\dunkel\auch.txt"
+    (Get-Item -LiteralPath "$lose\p1404\dunkel").Attributes = 'Directory, Hidden'
+    New-File "$lose\r1405\befund.md"
+    New-File "$lose\p1406\lose.txt"
+    New-Junction "$lose\p1408\verweis" $outside
+    New-File "$lose\tester-122\notiz.txt"
+    New-File "$lose\tester-122\sub\gross.bin" ('x' * 2MB)
+    $kept = @(
+        @('p1401', 'p1401\notizen.md', '1 lose Datei'), @('p1402', 'p1402\bilder\bild-0001.png', '1 lose Datei'),
+        @('p1403', 'p1403\.cache\messung.txt', '1 lose Datei'), @('p1404', 'p1404\versteckt.txt', '2 lose Dateien'),
+        @('r1405', 'r1405\befund.md', '1 lose Datei'), @('p1406', 'p1406\lose.txt', '1 lose Datei'),
+        @('p1408', 'p1408\verweis', '1 lose Datei'))
+    $longNote = 'samt 2 lose Dateien au.erhalb von Arbeitskopien, 2\.0 MB$'
+    foreach ($switches in @('-DryRun'), @()) {
+        $mode = 'run'
+        if ($switches) { $mode = 'dry run' }
+        Invoke-Script (@('-Root', $lose) + $switches)
+        foreach ($case in $kept) {
+            $n, $file, $count = $case
+            Check "loose, $mode`: $n stays, loose files counted" ((Test-Path -LiteralPath "$lose\$file") -and (Test-Path "$lose\$n") -and
+                (Line "behalten\s+$n\s+PR #[0-9]+ MERGED, Kurzname mit losen Dateien: nur gemeldet \($count au.erhalb von Arbeitskopien, 0\.0 MB\)") -and
+                -not (Line "w.rde l.schen\s+$n\s"))
+        }
+        if ($switches) {
+            Check 'loose, dry run: long name names them' (Line "w.rde l.schen\s+tester-122\s+PR #122 MERGED, $longNote")
+            Check 'loose, dry run: copies only are offered' (Line 'w.rde l.schen\s+p1407\s+PR #1407 MERGED$')
+        }
+    }
+    Check 'loose, run: long name goes and names them' ((-not (Test-Path "$lose\tester-122")) -and (Line "gel.scht\s+tester-122\s+PR #122 MERGED, $longNote"))
+    Check 'loose, run: two copies and nothing else: removed' ((-not (Test-Path "$lose\p1407")) -and (Line 'gel.scht\s+p1407\s+PR #1407 MERGED$'))
+    Check 'loose, run: the link target is untouched' (Test-Path "$outside\precious.txt")
+
     # A dry run writes nothing, not even the git index that 'git status' likes to refresh.
     $ErrorActionPreference = 'Continue'
     Add-Clone "$b\index\tester-101\klon"
@@ -383,6 +430,21 @@ try {
         Invoke-Script @('-Root', "$drive\tief")
         Check 'root: a subst drive refused' ($script:code -eq 1 -and $script:text -match 'subst-Laufwerk' -and (Test-Path "$ways\rev116\tief\tester-101\a.txt"))
     } else { 'skip root: subst drive (no free drive letter)' }
+    # A mapped network drive hides what lies above the share. The admin share of this drive, where the account may use it.
+    $netLetter = 'M', 'N', 'O', 'P', 'Q' | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
+    $share = '\\localhost\' + $ways.Substring(0, 1) + '$' + $ways.Substring(2)
+    if ($netLetter -and [IO.Directory]::Exists($share)) {
+        $ErrorActionPreference = 'Continue'
+        & "$env:SystemRoot\System32\net.exe" use "${netLetter}:" $share /persistent:no 2>&1 | Out-Null
+        $mapped = $LASTEXITCODE -eq 0
+        $ErrorActionPreference = 'Stop'
+    } else { $mapped = $false }
+    if ($mapped) {
+        $netDrive = "${netLetter}:"
+        New-File "$ways\frei\tief\tester-101\a.txt"
+        Invoke-Script @('-Root', "$netDrive\frei\tief")
+        Check 'root: a network drive refused' ($script:code -eq 1 -and $script:text -match 'liegt auf einem Netzlaufwerk' -and (Test-Path "$ways\frei\tief\tester-101\a.txt"))
+    } else { 'skip root: network drive (no free letter or no admin share)' }
     New-Dummy "$b\subst-bin" 'subst' 'exit 1'
     $pathBefore = $env:PATH
     $env:PATH = "$b\subst-bin;$pathBefore"
@@ -534,7 +596,15 @@ public static bool Date(string path, DateTime time) {
     Invoke-File $Leere @('-TempPfad', $e)
     Check 'empty folders, no switch: counts the two' ($script:code -eq 0 -and (Line 'Leere Ordner von dotnet.*: 2$'))
     Check 'empty folders, no switch: nothing deleted' (@(Get-ChildItem -LiteralPath $e -Force).Count -eq $all)
-    Check 'empty folders: no path in the output' (-not $script:text.Contains($work))
+    Check 'empty folders: the named command keeps -TempPfad' ($script:text.Contains("tools/leere-temp-ordner.ps1 -Loeschen -TempPfad `"$e`""))
+    Invoke-File $Leere @('-TempPfad', $e, '-AlterStunden', '48')
+    Check 'empty folders: the named command keeps -AlterStunden' ($script:text.Contains("-TempPfad `"$e`" -AlterStunden 48"))
+    # Without -TempPfad (as in the QC round) the output goes into a public protocol: no path. TEMP points at the dummy.
+    $tempBefore = $env:TEMP; $tmpBefore = $env:TMP
+    $env:TEMP = $env:TMP = $e
+    Invoke-File $Leere @()
+    $env:TEMP = $tempBefore; $env:TMP = $tmpBefore
+    Check 'empty folders: no path in the output' ($script:code -eq 0 -and (Line 'Nichts gel.scht\. Entfernen: .*-Loeschen$') -and -not $script:text.Contains($work))
     Invoke-File $Leere @('-TempPfad', $e, '-Loeschen')
     Check 'empty folders: exit 0, two removed' ($script:code -eq 0 -and (Line 'gel.scht: 2, nicht l.schbar: 0'))
     Check 'empty folders: old random names gone' (-not (@($old | Where-Object { Test-Path "$e\$_" }).Count))
@@ -589,6 +659,11 @@ catch {
 finally {
     if ($held) { $held.Close() }
     if ($drive) { & subst $drive /D }
+    if ($netDrive) {
+        $ErrorActionPreference = 'Continue'
+        & "$env:SystemRoot\System32\net.exe" use $netDrive /delete /y 2>&1 | Out-Null
+        $ErrorActionPreference = 'Stop'
+    }
     foreach ($v in $variables) { [Environment]::SetEnvironmentVariable($v, $saved[$v]) }
     # rmdir /s removes junctions without following them.
     if (Test-Path -LiteralPath $work) { & $env:ComSpec /c rmdir /s /q $work }
