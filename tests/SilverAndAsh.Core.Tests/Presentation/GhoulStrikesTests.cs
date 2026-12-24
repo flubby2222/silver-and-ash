@@ -22,8 +22,20 @@ public class GhoulStrikesTests
     private const float FastestBreakOff = 0.45f;
     private const float FastestFall = 0.25f;
 
+    // Coming up after the kill: a hard cut to the rest would move 22 cm (the stronger one 29 cm) in one tick, so the limit lies below both.
+    private const float FastestRise = 0.1f;
+
+    // Let go after a hit held it: in the first tick still (almost) where it stood, and never in a hurry while it catches up.
+    private const float StillStanding = 0.02f;
+    private const float FastestCatchUp = 0.15f;
+
     // Lower than this a claw counts as on the floor.
     private const float OnFloor = 0.02f;
+
+    // The rows of the rest before the one at rest, and how high the hand the ghoul puts back is in each of six of them (the probe): the
+    // right hand from row 24 on, the left one from row 28 on. The other rows have both claws on the floor.
+    private const int RestRows = 36;
+    private static readonly float[] HandLift = [0.033f, 0.059f, 0.073f, 0.073f, 0.059f, 0.033f];
 
     private const string Hall = """
         #########
@@ -88,6 +100,9 @@ public class GhoulStrikesTests
 
         public int Hits { get; private set; }
 
+        /// <summary>The seconds of this frame that count for the ghoul: 0 while a hit holds it.</summary>
+        public float Seconds { get; private set; }
+
         /// <summary>The height of the higher of the two claws.</summary>
         public float Claws => MathF.Max(Lowest(GhoulPose.ForearmLeft), Lowest(GhoulPose.ForearmRight));
 
@@ -116,6 +131,13 @@ public class GhoulStrikesTests
             Tick(tick % 2 == 0 && Vector3.Distance(World.Player.Position, Ghoul.Position) < 2.1f ? Melee : PlayerInput.None);
         }
 
+        /// <summary>Faces the ghoul and presses the melee button for one tick.</summary>
+        public void Swing()
+        {
+            Face(World.Player, Ghoul.Position + new Vector3(0f, 0.4f, 0f));
+            Tick(Melee);
+        }
+
         public void Stun() => World.ApplyStatus(Ghoul, StatusKind.Stun, World.Player);
 
         /// <summary>Kills the ghoul with one blow outside of a tick.</summary>
@@ -126,10 +148,19 @@ public class GhoulStrikesTests
             events.ForEach(_deaths.OnEvent);
         }
 
-        public float Lowest(string part)
+        public float Lowest(string part) => Lowest(part, Figure);
+
+        public float Lowest(string part, Matrix4x4[] figure)
         {
             var index = GhoulPose.Parts.Select(rig => rig.Name).ToList().IndexOf(part);
-            return Body.CornersAt(index, Figure[index]).Min(corner => corner.Y);
+            return Body.CornersAt(index, figure[index]).Min(corner => corner.Y);
+        }
+
+        /// <summary>The figure as the state of the ghoul has it right now, nothing held or faded.</summary>
+        public Matrix4x4[] Live()
+        {
+            var posture = GhoulStrike.Posture(Ghoul, new GhoulMotion(Ghoul.WindUpProgress, 0f, 0f, 0f));
+            return FramesOf(posture, posture.Figure(0f, 0f));
         }
 
         public float LowestDrawn() => Enumerable.Range(0, Drawn.Length).Min(part => Body.CornersAt(part, Drawn[part]).Min(corner => corner.Y));
@@ -160,7 +191,7 @@ public class GhoulStrikesTests
             }
 
             _hold.Step(SimulationClock.SecondsPerTick);
-            var seconds = _hold.SecondsFor(Ghoul.Id);
+            var seconds = Seconds = _hold.SecondsFor(Ghoul.Id);
             _reaction = _reaction.After(seconds);
             _gait = GhoulGait.Advance(_gait.Phase, _gait.Crawl, GhoulGait.SpeedOf(Ghoul.Velocity), seconds);
             Posture = Strikes.Show(Ghoul, new GhoulMotion(Ghoul.WindUpProgress, 0f, _gait.Phase, _gait.Crawl), seconds);
@@ -318,10 +349,94 @@ public class GhoulStrikesTests
         {
             played.Tick();
             Assert.Equal(GhoulState.Lurking, played.Ghoul.State);
-            Assert.InRange(played.Jump, 0f, FastestBreakOff);
+            Assert.InRange(played.Jump, 0f, FastestRise);
         }
 
         Assert.Equal(0f, played.Posture.SpreadLeft, 0.001f);
+    }
+
+    // A hit in the rest holds the picture (issue #1019) while the rest goes on in Core: early, while it settles between its arms,
+    // and late, when it puts its hands back.
+    [Theory]
+    [InlineData(false, WeaponKind.SilverBlade, 24)]
+    [InlineData(false, WeaponKind.SilverBlade, 46)]
+    [InlineData(false, WeaponKind.HuntersAxe, 24)]
+    [InlineData(false, WeaponKind.HuntersAxe, 46)]
+    [InlineData(true, WeaponKind.SilverBlade, 24)]
+    [InlineData(true, WeaponKind.SilverBlade, 46)]
+    [InlineData(true, WeaponKind.HuntersAxe, 24)]
+    [InlineData(true, WeaponKind.HuntersAxe, 46)]
+    public void A_hit_in_the_rest_holds_the_pose_still_and_it_catches_up_without_a_jump(bool strong, WeaponKind weapon, int at)
+    {
+        var played = new Played(strong);
+        played.World.Player.EquipMelee(weapon);
+        played.PlayTo(at - 1);
+        played.Swing();
+
+        var (held, stood) = (0, played.Figure);
+        for (var tick = 0; tick < 30 && !(held > 0 && played.Seconds > 0f); tick++)
+        {
+            stood = played.Figure;
+            played.Tick();
+            if (played.Seconds == 0f)
+            {
+                held++;
+                Assert.Equal(GhoulState.Recovering, played.Ghoul.State);
+                Assert.Equal(0f, played.Jump, 0.0001f);
+            }
+        }
+
+        Assert.True(held >= 2, $"Held for {held} ticks.");
+
+        // Let go: the rest is far ahead of the picture by now, and the picture does not jump after it.
+        var behind = played.Farthest(stood, played.Live());
+        Assert.True(behind > 0.1f, $"Behind by {behind} m.");
+        Assert.InRange(played.Jump, 0f, StillStanding);
+        for (var tick = 0; tick < GhoulStrikes.FadeTicks + 8; tick++)
+        {
+            played.Tick();
+            Assert.InRange(played.Jump, 0f, FastestCatchUp);
+        }
+
+        Assert.Equal(0f, played.Farthest(played.Figure, played.Live()), 0.02f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Every_row_of_the_rest_has_claws_and_feet_where_the_probe_put_them(bool strong)
+    {
+        var played = new Played(strong);
+        for (var row = 0; row < RestRows; row++)
+        {
+            var posture = GhoulPosture.Recovering(row / (float)RestRows, strong);
+            var figure = played.FramesOf(posture, posture.Figure(0f, 0f));
+            var right = row is >= 24 and < 30 ? HandLift[row - 24] : 0f;
+            var left = row is >= 28 and < 34 ? HandLift[row - 28] : 0f;
+
+            Assert.InRange(played.Lowest(GhoulPose.ForearmLeft, figure), left - 0.012f, left + 0.012f);
+            Assert.InRange(played.Lowest(GhoulPose.ForearmRight, figure), right - 0.012f, right + 0.012f);
+            Assert.InRange(played.Lowest(GhoulPose.ShinLeft, figure), -0.025f, -0.005f);
+            Assert.InRange(played.Lowest(GhoulPose.ShinRight, figure), -0.025f, -0.005f);
+        }
+    }
+
+    // Head and jaw do not show in claws and feet. A row that is off stands out against the rows before and after it.
+    [Fact]
+    public void Head_and_jaw_go_from_row_to_row_without_a_kink()
+    {
+        var head = GhoulPose.Parts.Select(rig => rig.Name).ToList().IndexOf(GhoulPose.Head);
+        var jaw = GhoulPose.Parts.Select(rig => rig.Name).ToList().IndexOf(GhoulPose.Jaw);
+        Func<GhoulPosture, float>[] columns = [p => p.Lift(head), p => p.Lift(jaw), p => p.Sway.HeadYaw, p => p.Sway.HeadRoll];
+        var rows = Enumerable.Range(0, RestRows + 1).Select(row => GhoulPosture.Recovering(row / (float)RestRows, strong: false)).ToList();
+        foreach (var column in columns)
+        {
+            for (var row = 1; row < RestRows; row++)
+            {
+                var kink = column(rows[row]) - ((column(rows[row - 1]) + column(rows[row + 1])) / 2f);
+                Assert.InRange(kink, -6f, 6f);
+            }
+        }
     }
 
     /// <summary>Each death, in the raised arms, in the blow, in the tick it lands and in the rest.</summary>

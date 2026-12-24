@@ -5,7 +5,8 @@ namespace SilverAndAsh.Core.Presentation;
 /// <summary>
 /// The ghouls of one view as they are posed from frame to frame (issue #1481). <see cref="GhoulStrike"/> says how a ghoul looks in its state;
 /// when the state breaks off a pose (a stun stops the wind-up, the prey dies, the rest ends), what was shown fades into the new pose over
-/// <see cref="FadeTicks"/> ticks instead of jumping. The blow itself is no break: it ends in the first row of the rest.
+/// <see cref="FadeTicks"/> ticks instead of jumping. The blow itself is no break: it ends in the first row of the rest. A hit that holds the
+/// picture (issue #1019) stands the rest still too, though its clock in Core goes on; let go, what was shown fades into where the rest is by then.
 /// </summary>
 public sealed class GhoulStrikes
 {
@@ -29,9 +30,16 @@ public sealed class GhoulStrikes
             return target;
         }
 
-        if (Breaks(drawn.State, ghoul.State))
+        // Held in the rest. Not in the tick the blow lands (the state is new then): the claws hit the floor in the tick that hurts.
+        if (seconds <= 0f && ghoul.State == GhoulState.Recovering && drawn.State == GhoulState.Recovering)
         {
-            (drawn.BrokeFrom, drawn.BrokeTo, drawn.Ticks) = (drawn.Posture, target, 0f);
+            drawn.Held = true;
+            return drawn.Posture;
+        }
+
+        if (drawn.Held || Breaks(drawn.State, ghoul.State))
+        {
+            (drawn.BrokeFrom, drawn.BrokeTo, drawn.Ticks, drawn.Held) = (drawn.Posture, target, 0f, false);
         }
 
         var shown = target;
@@ -78,5 +86,8 @@ public sealed class GhoulStrikes
         public GhoulPosture? BrokeTo { get; set; }
 
         public float Ticks { get; set; }
+
+        // A hit holds it: what is shown lags behind the state.
+        public bool Held { get; set; }
     }
 }
