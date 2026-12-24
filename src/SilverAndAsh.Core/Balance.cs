@@ -158,6 +158,9 @@ public sealed record Balance
     /// <summary>The crypt warden: a slow, heavy enemy with a wide blow (issue #335).</summary>
     public CryptWardenBalance CryptWarden { get; init; } = new();
 
+    /// <summary>The crossbow skeleton: keeps its distance and shoots a slow bolt (issue #334).</summary>
+    public CrossbowSkeletonBalance CrossbowSkeleton { get; init; } = new();
+
     /// <summary>Gorm, the Chained: the troll, boss of level 0 (decision record 0007).</summary>
     public GormBalance Gorm { get; init; } = new();
 
@@ -485,6 +488,9 @@ public sealed record ExperienceBalance
     /// <summary>Experience for killing a crypt warden.</summary>
     public int CryptWarden { get; init; } = 60;
 
+    /// <summary>Experience for killing a crossbow skeleton (issue #334; provisional).</summary>
+    public int CrossbowSkeleton { get; init; } = 35;
+
     /// <summary>
     /// What each level costs (issue #503, curve B of the skills draft): every level the same, from a threshold on more.
     /// Each entry holds from its <see cref="LevelCost.FromLevel"/> until the next one - 270 from level 0 to 10, 540 from
@@ -513,10 +519,10 @@ public sealed record ExperienceBalance
 
     /// <summary>Equal when all values and every threshold are equal (a list on its own would compare as the same list).</summary>
     public bool Equals(ExperienceBalance? other) =>
-        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden && LevelCosts.SequenceEqual(other.LevelCosts);
+        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden && CrossbowSkeleton == other.CrossbowSkeleton && LevelCosts.SequenceEqual(other.LevelCosts);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, LevelCosts.Count);
+    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, CrossbowSkeleton, LevelCosts.Count);
 }
 
 /// <summary>One threshold of the level costs: from <paramref name="FromLevel"/> on, every level costs <paramref name="Cost"/> experience.</summary>
@@ -558,6 +564,9 @@ public sealed record DropsBalance
 
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
+
+    /// <summary>Chance that a killed crossbow skeleton drops something: 0 = never, 1 = always (issue #334; provisional). Only consumables, never silver or keys.</summary>
+    public float CrossbowSkeletonChance { get; init; } = 0.25f;
 
     /// <summary>Least blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
     public int CryptWardenVialsMin { get; init; } = 1;
@@ -906,6 +915,21 @@ public sealed record DifficultyBalance
     /// none): the rooms just before Gorm (issue #335). Each such room buys at most one.
     /// </summary>
     public int CryptWardenRoomsBeforeBoss { get; init; } = 2;
+
+    /// <summary>What a crossbow skeleton costs (issue #334; provisional).</summary>
+    public int CrossbowSkeletonCost { get; init; } = 4;
+
+    /// <summary>
+    /// From where on crossbow skeletons appear: 0 = from the combat room nearest to the start, 1 = only in the farthest,
+    /// 0.4 = from the middle rooms on (issue #334; provisional).
+    /// </summary>
+    public float CrossbowSkeletonFromShare { get; init; } = 0.4f;
+
+    /// <summary>Weight of crossbow skeletons in the rooms where they appear (0 = none; provisional).</summary>
+    public float CrossbowSkeletonWeight { get; init; } = 0.25f;
+
+    /// <summary>Most crossbow skeletons in one room: bolts from more sides than this are hard to read (provisional).</summary>
+    public int MaxCrossbowSkeletonsPerRoom { get; init; } = 2;
 
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
@@ -1719,6 +1743,67 @@ public sealed record CryptWardenBalance
 
     /// <summary>Seconds from one ring to the next while another enemy in the ring is hurt - it comes more often then.</summary>
     public float RingIntervalHurtAllies { get; init; } = 5f;
+}
+
+/// <summary>
+/// Balancing values of the crossbow skeleton (issue #334): it backs away from a player who comes near, spans its crossbow
+/// for a fixed time and shoots a slow bolt. All values provisional.
+/// </summary>
+public sealed record CrossbowSkeletonBalance
+{
+    /// <summary>Health - brittle: whoever reaches it is through with it soon.</summary>
+    public int MaxHealth { get; init; } = 70;
+
+    /// <summary>Seconds the bones lie on the ground before they disappear.</summary>
+    public float CorpseTime { get; init; } = 2.5f;
+
+    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
+    public float SightRange { get; init; } = 16f;
+
+    /// <summary>Walking speed in m/s, when the player it goes after is too far away or out of sight.</summary>
+    public float WalkSpeed { get; init; } = 2f;
+
+    /// <summary>Running speed in m/s while it backs away - well below a player's, so it is always caught.</summary>
+    public float EvadeSpeed { get; init; } = 3.6f;
+
+    /// <summary>A player it sees who is closer than this (centre to centre, flat, metres) makes it back away.</summary>
+    public float EvadeRange { get; init; } = 5f;
+
+    /// <summary>It backs away until every player it sees is at least this far off, in metres. Until then it neither spans nor shoots.</summary>
+    public float EvadeEndRange { get; init; } = 7f;
+
+    /// <summary>Farther away than this (metres) it walks up to the player it goes after ...</summary>
+    public float ApproachRange { get; init; } = 12f;
+
+    /// <summary>... until it is this close, in metres.</summary>
+    public float StandRange { get; init; } = 9f;
+
+    /// <summary>Seconds of spanning and taking aim before the shot - always this long, the warning.</summary>
+    public float WindUpTime { get; init; } = 1f;
+
+    /// <summary>Seconds of recoil and settling after the shot.</summary>
+    public float RecoverTime { get; init; } = 0.83f;
+
+    /// <summary>Seconds it waits after settling before it spans again.</summary>
+    public float PauseTime { get; init; } = 1.15f;
+
+    /// <summary>Speed of the bolt in m/s - slow enough to step aside.</summary>
+    public float BoltSpeed { get; init; } = 12f;
+
+    /// <summary>Damage of the bolt.</summary>
+    public int BoltDamage { get; init; } = 20;
+
+    /// <summary>Radius of the bolt in metres.</summary>
+    public float BoltRadius { get; init; } = 0.1f;
+
+    /// <summary>Seconds until a bolt that hit nothing disappears.</summary>
+    public float BoltLifeTime { get; init; } = 4f;
+
+    /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
+    public float RepathTime { get; init; } = 0.5f;
+
+    /// <summary>How much of a blow's push it takes (issue #1023): the attack's knockback times this.</summary>
+    public float KnockbackFactor { get; init; } = 1.2f;
 }
 
 /// <summary>Balancing values of the vampire bat.</summary>

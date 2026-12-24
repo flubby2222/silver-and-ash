@@ -15,7 +15,7 @@ public sealed class CombatWatch
     {
         typeof(GhoulNoticed), typeof(GhoulWindUp), typeof(BatScreeched), typeof(BatSpitWindUp),
         typeof(CryptWardenWindUp), typeof(CryptWardenRingWindUp), typeof(GormWindUp), typeof(RoomSealed), typeof(BossFightStarted),
-        typeof(PlayerHit), typeof(GhoulHit), typeof(BatHit), typeof(CryptWardenHit), typeof(GormHit),
+        typeof(PlayerHit), typeof(GhoulHit), typeof(BatHit), typeof(CryptWardenHit), typeof(CrossbowSkeletonHit), typeof(CrossbowSkeletonWindUp), typeof(GormHit),
     }.ToFrozenSet();
 
     private readonly int _afterTicks;

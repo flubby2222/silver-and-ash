@@ -85,6 +85,9 @@ public sealed class RunStatistics
                 case GormHit hit:
                     DamageDealt += hit.Damage;
                     break;
+                case CrossbowSkeletonHit hit:
+                    DamageDealt += hit.Damage;
+                    break;
                 case PlayerHit hit:
                     DamageTaken += hit.Damage;
                     break;

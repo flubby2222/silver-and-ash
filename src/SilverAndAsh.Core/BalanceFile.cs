@@ -50,7 +50,7 @@ public static class BalanceFile
         "whip.damage", "whip.chargeStaminaSegments", "whip.coneStartBehind", "whip.knockback", "whip.chargedKnockback",
         "blade.pullTo", "club.pullTo", "huntersAxe.pullTo", "whip.pullTo",
         "pistol.damage", "pistol.pierce", "rifle.damage", "rifle.pierce", "pistol.spread", "rifle.spread", "blunderbuss.damage", "blunderbuss.pierce", "blunderbuss.spread", "stakeCrossbow.damage", "stakeCrossbow.pierce", "stakeCrossbow.spread", "throwingKnives.damage", "throwingKnives.pierce", "throwingKnives.spread", "knifeFlight.ricochets", "ghoul.attackDamage", "bat.biteDamage", "bat.spitAimBelowEyes", "bloodBolt.damage",
-        "drops.ghoulChance", "drops.batChance", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "drops.consecratedAmmoShare", "bloodVial.heal",
+        "drops.ghoulChance", "drops.batChance", "drops.crossbowSkeletonChance", "experience.crossbowSkeleton", "crossbowSkeleton.boltDamage", "crossbowSkeleton.knockbackFactor", "difficulty.crossbowSkeletonFromShare", "difficulty.crossbowSkeletonWeight", "difficulty.maxCrossbowSkeletonsPerRoom", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "drops.consecratedAmmoShare", "bloodVial.heal",
         "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.combatRoomChance", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
         "chests.combat.lockedChance", "chests.combat.open.common", "chests.combat.open.rare", "chests.combat.open.epic", "chests.combat.open.legendary", "chests.combat.open.vampiric", "chests.combat.locked.common", "chests.combat.locked.rare", "chests.combat.locked.epic", "chests.combat.locked.legendary", "chests.combat.locked.vampiric", "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
         "experience.ghoul", "experience.bat", "well.levelChance", "well.luckChance", "well.waterVolume",
@@ -111,6 +111,9 @@ public static class BalanceFile
         ["ghoul.attackHalfAngle"] = 180,
         ["drops.ghoulChance"] = 1,
         ["drops.batChance"] = 1,
+        ["drops.crossbowSkeletonChance"] = 1,
+        ["difficulty.crossbowSkeletonFromShare"] = 1,
+        ["crossbowSkeleton.boltSpeed"] = 60,   // a metre a tick: faster and nobody sees the bolt coming (issue #334)
         ["cryptWarden.swingHalfAngle"] = 180,
         ["cryptWarden.frontHalfAngle"] = 180,
         ["cryptWarden.frontDamageFactor"] = 1,
@@ -214,6 +217,10 @@ public static class BalanceFile
         ("huntersAxe", "knockback", "chargedKnockback"),
         ("whip", "knockback", "chargedKnockback"),
         ("bat", "circleRadiusMin", "circleRadiusMax"),
+        ("crossbowSkeleton", "evadeRange", "evadeEndRange"),   // it would back away and stop in the same tick (issue #334) ...
+        ("crossbowSkeleton", "evadeEndRange", "standRange"),   // ... or walk up to a player it has to back away from
+        ("crossbowSkeleton", "standRange", "approachRange"),
+        ("crossbowSkeleton", "approachRange", "sightRange"),
         ("bat", "turnRoundMin", "turnRoundMax"),
         ("bat", "circleHeightMin", "circleHeightMax"),
         ("layout", "combatRoomsMin", "combatRoomsMax"),

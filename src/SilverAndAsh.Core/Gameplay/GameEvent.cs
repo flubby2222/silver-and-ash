@@ -305,6 +305,32 @@ public sealed record GhoulWindUp(int GhoulId) : GameEvent;
 /// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed.</summary>
 public sealed record GhoulStruck(int GhoulId, bool Hit) : GameEvent;
 
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> took <paramref name="Damage"/> (issue #334); <paramref name="Critical"/> for a headshot or a combo of both hands.</summary>
+public sealed record CrossbowSkeletonHit(int SkeletonId, int Damage, bool Critical = false) : GameEvent
+{
+    /// <summary>How it was dealt (issue #771): a burn pulse is no reason to flash, flinch or cry out.</summary>
+    public DamageKind Kind { get; init; }
+}
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> reached 0 health and falls apart.</summary>
+public sealed record CrossbowSkeletonDied(int SkeletonId) : GameEvent;
+
+/// <summary>
+/// Crossbow skeleton <paramref name="SkeletonId"/> starts to span its crossbow (issue #334). The shot follows exactly
+/// <see cref="CrossbowSkeletonBalance.WindUpTime"/> later (<see cref="CrossbowSkeletonShot"/>) unless it breaks off
+/// (<see cref="CrossbowSkeletonBrokeOff"/>). For the announcement's sound.
+/// </summary>
+public sealed record CrossbowSkeletonWindUp(int SkeletonId) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> gives up a shot it has announced: a player came too near, or it is stunned.</summary>
+public sealed record CrossbowSkeletonBrokeOff(int SkeletonId) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> shoots a bolt from <paramref name="Origin"/> along <paramref name="Direction"/> (length 1); the world lets it fly.</summary>
+public sealed record CrossbowSkeletonShot(int SkeletonId, Vector3 Origin, Vector3 Direction) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> puts a foot down; <paramref name="Running"/> while it backs away.</summary>
+public sealed record CrossbowSkeletonStepped(int SkeletonId, bool Running) : GameEvent;
+
 /// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/> only for a combo of both hands (issue #1016) - it has no weak spot.</summary>
 public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = false) : GameEvent
 {

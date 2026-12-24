@@ -1,0 +1,620 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>What a crossbow skeleton is doing right now.</summary>
+public enum CrossbowSkeletonState
+{
+    /// <summary>Standing still until it notices a player (or is hit).</summary>
+    Lurking,
+
+    /// <summary>Facing its target, crossbow lowered; walks up if the target is too far away. Waits for its next shot.</summary>
+    Ready,
+
+    /// <summary>Spanning and taking aim - always the same number of ticks, then the bolt flies.</summary>
+    Announcing,
+
+    /// <summary>Recoil after the shot, until it stands again.</summary>
+    Settling,
+
+    /// <summary>Taking the crossbow down: a player came too near while it was spanning.</summary>
+    BreakingOff,
+
+    /// <summary>Turned round and running away from players who are too near. It neither spans nor shoots.</summary>
+    Evading,
+
+    /// <summary>Cowering: a player is too near and there is no way out. It neither spans nor shoots.</summary>
+    Cornered,
+
+    /// <summary>Turning back and collecting itself after backing away.</summary>
+    Regrouping,
+}
+
+/// <summary>
+/// The crossbow skeleton (issue #334): a shooter that keeps its distance. It announces every shot by spanning its crossbow
+/// for a fixed time (<see cref="CrossbowSkeletonBalance.WindUpTime"/>) and shoots a slow, visible bolt. When a player it
+/// sees comes nearer than <see cref="CrossbowSkeletonBalance.EvadeRange"/>, it drops everything and runs, until everybody
+/// is <see cref="CrossbowSkeletonBalance.EvadeEndRange"/> away; meanwhile it does not attack, and spanning starts afresh
+/// afterwards. A hit does not disturb its spanning (provisional). It leaves only consumables behind.
+/// </summary>
+public sealed class CrossbowSkeleton : IEnemy
+{
+    // Degrees per tick, and per tick more or less: it swings round and slows down again before it looks where it wants to.
+    private const float TurnFastest = 17f;
+    private const float TurnQuicker = 4.5f;
+    private const float WalkTurnFastest = 6f;
+    private const float WalkTurnQuicker = 1.2f;
+    private const float AimTurnFastest = 2f;
+    private const float AimTurnQuicker = 0.4f;
+
+    // It starts to span only when it looks at its target this well, and shoots at most this far beside its crossbow (degrees).
+    private const float LooksAt = 6f;
+    private const float WidestAim = 12f;
+
+    // Slower than this it stands (m/s): the feet rest.
+    private const float Standing = 0.15f;
+
+    private readonly CrossbowSkeletonBalance _values;
+    private readonly GraveChillBalance _chill;
+    private readonly int _corpseTicks;
+    private readonly int _windUpTicks;
+    private readonly int _recoverTicks;
+    private readonly int _pauseTicks;
+    private readonly EnemySteering _steering;
+    private readonly int _experience;
+
+    private int _corpseTicksLeft;
+    private int _pauseLeft;
+    private bool _alerted;
+    private bool _walksUp;
+    private bool _shootsNow;
+    private float _yaw;
+    private float _turning;
+    private float _speed;
+    private Vector3? _way;
+    private Player? _target;
+    private Level? _paths;
+
+    /// <summary>Creates a crossbow skeleton at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>.</summary>
+    public CrossbowSkeleton(int id, Vector3 position, Vector3? facing = null, Balance? balance = null)
+    {
+        Id = id;
+        Position = position;
+        var looks = facing ?? Vector3.UnitZ;
+        _yaw = YawOf(looks);
+
+        balance ??= Balance.Default;
+        _values = balance.CrossbowSkeleton;
+        _chill = balance.StatusEffects.GraveChill;
+        _experience = balance.Experience.CrossbowSkeleton;
+        _corpseTicks = SimulationClock.SecondsToTicks(_values.CorpseTime);
+        _windUpTicks = Math.Max(1, SimulationClock.SecondsToTicks(_values.WindUpTime));
+        _recoverTicks = Math.Max(1, SimulationClock.SecondsToTicks(_values.RecoverTime));
+        _pauseTicks = SimulationClock.SecondsToTicks(_values.PauseTime);
+        _steering = new EnemySteering(
+            BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, balance.Player.Gravity,
+            SimulationClock.SecondsToTicks(_values.RepathTime));
+        Knockback = new Knockback(_values.KnockbackFactor);
+        MaxHealth = _values.MaxHealth;
+        Health = MaxHealth;
+    }
+
+    public int Id { get; }
+
+    /// <summary>Centre of its feet in world coordinates.</summary>
+    public Vector3 Position { get; private set; }
+
+    /// <summary>Its movement in metres per second.</summary>
+    public Vector3 Velocity { get; private set; }
+
+    /// <summary>The flat direction it looks in (length 1).</summary>
+    public Vector3 Facing => DirectionOf(_yaw);
+
+    /// <summary>The status effects it carries (issue #504).</summary>
+    public StatusEffects Status { get; } = new();
+
+    /// <summary>What it is doing right now.</summary>
+    public CrossbowSkeletonState State { get; private set; } = CrossbowSkeletonState.Lurking;
+
+    /// <summary>Ticks since its state began.</summary>
+    public int StateTicks { get; private set; }
+
+    /// <summary>How far the announcement has come: 0 at its start, 1 at the shot. 0 in every other state. For drawing.</summary>
+    public float WindUpProgress => State == CrossbowSkeletonState.Announcing ? (float)StateTicks / _windUpTicks : 0f;
+
+    /// <summary>How far the settling after the shot has come, 0 to 1. 0 in every other state. For drawing.</summary>
+    public float RecoverProgress => State == CrossbowSkeletonState.Settling ? (float)StateTicks / _recoverTicks : 0f;
+
+    /// <summary>Ticks it has been walking or running without a stop; 0 while it stands. Its steps follow from it (<see cref="CrossbowSkeletonGait"/>). For drawing.</summary>
+    public int GaitTicks { get; private set; }
+
+    /// <summary>True if the steps of <see cref="GaitTicks"/> are those of running away, not of walking.</summary>
+    public bool IsRunning { get; private set; }
+
+    /// <summary>The health it starts with.</summary>
+    public int MaxHealth { get; }
+
+    /// <summary>Current health; 0 when dead.</summary>
+    public int Health { get; private set; }
+
+    /// <summary>True once its health reached 0.</summary>
+    public bool IsDead => Health == 0;
+
+    bool IEnemy.CanBeHealed => true;
+
+    float IEnemy.BodyMiddleHeight => BodySizes.CrossbowSkeleton.Height * 0.6f;
+
+    int IEnemy.Heal(int amount)
+    {
+        var given = Healing.Amount(Health, MaxHealth, amount);
+        Health += given;
+        return given;
+    }
+
+    /// <summary>An ordinary enemy.</summary>
+    public EnemyClass Class => EnemyClass.Normal;
+
+    /// <summary>True when the bones have disappeared - it is no longer drawn.</summary>
+    public bool IsGone => IsDead && _corpseTicksLeft == 0;
+
+    /// <summary>Coming out of the floor (issue #424): in a combat room it waits hidden until the room seals.</summary>
+    public Emergence Emergence { get; } = new();
+
+    /// <summary>Where it is drawn: its position, sunk into the floor while it is hidden or rising.</summary>
+    public Vector3 ShownPosition => Position + Emergence.Offset;
+
+    /// <summary>The push of a heavy blow: light bones, it slides away.</summary>
+    public Knockback Knockback { get; }
+
+    Knockback? IEnemy.Knockback => Knockback;
+
+    public bool IsHittable => !IsDead && Emergence.IsPresent;
+
+    public CylinderBody Body => new(Position, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height);
+
+    /// <summary>What a shot can hit: its narrow bones up to the neck, and the skull.</summary>
+    public IReadOnlyList<CylinderBody> ShotBodies =>
+    [
+        new(Position, BodySizes.CrossbowSkeleton.TorsoRadius, BodySizes.CrossbowSkeleton.HeadBottom),
+        new(
+            Position + new Vector3(0f, BodySizes.CrossbowSkeleton.HeadBottom, 0f), BodySizes.CrossbowSkeleton.HeadRadius,
+            BodySizes.CrossbowSkeleton.Height - BodySizes.CrossbowSkeleton.HeadBottom),
+    ];
+
+    /// <summary>The skull is the weak spot.</summary>
+    public HitZone ZoneAt(Vector3 point)
+    {
+        var flat = EnemySteering.FlatDistance(point, Position);
+        return point.Y >= Position.Y + BodySizes.CrossbowSkeleton.HeadBottom && flat <= BodySizes.CrossbowSkeleton.HeadRadius + 0.01f
+            ? HitZone.Head
+            : HitZone.Body;
+    }
+
+    internal void PlaceAt(Vector3 position) => Position = position;
+
+    void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
+
+    bool IEnemy.IsHidden => Emergence.IsHidden;
+
+    bool IEnemy.IsOut => Emergence.IsPresent;
+
+    bool IEnemy.ComesOutThisTick => Emergence.EndsWithNextTick;
+
+    // It waits inside the floor: sunk by its own height.
+    void IEnemy.HideAt(Level level, Vector3 floor)
+    {
+        PlaceAt(floor);
+        Emergence.Hide(new Vector3(0f, -BodySizes.CrossbowSkeleton.Height, 0f));
+    }
+
+    void IEnemy.Emerge(int ticks) => Emergence.Start(ticks);
+
+    float IEnemy.StepHeight => BodySizes.Player.StepHeight;
+
+    bool IEnemy.WalksOnTheFloor => true;
+
+    int IEnemy.Experience => _experience;
+
+    public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(damage);
+        ArgumentNullException.ThrowIfNull(events);
+        if (IsDead)
+        {
+            return 0;
+        }
+
+        Health = Math.Max(0, Health - damage);
+        events.Add(new CrossbowSkeletonHit(Id, damage, critical) { Kind = kind, Place = Position });
+
+        // Being hit wakes it up, even if it never saw the attacker.
+        _alerted = true;
+        if (IsDead)
+        {
+            _corpseTicksLeft = _corpseTicks;
+            events.Add(new CrossbowSkeletonDied(Id) { Place = Position });
+        }
+
+        return damage;
+    }
+
+    /// <summary>
+    /// One tick of behaviour: notice players, keep the distance, span, shoot. <paramref name="obstacles"/> are the bodies it
+    /// cannot walk through; <paramref name="paths"/> is the level it finds its way in, if that differs (chests are wall there).
+    /// The shot itself is an event (<see cref="CrossbowSkeletonShot"/>) - the world lets the bolt fly.
+    /// </summary>
+    public void Act(
+        Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events,
+        Level? paths = null)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(obstacles);
+        ArgumentNullException.ThrowIfNull(events);
+        _paths = paths;
+        if (IsDead)
+        {
+            Velocity = Vector3.Zero;
+            return;
+        }
+
+        // Knocked back by a heavy blow: it slides away and does nothing else meanwhile (its wind-up waits, as with the ghoul).
+        if (Knockback.IsActive)
+        {
+            Halt();
+            Move(level, Knockback.Velocity, obstacles);
+            Knockback.Tick();
+            return;
+        }
+
+        if (Stun.Holds(Status))
+        {
+            BreakOffAnnouncement(events);
+            Halt();
+            Move(level, Vector3.Zero, obstacles);
+            return;
+        }
+
+        StateTicks++;
+        _pauseLeft = Math.Max(0, _pauseLeft - 1);
+        KeepDistance(level, players, events);
+        var goal = State switch
+        {
+            CrossbowSkeletonState.Lurking => Lurk(level, players),
+            CrossbowSkeletonState.Ready => BeReady(level, players, events),
+            CrossbowSkeletonState.Announcing => Announce(events),
+            CrossbowSkeletonState.Settling => Wait(_recoverTicks, CrossbowSkeletonState.Ready),
+            CrossbowSkeletonState.BreakingOff => Wait(CrossbowSkeletonGait.BreakOff, CrossbowSkeletonState.Ready),
+            CrossbowSkeletonState.Evading => Evade(level, players, obstacles),
+            CrossbowSkeletonState.Cornered => Cower(level, players, obstacles),
+            _ => Regroup(level, players),
+        };
+        Go(level, goal, obstacles, events);
+    }
+
+    /// <summary>Advances the timers by one tick: it rises further out of the floor; the bones disappear after a while.</summary>
+    public void Tick(ICollection<GameEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        Emergence.Tick();
+        if (_corpseTicksLeft > 0)
+        {
+            _corpseTicksLeft--;
+        }
+    }
+
+    // What a tick of its behaviour asks its legs for: where to look, how quickly to turn, how fast to go that way.
+    private readonly record struct Goal(Vector3? LookAlong, float Speed = 0f, bool Runs = false, bool Aims = false);
+
+    private void Enter(CrossbowSkeletonState state)
+    {
+        State = state;
+        StateTicks = 0;
+    }
+
+    // Before everything else: is a player too near? Whatever it was doing, it lets go of it.
+    private void KeepDistance(Level level, IReadOnlyList<Player> players, ICollection<GameEvent> events)
+    {
+        if (State is CrossbowSkeletonState.Evading or CrossbowSkeletonState.Cornered
+            || (State == CrossbowSkeletonState.BreakingOff && StateTicks < CrossbowSkeletonGait.BreakOff)
+            || Threats(level, players, _values.EvadeRange).Count == 0)
+        {
+            return;
+        }
+
+        if (!BreakOffAnnouncement(events))
+        {
+            BeginToEvade();
+        }
+    }
+
+    private bool BreakOffAnnouncement(ICollection<GameEvent> events)
+    {
+        if (State != CrossbowSkeletonState.Announcing)
+        {
+            return false;
+        }
+
+        events.Add(new CrossbowSkeletonBrokeOff(Id) { Place = Position });
+        Enter(CrossbowSkeletonState.BreakingOff);
+        return true;
+    }
+
+    private void BeginToEvade()
+    {
+        _alerted = true;
+        _walksUp = false;
+        _way = null;
+        Enter(CrossbowSkeletonState.Evading);
+    }
+
+    private Goal Lurk(Level level, IReadOnlyList<Player> players)
+    {
+        ChooseTarget(level, players);
+        if (_target is not null)
+        {
+            Enter(CrossbowSkeletonState.Ready);
+        }
+
+        return new Goal(null);
+    }
+
+    private Goal BeReady(Level level, IReadOnlyList<Player> players, ICollection<GameEvent> events)
+    {
+        ChooseTarget(level, players);
+        if (_target is not { } target)
+        {
+            _alerted = false;
+            Enter(CrossbowSkeletonState.Lurking);
+            return new Goal(null);
+        }
+
+        var distance = EnemySteering.FlatDistance(Position, target.Position);
+        var sees = CanSee(level, target, _values.SightRange);
+        _walksUp = !sees || distance > (_walksUp ? _values.StandRange : _values.ApproachRange);
+        if (_walksUp)
+        {
+            var next = _steering.NextPoint(WaysIn(level), level, Position, target.Position);
+            if (next is { } point && EnemySteering.FlatDistance(Position, point) > 0.001f)
+            {
+                var way = ColumnDetour.Around(level, Position, point, BodySizes.CrossbowSkeleton.Radius) - Position;
+                return new Goal(way, _values.WalkSpeed);
+            }
+        }
+
+        var look = target.Position - Position;
+        if (sees && !_walksUp && _pauseLeft == 0 && _speed < Standing && MathF.Abs(Turn(_yaw, YawOf(look))) < LooksAt)
+        {
+            Enter(CrossbowSkeletonState.Announcing);
+            events.Add(new CrossbowSkeletonWindUp(Id) { Place = Position });
+        }
+
+        return new Goal(look);
+    }
+
+    private Goal Announce(ICollection<GameEvent> events)
+    {
+        // Nobody left to shoot at: the crossbow comes down.
+        if (_target is null or { IsDead: true })
+        {
+            BreakOffAnnouncement(events);
+            return new Goal(null);
+        }
+
+        if (StateTicks >= _windUpTicks)
+        {
+            _shootsNow = true;
+            Enter(CrossbowSkeletonState.Settling);
+            _pauseLeft = _recoverTicks + _pauseTicks;
+            return new Goal(null);
+        }
+
+        var follows = _windUpTicks - StateTicks <= CrossbowSkeletonGait.AimFollow;
+        return new Goal(follows ? _target.Position - Position : null, Aims: true);
+    }
+
+    private void Shoot(Level level, Player target, ICollection<GameEvent> events)
+    {
+        var chest = Position + new Vector3(0f, BodySizes.CrossbowSkeleton.MuzzleHeight, 0f);
+        var muzzle = chest + (Facing * BodySizes.CrossbowSkeleton.MuzzleForward)
+            + (new Vector3(Facing.Z, 0f, -Facing.X) * BodySizes.CrossbowSkeleton.MuzzleSide);
+
+        // Close to a wall the crossbow would reach into the stone: the bolt starts at its chest and stays in that wall.
+        var origin = LineOfSight.IsClear(level, chest, muzzle) ? muzzle : chest;
+        var aim = target.Position + new Vector3(0f, target.Body.Height * 0.65f, 0f) - origin;
+        var beside = Math.Clamp(Turn(_yaw, YawOf(aim)), -WidestAim, WidestAim);
+        var flat = MathF.Max(0.1f, new Vector2(aim.X, aim.Z).Length());
+        var direction = Vector3.Normalize((DirectionOf(_yaw + beside) * flat) + new Vector3(0f, aim.Y, 0f));
+        events.Add(new CrossbowSkeletonShot(Id, origin, direction) { Place = Position });
+    }
+
+    private Goal Wait(int ticks, CrossbowSkeletonState next)
+    {
+        if (StateTicks >= ticks)
+        {
+            Enter(next);
+        }
+
+        return new Goal(null);
+    }
+
+    private Goal Evade(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles)
+    {
+        var threats = Threats(level, players, _values.EvadeEndRange);
+        if (threats.Count == 0)
+        {
+            if (StateTicks >= CrossbowSkeletonGait.ShortestEvade)
+            {
+                Enter(CrossbowSkeletonState.Regrouping);
+            }
+
+            return new Goal(_way, _way is null ? 0f : _values.EvadeSpeed, Runs: true);
+        }
+
+        _way = FindWayOut(level, players, threats, obstacles);
+        if (_way is null)
+        {
+            Enter(CrossbowSkeletonState.Cornered);
+            return new Goal(threats[0] - Position);
+        }
+
+        return new Goal(_way, StateTicks <= CrossbowSkeletonGait.TurnBeforeRun ? 0f : _values.EvadeSpeed, Runs: true);
+    }
+
+    private Goal Cower(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles)
+    {
+        var threats = Threats(level, players, _values.EvadeEndRange);
+        if (StateTicks >= CrossbowSkeletonGait.ShortestCorner)
+        {
+            if (threats.Count == 0)
+            {
+                _way = null;
+                Enter(CrossbowSkeletonState.Regrouping);
+                return new Goal(null);
+            }
+
+            if (FindWayOut(level, players, threats, obstacles) is not null)
+            {
+                BeginToEvade();
+                return new Goal(null);
+            }
+        }
+
+        return new Goal(threats.Count > 0 ? threats[0] - Position : null);
+    }
+
+    private Goal Regroup(Level level, IReadOnlyList<Player> players)
+    {
+        ChooseTarget(level, players);
+        if (StateTicks >= CrossbowSkeletonGait.Regroup)
+        {
+            Enter(CrossbowSkeletonState.Ready);
+        }
+
+        // First it runs out, then it turns back.
+        return new Goal(StateTicks <= CrossbowSkeletonGait.PullUp ? _way : _target is { } target ? target.Position - Position : null);
+    }
+
+    private Vector3? FindWayOut(
+        Level level, IReadOnlyList<Player> players, IReadOnlyList<Vector3> threats, IReadOnlyList<CylinderBody> obstacles)
+    {
+        // The players themselves are threats, not obstacles: the way keeps away from them anyway.
+        var others = obstacles.Where(body => players.All(player => player.Position != body.Position)).ToList();
+        return EscapeRoute.Find(
+            WaysIn(level), Position, BodySizes.CrossbowSkeleton.Radius, BodySizes.Player.StepHeight, threats, others, _way);
+    }
+
+    // Online co-op: every living player it sees counts, the nearest first.
+    private List<Vector3> Threats(Level level, IReadOnlyList<Player> players, float range) =>
+        players.Where(player => !player.IsDead && EnemySteering.FlatDistance(Position, player.Position) < range && CanSee(level, player, range))
+            .Select(player => player.Position)
+            .OrderBy(position => EnemySteering.FlatDistance(Position, position))
+            .ToList();
+
+    // One of THE players, a living one: the nearest it sees; one it only knows of (it was hit, or saw him before) if it sees none.
+    private void ChooseTarget(Level level, IReadOnlyList<Player> players)
+    {
+        _target = EnemySteering.ChooseTarget(players, Position, player => CanSee(level, player, _values.SightRange), _alerted);
+        _alerted |= _target is not null;
+    }
+
+    private bool CanSee(Level level, Player player, float range) =>
+        EnemySteering.CanSee(
+            level, Position, Position + new Vector3(0f, BodySizes.CrossbowSkeleton.EyeHeight, 0f), player, range, SightMeasure.AlongTheFloor);
+
+    private Level WaysIn(Level level) => _paths is { } paths && !paths.CellAt(Position).IsSolid ? paths : level;
+
+    private void Halt()
+    {
+        _speed = 0f;
+        _turning = 0f;
+        GaitTicks = 0;
+    }
+
+    private void Go(Level level, Goal goal, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    {
+        TurnTo(goal);
+        var pace = GraveChill.Pace(Status, _chill);
+        var change = goal.Runs ? _values.EvadeSpeed / CrossbowSkeletonGait.RunUp
+            : IsRunning ? _values.EvadeSpeed / CrossbowSkeletonGait.PullUp
+            : _values.WalkSpeed / CrossbowSkeletonGait.WalkUp;
+
+        // It walks where it looks: while it still has to turn round it does not get faster.
+        var along = goal.LookAlong is { } look ? MathF.Max(0f, MathF.Cos(Turn(_yaw, YawOf(look)) * MathF.PI / 180f)) : 1f;
+        _speed += Math.Clamp((goal.Speed * along) - _speed, -change, change);
+        Step(goal, events);
+        if (_shootsNow)
+        {
+            _shootsNow = false;
+            Shoot(level, _target!, events);
+        }
+
+        Move(level, Facing * (_speed * pace), obstacles);
+    }
+
+    private void Step(Goal goal, ICollection<GameEvent> events)
+    {
+        if (_speed < Standing)
+        {
+            GaitTicks = 0;
+            IsRunning = goal.Runs;
+            return;
+        }
+
+        if (goal.Runs != IsRunning && goal.Speed > 0f)
+        {
+            IsRunning = goal.Runs;
+            GaitTicks = 0;
+        }
+
+        GaitTicks++;
+        if (CrossbowSkeletonGait.FootComesDown(GaitTicks, IsRunning))
+        {
+            events.Add(new CrossbowSkeletonStepped(Id, IsRunning) { Place = Position });
+        }
+    }
+
+    private void TurnTo(Goal goal)
+    {
+        var (fastest, quicker) = goal.Aims ? (AimTurnFastest, AimTurnQuicker)
+            : goal.Speed > 0f && !goal.Runs ? (WalkTurnFastest, WalkTurnQuicker)
+            : (TurnFastest, TurnQuicker);
+        if (goal.LookAlong is not { } look || (look with { Y = 0f }).LengthSquared() < 0.0001f)
+        {
+            _turning -= Math.Clamp(_turning, -quicker, quicker);
+            _yaw += _turning;
+            return;
+        }
+
+        var rest = Turn(_yaw, YawOf(look));
+
+        // Nearly behind it both ways round are as short: it keeps turning the way it already turns.
+        if (MathF.Abs(rest) > 170f && _turning * rest < 0f)
+        {
+            rest -= 360f * MathF.Sign(rest);
+        }
+
+        // As fast as it can still stop: it arrives without a jerk.
+        var braking = MathF.Sqrt(2f * quicker * MathF.Abs(rest));
+        var wanted = MathF.Sign(rest) * MathF.Min(MathF.Min(fastest, braking), MathF.Abs(rest));
+        _turning += Math.Clamp(wanted - _turning, -quicker, quicker);
+        _yaw += _turning;
+    }
+
+    private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles) =>
+        (Position, Velocity) = _steering.Walk(level, Position, Velocity, flatVelocity, obstacles);
+
+    // Degrees round the vertical axis; 0 looks along +Z, 90 along +X.
+    private static float YawOf(Vector3 direction) => MathF.Atan2(direction.X, direction.Z) * 180f / MathF.PI;
+
+    private static Vector3 DirectionOf(float yaw) => new(MathF.Sin(yaw * MathF.PI / 180f), 0f, MathF.Cos(yaw * MathF.PI / 180f));
+
+    // The short way from one angle to the other, -180 to 180.
+    private static float Turn(float from, float to)
+    {
+        var turn = (to - from) % 360f;
+        return turn > 180f ? turn - 360f : turn < -180f ? turn + 360f : turn;
+    }
+}

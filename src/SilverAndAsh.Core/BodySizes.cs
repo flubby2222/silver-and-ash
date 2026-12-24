@@ -11,7 +11,7 @@ public static class BodySizes
     /// through (issue #539, <see cref="World.ColumnPlacement"/>). A new figure belongs in this list.
     /// </summary>
     public static float WidestFigureDiameter => 2f * MathF.Max(
-        MathF.Max(MathF.Max(Player.Radius, Dummy.Radius), MathF.Max(Gorm.Radius, Ghoul.Radius)), MathF.Max(Bat.Radius, CryptWarden.Radius));
+        MathF.Max(MathF.Max(Player.Radius, Dummy.Radius), MathF.Max(Gorm.Radius, Ghoul.Radius)), MathF.Max(MathF.Max(Bat.Radius, CryptWarden.Radius), CrossbowSkeleton.Radius));
 
     /// <summary>The player character.</summary>
     public static class Player
@@ -171,6 +171,37 @@ public static class BodySizes
 
         /// <summary>Height of its eyes above its feet (for seeing players), in metres.</summary>
         public const float EyeHeight = 2f;
+    }
+
+    /// <summary>The crossbow skeleton (issue #334), as high as its model (<see cref="Presentation.CrossbowSkeletonLook"/>).</summary>
+    public static class CrossbowSkeleton
+    {
+        /// <summary>Radius of its body for walking and bumping, in metres.</summary>
+        public const float Radius = 0.4f;
+
+        /// <summary>Height of its body in metres.</summary>
+        public const float Height = 1.86f;
+
+        /// <summary>Radius of its rib cage and hips, the shot body below the head, in metres.</summary>
+        public const float TorsoRadius = 0.26f;
+
+        /// <summary>The skull starts this high above the feet, in metres; everything above is a headshot.</summary>
+        public const float HeadBottom = 1.6f;
+
+        /// <summary>Radius of the skull's shot body in metres (the skull: 0.09 m, with room for its nodding).</summary>
+        public const float HeadRadius = 0.14f;
+
+        /// <summary>Height of its eyes above its feet (for seeing players), in metres.</summary>
+        public const float EyeHeight = 1.7f;
+
+        /// <summary>The bolt leaves the crossbow this high above its feet, in metres (the model taking aim).</summary>
+        public const float MuzzleHeight = 1.6f;
+
+        /// <summary>... this far in front of them ...</summary>
+        public const float MuzzleForward = 0.85f;
+
+        /// <summary>... and this far to its left.</summary>
+        public const float MuzzleSide = 0.07f;
     }
 
     /// <summary>The vampire bat.</summary>

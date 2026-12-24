@@ -71,6 +71,8 @@ public sealed partial class GameWorld
             MaybeDropSilver(Balance.Silver.BatChance, Balance.Silver.BatMin, Balance.Silver.BatMax, bat.Position);
             MaybeDropKey(Balance.Keys.EnemyChance, bat.Position);
         }
+
+        DropFromTheSkeletons();
     }
 
     /// <summary>
