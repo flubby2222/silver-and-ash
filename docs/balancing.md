@@ -591,7 +591,7 @@ Schlösser in Schatzräumen je Lauf: Min 1, Median 2, Max 5. Der Wert „vorher�
 | Sichere Schlüssel je Lauf (Mittel) | 1,85 | 2,03 |
 | Schlüssel je Lauf (Min–Max, Mittel) | 0–12, 4,29 | 0–12, 4,46 |
 | Schlüssel je Schloss (Mittel Schlüssel / Mittel Schlösser, 2,81 je Lauf) | 1,53 | 1,59 |
-| Ebenen mit zusätzlichem sicherem Schlüssel | – | 171 (10 davon mit zwei) |
+| Ebenen mit zusätzlichem sicherem Schlüssel | – | 171 (10 davon mit zwei); in 161 steigt die Schlüsselzahl, sonst lag dort schon ein gewürfelter |
 | Stücke Ausrüstung, Silber, Stufen | | unverändert |
 
 Der Balance-Report (1000 Ebenen) ist gleich: Er rechnet nur die Schlüssel aus Zufall.
