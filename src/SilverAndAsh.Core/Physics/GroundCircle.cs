@@ -27,22 +27,6 @@ public readonly record struct GroundCircle(Vector2 Centre, float Radius)
             : null;
     }
 
-    /// <summary>
-    /// The way straight away from the middle, on the side of <paramref name="towards"/>, that brings
-    /// <paramref name="point"/> out of the circle; zero if it does not lie inside (<see cref="ILevelSolid.WayOut"/>).
-    /// </summary>
-    public Vector2 WayOut(Vector2 towards, Vector3 point)
-    {
-        if (!Contains(point))
-        {
-            return Vector2.Zero;
-        }
-
-        var (off, away) = (new Vector2(point.X, point.Z) - Centre, Vector2.Normalize(towards - Centre));
-        var along = Vector2.Dot(off, away);
-        return away * (MathF.Sqrt((Radius * Radius) - off.LengthSquared() + (along * along)) - along);
-    }
-
     /// <summary>True if the circle of <paramref name="radius"/> around <paramref name="position"/> reaches into this one.</summary>
     public bool Overlaps(Vector3 position, float radius) =>
         Radius + radius - Vector2.Distance(new Vector2(position.X, position.Z), Centre) > CharacterCollision.Epsilon;

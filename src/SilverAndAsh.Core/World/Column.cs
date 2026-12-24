@@ -33,9 +33,6 @@ public readonly record struct Column(float X, float Z) : ILevelSolid
     /// <summary>The direction from its middle out to <paramref name="free"/>.</summary>
     public Vector3? SideNormal(Vector3 free, Vector3 blocked) => Circle.SideNormal(free, blocked);
 
-    /// <summary>Straight away from its middle.</summary>
-    Vector2 ILevelSolid.WayOut(Vector2 towards, Vector3 point) => Circle.WayOut(towards, point);
-
     /// <summary>True if a body reaches into it, at every height.</summary>
     public bool Overlaps(Vector3 position, float radius, float height, float stepHeight) => Circle.Overlaps(position, radius);
 
