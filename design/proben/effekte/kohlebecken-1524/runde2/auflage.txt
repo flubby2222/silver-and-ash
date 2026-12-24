@@ -1,0 +1,28 @@
+alt: 11 Stuecke, davon 7 ohne Auflage
+   0 Bett    mitte=[0.003, 1.068, 0.003] auf=Schale abstand=0.0 mm eingesunken=39.8 mm
+   1 Brocken mitte=[0.301, 1.098, -0.029] auf=0 abstand=0.0 mm eingesunken=5.7 mm
+   2 Brocken mitte=[0.031, 1.128, 0.239] auf=- abstand=5.7 mm eingesunken=0.0 mm  SCHWEBT
+   3 Brocken mitte=[-0.181, 1.128, -0.179] auf=0 abstand=0.0 mm eingesunken=9.4 mm
+   4 Brocken mitte=[0.17, 1.138, -0.158] auf=0 abstand=0.0 mm eingesunken=0.4 mm
+   5 Brocken mitte=[-0.111, 1.153, 0.169] auf=- abstand=10.1 mm eingesunken=0.0 mm  SCHWEBT
+   6 Brocken mitte=[-0.191, 1.163, 0.062] auf=- abstand=10.1 mm eingesunken=0.0 mm  SCHWEBT
+   7 Brocken mitte=[0.119, 1.172, 0.19] auf=- abstand=0.0 mm eingesunken=0.0 mm  SCHWEBT
+   8 Brocken mitte=[0.171, 1.179, 0.09] auf=7 abstand=0.0 mm eingesunken=0.0 mm  SCHWEBT
+   9 Brocken mitte=[-0.019, 1.22, -0.04] auf=- abstand=18.3 mm eingesunken=0.0 mm  SCHWEBT
+  10 Brocken mitte=[0.07, 1.292, 0.039] auf=- abstand=23.3 mm eingesunken=0.0 mm  SCHWEBT
+neu: 14 Stuecke, davon 0 ohne Auflage
+   0 Bett    mitte=[0.002, 1.056, -0.0] auf=Schale abstand=0.0 mm eingesunken=44.5 mm
+   1 Brocken mitte=[0.192, 1.088, -0.201] auf=0 abstand=0.0 mm eingesunken=20.4 mm
+   2 Brocken mitte=[0.268, 1.096, 0.04] auf=0 abstand=0.0 mm eingesunken=22.3 mm
+   3 Brocken mitte=[-0.219, 1.097, -0.15] auf=0 abstand=0.0 mm eingesunken=21.5 mm
+   4 Brocken mitte=[-0.048, 1.097, -0.285] auf=0 abstand=0.0 mm eingesunken=27.0 mm
+   5 Brocken mitte=[-0.101, 1.098, 0.246] auf=0 abstand=0.0 mm eingesunken=19.2 mm
+   6 Brocken mitte=[-0.255, 1.1, 0.088] auf=0 abstand=0.0 mm eingesunken=25.2 mm
+   7 Brocken mitte=[0.155, 1.105, 0.251] auf=0 abstand=0.0 mm eingesunken=26.4 mm
+   8 Brocken mitte=[-0.02, 1.114, -0.063] auf=0 abstand=0.0 mm eingesunken=13.2 mm
+   9 Brocken mitte=[-0.107, 1.116, -0.089] auf=0,8 abstand=0.0 mm eingesunken=27.9 mm
+  10 Brocken mitte=[-0.081, 1.121, 0.123] auf=0 abstand=0.0 mm eingesunken=28.2 mm
+  11 Brocken mitte=[0.107, 1.126, 0.066] auf=0 abstand=0.0 mm eingesunken=24.6 mm
+  12 Brocken mitte=[0.09, 1.133, -0.081] auf=0 abstand=0.0 mm eingesunken=27.0 mm
+  13 Brocken mitte=[0.011, 1.176, 0.048] auf=11 abstand=0.0 mm eingesunken=22.1 mm
+Gegenprobe (oberster Brocken der neuen Fassung 6 cm angehoben): 1 ohne Auflage

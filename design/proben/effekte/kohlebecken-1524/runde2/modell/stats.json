@@ -1,0 +1,34 @@
+{
+ "dreiecke": 498,
+ "knoten": {
+  "stand": 132,
+  "bowl": 156,
+  "coals": 210
+ },
+ "ppm": 64.0,
+ "farben": 18,
+ "masse": [
+  0.94,
+  1.23,
+  0.93
+ ],
+ "brocken": 13,
+ "atlas": [
+  256,
+  256
+ ],
+ "kohle_texel": 6890,
+ "anteil_dunkel": [
+  0.441,
+  0.449
+ ],
+ "anteil_glut5_und_6": [
+  0.149,
+  0.162
+ ],
+ "flammen": [
+  "flame -0.130 1.063 0.150",
+  "flame 0.110 1.084 0.000",
+  "flame -0.010 1.077 -0.120"
+ ]
+}

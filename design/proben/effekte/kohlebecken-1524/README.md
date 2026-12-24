@@ -1,5 +1,8 @@
 # Kohlebecken: Feuer und Glut (#1524)
 
+**Runde 2** (Urteil: Fassung A mit Nacharbeit, aufliegende Kohlen, neue Glut) liegt in [runde2/](runde2/README.md). Die
+Beschreibung unten ist der Stand der Runde 1.
+
 Effekt-Probestück für das angenommene Modell `kohlebecken.glb` (Props-Paket 2, Runde 2). Das Modell bleibt unverändert.
 Ohne Effekt liest sich die Glut als Gold, also als Beute. Zwei Fassungen, aufgenommen im Spiel-Renderer (Laterne, Nebel,
 15-Bit-Muster), daneben der Kerzenständer (#1419), ein Silberfund und ein goldener Schlüssel.

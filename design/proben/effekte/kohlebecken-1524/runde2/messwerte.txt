@@ -1,0 +1,110 @@
+PROBE size 2m alt flame texel 17 mm, height of 15 texels: 24.6..41.0 px
+PROBE size 2m alt flame texel 17 mm, width of 9 texels: 14.8..24.6 px
+PROBE size 2m alt flame texel 18 mm, height of 15 texels: 29.1..48.5 px
+PROBE size 2m alt flame texel 18 mm, width of 9 texels: 17.5..29.1 px
+PROBE size 2m alt flame texel 20 mm, height of 15 texels: 30.6..50.9 px
+PROBE size 2m alt flame texel 20 mm, width of 9 texels: 18.3..30.6 px
+PROBE size 2m alt smoke puff a: 0.0..33.2 px
+PROBE size 2m alt spark height a: 2.0..4.8 px
+PROBE size 2m alt spark width a: 2.0..2.3 px
+PROBE size 2m neu flame texel 20 mm, height of 15 texels: 28.9..48.2 px
+PROBE size 2m neu flame texel 20 mm, width of 9 texels: 17.4..28.9 px
+PROBE size 2m neu flame texel 22 mm, height of 15 texels: 34.6..57.7 px
+PROBE size 2m neu flame texel 22 mm, width of 9 texels: 20.8..34.6 px
+PROBE size 2m neu flame texel 24 mm, height of 15 texels: 35.9..59.9 px
+PROBE size 2m neu flame texel 24 mm, width of 9 texels: 21.6..35.9 px
+PROBE size 2m neu smoke puff neu: 0.0..33.2 px
+PROBE size 2m neu spark height neu: 2.0..5.0 px
+PROBE size 2m neu spark width neu: 2.0..2.4 px
+PROBE size 8m alt flame texel 17 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m alt flame texel 17 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m alt flame texel 18 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m alt flame texel 18 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m alt flame texel 20 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m alt flame texel 20 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m alt smoke puff a: 0.0..7.0 px
+PROBE size 8m alt spark height a: 2.0..4.0 px
+PROBE size 8m alt spark width a: 2.0..2.0 px
+PROBE size 8m neu flame texel 20 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m neu flame texel 20 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m neu flame texel 22 mm, height of 15 texels: 15.0..15.0 px
+PROBE size 8m neu flame texel 22 mm, width of 9 texels: 9.0..9.0 px
+PROBE size 8m neu flame texel 24 mm, height of 15 texels: 15.0..15.4 px
+PROBE size 8m neu flame texel 24 mm, width of 9 texels: 9.0..9.2 px
+PROBE size 8m neu smoke puff neu: 0.0..7.0 px
+PROBE size 8m neu spark height neu: 2.0..4.0 px
+PROBE size 8m neu spark width neu: 2.0..2.0 px
+PROBE size ghul alt flame texel 17 mm, height of 15 texels: 18.5..30.9 px
+PROBE size ghul alt flame texel 17 mm, width of 9 texels: 11.1..18.5 px
+PROBE size ghul alt flame texel 18 mm, height of 15 texels: 21.3..35.5 px
+PROBE size ghul alt flame texel 18 mm, width of 9 texels: 12.8..21.3 px
+PROBE size ghul alt flame texel 20 mm, height of 15 texels: 22.8..38.0 px
+PROBE size ghul alt flame texel 20 mm, width of 9 texels: 13.7..22.8 px
+PROBE size ghul alt smoke puff a: 0.0..22.7 px
+PROBE size ghul alt spark height a: 2.0..4.0 px
+PROBE size ghul alt spark width a: 2.0..2.0 px
+PROBE size ghul neu flame texel 20 mm, height of 15 texels: 22.0..36.6 px
+PROBE size ghul neu flame texel 20 mm, width of 9 texels: 13.2..22.0 px
+PROBE size ghul neu flame texel 22 mm, height of 15 texels: 25.5..42.5 px
+PROBE size ghul neu flame texel 22 mm, width of 9 texels: 15.3..25.5 px
+PROBE size ghul neu flame texel 24 mm, height of 15 texels: 27.0..45.1 px
+PROBE size ghul neu flame texel 24 mm, width of 9 texels: 16.2..27.0 px
+PROBE size ghul neu smoke puff neu: 0.0..22.7 px
+PROBE size ghul neu spark height neu: 2.0..4.0 px
+PROBE size ghul neu spark width neu: 2.0..2.0 px
+PROBE size nah alt flame texel 17 mm, height of 15 texels: 38.5..64.1 px
+PROBE size nah alt flame texel 17 mm, width of 9 texels: 23.1..38.5 px
+PROBE size nah alt flame texel 18 mm, height of 15 texels: 46.3..77.1 px
+PROBE size nah alt flame texel 18 mm, width of 9 texels: 27.8..46.3 px
+PROBE size nah alt flame texel 20 mm, height of 15 texels: 50.4..84.0 px
+PROBE size nah alt flame texel 20 mm, width of 9 texels: 30.2..50.4 px
+PROBE size nah alt smoke puff a: 0.0..75.5 px
+PROBE size nah alt spark height a: 3.2..8.5 px
+PROBE size nah alt spark width a: 3.1..4.3 px
+PROBE size nah neu flame texel 20 mm, height of 15 texels: 44.2..73.7 px
+PROBE size nah neu flame texel 20 mm, width of 9 texels: 26.5..44.2 px
+PROBE size nah neu flame texel 22 mm, height of 15 texels: 53.4..89.1 px
+PROBE size nah neu flame texel 22 mm, width of 9 texels: 32.1..53.4 px
+PROBE size nah neu flame texel 24 mm, height of 15 texels: 58.0..96.6 px
+PROBE size nah neu flame texel 24 mm, width of 9 texels: 34.8..58.0 px
+PROBE size nah neu smoke puff neu: 0.0..75.5 px
+PROBE size nah neu spark height neu: 2.8..8.6 px
+PROBE size nah neu spark width neu: 2.7..4.2 px
+PROBE size seite alt flame texel 17 mm, height of 15 texels: 40.8..68.0 px
+PROBE size seite alt flame texel 17 mm, width of 9 texels: 24.5..40.8 px
+PROBE size seite alt flame texel 18 mm, height of 15 texels: 42.4..70.7 px
+PROBE size seite alt flame texel 18 mm, width of 9 texels: 25.5..42.4 px
+PROBE size seite alt flame texel 20 mm, height of 15 texels: 53.8..89.7 px
+PROBE size seite alt flame texel 20 mm, width of 9 texels: 32.3..53.8 px
+PROBE size seite alt smoke puff a: 0.0..71.3 px
+PROBE size seite alt spark height a: 3.2..8.5 px
+PROBE size seite alt spark width a: 3.2..4.2 px
+PROBE size seite neu flame texel 20 mm, height of 15 texels: 47.6..79.4 px
+PROBE size seite neu flame texel 20 mm, width of 9 texels: 28.6..47.6 px
+PROBE size seite neu flame texel 22 mm, height of 15 texels: 48.5..80.8 px
+PROBE size seite neu flame texel 22 mm, width of 9 texels: 29.1..48.5 px
+PROBE size seite neu flame texel 24 mm, height of 15 texels: 62.8..104.7 px
+PROBE size seite neu flame texel 24 mm, width of 9 texels: 37.7..62.8 px
+PROBE size seite neu smoke puff neu: 0.0..71.3 px
+PROBE size seite neu spark height neu: 3.2..8.6 px
+PROBE size seite neu spark width neu: 3.1..4.1 px
+PROBE effect triangles 2m alt: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles 2m neu: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles 8m alt: up to 534 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles 8m neu: up to 534 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles nah alt: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles nah neu: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles seite alt: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles seite neu: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles ghul alt: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE effect triangles ghul neu: up to 714 per picture (flames, sparks, smoke, candle flames)
+PROBE triangles brazier 498
+STATS {"dreiecke": 498, "knoten": {"stand": 132, "bowl": 156, "coals": 210}, "ppm": 64.0, "farben": 18, "masse": [0.94, 1.23, 0.93], "brocken": 13, "atlas": [256, 256], "kohle_texel": 6890, "anteil_dunkel": [0.441, 0.449], "anteil_glut5_und_6": [0.149, 0.162], "flammen": ["flame -0.130 1.063 0.150", "flame 0.110 1.084 0.000", "flame -0.010 1.077 -0.120"]}
+BILD becken_2m_alt {"helles_gold_px": {"min": 384, "mittel": 515, "max": 589}, "rotorange_px": {"min": 6913, "mittel": 8105, "max": 9436}, "blutrot_px": {"min": 0, "mittel": 0, "max": 0}}
+BILD becken_2m_neu {"helles_gold_px": {"min": 306, "mittel": 452, "max": 684}, "rotorange_px": {"min": 7194, "mittel": 8528, "max": 10342}, "blutrot_px": {"min": 0, "mittel": 0, "max": 0}}
+BILD boden_helligkeit_alt {"min": 95.5, "mittel": 97.8, "max": 100.2}
+BILD wand_helligkeit_alt {"min": 114.6, "max": 121.8}
+BILD lichtfaktor_alt {"min": 0.893, "max": 1.108}
+BILD boden_helligkeit_neu {"min": 96.1, "mittel": 97.5, "max": 99.1}
+BILD wand_helligkeit_neu {"min": 111.8, "max": 124.5}
+BILD lichtfaktor_neu {"min": 0.785, "max": 1.216}
