@@ -1,0 +1,30 @@
+Fassung A
+  in den Stein (tiefer als in Ruhe): 0.0 cm ; neue Dreieckspaare Teil/Rahmen: 31, davon der innerste Schnittpunkt bei |x| 0.809 m (Laibung 0,865)
+  tiefste Ecke über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.13 m
+  Schloss in Kasten/Riegel (neu): 0.0 cm
+  Weg frei (lichte Breite ab 0.8 m): Tick 104 = 1.73 s bei 64 Grad; am Ende 1.38 m
+Fassung B
+  in den Stein (tiefer als in Ruhe): 0.0 cm ; neue Dreieckspaare Teil/Rahmen: 34, davon der innerste Schnittpunkt bei |x| 0.809 m (Laibung 0,865)
+  tiefste Ecke über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.13 m
+  Schloss in Kasten/Riegel (neu): 0.0 cm
+  Weg frei (lichte Breite ab 0.8 m): Tick 130 = 2.17 s bei 64 Grad; am Ende 1.38 m
+Gegenprobe 1: Achse auf den Angelrollen (Vorderseite), Schwung vom Spieler weg
+  in den Stein (tiefer als in Ruhe): 18.3 cm (leaf, Tick 122, x 0.93 y 2.62 z -0.14); neue Dreieckspaare Teil/Rahmen: 654, davon der innerste Schnittpunkt bei |x| 0.649 m (Laibung 0,865)
+  tiefste Ecke über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.13 m
+  Schloss in Kasten/Riegel (neu): 0.0 cm
+  Weg frei (lichte Breite ab 0.8 m): Tick 100 = 1.67 s bei 59 Grad; am Ende 1.50 m
+Gegenprobe 2: Drehpunkt des Knotens `leaf` (x 0,73) wie im Modell
+  in den Stein (tiefer als in Ruhe): 7.9 cm (leaf, Tick 122, x 0.76 y 2.73 z -0.14); neue Dreieckspaare Teil/Rahmen: 147, davon der innerste Schnittpunkt bei |x| 0.637 m (Laibung 0,865)
+  tiefste Ecke über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.19 m
+  Schloss in Kasten/Riegel (neu): 0.0 cm
+  Weg frei (lichte Breite ab 0.8 m): Tick 104 = 1.73 s bei 64 Grad; am Ende 1.34 m
+Gegenprobe 3: Schwung zum Spieler hin (wie die Angelrollen es vorgeben)
+  in den Stein (tiefer als in Ruhe): 4.3 cm (leaf, Tick 122, x 0.91 y 0.29 z 0.06); neue Dreieckspaare Teil/Rahmen: 46, davon der innerste Schnittpunkt bei |x| 0.800 m (Laibung 0,865)
+  tiefste Ecke über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 1.74 m
+  Schloss in Kasten/Riegel (neu): 0.0 cm
+  Weg frei (lichte Breite ab 0.8 m): Tick 101 = 1.68 s bei 60 Grad; am Ende 1.44 m
