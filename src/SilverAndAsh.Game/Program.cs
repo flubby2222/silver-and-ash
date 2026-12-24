@@ -282,6 +282,15 @@ static void RunGame(
     var screenPainter = start.ScreenPainter;
     var events = start.Events;
 
+#if DEBUG
+    // PROBE, NOT FOR MAIN (issue #1524): the coal brazier, only in a hidden window.
+    if (photos is { Hidden: true } && SilverAndAsh.Game.Probe.BrazierProbe.Requested)
+    {
+        SilverAndAsh.Game.Probe.BrazierProbe.Run(start, look, photos.Folder);
+        return;
+    }
+#endif
+
     // Photo, clip, bench and smoke mode (--photo, --clip, --bench, --smoke): the scenes are taken, then the game ends.
     if (photos is not null)
     {

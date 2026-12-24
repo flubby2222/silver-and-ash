@@ -31,6 +31,13 @@ uniform float muzzleReach;     // metres: where the light of the shot has died a
 uniform vec4 strikeLight;      // the light of a bullet strike in stone (issue #858): xyz where, w how strong (0: none; BulletStrike.LightStrengthAt)
 uniform float strikeReach;     // metres: where the light of the strike has died away (BulletStrike.LightReach)
 
+// PROBE, NOT FOR MAIN (issues #1419, #1524): fixed warm lights (candles, a coal brazier). Without them (probeCount 0)
+// nothing changes.
+uniform vec4 probeLight[16];   // xyz where, w how strong
+uniform vec4 probeShape[16];   // x reach in metres, y rim ratio of a bowl under the flames (0: none), zw unused
+uniform int probeCount;
+uniform float probeWrap;       // 0..1: how little the facing of a surface counts (the candle's own wax and stand)
+
 // Picture variants (issue #234, decision record 0010). Variant 1 - the game as it is - has both switched off.
 uniform int quantize;          // 1: rasterise the colour to 5 bits per channel with the dot pattern
 uniform int patternFade;       // 1: no fog - pixels are left out after the dot pattern between fadeStart and fadeEnd
@@ -83,6 +90,32 @@ vec3 strikeGlow(vec3 colour)
     float left = clamp(1.0 - distance(fragPosition, strikeLight.xyz) / strikeReach, 0.0, 1.0);
     float fall = floor(left * left * 8.0 + 0.5) / 8.0;
     return colour * strikeLight.w * fall * vec3(1.0, 0.794, 0.299);
+}
+
+// The warm light of candles and fire: a share of the surface's own colour in the gold of Messing 5, falling off smoothly
+// (the 15-bit pattern breaks it up - no stepped rings). Only surfaces that face the light get it. Below a bowl the
+// floor lies partly in its shadow: what the rim hides from the flames gets only half of the light, with a soft edge.
+vec3 probeGlow(vec3 colour)
+{
+    vec3 normal = normalize(cross(dFdx(fragPosition), dFdy(fragPosition)));
+    float sum = 0.0;
+    for (int i = 0; i < probeCount; i++)
+    {
+        vec3 toLight = probeLight[i].xyz - fragPosition;
+        float d = max(length(toLight), 0.001);
+        float left = clamp(1.0 - d / probeShape[i].x, 0.0, 1.0);
+        float facing = mix(smoothstep(-0.02, 0.45, dot(normal, toLight / d)), 1.0, probeWrap);
+        float shade = 1.0;
+        if (probeShape[i].y > 0.0 && toLight.y > 0.05)
+        {
+            float ratio = length(toLight.xz) / toLight.y;
+            shade = mix(0.5, 1.0, smoothstep(probeShape[i].y * 0.65, probeShape[i].y * 1.45, ratio));
+        }
+
+        sum += probeLight[i].w * left * left * (3.0 - 2.0 * left) * facing * shade;
+    }
+
+    return colour * min(sum, 1.2) * vec3(1.0, 0.794, 0.299);
 }
 
 void main()
@@ -148,6 +181,11 @@ void main()
 
     vec3 lit = surface * colDiffuse.rgb * lantern;
     vec3 color = mix(lit, fogColor, fog);
+    if (probeCount > 0)
+    {
+        color += probeGlow(surface * colDiffuse.rgb) * (1.0 - fog);
+    }
+
     if (muzzleLight.w > 0.0)
     {
         color += muzzleGlow(surface * colDiffuse.rgb) * (1.0 - fog);
