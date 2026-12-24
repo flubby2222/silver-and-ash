@@ -60,6 +60,13 @@ internal sealed class RunEvents
             session.ShardView.Start(unlock, session.GameWorld.Ticks);
         }
 
+        // The bats' postures count in ticks (issue #1482): after the events, which name the shots; not while the world
+        // stands still.
+        if (worldWentOn)
+        {
+            session.BatView.Tick(session.GameWorld.Bats);
+        }
+
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
         session.ScreenEffects.Tick(session.Player);
 
