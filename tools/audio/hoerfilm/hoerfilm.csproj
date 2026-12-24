@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Film tool only: built by hoerfilm.py into tmp/, never part of the game or the solution. -->
+  <PropertyGroup>
+    <AssemblyName>Hoerfilm</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SilverAndAsh.Core" HintPath="$(CoreDll)" Private="false" />
+  </ItemGroup>
+</Project>
