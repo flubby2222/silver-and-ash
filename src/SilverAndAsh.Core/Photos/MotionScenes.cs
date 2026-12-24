@@ -223,7 +223,7 @@ public static class MotionScenes
         ThrowingKnivesScenes.AcrossNear(),
         ThrowingKnivesScenes.AtRunningGhoul(),
         .. WeaponPictureScenes.Clips(),
-        new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (2 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
+        new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (4 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
             studio =>
             {
                 var world = studio.Arena('G', 8);
@@ -240,7 +240,12 @@ public static class MotionScenes
         new("ghoul-marked-3s", "A ghoul 8 m away marked, the whole mark and three ticks after: the stripes of the ring wander round the figure, and with the last tick the ring is gone (issue #890).",
             studio =>
             {
-                var world = studio.Arena('G', 8);
+                // A mark of 3 s, shorter than the game's: the clip only has to show the ring wander and go.
+                var short3s = studio.Balance with
+                {
+                    StatusEffects = studio.Balance.StatusEffects with { Marked = studio.Balance.StatusEffects.Marked with { Seconds = 3f } },
+                };
+                var world = studio.Arena('G', 8, balance: short3s);
                 world.ApplyStatus(world.Ghouls[0], StatusKind.Marked, world.Player);
                 return new PhotoSetup(world) { Ticks = world.Ghouls[0].Status.Get(StatusKind.Marked)!.Value.TicksLeft + 3 };
             }),
