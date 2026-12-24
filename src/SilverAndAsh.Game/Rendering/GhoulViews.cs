@@ -172,8 +172,9 @@ internal sealed class GhoulAnimation
 /// <summary>
 /// The ghoul as the grafikdesigner modelled it (assets/models/ghoul.glb): a gaunt human crawling on all fours, its
 /// parts turned by code (<see cref="GhoulPose"/>). Crawling, the arms reach forward in turn and the legs push; winding
-/// up, it rears up around the hip, lifts its arms and opens its jaw wide (the warning to step away); the blow throws
-/// the torso and arms forward. It flashes when hit (blood red for a headshot) and flinches back. It dies one of three deaths
+/// up, it rears up around the hip, lifts its arms and opens its jaw wide (the warning to step away); the blow slams the
+/// claws to the floor, it lies open and pants, then pushes back up (<see cref="GhoulStrikes"/>, issue #1481). It flashes
+/// when hit (blood red for a headshot) and flinches back. It dies one of three deaths
 /// (<see cref="GhoulDeaths"/>, issue #1480); without their table it sinks and rolls onto its side as the placeholder does.
 /// While it winds up, two small boxes in its eye sockets glow blood red (issue #447); they turn with the head.
 /// </summary>
@@ -192,6 +193,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private static readonly Matrix4x4[] StrongEyeBoxes = EyeBoxesInFigure(StrongHeadCentre, StrongHeadScale);
 
     private readonly GhoulAnimations _animations = new();
+    private readonly GhoulStrikes _strikes = new();
     private readonly int _head = IndexOfHead(ordinaryModel);
     private readonly int _strongHead = strongModel is null ? -1 : IndexOfHead(strongModel);
     private readonly Matrix4x4[] _turns = new Matrix4x4[GhoulPose.Parts.Count];
@@ -206,7 +208,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
 
     public void Update(HitStop hold) => _animations.Update(hold);
 
-    public GhoulMotion? GaitOf(int ghoulId) => _animations.GaitOf(ghoulId);
+    public GhoulMotion? GaitOf(int ghoulId) =>
+        _animations.GaitOf(ghoulId) is { } gait ? gait with { Shown = _strikes.ShownOf(ghoulId) } : null;
 
     public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level)
     {
@@ -214,6 +217,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         if (ghoul.IsGone)
         {
             deaths.Forget(ghoul.Id);
+            _strikes.Forget(ghoul.Id);
             return;
         }
 
@@ -224,27 +228,18 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var eyeBoxes = strong ? StrongEyeBoxes : EyeBoxes;
         var eyeSize = strong ? EyeSize * StrongHeadScale : EyeSize;
 
-        // The parts: crawling, winding up and the blow (GhoulPose, tested in Core).
-        var motion = new GhoulMotion(ghoul.WindUpProgress, state.Lunge, state.CrawlPhase, state.Crawl);
-        GhoulPose.Turns(motion, _turns);
-        var sway = GhoulPose.Sway(motion);
+        // The parts: crawling, winding up, the blow and the rest after it (GhoulStrikes, tested in Core).
+        var motion = new GhoulMotion(ghoul.WindUpProgress, 0f, state.CrawlPhase, state.Crawl);
+        var posture = _strikes.Show(ghoul, motion, state.Seconds);
+        posture.Turns(_turns);
 
-        // The whole figure, as the placeholder: the blow carries it forward; a hit jerks it back and up a little;
-        // dead without a fall of its own it sinks and rolls onto its side. Then turned to where it faces and put where it is.
-        var flinch = state.EasedFlinch;
-        var collapse = state.EasedCollapse;
+        // The whole figure: the pose carries it forward, a hit jerks it back and up a little; dead without a fall of its
+        // own it sinks and rolls onto its side. Then turned to where it faces and put where it is.
         var place =
             Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
             Matrix4x4.CreateTranslation(shownPosition);
-        var figure =
-            Matrix4x4.CreateRotationY(Deg(sway.RootYaw)) *
-            Matrix4x4.CreateTranslation(0f, sway.RootLift, 0f) *
-            Matrix4x4.CreateRotationX(Deg(HitReaction.FlinchPitchDegrees * flinch)) *
-            Matrix4x4.CreateTranslation(0f, 0f, 0.25f * state.Lunge) *
-            Matrix4x4.CreateRotationZ(Deg(75f * collapse)) *
-            Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -HitReaction.FlinchBack * flinch) *
-            place;
+        var figure = posture.Figure(state.EasedFlinch, state.EasedCollapse) * place;
 
         if (!ghoul.IsDead)
         {
