@@ -188,6 +188,7 @@ inventory-items | ticks 1 menu None ---I- | The equipment page with every item c
 inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).
 map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
 map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
+map-doors | ticks 1 menu None ---I- | The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).
 menu-title | ticks 1 menu Title ----- | The title screen: Start, Settings, Quit (issue #349).
 menu-pause | ticks 1 menu Pause ----- | The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).
 menu-settings | ticks 1 menu Settings ----- | The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).
