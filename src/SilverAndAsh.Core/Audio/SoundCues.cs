@@ -1049,6 +1049,17 @@ public sealed class SoundCues
     }
 
     /// <summary>
+    /// The same with the events as this player hears them: the hits of the axe with its impact (<see cref="HeldBlows"/>, issue #1541).
+    /// <paramref name="blows"/> has read the last tick of <paramref name="world"/>.
+    /// </summary>
+    public IReadOnlyList<SoundCue> For(GameWorld world, HeldBlows blows, SoundPack pack, SoundListener listener)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(blows);
+        return world.Ticks == _tick ? [] : Placed(blows.Heard, pack, listener, world.Balance.Hearing, world.Ticks, world.Balance, blows.SilentSwing);
+    }
+
+    /// <summary>
     /// The charge sounds that play and have not yet reached their end mark (issue #776): the game holds them while the
     /// world stands still (menu, lost focus), so their thump still falls on the full charge.
     /// </summary>
@@ -1082,14 +1093,15 @@ public sealed class SoundCues
     }
 
     private List<SoundCue> Placed(
-        IEnumerable<GameEvent> events, SoundPack pack, SoundListener listener, HearingBalance hearing, long tick, Balance balance)
+        IEnumerable<GameEvent> events, SoundPack pack, SoundListener listener, HearingBalance hearing, long tick, Balance balance,
+        GameEvent? silent = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(hearing);
         return Cues(
             events.Where(gameEvent => SoundBoard.IsInEarshot(gameEvent, listener.Ears)),
             pack,
-            gameEvent => Hearing.MixFor(gameEvent, listener, hearing),
+            gameEvent => ReferenceEquals(gameEvent, silent) ? default : Hearing.MixFor(gameEvent, listener, hearing),
             tick,
             balance);
     }
