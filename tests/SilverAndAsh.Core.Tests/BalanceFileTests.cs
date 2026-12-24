@@ -725,10 +725,10 @@ public class BalanceFileTests
     public void Levels_may_have_no_treasure_rooms_and_treasure_rooms_no_chests()
     {
         var result = BalanceFile.Parse("""
-            { "layout": { "treasureRooms": 0, "lockedTreasureRooms": 0 }, "chests": { "treasureChestsMin": 0, "treasureChestsMax": 0 } }
+            { "layout": { "treasureRooms": 0 }, "chests": { "treasureChestsMin": 0, "treasureChestsMax": 0 } }
             """);
 
-        Assert.Equal(0, result.Balance.Layout.TreasureRooms + result.Balance.Layout.LockedTreasureRooms);
+        Assert.Equal(0, result.Balance.Layout.TreasureRooms);
         Assert.Equal(0, result.Balance.Chests.TreasureChestsMax);
         Assert.Empty(result.Warnings);
     }
