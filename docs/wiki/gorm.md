@@ -42,7 +42,7 @@ Danach steht er in jedem Fall `balance:gorm.chargeRecoverTime` lang still (in Ph
 
 ### Trefferzonen und Schaden an Gorm
 
-Vorn oben sitzt sein Kopf. Während des Hammerschlags und bei steckender Keule beugt er sich vor; dann hängt zusätzlich ein Kopf-Körper vor ihm, den auch Schüsse treffen ([Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), `CrouchHead`). Kopftreffer mit Fernkampfwaffen zählen mit `balance:gorm.headMultiplier` (siehe [Waffen](waffen.md)). Rückstoß gibt es nicht ([Trefferzustände](trefferzustaende.md)). Sein Leben: `balance:gorm.maxHealth`.
+Vorn oben sitzt sein Kopf. Während Hammer, Kettenschwung und Hakenwurf bewegt sich der Kopf mit der Haltung; dann zählt ein eigener Kopf-Körper dort, wo der Kopf gezeichnet ist, den auch Schüsse und Messer treffen ([Gorm.Head.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Head.cs), `AttackHead`; Stützwerte in [GormHeadTrack.cs](../../src/SilverAndAsh.Core/Gameplay/GormHeadTrack.cs)). Kopftreffer mit Fernkampfwaffen zählen mit `balance:gorm.headMultiplier` (siehe [Waffen](waffen.md)). Rückstoß gibt es nicht ([Trefferzustände](trefferzustaende.md)). Sein Leben: `balance:gorm.maxHealth`.
 
 ## Beute (ist so)
 
