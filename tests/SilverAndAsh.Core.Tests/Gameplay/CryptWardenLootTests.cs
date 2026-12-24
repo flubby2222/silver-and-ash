@@ -60,6 +60,9 @@ public class CryptWardenLootTests
         var warden = world.CryptWardens[0];
         warden.TakeDamage(warden.MaxHealth - 1, []);
 
+        // The number the issue names: the other tests count with the constant, this one says which it is.
+        Assert.Equal(38, Delay);
+
         // The blade from the front does at least one point: the death happens inside a tick, before the loot's step.
         var died = DieBy(world, PlayerInput.None with { Melee = true });
 
