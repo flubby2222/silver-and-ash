@@ -186,8 +186,22 @@ internal sealed partial class FightBot
         new(new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z), enemy.Body.Radius, null);
 
     // Free for the retreat: a straight way to the point, no wall, no step up.
-    private bool IsFree(Player player, Vector2 end) => Pathfinder.CanWalkStraight(
-        _world.Level, player.Position, new Vector3(end.X, player.Position.Y, end.Y), BodySizes.Player.Radius);
+    private bool IsFree(Player player, Vector2 end) =>
+        IsFreeWay(_world.Level, player.Position, new Vector3(end.X, player.Position.Y, end.Y));
+
+    // The check looks at the corners of a square round the body, which reach farther than the round body: beside the
+    // corner of a wall it would fail where the player stands, and every way with it. Then the square inside the body
+    // is looked at.
+    internal static bool IsFreeWay(Level level, Vector3 from, Vector3 to)
+    {
+        var radius = BodySizes.Player.Radius;
+        if (!Pathfinder.CanWalkStraight(level, from, from, radius))
+        {
+            radius *= MathF.Sqrt(0.5f);
+        }
+
+        return Pathfinder.CanWalkStraight(level, from, to, radius);
+    }
 
     private void UpdateRoom()
     {

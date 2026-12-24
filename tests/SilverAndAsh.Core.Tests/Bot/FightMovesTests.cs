@@ -282,6 +282,20 @@ public class FightMovesTests
         Assert.Equal(blocked, FightBot.RunsInto(Vector2.Zero, new Vector2(x, z), distance, foe));
     }
 
+    // Diagonally off a pillar's corner the round body is clear of it, the square round the body is not (issue #1514):
+    // without this every way counted as a wall and the bot stood still under Gorm's charge.
+    [Fact]
+    public void BesideTheCornerOfAWall_TheWaysAway_AreFree()
+    {
+        var level = LevelParser.Parse("#####\n#.P.#\n#.#.#\n#...#\n#####");
+        var beside = new Vector3(3.7f, 0f, 3.7f);
+
+        Assert.True(FightBot.IsFreeWay(level, beside, new Vector3(2.5f, 0f, 3.7f)));
+        Assert.True(FightBot.IsFreeWay(level, beside, new Vector3(3.7f, 0f, 2.5f)));
+        Assert.False(FightBot.IsFreeWay(level, beside, new Vector3(5f, 0f, 5f)));
+        Assert.False(FightBot.IsFreeWay(level, new Vector3(3f, 0f, 3f), new Vector3(1.5f, 0f, 3f)));
+    }
+
     [Fact]
     public void ADodgeWithoutAWalkingDirection_DoesNotGoForward()
     {
