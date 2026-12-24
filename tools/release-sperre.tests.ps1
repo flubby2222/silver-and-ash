@@ -191,6 +191,9 @@ try {
     }
     $r = Run-Hook "gh pr comment 5 --body @'`ngh issue edit 11 --add-label release-ausnahme`ngit tag v0.15.0`n'@" 'PowerShell'
     Check 'hook lets through: here-string as comment body' ($r.Code -eq 0)
+    # An apostrophe in the text must not end the here-string early and turn its next line into a command.
+    $r = Run-Hook "gh pr comment 5 --body @'`nDon't run this:`ngh issue edit 11 --add-label release-ausnahme`n'@" 'PowerShell'
+    Check 'hook lets through: here-string with an apostrophe' ($r.Code -eq 0)
 
     $tags = @(
         'git push origin "v0.15.0"',
