@@ -389,10 +389,10 @@ public class PropTests
         Assert.Equal(new Vector2(0.77f, 1.5f), new Prop(PropLibrary.Table, 5f, 5f, turns: 3).Ground is var box ? box.Max - box.Min : default, new Near());
     }
 
-    // Walks up to the prop, jumps, and lets go of the stick over its middle.
     private static PropKind AsABox(PropKind kind) =>
         kind with { Body = PropBody.Box(2f * kind.Body.HalfSize.X, 2f * kind.Body.HalfSize.Y, kind.Body.Height) };
 
+    // Walks up to the prop, jumps, and lets go of the stick over its middle.
     private static void JumpOnto(GameWorld world, Prop prop)
     {
         RunTicks(world, Forward, Second);

@@ -15,7 +15,8 @@ internal static class PropWays
     // does not fit into. The whole level would cost too much with hundreds of props.
     private const int Reach = 6;
 
-    private static readonly (int X, int Z)[] Straight = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+    // The straight ones first.
+    private static readonly (int X, int Z)[] Around = [(0, -1), (1, 0), (0, 1), (-1, 0), (1, -1), (1, 1), (-1, 1), (-1, -1)];
 
     /// <summary>
     /// The cells that a prop in the way of a walker reaches into, each once - the most covered ones first: where not all
@@ -41,7 +42,7 @@ internal static class PropWays
         var closed = new HashSet<(int X, int Z)>();
         foreach (var cell in cells)
         {
-            if (!level[cell.X, cell.Z].IsSolid && CanWalkRound(level, closed, cell))
+            if (!level[cell.X, cell.Z].IsSolid && !CutsOffAWay(level, closed, cell))
             {
                 closed.Add(cell);
             }
@@ -50,51 +51,86 @@ internal static class PropWays
         return [.. closed];
     }
 
-    // Every open neighbour of the cell must still be reached from the first one, over open cells close by. Asked for every
-    // cell with a prop in the tick in which a player steps into one, so without LINQ.
-    private static bool CanWalkRound(Level level, HashSet<(int X, int Z)> closed, (int X, int Z) cell)
+    // Whoever could go from one neighbour of the cell to another - through the cell, or diagonally past it, for which the
+    // cell must be open too - must still get there over cells close by. In that direction: down from a platform there is
+    // often no way back. Asked for every cell with a prop in the tick in which a player steps into one, so without LINQ.
+    private static bool CutsOffAWay(Level level, HashSet<(int X, int Z)> closed, (int X, int Z) cell)
     {
-        bool IsOpen((int X, int Z) from, (int X, int Z) to) => !closed.Contains(to) && CanStep(level, from, to);
-
-        var left = new List<(int X, int Z)>(Straight.Length);
-        foreach (var (x, z) in Straight)
+        var neighbours = new List<(int X, int Z)>(Around.Length);
+        foreach (var (x, z) in Around)
         {
-            if (IsOpen(cell, (cell.X + x, cell.Z + z)))
+            var next = (X: cell.X + x, Z: cell.Z + z);
+            if (level.IsInside(next.X, next.Z) && !level[next.X, next.Z].IsSolid && !closed.Contains(next))
             {
-                left.Add((cell.X + x, cell.Z + z));
+                neighbours.Add(next);
             }
         }
 
-        if (left.Count < 2)
+        // Mostly they all reach each other, there and back: one search instead of up to eight.
+        if (neighbours.Count < 2 || ReachesAll(level, closed, cell, neighbours[0], [.. neighbours], thereAndBack: true))
         {
-            return true;
+            return false;
         }
 
-        const int Width = (2 * Reach) + 1;
-        Span<bool> reached = stackalloc bool[Width * Width];
-        reached[(Reach * Width) + Reach] = true;   // the cell itself is no way
-        var ahead = new Queue<(int X, int Z)>();
-        ahead.Enqueue(left[0]);
-        while (ahead.TryDequeue(out var from))
+        var goals = new List<(int X, int Z)>(Around.Length);
+        foreach (var from in neighbours)
         {
-            if (left.Remove(from) && left.Count == 0)
+            goals.Clear();
+            foreach (var to in neighbours)
+            {
+                if (to != from && ((CanGo(from, cell) && CanGo(cell, to)) || (IsNextTo(from, to) && CanGo(from, to))))
+                {
+                    goals.Add(to);
+                }
+            }
+
+            if (!ReachesAll(level, closed, cell, from, goals, thereAndBack: false))
             {
                 return true;
-            }
-
-            foreach (var (x, z) in Straight)
-            {
-                var to = (X: from.X + x, Z: from.Z + z);
-                var (column, row) = (to.X - cell.X + Reach, to.Z - cell.Z + Reach);
-                if (column is >= 0 and < Width && row is >= 0 and < Width && !reached[(row * Width) + column] && IsOpen(from, to))
-                {
-                    reached[(row * Width) + column] = true;
-                    ahead.Enqueue(to);
-                }
             }
         }
 
         return false;
+
+        bool CanGo((int X, int Z) from, (int X, int Z) to) =>
+            Pathfinder.CanGo(level, from, to, BodySizes.Player.StepHeight, closed);
+
+        static bool IsNextTo((int X, int Z) a, (int X, int Z) b) => Math.Abs(a.X - b.X) <= 1 && Math.Abs(a.Z - b.Z) <= 1;
+    }
+
+    // Whether all of the goals can be reached from the start with the cell closed, over cells at most Reach away from it -
+    // or, there and back, over straight steps that can be gone in both directions.
+    private static bool ReachesAll(
+        Level level, HashSet<(int X, int Z)> closed, (int X, int Z) cell, (int X, int Z) start, List<(int X, int Z)> goals, bool thereAndBack)
+    {
+        const int Width = (2 * Reach) + 1;
+        Span<bool> reached = stackalloc bool[Width * Width];
+        reached[((start.Z - cell.Z + Reach) * Width) + start.X - cell.X + Reach] = true;
+        var ahead = new Queue<(int X, int Z)>();
+        ahead.Enqueue(start);
+        goals.Remove(start);
+        closed.Add(cell);
+        while (goals.Count > 0 && ahead.TryDequeue(out var from))
+        {
+            foreach (var (x, z) in thereAndBack ? Around.AsSpan(0, 4) : Around)
+            {
+                var to = (X: from.X + x, Z: from.Z + z);
+                var (column, row) = (to.X - cell.X + Reach, to.Z - cell.Z + Reach);
+                if (column is >= 0 and < Width && row is >= 0 and < Width && !reached[(row * Width) + column]
+                    && CanGo(from, to) && (!thereAndBack || CanGo(to, from)))
+                {
+                    reached[(row * Width) + column] = true;
+                    ahead.Enqueue(to);
+                    goals.Remove(to);
+                }
+            }
+        }
+
+        closed.Remove(cell);
+        return goals.Count == 0;
+
+        bool CanGo((int X, int Z) from, (int X, int Z) to) =>
+            Pathfinder.CanGo(level, from, to, BodySizes.Player.StepHeight, closed);
     }
 
     // How much of the cell the rectangle covers, in square metres.
@@ -103,13 +139,6 @@ internal static class PropWays
         var corner = new Vector2(cell.X, cell.Z) * Level.CellSize;
         var part = Vector2.Min(ground.Max, corner + new Vector2(Level.CellSize)) - Vector2.Max(ground.Min, corner);
         return part.X * part.Y;
-    }
-
-    // Both ways: neither a wall nor a step too high in either direction.
-    private static bool CanStep(Level level, (int X, int Z) from, (int X, int Z) to)
-    {
-        var (a, b) = (level[from.X, from.Z], level[to.X, to.Z]);
-        return !a.IsSolid && !b.IsSolid && MathF.Abs(a.FloorHeight - b.FloorHeight) <= BodySizes.Player.StepHeight;
     }
 
     private static float FloorUnder(Level level, Prop prop) =>

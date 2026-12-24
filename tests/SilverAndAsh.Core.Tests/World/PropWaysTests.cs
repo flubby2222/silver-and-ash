@@ -188,6 +188,55 @@ public class PropWaysTests
     }
 
     [Fact]
+    public void Down_a_step_there_is_a_way_without_a_way_back()
+    {
+        // The foot of a platform one cannot climb: whoever comes down there has no other way.
+        var foot = LevelParser.Parse("###\n#3#\n#.#\n#P#\n###");
+        Assert.Empty(PropWays.CellsToClose(foot, [(1, 2)]));
+
+        // Beside the foot one can jump down too.
+        Assert.Equal([(1, 2)], PropWays.CellsToClose(LevelParser.Parse("####\n#33#\n#..#\n#P.#\n####"), [(1, 2)]));
+
+        // From 1 (0.25 m) to 2 (0.5 m) one steps diagonally only, past two cells in a pit: no way leads through these cells,
+        // but a wall in one of them would shut the diagonal.
+        var diagonal = LevelParser.Parse("1_\n_2\nP2");
+        Assert.NotNull(Pathfinder.FindPath(diagonal, (0, 0), (1, 1)));
+        Assert.Empty(PropWays.CellsToClose(diagonal, [(1, 0)]));
+    }
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData(".123_")]
+    public void Closing_cells_in_random_halls_leaves_every_way_between_the_others(string floors)
+    {
+        for (var seed = 0; seed < 150; seed++)
+        {
+            // Walls and props at random, and one of the floors in every cell. No prop at the player's start: it stays open.
+            var random = new Random(seed);
+            var size = 5 + random.Next(5);
+            var rows = Enumerable.Range(0, size)
+                .Select(_ => string.Concat(Enumerable.Range(0, size).Select(_ => random.Next(4) == 0 ? '#' : floors[random.Next(floors.Length)])))
+                .ToArray();
+            rows[0] = "P" + rows[0][1..];
+            var map = string.Join('\n', rows);
+            var level = LevelParser.Parse(map);
+            var cells = Enumerable.Range(0, size * size).Select(i => (X: i % size, Z: i / size)).Where(cell => !level[cell.X, cell.Z].IsSolid).ToList();
+
+            var closed = PropWays.CellsToClose(level, cells.Skip(1).Where(_ => random.Next(4) == 0).ToList());
+
+            var after = level.WithCells(closed.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+            var others = cells.Except(closed).ToList();
+            foreach (var from in others)
+            {
+                var to = others[random.Next(others.Count)];
+                Assert.True(
+                    Pathfinder.FindPath(level, from, to) is null || Pathfinder.FindPath(after, from, to) is not null,
+                    $"seed {seed}: no way from {from} to {to} with {string.Join(' ', closed)} closed in\n{map}");
+            }
+        }
+    }
+
+    [Fact]
     public void A_detour_leads_past_the_nearer_corner_and_to_the_goal_itself_where_nothing_stands()
     {
         var level = LevelParser.Parse("P....\n.....\n.....\n.....\n.....").WithProps([new Prop(PropLibrary.Table, 5f, 5f)]);

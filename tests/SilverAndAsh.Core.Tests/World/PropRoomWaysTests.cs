@@ -46,6 +46,7 @@ public class PropRoomWaysTests
         ["dividing wall, on both sides"] = ("#########\n#E......#\n#.....X.#\n######..#\n#.....X.#\n#P......#\n#########", true),
         ["wide passage, in it"] = ("#######\n#..E..#\n#.....#\n##X.###\n#.....#\n#..P..#\n#######", true),
         ["wide passage, before and behind it"] = ("#######\n#..E..#\n#..X..#\n##..###\n#.X...#\n#..P..#\n#######", true),
+        ["platform, at the foot of the only way down"] = ("########\n#E12333#\n######X#\n######.#\n#P.....#\n########", false),
         ["hall, in the middle"] = ("#######\n#E....#\n#..X..#\n#..X..#\n#....P#\n#######", true),
         ["hall, round the player"] = ("#######\n#E....#\n#.....#\n#...X.#\n#...XP#\n#######", true),
     };
