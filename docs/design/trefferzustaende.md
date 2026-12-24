@@ -4,17 +4,17 @@ Issue [#1033](https://github.com/flubby2222/silver-and-ash/issues/1033), Einordn
 
 > **Nachtrag 2026-12-14 (Issue #1173):** Dieses Dokument ist der Stand vom 2026-12-09. Wie die Trefferzustände heute im Spiel sind, steht im [Wiki](../wiki/trefferzustaende.md). Seitdem hat sich geändert: (1) Die Keule schleudert 1,5 m statt 3 m zurück und jeder Gegner hat einen Faktor (#1023). (2) Beim Einschlag hält das Bild kurz an, nur in der Darstellung (#1019, Hit-Stop). (3) Der Stun als Zufallseffekt bleibt unverändert als Statuseffekt; die offene Frage zur Parade ist entschieden, die Parade (#1085) ist durch den Konter (#1087) ersetzt. (4) Das Taumeln als eigener Zustand ist nach dem Grilling vom 2026-12-14 (Issue #1086) geplant, aber noch nicht im Spiel: Die Chance ist die Aufladung des Schlags, nicht mehr nur starke Treffer. Das Armbrust-Skelett, das der Plan als schweren Gegner nennt, ist im Code nur Darstellung und Schaustück, kein Gegner.
 
-> **Nachtrag 2026-12-24 (Combo-Fragerunde, Wortlaut am Issue #1017):** Gilt vor allem, was weiter unten anders steht. Noch nichts davon ist im Spiel.
+> **Nachtrag 2026-12-24 (Combo-Fragerunde, Wortlaut am Issue #1017):** Gilt vor allem, was in diesem Dokument anders steht, auch vor dem Nachtrag vom 2026-12-14 (Punkt 3). Noch nichts davon ist im Spiel.
 >
 > | | Taumeln (#1086) | Stun (#1594) |
 > | --- | --- | --- |
 > | Dauer | 0,3 s | 1,5 s |
 > | Auslöser | nur aufgeladene Schläge, Chance = Ladestand; dazu ein Boon (#1595) | Waffeneffekt, 10 bis 25 % je Treffer |
 > | laufender Angriff | bricht nur beim Ausholen ab (Konter, #1087) | bricht ab |
-> | Schonzeit | 1,5 s | keine; ob nötig, klärt #1088 |
+> | Schonzeit | 1,5 s | vorerst keine: #1594 baut ohne und misst, #1088 legt sie fest |
 > | Gorm | 0,2 s, danach 5 s Schonzeit, kein Konter | hält ihn nicht an: 20 % langsamer für 1,5 s |
 >
-> Die Combo (#1593) löst kein Taumeln aus. Die übrigen Effekte werden ebenfalls stärker, Werte in #1594. Hinfällig sind damit aus Teil B: Taumeln durch Keule und nahe Schrotladung ohne Aufladung und die Schonzeit von 0,5 s.
+> Die Combo (#1593) löst kein Taumeln aus. Die übrigen Effekte werden ebenfalls stärker, Werte in #1594. Hinfällig sind damit aus Teil B: Taumeln durch Keule und nahe Schrotladung ohne Aufladung und die vorgeschlagenen 0,5 s Schonzeit. Die Antwort des Menschen vom 2026-12-09 auf die Frage nach einer Schonzeit nach Betäuben oder Taumeln („Ja, alle Gegner kurz“) gilt weiter.
 
 **So ist das Dokument gebaut:**
 
