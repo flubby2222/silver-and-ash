@@ -370,3 +370,8 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+height-35 | ticks 600 menu None ----S | An open wooden door between a room of 3.5 m before it and a room of 8 m behind it (issue #1405).
+height-45 | ticks 600 menu None ----S | An open wooden door between a room of 4.5 m before it and a room of 6 m behind it (issue #1405).
+height-60 | ticks 600 menu None ----S | An open wooden door between a room of 6 m before it and a room of 4.5 m behind it (issue #1405).
+height-80 | ticks 600 menu None ----S | An open wooden door between a room of 8 m before it and a room of 3.5 m behind it (issue #1405).
+height-stairs-80 | ticks 600 menu None ----S | The spiral staircase after Gorm's death in a boss room of 8 m: it reaches the ceiling (issue #1405).

@@ -202,15 +202,20 @@ public sealed class PhotoStudio
     /// Level 0 with the player in the boss room after the fight (issue #300): Gorm is dead before the first tick, so the
     /// room is cleared on the first tick and the spiral staircase begins to rise in its middle, as in the game. The
     /// player stands on the floor cell nearest to <paramref name="metres"/> from the foot of the staircase that sees its
-    /// middle, looking there (half its height above the floor).
+    /// middle, looking there (half its height above the floor). <paramref name="ceiling"/>: the ceiling of the boss room
+    /// instead of its template's (issue #1405).
     /// </summary>
-    public GameWorld AfterGorm(float metres)
+    public GameWorld AfterGorm(float metres, float ceiling = RoomTemplate.RoomCeilingHeight)
     {
         var (generated, room) = FirstRoom(RoomKind.Boss);
+        generated = generated with
+        {
+            Level = generated.Level.WithCells(room.FloorCells.Select(cell => (cell.X, cell.Z, generated.Level[cell.X, cell.Z] with { CeilingHeight = ceiling }))),
+        };
         var level = generated.Level;
         var (stairsX, stairsZ) = Stairs.CellIn(room.FloorCells);
         var foot = level.CellCenter(stairsX, stairsZ);
-        var middle = foot + new Vector3(0f, Stairs.Height / 2f, 0f);
+        var middle = foot + new Vector3(0f, ceiling / 2f, 0f);
         var cell = BestPlace(level, room, middle, cell => MathF.Abs(Vector3.Distance(level.CellCenter(cell.X, cell.Z), foot) - metres));
 
         var world = World(generated, cell);
@@ -741,8 +746,11 @@ public sealed class PhotoStudio
     /// <paramref name="sideways"/>: the wall runs North/South and the passage along X (the door model turned a quarter).
     /// <paramref name="open"/>: the door is opened by the player before the first tick - its leaves swing away from them
     /// while the scene's ticks run.
+    /// <paramref name="ceilings"/>: the ceiling before the door and behind it (issue #1405); the doorway keeps its own.
     /// </summary>
-    public GameWorld DoorHall(DoorKind kind, bool sideways = false, bool open = false, int cells = 3, bool grate = false)
+    public GameWorld DoorHall(
+        DoorKind kind, bool sideways = false, bool open = false, int cells = 3, bool grate = false,
+        (float Near, float Far)? ceilings = null)
     {
         const int Width = 9;
         const int Depth = 10;
@@ -781,6 +789,16 @@ public sealed class PhotoStudio
             .SelectMany(cx => Enumerable.Range(0, parsed.Depth).Select(cz => (X: cx, Z: cz)))
             .Where(cell => !parsed[cell.X, cell.Z].IsSolid && parsed[cell.X, cell.Z].CeilingHeight < high)
             .Select(cell => (cell.X, cell.Z, parsed[cell.X, cell.Z] with { CeilingHeight = high })));
+        if (ceilings is { } two)
+        {
+            level = level.WithCells(
+                from cx in Enumerable.Range(0, level.Width)
+                from cz in Enumerable.Range(0, level.Depth)
+                let row = sideways ? cx : cz
+                where !level[cx, cz].IsSolid && row != DoorRow
+                select (cx, cz, level[cx, cz] with { CeilingHeight = row < DoorRow ? two.Near : two.Far }));
+        }
+
         var world = new GameWorld(level, Seed, Balance, doors);
         var door = world.Doors[0];
         var doorMiddle = (door.BoxMin + door.BoxMax) / 2f;

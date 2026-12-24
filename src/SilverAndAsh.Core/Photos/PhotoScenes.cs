@@ -48,6 +48,7 @@ public static class PhotoScenes
         .. WeaponPictureScenes.All(),
         .. TextureScenes.All(),
         .. WeaponRestScenes.All(),
+        .. HeightScenes.All(),
     ];
 
     /// <summary>

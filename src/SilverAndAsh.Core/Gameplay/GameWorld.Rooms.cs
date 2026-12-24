@@ -409,9 +409,16 @@ public sealed partial class GameWorld
         }
 
         var (cellX, cellZ) = Stairs.CellIn(room.Cells);
-        _stairs = new Stairs(Level.CellCenter(cellX, cellZ), Balance.Gorm.StairsRiseTime);
+        _stairs = StairsAt(Level.CellCenter(cellX, cellZ), Balance.Gorm.StairsRiseTime);
         UpdateLevel();
         _events.Add(new StairsRose());
+    }
+
+    // A staircase at position that reaches the ceiling of the cell it stands in (issue #1405).
+    private Stairs StairsAt(Vector3 position, float riseSeconds)
+    {
+        var cell = Level.CellAt(position);
+        return new Stairs(position, riseSeconds, cell.CeilingHeight - cell.FloorHeight);
     }
 
     // Wakes the enemies of a room that are there - not those still hidden in the floor or the ceiling (they wake when

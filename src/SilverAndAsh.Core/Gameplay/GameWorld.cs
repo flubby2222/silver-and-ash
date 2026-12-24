@@ -211,7 +211,7 @@ public sealed partial class GameWorld
             if (value.Stairs is { } stairs)
             {
                 // It stands from the start: one tick of rising is all it needs.
-                _stairs = new Stairs(stairs, 0f);
+                _stairs = StairsAt(stairs, 0f);
                 _stairs.Tick();
                 UpdateLevel();
             }
