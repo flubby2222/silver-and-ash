@@ -1,0 +1,132 @@
+== heute-quick.log: 81 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 6422 in 19 Bildern [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 1 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 54)
+  größter Schritt Kopfmitte je Tick: 85 px (Bild 22), 47 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 370 (Bild 32), 92 px über der HUD-Leiste
+  Arm: größte Drehung 1.9 Grad je Tick (Bild 22); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes, Stulpe 13626 px
+  tiefste Lage der Faust: y 458 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 10152 px (Bild 21)
+  Treffer Bild 29 (Schwung 0.24): Kopf [554, 228], 18873 px, verdeckt 13%, außerhalb 0%, Ärmel 7.7%, Stulpe 31590 px (über der Leiste 26820), Knick 13 Grad, Faust y 450, Arm im Bild -6 Grad über waagrecht
+== heute-charged.log: 171 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 5747 in 23 Bildern [116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 0 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 150)
+  größter Schritt Kopfmitte je Tick: 145 px (Bild 111), 36 mm
+  Kopf höchstens zu 50% außerhalb des Bildes (Bild 90)
+  tiefster Punkt des Axtkopfs: y 347 (Bild 129), 115 px über der HUD-Leiste
+  Arm: größte Drehung 3.0 Grad je Tick (Bild 111); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes, Stulpe 13626 px
+  tiefste Lage der Faust: y 444 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 0 px (Bild 58)
+  Treffer Bild 118 (Schwung 0.24): Kopf [519, 199], 17433 px, verdeckt 11%, außerhalb 0%, Ärmel 5.6%, Stulpe 23076 px (über der Leiste 18396), Knick 14 Grad, Faust y 424, Arm im Bild 1 Grad über waagrecht
+== heute-hit.log: 71 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 9286 in 26 Bildern [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 1 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 47)
+  größter Schritt Kopfmitte je Tick: 85 px (Bild 8), 47 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 370 (Bild 25), 92 px über der HUD-Leiste
+  Arm: größte Drehung 1.9 Grad je Tick (Bild 8); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes, Stulpe 13626 px
+  tiefste Lage der Faust: y 458 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 10152 px (Bild 7)
+  Treffer Bild 15 (Schwung 0.24): Kopf [554, 228], 18873 px, verdeckt 13%, außerhalb 0%, Ärmel 7.7%, Stulpe 31590 px (über der Leiste 26820), Knick 13 Grad, Faust y 450, Arm im Bild -6 Grad über waagrecht
+== neu-quick.log: 81 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2375
+  kleinster Abstand Ecke-Ecke: 21 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.290 m (Bild 24)
+  größter Schritt Kopfmitte je Tick: 75 px (Bild 29), 42 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 313 (Bild 35), 149 px über der HUD-Leiste
+  Arm: größte Drehung 12.0 Grad je Tick (Bild 28); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10449 px, verdeckt 7%, Ärmel 6.3% des Bildes, Stulpe 25650 px
+  tiefste Lage der Faust: y 376 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 4284 px (Bild 35)
+  Treffer Bild 29 (Schwung 0.24): Kopf [416, 180], 19629 px, verdeckt 1%, außerhalb 0%, Ärmel 2.9%, Stulpe 11844 px (über der Leiste 8712), Knick 38 Grad, Faust y 358, Arm im Bild 24 Grad über waagrecht
+== neu-charged.log: 171 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2375
+  kleinster Abstand Ecke-Ecke: 20 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.293 m (Bild 113)
+  größter Schritt Kopfmitte je Tick: 101 px (Bild 118), 49 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 319 (Bild 131), 143 px über der HUD-Leiste
+  Arm: größte Drehung 14.7 Grad je Tick (Bild 117); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10449 px, verdeckt 7%, Ärmel 6.3% des Bildes, Stulpe 25650 px
+  tiefste Lage der Faust: y 375 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 4644 px (Bild 131)
+  Treffer Bild 118 (Schwung 0.24): Kopf [400, 173], 22176 px, verdeckt 1%, außerhalb 0%, Ärmel 2.9%, Stulpe 11979 px (über der Leiste 8820), Knick 36 Grad, Faust y 358, Arm im Bild 24 Grad über waagrecht
+== neu-hit.log: 71 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2375
+  kleinster Abstand Ecke-Ecke: 21 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.290 m (Bild 10)
+  größter Schritt Kopfmitte je Tick: 75 px (Bild 15), 42 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 313 (Bild 28), 149 px über der HUD-Leiste
+  Arm: größte Drehung 12.0 Grad je Tick (Bild 14); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10449 px, verdeckt 7%, Ärmel 6.3% des Bildes, Stulpe 25650 px
+  tiefste Lage der Faust: y 376 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 4284 px (Bild 28)
+  Treffer Bild 15 (Schwung 0.24): Kopf [416, 180], 19629 px, verdeckt 1%, außerhalb 0%, Ärmel 2.9%, Stulpe 11844 px (über der Leiste 8712), Knick 38 Grad, Faust y 358, Arm im Bild 24 Grad über waagrecht
+== Ticks 8 bis 12, Nachschlag und Pistole
+== heute-quick.log
+  Tick  8 (Schwung 0.238): Kopf [554, 228], 18873 px, Faust y 450, Arm -6 Grad, Stulpe über der Leiste 26820 px
+  Tick  9 (Schwung 0.268): Kopf [561, 230], 19908 px, Faust y 453, Arm -7 Grad, Stulpe über der Leiste 27720 px
+  Tick 10 (Schwung 0.298): Kopf [570, 232], 21483 px, Faust y 457, Arm -7 Grad, Stulpe über der Leiste 28908 px
+  Tick 11 (Schwung 0.327): Kopf [574, 232], 21915 px, Faust y 458, Arm -8 Grad, Stulpe über der Leiste 29556 px
+  Tick 12 (Schwung 0.357): Kopf [570, 232], 21366 px, Faust y 456, Arm -7 Grad, Stulpe über der Leiste 28836 px
+  Nachschlag (Schwung 0,25 bis 0,45): Arm mindestens -8 Grad (Tick 11)
+  Pistole samt Arm verdeckt: höchstens 2016 px (Bild 32)
+== heute-charged.log
+  Tick  8 (Schwung 0.238): Kopf [519, 199], 17433 px, Faust y 424, Arm 1 Grad, Stulpe über der Leiste 18396 px
+  Tick  9 (Schwung 0.250): Kopf [522, 201], 17406 px, Faust y 426, Arm 1 Grad, Stulpe über der Leiste 18972 px
+  Tick 10 (Schwung 0.250): Kopf [522, 201], 17406 px, Faust y 426, Arm 1 Grad, Stulpe über der Leiste 18972 px
+  Tick 11 (Schwung 0.250): Kopf [522, 201], 17406 px, Faust y 426, Arm 1 Grad, Stulpe über der Leiste 18972 px
+  Tick 12 (Schwung 0.250): Kopf [522, 201], 17406 px, Faust y 426, Arm 1 Grad, Stulpe über der Leiste 18972 px
+  Nachschlag (Schwung 0,25 bis 0,45): Arm mindestens -4 Grad (Tick 19)
+  Pistole samt Arm verdeckt: höchstens 1260 px (Bild 128)
+== heute-hit.log
+  Tick  8 (Schwung 0.238): Kopf [554, 228], 18873 px, Faust y 450, Arm -6 Grad, Stulpe über der Leiste 26820 px
+  Tick  9 (Schwung 0.250): Kopf [554, 228], 18909 px, Faust y 450, Arm -6 Grad, Stulpe über der Leiste 26856 px
+  Tick 10 (Schwung 0.250): Kopf [554, 228], 18909 px, Faust y 450, Arm -6 Grad, Stulpe über der Leiste 26856 px
+  Tick 11 (Schwung 0.250): Kopf [554, 228], 18909 px, Faust y 450, Arm -6 Grad, Stulpe über der Leiste 26856 px
+  Tick 12 (Schwung 0.250): Kopf [554, 228], 18909 px, Faust y 450, Arm -6 Grad, Stulpe über der Leiste 26856 px
+  Nachschlag (Schwung 0,25 bis 0,45): Arm mindestens -8 Grad (Tick 18)
+  Pistole samt Arm verdeckt: höchstens 2016 px (Bild 25)
+== neu-quick.log
+  Tick  8 (Schwung 0.238): Kopf [416, 180], 19629 px, Faust y 358, Arm 24 Grad, Stulpe über der Leiste 8712 px
+  Tick  9 (Schwung 0.268): Kopf [432, 219], 17829 px, Faust y 367, Arm 25 Grad, Stulpe über der Leiste 5868 px
+  Tick 10 (Schwung 0.298): Kopf [428, 223], 17622 px, Faust y 367, Arm 25 Grad, Stulpe über der Leiste 5508 px
+  Tick 11 (Schwung 0.327): Kopf [427, 225], 17568 px, Faust y 367, Arm 26 Grad, Stulpe über der Leiste 5400 px
+  Tick 12 (Schwung 0.357): Kopf [427, 227], 17361 px, Faust y 368, Arm 25 Grad, Stulpe über der Leiste 5220 px
+  Nachschlag (Schwung 0,25 bis 0,45): Arm mindestens 24 Grad (Tick 15)
+  Pistole samt Arm verdeckt: höchstens 0 px (Bild 0)
+== neu-charged.log
+  Tick  8 (Schwung 0.238): Kopf [400, 173], 22176 px, Faust y 358, Arm 24 Grad, Stulpe über der Leiste 8820 px
+  Tick  9 (Schwung 0.250): Kopf [427, 221], 18315 px, Faust y 367, Arm 24 Grad, Stulpe über der Leiste 6444 px
+  Tick 10 (Schwung 0.250): Kopf [427, 221], 18315 px, Faust y 367, Arm 24 Grad, Stulpe über der Leiste 6444 px
+  Tick 11 (Schwung 0.250): Kopf [427, 221], 18315 px, Faust y 367, Arm 24 Grad, Stulpe über der Leiste 6444 px
+  Tick 12 (Schwung 0.250): Kopf [427, 221], 18315 px, Faust y 367, Arm 24 Grad, Stulpe über der Leiste 6444 px
+  Nachschlag (Schwung 0,25 bis 0,45): Arm mindestens 24 Grad (Tick 22)
+  Pistole samt Arm verdeckt: höchstens 0 px (Bild 0)
+== neu-hit.log
+  Tick  8 (Schwung 0.238): Kopf [416, 180], 19629 px, Faust y 358, Arm 24 Grad, Stulpe über der Leiste 8712 px
+  Tick  9 (Schwung 0.250): Kopf [434, 216], 17838 px, Faust y 367, Arm 25 Grad, Stulpe über der Leiste 5940 px
+  Tick 10 (Schwung 0.250): Kopf [434, 216], 17838 px, Faust y 367, Arm 25 Grad, Stulpe über der Leiste 5940 px
+  Tick 11 (Schwung 0.250): Kopf [434, 216], 17838 px, Faust y 367, Arm 25 Grad, Stulpe über der Leiste 5940 px
+  Tick 12 (Schwung 0.250): Kopf [434, 216], 17838 px, Faust y 367, Arm 25 Grad, Stulpe über der Leiste 5940 px
+  Nachschlag (Schwung 0,25 bis 0,45): Arm mindestens 24 Grad (Tick 22)
+  Pistole samt Arm verdeckt: höchstens 0 px (Bild 0)
+== Ruhehaltung, Regeln der Art Bible (tools/waffenhaltung_pruefen.py am Spielfoto)
+Jagdaxt alt (Klasse aufrecht, Waffenfläche 8.1 % des Bildes)
+  Regel 1  nicht zum Fadenkreuz geneigt                       62.9 px Abstand zur Mitte              Grenze >= 12 px           bestanden
+  Regel 2  wie in der Faust gehalten (Stiel aufrecht)         Oberkante bei y=115                    Grenze y <= 80            VERLETZT
+  Regel 3  weit genug vorn (Oberkante nicht abgeschnitten)    0 px am oberen Bildrand                Grenze <= 120 px          bestanden
+  Regel 4  Bildmitte frei                                     61.5 px Abstand zur Mittelspalte       Grenze >= 15 px           bestanden
+  Regel 5  Stiel in Linie zur Hand                            Achse +6.4 Grad                        Grenze -15 bis 0 Grad     VERLETZT
+  Regel 6  Waffe ragt nicht in Wände: nicht am Bild messbar (Core-Test FirstPersonReachTests)
+2 Verletzung(en)
+Jagdaxt neu (Klasse aufrecht, Waffenfläche 8.1 % des Bildes)
+  Regel 1  nicht zum Fadenkreuz geneigt                       93.6 px Abstand zur Mitte              Grenze >= 12 px           bestanden
+  Regel 2  wie in der Faust gehalten (Stiel aufrecht)         Oberkante bei y=69                     Grenze y <= 80            bestanden
+  Regel 3  weit genug vorn (Oberkante nicht abgeschnitten)    0 px am oberen Bildrand                Grenze <= 120 px          bestanden
+  Regel 4  Bildmitte frei                                     88.5 px Abstand zur Mittelspalte       Grenze >= 15 px           bestanden
+  Regel 5  Stiel in Linie zur Hand                            Achse -4.6 Grad                        Grenze -15 bis 0 Grad     bestanden
+  Regel 6  Waffe ragt nicht in Wände: nicht am Bild messbar (Core-Test FirstPersonReachTests)
+0 Verletzung(en)

@@ -343,6 +343,7 @@ public sealed partial class Gorm : IEnemy
         }
 
         IsInPhase2 = true;
+        _brokenOffHead = _struckHead;
         Shockwave = null;
         Hook = null;
         HookAim = null;
@@ -376,6 +377,7 @@ public sealed partial class Gorm : IEnemy
 
         // Online co-op rule 1: the nearest of THE living players.
         var target = EnemySteering.NearestLiving(players, Position);
+        RememberStruckHead();
         DropStones(players, events);
         CoolCharge();
         RunCrashWave(level, players, events);

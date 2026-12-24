@@ -9,6 +9,12 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Hinzugefügt
 - **Kampf-Bot weicht aus (#1514, Werkzeug):** Der Bot `fight` umkreist sein Ziel, meidet Ecken, geht angesagten Angriffen und Geschossen aller Gegner aus dem Weg (auch Gruftwächter und Gorm), springt über Schockwellen und gibt Ausdauer nur aus, wenn Gehen nicht reicht. Er gewinnt damit 198 von 200 Läufen (Seeds 1..40, alle fünf Waffen). Das ist keine untere Schranke für Menschen, denn er reagiert ohne Verzögerung; seine Messreihen sind mit den früheren nicht vergleichbar.
 
+### Geändert
+- **Jagdaxt: neues Modell, echte Hand, neuer Hieb (#1541, #1448, #1064, #1103):** Die Hunting Axe ist jetzt die überholte Fassung „A mit Haken“ und steckt in einer geschlossenen Faust. Der Hieb spaltet von oben nach vorn: Trifft er, bleibt die Axt kurz stecken und wird losgehebelt; geht er ins Leere, läuft sie durch. Aufleuchten, Trefferton, Lebensbalken und Umfallen kommen erst, wenn die Schneide ankommt (gut 8 Ticks nach dem Klick), nur bei der Axt: Auch ein getöteter Gegner steht so lange mit seinem Balken da, eine Fledermaus hängt so lange in der Luft. Nur Gorm fällt noch sofort (#1558). Schaden, Reichweite und Trefferzeit in den Regeln sind unverändert. Kartenbild und HUD-Zeichen zeigen das neue Modell.
+
+### Behoben
+- **Gorm: Kopftreffer beim Brüllen zählen (#1548):** Während er zum Wechsel in Phase 2 brüllt, folgt die Kopfzone jetzt dem gezeichneten Kopf (beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte). Bisher galt dabei der obere Rand seines Körpers, und die meisten Schüsse auf den sichtbaren Kopf zählten nicht.
+
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
 
 ### Hinzugefügt

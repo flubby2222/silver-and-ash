@@ -6,14 +6,15 @@ Aufruf (Blender rendert das Modell; nichts wird heruntergeladen):
 Reihenfolge: erst tools/hud/hud_teile.py, dann tools/hud/hud_atlas_doppelt.py, dann tools/hud/hud_lebensbalken.py, dann dieses
 Skript. Es liest die fertigen Atlanten assets/hud/hud_parts_x2.(png|json) und assets/hud/hud_parts.(png|json), nimmt seine eigenen
 Teile (Feld "source") heraus und haengt sie neu unten an beide Atlanten an. Ohne Ausgabeordner schreibt es nach assets/hud/, sonst
-nach <Ordner>/hud/. Zwei Laeufe hintereinander liefern bitgleiche Dateien (Cycles mit festem Seed auf der CPU).
+nach <Ordner>/hud/. Liegen die eigenen Teile schon in gleicher Groesse im Atlas (neues Modell, Issue #1541), ersetzt es nur ihre
+Pixel an Ort und Stelle: Alle anderen Teile und die Tabelle bleiben gleich, die Skripte danach muessen nicht neu laufen. Zwei Laeufe hintereinander liefern bitgleiche Dateien (Cycles mit festem Seed auf der CPU).
 
 Teile: icon_axe (Waffe in Ruhe, abgedunkelt) und icon_axe_active (gewaehlte Waffe). Sie entstehen mit der Zeichenflaeche und
 render_model aus tools/hud/hud_hochaufgeloest.py: feste Kamera und gleiches Licht wie fuer alle Modelle, auf harte Pixel gerechnet
 (8 Stufen mit Bayer-Raster, Deckung ab halber Abdeckung, Schatten unten rechts). Groesse und Mitte wie icon_club, damit das Zeichen
 im Waffenrahmen genauso sitzt; der einfache Atlas bekommt ein eigenes Rendering in einfacher Aufloesung.
 """
-import sys, os, json, importlib.util
+import sys, os, json, shutil, importlib.util
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,6 +77,17 @@ def icon(part, s, dim):
     return to_rgba8(cv.img[y:y + part["h"], x:x + part["w"]])
 
 
+def ersetze(atlas, table, parts):
+    """Schreibt die Zeichen auf ihre Plaetze, wenn alle schon in gleicher Groesse im Atlas liegen; sonst False."""
+    alt = {p["name"]: p for p in table["parts"] if p.get("source") == MARK}
+    if set(alt) != {n for n, _ in parts} or any((alt[n]["h"], alt[n]["w"]) != im.shape[:2] for n, im in parts):
+        return False
+    for n, im in parts:
+        x, y = alt[n]["x"], alt[n]["y"]
+        atlas[y:y + im.shape[0], x:x + im.shape[1]] = im
+    return True
+
+
 def append(name, s):
     """Nimmt die eigenen Teile aus dem Atlas <name> heraus und haengt die Zeichen der Axt unten an."""
     table = json.load(open(os.path.join(SRC, name + ".json"), encoding="utf-8"))
@@ -83,6 +95,13 @@ def append(name, s):
     keep = [p for p in table["parts"] if p.get("source") != MARK]
     ref = next(p for p in keep if p["name"] == SAME_AS)
     parts = [("icon_axe", icon(ref, s, DIM_REST)), ("icon_axe_active", icon(ref, s, DIM_ACTIVE))]
+    if ersetze(atlas, table, parts):
+        os.makedirs(OUT, exist_ok=True)
+        LB.write_png(os.path.join(OUT, name + ".png"), atlas)
+        if OUT != SRC:
+            shutil.copyfile(os.path.join(SRC, name + ".json"), os.path.join(OUT, name + ".json"))
+        print(name, "an Ort und Stelle ersetzt", flush=True)
+        return
     base_h = max(p["y"] + p["h"] for p in keep)
     pos, h = LB.pack([(n, im, 0, 0, None) for n, im in parts], table["width"])
     top = base_h + 1
