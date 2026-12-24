@@ -11,7 +11,8 @@ namespace SilverAndAsh.Game.Rendering;
 /// opens it, the map shows a mark per unlocked teleporter. Arrows or the D-pad choose, Enter, the A button, a double-click
 /// or the button travel; T, Esc or the B button close it. Pure presentation: which destination is free or sealed comes
 /// from Core (<see cref="GameWorld.TravelChoices"/>), and the travel goes to Core as input
-/// (<see cref="Core.Input.PlayerInput.TeleportTo"/>).
+/// (<see cref="Core.Input.PlayerInput.TeleportTo"/>). The map page offers the same journey from anywhere
+/// (<see cref="Map"/>, issue #980) with the same marks and keys.
 /// </summary>
 internal sealed class TravelWindow
 {
@@ -21,7 +22,7 @@ internal sealed class TravelWindow
     /// <summary>The hint at an unlocked teleporter.</summary>
     public const string Hint = "Travel";
 
-    private const string SealedHint = "Sealed: wait for the fight to end";
+    internal const string SealedHint = "Sealed: wait for the fight to end";
 
     // The cursor appears in the middle of the window when it opens; see BoonWindow.ClickDelaySeconds.
     private const float ClickDelaySeconds = BoonWindow.ClickDelaySeconds;
@@ -41,6 +42,9 @@ internal sealed class TravelWindow
     private float _openSeconds;
     private int? _lastClicked;
     private float _lastClickTime = float.NegativeInfinity;
+
+    /// <summary>The choice of a teleporter on the map page (issue #980).</summary>
+    public MapTravelPicker Map { get; } = new();
 
     /// <summary>True while the window is open.</summary>
     public bool IsOpen { get; private set; }
@@ -110,19 +114,8 @@ internal sealed class TravelWindow
 
         _openSeconds += frameSeconds;
         Selected = TravelCursor.Keep(choices, Selected);
-        if (Controls.IsKeyPressed(KeyboardKey.Down) || Controls.IsKeyPressed(KeyboardKey.Right)
-            || Pressed(GamepadButton.LeftFaceDown) || Pressed(GamepadButton.LeftFaceRight))
-        {
-            Selected = TravelCursor.Step(choices, Selected, +1);
-        }
-        else if (Controls.IsKeyPressed(KeyboardKey.Up) || Controls.IsKeyPressed(KeyboardKey.Left)
-            || Pressed(GamepadButton.LeftFaceUp) || Pressed(GamepadButton.LeftFaceLeft))
-        {
-            Selected = TravelCursor.Step(choices, Selected, -1);
-        }
-
-        var travel = ((Controls.IsKeyPressed(KeyboardKey.Enter) || Controls.IsKeyPressed(KeyboardKey.KpEnter)) && !FullScreenToggle.AltHeld)
-            || Pressed(GamepadButton.RightFaceDown);
+        Selected = Stepped(choices, Selected);
+        var travel = ConfirmPressed();
         if (_openSeconds >= ClickDelaySeconds && Controls.IsMouseButtonPressed(MouseButton.Left))
         {
             travel |= Click(world, choices);
@@ -218,6 +211,26 @@ internal sealed class TravelWindow
         return twice && Selected == target;
     }
 
+    /// <summary>The choice after this frame's arrows or D-pad.</summary>
+    internal static int? Stepped(IReadOnlyList<TravelChoice> choices, int? selected)
+    {
+        if (Controls.IsKeyPressed(KeyboardKey.Down) || Controls.IsKeyPressed(KeyboardKey.Right)
+            || Pressed(GamepadButton.LeftFaceDown) || Pressed(GamepadButton.LeftFaceRight))
+        {
+            return TravelCursor.Step(choices, selected, +1);
+        }
+
+        return Controls.IsKeyPressed(KeyboardKey.Up) || Controls.IsKeyPressed(KeyboardKey.Left)
+            || Pressed(GamepadButton.LeftFaceUp) || Pressed(GamepadButton.LeftFaceLeft)
+                ? TravelCursor.Step(choices, selected, -1)
+                : selected;
+    }
+
+    /// <summary>Enter (not with Alt: that is the full screen) or the A button in this frame.</summary>
+    internal static bool ConfirmPressed() =>
+        ((Controls.IsKeyPressed(KeyboardKey.Enter) || Controls.IsKeyPressed(KeyboardKey.KpEnter)) && !FullScreenToggle.AltHeld)
+        || Pressed(GamepadButton.RightFaceDown);
+
     private static void DrawRooms(GameWorld world, TravelMap map)
     {
         foreach (var room in world.Rooms.Where(room => room.IsDiscovered))
@@ -240,11 +253,13 @@ internal sealed class TravelWindow
         }
     }
 
-    private static void DrawMark(TravelMark mark, Vector2 centre)
+    /// <summary>The mark of a teleporter around <paramref name="centre"/> (canvas pixels); greyed where nobody may travel.</summary>
+    internal static void DrawMark(TravelMark mark, Vector2 centre, bool greyed = false)
     {
         const float r = 6f;
         var fill = mark switch
         {
+            _ when greyed => Grey,
             TravelMark.Chosen => Gold,
             TravelMark.Sealed => Grey,
             _ => Pale,
@@ -284,7 +299,7 @@ internal sealed class TravelWindow
     }
 
     // The first gamepad, if one is plugged in: Y opens, the D-pad chooses, A travels, B closes.
-    private static bool Pressed(GamepadButton button) =>
+    internal static bool Pressed(GamepadButton button) =>
         Raylib.IsGamepadAvailable(Gamepad) && Raylib.IsGamepadButtonPressed(Gamepad, button);
 
     private const int Gamepad = 0;

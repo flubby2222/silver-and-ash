@@ -97,7 +97,7 @@ public class PhotoSceneTests
         string[] wanted =
         [
             "start-room", "room-combat", "room-corridor", "room-treasure", "room-secret", "room-boss",
-            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-scrolled", "map", "map-skillpoint", "map-doors",
+            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-scrolled", "map", "map-skillpoint", "map-doors", "map-travel", "map-travel-sealed",
             "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
             "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "hud-reload", "hud-texts",
             "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-boss-life-235", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
@@ -761,13 +761,28 @@ public class PhotoSceneTests
         Assert.Contains(DoorKind.Locked, shown);
     }
 
+    // Issue #980: one scene offers the journey from the map, the other says why not.
+    [Theory]
+    [InlineData("map-travel", MapTravelBlock.None)]
+    [InlineData("map-travel-sealed", MapTravelBlock.SealedRoom)]
+    public void The_map_travel_scenes_offer_the_journey_or_refuse_it(string name, MapTravelBlock block)
+    {
+        var setup = Built(name);
+
+        setup.Run();
+
+        Assert.Equal(PlayerMenuPage.Map, setup.World.Player.Menu.Page);
+        Assert.Equal(block, setup.World.MapTravelBlockOf(setup.World.Player));
+        Assert.All(setup.World.Teleporters, teleporter => Assert.True(teleporter.IsUnlocked));
+    }
+
     [Fact]
     public void Only_the_map_scenes_show_the_map_and_only_the_model_probes_are_probes()
     {
         var studio = Studio();
         var setups = PhotoScenes.All.ToDictionary(scene => scene.Name, scene => scene.Build(studio));
 
-        Assert.Equal(["map", "map-doors", "map-skillpoint"], setups.Where(pair => pair.Value.Input?.Invoke(0).PressMenu == MenuKey.Map).Select(pair => pair.Key).Order());
+        Assert.Equal(["map", "map-doors", "map-skillpoint", "map-travel", "map-travel-sealed"], setups.Where(pair => pair.Value.Input?.Invoke(0).PressMenu == MenuKey.Map).Select(pair => pair.Key).Order());
         Assert.Equal(
             ["model-probe-10m", "model-probe-4m"],
             setups.Where(pair => pair.Value.IsModelProbe).Select(pair => pair.Key).Order());

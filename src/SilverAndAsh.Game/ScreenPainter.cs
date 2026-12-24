@@ -183,7 +183,7 @@ internal sealed class ScreenPainter
 
         if (!frozen && !state.BoonOpen && session.Player.Menu.Page == PlayerMenuPage.Map)
         {
-            MapView.Draw(session.GameWorld, session.Player, session.Seconds);
+            MapView.Draw(session.GameWorld, session.Player, session.Seconds, travelWindow.Map.Selected);
         }
 
         if (session.Player.IsInventoryOpen && !frozen)
