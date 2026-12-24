@@ -586,6 +586,13 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Gorm is { IsInPhase2: true, State: GormState.Roaring, StateProgress: >= 0.95f },
             }),
+        new("gorm-roar-deflect", "Gorm roaring into phase 2, 6 m away: a pistol shot has just bounced off him - the cold sheen on him and the sparks where it struck (issue #1584).",
+            studio => new PhotoSetup(HalfHealth(studio.BeforeGorm(6f)))
+            {
+                Ticks = 90,
+                Input = tick => PlayerInput.None with { Shoot = tick == 45 },
+                StopWhen = world => world.Events.Any(gameEvent => gameEvent is AttackDeflected),
+            }),
         new("gorm-stones-early", "Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).",
             studio => GormStones(studio, 0.33f)),
         new("gorm-stones-late", "The same stones shortly before they land: the discs nearly fill their rings (issue #1045).",

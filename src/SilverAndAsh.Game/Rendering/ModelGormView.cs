@@ -143,8 +143,8 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         });
 
         var flashing = _flash > 0f;
-        _body = flashing
-            ? (_flashIsCritical ? CriticalFlashColor : FlashColor, _flash)
+        _body = flashing ? (_flashIsCritical ? CriticalFlashColor : FlashColor, _flash)
+            : gorm.Deflects ? (GormWard.Colour, GormWard.Amount(gorm))   // nothing gets through (issue #1584)
             : StatusView.Tint(StatusLooks.TintOf(gorm));
         if (_body.Amount > 0f)
         {

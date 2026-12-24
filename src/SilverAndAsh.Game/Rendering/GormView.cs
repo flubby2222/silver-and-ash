@@ -37,6 +37,16 @@ internal interface IGormView
 }
 
 /// <summary>
+/// While nothing gets through to him (<see cref="Gorm.Deflects"/>, issue #1584) a cold pale sheen pulses over him.
+/// </summary>
+internal static class GormWard
+{
+    public static readonly Color Colour = new(150, 190, 235, 255);
+
+    public static float Amount(Gorm gorm) => 0.45f + (0.2f * MathF.Sin(gorm.StateProgress * 25f));
+}
+
+/// <summary>
 /// Placeholder Gorm made of boxes (decision record 0007): a hulking troll, 3.2 m tall, grey-green skin and rags, a
 /// wooden club with iron bands in the right hand and a rusty chain in the left. He sways as he walks, flashes when hit
 /// (red for a shot at his head) and falls onto his back when he dies. His head matches his hit zone. Every attack is
@@ -145,7 +155,10 @@ internal sealed class PlaceholderGormView : IGormView
             Matrix4x4.CreateTranslation(gorm.Position);
 
         var flashColor = _flashIsCritical ? CriticalFlashColor : FlashColor;
-        Color Shown(Color color) => _flash > 0f ? Blend(color, flashColor, _flash) : color;
+        var (tint, amount) = _flash > 0f ? (flashColor, _flash)
+            : gorm.Deflects ? (GormWard.Colour, GormWard.Amount(gorm))
+            : (flashColor, 0f);
+        Color Shown(Color color) => amount > 0f ? Blend(color, tint, amount) : color;
 
         for (var part = 0; part < BodyParts.Length; part++)
         {

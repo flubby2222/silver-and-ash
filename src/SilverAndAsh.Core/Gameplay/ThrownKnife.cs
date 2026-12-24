@@ -278,15 +278,29 @@ internal sealed class ThrownKnives
         knife.PreviousPosition = knife.Position;
         var stretch = MathF.Min(knife.Speed * SimulationClock.SecondsPerTick, knife.RangeLeft);
 
-        // Ends at the latest with the stone after the last ricochet: every round but the last uses one of them up.
+        // Ends at the latest with the stone after the last ricochet: every round but the last uses one of them up, apart
+        // from the one bounce off a target that deflects (at most one a tick).
+        var bounced = false;
         while (true)
         {
             var origin = knife.Position;
             var stone = Raycast.AgainstLevel(level, origin, knife.Direction, stretch);
             var free = stone?.Distance ?? stretch;
-            if (StrikeFirst(knife, level, free, targets, strike) is { } inTarget)
+            var deflector = bounced ? null : FirstDeflector(knife, free, targets);
+            if (StrikeFirst(knife, level, deflector?.Hit.Distance ?? free, targets, strike) is { } inTarget)
             {
                 return (inTarget, null);
+            }
+
+            if (deflector is { } off)
+            {
+                bounced = true;
+                events.Add(new AttackDeflected(off.Target.Id, knife.ThrowerId, knife.Weapon, off.Hit.Point, off.Hit.Normal) { Place = off.Hit.Point });
+                knife.Position = off.Hit.Point;
+                events.Add(Ricochet(knife, off.Hit));
+                stretch -= off.Hit.Distance;
+                knife.RangeLeft -= off.Hit.Distance;
+                continue;
             }
 
             if (stone is not { } wall)
@@ -314,7 +328,7 @@ internal sealed class ThrownKnives
         ThrownKnife knife, Level level, float free, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike)
     {
         var origin = knife.Position;
-        foreach (var (target, distance) in targets.Where(candidate => candidate.IsHittable)
+        foreach (var (target, distance) in targets.Where(candidate => candidate.IsHittable && !candidate.Deflects)
             .Select(candidate => (Target: candidate, Distance: DistanceTo(candidate, origin, knife.Direction)))
             .Where(hit => hit.Distance <= free)
             .OrderBy(hit => hit.Distance)
@@ -331,6 +345,30 @@ internal sealed class ThrownKnives
         }
 
         return null;
+    }
+
+    // The nearest target on the next `free` metres that the knife bounces off (issue #1584), and where. Only one it flies
+    // towards: a knife that has just bounced off and is still inside one of its bodies flies on.
+    private static (ITarget Target, RayHit Hit)? FirstDeflector(ThrownKnife knife, float free, IReadOnlyList<ITarget> targets)
+    {
+        (ITarget Target, RayHit Hit)? nearest = null;
+        foreach (var target in targets.Where(candidate => candidate.IsHittable && candidate.Deflects))
+        {
+            if (DistanceTo(target, knife.Position, knife.Direction) is not { } distance
+                || distance > free || (nearest is { } best && best.Hit.Distance <= distance))
+            {
+                continue;
+            }
+
+            var point = knife.Position + (knife.Direction * distance);
+            var normal = Deflection.Normal(target, point, knife.Direction);
+            if (Vector3.Dot(knife.Direction, normal) < 0f)
+            {
+                nearest = (target, new RayHit(distance, point, normal));
+            }
+        }
+
+        return nearest;
     }
 
     /// <summary>

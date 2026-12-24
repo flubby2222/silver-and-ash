@@ -24,6 +24,8 @@ Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEff
 
 Der Wert hinter Leech als **Item** ist ein anderer: `balance:items.leech.share`. Gleicher Name, getrennte Werte (`HealByLeechItem`, [Player.Items.cs](../../src/SilverAndAsh.Core/Gameplay/Player.Items.cs)).
 
+Während Gorm in Phase 2 brüllt, nimmt er keinen dieser Effekte an, und seine laufenden enden mit dem Brüllen ([Gorm](gorm.md), Issue #1584).
+
 ## Wie man sie sieht (ist so)
 
 Über einem lebenden Gegner mit Effekten stehen höchstens drei Zeilen mit der Restzeit ([EnemyStatusReadout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyStatusReadout.cs)). Am Körper hat jeder Effekt eine eigene Form ([StatusLooks.cs](../../src/SilverAndAsh.Core/Presentation/StatusLooks.cs), gezeichnet in [StatusView.cs](../../src/SilverAndAsh.Game/Rendering/StatusView.cs)):

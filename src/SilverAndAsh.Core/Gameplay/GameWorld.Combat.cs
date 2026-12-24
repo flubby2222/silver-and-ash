@@ -45,6 +45,12 @@ public sealed partial class GameWorld
         {
             if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
             {
+                if (target.Deflects)
+                {
+                    DeflectBlow(target, attacker, swing.Weapon, swing.Origin);
+                    continue;
+                }
+
                 // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
                 if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, out var dealt))
                 {
@@ -275,7 +281,8 @@ public sealed partial class GameWorld
         dealt = 0;
 
         // The showroom's enemies are exhibits: hits do nothing to them.
-        if (IsShowroom)
+        // Nothing gets through to a target that deflects (issue #1584), not even a flame's pulse.
+        if (IsShowroom || target.Deflects)
         {
             return false;
         }
@@ -341,7 +348,7 @@ public sealed partial class GameWorld
     /// </summary>
     internal bool ApplyStatus(IEnemy enemy, StatusKind kind, Player source)
     {
-        if (enemy.IsDead || WeaponEffects.ActsOnTheAttacker(kind))   // Leech (issue #510) is no state on the enemy
+        if (enemy.IsDead || enemy.Deflects || WeaponEffects.ActsOnTheAttacker(kind))   // Leech (issue #510) is no state on the enemy
         {
             return false;
         }
