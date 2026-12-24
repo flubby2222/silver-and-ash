@@ -1,0 +1,26 @@
+[
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "gittertuer",
+  "masse": [
+   1.82,
+   3.2,
+   0.29
+  ],
+  "unten": 0.02,
+  "dreiecke": 692,
+  "knoten": {
+   "leaf": 424,
+   "lockcase": 48,
+   "bolt": 12,
+   "bail": 44,
+   "padlock": 20,
+   "pintle": 144
+  },
+  "farben": 10
+ }
+]

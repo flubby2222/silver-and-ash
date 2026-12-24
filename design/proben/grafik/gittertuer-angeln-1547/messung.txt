@@ -1,0 +1,57 @@
+Fassung A (neues Modell)
+  Zapfen zu Auge (Abstand der Mitten, größter Wert über alle Ticks): 0.00 cm; Dreieckspaare Flügel schneidet Zapfen: 0
+  Dreieckspaare Flügel schneidet Kloben/Mauerplatte: 0; bewegte Teile schneiden den Rahmen neu: 0
+  in Laibung oder Bogen (bewegte Teile, Flächenpunkte): 0.0 cm 
+  Schloss in Kasten/Führung (neu): 0.0 cm
+  tiefster Punkt über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.13 m
+  Weg frei (lichte Breite ab 0.8 m): Tick 105 = 1.75 s bei 65 Grad; am Ende 1.36 m
+
+Fassung B (neues Modell)
+  Zapfen zu Auge (Abstand der Mitten, größter Wert über alle Ticks): 0.97 cm; Dreieckspaare Flügel schneidet Zapfen: 55
+  Dreieckspaare Flügel schneidet Kloben/Mauerplatte: 0; bewegte Teile schneiden den Rahmen neu: 0
+  in Laibung oder Bogen (bewegte Teile, Flächenpunkte): 0.0 cm 
+  Schloss in Kasten/Führung (neu): 0.0 cm
+  tiefster Punkt über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.13 m
+  Weg frei (lichte Breite ab 0.8 m): Tick 130 = 2.17 s bei 64 Grad; am Ende 1.36 m
+
+Kloben (fest): Zapfen 0.0 cm im Stein, Arm und Mauerplatte absichtlich 3.5 cm in der Laibung verankert
+
+Gegenprobe 1: Achse 3 cm neben den Zapfen
+  Zapfen zu Auge (Abstand der Mitten, größter Wert über alle Ticks): 4.05 cm; Dreieckspaare Flügel schneidet Zapfen: 280
+  Dreieckspaare Flügel schneidet Kloben/Mauerplatte: 0; bewegte Teile schneiden den Rahmen neu: 0
+  in Laibung oder Bogen (bewegte Teile, Flächenpunkte): 0.0 cm 
+  Schloss in Kasten/Führung (neu): 0.0 cm
+  tiefster Punkt über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.13 m
+  Weg frei (lichte Breite ab 0.8 m): Tick 105 = 1.75 s bei 65 Grad; am Ende 1.33 m
+
+Gegenprobe 2: Achse aus #1539 (0,846 / -0,065) mit dem neuen Modell
+  Zapfen zu Auge (Abstand der Mitten, größter Wert über alle Ticks): 1.63 cm; Dreieckspaare Flügel schneidet Zapfen: 274
+  Dreieckspaare Flügel schneidet Kloben/Mauerplatte: 32; bewegte Teile schneiden den Rahmen neu: 73
+  in Laibung oder Bogen (bewegte Teile, Flächenpunkte): 1.4 cm (leaf, Tick 122, x 0.88 y 0.37 z -0.08)
+  Schloss in Kasten/Führung (neu): 0.0 cm
+  tiefster Punkt über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.13 m
+  Weg frei (lichte Breite ab 0.8 m): Tick 104 = 1.73 s bei 64 Grad; am Ende 1.38 m
+
+Gegenprobe 3: Drehpunkt x 0,73 (wie in Runde 1)
+  Zapfen zu Auge (Abstand der Mitten, größter Wert über alle Ticks): 17.05 cm; Dreieckspaare Flügel schneidet Zapfen: 306
+  Dreieckspaare Flügel schneidet Kloben/Mauerplatte: 0; bewegte Teile schneiden den Rahmen neu: 341
+  in Laibung oder Bogen (bewegte Teile, Flächenpunkte): 7.9 cm (leaf, Tick 122, x 0.76 y 2.73 z -0.14)
+  Schloss in Kasten/Führung (neu): 0.0 cm
+  tiefster Punkt über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 0.15 m
+  Weg frei (lichte Breite ab 0.8 m): Tick 104 = 1.73 s bei 64 Grad; am Ende 1.34 m
+
+Gegenprobe 4: Schwung zum Spieler hin
+  Zapfen zu Auge (Abstand der Mitten, größter Wert über alle Ticks): 0.00 cm; Dreieckspaare Flügel schneidet Zapfen: 0
+  Dreieckspaare Flügel schneidet Kloben/Mauerplatte: 74; bewegte Teile schneiden den Rahmen neu: 1019
+  in Laibung oder Bogen (bewegte Teile, Flächenpunkte): 20.2 cm (leaf, Tick 122, x 0.92 y 2.69 z 0.15)
+  Schloss in Kasten/Führung (neu): 0.0 cm
+  tiefster Punkt über dem Boden: 0.2 cm
+  weitester Punkt zur Spielerseite (+z ab Gitterebene): 1.60 m
+  Weg frei (lichte Breite ab 0.8 m): Tick 98 = 1.63 s bei 57 Grad; am Ende 1.55 m
+
+Vorher (Runde 1, Achse #1539): die Angelrollen wandern 15.9 cm und stecken in Ruhe 3.6 cm in der Laibung

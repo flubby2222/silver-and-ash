@@ -1,0 +1,155 @@
+[
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "wand_ketten",
+  "masse": [
+   1.8,
+   2.36,
+   0.51
+  ],
+  "unten": 0.0,
+  "dreiecke": 912,
+  "knoten": {
+   "body": 912
+  },
+  "farben": 23
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 50.09493637643004,
+  "name": "wand_ketten_gorm",
+  "masse": [
+   2.88,
+   3.48,
+   0.93
+  ],
+  "unten": 0.0,
+  "dreiecke": 996,
+  "knoten": {
+   "body": 996
+  },
+  "farben": 24
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "kerkerkette",
+  "masse": [
+   1.32,
+   0.35,
+   0.62
+  ],
+  "unten": 0.0,
+  "dreiecke": 560,
+  "knoten": {
+   "body": 560
+  },
+  "farben": 10
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "teller",
+  "masse": [
+   0.66,
+   0.27,
+   0.42
+  ],
+  "unten": 0.0,
+  "dreiecke": 312,
+  "knoten": {
+   "body": 312
+  },
+  "farben": 20
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 51.644264305597986,
+  "name": "strohbett",
+  "masse": [
+   2.24,
+   0.56,
+   1.22
+  ],
+  "unten": 0.0,
+  "dreiecke": 596,
+  "knoten": {
+   "body": 596
+  },
+  "farben": 20
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "eisenkaefig",
+  "masse": [
+   1.03,
+   2.48,
+   1.08
+  ],
+  "unten": 0.0,
+  "dreiecke": 668,
+  "knoten": {
+   "body": 668
+  },
+  "farben": 10
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "haengekette",
+  "masse": [
+   0.56,
+   2.16,
+   0.45
+  ],
+  "unten": -2.157,
+  "dreiecke": 542,
+  "knoten": {
+   "body": 542
+  },
+  "farben": 18
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "gittertuer",
+  "masse": [
+   1.82,
+   3.2,
+   0.27
+  ],
+  "unten": 0.02,
+  "dreiecke": 428,
+  "knoten": {
+   "leaf": 304,
+   "lock": 124
+  },
+  "farben": 10
+ }
+]
