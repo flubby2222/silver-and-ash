@@ -64,6 +64,36 @@ public class WellOfSiriusTests
         Assert.Equal(7f - 0.5f - BodySizes.Player.Radius, world.Player.Position.Z, 0.02f);
     }
 
+    // Issue #1423: the well stands free in a room (WellPlacement) - a player comes from any side, is stopped by the circle
+    // and can use it from there.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(45)]
+    [InlineData(90)]
+    [InlineData(135)]
+    [InlineData(180)]
+    [InlineData(225)]
+    [InlineData(270)]
+    [InlineData(315)]
+    public void The_well_stops_the_player_and_is_used_from_every_side(int degrees)
+    {
+        var room = "#######\n#P....#\n#.....#\n#.....#\n#.....#\n#.....#\n#######";
+        var world = new GameWorld(LevelParser.Parse(room), 1, Balance.Default, well: new WellPlan(3, 3, 0));
+        var well = world.Well!;
+        var side = degrees * MathF.PI / 180f;
+        world.Player.PlaceAt(well.Position + (new Vector3(MathF.Sin(side), 0f, MathF.Cos(side)) * 2.5f));
+        // Turn to the well: yaw 0 looks along +Z, a mouse move to the right makes the yaw smaller.
+        var turn = MathF.IEEERemainder(side + MathF.PI - world.Player.View.YawRadians, MathF.Tau);
+        world.Player.Look(PlayerInput.None with { Look = new Vector2(-turn / ControlSettings.MouseSensitivity, 0f) });
+
+        StandBeforeWell(world);
+
+        Assert.Equal(well.Radius + BodySizes.Player.Radius, FlatDistance(well.Position, world.Player.Position), 0.02f);
+        Assert.Same(well, world.InteractionTarget(world.Player));
+        Run(world, PressF, 1);
+        Assert.True(well.IsSpent);
+    }
+
     [Fact]
     public void A_spent_well_still_stops_the_player()
     {

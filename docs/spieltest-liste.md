@@ -145,6 +145,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 93 | Pistole: Bewegung zwischen zwei Schüssen. Die Hand dreht sie ein, und der Hahn spannt sich in zwei Rasten. | #1146 | Spiel, mehrmals schießen, auch im Gehen; mittendrin die Waffe wechseln; nach dem letzten Schuss nachladen | Liest sich das Spannen, und wirkt es bei Dauerfeuer unruhig? | offen | |
 | 94 | Armbrust-Skelett mit neuem Modell: Schädel mit Kiefer, offener Brustkorb, greifende Hände. Es steht nur als Figur da und kämpft noch nicht. | #1453 | `dotnet run --project src/SilverAndAsh.Game -- --showroom`, in Ruhe und Ankündigung, nah und aus 10 m ansehen | Gefällt dir das Skelett im Raum, und erkennst du aus 10 m, dass es zielt? | offen | |
 | 96 | Gruftwächter mit neuem Modell: Kettenhaube mit Totengesicht, Schulterstück, Waffenrock, gegriffene Hand am Stab. Bewegung und Schlag sind gleich geblieben. | #1455 | Spiel, letzte Räume vor dem Boss; aus 2 m und 10 m ansehen, beim Gehen, Ausholen (Auge rot) und Schlagen | Gefällt dir die Figur im Spiel, siehst du das rote Auge rechtzeitig, und schneiden Hand und Stab oder Schenkel und Rock sichtbar ineinander? | offen | |
+| 97 | Brunnen „Sirius' Relief“ mit neuem Modell, bereit und verbraucht: Becken, eine Schale, Spitze, vier Speier; die Münzen sind auf das Wasser gemalt (von weitem goldene Punkte, ganz nah mit Treppenrändern). | #1423 | Spiel, Brunnen in einem ruhigen Raum; mit F benutzen | Passt der neue Brunnen im Spiel, und stören die gemalten Münzen? | offen | |
 
 ### Ohne Frage (nichts zu spielen)
 
