@@ -1509,6 +1509,14 @@ public class PhotoSceneTests
         Assert.Equal([kind], setup.World.Player.Items);
     }
 
+    [Fact]
+    public void The_life_bar_scenes_show_the_bars_although_the_setting_is_off_as_delivered()
+    {
+        var shown = PhotoScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["ghouls-lifebars-4m", "ghouls-lifebars-10m"], shown);
+    }
+
     private static Vector2 Flat(Vector3 point) => new(point.X, point.Z);
 
     private static Vector2 Cell((int X, int Z) cell) => new((cell.X + 0.5f) * Level.CellSize, (cell.Z + 0.5f) * Level.CellSize);

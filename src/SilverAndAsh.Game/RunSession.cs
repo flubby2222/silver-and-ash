@@ -161,10 +161,10 @@ internal sealed class RunSession
     public GroundQuake GroundQuake { get; private set; }
 
     /// <summary>
-    /// The setting "enemy health bars" (issues #1279, #1315): True shows the bars over ordinary enemies; elite ones always
-    /// show theirs, the boss never. It outlasts a restart. Only the picture uses it.
+    /// The setting "enemy health bars" (issues #1279, #1315, #1578): True shows the bars over all enemies but the boss.
+    /// It outlasts a restart. Only the picture uses it.
     /// </summary>
-    public bool EnemyHealthBars { get; set; } = true;
+    public bool EnemyHealthBars { get; set; }
 
     public Func<ThrownKnifeView> NewThrownKnifeView { get; set; }
 
