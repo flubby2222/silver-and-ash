@@ -136,6 +136,7 @@ internal sealed class WorldPainter : IDisposable
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
         teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
+        session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, viewCone, alpha);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
@@ -191,6 +192,7 @@ internal sealed class WorldPainter : IDisposable
         columnView.DrawDust(levelShader);
         RoarPass.Draw(session.Roar, levelShader, eye);
         session.ProjectileView.DrawTrails(levelShader, alpha);
+        FlightTrailView.Draw(levelShader, session.Skeletons.Bolts.Trails, alpha);
         session.ThrownKnifeView.DrawTrails(levelShader, alpha);
 
         // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is

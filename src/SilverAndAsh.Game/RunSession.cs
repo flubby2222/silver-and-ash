@@ -58,6 +58,7 @@ internal sealed class RunSession
         NewBatView = () => new PlaceholderBatView();
         BatView = NewBatView();
         ProjectileView = new ProjectileView();
+        Skeletons = new CrossbowSkeletonEnemyViews(GameWorld.Balance, _log);
         PickupView = new PickupView();
         ImpactMarks = new ImpactMarks();
         ShardView = new ChestShardView();   // the splinters of a first find (issue #1312)
@@ -106,6 +107,9 @@ internal sealed class RunSession
     public IBatView BatView { get; set; }
 
     public ProjectileView ProjectileView { get; private set; }
+
+    /// <summary>The crossbow skeletons of the level with their bolts (issue #334); picture only.</summary>
+    public CrossbowSkeletonEnemyViews Skeletons { get; private set; }
 
     public PickupView PickupView { get; private set; }
 
@@ -254,6 +258,7 @@ internal sealed class RunSession
         GormView = NewGormView();
         BatView = NewBatView();
         ProjectileView = new ProjectileView();
+        Skeletons = new CrossbowSkeletonEnemyViews(GameWorld.Balance, _log);
         ThrownKnifeView = NewThrownKnifeView();
         PickupView = new PickupView();
         ImpactMarks = new ImpactMarks();

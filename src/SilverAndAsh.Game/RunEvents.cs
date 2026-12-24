@@ -36,7 +36,7 @@ internal sealed class RunEvents
             session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
-            session.ProjectileView.OnEvent(gameEvent);
+            session.Skeletons.OnEvent(gameEvent, session.ProjectileView);
             session.ThrownKnifeView.OnEvent(gameEvent);
             session.ImpactMarks.OnEvent(gameEvent);
             session.StrikeView.OnEvent(gameEvent);
@@ -65,6 +65,7 @@ internal sealed class RunEvents
         if (worldWentOn)
         {
             session.BatView.Tick(session.GameWorld.Bats);
+            session.Skeletons.Tick(session.GameWorld);
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
@@ -86,6 +87,7 @@ internal sealed class RunEvents
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);
+        session.Skeletons.Motions.Update(session.HitStop, frameSeconds);
         session.ProjectileView.Update(frameSeconds);
         session.PickupView.Update(frameSeconds);
         session.ImpactMarks.Update(frameSeconds);

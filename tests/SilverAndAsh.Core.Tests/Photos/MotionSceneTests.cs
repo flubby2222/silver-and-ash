@@ -105,6 +105,7 @@ public class MotionSceneTests
             "rifle-reload", "blunderbuss-reload", // issue #926
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
+            "crossbow-skeleton-fight",
             "loot-shimmer-near", "loot-shimmer-far", "chest-reveal-common-clip", "chest-reveal-vampiric-clip", "chest-first-find-clip", "chest-first-find-weapon-clip",
             "knives-throw-8m", "knives-ricochet-across", "knives-throw-2m", "knives-ricochet-near", // issue #831
             "weapon-pictures-hud-turn", "weapon-pictures-inventory-turn", // issue #838
@@ -375,6 +376,23 @@ public class MotionSceneTests
         Assert.All(ticks.Zip(ticks.Skip(1)), pair => Assert.Equal(scene.FrameEvery, pair.Second - pair.First));
         Assert.Equal(setup.Ticks - (setup.Ticks % scene.FrameEvery), ticks[^1]);
         Assert.False(setup.World.Player.IsDead);
+    }
+
+    // Issue #334: the film to show has to have everything in it, in this order - and the player steps out of the way.
+    [Fact]
+    public void The_fight_with_the_crossbow_skeleton_shows_announcement_shot_flight_hits_and_death()
+    {
+        var setup = Scene("crossbow-skeleton-fight").Build(Studio());
+        var seen = new List<string>();
+
+        setup.Film(2, _ => { }, () => seen.AddRange(setup.World.Events.Select(e => e.GetType().Name)));
+
+        string[] wanted =
+        [
+            nameof(CrossbowSkeletonWindUp), nameof(CrossbowSkeletonShot), nameof(CrossbowSkeletonBrokeOff), nameof(CrossbowSkeletonHit), nameof(CrossbowSkeletonDied),
+        ];
+        Assert.Equal(wanted, seen.Where(wanted.Contains).Distinct());
+        Assert.DoesNotContain(nameof(ProjectileHitPlayer), seen);
     }
 
     [Fact]

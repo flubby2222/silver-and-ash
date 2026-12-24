@@ -48,6 +48,7 @@ public static class PhotoScenes
         .. WeaponPictureScenes.All(),
         .. TextureScenes.All(),
         .. WeaponRestScenes.All(),
+        .. CrossbowSkeletonScenes.All(),
     ];
 
     /// <summary>
@@ -1541,7 +1542,7 @@ public static class PhotoScenes
 
     // Stops <paramref name="ticks"/> ticks after the first event of type T (issue #370: the edge effects need the
     // event during the ticks, not before). One counter per built scene.
-    private static Func<GameWorld, bool> TicksAfter<T>(int ticks)
+    internal static Func<GameWorld, bool> TicksAfter<T>(int ticks)
         where T : GameEvent
     {
         int? seen = null;

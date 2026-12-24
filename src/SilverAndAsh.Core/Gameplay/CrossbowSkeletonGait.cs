@@ -46,8 +46,8 @@ internal static class CrossbowSkeletonGait
     public const int AimFollow = 20;
 
     /// <summary>
-    /// True if a foot comes down in tick <paramref name="tick"/> of moving. The right foot swings first (from tick 0), the
-    /// left one half a period later.
+    /// True if a foot comes down in tick <paramref name="tick"/> of moving. The left foot swings first (from tick 0), the
+    /// right one half a period later.
     /// </summary>
     public static bool FootComesDown(int tick, bool running)
     {

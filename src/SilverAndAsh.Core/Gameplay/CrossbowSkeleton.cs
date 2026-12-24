@@ -133,6 +133,9 @@ public sealed class CrossbowSkeleton : IEnemy
     /// <summary>True if the steps of <see cref="GaitTicks"/> are those of running away, not of walking.</summary>
     public bool IsRunning { get; private set; }
 
+    /// <summary>What it has its eyes on: the player it is afraid of or goes after; null while it knows of nobody. For drawing.</summary>
+    public Vector3? Watches { get; private set; }
+
     /// <summary>The health it starts with.</summary>
     public int MaxHealth { get; }
 
@@ -291,6 +294,7 @@ public sealed class CrossbowSkeleton : IEnemy
             CrossbowSkeletonState.Cornered => Cower(level, players, obstacles),
             _ => Regroup(level, players),
         };
+        Watches = Threats(level, players, _values.EvadeEndRange) is [var nearest, ..] ? nearest : _target?.Position;
         Go(level, goal, obstacles, events);
     }
 
