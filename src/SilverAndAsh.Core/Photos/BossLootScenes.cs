@@ -5,13 +5,13 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Photos;
 
 /// <summary>
-/// Gorm's loot next to his body (issue #833): he is dead before the first tick, drops his loot on it and has fallen onto
-/// his back when the picture is taken. The player stands in the boss room where the body and every piece are in view.
+/// Gorm's loot next to his body (issues #833 and #1530): he is dead before the first tick, drops his loot on it and has
+/// fallen onto his face when the picture is taken. The player stands in the boss room where the body and every piece are in view.
 /// </summary>
 internal static class BossLootScenes
 {
     /// <summary>
-    /// Ticks before a picture: Gorm's body has fallen onto its back (<see cref="GormCorpse.FallSeconds"/>) and has
+    /// Ticks before a picture: Gorm's body has fallen onto its face (<see cref="GormCorpse.FallSeconds"/>) and has
     /// lain there for a moment.
     /// </summary>
     public static readonly int Fallen = SimulationClock.SecondsToTicks(GormCorpse.FallSeconds) + 18;
@@ -21,16 +21,36 @@ internal static class BossLootScenes
 
     public static PhotoScene[] All() =>
     [
-        new("gorm-loot-4m", "Gorm dead on his back in his boss room, seen from 4 m, from his front and side: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issue #833).",
+        new("gorm-loot-4m", "Gorm dead on his face in his boss room, seen from 4 m, from his front and side: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issue #833).",
             studio => new PhotoSetup(BesideGorm(studio, Near)) { Ticks = Fallen, ShowsOnlyTheWorld = true }),
         new("gorm-loot-8m", "The same from 8 m, from his other side: the loot is still seen next to the body (issue #833).",
             studio => new PhotoSetup(BesideGorm(studio, 8f, otherSide: true)) { Ticks = Fallen, ShowsOnlyTheWorld = true }),
+        new("gorm-loot-before", "The same from before him, at eye height 3 m beyond his body: equipment, silver and blood vial are seen past it, none of them hidden by it (issue #1530).",
+            studio => new PhotoSetup(BeforeHisBody(studio, 3f)) { Ticks = Fallen, ShowsOnlyTheWorld = true }),
     ];
+
+    /// <summary>
+    /// The boss room after the fight (<see cref="PhotoStudio.AfterGorm"/>), the player <paramref name="metres"/> beyond
+    /// the body where it comes to lie, straight before it, looking down at the place where Gorm stood. In a cleared room
+    /// silver flies to the player after a moment (issue #1041): for this picture it stays where it fell.
+    /// </summary>
+    public static GameWorld BeforeHisBody(PhotoStudio studio, float metres)
+    {
+        var balance = studio.Balance;
+        var world = studio.AfterGorm(6f, balance with { Silver = balance.Silver with { CollectDelay = 60f } });
+        var gorm = world.Gorm!;
+        var lies = gorm.Position + GormCorpse.Slide(world.Level, null, gorm.Position, gorm.Facing);
+        var place = lies + (gorm.Facing * (GormCorpse.Length + metres));
+
+        world.Player.PlaceAt(place with { Y = world.Level.CellAt(place).FloorHeight });
+        PhotoStudio.Face(world.Player, lies);
+        return world;
+    }
 
     /// <summary>
     /// The boss room after the fight (<see cref="PhotoStudio.AfterGorm"/>), the player <paramref name="metres"/> from
     /// where Gorm died: 45° off his front, to his right (or his left for <paramref name="otherSide"/>), looking at the
-    /// floor where his hips come to lie. If that place is no floor of the room, the other side is taken.
+    /// floor where he stood, between the pieces. If that place is no floor of the room, the other side is taken.
     /// </summary>
     public static GameWorld BesideGorm(PhotoStudio studio, float metres, bool otherSide = false)
     {
@@ -44,7 +64,7 @@ internal static class BossLootScenes
             at => room.Cells.Contains(Level.ToGrid(at.X, at.Z)) && !world.Level.CellAt(at).IsSolid, places[0]);
 
         world.Player.PlaceAt(place with { Y = world.Level.CellAt(place).FloorHeight });
-        PhotoStudio.Face(world.Player, gorm.Position - (gorm.Facing * (BodySizes.Gorm.Height / 4f)));
+        PhotoStudio.Face(world.Player, gorm.Position);
         return world;
     }
 }

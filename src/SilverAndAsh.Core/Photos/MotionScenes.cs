@@ -17,6 +17,9 @@ public static class MotionScenes
     // Ticks of stillness before something happens and after it is over: the clip starts and ends at rest.
     private const int Rest = 12;
 
+    // Ticks a clip of Gorm's death shows him alive before he is killed.
+    private const int DeathAt = 4;
+
     // The smoke clips (issue #853): the player moves for this many ticks after the shot; a quarter turn is this many mouse pixels.
     private const int SmokeMoveTicks = 30;
     private const int WallTurnTicks = 10;      // the quarter turn to the side wall of the hall (issue #853)
@@ -194,6 +197,10 @@ public static class MotionScenes
                     },
                 };
             }),
+        Death("gorm-death", "Gorm dies standing: he drops to his knees and falls onto his face, the club flies off to his left (issue #1530).",
+            _ => true),
+        Death("gorm-death-hammer", "Gorm dies with his hammer raised over his head: from there into the same fall without a jump (issue #1530).",
+            gorm => gorm is { State: GormState.WindingUp, Attack: GormAttack.Hammer, StateProgress: >= 0.85f }),
         Slam("gorm-slam", 8, TextureVariant.A, "close"),
         Slam("gorm-slam-far", 14, TextureVariant.A, "from afar, just outside its reach"),
         Slam("gorm-slam-far-b", 14, TextureVariant.B, "from afar on floor B"),
@@ -293,6 +300,44 @@ public static class MotionScenes
                 };
             },
             FrameEvery: 1);
+
+    // Gorm's death (issue #1530) seen from his left side: left to fight until `when` holds, then the player put 7 m to
+    // his side and Gorm killed after a few ticks.
+    private static MotionScene Death(string name, string what, Func<Gorm, bool> when) =>
+        new(name, what,
+            studio =>
+            {
+                var world = studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight);
+                var gorm = world.Gorm!;
+                for (var tick = 0; tick < 3000 && !when(gorm); tick++)
+                {
+                    world.Tick(PlayerInput.None);
+                }
+
+                var left = new Vector3(gorm.Facing.Z, 0f, -gorm.Facing.X);
+                var middle = gorm.Position + (gorm.Facing * 1.5f);
+                var place = middle + (left * 7f);
+                if (world.Level.CellAt(place).IsSolid)
+                {
+                    place = middle - (left * 7f);
+                }
+
+                world.Player.PlaceAt(place with { Y = 0f });
+                PhotoStudio.Face(world.Player, middle + new Vector3(0f, 1f, 0f));
+                return new PhotoSetup(world)
+                {
+                    Ticks = DeathAt + SimulationClock.SecondsToTicks(GormCorpse.FallSeconds) + 30,
+                    Input = tick =>
+                    {
+                        if (tick == DeathAt)
+                        {
+                            gorm.TakeDamage(gorm.Health, []);
+                        }
+
+                        return PlayerInput.None;
+                    },
+                };
+            });
 
     private static MotionScene Slam(string name, int metres, TextureVariant floor, string what) =>
         new(name, $"Gorm's hammer blow and the shock wave over the floor, {what} ({metres} m away).",

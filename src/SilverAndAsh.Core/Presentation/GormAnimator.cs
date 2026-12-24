@@ -111,10 +111,10 @@ public sealed class GormAnimator
         return GormPose.FigureLift(rig, motion);
     }
 
-    // A turn part of the way to another, the hips' place in a straight line. The rotation goes the way round that was the
+    // A turn part of the way to another, its place in a straight line (also used by GormDeathPlay). The rotation goes the way round that was the
     // shortest when the blow broke off (towards `first`): the pose he heads for moves on, and the shortest arc to it can
     // change sides, which would throw an arm across in one tick.
-    private static Matrix4x4 Between(Matrix4x4 from, Matrix4x4 first, Matrix4x4 to, float amount)
+    internal static Matrix4x4 Between(Matrix4x4 from, Matrix4x4 first, Matrix4x4 to, float amount)
     {
         var start = Quaternion.CreateFromRotationMatrix(from);
         var heading = Near(Quaternion.CreateFromRotationMatrix(first), start);
