@@ -30,7 +30,6 @@ public class MapTravelLayoutTests
 
     public static TheoryData<MapTravelBlock, string> Reasons => new()
     {
-        { MapTravelBlock.NoDestination, "No teleporter to travel to yet" },
         { MapTravelBlock.SealedRoom, "No travel: the room is sealed" },
         { MapTravelBlock.Hunted, "No travel: an enemy is after you" },
     };
@@ -134,8 +133,19 @@ public class MapTravelLayoutTests
         {
             var line = MapTravelLayout.BlockText(block);
 
-            Assert.Equal(block is MapTravelBlock.None or MapTravelBlock.Dead, line is null);
+            Assert.Equal(block is MapTravelBlock.None or MapTravelBlock.Dead or MapTravelBlock.NoDestination, line is null);
         }
+    }
+
+    [Fact]
+    public void Without_a_destination_nothing_stands_under_the_map()
+    {
+        var (_, _, page) = PageOf(854, 480, Choices(TravelState.Here, TravelState.Sealed), MapTravelBlock.NoDestination, null);
+
+        Assert.Null(page.Button);
+        Assert.Empty(page.Frame.Texts);
+        Assert.Empty(page.Frame.Cursors);
+        Assert.Equal(2, page.Spots.Count);
     }
 
     [Fact]

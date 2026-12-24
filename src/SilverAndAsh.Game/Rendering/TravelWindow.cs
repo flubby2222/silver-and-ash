@@ -114,7 +114,11 @@ internal sealed class TravelWindow
 
         _openSeconds += frameSeconds;
         Selected = TravelCursor.Keep(choices, Selected);
-        Selected = Stepped(choices, Selected);
+        if (StepAsked() is var step and not 0)
+        {
+            Selected = TravelCursor.Step(choices, Selected, step);
+        }
+
         var travel = ConfirmPressed();
         if (_openSeconds >= ClickDelaySeconds && Controls.IsMouseButtonPressed(MouseButton.Left))
         {
@@ -211,19 +215,19 @@ internal sealed class TravelWindow
         return twice && Selected == target;
     }
 
-    /// <summary>The choice after this frame's arrows or D-pad.</summary>
-    internal static int? Stepped(IReadOnlyList<TravelChoice> choices, int? selected)
+    /// <summary>What this frame's arrows or D-pad ask: +1 the next destination, -1 the one before, 0 neither.</summary>
+    internal static int StepAsked()
     {
         if (Controls.IsKeyPressed(KeyboardKey.Down) || Controls.IsKeyPressed(KeyboardKey.Right)
             || Pressed(GamepadButton.LeftFaceDown) || Pressed(GamepadButton.LeftFaceRight))
         {
-            return TravelCursor.Step(choices, selected, +1);
+            return +1;
         }
 
         return Controls.IsKeyPressed(KeyboardKey.Up) || Controls.IsKeyPressed(KeyboardKey.Left)
             || Pressed(GamepadButton.LeftFaceUp) || Pressed(GamepadButton.LeftFaceLeft)
-                ? TravelCursor.Step(choices, selected, -1)
-                : selected;
+                ? -1
+                : 0;
     }
 
     /// <summary>Enter (not with Alt: that is the full screen) or the A button in this frame.</summary>

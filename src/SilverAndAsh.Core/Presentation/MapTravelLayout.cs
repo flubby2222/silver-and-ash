@@ -4,8 +4,8 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The teleporters on the map page (issue #980): a mark and a name per unlocked teleporter, and under the map either the
-/// Travel button or the line that says why there is no travel now.
+/// The teleporters on the map page (issue #980): a mark and a name per unlocked teleporter, and under the map the Travel
+/// button, the line that says why there is no travel now, or nothing.
 /// </summary>
 public sealed record MapTravelPage(MenuPicture Frame, MenuRect? Button, IReadOnlyList<TravelSpot> Spots);
 
@@ -55,12 +55,15 @@ public sealed class MapTravelLayout
     public static int? Selection(IReadOnlyList<TravelChoice> choices, MapTravelBlock block, int? selected) =>
         block == MapTravelBlock.None ? TravelCursor.Keep(choices, selected) : null;
 
-    /// <summary>The line under the map that says why there is no travel, or null (nothing to say).</summary>
+    /// <summary>
+    /// The line under the map that says why there is no travel, or null: nothing to say while there is no destination, or
+    /// to the dead.
+    /// </summary>
     public static string? BlockText(MapTravelBlock block) => block switch
     {
         MapTravelBlock.None => null,
         MapTravelBlock.Dead => null,
-        MapTravelBlock.NoDestination => "No teleporter to travel to yet",
+        MapTravelBlock.NoDestination => null,
         MapTravelBlock.SealedRoom => "No travel: the room is sealed",
         MapTravelBlock.Hunted => "No travel: an enemy is after you",
         _ => throw new ArgumentOutOfRangeException(nameof(block), block, null),
