@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Numerics;
 using SilverAndAsh.Core.World;
 
@@ -40,6 +41,11 @@ public static class GormCorpse
         (new(-2.5f, 0.8f), new(2.3f, 2.55f)),
         (new(2.4f, 1.35f), new(3.25f, 2.95f)),
     ];
+
+    // The points of Floor that are pushed out of the stone, in the same metres: the edges of the rectangles every
+    // SampleStep, their insides every other step - a column (0.5 m radius) cannot hide between those - and no point
+    // inside a rectangle named before. Few points: the loot sweep slides him hundreds of thousands of times.
+    private static readonly ImmutableArray<Vector2> Samples = SamplesOfFloor();
 
     /// <summary>How far the floor he covers reaches ahead of where he stood, in metres.</summary>
     public static float Length => Floor.Max(part => part.Max.Y);
@@ -86,37 +92,34 @@ public static class GormCorpse
             return Vector3.Zero;
         }
 
-        var left = new Vector2(forward.Y, -forward.X);
-        var points = new List<Vector3>();
-        foreach (var (min, max) in Floor)
-        {
-            var across = (int)MathF.Ceiling((max.X - min.X) / SampleStep);
-            var along = (int)MathF.Ceiling((max.Y - min.Y) / SampleStep);
-            for (var i = 0; i <= across; i++)
-            {
-                for (var j = 0; j <= along; j++)
-                {
-                    var flat = (left * float.Lerp(min.X, max.X, (float)i / across))
-                        + (forward * float.Lerp(min.Y, max.Y, (float)j / along));
-                    points.Add(position + new Vector3(flat.X, 0f, flat.Y));
-                }
-            }
-        }
-
         var stairs = Staircases(level, bossCells, position);
         var feet = new Vector2(position.X, position.Z);
+        if (!ReachesStone(level, stairs, feet, forward))
+        {
+            // Nothing to slide out of - most places. Told from the rectangles themselves, far faster than point by point.
+            return Vector3.Zero;
+        }
+
+        var left = new Vector2(forward.Y, -forward.X);
+        var points = new Vector3[Samples.Length];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var flat = (left * Samples[i].X) + (forward * Samples[i].Y);
+            points[i] = position + new Vector3(flat.X, 0f, flat.Y);
+        }
+
         var way = StoneWayOut.Pushed(level, stairs, feet, points);
         if (!StoneWayOut.IsFree(level, stairs, points, way))
         {
             // Nowhere free (a room too narrow for him): what the push gave, unless it takes him through a wall.
-            way = NearestFree(level, stairs, feet, points) ?? (OpenBetween(level, feet, feet + way) ? way : Vector2.Zero);
+            way = NearestFree(level, stairs, feet, forward) ?? (OpenBetween(level, feet, feet + way) ? way : Vector2.Zero);
         }
 
         return new(way.X, 0f, way.Y);
     }
 
     // The shortest way that frees all points and takes his feet through no wall, or null if there is none near.
-    private static Vector2? NearestFree(Level level, IReadOnlyList<StairsBody> stairs, Vector2 feet, IReadOnlyList<Vector3> points)
+    private static Vector2? NearestFree(Level level, IReadOnlyList<StairsBody> stairs, Vector2 feet, Vector2 forward)
     {
         for (var ring = 1; ring * SampleStep <= FarthestSlide; ring++)
         {
@@ -124,7 +127,7 @@ public static class GormCorpse
             {
                 var angle = step * MathF.Tau / SlideDirections;
                 var way = new Vector2(MathF.Sin(angle), MathF.Cos(angle)) * (ring * SampleStep);
-                if (OpenBetween(level, feet, feet + way) && StoneWayOut.IsFree(level, stairs, points, way))
+                if (!ReachesStone(level, stairs, feet + way, forward) && OpenBetween(level, feet, feet + way))
                 {
                     return way;
                 }
@@ -132,6 +135,96 @@ public static class GormCorpse
         }
 
         return null;
+    }
+
+    private static ImmutableArray<Vector2> SamplesOfFloor()
+    {
+        var samples = ImmutableArray.CreateBuilder<Vector2>();
+        for (var part = 0; part < Floor.Count; part++)
+        {
+            var (min, max) = Floor[part];
+            var across = (int)MathF.Ceiling((max.X - min.X) / SampleStep);
+            var along = (int)MathF.Ceiling((max.Y - min.Y) / SampleStep);
+            for (var i = 0; i <= across; i++)
+            {
+                for (var j = 0; j <= along; j++)
+                {
+                    var edge = i == 0 || i == across || j == 0 || j == along;
+                    var point = new Vector2(
+                        float.Lerp(min.X, max.X, (float)i / across), float.Lerp(min.Y, max.Y, (float)j / along));
+                    if ((edge || (i % 2 == 0 && j % 2 == 0))
+                        && !Floor.Take(part).Any(before => Vector2.Clamp(point, before.Min, before.Max) == point))
+                    {
+                        samples.Add(point);
+                    }
+                }
+            }
+        }
+
+        return samples.ToImmutable();
+    }
+
+    // True if one of the rectangles of Floor, for feet at `feet` looking along `forward`, reaches into or touches a wall,
+    // a column or one of the stairs. The exact counterpart of the point by point check of StoneWayOut.
+    private static bool ReachesStone(Level level, IReadOnlyList<StairsBody> stairs, Vector2 feet, Vector2 forward)
+    {
+        const float Touch = 1e-4f;
+        var left = new Vector2(forward.Y, -forward.X);
+        for (var part = 0; part < Floor.Count; part++)
+        {
+            var (min, max) = Floor[part];
+            var (middle, half) = ((min + max) / 2f, (max - min) / 2f);
+            var centre = feet + (left * middle.X) + (forward * middle.Y);
+            for (var i = 0; i < level.Columns.Count; i++)
+            {
+                if (ReachesRound(level.Columns[i].Centre, Column.Radius + Touch))
+                {
+                    return true;
+                }
+            }
+
+            for (var i = 0; i < stairs.Count; i++)
+            {
+                if (ReachesRound(stairs[i].Centre, StairsBody.Radius + Touch))
+                {
+                    return true;
+                }
+            }
+
+            // The cells under the box round the rectangle; a wall cell is missed only if a side of the rectangle parts them.
+            var box = (Vector2.Abs(left) * half.X) + (Vector2.Abs(forward) * half.Y) + new Vector2(Touch);
+            var (fromX, fromZ) = Level.ToGrid(centre.X - box.X, centre.Y - box.Y);
+            var (toX, toZ) = Level.ToGrid(centre.X + box.X, centre.Y + box.Y);
+            for (var x = fromX; x <= toX; x++)
+            {
+                for (var z = fromZ; z <= toZ; z++)
+                {
+                    if (!level[x, z].IsSolid)
+                    {
+                        continue;
+                    }
+
+                    var off = level.CellCenter(x, z);
+                    var away = new Vector2(off.X, off.Z) - centre;
+                    var cell = Level.CellSize / 2f;
+                    if (MathF.Abs(Vector2.Dot(away, left)) <= half.X + (cell * (MathF.Abs(left.X) + MathF.Abs(left.Y))) + Touch
+                        && MathF.Abs(Vector2.Dot(away, forward)) <= half.Y + (cell * (MathF.Abs(forward.X) + MathF.Abs(forward.Y))) + Touch)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            // True if the circle reaches the rectangle.
+            bool ReachesRound(Vector2 round, float radius)
+            {
+                var off = round - centre;
+                var at = new Vector2(Vector2.Dot(off, left), Vector2.Dot(off, forward));
+                return Vector2.DistanceSquared(Vector2.Clamp(at, -half, half), at) < radius * radius;
+            }
+        }
+
+        return false;
     }
 
     private static bool OpenBetween(Level level, Vector2 from, Vector2 to)

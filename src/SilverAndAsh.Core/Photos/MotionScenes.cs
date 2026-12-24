@@ -199,6 +199,8 @@ public static class MotionScenes
             }),
         Death("gorm-death", "Gorm dies standing: he drops to his knees and falls onto his face, the club flies off to his left (issue #1530).",
             _ => true),
+        Death("gorm-death-front", "The same as a player before him sees it, 6 m away: he comes down towards the player (issue #1530).",
+            _ => true, fromBefore: true),
         Death("gorm-death-hammer", "Gorm dies with his hammer raised over his head: from there into the same fall without a jump (issue #1530).",
             gorm => gorm is { State: GormState.WindingUp, Attack: GormAttack.Hammer, StateProgress: >= 0.85f }),
         Slam("gorm-slam", 8, TextureVariant.A, "close"),
@@ -301,9 +303,9 @@ public static class MotionScenes
             },
             FrameEvery: 1);
 
-    // Gorm's death (issue #1530) seen from his left side: left to fight until `when` holds, then the player put 7 m to
-    // his side and Gorm killed after a few ticks.
-    private static MotionScene Death(string name, string what, Func<Gorm, bool> when) =>
+    // Gorm's death (issue #1530): left to fight until `when` holds, then the player put 7 m to his left side (or 6 m
+    // before him) and Gorm killed after a few ticks.
+    private static MotionScene Death(string name, string what, Func<Gorm, bool> when, bool fromBefore = false) =>
         new(name, what,
             studio =>
             {
@@ -322,8 +324,13 @@ public static class MotionScenes
                     place = middle - (left * 7f);
                 }
 
+                if (fromBefore)
+                {
+                    place = gorm.Position + (gorm.Facing * 6f);
+                }
+
                 world.Player.PlaceAt(place with { Y = 0f });
-                PhotoStudio.Face(world.Player, middle + new Vector3(0f, 1f, 0f));
+                PhotoStudio.Face(world.Player, middle + new Vector3(0f, fromBefore ? 0.5f : 1f, 0f));
                 return new PhotoSetup(world)
                 {
                     Ticks = DeathAt + SimulationClock.SecondsToTicks(GormCorpse.FallSeconds) + 30,
