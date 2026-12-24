@@ -41,11 +41,32 @@ public class WellOfSiriusLookTests
         Assert.Equal(0f, parts[WellOfSiriusLook.Body].PositionMin.Y, Tolerance);
     }
 
+    // Issue #1423: the solid circle (well.collisionRadius) fits the form of the model. The bottom step lies under the
+    // feet and may stand out a little; everything above it stays inside the circle, and the basin comes close to it, so
+    // nobody bumps into empty air. The box the view aims at reaches up to the point of the spire.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_solid_circle_fits_the_form_of_the_model(bool spent)
+    {
+        const float BottomStep = 0.13f;
+        var radius = Balance.Default.Well.CollisionRadius;
+        var file = File.ReadAllBytes(RepositoryFiles.Find($"assets/models/{WellOfSiriusLook.FileName(spent)}"));
+        var corners = GlbVertices.TrianglesOfParts(file).SelectMany(part => part.Value).ToList();
+        static float Out(Vector3 corner) => new Vector2(corner.X, corner.Z).Length();
+
+        var above = corners.Where(corner => corner.Y > BottomStep).Max(Out);
+
+        Assert.InRange(above, radius - 0.15f, radius);
+        Assert.InRange(corners.Max(Out), above, radius + 0.03f);
+        Assert.Equal(WellOfSirius.Height, corners.Max(corner => corner.Y), Tolerance);
+    }
+
     [Fact]
     public void The_spent_well_has_no_water()
     {
         Assert.DoesNotContain(WellOfSiriusLook.Parts(spent: true), part => WellOfSiriusLook.Flows(part.Name));
-        Assert.Equal(4, WellOfSiriusLook.Parts(spent: false).Count(part => WellOfSiriusLook.Flows(part.Name)));
+        Assert.Equal(3, WellOfSiriusLook.Parts(spent: false).Count(part => WellOfSiriusLook.Flows(part.Name)));
     }
 
     [Theory]
@@ -85,11 +106,11 @@ public class WellOfSiriusLookTests
     [Theory]
     [InlineData(WellOfSiriusLook.WaterBasin, 1, 0.25f)]
     [InlineData(WellOfSiriusLook.WaterBowl1, 2, 0.5f)]
-    [InlineData(WellOfSiriusLook.WaterBowl2, 3, 0.75f)]
+    [InlineData(WellOfSiriusLook.WaterBowl1, 3, 0.75f)]
     [InlineData(WellOfSiriusLook.Falls, 1, 0.125f)]
     [InlineData(WellOfSiriusLook.Falls, 3, 0.375f)]
     [InlineData(WellOfSiriusLook.WaterBasin, 0, 0f)]
-    public void Water_moves_16_px_and_the_falls_8_px_of_the_64_px_texture_per_frame(string part, int frame, float u)
+    public void Water_moves_a_quarter_and_the_falls_an_eighth_of_the_texture_per_frame(string part, int frame, float u)
     {
         Assert.Equal(new Vector2(u, 0f), WellOfSiriusLook.UvOffset(part, frame));
     }
