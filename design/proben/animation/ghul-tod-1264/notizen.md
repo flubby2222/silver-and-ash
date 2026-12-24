@@ -8,7 +8,7 @@ Drei Fassungen, beide Ghule: **Astra**, **A „letzter Griff“** und **B „weg
 |---|---|
 | `runde3/vergleich_astra_a_b.mp4`, `…_zeitlupe.mp4` | die drei Fassungen im Vergleich (Urteil „Können wir alle drei einbauen?“) |
 | `runde4/tod_an_der_wand.mp4` | Tod an der Wand, vorher und nachher (Teil der Abnahme) |
-| `einbau/tode_im_spiel.mp4` | die Tode im Spiel nach dem Einbau: freier Raum, an der Wand entlang, auf die Wand zu |
+| `einbau/tode_im_spiel.mp4` | die Tode im Spiel nach dem Einbau: freier Raum, an der Wand entlang, Kopf zur Wand |
 | `runde3/messung.txt`, `runde4/messung.txt` | Messwerte je Lauf, Grenzen der Messung |
 | `koerperdaten.py` | schreibt `GhoulDeathBody.cs` (Drehpunkte und Hüllpunkte) aus den beiden Modellen |
 
