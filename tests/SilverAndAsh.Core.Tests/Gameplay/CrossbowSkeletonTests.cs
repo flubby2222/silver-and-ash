@@ -519,7 +519,7 @@ public class CrossbowSkeletonTests
         world.Player.Equip(0, WeaponKind.StakeCrossbow);
 
         // Down through both: low enough at the nearer one for a ghoul.
-        PhotoStudio.Face(world.Player, level.CellCenter(0, 3) + new Vector3(0f, 0.6f, 0f));
+        PhotoStudio.Face(world.Player, level.CellCenter(0, 3) + new Vector3(0f, 0.25f, 0f));
         world.Tick(PlayerInput.None with { Shoot = true });
 
         var hits = world.Events.Where(e => e is GhoulHit or CrossbowSkeletonHit).Select(e => e.GetType()).ToList();
