@@ -5,7 +5,9 @@ design/proben/grafik/schlagwelle/welle.py). Der Mensch hat Fassung A gewaehlt; n
 Druckwelle, nicht). Geometrie, Farben und Zufallszahlen sind die des Probestuecks; der Stein kommt aus der Wand-Textur
 des Spiels (assets/textures/catacomb_wall.png, Variante a, nur gelesen) statt aus der Probe-Palette.
 
-Erzeugt nur Modell und Textur nach assets/models/ (shock_wave.glb und shock_wave.png), keine Probebilder.
+Erzeugt nur Modell und Textur nach assets/models/ (shock_wave.glb und shock_wave.png), keine Probebilder, dazu die Liste
+der gelesenen Wand-Textur (tools/models/shock_wave_sources.sha256); ein Test vergleicht sie mit
+assets/textures/textures.sha256 und schlaegt fehl, bis dieses Skript neu gelaufen ist.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis), danach python tools/models/checksums.py:
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/shock_wave.py
@@ -37,12 +39,14 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import psx  # noqa: E402
+from pillar_kit import write_sources  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(TOOLS))
 OUT_DIR = os.path.join(ROOT, "assets", "models")
 WALL = os.path.join(ROOT, "assets", "textures", "catacomb_wall.png")
 NAME = "shock_wave"
+SOURCES = os.path.join(TOOLS, "shock_wave_sources.sha256")
 
 Part, V = psx.Part, psx.V
 PAL = json.load(open(os.path.join(ROOT, "assets", "palette", "hauptpalette.json"), encoding="utf-8"))
@@ -136,6 +140,7 @@ def main():
     objs = [p.build(coll, mat, smooth=False) for p in parts()]
     psx.export_glb(objs, os.path.join(OUT_DIR, NAME + ".glb"))
     psx.report_parts(NAME, objs)
+    write_sources(SOURCES, "tools/models/shock_wave.py", "shock wave", [os.path.basename(WALL)])
     print(f"TEXTUR {NAME} 128x128 Farben {colours}")
 
 

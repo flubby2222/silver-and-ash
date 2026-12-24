@@ -64,15 +64,26 @@ public readonly record struct WeaponBoxTexts(MenuText Key, MenuText Name, MenuTe
 }
 
 /// <summary>
+/// A line of the item list in view (issue #976): the name (the game draws it in the colour of <paramref name="Tier"/>)
+/// and the effect beside it.
+/// </summary>
+public readonly record struct ItemLine(MenuText Name, MenuText Effect, ItemTier Tier);
+
+/// <summary>
 /// The equipment page: its frame (panel, tabs, headings, help), the boxes of the hands (melee, then the three ranged
-/// places) and of the bag, the line between boxes and items, and where the note on the last ranged weapon goes.
+/// places) and of the bag, the line between boxes and items, and where the note on the last ranged weapon goes. Under
+/// the line the item list (issue #976): the lines in view (<paramref name="Items"/>), which of all lines the first of
+/// them is, and how many the page has room for.
 /// </summary>
 public sealed record EquipmentPage(
     MenuPicture Frame,
     IReadOnlyList<MenuRect> Hands,
     IReadOnlyList<MenuRect> Bag,
     MenuRect Divider,
-    MenuText LastWeaponNote);
+    MenuText LastWeaponNote,
+    IReadOnlyList<ItemLine> Items,
+    int FirstItem,
+    int ItemCapacity);
 
 /// <summary>
 /// The player's values and boons on both pages of the menu (issue #390): a see-through frame (no dark ground) under the
@@ -127,8 +138,8 @@ public readonly record struct MenuCanvas(int Width, int Height, ScreenRect Scree
 
 /// <summary>
 /// Where the menus draw what (issue #371): the approved design "C2 Slim" (art bible, section "Menus"), 854 x 480, kept
-/// in the middle of the canvas - except the map and equipment pages (issue #390), which stand right of the frame of
-/// values at the HUD's top left corner, with their tabs at the same place on both. Pure arithmetic - the Game project draws the result with the parts of
+/// in the middle of the canvas - except the map and equipment pages (issue #390), which stand left of the frame of
+/// values at the right edge of the canvas (issue #1261), with their tabs at the same place on both. Pure arithmetic - the Game project draws the result with the parts of
 /// <see cref="MenuParts"/>. Texts are measured with the width function given, so the layout works with any font.
 /// </summary>
 public sealed class MenuLayout
@@ -159,14 +170,14 @@ public sealed class MenuLayout
     /// <summary>The note while the pointer is on the only ranged weapon left.</summary>
     public const string LastWeaponText = "Your last ranged weapon stays";
 
-    /// <summary>Left edge of the frame of values on both pages (issue #390), near the HUD's level frame.</summary>
-    public const int SheetLeft = 8;
+    /// <summary>Space between the frame of values and the canvas's right edge (issue #1261), and to the top without a HUD.</summary>
+    public const int SheetMargin = 8;
 
     /// <summary>
     /// Top of the frame of values: <see cref="HudLayout.Spacing"/> under the HUD's top left group - level, experience,
     /// waiting boons and the yellow hint to level up (<see cref="SheetTopUnder"/>, issue #387) - so the hint stays
     /// readable with a menu open. The HUD keeps that group at the top left on every canvas, so the frame does not move
-    /// with the menus' middle.
+    /// with the menus' middle. Since issue #1261 the frame stands at the right and keeps this top line.
     /// </summary>
     public int SheetTop { get; }
 
@@ -206,8 +217,18 @@ public sealed class MenuLayout
     private const int PagePanelTop = 62;
     private const int PagePanelHeight = 390;
     private const int PageMargin = 12;
+
+    // The item list under the boxes (issue #976): a small line each, the effect a gap right of the widest name.
+    private const int ItemLinePitch = 12;
+    private const int ItemEffectGap = 10;
+    private const int PageMinWidth = (BoxColumns * BoxWidth) + ((BoxColumns - 1) * BoxGap) + (2 * EquipmentPadding);
     private const int SheetGap = 6;
     private const int SheetPadding = 8;
+
+    // What the pages keep clear of at the HUD's top left (tested against the HUD): the column right of the yellow hint
+    // to level up and, on a canvas too narrow to stand beside it, the line under the hint (SheetTopUnder of the HUD).
+    private const int HudColumnRight = 88;
+    private const int HudColumnBottom = 101;
     private const int SheetLinePitch = 11;
     private const int SettingsValueRight = 622;
 
@@ -414,15 +435,24 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The panel of the equipment page (issue #390): right of the frame of values, as wide as the design's (774) where the
-    /// canvas has room, never closer than 12 px to its right edge; the tabs of both pages stand over its left end.
+    /// The panel of the equipment page (issue #390): left of the frame of values (issue #1261), as wide as the design's (774)
+    /// where the canvas has room, its right edge 6 px from the frame. It stands right of the HUD's top left group; on a
+    /// canvas too narrow for that it reaches further left and starts under the group instead, so it is lower. The tabs of
+    /// both pages stand over its right end.
     /// </summary>
     public static MenuRect PagePanel(MenuCanvas canvas)
     {
-        const int left = SheetLeft + SheetWidth + SheetGap;
-        var room = canvas.Width - PageMargin - left;
-        var width = Math.Min(PagePanelWidth, room);
-        return new MenuRect(left + ((room - width) / 2), PagePanelTop + canvas.OffsetY, width, PagePanelHeight);
+        var right = canvas.Width - SheetMargin - SheetWidth - SheetGap;
+        var left = Math.Max(PageMargin, Math.Min(HudColumnRight, right - PageMinWidth));
+        var width = Math.Min(PagePanelWidth, right - left);
+        var top = PagePanelTop + canvas.OffsetY;
+        var bottom = top + PagePanelHeight;
+        if (left < HudColumnRight)
+        {
+            top = Math.Max(top, HudColumnBottom);
+        }
+
+        return new MenuRect(left + ((right - left - width) / 2), top, width, bottom - top);
     }
 
     /// <summary>
@@ -432,8 +462,11 @@ public sealed class MenuLayout
     public static MenuRect TabTarget(MenuCanvas canvas, int index)
     {
         var panel = PagePanel(canvas);
-        return TabOutline(index, open: true, panel.X, panel.Y - TabsAbovePanel);
+        return TabOutline(index, open: true, TabsLeft(panel), panel.Y - TabsAbovePanel);
     }
+
+    // The row of the two tabs ends where the page panel ends (issue #1261): the HUD's top left group stays free.
+    private static float TabsLeft(MenuRect panel) => panel.Right - (TabShapes[^1].Right - TabShapes[0].X);
 
     /// <summary>The tab under the canvas point <paramref name="point"/> as the key of its click, or null.</summary>
     public static MenuKey? TabAt(MenuCanvas canvas, Vector2 point)
@@ -451,14 +484,14 @@ public sealed class MenuLayout
 
     /// <summary>
     /// The map page: the tabs where the equipment page has them, the hint under them, and the area for the map below -
-    /// right of the frame of values.
+    /// left of the frame of values.
     /// </summary>
     public MapPage Map(MenuCanvas canvas)
     {
         var picture = new Builder(this);
         var panel = PagePanel(canvas);
         var tabsTop = panel.Y - TabsAbovePanel;
-        Tabs(picture, PlayerMenuPage.Map, panel.X, tabsTop);
+        Tabs(picture, PlayerMenuPage.Map, TabsLeft(panel), tabsTop);
         var hintTop = tabsTop + TabShapes[0].Height + 8;
         picture.Centred(MapHint, panel.CentreX, hintTop, 2, MenuTextColor.Quiet);
         var area = MenuRect.FromEdges(panel.X, hintTop + (2 * _capHeight) + 12, panel.Right, panel.Bottom - 22);
@@ -466,15 +499,17 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The frame of values on both pages (issue #390): "HUNTER" over the values, "BOONS" over the chosen boons, names
-    /// left, values in a second column - small, as the HUD writes, in a frame without a ground.
+    /// The frame of values on both pages (issue #390), at the right edge of <paramref name="canvas"/> (issue #1261):
+    /// "HUNTER" over the values, "BOONS" over the chosen boons, names left, values in a second column - small, as the HUD
+    /// writes, in a frame without a ground.
     /// </summary>
-    public ValuesSheet Sheet(IReadOnlyList<SheetLine> stats, IReadOnlyList<SheetLine> boons)
+    public ValuesSheet Sheet(MenuCanvas canvas, IReadOnlyList<SheetLine> stats, IReadOnlyList<SheetLine> boons)
     {
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(boons);
         var texts = new List<MenuText>();
-        var left = SheetLeft + SheetPadding;
+        var frameLeft = canvas.Width - SheetMargin - SheetWidth;
+        var left = frameLeft + SheetPadding;
         var labelWidth = stats.Concat(boons).Select(line => _width(line.Label, 1)).DefaultIfEmpty(0).Max();
         var valueX = left + labelWidth + SheetPadding;
         var y = SheetTop + SheetPadding;
@@ -507,20 +542,29 @@ public sealed class MenuLayout
 
         Lines(boons);
         var bottom = y - SheetLinePitch + _capHeight + 1 + SheetPadding;
-        return new ValuesSheet(new MenuRect(SheetLeft, SheetTop, SheetWidth, bottom - SheetTop), texts);
+        return new ValuesSheet(new MenuRect(frameLeft, SheetTop, SheetWidth, bottom - SheetTop), texts);
     }
 
     /// <summary>
-    /// The equipment page with <paramref name="bagUsed"/> places of the bag taken (issue #390): the panel right of the
-    /// frame of values (<see cref="PagePanel"/>), the tabs over its left end; the hands on top, the bag below, the items
-    /// under a line, the help at the bottom.
+    /// The equipment page with <paramref name="bagUsed"/> places of the bag taken (issue #390): the panel left of the
+    /// frame of values (<see cref="PagePanel"/>), the tabs over its right end; the hands on top, the bag below, the items
+    /// under a line, the help at the bottom. The note on the last ranged weapon shares its line with the heading of the
+    /// items.
     /// </summary>
-    public EquipmentPage Equipment(MenuCanvas canvas, int bagUsed)
+    /// <param name="canvas">The canvas to lay out on.</param>
+    /// <param name="bagUsed">Places of the bag taken.</param>
+    /// <param name="items">The lines of the items carried (<see cref="InventoryItems.Rows"/>), none while null.</param>
+    /// <param name="firstItem">
+    /// The line asked to be the first in view; more lines than the page holds turn with the mouse wheel
+    /// (<see cref="InventoryItems.First"/>).
+    /// </param>
+    public EquipmentPage Equipment(MenuCanvas canvas, int bagUsed, IReadOnlyList<InventoryItemRow>? items = null, int firstItem = 0)
     {
+        var rows = items ?? [];
         var picture = new Builder(this);
         var panel = PagePanel(canvas);
         picture.Panels.Add(new MenuPanel(panel, Gable: false));
-        Tabs(picture, PlayerMenuPage.Equipment, panel.X, panel.Y - TabsAbovePanel);
+        Tabs(picture, PlayerMenuPage.Equipment, TabsLeft(panel), panel.Y - TabsAbovePanel);
 
         const int gridWidth = (BoxColumns * BoxWidth) + ((BoxColumns - 1) * BoxGap);
         var left = panel.X + MathF.Floor((panel.Width - gridWidth) / 2f);
@@ -537,16 +581,45 @@ public sealed class MenuLayout
             (int)left, (int)bagTop - 20, 2, MenuTextColor.Quiet);
 
         var lastBox = bag[^1].Bottom;
+        var divider = new MenuRect(left, lastBox + 4, gridWidth, 1);
+        var itemsTop = (int)lastBox + 9;
         var note = new MenuText(LastWeaponText, (int)MathF.Round(left + (gridWidth / 2f) - (_width(LastWeaponText, 2) / 2f)),
-            (int)lastBox + 18, 2, MenuTextColor.Selected);
-        var divider = new MenuRect(left, lastBox + 42, gridWidth, 1);
-        var itemsTop = (int)divider.Y + 10;
+            itemsTop, 2, MenuTextColor.Selected);
         picture.Text("ITEMS", (int)left, itemsTop, 2, MenuTextColor.Quiet);
-        picture.Text("No items yet", (int)left, itemsTop + (2 * _capHeight) + 8, 2, MenuTextColor.Second);
 
         var helpScale = _width(EquipmentHelp, 2) <= panel.Width - (2 * EquipmentPadding) ? 2 : 1;
-        picture.Centred(EquipmentHelp, panel.CentreX, panel.Bottom - 22 - (_capHeight * helpScale / 2), helpScale, MenuTextColor.Quiet);
-        return new EquipmentPage(picture.Build(), hands, bag, divider, note);
+        var helpTop = panel.Bottom - 22 - (_capHeight * helpScale / 2);
+        picture.Centred(EquipmentHelp, panel.CentreX, helpTop, helpScale, MenuTextColor.Quiet);
+
+        var listTop = itemsTop + (2 * _capHeight) + 6;
+        var capacity = Math.Max(1, (((int)helpTop - 4 - listTop - (_capHeight + 1)) / ItemLinePitch) + 1);
+        var first = InventoryItems.First(firstItem, rows.Count, capacity);
+        var lines = ItemLines(rows, (int)left, listTop, first, capacity);
+        if (rows.Count == 0)
+        {
+            picture.Text("No items yet", (int)left, listTop, 2, MenuTextColor.Second);
+        }
+        else if (rows.Count > capacity)
+        {
+            // Not all in view: which ones are, and how to reach the others - at the right end of the heading's line.
+            var hint = string.Create(CultureInfo.InvariantCulture, $"Wheel: {first + 1}-{first + lines.Count} of {rows.Count}");
+            picture.Text(hint, (int)left + gridWidth - _width(hint, 1) - 1, itemsTop + _capHeight, 1, MenuTextColor.Quiet);
+        }
+
+        return new EquipmentPage(picture.Build(), hands, bag, divider, note, lines, first, capacity);
+    }
+
+    // The lines in view from line first on. The effects start in one column, right of the widest name of all lines, so
+    // nothing jumps while the list turns.
+    private IReadOnlyList<ItemLine> ItemLines(IReadOnlyList<InventoryItemRow> rows, int left, int top, int first, int capacity)
+    {
+        var effectLeft = left + rows.Select(row => _width(row.Label, 1)).DefaultIfEmpty(0).Max() + ItemEffectGap;
+        return rows.Skip(first).Take(capacity)
+            .Select((row, i) => new ItemLine(
+                new MenuText(row.Label, left, top + (i * ItemLinePitch), 1, MenuTextColor.Main),
+                new MenuText(row.Effect, effectLeft, top + (i * ItemLinePitch), 1, MenuTextColor.Second),
+                row.Tier))
+            .ToList();
     }
 
     /// <summary>

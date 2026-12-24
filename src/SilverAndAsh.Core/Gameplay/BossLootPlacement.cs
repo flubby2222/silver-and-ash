@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Gameplay;
@@ -41,8 +42,9 @@ public static class BossLootPlacement
     public const float StairsClearance = 0.1f;
 
     /// <summary>
-    /// The gap (metres) between a piece of Gorm's loot and a standing column (issue #608): a piece never touches one, so
-    /// a player walking round the column reaches it and F finds it.
+    /// The gap (metres) between a piece of Gorm's loot and a standing column (issue #608) or any other solid figures walk
+    /// round (<see cref="ILevelSolid.WayRound"/>): a piece never touches one, so a player walking round it reaches the
+    /// piece and F finds it.
     /// </summary>
     public const float ColumnClearance = 0.1f;
 
@@ -227,21 +229,12 @@ public static class BossLootPlacement
     }
 
     // True if a square of half-width halfWidth around position lies on open floor at floorHeight (in the boss room, if
-    // there is one), keeps ColumnClearance from every standing column and StairsClearance from the staircase's box.
+    // there is one), clear of every solid of the level, and keeps StairsClearance from the staircase's box.
     private static bool IsFreeFor(
         Level level, IReadOnlySet<(int X, int Z)>? bossCells, Vector3 position, float halfWidth, float floorHeight)
     {
         var flat = new Vector2(position.X, position.Z);
-        foreach (var column in level.Columns)
-        {
-            var nearest = Vector2.Clamp(column.Centre, flat - new Vector2(halfWidth), flat + new Vector2(halfWidth));
-            if (Vector2.Distance(nearest, column.Centre) < Column.Radius + ColumnClearance)
-            {
-                return false;
-            }
-        }
-
-        if (InPortalStone(level, flat, halfWidth))
+        if (TouchesSolid(level, flat, halfWidth))
         {
             return false;
         }
@@ -260,10 +253,21 @@ public static class BossLootPlacement
             && OnFloorOf(level, bossCells, position, halfWidth, floorHeight);
     }
 
-    // True if the square of half-width halfWidth around flat reaches into the stone of a boss door's portal: loot there
-    // would lie in the jamb or in the buttress (issue #627).
-    private static bool InPortalStone(Level level, Vector2 flat, float halfWidth) =>
-        level.Portals.Any(portal => portal.Covers(flat, halfWidth));
+    // True if the square of half-width halfWidth around flat reaches into a solid of the level, or lies closer than
+    // ColumnClearance to one that figures walk round. The stone of a boss portal is like a wall: loot may touch it, but
+    // not lie in the jamb or in the buttress (issue #627).
+    private static bool TouchesSolid(Level level, Vector2 flat, float halfWidth)
+    {
+        foreach (var solid in level.Solids)
+        {
+            if (solid.Covers(flat, halfWidth, solid.WayRound is null ? 0f : ColumnClearance))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // True if every corner of the square of half-width radius around position lies on an open cell whose floor is at
     // floorHeight - a cell of the room, or in a level without a boss room (roomCells null) any cell of the level.

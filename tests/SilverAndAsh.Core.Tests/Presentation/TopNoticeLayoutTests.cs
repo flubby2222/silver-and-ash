@@ -95,6 +95,28 @@ public sealed class TopNoticeLayoutTests : IDisposable
         }
     }
 
+    // Issue #1461: the low wide windows in which the end screen closes up, its heading higher than before.
+    [Theory]
+    [InlineData(813, 457)]
+    [InlineData(960, 540)]
+    [InlineData(1280, 600)]
+    [InlineData(1147, 645)]
+    public void No_notice_covers_the_closed_up_end_screen_of_a_low_wide_window(int width, int height)
+    {
+        var end = Screens(width, height)["end"];
+
+        foreach (var notices in Play())
+        {
+            foreach (var (name, rect) in Placed(notices, width, height, SituationOf("end")))
+            {
+                foreach (var thing in end)
+                {
+                    Assert.False(rect.Overlaps(thing.Rect), $"{name} {rect} lies on '{thing.What}' {thing.Rect}");
+                }
+            }
+        }
+    }
+
     // Issue #1436: in the wide windows, and in a 5:4 one with the heading low enough, the notice keeps the line it had.
     [Theory]
     [MemberData(nameof(WindowsWithRoomOverTheSettings))]
@@ -240,7 +262,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
     [Theory]
     [InlineData(640, 360,
         "boons:name/area boons:name/text boons:path/area boons:path/text "
-        + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
+        + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
         + "map:gif/text map:name/area map:name/text map:path/area map:path/text "
         + "settings:gif/area settings:gif/text settings:path/area settings:path/text "
         + "travel:gif/area travel:gif/text travel:name/area travel:name/text travel:path/area travel:path/text")]
@@ -251,13 +273,13 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "settings:gif/area settings:path/area settings:path/text "
         + "travel:gif/area travel:name/area travel:name/text travel:path/area travel:path/text")]
     [InlineData(1280, 720,
-        "inventory:gif/area inventory:name/area inventory:path/area "
-        + "map:gif/area map:gif/text map:name/area map:name/text map:path/text "
+        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        + "map:gif/area map:gif/text map:name/area map:path/text "
         + "settings:gif/area settings:path/area settings:path/text "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(1920, 1080,
-        "inventory:gif/area inventory:name/area inventory:path/area "
-        + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
+        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        + "map:gif/area map:name/area map:name/text map:path/area "
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(2560, 1440,
@@ -266,7 +288,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area")]
     [InlineData(3440, 1440,
-        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        "inventory:gif/area inventory:gif/text inventory:name/area inventory:path/area "
         + "map:gif/area map:gif/text map:name/area map:name/text map:path/area "
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area")]
@@ -413,7 +435,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
     {
         var canvas = MenuCanvas.For(width, height);
         var world = new GameWorld(LevelParser.Parse("P"), balance: Balance.Default);
-        var sheet = Menu.Sheet(CharacterSheet.Stats(world, world.Player), CharacterSheet.Boons(world.Player, world.Balance.Boons));
+        var sheet = Menu.Sheet(canvas, CharacterSheet.Stats(world, world.Player), CharacterSheet.Boons(world.Player, world.Balance.Boons));
         var map = Menu.Map(canvas);
 
         MenuRect InWindow(MenuRect rect) => new(

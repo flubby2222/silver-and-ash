@@ -97,7 +97,7 @@ public class PhotoSceneTests
         string[] wanted =
         [
             "start-room", "room-combat", "room-corridor", "room-treasure", "room-secret", "room-boss",
-            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "map", "map-skillpoint",
+            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-scrolled", "map", "map-skillpoint", "map-doors",
             "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
             "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "hud-reload", "hud-texts",
             "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-boss-life-235", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
@@ -107,6 +107,7 @@ public class PhotoSceneTests
             "door-normal", "door-normal-half", "door-normal-open", "door-locked", "door-locked-half", "door-locked-open",
             "door-boss", "door-boss-half", "door-boss-open", "door-cracked", "door-sideways-half", "door-level-seed1",
             "door-level-seed2-boss", "door-normal-open-below", "door-barred-open-below", "door-level-barred", "door-level-barred-shut", "door-normal-10m", "door-locked-10m", "door-boss-10m",
+            "door-iron", "door-iron-half", "door-iron-open", "door-iron-10m",
             "cracked-wall-2m", "cracked-wall-4m", "cracked-wall-10m", "cracked-wall-flat", "cracked-wall-a-4m",
             "cracked-wall-b-4m", "cracked-wall-c-4m", "cracked-wall-sideways-4m", "cracked-wall-secret-4m", "cracked-wall-break",
             "cracked-wall-break-dust", "cracked-wall-break-after",
@@ -677,6 +678,7 @@ public class PhotoSceneTests
     [Theory]
     [InlineData("inventory", MenuKey.Equipment)]
     [InlineData("map", MenuKey.Map)]
+    [InlineData("map-doors", MenuKey.Map)]
     [InlineData("map-skillpoint", MenuKey.Map)]
     public void A_menu_page_scene_presses_its_key_on_the_first_tick_only(string name, MenuKey key)
     {
@@ -746,12 +748,26 @@ public class PhotoSceneTests
     }
 
     [Fact]
+    public void The_door_scene_of_the_map_shows_a_wooden_an_iron_and_a_locked_door()
+    {
+        var setup = Built("map-doors");
+
+        setup.Run();
+
+        Assert.Equal(PlayerMenuPage.Map, setup.World.Player.Menu.Page);
+        var shown = setup.World.Doors.Where(door => setup.World.IsKnown(door) && !door.IsOpen).Select(door => door.Kind).ToHashSet();
+        Assert.Contains(DoorKind.Normal, shown);
+        Assert.Contains(DoorKind.Iron, shown);
+        Assert.Contains(DoorKind.Locked, shown);
+    }
+
+    [Fact]
     public void Only_the_map_scenes_show_the_map_and_only_the_model_probes_are_probes()
     {
         var studio = Studio();
         var setups = PhotoScenes.All.ToDictionary(scene => scene.Name, scene => scene.Build(studio));
 
-        Assert.Equal(["map", "map-skillpoint"], setups.Where(pair => pair.Value.Input?.Invoke(0).PressMenu == MenuKey.Map).Select(pair => pair.Key).Order());
+        Assert.Equal(["map", "map-doors", "map-skillpoint"], setups.Where(pair => pair.Value.Input?.Invoke(0).PressMenu == MenuKey.Map).Select(pair => pair.Key).Order());
         Assert.Equal(
             ["model-probe-10m", "model-probe-4m"],
             setups.Where(pair => pair.Value.IsModelProbe).Select(pair => pair.Key).Order());
@@ -1242,7 +1258,7 @@ public class PhotoSceneTests
     [Fact]
     public void The_10_m_door_scenes_stand_10_m_before_a_closed_door()
     {
-        foreach (var name in new[] { "door-normal-10m", "door-locked-10m", "door-boss-10m" })
+        foreach (var name in new[] { "door-normal-10m", "door-locked-10m", "door-iron-10m", "door-boss-10m" })
         {
             var world = Built(name).World;
             var door = world.Doors[0];

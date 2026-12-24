@@ -13,7 +13,7 @@ public enum CrossbowSkeletonStance
 }
 
 /// <summary>
-/// The crossbow skeleton (issue #497, model "F flach" of issue #334): two models from tools/models/crossbow_skeleton.py,
+/// The crossbow skeleton (issue #497, model reworked in issue #1377): two models from tools/models/crossbow_skeleton.py,
 /// assets/models/crossbow_skeleton_rest.glb and crossbow_skeleton_announce.glb, one per pose. Each has five parts that
 /// do not move in the file; the figure stands with its origin on the floor, looking along +Z. Red is only in the eyes of
 /// the announce pose (the generator checks it, and so do the tests).

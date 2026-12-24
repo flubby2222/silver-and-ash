@@ -3,7 +3,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>A page of the menu a player opens during a run (issue #348): the map page (Tab) or the equipment page (G).</summary>
 public enum PlayerMenuPage
 {
-    /// <summary>Values and boons on the left, the map on the right (Tab, issue #347).</summary>
+    /// <summary>The map with values and boons at its right (Tab, issues #347, #1261).</summary>
     Map,
 
     /// <summary>The weapons and items carried - the inventory of decision record 0008 (G).</summary>

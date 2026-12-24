@@ -276,7 +276,7 @@ Maßstab laut Art-Bible: der Ghul aus Probestück 3; seither angenommen sind sta
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| G1 | Dreiecke, normaler Gegner | Richtwert: 800 bis 1 200 | „Regeln für Modelle“ | `blender --background --python tools/models/dreiecke_zaehlen.py -- <glb>` | Ghul 1 024, starker Ghul 1 096, **Fledermaus 680**, **Armbrust-Skelett 1 650** (beide außerhalb, siehe PR-Text) |
+| G1 | Dreiecke, normaler Gegner | Richtwert: 800 bis 1 200 | „Regeln für Modelle“ | `blender --background --python tools/models/dreiecke_zaehlen.py -- <glb>` | Ghul 1 024, starker Ghul 1 096, **Fledermaus 680**, **Armbrust-Skelett 1 286** (beide außerhalb, siehe PR-Text) |
 | G2 | Dreiecke, großer Gegner und Boss | Richtwert: 2 000 bis 4 000 | „Regeln für Modelle“ | wie G1 | Gorm 2 400, Gruftwächter 2 992 |
 | G3 | Etwa ein Viertel der Dreiecke in Kopf und Hände | „etwa ein Viertel“ | „Regeln für Modelle“ | `dreiecke_zaehlen.py` mit Gruppen nach Namensanfang (`… -- figur.glb head hand`) | nicht nachgemessen |
 | G4 | Textur: eine je Figur, 128 × 128, höchstens 32 Farben | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py <png> --groesse 128 --max-farben 32` | alle Gegner 128 × 128; **Gorm hat drei Texturen** (`gorm_body`, `gorm_body_phase2`, `gorm_limbs`); **Armbrust-Skelett und Gruftwächter haben je zwei** (`*_rest`, `*_announce`) |
@@ -375,7 +375,7 @@ Das ist eine Annäherung an das Spiel, kein Ersatz. Sobald das Spiel Modelle lad
 ## Abnahme
 
 - Die Leitung nimmt jedes Probestück an oder lehnt es mit Begründung ab. Jede Ablehnung wird unten zur Regel.
-- **Ins Spiel** kommt ein Stück erst, wenn **drei Stücke in Folge ohne Nacharbeit** angenommen wurden. Stand: noch keines.
+- **Ins Spiel** kommt ein Stück erst, wenn **drei Stücke in Folge ohne Nacharbeit** angenommen wurden. Stand für Modelle und Bilder: gilt als erreicht. Das ist eine Einschätzung der Leitung vom 2026-12-23, keine belegte Folge. Für Effekte siehe unten; für Audio gilt die Hörprobe je Geräusch-Kategorie.
 - Das Urteil des Menschen geht vor und wird ebenfalls zur Regel.
 
 ## Effekte
@@ -531,7 +531,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 - Alle unteren Fassungen enden auf **einer gemeinsamen Grundlinie, 6 px über dem unteren Rand (y = 474)**; jede ist 30 px hoch, der Silberrahmen 3 px, innen dunkler Grund. (Bis Issue #387: y = 477.)
 - Links die Gegenstände (je 30 px breit), Mitte eine Fassung, 360 px breit, mit Leben (Balken) und fünf Ausdauer-Segmenten, beide ohne Zahl, rechts vier Waffen (je 38 px). Die Abstände folgen der Abstandsregel unten.
-- Oben: Stufe, Erfahrung und Fähigkeit links, darunter der gelbe Hinweis „[X] to level up“, solange ein Segen wartet; Boss mit Namen und dünnem Balken in der Mitte; Silber und Schlüssel rechts. Aufnahme-Meldung über der linken Gruppe.
+- Oben: Stufe, Erfahrung und Fähigkeit links, darunter der gelbe Hinweis „[X] to level up“, solange ein Segen wartet; Boss mit Namen und dünnem Balken in der Mitte; Silber und Schlüssel rechts. Aufnahme-Meldung über der linken Gruppe (bei offener Menü-Seite rechts unten, Issue #1261).
 - **Verdeckt: 6,7 bis 8,3 % des Bildes** in den Szenen hud-calm, hud-weapons, hud-items, hud-skillpoint, hud-boss (854 × 480, gemessen am 2026-11-18 als Unterschied zum Foto ohne HUD); bei der Abnahme von A3 mit Verzierung waren es 9,3 %, A3 ohne Verzierung 9,0 %, Runde 3 A 23,2 %.
 
 **Silber (Palettenstufen):** Reihe Eisen `IRON3` bis `IRON7` plus ein helles Silber (226, 228, 230), jeweils zu 80 % zu Grau entsättigt, damit es nicht bläulich wirkt. Fünf feste Stufen je nach Flächenneigung: Lichtkante oben und links hell, Schattenkante unten und rechts dunkel, dazu Punktkörnung. Kein Verlauf, kein Chrom-Glanz, kein weiches Leuchten. Rot nur für Leben. Gold nur für die Aufnahme-Meldung, den Erfahrungsbalken und den Hinweis zum Aufsteigen (Issue #387); alles andere bleibt neutrales Silber.
@@ -616,7 +616,8 @@ Wer die Menüs später ändert, geht von C2 aus. Die Darstellung im Spiel ist Sa
 
 ### Karte und Ausrüstung als ein Menü (Issue #390, vorläufig)
 
-- **Reiter deckungsgleich:** „[Tab] Map“ und „[G] Equipment“ stehen auf beiden Seiten an genau derselben Stelle, über dem linken Ende der Seitentafel. Beim Blättern wechselt nur, welcher Reiter offen (gold, 8 px höher) ist.
-- **Werte-Tafel auf beiden Seiten:** „HUNTER“ und „BOONS“ links, ohne Grund, nur mit 1-px-Rahmen in gedämpftem Silber. Sie beginnt im Abstand der HUD-Regel (6 px) unter der linken oberen HUD-Gruppe einschließlich des gelben Hinweises „[X] to level up“ (`MenuLayout.SheetTopUnder`, aus `HudLayout` gerechnet, seit Issue #387 keine feste Zeile mehr) und deckt kein HUD-Teil und keinen HUD-Text zu. Überschriften 2×, Zeilen 1× wie die HUD-Texte, Namen in der zweiten Farbe, Werte in der Hauptfarbe, alle mit Schatten.
-- **Die Seiten stehen rechts davon:** Karte und Ausrüstungstafel beginnen rechts der Werte-Tafel, damit nichts sie verdeckt.
+- **Reiter deckungsgleich:** „[Tab] Map“ und „[G] Equipment“ stehen auf beiden Seiten an genau derselben Stelle, über dem rechten Ende der Seitentafel (seit Issue #1261). Beim Blättern wechselt nur, welcher Reiter offen (gold, 8 px höher) ist.
+- **Werte-Tafel auf beiden Seiten:** „HUNTER“ und „BOONS“ am rechten Bildrand (8 px Abstand, seit Issue #1261; vorher links), ohne Grund, nur mit 1-px-Rahmen in gedämpftem Silber. Sie beginnt im Abstand der HUD-Regel (6 px) unter der linken oberen HUD-Gruppe einschließlich des gelben Hinweises „[X] to level up“ (`MenuLayout.SheetTopUnder`, aus `HudLayout` gerechnet, seit Issue #387 keine feste Zeile mehr) und deckt kein HUD-Teil und keinen HUD-Text zu. Überschriften 2×, Zeilen 1× wie die HUD-Texte, Namen in der zweiten Farbe, Werte in der Hauptfarbe, alle mit Schatten.
+- **Die Seiten stehen links davon:** Karte und Ausrüstungstafel enden 6 px vor der Werte-Tafel, damit nichts sie verdeckt. Links halten sie die obere HUD-Gruppe frei; wo das Bild dafür zu schmal ist (16:10), beginnen sie unter dem Hinweis „[X] to level up“ und sind niedriger.
+- **Fund-Meldung bei offener Seite (vorläufig, seit Issue #1261):** „Picked up …“ steht sonst links unten über den Item-Feldern, dort liegt jetzt die Seite. Solange Karte oder Ausrüstung offen ist, steht sie rechtsbündig (6 px Abstand) über allem, was über der Waffenreihe stehen kann (Patronenzahl, „Consecrated“), und bleibt dort, auch wenn diese fehlen.
 - **Tafeln zu 70 % deckend** (Tafel, Giebel, Reiter, in allen Menüs): Die Szene scheint durch, Schrift und Felder bleiben lesbar. Wird ein Menü damit unlesbar, geht die Deckkraft wieder hoch, nicht die Schrift auf schwarzen Grund.

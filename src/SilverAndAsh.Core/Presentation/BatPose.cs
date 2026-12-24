@@ -23,8 +23,26 @@ public enum BatStance
 /// <param name="OuterUp">Outer wing lifted, relative to the inner wing.</param>
 /// <param name="InnerBack">Inner wing swept around the vertical axis (tip back).</param>
 /// <param name="OuterBack">Outer wing swept back, relative to the inner wing.</param>
+/// <param name="InnerTwist">
+/// The skin of the inner wing turned around its long axis, front edge up (issue #1482); the outer wing hangs on it.
+/// </param>
+/// <param name="Split">How much less the right inner wing is swept than the left: one wing lies in front of the other.</param>
 public readonly record struct BatAngles(
-    float Body, float Head, float Jaw, float InnerUp, float OuterUp, float InnerBack, float OuterBack);
+    float Body, float Head, float Jaw, float InnerUp, float OuterUp, float InnerBack, float OuterBack,
+    float InnerTwist = 0f, float Split = 0f)
+{
+    /// <summary>Every angle on the straight way from <paramref name="from"/> (0) to <paramref name="to"/> (1).</summary>
+    public static BatAngles Blend(BatAngles from, BatAngles to, float amount) => new(
+        float.Lerp(from.Body, to.Body, amount),
+        float.Lerp(from.Head, to.Head, amount),
+        float.Lerp(from.Jaw, to.Jaw, amount),
+        float.Lerp(from.InnerUp, to.InnerUp, amount),
+        float.Lerp(from.OuterUp, to.OuterUp, amount),
+        float.Lerp(from.InnerBack, to.InnerBack, amount),
+        float.Lerp(from.OuterBack, to.OuterBack, amount),
+        float.Lerp(from.InnerTwist, to.InnerTwist, amount),
+        float.Lerp(from.Split, to.Split, amount));
+}
 
 /// <summary>
 /// The parts of the bat model (assets/models/bat.glb, issue #249) and how they are turned. The poses are the
@@ -59,6 +77,12 @@ public static class BatPose
     /// <summary>The outer wing follows the inner one this much later in the beat (radians).</summary>
     public const float OuterWingLag = 0.6f;
 
+    /// <summary>Wing beats a second while it hovers.</summary>
+    public const float WingBeatsPerSecond = 7f;
+
+    /// <summary>A hovering bat rises and sinks this much with its wing beat (metres).</summary>
+    public const float BobMetres = 0.04f;
+
     /// <summary>The parts, parents before children - the order of <see cref="Turns"/>.</summary>
     public static IReadOnlyList<RigPart> Parts { get; } =
     [
@@ -87,6 +111,15 @@ public static class BatPose
         },
     };
 
+    /// <summary>
+    /// The whole figure for a stance: its <see cref="Angles"/> and, only hovering, the bob with the wing beat.
+    /// </summary>
+    public static BatPosture Posture(BatStance stance, float beatPhase) => new(
+        Angles(stance, beatPhase),
+        stance == BatStance.Hovering ? MathF.Sin(beatPhase) * BobMetres : 0f,
+        0f,
+        0f);
+
     /// <summary>Writes the turn of each part around its pivot, in the order of <see cref="Parts"/>.</summary>
     public static void Turns(BatAngles angles, Span<Matrix4x4> turns)
     {
@@ -98,8 +131,8 @@ public static class BatPose
         turns[0] = Rig.Lift(angles.Body);
         turns[1] = Rig.Lift(angles.Head);
         turns[2] = Rig.Lift(angles.Jaw);
-        turns[3] = Wing(-1f, angles.InnerUp, angles.InnerBack);
-        turns[4] = Wing(1f, angles.InnerUp, angles.InnerBack);
+        turns[3] = Rig.Lift(angles.InnerTwist) * Wing(-1f, angles.InnerUp, angles.InnerBack);
+        turns[4] = Rig.Lift(angles.InnerTwist) * Wing(1f, angles.InnerUp, angles.InnerBack - angles.Split);
         turns[5] = Wing(-1f, angles.OuterUp, angles.OuterBack);
         turns[6] = Wing(1f, angles.OuterUp, angles.OuterBack);
     }

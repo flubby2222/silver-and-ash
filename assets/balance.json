@@ -471,7 +471,10 @@
     "leadTicks": 14,                    // the lead V: a change begins at the first bar boundary at least this far ahead
     "combatAfterTicks": 360,            // ticks without a sign of a fight until it is over (provisional: 6 s)
     "tensionHealth": 0.67,              // at this share of Gorm's health the riser of the boss music begins; its drop brings his phase 2 (issues #1226, #1229, #1251; provisional)
-    "bossVolume": 1.99                  // volume of the boss music, 1 = level of its file; 1.99 is about +6 dB (1.41 until #1251), at most 2 (issues #1229, #1251; provisional)
+    "bossVolume": 1.99,                 // volume of the boss music, 1 = level of its file; 1.99 is about +6 dB (1.41 until #1251), at most 2 (issues #1229, #1251; provisional)
+    "boonWindowVolume": 0.5,            // music behind the level-up window: 0.5 = half as loud, at most 1 (issue #1269; provisional)
+    "boonWindowCutoffHz": 500,          // ... and duller: low-pass above this pitch, 100 to 20000 Hz (provisional)
+    "boonWindowFadeSeconds": 0.4        // ... softly: seconds into that state and back, 0.05 to 5 (provisional)
   },
 
   "bloodVial": {
@@ -488,8 +491,8 @@
     "combatRoomsMax": 14,
     "corridorChance": 0.6,              // 60 % of rooms are reached through a corridor, the rest through a shared wall
     "maxLoops": 2,                      // at most 2 extra connections that make a second way round
-    "treasureRooms": 1,                 // treasure rooms per level with an ordinary door ...
-    "lockedTreasureRooms": 1,           // ... and behind a locked door (needs a key)
+    "treasureRooms": 2,                 // treasure rooms per level, each behind an iron door
+    "treasureDoorLockedChance": 0.5,    // per treasure door: locked (needs a key), rolled with the seed; provisional (#1009)
     "secretRooms": 1                    // secret rooms per level, behind a cracked wall of a combat room
   },
 

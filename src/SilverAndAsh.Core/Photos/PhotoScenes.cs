@@ -143,6 +143,7 @@ public static class PhotoScenes
     [
         .. DoorScenes(DoorKind.Normal, "wooden double door"),
         .. DoorScenes(DoorKind.Locked, "locked door"),
+        .. DoorScenes(DoorKind.Iron, "padlockless iron door"),
         .. DoorScenes(DoorKind.Boss, "boss door"),
         new("door-cracked", "A cracked wall 6 m away in a bare hall: only its fine cracks give it away (issue #245).",
             studio => new PhotoSetup(studio.DoorHall(DoorKind.Cracked))),
@@ -708,13 +709,29 @@ public static class PhotoScenes
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the left, the map on the right (issues #347, #348).",
+        new("inventory-items", "The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-items-scrolled", "Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryScroll = Enum.GetValues<ItemKind>().Length,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).",
             studio => new PhotoSetup(WithBoons(studio.StartRun()))
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
             }),
-        new("map-skillpoint", "The map page of the menu (Tab) while a boon waits: the yellow \"[X] to level up\" above the values (issue #387).",
+        new("map-skillpoint", "The map page of the menu (Tab) while a boon waits: the yellow \"[X] to level up\" clear of the menu page (issues #387, #1261).",
             studio => new PhotoSetup(LevelUp(Equipped(studio.StartRun())))
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
+            }),
+        new("map-doors", "The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).",
+            studio => new PhotoSetup(studio.MappedRun())
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
             }),
@@ -1596,6 +1613,18 @@ public static class PhotoScenes
     {
         ItemKind[] items = [ItemKind.HuntersBoots, ItemKind.SilverRosary, ItemKind.QuickdrawHolster, ItemKind.BladeParry, ItemKind.Leech, ItemKind.AshenHeart];
         foreach (var item in items)
+        {
+            world.Player.Take(item);
+        }
+
+        return world;
+    }
+
+    // Every item, some of them more than once (issue #976) - a run finds each only once, --give can give more.
+    private static GameWorld ManyItems(GameWorld world)
+    {
+        ItemKind[] again = [ItemKind.IronFlask, ItemKind.Leech, ItemKind.IronFlask];
+        foreach (var item in Enum.GetValues<ItemKind>().Concat(again))
         {
             world.Player.Take(item);
         }

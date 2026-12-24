@@ -151,11 +151,7 @@ public class StairsLookTests
         // The same small boss fight as in GormTests: a boss room 5 wide in rows 2-11, Gorm in row 10.
         var bossCells = Enumerable.Range(2, 10).SelectMany(z => Enumerable.Range(1, 5).Select(x => (x, z))).ToList();
         var world = GormHallWorld();
-        world.Tick(PlayerInput.None with { Interact = true });
-        for (var tick = 0; tick < 3 * SimulationClock.TicksPerSecond && !world.Rooms[1].IsSealed; tick++)
-        {
-            world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
-        }
+        EnterGormHall(world);
 
         world.Gorm!.TakeDamage(10_000, []);
         world.Tick(PlayerInput.None);

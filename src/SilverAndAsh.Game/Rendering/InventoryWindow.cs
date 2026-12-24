@@ -8,8 +8,9 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The equipment page of the menu (G, decision record 0008, issues #193, #348, #390), Tab or a click on the map tab turns
-/// to the map page: the frame of values on the left, the weapons in hand on top (melee and the three ranged places), the
-/// six places of the bag below, the items under them. The game goes on behind it; only G or Esc
+/// to the map page: the frame of values at the right, the weapons in hand on top (melee and the three ranged places), the
+/// six places of the bag below, the items under them (name, number and effect, issue #976; more than fit turn with the
+/// mouse wheel). The game goes on behind it; only G or Esc
 /// close it, neither moving nor a hit (issue #346). A left click equips, a right click drops - every frame is in the colour of the weapon's
 /// tier. It only reads and shows - the click goes to Core as input (<see cref="Core.Input.PlayerInput.InventoryClick"/>).
 /// Drawn in the design "C2 Slim" on the menu canvas (issue #371), so it fits every window; where what sits decides
@@ -46,12 +47,33 @@ internal static class InventoryWindow
         return Hovered(canvas, MenuArt.Layout.Equipment(canvas, 0)) is { } place ? place with { Drop = drop } : null;
     }
 
+    /// <summary>
+    /// The first line in view of the item list after the mouse wheel in this frame, starting from
+    /// <paramref name="first"/>: towards you goes down the list, like on to the next weapon. It only turns what is shown,
+    /// so it stays here and is no input of the tick.
+    /// </summary>
+    public static int Scroll(GameWorld world, Player player, int first)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(player);
+        var wheel = Controls.GetMouseWheelMove();
+        if (wheel == 0f)
+        {
+            return first;
+        }
+
+        var rows = InventoryItems.Rows(player.Items, world.Balance.Items);
+        var capacity = MenuArt.Layout.Equipment(MenuArt.Canvas, 0).ItemCapacity;
+        return InventoryItems.Scroll(first, wheel < 0f ? 1 : -1, rows.Count, capacity);
+    }
+
     /// <summary>Draws the window for <paramref name="player"/>, with the frame of values both pages share (issue #390).</summary>
     /// <param name="world">The world whose values the frame shows.</param>
     /// <param name="player">The player whose equipment the window shows.</param>
     /// <param name="seconds">The clock of the views (in photos: the ticks run so far), for the pulse of Vampiric - not the
     /// time since the window opened, so two photos of the same scene are the same picture (issue #651).</param>
-    public static void Draw(GameWorld world, Player player, float seconds)
+    /// <param name="firstItem">The first line of the item list in view (<see cref="Scroll"/>).</param>
+    public static void Draw(GameWorld world, Player player, float seconds, int firstItem = 0)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(player);
@@ -69,7 +91,7 @@ internal static class InventoryWindow
         var canvas = MenuArt.Canvas;
         var layout = MenuArt.Layout;
         var used = player.Bag.Count(place => place is not null);
-        var page = layout.Equipment(canvas, used);
+        var page = layout.Equipment(canvas, used, InventoryItems.Rows(player.Items, world.Balance.Items), firstItem);
         var hovered = Hovered(canvas, page);
 
         MenuArt.Draw(page.Frame, canvas);
@@ -94,6 +116,12 @@ internal static class InventoryWindow
             && player.RangedSlots[hovered.Value.Index] is not null)
         {
             MenuArt.DrawText(page.LastWeaponNote);
+        }
+
+        foreach (var line in page.Items)
+        {
+            MenuArt.DrawText(line.Name, TierColours.Of(line.Tier, seconds));
+            MenuArt.DrawText(line.Effect);
         }
 
         MenuArt.End();

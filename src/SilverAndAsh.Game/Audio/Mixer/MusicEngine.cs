@@ -1,3 +1,5 @@
+using SilverAndAsh.Core.Audio;
+
 namespace SilverAndAsh.Game.Audio.Mixer;
 
 /// <summary>The numbers the engine's follow rule works with (issue #1205); the defaults are the ones in docs/design/musik-architektur.md.</summary>
@@ -31,7 +33,11 @@ internal sealed class MusicEngine
     {
         framesPerTick = sampleRate / 60;
         this.tuning = tuning ?? new EngineTuning();
+        Muffle = new MusicMuffle(sampleRate);
     }
+
+    /// <summary>What quietens and dulls every block while the level-up window is open (issue #1269).</summary>
+    public MusicMuffle Muffle { get; }
 
     /// <summary>The plan being played.</summary>
     public MixPlan CurrentPlan => plan;
@@ -57,6 +63,7 @@ internal sealed class MusicEngine
         plan = newPlan;
         reading = clock;
         written = 0;
+        Muffle.Reset();
         Jumps = 0;
         LastJumpFrame = -1;
         shift = clock is { } c
@@ -114,6 +121,7 @@ internal sealed class MusicEngine
             Jump(block, frames, start, jumpAt, deviation);
         }
 
+        Muffle.Process(block.AsSpan(0, frames * 2));
         written += frames;
     }
 

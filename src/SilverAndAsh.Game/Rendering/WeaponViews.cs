@@ -323,7 +323,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         if (_hands.Ranged == WeaponKind.Pistol && models is { Pistol: { } pistol, PistolHand: { } pistolHand })
         {
-            DrawPistolModel(pistol, pistolHand, WeaponPose.Pistol(kick, _hands.ReloadProgress, _hands.ReloadWeight) * modelMotion, kick);
+            DrawPistolModel(pistol, pistolHand, modelMotion);
             return;
         }
 
@@ -448,14 +448,17 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         DrawMuzzleBlast(_longFrames[0], LongWeaponPose.Hold(_hands.Ranged)!.Muzzle);
     }
 
-    private void DrawPistolModel(TexturedModel pistol, TexturedModel hand, Matrix4x4 grip, float kick)
+    // The pistol: the kick of the shot, the reload, and between two shots the thumb cocking the hammer (issue #1146).
+    private void DrawPistolModel(TexturedModel pistol, TexturedModel hand, Matrix4x4 modelMotion)
     {
+        var drawn = ShotGapMotion.PistolInHand(_hands.Kick, _hands.ReloadProgress, _hands.ReloadWeight, _hands.WaitProgress, hand.Rig.Pivots[1]);
+        var grip = drawn.Pose * modelMotion;
         for (var p = 0; p < _pistolTurns.Length; p++)
         {
             _pistolTurns[p] = Matrix4x4.Identity;
         }
 
-        _pistolTurns[2] = Rig.Lift(WeaponPose.ReloadCockDegrees(_hands.ReloadProgress, _hands.ReloadWeight, kick));
+        _pistolTurns[2] = Rig.Lift(drawn.CockDegrees);
         pistol.Rig.Pose(_pistolTurns, grip, _pistolFrames);
 
         pistol.DrawPart(0, _pistolFrames[0]);
@@ -473,7 +476,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         pistol.DrawPart(2, _pistolFrames[2]);
         pistol.DrawPart(3, _pistolFrames[3]);
-        DrawSleeve(hand, grip, WeaponPose.PistolForearm(kick, _hands.ReloadProgress, _hands.ReloadWeight, hand.Rig.Pivots[1]));
+        DrawSleeve(hand, grip, drawn.Forearm);
 
         // The muzzle blast (issue #853): the flash cone and the cloud of smoke, drawn flat over everything, pale cold after a
         // consecrated shot. The model has no flash part any more (#1358).

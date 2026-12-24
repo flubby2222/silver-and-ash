@@ -30,7 +30,7 @@ Leitlinie dabei: **Online-Coop bleibt möglich** ([0003](https://github.com/flub
 | Start | ruhiger Einstieg, gegnerfrei |
 | Kampf | häufigster Raum; wird zur **Arena** (siehe Türen); schwerer, je weiter vom Start |
 | Gang | Verbindung |
-| Schatz ×3 | einer **hinter verschlossener Tür**, einer **normal**, einer **secret** |
+| Schatz ×3 | einer **hinter verschlossener Tür**, einer **normal**, einer **secret** *(überholt: Nachtrag 2026-12-24, #1009, unten)* |
 | Händler | gegnerfrei |
 | Altar | gegnerfrei, Skillpunkte einlösen |
 | Boss | am weitesten vom Start; Wendeltreppe nach dem Sieg |
@@ -45,7 +45,7 @@ Leitlinie dabei: **Online-Coop bleibt möglich** ([0003](https://github.com/flub
 - **Alle Türen sind standardmäßig zu.**
 - Ein **Kampfraum** schließt beim **ersten Betreten** alle Türen (Gitter fallen), die Gegner im Raum **erwachen**. Ist er geräumt, öffnet sich die **Tür, durch die man kam**, von selbst; die übrigen lassen sich öffnen. Endet eine Schleife in einem bereits geräumten Kampfraum, bleiben dessen Türen offen.
 - Geöffnete, aufgeschlossene und Türen bereits betretener Nicht-Kampf-Räume **bleiben offen**.
-- **Aussehen:** Holz (normal) · Eisen mit Vorhängeschloss (verschlossen) · groß mit Schädeln und rotem Licht (Boss) · herabgelassenes Gitter (Arena).
+- **Aussehen:** Holz (normal) · Eisen mit Vorhängeschloss (verschlossen) · groß mit Schädeln und rotem Licht (Boss) · herabgelassenes Gitter (Arena). *(Ergänzt um die Eisentür ohne Schloss: Nachtrag 2026-12-24, #1009, unten.)*
 
 ### Schlüssel, Kisten, Secret Room
 - **Schlüssel** passen in jedes Schloss und werden verbraucht. Ein **geräumter Kampfraum** gibt einen mit **15 %**, ein **Gegner** mit **5 %**; fehlt einer, gibt es ihn beim Händler. Ziel: im Schnitt etwa so viele Schlüssel wie Schlösser.
@@ -106,3 +106,12 @@ Nicht in 1.0: Ebenen 1 und 2, weitere Bosse, Höhenunterschiede in Ebenen, Minim
 - **Negativ:** Der Umfang bis 1.0 wächst deutlich (Generator, Türen, Wirtschaft, Boss, Ausrüstung, Skills) – dafür hat 1.0 nur eine Ebene.
 - **Negativ:** Die Bonus-Wahl aus v0.7 muss umgebaut werden (kein Anhalten mehr).
 - **Negativ:** Ohne dauerhafte Minimap hängt die Orientierung an guten Vorlagen, erkennbaren Türen und der Karte auf M – das muss beim Anspielen geprüft werden.
+
+## Nachtrag (2026-12-24, #1009): Item-Räume haben eine Eisentür, nicht immer ein Schloss
+
+Der Mensch hat am 2026-12-08 festgelegt: „Eisentür für Item Räume, aber nicht zwangsläufig verschlossen (ist momentan immer verschlossen“. Seit PR [#1485](https://github.com/flubby2222/silver-and-ash/pull/1485) gilt:
+
+- **Beide Schatzräume** einer Ebene liegen hinter einer **Eisentür**. Sie zeigt: Hier ist ein Item-Raum. Der dritte, der Secret Room, bleibt hinter der rissigen Wand.
+- **Ob eine Eisentür verschlossen ist**, würfelt der Seed für jede Tür einzeln (`layout.treasureDoorLockedChance`, vorläufig 50 %). Eine Ebene hat also keine, eine oder zwei verschlossene Schatzraum-Türen.
+- **Aussehen:** Eisen **ohne** Vorhängeschloss öffnet mit F, Eisen **mit** Vorhängeschloss braucht einen Schlüssel. Holz bleibt die normale Tür der übrigen Räume.
+- Unverändert: Schatzräume sind Sackgassen, und der Boss ist ohne Schlüssel erreichbar.
