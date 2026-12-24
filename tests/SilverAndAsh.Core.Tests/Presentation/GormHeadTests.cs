@@ -11,7 +11,8 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
 /// Issue #1534: where the rules put Gorm's head and where it is drawn, played tick by tick through hammer (the club free
-/// or stuck), swing and throw (the hook flying its whole way or stopping early), in both phases.
+/// or stuck), swing and throw (the hook flying its whole way or stopping early), in both phases - and issue #1548: the
+/// roar into phase 2, out of his walk and breaking any of these off.
 /// </summary>
 public class GormHeadTests(ITestOutputHelper output)
 {
@@ -31,6 +32,9 @@ public class GormHeadTests(ITestOutputHelper output)
     // How far the middle of the drawn head may lie from the middle the rules take, on each axis (metres): the table is
     // made of straight lines between support points (5 cm), phase 2 shares most of them with phase 1 (5 cm more).
     private const float Tolerance = 0.1f;
+
+    // ... and on the way out of a blow into the roar: the picture turns him there, the rules go straight (12 cm seen).
+    private const float FadeTolerance = 0.13f;
 
     [Theory]
     [InlineData(false)]
@@ -70,6 +74,82 @@ public class GormHeadTests(ITestOutputHelper output)
         output.WriteLine(FormattableString.Invariant($"{ticks} ticks, the farthest apart: {worst:0.000} m"));
         Assert.True(ticks > 600, $"Only {ticks} ticks of attacks.");
         Assert.Empty(misses);
+    }
+
+    // Issue #1548: the roar into phase 2 breaks off whatever he does - in a world after his own tick, on the drop of the
+    // music. Every attack is broken off at the first tick of each of its states, at every fifth tick and in the tick
+    // after it ended; then he roars to the end and walks on.
+    [Theory]
+    [InlineData("Hammer")]
+    [InlineData("Hammer stuck")]
+    [InlineData("Swing")]
+    [InlineData("Throw")]
+    [InlineData("Throw early")]
+    public void In_every_tick_of_a_roar_that_breaks_an_attack_off_the_drawn_head_is_where_the_rules_put_it(string name)
+    {
+        var (_, attack, distance, balance) = Attacks.Single(a => a.Name == name);
+        var states = new List<GormState>();
+        GormStrikeRun.Record(attack, false, distance, balance, during: run =>
+        {
+            if (InAttack(run.Gorm, attack))
+            {
+                states.Add(run.Gorm.State);
+            }
+        });
+
+        // Tick n of the attack: the wind-up starts in tick 0 (a break there is a break out of the walk), states[n - 1] is
+        // what he does in tick n, and in tick states.Count + 1 the attack is over.
+        var breaks = Enumerable.Range(1, states.Count + 1)
+            .Where(tick => tick % 5 == 0 || tick == 1 || tick >= states.Count || states[tick - 1] != states[tick - 2]);
+        var roar = new RoarCheck();
+        foreach (var at in breaks)
+        {
+            var seen = 0;
+            var roared = 0;
+            var walked = 0;
+            GormStrikeRun.Record(
+                attack,
+                false,
+                distance,
+                balance,
+                after: SimulationClock.SecondsToTicks(Tough.Gorm.RoarTime) + 10,
+                afterAct: run =>
+                {
+                    if ((seen > 0 || run.Gorm.Attack == attack) && seen++ == at)
+                    {
+                        run.Roar();
+                    }
+                },
+                during: run =>
+                {
+                    if (run.Gorm.State == GormState.Roaring)
+                    {
+                        roared++;
+                        roar.Measure($"{name} broken off at tick {at}", run);
+                    }
+                    else if (roared > 0 && run.Gorm.State == GormState.Walking)
+                    {
+                        walked++;
+                        Assert.Single(run.Gorm.ShotBodies);
+                        Assert.Equal(HitZone.BossHead, run.Gorm.ZoneAt(DrawnHead(run)));
+                    }
+                });
+            Assert.True(roared >= 119, $"Broken off at tick {at}: only {roared} ticks of the roar.");
+            Assert.True(walked > 0, $"Broken off at tick {at}: he never walked on.");
+        }
+
+        roar.AssertAllHit(output);
+    }
+
+    [Fact]
+    public void In_every_tick_of_a_roar_out_of_the_walk_the_drawn_head_is_where_the_rules_put_it()
+    {
+        var roar = new RoarCheck();
+        var values = Tough with { Gorm = Tough.Gorm with { NearRange = 0f, FarRange = 0f, ChargeRange = 0f } };
+        GormStrikeRun.RoarWhileWalking(30, 20f, values, run => roar.Measure("walk", run));
+
+        Assert.True(roar.Ticks >= 119, $"Only {roar.Ticks} ticks of the roar.");
+        roar.AssertAllHit(output);
     }
 
     // The charge is no attack that takes his head off the top of his body - neither while he winds it up and runs, nor in
@@ -116,6 +196,115 @@ public class GormHeadTests(ITestOutputHelper output)
     {
         var tally = new SortedDictionary<string, Tally>(StringComparer.Ordinal);
         var all = new Tally();
+        RaysAtAttacks(degrees, [4f, 8f, 12f], tally, all);
+
+        foreach (var (key, state) in tally)
+        {
+            output.WriteLine($"{key}: {state}");
+        }
+
+        output.WriteLine($"all attack ticks: {all}");
+        Assert.True(all.Seen > 2000, $"Only {all.Seen} rays saw the head.");
+        Assert.True(all.HeadShare >= least, $"From {degrees} degrees: {all}");
+        Assert.All(tally, pair => Assert.True(pair.Value.HeadShare >= least - 0.1f, $"{pair.Key} from {degrees} degrees: {pair.Value}"));
+        Assert.True(all.EmptyShare <= 0.02f, $"From {degrees} degrees rays past the head count: {all}");
+    }
+
+    private static Vector3 DrawnHead(GormStrikeRun run) =>
+        InWorld(run.Gorm, run.Samples[^1].At(GormPose.Head, Drawn.HeadMiddle));
+
+    // Tick by tick through roars: is the middle of the drawn head in the head zone, and how far from the zone's middle.
+    private sealed class RoarCheck
+    {
+        private readonly List<string> _misses = [];
+        private float _worst;
+        private int _outside;
+
+        public int Ticks { get; private set; }
+
+        public void Measure(string name, GormStrikeRun run)
+        {
+            Ticks++;
+            var gorm = run.Gorm;
+            var drawn = DrawnHead(run);
+            _outside += gorm.ZoneAt(drawn) == HitZone.BossHead ? 0 : 1;
+            var most = float.PositiveInfinity;
+            if (gorm.ShotBodies.Count > 1)
+            {
+                var head = gorm.ShotBodies[1];
+                var off = Vector3.Abs(drawn - (head.Position + new Vector3(0f, head.Height / 2f, 0f)));
+                most = MathF.Max(off.X, MathF.Max(off.Y, off.Z));
+                _worst = MathF.Max(_worst, most);
+            }
+
+            var fading = gorm.StateProgress * SimulationClock.SecondsToTicks(Tough.Gorm.RoarTime) < GormAnimator.FadeTicks - 0.5f;
+            if (most > (fading ? FadeTolerance : Tolerance))
+            {
+                _misses.Add(FormattableString.Invariant($"{name}, roar {gorm.StateProgress:0.000}: {most:0.00} m"));
+            }
+        }
+
+        public void AssertAllHit(ITestOutputHelper output)
+        {
+            var summary = FormattableString.Invariant(
+                $"{Ticks} ticks of roar, drawn head outside the head zone in {_outside}, farther than the tolerance in {_misses.Count}, farthest {_worst:0.000} m");
+            output.WriteLine(summary);
+            Assert.True(_outside == 0 && _misses.Count == 0, $"{summary}: {string.Join("; ", _misses.Take(12))}");
+        }
+    }
+
+    // Issue #1548: close up, where a pistol or the shotgun is used in the fight (1.4 to 2.5 m from the middle of his
+    // feet). There the head zone lies before the chest, so more rays past the head count than from afar: measured 7 %
+    // from the front and 5 % from 45 degrees over all attack ticks.
+    [Theory]
+    [InlineData(0f, 0.98f, 0.08f)]
+    [InlineData(45f, 0.98f, 0.06f)]
+    [InlineData(-45f, 0.98f, 0.06f)]
+    public void Close_up_a_shot_at_the_drawn_head_counts_as_head(float degrees, float least, float mostPast)
+    {
+        var tally = new SortedDictionary<string, Tally>(StringComparer.Ordinal);
+        var all = new Tally();
+        RaysAtAttacks(degrees, [1.4f, 1.8f, 2.5f], tally, all);
+
+        foreach (var (key, state) in tally)
+        {
+            output.WriteLine($"{key}: {state}");
+        }
+
+        output.WriteLine($"all attack ticks: {all}");
+        Assert.True(all.Seen > 2000, $"Only {all.Seen} rays saw the head.");
+        Assert.True(all.HeadShare >= least, $"From {degrees} degrees: {all}");
+        Assert.All(tally, pair => Assert.True(pair.Value.HeadShare >= least - 0.1f, $"{pair.Key} from {degrees} degrees: {pair.Value}"));
+        Assert.True(all.EmptyShare <= mostPast, $"From {degrees} degrees rays past the head count: {all}");
+    }
+
+    // The same rays at the roar out of the walk, from near and far (issue #1548).
+    [Theory]
+    [InlineData(0f, 0.95f, 0.025f)]
+    [InlineData(45f, 0.95f, 0.025f)]
+    [InlineData(-45f, 0.95f, 0.025f)]
+    public void A_shot_at_the_drawn_head_of_the_roar_counts_as_head(float degrees, float least, float mostPast)
+    {
+        var all = new Tally();
+        var tick = 0;
+        var values = Tough with { Gorm = Tough.Gorm with { NearRange = 0f, FarRange = 0f, ChargeRange = 0f } };
+        GormStrikeRun.RoarWhileWalking(30, 20f, values, run =>
+        {
+            if (tick++ % 2 == 0)
+            {
+                Measure(run.Gorm, run.Samples[^1], degrees, [1.4f, 2.5f, 4f, 8f, 12f], all);
+            }
+        });
+
+        output.WriteLine($"roar: {all}");
+        Assert.True(all.Seen > 2000, $"Only {all.Seen} rays saw the head.");
+        Assert.True(all.HeadShare >= least, $"From {degrees} degrees: {all}");
+        Assert.True(all.EmptyShare <= mostPast, $"From {degrees} degrees rays past the head count: {all}");
+    }
+
+    // Rays at the drawn head in every second tick of every attack, in both phases, tallied by attack and state.
+    private static void RaysAtAttacks(float degrees, float[] distances, IDictionary<string, Tally> tally, Tally all)
+    {
         foreach (var (_, attack, distance, balance) in Attacks)
         {
             foreach (var phase2 in new[] { false, true })
@@ -134,21 +323,10 @@ public class GormHeadTests(ITestOutputHelper output)
                         tally[key] = state = new Tally();
                     }
 
-                    Measure(run.Gorm, run.Samples[^1], degrees, [4f, 8f, 12f], state, all);
+                    Measure(run.Gorm, run.Samples[^1], degrees, distances, state, all);
                 });
             }
         }
-
-        foreach (var (key, state) in tally)
-        {
-            output.WriteLine($"{key}: {state}");
-        }
-
-        output.WriteLine($"all attack ticks: {all}");
-        Assert.True(all.Seen > 2000, $"Only {all.Seen} rays saw the head.");
-        Assert.True(all.HeadShare >= least, $"From {degrees} degrees: {all}");
-        Assert.All(tally, pair => Assert.True(pair.Value.HeadShare >= least - 0.1f, $"{pair.Key} from {degrees} degrees: {pair.Value}"));
-        Assert.True(all.EmptyShare <= 0.02f, $"From {degrees} degrees rays past the head count: {all}");
     }
 
     private static bool InAttack(Gorm gorm, GormAttack attack) =>

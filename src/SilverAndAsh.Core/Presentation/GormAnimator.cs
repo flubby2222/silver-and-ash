@@ -12,7 +12,7 @@ namespace SilverAndAsh.Core.Presentation;
 public sealed class GormAnimator
 {
     /// <summary>Ticks over which he comes out of a hammer, swing or throw the roar or his death broke off.</summary>
-    public const int FadeTicks = 18;
+    public const int FadeTicks = GormHeadTrack.FadeTicks;
 
     private GormState _state = GormState.Walking;
     private int _ticksInState;
