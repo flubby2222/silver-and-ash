@@ -10,7 +10,8 @@ namespace SilverAndAsh.Game.Rendering;
 /// The map page of the menu (issues #347, #348, #390), opened and closed with Tab, G or a click on the other tab turns to
 /// the equipment page: at the right the player's values and chosen boons in the see-through frame both pages share
 /// (<see cref="MenuTabs.DrawSheet"/>, issue #1261), left of it the discovered rooms from above, the doors of those rooms
-/// (coloured by state, a padlock on a locked one, a skull on the boss door), the unopened chests there (in their tier's
+/// (coloured by state, marked by kind: rivets on an iron one, a padlock on a locked one, a skull on the boss door - see
+/// <see cref="MapDoorSigns"/>), the unopened chests there (in their tier's
 /// colour, a padlock if locked), blood vials left behind and an arrow for the player's position and view
 /// direction. North is up (the first row of the level). It is see-through, so the game can be played with it open -
 /// the game goes on meanwhile, and only Tab or Esc close it (issue #346). Pure presentation - what is discovered decides Core.
@@ -28,11 +29,9 @@ internal static class MapView
     private static readonly Color Lock = new(240, 200, 80, 255);
     private static readonly Color LockDark = new(60, 44, 16, 255);
     private static readonly Color Bone = new(236, 228, 210, 255);
-    private static readonly Color DoorClosed = new(150, 104, 62, 255);
     private static readonly Color DoorOpen = new(210, 200, 180, 255);
     private static readonly Color DoorBarred = new(150, 152, 165, 255);
-    private static readonly Color DoorBoss = new(210, 40, 44, 255);
-    private static readonly Color DoorLocked = new(220, 180, 70, 255);
+    private static readonly Color Iron = new(30, 34, 44, 255);
     private static readonly Color PlayerColor = new(230, 190, 90, 255);
     private static readonly Color Vial = new(220, 40, 50, 255);
     private static readonly Color VialRim = new(40, 8, 12, 255);
@@ -92,13 +91,14 @@ internal static class MapView
             }
         }
 
+        // The marks keep their size on the canvas, so they read on a large window too (issue #1488).
+        var smallestMark = 10f * canvas.Scale;
         foreach (var door in world.Doors.Where(world.IsKnown))
         {
+            var sign = MapDoorSigns.Of(door.Kind);
             var color = door.IsBarred ? DoorBarred
                 : door.IsOpen ? DoorOpen
-                : door.Kind == DoorKind.Boss ? DoorBoss
-                : door.Kind == DoorKind.Locked ? DoorLocked
-                : DoorClosed;
+                : new Color(sign.Colour.R, sign.Colour.G, sign.Colour.B, (byte)255);
             var inset = size * 0.15f;
             foreach (var cell in door.Cells)
             {
@@ -107,17 +107,8 @@ internal static class MapView
                 Raylib.DrawRectangleV(cellCorner + new Vector2(inset, inset), new Vector2(size - 2 * inset, size - 2 * inset), color);
             }
 
-            var corner = ToScreen(door.X, door.Z);
-            var middle = corner + new Vector2(size / 2f, size / 2f);
-            var icon = MathF.Max(size * 0.7f, 10f);
-            if (door.Kind == DoorKind.Boss)
-            {
-                DrawSkull(middle, icon);
-            }
-            else if (door.Kind == DoorKind.Locked && !door.IsOpen)
-            {
-                DrawPadlock(middle, icon, Lock);
-            }
+            var middle = ToScreen(door.X, door.Z) + new Vector2(size / 2f, size / 2f);
+            DrawDoorMark(sign.MarkFor(door.IsOpen), middle, MathF.Max(size * 0.7f, smallestMark), color);
         }
 
         // Unopened chests: a small box in the chest colour with its band (one kind of chest, issue #1306), a padlock if locked.
@@ -146,6 +137,44 @@ internal static class MapView
         }
 
         DrawPlayer(player, ToScreen, size);
+    }
+
+    // The mark of a door (MapDoorSigns) around `centre`, about `size` tall; `square` is the colour of its door.
+    private static void DrawDoorMark(MapDoorMark mark, Vector2 centre, float size, Color square)
+    {
+        switch (mark)
+        {
+            case MapDoorMark.IronPlate:
+                DrawIronPlate(centre, size, square);
+                break;
+            case MapDoorMark.Padlock:
+                DrawPadlock(centre, size, Lock);
+                break;
+            case MapDoorMark.Skull:
+                DrawSkull(centre, size);
+                break;
+        }
+    }
+
+    // An iron door, `size` wide: a plate in the door's colour with a dark rim and a dark rivet in every corner. On whole
+    // pixels, so the four rivets come out alike.
+    private static void DrawIronPlate(Vector2 centre, float size, Color plate)
+    {
+        var side = (int)MathF.Round(size);
+        var left = (int)MathF.Round(centre.X - (side / 2f));
+        var top = (int)MathF.Round(centre.Y - (side / 2f));
+        var rivet = Math.Max(2, side / 5);
+        var inset = Math.Max(1, side / 10);
+        var rim = Math.Max(1, side / 10);
+        Raylib.DrawRectangle(left - rim, top - rim, side + (2 * rim), side + (2 * rim), Iron);
+        Raylib.DrawRectangle(left, top, side, side, plate);
+        foreach (var x in new[] { left + inset, left + side - inset - rivet })
+        {
+            foreach (var y in new[] { top + inset, top + side - inset - rivet })
+            {
+                Raylib.DrawRectangle(x, y, rivet, rivet, Iron);
+            }
+        }
     }
 
     // A padlock, about `size` tall: a shackle (half ring) on a square body with a keyhole.

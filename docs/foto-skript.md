@@ -112,6 +112,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `inventory-items`, `inventory-items-scrolled` | die Ausrüstungsseite mit allen Gegenständen, Eisenflasche dreimal und Egel zweimal (Issue #976); die zweite ist bis zum Ende geblättert – sichtbar nur, wo nicht alle Zeilen passen (etwa `--window 1280x800`) |
 | `map` | die Menüseite „Map“ (Tab) früh im Durchlauf: rechts Werte und fünf gewählte Boons, links davon die Karte (Issues #347, #348, #1261) |
 | `map-skillpoint` | die Menüseite „Map“ (Tab), während ein Bonus wartet: oben links der gelbe Hinweis „[X] to level up“, die Werte-Tafel rechts deckt ihn nicht (Issues #387, #1261) |
+| `map-doors` | die Menüseite „Map“ mit der ganzen Ebene entdeckt: Holztür, Eisentür (Nieten) und verschlossene Eisentür (Schloss) in einem Bild (Issue #1488) |
 | `chests-4m` | fünf Kisten nebeneinander aus 4 m, abwechselnd verschlossen und unverschlossen, eine davon offen (Issues #249, #1306) |
 | `door-normal`, `door-locked`, `door-boss` | die Tür dieser Art geschlossen in einer leeren Halle aus 6 m (Issue #245) |
 | `door-normal-half`, `door-locked-half`, `door-boss-half` | dieselbe Tür halb aufgeschwungen (Fortschritt 0,5, im Bild geglättet) |
