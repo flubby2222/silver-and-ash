@@ -5,11 +5,11 @@ Das Spiel kann sich selbst fotografieren: Es baut eine festgelegte **Szene** mit
 ## Aufruf
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m
+dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m --out tmp\fotos\ghoul-1
 ```
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --photo all --out D:\fotos\lauf-1
+dotnet run --project src/SilverAndAsh.Game -- --photo all --out tmp\fotos\lauf-1
 ```
 
 ```
@@ -17,7 +17,7 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 ```
 
 - `--photo <szene>` – eine Szene; `all` – alle nacheinander; `compare` – die Vergleichsszenen in allen Bild-Varianten (siehe unten); `list` – Namen und Beschreibung aller Szenen ausgeben (ohne Fenster).
-- `--out <ordner>` – wohin die Bilder kommen. Ohne `--out`: `%LOCALAPPDATA%\SilverAndAsh\photos`. **Nie ins Repository legen.** Der Ordner von `--out` muss **leer oder neu** sein (Issue #639); liegt schon etwas darin, bricht das Spiel vor dem ersten Bild mit Exit-Code `1` und der Meldung „The folder for the pictures is not empty: …“ ab (ohne den Vorsatz „Could not load the level“ anderer Startfehler, Issue #651) – sonst lägen Bilder eines früheren Laufs neben den neuen und würden versehentlich mit ihnen verglichen. Für jeden Lauf also einen neuen Ordner nehmen (`lauf-2`, `vergleich-2` …). Der Standardordner ohne `--out` wird nicht geprüft; dort überschreibt jede Szene nur ihre eigenen zwei Dateien. Clips (`--clip`) räumen ihre Einzelbilder weiter selbst weg (siehe unten). **Bekommt eine Option eine neue Bedingung** wie diese, gehören alle Beispiele der Option in der Doku in denselben PR (`git grep -n -e "--out" -- docs`); sonst führen alte Beispiele beim zweiten Lauf in den neuen Fehler (Issue #651).
+- `--out <ordner>` – wohin die Bilder kommen. Ohne `--out`: `%LOCALAPPDATA%\SilverAndAsh\photos` (auf C:). **Sitzungen geben immer `--out` an und schreiben in den eigenen Worktree unter `tmp\`** (Issue #1442), sonst bleiben die Bilder auf C: liegen; ein relativer Pfad wie `tmp\fotos\lauf-1` gilt ab dem Ordner, in dem der Befehl läuft. **Nie committen.** Der Ordner von `--out` muss **leer oder neu** sein (Issue #639); liegt schon etwas darin, bricht das Spiel vor dem ersten Bild mit Exit-Code `1` und der Meldung „The folder for the pictures is not empty: …“ ab (ohne den Vorsatz „Could not load the level“ anderer Startfehler, Issue #651) – sonst lägen Bilder eines früheren Laufs neben den neuen und würden versehentlich mit ihnen verglichen. Für jeden Lauf also einen neuen Ordner nehmen (`lauf-2`, `vergleich-2` …). Der Standardordner ohne `--out` wird nicht geprüft; dort überschreibt jede Szene nur ihre eigenen zwei Dateien. Clips (`--clip`) räumen ihre Einzelbilder weiter selbst weg (siehe unten). **Bekommt eine Option eine neue Bedingung** wie diese, gehören alle Beispiele der Option in der Doku in denselben PR (`git grep -n -e "--out" -- docs`); sonst führen alte Beispiele beim zweiten Lauf in den neuen Fehler (Issue #651).
 - **Log:** Foto-, Clip-, Bench- und Rauchtest-Läufe des Spiels (`--photo`, `--clip`, `--bench`, `--smoke`) schreiben ihr Log nach `%TEMP%\SilverAndAsh-tools\logs` (die zehn neuesten Dateien bleiben, wie sonst auch) und nicht in `%LOCALAPPDATA%\SilverAndAsh\logs`: Dort behält das Spiel nur die zehn neuesten Dateien, und jeder Foto-Lauf würde ein Log einer echten Spielrunde verdrängen (Issue #1295). Wer nach einem Foto-Lauf eine Meldung sucht, schaut dort nach. Die Wahl trifft `LogFolder` in `Core`. Alle anderen Starts (ohne Option, `--room`, `--showroom`, `--course`, `--level`, `--input-script`) loggen weiter in den echten Ordner.
 - Pro Szene entstehen zwei Dateien:
   - `<szene>.png` – das 3D-Bild in Spielauflösung (854 × 480), so wie es die Grafikkarte zeichnet, ohne HUD.
@@ -35,11 +35,11 @@ dotnet run --project src/SilverAndAsh.Game -- --photo list
 Für Prüfläufe an einem Rechner, an dem jemand arbeitet (Issue #1434). `--hidden` geht nur zusammen mit `--photo`, `--clip` oder `--bench`, sonst bricht der Start mit einer Meldung ab:
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m --hidden --window 854x480 --out D:\fotos\verborgen-1
+dotnet run --project src/SilverAndAsh.Game -- --photo ghoul-4m --hidden --window 854x480 --out tmp\fotos\verborgen-1
 ```
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --clip blade-quick --hidden --out D:\clips\verborgen-1
+dotnet run --project src/SilverAndAsh.Game -- --clip blade-quick --hidden --out tmp\clips\verborgen-1
 ```
 
 ```
@@ -170,7 +170,7 @@ dotnet run --project src/SilverAndAsh.Game -- --look 3
 ```
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --photo compare --out D:\fotos\vergleich-1
+dotnet run --project src/SilverAndAsh.Game -- --photo compare --out tmp\fotos\vergleich-1
 ```
 
 - `--look <1-4>` gilt fürs Spielen und für einzelne Fotos (`--photo ghoul-4m --look 4`).
@@ -212,11 +212,11 @@ Die Aufnahme [`photo-scenes.txt`](../tests/SilverAndAsh.Core.Tests/Photos/photo-
 Ein Foto zeigt einen Augenblick. Ob eine Bewegung stimmt – der Klingenschwung, das Hochreißen der Pistole, das Aufschwingen einer Tür –, sieht man erst im Ablauf. `--clip` filmt dafür eine **Bewegungs-Szene**: feste Eingaben je Tick, alle zwei Ticks ein Bild (30 Bilder pro Sekunde Spielzeit). Issue #286.
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --clip blade-charge
+dotnet run --project src/SilverAndAsh.Game -- --clip blade-charge --out tmp\clips\lauf-1
 ```
 
 ```
-dotnet run --project src/SilverAndAsh.Game -- --clip all
+dotnet run --project src/SilverAndAsh.Game -- --clip all --out tmp\clips\lauf-2
 ```
 
 ```
@@ -224,18 +224,18 @@ dotnet run --project src/SilverAndAsh.Game -- --clip list
 ```
 
 - `--clip <szene>` – eine Bewegungs-Szene; `all` – alle nacheinander; `list` – Namen, Bildrate und Beschreibung ausgeben (ohne Fenster).
-- Die Bilder landen in `%LOCALAPPDATA%\SilverAndAsh\clips\<szene>\frame-0000.png`, `frame-0001.png` … (mit `--out <ordner>` in `<ordner>\<szene>\`). Das erste Bild zeigt den Zustand vor dem ersten Tick. Alte Bilder im Szenen-Ordner werden vorher gelöscht.
+- Die Bilder landen in `%LOCALAPPDATA%\SilverAndAsh\clips\<szene>\frame-0000.png`, `frame-0001.png` … (mit `--out <ordner>` in `<ordner>\<szene>\`; Sitzungen nehmen immer `--out tmp\...` im eigenen Worktree). Das erste Bild zeigt den Zustand vor dem ersten Tick. Alte Bilder im Szenen-Ordner werden vorher gelöscht.
 - Gezeichnet wird wie beim Foto das ganze Fenster mit HUD (1280 × 720), mit demselben Code wie im Spiel.
 - Wie `--photo` nur in der Debug-Version; nicht mit `--photo` oder `--bench` kombinierbar.
 
 **Clip zusammensetzen** (braucht [ffmpeg](https://ffmpeg.org/) im PATH, z. B. per `winget install Gyan.FFmpeg`; fehlt es, sagt das Skript das):
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\SilverAndAsh\clips\blade-charge"
+powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-1\blade-charge
 ```
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\clip.ps1 "$env:LOCALAPPDATA\SilverAndAsh\clips\blade-quick" -Half -Gif
+powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-quick -Half -Gif
 ```
 
 - Ergebnis neben dem Ordner: `blade-charge.mp4`, mit `-Half` `…-half.mp4` (halbe Geschwindigkeit, für schnelle Bewegungen), mit `-Gif` ein GIF (640 px breit, öffnet sich überall).

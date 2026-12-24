@@ -79,27 +79,27 @@ sc.collection.objects.link(key)
 
 ALLE = {"vorn": V, "aussen": U, "hinten": -V, "innen": -U, "oben": -S}
 RICHTUNGEN = [(n, ALLE[n]) for n in a.richtungen.split(",")]
-tmp = tempfile.mkdtemp()
-zeilen = []
-for gi, grp in enumerate(gruppen):
-    for g2 in gruppen:
-        for o in g2:
-            o.hide_render = g2 is not grp
-    kacheln = []
-    for name, d in RICHTUNGEN:
-        z = d.normalized()                       # Kamera schaut entgegen z
-        oben = V if name == "oben" else -S       # Griff zeigt im Bild nach unten; von oben: Lauf nach oben
-        y = (oben - z * oben.dot(z)).normalized()
-        x = y.cross(z)
-        rot = Matrix((x, y, z)).transposed().to_4x4()
-        cam.matrix_world = Matrix.Translation(M + z * 1.0) @ rot
-        key.matrix_world = Matrix.Translation(M) @ (Matrix.Rotation(0.5, 4, x) @ Matrix.Rotation(-0.4, 4, y) @ rot)
-        p = os.path.join(tmp, "%d_%s.png" % (gi, name))
-        sc.render.filepath = p
-        bpy.ops.render.render(write_still=True)
-        img = bpy.data.images.load(p)
-        kacheln.append(np.array(img.pixels[:], dtype=np.float32).reshape(a.groesse, a.groesse, 4))
-    zeilen.append(np.concatenate(kacheln, axis=1))
+with tempfile.TemporaryDirectory(prefix="gehalten_nah_") as tmp:   # verschwindet auch bei einem Abbruch (#1442)
+    zeilen = []
+    for gi, grp in enumerate(gruppen):
+        for g2 in gruppen:
+            for o in g2:
+                o.hide_render = g2 is not grp
+        kacheln = []
+        for name, d in RICHTUNGEN:
+            z = d.normalized()                       # Kamera schaut entgegen z
+            oben = V if name == "oben" else -S       # Griff zeigt im Bild nach unten; von oben: Lauf nach oben
+            y = (oben - z * oben.dot(z)).normalized()
+            x = y.cross(z)
+            rot = Matrix((x, y, z)).transposed().to_4x4()
+            cam.matrix_world = Matrix.Translation(M + z * 1.0) @ rot
+            key.matrix_world = Matrix.Translation(M) @ (Matrix.Rotation(0.5, 4, x) @ Matrix.Rotation(-0.4, 4, y) @ rot)
+            p = os.path.join(tmp, "%d_%s.png" % (gi, name))
+            sc.render.filepath = p
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(p)
+            kacheln.append(np.array(img.pixels[:], dtype=np.float32).reshape(a.groesse, a.groesse, 4))
+        zeilen.append(np.concatenate(kacheln, axis=1))
 blatt = np.concatenate(zeilen[::-1], axis=0)
 im = bpy.data.images.new("blatt", blatt.shape[1], blatt.shape[0])
 im.pixels = blatt.ravel()
