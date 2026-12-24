@@ -482,7 +482,7 @@ def schattierung(P, N, netz, boden=True, strahlen=32, weite=0.16):
     return ao, sch
 
 
-def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True, schmutz=0.11):
+def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True, schmutz=0.11, leuchtend=()):
     """Liefert (rgb H x W x 3 mit Zeile 0 unten, uv je Flaeche in 0..1, Kennzahlen)."""
     felder, info, lage_, W, H, p = atlas_legen(netz, ppm)
     d, tag, belegt, fest, uvpx = _raster(netz, felder, info, lage_, W, H, normalen)
@@ -510,7 +510,8 @@ def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True,
         if boden:
             Q = P[ids]
             s -= (0.5 + 0.7 * np.clip(TB.rauschen3(Q + 3.1, 14.0, 5), 0, 1)) * TB.verlauf(Q[:, 1], schmutz, 0.0)
-        stufen[ids] = s
+        leuchtet = np.isin(tag[ids].astype(str), list(leuchtend))     # Glut bekommt keinen Schatten
+        stufen[ids] = np.where(leuchtet, stufen[ids], s)
     for j in ids:
         ramp = palette[reihen[j]]
         rgb[j] = ramp[int(min(len(ramp) - 1, max(0, math.floor(stufen[j] + 0.5))))]
@@ -528,12 +529,33 @@ def palette_laden(pfad):
     return TB.palette_laden(pfad)
 
 
-def bauen(netz, name, palette, maler, ordner, ppm=64.0, schattiert=True, boden=True, exportieren=True, schmutz=0.11):
+def farben_begrenzen(bild, hoechstens):
+    """Legt die entbehrlichsten Farben auf eine aehnliche vorhandene (wenige Pixel, kleiner Abstand), bis es passt."""
+    farben, wo, anzahl = np.unique(bild.reshape(-1, bild.shape[-1]), axis=0, return_inverse=True, return_counts=True)
+    ziel, anzahl = np.arange(len(farben)), anzahl.astype(float)
+    bleiben = list(range(len(farben)))
+    while len(bleiben) > hoechstens:
+        f = farben[bleiben, :3].astype(float)
+        d = ((f[:, None, :] - f[None, :, :]) ** 2).sum(2)
+        np.fill_diagonal(d, np.inf)
+        kosten = d.min(1) * anzahl[bleiben]
+        i = int(np.argmin(kosten))
+        weg, neu = bleiben[i], bleiben[int(np.argmin(d[i]))]
+        ziel[ziel == weg] = neu
+        anzahl[neu] += anzahl[weg]
+        bleiben.pop(i)
+    return farben[ziel][wo.reshape(-1)].reshape(bild.shape)
+
+
+def bauen(netz, name, palette, maler, ordner, ppm=64.0, schattiert=True, boden=True, exportieren=True, schmutz=0.11,
+          max_farben=None, leuchtend=()):
     """Baut die Objekte in eine neue Sammlung, malt den Atlas, schreibt <name>.png und <name>.glb. Liefert Kennzahlen."""
     sammlung = bpy.data.collections.new(name)
     bpy.context.scene.collection.children.link(sammlung)
     paare, normalen = netz_objekte(netz, sammlung)
-    bild, uv, zahlen = malen(netz, maler, palette, normalen, ppm, schattiert, boden, schmutz)
+    bild, uv, zahlen = malen(netz, maler, palette, normalen, ppm, schattiert, boden, schmutz, leuchtend)
+    if max_farben:
+        bild = farben_begrenzen(bild, max_farben)
     os.makedirs(ordner, exist_ok=True)
     png = os.path.join(ordner, name + ".png")
     img = TB.bild_speichern(bild, png, name)

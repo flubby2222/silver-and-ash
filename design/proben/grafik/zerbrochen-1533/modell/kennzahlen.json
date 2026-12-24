@@ -1,0 +1,215 @@
+[
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "sarg",
+  "masse": [
+   1.88,
+   0.4,
+   0.67
+  ],
+  "unten": 0.0,
+  "dreiecke": 100,
+  "knoten": {
+   "coffin": 100
+  },
+  "farben": 18
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "sarg_zerbrochen",
+  "masse": [
+   1.85,
+   0.4,
+   0.66
+  ],
+  "unten": 0.0,
+  "dreiecke": 386,
+  "knoten": {
+   "coffin": 386
+  },
+  "farben": 21
+ },
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "sargstapel_zerbrochen",
+  "masse": [
+   2.44,
+   1.34,
+   1.4
+  ],
+  "unten": 0.0,
+  "dreiecke": 970,
+  "knoten": {
+   "bearers": 24,
+   "coffin_1": 386,
+   "coffin_2": 320,
+   "coffin_3": 72,
+   "coffin_4": 168
+  },
+  "farben": 22
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "strohbett_zerbrochen",
+  "masse": [
+   2.07,
+   0.56,
+   1.29
+  ],
+  "unten": 0.0,
+  "dreiecke": 672,
+  "knoten": {
+   "body": 672
+  },
+  "farben": 19
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "teller_zerbrochen",
+  "masse": [
+   0.9,
+   0.39,
+   0.58
+  ],
+  "unten": 0.0,
+  "dreiecke": 432,
+  "knoten": {
+   "body": 432
+  },
+  "farben": 17
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "karren_angeschlagen",
+  "masse": [
+   1.36,
+   1.58,
+   2.62
+  ],
+  "unten": -0.0,
+  "dreiecke": 1048,
+  "knoten": {
+   "body": 1048
+  },
+  "farben": 23
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "karren_zerbrochen",
+  "masse": [
+   1.36,
+   1.22,
+   2.59
+  ],
+  "unten": -0.0,
+  "dreiecke": 1044,
+  "knoten": {
+   "body": 1044
+  },
+  "farben": 23
+ },
+ {
+  "atlas": [
+   512,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "regal_angeschlagen",
+  "masse": [
+   1.54,
+   2.45,
+   0.47
+  ],
+  "unten": 0.0,
+  "dreiecke": 812,
+  "knoten": {
+   "body": 812
+  },
+  "farben": 32
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 62.08,
+  "name": "regal_zerbrochen",
+  "masse": [
+   1.54,
+   1.98,
+   0.47
+  ],
+  "unten": 0.0,
+  "dreiecke": 486,
+  "knoten": {
+   "body": 486
+  },
+  "farben": 28
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "betbank_angeschlagen",
+  "masse": [
+   1.88,
+   1.3,
+   0.82
+  ],
+  "unten": 0.0,
+  "dreiecke": 436,
+  "knoten": {
+   "body": 436
+  },
+  "farben": 19
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "betbank_zerbrochen",
+  "masse": [
+   1.88,
+   1.3,
+   0.82
+  ],
+  "unten": -0.0,
+  "dreiecke": 444,
+  "knoten": {
+   "body": 444
+  },
+  "farben": 17
+ }
+]
