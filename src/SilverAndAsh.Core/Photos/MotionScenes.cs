@@ -255,6 +255,10 @@ public static class MotionScenes
         Strike("p-hammer-stuck", GormAttack.Hammer, 8, jump: true),
         Strike("p-swing", GormAttack.Swing, 8, jump: false),
         Strike("p-throw", GormAttack.Throw, 12, jump: false),
+        Strike("p2-hammer", GormAttack.Hammer, 8, jump: false, second: true),
+        Strike("p2-hammer-stuck", GormAttack.Hammer, 8, jump: true, second: true),
+        Strike("p2-swing", GormAttack.Swing, 8, jump: false, second: true),
+        Strike("p2-throw", GormAttack.Throw, 24, jump: false, second: true),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
@@ -283,11 +287,22 @@ public static class MotionScenes
     // PROBE #982: one attack of Gorm from shortly before its wind-up until he walks again. The camera is set by SA_CAM;
     // the player only has to make the attack end as wanted: jumping the wave (stuck club), out of the chain's and the
     // hook's way once the wind-up has begun or the aim is locked.
-    private static MotionScene Strike(string name, GormAttack attack, int metres, bool jump) =>
+    private static MotionScene Strike(string name, GormAttack attack, int metres, bool jump, bool second = false) =>
         new MotionScene(name, $"PROBE #982: Gorm {attack}.",
             studio =>
             {
-                var dry = studio.Arena('T', metres, RoomTemplate.RoomCeilingHeight);
+                GameWorld Hall()
+                {
+                    var hall = studio.Arena('T', metres, RoomTemplate.RoomCeilingHeight);
+                    if (second)
+                    {
+                        hall.Gorm!.BeginPhase2(new List<GameEvent>());
+                    }
+
+                    return hall;
+                }
+
+                var dry = Hall();
                 var lead = 0;
                 while (lead < 6000 && !(dry.Gorm is { State: GormState.WindingUp } && dry.Gorm.Attack == attack))
                 {
@@ -295,11 +310,22 @@ public static class MotionScenes
                     lead++;
                 }
 
-                var world = studio.Arena('T', metres, RoomTemplate.RoomCeilingHeight);
+                var world = Hall();
                 for (var tick = 0; tick < lead - 12; tick++)
                 {
                     world.Tick(PlayerInput.None);
                 }
+
+                // In phase two he has hit the standing player during the lead-in; heal so the clip does not end in death.
+                void Heal(GameWorld w)
+                {
+                    if (second)
+                    {
+                        w.Player.Heal(w.Player.MaxHealth, new List<GameEvent>());
+                    }
+                }
+
+                Heal(world);
 
                 // Once the throw's aim is locked the player steps aside, so the hook misses (once: a player who keeps moving
                 // behind him would make him turn every tick).
@@ -328,11 +354,13 @@ public static class MotionScenes
                 // Count the ticks on the dry world until he walks again.
                 var ticks = 0;
                 var begun = false;
-                var count = studio.Arena('T', metres, RoomTemplate.RoomCeilingHeight);
+                var count = Hall();
                 for (var tick = 0; tick < lead - 12; tick++)
                 {
                     count.Tick(PlayerInput.None);
                 }
+
+                Heal(count);
 
                 while (ticks < 900 && !(begun && count.Gorm!.State == GormState.Walking))
                 {

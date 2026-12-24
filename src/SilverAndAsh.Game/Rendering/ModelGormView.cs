@@ -65,8 +65,10 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     private float _walkPace;   // his speed in the last frame before a charge: the phase keeps that pace while he runs
     private float _time;
 
-    // PROBE #982: SA_GORM=old draws the old movement; the time in the state and whether the pause follows the stuck club.
+    // PROBE #982: SA_GORM=old draws the old movement, r1 round 1, anything else round 2; the time in the state and whether
+    // the pause follows the stuck club.
     private static readonly bool OldStrikes = Environment.GetEnvironmentVariable("SA_GORM") == "old";
+    private static readonly bool FirstRound = Environment.GetEnvironmentVariable("SA_GORM") == "r1";
     private GormState _strikeState;
     private bool _fromStuck;
     private float _since;
@@ -142,7 +144,14 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
 
         if (!OldStrikes && !dead && GormStrikes.Handles(motion))
         {
-            GormStrikes.Turns(model.Rig, motion, _since, _fromStuck, _turns);
+            if (FirstRound)
+            {
+                GormStrikes.Turns(model.Rig, motion, _since, _fromStuck, _turns);
+            }
+            else
+            {
+                GormStrikes2.Turns(model.Rig, motion, _since, _fromStuck, _turns);
+            }
         }
         model.Rig.Pose(_turns, figure, _frames);
 
@@ -222,9 +231,10 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         {
             // Arm raised: whirled above his head, as long as the swing will reach; two turns, ending at his left where
             // the sweep begins. (While he raises the arm the chain still hangs, as at rest.)
-            var done = OldStrikes ? 1f : GormStrikes.DropStart(motion);
+            var done = OldStrikes ? 1f : FirstRound ? GormStrikes.DropStart(motion) : GormStrikes2.DropStart(motion);
+            var turns = OldStrikes ? WhirlTurns : FirstRound ? GormStrikes.WhirlTurns : GormStrikes2.WhirlTurns(motion);
             var whirl = MathF.Min(1f, (motion.Progress - GormPose.SwingArmRaised) / (done - GormPose.SwingArmRaised));
-            var angle = (-MathF.PI / 2f) - ((1f - whirl) * (OldStrikes ? WhirlTurns : GormStrikes.WhirlTurns) * 2f * MathF.PI);
+            var angle = (-MathF.PI / 2f) - ((1f - whirl) * turns * 2f * MathF.PI);
             var right = new Vector3(-gorm.Facing.Z, 0f, gorm.Facing.X);
             var direction = (gorm.Facing * MathF.Cos(angle)) + (right * MathF.Sin(angle));
             var end = GormChain.WhirlEnd(gorm.Position, fist, direction, gorm.SwingArea.Reach);
