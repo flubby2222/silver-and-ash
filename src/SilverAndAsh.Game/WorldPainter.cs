@@ -220,7 +220,7 @@ internal sealed class WorldPainter : IDisposable
         var lifeBars = EnemyLifeBarLayout.Of(
             session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position), session.EnemyHealthBars,
             statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift));
-        EnemyLifeBarView.Draw(lifeBars, camera, picture.Width, picture.Height);
+        EnemyLifeBarView.Draw(session.HeldBlows.Bars(lifeBars), camera, picture.Width, picture.Height);
         StatusView.DrawTimers(
             statuses, session.GameWorld.Level, camera, picture.Width, picture.Height,
             lifeBars.ToDictionary(bar => bar.EnemyId, bar => bar.TimerLiftPx));

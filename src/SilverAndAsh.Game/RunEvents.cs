@@ -29,13 +29,10 @@ internal sealed class RunEvents
     public void Read(bool worldWentOn = true)
     {
         Music.Read(session.GameWorld);
+        var secondsToImpact = HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
+        ReadHits(secondsToImpact);
         foreach (var gameEvent in session.GameWorld.Events)
         {
-            session.DummyView.OnEvent(gameEvent, session.Player.Position);
-            session.GhoulView.OnEvent(gameEvent);
-            session.WardenReactions.OnEvent(gameEvent);
-            session.GormView.OnEvent(gameEvent);
-            session.BatView.OnEvent(gameEvent);
             session.ProjectileView.OnEvent(gameEvent);
             session.ThrownKnifeView.OnEvent(gameEvent);
             session.ImpactMarks.OnEvent(gameEvent);
@@ -43,8 +40,8 @@ internal sealed class RunEvents
             session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
             session.WeaponView.OnEvent(gameEvent);
-            session.HitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
-            session.HitShake.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+            session.HitStop.OnEvent(gameEvent, secondsToImpact);
+            session.HitShake.OnEvent(gameEvent, secondsToImpact);
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
@@ -75,6 +72,25 @@ internal sealed class RunEvents
         {
             session.ProjectileView.Tick(session.GameWorld.Projectiles);
             session.ThrownKnifeView.Tick(session.GameWorld);
+        }
+    }
+
+    // The views of the enemies see a blow of the axe when its edge arrives, not in the tick of the swing (issue #1541).
+    private void ReadHits(float secondsToImpact)
+    {
+        session.HeldBlows.Read(session.GameWorld, secondsToImpact);
+        foreach (var enemyId in session.HeldBlows.Doomed)
+        {
+            session.HitStop.Stand(enemyId, secondsToImpact);
+        }
+
+        foreach (var gameEvent in session.HeldBlows.Shown)
+        {
+            session.DummyView.OnEvent(gameEvent, session.Player.Position);
+            session.GhoulView.OnEvent(gameEvent);
+            session.WardenReactions.OnEvent(gameEvent);
+            session.GormView.OnEvent(gameEvent);
+            session.BatView.OnEvent(gameEvent);
         }
     }
 

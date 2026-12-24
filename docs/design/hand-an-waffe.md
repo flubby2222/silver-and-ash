@@ -2,6 +2,8 @@
 
 Anleitung aus den zwölf Runden von Issue #1064 (Axt mit Faust). Sie soll der nächsten Waffe (Keule, Peitsche, Pistole) ein bis zwei Runden statt zwölf kosten. Alle Zahlen sind gemessen oder aus dem Code gelesen (Stand 2026-12-10); wo etwas nur für die Axt gilt, steht es im letzten Abschnitt.
 
+**Im Spiel seit #1541:** `FistGrip` ([FistGrip.cs](../../src/SilverAndAsh.Core/Presentation/FistGrip.cs)) zeichnet Faust (`melee_fist.glb`), geraden Ärmel (`fist_sleeve.glb`) und die Waffe darin; die Skripte dazu sind `tools/models/melee_fist.py` und `fist_sleeve.py`. Eine Waffe mit rundem Stiel entlang z (Keule, Peitsche: #1379) braucht dafür dreierlei: im Eintrag der Waffe in `WeaponPose` die Dateien der Faust und `FistTurnDegrees` (Drehung um den Stiel), eine eigene Ruhehaltung und einen eigenen Schlag als Folge von `FistPose` (Vorbild `AxeStrike`), und die Prüfungen aus `AxeInFistTests` für sie. Handgelenk und Unterarm folgen von selbst und halten an ihren Grenzen an.
+
 ## 1. Vorher klären (Checkliste für die Leitung)
 
 Die Axt brauchte elf Runden, weil diese Fragen erst durch Ablehnungen beantwortet wurden. Vor dem Auftrag mit dem Menschen anhand eines Bildes klären:

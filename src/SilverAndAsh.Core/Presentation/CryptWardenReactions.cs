@@ -9,6 +9,7 @@ namespace SilverAndAsh.Core.Presentation;
 public sealed class CryptWardenReactions
 {
     private readonly Dictionary<int, HitReaction> _reactions = [];
+    private HitStop? _hold;
 
     /// <summary>Reads one event of the tick. Only a weapon hit counts, not burning (issue #771).</summary>
     public void OnEvent(GameEvent gameEvent)
@@ -23,11 +24,15 @@ public sealed class CryptWardenReactions
     public void Update(HitStop hold)
     {
         ArgumentNullException.ThrowIfNull(hold);
+        _hold = hold;
         foreach (var (id, reaction) in _reactions.ToList())
         {
             _reactions[id] = reaction.After(hold.SecondsFor(id));
         }
     }
+
+    /// <summary>True while warden <paramref name="wardenId"/> is dead but the blow that killed it has not arrived in the picture (<see cref="HitStop.Stand"/>).</summary>
+    public bool StillStands(int wardenId) => _hold?.Stands(wardenId) == true;
 
     /// <summary>The reaction of the warden <paramref name="wardenId"/> now; none (all 0) if it was never hit.</summary>
     public HitReaction Of(int wardenId) => _reactions.GetValueOrDefault(wardenId);

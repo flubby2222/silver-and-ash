@@ -74,7 +74,7 @@ internal sealed class GhoulAnimations(bool tableGait = true)
             var seconds = hold.SecondsFor(id);
             state.Seconds = seconds;
             state.Lunge = MathF.Max(0f, state.Lunge - seconds / LungeSeconds);
-            state.Reaction = state.Reaction.After(seconds);
+            state.Reaction = state.Reaction.After(seconds, hold.FlashSecondsFor(id));
             if (state.IsDead)
             {
                 state.Collapse = MathF.Min(1f, state.Collapse + seconds / CollapseSeconds);
