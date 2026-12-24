@@ -42,6 +42,7 @@ public sealed class HandsMotion
     private readonly ReloadMotion _reload = new();
     private readonly KnifeThrowClock _knifeThrow = new();
     private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
+    private readonly AxeStrike _axe = new();              // the strike of the hunter's axe (issue #1103)
     private float _recoil = 1f;     // 0 = shot fired, 1 = settled
     private float _bobPhase;
     private float _bobStrength;
@@ -132,6 +133,12 @@ public sealed class HandsMotion
     }
 
     /// <summary>
+    /// The arm that holds the melee weapon in its fist (<see cref="MeleeModelFiles.FistTurnDegrees"/>: the hunter's axe), as of
+    /// the last <see cref="Step"/>, without the soft movements. <paramref name="forearmPivot"/>: from the sleeve's file.
+    /// </summary>
+    public FistArm Fist(Vector3 forearmPivot) => FistGrip.Hold(_axe.Pose, AxeStrike.Rest, Tremble, forearmPivot);
+
+    /// <summary>
     /// The movements of the models: <paramref name="soft"/> (<see cref="Soft"/>), then shrunk towards the eye
     /// (<see cref="WeaponPose.ShrinkTowardsEye"/>: out of the walls, the picture unchanged). Still in camera space.
     /// </summary>
@@ -140,7 +147,7 @@ public sealed class HandsMotion
     /// <summary>The movements of the whip's loop at rest: as <see cref="ModelMotion"/>, shrunk a little more (<see cref="WhipPose.LoopNearer"/>).</summary>
     public static Matrix4x4 LoopMotion(Matrix4x4 soft) => soft * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye * WhipPose.LoopNearer);
 
-    /// <summary>Reacts to something this player did in the simulation: a swing, a finished reload, a shot.</summary>
+    /// <summary>Reacts to something this player did in the simulation: a swing, a blow that landed, a finished reload, a shot.</summary>
     public void OnEvent(GameEvent gameEvent)
     {
         switch (gameEvent)
@@ -148,6 +155,10 @@ public sealed class HandsMotion
             case MeleeSwung swung when swung.PlayerId == PlayerId:
                 Swing = 0f;
                 Whirl = 0f;
+                _axe.Begin(WindUp);
+                break;
+            case TargetHitBy { Weapon: Weapon.HuntersAxe } hit when hit.PlayerId == PlayerId:
+                _axe.Land();
                 break;
             case ReloadFinished finished when finished.PlayerId == PlayerId:
                 // The reload ran to its end: the click was the last of it, nothing to fade out.
@@ -197,6 +208,7 @@ public sealed class HandsMotion
         var windUpTarget = charge.IsCharging ? 0.25f + 0.75f * charge.Fraction : 0f;
         WindUp = WeaponPose.WindUpStep(WindUp, windUpTarget, frameSeconds);
         FullyCharged = charge.IsCharging && charge.Fraction >= 1f;
+        _axe.Step(Swing, WindUp);
         Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
 
         // Turning: the hands lag behind the view and then glide back to their place. First they catch up a part of the way,

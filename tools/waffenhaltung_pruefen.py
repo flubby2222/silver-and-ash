@@ -3,7 +3,7 @@
 Abschnitt "Waffen in der Ich-Sicht: Richtlinien für die Platzierung", Issue #1067).
 
 Nur Standardbibliothek (PNG lesen über tools/png_schlank.py). Gemessen wird am Bild, nicht an der
-Projektion wie in den Core-Tests (AxeRestPoseTests, FirstPersonReachTests); Abweichungen stehen im
+Projektion wie in den Core-Tests (AxeInFistTests, FirstPersonReachTests); Abweichungen stehen im
 Art-Bible-Abschnitt.
 
 Fotos entstehen mit den Szenen rest-* (Core/Photos/WeaponRestScenes.cs):
@@ -70,6 +70,15 @@ ALLE = [
 ]
 
 
+# Waffe -> eigene Grenzen, wo der Mensch eine Ruhehaltung abgenommen hat, die die allgemeine Grenze verletzt. Sie gelten
+# nur für den genannten Namen (--ordner oder --name), alle anderen Waffen messen sich weiter an den allgemeinen Grenzen.
+#   Jagdaxt mit Faust (#1064, abgenommen; ins Spiel mit #1541): Oberkante gemessen bei y=115, Achse +6,4 Grad. Die Grenzen
+#   liegen knapp dahinter, damit eine spätere Änderung weiter auffällt.
+ABGENOMMEN = {
+    "HuntersAxe": {"max_oben": 125.0, "achse_bis": 10.0},
+}
+
+
 class BildFehler(Exception):
     """Ein Foto ist unbrauchbar (kein PNG, defekt oder falsche Größe); das ist ein Bedienfehler, Exit 2."""
 
@@ -121,6 +130,12 @@ def messen(breite, hoehe, pixel):
             "flaeche": 100.0 * len(pixel) / (breite * hoehe)}
 
 
+def grenzen(name, g):
+    """Die allgemeinen Grenzen, für eine Waffe mit abgenommener Haltung (ABGENOMMEN) mit deren eigenen."""
+    eigene = ABGENOMMEN.get(name)
+    return argparse.Namespace(**{**vars(g), **eigene}) if eigene else g
+
+
 def regeln(m, g):
     """Liste (Nummer, Name, Messwert-Text, Grenze-Text, bestanden)."""
     return [
@@ -164,7 +179,7 @@ def urteil(nr, klasse, ok):
 def drucke(name, klasse, m, g):
     verletzt = 0
     print(f"{name} (Klasse {klasse}, Waffenfläche {m['flaeche']:.1f} % des Bildes)")
-    for nr, text, wert, grenze, ok in regeln(m, g):
+    for nr, text, wert, grenze, ok in regeln(m, grenzen(name, g)):
         ergebnis = urteil(nr, klasse, ok)
         if ergebnis == "VERLETZT":
             verletzt += 1
