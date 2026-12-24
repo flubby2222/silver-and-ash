@@ -58,12 +58,12 @@ internal static class CryptWardenEnemyViews
     /// </summary>
     public static void DrawEnemies(this ICryptWardenView figure, IReadOnlyList<CryptWarden> wardens, CryptWardenReactions reactions, ViewCone view)
     {
-        foreach (var warden in wardens.Where(warden => !warden.IsDead && !warden.Emergence.IsHidden))
+        foreach (var warden in wardens.Where(warden => (!warden.IsDead || reactions.StillStands(warden.Id)) && !warden.Emergence.IsHidden))
         {
             var shown = warden.ShownPosition;
             if (view.MaySee(shown + new Vector3(0f, CryptWardenLook.Height / 2f, 0f), CryptWardenLook.BoundingRadius))
             {
-                figure.Draw(CryptWardenSwing.TickOf(warden), warden.IsAnnouncingBlow, shown, warden.Facing, reactions.Of(warden.Id));
+                figure.Draw(CryptWardenSwing.TickOf(warden), reactions.HasRedEye(warden), shown, warden.Facing, reactions.Of(warden.Id));
             }
         }
     }

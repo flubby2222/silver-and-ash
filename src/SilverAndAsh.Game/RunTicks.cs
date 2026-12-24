@@ -58,7 +58,7 @@ internal sealed class RunTicks
             events.Read(worldWentOn: session.GameWorld.Ticks != ticksBefore);
             // Heard by this player (issue #491): from the side it comes from, quieter with distance; far-off wing
             // beats stay silent (issue #297). On the world's clock: a paused tick moves no sound plan (issue #776).
-            sounds.Play(session.SoundCues.For(session.GameWorld, soundPacks.Current, SoundListener.Of(session.Player)));
+            sounds.Play(session.SoundCues.For(session.GameWorld, session.HeldBlows, soundPacks.Current, SoundListener.Of(session.Player)));
             PlayUnlock();
         }
 

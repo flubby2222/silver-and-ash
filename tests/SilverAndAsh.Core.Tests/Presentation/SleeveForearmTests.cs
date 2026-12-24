@@ -89,18 +89,16 @@ public class SleeveForearmTests
     [Theory]
     [InlineData(WeaponKind.Club)]
     [InlineData(WeaponKind.Whip)]
-    [InlineData(WeaponKind.HuntersAxe)]
     public void In_every_pose_of_the_club_and_the_whip_the_forearm_points_at_the_shoulder_its_end_lies_outside_the_picture_and_it_never_crosses_the_middle(WeaponKind kind)
     {
-        // The sleeve as drawn (WeaponPose.MeleeSleeve): on the grip for the club and the whip, turned with the bend for the
-        // hunter's axe (issue #1097).
+        // The sleeve as drawn: on the grip.
         var forearm = Forearm("club_hand.glb");
         var rest = WeaponPose.MeleeGrip(kind, 0f, 0f, 0f);
         foreach (var swing in Fractions(20).Concat(Fractions(20).Select(WeaponPose.SwingCurve)))
         {
             foreach (var windUp in Fractions(20))
             {
-                var pose = WeaponPose.MeleeSleeve(kind, swing, windUp, 0f);
+                var pose = WeaponPose.MeleeGrip(kind, swing, windUp, 0f);
                 var turn = WeaponPose.MeleeForearm(kind, swing, windUp, 0f, forearm.Pivot);
                 var name = $"{kind}, swing {swing:0.00}, wind-up {windUp:0.00}";
                 AssertPointsAtShoulder(forearm, pose, turn, WeaponPose.BladeShoulder, name, rest);
@@ -114,7 +112,6 @@ public class SleeveForearmTests
     [Theory]
     [InlineData(WeaponKind.Club)]
     [InlineData(WeaponKind.Whip)]
-    [InlineData(WeaponKind.HuntersAxe)]
     public void Through_the_swing_and_the_wind_up_the_forearm_of_the_club_and_the_whip_turns_smoothly_the_turned_grip_fading_out_without_a_jump(WeaponKind kind)
     {
         var pivot = Forearm("club_hand.glb").Pivot;
@@ -125,6 +122,28 @@ public class SleeveForearmTests
         }
 
         AssertSmooth(Fractions(Steps).Select(step => WeaponPose.MeleeForearm(kind, step, 1f - step, 0f, pivot)), $"charged {kind} swing");    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void In_every_pose_of_the_axes_strike_the_end_of_the_forearm_lies_outside_the_picture_and_it_never_crosses_the_middle(bool lands)
+    {
+        // Issue #1541: the axe has an arm of its own (FistGrip) that follows the fist instead of pointing at one shoulder.
+        var forearm = Forearm(FistGrip.SleeveFile);
+        foreach (var windUp in Fractions(4))
+        {
+            var strike = DrawnAxe.Begun(windUp, lands);
+            foreach (var swing in Fractions(100))
+            {
+                strike.Step(swing, windUp);
+                var arm = DrawnAxe.Arm(strike.Pose);
+                var name = $"axe, swing {swing:0.00}, wind-up {windUp:0.00}, lands {lands}";
+                AssertEndOutsideThePicture(forearm, arm.Sleeve, arm.Forearm, name);
+                AssertNotInTheMiddle(forearm, arm.Sleeve, arm.Forearm, name);
+                AssertNotCutOpenWithinThePicture(forearm, arm.Sleeve, arm.Forearm, name);
+            }
+        }
+    }
 
     [Fact]
     public void In_every_pistol_pose_the_forearm_points_at_the_shoulder_its_end_lies_outside_the_picture_and_it_never_crosses_the_middle()

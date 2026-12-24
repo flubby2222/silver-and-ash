@@ -147,6 +147,9 @@ internal sealed class HudView : IDisposable
         }
     }
 
+    /// <summary>The blows of the run still on their way in the picture (issue #1541): the boss's bar waits for them.</summary>
+    public HeldBlows? HeldBlows { get; set; }
+
     /// <summary>A new run: no toast left from the last one.</summary>
     public void Reset()
     {
@@ -161,6 +164,7 @@ internal sealed class HudView : IDisposable
     public void Draw(GameWorld world, Player player, int pictureWidth, int pictureHeight)
     {
         var readout = HudReadout.Of(world, player);
+        readout = HeldBlows?.Bars(readout, world.Gorm?.Id) ?? readout;
 
         // The consecrated time blinks in its last seconds: off every other quarter second.
         var secondsLeft = readout.ConsecratedSecondsLeft;

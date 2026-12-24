@@ -1,0 +1,48 @@
+== heute-quick.log: 81 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 6422 in 19 Bildern [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 1 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 54)
+  größter Schritt Kopfmitte je Tick: 85 px (Bild 22), 47 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes
+  Treffer Bild 29 (Schwung 0.24): Kopf [554, 228], 18873 px, verdeckt 13%, außerhalb 0%, Ärmel 7.7%
+== heute-charged.log: 171 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 5747 in 23 Bildern [116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 0 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 150)
+  größter Schritt Kopfmitte je Tick: 145 px (Bild 111), 36 mm
+  Kopf höchstens zu 50% außerhalb des Bildes (Bild 90)
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes
+  Treffer Bild 118 (Schwung 0.24): Kopf [519, 199], 17433 px, verdeckt 11%, außerhalb 0%, Ärmel 5.6%
+== heute-hit.log: 71 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 9286 in 26 Bildern [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 1 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 47)
+  größter Schritt Kopfmitte je Tick: 85 px (Bild 8), 47 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes
+  Treffer Bild 15 (Schwung 0.24): Kopf [554, 228], 18873 px, verdeckt 13%, außerhalb 0%, Ärmel 7.7%
+== neu-quick.log: 81 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 17 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.275 m (Bild 24)
+  größter Schritt Kopfmitte je Tick: 54 px (Bild 29), 32 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes
+  Treffer Bild 29 (Schwung 0.24): Kopf [392, 219], 10188 px, verdeckt 5%, außerhalb 0%, Ärmel 5.1%
+== neu-charged.log: 171 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 26 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.282 m (Bild 113)
+  größter Schritt Kopfmitte je Tick: 97 px (Bild 118), 49 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes
+  Treffer Bild 118 (Schwung 0.24): Kopf [381, 209], 12438 px, verdeckt 5%, außerhalb 0%, Ärmel 0.3%
+== neu-hit.log: 71 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 17 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.275 m (Bild 10)
+  größter Schritt Kopfmitte je Tick: 54 px (Bild 15), 32 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes
+  Treffer Bild 15 (Schwung 0.24): Kopf [392, 219], 10188 px, verdeckt 5%, außerhalb 0%, Ärmel 5.1%

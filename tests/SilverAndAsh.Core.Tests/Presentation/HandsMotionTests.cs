@@ -39,6 +39,61 @@ public class HandsMotionTests
         new ShotFired(playerId, Vector3.Zero, Vector3.UnitZ, false, WeaponKind.Rifle),
     ];
 
+    // One swing of the axe in the game, held for some ticks and let go: the drawn axe (a point far out on it) before the swing and in every tick of it.
+    private static (Vector3 Before, List<Vector3> Swing) AxeSwing(string map, int heldTicks)
+    {
+        var world = new GameWorld(LevelParser.Parse(map), 1, Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 10_000 } });
+        world.Player.EquipMelee(WeaponKind.HuntersAxe);
+        var hands = new HandsMotion(world.Player.Id);
+        Vector3 Drawn() => Vector3.Transform(new Vector3(0f, 0.05f, 0.3f), hands.Fist(DrawnAxe.ForearmPivot).Unit);
+        var (before, swing, swung) = (Drawn(), new List<Vector3>(), false);
+        for (var tick = 0; tick < heldTicks + 36; tick++)
+        {
+            before = swung ? before : Drawn();
+            world.Tick(PlayerInput.None with { Melee = tick < heldTicks });
+            swung |= world.Events.Any(e => e is MeleeSwung);
+            foreach (var gameEvent in world.Events)
+            {
+                hands.OnEvent(gameEvent);
+            }
+
+            hands.Step(Frame, world.Player);
+            if (swung)
+            {
+                swing.Add(Drawn());
+            }
+        }
+
+        return (before, swing);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(90)]
+    public void In_the_game_the_axe_that_hits_sticks_and_the_one_that_misses_runs_on(int heldTicks)
+    {
+        // Through the real events of the world (issue #1541): the hit has to reach the strike.
+        var (_, hit) = AxeSwing("P\nG", heldTicks);
+        var (_, miss) = AxeSwing("P\n.", heldTicks);
+
+        Assert.Equal(miss[..8], hit[..8]);
+        var stuck = Vector3.Distance(hit[10], hit[13]);
+        var through = Vector3.Distance(miss[10], miss[13]);
+        Assert.True(stuck < 0.03f && through > 2f * stuck, $"From tick 10 to 13 the axe that hits moves {stuck:0.000} m, the one that misses {through:0.000} m.");
+    }
+
+    [Fact]
+    public void In_the_game_a_charged_blow_of_the_axe_starts_where_it_was_drawn_back_to()
+    {
+        // The wind-up has to reach the strike: a charged blow starts from the drawn-back axe and comes down another way than a tap.
+        var (before, charged) = AxeSwing("P\n.", heldTicks: 90);
+        var (rest, tap) = AxeSwing("P\n.", heldTicks: 1);
+
+        Assert.True(Vector3.Distance(rest, before) > 0.05f, "The axe is not drawn back: the test would see no jump.");
+        Assert.True(Vector3.Distance(before, charged[0]) < 0.03f, $"The charged blow begins with a jump of {Vector3.Distance(before, charged[0]):0.000} m.");
+        Assert.True(Vector3.Distance(charged[8], tap[8]) > 0.003f, "The charged blow arrives like a tap.");
+    }
+
     [Fact]
     public void The_hands_belong_to_the_player_they_were_made_for()
     {
