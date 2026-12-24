@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Kampf-Bot weicht aus (#1514, Werkzeug):** Der Bot `fight` umkreist sein Ziel, meidet Ecken, geht angesagten Angriffen und Geschossen aller Gegner aus dem Weg (auch Gruftwächter und Gorm), springt über Schockwellen und gibt Ausdauer nur aus, wenn Gehen nicht reicht. Seine Messreihen sind mit den früheren nicht vergleichbar.
+
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
 
 ### Hinzugefügt
