@@ -85,6 +85,36 @@ public class FightEvasionTests
     }
 
     [Fact]
+    public void ADodgeThatWouldGetClear_IsNotSpent_BeforeTheHitIsClose()
+    {
+        // 3.5 m to get out within 0.5 s: a dodge would make it, walking does not - but there is still time.
+        var choice = FightEvasion.Choose(View(Circle(0f, 0f, 3.2f, 0.5f)));
+
+        Assert.Equal(EvadeKind.Walk, choice!.Value.Kind);
+    }
+
+    [Fact]
+    public void ABlow_IsNotJumped_EvenWhereTheFasterWayThroughTheAirWouldCarryOut()
+    {
+        // 1.6 m to get out within 0.3 s: walking covers 1.5 m, a jump 1.7 m - but a blow is not something to jump over.
+        var choice = FightEvasion.Choose(View(Circle(0f, 0f, 1.3f, 0.3f), canDodge: false));
+
+        Assert.Equal(EvadeKind.Walk, choice!.Value.Kind);
+        Assert.False(choice.Value.Safe);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(-1f)]
+    public void OfTheWaysOut_TheOneOntoOpenGround_IsTaken(float openSide)
+    {
+        // Every way walks out of the blow; only the ground round the ends on one side is open.
+        var choice = FightEvasion.Choose(View(Circle(0f, 0f, 1.5f, 0.6f), openness: spot => spot.X * openSide > 0.1f ? 8f : 3f));
+
+        Assert.True(choice!.Value.Direction.X * openSide > 0.1f, $"walks {choice.Value.Direction}");
+    }
+
+    [Fact]
     public void ARetreat_KeepsOutOfTheCorner()
     {
         var foe = new Foe(new Vector2(0f, 2f), 0.4f, null);
