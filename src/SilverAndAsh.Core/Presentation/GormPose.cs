@@ -235,12 +235,15 @@ public static class GormPose
         {
             var name = Parts[i].Name;
             var side = name.EndsWith("_px", StringComparison.Ordinal) ? 1f : name.EndsWith("_nx", StringComparison.Ordinal) ? -1f : 0f;
-            var joint = joints[i];
-            turns[i] = Rig.Lift(joint.Lift) *
-                Matrix4x4.CreateRotationZ(Radians(joint.Spread * side)) *
-                Matrix4x4.CreateRotationY(Radians(joint.Turn));
+            turns[i] = Turn(joints[i], side);
         }
     }
+
+    // One part's turn; `side` is 1 on the club side, -1 on the chain side, 0 in the middle (no spread).
+    internal static Matrix4x4 Turn(GormJoint joint, float side) =>
+        Rig.Lift(joint.Lift) *
+        Matrix4x4.CreateRotationZ(Radians(joint.Spread * side)) *
+        Matrix4x4.CreateRotationY(Radians(joint.Turn));
 
     /// <summary>Index of a part in <see cref="Parts"/>.</summary>
     public static int IndexOf(string name)

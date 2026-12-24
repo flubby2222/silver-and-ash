@@ -7,9 +7,10 @@ namespace SilverAndAsh.Core.Presentation;
 /// Gorm's hammer, chain swing and hook throw with wind-up, blow and recovery (issue #1513, the designer's sample #982,
 /// round 1, accepted by the human). Each moment is a row of numbers (<see cref="Pose"/>): torso, head and arms in
 /// degrees, hips and feet in metres. The legs are not keyed: they are solved so that the soles stand where the row says,
-/// however the hips move. Every state is laid over the progress the world counts (<see cref="Gorm.StateProgress"/>), so
-/// phase 2 plays the same motion faster; only slamming and throwing, which have no progress of their own, run on the
-/// ticks spent in them (<see cref="GormMotion.Since"/>). Core decides when the club lands and where the chain goes.
+/// however the hips move. Wind-up, swing, stuck club and rest are laid over the progress the world counts
+/// (<see cref="Gorm.StateProgress"/>), so the shorter times of phase 2 play them faster. What follows a blow counts in
+/// ticks (<see cref="GormMotion.Since"/>: slamming and throwing have no progress of their own), and so does the last
+/// drawing down of the chain. Core decides when the club lands and where the chain goes.
 /// </summary>
 public static class GormStrikes
 {
@@ -293,21 +294,15 @@ public static class GormStrikes
     private static float FistHeight(Rig rig, Pose pose)
     {
         var torso = GormPose.IndexOf(GormPose.Torso);
-        var torsoTurn = Turn(new(pose.Torso, 0f, pose.Twist), 0f) * Matrix4x4.CreateRotationZ(-pose.Roll * MathF.PI / 180f);
+        var torsoTurn = GormPose.Turn(new(pose.Torso, 0f, pose.Twist), 0f) * Matrix4x4.CreateRotationZ(-pose.Roll * MathF.PI / 180f);
         var torsoFrame = torsoTurn * Matrix4x4.CreateTranslation(rig.Pivots[torso] + new Vector3(pose.Side, -pose.Drop, pose.Forward));
         var upper = GormPose.IndexOf(GormPose.ChainUpperArm);
         var fore = GormPose.IndexOf(GormPose.ChainForearm);
-        var upperFrame = Turn(new(pose.ChainLift, pose.ChainSpread, pose.ChainTurn), -1f)
+        var upperFrame = GormPose.Turn(new(pose.ChainLift, pose.ChainSpread, pose.ChainTurn), -1f)
             * Matrix4x4.CreateTranslation(rig.Pivots[upper] - rig.Pivots[torso]) * torsoFrame;
-        var foreFrame = Turn(new(pose.ChainFore), 0f) * Matrix4x4.CreateTranslation(rig.Pivots[fore] - rig.Pivots[upper]) * upperFrame;
+        var foreFrame = GormPose.Turn(new(pose.ChainFore), 0f) * Matrix4x4.CreateTranslation(rig.Pivots[fore] - rig.Pivots[upper]) * upperFrame;
         return Vector3.Transform(GormPose.Fist, foreFrame).Y;
     }
-
-    // As GormPose.Turns composes one part.
-    private static Matrix4x4 Turn(GormJoint joint, float side) =>
-        Rig.Lift(joint.Lift)
-        * Matrix4x4.CreateRotationZ(joint.Spread * side * MathF.PI / 180f)
-        * Matrix4x4.CreateRotationY(joint.Turn * MathF.PI / 180f);
 
     private static void Set(Span<GormJoint> joints, string name, GormJoint joint) => joints[GormPose.IndexOf(name)] = joint;
 

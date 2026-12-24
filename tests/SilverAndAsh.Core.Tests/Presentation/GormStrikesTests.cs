@@ -118,6 +118,18 @@ public class GormStrikesTests
         Assert.True(jump < 0.2f, $"{jump:0.00} m from the follow-through into the rest.");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void After_the_stuck_club_he_wrenches_it_free_from_where_it_stuck(bool phase2)
+    {
+        var samples = Run(GormAttack.Hammer, phase2, "stuck").Samples;
+        var rest = samples.FindIndex(sample => sample.State == GormState.Recovering);
+
+        var jump = samples[rest].Jump(samples[rest - 1]);
+        Assert.True(jump < 0.2f, $"{jump:0.00} m from the stuck club into the rest.");
+    }
+
     // Core's shot body round his bent head (issue #1249) stays where it is; the drawn head's middle must still lie in it.
     [Theory]
     [InlineData(false)]
@@ -164,9 +176,9 @@ public class GormStrikesTests
     public void Dying_in_a_blow_he_comes_to_rest_without_a_jump(GormAttack attack, GormState state, float progress) =>
         AssertTakenOver(attack, state, progress, gorm => gorm.TakeDamage(gorm.MaxHealth, new List<GameEvent>()));
 
-    // Breaks the attack off at `progress` of `state`: while he comes out of it no tick may jump (the fade moves him less
-    // than half as far as the blows themselves do), and once he is over it the pose is exactly the one of the roar or of
-    // his rest - those stay as they were.
+    // Breaks the attack off at `progress` of `state`: while he comes out of it no tick may jump (0.6 m is about half the
+    // largest step of the blows themselves) and club and forearms stay out of his body, and once he is over it the pose is
+    // exactly the one of the roar or of his rest - those stay as they were.
     private static void AssertTakenOver(GormAttack attack, GormState state, float progress, Action<Gorm> breakOff)
     {
         var broken = -1;
@@ -188,6 +200,9 @@ public class GormStrikesTests
         {
             var jump = samples[i].Jump(samples[i - 1]);
             Assert.True(jump <= 0.6f, $"{i - broken} ticks after the break: {jump:0.00} m in one tick.");
+
+            var (depth, where) = Penetration.Deepest(samples[i]);
+            Assert.True(depth <= 0.02f, $"{i - broken} ticks after the break: {where} {depth:0.000} m deep.");
         }
 
         var settled = samples[broken + GormAnimator.FadeTicks + 2];

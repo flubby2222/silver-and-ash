@@ -12,7 +12,7 @@ namespace SilverAndAsh.Core.Presentation;
 public sealed class GormAnimator
 {
     /// <summary>Ticks over which he comes out of a hammer, swing or throw the roar or his death broke off.</summary>
-    public const int FadeTicks = 15;
+    public const int FadeTicks = 18;
 
     private GormState _state = GormState.Walking;
     private int _ticksInState;
@@ -20,6 +20,7 @@ public sealed class GormAnimator
     private bool _fromStuck;
     private GormMotion? _last;       // the motion of the latest tick
     private GormMotion? _fadeFrom;   // the pose he was thrown out of
+    private GormMotion? _fadeInto;   // the first pose he headed for then
     private int _fadeTick;
 
     /// <summary>The motion of him as a corpse: the fall is the view's, his limbs are at rest.</summary>
@@ -47,6 +48,7 @@ public sealed class GormAnimator
         if (_last is { } last && GormStrikes.Handles(last) && !GormStrikes.Handles(motion) && (gorm.IsDead || motion.State == GormState.Roaring))
         {
             _fadeFrom = last;
+            _fadeInto = motion;
             _fadeTick = 0;
         }
         else if (_fadeFrom is not null && ++_fadeTick >= FadeTicks)
@@ -75,18 +77,20 @@ public sealed class GormAnimator
     public float Turns(Rig rig, GormMotion motion, Span<Matrix4x4> turns)
     {
         var lift = Posed(rig, motion, turns);
-        if (_fadeFrom is not { } from)
+        if (_fadeFrom is not { } from || _fadeInto is not { } into)
         {
             return lift;
         }
 
         Span<Matrix4x4> old = stackalloc Matrix4x4[GormPose.Parts.Count];
         var oldLift = Posed(rig, from, old);
+        Span<Matrix4x4> first = stackalloc Matrix4x4[GormPose.Parts.Count];
+        Posed(rig, into, first);
         var u = (_fadeTick + 1) / (float)(FadeTicks + 1);
         var amount = u * u * (3f - (2f * u));
         for (var i = 0; i < turns.Length; i++)
         {
-            turns[i] = Between(old[i], turns[i], amount);
+            turns[i] = Between(old[i], first[i], turns[i], amount);
         }
 
         return oldLift + ((lift - oldLift) * amount);
@@ -107,12 +111,30 @@ public sealed class GormAnimator
         return GormPose.FigureLift(rig, motion);
     }
 
-    // A turn part of the way to another: the rotations along the shortest arc, the hips' place in a straight line.
-    private static Matrix4x4 Between(Matrix4x4 from, Matrix4x4 to, float amount)
+    // A turn part of the way to another, the hips' place in a straight line. The rotation goes the way round that was the
+    // shortest when the blow broke off (towards `first`): the pose he heads for moves on, and the shortest arc to it can
+    // change sides, which would throw an arm across in one tick.
+    private static Matrix4x4 Between(Matrix4x4 from, Matrix4x4 first, Matrix4x4 to, float amount)
     {
-        var turn = Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(from), Quaternion.CreateFromRotationMatrix(to), amount);
-        var result = Matrix4x4.CreateFromQuaternion(turn);
+        var start = Quaternion.CreateFromRotationMatrix(from);
+        var heading = Near(Quaternion.CreateFromRotationMatrix(first), start);
+        var end = Near(Quaternion.CreateFromRotationMatrix(to), heading);
+        var result = Matrix4x4.CreateFromQuaternion(Arc(start, end, amount));
         result.Translation = Vector3.Lerp(from.Translation, to.Translation, amount);
         return result;
+    }
+
+    // Of the two quaternions of one rotation the one nearer to `other`.
+    private static Quaternion Near(Quaternion turn, Quaternion other) => Quaternion.Dot(turn, other) < 0f ? -turn : turn;
+
+    // Quaternion.Slerp without its choice of the shorter way.
+    private static Quaternion Arc(Quaternion from, Quaternion to, float amount)
+    {
+        var angle = MathF.Acos(Math.Clamp(Quaternion.Dot(from, to), -1f, 1f));
+        var sine = MathF.Sin(angle);
+        var (near, far) = sine < 0.001f
+            ? (1f - amount, amount)
+            : (MathF.Sin((1f - amount) * angle) / sine, MathF.Sin(amount * angle) / sine);
+        return Quaternion.Normalize((from * near) + (to * far));
     }
 }
