@@ -370,3 +370,15 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+props-10m | ticks 1 menu None --O-- | Every prop of paket 1, whole, from 10 m (issue #1443).
+props-10m-broken | ticks 120 menu None --O-- | Every prop of paket 1 in pieces, from 10 m: the candle stand stays whole (issue #1443).
+props-2m-table-stack | ticks 1 menu None --O-- | From 2 m: the table and the stack of crates, whole (issue #1443).
+props-2m-table-stack-broken | ticks 120 menu None --O-- | From 2 m: the table and the stack of crates, after the blows (issue #1443).
+props-2m-barrel-chair | ticks 1 menu None --O-- | From 2 m: the barrel and the chair, whole (issue #1443).
+props-2m-barrel-chair-broken | ticks 120 menu None --O-- | From 2 m: the barrel and the chair, after the blows (issue #1443).
+props-2m-bucket-urn | ticks 1 menu None --O-- | From 2 m: the bucket and the urn, whole (issue #1443).
+props-2m-bucket-urn-broken | ticks 120 menu None --O-- | From 2 m: the bucket and the urn, after the blows (issue #1443).
+props-2m-pumpkin-candle | ticks 1 menu None --O-- | From 2 m: the pumpkin and the iron candle stand, which nothing breaks, whole (issue #1443).
+props-2m-pumpkin-candle-broken | ticks 120 menu None --O-- | From 2 m: the pumpkin and the iron candle stand, which nothing breaks, after the blows (issue #1443).
+props-2m-table-hit-1 | ticks 120 menu None --O-- | The table from 2 m after one blow of the blade: damaged where it was hit (issue #1443).
+props-2m-table-hit-2 | ticks 120 menu None --O-- | The table from 2 m after two blows of the blade: more damaged, still standing (issue #1443).

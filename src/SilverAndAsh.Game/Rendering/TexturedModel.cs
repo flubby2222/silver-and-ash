@@ -58,6 +58,10 @@ internal sealed class TexturedModel : IDisposable
     /// <summary>The corners (relative to the pivot) and the triangles (three indices each) of part <paramref name="index"/>, to cut a shell from (issue #1312).</summary>
     public (IReadOnlyList<Vector3> Positions, IReadOnlyList<ushort> Indices) Geometry(int index) => (_parts[index].Positions, _parts[index].Indices);
 
+    /// <summary>The normals and texture coordinates of the corners of part <paramref name="index"/>, and its texture (issue #1443: to break it apart).</summary>
+    public (IReadOnlyList<Vector3> Normals, IReadOnlyList<Vector2> TexCoords, Texture2D Texture) Surface(int index) =>
+        (_parts[index].Normals, _parts[index].TexCoords, _parts[index].Texture);
+
     /// <summary>Number of triangles of all parts.</summary>
     public int TriangleCount => _parts.Sum(part => part.Indices.Length / 3);
 

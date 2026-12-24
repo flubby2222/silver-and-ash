@@ -92,6 +92,21 @@ public sealed partial class GameWorld
 
     private static Vector3 Middle(Prop prop) => new(prop.Centre.X, (prop.Foot + prop.Top) / 2f, prop.Centre.Y);
 
+    /// <summary>
+    /// For the test pictures: <paramref name="piece"/> takes up to <paramref name="hits"/> hits of the blade at once, on its
+    /// near side along <paramref name="direction"/>. Everything follows as from a swing in play.
+    /// </summary>
+    internal void HitAtOnce(PropPiece piece, int hits, Vector3 direction)
+    {
+        var ground = piece.Prop.Ground;
+        for (var hit = 0; hit < hits && piece.IsStanding && piece.Prop.Kind.Breaks; hit++)
+        {
+            var spot = Middle(piece.Prop) - (direction * ((ground.Max.Y - ground.Min.Y) / 2f))
+                + new Vector3(hit * (ground.Max.X - ground.Min.X) * 0.25f, 0f, 0f);
+            StrikeProp(piece, spot, direction, WeaponKind.SilverBlade, Player);
+        }
+    }
+
     /// <summary>One hit of <paramref name="weapon"/> on a standing prop, at <paramref name="spot"/>, along <paramref name="direction"/>.</summary>
     private void StrikeProp(PropPiece piece, Vector3 spot, Vector3 direction, WeaponKind weapon, Player attacker)
     {
