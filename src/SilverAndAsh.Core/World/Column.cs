@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.World;
 /// </summary>
 /// <param name="X">World X of its middle, in metres.</param>
 /// <param name="Z">World Z of its middle, in metres.</param>
-public readonly record struct Column(float X, float Z) : ISolid
+public readonly record struct Column(float X, float Z) : ILevelSolid
 {
     /// <summary>Radius in metres of the circle it fills (the accepted probe, issue #539: twelve sides over 0.5 m).</summary>
     public const float Radius = 0.5f;
@@ -19,12 +19,28 @@ public readonly record struct Column(float X, float Z) : ISolid
     /// <summary>Its middle on the ground plane (X, Z).</summary>
     public Vector2 Centre => new(X, Z);
 
+    private GroundCircle Circle => new(Centre, Radius);
+
+    /// <summary>An enemy walks round it; its cell stays open for the grid search.</summary>
+    GroundCircle? ILevelSolid.WayRound => Circle;
+
     /// <summary>A column in the middle of cell (<paramref name="x"/>, <paramref name="z"/>).</summary>
     public static Column AtCell(int x, int z) => new((x + 0.5f) * Level.CellSize, (z + 0.5f) * Level.CellSize);
 
     /// <summary>True if <paramref name="point"/> lies inside its circle (any height).</summary>
-    public bool Contains(Vector3 point) =>
-        Vector2.DistanceSquared(new Vector2(point.X, point.Z), Centre) < Radius * Radius;
+    public bool Contains(Vector3 point) => Circle.Contains(point);
+
+    /// <summary>The direction from its middle out to <paramref name="free"/>.</summary>
+    public Vector3? SideNormal(Vector3 free, Vector3 blocked) => Circle.SideNormal(free, blocked);
+
+    /// <summary>True if a body reaches into it, at every height.</summary>
+    public bool Overlaps(Vector3 position, float radius, float height, float stepHeight) => Circle.Overlaps(position, radius);
+
+    /// <summary>True if the square around <paramref name="point"/> lies less than <paramref name="gap"/> from it.</summary>
+    public bool Covers(Vector2 point, float halfWidth, float gap) => Circle.Covers(point, halfWidth, gap);
+
+    /// <summary>Never: the walker goes round it (<see cref="ILevelSolid.WayRound"/>).</summary>
+    public bool BlocksStraightWay(Vector2 point) => false;
 
     /// <summary>
     /// Pushes a body out of the column and lets it slide round it. A column reaches from floor to ceiling, so it stops

@@ -15,7 +15,8 @@ public static class Raycast
     public const float StepLength = 0.1f;
 
     /// <summary>
-    /// The step near the stone of a boss portal, in metres: a ray steps over no more of its stone than this (issue #628).
+    /// The step near thin edges of a solid (<see cref="ILevelSolid.HasThinEdgesNear"/>, the stone of a boss portal), in
+    /// metres: a ray steps over no more of it than this (issue #628).
     /// </summary>
     public const float PortalStepLength = 0.01f;
 
@@ -102,16 +103,16 @@ public static class Raycast
         return null;
     }
 
-    // The next step from a free point: near the stone of a boss portal the short one - its corners and the thin edges of
-    // its arches are thinner than StepLength, a ray would step over them (issue #628). A step of StepLength from a point
-    // further off cannot reach the stone. A plain loop over the list: it runs at every step of every ray, and a lambda
+    // The next step from a free point: near thin edges the short one - the corners of a boss portal and the edges of its
+    // arches are thinner than StepLength, a ray would step over them (issue #628). A step of StepLength from a point
+    // further off cannot reach them. A plain loop over the list: it runs at every step of every ray, and a lambda
     // with its enumerator would make new objects each time (issue #642).
     private static float StepAt(Level level, Vector3 point)
     {
-        var portals = level.Portals;
-        for (var i = 0; i < portals.Count; i++)
+        var solids = level.Solids;
+        for (var i = 0; i < solids.Count; i++)
         {
-            if (portals[i].IsNear(point, StepLength))
+            if (solids[i].HasThinEdgesNear(point, StepLength))
             {
                 return PortalStepLength;
             }
@@ -122,24 +123,14 @@ public static class Raycast
 
     /// <summary>
     /// Which surface was crossed between a free point and a blocked point right next to it: a wall or the side of a
-    /// platform if the ray went into another cell, otherwise the floor or the ceiling of the same cell. The side of a column
-    /// or of a spiral staircase points away from its middle.
+    /// platform if the ray went into another cell, otherwise the floor or the ceiling of the same cell. For a solid of the
+    /// level it is the solid's own answer (<see cref="ILevelSolid.SideNormal"/>).
     /// </summary>
     private static Vector3 SurfaceNormal(Level level, Vector3 free, Vector3 blocked, Vector3 direction)
     {
-        if (ColumnSideNormal(level, free, blocked) is { } side)
+        if (SolidSideNormal(level, free, blocked) is { } side)
         {
             return side;
-        }
-
-        if (PortalSideNormal(level, free, blocked) is { } stone)
-        {
-            return stone;
-        }
-
-        if (StairsSideNormal(level, free, blocked) is { } steps)
-        {
-            return steps;
         }
 
         var (freeX, freeZ) = Level.ToGrid(free.X, free.Z);
@@ -157,45 +148,25 @@ public static class Raycast
         return blocked.Y < level[blockedX, blockedZ].FloorHeight ? Vector3.UnitY : -Vector3.UnitY;
     }
 
-    // The outward direction of a column's side, if the ray went into a column and nothing else: only the column holds
-    // the blocked point, and it lies between the cell's floor and ceiling.
-    private static Vector3? ColumnSideNormal(Level level, Vector3 free, Vector3 blocked) =>
-        RoundSideNormal(level, free, blocked, level.ColumnAt(blocked)?.Centre);
-
-    // The outward direction of a spiral staircase's side (issue #1001), as for a column.
-    private static Vector3? StairsSideNormal(Level level, Vector3 free, Vector3 blocked) =>
-        RoundSideNormal(level, free, blocked, level.StairsAt(blocked)?.Centre);
-
-    // The outward direction of a round solid with its middle at centre (null: the ray did not go into one), if it alone
-    // holds the blocked point, between the cell's floor and ceiling.
-    private static Vector3? RoundSideNormal(Level level, Vector3 free, Vector3 blocked, Vector2? centre)
+    // The outward direction of the solid that holds the blocked point, if the ray went into it and nothing else: the
+    // blocked point lies between the floor and the ceiling of an open cell.
+    private static Vector3? SolidSideNormal(Level level, Vector3 free, Vector3 blocked)
     {
-        if (centre is not { } middle)
-        {
-            return null;
-        }
-
         var cell = level.CellAt(blocked);
         if (cell.IsSolid || blocked.Y < cell.FloorHeight || blocked.Y > cell.CeilingHeight)
         {
             return null;
         }
 
-        var outward = new Vector2(free.X, free.Z) - middle;
-        return outward.LengthSquared() > 1e-12f ? Vector3.Normalize(new Vector3(outward.X, 0f, outward.Y)) : null;
-    }
-
-    // The outward direction of the stone of a boss portal (issue #598), if the ray went into it and nothing else: a face
-    // of a jamb or block, or the underside of an arch.
-    private static Vector3? PortalSideNormal(Level level, Vector3 free, Vector3 blocked)
-    {
-        if (level.PortalAt(blocked) is not { } portal)
+        for (var i = 0; i < level.Solids.Count; i++)
         {
-            return null;
+            if (level.Solids[i].SideNormal(free, blocked) is { } side)
+            {
+                return side;
+            }
         }
 
-        var cell = level.CellAt(blocked);
-        return cell.IsSolid || blocked.Y < cell.FloorHeight || blocked.Y > cell.CeilingHeight ? null : portal.SideNormal(free, blocked);
+        return null;
     }
 
     /// <summary>
