@@ -158,7 +158,9 @@ internal sealed class DoorView : IDisposable
 
             if (door.Kind == DoorKind.Cracked)
             {
+                Probe.LayerProbe.Blocks(true);        // PROBE #1528: a secret wall must not stand out bare
                 DrawCrackedWall(door, turn, centre, size.Y, depth, surfaces, textures);
+                Probe.LayerProbe.Blocks(false);
             }
             else if (_models.TryGetValue(DoorPose.ModelKind(door.Kind), out var model)
                 && DoorFrameLook.Fits(door.Kind, door.Cells.Count)
@@ -168,7 +170,9 @@ internal sealed class DoorView : IDisposable
                 // (issue #568) across both cells of the boss door.
                 var place = turn * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
                 DrawModel(model, door, place);
+                Probe.LayerProbe.Blocks(true);
                 DrawFrame(front, back, place);
+                Probe.LayerProbe.Blocks(false);
             }
             else
             {

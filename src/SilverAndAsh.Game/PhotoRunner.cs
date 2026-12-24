@@ -137,6 +137,26 @@ internal sealed class PhotoRunner
                 continue;
             }
 
+            // PROBE #1528: many cameras and layer strengths from one scene.
+            Probe.LayerProbe.Describe(session.GameWorld, session.Player.InterpolatedEyePosition(1f));
+            var shots = Probe.LayerProbe.Shots();
+            session.EnemyHealthBars = shots.Count == 0 && session.EnemyHealthBars;
+            foreach (var shot in shots)
+            {
+                Probe.LayerProbe.Layer = (shot.Moss, shot.Style, shot.Earth);
+                Probe.LayerProbe.Camera = shot.Eye is { } from && shot.Target is { } to ? (from, to) : null;
+                worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
+                Raylib.BeginDrawing();
+                Raylib.EndDrawing();
+                picture.SaveAs(Path.Combine(photos.Folder, $"{shot.Name}.png"));
+                Console.WriteLine($"shot {shot.Name}");
+            }
+
+            if (shots.Count > 0)
+            {
+                continue;
+            }
+
             worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
             Raylib.BeginDrawing();
             DrawPhotoScreen(setup);

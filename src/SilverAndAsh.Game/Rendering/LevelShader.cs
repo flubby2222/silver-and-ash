@@ -86,6 +86,56 @@ internal sealed class LevelShader : IDisposable
 
     public Shader Shader { get; }
 
+    // PROBE #1528: the moss and earth layer over the level blocks, and the small map of the level it reads.
+    private Texture2D _levelMap;
+
+    public void SetLayer(bool on)
+    {
+        Rlgl.DrawRenderBatchActive();
+        var (moss, style, earth) = Probe.LayerProbe.Layer;
+        SetInt("layerOn", on ? 1 : 0);
+        SetFloat("mossStrength", moss);
+        SetInt("mossStyle", style);
+        SetFloat("earthStrength", earth);
+    }
+
+    public void SetLevelMap(Core.World.Level level)
+    {
+        if (_levelMap.Id != 0)
+        {
+            Raylib.UnloadTexture(_levelMap);
+        }
+
+        var image = Raylib.GenImageColor(level.Width, level.Depth, Color.Black);
+        for (var x = 0; x < level.Width; x++)
+        {
+            for (var z = 0; z < level.Depth; z++)
+            {
+                var cell = level[x, z];
+                var height = (byte)Math.Clamp(MathF.Round((cell.FloorHeight + 8f) * 16f), 0f, 255f);
+                Raylib.ImageDrawPixel(ref image, x, z, new Color(height, cell.IsSolid ? (byte)255 : (byte)0, (byte)0, (byte)255));
+            }
+        }
+
+        foreach (var column in level.Columns)
+        {
+            var (x, z) = ((int)MathF.Round(column.X / Core.World.Level.CellSize), (int)MathF.Round(column.Z / Core.World.Level.CellSize));
+            if (x < level.Width && z < level.Depth)
+            {
+                var cell = Raylib.GetImageColor(image, x, z);
+                Raylib.ImageDrawPixel(ref image, x, z, new Color(cell.R, cell.G, (byte)255, (byte)255));
+            }
+        }
+
+        _levelMap = Raylib.LoadTextureFromImage(image);
+        Raylib.UnloadImage(image);
+        Raylib.SetTextureFilter(_levelMap, TextureFilter.Point);
+        Rlgl.ActiveTextureSlot(11);                 // above the material maps raylib binds and unbinds itself
+        Rlgl.EnableTexture(_levelMap.Id);
+        Rlgl.ActiveTextureSlot(0);
+        Raylib.SetShaderValue(Shader, Raylib.GetShaderLocation(Shader, "levelMap"), 11, ShaderUniformDataType.Int);
+    }
+
     /// <summary>Where the camera is, as last told to <see cref="SetCameraPosition"/> (the outlines of effects need the distance).</summary>
     public Vector3 CameraPosition { get; private set; }
 

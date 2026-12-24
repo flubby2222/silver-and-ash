@@ -74,6 +74,8 @@ internal sealed class WorldPainter : IDisposable
         levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
         renderedLevel = session.GameWorld.LevelAsBuilt;
         renderedSurfaces = session.GameWorld.Surfaces;
+        Probe.LayerProbe.Blocks = levelShader.SetLayer;
+        levelShader.SetLevelMap(session.GameWorld.LevelAsBuilt);
     }
 
     public void Dispose() => levelRenderer.Dispose();
@@ -101,6 +103,13 @@ internal sealed class WorldPainter : IDisposable
             FovY = LookSettings.FieldOfViewDegrees,
             Projection = CameraProjection.Perspective,
         };
+        if (Probe.LayerProbe.Camera is { } probe)
+        {
+            (eye, forward) = (probe.Eye, Vector3.Normalize(probe.Target - probe.Eye));
+            camera.Position = eye;
+            camera.Target = eye + forward;
+        }
+
         session.LastCamera = camera;
 
         levelShader.SetCameraPosition(eye);
@@ -124,22 +133,28 @@ internal sealed class WorldPainter : IDisposable
             levelRenderer.Rebuild(LevelToDraw(), session.GameWorld.Surfaces);
             renderedLevel = session.GameWorld.LevelAsBuilt;
             renderedSurfaces = session.GameWorld.Surfaces;
+            levelShader.SetLevelMap(session.GameWorld.LevelAsBuilt);
         }
 
+        levelShader.SetLayer(true);
         levelRenderer.Draw();
+        levelShader.SetLayer(false);
         levelShader.BeginFigures();
         var viewCone = new ViewCone(eye, forward, LookSettings.FieldOfViewDegrees, (float)picture.Width / picture.Height);
         doorView.Draw(session.GameWorld.Doors, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures, portcullisView.HasGrate);
         portcullisView.Draw(session.GameWorld.Doors, viewCone, session.GameWorld.Surfaces, levelTextures);
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
+        levelShader.SetLayer(true);
         stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
+        levelShader.SetLayer(false);
         teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
+        levelShader.SetLayer(true);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
         wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
@@ -147,6 +162,7 @@ internal sealed class WorldPainter : IDisposable
             session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
             viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
         columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
+        levelShader.SetLayer(false);
         foreach (var dummy in session.GameWorld.Dummies)
         {
             session.DummyView.Draw(dummy);
@@ -201,7 +217,7 @@ internal sealed class WorldPainter : IDisposable
 
         // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
         // hide the figure (issue #433).
-        if (!session.ShotBodiesShown && !session.OnlyTheWorldShown)
+        if (!session.ShotBodiesShown && !session.OnlyTheWorldShown && Probe.LayerProbe.Camera is null)
         {
             session.WeaponView.Draw(camera.Position, camera.Target - camera.Position);
         }
