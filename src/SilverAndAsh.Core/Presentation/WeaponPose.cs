@@ -303,7 +303,11 @@ public static class WeaponPose
     public static float ReloadWeightStep(float weight, bool reloading, float frameSeconds) =>
         Math.Clamp(weight + ((reloading ? 1f : -1f) * frameSeconds * ReloadFadePerSecond), 0f, 1f);
 
-    /// <summary>The hammer while reloading: fallen forward until the click (92 % of the reload), then cocked.</summary>
+    /// <summary>
+    /// The hammer while reloading: fallen forward until the click (92 % of the reload), then cocked. <paramref name="kick"/>
+    /// is how far the last shot still holds it down (1 = fallen); the game passes the pistol's table of the motion between
+    /// two shots here (<see cref="ShotGapMotion.Pistol(float)"/>), not the recoil (issue #1146).
+    /// </summary>
     public static float ReloadCockDegrees(float reload, float weight, float kick) =>
         reload >= 0.92f || weight <= 0f ? CockDegrees(kick) : CockFallDegrees * Math.Max(kick, weight);
 
