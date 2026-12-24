@@ -6,21 +6,14 @@ using SilverAndAsh.Game.Input;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The settings (issue #349), from the title screen and from the Esc menu: mouse sensitivity, three volumes, camera shake, the health bars over
-/// the enemies, the clip recorder and window or full screen. Left/Right change a value, the mouse drags a slider (issue #426); every change counts at once.
+/// The settings (issue #349), from the title screen and from the Esc menu; its rows stand in <see cref="SettingsRows.All"/>.
+/// Left/Right change a value, the mouse drags a slider (issue #426); every change counts at once.
 /// What a value means and where it may go is decided by <see cref="GameSettings"/>.
 /// </summary>
 internal static class SettingsMenu
 {
-    public const int Sensitivity = 0;
-    public const int Master = 1;
-    public const int Effects = 2;
-    public const int Ambience = 3;
-    public const int Shake = 4;
-    public const int HealthBars = 5;
-    public const int ClipRecorder = 6;
-    public const int Display = 7;
-    public const int Back = 8;
+    /// <summary>The row "Back".</summary>
+    public static int Back => SettingsRows.All.Count - 1;
 
     private static readonly Color Shade = new(0, 0, 0, 160);
 
@@ -37,20 +30,8 @@ internal static class SettingsMenu
         var canvas = MenuArt.Canvas;
         var picture = MenuArt.Layout.Settings(canvas, menu.Selected, settings);
         var chosen = menu.Update(picture.Rows, canvas, out var step);
-        // Enter or a click swaps window and full screen, switches the health bars or moves the clip recorder on to its next
-        // value; on the slider rows Left/Right nudge the value.
-        changed = step == 0 && chosen is not (Display or HealthBars or ClipRecorder) ? settings : menu.Selected switch
-        {
-            Sensitivity => settings.ChangedSensitivity(step),
-            Master => settings.ChangedMasterVolume(step),
-            Effects => settings.ChangedEffectsVolume(step),
-            Ambience => settings.ChangedAmbienceVolume(step),
-            Shake => settings.ChangedCameraShake(step),
-            HealthBars => settings with { EnemyHealthBars = !settings.EnemyHealthBars },
-            ClipRecorder => settings.ChangedClipRecorder(step),
-            Display => settings with { FullScreen = !settings.FullScreen },
-            _ => settings,
-        };
+        // Left/Right nudge the value of the selected row; Enter or a click move a switch on (a slider stays as it is).
+        changed = step == 0 && chosen < 0 ? settings : SettingsRows.All[menu.Selected].Changed(settings, step);
 
         // The mouse on a slider: a press puts the value at the pointer, holding the button drags it both ways.
         changed = drag.Update(changed, picture.Sliders, canvas.ToCanvas(Controls.GetMousePosition()),

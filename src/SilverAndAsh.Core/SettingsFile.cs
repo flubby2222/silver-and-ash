@@ -15,6 +15,7 @@ public static class SettingsFile
     private const string EffectsVolumeName = "effectsVolume";
     private const string AmbienceVolumeName = "ambienceVolume";
     private const string CameraShakeName = "cameraShake";
+    private const string HitStopName = "hitStop";
     private const string FullScreenName = "fullScreen";
     private const string EnemyHealthBarsName = "enemyHealthBars";
     private const string RecordClipsName = "recordClips";
@@ -92,6 +93,7 @@ public static class SettingsFile
                 : Is(EffectsVolumeName) ? settings with { EffectsVolume = number }
                 : Is(AmbienceVolumeName) ? settings with { AmbienceVolume = number }
                 : Is(CameraShakeName) ? settings with { CameraShake = number }
+                : Is(HitStopName) ? settings with { HitStop = number }
                 : settings;
         }
 
@@ -118,6 +120,7 @@ public static class SettingsFile
             writer.WriteNumber(EffectsVolumeName, Math.Round((decimal)settings.EffectsVolume, 2));
             writer.WriteNumber(AmbienceVolumeName, Math.Round((decimal)settings.AmbienceVolume, 2));
             writer.WriteNumber(CameraShakeName, Math.Round((decimal)settings.CameraShake, 2));
+            writer.WriteNumber(HitStopName, Math.Round((decimal)settings.HitStop, 2));
             writer.WriteBoolean(EnemyHealthBarsName, settings.EnemyHealthBars);
             writer.WriteBoolean(RecordClipsName, settings.RecordClips);
             writer.WriteBoolean(ClipWithoutHudName, settings.ClipWithoutHud);

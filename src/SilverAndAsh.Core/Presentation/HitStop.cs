@@ -49,6 +49,12 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
     private float _weaponHold;
     private float _frameSeconds;
 
+    /// <summary>
+    /// The setting "hit-stop" (issue #1030), 0 to 1 (outside is clamped): scales the hold of the hits that come after it is
+    /// set. 1 = the values of the settings, 0 = the picture never holds.
+    /// </summary>
+    public float Strength { get; set; } = 1f;
+
     /// <summary>Seconds of the last <see cref="Step"/> that count for the weapon's animation clock (0 while held).</summary>
     public float WeaponSeconds { get; private set; }
 
@@ -81,7 +87,7 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
             return;
         }
 
-        var hold = settings.HoldFor(hit.Weapon, hit.Charge);
+        var hold = settings.HoldFor(hit.Weapon, hit.Charge) * Math.Clamp(Strength, 0f, 1f);
         if (hold <= 0f)
         {
             return;

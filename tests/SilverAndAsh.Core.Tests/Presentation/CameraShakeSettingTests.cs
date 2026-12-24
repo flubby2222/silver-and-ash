@@ -54,7 +54,7 @@ public sealed class CameraShakeSettingTests : IDisposable
         var layout = MenuLayout.For(font, hud);
         var picture = layout.Settings(MenuCanvas.For(854, 480), 4, new GameSettings { CameraShake = 0.4f });
 
-        Assert.Equal(5, picture.Sliders.Count);
+        Assert.Equal(6, picture.Sliders.Count);
         Assert.Equal(0.4f, picture.Sliders[4].Fraction, 0.001f);
         Assert.Contains(picture.Texts, text => text.Text == "Camera shake");
         Assert.Contains(picture.Texts, text => text.Text.StartsWith("40", StringComparison.Ordinal));
@@ -65,6 +65,7 @@ public sealed class CameraShakeSettingTests : IDisposable
     {
         Assert.Equal(0.55f, SettingsSliderDrag.WithFraction(new GameSettings(), 4, 0.55f).CameraShake, 0.001f);
         Assert.Equal(0f, SettingsSliderDrag.WithFraction(new GameSettings(), 4, -3f).CameraShake);
-        Assert.Throws<ArgumentOutOfRangeException>(() => SettingsSliderDrag.WithFraction(new GameSettings(), 5, 0.5f));
+        // The first row without a slider (since issue #1030 the sixth slider, hit-stop, stands in row 5).
+        Assert.Throws<ArgumentOutOfRangeException>(() => SettingsSliderDrag.WithFraction(new GameSettings(), 6, 0.5f));
     }
 }

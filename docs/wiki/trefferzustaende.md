@@ -67,7 +67,7 @@ Das Ausrüstungsstück Parry Shield (im Code `BladeParry`, Issue #196) löst kei
 
 ### Nur Darstellung: Hit-Stop
 
-Bei einem Nahkampftreffer (Klinge, Keule, Jagdaxt, Peitsche; nicht bei Fernwaffen, `HitStopSettings.IsMelee`) hält das Bild kurz an: die Waffe, beim Ghul Haltung und Platz, beim Gruftwächter seine Zuck-Reaktion. Das ist nur Darstellung, die Spielzeit läuft weiter: [HitStop.cs](../../src/SilverAndAsh.Core/Presentation/HitStop.cs). Die Zeiten (`HitStopSettings`) stehen im Code, nicht in `balance.json`; ob sie später in `balance.json` wandern sollen, ist nicht entschieden (ungeprüft: kein Beleg dafür oder dagegen).
+Bei einem Nahkampftreffer (Klinge, Keule, Jagdaxt, Peitsche; nicht bei Fernwaffen, `HitStopSettings.IsMelee`) hält das Bild kurz an: die Waffe, beim Ghul Haltung und Platz, beim Gruftwächter seine Zuck-Reaktion. Das ist nur Darstellung, die Spielzeit läuft weiter: [HitStop.cs](../../src/SilverAndAsh.Core/Presentation/HitStop.cs). Die Zeiten (`HitStopSettings`) stehen im Code, nicht in `balance.json`; ob sie später in `balance.json` wandern sollen, ist nicht entschieden (ungeprüft: kein Beleg dafür oder dagegen). Die Einstellung „Hit-stop“ (0 bis 100 %, `hitStop` in `settings.json`, ab Werk 100 %) skaliert diese Haltezeiten; bei 0 hält das Bild nie an (Issue #1030).
 
 ### Nur Darstellung: Kamerawackeln nach Trefferklasse
 

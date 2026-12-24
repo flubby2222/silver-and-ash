@@ -30,6 +30,7 @@ internal sealed class RunSession
     // per world, not every frame.
     private GameWorld? _signedWorld;
     private IReadOnlyList<ShowroomLabel>? _signs;
+    private float _hitStopStrength = 1f;
 
     /// <summary>
     /// The first world stands in until "Start" on the title screen begins a run; the views are made for it as the
@@ -68,7 +69,7 @@ internal sealed class RunSession
         // Weapons: the designer's models once they are loaded (after the shader), boxes until then.
         NewWeaponView = () => new WeaponView(Player.Id);
         WeaponView = NewWeaponView();
-        HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HitStop = new HitStop(Player.Id, HitStopSettings.Default) { Strength = HitStopStrength };
         WardenReactions = new CryptWardenReactions();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
@@ -142,6 +143,17 @@ internal sealed class RunSession
     /// the camera - hits, Gorm's roar, falling stones, breaking walls - in one place (<see cref="CameraShake"/>). It outlasts a restart.
     /// </summary>
     public float CameraShakeStrength { get; set; } = 1f;
+
+    /// <summary>The setting "hit-stop", 0 to 1 (1 = full, 0 = the picture never holds; issue #1030). It outlasts a restart.</summary>
+    public float HitStopStrength
+    {
+        get => _hitStopStrength;
+        set
+        {
+            _hitStopStrength = value;
+            HitStop.Strength = value;
+        }
+    }
 
     /// <summary>The trembling of the ground by landing stones and breaking walls (issue #1329); picture only.</summary>
     public GroundQuake GroundQuake { get; private set; }
@@ -262,7 +274,7 @@ internal sealed class RunSession
         WallBreakView = new WallBreakView();
         ColumnLooks = new ColumnLooks();
         WeaponView = NewWeaponView();
-        HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HitStop = new HitStop(Player.Id, HitStopSettings.Default) { Strength = HitStopStrength };
         WardenReactions = new CryptWardenReactions();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         DamageFeedback = new DamageFeedback();

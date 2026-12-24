@@ -357,7 +357,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 9)]
+    [InlineData("settings", 10)]
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -410,7 +410,7 @@ public class MenuLayoutTests
         var settings = new GameSettings { MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f, EffectsVolume = 1f, AmbienceVolume = 1f };
         var picture = Layout.Settings(canvas, 0, settings);
 
-        Assert.Equal(5, picture.Sliders.Count);
+        Assert.Equal(6, picture.Sliders.Count);
         foreach (var slider in picture.Sliders)
         {
             var row = picture.Rows.Single(r => r.Y <= slider.CentreY && slider.CentreY < r.Bottom);
@@ -450,7 +450,7 @@ public class MenuLayoutTests
         Assert.Equal(["Enemy health bars", shown], texts.Select(t => t.Text));
         Assert.Equal(texts[0].Top, texts[1].Top);
         Assert.Equal(MenuTextColor.Selected, texts[0].Color);
-        Assert.Equal(5, picture.Sliders.Count);
+        Assert.Equal(6, picture.Sliders.Count);
         Assert.Single(picture.Cursors, cursor => cursor.Small);
     }
 
@@ -467,7 +467,7 @@ public class MenuLayoutTests
         Assert.Equal(["Clip recorder (F9)", shown], texts.Select(t => t.Text));
         Assert.Equal(texts[0].Top, texts[1].Top);
         Assert.Equal(MenuTextColor.Selected, texts[0].Color);
-        Assert.Equal(5, picture.Sliders.Count);
+        Assert.Equal(6, picture.Sliders.Count);
     }
 
     // Issue #1040: the third value of the same row. The row is lit and not, on the windows 640 x 360 and 854 x 480 and on the

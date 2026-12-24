@@ -154,9 +154,7 @@ public sealed class MenuLayout
     public static readonly IReadOnlyList<string> QuitItems = ["Cancel", "Quit"];
 
     /// <summary>The labels of the settings rows.</summary>
-    public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
-            "Clip recorder (F9)", "Display", "Back"];
+    public static readonly IReadOnlyList<string> SettingsLabels = [.. SettingsRows.All.Select(row => row.Label)];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -236,19 +234,22 @@ public sealed class MenuLayout
     // 8 px further left (the longest label ends at 401).
     private const float SettingsSliderShift = -8f;
 
-    /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
-    public const int HealthBarsRow = 5;
+    // The rows of the settings share the band the nine rows of issue #1038 filled (lines 62 to 422 of the design); every
+    // further row (issue #1030) makes them closer. A row and its cursor are lower than on the other screens (at most 32
+    // instead of CursorHeight) and keep 8 units of air (issue #1038).
+    private const int SettingsBandTop = 62;
+    private const int SettingsBandHeight = 360;
+
+    /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider.</summary>
+    public static int HealthBarsRow => SettingsRows.IndexOf(SettingsRows.HealthBars);
 
     /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
-    public const int ClipRecorderRow = 6;
+    public static int ClipRecorderRow => SettingsRows.IndexOf(SettingsRows.ClipRecorder);
 
-    // By ClipRecorderChoice.
-    private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
+    /// <summary>The distance between two rows of the settings.</summary>
+    public static int SettingsRowPitch => SettingsBandHeight / SettingsRows.All.Count;
 
-    // Nine rows in the panel as approved with eight: a pitch of 40, so the rows and their cursor are lower than on the
-    // other screens (32 instead of CursorHeight) and keep 8 units of air (issue #1038).
-    private const int SettingsRowHeight = 32;
-    private static readonly int[] SettingsRowCentres = [82, 122, 162, 202, 242, 282, 322, 362, 402];
+    private static int SettingsRowHeight => Math.Min(32, SettingsRowPitch - 8);
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -343,8 +344,8 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars and the clip recorder (On or Off), window or full screen, and
-    /// "Back" - in a wide panel under the heading, the hint below.
+    /// The settings: one row per entry of <see cref="SettingsRows.All"/> - sliders, switches, window or full screen, "Back" -
+    /// in a wide panel under the heading, the hint below.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
     {
@@ -356,19 +357,9 @@ public sealed class MenuLayout
         picture.Panels.Add(new MenuPanel(panel, Gable: true));
         picture.Centred("Settings", panel.CentreX, panel.Y - 47, 3, MenuTextColor.Main);
 
-        (float Fraction, string Value)[] values =
-        [
-            ((settings.MouseSensitivity - GameSettings.MinMouseSensitivity) / (GameSettings.MaxMouseSensitivity - GameSettings.MinMouseSensitivity),
-                string.Create(CultureInfo.InvariantCulture, $"{settings.MouseSensitivity:0.0}x")),
-            (settings.MasterVolume, Percent(settings.MasterVolume)),
-            (settings.EffectsVolume, Percent(settings.EffectsVolume)),
-            (settings.AmbienceVolume, Percent(settings.AmbienceVolume)),
-            (settings.CameraShake, Percent(settings.CameraShake)),
-        ];
-
-        for (var i = 0; i < SettingsRowCentres.Length; i++)
+        for (var i = 0; i < SettingsRows.All.Count; i++)
         {
-            var centreY = SettingsRowCentres[i] + dy;
+            var centreY = SettingsBandTop + (SettingsRowPitch / 2) + (i * SettingsRowPitch) + dy;
             var row = new MenuRect(214 + dx, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
             var isSelected = i == selected;
             picture.Rows.Add(row);
@@ -377,33 +368,37 @@ public sealed class MenuLayout
                 picture.Cursors.Add(new MenuCursor(row, Small: false));
             }
 
-            if (i == SettingsLabels.Count - 1)
-            {
-                picture.Centred(SettingsLabels[i], row.CentreX, TopFor(centreY, 2), 2, isSelected ? MenuTextColor.Selected : MenuTextColor.Second);
-                continue;
-            }
-
-            picture.Text(SettingsLabels[i], 226 + dx, TopFor(centreY, 2), 2, isSelected ? MenuTextColor.Selected : MenuTextColor.Second);
-            if (i < values.Length)
-            {
-                AddSliderRow(picture, dx, centreY, values[i]);
-            }
-            else if (i == HealthBarsRow)
-            {
-                AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
-            }
-            else if (i == ClipRecorderRow)
-            {
-                AddValueRow(picture, dx, centreY, ClipRecorderValues[(int)settings.ClipChoice]);
-            }
-            else
-            {
-                AddDisplayRow(picture, dx, centreY, settings.FullScreen);
-            }
+            AddSettingsRow(picture, SettingsRows.All[i], row, centreY, dx, isSelected, settings);
         }
 
         picture.Centred("Left/Right: change    Esc: back", panel.CentreX, panel.Bottom + 12, 1, MenuTextColor.Quiet);
         return picture.Build();
+    }
+
+    // The label and what belongs to the kind of the row.
+    private void AddSettingsRow(Builder picture, SettingsRow entry, MenuRect row, int centreY, int dx, bool selected,
+        GameSettings settings)
+    {
+        var color = selected ? MenuTextColor.Selected : MenuTextColor.Second;
+        if (entry is BackRow)
+        {
+            picture.Centred(entry.Label, row.CentreX, TopFor(centreY, 2), 2, color);
+            return;
+        }
+
+        picture.Text(entry.Label, 226 + dx, TopFor(centreY, 2), 2, color);
+        switch (entry)
+        {
+            case SliderRow slider:
+                AddSliderRow(picture, dx, centreY, (slider.Fraction(settings), slider.Value(settings)));
+                break;
+            case ChoiceRow choice:
+                AddValueRow(picture, dx, centreY, choice.Value(settings));
+                break;
+            default:
+                AddDisplayRow(picture, dx, centreY, settings.FullScreen);
+                break;
+        }
     }
 
     // A row with a slider and its value as text on the right.
@@ -413,10 +408,7 @@ public sealed class MenuLayout
         picture.Text(row.Value, SettingsValueRight + dx - _width(row.Value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
     }
 
-    // A row that switches something on or off (issue #1279): the state as text on the right, no slider, no small cursor.
-    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on) =>
-        AddValueRow(picture, dx, centreY, on ? "On" : "Off");
-
+    // A switch or a list of values (issue #1279): the state as text on the right, no slider, no small cursor.
     private void AddValueRow(Builder picture, int dx, int centreY, string value) =>
         picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
 
