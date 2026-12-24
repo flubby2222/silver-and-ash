@@ -2,6 +2,7 @@
 # feeds the hook the way Claude Code does (JSON on stdin) and checks what it says.
 #   powershell -NoProfile -File tools\spieltest-liste-hook.tests.ps1
 # Exit 0 = all cases pass. Keep this file ASCII-only.
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $hook = Join-Path $repo '.claude/hooks/spieltest-liste.ps1'

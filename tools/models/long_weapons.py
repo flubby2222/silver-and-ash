@@ -24,13 +24,14 @@ Schreibt assets/models/rifle.glb, assets/models/blunderbuss.glb und assets/model
 python tools/models/checksums.py. Herkunft: alles per Skript, nichts heruntergeladen.
 """
 
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import importlib.util
 import math
 import os
 import sys
 import hashlib
 import shutil
-import tempfile
 
 import numpy as np
 
@@ -259,7 +260,7 @@ def axis_report(part):
     return float(len(missing))
 
 
-WORK = tempfile.mkdtemp(prefix="long_weapons_")   # Zwischenordner; erst nach der Pruefung nach assets/models
+WORK = arbeitsordner.neu("long_weapons_")   # Zwischenordner; erst nach der Pruefung nach assets/models
 
 
 def export(key, label, fname, builder, image_arr):

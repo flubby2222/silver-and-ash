@@ -14,6 +14,8 @@ Aufruf:
 --versatz  Bildmitte in Griffachsen (Meter) gegen die Rahmenmitte verschoben, etwa fuer eine Daumen-Nahansicht.
 Erstellt fuer den Jaeger der Key-Art (Issue #938); taugt fuer jede Figur mit Waffe in der Hand.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import json
 import os
