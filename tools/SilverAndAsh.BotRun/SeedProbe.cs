@@ -143,6 +143,7 @@ internal static class SeedProbe
             var allOf = variant.GetMethod("AllOf", Hidden) ?? throw new MissingCoreMember("LevelGenerator.Variant.AllOf");
             var tryBuild = builder.GetMethod("TryBuild", Hidden) ?? throw new MissingCoreMember("LevelGenerator.Builder.TryBuild");
             var toLevel = builder.GetMethod("ToLevel", Hidden) ?? throw new MissingCoreMember("LevelGenerator.Builder.ToLevel");
+            var lockDoors = builder.GetMethod("LockTreasureDoors", Hidden) ?? throw new MissingCoreMember("LevelGenerator.Builder.LockTreasureDoors");
             var maxTries = generator.GetField("MaxTries", Hidden)?.GetRawConstantValue() as int? ?? throw new MissingCoreMember("LevelGenerator.MaxTries");
 
             // the catalog exactly as Generate makes it: variants grouped by kind, in template order, plus the antechamber
@@ -174,6 +175,7 @@ internal static class SeedProbe
                 var build = Activator.CreateInstance(builder, Hidden, null, [catalog, random, Play.Balance.Layout], CultureInfo.InvariantCulture)!;
                 if ((bool)tryBuild.Invoke(build, null)!)
                 {
+                    lockDoors.Invoke(build, [SeedStreams.Start(SeedStream.DoorLocks, seed)]);
                     return (attempt, (GeneratedLevel)toLevel.Invoke(build, [seed])!);
                 }
             }

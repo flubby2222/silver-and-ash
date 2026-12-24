@@ -19,7 +19,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 - Prüfstrecke: `dotnet run --project src/SilverAndAsh.Game -- --course`
 - Ausstellungsraum: `dotnet run --project src/SilverAndAsh.Game -- --showroom`
 
-## Offen (Stand 2026-12-22)
+## Offen (Stand 2026-12-23)
 
 „Vorläufig“ heißt: Die Zahl hat die Leitung oder eine Sitzung gewählt, das Urteil des Menschen fehlt noch.
 
@@ -92,6 +92,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 59 | Truhe: neues Modell aus Treibholz mit dunklen Beschlägen. Bei verschlossenen klappt zuerst der Riegel auf und das Schloss fällt, dann springt der Deckel auf (vorläufig). | #1338 | Spiel, je eine Kiste mit und ohne Schloss öffnen; Fotos `--photo chests-3m`, `chest-unlatching` | Gefällt die Truhe? Erkennst du verschlossen und offen? Passt das Tempo beim Entriegeln und Aufspringen? | offen | |
 | 60 | Beute: Das Stück wird über der offenen Truhe enthüllt: erst blitzen mögliche Stücke auf, dann je Stufe ein bis fünf Schläge mit Strahlen in der Stufenfarbe; nehmen kann man es erst danach (vorläufig). Der Klang dazu steht in Zeile 47. | #1339, #1309 | Spiel, Kisten verschiedener Stufen öffnen; Clips `--clip chest-reveal-common-clip`, `chest-reveal-vampiric-clip` | Erkennst du die Stufe an Schlägen und Farben? Ist die Enthüllung zu lang, vor allem wenn Gegner in der Nähe sind? | offen | |
 | 77 | Kisten zeigen mit der Vorderseite zum Eingang des Raums, auch zur Seite; steht eine Wand davor, zur nächsten freien Seite. „Eingang“ ist die Tür mit dem kürzesten Weg vom Start (vorläufig). | #990 | Spiel, mehrere Räume mit Kisten, besonders Schatzräume mit Nischen; beim Hereinkommen auf die Kisten achten | Zeigen die Kisten dorthin, wo du sie erwartest? Ist „Tür vom Start her“ richtig, auch wenn du durch eine andere Tür kommst? | offen | |
+| 85 | Item-Räume: Beide haben eine Eisentür; verschlossen (Vorhängeschloss, braucht einen Schlüssel) ist jede nur mit 50 %, die andere öffnet mit F (Wert vorläufig). | #1009 | Spiel, mehrere Läufe; beide Schatzräume suchen (goldener Boden auf der Karte) | Liest man sofort, ob eine Eisentür offen oder verschlossen ist, und passt der Anteil verschlossener Türen (0,5)? | offen | |
 
 ### Ich-Sicht, HUD und Modelle
 
@@ -133,6 +134,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 82 | Endbildschirm: Auch bei 457 bis 645 Pixeln Fensterhöhe (etwa 854×480, 960×540, 1280×600) sind alle Zeilen und beide Knöpfe ganz sichtbar; die Statistikzeilen stehen dort enger (vorläufig). | #1461 | Spiel, Fenster auf etwa 960×540 und 854×480 ziehen, sterben und beide Knöpfe mit der Maus anklicken | Sind beide Knöpfe ganz zu sehen und anklickbar, und lassen sich die engen Zeilen noch gut lesen? | offen | |
 | 83 | Menü: Die Übersicht mit allen Werten („HUNTER“, „BOONS“) steht auf „Map“ und „Equipment“ rechts statt links; Seite und Reiter stehen links davon. Die Fund-Meldung („Picked up …“) steht bei offener Seite rechts unten (vorläufig). | #1261 | Spiel, Tab und G drücken; ein Stück aufheben und gleich G drücken | Steht die Übersicht so, wie du sie haben wolltest, sind Karte und Ausrüstung links davon noch gut zu bedienen, und siehst du die Fund-Meldung rechts unten? | offen | |
 | 84 | Die Musik wird leiser und dumpfer, solange das Levelaufstieg-Fenster offen ist, und kommt beim Schließen weich zurück (vorläufig) | #1269 | Nach einem Levelaufstieg X drücken und wieder schließen, auch zweimal schnell hintereinander; einmal im Bosskampf | Ist der Unterschied richtig (leise und dumpf genug, nicht zu viel), und knackt oder springt nichts? | offen | |
+| 85 | Ghul und starker Ghul haben neue Modelle. Der Kopf ist von der Seite rund ein Viertel bis ein Drittel größer, die Kopfzone für Treffer ist gleich geblieben. | #1456 | Spiel, Ghule aus 2 m und 10 m ansehen, beim Kriechen, Schlagen und Sterben; mit der Pistole auf Kopf und Kopfrand schießen | Gefallen dir die neuen Ghule im Spiel, erkennst du den starken aus 10 m, und fühlen sich Kopftreffer fair an? | offen | |
 
 ### Ohne Frage (nichts zu spielen)
 

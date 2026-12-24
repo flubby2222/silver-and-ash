@@ -20,6 +20,7 @@ public class DoorModelTests
     [Theory]
     [InlineData(DoorKind.Normal)]
     [InlineData(DoorKind.Locked)]
+    [InlineData(DoorKind.Iron)]
     [InlineData(DoorKind.Boss)]
     public void Every_part_of_the_file_is_one_the_game_moves(DoorKind kind)
     {
@@ -32,6 +33,7 @@ public class DoorModelTests
     [Theory]
     [InlineData(DoorKind.Normal)]
     [InlineData(DoorKind.Locked)]
+    [InlineData(DoorKind.Iron)]
     [InlineData(DoorKind.Boss)]
     public void Opened_by_a_player_the_whole_door_up_to_the_top_of_its_arch_leaves_the_doorway(DoorKind kind)
     {
@@ -60,7 +62,7 @@ public class DoorModelTests
         var highest = 0f;
         for (var i = 0; i < parts.Count; i++)
         {
-            if (parts[i].Name == DoorPose.Lock && !DoorPose.ShowsLock(door.IsOpen))
+            if (parts[i].Name == DoorPose.Lock && !DoorPose.ShowsLock(door.Kind, door.IsOpen))
             {
                 continue;
             }
