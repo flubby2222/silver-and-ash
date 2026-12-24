@@ -2,7 +2,7 @@
 
 Was mit einem Gegner (oder dem Spieler) passiert, wenn ein Schlag trifft, abgesehen vom Schaden: betäubt, zurückgeschleudert, herangezogen, ins Taumeln gebracht. Der Entwurf dazu steht in [docs/design/trefferzustaende.md](../design/trefferzustaende.md); diese Seite beschreibt, wie es **heute im Spiel** ist, und trennt davon streng, was nur **geplant** ist.
 
-Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
+Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
 
 ## Überblick
 
@@ -63,11 +63,11 @@ Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird 
 
 ### Klingen-Parade ist etwas anderes
 
-Das Ausrüstungsstück `BladeParry` (Issue #196) löst keinen Trefferzustand aus: Ein Schwung mit ihm zerschlägt Blutbolzen im Kegel der Waffe ([ItemEffects.cs](../../src/SilverAndAsh.Core/Gameplay/ItemEffects.cs)). Es hat mit der geplanten Parade/dem Konter nichts zu tun.
+Das Ausrüstungsstück Parry Shield (im Code `BladeParry`, Issue #196) löst keinen Trefferzustand aus: Ein Schwung mit ihm zerschlägt Blutbolzen im Kegel der Waffe ([ItemEffects.cs](../../src/SilverAndAsh.Core/Gameplay/ItemEffects.cs)). Es hat mit der geplanten Parade/dem Konter nichts zu tun.
 
 ### Nur Darstellung: Hit-Stop
 
-Bei einem Nahkampftreffer (Klinge, Keule, Jagdaxt, Peitsche; nicht bei Fernwaffen, `HitStopSettings.IsMelee`) hält das Bild kurz an. Das ist nur Darstellung, die Spielzeit läuft weiter: [HitStop.cs](../../src/SilverAndAsh.Core/Presentation/HitStop.cs). Die Zeiten (`HitStopSettings`) stehen im Code, nicht in `balance.json`; ob sie später in `balance.json` wandern sollen, ist nicht entschieden (ungeprüft: kein Beleg dafür oder dagegen).
+Bei einem Nahkampftreffer (Klinge, Keule, Jagdaxt, Peitsche; nicht bei Fernwaffen, `HitStopSettings.IsMelee`) hält das Bild kurz an: die Waffe, beim Ghul Haltung und Platz, beim Gruftwächter seine Zuck-Reaktion. Das ist nur Darstellung, die Spielzeit läuft weiter: [HitStop.cs](../../src/SilverAndAsh.Core/Presentation/HitStop.cs). Die Zeiten (`HitStopSettings`) stehen im Code, nicht in `balance.json`; ob sie später in `balance.json` wandern sollen, ist nicht entschieden (ungeprüft: kein Beleg dafür oder dagegen).
 
 ### Nur Darstellung: Kamerawackeln nach Trefferklasse
 
@@ -78,7 +78,7 @@ Jeder Treffer, den ein Spieler landet (`TargetHitBy`, auch Fernwaffen) oder erle
 | ausgeteilt | 0,012 rad, 0,12 s | 0,024 rad, 0,2 s |
 | erlitten | 0,005 rad, 0,12 s | 0,01 rad, 0,2 s |
 
-Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonders stört. Die Einstellung „Camera shake“ (0 bis 100 %, `cameraShake` in `settings.json`) skaliert das Wackeln der Treffer und das Beben von Gorms Brüllen; bei 0 steht die Kamera still. Gedreht wird nur die Blickrichtung beim Zeichnen: Zielen, Trefferprüfung und Simulation kennen das Wackeln nicht. Das Ruckeln der Kamera bei einem erlittenen Treffer in `DamageFeedback` (feste 0,035 rad) ist dafür weggefallen; das Beben fallender Steine bleibt.
+Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonders stört. Die Einstellung „Camera shake“ (0 bis 100 %, `cameraShake` in `settings.json`) skaliert das Wackeln der Treffer, das Beben von Gorms Brüllen und das Beben, wenn ein fallender Stein aufschlägt oder eine rissige Wand bricht ([CameraShake.cs](../../src/SilverAndAsh.Core/Presentation/CameraShake.cs), [GroundQuake.cs](../../src/SilverAndAsh.Core/Presentation/GroundQuake.cs)); bei 0 steht die Kamera still. Gedreht wird nur die Blickrichtung beim Zeichnen: Zielen, Trefferprüfung und Simulation kennen das Wackeln nicht. Das Ruckeln der Kamera bei einem erlittenen Treffer in `DamageFeedback` (feste 0,035 rad) ist dafür weggefallen.
 
 ## Geplant, nicht im Spiel
 
