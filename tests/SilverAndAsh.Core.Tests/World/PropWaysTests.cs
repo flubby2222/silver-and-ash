@@ -222,6 +222,19 @@ public class PropWaysTests
         Assert.True(MathF.Abs(heading.X - 5f) > 1f, $"it heads for the gap: {heading}");
     }
 
+    [Fact]
+    public void Out_of_the_nook_of_two_props_it_goes_round_the_one_in_its_way()
+    {
+        // Together they would count as one rectangle, for there is no room between them - but the ghoul stands in it.
+        var level = LevelParser.Parse("P....\n.....\n.....\n.....\n.....")
+            .WithProps([new Prop(PropLibrary.Table, 5f, 5f), new Prop(PropLibrary.LargeCrate, 6.2f, 5.9f)]);
+
+        var heading = BoxDetour.Around(level, new Vector3(4.9f, 0f, 5.9f), new Vector3(5f, 0f, 1f), BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0.4f);
+
+        var corner = new Vector2(5f, 5f) + (new Vector2(-1f, 1f) * (PropLibrary.Table.Body.HalfSize + new Vector2(BodySizes.Ghoul.Radius + BoxDetour.Margin)));
+        Assert.True(Vector3.Distance(new Vector3(corner.X, 0f, corner.Y), heading) < 0.0001f, $"{heading}");
+    }
+
     private static PropKind AsHighAsAMan(PropKind kind) => kind with { Body = kind.Body with { Height = 2.4f } };
 
     private static void AssertGhoulArrives(Level level, string where)
