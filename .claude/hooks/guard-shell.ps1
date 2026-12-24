@@ -1,6 +1,7 @@
 # PreToolUse hook for Bash and PowerShell.
 # 1. Blocks commands whose effect cannot be undone (also in the 'git -C <dir> ...' form,
 #    which the prefix-based deny rules in settings.json do not catch).
+#    1c. Blocks release tags while problems from a playtest are open (tools/release-sperre.ps1).
 # 2. Checks a pull request before it is created (changelog, asset provenance).
 # 3. Allows 'gh pr merge' only as auto-merge, only with review and tester status,
 #    and never for guardrail pull requests.
@@ -86,6 +87,30 @@ if ($sleeps -and $openLoop) {
                'n=0; until ... || [ $n -ge 360 ]; do sleep 10; n=$((n+1)); done.  ' +
                'Better still: wait for the exit code of the process, not for a word in its output (dotnet test prints German words like "Fehler!").')
     }
+}
+
+# --- 1c. Release gate ----------------------------------------------------------
+# No release while problems from a playtest are open (order of the human, 2026-12-24). The hard gate is the first job
+# of .github/workflows/release.yml; this stops a session before the tag exists at all, because tags are never moved.
+# The exception label is set by the human only, so a session can neither set it nor take an issue out of the count.
+
+$labelCommand = [regex]::Replace($command, '(?i)\s(-b|--body|-t|--title|-m|--message)[\s=]+("[^"]*"|''[^'']*'')', ' ')
+if ($labelCommand -match '(?i)\bgh\s+issue\s+(edit|create)\b[^|;&\r\n]*(--add-label|--label|\s-l)[\s=]+\S*release-ausnahme' -or
+    $labelCommand -match '(?i)\bgh\s+api\b[^|;&\r\n]*labels[^|;&\r\n]*release-ausnahme') {
+    Block 'Blocked: the label release-ausnahme lets an open playtest problem through the release gate. Only the human sets it.'
+}
+if ($labelCommand -match '(?i)\bgh\s+issue\s+edit\b[^|;&\r\n]*--remove-label[\s=]+\S*spieltest' -or
+    $labelCommand -match '(?i)\bgh\s+label\s+(delete|edit)\s+["'']?(spieltest|release-ausnahme)\b') {
+    Block 'Blocked: the label spieltest feeds the release gate. Only the human takes it off an issue or changes the label.'
+}
+
+$tagsRelease = $bare -match '(?i)\bgit\b(\s+-c\s+\S+)*\s+tag\s+(?!-l\b|-n|-d\b|--(list|delete|sort|contains|no-contains|merged|no-merged|points-at|format|column)\b)["''a-z-]' -or
+    $bare -match ($git + '\bpush\b[^|;&\r\n]*(\s--(follow-)?tags\b|[\s:/]v\d+\.\d)') -or
+    $bare -match '(?i)\bgh\s+release\s+create\b'
+if ($tagsRelease) {
+    $gate = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools/release-sperre.ps1'
+    $answer = & powershell -NoProfile -ExecutionPolicy Bypass -File $gate
+    if ($LASTEXITCODE -ne 0) { Block ("Blocked: release gate.`n" + ($answer -join "`n")) }
 }
 
 # --- 2. Before a pull request is created --------------------------------------
