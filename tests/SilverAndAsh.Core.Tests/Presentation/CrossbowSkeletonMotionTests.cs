@@ -223,6 +223,21 @@ public class CrossbowSkeletonMotionTests
     }
 
     [Fact]
+    public void Shot_while_it_runs_away_it_does_not_stand_up_straight_before_it_falls()
+    {
+        var film = new CrossbowSkeletonFilm(30, 30, new(30f, 0f, 20f), new(30f, 0f, 12f))
+            .Go(400, 3f, until: frame => frame.State == CrossbowSkeletonState.Evading && frame.StateTicks == 40);
+        var dies = film.Frames.Count;
+        Assert.Equal(CrossbowSkeletonState.Evading, film.Frames[^1].State);
+        var frames = film.Hit(9999).Go(SkeletonEnd).Frames;
+        AssertSmooth(frames, dies + 3);
+
+        var skull = Array.IndexOf(Names, "schaedel");
+        var risen = frames.Skip(dies).Max(frame => frame.Bones[skull].Place.Y) - frames[dies - 1].Bones[skull].Place.Y;
+        Assert.True(risen < 0.2f, $"Its skull rises by {risen:F2} m.");
+    }
+
+    [Fact]
     public void A_table_that_is_none_is_refused()
     {
         var table = File.ReadAllBytes(RepositoryFiles.Find($"assets/models/{SkeletonFall.FileName}"));

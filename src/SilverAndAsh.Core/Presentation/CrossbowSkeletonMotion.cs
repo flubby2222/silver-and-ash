@@ -13,8 +13,9 @@ public sealed class CrossbowSkeletonMotion
     // A movement that has no beginning of its own is blended in over this many ticks.
     private const float BlendTicks = 14f;
 
-    // How long the pieces need from the last posture into the fall.
-    private const float FallBlendTicks = 9f;
+    // How long the pieces need from the last posture into the fall. The table starts upright and only sinks after some 16
+    // ticks: with a short way there, one that is shot while it runs away would first stand up straight.
+    private const float FallBlendTicks = 26f;
 
     private static readonly Vector2 StandLeft = new(0.11f, 0.1f), StandRight = new(-0.11f, -0.06f);
     private static readonly Vector2 AimLeft = new(0.14f, 0.22f), AimRight = new(-0.13f, -0.13f);
