@@ -77,14 +77,14 @@ Weil die Zähler ohne Zeiten ausgegeben werden, lassen sich zwei Läufe direkt v
 
 ```
 git fetch origin
-git worktree add ../vergleich-main origin/main
-dotnet run --project ../vergleich-main/tools/SilverAndAsh.BotRun -c Release -- arena --repo ../vergleich-main > main.txt
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- arena > pr.txt
-git diff --no-index main.txt pr.txt
-git worktree remove ../vergleich-main
+git worktree add tmp/vergleich-main origin/main
+dotnet run --project tmp/vergleich-main/tools/SilverAndAsh.BotRun -c Release -- arena --repo tmp/vergleich-main > tmp/main.txt
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- arena > tmp/pr.txt
+git diff --no-index tmp/main.txt tmp/pr.txt
+git worktree remove tmp/vergleich-main
 ```
 
-`main.txt` und `pr.txt` nicht ins Repository legen. Solange `main` das Werkzeug noch nicht hat, geht das erst nach dem Merge von #573.
+Der zweite Arbeitsordner und die beiden Ausgaben liegen unter `tmp/` im eigenen Arbeitsordner, nicht daneben und nicht in `%TEMP%` (Issue #1442); `tmp/` nie committen. Solange `main` das Werkzeug noch nicht hat, geht das erst nach dem Merge von #573.
 
 Ein Agent, der selbst schon in einem Worktree arbeitet, legt keinen zweiten an. Er holt den Stand von `main` für einzelne Dateien mit `git checkout origin/main -- <pfad>`, lässt den Modus laufen und holt seinen eigenen Stand mit `git checkout HEAD -- <pfad>` zurück.
 
@@ -281,10 +281,10 @@ Ausgabe, gekürzt:
 
 Sollen viele Stellen geprüft werden, gehören sie in eine Listendatei statt in einzelne Aufrufe von Hand. Eine Zeile je Probe, die vier Felder durch Tabulatoren getrennt (Datei, Suchen, Ersetzen, Testfilter); Zeilen mit `#` am Anfang sind Kommentare. Die Proben laufen **nacheinander** (die Sperre erlaubt nur einen Lauf je Arbeitsordner), am Ende steht je Probe eine Zeile mit dem Exit-Code.
 
-**Liste und Ergebnis liegen außerhalb des Repositorys**, hier in `~/gegenproben`. Eine neue Datei im Repository macht den Arbeitsordner unsauber, und jede weitere Probe bricht dann mit Exit-Code `2` ab („the working folder is not clean“). In Git Bash, aus dem Repository-Ordner:
+**Liste und Ergebnis liegen unter `tmp/` im eigenen Arbeitsordner**, hier in `tmp/gegenproben` (Issue #1442). `tmp/` steht in der `.gitignore`, deshalb bleibt der Arbeitsordner sauber. Eine neue Datei an anderer Stelle im Repository macht ihn unsauber, und jede weitere Probe bricht dann mit Exit-Code `2` ab („the working folder is not clean“). In Git Bash, aus dem Repository-Ordner:
 
 ```
-ordner=~/gegenproben
+ordner=tmp/gegenproben
 mkdir -p "$ordner"
 printf '%s\t%s\t%s\t%s\n' \
   src/SilverAndAsh.Core/Gameplay/GameWorld.cs \

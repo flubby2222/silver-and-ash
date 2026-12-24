@@ -27,6 +27,7 @@ import blf  # noqa: E402
 import bpy  # noqa: E402
 import imbuf  # noqa: E402
 from mathutils import Matrix  # noqa: E402
+import psx  # noqa: E402
 from psx import (V, G, FOG_COLOR, Part, rects_from_pixels, save_image, export_material, pass_material,  # noqa: E402
                  setup_render, camera, aim, render_passes, compose, save_png, write_light, stone_textures,
                  build_room, export_glb, to_game, MATS)
@@ -209,7 +210,7 @@ def text(img, s, x, y, size=30, color=(235, 235, 235), bold=False):
     blf.position(f, 4, int(size * 0.4), 0)
     with blf.bind_imbuf(f, ib):
         blf.draw_buffer(f, s)
-    tmp = os.path.join(tempfile.gettempdir(), "teleporter_txt.png")
+    tmp = os.path.join(psx.TMP, "teleporter_txt.png")
     ib.filepath = tmp
     imbuf.write(ib)
     im = bpy.data.images.load(tmp)
@@ -235,6 +236,12 @@ def blit(sheet, tile, x, y):
 
 
 def main():
+    """Alle Zwischendateien (auch die Durchgaenge von psx) liegen in einem Ordner, der auch bei einem Abbruch verschwindet (#1442)."""
+    with tempfile.TemporaryDirectory(prefix="teleporter_") as psx.TMP:
+        bauen()
+
+
+def bauen():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MATS.clear()
     os.makedirs(OUT, exist_ok=True)
@@ -253,7 +260,7 @@ def main():
     for objs in sets.values():
         place(objs)
     cam = camera()
-    room = build_room(stone_textures(tempfile.mkdtemp(prefix="tp_stein_")))
+    room = build_room(stone_textures(psx.TMP))
     c = V(0, 1.35, 0)
     dirs = (("vorn", V(0, 0.08, 1)), ("Seite", V(1, 0.08, 0)), ("hinten", V(0, 0.08, -1)), ("schräg oben", V(0.6, 0.9, 0.7)))
     names = {"vorn": "vorn", "Seite": "seite", "hinten": "hinten", "schräg oben": "schraeg-oben"}
