@@ -157,12 +157,33 @@ internal sealed class EnemySteering
         }
 
         ColumnDetour.SkipUnreachable(_waypoints, level, _radius);
-        while (_waypoints.Count > 1 && !BoxDetour.CanStandAt(level, _waypoints[0], _radius, _height, _stepHeight))
+        StepOutOfProps(ways, level, position);
+        return _waypoints.Count > 0 ? _waypoints[0] : null;
+    }
+
+    // A waypoint in a prop (issue #1007) can never be reached: a cell's middle the body has no room at. If the one after it
+    // is in plain view, it heads for that one; otherwise the way bends here, and the waypoint moves to the nearest place
+    // beside the prop from which the next one is - dropping it would lead straight at the wall in between.
+    private void StepOutOfProps(Level ways, Level level, Vector3 position)
+    {
+        while (_waypoints.Count > 1)
         {
+            // A flier passes the waypoint as high as it flies now, over the low props.
+            var waypoint = float.IsPositiveInfinity(_stepHeight) ? _waypoints[0] with { Y = position.Y } : _waypoints[0];
+            if (BoxDetour.CanStandAt(level, waypoint, _radius, _height, _stepHeight))
+            {
+                return;
+            }
+
+            if (!CanGoStraight(ways, position, _waypoints[1]))
+            {
+                _waypoints[0] = BoxDetour.PlaceBeside(
+                    level, waypoint, _radius, _height, _stepHeight, place => CanGoStraight(ways, place, _waypoints[1])) ?? waypoint;
+                return;
+            }
+
             _waypoints.RemoveAt(0);
         }
-
-        return _waypoints.Count > 0 ? _waypoints[0] : null;
     }
 
     /// <summary>

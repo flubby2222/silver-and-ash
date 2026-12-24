@@ -1,20 +1,31 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
 /// Which cells with props the grid search (<see cref="Pathfinder"/>) leaves out (issue #1007), so that enemies plan their
 /// way round a prop's cell where there is room - and still find the way past it where there is none: in a corridor one cell
-/// wide the cell stays open, and <see cref="Physics.BoxDetour"/> leads past the prop itself.
+/// wide the cell stays open, and <see cref="BoxDetour"/> leads past the prop itself.
 /// </summary>
 internal static class PropWays
 {
-    // Round a cell, side by side, beginning at a straight neighbour: the even ones are straight, the odd ones diagonal.
-    private static readonly (int X, int Z)[] Ring = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)];
+    // How far round a cell a way past it is looked for, in cells. One is not enough: of a prop on the edge of two cells the
+    // second would stay open as soon as the first is closed, and the search would lead through it.
+    private const int Reach = 2;
 
-    /// <summary>The cells that a prop in the way of a walker reaches into, each once.</summary>
+    private static readonly (int X, int Z)[] Straight = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+
+    /// <summary>
+    /// The cells that a prop in the way of a walker reaches into, each once - the most covered ones first: where not all
+    /// can be closed (<see cref="CellsToClose"/>), the one with the most room beside the prop stays open.
+    /// </summary>
     public static IReadOnlyList<(int X, int Z)> CellsWithProps(Level level) => level.Props
         .Where(prop => prop.WayRoundBox(FloorUnder(level, prop), BodySizes.Player.Height, BodySizes.Player.StepHeight) is not null)
-        .SelectMany(CellsUnder)
-        .Distinct()
+        .SelectMany(prop => CellsUnder(prop).Select(cell => (Cell: cell, Covered: Covered(cell, prop.Ground))))
+        .GroupBy(part => part.Cell, part => part.Covered)
+        .OrderByDescending(cell => cell.Sum())
+        .Select(cell => cell.Key)
         .ToList();
 
     /// <summary>The cells <paramref name="prop"/> reaches into; one that ends exactly at a cell's edge does not reach into the next.</summary>
@@ -22,7 +33,7 @@ internal static class PropWays
 
     /// <summary>
     /// Those of <paramref name="cells"/> that can be closed one after the other without cutting a way through
-    /// <paramref name="level"/>: whoever could walk through the cell can walk round it over its eight neighbours.
+    /// <paramref name="level"/>: whoever could walk through the cell can walk round it close by.
     /// </summary>
     public static IReadOnlyList<(int X, int Z)> CellsToClose(Level level, IEnumerable<(int X, int Z)> cells)
     {
@@ -38,41 +49,42 @@ internal static class PropWays
         return [.. closed];
     }
 
+    // Every open neighbour of the cell must still be reached from the first one, over open cells close by.
     private static bool CanWalkRound(Level level, HashSet<(int X, int Z)> closed, (int X, int Z) cell)
     {
-        // The open straight neighbours must hang together over the ring. Going once round it, every one but the last may be
-        // cut off from the next: two cuts or more part them.
-        bool IsOpen(int i)
-        {
-            var at = At(cell, i);
-            return !closed.Contains(at) && CanStep(level, cell, at);
-        }
+        IEnumerable<(int X, int Z)> OpenNextTo((int X, int Z) from) => Straight
+            .Select(step => (X: from.X + step.X, Z: from.Z + step.Z))
+            .Where(to => !closed.Contains(to) && CanStep(level, from, to));
 
-        var straight = new[] { 0, 2, 4, 6 }.Where(IsOpen).ToList();
-        if (straight.Count < 2)
+        var neighbours = OpenNextTo(cell).ToList();
+        if (neighbours.Count < 2)
         {
             return true;
         }
 
-        var cuts = 0;
-        for (var i = 0; i < straight.Count; i++)
+        var reached = new HashSet<(int X, int Z)> { cell, neighbours[0] };
+        var ahead = new Queue<(int X, int Z)>([neighbours[0]]);
+        while (ahead.TryDequeue(out var from))
         {
-            var next = i + 1 < straight.Count ? straight[i + 1] : straight[0] + Ring.Length;
-            for (var step = straight[i]; step < next; step++)
+            foreach (var to in OpenNextTo(from))
             {
-                if (closed.Contains(At(cell, step + 1)) || !CanStep(level, At(cell, step), At(cell, step + 1)))
+                if (Math.Abs(to.X - cell.X) <= Reach && Math.Abs(to.Z - cell.Z) <= Reach && reached.Add(to))
                 {
-                    cuts++;
-                    break;
+                    ahead.Enqueue(to);
                 }
             }
         }
 
-        return cuts < 2;
+        return neighbours.All(reached.Contains);
     }
 
-    private static (int X, int Z) At((int X, int Z) cell, int i) =>
-        (cell.X + Ring[i % Ring.Length].X, cell.Z + Ring[i % Ring.Length].Z);
+    // How much of the cell the rectangle covers, in square metres.
+    private static float Covered((int X, int Z) cell, GroundBox ground)
+    {
+        var corner = new Vector2(cell.X, cell.Z) * Level.CellSize;
+        var part = Vector2.Min(ground.Max, corner + new Vector2(Level.CellSize)) - Vector2.Max(ground.Min, corner);
+        return part.X * part.Y;
+    }
 
     // Both ways: neither a wall nor a step too high in either direction.
     private static bool CanStep(Level level, (int X, int Z) from, (int X, int Z) to)
