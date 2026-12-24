@@ -70,6 +70,34 @@ public class PropWaysTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(PropLibraryTests.Names), MemberType = typeof(PropLibraryTests))]
+    public void It_reaches_a_player_leaning_against_the_far_side_of_the_prop(string name)
+    {
+        // In the prop's own cell: the grid leads straight at it, only the detour gets round it. It hides the player, so
+        // the ghoul cannot simply strike over it.
+        var prop = new Prop(AsHighAsAMan(PropLibraryTests.Kind(name)), 5f, 5f);
+        var level = LevelParser.Parse("#####\n#.G.#\n#...#\n#.P.#\n#...#\n#####").WithProps([prop]);
+        var world = new GameWorld(level, balance: Tough);
+        world.Player.PlaceAt(new Vector3(5f, 0f, prop.Ground.Max.Y + BodySizes.Player.Radius));
+
+        Assert.True(Arrives(world, () => world.Ghouls[0].Position, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f),
+            $"stuck at {world.Ghouls[0].Position}, the player at {world.Player.Position}");
+    }
+
+    [Fact]
+    public void It_goes_round_the_side_that_is_not_shut_by_the_wall()
+    {
+        // The table's left end at the wall, the player right behind it: the shorter way would lead into the wall.
+        var table = new Prop(AsHighAsAMan(PropLibrary.Table), 2.77f, 5f);
+        var level = LevelParser.Parse("#####\n#G..#\n#...#\n#P..#\n#...#\n#####").WithProps([table]);
+        var world = new GameWorld(level, balance: Tough);
+        world.Player.PlaceAt(new Vector3(2.4f, 0f, table.Ground.Max.Y + BodySizes.Player.Radius));
+
+        Assert.True(Arrives(world, () => world.Ghouls[0].Position, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f),
+            $"stuck at {world.Ghouls[0].Position}, the player at {world.Player.Position}");
+    }
+
     [Fact]
     public void A_warden_and_Gorm_get_round_a_table_too()
     {
@@ -153,6 +181,8 @@ public class PropWaysTests
 
         Assert.True(MathF.Abs(heading.X - 5f) > 1f, $"it heads for the gap: {heading}");
     }
+
+    private static PropKind AsHighAsAMan(PropKind kind) => kind with { Body = kind.Body with { Height = 2f } };
 
     private static void AssertGhoulArrives(Level level, string where)
     {
