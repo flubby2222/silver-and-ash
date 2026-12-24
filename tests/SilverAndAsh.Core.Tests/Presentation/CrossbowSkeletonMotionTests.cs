@@ -181,9 +181,18 @@ public class CrossbowSkeletonMotionTests
         var thrown = calm.Zip(hit).Max(pair => Vector3.Distance(Highest(pair.First), Highest(pair.Second)));
         Assert.True(thrown > 0.2f, $"The skull is only thrown {thrown:F2} m.");
         Assert.True(Vector3.Distance(Highest(calm[^1]), Highest(hit[^1])) < 0.02f, "It is over.");
+
+        // Most of that way is the chest's: the skull itself is thrown back on its neck as well.
+        var nod = calm.Zip(hit).Max(pair => Degrees(OnTheChest(pair.First), OnTheChest(pair.Second)));
+        Assert.True(nod > 25f, $"The skull only nods by {nod:F0} degrees.");
         AssertSmooth(hit, hitAt: [calm.Count - 40]);
 
         Vector3 Highest(CrossbowSkeletonFilm.Frame frame) => frame.Bones[skull].Of(new Vector3(0f, 0.12f, 0.05f));
+
+        Quaternion OnTheChest(CrossbowSkeletonFilm.Frame frame) =>
+            Quaternion.Conjugate(frame.Bones[Array.IndexOf(Names, "brust")].Turn) * frame.Bones[skull].Turn;
+
+        static float Degrees(Quaternion a, Quaternion b) => 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(Quaternion.Dot(a, b)))) * 180f / MathF.PI;
     }
 
     [Fact]
