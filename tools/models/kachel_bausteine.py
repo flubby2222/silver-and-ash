@@ -38,7 +38,8 @@ GROESSEN = ((64, 64), (128, 64), (128, 128), (256, 128), (256, 256), (256, 512))
 
 class Tasche:
     """Eine Vertiefung. rand: Umriss [(a, b)] gegen den Uhrzeigersinn. Beginnt und endet er auf der Unterkante der
-    Platte (b == b0), ist er eine Einkerbung bis zum Boden. tiefe in Metern. laib: Tag der Laibung, grund: Tag der
+    Platte (b == b0), ist er eine Einkerbung bis zum Boden; liegen Anfang und Ende auf der Oberkante (b == b1), ist er
+    nach oben offen (fuer Stuecke, die im Modul darueber weitergehen). tiefe in Metern. laib: Tag der Laibung, grund: Tag der
     Rueckwand."""
 
     def __init__(self, rand, tiefe, laib="laib", grund="grund"):
@@ -78,7 +79,10 @@ class Kachel(PB.Netz):
         k = self.neu()
         kerben = sorted((t for t in taschen if abs(t.rand[0][1] - b0) < 1e-9 and abs(t.rand[-1][1] - b0) < 1e-9),
                         key=lambda t: t.rand[0][0])
-        loecher = [t for t in taschen if t not in kerben]
+        oben = sorted((t for t in taschen if t not in kerben and abs(t.rand[0][1] - b1) < 1e-9
+                       and abs(t.rand[-1][1] - b1) < 1e-9), key=lambda t: -t.rand[0][0])     # von rechts nach links
+        offen = kerben + oben
+        loecher = [t for t in taschen if t not in offen]
         # Kerben laufen im Umriss gegen den Uhrzeigersinn: rechter Fuss zuerst, oben herum, linker Fuss zuletzt
         kerbform = []
         for t in kerben:
@@ -89,11 +93,15 @@ class Kachel(PB.Netz):
         umriss = [(a0, b0)]
         for t, r in kerbform:
             umriss.extend(r[::-1])                                # links unten ... rechts unten
-        umriss += [(a1, b0), (a1, b1), (a0, b1)]
+        kerbform_oben = [(t, t.rand if t.rand[0][0] > t.rand[-1][0] else t.rand[::-1]) for t in oben]   # r: rechts ... links
+        umriss += [(a1, b0), (a1, b1)]
+        for t, r in kerbform_oben:
+            umriss.extend(r)
+        umriss += [(a0, b1)]
         self._vieleck(k, umriss, 0.0, front_tag, "front", [t.rand for t in loecher])
         for t in taschen:
             r = t.rand
-            kante = len(r) - 1 if t in kerben else len(r)
+            kante = len(r) - 1 if t in offen else len(r)
             s = 0.0
             for i in range(kante):
                 p, q = r[i], r[(i + 1) % len(r)]
@@ -103,8 +111,11 @@ class Kachel(PB.Netz):
                              [(s, 0.0), (s + ds, 0.0), (s + ds, t.tiefe), (s, t.tiefe)], daten=self.taschen.index(t))
                 s += ds
             self._vieleck_tasche(k, t)
-        # Aussenseiten
-        for p, q in (((a1, b0), (a1, b1)), ((a1, b1), (a0, b1)), ((a0, b1), (a0, b0))):
+        # Aussenseiten (die Oberkante gesondert, wenn dort Taschen offen sind)
+        kanten = [((a1, b0), (a1, b1)), ((a0, b1), (a0, b0))]
+        if not oben:
+            kanten.insert(1, ((a1, b1), (a0, b1)))
+        for p, q in kanten:
             self.flaeche(k, [self.punkt(*p, 0.0), self.punkt(*q, 0.0), self.punkt(*q, T), self.punkt(*p, T)],
                          "verdeckt", PB.flach(*seite))
         # Unterkante (auf dem Boden): Vieleck in (a, Tiefe) um die Kerben herum
@@ -113,13 +124,20 @@ class Kachel(PB.Netz):
             rechts, links = r[0], r[-1]
             unten += [(links[0], 0.0), (links[0], t.tiefe), (rechts[0], t.tiefe), (rechts[0], 0.0)]
         unten += [(a1, 0.0), (a1, T), (a0, T)]
-        punkte = unten
-        for tri in tessellate_polygon([[Vector((a, d, 0.0)) for a, d in punkte]]):
-            ecken = [punkte[i] for i in tri]
-            (ax, ay), (bx, by), (cx, cy) = ecken
-            if abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) < 1e-9:
-                continue
-            self.flaeche(k, [self.punkt(a, b0, d) for a, d in ecken], "verdeckt", PB.flach(*seite))
+        deckel = [(unten, b0)]
+        if oben:                                                   # Oberseite um die offenen Taschen herum
+            o = [(a0, 0.0)]
+            for t, r in kerbform_oben[::-1]:                       # von links nach rechts
+                rechts, links = r[0], r[-1]
+                o += [(links[0], 0.0), (links[0], t.tiefe), (rechts[0], t.tiefe), (rechts[0], 0.0)]
+            deckel.append((o + [(a1, 0.0), (a1, T), (a0, T)], b1))
+        for punkte, bk in deckel:
+            for tri in tessellate_polygon([[Vector((a, d, 0.0)) for a, d in punkte]]):
+                ecken = [punkte[i] for i in tri]
+                (ax, ay), (bx, by), (cx, cy) = ecken
+                if abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) < 1e-9:
+                    continue
+                self.flaeche(k, [self.punkt(a, bk, d) for a, d in ecken], "verdeckt", PB.flach(*seite))
         self._vieleck(k, [(a0, b0), (a1, b0), (a1, b1), (a0, b1)], T, "verdeckt", "rueck%d" % k)
         # die Rueckseite bekommt kein eigenes Feld (nie zu sehen)
         for f in self.flaechen:
@@ -166,8 +184,9 @@ def _randabstand(P, aussen, ebene):
     a = P[:, 0]
     b = P[:, 1] if ebene == "wand" else -P[:, 2]
     a0, b0, a1, b1 = aussen
-    return np.minimum(np.minimum(a - a0, a1 - a), b1 - b) if ebene == "wand" else \
-        np.minimum(np.minimum(a - a0, a1 - a), np.minimum(b - b0, b1 - b))
+    seiten = np.minimum(np.minimum(a - a0, a1 - a), b1 - b)
+    # bei Wandstuecken am Boden (b0 == 0) ist die Unterkante keine Naht
+    return np.minimum(seiten, b - b0) if ebene != "wand" or b0 > 1e-9 else seiten
 
 
 def malen(netz, maler, palette, normalen, schatten=True):
