@@ -32,6 +32,16 @@ public class GhoulStrikesTests
     // Lower than this a claw counts as on the floor.
     private const float OnFloor = 0.02f;
 
+    // How far the flames on the arms may stand from the model (issue #1502): in each phase on average (on the ordinary ghoul 7 cm), and
+    // the farthest one of them at any moment (on the ordinary ghoul 14 cm; the stronger one is drawn 1.3 times as big).
+    private const float FlamesByTheArms = 0.09f;
+    private const float FarthestFlameByTheArms = 0.23f;
+
+    // The flames of the table of a ghoul that the upper arms and forearms carry, and those of its head and back.
+    private static readonly int[] ArmFlames = [3, 4, 6, 7, 8, 9, 10, 11, 12, 13];
+    private static readonly (int Flame, string Part)[] HeadAndBackFlames =
+        [(0, GhoulPose.Head), (1, GhoulPose.Torso), (2, GhoulPose.Torso), (5, GhoulPose.Torso), (14, GhoulPose.Torso), (15, GhoulPose.Torso)];
+
     // The rows of the rest before the one at rest, and how high the hand the ghoul puts back is in each of six of them (the probe): the
     // right hand from row 24 on, the left one from row 28 on. The other rows have both claws on the floor.
     private const int RestRows = 36;
@@ -102,6 +112,9 @@ public class GhoulStrikesTests
 
         /// <summary>The seconds of this frame that count for the ghoul: 0 while a hit holds it.</summary>
         public float Seconds { get; private set; }
+
+        /// <summary>What the view hands to the flames and the frost that sit on its body.</summary>
+        public GhoulMotion Gait => new(0f, 0f, _gait.Phase, _gait.Crawl) { Shown = Strikes.ShownOf(Ghoul.Id) };
 
         /// <summary>The height of the higher of the two claws.</summary>
         public float Claws => MathF.Max(Lowest(GhoulPose.ForearmLeft), Lowest(GhoulPose.ForearmRight));
@@ -490,5 +503,112 @@ public class GhoulStrikesTests
         var byState = GhoulBody.Of(played.Ghoul, gait).Carry(claw, GhoulBody.ForearmLeft);
 
         Assert.True(drawn.Y - byState.Y > 0.5f, $"Drawn at {drawn.Y} m, by its state at {byState.Y} m.");
+    }
+
+    // Issue #1502: the stronger ghoul is drawn bigger, and its flames stood where the arms of the ordinary one would be.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_flames_on_its_arms_stay_by_the_model_while_it_comes_winds_up_strikes_and_rests(bool strong)
+    {
+        var played = new Played(strong);
+        var distances = new Dictionary<string, List<float>>();
+        var rested = false;
+        for (var tick = 0; tick < 600 && !(rested && played.Ghoul.State != GhoulState.Recovering); tick++)
+        {
+            played.Tick();
+
+            // Set alight again as soon as a fire has burnt out, so it is measured in every tick.
+            if (!played.Ghoul.Status.Has(StatusKind.CleansingFlame))
+            {
+                Assert.True(played.World.ApplyStatus(played.Ghoul, StatusKind.CleansingFlame, played.World.Player));
+            }
+
+            rested |= played.Ghoul.State == GhoulState.Recovering;
+            var phase = played.Since switch { < 0 => "comes", <= Raised => "winds up", <= Blow => "strikes", _ => "rests" };
+            var readout = Assert.Single(EnemyStatusReadout.Of(played.World, _ => played.Gait));
+            var corners = Enumerable.Range(0, played.Drawn.Length).SelectMany(part => played.Body.CornersAt(part, played.Drawn[part])).ToArray();
+            if (!distances.TryGetValue(phase, out var seen))
+            {
+                distances[phase] = seen = [];
+            }
+
+            seen.AddRange(ArmFlames.Select(flame => corners.Min(corner => Vector3.Distance(corner, readout.FlameSpots[flame].Foot))));
+        }
+
+        Assert.Equal(["comes", "winds up", "strikes", "rests"], distances.Keys);
+        Assert.All(distances, phase =>
+        {
+            Assert.True(phase.Value.Average() <= FlamesByTheArms, $"While it {phase.Key}: {phase.Value.Average()} m from the model on average.");
+            Assert.True(phase.Value.Max() <= FarthestFlameByTheArms, $"While it {phase.Key}: a flame {phase.Value.Max()} m from the model.");
+        });
+    }
+
+    // Issue #1502: the same place of the body as on the ordinary ghoul, carried by the drawn parts of the stronger one's own model.
+    [Fact]
+    public void The_frost_and_the_flames_of_head_and_back_of_the_strong_ghoul_sit_where_its_drawn_parts_carry_them()
+    {
+        var ordinary = new Played(strong: false).Ghoul;
+        var forward = Vector3.Normalize(ordinary.Facing with { Y = 0f });
+        var right = Vector3.Cross(Vector3.UnitY, forward);
+        Vector3 Own(Vector3 point) => new(Vector3.Dot(point - ordinary.ShownPosition, right), point.Y - ordinary.ShownPosition.Y, Vector3.Dot(point - ordinary.ShownPosition, forward));
+        var rods = FrostCore.Of(ordinary);
+        var flames = FlamePlacement.Of(ordinary);
+
+        var played = new Played(strong: true);
+        var names = GhoulPose.Parts.Select(rig => rig.Name).ToList();
+        Vector3 Carried(Vector3 place, string part)
+        {
+            var index = names.IndexOf(part);
+            return Vector3.Transform(Own(place) - played.Body.Pivots[index], played.Drawn[index]);
+        }
+
+        var (ticks, worst) = (0, 0f);
+        for (; ticks < 600 && played.Since < Blow + 30; ticks++)
+        {
+            played.Tick();
+            var cores = FrostCore.Of(played.Ghoul, played.Gait);
+            foreach (var (index, part) in new[] { (0, GhoulPose.Torso), (1, GhoulPose.Head) })
+            {
+                Assert.Equal(rods[index].Radius * played.Ghoul.SizeScale, cores[index].Radius, 0.0001f);
+                worst = MathF.Max(worst, Vector3.Distance(Carried(rods[index].From, part), cores[index].From));
+                worst = MathF.Max(worst, Vector3.Distance(Carried(rods[index].To, part), cores[index].To));
+            }
+
+            var spots = FlamePlacement.Of(played.Ghoul, played.Gait);
+            foreach (var (flame, part) in HeadAndBackFlames)
+            {
+                worst = MathF.Max(worst, Vector3.Distance(Carried(flames[flame].Foot, part), spots[flame].Foot));
+            }
+        }
+
+        Assert.Equal(Blow + 30, played.Since);
+        Assert.True(worst < 0.02f, $"A rod end or flame lies {worst} m from where its part carries it.");
+    }
+
+    // A hit just before the blow holds the picture (issue #1019); the claws still hit the floor in the tick that hurts.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_hit_just_before_the_blow_does_not_leave_the_claws_in_the_air(bool strong)
+    {
+        var held = 0;
+        for (var at = 14; at <= Blow; at++)
+        {
+            var played = new Played(strong);
+            played.World.Player.EquipMelee(WeaponKind.HuntersAxe);
+            played.PlayTo(at - 1);
+            played.Swing();
+            for (var tick = 0; tick < 40 && !played.World.Events.OfType<GhoulStruck>().Any(); tick++)
+            {
+                played.Tick();
+            }
+
+            Assert.Single(played.World.Events.OfType<GhoulStruck>());
+            Assert.True(MathF.Abs(played.Claws) <= OnFloor, $"Struck at tick {at}: the claws are {played.Claws} m up in the tick of the blow.");
+            held += played.Seconds == 0f ? 1 : 0;
+        }
+
+        Assert.True(held > 0, "No blow landed while a hit held the ghoul.");
     }
 }
