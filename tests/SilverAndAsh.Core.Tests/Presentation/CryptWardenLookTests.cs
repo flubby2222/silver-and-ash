@@ -19,7 +19,7 @@ public class CryptWardenLookTests
         "upper_arm_l", "forearm_l", "hand_l", "upper_arm_r", "forearm_r", "hand_r", "pole", "lantern",
     ];
 
-    // tools/models/warden_r6_auge.py and the probe's warden_k2.py: MAX_TRIANGLES.
+    // Limit of the warden's models since the probe of issue #1026.
     private const int MaxTriangles = 3000;
 
     // The eye's field in the 128 x 128 picture: x 96 to 128, rows 32 to 64 of the PNG.

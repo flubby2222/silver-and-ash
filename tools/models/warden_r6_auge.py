@@ -1,9 +1,10 @@
 """Schreibt assets/models/warden_r6_announce.png: das Bild des Gruftwächters (warden_r6.png) mit blutrotem Auge.
 
 Das Spiel zeichnet das Auge-Teil (`eyes`) während des Ausholens mit diesem Bild statt mit dem eigenen (Issue #1331); alles
-andere ist Pixel für Pixel das Bild der abgenommenen Probe. Das Augenfeld liegt in x 96 bis 128 und y 32 bis 64 des
-128 x 128 großen Bildes (UV des Teils `eyes`), seine drei Dunkelstufen werden durch die drei mittleren Stufen von
-"Blutrot" der Hauptpalette ersetzt (dunkel, mittel, hell in derselben Reihenfolge). Normales Python 3, keine Pakete.
+andere ist Pixel für Pixel das Bild aus tools/models/warden_r6.py. Die Augenscheibe (Insel "eye" des Atlas, UV des
+Teils `eyes`) liegt in x 96 bis 108 und y 54 bis 64 des 128 x 128 großen Bildes. Sie wird in drei Ringen rot, vom Rand
+zur Mitte dunkel, mittel und hell aus "Blutrot" der Hauptpalette, so wie im Ruhebild die drei Stufen aus Eisen liegen (bis
+auf die Ecken, die das Achteck des Teils nicht deckt). Normales Python 3, keine Pakete.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     python tools/models/warden_r6_auge.py [Quelle.png [Ziel.png]]
@@ -25,9 +26,10 @@ ROOT = os.path.join(TOOLS, "..", "..")
 SOURCE = os.path.join(ROOT, "assets", "models", "warden_r6.png")
 TARGET = os.path.join(ROOT, "assets", "models", "warden_r6_announce.png")
 SOURCES = os.path.join(TOOLS, "warden_r6_auge_sources.sha256")
-FIELD = (96, 32, 128, 64)  # x0, y0, x1, y1 (Zeilen von oben)
-# Dunkelstufen des Augenfelds in warden_r6.png -> Blutrot 150 / 200 / 225 der Hauptpalette.
-RED = {(45, 40, 47): (150, 20, 30), (52, 46, 54): (200, 30, 40), (61, 52, 56): (225, 58, 48)}
+FIELD = (96, 54, 108, 64)  # x0, y0, x1, y1 (Zeilen von oben)
+# Rand, Ring und Mitte der Augenscheibe: die Eisenstufe in warden_r6.png und das Blutrot 150 / 200 / 225 an ihrer Stelle.
+IRON = ((38, 36, 56), (73, 83, 112), (126, 144, 165))
+RED = ((150, 20, 30), (200, 30, 40), (225, 58, 48))
 
 
 def read_png(path):
@@ -80,9 +82,12 @@ def main(source, target):
     changed = 0
     for y in range(y0, y1):
         for x in range(x0, x1):
+            # Abstand zur Mitte, 1 am Rand des Felds
+            d = max(abs(2 * x + 1 - x0 - x1) / (x1 - x0), abs(2 * y + 1 - y0 - y1) / (y1 - y0))
+            ring = 0 if d > 0.8 else 1 if d > 0.45 else 2
             colour = tuple(rows[y][x * 3:x * 3 + 3])
-            assert colour in RED, f"unerwartete Farbe {colour} im Augenfeld bei ({x}, {y})"
-            rows[y][x * 3:x * 3 + 3] = bytes(RED[colour])
+            assert d > 0.8 or colour == IRON[ring], f"unerwartete Farbe {colour} im Augenfeld bei ({x}, {y})"
+            rows[y][x * 3:x * 3 + 3] = bytes(RED[ring])
             changed += 1
     write_png(target, width, height, rows)
     print(f"{target}: {changed} Pixel im Augenfeld rot")
