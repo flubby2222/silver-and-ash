@@ -195,7 +195,7 @@ public sealed class Level
     /// search for a free place and way-finding ask this list and no certain kind, so a new solid in it is known to them
     /// all. A body is pushed out in this order; the portals are the last, right before the walls.
     /// </summary>
-    public IReadOnlyList<ILevelSolid> Solids
+    internal IReadOnlyList<ILevelSolid> Solids
     {
         get => _solids;
         private init
@@ -215,7 +215,7 @@ public sealed class Level
     /// never changes itself.
     /// </summary>
     /// <exception cref="ArgumentException">If one is null, or a column, portal or staircase does not stand where one can.</exception>
-    public Level WithSolids(IEnumerable<ILevelSolid> solids)
+    internal Level WithSolids(IEnumerable<ILevelSolid> solids)
     {
         ArgumentNullException.ThrowIfNull(solids);
         var list = solids.ToList();

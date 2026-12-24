@@ -93,6 +93,22 @@ public class LevelSolidTests
         Assert.Equal(place, Place(Empty.WithSolids([new TestSlab(Pillar.Min, Pillar.Max, 0f, 1f) { Round = Pillar.WayRound }])));
     }
 
+    [Theory]
+    [InlineData(0.5f, false)]
+    [InlineData(1.5f, true)]
+    public void Loot_beside_one_that_figures_walk_round_keeps_the_gap_of_a_column(float gaps, bool stays)
+    {
+        // Beside the pillar's side, not in it: only the gap decides.
+        const float Half = BodySizes.Pickup.Radius;
+        var round = new TestSlab(Pillar.Min, Pillar.Max, 0f, 1f) { Round = Pillar.WayRound };
+        var wanted = new Vector3(5f, 0f, Pillar.Min.Y - Half - (gaps * BossLootPlacement.ColumnClearance));
+
+        var place = BossLootPlacement.FreePlace(
+            Empty.WithSolids([round]), null, wanted, Half, Half, new Vector3(5f, 0f, 1f), Vector3.UnitZ);
+
+        Assert.Equal(stays, place == wanted);
+    }
+
     [Fact]
     public void Loot_may_lie_right_beside_one_that_nobody_walks_round()
     {
