@@ -78,6 +78,7 @@ public class SeedStreamsTests
             [SeedStream.Sound] = 1347767918,
             [SeedStream.NextRun] = 49077887,
             [SeedStream.ChestKinds] = 78663737,
+            [SeedStream.DoorLocks] = 30745621,
         };
 
         Assert.All(before, pair => Assert.Equal(pair.Value, SeedStreams.Of(pair.Key, 42)));
