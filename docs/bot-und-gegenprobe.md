@@ -109,7 +109,11 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 
 1. Wird das, was er ohnehin tun will, nicht getroffen, ändert er nichts.
 2. Sonst geht oder steht er dort, wo nichts trifft – das kostet keine Ausdauer.
 3. Reicht Gehen nicht, wartet er, bis der Treffer höchstens 0,35 s entfernt ist, und bezahlt erst dann: ein Sprung (1 Abschnitt), nur gegen Schockwellen und den Lichtring, sonst ein Ausweichschritt (2 Abschnitte). Unter der Schwinge von Gorms Kette duckt er sich mit dem Ausweichschritt durch.
-4. Kommt nichts frei und will die Grundregel ausweichen, geht der Ausweichschritt in die Richtung des Rückzugs.
+4. Kommt nichts frei und will die Grundregel ausweichen, geht der Ausweichschritt in die Richtung des Rückzugs. Ohne Richtung drückt er ihn nie nach vorn zum Gegner.
+
+Ein Weg in einen Gegner hinein zählt nicht als frei. Höhen (Bolzen, Haken, Fledermaus, Lichtring) zählen ab dem Boden, auch während er in der Luft ist.
+
+**Gorms Sturm:** Solange Gorm warnt, dreht er sich mit dem Ziel und läuft erst dann dorthin, wo es beim Start steht. Der Bot rechnet so: Während der Warnung geht er weg von ihm, den Ausweichschritt zur Seite bezahlt er frühestens 0,15 s vor dem Start. Von ganz nah (unter etwa 2,5 m beim Start) reicht auch der Schritt nicht.
 
 Ausdauer geht damit nur ins Ausweichen, wenn Gehen nicht genügt: bei Ghulen reicht Gehen, der Schritt bleibt in Reserve. Unter gleich guten Wegen gewinnt der mit mehr offenem Boden (8 Richtungen), mehr Abstand zu Gegnern und zur Gefahr und näher an dem, was er wollte.
 
@@ -122,7 +126,7 @@ Ausdauer geht damit nur ins Ausweichen, wenn Gehen nicht genügt: bei Ghulen rei
 | Lichtring | Ankündigung und Fortschritt | hinausgehen oder springen |
 | Gorms Hammer und Aufprall | die Welle am Boden | weggehen, dann springen |
 | Gorms Kettenschwung | Ausholen, die Kette | ducken (Ausweichschritt) oder hinter die Kette |
-| Gorms Sturm | Ankündigung, sein Lauf | quer aus der Bahn, auch aus dem Keulenarm links |
+| Gorms Sturm | Ankündigung, sein Lauf | während der Warnung Abstand, beim Start quer aus der Bahn, auch aus dem Keulenarm links |
 | Gorms fallende Steine | die Schatten am Boden | aus dem Kreis gehen |
 
 Seit #1514 sieht der Bot auch den **Gruftwächter** als Gegner (vorher griff er ihn nicht an und wich ihm nicht aus).
