@@ -140,7 +140,7 @@ internal static class CoatBody
     public static Box Sheath => new(new Point3d(-0.135, 0.935, -0.172), new Point3d(0.125, 1.105, -0.125));
 
     /// <summary>The left hand with cuff and ruffles.</summary>
-    public static Box Hand => new(new Point3d(-0.338, 0.72, -0.082), new Point3d(-0.19, 1.05, 0.085));
+    public static Box Hand => new(new Point3d(-0.338, 0.706, -0.082), new Point3d(-0.19, 1.05, 0.099));
 }
 
 /// <summary>Hip, knee and ankle of one leg.</summary>

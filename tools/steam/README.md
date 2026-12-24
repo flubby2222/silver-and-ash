@@ -22,7 +22,7 @@ Nicht auf main und deshalb vor Schritt 1 nötig oder erst durch ihn erzeugt:
 
 | Eingabe | Woher |
 |---|---|
-| Jäger `hunter.glb` | liegt auf main unter `assets/models/hunter.glb`; dem Skript als Pfad übergeben |
+| Jäger `hunter.glb` | liegt auf main unter `assets/models/hunter.glb`; dem Skript als Pfad übergeben. Die Bilder unter `store/steam/` (#937) sind älter als #1135 und #1447; den letzten Stand davor liefert `git show fb4d31b5:assets/models/hunter.glb > <datei>` |
 | Schloss `design/proben/steam/key-art-9/modelle/schloss_g.glb` | Branch `feat/schloss-key-art-939` (Issue #939), nicht eingecheckt |
 | Master-Renderings `runde-9r/master-g/`, `master-h/` (ab 3840 px), Standbilder `standbild/ohne/`, `standbild/gross/` | entstehen in Schritt 1 (zu groß fürs Repository) |
 | Tiefenkarten `runde-9r/tiefe-*/tiefe-*.exr` | entstehen in Schritt 1 (`tiefenkarte.sh`, je etwa 150 MB) |
