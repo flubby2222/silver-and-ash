@@ -15,11 +15,15 @@ namespace SilverAndAsh.Game.Probe;
 /// Runs only with a hidden window and the environment variable SILVERANDASH_BRAZIERPROBE set to the folder written by
 /// design/proben/effekte/kohlebecken-1524/kohlebecken_texturen.py; writes numbered pictures into the --out folder.
 /// The flames are the flipbook of the torch (fackel.py), the candle flames and their light those of issue #1419.
+/// Round 2: with SILVERANDASH_BRAZIERPROBE_OLD set to the textures of round 1, it records the old calm glow ("alt") next
+/// to the new one ("neu", model and textures of runde2/kohlen.py, flames and sparks from the coals), also from the side
+/// and with a ghoul in front.
 /// </summary>
 internal static class BrazierProbe
 {
     public const string Variable = "SILVERANDASH_BRAZIERPROBE";
     public const string CandleVariable = "SILVERANDASH_BRAZIERPROBE_CANDLE";
+    public const string OldVariable = "SILVERANDASH_BRAZIERPROBE_OLD";
 
     private const int Fps = 20;
     private const int Frames = 120;                 // 6 s: three loops of 2 s
@@ -31,7 +35,14 @@ internal static class BrazierProbe
 
     private sealed record Fire(
         string Name, float Strength, float Reach, float Flicker, int NoiseSteps, float Side, float Up, Tongue[] Tongues,
-        int Sparks, float SparkLife, float SparkRise, int Burst, int Puffs, float SmokeFrom, float SmokeRise, float SmokeSize);
+        int Sparks, float SparkLife, float SparkRise, int Burst, int Puffs, float SmokeFrom, float SmokeRise, float SmokeSize)
+    {
+        /// <summary>Round 2: the sparks leave these points of the glowing coals.</summary>
+        public Vector3[]? SparkFrom { get; init; }
+
+        /// <summary>Round 2: ember colours of the sparks, young to old.</summary>
+        public Color[]? SparkColours { get; init; }
+    }
 
     // Foot of the tongue relative to the foot of the brazier, texel in metres; Gate: two seconds in ten steps, 0 = out,
     // else the size in tenths (the calm glow has only one or two tongues at a time).
@@ -72,6 +83,8 @@ internal static class BrazierProbe
     {
         Directory.CreateDirectory(folder);
         var source = Environment.GetEnvironmentVariable(Variable)!;
+        var old = Environment.GetEnvironmentVariable(OldVariable);
+        var second = !string.IsNullOrEmpty(old);
         var world = start.Session.GameWorld;
         var shader = start.LevelShader;
         var picture = start.Picture;
@@ -79,7 +92,7 @@ internal static class BrazierProbe
         using var level = new LevelRenderer(world.LevelAsBuilt, world.Surfaces, shader.Shader, start.Textures);
 
         var embers = new List<string>();
-        foreach (var name in new[] { "a", "b" })
+        foreach (var name in second ? ["a"] : new[] { "a", "b" })
         {
             for (var i = 0; i < EmberFrames; i++)
             {
@@ -87,7 +100,10 @@ internal static class BrazierProbe
             }
         }
 
-        using var brazier = Load(Path.Combine(source, "kohlebecken.glb"), [new RigPart("bowl", null), new RigPart("coals", null), new RigPart("stand", null)], embers);
+        RigPart[] brazierParts = [new RigPart("bowl", null), new RigPart("coals", null), new RigPart("stand", null)];
+        using var brazier = Load(Path.Combine(source, "kohlebecken.glb"), brazierParts, embers);
+        using var brazierOld = second ? Load(Path.Combine(old!, "kohlebecken.glb"), brazierParts, embers) : null;
+        var calmNew = second ? Renewed(Path.Combine(source, "punkte.txt")) : Calm;
         using var stand = LoadStand(Environment.GetEnvironmentVariable(CandleVariable)!, folder);
         var models = Path.Combine(AppContext.BaseDirectory, "assets", "models");
         using var silver = Load(Path.Combine(models, PickupLook.Of(PickupPiece.Silver).File), PickupLook.PartsOf(PickupPiece.Silver), null);
@@ -106,7 +122,21 @@ internal static class BrazierProbe
             ("8m", new Camera3D(at + new Vector3(0f, 1.6f, 8f), at + new Vector3(0f, 1.15f, 0f), Vector3.UnitY, FovY, CameraProjection.Perspective)),
             ("nah", new Camera3D(at + new Vector3(0.45f, 1.75f, 1.05f), at + new Vector3(0f, 1.22f, 0f), Vector3.UnitY, FovY, CameraProjection.Perspective)),
         };
-        var variants = new (string Name, Fire? Fire)[] { ("ohne", null), ("a", Calm), ("b", Open) };
+        var variants = new (string Name, Fire? Fire, TexturedModel Model)[] { ("ohne", null, brazier), ("a", Calm, brazier), ("b", Open, brazier) };
+        var ghoul = new Core.Gameplay.Ghoul(0, at + new Vector3(-0.12f, 0f, 0.95f), Vector3.UnitZ);
+        if (second)
+        {
+            views =
+            [
+                .. views,
+                ("seite", new Camera3D(at + new Vector3(1.20f, 1.42f, 0.30f), at + new Vector3(0f, 1.10f, 0f), Vector3.UnitY, FovY, CameraProjection.Perspective)),
+                ("ghul", new Camera3D(at + new Vector3(0.10f, 1.6f, 2.7f), at + new Vector3(-0.10f, 0.95f, 0f), Vector3.UnitY, FovY, CameraProjection.Perspective)),
+            ];
+            variants = [("alt", Calm, brazierOld!), ("neu", calmNew, brazier)];
+        }
+
+        var shown = brazier;
+        var withGhoul = false;
         var sizes = new SortedDictionary<string, (float Min, float Max)>();
         var triangles = new Dictionary<string, int>();
         var counting = string.Empty;
@@ -119,7 +149,10 @@ internal static class BrazierProbe
                 var target = Path.Combine(folder, $"{view.Name}-{variant.Name}");
                 Directory.CreateDirectory(target);
                 var factors = new List<string>();
-                for (var frame = 0; frame < Frames; frame++)
+                shown = variant.Model;
+                withGhoul = view.Name == "ghul";
+                var count = view.Name is "seite" or "ghul" ? Frames / 3 : Frames;
+                for (var frame = 0; frame < count; frame++)
                 {
                     counting = $"{view.Name} {variant.Name}";
                     drawn = 0;
@@ -148,7 +181,13 @@ internal static class BrazierProbe
         // Timing at three times the height (nine times the pixels), so the cost per pixel is not lost in the noise.
         picture.FitToWindow(3 * look.RenderHeight);
         counting = "time";
-        Measure(views[0].Camera);
+        shown = brazier;
+        withGhoul = false;
+        if (!second)
+        {
+            Measure(views[0].Camera);
+        }
+
         picture.FitToWindow(look.RenderHeight);
 
         float Draw(float t, Camera3D camera, Fire? fire, Vector3[] braziers)
@@ -194,7 +233,7 @@ internal static class BrazierProbe
                 // The brazier itself takes no light of its own fire (it would turn the rim into brass).
                 lights.Set([candle], 0f);
                 var place = Matrix4x4.CreateTranslation(foot);
-                var ember = fire is null ? (int?)null : (fire == Calm ? 0 : EmberFrames) + ((int)(t * 8f) % EmberFrames);
+                var ember = fire is null ? (int?)null : (fire == Open ? EmberFrames : 0) + ((int)(t * 8f) % EmberFrames);
                 for (var p = 0; p < 3; p++)
                 {
                     var coals = p == 1 && fire is not null;
@@ -204,13 +243,20 @@ internal static class BrazierProbe
                         lights.Set([], 0f);
                     }
 
-                    brazier.DrawPart(p, Matrix4x4.CreateTranslation(brazier.Rig.Pivots[p]) * place, 1f, ember, default, coals);
+                    shown.DrawPart(p, Matrix4x4.CreateTranslation(shown.Rig.Pivots[p]) * place, 1f, ember, default, coals);
                     if (coals)
                     {
                         shader.SetGlow(0f);
                         lights.Set([candle], 0f);
                     }
                 }
+            }
+
+            if (withGhoul)
+            {
+                Rlgl.DrawRenderBatchActive();
+                lights.Set(all, 0.4f);
+                start.Session.GhoulView.Draw(ghoul, ghoul.Position, world.LevelAsBuilt);
             }
 
             // Flames and sparks shine themselves.
@@ -345,7 +391,9 @@ internal static class BrazierProbe
             void Spark(Fire f, Vector3 origin, int i, int cycle, float age, float rise, float spread)
             {
                 var angle = MathF.Tau * Hash(i, cycle, 1);
-                var from = new Vector3(MathF.Cos(angle) * 0.17f * Hash(i, cycle, 2), 1.28f, MathF.Sin(angle) * 0.17f * Hash(i, cycle, 2));
+                var from = f.SparkFrom is { } points
+                    ? points[((i * 5) + (cycle * 3)) % points.Length]
+                    : new Vector3(MathF.Cos(angle) * 0.17f * Hash(i, cycle, 2), 1.28f, MathF.Sin(angle) * 0.17f * Hash(i, cycle, 2));
                 var out2 = new Vector3(MathF.Cos(angle), 0f, MathF.Sin(angle)) * (spread * age);
                 var sway = right * (0.04f * MathF.Sin((age * 9f) + i));
                 var height = rise * (0.6f + (0.4f * Hash(i, cycle, 3))) * (age * (1.7f - (0.7f * age)));
@@ -354,7 +402,8 @@ internal static class BrazierProbe
                 var pixel = depth / focal;
                 var wide = MathF.Max(2f * pixel, 0.012f);
                 var tall = MathF.Max(age < 0.55f ? 4f * pixel : 2f * pixel, age < 0.55f ? 0.026f : 0.012f);
-                var colour = age < 0.35f ? palette[0] : age < 0.7f ? palette[1] : palette[2];
+                var heat = f.SparkColours ?? palette;
+                var colour = age < 0.35f ? heat[0] : age < 0.7f ? heat[1] : heat[2];
                 Note($"spark width {f.Name}", wide / pixel);
                 Note($"spark height {f.Name}", tall / pixel);
                 var a = p - (right * (wide / 2f));
@@ -513,6 +562,26 @@ internal static class BrazierProbe
                     one.Name, picture.Width, picture.Height, sorted[sorted.Count / 2], sorted[0], sorted[^1]));
             }
         }
+    }
+
+    // Round 2: the calm glow with the feet of its flames and the starts of its sparks on the new coals (punkte.txt of
+    // runde2/kohlen.py), a fifth larger because the flames now start in the gaps, ember sparks, a slower and deeper flicker.
+    private static Fire Renewed(string file)
+    {
+        var points = File.ReadAllLines(file).Select(line => line.Split(' ')).ToArray();
+        static Vector3 At(string[] p) => new(
+            float.Parse(p[1], CultureInfo.InvariantCulture), float.Parse(p[2], CultureInfo.InvariantCulture), float.Parse(p[3], CultureInfo.InvariantCulture));
+        var feet = points.Where(p => p[0] == "flame").Select(At).ToArray();
+        return Calm with
+        {
+            Name = "neu",
+            Flicker = 0.24f,
+            NoiseSteps = 8,
+            Tongues = [.. Calm.Tongues.Select((tongue, i) => tongue with { Foot = feet[i], Texel = tongue.Texel * 1.2f })],
+            SparkRise = 0.28f,
+            SparkFrom = points.Where(p => p[0] == "spark").Select(At).ToArray(),
+            SparkColours = [new Color(255, 190, 92, 255), new Color(242, 124, 30, 255), new Color(214, 80, 16, 255)],
+        };
     }
 
     // Seamless value noise over the loop, smooth between its steps, -1..1.
