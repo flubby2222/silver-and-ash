@@ -151,7 +151,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `chests.*` | vier Arten mit Silber und Fläschchen → eine Art, Inhalt nach Ort und Schloss; `combatRoomChance` 0,25 → 0,15, `treasureChestsMax` 2 → 1, `goodChestsMax` neu 3 | #975, #1306, #1304 | Mensch: weniger Kisten; alle Kisten gleich |
 | `loot.piecesPerLevelMin/Max`, `guaranteedWeapons/Items` | neu 2/4, 1/1 | #974, #1042 | Mensch: „Lootdrops sind zu random“ |
 | `layout.treasureRooms` | 1 + 1 verschlossener → 2, je 50 % verschlossen | #1009 | Item-Räume |
-| `status.weaponHitChance` | Stufennamen neu, `legendary` neu 0,225 | #1305 | fünf Stufen |
+| `statusEffects.weaponHitChance` | Stufennamen neu, `legendary` neu 0,225 | #1305 | fünf Stufen |
 
 Dazu ohne Wirkung auf die Zahlen unten: `music.*` (#1229, #1251, #1269), `hitShake` (#1021), `coat` (#1135).
 
@@ -176,7 +176,7 @@ Dazu ohne Wirkung auf die Zahlen unten: `music.*` (#1229, #1251, #1269), `hitSha
 
 **Beute-Bericht (`SilverAndAsh.LootReport`, Seeds 1..1000, alles eingesammelt; gibt es erst seit 0.13.0, also ohne Vorher):** Schlüssel im Mittel 4,46 (0 bis 12; 1,89 von Gegnern, 2,57 aus geräumten Räumen), verschlossene Kisten 1,83, kein Lauf mit weniger Schlüsseln als Schlössern in den Schatzräumen. Silber 222 (97 Gegner, 125 Gorm). Blutfläschchen 8,87. Ausrüstung: 3 Stücke in 156, 4 Stücke in 844 Läufen.
 
-**Bot `fight`, Seeds 1..40, beide Stände mit demselben Seed-Satz** (Kampfverhalten des Bots seit 0.13.0 gleich; er zieht nicht, wählt keine Waffe, kennt Keule, Gewehr, Donnerbüchse und Messer nicht und **greift den Gruftwächter nicht an**). 0 Befunde, kein Sieg, Gorm erreicht: 5 von 200 Läufen vorher, 4 von 200 nachher.
+**Bot `fight`, Seeds 1..40, beide Stände mit demselben Seed-Satz** (Kampfverhalten des Bots seit 0.13.0 gleich; er zieht nicht, wählt keine Waffe, kennt Keule, Gewehr, Donnerbüchse und Messer nicht und **greift den Gruftwächter nicht an**). 0 Befunde, kein Sieg, Gorm erreicht: je 5 von 200 Läufen vorher und nachher.
 
 | Waffe | Median / Mittel Kampfräume 0.13.0 | 0.14.0 | Differenz je Seed (± Standardfehler) | Median Dauer |
 |---|---|---|---|---|
