@@ -174,7 +174,7 @@ Nicht gelesen werden innere Zeitgeber der Gegner (nur der gezeigte Fortschritt e
 | Pflockarmbrust | 90 → 220 | 2 → 5,5 | 0 → 32 | 0 → 34 | 48,6 → 10,4 |
 | **zusammen** | **543 → 1138** | | **0 → 173 (von 200)** | **5 → 178** | **43,1 → 8,2** |
 
-Letzte Schadensquelle der nicht gewonnenen Läufe: vorher Ghul 114, Geschoss 78, unbekannt 3, Gorm 4, Fledermaus 1; nachher Ghul 18, Geschoss 4, Gorm 4, unbekannt 1. Die Dauer eines Laufs steigt mit (Median je Waffe 50–62 s → 144–215 s), weil er viel weiter kommt. „unbekannt“ kann unter anderem Gorms Kettenschwung sein: `GormSwung` kommt erst am Ende des Schwungs, nicht im Tick des Treffers.
+Letzte Schadensquelle der nicht gewonnenen Läufe: vorher Ghul 114, Geschoss 78, unbekannt 3, Gorm 4, Fledermaus 1; nachher Ghul 18, Geschoss 4, Gorm 4, unbekannt 1. Die Dauer eines Laufs steigt mit (Median je Waffe 50–62 s → 144–215 s), weil er viel weiter kommt. Der eine „unbekannte“ Lauf der Messung (Seed 3, Pflockarmbrust) war Gorms Kettenschwung: `GormSwung` kommt erst am Ende des Schwungs, nicht im Tick des Treffers. Seitdem liest der Bot dafür Gorms sichtbare Haltung und nennt „Gorm (swing)“.
 
 ### Hängende Gegner (`stuck`)
 

@@ -197,7 +197,7 @@ internal sealed class FightMode
             }
 
             play.Tick(bot.Next());
-            lastDamage = DamageSource.Of(world.Events) ?? lastDamage;
+            lastDamage = DamageSource.Of(world) ?? lastDamage;
             if (progress.TicksUnchanged(world) >= StuckTicks)
             {
                 end = FightEnd.Stuck;

@@ -146,8 +146,14 @@ internal static class FightPolicy
 /// <summary>Who dealt the last damage: read from the events of the tick, since a hit names no source.</summary>
 internal static class DamageSource
 {
-    /// <summary>The source of a <see cref="PlayerHit"/> among <paramref name="events"/> (one tick), or null without one.</summary>
-    public static string? Of(IEnumerable<GameEvent> events)
+    /// <summary>The source of a hit of the tick <paramref name="world"/> has just played, or null without one.</summary>
+    public static string? Of(GameWorld world) => Of(world.Events, world.Gorm is { State: GormState.Swinging });
+
+    /// <summary>
+    /// The source of a <see cref="PlayerHit"/> among <paramref name="events"/> (one tick), or null without one.
+    /// <paramref name="gormSwinging"/>: Gorm's chain is in the air, which the game reports only when the swing is over.
+    /// </summary>
+    public static string? Of(IEnumerable<GameEvent> events, bool gormSwinging = false)
     {
         var list = events.ToList();
         if (!list.OfType<PlayerHit>().Any())
@@ -163,7 +169,7 @@ internal static class DamageSource
             }
         }
 
-        return "unknown";
+        return gormSwinging ? "Gorm (swing)" : "unknown";
     }
 
     // One line per source: a new one is a new line here. The order matters only where two land in one tick.

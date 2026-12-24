@@ -162,6 +162,25 @@ public class FightMovesTests
     }
 
     [Fact]
+    public void GormsSwingingChain_IsNamed_AtTheTickItHits()
+    {
+        var world = GormHallWorld(balance: Sturdy);
+        EnterGormHall(world);
+        var play = new Play(world, new Report(), "test");
+
+        // The player stands still until the chain catches him.
+        for (var tick = 0; tick < 120 * 60 && !(world.Gorm!.State == GormState.Swinging && world.Events.OfType<PlayerHit>().Any()); tick++)
+        {
+            play.Tick(Core.Input.PlayerInput.None);
+        }
+
+        // The game reports the swing only when it is over: the tick of the hit names no source.
+        Assert.Single(world.Events.OfType<PlayerHit>());
+        Assert.Empty(world.Events.OfType<GormSwung>());
+        Assert.Equal("Gorm (swing)", DamageSource.Of(world));
+    }
+
+    [Fact]
     public void TheCryptWardenInSight_IsATarget()
     {
         var (world, _) = Hall(Kind.Warden, Sturdy, 3);
