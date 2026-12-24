@@ -10,6 +10,7 @@ using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Presentation;
 
 internal class StartupHook
 {
@@ -119,8 +120,9 @@ internal static class Scenes
     // The chest is opened before the first picture; lid, light and reveal run in the clip.
     private static PhotoSetup ChestScene(PhotoStudio studio)
     {
-        var world = studio.ChestRevealing(ItemTier.Legendary, -Chest.TotalOpeningTicks(false));
-        return Reported(world, Chest.TotalOpeningTicks(false) + 240, _ => PlayerInput.None);
+        var world = studio.ChestRevealing(ItemTier.Vampiric, -Chest.TotalOpeningTicks(false));
+        var ticks = Chest.TotalOpeningTicks(false) + ChestReveal.TotalTicks(ItemTier.Vampiric) + 60;
+        return Reported(world, ticks, _ => PlayerInput.None);
     }
 
     // Gorm's fight from the player's place, who cannot die and shoots now and then.
