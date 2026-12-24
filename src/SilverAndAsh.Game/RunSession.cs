@@ -79,6 +79,7 @@ internal sealed class RunSession
         ScreenEffects = new ScreenEffects(Player.Id);
         Notices = new EventNotices(Player.Id);
         ComboFlashes = new ComboFlashes(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
     }
 
@@ -170,6 +171,9 @@ internal sealed class RunSession
 
     /// <summary>The flashes of combo hits (issue #1016).</summary>
     public ComboFlashes ComboFlashes { get; private set; }
+
+    /// <summary>The marks of the combo beside the crosshair (issue #1017).</summary>
+    public ComboCrosshair ComboCrosshair { get; private set; }
 
     public EquipmentCard EquipmentCard { get; private set; }
 
@@ -279,6 +283,7 @@ internal sealed class RunSession
         ScreenEffects = new ScreenEffects(Player.Id);
         Notices = new EventNotices(Player.Id);
         ComboFlashes = new ComboFlashes(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
     }

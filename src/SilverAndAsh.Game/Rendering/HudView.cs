@@ -188,11 +188,6 @@ internal sealed class HudView : IDisposable
             DrawWeaponTile(model.Kind, model.Place, model.Area);
         }
 
-        if (picture.ComboSign is { } sign)
-        {
-            ComboSignView.Draw(sign.NextHand, sign.Area.X, sign.Area.Y);
-        }
-
         // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
         // reload comes on (issue #389); its left column is the light front edge.
         var veilColor = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha);

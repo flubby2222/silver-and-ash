@@ -185,7 +185,7 @@ public sealed class PhotoStudio
     public GameWorld BeforeGorm(float metres, int maxHealth) =>
         BeforeGorm(metres, Balance with { Player = Balance.Player with { MaxHealth = maxHealth } });
 
-    private GameWorld BeforeGorm(float metres, Balance balance)
+    internal GameWorld BeforeGorm(float metres, Balance balance)
     {
         var (generated, room) = FirstRoom(RoomKind.Boss);
         var level = generated.Level;

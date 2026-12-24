@@ -97,6 +97,17 @@ public sealed partial class GameWorld
     public WeaponHand? ComboHand(int targetId, int playerId) =>
         ComboIsOn ? _combo.WaitsFor(targetId, playerId, Ticks) : null;
 
+    /// <summary>
+    /// The combo chance of player <paramref name="playerId"/> at the enemy he struck last, with its time left; null
+    /// without one (<see cref="WeaponCombo.ChanceAt"/>). Changes nothing; the marks beside the crosshair show it.
+    /// </summary>
+    public ComboChance? ComboChanceOf(int playerId) => ComboIsOn ? _combo.ChanceAt(playerId, Ticks, IsAliveTarget) : null;
+
+    // A dead enemy is no chance any more; a dummy lies down instead of dying.
+    private bool IsAliveTarget(int targetId) =>
+        Targets.FirstOrDefault(target => target.Id == targetId) is { } found
+        && (found is IEnemy enemy ? !enemy.IsDead : found.IsHittable);
+
     // Issue #1015: told once after the attack has struck, so a swing through three enemies says "three", not "two, three".
     private void ReportMultiKill(AttackKills kills, Player attacker)
     {

@@ -12,8 +12,8 @@ public sealed record ComboSign(int EnemyId, EnemyClass Class, Vector3 Anchor, fl
 
 /// <summary>
 /// Which enemies carry a combo sign and where it stands: under the life bar, at its right end, beside the gem of an elite.
-/// The boss's sign stands under his bar in the HUD (<see cref="HudLayout"/>). Core decides, the game only draws
-/// (<c>ComboSignView</c>).
+/// The boss's sign stands under his bar in the HUD (<see cref="HudLayout"/>). The sign was rejected and is no longer
+/// drawn (issue #1017, the marks beside the crosshair replace it); this layout goes together with its tests.
 /// </summary>
 public static class ComboSignLayout
 {

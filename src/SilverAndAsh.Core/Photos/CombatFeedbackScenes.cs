@@ -58,10 +58,51 @@ internal static class CombatFeedbackScenes
         new("feedback-kills", "Two, three and five ghouls killed with one swing each, turning right in between: the message over the crosshair, the last with a level up at the same time (issues #1015, #1017).", Kills),
         new("feedback-combo", "The combo of both hands five times in a row, blade then pistol and pistol then blade: the combo sign while the ghoul is ready, the flash on the hit (issue #1016).", Combo),
         .. SignProbe(),
+        .. CrosshairProbe(),
     ];
 
-    // Film segments for the choice between the two versions of the combo sign (issue #1016), one version per run
-    // (ComboSignView). They go when the choice is made.
+    /// <summary>The ticks of the swings and of the shots of the films of the marks beside the crosshair.</summary>
+    public static readonly (int[] Swings, int[] Shots) MarkHits = ([12, 132, 184], [48, 96]);
+
+    // Films of the marks beside the crosshair (issue #1017), one version per run (ComboCrosshairView): blade then pistol,
+    // pistol then blade, and a last hit whose chance runs out.
+    private static MotionScene[] CrosshairProbe() =>
+    [
+        new("combo-mark-ghoul", "Marks beside the crosshair: a ghoul, blade then pistol, pistol then blade, then a chance that runs out.",
+            studio => Marked(Lone(studio, ComboDistance, studio.Balance))),
+        new("combo-mark-strong", "Marks beside the crosshair: a stronger ghoul with its gem, the same hits.",
+            studio => Marked(Lone(studio, ComboDistance, studio.WithStrongGhouls()))),
+        new("combo-mark-gorm", "Marks beside the crosshair: Gorm, the same hits.", MarkedGorm),
+        new("combo-mark-hints", "Marks beside the crosshair with the reload hint under it: a pistol with one round.", MarkedWithHint),
+    ];
+
+    private static PhotoSetup Marked(GameWorld world) =>
+        Strikes(world, MarkHits.Swings[^1] + 120, MarkHits.Swings, MarkHits.Shots);
+
+    // Gorm stands still and never attacks, close enough for the blade.
+    private static PhotoSetup MarkedGorm(PhotoStudio studio)
+    {
+        var passive = studio.Balance with
+        {
+            Gorm = studio.Balance.Gorm with { Speed = 0, NearRange = 0.1f, FarRange = 0.2f, ChaseThrowTime = 0 },
+        };
+        var world = studio.BeforeGorm(5f, passive);
+        var player = world.Player;
+        var away = world.Gorm!.Body.Position - player.Position;
+        Place(world.Gorm, player, MathF.Atan2(away.X, away.Z), 2.6f);
+        var body = world.Gorm.Body;
+        PhotoStudio.Face(player, body.Position + new Vector3(0f, body.Height * 0.4f, 0f));
+        return Marked(world);
+    }
+
+    private static PhotoSetup MarkedWithHint(PhotoStudio studio)
+    {
+        var balance = studio.Balance with { Pistol = studio.Balance.Pistol with { MagazineSize = 1 } };
+        return Strikes(Lone(studio, ComboDistance, balance), 200, [50, 90], [12]);
+    }
+
+    // Film segments of the rejected combo sign (issue #1016). The sign is no longer drawn; the scenes go together with
+    // the tests that name them.
     private static MotionScene[] SignProbe() =>
     [
         new("combo-sign-3m", "Probe of the combo sign: a ghoul 3 m away, shot once.", studio => ShotOnce(studio, 3f)),
@@ -99,6 +140,12 @@ internal static class CombatFeedbackScenes
             },
         };
     }
+
+    private static PhotoSetup Strikes(GameWorld world, int ticks, int[] swings, int[] shots) => new(world)
+    {
+        Ticks = ticks,
+        Input = tick => PlayerInput.None with { Melee = swings.Contains(tick), Shoot = shots.Contains(tick) },
+    };
 
     // The player stands, swings at tick `swing` (not at all for null) and shoots at the ticks `shots`.
     private static PhotoSetup Strikes(GameWorld world, int ticks, int? swing, int[] shots) => new(world)

@@ -115,6 +115,7 @@ public class MotionSceneTests
             "feedback-kills", "feedback-combo", // issues #1015, #1017
             "combo-sign-3m", "combo-sign-6m", "combo-sign-9m", "combo-sign-strong", "combo-sign-status", "combo-sign-gorm",
             "combo-sign-off", // probe of the combo sign (issue #1016), goes with the rejected version
+            "combo-mark-ghoul", "combo-mark-strong", "combo-mark-gorm", "combo-mark-hints", // issue #1017
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

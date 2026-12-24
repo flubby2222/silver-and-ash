@@ -3,6 +3,12 @@ using System.Collections.Immutable;
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
+/// The open chance of a combo at the enemy a player struck last (issue #1017): the hand whose hit would be critical now
+/// and for how many more ticks, out of the ticks of the whole window.
+/// </summary>
+public readonly record struct ComboChance(WeaponHand NextHand, int TicksLeft, int WindowTicks);
+
+/// <summary>
 /// The combo of both hands (issue #1016): a player who hits a target with one hand - melee or ranged - and then, within
 /// <see cref="ComboBalance.Window"/>, with the other, deals a critical hit with that second one
 /// (<see cref="ComboBonus"/>). The bonus hit uses the mark up: the next bonus needs a fresh hit and then the other hand
@@ -22,6 +28,12 @@ internal sealed class WeaponCombo(ComboBalance values)
 
     // The open mark of a player on a target: the hand of the player's last hit on it and the tick it landed.
     private readonly Dictionary<(int TargetId, int PlayerId), (WeaponHand Hand, long Tick)> _marks = [];
+
+    // The targets of each player's latest hits, all from one tick, in the order struck: whose chance the crosshair shows.
+    private readonly Dictionary<int, (long Tick, List<int> Targets)> _latest = [];
+
+    /// <summary>The hand <paramref name="weapon"/> belongs to; null for the pulses of a flame.</summary>
+    public static WeaponHand? HandOf(Weapon weapon) => Hands.TryGetValue(weapon, out var hand) ? hand : null;
 
     /// <summary>
     /// Would a hit with <paramref name="weapon"/> in <paramref name="tick"/> be the second hit of a combo? The player
@@ -45,6 +57,13 @@ internal sealed class WeaponCombo(ComboBalance values)
             return false;
         }
 
+        if (!_latest.TryGetValue(playerId, out var latest) || latest.Tick != tick)
+        {
+            _latest[playerId] = latest = (tick, []);
+        }
+
+        latest.Targets.Add(targetId);
+
         if (Completes(targetId, playerId, weapon, tick))
         {
             _marks.Remove((targetId, playerId));
@@ -64,4 +83,28 @@ internal sealed class WeaponCombo(ComboBalance values)
         _marks.TryGetValue((targetId, playerId), out var mark) && tick + 1 - mark.Tick <= _windowTicks
             ? mark.Hand == WeaponHand.Melee ? WeaponHand.Ranged : WeaponHand.Melee
             : null;
+
+    /// <summary>
+    /// The chance at the enemy the player struck last, seen after <paramref name="tick"/>: null if that enemy is dead
+    /// (<paramref name="isAlive"/>), its mark is used up or its window has ended - an older mark on another enemy is not
+    /// taken instead. Of one swing through several enemies the first that still carries the chance counts.
+    /// </summary>
+    public ComboChance? ChanceAt(int playerId, long tick, Func<int, bool> isAlive)
+    {
+        if (!_latest.TryGetValue(playerId, out var latest))
+        {
+            return null;
+        }
+
+        foreach (var targetId in latest.Targets)
+        {
+            if (WaitsFor(targetId, playerId, tick) is { } next && isAlive(targetId))
+            {
+                var left = (int)(_marks[(targetId, playerId)].Tick + _windowTicks - tick);
+                return new ComboChance(next, left, _windowTicks);
+            }
+        }
+
+        return null;
+    }
 }

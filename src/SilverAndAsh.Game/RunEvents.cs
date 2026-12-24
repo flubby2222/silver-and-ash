@@ -51,6 +51,7 @@ internal sealed class RunEvents
             session.ScreenEffects.OnEvent(gameEvent);
             session.Notices.OnEvent(gameEvent);
             session.ComboFlashes.OnEvent(gameEvent);
+            session.ComboCrosshair.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
         }
@@ -72,6 +73,7 @@ internal sealed class RunEvents
             // The messages and combo flashes count in ticks too, and wait with the world.
             session.Notices.Tick();
             session.ComboFlashes.Tick();
+            session.ComboCrosshair.Tick();
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).

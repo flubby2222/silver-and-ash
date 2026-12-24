@@ -39,6 +39,8 @@ Außerhalb der Ecken:
 
 **Statuseffekte:** Über dem Kopf höchstens drei Zeilen mit der Restzeit, am Körper die Form des Effekts; siehe [Statuseffekte](statuseffekte.md).
 
+**Kombo beider Hände:** Neben dem Fadenkreuz steht nach einem Treffer für die Dauer des Kombo-Fensters eine kleine Marke auf der Seite der Hand, die jetzt dran ist (links Nahkampf, rechts Schusswaffe); sie hängt nicht am Lebensbalken und bleibt auch mit abgeschalteten Balken; siehe [Waffen](waffen.md#kombo-beider-hände-ist-so).
+
 ## Ausrüstung ansehen: Karte und Werte (ist so)
 
 Schaut ein Spieler ein Ausrüstungsstück in Reichweite an, stehen links seine Karte und rechts die eigenen Werte ([GearFocus.cs](../../src/SilverAndAsh.Core/Presentation/GearFocus.cs), [GearView.cs](../../src/SilverAndAsh.Game/Rendering/GearView.cs)). Beides verschwindet beim Wegschauen.
