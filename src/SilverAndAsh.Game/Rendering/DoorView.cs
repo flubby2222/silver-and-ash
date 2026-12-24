@@ -156,6 +156,15 @@ internal sealed class DoorView : IDisposable
 
             var turn = Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Side));
 
+            // PROBE (#1539): the gate instead of the locked door, its lock side (+z) towards the clip's player at -z.
+            if (door.Kind == DoorKind.Locked && GateProbe.Draft is { } draft && Frames(door, surfaces, textures) is ({ } gateFront, { } gateBack))
+            {
+                var feet = Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
+                GateProbe.Draw(draft, feet);
+                DrawFrame(gateFront, gateBack, feet);
+                continue;
+            }
+
             if (door.Kind == DoorKind.Cracked)
             {
                 DrawCrackedWall(door, turn, centre, size.Y, depth, surfaces, textures);

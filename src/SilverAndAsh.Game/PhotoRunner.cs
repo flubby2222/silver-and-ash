@@ -273,6 +273,7 @@ internal sealed class PhotoRunner
     // What the game does after every tick of a scene: read the events, age the views, count the seconds.
     private void AfterTick()
     {
+        Rendering.GateProbe.Ticks++;
         readEvents();
         updateViews(SimulationClock.SecondsPerTick);
         session.Seconds += SimulationClock.SecondsPerTick;
@@ -350,6 +351,7 @@ internal sealed class PhotoRunner
             var setup = clip.Build(studio);
             session.StartScene(setup);
             session.StartRoarFromState();
+            Rendering.GateProbe.Ticks = 0;
             var clipFolder = Path.Combine(photos.Folder, clip.Name);
             Directory.CreateDirectory(clipFolder);
             foreach (var old in Directory.EnumerateFiles(clipFolder, "frame-*.png"))

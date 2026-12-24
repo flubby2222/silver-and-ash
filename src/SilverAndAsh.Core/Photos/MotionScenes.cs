@@ -199,6 +199,8 @@ public static class MotionScenes
         Slam("gorm-slam-far-b", 14, TextureVariant.B, "from afar on floor B"),
         Slam("gorm-slam-far-c", 14, TextureVariant.C, "from afar on floor C, the cobbles (in the game never in a boss room)"),
         DoorOpening("door-normal-opening", DoorKind.Normal, "A wooden double door 6 m away, seen from the front"),
+        GateScene("gate-front", behind: false),   // PROBE (#1539)
+        GateScene("gate-back", behind: true),
         DoorOpening("door-boss-opening", DoorKind.Boss, "The boss door 6 m away, seen from the front"),
         new("stairs-rising", "The spiral staircase rising in the boss room after Gorm's death, seen from 6 m: the whole rise until it stands and its lamp is lit (issue #300).",
             studio => new PhotoSetup(studio.AfterGorm(6f))
@@ -326,6 +328,21 @@ public static class MotionScenes
         PhotoStudio.Face(world.Player, target);
         return new PhotoSetup(world) { Ticks = ShowroomColumnCycle.StandTicks - 6 + ColumnDust.Ticks, ShowsOnlyTheWorld = true };
     }
+
+    // PROBE (#1539, not for main): the barred gate (drawn in place of a locked door, see GateProbe), from the player's
+    // side 3 m before it, or obliquely from behind it, into which the leaf swings.
+    private static MotionScene GateScene(string name, bool behind) =>
+        new(name, "The barred gate opens (probe #1539).",
+            studio =>
+            {
+                var world = studio.DoorHall(DoorKind.Locked, open: true);
+                var door = world.Doors[0];
+                var middle = (door.BoxMin + door.BoxMax) / 2f;
+                var feet = new Vector3(middle.X, door.BoxMin.Y, middle.Z);
+                world.Player.PlaceAt(feet + (behind ? new Vector3(1.2f, 0f, 3.7f) : new Vector3(0f, 0f, -3.1f)));
+                PhotoStudio.Face(world.Player, feet + (behind ? new Vector3(-0.35f, 1.25f, 0.5f) : new Vector3(0f, 1.2f, 0f)));
+                return new PhotoSetup(world) { Ticks = 12 + 194 + 30 };
+            }, FrameEvery: 1);
 
     // The door of `kind` opened by the player (F, as in the game, before the first tick - see PhotoStudio.DoorHall):
     // its whole swing and a little rest after it.
