@@ -1,0 +1,12 @@
+EV 0 GhoulNoticed
+EV 20 ShotFired
+EV 20 GhoulHit 0 35 -
+EV 20 TargetHitBy Pistol -
+EV 46 MeleeChargeStarted
+EV 47 MeleeSwung
+EV 47 GhoulHit 0 80 CRIT
+EV 47 TargetHitBy Blade -
+EV 48 GhoulWindUp
+EV 78 PlayerHit
+EV 78 GhoulStruck
+EV 114 GhoulWindUp

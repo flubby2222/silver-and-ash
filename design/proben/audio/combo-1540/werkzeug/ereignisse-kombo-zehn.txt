@@ -1,0 +1,71 @@
+EV 0 GhoulNoticed
+EV 20 ShotFired
+EV 20 GhoulHit 0 35 -
+EV 20 TargetHitBy Pistol -
+EV 34 MeleeChargeStarted
+EV 35 MeleeSwung
+EV 35 GhoulHit 0 80 CRIT
+EV 35 TargetHitBy Blade -
+EV 64 ShotFired
+EV 64 GhoulHit 0 35 -
+EV 64 TargetHitBy Pistol -
+EV 78 MeleeChargeStarted
+EV 79 MeleeSwung
+EV 79 GhoulHit 0 80 CRIT
+EV 79 TargetHitBy Blade -
+EV 108 ShotFired
+EV 108 GhoulHit 0 35 -
+EV 108 TargetHitBy Pistol -
+EV 122 MeleeChargeStarted
+EV 123 MeleeSwung
+EV 123 GhoulHit 0 80 CRIT
+EV 123 TargetHitBy Blade -
+EV 152 ShotFired
+EV 152 GhoulHit 0 35 -
+EV 152 TargetHitBy Pistol -
+EV 166 MeleeChargeStarted
+EV 167 MeleeSwung
+EV 167 GhoulHit 0 80 CRIT
+EV 167 TargetHitBy Blade -
+EV 196 ShotFired
+EV 196 GhoulHit 0 35 -
+EV 196 TargetHitBy Pistol -
+EV 210 MeleeChargeStarted
+EV 211 MeleeSwung
+EV 211 GhoulHit 0 80 CRIT
+EV 211 TargetHitBy Blade -
+EV 240 MeleeChargeStarted
+EV 241 MeleeSwung
+EV 241 GhoulHit 0 40 -
+EV 241 TargetHitBy Blade -
+EV 254 ShotFired
+EV 254 GhoulHit 0 70 CRIT
+EV 254 TargetHitBy Pistol -
+EV 284 MeleeChargeStarted
+EV 285 MeleeSwung
+EV 285 GhoulHit 0 40 -
+EV 285 TargetHitBy Blade -
+EV 298 ShotFired
+EV 298 GhoulHit 0 70 CRIT
+EV 298 TargetHitBy Pistol -
+EV 328 MeleeChargeStarted
+EV 329 MeleeSwung
+EV 329 GhoulHit 0 40 -
+EV 329 TargetHitBy Blade -
+EV 342 ShotFired
+EV 342 GhoulHit 0 70 CRIT
+EV 342 TargetHitBy Pistol -
+EV 372 MeleeChargeStarted
+EV 373 MeleeSwung
+EV 373 GhoulHit 0 40 -
+EV 373 TargetHitBy Blade -
+EV 386 ShotFired
+EV 386 GhoulHit 0 70 CRIT
+EV 386 TargetHitBy Pistol -
+EV 416 MeleeChargeStarted
+EV 417 MeleeSwung
+EV 417 GhoulHit 0 40 -
+EV 417 TargetHitBy Blade -
+EV 430 ShotFired
+EV 430 GhoulHit 0 70 CRIT
+EV 430 TargetHitBy Pistol -

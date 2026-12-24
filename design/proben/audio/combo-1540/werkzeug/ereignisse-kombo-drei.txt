@@ -1,0 +1,19 @@
+EV 0 GhoulNoticed
+EV 0 GhoulNoticed
+EV 0 GhoulNoticed
+EV 40 MeleeChargeStarted
+EV 41 MeleeSwung
+EV 41 GhoulHit 0 40 -
+EV 41 TargetHitBy Blade -
+EV 41 GhoulDied
+EV 41 ExperienceGained
+EV 41 GhoulHit 1 40 -
+EV 41 TargetHitBy Blade -
+EV 41 GhoulDied
+EV 41 ExperienceGained
+EV 41 GhoulHit 2 40 -
+EV 41 TargetHitBy Blade -
+EV 41 GhoulDied
+EV 41 ExperienceGained
+EV 41 SilverDropped
+EV 41 SilverDropped
