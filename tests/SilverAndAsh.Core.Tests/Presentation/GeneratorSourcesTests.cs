@@ -40,10 +40,12 @@ public class GeneratorSourcesTests
         ["holzverbau.py"] = "kit for design samples",
         ["kartenbild.py"] = "reads its own renders",
         ["kartenbild_blatt.py"] = "sheet of pictures for judging",
+        ["nachtextur_blatt.py"] = "sheet of pictures for judging",
         ["pillar_kit.py"] = "library; the generators that use it note the sources",
         ["psx.py"] = "library",
         ["silhouetten.py"] = "sheet of pictures for judging",
         ["teleporter.py"] = "reads its own renders",
+        ["waffen_ansichten.py"] = "sheet of pictures for judging",
     };
 
     [Theory]
