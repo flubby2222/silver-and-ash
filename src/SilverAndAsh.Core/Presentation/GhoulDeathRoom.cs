@@ -4,10 +4,10 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// Keeps a dying ghoul out of the walls (issue #1264). The falls know nothing of the room: next to a wall, head and hands
-/// would come to lie inside it. So the whole body is moved by one flat way out, worked out once at death from the fall as it will
-/// be played, and taken over the first ticks - it then slides less far, or a little back. Only for the picture: the ghoul's own
-/// place does not change. No randomness, no static state.
+/// Keeps a dying ghoul out of the walls and of every solid of the level (issues #1264, #1501). The falls know nothing of the
+/// room: next to a wall, head and hands would come to lie inside it. So the whole body is moved by one flat way out, worked out
+/// once at death from the fall as it will be played, and taken over the first ticks - it then slides less far, or a little back.
+/// Only for the picture: the ghoul's own place does not change. No randomness, no static state.
 /// </summary>
 public static class GhoulDeathRoom
 {
@@ -30,13 +30,13 @@ public static class GhoulDeathRoom
         return x * x * (3f - (2f * x));
     }
 
-    /// <summary>The flat way in metres that keeps <paramref name="fall"/> out of the walls, drawn with <paramref name="placeAt"/> (size, facing, place) in a tick.</summary>
+    /// <summary>The flat way in metres that keeps <paramref name="fall"/> out of the stone, drawn with <paramref name="placeAt"/> (size, facing, place) in a tick.</summary>
     public static Vector3 WayOut(Level level, GhoulDeathPlay fall, Func<int, Matrix4x4> placeAt)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(fall);
         ArgumentNullException.ThrowIfNull(placeAt);
-        var points = new List<Vector2>();
+        var points = new List<Vector3>();
         var frames = new Matrix4x4[GhoulPose.Parts.Count];
         for (var tick = FreeFrom; tick < GhoulDeathTable.Samples; tick += Every)
         {
@@ -45,11 +45,10 @@ public static class GhoulDeathRoom
             for (var part = 0; part < frames.Length; part++)
             {
                 var toWorld = frames[part] * place;
-                var last = Vector2.Zero;
+                var last = Vector3.Zero;
                 for (var i = 0; i < fall.Points[part].Length; i++)
                 {
-                    var at = Vector3.Transform(fall.Points[part][i], toWorld);
-                    var point = new Vector2(at.X, at.Z);
+                    var point = Vector3.Transform(fall.Points[part][i], toWorld);
                     points.Add(point);
 
                     // Also half way between two corners: a corner of the wall or a column can stick in between them.
@@ -63,22 +62,33 @@ public static class GhoulDeathRoom
             }
         }
 
-        var way = WayOut(level, new(placeAt(0).M41, placeAt(0).M43), points);
+        var way = WayOut(level, placeAt(0).Translation, points);
         return new(way.X, 0f, way.Y);
     }
 
-    /// <summary>The way that brings all <paramref name="points"/> (seen from above) out of the walls, columns and stairs, towards <paramref name="feet"/>.</summary>
-    public static Vector2 WayOut(Level level, Vector2 feet, IReadOnlyList<Vector2> points)
+    /// <summary>
+    /// The flat way that brings all <paramref name="points"/> out of the walls and of every solid of the level
+    /// (<see cref="Level.Solids"/>), towards <paramref name="feet"/> - where the ghoul stands, on its floor. A point over a
+    /// solid or in its opening is free. It is pushed out of walls, columns and stairs; if a point then lies in another solid,
+    /// or the feet would be pushed through one, <see cref="GhoulDeathPlace"/> looks for a place.
+    /// </summary>
+    public static Vector2 WayOut(Level level, Vector3 feet, IReadOnlyList<Vector3> points)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(points);
+        return GhoulDeathPlace.Clear(level, feet, points, Pushed(level, new(feet.X, feet.Z), points));
+    }
+
+    // The way the pushes out of walls, columns and stairs leave it, seen from above.
+    private static Vector2 Pushed(Level level, Vector2 feet, IReadOnlyList<Vector3> points)
+    {
         var way = Vector2.Zero;
         for (var round = 0; round < 8; round++)
         {
             var (deepest, step) = (0.0005f, Vector2.Zero);
-            foreach (var point in points)
+            for (var i = 0; i < points.Count; i++)
             {
-                var needed = OutOf(level, feet, point + way);
+                var needed = OutOf(level, feet, new Vector2(points[i].X, points[i].Z) + way);
                 if (needed.LengthSquared() > deepest * deepest)
                 {
                     (deepest, step) = (needed.Length(), needed);

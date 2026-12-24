@@ -10,7 +10,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// The dying ghouls of a run as the game shows them (issue #1480). The tests play the world tick by tick and feed the deaths as the
 /// game does: the events after every tick, then one frame - with the hit-stop of a real blow and the crawl the ghoul really had.
 /// </summary>
-public class GhoulDeathsTests
+public partial class GhoulDeathsTests
 {
     private const int Seed = 7;
 
@@ -26,7 +26,7 @@ public class GhoulDeathsTests
         private readonly Dictionary<int, (float Phase, float Crawl)> _gait = [];
         private readonly GhoulStrikes _strikes = new();
 
-        public Shown(string map, GhoulDeathTable? table, bool strong = false, int seed = Seed)
+        public Shown(string map, GhoulDeathTable? table, bool strong = false, int seed = Seed, IReadOnlyList<LevelDoor>? doors = null)
         {
             var variant = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = strong ? 1f : 0f, ChancePerStep = 0f, MaxChance = strong ? 1f : 0f };
             var balance = Balance.Default with
@@ -34,7 +34,7 @@ public class GhoulDeathsTests
                 Ghoul = Balance.Default.Ghoul with { MaxHealth = 1 },
                 Variants = Balance.Default.Variants with { Ghoul = variant },
             };
-            World = new GameWorld(LevelParser.Parse(map), seed, balance);
+            World = new GameWorld(LevelParser.Parse(map), seed, balance, doors);
             Deaths = new GhoulDeaths(table, seed);
             _hold = new HitStop(World.Player.Id, HitStopSettings.Default);
         }
