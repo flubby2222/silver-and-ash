@@ -73,7 +73,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         switch (gameEvent)
         {
             case GormHit { Kind: DamageKind.Strike } hit:
-                _flash = 1f;
+                _flash = 1f + (AxeSwingProbe.HitDelaySeconds / FlashSeconds);   // PROBE issue #1103: above 1 = the edge is still on its way
                 _flashIsCritical = hit.Critical;
                 break;
             case GormDied:
@@ -138,7 +138,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             }
         });
 
-        var flashing = _flash > 0f;
+        var flashing = _flash is > 0f and <= 1f;
         _body = flashing
             ? (_flashIsCritical ? CriticalFlashColor : FlashColor, _flash)
             : StatusView.Tint(StatusLooks.TintOf(gorm));

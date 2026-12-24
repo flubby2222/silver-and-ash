@@ -21,8 +21,15 @@ internal sealed class AxeStrikeProbe
     // The accepted rest pose as the same twelve numbers (printed by hieb.py).
     private static readonly float[] Rest = [-0.156f, -0.12630667f, 0.32372937f, 15f, 0f, 0f, 29.8231f, -0.21f, -0.135f, -0.125f, 1f, 0f];
 
-    private static readonly Vector3 Shoulder = new(-0.40f, -0.65f, -0.20f);
-    private static readonly Vector3 ForearmAxis = Vector3.Normalize(new(-0.01960491f, -0.91123341f, -0.41142353f));   // file, from its pivot to its end
+    // File, from the forearm's pivot to its end: the bent sleeve of club_hand.glb, or the straight one of round 5 (AXT_AERMEL).
+    private static readonly Vector3 ForearmAxis = AxeSwingProbe.SleevePath is null
+        ? Vector3.Normalize(new(-0.01960491f, -0.91123341f, -0.41142353f))
+        : -Vector3.UnitZ;
+
+    // Where the long part of the sleeve points, and how far cuff and long part bend (free, stop; degrees). Round 5 has them in the file ("gelenk").
+    private readonly Vector3 _shoulder = new(-0.40f, -0.65f, -0.20f);
+    private readonly (float Free, float Stop) _wristBend = (25f, 50f);
+    private readonly (float Free, float Stop) _armBend = (10f, 25f);
     private static readonly Vector3 WristInCuff = new(0f, 0f, -0.015f);
 
     private readonly record struct Step(float Until, string Travel, string Turn, float[] Pose);
@@ -42,6 +49,14 @@ internal sealed class AxeStrikeProbe
         _restSleeve = restSleeve;
         using var json = JsonDocument.Parse(File.ReadAllText(file));
         var strike = json.RootElement.GetProperty(name);
+        if (strike.TryGetProperty("gelenk", out var joints))
+        {
+            var numbers = (string key) => joints.GetProperty(key).EnumerateArray().Select(v => v.GetSingle()).ToArray();
+            _wristBend = (numbers("knick")[0], numbers("knick")[1]);
+            _armBend = (numbers("arm")[0], numbers("arm")[1]);
+            _shoulder = new Vector3(numbers("schulter"));
+        }
+
         _drawn = Pose(strike.GetProperty("halten"));
         _quick = Steps(strike.GetProperty("schnell"));
         _charged = Steps(strike.GetProperty("geladen"));
@@ -62,11 +77,11 @@ internal sealed class AxeStrikeProbe
         // The sleeve model bends 66 degrees behind the cuff; the roll turns it about the cuff so the arm comes from the shoulder.
         var sleeve = Matrix4x4.CreateRotationZ(Radians(p[11])) * unit *
             Matrix4x4.CreateTranslation(-wrist) *
-            Turn(straight, new Vector3(p[7], p[8], p[9]) - wrist, 25f, 50f) *
+            Turn(straight, new Vector3(p[7], p[8], p[9]) - wrist, _wristBend.Free, _wristBend.Stop) *
             Matrix4x4.CreateTranslation(wrist);
 
         Matrix4x4.Invert(sleeve, out var toFile);
-        var forearm = Turn(ForearmAxis, Vector3.Transform(Shoulder, toFile) - forearmPivot, 10f, 25f);
+        var forearm = Turn(ForearmAxis, Vector3.Transform(_shoulder, toFile) - forearmPivot, _armBend.Free, _armBend.Stop);
         var nearer = Matrix4x4.CreateScale(p[10]);
         return (unit * nearer, sleeve * nearer, forearm);
     }

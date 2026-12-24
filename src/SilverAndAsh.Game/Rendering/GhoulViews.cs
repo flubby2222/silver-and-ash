@@ -55,6 +55,13 @@ internal sealed class GhoulAnimations(bool tableGait = true)
         switch (gameEvent)
         {
             case GhoulHit { Kind: DamageKind.Strike } hit:
+                // PROBE issue #1103, not for main: the reaction waits until the edge arrives.
+                if (AxeSwingProbe.HitDelaySeconds > 0f)
+                {
+                    (StateOf(hit.GhoulId).Waiting, StateOf(hit.GhoulId).Wait) = (HitReaction.Struck(hit.Critical), AxeSwingProbe.HitDelaySeconds);
+                    break;
+                }
+
                 StateOf(hit.GhoulId).Reaction = HitReaction.Struck(hit.Critical);
                 break;
             case GhoulDied died:
@@ -75,6 +82,27 @@ internal sealed class GhoulAnimations(bool tableGait = true)
             state.Seconds = seconds;
             state.Lunge = MathF.Max(0f, state.Lunge - seconds / LungeSeconds);
             state.Reaction = state.Reaction.After(seconds);
+            // PROBE issue #1103: a ghoul killed at the start of the swing stands until the edge arrives; the flash fades
+            // through the hold of the hit (real time), only the jerk is held with the pose.
+            if (AxeSwingProbe.HitDelaySeconds > 0f)
+            {
+                var real = hold.SecondsFor(-1);
+                state.Reaction = state.Reaction with { Flash = MathF.Max(0f, state.Reaction.Flash - ((real - seconds) / HitReaction.FlashSeconds)) };
+                if (state.Waiting is { } waiting)
+                {
+                    state.Wait -= real;
+                    if (state.Wait <= 0.001f)
+                    {
+                        (state.Reaction, state.Waiting) = (waiting, null);
+                    }
+                    else if (state.IsDead)
+                    {
+                        state.Seconds = 0f;
+                        continue;
+                    }
+                }
+            }
+
             if (state.IsDead)
             {
                 state.Collapse = MathF.Min(1f, state.Collapse + seconds / CollapseSeconds);
@@ -127,6 +155,11 @@ internal sealed class GhoulAnimation
 
     /// <summary>The flash and jerk of the last hit (<see cref="HitReaction"/>, shared with the crypt warden).</summary>
     public HitReaction Reaction { get; set; }
+
+    /// <summary>PROBE issue #1103: a reaction whose weapon is still on its way, and the seconds left.</summary>
+    public HitReaction? Waiting { get; set; }
+
+    public float Wait { get; set; }
 
     /// <summary>1 right after a hit, falling to 0.</summary>
     public float Flash => Reaction.Flash;

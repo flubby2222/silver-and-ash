@@ -39,6 +39,15 @@ internal static class AxeSwingProbe
 
     public static string? ModelPath => ModelFile;
 
+    /// <summary>Round 5: the straight sleeve for the axe alone (AXT_AERMEL), or null for the sleeve of the club.</summary>
+    public static string? SleevePath { get; } = Environment.GetEnvironmentVariable("AXT_AERMEL");
+
+    /// <summary>
+    /// Round 5, AXT_LEUCHTEN=spaet: how long the picture keeps a melee hit of the axe to itself (flash, jerk, fall) until
+    /// the edge arrives; 0 = as in the game today, at the start of the swing.
+    /// </summary>
+    public static float HitDelaySeconds { get; } = Environment.GetEnvironmentVariable("AXT_LEUCHTEN") == "spaet" ? (8.4f / 60f) : 0f;
+
     public static bool Active => ModelFile is not null;
 
     public static bool Logs => LogFile is not null;

@@ -109,7 +109,7 @@ internal sealed class WeaponModels : IDisposable
             // PROBE issue #1103, not for main: the axe with the fist from outside assets/ (its own models.sha256 beside it).
             var weaponFile = kind == WeaponKind.HuntersAxe && AxeSwingProbe.ModelPath is { } probe ? probe : Path.Combine(directory, files.Weapon);
             var weapon = TexturedModel.TryLoad(weaponFile, files.Parts, log);
-            var hand = TexturedModel.TryLoad(Path.Combine(directory, files.Hand), WeaponPose.HandParts, log);
+            var hand = TexturedModel.TryLoad(kind == WeaponKind.HuntersAxe && AxeSwingProbe.SleevePath is { } straight ? straight : Path.Combine(directory, files.Hand), WeaponPose.HandParts, log);
             var strike = files.StrikeWeapon is { } strikeFile
                 ? TexturedModel.TryLoad(Path.Combine(directory, strikeFile), files.Parts, log)
                 : null;
