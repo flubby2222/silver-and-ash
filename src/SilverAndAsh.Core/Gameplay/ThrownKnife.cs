@@ -163,16 +163,19 @@ internal sealed class ThrownKnives
     /// One tick of flight for every knife. Each flies its stretch of this tick as a line: the nearest thing on it stops
     /// the knife - a target of <paramref name="targets"/> that can be hit (then <paramref name="strike"/> deals the
     /// damage; if it says the hit did not count, the knife flies on through) or the stone of <paramref name="level"/>.
+    /// <paramref name="spentIn"/> may take a knife that met the level (a prop that breaks, issue #1443): then it is gone.
     /// A knife that may still glance off (<see cref="ThrownBalance.Ricochets"/>, issue #822) does not stick in stone: it
     /// flies the rest of its stretch mirrored, reported as <see cref="KnifeRicocheted"/>.
     /// What sticks is reported as <see cref="KnifeStuck"/>, in stone also as <see cref="BulletImpact"/>. Afterwards the
     /// knives in targets that can no longer be hit - or have lost the shot body they stick in - are gone.
     /// </summary>
-    public void Move(Level level, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike, ICollection<GameEvent> events)
+    public void Move(
+        Level level, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike, ICollection<GameEvent> events,
+        Func<ThrownKnife, RayHit, bool>? spentIn = null)
     {
         foreach (var knife in _flying)
         {
-            if (Fly(knife, level, targets, strike, events) is not var (stuck, stone))
+            if (Fly(knife, level, targets, strike, events, spentIn) is not var (stuck, stone))
             {
                 continue;
             }
@@ -273,7 +276,8 @@ internal sealed class ThrownKnives
     // reported in `events`). Returns the knife as it sticks - with the stone it sticks in, if it is no target - or null
     // if it still flies (or its range is used up).
     private static (StuckKnife Knife, RayHit? Stone)? Fly(
-        ThrownKnife knife, Level level, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike, ICollection<GameEvent> events)
+        ThrownKnife knife, Level level, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike, ICollection<GameEvent> events,
+        Func<ThrownKnife, RayHit, bool>? spentIn)
     {
         knife.PreviousPosition = knife.Position;
         var stretch = MathF.Min(knife.Speed * SimulationClock.SecondsPerTick, knife.RangeLeft);
@@ -297,6 +301,13 @@ internal sealed class ThrownKnives
             }
 
             knife.Position = wall.Point;
+            if (spentIn?.Invoke(knife, wall) == true)
+            {
+                // It is used up in what it met: nothing sticks.
+                knife.RangeLeft = 0f;
+                return null;
+            }
+
             if (!GlancesOff(knife, wall))
             {
                 return (new StuckKnife(knife.Id, knife.Weapon, null, wall.Point, knife.Direction), wall);

@@ -58,6 +58,9 @@ public sealed partial class GameWorld
 
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
         RecordForCombo(struck, swing.Weapon, attacker);
+
+        // After the targets: a prop still guards what stands behind it from the very blow that breaks it.
+        StrikePropsWithMelee(swing, attacker);
     }
 
     // Issue #1016: which targets a player hit with which hand, and when.

@@ -1,0 +1,177 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>
+/// The props of this world (issue #1443): the hits they take from the players' weapons - never from an enemy -, how they
+/// break, what silver they held and how what stood on them falls. All of it happens within a tick.
+/// </summary>
+public sealed partial class GameWorld
+{
+    // A bullet or a knife ends just in front of the surface it met; this far further on lies inside the prop.
+    private const float IntoSurface = 0.002f;
+
+    private readonly List<PropPiece> _props = [];
+
+    /// <summary>Every prop of the level with its state: standing, damaged, broken or falling. Their ids are their places here.</summary>
+    public IReadOnlyList<PropPiece> Props => _props;
+
+    // Issue #1443: one piece for every prop, and what silver it holds - planned now, in the order of the level, so that the
+    // same seed gives the same silver in whatever order they are broken.
+    private void PlanProps(int seed)
+    {
+        var random = SeedStreams.Start(SeedStream.PropSilver, seed);
+        var values = Balance.Props;
+        foreach (var prop in _standingLevel.Props)
+        {
+            var found = random.NextDouble() < values.SilverChance;
+            var silver = random.Next(values.SilverMin, values.SilverMax + 1);
+            var hits = prop.Kind.Breaks ? values.HitsToBreak.Of(prop.Kind) : int.MaxValue;
+            _props.Add(new PropPiece(_props.Count, prop, hits, found && prop.Kind.Breaks ? silver : 0));
+        }
+    }
+
+    // The piece that stands as this prop, if it can be broken.
+    private PropPiece? BreakableAt(Prop prop) =>
+        _props.FirstOrDefault(piece => piece.IsStanding && piece.Prop.Kind.Breaks && piece.Prop == prop);
+
+    // The breakable prop in whose body a shot or a knife ended, coming along `direction`.
+    private PropPiece? PropStruckAt(Vector3 point, Vector3 direction)
+    {
+        var inside = point + (direction * IntoSurface);
+        var prop = Level.Props.FirstOrDefault(candidate => candidate.Kind.Breaks && candidate.Contains(inside));
+        return prop is null ? null : BreakableAt(prop);
+    }
+
+    /// <summary>
+    /// A swing of <paramref name="attacker"/> hits every prop it reaches once - of those that stand on one another only
+    /// one, the one aimed at: otherwise a wide blow would take a whole stack at once and nothing would ever fall.
+    /// </summary>
+    private void StrikePropsWithMelee(MeleeSwung swing, Player attacker)
+    {
+        var values = Balance.Melee(swing.Weapon);
+        var forward = Vector3.Normalize(swing.Direction);
+        var reached = new List<(PropPiece Piece, Vector3 Spot)>();
+        foreach (var piece in _props.Where(piece => piece.IsStanding && piece.Prop.Kind.Breaks))
+        {
+            if (PropStrike.Reaches(Level, swing.Origin, forward, piece.Prop, values, out var spot))
+            {
+                reached.Add((piece, spot));
+            }
+        }
+
+        foreach (var (piece, spot) in OnePerStack(reached, swing.Origin, forward))
+        {
+            StrikeProp(piece, spot, forward, swing.Weapon, attacker);
+        }
+    }
+
+    // Of each group of props standing on one another the one aimed at: the first the line of sight enters, else the one
+    // closest to it by angle.
+    private static List<(PropPiece Piece, Vector3 Spot)> OnePerStack(List<(PropPiece Piece, Vector3 Spot)> reached, Vector3 eye, Vector3 forward)
+    {
+        var groups = new List<List<(PropPiece Piece, Vector3 Spot)>>();
+        foreach (var hit in reached)
+        {
+            var joined = groups.Where(group => group.Any(other =>
+                PropStrike.RestsOn(hit.Piece.Prop, other.Piece.Prop) || PropStrike.RestsOn(other.Piece.Prop, hit.Piece.Prop))).ToList();
+            var merged = joined.SelectMany(group => group).Append(hit).ToList();
+            groups.RemoveAll(joined.Contains);
+            groups.Add(merged);
+        }
+
+        return groups.Select(group => group
+                .OrderBy(hit => PropStrike.AimedAt(eye, forward, hit.Piece.Prop) ?? float.MaxValue)
+                .ThenByDescending(hit => Vector3.Dot(forward, Vector3.Normalize(Middle(hit.Piece.Prop) - eye)))
+                .First())
+            .OrderBy(hit => hit.Piece.Id)
+            .ToList();
+    }
+
+    private static Vector3 Middle(Prop prop) => new(prop.Centre.X, (prop.Foot + prop.Top) / 2f, prop.Centre.Y);
+
+    /// <summary>One hit of <paramref name="weapon"/> on a standing prop, at <paramref name="spot"/>, along <paramref name="direction"/>.</summary>
+    private void StrikeProp(PropPiece piece, Vector3 spot, Vector3 direction, WeaponKind weapon, Player attacker)
+    {
+        // Already gone in this tick (two knives at once, say).
+        if (!piece.IsStanding)
+        {
+            return;
+        }
+
+        piece.Mark(spot, direction, weapon, Ticks);
+        if (piece.Condition == PropCondition.Broken)
+        {
+            BreakProp(piece, spot, weapon, attacker);
+            return;
+        }
+
+        _events.Add(new PropDamaged(piece.Id, attacker.Id, piece.Prop, spot, piece.HitDirection, weapon, piece.Hits) { Place = spot });
+    }
+
+    // It leaves the level for good, gives its silver, and what stood on it starts to fall.
+    private void BreakProp(PropPiece piece, Vector3 spot, WeaponKind weapon, Player attacker)
+    {
+        var prop = piece.Prop;
+        RemoveProp(prop);
+        _events.Add(new PropBroken(piece.Id, attacker.Id, prop, spot, piece.HitDirection, weapon) { Place = spot });
+        Drop(LootKind.Silver, piece.Silver, new Vector3(prop.Centre.X, prop.Foot, prop.Centre.Y));
+        StartFalls(piece.HitDirection);
+    }
+
+    // Everything that stands on nothing now - and then what stood on that - leaves the level and falls.
+    private void StartFalls(Vector3 blow)
+    {
+        while (_props.FirstOrDefault(piece => piece.IsStanding && !IsSupported(piece.Prop)) is { } piece)
+        {
+            var from = piece.Prop;
+            RemoveProp(from);
+            var values = Balance.Props;
+            var to = PropLanding.Of(Level, from, blow, values.FallDistance, BodiesInTheWayOfAFall(), FallingTargets(), DoorCells());
+            var fall = new PropFall(
+                from, to, Ticks, SimulationClock.SecondsToTicks(values.FallDelay), SimulationClock.SecondsToTicks(values.FallTime));
+            piece.Fall = fall;
+            _events.Add(new PropFalling(piece.Id, fall) { Place = new Vector3(from.Centre.X, from.Foot, from.Centre.Y) });
+        }
+    }
+
+    private bool IsSupported(Prop prop)
+    {
+        var (x, z) = Level.ToGrid(prop.Centre.X, prop.Centre.Y);
+        return prop.Foot <= Level.CellCenter(x, z).Y + IntoSurface || Level.Props.Any(other => PropStrike.RestsOn(prop, other));
+    }
+
+    private List<CylinderBody> BodiesInTheWayOfAFall() => Players.Select(player => player.Body)
+        .Concat(Targets.Where(target => target.IsHittable).Select(target => target.Body))
+        .Concat(StandingChests.Select(chest => chest.RoundBody))
+        .Concat(WellBodies)
+        .ToList();
+
+    private List<Prop> FallingTargets() => _props.Where(piece => piece.Fall is not null).Select(piece => piece.Fall!.Value.To).ToList();
+
+    private HashSet<(int X, int Z)> DoorCells() => _doors.SelectMany(door => door.Cells).Select(cell => (cell.X, cell.Z)).ToHashSet();
+
+    // The falls that are over: the prop stands again, where it came down.
+    private void LandFallingProps()
+    {
+        foreach (var piece in _props.Where(piece => piece.Fall is { } fall && Ticks >= fall.LandTick).ToList())
+        {
+            var to = piece.Fall!.Value.To;
+            var (x, z) = Level.ToGrid(to.Centre.X, to.Centre.Y);
+            var floor = Level.CellCenter(x, z).Y;
+
+            // What it was to come down on may be gone by now.
+            if (to.Foot > floor && !Level.Props.Any(other => PropStrike.RestsOn(to, other)))
+            {
+                to = PropLanding.StraightDown(Level, to, []);
+            }
+
+            piece.Prop = to;
+            piece.Fall = null;
+            PlaceProp(to);
+            _events.Add(new PropLanded(piece.Id, to) { Place = new Vector3(to.Centre.X, to.Foot, to.Centre.Y) });
+        }
+    }
+}

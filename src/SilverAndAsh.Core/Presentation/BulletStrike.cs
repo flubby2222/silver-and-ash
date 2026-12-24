@@ -492,10 +492,13 @@ public sealed class BulletStrikes
         }
     }
 
-    /// <summary>A game event: a bullet impact of a weapon that makes a strike puts one at the place of the hit; everything else is ignored.</summary>
+    /// <summary>
+    /// A game event: a bullet impact of a weapon that makes a strike puts one at the place of the hit; everything else is
+    /// ignored - also a hit on a prop that breaks (issue #1443): a hole would hang in the air where it stood.
+    /// </summary>
     public void OnEvent(GameEvent gameEvent)
     {
-        if (gameEvent is BulletImpact impact && Makes(impact.Weapon))
+        if (gameEvent is BulletImpact { PropId: null } impact && Makes(impact.Weapon))
         {
             _strikes.Add(new BulletStrike(impact.Point, impact.Normal, SeedFor(impact.Point, _made++)));
             if (_strikes.Count > MaxStrikes)

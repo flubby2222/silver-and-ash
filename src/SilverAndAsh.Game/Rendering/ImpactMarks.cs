@@ -35,7 +35,7 @@ internal sealed class ImpactMarks
     public void OnEvent(GameEvent gameEvent)
     {
         // A bullet's strike is drawn by BulletStrikeView (issue #858); only the stake and the knife keep their mark here.
-        if (gameEvent is BulletImpact impact && !BulletStrikes.Makes(impact.Weapon))
+        if (gameEvent is BulletImpact { PropId: null } impact && !BulletStrikes.Makes(impact.Weapon))
         {
             if (_marks.Count == MaxMarks)
             {
