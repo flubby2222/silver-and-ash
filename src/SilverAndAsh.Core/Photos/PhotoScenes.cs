@@ -730,6 +730,11 @@ public static class PhotoScenes
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
             }),
+        new("map-doors", "The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).",
+            studio => new PhotoSetup(studio.MappedRun())
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
+            }),
         new("menu-title", "The title screen: Start, Settings, Quit (issue #349).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Title }),
         new("menu-pause", "The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).",
