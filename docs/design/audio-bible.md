@@ -56,6 +56,19 @@ Aus dem Urteil des Menschen zu Hörprobe 1 und aus der Recherche. Die Regeln 1 u
 
 Noch nicht entschieden, Vorschlag aus der Recherche: erkennbare Einzelereignisse (Tropfen, Poltern) nicht fest in die Ambiente-Schleife einbauen, sondern vom Spiel einzeln abspielen lassen. Das ist eine Code-Aufgabe und gehört zu v0.15.
 
+## Zuordnung der Prop-Klänge
+
+Stand 2026-12-24, noch nichts eingebaut. Dateien unter `design/proben/audio/prop-klang2-1523/`, Streuungen in `runde-2/`.
+
+| Stück | Vorgang | Klang |
+|---|---|---|
+| Sarkophag, Statue, Altar | Treffer | Stein A (`stein-1` bis `-4`) |
+| Hängekette, Kerkerkette | Klirren/Treffer | Stein A (`stein-1` bis `-4`), kein eigener Kettenklang |
+| Sargstapel, Fasshaufen | zerbricht | Sargstapel A (`sargstapel-1` bis `-4`) |
+| Strohbett | zerfällt | Stroh B (`stroh-1` bis `-4`) |
+| Käfig, Kohlebecken | Treffer | Eisen A (`eisen-1` bis `-4`) |
+| Gittertür | aufschließen, aufschwingen | Richtung neu A; Fassung aus `runde-3/` noch offen |
+
 ## Technischer Rahmen
 
 Vorläufig, bis die erste Hörprobe und die Einbindung zeigen, was trägt:
@@ -126,4 +139,5 @@ Hier trägt die Leitung nach jeder Hörprobe ein, was der Mensch gesagt hat – 
 | 31 | 2026-12-19 | Bossmusik im Spiel (`musik-boss-r43.ogg`), tickende Spur (#1255) | „Tick oder so ist im stück noch zu dominant (alle samples vorlegen lassen zum identifizieren) > etwas runter schrauben“; nach den Einzelspuren: „Hat“ und „−6 dB“; zur 6-dB-Fassung: „nochmal -3db“; zur 9-dB-Fassung: „Passt, einbauen“ | Im Boss-Stück war die Hi-Hat als dominantes Ticken zu laut; abgenommen wurde sie 9 dB leiser als in der Fassung vom 2026-12-17 (Stück gesamt −23,2 statt −23,0 LUFS). *Vorschlag des Audiodesigners, vorläufig, nicht vom Menschen bestätigt:* Regelmäßige helle Schlagspuren in neuen Stücken eher leise ansetzen. Fand sich der Verursacher nicht, half eine Hörprobe aller Einzelspuren (gleiche Stelle, gleicher Pegel) |
 | 32 | 2026-12-23 | Gegenstände zerbrechen: Fass, Eimer und Stuhl, Urne, Kürbis, je vier Streuungen (Hörprobe auf `chore/zerbrechen-klang-1458`, Issue #1458, Einbau #1443) | „Passen so“; danach: „an den sounds soll sich für die anderen prop sounds orientiert werden.“ | Regel 9 oben: Die Klänge sind der Maßstab für alle weiteren Prop-Klänge |
 | 33 | 2026-12-24 | Prop-Klänge: Stein-Treffer, Sargstapel, Stroh, Eisen-Treffer, Kette, Gittertür, je A und B (Film `design/proben/audio/prop-klang2-1523/hoerprobe-prop-klang2.mp4`, Issue #1523) | „Zur Hörprobe: Steintreffer A, Sargstapel A, Strohbett B, Eisentreffer A, Kettenklirren A, Gittertür sollte eher quitschend und metallisch sein - nacharbeiten, Stein mit Klingentreffer A“ | Angenommen: `stein-a`, `sargstapel-a`, `stroh-b`, `eisen-a`, `kette-a` (`design/proben/audio/prop-klang2-1523/`); je vier Streuungen liegen in `runde-2/`, noch nicht eingebaut. `stein-a` trägt auch zusammen mit dem Klingentreffer. Die Gittertür quietscht (gleitende Tonhöhe aus Haft-Gleit-Schwingung) und schlägt metallisch an, Stäbe klingen und scheppern nach; dumpfes Ächzen und Schleifen auf Stein sind dafür zu wenig. *Deutung des Audiodesigners:* Bei Metall ist ein hörbarer Ton erlaubt (`eisen-a` mit 31 dB Einzelton angenommen). Die neue Gittertür (`runde-2/`) ist noch ungehört |
+| 34 | 2026-12-24 | Gittertür Runde 2 (neu A und B, `prop-klang2-1523/runde-2/`), Kettenklirren, Fasshaufen (Props-Paket 5, #1521) | „Zu Gittertür. Wir nehmen A, Das quitschen soll aber etwas abgedumpft werden und gleichmäßiger, vllt auch länger, sein. Ich glaube das kettenklirren nehmen wir raus und fügen einfach steintreffer ein. Ist simpler und besser zu verstehen. Der sound passt auch nicht so ganz.“ Und: „Sound für den Fasshaufen wird der selbe, wie für die Särge.“ | (1) Gittertür: Richtung neu A (ein durchgehendes Quietschen, metallischer Anschlag); Quietschen gedämpft und ruhig in Tonhöhe und Lautstärke. Ob länger, entscheidet Runde 3 (A1/A2, ungehört). (2) Ketten haben keinen eigenen Klang: Sie nehmen den Stein-Treffer `stein-a`; `kette-a`, `kette-b` und `kette-1` bis `-4` sind abgelehnt und bleiben nur als Option auf dem Branch. (3) Der Fasshaufen nimmt `sargstapel-a`. Einfach und verständlich geht vor eigenem Material-Klang |
 | – | 2026-11-16 | Pistole, Klinge, Schritte | kein Urteil | Schweigen ist keine Zustimmung; Hörprobe 2 fragt ausdrücklich danach |
