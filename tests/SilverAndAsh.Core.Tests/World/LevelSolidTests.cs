@@ -64,6 +64,27 @@ public class LevelSolidTests
     }
 
     [Theory]
+    [InlineData("the second column", 2f, 7f, 2.5f)]
+    [InlineData("the staircase", 10f, 7f, 1.8f)]
+    [InlineData("the portal's buttress", 4.14f, 2.5f, 2.26f)]
+    public void A_ray_gets_the_normal_of_the_solid_it_hit_though_another_stands_first_in_the_list(string hitSolid, float x, float z, float distance)
+    {
+        // The first column stands aside of all three rays; its own outward direction there is another one.
+        var first = new Column(10f, 2f);
+        var high = Cell.Floor with { CeilingHeight = BossPortalShape.Height };
+        var level = LevelParser.Parse("P.....\n......\n......\n......\n......\n......")
+            .WithCells(Enumerable.Range(0, 6).SelectMany(cellX => Enumerable.Range(0, 6).Select(cellZ => (cellX, cellZ, high))))
+            .WithSolids([first, new Column(2f, 10f), new StairsBody(10f, 10f), new BossPortal(6f, 6f, 0f, PassesAlongZ: true)]);
+        Assert.Equal(first, level.Solids[0]);
+
+        var hit = Raycast.AgainstLevel(level, new Vector3(x, 1.6f, z), Vector3.UnitZ, 8f);
+
+        Assert.True(hit is not null, $"the ray at {hitSolid} hit nothing");
+        Assert.Equal(distance, hit.Value.Distance, 0.012f);
+        Assert.True(Vector3.Distance(-Vector3.UnitZ, hit.Value.Normal) < 0.001f, $"{hitSolid}: the normal is {hit.Value.Normal}");
+    }
+
+    [Theory]
     [InlineData(Step)]
     [InlineData(float.PositiveInfinity)]   // a flier
     public void A_body_in_it_overlaps_at_every_height_and_one_beside_it_does_not(float stepHeight)

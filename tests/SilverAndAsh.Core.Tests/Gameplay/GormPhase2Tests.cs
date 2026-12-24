@@ -38,10 +38,11 @@ public class GormPhase2Tests
     /// <summary>Gorm and one player facing each other, ticked together.</summary>
     private sealed class Duel
     {
-        public Duel(float distance, Balance? balance = null, Level? level = null, int seed = 1, IReadOnlySet<(int X, int Z)>? arena = null)
+        public Duel(float distance, Balance? balance = null, Level? level = null, int seed = 1, IReadOnlySet<(int X, int Z)>? arena = null, ColumnWear? wear = null)
         {
             Level = level ?? Hall();
             Balance = balance ?? Tough;
+            Wear = wear;
             Player = new Player(Level, new Random(0), balance: Balance);
             Gorm = new Gorm(9, Player.Position + new Vector3(0f, 0f, distance), new Random(seed), -Vector3.UnitZ, Balance, arena);
         }
@@ -49,6 +50,8 @@ public class GormPhase2Tests
         public Level Level { get; }
 
         public Balance Balance { get; }
+
+        public ColumnWear? Wear { get; }
 
         public Player Player { get; }
 
@@ -61,7 +64,7 @@ public class GormPhase2Tests
             Player.Tick(input);
             Events.AddRange(Player.Events);
             var events = new List<GameEvent>();
-            Gorm.Act(Level, [Player], [Player.Body], events);
+            Gorm.Act(Level, [Player], [Player.Body], events, columns: Wear);
             Events.AddRange(events);
         }
 
@@ -421,6 +424,32 @@ public class GormPhase2Tests
         Assert.Equal(200, spots.Count);
         Assert.All(spots, spot => Assert.All(columns, column => Assert.True(
             Vector2.Distance(column.Centre, new Vector2(spot.X, spot.Z)) >= Column.Radius, $"A stone fell into the column at {column.Centre}: {spot}.")));
+    }
+
+    /// <summary>
+    /// Issue #694: with the wear of the columns known, as in the game, no stone falls into a standing one - but where one
+    /// has broken the floor is free, also while the level Gorm is given still holds it.
+    /// </summary>
+    [Fact]
+    public void Stones_fall_where_a_column_has_broken_but_never_into_a_standing_one()
+    {
+        var broken = Column.AtCell(6, 3);
+        Column[] standing = [Column.AtCell(8, 3), Column.AtCell(6, 2), Column.AtCell(8, 2), Column.AtCell(7, 1)];
+        var wear = new ColumnWear(hitsToBreak: 1000);
+        wear.Shatter(broken, 1f, []);
+        var balance = NoCharge with { Gorm = NoCharge.Gorm with { StoneCount = 1000 } };
+        var duel = new Duel(3f, balance, Hall().WithColumns([broken, .. standing]), wear: wear);
+        duel.IntoPhase2();
+
+        duel.UntilSlam();
+
+        Assert.Equal([broken], wear.Broken);
+        var spots = duel.StoneSpots();
+        Assert.Equal(1000, spots.Count);
+        Assert.All(standing, column => Assert.Equal(0, StonesIn(column)));
+        Assert.True(StonesIn(broken) >= 5, $"only {StonesIn(broken)} of {spots.Count} stones fell where the column has broken");
+
+        int StonesIn(Column column) => spots.Count(spot => Vector2.Distance(column.Centre, new Vector2(spot.X, spot.Z)) < Column.Radius);
     }
 
     [Fact]
