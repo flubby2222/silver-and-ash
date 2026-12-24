@@ -37,6 +37,12 @@ public sealed record PhotoSetup(GameWorld World)
     public int? BoonPointed { get; init; }
 
     /// <summary>
+    /// With the equipment page open: the first line of the item list in view, as the mouse wheel would leave it (issue
+    /// #976; a photo has no mouse). More than the list has room for is brought back to its end.
+    /// </summary>
+    public int InventoryScroll { get; init; }
+
+    /// <summary>
     /// True for the model probe: the single target stands for a model a designer wants to see under game conditions.
     /// The game may draw it with another view than the placeholder.
     /// </summary>
