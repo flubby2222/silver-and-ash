@@ -151,29 +151,30 @@ public class FightBotTests
     }
 
     // A short real run that is lost: the player is mortal, the run ends by itself, and the same seed gives the same result.
-    // Since issue #1514 the bot gets out of the way of blows and wins seed 1, so the lost run is seed 6.
+    // Since issue #1514 the bot gets out of the way of blows and wins nearly every run: seed 11 with the whip is one of
+    // the two of 200 it loses (seeds 1..40, all five weapons).
     [Fact]
     public void ARun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
         var mode = new FightMode { Balance = Balance };
 
-        var first = mode.Fight(zero, 6, WeaponKind.SilverBlade, new Report());
+        var first = mode.Fight(zero, 11, WeaponKind.Whip, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 6, WeaponKind.SilverBlade, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 11, WeaponKind.Whip, new Report()));
         Assert.Equal(FightEnd.Died, first.End);
     }
 
-    // The other way a run ends (issue #1514): seed 1 is won, the player takes damage on the way, and it repeats as well.
+    // The other way a run ends (issue #1514): seed 4 is won, the player takes damage on the way, and it repeats as well.
     [Fact]
     public void AWonRun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
         var mode = new FightMode { Balance = Balance };
 
-        var first = mode.Fight(zero, 1, WeaponKind.SilverBlade, new Report());
+        var first = mode.Fight(zero, 4, WeaponKind.SilverBlade, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 1, WeaponKind.SilverBlade, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 4, WeaponKind.SilverBlade, new Report()));
         Assert.Equal(FightEnd.Won, first.End);
         Assert.True(first.DamageTaken > 0);
     }
