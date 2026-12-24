@@ -270,10 +270,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
 
         // The stronger ghoul trembles instead of jerking back (issue #1529), on top of its reaction if it has one.
         var shake = tremble.Show(ghoul, recoil.Yaw);
-        if (tremble.Trembles(ghoul))
-        {
-            state.Reaction = state.Reaction with { Flinch = 0f };
-        }
+        state.Reaction = tremble.Still(ghoul, state.Reaction);
 
         // The whole figure: the pose carries it forward, a hit jerks it back and up a little; dead without a fall of its
         // own it sinks and rolls onto its side. Then turned to where it faces and put where it is.
@@ -430,7 +427,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
 
         // Flinch: jerks back and up a little - the stronger ghoul trembles instead (issue #1529). Death: sinks and rolls onto its side.
         var shake = tremble.Show(ghoul, yaw);
-        var flinch = tremble.Trembles(ghoul) ? 0f : state.EasedFlinch;
+        var flinch = tremble.Still(ghoul, state.Reaction).EasedFlinch;
         var collapse = state.EasedCollapse;
         var body =
             Matrix4x4.CreateRotationX(Deg(HitReaction.FlinchPitchDegrees * flinch - 22f * windUp + 14f * lunge)) *

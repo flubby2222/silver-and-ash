@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// <para>
 /// <b>With the hit reaction of the ghoul (#1022):</b> the reaction poses the parts and turns the figure, this only moves the
 /// whole figure, so both show. The shove back is left out when the reaction takes the hit - it has a push of its own, and two
-/// would add up. The old jerk of the figure is off for a figure that trembles (<see cref="Trembles(Ghoul)"/>).
+/// would add up. The old jerk of the figure is off for a figure that trembles (<see cref="Still"/>).
 /// </para>
 /// </summary>
 public sealed class EnemyTremble(TrembleBalance balance)
@@ -70,6 +70,12 @@ public sealed class EnemyTremble(TrembleBalance balance)
         // With nothing to show (both set to 0) the ghoul keeps its old jerk.
         static bool Moves(TrembleStep step) => step is { Ticks: > 0, Ghoul: > 0f };
     }
+
+    /// <summary>
+    /// The flash and jerk of a hit as <paramref name="ghoul"/> shows them: a ghoul that trembles flashes but does not jerk back,
+    /// also while it winds up. Every view of a ghoul asks this.
+    /// </summary>
+    public HitReaction Still(Ghoul ghoul, HitReaction reaction) => Trembles(ghoul) ? reaction with { Flinch = 0f } : reaction;
 
     /// <summary>
     /// How far to move the figure of <paramref name="ghoul"/> in this frame, drawn facing <paramref name="shownYaw"/> (radians

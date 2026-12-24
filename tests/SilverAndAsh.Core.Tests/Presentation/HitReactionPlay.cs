@@ -179,10 +179,7 @@ internal sealed class HitReactionPlay
 
         _tremble.Step(SimulationClock.SecondsPerTick);
         Shake = _tremble.Show(Ghoul, Recoil.Yaw);
-        if (_tremble.Trembles(Ghoul))
-        {
-            _reaction = _reaction with { Flinch = 0f };
-        }
+        _reaction = _tremble.Still(Ghoul, _reaction);
 
         var turns = new Matrix4x4[GhoulPose.Parts.Count];
         posture.Turns(turns);
