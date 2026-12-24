@@ -512,6 +512,55 @@ public class HandComboTests
         Assert.Equal(news, Assert.Single(last, gameEvent => gameEvent is ComboKill or MultiKill));
     }
 
+    [Theory]
+    [MemberData(nameof(CombosAndGroups))]
+    public void The_higher_bonus_also_counts_with_a_boon_and_a_level_up_in_the_middle_of_the_group(int hits, int kills)
+    {
+        var balance = FallingAt(hits);
+        balance = balance with
+        {
+            Blade = balance.Blade with { Range = 30 },
+            Pistol = balance.Pistol with { Pierce = 9 },
+            Boons = balance.Boons with { Offered = Enum.GetValues<Boon>().Length },
+        };
+        var world = AtWardens(kills, balance);
+        var player = world.Player;
+        player.AddExperience(player.ExperienceToNextLevel, []);
+        Assert.True(player.Choose(Boon.Experience, []));
+        List<GameEvent> last = [];
+        for (var hit = 1; hit <= hits; hit++)
+        {
+            if (hit == hits)
+            {
+                // One point short after the first death: the second one levels up.
+                var first = WithBoon(With(HigherBonus(1), Warden));
+                player.AddExperience((int)((player.ExperienceToNextLevel - player.Experience - first - 1) / player.ExperienceMultiplier), []);
+            }
+
+            last = HitWith(world, (hits - hit) % 2 == 0 ? WeaponHand.Ranged : WeaponHand.Melee);
+        }
+
+        // Each death pays what the grown group is owed at the higher bonus of the moment; the boon is rounded per death.
+        var owed = Enumerable.Range(0, kills + 1).Select(count => With(HigherBonus(count), count * Warden)).ToList();
+        var paid = Enumerable.Range(1, kills).Select(count => WithBoon(owed[count] - owed[count - 1]));
+        Assert.Equal(paid, last.OfType<ExperienceGained>().Select(gained => gained.Amount));
+
+        var steps = last.Where(gameEvent => gameEvent is ExperienceGained or LevelUp).ToList();
+        Assert.IsType<LevelUp>(steps[2]);
+
+        var multi = MultiKillRules.Bonus(kills, Balance.Default.Experience);
+        var combo = Tier(hits);
+        GameEvent news = combo > multi ? new ComboKill(player.Id, kills, combo) : new MultiKill(player.Id, kills, multi);
+        Assert.Equal(news, Assert.Single(last, gameEvent => gameEvent is ComboKill or MultiKill));
+
+        float HigherBonus(int count) => MathF.Max(MultiKillRules.Bonus(count, Balance.Default.Experience), Tier(hits));
+    }
+
+    private static float Tier(int hits) => hits >= Combo.SecondTierHits ? Combo.SecondTierBonus : Combo.FirstTierBonus;
+
+    private static int WithBoon(int experience) =>
+        (int)Math.Round(experience * (1 + (decimal)Balance.Default.Boons.Experience), MidpointRounding.AwayFromZero);
+
     [Fact]
     public void The_death_of_the_player_ends_the_combo_and_a_knife_still_in_the_air_starts_none()
     {
