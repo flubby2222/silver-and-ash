@@ -22,10 +22,11 @@ public class CryptWardenLookTests
     // Limit of the warden's models since the probe of issue #1026.
     private const int MaxTriangles = 3000;
 
-    // The eye's field in the 128 x 128 picture: x 96 to 128, rows 32 to 64 of the PNG.
+    // The eye's island in the 128 x 128 picture: x 96 to 108, rows 54 to 64 of the PNG (FIELD in tools/models/warden_r6_auge.py).
+    // Narrowed with the atlas of issue #1455: the rest of the earlier field now holds the shoulder plate and metal fittings.
     private const int EyeX0 = 96;
-    private const int EyeY0 = 32;
-    private const int EyeX1 = 128;
+    private const int EyeY0 = 54;
+    private const int EyeX1 = 108;
     private const int EyeY1 = 64;
 
     [Fact]
