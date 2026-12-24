@@ -24,7 +24,7 @@ public class TeleporterPlacementTests
     private static int Steps((int X, int Z) a, (int X, int Z) b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Z - b.Z));
 
     [Fact]
-    public void Every_level_has_one_teleporter_in_the_start_room_and_one_in_front_of_the_boss_door()
+    public void Every_level_has_one_teleporter_in_the_start_room_one_in_front_of_the_boss_door_and_one_midway()
     {
         Assert.All(Levels.Value, level =>
         {
@@ -35,7 +35,8 @@ public class TeleporterPlacementTests
             var (room, _) = BossGate(level);
             var gate = Assert.Single(teleporters, teleporter => teleporter.Site == TeleporterSite.BossGate);
             Assert.Equal(room.Index, gate.Room);
-            Assert.Equal(2, teleporters.Count);
+            Assert.Single(teleporters, teleporter => teleporter.Site == TeleporterSite.Midway);
+            Assert.Equal(3, teleporters.Count);
         });
     }
 
@@ -68,9 +69,12 @@ public class TeleporterPlacementTests
                 var room = level.Rooms[teleporter.Room];
                 Assert.DoesNotContain(cell, room.ChestSlots ?? []);
                 Assert.True(Steps(cell, start) >= 2, $"seed {level.Seed}: teleporter at {cell} next to the start {start}");
+
+                // The start teleporter stands beside its exit on purpose (issue #979, TeleporterSpotsTests); the others keep clear.
+                var clear = teleporter.Site == TeleporterSite.Start ? 1 : 2;
                 Assert.All(
                     level.Doors.Where(door => door.RoomA == room.Index || door.RoomB == room.Index),
-                    door => Assert.True(Steps(cell, (door.X, door.Z)) >= 2, $"seed {level.Seed}: teleporter at {cell} next to door ({door.X}, {door.Z})"));
+                    door => Assert.True(Steps(cell, (door.X, door.Z)) >= clear, $"seed {level.Seed}: teleporter at {cell} next to door ({door.X}, {door.Z})"));
             });
         });
     }
@@ -189,7 +193,9 @@ public class TeleporterPlacementTests
             Assert.Same(without.Rooms, with.Rooms);
             Assert.Same(without.Doors, with.Doors);
             Assert.Same(without.Chests, with.Chests);
-            Assert.Equal(Catacombs.Build(seed, balance).Teleporters, with.Teleporters);
+
+            // The midway teleporter is added in a step of its own, after the well (issue #979).
+            Assert.Equal(Catacombs.Build(seed, balance).Teleporters!.Where(t => t.Site != TeleporterSite.Midway), with.Teleporters);
         }
     }
 
