@@ -77,6 +77,8 @@ internal sealed class RunSession
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
+        Notices = new EventNotices(Player.Id);
+        ComboFlashes = new ComboFlashes(Player.Id);
         EquipmentCard = new EquipmentCard();
     }
 
@@ -162,6 +164,12 @@ internal sealed class RunSession
     public RoarEffect Roar { get; private set; }
 
     public ScreenEffects ScreenEffects { get; private set; }
+
+    /// <summary>The messages over the crosshair (issues #1015, #1017).</summary>
+    public EventNotices Notices { get; private set; }
+
+    /// <summary>The flashes of combo hits (issue #1016).</summary>
+    public ComboFlashes ComboFlashes { get; private set; }
 
     public EquipmentCard EquipmentCard { get; private set; }
 
@@ -269,6 +277,8 @@ internal sealed class RunSession
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
+        Notices = new EventNotices(Player.Id);
+        ComboFlashes = new ComboFlashes(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
     }

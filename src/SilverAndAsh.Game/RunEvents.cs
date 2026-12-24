@@ -49,6 +49,8 @@ internal sealed class RunEvents
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
+            session.Notices.OnEvent(gameEvent);
+            session.ComboFlashes.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
         }
@@ -65,6 +67,10 @@ internal sealed class RunEvents
         if (worldWentOn)
         {
             session.BatView.Tick(session.GameWorld.Bats);
+
+            // The messages and combo flashes count in ticks too, and wait with the world.
+            session.Notices.Tick();
+            session.ComboFlashes.Tick();
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).

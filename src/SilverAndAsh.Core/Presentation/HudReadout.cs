@@ -10,8 +10,11 @@ namespace SilverAndAsh.Core.Presentation;
 public readonly record struct HudWeapon(WeaponKind? Kind, int? Rounds, bool IsReloading, bool IsSelected, float ReloadProgress = 0f,
     int? MagazineSize = null);
 
-/// <summary>The boss of a running boss fight: his name and how much of his health is left (0 to 1).</summary>
-public readonly record struct HudBoss(string Name, float Health);
+/// <summary>
+/// The boss of a running boss fight: his name, how much of his health is left (0 to 1) and whether he is ready for the
+/// player's combo of both hands (issue #1016; the frame of his bar glows then).
+/// </summary>
+public readonly record struct HudBoss(string Name, float Health, bool ComboReady = false);
 
 /// <summary>
 /// Everything the HUD shows of one player (issue #369), read from the world in one go: fractions from 0 to 1 for the
@@ -75,7 +78,7 @@ public sealed record HudReadout(
         }
 
         var boss = world.IsBossFightOn && world.Gorm is { } gorm
-            ? new HudBoss(Gorm.Name, Fraction(gorm.Health, gorm.MaxHealth))
+            ? new HudBoss(Gorm.Name, Fraction(gorm.Health, gorm.MaxHealth), world.IsComboReady(gorm.Id, player.Id))
             : (HudBoss?)null;
 
         return new HudReadout(

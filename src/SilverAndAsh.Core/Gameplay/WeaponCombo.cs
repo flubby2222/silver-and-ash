@@ -36,21 +36,29 @@ internal sealed class WeaponCombo(ComboBalance values)
     /// <summary>
     /// A swing, shot or knife with <paramref name="weapon"/> struck the target in <paramref name="tick"/>: one that
     /// completed a combo uses the mark up, any other leaves a new one. A flame's pulse leaves everything as it is.
+    /// Returns whether this one completed a combo.
     /// </summary>
-    public void Record(int targetId, int playerId, Weapon weapon, long tick)
+    public bool Record(int targetId, int playerId, Weapon weapon, long tick)
     {
         if (!Hands.TryGetValue(weapon, out var hand))
         {
-            return;
+            return false;
         }
 
         if (Completes(targetId, playerId, weapon, tick))
         {
             _marks.Remove((targetId, playerId));
+            return true;
         }
-        else
-        {
-            _marks[(targetId, playerId)] = (hand, tick);
-        }
+
+        _marks[(targetId, playerId)] = (hand, tick);
+        return false;
     }
+
+    /// <summary>
+    /// Does the player hold an open mark on the target after <paramref name="tick"/>, so that a hit of the other hand in
+    /// the next tick would still complete the combo? What the golden frame of the life bar shows.
+    /// </summary>
+    public bool IsReady(int targetId, int playerId, long tick) =>
+        _marks.TryGetValue((targetId, playerId), out var mark) && tick + 1 - mark.Tick <= _windowTicks;
 }

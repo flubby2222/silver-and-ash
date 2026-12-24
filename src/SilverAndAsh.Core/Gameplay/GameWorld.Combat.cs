@@ -41,12 +41,13 @@ public sealed partial class GameWorld
         ShatterBolts(swing, attacker, values);
 
         var struck = new StruckTargets();
+        var kills = new AttackKills();
         foreach (var target in Targets.Where(target => target.IsHittable).ToList())
         {
             if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
             {
                 // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
-                if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, out var dealt))
+                if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, kills, out var dealt))
                 {
                     struck.Add(target, dealt);
                 }
@@ -58,6 +59,7 @@ public sealed partial class GameWorld
 
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
         RecordForCombo(struck, swing.Weapon, attacker);
+        ReportMultiKill(kills, attacker);
     }
 
     // Issue #1016: which targets a player hit with which hand, and when.
@@ -68,7 +70,31 @@ public sealed partial class GameWorld
     {
         foreach (var target in struck.Targets)
         {
-            _combo.Record(target.Id, attacker.Id, Weapons.ForDamage(weapon), Ticks);
+            // With a multiplier of 1 the combo is switched off: no bonus, so nothing to tell.
+            if (_combo.Record(target.Id, attacker.Id, Weapons.ForDamage(weapon), Ticks) && ComboIsOn)
+            {
+                var body = target.Body;
+                var middle = body.Position + new Vector3(0f, body.Height / 2f, 0f);
+                _events.Add(new ComboLanded(target.Id, attacker.Id, Weapons.ForDamage(weapon)) { Place = middle });
+            }
+        }
+    }
+
+    private bool ComboIsOn => Balance.Combo.DamageMultiplier != 1f;
+
+    /// <summary>
+    /// Is target <paramref name="targetId"/> ready for player <paramref name="playerId"/> to complete the combo of both
+    /// hands (issue #1016) - hit with one hand a moment ago, so a hit of the other one now would be critical? Changes
+    /// nothing; the frame of the life bar shows it.
+    /// </summary>
+    public bool IsComboReady(int targetId, int playerId) => ComboIsOn && _combo.IsReady(targetId, playerId, Ticks);
+
+    // Issue #1015: told once after the attack has struck, so a swing through three enemies says "three", not "two, three".
+    private void ReportMultiKill(AttackKills kills, Player attacker)
+    {
+        if (kills.TakeNews(out var count) && !attacker.IsDead)
+        {
+            _events.Add(new MultiKill(attacker.Id, count, MultiKillRules.Bonus(count, Balance.Experience)));
         }
     }
 
@@ -267,10 +293,11 @@ public sealed partial class GameWorld
     /// <summary>
     /// Turns a hit of <paramref name="attacker"/> into damage with the world's rules and applies it. If it kills an
     /// enemy, the attacker gets that enemy's experience - only the killing hit counts (online co-op: the one who
-    /// finishes it off, not everyone who hit it). Returns whether the hit counted (false in the showroom, or for a
+    /// finishes it off, not everyone who hit it) - and the death counts for the attack's <paramref name="kills"/>
+    /// (the multi-kill bonus, issue #1015). Returns whether the hit counted (false in the showroom, or for a
     /// target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
     /// </summary>
-    private bool Damage(ITarget target, Hit hit, Player attacker, out int dealt)
+    private bool Damage(ITarget target, Hit hit, Player attacker, AttackKills kills, out int dealt)
     {
         dealt = 0;
 
@@ -311,10 +338,9 @@ public sealed partial class GameWorld
             }
         }
 
-        var experience = target is IEnemy { IsDead: true } beaten ? beaten.Experience : 0;
-        if (wasAlive && experience > 0)
+        if (wasAlive && target is IEnemy { IsDead: true } beaten)
         {
-            attacker.AddExperience(experience, _events);
+            attacker.AddExperience(kills.Add(beaten.Experience, Balance.Experience), _events);
         }
 
         // Every kill of an enemy - Gorm, too - heals the one who made it if he carries the Silver Rosary (issue #195).
@@ -409,7 +435,8 @@ public sealed partial class GameWorld
         var source = Players.FirstOrDefault(player => player.Id == flame.SourcePlayerId);
         if (amount > 0 && source is not null)
         {
-            Damage(enemy, new Hit(Weapon.CleansingFlame, HitZone.Body, amount), source, out _);
+            // A death of the flame is no part of any attack (issue #1015): a tally of its own, so it never gets a bonus.
+            Damage(enemy, new Hit(Weapon.CleansingFlame, HitZone.Body, amount), source, new AttackKills(), out _);
         }
     }
 

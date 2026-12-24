@@ -273,6 +273,20 @@ public sealed record ExperienceGained(int PlayerId, int Amount) : GameEvent;
 public sealed record LevelUp(int PlayerId, int Level) : GameEvent;
 
 /// <summary>
+/// One attack of player <paramref name="PlayerId"/> has now killed <paramref name="Kills"/> enemies, two or more; the
+/// experience of all of them counts <paramref name="Bonus"/> more (issue #1015; 0.25 = +25 %). Comes once when the
+/// attack has struck; a thrown volley whose knives land one after the other reports again as the group grows.
+/// </summary>
+public sealed record MultiKill(int PlayerId, int Kills, float Bonus) : GameEvent;
+
+/// <summary>
+/// Player <paramref name="PlayerId"/> completed the combo of both hands on target <paramref name="TargetId"/> with
+/// <paramref name="Weapon"/> (issue #1016): the second hit, critical. Once per attack and target;
+/// <see cref="GameEvent.Place"/> is the middle of the target's body when it was struck.
+/// </summary>
+public sealed record ComboLanded(int TargetId, int PlayerId, Weapon Weapon) : GameEvent;
+
+/// <summary>
 /// Player <paramref name="PlayerId"/> gained a skill point with a level up (issue #502) and now has
 /// <paramref name="Points"/> of them. A kill worth several levels reports each point on its own.
 /// </summary>

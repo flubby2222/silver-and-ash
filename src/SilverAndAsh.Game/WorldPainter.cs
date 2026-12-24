@@ -219,11 +219,13 @@ internal sealed class WorldPainter : IDisposable
         // The health bars over the enemies' heads (issues #1279, #1315), the timers above them.
         var lifeBars = EnemyLifeBarLayout.Of(
             session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position), session.EnemyHealthBars,
-            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift));
+            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift), session.Player.Id);
         EnemyLifeBarView.Draw(lifeBars, camera, picture.Width, picture.Height);
         StatusView.DrawTimers(
             statuses, session.GameWorld.Level, camera, picture.Width, picture.Height,
             lifeBars.ToDictionary(bar => bar.EnemyId, bar => bar.TimerLiftPx));
+
+        ComboFlashView.Draw(session.ComboFlashes.Current, camera, picture.Width, picture.Height);
 
         // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
         if (session.EndSummary is null)

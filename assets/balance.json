@@ -308,6 +308,10 @@
     "ghoul": 30,                        // experience for killing a ghoul (the killing hit counts)
     "bat": 20,                          // for a bat
     "cryptWarden": 60,                  // for a crypt warden
+    // One attack (a swing, a whip crack, a shot with all pellets) that kills several enemies (issue #1015): experience on top for all of them.
+    "doubleKillBonus": 0.25,            // two: +25 %
+    "tripleKillBonus": 0.5,             // three or four: +50 %
+    "multiKillBonus": 0.75,             // five or more: +75 %
     // What each level costs: an entry holds from its level until the next entry. Must start at 0, rise, cost above 0.
     "levelCosts": [
       { "fromLevel": 0, "cost": 270 },  // levels 0 -> 1 up to 9 -> 10: 270 each

@@ -61,6 +61,12 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
+
+    /// <summary>
+    /// The body of the frame that glows gold: the boss's while he is ready for the combo of both hands (issue #1016).
+    /// Null: nothing glows.
+    /// </summary>
+    public HudRect? ComboGlow { get; init; }
 }
 
 /// <summary>
@@ -245,7 +251,7 @@ public sealed class HudLayout
             ArrangeToast(picture, toast, ToastCorner(readout.IsMenuPageOpen, canvas));
         }
 
-        return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils, Models = picture.Models };
+        return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils, Models = picture.Models, ComboGlow = picture.ComboGlow };
     }
 
     /// <summary>
@@ -595,7 +601,9 @@ public sealed class HudLayout
     private void ArrangeBoss(Builder picture, HudBoss boss, HudCanvas canvas, int leftmost)
     {
         var body = _parts["frame_boss"].Body;
-        var ground = picture.Frame("frame_boss", Math.Max((canvas.Width - body.Width) / 2, leftmost), Spacing).Inset(Rim);
+        var placed = picture.Frame("frame_boss", Math.Max((canvas.Width - body.Width) / 2, leftmost), Spacing);
+        var ground = placed.Inset(Rim);
+        picture.ComboGlow = boss.ComboReady ? placed : null;
         var bar = _parts["boss_empty"];
         var name = TextSize(boss.Name, 1);
         var rows = Spread(ground.Y, ground.Height, [name.Height, bar.Height]);
@@ -689,6 +697,8 @@ public sealed class HudLayout
         public List<HudRect> Veils { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
+
+        public HudRect? ComboGlow { get; set; }
 
         // The part with its top left corner at a place of the canvas.
         public HudPlacedPart Part(string name, int x, int y, int? width = null)

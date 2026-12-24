@@ -8,8 +8,9 @@ namespace SilverAndAsh.Core.Presentation;
 /// One health bar over an enemy's head (issues #1279, #1315), read-only like <see cref="EnemyStatusReadout"/>: which enemy,
 /// its class, how much of its life is left, the point just above its head where the bar stands and how far the eye is from
 /// it. The measures in picture pixels come from <see cref="EnemyLifeBarLayout"/> and depend on the class and the distance.
+/// <paramref name="ComboReady"/>: the enemy waits for the hit of the other hand (issue #1016) - the frame glows gold.
 /// </summary>
-public sealed record EnemyLifeBar(int EnemyId, EnemyClass Class, float Share, Vector3 Anchor, float Distance)
+public sealed record EnemyLifeBar(int EnemyId, EnemyClass Class, float Share, Vector3 Anchor, float Distance, bool ComboReady = false)
 {
     /// <summary>Width of the bar in picture pixels at this distance.</summary>
     public int WidthPx => EnemyLifeBarLayout.WidthPx(Class, Distance);
@@ -123,10 +124,12 @@ public static class EnemyLifeBarLayout
     /// <summary>
     /// The same, with the bar standing as high above the head as the timers of the status effects do
     /// (<paramref name="timerLift"/>: enemy id to <see cref="EnemyStatusReadout.TimerLift"/> in metres), so it does not
-    /// cover the sparks of a stun or the flames.
+    /// cover the sparks of a stun or the flames. With <paramref name="comboPlayerId"/> the bars say which enemies are
+    /// ready for that player's combo of both hands (<see cref="GameWorld.IsComboReady"/>).
     /// </summary>
     public static IReadOnlyList<EnemyLifeBar> Of(
-        GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn, IReadOnlyDictionary<int, float>? timerLift)
+        GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn, IReadOnlyDictionary<int, float>? timerLift,
+        int? comboPlayerId = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         var bars = new List<EnemyLifeBar>();
@@ -149,7 +152,8 @@ public static class EnemyLifeBarLayout
             }
 
             var share = enemy.MaxHealth > 0 ? Math.Clamp(enemy.Health / (float)enemy.MaxHealth, 0f, 1f) : 0f;
-            bars.Add(new EnemyLifeBar(enemy.Id, enemy.Class, share, anchor, distance));
+            var ready = comboPlayerId is { } player && world.IsComboReady(enemy.Id, player);
+            bars.Add(new EnemyLifeBar(enemy.Id, enemy.Class, share, anchor, distance, ready));
         }
 
         return bars.OrderByDescending(bar => bar.Distance).ThenBy(bar => bar.EnemyId).ToList();
