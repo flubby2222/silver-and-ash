@@ -2,7 +2,7 @@
 Nebel und 15-Bit-Punktmuster, 854 x 480.
 
 Aufruf: blender --background --python-exit-code 1 --python bilder.py [-- --nur uebersicht,paare,ansichten,raum,bestand]
-        und fuer den Vergleich mit Runde 1: -- --nur runde2 --r1 ORDNER
+        und fuer die Vergleiche: -- --nur runde2 --r1 ORDNER bzw. -- --nur runde3 --r2 ORDNER
 Braucht modell/ (zerbrochen.py). Ziel: blaetter/. TEMP/TMP auf einen freien Ordner setzen.
 """
 import math
@@ -182,6 +182,21 @@ def runde2(r1):
     R.speichern(R.raster([[bilder[0]], [bilder[1]]]), BLATT, "runde2_raum")
 
 
+def runde3(r2):
+    """Regal und Sarg zerbrochen: vorher und nachher von vorn, hinten, Seite und auf 3 m (runde3.png).
+    r2: Ordner mit den Modellen aus Runde 2 (git show 2516fa6a:design/proben/grafik/zerbrochen-1533/modell/<name>.glb)."""
+    zeilen = []
+    for titel, datei, gier, ziel, d, m in (("Regal zerbrochen", "regal_zerbrochen", 12, 0.5, 4.6, 0.5),
+                                           ("Sarg zerbrochen", "sarg_zerbrochen", 25, 0.2, 3.8, 0.18)):
+        for name, ordner in (("vorher", r2), ("nachher", NEU)):
+            zeile = [R.titel(hell(ordner, datei, az, h, d, m, (380, 280)), "%s %s: %s" % (titel, name, t), 14)
+                     for az, h, t in ((0, 16, "vorn"), (180, 16, "hinten"), (90, 16, "Seite"))]
+            nah = spiel(ordner, datei, gier, ziel, 3.0)[130:410, 237:617]
+            zeile.append(R.titel(nah, "%s %s: 3 m, 854 x 480 (Ausschnitt)" % (titel, name), 14))
+            zeilen.append(zeile)
+    R.speichern(R.raster(zeilen), BLATT, "runde3")
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     wahl = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else ["uebersicht", "paare", "ansichten", "raum",
@@ -190,6 +205,9 @@ def main():
     if "runde2" in wahl:
         runde2(os.path.abspath(argv[argv.index("--r1") + 1]))
         wahl = [w for w in wahl if w != "runde2"]
+    if "runde3" in wahl:
+        runde3(os.path.abspath(argv[argv.index("--r2") + 1]))
+        wahl = [w for w in wahl if w != "runde3"]
     for w in wahl:
         {"uebersicht": uebersicht, "paare": paare, "ansichten": ansichten, "raum": raum, "bestand": bestand}[w]()
     shutil.rmtree(TMP, ignore_errors=True)

@@ -2,6 +2,7 @@
 
 Aufruf: blender --background --python tools/models/truemmer_pruefen.py -- --heil ORDNER --kaputt ORDNER
         [--anhang _zerbrochen] [--kontakt 0.005] [--stuetze-spiel 0.12] [--luft 0.30] [--gegenprobe] [--teile]
+        [--ohne-ausnahmen]
 
 Je Paar <name>.glb / <name><anhang>.glb, gemessen in Spielkoordinaten (y nach oben):
 - Zone: kein Eckpunkt ragt waagrecht aus der Huelle (x, z) des heilen Stuecks, nichts ist hoeher als es (1 mm Spiel).
@@ -15,8 +16,10 @@ Je Paar <name>.glb / <name><anhang>.glb, gemessen in Spielkoordinaten (y nach ob
   (kein Brueckenschlag auf zwei Kanten).
   Ein Gefuege gilt als ein Koerper: Teile, die mit derselben Abbildung (auch gemeinsam gekippt oder verzogen) aus dem
   heilen Stueck uebernommen sind oder Reste eines Teils an seinem alten Platz sind und sich beruehren.
---gegenprobe verstellt im Speicher vier Teile (hochheben, hinausschieben, versenken, nur mit dem Ende auf eine Spitze
-legen) und erwartet, dass jede Pruefung anschlaegt. --teile listet je Teil Lage und Beruehrungen (zum Suchen, was schwebt). Ergebnis: letzte Zeile "ERGEBNIS OK" oder "ERGEBNIS FEHLER", Ende mit Code 0 oder 1.
+  Angenommene Befunde stehen mit Stelle, Art, Messwert und Grund in AUSNAHMEN; sie werden gemeldet, zaehlen aber nicht.
+  --ohne-ausnahmen zaehlt sie wieder mit.
+--gegenprobe verstellt im Speicher drei Teile (hochheben, hinausschieben, versenken) und legt ein Pruefbrett nur mit
+dem Ende auf die hoechste Stelle; sie erwartet, dass jede Pruefung anschlaegt. --teile listet je Teil Lage und Beruehrungen (zum Suchen, was schwebt). Ergebnis: letzte Zeile "ERGEBNIS OK" oder "ERGEBNIS FEHLER", Ende mit Code 0 oder 1.
 """
 import glob
 import math
@@ -30,6 +33,32 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import intersect_ray_tri
 
 SPIEL = 0.001
+
+# Bekannte, angenommene Befunde der Pruefung "Stuetze": (Stueck, Anhang) -> [(Mitte des Kastens x, y, z, Art, Messwert,
+# Grund)]. Art: "luft" (Luft unter dem Schwerpunkt) oder "neben" (Schwerpunkt neben der Auflage). Ein Befund gilt nur als
+# bekannt, wenn er an derselben Stelle (0,05 m) sitzt, dieselbe Art hat und nicht groesser ist (0,01 m Spiel); alles
+# andere faellt weiter auf. Nur eintragen, was angesehen und angenommen ist.
+AUSNAHMEN = {
+    ("betbank", "_angeschlagen"): [
+        (0.38, 0.41, 0.04, "luft", 0.382, "rechte Sitzhaelfte: angenagelt, rechtes Ende wie heil an der Wange"),
+        (0.01, 0.89, -0.26, "luft", 0.827, "Pult mit angenagelter Leiste: rechts an der Wange fest, links abgerutscht"),
+    ],
+    ("betbank", "_zerbrochen"): [
+        (0.33, 0.50, -0.34, "luft", 0.301, "loses Lehnenbrett auf zwei Brettkanten (nicht angenagelt), #1533 angenommen"),
+    ],
+    ("karren", "_zerbrochen"): [
+        (0.28, 0.31, 0.66, "neben", 0.232, "Deichselstueck steckt nur am Lager, #1533 angenommen"),
+        (0.38, 0.81, -0.78, "luft", 0.600, "loses Wandbrett auf der Kante eines Sacks, #1533 angenommen"),
+    ],
+    ("sargstapel", "_zerbrochen"): [
+        (-0.58, 0.41, 0.01, "luft", 0.384, "Deckel ueberbrueckt zwei Deckel und eine Wand, #1533 angenommen"),
+    ],
+    ("kistenstapel", "_zerbrochen"): [
+        (-0.29, 0.55, 0.00, "luft", 0.485, "Kistenteile aus sechs Stuecken, #1418 angenommen"),
+        (-0.35, 0.57, -0.20, "luft", 0.551, "einzelnes Teil ueber der Luecke, #1418 angenommen"),
+        (-0.44, 0.48, -0.03, "luft", 0.437, "einzelnes Teil ueber der Luecke, #1418 angenommen"),
+    ],
+}
 
 
 def lade(pfad):
@@ -270,7 +299,7 @@ def luft_darunter(koerper, andere, s):
 
 
 def stuetzen(ecken, alle, heil, kontakt, spiel, luft):
-    """[(Teilnummern, Schwerpunkt, Grund)] aller Koerper, unter deren Schwerpunkt nichts traegt."""
+    """[(Teilnummern, Schwerpunkt, Grund, Art, Messwert)] aller Koerper, unter deren Schwerpunkt nichts traegt."""
     herkunft = gefuege(ecken, alle, heil) if heil else [None] * len(alle)
     gruppen = []
     offen = set(range(len(alle)))
@@ -304,19 +333,29 @@ def stuetzen(ecken, alle, heil, kontakt, spiel, luft):
             punkte += beruehrpunkte(ecken, a, b, kontakt + 0.003)
         s = a["s"]
         if not punkte:
-            aus.append((a["teile"], s, "nichts traegt es"))
+            aus.append((a["teile"], s, "nichts traegt es", "nichts", 0.0))
             continue
         d = abstand((s.x, s.z), umriss([(p.x, p.z) for p in punkte]))
         if d > spiel:
-            aus.append((a["teile"], s, "Schwerpunkt %.3f m neben der Auflage" % d))
+            aus.append((a["teile"], s, "Schwerpunkt %.3f m neben der Auflage" % d, "neben", d))
         elif not a["boden"] and min(p.y for p in punkte) < s.y - 0.01:         # haengen darf, was von oben gehalten ist
             g = luft_darunter(a, andere, s)
             if g > luft:
-                aus.append((a["teile"], s, "%.3f m Luft unter dem Schwerpunkt" % g))
+                aus.append((a["teile"], s, "%.3f m Luft unter dem Schwerpunkt" % g, "luft", g))
     return aus
 
 
-def messen(ecken, alle, zone, kontakt, heil=None, spiel=0.12, luft=0.30):
+def ausnahme(ecken, alle, befund, liste):
+    """Grund der bekannten Ausnahme, die auf den Befund passt, sonst None."""
+    g, _, _, art, wert = befund
+    mitte = [(a + b) / 2 for a, b in huelle([ecken[v] for k in g for v in alle[k][0]])]
+    for x, y, z, a, w, grund in liste:
+        if a == art and wert <= w + 0.01 and math.dist(mitte, (x, y, z)) <= 0.05:
+            return grund
+    return None
+
+
+def messen(ecken, alle, zone, kontakt, heil=None, spiel=0.12, luft=0.30, ausnahmen=()):
     """Kennzahlen und Verstoesse eines Truemmerhaufens."""
     h = huelle(ecken)
     ueber_x = max(0.0, zone[0][0] - h[0][0], h[0][1] - zone[0][1])
@@ -340,11 +379,17 @@ def messen(ecken, alle, zone, kontakt, heil=None, spiel=0.12, luft=0.30):
         fehler.append("Boden")
     if schwebend:
         fehler.append("Auflage")
-    ohne = stuetzen(ecken, alle, heil, kontakt, spiel, luft)
+    ohne, bekannt = [], []
+    for befund in stuetzen(ecken, alle, heil, kontakt, spiel, luft):
+        grund = ausnahme(ecken, alle, befund, ausnahmen)
+        if grund:
+            bekannt.append((befund, grund))
+        else:
+            ohne.append(befund)
     if ohne:
         fehler.append("Stuetze")
     return {"teile": len(alle), "am_boden": am_boden, "schwebend": schwebend, "unten": h[1][0], "hoehe": h[1][1],
-            "ohne": ohne,
+            "ohne": ohne, "bekannt": bekannt,
             "ueber": (ueber_x, ueber_y, ueber_z), "fehler": fehler}
 
 
@@ -370,21 +415,23 @@ def verschoben(ecken, teil, weg):
     return neu
 
 
-def auf_die_spitze(ecken, alle):
-    """Ein liegendes Teil (das breiteste) so verschieben, dass nur sein Ende auf dem hoechsten Punkt der anderen liegt:
-    es beruehrt, aber sein Schwerpunkt haengt in der Luft."""
-    h_alles = huelle(ecken)
-    breite = lambda t: huelle([ecken[v] for v in t[0]])[0]
-    unten = [t for t in alle if max(ecken[v].y for v in t[0]) < h_alles[1][1] / 2] or alle
-    teil = max(unten, key=lambda t: breite(t)[1] - breite(t)[0])
-    spitze = ecken[max((v for t in alle if t is not teil for v in t[0]), key=lambda v: ecken[v].y)]
-    seite = max if spitze.x > 0 else min
-    ende = seite(teil[0], key=lambda v: (ecken[v].x, -ecken[v].y))
-    weg = spitze - ecken[ende] - Vector((0, 0.002, 0))
-    return teil, verschoben(ecken, teil, weg)
+def brett_an_der_spitze(ecken, alle):
+    """Ein Pruefbrett (0,60 x 0,04 x 0,10 m) anfuegen, das nur mit seinem Ende auf der hoechsten Stelle liegt und von
+    dort nach aussen ragt: es beruehrt, aber sein Schwerpunkt haengt in der Luft. Liefert (Teil, Ecken, Teile)."""
+    spitze = max(ecken, key=lambda p: (round(p.y, 3), abs(p.x)))
+    s = 1.0 if spitze.x >= 0 else -1.0
+    xs = sorted((spitze.x - s * 0.02, spitze.x + s * 0.58))
+    ys = (spitze.y - 0.002, spitze.y + 0.038)
+    zs = (spitze.z - 0.05, spitze.z + 0.05)
+    a = len(ecken)
+    neu = list(ecken) + [Vector((x, y, z)) for x in xs for y in ys for z in zs]     # Ecke a + 4 ix + 2 iy + iz
+    seiten = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+    dreiecke = [[a + q[i] for i in d] for q in seiten for d in ((0, 1, 2), (0, 2, 3))]
+    teil = (list(range(a, a + 8)), dreiecke)
+    return teil, neu, alle + [teil]
 
 
-def gegenprobe(name, ecken, alle, zone, kontakt, heil=None, spiel=0.12, luft=0.30):
+def gegenprobe(name, ecken, alle, zone, kontakt, heil=None, spiel=0.12, luft=0.30, ausnahmen=()):
     """Verstellt Teile und verlangt, dass die passende Pruefung anschlaegt."""
     y_min = lambda t: min(ecken[v].y for v in t[0])
     oben = max(alle, key=y_min)
@@ -392,14 +439,15 @@ def gegenprobe(name, ecken, alle, zone, kontakt, heil=None, spiel=0.12, luft=0.3
               ("0,05 m hinausgeschoben", "Zone",
                verschoben(ecken, oben, (zone[0][1] + 0.05 - max(ecken[v].x for v in oben[0]), 0, 0))),
               ("0,05 m versenkt", "Boden", verschoben(ecken, min(alle, key=y_min), (0, -0.05, 0))))
-    teil, gekippt = auf_die_spitze(ecken, alle)
-    faelle += (("nur mit dem Ende aufgelegt", "Stuetze", gekippt),)
+    teil, mit_brett, alle_mit = brett_an_der_spitze(ecken, alle)
+    faelle = [(wie, soll, e, alle) for wie, soll, e in faelle]
+    faelle.append(("Brett nur mit dem Ende", "Stuetze", mit_brett, alle_mit))
     gut = True
-    for wie, soll, e in faelle:
-        m = messen(e, alle, zone, kontakt, heil, spiel, luft)
+    for wie, soll, e, t in faelle:
+        m = messen(e, t, zone, kontakt, heil, spiel, luft, ausnahmen)
         erkannt = soll in m["fehler"]
         if soll == "Stuetze":
-            erkannt = any(alle.index(teil) in g for g, _, _ in m["ohne"])
+            erkannt = any(t.index(teil) in o[0] for o in m["ohne"])
         gut = gut and erkannt
         print("GEGENPROBE %-10s Teil %-27s erwartet %-8s gemeldet %s -> %s" % (
             name, wie, soll, "+".join(m["fehler"]) or "nichts", "erkannt" if erkannt else "NICHT ERKANNT"))
@@ -421,19 +469,22 @@ def main():
         vorlage = (h_ecken, teile(h_ecken, h_dreiecke))
         ecken, dreiecke = lade(pfad)
         alle = teile(ecken, dreiecke)
-        m = messen(ecken, alle, zone, kontakt, vorlage, spiel, luft)
+        liste = () if "--ohne-ausnahmen" in argv else AUSNAHMEN.get((name, anhang), ())
+        m = messen(ecken, alle, zone, kontakt, vorlage, spiel, luft, liste)
         print("MESSUNG " + zeile(name, m, zone))
         if "--teile" in argv:
             auflisten(ecken, alle, kontakt)
         for k, y in m["schwebend"]:
             h = huelle([ecken[v] for v in alle[k][0]])
             print("  schwebt: Teil %d, tiefster Punkt %.3f m, x %.2f..%.2f z %.2f..%.2f" % (k, y, *h[0], *h[2]))
-        for g, sp, warum in m["ohne"]:
+        for (g, _, warum, _, _), grund in m["bekannt"]:
+            print("  bekannt: Teile %s, %s - %s" % (g, warum, grund))
+        for g, sp, warum, _, _ in m["ohne"]:
             h = huelle([ecken[v] for k in g for v in alle[k][0]])
             print("  ohne Stuetze: Teile %s, x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f: %s" % (g, *h[0], *h[1], *h[2], warum))
         gut = gut and not m["fehler"]
         if "--gegenprobe" in argv:
-            gut = gegenprobe(name, ecken, alle, zone, kontakt, vorlage, spiel, luft) and gut
+            gut = gegenprobe(name, ecken, alle, zone, kontakt, vorlage, spiel, luft, liste) and gut
     print("ERGEBNIS OK" if gut else "ERGEBNIS FEHLER")
     sys.exit(0 if gut else 1)
 

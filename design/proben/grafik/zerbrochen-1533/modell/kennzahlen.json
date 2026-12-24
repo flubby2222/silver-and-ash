@@ -27,13 +27,13 @@
   "name": "sarg_zerbrochen",
   "masse": [
    1.85,
-   0.4,
+   0.31,
    0.66
   ],
   "unten": 0.0,
-  "dreiecke": 386,
+  "dreiecke": 422,
   "knoten": {
-   "coffin": 386
+   "coffin": 422
   },
   "farben": 21
  },
@@ -164,7 +164,7 @@
   "name": "regal_zerbrochen",
   "masse": [
    1.54,
-   1.1,
+   1.11,
    0.47
   ],
   "unten": 0.0,

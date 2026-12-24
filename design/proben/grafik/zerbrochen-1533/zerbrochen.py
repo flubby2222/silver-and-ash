@@ -194,17 +194,19 @@ def futter(n, x0, x1, daten, lagen=(0.075, 0.095, 0.065, 0.088), rand=0.012):
 
 
 def sarg_deckelstueck(n, x_ende, daten, bis=None):
-    """Deckel als drei Bretter mit ungleich langen Bruchenden. x_ende: Bruch-x je Brett; bis: rechtes Ende."""
+    """Deckel als drei Bretter mit ungleich langen Bruchenden. x_ende: Bruch-x je Brett; bis: rechtes Ende (eine Zahl
+    oder je Brett)."""
+    bis_je = bis if isinstance(bis, (tuple, list)) else (bis,) * 3
     for i, ((za, zb), xe) in enumerate(zip(((-0.34, -0.08), (-0.08, 0.08), (0.08, 0.34)), x_ende)):
         g = kappen(kappen(kappen([(x * 1.018, z * 1.07) for x, z in S.UMRISS], 1, za, True), 1, zb, False), 0, xe, True)
-        if bis is not None:
-            g = kappen(g, 0, bis, False)
+        if bis_je[i] is not None:
+            g = kappen(g, 0, bis_je[i], False)
         oben = 0.40 if i == 1 else 0.378
         v = anfang(n)
         klotz(n, g, 0.33, oben, "deckel", "deckel%d" % i, daten=daten + i, unten=("Altholz", 2))
         bruchflaechen(n, v, lambda p, w=xe: abs(p.x - w) < 1e-3)
-        if bis is not None:
-            bruchflaechen(n, v, lambda p, w=bis: abs(p.x - w) < 1e-3)
+        if bis_je[i] is not None:
+            bruchflaechen(n, v, lambda p, w=bis_je[i]: abs(p.x - w) < 1e-3)
 
 
 def sarg_schaedel(n, x, y, daten):
@@ -213,9 +215,11 @@ def sarg_schaedel(n, x, y, daten):
     F.kleinschaedel(n, lage(x, y, 0.0, nick=24) @ achsen, massstab=1.3, daten=daten)
 
 
-def sarg_bruch(n, daten, variante=0, schaedel=True):
+def sarg_bruch(n, daten, variante=0, schaedel=True, gerutscht=False):
     """Ein liegender Sarg, aufgebrochen, in seinem eigenen Raum (Kopf +x, Boden y = 0, offen nach oben).
-    Kopfhaelfte steht als offener Kasten, Fusshaelfte ist niedergebrochen, der Deckel liegt schraeg darueber."""
+    Kopfhaelfte steht als offener Kasten, Fusshaelfte ist niedergebrochen, der Deckel liegt schraeg darueber.
+    gerutscht: der Deckel ist am Bruch durchgebrochen; beide Haelften sind zum Bruch hin in den Kasten gesackt und
+    liegen an beiden Enden auf (Einzelsarg; die Saerge im Stapel bleiben, wie sie angenommen sind)."""
     j = (0.0, 0.03, -0.025, 0.015)[variante % 4]
     sarg_boden(n, -0.02, 0.925, daten)
     sarg_wand(n, -1, [(0.04, 0.17 + j), (0.30, 0.30), (0.62, 0.295), (0.925, 0.295)], daten, "hinten", INNEN)
@@ -239,6 +243,14 @@ def sarg_bruch(n, daten, variante=0, schaedel=True):
     v = anfang(n)
     brettstueck(n, 0.46, 0.09, 0.028, 40 + variante, lage(0, 0, 0), "seiten", "splitter%d" % variante, daten=daten + 2)
     auflegen(n, v, -0.50, 0.08 - j, gier=18 + 40 * j * 10)
+    if gerutscht:
+        v = anfang(n)
+        sarg_deckelstueck(n, (-2.0, -2.0, -2.0), daten + 1, bis=(-0.34, -0.27, -0.42))
+        auflegen(n, v, -0.56, 0.02, nick=8, roll=-14, hoch=0.8)
+        v = anfang(n)
+        sarg_deckelstueck(n, (0.26, 0.34, 0.19), daten + 1)
+        auflegen(n, v, 0.08, 0.0, nick=4, roll=16, hoch=0.8)
+        return
     v = anfang(n)
     sarg_deckelstueck(n, (-0.30, -0.52, -0.20), daten + 1)
     auflegen(n, v, -0.16 + j, 0.02, gier=-3 + 60 * j, nick=8, roll=8, hoch=1.2, ruhen=False)
@@ -274,7 +286,7 @@ def sarg_zerbrochen():
     heil = sarg_heil()[0]
     n = leer(heil)
     knoten(n, "coffin")
-    sarg_bruch(n, 10, 0)
+    sarg_bruch(n, 10, 0, gerutscht=True)
     return n, sarg_maler(), P2.PALETTE
 
 
@@ -730,9 +742,23 @@ def regal_angeschlagen():
     return n, maler, P4.PALETTE
 
 
+# Lagen des oberen Haufens (Argumente fuer auflegen; buecher: x, z, gier)
+HAUFEN = {
+    "boden1": dict(x=0.04, z=-0.11, gier=6, roll=15, hoch=0.8),       # gegen die anderen Bretter gekreuzt
+    "boden2": dict(x=-0.06, z=0.10, gier=-7, roll=-18, hoch=0.8),
+    "kopf": dict(x=-0.02, z=-0.02, roll=73, hoch=0.7),
+    "deckel": dict(x=0.28, z=-0.07, gier=-10, roll=-22, hoch=1.1),
+    "giebel": dict(x=0.32, z=0.16, gier=10, nick=-16, roll=-26, hoch=1.1, ruhen=False),
+    "rolle_a": dict(x=0.50, z=0.12, gier=64, hoch=0.5),
+    "rolle_b": dict(x=0.30, z=-0.10, gier=18, hoch=0.5),
+    "buecher": ((-0.40, 0.07, 24), (0.14, 0.10, 62), (-0.56, -0.08, -40), (0.06, -0.10, -30)),
+    "schaedel": dict(x=-0.30, z=0.09, gier=-28, roll=14, hoch=1.0),
+}
+
+
 def regal_zerbrochen():
-    """Zusammengebrochen: das Gestell ist nur noch zwei Stuempfe, Boeden, Deckel und die obere Wange liegen flach
-    uebereinander, der Giebel lehnt davor, Buecher und der Schaedel sind darueber verstreut."""
+    """Zusammengebrochen: das Gestell ist nur noch zwei Stuempfe, Boeden und obere Wange liegen uebereinander, Deckel und
+    Giebel sind nach rechts abgerutscht, die Schriftrollen liegen ganz unten, Buecher und der Schaedel sind verstreut."""
     heil, maler = regal_netz()
     n = leer(heil)
     t = koerper(heil)
@@ -753,33 +779,32 @@ def regal_zerbrochen():
     auflegen(n, v, -0.42, 0.04, gier=20, roll=96, hoch=0.6)
     buch_hin(0, "einb_a", 0.085, 0.40, 0.42, 0.04, 66)                 # was zuunterst liegt
     buch_hin(1, "einb_c", 0.095, 0.42, -0.08, 0.02, -30)
-    # Boeden, obere Wange, Deckel: flach uebereinander, alles zwischen den Stuempfen
-    for x, z, lang, gier, roll, seed, feld in ((0.02, -0.11, 1.22, 2, 0, 71, "boden1"),
-                                               (-0.08, 0.11, 1.30, -1, -30, 72, "boden2")):   # einer haengt schraeg
+    for nr, wie in ((28, "rolle_a"), (31, "rolle_b")):                 # die Rollen zuerst: ganz unten
+        v = holen(n, t, nr)
+        auflegen(n, v, **HAUFEN[wie])
+    # Boeden und obere Wange uebereinander, alles zwischen den Stuempfen
+    for wie, lang, seed, feld in (("boden1", 1.22, 71, "boden1"), ("boden2", 1.30, 72, "boden2")):  # einer haengt schraeg
         v = anfang(n)
         brettstueck(n, lang, 0.19, 0.05, seed, lage(), "brett", feld, daten=seed % 4, zacke=0.12)
-        auflegen(n, v, x, z, gier=gier, roll=roll, hoch=0.9)
+        auflegen(n, v, **HAUFEN[wie])
     v = anfang(n)                                                      # obere Haelfte der rechten Wange samt Knauf
     F.strang(n, [(-0.22, 1.20), (0.22, 1.34), (0.22, 2.06), (0.0, 2.32), (-0.22, 2.06)], 0.69, 0.77, "wange", "kopf",
              daten=1)
     holen(n, t, 4)
-    auflegen(n, v, -0.02, -0.01, gier=0, roll=90, hoch=0.8)
-    v = anfang(n)
+    auflegen(n, v, **HAUFEN["kopf"])
+    v = anfang(n)                                                      # Deckel und Giebel rutschen nach rechts ab
     brettstueck(n, 0.70, 0.34, 0.06, 73, lage(), "brett", "deckel_los", daten=1, zacke=0.13)
-    auflegen(n, v, 0.20, -0.04, gier=-5, hoch=0.9)
-    v = holen(n, t, 12)                                                # der Giebel liegt obenauf, Loecher nach vorn
+    auflegen(n, v, **HAUFEN["deckel"])
+    v = holen(n, t, 12)                                                # Loecher nach vorn
     BB.bewegen(n, v, Matrix.Translation(-BB.mitte(n, v)))
-    auflegen(n, v, 0.10, 0.08, gier=-5, nick=-36, roll=4, hoch=1.0, ruhen=False)
-    for i, (farbe, breit, hoch, x, z, gier) in enumerate((
-            ("einb_b", 0.075, 0.36, -0.40, 0.07, 24), ("einb_a", 0.065, 0.34, 0.52, 0.11, 48),
-            ("einb_c", 0.085, 0.33, -0.56, -0.08, -40), ("einb_b", 0.070, 0.30, 0.34, -0.08, -22))):
-        buch_hin(2 + i, farbe, breit, hoch, x, z, gier)
-    for nr, x, z, gier in ((28, -0.34, -0.12, 60), (31, 0.56, -0.06, 130)):
-        v = holen(n, t, nr)
-        auflegen(n, v, x, z, gier=gier, hoch=1.0)
+    auflegen(n, v, **HAUFEN["giebel"])
+    for i, lage_b in enumerate(HAUFEN["buecher"]):
+        farbe, breit, hoch = (("einb_b", 0.075, 0.36), ("einb_a", 0.065, 0.34), ("einb_c", 0.085, 0.33),
+                              ("einb_b", 0.070, 0.30))[i]
+        buch_hin(2 + i, farbe, breit, hoch, *lage_b)
     v = holen(n, t, 27)
     BB.bewegen(n, v, Matrix.Translation(-BB.mitte(n, v)))
-    auflegen(n, v, -0.30, 0.09, gier=-28, roll=14, hoch=1.0)
+    auflegen(n, v, **HAUFEN["schaedel"])
     return n, maler, P4.PALETTE
 
 
