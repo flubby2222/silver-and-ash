@@ -66,6 +66,6 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
             return feet + (forward * carried.Z) + (right * carried.X) + new Vector3(0f, carried.Y, 0f);
         }
 
-        return rods.Select(rod => new FrostCore(World(rod.Low, rod.Part), World(rod.High, rod.Part), rod.Radius)).ToArray();
+        return rods.Select(rod => new FrostCore(World(rod.Low, rod.Part), World(rod.High, rod.Part), rod.Radius * (body?.Size ?? 1f))).ToArray();
     }
 }
