@@ -3,8 +3,8 @@ namespace SilverAndAsh.Core.World;
 /// <summary>
 /// Puts Sirius' Relief (issue #438) into a generated level: at most one, with the chance
 /// <see cref="WellBalance.LevelChance"/>. It stands in the middle of a floor cell of a quiet room - not a combat or boss
-/// room, so enemies never have to come out next to it, and not the antechamber - whose eight neighbours are floor of the same room too (no wall,
-/// no door), with no chest, no teleporter and not the player's start in that block. Rolled with its own random numbers
+/// room, so enemies never have to come out next to it, not the antechamber, and not the start room (issue #1571) - whose eight neighbours are floor of the same room too (no wall,
+/// no door), with no chest and no teleporter in that block. A level where no other room has such a cell has no well. Rolled with its own random numbers
 /// from the seed, after the chests and teleporters: it never shifts rooms, enemies, chests or teleporters, and the same
 /// seed always gives the same well.
 /// </summary>
@@ -38,14 +38,13 @@ public static class WellPlacement
         ArgumentNullException.ThrowIfNull(generated);
         var level = generated.Level;
         var chests = (generated.Chests ?? []).Select(chest => (chest.X, chest.Z)).ToHashSet();
-        var start = (level.PlayerStartX, level.PlayerStartZ);
         var teleporters = (generated.Teleporters ?? []).Select(teleporter => (teleporter.X, teleporter.Z));
 
         var candidates = new List<(int X, int Z, int Room)>();
         foreach (var room in generated.Rooms.Where(IsQuiet))
         {
             var floor = room.FloorCells.ToHashSet();
-            var blocked = chests.Concat((room.ChestSlots ?? []).Concat([start])).Concat(teleporters).ToHashSet();
+            var blocked = chests.Concat(room.ChestSlots ?? []).Concat(teleporters).ToHashSet();
             foreach (var (x, z) in room.FloorCells.OrderBy(cell => cell.Z).ThenBy(cell => cell.X))
             {
                 if (Block(x, z).All(floor.Contains) && !Block(x, z).Any(blocked.Contains))
@@ -60,7 +59,9 @@ public static class WellPlacement
 
     // Combat and boss rooms are where enemies come out and fight; a well stands elsewhere.
     // The antechamber is left out (issue #565): it stays an empty room with only the boss-gate teleporter in it.
-    private static bool IsQuiet(PlacedRoom room) => room.Kind is not (RoomKind.Combat or RoomKind.Boss or RoomKind.Antechamber);
+    // The start room is left out too (issue #1571): the well is something to come across, not to begin next to.
+    private static bool IsQuiet(PlacedRoom room) =>
+        room.Kind is not (RoomKind.Start or RoomKind.Combat or RoomKind.Boss or RoomKind.Antechamber);
 
     // The cell and its eight neighbours.
     private static IEnumerable<(int X, int Z)> Block(int x, int z)

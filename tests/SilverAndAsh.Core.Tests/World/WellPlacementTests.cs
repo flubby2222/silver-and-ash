@@ -18,10 +18,56 @@ public class WellPlacementTests
     [Fact]
     public void With_the_standard_values_nearly_every_level_has_its_well()
     {
-        // levelChance is 1 for now: a level goes without only if no room has a free block of 3 x 3 cells.
+        // levelChance is 1 for now: a level goes without only if no room it may stand in has a free block of 3 x 3 cells.
+        Assert.All(Levels.Value, level => Assert.Equal(WellPlacement.Candidates(level).Count > 0, level.Well is not null));
+
+        // Since issue #1571 the start room is out, and about one level in five goes without (185 of the seeds 0..999).
         var withWell = Levels.Value.Count(level => level.Well is not null);
 
-        Assert.True(withWell >= Levels.Value.Length * 0.9, $"Only {withWell} of {Levels.Value.Length} levels have a well.");
+        Assert.True(withWell >= Levels.Value.Length * 0.75, $"Only {withWell} of {Levels.Value.Length} levels have a well.");
+    }
+
+    [Fact]
+    public void No_level_puts_its_well_into_the_start_room()
+    {
+        // Issue #1571, from the playtest of 0.14.0: "the well should not spawn in the start room".
+        var levels = Levels.Value.Concat(Enumerable.Range(Levels.Value.Length, 100).Select(seed => new LevelZero(Templates).Build(seed, Balance.Default))).ToList();
+        Assert.True(levels.Count >= 200);
+
+        foreach (var level in levels.Where(level => level.Well is not null))
+        {
+            Assert.True(level.Rooms[level.Well!.Room].Kind != RoomKind.Start, $"Seed {level.Seed}: the well stands in the start room.");
+        }
+
+        // Every place a well may get, not only the one the roll picked.
+        foreach (var level in levels)
+        {
+            Assert.DoesNotContain(WellPlacement.Candidates(level), cell => level.Rooms[cell.Room].Kind == RoomKind.Start);
+        }
+    }
+
+    [Fact]
+    public void With_room_for_it_only_in_the_start_room_the_level_has_no_well()
+    {
+        var roomy = 0;
+        foreach (var level in Levels.Value.Take(20))
+        {
+            var onlyStartQuiet = level with
+            {
+                Rooms = level.Rooms.Select(room => room.Kind == RoomKind.Start ? room : room with { Kind = RoomKind.Combat }).ToList(),
+            };
+
+            Assert.Null(WellPlacement.Place(onlyStartQuiet, Standard).Well);
+
+            // Not empty: called a treasure room, the same start room would have a place for the well.
+            var renamed = onlyStartQuiet with
+            {
+                Rooms = onlyStartQuiet.Rooms.Select(room => room.Kind == RoomKind.Start ? room with { Kind = RoomKind.Treasure } : room).ToList(),
+            };
+            roomy += WellPlacement.Candidates(renamed).Count > 0 ? 1 : 0;
+        }
+
+        Assert.True(roomy >= 10, $"Only {roomy} of 20 start rooms have room for a well - the test would prove nothing.");
     }
 
     [Fact]
@@ -62,11 +108,18 @@ public class WellPlacementTests
                 Assert.True(
                     Math.Max(Math.Abs(teleporter.X - well.X), Math.Abs(teleporter.Z - well.Z)) >= 2,
                     $"Seed {level.Seed}: well at ({well.X}, {well.Z}), teleporter at ({teleporter.X}, {teleporter.Z}).");
-                sharingARoom += teleporter.Room == well.Room ? 1 : 0;
             }
+
+            // The generator's teleporters stand in rooms the well never takes (start room since issue #1571, antechamber),
+            // so one is set next to the well by hand: no cell that reaches it stays a candidate.
+            var added = new TeleporterPlan(well.X + 1, well.Z, well.Room, TeleporterSite.Start);
+            var crowded = level with { Teleporters = [.. level.Teleporters!, added] };
+            Assert.DoesNotContain(
+                WellPlacement.Candidates(crowded), cell => Math.Max(Math.Abs(cell.X - added.X), Math.Abs(cell.Z - added.Z)) < 2);
+            sharingARoom++;
         }
 
-        // Not empty: in many levels well and teleporter stand in the same room (the start room is quiet).
+        // Not empty: in many levels well and teleporter stand in the same room.
         Assert.True(sharingARoom >= 10, $"Only {sharingARoom} levels have well and teleporter in one room.");
     }
 
