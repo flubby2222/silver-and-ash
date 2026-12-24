@@ -18,7 +18,7 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
 - Blutfläschchen: wird nur aufgenommen, wenn der Spieler nicht volles Leben hat (`CanUse`); heilt `balance:bloodVial.heal` (nicht über das Maximum; Iron Flask erhöht es, `balance:items.ironFlaskHeal`).
 - Geweihte Munition: beschleunigt Fernkampfwaffen, siehe [Waffen](waffen.md): `balance:consecratedAmmo.fireRateMultiplier`, `balance:consecratedAmmo.duration`.
 - Silber im geräumten Raum fliegt zum nächsten lebenden Spieler (`balance:silver.flySpeed`, nach `balance:silver.collectDelay`; Kommentar in balance.json, der Flug selbst `FlySilver`: ungeprüft). Wofür Silber ausgegeben wird, ist im Code, soweit gelesen, noch nicht umgesetzt (Kommentar: "spent at the merchant from v0.11"; ungeprüft).
-- Schlüssel: jeder passt in jedes Schloss und wird verbraucht (Kommentar in balance.json; `Chest.OfferFor`, Spieler `UseKey`). Ein geräumter Kampfraum lässt mit `balance:keys.roomChance` (5 %) einen Schlüssel in der Mitte liegen; zusätzlich gibt es garantierte Schlüssel je Raum (`MaybeDropKeyIn`, `_guaranteedKeys`; wie viele und wo: ungeprüft).
+- Schlüssel: jeder passt in jedes Schloss und wird verbraucht (Kommentar in balance.json; `Chest.OfferFor`, Spieler `UseKey`). Ein geräumter Kampfraum lässt mit `balance:keys.roomChance` (5 %) einen Schlüssel in der Mitte liegen; zusätzlich sind Schlüssel gesichert, verteilt auf die Kampfräume: einer je Schloss an und in Schatzräumen und einer je verschlossener Kiste außerhalb davon, die die versprochene Waffe oder den versprochenen Gegenstand hält ([LootPlan.GuaranteedKeys](../../src/SilverAndAsh.Core/Gameplay/LootPlan.cs), `MaybeDropKeyIn`). Ein gewürfelter Raumschlüssel zählt auf die gesicherte Zahl an.
 
 ## Erfahrung, Stufen, Boni (ist so)
 
