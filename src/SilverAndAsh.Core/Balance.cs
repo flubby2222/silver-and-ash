@@ -294,8 +294,8 @@ public sealed record ComboBalance
     /// <summary>Seconds after a hit in which a hit of the other hand on the same target completes the combo.</summary>
     public float Window { get; init; } = 1.5f;
 
-    /// <summary>What the second hit is multiplied by (2 = double damage; 1 = no bonus, not critical).</summary>
-    public float DamageMultiplier { get; init; } = 2f;
+    /// <summary>What the second hit is multiplied by (1.5 = half as much again; 1 = no bonus, not critical).</summary>
+    public float DamageMultiplier { get; init; } = 1.5f;
 }
 
 /// <summary>
