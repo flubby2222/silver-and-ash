@@ -43,7 +43,7 @@ CATEGORIES = [
     (r"^(gorm|crypt_warden_.*|warden_r6)$", "Boss"),
     (r"^hunter$", "ausgenommen (Jaeger)"),
     (r"^shock_wave$", "keine Pruefliste (Effekt)"),
-    (r"^(blade_whole|throwing_knife)$", "Drop"),
+    (r"^(blade_whole|throwing_knife|club_drop|axe_drop|whip_drop)$", "Drop"),
     (r"^chest(_.*)?$", "Drop (Kiste)"),
     (r"^(blade|blade_hand|club|club_hand|hunters_axe|melee_fist|fist_sleeve|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|throwing_knife_hand|"
      r"whip_.*|stake_crossbow_.*)$", "Waffe"),
