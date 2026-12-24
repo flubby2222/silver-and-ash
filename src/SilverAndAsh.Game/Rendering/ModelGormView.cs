@@ -56,6 +56,11 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     private readonly Matrix4x4[] _shifted = new Matrix4x4[GormPose.Parts.Count];
     private readonly List<Matrix4x4> _links = [];
 
+    /// <summary>PROBE (issue #1027): the tremble of the big enemies.</summary>
+    public EnemyTremble? Tremble { get; set; }
+
+    private readonly Matrix4x4[] _planted = new Matrix4x4[GormPose.Parts.Count];
+
     private float _flash;
     private bool _flashIsCritical;
     private (Color Colour, float Amount) _body;   // what lies on his body this frame: the hit flash or a status tint
@@ -124,6 +129,29 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         GormPose.Joints(motion, _joints);
         GormPose.Turns(_joints, _turns);
         model.Rig.Pose(_turns, figure, _frames);
+
+        // PROBE (issue #1027): A moves the whole figure, B ripples trunk, head and arms while the legs stay where they stood.
+        if (!dead && Tremble?.Of(gorm.Id) is { } tremble)
+        {
+            if (Tremble.Variant == TrembleVariant.Shake)
+            {
+                var shake = TremblePose.Shake(tremble, gorm.Facing, gorm: true);
+                model.Rig.Pose(_turns, figure * Matrix4x4.CreateTranslation(shake), _frames);
+            }
+            else
+            {
+                _frames.CopyTo(_planted, 0);
+                TremblePose.RippleGorm(tremble, gorm.State == GormState.WindingUp, gorm.State == GormState.Stuck, _turns);
+                model.Rig.Pose(_turns, figure, _frames);
+                for (var part = 0; part < GormPose.BodyPartCount; part++)
+                {
+                    if (TremblePose.IsGormLeg(part))
+                    {
+                        _frames[part] = _planted[part];
+                    }
+                }
+            }
+        }
 
         // A hit flash tints everything and wins over the glow of the club and the hook. Without one the tint of a status
         // (the frost of Grave Chill, issue #775) lies on him - but the glows of club and hook still show through it.

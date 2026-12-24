@@ -45,6 +45,7 @@ internal sealed class RunEvents
             session.WeaponView.OnEvent(gameEvent);
             session.HitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
             session.HitShake.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+            session.Tremble.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
@@ -83,6 +84,7 @@ internal sealed class RunEvents
         session.DummyView.Update(frameSeconds);
         session.HitStop.Step(frameSeconds);
         session.HitShake.Step(frameSeconds);
+        session.Tremble.Step(frameSeconds);
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);

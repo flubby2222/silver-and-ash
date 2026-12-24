@@ -208,6 +208,9 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
 
     public void Update(HitStop hold) => _animations.Update(hold);
 
+    /// <summary>PROBE (issue #1027): the tremble of the big enemies.</summary>
+    public EnemyTremble? Tremble { get; set; }
+
     public GhoulMotion? GaitOf(int ghoulId) =>
         _animations.GaitOf(ghoulId) is { } gait ? gait with { Shown = _strikes.ShownOf(ghoulId) } : null;
 
@@ -233,13 +236,25 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var posture = _strikes.Show(ghoul, motion, state.Seconds);
         posture.Turns(_turns);
 
+        // PROBE (issue #1027): a stronger ghoul trembles instead of jerking back (the variants replace the flinch).
+        var trembles = strong && !ghoul.IsDead && Tremble is { Variant: not TrembleVariant.None };
+        var tremble = trembles ? Tremble!.Of(ghoul.Id) : null;
+        if (tremble is { } ripple && Tremble!.Variant == TrembleVariant.Ripple)
+        {
+            TremblePose.RippleGhoul(ripple, ghoul.State == GhoulState.WindingUp, _turns);
+        }
+
+        var shake = tremble is { } shaking && Tremble!.Variant == TrembleVariant.Shake
+            ? TremblePose.Shake(shaking, ghoul.Facing, gorm: false)
+            : Vector3.Zero;
+
         // The whole figure: the pose carries it forward, a hit jerks it back and up a little; dead without a fall of its
         // own it sinks and rolls onto its side. Then turned to where it faces and put where it is.
         var place =
             Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
             Matrix4x4.CreateTranslation(shownPosition);
-        var figure = posture.Figure(state.EasedFlinch, state.EasedCollapse) * place;
+        var figure = posture.Figure(trembles ? 0f : state.EasedFlinch, state.EasedCollapse) * place * Matrix4x4.CreateTranslation(shake);
 
         if (!ghoul.IsDead)
         {

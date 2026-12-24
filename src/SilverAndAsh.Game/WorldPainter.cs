@@ -152,6 +152,17 @@ internal sealed class WorldPainter : IDisposable
             session.DummyView.Draw(dummy);
         }
 
+        // PROBE (issue #1027): the views of the big enemies ask the tremble of this run.
+        if (session.GhoulView is ModelGhoulView probeGhouls)
+        {
+            probeGhouls.Tremble = session.Tremble;
+        }
+
+        if (session.GormView is ModelGormView probeGorm)
+        {
+            probeGorm.Tremble = session.Tremble;
+        }
+
         // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
         foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
         {

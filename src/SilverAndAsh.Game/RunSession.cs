@@ -71,6 +71,7 @@ internal sealed class RunSession
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
         WardenReactions = new CryptWardenReactions();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        Tremble = NewTremble();
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
@@ -136,6 +137,16 @@ internal sealed class RunSession
 
     /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
     public HitShake HitShake { get; private set; }
+
+    // PROBE (issue #1027): which tremble of the big enemies is shown: SILVERANDASH_TREMBLE = a, b or nothing (as today).
+    public EnemyTremble Tremble { get; private set; }
+
+    private static EnemyTremble NewTremble() => new(Environment.GetEnvironmentVariable("SILVERANDASH_TREMBLE") switch
+    {
+        "a" => TrembleVariant.Shake,
+        "b" => TrembleVariant.Ripple,
+        _ => TrembleVariant.None,
+    });
 
     /// <summary>
     /// The setting "camera shake", 0 to 1 (1 = full, 0 = the camera stands still; issues #1021, #1329): scales every shake of
@@ -265,6 +276,7 @@ internal sealed class RunSession
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
         WardenReactions = new CryptWardenReactions();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        Tremble = NewTremble();
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
