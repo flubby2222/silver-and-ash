@@ -63,17 +63,14 @@ public class ClubBendTests
     }
 
     [Fact]
-    public void Club_and_axe_bend_at_the_grip_the_blade_stays_straight()
+    public void The_club_bends_at_the_grip_the_blade_and_the_axe_do_not()
     {
         Assert.Equal(Matrix4x4.Identity, WeaponPose.MeleeBend(WeaponKind.SilverBlade, 0.3f, 0.5f));
         Assert.Equal(WeaponPose.ClubBend(0.3f, 0.5f), WeaponPose.MeleeBend(WeaponKind.Club, 0.3f, 0.5f));
 
-        // The axe is scaled around its grip first (its entry's Scale), then bent like the club, then turned around its
-        // cuff's axis at rest (RestTurn, issue #986: the pose changed on purpose, so the expected value gained the turn).
-        var axe = WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!;
-        Assert.Equal(
-            Matrix4x4.CreateScale(axe.Scale) * WeaponPose.ClubBend(0.3f, 0.5f) * WeaponPose.RestTurn(axe, 0.3f),
-            WeaponPose.MeleeBend(WeaponKind.HuntersAxe, 0.3f, 0.5f));
+        // Issue #1541: the axe is no longer bent in the club's cuff; it is one rigid piece with the fist (FistGrip).
+        Assert.Equal(Matrix4x4.Identity, WeaponPose.MeleeBend(WeaponKind.HuntersAxe, 0.3f, 0.5f));
+        Assert.NotNull(WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!.FistTurnDegrees);
     }
 
     [Fact]
@@ -86,9 +83,10 @@ public class ClubBendTests
         Assert.True(Inside(WeaponPose.ClubBendPivot, Cuff), "The pivot should lie inside the cuff.");
     }
 
+    // The hunter's axe is no longer bent in the club's cuff (issue #1541): its reach and near plane are checked as it is drawn, in
+    // the fist through its own strike (AxeInFistTests.Everything_drawn_of_the_axe_the_fist_and_the_sleeve_stays_within_reach...).
     [Theory]
     [InlineData(WeaponKind.Club)]
-    [InlineData(WeaponKind.HuntersAxe)] // issue #776: held and bent like the club
     public void Everything_drawn_of_the_bent_weapon_stays_within_reach_of_the_eyes(WeaponKind kind)
     {
         var file = WeaponPose.MeleeModel(kind)!.Weapon;
@@ -114,7 +112,6 @@ public class ClubBendTests
 
     [Theory]
     [InlineData(WeaponKind.Club)]
-    [InlineData(WeaponKind.HuntersAxe)]
     public void The_near_plane_cuts_the_bent_weapon_open_nowhere_within_the_picture(WeaponKind kind)
     {
         // The end of the handle may come closer than the near plane, but only beside the picture, where nobody sees the

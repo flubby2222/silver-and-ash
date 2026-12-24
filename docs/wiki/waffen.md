@@ -39,7 +39,7 @@ Quelle der Tabelle: `Weapons.Info` (Name, Hand, Güte) und die Abschnitte der Wa
 
 - Silver Blade: `balance:blade.damage`, `balance:blade.cooldown`, `balance:blade.range`, `balance:blade.angle`. Im Bild sticht sie nach vorn, statt zu schwingen ([BladeThrust.cs](../../src/SilverAndAsh.Core/Presentation/BladeThrust.cs)).
 - Club: `balance:club.damage`; Rückstoß siehe [Trefferzustände](trefferzustaende.md).
-- Hunting Axe: `balance:huntersAxe.damage`, `balance:huntersAxe.angle`.
+- Hunting Axe: `balance:huntersAxe.damage`, `balance:huntersAxe.angle`. Im Bild spaltet sie von oben nach vorn ([AxeStrike.cs](../../src/SilverAndAsh.Core/Presentation/AxeStrike.cs)): Trifft sie, bleibt sie kurz stecken und wird losgehebelt; geht sie ins Leere oder gegen eine Wand, läuft sie durch, ohne abzuprallen. Der Schaden fällt wie bei jeder Nahkampfwaffe im Tick des Schlags; gezeigt wird er erst, wenn die Axt im Bild ankommt, `AxeStrike.ImpactTick` Ticks später: Aufleuchten, Zucken, Trefferton, Lebensbalken und Umfallen warten so lange ([HeldBlows.cs](../../src/SilverAndAsh.Core/Presentation/HeldBlows.cs)). Ein Gegner, den der Hieb tötet, ist in den Regeln sofort tot, steht im Bild aber bis dahin mit seinem Balken auf dem Stand vor dem Treffer; eine Fledermaus hängt in ihrer Lage und fällt dann erst ([BatMotion.cs](../../src/SilverAndAsh.Core/Presentation/BatMotion.cs)). Nur Gorm fällt sofort (#1558). In einem Menü steht der Hieb still. Treffer anderer Waffen in dieser Zeit erscheinen sofort.
 - Whip: `balance:whip.range`, `balance:whip.angle`, `balance:whip.pullTo`; zieht Ghule und Fledermäuse bis `pullTo` Meter vor den Spieler heran, ein schon näherer Gegner bleibt stehen (`PullIn`).
 
 Das Item Parry Shield zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.ShatterBolts`; es hat keinen eigenen Wert, Kommentar in [balance.json](../../assets/balance.json)). Sie hat nichts mit dem geplanten Parade-Zustand zu tun (siehe [Trefferzustände](trefferzustaende.md)).
@@ -52,7 +52,7 @@ Das Item Parry Shield zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.S
 
 **Treffer.** Ein Schuss ist sofort (kein fliegendes Geschoss) und trifft das erste Ziel auf seiner Linie innerhalb `range`; eine Wand, Boden oder Decke stoppt ihn ([GameWorld.FirePellet](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Ranged.cs)). Mit `pierce` größer 0 geht er durch so viele weitere Ziele, jedes einmal und mit vollem Schaden; Wände und Säulen stoppen ihn immer. Nur ein Treffer, der zählt, verbraucht einen Durchschlag. `pellets` Kugeln fliegen je Schuss, jede in einer eigenen Richtung im Kegel `spread` (volle Breite); die Richtungen kommen aus dem Zufallsstrom der Welt (`Spread`). Jede Kugel würfelt für sich, ob ein Waffeneffekt greift (siehe [Statuseffekte](statuseffekte.md)).
 
-**Kopftreffer.** Die Trefferzone kommt vom getroffenen Ziel; für Pistole, Gewehr, Schrotflinte, Armbrust und Messer gilt auf den Kopf der Faktor `headshotMultiplier` der Waffe. Auf Gorms Kopf gilt stattdessen `balance:gorm.headMultiplier` (`DamageRules.Standard`). Der Item-Effekt Hunter's Eye (`balance:items.huntersEyeHeadshot`) erhöht Kopftreffer zusätzlich.
+**Kopftreffer.** Die Trefferzone kommt vom getroffenen Ziel; für Pistole, Gewehr, Schrotflinte, Armbrust und Messer gilt auf den Kopf der Faktor `headshotMultiplier` der Waffe. Auf Gorms Kopf gilt stattdessen `balance:gorm.headMultiplier` (`DamageRules.Standard`). Während Gorms Hammer, Kettenschwung und Hakenwurf zählt der Kopf dort, wo er gezeichnet ist (`GormHeadTrack`). Der Item-Effekt Hunter's Eye (`balance:items.huntersEyeHeadshot`) erhöht Kopftreffer zusätzlich.
 
 **Die Fernkampfwaffen im Einzelnen** (Schema je Waffe: `damage`, `headshotMultiplier`, `range`, `cooldown`, `magazineSize`, `reloadTime`, `pierce`, `pellets`, `spread`):
 
@@ -78,7 +78,7 @@ Aus [docs/design/trefferzustaende.md](../design/trefferzustaende.md): Taumeln du
 
 ## Ungeprüft
 
-- Wie die Waffen in der Ich-Sicht im Einzelnen animiert und vertont sind (Schlagfolgen, Nachladen, Mündungsfeuer), wurde nicht gelesen.
+- Wie die übrigen Waffen (außer Silberklinge und Jagdaxt) in der Ich-Sicht im Einzelnen animiert und vertont sind (Schlagfolgen, Nachladen, Mündungsfeuer), wurde nicht gelesen.
 - Die Fernkampf-Wartezeit nach einem Wechsel (`Cooldown.PutAway`) wurde gelesen; ihr Verhalten im Zusammenspiel mit geweihter Munition nicht.
 - Ob Messer in Gegnern, die sterben, im Körper bleiben oder verschwinden (`StuckKnife` mit Ziel), wurde nicht verfolgt.
 - Dass Waffen-Aufladungs-Werte von Keule, Axt und Peitsche in `DamageRules` je eigene `ChargeBonus`-Regeln haben, ist gelesen; eine Anzeige der Aufladung hat das HUD nicht ([HUD](hud.md)).

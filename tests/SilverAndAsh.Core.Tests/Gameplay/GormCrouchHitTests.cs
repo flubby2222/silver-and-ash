@@ -47,13 +47,14 @@ public class GormCrouchHitTests
         _ => new Vector3(gorm.Facing.Z, 0f, -gorm.Facing.X),
     };
 
-    /// <summary>Where his bent head is drawn (measured from gorm.glb, <see cref="BodySizes.Gorm"/>), in the world.</summary>
+    /// <summary>
+    /// The middle of the head body he has while he attacks - where his head is drawn (GormHeadTests holds the two
+    /// together, issue #1534).
+    /// </summary>
     private static Vector3 HeadMiddle(Gorm gorm)
     {
-        var (forward, middle) = gorm.State == GormState.Slamming
-            ? (BodySizes.Gorm.SlamHeadForward, BodySizes.Gorm.SlamHeadMiddle)
-            : (BodySizes.Gorm.StuckHeadForward, BodySizes.Gorm.StuckHeadMiddle);
-        return gorm.Position + (gorm.Facing * forward) + new Vector3(0f, middle, 0f);
+        var head = gorm.ShotBodies[1];
+        return head.Position + new Vector3(0f, head.Height / 2f, 0f);
     }
 
     /// <summary>The player stands <paramref name="away"/> metres from <paramref name="point"/> on one side of Gorm and aims at it.</summary>
@@ -159,6 +160,8 @@ public class GormCrouchHitTests
         var world = GormHallWorld(balance: Tough);
         EnterGormHall(world);
 
+        // Issue #1534: while he attacks, his head is a body of its own; walking he has only the round one.
+        Assert.True(RunUntil(world, PlayerInput.None, 60 * Second, w => w.Gorm!.State == GormState.Walking), "Gorm never walked.");
         Assert.Single(world.Gorm!.ShotBodies);
     }
 

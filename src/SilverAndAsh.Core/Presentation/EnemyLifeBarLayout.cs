@@ -123,16 +123,19 @@ public static class EnemyLifeBarLayout
     /// <summary>
     /// The same, with the bar standing as high above the head as the timers of the status effects do
     /// (<paramref name="timerLift"/>: enemy id to <see cref="EnemyStatusReadout.TimerLift"/> in metres), so it does not
-    /// cover the sparks of a stun or the flames.
+    /// cover the sparks of a stun or the flames. An enemy that <paramref name="standOf"/> knows is dead, but the blow that killed it has not
+    /// arrived in the picture (<see cref="HeldBlows.StandOf"/>, issue #1541): its bar stays where it was.
     /// </summary>
     public static IReadOnlyList<EnemyLifeBar> Of(
-        GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn, IReadOnlyDictionary<int, float>? timerLift)
+        GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn, IReadOnlyDictionary<int, float>? timerLift,
+        Func<int, LastStand?>? standOf = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         var bars = new List<EnemyLifeBar>();
         foreach (var enemy in world.Enemies)
         {
-            if (enemy.IsDead || enemy.IsHidden || !ShowsBar(enemy.Class, ordinaryBarsOn))
+            var stand = enemy.IsDead ? standOf?.Invoke(enemy.Id) : null;
+            if ((enemy.IsDead && stand is null) || enemy.IsHidden || !ShowsBar(enemy.Class, ordinaryBarsOn))
             {
                 continue;
             }
@@ -140,8 +143,8 @@ public static class EnemyLifeBarLayout
             var body = enemy.Body;
             var head = enemy.ShotBodies.MaxBy(shot => shot.Position.Y + shot.Height);
             var top = head.Position.Y + head.Height - body.Position.Y;
-            var lift = timerLift is not null && timerLift.TryGetValue(enemy.Id, out var metres) ? metres : 0f;
-            var anchor = enemy.ShownPosition + new Vector3(0f, top + HeadClearance + lift, 0f);
+            var lift = stand?.TimerLift ?? (timerLift is not null && timerLift.TryGetValue(enemy.Id, out var metres) ? metres : 0f);
+            var anchor = (stand?.Place ?? enemy.ShownPosition) + new Vector3(0f, top + HeadClearance + lift, 0f);
             var distance = Vector3.Distance(eye, anchor);
             if (distance > LimitMetres || Vector3.Dot(anchor - eye, forward) < 0.5f || !ShowroomLabelSight.Sees(world.Level, eye, anchor))
             {
