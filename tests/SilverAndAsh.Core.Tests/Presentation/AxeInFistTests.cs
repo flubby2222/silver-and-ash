@@ -12,6 +12,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// </summary>
 public class AxeInFistTests(ITestOutputHelper output)
 {
+    // The furthest the sleeve or its forearm may turn in 1/1000 of the swing (degrees); a tick is about 30 of them.
+    private const float MaxDegreesAtOnce = 3f;
+
     private const float Tolerance = 0.0001f;
 
     // The crosshair sits in the middle of the picture, a few pixels wide. Kept free by this radius in pixels of the
@@ -124,6 +127,40 @@ public class AxeInFistTests(ITestOutputHelper output)
             last = now;
         }
     }
+
+    [Theory]
+    [InlineData(0f, false)]
+    [InlineData(0f, true)]
+    [InlineData(0.5f, false)]
+    [InlineData(0.5f, true)]
+    [InlineData(1f, false)]
+    [InlineData(1f, true)]
+    public void Through_a_whole_swing_neither_the_sleeve_nor_the_forearm_jumps(float windUp, bool lands)
+    {
+        // As the test above, for the arm behind the fist: no direction of it turns by more than a little at once, and it stays on the way.
+        var strike = DrawnAxe.Begun(windUp, lands);
+        strike.Step(0f, windUp);
+        var last = DrawnAxe.Arm(strike.Pose);
+        var (sleeve, forearm, slid) = (0f, 0f, 0f);
+        for (var step = 1; step <= 1000; step++)
+        {
+            strike.Step(step / 1000f, 0f);
+            var now = DrawnAxe.Arm(strike.Pose);
+            sleeve = MathF.Max(sleeve, Turned(last.Sleeve, now.Sleeve));
+            forearm = MathF.Max(forearm, Turned(last.Forearm, now.Forearm));
+            slid = MathF.Max(slid, Vector3.Distance(last.Sleeve.Translation, now.Sleeve.Translation));
+            last = now;
+        }
+
+        output.WriteLine($"sleeve {sleeve:0.00} degrees, {slid * 1000f:0.0} mm, forearm {forearm:0.00} degrees");
+        Assert.True(sleeve <= MaxDegreesAtOnce, $"The sleeve turns {sleeve:0.00} degrees at once.");
+        Assert.True(forearm <= MaxDegreesAtOnce, $"The forearm turns {forearm:0.00} degrees at once.");
+        Assert.True(slid < 0.012f, $"The sleeve jumps {slid:0.0000} m.");
+    }
+
+    private static float Turned(Matrix4x4 before, Matrix4x4 now) =>
+        ((Vector3[])[Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ]).Max(direction =>
+            Degrees(Vector3.TransformNormal(direction, before), Vector3.TransformNormal(direction, now)));
 
     [Theory]
     [InlineData(0f, false)]

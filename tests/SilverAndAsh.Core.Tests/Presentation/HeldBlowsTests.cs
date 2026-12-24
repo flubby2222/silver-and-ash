@@ -146,7 +146,7 @@ public class HeldBlowsTests
     }
 
     [Fact]
-    public void An_enemy_the_blow_kills_keeps_no_bar_and_its_death_is_heard_with_the_impact()
+    public void An_enemy_the_blow_kills_keeps_its_bar_until_the_impact_and_its_death_is_heard_with_it()
     {
         var blows = new HeldBlows(0);
         var died = new GhoulDied(Target);
@@ -157,29 +157,49 @@ public class HeldBlowsTests
         Assert.Equal([died], blows.Shown);
         Assert.Empty(blows.Heard);
         Assert.Equal([Target], blows.Doomed);
-        Assert.Equal(0f, Bar(blows, 0f), Tolerance);
+        for (var tick = 101; tick < 100 + TicksToImpact; tick++)
+        {
+            Assert.Equal(0.6f, Bar(blows, 0f), Tolerance);
+            Read(blows, tick);
+        }
 
+        Assert.Equal(0.6f, Bar(blows, 0f), Tolerance);
         Read(blows, 100 + TicksToImpact);
+        Assert.Equal(0f, Bar(blows, 0f), Tolerance);
         Assert.Equal(Struck(Weapon.HuntersAxe, damage: 60), blows.Shown);
         Assert.Equal([.. Struck(Weapon.HuntersAxe, damage: 60), died], blows.Heard);
         Assert.Empty(blows.Doomed);
     }
 
     [Fact]
-    public void In_the_game_a_ghoul_the_axe_kills_never_shows_a_bar_again()
+    public void In_the_game_a_ghoul_the_axe_kills_shows_its_bar_as_before_the_blow_until_the_impact_and_never_again()
     {
-        var world = World(WeaponKind.HuntersAxe, ghoulHealth: 1);
+        // Hurt before (10 of 100 left), so the blow of 80 takes much more than is left: the bar must not fill up either.
+        var world = World(WeaponKind.HuntersAxe, ghoulHealth: 100);
+        world.Ghouls[0].TakeDamage(90, []);
         var blows = new HeldBlows(world.Player.Id);
-        var killed = false;
+        var killedAt = -1;
+        EnemyLifeBar? before = null;
         for (var tick = 0; tick < 40; tick++)
         {
-            killed |= Run(world, tick == 0 ? Melee : PlayerInput.None, 1).Any(e => e is GhoulDied);
+            // The swing comes in the third tick: the picture has seen the ghoul alive, as in the game.
+            killedAt = Run(world, tick == 2 ? Melee : PlayerInput.None, 1).Any(e => e is GhoulDied) ? tick : killedAt;
             blows.Read(world, ToImpact);
-            var bars = blows.Bars(EnemyLifeBarLayout.Of(world, world.Player.Position + new Vector3(0f, 1.6f, 0f), Vector3.UnitZ, ordinaryBarsOn: true));
-            Assert.True(!killed || bars.Count == 0, $"tick {tick}: the dead ghoul still has a bar.");
+            var bars = blows.Bars(EnemyLifeBarLayout.Of(
+                world, world.Player.Position + new Vector3(0f, 1.6f, 0f), Vector3.UnitZ, ordinaryBarsOn: true, timerLift: null, blows.StandOf));
+            if (killedAt >= 0 && tick >= killedAt + TicksToImpact)
+            {
+                Assert.True(bars.Count == 0, $"tick {tick}: the dead ghoul still has a bar.");
+                continue;
+            }
+
+            var bar = Assert.Single(bars);
+            Assert.Equal(0.1f, bar.Share, Tolerance);
+            Assert.True(killedAt < 0 || bar == before, $"tick {tick}: the bar of the doomed ghoul moved from {before} to {bar}.");
+            before = bar;
         }
 
-        Assert.True(killed);
+        Assert.True(killedAt >= 2);
     }
 
     [Fact]

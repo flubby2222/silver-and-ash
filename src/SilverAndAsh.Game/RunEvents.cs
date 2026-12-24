@@ -14,6 +14,7 @@ internal sealed class RunEvents
 {
     private readonly RunSession session;
     private readonly HudView? hud;
+    private bool worldStands;
 
     public RunEvents(RunSession session, HudView? hud)
     {
@@ -28,6 +29,7 @@ internal sealed class RunEvents
     // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
     public void Read(bool worldWentOn = true)
     {
+        worldStands = !worldWentOn;
         Music.Read(session.GameWorld);
         var secondsToImpact = HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
         ReadHits(secondsToImpact);
@@ -83,6 +85,7 @@ internal sealed class RunEvents
         foreach (var enemyId in session.HeldBlows.Doomed)
         {
             session.HitStop.Stand(enemyId, secondsToImpact);
+            session.BatView.Doom(enemyId);
         }
 
         foreach (var gameEvent in session.HeldBlows.Shown)
@@ -97,9 +100,11 @@ internal sealed class RunEvents
 
     public void UpdateViews(float frameSeconds)
     {
+        // In a menu the ticks to the impact stand still, so the axe on its way and what waits for it do as well (issue #1541).
+        var blowSeconds = session.HeldBlows.SecondsOnTheWay(frameSeconds, worldStands);
         session.DummyView.Update(frameSeconds);
-        session.HitStop.Step(frameSeconds);
-        session.HitShake.Step(frameSeconds);
+        session.HitStop.Step(blowSeconds);
+        session.HitShake.Step(blowSeconds);
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);
@@ -108,7 +113,7 @@ internal sealed class RunEvents
         session.ImpactMarks.Update(frameSeconds);
         session.StrikeView.Update(frameSeconds);
         session.WallBreakView.Update(frameSeconds);
-        session.WeaponView.Update(frameSeconds, session.Player, session.HitStop.WeaponSeconds);
+        session.WeaponView.Update(blowSeconds, session.Player, session.HitStop.WeaponSeconds);
         session.DamageFeedback.Update(frameSeconds);
         session.GroundQuake.Step(frameSeconds);
         session.UpdateRoar(frameSeconds);

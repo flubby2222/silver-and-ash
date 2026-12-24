@@ -34,6 +34,13 @@ public sealed class CryptWardenReactions
     /// <summary>True while warden <paramref name="wardenId"/> is dead but the blow that killed it has not arrived in the picture (<see cref="HitStop.Stand"/>).</summary>
     public bool StillStands(int wardenId) => _hold?.Stands(wardenId) == true;
 
+    /// <summary>True while the eye of <paramref name="warden"/> is red: it draws back for its blow - also dead, as long as it <see cref="StillStands"/>.</summary>
+    public bool HasRedEye(CryptWarden warden)
+    {
+        ArgumentNullException.ThrowIfNull(warden);
+        return warden.IsAnnouncingBlow || (warden.State == CryptWardenState.WindingUp && StillStands(warden.Id));
+    }
+
     /// <summary>The reaction of the warden <paramref name="wardenId"/> now; none (all 0) if it was never hit.</summary>
     public HitReaction Of(int wardenId) => _reactions.GetValueOrDefault(wardenId);
 }

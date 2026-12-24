@@ -73,6 +73,7 @@ internal sealed class GhoulAnimations(bool tableGait = true)
             // A ghoul held by a hit (issue #1019) goes on with no time: its pose stands still.
             var seconds = hold.SecondsFor(id);
             state.Seconds = seconds;
+            state.StillStands = hold.Stands(id);
             state.Lunge = MathF.Max(0f, state.Lunge - seconds / LungeSeconds);
             state.Reaction = state.Reaction.After(seconds, hold.FlashSecondsFor(id));
             if (state.IsDead)
@@ -125,6 +126,9 @@ internal sealed class GhoulAnimation
     /// <summary>The seconds of the last frame that count for this ghoul (0 while a hit holds it, issue #1019).</summary>
     public float Seconds { get; set; }
 
+    /// <summary>True while it is dead but the blow that killed it has not arrived in the picture (<see cref="HitStop.Stands"/>, issue #1541).</summary>
+    public bool StillStands { get; set; }
+
     /// <summary>The flash and jerk of the last hit (<see cref="HitReaction"/>, shared with the crypt warden).</summary>
     public HitReaction Reaction { get; set; }
 
@@ -152,7 +156,7 @@ internal sealed class GhoulAnimation
     /// The colour the eyes of <paramref name="ghoul"/> glow in, or null when they do not glow: while it announces a
     /// blow, the step of the blood red ramp <see cref="GhoulEyes"/> picks (issue #447).
     /// </summary>
-    public static Color? EyeGlow(Ghoul ghoul) => GhoulEyes.GlowStep(ghoul) switch
+    public Color? EyeGlow(Ghoul ghoul) => GhoulEyes.GlowStep(ghoul, StillStands) switch
     {
         // Rows of "Blutrot" in assets/palette/hauptpalette.json.
         3 => new Color(150, 20, 30, 255),
@@ -269,7 +273,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             model.Draw(_frames);
         }
 
-        if (GhoulAnimation.EyeGlow(ghoul) is { } glow)
+        if (state.EyeGlow(ghoul) is { } glow)
         {
             // From the figure's own space to "relative to the head pivot", then with the head into the world.
             var toHead = Matrix4x4.CreateTranslation(-model.Rig.Pivots[head]) * _frames[head];
@@ -398,7 +402,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
         }
 
         // Announcing a blow: two eyes glow blood red on the front of the head (issue #447).
-        if (GhoulAnimation.EyeGlow(ghoul) is { } glow)
+        if (state.EyeGlow(ghoul) is { } glow)
         {
             foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
             {

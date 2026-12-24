@@ -1,6 +1,10 @@
+using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 
 namespace SilverAndAsh.Core.Presentation;
+
+/// <summary>How an enemy stood when it was last alive: where it was drawn, its health and how far its status timers lift its life bar (metres).</summary>
+public readonly record struct LastStand(Vector3 Place, int Health, float TimerLift);
 
 /// <summary>
 /// The blows of the hunter's axe that are still on their way in one player's picture (issue #1541). <c>Core</c>'s rules deal the
@@ -14,8 +18,11 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 public sealed class HeldBlows(int playerId)
 {
-    private sealed record Blow(int TargetId, long Tick, float Share, List<GameEvent> Events)
+    private sealed record Blow(int TargetId, long Tick, List<GameEvent> Events)
     {
+        /// <summary>What the blow takes off the bar (0 to 1).</summary>
+        public float Share { get; set; }
+
         public bool Kills { get; set; }
     }
 
@@ -23,6 +30,7 @@ public sealed class HeldBlows(int playerId)
     private readonly List<GameEvent> _shown = [];
     private readonly List<GameEvent> _heard = [];
     private readonly List<int> _doomed = [];
+    private readonly Dictionary<int, LastStand> _lastStands = [];
 
     /// <summary>The events of the last tick for the views of the enemies: without what still waits, with what has just arrived.</summary>
     public IReadOnlyList<GameEvent> Shown => _shown;
@@ -37,20 +45,44 @@ public sealed class HeldBlows(int playerId)
     public MeleeSwung? SilentSwing { get; private set; }
 
     /// <summary>
-    /// The enemies the blows of the last tick have killed: they stand until the edge arrives (<see cref="HitStop.Stand"/>). The view of a
-    /// ghoul gets its death at once, because it falls from the pose it was alive in; the other views get theirs with the edge.
+    /// The enemies the blows of the last tick have killed. The rules let them die in this tick; in the picture ghoul, crypt warden and dummy
+    /// stand (<see cref="HitStop.Stand"/>) and a bat hangs where it was (<see cref="BatMotion.Doom"/>) until the edge arrives, their life
+    /// bars with them (<see cref="StandOf"/>). Only Gorm falls at once (issue #1558). The view of a ghoul gets its death in this tick
+    /// already, because it falls from the pose it was alive in; the other views get theirs with the edge.
     /// </summary>
     public IReadOnlyList<int> Doomed => _doomed;
+
+    /// <summary>
+    /// How enemy <paramref name="enemyId"/> stood before the blow that has killed it, as long as that blow is on its way; null for every
+    /// other enemy. For its life bar (<see cref="EnemyLifeBarLayout"/>).
+    /// </summary>
+    public LastStand? StandOf(int enemyId) =>
+        _blows.Any(blow => blow.Kills && blow.TargetId == enemyId) && _lastStands.TryGetValue(enemyId, out var stand) ? stand : null;
+
+    /// <summary>
+    /// The part of a frame's <paramref name="frameSeconds"/> that counts for the hands and the hit-stop: none while the world stands still
+    /// (<paramref name="worldStands"/>: a menu is open) with a blow on its way. The blow arrives in ticks, so the axe waits for it.
+    /// </summary>
+    public float SecondsOnTheWay(float frameSeconds, bool worldStands) => worldStands && _blows.Count > 0 ? 0f : frameSeconds;
 
     /// <summary>Reads the events of the last tick of <paramref name="world"/>; the edge of a blow that begins now arrives in <paramref name="secondsToImpact"/>.</summary>
     public void Read(GameWorld world, float secondsToImpact)
     {
         ArgumentNullException.ThrowIfNull(world);
-        Read(world.Events, world.Ticks, secondsToImpact, id => world.Enemies.FirstOrDefault(enemy => enemy.Id == id)?.MaxHealth ?? 0);
+        Read(
+            world.Events, world.Ticks, secondsToImpact, id => world.Enemies.FirstOrDefault(enemy => enemy.Id == id)?.MaxHealth ?? 0,
+            id => _lastStands.TryGetValue(id, out var stand) ? stand.Health : null);
+        foreach (var enemy in world.Enemies.Where(enemy => !enemy.IsDead))
+        {
+            _lastStands[enemy.Id] = new LastStand(enemy.ShownPosition, enemy.Health, EnemyStatusReadout.TimerLiftOf(enemy));
+        }
     }
 
-    /// <summary>The same for the <paramref name="events"/> of tick <paramref name="now"/>; <paramref name="maxHealth"/> knows the full health of a target (0: it shows no bar).</summary>
-    public void Read(IReadOnlyList<GameEvent> events, long now, float secondsToImpact, Func<int, int> maxHealth)
+    /// <summary>
+    /// The same for the <paramref name="events"/> of tick <paramref name="now"/>; <paramref name="maxHealth"/> knows the full health of a target
+    /// (0: it shows no bar), <paramref name="healthBefore"/> its health before this tick (null: not known, then the damage counts in full).
+    /// </summary>
+    public void Read(IReadOnlyList<GameEvent> events, long now, float secondsToImpact, Func<int, int> maxHealth, Func<int, int?>? healthBefore = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(maxHealth);
@@ -71,12 +103,19 @@ public sealed class HeldBlows(int playerId)
             if (HitOn(events[i]) is { } hit && i + 1 < events.Count && events[i + 1] is TargetHitBy by && by.TargetId == hit.TargetId && IsHeld(by))
             {
                 var full = maxHealth(hit.TargetId);
-                _blows.Add(new Blow(hit.TargetId, due, full > 0 ? hit.Damage / (float)full : 0f, [events[i], by]));
+                _blows.Add(new Blow(hit.TargetId, due, [events[i], by]) { Share = full > 0 ? hit.Damage / (float)full : 0f });
                 i++;
             }
             else if (DeathOf(events[i]) is { } dead && Waiting(dead) is { } last)
             {
-                Die(last, events[i], byTheBlow: LastHitOn(events, i, dead) is { } killer && IsHeld(killer));
+                var byTheBlow = LastHitOn(events, i, dead) is { } killer && IsHeld(killer);
+                if (byTheBlow && maxHealth(dead) is > 0 and var full && healthBefore?.Invoke(dead) is { } before)
+                {
+                    // It took no more than was left: a heavy blow must not fill the bar up. Other hits of this tick are off already.
+                    last.Share = Math.Max(0, before - DamageBefore(events, i, last)) / (float)full;
+                }
+
+                Die(last, events[i], byTheBlow);
             }
             else
             {
@@ -102,12 +141,13 @@ public sealed class HeldBlows(int playerId)
             : readout;
     }
 
-    // What the bar showed before the blows on their way. A target one of them kills has no life left to show.
-    private float Before(int targetId, float share)
-    {
-        var blows = _blows.Where(blow => blow.TargetId == targetId).ToList();
-        return blows.Any(blow => blow.Kills) ? share : MathF.Min(1f, share + blows.Sum(blow => blow.Share));
-    }
+    // What the bar showed before the blows on their way, also of a target one of them kills.
+    private float Before(int targetId, float share) =>
+        MathF.Min(1f, share + _blows.Where(blow => blow.TargetId == targetId).Sum(blow => blow.Share));
+
+    // What the hits before the death at index `death` took off its target in this tick, without the blow that killed it.
+    private static int DamageBefore(IReadOnlyList<GameEvent> events, int death, Blow blow) =>
+        events.Take(death).Where(gameEvent => !ReferenceEquals(gameEvent, blow.Events[0])).Sum(gameEvent => HitOn(gameEvent) is { } hit && hit.TargetId == blow.TargetId ? hit.Damage : 0);
 
     private void Die(Blow last, GameEvent death, bool byTheBlow)
     {
