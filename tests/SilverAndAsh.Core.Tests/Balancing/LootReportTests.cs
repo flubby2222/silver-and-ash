@@ -77,9 +77,10 @@ public class LootReportTests
 
         foreach (var run in LootReport.Run(Templates, enemyKeys, 1, 6))
         {
-            // Every enemy but Gorm drops one - except a variant ghoul, whose own chance may be below 1.
+            // Every enemy but Gorm drops one - except a variant ghoul, whose own chance may be below 1, and a crossbow
+            // skeleton, which never drops a key (issue #334: only consumables).
             var world = new LevelZero(Templates).NewRun(run.Seed, enemyKeys);
-            var enemies = world.Enemies.Where(enemy => !ReferenceEquals(enemy, world.Gorm)).ToList();
+            var enemies = world.Enemies.Where(enemy => !ReferenceEquals(enemy, world.Gorm) && enemy is not CrossbowSkeleton).ToList();
             var certain = enemies.Count(enemy => enemy is not Ghoul ghoul || ghoul.KeyChance >= 1f);
             Assert.InRange(run.BySource[LootReport.Enemies].Keys, certain, enemies.Count);
             // Rooms without a chance of their own still leave the sure keys of issues #974 and #1490.

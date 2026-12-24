@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
@@ -500,6 +501,30 @@ public class CrossbowSkeletonTests
 
             return trace.ToString();
         }
+    }
+
+    // The skeletons stand last in the list of enemies - but a shot takes what it meets first, not what is listed first.
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 2)]
+    public void A_piercing_shot_meets_a_ghoul_and_a_skeleton_in_the_order_they_stand(int ghoulZ, int skeletonZ)
+    {
+        var blind = Balance.Default with
+        {
+            Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000, SightRange = 0f },
+            CrossbowSkeleton = Values with { MaxHealth = 100_000, SightRange = 0f, EvadeRange = 0f, EvadeEndRange = 0f },
+        };
+        var level = LevelParser.Parse("P\n.\n.\n.\n.\n.").WithEnemies([(0, ghoulZ)], [], skeletonCells: [(0, skeletonZ)]);
+        var world = new GameWorld(level, 1, blind);
+        world.Player.Equip(0, WeaponKind.StakeCrossbow);
+
+        // Down through both: low enough at the nearer one for a ghoul.
+        PhotoStudio.Face(world.Player, level.CellCenter(0, 3) + new Vector3(0f, 0.6f, 0f));
+        world.Tick(PlayerInput.None with { Shoot = true });
+
+        var hits = world.Events.Where(e => e is GhoulHit or CrossbowSkeletonHit).Select(e => e.GetType()).ToList();
+        Type[] standing = [typeof(GhoulHit), typeof(CrossbowSkeletonHit)];
+        Assert.Equal(ghoulZ < skeletonZ ? standing : standing.Reverse(), hits);
     }
 
     [Fact]

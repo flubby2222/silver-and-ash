@@ -82,7 +82,8 @@ internal static class DeathAndRestart
             $"{play.Context}: restarted state: antechamber entered {ante.IsEntered}, gate unlocked {gate.IsUnlocked}, boss door open {bossDoor.IsOpen}, barred {bossDoor.IsBarred}, boss room sealed {boss.IsSealed}");
         report.Check(
             restarted.Ghouls.Any(ghoul => ante.Cells.Contains(Play.Cell(ghoul.Position))) || restarted.Bats.Any(bat => ante.Cells.Contains(Play.Cell(bat.Position)))
-            || restarted.CryptWardens.Any(warden => ante.Cells.Contains(Play.Cell(warden.Position))),
+            || restarted.CryptWardens.Any(warden => ante.Cells.Contains(Play.Cell(warden.Position)))
+            || restarted.CrossbowSkeletons.Any(skeleton => ante.Cells.Contains(Play.Cell(skeleton.Position))),
             $"{play.Context}: enemy in the antechamber after the restart");
         if (BossRun.ToBoss(new Play(restarted, report, play.Context + " (after restart)"), report, first: false))
         {

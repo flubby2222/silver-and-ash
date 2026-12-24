@@ -56,7 +56,8 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
 
         var moved = new Level(
             cells, start.X, start.Z, level.DummyPositions.Select(Cell), level.GhoulPositions.Select(Cell),
-            level.BatPositions.Select(Cell), level.BossPositions.Select(Cell), level.WardenPositions.Select(Cell));
+            level.BatPositions.Select(Cell), level.BossPositions.Select(Cell), level.WardenPositions.Select(Cell),
+            level.SkeletonPositions.Select(Cell));
         return new GameWorld(moved, seed, balance, generated.Doors, generated.Rooms, generated.Chests);
     }
 
@@ -66,6 +67,7 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         Ghoul ghoul => ghoul.Emergence.Fraction,
         Bat bat => bat.Emergence.Fraction,
         CryptWarden warden => warden.Emergence.Fraction,
+        CrossbowSkeleton skeleton => skeleton.Emergence.Fraction,
         _ => 1f,
     };
 
