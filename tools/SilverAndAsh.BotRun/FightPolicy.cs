@@ -171,7 +171,10 @@ internal static class DamageSource
     [
         (e => e is GhoulStruck { Hit: true }, "ghoul"),
         (e => e is BatBit, "bat"),
+        (e => e is CryptWardenStruck { Hit: true }, "warden (swing)"),
+        (e => e is CryptWardenRingReleased { PlayersHit: > 0 }, "warden (ring)"),
         (e => e is GormSwung { Hit: true }, "Gorm (swing)"),
+        (e => e is GormChargeHit, "Gorm (charge)"),
         (e => e is ShockwaveHit, "Gorm (shockwave)"),
         (e => e is HookHit, "Gorm (hook)"),
         (e => e is StoneHit, "Gorm (stone)"),

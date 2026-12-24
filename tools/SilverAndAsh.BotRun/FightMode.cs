@@ -121,7 +121,7 @@ internal sealed class FightMode
 
     public IReadOnlyList<WeaponKind> Weapons { get; set; } = FightWeapons.All;
 
-    public const string LowerBound = "NOTE the fight bot plays simply and the same every time (walk or aim, attack, reload, heal at half health, rooms in order up to Gorm; it keeps its distance, steps out of reach and dodges, but picks no weapon and visits no side rooms): every result is a lower bound of what a player achieves, not what the game allows.";
+    public const string LowerBound = "NOTE the fight bot plays simply and the same every time (walk or aim, attack, reload, heal at half health, rooms in order up to Gorm; it goes round its target, gets out of the way of announced blows and shots and dodges when walking is not enough, but picks no weapon and visits no side rooms): every result is a lower bound of what a player achieves, not what the game allows.";
 
     public void Run(LevelZero zero, int seed, Report report)
     {

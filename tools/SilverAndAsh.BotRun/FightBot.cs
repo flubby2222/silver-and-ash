@@ -12,15 +12,13 @@ namespace SilverAndAsh.BotRun;
 /// The player of mode "fight" (issue #803): one input per tick, chosen by <see cref="FightPolicy"/> from what the bot
 /// sees. It acts only through <see cref="PlayerInput"/> and turns its view like a mouse (<see cref="Play.Face"/>, the
 /// same call the game makes every frame). It never sets health, position or damage. The route runs through the doors
-/// from the room it stands in to the boss room, by the shortest way; side rooms it does not visit.
+/// from the room it stands in to the boss room, by the shortest way; side rooms it does not visit. How it moves in a
+/// fight (round the target, out of the way of blows) is in <c>FightBot.Moves.cs</c>.
 /// </summary>
-internal sealed class FightBot
+internal sealed partial class FightBot
 {
     // The way (a few points) is worked out again this often, and when the goal moves to another cell.
     private const int RepathEvery = 15;
-
-    // A bat's dive hits within this far (m) of the spot it dived at.
-    private const float BatDiveRadius = 1.5f;
 
     // Enemies this close (to the edge of the body) push the retreat away from themselves, too.
     private const float PushRange = 6f;
@@ -73,6 +71,8 @@ internal sealed class FightBot
         _play = play;
         _world = play.World;
         _memory = new FightMemory(_world);
+        _threats = new FightThreats(_world, balance);
+        _mover = FightMover.From(balance.Player);
         _weapon = weapon;
         _balance = balance;
         _isRanged = Weapons.Info(weapon).Hand == WeaponHand.Ranged;
@@ -86,7 +86,7 @@ internal sealed class FightBot
         var player = _world.Player;
         UpdateRoom();
         _memory.Look(player, _room);
-        var input = Choose(player);
+        var input = Evade(player, Choose(player));
         return player.PendingBoons > 0 ? input with { ChooseBoon = player.CurrentOffer[0] } : input;
     }
 
@@ -116,11 +116,12 @@ internal sealed class FightBot
             player.IsGrounded && !player.IsDodging && player.Stamina.CanPayFor(_balance.Player.DodgeStaminaSegments), search is not null);
         var choice = FightPolicy.Decide(view);
         _pressed = choice.Attack && !_pressed;
+        _mayDodge = choice.Dodge;
         return choice.Goal switch
         {
-            FightGoal.Hold => PlayerInput.None with { Reload = choice.Reload },
-            FightGoal.Fight => Attack(player, target!),
-            FightGoal.Retreat => Retreat(player, target!, threat ?? target!, seen, choice.Attack, choice.Reload, choice.Dodge),
+            FightGoal.Hold => Hold(player, target, choice.Reload),
+            FightGoal.Fight => Circle(player, target!, Attack(player, target!)),
+            FightGoal.Retreat => Retreat(player, target!, threat ?? target!, seen, choice.Attack, choice.Reload),
             FightGoal.Approach => WalkTo(target?.Body.Position ?? remembered!.Value),
             FightGoal.Vial => WalkToVial(vial!.Value),
             FightGoal.Key => WalkTo(key!.Value.Point),
@@ -156,45 +157,33 @@ internal sealed class FightBot
         return _isRanged ? PlayerInput.None with { Shoot = _pressed } : PlayerInput.None with { Melee = _pressed };
     }
 
-    // What an enemy shows before it strikes: the ghoul draws back, the bat hovers and screeches.
+    // What an enemy shows before it strikes: the ghoul and the crypt warden draw back, the bat hovers and screeches.
+    // The rest of what is coming (the warden's ring, Gorm) only FightThreats reads: the bot does not step back for it.
     private static bool IsAnnouncingBlow(ITarget enemy) =>
-        enemy is Ghoul { State: GhoulState.WindingUp } or Bat { State: BatState.Screeching };
+        enemy is Ghoul { State: GhoulState.WindingUp } or Bat { State: BatState.Screeching }
+            or CryptWarden { State: CryptWardenState.WindingUp };
 
     // The step of a retreat: the view stays on the aim, the walk goes where FightRetreat finds the ground free of the
-    // blows that are coming; where every way is a wall the bot stands and fights.
-    private PlayerInput Retreat(Player player, ITarget target, ITarget from, IReadOnlyList<ITarget> seen, bool shoot, bool reload, bool dodge)
+    // blows that are coming; where every way is a wall the bot stands and fights. Whether it dodges, Evade decides.
+    private PlayerInput Retreat(Player player, ITarget target, ITarget from, IReadOnlyList<ITarget> seen, bool shoot, bool reload)
     {
         var aimAt = _isRanged ? target : from;
         PhotoStudio.Face(player, new Vector3(aimAt.Body.Position.X, aimAt.Body.Position.Y + (aimAt.Body.Height / 2f), aimAt.Body.Position.Z));
-        var foes = seen.Where(each => DistanceTo(player, each) < PushRange).Select(each => FoeOf(player, each)).ToList();
+        var foes = seen.Where(each => DistanceTo(player, each) < PushRange).Select(FoeOf).ToList();
         var here = new Vector2(player.Position.X, player.Position.Z);
-        var step = FightRetreat.Choose(here, foes, end => IsFree(player, end), _lastStep);
+        var step = FightRetreat.Choose(here, foes, end => IsFree(player, end), _lastStep, end => Openness(player, end));
         _lastStep = step;
         if (step is not { } direction)
         {
             return Attack(player, target);
         }
 
-        var view = player.View;
-        var flat = new Vector3(direction.X, 0f, direction.Y);
-        var move = new Vector2(Vector3.Dot(flat, view.FlatRight), Vector3.Dot(flat, view.FlatForward));
-        return PlayerInput.None with { Move = move, Shoot = shoot && _pressed, Reload = reload, Dash = dodge };
+        return PlayerInput.None with { Move = ToMove(player, direction), Shoot = shoot && _pressed, Reload = reload };
     }
 
-    // What the bot makes of an enemy: its body and, when it shows a blow coming, where that blow lands: a ghoul where it
-    // faces and reaches, a bat where the bot stands now (it dives at the spot it saw).
-    private Foe FoeOf(Player player, ITarget enemy)
-    {
-        var at = new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z);
-        StrikeZone? zone = enemy switch
-        {
-            Ghoul { State: GhoulState.WindingUp } ghoul => new StrikeZone(
-                at, _balance.Ghoul.HitReach, new Vector2(ghoul.Facing.X, ghoul.Facing.Z), MathF.Cos(_balance.Ghoul.AttackHalfAngle * MathF.PI / 180f)),
-            Bat { State: BatState.Screeching } => new StrikeZone(new Vector2(player.Position.X, player.Position.Z), BatDiveRadius, Vector2.UnitY, -1f),
-            _ => null,
-        };
-        return new Foe(at, enemy.Body.Radius, zone);
-    }
+    // An enemy as the choice of a way sees it: its body. Where its blow lands, FightThreats tells.
+    private static Foe FoeOf(ITarget enemy) =>
+        new(new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z), enemy.Body.Radius, null);
 
     // Free for the retreat: a straight way to the point, no wall, no step up.
     private bool IsFree(Player player, Vector2 end) => Pathfinder.CanWalkStraight(
