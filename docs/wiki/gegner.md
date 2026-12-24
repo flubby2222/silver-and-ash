@@ -11,11 +11,11 @@ Gelesen wurden die Zustandsabläufe in [Ghoul.cs](../../src/SilverAndAsh.Core/Ga
 - Betäubt (Stun) stehen Ghul und Gruftwächter still; ein Ausholen wird abgebrochen. Bei der Fledermaus werden Kreischen und Sturzflug abgebrochen (siehe [Trefferzustände](trefferzustaende.md)). Grabeskälte (GraveChill) verlangsamt den Ghul und den Gruftwächter; bei der Fledermaus bremst sie nur Kreisen und Steigen, nicht den Sturzflug (siehe unten).
 - Rückstoß: Ghul, Fledermaus und Ghul-Variante haben einen Faktor (`balance:ghoul.knockbackFactor`, `balance:bat.knockbackFactor`, `balance:variants.ghoul.knockbackFactor`). Gruftwächter und Gorm haben keinen (`Knockback => null` in [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs), [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 - Leichen bleiben `corpseTime` Sekunden liegen (`balance:ghoul.corpseTime`, `balance:bat.corpseTime`, `balance:cryptWarden.corpseTime`). Der tote Gruftwächter wird im Bild aber sofort nicht mehr gezeichnet ([CryptWardenViews.cs](../../src/SilverAndAsh.Game/Rendering/CryptWardenViews.cs)).
-- Erfahrung beim Tod: `balance:experience.ghoul`, `.bat`, `.cryptWarden` (Näheres in [Beute und Boni](beute.md)).
+- Erfahrung beim Tod: `balance:experience.ghoul`, `.bat`, `.crossbowSkeleton`, `.cryptWarden` (Näheres in [Beute und Boni](beute.md)).
 
 ## Klassen (ist so)
 
-Jeder Gegner hat eine Klasse ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)): Ghul und Fledermaus `Normal`, Ghul-Variante `Elite`, Gruftwächter `ElitePlus`, Gorm `Boss`. Die Klasse bestimmt den **Lebensbalken** ([HUD](hud.md)), nicht den Kampf.
+Jeder Gegner hat eine Klasse ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)): Ghul, Fledermaus und Armbrust-Skelett `Normal`, Ghul-Variante `Elite`, Gruftwächter `ElitePlus`, Gorm `Boss`. Die Klasse bestimmt den **Lebensbalken** ([HUD](hud.md)), nicht den Kampf.
 
 Eine **Gewichtsklasse** (leicht, schwer) für Trefferwirkungen gibt es im Code nicht: Sie steht als Vorschlag in [docs/design/trefferzustaende.md](../design/trefferzustaende.md). Wie weit ein Gegner fliegt, entscheidet nur sein Rückstoß-Faktor; "leicht" und "schwer" im Text von [docs/balancing.md](../balancing.md) heißt Faktor über oder unter 1.
 
@@ -53,6 +53,17 @@ Ein Teil der Ghule ist stärker: größer (`balance:variants.ghoul.sizeFactor`, 
 - Schutz: Von vorn (innerhalb `frontHalfAngle` seitlich seiner Blickrichtung) kommt von einem Treffer nur der Anteil `balance:cryptWarden.frontDamageFactor` durch, mindestens 1 Punkt; von der Seite und von hinten der volle Schaden ([CryptWarden.DamageFactorFrom](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs), `GuardBonus` in [Damage.cs](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)). Er hat keine Kopfzone.
 - **Im Bild:** Beim Ausholen leuchtet das Auge rot, der Schlag ist ein seitlicher Schwung mit der Laterne ([CryptWardenSwing.cs](../../src/SilverAndAsh.Core/Presentation/CryptWardenSwing.cs)). Ein Waffentreffer lässt ihn kurz aufblitzen und zurückzucken, Brandschaden nicht ([CryptWardenReactions](../../src/SilverAndAsh.Core/Presentation/CryptWardenReactions.cs)). Der Ring ist noch ein **Platzhalter**: ein gestrichelter Kreis am Boden, der heller wird ([CryptWardenRingMarker.cs](../../src/SilverAndAsh.Game/Rendering/CryptWardenRingMarker.cs)).
 - Leben `balance:cryptWarden.maxHealth`. Er erscheint laut Kommentar in balance.json nur in den Räumen kurz vor Gorm (`balance:difficulty.cryptWardenRoomsBeforeBoss`; wie das Level das umsetzt: ungeprüft, siehe [Level und Räume](level.md)).
+
+## Armbrust-Skelett (ist so)
+
+Der Schütze unter den Gegnern (#334): Es hält Abstand, schießt langsame Bolzen und läuft weg, wenn ein Spieler näher kommt ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)). Klasse `Normal`.
+
+- **Abstand:** Sieht es einen lebenden Spieler näher als `balance:crossbowSkeleton.evadeRange`, weicht es aus (`Evading`, `evadeSpeed`), bis alle, die es sieht, mindestens `evadeEndRange` weit weg sind. In dieser Zeit greift es nicht an und spannt nicht weiter; ein begonnener Schuss wird abgebrochen (`BreakingOff`). Mit mehreren Spielern sucht es einen Weg weg von allen ([EscapeRoute.cs](../../src/SilverAndAsh.Core/Gameplay/EscapeRoute.cs)). Gibt es keinen, bleibt es mit dem Rücken zur Wand stehen (`Cornered`) und schießt auch dann nicht: In kleinen Räumen ist es damit leichte Beute.
+- **Schuss:** Es spannt und zielt immer gleich lang (`windUpTime`), schießt, erholt sich (`recoverTime`) und wartet (`pauseTime`). Steht der Spieler weiter weg als `approachRange` oder außer Sicht, geht es bis `standRange` heran (`walkSpeed`). In den letzten 20 Ticks folgt es dem Ziel mit der Waffe.
+- **Bolzen:** `boltSpeed`, `boltDamage`, `boltRadius`, `boltLifeTime`. Er trifft nur Spieler, bleibt in Wänden und geschlossenen Türen stecken und fliegt durch andere Gegner hindurch ([GameWorld.Skeletons.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Skeletons.cs)).
+- **Treffer:** Der Schädel ist die Kopfzone. Ein Treffer unterbricht das Laden nicht (vorläufig); Betäubung bricht es ab, im Rückstoß (`knockbackFactor`) wartet es.
+- **Im Bild:** Es setzt den Fuß in den Bügel, zieht die Sehne, legt den Bolzen ein, hebt die Armbrust und zielt; kein rotes Leuchten. Auf der Flucht läuft es gebückt und blickt über die Schulter zurück. Tot fällt es in seine Knochen auseinander, sie liegen `corpseTime` ([CrossbowSkeletonMotion.cs](../../src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotion.cs), [CrossbowSkeletonEnemyViews.cs](../../src/SilverAndAsh.Game/Rendering/CrossbowSkeletonEnemyViews.cs)). Klänge fehlen noch (#1553).
+- Leben `balance:crossbowSkeleton.maxHealth`. Es erscheint ab den mittleren Kampfräumen (`balance:difficulty.crossbowSkeletonFromShare`, `.crossbowSkeletonWeight`, `.crossbowSkeletonCost`; [EnemyPlacement.cs](../../src/SilverAndAsh.Core/World/EnemyPlacement.cs)).
 
 ## Trainingspuppe
 

@@ -12,6 +12,7 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
 | --- | --- | --- | --- |
 | Ghul | `balance:drops.ghoulChance` | `balance:silver.ghoulChance`, Menge `balance:silver.ghoulMin` bis `.ghoulMax` | normaler Ghul `balance:keys.enemyChance` (0, also nie); Ghul-Variante (Elite) `balance:variants.ghoul.keyChance` |
 | Fledermaus | `balance:drops.batChance` | `balance:silver.batChance`, `balance:silver.batMin` bis `.batMax` | `balance:keys.enemyChance` (0) |
+| Armbrust-Skelett | `balance:drops.crossbowSkeletonChance` | nie | nie |
 | Gruftwächter (Elite+) | immer `balance:drops.cryptWardenVialsMin` bis `.cryptWardenVialsMax` Blutfläschchen | immer `balance:silver.cryptWardenMin` bis `.cryptWardenMax` | `balance:keys.cryptWardenChance` |
 
 - Verbrauchsgegenstand: Fläschchen oder geweihte Munition; der Anteil geweihter Munition an allen Drops ist `balance:drops.consecratedAmmoShare`, der Rest Blutfläschchen (`MaybeDrop`).
@@ -24,7 +25,7 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen und Ge
 
 ## Erfahrung, Stufen, Boni (ist so)
 
-- Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.cryptWarden`), vervielfacht mit `1 + Anzahl * balance:boons.experience` (Anzahl = gewählte Erfahrungs-Boni, nicht verzinst) ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
+- Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.crossbowSkeleton`, `.cryptWarden`), vervielfacht mit `1 + Anzahl * balance:boons.experience` (Anzahl = gewählte Erfahrungs-Boni, nicht verzinst) ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
 - Stufenaufstieg: Der Überschuss bleibt erhalten; mehrere Stufen auf einmal sind möglich. Die Kosten je Stufe stehen in `balance:experience.levelCosts` (je Eintrag gilt ab seiner Stufe, bis der nächste beginnt).
 - Jeder Aufstieg legt ein Angebot von `balance:boons.offered` verschiedenen Boni an; im Spiel öffnet man es mit X (siehe [Bedienung](bedienung.md)); die Welt läuft währenddessen weiter ([GameWorld.Tick](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Kommentar vor `ChooseBoon` in [GameWorld.Tick.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Tick.cs)).
 - Die vier Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl) und Erfahrung (`balance:boons.experience`). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).

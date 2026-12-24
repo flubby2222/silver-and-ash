@@ -1414,3 +1414,22 @@ Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernk
 **Faktor 2:** Einen allgemeinen Schaden für „kritisch“ gab es nicht, nur die Kopftreffer-Faktoren je Waffe – der Nahkampf hat keinen, die Donnerbüchse 1. 2 ist der kleinste Kopftreffer-Faktor, den eine Waffe hat (Armbrust, Messer). Damit fällt ein Ghul (100) nach zwei gemischten Treffern statt nach drei (Pistole 35 + Klinge 80 = 115; mit 1,5 wären es 95).
 
 **Wirkung:** Wer jeden Treffer abwechselt, verdoppelt jeden zweiten – bis zu 50 % mehr Schaden. Spitzenwerte: Pistole in den Kopf 210, voll geladene Axt 320, Armbrust in den Kopf 720 (bei Gorm 540). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).
+
+## Armbrust-Skelett (#334, vorläufig)
+
+Neuer Fernkämpfer. Alle Werte stehen unter `crossbowSkeleton` und sind Startwerte bis zum Spieltest; Tests rechnen mit `Balance.Default`.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `maxHealth` | 70 | Leben (Ghul: siehe `ghoul.maxHealth`) |
+| `evadeRange`, `evadeEndRange` | 5, 7 | näher als 5 m weicht es aus, bis alle Spieler 7 m weit weg sind; dazwischen greift es nicht an |
+| `evadeSpeed` | 3,6 | m/s auf der Flucht (Spieler: 6): Wer ihm nachläuft, holt es ein |
+| `approachRange`, `standRange` | 12, 9 | weiter weg als 12 m geht es heran, bis 9 m |
+| `windUpTime` | 1 | Ansage in Sekunden, immer gleich lang |
+| `recoverTime`, `pauseTime` | 0,83, 1,15 | nach dem Schuss: etwa alle 3 s ein Bolzen |
+| `boltSpeed`, `boltDamage` | 12, 20 | langsamer Bolzen: aus 8 m bleiben gut 0,6 s zum Ausweichen |
+| `knockbackFactor` | 1,2 | leichter als ein Ghul |
+
+Auftreten (`difficulty`): `crossbowSkeletonFromShare` 0,4 (ab den mittleren Kampfräumen), `crossbowSkeletonWeight` 0,25 neben Ghul und Fledermaus, `crossbowSkeletonCost` 4. Beute: `drops.crossbowSkeletonChance` 0,25, nur Verbrauchsgüter. Erfahrung: `experience.crossbowSkeleton` 35.
+
+Zu prüfen im Spieltest: In einem kleinen Raum steht es oft mit dem Rücken zur Wand und schießt nicht, solange ein Spieler näher als 7 m ist. Das folgt aus der Regel „in dieser Zeit greift es nicht an“; ist es zu harmlos, sind `evadeRange` und `evadeEndRange` die Stellschrauben.
