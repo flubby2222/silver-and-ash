@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Audio;
 
@@ -341,6 +342,20 @@ public enum SoundKind
     /// (1.20 s) - a soft crystal strike with a dull thump beneath it.
     /// </summary>
     TeleporterArrival,
+
+    // The breaking props (issue #1443): the takes "passen so" of the listening test of issue #1458, four of each.
+
+    /// <summary>Large wood breaks: the barrel, the table and the large crate (0.98 s).</summary>
+    PropBreakLargeWood,
+
+    /// <summary>Small wood breaks: the bucket, the chair and the smaller crates (0.67 s).</summary>
+    PropBreakSmallWood,
+
+    /// <summary>Clay breaks: the urn (0.82 s).</summary>
+    PropBreakClay,
+
+    /// <summary>Something soft breaks: the pumpkin (0.83 s).</summary>
+    PropBreakSoft,
 }
 
 /// <summary>
@@ -627,6 +642,11 @@ public static class SoundBoard
         Sound<KnifeStuck>(table, StuckKind);
         Sound<KnifeRicocheted>(table, RicochetKind);
 
+        // Issue #1443: a prop breaks, by what it is made of and how big it is. A hit that only damages it (the table) has
+        // no sound of its own: a melee weapon's hit (StrikeKindFor), a shot's own sounds.
+        Sound<PropBroken>(table, broken => Lookup(PropBreakKinds, broken.Prop.Kind));
+        Sound<PropDamaged>(table, damaged => StrikeKindFor(damaged));
+
         // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
         // the arrival where they land (each event has its own place).
         Sound<TeleporterUnlocked>(table, SoundKind.TeleporterUnlocked);
@@ -635,6 +655,53 @@ public static class SoundBoard
 
         return table.ToImmutableDictionary();
     }
+
+    /// <summary>
+    /// The sound of each kind of prop that breaks (issue #1443). Table and large crate take the large wood, the smaller
+    /// crates the small wood - provisional: only barrel, bucket, chair, urn and pumpkin were listened to (issue #1458).
+    /// </summary>
+    private static readonly ImmutableDictionary<PropKind, SoundKind> PropBreakKinds =
+        new Dictionary<PropKind, SoundKind>
+        {
+            [PropLibrary.Barrel] = SoundKind.PropBreakLargeWood,
+            [PropLibrary.Table] = SoundKind.PropBreakLargeWood,
+            [PropLibrary.LargeCrate] = SoundKind.PropBreakLargeWood,
+            [PropLibrary.MediumCrate] = SoundKind.PropBreakSmallWood,
+            [PropLibrary.SmallCrate] = SoundKind.PropBreakSmallWood,
+            [PropLibrary.Chair] = SoundKind.PropBreakSmallWood,
+            [PropLibrary.Bucket] = SoundKind.PropBreakSmallWood,
+            [PropLibrary.Urn] = SoundKind.PropBreakClay,
+            [PropLibrary.Pumpkin] = SoundKind.PropBreakSoft,
+        }.ToImmutableDictionary();
+
+    /// <summary>
+    /// The hit sound of the weapon that struck a prop (issue #1443), played with it - or null. Only a weapon that swings
+    /// has one here: the listening test played every break together with the blade's or the axe's hit; a shot is heard by
+    /// its own sounds.
+    /// </summary>
+    public static SoundKind? StrikeKindFor(GameEvent gameEvent)
+    {
+        WeaponKind? weapon = gameEvent switch
+        {
+            PropDamaged damaged => damaged.Weapon,
+            PropBroken broken => broken.Weapon,
+            _ => null,
+        };
+        return weapon is { } swung && PropImpact.Swings(swung) && HitKinds.TryGetValue((Weapons.ForDamage(swung), true), out var kind)
+            ? kind
+            : null;
+    }
+
+    /// <summary>
+    /// How many ticks the sounds of <paramref name="gameEvent"/> wait: a hit on a prop is heard when it is seen
+    /// (<see cref="PropImpact.DelayTicks"/>, issue #1443). Everything else plays in the tick of its event.
+    /// </summary>
+    public static int ImpactDelayTicks(GameEvent gameEvent, Balance balance) => gameEvent switch
+    {
+        PropDamaged damaged => PropImpact.DelayTicks(damaged.Weapon, balance),
+        PropBroken broken => PropImpact.DelayTicks(broken.Weapon, balance),
+        _ => 0,
+    };
 
     /// <summary>Enters the sound <typeparamref name="TEvent"/> asks for; two entries for one event type throw.</summary>
     private static void Sound<TEvent>(Dictionary<Type, Func<GameEvent, SoundKind?>> table, Func<TEvent, SoundKind?> kindOf)
@@ -950,7 +1017,8 @@ public sealed class SoundCues
     public IReadOnlyList<SoundCue> For(IEnumerable<GameEvent> events, SoundPack pack, Vector3? listener = null)
     {
         ArgumentNullException.ThrowIfNull(events);
-        return Cues(events.Where(gameEvent => SoundBoard.IsInEarshot(gameEvent, listener)), pack, _ => SoundMix.Centre, _tick + 1);
+        return Cues(
+            events.Where(gameEvent => SoundBoard.IsInEarshot(gameEvent, listener)), pack, _ => SoundMix.Centre, _tick + 1, Balance.Default);
     }
 
     /// <summary>
@@ -965,7 +1033,7 @@ public sealed class SoundCues
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(hearing);
-        return Placed(events, pack, listener, hearing, _tick + 1);
+        return Placed(events, pack, listener, hearing, _tick + 1, Balance.Default);
     }
 
     /// <summary>
@@ -977,7 +1045,7 @@ public sealed class SoundCues
     public IReadOnlyList<SoundCue> For(GameWorld world, SoundPack pack, SoundListener listener)
     {
         ArgumentNullException.ThrowIfNull(world);
-        return world.Ticks == _tick ? [] : Placed(world.Events, pack, listener, world.Balance.Hearing, world.Ticks);
+        return world.Ticks == _tick ? [] : Placed(world.Events, pack, listener, world.Balance.Hearing, world.Ticks, world.Balance);
     }
 
     /// <summary>
@@ -1014,7 +1082,7 @@ public sealed class SoundCues
     }
 
     private List<SoundCue> Placed(
-        IEnumerable<GameEvent> events, SoundPack pack, SoundListener listener, HearingBalance hearing, long tick)
+        IEnumerable<GameEvent> events, SoundPack pack, SoundListener listener, HearingBalance hearing, long tick, Balance balance)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(hearing);
@@ -1022,20 +1090,23 @@ public sealed class SoundCues
             events.Where(gameEvent => SoundBoard.IsInEarshot(gameEvent, listener.Ears)),
             pack,
             gameEvent => Hearing.MixFor(gameEvent, listener, hearing),
-            tick);
+            tick,
+            balance);
     }
 
     /// <summary>
     /// The cues for <paramref name="events"/> (already filtered by earshot) of tick <paramref name="now"/>, each kind
     /// with the loudest of its <paramref name="mixFor"/>.
     /// </summary>
-    private List<SoundCue> Cues(IEnumerable<GameEvent> events, SoundPack pack, Func<GameEvent, SoundMix> mixFor, long now)
+    private List<SoundCue> Cues(
+        IEnumerable<GameEvent> events, SoundPack pack, Func<GameEvent, SoundMix> mixFor, long now, Balance balance)
     {
         ArgumentNullException.ThrowIfNull(pack);
         _tick = now;
         var mixes = new Dictionary<SoundKind, SoundMix>();
         var kinds = new List<SoundKind>();
         var tick = events.ToList();
+        var late = new List<(SoundKind Kind, long Due, SoundMix Mix)>();
         foreach (var gameEvent in tick)
         {
             if (SoundBoard.KindFor(gameEvent) is not { } kind || SoundBoard.IsReplacedIn(gameEvent, tick, pack))
@@ -1046,6 +1117,17 @@ public sealed class SoundCues
             var mix = mixFor(gameEvent);
             if (mix.Volume <= 0f)
             {
+                continue;
+            }
+
+            if (SoundBoard.ImpactDelayTicks(gameEvent, balance) is var delay and > 0)
+            {
+                late.Add((kind, now + delay, mix));
+                if (SoundBoard.StrikeKindFor(gameEvent) is { } strike && strike != kind)
+                {
+                    late.Add((strike, now + delay, mix));
+                }
+
                 continue;
             }
 
@@ -1075,6 +1157,7 @@ public sealed class SoundCues
             }
         }
 
+        PlanImpacts(late, kinds);
         var cues = new List<SoundCue>();
         var setsPlayed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var kind in kinds)
@@ -1100,6 +1183,37 @@ public sealed class SoundCues
         AddChargeCues(tick, pack, mixFor, cues);
         AddReloadStops(tick, cues);
         return cues;
+    }
+
+    /// <summary>
+    /// Keeps the sounds of a hit that is seen later (issue #1443) until then, each kind once per tick at the loudest. A
+    /// swing that hits a prop plays only the hit, as with a target (<see cref="SoundBoard.SwingOfHit"/>); a hit sound that
+    /// plays at once already - the same swing hit a creature - is not played a second time.
+    /// </summary>
+    private void PlanImpacts(List<(SoundKind Kind, long Due, SoundMix Mix)> late, List<SoundKind> now)
+    {
+        foreach (var (kind, due, mix) in late)
+        {
+            if (SoundBoard.SwingOfHit.TryGetValue(kind, out var swing))
+            {
+                now.Remove(swing);
+            }
+
+            if (now.Contains(kind))
+            {
+                continue;
+            }
+
+            var at = _followUps.FindIndex(pending => pending.Kind == kind && pending.DueTick == due);
+            if (at < 0)
+            {
+                _followUps.Add(new PendingFollowUp(kind, due, mix));
+            }
+            else if (mix.Volume > _followUps[at].Mix.Volume)
+            {
+                _followUps[at] = new PendingFollowUp(kind, due, mix);
+            }
+        }
     }
 
     /// <summary>
