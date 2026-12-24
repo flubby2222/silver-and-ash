@@ -94,13 +94,26 @@ public class PropPlacementTests
         Assert.Contains("'#', ' ', '.', 'P', '1', '2', '3', '_', 'D', 'G', 'B', 'T'", error.Message);
     }
 
+    // Issue #1443, decision of the human of 2026-12-24 (issue text, "Aufstellung"): large props stand fixed in the room
+    // templates, small ones only on places set there by hand, the boss room has none. It replaces the rule of #1507 that a
+    // template knows no props at all.
     [Fact]
-    public void Room_templates_know_no_props_yet()
+    public void Room_templates_take_every_prop_and_note_its_place_but_a_boss_room_none()
     {
         const string Room = "#####\n#...#\n#.{0}.+\n#...#\n#####";
 
-        Assert.NotNull(RoomTemplateParser.Parse(string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, '.'), RoomKind.Corridor, "r"));
-        Assert.All(PropLibrary.Sets, set => Assert.Throws<LevelFormatException>(() =>
-            RoomTemplateParser.Parse(string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, set.Symbol), RoomKind.Corridor, "r")));
+        // The room itself is fine in both kinds, so what is refused below is refused for the prop.
+        var bare = string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, '.');
+        Assert.Empty(RoomTemplateParser.Parse(bare, RoomKind.Corridor, "r").PropSlots);
+        Assert.Empty(RoomTemplateParser.Parse(bare, RoomKind.Boss, "r").PropSlots);
+        Assert.All(PropLibrary.Sets, set =>
+        {
+            var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, set.Symbol);
+
+            var template = RoomTemplateParser.Parse(text, RoomKind.Corridor, "r");
+
+            Assert.Equal(new PropSlot(2, 2, set.Symbol), Assert.Single(template.PropSlots));
+            Assert.Throws<LevelFormatException>(() => RoomTemplateParser.Parse(text, RoomKind.Boss, "r"));
+        });
     }
 }
