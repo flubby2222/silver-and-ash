@@ -94,61 +94,9 @@ Fenster-Abstand in dB (Probe minus Waffe). *Summe* = höchste Spitze, wenn beide
 
 ## Spektrogramme
 
-### stein-a
+Ein Blatt für alle Fassungen, je Zeile links A, rechts B, Reihenfolge wie in den Tabellen. Zeitachse je Bild 1,3 s (kürzere Klänge enden früher).
 
-![stein-a](bilder/stein-a.png)
-
-### stein-b
-
-![stein-b](bilder/stein-b.png)
-
-### sargstapel-a
-
-![sargstapel-a](bilder/sargstapel-a.png)
-
-### sargstapel-b
-
-![sargstapel-b](bilder/sargstapel-b.png)
-
-### stroh-a
-
-![stroh-a](bilder/stroh-a.png)
-
-### stroh-b
-
-![stroh-b](bilder/stroh-b.png)
-
-### eisen-a
-
-![eisen-a](bilder/eisen-a.png)
-
-### eisen-b
-
-![eisen-b](bilder/eisen-b.png)
-
-### kette-a
-
-![kette-a](bilder/kette-a.png)
-
-### kette-b
-
-![kette-b](bilder/kette-b.png)
-
-### gitter-schloss-a
-
-![gitter-schloss-a](bilder/gitter-schloss-a.png)
-
-### gitter-schloss-b
-
-![gitter-schloss-b](bilder/gitter-schloss-b.png)
-
-### gitter-schwung-a
-
-![gitter-schwung-a](bilder/gitter-schwung-a.png)
-
-### gitter-schwung-b
-
-![gitter-schwung-b](bilder/gitter-schwung-b.png)
+![Spektrogramme](spektrogramme.png)
 
 ## Film
 

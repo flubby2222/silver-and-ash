@@ -103,6 +103,23 @@ def zusatz(pfad):
     return {"x": x, "anstieg": anstieg, "bis20": bis20, "spaet": spaet, "fenster": fenster(x, sr), "ton": ton, "hz": hz}
 
 
+def blatt(namen, ordner, ziel):
+    """Alle Spektrogramme in einem Bild (zwei Spalten), damit nur eine kleine Datei ins Repository kommt."""
+    ordner.mkdir(parents=True, exist_ok=True)
+    teile = []
+    for i, n in enumerate(namen):
+        (ordner / f"{i}.txt").write_text(n, encoding="utf-8")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-threads", "2", "-i", str(HERE / f"{n}.wav"), "-lavfi",
+                        "apad=whole_dur=1.3,showspectrumpic=s=480x150:legend=0:scale=log,format=rgb24,"
+                        f"drawtext=fontfile='C\\:/Windows/Fonts/arialbd.ttf':textfile={i}.txt:fontsize=16:"
+                        "fontcolor=white:box=1:boxcolor=black@0.7:x=4:y=4", "-frames:v", "1", f"{i:02d}.png"],
+                       check=True, cwd=ordner)
+        teile.append(i)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-threads", "2", "-i", "%02d.png", "-vf",
+                    f"tile=2x{(len(teile) + 1) // 2}:padding=4:color=gray", "-frames:v", "1", str(ziel)],
+                   check=True, cwd=ordner)
+
+
 def main():
     namen = [n for n in (HERE / "wav.sha256").read_text().split() if n.endswith(".wav")]
     proben = {n[:-4]: HERE / n for n in namen}
@@ -110,7 +127,7 @@ def main():
     alle = {**{f"Ref {n}": p for n, p in refs.items()}, **proben}
     grund, extra = {}, {}
     for n, p in alle.items():
-        grund[n] = M.messe(p, None if n.startswith("Ref ") else HERE / "bilder")
+        grund[n] = M.messe(p)
         extra[n] = zusatz(p)
 
     t = ["# Hörprobe #1523: Messwerte", "",
@@ -184,9 +201,10 @@ def main():
         t.append(f"| `{n}` | " + " | ".join(f"{extra[n]['fenster'] - v:+.1f}" for v in wf.values()) + " | "
                  + " | ".join(f"{v:.1f}" for v in summen) + " |")
 
-    t += ["", "## Spektrogramme", ""]
-    for n in proben:
-        t += [f"### {n}", "", f"![{n}](bilder/{n}.png)", ""]
+    blatt(list(proben), TMP / "spektrum", HERE / "spektrogramme.png")
+    t += ["", "## Spektrogramme", "",
+          "Ein Blatt für alle Fassungen, je Zeile links A, rechts B, Reihenfolge wie in den Tabellen. Zeitachse je Bild "
+          "1,3 s (kürzere Klänge enden früher).", "", "![Spektrogramme](spektrogramme.png)", ""]
     (HERE / "messwerte.md").write_text("\n".join(t), encoding="utf-8", newline="\n")
     print("\n".join(t[: t.index("## Spektrogramme")]))
 
