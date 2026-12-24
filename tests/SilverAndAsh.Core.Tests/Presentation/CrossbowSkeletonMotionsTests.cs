@@ -1,5 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 
@@ -62,6 +64,63 @@ public class CrossbowSkeletonMotionsTests
 
         Assert.NotEqual(held, _motions.BonesOf(_skeleton));
         Assert.Equal(free.Bones, _motions.BonesOf(_skeleton));
+    }
+
+    // The hunter's axe kills in the tick of the swing, but its edge arrives 8.4 ticks later (issue #1541): read as RunEvents does it.
+    [Fact]
+    public void Killed_by_the_axe_it_stands_as_it_was_until_the_edge_arrives_and_then_falls_apart()
+    {
+        var rows = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 12).Select(z => z == 0 ? "..P.." : ".....")));
+        var world = new GameWorld(rows.WithEnemies([], [], null, [], [(2, 1)]), 1);
+        var skeleton = world.CrossbowSkeletons[0];
+        world.Player.EquipMelee(WeaponKind.HuntersAxe);
+        var blows = new HeldBlows(world.Player.Id);
+        Read(PlayerInput.None);
+
+        for (var tick = 0; tick < 120 && !skeleton.IsDead; tick++)
+        {
+            PhotoStudio.Face(world.Player, skeleton.Position + new Vector3(0f, 1.2f, 0f));
+            Read(PlayerInput.None with { Melee = tick % 10 == 0 });     // a tap: held it would draw back
+        }
+
+        Assert.True(skeleton.IsDead);
+        Assert.Contains(skeleton.Id, blows.Doomed);
+        var stands = _motions.BonesOf(skeleton).ToArray();
+        var ticks = 0;
+        for (; ticks < 30 && !blows.Shown.Any(e => e is CrossbowSkeletonDied); ticks++)
+        {
+            Assert.Equal(stands, _motions.BonesOf(skeleton));
+            Assert.Equal(0f, _motions.ReactionOf(skeleton.Id).Flash);
+            Read(PlayerInput.None);
+        }
+
+        Assert.InRange(ticks, 8, 9);
+        Assert.True(_motions.ReactionOf(skeleton.Id).Flash > 0f);
+        for (var tick = 0; tick < 100; tick++)
+        {
+            Read(PlayerInput.None);
+        }
+
+        var skull = CrossbowSkeletonLook.Parts.Select(part => part.Name).ToList().IndexOf(CrossbowSkeletonLook.Skull);
+        Assert.InRange(_motions.BonesOf(skeleton)[skull].Place.Y, -0.01f, 0.4f);
+
+        void Read(PlayerInput input)
+        {
+            world.Tick(input);
+            var toImpact = HitStop.SecondsToImpact(world.Player.Melee, world.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
+            blows.Read(world, toImpact);
+            foreach (var id in blows.Doomed)
+            {
+                _motions.Doom(id);
+            }
+
+            foreach (var gameEvent in blows.Shown)
+            {
+                _motions.OnEvent(gameEvent);
+            }
+
+            _motions.Tick(world.CrossbowSkeletons);
+        }
     }
 
     [Fact]

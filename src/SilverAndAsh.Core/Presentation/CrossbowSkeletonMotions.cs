@@ -21,15 +21,35 @@ public sealed class CrossbowSkeletonMotions(CrossbowSkeletonBalance values, Skel
         public BonePlacement[]? Held { get; set; }
 
         public float CatchUp { get; set; }
+
+        // Dead, but the blow that killed it is still on its way.
+        public bool Doomed { get; set; }
     }
 
-    /// <summary>Reads one event of the tick. Only a weapon hit counts, not burning (issue #771).</summary>
+    /// <summary>
+    /// Skeleton <paramref name="skeletonId"/> has been killed in this tick by a blow that is still on its way in the picture
+    /// (<see cref="HeldBlows.Doomed"/>, issue #1541): it stands as it is until its death comes with <see cref="OnEvent"/>.
+    /// Call before <see cref="Tick"/>.
+    /// </summary>
+    public void Doom(int skeletonId)
+    {
+        if (_shown.TryGetValue(skeletonId, out var shown))
+        {
+            shown.Doomed = true;
+        }
+    }
+
+    /// <summary>Reads one event as it arrives in the picture. Only a weapon hit counts, not burning (issue #771).</summary>
     public void OnEvent(GameEvent gameEvent)
     {
         if (gameEvent is CrossbowSkeletonHit { Kind: DamageKind.Strike } hit && _shown.TryGetValue(hit.SkeletonId, out var shown))
         {
             shown.Reaction = HitReaction.Struck(hit.Critical);
             shown.Motion.Struck(hit.Critical);
+        }
+        else if (gameEvent is CrossbowSkeletonDied died && _shown.TryGetValue(died.SkeletonId, out var dead))
+        {
+            dead.Doomed = false;
         }
     }
 
@@ -39,7 +59,11 @@ public sealed class CrossbowSkeletonMotions(CrossbowSkeletonBalance values, Skel
         ArgumentNullException.ThrowIfNull(skeletons);
         foreach (var skeleton in skeletons)
         {
-            Of(skeleton).Motion.Tick(skeleton);
+            var shown = Of(skeleton);
+            if (!shown.Doomed)
+            {
+                shown.Motion.Tick(skeleton);
+            }
         }
 
         foreach (var id in _shown.Keys.Except(skeletons.Where(skeleton => !skeleton.IsGone).Select(skeleton => skeleton.Id)).ToList())

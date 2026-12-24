@@ -20,10 +20,12 @@ internal sealed class CrossbowSkeletonEnemyViews(Balance balance, FileLog? log)
 
     public CrossbowBolts Bolts { get; } = new();
 
-    /// <summary>Reads one event of the tick; what is not about a skeleton's bolt goes on to <paramref name="others"/>.</summary>
+    /// <summary>
+    /// Reads one event of the tick; what is not about a skeleton's bolt goes on to <paramref name="others"/>. The hits go to
+    /// <see cref="Motions"/> when they arrive in the picture (<see cref="HeldBlows.Shown"/>).
+    /// </summary>
     public void OnEvent(GameEvent gameEvent, ProjectileView others)
     {
-        Motions.OnEvent(gameEvent);
         if (!Bolts.OnEvent(gameEvent))
         {
             others.OnEvent(gameEvent);

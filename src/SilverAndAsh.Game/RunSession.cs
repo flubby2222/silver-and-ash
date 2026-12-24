@@ -70,6 +70,7 @@ internal sealed class RunSession
         NewWeaponView = () => new WeaponView(Player.Id);
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
@@ -79,6 +80,16 @@ internal sealed class RunSession
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         EquipmentCard = new EquipmentCard();
+        ShareHeldBlows();
+    }
+
+    // Gorm's bar is drawn by the HUD, which outlives the run.
+    private void ShareHeldBlows()
+    {
+        if (_hud is not null)
+        {
+            _hud.HeldBlows = HeldBlows;
+        }
     }
 
     /// <summary>The whole simulation: level, player, enemies.</summary>
@@ -134,6 +145,9 @@ internal sealed class RunSession
     public IWeaponView WeaponView { get; set; }
 
     public HitStop HitStop { get; private set; }
+
+    /// <summary>The blows of the hunter's axe still on their way in the picture (issue #1541).</summary>
+    public HeldBlows HeldBlows { get; private set; }
 
     /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
     public CryptWardenReactions WardenReactions { get; private set; }
@@ -268,6 +282,7 @@ internal sealed class RunSession
         ColumnLooks = new ColumnLooks();
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         DamageFeedback = new DamageFeedback();
@@ -276,6 +291,7 @@ internal sealed class RunSession
         ScreenEffects = new ScreenEffects(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
+        ShareHeldBlows();
     }
 
     // One line per run that ended or was left, in the local run log and the technical log. A test world (showroom,
