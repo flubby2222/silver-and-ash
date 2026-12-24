@@ -75,7 +75,7 @@ public sealed partial class Gorm : IEnemy
     /// <summary>The name shown above his health bar.</summary>
     public const string Name = "GORM, THE CHAINED";
 
-    /// <summary>How far his head comes down while the club is stuck (metres).</summary>
+    /// <summary>How far his head comes down while the club is stuck (metres) - what the picture's stuck pose is made for.</summary>
     public const float StuckBend = 0.8f;
 
     /// <summary>The hook is thrown from this high above his feet (metres) ...</summary>
@@ -296,41 +296,6 @@ public sealed partial class Gorm : IEnemy
 
     public CylinderBody Body => new(Position, BodySizes.Gorm.Radius, BodySizes.Gorm.Height);
 
-    /// <summary>What a shot hits: his round body, and while he is bent over the head that hangs in front of it (issue #1249).</summary>
-    public IReadOnlyList<CylinderBody> ShotBodies => CrouchHead is { } head ? [Body, head] : [Body];
-
-    /// <summary>The shot body round his bent head - null while he stands up straight.</summary>
-    private CylinderBody? CrouchHead => State switch
-    {
-        GormState.Slamming => HeadBodyAt(BodySizes.Gorm.SlamHeadForward, BodySizes.Gorm.SlamHeadMiddle),
-        GormState.Stuck => HeadBodyAt(BodySizes.Gorm.StuckHeadForward, BodySizes.Gorm.StuckHeadMiddle),
-        _ => null,
-    };
-
-    private CylinderBody HeadBodyAt(float forward, float middle) => new(
-        Position + (Facing * forward) + new Vector3(0f, middle - (BodySizes.Gorm.CrouchHeadHeight / 2f), 0f),
-        BodySizes.Gorm.CrouchHeadRadius,
-        BodySizes.Gorm.CrouchHeadHeight);
-
-    /// <summary>
-    /// His head: the top of his body, at the front, as wide as it is drawn - lower while the club is stuck (he bends
-    /// forward). The rest is body.
-    /// </summary>
-    public HitZone ZoneAt(Vector3 point)
-    {
-        if (CrouchHead is { } bent && bent.Contains(point, 0.01f))
-        {
-            return HitZone.BossHead;
-        }
-
-        var top = Position.Y + BodySizes.Gorm.Height - (State == GormState.Stuck ? StuckBend : 0f);
-        var onHeadHeight = point.Y >= top - BodySizes.Gorm.HeadHeight && point.Y <= top;
-        var flatOffset = (point - Position) with { Y = 0f };
-        var forward = Vector3.Dot(flatOffset, Facing);
-        var side = MathF.Abs(Vector3.Dot(flatOffset, new Vector3(Facing.Z, 0f, -Facing.X)));
-        return onHeadHeight && forward > 0f && side <= BodySizes.Gorm.HeadWidth / 2f ? HitZone.BossHead : HitZone.Body;
-    }
-
     public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(damage);
@@ -378,6 +343,7 @@ public sealed partial class Gorm : IEnemy
         }
 
         IsInPhase2 = true;
+        _brokenOffHead = _struckHead;
         Shockwave = null;
         Hook = null;
         HookAim = null;
@@ -411,6 +377,7 @@ public sealed partial class Gorm : IEnemy
 
         // Online co-op rule 1: the nearest of THE living players.
         var target = EnemySteering.NearestLiving(players, Position);
+        RememberStruckHead();
         DropStones(players, events);
         CoolCharge();
         RunCrashWave(level, players, events);

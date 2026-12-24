@@ -16,6 +16,11 @@ internal interface IGormView
     void OnEvent(GameEvent gameEvent);
 
     /// <summary>
+    /// One tick of the world has passed (not while it stands still): the poses of hammer, swing and throw count in ticks.
+    /// </summary>
+    void Tick(Gorm? gorm);
+
+    /// <summary>
     /// Lets <paramref name="frameSeconds"/> pass for his fall: dead, he sinks onto his back. With the other views'
     /// updates, once per frame or per tick - so a photo taken after ticks shows him lying, not standing (issue #833).
     /// </summary>
@@ -89,6 +94,11 @@ internal sealed class PlaceholderGormView : IGormView
                 _dead = true;
                 break;
         }
+    }
+
+    // The placeholder has no blows that count in ticks.
+    public void Tick(Gorm? gorm)
+    {
     }
 
     public void Update(Gorm? gorm, float frameSeconds)

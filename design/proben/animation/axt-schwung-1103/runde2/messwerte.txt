@@ -1,0 +1,89 @@
+== heute-quick.log: 81 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 6422 in 19 Bildern [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 1 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 54)
+  größter Schritt Kopfmitte je Tick: 85 px (Bild 22), 47 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 370 (Bild 32), 92 px über der HUD-Leiste
+  Arm: größte Drehung 1.9 Grad je Tick (Bild 22); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes, Stulpe 13626 px
+  tiefste Lage der Faust: y 458 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 10152 px (Bild 21)
+  Treffer Bild 29 (Schwung 0.24): Kopf [554, 228], 18873 px, verdeckt 13%, außerhalb 0%, Ärmel 7.7%, Stulpe 31590 px (über der Leiste 26820), Knick 13 Grad, Faust y 450, Arm im Bild -6 Grad über waagrecht
+== heute-charged.log: 171 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 5747 in 23 Bildern [116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 0 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 150)
+  größter Schritt Kopfmitte je Tick: 145 px (Bild 111), 36 mm
+  Kopf höchstens zu 50% außerhalb des Bildes (Bild 90)
+  tiefster Punkt des Axtkopfs: y 347 (Bild 129), 115 px über der HUD-Leiste
+  Arm: größte Drehung 3.0 Grad je Tick (Bild 111); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes, Stulpe 13626 px
+  tiefste Lage der Faust: y 444 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 0 px (Bild 58)
+  Treffer Bild 118 (Schwung 0.24): Kopf [519, 199], 17433 px, verdeckt 11%, außerhalb 0%, Ärmel 5.6%, Stulpe 23076 px (über der Leiste 18396), Knick 14 Grad, Faust y 424, Arm im Bild 1 Grad über waagrecht
+== heute-hit.log: 71 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 9286 in 26 Bildern [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]; Gegenprobe (Axt in die Pistole geschoben): 2371
+  kleinster Abstand Ecke-Ecke: 1 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.262 m (Bild 47)
+  größter Schritt Kopfmitte je Tick: 85 px (Bild 8), 47 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 370 (Bild 25), 92 px über der HUD-Leiste
+  Arm: größte Drehung 1.9 Grad je Tick (Bild 8); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10296 px, verdeckt 6%, Ärmel 3.3% des Bildes, Stulpe 13626 px
+  tiefste Lage der Faust: y 458 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 10152 px (Bild 7)
+  Treffer Bild 15 (Schwung 0.24): Kopf [554, 228], 18873 px, verdeckt 13%, außerhalb 0%, Ärmel 7.7%, Stulpe 31590 px (über der Leiste 26820), Knick 13 Grad, Faust y 450, Arm im Bild -6 Grad über waagrecht
+== neu-quick.log: 81 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2375
+  kleinster Abstand Ecke-Ecke: 42 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.290 m (Bild 24)
+  größter Schritt Kopfmitte je Tick: 63 px (Bild 29), 33 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 324 (Bild 35), 138 px über der HUD-Leiste
+  Arm: größte Drehung 15.3 Grad je Tick (Bild 29); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10449 px, verdeckt 7%, Ärmel 6.3% des Bildes, Stulpe 25650 px
+  tiefste Lage der Faust: y 397 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 10872 px (Bild 37)
+  Treffer Bild 29 (Schwung 0.24): Kopf [367, 169], 9009 px, verdeckt 4%, außerhalb 0%, Ärmel 5.6%, Stulpe 22743 px (über der Leiste 18468), Knick 34 Grad, Faust y 336, Arm im Bild 26 Grad über waagrecht
+== neu-charged.log: 171 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2375
+  kleinster Abstand Ecke-Ecke: 37 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.293 m (Bild 113)
+  größter Schritt Kopfmitte je Tick: 89 px (Bild 118), 43 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 323 (Bild 131), 139 px über der HUD-Leiste
+  Arm: größte Drehung 20.4 Grad je Tick (Bild 118); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10449 px, verdeckt 7%, Ärmel 6.3% des Bildes, Stulpe 25650 px
+  tiefste Lage der Faust: y 394 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 11052 px (Bild 133)
+  Treffer Bild 118 (Schwung 0.24): Kopf [359, 162], 9837 px, verdeckt 4%, außerhalb 0%, Ärmel 5.2%, Stulpe 21069 px (über der Leiste 16848), Knick 33 Grad, Faust y 337, Arm im Bild 26 Grad über waagrecht
+== neu-hit.log: 71 Bilder (Ticks)
+  Durchstiche Axt/Faust/Ärmel gegen Pistole/Pistolenärmel: 0 in 0 Bildern []; Gegenprobe (Axt in die Pistole geschoben): 2375
+  kleinster Abstand Ecke-Ecke: 42 mm (geschrumpfter Raum)
+  Reichweite Axt/Faust/Stulpe im Bild: max 0.290 m (Bild 10)
+  größter Schritt Kopfmitte je Tick: 63 px (Bild 15), 33 mm
+  Kopf höchstens zu 0% außerhalb des Bildes (Bild 0)
+  tiefster Punkt des Axtkopfs: y 324 (Bild 28), 138 px über der HUD-Leiste
+  Arm: größte Drehung 15.3 Grad je Tick (Bild 15); offenes Schulterende im Bild in 0 Bildern
+  Ruhe: Kopf 10449 px, verdeckt 7%, Ärmel 6.3% des Bildes, Stulpe 25650 px
+  tiefste Lage der Faust: y 397 (HUD-Leiste ab y 462); Stulpe über der Leiste mindestens 10980 px (Bild 30)
+  Treffer Bild 15 (Schwung 0.24): Kopf [367, 169], 9009 px, verdeckt 4%, außerhalb 0%, Ärmel 5.6%, Stulpe 22743 px (über der Leiste 18468), Knick 34 Grad, Faust y 336, Arm im Bild 26 Grad über waagrecht
+== Ruhehaltung, Regeln der Art Bible (tools/waffenhaltung_pruefen.py am Spielfoto)
+Jagdaxt alt (Klasse aufrecht, Waffenfläche 8.1 % des Bildes)
+  Regel 1  nicht zum Fadenkreuz geneigt                       62.9 px Abstand zur Mitte              Grenze >= 12 px           bestanden
+  Regel 2  wie in der Faust gehalten (Stiel aufrecht)         Oberkante bei y=115                    Grenze y <= 80            VERLETZT
+  Regel 3  weit genug vorn (Oberkante nicht abgeschnitten)    0 px am oberen Bildrand                Grenze <= 120 px          bestanden
+  Regel 4  Bildmitte frei                                     61.5 px Abstand zur Mittelspalte       Grenze >= 15 px           bestanden
+  Regel 5  Stiel in Linie zur Hand                            Achse +6.4 Grad                        Grenze -15 bis 0 Grad     VERLETZT
+  Regel 6  Waffe ragt nicht in Wände: nicht am Bild messbar (Core-Test FirstPersonReachTests)
+2 Verletzung(en)
+Jagdaxt neu (Klasse aufrecht, Waffenfläche 8.1 % des Bildes)
+  Regel 1  nicht zum Fadenkreuz geneigt                       93.6 px Abstand zur Mitte              Grenze >= 12 px           bestanden
+  Regel 2  wie in der Faust gehalten (Stiel aufrecht)         Oberkante bei y=69                     Grenze y <= 80            bestanden
+  Regel 3  weit genug vorn (Oberkante nicht abgeschnitten)    0 px am oberen Bildrand                Grenze <= 120 px          bestanden
+  Regel 4  Bildmitte frei                                     88.5 px Abstand zur Mittelspalte       Grenze >= 15 px           bestanden
+  Regel 5  Stiel in Linie zur Hand                            Achse -4.6 Grad                        Grenze -15 bis 0 Grad     bestanden
+  Regel 6  Waffe ragt nicht in Wände: nicht am Bild messbar (Core-Test FirstPersonReachTests)
+0 Verletzung(en)
+== Nachtrag von Hand
+  Stehendes Trefferbild im Trefferhalt (Schwung 0,25, 7 Ticks, Szene mit Ziel): Kopf [385, 189], Faust y 345, Arm 25 Grad über waagrecht.
+  Zum Vergleich Tick 8 (Zeile "Treffer"): Kopfmitte jetzt y 169, in Runde 1 y 219 (Fadenkreuz y 240). Der Treffer sitzt höher.
+  Nachschlag (ab Tick 11): Arm flacht auf etwa 15 Grad ab, Kopfmitte y 250 bis 260.
+  Bahnprüfung je Tick (skripte/weg.py, Schlag und aufgeladen samt Halten): 0 Durchstiche, Unterarm-Netz 0 px im Bild,
+  Knick höchstens 39,1 Grad, Reichweite höchstens 0,293 m, Tick 34 gleich der Ruhe.
