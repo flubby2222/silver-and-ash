@@ -19,6 +19,28 @@ Level sind einfache Textdateien in `assets/levels/`. **Ein Zeichen = eine Zelle*
 | `B` | Boden, über dem eine **Vampirfledermaus** schwebt (beliebig oft), ca. 2,2 m hoch und immer mit Abstand zur Decke | 0 m | 3,5 m |
 | `T` | Boden, auf dem **Gorm** (der Troll, Boss) startet; er schaut zum Spielerstart | 0 m | 3,5 m |
 
+### Props
+
+Großbuchstaben sind Figuren, **Kleinbuchstaben sind Props** (Issue #1007). Die Zelle ist normaler Boden (0 m, Decke 3,5 m), der Prop steht darauf:
+
+| Zeichen | Prop | Grundfläche, Höhe | Platz in der Zelle | Zerbricht |
+|---|---|---|---|---|
+| `b` | Fass | rund, Ø 0,72 m, 0,96 m | Ecke | ja |
+| `p` | Kürbis | rund, Ø 0,58 m, 0,51 m | frei | ja |
+| `c` | Kistenstapel aus drei einzelnen Kisten | 0,7 × 0,7 × 0,7 m, 0,62 × 0,63 × 0,61 m, oben 0,58 × 0,58 × 0,46 m | Ecke | ja, jede für sich |
+| `t` | Tisch | 1,5 × 0,77 m, 0,78 m | Wand | ja |
+| `s` | Stuhl | 0,48 × 0,53 m, 1,18 m | Wand | ja |
+| `e` | Eimer | rund, Ø 0,36 m, 0,45 m | frei | ja |
+| `u` | Urne | rund, Ø 0,4 m, 0,65 m | Ecke | ja |
+| `k` | Kerzenständer | rund, Ø 0,48 m, 1,06 m | Ecke | nein |
+
+- **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt.
+- **Trefferkörper:** ein stehender Zylinder oder Quader je Prop, etwas gröber als das Modell. Er hält Körper, Schüsse und Sicht auf; beim Tisch bleibt frei, was auf der Platte liegt. Über niedrige Props schießt man hinweg und springt darauf.
+- **Gegner** gehen um Props herum. Damit das geht, muss neben einem Prop ein Weg von mindestens 1,2 m Breite bleiben (im Bossraum 2 m, Gorm ist breiter). Eine Reihe von Props quer durch einen Gang schließt ihn, und die Gegner bleiben davor stehen.
+- **Neuer Prop:** eine Zeile in [`PropLibrary.Kinds`](../src/SilverAndAsh.Core/World/PropLibrary.cs) (Modell, Trefferkörper, Ausrichtung, Material, was er aufhält) und eine in `PropLibrary.Sets` (Zeichen). Mehr Code braucht er nicht.
+- **Genauer gesetzt** (jeder Ort, Vierteldrehungen, jede Höhe) wird ein Prop im Code: `Level.WithProps([new Prop(kind, x, z, foot, turns)])`.
+- **Raum-Vorlagen** kennen diese Zeichen noch nicht, und die erzeugte Ebene stellt noch keine Props auf. Das Spiel zeichnet sie auch noch nicht: Bis die Modelle eingebaut sind (Issue #1443), ist ein Prop in einem Level unsichtbar.
+
 ## Regeln
 
 - Kürzere Zeilen werden mit Wand aufgefüllt. Alles außerhalb des Levels gilt als Wand.

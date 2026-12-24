@@ -137,7 +137,7 @@ internal sealed class EnemySteering
     /// <summary>
     /// The next point of the smoothed way of the grid search from <paramref name="position"/> to
     /// <paramref name="target"/> - searched again every few ticks, when the target changed its cell or the way ran out.
-    /// Waypoints it has reached (<see cref="WaypointReached"/>) and ones under a column are passed over. Null if there
+    /// Waypoints it has reached (<see cref="WaypointReached"/>) and ones under a column or a prop are passed over. Null if there
     /// is no way.
     /// </summary>
     public Vector3? NextWaypoint(Level ways, Level level, Vector3 position, Vector3 target)
@@ -157,8 +157,21 @@ internal sealed class EnemySteering
         }
 
         ColumnDetour.SkipUnreachable(_waypoints, level, _radius);
+        while (_waypoints.Count > 1 && !BoxDetour.CanStandAt(level, _waypoints[0], _radius, _height, _stepHeight))
+        {
+            _waypoints.RemoveAt(0);
+        }
+
         return _waypoints.Count > 0 ? _waypoints[0] : null;
     }
+
+    /// <summary>
+    /// Where to head from <paramref name="position"/> to get to <paramref name="point"/> past the solids of
+    /// <paramref name="level"/> that stand in the straight way: round props (<see cref="BoxDetour"/>), then round columns
+    /// (<see cref="ColumnDetour"/>).
+    /// </summary>
+    public Vector3 PastSolids(Level level, Vector3 position, Vector3 point) =>
+        ColumnDetour.Around(level, position, BoxDetour.Around(level, position, point, _radius, _height, _stepHeight), _radius);
 
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
     public void ForgetWay() => _waypoints.Clear();

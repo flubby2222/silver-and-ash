@@ -427,7 +427,7 @@ public sealed class Ghoul : IEnemy
             return;
         }
 
-        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.Ghoul.Radius * _body));
+        FaceTowards(_steering.PastSolids(level, Position, point));
         Move(level, Facing * (_ghoul.Speed * GraveChill.Pace(Status, _chill)), obstacles);
     }
 

@@ -379,7 +379,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
             return;
         }
 
-        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.CryptWarden.Radius));
+        FaceTowards(_steering.PastSolids(level, Position, point));
         Move(level, Facing * (_values.Speed * GraveChill.Pace(Status, _chill)), obstacles);
     }
 

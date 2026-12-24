@@ -1,0 +1,184 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.World;
+
+/// <summary>
+/// Issue #1007: enemies find their way round every prop up to the player - in the middle of a room, at its walls, in its
+/// corners and in a corridor - and never through one.
+/// </summary>
+public class PropWaysTests
+{
+    private const int Second = SimulationClock.TicksPerSecond;
+
+    public static TheoryData<char, string> SetsAndRooms
+    {
+        get
+        {
+            // X: the prop, G and P right behind and before it.
+            string[] rooms =
+            [
+                "#######\n#.....#\n#.GXP.#\n#.....#\n#######",       // in the middle
+                "#######\n#.GXP.#\n#.....#\n#.....#\n#######",       // at the wall
+                "#####\n#XP.#\n#G..#\n#...#\n#####",                 // in the corner
+                "########\n#G..X.P#\n########",                       // in a corridor one cell wide
+                "########\n#P.X..G#\n########",
+                "#####\n#.P.#\n#.X.#\n#.X.#\n#.G.#\n#...#\n#####",   // two in a row
+                "######\n#..P.#\n#.XX.#\n#.XG.#\n#....#\n######",    // three in an L, the ghoul in its nook
+                "######\n#.G..#\n#.XX.#\n#.XP.#\n#....#\n######",    // the player in it
+            ];
+            var data = new TheoryData<char, string>();
+            foreach (var set in PropLibrary.Sets)
+            {
+                foreach (var room in rooms)
+                {
+                    data.Add(set.Symbol, room);
+                }
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(SetsAndRooms))]
+    public void A_ghoul_gets_round_it_up_to_the_player_and_never_into_it(char symbol, string room) =>
+        AssertGhoulArrives(LevelParser.Parse(room.Replace('X', symbol)), $"'{symbol}' in\n{room}");
+
+    [Theory]
+    [InlineData("barrel")]
+    [InlineData("table")]
+    [InlineData("large crate")]
+    public void It_does_so_wherever_the_prop_stands_between_them(string name)
+    {
+        // Every quarter metre and turn, in an otherwise empty room: middle, off-centre, near a wall and right at it.
+        var empty = LevelParser.Parse("######\n#.G..#\n#....#\n#.P..#\n######");
+        var kind = PropLibraryTests.Kind(name);
+        for (var turns = 0; turns < 2; turns++)
+        {
+            for (var x = 3f; x <= 7f; x += 0.25f)
+            {
+                foreach (var z in new[] { 4.75f, 5f, 5.25f })
+                {
+                    AssertGhoulArrives(empty.WithProps([new Prop(kind, x, z, turns: turns)]), $"{name} at {x}/{z}, {turns} turns");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void A_warden_and_Gorm_get_round_a_table_too()
+    {
+        var level = LevelParser.Parse("#######\n#.....#\n#..P..#\n#.....#\n#.....#\n#.....#\n#..T..#\n#.....#\n#######")
+            .WithProps([new Prop(PropLibrary.Table, 7f, 9f)]);
+        var calm = Tough with { Gorm = Tough.Gorm with { NearRange = 0f, FarRange = 0f } };   // he only walks
+        var gorm = new GameWorld(level, balance: calm);
+        var warden = new GameWorld(level.WithEnemies([], [], [], [(3, 6)]), balance: Tough);
+
+        Assert.True(Arrives(gorm, () => gorm.Gorm!.Position, BodySizes.Gorm.Radius, BodySizes.Gorm.Height, calm.Gorm.StopDistance + 0.5f), $"Gorm stuck at {gorm.Gorm!.Position}");
+        Assert.True(Arrives(warden, () => warden.CryptWardens[0].Position, BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, 2.2f), $"the warden stuck at {warden.CryptWardens[0].Position}");
+    }
+
+    [Fact]
+    public void A_ghoul_walks_straight_on_once_the_prop_is_gone()
+    {
+        var level = LevelParser.Parse("#####\n#.P.#\n#.t.#\n#.G.#\n#####");
+        var (standing, gone) = (new GameWorld(level, balance: Tough), new GameWorld(level, balance: Tough));
+        Assert.True(gone.RemoveProp(gone.Level.Props[0]));
+
+        static int TicksToTheBlow(GameWorld world)
+        {
+            world.Ghouls[0].TakeDamage(1, []);
+            Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is GhoulWindUp)));
+            return (int)world.Ticks;
+        }
+
+        Assert.True(TicksToTheBlow(gone) < TicksToTheBlow(standing), "the way without the table is no shorter");
+    }
+
+    [Fact]
+    public void The_cells_of_props_are_closed_only_where_a_way_round_them_is_left()
+    {
+        // One in a hall, one at its wall, one in the corridor to the next room, two that together would close the hall.
+        var hall = LevelParser.Parse("#######\n#P....#\n#.....#\n#.....#\n###.###\n#.....#\n#######");
+
+        Assert.Equal([(2, 2)], PropWays.CellsToClose(hall, [(2, 2)]));
+        Assert.Equal([(2, 1)], PropWays.CellsToClose(hall, [(2, 1)]));
+        Assert.Empty(PropWays.CellsToClose(hall, [(3, 4)]));
+        Assert.Equal([(4, 1), (4, 2)], PropWays.CellsToClose(hall, [(4, 1), (4, 2), (4, 3)]));
+        Assert.Empty(PropWays.CellsToClose(hall, [(0, 0)]));   // a wall already
+
+        // A ring of floor around a pit is a way round, the pit itself is none: nobody gets out of it.
+        var pit = LevelParser.Parse("P..\n...\n___");
+        Assert.Empty(PropWays.CellsToClose(LevelParser.Parse("P..\n___"), [(1, 0)]));
+        Assert.Equal([(1, 0)], PropWays.CellsToClose(pit, [(1, 0)]));
+    }
+
+    [Fact]
+    public void A_detour_leads_past_the_nearer_corner_and_to_the_goal_itself_where_nothing_stands()
+    {
+        var level = LevelParser.Parse("P....\n.....\n.....\n.....\n.....").WithProps([new Prop(PropLibrary.Table, 5f, 5f)]);
+        const float Body = BodySizes.Ghoul.Radius;
+        Vector3 Around(Vector3 from, Vector3 to) =>
+            BoxDetour.Around(level, from, to, Body, BodySizes.Ghoul.Height, BodySizes.Player.StepHeight);
+        var goal = new Vector3(5.2f, 0f, 9f);
+        var corner = PropLibrary.Table.Body.HalfSize + new Vector2(Body + BoxDetour.Margin);
+
+        var heading = Around(new Vector3(5.2f, 0f, 1f), goal);
+
+        Assert.True(Vector3.Distance(new Vector3(5f + corner.X, 0f, 5f - corner.Y), heading) < 0.0001f, $"{heading}");
+        Assert.Equal(goal, Around(new Vector3(8f, 0f, 1f), goal));                              // passes beside it
+        Assert.Equal(goal, Around(new Vector3(5.2f, 0f, 6f), goal));                            // already past it
+        var before = new Vector3(5f, 0f, 5f - 0.385f - BodySizes.Player.Radius);
+        Assert.Equal(before, Around(new Vector3(5f, 0f, 1f), before));                          // leaning against its near side
+        Assert.Equal(new Vector3(5f, 0.78f, 5f), Around(new Vector3(5f, 0f, 1f), new Vector3(5f, 0.78f, 5f))); // standing on it
+        Assert.Equal(goal with { Y = 2f }, BoxDetour.Around(level, new Vector3(5.2f, 2f, 1f), goal with { Y = 2f }, Body, 0.4f, float.PositiveInfinity)); // flying over it
+        Assert.Throws<ArgumentNullException>(() => BoxDetour.Around(null!, goal, goal, Body, 1f, 0.4f));
+        Assert.Throws<ArgumentNullException>(() => BoxDetour.CanStandAt(null!, goal, Body, 1f, 0.4f));
+    }
+
+    [Fact]
+    public void Two_props_without_room_between_them_are_passed_on_the_outside()
+    {
+        // 0.6 m apart: too narrow for a ghoul. The straight way leads right through the gap.
+        var level = LevelParser.Parse("P....\n.....\n.....\n.....\n.....")
+            .WithProps([new Prop(PropLibrary.LargeCrate, 4.35f, 5f), new Prop(PropLibrary.LargeCrate, 5.65f, 5f)]);
+        var goal = new Vector3(5f, 0f, 9f);
+
+        var heading = BoxDetour.Around(level, new Vector3(5f, 0f, 1f), goal, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0.4f);
+
+        Assert.True(MathF.Abs(heading.X - 5f) > 1f, $"it heads for the gap: {heading}");
+    }
+
+    private static void AssertGhoulArrives(Level level, string where)
+    {
+        var world = new GameWorld(level, balance: Tough);
+        Assert.True(Arrives(world, () => world.Ghouls[0].Position, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f),
+            $"{where}: stuck at {world.Ghouls[0].Position}, the player at {world.Player.Position}");
+    }
+
+    // True if the enemy winds up a blow - or comes as near as asked - within eight seconds, never standing in a solid.
+    private static bool Arrives(GameWorld world, Func<Vector3> position, float radius, float height, float near)
+    {
+        foreach (var enemy in world.Enemies.ToList())
+        {
+            enemy.TakeDamage(1, []);   // a hit wakes it, though the prop may hide the player
+        }
+
+        for (var tick = 0; tick < 8 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            Assert.False(CharacterCollision.Overlaps(world.Level, position(), radius, height), $"Tick {tick}: at {position()} it is inside a prop.");
+            if (world.Events.Any(e => e is GhoulWindUp) || FlatDistance(position(), world.Player.Position) <= near)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

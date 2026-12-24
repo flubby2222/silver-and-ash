@@ -139,9 +139,10 @@ public static class Pathfinder
     // Where a solid lets no straight way pass, like the jambs and buttresses of a boss portal (issue #598).
     private static bool IsBlockedBySolid(Level level, Vector3 point)
     {
-        for (var i = 0; i < level.Solids.Count; i++)
+        var solids = level.SolidsAt(point.X, point.Z);
+        for (var i = 0; i < solids.Count; i++)
         {
-            if (level.Solids[i].BlocksStraightWay(new Vector2(point.X, point.Z)))
+            if (solids[i].BlocksStraightWay(new Vector2(point.X, point.Z)))
             {
                 return true;
             }
