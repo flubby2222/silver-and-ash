@@ -19,6 +19,9 @@ public static class ShellSplit
     /// <summary>The largest share of the whole surface a triangle may keep after <see cref="Prepare"/>.</summary>
     public const float FineArea = 1f / 150f;
 
+    /// <summary>The largest share of the whole surface one group keeps - a little below a quarter, so that no fragment is most of the piece.</summary>
+    public const float LargestShare = 0.245f;
+
     private const int MaxDepth = 6;
 
     // How often the points of the groups move to the middle of their triangles.
@@ -61,7 +64,7 @@ public static class ShellSplit
             }
         }
 
-        return FillEmpty(groups, centres, points);
+        return Even(FillEmpty(groups, centres, points), centres, weights, points);
     }
 
     /// <summary>
@@ -261,6 +264,64 @@ public static class ShellSplit
         }
 
         return groups;
+    }
+
+    // A tight coil like the whip's (issue #999) packs so much surface into one spot that a group holds far more than the
+    // others: it hands its triangles at the border, one by one, to the neighbouring group, until it is below the limit. A
+    // group never grows past the limit this way, so this ends; a cut that is below it already stays as it is. Only the
+    // small triangles of a prepared shell (<see cref="Prepare"/>) are handed over.
+    private static int[] Even(int[] groups, Vector3[] centres, float[] weights, Vector3[] points)
+    {
+        var areas = new float[points.Length];
+        for (var triangle = 0; triangle < groups.Length; triangle++)
+        {
+            areas[groups[triangle]] += weights[triangle];
+        }
+
+        var total = areas.Sum();
+        var limit = total * LargestShare;
+        var fine = total * FineArea * 1.001f;
+        for (var heavy = Array.IndexOf(areas, areas.Max()); areas[heavy] > limit; heavy = Array.IndexOf(areas, areas.Max()))
+        {
+            var (pick, into) = CheapestMove(groups, heavy, centres, weights, points, areas, limit, fine);
+            if (pick < 0)
+            {
+                break;
+            }
+
+            groups[pick] = into;
+            areas[heavy] -= weights[pick];
+            areas[into] += weights[pick];
+        }
+
+        return groups;
+    }
+
+    // The small triangle of the heavy group that loses least by going to another group with room for it, or (-1, -1) if
+    // none can go.
+    private static (int Triangle, int Group) CheapestMove(int[] groups, int heavy, Vector3[] centres, float[] weights, Vector3[] points, float[] areas, float limit, float fine)
+    {
+        var best = (Triangle: -1, Group: -1);
+        var bestCost = float.PositiveInfinity;
+        for (var triangle = 0; triangle < groups.Length; triangle++)
+        {
+            if (groups[triangle] != heavy || weights[triangle] > fine)
+            {
+                continue;
+            }
+
+            var own = Vector3.Distance(centres[triangle], points[heavy]);
+            for (var group = 0; group < points.Length; group++)
+            {
+                var cost = Vector3.Distance(centres[triangle], points[group]) - own;
+                if (group != heavy && areas[group] + weights[triangle] <= limit && cost < bestCost)
+                {
+                    (best, bestCost) = ((triangle, group), cost);
+                }
+            }
+        }
+
+        return best;
     }
 
     private static int Nearest(Vector3 centre, Vector3[] points)
