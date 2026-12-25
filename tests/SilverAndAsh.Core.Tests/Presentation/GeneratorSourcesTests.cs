@@ -39,6 +39,7 @@ public class GeneratorSourcesTests
         ["gehalten_nah.py"] = "close-up pictures for judging",
         ["herz_blatt.py"] = "sheet of pictures for judging",
         ["holzverbau.py"] = "kit for design samples",
+        ["kachel_bausteine.py"] = "library of wall_tiles.py, which notes the sources",
         ["kartenbild.py"] = "reads its own renders",
         ["kartenbild_blatt.py"] = "sheet of pictures for judging",
         ["pillar_kit.py"] = "library; the generators that use it note the sources",
