@@ -151,13 +151,17 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     }
 
     // In the tick the room sealed: is a cell left, clear of the doors, that this player cannot get near to in time?
-    private static bool HasACellOutOfReach(GameWorld world, RoomState room, IReadOnlyList<IEnemy> enemies)
+    private static bool HasACellOutOfReach(GameWorld world, RoomState room, IReadOnlyList<IEnemy> enemies) =>
+        CellsOutOfReach(world, room, enemies).Any();
+
+    // The cells left in the tick the room sealed: free, clear of the doors, and out of this player's reach.
+    private static IEnumerable<(int X, int Z)> CellsOutOfReach(GameWorld world, RoomState room, IReadOnlyList<IEnemy> enemies)
     {
         var needed = Balance.Difficulty.PlayerDistance + EmergenceTests.ReachWhileEmerging(world.Player);
         var doors = room.DoorIds.SelectMany(id => world.Doors[id].Cells).ToList();
         var floor = room.Cells.ToHashSet();
         var occupied = enemies.Select(enemy => Cell(enemy.Body.Position)).ToHashSet();
-        return room.Cells.Any(cell =>
+        return room.Cells.Where(cell =>
             !occupied.Contains(cell)
             && FlatMetres(world.Level.CellCenter(cell.X, cell.Z), world.Player.Position) >= needed
             && doors.All(door => !World.DoorSides.Breaks(door, cell, floor, Balance.Difficulty)));
@@ -474,6 +478,62 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         Assert.True(run.OutTooNear.Count == 0, $"{style}: {run.OutTooNear.Count} of {run.Checked} out too near, in {run.SeedsHit} seeds: {string.Join(" | ", run.OutTooNear.Take(3))}");
         Assert.True(run.PlacedTooNear.Count == 0, $"{style}: {run.PlacedTooNear.Count} placements: {string.Join(" | ", run.PlacedTooNear.Take(3))}");
         Assert.True(run.Late.Count == 0, $"{style}: {run.Late.Count} enemies late: {string.Join(" | ", run.Late.Take(3))}");
+    }
+
+    [Fact]
+    public void An_enemy_placed_out_of_reach_comes_out_on_the_nearest_cell_that_fits()
+    {
+        // Issue #1573: an enemy that gives way stays as near to its start cell as it can, so the room keeps the places the
+        // level gave it. The player walks in through the door; in the tick the room seals no cell may be left that is out of
+        // reach, clear of the doors and difficulty.spacing from the others, but nearer to the start cell than the chosen one.
+        // (A cell that fits now was free when the enemy was placed, too: places are only ever taken in that tick.)
+        var placed = 0;
+        var couldBeFarther = 0;
+        var passedOver = new List<string>();
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var generated = LevelZero.Build(seed, Balance);
+            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            {
+                foreach (var way in Entrances(generated, plan).Take(1))
+                {
+                    var world = WalkIn(generated, seed, plan, way, Balance);
+                    if (world is null)
+                    {
+                        continue;
+                    }
+
+                    var starts = WorldAt(generated, seed, way.Outside, Balance).Enemies.ToDictionary(enemy => enemy.Id, enemy => Cell(enemy.Body.Position));
+                    var room = world.Rooms[plan.Index];
+                    var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
+                    var left = CellsOutOfReach(world, room, enemies).ToList();
+                    var needed = Balance.Difficulty.PlayerDistance + EmergenceTests.ReachWhileEmerging(world.Player);
+                    foreach (var enemy in enemies.Where(enemy =>
+                        Cell(enemy.Body.Position) != starts[enemy.Id] && FlatMetres(enemy.Body.Position, world.Player.Position) >= needed))
+                    {
+                        float ToStart((int X, int Z) cell) =>
+                            Vector2.Distance(new Vector2(cell.X, cell.Z), new Vector2(starts[enemy.Id].X, starts[enemy.Id].Z)) * Level.CellSize;
+
+                        var chosen = ToStart(Cell(enemy.Body.Position));
+                        var fitting = left.Where(cell => enemies.All(other => other == enemy
+                            || FlatMetres(world.Level.CellCenter(cell.X, cell.Z), other.Body.Position) >= Balance.Difficulty.Spacing)).ToList();
+                        placed++;
+                        couldBeFarther += fitting.Any(cell => ToStart(cell) > chosen + 0.01f) ? 1 : 0;
+                        if (fitting.Any(cell => ToStart(cell) < chosen - 0.01f))
+                        {
+                            passedOver.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} comes out {chosen:F1} m from its start cell, "
+                                + $"a cell {fitting.Min(ToStart):F1} m from it fits, too");
+                        }
+                    }
+                }
+            }
+        }
+
+        output.WriteLine($"placed {placed}, with a farther cell that fits {couldBeFarther}, nearer cell passed over {passedOver.Count}");
+        Assert.True(passedOver.Count == 0, $"{passedOver.Count} of {placed}: {string.Join(" | ", passedOver.Take(3))}");
+
+        // The case really happens: there was a choice between a nearer and a farther cell.
+        Assert.True(couldBeFarther > 100, $"Only {couldBeFarther} of {placed} enemies had a choice.");
     }
 
     [Fact]
