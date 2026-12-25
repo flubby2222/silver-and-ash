@@ -30,6 +30,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
 - **Gegner stehen nicht mehr untätig in Sichtweite (#1573, vorläufig):** Ghul, Gruftwächter und Fledermaus bemerken dich, sobald du sie sehen kannst. Beim Auftauchen verschwindet kein Gegner mehr vor deinen Augen, um woanders zu erscheinen.
 - **Gorm: Die Kopfzone folgt beim Brüllen dem gezeichneten Kopf (#1548):** Beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte; vorher galt der obere Rand seines Körpers. Schaden macht dort seit #1584 kein Treffer mehr, er prallt aber am sichtbaren Kopf ab.
 - **Der Lichtring des Gruftwächters ist zu sehen, wenn er auslöst (#1566):** Eine Welle aus Licht läuft vom Wächter bis an den Rand seines Kreises. Schaden gab es dort auch vorher, nur war er nicht zu erkennen; Werte und Ablauf sind gleich.
