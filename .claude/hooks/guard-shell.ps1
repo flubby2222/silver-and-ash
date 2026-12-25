@@ -3,8 +3,9 @@
 #    which the prefix-based deny rules in settings.json do not catch).
 #    1c. Blocks release tags while problems from a playtest are open (tools/release-sperre.ps1).
 # 2. Checks a pull request before it is created (changelog, asset provenance).
-# 3. Allows 'gh pr merge' only as auto-merge, only with review and tester status,
-#    and never for guardrail pull requests.
+#    1d. Blocks faking the approval of design by the human (tools/design-sperre.ps1).
+# 3. Allows 'gh pr merge' only as auto-merge, only with review and tester status, only when the design gate is free
+#    (it then sets the commit status 'design'), and never for guardrail pull requests.
 # Exit code 2 blocks the command and shows the message to Claude.
 # Keep this file ASCII-only.
 
@@ -203,14 +204,16 @@ function Test-GitRelease([string[]]$words) {
     return $names -gt 0
 }
 
-# What 'gh <words>' does to the gate: 'release', 'exception' (sets the exception label), 'label' (takes the playtest
-# label away) or nothing.
+# What 'gh <words>' does to the gates: 'release', 'exception' (sets the exception label), 'label' (takes the playtest
+# label away), 'merge' with the repository, the pull request and 'auto' behind it (tab-separated), or nothing.
 function Get-GhEffect([string[]]$words) {
+    $repo = ''
     $a = @(for ($i = 0; $i -lt $words.Count; $i++) {
-        if ($words[$i] -cmatch '^(-R|--repo)$') { $i++; continue }
-        if ($words[$i] -cnotmatch '^(-R.|--repo=)') { $words[$i] }
+        if ($words[$i] -cmatch '^(-R|--repo)$') { $i++; $repo = [string]$words[$i]; continue }
+        if ($words[$i] -cmatch '^(-R|--repo=)(.+)$') { $repo = $Matches[2].TrimStart('=') } else { $words[$i] }
     })
     if ($a.Count -lt 2) { return }
+    if ($a[0] -eq 'pr' -and $a[1] -eq 'merge') { return Get-MergeEffect $repo $a }
     if ($a[0] -eq 'release' -and $a[1] -eq 'create') { return 'release' }
     if ($a[0] -eq 'api' -and $a -match 'labels' -and $a -match 'release-ausnahme') { return 'exception' }
     if ($a[0] -eq 'label' -and $a[1] -match '^(delete|edit)$' -and $a -match '^(spieltest|release-ausnahme)$') { return 'label' }
@@ -222,6 +225,17 @@ function Get-GhEffect([string[]]$words) {
         if ($option -ceq '--remove-label') { if ($value -match 'spieltest') { return 'label' } }
         elseif ($value -match 'release-ausnahme') { return 'exception' }
     }
+}
+
+function Get-MergeEffect([string]$repo, [string[]]$a) {
+    $target = ''; $auto = ''
+    for ($i = 2; $i -lt $a.Count; $i++) {
+        if ($a[$i] -ceq '--auto') { $auto = 'auto' }
+        # These take the next word as their value.
+        elseif ($a[$i] -cmatch '^(-[dmrs]*[bFtA]|--(body|body-file|subject|author-email|match-head-commit))$') { $i++ }
+        elseif (-not $a[$i].StartsWith('-') -and -not $target) { $target = $a[$i] }
+    }
+    return ('merge', $repo, $target, $auto) -join "`t"
 }
 
 # The words behind position $i (no pipeline: a command can have thousands of words).
@@ -278,6 +292,44 @@ if ($tagsRelease) {
     if ($LASTEXITCODE -ne 0) { Block ("Blocked: release gate.`n" + ($answer -join "`n")) }
 }
 
+# --- 1d. The approval of design belongs to the human ----------------------------
+# Alles was design betrifft, landet zunaechst bei mir (order of the human, 2026-12-25). His message 'Abnahme <nr>' is
+# recorded by the hook design-abnahme.ps1, and only tools/design-sperre.ps1 sets the commit status 'design'. This stops
+# the ways around it that go through a command line. A faked record would not pass either: the gate looks up in the
+# transcript who sent the message.
+
+# Texts for people (commit messages, bodies, titles, descriptions) may mention all of this, commands may not. A heredoc
+# is such a text only when it goes to git or gh; 'python - <<EOF' runs it.
+$live = [regex]::Replace($command, '(?s)(?<=\b(?:git|gh)\b[^\r\n;|&]*)<<-?[ \t]*[''"]?(\w+)[''"]?([^\r\n]*)\r?\n(.*?\r?\n)?[ \t]*\1\b', '$2')
+$live = [regex]::Replace($live, '(?s)(?<=\b(?:git|gh)\b[^\r\n;|&]*)(@''[ \t]*\r?\n.*?\r?\n''@|@"[ \t]*\r?\n.*?\r?\n"@)', "''")
+$live = [regex]::Replace($live, '(?i)\s(-m|-b|-t|--message|--body|--title|--subject|--notes)[\s=]*("(?:[^"$`\\]|\\.)*"|''[^'']*'')', ' ')
+$live = [regex]::Replace($live, '(?i)\sdescription=("(?:[^"$`\\]|\\.)*"|''[^'']*'')', ' ')
+
+if ($live -match 'statuses' -and
+    ($live -match '(?i)context[\\"'']*\s*[=:]\s*[\\"'']*design\b' -or
+     ($live -match '(?i)context[\\"'']*\s*[=:]\s*[\\"'']*[$%{(`]' -and $live -match '(?i)\bdesign\b') -or
+     $live -match '(?i)\s--input\b')) {
+    Block "Blocked: the commit status 'design' is set by tools/design-sperre.ps1 -Number <nr> -StatusSetzen only, after the human approved the design ('Abnahme <nr>' in the chat). Name every other status literally: -f context=review."
+}
+if ($live -match '(?i)\bpulls/[^\s/]+/merge\b' -or $live -match '(?i)\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b') {
+    Block 'Blocked: a pull request is merged only with: gh pr merge <nr> --auto --merge. Other ways skip the checks.'
+}
+if ($live -match '(?i)(?<![\w./\\-])claude(\.exe|\.cmd)?(?=[\s"'']|$)' -and $live -match '(?i)\babnahme\s+#?\d') {
+    Block "Blocked: 'Abnahme <nr>' is the approval of design by the human. No session sends it."
+}
+# The record and the hook that writes it: reading and git are fine, everything else is not.
+if ($live -match '(?i)design-abnahme') {
+    $reads = '^(cat|type|head|tail|less|grep|rg|wc|ls|dir|stat|diff|echo|git|Get-Content|Get-Item|Get-ChildItem|Select-String|Test-Path|Measure-Object|gc|gci|sls)$'
+    $escapeHere = if ($data.tool_name -eq 'PowerShell') { '`' } else { '\\' }
+    $ok = $live -notmatch '(?i)>\s*[^\s;|&]*design-abnahme' -and $live -notmatch '<<'
+    foreach ($words in (Split-Commands $live $escapeHere)) {
+        if (($words -join ' ') -match '(?i)design-abnahme' -and ($words[0] -notmatch $reads -or $words -match '(?i)^--output')) { $ok = $false }
+    }
+    if (-not $ok) {
+        Block "Blocked: the approval of design is written by the hook design-abnahme only, when the human sends 'Abnahme <nr>'. Nobody writes the record or calls the hook by hand. To try the hook: tools/design-sperre.tests.ps1."
+    }
+}
+
 # --- 2. Before a pull request is created --------------------------------------
 
 if ($bare -match '(?i)\bgh\s+pr\s+create\b') {
@@ -305,15 +357,20 @@ if ($bare -match '(?i)\bgh\s+pr\s+create\b') {
 
 # --- 3. Merging ---------------------------------------------------------------
 
-if ($bare -match '(?i)\bgh\s+pr\s+merge\b') {
-    if ($bare -notmatch '(?i)--auto\b') {
-        Block 'Blocked: Claude never merges directly. Use: gh pr merge <nr> --auto --merge. GitHub then merges once CI, review and tester are green.'
+# Every 'gh pr merge' of the command line, also inside 'bash -c "..."' and with -R in front of 'pr'.
+foreach ($effect in $effects) {
+    $word, $repo, $target, $auto = $effect -split "`t"
+    if ($word -ne 'merge') { continue }
+    if (-not $auto) {
+        Block 'Blocked: Claude never merges directly. Use: gh pr merge <nr> --auto --merge. GitHub then merges once CI, review, tester and design are green.'
+    }
+    if ($target -match '[$`%{}()]') {
+        Block 'Blocked: write the number of the pull request literally (gh pr merge 123 --auto --merge). With a variable this hook cannot check which one is merged.'
     }
     try {
-        $number = ''
-        if ($bare -match '(?i)\bgh\s+pr\s+merge\s+(\d+)') { $number = $Matches[1] }
         $viewArgs = @('pr', 'view')
-        if ($number) { $viewArgs += $number }
+        if ($target) { $viewArgs += $target }
+        if ($repo) { $viewArgs += @('-R', $repo) }
         $viewArgs += @('--json', 'number,headRefOid,files')
         $pr = (& gh @viewArgs) | ConvertFrom-Json
         if (-not $pr.headRefOid) { throw 'pull request not found' }
@@ -323,7 +380,7 @@ if ($bare -match '(?i)\bgh\s+pr\s+merge\b') {
             Block ("Blocked: pull request #$($pr.number) changes guardrail files. Only the human merges it:`n  " + ($guardrail -join "`n  "))
         }
 
-        $repo = (& gh repo view --json nameWithOwner | ConvertFrom-Json).nameWithOwner
+        if (-not $repo) { $repo = (& gh repo view --json nameWithOwner | ConvertFrom-Json).nameWithOwner }
         $status = (& gh api "repos/$repo/commits/$($pr.headRefOid)/status") | ConvertFrom-Json
         foreach ($context in 'review', 'tester') {
             $entry = $status.statuses | Where-Object { $_.context -eq $context } | Select-Object -First 1
@@ -332,6 +389,11 @@ if ($bare -match '(?i)\bgh\s+pr\s+merge\b') {
                 Block "Blocked: commit status '$context' on the latest commit of #$($pr.number) is '$state'. A fresh $context session must approve first. The author never sets this status."
             }
         }
+
+        # Last, so that the status 'design' only lands on a commit that may be merged.
+        $gate = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools/design-sperre.ps1'
+        $answer = & powershell -NoProfile -ExecutionPolicy Bypass -File $gate -Number $pr.number -Repo $repo -StatusSetzen
+        if ($LASTEXITCODE -ne 0) { Block ("Blocked: design gate.`n" + ($answer -join "`n")) }
     }
     catch {
         Block "Blocked: could not verify the pull request before merging ($($_.Exception.Message)). Nothing was merged."
