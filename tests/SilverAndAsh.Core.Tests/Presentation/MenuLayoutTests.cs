@@ -358,7 +358,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 12)] // issue #343: "Damage numbers"; issue #1030: "Hit-stop", and the list turns
+    [InlineData("settings", 12)] // issue #343: "Damage numbers"; issue #1030: "Hit-stop" is new, and the list turns
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -367,7 +367,8 @@ public class MenuLayoutTests
             var picture = Screen(screen, canvas, selected);
             var row = picture.Rows[selected - picture.FirstRow];
 
-            // A longer list shows as many rows as the settings have in view and turns to the selected one (issue #1030).
+            // A list longer than its panel shows as many rows as the settings have in view and turns to the selected one
+            // (issue #1030: with the row "Hit-stop" the settings no longer fit).
             Assert.Equal(Math.Min(rows, MenuLayout.SettingsRowsShown), picture.Rows.Count);
             Assert.Contains(picture.Cursors, cursor => !cursor.Small && cursor.Rect == row);
             Assert.Single(picture.Cursors, cursor => !cursor.Small);
