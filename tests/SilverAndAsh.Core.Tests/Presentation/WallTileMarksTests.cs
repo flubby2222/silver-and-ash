@@ -304,16 +304,18 @@ public class WallTileMarksTests
 
     // The pistol's shot in the game carries how far it flew: from a doorway no mark lands on the leaf behind the shooter.
     [Theory]
-    [InlineData(DoorKind.Normal, 10)]
+    [InlineData(DoorKind.Normal, 10)]   // the leaves still swinging
+    [InlineData(DoorKind.Iron, 10)]
     [InlineData(DoorKind.Iron, 600)]
     public void A_shot_from_inside_a_doorway_marks_nothing_behind_the_shooter(DoorKind kind, int ticksSinceItOpened)
     {
         var shots = 0;
-        foreach (var eyeX in (float[])[4.45f, 5f, 5.55f])
+        foreach (var eyeX in (float[])[4.4f, 5f, 5.6f])
         {
-            foreach (var y in (float[])[0.4f, 1.2f, 2f, 2.8f])
+            foreach (var y in (float[])[0.4f, 1.4f, 2f, 2.8f])
             {
-                foreach (var side in (float[])[4f, 6f])
+                // Each side wall of the doorway, a little back and a little on: a leaf may hang behind the one and the other.
+                foreach (var (side, z) in ((float, float)[])[(4f, 6.7f), (4f, 7.2f), (6f, 6.7f), (6f, 7.2f)])
                 {
                     var world = DoorMarksTests.World(kind);
                     var door = world.Doors[0];
@@ -321,9 +323,9 @@ public class WallTileMarksTests
                     world.Player.PlaceAt(new Vector3(MiddleX, 0f, 5f));
                     Aim(world, new Vector3(MiddleX, 1.2f, 7f));
                     Run(world, PlayerInput.None with { Interact = true }, 1);
-                    Run(world, PlayerInput.None, Math.Max(60, ticksSinceItOpened));
+                    Run(world, PlayerInput.None, ticksSinceItOpened);
                     world.Player.PlaceAt(new Vector3(eyeX, 0f, 6.8f));
-                    Aim(world, new Vector3(side, y, 7.2f));
+                    Aim(world, new Vector3(side, y, z));
                     var eye = world.Player.EyePosition;
                     world.Tick(PlayerInput.None with { Shoot = true });
                     var impact = Assert.Single(world.Events.OfType<BulletImpact>());
