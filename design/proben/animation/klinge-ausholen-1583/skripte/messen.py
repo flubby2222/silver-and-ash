@@ -30,7 +30,7 @@ def schnitte(A, B):
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 T, uv = dreiecke(os.path.join(ordner, "klinge_faust.glb"), "sword")
-leder = (np.abs((1 - uv[:, 1]) * 128 - 96) < 0.6) & (uv[:, 0] < 0.5)
+leder = (np.abs(uv[:, 1] * 128 - H.HANDZEILE) < 0.6) & (uv[:, 0] < 0.5)
 HAND, WAFFE = T[leder] + versatz, T[~leder]
 C, cu = dreiecke(os.path.join(ordner, "klinge_aermel.glb"), "arm_cuff"); F, _ = dreiecke(os.path.join(ordner, "klinge_aermel.glb"), "arm_forearm")
 n = np.cross(C[:, 1] - C[:, 0], C[:, 2] - C[:, 0]); n /= np.linalg.norm(n, axis=1)[:, None]

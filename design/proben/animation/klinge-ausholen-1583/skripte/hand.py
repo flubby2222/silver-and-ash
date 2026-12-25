@@ -14,6 +14,7 @@ WURZEL = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(WURZEL, "tools", "models"))
 import schlauchhand as SH                                                              # noqa: E402
 
+HANDZEILE = 124                                               # Zeile der Lederstufen in klinge.png (von unten)
 WINKEL = 44.0
 _a = math.radians(WINKEL)
 ARM = np.array((math.sin(_a), -0.10, math.cos(_a)))          # Ellbogen -> Hand

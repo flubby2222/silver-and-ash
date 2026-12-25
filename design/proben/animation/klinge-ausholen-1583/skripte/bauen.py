@@ -1,5 +1,5 @@
 """Baut die Probe der Klingenhand (Issue #1583): klinge_faust.glb (Knoten sword: Klinge, Griff und Hand) und klinge_aermel.glb
-(arm_cuff, arm_forearm). Dateiachsen = blade_whole.glb. Schattierung nach Regel 33 in den acht Lederstufen der Pistolenhand.
+(arm_cuff, arm_forearm). Die Waffe kommt aus klinge.py (vorher in denselben Ordner bauen). Dateiachsen = blade_whole.glb. Schattierung nach Regel 33 in den acht Lederstufen der Pistolenhand.
 Aufruf: blender --background --python bauen.py -- <Ausgabeordner>"""
 import math, os, sys
 sys.dont_write_bytecode = True
@@ -68,10 +68,10 @@ def main():
     quelle = os.path.join(aus, "textur.png"); bild.filepath_raw = quelle; bild.file_format = "PNG"; bild.save()
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     for m in list(bpy.data.materials): bpy.data.materials.remove(m)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(MODELLE, "blade_whole.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(aus, "klinge_ganz.glb"))
     waffe = [o for o in bpy.data.objects if o.type == "MESH"]
     bpy.context.view_layer.update()
-    mat = psx.export_material("klingenhand", bpy.data.images.load(quelle))
+    mat = psx.export_material("klingenhand", bpy.data.images.load(os.path.join(aus, "klinge.png")))
 
     netz = H.bauen()
     P = netz["v"] * 0.001
@@ -95,7 +95,7 @@ def main():
     ecken, flaechen, uv = [], [], []
     for d, s in zip(D, stufe):
         n = len(ecken); ecken += [P[e] for e in d]; flaechen.append((n, n + 1, n + 2))
-        uv.append([((8 * s + 4) / 128, 1 - 96 / 128)] * 3)
+        uv.append([((8 * s + 4) / 128, H.HANDZEILE / 128)] * 3)
     hand = objekt("hand", ecken, flaechen, uv, (0, 0, 0), mat)
     for o in waffe:
         o.data.materials.clear(); o.data.materials.append(mat)
@@ -110,6 +110,7 @@ def main():
     klinge.name = "sword"
     psx.export_glb([klinge], os.path.join(aus, "klinge_faust.glb"))
     gelenk, teile = H.GELENK * 0.001, []
+    mat = psx.export_material("klingenaermel", bpy.data.images.load(quelle))      # Aermel: Textur wie heute
     for name, V, F, u in aermel.teile(gelenk, H.ARM):
         ort = np.zeros(3) if name == "arm_cuff" else aermel.drehpunkt(gelenk, H.ARM)
         teile.append(objekt(name, V - ort, F, u, ort, mat))
