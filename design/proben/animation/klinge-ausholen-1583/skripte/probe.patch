@@ -1,0 +1,187 @@
+diff --git a/src/SilverAndAsh.Core/Presentation/HandsMotion.cs b/src/SilverAndAsh.Core/Presentation/HandsMotion.cs
+index 45b5059a..f9b9b883 100644
+--- a/src/SilverAndAsh.Core/Presentation/HandsMotion.cs
++++ b/src/SilverAndAsh.Core/Presentation/HandsMotion.cs
+@@ -42,6 +42,7 @@ public sealed class HandsMotion
+     private readonly ReloadMotion _reload = new();
+     private readonly KnifeThrowClock _knifeThrow = new();
+     private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
++    public KlingenProbe? Klinge { get; } = KlingenProbe.Datei is null ? null : new();
+     private readonly AxeStrike _axe = new();              // the strike of the hunter's axe (issue #1103)
+     private float _recoil = 1f;     // 0 = shot fired, 1 = settled
+     private float _bobPhase;
+@@ -156,6 +157,7 @@ public sealed class HandsMotion
+                 Swing = 0f;
+                 Whirl = 0f;
+                 _axe.Begin(WindUp);
++                Klinge?.Begin(WindUp);
+                 break;
+             case TargetHitBy { Weapon: Weapon.HuntersAxe } hit when hit.PlayerId == PlayerId:
+                 _axe.Land();
+@@ -209,6 +211,7 @@ public sealed class HandsMotion
+         WindUp = WeaponPose.WindUpStep(WindUp, windUpTarget, frameSeconds);
+         FullyCharged = charge.IsCharging && charge.Fraction >= 1f;
+         _axe.Step(Swing, WindUp);
++        Klinge?.Step(Swing, WindUp);
+         Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
+ 
+         // Turning: the hands lag behind the view and then glide back to their place. First they catch up a part of the way,
+diff --git a/src/SilverAndAsh.Core/Presentation/KlingenProbe.cs b/src/SilverAndAsh.Core/Presentation/KlingenProbe.cs
+new file mode 100644
+index 00000000..a7436fb5
+--- /dev/null
++++ b/src/SilverAndAsh.Core/Presentation/KlingenProbe.cs
+@@ -0,0 +1,127 @@
++using System.Numerics;
++using System.Text.Json;
++
++namespace SilverAndAsh.Core.Presentation;
++
++/// <summary>PROBE #1583, nicht fuer main: Stoss der Silberklinge aus haltungen.json (Rechnung wie skripte/haltung.py).</summary>
++public sealed class KlingenProbe
++{
++    public static string? Datei { get; } = Environment.GetEnvironmentVariable("KLINGE_HALTUNGEN");
++
++    private static readonly float Ticks = BladeThrust.Seconds * 60f;
++    private static readonly Vector3 Faust = new(0f, 0f, -0.042f);
++    private readonly record struct Haltung(Vector3 Ort, Quaternion Drehung)
++    {
++        public Haltung Zu(in Haltung o, float t, float u) => new(Vector3.Lerp(Ort, o.Ort, t), Quaternion.Slerp(Drehung, o.Drehung, u));
++
++        public Matrix4x4 Matrix
++        {
++            get
++            {
++                var m = Matrix4x4.CreateScale(1f, -1f, 1f) * Matrix4x4.CreateFromQuaternion(Drehung);
++                m.Translation = Ort - Vector3.TransformNormal(Faust, m);
++                return m;
++            }
++        }
++    }
++
++    private readonly record struct Strecke(float Bis, string Ort, string Dreh, Haltung H);
++
++    private readonly Haltung[] _laden;
++    private readonly Strecke[] _schnell, _stoss;
++    private Haltung _von, _jetzt;
++    private float _geladen;
++
++    public KlingenProbe()
++    {
++        using var d = JsonDocument.Parse(File.ReadAllText(Datei!));
++        var v = d.RootElement.GetProperty(Environment.GetEnvironmentVariable("KLINGE_FASSUNG")!);
++        _laden = [Lies(v.GetProperty("ruhe")), .. v.GetProperty("ladeweg").EnumerateArray().Select(Lies), Lies(v.GetProperty("geladen"))];
++        _schnell = [.. v.GetProperty("schnell").EnumerateArray().Select(Weg)];
++        _stoss = [.. v.GetProperty("stoss").EnumerateArray().Select(Weg)];
++        _von = _jetzt = _laden[0];
++    }
++
++    public Matrix4x4 Pose => _jetzt.Matrix;
++
++    public void Begin(float windUp)
++    {
++        _von = _jetzt;
++        _geladen = Weich(Math.Clamp((windUp - 0.3f) / 0.6f, 0f, 1f));
++    }
++
++    public void Step(float swing, float windUp)
++    {
++        var ruhe = Laden(windUp);
++        _jetzt = swing >= 1f ? ruhe : Bei(swing * Ticks, ruhe);
++    }
++
++    private Haltung Laden(float t)
++    {
++        t = Math.Clamp(t, 0f, 1f);
++        var k = _laden.ToArray();
++        for (var n = k.Length - 1; n > 0; n--)
++        {
++            for (var i = 0; i < n; i++)
++            {
++                k[i] = k[i].Zu(k[i + 1], t, t);
++            }
++        }
++
++        return k[0];
++    }
++
++    private Haltung Bei(float tick, in Haltung ruhe)
++    {
++        var (vor, t0) = (_von, 0f);
++        for (var i = 0; i < _schnell.Length; i++)
++        {
++            var (a, b) = (_schnell[i], _stoss[i]);
++            var bis = float.Lerp(a.Bis, b.Bis, _geladen);
++            var ziel = a.H.Zu(b.H, _geladen, _geladen);
++            if (tick < bis)
++            {
++                var u = (tick - t0) / (bis - t0);
++                var w = _geladen > 0.5f ? b : a;
++                return vor.Zu(ziel, Verlauf(w.Ort, u), Verlauf(w.Dreh, u));
++            }
++
++            (vor, t0) = (ziel, bis);
++        }
++
++        var z = Weich((tick - t0) / (Ticks - t0));
++        return vor.Zu(ruhe, z, z);
++    }
++
++    private static float Weich(float u) => u * u * (3f - (2f * u));
++
++    private static float Verlauf(string name, float u) => name switch
++    {
++        "weich" => Weich(u),
++        "aus" => 1f - ((1f - u) * (1f - u)),
++        "aus3" => 1f - ((1f - u) * (1f - u) * (1f - u)),
++        "linear" => u,
++        _ => MathF.Pow(u, float.Parse(name, System.Globalization.CultureInfo.InvariantCulture)),
++    };
++
++    private static Strecke Weg(JsonElement e)
++    {
++        var ort = e.TryGetProperty("ort_v", out var o) ? o.GetString()! : "weich";
++        return new(e.GetProperty("bis").GetSingle(), ort, e.TryGetProperty("dreh_v", out var r) ? r.GetString()! : ort, Lies(e));
++    }
++
++    private static Vector3 V(JsonElement e, string n)
++    {
++        var a = e.GetProperty(n);
++        return new(a[0].GetSingle(), a[1].GetSingle(), a[2].GetSingle());
++    }
++
++    private static Haltung Lies(JsonElement e)
++    {
++        var z = Vector3.Normalize(V(e, "spitze"));
++        var a = V(e, "arm");
++        var x = Vector3.Normalize(a - (Vector3.Dot(a, z) * z));
++        var y = Vector3.Cross(z, x);
++        return new(V(e, "ort"), Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1)));
++    }
++}
+diff --git a/src/SilverAndAsh.Core/Presentation/WeaponPose.cs b/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
+index a6769947..ddb21feb 100644
+--- a/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
++++ b/src/SilverAndAsh.Core/Presentation/WeaponPose.cs
+@@ -136,7 +136,7 @@ public static class WeaponPose
+     private static readonly ImmutableDictionary<WeaponKind, MeleeModelFiles> MeleeModels =
+         new Dictionary<WeaponKind, MeleeModelFiles>
+         {
+-            [WeaponKind.SilverBlade] = new("blade_fist.glb", "blade_fist_hand.glb", BladeParts) { Thrusts = true, SwingSecondsFixed = BladeThrust.Seconds, ImpactShare = BladeThrust.ImpactProgress },
++            [WeaponKind.SilverBlade] = new(KlingenProbe.Datei is null ? "blade_fist.glb" : "klinge_faust.glb", KlingenProbe.Datei is null ? "blade_fist_hand.glb" : "klinge_aermel.glb", BladeParts) { Thrusts = true, SwingSecondsFixed = BladeThrust.Seconds, ImpactShare = BladeThrust.ImpactProgress },
+             [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees },
+             [WeaponKind.HuntersAxe] = new("hunters_axe.glb", FistGrip.SleeveFile, AxeParts) { FistTurnDegrees = -30f, SwingShareOfCooldown = 0.7f },
+             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
+diff --git a/src/SilverAndAsh.Game/Rendering/WeaponViews.cs b/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
+index 95716ab7..8bc867cd 100644
+--- a/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
++++ b/src/SilverAndAsh.Game/Rendering/WeaponViews.cs
+@@ -170,7 +170,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
+             // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786).
+             // The blade thrusts (issue #977): its pose follows the table of the thrust by the raw swing, and its sleeve stays on the grip.
+             var thrust = WeaponPose.Thrusts(_hands.Melee);
+-            var pose = thrust ? BladeThrust.Drawn(_hands.Swing, _hands.WindUp, tremble) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
++            var pose = thrust && _hands.Klinge is { } probe ? probe.Pose * Matrix4x4.CreateTranslation(tremble, 0f, 0f) : thrust ? BladeThrust.Drawn(_hands.Swing, _hands.WindUp, tremble) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
+             var grip = thrust ? BladeThrust.Placed(pose, HandsMotion.ModelMotion(_hands.Soft)) * _camera : pose * modelMotion;
+             var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
+             if (models.TryGetStrike(_hands.Melee, out var strike))
