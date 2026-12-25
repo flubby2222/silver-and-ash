@@ -16,6 +16,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Jagdaxt: neues Modell, echte Hand, neuer Hieb (#1541, #1448, #1064, #1103):** Die Hunting Axe ist jetzt die überholte Fassung „A mit Haken“ und steckt in einer geschlossenen Faust. Der Hieb spaltet von oben nach vorn: Trifft er, bleibt die Axt kurz stecken und wird losgehebelt; geht er ins Leere, läuft sie durch. Aufleuchten, Trefferton, Lebensbalken und Umfallen kommen erst, wenn die Schneide ankommt (gut 8 Ticks nach dem Klick), nur bei der Axt: Auch ein getöteter Gegner steht so lange mit seinem Balken da, eine Fledermaus hängt so lange in der Luft. Nur Gorm fällt noch sofort (#1558). Schaden, Reichweite und Trefferzeit in den Regeln sind unverändert. Kartenbild und HUD-Zeichen zeigen das neue Modell.
 
 ### Behoben
+- **Gegner stehen nicht mehr untätig in Sichtweite (#1573, vorläufig):** Ghul, Gruftwächter und Fledermaus bemerken dich, sobald du sie sehen kannst. Beim Auftauchen verschwindet kein Gegner mehr vor deinen Augen, um woanders zu erscheinen.
 - **Gorm: Kopftreffer beim Brüllen zählen (#1548):** Während er zum Wechsel in Phase 2 brüllt, folgt die Kopfzone jetzt dem gezeichneten Kopf (beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte). Bisher galt dabei der obere Rand seines Körpers, und die meisten Schüsse auf den sichtbaren Kopf zählten nicht.
 
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
