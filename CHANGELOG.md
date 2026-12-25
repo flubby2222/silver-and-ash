@@ -8,6 +8,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Hinzugefügt
 - **Die Platte C: wird geprüft und bleibt freier (#1596, #1563, Werkzeug):** `tools/platte-pruefen.ps1` meldet freien Platz und größte Verursacher; unter 10 GB sperrt ein Hook schwere Befehle und neue Agenten. Bash-Befehle und unsere Werkzeuge legen Temp-Dateien in `tmp/` des Arbeitsordners ab, `leere-temp-ordner.ps1` entfernt auch alte Protokolle von dotnet. Ursachen und Aufräumen: `docs/platte-c.md`.
+- **Mehrfach-Kill gibt mehr Erfahrung (#1015, vorläufig):** Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung: 2 Kills +25 %, 3 und 4 +50 %, ab 5 +75 %. Über dem Fadenkreuz steht dazu „Double kill +25% XP“, bei einem Stufenaufstieg darüber „Level up!“. Die Reinigende Flamme zählt nicht als Angriff. Werte unter `experience` in `balance.json`.
 
 ### Geändert
 - **Keule, Jagdaxt und Peitsche liegen als eigenes Modell am Boden (#999, vorläufig):** Statt eines farbigen Balkens liegt jetzt das Stück selbst da, etwa 0,8 m lang, schwebend und drehend wie die übrige Beute, in der Farbe seiner Stufe (Keule Common, Axt und Peitsche Epic). Pistole und Pfahl-Armbrust bleiben vorerst Balken.

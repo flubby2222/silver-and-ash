@@ -1,0 +1,138 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Photos;
+
+/// <summary>
+/// The clip of what a fight tells without a sound (issue #1015): the messages over the crosshair for two, three and five
+/// enemies killed with one attack - the last with a level up at the same time. The ghouls hold still and do not strike,
+/// so the picture shows the feedback alone.
+/// </summary>
+internal static class CombatFeedbackScenes
+{
+    /// <summary>The ticks at which the three swings of <c>feedback-kills</c> are pressed.</summary>
+    public static readonly int[] KillSwings = [12, 100, 190];
+
+    // A quarter turn to the right takes this many ticks, starting this many ticks after a swing.
+    private const int TurnTicks = 20;
+    private const int TurnAfterSwing = 48;
+
+    // Metres to the crypt warden that watches the kills, alive: in front of the first group, beyond the swing.
+    private const float WardenDistance = 5f;
+
+    // Metres from the player to the ghouls.
+    private const float KillDistance = 2.2f;
+
+    private const float QuarterTurnPixels = MathF.PI / 2f / ControlSettings.MouseSensitivity;
+
+    // The hall: 9 by 9 cells, the player in its middle looking along +Z.
+    private static readonly string[] Hall =
+    [
+        "#########",
+        "#.......#",
+        "#.......#",
+        "#.......#",
+        "#...P...#",
+        "#.......#",
+        "#.......#",
+        "#.......#",
+        "#########",
+    ];
+
+    /// <summary>The clip.</summary>
+    public static MotionScene[] Clips() =>
+    [
+        new("feedback-kills", "Two, three and five ghouls killed with one swing each, turning right in between: the message over the crosshair, the last with a level up at the same time (issue #1015).", Kills),
+    ];
+
+    // The enemies of the clips stand still and do not strike.
+    private static Balance Still(Balance balance, int ghoulHealth) => balance with
+    {
+        Ghoul = balance.Ghoul with { MaxHealth = ghoulHealth, Speed = 0, AttackReach = 0.1f, HitReach = 0.1f, KnockbackFactor = 0 },
+        CryptWarden = balance.CryptWarden with { Speed = 0, AttackReach = 0.1f, HitReach = 0.1f },
+    };
+
+    private static PhotoSetup Kills(PhotoStudio studio)
+    {
+        // A wide, long swing, so that one reaches five side by side; one point of health each.
+        var balance = studio.Balance with
+        {
+            Blade = studio.Balance.Blade with { Angle = 88, Range = 3.5f },
+        };
+
+        // Yaw of each group from the first look, the turns go to the right (negative).
+        var world = GhoulsAround(balance, 1,
+        [
+            (0f, [-20f, 20f]),
+            (-90f, [-25f, 0f, 25f]),
+            (-180f, [-36f, -18f, 0f, 18f, 36f]),
+        ], KillDistance, WardenDistance);
+        return new PhotoSetup(world)
+        {
+            Ticks = KillSwings[^1] + 120,
+            Input = tick =>
+            {
+                if (Turning(tick))
+                {
+                    world.Player.Look(PlayerInput.None with { Look = new Vector2(QuarterTurnPixels / TurnTicks, 0f) });
+                }
+
+                return PlayerInput.None with { Melee = KillSwings.Contains(tick) };
+            },
+        };
+    }
+
+    private static bool Turning(int tick) =>
+        KillSwings.Take(KillSwings.Length - 1).Any(swing => tick >= swing + TurnAfterSwing && tick < swing + TurnAfterSwing + TurnTicks);
+
+    // Ghouls of `health` that stand still around the player, each group at its yaw (degrees) and spread around it; with
+    // `warden` also a crypt warden that far straight ahead, out of the swing's reach - a life bar under the messages.
+    private static GameWorld GhoulsAround(
+        Balance balance, int health, (float Yaw, float[] Spread)[] groups, float metres, float? warden = null)
+    {
+        var still = Still(balance, health);
+        var count = groups.Sum(group => group.Spread.Length);
+
+        // The ghouls are written into the last row of cells and then set where the scene wants them.
+        var symbols = Hall.Select(row => row.ToCharArray()).ToArray();
+        for (var i = 0; i < count; i++)
+        {
+            symbols[Hall.Length - 2 - (i / 7)][1 + (i % 7)] = 'G';
+        }
+
+        // The warden has no symbol in a map: its cell is named, and it is moved to its distance like the ghouls.
+        var level = LevelParser.Parse(string.Join('\n', symbols.Select(row => new string(row))))
+            .WithEnemies(Cells(symbols), [], null, warden is null ? [] : [(Hall[0].Length / 2, 1)]);
+        var world = new GameWorld(level, PhotoStudio.Seed, still) { Surfaces = SurfaceVariants.Plain };
+
+        var player = world.Player;
+        var start = player.View.YawRadians;
+        var yaws = groups.SelectMany(group => group.Spread.Select(spread => start + (float.DegreesToRadians(group.Yaw + spread))));
+        foreach (var (enemy, yaw) in world.Ghouls.Zip(yaws))
+        {
+            Place(enemy, player, yaw, metres);
+        }
+
+        if (warden is { } far)
+        {
+            Place(world.CryptWardens.Single(), player, start, far);
+        }
+
+        return world;
+    }
+
+    private static IEnumerable<(int X, int Z)> Cells(char[][] symbols) =>
+        from z in Enumerable.Range(0, symbols.Length)
+        from x in Enumerable.Range(0, symbols[z].Length)
+        where symbols[z][x] == 'G'
+        select (x, z);
+
+    private static void Place(IEnemy enemy, Player player, float yaw, float metres)
+    {
+        var place = player.Position + (new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)) * metres);
+        enemy.PlaceAt(place with { Y = enemy.Body.Position.Y });
+    }
+}

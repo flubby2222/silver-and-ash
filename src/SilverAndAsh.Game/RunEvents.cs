@@ -48,6 +48,7 @@ internal sealed class RunEvents
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
+            session.Notices.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
         }
@@ -65,6 +66,9 @@ internal sealed class RunEvents
         {
             session.BatView.Tick(session.GameWorld.Bats);
             session.GormView.Tick(session.GameWorld.Gorm);
+
+            // The messages over the crosshair count in ticks too, and wait with the world.
+            session.Notices.Tick();
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
