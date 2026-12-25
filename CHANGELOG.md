@@ -20,6 +20,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Schalter für Lebensbalken gilt für alle Gegner (#1578):** „Enemy health bars“ blendet jetzt auch die Balken der Elite-Gegner ein oder aus und ist ab Werk aus. Wer ihn schon gespeichert hat, behält seinen Wert; der Rahmen des Bosses bleibt.
 - **Schnelles Laufen ohne Gegner ist jetzt ein Schalter (#1579):** „Fast walk out of combat“ in den Einstellungen, ab Werk aus. An läufst du ohne Gegner in der Ebene wieder mit dem 1,5-fachen Tempo.
 - **Gorm ist beim Brüllen unverwundbar (#1584, vorläufig):** Während er zum Wechsel in Phase 2 brüllt (2 s), nimmt er weder Schaden noch Effekte, laufende Effekte enden. Schüsse, Messer und Schläge prallen ab, ein kalter Schimmer zeigt es.
+- **Teleporter: neues Modell (#1575):** Der Teleporter ist jetzt ein Kreis aus drei Silberspiegeln mit Feuerschalen. Solange er ruht, ist das Silber blind. Freigeschaltet brennen kalte Flammen, und wer darin steht, sieht in den Spiegeln einen Gang.
 
 ### Behoben
 - **Gorm: Die Kopfzone folgt beim Brüllen dem gezeichneten Kopf (#1548):** Beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte; vorher galt der obere Rand seines Körpers. Schaden macht dort seit #1584 kein Treffer mehr, er prallt aber am sichtbaren Kopf ab.

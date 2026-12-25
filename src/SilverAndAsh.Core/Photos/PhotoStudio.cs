@@ -643,8 +643,8 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
-    /// A long bare hall with a teleporter <paramref name="metres"/> in front of the player, who looks at its crystal
-    /// (issue #480). <paramref name="unlocked"/>: it has been found already and its crystal shines.
+    /// A long bare hall with a teleporter <paramref name="metres"/> in front of the player, its show side towards the
+    /// player, who looks at its mirrors (issues #480, #1575). <paramref name="unlocked"/>: it has been found already.
     /// </summary>
     public GameWorld TeleporterHall(float metres, bool unlocked)
     {
@@ -666,7 +666,7 @@ public sealed class PhotoStudio
         }
 
         var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, Balance,
-            teleporters: [new TeleporterPlan(Width / 2, PlayerRow + cells, 0, TeleporterSite.Start)]);
+            teleporters: [new TeleporterPlan(Width / 2, PlayerRow + cells, 0, TeleporterSite.Start) { Facing = new Vector2(0f, -1f) }]);
         var teleporter = world.Teleporters[0];
         if (unlocked)
         {
@@ -675,7 +675,20 @@ public sealed class PhotoStudio
 
         // The player's cell is the nearest whole one; the last bit forward makes the distance exact.
         world.Player.PlaceAt(teleporter.Position - new Vector3(0f, 0f, metres));
-        Face(world.Player, teleporter.Position + new Vector3(0f, TeleporterLook.CrystalHeight, 0f));
+        Face(world.Player, teleporter.Position + new Vector3(0f, TeleporterLook.LookHeight, 0f));
+        return world;
+    }
+
+    /// <summary>
+    /// The player on a teleporter of the bare hall, a step from its middle towards the open side, looking at the tall mirror
+    /// behind it (issue #1575): the teleporter is in use.
+    /// </summary>
+    public GameWorld OnTeleporter()
+    {
+        var world = TeleporterHall(2f, unlocked: true);
+        var teleporter = world.Teleporters[0];
+        world.Player.PlaceAt(teleporter.Position + (teleporter.Facing * 0.6f));
+        Face(world.Player, teleporter.Position - (teleporter.Facing * 0.8f) + new Vector3(0f, TeleporterLook.LookHeight, 0f));
         return world;
     }
 

@@ -61,7 +61,7 @@ public class EnvironmentPaletteTests
         "chest",
         "munition_d", "phiole_a", "schluessel_a", "silber_a",
         "crossbow_skeleton_announce", "crossbow_skeleton_rest", "warden_r6", "warden_r6_announce",
-        "gorm_body", "gorm_body_phase2", "gorm_limbs", "teleporter_locked", "teleporter_unlocked",
+        "gorm_body", "gorm_body_phase2", "gorm_limbs", "teleporter_locked", "teleporter_unlocked", "teleporter_in_use",
     ];
 
     /// <summary>

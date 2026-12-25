@@ -7,62 +7,60 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The teleporters of the level (issue #480, see <see cref="TeleporterLook"/>): the locked or the unlocked model, the
-/// crystal of an unlocked one shining by itself. Pure presentation - which one is unlocked decides Core. Without its model
-/// a placeholder stands in (a flat dais and a small crystal).
+/// The teleporters of the level (issues #480 and #1575, see <see cref="TeleporterLook"/>): the model of what each one shows
+/// (<see cref="GameWorld.StateOf"/>), the mirror glass of a found one shining by itself, and the flames in its bowls
+/// (<see cref="TeleporterFlames"/>). Pure presentation - which state a teleporter is in decides Core. Without its model a
+/// placeholder stands in (a flat dais and a small crystal).
 /// </summary>
 internal sealed class TeleporterView : IDisposable
 {
-    // The model is 1.76 m wide and 2.65 m high; from the middle at half height a corner lies about 1.6 m away. A little more.
-    private const float BoundingRadius = 1.8f;
-    private const float HalfHeight = 1.35f;
-
     private static readonly Color Stone = new(110, 106, 104, 255);
     private static readonly Color CrystalDark = new(70, 74, 90, 255);
     private static readonly Color CrystalBright = new(170, 220, 240, 255);
 
-    private readonly TexturedModel? _locked;
-    private readonly TexturedModel? _unlocked;
+    private readonly IReadOnlyDictionary<TeleporterState, TexturedModel?> _models;
     private readonly Matrix4x4[] _turns = new Matrix4x4[TeleporterLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[TeleporterLook.Parts.Count];
 
-    private TeleporterView(TexturedModel? locked, TexturedModel? unlocked)
-    {
-        _locked = locked;
-        _unlocked = unlocked;
-    }
+    private TeleporterView(IReadOnlyDictionary<TeleporterState, TexturedModel?> models) => _models = models;
 
-    /// <summary>Loads both models from <paramref name="directory"/>. A missing or broken one: a warning in the log and the placeholder. Needs the window.</summary>
-    public static TeleporterView Load(string directory, FileLog? log) => new(
-        TexturedModel.TryLoad(Path.Combine(directory, TeleporterLook.FileName(unlocked: false)), TeleporterLook.Parts, log),
-        TexturedModel.TryLoad(Path.Combine(directory, TeleporterLook.FileName(unlocked: true)), TeleporterLook.Parts, log));
+    /// <summary>Loads the models from <paramref name="directory"/>. A missing or broken one: a warning in the log and the placeholder. Needs the window.</summary>
+    public static TeleporterView Load(string directory, FileLog? log) => new(Enum.GetValues<TeleporterState>().ToDictionary(
+        state => state,
+        state => TexturedModel.TryLoad(Path.Combine(directory, TeleporterLook.FileName(state)), TeleporterLook.Parts, log)));
 
-    /// <summary>Draws every teleporter <paramref name="view"/> may see. Call between BeginFigures and EndFigures.</summary>
-    public void Draw(IReadOnlyList<Teleporter> teleporters, ViewCone view, LevelShader shader)
+    /// <summary>
+    /// Draws every teleporter of <paramref name="world"/> that <paramref name="view"/> may see, seen from
+    /// <paramref name="eye"/>. Call between BeginFigures and EndFigures.
+    /// </summary>
+    public void Draw(GameWorld world, ViewCone view, LevelShader shader, Vector3 eye)
     {
-        foreach (var teleporter in teleporters)
+        foreach (var teleporter in world.Teleporters)
         {
-            if (view.MaySee(teleporter.Position + new Vector3(0f, HalfHeight, 0f), BoundingRadius))
+            if (view.MaySee(teleporter.Position + new Vector3(0f, TeleporterLook.HalfHeight, 0f), TeleporterLook.BoundingRadius))
             {
-                Draw(teleporter, shader);
+                var state = world.StateOf(teleporter);
+                Draw(teleporter, state, shader);
+                DrawFlames(teleporter, state, world.Ticks, eye, shader);
             }
         }
     }
 
     public void Dispose()
     {
-        _locked?.Dispose();
-        _unlocked?.Dispose();
+        foreach (var model in _models.Values)
+        {
+            model?.Dispose();
+        }
     }
 
-    private void Draw(Teleporter teleporter, LevelShader shader)
+    private void Draw(Teleporter teleporter, TeleporterState state, LevelShader shader)
     {
         // Turned to its facing (issue #565); zero leaves it as in the file.
         var place = ModelPlacement.Place(teleporter.Position, teleporter.Facing);
-        var unlocked = teleporter.IsUnlocked;
-        if ((unlocked ? _unlocked : _locked) is not { } model)
+        if (_models[state] is not { } model)
         {
-            DrawPlaceholder(place, unlocked);
+            DrawPlaceholder(place, state != TeleporterState.Dormant);
             return;
         }
 
@@ -72,7 +70,7 @@ internal sealed class TeleporterView : IDisposable
         model.Rig.Pose(_turns, place, _frames);
         for (var i = 0; i < parts.Count; i++)
         {
-            var glows = TeleporterLook.Glows(parts[i].Name, unlocked);
+            var glows = TeleporterLook.Glows(parts[i].Name, state);
             if (glows)
             {
                 shader.SetGlow(TeleporterLook.Glow);
@@ -86,7 +84,28 @@ internal sealed class TeleporterView : IDisposable
         }
     }
 
-    // The dais and a crystal at its height in the model.
+    // The cold flames over the bowls: unlit like the other flames, only the fog covers them; boxes facing the eye.
+    private static void DrawFlames(Teleporter teleporter, TeleporterState state, long ticks, Vector3 eye, LevelShader shader)
+    {
+        var boxes = TeleporterFlames.Of(teleporter.Position, teleporter.Facing, state, ticks, eye);
+        if (boxes.Count == 0)
+        {
+            return;
+        }
+
+        shader.SetGlow(1f);
+        foreach (var box in boxes)
+        {
+            var turn = Matrix4x4.CreateRotationY(MathF.Atan2(-box.Across.Z, box.Across.X));
+            ShadedBox.DrawGlowing(
+                turn * Matrix4x4.CreateTranslation(box.Centre), new Vector3(box.Length, box.HeightOrTexel, box.Texel),
+                StatusView.Colour(box.Colour));
+        }
+
+        shader.SetGlow(0f);
+    }
+
+    // The dais and a small crystal.
     private static void DrawPlaceholder(Matrix4x4 place, bool unlocked)
     {
         ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, 0.1f, 0f) * place, new Vector3(1.6f, 0.2f, 1.6f), Stone);
