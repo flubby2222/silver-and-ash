@@ -100,6 +100,34 @@ public class ShrineItemsTests
     }
 
     [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_wheel_of_a_frame_turns_only_over_the_items_down_and_up_again(int width, int height)
+    {
+        var page = Page(width, height);
+        var over = Middle(page.Items[5]);
+        var area = MenuLayout.ItemArea(page);
+
+        // Towards you (negative) turns further down, away turns back; both ends hold.
+        Assert.Equal(1, MenuLayout.TurnItems(page, over, -1f, 0, 14));
+        Assert.Equal(2, MenuLayout.TurnItems(page, over, -1f, 1, 14));
+        Assert.Equal(2, MenuLayout.TurnItems(page, over, -1f, 2, 14));
+        Assert.Equal(1, MenuLayout.TurnItems(page, over, 1f, 2, 14));
+        Assert.Equal(0, MenuLayout.TurnItems(page, over, 1f, 0, 14));
+        Assert.Equal(1, MenuLayout.TurnItems(page, over, 0f, 1, 14));
+
+        foreach (var beside in new[]
+        {
+            Middle(page.Window), Middle(page.Bag[0]), Middle(page.Hands[0]),
+            new Vector2(area.CentreX, area.Y - 2), new Vector2(area.CentreX, area.Bottom + 2),
+            new Vector2(area.X - 2, area.CentreY), new Vector2(area.Right + 2, area.CentreY),
+        })
+        {
+            Assert.Equal(1, MenuLayout.TurnItems(page, beside, -1f, 1, 14));
+            Assert.Equal(1, MenuLayout.TurnItems(page, beside, 1f, 1, 14));
+        }
+    }
+
+    [Theory]
     [InlineData(0, 0)]
     [InlineData(8, 8)]
     [InlineData(9, 9)]

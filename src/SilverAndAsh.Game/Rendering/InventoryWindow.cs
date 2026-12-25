@@ -173,11 +173,10 @@ internal static class InventoryWindow
     /// </summary>
     public static int Turn(Player player, int row)
     {
-        var count = player.Items.Distinct().Count();
-        var wheel = Controls.GetMouseWheelMove();
         var canvas = MenuArt.Canvas;
-        var over = wheel != 0f && MenuLayout.ItemArea(MenuArt.Layout.Equipment(canvas, 0)).Contains(Mouse(canvas));
-        return MenuLayout.ScrollItems(row, over ? -Math.Sign(wheel) : 0, count);
+        return MenuLayout.TurnItems(
+            MenuArt.Layout.Equipment(canvas, 0), Mouse(canvas), Controls.GetMouseWheelMove(), row,
+            InventoryItems.Rows(player.Items).Count);
     }
 
     private static void DrawScrollBar(ItemScrollBar? bar)
