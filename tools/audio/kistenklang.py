@@ -1,18 +1,18 @@
-"""Kistenklänge (Issue #1340): Fassung B2 der Enthüllung je Stufe und der Freischalt-Klang F3 der Hörprobe #1310.
+"""Kistenklänge: die Enthüllung je Stufe (Issue #1640) und der Freischalt-Klang (Issue #1340).
 
-Das Skript kopiert die Synthese nicht, es lädt sie aus dem Probestück design/proben/audio/kisten-klaenge-astra-1310/bauen.py
-(Funktionen velvet, stroke, fracture, flashes, fanfare, unlocks, Tabellen BEATS, NAMES) und mischt die Spuren genau wie
-fifth() und sixth() dort: Deckel, schneller Lauf, Blitzfolge, fünf weiche Schläge und die B2-Fanfare als Fundklang; der
-Splitterklang (Runde 5) entfällt, wie von F3 gewollt. Es schreibt nach assets/audio/:
-  kiste-enthuellung-1-common.wav bis kiste-enthuellung-5-vampiric.wav  die Mischung ab dem Tick, in dem der Deckel offen ist
-  kiste-freigeschaltet.wav                                             F3, byte-gleich zur abgenommenen Vorlage r6-frei-f3.wav
-Die Probe zählt ab F (Tick 0, Deckel ab Tick 0 offen bewegt, ganz offen bei Tick 24 = Chest.LidTicks); das Spiel startet die
-Enthüllung erst, wenn der Deckel offen ist (ChestRevealStarted). Darum beginnen die Enthüllungsdateien bei Tick 24 der
-Mischung, mit 3 ms Einblendung gegen ein Knacken am Schnitt. Der erste Schlag liegt dann bei Tick 50 nach dem Ereignis
-(ChestRevealTiming.FirstStrike), alle weiteren im Abstand von 54 Ticks wie in der Probe.
-Danach prüft es Vampiric gegen die abgenommene Probe r6-ablauf-5-fund-vampiric-f3.wav (ohne F3 muss sie bis auf 16-Bit-Rundung
-übereinstimmen) und druckt Spitzenpegel (Samples und True Peak, 4-fach überabgetastet) je Datei. Braucht Python 3.12, ffmpeg
-und ffprobe im Pfad; kein Zufall außer den festen Seeds der Probe.
+Es schreibt nach assets/audio/:
+  kiste-enthuellung-1-common.wav bis kiste-enthuellung-5-vampiric.wav  Fassung a1 (Astra, abgenommen am 2026-12-25 mit „a1“):
+      design/proben/audio/truhe-astra-1640/runde-2/enthuellung-a1-1.wav bis -5.wav, um 7 dB angehoben (Gruppe „vorne“,
+      Issue #1582). Nur Verstärkung, kein Begrenzer: der Klang bleibt wie abgenommen. Reicht die Reserve nicht, bricht
+      das Skript ab, statt abzuschneiden.
+  kiste-freigeschaltet.wav  F3 der Hörprobe #1310, geladen aus design/proben/audio/kisten-klaenge-astra-1310/bauen.py, byte-gleich
+      zur abgenommenen Vorlage r6-frei-f3.wav und danach angehoben mit lautstaerke.py.
+Die Dateien beginnen in dem Tick, in dem der Deckel offen ist (ChestRevealStarted); die Schläge liegen auf den Ticks
+50, 104, 158, 212 und 266 (ChestRevealTiming). Den Weg zu den a1-Dateien bauen bauen.py und runde-2/bauen.py im
+Probeordner; sie brauchen nur die Standardbibliothek.
+Am Ende druckt das Skript je Datei den Spitzenpegel (Samples und True Peak, 4-fach überabgetastet) und je Stufe die Spitze
+im Spiel: Datei mal SoundBoard.MasterVolume (die Gruppe „vorne“ spielt mit 1), allein und mit dem Freischalt-Klang ab
+ChestRevealTiming.BurstTick. Braucht Python 3.12, ffmpeg und ffprobe im Pfad; kein Zufall außer den festen Seeds der Proben.
 
 Aufruf (aus dem Repository-Stamm), danach die Prüfsummen neu schreiben:
     python -B tools/audio/kistenklang.py
@@ -26,54 +26,45 @@ from math import log10
 from pathlib import Path
 
 STAMM = Path(__file__).resolve().parents[2]
-PROBE = STAMM / "design" / "proben" / "audio" / "kisten-klaenge-astra-1310"
+PROBE_A1 = STAMM / "design" / "proben" / "audio" / "truhe-astra-1640" / "runde-2"
+PROBE_F3 = STAMM / "design" / "proben" / "audio" / "kisten-klaenge-astra-1310"
 AUDIO = STAMM / "assets" / "audio"
-START_TICK = 24  # Chest.LidTicks: Deckel ganz offen, Beginn der Enthüllung im Spiel
-FADE_IN_MS = 3
-LAENGEN = [242, 296, 350, 404, 518]  # Ticks der Mischungen je Stufe wie in der Probe
+NAMEN = ["common", "rare", "epic", "legendary", "vampiric"]
+ANHEBUNG_DB = 7.0  # "truhe" der abgenommenen Lautstärke B (design/proben/audio/laut-1582)
+MASTER = 0.7  # SoundBoard.MasterVolume
+BURST = [50 + 54 * stufe + 36 for stufe in range(5)]  # ChestRevealTiming.BurstTick: letzter Schlag + 46 - 10
+T = 735  # Abtastwerte je Tick
 
 
 def probe_laden():
     sys.dont_write_bytecode = True
-    sys.path.insert(0, str(PROBE))
+    sys.path.insert(0, str(PROBE_F3))
     sys.path.insert(0, str(STAMM / "tools" / "audio"))
-    spec = importlib.util.spec_from_file_location("kisten_bauen", PROBE / "bauen.py")
+    spec = importlib.util.spec_from_file_location("kisten_bauen", PROBE_F3 / "bauen.py")
     modul = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modul)
     return modul
-
-
-def mischung(b, stufe):
-    """B2-Mischung der Stufe (0 = Common bis 4 = Vampiric) ab F, ohne Splitterklang; Zeilen wie fifth() der Probe."""
-    s, T = b.s, b.T
-    deckel = s.finish(s.fade_edges(s.svf(b.fracture(False), 1600), 14, 80), -16)
-    schlaege = [b.velvet(j, b.stroke(j, True), False) for j in range(4)]
-    letzter = b.velvet(stufe, b.stroke(stufe, True), True)
-    import runde4  # aus dem Probeordner, siehe probe_laden
-    mix = s.zeros(LAENGEN[stufe] * T)
-    s.add_into(mix, deckel)
-    s.add_into(mix, runde4.run(b.BEATS, T, stufe))
-    s.add_into(mix, s.finish(s.svf(b.flashes(stufe), 1350), -29), 12 * T)
-    for beat, schlag in zip(b.BEATS, schlaege[:stufe] + [letzter]):
-        s.add_into(mix, schlag, beat * T)
-    s.add_into(mix, b.fanfare(), (b.BEATS[stufe] + 26) * T)
-    assert max(map(abs, mix)) < s.lin(-12)
-    return mix
-
-
-def ab_start(b, mix):
-    s = b.s
-    teil = mix[START_TICK * b.T:]
-    einblenden = round(s.SR * FADE_IN_MS / 1000)
-    for i in range(einblenden):
-        teil[i] *= i / einblenden
-    return teil
 
 
 def lesen(pfad):
     with wave.open(str(pfad)) as w:
         assert w.getparams()[:3] == (1, 2, 44100), pfad
         return array("h", w.readframes(w.getnframes()))
+
+
+def schreiben(pfad, daten):
+    with wave.open(str(pfad), "wb") as w:
+        w.setparams((1, 2, 44100, 0, "NONE", ""))
+        w.writeframes(daten.tobytes())
+
+
+def anheben_rein(daten):
+    faktor = 10 ** (ANHEBUNG_DB / 20)
+    werte = [round(v * faktor) for v in daten]
+    spitze = max(map(abs, werte))
+    if spitze > 32767:
+        raise SystemExit(f"FEHLER: +{ANHEBUNG_DB} dB übersteuert ({db(spitze / 32768):+.2f} dBFS); Klang nicht geändert.")
+    return array("h", werte)
 
 
 def db(x):
@@ -87,48 +78,43 @@ def pegel(pfad):
     return db(max(map(abs, x))), db(max(map(abs, true)))
 
 
+def im_spiel(enthuellung, frei, burst):
+    """(Spitze allein, Spitze mit Freischalt-Klang ab burst) in dBFS, wie das Spiel sie mischt."""
+    summe = list(enthuellung) + [0] * max(0, burst * T + len(frei) - len(enthuellung))
+    for i, v in enumerate(frei, burst * T):
+        summe[i] += v
+    return tuple(db(max(map(abs, x)) / 32768 * MASTER) for x in (enthuellung, summe))
+
+
 def main():
     b = probe_laden()
-    s = b.s
     ziele = []
-    mischungen = []
-    for stufe, name in enumerate(b.NAMES):
-        mix = mischung(b, stufe)
-        mischungen.append(mix)
+    for stufe, name in enumerate(NAMEN):
         ziel = AUDIO / f"kiste-enthuellung-{stufe + 1}-{name}.wav"
-        s.write_wav(ziel, [ab_start(b, mix)])
+        schreiben(ziel, anheben_rein(lesen(PROBE_A1 / f"enthuellung-a1-{stufe + 1}.wav")))
         ziele.append(ziel)
-
-    # Vampiric gegen die Probe: Ablauf mit F3 minus F3 muss die Mischung sein (bis auf 16-Bit-Rundung).
-    probe = lesen(PROBE / "r6-ablauf-5-fund-vampiric-f3.wav")
-    frei = lesen(PROBE / "r6-frei-f3.wav")
-    schnitt = 366 * b.T
-    groesste = 0
-    for i, v in enumerate(mischungen[4]):
-        erwartet = probe[i] - (frei[i - schnitt] if 0 <= i - schnitt < len(frei) else 0)
-        groesste = max(groesste, abs(round(v * 32767) - erwartet))
-    print(f"Vampiric gegen Probe r6 (ohne F3): größte Abweichung {groesste} LSB")
-    assert groesste <= 2, "Mischung weicht von der abgenommenen Probe ab"
 
     # F3 byte-gleich zur Vorlage.
     f3 = AUDIO / "kiste-freigeschaltet.wav"
-    s.write_wav(f3, [b.unlocks()["f3"]])
-    if f3.read_bytes() != (PROBE / "r6-frei-f3.wav").read_bytes():
+    b.s.write_wav(f3, [b.unlocks()["f3"]])
+    if f3.read_bytes() != (PROBE_F3 / "r6-frei-f3.wav").read_bytes():
         print("FEHLER: F3 weicht von der abgenommenen Vorlage ab.", file=sys.stderr)
         return 1
-    ziele.append(f3)
-
-    # Erst nach den Vergleichen mit den Proben: lauter, wie im Spiel (Issue #1582).
-    sys.path.insert(0, str(STAMM / "tools" / "audio"))
+    # Erst nach dem Vergleich mit der Probe: lauter, wie im Spiel (Issue #1582).
     from lautstaerke import anheben_an_ort
-    for ziel in ziele:
-        anheben_an_ort(ziel)
+    anheben_an_ort(f3)
 
     print("| Datei | Sekunden | Spitze dBFS | True Peak dBTP |")
-    for ziel in ziele:
+    for ziel in [*ziele, f3]:
         n = len(lesen(ziel))
         spitze, wahr = pegel(ziel)
-        print(f"| {ziel.name} | {n / 44100:.3f} ({n / 735:.1f} Ticks) | {spitze:.2f} | {wahr:.2f} |")
+        print(f"| {ziel.name} | {n / 44100:.3f} ({n / T:.1f} Ticks) | {spitze:.2f} | {wahr:.2f} |")
+
+    print("| Stufe | Spitze im Spiel dBFS | mit Freischalt-Klang dBFS |")
+    frei = lesen(f3)
+    for ziel, burst in zip(ziele, BURST):
+        allein, mit = im_spiel(lesen(ziel), frei, burst)
+        print(f"| {ziel.stem} | {allein:.2f} | {mit:.2f} |")
     return 0
 
 

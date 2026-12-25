@@ -435,18 +435,18 @@ public static class PhotoScenes
                 Input = _ => PlayerInput.None with { Melee = true },
                 StopWhen = world => world.Player.MeleeCharge is { IsCharging: true, Fraction: >= 1f },
             }),
-        new("blade-swing-half", "A quick blade swing halfway away: the forearm turns towards the shoulder (issue #265).",
+        new("blade-swing-half", "A quick blade thrust two frames after it began: the hand still draws back before the blade goes forward (issues #265, #1583).",
             studio => new PhotoSetup(studio.Arena('G', 10))
             {
-                // Pressed on tick 0, released on tick 1 - the swing starts; two frames later it is halfway out.
+                // Pressed on tick 0, released on tick 1 - the thrust starts; two frames later it is still drawing back.
                 Ticks = 3,
                 Input = tick => PlayerInput.None with { Melee = tick == 0 },
             }),
-        new("blade-swing-full", "A quick blade swing at its height: the forearm turns towards the shoulder (issue #265).",
+        new("blade-swing-full", "A quick blade thrust in the frame its point arrives, the arm stretched forward (issues #265, #1583).",
             studio => new PhotoSetup(studio.Arena('G', 10))
             {
-                // Seven frames after the release the blade is fully out, just before it swings back.
-                Ticks = 8,
+                // The thrust starts in the second tick, then the ticks until its point arrives.
+                Ticks = 2 + BladeTicksToImpact(studio.Balance),
                 Input = tick => PlayerInput.None with { Melee = tick == 0 },
             }),
         new("club-rest", "The club in hand at rest, held like the blade (issue #403).",
@@ -599,6 +599,13 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick == 45 },
                 StopWhen = world => world.Events.Any(gameEvent => gameEvent is AttackDeflected),
             }),
+        new("gorm-roar-axe", "Gorm roaring into phase 2, the hunter's axe has just reached him and bounces off: the sparks come with its edge, not with the swing (issue #1618).",
+            studio => new PhotoSetup(AxeInHand(HalfHealth(studio.BeforeGorm(3f))))
+            {
+                Ticks = 90,
+                Input = tick => PlayerInput.None with { Melee = tick == 30 },
+                StopWhen = TicksAfter<AttackDeflected>(9),
+            }),
         new("gorm-stones-early", "Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).",
             studio => GormStones(studio, 0.33f)),
         new("gorm-stones-late", "The same stones shortly before they land: the discs nearly fill their rings (issue #1045).",
@@ -715,7 +722,7 @@ public static class PhotoScenes
                 Ticks = SimulationClock.SecondsToTicks(ScreenEffects.LowLifePulseSeconds) / 2,
             }),
         new("hud-skillpoint-glow", "A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).",
-            studio => new PhotoSetup(OneShortOfLevel(studio.Arena('G', 10)))
+            studio => new PhotoSetup(OneShortOfLevel(NearDeath(studio.Arena('G', 10))))
             {
                 Ticks = 1200,
                 Input = tick => PlayerInput.None with { Shoot = tick % 4 == 0 },
@@ -846,7 +853,7 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick == 0 },
                 StopWhen = TicksAfter<CryptWardenHit>(1),
             }),
-        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).",
+        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick the point of a critical blade blow arrives: the critical flash in red (issues #1398, #1583).",
             CriticalWardenHit),
         new("crypt-warden-ring-release", "A crypt warden's light ring just gone out, 3.6 m away in a bare hall: the low wave of light on its way to the player (issue #1566).",
             studio => new PhotoSetup(studio.ArenaCryptWardenRing(3.6f))
@@ -877,7 +884,8 @@ public static class PhotoScenes
         };
 
     // No blow on a crypt warden is critical by itself (it has no head zone, and the combo gives none since issue #1593): a
-    // rule of this scene makes the blade's so, as a boon will (issue #1551).
+    // rule of this scene makes the blade's so, as a boon will (issue #1551). The rules strike in the tick of the swing, the picture
+    // shows the hit when the point arrives (HeldBlows, issue #1583): the scene waits for that.
     private static PhotoSetup CriticalWardenHit(PhotoStudio studio)
     {
         var world = studio.ArenaCryptWarden(2);
@@ -886,9 +894,13 @@ public static class PhotoScenes
         {
             Ticks = 120,
             Input = tick => PlayerInput.None with { Melee = tick == 0 },
-            StopWhen = after => after.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
+            StopWhen = TicksAfter<CryptWardenHit>(BladeTicksToImpact(studio.Balance)),
         };
     }
+
+    // The whole ticks from the start of a blade's thrust until its point arrives and the hit shows.
+    private static int BladeTicksToImpact(Balance balance) =>
+        HeldBlows.TicksToImpact(HitStop.SecondsToImpact(WeaponKind.SilverBlade, balance.Blade.Cooldown));
 
     // The equipment lying in the showroom with its "[F] Take" prompt, and just taken (issue #317).
     private static PhotoScene[] EquipmentScenes() =>
@@ -1627,6 +1639,18 @@ public static class PhotoScenes
         var player = world.Player;
         var left = Math.Max(1, (int)(player.MaxHealth * ScreenEffects.LowLifeShare) - 1);
         player.TakeDamage(player.MaxHealth - left, new List<GameEvent>());
+        return world;
+    }
+
+    // Every ghoul down to its last health point, so the first shot that hits kills (issue #1551: a single head shot no
+    // longer kills a fresh ghoul).
+    private static GameWorld NearDeath(GameWorld world)
+    {
+        foreach (var ghoul in world.Ghouls)
+        {
+            ghoul.TakeDamage(ghoul.Health - 1, new List<GameEvent>());
+        }
+
         return world;
     }
 

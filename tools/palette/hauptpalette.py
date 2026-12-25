@@ -148,21 +148,24 @@ VERWENDUNG = {
 KATAKOMBEN = ([("Stein", i) for i in range(15)] + [("Holz", i) for i in (1, 2, 3, 4)]
               + [("Eisen", i) for i in (1, 2, 3)] + [("Haut/Knochen", i) for i in (6, 7)])
 
-# Die Stufenfarben der Beute (Issue #1305): fünf Stufen in den üblichen Farben von Beute, feste Ankerpunkte, so wie sie im
-# Spiel stehen (TierLooks.Colours). Sie liegen bewusst in keiner Reihe: Sie gehören nur Rahmen, Namen und Schein der Beute.
-# Vorläufig, bis der Grafikdesigner sie angesehen hat. Vampiric behält das Blutrot der Vampirkiste.
+# Die Stufenfarben der Beute: fünf Stufen in den üblichen Farben von Beute, feste Ankerpunkte, so wie sie im Spiel stehen
+# (TierLooks.Colours). Satz B aus Probe #1311 (design/proben/grafik/stufenfarben-1311/reihen.json, Hauptfarbe je Reihe),
+# vom Menschen gewählt, eingebaut mit Issue #1556. Sie liegen bewusst in keiner Reihe: Sie gehören nur Rahmen, Namen,
+# Schein und Leuchten der Beute und den Steinen der Lebensbalken. Vampiric pulsiert zwischen den Stufen 4 und 6 der Reihe
+# Blutrot; die Vampirkiste behält ihr dunkleres Blutrot (BLOOD_DARK, BLOOD_LIGHT).
 STUFENFARBEN = [
-    {"stufe": "Common", "farbe": "Grün", "body": (84, 140, 72)},
-    {"stufe": "Rare", "farbe": "Blau", "body": (64, 112, 190)},
-    {"stufe": "Epic", "farbe": "Violett", "body": (128, 72, 176)},
-    {"stufe": "Legendary", "farbe": "Orange", "body": (214, 120, 40), "hinweis": "noch ohne Ausrüstung"},
-    {"stufe": "Vampiric", "farbe": "Blutrot", "body": BLOOD_DARK, "body_hell": BLOOD_LIGHT,
+    {"stufe": "Common", "farbe": "Grün", "body": (96, 170, 104)},
+    {"stufe": "Rare", "farbe": "Blau", "body": (40, 82, 170), "schrift": (173, 196, 238),
+     "hinweis": "schrift: die hellste Stufe der Reihe, nur fuer Schrift"},
+    {"stufe": "Epic", "farbe": "Violett", "body": (174, 119, 209)},
+    {"stufe": "Legendary", "farbe": "Orange", "body": (234, 128, 38), "hinweis": "noch ohne Ausrüstung"},
+    {"stufe": "Vampiric", "farbe": "Blutrot", "body": (175, 25, 35), "body_hell": (225, 58, 48),
      "hinweis": "pulsiert zwischen body und body_hell"},
 ]
 
 # Die Edelsteine der Lebensbalken über den Gegnern (Issues #1279, #1315, Entwurf B aus Probe #1308): feste Ankerpunkte, so wie
-# sie im Spiel stehen (EnemyLifeBarLayout.EliteGem, ElitePlusGem). Gleiche Farben wie Satz B der Stufenfarben (Rare, Legendary,
-# Urteil des Menschen im Chat zu #1315). Der Elite hat den blauen, der Elite plus den orangen Stein; beide sitzen in einer
+# sie im Spiel stehen (EnemyLifeBarLayout.EliteGem, ElitePlusGem). Die Stufenfarben Rare und Legendary (Urteil des Menschen
+# im Chat zu #1315). Der Elite hat den blauen, der Elite plus den orangen Stein; beide sitzen in einer
 # goldenen Fassung aus der Reihe Messing/Gold.
 LEBENSBALKEN = [
     {"klasse": "Elite", "farbe": "Saphirblau", "body": (40, 82, 170)},

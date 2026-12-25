@@ -170,7 +170,6 @@ public class DoomedEnemiesTests
     }
 
     [Theory]
-    [InlineData(WeaponKind.SilverBlade)]
     [InlineData(WeaponKind.Whip)]
     [InlineData(null)]
     public void A_bat_killed_by_another_weapon_falls_at_once_as_before(WeaponKind? melee)

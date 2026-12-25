@@ -500,8 +500,14 @@ public static class SoundBoard
         _ => true,
     };
 
-    /// <summary>Every short sound the game loads from assets/audio/: the files of every <see cref="SoundPack"/>.</summary>
+    /// <summary>Every short sound in assets/audio/: the files of every <see cref="SoundPack"/>.</summary>
     public static ImmutableArray<string> SoundFiles => [.. SoundPack.All.SelectMany(pack => pack.Files).Distinct()];
+
+    /// <summary>
+    /// The short sounds the game loads: those of <see cref="SoundPack.Default"/>, the only pack it plays since the key that
+    /// switched packs is gone (issue #1572).
+    /// </summary>
+    public static ImmutableArray<string> GameFiles => SoundPack.Default.Files;
 
     /// <summary>The file of <paramref name="track"/>, or null for no music.</summary>
     public static string? MusicFile(MusicTrack track) => track switch
@@ -1065,7 +1071,7 @@ public sealed class SoundCues
     }
 
     /// <summary>
-    /// The same with the events as this player hears them: the hits of the axe with its impact (<see cref="HeldBlows"/>, issue #1541).
+    /// The same with the events as this player hears them: the hits of axe and blade with their impact (<see cref="HeldBlows"/>, issue #1541).
     /// <paramref name="blows"/> has read the last tick of <paramref name="world"/>.
     /// </summary>
     public IReadOnlyList<SoundCue> For(GameWorld world, HeldBlows blows, SoundPack pack, SoundListener listener)

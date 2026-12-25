@@ -68,6 +68,8 @@ internal static class FightWeapons
         ["whip"] = WeaponKind.Whip,
         ["crossbow"] = WeaponKind.StakeCrossbow,
         ["stakecrossbow"] = WeaponKind.StakeCrossbow,
+        // Selectable by name only: "all" stays the five weapons above, the run is long enough already.
+        ["rifle"] = WeaponKind.Rifle,
     };
 
     /// <summary>Reads "all" or a list like "blade,whip" (also in any case, with - or _ inside the names).</summary>
