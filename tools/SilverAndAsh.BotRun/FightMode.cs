@@ -23,10 +23,13 @@ internal sealed record FightResult(
     int Seed, WeaponKind Weapon, FightEnd End, long Ticks, int Level, int CombatCleared, int CombatTotal,
     string Place, string LastDamage, int DamageTaken, int DamageDealt)
 {
+    /// <summary>What the kills gave and how far the combo came (issue #1593); null leaves it out of the line.</summary>
+    public KillExperience? Experience { get; init; }
+
     public bool Won => End == FightEnd.Won;
 
     public string Line() => string.Create(CultureInfo.InvariantCulture,
-        $"seed {Seed} {Weapon}: {Outcome(End)} after {Clock(Ticks)} ({Ticks} ticks) | level {Level} | combat rooms {CombatCleared}/{CombatTotal} cleared | {Where(End)} {Place} | last damage {LastDamage} | damage taken {DamageTaken} | damage dealt {DamageDealt}");
+        $"seed {Seed} {Weapon}: {Outcome(End)} after {Clock(Ticks)} ({Ticks} ticks) | level {Level} | combat rooms {CombatCleared}/{CombatTotal} cleared | {Where(End)} {Place} | last damage {LastDamage} | damage taken {DamageTaken} | damage dealt {DamageDealt}{(Experience is { } gained ? " | " + gained.Text() : "")}");
 
     private static string Outcome(FightEnd end) => end switch
     {
@@ -115,12 +118,19 @@ internal sealed class FightMode
     public const int StuckTicks = 60 * 30;
 
     private readonly Dictionary<WeaponKind, (int Won, int Played)> _tally = [];
+    private readonly Dictionary<WeaponKind, KillExperience> _experience = [];
     private bool _noted;
 
     /// <summary>The balancing the player and the enemies have - mortal, unlike <see cref="Play.Balance"/>.</summary>
     public Balance Balance { get; set; } = Balance.Default;
 
     public IReadOnlyList<WeaponKind> Weapons { get; set; } = FightWeapons.All;
+
+    /// <summary>
+    /// --both-hands (issue #1593): a bot with a melee weapon shoots whenever the combo wants the ranged hand next, and
+    /// every line and the end say what experience the kills gave.
+    /// </summary>
+    public bool BothHands { get; set; }
 
     public const string ReadingNote = "NOTE the fight bot plays simply and the same every time (walk or aim, attack, reload, heal at half health, rooms in order up to Gorm; it goes round its target, gets out of the way of announced blows and shots and dodges when walking is not enough, but picks no weapon and visits no side rooms). It reacts without delay and knows reaches and times exactly, so its win rate is no lower bound of what a player achieves; it shows what clean dodging allows.";
 
@@ -141,6 +151,10 @@ internal sealed class FightMode
                 var (won, played) = _tally.GetValueOrDefault(weapon);
                 _tally[weapon] = (won + (result.Won ? 1 : 0), played + 1);
                 report.Count($"{weapon}: {Outcome(result)}");
+                if (result.Experience is { } gained)
+                {
+                    _experience[weapon] = _experience.TryGetValue(weapon, out var before) ? before.With(gained) : gained;
+                }
             });
         }
     }
@@ -154,6 +168,10 @@ internal sealed class FightMode
         {
             var (won, played) = _tally.GetValueOrDefault(weapon);
             Console.WriteLine(WinRateLine(weapon, won, played));
+            if (_experience.TryGetValue(weapon, out var gained))
+            {
+                Console.WriteLine($"EXPERIENCE {weapon}: {gained.Text()}");
+            }
         }
     }
 
@@ -174,7 +192,8 @@ internal sealed class FightMode
         var world = zero.NewRun(seed, Balance);
         GiveStartWeapon(world, weapon);
         var play = new Play(world, report, $"seed {seed} fight {weapon}");
-        var bot = new FightBot(play, weapon, Balance);
+        var bot = new FightBot(play, weapon, Balance, BothHands);
+        var kills = new KillLog(Balance);
         var lastDamage = "none";
         var progress = new Progress(world);
         var end = FightEnd.TickLimit;
@@ -199,6 +218,7 @@ internal sealed class FightMode
 
             play.Tick(bot.Next());
             lastDamage = DamageSource.Of(world) ?? lastDamage;
+            kills.Add(world.Events, world.Player.Combo.Tier);
             if (progress.TicksUnchanged(world) >= StuckTicks)
             {
                 end = FightEnd.Stuck;
@@ -210,7 +230,10 @@ internal sealed class FightMode
             seed, weapon, end, world.Ticks, world.Player.Level,
             world.Rooms.Count(room => room.Kind == RoomKind.Combat && room.IsCleared),
             world.Rooms.Count(room => room.Kind == RoomKind.Combat),
-            PlaceOf(world), lastDamage, world.Statistics.DamageTaken, world.Statistics.DamageDealt);
+            PlaceOf(world), lastDamage, world.Statistics.DamageTaken, world.Statistics.DamageDealt)
+        {
+            Experience = BothHands ? kills.Result : null,
+        };
     }
 
     // The one way to a start weapon: the one --give uses. The two start weapons are already in hand.
