@@ -332,6 +332,14 @@ public class TeleporterBodyTests
     [InlineData(331, false, false, 0.89f, -0.61f, -2.07f, 2.44f)]
     [InlineData(347, false, true, 0.81f, -0.40f, -3.42f, 0.45f)]
     [InlineData(347, true, false, 0.81f, -0.40f, -3.42f, 0.45f)]
+    // At the corner of the diagonal cell (hunts over seeds 1000 to 1249).
+    [InlineData(1028, false, true, -0.699f, 0.514f, 0.896f, -3.867f)]
+    [InlineData(1038, false, true, 0.506f, 0.719f, -2.706f, -3.061f)]
+    [InlineData(1070, true, false, -0.686f, -0.601f, 2.151f, 3.419f)]
+    [InlineData(1162, false, true, -0.723f, 0.496f, -1.323f, -2.838f)]
+    // Stuck farther out, two cells from the player.
+    [InlineData(650, false, false, -0.56f, 0.72f, 3.32f, -1.62f)]
+    [InlineData(650, true, false, -0.56f, 0.72f, 3.32f, -1.62f)]
     public void Beside_a_teleporter_no_walker_stops_outside_a_mirror(
         int seed, bool warden, bool big, float playerX, float playerZ, float fromX, float fromZ)
     {
@@ -342,6 +350,22 @@ public class TeleporterBodyTests
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
 
         var hit = IsHit(world, middle + new Vector3(playerX, 0f, playerZ), middle + new Vector3(fromX, 0f, fromZ), 15);
+
+        Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
+    }
+
+    // Test of PR #1626: by the mirrors a walker heads straight for the player only where its body fits past the walls -
+    // else a big ghoul at the corner of a wall pushed into it for good.
+    [Fact]
+    public void At_a_wall_corner_by_the_start_teleporter_a_big_ghoul_walks_round_it()
+    {
+        var generated = Catacombs.Build(623, Balance.Default);
+        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Start);
+        var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
+        var world = new GameWorld(level, 623, WithGhouls(big: true), teleporters: [plan]);
+        var middle = generated.Level.CellCenter(plan.X, plan.Z);
+
+        var hit = IsHit(world, middle + new Vector3(-1.36f, 0f, -0.44f), middle + new Vector3(-3.97f, 0f, -1.16f), 15);
 
         Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
     }

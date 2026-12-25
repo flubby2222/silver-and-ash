@@ -126,7 +126,10 @@ internal sealed class EnemySteering
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
-        if (CanGoStraight(ways, position, target) || IsByTheMirrors(level, position, target))
+        // By the mirrors only what the map of the ways adds is passed over - the teleporter's cell as a wall -, never a
+        // real wall: the body has to fit past it.
+        if (CanGoStraight(ways, position, target)
+            || (IsByTheMirrors(level, position, target) && CanGoStraight(level, position, target)))
         {
             ForgetWay();
             return target;
@@ -135,14 +138,14 @@ internal sealed class EnemySteering
         return NextWaypoint(ways, level, position, target);
     }
 
-    // True at a teleporter (issue #1611: its cell or one next to it) for a target in the same cell or the one beside it.
-    // No wall can be between them, and the grid search would lead to the middle of the target's cell - which may lie among
-    // the mirrors, so the walker would stand there or step to and fro in front of it.
+    // True at a teleporter (issue #1611: its cell or one next to it) for a target in the same cell or one around it: there
+    // the grid search would lead to the middle of the target's cell - which may lie among the mirrors, so the walker would
+    // stand there or step to and fro in front of it.
     private static bool IsByTheMirrors(Level level, Vector3 position, Vector3 target)
     {
         var (x, z) = Level.ToGrid(position.X, position.Z);
         var (targetX, targetZ) = Level.ToGrid(target.X, target.Z);
-        if (Math.Abs(x - targetX) + Math.Abs(z - targetZ) > 1)
+        if (Math.Abs(x - targetX) > 1 || Math.Abs(z - targetZ) > 1)
         {
             return false;
         }
