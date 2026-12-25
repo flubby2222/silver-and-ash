@@ -119,21 +119,47 @@ internal sealed class EnemySteering
 
     /// <summary>
     /// The point to head for on the way from <paramref name="position"/> to <paramref name="target"/>: the target
-    /// itself if nothing is in the way or it is in the same cell - no wall can be between them, and a way of the grid
-    /// search would only lead to the middle of that cell -, otherwise the next waypoint (<see cref="NextWaypoint"/>).
+    /// itself if nothing is in the way or it is right by it at a teleporter (<see cref="IsByTheMirrors"/>), otherwise the
+    /// next waypoint (<see cref="NextWaypoint"/>).
     /// Null if there is no way. <paramref name="ways"/> is the level the way is searched in (chest cells may be wall there),
     /// <paramref name="level"/> the one whose columns it must get past.
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
-        if (CanGoStraight(ways, position, target)
-            || Level.ToGrid(position.X, position.Z) == Level.ToGrid(target.X, target.Z))
+        if (CanGoStraight(ways, position, target) || IsByTheMirrors(level, position, target))
         {
             ForgetWay();
             return target;
         }
 
         return NextWaypoint(ways, level, position, target);
+    }
+
+    // True at a teleporter (issue #1611: its cell or one next to it) for a target in the same cell or the one beside it.
+    // No wall can be between them, and the grid search would lead to the middle of the target's cell - which may lie among
+    // the mirrors, so the walker would stand there or step to and fro in front of it.
+    private static bool IsByTheMirrors(Level level, Vector3 position, Vector3 target)
+    {
+        var (x, z) = Level.ToGrid(position.X, position.Z);
+        var (targetX, targetZ) = Level.ToGrid(target.X, target.Z);
+        if (Math.Abs(x - targetX) + Math.Abs(z - targetZ) > 1)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            if (level.Solids[i].Openings.Count > 0 && level.Solids[i].WayRound is { } circle)
+            {
+                var (mirrorsX, mirrorsZ) = Level.ToGrid(circle.Centre.X, circle.Centre.Y);
+                if (Math.Abs(mirrorsX - targetX) <= 1 && Math.Abs(mirrorsZ - targetZ) <= 1)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

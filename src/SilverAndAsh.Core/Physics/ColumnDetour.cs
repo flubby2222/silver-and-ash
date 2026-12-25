@@ -22,7 +22,10 @@ public static class ColumnDetour
     private const float InFrontCosine = 0.906f;
 
     // Radians between the places looked at on the way round a solid with open sides.
-    private const float ArcStep = 0.25f;
+    private const float ArcStep = 0.1f;
+
+    // Radians before the goal from which on a walker has left the circle: a wall there is not in the way round it.
+    private const float LeaveArc = MathF.PI / 4f;
 
     // Height above the floor at which a walker looks past the parts of a solid with open sides.
     private const float ViewHeight = 1f;
@@ -172,17 +175,19 @@ public static class ColumnDetour
         && !level.CellAt(new Vector3(point.X + radius, 0f, point.Y + radius)).IsSolid;
 
     // True if no wall is in the way of a body going round the circle from start to goal, passing it on that side (the
-    // sign the heading is turned by - which goes round the other way about).
+    // sign the heading is turned by - which goes round the other way about). The places looked at do not move with the
+    // walker: else a wall would be seen in one step and not in the next, and the walker would step to and fro.
     private static bool IsFreeRound(Level level, GroundCircle circle, float bodyRadius, Vector2 start, Vector2 goal, float side)
     {
         var (first, last) = (start - circle.Centre, goal - circle.Centre);
         var from = MathF.Atan2(first.Y, first.X);
         var arc = (MathF.Atan2(last.Y, last.X) - from) * -side;
         arc = (arc + MathF.Tau) % MathF.Tau;
-        for (var turned = ArcStep; turned < arc; turned += ArcStep)
+        for (var angle = 0f; angle < MathF.Tau; angle += ArcStep)
         {
-            var (sin, cos) = MathF.SinCos(from - (side * turned));
-            if (!HasRoom(level, circle.Centre + (new Vector2(cos, sin) * Reach(circle, bodyRadius)), bodyRadius))
+            var turned = (((angle - from) * -side) + (2f * MathF.Tau)) % MathF.Tau;
+            var (sin, cos) = MathF.SinCos(angle);
+            if (turned < arc - LeaveArc && !HasRoom(level, circle.Centre + (new Vector2(cos, sin) * Reach(circle, bodyRadius)), bodyRadius))
             {
                 return false;
             }

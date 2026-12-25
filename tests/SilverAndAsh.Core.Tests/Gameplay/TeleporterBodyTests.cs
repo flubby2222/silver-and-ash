@@ -324,6 +324,28 @@ public class TeleporterBodyTests
         Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
     }
 
+    // Review of PR #1626: about a metre beside the middle of a teleporter walkers stopped outside a mirror - the side to
+    // go round flipped with every step, or they caught on the edge of a mirror. Player and enemy in metres from the middle.
+    [Theory]
+    [InlineData(314, false, true, 0.40f, 0.94f, 0.06f, -3.35f)]
+    [InlineData(314, true, false, 0.40f, 0.94f, 0.06f, -3.35f)]
+    [InlineData(331, false, false, 0.89f, -0.61f, -2.07f, 2.44f)]
+    [InlineData(347, false, true, 0.81f, -0.40f, -3.42f, 0.45f)]
+    [InlineData(347, true, false, 0.81f, -0.40f, -3.42f, 0.45f)]
+    public void Beside_a_teleporter_no_walker_stops_outside_a_mirror(
+        int seed, bool warden, bool big, float playerX, float playerZ, float fromX, float fromZ)
+    {
+        var generated = Catacombs.Build(seed, Balance.Default);
+        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var level = generated.Level.WithEnemies(warden ? [] : [(plan.X, plan.Z)], [], null, warden ? [(plan.X, plan.Z)] : []);
+        var world = new GameWorld(level, seed, WithGhouls(big), teleporters: [plan]);
+        var middle = generated.Level.CellCenter(plan.X, plan.Z);
+
+        var hit = IsHit(world, middle + new Vector3(playerX, 0f, playerZ), middle + new Vector3(fromX, 0f, fromZ), 15);
+
+        Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
+    }
+
     // Issue #1611, review of PR #1626: at a boss gate (and in the start room) a wall stands close behind a mirror and
     // pressed a player who slid along it into the thin edge - and out through it.
     [Theory]
@@ -362,19 +384,39 @@ public class TeleporterBodyTests
     }
 
     // Review of PR #1626: a room that seals moves the enemies too near to a player - never among the mirrors, though the
-    // teleporter stands on the nearest cell far enough.
+    // teleporter stands on the very cell the enemy would take. Where that is, the room without a teleporter says - so the
+    // case holds, whatever distance the sealing asks for.
     [Fact]
     public void A_room_that_seals_moves_no_enemy_onto_a_teleporter()
     {
-        // A passage of one cell: the player's room, the door, and a combat room with a ghoul near the door.
-        var level = LevelParser.Parse("P\n.\n.\nG\n.\n.\n.\n.");
+        var taken = CellAfterSealing([]);
+        // difficulty.spacing is kept from the teleporter's cell too: so many cells further on the ghoul comes out.
+        var further = Math.Max(1, (int)MathF.Ceiling(Balance.Default.Difficulty.Spacing / Level.CellSize));
+        Assert.True(taken.Z > SealedGhoulRow, $"the ghoul stays at {taken}: nothing to test");
+        Assert.True(taken.Z + further < SealedPassageEnd, $"no cell far enough behind {taken}");
+
+        var moved = CellAfterSealing([new(taken.X, taken.Z, 1, TeleporterSite.Midway)]);
+
+        Assert.Equal((taken.X, taken.Z + further), moved);
+    }
+
+    private const int SealedGhoulRow = 3;
+    private const int SealedPassageEnd = 13;
+
+    // A passage of one cell: the player's room, the door, and a combat room with a ghoul near the door. The player walks in;
+    // returns the ghoul's cell in the tick the room sealed.
+    private static (int X, int Z) CellAfterSealing(TeleporterPlan[] teleporters)
+    {
+        var rows = Enumerable.Range(0, SealedPassageEnd + 1).Select(z => z == 0 ? "P" : z == SealedGhoulRow ? "G" : ".");
+        var level = LevelParser.Parse(string.Join('\n', rows));
+        var floor = Enumerable.Range(2, SealedPassageEnd - 1).Select(z => (0, z)).ToList();
         PlacedRoom[] rooms =
         [
             new(0, RoomKind.Antechamber, "antechamber", 0, 0, 1, 1, 0, [(0, 0)], [], []),
-            new(1, RoomKind.Combat, "combat", 0, 2, 1, 6, 1, [.. Enumerable.Range(2, 6).Select(z => (0, z))], [(0, 3)], []),
+            new(1, RoomKind.Combat, "combat", 0, 2, 1, floor.Count, 1, floor, [(0, SealedGhoulRow)], []),
         ];
         LevelDoor[] doors = [new(0, 1, 0, 1, RoomSide.South, DoorKind.Normal)];
-        var world = new GameWorld(level, 1, Balance.Default, doors, rooms, teleporters: [new(0, 4, 1, TeleporterSite.Midway)]);
+        var world = new GameWorld(level, 1, Balance.Default, doors, rooms, teleporters: teleporters);
         Face(world.Player, world.Player.EyePosition + Vector3.UnitZ);
         world.Tick(PlayerInput.None with { Interact = true });
 
@@ -384,7 +426,8 @@ public class TeleporterBodyTests
         }
 
         Assert.True(world.Rooms[1].IsSealed);
-        Assert.Equal((0, 5), Level.ToGrid(world.Enemies.Single().Body.Position.X, world.Enemies.Single().Body.Position.Z));
+        var ghoul = world.Enemies.Single().Body.Position;
+        return Level.ToGrid(ghoul.X, ghoul.Z);
     }
 
     // Every ghoul of the level is a big one, or none.
