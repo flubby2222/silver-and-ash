@@ -83,7 +83,7 @@ internal sealed class RunAssets : IDisposable
             // Sirius' Relief, ready or spent (issue #438); without its model a stone placeholder.
             Well = Own(WellOfSiriusView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
-            // The teleporters, locked or unlocked (issue #480); without their models placeholder boxes.
+            // The teleporters, dormant, active or in use (issues #480, #1575); without their models placeholder boxes.
             Teleporters = Own(TeleporterView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
             // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.

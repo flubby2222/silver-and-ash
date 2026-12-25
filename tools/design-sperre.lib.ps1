@@ -147,7 +147,8 @@ function Test-HumanMessage {
     $stream = New-Object IO.FileStream($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
     $reader = New-Object IO.StreamReader($stream, (New-Object Text.UTF8Encoding $false))
     try {
-        $start = [Math]::Max(0, [Math]::Min($Position, $stream.Length) - 8MB)
+        # [long]0: with a plain 0 PowerShell picks the Max for Int32, which fails for a transcript above 2 GB (#1673).
+        $start = [Math]::Max([long]0, [Math]::Min($Position, $stream.Length) - 8MB)
         $left = 40MB
         [void]$stream.Seek($start, [IO.SeekOrigin]::Begin)
         if ($start -gt 0) { [void]$reader.ReadLine() }   # the rest of a line

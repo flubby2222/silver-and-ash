@@ -71,6 +71,9 @@ try {
         "Nur Darstellungs-Code: Es genuegt auch, dass der Reviewer die Aenderung als weder sichtbar noch hoerbar bestaetigt (Status 'review', Beschreibung beginnt mit 'unsichtbar:')."
     }
     exit 1
+} catch {
+    # Without this an unexpected error would end the script with exit code 0, which means free (#1673).
+    Stop-Unchecked "unerwarteter Fehler: $($_.Exception.Message)"
 } finally {
     try { [Console]::OutputEncoding = $previousEncoding } catch { }
 }
