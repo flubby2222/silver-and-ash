@@ -94,7 +94,9 @@ def malen(fassung, feld, ohne):
     if A: setzen(sch, 7.2 + 1.2 * oben + 0.5 * glanz - 1.6 * ao, 5, 9)
     else: setzen(sch, 1.9 + 0.6 * oben + 1.0 * narbe - 0.8 * ao, 1, 3)
     setzen(sch & (r > 0.73), 8.2 + 1.8 * oben + (0 if A else 1.4) * wolke, 5, 11)
-    if not A: setzen(sch & (r > 0.64) & (r <= 0.73), 4.6 + 0.8 * oben, 4, 5)      # Uebergang, sonst wirkt der Rand gezackt
+    if not A:                                                    # weicher Rand: Stufe nach dem Anteil des Texels, der im Silber liegt, sonst zackt er
+        gy, gx = np.gradient(r); im = np.clip(0.5 + (r - 0.685) / np.maximum(np.hypot(gx, gy), 1e-6) / 2.4, 0, 1)
+        setzen(sch & (r < 0.85) & (im > 0) & (im < 1), 2.0 + im * (6.4 + 1.8 * oben), 2, 8)
     cx, cy = [int(round(c * TEX - 0.5)) for c in uv_in("scheibe", 0.5, 0.5)]
     kreuz = {(i, d) for i in (0, 1) for d in range(-4, 5)} | {(d, 1) for d in range(-3, 5)}
     for i, j in kreuz:
