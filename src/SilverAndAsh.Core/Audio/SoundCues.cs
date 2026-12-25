@@ -1103,8 +1103,12 @@ public sealed class SoundCues
         var mixes = new Dictionary<SoundKind, SoundMix>();
         var kinds = new List<SoundKind>();
         var tick = events.ToList();
+        var cues = new List<SoundCue>();
         foreach (var gameEvent in tick)
         {
+            // In the order of the tick (issue #1608): a ring that breaks off takes back only what was planned before it, so
+            // the announcement it starts anew in the same tick stays.
+            EndRingWarning(gameEvent, cues);
             if (SoundBoard.KindFor(gameEvent) is not { } kind || SoundBoard.IsReplacedIn(gameEvent, tick, pack))
             {
                 continue;
@@ -1142,7 +1146,6 @@ public sealed class SoundCues
             }
         }
 
-        var cues = new List<SoundCue>();
         var setsPlayed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var kind in kinds)
         {
@@ -1162,7 +1165,6 @@ public sealed class SoundCues
             cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.SoundVolume * mix.Volume, mix.Pan));
         }
 
-        EndRingWarnings(tick, cues);
         AddDueFollowUps(pack, cues);
         AddRevealStops(cues);
         AddChargeCues(tick, pack, mixFor, cues);
@@ -1260,34 +1262,31 @@ public sealed class SoundCues
             cues.Add(cue);
             if (sameKind.Key == SoundKind.CryptWardenRingWindUp)
             {
+                // The one voice starts anew, but the ones it rang for already still announce: it stands for them too.
                 _ringWarning = cue;
-                _ringWarners.Clear();
                 _ringWarners.UnionWith(sameKind.Select(pending => pending.WardenId!.Value));
             }
         }
     }
 
     /// <summary>
-    /// The ends of ring announcements in this tick (issue #1608). A warden that breaks off (stun, lost target) or dies takes
-    /// its announcement with it: a waiting one is dropped, a playing one stopped once no warden it stands for still
-    /// announces. A ring that goes out leaves the sound to ring out.
+    /// The end of a ring announcement (issue #1608), if <paramref name="gameEvent"/> is one. A warden that breaks off (stun,
+    /// lost target) or dies takes its announcement with it: a waiting one is dropped, a playing one stopped once no warden
+    /// it stands for still announces. A ring that goes out leaves the sound to ring out.
     /// </summary>
-    private void EndRingWarnings(List<GameEvent> tick, List<SoundCue> cues)
+    private void EndRingWarning(GameEvent gameEvent, List<SoundCue> cues)
     {
-        foreach (var gameEvent in tick)
+        switch (gameEvent)
         {
-            switch (gameEvent)
-            {
-                case CryptWardenRingBroken broken when ForgetRingWarner(broken.WardenId):
-                    StopRingWarning(cues);
-                    break;
-                case CryptWardenDied died when ForgetRingWarner(died.WardenId):
-                    StopRingWarning(cues);
-                    break;
-                case CryptWardenRingReleased released when ForgetRingWarner(released.WardenId):
-                    _ringWarning = null;
-                    break;
-            }
+            case CryptWardenRingBroken broken when ForgetRingWarner(broken.WardenId):
+                StopRingWarning(cues);
+                break;
+            case CryptWardenDied died when ForgetRingWarner(died.WardenId):
+                StopRingWarning(cues);
+                break;
+            case CryptWardenRingReleased released when ForgetRingWarner(released.WardenId):
+                _ringWarning = null;
+                break;
         }
     }
 

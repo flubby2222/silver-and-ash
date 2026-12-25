@@ -59,12 +59,14 @@ public class CryptWardenRingSoundTests
         // A blow from outside the tick of the world; its events are heard with the next one.
         public void Kill(CryptWarden warden) => warden.TakeDamage(warden.Health, _outside);
 
-        public void Step()
+        // A missile kills after the wardens have acted: what `killedAtTheEnd` says follows their events of the same tick.
+        public void Step(CryptWarden? killedAtTheEnd = null)
         {
             World.Tick(PlayerInput.None);
             Tick++;
             var events = _outside.Concat(World.Events).ToList();
             _outside.Clear();
+            killedAtTheEnd?.TakeDamage(killedAtTheEnd.Health, events);
             Events.AddRange(events.Select(e => (Tick, e)));
             Heard.AddRange(_cues.For(events, SoundPack.Pack1).Select(cue => (Tick, cue)));
         }
@@ -238,6 +240,126 @@ public class CryptWardenRingSoundTests
         hall.Kill(hall.Warden(1));
         hall.Step();
         Assert.Equal([hall.Tick], hall.TicksOf(Announcement, stop: true));
+    }
+
+    // The later one's announcement started the one voice anew: breaking off the later one must not end the earlier one's.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Breaking_off_the_later_of_two_announcements_leaves_the_earlier_one_ringing_until_its_release(bool death)
+    {
+        const int Later = 20;
+        var hall = new Hall(wardens: 2);
+        hall.Warden(1).Status.Apply(StatusKind.Stun, Later, sourcePlayerId: 1);
+        hall.RunUntilWindUp(index: 1);
+        hall.Steps(WindUpTicks - PeakTicks + 5);
+        Assert.Equal(2, hall.TicksOf(Announcement).Length);
+
+        if (death)
+        {
+            hall.Kill(hall.Warden(1));
+        }
+        else
+        {
+            hall.Warden(1).Status.Apply(StatusKind.Stun, WindUpTicks * 2, sourcePlayerId: 1);
+        }
+
+        hall.Step();
+        Assert.Empty(hall.TicksOf(Announcement, stop: true));
+        Assert.Equal([Announcement], hall.Held);
+
+        var released = hall.RunUntil<CryptWardenRingReleased>(_ => true);
+
+        Assert.Equal([released], hall.TicksOf(Release));
+        Assert.Empty(hall.TicksOf(Announcement, stop: true));
+        Assert.Empty(hall.Held);
+    }
+
+    [Fact]
+    public void A_target_that_dies_during_the_announcement_stops_its_sound_and_no_release_is_heard()
+    {
+        var hall = new Hall(wardens: 1);
+        hall.RunUntilWindUp();
+        hall.Steps(WindUpTicks - PeakTicks + 10);
+        Assert.Equal([Announcement], hall.Held);
+
+        hall.World.Player.TakeDamage(hall.World.Player.MaxHealth, []);
+        hall.Step();
+        var broken = hall.Tick;
+        hall.Steps(WindUpTicks);
+
+        Assert.Single(hall.Events, e => e.Event is CryptWardenRingBroken);
+        Assert.Equal([broken], hall.TicksOf(Announcement, stop: true));
+        Assert.Empty(hall.TicksOf(Release));
+        Assert.Empty(hall.Held);
+    }
+
+    // Two players (online co-op): the target dies and the warden starts its ring anew for the other one in the same tick.
+    [Fact]
+    public void A_ring_that_breaks_off_and_starts_anew_in_the_same_tick_is_announced_again()
+    {
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 9).Select(row => row == 4 ? "....P...." : ".........")));
+        var first = new Player(level, new Random(0), balance: RingOnly);
+        var second = new Player(level, new Random(1), balance: RingOnly);
+        var warden = new CryptWarden(1, first.Position + new Vector3(0f, 0f, 1f), -Vector3.UnitZ, RingOnly);
+        second.PlaceAt(first.Position - new Vector3(0f, 0f, 0.5f));
+        var cues = new SoundCues(1);
+        var heard = new List<SoundCue>();
+
+        List<GameEvent> Step()
+        {
+            var events = new List<GameEvent>();
+            warden.Act(level, [first, second], [], events, null, [warden]);
+            warden.Tick(events);
+            heard.AddRange(cues.For(events, SoundPack.Pack1));
+            return events;
+        }
+
+        void RunUntil<T>() where T : GameEvent
+        {
+            for (var step = 0; step < IntervalTicks + (2 * WindUpTicks); step++)
+            {
+                if (Step().OfType<T>().Any())
+                {
+                    return;
+                }
+            }
+
+            throw new InvalidOperationException($"No {typeof(T).Name} came.");
+        }
+
+        RunUntil<CryptWardenRingWindUp>();
+        for (var step = 0; step < WindUpTicks - PeakTicks + 10; step++)
+        {
+            Step();
+        }
+
+        first.TakeDamage(first.MaxHealth, []);
+        var tick = Step();
+        Assert.Single(tick, e => e is CryptWardenRingBroken);
+        Assert.Single(tick, e => e is CryptWardenRingWindUp);
+        RunUntil<CryptWardenRingReleased>();
+
+        Assert.Equal(2, heard.Count(cue => cue.File == Announcement && !cue.Stop));
+        Assert.Single(heard, cue => cue.File == Announcement && cue.Stop);
+        Assert.Single(heard, cue => cue.File == Release);
+    }
+
+    // A bolt can kill it in the very tick it starts its ring: then nothing is announced.
+    [Fact]
+    public void A_death_later_in_the_tick_that_starts_the_ring_leaves_it_unheard()
+    {
+        var start = new Hall(wardens: 1).RunUntilWindUp();
+        var hall = new Hall(wardens: 1);
+        hall.Steps(start - 1);
+
+        hall.Step(killedAtTheEnd: hall.Warden(0));
+        hall.Steps(WindUpTicks);
+
+        Assert.Equal(
+            [typeof(CryptWardenRingWindUp), typeof(CryptWardenDied)],
+            hall.Events.Where(e => e.Tick == start && e.Event is CryptWardenRingWindUp or CryptWardenDied).Select(e => e.Event.GetType()));
+        Assert.DoesNotContain(hall.Heard, h => h.Cue.File == Announcement || h.Cue.File == Release);
     }
 
     [Fact]
