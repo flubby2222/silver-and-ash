@@ -52,6 +52,8 @@ public class GeneratorSourcesTests
     [InlineData("shock_wave", "catacomb_wall.png", Textures)]
     [InlineData("column_break", "catacomb_wall.png", Textures)]
     [InlineData("warden_r6_auge", "warden_r6.png", Models)]
+    [InlineData("warden_death", "warden_r6.glb", Models)]
+    [InlineData("warden_r6_dunkel", "warden_r6.png", Models)]
     public void The_generator_ran_on_the_picture_in_the_game(string generator, string picture, string checksums)
     {
         var built = Assert.Single(Lines(RepositoryFiles.Find($"tools/models/{generator}_sources.sha256")));

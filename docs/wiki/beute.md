@@ -6,7 +6,7 @@ Gelesen wurden in [GameWorld.Loot.cs](../../src/SilverAndAsh.Core/Gameplay/GameW
 
 ## Was Gegner fallen lassen (ist so)
 
-Ein toter Gegner würfelt genau einmal (`_dropsRolled`):
+Ein toter Gegner würfelt genau einmal (`_dropsRolled`): Beim Gruftwächter wird im Todestick gewürfelt, die Beute erscheint aber erst 38 Ticks später vom Gürtel fallend neben ihm, an freien Plätzen vorne links ([GameWorld.WardenLoot.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.WardenLoot.cs), [CryptWardenLootPlacement.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWardenLootPlacement.cs); Issue #1546).
 
 | Gegner | Verbrauchsgegenstand | Silber | Schlüssel |
 | --- | --- | --- | --- |
