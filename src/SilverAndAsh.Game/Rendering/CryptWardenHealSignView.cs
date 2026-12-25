@@ -11,6 +11,16 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal static class CryptWardenHealSignView
 {
+    /// <summary>What the body of a healed enemy brightens towards for a moment (<see cref="CryptWardenHealSigns.FlashOf"/>).</summary>
+    public static Color Tint
+    {
+        get
+        {
+            var (r, g, b) = CryptWardenHealSigns.Colour(HealShade.Light);
+            return new Color(r, g, b, (byte)255);
+        }
+    }
+
     public static void Draw(LevelShader levelShader, CryptWardenHealSigns signs, Vector3 viewDirection)
     {
         ArgumentNullException.ThrowIfNull(levelShader);

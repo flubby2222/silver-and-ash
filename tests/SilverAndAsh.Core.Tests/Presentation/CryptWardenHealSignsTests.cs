@@ -148,32 +148,38 @@ public class CryptWardenHealSignsTests
         Assert.InRange(Vector2.Distance(new(last.X, last.Z), new(hall.CrossOver().X, hall.CrossOver().Z)), 0f, 0.5f);
     }
 
-    // The crosses stand over the enemy: at most one step of their row to the side, over its head.
+    // The crosses stand on the head of the enemy: at most one step of their row to the side, over where its shot bodies end.
     private static void AssertOver(Hall hall)
     {
-        var foot = hall.Ghoul.ShownPosition;
+        var head = hall.Ghoul.ShotBodies.MaxBy(shot => shot.Position.Y + shot.Height);
+        var top = head.Position.Y + head.Height;
+        var size = CryptWardenHealSigns.CrossSizeFor(hall.Ghoul.Body.Radius, hall.Ghoul.Body.Height);
         var crosses = hall.Shown().Where(particle => particle.IsCross).ToArray();
         Assert.NotEmpty(crosses);
         Assert.All(crosses, cross =>
         {
-            Assert.InRange(cross.Centre.X - foot.X, -0.23f, 0.23f);
-            Assert.InRange(cross.Centre.Z - foot.Z, -0.001f, 0.001f);
-            Assert.True(cross.Centre.Y >= foot.Y + hall.Ghoul.Body.Height, $"A cross inside the enemy, {cross.Centre}.");
+            Assert.Equal(size, cross.Size);
+            Assert.InRange(cross.Centre.X - head.Position.X, -(CryptWardenHealSigns.CrossApart * size) - 0.001f, (CryptWardenHealSigns.CrossApart * size) + 0.001f);
+            Assert.InRange(cross.Centre.Z - head.Position.Z, -0.001f, 0.001f);
+            Assert.InRange(cross.Centre.Y, top, top + size + CryptWardenHealSigns.CrossRise);
         });
     }
 
     [Theory]
-    [InlineData(1f)]
-    [InlineData(2.2f)]
-    public void Three_crosses_rise_one_after_the_other_and_the_sparks_run_from_the_floor_to_the_chest(float height)
+    [InlineData(0.95f, 0.32f)]
+    [InlineData(2.2f, 0.48f)]
+    public void Three_crosses_rise_one_after_the_other_from_the_head_and_the_sparks_run_from_the_floor_to_the_chest(float headTop, float size)
     {
         var foot = new Vector3(3f, 1f, 5f);
-        HealParticle[] At(int age) => [.. CryptWardenHealSigns.Particles(age, foot, height, Vector3.UnitZ)];
+        var ahead = new Vector3(0.33f, 0f, 0f);
+        HealParticle[] At(int age) => [.. CryptWardenHealSigns.Particles(age, foot, headTop, ahead, size, Vector3.UnitZ)];
 
         Assert.Empty(At(-1));
         Assert.Empty(At(CryptWardenHealSigns.LifeTicks));
         var start = Assert.Single(At(0));
-        Assert.Equal(new HealParticle(foot + new Vector3(0f, height + CryptWardenHealSigns.CrossOverHead, -0.22f), CryptWardenHealSigns.CrossSize, HealShade.Pale, IsCross: true), start);
+        var first = foot + ahead + new Vector3(0f, headTop + (size / 6f), -0.8f * size);
+        Assert.True(Vector3.Distance(first, start.Centre) < 0.001f, $"The first cross starts at {start.Centre}, not {first}.");
+        Assert.Equal((size, HealShade.Pale, true), (start.Size, start.Shade, start.IsCross));
         Assert.Equal(3, At(20).Count(particle => particle.IsCross));
         Assert.True(At(20).First(particle => particle.IsCross).Centre.Y > start.Centre.Y);
         Assert.Equal(HealShade.Middle, At(30).First(particle => particle.IsCross).Shade);
@@ -182,9 +188,71 @@ public class CryptWardenHealSignsTests
         Assert.NotEmpty(sparks);
         Assert.All(sparks, spark =>
         {
-            Assert.InRange(spark.Centre.Y, foot.Y, foot.Y + (height * CryptWardenHealSigns.SparkGoalShare));
+            Assert.InRange(spark.Centre.Y, foot.Y, foot.Y + (headTop * CryptWardenHealSigns.SparkGoalShare));
             Assert.InRange(Vector2.Distance(new(spark.Centre.X, spark.Centre.Z), new(foot.X, foot.Z)), 0f, CryptWardenHealSigns.SparkCircle);
         });
         Assert.DoesNotContain(At(34), particle => !particle.IsCross);
+    }
+
+    [Theory]
+    [InlineData(0.32f)]
+    [InlineData(0.48f)]
+    public void The_crosses_of_a_sign_never_cover_each_other(float size)
+    {
+        var mostAtOnce = 0;
+        for (var age = 0; age < CryptWardenHealSigns.LifeTicks; age++)
+        {
+            var crosses = CryptWardenHealSigns.Particles(age, Vector3.Zero, 1f, Vector3.Zero, size, Vector3.UnitX)
+                .Where(particle => particle.IsCross).ToArray();
+            mostAtOnce = Math.Max(mostAtOnce, crosses.Length);
+            for (var one = 0; one < crosses.Length; one++)
+            {
+                for (var other = one + 1; other < crosses.Length; other++)
+                {
+                    Assert.False(Cover(crosses[one], crosses[other]), $"Two crosses cover each other at age {age}.");
+                }
+            }
+        }
+
+        Assert.Equal(3, mostAtOnce);
+    }
+
+    // True if the bars of two flat crosses (a third as thick as long), seen from the front, share any area.
+    private static bool Cover(HealParticle one, HealParticle other)
+    {
+        static (float Wide, float High)[] Bars(float size) => [(size / 2f, size / 6f), (size / 6f, size / 2f)];
+        var across = MathF.Abs(one.Centre.X - other.Centre.X);
+        var up = MathF.Abs(one.Centre.Y - other.Centre.Y);
+        return Bars(one.Size).Any(a => Bars(other.Size).Any(b => across < a.Wide + b.Wide && up < a.High + b.High));
+    }
+
+    [Theory]
+    [InlineData(0.4f, 1f, 0.32f)]      // ghoul
+    [InlineData(0.52f, 1.3f, 0.416f)]  // stronger ghoul
+    [InlineData(0.35f, 0.4f, 0.28f)]   // bat
+    [InlineData(0.5f, 2.2f, 0.48f)]    // crypt warden: taller than the probe's figure
+    public void A_small_body_gets_small_crosses_and_a_tall_one_those_of_the_probe(float radius, float height, float side) =>
+        Assert.Equal(side, CryptWardenHealSigns.CrossSizeFor(radius, height), 0.001f);
+
+    [Fact]
+    public void The_healed_body_brightens_for_a_moment_when_the_wave_reaches_it()
+    {
+        var hall = new Hall();
+        hall.RunUntilRelease();
+        var flashes = new List<float>();
+        for (var tick = 0; tick < CryptWardenRingWave.SpreadTicks + 12; tick++)
+        {
+            Assert.Equal(0f, hall.Signs.FlashOf(hall.Warden.Id));
+            var flash = hall.Signs.FlashOf(hall.Ghoul.Id);
+            Assert.Equal(hall.Shown().Any(particle => particle.IsCross), flash > 0f || flashes.Count > 0);
+            if (flash > 0f)
+            {
+                flashes.Add(flash);
+            }
+
+            hall.Step();
+        }
+
+        Assert.Equal([0.6f, 0.6f, 0.6f, 0.6f, 0.3f, 0.3f, 0.3f, 0.3f], flashes);
     }
 }

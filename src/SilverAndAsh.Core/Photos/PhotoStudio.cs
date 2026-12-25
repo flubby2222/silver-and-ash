@@ -256,9 +256,10 @@ public sealed class PhotoStudio
 
     /// <summary>
     /// The warden of <see cref="ArenaCryptWardenRing"/> with <paramref name="hurt"/> (1 to 3) wounded ghouls in its ring that
-    /// stand still and do no harm (issue #1608): the ring heals them. The player stands 4.8 m in front of the warden.
+    /// stand still and do no harm (issue #1608): the ring heals them. The player stands 4.8 m in front of the warden. With
+    /// <paramref name="secondWarden"/> a wounded warden stands behind it as well, too far from the player to ring itself.
     /// </summary>
-    public GameWorld ArenaCryptWardenRingHeal(int hurt)
+    public GameWorld ArenaCryptWardenRingHeal(int hurt, bool secondWarden = false)
     {
         var values = Balance with
         {
@@ -266,11 +267,18 @@ public sealed class PhotoStudio
             Ghoul = Balance.Ghoul with { Speed = 0.01f, AttackDamage = 0 },
         };
         (int X, int Z)[] cells = [((HallWidth / 2) - 1, 3), ((HallWidth / 2) + 1, 3), ((HallWidth / 2) + 1, 4)];
-        var level = LevelParser.Parse(HallText(4, _ => null)).WithEnemies(cells.Take(hurt), [], null, [(HallWidth / 2, 4)]);
+        (int X, int Z)[] wardens = [(HallWidth / 2, 4), ((HallWidth / 2) + 1, 5)];
+        var level = LevelParser.Parse(HallText(4, _ => null))
+            .WithEnemies(cells.Take(hurt), [], null, wardens.Take(secondWarden ? 2 : 1));
         var world = new GameWorld(level, Seed, values);
         foreach (var ghoul in world.Ghouls)
         {
             ghoul.TakeDamage(ghoul.MaxHealth / 2, []);
+        }
+
+        foreach (var other in world.CryptWardens.Skip(1))
+        {
+            other.TakeDamage(other.MaxHealth / 2, []);
         }
 
         var warden = world.CryptWardens[0];

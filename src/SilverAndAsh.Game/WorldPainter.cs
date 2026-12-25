@@ -140,7 +140,7 @@ internal sealed class WorldPainter : IDisposable
         teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
-        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
+        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
         CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
         CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
@@ -160,7 +160,7 @@ internal sealed class WorldPainter : IDisposable
         // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
         foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
         {
-            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level);
+            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level, session.HealSigns.FlashOf(ghoul.Id));
         }
 
         if (session.GameWorld.Gorm is { } gorm)
@@ -176,7 +176,7 @@ internal sealed class WorldPainter : IDisposable
 
         foreach (var bat in session.GameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
         {
-            session.BatView.Draw(bat, eye);
+            session.BatView.Draw(bat, eye, session.HealSigns.FlashOf(bat.Id));
         }
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
