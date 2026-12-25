@@ -26,8 +26,8 @@ public class DoorMarksTests
     private static readonly PlayerInput Shoot = PlayerInput.None with { Shoot = true };
     private static readonly PlayerInput PressF = PlayerInput.None with { Interact = true };
 
-    private static GameWorld World(DoorKind kind = DoorKind.Normal, bool grate = false) =>
-        new(LevelParser.Parse(Hall), 1, Balance.Default, [new LevelDoor(2, 3, 0, 1, RoomSide.South, kind) { HasGrate = grate }]);
+    internal static GameWorld World(DoorKind kind = DoorKind.Normal, bool grate = false, Balance? balance = null) =>
+        new(LevelParser.Parse(Hall), 1, balance ?? Balance.Default, [new LevelDoor(2, 3, 0, 1, RoomSide.South, kind) { HasGrate = grate }]);
 
     // The player stands at x/z and shoots the pistol at the target; the one impact of that tick.
     private static BulletImpact ShootAt(GameWorld world, Vector3 target, float x = MiddleX, float z = 3f)
@@ -49,7 +49,7 @@ public class DoorMarksTests
     private static MarkPlace? Place(GameWorld world, BulletImpact impact) => DoorMarks.Place(impact, world.Doors, Drawn);
 
     // What the door view and the portcullis view draw of a door: its leaves swung as far as it says, its frame, its grate.
-    private static DrawnSurface Drawn(Door door)
+    internal static DrawnSurface Drawn(Door door)
     {
         var drawn = new DrawnSurface();
         if (door.Kind == DoorKind.Cracked)
