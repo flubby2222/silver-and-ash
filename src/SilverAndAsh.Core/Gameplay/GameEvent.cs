@@ -142,6 +142,12 @@ public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weap
     /// (issue #1569); zero if unknown.
     /// </summary>
     public Vector3 Direction { get; init; }
+
+    /// <summary>
+    /// How many metres the shot had flown when it hit: the picture looks no farther back for what it hit (issue #1629);
+    /// zero if unknown.
+    /// </summary>
+    public float Flown { get; init; }
 }
 
 /// <summary>
