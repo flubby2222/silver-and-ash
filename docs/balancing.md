@@ -122,6 +122,30 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 25.12.2026 (#1573, ruhende Gegner und Umsetzen, vorläufig)
+
+**Anlass:** Spieltest, „Gegner sind in der ferne ohne aggro immernoch sichtbar. Das macht sie zu leichten zielen - beheben“ und „man sieht sie manchmal despawnen“. **Vorläufig bis zum Spieltest.**
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `ghoul.sightRange` | 12 m | 19 m | Der Nebel endet bei 18,2 m (`CameraFrame.FogEnd`). Wer einen Gegner sehen kann, den sieht jetzt auch der Gegner |
+| `cryptWarden.sightRange` | 14 m | 19 m | wie oben |
+| `bat.sightRange` | 15 m | 19 m | wie oben |
+| Abstand beim Verriegeln (`difficulty.playerDistance` bleibt 3 m) | 3 m | 3 m + 10,1 m Laufweg | Der Platz wird einmal gewählt, solange der Gegner verborgen ist. Der Laufweg ist gerechnet (`GameWorld.ReachWhileEmerging`: Dash, Ausweichen, Rest im Sprung während `emergeTime`), kein eigener Wert |
+
+**Gemessen** (Seeds 0–19, 146 Kampfräume, 1073 Gegner; echter Ablauf, Spieler geht durch die Tür hinein; „sichtbar“ = bis 18,2 m und freie Sichtlinie):
+
+| | vorher | nachher |
+|---|---|---|
+| Gegner, die beim Auftauchen den Platz wechseln, je nach Bewegungsart | 48 bis 257 | 0 (gleiche drei) |
+| Sichtbare Gegner, die 55 Ticks nach dem Verriegeln untätig stehen | 185 bis 253 | 0 bis 6 (drei Bewegungsarten gemessen: stehen, gehen, jagen mit Sprung und Dash); bei drei angesehenen Fällen verdeckte eine Säule die Augen, nur der Körperrand war zu sehen |
+| Beim Verriegeln verborgen umgesetzt | 15 | 423 |
+| Mittlerer Abstand zum Spieler beim Verriegeln | 14,7 m | 16,8 m |
+
+Über 100 Seeds (724 Räume, 5396 Gegner, sieben Bewegungsarten; `EnemyMinimumDistanceTests`): kein Platzwechsel, keiner kommt näher als 3 m heraus, 0 bis 2 sichtbare Gegner untätig.
+
+**Kampf-Bot** (`fight`, Seeds 1–12, alle fünf Waffen, je 60 Läufe): geräumte Kampfräume je Lauf 2,58 → 2,25, Überlebenszeit 54 → 48 s, ausgeteilter Schaden 2263 → 1967, Gorm erreicht 3 → 2 Läufe. **Das Spiel wird für den Bot also etwas schwerer** (rund ein Achtel weniger Räume), weil ferne Gegner sofort mitkämpfen. Wertung offen bis zum Spieltest; einen Ausgleich (Budget, Schaden) gibt es hier bewusst nicht. `stuck` (Seeds 1–5): 0 Befunde.
+
 ### Runde 6 – 24.12.2026 (vor Release 0.14.0, Issue #1515, kein Wert geändert)
 
 **Anlass:** Balancing-Runde vor dem Release, Stand `main` 4b7e3f92, verglichen mit dem Tag `v0.13.0`. Neu seit 0.13.0, soweit es die Zahlen berührt: Gruftwächter, Gorms Sturmangriff, Combo beider Hände, neue Beute-Regeln (Kisten, Schlüssel, Silber, Fläschchen), Wucht je Gegner und Lauftempo ×1,5 in leeren Ebenen. **In dieser Runde ist kein Wert geändert.** Nach der Runde, am selben Tag, hat der Mensch den Combo-Faktor von 2 auf 1,5 gesetzt; die Messungen gelten weiter, weil keine die Combo erfasst.
