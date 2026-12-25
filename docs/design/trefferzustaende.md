@@ -16,6 +16,8 @@ Issue [#1033](https://github.com/flubby2222/silver-and-ash/issues/1033), Einordn
 >
 > Die Combo (#1593) löst kein Taumeln aus. Die übrigen Effekte werden ebenfalls stärker, Werte in #1594. Hinfällig sind damit aus Teil B: Taumeln durch Keule und nahe Schrotladung ohne Aufladung und die vorgeschlagenen 0,5 s Schonzeit. Die Antwort des Menschen vom 2026-12-09 auf die Frage nach einer Schonzeit nach Betäuben oder Taumeln („Ja, alle Gegner kurz“) gilt weiter.
 
+> **Nachtrag 2026-12-25 (Issues #1584 und #1618):** Der Abschnitt „Unverwundbarkeit“ (Teil A) nennt einen Fall noch nicht: Solange Gorm in Phase 2 brüllt (`gorm.roarTime`), ist er unverwundbar (`Gorm.Deflects`). Er nimmt keinen Schaden und keine Effekte an, laufende Effekte enden mit dem Brüllen, Schüsse, Messer und Schläge prallen ab. Was abprallt, zählt nicht für die Combo und bricht sie nicht ab; ihre Zeit steht so lange.
+
 **So ist das Dokument gebaut:**
 
 - **Teil A (Abschnitte 1 bis 3) ist im Code belegt.** Jede Aussage nennt die Datei. Was ich nicht gefunden habe, steht als „nicht gefunden“ da.
