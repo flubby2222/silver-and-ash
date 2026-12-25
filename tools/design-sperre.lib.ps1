@@ -48,8 +48,14 @@ function Test-SameDesign {
         $base = Get-CommonBase $Main $NewHead
         if (-not $base) { return $false }
         # merge.renames as on GitHub; $PinnedGitConfig switches it off otherwise. Exit code 1: merged, with conflicts.
-        $result = @(Invoke-CleanGit @('-c', 'merge.renames=true', 'merge-tree', '--write-tree', '--no-messages', $OldHead, $base))
-        if ($LASTEXITCODE -gt 1 -or $LASTEXITCODE -lt 0 -or [string]$result[0] -notmatch '^[0-9a-f]{40}$') { return $false }
+        # Prints the tree and then the files with conflicts, each closed by a zero byte (-z), so that no name is quoted.
+        # Only text gets conflict marks in the tree, a picture, a model or a deleted file does not: hence the list.
+        $result = @((@(Invoke-CleanGit @('-c', 'merge.renames=true', 'merge-tree', '--write-tree', '--no-messages', '--name-only', '-z', $OldHead, $base)) -join "`n") -split "`0")
+        $code = $LASTEXITCODE
+        if ($code -gt 1 -or $code -lt 0 -or $result[0] -notmatch '^[0-9a-f]{40}$') { return $false }
+        $conflicts = @($result | Select-Object -Skip 1 | Where-Object { $_ })
+        if ($code -eq 1 -and $conflicts.Count -eq 0) { return $false }
+        if (@($conflicts | Where-Object { Get-DesignKind $_ }).Count -gt 0) { return $false }
         $differences = Get-DesignDifference $result[0] $NewHead
         return ($null -ne $differences -and $differences.Count -eq 0)
     } finally { Pop-Location }
