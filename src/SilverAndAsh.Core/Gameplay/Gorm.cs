@@ -296,11 +296,14 @@ public sealed partial class Gorm : IEnemy
 
     public CylinderBody Body => new(Position, BodySizes.Gorm.Radius, BodySizes.Gorm.Height);
 
+    /// <summary>While he roars into phase 2 nothing gets through to him (issue #1584).</summary>
+    public bool Deflects => !IsDead && State == GormState.Roaring;
+
     public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(damage);
         ArgumentNullException.ThrowIfNull(events);
-        if (IsDead)
+        if (IsDead || Deflects)
         {
             return 0;
         }
@@ -350,6 +353,7 @@ public sealed partial class Gorm : IEnemy
         LyingHook = null;
         Attack = null;
         Begin(GormState.Roaring, _gorm.RoarTime);
+        Status.Clear(Id, events);   // he roars every effect off (issue #1584)
         _openingCharge = true;
         events.Add(new GormRoared(Id) { Place = Position });
     }

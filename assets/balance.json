@@ -444,7 +444,7 @@
   // Sirius' Relief, the well (#438, #716). Price per throw, what it gives and the most throws are still open: using it
   // spends it, and a lucky throw is only told and heard (#815).
   "well": {
-    "levelChance": 1,                   // chance that a level has a well (at most one); provisional: every level
+    "levelChance": 1,                   // chance that a level with room for a well has one (never in the start room); provisional: all of them
     "collisionRadius": 0.95,            // m: the circle nobody walks through
     "luckChance": 0.5,                  // chance that a throw is lucky; provisional until #438 decides the rules
     "waterRange": 8,                    // m from the ears: the water of a ready well is silent from here on (#815)

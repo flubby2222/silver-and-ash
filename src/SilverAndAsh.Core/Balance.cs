@@ -990,7 +990,10 @@ public sealed record DifficultyBalance
 /// </summary>
 public sealed record WellBalance
 {
-    /// <summary>Chance that a level has a well (at most one). Provisional: 1 = every level, so it can be seen.</summary>
+    /// <summary>
+    /// Chance that a level with room for a well (never its start room, see <see cref="World.WellPlacement"/>) has one, at
+    /// most one. Provisional: 1 = every such level, so it can be seen.
+    /// </summary>
     public float LevelChance { get; init; } = 1f;
 
     /// <summary>Radius in metres of the circle nobody walks through.</summary>

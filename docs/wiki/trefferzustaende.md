@@ -56,7 +56,7 @@ Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird 
 ### Spieler wird gezogen und Gorms Zustände
 
 - Gorms Haken zieht den Spieler auf einen Punkt `balance:gorm.pullDistance` vor Gorm (Stand: 3 m; kein Zugweg: wer 12 m entfernt steht, wird 9 m weit gezogen, wer 2 m entfernt steht, 1 m weggeschoben) innerhalb von `balance:gorm.pullTime` (Stand: 0.4 s), ohne Kontrolle; `IsPulled` in [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs), ausgelöst in `FlyHook` ([Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
-- Brüllen mit dem Drop der Bossmusik, 16 s Riser nach der Schwelle `balance:music.tensionHealth` (Stand: 0.67), `balance:gorm.roarTime` (Stand: 2.0 s, kein Angriff währenddessen).
+- Brüllen mit dem Drop der Bossmusik, 16 s Riser nach der Schwelle `balance:music.tensionHealth` (Stand: 0.67), `balance:gorm.roarTime` (Stand: 2.0 s, kein Angriff währenddessen). Solange er brüllt, ist er unverwundbar und nimmt keine Effekte an; seine Effekte enden beim Brüllen (Issue #1584).
 - Keule steckt: nach dem Hammerschlag, dessen Schockwelle niemanden traf (`_waveHit` in [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)), `balance:gorm.stuckTime` (Stand: 2 s) mit `balance:gorm.stuckDamageMultiplier` (Stand: 2) fachem Schaden.
 - Übungspuppe: liegt nach dem Treffer `balance:dummy.downTime` am Boden (Stand: 3 s), [TrainingDummy.cs](../../src/SilverAndAsh.Core/Gameplay/TrainingDummy.cs).
 - Gruftwächter: ein Treffer von vorn macht nur den Bruchteil `balance:cryptWarden.frontDamageFactor` (Stand: 0.1), "vorn" ist `balance:cryptWarden.frontHalfAngle` Grad zur Seite (Stand: 60). Das ist Schadensminderung, kein Trefferzustand, steht hier nur wegen der Verwechslung mit Standfestigkeit.
