@@ -121,8 +121,7 @@ public sealed partial class GameWorld
         var struck = new StruckTargets();
         struck.Add(target, dealt);
         SetOffWeaponEffect(struck, knife.Weapon, knife.Thrower);
-        RecordForCombo(struck, knife.Weapon, knife.Thrower);
-        ReportMultiKill(knife.Kills, knife.Thrower);
+        ReportKillBonus(knife.Kills, knife.Thrower);
         return true;
     }
 
@@ -161,8 +160,7 @@ public sealed partial class GameWorld
         }
 
         SetOffWeaponEffect(struck, shot.Weapon, attacker);
-        RecordForCombo(struck, shot.Weapon, attacker);
-        ReportMultiKill(kills, attacker);
+        ReportKillBonus(kills, attacker);
     }
 
     /// <summary>

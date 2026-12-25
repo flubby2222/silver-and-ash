@@ -357,7 +357,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 9)]
+    [InlineData("settings", 10)]
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);

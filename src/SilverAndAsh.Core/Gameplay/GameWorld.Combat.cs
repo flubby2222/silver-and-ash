@@ -58,28 +58,47 @@ public sealed partial class GameWorld
         }
 
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
-        RecordForCombo(struck, swing.Weapon, attacker);
-        ReportMultiKill(kills, attacker);
+        ReportKillBonus(kills, attacker);
     }
 
-    // Issue #1016: which targets a player hit with which hand, and when.
-    private readonly WeaponCombo _combo;
-
-    // Once after a whole swing, shot or knife - so every pellet of one shot gets the same answer from the combo.
-    private void RecordForCombo(StruckTargets struck, WeaponKind weapon, Player attacker)
+    /// <summary>
+    /// A hit of <paramref name="weapon"/> on an enemy counted (issue #1593): the first one of an attack - a swing, a
+    /// throw, a shot with all its pellets - counts for the combo of <paramref name="attacker"/>, and the whole attack
+    /// then gives the bonus of the tier it reached. Passive damage counts for nothing; it gives the bonus of the tier
+    /// that runs right now. The dead have no combo.
+    /// </summary>
+    private void CountForCombo(Weapon weapon, Player attacker, AttackKills kills)
     {
-        foreach (var target in struck.Targets)
+        if (attacker.IsDead || kills.HasComboBonus)
         {
-            _combo.Record(target.Id, attacker.Id, Weapons.ForDamage(weapon), Ticks);
+            return;
         }
+
+        if (HandCombo.HandOf(weapon) is { } hand)
+        {
+            attacker.Combo.Count(hand, _events);
+        }
+
+        kills.SetComboBonus(attacker.Combo.Bonus);
     }
 
-    // Issue #1015: told once after the attack has struck, so a swing through three enemies says "three", not "two, three".
-    private void ReportMultiKill(AttackKills kills, Player attacker)
+    // Told once after the attack has struck, so a swing through three enemies says "three", not "two, three" (issue
+    // #1015) - and only the bonus that counted: the combo's if it is the higher one, else the multi-kill's (issue #1593).
+    private void ReportKillBonus(AttackKills kills, Player attacker)
     {
-        if (kills.TakeNews(out var count) && !attacker.IsDead)
+        if (!kills.TakeNews(out var count) || attacker.IsDead)
         {
-            _events.Add(new MultiKill(attacker.Id, count, MultiKillRules.Bonus(count, Balance.Experience)));
+            return;
+        }
+
+        var multiKill = MultiKillRules.Bonus(count, Balance.Experience);
+        if (kills.ComboBonus > multiKill)
+        {
+            _events.Add(new ComboKill(attacker.Id, count, kills.ComboBonus));
+        }
+        else if (count >= 2)
+        {
+            _events.Add(new MultiKill(attacker.Id, count, multiKill));
         }
     }
 
@@ -279,8 +298,8 @@ public sealed partial class GameWorld
     /// Turns a hit of <paramref name="attacker"/> into damage with the world's rules and applies it. If it kills an
     /// enemy, the attacker gets that enemy's experience - only the killing hit counts (online co-op: the one who
     /// finishes it off, not everyone who hit it) - and the death counts for the attack's <paramref name="kills"/>
-    /// (the multi-kill bonus, issue #1015). Returns whether the hit counted (false in the showroom, or for a
-    /// target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
+    /// (the multi-kill bonus, issue #1015, or that of the combo, issue #1593). Returns whether the hit counted (false in
+    /// the showroom, or for a target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
     /// </summary>
     private bool Damage(ITarget target, Hit hit, Player attacker, AttackKills kills, out int dealt)
     {
@@ -298,7 +317,6 @@ public sealed partial class GameWorld
             TargetStatus = (target as IEnemy)?.Status,
             AttackerItems = attacker.Items,
             TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
-            Combo = _combo.Completes(target.Id, attacker.Id, hit.Weapon, Ticks),
         });
         var wasAlive = target.IsHittable;
         var eventsBefore = _events.Count;
@@ -321,6 +339,12 @@ public sealed partial class GameWorld
             {
                 WakeUp(room);
             }
+        }
+
+        // Before the experience (issue #1593): the killing hit counts up or breaks the combo first, then its tier applies.
+        if (counted && target is IEnemy)
+        {
+            CountForCombo(hit.Weapon, attacker, kills);
         }
 
         if (wasAlive && target is IEnemy { IsDead: true } beaten)
@@ -420,8 +444,11 @@ public sealed partial class GameWorld
         var source = Players.FirstOrDefault(player => player.Id == flame.SourcePlayerId);
         if (amount > 0 && source is not null)
         {
-            // A death of the flame is no part of any attack (issue #1015): a tally of its own, so it never gets a bonus.
-            Damage(enemy, new Hit(Weapon.CleansingFlame, HitZone.Body, amount), source, new AttackKills(), out _);
+            // A death of the flame is no part of any attack (issue #1015): a tally of its own, so it is never a
+            // multi-kill. It gets the bonus of the combo tier that runs right now (issue #1593).
+            var kills = new AttackKills();
+            Damage(enemy, new Hit(Weapon.CleansingFlame, HitZone.Body, amount), source, kills, out _);
+            ReportKillBonus(kills, source);
         }
     }
 

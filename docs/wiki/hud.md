@@ -28,13 +28,13 @@ Außerhalb der Ecken:
 
 ## Balken und Zeichen über den Gegnern (ist so)
 
-**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
+**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): nur mit der Einstellung „Enemy health bars“ (ab Werk aus, [Bedienung](bedienung.md)), dann über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
 
 | Klasse | Gegner | Balken |
 | --- | --- | --- |
-| Normal | Ghul, Fledermaus | schmaler Eisenrahmen; nur mit der Einstellung „Enemy health bars“ (ab Werk an, [Bedienung](bedienung.md)) |
-| Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein; immer |
-| ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein; immer |
+| Normal | Ghul, Fledermaus | schmaler Eisenrahmen |
+| Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein |
+| ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein |
 | Boss | Gorm | keiner über dem Kopf, sein Balken steht im HUD |
 
 **Statuseffekte:** Über dem Kopf höchstens drei Zeilen mit der Restzeit, am Körper die Form des Effekts; siehe [Statuseffekte](statuseffekte.md).
