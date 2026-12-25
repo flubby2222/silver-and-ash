@@ -178,7 +178,7 @@ public class DamageNumbersTests
         var first = Assert.Single(numbers.Current);
         Assert.Equal(0, first.RisePx);
         Assert.Equal(1f, first.Opacity);
-        Assert.Equal(2, first.Scale);   // fresh: one size larger
+        Assert.Equal(3, first.Scale);   // fresh: one size larger
 
         for (var tick = 1; tick < DamageNumbers.LifeTicks; tick++)
         {
@@ -188,7 +188,7 @@ public class DamageNumbersTests
         var last = Assert.Single(numbers.Current);
         Assert.Equal(DamageNumbers.RiseTotalPx, last.RisePx);
         Assert.InRange(last.Opacity, 0.01f, 0.3f);
-        Assert.Equal(1, last.Scale);
+        Assert.Equal(2, last.Scale);
         numbers.Tick(setup.World, []);
         Assert.Empty(numbers.Current);
     }
@@ -208,10 +208,10 @@ public class DamageNumbersTests
     }
 
     [Fact]
-    public void A_critical_number_is_twice_the_size_and_no_colour_is_red()
+    public void A_critical_number_is_one_size_larger_and_no_colour_is_red()
     {
-        Assert.Equal(2, DamageNumbers.ScaleOf(DamageNumberKind.Critical, DamageNumbers.PopTicks));
-        Assert.Equal(1, DamageNumbers.ScaleOf(DamageNumberKind.Normal, DamageNumbers.PopTicks));
+        Assert.Equal(3, DamageNumbers.ScaleOf(DamageNumberKind.Critical, DamageNumbers.PopTicks));
+        Assert.Equal(2, DamageNumbers.ScaleOf(DamageNumberKind.Normal, DamageNumbers.PopTicks));
         var colours = Enum.GetValues<DamageNumberKind>().Select(DamageNumbers.ColourOf).ToList();
         Assert.Equal(3, colours.Distinct().Count());
         Assert.All(colours, colour => Assert.True(colour.G * 2 > colour.R, $"{colour} is red"));

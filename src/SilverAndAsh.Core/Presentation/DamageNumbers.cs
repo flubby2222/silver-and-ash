@@ -110,7 +110,7 @@ public sealed class DamageNumbers
     }
 
     /// <summary>Lanes side by side: first in the middle, then right, then left.</summary>
-    public static int SideOf(int lane) => (lane % 3) switch { 1 => 14, 2 => -14, _ => 0 };
+    public static int SideOf(int lane) => (lane % 3) switch { 1 => 24, 2 => -24, _ => 0 };
 
     /// <summary>The rise in picture pixels at <paramref name="age"/> ticks (ease-out).</summary>
     public static int RiseAt(int age)
@@ -126,9 +126,10 @@ public sealed class DamageNumbers
         return left >= FadeTicks ? 1f : MathF.Ceiling(Math.Max(0, left) * FadeSteps / (float)FadeTicks) / FadeSteps;
     }
 
-    /// <summary>The enlargement of the pixel font: a critical hit is twice the size of the others.</summary>
+    /// <summary>The enlargement of the pixel font: the others have the size of the HUD text (2), a critical hit is one size larger;
+    /// a fresh number is one size larger still.</summary>
     public static int ScaleOf(DamageNumberKind kind, int age) =>
-        (kind == DamageNumberKind.Critical ? 2 : 1) + (age < PopTicks ? 1 : 0);
+        (kind == DamageNumberKind.Critical ? 3 : 2) + (age < PopTicks ? 1 : 0);
 
     /// <summary>
     /// Ages the numbers by one tick and adds those of <paramref name="events"/> - the events of this tick of
