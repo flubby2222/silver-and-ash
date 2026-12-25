@@ -14,8 +14,9 @@ Die Treppe steht im Kasten von Stairs (+-1,2 m, so hoch wie der Raum: 6 m, Issue
 Auftraggebers, Probe design/proben/grafik/wendeltreppe-neu/): Sockel mit Fase, Spindel mit vier Ringwuelsten und Kapitell aus
 Werkstein (5,5 bis 5,75) als ein Drehkoerper aus Achtecken; 20 schlanke Stufenplatten (0,15 m dick, 45 Grad, Anstieg 0,25 m, vorn
 mit Trittnase, unten gefast, innen im Schaft verborgen); ein Eisengelaender (Vierkantstaebe 0,045 m an jeder Stufe, eckiger
-Handlauf, Antrittspfosten mit Spitze) ab Stufe 4 bis Stufe 18 bei r = 0,93 m (die drei untersten Stufen bleiben frei, die zwei obersten
-auch: das Gelaender endet bei 5,655 m, unter der Lampe bei 5,75; ein Test verlangt, dass der Stein dort endet, wo die Lampe beginnt); die Lampe (5,75 bis 6). Die Hoehe steht hier als HEIGHT und muss
+Handlauf, Antrittspfosten mit Spitze auf der untersten Stufe) von Stufe 1 bis Stufe 18 bei r = 0,93 m, oben ohne Pfosten: der
+Handlauf biegt nach innen ins Kapitell (Issue #1586; die zwei obersten Stufen bleiben frei, das Gelaender endet bei 5,655 m,
+unter der Lampe bei 5,75; ein Test verlangt, dass der Stein dort endet, wo die Lampe beginnt); die Lampe (5,75 bis 6). Die Hoehe steht hier als HEIGHT und muss
 RoomTemplate.RoomCeilingHeight entsprechen (ein Test prueft es).
 
 Je Wandvariante v eine Datei stairs_spiral_<v>.glb mit zwei Knoten, beide fest und ohne Eltern:
@@ -67,6 +68,7 @@ UV = {}                                                                         
 HEIGHT = 6.0                                                                        # = RoomTemplate.RoomCeilingHeight = Stairs.Height
 PLATE = 0.15                                                                        # Dicke der Stufenplatten (Anstieg 0,25: 0,1 m Luft zwischen zwei Platten)
 IRON_MIX = ((1, 0.80), (2, 0.93), (0, 1.0))                                         # Reihe Eisen: Stufe 1 (dunkel) zu 80 %, Stufe 2 zu 13 %, Stufe 0 zu 7 % der Pixel
+TOP_END = "capital"                                                                 # Abschluss des Handlaufs oben (rail_iron)
 STEPS = 20                                                                          # 0,5 + 0,25 * 19 = 5,25: die letzte Stufe liegt 0,25 unter dem Kapitell, wie vorher
 WALL = {"a": "catacomb_wall.png", "b": "catacomb_wall_b.png", "c": "catacomb_wall_c.png", "d": "catacomb_wall_d.png"}
 FLOOR = {"a": "catacomb_floor.png", "b": "catacomb_floor_b.png", "c": "catacomb_floor_c.png", "d": "catacomb_floor_d.png"}
@@ -198,7 +200,7 @@ def tube(part, rings, field="stone", fields=None, top_field=None, bottom=True, t
         c0, c1 = centroid(r0), centroid(r1)
         mid = centroid([c0, c1])
         f = fields((c0[1] + c1[1]) / 2) if fields else field
-        flat = all(abs(a[1] - b[1]) < 1e-9 for a, b in zip(r0, r1)) and abs(c0[1] - c1[1]) < 1e-9
+        flat = all(abs(a[1] - c0[1]) < 1e-9 for a in r0 + r1)                   # beide Ringe liegen waagerecht auf einer Hoehe
         for i in range(len(r0)):
             j = (i + 1) % len(r0)
             q = [r0[i], r0[j], r1[j], r1[i]]
@@ -243,7 +245,7 @@ def box(part, cx, cz, yaw_deg, w, d, y0, y1, field="iron"):
 def spindle(part):
     """Sockel mit Fase, Spindel mit vier Ringwuelsten, Kapitell aus Werkstein: ein Koerper (Drehkoerper aus Achtecken)."""
     prof = [(0.0, 1.1875), (0.09, 1.1875), (0.125, 1.15), (0.125, 1.0625), (0.21, 1.0625), (0.25, 1.02),
-            (0.25, 0.70), (0.25, 0.44), (0.31, 0.36), (0.40, 0.3125)]
+            (0.25, 0.44), (0.31, 0.36), (0.40, 0.3125)]
     for yc in (1.30, 2.55, 3.80, 5.05):
         prof += [(yc - 0.06, 0.3125), (yc, 0.355), (yc + 0.07, 0.355), (yc + 0.13, 0.3125)]
     prof += [(5.50, 0.3125), (5.50, 0.50), (5.62, 0.50), (5.75, 0.42)]
@@ -264,12 +266,20 @@ def tread(part, i):
 
 
 def ribbon(part, nodes, section, field, caps=True):
-    """Band entlang einer Schraubenlinie. nodes: (Winkel in Grad, Radius, Hoehe der Mitte); section: (radial, hoch) im Ring,
-    konvex im Uhrzeigersinn vom Strahl nach aussen gesehen. Die Ringe liegen in der Ebene aus Strahl und Hochachse."""
+    """Band entlang einer Schraubenlinie. nodes: (Winkel in Grad, Radius, Hoehe der Mitte[, Seite[, Neigung]]);
+    section: (seitlich, hoch) im Ring, konvex im Uhrzeigersinn vom Strahl nach aussen gesehen. Ohne `Seite` liegen die Ringe in
+    der Ebene aus Strahl und Hochachse; `Seite` (Grad) dreht die seitliche Achse, wenn das Band vom Schraubenlauf abbiegt,
+    `Neigung` (Grad) kippt die Hochachse in Laufrichtung, wenn es nach unten oder oben biegt (90 = Ring liegt flach)."""
     rings = []
-    for a, r, y in nodes:
-        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
-        rings.append([((r + dr) * ca, y + dh, (r + dr) * sa) for dr, dh in section])
+    for node in nodes:
+        a, r, y = node[:3]
+        side = math.radians(node[3] if len(node) > 3 else a)
+        tilt = math.radians(node[4] if len(node) > 4 else 0.0)
+        cx, cz = r * math.cos(math.radians(a)), r * math.sin(math.radians(a))
+        sx, sz = math.cos(side), math.sin(side)
+        fx, fz = -sz, sx                                                            # Laufrichtung bei wachsendem Winkel
+        rings.append([(cx + dr * sx + dh * math.sin(tilt) * fx, y + dh * math.cos(tilt), cz + dr * sz + dh * math.sin(tilt) * fz)
+                      for dr, dh in section])
     tube(part, rings, field, bottom=caps, top=caps)
 
 
@@ -277,26 +287,30 @@ def tread_top(i):
     return 0.5 + 0.25 * i
 
 
-def rail_iron(part, first=3, last=17):
-    """Staebe (Vierkant 0,045) und Handlauf aus Eisen, ab Stufe `first` (die untersten Stufen bleiben offen)."""
+def rail_iron(part, first=0, last=17, end=TOP_END):
+    """Staebe (Vierkant 0,045) an jeder Stufe und Handlauf aus Eisen, von der untersten Stufe bis Stufe `last` (Issue #1586).
+    Unten steht der Antrittspfosten auf der ersten Stufe; oben gibt es keinen Pfosten mehr, der Handlauf schliesst ab:
+    `end="capital"` er biegt nach innen und verschwindet im Stein des Kapitells; `end="return"` er knickt hinter dem letzten
+    Stab nach unten (Variante, nicht im Spiel)."""
     nodes = []
     for i in range(first, last + 1):
         a = 45.0 * i + 30.0                                                         # ueber dem hinteren Drittel der Stufe
         t = tread_top(i)
         x, z = 0.93 * math.cos(math.radians(a)), 0.93 * math.sin(math.radians(a))
-        if i != last:                                                               # am letzten Stab steht stattdessen der Endpfosten
-            box(part, x, z, a, 0.0225, 0.0225, t - 0.05, t + 0.86)
+        box(part, x, z, a, 0.0225, 0.0225, t - 0.05, t + 0.86)
         nodes.append((a, 0.93, t + 0.86))
-    # Handlauf: Vierkant 0,05 breit, 0,045 hoch, auf den Staeben; Schnitt gegen den Uhrzeigersinn von aussen gesehen.
-    # Er laeuft von der Mitte des Anfangspfostens (halbe Stufe vor dem ersten Stab, Issue #988) bis zur Mitte des Endpfostens
-    # (an der Stelle des letzten Stabs, unter 5,75 m: ein Test verlangt, dass nichts ueber der Lampe liegt); die Enden stecken im jeweiligen Pfosten, es bleibt kein Spalt und nichts sticht durch.
+    # Handlauf: Vierkant 0,06 breit, 0,045 hoch, auf den Staeben; Schnitt gegen den Uhrzeigersinn von aussen gesehen.
     section = [(-0.03, -0.0225), (0.03, -0.0225), (0.03, 0.0225), (-0.03, 0.0225)]
     a_first = nodes[0][0] - 22.5
     rise = 0.25 * 22.5 / 45.0                                                       # Anstieg des Handlaufs auf eine halbe Stufe
-    path = [(a_first, 0.93, nodes[0][2] - rise)] + nodes
-    ribbon(part, [(a, r, y + 0.0225) for a, r, y in path], section, "iron")
-    post(part, a_first, tread_top(first) - 0.12, 1.05)                              # Anfangspfosten, dicker, mit Spitze
-    post(part, nodes[-1][0], tread_top(last) - 0.12, 1.05, tip=0.06)                # Endpfosten an der letzten Stuetze, Spitze flacher: bleibt unter 5,75 m
+    path = [(a, r, y + 0.0225) for a, r, y in [(a_first, 0.93, nodes[0][2] - rise)] + nodes]
+    a_top, _, y_top = path[-1]
+    if end == "capital":                                                            # Viertelbogen nach innen, Ende im Kapitell (r 0,5)
+        path += [(a_top + 9.0, 0.84, y_top, a_top + 9.0 + 45.0), (a_top + 11.0, 0.42, y_top, a_top + 11.0 + 90.0)]
+    else:                                                                           # Kruemmling: kurz weiter, dann nach unten
+        path += [(a_top + 7.0, 0.93, y_top, a_top + 7.0, 45.0), (a_top + 9.0, 0.93, y_top - 0.12, a_top + 9.0, 90.0)]
+    ribbon(part, path, section, "iron")
+    post(part, a_first, tread_top(first) - 0.12, 1.05)                              # Antrittspfosten auf der ersten Stufe
 
 
 def post(part, a, base, height, tip=0.11):
