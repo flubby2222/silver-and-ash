@@ -82,6 +82,7 @@ public sealed partial class GameWorld
     {
         var sealedIn = SealedRoomOf(player);
         player.SetLevelIsEmpty(NoEnemyAlive());
+        player.Combo.HoldTime(_gorm is { Deflects: true });   // no hit can count in these ticks (issue #1618)
         player.Tick(input);
         _events.AddRange(player.Events);
         KeepInSealedRoom(player, sealedIn);

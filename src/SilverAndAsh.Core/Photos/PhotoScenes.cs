@@ -598,6 +598,13 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick == 45 },
                 StopWhen = world => world.Events.Any(gameEvent => gameEvent is AttackDeflected),
             }),
+        new("gorm-roar-axe", "Gorm roaring into phase 2, the hunter's axe has just reached him and bounces off: the sparks come with its edge, not with the swing (issue #1618).",
+            studio => new PhotoSetup(AxeInHand(HalfHealth(studio.BeforeGorm(3f))))
+            {
+                Ticks = 90,
+                Input = tick => PlayerInput.None with { Melee = tick == 30 },
+                StopWhen = TicksAfter<AttackDeflected>(9),
+            }),
         new("gorm-stones-early", "Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).",
             studio => GormStones(studio, 0.33f)),
         new("gorm-stones-late", "The same stones shortly before they land: the discs nearly fill their rings (issue #1045).",
