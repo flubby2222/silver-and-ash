@@ -76,9 +76,9 @@ internal sealed class Recording(RenderOptions options)
         Mark("Das Boss-Stück beginnt (Phase 1).");
         BossWindow = (world.Ticks, world.Ticks);
         var gorm = world.Gorm!;
-        WaitForSection(options.RiserIn, options.RiserIn == BossSections.Percussion ? 2 : 1);
+        WaitForSection(BossSections.Phase1Loop, 1);
         Wait(options.RiserAfterSeconds);
-        Mark($"Gorms Gesundheit fällt unter die Spannungsschwelle (im Abschnitt '{options.RiserIn}'); der Riser wird geplant.");
+        Mark($"Gorms Gesundheit fällt unter die Spannungsschwelle (in der Phase-1-Schleife); der Riser wird geplant.");
         gorm.TakeDamage(gorm.Health - (int)(gorm.MaxHealth * Balance.Default.Music.TensionHealth), []);
         WaitForSection(BossSections.Phase2, 1);
         Wait(8);

@@ -99,15 +99,12 @@ Die Abschnitte sind reine Schnitte der unveränderten Datei an Taktgrenzen (120 
 
 | Abschnitt | Takte | Zeit in der Datei | Folge |
 |---|---|---|---|
-| Phase 1 | 1–8 | 0–16 s | einmal ganz, dann Percussion |
-| Percussion (Wechsel-Abschnitt) | 9–16 | 16–32 s | einmal (16 s), dann Phase-1-Schleife; dieselben Takte wie der Riser (#1591, bis dahin Takte 25–32) |
-| Phase-1-Schleife | 3–8 | 4–16 s | einmal (12 s), dann Percussion; so wechseln beide ab, bis Gorm auf die Spannungs-Schwelle fällt; Ausgang an jeder Taktgrenze |
+| Phase 1 | 1–8 | 0–16 s | einmal ganz, dann Phase-1-Schleife |
+| Phase-1-Schleife | 3–8 | 4–16 s | sich selbst, bis Gorm auf die Spannungs-Schwelle fällt; Ausgang an jeder Taktgrenze (Regel des Menschen vom 2026-12-25, #1591) |
 | Riser | 9–16 | 16–32 s | genau einmal, 16 s, dann Drop |
 | Drop | 17–24 | 32–48 s | einmal, dann Phase-2-Schleife; Gorm wechselt im ersten Tick des Drops die Phase |
 | Phase-2-Schleife | 25–32 | 48–64 s | sich selbst, bis Gorm fällt |
 | Ausklang | 33–34 | 64–68 s | Ende, danach das ältere Boss-Stück `musik-boss` im Bossraum (#1254) |
-
-**Wechsel-Abschnitt der Phase 1 (Regel des Menschen vom 2026-12-25, #1591):** Ohne Spannungs-Schwelle klingt kein Takt des Drops (17–24) und keiner der Phase-2-Schleife (25–32). Nach #1254 liefen hier die Takte 25–32; der Mensch hörte das als Phase-2-Musik. Zwei Nähte entstehen daraus: Am Ende springt Takt 16 zurück auf Takt 3, der angeschwollene Chor bricht dabei ab. Fällt die Schwelle, während der Abschnitt läuft, beginnt der Riser an der nächsten Taktgrenze wieder bei Takt 9. Beides bleibt vorerst ohne Sonderregel; der Mensch hört es im Film.
 
 Spannungs-Schleife und Einstiegstakt entfallen. Ob die Nähte der Schleifen (Takt 8 → 3, Takt 32 → 25) im Spiel gut klingen, beurteilt der Mensch beim Spieltest; die Probe in Runde 5 enthielt beide Nähte je einmal.
 
@@ -337,4 +334,4 @@ In dieser Reihenfolge; 2 und 3 können parallel laufen, weil sie verschiedene Da
 5. **Audio: Kampf-Schicht über der Grundschicht** auf demselben Raster bauen (gehört zu #907), danach einbauen: Kampf-Erkennung in Core, Schicht im Mischer. Hörprobe vor dem Einbau.
 6. **Übergänge zwischen Räumen** nach Abschnitt 5, sobald 1 und 2 gemergt sind; der Boss-Vorraum nur, wenn der Mensch ihn will.
 
-**Stand der Umsetzung (Issue #1254, 2026-12-19):** Der Percussion-Abschnitt (Takte 25–32) wechselt sich in Phase 1 mit der Phase-1-Schleife ab; Riser und Drop beginnen aus beiden Abschnitten an der nächsten Taktgrenze mindestens V Ticks später. Nach dem Ausklang spielt statt der Stille das ältere Stück `musik-boss` (`MusicTrack.Antechamber`, Lautstärke 1, ohne Abschnitte); es läuft auch im Vorraum beim Teleporter (`RoomKind.Antechamber`, die Zellen der Tür dorthin zählen mit) und im Bossraum vor dem Kampf. Katakomben → Vorraum überblendet über einen Katakomben-Takt (240 Ticks), Vorraum/Bossraum → Katakomben über einen Takt des älteren Stücks (150 Ticks), Ausklang → älteres Stück über einen Takt von `boss-r43` (120 Ticks). Der Wechsel zum Boss-Stück beim Kampfbeginn liegt auf einer Taktgrenze des älteren Stücks. `MusicPlanAdapter` plant die kreisförmige Abschnittsfolge (Phase 1 ↔ Percussion) bis zu einem Horizont von 30 Minuten; danach läuft der letzte Abschnitt als Schleife. Tests: `MusicOfTheRoomsTests`, `BossMusicTests`, `MusicAfterTheBossTests`, `MusicPlanAdapterTests`. Ob die Nähte und der etwa 2 dB höhere Pegel der Percussion gegenüber Phase 1 gut klingen, beurteilt der Mensch.
+**Stand der Umsetzung (Issue #1254, 2026-12-19; Phase 1 geändert mit #1591, 2026-12-25):** Der mit #1254 eingeführte Percussion-Abschnitt (Takte 25–32) im Wechsel mit der Phase-1-Schleife ist wieder gestrichen: Der Riser mit dem Chor läuft nur als Einleitung von Phase 2. Nach dem Ausklang spielt statt der Stille das ältere Stück `musik-boss` (`MusicTrack.Antechamber`, Lautstärke 1, ohne Abschnitte); es läuft auch im Vorraum beim Teleporter (`RoomKind.Antechamber`, die Zellen der Tür dorthin zählen mit) und im Bossraum vor dem Kampf. Katakomben → Vorraum überblendet über einen Katakomben-Takt (240 Ticks), Vorraum/Bossraum → Katakomben über einen Takt des älteren Stücks (150 Ticks), Ausklang → älteres Stück über einen Takt von `boss-r43` (120 Ticks). Der Wechsel zum Boss-Stück beim Kampfbeginn liegt auf einer Taktgrenze des älteren Stücks. Tests: `MusicOfTheRoomsTests`, `BossMusicTests`, `MusicAfterTheBossTests`, `MusicPlanAdapterTests`.

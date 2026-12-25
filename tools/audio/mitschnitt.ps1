@@ -3,11 +3,10 @@
   Rendert den Mitschnitt des Bossmusik-Ablaufs (Issue #1254) und misst seine Naehte. Nichts wird abgespielt.
 
 .DESCRIPTION
-  Baut tools/SilverAndAsh.MusicRender (Release), rendert zwei Mitschnitte als WAV samt Zeitmarken-Datei und misst
+  Baut tools/SilverAndAsh.MusicRender (Release), rendert einen Mitschnitt als WAV samt Zeitmarken-Datei und misst
   die Naehte mit tools/audio/naht_pruefen.py:
-    mitschnitt-kampf            Katakomben -> Vorraum -> Bossraum -> Phase 1 im Wechsel mit der Percussion ->
-                                Riser aus der Percussion -> Drop -> Phase 2 -> Sieg -> aelteres Stueck -> Katakomben
-    mitschnitt-riser-aus-schleife   dasselbe bis zum Drop, aber der Riser kommt aus der Phase-1-Schleife
+    mitschnitt-kampf            Katakomben -> Vorraum -> Bossraum -> Phase 1 und ihre Schleife ->
+                                Riser aus der Schleife -> Drop -> Phase 2 -> Sieg -> aelteres Stueck -> Katakomben
   Gerendert wird ueber denselben Weg wie im Spiel (Weltplan -> MusicPlanAdapter -> MixRenderer), offline.
 
 .PARAMETER Ausgabe
@@ -35,8 +34,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Der Bau von SilverAndAsh.MusicRender ist fehlgeschlagen.' }
 
     $laeufe = @(
-        @{ Name = 'kampf'; Args = @() },
-        @{ Name = 'riser-aus-schleife'; Args = @('--riser-in', 'phase1-loop', '--ending', 'no', '--catacombs-s', '3', '--antechamber-s', '5') }
+        @{ Name = 'kampf'; Args = @() }
     )
     $befunde = 0
     foreach ($lauf in $laeufe) {

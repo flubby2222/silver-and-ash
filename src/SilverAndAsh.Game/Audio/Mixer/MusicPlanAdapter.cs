@@ -19,9 +19,6 @@ internal sealed record MusicSource(PcmClip Base, PcmClip? Layer);
 /// </summary>
 internal sealed class MusicPlanAdapter
 {
-    /// <summary>How far ahead sections that follow each other in a circle are planned: half an hour at 60 ticks a second.</summary>
-    private const int EndlessChainTicks = 30 * 60 * 60;
-
     private readonly int framesPerTick;
     private readonly Func<MusicTrack, MusicSource?> sources;
     private readonly FrozenDictionary<MusicTrack, MusicPiece> pieces;
@@ -190,10 +187,7 @@ internal sealed class MusicPlanAdapter
 
         var name = section ?? piece.Sections[0].Name;
         var tick = begin;
-        // Sections that follow each other in a circle (phase 1 and the percussion, issue #1254) never end: the plan
-        // holds them for a long time ahead, then the last one loops.
-        var limit = until == long.MaxValue ? begin + EndlessChainTicks : until;
-        while (tick < limit)
+        while (tick < until)
         {
             var found = piece.Section(name);
             segments.Add(SegmentOf(piece, found, source, tick, crossFade, pieceStart, ramps, framesPerTick, found.Loops, gain));
@@ -205,11 +199,6 @@ internal sealed class MusicPlanAdapter
             tick += found.Bars * piece.TicksPerBar;
             name = found.Next;
             crossFade = 0;
-        }
-
-        if (until == long.MaxValue)
-        {
-            segments.Add(SegmentOf(piece, piece.Section(name), source, tick, 0, pieceStart, ramps, framesPerTick, true, gain));
         }
     }
 

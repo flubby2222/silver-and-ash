@@ -91,50 +91,26 @@ public class BossMusicTests
             Assert.True(end < drop.FirstBar && end < phase2.FirstBar, $"'{name}' plays up to bar {end}");
         }
 
-        Assert.Contains(BossSections.Percussion, reached);
-        Assert.Contains(BossSections.Phase1Loop, reached);
+        Assert.Equal([BossSections.Phase1, BossSections.Phase1Loop], reached.Order().ToArray());
     }
 
     [Fact]
-    public void Phase_1_runs_once_through_and_then_the_percussion_and_the_loop_from_bar_3_take_turns()
+    public void Phase_1_runs_once_through_and_then_loops_from_bar_3()
     {
-        // Issue #1254 replaced the rule "phase 1 runs once and then loops from bar 3": after the first eight bars the
-        // percussion section and the loop over bars 3-8 take turns until the riser. Since issue #1591 the percussion
-        // section is bars 9-16 (before: 25-32, the loop of phase 2).
         var boss = MusicPieces.BossR43;
         var loop = boss.Section(BossSections.Phase1Loop);
-        Assert.Equal((3, 6, false), (loop.FirstBar, loop.Bars, loop.Loops));
-        var percussion = boss.Section(BossSections.Percussion);
-        Assert.Equal((9, 8, false), (percussion.FirstBar, percussion.Bars, percussion.Loops));
-        Assert.Equal(BossSections.Percussion, boss.Section(BossSections.Phase1).Next);
-        Assert.Equal(BossSections.Phase1Loop, percussion.Next);
-        Assert.Equal(BossSections.Percussion, loop.Next);
+        Assert.Equal((3, 6, true), (loop.FirstBar, loop.Bars, loop.Loops));
+        Assert.Equal(BossSections.Phase1Loop, boss.Section(BossSections.Phase1).Next);
 
-        // The order and the lengths of the table, tick by tick: 8 bars, then 8 and 6 in turns.
-        var order = new (string Section, int Bars)[]
-        {
-            (BossSections.Phase1, 8), (BossSections.Percussion, 8), (BossSections.Phase1Loop, 6),
-            (BossSections.Percussion, 8), (BossSections.Phase1Loop, 6), (BossSections.Percussion, 8),
-            (BossSections.Phase1Loop, 6),
-        };
         var rule = BossPiece(0);
-        var begin = 0L;
-        foreach (var (section, bars) in order)
-        {
-            var end = begin + (bars * Bar);
-            for (var tick = begin; tick < end; tick++)
-            {
-                Assert.Equal(section, rule.Step(tick, Boss).Section);
-            }
-
-            begin = end;
-        }
-
-        Assert.Equal(0, rule.Struck);
+        Assert.Equal(BossSections.Phase1, rule.Steps(0, (8 * Bar) - 1, Boss).Section);
+        Assert.Equal(BossSections.Phase1Loop, rule.Step(8 * Bar, Boss).Section);
+        Assert.Equal(BossSections.Phase1Loop, rule.Steps((8 * Bar) + 1, 30 * Bar, Boss).Section);
+        Assert.Empty(rule.Conductor.Plan);
     }
 
     [Theory]
-    [InlineData(BossSections.Percussion, 9)]
+    [InlineData(BossSections.Phase1, 2)]
     [InlineData(BossSections.Phase1Loop, 17)]
     public void The_riser_follows_from_either_section_of_phase_1_on_the_next_bar_at_least_V_ahead(string during, int bar)
     {

@@ -332,11 +332,24 @@ def ton(m):
     return f"{NAMEN[m % 12]}{m // 12 - 1}"
 
 
+ERSETZT = {"p1-aufheben-silber.wav"}  # seit Issue #1587: aufheben-silber-1..3.wav (klaenge_uebernehmen.py)
+
+
 def schreibe_uebergabe():
-    """Kopiert die Dateien nach assets/audio/. Die Pruefsummen schreibt danach tools/models/checksums.py (eine Liste fuer alle Klaenge)."""
+    """Kopiert die Dateien nach assets/audio/. Die Pruefsummen schreibt danach tools/models/checksums.py (eine Liste fuer alle Klaenge).
+
+    Ersetzte Klaenge (ERSETZT) bleiben weg; Gorms Dateien kommen lauter an (../lautstaerke.py, Issue #1582)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from lautstaerke import anheben, gruppe
     UEBERGABE.mkdir(parents=True, exist_ok=True)
     for g in GERAEUSCHE:
-        shutil.copyfile(DATEIEN / f"{g['datei']}.wav", UEBERGABE / f"{g['datei']}.wav")
+        name = f"{g['datei']}.wav"
+        if name in ERSETZT:
+            continue
+        if gruppe(name):
+            anheben(DATEIEN / name, UEBERGABE / name)
+        else:
+            shutil.copyfile(DATEIEN / name, UEBERGABE / name)
     print("Jetzt die Pruefsummen neu schreiben: python tools/models/checksums.py")
 
 

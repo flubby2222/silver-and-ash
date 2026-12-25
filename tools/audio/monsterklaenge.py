@@ -41,8 +41,9 @@ def laden():
 
 
 def bauen(m):
-    """Liefert {Dateiname im Spiel: WAV-Bytes}."""
+    """Liefert {Dateiname im Spiel: WAV-Bytes}; die Gorm-Dateien lauter wie im Spiel (lautstaerke.py, Issue #1582)."""
     import tempfile
+    from lautstaerke import anheben_bytes, gruppe
     ergebnis = {}
     with tempfile.TemporaryDirectory() as t:
         for name, alt, _, _, fa, fb, _ in list(m.KLAENGE) + list(m.RUNDE2):
@@ -53,7 +54,8 @@ def bauen(m):
             p = os.path.join(t, alt)
             m.schreibe(p, x)
             with open(p, "rb") as f:
-                ergebnis[alt] = f.read()
+                daten = f.read()
+            ergebnis[alt] = anheben_bytes(alt, daten) if gruppe(alt) else daten
     return ergebnis
 
 

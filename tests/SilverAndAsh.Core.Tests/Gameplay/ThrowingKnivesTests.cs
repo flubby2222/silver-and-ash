@@ -610,23 +610,22 @@ public class ThrowingKnivesTests
     {
         var rules = DamageRules.Standard();
 
-        Assert.Equal(new DamageResult((int)MathF.Round(Knives.Damage * Knives.HeadshotMultiplier), true), rules.Calculate(new Hit(Weapon.ThrowingKnives, HitZone.Head, Knives.Damage)));
+        Assert.Equal(new DamageResult((int)MathF.Round(Knives.Damage * Balance.Default.Player.CritDamage), true), rules.Calculate(new Hit(Weapon.ThrowingKnives, HitZone.Head, Knives.Damage)));
         Assert.Equal(Knives.Damage, rules.Calculate(new Hit(Weapon.ThrowingKnives, HitZone.Body, Knives.Damage)).Amount);
         Assert.True(rules.Calculate(new Hit(Weapon.ThrowingKnives, HitZone.BossHead, Knives.Damage)).Amount > Knives.Damage);
     }
 
     [Fact]
-    public void A_knife_in_the_head_uses_the_knives_multiplier_one_in_the_body_does_not()
+    public void A_knife_in_the_head_does_the_crit_damage_one_in_the_body_does_not()
     {
-        // The pistol gets no head bonus here, so a knife counted as a pistol shot would show.
-        var balance = Sturdy with { Pistol = Sturdy.Pistol with { HeadshotMultiplier = 1f } };
-        var world = World("P\n.\n.\nD\n.", balance);
+        // The knives do far more than the pistol, so a knife counted as a pistol shot would show.
+        var world = World("P\n.\n.\nD\n.", Sturdy);
         var dummy = world.Dummies[0];
         AimAt(world, dummy.Position with { Y = dummy.Position.Y + BodySizes.Dummy.Height - BodySizes.Dummy.HeadHeight / 2f });
 
         var (head, _) = ThrowAndWatch(world);
 
-        var damage = (int)MathF.Round(Knives.Damage * Knives.HeadshotMultiplier, MidpointRounding.AwayFromZero);
+        var damage = (int)MathF.Round(Knives.Damage * Balance.Default.Player.CritDamage, MidpointRounding.AwayFromZero);
         Assert.Contains(new DummyHit(0, damage, Critical: true), head);
 
         Run(world, PlayerInput.None, CooldownTicks);
