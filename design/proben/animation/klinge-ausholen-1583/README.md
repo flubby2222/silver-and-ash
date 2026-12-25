@@ -7,6 +7,6 @@ Probe des Animationsdesigners vom 2026-12-25, kein Einbau. Wortlaut aus dem Spie
 - `skripte/haltungen.json`: alle Haltungen beider Fassungen (`huefte` = A, `schulter` = B); `pruefe.py`: jede Phase je Vierteltick; `vorschau.py`: Phasen ohne Spiel.
 - `skripte/probe.patch`: hängt die Probe in das Spiel (nur lokal, über `KLINGE_HALTUNGEN` und `KLINGE_FASSUNG`), Stand `3e941a80`.
 - `skripte/foto/`, `drehen.sh`, `film.sh`, `pruefblatt.sh`: Szenen, Film und Prüfblätter.
-- `film/`, `bilder/`: Ergebnis.
+- `runde1/`: Filme, Phasenblätter und Nahbilder der Hand.
 
 Bauen: `blender --background --python skripte/bauen.py -- <Ausgabeordner>`.
