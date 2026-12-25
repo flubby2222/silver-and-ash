@@ -18,7 +18,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Silberklinge in angelaufenem Silber (#1657):** Die Klinge hat eine neue Oberfläche mit dunkler Hohlkehle und passt jetzt zur Pistole; ihr Kartenbild und das kleine Zeichen im Bonus-Fenster zeigen dasselbe Silber.
 - **Bossmusik Phase 1 ohne Pumpe (#1591):** Der Percussion-Abschnitt in Gorms erster Phase spielt das schnelle Arpeggio ohne den pumpenden Ton. Pumpe und Riser-Chor kommen erst mit Phase 2.
+- **Neue Texturen für Gewehr, Donnerbüchse und Armbrust (#1476):** Gewehr und Donnerbüchse haben warmes Nussholz, dunklen Stahl mit Silber (Donnerbüchse: gedämpftes Messing) statt blauem Metall und rotem Holz; die Armbrust hat graues Metall, braunes Holz, ein Rad aus Messing und eine durchgezogene Sehne. Waffen haben jetzt eine eigene, verbindliche Farbpalette. Auch die Kartenbilder der drei Waffen sind neu (ohne die rosa und violetten Töne). Form und Werte sind unverändert.
 - **Neue Fenster (#1631):** Pausenmenü, Titel, Einstellungen, Reisefenster und die Frage vor dem Beenden tragen dieselbe gotische Tafel mit Spitzbogen und goldener Auswahl. Das Pausenmenü steht links, das Spiel bleibt zu sehen; vier Glasfenster zeigen das Leben.
 - **Klangpaket-Umschalter (#1572):** Die Taste K wechselt nicht mehr zwischen den Geräuschen, der eingeblendete Paketname entfällt. Das Spiel lädt nur noch das neue Klangpaket.
 - **Krit-Schaden als eigener Wert (#1551, vorläufig):** Nur Kopftreffer sind kritisch und machen 150 % Schaden; der neue Boon „Precision“ gibt je Wahl 25 Punkte dazu, Hunter's Eye 50. Die Kopf-Faktoren der Waffen entfallen, ein Ghul braucht jetzt zwei Pistolen-Kopftreffer.
@@ -43,6 +45,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Stufenzahl mittig (#1662):** Die Zahl in der goldenen Raute am Erfahrungsbalken sitzt jetzt in der Mitte, bei ein- und zweistelligen Stufen.
 - **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
 - **Messer und Einschläge schweben nicht mehr (#1613, #1629):** An Türen und Wandnischen liegen Einschlaglöcher, Pflock-Bolzen und Wurfmesser jetzt auf dem, was man sieht. Öffnet sich eine Tür, verschwinden die Stücke, die darin steckten.
