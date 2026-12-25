@@ -19,6 +19,7 @@ Aufruf:
   --spalten      Ansichten je Zeile (Standard 4)
   --tiefe        Nahansicht: nur zeigen, was hoechstens so viele Meter vor oder hinter dem Ziel liegt (Kamera-Clipping),
                  damit z. B. der Rumpf die Hand in der Seitenansicht nicht verdeckt
+  --kein-boden   ohne Bodenplatte, fuer Ansichten von unten (negativer Hoehenwinkel)
   --ohne         Teile ausblenden, deren Name mit einem der Praefixe beginnt (z. B. --ohne skirt,coat,belt)
 Das Modell steht in glTF-Achsen (y oben, z vorn); die Vorderansicht ist das erste Bild links oben.
 
@@ -53,6 +54,7 @@ ap.add_argument("--vergleich", default="")
 ap.add_argument("--spalten", type=int, default=4)
 ap.add_argument("--tiefe", type=float, default=0.0)
 ap.add_argument("--ohne", default="")
+ap.add_argument("--kein-boden", action="store_true")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out = os.path.abspath(args.out)
 args.glb = os.path.abspath(args.glb)
@@ -110,12 +112,13 @@ bg = world.node_tree.nodes["Background"]
 bg.inputs[0].default_value = (0.55, 0.56, 0.6, 1)
 bg.inputs[1].default_value = 0.9
 
-bpy.ops.mesh.primitive_plane_add(size=20, location=(ctr.x, ctr.y, floor_z))
-fl = bpy.context.object
-m = bpy.data.materials.new("boden")
-m.use_nodes = True
-m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.5, 0.5, 0.52, 1)
-fl.data.materials.append(m)
+if not args.kein_boden:
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(ctr.x, ctr.y, floor_z))
+    fl = bpy.context.object
+    m = bpy.data.materials.new("boden")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.5, 0.5, 0.52, 1)
+    fl.data.materials.append(m)
 
 cam_data = bpy.data.cameras.new("cam")
 cam_data.type = "ORTHO"

@@ -1,5 +1,10 @@
-"""Beute-Modelle der drei Nahkampfwaffen ohne Handdatei am Boden (Issue #999): Keule (club_drop), Jagdaxt (axe_drop) und
-Peitsche (whip_drop). Ein Aufruf baut die drei Dateien aus assets/models byte-gleich.
+"""Beute-Modelle der Waffen mit eigener Datei am Boden (Issue #999): Keule (club_drop), Jagdaxt (axe_drop), Peitsche
+(whip_drop), Pistole (pistol_drop) und Pfahl-Armbrust (crossbow_drop). Ein Aufruf baut die fuenf Dateien aus
+assets/models byte-gleich.
+
+Pistole und Armbrust sind die Stuecke in der Hand (pistol.glb, stake_crossbow_loaded.glb) mit ihrer Textur: nur zu einem
+Netz verbunden, fuer 5 m breiter bzw. dicker, die Armbrust dazu um ihre Laengsachse gekippt, damit der Bogen auch von der
+Seite zu sehen ist. Aendert sich eines der Handmodelle, ist sein Beute-Modell neu zu bauen.
 
 Herkunft: die Probestuecke unter design/proben/grafik/drop-modelle-999 - Keule aus Runde 1 (drop_modelle.py), Peitsche B
 (vom Menschen gewaehlt) und Jagdaxt aus Runde 2 (runde2/drop_modelle_r2.py). Die Netze heissen weiter wie in der Probe
@@ -17,9 +22,9 @@ rechts und hebt sie um 35 Grad an (WeaponLoot.Frames); die Peitsche ist so gebau
 
 Aufruf (Wurzelverzeichnis, TEMP auf einen Ordner auf D:):
   blender --background --python-exit-code 1 --python tools/models/drop_waffen.py -- <absoluter Ausgabeordner> [--flach] [name ...]
-  name: club_drop, axe_drop, whip_drop (Vorgabe: alle drei) oder whip_drop_a. --flach: Axt und Peitschen ohne gebackene
-  Schattierung. Je Modell entstehen <name>.glb und die Textur als .png unter dem Namen der Probe (sie steckt auch in der
-  .glb; das Spiel braucht nur diese).
+  name: club_drop, axe_drop, whip_drop, pistol_drop, crossbow_drop (Vorgabe: alle fuenf) oder whip_drop_a. --flach: Axt
+  und Peitschen ohne gebackene Schattierung. Je Modell entsteht <name>.glb; Keule, Axt und Peitschen legen ihre Textur
+  zusaetzlich als .png unter dem Namen der Probe daneben (sie steckt auch in der .glb; das Spiel braucht nur diese).
 """
 import math
 import os
@@ -706,7 +711,43 @@ MODELLE = {"axe_drop": (axt, male_axt, TEX_A, 0.030, 3.2, "axe_drop"),
            "whip_drop": (lambda: peitsche("b"), male_peitsche, TEX_P, 0.085, 1.0, "whip_drop_b"),
            "whip_drop_a": (lambda: peitsche("a"), male_peitsche, TEX_P, 0.085, 1.0, "whip_drop_a")}
 
-VORGABE = ("club_drop", "axe_drop", "whip_drop")
+# --- Pistole und Pfahl-Armbrust: die Stuecke in der Hand -----------------------------------------------------------------
+
+# Name der Datei -> (Datei in der Hand, (Massstab quer, Massstab hoch), Kippung um die Laengsachse in Grad)
+AUS_HAND = {"pistol_drop": ("pistol.glb", (1.8, 1.4), 0.0),
+            "crossbow_drop": ("stake_crossbow_loaded.glb", (1.0, 1.35), 50.0)}
+
+VORGABE = ("club_drop", "axe_drop", "whip_drop", "pistol_drop", "crossbow_drop")
+
+
+def baue_aus_hand(datei, ordner):
+    quelle, (quer, hoch), kippen = AUS_HAND[datei]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "assets", "models", quelle))
+    teile = sorted((o for o in bpy.context.scene.objects if o.type == "MESH"), key=lambda o: o.name)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in teile:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = teile[0]
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # In Blender ist die Laenge der Datei -y und oben +z (der Export dreht auf +Y oben).
+    ob.scale = (quer, 1.0, hoch)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    ob.rotation_mode = "XYZ"                                # der Import stellt auf Quaternion
+    ob.rotation_euler = (0.0, math.radians(kippen), 0.0)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    ob.name = ob.data.name = datei
+    bild, = [i for i in bpy.data.images if i.size[0] > 0]
+    ob.data.materials.clear()                              # ein Material fuer alles, Textur ohne Filterung
+    ob.data.materials.append(export_material(datei, bild))
+    for f in ob.data.polygons:
+        f.material_index = 0
+    export_glb([ob], os.path.join(ordner, datei + ".glb"))
+    p = np.array([tuple(to_game(v.co)) for v in ob.data.vertices])
+    m = p.max(0) - p.min(0)
+    print(f"MODELL {datei}: {len(ob.data.polygons)} Flaechen aus {quelle}, Masse x {m[0]:.3f} y {m[1]:.3f} z {m[2]:.3f}")
 
 
 def baue(datei, ordner, flach=False):
@@ -739,10 +780,12 @@ if __name__ == "__main__":
     ziel = os.path.abspath(args[0])
     os.makedirs(ziel, exist_ok=True)
     namen = [a for a in args[1:] if a != "--flach"]
-    unbekannt = [n for n in namen if n != "club_drop" and n not in MODELLE]
+    unbekannt = [n for n in namen if n != "club_drop" and n not in MODELLE and n not in AUS_HAND]
     assert not unbekannt, f"unbekannte Modelle: {unbekannt}"
     for n in namen or VORGABE:
         if n == "club_drop":
             baue_keule(ziel)
+        elif n in AUS_HAND:
+            baue_aus_hand(n, ziel)
         else:
             baue(n, ziel, "--flach" in args)
