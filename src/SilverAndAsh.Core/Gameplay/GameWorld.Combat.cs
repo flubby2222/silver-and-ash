@@ -41,12 +41,19 @@ public sealed partial class GameWorld
         ShatterBolts(swing, attacker, values);
 
         var struck = new StruckTargets();
+        var kills = new AttackKills();
         foreach (var target in Targets.Where(target => target.IsHittable).ToList())
         {
             if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
             {
+                if (target.Deflects)
+                {
+                    DeflectBlow(target, attacker, swing.Weapon, swing.Origin);
+                    continue;
+                }
+
                 // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
-                if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, out var dealt))
+                if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, kills, out var dealt))
                 {
                     struck.Add(target, dealt);
                 }
@@ -57,18 +64,47 @@ public sealed partial class GameWorld
         }
 
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
-        RecordForCombo(struck, swing.Weapon, attacker);
+        ReportKillBonus(kills, attacker);
     }
 
-    // Issue #1016: which targets a player hit with which hand, and when.
-    private readonly WeaponCombo _combo;
-
-    // Once after a whole swing, shot or knife - so every pellet of one shot gets the same answer from the combo.
-    private void RecordForCombo(StruckTargets struck, WeaponKind weapon, Player attacker)
+    /// <summary>
+    /// A hit of <paramref name="weapon"/> on an enemy counted (issue #1593): the first one of an attack - a swing, a
+    /// throw, a shot with all its pellets - counts for the combo of <paramref name="attacker"/>, and the whole attack
+    /// then gives the bonus of the tier it reached. Passive damage counts for nothing; it gives the bonus of the tier
+    /// that runs right now. The dead have no combo.
+    /// </summary>
+    private void CountForCombo(Weapon weapon, Player attacker, AttackKills kills)
     {
-        foreach (var target in struck.Targets)
+        if (attacker.IsDead || kills.HasComboBonus)
         {
-            _combo.Record(target.Id, attacker.Id, Weapons.ForDamage(weapon), Ticks);
+            return;
+        }
+
+        if (HandCombo.HandOf(weapon) is { } hand)
+        {
+            attacker.Combo.Count(hand, _events);
+        }
+
+        kills.SetComboBonus(attacker.Combo.Bonus);
+    }
+
+    // Told once after the attack has struck, so a swing through three enemies says "three", not "two, three" (issue
+    // #1015) - and only the bonus that counted: the combo's if it is the higher one, else the multi-kill's (issue #1593).
+    private void ReportKillBonus(AttackKills kills, Player attacker)
+    {
+        if (!kills.TakeNews(out var count) || attacker.IsDead)
+        {
+            return;
+        }
+
+        var multiKill = MultiKillRules.Bonus(count, Balance.Experience);
+        if (kills.ComboBonus > multiKill)
+        {
+            _events.Add(new ComboKill(attacker.Id, count, kills.ComboBonus));
+        }
+        else if (count >= 2)
+        {
+            _events.Add(new MultiKill(attacker.Id, count, multiKill));
         }
     }
 
@@ -222,7 +258,7 @@ public sealed partial class GameWorld
     {
         const float margin = 0.03f; // m in front of the face; less than LineOfSight.StepLength
         var reach = Math.Max(0f, distanceToWall - margin);
-        return LineOfSight.IsClear(Level, swing.Origin, swing.Origin + swing.Direction * reach);
+        return LineOfSight.IsClearForShots(Level, swing.Origin, swing.Origin + swing.Direction * reach);
     }
 
     // Issue #985: a wall of a room that is still fighting crumbles but stays (it falls when the room is cleared, see
@@ -267,14 +303,16 @@ public sealed partial class GameWorld
     /// <summary>
     /// Turns a hit of <paramref name="attacker"/> into damage with the world's rules and applies it. If it kills an
     /// enemy, the attacker gets that enemy's experience - only the killing hit counts (online co-op: the one who
-    /// finishes it off, not everyone who hit it). Returns whether the hit counted (false in the showroom, or for a
-    /// target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
+    /// finishes it off, not everyone who hit it) - and the death counts for the attack's <paramref name="kills"/>
+    /// (the multi-kill bonus, issue #1015, or that of the combo, issue #1593). Returns whether the hit counted (false in
+    /// the showroom, or for a target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
     /// </summary>
-    private bool Damage(ITarget target, Hit hit, Player attacker, out int dealt)
+    private bool Damage(ITarget target, Hit hit, Player attacker, AttackKills kills, out int dealt)
     {
         dealt = 0;
 
         // The showroom's enemies are exhibits: hits do nothing to them.
+        // What bounces off a target that deflects (issue #1584) never comes here; the target itself takes nothing then.
         if (IsShowroom)
         {
             return false;
@@ -284,9 +322,8 @@ public sealed partial class GameWorld
         {
             DamageBoons = attacker.BoonCount(Boon.Damage),
             TargetStatus = (target as IEnemy)?.Status,
-            AttackerItems = attacker.Items,
+            CritDamage = attacker.CritDamage,
             TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
-            Combo = _combo.Completes(target.Id, attacker.Id, hit.Weapon, Ticks),
         });
         var wasAlive = target.IsHittable;
         var eventsBefore = _events.Count;
@@ -311,10 +348,15 @@ public sealed partial class GameWorld
             }
         }
 
-        var experience = target is IEnemy { IsDead: true } beaten ? beaten.Experience : 0;
-        if (wasAlive && experience > 0)
+        // Before the experience (issue #1593): the killing hit counts up or breaks the combo first, then its tier applies.
+        if (counted && target is IEnemy)
         {
-            attacker.AddExperience(experience, _events);
+            CountForCombo(hit.Weapon, attacker, kills);
+        }
+
+        if (wasAlive && target is IEnemy { IsDead: true } beaten)
+        {
+            attacker.AddExperience(kills.Add(beaten.Experience, Balance.Experience), _events);
         }
 
         // Every kill of an enemy - Gorm, too - heals the one who made it if he carries the Silver Rosary (issue #195).
@@ -336,37 +378,20 @@ public sealed partial class GameWorld
     /// <summary>
     /// Puts a status effect of <paramref name="kind"/> from <paramref name="source"/> on <paramref name="enemy"/> for its
     /// duration from the balance values (issue #504), refreshing one that already lasts. A dead enemy takes none; then
-    /// this returns false - as for an enemy immune to the kind (issue #509: Gorm after a stun) or a kind that acts on the
-    /// attacker (issue #510: Leech); none of them reports anything.
+    /// this returns false - as for a kind that acts on the attacker (issue #510: Leech); neither reports anything.
     /// Weapons with an effect set it off through here (issue #505); tests may call it directly.
     /// </summary>
     internal bool ApplyStatus(IEnemy enemy, StatusKind kind, Player source)
     {
-        if (enemy.IsDead || WeaponEffects.ActsOnTheAttacker(kind))   // Leech (issue #510) is no state on the enemy
+        if (enemy.IsDead || enemy.Deflects || WeaponEffects.ActsOnTheAttacker(kind))   // Leech (issue #510) is no state on the enemy
         {
             return false;
         }
 
-        var ticks = StatusTicksOn(enemy, kind);
-        if (ticks == 0)
-        {
-            return false;
-        }
-
-        enemy.Status.Apply(kind, ticks, source.Id);
+        enemy.Status.Apply(kind, StatusTicks(kind), source.Id);
         _events.Add(new StatusApplied(enemy.Id, kind, source.Id));
         return true;
     }
-
-    /// <summary>
-    /// How many ticks a fresh effect of <paramref name="kind"/> lasts on <paramref name="enemy"/>: the same for every
-    /// enemy, but for the cases in this table; 0 if it does not take hold.
-    /// </summary>
-    private int StatusTicksOn(IEnemy enemy, StatusKind kind) => (enemy, kind) switch
-    {
-        (Gorm _, StatusKind.Stun) => Stun.LandOnGorm(enemy.Status, Balance.StatusEffects.Stun),
-        _ => StatusTicks(kind),
-    };
 
     /// <summary>How many ticks a fresh effect of <paramref name="kind"/> lasts (at least one).</summary>
     private int StatusTicks(StatusKind kind) => kind switch
@@ -409,7 +434,11 @@ public sealed partial class GameWorld
         var source = Players.FirstOrDefault(player => player.Id == flame.SourcePlayerId);
         if (amount > 0 && source is not null)
         {
-            Damage(enemy, new Hit(Weapon.CleansingFlame, HitZone.Body, amount), source, out _);
+            // A death of the flame is no part of any attack (issue #1015): a tally of its own, so it is never a
+            // multi-kill. It gets the bonus of the combo tier that runs right now (issue #1593).
+            var kills = new AttackKills();
+            Damage(enemy, new Hit(Weapon.CleansingFlame, HitZone.Body, amount), source, kills, out _);
+            ReportKillBonus(kills, source);
         }
     }
 

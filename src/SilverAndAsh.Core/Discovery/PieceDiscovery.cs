@@ -110,14 +110,6 @@ public sealed class PieceDiscovery
             }
         }
 
-        foreach (var kind in player.Bag)
-        {
-            if (kind is { } weapon)
-            {
-                yield return Equipment.Of(weapon);
-            }
-        }
-
         foreach (var item in player.Items)
         {
             yield return Equipment.Of(item);

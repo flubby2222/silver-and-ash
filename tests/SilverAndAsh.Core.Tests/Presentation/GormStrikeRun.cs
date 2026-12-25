@@ -19,6 +19,7 @@ internal sealed class GormStrikeRun
     private readonly Level _level = Hall();
     private readonly Player _player;
     private readonly GormAnimator _animator = new();
+    private Action<GormStrikeRun>? _afterAct;
 
     private GormStrikeRun(float distance, Balance balance)
     {
@@ -58,9 +59,12 @@ internal sealed class GormStrikeRun
     /// Records <paramref name="attack"/> with the player <paramref name="distance"/> metres ahead. In phase 2 he first
     /// loses half his health and roars. <paramref name="during"/> is called after every recorded tick - to break the
     /// attack off; the run ends <paramref name="after"/> ticks past the first one outside the attack.
+    /// <paramref name="afterAct"/> is called in every tick between Gorm's turn and the picture's, where a world's music
+    /// lets him roar.
     /// </summary>
     public static GormStrikeRun Record(
-        GormAttack attack, bool phase2, float distance = 3f, Balance? balance = null, Action<GormStrikeRun>? during = null, int after = 0)
+        GormAttack attack, bool phase2, float distance = 3f, Balance? balance = null, Action<GormStrikeRun>? during = null, int after = 0,
+        Action<GormStrikeRun>? afterAct = null)
     {
         // Without the charge: after the roar he would run first, and the attack asked for comes from wherever that left him.
         var values = balance ?? Tough;
@@ -72,6 +76,7 @@ internal sealed class GormStrikeRun
             run.Until(() => run.Gorm.State != GormState.Roaring);
         }
 
+        run._afterAct = afterAct;
         var last = run.Latest();
         run.Until(() =>
         {
@@ -100,6 +105,33 @@ internal sealed class GormStrikeRun
         return run;
     }
 
+    /// <summary>
+    /// The roar out of his walk: he walks <paramref name="ticks"/> ticks in phase 1 towards a player
+    /// <paramref name="distance"/> metres ahead, then roars; <paramref name="during"/> is called after every tick of it.
+    /// </summary>
+    public static void RoarWhileWalking(int ticks, float distance, Balance balance, Action<GormStrikeRun> during)
+    {
+        var run = new GormStrikeRun(distance, balance);
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            run.Tick();
+            Assert.Equal(GormState.Walking, run.Gorm.State);
+        }
+
+        run._afterAct = walking => walking.Roar();
+        run.Tick();
+        run._afterAct = null;
+        while (run.Gorm.State == GormState.Roaring)
+        {
+            run.Samples.Add(run.Latest());
+            during(run);
+            run.Tick();
+        }
+    }
+
+    /// <summary>He roars into phase 2 - nothing once he has.</summary>
+    public void Roar() => Gorm.BeginPhase2(new List<GameEvent>());
+
     /// <summary>The frames of <paramref name="motion"/> alone, without what came before it.</summary>
     public static Matrix4x4[] FramesOf(GormMotion motion) => Frames(new GormAnimator(), motion);
 
@@ -121,6 +153,7 @@ internal sealed class GormStrikeRun
     {
         _player.Tick(PlayerInput.None);
         Gorm.Act(_level, [_player], [_player.Body], new List<GameEvent>());
+        _afterAct?.Invoke(this);
         _animator.Tick(Gorm);
     }
 

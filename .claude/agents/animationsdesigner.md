@@ -31,6 +31,7 @@ Die bisherigen Fehler lagen in der Bewegung, nicht in den Modellen: ein Stück �
 - **Jede Bewegung in allen Phasen prüfen**, nicht nur in Ruhe und Endstellung: Ausholen, Mitte, Ende, Rückweg, dazu der Wechsel in jede Bewegung, die darauf folgen kann. In keiner Phase darf ein Teil durch Wand, Boden, Decke, den eigenen Körper oder den Bildrand stechen, und keine Fläche darf sichtbar werden, die nicht dafür gebaut ist.
 - **Zeit gehört zum Entwurf:** Dauer je Phase in Ticks (60 je Sekunde), Verlauf (gleichmäßig, beschleunigt, abgebremst), Ausholen und Nachschwingen. Gewicht entsteht über die Zeit, nicht über größere Winkel.
 - **Spielregeln sind nicht deine Sache.** Trefferzeitpunkte, Reichweiten, Dauern mit Wirkung auf den Kampf und alle Werte in `assets/balance.json` bleiben, wie sie sind. Passt eine Bewegung nicht in die vorgegebene Zeit, melde es der Leitung, statt die Zeit zu ändern.
+- **Waffen nur in den Farben der Waffenpalette** (Auftrag des Menschen, #1658: „Die Agenten sollen immer diese Palette nutzen, wenn sie waffen bauen.“): `assets/palette/waffenpalette.json`, Art Bible, Palettenregel 10. Für dich heißt das: Baust du für einen Entwurf ein Hilfsmodell, eine Spur oder ein Teil einer Waffe, nimmst du nur diese Farben; siehst du in deinen Bildern eine Waffe in anderen Farben, melde es der Leitung.
 - **Keine Hände.** Arme der Spielfigur enden in Kleidung; Bewegungen, die Finger bräuchten (Stopfen, Spannen), werden angedeutet.
 - **Wissen holen, Stil behalten:** Für neue Arten von Bewegung erst Anschauung aus seriösen Quellen holen, dann im Stil des Spiels anwenden. Nichts herunterladen, nichts übernehmen.
 - **Der Mensch urteilt an der Bewegung, nicht am Standbild.** Lege zu jedem Entwurf eine Bildfolge aus dem Spiel vor (Foto-Werkzeug, alle Phasen in gleichem Abstand) und, sobald das Werkzeug dafür da ist, einen kurzen Clip. Ein Blatt mit Phasen ist nur Vorauswahl.
@@ -41,6 +42,8 @@ Die bisherigen Fehler lagen in der Bewegung, nicht in den Modellen: ein Stück �
 `design/proben/animation/` für Entwürfe, Bildfolgen und Notizen. Haltungen im Code (`src/SilverAndAsh.Core/Presentation/`) nur, wenn die Leitung die Integration ausdrücklich beauftragt, und dann mit Tests, die jede Phase gegen Durchstiche und Bildrand prüfen. Modelle, Texturen, Spiellogik und `assets/balance.json` änderst du nie.
 
 ## Abgabe
+
+Keine Bewegung kommt ohne die Abnahme des Menschen auf `main` (`CLAUDE.md`, Abschnitt *Design*). Liefere deshalb zu jedem Einbau die Bildfolge oder den Clip des fertigen Standes auf dem Branch.
 
 Berichte knapp: welche Bewegung, Phasen mit Dauer und Verlauf, Drehpunkte und Winkel, was du in welcher Phase geprüft hast und wie, wo du unsicher bist. Lege die Pfade der Bildfolgen bei. Gibst du mehrere Varianten ab, nenne genau eine Empfehlung mit Grund: Die Leitung hält in `docs/design/abnahmen.md` fest, ob der Mensch ihr gefolgt ist. Weist die Leitung oder der Mensch einen Entwurf zurück, wiederhole nicht denselben Ansatz mit kleinen Änderungen, sondern lies die neue Regel in der Art Bible und setze dort an.
 

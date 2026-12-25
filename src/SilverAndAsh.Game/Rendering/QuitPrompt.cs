@@ -5,7 +5,7 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The question before the game closes (issue #349): "Quit" on the title screen or in the Esc menu asks first.
-/// "Cancel" comes first and is selected, so a hasty Enter keeps the game open. Design "C2 Slim" (issue #371).
+/// "Cancel" comes first and is selected, so a hasty Enter keeps the game open. In the gothic panel (issue #1631).
 /// </summary>
 internal static class QuitPrompt
 {

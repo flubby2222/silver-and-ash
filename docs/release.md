@@ -22,6 +22,11 @@ Eine Endung wie `-beta` (z. B. `v0.3.0-beta`) markiert das Release auf GitHub al
    - Dazu gehört eine **Balancing-Runde**: Balance-Report laufen lassen, einen ganzen Durchlauf spielen, `runs.log` ansehen und Werte anpassen (siehe [balancing.md](balancing.md#balancing-runden)). Ihr Ergebnis steht im Protokoll dort.
    - Für den **Spieltest** stehen die offenen Urteile des Releases als Stationen in der **Prüfstrecke** (`dotnet run --project src/SilverAndAsh.Game -- --course`, nur in der Debug-Version). Kommt ein neues Urteil dazu, wird es ein Eintrag in ihrer Liste (siehe [pruefstrecke.md](pruefstrecke.md)).
    - Vor dem Spieltest legt die Leitung die **Spieltest-Liste** vor ([spieltest-liste.md](spieltest-liste.md)): eine Zeile je sichtbarer Änderung seit dem letzten Spieltest. Nach dem Spieltest fragt sie jede offene Zeile ab; aus einem Problem wird sofort ein Issue.
+   - **Release-Sperre:** Alle Probleme aus dem vorherigen Spieltest (Issues mit dem Label `spieltest`) sind gelöst. Der Workflow **Release** fragt das als Erstes ab und bricht sonst ab. Vorher prüfen, denn ein gesetztes Tag wird nicht verschoben:
+     ```
+     powershell -NoProfile -ExecutionPolicy Bypass -File tools\release-sperre.ps1
+     ```
+     Eine Ausnahme macht nur der Mensch: das Label `release-ausnahme` am einzelnen Issue.
 2. **CHANGELOG abschließen** – per Pull Request (`main` ist geschützt). Weil jeder PR seine Änderung schon unter *Unveröffentlicht* eingetragen hat, ist das nur noch Umbenennen: *Unveröffentlicht* wird zu `## [0.1.0] – 2026-11-22 – Name des Meilensteins`, darüber kommt ein neuer, leerer *Unveröffentlicht*-Abschnitt, unten die Vergleichs-Links.
 3. **Lokal auf den neuesten Stand:**
    ```
@@ -46,6 +51,7 @@ Eine Endung wie `-beta` (z. B. `v0.3.0-beta`) markiert das Release auf GitHub al
 ## Wenn etwas schiefgeht
 
 - **Workflow rot:** Unter *Actions* den Lauf öffnen, den roten Schritt aufklappen. Der Tag bleibt bestehen; nach der Korrektur (per Pull Request) einen **neuen** Tag mit höherer PATCH-Nummer setzen (z. B. `v0.1.1`). Bestehende Tags werden nicht verschoben.
+- **Rot bei „Probleme aus dem Spieltest“:** Es sind noch Issues mit dem Label `spieltest` offen; der Lauf nennt sie. Nach einer Ausnahme (Label `release-ausnahme`) genügt *Re-run jobs*. Nach einer Korrektur im Code braucht es ein neues Tag, siehe oben.
 - **Windows warnt beim Start** („Der Computer wurde durch Windows geschützt“): Das passiert bei Programmen ohne digitale Signatur. *Weitere Informationen → Trotzdem ausführen.* Eine Signatur kostet Geld und ist für ein Lernprojekt nicht nötig.
 
 ## Wie funktioniert das?

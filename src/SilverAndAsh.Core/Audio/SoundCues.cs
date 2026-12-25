@@ -175,15 +175,15 @@ public enum SoundKind
     VampiricEquipmentTaken,
 
     /// <summary>
-    /// A player levels up: the experience bar is full and starts anew (issue #1333). Set J-b of the listening test of
-    /// issue #1262 (0.96 s, <see cref="SoundBoard.LevelUpSoundSeconds"/>): a rising run of bright, damped bell tones.
+    /// A player levels up: the experience bar is full and starts anew (issue #1333). A church tower bell, "A" of round 2
+    /// of the listening test of issue #1589, cut to 2 s and made 5 dB quieter (round 3, the human's "too loud and too long").
     /// </summary>
     LevelUp,
 
     /// <summary>
     /// A player gains a skill point with a level up (issue #1333; <see cref="SkillPointGained"/>). Set J-b of the listening
-    /// test of issue #1262 (0.42 s): the answer to the level up's run, which it follows
-    /// (<see cref="SoundBoard.FollowUpDelaySeconds"/>). Until issue #1333 the level up played the strike with choir of issue #375.
+    /// test of issue #1262 (0.42 s): it follows the level up's sound after
+    /// <see cref="SoundBoard.SkillPointDelaySeconds"/>. Until issue #1333 the level up played the strike with choir of issue #375.
     /// </summary>
     SkillPoint,
 
@@ -341,6 +341,24 @@ public enum SoundKind
     /// (1.20 s) - a soft crystal strike with a dull thump beneath it.
     /// </summary>
     TeleporterArrival,
+
+    /// <summary>
+    /// The announcement of the crypt warden's light ring (issue #1608, variant A of issue #1332): the lantern glow swells and
+    /// is at its peak when the ring goes out (<see cref="SoundBoard.RingWarningPeakSeconds"/>). Breaks off with the announcement.
+    /// </summary>
+    CryptWardenRingWindUp,
+
+    /// <summary>The light ring goes out of the crypt warden's lantern (issue #1608).</summary>
+    CryptWardenRingRelease,
+
+    /// <summary>The ring gave another enemy health back (issue #1608): a little after the release (<see cref="SoundBoard.FollowUpDelaySeconds"/>).</summary>
+    CryptWardenRingHeal,
+
+    /// <summary>A player fires the Rifle (issue #1565): version A4 of the listening test.</summary>
+    RifleShot,
+
+    /// <summary>A player fires the Blunderbuss (issue #1565): "Donnerbuechse A" of the listening test, a thunderclap with shot rattling on stone.</summary>
+    BlunderbussShot,
 }
 
 /// <summary>
@@ -353,8 +371,9 @@ public readonly record struct SoundCue(SoundKind Kind, string File, float Volume
 /// <summary>
 /// The files of assets/audio/ and their volumes, as the audio designer handed them over (issues #267, #290; which file
 /// plays for which sound is in <see cref="SoundPack"/>). The files
-/// already carry the loudness relation between each other, so every short sound plays at 1 and one master volume
-/// turns all of them down together. The music has values of its own (issue #271), because nobody could judge it in the game yet.
+/// already carry the loudness relation between each other, so there are only two groups of short sounds (issue #1582,
+/// <see cref="VolumeOf"/>) and one master volume that turns everything down together. The music has values of its own
+/// (issue #271), because nobody could judge it in the game yet.
 /// </summary>
 public static class SoundBoard
 {
@@ -388,20 +407,27 @@ public static class SoundBoard
     /// <summary>The music of the merchant's room, a loop of 40 s ("b - Chor-Atem" from the listening test of issue #548).</summary>
     public const string MerchantMusic = "musik-haendler.ogg";
 
-    /// <summary>Volume of <see cref="AntechamberMusic"/>: the level of its file, as it was when it was the boss music.</summary>
-    public const float AntechamberMusicVolume = 1f;
+    /// <summary>
+    /// The factor on everything that is not in the foreground (issue #1582, "version B" of its listening test): -4 dB,
+    /// 10^(-4/20). Gorm, the reveal of a chest and the boss music stand out of the mix this way; their files are louder
+    /// as well (tools/audio/lautstaerke.py; the boss music: design/proben/audio/bossmusik-1591/bauen.py).
+    /// </summary>
+    public const float RestVolume = 0.631f;
+
+    /// <summary>Volume of <see cref="AntechamberMusic"/> (before <see cref="MasterVolume"/>): its file's level, times <see cref="RestVolume"/>.</summary>
+    public const float AntechamberMusicVolume = RestVolume;
 
     /// <summary>Volume of everything the game plays (the designer's suggestion).</summary>
     public const float MasterVolume = 0.7f;
 
     /// <summary>Volume of the title theme (before <see cref="MasterVolume"/>); the louder of the two files.</summary>
-    public const float TitleMusicVolume = 0.8f;
+    public const float TitleMusicVolume = 0.8f * RestVolume;
 
     /// <summary>Volume of the catacomb music (before <see cref="MasterVolume"/>); the file itself is about as loud as the title file (-22.5 LUFS, raised by 10 dB in issue #427).</summary>
-    public const float CatacombsMusicVolume = 1f;
+    public const float CatacombsMusicVolume = RestVolume;
 
     /// <summary>Volume of the merchant's music (before <see cref="MasterVolume"/>); the file has the catacombs' mean level (issue #427's yardstick).</summary>
-    public const float MerchantMusicVolume = 1f;
+    public const float MerchantMusicVolume = RestVolume;
 
     /// <summary>Seconds a piece of music takes to fade out before the next one starts.</summary>
     public const float MusicFadeOutSeconds = 1.5f;
@@ -410,10 +436,27 @@ public static class SoundBoard
     public const float MusicFadeInSeconds = 3f;
 
     /// <summary>
-    /// Volume of every short sound (before <see cref="MasterVolume"/>). The files carry their loudness in themselves -
-    /// the audio designer set the peak per category (tools/audio/paket1/uebersicht.md) - so there is no volume per kind.
+    /// Volume of every short sound but those of <see cref="ForegroundKinds"/> (before <see cref="MasterVolume"/>). The files
+    /// carry their loudness in themselves - the audio designer set the peak per category (tools/audio/paket1/uebersicht.md) -
+    /// so there is no volume per kind, only these two groups (<see cref="VolumeOf"/>).
     /// </summary>
-    public const float SoundVolume = 1f;
+    public const float SoundVolume = RestVolume;
+
+    /// <summary>Volume of the short sounds of <see cref="ForegroundKinds"/> (before <see cref="MasterVolume"/>).</summary>
+    public const float ForegroundVolume = 1f;
+
+    /// <summary>The short sounds that stand out of the mix (issue #1582): all of Gorm's and the reveal of a chest.</summary>
+    public static ImmutableHashSet<SoundKind> ForegroundKinds { get; } =
+    [
+        SoundKind.GormStep, SoundKind.GormHammerWindUp, SoundKind.GormSwingWindUp, SoundKind.GormThrowWindUp,
+        SoundKind.GormSlam, SoundKind.GormChain, SoundKind.GormThrow, SoundKind.GormHookHit, SoundKind.GormHurt,
+        SoundKind.GormHeadHurt, SoundKind.GormRoar, SoundKind.GormDied,
+        SoundKind.ChestRevealCommon, SoundKind.ChestRevealRare, SoundKind.ChestRevealEpic, SoundKind.ChestRevealLegendary,
+        SoundKind.ChestRevealVampiric, SoundKind.PieceUnlocked,
+    ];
+
+    /// <summary>The volume of the short sound <paramref name="kind"/> at the player (before <see cref="MasterVolume"/>).</summary>
+    public static float VolumeOf(SoundKind kind) => ForegroundKinds.Contains(kind) ? ForegroundVolume : SoundVolume;
 
     /// <summary>
     /// Metres a player must drop (from the highest point in the air) for a landing to be heard (issue #291). Above the
@@ -457,8 +500,14 @@ public static class SoundBoard
         _ => true,
     };
 
-    /// <summary>Every short sound the game loads from assets/audio/: the files of every <see cref="SoundPack"/>.</summary>
+    /// <summary>Every short sound in assets/audio/: the files of every <see cref="SoundPack"/>.</summary>
     public static ImmutableArray<string> SoundFiles => [.. SoundPack.All.SelectMany(pack => pack.Files).Distinct()];
+
+    /// <summary>
+    /// The short sounds the game loads: those of <see cref="SoundPack.Default"/>, the only pack it plays since the key that
+    /// switched packs is gone (issue #1572).
+    /// </summary>
+    public static ImmutableArray<string> GameFiles => SoundPack.Default.Files;
 
     /// <summary>The file of <paramref name="track"/>, or null for no music.</summary>
     public static string? MusicFile(MusicTrack track) => track switch
@@ -477,8 +526,8 @@ public static class SoundBoard
 
     /// <summary>
     /// The volume of <paramref name="track"/> (before <see cref="MasterVolume"/>), 0 for no music. The boss fight music
-    /// takes its volume from <paramref name="music"/> (<see cref="MusicBalance.BossVolume"/>, issue #1229); the file of
-    /// the boss music itself stays as the human accepted it.
+    /// takes its volume from <paramref name="music"/> (<see cref="MusicBalance.BossVolume"/>, issue #1229) and is not
+    /// turned down with the rest (issue #1582).
     /// </summary>
     public static float MusicVolume(MusicTrack track, MusicBalance music) => track switch
     {
@@ -626,12 +675,16 @@ public static class SoundBoard
         // Issue #820: a thrown knife is heard where it sticks, and (issue #822) where it glances off stone.
         Sound<KnifeStuck>(table, StuckKind);
         Sound<KnifeRicocheted>(table, RicochetKind);
+        Sound<AttackDeflected>(table, DeflectKind);
 
         // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
         // the arrival where they land (each event has its own place).
         Sound<TeleporterUnlocked>(table, SoundKind.TeleporterUnlocked);
         Sound<PlayerTeleported>(table, SoundKind.TeleporterDeparture);
         Sound<PlayerArrived>(table, SoundKind.TeleporterArrival);
+        Sound<CryptWardenRingWindUp>(table, SoundKind.CryptWardenRingWindUp);
+        Sound<CryptWardenRingReleased>(table, SoundKind.CryptWardenRingRelease);
+        Sound<CryptWardenRingHealed>(table, SoundKind.CryptWardenRingHeal);
 
         return table.ToImmutableDictionary();
     }
@@ -691,6 +744,11 @@ public static class SoundBoard
 
     private static SoundKind? RicochetKind(KnifeRicocheted ricochet) => Lookup(RicochetKinds, ricochet.Weapon);
 
+    // The scraping glance off stone also for an attack bouncing off a body (issue #1584); a knife's ricochet already
+    // sounds it.
+    private static SoundKind? DeflectKind(AttackDeflected off) =>
+        off.Weapon == WeaponKind.ThrowingKnives ? null : SoundKind.KnifeStoneHit;
+
     private static SoundKind? StuckKind(KnifeStuck stuck) => Lookup(StuckKinds, (stuck.Weapon, stuck.TargetId is not null));
 
     /// <summary>
@@ -721,6 +779,8 @@ public static class SoundBoard
     private static readonly ImmutableDictionary<WeaponKind, SoundKind> ShotKinds =
         new Dictionary<WeaponKind, SoundKind>
         {
+            [WeaponKind.Rifle] = SoundKind.RifleShot,
+            [WeaponKind.Blunderbuss] = SoundKind.BlunderbussShot,
             [WeaponKind.StakeCrossbow] = SoundKind.CrossbowShot,
             [WeaponKind.ThrowingKnives] = SoundKind.KnifeThrow,
         }.ToImmutableDictionary();
@@ -834,19 +894,44 @@ public static class SoundBoard
     public static int ChargeLeadTicks(SoundKind kind) =>
         SimulationClock.SecondsToTicks(ChargeMarkSeconds.GetValueOrDefault(kind));
 
-    /// <summary>How long the level up sound runs (set J-b of issue #1262: 0.96 s with its fade-out), so the skill point sound waits for its end.</summary>
-    public const float LevelUpSoundSeconds = 0.96f;
+    /// <summary>
+    /// How long after the level up's sound the skill point's follows (issue #1333, as the human heard it). A value of its
+    /// own, not the length of the level up's file: the bell of issue #1589 rings on beneath the point.
+    /// </summary>
+    public const float SkillPointDelaySeconds = 0.96f;
 
     /// <summary>
-    /// The sounds that wait before they play (issue #1333): a skill point does not play with the level up but when its sound
-    /// has ended. A kind without an entry plays in the tick of its event. Of several events of one kind within the wait only
-    /// the last counts, so a jump over several levels gives one sequence, not a pile of sounds.
+    /// The sounds that wait before they play (issue #1333): a skill point does not play with the level up but
+    /// <see cref="SkillPointDelaySeconds"/> later. A kind without an entry plays in the tick of its event. Of several events of one kind within the wait only
+    /// the last counts, so a jump over several levels gives one sequence, not a pile of sounds - except for the kinds of
+    /// <see cref="StackingFollowUps"/>.
     /// </summary>
     public static ImmutableDictionary<SoundKind, float> FollowUpDelaySeconds { get; } =
         new Dictionary<SoundKind, float>
         {
-            [SoundKind.SkillPoint] = LevelUpSoundSeconds,
+            [SoundKind.SkillPoint] = SkillPointDelaySeconds,
+            [SoundKind.CryptWardenRingHeal] = RingHealDelaySeconds,
         }.ToImmutableDictionary();
+
+    /// <summary>
+    /// The waiting sounds of which a later event does not take the place of an earlier one (issue #1608): two rings each keep
+    /// their own announcement and their own healing. Those of one tick still play once, the loudest.
+    /// </summary>
+    public static ImmutableHashSet<SoundKind> StackingFollowUps { get; } = [SoundKind.CryptWardenRingWindUp, SoundKind.CryptWardenRingHeal];
+
+    /// <summary>How long after the release the healing sounds (issue #1608): as in the accepted sequence of the listening test of #1332.</summary>
+    public const float RingHealDelaySeconds = 0.45f;
+
+    /// <summary>
+    /// Where in the announcement file of the light ring its swell is at its peak (issue #1608, variant A): 1.2 s. The
+    /// announcement in the game is longer (<see cref="CryptWardenBalance.RingWindUpTime"/>), so the sound starts late enough for
+    /// the peak to fall on the release ("a warning is a clock", audio bible).
+    /// </summary>
+    public const float RingWarningPeakSeconds = 1.2f;
+
+    /// <summary>How many ticks the announcement sound waits, for a ring that goes out <paramref name="ticksToRelease"/> ticks after it starts.</summary>
+    public static int RingWarningDelayTicks(int ticksToRelease) =>
+        Math.Max(0, ticksToRelease - SimulationClock.SecondsToTicks(RingWarningPeakSeconds));
 
     /// <summary>How many ticks the sound of <paramref name="kind"/> waits after its event (<see cref="FollowUpDelaySeconds"/>), rounded up so it never overlaps; 0 plays at once.</summary>
     public static int FollowUpDelayTicks(SoundKind kind) =>
@@ -933,6 +1018,11 @@ public sealed class SoundCues
     // stands still with the world (PlayingChargeFiles).
     private SoundCue? _reveal;
 
+    // The announcement of a light ring that plays (issue #1608) and the crypt wardens it stands for: one voice, so a later
+    // one starts it anew. Stopped when the last of them breaks off; left to ring out when its ring goes out.
+    private SoundCue? _ringWarning;
+    private readonly HashSet<int> _ringWarners = [];
+
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
 
@@ -981,7 +1071,7 @@ public sealed class SoundCues
     }
 
     /// <summary>
-    /// The same with the events as this player hears them: the hits of the axe with its impact (<see cref="HeldBlows"/>, issue #1541).
+    /// The same with the events as this player hears them: the hits of axe and blade with their impact (<see cref="HeldBlows"/>, issue #1541).
     /// <paramref name="blows"/> has read the last tick of <paramref name="world"/>.
     /// </summary>
     public IReadOnlyList<SoundCue> For(GameWorld world, HeldBlows blows, SoundPack pack, SoundListener listener)
@@ -993,13 +1083,18 @@ public sealed class SoundCues
 
     /// <summary>
     /// The charge sounds that play and have not yet reached their end mark (issue #776): the game holds them while the
-    /// world stands still (menu, lost focus), so their thump still falls on the full charge.
+    /// world stands still (menu, lost focus), so their thump still falls on the full charge. The reveal of a chest and the
+    /// announcement of a light ring (issue #1608) stand with the world in the same way.
     /// </summary>
     public IReadOnlyList<string> PlayingChargeFiles =>
         _charges.Values.Where(charge => charge.File is not null).Select(charge => charge.File!)
-            .Concat(_reveal is { } reveal ? [reveal.File] : []).ToList();
+            .Concat(_reveal is { } reveal ? [reveal.File] : [])
+            .Concat(_ringWarning is { } warning ? [warning.File] : []).ToList();
 
-    /// <summary>Stops every charge sound and every reload sound that plays (a new run replaces the world it belonged to) and forgets the plans.</summary>
+    /// <summary>
+    /// Stops every charge sound, reload sound, chest reveal and ring announcement that plays (a new run replaces the world it
+    /// belonged to) and forgets the plans.
+    /// </summary>
     public IReadOnlyList<SoundCue> StopCharges()
     {
         _followUps.Clear();
@@ -1010,6 +1105,9 @@ public sealed class SoundCues
             cues.Add(reveal with { Volume = 0f, Stop = true });
             _reveal = null;
         }
+
+        StopRingWarning(cues);
+        _ringWarners.Clear();
 
         foreach (var playerId in _charges.Keys.ToList())
         {
@@ -1047,8 +1145,12 @@ public sealed class SoundCues
         var mixes = new Dictionary<SoundKind, SoundMix>();
         var kinds = new List<SoundKind>();
         var tick = events.ToList();
+        var cues = new List<SoundCue>();
         foreach (var gameEvent in tick)
         {
+            // In the order of the tick (issue #1608): a ring that breaks off takes back only what was planned before it, so
+            // the announcement it starts anew in the same tick stays.
+            EndRingWarning(gameEvent, cues);
             if (SoundBoard.KindFor(gameEvent) is not { } kind || SoundBoard.IsReplacedIn(gameEvent, tick, pack))
             {
                 continue;
@@ -1061,7 +1163,7 @@ public sealed class SoundCues
             }
 
             PushWaitingBehind(kind, now);
-            if (PlanFollowUp(kind, mix, now))
+            if (PlanFollowUp(gameEvent, kind, mix, now))
             {
                 continue;
             }
@@ -1086,7 +1188,6 @@ public sealed class SoundCues
             }
         }
 
-        var cues = new List<SoundCue>();
         var setsPlayed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var kind in kinds)
         {
@@ -1103,7 +1204,7 @@ public sealed class SoundCues
             }
 
             var mix = mixes[kind];
-            cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.SoundVolume * mix.Volume, mix.Pan));
+            cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.VolumeOf(kind) * mix.Volume, mix.Pan));
         }
 
         AddDueFollowUps(pack, cues);
@@ -1138,26 +1239,34 @@ public sealed class SoundCues
     }
 
     /// <summary>
-    /// Plans <paramref name="kind"/> for later if it has a wait (<see cref="SoundBoard.FollowUpDelaySeconds"/>, issue #1333)
-    /// and returns true then; one that is already planned moves to the new time, so there is never more than one. Out of earshot (no volume) it is never planned.
+    /// Plans <paramref name="kind"/> for later if it has a wait and returns true then. The wait is the kind's
+    /// (<see cref="SoundBoard.FollowUpDelaySeconds"/>, issue #1333); that of a ring's announcement comes from when its ring goes
+    /// out (<see cref="SoundBoard.RingWarningDelayTicks"/>, issue #1608), and it is planned even without one, so that it can be
+    /// broken off. A kind already planned moves to the new time, so there is never more than one, unless it is one of
+    /// <see cref="SoundBoard.StackingFollowUps"/>. Out of earshot (no volume) it is never planned.
     /// </summary>
-    private bool PlanFollowUp(SoundKind kind, SoundMix mix, long now)
+    private bool PlanFollowUp(GameEvent gameEvent, SoundKind kind, SoundMix mix, long now)
     {
-        var delay = SoundBoard.FollowUpDelayTicks(kind);
-        if (delay == 0)
+        var ring = gameEvent as CryptWardenRingWindUp;
+        var delay = ring is null ? SoundBoard.FollowUpDelayTicks(kind) : SoundBoard.RingWarningDelayTicks(ring.TicksToRelease);
+        if (ring is null && delay == 0)
         {
             return false;
         }
 
         // A level up that comes while the point waits starts its own sound: the one point sound moves back behind it.
-        _followUps.RemoveAll(pending => pending.Kind == kind);
-        _followUps.Add(new PendingFollowUp(kind, now + delay, mix));
+        if (!SoundBoard.StackingFollowUps.Contains(kind))
+        {
+            _followUps.RemoveAll(pending => pending.Kind == kind);
+        }
+
+        _followUps.Add(new PendingFollowUp(kind, now + delay, mix, ring?.WardenId));
         return true;
     }
 
     /// <summary>
     /// A level up without a point that comes while the point sound waits starts its own sound (issue #1333): the waiting
-    /// point sound moves back behind the newest level up sound, never over it.
+    /// point sound moves back, so it waits its full time after the newest level up sound.
     /// </summary>
     private void PushWaitingBehind(SoundKind kind, long now)
     {
@@ -1166,7 +1275,7 @@ public sealed class SoundCues
             return;
         }
 
-        var behind = now + (int)Math.Ceiling(SoundBoard.LevelUpSoundSeconds * SimulationClock.TicksPerSecond);
+        var behind = now + SoundBoard.FollowUpDelayTicks(SoundKind.SkillPoint);
         for (var i = 0; i < _followUps.Count; i++)
         {
             if (_followUps[i].Kind == SoundKind.SkillPoint && _followUps[i].DueTick < behind)
@@ -1176,23 +1285,71 @@ public sealed class SoundCues
         }
     }
 
-    /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come, in the order they were planned.</summary>
+    /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come: one per kind, the loudest, in the order they were planned.</summary>
     private void AddDueFollowUps(SoundPack pack, List<SoundCue> cues)
     {
-        foreach (var pending in _followUps.Where(pending => _tick >= pending.DueTick).ToList())
+        var due = _followUps.Where(pending => _tick >= pending.DueTick).ToList();
+        _followUps.RemoveAll(pending => _tick >= pending.DueTick);
+        foreach (var sameKind in due.GroupBy(pending => pending.Kind))
         {
-            _followUps.Remove(pending);
-            var files = pack.Variants(pending.Kind);
-            if (!files.IsEmpty)
+            var files = pack.Variants(sameKind.Key);
+            if (files.IsEmpty)
             {
-                cues.Add(new SoundCue(
-                    pending.Kind, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.SoundVolume * pending.Mix.Volume, pending.Mix.Pan));
+                continue;
+            }
+
+            var mix = sameKind.MaxBy(pending => pending.Mix.Volume).Mix;
+            var cue = new SoundCue(
+                sameKind.Key, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.VolumeOf(sameKind.Key) * mix.Volume, mix.Pan);
+            cues.Add(cue);
+            if (sameKind.Key == SoundKind.CryptWardenRingWindUp)
+            {
+                // The one voice starts anew, but the ones it rang for already still announce: it stands for them too.
+                _ringWarning = cue;
+                _ringWarners.UnionWith(sameKind.Select(pending => pending.WardenId!.Value));
             }
         }
     }
 
-    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays.</summary>
-    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix);
+    /// <summary>
+    /// The end of a ring announcement (issue #1608), if <paramref name="gameEvent"/> is one. A warden that breaks off (stun,
+    /// lost target) or dies takes its announcement with it: a waiting one is dropped, a playing one stopped once no warden
+    /// it stands for still announces. A ring that goes out leaves the sound to ring out.
+    /// </summary>
+    private void EndRingWarning(GameEvent gameEvent, List<SoundCue> cues)
+    {
+        switch (gameEvent)
+        {
+            case CryptWardenRingBroken broken when ForgetRingWarner(broken.WardenId):
+                StopRingWarning(cues);
+                break;
+            case CryptWardenDied died when ForgetRingWarner(died.WardenId):
+                StopRingWarning(cues);
+                break;
+            case CryptWardenRingReleased released when ForgetRingWarner(released.WardenId):
+                _ringWarning = null;
+                break;
+        }
+    }
+
+    // Drops what waits for warden `wardenId` and takes it off the announcement that plays. True if it was the last one of those.
+    private bool ForgetRingWarner(int wardenId)
+    {
+        _followUps.RemoveAll(pending => pending.WardenId == wardenId);
+        return _ringWarners.Remove(wardenId) && _ringWarners.Count == 0;
+    }
+
+    private void StopRingWarning(List<SoundCue> cues)
+    {
+        if (_ringWarning is { } warning)
+        {
+            cues.Add(warning with { Volume = 0f, Stop = true });
+            _ringWarning = null;
+        }
+    }
+
+    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays; <paramref name="WardenId"/> the crypt warden whose ring announcement it is (issue #1608), if it is one.</summary>
+    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix, int? WardenId);
 
     /// <summary>
     /// The charge sounds (<see cref="SoundBoard.ChargeKinds"/>, issue #776): a <see cref="MeleeChargeStarted"/> plans
@@ -1219,6 +1376,9 @@ public sealed class SoundCues
                     // The charge stays short of full in this hold: no thump may say "full".
                     EndCharge(stalled.PlayerId, cues);
                     break;
+                case MeleeChargeDropped dropped:
+                    EndCharge(dropped.PlayerId, cues);
+                    break;
                 case PlayerDied died:
                     EndCharge(died.PlayerId, cues);
                     break;
@@ -1237,7 +1397,7 @@ public sealed class SoundCues
                 }
 
                 var file = files[NextVariant(string.Join('|', files), files.Length)];
-                cues.Add(new SoundCue(charge.Kind, file, SoundBoard.SoundVolume * charge.Mix.Volume, charge.Mix.Pan));
+                cues.Add(new SoundCue(charge.Kind, file, SoundBoard.VolumeOf(charge.Kind) * charge.Mix.Volume, charge.Mix.Pan));
                 _charges[playerId] = charge with { File = file };
             }
             else if (charge.File is not null && _tick >= charge.MarkTick)
@@ -1325,7 +1485,7 @@ public sealed class SoundCues
     {
         ArgumentNullException.ThrowIfNull(pack);
         var files = pack.Variants(kind);
-        return files.IsEmpty ? [] : [new SoundCue(kind, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.SoundVolume)];
+        return files.IsEmpty ? [] : [new SoundCue(kind, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.VolumeOf(kind))];
     }
 
     /// <summary>True if <paramref name="kind"/> played less than its <see cref="SoundBoard.MinimumGap"/> ago.</summary>

@@ -144,6 +144,12 @@ public class SleeveNearPlaneTests
     // Keeps the part of a convex polygon where inside(point) >= 0 (Sutherland-Hodgman); inside must be linear.
     private static Vector3[] Clip(Vector3[] polygon, Func<Vector3, float> inside)
     {
+        // Wholly inside, as most are: the same polygon, without building a list (issue #1620).
+        if (Array.TrueForAll(polygon, point => inside(point) >= 0f))
+        {
+            return polygon;
+        }
+
         var kept = new List<Vector3>();
         for (var i = 0; i < polygon.Length; i++)
         {

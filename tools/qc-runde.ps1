@@ -35,6 +35,7 @@ param(
     [string]$SicherungsZiel = '',
     [switch]$OhneSicherung
 )
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'qc-runde.lib.ps1')

@@ -15,9 +15,8 @@ Nach dem Titelbildschirm stehst du am Anfang des Rundgangs. Dazu passt nur `--lo
 | Taste | Wirkung |
 |---|---|
 | **L** | Schilder aus- und einblenden |
-| **K** | Klangpaket wechseln (wie im Spiel) |
 | **N** | Ton und Musik stumm |
-| **1 / 2 / 3**, Mausrad | Pistole, Gewehr, Donnerbüchse; die Keule liegt im Inventar (**G**) |
+| **1 / 2 / 3**, Mausrad | Pistole, Gewehr, Donnerbüchse; die Keule liegt wie die übrigen Waffen aus (**F** tauscht sie gegen die Klinge) |
 | **F** | Türen und Kisten öffnen; die verschlossene Tür braucht den Schlüssel, der vor ihr liegt |
 
 ## Was zu sehen ist

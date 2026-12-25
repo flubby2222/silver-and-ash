@@ -38,22 +38,22 @@ public static class LifeBar
     /// </summary>
     public const int ReferenceLife = 100;
 
-    /// <summary>The length of the bar, caps included, at <see cref="ReferenceLife"/>.</summary>
-    public const int ReferenceLength = 100;
+    /// <summary>The length of the bar, caps included, at <see cref="ReferenceLife"/> (lance of issue #1630: its glass starts under the shield).</summary>
+    public const int ReferenceLength = 144;
 
     /// <summary>
     /// How many columns the bar grows when the highest health grows by a factor of e (issue #973): the length is
     /// <see cref="ReferenceLength"/> plus this times the natural logarithm of the health over <see cref="ReferenceLife"/>, so every
     /// upgrade lengthens the bar less than the one before.
     /// </summary>
-    public const float GrowthPerLogStep = 120f;
+    public const float GrowthPerLogStep = 70.2f;
 
     /// <summary>
     /// The longest the bar ever gets, caps included, whatever the highest health is (issue #973). Chosen so that the
     /// boss bar stays in the middle of the narrowest canvas next to the longest life bar (tested in HudLayoutTests) and
     /// above the length at the highest health a run can reach (tested in LifeBarTests).
     /// </summary>
-    public const int LongestLength = 205;
+    public const int LongestLength = 204;
 
     /// <summary>
     /// The life bar of a player with the highest health <paramref name="maxLife"/> and <paramref name="life"/> of it left

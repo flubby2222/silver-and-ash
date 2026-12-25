@@ -72,7 +72,7 @@ internal static class WeaponRestScenes
         };
     }
 
-    // The place a weapon takes in the hand's bag: the first holds the pistol, the crossbow and the knives replace it.
+    // The ranged place a weapon takes: the first holds the pistol, the crossbow and the knives replace it.
     private static int SlotOf(WeaponKind kind) => kind switch
     {
         WeaponKind.Rifle => 1,
