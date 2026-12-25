@@ -10,10 +10,11 @@ z. B. den Jaeger. Die Reihenfolge der Zeilen ist die der Videos (Vorher oben). Z
 --diagramm (Runde 9t): letzte Zeile = Windkurve (tools/steam/windkurve.py, Schalter ohne --, mit ; getrennt) ueber die Breite der Bildzeilen;
 die Zeit ist so gelegt, dass jede Bildspalte ueber ihrer Marke steht (Mitte der Kachel), die Kurve laeuft periodisch ueber --dauer.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import os
 import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,7 +30,7 @@ for i in range(1, len(a), 2):
 videos = opt["videos"].split(",")
 zeiten = [float(t) for t in opt["zeiten"].split(",")]
 sk, ab = int(opt["skala"]), int(opt["abstand"])
-tmp = tempfile.mkdtemp(prefix="streifen_")
+tmp = arbeitsordner.neu("streifen_")
 zeilen = []
 for v in videos:
     bilder = []

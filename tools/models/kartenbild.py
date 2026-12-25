@@ -22,6 +22,8 @@ Ablauf: Workbench-Render (ohne Glaettung) mit festem Licht -> Kasten-Mittel auf 
 Fenstergroesse 126 x 44 = Bildfenster der Karte (GearLayout.CardWidth - 2 * (Inset - 2), PictureHeight); --faktor 2 rechnet
 doppelt so fein (fuer den x2-Atlas). Zwei Laeufe liefern bitgleiche Dateien.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse, json, math, os, sys, tempfile
 import numpy as np
 import bpy
@@ -47,7 +49,7 @@ TABELLE = [
     # Gegenstaende (ItemKind), Issue #1345 Teil 2: Modelle assets/models/item_*.glb (Bau: tools/models/gegenstaende_bauen.sh), Sichten = die angenommenen
     dict(name="HuntersBoots", modell="item_hunters_boots", ansicht="frei", az=-18, el=12, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
     dict(name="IronFlask", modell="item_iron_flask", ansicht="seite", drehung=60),
-    dict(name="SilverRosary", modell="item_silver_rosary", ansicht="front"),
+    dict(name="SilverRosary", modell="item_silver_rosary", ansicht="front", drehung=90),  # haengt im Modell aufrecht (#1588), im breiten Fenster quer
     dict(name="QuickdrawHolster", modell="item_quickdraw_holster", ansicht="frei", az=0, el=0, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"], drehung=55),
     dict(name="BladeParry", modell="item_parry_shield", ansicht="frei", az=85, el=10, hell=.5, spreizen=None, reihen=["Eisen", "Holz", "Messing/Gold"]),
     dict(name="HuntersEye", modell="item_hunters_eye", ansicht="front"),
