@@ -112,6 +112,6 @@ public class TierColourSourceTests
         // Not colours of a tier: the blood red ramp of the level up window and the fresh blood of a life bar share
         // steps of the palette's blood red row with the Vampiric colour.
         Assert.True(files.Count > 100, $"Only {files.Count} source files were read.");
-        Assert.Equal(["BoonWindow.cs", "EnemyLifeBarView.cs", "GhoulViews.cs", "TierLooks.cs"], copies);
+        Assert.Equal(["BoonWindow.cs", "GhoulViews.cs", "NormalLifeBarShape.cs", "TierLooks.cs"], copies);
     }
 }
