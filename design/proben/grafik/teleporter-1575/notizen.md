@@ -90,3 +90,5 @@ Urteil vom 2026-12-25 zu B „Spiegelkreis“, wörtlich: „b“. Eingebaut mit
 lädt. Die Filme, die HD-Ansichten und die Modelle von A liegen weiter auf dem Branch `chore/teleporter-modell-probe-1575` (Stand 05a30d26); hier
 stehen die Skripte, die Modelle von B und die Bilder, auf die sich das Urteil bezieht. Die Zahlen oben gelten für die Probe mit starren Flammen
 (872 Dreiecke); im Spiel sind es 698.
+
+Bilder vom Einbau: `ansichten/einbau_nah.png`, `ansichten/einbau_fern.png`, `ansichten/einbau_vorher_nachher.png`.
