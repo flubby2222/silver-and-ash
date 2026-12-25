@@ -29,7 +29,7 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen und Ge
 - Combo (#1593): Treffer mit beiden Händen im Wechsel geben je Kill mehr Erfahrung, in drei Stufen ([Waffen](waffen.md#kombo-beider-hände-ist-so)). Combo und Mehrfach-Kill werden nicht addiert, der höhere Bonus gilt; sind beide gleich, meldet das Spiel den Mehrfach-Kill.
 - Stufenaufstieg: Der Überschuss bleibt erhalten; mehrere Stufen auf einmal sind möglich. Die Kosten je Stufe stehen in `balance:experience.levelCosts` (je Eintrag gilt ab seiner Stufe, bis der nächste beginnt).
 - Jeder Aufstieg legt ein Angebot von `balance:boons.offered` verschiedenen Boni an; im Spiel öffnet man es mit X (siehe [Bedienung](bedienung.md)); die Welt läuft währenddessen weiter ([GameWorld.Tick](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Kommentar vor `ChooseBoon` in [GameWorld.Tick.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Tick.cs)).
-- Die vier Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl) und Erfahrung (`balance:boons.experience`). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
+- Die fünf Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl), Erfahrung (`balance:boons.experience`) und Krit-Schaden (`balance:boons.critDamage` je Wahl auf den Grundwert `balance:player.critDamage`, wirkt nur auf Kopftreffer; im Spiel „Precision“). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
 - Fertigkeitspunkte: ein Punkt je `balance:skills.levelsPerPoint` Stufen (`GainSkillPointAt`). Wofür man sie ausgibt: ungeprüft.
 
 ## Truhen (ist so)
@@ -70,7 +70,7 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 | Silver Rosary | Rare | ein Kill des Trägers heilt (`Player.HealByKill`), `balance:items.silverRosaryHeal` |
 | Quickdraw Holster | Rare | Nachladen kürzer, `balance:items.quickdrawHolsterReload` |
 | Parry Shield | Epic | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
-| Hunter's Eye | Epic | Kopftreffer mehr Schaden, `balance:items.huntersEyeHeadshot` |
+| Hunter's Eye | Epic | Mehr Krit-Schaden bei Kopftreffern, `balance:items.huntersEyeCritDamage` |
 | Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
 

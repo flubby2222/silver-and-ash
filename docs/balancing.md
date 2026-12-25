@@ -876,7 +876,7 @@ Jedes Ziel sagt, wofür es da ist und woran man es misst. **„vorläufig“** =
 | Keule | Langsamer, schwerer Schlag mit Rückstoß: hält Gegner auf Abstand. Beleg: 2 Treffer je Ghul. | Berechnung 91 Schaden/s; kein Bot-Modus | vorläufig |
 | Jägeraxt | Breiter Bogen (150°) gegen Gruppen, dafür langsam. Beleg: Bot räumt so viel wie die Klinge. | Bot 3,0 (Mittel 3,11, Streuung 0,88); Berechnung 100 Schaden/s | vorläufig |
 | Peitsche | Reichweite (6) und Heranziehen statt Wucht. Beleg: Bot knapp unter der Klinge (er zieht nicht), Effekt etwa alle 3,5 s. | Bot 2,5 (Mittel 2,56); Berechnung 64 Schaden/s, 0,29 Effekte/s | vorläufig |
-| Pistole | Startwaffe auf Distanz: Kopfschuss lohnt (x3), Nachladen kostet. Beleg: Bot räumt weniger als die Nahkämpfer. | Bot 2,0 (Mittel 2,30, Streuung 1,13); Berechnung 50 Schaden/s | vorläufig |
+| Pistole | Startwaffe auf Distanz: Kopfschuss lohnt (seit #1551: Krit-Schaden 150 %, vorher x3), Nachladen kostet. Beleg: Bot räumt weniger als die Nahkämpfer. | Bot 2,0 (Mittel 2,30, Streuung 1,13); Berechnung 50 Schaden/s | vorläufig |
 | Gewehr | Genauer, langsamer Schuss mit Durchschlag; Kopfschuss tötet einen Ghul. Betäubung löst aus und ist erkennbar. | Berechnung 57 Schaden/s, 0,11 Effekte/s; Tester: 16 m unverändert 0,161 | Stun erkennbar: Urteil des Menschen zum Bild (#884, 2026-11-30), kein Urteil über Stärke oder Häufigkeit; Stärke vorläufig |
 | Donnerbüchse | Starke Waffe auf kurze Distanz; **der Effekt gilt je Kugel**, das ist gewollt („ein Bonus für eine Donnerbüchse mit Effekt“, Mensch, 2026-11-30). Beleg: Tester-Zahlen unten. | Effekt je Schuss 0,43 bei 4 m, 0,30 bei 6 m, im Nahbereich bis 0,77 (neun Kugeln, 1−0,85⁹); Berechnung etwa 0,24 Effekte/s bei 4 m | Kugelregel: Urteil des Menschen; Stärke vorläufig |
 | Pflockarmbrust | Seltene Waffe: ein Schuss, hoher Schaden, Durchschlag durch eine Reihe. Beleg: tötet einen Ghul mit einem Treffer. | Bot 2,0 (Mittel 2,10, Streuung 1,21), der Bot reiht keine Gegner auf; Berechnung 33 Schaden/s mal Reihe | vorläufig |
@@ -890,7 +890,7 @@ Jedes Ziel sagt, wofür es da ist und woran man es misst. **„vorläufig“** =
 | Silberrosenkranz | Jede Tötung heilt 3: belohnt Rudelkämpfe. Beleg: Berechnung etwa 290 Heilung je Ebene bei 97 Gegnern. | Wert aus ADR 0005 (Wert des Menschen) | Wert: Entscheidung des Menschen; Ziel vorläufig |
 | Schnellzieh-Holster | Fernwaffen laden 30 % schneller: Waffenwahl für Schützen. Beleg: Nachladezeit mal 0,7 (Berechnung). | **nicht gemessen** | vorläufig |
 | Klingenparade | Nahkampf zerschlägt Blutbolzen: ein Gegenmittel gegen Fernangriffe. Beleg: Test, kein Report. | **nicht gemessen** | vorläufig |
-| Jägerauge | Kopfschüsse 50 % stärker: belohnt Zielen. Beleg: Berechnung (Pistole x3 wird x4,5). | **nicht gemessen** | vorläufig |
+| Jägerauge | +50 Prozentpunkte Krit-Schaden bei Kopftreffern (#1551): belohnt Zielen. Beleg: Berechnung (150 % wird 200 %). | **nicht gemessen** | vorläufig |
 | Blutegel (Item) | Heilt 5 % des ausgeteilten Schadens: soll Heilung bringen, ohne die Fläschchen zu ersetzen. Beleg: Berechnung 5 % von etwa 12 768 = etwa 640 Leben je Ebene, wenn von Anfang an getragen. | **Offen:** das ist mehr als doppelt so viel wie die Fläschchen (285) | vorläufig |
 | Aschenherz | Einmal Tod abwenden (30 Leben): ein Sicherheitsnetz. Beleg: Test, kein Report. | **nicht gemessen** | vorläufig |
 | Blutfläschchen | Hauptquelle der Heilung: 30 Leben, im Schnitt etwa das Dreifache des Maximums je Ebene. Beleg: Report „Healed / max health“. | 2,85 | vorläufig |
@@ -989,7 +989,7 @@ Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen 
 | `throwingKnives.magazineSize` | – | 3 (**vorläufig**) | eine Hand voll Messer; wer nicht vorhält, hat zwei weitere Würfe, bevor nachgeladen wird |
 | `throwingKnives.reloadTime` | – | 2 s (**vorläufig**) | zwischen Donnerbüchse (1,8 s) und Gewehr (2,5 s); deutlich unter der Armbrust (3 s), weil drei Würfe mit Flugzeit schon langsam sind |
 | `throwingKnives.range` | – | 40 m (**vorläufig**) | so weit fliegt ein Messer, dann ist es weg (1,3 s Flug). Unter Armbrust (60 m) und Gewehr (80 m): auf diese Entfernung trifft man ein bewegtes Ziel ohnehin kaum |
-| `throwingKnives.headshotMultiplier` | – | 2 (**vorläufig**) | wie die Armbrust; Gorms Kopf zählt wie bei jeder Fernwaffe |
+| `throwingKnives.headshotMultiplier` | – | 2 (**vorläufig**; mit #1551 entfallen) | wie die Armbrust; Gorms Kopf zählt wie bei jeder Fernwaffe |
 | `throwingKnives.pierce` | – | 0, fest | ein Messer bleibt im ersten Treffer stecken. Ein Wert über 0 wird abgelehnt |
 | `throwingKnives.pellets` / `spread` | – | 1 / 0 | ein Messer je Wurf, gerade aus |
 | `knifeFlight.stuckMax` | – | 24 (**vorläufig**) | so viele Messer bleiben in Wänden und Körpern stecken; beim nächsten verschwindet das älteste. Wirkt erst mit der Darstellung (Teil 2) |
@@ -1012,7 +1012,7 @@ Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen 
 | `stakeCrossbow.reloadTime` | – | 3 s (**vorläufig**) | „langsam“ aus dem Issue: langsamer als jede andere Fernwaffe (Gewehr 2,5 s, Donnerbüchse 1,8 s) |
 | `stakeCrossbow.cooldown` | – | 0,5 s (**vorläufig**) | wirkt kaum, weil nach jedem Schuss nachgeladen wird; wie die Donnerbüchse, die auch nur einen Schuss hält |
 | `stakeCrossbow.range` | – | 60 m (**vorläufig**) | weit wie für lange Gänge, aber unter dem Gewehr (80 m), das die Waffe für gezielte Fernschüsse bleibt |
-| `stakeCrossbow.headshotMultiplier` | – | 2 (**vorläufig**) | weniger als das Gewehr (3), weil der Pflock schon den Körper durchschlägt; Gorms Kopf zählt wie bei jeder Fernwaffe |
+| `stakeCrossbow.headshotMultiplier` | – | 2 (**vorläufig**; mit #1551 entfallen) | weniger als das Gewehr (3), weil der Pflock schon den Körper durchschlägt; Gorms Kopf zählt wie bei jeder Fernwaffe |
 | `stakeCrossbow.pellets` / `spread` | – | 1 / 0 | ein Pflock, gerade aus |
 
 `damage`, `pierce` und `spread` dürfen 0 sein, aber nicht negativ; `spread` höchstens 90. Alle anderen Werte müssen größer als 0 sein. Sonst warnt der Lader und nimmt den Standardwert.
@@ -1027,12 +1027,12 @@ Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen 
 
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
-| `items.huntersEyeHeadshot` | – | 0,5 = Kopftreffer +50 % | Wert aus dem Issue. Er multipliziert zusätzlich zum Kopfbonus der Waffe und gilt auch an Gorms Kopf (**vorläufig**). |
+| `items.huntersEyeCritDamage` (bis #1551 `huntersEyeHeadshot`) | – | 0,5 = +50 Prozentpunkte | Wert aus dem Issue. Er wird seit #1551 zum Krit-Schaden addiert (vorher mit dem Kopfbonus malgenommen) und gilt auch an Gorms Kopf (**vorläufig**). |
 | `items.leech.share` | – | 0,05 = 5 % des Schadens heilen | Wert aus dem Issue. Gleicher Weg wie der Waffeneffekt Leech (2,5 %); Bruchteile sammeln sich gemeinsam. Jeder gezählte Treffer heilt, auch Brennpulse und jede Kugel der Donnerbüchse (**vorläufig**). |
 | `items.ashenHeartHealth` | – | 30 Leben nach der Rettung | Wert aus dem Issue, höchstens das Höchstleben |
 | Parry Shield | – | kein Wert | Der Hieb zerschlägt jeden Blutbolzen im Kegel der Waffe (Reichweite und Winkel der Waffe). |
 
-`huntersEyeHeadshot` und `leech.share` dürfen 0 sein, aber nicht negativ; `leech.share` höchstens 1. `ashenHeartHealth` muss mindestens 1 sein. Sonst warnt der Lader und nimmt den Standardwert.
+`huntersEyeCritDamage` und `leech.share` dürfen 0 sein, aber nicht negativ; `leech.share` höchstens 1. `ashenHeartHealth` muss mindestens 1 sein. Sonst warnt der Lader und nimmt den Standardwert.
 
 **Report und Bot-Läufe:** für diesen Schritt nicht gelaufen. Kein Bot-Modus nimmt Items.
 
@@ -1513,3 +1513,29 @@ Balance-Report über die Seeds 1 bis 200 (alle Kisten geöffnet, Gorm getötet):
 | Ebenen ohne Kiste | 0 von 200 | 0 von 200 |
 
 **Schwäche:** Mit den Standardwerten hat jede Ebene gleich viele Kisten (zwei Schatzräume mit je einer und ein Geheimraum) und damit gleich viele Stücke. Mehr Streuung gäbe `treasureChestsMax`; ab der vierten Kiste deckelt aber `loot.piecesPerLevelMax` die Stücke, und eine Kiste mit Common-Inhalt bliebe leer.
+
+## Krit-Schaden statt Kopf-Faktoren (#1551, vorläufig)
+
+Seit #1551 haben die Waffen keine eigenen Kopf-Faktoren mehr (`headshotMultiplier`, `gorm.headMultiplier` entfallen). Ein Kopftreffer macht den Krit-Schaden des angreifenden Spielers: `player.critDamage` 1,5, plus `boons.critDamage` 0,25 je Boon „Precision“, plus `items.huntersEyeCritDamage` 0,5 mit Hunter's Eye – addiert, einmal angewandt, einmal gerundet. Alle Werte vorläufig.
+
+**Schaden je Kopftreffer** (ohne Schadens-Boon; Donnerbüchse je Kugel):
+
+| Waffe | Körper | Kopf vorher | Kopf 0 / 1 / 3 Boons | mit Hunter's Eye vorher → nachher |
+|---|---|---|---|---|
+| Pistole | 35 | 105 | 53 / 61 / 79 | 158 → 70 |
+| Gewehr | 80 | 240 | 120 / 140 / 180 | 360 → 160 |
+| Armbrust | 180 | 360 | 270 / 315 / 405 | 540 → 360 |
+| Wurfmesser | 90 | 180 | 135 / 158 / 203 | 270 → 180 |
+| Donnerbüchse | 12 | 12 | 18 / 21 / 27 | 18 → 24 |
+
+**Kopftreffer bis zum Tod**, je Zelle: vorher → nachher mit 0 / 1 / 3 Boons:
+
+| Waffe | Ghul (100) | Starker Ghul (250) | Gruftwächter (300, von hinten) | Gorm (3600) |
+|---|---|---|---|---|
+| Pistole | 1 → 2 / 2 / 2 | 3 → 5 / 5 / 4 | 3 → 6 / 5 / 4 | 68 → 68 / 60 / 46 |
+| Gewehr | 1 → 1 / 1 / 1 | 2 → 3 / 2 / 2 | 2 → 3 / 3 / 2 | 30 → 30 / 26 / 20 |
+| Armbrust | 1 → 1 / 1 / 1 | 1 → 1 / 1 / 1 | 1 → 2 / 1 / 1 | 14 → 14 / 12 / 9 |
+| Wurfmesser | 1 → 1 / 1 / 1 | 2 → 2 / 2 / 2 | 2 → 3 / 2 / 2 | 27 → 27 / 23 / 18 |
+| Donnerbüchse (alle 9 Kugeln am Kopf) | 1 → 1 / 1 / 1 | 3 → 2 / 2 / 2 | 3 → 2 / 2 / 2 | 23 → 23 / 20 / 15 |
+
+Gorm bleibt ohne Boons genau gleich (vorher ×1,5 auf seinem Kopf, jetzt ×1,5 über den Spielerwert). Am stärksten trifft die Änderung die Pistole (Ghul zwei statt ein Kopftreffer, so gewollt) und Hunter's Eye, das vorher mit dem Kopf-Faktor malgenommen wurde.
