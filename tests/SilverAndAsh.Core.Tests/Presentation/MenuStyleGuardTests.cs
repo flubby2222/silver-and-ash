@@ -24,6 +24,9 @@ public class MenuStyleGuardTests
         (Frame, new(@"\bRaylib\.Draw(Rectangle|Triangle|Poly|Circle|Line|Ring|Ellipse)\w*\s*\(|\bRelievoFrame\.\w+\s*\(")),
         (Font, new(@"\bPixelText\.Draw\w*\s*\(|\bRaylib\.(DrawText|LoadFont)\w*\s*\(")),
         (Colour, new(@"\bnew\s+Color\s*\(|\bnew\s*\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*[,)]|\bColor\.(?!White\b|Blank\b)[A-Z]\w*")),
+
+        // A colour made from another one: faded, or copied with a channel changed.
+        (Colour, new(@"\bRaylib\.(Fade|ColorAlpha)\s*\(|\bwith\s*\{[^{}]*\b[RGBA]\s*=")),
     ];
 
     // The one place that does draw: the Bausteine themselves. A new Baustein is added here, not in a window.
@@ -45,7 +48,7 @@ public class MenuStyleGuardTests
         ("Rendering/BoonWindow.cs", Frame, 9, OldBoons),
         ("Rendering/BoonWindow.cs", Colour, 26, OldBoons),
         ("Rendering/InventoryWindow.cs", Frame, 3, Shrine),
-        ("Rendering/InventoryWindow.cs", Colour, 5, Shrine),
+        ("Rendering/InventoryWindow.cs", Colour, 3, Shrine),
         ("Rendering/TravelWindow.cs", Frame, 11, Map),
         ("Rendering/TravelWindow.cs", Colour, 9, Map),
         ("Rendering/MapView.cs", Frame, 23, OldMap),
@@ -65,18 +68,39 @@ public class MenuStyleGuardTests
         ("ScreenPainter.cs", Colour, 1, Debug),
     ];
 
+    // Exactly the listed number: more is a new offence, and with fewer the exception has to come down too, so it cannot
+    // be filled up again later.
     [Fact]
     public void No_window_draws_a_frame_a_font_or_a_colour_of_its_own()
     {
-        var offences = WindowFiles()
+        var found = WindowFiles()
             .Where(window => window.File != Bausteine)
             .SelectMany(window => Own(window.Code).Select(own => (window.File, own.Kind, own.Count)))
-            .Where(found => found.Count > Allowed(found.File, found.Kind))
-            .Select(found => $"{found.File}: {found.Count} x own {found.Kind} (allowed {Allowed(found.File, found.Kind)})")
+            .ToList();
+        var offences = found.Select(own => (own.File, own.Kind))
+            .Union(Exceptions.Select(exception => (exception.File, exception.Kind)))
+            .Select(key => Offence(
+                key.File,
+                key.Kind,
+                found.Where(own => own.File == key.File && own.Kind == key.Kind).Sum(own => own.Count),
+                Allowed(key.File, key.Kind)))
+            .OfType<string>()
             .ToList();
 
         Assert.True(offences.Count == 0,
             "Windows are drawn with MenuArt and the Bausteine (docs/design/neue-menues.md):\n" + string.Join('\n', offences));
+    }
+
+    [Theory]
+    [InlineData(3, 3, null)]
+    [InlineData(0, 0, null)]
+    [InlineData(4, 3, "A.cs: 4 x own colour (allowed 3)")]
+    [InlineData(1, 0, "A.cs: 1 x own colour (allowed 0)")]
+    [InlineData(2, 3, "A.cs: 2 x own colour, lower the exception from 3 to 2")]
+    [InlineData(0, 3, "A.cs: 0 x own colour, remove the exception")]
+    public void An_exception_holds_for_exactly_its_number(int found, int allowed, string? offence)
+    {
+        Assert.Equal(offence, Offence("A.cs", Colour, found, allowed));
     }
 
     [Fact]
@@ -117,6 +141,10 @@ public class MenuStyleGuardTests
     [InlineData("var edge = new Color(1, 2, 3, 255);", Colour)]
     [InlineData("private static readonly Color Edge = new(1, 2, 3, 255);", Colour)]
     [InlineData("var edge = Color.Gold;", Colour)]
+    [InlineData("var faint = Raylib.Fade(tier, .5f);", Colour)]
+    [InlineData("var faint = Raylib.ColorAlpha(tier, .5f);", Colour)]
+    [InlineData("var faint = MenuArt.Veil with { A = 80 };", Colour)]
+    [InlineData("var faint = tier with\n{\n    R = 200,\n    A = 80,\n};", Colour)]
     public void A_frame_font_or_colour_of_its_own_is_found(string line, string kind)
     {
         Assert.Equal([(kind, 1)], Own(line));
@@ -128,6 +156,8 @@ public class MenuStyleGuardTests
     [InlineData("var tier = TierColours.Of(piece.Tier, seconds); var x = MenuArt.ColorOf(text.Color);")]
     [InlineData("MenuArt.Shade(MenuArt.Veil); // Raylib.DrawRectangle(0, 0, 1, 1, Color.Red);")]
     [InlineData("var title = \"PixelText.Draw new Color(\";")]
+    [InlineData("MenuArt.DrawText(spot.Name with { Color = MenuTextColor.Selected });")]
+    [InlineData("var changed = settings with { FullScreen = true };")]
     public void The_Bausteine_and_comments_are_no_offence(string line)
     {
         Assert.Empty(Own(line));
@@ -146,13 +176,31 @@ public class MenuStyleGuardTests
     private static int Allowed(string file, string kind) =>
         Exceptions.Where(exception => exception.File == file && exception.Kind == kind).Sum(exception => exception.Count);
 
+    // What is wrong with `found` own things of a kind where `allowed` are listed, or null if it is exactly that many.
+    private static string? Offence(string file, string kind, int found, int allowed)
+    {
+        if (found == allowed)
+        {
+            return null;
+        }
+
+        if (found > allowed)
+        {
+            return $"{file}: {found} x own {kind} (allowed {allowed})";
+        }
+
+        var todo = found == 0 ? "remove the exception" : $"lower the exception from {allowed} to {found}";
+        return $"{file}: {found} x own {kind}, {todo}";
+    }
+
     private static bool IsWindow(string file, string code) => WindowName.IsMatch(file) || WindowCode.IsMatch(code);
 
     private static IEnumerable<(string Kind, int Count)> Own(string source)
     {
         var code = CSharpStringLiterals.CodeOf(source);
         return Patterns
-            .Select(pattern => (pattern.Kind, Count: pattern.Own.Matches(code).Count))
+            .GroupBy(pattern => pattern.Kind)
+            .Select(kind => (Kind: kind.Key, Count: kind.Sum(pattern => pattern.Own.Matches(code).Count)))
             .Where(found => found.Count > 0)
             .ToList();
     }

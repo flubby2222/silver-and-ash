@@ -20,7 +20,7 @@ Maße stehen im Code; hier steht nur, wo.
 | Rahmen | nur `TafelParts`: dunkler Grund, Silberfassung, Nieten an den Ecken und auf langen Seiten | `TafelParts.RivetSpacing` (= `TEILUNG` in `tools/design/metall.py`) |
 | Kopf und Linie | Überschrift 3-fach in der Hauptfarbe, darunter die Silberlinie mit Spitzen | `Blocks.Heading`, `MenuLayout.RuleBelowHeading`, Linie `RuleWidth`×`RuleThickness` |
 | Schrift | Pixelschrift „Kapitell“ mit Schatten: Überschrift 3-fach, Einträge und Zwischenüberschriften 2-fach, Werte und Hinweise 1-fach | `MenuArt.DrawText` |
-| Farben | nur `MenuTextColor` (Haupt, zweite, Gold, gedämpft) und die Stufenfarben; **Gold nur für die Auswahl**; Schleier über dem Spiel `MenuArt.Veil` | `menu_parts.json`, `TierColours` |
+| Farben | nur `MenuTextColor` (Haupt, zweite, Gold, gedämpft) und die Stufenfarben; **wofür Gold steht**, sagt der Satz unter der Tabelle; Schleier über dem Spiel `MenuArt.Veil` | `menu_parts.json`, `TierColours` |
 | Lanze | goldene Lanze um den gewählten Eintrag; niedrige Zeilen nehmen von selbst die kleine | `MenuParts.Cursor`, `CursorHeight`, `ListWidth` |
 | Abstände | Einträge im Abstand des Pausenmenüs (Titel weiter), Hinweis 1-fach über der Unterkante | `ListPitch`, `RowPitch`, `HintAboveBottom` |
 | Nischen | 4 × 2 in Sicht; Gold für gewählt, benutzt oder unter dem Zeiger; Bild mittig auf ganzen Pixeln | `MenuLayout.NicheGrid`, `ItemColumns`, `ItemRowsShown`, `ItemPicture` (Gegenstände), `NichePicture` (Hände); Teile `niche_bag` (trotz des Namens die Nische der Gegenstände), `niche_hand` |
@@ -28,6 +28,12 @@ Maße stehen im Code; hier steht nur, wo.
 | Klicken | Zeiger wählt erst, wenn er sich bewegt; Linksklick, Enter oder Leertaste löst aus; Auf/Ab läuft um; Links/Rechts stellt Werte; Esc schließt. Über dem laufenden Spiel zählt ein Klick erst nach der Wartezeit | `MenuView.Update`, `BoonWindow.ClickDelaySeconds` |
 | Blättern | Mausrad nur über der Liste, eine Zeile je Raste, am Ende Schluss; Leiste nur, wenn nicht alles in Sicht ist | `MenuLayout.TurnItems`, `ScrollItems`, `ScrollBar` |
 | Klang | Menüklick bei Wechsel und Auswahl | `MenuView.Clicked` |
+
+**Gold** (`MenuTextColor.Selected`, Lanze, `*_gold`-Teile) zeigt das Gewählte und Aktive – gewählter Eintrag, offener Reiter, geltender Wert einer Auswahl, Nische unter dem Zeiger oder in Benutzung samt ihrer Taste; fest golden sind daneben nur die Beschreibung des Stücks im Schaufenster (`MenuLayout.Window`) und der Schieber der Blätterleiste.
+
+## Fenster einhängen
+
+Vorbild ist das Reisefenster: `TravelWindow` hält offen/zu (`Toggle`, `Open`, `Close`), `FrameInput.UpdateTravelWindow` öffnet und bedient es (und schließt es unter anderen Fenstern und dem Menü), `FrameInput.HandleEscape` schließt es mit Esc (`MenuView` kennt kein Esc), `FrameInput.Collect` gibt Maus und Tasten frei (`FocusPause.CapturesMouse`, `keysWithFreeMouse`), `ScreenPainter.DrawScreen` zeichnet es, während das Spiel weiterläuft. Vom HUD verschwinden dabei die Hinweise über der Welt und der Level-Name (`WorldHintRules.MayShow`, `LevelNameBanner.MayShow`, dort das neue Fenster mitgeben); den unteren Teil blendet bisher nur das Inventar aus (`HudReadout.IsInventoryOpen`, siehe unten).
 
 ## Frei
 
@@ -46,7 +52,7 @@ Inhalt, Aufteilung, Größe und Platz der Tafel (in den Breiten oben), Zahl der 
 | Zeichnen | `MenuArt.Draw`, `DrawText`, `DrawSprite`, `Shade` | – |
 | Eingabe | `MenuView.Update(picture.Rows, canvas, out step)` | – |
 
-Teile neu erzeugen (Blender, Reihenfolge wie im Kopf des Skripts): erst `tools/menu/menue_teile.py` (Teile der Karte, Cursor), dann `menue_tafel.py`. `tools/hud/hud_arkade.py` baut das HUD, nicht die Fenster.
+Teile neu erzeugen (Blender, Reihenfolge wie im Kopf von `menue_tafel.py`): `tools/menu/menue_teile.py` (Teile der Karte, Cursor; einfach), dann `tools/hud/hud_atlas_doppelt.py` (`menu_parts_x2`, das das Spiel lädt), dann `tools/menu/menue_tafel.py`. `hud_atlas_doppelt.py` schreibt auch `hud_parts_x2` neu: entweder mit Ausgabeordner laufen lassen und nur `menu/menu_parts_x2.*` übernehmen, oder danach die HUD-Skripte in der Reihenfolge aus [HERKUNFT.md](../../assets/HERKUNFT.md) nachlaufen lassen. `tools/hud/hud_arkade.py` baut das HUD, nicht die Fenster.
 
 ## Prüfliste für ein neues Fenster
 
@@ -62,7 +68,7 @@ Teile neu erzeugen (Blender, Reihenfolge wie im Kopf des Skripts): erst `tools/m
 
 ## Ausnahmen
 
-Was ältere Fenster selbst zeichnen, steht mit Anzahl und Grund in `MenuStyleGuardTests.Exceptions` (Levelaufstieg bis #1666, Karte und Reisekarte, Endbildschirm, Schleier, Hinweise über der Welt, ein Teil des Inventars). Die Zahlen dürfen sinken, nicht steigen; eine neue Ausnahme braucht einen Grund im PR.
+Was ältere Fenster selbst zeichnen, steht mit Anzahl und Grund in `MenuStyleGuardTests.Exceptions` (Levelaufstieg bis #1666, Karte und Reisekarte, Endbildschirm, Schleier, Hinweise über der Welt, ein Teil des Inventars). Der Test verlangt genau diese Zahl: Sinkt sie im Code, wird sie im Test mitgesenkt; steigen darf sie nicht, und eine neue Ausnahme braucht einen Grund im PR.
 
 ## Noch kein Baustein
 
