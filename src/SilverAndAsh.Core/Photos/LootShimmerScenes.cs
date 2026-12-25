@@ -32,7 +32,7 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(TierRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-8m", "The same loot of every tier with equipment 8 m away: can each piece and its tier still be told? (issue #825)",
             studio => new PhotoSetup(TierRow(studio, 8f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
-        new("loot-shimmer-weapons-3m", "Weapons lying as loot 3 m away - club, rifle (its own model, issue #892), hunting axe, crossbow as bars until they have models, and the throwing knives as three knives, tips together (issue #825).",
+        new("loot-shimmer-weapons-3m", "Weapons lying as loot 3 m away - club, rifle and hunting axe as their models (issues #892, #999), the crossbow as a bar until it has one, and the throwing knives as three knives, tips together (issue #825).",
             studio => new PhotoSetup(WeaponRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-knives-2m", "The throwing knives lying as loot, seen from 2 m: three knives, tips together at the bottom, leaning apart (form a2 of the trial piece, issue #825).",
             studio => new PhotoSetup(Hall(studio, 2f, 0.25f, [new ExhibitWeapon(WeaponKind.ThrowingKnives, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
@@ -44,6 +44,10 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(Hall(studio, 2f, 0.35f, [new ExhibitWeapon(WeaponKind.Blunderbuss, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-long-3m", "The rifle and the blunderbuss lying side by side 3 m away, with the throwing knives: can the two long weapons be told apart from each other and from the bars and knives? (issue #892)",
             studio => new PhotoSetup(Hall(studio, 3f, 0.3f, LongRow(), [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+        new("loot-shimmer-melee-3m", "The club, the hunting axe and the whip lying as loot side by side 3 m away: each as its own model, lit up in the colour of its tier (Common, Epic, Epic) with its glow on the floor (issue #999).",
+            studio => new PhotoSetup(MeleeRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+        new("loot-shimmer-melee-5m", "The same three melee weapons as loot 5 m away: can each be told from the others and from a plain bar? (issue #999)",
+            studio => new PhotoSetup(MeleeRow(studio, 5f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-pair-3m", "Two pieces of loot 0.4 m apart, 3 m away: their glows on the floor overlap without flickering (issue #825).",
             studio => new PhotoSetup(Hall(studio, 3f, 0.2f, [], Row([ItemKind.BladeParry, ItemKind.SilverRosary], 0.4f), (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-frost-4m", "A piece of loot next to a chilled ghoul 4 m away: its glow on the floor lies over the disc of rime without flickering (issue #825).",
@@ -80,6 +84,8 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(TierRow(studio, 3f, NearClipLook)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),
         new("loot-shimmer-far", "The same loot 8 m away for one full turn (issue #825).",
             studio => new PhotoSetup(TierRow(studio, 8f)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),
+        new("loot-shimmer-melee-turn", "The club, the hunting axe and the whip lying as loot 3 m away for one full turn: seen from every side (issue #999).",
+            studio => new PhotoSetup(MeleeRow(studio, 3f, NearClipLook)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),
     ];
 
     // One full turn of a piece: two pulses of the floor glow, three flashes.
@@ -99,6 +105,14 @@ internal static class LootShimmerScenes
         new(WeaponKind.Blunderbuss, new Vector3(0f, 0f, 0f)),
         new(WeaponKind.ThrowingKnives, new Vector3(0.9f, 0f, 0f)),
     ];
+
+    // The three melee weapons of issue #999, a step apart.
+    private static GameWorld MeleeRow(PhotoStudio studio, float metres, float lookHeight = 0.35f)
+    {
+        WeaponKind[] kinds = [WeaponKind.Club, WeaponKind.HuntersAxe, WeaponKind.Whip];
+        var weapons = kinds.Select((kind, index) => new ExhibitWeapon(kind, new Vector3((index - 1) * 1.1f, 0f, 0f))).ToList();
+        return Hall(studio, metres, lookHeight, weapons, [], (_, _) => null);
+    }
 
     private static GameWorld WeaponRow(PhotoStudio studio, float metres)
     {

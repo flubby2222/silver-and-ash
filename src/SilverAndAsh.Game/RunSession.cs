@@ -78,6 +78,7 @@ internal sealed class RunSession
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
+        Notices = new EventNotices(Player.Id);
         EquipmentCard = new EquipmentCard();
         ShareHeldBlows();
     }
@@ -161,10 +162,10 @@ internal sealed class RunSession
     public GroundQuake GroundQuake { get; private set; }
 
     /// <summary>
-    /// The setting "enemy health bars" (issues #1279, #1315): True shows the bars over ordinary enemies; elite ones always
-    /// show theirs, the boss never. It outlasts a restart. Only the picture uses it.
+    /// The setting "enemy health bars" (issues #1279, #1315, #1578): True shows the bars over all enemies but the boss.
+    /// It outlasts a restart. Only the picture uses it.
     /// </summary>
-    public bool EnemyHealthBars { get; set; } = true;
+    public bool EnemyHealthBars { get; set; }
 
     public Func<ThrownKnifeView> NewThrownKnifeView { get; set; }
 
@@ -176,6 +177,9 @@ internal sealed class RunSession
     public RoarEffect Roar { get; private set; }
 
     public ScreenEffects ScreenEffects { get; private set; }
+
+    /// <summary>The messages over the crosshair (issues #1015, #1017).</summary>
+    public EventNotices Notices { get; private set; }
 
     public EquipmentCard EquipmentCard { get; private set; }
 
@@ -284,6 +288,7 @@ internal sealed class RunSession
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
+        Notices = new EventNotices(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
         ShareHeldBlows();

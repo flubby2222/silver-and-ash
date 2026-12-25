@@ -4,7 +4,8 @@
 +20 key Enter
 +30 key Right hold=3
 +20 key Right hold=3
-# Nach unten bis "Back" (neunter Eintrag) und bestaetigen
+# Nach unten bis "Back" (zehnter Eintrag) und bestaetigen
++20 key Down
 +20 key Down
 +20 key Down
 +20 key Down

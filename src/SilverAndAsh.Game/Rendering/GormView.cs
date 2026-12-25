@@ -16,12 +16,13 @@ internal interface IGormView
     void OnEvent(GameEvent gameEvent);
 
     /// <summary>
-    /// One tick of the world has passed (not while it stands still): the poses of hammer, swing and throw count in ticks.
+    /// One tick of the world has passed (not while it stands still): the poses of hammer, swing and throw and his death
+    /// count in ticks.
     /// </summary>
     void Tick(Gorm? gorm);
 
     /// <summary>
-    /// Lets <paramref name="frameSeconds"/> pass for his fall: dead, he sinks onto his back. With the other views'
+    /// Lets <paramref name="frameSeconds"/> pass for what counts in seconds (the boxes' fall). With the other views'
     /// updates, once per frame or per tick - so a photo taken after ticks shows him lying, not standing (issue #833).
     /// </summary>
     void Update(Gorm? gorm, float frameSeconds);
@@ -49,7 +50,7 @@ internal static class GormWard
 /// <summary>
 /// Placeholder Gorm made of boxes (decision record 0007): a hulking troll, 3.2 m tall, grey-green skin and rags, a
 /// wooden club with iron bands in the right hand and a rusty chain in the left. He sways as he walks, flashes when hit
-/// (red for a shot at his head) and falls onto his back when he dies. His head matches his hit zone. Every attack is
+/// (red for a shot at his head) and falls onto his face when he dies. His head matches his hit zone. Every attack is
 /// announced clearly: hammer = club raised high and a red circle on the floor; chain swing = the chain spun up round
 /// his head, as long as it reaches; chain throw = the hook glows red. Then the stretched chain sweeps at chest height
 /// from his left over the front to his right, the shock wave runs as a pale ring along the floor, the hook flies
@@ -149,10 +150,10 @@ internal sealed class PlaceholderGormView : IGormView
             Matrix4x4.CreateTranslation(0f, -0.3f * bend, 0f) *
             Matrix4x4.CreateRotationX(bend) *
             Matrix4x4.CreateRotationZ(0.06f * sway) *
-            Matrix4x4.CreateRotationX(-GormCorpse.FallAngle * fall) *
+            Matrix4x4.CreateRotationX(GormCorpse.FallAngle * fall) *
             Matrix4x4.CreateTranslation(0f, GormCorpse.Lift * fall, 0f) *
             Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(gorm.Position);
+            Matrix4x4.CreateTranslation(gorm.Position + (gorm.CorpseSlide * fall));
 
         var flashColor = _flashIsCritical ? CriticalFlashColor : FlashColor;
         var (tint, amount) = _flash > 0f ? (flashColor, _flash)

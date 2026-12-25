@@ -18,7 +18,7 @@ chest-first-find-black | ticks 1 menu None ----- | A chest 2.4 m away shortly be
 chest-first-find-splinters | ticks 38 menu None ----- | A chest 2.4 m away 35 ticks after the burst of an Epic piece found for the first time: the nine splinters of the filter in flight, the piece in its colour (issue #1312).
 chest-first-find-done | ticks 70 menu None ----- | A chest 2.4 m away 67 ticks after the burst of an Epic piece found for the first time: the splinters are gone, the piece hovers ready to take (issue #1312).
 chest-first-find-weapon-splinters | ticks 38 menu None ----- | A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).
-chest-first-find-axe-splinters | ticks 18 menu None ----- | A chest 2.4 m away 15 ticks after the burst of an Epic weapon without a lying model (the hunting axe) found for the first time: the shell is the cut box (issue #1312).
+chest-first-find-axe-splinters | ticks 18 menu None ----- | A chest 2.4 m away 15 ticks after the burst of an Epic weapon (the hunting axe) found for the first time: the shell is cut from its lying model (issues #1312, #999).
 well-ready | ticks 1 menu None ----- | Sirius' Relief 4 m away, ready: water in its basin and bowl, jets from the spouts.
 well-spent | ticks 1 menu None ----- | Sirius' Relief 4 m away, spent: dry.
 well-hint | ticks 1 menu None ----- | Sirius' Relief 2 m away, within reach: the hint [F] Use Sirius' Relief (issue #716).
@@ -161,8 +161,9 @@ gorm-stones-early | ticks 1 menu None ----- | Gorm in phase 2 has just shaken si
 gorm-stones-late | ticks 1 menu None ----- | The same stones shortly before they land: the discs nearly fill their rings (issue #1045).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
 stairs-10m | ticks 600 menu None ----S | Like stairs-4m, from 10 m: what is left of its outline at that distance (issue #300).
-gorm-loot-4m | ticks 90 menu None --O-- | Gorm dead on his back in his boss room, seen from 4 m, from his front and side: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issue #833).
-gorm-loot-8m | ticks 90 menu None --O-- | The same from 8 m, from his other side: the loot is still seen next to the body (issue #833).
+gorm-loot-4m | ticks 120 menu None --O-- | Gorm dead on his face in his boss room, seen from 4 m, from behind him: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issues #833, #1530).
+gorm-loot-8m | ticks 120 menu None --O-- | The same from 8 m, from behind him and his left: the loot is still seen next to the body (issue #833).
+gorm-loot-before | ticks 120 menu None --O-- | The same from before him, at eye height 3 m beyond his body: equipment, silver and blood vial are seen past it, none of them hidden by it (issue #1530).
 hud-weapons | ticks 1 menu None ----- | The HUD with every weapon place taken: club in hand, pistol, rifle and blunderbuss.
 hud-axe | ticks 1 menu None ----- | Like hud-weapons, but the hunter's axe in hand: its icon, a small picture of the model (issue #776).
 hud-rifle | ticks 30 menu None ---I- | Like hud-weapons, but the rifle chosen (2): a placeholder next to the club (issue #249).
@@ -215,7 +216,7 @@ crypt-warden-enemy-windup | ticks 900 menu None ----S | A crypt warden of the le
 crypt-warden-swing-hit | ticks 900 menu None ----S | A crypt warden of the level in the tick its blow lands, 4 m away in a bare hall: the lantern swung wide, the eye gone out (issue #1331).
 crypt-warden-swing-recovery | ticks 900 menu None ----S | A crypt warden of the level in the recovery after its blow, 4 m away in a bare hall: halfway back into the guard, the lantern still out wide (issue #1331).
 crypt-warden-enemy-hit | ticks 60 menu None ---IS | A crypt warden of the level just hit by a shot, 4 m away in a bare hall: it flashes and jerks back (issue #1398).
-crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).
+crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).
 model-probe-4m | ticks 1 menu None P---- | One target on a bare floor, 4 m away - stands in for a model under game conditions.
 model-probe-10m | ticks 1 menu None P---- | One target on a bare floor, 10 m away - stands in for a model under game conditions.
 showroom-a-corridor | ticks 1 menu None ----- | The showroom, wall variant A: the corridor (3.5 m) with its doors and cracked wall.
@@ -333,12 +334,14 @@ knives-reload-up | ticks 271 menu None ---I- | The throwing knives in the reload
 hud-knives | ticks 1 menu None ----- | Like hud-weapons, but the throwing knives in hand: their icon, a small picture of the knife (issue #821).
 loot-shimmer-3m | ticks 30 menu None --O-- | Loot of every tier with equipment 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).
 loot-shimmer-8m | ticks 30 menu None --O-- | The same loot of every tier with equipment 8 m away: can each piece and its tier still be told? (issue #825)
-loot-shimmer-weapons-3m | ticks 30 menu None --O-- | Weapons lying as loot 3 m away - club, rifle (its own model, issue #892), hunting axe, crossbow as bars until they have models, and the throwing knives as three knives, tips together (issue #825).
+loot-shimmer-weapons-3m | ticks 30 menu None --O-- | Weapons lying as loot 3 m away - club, rifle and hunting axe as their models (issues #892, #999), the crossbow as a bar until it has one, and the throwing knives as three knives, tips together (issue #825).
 loot-shimmer-knives-2m | ticks 30 menu None --O-- | The throwing knives lying as loot, seen from 2 m: three knives, tips together at the bottom, leaning apart (form a2 of the trial piece, issue #825).
 loot-shimmer-blade-2m | ticks 30 menu None --O-- | The silver blade lying as loot, seen from 2 m: its own straight model - pommel, grip, cross-guard and blade on one axis - 0.8 m long, tip lifted, floating clear of the floor (issue #841).
 loot-shimmer-rifle-2m | ticks 30 menu None --O-- | The rifle lying as loot, seen from 2 m: its own model (the shaft grip of the trial piece), 0.75 m long, muzzle lifted, floating clear of the floor and lighting up in the colour of its tier (issue #892).
 loot-shimmer-blunderbuss-2m | ticks 30 menu None --O-- | The blunderbuss lying as loot, seen from 2 m: its own model (the bell mouth and stock neck of the trial piece), 0.55 m long, muzzle lifted, floating clear of the floor and lighting up in the colour of its tier (issue #892).
 loot-shimmer-long-3m | ticks 30 menu None --O-- | The rifle and the blunderbuss lying side by side 3 m away, with the throwing knives: can the two long weapons be told apart from each other and from the bars and knives? (issue #892)
+loot-shimmer-melee-3m | ticks 30 menu None --O-- | The club, the hunting axe and the whip lying as loot side by side 3 m away: each as its own model, lit up in the colour of its tier (Common, Epic, Epic) with its glow on the floor (issue #999).
+loot-shimmer-melee-5m | ticks 30 menu None --O-- | The same three melee weapons as loot 5 m away: can each be told from the others and from a plain bar? (issue #999)
 loot-shimmer-pair-3m | ticks 30 menu None --O-- | Two pieces of loot 0.4 m apart, 3 m away: their glows on the floor overlap without flickering (issue #825).
 loot-shimmer-frost-4m | ticks 3 menu None --O-- | A piece of loot next to a chilled ghoul 4 m away: its glow on the floor lies over the disc of rime without flickering (issue #825).
 loot-shimmer-step-4m | ticks 30 menu None --O-- | Two pieces of loot 4 m away, the right one at a pillar, the left one in front of a step of 0.25 m: the glow is cut off at the wall and does not climb the step (issue #825).
@@ -371,3 +374,9 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+lights-torches | ticks 1 menu None ----- | A room of 10 x 14 m with two pillars and six torches on its walls: warm pools, the pillars' shadows (issue #1409).
+lights-candles | ticks 1 menu None ----- | The same room with six candle stands on the floor along its walls instead of torches (issue #1409).
+lights-chests | ticks 1 menu None ----- | The chest place: three chests between two candle stands, a torch on the wall behind them (issue #1409).
+lights-wall-lit | ticks 1 menu None ----- | Two rooms with a wall between them and a torch 30 cm from it in the left one: seen from the lit room (issue #1409).
+lights-wall-dark | ticks 1 menu None ----- | The same two rooms seen from the other side of the wall: no light comes through (issue #1409).
+lights-crowd | ticks 1 menu None ----- | Sixty torches and fireplaces in one room, eight of them on every spot: the most the picture ever computes (issue #1409).
