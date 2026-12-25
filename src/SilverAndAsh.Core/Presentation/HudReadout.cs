@@ -45,6 +45,10 @@ public readonly record struct HudBoss(string Name, float Health);
 /// True while the player has the map or the equipment page open (issue #1261): the page lies over the bottom left, so
 /// the pickup toast stands elsewhere meanwhile.
 /// </param>
+/// <param name="IsInventoryOpen">
+/// True while the equipment page is open (issue #1632): it covers the middle of the screen and shows the weapons and
+/// items itself, so the bottom of the HUD is not drawn meanwhile.
+/// </param>
 public sealed record HudReadout(
     bool IsDead,
     float Life,
@@ -61,7 +65,8 @@ public sealed record HudReadout(
     bool IsMeleeInUse = false,
     int MaxLife = 100,
     int SkillPoints = 0,
-    bool IsMenuPageOpen = false)
+    bool IsMenuPageOpen = false,
+    bool IsInventoryOpen = false)
 {
     /// <summary>The HUD of <paramref name="player"/> in <paramref name="world"/> as it is now.</summary>
     public static HudReadout Of(GameWorld world, Player player)
@@ -98,7 +103,8 @@ public sealed record HudReadout(
             player.MeleeCharge.IsCharging || !player.MeleeCooldown.IsReady,
             player.MaxHealth,
             player.SkillPoints,
-            player.Menu.IsOpen);
+            player.Menu.IsOpen,
+            player.IsInventoryOpen);
     }
 
     private static float Fraction(int part, int whole) => whole > 0 ? Math.Clamp((float)part / whole, 0f, 1f) : 0f;

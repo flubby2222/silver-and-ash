@@ -75,16 +75,65 @@ public sealed class TafelParts
         }
 
         var pieces = new List<MenuPiece> { head, waist with { Target = waist.Target with { Y = head.Target.Bottom, Height = height } }, foot };
-        var stretches = Math.Max(1, (int)((body.Height / RivetSpacing) + 0.5f));
-        for (var i = 1; i < stretches; i++)
+        foreach (var y in RivetPlaces(body.Y, body.Height))
         {
-            var y = MathF.Round(body.Y + (body.Height * i / stretches));
             pieces.Add(At("rivet_left", body.X, y));
             pieces.Add(At("rivet_right", body.Right, y));
         }
 
         return pieces;
     }
+
+    /// <summary>
+    /// The pieces of the wide board (issue #1632) covering <paramref name="body"/>: the middle and the four edges
+    /// stretched, the four corners 1:1, then rivets on every side about every <see cref="RivetSpacing"/>.
+    /// </summary>
+    public IReadOnlyList<MenuPiece> Board(MenuRect body)
+    {
+        var topLeft = At("board_tl", body.X, body.Y);
+        var bottomRight = At("board_br", body.Right, body.Bottom);
+        var left = topLeft.Target.Right;
+        var top = topLeft.Target.Bottom;
+        var width = bottomRight.Target.X - left;
+        var height = bottomRight.Target.Y - top;
+        if (width < 0f || height < 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(body), body, "Too small for the corners of the board.");
+        }
+
+        static MenuPiece Wide(MenuPiece piece, float x, float width) => piece with { Target = piece.Target with { X = x, Width = width } };
+        static MenuPiece Tall(MenuPiece piece, float y, float height) => piece with { Target = piece.Target with { Y = y, Height = height } };
+
+        var pieces = new List<MenuPiece>
+        {
+            Tall(Wide(At("board_centre", body.X, body.Y), left, width), top, height),
+            Wide(At("board_top", body.X, body.Y), left, width),
+            Wide(At("board_bottom", body.X, body.Bottom), left, width),
+            Tall(At("board_left", body.X, body.Y), top, height),
+            Tall(At("board_right", body.Right, body.Y), top, height),
+            topLeft,
+            At("board_tr", body.Right, body.Y),
+            At("board_bl", body.X, body.Bottom),
+            bottomRight,
+        };
+        foreach (var x in RivetPlaces(body.X, body.Width))
+        {
+            pieces.Add(At("rivet_top", x, body.Y));
+            pieces.Add(At("rivet_bottom", x, body.Bottom));
+        }
+
+        foreach (var y in RivetPlaces(body.Y, body.Height))
+        {
+            pieces.Add(At("rivet_left", body.X, y));
+            pieces.Add(At("rivet_right", body.Right, y));
+        }
+
+        return pieces;
+    }
+
+    /// <summary>The part <paramref name="name"/> 1:1 with its anchor at <paramref name="x"/>, <paramref name="y"/>.</summary>
+    /// <exception cref="KeyNotFoundException">If there is no such part.</exception>
+    public MenuPiece Sprite(string name, float x, float y) => At(name, x, y);
 
     /// <summary>The silver rule <paramref name="rule"/> (its ends and the middle line): the ends stay 1:1.</summary>
     public IReadOnlyList<MenuPiece> Rule(MenuRect rule)
@@ -136,6 +185,13 @@ public sealed class TafelParts
 
     /// <summary>How full window <paramref name="index"/> is (0 to 1) when a player has <paramref name="share"/> of the life.</summary>
     public float Fill(float share, int index) => Math.Clamp((share * _windows.Length) - index, 0f, 1f);
+
+    // Where the rivets of a straight side from `start`, `length` long, sit between its ends.
+    private static IEnumerable<float> RivetPlaces(float start, float length)
+    {
+        var stretches = Math.Max(1, (int)((length / RivetSpacing) + 0.5f));
+        return Enumerable.Range(1, stretches - 1).Select(i => MathF.Round(start + (length * i / stretches)));
+    }
 
     private MenuPiece At(string name, float x, float y)
     {
