@@ -99,14 +99,21 @@ public class GameWorldPistolTests
     }
 
     [Fact]
-    public void A_headshot_does_triple_damage_and_knocks_a_dummy_down_at_once()
+    public void A_headshot_does_the_crit_damage_and_two_knock_a_dummy_down()
     {
+        // Issue #1551: a head hit does 150 % (not the pistol's former triple damage), so it takes two of them.
         var world = new GameWorld(LevelParser.Parse("P\n.\n.\nD\n."));
         AimAt(world, world.Dummies[0], BodySizes.Dummy.Height - BodySizes.Dummy.HeadHeight / 2f);
 
         world.Tick(Shoot);
 
-        var damage = (int)MathF.Round(Balance.Default.Pistol.Damage * Balance.Default.Pistol.HeadshotMultiplier, MidpointRounding.AwayFromZero);
+        var damage = (int)MathF.Round(Balance.Default.Pistol.Damage * Balance.Default.Player.CritDamage, MidpointRounding.AwayFromZero);
+        Assert.Contains(new DummyHit(0, damage, Critical: true), world.Events);
+        Assert.False(world.Dummies[0].IsDown);
+
+        RunTicks(world, PlayerInput.None, PistolTicks);
+        world.Tick(Shoot);
+
         Assert.Contains(new DummyHit(0, damage, Critical: true), world.Events);
         Assert.True(world.Dummies[0].IsDown);
     }

@@ -599,6 +599,13 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick == 45 },
                 StopWhen = world => world.Events.Any(gameEvent => gameEvent is AttackDeflected),
             }),
+        new("gorm-roar-axe", "Gorm roaring into phase 2, the hunter's axe has just reached him and bounces off: the sparks come with its edge, not with the swing (issue #1618).",
+            studio => new PhotoSetup(AxeInHand(HalfHealth(studio.BeforeGorm(3f))))
+            {
+                Ticks = 90,
+                Input = tick => PlayerInput.None with { Melee = tick == 30 },
+                StopWhen = TicksAfter<AttackDeflected>(9),
+            }),
         new("gorm-stones-early", "Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).",
             studio => GormStones(studio, 0.33f)),
         new("gorm-stones-late", "The same stones shortly before they land: the discs nearly fill their rings (issue #1045).",
@@ -715,7 +722,7 @@ public static class PhotoScenes
                 Ticks = SimulationClock.SecondsToTicks(ScreenEffects.LowLifePulseSeconds) / 2,
             }),
         new("hud-skillpoint-glow", "A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).",
-            studio => new PhotoSetup(OneShortOfLevel(studio.Arena('G', 10)))
+            studio => new PhotoSetup(OneShortOfLevel(NearDeath(studio.Arena('G', 10))))
             {
                 Ticks = 1200,
                 Input = tick => PlayerInput.None with { Shoot = tick % 4 == 0 },
@@ -1627,6 +1634,18 @@ public static class PhotoScenes
         var player = world.Player;
         var left = Math.Max(1, (int)(player.MaxHealth * ScreenEffects.LowLifeShare) - 1);
         player.TakeDamage(player.MaxHealth - left, new List<GameEvent>());
+        return world;
+    }
+
+    // Every ghoul down to its last health point, so the first shot that hits kills (issue #1551: a single head shot no
+    // longer kills a fresh ghoul).
+    private static GameWorld NearDeath(GameWorld world)
+    {
+        foreach (var ghoul in world.Ghouls)
+        {
+            ghoul.TakeDamage(ghoul.Health - 1, new List<GameEvent>());
+        }
+
         return world;
     }
 

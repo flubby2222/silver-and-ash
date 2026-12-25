@@ -54,7 +54,7 @@ public static class BalanceFile
         "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
         "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
         "experience.ghoul", "experience.bat", "experience.doubleKillBonus", "experience.tripleKillBonus", "experience.multiKillBonus", "combo.extraTime", "combo.firstTierBonus", "combo.secondTierBonus", "combo.thirdTierBonus", "well.levelChance", "well.luckChance", "well.waterVolume",
-        "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience",
+        "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience", "boons.critDamage",
         "layout.corridorChance", "layout.maxLoops", "gorm.pauseTime", "gorm.stoneCount", "gorm.stoneDamage", "gorm.equipmentVampiricChance", "gorm.extraSilver", "layout.treasureRooms", "layout.treasureDoorLockedChance", "layout.secretRooms",
         "difficulty.budgetNear", "difficulty.budgetFar", "difficulty.budgetBoss",
         "difficulty.ghoulWeightNear", "difficulty.ghoulWeightFar", "difficulty.batWeightNear", "difficulty.batWeightFar",
@@ -62,7 +62,7 @@ public static class BalanceFile
         "statusEffects.weaponShare", "statusEffects.weaponHitChance.common", "statusEffects.weaponHitChance.rare",
         "statusEffects.weaponHitChance.epic", "statusEffects.weaponHitChance.legendary", "statusEffects.weaponHitChance.vampiric",
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
-        "items.huntersEyeHeadshot", "items.leech.share",
+        "items.huntersEyeCritDamage", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
@@ -80,6 +80,7 @@ public static class BalanceFile
         ["player.maxSpeed"] = 0.5,
         ["coat.crossStretch"] = 1,               // neighbouring lanes of the coat may part at least as far as at rest (issue #1135)
         ["player.emptyLevelSpeedFactor"] = 0.5,
+        ["player.critDamage"] = 1,          // below 100 % a head hit would do less than a body hit (issue #1551)
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,

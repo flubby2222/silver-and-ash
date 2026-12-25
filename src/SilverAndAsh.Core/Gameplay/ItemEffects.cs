@@ -60,14 +60,14 @@ public static class ItemEffects
     }
 
     /// <summary>
-    /// Hunter's Eye (issue #196): the factor on a hit in <paramref name="zone"/> - 1.5 (standard) on a head, a boss's head
-    /// too; 1 on the body and without the eye. It comes on top of the weapon's own headshot bonus.
+    /// Hunter's Eye (issues #196, #1551): the critical damage it adds, as a share of the base damage - 0.5 (standard) =
+    /// 50 percentage points; 0 without the eye.
     /// </summary>
-    public static float HeadshotFactor(HitZone zone, IReadOnlyCollection<ItemKind> items, ItemsBalance values)
+    public static float CritDamageBonus(IReadOnlyCollection<ItemKind> items, ItemsBalance values)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(values);
-        return zone is HitZone.Head or HitZone.BossHead && items.Contains(ItemKind.HuntersEye) ? 1f + values.HuntersEyeHeadshot : 1f;
+        return items.Contains(ItemKind.HuntersEye) ? values.HuntersEyeCritDamage : 0f;
     }
 
     /// <summary>

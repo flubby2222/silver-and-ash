@@ -39,6 +39,7 @@ public class LevelUpSheetTests
     [InlineData(Boon.Damage, "Melee")]
     [InlineData(Boon.StaminaRegen, "Stamina regen")]
     [InlineData(Boon.Experience, "Experience")]
+    [InlineData(Boon.CritDamage, "Crit damage")]
     public void A_previewed_boon_changes_its_own_row_and_no_other(Boon boon, string label)
     {
         var world = World();
@@ -159,6 +160,8 @@ public class LevelUpSheetTests
     [InlineData(Boon.Damage, 4)]
     [InlineData(Boon.StaminaRegen, 4)]
     [InlineData(Boon.Experience, 4)]
+    [InlineData(Boon.CritDamage, 1)]
+    [InlineData(Boon.CritDamage, 4)]
     public void The_preview_of_a_boon_equals_the_values_after_the_real_choice(Boon boon, int levelUps)
     {
         var world = new GameWorld(LevelParser.Parse("P"), balance: OfferAll);
@@ -179,7 +182,7 @@ public class LevelUpSheetTests
         var after = LevelUpSheet.For(world, player, null);
 
         var rows = preview.Rows.Where(row => row.Label is not ("Level" or "Skill points")).ToList();
-        Assert.Equal(7, rows.Count);
+        Assert.Equal(8, rows.Count);   // one more since issue #1551: "Crit damage"
         foreach (var row in rows)
         {
             Assert.Equal(Row(after, row.Label).Before, row.After ?? row.Before);
