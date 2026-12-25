@@ -1,0 +1,122 @@
+[
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "lichtkrone_ruhend",
+  "masse": [
+   1.8,
+   3.38,
+   1.8
+  ],
+  "unten": 0.0,
+  "dreiecke": 780,
+  "knoten": {
+   "body": 746,
+   "crystal": 34
+  },
+  "farben": 20
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "lichtkrone_aktiv",
+  "masse": [
+   1.8,
+   3.38,
+   1.8
+  ],
+  "unten": 0.0,
+  "dreiecke": 960,
+  "knoten": {
+   "body": 746,
+   "crystal": 214
+  },
+  "farben": 25
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "lichtkrone_gebrauch",
+  "masse": [
+   1.8,
+   3.38,
+   1.8
+  ],
+  "unten": 0.0,
+  "dreiecke": 1224,
+  "knoten": {
+   "body": 746,
+   "crystal": 478
+  },
+  "farben": 25
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 58.3358,
+  "name": "spiegelkreis_ruhend",
+  "masse": [
+   1.93,
+   2.85,
+   1.9
+  ],
+  "unten": 0.0,
+  "dreiecke": 698,
+  "knoten": {
+   "body": 614,
+   "crystal": 84
+  },
+  "farben": 22
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 58.3358,
+  "name": "spiegelkreis_aktiv",
+  "masse": [
+   1.93,
+   3.15,
+   1.9
+  ],
+  "unten": 0.0,
+  "dreiecke": 872,
+  "knoten": {
+   "body": 614,
+   "crystal": 258
+  },
+  "farben": 27
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 58.3358,
+  "name": "spiegelkreis_gebrauch",
+  "masse": [
+   1.93,
+   3.35,
+   1.9
+  ],
+  "unten": 0.0,
+  "dreiecke": 872,
+  "knoten": {
+   "body": 614,
+   "crystal": 258
+  },
+  "farben": 27
+ }
+]
