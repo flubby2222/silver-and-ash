@@ -1,0 +1,153 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Tests.Presentation;
+
+/// <summary>The equipment page as a shrine (issue #1632): the comparison before equipping and where what sits.</summary>
+public class ShrineTests
+{
+    private const string Map = "...\n.P.\n...";
+
+    private static readonly PixelFont Font =
+        PixelFont.Parse(File.ReadAllText(RepositoryFiles.Find("assets/fonts/kapitell.json")));
+
+    private static readonly MenuLayout Layout = MenuLayout.For(Font, new HudLayout(
+        HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json"))), Font));
+
+    private static readonly InventoryClick FirstOfBag = new(InventoryPlace.Bag, 0);
+
+    public static TheoryData<int, int> Windows => new()
+    {
+        { 854, 480 }, { 1280, 720 }, { 1920, 1080 }, { 1280, 800 }, { 2240, 960 }, { 1024, 768 }, { 800, 600 }, { 600, 900 },
+    };
+
+    private static GameWorld World() => new(LevelParser.Parse(Map), 1);
+
+    [Fact]
+    public void A_weapon_of_the_bag_stands_beside_the_worn_one_with_the_values_of_the_balancing()
+    {
+        var world = World();
+        world.Player.Equip(1, WeaponKind.Pistol);
+        world.Player.Equip(2, WeaponKind.Pistol);
+        world.Player.Equip(0, WeaponKind.Pistol);
+        Assert.True(world.Player.Stow(WeaponKind.Rifle));
+        var (rifle, pistol) = (Balance.Default.Ranged(WeaponKind.Rifle), Balance.Default.Ranged(WeaponKind.Pistol));
+
+        var detail = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!;
+
+        Assert.Equal("replaces Pistol [1]", detail.Note);
+        var shot = detail.Rows[1];
+        Assert.Equal(FormattableString.Invariant($"{rifle.Cooldown:0.##} s"), shot.Value);
+        Assert.Equal(FormattableString.Invariant($"+{rifle.Cooldown - pistol.Cooldown:0.##} s"), shot.Delta);
+        Assert.False(shot.Better); // a longer wait between shots is the worse thing
+        var range = detail.Rows[3];
+        Assert.Equal(FormattableString.Invariant($"+{rifle.Range - pistol.Range:0.##} m"), range.Delta);
+        Assert.True(range.Better);
+    }
+
+    [Fact]
+    public void The_note_names_the_place_the_click_then_really_takes()
+    {
+        var world = World();
+        Assert.True(world.Player.Stow(WeaponKind.Rifle));
+
+        var detail = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!;
+        var free = Enumerable.Range(0, Player.RangedSlotCount).First(slot => world.Player.RangedSlots[slot] is null);
+        world.Tick(PlayerInput.None with { PressMenu = MenuKey.Equipment });
+        world.Tick(PlayerInput.None with { InventoryClick = FirstOfBag });
+
+        Assert.Equal($"goes into free slot [{free + 1}]", detail.Note);
+        Assert.Equal(WeaponKind.Rifle, world.Player.RangedSlots[free]!.Kind);
+    }
+
+    [Fact]
+    public void A_weapon_in_hand_shows_its_values_without_a_difference()
+    {
+        var world = World();
+
+        var detail = ShrineDetail.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Melee, 0))!;
+
+        Assert.Equal(4, detail.Rows.Count);
+        Assert.All(detail.Rows, row => Assert.Equal(string.Empty, row.Delta));
+        Assert.All(detail.Rows, row => Assert.Null(row.Better));
+    }
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_niches_and_the_window_lie_in_the_board_and_off_each_other(int width, int height)
+    {
+        var canvas = MenuCanvas.For(width, height);
+        var page = Layout.Equipment(canvas, 3);
+        var board = page.Frame.Panels.Single().Rect;
+        var places = page.Hands.Concat(page.Bag).Concat(page.Items).Append(page.Window).ToList();
+
+        Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
+        Assert.True(canvas.Bounds.Encloses(board));
+        Assert.All(places, place => Assert.True(board.Encloses(place), $"{place} leaves the board {board}"));
+        for (var i = 0; i < places.Count; i++)
+        {
+            Assert.All(places.Skip(i + 1), other => Assert.False(places[i].Overlaps(other), $"{places[i]} runs into {other}"));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_longest_texts_keep_in_the_board_and_off_the_niches(int width, int height)
+    {
+        var world = World();
+        Assert.True(world.Player.Stow(WeaponKind.Blunderbuss));
+        var page = Layout.Equipment(MenuCanvas.For(width, height), 6);
+        var board = page.Frame.Panels.Single().Rect;
+        var boons = Enum.GetValues<Boon>().Select(boon => new SheetLine($"{boon} x99", "+999 % damage")).ToList();
+        var values = Layout.Values(page, CharacterSheet.Stats(world, world.Player), boons);
+        var window = Layout.Window(page, ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!).All.ToList();
+        var texts = page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)).Concat(values).Concat(window).ToList();
+        var niches = page.Hands.Concat(page.Bag).Concat(page.Items).Append(page.Window).ToList();
+
+        for (var i = 0; i < texts.Count; i++)
+        {
+            var rect = Layout.Bounds(texts[i]);
+            Assert.True(board.Encloses(rect), $"'{texts[i].Text}' leaves the board {board}");
+            Assert.All(niches, niche => Assert.False(rect.Overlaps(niche), $"'{texts[i].Text}' lies on {niche}"));
+            Assert.All(texts.Skip(i + 1), other =>
+                Assert.False(rect.Overlaps(Layout.Bounds(other)), $"'{texts[i].Text}' runs into '{other.Text}'"));
+        }
+    }
+
+    [Fact]
+    public void The_pointer_finds_its_weapon_place_and_only_taken_item_niches()
+    {
+        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        var middle = new Vector2(page.Items[2].CentreX, page.Items[2].CentreY);
+
+        Assert.All(MenuLayout.Places, place =>
+        {
+            var niche = MenuLayout.NicheOf(page, place);
+            Assert.Equal(place, MenuLayout.PlaceAt(page, new Vector2(niche.CentreX, niche.CentreY)));
+        });
+        Assert.Equal(2, MenuLayout.ItemAt(page, middle, 3));
+        Assert.Null(MenuLayout.ItemAt(page, middle, 2));
+        Assert.Null(MenuLayout.PlaceAt(page, middle));
+    }
+
+    [Fact]
+    public void With_the_page_open_the_bottom_of_the_hud_gives_way_and_the_toast_stands_under_the_board()
+    {
+        var hud = new HudLayout(HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json"))), Font);
+        var world = World();
+        var canvas = MenuCanvas.For(854, 480);
+        world.Tick(PlayerInput.None with { PressMenu = MenuKey.Equipment });
+        var readout = HudReadout.Of(world, world.Player);
+
+        var picture = hud.Arrange(readout, "Picked up Hunter's Eye", new HudCanvas(canvas.Width, canvas.Height));
+
+        Assert.True(readout.IsInventoryOpen);
+        Assert.DoesNotContain(picture.Parts, part => part.Name.StartsWith("frame_weapon", StringComparison.Ordinal)
+            || part.Name.StartsWith("frame_item", StringComparison.Ordinal) || part.Name is "frame_stamina" or "crosshair");
+        var toast = hud.BodyOf(Assert.Single(picture.Parts, part => part.Name == "frame_toast"));
+        Assert.True(toast.Y >= MenuLayout.ShrineBoard(canvas).Bottom, $"toast {toast} lies on the board");
+    }
+}

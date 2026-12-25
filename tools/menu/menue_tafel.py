@@ -96,6 +96,89 @@ def side_rivet(left):
     return name, (edge, y + height / 2 - RIVET_HALF, 12 + PAD, 2 * RIVET_HALF), (-PAD if left else -12, -RIVET_HALF), draw
 
 
+# ------------------------------------------------ Schrein des Inventars (Issue #1632, Entwurf "Inventar A" aus #1577)
+BOARD_CORNER = 16            # Ecke der breiten Tafel ohne PAD
+NICHES = {"niche_hand": (58, 66), "niche_bag": (78, 72), "niche_item": (58, 70)}
+SHRINE_WINDOW = (190, 206, 146)    # Breite, Hoehe, Hoehe des Bogens
+
+
+def board_rivet(top):
+    """Wie side_rivet, auf der oberen oder unteren Kante."""
+    x, y, width, height = 300, 140, 240, 120
+    form = M.Form(M.rechteck(x, y, width, height), [(0, .5) if top else (2, .5)])
+    form.einseitig = True
+    edge = y - PAD if top else y + height - 12
+    name = "rivet_top" if top else "rivet_bottom"
+
+    def draw(f):
+        f.metall(form, THICK, deck=FILL)
+
+    return name, (x + width / 2 - RIVET_HALF, edge, 2 * RIVET_HALF, 12 + PAD), (-RIVET_HALF, -PAD if top else -12), draw
+
+
+def board():
+    """Die breite Tafel: vier Ecken 1:1, vier Kanten und die Mitte zum Strecken. Anker = die Ecke bzw. Kante des Rumpfs."""
+    x, y, size, c = 300, 140, 200, BOARD_CORNER
+
+    def draw(f):
+        f.metall(M.rechteck(x, y, size, size, 10), THICK, deck=FILL)
+
+    mid = x + size // 2
+    midy = y + size // 2
+    for name, box, offset in (
+            ("board_tl", (x - PAD, y - PAD, c + PAD, c + PAD), (-PAD, -PAD)),
+            ("board_tr", (x + size - c, y - PAD, c + PAD, c + PAD), (-c, -PAD)),
+            ("board_bl", (x - PAD, y + size - c, c + PAD, c + PAD), (-PAD, -c)),
+            ("board_br", (x + size - c, y + size - c, c + PAD, c + PAD), (-c, -c)),
+            ("board_top", (x + 50, y - PAD, 1, c + PAD), (0, -PAD)),
+            ("board_bottom", (x + 50, y + size - c, 1, c + PAD), (0, -c)),
+            ("board_left", (x - PAD, y + 50, c + PAD, 1), (-PAD, 0)),
+            ("board_right", (x + size - c, y + 50, c + PAD, 1), (-c, 0)),
+            ("board_centre", (mid, midy, 1, 1), (0, 0))):
+        yield name, box, offset, draw
+
+
+def niche(name, gold):
+    """Spitzbogen-Nische; Anker = linke obere Ecke."""
+    x, y = 300, 200
+    w, h = NICHES[name]
+
+    def draw(f):
+        f.metall(M.bogen(x, y, w, h, 12), 2.4, M.GOLD if gold else M.SILBER, deck=.86)
+
+    return name + ("_gold" if gold else ""), (x - 1, y - 1, w + 2, h + 2), (-1, -1), draw
+
+
+def shrine_window(glow):
+    """Das Bogenfenster mit Rautenblei. `glow`: nur die Helligkeit des Glases in Weiss, das Spiel toent sie in der Stufenfarbe."""
+    x, y = 300, 100
+    w, h, tip = SHRINE_WINDOW
+
+    def draw(f):
+        form = M.bogen(x, y, w, h, tip)
+        if glow:
+            inner = M.Flaeche(np.zeros((480, 854, 3), np.uint8), f.s).metall(form, THICK, deck=1)
+        else:
+            inner = f.metall(form, THICK, deck=1)
+        m, x0, y0 = inner
+        gy, gx = np.mgrid[0:m.shape[0], 0:m.shape[1]]
+        X, Y = (gx + x0) / f.s, (gy + y0) / f.s
+        lead = (((X + Y * .6) % 21) < 1.2) | (((X - Y * .6) % 21) < 1.2)
+        if not glow:
+            f.setzen(m & lead, x0, y0, M.TINTE)
+            return
+        u, v = np.floor((X + Y * .6) / 21), np.floor((X - Y * .6) / 21)
+        near = np.hypot((X - x - w / 2) / 1.05, Y - (y + 116))
+        step = np.clip(3 - np.floor(near / 34), 0, 3).astype(int)
+        pane = ((u * 7 + v * 13) % 4).astype(int)
+        for i in range(4):
+            for j in range(4):
+                tone = i * .085 + (j - 1.5) * .02 + .05
+                f.setzen(m & ~lead & (step == i) & (pane == j), x0, y0, (255, 255, 255), tone)
+
+    return "window_glow" if glow else "window", (x - PAD, y - PAD, w + 2 * PAD, h + 2 * PAD), (-PAD, -PAD), draw
+
+
 def rule():
     x, y = 300, 200
 
@@ -124,6 +207,14 @@ def tafel_parts():
         yield from frame(width, rise)
     yield side_rivet(True)
     yield side_rivet(False)
+    yield board_rivet(True)
+    yield board_rivet(False)
+    yield from board()
+    for name in NICHES:
+        yield niche(name, False)
+        yield niche(name, True)
+    yield shrine_window(False)
+    yield shrine_window(True)
     yield rule()
     yield windows(1)
     yield windows(0)

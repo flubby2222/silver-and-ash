@@ -93,6 +93,24 @@ internal sealed class HudView : IDisposable
     }
 
     /// <summary>
+    /// The flat sign of the item <paramref name="kind"/>, <paramref name="scale"/> times as large, in the middle of
+    /// <paramref name="area"/> (the inventory's niches, issue #1632).
+    /// </summary>
+    public void DrawItemSign(ItemKind kind, MenuRect area, int scale)
+    {
+        if (HudLayout.IconOf(kind) is not { } name)
+        {
+            return;
+        }
+
+        var piece = _atlas.Piece(new HudPlacedPart(name, 0, 0, _parts[name].Width));
+        var (width, height) = (piece.Target.Width * scale, piece.Target.Height * scale);
+        var target = new Rectangle(
+            MathF.Round(area.CentreX - (width / 2f)), MathF.Round(area.CentreY - (height / 2f)), width, height);
+        Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, System.Numerics.Vector2.Zero, 0f, Color.White);
+    }
+
+    /// <summary>
     /// Loads the parts after the window is open (the picture becomes a texture on the graphics card). Null - with a
     /// warning in the log - if a file is missing or broken: the game then runs without a HUD.
     /// </summary>

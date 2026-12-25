@@ -266,8 +266,30 @@ internal static class MenuArt
         }
     }
 
+    /// <summary>
+    /// The part <paramref name="name"/> of the panel atlas at the top left corner of <paramref name="area"/> (the niches
+    /// and the window of the inventory, issue #1632), or a plain frame of the area without the parts.
+    /// </summary>
+    public static void DrawSprite(string name, MenuRect area, Color tint)
+    {
+        if (_tafel is not { } tafel)
+        {
+            Raylib.DrawRectangleLinesEx(ToRectangle(area), 1f, PlainEdge);
+            return;
+        }
+
+        var piece = tafel.Sprite(name, area.X, area.Y);
+        Raylib.DrawTexturePro(_tafelTexture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, tint);
+    }
+
     private static void DrawPanel(MenuPanel panel)
     {
+        if (panel.Board && _tafel is { } board)
+        {
+            DrawTafel(board.Board(panel.Rect));
+            return;
+        }
+
         if (panel.Arched && _tafel is { } tafel)
         {
             DrawTafel(tafel.Panel(panel.Rect));

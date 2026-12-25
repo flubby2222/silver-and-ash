@@ -58,34 +58,7 @@ public static class GearCards
     }
 
     private static IReadOnlyList<SheetLine> ValuesOf(GameWorld world, Player player, WeaponKind kind) =>
-        Weapons.Info(kind).Hand == WeaponHand.Melee ? MeleeValues(world, player, kind) : RangedValues(world, player, kind);
-
-    private static IReadOnlyList<SheetLine> MeleeValues(GameWorld world, Player player, WeaponKind kind)
-    {
-        var values = world.Balance.Melee(kind);
-        var damage = CharacterSheet.HitDamage(world, Weapons.ForDamage(kind), values.Damage, player.BoonCount(Boon.Damage));
-        return
-        [
-            new("Damage", Text($"{damage}")),
-            new("Swing", Text($"{values.Cooldown:0.##} s")),
-            new("Reach", Text($"{values.Range:0.#} m")),
-            new("Arc", Text($"{values.Angle:0} deg")),
-        ];
-    }
-
-    private static IReadOnlyList<SheetLine> RangedValues(GameWorld world, Player player, WeaponKind kind)
-    {
-        var values = world.Balance.Ranged(kind);
-        var damage = CharacterSheet.HitDamage(world, Weapons.ForDamage(kind), values.Damage, player.BoonCount(Boon.Damage));
-        var perShot = values.Pellets > 1 ? Text($"{damage} x {values.Pellets}") : Text($"{damage}");
-        return
-        [
-            new("Damage", perShot),
-            new("Shot", Text($"{values.Cooldown:0.##} s")),
-            new("Magazine", Text($"{values.MagazineSize}")),
-            new("Range", Text($"{values.Range:0.#} m")),
-        ];
-    }
+        WeaponComparison.Stats(world, player, kind).Select(stat => new SheetLine(stat.Label, stat.Value)).ToList();
 
     /// <summary>One short line per weapon (provisional wording, until the lexicon of #1312 brings the real texts).</summary>
     private static readonly Dictionary<WeaponKind, string> Descriptions = new()
@@ -101,7 +74,7 @@ public static class GearCards
         [WeaponKind.ThrowingKnives] = "Fast and straight. Lead your target.",
     };
 
-    private static string WeaponDescription(WeaponKind kind) => Descriptions.TryGetValue(kind, out var text) ? text : string.Empty;
+    internal static string WeaponDescription(WeaponKind kind) => Descriptions.TryGetValue(kind, out var text) ? text : string.Empty;
 
     private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

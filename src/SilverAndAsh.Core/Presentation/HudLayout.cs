@@ -257,18 +257,9 @@ public sealed class HudLayout
         ArgumentNullException.ThrowIfNull(readout);
         var picture = new Builder(this);
 
-        ArrangeItems(picture, readout.Items, canvas);
-        ArrangeStamina(picture, readout, canvas);
-        if (!readout.IsDead)
+        if (!readout.IsInventoryOpen)
         {
-            ArrangeWeapons(picture, readout, canvas, turning);
-            if (readout.QuickBag is { } bag)
-            {
-                ArrangeQuickSwap(picture, bag, canvas, turning);
-            }
-
-            var crosshair = _parts["crosshair"];
-            picture.Part("crosshair", (canvas.Width / 2) - (crosshair.Width / 2), (canvas.Height / 2) - (crosshair.Height / 2));
+            ArrangeBottom(picture, readout, canvas, turning);
         }
 
         var topLeftRight = ArrangeLevel(picture, readout);
@@ -280,7 +271,7 @@ public sealed class HudLayout
         ArrangeCurrency(picture, readout, canvas);
         if (toast is not null)
         {
-            ArrangeToast(picture, toast, ToastCorner(readout.IsMenuPageOpen, canvas));
+            ArrangeToast(picture, toast, readout.IsInventoryOpen ? ToastUnderShrine(canvas) : ToastCorner(readout.IsMenuPageOpen, canvas));
         }
 
         return new HudPicture(picture.Parts, picture.Texts)
@@ -337,6 +328,33 @@ public sealed class HudLayout
         }
 
         return places;
+    }
+
+    // What the bottom of the HUD shows; nothing of it while the equipment page is open (issue #1632).
+    private void ArrangeBottom(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
+    {
+        ArrangeItems(picture, readout.Items, canvas);
+        ArrangeStamina(picture, readout, canvas);
+        if (readout.IsDead)
+        {
+            return;
+        }
+
+        ArrangeWeapons(picture, readout, canvas, turning);
+        if (readout.QuickBag is { } bag)
+        {
+            ArrangeQuickSwap(picture, bag, canvas, turning);
+        }
+
+        var crosshair = _parts["crosshair"];
+        picture.Part("crosshair", (canvas.Width / 2) - (crosshair.Width / 2), (canvas.Height / 2) - (crosshair.Height / 2));
+    }
+
+    // With the equipment page open the toast stands in the middle of the bottom edge, under the shrine.
+    private (int X, int Y) ToastUnderShrine(HudCanvas canvas)
+    {
+        var body = _parts["frame_toast"].Body;
+        return ((canvas.Width - body.Width) / 2, canvas.Height - Spacing - body.Height);
     }
 
     // Bottom left: one frame per item, as many as fit before the stamina frame; more items end in a "+N" frame.

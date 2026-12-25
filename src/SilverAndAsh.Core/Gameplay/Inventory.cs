@@ -241,6 +241,21 @@ public sealed partial class Player
     }
 
     /// <summary>
+    /// The place a left click on a weapon <paramref name="kind"/> of the bag puts it: the melee hand, the first free
+    /// ranged place, or - all taken - the ranged place in the hand. The inventory compares with it (issue #1632).
+    /// </summary>
+    internal InventoryClick EquipTarget(WeaponKind kind)
+    {
+        if (Weapons.Info(kind).Hand == WeaponHand.Melee)
+        {
+            return new InventoryClick(InventoryPlace.Melee, 0);
+        }
+
+        var free = Array.IndexOf(_rangedSlots, null);
+        return new InventoryClick(InventoryPlace.Ranged, free >= 0 ? free : SelectedSlot);
+    }
+
+    /// <summary>
     /// Left click on a weapon in the bag: a melee weapon swaps with the one in the hand; a ranged one goes into the first
     /// free ranged place, or - all taken - swaps with the one in the hand.
     /// </summary>
@@ -252,11 +267,11 @@ public sealed partial class Player
             return;
         }
 
-        var free = Array.IndexOf(_rangedSlots, null);
-        if (free >= 0)
+        var target = EquipTarget(entry.Kind);
+        if (_rangedSlots[target.Index] is null)
         {
             _bag[index] = null;
-            _rangedSlots[free] = weapon;
+            _rangedSlots[target.Index] = weapon;
             return;
         }
 
