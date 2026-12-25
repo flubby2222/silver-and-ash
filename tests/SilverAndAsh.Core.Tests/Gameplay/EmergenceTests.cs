@@ -210,8 +210,8 @@ public class EmergenceTests(ITestOutputHelper output)
         }
 
         output.WriteLine($"placed farther away for the spacing {fartherForSpacing}, too close with a better cell {tooClose.Count}");
+        Assert.True(tooClose.Count == 0, $"{tooClose.Count} times although a cell keeps the spacing: {string.Join(" | ", tooClose.Take(3))}");
         Assert.True(fartherForSpacing > 100, $"Only {fartherForSpacing} enemies were placed farther away for the spacing.");
-        Assert.True(tooClose.Count == 0, $"{tooClose.Count} pairs although a cell keeps the spacing: {string.Join(" | ", tooClose.Take(3))}");
     }
 
     [Fact]
