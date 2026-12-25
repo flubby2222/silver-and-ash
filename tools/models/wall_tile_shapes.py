@@ -1,5 +1,5 @@
 """Formen und Maler der Wand-Kacheln (Issue #1543), die die hohen Module und die niedrigen Gangstuecke teilen:
-Werkstein, Laibung, Verschlussplatten, Liegefigur, das niedrige Wandgrab, der niedrige Einsturz und der Speierkopf.
+Werkstein, Laibung, Verschlussplatten, Liegefigur (nicht verbaut, #1646), das niedrige Wandgrab, der niedrige Einsturz und der Speierkopf.
 Uebernommen aus dem abgenommenen Probestueck design/proben/grafik/modell-kacheln-1517/kacheln.py (Runde 1).
 Wird von tools/models/wall_tiles.py geladen; Blender noetig (bpy).
 """
@@ -226,8 +226,6 @@ def wandgrab(wand):
 
     maler["tumba"] = tumba
     maler["deckel"] = werkstein(10.2, 0.0)
-    liegefigur(k, maler, z=-0.19, y=0.625)
-    quader(k, -0.69, 0.71, 0.625, 0.74, -D, -0.27, "fig_lager")           # Ruecklage, traegt die gekippte Figur
     # Kreuz in der Rueckwand
     quader(k, -0.04, 0.04, 1.22, 1.78, -D, -D + S, "relief")
     quader(k, -0.18, 0.18, 1.55, 1.63, -D, -D + S, "relief")
@@ -249,7 +247,10 @@ def keilstein_maler(innen, aussen, ys):
 
 def liegefigur(k, maler, z, y):
     """Liegender Bruder der Jagd: Kapuze mit Gesicht, Haende um einen aufrechten Pflock, Fuesse, davor ein Hund.
-    Die Figur ist wie bei alten Wandgraebern zum Betrachter gekippt (20 Grad um die vordere Kante)."""
+    Die Figur ist wie bei alten Wandgraebern zum Betrachter gekippt (20 Grad um die vordere Kante).
+    Zurzeit nicht verbaut: Beide Wandgraeber haben eine leere Deckplatte (Urteil des Menschen, Issue #1646). Wer die
+    Figur wieder nutzt, setzt dahinter die Ruecklage, die sie traegt (Quader von y bis y + 0.115, z von der Rueckwand
+    bis -0.27, Tag "fig_lager")."""
     ab = len(k.flaechen)
 
     def ring(x, hoch, breit):

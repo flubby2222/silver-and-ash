@@ -274,8 +274,6 @@ def wandgrab_unten(wand):
 
     maler["tumba"] = tumba
     maler["deckel"] = werkstein(10.2, 0.0)
-    R1.liegefigur(k, maler, z=-0.19, y=0.625)
-    quader(k, -0.69, 0.71, 0.625, 0.74, -GD, -0.27, "fig_lager")
     quader(k, -0.065, 0.065, 1.30, 2.34, -GD, -GD + S * 1.5, "relief")
     quader(k, -0.27, 0.27, 1.92, 2.05, -GD, -GD + S * 1.5, "relief")
     maler["relief"] = werkstein(11.0, 0)
