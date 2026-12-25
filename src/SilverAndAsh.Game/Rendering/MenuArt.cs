@@ -6,8 +6,9 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The menus' look (issue #371): the approved design "C2 Slim", drawn from the parts picture
-/// <c>assets/menu/menu_parts.png</c> where <see cref="MenuLayout"/> puts them. Like the HUD the menus are laid out on a
+/// The menus' look (issue #371): the windows in the gothic panel (issue #1631, <c>assets/menu/menu_tafel.png</c>), the
+/// map and equipment pages in the design "C2 Slim", drawn from the parts picture <c>assets/menu/menu_parts.png</c>,
+/// all where <see cref="MenuLayout"/> puts them. Like the HUD the menus are laid out on a
 /// canvas of 480 lines over the picture of the 3D world and scaled with it (<see cref="MenuCanvas"/>), so they keep
 /// their proportions in every window. Loaded once per window and held here, like the font; without the parts (missing
 /// or broken files, with a warning in the log) panels and cursors are drawn as plain frames - the menus keep working.
@@ -29,6 +30,8 @@ internal static class MenuArt
     private static MenuParts? _parts;
     private static MenuAtlas? _atlas;
     private static Texture2D _texture;
+    private static TafelParts? _tafel;
+    private static Texture2D _tafelTexture;
     private static MenuLayout? _layout;
 
     // Where the frame of values starts: under the HUD's top left group once the HUD is loaded (issue #387).
@@ -77,12 +80,44 @@ internal static class MenuArt
             log?.Warning("Menu parts not loaded, the menus are drawn as plain frames.", exception);
         }
 
+        LoadTafel(menuDirectory, log);
         _layout = null;
     }
 
-    /// <summary>Frees the texture before the window closes.</summary>
+    // The arched panel, its rivets, rules and life windows (issue #1631); without them the windows get plain frames.
+    private static void LoadTafel(string menuDirectory, FileLog? log)
+    {
+        try
+        {
+            var file = AtlasChoice.Pick(menuDirectory, "menu_tafel", File.Exists);
+            var tafel = TafelParts.Parse(File.ReadAllText(file.Table));
+            var texture = Raylib.LoadTexture(Path.Combine(menuDirectory, tafel.Image));
+            if (texture.Width == 0)
+            {
+                throw new InvalidOperationException($"Panel picture '{tafel.Image}' could not be read.");
+            }
+
+            Raylib.SetTextureFilter(texture, TextureFilter.Point);
+            _tafelTexture = texture;
+            _tafel = tafel;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                              or System.Text.Json.JsonException or FormatException
+                                              or KeyNotFoundException or InvalidOperationException)
+        {
+            log?.Warning("Panel parts not loaded, the windows are drawn as plain frames.", exception);
+        }
+    }
+
+    /// <summary>Frees the textures before the window closes.</summary>
     public static void Unload()
     {
+        if (_tafel is not null)
+        {
+            Raylib.UnloadTexture(_tafelTexture);
+            _tafel = null;
+        }
+
         if (_parts is null)
         {
             return;
@@ -119,6 +154,8 @@ internal static class MenuArt
         {
             DrawPanel(panel);
         }
+
+        DrawOrnaments(picture);
 
         foreach (var tab in picture.Tabs)
         {
@@ -201,8 +238,41 @@ internal static class MenuArt
         });
     }
 
+    // The rules under headings and a player's life in the arch of the first panel (issue #1631).
+    private static void DrawOrnaments(MenuPicture picture)
+    {
+        if (_tafel is not { } tafel)
+        {
+            return;
+        }
+
+        foreach (var rule in picture.Rules)
+        {
+            DrawTafel(tafel.Rule(rule));
+        }
+
+        if (picture.Life is { } life && picture.Panels.Count > 0)
+        {
+            DrawTafel(tafel.Life(picture.Panels[0].Rect, life));
+        }
+    }
+
+    private static void DrawTafel(IReadOnlyList<MenuPiece> pieces)
+    {
+        foreach (var piece in pieces)
+        {
+            Raylib.DrawTexturePro(_tafelTexture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, Color.White);
+        }
+    }
+
     private static void DrawPanel(MenuPanel panel)
     {
+        if (panel.Arched && _tafel is { } tafel)
+        {
+            DrawTafel(tafel.Panel(panel.Rect));
+            return;
+        }
+
         if (_atlas is not { } parts)
         {
             Raylib.DrawRectangleRec(ToRectangle(panel.Rect), PlainPanel with { A = PanelTint.A });

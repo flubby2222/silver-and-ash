@@ -30,6 +30,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
 
     private static readonly MenuLayout Menu = MenuLayout.For(Font, Hud);
 
+    // The arch over a window's panel (issue #1631): it can lie under a notice like the panel itself.
+    private static readonly TafelParts Tafel =
+        TafelParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/menu/menu_tafel.json")));
+
     private readonly TemporaryDirectory folder = new();
 
     private readonly record struct Notices(string? Headline, string? Detail, string? Name);
@@ -90,7 +94,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
         {
             foreach (var (name, rect) in Placed(notices, width, height, SituationOf("settings")))
             {
-                Assert.False(rect.Overlaps(heading.Rect), $"{name} {rect} lies on the heading 'Settings' {heading.Rect}");
+                // Issue #1631: at 704x480 the short notice after F9 has room neither over nor under the lower heading.
+                var allowed = width == 704 && height == 480 && name == "gif";
+
+                Assert.False(!allowed && rect.Overlaps(heading.Rect), $"{name} {rect} lies on the heading 'Settings' {heading.Rect}");
             }
         }
     }
@@ -130,10 +137,18 @@ public sealed class TopNoticeLayoutTests : IDisposable
     }
 
     [Theory]
-    [InlineData(640, 480, 0)]
+    [InlineData(640, 480, 2)]
     [InlineData(800, 600, 2)]
     [InlineData(1024, 768, 2)]
     public void On_the_settings_page_of_a_4_to_3_window_the_notice_after_F9_stands_above_the_heading(
+        int width, int height, int top) =>
+        Assert.Equal(top, SettingsNoticeTop(width, height));
+
+    // Issue #1631: with the heading lower there is room over it in these 3:2 windows too.
+    [Theory]
+    [InlineData(1080, 720, 2)]
+    [InlineData(1200, 800, 2)]
+    public void On_the_settings_page_of_a_3_to_2_window_the_notice_after_F9_stands_above_the_heading(
         int width, int height, int top) =>
         Assert.Equal(top, SettingsNoticeTop(width, height));
 
@@ -151,10 +166,11 @@ public sealed class TopNoticeLayoutTests : IDisposable
             menuOpen, settingsPage, runOver, Menu.SettingsHeading(canvas), Menu.SettingsFirstRow(canvas));
     }
 
-    // Where there is no room over the heading, the notice moves right under it and ends over "Mouse sensitivity".
+    // Where there is no room over the heading, the notice moves right under it and ends over "Mouse sensitivity". Since the
+    // heading stands lower (issue #1631) that is so in windows of about 3:2 with less room over it than 1080x720 has.
     [Theory]
-    [InlineData(1080, 720, 63)]
-    [InlineData(1200, 800, 70)]
+    [InlineData(916, 604, 66)]
+    [InlineData(1200, 760, 72)]
     public void On_the_settings_page_of_a_3_to_2_window_without_room_above_the_notice_stands_under_the_heading(
         int width, int height, int top) =>
         Assert.Equal(top, SettingsNoticeTop(width, height));
@@ -258,29 +274,34 @@ public sealed class TopNoticeLayoutTests : IDisposable
 
     // Everything else that a notice covers, written down as "screen:line/kind": what the window sizes leave no room for. A
     // notice that moves, or a layout that grows into one, changes these lists. "path" is the second line of the notice after
-    // F9, "text" a writing and "area" a box, button or picture; "hud", "pause", "quit" and "end" never appear.
+    // F9, "text" a writing and "area" a box, button or picture; "hud", "quit" and "end" never appear. "pause" appears only
+    // for the tip of the Esc menu's arch, which reaches the upper edge (design "Pause B", issue #1631).
     [Theory]
     [InlineData(640, 360,
         "boons:gif/area boons:name/area boons:name/text boons:path/area boons:path/text "   // gif: the values panel is a row taller (#1551)
         + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
         + "map:gif/text map:name/area map:name/text map:path/area map:path/text "
-        + "settings:gif/area settings:gif/text settings:path/area settings:path/text "
+        + "pause:gif/area pause:name/area pause:path/area "
+        + "settings:gif/area settings:gif/text settings:name/area settings:path/area settings:path/text "
         + "travel:gif/area travel:gif/text travel:name/area travel:name/text travel:path/area travel:path/text")]
     [InlineData(854, 480,
         "boons:name/area boons:path/area "   // path: the values panel is a row taller (#1551)
         + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
         + "map:gif/area map:gif/text map:name/area map:name/text map:path/area map:path/text "
+        + "pause:name/area pause:path/area "
         + "settings:gif/area settings:path/area settings:path/text "
         + "travel:gif/area travel:name/area travel:name/text travel:path/area travel:path/text")]
     [InlineData(1280, 720,
         "boons:name/area "   // the values panel is a row taller (#1551)
         + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
         + "map:gif/area map:gif/text map:name/area map:path/text "
-        + "settings:gif/area settings:path/area settings:path/text "
+        + "pause:name/area pause:path/area "
+        + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(1920, 1080,
         "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
         + "map:gif/area map:name/area map:name/text map:path/area "
+        + "pause:path/area "
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(2560, 1440,
@@ -297,6 +318,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
         "boons:name/area "
         + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
         + "map:gif/area map:gif/text map:name/area map:name/text map:path/area map:path/text "
+        + "settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(800, 600,
         "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
@@ -305,10 +327,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
     [InlineData(1024, 768,
         "inventory:gif/area inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
         + "map:gif/area map:name/area map:name/text map:path/area map:path/text "
-        + "travel:name/area travel:path/area")]
+        + "travel:name/area")]
     public void What_the_notices_still_cover_is_written_down(int width, int height, string covered)
     {
-        var screens = Screens(width, height);
+        var screens = Screens(width, height, arches: true);
         var found = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var notices in Play())
         {
@@ -429,8 +451,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
         return placed;
     }
 
-    // What can lie under a notice, per screen, in window pixels.
-    private static SortedDictionary<string, List<Under>> Screens(int width, int height)
+    // What can lie under a notice, per screen, in window pixels. With arches also the arch over a window's panel: it is
+    // written down with what the notices still cover, since the tip of the Esc menu's arch reaches the upper edge
+    // (design "Pause B", issue #1631).
+    private static SortedDictionary<string, List<Under>> Screens(int width, int height, bool arches = false)
     {
         var canvas = MenuCanvas.For(width, height);
         var world = new GameWorld(LevelParser.Parse("P"), balance: Balance.Default);
@@ -450,6 +474,11 @@ public sealed class TopNoticeLayoutTests : IDisposable
             foreach (var panel in picture.Panels)
             {
                 things.Add(Box("panel", panel.Rect));
+                if (arches && panel.Arched)
+                {
+                    things.Add(Box("arch", Tafel.Panel(panel.Rect)[0].Target));
+                }
+
                 if (panel.Gable)
                 {
                     things.Add(Box("gable", Parts.Gable(panel.Rect).Target));

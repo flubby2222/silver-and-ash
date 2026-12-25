@@ -30,7 +30,7 @@ Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüs
 
 ## Menüs und Einstellungen (ist so)
 
-Das Titelbild hat „Start“, „Settings“ und „Quit“; das Pausenmenü (Esc) „Resume“, „Settings“, „Back to title“ und „Quit“. „Quit“ fragt nach, „Cancel“ steht oben.
+Das Titelbild hat „Start“, „Settings“ und „Quit“; das Pausenmenü (Esc) „Resume“, „Settings“, „Back to title“ und „Quit“. „Quit“ fragt nach, „Cancel“ steht oben. Im Bogen des Pausenmenüs zeigen vier Spitzbogenfenster aus rotem Glas das Leben: Jedes steht für ein Viertel des Höchstlebens und ist von unten gefüllt ([TafelParts.cs](../../src/SilverAndAsh.Core/Presentation/TafelParts.cs)).
 
 Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar:
 

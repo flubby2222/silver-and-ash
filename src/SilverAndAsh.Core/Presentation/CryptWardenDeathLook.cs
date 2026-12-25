@@ -52,10 +52,6 @@ public static class CryptWardenDeathLook
     private const float FlickerStart = 100f;
     private const float EyeEnd = 121f;
 
-    // The way out of the stone is worked out from here on (before that he is still on his way out), every so many ticks.
-    private const int FreeFrom = 16;
-    private const int Every = 4;
-
     // The lantern's flicker: until which tick after death it shows what.
     private static readonly (float Until, CryptWardenGlow Glow)[] Flicker =
     [
@@ -158,43 +154,11 @@ public static class CryptWardenDeathLook
     /// <summary>
     /// The flat way in metres that keeps the fallen warden out of walls, columns and stairs (<see cref="GhoulDeathRoom"/>),
     /// worked out once at death. <paramref name="triangles"/> are those of each part, three corners each around its pivot,
-    /// <paramref name="place"/> where he stood and looked (figure space -> world).
+    /// <paramref name="place"/> where he stood and looked (figure space -> world). The game keeps a
+    /// <see cref="CryptWardenDeathBody"/> ready instead of building one at each death.
     /// </summary>
-    public static Vector3 WayOut(Level level, CryptWardenDeathTable table, IReadOnlyList<IReadOnlyList<Vector3>> triangles, Matrix4x4 place)
-    {
-        ArgumentNullException.ThrowIfNull(level);
-        ArgumentNullException.ThrowIfNull(table);
-        ArgumentNullException.ThrowIfNull(triangles);
-        var each = triangles.Select(CornersAndEdges).ToArray();
-        var points = new List<Vector3>();
-        var frames = new Matrix4x4[CryptWardenLook.Parts.Count];
-        for (var tick = FreeFrom; tick < table.Samples + Every - 1; tick += Every)
-        {
-            table.Frames(tick, frames);
-            for (var part = 0; part < frames.Length; part++)
-            {
-                var toWorld = frames[part] * place;
-                points.AddRange(each[part].Select(point => Vector3.Transform(point, toWorld)));
-            }
-        }
-
-        var way = GhoulDeathRoom.WayOut(level, place.Translation, points);
-        return new(way.X, 0f, way.Y);
-    }
-
-    // The corners of the triangles and the middle of their edges (a corner of the wall or a column can stick in between
-    // two corners), each place once.
-    private static Vector3[] CornersAndEdges(IReadOnlyList<Vector3> triangles)
-    {
-        var points = new HashSet<Vector3>();
-        for (var i = 0; i < triangles.Count; i++)
-        {
-            points.Add(triangles[i]);
-            points.Add((triangles[i] + triangles[i % 3 == 2 ? i - 2 : i + 1]) / 2f);
-        }
-
-        return [.. points];
-    }
+    public static Vector3 WayOut(Level level, CryptWardenDeathTable table, IReadOnlyList<IReadOnlyList<Vector3>> triangles, Matrix4x4 place) =>
+        new CryptWardenDeathBody(table, triangles).WayOut(level, place);
 
     // For each part, the number of the part it is faded against, or -1; a part comes after the one it hangs on. The legs
     // (chains that do not hang on the torso) are faded on their own.

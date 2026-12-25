@@ -75,4 +75,8 @@ public static class GhoulDeathRoom
         ArgumentNullException.ThrowIfNull(points);
         return GhoulDeathPlace.Clear(level, feet, points, StoneWayOut.Pushed(level, new(feet.X, feet.Z), points));
     }
+
+    // The same for points in runs (issue #1633): the crypt warden has too many to work all of them out.
+    internal static Vector2 WayOut(Level level, Vector3 feet, PointRuns runs) =>
+        GhoulDeathPlace.Clear(level, feet, runs, StoneWayOut.Pushed(level, new(feet.X, feet.Z), runs));
 }
