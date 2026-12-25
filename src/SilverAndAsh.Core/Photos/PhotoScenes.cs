@@ -819,18 +819,27 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick == 0 },
                 StopWhen = TicksAfter<CryptWardenHit>(1),
             }),
-        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).",
-            studio => new PhotoSetup(studio.ArenaCryptWarden(2))
-            {
-                Ticks = 120,
-                Input = tick => PlayerInput.None with { Shoot = tick == 0, Melee = tick == 1 },
-                StopWhen = world => world.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
-            }),
+        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).",
+            CriticalWardenHit),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 10)) { IsModelProbe = true }),
     ];
+
+    // No blow on a crypt warden is critical by itself (it has no head zone, and the combo gives none since issue #1593): a
+    // rule of this scene makes the blade's so, as a boon will (issue #1551).
+    private static PhotoSetup CriticalWardenHit(PhotoStudio studio)
+    {
+        var world = studio.ArenaCryptWarden(2);
+        world.DamageRules.Add(new ZoneBonus(Weapon.Blade, HitZone.Body, 1.5f));
+        return new PhotoSetup(world)
+        {
+            Ticks = 120,
+            Input = tick => PlayerInput.None with { Melee = tick == 0 },
+            StopWhen = after => after.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
+        };
+    }
 
     // The equipment lying in the showroom with its "[F] Take" prompt, and just taken (issue #317).
     private static PhotoScene[] EquipmentScenes() =>

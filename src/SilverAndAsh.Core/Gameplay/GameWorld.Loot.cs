@@ -101,7 +101,9 @@ public sealed partial class GameWorld
         }
 
         _gormLootDropped = true;
-        var places = BossLootPlacement.Places(Level, BossCells, _gorm.Position, _gorm.Facing, Balance.Gorm.VialDistance);
+        LayGormDown();
+        var places = BossLootPlacement.Places(
+            Level, BossCells, _gorm.Position, _gorm.Facing, Balance.Gorm.VialDistance, _gorm.CorpseSlide);
         Drop(LootKind.Silver, _lootRandom.Next(Balance.Gorm.SilverMin, Balance.Gorm.SilverMax + 1), places.Silver);
         Drop(ConsumableKind.BloodVial, places.Vial);
 
@@ -115,6 +117,10 @@ public sealed partial class GameWorld
             DropEquipment(LootPool.Draw(tier, mayRise: false, item: second, exact: true), Balance.Gorm.ExtraSilver, places.SecondEquipment);
         }
     }
+
+    // Where a dead Gorm comes to lie, fixed while his room is still shut: before the loot, and before the rooms clear
+    // for one who died after it in this tick (burning).
+    private void LayGormDown() => _gorm?.LayDown(Level, BossCells);
 
     /// <summary>Gap between Gorm's piece and the staircase's box; see <see cref="BossLootPlacement.StairsClearance"/>.</summary>
     public const float StairsClearance = BossLootPlacement.StairsClearance;
