@@ -131,7 +131,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `ghoul.sightRange` | 12 m | 19 m | Der Nebel endet bei 18,2 m (`CameraFrame.FogEnd`). Wer einen Gegner sehen kann, den sieht jetzt auch der Gegner |
 | `cryptWarden.sightRange` | 14 m | 19 m | wie oben |
 | `bat.sightRange` | 15 m | 19 m | wie oben |
-| Abstand beim Verriegeln (`difficulty.playerDistance` bleibt 3 m) | 3 m | 3 m + 10,1 m Laufweg | Der Platz wird einmal gewählt, solange der Gegner verborgen ist. Der Laufweg ist gerechnet (`GameWorld.ReachWhileEmerging`: Dash, Ausweichen, Rest im Sprung während `emergeTime`), kein eigener Wert |
+| Abstand beim Verriegeln (`difficulty.playerDistance` bleibt 3 m) | 3 m | 3 m + 12,1 m Laufweg (mit Hunter's Boots 12,5 m) | Der Platz wird einmal gewählt, solange der Gegner verborgen ist. Der Laufweg ist gerechnet (`GameWorld.ReachWhileEmerging`: zwei Dashes, Rest im Sprung mit Höchsttempo während `emergeTime`), kein eigener Wert |
 
 **Gemessen** (Seeds 0–19, 146 Kampfräume, 1073 Gegner; echter Ablauf, Spieler geht durch die Tür hinein; „sichtbar“ = bis 18,2 m und freie Sichtlinie):
 

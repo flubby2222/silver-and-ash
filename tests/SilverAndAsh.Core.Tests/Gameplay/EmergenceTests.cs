@@ -144,14 +144,74 @@ public class EmergenceTests(ITestOutputHelper output)
     }
 
     // How far a player gets at most while an enemy comes out (issue #1573, rule 3), added up here from the values once more:
-    // one dash, one dodge, and the rest of the time in the air at top speed with the bonus of a perfect jump.
-    private static float ReachWhileEmerging(Player player)
+    // two dashes, and the rest of the time in the air at top speed with the bonus of a perfect jump.
+    internal static float ReachWhileEmerging(Player player)
     {
         var values = Balance.Player;
-        var inTheAir = Balance.Difficulty.EmergeTime - values.DashDuration - values.DodgeDuration;
-        return values.DashDistance
-            + (values.DodgeSpeed * values.DodgeDuration)
+        var inTheAir = Balance.Difficulty.EmergeTime - (2f * values.DashDuration);
+        return (2f * values.DashDistance)
             + (player.WalkSpeed * values.AirSpeedMultiplier * (1f + values.PerfectJumpSpeedBonus) * inTheAir);
+    }
+
+    [Fact]
+    public void An_enemy_placed_out_of_reach_keeps_the_spacing_to_the_others_if_a_cell_out_of_reach_does()
+    {
+        // Issue #1573, rule 3: of the cells far enough from the player those come first that keep difficulty.spacing to the
+        // other enemies; only without such a cell the distance to the player alone counts. Of two enemies too close to each
+        // other the one placed later had to have no better cell - so one of the two has none now either.
+        var difficulty = Balance.Difficulty;
+        var fartherForSpacing = 0;
+        var tooClose = new List<string>();
+        for (var seed = 0; seed < Levels; seed++)
+        {
+            var generated = LevelZero.Build(seed, Balance);
+            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            {
+                var probe = StartingIn(generated, seed, plan);
+                var first = EnemiesOf(probe, probe.Rooms[plan.Index]).OrderBy(enemy => enemy.Id).First();
+                var world = StartingAt(generated, seed, Cell(first.Body.Position), Balance);
+                var room = world.Rooms[plan.Index];
+                var enemies = EnemiesOf(world, room);
+                var starts = enemies.ToDictionary(enemy => enemy.Id, enemy => Cell(enemy.Body.Position));
+
+                world.Tick(PlayerInput.None);
+
+                var needed = difficulty.PlayerDistance + ReachWhileEmerging(world.Player);
+                float ToPlayer((int X, int Z) cell) => FlatMetres(world.Level.CellCenter(cell.X, cell.Z), world.Player.Position);
+
+                var doors = room.DoorIds.SelectMany(id => world.Doors[id].Cells).ToList();
+                var floor = room.Cells.ToHashSet();
+                var cells = enemies.ToDictionary(enemy => enemy.Id, enemy => Cell(enemy.Body.Position));
+                var free = room.Cells
+                    .Where(cell => !cells.ContainsValue(cell) && ToPlayer(cell) >= needed)
+                    .Where(cell => doors.All(door => !World.DoorSides.Breaks(door, cell, floor, difficulty)))
+                    .ToList();
+                bool KeepsSpacing((int X, int Z) cell, int id) =>
+                    cells.All(other => other.Key == id || Metres(cell, other.Value) >= difficulty.Spacing);
+
+                var placed = enemies.Select(enemy => enemy.Id).Where(id => cells[id] != starts[id] && ToPlayer(cells[id]) >= needed).ToList();
+                var hadBetterCell = placed.Where(id => free.Any(cell => KeepsSpacing(cell, id))).ToHashSet();
+                foreach (var id in placed)
+                {
+                    // The case this test is for: a nearer cell was free, but too close to another enemy.
+                    fartherForSpacing += KeepsSpacing(cells[id], id)
+                        && free.Any(cell => Metres(cell, starts[id]) < Metres(cells[id], starts[id]) && !KeepsSpacing(cell, id)) ? 1 : 0;
+
+                    // Allowed only if one of the two had no better cell; another enemy that never moved is no excuse.
+                    foreach (var other in cells.Keys.Where(other => other != id && Metres(cells[id], cells[other]) < difficulty.Spacing))
+                    {
+                        if (hadBetterCell.Contains(id) && (cells[other] == starts[other] || hadBetterCell.Contains(other)))
+                        {
+                            tooClose.Add($"seed {seed}, room {room.Index}: enemies {id} and {other} come out {Metres(cells[id], cells[other]):F1} m apart");
+                        }
+                    }
+                }
+            }
+        }
+
+        output.WriteLine($"placed farther away for the spacing {fartherForSpacing}, too close with a better cell {tooClose.Count}");
+        Assert.True(fartherForSpacing > 100, $"Only {fartherForSpacing} enemies were placed farther away for the spacing.");
+        Assert.True(tooClose.Count == 0, $"{tooClose.Count} pairs although a cell keeps the spacing: {string.Join(" | ", tooClose.Take(3))}");
     }
 
     [Fact]

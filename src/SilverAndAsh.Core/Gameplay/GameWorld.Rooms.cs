@@ -75,15 +75,17 @@ public sealed partial class GameWorld
         }
     }
 
-    // How far (metres) the fastest player gets at most while an enemy comes out (difficulty.emergeTime): one dash, one
-    // dodge, and the rest of the time in the air at top speed with the bonus of a perfect jump. EnemyMinimumDistanceTests
-    // holds it against players who really move that way; a new, faster way of moving belongs in here.
+    // How far (metres) the fastest player gets at most while an enemy comes out (difficulty.emergeTime): two dashes - jump,
+    // dash, land, jump, dash - and the rest of the time in the air at top speed with the bonus of a perfect jump. A third
+    // dash or a dodge on top does not fit into the stamina: the five segments are two dashes and the jumps between them.
+    // That needs level floors: whoever walks off an edge is in the air without having paid for a jump.
+    // EnemyMinimumDistanceTests holds it against players who really move that way; a new, faster way belongs in here.
     private float ReachWhileEmerging()
     {
         var values = Balance.Player;
         var fastest = Players.Max(player => player.WalkSpeed) * values.AirSpeedMultiplier * (1f + values.PerfectJumpSpeedBonus);
-        var rest = Balance.Difficulty.EmergeTime - values.DashDuration - values.DodgeDuration;
-        return values.DashDistance + (values.DodgeSpeed * values.DodgeDuration) + (fastest * MathF.Max(0f, rest));
+        var rest = Balance.Difficulty.EmergeTime - (2f * values.DashDuration);
+        return (2f * values.DashDistance) + (fastest * MathF.Max(0f, rest));
     }
 
     private static readonly Vector2 Half = new(Level.CellSize / 2f, Level.CellSize / 2f);

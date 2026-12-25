@@ -77,8 +77,13 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     private static IEnumerable<IEnemy> InRoom(GameWorld world, RoomState room) =>
         world.Enemies.Where(enemy => room.Cells.Contains(Cell(enemy.Body.Position)));
 
-    /// <summary>Walks a player in through the entrance; returns the world in the tick the room sealed, or null.</summary>
-    private static GameWorld? WalkIn(GeneratedLevel generated, int seed, PlacedRoom plan, ((int X, int Z) Outside, (int X, int Z) Step, LevelDoor Door) way, Balance balance)
+    /// <summary>
+    /// Walks a player in through the entrance; returns the world in the tick the room sealed, or null. With
+    /// <paramref name="jumpInBoots"/> the player wears Hunter's Boots and jumps once, behind the doorway.
+    /// </summary>
+    private static GameWorld? WalkIn(
+        GeneratedLevel generated, int seed, PlacedRoom plan, ((int X, int Z) Outside, (int X, int Z) Step, LevelDoor Door) way, Balance balance,
+        bool jumpInBoots = false)
     {
         GameWorld world;
         try
@@ -93,10 +98,19 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         var yaw = MathF.Atan2(way.Step.X, way.Step.Z);
         world.Player.Look(PlayerInput.None with { Look = new Vector2(-yaw / ControlSettings.MouseSensitivity, 0f) });
         var room = world.Rooms[plan.Index];
+        if (jumpInBoots)
+        {
+            world.Player.Take(ItemKind.HuntersBoots);
+        }
+
         world.Tick(PlayerInput.None with { Interact = true });
+        var toJump = jumpInBoots;
         for (var tick = 0; tick < 600 && !room.IsSealed; tick++)
         {
-            world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
+            // The room seals a few ticks later, when the whole body is inside: the player is still low then and lands soon.
+            var jump = toJump && Cell(world.Player.Position) == (way.Door.X + way.Step.X, way.Door.Z + way.Step.Z);
+            toJump &= !jump;
+            world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f), Jump = jump });
         }
 
         return room.IsSealed ? world : null;
@@ -118,7 +132,36 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     /// </summary>
     private sealed record Run(
         List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, List<string> Moved, List<string> Idle,
-        int Entered, int Checked, int SeedsHit, int PlacedElsewhere, int InSight, int Far);
+        int Entered, int Checked, int SeedsHit, int PlacedElsewhere, int InSight, int Far)
+    {
+        /// <summary>Rooms in which the player dashed exactly twice, both in the air, before all enemies were out.</summary>
+        public int TwoAirDashes { get; init; }
+
+        /// <summary>Rooms that sealed while the player was in the air.</summary>
+        public int InTheAirWhenSealed { get; init; }
+
+        /// <summary>The nearest any enemy came out to a player (m).</summary>
+        public float Nearest { get; init; }
+
+        /// <summary>
+        /// Counted for the two fastest styles only, instead of in OutTooNear: enemies out nearer than the player distance in
+        /// a room without a free cell out of reach (issue #1573, rules 4 and 5).
+        /// </summary>
+        public int NearWithoutCell { get; init; }
+    }
+
+    // In the tick the room sealed: is a cell left, clear of the doors, that this player cannot get near to in time?
+    private static bool HasACellOutOfReach(GameWorld world, RoomState room, IReadOnlyList<IEnemy> enemies)
+    {
+        var needed = Balance.Difficulty.PlayerDistance + EmergenceTests.ReachWhileEmerging(world.Player);
+        var doors = room.DoorIds.SelectMany(id => world.Doors[id].Cells).ToList();
+        var floor = room.Cells.ToHashSet();
+        var occupied = enemies.Select(enemy => Cell(enemy.Body.Position)).ToHashSet();
+        return room.Cells.Any(cell =>
+            !occupied.Contains(cell)
+            && FlatMetres(world.Level.CellCenter(cell.X, cell.Z), world.Player.Position) >= needed
+            && doors.All(door => !World.DoorSides.Breaks(door, cell, floor, Balance.Difficulty)));
+    }
 
     // It has not noticed anybody yet: it stands still, an easy target.
     private static bool IsIdle(IEnemy enemy) => enemy switch
@@ -153,6 +196,14 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
 
         // The same with Hunter's Boots (ItemEffects.SpeedFactor), an item found in chests.
         ChaseJumpAndDashInBoots,
+
+        // Review of PR 1609: the fastest way there is - jump, dash in the air, jump in the tick after the landing, dash again.
+        // Dash is never pressed on the ground, so there is no slower dodge in between (as in the styles above).
+        ChaseWithTwoAirDashes,
+
+        // The same as fast as it gets: in Hunter's Boots worn before the room seals, and already in the air at that moment
+        // (jumped right behind the doorway), so the first dash comes at once.
+        JumpInWithTwoAirDashesInBoots,
     }
 
     // The 100-seed runs are measured once and shared by the tests (measured on 2026-12-14: the seven runs together take about 5.5 minutes in Debug, side by side; the longest, WalkAndDashOnce, sets that).
@@ -163,7 +214,10 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
 
     private static Run Measured(Style style) => Runs.Get(style);
 
-    private static bool Chases(Style style) => style is Style.Chase or Style.ChaseAndDash or Style.ChaseJumpAndDash or Style.ChaseJumpAndDashInBoots;
+    private static bool Chases(Style style) =>
+        style is Style.Chase or Style.ChaseAndDash or Style.ChaseJumpAndDash or Style.ChaseJumpAndDashInBoots || DashesTwiceInTheAir(style);
+
+    private static bool DashesTwiceInTheAir(Style style) => style is Style.ChaseWithTwoAirDashes or Style.JumpInWithTwoAirDashesInBoots;
 
     private static bool Jumps(Style style) => style is Style.WalkJumpAndDash or Style.ChaseJumpAndDash or Style.ChaseJumpAndDashInBoots;
 
@@ -173,6 +227,13 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     private static PlayerInput InputFor(Style style, GameWorld world, IReadOnlyList<IEnemy> enemies, int tick)
     {
         var input = Chases(style) ? ChaseInput(world, enemies) : PlayerInput.None with { Move = new Vector2(0f, 1f) };
+        if (DashesTwiceInTheAir(style))
+        {
+            // Jump whenever on the ground, dash in the tick after the jump (or at once, if already in the air).
+            var inTheAir = !world.Player.IsGrounded;
+            return input with { Jump = !inTheAir, Dash = inTheAir && (tick == 0 || world.Events.OfType<PlayerJumped>().Any()) };
+        }
+
         var dash = style switch
         {
             Style.WalkAndDashOnce => tick == 1,
@@ -223,6 +284,10 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         var placedElsewhere = 0;
         var inSight = 0;
         var far = 0;
+        var twoAirDashes = 0;
+        var inTheAirWhenSealed = 0;
+        var nearest = float.MaxValue;
+        var nearWithoutCell = 0;
         var least = balance.Difficulty.PlayerDistance;
         var hit = new HashSet<int>();
         for (var seed = 0; seed < seeds; seed++)
@@ -233,12 +298,16 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
             {
                 foreach (var way in Entrances(generated, plan).Take(1))
                 {
-                    var world = WalkIn(generated, seed, plan, way, balance);
+                    var world = WalkIn(generated, seed, plan, way, balance, jumpInBoots: style == Style.JumpInWithTwoAirDashesInBoots);
                     if (world is null)
                     {
                         continue;
                     }
 
+                    var jumps = 0;
+                    var dashes = 0;
+                    var dodges = 0;
+                    inTheAirWhenSealed += world.Player.IsGrounded ? 0 : 1;
                     if (style == Style.ChaseJumpAndDashInBoots)
                     {
                         world.Player.Take(ItemKind.HuntersBoots);
@@ -250,6 +319,7 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                     var before = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
                     placedElsewhere += enemies.Count(enemy => !startCells.Contains(Cell(enemy.Body.Position)));
                     var seen = new HashSet<int>();
+                    var hasCellOutOfReach = HasACellOutOfReach(world, room, enemies);
                     for (var tick = 0; tick <= Window && seen.Count < enemies.Count; tick++)
                     {
                         foreach (var enemy in enemies.Where(enemy => !seen.Contains(enemy.Id)))
@@ -265,7 +335,12 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                             {
                                 seen.Add(enemy.Id);
                                 checkedEnemies++;
-                                if (near < least)
+                                nearest = MathF.Min(nearest, near);
+                                if (near < least && DashesTwiceInTheAir(style) && !hasCellOutOfReach)
+                                {
+                                    nearWithoutCell++;
+                                }
+                                else if (near < least)
                                 {
                                     hit.Add(seed);
                                     outTooNear.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} is out {near:F2} m from a player.");
@@ -289,7 +364,12 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                         }
 
                         Step(style, world, enemies, tick);
+                        jumps += world.Events.OfType<PlayerJumped>().Count();
+                        dashes += world.Events.OfType<PlayerDashed>().Count();
+                        dodges += world.Events.OfType<PlayerDodged>().Count();
                     }
+
+                    twoAirDashes += dashes == 2 && jumps >= 2 && dodges == 0 ? 1 : 0;
 
                     // An enemy that never comes out would hide a violation - and softlock the room.
                     late.AddRange(enemies.Where(enemy => !seen.Contains(enemy.Id))
@@ -311,7 +391,28 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
             }
         }
 
-        return new Run(placedTooNear, outTooNear, late, moved, idle, entered, checkedEnemies, hit.Count, placedElsewhere, inSight, far);
+        return new Run(placedTooNear, outTooNear, late, moved, idle, entered, checkedEnemies, hit.Count, placedElsewhere, inSight, far)
+        {
+            TwoAirDashes = twoAirDashes,
+            InTheAirWhenSealed = inTheAirWhenSealed,
+            Nearest = nearest,
+            NearWithoutCell = nearWithoutCell,
+        };
+    }
+
+    [Theory]
+    [InlineData(Style.ChaseWithTwoAirDashes, false)]
+    [InlineData(Style.JumpInWithTwoAirDashesInBoots, true)]
+    public void The_fastest_player_really_dashes_twice_in_the_air_while_the_enemies_come_out(Style style, bool jumpsIn)
+    {
+        // Review of PR 1609: a dash pressed on the ground is a dodge, one without stamina nothing at all - then the test below
+        // would say nothing about the fastest way. Counted from what Core tells: exactly two dashes, with at least two jumps
+        // and no dodge, in every room.
+        var run = Measured(style);
+
+        Assert.True(run.Entered > 500, $"Only {run.Entered} rooms entered.");
+        Assert.True(run.TwoAirDashes == run.Entered, $"{style}: two dashes in the air in only {run.TwoAirDashes} of {run.Entered} rooms.");
+        Assert.Equal(jumpsIn ? run.Entered : 0, run.InTheAirWhenSealed);
     }
 
     [Fact]
@@ -348,6 +449,8 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     [InlineData(Style.WalkJumpAndDash)]
     [InlineData(Style.ChaseJumpAndDash)]
     [InlineData(Style.ChaseJumpAndDashInBoots)]
+    [InlineData(Style.ChaseWithTwoAirDashes)]
+    [InlineData(Style.JumpInWithTwoAirDashesInBoots)]
     public void No_enemy_is_out_nearer_than_the_player_distance_however_the_player_moves(Style style)
     {
         // Issue #987, criterion 1, in the tick each enemy is out - and issue #1573: it never changes place after the tick the
@@ -357,7 +460,12 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         var run = Measured(style);
         output.WriteLine(
             $"{style}: {run.Entered} rooms, {run.Checked} enemies; out too near {run.OutTooNear.Count} ({run.SeedsHit} seeds), late {run.Late.Count}, " +
-            $"placed elsewhere while hidden {run.PlacedElsewhere}, moved while coming out {run.Moved.Count}");
+            $"placed elsewhere while hidden {run.PlacedElsewhere}, moved while coming out {run.Moved.Count}, nearest {run.Nearest:F2} m, " +
+            $"nearer than allowed in a room without a cell out of reach {run.NearWithoutCell}");
+
+        // Rule 5: only in a room without a cell out of reach the fastest player may be nearer. That is rare (always 0 for the
+        // other styles, which are held to the distance in every room).
+        Assert.True(run.NearWithoutCell <= run.Checked / 500, $"{style}: {run.NearWithoutCell} of {run.Checked} out too near in rooms without a cell.");
 
         // The case really happens: enemies would have come out too near and were placed elsewhere, still hidden.
         Assert.True(run.PlacedElsewhere > 100, $"{style}: only {run.PlacedElsewhere} enemies were placed elsewhere.");
@@ -416,6 +524,8 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     [InlineData(Style.WalkJumpAndDash)]
     [InlineData(Style.ChaseJumpAndDash)]
     [InlineData(Style.ChaseJumpAndDashInBoots)]
+    [InlineData(Style.ChaseWithTwoAirDashes)]
+    [InlineData(Style.JumpInWithTwoAirDashesInBoots)]
     public void No_enemy_a_player_can_see_stands_idle_once_it_is_out(Style style)
     {
         // Issue #1573: an enemy far away that a player sees but that has not noticed him is an easy target. It looks from its
