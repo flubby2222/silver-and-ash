@@ -53,7 +53,7 @@ public static class BalanceFile
         "drops.ghoulChance", "drops.batChance", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "drops.consecratedAmmoShare", "bloodVial.heal",
         "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.combatRoomChance", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
         "chests.combat.lockedChance", "chests.combat.open.common", "chests.combat.open.rare", "chests.combat.open.epic", "chests.combat.open.legendary", "chests.combat.open.vampiric", "chests.combat.locked.common", "chests.combat.locked.rare", "chests.combat.locked.epic", "chests.combat.locked.legendary", "chests.combat.locked.vampiric", "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
-        "experience.ghoul", "experience.bat", "experience.doubleKillBonus", "experience.tripleKillBonus", "experience.multiKillBonus", "well.levelChance", "well.luckChance", "well.waterVolume",
+        "experience.ghoul", "experience.bat", "experience.doubleKillBonus", "experience.tripleKillBonus", "experience.multiKillBonus", "combo.extraTime", "combo.firstTierBonus", "combo.secondTierBonus", "combo.thirdTierBonus", "well.levelChance", "well.luckChance", "well.waterVolume",
         "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience",
         "layout.corridorChance", "layout.maxLoops", "gorm.pauseTime", "gorm.stoneCount", "gorm.stoneDamage", "gorm.equipmentVampiricChance", "gorm.extraSilver", "layout.treasureRooms", "layout.treasureDoorLockedChance", "layout.secretRooms",
         "difficulty.budgetNear", "difficulty.budgetFar", "difficulty.budgetBoss",
@@ -83,7 +83,6 @@ public static class BalanceFile
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,
-        ["combo.damageMultiplier"] = 1,   // the second hit of a combo never does less (issue #1016)
         ["music.boonWindowCutoffHz"] = 100,       // below that the music is all but gone (issue #1269)
         ["music.boonWindowFadeSeconds"] = 0.05,   // a shorter fade is heard as a click (issue #1269)
     };
@@ -106,8 +105,7 @@ public static class BalanceFile
         ["stakeCrossbow.spread"] = 90,
         ["throwingKnives.spread"] = 90,
         ["throwingKnives.pierce"] = 0,   // a knife sticks in the first thing it hits (issue #204)
-        ["combo.window"] = 10,           // longer than a fight with one enemy: no combo any more (issue #1016)
-        ["combo.damageMultiplier"] = 5,
+        ["combo.extraTime"] = 10,        // longer than from one fight to the next: a combo would never end (issue #1593)
         ["ghoul.attackHalfAngle"] = 180,
         ["drops.ghoulChance"] = 1,
         ["drops.batChance"] = 1,
@@ -213,6 +211,10 @@ public static class BalanceFile
         ("club", "knockback", "chargedKnockback"),
         ("huntersAxe", "knockback", "chargedKnockback"),
         ("whip", "knockback", "chargedKnockback"),
+        ("combo", "firstTierHits", "secondTierHits"),   // a higher tier needs more hits and gives no less (issue #1593)
+        ("combo", "secondTierHits", "thirdTierHits"),
+        ("combo", "firstTierBonus", "secondTierBonus"),
+        ("combo", "secondTierBonus", "thirdTierBonus"),
         ("bat", "circleRadiusMin", "circleRadiusMax"),
         ("bat", "turnRoundMin", "turnRoundMax"),
         ("bat", "circleHeightMin", "circleHeightMax"),
