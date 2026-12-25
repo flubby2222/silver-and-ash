@@ -78,9 +78,7 @@ internal sealed class ImpactMarks
     // Near an edge of the drawn stone the mark gets smaller until its corners lie on it (issue #1569).
     private static float SizeOn(MarkPlace place, float size)
     {
-        var up = MathF.Abs(place.Normal.Y) > 0.9f ? Vector3.UnitZ : Vector3.UnitY;
-        up = Vector3.Normalize(up - (place.Normal * Vector3.Dot(up, place.Normal)));
-        var across = Vector3.Cross(up, place.Normal);
+        var (across, up) = AxesOn(place.Normal);
         while (size > SmallestMark)
         {
             var half = size / 2f;
@@ -104,21 +102,33 @@ internal sealed class ImpactMarks
             // A thin square lying flat on the surface, lifted a few millimetres so it is not swallowed by it.
             var normal = place.Normal;
             var isStake = weapon == WeaponKind.StakeCrossbow;
-            var size = FlatOn(normal, across, Thickness);
             var centre = place.Point + normal * (Thickness / 2f + 0.003f);
-            ShadedBox.Draw(Matrix4x4.CreateTranslation(centre), size, age < SparkSeconds ? Spark : Mark);
+            ShadedBox.Draw(TurnedTo(normal, centre), new Vector3(across, across, Thickness), age < SparkSeconds ? Spark : Mark);
             if (isStake)
             {
                 // The stake's end, a short square beam standing out of the surface.
                 var stub = place.Point + normal * (StakeStubLength / 2f);
-                ShadedBox.Draw(Matrix4x4.CreateTranslation(stub), FlatOn(normal, StakeStubWidth, StakeStubLength), StakeStub);
+                ShadedBox.Draw(TurnedTo(normal, stub), new Vector3(StakeStubWidth, StakeStubWidth, StakeStubLength), StakeStub);
             }
         }
     }
 
-    /// <summary>A box <paramref name="across"/> wide on every side but the one the surface faces (its normal), where it is <paramref name="along"/> thick.</summary>
-    private static Vector3 FlatOn(Vector3 normal, float across, float along) => new(
-        MathF.Abs(normal.X) > 0.5f ? along : across,
-        MathF.Abs(normal.Y) > 0.5f ? along : across,
-        MathF.Abs(normal.Z) > 0.5f ? along : across);
+    // The two axes on a surface facing `normal`, slanted drawn stone included (issue #1569).
+    private static (Vector3 Across, Vector3 Up) AxesOn(Vector3 normal)
+    {
+        var up = MathF.Abs(normal.Y) > 0.9f ? Vector3.UnitZ : Vector3.UnitY;
+        up = Vector3.Normalize(up - (normal * Vector3.Dot(up, normal)));
+        return (Vector3.Cross(up, normal), up);
+    }
+
+    // A box at `centre` whose third side looks along `normal`: it lies on the surface however that is turned.
+    private static Matrix4x4 TurnedTo(Vector3 normal, Vector3 centre)
+    {
+        var (across, up) = AxesOn(normal);
+        return new Matrix4x4(
+            across.X, across.Y, across.Z, 0f,
+            up.X, up.Y, up.Z, 0f,
+            normal.X, normal.Y, normal.Z, 0f,
+            centre.X, centre.Y, centre.Z, 1f);
+    }
 }

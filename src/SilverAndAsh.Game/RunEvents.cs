@@ -18,6 +18,9 @@ internal sealed class RunEvents
     private readonly RunAssets assets;
     private bool worldStands;
 
+    // The drawn doors of the tick being read: a blunderbuss puts all its pellets into one door at once (issue #1569).
+    private readonly Dictionary<Door, DrawnSurface> drawnDoors = [];
+
     public RunEvents(RunSession session, HudView? hud, RunAssets assets)
     {
         this.session = session;
@@ -36,6 +39,7 @@ internal sealed class RunEvents
         Music.Read(session.GameWorld);
         var secondsToImpact = HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
         ReadHits(secondsToImpact);
+        drawnDoors.Clear();
         foreach (var gameEvent in session.GameWorld.Events)
         {
             session.ProjectileView.OnEvent(gameEvent);
@@ -89,7 +93,8 @@ internal sealed class RunEvents
     private void MarkHit(GameEvent gameEvent)
     {
         var world = session.GameWorld;
-        var place = session.StrikeView.OnEvent(gameEvent, world.Doors, door => assets.DrawnOf(door, world.Surfaces));
+        var place = session.StrikeView.OnEvent(gameEvent, world.Doors, door =>
+            drawnDoors.TryGetValue(door, out var drawn) ? drawn : drawnDoors[door] = assets.DrawnOf(door, world.Surfaces));
         if (gameEvent is BulletImpact impact && place is not null)
         {
             session.ImpactMarks.Put(impact.Weapon, place);

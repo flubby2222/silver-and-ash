@@ -227,7 +227,8 @@ public static class DoorMarks
         }
 
         // Nothing drawn at all (a placeholder fills the cell, a cracked wall): the face is what is seen, as long as it stands.
-        return nothing ? new MarkPlace(impact.Point, impact.Normal, door: door) : null;
+        // A wall that fell in the tick of the hit has nothing left to carry the mark.
+        return nothing && door.Blocks ? new MarkPlace(impact.Point, impact.Normal, door: door) : null;
     }
 
     // Behind the face of a shut door the level draws the doorway cell itself: its floor, its ceiling and its two sides,
@@ -254,15 +255,17 @@ public static class DoorMarks
         return seen;
     }
 
-    // Whether the shot ended on one of the two faces a shut door puts across its doorway - which no wall or floor draws.
+    // Whether the shot ended on one of the two faces a shut door puts across its doorway - which no wall or floor draws. Such
+    // a face looks out of the doorway: only the filled cell of the door has it, so the hit itself says that the door was shut
+    // when it fell. The door's state now does not: the same tick may have freed it after the shot (the last enemy of a room).
+    // A wall or a step beside an open doorway, on the same plane, looks into it.
     private static bool IsDoorFace(Door door, BulletImpact impact)
     {
         var passage = Passage(door);
         var along = Vector3.Dot(impact.Point, passage);
-        return door.Blocks
-            && MathF.Abs(Vector3.Dot(impact.Normal, passage)) > 0.9f
-            && (MathF.Abs(along - Vector3.Dot(door.BoxMin, passage)) < Tolerance
-                || MathF.Abs(along - Vector3.Dot(door.BoxMax, passage)) < Tolerance);
+        var facing = Vector3.Dot(impact.Normal, passage);
+        return (facing < -0.9f && MathF.Abs(along - Vector3.Dot(door.BoxMin, passage)) < Tolerance)
+            || (facing > 0.9f && MathF.Abs(along - Vector3.Dot(door.BoxMax, passage)) < Tolerance);
     }
 
     private static Vector3 Passage(Door door) => door.Side is RoomSide.East or RoomSide.West ? Vector3.UnitX : Vector3.UnitZ;

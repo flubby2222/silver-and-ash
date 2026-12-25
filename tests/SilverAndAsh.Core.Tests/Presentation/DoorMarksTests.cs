@@ -52,6 +52,11 @@ public class DoorMarksTests
     private static DrawnSurface Drawn(Door door)
     {
         var drawn = new DrawnSurface();
+        if (door.Kind == DoorKind.Cracked)
+        {
+            return drawn; // no door model: the level draws the wall
+        }
+
         var centre = (door.BoxMin + door.BoxMax) / 2f;
         var place = Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Side)) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
         var turns = new Matrix4x4[DoorPose.Parts(door.Kind).Count];
@@ -147,6 +152,127 @@ public class DoorMarksTests
         var mark = Assert.Single(strikes.Strikes);
         Assert.Same(place, mark.Place);
         Assert.True(mark.HasHole);
+    }
+
+    // Found in the review of issue #1569: ClearRooms runs after the shooting, so the shot that kills the last enemy frees
+    // the door in its own tick. The pellets that struck it while it was shut still belong on what is drawn of it.
+    [Fact]
+    public void Pellets_beside_the_killing_one_sit_on_the_portal_their_shot_frees()
+    {
+        var world = GormHallWorld(balance: Balance.Default with
+        {
+            Gorm = Balance.Default.Gorm with { NearRange = 0f, FarRange = 0f, ChargeRange = 0f },
+        });
+        EnterGormHall(world);
+        var portal = world.Doors[0];
+        Run(world, PlayerInput.None, 2 * SimulationClock.TicksPerSecond); // the portal slams shut behind the player
+        DrawBlunderbuss(world);
+        var x = (portal.BoxMin.X + portal.BoxMax.X) / 2f;
+        var strikes = new BulletStrikes();
+
+        var impacts = KillingShot(world, world.Gorm!, new Vector3(x, 0f, portal.BoxMax.Z + 2f), portal, portal.BoxMax.Z + 5f);
+        var marks = impacts.Select(impact => strikes.OnEvent(impact, world.Doors, Drawn)).OfType<MarkPlace>().ToList();
+
+        Assert.True(world.Gorm!.IsDead);
+        Assert.False(portal.Blocks);
+        Assert.NotEmpty(marks);
+        Assert.All(marks, mark => Assert.True(LiesOnSomething(portal, mark), $"the mark hangs in the air at {mark.Point}"));
+
+        // And none is left over in the open once the portal has swung.
+        for (var tick = 0; tick < 3 * SimulationClock.TicksPerSecond; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            strikes.Step((float)SimulationClock.SecondsPerTick);
+        }
+
+        Assert.All(strikes.Strikes, strike => Assert.True(
+            LiesOnSomething(portal, strike.Place!), $"the hole hangs in the air at {strike.Point}"));
+    }
+
+    [Fact]
+    public void Pellets_at_an_open_leaved_door_that_their_shot_frees_do_not_hang_in_the_doorway()
+    {
+        var world = ArenaWithItsWallCrumbling();
+        var door = world.Doors[0];
+        var ghoul = Assert.Single(world.Rooms[1].Enemies);
+
+        var impacts = KillingShot(world, ghoul, new Vector3(5f, 0f, 5f), door, 8f);
+        var marks = impacts.Select(impact => Place(world, impact)).OfType<MarkPlace>().ToList();
+
+        Assert.True(ghoul.IsDead);
+        Assert.False(door.Blocks);
+        Assert.All(marks, mark => Assert.True(LiesOnSomething(door, mark), $"the mark hangs in the air at {mark.Point}"));
+    }
+
+    [Fact]
+    public void Pellets_at_a_cracked_wall_that_falls_with_their_shot_leave_no_mark()
+    {
+        var world = ArenaWithItsWallCrumbling();
+        var wall = world.Doors[1];
+        var ghoul = Assert.Single(world.Rooms[1].Enemies);
+
+        var impacts = KillingShot(world, ghoul, new Vector3(5f, 0f, 11f), wall, 8f);
+        var marks = impacts.Select(impact => Place(world, impact)).ToList();
+
+        Assert.True(wall.IsOpen);
+        Assert.All(marks, Assert.Null);
+    }
+
+    // The arena of issue #985: room 1 with one harmless ghoul, door 0 to the north (opened, then barred by the fight) and a
+    // cracked wall to the south, struck so that it crumbles and falls with the room.
+    private static GameWorld ArenaWithItsWallCrumbling()
+    {
+        static List<(int X, int Z)> Rows(int from, int to) =>
+            Enumerable.Range(from, to - from + 1).SelectMany(z => new[] { (1, z), (2, z), (3, z) }).ToList();
+
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "start", 0, 0, 5, 1, 0, Rows(0, 0), [], []),
+            new(1, RoomKind.Combat, "arena", 0, 2, 5, 4, 1, Rows(2, 5), [(2, 4)], []),
+            new(2, RoomKind.Secret, "nook", 0, 7, 5, 2, 2, Rows(7, 8), [], []),
+        ];
+        LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South, DoorKind.Cracked)];
+        var harmless = Balance.Default with { Ghoul = Balance.Default.Ghoul with { AttackDamage = 0 } };
+        var world = new GameWorld(
+            LevelParser.Parse("#.P.#\n##.##\n#...#\n#...#\n#.G.#\n#...#\n##.##\n#...#\n#...#"), 1, harmless, doors, rooms);
+
+        var forward = PlayerInput.None with { Move = new Vector2(0f, 1f) };
+        Run(world, PressF, 1);
+        Run(world, forward, 5 * SimulationClock.TicksPerSecond, () => world.Rooms[1].IsSealed);
+        Run(world, forward, 4 * SimulationClock.TicksPerSecond, () => world.Player.Position.Z > 11.4f);
+        Run(world, PlayerInput.None with { Melee = true }, SimulationClock.SecondsToTicks(Balance.Default.Blade.ChargeTime) + 5);
+        Run(world, PlayerInput.None, 2 * SimulationClock.TicksPerSecond);
+        Assert.True(world.Doors[1].IsCrumbling, "The wall did not crumble - the test would prove nothing.");
+        DrawBlunderbuss(world);
+        return world;
+    }
+
+    private static void DrawBlunderbuss(GameWorld world)
+    {
+        world.Give(world.Player, GiveOptions.Find("blunderbuss"));
+        var slot = world.Player.RangedSlots.ToList().FindIndex(held => held?.Kind == WeaponKind.Blunderbuss);
+        world.Tick(PlayerInput.None with { SelectSlot = slot });
+        Run(world, PlayerInput.None, 2 * SimulationClock.TicksPerSecond);
+    }
+
+    // One shot of the blunderbuss that kills `enemy`, down to its last point of health at `at`, from the player at
+    // `playerZ` towards the middle of `door`: the impacts of the pellets on the shut face of that door.
+    private static List<BulletImpact> KillingShot(GameWorld world, IEnemy enemy, Vector3 at, Door door, float playerZ)
+    {
+        var x = (door.BoxMin.X + door.BoxMax.X) / 2f;
+        var face = playerZ < door.BoxMin.Z ? door.BoxMin.Z : door.BoxMax.Z;
+        enemy.TakeDamage(enemy.Health - 1, []);
+        enemy.PlaceAt(at);
+        world.Player.PlaceAt(new Vector3(x, 0f, playerZ));
+        Aim(world, new Vector3(x, 0.6f, face)); // low: a ghoul stands crouched
+        Assert.True(door.Blocks);
+        world.Tick(Shoot);
+
+        var impacts = world.Events.OfType<BulletImpact>()
+            .Where(impact => DoorMarks.DoorAt(world.Doors, impact.Point) == door && MathF.Abs(impact.Point.Z - face) < 0.001f)
+            .ToList();
+        Assert.True(impacts.Count >= 2, $"Only {impacts.Count} pellets struck the door - the test would prove little.");
+        return impacts;
     }
 
     [Theory]
