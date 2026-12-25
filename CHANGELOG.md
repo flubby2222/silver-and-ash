@@ -26,10 +26,12 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Teleporter: neues Modell (#1575):** Der Teleporter ist jetzt ein Kreis aus drei Silberspiegeln mit Feuerschalen. Solange er ruht, ist das Silber blind. Freigeschaltet brennen kalte Flammen, und wer darin steht, sieht in den Spiegeln einen Gang.
 
 ### Behoben
+- **Gegner stehen nicht mehr untätig in Sichtweite (#1573, vorläufig):** Ghul, Gruftwächter und Fledermaus bemerken dich, sobald du sie sehen kannst. Beim Auftauchen verschwindet kein Gegner mehr vor deinen Augen, um woanders zu erscheinen.
 - **Gorm: Die Kopfzone folgt beim Brüllen dem gezeichneten Kopf (#1548):** Beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte; vorher galt der obere Rand seines Körpers. Schaden macht dort seit #1584 kein Treffer mehr, er prallt aber am sichtbaren Kopf ab.
 - **Der Lichtring des Gruftwächters ist zu sehen, wenn er auslöst (#1566):** Eine Welle aus Licht läuft vom Wächter bis an den Rand seines Kreises. Schaden gab es dort auch vorher, nur war er nicht zu erkennen; Werte und Ablauf sind gleich.
 - **Karte: Das Zeichen der Eisentür ist nicht mehr riesig (#1570):** Die Platte ist jetzt immer höchstens so breit wie ihre Türzelle oder schmaler als das Vorhängeschloss.
 - **Kein Brunnen mehr im Startraum (#1571):** Sirius' Relief steht nie mehr in dem Raum, in dem der Lauf beginnt. Findet sich kein anderer Platz, hat die Ebene keinen Brunnen (etwa jede fünfte).
+- **Einschlaglöcher schweben nicht mehr am Türrahmen (#1569):** Löcher, Funken und Pflock-Spuren liegen an Türen jetzt auf dem gezeichneten Stein, Flügel oder Gitter. Geht ein Schuss dort ins Leere, bleibt keine Marke.
 - **Keine leeren Kisten mehr (#1568):** Kisten stehen nur noch in Schatz- und Geheimräumen, drei je Ebene, und jede gibt eine Waffe oder einen Gegenstand.
 
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung

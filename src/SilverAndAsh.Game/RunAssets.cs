@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Rendering;
@@ -139,6 +140,15 @@ internal sealed class RunAssets : IDisposable
 
     /// <summary>The stones of walls, floors and ceilings.</summary>
     public LevelTextures Textures { get; }
+
+    /// <summary>What the picture shows of <paramref name="door"/> now: model, frame and portcullis (issue #1569).</summary>
+    public DrawnSurface DrawnOf(Door door, SurfaceVariants surfaces)
+    {
+        var drawn = new DrawnSurface();
+        Doors.AddDrawn(door, surfaces, Textures, drawn);
+        Portcullises.AddDrawn(door, surfaces, Textures, drawn);
+        return drawn;
+    }
 
     public DoorView Doors { get; }
 

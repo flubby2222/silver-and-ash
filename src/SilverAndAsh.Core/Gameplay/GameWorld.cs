@@ -60,9 +60,6 @@ public sealed partial class GameWorld
     private readonly List<RoomState> _rooms;
     private readonly Dictionary<(int X, int Z), RoomState> _roomOfCell;
     private readonly HashSet<int> _asleep;
-
-    // Enemies that already gave way once while coming out (issue #987): a second time they come out where they are.
-    private readonly HashSet<int> _gaveWay = [];
     private readonly IReadOnlyList<ChestPlan> _chestPlan;
     private readonly List<(int X, int Z)> _safeCells;
     private Level? _enemyPaths;
@@ -630,7 +627,6 @@ public sealed partial class GameWorld
         MovePlayer(Player, input);
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
-        KeepEmergingAwayFromPlayers();
         TickDummies();
         TickGhouls();
         TickGorm();
