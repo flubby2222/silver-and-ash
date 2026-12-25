@@ -40,7 +40,8 @@ Vorhersage (kein Hörurteil): A2 - der Mensch hat "wie mehrere" beanstandet, und
 
 def schnitt(f, szene, klang, titel, unter, farbe, name):
     erster = h.ticks(TMP, szene, "ShotFired")[0]
-    f.szene(TMP, szene, titel, unter, farbe, name=name, auf_ticks=[(erster, klang)], von=erster - 8, bis=erster + 62)
+    # klang None: die Szene spielt ihren eigenen Ton (Pistole) - nicht noch einmal darauflegen, sonst klingt er doppelt.
+    f.szene(TMP, szene, titel, unter, farbe, name=name, auf_ticks=[(erster, klang)] if klang else None, von=erster - 8, bis=erster + 58)
 
 
 def main():
@@ -48,7 +49,6 @@ def main():
     schuesse = h.ticks(TMP, "hf-gewehr-paar", "ShotFired")
     assert len(schuesse) == 3, schuesse
     donner = h.lese(R1 / "donner-a.wav")
-    pistole = h.asset("p1-schuss-1.wav")
     f = h.Film(HERE / "hoerprobe-gewehr-r2.mp4", TMP / "arbeit-gewehr2")
     f.tafel(3.5, [("Hörprobe #1565, Runde 2  –  bitte mit Ton", 40, h.WEISS),
                   ("Gewehr: ein einziger Knall", 28, h.GRAU),
@@ -56,7 +56,7 @@ def main():
     for pfad, titel, unter, farbe, name in GEWEHR:
         x = h.lese(pfad)
         f.szene(TMP, "hf-gewehr-paar", "GEWEHR  –  " + titel, unter, farbe, name=name, auf_ticks=[(t, x) for t in schuesse])
-        schnitt(f, "hf-pistole", pistole, "Vergleich: PISTOLE", "dann Gewehr, dann Donnerbüchse", h.GRAU, f"{name} Vergleich Pistole")
+        schnitt(f, "hf-pistole", None, "Vergleich: PISTOLE", "dann Gewehr, dann Donnerbüchse", h.GRAU, f"{name} Vergleich Pistole")
         schnitt(f, "hf-gewehr-paar", x, "Vergleich: GEWEHR " + name, "jetzt das Gewehr", farbe, f"{name} Vergleich Gewehr")
         schnitt(f, "hf-donner", donner, "Vergleich: DONNERBÜCHSE A", "abgenommen", h.GRAU, f"{name} Vergleich Donner")
     f.lampen.clear()
