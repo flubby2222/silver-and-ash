@@ -157,7 +157,8 @@ public class BladeThrustTests
 
         // Charging: the blade leaves the rest position at once and, fully charged, stands at the hip (version A).
         var holdTick = 5 + full + 10;
-        Assert.True(Vector3.Distance(rest, charged[10].Grip) > 0.02f, $"The charge does not draw the blade back.");
+        // The way to the hip is a bow (version A), so its first two centimetres take 9 ticks.
+        Assert.True(Vector3.Distance(rest, charged[13].Grip) > 0.02f, $"The charge does not draw the blade back.");
         Assert.True(Vector3.Distance(rest, charged[holdTick].Grip) > 0.10f, "Fully charged the blade is not drawn back.");
         Assert.True(Vector3.Distance(new Vector3(-0.185f, -0.105f, 0.175f), charged[holdTick].Grip) < 0.01f, "Fully charged the blade is not at the hip.");
         var xs = charged.Skip(holdTick).Take(10).Select(sample => sample.Grip.X).ToArray();
@@ -169,8 +170,9 @@ public class BladeThrustTests
         Assert.True(LargestStep(begun) <= LargestStep(quick) * 1.05f, $"Charge and release jump: {LargestStep(begun):0.000} m in a tick against {LargestStep(quick):0.000} m of the plain thrust.");
         Assert.InRange(LargestStep(charged), LargestStep(quick), 0.09f);
 
-        // The quick thrust runs through the poses of version A, tick for tick (the wind-up of a tap is far below the swing).
-        foreach (var sample in quick.Where(sample => sample.Swing > 0.3f))
+        // The quick thrust runs through the poses of version A, tick for tick (the wind-up of a tap is far below the swing),
+        // and on to the rest. Before the swing the tap already draws the blade back by a few millimetres.
+        foreach (var sample in quick.SkipWhile(sample => sample.Swing >= 1f).Where(sample => sample.Swing > 0.3f))
         {
             AssertNear(GripAt(sample.Swing), sample.Grip);
         }
