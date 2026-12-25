@@ -269,6 +269,7 @@ public static class MotionScenes
         BatSpitClip("bat-spit-5m", 5),
         BatSpitClip("bat-spit-8m", 8),
         .. CombatFeedbackScenes.Clips(),
+        .. WeaponEffectScenes.Clips(),
         .. DamageNumberScenes.Clips(),
     ];
 

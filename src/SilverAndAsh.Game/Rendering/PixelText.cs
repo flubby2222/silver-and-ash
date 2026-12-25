@@ -19,6 +19,9 @@ internal static class PixelText
     private static Texture2D _texture;
     private static Image _image;
 
+    /// <summary>The loaded font, or null while the texts use Raylib's own.</summary>
+    public static PixelFont? Font => _font;
+
     /// <summary>Loads the font after the window is open (the picture becomes a texture on the graphics card).</summary>
     public static void Load(string fontsDirectory, FileLog? log)
     {

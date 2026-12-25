@@ -202,6 +202,10 @@ internal static class MenuArt
     {
         PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, ColorOf(_parts?.TextShadow ?? new MenuColor(8, 6, 10)));
         PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
+        if (Hud is { } hud && EffectMarks.AtEnd(hud.Font, text.Text, text.X, text.Top, text.Effect, text.Scale) is { } mark)
+        {
+            EffectMarkPainter.Draw(mark);
+        }
     }
 
     /// <summary>A text in another colour than the menu's own (e.g. a weapon's tier), with its shadow.</summary>

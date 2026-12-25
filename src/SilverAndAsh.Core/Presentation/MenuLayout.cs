@@ -24,7 +24,11 @@ public enum MenuTextColor
 /// A text on the menu canvas in the pixel font: left edge, top of the capitals, whole-number enlargement and colour.
 /// The game draws a dark shadow one pixel below and right of it.
 /// </summary>
-public readonly record struct MenuText(string Text, int X, int Top, int Scale, MenuTextColor Color);
+public readonly record struct MenuText(string Text, int X, int Top, int Scale, MenuTextColor Color)
+{
+    /// <summary>The weapon effect whose name ends this text (issue #1580): the name is marked in its colour. Else null.</summary>
+    public StatusKind? Effect { get; init; }
+}
 
 /// <summary>A panel (with the gable over its upper edge or without).</summary>
 public readonly record struct MenuPanel(MenuRect Rect, bool Gable)
@@ -576,7 +580,7 @@ public sealed class MenuLayout
             foreach (var line in lines)
             {
                 texts.Add(new MenuText(line.Label, left, y, 1, MenuTextColor.Second));
-                texts.Add(new MenuText(line.Value, valueX, y, 1, MenuTextColor.Main));
+                texts.Add(new MenuText(line.Value, valueX, y, 1, MenuTextColor.Main) { Effect = line.Effect });
                 y += SheetLinePitch;
             }
         }
