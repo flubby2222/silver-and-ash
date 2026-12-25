@@ -57,26 +57,50 @@ Mit `-Dateien` (Pfade oder Muster mit `*`, Groß/Klein zählt) zeigt es zusätzl
 
 ## Board nachziehen
 
-`tools/board.py` zieht das Kanban-Board (GitHub-Projekt 1) nach (Issue #308). Ohne Schalter ist es eine **Vorschau**: Es liest nur und listet, was es ändern würde. Geschrieben wird erst mit `--anwenden`.
+Das Board (GitHub-Projekt 1) ist die einzige Liste über den Stand der Arbeit. `tools/board.py` zieht es nach und prüft es (Issue #308, Spalten seit #1642). Ohne `--anwenden` ist jeder Aufruf eine **Vorschau**: Er liest nur und listet, was er ändern würde.
 
-**Voraussetzungen:** Python 3 und eine angemeldete GitHub CLI (`gh`) mit dem Scope `project`; fehlt er, holt `gh auth refresh -s project` ihn nach. Ausgeführt wird das Skript von der Leitung nach einem Merge. **Verbrauch:** Das Skript holt mit eigenen GraphQL-Abfragen nur die Felder, die es braucht, und nennt die Kosten in jedem Lauf; bei rund 900 Karten waren es 14 Punkte je Lauf und 2 Punkte für `--setze` (Kontingent: 5000 je Stunde für alle Sitzungen zusammen). `gh project item-list` kostet für dasselbe Board rund 900 Punkte.
+| Spalte | Bedeutung |
+| --- | --- |
+| *Backlog* | später |
+| *Als Nächstes* | eingeplant, noch arbeitet niemand daran |
+| *In Arbeit* | eine Sitzung arbeitet daran |
+| *Wartet auf dich* | Urteil, Antwort oder Schritt des Menschen offen |
+| *Prüfung* | PR offen |
+| *Fertig* | im Spiel oder erledigt |
+
+Regeln: Eine Karte je Sache, vom Entwurf bis ins Spiel (Probe und Einbau sind keine getrennten Issues; alte Paare laufen aus). Jedes Issue beginnt mit dem Abschnitt **Stand**: letztes Urteil wörtlich mit Datum, was offen ist, nächster Schritt; die Leitung liest ihn vor jedem Schritt und schreibt ihn danach fort. Eine offene Rückfrage des Menschen hält den Einbau auf. Höchstens drei Themen gleichzeitig, berichtet wird je Thema; Sitzungen berichten in höchstens fünf Zeilen, Einzelheiten kommen als Kommentar ans Issue. *Beginn* und *Fällig* bleiben auf der Karte, **kein Datum verschiebt eine Karte**.
+
+**Voraussetzungen:** Python 3 und eine angemeldete GitHub CLI (`gh`) mit dem Scope `project`; fehlt er, holt `gh auth refresh -s project` ihn nach. Ausgeführt wird das Skript von der Leitung nach einem Merge. **Verbrauch:** Das Skript holt mit eigenen GraphQL-Abfragen nur die Felder, die es braucht, und nennt die Kosten in jedem Lauf; bei rund 1050 Karten waren es 16 Punkte je Lauf und 2 Punkte für `--setze` (Kontingent: 5000 je Stunde für alle Sitzungen zusammen). `gh project item-list` kostet für dasselbe Board rund 900 Punkte.
 
 ```
 python tools/board.py
 python tools/board.py --anwenden
 python tools/board.py --setze 1389 "In Arbeit"
 python tools/board.py --setze 1389 "In Arbeit" --anwenden
+python tools/board.py --pruefen
 ```
 
-| Fall | Ergebnis |
+| Fall beim Nachziehen | Ergebnis |
 | --- | --- |
 | Issue geschlossen, PR gemergt oder geschlossen | *Fertig* |
-| offener PR schließt das Issue (auch aus *In Arbeit*) | *Review* |
-| offener PR ohne Issue | *Review*, fehlt die Karte, wird sie angelegt |
-| offenes Issue fehlt auf dem Board | *Backlog* (eine neue Karte hat noch keinen Termin) |
-| Karte ohne Spalte | je nach Datum *Backlog*, *Termin Anfangen* oder *Deadline Beachten* |
-| *Termin Anfangen* und der Zeitraum hat begonnen (*Beginn*, sonst *Fällig*) | *Deadline Beachten* |
+| offener PR schließt das Issue | *Prüfung*, außer die Karte steht in *Wartet auf dich* |
+| offener PR ohne Issue | *Prüfung* (außer aus *Wartet auf dich*), fehlt die Karte, wird sie angelegt |
+| offenes Issue fehlt auf dem Board, Karte ohne Spalte | *Backlog* |
 
-*In Arbeit* bleibt sonst unberührt: Diese Spalte setzt die Leitung mit `--setze`. Das Skript ändert nie ein Datum und löscht oder archiviert nie eine Karte. Nur **gemeldet**, nicht verschoben, werden: *Review* ohne offenen PR (etwa Probestücke, die auf ein Urteil warten), ein offenes Issue in *Fertig*, eine Karte im *Backlog* mit Termin und eine in *Termin Anfangen* ohne Termin. Ein PR gilt nur dann als „schließt das Issue“, wenn GitHub die Verknüpfung kennt (`Closes #<nr>` in einem PR gegen `main`); ein gestapelter PR gegen einen anderen Branch zählt als PR ohne Issue.
+Das Skript ändert nie ein Datum und löscht oder archiviert nie eine Karte. Nur **gemeldet**, nicht verschoben, werden: *Prüfung* ohne offenen PR und ein offenes Issue in *Fertig*. Ein PR gilt nur dann als „schließt das Issue“, wenn GitHub die Verknüpfung kennt (`Closes #<nr>` in einem PR gegen `main`); ein gestapelter PR gegen einen anderen Branch zählt als PR ohne Issue.
+
+**`--pruefen`** (Exitcode 3, wenn etwas gefunden ist) meldet: *Prüfung* ohne offenen PR; offener PR, dessen Issue weder in *Prüfung* noch in *Wartet auf dich* steht; Ordner `vorlagen/offen/<nr>-…` ohne Karte in *Wartet auf dich*; Karte dort, deren Issue zu ist; dazu *In Arbeit* oder *Als Nächstes* mit überschrittenem *Fällig*. Der Ordner liegt neben `tools/`, sonst `--vorlagen <Pfad>`.
+
+**Hooks** (`.claude/hooks/board.ps1`, Prüfskript ohne Netz: `tools/board-hooks.tests.ps1`). Sie wirken nur in der Hauptsitzung, nicht in Subagenten und nicht in Sitzungen in einem Worktree, und sagen nur bei einem Fehler oder einer Aufgabe etwas (eine Zeile, höchstens 300 Zeichen).
+
+| Ereignis | Wirkung |
+| --- | --- |
+| Leitung startet eine Sitzung (`Agent`) | ohne Issue-Nummer blockiert (frei: `Explore`, `Plan`, `claude-code-guide`, `web-fetch`, `fork`); außer bei `reviewer` und `tester` geht die Karte auf *In Arbeit* |
+| neuer Ordner `vorlagen/offen/<nr>-…` (bemerkt beim nächsten Befehl, bei der nächsten Nachricht oder am Zugende) | *Wartet auf dich* |
+| `gh pr create`, `gh pr merge`, `gh issue close` | *Prüfung*, nach dem Merge *Fertig* |
+| Nachricht des Menschen | eine Zeile mit den Karten aus *Wartet auf dich* |
+| Zug beenden (`Stop`) | blockiert bei einem Widerspruch wie oben (ohne *Fällig*), denselben je Zug nur einmal; ohne Netz lässt er durch und sagt es |
+
+Den Merge durch Auto-Merge und die Befehle von Subagenten sieht kein Hook; das fängt die Prüfung am Zugende. *Wartet auf dich* überschreiben weder ein offener PR noch ein Sitzungsstart; das löst die Leitung.
 
 Liest `gh` eine Liste nur zum Teil (Obergrenze 5000 Einträge), bricht das Skript ab, statt weiterzurechnen (Exitcode 2). Scheitert ein einzelnes Schreiben, laufen die übrigen weiter (Exitcode 1). Prüfskript ohne Netz: `python tools/board.tests.py`.

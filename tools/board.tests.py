@@ -10,6 +10,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
@@ -21,10 +22,13 @@ import board as b  # noqa: E402
 HEUTE = date(2026, 12, 22)
 GESTERN = HEUTE - timedelta(days=1)
 MORGEN = HEUTE + timedelta(days=1)
+# Arbeitsordner fuer Probe-Dateien: tmp/ dieses Worktrees statt C:.
+ARBEITSORDNER = Path(__file__).resolve().parent.parent / "tmp"
+ARBEITSORDNER.mkdir(exist_ok=True)
 
 
-def karte(nummer, spalte, beginn=None, faellig=None):
-    return b.Karte(nummer, f"item{nummer}", spalte, f"Titel {nummer}", beginn, faellig)
+def karte(nummer, spalte, faellig=None):
+    return b.Karte(nummer, f"item{nummer}", spalte, f"Titel {nummer}", faellig)
 
 
 def issue(nummer, offen=True):
@@ -36,65 +40,60 @@ def pr(nummer, offen=True):
 
 
 def plane(karten, inhalte, offene_prs=None):
-    aenderungen, meldungen = b.plane(karten, {i.nummer: i for i in inhalte}, offene_prs or {}, HEUTE)
+    aenderungen, meldungen = b.plane(karten, {i.nummer: i for i in inhalte}, offene_prs or {})
     return {a.nummer: a.nach for a in aenderungen}, {m.nummer: m.text for m in meldungen}
 
 
 class RegelTests(unittest.TestCase):
     def test_closed_issues_and_prs_go_to_fertig_from_every_column(self):
         karten = [karte(n, spalte) for n, spalte in enumerate((*b.SPALTEN, None), start=1)]
-        karten.append(karte(20, b.REVIEW))
+        karten.append(karte(20, b.PRUEFUNG))
         ziele, meldungen = plane(karten, [issue(n, offen=False) for n in range(1, 8)] + [pr(20, offen=False)])
-        self.assertEqual({1: b.FERTIG, 2: b.FERTIG, 3: b.FERTIG, 4: b.FERTIG, 5: b.FERTIG, 7: b.FERTIG,
-                          20: b.FERTIG}, ziele)
+        # Nummer 6 steht schon in Fertig.
+        self.assertEqual({n: b.FERTIG for n in (1, 2, 3, 4, 5, 7, 20)}, ziele)
         self.assertEqual({}, meldungen)
 
-    def test_an_open_pr_moves_its_issue_to_review_even_from_in_arbeit(self):
-        karten = [karte(1, b.ARBEIT), karte(2, b.BACKLOG), karte(3, b.REVIEW)]
-        ziele, meldungen = plane(karten, [issue(1), issue(2), issue(3), pr(9)], {9: {1, 2, 3}})
-        self.assertEqual({1: b.REVIEW, 2: b.REVIEW}, ziele)
+    def test_an_open_pr_moves_its_issue_to_pruefung_but_not_out_of_wartet(self):
+        karten = [karte(1, b.ARBEIT), karte(2, b.BACKLOG), karte(3, b.PRUEFUNG), karte(4, b.WARTET),
+                  karte(5, b.NAECHSTES)]
+        ziele, meldungen = plane(karten, [issue(n) for n in range(1, 6)] + [pr(9)], {9: {1, 2, 3, 4, 5}})
+        self.assertEqual({1: b.PRUEFUNG, 2: b.PRUEFUNG, 5: b.PRUEFUNG}, ziele)
         self.assertEqual({}, meldungen)
 
-    def test_in_arbeit_stays_without_a_pr_even_with_a_started_period(self):
-        ziele, meldungen = plane([karte(1, b.ARBEIT, GESTERN, MORGEN)], [issue(1)])
+    def test_no_date_moves_a_card(self):
+        karten = [karte(n, spalte, faellig) for n, (spalte, faellig) in
+                  enumerate(((s, d) for s in (b.BACKLOG, b.NAECHSTES, b.ARBEIT, b.WARTET)
+                             for d in (GESTERN, HEUTE, MORGEN, None)), start=1)]
+        ziele, meldungen = plane(karten, [issue(k.nummer) for k in karten])
         self.assertEqual(({}, {}), (ziele, meldungen))
 
-    def test_a_started_period_moves_from_termin_anfangen_to_deadline(self):
-        karten = [karte(1, b.TERMIN, HEUTE, MORGEN), karte(2, b.TERMIN, MORGEN, MORGEN),
-                  karte(3, b.TERMIN, None, GESTERN), karte(4, b.TERMIN, None, MORGEN),
-                  karte(5, b.TERMIN, GESTERN, None), karte(6, b.TERMIN)]
-        ziele, meldungen = plane(karten, [issue(n) for n in range(1, 7)])
-        self.assertEqual({1: b.DEADLINE, 3: b.DEADLINE, 5: b.DEADLINE}, ziele)
-        self.assertEqual([6], list(meldungen))
-
-    def test_review_without_an_open_pr_is_only_reported(self):
-        ziele, meldungen = plane([karte(1, b.REVIEW)], [issue(1), pr(9)], {9: {2}})
+    def test_pruefung_without_an_open_pr_is_only_reported(self):
+        ziele, meldungen = plane([karte(1, b.PRUEFUNG)], [issue(1), pr(9)], {9: {2}})
         self.assertNotIn(1, ziele)
         self.assertIn("kein offener PR", meldungen[1])
 
-    def test_open_issues_in_fertig_or_dated_backlog_are_only_reported(self):
-        ziele, meldungen = plane([karte(1, b.FERTIG), karte(2, b.BACKLOG, MORGEN)], [issue(1), issue(2)])
+    def test_an_open_issue_in_fertig_is_only_reported(self):
+        ziele, meldungen = plane([karte(1, b.FERTIG)], [issue(1)])
         self.assertEqual({}, ziele)
-        self.assertEqual([1, 2], sorted(meldungen))
+        self.assertEqual([1], list(meldungen))
 
     def test_missing_open_issues_are_added(self):
-        aenderungen, _ = b.plane([], {1: issue(1), 2: issue(2), 3: issue(3, offen=False), 9: pr(9)}, {9: {2}}, HEUTE)
-        self.assertEqual([(1, b.BACKLOG, None), (2, b.REVIEW, None)],
+        aenderungen, _ = b.plane([], {1: issue(1), 2: issue(2), 3: issue(3, offen=False), 9: pr(9)}, {9: {2}})
+        self.assertEqual([(1, b.BACKLOG, None), (2, b.PRUEFUNG, None)],
                          [(a.nummer, a.nach, a.item_id) for a in aenderungen])
 
-    def test_a_card_without_a_column_is_sorted_by_its_dates(self):
-        karten = [karte(1, None), karte(2, None, MORGEN, MORGEN), karte(3, None, GESTERN, MORGEN)]
-        ziele, _ = plane(karten, [issue(1), issue(2), issue(3)])
-        self.assertEqual({1: b.BACKLOG, 2: b.TERMIN, 3: b.DEADLINE}, ziele)
+    def test_a_card_without_a_column_goes_to_backlog_even_with_a_date(self):
+        ziele, _ = plane([karte(1, None), karte(2, None, GESTERN)], [issue(1), issue(2)])
+        self.assertEqual({1: b.BACKLOG, 2: b.BACKLOG}, ziele)
 
     def test_only_an_open_pr_without_issue_gets_its_own_card(self):
         ziele, _ = plane([], [pr(8), pr(9), pr(10, offen=False), issue(1)], {8: set(), 9: {1}})
-        self.assertEqual({8: b.REVIEW, 1: b.REVIEW}, ziele)
+        self.assertEqual({8: b.PRUEFUNG, 1: b.PRUEFUNG}, ziele)
 
-    def test_an_open_pr_card_without_issue_goes_to_review_and_one_with_issue_stays(self):
-        karten = [karte(8, b.ARBEIT), karte(9, b.BACKLOG), karte(1, b.REVIEW)]
-        ziele, meldungen = plane(karten, [pr(8), pr(9), issue(1)], {8: set(), 9: {1}})
-        self.assertEqual({8: b.REVIEW}, ziele)
+    def test_an_open_pr_card_without_issue_goes_to_pruefung_and_one_with_issue_stays(self):
+        karten = [karte(8, b.ARBEIT), karte(9, b.BACKLOG), karte(1, b.PRUEFUNG), karte(10, b.WARTET)]
+        ziele, meldungen = plane(karten, [pr(8), pr(9), issue(1), pr(10)], {8: set(), 9: {1}, 10: set()})
+        self.assertEqual({8: b.PRUEFUNG}, ziele)
         self.assertEqual({}, meldungen)
 
     def test_a_card_with_unknown_content_stays_and_is_reported(self):
@@ -103,24 +102,24 @@ class RegelTests(unittest.TestCase):
         self.assertIn("unbekannt", meldungen[1])
 
     def test_a_second_run_after_applying_changes_nothing(self):
-        karten = [karte(1, b.TERMIN, GESTERN), karte(2, b.ARBEIT), karte(3, None, GESTERN), karte(4, b.BACKLOG)]
+        karten = [karte(1, b.PRUEFUNG, GESTERN), karte(2, b.ARBEIT), karte(3, None, GESTERN), karte(4, b.BACKLOG)]
         inhalte = {i.nummer: i for i in (issue(1), issue(2), issue(3), issue(4, offen=False), issue(5), pr(8), pr(9))}
         offene_prs = {8: set(), 9: {2}}
-        aenderungen, _ = b.plane(karten, inhalte, offene_prs, HEUTE)
+        aenderungen, _ = b.plane(karten, inhalte, offene_prs)
         nachher = {k.nummer: k for k in karten}
         for a in aenderungen:
             alt = nachher.get(a.nummer, b.Karte(a.nummer, "neu", None))
-            nachher[a.nummer] = b.Karte(a.nummer, alt.item_id, a.nach, alt.titel, alt.beginn, alt.faellig)
-        self.assertEqual(6, len(aenderungen))
-        self.assertEqual([], b.plane(list(nachher.values()), inhalte, offene_prs, HEUTE)[0])
+            nachher[a.nummer] = b.Karte(a.nummer, alt.item_id, a.nach, alt.titel, alt.faellig)
+        self.assertEqual(5, len(aenderungen))
+        self.assertEqual([], b.plane(list(nachher.values()), inhalte, offene_prs)[0])
 
 
-def eintrag(nummer, spalte, typ="Issue", repo=b.REPO, stand="OPEN", beginn=None, faellig=None):
+def eintrag(nummer, spalte, typ="Issue", repo=b.REPO, stand="OPEN", faellig=None):
     """Eine Karte, wie FRAGE_KARTEN sie liefert."""
     inhalt = {"__typename": typ, "number": nummer, "title": f"Titel {nummer}", "repository": {"nameWithOwner": repo}}
     inhalt["prState" if typ == "PullRequest" else "state"] = stand
     return {"id": f"item{nummer}", "status": {"name": spalte} if spalte else None,
-            "beginn": {"date": beginn} if beginn else None, "faellig": {"date": faellig} if faellig else None,
+            "faellig": {"date": faellig} if faellig else None,
             "content": inhalt}
 
 
@@ -133,7 +132,7 @@ def offener_pr(nummer, *schliesst, repo=b.REPO):
 def feldliste():
     optionen = [{"name": s, "id": f"opt {s}"} for s in b.SPALTEN]
     return {"fields": [{"name": "Status", "id": "feld", "options": optionen},
-                       {"name": "Beginn", "id": "beginn"}, {"name": "Fällig", "id": "faellig"}]}
+                       {"name": "Fällig", "id": "faellig"}]}
 
 
 FRAGEN = {b.FRAGE_PROJEKT: "projekt", b.FRAGE_ISSUES: "issues", b.FRAGE_PRS: "prs", b.FRAGE_KARTEN: "board",
@@ -215,12 +214,12 @@ def stand(gh):
 class AuswertungTests(unittest.TestCase):
     def test_dates_and_column_are_read_and_foreign_cards_skipped(self):
         karten, inhalte = b.karten_aus([
-            eintrag(1, b.TERMIN, beginn="2026-12-01", faellig="2026-12-30"),
+            eintrag(1, b.NAECHSTES, faellig="2026-12-30"),
             eintrag(2, b.BACKLOG, repo="jemand/anders"),
             {"id": "x", "status": {"name": b.BACKLOG}, "content": {"__typename": "DraftIssue", "title": "Entwurf"}},
             {"id": "y", "status": None, "content": None},
         ])
-        self.assertEqual([b.Karte(1, "item1", b.TERMIN, "Titel 1", date(2026, 12, 1), date(2026, 12, 30))], karten)
+        self.assertEqual([b.Karte(1, "item1", b.NAECHSTES, "Titel 1", date(2026, 12, 30))], karten)
         self.assertEqual([1], list(inhalte))
 
     def test_merged_and_closed_cards_count_as_not_open(self):
@@ -378,7 +377,7 @@ class BefehlTests(unittest.TestCase):
         gh = GhAttrappe()
         code, _ = lauf(gh, "--anwenden")
         self.assertEqual(0, code)
-        self.assertEqual([("item1", "opt Fertig"), ("neu issues", "opt Backlog"), ("neu pull", "opt Review")],
+        self.assertEqual([("item1", "opt Fertig"), ("neu issues", "opt Backlog"), ("neu pull", "opt Prüfung")],
                          gh.bearbeitet())
 
     def test_no_command_ever_deletes_or_writes_a_date(self):
@@ -461,6 +460,214 @@ class BefehlTests(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertEqual([], gh.aufrufe)
         self.assertIn("unbekannte Spalte", ausgabe)
+
+
+def projekt_spalte(spalte, nummer=1):
+    karten = [] if spalte is None else [{"project": {"number": nummer}, "status": {"name": spalte}}]
+    return {"projectItems": {"nodes": karten}}
+
+
+def pr_stand(nummer, spalte=None, *issues):
+    """Ein offener PR, wie frage_stand ihn liefert; issues: (Nummer, Spalte[, Stand[, Repo]])."""
+    refs = []
+    for eintrag_ in issues:
+        n, sp = eintrag_[:2]
+        stand_ = eintrag_[2] if len(eintrag_) > 2 else "OPEN"
+        repo = eintrag_[3] if len(eintrag_) > 3 else b.REPO
+        refs.append({"number": n, "state": stand_, "repository": {"nameWithOwner": repo}, **projekt_spalte(sp)})
+    return {"number": nummer, "title": f"Titel {nummer}", **projekt_spalte(spalte),
+            "closingIssuesReferences": {"totalCount": len(refs), "nodes": refs}}
+
+
+class PruefAttrappe:
+    """gh fuer frage_stand: Karten der gefragten Spalten, offene PRs und Vorlagen-Issues."""
+
+    def __init__(self, karten=(), prs=(), vorlagen=None, je_seite=100):
+        self.karten, self.prs, self.vorlagen = list(karten), list(prs), vorlagen or {}
+        self.je_seite = je_seite
+        self.aufrufe = []
+
+    def __call__(self, argumente):
+        self.aufrufe.append(argumente)
+        werte = {n: w for n, (_, w) in variablen(argumente).items()}
+        ab = int(werte.get("cursor", "0"))
+        bis = ab + self.je_seite
+        seite = {"totalCount": len(self.karten), "nodes": self.karten[ab:bis],
+                 "pageInfo": {"hasNextPage": bis < len(self.karten), "endCursor": str(bis)}}
+        repo = {"pullRequests": {"totalCount": len(self.prs), "nodes": self.prs}}
+        repo.update({f"v{n}": w for n, w in self.vorlagen.items()})
+        return json.dumps({"data": {"rateLimit": {"cost": 1}, "user": {"projectV2": {"seite": seite}},
+                                    "repository": repo}})
+
+
+def funde(karten=(), prs=(), ordner=None, vorlagen=None, nur=True, **kw):
+    gh = PruefAttrappe(karten, prs, vorlagen)
+    ergebnis = b.pruefen(gh, b.Cache(None), ordner or {}, HEUTE, nur, False)
+    return [s for s, _ in ergebnis]
+
+
+def vorlage_issue(spalte, stand_="OPEN"):
+    return {"__typename": "Issue", "state": stand_, "title": "T", **projekt_spalte(spalte)}
+
+
+class PruefTests(unittest.TestCase):
+    """--pruefen: jeder Fall einmal schlagend und einmal still."""
+
+    def test_pruefung_without_an_open_pr(self):
+        self.assertEqual(["ohne1"], funde([eintrag(1, b.PRUEFUNG)]))
+        self.assertEqual([], funde([eintrag(1, b.PRUEFUNG)], [pr_stand(9, None, (1, b.PRUEFUNG))]))
+        self.assertEqual([], funde([eintrag(9, b.PRUEFUNG, typ="PullRequest")], [pr_stand(9, b.PRUEFUNG)]))
+
+    def test_an_open_pr_needs_pruefung_or_wartet_for_its_issue(self):
+        for spalte in (b.ARBEIT, b.BACKLOG, None):
+            self.assertEqual(["pr1"], funde(prs=[pr_stand(9, None, (1, spalte))]), spalte)
+        for spalte in (b.PRUEFUNG, b.WARTET):
+            self.assertEqual([], funde(prs=[pr_stand(9, None, (1, spalte))]), spalte)
+
+    def test_a_pr_without_open_issue_of_this_repository_needs_the_card_itself(self):
+        for issues in ((), ((1, b.ARBEIT, "CLOSED"),), ((1, b.ARBEIT, "OPEN", "x/anderes"),)):
+            self.assertEqual(["pr9"], funde(prs=[pr_stand(9, b.ARBEIT, *issues)]), issues)
+            self.assertEqual([], funde(prs=[pr_stand(9, b.PRUEFUNG, *issues)]), issues)
+
+    def test_a_card_of_another_project_does_not_count(self):
+        pr_ = pr_stand(9, None)
+        pr_["projectItems"] = projekt_spalte(b.PRUEFUNG, nummer=2)["projectItems"]
+        self.assertEqual(["pr9"], funde(prs=[pr_]))
+
+    def test_a_folder_needs_a_card_in_wartet(self):
+        ordner = {5: "5-thema"}
+        for stand_ in (vorlage_issue(b.ARBEIT), vorlage_issue(None), None):
+            self.assertEqual(["ordner5"], funde(ordner=ordner, vorlagen={5: stand_}), stand_)
+        self.assertEqual([], funde(ordner=ordner, vorlagen={5: vorlage_issue(b.WARTET)}))
+
+    def test_a_card_in_wartet_with_a_closed_issue(self):
+        self.assertEqual(["zu1"], funde([eintrag(1, b.WARTET, stand="CLOSED")]))
+        self.assertEqual([], funde([eintrag(1, b.WARTET)]))
+
+    def test_overdue_cards_only_without_nur_widersprueche(self):
+        karten = [eintrag(1, b.ARBEIT, faellig="2026-12-21"), eintrag(2, b.NAECHSTES, faellig="2026-12-21"),
+                  eintrag(3, b.ARBEIT, faellig="2026-12-22"), eintrag(4, b.BACKLOG, faellig="2026-12-01"),
+                  eintrag(5, b.WARTET, faellig="2026-12-01")]
+        self.assertEqual(["faellig1", "faellig2"], funde(karten, nur=False))
+        self.assertEqual([], funde(karten))
+
+    def test_the_query_asks_only_for_the_needed_columns_and_folders(self):
+        gh = PruefAttrappe(vorlagen={5: vorlage_issue(b.WARTET)})
+        b.pruefen(gh, b.Cache(None), {5: "5-x"}, HEUTE, True, False)
+        self.assertEqual(1, len(gh.aufrufe))
+        self.assertEqual('status:"Prüfung","Wartet auf dich"', variablen(gh.aufrufe[0])["filter"][1])
+        self.assertIn("v5: issueOrPullRequest(number: 5)", gh.aufrufe[0][3])
+
+    def test_all_pages_of_the_filtered_cards_are_read(self):
+        gh = PruefAttrappe([eintrag(n, b.PRUEFUNG) for n in (1, 2, 3)], je_seite=2)
+        self.assertEqual(3, len(b.pruefen(gh, b.Cache(None), {}, HEUTE, True, False)))
+        self.assertEqual(2, len(gh.aufrufe))
+
+    def test_a_cached_clean_answer_is_reused_and_a_cached_finding_is_read_again(self):
+        with tempfile.TemporaryDirectory(dir=ARBEITSORDNER) as ordner:
+            cache = b.Cache(ordner)
+            sauber = PruefAttrappe()
+            for _ in range(2):
+                self.assertEqual([], b.pruefen(sauber, cache, {}, HEUTE, True, False))
+            self.assertEqual(1, len(sauber.aufrufe))
+            cache.leere()
+            gh = PruefAttrappe([eintrag(1, b.PRUEFUNG)])
+            self.assertEqual(1, len(b.pruefen(gh, cache, {}, HEUTE, True, False)))
+            gh.karten = []  # inzwischen geloest: der Zwischenspeicher darf nicht mehr blockieren
+            self.assertEqual([], b.pruefen(gh, cache, {}, HEUTE, True, False))
+            self.assertEqual(2, len(gh.aufrufe))
+
+    def test_frisch_ignores_the_cache(self):
+        with tempfile.TemporaryDirectory(dir=ARBEITSORDNER) as ordner:
+            gh = PruefAttrappe()
+            for _ in range(2):
+                b.pruefen(gh, b.Cache(ordner), {}, HEUTE, True, True)
+            self.assertEqual(2, len(gh.aufrufe))
+
+    def test_folders_are_read_by_their_leading_number(self):
+        with tempfile.TemporaryDirectory(dir=ARBEITSORDNER) as ordner:
+            for name in ("17-a", "17-b", "3-x", "ohne-nummer"):
+                (Path(ordner) / name).mkdir()
+            (Path(ordner) / "4-datei").write_text("x")
+            self.assertEqual({3: "3-x", 17: "17-a"}, b.vorlagen_ordner(Path(ordner)))
+        self.assertEqual({}, b.vorlagen_ordner(Path(ordner) / "weg"))
+
+    def test_the_command_gives_3_with_findings_and_0_without(self):
+        code, ausgabe = lauf(PruefAttrappe([eintrag(1, b.PRUEFUNG)]), "--pruefen", "--kurz", "--vorlagen", "weg")
+        self.assertEqual((3, "ohne1\t#1: in Prüfung ohne offenen PR\n"), (code, ausgabe))
+        self.assertEqual((0, ""), lauf(PruefAttrappe(), "--pruefen", "--kurz", "--vorlagen", "weg"))
+
+    def test_the_waiting_line_names_the_cards_within_300_characters(self):
+        gh = PruefAttrappe([eintrag(n, b.WARTET) for n in (2, 1)])
+        self.assertEqual((0, f"Wartet auf dich: #1 Titel 1; #2 Titel 2.{b.FRAGE_AN_DIE_LEITUNG}\n"),
+                         lauf(gh, "--wartet"))
+        viele = PruefAttrappe([eintrag(n, b.WARTET) for n in range(1, 40)])
+        _, zeile_ = lauf(viele, "--wartet")
+        self.assertLessEqual(len(zeile_.rstrip("\n")), b.ZEILE_MAX)
+        self.assertTrue(zeile_.rstrip("\n").endswith(b.FRAGE_AN_DIE_LEITUNG))
+        self.assertEqual((0, ""), lauf(PruefAttrappe(), "--wartet"))
+        lang = b.kurz([f"#{n} {'x' * 40}" for n in range(20)], "Wartet auf dich: ")
+        self.assertLessEqual(len(lang), b.ZEILE_MAX)
+        self.assertRegex(lang, r"; \+\d+ weitere$")
+
+
+class EreignisTests(unittest.TestCase):
+    """--sitzung, --vorlage, --geschlossen und --pr setzen Karten."""
+
+    def attrappe(self, spalte, stand_="OPEN", typ="Issue"):
+        karte_ = {"id": "item1", "status": {"name": spalte}, "project": {"id": "projekt"}}
+        return GhAttrappe(eine={"__typename": typ, "title": "T", "state": stand_,
+                                "projectItems": {"nodes": [karte_]}})
+
+    def gesetzt(self, gh, *argumente):
+        code, _ = lauf(gh, *argumente, "--anwenden")
+        self.assertEqual(0, code)
+        return [o for _, o in gh.bearbeitet()]
+
+    def test_a_session_start_sets_in_arbeit_but_never_leaves_wartet(self):
+        self.assertEqual(["opt In Arbeit"], self.gesetzt(self.attrappe(b.BACKLOG), "--sitzung", "1"))
+        self.assertEqual([], self.gesetzt(self.attrappe(b.WARTET), "--sitzung", "1"))
+        self.assertEqual([], self.gesetzt(self.attrappe(b.BACKLOG, "CLOSED"), "--sitzung", "1"))
+        self.assertEqual([], self.gesetzt(self.attrappe(b.BACKLOG, "OPEN", "PullRequest"), "--sitzung", "1"))
+
+    def test_a_new_folder_sets_wartet_for_an_open_issue(self):
+        self.assertEqual(["opt Wartet auf dich"], self.gesetzt(self.attrappe(b.ARBEIT), "--vorlage", "1"))
+        self.assertEqual([], self.gesetzt(self.attrappe(b.ARBEIT, "CLOSED"), "--vorlage", "1"))
+
+    def test_closing_sets_fertig_only_when_the_issue_is_closed(self):
+        self.assertEqual(["opt Fertig"], self.gesetzt(self.attrappe(b.WARTET, "CLOSED"), "--geschlossen", "1"))
+        self.assertEqual([], self.gesetzt(self.attrappe(b.WARTET), "--geschlossen", "1"))
+
+    def test_an_event_is_a_preview_without_anwenden(self):
+        gh = self.attrappe(b.BACKLOG)
+        lauf(gh, "--sitzung", "1")
+        self.assertEqual([], gh.schreibend())
+
+    def pr_gh(self, stand_, spalte, *refs):
+        gh = self.attrappe(spalte)
+        refs_ = [{"number": n, "repository": {"nameWithOwner": b.REPO}} for n in refs]
+        antwort = gh.antwort
+
+        def mit_pr(argumente):
+            if argumente[3].removeprefix("query=") == b.FRAGE_PR:
+                return {"repository": {"pullRequest": {"state": stand_, "closingIssuesReferences":
+                                                      {"totalCount": len(refs_), "nodes": refs_}}}}
+            return antwort(argumente)
+
+        gh.antwort = mit_pr
+        return gh
+
+    def test_a_pr_moves_its_issue_to_pruefung_or_after_the_merge_to_fertig(self):
+        self.assertEqual(["opt Prüfung"], self.gesetzt(self.pr_gh("OPEN", b.ARBEIT, 1), "--pr", "9"))
+        self.assertEqual([], self.gesetzt(self.pr_gh("OPEN", b.WARTET, 1), "--pr", "9"))
+        self.assertEqual(["opt Fertig"], self.gesetzt(self.pr_gh("MERGED", b.WARTET, 1), "--pr", "9"))
+        self.assertEqual([], self.gesetzt(self.pr_gh("CLOSED", b.PRUEFUNG, 1), "--pr", "9"))
+
+    def test_a_write_empties_the_cache(self):
+        with tempfile.TemporaryDirectory(dir=ARBEITSORDNER) as ordner:
+            (Path(ordner) / "board-wartet.json").write_text("[]")
+            self.gesetzt(self.attrappe(b.BACKLOG), "--sitzung", "1", "--cache", ordner)
+            self.assertEqual([], list(Path(ordner).glob("board-*.json")))
 
 
 if __name__ == "__main__":
