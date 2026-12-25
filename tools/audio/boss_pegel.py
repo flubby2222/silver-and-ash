@@ -8,7 +8,7 @@ Stimmen, danach x Master. Dahinter gibt es weder Clamp noch Limiter. Musik: Pan 
 Geraeusche im vollen Pegel (SoundBoard.SoundVolume = 1; Abstand daempft nur, der Pan wird beim Abstand kleiner).
 
 Alle Geraeusche eines Falls setzen im selben Sample ein (ausser mit --versatz), und zwar an jeder Stelle des Rasters der
-Musikdatei (68 s); je Fall steht die schlechteste Spitze (nach dem
+Musikdatei (84 s); je Fall steht die schlechteste Spitze (nach dem
 Master, beide Kanaele), die Zahl der Stellen ueber 0 dBFS und der groesste Faktor, bei dem der Fall an keiner Stelle ueber
 0 dBFS geht (je Sample ist |f*m + s| <= 1/Master linear in f; Bloecke, die nichts mehr aendern koennen, werden uebersprungen).
 Das gilt nur fuer die Rasterstellen: ein Einsatz auf ein beliebiges Sample, ein versetztes zweites Geraeusch oder die

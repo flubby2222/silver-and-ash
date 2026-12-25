@@ -310,6 +310,16 @@ equipment-crossbow | ticks 1 menu None ----- | StakeCrossbow lying in the showro
 menu-levelup-equipment | ticks 1 menu LevelUp ----- | The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.
 equipment-taken-epic | ticks 45 menu None ---I- | Hunter's Eye (Epic) just taken with F: its card on the left, framed in purple (issues #317, #1305).
 equipment-taken-vampiric | ticks 15 menu None ---I- | The Leech (Vampiric) just taken with F: its card and the short blood-red glow from the edges (issue #317).
+effect-card-marked | ticks 1 menu None ----- | Club with Marked lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-card-flame | ticks 1 menu None ----- | HuntersAxe with CleansingFlame lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-card-chill | ticks 1 menu None ----- | Whip with GraveChill lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-card-stun | ticks 1 menu None ----- | Rifle with Stun lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-card-leech | ticks 1 menu None ----- | Blunderbuss with Leech lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-inventory | ticks 1 menu None ---I- | The equipment page with a weapon of every effect and the pointer on the hunting axe in the bag (issue #1580).
+effect-hud | ticks 1 menu None ----- | The HUD's four weapon fields: Marked in the hand, Stun, Flame and Chill on the ranged places (issue #1580).
+effect-hud-2 | ticks 1 menu None ----- | The HUD's weapon fields: Leech in the hand, Marked and Chill, and a pistol without an effect (issue #1580).
+effect-taken | ticks 45 menu None ---I- | The rifle with Stun just taken with F: the toast and the card after taking it (issue #1580).
+effect-room | ticks 220 menu None ----- | The start room of level 0: the hunting axe with Flame in hand, the club with Marked it was swapped for at the feet, with prompt, card and stats (issue #1580).
 course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).
 course-1-arms-row | ticks 215 menu None ----- | Station 1 of the test course close to its two rows of weapons by the north wall, from the way northwards and down at them (issues #736, #204).
 course-1-axe | ticks 215 menu None ----- | Like course-1-arms-row, the hunter's axe in hand: its model in the light of the test course (issue #776).

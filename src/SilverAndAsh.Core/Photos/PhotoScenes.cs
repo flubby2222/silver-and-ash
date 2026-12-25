@@ -41,6 +41,7 @@ public static class PhotoScenes
         .. ShowroomStairsScenes(),
         .. ShowroomBossDoorScenes(),
         .. EquipmentScenes(),
+        .. WeaponEffectScenes.All(),
         .. CourseScenes.All(),
         .. WhipScenes.All(),
         .. StakeCrossbowScenes.All(),

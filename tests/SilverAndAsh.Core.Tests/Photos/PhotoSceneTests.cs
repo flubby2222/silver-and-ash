@@ -140,6 +140,7 @@ public class PhotoSceneTests
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
             "equipment-rifle", "equipment-swap", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
+            "effect-card-marked", "effect-card-flame", "effect-card-chill", "effect-card-stun", "effect-card-leech", "effect-inventory", "effect-hud", "effect-hud-2", "effect-taken", "effect-room", // issue #1580
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
