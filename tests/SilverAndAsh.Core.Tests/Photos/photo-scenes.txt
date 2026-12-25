@@ -74,6 +74,13 @@ door-normal-open-below | ticks 600 menu None ----S | The arch of a wooden double
 door-barred-open-below | ticks 600 menu None ----S | The arch of a wooden double door with a portcullis hanging up, leaves half open, seen from 1.5 m before its plane, looking up at the arch springer: the guide ring shows there (issues #730, #722).
 door-level-barred | ticks 600 menu None ----S | An open door of the first combat room of level 0 from inside, 4 to 6 m away, the room sealed and the grate down (issue #558).
 door-level-barred-shut | ticks 600 menu None ----S | A closed door of the first combat room of level 0 from inside, 4 to 6 m away, the room sealed and the grate down (issue #572).
+door-marks-normal | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-normal-front | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the front: every mark lies on what is drawn (issue #1569).
+door-marks-locked | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a locked door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-iron | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of an iron door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-boss | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the boss portal, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-grate | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a shut wooden door with its grate down, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-open | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the open arch of a wooden door, from the side: every mark lies on what is drawn (issue #1569).
 ghoul-4m | ticks 1 menu None ----- | A ghoul 4 m away in a bare hall.
 ghoul-10m | ticks 1 menu None ----- | A ghoul 10 m away in a bare hall.
 ghoul-windup | ticks 600 menu None ----S | A ghoul drawing back for a blow, halfway through.
@@ -372,10 +379,3 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
-door-marks-normal | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the side: every mark lies on what is drawn (issue #1569).
-door-marks-normal-front | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the front: every mark lies on what is drawn (issue #1569).
-door-marks-locked | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a locked door, from the side: every mark lies on what is drawn (issue #1569).
-door-marks-iron | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of an iron door, from the side: every mark lies on what is drawn (issue #1569).
-door-marks-boss | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the boss portal, from the side: every mark lies on what is drawn (issue #1569).
-door-marks-grate | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a shut wooden door with its grate down, from the side: every mark lies on what is drawn (issue #1569).
-door-marks-open | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the open arch of a wooden door, from the side: every mark lies on what is drawn (issue #1569).
