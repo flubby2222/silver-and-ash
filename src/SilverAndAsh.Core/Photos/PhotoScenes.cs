@@ -915,7 +915,7 @@ public static class PhotoScenes
     private static PhotoScene[] EquipmentScenes() =>
     [
         new("equipment-rifle", "The rifle (Rare) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Rare)\" in bone white (issues #317, #832).",
-            studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
+            studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }, armed: false))),
         new("equipment-swap", "The rifle within reach with every ranged place taken: \"[F] Swap Pistol for Rifle (Rare)\" and \"[F] Swap\" on its card (issue #1576).",
             studio => new PhotoSetup(NoRoom(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle })))),
         .. EquipmentTierScenes(),
@@ -1308,12 +1308,12 @@ public static class PhotoScenes
 
     // The showroom with a player 0.8 m south of the first piece that is `isPiece`, looking at it - close enough for F
     // (issue #317).
-    internal static GameWorld BeforeEquipment(PhotoStudio studio, Func<ShowroomPiece, bool> isPiece)
+    internal static GameWorld BeforeEquipment(PhotoStudio studio, Func<ShowroomPiece, bool> isPiece, bool armed = true)
     {
         var layout = ShowroomLayout.Build();
         var placed = layout.Placed.First(place => isPiece(place.Piece));
         var spot = layout.Level.CellCenter(placed.X, placed.Z);
-        var world = layout.NewWorldAt(placed.X, placed.Z + 1, spot, studio.Balance);
+        var world = layout.NewWorldAt(placed.X, placed.Z + 1, spot, studio.Balance, armed);
         world.Player.PlaceAt(spot + new Vector3(0f, 0f, 0.8f));
         PhotoStudio.Face(world.Player, spot + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
         return world;
@@ -1674,7 +1674,7 @@ public static class PhotoScenes
     // waits: with the pistol fired empty, every HUD text shows at the same time (issue #340).
     private static GameWorld AllHudTexts(PhotoStudio studio)
     {
-        var world = BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle });
+        var world = BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }, armed: false);
         world.Player.Consecrate(60f);
         world.Player.AddExperience(world.Player.ExperienceToNextLevel, new List<GameEvent>());
         return world;

@@ -212,7 +212,13 @@ public class ShowroomLayoutTests
         {
             var offer = drop.OfferFor(world.Player);
             Assert.True(offer.IsPossible);
-            Assert.Equal($"Take {drop.Piece.Name} ({drop.Piece.Tier})", offer.Text);
+
+            // Every weapon place is taken here: a weapon is swapped for the one in the hand, and the prompt names that
+            // one (issues #1576, #1665). An item needs no place.
+            var expected = drop.Piece.Weapon is { } weapon
+                ? $"Swap {Weapons.Info(Weapons.Info(weapon).Hand == WeaponHand.Melee ? world.Player.Melee : world.Player.Ranged.Kind).Name} for {drop.Piece.Name} ({drop.Piece.Tier})"
+                : $"Take {drop.Piece.Name} ({drop.Piece.Tier})";
+            Assert.Equal(expected, offer.Text);
             Assert.Equal(drop.Piece.Tier, offer.Tier);
         });
     }
