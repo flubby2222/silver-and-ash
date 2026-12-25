@@ -78,8 +78,8 @@ public static class GearLayout
     /// <summary>The pitch of a line of running text.</summary>
     public const int TextPitch = 9;
 
-    /// <summary>The pitch of the line with the effect's name and chance, with room for the stripe behind the name.</summary>
-    public const int EffectPitch = 13;
+    /// <summary>The pitch of the line with the effect's name and chance, with a little air to the lines that set it apart.</summary>
+    public const int EffectPitch = 11;
 
     /// <summary>The least space between a label and its value, for the dot leaders.</summary>
     public const int LeaderGap = 12;
@@ -130,8 +130,8 @@ public static class GearLayout
         var effectLines = card.Effect is null ? [] : Wrap(font, card.Effect.Summary, inner);
         if (card.Effect is not null)
         {
-            effectTop = y + EffectMarks.Padding;
-            effectLinesTop = effectTop + EffectPitch - EffectMarks.Padding;
+            effectTop = y + 2;
+            effectLinesTop = effectTop + EffectPitch;
             y = effectLinesTop + (effectLines.Count * TextPitch) + 3;
         }
 

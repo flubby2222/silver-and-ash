@@ -33,7 +33,7 @@ internal static class GearView
     /// Draws <paramref name="card"/> (and <paramref name="panel"/>, if there is one) on the canvas of the picture
     /// <paramref name="pictureWidth"/> x <paramref name="pictureHeight"/>; <paramref name="fade"/> 1 is whole, 0 gone.
     /// </summary>
-    public static void Draw(HudView hud, GearCard card, GearFocus? panel, int pictureWidth, int pictureHeight, float fade)
+    public static void Draw(HudView hud, GearCard card, GearFocus? panel, int pictureWidth, int pictureHeight, float fade, long ticks)
     {
         var canvas = HudCanvas.For(pictureWidth);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
@@ -41,7 +41,7 @@ internal static class GearView
         var top = GearLayout.Top(hud.Layout);
 
         Raylib.BeginMode2D(camera);
-        DrawCard(hud, card, GearLayout.Card(card, hud.Font, top), fade);
+        DrawCard(hud, card, GearLayout.Card(card, hud.Font, top), fade, ticks);
         if (panel is not null)
         {
             DrawPanel(hud, panel, GearLayout.Panel(panel, hud.Font, canvas, top), fade);
@@ -51,9 +51,9 @@ internal static class GearView
     }
 
     /// <summary>Draws <paramref name="card"/> alone at <paramref name="place"/>, on a canvas already begun (the inventory, issue #1576).</summary>
-    public static void DrawCardAt(HudView hud, GearCard card, GearCardPlace place) => DrawCard(hud, card, place, 1f);
+    public static void DrawCardAt(HudView hud, GearCard card, GearCardPlace place, long ticks) => DrawCard(hud, card, place, 1f, ticks);
 
-    private static void DrawCard(HudView hud, GearCard card, GearCardPlace place, float fade)
+    private static void DrawCard(HudView hud, GearCard card, GearCardPlace place, float fade, long ticks)
     {
         var tier = TierLooks.Of(card.Piece.Tier);
         var ramp = Ramp(new Color(tier.R, tier.G, tier.B, (byte)255));
@@ -65,6 +65,12 @@ internal static class GearView
         var picture = place.Picture;
         Raylib.DrawTexture(PictureOf(ramp[1], picture.Width, picture.Height), picture.X, picture.Y, tint);
         Raylib.DrawRectangleLines(picture.X - 1, picture.Y - 1, picture.Width + 2, picture.Height + 2, Faded(Shadow, fade));
+        // The effect lies on the window's ground, behind the picture of the piece (issue #1580).
+        if (card.Effect is { } carried)
+        {
+            WeaponEffectPainter.Draw(carried.Kind, picture, ticks, fade);
+        }
+
         DrawPicture(hud, card.Piece, picture, ramp, fade);
 
         var band = place.NameBand;
@@ -79,7 +85,7 @@ internal static class GearView
             var nameLeft = band.X + ((band.Width - PixelText.MeasureScaled(name, 1)) / 2);
             if (EffectMarks.AtEnd(hud.Font, name, nameLeft, nameTop, card.Effect?.Kind) is { } mark)
             {
-                EffectMarkPainter.Draw(mark, hud.MarkStyle, fade);
+                EffectMarkPainter.Draw(mark, fade);
             }
         }
 
@@ -108,10 +114,10 @@ internal static class GearView
     private static void DrawEffect(HudView hud, GearEffect effect, GearCardPlace place, HudRect inner, Color[] ramp, float fade)
     {
         var top = place.EffectTop;
-        var left = inner.X + EffectMarks.Padding;
-        Raylib.DrawRectangle(inner.X, top - EffectMarks.Padding - 2, inner.Width, 1, Faded(ramp[1], fade));
+        var left = inner.X;
+        Raylib.DrawRectangle(inner.X, top - 4, inner.Width, 1, Faded(ramp[1], fade));
         Shadowed(effect.Name, left, top, Faded(Main, fade));
-        EffectMarkPainter.Draw(EffectMarks.At(hud.Font, effect.Name, 0, left, top, effect.Kind), hud.MarkStyle, fade);
+        EffectMarkPainter.Draw(EffectMarks.At(hud.Font, effect.Name, 0, left, top, effect.Kind), fade);
         Shadowed(effect.Chance, inner.Right - PixelText.MeasureScaled(effect.Chance, 1), top, Faded(Main, fade));
         DrawLines(place.EffectLines, inner.X, place.EffectLinesTop, Faded(Second, fade));
         Raylib.DrawRectangle(
@@ -140,7 +146,7 @@ internal static class GearView
             if (line.Effect is { } effect)
             {
                 var x = right - PixelText.MeasureScaled(line.Value, 1);
-                EffectMarkPainter.Draw(EffectMarks.At(hud.Font, line.Value, 0, x, top, effect), hud.MarkStyle, fade);
+                EffectMarkPainter.Draw(EffectMarks.At(hud.Font, line.Value, 0, x, top, effect), fade);
             }
         }
 

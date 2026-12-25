@@ -11,8 +11,20 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 public class WeaponEffectLooksTests
 {
     // The tier colours of issue #1556 (not merged when this was written); TierLooks holds them after the merge.
+    // Its last one is the light blue lettering of Rare.
     private static readonly HudColor[] TierColoursOfIssue1556 =
-        [new(96, 170, 104), new(40, 82, 170), new(174, 119, 209), new(234, 128, 38), new(175, 25, 35), new(225, 58, 48)];
+        [new(96, 170, 104), new(40, 82, 170), new(174, 119, 209), new(234, 128, 38), new(175, 25, 35), new(225, 58, 48), new(173, 196, 238)];
+
+    // The colours the texts of the HUD and the menus are written in: bone, second, quiet, the gold of the toast, the gold
+    // of the chosen weapon's name and of a hint.
+    private static readonly HudColor[] TextColours =
+        [new(216, 210, 192), new(195, 192, 164), new(163, 175, 187), new(214, 170, 64), new(224, 172, 64), new(227, 202, 111)];
+
+    // A coloured word beside a plain one: apart at a glance in letters seven pixels high.
+    private const double LeastDistanceFromText = 22.0;
+
+    // Large lettering with a shadow (WCAG's bound for large text).
+    private const double LeastContrastOnABand = 3.0;
 
     // Colour distance ΔE76 in CIELAB: 2 is just visible, two colours 30 apart are told apart at a glance.
     private const double LeastDistance = 30.0;
@@ -50,10 +62,52 @@ public class WeaponEffectLooksTests
     }
 
     [Fact]
-    public void Dark_ink_reads_on_every_stripe()
+    public void The_coloured_letters_read_on_the_dark_grounds()
     {
-        Assert.All(WeaponEffectLooks.All, look => Assert.True(
-            Contrast(look.Colour, WeaponEffectLooks.Ink) >= LeastContrast, $"{look.Kind}: {Contrast(look.Colour, WeaponEffectLooks.Ink):0.0}"));
+        // The dark of a card's body, the box of the inventory and the shadow under every text.
+        HudColor[] grounds = [new(20, 14, 24), new(12, 10, 16), new(16, 11, 20)];
+
+        Assert.All(WeaponEffectLooks.All, look => Assert.All(grounds, ground => Assert.True(
+            Contrast(look.Colour, ground) >= LeastContrast, $"{look.Kind} on {ground}: {Contrast(look.Colour, ground):0.0}")));
+    }
+
+    [Fact]
+    public void The_coloured_letters_stand_out_on_every_name_band_of_a_card()
+    {
+        // The band behind the name on a card: the tier's colour mixed 55 % into the dark (GearView), today's and #1556's.
+        var bands = Enum.GetValues<ItemTier>().Select(TierLooks.Of).Concat(TierColoursOfIssue1556[..^1])
+            .Select(tier => new HudColor(Darkened(tier.R, 20), Darkened(tier.G, 14), Darkened(tier.B, 24)))
+            .ToList();
+
+        // Lower than on the dark grounds (the letters carry a dark shadow): the orange band of Legendary is bright.
+        Assert.All(WeaponEffectLooks.All, look => Assert.All(bands, band => Assert.True(
+            Contrast(look.Colour, band) >= LeastContrastOnABand, $"{look.Kind} on {band}: {Contrast(look.Colour, band):0.0}")));
+
+        static byte Darkened(byte tier, byte dark) => (byte)(tier + ((dark - tier) * 0.55f));
+    }
+
+    [Fact]
+    public void The_colours_keep_their_distance_from_the_plain_texts()
+    {
+        foreach (var look in WeaponEffectLooks.All)
+        {
+            Assert.All(TextColours, text => Assert.True(
+                Distance(look.Colour, text) >= LeastDistanceFromText, $"{look.Kind} {look.Colour} is {Distance(look.Colour, text):0.0} from the text colour {text}."));
+        }
+    }
+
+    [Fact]
+    public void Every_ramp_runs_from_light_to_dark()
+    {
+        static double Brightness(HudColor c) => (0.2126 * Linear(c.R)) + (0.7152 * Linear(c.G)) + (0.0722 * Linear(c.B));
+
+        Assert.All(WeaponEffectLooks.All, look =>
+        {
+            Assert.Equal(look.Colour, look.Step(1));
+            var steps = Enumerable.Range(0, 4).Select(step => Brightness(look.Step(step))).ToArray();
+            Assert.Equal(steps.OrderDescending(), steps);
+            Assert.Equal(4, steps.Distinct().Count());
+        });
     }
 
     [Fact]

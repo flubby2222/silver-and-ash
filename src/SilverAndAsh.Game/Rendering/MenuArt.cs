@@ -167,7 +167,7 @@ internal static class MenuArt
         PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
         if (Hud is { } hud && EffectMarks.AtEnd(hud.Font, text.Text, text.X, text.Top, text.Effect, text.Scale) is { } mark)
         {
-            EffectMarkPainter.Draw(mark, hud.MarkStyle);
+            EffectMarkPainter.Draw(mark);
         }
     }
 

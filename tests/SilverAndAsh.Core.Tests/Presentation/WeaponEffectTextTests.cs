@@ -157,9 +157,9 @@ public class WeaponEffectTextTests
                 Assert.All(place.NameLines, line => Assert.True(Font.Width(line) <= inner, line));
                 Assert.All(place.EffectLines, line => Assert.True(Font.Width(line) <= inner, line));
                 Assert.True(
-                    Font.Width(card.Effect!.Name) + Font.Width(card.Effect.Chance) + (3 * EffectMarks.Padding) <= inner,
+                    Font.Width(card.Effect!.Name) + Font.Width(card.Effect.Chance) + GearLayout.LeaderGap <= inner,
                     $"{card.Effect.Name} and {card.Effect.Chance} do not fit side by side.");
-                Assert.True(place.EffectTop > place.Rows[^1].Top + Font.CapHeight, "The stripe lies on the last value.");
+                Assert.True(place.EffectTop > place.Rows[^1].Top + Font.CapHeight + 2, "The line above the effect lies on the last value.");
                 Assert.True(place.DescriptionTop > place.EffectLinesTop + (place.EffectLines.Count * GearLayout.TextPitch));
                 Assert.False(bounds.Overlaps(crosshair), $"{card.Name}: crosshair");
                 Assert.All(taken, other => Assert.False(bounds.Overlaps(other), $"{card.Name} on {other}"));
@@ -185,7 +185,6 @@ public class WeaponEffectTextTests
         var left = 100 + ((Font.Width("Club - ") + Font.Gap) * 2);
         Assert.Equal((left, 50, 2, "Marked"), (mark.X, mark.Top, mark.Scale, mark.Word));
         Assert.Equal(100 + Font.Width("Club - Marked", 2), mark.X + Font.Width("Marked", 2));
-        Assert.Equal(new HudRect(left - 4, 46, Font.Width("Marked", 2) + 8, (Font.CapHeight + 4) * 2), mark.Stripe);
         Assert.Equal(WeaponEffectLooks.Of(StatusKind.Marked).Colour, mark.Colour);
     }
 
@@ -211,8 +210,9 @@ public class WeaponEffectTextTests
 
         Assert.Equal(StatusKind.Stun, effect);
         var mark = Assert.Single(picture.Marks);
-        var ground = picture.Parts.Select(Hud.Bounds).Single(bounds => Holds(bounds, mark.Stripe));
-        Assert.True(ground.Height < 30, "The stripe must lie in the frame of the toast.");
+        var word = new HudRect(mark.X, mark.Top, Font.Width(mark.Word), Font.CapHeight);
+        var ground = picture.Parts.Select(Hud.Bounds).Single(bounds => Holds(bounds, word));
+        Assert.True(ground.Height < 30, "The name must lie in the frame of the toast.");
         var text = picture.Texts.Single(line => line.Text == "Picked up Rifle - Stun");
         Assert.Equal((text.X + Font.Width("Picked up Rifle - ") + Font.Gap, text.Top), (mark.X, mark.Top));
         Assert.Null(PickupToast.EffectFor(taken, world.Player.Id + 1));

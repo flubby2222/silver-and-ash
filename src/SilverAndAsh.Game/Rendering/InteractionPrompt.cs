@@ -13,7 +13,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal static class InteractionPrompt
 {
-    public static void Draw(GameWorld world, Player player, IInteractable? target, EffectMarkStyle markStyle)
+    public static void Draw(GameWorld world, Player player, IInteractable? target)
     {
         if (target is null)
         {
@@ -35,7 +35,7 @@ internal static class InteractionPrompt
         {
             var mark = EffectMarks.At(
                 font, text.Text, start, text.X, text.Y + font.TopOffset(line.FontSize), kind, PixelFont.ScaleFor(line.FontSize));
-            EffectMarkPainter.Draw(mark, markStyle);
+            EffectMarkPainter.Draw(mark);
         }
     }
 

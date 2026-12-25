@@ -314,9 +314,9 @@ effect-card-flame | ticks 1 menu None ----- | HuntersAxe with CleansingFlame lyi
 effect-card-chill | ticks 1 menu None ----- | Whip with GraveChill lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
 effect-card-stun | ticks 1 menu None ----- | Rifle with Stun lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
 effect-card-leech | ticks 1 menu None ----- | Blunderbuss with Leech lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
-effect-card-ink | ticks 1 menu None ----- | Like effect-card-stun with the other look of the mark: coloured letters instead of a stripe (issue #1580).
 effect-inventory | ticks 1 menu None ---I- | The equipment page with a weapon of every effect and the pointer on the hunting axe in the bag (issue #1580).
-effect-inventory-ink | ticks 1 menu None ---I- | Like effect-inventory with coloured letters instead of stripes (issue #1580).
+effect-hud | ticks 1 menu None ----- | The HUD's four weapon fields: Marked in the hand, Stun, Flame and Chill on the ranged places (issue #1580).
+effect-hud-2 | ticks 1 menu None ----- | The HUD's weapon fields: Leech in the hand, Marked and Chill, and a pistol without an effect (issue #1580).
 effect-taken | ticks 45 menu None ---I- | The rifle with Stun just taken with F: the toast and the card after taking it (issue #1580).
 effect-room | ticks 220 menu None ----- | The start room of level 0: the hunting axe with Flame in hand, the club with Marked it was swapped for at the feet, with prompt, card and stats (issue #1580).
 course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).

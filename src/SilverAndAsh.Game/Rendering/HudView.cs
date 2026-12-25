@@ -131,12 +131,6 @@ internal sealed class HudView : IDisposable
         }
     }
 
-    /// <summary>
-    /// How the names of weapon effects stand out (issue #1580), in the toast, on cards and in the inventory. Only the
-    /// picture probe of the other look sets it.
-    /// </summary>
-    public EffectMarkStyle MarkStyle { get; set; } = EffectMarkStyle.Stripe;
-
     /// <summary>Starts the toast when <paramref name="playerId"/> took something - a new find replaces the one shown.</summary>
     public void OnEvent(GameEvent gameEvent, int playerId)
     {
@@ -195,6 +189,16 @@ internal sealed class HudView : IDisposable
             DrawPart(part);
         }
 
+        // Behind the pictures (issue #1580): over the ground of the fields, under the weapons.
+        foreach (var effect in picture.Effects)
+        {
+            WeaponEffectPainter.Draw(effect.Kind, effect.Area, world.Ticks);
+            if (effect.Sign is { } sign)
+            {
+                DrawPart(sign);
+            }
+        }
+
         foreach (var model in picture.Models)
         {
             DrawWeaponTile(model.Kind, model.Place, model.Area);
@@ -219,7 +223,7 @@ internal sealed class HudView : IDisposable
 
         foreach (var mark in picture.Marks)
         {
-            EffectMarkPainter.Draw(mark, MarkStyle);
+            EffectMarkPainter.Draw(mark);
         }
 
         Raylib.EndMode2D();

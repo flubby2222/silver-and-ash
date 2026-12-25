@@ -7,8 +7,9 @@ using SilverAndAsh.Core.Showroom;
 namespace SilverAndAsh.Core.Photos;
 
 /// <summary>
-/// The pictures of weapon effects in names and on cards (issue #1580): every effect on a card of its own, all of them
-/// side by side on the equipment page, a find just taken, a real room - and the other look of the mark to compare.
+/// The pictures and the clips of weapon effects (issue #1580): the coloured name and the effect on the weapon picture -
+/// every effect on a card of its own, all of them side by side on the equipment page, the HUD's weapon fields, a find just
+/// taken and a real room.
 /// </summary>
 internal static class WeaponEffectScenes
 {
@@ -22,18 +23,36 @@ internal static class WeaponEffectScenes
         ("leech", WeaponKind.Blunderbuss, StatusKind.Leech),
     ];
 
+    /// <summary>
+    /// The clips: every card, the equipment page and the HUD's weapon fields over two seconds - one round of every effect.
+    /// </summary>
+    public static IEnumerable<MotionScene> Clips() => All()
+        .Where(scene => scene.Name.StartsWith("effect-card-", StringComparison.Ordinal)
+            || scene.Name.StartsWith("effect-inventory", StringComparison.Ordinal)
+            || scene.Name.StartsWith("effect-hud", StringComparison.Ordinal))
+        .Select(scene => new MotionScene(
+            $"{scene.Name}-moves",
+            $"Two seconds of {scene.Name}: the effects on the weapon pictures move (issue #1580).",
+            studio => scene.Build(studio) with { Ticks = WeaponEffectPicture.LoopTicks }));
+
     public static IEnumerable<PhotoScene> All() =>
     [
         .. Cards().Select(card => new PhotoScene(
             $"effect-card-{card.Name}",
             $"{card.Weapon} with {card.Effect} lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).",
             studio => new PhotoSetup(Lying(studio, card.Weapon, card.Effect)))),
-        new("effect-card-ink", "Like effect-card-stun with the other look of the mark: coloured letters instead of a stripe (issue #1580).",
-            studio => new PhotoSetup(Lying(studio, WeaponKind.Rifle, StatusKind.Stun)) { MarkStyle = EffectMarkStyle.Ink }),
         new("effect-inventory", "The equipment page with a weapon of every effect and the pointer on the hunting axe in the bag (issue #1580).",
-            studio => Inventory(studio, EffectMarkStyle.Stripe)),
-        new("effect-inventory-ink", "Like effect-inventory with coloured letters instead of stripes (issue #1580).",
-            studio => Inventory(studio, EffectMarkStyle.Ink)),
+            Inventory),
+        new("effect-hud", "The HUD's four weapon fields: Marked in the hand, Stun, Flame and Chill on the ranged places (issue #1580).",
+            studio => InHands(
+                studio,
+                (WeaponKind.Club, StatusKind.Marked), (WeaponKind.Rifle, StatusKind.Stun),
+                (WeaponKind.Blunderbuss, StatusKind.CleansingFlame), (WeaponKind.StakeCrossbow, StatusKind.GraveChill))),
+        new("effect-hud-2", "The HUD's weapon fields: Leech in the hand, Marked and Chill, and a pistol without an effect (issue #1580).",
+            studio => InHands(
+                studio,
+                (WeaponKind.HuntersAxe, StatusKind.Leech), (WeaponKind.Pistol, null),
+                (WeaponKind.Rifle, StatusKind.Marked), (WeaponKind.Blunderbuss, StatusKind.GraveChill))),
         new("effect-taken", "The rifle with Stun just taken with F: the toast and the card after taking it (issue #1580).",
             studio => new PhotoSetup(Lying(studio, WeaponKind.Rifle, StatusKind.Stun))
             {
@@ -51,7 +70,29 @@ internal static class WeaponEffectScenes
         return world;
     }
 
-    private static PhotoSetup Inventory(PhotoStudio studio, EffectMarkStyle style)
+    // One weapon in the hand and one on each ranged place, each with its effect (none for a starting weapon).
+    private static PhotoSetup InHands(
+        PhotoStudio studio, (WeaponKind Kind, StatusKind? Effect) melee, params (WeaponKind Kind, StatusKind? Effect)[] ranged)
+    {
+        var world = studio.StartRun();
+        foreach (var (weapon, effect) in ranged.Prepend(melee))
+        {
+            if (effect is { } carried)
+            {
+                world.WeaponEffects.Give(weapon, carried);
+            }
+        }
+
+        world.Player.EquipMelee(melee.Kind);
+        for (var slot = 0; slot < ranged.Length; slot++)
+        {
+            world.Player.Equip(slot, ranged[slot].Kind);
+        }
+
+        return new PhotoSetup(world);
+    }
+
+    private static PhotoSetup Inventory(PhotoStudio studio)
     {
         var world = studio.StartRun();
         foreach (var (_, weapon, effect) in Cards())
@@ -67,7 +108,6 @@ internal static class WeaponEffectScenes
         world.Player.Stow(WeaponKind.HuntersAxe);
         return new PhotoSetup(world)
         {
-            MarkStyle = style,
             InventoryPointed = new InventoryClick(InventoryPlace.Bag, 1),
             Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
         };

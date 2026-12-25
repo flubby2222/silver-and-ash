@@ -70,7 +70,7 @@ internal sealed class EquipmentCard
 
         if (GearFocus.Of(world, player) is { } focus)
         {
-            GearView.Draw(hud, focus.Card, focus, pictureWidth, pictureHeight, 1f);
+            GearView.Draw(hud, focus.Card, focus, pictureWidth, pictureHeight, 1f, world.Ticks);
             return;
         }
 
@@ -81,7 +81,7 @@ internal sealed class EquipmentCard
 
         var fade = Math.Clamp(MathF.Min(_seconds / FadeIn, (Duration - _seconds) / FadeOut), 0f, 1f);
         var card = GearCards.Of(world, player, piece);
-        GearView.Draw(hud, card, null, pictureWidth, pictureHeight, fade);
+        GearView.Draw(hud, card, null, pictureWidth, pictureHeight, fade, world.Ticks);
     }
 
     /// <summary>The Vampiric find: a short, dark blood-red glow from the screen edges - softer than being hit.</summary>

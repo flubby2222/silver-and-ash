@@ -106,16 +106,17 @@ internal static class InventoryWindow
         Raylib.DrawRectangle((int)divider.X, (int)divider.Y, (int)divider.Width, (int)divider.Height, Empty);
 
         var effects = world.WeaponEffects;
-        DrawBox(page, new InventoryClick(InventoryPlace.Melee, 0), "LMB", player.Melee, effects, selected: true, hovered, seconds);
+        var ticks = world.Ticks;
+        DrawBox(page, new InventoryClick(InventoryPlace.Melee, 0), "LMB", player.Melee, effects, selected: true, hovered, seconds, ticks);
         for (var slot = 0; slot < Player.RangedSlotCount; slot++)
         {
             var key = string.Create(CultureInfo.InvariantCulture, $"{slot + 1}");
-            DrawBox(page, new InventoryClick(InventoryPlace.Ranged, slot), key, player.RangedSlots[slot]?.Kind, effects, slot == player.SelectedSlot, hovered, seconds);
+            DrawBox(page, new InventoryClick(InventoryPlace.Ranged, slot), key, player.RangedSlots[slot]?.Kind, effects, slot == player.SelectedSlot, hovered, seconds, ticks);
         }
 
         for (var index = 0; index < Player.InventorySlotCount; index++)
         {
-            DrawBox(page, new InventoryClick(InventoryPlace.Bag, index), string.Empty, player.Bag[index], effects, selected: false, hovered, seconds);
+            DrawBox(page, new InventoryClick(InventoryPlace.Bag, index), string.Empty, player.Bag[index], effects, selected: false, hovered, seconds, ticks);
         }
 
         foreach (var line in page.Items)
@@ -130,14 +131,15 @@ internal static class InventoryWindow
             : null;
         if (card is not null && MenuArt.Hud is { } hud)
         {
-            GearView.DrawCardAt(hud, card, InventoryCards.Place(card, hud.Font, canvas, pointer));
+            GearView.DrawCardAt(hud, card, InventoryCards.Place(card, hud.Font, canvas, pointer), world.Ticks);
         }
 
         MenuArt.End();
     }
 
     private static void DrawBox(
-        EquipmentPage page, InventoryClick place, string key, WeaponKind? weapon, WeaponEffects effects, bool selected, InventoryClick? hovered, float seconds)
+        EquipmentPage page, InventoryClick place, string key, WeaponKind? weapon, WeaponEffects effects, bool selected, InventoryClick? hovered,
+        float seconds, long ticks)
     {
         var box = BoxAt(page, place);
         var rect = new Rectangle(box.X, box.Y, box.Width, box.Height);
@@ -170,7 +172,13 @@ internal static class InventoryWindow
 
         MenuArt.DrawText(texts.Kind, frame);
         var tile = texts.Tile;
-        MenuArt.Hud?.DrawWeaponTile(held, TileOf(place), new HudRect((int)tile.X, (int)tile.Y, (int)tile.Width, (int)tile.Height));
+        var area = new HudRect((int)tile.X, (int)tile.Y, (int)tile.Width, (int)tile.Height);
+        if (effects.Of(held) is { } carried)
+        {
+            WeaponEffectPainter.Draw(carried, area, ticks);
+        }
+
+        MenuArt.Hud?.DrawWeaponTile(held, TileOf(place), area);
     }
 
     /// <summary>The weapon in <paramref name="place"/>, or null.</summary>
