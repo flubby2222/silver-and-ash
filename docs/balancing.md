@@ -1424,7 +1424,21 @@ Der Trefferbereich folgt dem Bild: Der Hieb trifft, wenn die Laterne den Körper
 
 Der Wächter läuft bis `attackReach` heran (Test `The_warden_walks_up_to_its_attack_reach_and_the_blow_lands_there`); `ringTriggerRange` (5 m) und sein Körperradius (0,5 m, zusammen 0,85 m) stehen dem nicht im Weg.
 
+## Mehrfach-Kill (#1015, vorläufig)
+
+Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung. Werte unter `experience`, Stufen vom Menschen festgelegt (24.12.2026). Die Reinigende Flamme zählt nicht.
+
+| Wert | Standard | gilt für |
+|---|---|---|
+| `doubleKillBonus` | 0,25 | 2 Kills mit einem Angriff |
+| `tripleKillBonus` | 0,5 | 3 und 4 Kills |
+| `multiKillBonus` | 0,75 | ab 5 Kills |
+
+Zwei Ghule mit einem Hieb: 75 statt 60 EP, drei: 135 statt 90, fünf: 263 statt 150 (gerundet einmal je Angriff). Der Balance-Report rechnet die Erfahrung ohne diesen Bonus.
+
 ## Combo beider Hände (#1016, vorläufig)
+
+> **Überholt, sobald #1593 gemergt ist (2026-12-24):** Nach dem Spieltest beschlossen ist eine Combo aus abwechselnden Treffern, die mehr EP je Kill gibt und keinen Extraschaden. Bis dahin gelten die Werte unten.
 
 Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernkampf) und innerhalb des Fensters mit der anderen, ist der zweite Treffer kritisch. Er verbraucht die Markierung. Werte unter `combo`, Startwerte bis zum Spieltest.
 

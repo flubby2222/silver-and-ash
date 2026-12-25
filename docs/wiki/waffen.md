@@ -74,6 +74,8 @@ Trifft ein Spieler ein Ziel mit der einen Hand (Nah- oder Fernkampf) und innerha
 
 ## Geplant (nicht im Spiel)
 
+Die Combo gibt künftig keinen Extraschaden mehr, sondern mehr EP je Kill: Abwechselnde Treffer beider Hände zählen hoch ([Issue #1593](https://github.com/flubby2222/silver-and-ash/issues/1593)), dazu ein Bonus für mehrere Kills mit einem Angriff ([#1015](https://github.com/flubby2222/silver-and-ash/issues/1015)).
+
 Aus [docs/design/trefferzustaende.md](../design/trefferzustaende.md): Taumeln durch Aufladung, Konter, Wandschaden beim Schleudern; Einzelheiten und Issue-Nummern in [Trefferzustände](trefferzustaende.md).
 
 ## Ungeprüft
