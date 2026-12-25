@@ -18,6 +18,9 @@ public enum HudTextColor
 
     /// <summary>Yellow: only the hint to level up (issue #387).</summary>
     Hint,
+
+    /// <summary>Light gold: only the level number in its diamond (issue #1630).</summary>
+    Level,
 }
 
 /// <summary>A rectangle of the HUD canvas in design pixels.</summary>
@@ -181,11 +184,12 @@ public sealed class HudLayout
     public static string? IconOf(ItemKind kind) => ItemIcons.GetValueOrDefault(kind);
 
     /// <summary>
-    /// The line under the top left group (issues #387, #435): level, life, experience and skill frames and, while a boon
-    /// waits, the yellow hint under them with its shadow. The same on every canvas - the group keeps to the top left corner. The
-    /// menus start their frame of values <see cref="Spacing"/> below it (<see cref="MenuLayout.SheetTopUnder"/>).
+    /// The line under the top left group (issues #387, #435, #1630): the shield with its ornament, the lowest thing of the
+    /// group - lance, experience line, level diamond and the notes right of it end above it. The same on every canvas - the
+    /// group keeps to the top left corner. The menus start their frame of values <see cref="Spacing"/> below it
+    /// (<see cref="MenuLayout.SheetTopUnder"/>).
     /// </summary>
-    public int TopLeftBottom => LevelHintTop() + _font.CapHeight + 1;
+    public int TopLeftBottom => Spacing - _parts["frame_shield"].Body.Y + _parts["frame_shield"].Height;
 
     /// <summary>
     /// The line of the canvas the boss frame ends on, ornament and all: the same on every canvas, in a boss fight or not.
@@ -447,60 +451,114 @@ public sealed class HudLayout
         return top;
     }
 
-    // Top left (issue #435, layout B): the life bar above the experience bar, the level frame with its number left of
-    // them in the middle of the stack, and while a boon waits the skill point in a second row with the hint under it.
-    // Returns the rightmost column of the group's top rows (the life frame or the skill points beside the experience bar).
+    // Top left (issue #1630, design A of #1577): the shield with the health left over the highest health, the glass lance
+    // of the life bar running out of it to the right, the thin experience line under the lance ending in the diamond with
+    // the level number, and right of the diamond the sign of a waiting boon with the hint and under the hint the skill
+    // points. Returns the rightmost column of the lance and the skill points, which the boss frame keeps clear of.
     private int ArrangeLevel(Builder picture, HudReadout readout)
     {
-        var lines = TopLeft();
-        var level = picture.Frame("frame_level", Spacing, lines.LevelY);
-        var levelGround = level.Inset(Rim);
-        var number = readout.Level.ToString(CultureInfo.InvariantCulture);
-        var scale = TextSize(number, PixelFont.NumberScale).Width <= levelGround.Width ? PixelFont.NumberScale : 1;
-        picture.CentredText(number, levelGround, scale, HudTextColor.Main);
+        var shield = _parts["frame_shield"].Body with { X = Spacing, Y = Spacing };
+        var lanceX = shield.Right - LanceUnderShield;
+        var lanceY = shield.Y + LanceDrop;
 
-        var life = ArrangeLife(picture, readout, lines.StackX, lines.LifeY);
+        // Back to front: the lance and the experience line run under the shield and the diamond.
+        var life = ArrangeLife(picture, readout, lanceX, lanceY);
+        var experience = ArrangeExperience(picture, readout.Experience, lanceX + ExperienceIndent, life.Bottom + ExperienceUnderLance);
+        ArrangeShield(picture, readout);
 
-        var xp = picture.Frame("frame_xp", lines.StackX, lines.ExperienceY);
-        var bar = picture.CentredPart("xp_empty", xp.Inset(Rim));
-        var filled = (int)MathF.Round(_parts["xp_full"].Width * readout.Experience);
+        var badge = _parts["frame_badge"].Body;
+        var level = picture.Frame("frame_badge", experience.Right - BadgeOverExperience,
+            Spread(experience.Y, experience.Height, [badge.Height])[0]);
+        picture.CentredText(readout.Level.ToString(CultureInfo.InvariantCulture), level.Inset(Rim), 1, HudTextColor.Level);
+
+        var notes = ArrangeNotes(picture, readout, level);
+        return Math.Max(life.Right, notes?.Right ?? 0);
+    }
+
+    /// <summary>Columns the lance of the life bar starts left of the shield's right edge (design A: it runs out of the shield).</summary>
+    private const int LanceUnderShield = 11;
+
+    /// <summary>Lines from the shield's top to the lance's top.</summary>
+    private const int LanceDrop = 5;
+
+    /// <summary>Lines between the lance and the experience line: the level diamond then stays off the lance's glass.</summary>
+    private const int ExperienceUnderLance = 4;
+
+    /// <summary>Columns the experience line's body starts right of the lance's body (its left end lies under the shield).</summary>
+    private const int ExperienceIndent = 8;
+
+    /// <summary>Columns the level diamond starts left of the experience line's right end (the line runs into it).</summary>
+    private const int BadgeOverExperience = 7;
+
+    // The experience line with its gold glass, cut from the right at the share of the next level. Returns its body.
+    private HudRect ArrangeExperience(Builder picture, float share, int bodyX, int bodyY)
+    {
+        var frame = picture.Frame("frame_xp", bodyX, bodyY);
+        var bar = picture.CentredPart("xp_empty", frame.Inset(Rim));
+        var filled = (int)MathF.Round(_parts["xp_full"].Width * share);
         if (filled > 0)
         {
             picture.Part("xp_full", bar.X, bar.Y, filled);
         }
 
+        return frame;
+    }
+
+    // The heraldic shield at the corner: the health left large, the highest health small under the rule line, on a red
+    // ground while the health is low (the same share that shows the red edge).
+    private void ArrangeShield(Builder picture, HudReadout readout)
+    {
+        var name = readout.Life < ScreenEffects.LowLifeShare ? "frame_shield_low" : "frame_shield";
+        var ground = picture.Frame(name, Spacing, Spacing).Inset(Rim);
+        var numbers = LifeText(readout.Life, readout.MaxLife).Split('/');
+        var (left, highest) = (numbers[0], numbers[1]);
+        var scale = TextSize(left, PixelFont.NumberScale).Width <= ground.Width ? PixelFont.NumberScale : 1;
+        var rows = Spread(ground.Y, ground.Height, [TextSize(left, scale).Height, TextSize(highest, 1).Height]);
+
+        picture.Text(left, Spread(ground.X, ground.Width, [TextSize(left, scale).Width])[0], rows[0], scale, HudTextColor.Main);
+        picture.Text(highest, Spread(ground.X, ground.Width, [TextSize(highest, 1).Width])[0], rows[1], 1, HudTextColor.Second);
+    }
+
+    // Right of the level diamond: while a boon waits its sign with the yellow hint, and under the hint's line the skill
+    // points (there also without a waiting boon, so the text never jumps). The sign is small enough to stand in the diamond's
+    // middle height without lying over the lance. Returns what the skill points cover.
+    private HudRect? ArrangeNotes(Builder picture, HudReadout readout, HudRect level)
+    {
+        var sign = _parts["frame_skill_0"].Body;
+        var signX = level.Right + Spacing;
+        var textX = signX + sign.Width + SignGap;
+        var textHeight = TextSize(LevelUpHint, 1).Height;
+        var hintY = Spread(level.Y, level.Height, [textHeight])[0];
         if (readout.PendingBoons > 0)
         {
-            var skill = picture.Frame("frame_skill_0", Spacing, lines.SkillY);
+            var skill = picture.Frame("frame_skill_0", signX, Spread(level.Y, level.Height, [sign.Height])[0]);
             picture.CentredPart("icon_skillpoint", skill.Inset(Rim));
-            picture.Text(LevelUpHint, Spacing, LevelHintTop(), 1, HudTextColor.Hint);
+            picture.Text(LevelUpHint, textX, hintY, 1, HudTextColor.Hint);
         }
 
-        var skillPoints = ArrangeSkillPoints(picture, readout.SkillPoints, xp);
-        return Math.Max(life.Right, skillPoints?.Right ?? 0);
+        return ArrangeSkillPoints(picture, readout.SkillPoints, textX, hintY + textHeight + 1);
     }
 
     /// <summary>The placeholder text of the skill points (issue #502): "1 skill point", "2 skill points" ...</summary>
     public static string SkillPointsText(int points) =>
         string.Create(CultureInfo.InvariantCulture, $"{points} skill point{(points == 1 ? string.Empty : "s")}");
 
-    // Beside the experience bar, the spacing right of its body and in the middle of its height: a placeholder text of
-    // the skill points while there are any (issue #502; the skill screen will get its own picture). Returns what it covers.
-    private HudRect? ArrangeSkillPoints(Builder picture, int points, HudRect xp)
+    // A placeholder text of the skill points while there are any (issue #502; the skill screen will get its own
+    // picture). Returns what it covers.
+    private HudRect? ArrangeSkillPoints(Builder picture, int points, int x, int top)
     {
         if (points <= 0)
         {
             return null;
         }
 
-        var text = SkillPointsText(points);
-        var size = TextSize(text, 1);
-        var placed = picture.Text(text, xp.Right + Spacing, Spread(xp.Y, xp.Height, [size.Height])[0], 1, HudTextColor.Main);
-        return Bounds(placed);
+        return Bounds(picture.Text(SkillPointsText(points), x, top, 1, HudTextColor.Main));
     }
 
-    // The life bar (issue #435): as long as the highest health says (LifeBar.Length, growing less with every upgrade and never past LifeBar.LongestLength, issue #973), in a frame cut to its length and closed by
-    // its end cap, filled from the left, with a tick mark per 25 points of health (LifeBar.HealthPerTick). Returns the frame's body.
+    // The life bar (issue #435, lance of issue #1630): as long as the highest health says (LifeBar.Length, growing less with every
+    // upgrade and never past LifeBar.LongestLength, issue #973), a frame cut to its length and closed by its pointed end, glass
+    // filled from the left with the pane under the point full only at full health, a tick mark per 25 points of health
+    // (LifeBar.HealthPerTick) and a pair of rivets half way between two long ones. Returns the frame's body.
     private HudRect ArrangeLife(Builder picture, HudReadout readout, int bodyX, int bodyY)
     {
         var bar = _parts["life_bar_empty"];
@@ -508,7 +566,6 @@ public sealed class HudLayout
         var shape = LifeBar.Shape(readout.MaxLife, readout.Life, LifeBar.HealthPerTick, cap.Width, Math.Min(bar.Width + cap.Width, LifeBar.LongestLength));
 
         var (frame, body) = picture.CutFrame("frame_life", bodyX, bodyY, shape.Length + (2 * Rim));
-        picture.Part("life_frame_end", frame.X + frame.Width, frame.Y);
 
         var x = body.X + Rim;
         var y = Spread(body.Y, body.Height, [bar.Height])[0];
@@ -525,36 +582,31 @@ public sealed class HudLayout
             picture.Part("life_cap_full", capX, y);
         }
 
+        // The end of the lance lies over the glass: the rivets where its point begins reach into it.
+        picture.Part("life_frame_end", frame.X + frame.Width, frame.Y);
+
         foreach (var tick in shape.Ticks)
         {
             var name = (tick.IsLong ? "life_tick_long_" : "life_tick_") + (tick.IsOverFill ? "full" : "empty");
             picture.Part(name, x + tick.X, y + (_parts[name].LayoutY - bar.LayoutY));
         }
 
-        // The rivets (issue #1058) stand on the frame's lower rim under the tick mark half way between two long ones; their
-        // centre is the second of the four columns of the part, the same column as the tick mark.
-        var rivet = _parts["life_rivet"];
+        // The rivets (issue #1058) stand on the frame's lower and upper rim under and over the tick mark half way between
+        // two long ones; the middle column of the part is the column of the tick mark.
         foreach (var column in shape.Rivets)
         {
-            picture.Part("life_rivet", x + column - (rivet.Width / 2), frame.Y + (rivet.LayoutY - _parts["frame_life"].LayoutY));
+            foreach (var name in new[] { "life_rivet", "life_rivet_top" })
+            {
+                var rivet = _parts[name];
+                picture.Part(name, x + column - (rivet.Width / 2), frame.Y + (rivet.LayoutY - _parts["frame_life"].LayoutY));
+            }
         }
-
-        // The numbers (issue #991) stand on the bar itself, right-aligned before the end cap and on its upper rows, above the short tick marks.
-        var text = LifeText(readout.Life, readout.MaxLife);
-        var textSize = TextSize(text, 1);
-        picture.Text(text, capX - LifeTextGap - textSize.Width, y + LifeTextRow, 1, HudTextColor.Main);
 
         return body;
     }
 
-    /// <summary>Columns between the numbers on the life bar and its end cap (issue #991).</summary>
-    public const int LifeTextGap = 3;
-
-    /// <summary>Rows between the top of the life bar and the top of the numbers on it (issue #991).</summary>
-    public const int LifeTextRow = 0;
-
     /// <summary>
-    /// The numbers on the life bar (issue #991): health left and highest health as whole numbers, "75/100". While there is any
+    /// The numbers of the health (issue #991; in the shield since issue #1630): health left and highest health as whole numbers, "75/100". While there is any
     /// life left (<paramref name="life"/> above 0) the first number is at least 1, never a rounded 0.
     /// </summary>
     public static string LifeText(float life, int maxLife)
@@ -568,26 +620,6 @@ public sealed class HudLayout
         }
 
         return string.Create(CultureInfo.InvariantCulture, $"{left}/{highest}");
-    }
-
-    // The lines of the top left group, the same on every canvas: the life body on line Spacing, the experience body
-    // Spacing under it, both from column StackX; the level body in the middle of their height left of them; the skill
-    // body Spacing under the stack.
-    private (int StackX, int LifeY, int ExperienceY, int LevelY, int SkillY) TopLeft()
-    {
-        var level = _parts["frame_level"].Body;
-        var experienceY = Spacing + _parts["frame_life"].Body.Height + Spacing;
-        var stackBottom = experienceY + _parts["frame_xp"].Body.Height;
-        var levelY = Spread(Spacing, stackBottom - Spacing, [level.Height])[0];
-        return (Spacing + level.Width + Spacing, Spacing, experienceY, levelY, stackBottom + Spacing);
-    }
-
-    // Where the hint to level up starts: Spacing under the ornament of the skill frame, placed as ArrangeLevel places it
-    // (the lowest frame of the group).
-    private int LevelHintTop()
-    {
-        var skill = _parts["frame_skill_0"];
-        return TopLeft().SkillY - skill.Body.Y + skill.Height + Spacing;
     }
 
     // Top middle, only in a boss fight: the boss's name above a thin bar of his health. Centred, but never left of
