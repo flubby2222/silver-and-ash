@@ -13,7 +13,7 @@ public class LootGuaranteeTests
 {
     private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
-    private static readonly Lazy<IReadOnlyList<LootRun>> Runs = new(() => LootReport.Run(Templates, Balance.Default, 1, 200));
+    private static readonly Lazy<IReadOnlyList<LootRun>> Runs = new(() => DefaultLootRuns.Runs(200));
 
     private static LootBalance Loot => Balance.Default.Loot;
 
@@ -47,7 +47,9 @@ public class LootGuaranteeTests
     [Fact]
     public void Every_level_of_the_seeds_1_to_1000_and_the_named_ones_gives_a_weapon_and_an_item_without_a_secret_room()
     {
-        var runs = LootReport.Run(Templates, Balance.Default, 1, 1000)
+        // The first seeds are the shared ones (issue #1620), the rest are played here.
+        var runs = DefaultLootRuns.Runs(DefaultLootRuns.Seeds)
+            .Concat(LootReport.Run(Templates, Balance.Default, DefaultLootRuns.Seeds + 1, 1000))
             .Concat(NamedSeeds.SelectMany(seed => LootReport.Run(Templates, Balance.Default, seed, seed)))
             .ToList();
 
