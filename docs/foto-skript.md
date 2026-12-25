@@ -111,7 +111,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `hud-boss-life-235` | das HUD im Bosskampf mit 235 höchsten HP, dem Höchstwert eines Durchlaufs: der längste Lebensbalken neben Gorms Balken (Issue #973) |
 | `hud-skillpoints` | das HUD mit dem ersten Skillpunkt: Platzhalter-Text „1 skill point“ rechts neben dem Erfahrungsbalken, alle Boons gewählt (Issue #502) |
 | `inventory` | die Menüseite „Equipment“ (G) mit voller Tasche, oben die beiden Reiter (Issue #348) |
-| `inventory-items`, `inventory-items-scrolled` | die Ausrüstungsseite mit allen Gegenständen, Eisenflasche dreimal und Egel zweimal (Issue #976); die zweite ist bis zum Ende geblättert – sichtbar nur, wo nicht alle Zeilen passen (etwa `--window 1280x800`) |
+| `inventory-items`, `inventory-items-many`, `inventory-items-scrolled` | die Ausrüstungsseite mit allen Gegenständen, Eisenflasche dreimal und Egel zweimal (Issues #976, #1632); bei den beiden anderen auf vierzehn Nischen aufgefüllt (es gibt nur acht Arten), oben mit Rollbalken und ans Ende gedreht, der Zeiger auf dem letzten Stück |
 | `map` | die Menüseite „Map“ (Tab) früh im Durchlauf: rechts Werte und fünf gewählte Boons, links davon die Karte (Issues #347, #348, #1261) |
 | `map-skillpoint` | die Menüseite „Map“ (Tab), während ein Bonus wartet: oben links der gelbe Hinweis „[X] to level up“, die Werte-Tafel rechts deckt ihn nicht (Issues #387, #1261) |
 | `map-doors` | die Menüseite „Map“ mit der ganzen Ebene entdeckt: Holztür, Eisentür (Nieten) und verschlossene Eisentür (Schloss) in einem Bild (Issue #1488) |

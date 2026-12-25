@@ -202,10 +202,7 @@ internal static class MenuArt
     {
         PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, ColorOf(_parts?.TextShadow ?? new MenuColor(8, 6, 10)));
         PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
-        if (Hud is { } hud && EffectMarks.AtEnd(hud.Font, text.Text, text.X, text.Top, text.Effect, text.Scale) is { } mark)
-        {
-            EffectMarkPainter.Draw(mark);
-        }
+        MarkEffect(text);
     }
 
     /// <summary>A text in another colour than the menu's own (e.g. a weapon's tier), with its shadow.</summary>
@@ -213,6 +210,16 @@ internal static class MenuArt
     {
         PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, ColorOf(_parts?.TextShadow ?? new MenuColor(8, 6, 10)));
         PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, color);
+        MarkEffect(text);
+    }
+
+    // The effect word at the end of a line in the colour of its effect, over the line as it was written.
+    private static void MarkEffect(MenuText text)
+    {
+        if (Hud is { } hud && EffectMarks.AtEnd(hud.Font, text.Text, text.X, text.Top, text.Effect, text.Scale) is { } mark)
+        {
+            EffectMarkPainter.Draw(mark);
+        }
     }
 
     /// <summary>The colour of a menu text.</summary>
@@ -265,8 +272,30 @@ internal static class MenuArt
         }
     }
 
+    /// <summary>
+    /// The part <paramref name="name"/> of the panel atlas at the top left corner of <paramref name="area"/> (the niches
+    /// and the window of the inventory, issue #1632), or a plain frame of the area without the parts.
+    /// </summary>
+    public static void DrawSprite(string name, MenuRect area, Color tint)
+    {
+        if (_tafel is not { } tafel)
+        {
+            Raylib.DrawRectangleLinesEx(ToRectangle(area), 1f, PlainEdge);
+            return;
+        }
+
+        var piece = tafel.Sprite(name, area.X, area.Y);
+        Raylib.DrawTexturePro(_tafelTexture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, tint);
+    }
+
     private static void DrawPanel(MenuPanel panel)
     {
+        if (panel.Board && _tafel is { } board)
+        {
+            DrawTafel(board.Board(panel.Rect));
+            return;
+        }
+
         if (panel.Arched && _tafel is { } tafel)
         {
             DrawTafel(tafel.Panel(panel.Rect));
