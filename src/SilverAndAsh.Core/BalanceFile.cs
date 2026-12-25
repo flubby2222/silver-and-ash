@@ -160,7 +160,6 @@ public static class BalanceFile
         ["statusEffects.cleansingFlame.tickSeconds"] = 5,
         ["statusEffects.graveChill.seconds"] = 30,
         ["statusEffects.stun.seconds"] = 5,
-        ["statusEffects.stun.gormImmuneSeconds"] = 60,
         ["statusEffects.leech.share"] = 1,   // all the damage back as health, no more (issue #510)
         ["items.leech.share"] = 1,           // the same for the item (issue #196)
         ["statusEffects.weaponShare"] = 1,
@@ -200,6 +199,8 @@ public static class BalanceFile
     {
         ["player.exhaustedJumpSpeedPenalty"] = 1,
         ["statusEffects.graveChill.slow"] = 1,   // a chill of 100 % would freeze the enemy (issue #508)
+        ["statusEffects.graveChill.gormSlow"] = 1,   // the same for Gorm (issue #1594)
+        ["statusEffects.stun.gormSlow"] = 1,     // a stun must not stop him any more (issue #1594)
         ["items.quickdrawHolsterReload"] = 1,    // a reload 100 % shorter would take no time at all (issue #195)
         ["coat.crossSquash"] = 1,                // neighbouring lanes of the coat may come closer than at rest, not further (issue #1135)
     };
@@ -232,7 +233,6 @@ public static class BalanceFile
         ("difficulty", "doorDistance", "sideDoorDistance"),
         ("hearing", "nearDistance", "range"),
         ("statusEffects.cleansingFlame", "tickSeconds", "seconds"),   // at least one pulse while it burns
-        ("statusEffects.stun", "gormStaggerSeconds", "seconds"),      // the boss never stands longer than a ghoul (issue #509)
     ];
 
     /// <summary>Reads the file at <paramref name="path"/>. A missing or unreadable file gives the standard values.</summary>
