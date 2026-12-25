@@ -322,7 +322,7 @@ public sealed partial class GameWorld
         {
             DamageBoons = attacker.BoonCount(Boon.Damage),
             TargetStatus = (target as IEnemy)?.Status,
-            AttackerItems = attacker.Items,
+            CritDamage = attacker.CritDamage,
             TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
         });
         var wasAlive = target.IsHittable;

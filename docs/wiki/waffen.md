@@ -14,7 +14,7 @@ Der Spieler trägt eine Nahkampfwaffe (linke Maustaste) und bis zu drei Fernkamp
 | Club | Nahkampf | Common | Rückstoß-Werte `balance:club.knockback`, `balance:club.chargedKnockback` |
 | Hunting Axe | Nahkampf | Epic | Werte `balance:huntersAxe.*` |
 | Whip | Nahkampf | Epic | zieht Ghule und Fledermäuse heran (`balance:whip.pullTo`) |
-| Pistol | Fernkampf | Common | Startwaffe; Kopftreffer-Faktor `balance:pistol.headshotMultiplier` |
+| Pistol | Fernkampf | Common | Startwaffe |
 | Rifle | Fernkampf | Rare | Durchschlag `balance:rifle.pierce` |
 | Blunderbuss | Fernkampf | Rare | `balance:blunderbuss.pellets` Kugeln im Kegel `balance:blunderbuss.spread` |
 | Crossbow (`StakeCrossbow`) | Fernkampf | Vampiric | Durchschlag `balance:stakeCrossbow.pierce` |
@@ -52,9 +52,9 @@ Das Item Parry Shield zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.S
 
 **Treffer.** Ein Schuss ist sofort (kein fliegendes Geschoss) und trifft das erste Ziel auf seiner Linie innerhalb `range`; eine Wand, Boden oder Decke stoppt ihn ([GameWorld.FirePellet](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Ranged.cs)). Mit `pierce` größer 0 geht er durch so viele weitere Ziele, jedes einmal und mit vollem Schaden; Wände und Säulen stoppen ihn immer. Nur ein Treffer, der zählt, verbraucht einen Durchschlag. `pellets` Kugeln fliegen je Schuss, jede in einer eigenen Richtung im Kegel `spread` (volle Breite); die Richtungen kommen aus dem Zufallsstrom der Welt (`Spread`). Jede Kugel würfelt für sich, ob ein Waffeneffekt greift (siehe [Statuseffekte](statuseffekte.md)).
 
-**Kopftreffer.** Die Trefferzone kommt vom getroffenen Ziel; für Pistole, Gewehr, Schrotflinte, Armbrust und Messer gilt auf den Kopf der Faktor `headshotMultiplier` der Waffe. Auf Gorms Kopf gilt stattdessen `balance:gorm.headMultiplier` (`DamageRules.Standard`). Während Gorms Hammer, Kettenschwung und Hakenwurf zählt der Kopf dort, wo er gezeichnet ist (`GormHeadTrack`). Der Item-Effekt Hunter's Eye (`balance:items.huntersEyeHeadshot`) erhöht Kopftreffer zusätzlich.
+**Kopftreffer und Krit-Schaden** (#1551, Werte vorläufig). Die Trefferzone kommt vom getroffenen Ziel. Ein Treffer auf den Kopf – auch auf Gorms – ist kritisch und macht den Krit-Schaden des angreifenden Spielers, gleich mit welcher Waffe: Grundwert `balance:player.critDamage` (1,5 = 150 %), plus `balance:boons.critDamage` je gewähltem Boon, plus `balance:items.huntersEyeCritDamage` mit Hunter's Eye, alles addiert und einmal angewandt. Eigene Kopf-Faktoren je Waffe gibt es nicht mehr. Nahkampf und Flamme kennen keinen Kopf und sind nie kritisch. Während Gorms Hammer, Kettenschwung und Hakenwurf zählt der Kopf dort, wo er gezeichnet ist (`GormHeadTrack`).
 
-**Die Fernkampfwaffen im Einzelnen** (Schema je Waffe: `damage`, `headshotMultiplier`, `range`, `cooldown`, `magazineSize`, `reloadTime`, `pierce`, `pellets`, `spread`):
+**Die Fernkampfwaffen im Einzelnen** (Schema je Waffe: `damage`, `range`, `cooldown`, `magazineSize`, `reloadTime`, `pierce`, `pellets`, `spread`):
 
 - Pistol: `balance:pistol.*`.
 - Rifle: `balance:rifle.*`.
@@ -79,7 +79,7 @@ Jeder Treffer mit der **anderen** Hand (Nah- oder Fernkampf) zählt die Kombo ei
 
 ## Schadensrechnung (ist so)
 
-`DamageRules.Standard` multipliziert für jeden Treffer diese Regeln, in dieser Liste (Reihenfolge für das Ergebnis unerheblich, da alles Multiplikation ist): Kopftreffer-Bonus der Waffe oder Gorms Kopf, Aufladung (nur Nahkampf, je Waffe), Schadens-Boon (`balance:boons.damage` je gewähltem Boon, addiert: dreimal gewählt ist +15 %, nicht 1,05 hoch 3), Markiert (`balance:statusEffects.marked.bonus`), Hunter's Eye, und der Schutz des Gruftwächters von vorn (`balance:cryptWarden.frontDamageFactor`). Das Ergebnis wird gerundet (halbe Punkte nach oben) und ist, wenn überhaupt Schaden vorgesehen war, mindestens 1 ([DamageRules.Calculate](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)). Die Flamme des Statuseffekts Cleansing Flame läuft durch dieselbe Rechnung, ohne Kopf- und Aufladungsbonus und ohne den Schutz des Gruftwächters ([GameWorld.GuardAgainst](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
+`DamageRules.Standard` multipliziert für jeden Treffer diese Regeln, in dieser Liste (Reihenfolge für das Ergebnis unerheblich, da alles Multiplikation ist): Aufladung (nur Nahkampf, je Waffe), Schadens-Boon (`balance:boons.damage` je gewähltem Boon, addiert: dreimal gewählt ist +15 %, nicht 1,05 hoch 3), Markiert (`balance:statusEffects.marked.bonus`), Krit-Schaden bei Kopftreffern (Spielerwert samt Boons und Hunter's Eye), und der Schutz des Gruftwächters von vorn (`balance:cryptWarden.frontDamageFactor`). Das Ergebnis wird gerundet (halbe Punkte nach oben) und ist, wenn überhaupt Schaden vorgesehen war, mindestens 1 ([DamageRules.Calculate](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)). Die Flamme des Statuseffekts Cleansing Flame läuft durch dieselbe Rechnung, ohne Krit- und Aufladungsbonus und ohne den Schutz des Gruftwächters ([GameWorld.GuardAgainst](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
 
 ## Geplant (nicht im Spiel)
 

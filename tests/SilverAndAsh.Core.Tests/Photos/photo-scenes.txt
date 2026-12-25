@@ -422,3 +422,8 @@ wall-tiles-6m | ticks 1 menu None ----- | The high wall pieces side by side on t
 wall-tiles-8m | ticks 1 menu None ----- | The same wall in a room 8 m high: the pieces end below the ceiling (issue #1543).
 wall-tiles-corridor | ticks 1 menu None ----- | The low wall pieces of a corridor 3.5 m high (issue #1543).
 wall-tiles-level | ticks 1 menu None ----- | A high wall piece as the game sets it, in a room of level 0, seen along its wall (issue #1543).
+wall-marks-tomb | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the tomb niche, seen from the side: each lies on the stone that is drawn (issue #1629).
+wall-marks-collapse | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the collapsed wall and its rubble, seen from the side: each lies on the stone that is drawn (issue #1629).
+wall-marks-gargoyle | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the gargoyle, seen from the side: each lies on the stone that is drawn (issue #1629).
+door-knives | ticks 330 menu None ---I- | Three knives thrown at a shut wooden door, from the side: none hangs in the air (issue #1613).
+door-knives-opened | ticks 450 menu None ---I- | Three knives thrown at a wooden door that has opened since, from the side: none hangs in the air (issue #1613).

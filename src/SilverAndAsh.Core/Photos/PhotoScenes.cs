@@ -51,6 +51,7 @@ public static class PhotoScenes
         .. WeaponRestScenes.All(),
         .. RoomLightScenes.All(),
         .. WallTileScenes.All(),
+        .. WallMarkScenes.All(),
     ];
 
     /// <summary>
@@ -721,7 +722,7 @@ public static class PhotoScenes
                 Ticks = SimulationClock.SecondsToTicks(ScreenEffects.LowLifePulseSeconds) / 2,
             }),
         new("hud-skillpoint-glow", "A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).",
-            studio => new PhotoSetup(OneShortOfLevel(studio.Arena('G', 10)))
+            studio => new PhotoSetup(OneShortOfLevel(NearDeath(studio.Arena('G', 10))))
             {
                 Ticks = 1200,
                 Input = tick => PlayerInput.None with { Shoot = tick % 4 == 0 },
@@ -1633,6 +1634,18 @@ public static class PhotoScenes
         var player = world.Player;
         var left = Math.Max(1, (int)(player.MaxHealth * ScreenEffects.LowLifeShare) - 1);
         player.TakeDamage(player.MaxHealth - left, new List<GameEvent>());
+        return world;
+    }
+
+    // Every ghoul down to its last health point, so the first shot that hits kills (issue #1551: a single head shot no
+    // longer kills a fresh ghoul).
+    private static GameWorld NearDeath(GameWorld world)
+    {
+        foreach (var ghoul in world.Ghouls)
+        {
+            ghoul.TakeDamage(ghoul.Health - 1, new List<GameEvent>());
+        }
+
         return world;
     }
 
