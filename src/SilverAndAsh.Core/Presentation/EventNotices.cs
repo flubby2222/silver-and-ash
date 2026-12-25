@@ -4,21 +4,21 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The messages over the crosshair about what has just happened to one player (issues #1015, #1017): a multi-kill and a
-/// level up, each on a line of its own (<see cref="HudTextLines"/>), because one kill can bring both. A new message of a
+/// The messages over the crosshair about what has just happened to one player (issues #1015, #1017): the bonus a kill
+/// brought - that of a multi-kill or that of the combo, whichever counted - and a level up, each on a line of its own (<see cref="HudTextLines"/>), because one kill can bring both. A new message of a
 /// kind replaces the old one at once. What a player can do - reload, open, take - stays under the crosshair. Counted in
 /// ticks, so it stands still with the world; the game only draws the texts.
 /// </summary>
 /// <param name="playerId">The player whose screen this is; the events of other players are ignored.</param>
 public sealed class EventNotices(int playerId)
 {
-    /// <summary>How long a multi-kill stays.</summary>
+    /// <summary>How long the bonus of a kill stays.</summary>
     public const float KillSeconds = 1.2f;
 
     /// <summary>How long a level up stays - a little longer, as it is the rarer news.</summary>
     public const float LevelUpSeconds = 1.8f;
 
-    /// <summary>How many ticks each step of the multi-kill's entrance lasts.</summary>
+    /// <summary>How many ticks each step of the bonus's entrance lasts.</summary>
     public const int PopTicksPerStep = 4;
 
     /// <summary>What a level up says.</summary>
@@ -30,11 +30,11 @@ public sealed class EventNotices(int playerId)
     private int _killTicksLeft;
     private int _levelUpTicksLeft;
 
-    /// <summary>The multi-kill to show now, or null.</summary>
+    /// <summary>The bonus of a kill to show now, or null.</summary>
     public string? Kill => _killTicksLeft > 0 ? _kill : null;
 
     /// <summary>
-    /// How many steps the multi-kill is shown enlarged right now (<see cref="HudTextLines.KillNoticeAt"/>): it appears
+    /// How many steps the bonus is shown enlarged right now (<see cref="HudTextLines.KillNoticeAt"/>): it appears
     /// large and settles to 0 within a few ticks.
     /// </summary>
     public int KillPopStep =>
@@ -49,8 +49,10 @@ public sealed class EventNotices(int playerId)
         switch (gameEvent)
         {
             case MultiKill kill when kill.PlayerId == playerId:
-                _kill = TextFor(kill.Kills, kill.Bonus);
-                _killTicksLeft = _killShown;
+                ShowKill(TextFor(kill.Kills, kill.Bonus));
+                break;
+            case ComboKill kill when kill.PlayerId == playerId:
+                ShowKill(ComboTextFor(kill.Bonus));
                 break;
             case LevelUp up when up.PlayerId == playerId:
                 _levelUpTicksLeft = _levelUpShown;
@@ -69,11 +71,19 @@ public sealed class EventNotices(int playerId)
     /// The message for <paramref name="kills"/> enemies killed with one attack and <paramref name="bonus"/> experience on
     /// top (0.25 = 25 %), e.g. "Double kill +25% XP".
     /// </summary>
-    public static string TextFor(int kills, float bonus)
+    public static string TextFor(int kills, float bonus) => $"{NameOf(kills)} +{Percent(bonus)}% XP";
+
+    /// <summary>The message for a kill the combo gives <paramref name="bonus"/> more experience for, e.g. "Combo XP +25%".</summary>
+    public static string ComboTextFor(float bonus) => $"Combo XP +{Percent(bonus)}%";
+
+    private void ShowKill(string text)
     {
-        var percent = ((int)MathF.Round(bonus * 100f, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
-        return $"{NameOf(kills)} +{percent}% XP";
+        _kill = text;
+        _killTicksLeft = _killShown;
     }
+
+    private static string Percent(float bonus) =>
+        ((int)MathF.Round(bonus * 100f, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
 
     private static string NameOf(int kills) => kills switch
     {

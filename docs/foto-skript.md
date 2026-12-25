@@ -244,6 +244,7 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 - Ergebnis neben dem Ordner: `blade-charge.mp4`, mit `-Half` `…-half.mp4` (halbe Geschwindigkeit, für schnelle Bewegungen), mit `-Gif` ein GIF (640 px breit, öffnet sich überall).
 - `-Sheet` macht statt eines Clips ein **Übersichtsbild** `<szene>-sheet.png`: bis zu 16 Bilder gleichmäßig über die Szene verteilt, 4 × 4, von links oben nach rechts unten zu lesen. Gedacht für alle, die Bilder ansehen, aber kein Video abspielen können – etwa eine Claude-Sitzung oder ein PR-Kommentar. Einzelne Bilder (`frame-0050.png`) stehen daneben im Szenen-Ordner.
 - `-Fps` ändert die Bildrate; Standard 30 passt zur Schrittweite der Szenen (`--clip list` zeigt sie).
+- **Beschrifteter Film** für ein Urteil des Menschen: `python tools/clip_beschriften.py <bilder-ordner> <texte.txt> <film.mp4> --lupe 4` setzt unter das unveränderte Spielbild einen Streifen mit dem Text zum Zeitpunkt (je Zeile `<Tick>;<Text>`) und auf Wunsch einer Lupe auf die Bildmitte (Issue #1017).
 - **Bilder und Clips nie ins Repository legen.**
 
 | Bewegungs-Szene | Zeigt |
@@ -292,6 +293,7 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 | `loot-shimmer-near`, `loot-shimmer-far` | Beute aller vier Stufen mit Ausrüstung und die Wurfmesser aus 3 m und aus 8 m über eine volle Drehung (5,2 s), alle drei Ticks ein Bild: Schweben, Aufleuchten in Stufen, pulsierender Bodenschein, aufsteigende Funken (Issue #825) |
 | `weapon-pictures-hud-turn`, `weapon-pictures-inventory-turn` | die Waffen-Bilder als drehende Modelle über eine volle Drehung (5,2 s), alle zwei Ticks ein Bild: die vier Waffenfelder des HUD (Silberklinge, Pistole, Pflockarmbrust, Wurfmesser) und die Ausrüstungsseite (G) mit allen neun Modellen. Mit `--window 854x480` aufnehmen; für einen Film in Echtzeit die Bilder mit 30 Bildern je Sekunde abspielen (Issue #838) |
 | `feedback-kills` | Zwei, drei und fünf Ghule mit je einem Hieb, dazwischen eine Vierteldrehung: die Meldung über dem Fadenkreuz, beim letzten Hieb zugleich der Levelaufstieg (Issue #1015). Fenster mit HUD ansehen. |
+| `feedback-combo-bright`, `feedback-combo-dark` | Eine ganze Combo beider Hände, 19 s, in einem kleinen Raum (Wände im Laternenlicht) und in einer weiten Halle (Hintergrund schwarz): der Bogen am Fadenkreuz, ein Kill auf jeder Stufe, ein aufgeladener Schlag in eine Gruppe von fünf, zweimal dieselbe Hand, abgelaufene Zeit. Beide Waffen machen gleich viel Schaden, damit die Treffer allein entscheiden, wann ein Ghul fällt (Issue #1017). Fenster mit HUD ansehen. |
 
 **Eine Bewegungs-Szene ergänzen:** ein Eintrag in `MotionScenes.All` ([`MotionScenes.cs`](../src/SilverAndAsh.Core/Photos/MotionScenes.cs)) – dieselben Bausteine wie bei den Fotos, nur mit `Input` je Tick und genug `Ticks` für den ganzen Ablauf, zum Beispiel:
 
