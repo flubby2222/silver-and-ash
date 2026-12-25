@@ -39,6 +39,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
 - **Messer und Einschläge schweben nicht mehr (#1613, #1629):** An Türen und Wandnischen liegen Einschlaglöcher, Pflock-Bolzen und Wurfmesser jetzt auf dem, was man sieht. Öffnet sich eine Tür, verschwinden die Stücke, die darin steckten.
 - **Kiste: Der Schein im Inneren ist vom ersten Moment an grün (#1556):** Vor dem ersten Schlag leuchtete er blassgelb.
