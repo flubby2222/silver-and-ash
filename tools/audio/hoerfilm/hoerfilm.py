@@ -134,6 +134,24 @@ class Film:
         for i, (t, groesse, farbe) in enumerate(zeilen):
             self.text(t, groesse, "(w-tw)/2", KOPF + 100 + 58 * i, farbe, a, a + anzahl - 1)
 
+    def standbild(self, aufnahme, szene, nr, sek, titel, unter, farbe=WEISS, *, name=None):
+        """Bild Nummer nr der Aufnahme steht sek Sekunden still (einen Klang allein hoeren); gibt das erste Bild zurueck."""
+        muster = str(Path(aufnahme) / szene / "frame-%04d.png")
+        anzahl = round(sek * FPS)
+
+        def bilder():
+            roh = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-start_number", str(nr), "-i", muster, "-frames:v", "1",
+                                  "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True, timeout=600).stdout
+            assert len(roh) == B * H * 3, (szene, "Bild fehlt")
+            for _ in range(anzahl):
+                yield roh
+
+        a = self._teil(anzahl, bilder)
+        self.text(titel, 36, "20", 14, farbe, a, a + anzahl - 1)
+        self.text(unter, 21, "20", 68, "0xd8d0c0", a, a + anzahl - 1)
+        self.marken.append((name or titel, a / FPS, (a + anzahl) / FPS))
+        return a
+
     def lege(self, sample, x, lautstaerke=1.0, seite=0.0, stimme=None):
         """stimme: Dateiname - wie im Spiel hat jede Datei nur eine Stimme, ein neuer Start schneidet den alten ab."""
         g = lautstaerke * MASTER

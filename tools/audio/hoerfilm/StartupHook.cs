@@ -27,6 +27,7 @@ internal static class Scenes
         var clips = Backing(MotionScenes.All);
         clips.Add(new MotionScene("hf-pistole", "pistol, two shots", studio => Shots(studio, null, 0, 8, [20, 80], 140), 1));
         clips.Add(new MotionScene("hf-gewehr", "rifle, three shots", studio => Shots(studio, WeaponKind.Rifle, 1, 10, [30, 126, 222], 300), 1));
+        clips.Add(new MotionScene("hf-gewehr-paar", "rifle, one shot, then two at its own cooldown", studio => Shots(studio, WeaponKind.Rifle, 1, 10, [20, 150, 235], 320), 1));
         clips.Add(new MotionScene("hf-donner", "blunderbuss, three shots with reloads", studio => Shots(studio, WeaponKind.Blunderbuss, 2, 6, [30, 90, 220, 280, 410], 480), 1));
         clips.Add(new MotionScene("hf-silber", "walking over single coins, then over many", Silver, 1));
         clips.Add(new MotionScene("hf-level", "a blade swing fills the experience bar", LevelUpScene, 1));
@@ -155,7 +156,7 @@ internal static class Scenes
         }
 
         Put(player, "Experience", player.ExperienceToNextLevel - 1);
-        return Reported(world, 210, t =>
+        return Reported(world, 390, t =>
         {
             if (t <= 40 && !ghoul.IsDead)
             {
