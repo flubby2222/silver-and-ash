@@ -78,6 +78,33 @@ public class WeaponSwapTests
         Assert.Same(rifle, Assert.IsType<WeaponDrop>(Assert.Single(world.EquipmentDrops)).Ranged);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_ranged_weapon_replaces_the_one_of_exactly_the_selected_place(int slot)
+    {
+        var world = NoRoomAt(WeaponKind.Rifle);
+        var player = world.Player;
+        world.Tick(PlayerInput.None with { SelectSlot = slot });
+        Assert.Equal(slot, player.SelectedSlot);
+        var before = player.RangedSlots.ToList();
+        var held = player.Ranged;
+        Assert.Equal(
+            new InteractionOffer($"Swap {Weapons.Info(held.Kind).Name} for Rifle (Rare)", true, ItemTier.Rare, Swaps: true),
+            world.EquipmentDrops[0].OfferFor(player));
+
+        world.Tick(PressF);
+
+        Assert.Equal(WeaponKind.Rifle, player.Ranged.Kind);
+        Assert.Equal(slot, player.SelectedSlot);
+        Assert.Same(player.RangedSlots[slot], player.Ranged);
+        Assert.All(Enumerable.Range(0, Player.RangedSlotCount).Where(other => other != slot),
+            other => Assert.Same(before[other], player.RangedSlots[other]));
+        Assert.Same(held, Assert.IsType<WeaponDrop>(Assert.Single(world.EquipmentDrops)).Ranged);
+        Assert.Equal(new WeaponSwitched(player.Id, slot, WeaponKind.Rifle), Assert.Single(world.Events.OfType<WeaponSwitched>()));
+    }
+
     [Fact]
     public void Swapping_breaks_off_the_reload_of_the_weapon_laid_down()
     {

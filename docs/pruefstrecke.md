@@ -21,7 +21,7 @@ Nach dem Titelbildschirm stehst du am Westende des Wegs und blickst nach Osten. 
 | **L** | Schilder aus- und einblenden |
 | **F** | Türen öffnen, Gegenstände aufheben, Teleporter und Brunnen benutzen |
 | **N** | Ton und Musik stumm |
-| **1 / 2 / 3**, Mausrad | Waffe wechseln; weitere liegen im Inventar (**G**) |
+| **1 / 2 / 3**, Mausrad | Waffe wechseln; weitere liegen an Station 1 (**F** tauscht sie gegen die geführte) |
 
 ## Die Stationen
 

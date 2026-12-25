@@ -73,6 +73,25 @@ public class ShrineTests
         Assert.All(detail.Rows, row => Assert.NotEqual(string.Empty, row.Value));
     }
 
+    [Fact]
+    public void The_values_of_a_weapon_in_hand_are_those_of_the_balancing()
+    {
+        var world = World();
+        var (blade, pistol) = (Balance.Default.Melee(WeaponKind.SilverBlade), Balance.Default.Ranged(WeaponKind.Pistol));
+
+        var melee = ShrineDetail.OfPlace(world, world.Player, new InventorySpot(InventoryPlace.Melee, 0))!;
+        var ranged = ShrineDetail.OfPlace(world, world.Player, new InventorySpot(InventoryPlace.Ranged, 0))!;
+
+        string Melee(string label) => melee.Rows.Single(row => row.Label == label).Value;
+        string Ranged(string label) => ranged.Rows.Single(row => row.Label == label).Value;
+        Assert.Equal(FormattableString.Invariant($"{blade.Cooldown:0.##} s"), Melee("Swing"));
+        Assert.Equal(FormattableString.Invariant($"{blade.Range:0.#} m"), Melee("Reach"));
+        Assert.Equal(FormattableString.Invariant($"{blade.Angle:0} deg"), Melee("Arc"));
+        Assert.Equal(FormattableString.Invariant($"{pistol.Cooldown:0.##} s"), Ranged("Shot"));
+        Assert.Equal(FormattableString.Invariant($"{pistol.MagazineSize}"), Ranged("Magazine"));
+        Assert.Equal(FormattableString.Invariant($"{pistol.Range:0.#} m"), Ranged("Range"));
+    }
+
     [Theory]
     [MemberData(nameof(Windows))]
     public void The_niches_and_the_window_lie_in_the_board_and_off_each_other(int width, int height)
