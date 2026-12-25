@@ -626,6 +626,7 @@ public static class SoundBoard
         // Issue #820: a thrown knife is heard where it sticks, and (issue #822) where it glances off stone.
         Sound<KnifeStuck>(table, StuckKind);
         Sound<KnifeRicocheted>(table, RicochetKind);
+        Sound<AttackDeflected>(table, DeflectKind);
 
         // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
         // the arrival where they land (each event has its own place).
@@ -690,6 +691,11 @@ public static class SoundBoard
         }.ToImmutableDictionary();
 
     private static SoundKind? RicochetKind(KnifeRicocheted ricochet) => Lookup(RicochetKinds, ricochet.Weapon);
+
+    // The scraping glance off stone also for an attack bouncing off a body (issue #1584); a knife's ricochet already
+    // sounds it.
+    private static SoundKind? DeflectKind(AttackDeflected off) =>
+        off.Weapon == WeaponKind.ThrowingKnives ? null : SoundKind.KnifeStoneHit;
 
     private static SoundKind? StuckKind(KnifeStuck stuck) => Lookup(StuckKinds, (stuck.Weapon, stuck.TargetId is not null));
 
@@ -1218,6 +1224,9 @@ public sealed class SoundCues
                 case MeleeChargeStalled stalled:
                     // The charge stays short of full in this hold: no thump may say "full".
                     EndCharge(stalled.PlayerId, cues);
+                    break;
+                case MeleeChargeDropped dropped:
+                    EndCharge(dropped.PlayerId, cues);
                     break;
                 case PlayerDied died:
                     EndCharge(died.PlayerId, cues);

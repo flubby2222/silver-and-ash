@@ -184,7 +184,7 @@ public class GearFocusTests
     }
 
     [Fact]
-    public void A_full_bag_shows_why_F_does_nothing_instead_of_the_key()
+    public void With_no_room_the_card_says_that_F_swaps()
     {
         var world = World(new ExhibitWeapon(WeaponKind.Rifle, Cell(1, 2)));
         for (var slot = 0; slot < Player.RangedSlotCount; slot++)
@@ -202,7 +202,7 @@ public class GearFocusTests
 
         AimAt(world.Player, Cell(1, 2));
 
-        Assert.Equal("Inventory full", GearFocus.Of(world, world.Player)!.Card.Offer);
+        Assert.Equal(GearCards.SwapLine, GearFocus.Of(world, world.Player)!.Card.Offer);
     }
 
     [Fact]

@@ -1,0 +1,106 @@
+using System.Numerics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Tests.World;
+
+/// <summary>Issue #1007: props in the level format - a small letter puts them into its cell, with their back to the wall.</summary>
+public class PropPlacementTests
+{
+    private const float Gap = PropPlacement.WallGap;
+
+    [Fact]
+    public void Every_symbol_puts_its_props_on_the_floor_of_its_cell()
+    {
+        Assert.All(PropLibrary.Sets, set =>
+        {
+            var level = LevelParser.Parse($"#####\n#P..#\n#.{set.Symbol}.#\n#...#\n#####");
+
+            Assert.Equal(set.Parts.Select(part => part.Kind), level.Props.Select(prop => prop.Kind));
+            Assert.Equal(set.Parts.Select(part => part.Up), level.Props.Select(prop => prop.Foot));
+            Assert.All(level.Props, prop => Assert.Equal([(2, 2)], PropWays.CellsUnder(prop)));
+            Assert.Equal(Cell.Floor, level[2, 2]);
+        });
+    }
+
+    [Theory]
+    [InlineData("#", ".", ".", ".", 0)]   // wall in the north: it faces south
+    [InlineData(".", "#", ".", ".", 1)]   // west: faces east
+    [InlineData(".", ".", "#", ".", 2)]
+    [InlineData(".", ".", ".", "#", 3)]
+    [InlineData(".", ".", ".", ".", 0)]
+    [InlineData("#", "#", "#", "#", 0)]   // the first one counts
+    public void A_table_turns_its_back_to_the_wall_beside_it(string north, string west, string south, string east, int turns)
+    {
+        var level = LevelParser.Parse($".....\n.P{north}..\n.{west}t{east}.\n..{south}..\n.....");
+
+        var table = Assert.Single(level.Props);
+
+        Assert.Equal(turns, table.Turns);
+        // Right at the wall, in the middle of its width; without a wall in the middle of the cell.
+        var toWall = (north, west, south, east) == (".", ".", ".", ".") ? 0f : 1f - Gap - (PropLibrary.Table.Body.HalfSize.Y);
+        var expected = new Vector2(5f, 5f) + (Prop.Turn(-Vector2.UnitY, turns) * toWall);
+        Assert.True(Vector2.Distance(expected, table.Centre) < 0.0001f, $"{table.Centre} instead of {expected}");
+    }
+
+    [Theory]
+    [InlineData("#####\n#b.P#\n#...#\n#####", 2f + Gap, 2f + Gap)]
+    [InlineData("#####\n#P.b#\n#...#\n#####", 8f - Gap, 2f + Gap)]
+    [InlineData("#####\n#..P#\n#b..#\n#####", 2f + Gap, 6f - Gap)]
+    [InlineData("#####\n#P..#\n#..b#\n#####", 8f - Gap, 6f - Gap)]
+    public void A_barrel_stands_in_the_corner(string text, float cornerX, float cornerZ)
+    {
+        var barrel = Assert.Single(LevelParser.Parse(text).Props);
+
+        var (min, max) = (barrel.Ground.Min, barrel.Ground.Max);
+        Assert.Equal(0f, MathF.Min(MathF.Abs(min.X - cornerX), MathF.Abs(max.X - cornerX)), 0.0001f);
+        Assert.Equal(0f, MathF.Min(MathF.Abs(min.Y - cornerZ), MathF.Abs(max.Y - cornerZ)), 0.0001f);
+    }
+
+    [Fact]
+    public void The_stack_moves_into_the_corner_as_a_whole()
+    {
+        var crates = LevelParser.Parse("####\n#c.#\n#.P#\n####").Props;
+
+        Assert.Equal(2f + Gap, crates.Min(crate => crate.Ground.Min.X), 0.0001f);
+        Assert.Equal(2f + Gap, crates.Min(crate => crate.Ground.Min.Y), 0.0001f);
+        Assert.Equal(0.7f, crates[1].Centre.X - crates[0].Centre.X, 0.0001f);   // as in its model
+        Assert.Equal(crates[0].Top, crates[2].Foot);
+    }
+
+    [Fact]
+    public void A_free_one_stays_in_the_middle_beside_a_wall_and_makes_way_in_a_corridor()
+    {
+        var beside = Assert.Single(LevelParser.Parse("####\n#p.#\n#P.#\n####").Props);
+        var along = Assert.Single(LevelParser.Parse("####\n#Pp.\n####").Props);
+        var down = Assert.Single(LevelParser.Parse("###\n#P#\n#p#\n#.#").Props);
+
+        Assert.Equal(new Vector2(3f, 3f), beside.Centre);
+        Assert.Equal(new Vector2(3f, 3f), Assert.Single(LevelParser.Parse("####\n#p.P\n....\n####").Props).Centre);   // walls on two sides that meet
+        foreach (var oneWall in (string[])["###\n.p.\n.P.", ".P.\n.p.\n###", "#..\n#pP\n#..", "..#\nPp#\n..#"])
+        {
+            Assert.Equal(new Vector2(3f, 3f), Assert.Single(LevelParser.Parse(oneWall).Props).Centre);
+        }
+
+        Assert.Equal(new Vector2(5f, 2f + Gap + PropLibrary.Pumpkin.Body.HalfSize.Y), along.Centre);
+        Assert.Equal(new Vector2(2f + Gap + PropLibrary.Pumpkin.Body.HalfSize.X, 5f), down.Centre);
+    }
+
+    [Fact]
+    public void An_unknown_symbol_is_answered_with_the_props_too()
+    {
+        var error = Assert.Throws<LevelFormatException>(() => LevelParser.Parse("P?"));
+
+        Assert.All(PropLibrary.Sets, set => Assert.Contains($"'{set.Symbol}'", error.Message));
+        Assert.Contains("'#', ' ', '.', 'P', '1', '2', '3', '_', 'D', 'G', 'B', 'T'", error.Message);
+    }
+
+    [Fact]
+    public void Room_templates_know_no_props_yet()
+    {
+        const string Room = "#####\n#...#\n#.{0}.+\n#...#\n#####";
+
+        Assert.NotNull(RoomTemplateParser.Parse(string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, '.'), RoomKind.Corridor, "r"));
+        Assert.All(PropLibrary.Sets, set => Assert.Throws<LevelFormatException>(() =>
+            RoomTemplateParser.Parse(string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, set.Symbol), RoomKind.Corridor, "r")));
+    }
+}

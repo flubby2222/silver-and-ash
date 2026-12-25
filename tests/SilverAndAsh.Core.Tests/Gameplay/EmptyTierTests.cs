@@ -84,6 +84,29 @@ public class EmptyTierTests
         Assert.Equal(ItemTier.Vampiric, pool.Draw(ItemTier.Common, highestTier: ChestPlan.HighestTierFor(locked: true))?.Tier);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_draw_that_may_go_lower_takes_the_wanted_kind_from_the_highest_tier_below(bool item)
+    {
+        // Issue #1568: everything from Epic up is gone - Rare, not Common, and the kind that was asked for.
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var pool = new LootPool(seed, AlwaysHigher);
+            foreach (var piece in pool.Left.Where(piece => piece.Tier >= ItemTier.Epic).ToList())
+            {
+                pool.Take(piece);
+            }
+
+            Assert.Null(pool.Draw(ItemTier.Epic, item: item));
+            var drawn = pool.Draw(ItemTier.Epic, item: item, orLower: true);
+
+            Assert.Equal(ItemTier.Rare, drawn?.Tier);
+            Assert.Equal(!item, drawn!.IsWeapon);
+            Assert.DoesNotContain(drawn, pool.Left);
+        }
+    }
+
     [Fact]
     public void Every_kind_from_an_epic_draw_rising_over_legendary_is_vampiric()
     {

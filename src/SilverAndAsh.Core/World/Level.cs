@@ -193,7 +193,7 @@ public sealed class Level
 
     /// <summary>
     /// Everything solid that stands in the level besides its walls (issue #694): the <see cref="Columns"/>, the
-    /// <see cref="Stairs"/>, the <see cref="Portals"/> and any other <see cref="ILevelSolid"/>. Walking, shots, sight, the
+    /// <see cref="Stairs"/>, the <see cref="Props"/>, the <see cref="Portals"/> and any other <see cref="ILevelSolid"/>. Walking, shots, sight, the
     /// search for a free place and way-finding ask this list and no certain kind, so a new solid in it is known to them
     /// all. A body is pushed out in this order; the portals are the last, right before the walls.
     /// </summary>
@@ -206,17 +206,31 @@ public sealed class Level
             Columns = [.. _solids.OfType<Column>()];
             Portals = [.. _solids.OfType<BossPortal>()];
             Stairs = [.. _solids.OfType<StairsBody>()];
+            Props = [.. _solids.OfType<Prop>()];
+            _solidsByCell = new SolidIndex(_solids);
         }
     }
 
     private readonly List<ILevelSolid> _solids = [];
+    private readonly SolidIndex _solidsByCell = new([]);
+
+    /// <summary>
+    /// Those of <see cref="Solids"/> that may hold a point of the cell at (<paramref name="worldX"/>,
+    /// <paramref name="worldZ"/>), in the same order (issue #1007): what the steps of rays and straight ways ask, so a tick
+    /// costs no more the more props the rest of the level has.
+    /// </summary>
+    internal IReadOnlyList<ILevelSolid> SolidsAt(float worldX, float worldZ)
+    {
+        var (x, z) = ToGrid(worldX, worldZ);
+        return _solidsByCell.At(x, z);
+    }
 
     /// <summary>
     /// A copy of this level with <paramref name="solids"/> as all of its <see cref="Solids"/> (cells, start, figures and
     /// holes stay). To add one, pass the old ones with it; to take one away while the game runs, pass the others - a level
     /// never changes itself.
     /// </summary>
-    /// <exception cref="ArgumentException">If one is null, or a column, portal or staircase does not stand where one can.</exception>
+    /// <exception cref="ArgumentException">If one is null, or a column, portal, staircase or prop does not stand where one can.</exception>
     internal Level WithSolids(IEnumerable<ILevelSolid> solids)
     {
         ArgumentNullException.ThrowIfNull(solids);
@@ -273,8 +287,16 @@ public sealed class Level
                 throw new ArgumentException($"The staircase at {stairs.X}/{stairs.Z} m does not stand on an open cell.", parameter);
             case BossPortal portal when !IsInside(portal.X, portal.Z) || !float.IsFinite(portal.Floor):
                 throw new ArgumentException($"The portal at {portal.X}/{portal.Z} m does not lie inside the level.", parameter);
+            case Prop prop when !StandsInTheOpen(prop):
+                throw new ArgumentException(
+                    $"The {prop.Kind.Name} at {prop.Centre.X}/{prop.Centre.Y} m, foot at {prop.Foot} m, reaches into a wall or the floor.", parameter);
         }
     }
+
+    // Every cell under the prop is open, and its foot is not below the floor of one (a hair is rounding).
+    private bool StandsInTheOpen(Prop prop) =>
+        IsInside(prop.Centre.X, prop.Centre.Y) && float.IsFinite(prop.Foot)
+        && PropWays.CellsUnder(prop).All(cell => !this[cell.X, cell.Z].IsSolid && this[cell.X, cell.Z].FloorHeight <= prop.Foot + 0.001f);
 
     private bool IsOnOpenCell(float worldX, float worldZ) =>
         IsInside(worldX, worldZ) && !CellAt(new Vector3(worldX, 0f, worldZ)).IsSolid;
@@ -349,6 +371,20 @@ public sealed class Level
 
         return null;
     }
+
+    /// <summary>
+    /// The props standing in the level (issue #1007), those of <see cref="Solids"/>. Each stops walking, shots and sight as
+    /// far as its <see cref="PropKind"/> says; the cells they stand on stay open.
+    /// </summary>
+    public IReadOnlyList<Prop> Props { get; private init; } = [];
+
+    /// <summary>
+    /// A copy of this level with <paramref name="props"/> as its props (cells, start, figures, holes and all other solids
+    /// stay). Only checks that each stands in the open; the gaps it leaves are for whoever places it: closed or wide enough
+    /// for every figure.
+    /// </summary>
+    /// <exception cref="ArgumentException">If a prop reaches into a wall, below the floor or out of the level.</exception>
+    public Level WithProps(IEnumerable<Prop> props) => WithKind(props, nameof(props));
 
     /// <summary>
     /// Where a way through cell (<paramref name="x"/>, <paramref name="z"/>) goes: its middle, but in a doorway framed by

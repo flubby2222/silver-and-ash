@@ -13,7 +13,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// <param name="Values">The value rows (empty for an item).</param>
 /// <param name="Description">What it does.</param>
 /// <param name="Note">The note of an item whose effect comes later, else null.</param>
-/// <param name="Offer">The line at the bottom: "[F] Take", or why F does nothing ("Inventory full"); empty after taking.</param>
+/// <param name="Offer">The line at the bottom: "[F] Take" or "[F] Swap", or why F does nothing; empty after taking and in the inventory.</param>
 public sealed record GearCard(
     Equipment Piece,
     string Name,
@@ -29,6 +29,9 @@ public static class GearCards
     /// <summary>The line with the key on a card that can be taken.</summary>
     public const string TakeLine = "[F] Take";
 
+    /// <summary>The line with the key on a card of a weapon that swaps with the one in the hand (issue #1576).</summary>
+    public const string SwapLine = "[F] Swap";
+
     /// <summary>
     /// The card of <paramref name="piece"/> as <paramref name="player"/> sees it: a weapon's damage goes through the
     /// world's damage rules with the player's boons, as a real hit would.
@@ -40,7 +43,7 @@ public static class GearCards
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(piece);
-        var line = offer is null ? string.Empty : offer.IsPossible ? TakeLine : offer.Text;
+        var line = offer is null ? string.Empty : !offer.IsPossible ? offer.Text : offer.Swaps ? SwapLine : TakeLine;
         var values = piece.Weapon is { } weapon ? ValuesOf(world, player, weapon) : [];
         var description = piece.Weapon is { } kind ? WeaponDescription(kind) : Items.Info(piece.Item!.Value, world.Balance.Items).Effect;
         return new GearCard(piece, name ?? piece.Name, TierLineOf(piece), values, description, EquipmentCardText.Note(piece), line);
