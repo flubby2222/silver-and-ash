@@ -1013,7 +1013,7 @@ public sealed record WellBalance
     public float WaterRange { get; init; } = 8f;
 
     /// <summary>Volume of that water right at the well, 0 to 1 (the file itself is quiet: peak -18 dBFS).</summary>
-    public float WaterVolume { get; init; } = 1f;
+    public float WaterVolume { get; init; } = 0.631f;
 }
 
 /// <summary>

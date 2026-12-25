@@ -1560,25 +1560,27 @@ Seit #1551 haben die Waffen keine eigenen Kopf-Faktoren mehr (`headshotMultiplie
 
 **Kopftreffer bis zum Tod**, je Zelle: vorher → nachher mit 0 / 1 / 3 Boons:
 
-| Waffe | Ghul (100) | Starker Ghul (250) | Gruftwächter (300, von hinten) | Gorm (3600) |
-|---|---|---|---|---|
-| Pistole | 1 → 2 / 2 / 2 | 3 → 5 / 5 / 4 | 3 → 6 / 5 / 4 | 68 → 68 / 60 / 46 |
-| Gewehr | 1 → 1 / 1 / 1 | 2 → 3 / 2 / 2 | 2 → 3 / 3 / 2 | 30 → 30 / 26 / 20 |
-| Armbrust | 1 → 1 / 1 / 1 | 1 → 1 / 1 / 1 | 1 → 2 / 1 / 1 | 14 → 14 / 12 / 9 |
-| Wurfmesser | 1 → 1 / 1 / 1 | 2 → 2 / 2 / 2 | 2 → 3 / 2 / 2 | 27 → 27 / 23 / 18 |
-| Donnerbüchse (alle 9 Kugeln am Kopf) | 1 → 1 / 1 / 1 | 3 → 2 / 2 / 2 | 3 → 2 / 2 / 2 | 23 → 23 / 20 / 15 |
+| Waffe | Ghul (100) | Starker Ghul (250) | Gorm (3600) |
+|---|---|---|---|
+| Pistole | 1 → 2 / 2 / 2 | 3 → 5 / 5 / 4 | 68 → 68 / 60 / 46 |
+| Gewehr | 1 → 1 / 1 / 1 | 2 → 3 / 2 / 2 | 30 → 30 / 26 / 20 |
+| Armbrust | 1 → 1 / 1 / 1 | 1 → 1 / 1 / 1 | 14 → 14 / 12 / 9 |
+| Wurfmesser | 1 → 1 / 1 / 1 | 2 → 2 / 2 / 2 | 27 → 27 / 23 / 18 |
+| Donnerbüchse (alle 9 Kugeln am Kopf) | 1 → 1 / 1 / 1 | 3 → 2 / 2 / 2 | 23 → 23 / 20 / 15 |
+
+Der Gruftwächter fehlt in der Tabelle: Er hat keine Kopfzone, jeder Treffer zählt als Körper (`CryptWarden.ZoneAt`). Krit-Schaden ändert an ihm nichts.
 
 Gorm bleibt ohne Boons genau gleich (vorher ×1,5 auf seinem Kopf, jetzt ×1,5 über den Spielerwert). Am stärksten trifft die Änderung die Pistole (Ghul zwei statt ein Kopftreffer, so gewollt) und Hunter's Eye, das vorher mit dem Kopf-Faktor malgenommen wurde.
 
-**Messung vorher/nachher (25.12.2026, beide auf dem Stand 12201a59, noch ohne #1573):** Der Balance-Report (500 Level) ist bis auf die Laufzeit gleich; die Änderung trifft nur den Kampf. Kampf-Bot, Seeds 1–6, geräumte Kampfräume (vorher wie nachher alle Läufe verloren):
+**Messung vorher/nachher (25.12.2026, Zahlen des Testers zu PR #1645):** `main` 013a1d65 gegen PR-Stand 62620b4f, beide mit #1573. Der Balance-Report ist bis auf die Laufzeit gleich; die Änderung trifft nur den Kampf. Kampf-Bot, Seeds 1–6: Alle 72 Läufe gewonnen. Die geräumten Kampfräume sind je Seed und Waffe vorher und nachher gleich: Seed 1 bis 6 = 6/12, 5/13, 5/14, 4/14, 5/12, 6/13 (31 von 78 je Waffe).
 
-| Seed | Pistole vorher → nachher | Armbrust vorher → nachher |
-|---|---|---|
-| 1 | 1 → 0 | 1 → 1 |
-| 2 | 2 → 2 | 2 → 2 |
-| 3 | 3 → 2 | 2 → 2 |
-| 4 | 2 → 2 | 1 → 1 |
-| 5 | 1 → 1 | 1 → 1 |
-| 6 | 0 → 0 | 0 → 0 |
+| Waffe (6 Läufe) | Zeit vorher → nachher | erlittener Schaden | Summe Level |
+|---|---|---|---|
+| Klinge | 873 s → 873 s | 78 → 78 | 23 → 23 |
+| Axt | 862 s → 841 s (−2,5 %) | 100 → 80 | 23 → 21 |
+| Peitsche | 1055 s → 1067 s (+1,1 %) | 60 → 60 | 22 → 22 |
+| Pistole | 1190 s → 1240 s (+4,2 %) | 118 → 60 | 20 → 20 |
+| Gewehr | 1195 s → 1177 s (−1,5 %) | 120 → 140 | 22 → 21 |
+| Armbrust | 1278 s → 1276 s (−0,2 %) | 150 → 150 | 22 → 22 |
 
-Mit der Pistole räumt der Bot 7 statt 9 Räume, mit der Armbrust gleich viele. Der Bot zielt auf die Mitte der Körperhöhe, beim Ghul ist das der Kopf; er trifft also öfter am Kopf als ein Mensch, und die Änderung wirkt bei ihm stärker.
+Nahkampf macht nie kritischen Schaden; seine Abweichung (bis 2,5 %) kommt aus der anderen Boon-Auswahl (fünf statt vier im Vorrat, der Bot nimmt das erste Angebot). Darüber liegt nur die Pistole (+4,2 %), bei 6 Läufen ein schwacher Hinweis. Raumzahl und Siegquote unterscheiden die Stände nicht. Das Gewehr hat der Tester dafür in Wegwerf-Kopien ergänzt; seither wählt man es mit `--weapon rifle` (nicht in `all`).
