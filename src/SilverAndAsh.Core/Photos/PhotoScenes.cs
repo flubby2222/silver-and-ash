@@ -837,11 +837,23 @@ public static class PhotoScenes
                 Ticks = 900,
                 StopWhen = world => world.CryptWardens[0].LastRelease is { Age: >= 9 },
             }),
+        new("crypt-warden-ring-heal", "A crypt warden's light ring healing one wounded ghoul 4.8 m away: the crosses over it and the sparks running in (issue #1608).",
+            studio => CryptWardenHeals(studio, 1)),
+        new("crypt-warden-ring-heal-three", "A crypt warden's light ring healing three wounded ghouls at once: a healing sign over each (issue #1608).",
+            studio => CryptWardenHeals(studio, 3)),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 10)) { IsModelProbe = true }),
     ];
+
+    // The picture some ticks after the ring went out, when the signs over the healed are full (issue #1608).
+    private static PhotoSetup CryptWardenHeals(PhotoStudio studio, int hurt) =>
+        new(studio.ArenaCryptWardenRingHeal(hurt))
+        {
+            Ticks = 900,
+            StopWhen = world => world.CryptWardens[0].LastRelease is { Age: >= 37 },
+        };
 
     // No blow on a crypt warden is critical by itself (it has no head zone, and the combo gives none since issue #1593): a
     // rule of this scene makes the blade's so, as a boon will (issue #1551).
