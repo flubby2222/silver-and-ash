@@ -967,9 +967,10 @@ public sealed record DifficultyBalance
 
     /// <summary>
     /// Least distance (metres, flat, cell middle to the player's feet) of a combat room's enemy from every player when
-    /// it comes out (issue #445). A start cell nearer than this to a player is swapped for the nearest free cell of
-    /// the room that keeps this distance and <see cref="DoorDistance"/>; with none, the free cell farthest from all
-    /// players. Provisional.
+    /// it comes out (issue #445) - however fast the player runs at it meanwhile (issue #987). So when the room seals, an
+    /// enemy whose start cell is nearer to a player than this plus the farthest he can get in <see cref="EmergeTime"/>
+    /// moves, still hidden, to the nearest free cell that is far enough and keeps <see cref="DoorDistance"/>; with none,
+    /// to the free cell farthest from all players. Once it comes out it stays there (issue #1573). Provisional.
     /// </summary>
     public float PlayerDistance { get; init; } = 3f;
 
@@ -1643,8 +1644,12 @@ public sealed record GhoulBalance
     /// <summary>Seconds the dead body lies on the ground before it disappears.</summary>
     public float CorpseTime { get; init; } = 2f;
 
-    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
-    public float SightRange { get; init; } = 12f;
+    /// <summary>
+    /// It notices a player it can see who is closer than this, in metres. Farther than a player sees through the fog
+    /// (<see cref="Presentation.CameraFrame.FogEnd"/> plus its own body): whom a player can see sees him, too - no
+    /// enemy stands idle as an easy target in the distance (issue #1573).
+    /// </summary>
+    public float SightRange { get; init; } = 19f;
 
     /// <summary>Crawling speed in m/s - a little slower than the player's 6 m/s: you can get away, but not by strolling.</summary>
     public float Speed { get; init; } = 5f;
@@ -1689,8 +1694,12 @@ public sealed record CryptWardenBalance
     /// <summary>Seconds the dead body lies on the ground before it disappears.</summary>
     public float CorpseTime { get; init; } = 2.5f;
 
-    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
-    public float SightRange { get; init; } = 14f;
+    /// <summary>
+    /// It notices a player it can see who is closer than this, in metres. Farther than a player sees through the fog
+    /// (<see cref="Presentation.CameraFrame.FogEnd"/> plus its own body): whom a player can see sees him, too - no
+    /// enemy stands idle as an easy target in the distance (issue #1573).
+    /// </summary>
+    public float SightRange { get; init; } = 19f;
 
     /// <summary>Walking speed in m/s - slower than the ghoul's crawl: it advances, nothing more.</summary>
     public float Speed { get; init; } = 1.6f;
@@ -1756,8 +1765,12 @@ public sealed record BatBalance
     /// <summary>Seconds the dead body lies on the floor before it disappears (counted from its death).</summary>
     public float CorpseTime { get; init; } = 2.5f;
 
-    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
-    public float SightRange { get; init; } = 15f;
+    /// <summary>
+    /// It notices a player it can see who is closer than this, in metres. Farther than a player sees through the fog
+    /// (<see cref="Presentation.CameraFrame.FogEnd"/> plus its own body): whom a player can see sees him, too - no
+    /// enemy stands idle as an easy target in the distance (issue #1573).
+    /// </summary>
+    public float SightRange { get; init; } = 19f;
 
     /// <summary>Smallest distance (flat) at which a bat circles the player, in metres. Each bat gets its own.</summary>
     public float CircleRadiusMin { get; init; } = 4f;
