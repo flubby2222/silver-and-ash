@@ -371,8 +371,7 @@ public sealed partial class GameWorld
     /// <summary>
     /// Puts a status effect of <paramref name="kind"/> from <paramref name="source"/> on <paramref name="enemy"/> for its
     /// duration from the balance values (issue #504), refreshing one that already lasts. A dead enemy takes none; then
-    /// this returns false - as for an enemy immune to the kind (issue #509: Gorm after a stun) or a kind that acts on the
-    /// attacker (issue #510: Leech); none of them reports anything.
+    /// this returns false - as for a kind that acts on the attacker (issue #510: Leech); neither reports anything.
     /// Weapons with an effect set it off through here (issue #505); tests may call it directly.
     /// </summary>
     internal bool ApplyStatus(IEnemy enemy, StatusKind kind, Player source)
@@ -382,26 +381,10 @@ public sealed partial class GameWorld
             return false;
         }
 
-        var ticks = StatusTicksOn(enemy, kind);
-        if (ticks == 0)
-        {
-            return false;
-        }
-
-        enemy.Status.Apply(kind, ticks, source.Id);
+        enemy.Status.Apply(kind, StatusTicks(kind), source.Id);
         _events.Add(new StatusApplied(enemy.Id, kind, source.Id));
         return true;
     }
-
-    /// <summary>
-    /// How many ticks a fresh effect of <paramref name="kind"/> lasts on <paramref name="enemy"/>: the same for every
-    /// enemy, but for the cases in this table; 0 if it does not take hold.
-    /// </summary>
-    private int StatusTicksOn(IEnemy enemy, StatusKind kind) => (enemy, kind) switch
-    {
-        (Gorm _, StatusKind.Stun) => Stun.LandOnGorm(enemy.Status, Balance.StatusEffects.Stun),
-        _ => StatusTicks(kind),
-    };
 
     /// <summary>How many ticks a fresh effect of <paramref name="kind"/> lasts (at least one).</summary>
     private int StatusTicks(StatusKind kind) => kind switch

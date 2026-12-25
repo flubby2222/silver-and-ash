@@ -12,7 +12,7 @@ public enum StatusKind
     /// <summary>Grave Chill: the enemy walks and flies slower while it lasts (issue #508, <see cref="Gameplay.GraveChill"/>).</summary>
     GraveChill,
 
-    /// <summary>Stun: the enemy stands still and attacks no more while it lasts; Gorm only staggers (issue #509, <see cref="Gameplay.Stun"/>).</summary>
+    /// <summary>Stun: the enemy stands still and attacks no more while it lasts; Gorm only walks slower (issues #509, #1594, <see cref="Gameplay.Stun"/>).</summary>
     Stun,
 
     /// <summary>
