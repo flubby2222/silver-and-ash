@@ -7,12 +7,13 @@ namespace SilverAndAsh.Core.Presentation;
 public readonly record struct LastStand(Vector3 Place, int Health, float TimerLift);
 
 /// <summary>
-/// The blows of the hunter's axe that are still on their way in one player's picture (issue #1541). <c>Core</c>'s rules deal the
-/// damage in the tick of the swing; the edge is seen to arrive 8.4 ticks later (<see cref="HitStop.SecondsToImpact"/>). What
+/// The blows of the hunter's axe (issue #1541) and the silver blade (issue #1583) that are still on their way in one player's picture
+/// (<see cref="HitStopSettings.ShowsWithTheImpact"/>). <c>Core</c>'s rules deal the damage in the tick of the swing; the edge is seen to
+/// arrive 8.4 ticks later, the point of the blade 9.2 (<see cref="HitStop.SecondsToImpact"/>). What
 /// shows and sounds the hit - the flash, the hit sound, the life bar, the death - waits here until then. The hit-stop, the shake
 /// and the hands have a clock of their own for the impact and take the events of the tick itself.
 /// <para>
-/// Only this player's own melee hits with the axe wait. Every other hit is shown at once, also on a target that a blow is still on
+/// Only this player's own hits with these two wait. Every other hit is shown at once, also on a target that a blow is still on
 /// its way to. The world is never changed. Call <see cref="Read"/> once per tick, then ask for the rest.
 /// </para>
 /// </summary>
@@ -61,7 +62,7 @@ public sealed class HeldBlows(int playerId)
 
     /// <summary>
     /// The part of a frame's <paramref name="frameSeconds"/> that counts for the hands and the hit-stop: none while the world stands still
-    /// (<paramref name="worldStands"/>: a menu is open) with a blow on its way. The blow arrives in ticks, so the axe waits for it.
+    /// (<paramref name="worldStands"/>: a menu is open) with a blow on its way. The blow arrives in ticks, so the weapon waits for it.
     /// </summary>
     public float SecondsOnTheWay(float frameSeconds, bool worldStands) => worldStands && _blows.Count > 0 ? 0f : frameSeconds;
 
@@ -180,7 +181,8 @@ public sealed class HeldBlows(int playerId)
         _heard.AddRange(blow.Events);
     }
 
-    private bool IsHeld(GameEvent gameEvent) => gameEvent is TargetHitBy { Weapon: Weapon.HuntersAxe } hit && hit.PlayerId == playerId;
+    private bool IsHeld(GameEvent gameEvent) =>
+        gameEvent is TargetHitBy hit && hit.PlayerId == playerId && HitStopSettings.ShowsWithTheImpact(hit.Weapon);
 
     private Blow? Waiting(int targetId) => _blows.LastOrDefault(blow => blow.TargetId == targetId);
 

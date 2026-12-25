@@ -1029,7 +1029,7 @@ public sealed class SoundCues
     }
 
     /// <summary>
-    /// The same with the events as this player hears them: the hits of the axe with its impact (<see cref="HeldBlows"/>, issue #1541).
+    /// The same with the events as this player hears them: the hits of axe and blade with their impact (<see cref="HeldBlows"/>, issue #1541).
     /// <paramref name="blows"/> has read the last tick of <paramref name="world"/>.
     /// </summary>
     public IReadOnlyList<SoundCue> For(GameWorld world, HeldBlows blows, SoundPack pack, SoundListener listener)

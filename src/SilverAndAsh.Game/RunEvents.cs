@@ -107,7 +107,7 @@ internal sealed class RunEvents
         }
     }
 
-    // The views of the enemies see a blow of the axe when its edge arrives, not in the tick of the swing (issue #1541).
+    // The views of the enemies see a blow of the axe or the blade when it arrives, not in the tick of the swing (issues #1541, #1583).
     private void ReadHits(float secondsToImpact)
     {
         session.HeldBlows.Read(session.GameWorld, secondsToImpact);
@@ -129,7 +129,7 @@ internal sealed class RunEvents
 
     public void UpdateViews(float frameSeconds)
     {
-        // In a menu the ticks to the impact stand still, so the axe on its way and what waits for it do as well (issue #1541).
+        // In a menu the ticks to the impact stand still, so the weapon on its way and what waits for it do as well (issue #1541).
         var blowSeconds = session.HeldBlows.SecondsOnTheWay(frameSeconds, worldStands);
         session.DummyView.Update(frameSeconds);
         session.HitStop.Step(blowSeconds);
