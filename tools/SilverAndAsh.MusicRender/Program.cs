@@ -3,7 +3,7 @@ using SilverAndAsh.Core.Audio;
 
 // The music recording (issue #1254). Usage, from the repository folder (see also tools/audio/mitschnitt.ps1):
 //   dotnet run -c Release --project tools/SilverAndAsh.MusicRender -- --out <file.wav> --marks <marks.txt>
-//       [--assets assets/audio] [--riser-after-s 4] [--ending yes|no]
+//       [--assets assets/audio] [--riser-in percussion|phase1-loop] [--riser-after-s 4] [--ending yes|no]
 //       [--catacombs-s 6] [--antechamber-s 12] [--master 0.7] [--boss-volume 1.99]
 // With --boon 3-8,12-12.2 (seconds) the level-up window counts as open there (issue #1269): the music is muffled as in
 // the game and level, highs and steps are printed. Renders offline - nothing is played, no window opens.

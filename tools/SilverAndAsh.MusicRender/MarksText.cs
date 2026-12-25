@@ -44,8 +44,7 @@ internal static class MarksText
         var track = clips.TrackOf(segment.Base);
         var piece = MusicPieces.InRun.GetValueOrDefault(track);
         var section = piece?.Sections.FirstOrDefault(s =>
-            s.Loops == segment.Loops
-            && (s.FirstBar - 1) * piece.TicksPerBar * Renderer.FramesPerTick == segment.FirstFrame
+            (s.FirstBar - 1) * piece.TicksPerBar * Renderer.FramesPerTick == segment.FirstFrame
             && s.Bars * piece.TicksPerBar * Renderer.FramesPerTick == segment.Frames);
         return section is null ? track.ToString() : $"{track}/{section.Name}";
     }

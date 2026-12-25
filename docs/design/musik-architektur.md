@@ -66,7 +66,7 @@ Tempo und Taktart stammen aus den Bau-Skripten. Die Länge hat `tools/audio/musi
 | `song-r26-1` „Wiegen“ | abgenommen | 90 BPM | 2,667 s | 96,000 s | 36 | ja |
 | `song-r26-4` „Hub“ | abgenommen | 120 BPM | 2,000 s | 96,000 s | 48 | ja |
 | `song-r27-3-c` „Markt“ | abgenommen | 120 BPM | 2,000 s | 96,000 s | 48 | ja |
-| `boss-r43` | im Spiel (Bosskampf, `musik-boss-r43.ogg`, seit #1226) | 120 BPM | 2,000 s | 68,000 s | 34 | ja, 2 998 800 Frames; geschleift wird in Abschnitten (siehe Abschnitt 3) |
+| `boss-r43` | im Spiel (Bosskampf, `musik-boss-r43.ogg`, seit #1226) | 120 BPM | 2,000 s | 68,000 s | 42 | ja, 3 704 400 Frames; geschleift wird in Abschnitten (siehe Abschnitt 3) |
 | Kampf-Schicht (#907) | nicht abgenommen | – | – | – | – | offen |
 
 Anmerkungen:
@@ -95,12 +95,13 @@ Anmerkungen:
 
 Urteile des Menschen in #1206: Runde 4 lehnte die eigens gebauten Abschnitte ab („Das ist kompletter müll. Können wir nicht einfach den ursprünglichen sound nehmen und das Problem technisch lösen?“). Am 2026-12-16 hörte er in Runde 5 `runde5/hoer-12-original-geschnitten.ogg`, das Original nur an Taktgrenzen geschnitten, und urteilte: „Passt so“.
 
-Die Abschnitte sind reine Schnitte der unveränderten Datei an Taktgrenzen (120 BPM, Takt 2 s = 88 200 Frames bei 44,1 kHz, 34 Takte). Im Spiel liegt **eine Datei** (`assets/audio/musik-boss-r43.ogg`, byte-gleich mit der abgenommenen `boss-r43.ogg`, nicht neu kodiert); die Abschnitte sind Sprungmarken in `MusicPieces.BossR43`, der Mischer spielt sie aus der dekodierten Datei. `tools/audio/boss_abschnitte.py` prüft samplegenau, dass jeder Abschnitt auf Taktgrenzen liegt und die Abschnitte aneinandergehängt das Stück ergeben. `tools/audio/mitschnitt.ps1` rendert den Ablauf (Weltplan → `MusicPlanAdapter` → `MixRenderer`) offline als WAV samt Zeitmarken-Datei, ohne etwas abzuspielen; `tools/audio/naht_pruefen.py` misst daran Pegel, Sprung und Lücke jeder Naht (Issue #1254).
+Die Abschnitte sind reine Schnitte der unveränderten Datei an Taktgrenzen (120 BPM, Takt 2 s = 88 200 Frames bei 44,1 kHz; das abgenommene Stück hat 34 Takte, seit #1591 folgen dahinter die Takte 35–42: Takte 25–32 ohne Pumpe, gebaut von `design/proben/audio/bossmusik-1591/bauen.py`). Im Spiel liegt **eine Datei** (`assets/audio/musik-boss-r43.ogg`, Takte 1–33 sample-gleich mit der Fassung davor); die Abschnitte sind Sprungmarken in `MusicPieces.BossR43`, der Mischer spielt sie aus der dekodierten Datei. `tools/audio/boss_abschnitte.py` prüft samplegenau, dass jeder Abschnitt auf Taktgrenzen liegt und die Abschnitte aneinandergehängt das Stück ergeben. `tools/audio/mitschnitt.ps1` rendert den Ablauf (Weltplan → `MusicPlanAdapter` → `MixRenderer`) offline als WAV samt Zeitmarken-Datei, ohne etwas abzuspielen; `tools/audio/naht_pruefen.py` misst daran Pegel, Sprung und Lücke jeder Naht (Issue #1254).
 
 | Abschnitt | Takte | Zeit in der Datei | Folge |
 |---|---|---|---|
-| Phase 1 | 1–8 | 0–16 s | einmal ganz, dann Phase-1-Schleife |
-| Phase-1-Schleife | 3–8 | 4–16 s | sich selbst, bis Gorm auf die Spannungs-Schwelle fällt; Ausgang an jeder Taktgrenze (Regel des Menschen vom 2026-12-25, #1591) |
+| Phase 1 | 1–8 | 0–16 s | einmal ganz, dann Percussion |
+| Percussion | 35–42 | 68–84 s | einmal (16 s), dann Phase-1-Schleife; wie die Takte 25–32, aber ohne Pumpe (#1254, #1591: Pumpe und Riser erst ab Phase 2) |
+| Phase-1-Schleife | 3–8 | 4–16 s | einmal (12 s), dann Percussion; so wechseln beide ab, bis Gorm auf die Spannungs-Schwelle fällt; Ausgang an jeder Taktgrenze |
 | Riser | 9–16 | 16–32 s | genau einmal, 16 s, dann Drop |
 | Drop | 17–24 | 32–48 s | einmal, dann Phase-2-Schleife; Gorm wechselt im ersten Tick des Drops die Phase |
 | Phase-2-Schleife | 25–32 | 48–64 s | sich selbst, bis Gorm fällt |
@@ -334,4 +335,4 @@ In dieser Reihenfolge; 2 und 3 können parallel laufen, weil sie verschiedene Da
 5. **Audio: Kampf-Schicht über der Grundschicht** auf demselben Raster bauen (gehört zu #907), danach einbauen: Kampf-Erkennung in Core, Schicht im Mischer. Hörprobe vor dem Einbau.
 6. **Übergänge zwischen Räumen** nach Abschnitt 5, sobald 1 und 2 gemergt sind; der Boss-Vorraum nur, wenn der Mensch ihn will.
 
-**Stand der Umsetzung (Issue #1254, 2026-12-19; Phase 1 geändert mit #1591, 2026-12-25):** Der mit #1254 eingeführte Percussion-Abschnitt (Takte 25–32) im Wechsel mit der Phase-1-Schleife ist wieder gestrichen: Der Riser mit dem Chor läuft nur als Einleitung von Phase 2. Nach dem Ausklang spielt statt der Stille das ältere Stück `musik-boss` (`MusicTrack.Antechamber`, Lautstärke 1, ohne Abschnitte); es läuft auch im Vorraum beim Teleporter (`RoomKind.Antechamber`, die Zellen der Tür dorthin zählen mit) und im Bossraum vor dem Kampf. Katakomben → Vorraum überblendet über einen Katakomben-Takt (240 Ticks), Vorraum/Bossraum → Katakomben über einen Takt des älteren Stücks (150 Ticks), Ausklang → älteres Stück über einen Takt von `boss-r43` (120 Ticks). Der Wechsel zum Boss-Stück beim Kampfbeginn liegt auf einer Taktgrenze des älteren Stücks. Tests: `MusicOfTheRoomsTests`, `BossMusicTests`, `MusicAfterTheBossTests`, `MusicPlanAdapterTests`.
+**Stand der Umsetzung (Issue #1254, 2026-12-19):** Der Percussion-Abschnitt (seit #1591 Takte 35–42, vorher 25–32) wechselt sich in Phase 1 mit der Phase-1-Schleife ab; Riser und Drop beginnen aus beiden Abschnitten an der nächsten Taktgrenze mindestens V Ticks später. Nach dem Ausklang spielt statt der Stille das ältere Stück `musik-boss` (`MusicTrack.Antechamber`, Lautstärke 1, ohne Abschnitte); es läuft auch im Vorraum beim Teleporter (`RoomKind.Antechamber`, die Zellen der Tür dorthin zählen mit) und im Bossraum vor dem Kampf. Katakomben → Vorraum überblendet über einen Katakomben-Takt (240 Ticks), Vorraum/Bossraum → Katakomben über einen Takt des älteren Stücks (150 Ticks), Ausklang → älteres Stück über einen Takt von `boss-r43` (120 Ticks). Der Wechsel zum Boss-Stück beim Kampfbeginn liegt auf einer Taktgrenze des älteren Stücks. `MusicPlanAdapter` plant die kreisförmige Abschnittsfolge (Phase 1 ↔ Percussion) bis zu einem Horizont von 30 Minuten; danach läuft der letzte Abschnitt als Schleife. Tests: `MusicOfTheRoomsTests`, `BossMusicTests`, `MusicAfterTheBossTests`, `MusicPlanAdapterTests`. Ob die Nähte und der etwa 2 dB höhere Pegel der Percussion gegenüber Phase 1 gut klingen, beurteilt der Mensch.

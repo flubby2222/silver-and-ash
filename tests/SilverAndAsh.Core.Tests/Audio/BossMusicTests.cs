@@ -76,41 +76,61 @@ public class BossMusicTests
     }
 
     [Fact]
-    public void Without_the_threshold_phase_1_never_plays_a_bar_of_the_drop_or_of_phase_2()
+    public void No_section_of_phase_1_holds_a_bar_with_the_pumping_tone_or_the_riser()
     {
-        // Issue #1591: whatever follows phase 1 on its own lies before the drop's first bar - bars 17 to 24 are the
-        // drop, 25 to 32 the loop of phase 2.
+        // Issue #1591: bars 9-34 of the file carry the riser (9-16) or the pumping low tone (17-34); both belong to
+        // phase 2. Every section that follows phase 1 on its own must lie outside them.
         var boss = MusicPieces.BossR43;
-        var drop = boss.Section(BossSections.Drop);
-        var phase2 = boss.Section(BossSections.Phase2);
         var reached = new HashSet<string>();
         for (var name = BossSections.Phase1; name is not null && reached.Add(name); name = boss.Section(name).Next)
         {
             var section = boss.Section(name);
-            var end = section.FirstBar + section.Bars - 1;
-            Assert.True(end < drop.FirstBar && end < phase2.FirstBar, $"'{name}' plays up to bar {end}");
+            var last = section.FirstBar + section.Bars - 1;
+            Assert.True(last < 9 || section.FirstBar > 34, $"'{name}' plays bars {section.FirstBar}-{last}");
         }
 
-        Assert.Equal([BossSections.Phase1, BossSections.Phase1Loop], reached.Order().ToArray());
+        Assert.Equal([BossSections.Percussion, BossSections.Phase1, BossSections.Phase1Loop], reached.Order().ToArray());
     }
 
     [Fact]
-    public void Phase_1_runs_once_through_and_then_loops_from_bar_3()
+    public void Phase_1_runs_once_through_and_then_the_percussion_and_the_loop_from_bar_3_take_turns()
     {
+        // Issue #1254 replaced the rule "phase 1 runs once and then loops from bar 3": after the first eight bars the
+        // percussion section (bars 35-42 since issue #1591) and the loop over bars 3-8 take turns until the riser.
         var boss = MusicPieces.BossR43;
         var loop = boss.Section(BossSections.Phase1Loop);
-        Assert.Equal((3, 6, true), (loop.FirstBar, loop.Bars, loop.Loops));
-        Assert.Equal(BossSections.Phase1Loop, boss.Section(BossSections.Phase1).Next);
+        Assert.Equal((3, 6, false), (loop.FirstBar, loop.Bars, loop.Loops));
+        var percussion = boss.Section(BossSections.Percussion);
+        Assert.Equal((35, 8, false), (percussion.FirstBar, percussion.Bars, percussion.Loops));
+        Assert.Equal(BossSections.Percussion, boss.Section(BossSections.Phase1).Next);
+        Assert.Equal(BossSections.Phase1Loop, percussion.Next);
+        Assert.Equal(BossSections.Percussion, loop.Next);
 
+        // The order and the lengths of the table, tick by tick: 8 bars, then 8 and 6 in turns.
+        var order = new (string Section, int Bars)[]
+        {
+            (BossSections.Phase1, 8), (BossSections.Percussion, 8), (BossSections.Phase1Loop, 6),
+            (BossSections.Percussion, 8), (BossSections.Phase1Loop, 6), (BossSections.Percussion, 8),
+            (BossSections.Phase1Loop, 6),
+        };
         var rule = BossPiece(0);
-        Assert.Equal(BossSections.Phase1, rule.Steps(0, (8 * Bar) - 1, Boss).Section);
-        Assert.Equal(BossSections.Phase1Loop, rule.Step(8 * Bar, Boss).Section);
-        Assert.Equal(BossSections.Phase1Loop, rule.Steps((8 * Bar) + 1, 30 * Bar, Boss).Section);
-        Assert.Empty(rule.Conductor.Plan);
+        var begin = 0L;
+        foreach (var (section, bars) in order)
+        {
+            var end = begin + (bars * Bar);
+            for (var tick = begin; tick < end; tick++)
+            {
+                Assert.Equal(section, rule.Step(tick, Boss).Section);
+            }
+
+            begin = end;
+        }
+
+        Assert.Equal(0, rule.Struck);
     }
 
     [Theory]
-    [InlineData(BossSections.Phase1, 2)]
+    [InlineData(BossSections.Percussion, 9)]
     [InlineData(BossSections.Phase1Loop, 17)]
     public void The_riser_follows_from_either_section_of_phase_1_on_the_next_bar_at_least_V_ahead(string during, int bar)
     {

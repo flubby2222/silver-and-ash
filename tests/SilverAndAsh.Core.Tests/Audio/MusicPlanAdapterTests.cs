@@ -109,9 +109,10 @@ public class MusicPlanAdapterTests
     }
 
     [Fact]
-    public void The_game_s_table_plays_phase_1_once_then_its_loop_from_bar_3_riser_drop_and_phase_2_from_their_bars()
+    public void The_game_s_table_plays_phase_1_once_then_the_percussion_riser_drop_and_phase_2_from_their_bars()
     {
-        // Issue #1226 with MusicPieces.Table: riser at 1200 (the eleventh bar, in the loop), its drop 16 s later.
+        // Issues #1226 and #1254 with MusicPieces.Table: riser at 1200 (the eleventh bar, in the percussion section that
+        // follows phase 1), its drop 16 s later.
         var bar = MusicPieces.BossR43.TicksPerBar;
         var riser = 10L * bar;
         var entries = new List<MusicEntry>
@@ -123,9 +124,9 @@ public class MusicPlanAdapterTests
         var plan = MusicPlanAdapter.Translate(MusicTrack.BossFight, 0, entries, _ => Source, Fpt, MusicPieces.Table);
 
         Assert.Equal([0L, 8L * bar, riser, riser + (8 * bar), riser + (16 * bar)], plan.Segments.Select(segment => segment.StartTick).ToArray());
-        Assert.Equal([1, 3, 9, 17, 25], plan.Segments.Select(segment => (int)(segment.FirstFrame / (bar * Fpt)) + 1).ToArray());
-        Assert.Equal([8, 6, 8, 8, 8], plan.Segments.Select(segment => (int)(segment.Frames / (bar * Fpt))).ToArray());
-        Assert.Equal([false, true, false, false, true], plan.Segments.Select(segment => segment.Loops).ToArray());
+        Assert.Equal([1, 35, 9, 17, 25],plan.Segments.Select(segment => (int)(segment.FirstFrame / (bar * Fpt)) + 1).ToArray());
+        Assert.Equal([8, 8, 8, 8, 8], plan.Segments.Select(segment => (int)(segment.Frames / (bar * Fpt))).ToArray());
+        Assert.Equal([false, false, false, false, true], plan.Segments.Select(segment => segment.Loops).ToArray());
         Assert.All(plan.Segments, segment => Assert.Equal(0, segment.GridOrigin));
     }
 

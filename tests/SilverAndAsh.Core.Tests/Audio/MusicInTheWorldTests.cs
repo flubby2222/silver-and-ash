@@ -92,67 +92,44 @@ public class MusicInTheWorldTests
     // ---- issue #1226: which bar of the file the stream plays, bar by bar -----------------------------------------
 
     [Fact]
-    public void The_boss_piece_reaches_the_mixer_as_phase_1_once_and_its_loop_from_bar_3()
+    public void The_boss_piece_reaches_the_mixer_as_phase_1_once_and_then_the_percussion_and_the_loop_from_bar_3_in_turns()
     {
+        // Issue #1254: the sections that follow each other in a circle reach the mixer as a plan of their own.
         var run = new Run(barByBar: true);
         run.Walk(RunPartIsBoss);
         var start = run.World.Music.Score.Clock.Start;
         run.Play((16 * BossBar) + 5);
 
         var bar = BossBar * Fpt;
-        var boss = run.Plans[^1].Segments.Where(segment => segment.StartTick >= start).ToArray();
+        var boss = run.Plans[^1].Segments.Where(segment => segment.StartTick >= start).Take(4).ToArray();
         Assert.Equal(
-            [(start, 0, 8 * bar, false), (start + (8 * BossBar), 2 * bar, 6 * bar, true)],
+            [
+                (start, 0, 8 * bar, false),
+                (start + (8 * BossBar), 34 * bar, 8 * bar, false),
+                (start + (16 * BossBar), 2 * bar, 6 * bar, false),
+                (start + (22 * BossBar), 34 * bar, 8 * bar, false),
+            ],
             boss.Select(segment => (segment.StartTick, segment.FirstFrame, segment.Frames, segment.Loops)).ToArray());
         Assert.Equal(0, run.Engine.Jumps);
     }
 
     [Fact]
-    public void Over_minutes_phase_1_plays_only_bars_1_to_8_and_the_riser_plays_once_right_before_the_drop()
-    {
-        // Issue #1591: the riser with its choir (bars 9-16) is only the way into phase 2.
-        var run = new Run(barByBar: true);
-        run.Walk(RunPartIsBoss);
-        var start = run.World.Music.Score.Clock.Start;
-        run.Play(90 * BossBar);
-        var gorm = run.World.Gorm!;
-        gorm.TakeDamage(gorm.Health - (int)MathF.Floor(gorm.MaxHealth * Tough.Music.TensionHealth), []);
-        run.Walk(world => world.Music.PhaseChangeTick is not null);
-        var drop = run.World.Music.PhaseChangeTick!.Value;
-        var riser = drop - RiserTicks;
-        run.Walk(_ => gorm.IsInPhase2);
-        run.Play((17 * BossBar) + 5);
-
-        Assert.True(riser - start >= 90 * BossBar, "the riser came before the minutes were over");
-        var heard = new List<(long Tick, int Bar)>();
-        for (var tick = start + (FadedBossBars * BossBar); tick < drop + (17 * BossBar); tick++)
-        {
-            heard.Add((tick, run.HeardBar(tick)));
-        }
-
-        Assert.All(heard.Where(h => h.Tick < riser), h => Assert.InRange(h.Bar, 1, 8));
-        Assert.All(heard.Where(h => h.Tick >= drop), h => Assert.InRange(h.Bar, 17, 34));
-        Assert.Equal(
-            Enumerable.Range(0, RiserTicks).Select(i => 9 + (i / BossBar)).ToArray(),
-            heard.Where(h => h.Tick >= riser && h.Tick < drop).Select(h => h.Bar).ToArray());
-        Assert.Equal(17, run.HeardBar(drop));
-    }
-
-    [Fact]
-    public void Phase_1_plays_its_eight_bars_once_and_then_loops_from_bar_3()
+    public void Phase_1_plays_its_eight_bars_once_and_then_the_percussion_and_bars_3_to_8_in_turns()
     {
         var run = new Run(barByBar: true);
         run.Walk(RunPartIsBoss);
         var start = run.World.Music.Score.Clock.Start;
-        run.Play((16 * BossBar) + 5);
+        run.Play((30 * BossBar) + 5);
 
         // While the cross-fade from the level music runs (one bar of it, FadedBossBars bars of the boss piece) both
-        // pieces sound mixed and no bar number can be heard; from there on: bars in order up to 8, then 3-8, 3-8 again,
-        // never bar 9 without the threshold. The segments of the fade bars are checked in the test above.
+        // pieces sound mixed and no bar number can be heard; from there on: bars in order up to 8, then the percussion
+        // (35-42, issue #1591), then 3-8, then 35-42 again and so on (issue #1254), never bar 9 without the threshold.
+        // The segments of the fade bars are checked in the test above.
         Assert.Equal(2, FadedBossBars);
-        for (var k = FadedBossBars; k < 16; k++)
+        for (var k = FadedBossBars; k < 30; k++)
         {
-            var expected = k < 8 ? k + 1 : 3 + ((k - 8) % 6);
+            var turn = (k - 8) % 14;
+            var expected = k < 8 ? k + 1 : turn < 8 ? 35 + turn : 3 + (turn - 8);
             for (var tick = 0; tick < BossBar; tick++)
             {
                 Assert.Equal(expected, run.HeardBar(start + (k * BossBar) + tick));

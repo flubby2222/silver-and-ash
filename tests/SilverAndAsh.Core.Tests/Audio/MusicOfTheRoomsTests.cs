@@ -155,20 +155,21 @@ public class MusicOfTheRoomsTests
     }
 
     [Fact]
-    public void Phase_1_planned_for_good_ends_in_its_loop_and_never_hangs()
+    public void Phase_1_and_the_percussion_planned_for_good_end_in_a_loop_after_the_horizon_and_never_hang()
     {
-        // Issue #1591: phase 1, then the loop from bar 3, which loops on itself - two segments and the plan is complete.
+        // Issue #1254: the two sections follow each other in a circle - without the horizon the plan would never end.
         var plan = MusicPlanAdapter.Translate(MusicTrack.BossFight, 0, [], _ => Source, Fpt, MusicPieces.Table);
 
         var bar = BossPiece.TicksPerBar;
         var segments = plan.Segments;
-        // (first bar, bars) of the file: phase 1, the loop.
+        // (first bar, bars) of the file: phase 1, the percussion, the loop, the percussion, the loop.
         Assert.Equal(
-            [(1, 8), (3, 6)],
-            segments.Select(segment => ((int)(segment.FirstFrame / (bar * Fpt)) + 1, (int)(segment.Frames / (bar * Fpt)))).ToArray());
-        Assert.Equal([0L, 8L * bar], segments.Select(segment => segment.StartTick).ToArray());
+            [(1, 8), (35, 8), (3, 6), (35, 8), (3, 6)],
+            segments.Take(5).Select(segment => ((int)(segment.FirstFrame / (bar * Fpt)) + 1, (int)(segment.Frames / (bar * Fpt)))).ToArray());
+        Assert.Equal([0L, 8L * bar, 16L * bar, 22L * bar, 30L * bar], segments.Take(5).Select(segment => segment.StartTick).ToArray());
         Assert.True(segments[^1].Loops);
         Assert.All(segments.Take(segments.Count - 1), segment => Assert.False(segment.Loops));
+        Assert.InRange(segments.Count, 100, 1000);
     }
 
     // ---- the world: the antechamber with its teleporter, then the door into the boss room ----------------------------
