@@ -28,6 +28,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Der Lichtring des Gruftwächters ist zu sehen, wenn er auslöst (#1566):** Eine Welle aus Licht läuft vom Wächter bis an den Rand seines Kreises. Schaden gab es dort auch vorher, nur war er nicht zu erkennen; Werte und Ablauf sind gleich.
 - **Karte: Das Zeichen der Eisentür ist nicht mehr riesig (#1570):** Die Platte ist jetzt immer höchstens so breit wie ihre Türzelle oder schmaler als das Vorhängeschloss.
 - **Kein Brunnen mehr im Startraum (#1571):** Sirius' Relief steht nie mehr in dem Raum, in dem der Lauf beginnt. Findet sich kein anderer Platz, hat die Ebene keinen Brunnen (etwa jede fünfte).
+- **Einschlaglöcher schweben nicht mehr am Türrahmen (#1569):** Löcher, Funken und Pflock-Spuren liegen an Türen jetzt auf dem gezeichneten Stein, Flügel oder Gitter. Geht ein Schuss dort ins Leere, bleibt keine Marke.
 
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
 
