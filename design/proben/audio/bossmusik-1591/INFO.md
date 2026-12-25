@@ -26,4 +26,4 @@
 - Der Nachhall des Arpeggios am Anfang des Abschnitts stammt, wie im Original, vom Takt davor im Stück (hohes Arpeggio 3c), nicht von 3a.
 - Der Film ist aus den Takten in der Reihenfolge des Spiels zusammengesetzt, kein Mitschnitt aus dem Spiel; die Lautstärke-Regler des Spiels wirken nicht.
 
-**Stand:** Branch `feat/bossmusik-phase1-1591`; noch nichts eingebaut, kein PR.
+**Stand:** Film abgenommen am 2026-12-25; eingebaut mit PR #1663 (`feat/bossmusik-phase1-1591`), Abnahme im Spiel offen.

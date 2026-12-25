@@ -66,16 +66,25 @@ public abstract class EquipmentDrop : IEquipmentOffer
     /// "Take Rifle (Rare)" in the colour of its tier; for a weapon "Swap Pistol for Rifle (Rare)" when
     /// <paramref name="player"/> has no room for it (<see cref="Player.HasRoomFor"/>). An item is always taken.
     /// </summary>
-    public InteractionOffer OfferFor(Player player)
+    public InteractionOffer OfferFor(Player player) => OfferFor(player, kind => Weapons.Info(kind).Name);
+
+    /// <summary>
+    /// The same offer with the weapons named by <paramref name="weaponName"/> (with their effects, issue #1580): it is
+    /// asked for each weapon in the order of the text - the one in the hand first, then the one on the floor.
+    /// </summary>
+    public InteractionOffer OfferFor(Player player, Func<WeaponKind, string> weaponName)
     {
         ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(weaponName);
         if (this is not WeaponDrop weapon || player.HasRoomFor(weapon.Kind))
         {
-            return new InteractionOffer($"Take {Piece.Name} ({Piece.Tier})", true, Piece.Tier);
+            var taken = this is WeaponDrop drop ? weaponName(drop.Kind) : Piece.Name;
+            return new InteractionOffer($"Take {taken} ({Piece.Tier})", true, Piece.Tier);
         }
 
         var held = Weapons.Info(weapon.Kind).Hand == WeaponHand.Melee ? player.Melee : player.Ranged.Kind;
-        return new InteractionOffer($"Swap {Weapons.Info(held).Name} for {Piece.Name} ({Piece.Tier})", true, Piece.Tier, Swaps: true);
+        var given = weaponName(held);
+        return new InteractionOffer($"Swap {given} for {weaponName(weapon.Kind)} ({Piece.Tier})", true, Piece.Tier, Swaps: true);
     }
 
     /// <summary>
