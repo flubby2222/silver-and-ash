@@ -594,7 +594,8 @@ public class MenuLayoutTests
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var hud = HudLayout.Arrange(BusyHud(), "Picked up Hunter's Eye", new HudCanvas(canvas.Width, canvas.Height));
         var frame = WidestSheet(canvas).Frame;
-        string[] zone = ["frame_level", "frame_xp", "xp_empty", "xp_full", "frame_skill_0", "frame_skill_1", "icon_skillpoint"];
+        string[] zone = ["frame_shield", "frame_badge", "frame_life", "life_frame_end", "frame_level", "frame_xp", "xp_empty", "xp_full",
+            "frame_skill_0", "frame_skill_1", "icon_skillpoint"];
 
         var zoneParts = hud.Parts.Where(part => zone.Contains(part.Name)).ToList();
         var hint = Assert.Single(hud.Texts, text => text.Text == HudLayout.LevelUpHint);
