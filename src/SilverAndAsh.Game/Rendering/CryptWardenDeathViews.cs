@@ -1,0 +1,108 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Game.Rendering;
+
+/// <summary>A dead crypt warden (issue #1546): how he goes down and falls apart. Core decides; this only draws.</summary>
+internal partial interface ICryptWardenView
+{
+    /// <summary>
+    /// Draws the dead <paramref name="warden"/>, <paramref name="ticks"/> ticks of the picture after his death, out of the
+    /// walls of <paramref name="level"/>. Sets how the shader dissolves and leaves it whole again.
+    /// </summary>
+    void DrawDead(CryptWarden warden, float ticks, CryptWardenReactions reactions, Level level);
+}
+
+/// <summary>The dead crypt wardens of the level as the figure draws them.</summary>
+internal static class CryptWardenDeathViews
+{
+    /// <summary>
+    /// Draws every dead crypt warden of <paramref name="wardens"/> that still lies and that <paramref name="view"/> may see.
+    /// Call between BeginFigures and EndFigures.
+    /// </summary>
+    public static void DrawDead(this ICryptWardenView figure, IReadOnlyList<CryptWarden> wardens, CryptWardenReactions reactions, Level level, ViewCone view)
+    {
+        foreach (var warden in wardens.Where(warden => warden.IsDead))
+        {
+            if (reactions.SinceDeath(warden.Id) is { } ticks && ticks < warden.CorpseTicks
+                && view.MaySee(warden.ShownPosition + new Vector3(0f, CryptWardenLook.Height / 2f, 0f), CryptWardenLook.BoundingRadius))
+            {
+                figure.DrawDead(warden, ticks, reactions, level);
+            }
+        }
+    }
+}
+
+internal sealed partial class ModelCryptWardenView
+{
+    // The pictures after the red eye's (alternate 0), in the order CryptWardenViews.Load gives them.
+    private const int GlimmerPicture = 1;
+    private const int DarkPicture = 2;
+
+    private static readonly int LanternIndex = IndexOf("lantern");
+    private static readonly int StaffIndex = IndexOf("pole");
+
+    public void DrawDead(CryptWarden warden, float ticks, CryptWardenReactions reactions, Level level)
+    {
+        // Without the table he is gone at once, as before.
+        if (death is null)
+        {
+            return;
+        }
+
+        // The pose he died in: what he did then stands still since.
+        CryptWardenSwing.Pose(CryptWardenSwing.TickOf(warden), _pivots, _posed);
+        CryptWardenDeathLook.Pose(death, ticks, _posed, _frames);
+        var stood = ModelPlacement.Place(warden.ShownPosition, warden.Facing);
+        var way = reactions.WayOf(warden.Id, () => CryptWardenDeathLook.WayOut(level, death, Triangles(), stood));
+        var reaction = reactions.Of(warden.Id);
+        var place = reaction.Jerk * stood * Matrix4x4.CreateTranslation(way * GhoulDeathRoom.Share(ticks));
+
+        var colour = reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
+        if (reaction.Flash > 0f)
+        {
+            shader.SetFlash(colour, reaction.Flash);
+        }
+
+        var body = CryptWardenDeathLook.Dissolve(ticks, warden.CorpseTicks, staff: false);
+        var staff = CryptWardenDeathLook.Dissolve(ticks, warden.CorpseTicks, staff: true);
+        for (var i = 0; i < _frames.Length; i++)
+        {
+            shader.SetDissolve(i == StaffIndex || i == LanternIndex ? staff : body);
+            var glow = i == LanternIndex ? CryptWardenDeathLook.Lantern(ticks) : i == EyesIndex ? CryptWardenDeathLook.Eye(ticks) : CryptWardenGlow.Lit;
+            model.DrawPart(i, _frames[i] * place, alternate: PictureOf(glow));
+        }
+
+        shader.SetDissolve(0f);
+        if (reaction.Flash > 0f)
+        {
+            shader.SetFlash(colour, 0f);
+        }
+    }
+
+    private static int? PictureOf(CryptWardenGlow glow) => glow switch
+    {
+        CryptWardenGlow.Glimmering => GlimmerPicture,
+        CryptWardenGlow.Dark => DarkPicture,
+        _ => null,
+    };
+
+    private IReadOnlyList<Vector3>[] Triangles() =>
+    [
+        .. Enumerable.Range(0, CryptWardenLook.Parts.Count).Select(part =>
+        {
+            var (positions, indices) = model.Geometry(part);
+            return (IReadOnlyList<Vector3>)[.. indices.Select(corner => positions[corner])];
+        }),
+    ];
+}
+
+internal sealed partial class PlaceholderCryptWardenView
+{
+    // The boxes simply vanish.
+    public void DrawDead(CryptWarden warden, float ticks, CryptWardenReactions reactions, Level level)
+    {
+    }
+}
