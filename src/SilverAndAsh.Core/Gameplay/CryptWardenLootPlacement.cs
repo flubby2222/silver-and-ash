@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>
 /// Where the loot of a dead crypt warden lies (issue #1546): beside him, front left as a player facing him sees it, where
 /// his body does not come to lie and his staff is not - pure geometry over the level, no state, no random numbers. Every
-/// piece lies on open floor at his height, so never in a wall, a column or a pit, and in sight of where he stood.
+/// piece lies on open floor at his height, so never in a wall, a column, a prop or a pit, and in sight of where he stood.
 /// </summary>
 public static class CryptWardenLootPlacement
 {
@@ -33,7 +33,7 @@ public static class CryptWardenLootPlacement
 
     /// <summary>
     /// The places of <paramref name="count"/> pieces of a warden that died at <paramref name="position"/> looking along
-    /// <paramref name="facing"/>. Each piece takes its spot; where that is not free (a wall, a column, a pit), the same
+    /// <paramref name="facing"/>. Each piece takes its spot; where that is not free (a wall, a column, a prop, a pit), the same
     /// spot on his other side, then another free spot, then a place in a circle round him. Where nothing is free, it lies
     /// where he stood - he stood there, so it is open floor.
     /// </summary>

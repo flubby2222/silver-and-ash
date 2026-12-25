@@ -137,12 +137,14 @@ internal sealed class WorldPainter : IDisposable
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
         stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
-        teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
+        teleporterView.Draw(session.GameWorld, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
-        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
+        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
         cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions);
+        CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
+        CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
@@ -159,7 +161,7 @@ internal sealed class WorldPainter : IDisposable
         // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
         foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
         {
-            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level);
+            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level, session.HealSigns.FlashOf(ghoul.Id));
         }
 
         if (session.GameWorld.Gorm is { } gorm)
@@ -175,7 +177,7 @@ internal sealed class WorldPainter : IDisposable
 
         foreach (var bat in session.GameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
         {
-            session.BatView.Draw(bat, eye);
+            session.BatView.Draw(bat, eye, session.HealSigns.FlashOf(bat.Id));
         }
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
@@ -224,8 +226,8 @@ internal sealed class WorldPainter : IDisposable
         // The health bars over the enemies' heads (issues #1279, #1315), the timers above them.
         var lifeBars = EnemyLifeBarLayout.Of(
             session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position), session.EnemyHealthBars,
-            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift));
-        EnemyLifeBarView.Draw(lifeBars, camera, picture.Width, picture.Height);
+            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift), session.HeldBlows.StandOf);
+        EnemyLifeBarView.Draw(session.HeldBlows.Bars(lifeBars), camera, picture.Width, picture.Height);
         StatusView.DrawTimers(
             statuses, session.GameWorld.Level, camera, picture.Width, picture.Height,
             lifeBars.ToDictionary(bar => bar.EnemyId, bar => bar.TimerLiftPx));

@@ -165,6 +165,7 @@ internal sealed class FrameInput
             SelectSlot = slotChosen, CycleSlot = Math.Sign(wheelSteps),
             PressMenu = menuKey, InventoryClick = inventoryClick, TeleportTo = travelTo,
         };
+        tickInput = menus.Settings.Applied(tickInput);   // the player's setting goes in as input (issue #1579)
         chosenBoon = null;
         travelTo = null;
         menuKey = null;

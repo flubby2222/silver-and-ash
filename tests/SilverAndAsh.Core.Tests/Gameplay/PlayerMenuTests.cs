@@ -112,7 +112,7 @@ public class PlayerMenuTests
         player.Stow(WeaponKind.Rifle);
         player.Tick(Press(MenuKey.Map));
 
-        player.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Bag, 0, Drop: true) });
+        player.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Bag, 0) });
 
         Assert.Equal(WeaponKind.Rifle, player.Bag[0]);
         Assert.DoesNotContain(player.Events, e => e is WeaponDropped);

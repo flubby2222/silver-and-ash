@@ -58,6 +58,6 @@ public static class MeleeStrike
 
         // No hits through walls: check the line from the eye to the body's surface.
         var surface = distance > body.Radius ? eye + toBody / distance * (distance - body.Radius) : eye;
-        return LineOfSight.IsClear(level, eye, surface);
+        return LineOfSight.IsClearForShots(level, eye, surface);
     }
 }

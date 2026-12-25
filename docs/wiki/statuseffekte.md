@@ -2,7 +2,7 @@
 
 Fünf Effekte kann eine gefundene Waffe tragen; vier liegen auf dem getroffenen Gegner, einer wirkt auf den Spieler. Betäubung (Stun) steht ausführlich in [Trefferzustände](trefferzustaende.md), hier nur die Stelle im Ablauf. Werte stehen unter `balance:statusEffects` in [assets/balance.json](../../assets/balance.json).
 
-Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs), [StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [CleansingFlame.cs](../../src/SilverAndAsh.Core/Gameplay/CleansingFlame.cs), [GraveChill.cs](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), [Leech.cs](../../src/SilverAndAsh.Core/Gameplay/Leech.cs), [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs) und in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) `SetOffWeaponEffect`, `SetOffForEachHit`, `SetOff`, `ApplyStatus`, `StatusTicksOn`, `BurnWithCleansingFlame`, `TickStatusEffects`. Stand der Prüfung 2026-12-14, die Darstellung 2026-12-24.
+Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs), [StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [CleansingFlame.cs](../../src/SilverAndAsh.Core/Gameplay/CleansingFlame.cs), [GraveChill.cs](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), [Leech.cs](../../src/SilverAndAsh.Core/Gameplay/Leech.cs), [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs) und in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) `SetOffWeaponEffect`, `SetOffForEachHit`, `SetOff`, `ApplyStatus`, `BurnWithCleansingFlame`, `TickStatusEffects`; Gorms Verlangsamung in [GormPace.cs](../../src/SilverAndAsh.Core/Gameplay/GormPace.cs). Stand der Prüfung 2026-12-14, die Darstellung und Gorm 2026-12-24.
 
 ## Woher ein Effekt kommt (ist so)
 
@@ -18,11 +18,13 @@ Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEff
 | --- | --- | --- |
 | Marked | Jeder Treffer auf den markierten Gegner macht mehr Schaden (Faktor `1 + bonus` in `DamageRules.Standard`) | `balance:statusEffects.marked.bonus`, `balance:statusEffects.marked.seconds` |
 | CleansingFlame | Schaden in Stößen: Alle `tickSeconds` bekommt der Gegner den bis dahin aufgelaufenen Schaden als Treffer (`CleansingFlame.DamageOnTick`, über `Damage`); ein Kill zählt für den, der die Flamme gesetzt hat | `balance:statusEffects.cleansingFlame.seconds`, `.damagePerSecond`, `.tickSeconds` |
-| GraveChill | Der Gegner geht und fliegt langsamer, Faktor `1 - slow` ([GraveChill.Pace](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), angewandt in Ghoul, CryptWarden, Gorm; bei der Fledermaus beim Kreisen und Steigen); die Dauer seiner Angriffe ändert sich nicht (Kommentar in balance.json) | `balance:statusEffects.graveChill.slow`, `.seconds` |
-| Stun | Der Gegner steht still und greift nicht an; Gorm taumelt nur kurz und ist danach immun | `balance:statusEffects.stun.seconds`, `.gormStaggerSeconds`, `.gormImmuneSeconds`; Einzelheiten in [Trefferzustände](trefferzustaende.md) |
+| GraveChill | Der Gegner geht und fliegt langsamer, Faktor `1 - slow` ([GraveChill.Pace](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), angewandt in Ghoul und CryptWarden; bei der Fledermaus beim Kreisen und Steigen); Gorm geht nur um `gormSlow` langsamer; die Dauer der Angriffe ändert sich nicht | `balance:statusEffects.graveChill.slow`, `.gormSlow`, `.seconds` |
+| Stun | Der Gegner steht still und greift nicht an; Gorm bleibt nicht stehen, er geht nur um `gormSlow` langsamer und hat keine Schonzeit. Stun und Grabeskälte addieren sich bei ihm nicht, die stärkere Verlangsamung gilt ([GormPace.cs](../../src/SilverAndAsh.Core/Gameplay/GormPace.cs)) | `balance:statusEffects.stun.seconds`, `.gormSlow`; Einzelheiten in [Trefferzustände](trefferzustaende.md) |
 | Leech | Wirkt auf den Spieler, nicht auf den Gegner: Er bekommt sofort den Anteil `share` des Trefferschadens als Leben, Bruchteile werden gesammelt | `balance:statusEffects.leech.share` |
 
 Der Wert hinter Leech als **Item** ist ein anderer: `balance:items.leech.share`. Gleicher Name, getrennte Werte (`HealByLeechItem`, [Player.Items.cs](../../src/SilverAndAsh.Core/Gameplay/Player.Items.cs)).
+
+Während Gorm in Phase 2 brüllt, nimmt er keinen dieser Effekte an, und seine laufenden enden mit dem Brüllen ([Gorm](gorm.md), Issue #1584).
 
 ## Wie man sie sieht (ist so)
 
@@ -35,6 +37,8 @@ Der Wert hinter Leech als **Item** ist ein anderer: `balance:items.leech.share`.
 - Leech: keine Zeile, denn es liegt nicht auf dem Gegner (`ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) setzt es nie auf ihn).
 
 ## Geplant (nicht im Spiel)
+
+Farbiger Name und Auslöse-Chance auf der Karte ([Issue #1580](https://github.com/flubby2222/silver-and-ash/issues/1580)).
 
 Siehe [docs/design/trefferzustaende.md](../design/trefferzustaende.md); Einzelheiten und Abgrenzung in [Trefferzustände](trefferzustaende.md).
 

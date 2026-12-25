@@ -161,8 +161,13 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         if (models is not null && models.TryGetMelee(_hands.Melee, out var blade, out var bladeHand))
         {
-            // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786), the axe's sleeve
-            // turns with its bend (issue #1097).
+            if (models.TryGetFist(_hands.Melee, out var fist, out var turnInFist))
+            {
+                DrawInFist(blade, turnInFist, fist, bladeHand, modelMotion);
+                return;
+            }
+
+            // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786).
             // The blade thrusts (issue #977): its pose follows the table of the thrust by the raw swing, and its sleeve stays on the grip.
             var thrust = WeaponPose.Thrusts(_hands.Melee);
             var pose = thrust ? BladeThrust.Drawn(_hands.Swing, _hands.WindUp, tremble) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
@@ -177,7 +182,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
                 DrawOnePart(blade, bend * grip);
             }
 
-            DrawSleeve(bladeHand, thrust ? grip : WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
+            DrawSleeve(bladeHand, grip, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
             return;
         }
 
@@ -206,6 +211,16 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         ShadedBox.Draw(
             Matrix4x4.CreateRotationX(Deg(-25f)) * Matrix4x4.CreateTranslation(0f, 0.035f, 0.08f) * hand,
             new Vector3(0.016f, 0.005f, 0.15f), Silver);
+    }
+
+    // A weapon in the closed fist (issue #1064): fist and weapon are one rigid piece, the arm follows (FistGrip).
+    private void DrawInFist(TexturedModel weapon, float turnDegrees, TexturedModel fist, TexturedModel sleeve, Matrix4x4 modelMotion)
+    {
+        var arm = _hands.Fist(sleeve.Rig.Pivots[1]);
+        var unit = arm.Unit * modelMotion;
+        DrawOnePart(weapon, FistGrip.WeaponInFist(turnDegrees) * unit);
+        DrawOnePart(fist, FistGrip.FistInSleeve * unit);
+        DrawSleeve(sleeve, arm.Sleeve * modelMotion, arm.Forearm);
     }
 
     // The whip (issue #786): the rest file with its loop, whirling while charging, drawn whole with the weapons (the loop

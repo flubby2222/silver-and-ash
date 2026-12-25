@@ -7,10 +7,10 @@ using static SilverAndAsh.Core.Tests.TestKit;
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
-/// Issue #509: a stunned ghoul or bat stands still and attacks no more - a blow it draws back for breaks off; Gorm only
-/// staggers, his announced attacks go on, and afterwards he is immune for a while. The tests stun an enemy the way a
-/// weapon does (<see cref="GameWorld.ApplyStatus"/>, between two ticks), tick the world and look at what it really does,
-/// tick by tick.
+/// Issue #509: a stunned ghoul or bat stands still and attacks no more - a blow it draws back for breaks off. Gorm is
+/// not stopped (issue #1594): he walks slower for as long, and his wind-ups, blows and charge keep their length. The tests
+/// stun an enemy the way a weapon does (<see cref="GameWorld.ApplyStatus"/>, between two ticks), tick the world and look
+/// at what it really does, tick by tick.
 /// </summary>
 public class StunTests
 {
@@ -18,8 +18,9 @@ public class StunTests
     private static readonly int Second = SimulationClock.TicksPerSecond;
     private static readonly StunBalance Values = Balance.Default.StatusEffects.Stun;
     private static readonly int StunTicks = Stun.DurationTicks(Values);
-    private static readonly int StaggerTicks = Stun.GormStaggerTicks(Values);
-    private static readonly int ImmuneTicks = Stun.GormImmuneTicks(Values);
+
+    /// <summary>The share of his walking speed a stunned Gorm keeps, by the standard values.</summary>
+    private static readonly float SlowedPace = 1f - Values.GormSlow;
 
     /// <summary>A ghoul 10 m down a corridor - in sight, far enough to crawl for a while before it can strike.</summary>
     private const string GhoulCorridor = "P\n.\n.\n.\n.\nG";
@@ -92,19 +93,16 @@ public class StunTests
     public void The_durations_come_from_the_values()
     {
         Assert.Equal(SimulationClock.SecondsToTicks(Values.Seconds), StunTicks);
-        Assert.Equal(SimulationClock.SecondsToTicks(Values.GormStaggerSeconds), StaggerTicks);
-        Assert.Equal(SimulationClock.SecondsToTicks(Values.GormImmuneSeconds), ImmuneTicks);
 
-        // The tests below would prove little if the stagger were as long as a stun.
-        Assert.True(StaggerTicks < StunTicks, "The stagger is meant to be shorter than a stun.");
+        // The tests below would prove little if a slowed Gorm walked as fast as a free one, or stood still.
+        Assert.True(SlowedPace is > 0f and < 1f, "A stun is meant to slow Gorm, not to stop him.");
     }
 
     [Fact]
-    public void A_stun_or_a_stagger_shorter_than_a_tick_still_lasts_one()
+    public void A_stun_shorter_than_a_tick_still_lasts_one()
     {
-        var tiny = Values with { Seconds = Dt / 4f, GormStaggerSeconds = Dt / 4f };
+        var tiny = Values with { Seconds = Dt / 4f };
         Assert.Equal(1, Stun.DurationTicks(tiny));
-        Assert.Equal(1, Stun.GormStaggerTicks(tiny));
     }
 
     [Fact]
@@ -124,32 +122,42 @@ public class StunTests
     public void The_rule_refuses_missing_values()
     {
         Assert.Throws<ArgumentNullException>(() => Stun.DurationTicks(null!));
-        Assert.Throws<ArgumentNullException>(() => Stun.GormStaggerTicks(null!));
-        Assert.Throws<ArgumentNullException>(() => Stun.GormImmuneTicks(null!));
         Assert.Throws<ArgumentNullException>(() => Stun.Holds(null!));
-        Assert.Throws<ArgumentNullException>(() => Stun.LandOnGorm(null!, Values));
-        Assert.Throws<ArgumentNullException>(() => Stun.LandOnGorm(new StatusEffects(), null!));
+        Assert.Throws<ArgumentNullException>(() => GormPace.Of(null!, Balance.Default.StatusEffects));
+        Assert.Throws<ArgumentNullException>(() => GormPace.Of(new StatusEffects(), null!));
     }
 
     [Fact]
-    public void A_stun_on_gorm_staggers_him_and_makes_him_immune_until_well_after_the_stagger()
+    public void Only_a_stun_and_a_grave_chill_slow_gorm()
     {
         var status = new StatusEffects();
-        Assert.Equal(StaggerTicks, Stun.LandOnGorm(status, Values));
+        Assert.Equal(1f, GormPace.Of(status, Balance.Default.StatusEffects));
 
-        // Immune from the stagger on, for the stagger and the immune time after it - and not one tick longer.
+        status.Apply(StatusKind.Marked, StunTicks, sourcePlayerId: 1);
+        status.Apply(StatusKind.CleansingFlame, StunTicks, sourcePlayerId: 1);
+        Assert.Equal(1f, GormPace.Of(status, Balance.Default.StatusEffects));
+    }
+
+    [Fact]
+    public void A_stun_slows_gorm_exactly_as_long_as_it_lasts_and_leaves_no_immunity_behind()
+    {
+        var status = new StatusEffects();
+        status.Apply(StatusKind.Stun, StunTicks, sourcePlayerId: 1);
+
         var events = new List<GameEvent>();
-        for (var tick = 0; tick < StaggerTicks + ImmuneTicks - 1; tick++)
+        for (var tick = 0; tick < StunTicks - 1; tick++)
         {
+            Assert.Equal(SlowedPace, GormPace.Of(status, Balance.Default.StatusEffects));
             status.Tick(targetId: 1, events);
-            Assert.True(status.IsImmuneTo(StatusKind.Stun));
-            Assert.Equal(0, Stun.LandOnGorm(status, Values));
         }
 
-        status.Tick(targetId: 1, events);
-        Assert.False(status.IsImmuneTo(StatusKind.Stun));
+        Assert.Equal(SlowedPace, GormPace.Of(status, Balance.Default.StatusEffects));
         Assert.Empty(events);
-        Assert.Equal(StaggerTicks, Stun.LandOnGorm(status, Values));
+
+        status.Tick(targetId: 1, events);
+        Assert.Equal(1f, GormPace.Of(status, Balance.Default.StatusEffects));
+        Assert.False(status.IsImmuneTo(StatusKind.Stun));
+        Assert.Single(events, e => e is StatusEnded { Kind: StatusKind.Stun });
     }
 
     [Fact]
@@ -216,7 +224,7 @@ public class StunTests
     [Fact]
     public void A_second_stun_on_a_ghoul_starts_its_time_anew()
     {
-        // Only Gorm grows immune: a ghoul can be stunned again and again.
+        // No stun leaves an immunity behind: a ghoul can be stunned again and again.
         var world = World(GhoulCorridor);
         var ghoul = world.Ghouls[0];
         Stunned(world, ghoul);
@@ -412,99 +420,147 @@ public class StunTests
 
     // --- Gorm ---
 
-    [Fact]
-    public void Gorm_only_staggers_for_his_own_short_time_and_then_walks_on_at_full_speed()
+    /// <summary>A Gorm in his hall who never attacks, standing where the fight starts.</summary>
+    private static (GameWorld World, Gorm Gorm) WalkingGorm(Balance balance)
     {
-        var world = GormHallWorld(balance: NoAttacks);
+        var world = GormHallWorld(balance: balance);
         EnterGormHall(world);
-        var gorm = world.Gorm!;
-        Assert.True(Step(world, gorm) > 0f, "He did not walk to begin with - the test would prove nothing.");
+        return (world, world.Gorm!);
+    }
+
+    [Fact]
+    public void A_stunned_gorm_walks_on_more_slowly_for_the_whole_stun_and_then_at_full_speed_again()
+    {
+        var (world, gorm) = WalkingGorm(NoAttacks);
+        var full = Balance.Default.Gorm.Speed * Dt;
+        Assert.Equal(full, Step(world, gorm), 0.0001f);
 
         Stunned(world, gorm);
         var events = new List<GameEvent>();
         var steps = new List<float>();
-        for (var tick = 0; tick < StaggerTicks + 1; tick++)
+        for (var tick = 0; tick < StunTicks + 1; tick++)
         {
             steps.Add(Step(world, gorm));
             events.AddRange(world.Events);
         }
 
-        Assert.All(steps.Take(StaggerTicks), step => Assert.Equal(0f, step));
-        Assert.Equal(Balance.Default.Gorm.Speed * Dt, steps[^1], 0.0001f);
+        Assert.All(steps.Take(StunTicks), step => Assert.Equal(full * SlowedPace, step, 0.0001f));
+        Assert.Equal(full, steps[^1], 0.0001f);
         Assert.Single(events, e => e is StatusEnded { Kind: StatusKind.Stun });
         Assert.False(gorm.Status.Has(StatusKind.Stun));
     }
 
     [Fact]
-    public void Gorm_staggers_and_stays_immune_as_long_as_the_world_s_own_values_say()
+    public void Gorm_is_slowed_as_long_and_as_much_as_the_world_s_own_values_say()
     {
-        // Other values than the standard ones, the stagger also unlike the stun of a ghoul: the world must take each of them.
+        // Other values than the standard ones: the world must take each of them.
+        var own = NoAttacks with
+        {
+            StatusEffects = NoAttacks.StatusEffects with { Stun = Values with { Seconds = 0.5f, GormSlow = 0.5f } },
+        };
+        var ticks = Stun.DurationTicks(own.StatusEffects.Stun);
+        Assert.NotEqual(StunTicks, ticks);
+
+        var (world, gorm) = WalkingGorm(own);
+        var full = Balance.Default.Gorm.Speed * Dt;
+        Stunned(world, gorm);
+
+        Assert.All(Steps(world, gorm, ticks), step => Assert.Equal(full * 0.5f, step, 0.0001f));
+        Assert.Equal(full, Step(world, gorm), 0.0001f);
+    }
+
+    [Fact]
+    public void A_second_stun_on_gorm_takes_hold_and_starts_its_time_anew()
+    {
+        var (world, gorm) = WalkingGorm(NoAttacks);
+        Stunned(world, gorm);
+        Ticks(world, StunTicks - 1);
+
+        Stunned(world, gorm);
+        Assert.Contains(new StatusApplied(gorm.Id, StatusKind.Stun, world.Player.Id), world.Events);
+        Assert.False(gorm.Status.IsImmuneTo(StatusKind.Stun));
+
+        Ticks(world, StunTicks - 1);
+        Assert.True(gorm.Status.Has(StatusKind.Stun));
+        Assert.Contains(new StatusEnded(gorm.Id, StatusKind.Stun), Ticks(world, 1));
+    }
+
+    [Theory]
+    [InlineData(0.2f, 0.2f, 0.8f)] // the standard values: the two do not add up to 0.6
+    [InlineData(0.25f, 0.5f, 0.5f)] // the chill is the stronger one
+    [InlineData(0.5f, 0.25f, 0.5f)] // the stun is the stronger one
+    public void A_gorm_stunned_and_chilled_at_once_is_slowed_by_the_stronger_effect_alone(float stunSlow, float chillSlow, float pace)
+    {
         var own = NoAttacks with
         {
             StatusEffects = NoAttacks.StatusEffects with
             {
-                Stun = Values with { Seconds = 1f, GormStaggerSeconds = 0.5f, GormImmuneSeconds = 2f },
+                Stun = Values with { GormSlow = stunSlow },
+                GraveChill = NoAttacks.StatusEffects.GraveChill with { GormSlow = chillSlow },
             },
         };
-        var stagger = Stun.GormStaggerTicks(own.StatusEffects.Stun);
-        var immune = Stun.GormImmuneTicks(own.StatusEffects.Stun);
-        Assert.NotEqual(StaggerTicks, stagger);
-        Assert.NotEqual(Stun.DurationTicks(own.StatusEffects.Stun), stagger);
-        Assert.NotEqual(ImmuneTicks, immune);
-
-        var world = GormHallWorld(balance: own);
-        EnterGormHall(world);
-        var gorm = world.Gorm!;
+        var (world, gorm) = WalkingGorm(own);
         Stunned(world, gorm);
-
-        Ticks(world, stagger - 1);
-        Assert.True(gorm.Status.Has(StatusKind.Stun));
-        Assert.Contains(new StatusEnded(gorm.Id, StatusKind.Stun), Ticks(world, 1));
-
-        Ticks(world, immune - 1);
-        Assert.False(world.ApplyStatus(gorm, StatusKind.Stun, world.Player));
-        Ticks(world, 1);
-        Stunned(world, gorm);
-    }
-
-    [Fact]
-    public void A_second_stun_on_gorm_while_he_is_immune_does_nothing_and_reports_nothing()
-    {
-        var world = GormHallWorld(balance: NoAttacks);
-        EnterGormHall(world);
-        var gorm = world.Gorm!;
-        Stunned(world, gorm);
-
-        // During the stagger: it does not stretch it.
-        Ticks(world, StaggerTicks - 1);
-        Assert.False(world.ApplyStatus(gorm, StatusKind.Stun, world.Player));
-        Assert.DoesNotContain(world.Events, e => e is StatusApplied);
-        Assert.Contains(new StatusEnded(gorm.Id, StatusKind.Stun), Ticks(world, 1));
-
-        // After the stagger, to the last immune tick: no stun, no event, and he walks on.
-        Ticks(world, ImmuneTicks - 1);
-        Assert.False(world.ApplyStatus(gorm, StatusKind.Stun, world.Player));
-        Assert.DoesNotContain(world.Events, e => e is StatusApplied);
-        Assert.False(gorm.Status.Has(StatusKind.Stun));
-        Assert.Equal(Balance.Default.Gorm.Speed * Dt, Step(world, gorm), 0.0001f);
-
-        // Once the immunity is over a stun takes hold again, with its event, and he staggers once more.
-        Stunned(world, gorm);
-        Assert.Contains(new StatusApplied(gorm.Id, StatusKind.Stun, world.Player.Id), world.Events);
-        Assert.Equal(0f, Step(world, gorm));
-    }
-
-    [Fact]
-    public void Gorm_immune_to_stuns_still_takes_other_effects()
-    {
-        var world = GormHallWorld(balance: NoAttacks);
-        EnterGormHall(world);
-        var gorm = world.Gorm!;
-        Stunned(world, gorm);
-        Ticks(world, 1);
-
         Assert.True(world.ApplyStatus(gorm, StatusKind.GraveChill, world.Player));
-        Assert.True(gorm.Status.Has(StatusKind.GraveChill));
+
+        Assert.All(Steps(world, gorm, Second / 2), step => Assert.Equal(Balance.Default.Gorm.Speed * Dt * pace, step, 0.0001f));
+    }
+
+    [Fact]
+    public void A_stunned_gorm_in_phase_2_walks_slower_by_the_same_share()
+    {
+        // Phase 2 opens with a charge: that too is switched off here.
+        var (world, gorm) = WalkingGorm(NoAttacks with { Gorm = NoAttacks.Gorm with { ChargeRange = 0f } });
+        gorm.TakeDamage(gorm.MaxHealth - (gorm.MaxHealth / 2), new List<GameEvent>());
+        gorm.BeginPhase2(new List<GameEvent>());
+        Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, _ => gorm.State == GormState.Walking), "He never stopped roaring.");
+        var full = Balance.Default.Gorm.Speed * Balance.Default.Gorm.Phase2SpeedUp * Dt;
+        Assert.Equal(full, Step(world, gorm), 0.0001f);
+
+        Stunned(world, gorm);
+        Assert.All(Steps(world, gorm, Second / 2), step => Assert.Equal(full * SlowedPace, step, 0.0001f));
+    }
+
+    /// <summary>
+    /// What a Gorm in phase 2 does from his first wind-up on until he walks again, tick by tick - with a stun before every
+    /// tick of it if <paramref name="stunned"/>.
+    /// </summary>
+    private static List<(GormState State, Vector3 Position)> FirstAttack(Balance balance, bool stunned)
+    {
+        var (world, gorm) = WalkingGorm(balance);
+        gorm.TakeDamage(gorm.MaxHealth - (gorm.MaxHealth / 2), new List<GameEvent>());
+        gorm.BeginPhase2(new List<GameEvent>());
+        Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is GormWindUp)), "He never wound up.");
+
+        var trace = new List<(GormState, Vector3)>();
+        for (var tick = 0; tick < 10 * Second && gorm.State != GormState.Walking; tick++)
+        {
+            if (stunned)
+            {
+                Stunned(world, gorm);
+            }
+
+            world.Tick(PlayerInput.None);
+            trace.Add((gorm.State, gorm.Position));
+        }
+
+        Assert.Equal(GormState.Walking, gorm.State);
+        return trace;
+    }
+
+    [Theory]
+    [InlineData(100f, 0f, 0f)] // hammer or swing
+    [InlineData(0f, 100f, 0f)] // hook throw
+    [InlineData(0f, 0f, 100f)] // charge
+    public void A_gorm_kept_stunned_announces_attacks_and_charges_as_fast_as_one_free(float near, float far, float charge)
+    {
+        var balance = Tough with { Gorm = Tough.Gorm with { NearRange = near, FarRange = far, ChargeRange = charge } };
+
+        var free = FirstAttack(balance, stunned: false);
+        var stunned = FirstAttack(balance, stunned: true);
+
+        Assert.Contains(free, step => step.State is GormState.Slamming or GormState.Swinging or GormState.Throwing or GormState.Charging);
+        Assert.Equal(free, stunned);
     }
 
     [Fact]

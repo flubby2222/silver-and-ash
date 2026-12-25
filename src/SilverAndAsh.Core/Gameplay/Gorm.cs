@@ -92,7 +92,7 @@ public sealed partial class Gorm : IEnemy
     public const float StepLength = 2f;
 
     private readonly GormBalance _gorm;
-    private readonly GraveChillBalance _chill;
+    private readonly StatusEffectsBalance _effects;
     private readonly EnemySteering _steering;
     private readonly Random _random;
     private Level? _paths;
@@ -146,7 +146,7 @@ public sealed partial class Gorm : IEnemy
 
         balance ??= Balance.Default;
         _gorm = balance.Gorm;
-        _chill = balance.StatusEffects.GraveChill;
+        _effects = balance.StatusEffects;
         _steering = new EnemySteering(
             BodySizes.Gorm.Radius, BodySizes.Gorm.Height, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_gorm.RepathTime));
@@ -296,11 +296,14 @@ public sealed partial class Gorm : IEnemy
 
     public CylinderBody Body => new(Position, BodySizes.Gorm.Radius, BodySizes.Gorm.Height);
 
+    /// <summary>While he roars into phase 2 nothing gets through to him (issue #1584).</summary>
+    public bool Deflects => !IsDead && State == GormState.Roaring;
+
     public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(damage);
         ArgumentNullException.ThrowIfNull(events);
-        if (IsDead)
+        if (IsDead || Deflects)
         {
             return 0;
         }
@@ -343,12 +346,14 @@ public sealed partial class Gorm : IEnemy
         }
 
         IsInPhase2 = true;
+        _brokenOffHead = _struckHead;
         Shockwave = null;
         Hook = null;
         HookAim = null;
         LyingHook = null;
         Attack = null;
         Begin(GormState.Roaring, _gorm.RoarTime);
+        Status.Clear(Id, events);   // he roars every effect off (issue #1584)
         _openingCharge = true;
         events.Add(new GormRoared(Id) { Place = Position });
     }
@@ -376,13 +381,14 @@ public sealed partial class Gorm : IEnemy
 
         // Online co-op rule 1: the nearest of THE living players.
         var target = EnemySteering.NearestLiving(players, Position);
+        RememberStruckHead();
         DropStones(players, events);
         CoolCharge();
         RunCrashWave(level, players, events);
         switch (State)
         {
             case GormState.Walking:
-                WalkUnlessStaggering(level, target, obstacles, events);
+                Walk(level, target, obstacles, events);
                 break;
 
             case GormState.WindingUp:
@@ -518,7 +524,7 @@ public sealed partial class Gorm : IEnemy
     // noticing like EnemySteering.CanSee (the ghoul's and the bat's) - he always knows where the players are, there is
     // no sight range - so it starts at the hand that throws, not at his eyes, and ends at the body the hook catches.
     private bool IsInSight(Level level, Vector3 feet) =>
-        LineOfSight.IsClear(level, Hand, feet + new Vector3(0f, BodySizes.Player.Height / 2f, 0f));
+        LineOfSight.IsClearForShots(level, Hand, feet + new Vector3(0f, BodySizes.Player.Height / 2f, 0f));
 
     // Issue #437: chasing a player for long without an attack, he throws anyway - even right after a throw. The count
     // waits at its end while the target is out of sight or reach, and the warning (ChaseWarning) goes on meanwhile.
@@ -591,19 +597,6 @@ public sealed partial class Gorm : IEnemy
         level.Solids.Any(solid => !(solid is Column column && _wear?.IsBroken(column) == true)
             && solid.Covers(new Vector2(x, z), 0f, 0f));
 
-    // Issue #509: a stun only makes him stagger - while it lasts he stands and starts no attack. It reaches him only
-    // here, while he walks: a wind-up, an attack and a pause go on as if nothing had happened.
-    private void WalkUnlessStaggering(Level level, Player? target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
-    {
-        if (Stun.Holds(Status))
-        {
-            Stand(level, obstacles);
-            return;
-        }
-
-        Walk(level, target, obstacles, events);
-    }
-
     // Walking: close enough for an attack? Otherwise on towards the target (stopping close in front of them).
     private void Walk(Level level, Player? target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
@@ -654,9 +647,9 @@ public sealed partial class Gorm : IEnemy
             return;
         }
 
-        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.Gorm.Radius));
+        FaceTowards(_steering.PastSolids(level, Position, point));
         var before = Position;
-        var speed = (IsInPhase2 ? _gorm.Speed * _gorm.Phase2SpeedUp : _gorm.Speed) * GraveChill.Pace(Status, _chill);
+        var speed = (IsInPhase2 ? _gorm.Speed * _gorm.Phase2SpeedUp : _gorm.Speed) * GormPace.Of(Status, _effects);
         Move(level, Facing * speed, obstacles);
         CountSteps(before, events);
     }
@@ -909,7 +902,7 @@ public sealed partial class Gorm : IEnemy
             return;
         }
 
-        if (!LineOfSight.IsClear(level, from, to) || _hookTravelled >= _gorm.FarRange + 3f)
+        if (!LineOfSight.IsClearForShots(level, from, to) || _hookTravelled >= _gorm.FarRange + 3f)
         {
             events.Add(new HookStopped(to));
             Hook = null;
@@ -941,9 +934,9 @@ public sealed partial class Gorm : IEnemy
     // Straight at the target if nothing is in the way, otherwise along the smoothed path of the grid search.
     private Vector3? NextPoint(Level level, Player target)
     {
-        // With chests as walls. He never stands in a chest's cell himself (his body and the chest's are too wide for
-        // that), so the search can always start.
-        var ways = _paths ?? level;
+        // With chests and props as walls - unless he stands in such a cell himself (a prop may leave him room there), where
+        // a search could not even start.
+        var ways = _paths is { } paths && !paths.CellAt(Position).IsSolid ? paths : level;
         return _steering.NextPoint(ways, ways, Position, target.Position);
     }
 

@@ -215,6 +215,7 @@ public sealed partial class GameWorld
     // hidden wave, the next one comes out instead once all that came out before are dead (today there is only one).
     private void ClearRooms()
     {
+        LayGormDown();
         foreach (var room in _rooms.Where(room => room.IsSealed))
         {
             var released = room.Waves.Take(room.WavesReleased).SelectMany(wave => wave);

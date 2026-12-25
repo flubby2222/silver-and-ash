@@ -251,6 +251,48 @@ public class TeleporterTests
         Assert.Equal(Ground(world.Teleporters[0].Position), Ground(world.Player.Position));
     }
 
+    // ---- Issue #1575: what a teleporter shows ----
+
+    [Fact]
+    public void A_teleporter_is_dormant_until_found_active_once_found_and_in_use_while_a_player_stands_on_it()
+    {
+        var world = HallWorld();
+        Assert.All(world.Teleporters, teleporter => Assert.Equal(TeleporterState.Dormant, world.StateOf(teleporter)));
+
+        var onSecond = OnSecondTeleporter();
+
+        Assert.Equal(TeleporterState.Active, onSecond.StateOf(onSecond.Teleporters[0]));
+        Assert.Equal(TeleporterState.InUse, onSecond.StateOf(onSecond.Teleporters[1]));
+        Assert.Equal(TeleporterState.Dormant, onSecond.StateOf(onSecond.Teleporters[2]));
+
+        onSecond.Tick(PlayerInput.None with { TeleportTo = 0 });
+
+        Assert.Equal(TeleporterState.InUse, onSecond.StateOf(onSecond.Teleporters[0]));
+        Assert.Equal(TeleporterState.Active, onSecond.StateOf(onSecond.Teleporters[1]));
+    }
+
+    [Fact]
+    public void A_dead_player_does_not_use_a_teleporter()
+    {
+        var world = OnSecondTeleporter();
+
+        world.Player.TakeDamage(10_000, []);
+
+        Assert.Equal(TeleporterState.Active, world.StateOf(world.Teleporters[1]));
+    }
+
+    [Fact]
+    public void A_teleporter_in_a_sealed_room_is_not_in_use_until_the_fight_is_over()
+    {
+        var world = InSealedRoom();
+        Assert.Equal(TeleporterState.Active, world.StateOf(world.Teleporters[1]));
+
+        world.Ghouls[0].TakeDamage(10_000, []);
+        Run(world, PlayerInput.None, 60, () => !world.Rooms[1].IsSealed);
+
+        Assert.Equal(TeleporterState.InUse, world.StateOf(world.Teleporters[1]));
+    }
+
     // ---- Issue #480 ----
 
     [Fact]

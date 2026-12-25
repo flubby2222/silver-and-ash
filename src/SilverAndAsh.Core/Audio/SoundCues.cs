@@ -341,6 +341,18 @@ public enum SoundKind
     /// (1.20 s) - a soft crystal strike with a dull thump beneath it.
     /// </summary>
     TeleporterArrival,
+
+    /// <summary>
+    /// The announcement of the crypt warden's light ring (issue #1608, variant A of issue #1332): the lantern glow swells and
+    /// is at its peak when the ring goes out (<see cref="SoundBoard.RingWarningPeakSeconds"/>). Breaks off with the announcement.
+    /// </summary>
+    CryptWardenRingWindUp,
+
+    /// <summary>The light ring goes out of the crypt warden's lantern (issue #1608).</summary>
+    CryptWardenRingRelease,
+
+    /// <summary>The ring gave another enemy health back (issue #1608): a little after the release (<see cref="SoundBoard.FollowUpDelaySeconds"/>).</summary>
+    CryptWardenRingHeal,
 }
 
 /// <summary>
@@ -626,12 +638,16 @@ public static class SoundBoard
         // Issue #820: a thrown knife is heard where it sticks, and (issue #822) where it glances off stone.
         Sound<KnifeStuck>(table, StuckKind);
         Sound<KnifeRicocheted>(table, RicochetKind);
+        Sound<AttackDeflected>(table, DeflectKind);
 
         // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
         // the arrival where they land (each event has its own place).
         Sound<TeleporterUnlocked>(table, SoundKind.TeleporterUnlocked);
         Sound<PlayerTeleported>(table, SoundKind.TeleporterDeparture);
         Sound<PlayerArrived>(table, SoundKind.TeleporterArrival);
+        Sound<CryptWardenRingWindUp>(table, SoundKind.CryptWardenRingWindUp);
+        Sound<CryptWardenRingReleased>(table, SoundKind.CryptWardenRingRelease);
+        Sound<CryptWardenRingHealed>(table, SoundKind.CryptWardenRingHeal);
 
         return table.ToImmutableDictionary();
     }
@@ -690,6 +706,11 @@ public static class SoundBoard
         }.ToImmutableDictionary();
 
     private static SoundKind? RicochetKind(KnifeRicocheted ricochet) => Lookup(RicochetKinds, ricochet.Weapon);
+
+    // The scraping glance off stone also for an attack bouncing off a body (issue #1584); a knife's ricochet already
+    // sounds it.
+    private static SoundKind? DeflectKind(AttackDeflected off) =>
+        off.Weapon == WeaponKind.ThrowingKnives ? null : SoundKind.KnifeStoneHit;
 
     private static SoundKind? StuckKind(KnifeStuck stuck) => Lookup(StuckKinds, (stuck.Weapon, stuck.TargetId is not null));
 
@@ -840,13 +861,35 @@ public static class SoundBoard
     /// <summary>
     /// The sounds that wait before they play (issue #1333): a skill point does not play with the level up but when its sound
     /// has ended. A kind without an entry plays in the tick of its event. Of several events of one kind within the wait only
-    /// the last counts, so a jump over several levels gives one sequence, not a pile of sounds.
+    /// the last counts, so a jump over several levels gives one sequence, not a pile of sounds - except for the kinds of
+    /// <see cref="StackingFollowUps"/>.
     /// </summary>
     public static ImmutableDictionary<SoundKind, float> FollowUpDelaySeconds { get; } =
         new Dictionary<SoundKind, float>
         {
             [SoundKind.SkillPoint] = LevelUpSoundSeconds,
+            [SoundKind.CryptWardenRingHeal] = RingHealDelaySeconds,
         }.ToImmutableDictionary();
+
+    /// <summary>
+    /// The waiting sounds of which a later event does not take the place of an earlier one (issue #1608): two rings each keep
+    /// their own announcement and their own healing. Those of one tick still play once, the loudest.
+    /// </summary>
+    public static ImmutableHashSet<SoundKind> StackingFollowUps { get; } = [SoundKind.CryptWardenRingWindUp, SoundKind.CryptWardenRingHeal];
+
+    /// <summary>How long after the release the healing sounds (issue #1608): as in the accepted sequence of the listening test of #1332.</summary>
+    public const float RingHealDelaySeconds = 0.45f;
+
+    /// <summary>
+    /// Where in the announcement file of the light ring its swell is at its peak (issue #1608, variant A): 1.2 s. The
+    /// announcement in the game is longer (<see cref="CryptWardenBalance.RingWindUpTime"/>), so the sound starts late enough for
+    /// the peak to fall on the release ("a warning is a clock", audio bible).
+    /// </summary>
+    public const float RingWarningPeakSeconds = 1.2f;
+
+    /// <summary>How many ticks the announcement sound waits, for a ring that goes out <paramref name="ticksToRelease"/> ticks after it starts.</summary>
+    public static int RingWarningDelayTicks(int ticksToRelease) =>
+        Math.Max(0, ticksToRelease - SimulationClock.SecondsToTicks(RingWarningPeakSeconds));
 
     /// <summary>How many ticks the sound of <paramref name="kind"/> waits after its event (<see cref="FollowUpDelaySeconds"/>), rounded up so it never overlaps; 0 plays at once.</summary>
     public static int FollowUpDelayTicks(SoundKind kind) =>
@@ -933,6 +976,11 @@ public sealed class SoundCues
     // stands still with the world (PlayingChargeFiles).
     private SoundCue? _reveal;
 
+    // The announcement of a light ring that plays (issue #1608) and the crypt wardens it stands for: one voice, so a later
+    // one starts it anew. Stopped when the last of them breaks off; left to ring out when its ring goes out.
+    private SoundCue? _ringWarning;
+    private readonly HashSet<int> _ringWarners = [];
+
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
 
@@ -981,14 +1029,30 @@ public sealed class SoundCues
     }
 
     /// <summary>
+    /// The same with the events as this player hears them: the hits of the axe with its impact (<see cref="HeldBlows"/>, issue #1541).
+    /// <paramref name="blows"/> has read the last tick of <paramref name="world"/>.
+    /// </summary>
+    public IReadOnlyList<SoundCue> For(GameWorld world, HeldBlows blows, SoundPack pack, SoundListener listener)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(blows);
+        return world.Ticks == _tick ? [] : Placed(blows.Heard, pack, listener, world.Balance.Hearing, world.Ticks, blows.SilentSwing);
+    }
+
+    /// <summary>
     /// The charge sounds that play and have not yet reached their end mark (issue #776): the game holds them while the
-    /// world stands still (menu, lost focus), so their thump still falls on the full charge.
+    /// world stands still (menu, lost focus), so their thump still falls on the full charge. The reveal of a chest and the
+    /// announcement of a light ring (issue #1608) stand with the world in the same way.
     /// </summary>
     public IReadOnlyList<string> PlayingChargeFiles =>
         _charges.Values.Where(charge => charge.File is not null).Select(charge => charge.File!)
-            .Concat(_reveal is { } reveal ? [reveal.File] : []).ToList();
+            .Concat(_reveal is { } reveal ? [reveal.File] : [])
+            .Concat(_ringWarning is { } warning ? [warning.File] : []).ToList();
 
-    /// <summary>Stops every charge sound and every reload sound that plays (a new run replaces the world it belonged to) and forgets the plans.</summary>
+    /// <summary>
+    /// Stops every charge sound, reload sound, chest reveal and ring announcement that plays (a new run replaces the world it
+    /// belonged to) and forgets the plans.
+    /// </summary>
     public IReadOnlyList<SoundCue> StopCharges()
     {
         _followUps.Clear();
@@ -999,6 +1063,9 @@ public sealed class SoundCues
             cues.Add(reveal with { Volume = 0f, Stop = true });
             _reveal = null;
         }
+
+        StopRingWarning(cues);
+        _ringWarners.Clear();
 
         foreach (var playerId in _charges.Keys.ToList())
         {
@@ -1014,14 +1081,14 @@ public sealed class SoundCues
     }
 
     private List<SoundCue> Placed(
-        IEnumerable<GameEvent> events, SoundPack pack, SoundListener listener, HearingBalance hearing, long tick)
+        IEnumerable<GameEvent> events, SoundPack pack, SoundListener listener, HearingBalance hearing, long tick, GameEvent? silent = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(hearing);
         return Cues(
             events.Where(gameEvent => SoundBoard.IsInEarshot(gameEvent, listener.Ears)),
             pack,
-            gameEvent => Hearing.MixFor(gameEvent, listener, hearing),
+            gameEvent => ReferenceEquals(gameEvent, silent) ? default : Hearing.MixFor(gameEvent, listener, hearing),
             tick);
     }
 
@@ -1036,8 +1103,12 @@ public sealed class SoundCues
         var mixes = new Dictionary<SoundKind, SoundMix>();
         var kinds = new List<SoundKind>();
         var tick = events.ToList();
+        var cues = new List<SoundCue>();
         foreach (var gameEvent in tick)
         {
+            // In the order of the tick (issue #1608): a ring that breaks off takes back only what was planned before it, so
+            // the announcement it starts anew in the same tick stays.
+            EndRingWarning(gameEvent, cues);
             if (SoundBoard.KindFor(gameEvent) is not { } kind || SoundBoard.IsReplacedIn(gameEvent, tick, pack))
             {
                 continue;
@@ -1050,7 +1121,7 @@ public sealed class SoundCues
             }
 
             PushWaitingBehind(kind, now);
-            if (PlanFollowUp(kind, mix, now))
+            if (PlanFollowUp(gameEvent, kind, mix, now))
             {
                 continue;
             }
@@ -1075,7 +1146,6 @@ public sealed class SoundCues
             }
         }
 
-        var cues = new List<SoundCue>();
         var setsPlayed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var kind in kinds)
         {
@@ -1127,20 +1197,28 @@ public sealed class SoundCues
     }
 
     /// <summary>
-    /// Plans <paramref name="kind"/> for later if it has a wait (<see cref="SoundBoard.FollowUpDelaySeconds"/>, issue #1333)
-    /// and returns true then; one that is already planned moves to the new time, so there is never more than one. Out of earshot (no volume) it is never planned.
+    /// Plans <paramref name="kind"/> for later if it has a wait and returns true then. The wait is the kind's
+    /// (<see cref="SoundBoard.FollowUpDelaySeconds"/>, issue #1333); that of a ring's announcement comes from when its ring goes
+    /// out (<see cref="SoundBoard.RingWarningDelayTicks"/>, issue #1608), and it is planned even without one, so that it can be
+    /// broken off. A kind already planned moves to the new time, so there is never more than one, unless it is one of
+    /// <see cref="SoundBoard.StackingFollowUps"/>. Out of earshot (no volume) it is never planned.
     /// </summary>
-    private bool PlanFollowUp(SoundKind kind, SoundMix mix, long now)
+    private bool PlanFollowUp(GameEvent gameEvent, SoundKind kind, SoundMix mix, long now)
     {
-        var delay = SoundBoard.FollowUpDelayTicks(kind);
-        if (delay == 0)
+        var ring = gameEvent as CryptWardenRingWindUp;
+        var delay = ring is null ? SoundBoard.FollowUpDelayTicks(kind) : SoundBoard.RingWarningDelayTicks(ring.TicksToRelease);
+        if (ring is null && delay == 0)
         {
             return false;
         }
 
         // A level up that comes while the point waits starts its own sound: the one point sound moves back behind it.
-        _followUps.RemoveAll(pending => pending.Kind == kind);
-        _followUps.Add(new PendingFollowUp(kind, now + delay, mix));
+        if (!SoundBoard.StackingFollowUps.Contains(kind))
+        {
+            _followUps.RemoveAll(pending => pending.Kind == kind);
+        }
+
+        _followUps.Add(new PendingFollowUp(kind, now + delay, mix, ring?.WardenId));
         return true;
     }
 
@@ -1165,23 +1243,71 @@ public sealed class SoundCues
         }
     }
 
-    /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come, in the order they were planned.</summary>
+    /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come: one per kind, the loudest, in the order they were planned.</summary>
     private void AddDueFollowUps(SoundPack pack, List<SoundCue> cues)
     {
-        foreach (var pending in _followUps.Where(pending => _tick >= pending.DueTick).ToList())
+        var due = _followUps.Where(pending => _tick >= pending.DueTick).ToList();
+        _followUps.RemoveAll(pending => _tick >= pending.DueTick);
+        foreach (var sameKind in due.GroupBy(pending => pending.Kind))
         {
-            _followUps.Remove(pending);
-            var files = pack.Variants(pending.Kind);
-            if (!files.IsEmpty)
+            var files = pack.Variants(sameKind.Key);
+            if (files.IsEmpty)
             {
-                cues.Add(new SoundCue(
-                    pending.Kind, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.SoundVolume * pending.Mix.Volume, pending.Mix.Pan));
+                continue;
+            }
+
+            var mix = sameKind.MaxBy(pending => pending.Mix.Volume).Mix;
+            var cue = new SoundCue(
+                sameKind.Key, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.SoundVolume * mix.Volume, mix.Pan);
+            cues.Add(cue);
+            if (sameKind.Key == SoundKind.CryptWardenRingWindUp)
+            {
+                // The one voice starts anew, but the ones it rang for already still announce: it stands for them too.
+                _ringWarning = cue;
+                _ringWarners.UnionWith(sameKind.Select(pending => pending.WardenId!.Value));
             }
         }
     }
 
-    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays.</summary>
-    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix);
+    /// <summary>
+    /// The end of a ring announcement (issue #1608), if <paramref name="gameEvent"/> is one. A warden that breaks off (stun,
+    /// lost target) or dies takes its announcement with it: a waiting one is dropped, a playing one stopped once no warden
+    /// it stands for still announces. A ring that goes out leaves the sound to ring out.
+    /// </summary>
+    private void EndRingWarning(GameEvent gameEvent, List<SoundCue> cues)
+    {
+        switch (gameEvent)
+        {
+            case CryptWardenRingBroken broken when ForgetRingWarner(broken.WardenId):
+                StopRingWarning(cues);
+                break;
+            case CryptWardenDied died when ForgetRingWarner(died.WardenId):
+                StopRingWarning(cues);
+                break;
+            case CryptWardenRingReleased released when ForgetRingWarner(released.WardenId):
+                _ringWarning = null;
+                break;
+        }
+    }
+
+    // Drops what waits for warden `wardenId` and takes it off the announcement that plays. True if it was the last one of those.
+    private bool ForgetRingWarner(int wardenId)
+    {
+        _followUps.RemoveAll(pending => pending.WardenId == wardenId);
+        return _ringWarners.Remove(wardenId) && _ringWarners.Count == 0;
+    }
+
+    private void StopRingWarning(List<SoundCue> cues)
+    {
+        if (_ringWarning is { } warning)
+        {
+            cues.Add(warning with { Volume = 0f, Stop = true });
+            _ringWarning = null;
+        }
+    }
+
+    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays; <paramref name="WardenId"/> the crypt warden whose ring announcement it is (issue #1608), if it is one.</summary>
+    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix, int? WardenId);
 
     /// <summary>
     /// The charge sounds (<see cref="SoundBoard.ChargeKinds"/>, issue #776): a <see cref="MeleeChargeStarted"/> plans
@@ -1207,6 +1333,9 @@ public sealed class SoundCues
                 case MeleeChargeStalled stalled:
                     // The charge stays short of full in this hold: no thump may say "full".
                     EndCharge(stalled.PlayerId, cues);
+                    break;
+                case MeleeChargeDropped dropped:
+                    EndCharge(dropped.PlayerId, cues);
                     break;
                 case PlayerDied died:
                     EndCharge(died.PlayerId, cues);

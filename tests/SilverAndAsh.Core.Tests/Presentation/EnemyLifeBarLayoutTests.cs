@@ -19,8 +19,8 @@ public class EnemyLifeBarLayoutTests
 
     private static Vector3 Forward => Vector3.UnitZ;
 
-    private static IReadOnlyList<EnemyLifeBar> Bars(GameWorld world, bool ordinaryBarsOn = true) =>
-        EnemyLifeBarLayout.Of(world, world.Player.EyePosition, Forward, ordinaryBarsOn);
+    private static IReadOnlyList<EnemyLifeBar> Bars(GameWorld world, bool barsOn = true) =>
+        EnemyLifeBarLayout.Of(world, world.Player.EyePosition, Forward, barsOn);
 
     // ---- The class of every kind and variant --------------------------------------------------------------------------
 
@@ -61,14 +61,20 @@ public class EnemyLifeBarLayoutTests
     [InlineData(EnemyClass.Normal, true, true)]
     [InlineData(EnemyClass.Normal, false, false)]
     [InlineData(EnemyClass.Elite, true, true)]
-    [InlineData(EnemyClass.Elite, false, true)]
+    [InlineData(EnemyClass.Elite, false, false)]
     [InlineData(EnemyClass.ElitePlus, true, true)]
-    [InlineData(EnemyClass.ElitePlus, false, true)]
+    [InlineData(EnemyClass.ElitePlus, false, false)]
     [InlineData(EnemyClass.Boss, true, false)]
     [InlineData(EnemyClass.Boss, false, false)]
-    public void Only_the_ordinary_bar_follows_the_setting_and_the_boss_never_shows_one(EnemyClass enemyClass, bool setting, bool shows)
+    public void Every_bar_follows_the_setting_and_the_boss_never_shows_one(EnemyClass enemyClass, bool setting, bool shows)
     {
         Assert.Equal(shows, EnemyLifeBarLayout.ShowsBar(enemyClass, setting));
+    }
+
+    [Fact]
+    public void With_the_setting_off_no_class_shows_a_bar()
+    {
+        Assert.All(Enum.GetValues<EnemyClass>(), enemyClass => Assert.False(EnemyLifeBarLayout.ShowsBar(enemyClass, barsOn: false)));
     }
 
     [Theory]
@@ -82,15 +88,17 @@ public class EnemyLifeBarLayoutTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void An_elite_ghoul_and_a_crypt_warden_have_a_bar_with_the_setting_on_or_off(bool setting)
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void An_elite_ghoul_and_a_crypt_warden_have_a_bar_only_with_the_setting_on(bool setting, int expected)
     {
         var elite = new GameWorld(LevelParser.Parse("P\n.\n.\nG"), 1, AllVariants);
         var warden = new GameWorld(LevelParser.Parse("P\n.\n.\n.").WithEnemies([], [], null, [(0, 3)]));
 
-        Assert.Equal(EnemyClass.Elite, Assert.Single(Bars(elite, setting)).Class);
-        Assert.Equal(EnemyClass.ElitePlus, Assert.Single(Bars(warden, setting)).Class);
+        Assert.Equal(EnemyClass.Elite, Assert.Single(elite.Enemies).Class);
+        Assert.Equal(EnemyClass.ElitePlus, Assert.Single(warden.Enemies).Class);
+        Assert.Equal(expected, Bars(elite, setting).Count);
+        Assert.Equal(expected, Bars(warden, setting).Count);
     }
 
     [Theory]

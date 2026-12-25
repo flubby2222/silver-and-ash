@@ -15,6 +15,7 @@ public sealed class CryptWardenReactions
     private readonly Dictionary<int, Vector3> _ways = [];
     private readonly Dictionary<int, (int Warden, Vector3 Belt)> _fallingLoot = [];
     private readonly Dictionary<int, (int Warden, Vector3 Belt)> _fallingPickups = [];
+    private HitStop? _hold;
 
     /// <summary>Reads one event of the tick. Only a weapon hit makes a reaction, not burning (issue #771).</summary>
     public void OnEvent(GameEvent gameEvent)
@@ -37,6 +38,7 @@ public sealed class CryptWardenReactions
     public void Update(HitStop hold)
     {
         ArgumentNullException.ThrowIfNull(hold);
+        _hold = hold;
         foreach (var (id, reaction) in _reactions.ToList())
         {
             _reactions[id] = reaction.After(hold.SecondsFor(id));
@@ -48,8 +50,37 @@ public sealed class CryptWardenReactions
         }
     }
 
-    /// <summary>The ticks of the picture since warden <paramref name="wardenId"/> died; null while he has not.</summary>
-    public float? SinceDeath(int wardenId) => _sinceDeath.TryGetValue(wardenId, out var ticks) ? ticks : null;
+    /// <summary>
+    /// The ticks of the picture since warden <paramref name="wardenId"/> died; null while he has not - also while he
+    /// <see cref="StillStands"/>, so that he is never drawn standing and falling at once.
+    /// </summary>
+    public float? SinceDeath(int wardenId) => !StillStands(wardenId) && _sinceDeath.TryGetValue(wardenId, out var ticks) ? ticks : null;
+
+    /// <summary>
+    /// The light (0..1) the circle of <paramref name="warden"/>'s announced ring has now: all of it while it announces -
+    /// also dead, as long as it <see cref="StillStands"/> -, flickering out after its death; 0: no circle.
+    /// </summary>
+    public float RingLight(CryptWarden warden)
+    {
+        ArgumentNullException.ThrowIfNull(warden);
+        if (warden.IsAnnouncingRing)
+        {
+            return 1f;
+        }
+
+        // Still winding up without announcing: it died in its announcement.
+        if (warden.State != CryptWardenState.WindingUpRing)
+        {
+            return 0f;
+        }
+
+        if (StillStands(warden.Id))
+        {
+            return 1f;
+        }
+
+        return SinceDeath(warden.Id) is { } ticks ? CryptWardenDeathLook.RingLight(ticks) : 0f;
+    }
 
     /// <summary>The way out of the stone of the dead warden <paramref name="wardenId"/>: <paramref name="work"/> is asked once.</summary>
     public Vector3 WayOf(int wardenId, Func<Vector3> work)
@@ -87,6 +118,16 @@ public sealed class CryptWardenReactions
         falling.TryGetValue(id, out var fall) && SinceDeath(fall.Warden) is { } ticks
             ? CryptWardenDeathLook.Fall(ticks, fall.Belt, at)
             : at;
+
+    /// <summary>True while warden <paramref name="wardenId"/> is dead but the blow that killed it has not arrived in the picture (<see cref="HitStop.Stand"/>).</summary>
+    public bool StillStands(int wardenId) => _hold?.Stands(wardenId) == true;
+
+    /// <summary>True while the eye of <paramref name="warden"/> is red: it draws back for its blow - also dead, as long as it <see cref="StillStands"/>.</summary>
+    public bool HasRedEye(CryptWarden warden)
+    {
+        ArgumentNullException.ThrowIfNull(warden);
+        return warden.IsAnnouncingBlow || (warden.State == CryptWardenState.WindingUp && StillStands(warden.Id));
+    }
 
     /// <summary>The reaction of the warden <paramref name="wardenId"/> now; none (all 0) if it was never hit.</summary>
     public HitReaction Of(int wardenId) => _reactions.GetValueOrDefault(wardenId);

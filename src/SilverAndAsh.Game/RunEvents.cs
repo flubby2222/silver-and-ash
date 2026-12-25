@@ -14,6 +14,7 @@ internal sealed class RunEvents
 {
     private readonly RunSession session;
     private readonly HudView? hud;
+    private bool worldStands;
 
     public RunEvents(RunSession session, HudView? hud)
     {
@@ -28,14 +29,12 @@ internal sealed class RunEvents
     // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
     public void Read(bool worldWentOn = true)
     {
+        worldStands = !worldWentOn;
         Music.Read(session.GameWorld);
+        var secondsToImpact = HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
+        ReadHits(secondsToImpact);
         foreach (var gameEvent in session.GameWorld.Events)
         {
-            session.DummyView.OnEvent(gameEvent, session.Player.Position);
-            session.GhoulView.OnEvent(gameEvent);
-            session.WardenReactions.OnEvent(gameEvent);
-            session.GormView.OnEvent(gameEvent);
-            session.BatView.OnEvent(gameEvent);
             session.ProjectileView.OnEvent(gameEvent);
             session.ThrownKnifeView.OnEvent(gameEvent);
             session.ImpactMarks.OnEvent(gameEvent);
@@ -43,12 +42,14 @@ internal sealed class RunEvents
             session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
             session.WeaponView.OnEvent(gameEvent);
-            session.HitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
-            session.HitShake.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+            session.HitStop.OnEvent(gameEvent, secondsToImpact);
+            session.HitShake.OnEvent(gameEvent, secondsToImpact);
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
+            session.HealSigns.OnEvent(gameEvent);
+            session.Notices.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
         }
@@ -66,6 +67,12 @@ internal sealed class RunEvents
         {
             session.BatView.Tick(session.GameWorld.Bats);
             session.GormView.Tick(session.GameWorld.Gorm);
+
+            // The healing signs of the crypt warden's ring count in ticks too (issue #1608).
+            session.HealSigns.Tick(session.GameWorld);
+
+            // The messages over the crosshair count in ticks too, and wait with the world.
+            session.Notices.Tick();
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
@@ -79,11 +86,33 @@ internal sealed class RunEvents
         }
     }
 
+    // The views of the enemies see a blow of the axe when its edge arrives, not in the tick of the swing (issue #1541).
+    private void ReadHits(float secondsToImpact)
+    {
+        session.HeldBlows.Read(session.GameWorld, secondsToImpact);
+        foreach (var enemyId in session.HeldBlows.Doomed)
+        {
+            session.HitStop.Stand(enemyId, secondsToImpact);
+            session.BatView.Doom(enemyId);
+        }
+
+        foreach (var gameEvent in session.HeldBlows.Shown)
+        {
+            session.DummyView.OnEvent(gameEvent, session.Player.Position);
+            session.GhoulView.OnEvent(gameEvent);
+            session.WardenReactions.OnEvent(gameEvent);
+            session.GormView.OnEvent(gameEvent);
+            session.BatView.OnEvent(gameEvent);
+        }
+    }
+
     public void UpdateViews(float frameSeconds)
     {
+        // In a menu the ticks to the impact stand still, so the axe on its way and what waits for it do as well (issue #1541).
+        var blowSeconds = session.HeldBlows.SecondsOnTheWay(frameSeconds, worldStands);
         session.DummyView.Update(frameSeconds);
-        session.HitStop.Step(frameSeconds);
-        session.HitShake.Step(frameSeconds);
+        session.HitStop.Step(blowSeconds);
+        session.HitShake.Step(blowSeconds);
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);
@@ -92,7 +121,7 @@ internal sealed class RunEvents
         session.ImpactMarks.Update(frameSeconds);
         session.StrikeView.Update(frameSeconds);
         session.WallBreakView.Update(frameSeconds);
-        session.WeaponView.Update(frameSeconds, session.Player, session.HitStop.WeaponSeconds);
+        session.WeaponView.Update(blowSeconds, session.Player, session.HitStop.WeaponSeconds);
         session.DamageFeedback.Update(frameSeconds);
         session.GroundQuake.Step(frameSeconds);
         session.UpdateRoar(frameSeconds);

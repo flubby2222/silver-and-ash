@@ -6,9 +6,10 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// Placeholder for the light ring of the crypt warden (issue #1332): a dashed circle of small boxes on the floor while it
-/// announces the ring, growing brighter until the ring goes out. The accepted effect (variant I) replaces it in a follow-up
-/// issue. A warden that dies while it announces lets the ring flicker out (issue #1546, <paramref name="reactions"/>).
+/// The announcement of the crypt warden's light ring (issue #1332): a dashed circle of small boxes on the floor, growing
+/// brighter until the ring goes out - the circle line of the accepted effect (variant I). What follows is drawn by
+/// <see cref="CryptWardenRingWaveView"/> (the wave of light) and <see cref="CryptWardenHealSignView"/> (the healed enemies).
+/// A warden that dies while it announces lets the circle flicker out (issue #1546, <see cref="CryptWardenReactions.RingLight"/>).
 /// Between BeginFigures and EndFigures; nothing for a warden that does not announce a ring.
 /// </summary>
 internal static class CryptWardenRingMarker
@@ -17,19 +18,11 @@ internal static class CryptWardenRingMarker
     private static readonly Color Faint = new(70, 64, 48, 255);
     private static readonly Color Bright = new(235, 215, 150, 255);
 
-    public static void Draw(IReadOnlyList<CryptWarden> wardens, CryptWardenReactions reactions)
+    public static void Draw(IEnumerable<CryptWarden> wardens, CryptWardenReactions reactions)
     {
-        foreach (var warden in wardens.Where(warden => warden.IsAnnouncingRing))
+        foreach (var warden in wardens)
         {
-            DrawRing(warden, 1f);
-        }
-
-        foreach (var warden in wardens.Where(warden => warden.IsDead && warden.State == CryptWardenState.WindingUpRing))
-        {
-            if (reactions.SinceDeath(warden.Id) is { } ticks && ticks < CryptWardenDeathLook.RingTicks)
-            {
-                DrawRing(warden, CryptWardenDeathLook.RingLight(ticks));
-            }
+            DrawRing(warden, reactions.RingLight(warden));
         }
     }
 

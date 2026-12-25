@@ -33,7 +33,10 @@ public sealed class RoomLightGrid
     /// <summary>True for a wall and for everything outside the level.</summary>
     public bool IsSolid(int x, int z) => x < 0 || z < 0 || x >= Width || z >= Depth || _solid[(z * Width) + x];
 
-    /// <summary>The numbers (in <see cref="Level.Lights"/>) of the lights that shine into cell (x, z), nearest and strongest first.</summary>
+    /// <summary>
+    /// The numbers (in <see cref="Level.Lights"/>) of the lights that shine into cell (x, z): all that reach it, in the
+    /// level's order; if more than <see cref="MostPerCell"/> do, those seen from it first, the strongest there before the rest.
+    /// </summary>
     public IReadOnlyList<int> LightsAt(int x, int z) => x < 0 || z < 0 || x >= Width || z >= Depth ? [] : _lights[(z * Width) + x];
 
     /// <summary>The grid of <paramref name="level"/> as it is now (a door opening makes a new level, so a new grid).</summary>
