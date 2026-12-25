@@ -192,6 +192,8 @@ hud-skillpoint-glow | ticks 1200 menu None ---IS | A ghoul shot dead brings a le
 inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every place of the bag taken (issue #348).
 inventory-items | ticks 1 menu None ---I- | The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).
 inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).
+inventory-card-weapon | ticks 1 menu None ---I- | The equipment page with the pointer on the rifle in the bag: its card beside the pointer (issue #1576).
+inventory-card-item | ticks 1 menu None ---I- | The equipment page with the pointer on the second line of the item list: the card of that item (issue #1576).
 map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
 map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
 map-doors | ticks 1 menu None ---I- | The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).
@@ -285,6 +287,7 @@ column-broken-10m | ticks 1 menu None ----- | The breaking column of the showroo
 showroom-stairs | ticks 1 menu None ----- | The spiral staircase in the showroom's hall from 5 m, looking up to its top: the staircase and its label under the 6 m ceiling, nothing through it (issue #727).
 showroom-boss-door | ticks 1 menu None ----- | The boss door of the showroom's section A from 4.5 m in front of its middle, looking at it 2.5 m up: the portal over two cells with its label (issue #599).
 equipment-rifle | ticks 1 menu None ----- | The rifle (Rare) lying in the showroom, 0.8 m away: "[F] Take Rifle (Rare)" in bone white (issues #317, #832).
+equipment-swap | ticks 1 menu None ----- | The rifle within reach with every place taken: "[F] Swap Pistol for Rifle (Rare)" and "[F] Swap" on its card (issue #1576).
 equipment-common | ticks 1 menu None ----- | Hunter's Boots (Common) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-rare | ticks 1 menu None ----- | Silver Rosary (Rare) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-epic | ticks 1 menu None ----- | Hunter's Eye (Epic) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).

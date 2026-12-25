@@ -530,6 +530,11 @@ public sealed partial class Player
             throw new ArgumentException($"{kind} is no melee weapon.", nameof(kind));
         }
 
+        if (MeleeCharge.IsCharging)
+        {
+            _events.Add(new MeleeChargeDropped(Id) { Place = EyePosition });
+        }
+
         var values = _balance.Melee(kind);
         Melee = kind;
         MeleeCooldown = wait ?? new Cooldown(values.Cooldown);
