@@ -33,8 +33,6 @@ public class WeaponPaletteTests
     // Nothing new goes in here; a weapon leaves the list as soon as its texture keeps the rule.
     private static readonly string[] NotYet =
     [
-        "blade_fist.glb", // 100 %, #1657
-        "blade_whole.glb", // 100 %, #1657
         "pistol.glb", // 11.5 %
         "pistol_drop.glb", // 11.5 %
         "club.glb", // 100 %
