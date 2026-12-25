@@ -55,6 +55,9 @@ public sealed record PhotoSetup(GameWorld World)
     /// </summary>
     public bool ShowsEnemyBars { get; init; }
 
+    /// <summary>True for a picture of the damage numbers (issue #343), which are off as delivered.</summary>
+    public bool ShowsDamageNumbers { get; init; }
+
     /// <summary>
     /// True for the model probe: the single target stands for a model a designer wants to see under game conditions.
     /// The game may draw it with another view than the placeholder.
