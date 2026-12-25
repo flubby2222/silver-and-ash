@@ -190,12 +190,31 @@ def wanddateien():
     return list(WANDDATEI)
 
 
+def stapeln(info, ppm, W, Hh, rand=1):
+    """Dichter als PB._packen: jedes Feld an die tiefste freie Stelle ueber den schon gelegten (Silhouette)."""
+    boxen = []
+    for key, b in info.items():
+        w, h = (2, 2) if b is None else (max(1, int(round(b[2] * ppm))), max(1, int(round(b[3] * ppm))))
+        boxen.append((max(w, h), min(w, h), key, b is not None and h > w))
+    boxen.sort(key=lambda b: (-b[1], -b[0], str(b[2])))
+    hoehe, lage = np.zeros(W, int), {}
+    for w, h, key, rot in boxen:
+        if w > W:
+            return None
+        y, x = min((int(hoehe[x:x + w + rand].max()), x) for x in range(W - w + 1))
+        if y + h > Hh:
+            return None
+        lage[key] = (x, y, w, h, rot)
+        hoehe[x:x + w + rand] = y + h + rand
+    return lage
+
+
 def rahmen_malen(netz, normalen, maler, reihe="Stein", schatten=True, ungeschattet=("kachel",), nahtfrei="front", halb=1.0,
                  hoch=3.5):
     """Wie kachel_bausteine.malen (#1517): 64 px/m ohne Verkleinern, die Wandflaeche bleibt am Rand der Zelle exakt."""
     felder, info = PB._felder(netz)
-    for W, Hh in GROESSEN:
-        lage = PB._packen(info, 64.0, W, Hh)
+    for (W, Hh), packer in [(g, PB._packen) for g in GROESSEN] + [(GROESSEN[-1], stapeln)]:
+        lage = packer(info, 64.0, W, Hh)
         if lage:
             break
     else:

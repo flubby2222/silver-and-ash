@@ -11,7 +11,7 @@ import numpy as np
 
 from tuer_werkzeug import PB, PX, TB, Vector, flach, heilen  # noqa: F401
 
-XC, R_IN, ANSATZ, FUSS = -0.5625, 1.4375, 2.0, 0.875        # Lauf wie in tools/models/door.py
+XC, R_IN, ANSATZ, FUSS = -0.5625, 1.4375, 2.0, 0.875        # Lauf der Formenlehre
 HOCH, STURZ = 3.5, 3.36
 FASE = 3 * PX
 BREIT = 0.125                                                # Bogensteine und Gewaende bis zur Zellgrenze
@@ -298,7 +298,7 @@ def maler_einzel(kachel, art):
 
 
 # ================================================================================================= Bossportal
-B_XC, B_ANSATZ, B_R = -1.5, 3.2, [3.1, 2.9, 2.7, 2.5]         # Masse aus boss_portal.py und Core/World/BossPortal.cs
+B_XC, B_ANSATZ, B_R = -1.5, 3.2, [3.1, 2.9, 2.7, 2.5]         # Masse wie in Core/World/BossPortal.cs
 B_TIEFE = [1.0, 0.85, 0.6, 0.35, 0.0]                         # Gewaende: Tiefen der Laeufe
 B_BOGEN = [1.0, 0.50, 0.30, 0.095, 0.0]                       # darueber: zurueckgesetzte Boegen
 B_HOCH, B_HALB = 6.0, 2.0

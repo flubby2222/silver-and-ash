@@ -46,6 +46,7 @@ public class GeneratorSourcesTests
         ["psx.py"] = "library",
         ["silhouetten.py"] = "sheet of pictures for judging",
         ["teleporter.py"] = "reads its own renders",
+        ["tuer_werkzeug.py"] = "library of door.py and boss_portal.py, which note the sources",
     };
 
     [Theory]
