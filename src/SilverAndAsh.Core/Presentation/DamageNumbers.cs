@@ -23,9 +23,10 @@ public enum DamageNumberKind
 /// standing at <paramref name="Anchor"/> in the world (just above its head, where it was when hit), <paramref name="Age"/>
 /// ticks old. <paramref name="Class"/> is null for a training dummy. <paramref name="Lane"/> counts the numbers of one
 /// enemy, so that two in a row stand side by side and not on each other; <paramref name="Push"/> is what a wide number
-/// stands further out than its lane, so that it does not touch its neighbour (<see cref="DamageNumbers.Spread"/>).
+/// stands further out than its lane, so that it does not touch its neighbour, and <paramref name="Placed"/> says that this
+/// is settled (<see cref="DamageNumbers.Spread"/>).
 /// </summary>
-public sealed record DamageNumber(int EnemyId, int Amount, DamageNumberKind Kind, Vector3 Anchor, EnemyClass? Class, int Age, int Lane, int Push = 0)
+public sealed record DamageNumber(int EnemyId, int Amount, DamageNumberKind Kind, Vector3 Anchor, EnemyClass? Class, int Age, int Lane, int Push = 0, bool Placed = false)
 {
     /// <summary>Picture pixels the number stands to the side of its enemy.</summary>
     public int SidePx => DamageNumbers.SideOf(Lane) + Push;
@@ -118,27 +119,34 @@ public sealed class DamageNumbers
     }
 
     /// <summary>
-    /// Places <paramref name="shown"/> (the oldest first, as <see cref="Visible"/> gives them) so that no two numbers of one
-    /// enemy touch: one that would reach into an older one moves further out to its own side, by the widths of both.
-    /// <paramref name="anchorX"/> is the picture column of a number's anchor, <paramref name="width"/> the width of a text
-    /// at an enlargement in the game's font. A number that has moved stays there, also when its neighbour is gone. Only the
-    /// place in the picture changes.
+    /// Gives every number of <paramref name="shown"/> (as <see cref="Visible"/> gives them) its place beside its enemy, the
+    /// first time it is drawn: one that would reach into an older number of the same enemy moves further out to its own
+    /// side, by the widths of both. <paramref name="anchorX"/> is the picture column of a number's anchor,
+    /// <paramref name="width"/> the width of a text at an enlargement in the game's font. The place then stays: a number
+    /// only goes with its anchor and upwards, also if two of them come close while the player moves. Only the place in the
+    /// picture changes.
     /// </summary>
     public IReadOnlyList<DamageNumber> Spread(IReadOnlyList<DamageNumber> shown, Func<DamageNumber, int> anchorX, Func<string, int, int> width)
     {
         ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(anchorX);
         ArgumentNullException.ThrowIfNull(width);
-        var placed = new List<DamageNumber>(shown.Count);
-        var taken = new List<Box>(shown.Count);
-        foreach (var number in shown.ToList())
+        var placed = shown.ToList();
+        var taken = new List<Box>(placed.Count);
+
+        // The settled ones first: a number that comes into view late gives way to all of them.
+        foreach (var index in Enumerable.Range(0, placed.Count).OrderBy(i => !placed[i].Placed))
         {
+            var number = placed[index];
             var wide = width(number.Amount.ToString(CultureInfo.InvariantCulture), number.Scale);
             var start = anchorX(number) + number.SidePx - (wide / 2);
-            var left = Clear(start, wide, number, taken);
-            var moved = left == start ? number : number with { Push = number.Push + left - start };
-            Keep(number, moved);
-            placed.Add(moved);
+            var left = number.Placed ? start : Clear(start, wide, number, taken);
+            if (!number.Placed)
+            {
+                placed[index] = number with { Push = left - start, Placed = true };
+                Keep(number, placed[index]);
+            }
+
             taken.Add(new Box(number.EnemyId, number.Amount, left, left + wide));
         }
 
