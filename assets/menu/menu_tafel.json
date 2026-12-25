@@ -1,0 +1,167 @@
+{
+ "image": "menu_tafel.png",
+ "scale": 1,
+ "notes": [
+  "x, y, w, h: Rechteck im Bild; dx, dy: linke obere Ecke relativ zum Anker, alles in Bildpunkten (Einheiten * scale).",
+  "crown_<b>: Anker = linke obere Ecke des Tafelrumpfs (Bogenansatz); foot_<b>: linke untere Ecke; waist_<b> fuellt dazwischen.",
+  "rivet_left / rivet_right: Anker = linke bzw. rechte Kante des Rumpfs auf der Hoehe der Niete.",
+  "rule: drei Stuecke, die Enden (ruleEnd) bleiben 1:1; Anker = linker Anfang, Mitte der Leiste.",
+  "life_full / life_empty: Anker = (Mitte, Bogenansatz) der Tafel; windows: Rechtecke der vier Fenster im Teil, rim: ihr Rahmen."
+ ],
+ "ruleEnd": 4,
+ "rim": 2.6,
+ "windows": [
+  [
+   2,
+   30,
+   35,
+   62
+  ],
+  [
+   36,
+   2,
+   35,
+   90
+  ],
+  [
+   70,
+   2,
+   35,
+   90
+  ],
+  [
+   104,
+   30,
+   35,
+   62
+  ]
+ ],
+ "parts": [
+  {
+   "name": "crown_240",
+   "x": 0,
+   "y": 0,
+   "w": 244,
+   "h": 174,
+   "dx": -2,
+   "dy": -162
+  },
+  {
+   "name": "waist_240",
+   "x": 762,
+   "y": 198,
+   "w": 244,
+   "h": 1,
+   "dx": -2,
+   "dy": 12
+  },
+  {
+   "name": "foot_240",
+   "x": 489,
+   "y": 175,
+   "w": 244,
+   "h": 14,
+   "dx": -2,
+   "dy": -12
+  },
+  {
+   "name": "crown_454",
+   "x": 0,
+   "y": 175,
+   "w": 458,
+   "h": 22,
+   "dx": -2,
+   "dy": -10
+  },
+  {
+   "name": "waist_454",
+   "x": 0,
+   "y": 213,
+   "w": 458,
+   "h": 1,
+   "dx": -2,
+   "dy": 12
+  },
+  {
+   "name": "foot_454",
+   "x": 734,
+   "y": 175,
+   "w": 458,
+   "h": 14,
+   "dx": -2,
+   "dy": -12
+  },
+  {
+   "name": "crown_654",
+   "x": 529,
+   "y": 0,
+   "w": 658,
+   "h": 26,
+   "dx": -2,
+   "dy": -14
+  },
+  {
+   "name": "waist_654",
+   "x": 459,
+   "y": 213,
+   "w": 658,
+   "h": 1,
+   "dx": -2,
+   "dy": 12
+  },
+  {
+   "name": "foot_654",
+   "x": 0,
+   "y": 198,
+   "w": 658,
+   "h": 14,
+   "dx": -2,
+   "dy": -12
+  },
+  {
+   "name": "rivet_left",
+   "x": 459,
+   "y": 175,
+   "w": 14,
+   "h": 16,
+   "dx": -2,
+   "dy": -8
+  },
+  {
+   "name": "rivet_right",
+   "x": 474,
+   "y": 175,
+   "w": 14,
+   "h": 16,
+   "dx": -12,
+   "dy": -8
+  },
+  {
+   "name": "rule",
+   "x": 659,
+   "y": 198,
+   "w": 102,
+   "h": 6,
+   "dx": -1,
+   "dy": -3
+  },
+  {
+   "name": "life_full",
+   "x": 387,
+   "y": 0,
+   "w": 141,
+   "h": 94,
+   "dx": -70,
+   "dy": -108
+  },
+  {
+   "name": "life_empty",
+   "x": 245,
+   "y": 0,
+   "w": 141,
+   "h": 94,
+   "dx": -70,
+   "dy": -108
+  }
+ ]
+}
