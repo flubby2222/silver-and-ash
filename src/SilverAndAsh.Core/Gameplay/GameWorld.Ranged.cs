@@ -235,7 +235,7 @@ public sealed partial class GameWorld
         // Not stopped by enough targets: the bullet ends in the wall.
         if (counted < places && wall is { } impact)
         {
-            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind));
+            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind) { Direction = direction });
         }
     }
 }
