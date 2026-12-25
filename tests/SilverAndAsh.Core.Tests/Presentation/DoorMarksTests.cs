@@ -275,6 +275,112 @@ public class DoorMarksTests
         return impacts;
     }
 
+    // Found by the tester of #1625: through an open or opening door Core ends on the side of the cell, deep behind the drawn
+    // post - the mark has to sit on the post.
+    [Theory]
+    [InlineData(DoorKind.Normal, 10)]
+    [InlineData(DoorKind.Normal, 600)]
+    [InlineData(DoorKind.Locked, 10)]
+    [InlineData(DoorKind.Locked, 600)]
+    [InlineData(DoorKind.Iron, 10)]
+    [InlineData(DoorKind.Iron, 600)]
+    public void A_shot_at_the_post_of_a_door_that_opens_or_stands_open_marks_the_post(DoorKind kind, int ticksSinceItOpened)
+    {
+        foreach (var inFromTheJamb in (float[])[0.14f, 0.24f, 0.3f])
+        {
+            foreach (var y in (float[])[0.6f, 1.2f, 2.1f])
+            {
+                var world = World(kind);
+                var door = world.Doors[0];
+                OpenByHand(world, FaceZ - 1f, ticksSinceItOpened);
+                world.Player.PlaceAt(new Vector3(door.BoxMin.X + 1f, 0f, FaceZ - 3f));
+                Aim(world, new Vector3(door.BoxMin.X + inFromTheJamb, y, FaceZ));
+                var eye = world.Player.EyePosition;
+                world.Tick(Shoot);
+                var impact = Assert.Single(world.Events.OfType<BulletImpact>());
+
+                var mark = Place(world, impact)!;
+
+                Assert.False(door.Blocks);
+                Assert.True(HiddenByStone(door, eye, impact.Point), $"{inFromTheJamb}/{y}: Core's point is in sight - nothing to prove");
+                Assert.False(HiddenByStone(door, eye, mark.Point), $"{inFromTheJamb}/{y}: the mark at {mark.Point} is behind the post");
+                var onStone = Drawn(door).Cast(mark.Point + (mark.Normal * 0.01f), -mark.Normal, 0.02f) is { Moves: false };
+                Assert.True(onStone, $"{inFromTheJamb}/{y}: the mark at {mark.Point} is on no stone");
+            }
+        }
+    }
+
+    // The search for stone before a hit goes neither behind a shooter who stands in the doorway, nor onto a leaf that swung
+    // out before the face of the doorway: every mark is ahead of the shooter, and one before the face is on still stone.
+    [Theory]
+    [InlineData(DoorKind.Normal)]
+    [InlineData(DoorKind.Locked)]
+    [InlineData(DoorKind.Iron)]
+    public void A_mark_at_an_open_door_is_never_behind_the_shooter_nor_on_a_leaf_in_front_of_it(DoorKind kind)
+    {
+        var pulled = 0;
+        var wrong = new List<string>();
+        foreach (var openedFrom in (float[])[FaceZ - 1f, FaceZ + 3f])
+        {
+            var world = World(kind);
+            var door = world.Doors[0];
+            OpenByHand(world, openedFrom, 600);
+            var drawn = Drawn(door);
+            foreach (var eyeX in (float[])[MiddleX - 0.6f, MiddleX, MiddleX + 0.6f])
+            {
+                foreach (var eyeZ in (float[])[FaceZ - 2f, FaceZ + 0.4f, FaceZ + 0.8f])
+                {
+                    foreach (var wall in (float[])[door.BoxMin.X, door.BoxMax.X])
+                    {
+                        for (var z = FaceZ + 0.5f; z < FaceZ + 2f; z += 0.2f)
+                        {
+                            for (var y = 0.2f; y < Ceiling; y += 0.3f)
+                            {
+                                var eye = new Vector3(eyeX, 1.6f, eyeZ);
+                                var direction = Vector3.Normalize(new Vector3(wall, y, z) - eye);
+                                var hit = Raycast.AgainstLevel(world.Level, eye, direction, 30f)!.Value;
+                                var impact = new BulletImpact(hit.Point, hit.Normal) { Direction = direction };
+                                if (DoorMarks.DoorAt(world.Doors, impact.Point) is null || Place(world, impact) is not { } mark
+                                    || Vector3.Distance(mark.Point, impact.Point) < 0.01f)
+                                {
+                                    continue;
+                                }
+
+                                pulled++;
+                                var onStone = drawn.Cast(mark.Point - (direction * 0.01f), direction, 0.02f) is { Moves: false };
+                                var behind = Vector3.Dot(mark.Point - eye, direction) <= 0f;
+                                if (onStone ? behind : mark.Point.Z < FaceZ - 0.02f)
+                                {
+                                    wrong.Add($"eye {eye}, at {impact.Point}: {mark.Point}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.True(pulled > 0, "no mark moved - the test would prove nothing");
+        Assert.True(wrong.Count == 0, $"{wrong.Count} of {pulled} marks pulled to the wrong place, first {string.Join("; ", wrong.Take(4))}");
+    }
+
+    // As in the game: a player at `fromZ` presses F at the door, which swings away from them.
+    private static void OpenByHand(GameWorld world, float fromZ, int ticksSince)
+    {
+        world.Player.AddKeys(1);
+        world.Player.PlaceAt(new Vector3(MiddleX, 0f, fromZ));
+        Aim(world, new Vector3(MiddleX, 1.2f, PlaneZ));
+        Run(world, PressF, 1);
+        Run(world, PlayerInput.None, ticksSince);
+        Assert.True(world.Doors[0].IsOpen);
+    }
+
+    private static bool HiddenByStone(Door door, Vector3 eye, Vector3 point)
+    {
+        var way = point - eye;
+        return Drawn(door).Cast(eye, Vector3.Normalize(way), way.Length() - 0.02f) is { Moves: false };
+    }
+
     [Theory]
     [InlineData(DoorKind.Normal)]
     [InlineData(DoorKind.Locked)]

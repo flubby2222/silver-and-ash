@@ -65,11 +65,19 @@ public sealed class DrawnSurface
     /// The first triangle, seen from either side, on the way from <paramref name="origin"/> along
     /// <paramref name="direction"/> (length 1) within <paramref name="reach"/> metres, or null.
     /// </summary>
-    public DrawnHit? Cast(Vector3 origin, Vector3 direction, float reach)
+    public DrawnHit? Cast(Vector3 origin, Vector3 direction, float reach) => Cast(origin, direction, reach, stillOnly: false);
+
+    // With `stillOnly` leaves and grates do not count.
+    internal DrawnHit? Cast(Vector3 origin, Vector3 direction, float reach, bool stillOnly)
     {
         DrawnHit? nearest = null;
         foreach (var (a, ab, ac, moves) in _triangles)
         {
+            if (stillOnly && moves)
+            {
+                continue;
+            }
+
             // Möller-Trumbore: the ray and the triangle's plane meet where the barycentric coordinates u and v lie in it.
             var across = Vector3.Cross(direction, ac);
             var determinant = Vector3.Dot(ab, across);
@@ -216,6 +224,11 @@ public static class DoorMarks
         var start = impact.Point - (flight * back);
         var nothing = drawn.IsEmpty;
         var seen = onFace && !nothing ? WithDoorway(door, drawn) : drawn;
+        if (!onFace && HiddenByFrame(impact, door, drawn, flight, back) is { } before)
+        {
+            return before;
+        }
+
         if (seen.Cast(start, flight, back + (depth / steep) + Tolerance) is { } hit)
         {
             return new MarkPlace(start + (flight * hit.Distance), hit.Normal, seen, hit.Moves ? door : null);
@@ -229,6 +242,31 @@ public static class DoorMarks
         // Nothing drawn at all (a placeholder fills the cell, a cracked wall): the face is what is seen, as long as it stands.
         // A wall that fell in the tick of the hit has nothing left to carry the mark.
         return nothing && door.Blocks ? new MarkPlace(impact.Point, impact.Normal, door: door) : null;
+    }
+
+    // Through an open doorway Core ends on a side, the floor or the ceiling of its cell, and the drawn frame may stand before
+    // that spot, farther back along the shot than `searched`. Only its still stone counts: a mark is never pulled onto a leaf
+    // or a grate. And only stone standing at most OutOfWall out of the very surface that was hit: the post on the other side,
+    // behind a shooter who stands in the doorway, is not before that spot.
+    private static MarkPlace? HiddenByFrame(BulletImpact impact, Door door, DrawnSurface drawn, Vector3 flight, float searched)
+    {
+        var tolerance = new Vector3(Tolerance);
+        if (Vector3.Clamp(impact.Point, door.BoxMin - tolerance, door.BoxMax + tolerance) != impact.Point)
+        {
+            return null;
+        }
+
+        var passage = Passage(door);
+        var along = Vector3.Dot(flight, passage);
+        var face = Vector3.Dot(along >= 0f ? door.BoxMin : door.BoxMax, passage);
+        var deep = MathF.Abs(Vector3.Dot(impact.Point, passage) - face);
+        var back = MathF.Min(
+            (OutOfWall + deep) / MathF.Max(MathF.Abs(along), Shallowest),
+            OutOfWall / MathF.Abs(Vector3.Dot(flight, impact.Normal)));
+        var start = impact.Point - (flight * back);
+        return back > searched && drawn.Cast(start, flight, back - searched, stillOnly: true) is { } hit
+            ? new MarkPlace(start + (flight * hit.Distance), hit.Normal, drawn)
+            : null;
     }
 
     // Behind the face of a shut door the level draws the doorway cell itself: its floor, its ceiling and its two sides,
