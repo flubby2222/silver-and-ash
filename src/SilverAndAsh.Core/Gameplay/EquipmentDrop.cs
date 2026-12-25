@@ -6,8 +6,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>
 /// A piece of equipment lying in the level (decision record 0008, issue #317): a weapon (<see cref="WeaponDrop"/>) or
 /// an item (<see cref="ItemDrop"/>). It falls to the floor and stays there. A player takes it with F - walking over it
-/// does nothing. A weapon goes into a free place - a ranged one into a free ranged place first, then into the bag
-/// (issue #434) - and without one it swaps with the weapon in the hand (issue #1576); an item needs none.
+/// does nothing. A ranged weapon goes into a free ranged place (issue #434); without one - and a melee weapon always -
+/// it swaps with the weapon in the hand (issue #1576); an item needs no place.
 /// </summary>
 public abstract class EquipmentDrop : IEquipmentOffer
 {
@@ -64,7 +64,7 @@ public abstract class EquipmentDrop : IEquipmentOffer
 
     /// <summary>
     /// "Take Rifle (Rare)" in the colour of its tier; for a weapon "Swap Pistol for Rifle (Rare)" when
-    /// <paramref name="player"/> has no room for it (<see cref="Player.HasRoomFor"/>). An item is always taken.
+    /// <paramref name="player"/> has no free place for it (<see cref="Player.HasRoomFor"/>). An item is always taken.
     /// </summary>
     public InteractionOffer OfferFor(Player player) => OfferFor(player, kind => Weapons.Info(kind).Name);
 

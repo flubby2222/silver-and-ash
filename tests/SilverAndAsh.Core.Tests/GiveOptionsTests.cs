@@ -53,15 +53,17 @@ public class GiveOptionsTests
     }
 
     [Fact]
-    public void A_given_melee_weapon_goes_into_the_hand_and_the_one_before_into_the_bag()
+    public void A_given_melee_weapon_goes_into_the_hand_and_the_one_before_lies_at_the_feet()
     {
+        // Like F on the floor (issues #1576, #1665): the melee hand holds one weapon, the other one is swapped out.
         var world = new GameWorld(Corridor);
         var before = world.Player.Melee;
 
         GiveOptions.GiveTo(world, [Equipment.Of(WeaponKind.Club)]);
 
         Assert.Equal(WeaponKind.Club, world.Player.Melee);
-        Assert.Contains(before, world.Player.Bag);
+        var left = Assert.IsType<WeaponDrop>(Assert.Single(world.EquipmentDrops));
+        Assert.Equal((before, world.Player.Position), (left.Kind, left.Position));
         Assert.Empty(world.Player.Items);
     }
 
@@ -77,40 +79,38 @@ public class GiveOptionsTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void A_given_piece_lands_where_it_lands_when_taken_from_the_floor(bool rangedPlacesFull, bool bagFull)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_given_piece_lands_where_it_lands_when_taken_from_the_floor(bool rangedPlacesFull)
     {
-        // Issue #483: --give knows no shortcut. Each piece is once given and once taken from the floor with F - a melee
-        // weapon then taken from the bag into the hand with a left click in the inventory, as --give does with it.
+        // Issue #483: --give knows no shortcut. Each piece is once given and once taken from the floor with F - what is
+        // carried then, and what a swap leaves on the floor, is the same.
         Assert.All(Equipment.All, piece =>
         {
-            var given = FloorWorld(null, rangedPlacesFull, bagFull);
-            var taken = FloorWorld(piece, rangedPlacesFull, bagFull);
+            var given = FloorWorld(null, rangedPlacesFull);
+            var taken = FloorWorld(piece, rangedPlacesFull);
 
             GiveOptions.GiveTo(given, [piece]);
-            TakeFromTheFloor(taken, piece);
+            TakeFromTheFloor(taken);
 
             Assert.Equal(Carried(taken.Player), Carried(given.Player));
+            Assert.Equal(taken.EquipmentDrops.Select(drop => drop.Piece), given.EquipmentDrops.Select(drop => drop.Piece));
         });
     }
 
     [Fact]
-    public void A_melee_weapon_without_room_in_the_bag_goes_into_the_hand_and_the_old_one_lies_at_the_feet()
+    public void A_ranged_weapon_without_a_free_place_goes_into_the_hand_and_the_old_one_lies_at_the_feet()
     {
         // Like on the floor, where F swaps without room (issue #1576); before issue #483 --give lost the weapon in the hand.
-        var world = FloorWorld(null, rangedPlacesFull: false, bagFull: true);
-        var before = world.Player.Melee;
-        var bag = world.Player.Bag;
+        var world = FloorWorld(null, rangedPlacesFull: true);
+        var before = world.Player.Ranged;
 
-        GiveOptions.GiveTo(world, [Equipment.Of(WeaponKind.Club)]);
+        GiveOptions.GiveTo(world, [Equipment.Of(WeaponKind.Rifle)]);
 
-        Assert.Equal(WeaponKind.Club, world.Player.Melee);
-        Assert.Equal(bag, world.Player.Bag);
+        Assert.Equal(WeaponKind.Rifle, world.Player.Ranged.Kind);
         var left = Assert.IsType<WeaponDrop>(Assert.Single(world.EquipmentDrops));
-        Assert.Equal((before, world.Player.Position), (left.Kind, left.Position));
+        Assert.Equal((before.Kind, world.Player.Position), (left.Kind, left.Position));
+        Assert.Same(before, left.Ranged);
     }
 
     [Fact]
@@ -120,20 +120,9 @@ public class GiveOptionsTests
         var stranger = new GameWorld(Corridor).Player;
 
         Assert.Throws<ArgumentException>(() => world.Give(stranger, Equipment.Of(ItemKind.Leech)));
-        Assert.Throws<ArgumentException>(() => world.Wield(stranger, WeaponKind.Club));
         Assert.Throws<ArgumentException>(() => world.Look(stranger, PlayerInput.None));
         Assert.Throws<ArgumentException>(() => world.Hurt(stranger, 1));
         Assert.Empty(stranger.Items);
-    }
-
-    [Fact]
-    public void Wielding_a_weapon_that_is_not_in_the_bag_changes_nothing()
-    {
-        var world = new GameWorld(Corridor);
-        var before = world.Player.Melee;
-
-        Assert.False(world.Wield(world.Player, WeaponKind.Club));
-        Assert.Equal(before, world.Player.Melee);
     }
 
     [Fact]
@@ -151,10 +140,9 @@ public class GiveOptionsTests
     private const string FloorMap = "...\n.P.\n...\n...\n...";
 
     private static readonly PlayerInput PressF = PlayerInput.None with { Interact = true };
-    private static readonly PlayerInput ToggleInventory = PlayerInput.None with { PressMenu = MenuKey.Equipment };
 
-    // A world with piece (if any) lying at the player's feet, the player looking at it, ranged places and bag full or not.
-    private static GameWorld FloorWorld(Equipment? piece, bool rangedPlacesFull, bool bagFull)
+    // A world with piece (if any) lying at the player's feet, the player looking at it, ranged places full or not.
+    private static GameWorld FloorWorld(Equipment? piece, bool rangedPlacesFull)
     {
         var feet = LevelParser.Parse(FloorMap).CellCenter(1, 1);
         var world = new GameWorld(LevelParser.Parse(FloorMap), 1)
@@ -175,39 +163,18 @@ public class GiveOptionsTests
             }
         }
 
-        while (bagFull && player.HasBagRoom)
-        {
-            Assert.True(player.Stow(WeaponKind.Club));
-        }
-
         world.Look(player, PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
         return world;
     }
 
-    // F on the piece at the feet; a melee weapon that came into the bag then into the hand with a left click on it.
-    private static void TakeFromTheFloor(GameWorld world, Equipment piece)
+    // F on the piece at the feet.
+    private static void TakeFromTheFloor(GameWorld world)
     {
         Assert.Same(world.EquipmentDrops[0], world.InteractionTarget(world.Player));
-        var bagBefore = world.Player.Bag;
         world.Tick(PressF);
-        if (piece.Weapon is not { } weapon || Weapons.Info(weapon).Hand != WeaponHand.Melee)
-        {
-            return;
-        }
-
-        var index = Enumerable.Range(0, Player.InventorySlotCount).FirstOrDefault(place => world.Player.Bag[place] != bagBefore[place], -1);
-        if (index < 0)
-        {
-            return;
-        }
-
-        world.Tick(ToggleInventory);
-        world.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Bag, index) });
-        world.Tick(ToggleInventory);
     }
 
     private static string Carried(Player player) =>
         $"melee {player.Melee}; ranged [{string.Join(", ", player.RangedSlots.Select(weapon => weapon?.Kind.ToString() ?? "-"))}] "
-        + $"in hand {player.SelectedSlot}; bag [{string.Join(", ", player.Bag.Select(kind => kind?.ToString() ?? "-"))}]; "
-        + $"items [{string.Join(", ", player.Items)}]";
+        + $"in hand {player.SelectedSlot}; items [{string.Join(", ", player.Items)}]";
 }
