@@ -369,7 +369,7 @@ public class BalanceFileTests
     [InlineData("blunderbuss", "pellets")]
     [InlineData("blunderbuss", "range")]
     [InlineData("stakeCrossbow", "cooldown")]
-    [InlineData("stakeCrossbow", "headshotMultiplier")]
+    [InlineData("player", "critDamage")]
     [InlineData("stakeCrossbow", "pellets")]
     [InlineData("blade", "cooldown")]
     [InlineData("player", "maxHealth")]

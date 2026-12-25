@@ -20,7 +20,6 @@ Nach dem Titelbildschirm stehst du am Westende des Wegs und blickst nach Osten. 
 |---|---|
 | **L** | Schilder aus- und einblenden |
 | **F** | Türen öffnen, Gegenstände aufheben, Teleporter und Brunnen benutzen |
-| **K** | Klangpaket wechseln (wie im Spiel) |
 | **N** | Ton und Musik stumm |
 | **1 / 2 / 3**, Mausrad | Waffe wechseln; weitere liegen im Inventar (**G**) |
 

@@ -20,7 +20,8 @@ internal static class EnemyLifeBarView
         new(188, 135, 45, 255), new(214, 170, 64, 255), new(227, 202, 111, 255), new(238, 228, 160, 255),
     ];
 
-    private static readonly Color BloodFirst = new(225, 58, 48, 255);
+    private static readonly Color BloodFirst = new(
+        NormalLifeBarShape.BloodLight.R, NormalLifeBarShape.BloodLight.G, NormalLifeBarShape.BloodLight.B, (byte)255);
     private static readonly Color Blood = new(200, 30, 40, 255);
     private static readonly Color BloodRim = new(27, 9, 15, 255);
     private static readonly Color EmptyFirst = new(16, 11, 20, 255);

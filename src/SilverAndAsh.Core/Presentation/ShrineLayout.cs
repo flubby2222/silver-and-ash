@@ -20,12 +20,12 @@ public sealed record EquipmentPage(
 public readonly record struct WindowRow(MenuText Label, MenuText Value, MenuText? Delta, bool? Better);
 
 /// <summary>The texts of the window: the name (drawn in the colour of its tier), the other lines and the value rows.</summary>
-public sealed record WindowTexts(MenuText Name, IReadOnlyList<MenuText> Lines, IReadOnlyList<WindowRow> Rows)
+public sealed record WindowTexts(MenuText Name, MenuText? NameRest, IReadOnlyList<MenuText> Lines, IReadOnlyList<WindowRow> Rows)
 {
     /// <summary>All texts.</summary>
     public IEnumerable<MenuText> All => Rows
         .SelectMany(row => row.Delta is { } delta ? [row.Label, row.Value, delta] : new[] { row.Label, row.Value })
-        .Concat(Lines).Prepend(Name);
+        .Concat(Lines).Concat(NameRest is { } rest ? [rest] : Array.Empty<MenuText>()).Prepend(Name);
 }
 
 public sealed partial class MenuLayout
@@ -41,7 +41,7 @@ public sealed partial class MenuLayout
     private const int ShrinePadding = 18;
     private const int ColumnSpan = 238;       // each side column
     private const int WindowWidth = 190;
-    private const int WindowHeight = 206;
+    private const int WindowHeight = 178;
 
     /// <summary>The board of the equipment page on <paramref name="canvas"/>.</summary>
     public static MenuRect ShrineBoard(MenuCanvas canvas) =>
@@ -60,11 +60,11 @@ public sealed partial class MenuLayout
         var right = board.Right - ShrinePadding - ColumnSpan;
         var top = board.Y;
         var hands = Enumerable.Range(0, 1 + Player.RangedSlotCount)
-            .Select(i => new MenuRect(left + (i * 60), top + 36, 58, 66)).ToArray();
+            .Select(i => new MenuRect(left + (i * 60), top + 36, 56, 66)).ToArray();
         var bag = Enumerable.Range(0, Player.InventorySlotCount)
-            .Select(i => new MenuRect(left + (i % 3 * 80), top + 142 + (i / 3 * 74), 78, 72)).ToArray();
+            .Select(i => new MenuRect(left + (i % 3 * 80), top + 142 + (i / 3 * 74), 76, 70)).ToArray();
         var items = Enumerable.Range(0, Enum.GetValues<ItemKind>().Length)
-            .Select(i => new MenuRect(right + (i % 4 * 60), top + 36 + (i / 4 * 72), 58, 70)).ToArray();
+            .Select(i => new MenuRect(right + (i % 4 * 60), top + 36 + (i / 4 * 72), 56, 68)).ToArray();
 
         picture.Text("IN HAND", (int)left, (int)top + 14, 2, MenuTextColor.Quiet);
         picture.Text(string.Create(CultureInfo.InvariantCulture, $"BAG  {bagUsed} / {Player.InventorySlotCount}"),
@@ -79,6 +79,34 @@ public sealed partial class MenuLayout
 
         var window = new MenuRect(MathF.Floor(board.CentreX - (WindowWidth / 2f)), top + 18, WindowWidth, WindowHeight);
         return new EquipmentPage(picture.Build(), hands, bag, items, window);
+    }
+
+    /// <summary>The width of the picture of a weapon in a niche of a hand, in pixels; four to three.</summary>
+    public const int HandPictureWidth = 48;
+
+    /// <summary>The width of the picture of a weapon in a niche of the bag, in pixels; four to three.</summary>
+    public const int BagPictureWidth = 64;
+
+    /// <summary>Where the picture of the weapon stands in the niche of <paramref name="place"/>: in its middle, on whole pixels.</summary>
+    public static MenuRect NichePicture(EquipmentPage page, InventoryClick place)
+    {
+        var niche = NicheOf(page, place);
+        var width = place.Place == InventoryPlace.Bag ? BagPictureWidth : HandPictureWidth;
+        var height = width * 3 / 4;
+        return new MenuRect(MathF.Floor(niche.CentreX - (width / 2)), MathF.Floor(niche.CentreY - (height / 2)), width, height);
+    }
+
+    /// <summary>The key of a hand, written at the foot of its niche (none for the bag).</summary>
+    public static MenuText? NicheKey(EquipmentPage page, InventoryClick place, bool inUse)
+    {
+        if (place.Place == InventoryPlace.Bag)
+        {
+            return null;
+        }
+
+        var niche = NicheOf(page, place);
+        var key = place.Place == InventoryPlace.Melee ? "LMB" : (place.Index + 1).ToString(CultureInfo.InvariantCulture);
+        return new MenuText(key, (int)niche.X + 5, (int)niche.Bottom - 13, 1, inUse ? MenuTextColor.Selected : MenuTextColor.Second);
     }
 
     /// <summary>The niche of <paramref name="place"/> on <paramref name="page"/>.</summary>
@@ -127,9 +155,23 @@ public sealed partial class MenuLayout
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(detail);
         var window = page.Window;
-        var top = (int)window.Y + 214;
+        var top = (int)window.Bottom + 8;
+        // Large where it fits, else small on one line, else broken before its effect (or at its last space).
+        var room = (int)window.Width - 8;
         var scale = _width(detail.Name, 2) <= window.Width ? 2 : 1;
-        var name = CentredText(detail.Name, window.CentreX, top, scale, MenuTextColor.Main);
+        var broken = scale == 1 && _width(detail.Name, 1) > room ? SplitName(detail.Name) : null;
+        var name = CentredText(broken?.Head ?? detail.Name, window.CentreX, top, scale, MenuTextColor.Main);
+        MenuText? rest = null;
+        if (broken is { } parts)
+        {
+            rest = CentredText(parts.Tail, window.CentreX, top + 11, 1, MenuTextColor.Main) with { Effect = detail.Effect?.Kind };
+            top += 11;
+        }
+        else
+        {
+            name = name with { Effect = detail.Effect?.Kind };
+        }
+
         var lines = new List<MenuText> { CentredText(detail.TierLine, window.CentreX, top + 22, 1, MenuTextColor.Second) };
         var y = top + 38;
         var rows = new List<WindowRow>();
@@ -150,7 +192,18 @@ public sealed partial class MenuLayout
             y += 11;
         }
 
-        return new WindowTexts(name, lines, rows);
+        // The effect under it all: how often it lands, then what it does (issue #1580).
+        if (detail.Effect is { } effect)
+        {
+            lines.Add(CentredText(effect.Chance, window.CentreX, y, 1, MenuTextColor.Second));
+            foreach (var line in Wrap(effect.Summary, (int)window.Width - 8))
+            {
+                y += 11;
+                lines.Add(CentredText(line, window.CentreX, y, 1, MenuTextColor.Quiet));
+            }
+        }
+
+        return new WindowTexts(name, rest, lines, rows);
     }
 
     /// <summary>
@@ -164,13 +217,13 @@ public sealed partial class MenuLayout
         ArgumentNullException.ThrowIfNull(boons);
         var left = (int)page.Items[0].X;
         var right = left + ColumnSpan - 1;
-        var y = (int)page.Items[^1].Bottom + 8;
+        var y = (int)page.Items[^1].Bottom + 4;
         var texts = new List<MenuText>();
 
         void Heading(string text)
         {
             texts.Add(new MenuText(text, left, y, 2, MenuTextColor.Quiet));
-            y += (2 * _capHeight) + 5;
+            y += (2 * _capHeight) + 3;
         }
 
         void Lines(IEnumerable<SheetLine> lines)
@@ -178,14 +231,14 @@ public sealed partial class MenuLayout
             foreach (var line in lines)
             {
                 texts.Add(new MenuText(line.Label, left, y, 1, MenuTextColor.Second));
-                texts.Add(new MenuText(line.Value, right - _width(line.Value, 1), y, 1, MenuTextColor.Main));
+                texts.Add(new MenuText(line.Value, right - _width(line.Value, 1), y, 1, MenuTextColor.Main) { Effect = line.Effect });
                 y += SheetLinePitch;
             }
         }
 
         Heading("HUNTER");
         Lines(stats);
-        y += 4;
+        y += 2;
         Heading("BOONS");
         if (boons.Count == 0)
         {
@@ -198,6 +251,19 @@ public sealed partial class MenuLayout
 
     private MenuText CentredText(string text, float centreX, int top, int scale, MenuTextColor color) =>
         new(text, (int)MathF.Round(centreX - (_width(text, scale) / 2f)), top, scale, color);
+
+    // A name in two lines: broken before its status effect (" - "), else at its last space; null if it has neither.
+    private static (string Head, string Tail)? SplitName(string name)
+    {
+        var dash = name.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (dash > 0)
+        {
+            return (name[..dash], name[(dash + 1)..]);
+        }
+
+        var space = name.LastIndexOf(' ');
+        return space > 0 ? (name[..space], name[(space + 1)..]) : null;
+    }
 
     // The words of a text in lines no wider than `room`; a single word too wide keeps its own line.
     private IEnumerable<string> Wrap(string text, int room)

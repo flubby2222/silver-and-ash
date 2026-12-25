@@ -107,15 +107,17 @@ Die Palette steht in [`assets/palette/hauptpalette.json`](../../assets/palette/h
 
 **Aufbau der Datei:** `grund` und `akzent` mit je Reihe Name, Farben und Verwendung bzw. Zweck; `katakomben` ist die Auswahl der Katakomben-Texturen (Stein, Holz 1–4, Eisen 1–3, Haut/Knochen 6–7, 24 Farben); `stufenfarben` sind die festen Ankerpunkte der Beute. Die Reihen außer Stein haben 8 Stufen (dunkel nach hell, Farbton-Verschiebung), Methode wie bei Slynyrd „Pixelblog 1: Color Palettes“.
 
-**Stufenfarben der Beute** (Issue #1305, vorläufig bis zur Abnahme durch den Menschen; festgelegt in [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben Leuchten, Bodenschein, Funken, Ausrüstungskarte und Hinweistext:
+**Stufenfarben der Beute** (Satz B aus Probe [#1311](https://github.com/flubby2222/silver-and-ash/issues/1311), vom Menschen am 2026-12-20 gewählt, eingebaut mit [#1556](https://github.com/flubby2222/silver-and-ash/issues/1556); einzige Quelle ist [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben das Aufleuchten der Beute, Bodenschein, Funken, Karte, Inventar, Waffenbild im HUD, das Licht der sich öffnenden Kiste (vor dem ersten Schlag schon grün) und die Steine der Lebensbalken (Elite = Rare, Elite plus = Legendary):
 
 | Stufe | Farbe | RGB |
 |---|---|---|
-| Common | Grün | 84, 140, 72 |
-| Rare | Blau | 64, 112, 190 |
-| Epic | Violett | 128, 72, 176 |
-| Legendary | Orange | 214, 120, 40 (noch ohne Ausrüstung) |
-| Vampiric | Blutrot | 150, 20, 30 bis 200, 30, 40 (pulsiert) |
+| Common | Grün | 96, 170, 104 |
+| Rare | Blau | 40, 82, 170 (Schrift: 173, 196, 238) |
+| Epic | Violett | 174, 119, 209 |
+| Legendary | Orange | 234, 128, 38 (noch ohne Ausrüstung) |
+| Vampiric | Blutrot | 175, 25, 35 bis 225, 58, 48 (pulsiert) |
+
+**Schrift in Stufenfarbe** (Urteil des Menschen vom 2026-12-25 zu #1556: Satz B übernommen, nur die blaue Schrift heller): Namen im Inventar, die Zeile „Ranged - Rare“ und die Stufenzeile der Karte schreiben Rare in 173, 196, 238, der hellsten Stufe der blauen Reihe (`TierLooks.BrightLettering`; Kontrast auf der dunklen Tafel 9,9 statt 2,4). Die Stufe darunter wäre bei Rot-Grün-Schwäche nicht vom Violett (Epic) zu unterscheiden. Rahmen, Beute und Schein behalten das tiefe Blau.
 
 Bis Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric und trugen die Farben ihrer Kisten. **Die Kisten behalten ihre Farben** (`kistenfarben` in der Palette, [`ChestView.cs`](../../src/SilverAndAsh.Game/Rendering/ChestView.cs), Stand des Codes 2026-11-17):
 
@@ -307,7 +309,7 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 152 |
+| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 270 |
 | W2 | Textur 128 × 128, höchstens 32 Farben | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py` | alle gemessenen 128 × 128 |
 | W3 | Nur Palettenfarben | 0 fremde | Regel 33 (gilt für neue und überarbeitete Modelle; Palettenregel 4 lässt ältere unverändert) | `textur_pruefen.py` | erfüllt: Axt, Wurfmesser, Peitsche, Armbrust; **nicht erfüllt:** Klinge (31 Farben außerhalb, nachgemessen mit `textur_pruefen.py`), Keule und Pistole (je 32 außerhalb); Gewehr und Donnerbüchse nicht geprüft |
 | W4 | Stiel und Kopf (Griff und Klinge, Schaft und Lauf) liegen ohne Hand auf einer Achse | Soll 0°, Toleranz `TOLERANZ` im Skript | Regel 21, Issue #841 | `python tools/models/achsen.py` (Tabelle `WAFFEN`; neue Waffe dort eintragen) | – |
@@ -329,7 +331,7 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| D1 | Dreiecke | Richtwert: Waffe bis 1 500, Kiste 100 bis 400 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Messer 196, Klinge 152, Kisten 120 bis 188 |
+| D1 | Dreiecke | Richtwert: Waffe bis 1 500, Kiste 100 bis 400 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Messer 196, Klinge 270, Kisten 120 bis 188 |
 | D2 | Textur 128 × 128 (Waffe); Kiste: Größe nach Regel 36 | Richtwert: ja | „Regeln für Modelle“, Regel 36 | `textur_pruefen.py`, `texeldichte.py` | Messer, Klinge 128 × 128; Kisten 128 × 128 (81 px/m) |
 | D3 | Die ganze Waffe liegt auf einer Achse, auch wenn die Handdatei geknickt ist | Soll 0° | Regel 21, Issue #841 | `python tools/models/achsen.py` | – |
 | D4 | Schwebt frei, keine Platte, kein Sockel | ja | Regel 31 (Urteil „ohne die unterlage, frei schwebend“) | von Hand | – |
@@ -530,6 +532,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 | 37 | 2026-12-22 | Brunnen „Sirius' Relief“, Runde 1 (Issue #1410) | Urteil des Auftraggebers: „Der Hundebrunnen gefällt mir vom design her. Allerdings passt der hund mir nicht thematisch. Die spitze des quellsteins sehe ich da“. Der Hund kam allein aus dem Namen (Sirius, der Hundsstern) | **Ein Motiv muss zur Welt passen, nicht nur zum Namen des Stücks.** Tier, Figur oder Zeichen an einem Stück braucht einen Grund in der Welt: wer hat es gebaut, wofür, was glauben die Leute dort. Ein Wortspiel mit dem Namen genügt nicht. Trägt ein Motiv den Entwurf, liegt der ersten Runde auch ein Entwurf ohne dieses Motiv bei, damit sich Form und Thema getrennt beurteilen lassen (hier kam die Spitze aus so einem Entwurf). |
 | 38 | 2026-12-23 | Brunnen „Sirius' Relief“, Runde 2 (Issue #1410) | Urteil des Auftraggebers: „Nachbessern“, auf die Frage der Leitung, ob das Stück so bleibt oder Strahlen und Münzen nachgebessert werden; einen eigenen Grund nennt er nicht. Befund im Bild: Die Strahlen waren von der Seite nur dünne Streifen | **Fallendes Wasser hat Tiefe.** Ein Strahl ist ein geschlossener Körper, der aus jeder Richtung als Wasser lesbar ist, auch genau im Profil, keine dünne Bahn. Jede Vorlage mit Wasser zeigt deshalb eine Ansicht genau von der Seite in Spielauflösung (854 × 480; Muster: `design/proben/grafik/brunnen-1410/ansichten/strahl_seite_spielbild.png`). Ein freies, großes Profilbild ohne Raum darf dazukommen, ersetzt sie aber nicht (Muster: `strahl_profil.png` im selben Ordner). |
 | 39 | 2026-12-25 | Waffen als Beute, eine gemeinsame Ausrichtung (Issue #999) | Erstes Urteil: „Passt. es sollte jedoch eine Standart ausrichtung für waffen geben (Lauf/Spitze schräg nach unten)“. Nach dem Versuch mit 35° nach unten: „Ne, bleiben doch bei der uhrsprünglichen ausrichtung“ | **Waffen, die als Beute liegen oder schweben, liegen mit Spitze bzw. Lauf nach oben (35° angehoben), Peitsche und Wurfmesser („Dreistich“) in der abgenommenen Form. Der Versuch, alle 35° nach unten zu neigen, wurde am 2026-12-25 abgelehnt.** Nichts steckt im Boden: Der tiefste Punkt schwebt 0,12 m darüber, auch bei den Wurfmessern. |
+| 40 | 2026-12-25 | Stufenfarben „Satz B“ im Spiel (Issue #1556) | Urteil des Auftraggebers: „dein rat“ zum Rat, nur die blaue Schrift heller zu machen und sonst zu übernehmen. | **Kleine Schrift in Stufenfarbe muss auf dunklem Grund lesbar sein (mindestens 4,5 : 1).** Ist die Stufenfarbe dafür zu dunkel, bekommt nur die Schrift eine hellere Stufe derselben Reihe (`TierLooks.BrightLettering`), und sie muss auch bei Farbfehlsichtigkeit von den anderen Stufen zu unterscheiden sein (`tools/palette/farbabstand.py`). |
 
 ## HUD (entschieden, Issue #341)
 

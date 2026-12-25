@@ -14,6 +14,9 @@ namespace SilverAndAsh.Core.Presentation;
 /// <param name="Note">E.g. "replaces Pistol [1]", or what an item does.</param>
 public sealed record ShrineDetail(Equipment Piece, string Name, string TierLine, IReadOnlyList<ComparisonRow> Rows, string Note)
 {
+    /// <summary>The status effect of a weapon that carries one (issue #1580), else null.</summary>
+    public GearEffect? Effect { get; init; }
+
     /// <summary>The weapon in <paramref name="place"/> of <paramref name="player"/>, or null while it is empty.</summary>
     public static ShrineDetail? OfPlace(GameWorld world, Player player, InventoryClick place)
     {
@@ -38,9 +41,13 @@ public sealed record ShrineDetail(Equipment Piece, string Name, string TierLine,
             worn = there ?? player.Ranged.Kind;
         }
 
-        var name = WeaponEffects.Label(info.Name, world.WeaponEffects.Of(kind));
+        var effect = GearCards.EffectOf(world, kind);
+        var name = WeaponEffects.Label(info.Name, effect?.Kind);
         return new ShrineDetail(
-            Equipment.Of(kind), name, $"{info.Tier} - {info.Hand}", WeaponComparison.Rows(world, player, kind, worn), note);
+            Equipment.Of(kind), name, $"{info.Tier} - {info.Hand}", WeaponComparison.Rows(world, player, kind, worn), note)
+        {
+            Effect = effect,
+        };
     }
 
     /// <summary>The item <paramref name="item"/>: its name, tier and effect.</summary>

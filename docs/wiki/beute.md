@@ -29,7 +29,7 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen zeigen
 - Combo (#1593): Treffer mit beiden Händen im Wechsel geben je Kill mehr Erfahrung, in drei Stufen ([Waffen](waffen.md#kombo-beider-hände-ist-so)). Combo und Mehrfach-Kill werden nicht addiert, der höhere Bonus gilt; sind beide gleich, meldet das Spiel den Mehrfach-Kill.
 - Stufenaufstieg: Der Überschuss bleibt erhalten; mehrere Stufen auf einmal sind möglich. Die Kosten je Stufe stehen in `balance:experience.levelCosts` (je Eintrag gilt ab seiner Stufe, bis der nächste beginnt).
 - Jeder Aufstieg legt ein Angebot von `balance:boons.offered` verschiedenen Boni an; im Spiel öffnet man es mit X (siehe [Bedienung](bedienung.md)); die Welt läuft währenddessen weiter ([GameWorld.Tick](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Kommentar vor `ChooseBoon` in [GameWorld.Tick.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Tick.cs)).
-- Die vier Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl) und Erfahrung (`balance:boons.experience`). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
+- Die fünf Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl), Erfahrung (`balance:boons.experience`) und Krit-Schaden (`balance:boons.critDamage` je Wahl auf den Grundwert `balance:player.critDamage`, wirkt nur auf Kopftreffer; im Spiel „Precision“). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
 - Fertigkeitspunkte: ein Punkt je `balance:skills.levelsPerPoint` Stufen (`GainSkillPointAt`). Wofür man sie ausgibt: ungeprüft.
 
 ## Truhen (ist so)
@@ -41,7 +41,7 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen zeigen
 ### Wie sich der Inhalt zeigt (ist so)
 
 - Eine verschlossene Truhe entriegelt zuerst: Das Schloss schwingt zur Seite und fällt ab, dann springt der Deckel auf; eine unverschlossene öffnet nur den Deckel ([ChestOpening.cs](../../src/SilverAndAsh.Core/Presentation/ChestOpening.cs)). Die Enthüllung hat je Stufe einen eigenen Klang ([SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
-- Ist der Deckel offen, steigt ein Ausrüstungsstück in einer Folge von Schlägen auf: je Stufe einer (Common 1 bis Vampiric 5), in den Farben Grün, Blau, Lila, Orange, Rot; höhere Stufen laufen erst durch alle niedrigeren. Vor dem ersten Schlag blitzen mögliche Stücke über der Truhe auf ([ChestReveal.cs](../../src/SilverAndAsh.Core/Presentation/ChestReveal.cs)).
+- Ist der Deckel offen, steigt ein Ausrüstungsstück in einer Folge von Schlägen auf: je Stufe einer (Common 1 bis Vampiric 5), in den Farben Grün, Blau, Lila, Orange, Rot; höhere Stufen laufen erst durch alle niedrigeren. Das Licht in der Truhe ist schon vor dem ersten Schlag grün. Vor dem ersten Schlag blitzen mögliche Stücke über der Truhe auf ([ChestReveal.cs](../../src/SilverAndAsh.Core/Presentation/ChestReveal.cs)).
 - Erst mit dem Ende der Folge schwebt das Stück über der Truhe und kann genommen werden; die Welt läuft dabei weiter. Die Zeiten sind eine Regel in Core ([ChestRevealTiming.cs](../../src/SilverAndAsh.Core/Gameplay/ChestRevealTiming.cs)).
 - **Erstfund:** Ein Stück, das über alle Läufe noch nie gefunden wurde, steigt schwarz auf, bekommt Risse, und kurz vor dem Schweben zerspringt die Hülle in neun Splitter ([ChestShatter.cs](../../src/SilverAndAsh.Core/Presentation/ChestShatter.cs)). Gemerkt wird das in `discovered.json` neben `settings.json` ([DiscoveredPiecesFile.cs](../../src/SilverAndAsh.Core/Discovery/DiscoveredPiecesFile.cs), [PieceDiscovery.cs](../../src/SilverAndAsh.Core/Discovery/PieceDiscovery.cs)); auch Stücke, die man anders in die Hand bekommt, gelten als entdeckt. An den Regeln ändert es nichts.
 - Was beim Ansehen eines Stücks erscheint (Karte und Werte), steht auf der Seite [HUD](hud.md).
@@ -52,7 +52,7 @@ Jede Waffe und jeder Gegenstand liegt genau einmal im Vorrat eines Laufs; eine Z
 
 ### Seltenheitsstufen (ist so, seit Issue #1305)
 
-Jedes Ausrüstungsstück hat eine von fünf Stufen (`ItemTier` in [Weapons.cs](../../src/SilverAndAsh.Core/Gameplay/Weapons.cs)), von unten nach oben: Common (grün), Rare (blau), Epic (lila), Legendary (orange), Vampiric (rot, pulsierend). Die Farben stehen in [TierLooks.cs](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs) und in der Hauptpalette (`STUFENFARBEN` in `tools/palette/hauptpalette.py`); sie färben Leuchten, Ausrüstungskarte und Hinweistext (vorläufig). Vor Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric.
+Jedes Ausrüstungsstück hat eine von fünf Stufen (`ItemTier` in [Weapons.cs](../../src/SilverAndAsh.Core/Gameplay/Weapons.cs)), von unten nach oben: Common (grün), Rare (blau), Epic (lila), Legendary (orange), Vampiric (rot, pulsierend). Die Farben stehen in [TierLooks.cs](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs) und in der Hauptpalette (`STUFENFARBEN` in `tools/palette/hauptpalette.py`); sie färben Leuchten und Bodenschein am Boden, Karte, Inventar, Waffenbild im HUD, das Licht in der sich öffnenden Truhe und die Steine der Lebensbalken. Vor Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric.
 
 - **Leere Stufe:** Legendary hat noch keine Ausrüstung (`ItemTiers.Filled` zählt nur Stufen mit Stücken). Würfelt eine Ziehung eine höhere Stufe (`balance:loot.higherTierChance`), nimmt sie die nächste gefüllte Stufe darüber (`ItemTiers.NextFilledAbove`): aus Epic wird dann Vampiric. Verlangt jemand Legendary selbst, steigt die Ziehung ebenfalls zur nächsten Stufe mit Stücken.
 - Die Trefferchance für Statuseffekte steht je Stufe in `balance:statusEffects.weaponHitChance` (`common`, `rare`, `epic`, `legendary`, `vampiric`); der Wert für Legendary ist vorläufig. Eine Balancing-Datei mit den alten Schlüsseln (`worn`, `forged`, `royal`) meldet „Unknown name“ und nimmt für diese Stufen den Standard.
@@ -70,7 +70,7 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 | Silver Rosary | Rare | ein Kill des Trägers heilt (`Player.HealByKill`), `balance:items.silverRosaryHeal` |
 | Quickdraw Holster | Rare | Nachladen kürzer, `balance:items.quickdrawHolsterReload` |
 | Parry Shield | Epic | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
-| Hunter's Eye | Epic | Kopftreffer mehr Schaden, `balance:items.huntersEyeHeadshot` |
+| Hunter's Eye | Epic | Mehr Krit-Schaden bei Kopftreffern, `balance:items.huntersEyeCritDamage` |
 | Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
 

@@ -8,7 +8,11 @@ namespace SilverAndAsh.Core.Presentation;
 /// 0 while not reloading; issue #370) and how many rounds its magazine holds (null like the rounds; issue #388).
 /// </summary>
 public readonly record struct HudWeapon(WeaponKind? Kind, int? Rounds, bool IsReloading, bool IsSelected, float ReloadProgress = 0f,
-    int? MagazineSize = null);
+    int? MagazineSize = null)
+{
+    /// <summary>The status effect the weapon carries (issue #1580): its picture in the field shows it. Else null.</summary>
+    public StatusKind? Effect { get; init; }
+}
 
 /// <summary>The boss of a running boss fight: his name and how much of his health is left (0 to 1).</summary>
 public readonly record struct HudBoss(string Name, float Health);
@@ -92,7 +96,7 @@ public sealed record HudReadout(
             player.PendingBoons,
             player.Silver,
             player.Keys,
-            weapons,
+            weapons.Select(weapon => weapon.Kind is { } kind ? weapon with { Effect = world.WeaponEffects.Of(kind) } : weapon).ToList(),
             player.Items.ToList(),
             boss,
             player.IsConsecrated ? player.ConsecratedSecondsLeft : 0f,

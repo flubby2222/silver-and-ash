@@ -32,8 +32,7 @@ public static class InventoryCards
             return null;
         }
 
-        var name = WeaponEffects.Label(Weapons.Info(kind).Name, world.WeaponEffects.Of(kind));
-        return GearCards.Of(world, player, Equipment.Of(kind), offer: null, name);
+        return GearCards.Of(world, player, Equipment.Of(kind));
     }
 
     /// <summary>The card of the item <paramref name="item"/> <paramref name="player"/> carries.</summary>

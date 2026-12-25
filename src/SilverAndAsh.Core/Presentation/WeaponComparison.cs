@@ -21,7 +21,7 @@ public readonly record struct ComparisonRow(string Label, string Value, string D
 /// </summary>
 public static class WeaponComparison
 {
-    /// <summary>The four values of <paramref name="kind"/>, the same four in the same order for every weapon of its hand.</summary>
+    /// <summary>The values of <paramref name="kind"/>, the same ones in the same order for every weapon of its hand.</summary>
     public static IReadOnlyList<WeaponStat> Stats(GameWorld world, Player player, WeaponKind kind)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -69,16 +69,20 @@ public static class WeaponComparison
     {
         var values = world.Balance.Ranged(kind);
         var damage = CharacterSheet.HitDamage(world, Weapons.ForDamage(kind), values.Damage, player.BoonCount(Boon.Damage));
-        var perShot = values.Pellets > 1 ? Text($"{damage} x {values.Pellets}") : Text($"{damage}");
+        var critical = CharacterSheet.HeadHitDamage(world, player, Weapons.ForDamage(kind), values.Damage);
         return
         [
             // Compared by the damage of a whole shot: all pellets.
-            new("Damage", perShot, damage * values.Pellets, string.Empty, false),
+            new("Damage", PerShot(damage, values.Pellets), damage * values.Pellets, string.Empty, false),
+            new("Critical", PerShot(critical, values.Pellets), critical * values.Pellets, string.Empty, false),
             new("Shot", Text($"{values.Cooldown:0.##} s"), values.Cooldown, " s", true),
             new("Magazine", Text($"{values.MagazineSize}"), values.MagazineSize, string.Empty, false),
             new("Range", Text($"{values.Range:0.#} m"), values.Range, " m", false),
         ];
     }
+
+    // "53", or "18 x 9" for a weapon with pellets. Only ranged weapons have a "Critical" row: a melee swing hits no head.
+    private static string PerShot(int damage, int pellets) => pellets > 1 ? Text($"{damage} x {pellets}") : Text($"{damage}");
 
     private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

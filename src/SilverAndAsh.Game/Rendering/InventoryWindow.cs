@@ -86,7 +86,7 @@ internal static class InventoryWindow
 
         foreach (var place in MenuLayout.Places)
         {
-            DrawWeaponNiche(page, player, place, hoveredPlace == place, seconds);
+            DrawWeaponNiche(page, player, place, hoveredPlace == place, seconds, world);
         }
 
         for (var i = 0; i < page.Items.Count; i++)
@@ -94,7 +94,7 @@ internal static class InventoryWindow
             DrawItemNiche(page.Items[i], i < items.Count ? items[i] : null, hoveredItem == i, seconds);
         }
 
-        DrawWindow(layout, page, detail, seconds);
+        DrawWindow(layout, page, detail, seconds, world.Ticks);
 
         foreach (var text in layout.Values(page, CharacterSheet.Stats(world, player), CharacterSheet.Boons(player, world.Balance.Boons)))
         {
@@ -104,9 +104,9 @@ internal static class InventoryWindow
         MenuArt.End();
     }
 
-    // A niche of a hand or of the bag: gold for the weapon in use and under the pointer; the picture, the line of its tier
-    // and the key that draws it.
-    private static void DrawWeaponNiche(EquipmentPage page, Player player, InventoryClick place, bool hovered, float seconds)
+    // A niche of a hand or of the bag: gold for the weapon in use and under the pointer; the picture over the squares of
+    // its effect (issue #1580), the line of its tier and the key that draws it.
+    private static void DrawWeaponNiche(EquipmentPage page, Player player, InventoryClick place, bool hovered, float seconds, GameWorld world)
     {
         var niche = MenuLayout.NicheOf(page, place);
         var inUse = place.Place == InventoryPlace.Melee || (place.Place == InventoryPlace.Ranged && place.Index == player.SelectedSlot);
@@ -114,17 +114,20 @@ internal static class InventoryWindow
         MenuArt.DrawSprite(inUse || hovered ? part + "_gold" : part, niche, Color.White);
         if (ShrineDetail.WeaponIn(player, place) is { } kind)
         {
-            // Four to three, as the pictures are.
-            var width = place.Place == InventoryPlace.Bag ? 64 : 48;
-            MenuArt.Hud?.DrawWeaponTile(kind, TileOf(place), Picture(niche, width));
+            var picture = MenuLayout.NichePicture(page, place);
+            var area = new HudRect((int)picture.X, (int)picture.Y, (int)picture.Width, (int)picture.Height);
+            if (world.WeaponEffects.Of(kind) is { } carried)
+            {
+                WeaponEffectPainter.Draw(carried, area, world.Ticks);
+            }
+
+            MenuArt.Hud?.DrawWeaponTile(kind, TileOf(place), area);
             DrawTierLine(niche, Weapons.Info(kind).Tier, seconds);
         }
 
-        if (place.Place != InventoryPlace.Bag)
+        if (MenuLayout.NicheKey(page, place, inUse) is { } key)
         {
-            var key = place.Place == InventoryPlace.Melee ? "LMB" : (place.Index + 1).ToString(CultureInfo.InvariantCulture);
-            MenuArt.DrawText(new MenuText(
-                key, (int)niche.X + 5, (int)niche.Bottom - 15, 1, inUse ? MenuTextColor.Selected : MenuTextColor.Second));
+            MenuArt.DrawText(key);
         }
     }
 
@@ -150,7 +153,7 @@ internal static class InventoryWindow
         }
     }
 
-    private static void DrawWindow(MenuLayout layout, EquipmentPage page, ShrineDetail? detail, float seconds)
+    private static void DrawWindow(MenuLayout layout, EquipmentPage page, ShrineDetail? detail, float seconds, long ticks)
     {
         var window = page.Window;
         MenuArt.DrawSprite("window", window, Color.White);
@@ -161,10 +164,20 @@ internal static class InventoryWindow
 
         var tier = TierColours.Of(detail.Piece.Tier, seconds);
         MenuArt.DrawSprite("window_glow", window, tier);
+        if (detail.Effect is { } effect)
+        {
+            WeaponEffectPainter.Draw(effect.Kind, InWindow(window), ticks);
+        }
+
         DrawInWindow(window, detail.Piece);
 
         var texts = layout.Window(page, detail);
         MenuArt.DrawText(texts.Name, tier);
+        if (texts.NameRest is { } rest)
+        {
+            MenuArt.DrawText(rest, tier);
+        }
+
         foreach (var line in texts.Lines)
         {
             MenuArt.DrawText(line);
@@ -190,7 +203,7 @@ internal static class InventoryWindow
             return;
         }
 
-        var tile = new HudRect((int)window.CentreX - 80, (int)window.Y + 50, 160, 120);
+        var tile = InWindow(window);
         if (piece.Weapon is { } weapon && !pictures.Loaded.Contains(weapon))
         {
             hud.DrawWeaponTile(weapon, 0, tile);
@@ -205,15 +218,14 @@ internal static class InventoryWindow
         }
     }
 
+    // Where the large picture stands in the window, and with it the squares of the effect behind it.
+    private static HudRect InWindow(MenuRect window) => new((int)window.CentreX - 80, (int)window.Y + 40, 160, 120);
+
     private static HudRect ItemPicture(MenuRect niche) => new((int)niche.CentreX - 26, (int)niche.CentreY - 19, 52, 39);
 
     private static void DrawTierLine(MenuRect niche, ItemTier tier, float seconds) =>
         Raylib.DrawRectangleRec(
             new Rectangle(niche.X + 5, niche.Bottom - 5, niche.Width - 10, 1.5f), TierColours.Of(tier, seconds));
-
-    // The picture of a weapon, `width` wide, in the middle of a niche.
-    private static HudRect Picture(MenuRect niche, int width) => new(
-        (int)(niche.CentreX - (width / 2)), (int)(niche.CentreY - (width * 3 / 8)), width, width * 3 / 4);
 
     /// <summary>The number of the picture of <paramref name="place"/>: the hands as in the HUD, the bag after them.</summary>
     private static int TileOf(InventoryClick place) => place.Place switch

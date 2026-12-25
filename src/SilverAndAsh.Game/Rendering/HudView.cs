@@ -33,6 +33,7 @@ internal sealed class HudView : IDisposable
     private readonly Texture2D _texture;
     private readonly CardPictures _cardPictures;
     private string? _toast;
+    private StatusKind? _toastEffect;
     private float _toastLeft;
     private bool _disposed;
 
@@ -172,6 +173,7 @@ internal sealed class HudView : IDisposable
         if (PickupToast.TextFor(gameEvent, playerId) is { } text)
         {
             _toast = text;
+            _toastEffect = PickupToast.EffectFor(gameEvent, playerId);
             _toastLeft = ToastSeconds;
         }
     }
@@ -212,7 +214,7 @@ internal sealed class HudView : IDisposable
         }
 
         var canvas = HudCanvas.For(pictureWidth);
-        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded, WeaponPictures?.LoadedPieces);
+        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded, _toastEffect, WeaponPictures?.LoadedPieces);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         var camera = new Camera2D(new Vector2(screen.X, screen.Y), Vector2.Zero, 0f, screen.Width / canvas.Width);
         RenderWeaponTiles(picture.Models, PictureSeconds(world), picture.Pieces);
@@ -221,6 +223,16 @@ internal sealed class HudView : IDisposable
         foreach (var part in picture.Parts)
         {
             DrawPart(part);
+        }
+
+        // Behind the pictures (issue #1580): over the ground of the fields, under the weapons.
+        foreach (var effect in picture.Effects)
+        {
+            WeaponEffectPainter.Draw(effect.Kind, effect.Area, world.Ticks);
+            if (effect.Sign is { } sign)
+            {
+                DrawPart(sign);
+            }
         }
 
         foreach (var model in picture.Models)
@@ -248,6 +260,11 @@ internal sealed class HudView : IDisposable
         {
             PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, shadow);
             PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
+        }
+
+        foreach (var mark in picture.Marks)
+        {
+            EffectMarkPainter.Draw(mark);
         }
 
         Raylib.EndMode2D();

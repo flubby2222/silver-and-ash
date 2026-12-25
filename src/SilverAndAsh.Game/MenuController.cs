@@ -28,7 +28,6 @@ internal sealed class MenuController
     // Set by UseSound once the sound device is open (after photo and bench mode, which never open one).
     private SoundPlayer? sounds;
     private SoundCues? menuCues;
-    private SoundPackSwitch? soundPacks;
     private bool settingsUnsaved;
 
     public MenuController(RunSession session, RaylibInput input, GameSettings settings, string settingsPath, FileLog? log, bool startOnTitle)
@@ -76,10 +75,9 @@ internal sealed class MenuController
     /// The sound device is open: the menu clicks sound, and the volumes of the settings count from now on. The menu click
     /// (issue #291) has its own choice of variants, so the run's sounds do not depend on the menus.
     /// </summary>
-    public void UseSound(SoundPlayer player, SoundPackSwitch packs)
+    public void UseSound(SoundPlayer player)
     {
         sounds = player;
-        soundPacks = packs;
         menuCues = new SoundCues(0);
         sounds.SetVolumes(Settings.MasterVolume, Settings.EffectsVolume, Settings.AmbienceVolume);
     }
@@ -211,7 +209,7 @@ internal sealed class MenuController
     {
         if (menu.Clicked)
         {
-            sounds!.Play(menuCues!.For(SoundKind.MenuClick, soundPacks!.Current));
+            sounds!.Play(menuCues!.For(SoundKind.MenuClick, SoundPack.Default));
         }
     }
 

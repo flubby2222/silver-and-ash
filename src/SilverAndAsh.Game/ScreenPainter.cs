@@ -109,18 +109,6 @@ internal sealed class ScreenPainter
             MenuArt.Layout.SettingsHeading(canvas), MenuArt.Layout.SettingsFirstRow(canvas));
     }
 
-    // The name of the sound pack in the run, under the boss frame and out of the way of the notice after F9 (issue #1425).
-    public void DrawSoundPackNotice(ScreenState state, SoundPackSwitch packs, ClipSaving saving)
-    {
-        var overMenu = ClipNoticeLayout.SoundPackOverMenu(state.MenuOpen, runOver: session.EndSummary is not null);
-        SoundPackNotice.Draw(
-            packs,
-            ClipNoticeLayout.SoundPackTop(
-                hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
-                clipNoticeShown: saving.NoticeSecondsLeft > 0f, overMenu),
-            overMenu);
-    }
-
     // The whole screen at once, for the photos; the game draws the two parts itself, with the recording between them or
     // after them (ClipFrameOrder, issue #1040).
     public void DrawScreen(ScreenState state, float frameSeconds, bool frozen, bool debugInfo)
@@ -176,7 +164,7 @@ internal sealed class ScreenPainter
 
             // The travel hint only where F offers nothing, so the two never share the line.
             var target = session.GameWorld.InteractionTarget(session.Player);
-            InteractionPrompt.Draw(target, session.Player);
+            InteractionPrompt.Draw(session.GameWorld, session.Player, target);
             if (target is null && session.GameWorld.TeleporterUnder(session.Player) is not null)
             {
                 TravelWindow.DrawHint();

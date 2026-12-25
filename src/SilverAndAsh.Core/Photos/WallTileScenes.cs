@@ -105,7 +105,7 @@ internal static class WallTileScenes
     // One plain field on each side of every piece.
     private static int ColumnOf(int index) => 1 + (index * 2);
 
-    private static GameWorld Room(PhotoStudio studio, WallTileKind[] kinds, float ceiling)
+    internal static GameWorld Room(PhotoStudio studio, WallTileKind[] kinds, float ceiling)
     {
         var width = ColumnOf(kinds.Length) + 1;
         var map = new StringBuilder();
