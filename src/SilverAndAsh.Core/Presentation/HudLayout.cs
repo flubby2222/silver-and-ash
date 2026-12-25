@@ -150,7 +150,12 @@ public sealed class HudLayout
     // between two fields.
     private const int QuickSwapPadding = 5;
     private const int QuickSwapUnderWords = 3;
-    private const int QuickSwapFieldGap = 2;
+
+    /// <summary>
+    /// Columns two neighbouring weapon fields share (issue #1632, design A of #1577): the pointed niches stand as an
+    /// arcade, post against post. The gold niche of the chosen weapon is drawn last, so it keeps both its posts.
+    /// </summary>
+    public const int ArcadeOverlap = 2;
 
     private static readonly FrozenDictionary<WeaponKind, string> WeaponIcons = new Dictionary<WeaponKind, string>
     {
@@ -400,15 +405,15 @@ public sealed class HudLayout
     private void ArrangeWeapons(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
     {
         var count = readout.Weapons.Count;
-        var bodyWidth = _parts["frame_weapon_0"].Body.Width;
-        var rowX = canvas.Width - Spacing - (count * bodyWidth) - ((count - 1) * Spacing);
+        var rowWidth = ArcadeWidth(count);
+        var rowX = canvas.Width - Spacing - rowWidth;
+        var bodies = ArrangeArcade(picture, rowX, BottomBodyTop(canvas), count,
+            i => readout.Weapons[i].IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}",
+            i => readout.Weapons[i].IsSelected);
         for (var i = 0; i < count; i++)
         {
             var weapon = readout.Weapons[i];
-            var frameName = weapon.IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}";
-            var bodyX = canvas.Width - Spacing - ((count - i) * bodyWidth) - ((count - 1 - i) * Spacing);
-            var body = picture.Frame(frameName, bodyX, BottomBodyTop(canvas));
-            var ground = body.Inset(Rim);
+            var ground = bodies[i].Inset(Rim);
             if (weapon.IsReloading && ReloadVeil(ground, weapon.ReloadProgress) is { } veil)
             {
                 picture.Veils.Add(veil);
@@ -425,7 +430,7 @@ public sealed class HudLayout
 
         // What stands above the row ends this line: Spacing above the ornament of the weapon frames.
         var above = BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing;
-        if (ArrangeRounds(picture, readout, rowX, canvas.Width - Spacing - rowX, above) is { } roundsTop)
+        if (ArrangeRounds(picture, readout, rowX, rowWidth, above) is { } roundsTop)
         {
             above = roundsTop - Spacing;
         }
@@ -439,8 +444,25 @@ public sealed class HudLayout
         }
     }
 
+    // The width of `count` weapon fields standing as an arcade.
+    private int ArcadeWidth(int count) => (count * _parts["frame_weapon_0"].Body.Width) - ((count - 1) * ArcadeOverlap);
+
+    // A row of pointed niches sharing their posts (issue #1632), from `x` on, their bodies' tops at `y`: the plain ones
+    // first, the lit ones over them. Returns the bodies in the order of the places.
+    private HudRect[] ArrangeArcade(Builder picture, int x, int y, int count, Func<int, string> part, Func<int, bool> lit)
+    {
+        var step = _parts["frame_weapon_0"].Body.Width - ArcadeOverlap;
+        var bodies = new HudRect[count];
+        foreach (var i in Enumerable.Range(0, count).OrderBy(lit))
+        {
+            bodies[i] = picture.Frame(part(i), x + (i * step), y);
+        }
+
+        return bodies;
+    }
+
     // The bag over the weapon fields while Q is held (issue #1634, template of #1577): a low Gothic panel at the right,
-    // above the highest line the weapon column reaches, with the six places in fields like the weapons' and their digits.
+    // above the highest line the weapon column reaches, with the six places in niches like the weapons' and their digits.
     // An empty place keeps its field and digit.
     private void ArrangeQuickSwap(Builder picture, IReadOnlyList<WeaponKind?> bag, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
     {
@@ -453,15 +475,16 @@ public sealed class HudLayout
         var y = WeaponColumnTop(canvas) - Spacing - height;
         picture.QuickSwapPanel = new MenuRect(x, y, QuickSwapWidth, height);
 
-        var rowWidth = (bag.Count * field.Width) + ((bag.Count - 1) * QuickSwapFieldGap);
+        var rowWidth = ArcadeWidth(bag.Count);
         var rowX = x + ((QuickSwapWidth - rowWidth) / 2);
         picture.Text(QuickSwapHeld, rowX, y + QuickSwapPadding, 1, HudTextColor.Level);
         picture.Text(QuickSwapHint, rowX + rowWidth - words.Width, y + QuickSwapPadding, 1, HudTextColor.Main);
 
         var fieldTop = y + QuickSwapPadding + words.Height + QuickSwapUnderWords + above;
+        var bodies = ArrangeArcade(picture, rowX, fieldTop, bag.Count, _ => "frame_weapon_0", _ => false);
         for (var i = 0; i < bag.Count; i++)
         {
-            var ground = picture.Frame("frame_weapon_0", rowX + (i * (field.Width + QuickSwapFieldGap)), fieldTop).Inset(Rim);
+            var ground = bodies[i].Inset(Rim);
             if (bag[i] is { } kind)
             {
                 // The pictures' places come after those of the fields, like the bag of the inventory.
