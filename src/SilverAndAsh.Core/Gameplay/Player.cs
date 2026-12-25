@@ -413,12 +413,15 @@ public sealed partial class Player
 
     internal void SetLevelIsEmpty(bool empty) => LevelIsEmpty = empty;
 
+    // The player's own choice, told by the input of each tick (issue #1579, decision record 0003).
+    private bool _plainPace;
+
     /// <summary>
     /// The walking speed the player is aiming for right now: <see cref="WalkSpeed"/>, times the empty-level factor while
-    /// <see cref="LevelIsEmpty"/> (issue #978). For drawing, what the weapons' bobbing is measured against; the character
+    /// <see cref="LevelIsEmpty"/> (issue #978), unless this player's input asks for the plain pace (issue #1579). For drawing, what the weapons' bobbing is measured against; the character
     /// sheet keeps showing <see cref="WalkSpeed"/>, which does not jump back and forth.
     /// </summary>
-    public float CurrentWalkSpeed => WalkSpeed * (LevelIsEmpty ? _player.EmptyLevelSpeedFactor : 1f);
+    public float CurrentWalkSpeed => WalkSpeed * (LevelIsEmpty && !_plainPace ? _player.EmptyLevelSpeedFactor : 1f);
 
     /// <summary>True at 0 health: the player can no longer move, look around or attack.</summary>
     public bool IsDead => Health == 0;
@@ -661,6 +664,7 @@ public sealed partial class Player
     internal void Tick(PlayerInput input)
     {
         PreviousPosition = Position;
+        _plainPace = input.PlainPace;   // read before the limits: it is a setting, not something a dead or pulled player loses
         input = LimitInput(input, out var pulled);
 
         _events.Clear();
