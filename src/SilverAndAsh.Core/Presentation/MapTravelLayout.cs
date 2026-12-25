@@ -22,6 +22,10 @@ public sealed class MapTravelLayout
     /// <summary>The height of the Travel button under the map, in canvas pixels.</summary>
     public const float ButtonHeight = 20f;
 
+    // Room left and right of the button's text: as wide as the pointed end of the small lance, so the lance of the
+    // gothic menus (#1631) does not run into the first and last letter.
+    private const int ButtonAir = 20;
+
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
 
@@ -47,6 +51,15 @@ public sealed class MapTravelLayout
         var size = MathF.Min(MathF.Min(width / spanX, height / spanZ), MaxCellPixels);
         return new TravelMap(left + ((width - (spanX * size)) / 2f), top + ((height - (spanZ * size)) / 2f), size, minX, minZ);
     }
+
+    /// <summary>
+    /// The map of <paramref name="cells"/> inside <paramref name="mapArea"/> of <paramref name="canvas"/>: in window pixels
+    /// (the map page draws its rooms in those), see <see cref="Fit"/>.
+    /// </summary>
+    public static TravelMap MapOf(MenuCanvas canvas, MenuRect mapArea, IReadOnlyCollection<(int X, int Z)> cells) => Fit(
+        cells,
+        canvas.Screen.X + (mapArea.X * canvas.Scale), canvas.ToWindowY(mapArea.Y),
+        mapArea.Width * canvas.Scale, mapArea.Height * canvas.Scale);
 
     /// <summary>
     /// The destination shown as chosen: <paramref name="selected"/> while it is one, else the first; none while the player
@@ -81,7 +94,8 @@ public sealed class MapTravelLayout
     {
         ArgumentNullException.ThrowIfNull(choices);
         var shown = Selection(choices, block, selected);
-        var spots = choices.Select(choice => Spot(choice, canvas.ToCanvas(map.CellCentre(choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z)), mapArea)).ToList();
+        var centres = choices.Select(choice => canvas.ToCanvas(map.CellCentre(choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z))).ToList();
+        var spots = TravelLayout.Spots(choices, centres, mapArea, _width, _capHeight);
 
         var texts = new List<MenuText>();
         var cursors = new List<MenuCursor>();
@@ -91,7 +105,7 @@ public sealed class MapTravelLayout
         if (choices.FirstOrDefault(choice => choice.Teleporter.Id == shown) is { } chosen)
         {
             var text = ButtonText(chosen);
-            var width = _width(text, 2) + 20;
+            var width = _width(text, 2) + (2 * ButtonAir);
             var shape = new MenuRect(MathF.Round(mapArea.CentreX - (width / 2f)), mapArea.Bottom + 1, width, ButtonHeight);
             button = shape;
             rows.Add(shape);
@@ -111,23 +125,6 @@ public sealed class MapTravelLayout
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.Spots.FirstOrDefault(spot => spot.Target.Contains(point))?.Choice.Teleporter.Id;
-    }
-
-    // The name stands right of its mark, or left of it where it would leave the map area.
-    private TravelSpot Spot(TravelChoice choice, Vector2 centre, MenuRect mapArea)
-    {
-        var reach = TravelLayout.MarkReach;
-        var target = new MenuRect(centre.X - reach, centre.Y - reach, 2 * reach, 2 * reach);
-        var name = TravelLayout.Name(choice);
-        var width = _width(name, 1);
-        var left = centre.X + reach + 3;
-        if (left + width > mapArea.Right)
-        {
-            left = centre.X - reach - 3 - width;
-        }
-
-        var top = (int)MathF.Round(centre.Y - (_capHeight / 2f));
-        return new TravelSpot(choice, centre, target, new MenuText(name, (int)MathF.Round(left), top, 1, MenuTextColor.Second));
     }
 
     private MenuText Centred(string text, float centreX, float centreY, MenuTextColor color) =>

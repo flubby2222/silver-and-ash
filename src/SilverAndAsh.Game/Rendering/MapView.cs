@@ -56,7 +56,7 @@ internal static class MapView
             return null;
         }
 
-        return TravelLayoutOfMap.Page(canvas, page.MapArea, Fit(discovered, choices, AreaOf(page, canvas)), choices, block, selected);
+        return TravelLayoutOfMap.Page(canvas, page.MapArea, Fit(discovered, choices, page, canvas), choices, block, selected);
     }
 
     private static MapTravelLayout TravelLayoutOfMap => _travel ??= new MapTravelLayout(PixelText.MeasureScaled, PixelText.CapHeight(1));
@@ -67,12 +67,13 @@ internal static class MapView
         page.MapArea.Width * canvas.Scale, page.MapArea.Height * canvas.Scale);
 
     // Fits the discovered part (plus a margin) into the area below the heading.
-    private static TravelMap Fit(IReadOnlyList<RoomState> discovered, IReadOnlyList<TravelChoice> choices, Rectangle area) =>
-        MapTravelLayout.Fit(
+    private static TravelMap Fit(
+        IReadOnlyList<RoomState> discovered, IReadOnlyList<TravelChoice> choices, MapPage page, MenuCanvas canvas) =>
+        MapTravelLayout.MapOf(
+            canvas, page.MapArea,
             discovered.SelectMany(room => room.Cells)
                 .Concat(choices.Select(choice => (choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z)))
-                .ToList(),
-            area.X, area.Y, area.Width, area.Height);
+                .ToList());
 
     /// <summary>
     /// Draws the page: values and boons at the right, the map left of them. <paramref name="chosen"/> is the teleporter
@@ -99,7 +100,7 @@ internal static class MapView
         }
 
         var choices = world.MapTravelChoices(player);
-        var map = Fit(discovered, choices, area);
+        var map = Fit(discovered, choices, page, canvas);
         var size = map.Size;
 
         Vector2 ToScreen(float cellX, float cellZ) => map.ToCanvas(cellX, cellZ);

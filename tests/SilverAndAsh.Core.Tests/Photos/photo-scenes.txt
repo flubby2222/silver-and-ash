@@ -33,6 +33,8 @@ teleporter-in-use | ticks 1 menu None ----- | Standing on a found teleporter, lo
 teleporter-hint | ticks 1 menu None ----- | On the start-hall teleporter of level 0 with every teleporter found: the hint [T] Travel (issue #480).
 menu-travel | ticks 1 menu Travel ----- | The destination choice on the start-hall teleporter: map, marks, Boss Gate chosen (issue #480).
 menu-travel-sealed | ticks 1 menu Travel ----- | The destination choice with the boss-gate room sealed: its mark grey, no Travel (issue #480).
+menu-travel-seed14 | ticks 1 menu Travel ----- | The destination choice on the level of seed 14, where "Midway Hall" lay over the legend (issue #1606).
+menu-travel-seed23 | ticks 1 menu Travel ----- | The destination choice on the level of seed 23, where one name lay over "Boss Gate" (issue #1606).
 door-normal | ticks 1 menu None ----- | A wooden double door 6 m away in a bare hall, closed (issue #245).
 door-normal-half | ticks 600 menu None ----S | A wooden double door 6 m away, opened by the player, halfway through its swing (issue #245).
 door-normal-open | ticks 600 menu None ----S | A wooden double door 6 m away, opened by the player and fully swung open (issue #245).

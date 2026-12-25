@@ -149,6 +149,10 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.AtStartTeleporter(sealBossGate: false)) { Menu = PhotoMenu.Travel }),
         new("menu-travel-sealed", "The destination choice with the boss-gate room sealed: its mark grey, no Travel (issue #480).",
             studio => new PhotoSetup(studio.AtStartTeleporter(sealBossGate: true)) { Menu = PhotoMenu.Travel }),
+        new("menu-travel-seed14", "The destination choice on the level of seed 14, where \"Midway Hall\" lay over the legend (issue #1606).",
+            studio => new PhotoSetup(studio.AtStartTeleporterOfSeed(14)) { Menu = PhotoMenu.Travel }),
+        new("menu-travel-seed23", "The destination choice on the level of seed 23, where one name lay over \"Boss Gate\" (issue #1606).",
+            studio => new PhotoSetup(studio.AtStartTeleporterOfSeed(23)) { Menu = PhotoMenu.Travel }),
     ];
 
     // The player in the middle of a combat room: the first tick seals it (issue #980).
