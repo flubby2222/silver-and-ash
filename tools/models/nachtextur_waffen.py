@@ -11,7 +11,7 @@ die Maler sind neu. Vorlage fuer die Materialwirkung: Pistole (Holz mit Maserung
 Eisen mit Rost, Silber mit Anlauf), Keule (Holz mit Kerben, Eisen mit Nieten und Rost, Lederwicklung mit Garn), Klinge
 (helles Silber, dunkle Hohlkehle, angelaufene Stellen), Peitsche (Leder).
 
-Anders als die Vorlagen sind alle Farben Stufen der Hauptpalette (Art Bible A5, W3): jedes Feld ist ein Wert 0..1, der auf
+Anders als die Vorlagen sind alle Farben Stufen der Hauptpalette, bei der Armbrust seit #1476 der Waffenpalette (Art Bible A5, W3): jedes Feld ist ein Wert 0..1, der auf
 eine Palettenrampe gelegt wird, kein Mischen. Keine Koernung unter 2 x 2 Texeln (Rauschen mit mindestens 2 Texeln je Zelle),
 nur Kratzer sind eine Linie breit. Gemalte Schattierung (Regel 33) im Rahmen dessen, was die geteilten Felder erlauben:
 dunkle Fugen an den Enden jeder Huelle (Verdeckung dort, wo Teile aneinanderstossen), helle Kanten auf den Flaechenkanten,
@@ -43,6 +43,12 @@ TEX = 128
 _PAL = json.load(open(os.path.join(ROOT, "assets", "palette", "hauptpalette.json"), encoding="utf-8"))
 ROWS = {r["name"]: np.array(r["farben"], float) for r in _PAL["akzent"] + _PAL["grund"]}
 HOLZ, EIS, MESS, BLUT, KNOCHEN = ROWS["Holz"], ROWS["Eisen"], ROWS["Messing/Gold"], ROWS["Blutrot"], ROWS["Haut/Knochen"]
+
+# Waffenpalette (Art Bible, Farben, Regel 10): im Spiel sind an Waffen nur diese Reihen erlaubt; die Armbrust nimmt nur sie
+_WAF = json.load(open(os.path.join(ROOT, "assets", "palette", "waffenpalette.json"), encoding="utf-8"))
+WAFFE = {r["name"]: np.array(r["farben"], float) for r in _WAF["reihen"]}
+W_HOLZ, W_STAHL, W_SILBER = WAFFE["Waffe Holz"], WAFFE["Waffe Stahl"], WAFFE["Waffe Silber"]
+W_MESS, W_STEIN, W_SCHWARZ = WAFFE["Waffe Messing"], WAFFE["Waffe Feuerstein"], WAFFE["Waffe Schwarz"]
 
 
 # --- Bausteine ------------------------------------------------------------------------------------------------------
@@ -167,8 +173,10 @@ def dark(seed):
     return paint
 
 
-def silver(seed):
+def silver(seed, ramp=None):
     """Silber: hell, kuehl, mit Anlauf in Flecken, Glanzstreifen und heller Mittellinie (Vorlage Pistole und Klinge)."""
+    ramp = EIS[2:8] if ramp is None else ramp
+
     def paint(U, V_):
         h, w = U.shape
         f = 0.55 + 0.30 * N(h, w, 4, 16, seed) + 0.12 * np.sin(U * 9 * math.pi + V_ * 3)
@@ -177,7 +185,7 @@ def silver(seed):
         f = np.where(np.abs(V_ - 0.5) < 0.09, 0.99, f)
         f = np.where(scratches(h, w, seed + 3, 4), 0.99, f)
         f = np.clip(f - 0.22 * fugen(V_, 0.05), 0, 0.99)
-        return step(EIS[2:8], f)
+        return step(ramp, f)
     return paint
 
 
@@ -194,20 +202,23 @@ def brass(seed):
     return paint
 
 
-def bone(seed):
+def bone(seed, ramp=None):
+    ramp = KNOCHEN[2:8] if ramp is None else ramp
+
     def paint(U, V_):
         h, w = U.shape
         f = 0.35 + 0.50 * N(h, w, 3, 6, seed)
         f = np.where(N(h, w, 8, 14, seed + 1) < 0.10, 0.0, f)
         f = np.where(scratches(h, w, seed + 2, 4, along=False), 0.0, f)
         f = np.clip(f - 0.25 * fugen(V_, 0.08), 0, 0.99)
-        return step(KNOCHEN[2:8], f)
+        return step(ramp, f)
     return paint
 
 
-def leather(seed, ramp=None, thread=True):
+def leather(seed, ramp=None, thread=True, garn=None):
     """Lederwicklung wie bei Keule und Klinge: schraege Lagen, Garn dazwischen, abgegriffene Stellen."""
     ramp = HOLZ[0:5] if ramp is None else ramp
+    garn = HOLZ[6] if garn is None else garn
 
     def paint(U, V_):
         h, w = U.shape
@@ -217,32 +228,37 @@ def leather(seed, ramp=None, thread=True):
         f = np.where(wrap < 0.16, 0.0, f)
         col = step(ramp, np.clip(f, 0, 0.99))
         if thread:
-            col = np.where(((wrap >= 0.16) & (wrap < 0.24))[..., None], HOLZ[6], col)
+            col = np.where(((wrap >= 0.16) & (wrap < 0.24))[..., None], garn, col)
         return col
     return paint
 
 
-def cord():
+def cord(ramp=None):
     """Sehne der Armbrust: nur quer zur Sehne schattiert, entlang gleichmaessig. Die Sehne ist im Spiel 2 bis 4 Pixel dick;
     jeder Wechsel entlang (die Windungen der ersten Fassung) liest sich dort als gestrichelte Linie (#1378).
     Stab mit 4 Seiten (rod): u < 0,5 sind die oberen Flaechen (Licht von oben), u >= 0,5 die unteren; an beiden Enden
-    eine Stufe dunkler (Verdeckung an Wippenspitze und Nocke)."""
+    eine Stufe dunkler (Verdeckung an Wippenspitze und Nocke).
+    ramp: vier Stufen (unten am Ende, unten, oben am Ende, oben)."""
+    ramp = HOLZ[3:7] if ramp is None else ramp
+
     def paint(U, V_):
-        i = np.where(U < 0.5, 6, 4)
+        i = np.where(U < 0.5, 3, 1)
         i = i - ((V_ < 0.07) | (V_ > 0.93)).astype(int)
-        return HOLZ[i]
+        return ramp[i]
     return paint
 
 
-def stake(seed):
+def stake(seed, ramp=None):
     """Pflock aus hellem Holz, Fasern, vorn angekohlt."""
+    ramp = HOLZ[3:8] if ramp is None else ramp
+
     def paint(U, V_):
         h, w = U.shape
         f = 0.35 + 0.55 * N(h, w, 2, 12, seed)
         f = np.where(N(h, w, 7, 20, seed + 1) < 0.14, 0.0, f)
         f = np.where(scratches(h, w, seed + 2, 4), 0.99, f)
         f = np.clip(f - 0.35 * fugen(V_, 0.06), 0, 0.99)
-        return step(HOLZ[3:8], f)
+        return step(ramp, f)
     return paint
 
 
@@ -267,6 +283,59 @@ def lens(U, V_):
 
 def flat(color):
     return lambda U, V_: np.broadcast_to(color, U.shape + (3,)).copy()
+
+
+# --- Armbrust: Metalle in der Waffenpalette (#1476) -----------------------------------------------------------------------
+
+def cross_steel(seed):
+    """Stahl fuer Bogen, Schienen, Baender und Kurbelarm. Alle teilen dieses Feld, und die Oberseite liegt bei allen auf demselben
+    Streifen: unterscheiden kann sie nur v (laengs). Deshalb in der Mitte dunkel, zu den Enden hell: Wo das vordere Schienenende
+    (v um 0,9) auf die Bogenmitte (v um 0,5) trifft, stossen hell und dunkel aneinander. Blanke Enden (v < 0,055 und > 0,945) mit
+    einer Fuge davor schliessen die Schienen ab. Beides nur zwei Stufen auseinander: Auf den schmalen Baendern am Schaft liegt
+    dasselbe Muster auf wenigen Pixeln und wuerde sonst gestrichelt aussehen (#1378)."""
+    def paint(U, V_):
+        h, w = U.shape
+        f = 0.33 + 0.42 * np.abs(2 * V_ - 1) + 0.10 * (N(h, w, 3, 5, seed) - 0.5)
+        f = np.where((U > 0.5) & (U < 0.75), f + 0.10, f - 0.08)                                 # Oberseite heller als die Flanken
+        f = np.where(kanten(U, 4, 0.10), f + 0.22, f)
+        ende = np.minimum(V_, 1 - V_)
+        f = np.where(ende < 0.10, f - 0.20, f)
+        col = step(W_STAHL[1:6], np.clip(f, 0, 0.99))
+        r = N(h, w, 5, 4, seed + 4)
+        col = np.where(((r > 0.84) & (V_ > 0.12) & (V_ < 0.88))[..., None], W_HOLZ[1], col)      # Rost
+        return np.where((ende < 0.055)[..., None], W_STAHL[5], col)
+    return paint
+
+
+def cross_dark(seed):
+    """Bruenierter Stahl fuer Walze (acht Seiten) und Bogenlager (vier Seiten): fast schwarz, damit er sich von Bogen, Holz und
+    Messing abhebt; je Seite ein eigener Ton und eine Lichtkante, zu den Raedern hin dunkel."""
+    ramp = np.concatenate([W_SCHWARZ, W_STAHL[0:4]])
+
+    def paint(U, V_):
+        h, w = U.shape
+        seite = np.floor(U * 8).astype(int) % 2
+        f = 0.30 + 0.12 * seite + 0.20 * (N(h, w, 2, 5, seed) - 0.5)
+        f = np.where((U * 8) % 1.0 < 0.14, 0.75, f)
+        f = np.clip(f - 0.35 * fugen(V_, 0.12), 0, 0.99)
+        return step(ramp, f)
+    return paint
+
+
+def cross_brass(seed):
+    """Messingraeder der Winde. Die Stirnseite nimmt den Kreis um die Feldmitte (Halbmesser 0,4), der Rand den Streifen u ueber
+    die acht Seiten und v ueber die Dicke: blanker Rand, dunkle Nut, Scheibe mit Licht von oben, Nabe."""
+    def paint(U, V_):
+        h, w = U.shape
+        rad = np.hypot((U - 0.5) / 0.4, (V_ - 0.5) / 0.4)
+        f = 0.46 + 0.20 * (V_ - 0.5) / 0.4 + 0.22 * (N(h, w, 5, 5, seed) - 0.5)
+        f = np.where(rad > 0.70, 0.12, f)                                   # Nut
+        f = np.where(rad > 0.82, 0.80, f)                                   # Rand
+        f = np.where(rad < 0.36, 0.12, f)                                   # Fuge um die Nabe
+        f = np.where(rad < 0.24, 0.95, f)
+        f = np.where(np.minimum(V_, 1 - V_) < 0.09, 0.90, f)                # Kante des Rads (liegt nur am Rand)
+        return step(W_MESS[1:7], np.clip(f, 0, 0.99))
+    return paint
 
 
 # --- Messerklinge: gleiche Felder wie throwing_knives.py ---------------------------------------------------------------
@@ -362,8 +431,12 @@ def long_painters():
 
 
 def cross_painters():
-    return {"iron": iron(21, dashed=False), "dark": dark(23), "silver": silver(27), "gold": brass(29),
-            "wood": wood(HOLZ[1:7], 211, knots=2), "grip": leather(31), "bone": bone(33), "stake": stake(35), "cord": cord()}
+    """Nur Farben der Waffenpalette (#1476). Holz wie beim Gewehr; der Pflock ist frisches Holz: die hellsten Holzstufen und
+    zwei Messingstufen darueber, sonst verschwindet er vor dem Schaft; die Sehne ist heller Hanf (Reihe Feuerstein)."""
+    return {"iron": cross_steel(21), "dark": cross_dark(23), "silver": silver(27, W_SILBER[1:7]), "gold": cross_brass(29),
+            "wood": wood(W_HOLZ, 211, knots=2), "grip": leather(31, W_HOLZ[0:5], garn=W_MESS[4]), "bone": bone(33, W_STEIN),
+            "stake": stake(35, np.concatenate([W_HOLZ[5:7], W_MESS[4:6]])),
+            "cord": cord(np.array([W_MESS[3], W_MESS[4], W_STEIN[0], W_STEIN[2]]))}
 
 
 def knife_painters():
@@ -453,7 +526,7 @@ def main():
 
     jobs = [
         ("long_weapons", LONG_RECTS, long_painters(), EIS[0], ["rifle", "blunderbuss"]),
-        ("stake_crossbow", CROSS_RECTS, cross_painters(), EIS[0], ["stake_crossbow_loaded", "stake_crossbow_relaxed"]),
+        ("stake_crossbow", CROSS_RECTS, cross_painters(), W_SCHWARZ[0], ["stake_crossbow_loaded", "stake_crossbow_relaxed"]),
         ("throwing_knife", KNIFE_RECTS, knife_painters(), EIS[0], ["throwing_knife"]),
         ("hunters_axe", AXE_RECTS, axe_painters(freevars), EIS[0], ["hunters_axe"]),
     ]
