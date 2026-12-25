@@ -13,7 +13,7 @@ public enum HudText
     /// <summary>"[F] Open" and the like under the crosshair while a player looks at something they can use.</summary>
     InteractionPrompt,
 
-    /// <summary>"Double kill +25% XP" and the like over the crosshair (issue #1015).</summary>
+    /// <summary>"Double kill +25% XP" (issue #1015) or "Combo XP +25%" (issue #1017) and the like over the crosshair.</summary>
     KillNotice,
 
     /// <summary>"Level up!" over the multi-kill's line, larger (issue #1017).</summary>
@@ -37,8 +37,14 @@ public static class HudTextLines
     /// <summary>Space between two lines, so the dark outline of one text never touches the next.</summary>
     public const int Gap = 6;
 
-    /// <summary>The first line under the crosshair starts this far below the screen centre (below the crosshair's arms).</summary>
+    /// <summary>The first line under the crosshair starts at least this far below the screen centre (below the crosshair's arms).</summary>
     public const int BelowCrosshair = 24;
+
+    /// <summary>
+    /// From 720 rows on the first line under the crosshair hangs this share of the screen height below the centre: the arc
+    /// of the combo beside the crosshair grows with the window and ends above it (issue #1017, <see cref="ComboArcShape"/>).
+    /// </summary>
+    public const float BelowCrosshairShare = 1f / 30f;
 
     /// <summary>Font size of the texts under the crosshair.</summary>
     public const int CentreFontSize = 22;
@@ -59,7 +65,7 @@ public static class HudTextLines
     /// <summary>The line of <paramref name="text"/> on a screen <paramref name="screenHeight"/> pixels high.</summary>
     public static HudTextLine Of(HudText text, int screenHeight)
     {
-        var centreTop = (screenHeight / 2) + BelowCrosshair;
+        var centreTop = (screenHeight / 2) + Math.Max(BelowCrosshair, (int)MathF.Round(screenHeight * BelowCrosshairShare));
         var killBottom = (screenHeight / 2) - (int)MathF.Round(screenHeight * AboveCrosshairShare);
         var killSize = NoticeScale(screenHeight) * 10;
         var killTop = killBottom - killSize;

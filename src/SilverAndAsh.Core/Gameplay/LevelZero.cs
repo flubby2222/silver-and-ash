@@ -29,6 +29,7 @@ public sealed class LevelZero
         {
             LevelName = Name,
             Surfaces = SurfaceVariants.For(generated),
+            WallTiles = WallTilePlacement.Place(generated),
         };
     }
 

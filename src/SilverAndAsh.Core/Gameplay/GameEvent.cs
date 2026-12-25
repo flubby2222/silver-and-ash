@@ -373,6 +373,14 @@ public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = fa
 public sealed record CryptWardenDied(int WardenId) : GameEvent;
 
 /// <summary>
+/// The loot of crypt warden <paramref name="WardenId"/> fell from his belt (issue #1546), a while after his death, where
+/// he stood at <paramref name="Position"/> looking along <paramref name="Facing"/>. <paramref name="LootIds"/> and
+/// <paramref name="PickupIds"/> name what came down; each has its own drop event too. For the picture.
+/// </summary>
+public sealed record CryptWardenLootFell(
+    int WardenId, Vector3 Position, Vector3 Facing, IReadOnlyList<int> LootIds, IReadOnlyList<int> PickupIds) : GameEvent;
+
+/// <summary>
 /// Crypt warden <paramref name="WardenId"/> starts to draw back for its wide blow (issue #335). The blow follows exactly
 /// <see cref="CryptWardenBalance.WindUpTime"/> later (<see cref="CryptWardenStruck"/>) unless a stun breaks it off. For
 /// the animation and the sound of its own, which come as issues of their own.
