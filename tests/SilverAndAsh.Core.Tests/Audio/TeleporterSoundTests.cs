@@ -27,7 +27,8 @@ public class TeleporterSoundTests
     private static readonly TeleporterPlan[] HallTeleporters =
     [
         new(2, 1, 0, TeleporterSite.Start),
-        new(2, 4, 0, TeleporterSite.Start),
+        // Open towards the start, where the player comes from: the mirrors are solid (issue #1611).
+        new(2, 4, 0, TeleporterSite.Start) { Facing = new Vector2(0f, -1f) },
         new(1, 5, 0, TeleporterSite.Start),
     ];
 

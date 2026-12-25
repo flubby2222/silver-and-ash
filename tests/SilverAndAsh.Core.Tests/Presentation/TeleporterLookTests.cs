@@ -110,6 +110,33 @@ public class TeleporterLookTests
         Assert.NotEqual(active[Body], dormant[Body]);
     }
 
+    // spiegelkreis.py: the glass is 2.4 cm thick and 0.524 m wide, in mirrors 0.80 m from the middle that lean 3 degrees
+    // towards it; from 0.386 to 2.239 m, in the tall mirror opposite the front (stretched 1.16 times above 0.30 m) from
+    // 0.400 to 2.550 m. Leaning, its foot lies 0.791 m out and its top nearer to the middle.
+    [Theory]
+    [InlineData(180f, 0.400f, 2.550f, 0.654f)]
+    [InlineData(60f, 0.386f, 2.239f, 0.671f)]
+    [InlineData(300f, 0.386f, 2.239f, 0.671f)]
+    public void The_glass_of_every_mirror_sits_in_its_frame(float degrees, float bottom, float top, float nearest)
+    {
+        const float Millimetres = 0.002f;
+        var radians = degrees * MathF.PI / 180f;
+        var outwards = new Vector2(MathF.Sin(radians), MathF.Cos(radians));
+        var across = new Vector2(MathF.Cos(radians), -MathF.Sin(radians));
+        var glass = GlbVertices.Read(File.ReadAllBytes(Model("teleporter_unlocked.glb")))[Crystal];
+
+        // The other two mirrors stand a third of the circle away: none of their corners lies this far out this way.
+        var own = glass.Where(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), outwards) > 0.5f).ToList();
+
+        Assert.NotEmpty(own);
+        Assert.Equal(bottom, own.Min(corner => corner.Y), Millimetres);
+        Assert.Equal(top, own.Max(corner => corner.Y), Millimetres);
+        Assert.Equal(-0.262f, own.Min(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), across)), Millimetres);
+        Assert.Equal(0.262f, own.Max(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), across)), Millimetres);
+        Assert.Equal(nearest, own.Min(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), outwards)), Millimetres);
+        Assert.Equal(0.791f, own.Max(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), outwards)), Millimetres);
+    }
+
     // Issue #480: what the game draws and how.
     [Fact]
     public void The_look_names_the_parts_of_the_files_and_a_file_of_its_own_for_every_state()

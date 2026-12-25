@@ -54,6 +54,10 @@ public sealed partial class GameWorld
         var taken = room.Enemies.Where(enemy => !enemy.IsDead && !movers.Contains(enemy)).Select(CellOf).ToHashSet();
         var cells = room.Cells.OrderBy(cell => cell.Z).ThenBy(cell => cell.X).ToList();
 
+        // Nor among the mirrors of a teleporter: one too wide for its open sides would be shut in (issue #1611). Its cell
+        // counts as taken, so difficulty.spacing is kept from a teleporter too, not only from the other enemies.
+        taken.UnionWith(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)));
+
         foreach (var enemy in movers)
         {
             var start = Middle(CellOf(enemy));

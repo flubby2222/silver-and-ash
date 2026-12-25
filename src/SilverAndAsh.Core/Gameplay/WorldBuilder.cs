@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Gameplay;
@@ -34,6 +35,45 @@ internal static class WorldBuilder
         return portals.SequenceEqual(level.Portals) ? level : level.WithPortals(portals);
     }
 
+    // Issue #1611: the mirrors of every teleporter are solid. Built from the plan, in place of those the level may
+    // already have (a restart passes the level on). A level without teleporters stays the same level.
+    internal static Level WithTeleporterBodies(Level level, IReadOnlyList<TeleporterPlan> teleporters)
+    {
+        var bodies = teleporters.Select(plan =>
+        {
+            var middle = level.CellCenter(plan.X, plan.Z);
+            return new TeleporterBody(middle.X, middle.Z, middle.Y, plan.Facing);
+        });
+        return teleporters.Count == 0 && !level.Solids.Any(solid => solid is TeleporterBody)
+            ? level
+            : level.WithSolids([.. level.Solids.Where(solid => solid is not TeleporterBody), .. bodies]);
+    }
+
+    // Issue #1611: an enemy too wide for the open sides of a teleporter would be shut in if it started on its plate (the
+    // levels may put one there). It starts in front of it instead, the front side first. Nothing is rolled for it.
+    private static Vector3 ClearOfMirrors(Level level, Vector3 position, float radius)
+    {
+        foreach (var mirrors in level.Solids.OfType<TeleporterBody>())
+        {
+            if (2f * radius < mirrors.OpenWidth || !new GroundCircle(mirrors.Centre, TeleporterBody.OuterRadius).Contains(position))
+            {
+                continue;
+            }
+
+            foreach (var opening in mirrors.Openings)
+            {
+                var at = mirrors.Centre + (opening * (TeleporterBody.OuterRadius + radius + ColumnDetour.Margin));
+                var place = new Vector3(at.X, position.Y, at.Y);
+                if (!CharacterCollision.Overlaps(level, place, radius))
+                {
+                    return place;
+                }
+            }
+        }
+
+        return position;
+    }
+
     /// <summary>
     /// The dummies, ghouls, bats and Gorm of <paramref name="level"/> at their start cells. Bats and Gorm draw from
     /// <paramref name="random"/> (the world's generator); which ghouls are the stronger variant rolls with a generator of
@@ -47,9 +87,12 @@ internal static class WorldBuilder
         // Ghoul numbers continue after the dummies': every target has its own number.
         // They start looking towards the player's start (their head is at the front).
         var ghouls = level.GhoulPositions
-            .Select((position, index) => new Ghoul(
-                dummies.Count + index, position, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance,
-                EnemyVariants.Roll(balance.Variants.Ghoul, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms), variantRandom)))
+            .Select((position, index) =>
+            {
+                var variant = EnemyVariants.Roll(balance.Variants.Ghoul, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms), variantRandom);
+                var place = ClearOfMirrors(level, position, BodySizes.Ghoul.Radius * (variant ? balance.Variants.Ghoul.BodyFactor : 1f));
+                return new Ghoul(dummies.Count + index, place, GameWorld.FacingTowards(place, level.PlayerStartPosition), balance, variant);
+            })
             .ToList();
 
         // Bat numbers continue after the ghouls'. They start hovering above their cells.
@@ -60,8 +103,9 @@ internal static class WorldBuilder
 
         // Crypt wardens come after the bats (no random numbers of their own: they only stand where the level put them).
         var wardens = level.WardenPositions
-            .Select((position, index) => new CryptWarden(
-                dummies.Count + ghouls.Count + bats.Count + index, position, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance))
+            .Select(position => ClearOfMirrors(level, position, BodySizes.CryptWarden.Radius))
+            .Select((place, index) => new CryptWarden(
+                dummies.Count + ghouls.Count + bats.Count + index, place, GameWorld.FacingTowards(place, level.PlayerStartPosition), balance))
             .ToList();
 
         // Gorm (at most one, 'T') comes after the wardens; he starts looking towards the player's start. In the world his
