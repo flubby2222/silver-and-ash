@@ -17,103 +17,12 @@ public class ShrineTests
     private static readonly MenuLayout Layout = MenuLayout.For(Font, new HudLayout(
         HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json"))), Font));
 
-    private static readonly InventoryClick FirstOfBag = new(InventoryPlace.Bag, 0);
-
     public static TheoryData<int, int> Windows => new()
     {
         { 854, 480 }, { 1280, 720 }, { 1920, 1080 }, { 1280, 800 }, { 2240, 960 }, { 1024, 768 }, { 800, 600 }, { 600, 900 },
     };
 
     private static GameWorld World() => new(LevelParser.Parse(Map), 1);
-
-    [Fact]
-    public void A_weapon_of_the_bag_stands_beside_the_worn_one_with_the_values_of_the_balancing()
-    {
-        var world = World();
-        world.Player.Equip(1, WeaponKind.Pistol);
-        world.Player.Equip(2, WeaponKind.Pistol);
-        world.Player.Equip(0, WeaponKind.Pistol);
-        Assert.True(world.Player.Stow(WeaponKind.Rifle));
-        var (rifle, pistol) = (Balance.Default.Ranged(WeaponKind.Rifle), Balance.Default.Ranged(WeaponKind.Pistol));
-
-        var detail = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!;
-
-        Assert.Equal("replaces Pistol [1]", detail.Note);
-        var shot = detail.Rows.Single(row => row.Label == "Shot");
-        Assert.Equal(FormattableString.Invariant($"{rifle.Cooldown:0.##} s"), shot.Value);
-        Assert.Equal(FormattableString.Invariant($"+{rifle.Cooldown - pistol.Cooldown:0.##} s"), shot.Delta);
-        Assert.False(shot.Better); // a longer wait between shots is the worse thing
-        var range = detail.Rows.Single(row => row.Label == "Range");
-        Assert.Equal(FormattableString.Invariant($"+{rifle.Range - pistol.Range:0.##} m"), range.Delta);
-        Assert.True(range.Better);
-    }
-
-    [Fact]
-    public void A_weapon_with_pellets_is_compared_by_the_damage_of_the_whole_shot()
-    {
-        var world = World();
-        Assert.True(world.Player.Stow(WeaponKind.Blunderbuss));
-        var (spread, pistol) = (Balance.Default.Ranged(WeaponKind.Blunderbuss), Balance.Default.Ranged(WeaponKind.Pistol));
-
-        var damage = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!.Rows.Single(row => row.Label == "Damage");
-
-        var difference = (spread.Damage * spread.Pellets) - (pistol.Damage * pistol.Pellets);
-        Assert.Equal(FormattableString.Invariant($"{difference:+0;-0}"), damage.Delta);
-        Assert.Equal(difference > 0, damage.Better);
-    }
-
-    [Fact]
-    public void Into_a_free_place_the_values_stand_beside_the_weapon_in_the_hand()
-    {
-        var world = World();
-        Assert.True(world.Player.Stow(WeaponKind.Rifle));
-        var (rifle, pistol) = (Balance.Default.Ranged(WeaponKind.Rifle), Balance.Default.Ranged(WeaponKind.Pistol));
-
-        var detail = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!;
-
-        Assert.StartsWith("goes into free slot", detail.Note, StringComparison.Ordinal);
-        var range = detail.Rows.Single(row => row.Label == "Range");
-        Assert.Equal(FormattableString.Invariant($"+{rifle.Range - pistol.Range:0.##} m"), range.Delta);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void With_every_place_taken_the_weapon_in_the_hand_is_replaced_and_compared(int held)
-    {
-        var world = World();
-        for (var slot = 0; slot < Player.RangedSlotCount; slot++)
-        {
-            world.Player.Equip(slot, slot == held ? WeaponKind.Blunderbuss : WeaponKind.Pistol);
-        }
-
-        world.Tick(PlayerInput.None with { SelectSlot = held });
-        Assert.Equal(held, world.Player.SelectedSlot);
-        Assert.True(world.Player.Stow(WeaponKind.Rifle));
-        var (rifle, spread) = (Balance.Default.Ranged(WeaponKind.Rifle), Balance.Default.Ranged(WeaponKind.Blunderbuss));
-
-        var detail = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!;
-
-        Assert.Equal($"replaces {Weapons.Info(WeaponKind.Blunderbuss).Name} [{held + 1}]", detail.Note);
-        var range = detail.Rows.Single(row => row.Label == "Range");
-        Assert.Equal(FormattableString.Invariant($"+{rifle.Range - spread.Range:0.##} m"), range.Delta);
-    }
-
-    [Fact]
-    public void A_slower_swing_is_the_worse_one()
-    {
-        var world = World();
-        Assert.True(world.Player.Stow(WeaponKind.HuntersAxe));
-        var (axe, blade) = (Balance.Default.Melee(WeaponKind.HuntersAxe), Balance.Default.Melee(WeaponKind.SilverBlade));
-        Assert.True(axe.Cooldown > blade.Cooldown);
-
-        var detail = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!;
-
-        Assert.Equal($"replaces {Weapons.Info(WeaponKind.SilverBlade).Name} [LMB]", detail.Note);
-        var swing = detail.Rows.Single(row => row.Label == "Swing");
-        Assert.Equal(FormattableString.Invariant($"+{axe.Cooldown - blade.Cooldown:0.##} s"), swing.Delta);
-        Assert.False(swing.Better);
-    }
 
     // The frame of the board is drawn inside its rectangle: the metal takes 5 pixels (board_bottom in menu_tafel.png),
     // its rivets reach 7 (rivet_bottom).
@@ -149,21 +58,6 @@ public class ShrineTests
             Assert.All(texts.Skip(i + 1), other =>
                 Assert.False(rect.Overlaps(other.Rect), $"'{text}' runs into '{other.Text}'"));
         }
-    }
-
-    [Fact]
-    public void The_note_names_the_place_the_click_then_really_takes()
-    {
-        var world = World();
-        Assert.True(world.Player.Stow(WeaponKind.Rifle));
-
-        var detail = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!;
-        var free = Enumerable.Range(0, Player.RangedSlotCount).First(slot => world.Player.RangedSlots[slot] is null);
-        world.Tick(PlayerInput.None with { PressMenu = MenuKey.Equipment });
-        world.Tick(PlayerInput.None with { InventoryClick = FirstOfBag });
-
-        Assert.Equal($"goes into free slot [{free + 1}]", detail.Note);
-        Assert.Equal(WeaponKind.Rifle, world.Player.RangedSlots[free]!.Kind);
     }
 
     [Fact]

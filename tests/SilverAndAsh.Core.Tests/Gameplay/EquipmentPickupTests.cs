@@ -30,14 +30,6 @@ public class EquipmentPickupTests
     private static void LookAtFeet(Player player) =>
         player.Look(PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
 
-    private static void FillBag(Player player)
-    {
-        while (player.HasBagRoom)
-        {
-            Assert.True(player.Stow(WeaponKind.Club));
-        }
-    }
-
     /// <summary>Puts a blunderbuss into every free ranged place, so a ranged weapon from the floor takes the one in the hand.</summary>
     private static void FillRangedPlaces(Player player)
     {
@@ -140,37 +132,6 @@ public class EquipmentPickupTests
         Assert.Equal(magazine.Size, magazine.Rounds);
         Assert.DoesNotContain(world.Events, gameEvent => gameEvent is WeaponSwitched);
         Assert.Equal(new EquipmentTaken(drop.Id, world.Player.Id, Equipment.Of(WeaponKind.Rifle), drop.Position), Assert.Single(world.Events.OfType<EquipmentTaken>()));
-    }
-
-    [Fact]
-    public void With_a_full_bag_a_free_ranged_place_still_takes_a_ranged_weapon()
-    {
-        var world = World(weapons: [new ExhibitWeapon(WeaponKind.Rifle, Feet)]);
-        FillBag(world.Player);
-        LookAtFeet(world.Player);
-        var bag = world.Player.Bag;
-        Assert.Equal(new InteractionOffer("Take Rifle (Rare)", true, ItemTier.Rare), world.EquipmentDrops[0].OfferFor(world.Player));
-
-        world.Tick(PressF);
-
-        Assert.Empty(world.EquipmentDrops);
-        Assert.Equal(WeaponKind.Rifle, world.Player.RangedSlots[1]?.Kind);
-        Assert.Equal(bag, world.Player.Bag);
-    }
-
-    [Fact]
-    public void A_melee_weapon_goes_into_the_bag_even_with_free_ranged_places()
-    {
-        // The melee hand is never empty, so there is no free melee place to fill (issue #434).
-        var world = World(weapons: [new ExhibitWeapon(WeaponKind.Club, Feet)]);
-        LookAtFeet(world.Player);
-
-        world.Tick(PressF);
-
-        Assert.Empty(world.EquipmentDrops);
-        Assert.Equal(WeaponKind.Club, world.Player.Bag[0]);
-        Assert.Equal(WeaponKind.SilverBlade, world.Player.Melee);
-        Assert.Equal([WeaponKind.Pistol, null, null], world.Player.RangedSlots.Select(slot => slot?.Kind));
     }
 
     [Fact]

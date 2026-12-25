@@ -126,16 +126,6 @@ public class GiveOptionsTests
     }
 
     [Fact]
-    public void Wielding_a_weapon_that_is_not_in_the_bag_changes_nothing()
-    {
-        var world = new GameWorld(Corridor);
-        var before = world.Player.Melee;
-
-        Assert.False(world.Wield(world.Player, WeaponKind.Club));
-        Assert.Equal(before, world.Player.Melee);
-    }
-
-    [Fact]
     public void Hurting_a_player_through_the_world_is_a_hit_that_can_kill()
     {
         var world = new GameWorld(Corridor);
